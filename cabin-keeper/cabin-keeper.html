@@ -5745,8 +5745,10 @@ function applyVolumes(){
   if (!A.ctx) return;
   const t = A.ctx.currentTime;
   A.music.gain.setTargetAtTime(settings.music * .55, t, .3);
-  A.amb.gain.setTargetAtTime(settings.amb, t, .3);
-  A.sfx.gain.setTargetAtTime(settings.sfx, t, .3);
+  const quiet = mode === 'title' ? 0 : 1;   // on the title the music is the only sound: no wind, fire or clicks
+  A.amb.gain.setTargetAtTime(settings.amb * quiet, t, .3);
+  A.sfx.gain.setTargetAtTime(settings.sfx * quiet, t, .3);
+  A.verbOut.gain.setTargetAtTime(.5 * quiet, t, .3);   // effects send their echo straight to the reverb, so it hushes too
 }
 function env(g, t, peak, a, d){ g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
 function noiseHit({ t = 0, dur = .08, type = 'highpass', freq = 2000, q = .7, vol = .2, bus = 'sfx', verb = .1, buf = 'white' } = {}){
@@ -8169,9 +8171,11 @@ function frame(){
     if (A.fireLoop) A.fireLoop.gain.setTargetAtTime(clamp(fireVol * 1.6, 0, 1.2), ct, .3);
     A.fireGain.gain.setTargetAtTime(rec ? 0 : fireVol * .2 * (.85 + Math.sin(t * .7) * .1 + Math.sin(t * 1.9) * .05), ct, .3);
     A.hissGain.gain.setTargetAtTime(rec ? 0 : fireVol * .01, ct, .3);
-    if (!rec && Math.random() < dt * (1.5 + fire * 7)) SFX.crackle(fireVol * .7);
+    if (!rec && mode !== 'title' && Math.random() < dt * (1.5 + fire * 7)) SFX.crackle(fireVol * .7);
     musicTick();
-    if (mode === 'title') menuMusic(true);
+    if ((mode === 'title') !== !!A.onTitle){ A.onTitle = mode === 'title'; applyVolumes(); }   // hush everything else on the title, bring it back after
+    if (mode === 'title' && !TM.busy) menuMusic(true);   // (not while the menu is fading out to start something)
+    else if (mode !== 'title' && A.menu && A.menu.on) menuMusic(false);
     if (A.menu) A.menu.tick();
   }
 
@@ -8257,7 +8261,7 @@ document.querySelectorAll('input[data-set]').forEach(el => {
     applyVolumes(); camera.fov = settings.fov || 68; camera.updateProjectionMatrix();
     try { localStorage.setItem('cabin-keeper-settings', JSON.stringify(settings)); } catch(e) {}
   });
-  el.addEventListener('change', () => { if (el.dataset.set === 'sfx' && A.ctx) SFX.pickup(); });   // let go of Effects and hear the new level
+  el.addEventListener('change', () => { if (el.dataset.set === 'sfx' && A.ctx && mode !== 'title') SFX.pickup(); });   // in the pause menu, let go of Effects and hear the new level
 });
 syncSettings();
 
@@ -8265,10 +8269,9 @@ syncSettings();
    Three views share the left column: main (Continue / New game / Watch the intro / Settings / Quit), confirm (a new game
    over a save), and settings. One item is always selected: the mouse selects what it hovers, the arrow keys (or Tab) move
    the selection, Enter or a click uses it, Esc backs out. None of it runs outside the title, so play input is untouched. */
-const TM = { view:'main', busy:false, quiet:false };
+const TM = { view:'main', busy:false };
 const titleEl = $('#titleScreen');
 const tViews = { main:$('#tMain'), confirm:$('#tConfirm'), settings:$('#tSettings') };
-const uiTick = () => { if (A.ctx && !TM.quiet) SFX.tick(); };
 function tItems(){
   const v = tViews[TM.view];
   if (TM.view === 'settings'){
@@ -8284,8 +8287,8 @@ function tMark(el){
   titleEl.querySelectorAll('.sel').forEach(n => n.classList.remove('sel'));
   t.classList.add('sel'); return true;
 }
-function tFocus(el){ if (!el) return; if (document.activeElement !== el) el.focus({ preventScroll:true }); if (tMark(el)) uiTick(); }
-titleEl.addEventListener('focusin', e => { if (tMark(e.target)) uiTick(); });
+function tFocus(el){ if (!el) return; if (document.activeElement !== el) el.focus({ preventScroll:true }); tMark(el); }
+titleEl.addEventListener('focusin', e => tMark(e.target));
 titleEl.addEventListener('pointerover', e => {
   if (TM.busy) return;
   const el = e.target.closest('.tbtn, .ttab, .trow');
@@ -8333,7 +8336,7 @@ function showTitle(){
   titleEl.classList.remove('leaving', 'busy', 'enter');
   titleEl.querySelectorAll('.sel').forEach(n => n.classList.remove('sel'));
   titleEl.hidden = false; void titleEl.offsetWidth; titleEl.classList.add('enter');
-  TM.quiet = true; tFocus($('#btnStart')); TM.quiet = false;
+  tFocus($('#btnStart'));
 }
 // leave the menu: it sinks and fades while the scene dims, then `then` runs in the dark (and the dark lifts unless stayDark)
 function leaveTitle(then, stayDark){
@@ -8394,7 +8397,7 @@ function introAudio(){
 function playIntro(replay, then){
   if (intro) return;
   initAudio();
-  $('#titleScreen').hidden = true; mode = 'intro';
+  $('#titleScreen').hidden = true; mode = 'intro'; applyVolumes();   // the opening has its own wind, fire and typewriter
   if (document.pointerLockElement) document.exitPointerLock();
   intro = new Intro({
     audio:introAudio(),
@@ -8412,7 +8415,7 @@ function arriveAtCabin(){
 }
 /* The opening plays every time a new game starts ("New game" with no save, or "Start over" after the confirm),
    never on launch and never when continuing a save. "Watch the intro" replays it and comes back to the menu. */
-function tIgnite(b){ b.classList.remove('lit'); void b.offsetWidth; b.classList.add('lit'); if (A.ctx) SFX.pickup(); }
+function tIgnite(b){ b.classList.remove('lit'); void b.offsetWidth; b.classList.add('lit'); }
 $('#btnStart').addEventListener('click', () => {
   if (TM.busy) return;
   initAudio(); tIgnite($('#btnStart'));
