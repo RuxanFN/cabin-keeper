@@ -39,7 +39,7 @@ fs.mkdirSync(fontDir, { recursive: true });
 const fonts = [
   ['Silkscreen', 'silkscreen', 400],
   ['Nunito', 'nunito', 500], ['Nunito', 'nunito', 600], ['Nunito', 'nunito', 700], ['Nunito', 'nunito', 800],
-  ['Nunito', 'nunito', 700, 'italic'], ['Nunito', 'nunito', 800, 'italic'],   // Grandma Ada's handwriting on the title
+  ['Nunito', 'nunito', 700, 'italic'], ['Nunito', 'nunito', 800, 'italic'],   // real italics for the HUD tips and guest reviews
 ];
 const faces = fonts.map(([family, pkg, weight, style = 'normal']) => {
   const file = `${pkg}-latin-${weight}-${style}.woff2`;

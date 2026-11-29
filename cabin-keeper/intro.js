@@ -1130,7 +1130,7 @@ function makeScenes(){
     for (const s of m.sky.stars){ const tw = .5 + .5 * Math.sin(t * s.sp + s.ph); skyWork2.set(s.x, s.y, rgb(s.b > .93 ? (tw > .5 ? '#ffffff' : '#bfc6e6') : s.b > .7 ? (tw > .3 ? '#aab2d8' : '#6c7299') : '#5a5f8c')); }
     skyWork2.commit(); st.layer(skyWork2.c, ox, oy);
   };
-  // shared by the cabin scene and the title: cam = {x, y, push (0..1 how far the foreground has slid away)}
+  // the cabin scene: cam = {x, y, push (0..1 how far the foreground has slid away)}
   const drawCabin = (st, t, cam) => {
     drawSky(st, t, cam.x * .05, cam.y * .05 - 26);
     st.layer(m.far.c, cam.x * .1, cam.y * .1 + 20);
@@ -1188,10 +1188,6 @@ function makeScenes(){
       drawCat(dyn, hearth.rug[0], hearth.rug[1] - 3, catPoseAt(tq), f === 2 ? .9 : 1);
       dyn.commit(); st.layer(dyn.c, cam.x, cam.y);
     },
-  };
-  S.title = {
-    dur:Infinity,
-    draw(st, t){ const k = Math.sin(t * .08) * .5 + .5; drawCabin(st, t + 12, { x:lerp(-44, -40, k) - (st.vw - 320) * .25, y:2, push:.9 }); },
   };
   return S;
 }
@@ -1334,7 +1330,7 @@ const SCENE_LINES = {
   hearth:"You won't be alone up here.",
 };
 // ambience targets per scene: wind level, how open/bright the wind sounds, fire level
-const AMB = { mountain:{ wind:.62, open:1, fire:0 }, cabin:{ wind:.5, open:1, fire:.05 }, letter:{ wind:.14, open:0, fire:.55 }, hearth:{ wind:.1, open:0, fire:.95 }, title:{ wind:.38, open:1, fire:0 } };
+const AMB = { mountain:{ wind:.62, open:1, fire:0 }, cabin:{ wind:.5, open:1, fire:.05 }, letter:{ wind:.14, open:0, fire:.55 }, hearth:{ wind:.1, open:0, fire:.95 } };
 
 let SCENES = null;
 // typed text keeps its full layout from the start: the rest of the line waits invisibly, so nothing jumps
@@ -1349,10 +1345,10 @@ export function prewarm(){
 
 export class Intro {
   /* opts: root (element to attach to), audio (adapter or null), onLock() to grab the mouse on a real key press,
-     onDone(how) where how is 'continue' | 'skip', replay (bool: end on the title menu instead of starting a night) */
+     onDone(how) where how is 'continue' | 'skip'. It ends straight after Biscuit settles by the fire: no title card, no key to press. */
   constructor(opts){
     this.o = opts; this.t = 0; this.scene = 0; this.done = false; this.paused = false;
-    this.order = ['mountain', 'cabin', 'letter', 'hearth', 'title'];
+    this.order = ['mountain', 'cabin', 'letter', 'hearth'];
     const el = this.el = document.createElement('div');
     el.className = 'intro'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Opening');
     el.innerHTML = `
@@ -1361,12 +1357,11 @@ export class Intro {
       <div class="intro-dim"></div>
       <div class="dialog intro-say" aria-live="polite"><div class="paper"><div class="line"><span></span><span class="ghost"></span></div></div></div>
       <div class="dialog intro-note" aria-live="polite"><div class="paper"><div class="lt-body"></div><p class="sig">All my love,<br>Grandma Ada</p><div class="more"><span>Click or E</span></div></div></div>
-      <div class="title intro-title" hidden><div class="tmenu"><h1 class="tname"><span>Cabin</span><span>Keeper</span></h1><div class="intro-any"><i></i>Press any key to continue</div></div></div>
       <div class="intro-skip"><kbd>Space</kbd><span>next</span><kbd>Esc</kbd><span>skip</span></div>
       <div class="intro-black on"></div>`;
     (opts.root || document.body).appendChild(el);
     this.cv = el.querySelector('.intro-cv'); this.line = el.querySelector('.intro-say'); this.black = el.querySelector('.intro-black');
-    this.letterEl = el.querySelector('.intro-note'); this.titleEl = el.querySelector('.intro-title'); this.dim = el.querySelector('.intro-dim');
+    this.letterEl = el.querySelector('.intro-note'); this.dim = el.querySelector('.intro-dim');
     const body = el.querySelector('.lt-body');
     this.paras = LETTER.map((txt, i) => { const p = document.createElement('p'); p.innerHTML = '<span></span><span class="ghost"></span>'; p.dataset.full = txt; typed(p, 0); if (i === 0) p.className = 'greet'; body.appendChild(p); return p; });
     this.sig = el.querySelector('.sig'); this.more = el.querySelector('.intro-note .more');
@@ -1409,21 +1404,17 @@ export class Intro {
     const n = this.name;
     this.line.classList.remove('on');
     if (n === 'letter'){ this.letterState = { shown:0, next:2.4, doneAt:0 }; }
-    if (n === 'title'){
-      this.letterEl.classList.remove('on'); this.dim.classList.remove('on');
-      setTimeout(() => { if (this.done) return; this.titleEl.hidden = false; this.el.classList.add('at-title'); }, 700);
-      this.titleReadyAt = this.sceneStart + 2.6;
-      try { localStorage.setItem(INTRO_SEEN_KEY, '1'); } catch(e) {}
-    }
   }
   now(){ return (performance.now() - this.t0) / 1000; }
-  // move on to the next scene with a dithered dissolve
-  advance(){
-    if (this.trans || this.scene >= this.order.length - 1) return;
+  // move on to the next scene with a dithered dissolve; after the last one (Biscuit by the fire) the game begins.
+  // byPlayer: a key or click asked for it, which is a real gesture, so the game may grab the mouse right away
+  advance(byPlayer){
+    if (this.trans) return;
+    if (this.scene >= this.order.length - 1){ this.finish('continue', !!byPlayer); return; }
     if (this.name === 'letter'){ this.letterEl.classList.remove('on'); this.dim.classList.remove('on'); }
     this.line.classList.remove('on');
     const from = this.scene, fromStart = this.sceneStart;
-    this.trans = { from, fromStart, start:this.now(), dur:this.order[from + 1] === 'title' ? 1.8 : 1.3 };
+    this.trans = { from, fromStart, start:this.now(), dur:1.3 };
     this.enterScene(from + 1);
   }
   loop(){
@@ -1537,11 +1528,10 @@ export class Intro {
     if (this.ad && this.ad.ctx.state === 'suspended') this.ad.ctx.resume();
     if (this.done || !this.S) return;
     const n = this.name, lt = this.now() - this.sceneStart;
-    if (n === 'title'){ if (this.now() > this.titleReadyAt) this.finish('continue', true); return; }
     if (this.trans) return;
     if (n === 'letter'){ const L = this.letterState; if (L.doneAt) this.advance(); else if (lt > 1) this.revealLetter(); return; }
     if (this.typing && this.typing.el.closest('.intro-say')){ this.typing.n = this.typing.full.length; return; }
-    if (lt > .8) this.advance();
+    if (lt > .8) this.advance(true);
     void isKey;
   }
   // end: fade to black, hand back to the game
@@ -1561,7 +1551,7 @@ export class Intro {
       if (this.ad) this.ad.resumeGameMusic();
       // reveal what's underneath (the game, or the title menu) through a second smooth fade
       this.gone = true; this.cv.style.visibility = 'hidden';
-      this.el.querySelectorAll('.intro-title, .intro-letter, .intro-line, .intro-skip, .intro-vig, .intro-dim').forEach(n => { n.hidden = true; });
+      this.el.querySelectorAll('.intro-letter, .intro-line, .intro-skip, .intro-vig, .intro-dim').forEach(n => { n.hidden = true; });
       requestAnimationFrame(() => { this.el.classList.add('leaving'); this.black.classList.remove('on'); });
       setTimeout(() => this.el.remove(), 1700);
     }, 1350);

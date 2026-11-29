@@ -555,22 +555,12 @@ body.hud-off .ui-hint{opacity:.45}
 .intro-note .sig.on{opacity:1}
 .intro-note .more{opacity:0; transition:opacity .8s ease; margin-top:10px}
 .intro-note .more.on{opacity:1}
-.intro-title{position:absolute; inset:0; display:grid; z-index:1}
-/* the opening ends on the game's name, centred on the left like it always was (it shares .title's type and glow, not the menu's layout) */
-.title.intro-title{place-items:center start; padding:0 0 0 max(7vw, 24px); overflow:visible}
-.intro-title .tmenu{max-width:min(620px, 46vw); color:#FFF6E8; animation:trise 1.2s cubic-bezier(.2,.7,.2,1) both}
-.intro-title .tname{margin:0}
-.intro-any{display:flex; align-items:center; gap:10px; margin-top:36px; font:400 clamp(12px, .85vw, 16px)/1 var(--f-pixel); letter-spacing:.22em; text-transform:uppercase; color:#FFC98A; text-shadow:var(--glow); opacity:0; animation:introAny 2.6s ease-in-out 1.9s infinite}
-.intro-any i{width:26px; height:2px; background:#FFC98A; box-shadow:0 1px 2px rgba(0,0,0,.6); opacity:.8}
-@keyframes introAny{0%,100%{opacity:.45} 50%{opacity:1}}
 .intro-skip{position:absolute; right:max(24px, env(safe-area-inset-right,0px)); top:20px; display:flex; align-items:center; gap:7px; font:400 clamp(10px, .7vw, 13px)/1 var(--f-pixel); letter-spacing:.08em; text-transform:uppercase; color:#E6D6C2; text-shadow:var(--glow); opacity:.55; transition:opacity .6s ease; pointer-events:none}
 .intro-skip span{margin-right:8px}
 .intro-skip kbd{background:rgba(255,246,232,.1); color:#FFF6E8; border:1.5px solid rgba(255,246,232,.55); border-bottom-width:3px; text-shadow:none}
-.intro.at-title .intro-skip{opacity:0}
 .intro-black{position:absolute; inset:0; z-index:3; background:#120C0A; opacity:0; pointer-events:none; transition:opacity 2.2s ease}
 .intro-black.on{opacity:1}
 .intro-black.slow{transition-duration:1.3s}
-@media (prefers-reduced-motion: reduce){ .intro-any{animation:none; opacity:1} }
 </style>
 
 <canvas id="c" tabindex="0"></canvas>
