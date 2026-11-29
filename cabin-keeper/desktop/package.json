@@ -1,0 +1,23 @@
+{
+  "name": "cabin-keeper",
+  "productName": "Cabin Keeper",
+  "version": "1.0.0",
+  "description": "A cozy low-poly winter game.",
+  "main": "app/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "package": "node tools/build-app.js && node tools/package.mjs",
+    "icon": "node tools/make-icon.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.6",
+    "@fontsource/nunito": "^5.1.0",
+    "@fontsource/silkscreen": "^5.1.0",
+    "electron": "^33.2.1",
+    "three": "^0.160.0"
+  },
+  "allowScripts": {
+    "electron@33.2.1": true
+  }
+}

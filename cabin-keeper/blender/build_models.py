@@ -1,0 +1,400 @@
+"""
+Builds Cabin Keeper's character models in Blender and exports them as GLB.
+
+  blender.exe -b --factory-startup --python build_models.py -- <out_dir> [--preview]
+
+Outputs:
+  cat.glb     Biscuit. Nodes: Cat > Body > (CatTorso, Head > (EyesOpen, EyesShut, ...), LegFL/FR/BL/BR, Tail0..Tail6)
+  people.glb  One modular guest. Nodes: Person > Torso > (Head > Hair_* / Hat_* / Beard / Glasses, ArmL > ElbowL, ArmR > ElbowR),
+              LegL > KneeL, LegR > KneeR. Materials are named by role (Skin, Coat, Hair, Hat...) so the game can recolour them.
+Blender is Z-up; the glTF exporter converts to Y-up. The cat faces +X; people face -Y (the game's +Z).
+Everything is organic metaball blobs decimated to a faceted low-poly look, with flat shading.
+"""
+import bpy, math, os, sys
+from mathutils import Vector
+
+ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+OUT = ARGS[0] if ARGS else os.path.dirname(os.path.abspath(__file__))
+PREVIEW = '--preview' in ARGS
+os.makedirs(OUT, exist_ok=True)
+
+# ---------------------------------------------------------------- helpers
+def lin(hexcol):
+    c = [((hexcol >> s) & 255) / 255 for s in (16, 8, 0)]
+    return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+
+def mat(name, hexcol, rough=0.85):
+    m = bpy.data.materials.get(name)
+    if m: return m
+    m = bpy.data.materials.new(name)
+    try: m.use_nodes = True
+    except Exception: pass
+    col = lin(hexcol)
+    bsdf = m.node_tree.nodes.get('Principled BSDF')
+    if bsdf:
+        bsdf.inputs['Base Color'].default_value = (*col, 1)
+        bsdf.inputs['Roughness'].default_value = rough
+    m.diffuse_color = (*col, 1)
+    m.roughness = rough
+    return m
+
+def coll(): return bpy.context.scene.collection
+
+def select_only(o):
+    bpy.ops.object.select_all(action='DESELECT')
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+
+def finish(o, name, m, smooth=False):
+    o.name = name
+    if m:
+        o.data.materials.clear()
+        o.data.materials.append(m)
+    select_only(o)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    if smooth: bpy.ops.object.shade_smooth()
+    else: bpy.ops.object.shade_flat()
+    return o
+
+def empty(name, loc, parent=None):
+    e = bpy.data.objects.new(name, None)
+    coll().objects.link(e)
+    e.location = loc
+    e.empty_display_size = 0.04
+    if parent: parent_keep(e, parent)
+    return e
+
+def parent_keep(child, parent):
+    bpy.context.view_layer.update()
+    mw = child.matrix_world.copy()
+    child.parent = parent
+    child.matrix_world = mw
+
+def ico(name, r, loc, m, scale=(1, 1, 1), sub=2, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=r, location=loc, rotation=rot)
+    o = bpy.context.active_object; o.scale = scale
+    return finish(o, name, m)
+
+def cone(name, r1, r2, depth, loc, m, verts=8, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r1, radius2=r2, depth=depth, location=loc, rotation=rot)
+    return finish(bpy.context.active_object, name, m)
+
+def box(name, size, loc, m, rot=(0, 0, 0), bevel=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
+    o = bpy.context.active_object; o.scale = size
+    finish(o, name, m)
+    if bevel:
+        mod = o.modifiers.new('bevel', 'BEVEL'); mod.width = bevel; mod.segments = 2
+        select_only(o); bpy.ops.object.modifier_apply(modifier=mod.name); bpy.ops.object.shade_flat()
+    return o
+
+def torus(name, major, minor, loc, m, rot=(0, 0, 0), seg=14, ring=6):
+    bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, major_segments=seg, minor_segments=ring, location=loc, rotation=rot)
+    return finish(bpy.context.active_object, name, m)
+
+def arc(name, major, minor, loc, m):
+    import bmesh
+    bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, major_segments=16, minor_segments=5, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
+    o = bpy.context.active_object
+    select_only(o); bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > major * .25], context='VERTS')
+    bm.to_mesh(o.data); bm.free()
+    o.location = loc
+    return finish(o, name, m)
+
+_blob_n = [0]
+def blob(name, elems, m, res=0.02, ratio=0.5, threshold=0.6):
+    """Organic shape from metaball elements, converted to a faceted low-poly mesh."""
+    _blob_n[0] += 1
+    mb = bpy.data.metaballs.new('mbdata%d' % _blob_n[0])
+    mb.resolution = res; mb.render_resolution = res; mb.threshold = threshold
+    ob = bpy.data.objects.new('mbfamily%d' % _blob_n[0], mb)   # unique family name: blobs never merge
+    coll().objects.link(ob)
+    for e in elems:
+        el = mb.elements.new(type=e.get('type', 'ELLIPSOID' if 'size' in e else 'BALL'))
+        el.co = e['co']; el.radius = e['r'] * 1.74; el.stiffness = e.get('stiff', 2.0)  # a ball's surface sits at ~0.575x its radius
+        if 'size' in e: el.size_x, el.size_y, el.size_z = e['size']
+        if e.get('neg'): el.use_negative = True
+    select_only(ob)
+    bpy.ops.object.convert(target='MESH')
+    o = bpy.context.active_object
+    if ratio < 1:
+        mod = o.modifiers.new('dec', 'DECIMATE'); mod.ratio = ratio
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    return finish(o, name, m)
+
+def limb(a, b, r0, r1, step=.035):
+    """Ball chain from a to b (radius r0 to r1): a smooth, continuous tube once blended."""
+    a, b = Vector(a), Vector(b); n = max(2, int((b - a).length / step) + 1)
+    return [{'co': tuple(a.lerp(b, i / (n - 1))), 'r': r0 + (r1 - r0) * i / (n - 1)} for i in range(n)]
+
+def paint(o, rules):
+    """Give faces a different material by where they sit. rules: [(material, test(center, normal))]."""
+    for m, _ in rules:
+        if m.name not in [s.name for s in o.data.materials if s]: o.data.materials.append(m)
+    names = [s.name for s in o.data.materials]
+    for p in o.data.polygons:
+        c = o.matrix_world @ p.center; n = p.normal
+        for m, test in rules:
+            if test(c, n): p.material_index = names.index(m.name); break
+
+def surf(obj, origin, direction):
+    """First point on obj's surface along a ray, in world space (used to sit eyes and noses on faces)."""
+    bpy.context.view_layer.update()
+    inv = obj.matrix_world.inverted()
+    o = inv @ Vector(origin); d = (inv.to_3x3() @ Vector(direction)).normalized()
+    hit, loc, nrm, idx = obj.ray_cast(o, d)
+    if not hit: raise RuntimeError('ray missed %s from %s' % (obj.name, origin))
+    return obj.matrix_world @ loc
+
+def origin_to(o, point):
+    bpy.context.scene.cursor.location = point
+    select_only(o)
+    bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
+
+def export(root, path):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in [root] + list(root.children_recursive): o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True,
+                              export_apply=True, export_cameras=False, export_lights=False)
+
+# ---------------------------------------------------------------- Biscuit
+def build_cat():
+    FUR, DARK, CREAM = mat('Fur', 0xE8964B), mat('FurDark', 0xC0682A), mat('Cream', 0xF7E6CF)
+    PINK, INK, AMBER, WHITE = mat('Pink', 0xF2A7A2), mat('Ink', 0x1E1512, .3), mat('Amber', 0xE6A93A, .3), mat('White', 0xFFFFFF, .2)
+    root = empty('Cat', (0, 0, 0))
+    body = empty('Body', (0, 0, .27), root)
+
+    torso = blob('CatTorso', [
+        {'co': (.13, 0, .275), 'r': .12, 'size': (1.1, 1.0, 1.05)},      # chest
+        {'co': (0, 0, .265), 'r': .14, 'size': (1.3, .95, .9)},          # belly
+        {'co': (-.15, 0, .28), 'r': .13},                                 # hips
+        {'co': (.22, 0, .33), 'r': .07},                                  # neck
+    ], FUR, ratio=.45)
+    paint(torso, [
+        (CREAM, lambda c, n: n.z < -.4 or (c.x > .15 and c.z < .29 and n.x > .3)),
+        (DARK, lambda c, n: n.z > .45 and -.24 < c.x < .2 and int((c.x + .3) / .055) % 2 == 0),
+    ])
+    origin_to(torso, (0, 0, .27)); parent_keep(torso, body)
+
+    head = empty('Head', (.27, 0, .38), body)
+    skull = blob('CatHead', [
+        {'co': (.27, 0, .395), 'r': .105, 'size': (.95, 1.12, .95)},
+        {'co': (.31, .062, .35), 'r': .052}, {'co': (.31, -.062, .35), 'r': .052},    # cheeks
+        {'co': (.355, 0, .357), 'r': .04}, {'co': (.345, 0, .33), 'r': .026},         # muzzle, chin
+        {'co': (.3, 0, .43), 'r': .058},                                               # forehead
+    ], FUR, res=.01, ratio=.5)
+    front = lambda y, z: surf(skull, (1, y, z), (-1, 0, 0))   # where the face actually is
+    muzzle_z = .35
+    mfx = front(0, muzzle_z).x
+    paint(skull, [
+        (CREAM, lambda c, n: (c.x > mfx - .045 and c.z < .368 and n.x > .1) or n.z < -.55),
+        (DARK, lambda c, n: n.z > .5 and c.x > .25 and (abs(c.y) < .013 or .03 < abs(c.y) < .045)),
+    ])
+    parent_keep(skull, head)
+    for s in (1, -1):
+        sfx = 'L' if s > 0 else 'R'
+        ear_piv = empty('Ear' + sfx, (.255, s * .056, .44), head)
+        ear = cone('EarMesh' + sfx, .05, .004, .1, (.255, s * .07, .485), FUR, verts=4, rot=(-s * .32, 0, .78))
+        inner = cone('EarIn' + sfx, .029, .002, .062, (.266, s * .068, .481), PINK, verts=4, rot=(-s * .32, 0, .78))
+        for o in (ear, inner): parent_keep(o, ear_piv)
+        b = front(s * .075, .36)
+        parent_keep(ico('Blush' + sfx, .019, (b.x - .004, b.y, b.z), PINK, scale=(.45, 1, .6), sub=1), head)
+        w0 = front(s * .03, .345)
+        for k in range(3):
+            wh = cone('Whisker%d%s' % (k, sfx), .0028, .0016, .14, (w0.x - .01, s * .095, .343 + (k - 1) * .012), CREAM, verts=4,
+                      rot=(math.pi / 2, 0, -s * (.25 + (k - 1) * .12)))
+            parent_keep(wh, head)
+    eyes_open = empty('EyesOpen', (.27, 0, .38), head)
+    eyes_shut = empty('EyesShut', (.27, 0, .38), head)
+    for s in (1, -1):
+        sfx = 'L' if s > 0 else 'R'
+        e = front(s * .045, .403)
+        parent_keep(ico('Iris' + sfx, .029, (e.x - .004, e.y, e.z), AMBER, scale=(.32, 1, 1.06)), eyes_open)
+        parent_keep(ico('Pupil' + sfx, .0205, (e.x - .0005, e.y, e.z - .001), INK, scale=(.32, 1, 1.08)), eyes_open)
+        parent_keep(ico('Shine' + sfx, .0085, (e.x + .006, e.y + s * .008, e.z + .011), WHITE, sub=2), eyes_open)
+        parent_keep(ico('Shine2' + sfx, .004, (e.x + .006, e.y - s * .007, e.z - .009), WHITE, sub=1), eyes_open)
+        parent_keep(arc('Lid' + sfx, .021, .0035, (e.x + .001, e.y, e.z + .004), INK), eyes_shut)
+    # open mouth (hidden unless she meows or yawns)
+    mo = front(0, .332)
+    parent_keep(ico('MouthOpen', .02, (mo.x - .003, 0, mo.z), mat('MouthIn', 0x8E3A3A, .5), scale=(.35, .85, 1), sub=2), head)
+    n = front(0, .372)
+    parent_keep(cone('Nose', .019, .002, .018, (n.x + .006, 0, n.z), PINK, verts=3, rot=(math.pi, 0, math.pi / 2)), head)
+    for s in (1, -1):
+        m = front(s * .011, .337)
+        parent_keep(box('Mouth' + ('L' if s > 0 else 'R'), (.006, .022, .006), (m.x + .002, m.y, m.z), INK, rot=(s * .6, 0, 0)), head)
+
+    # legs: pivot at the hip, organic thigh/shin/paw, cream socks
+    for name, x, y, back in (('LegFL', .15, .075, False), ('LegFR', .15, -.075, False), ('LegBL', -.15, .08, True), ('LegBR', -.15, -.08, True)):
+        piv = empty(name, (x, y, .205), body)
+        els = ([{'co': (x, y, .19), 'r': .07, 'size': (1.25, .85, 1.3)}, {'co': (x + .02, y, .08), 'r': .036, 'size': (1, 1, 1.6)}] if back
+               else [{'co': (x, y, .17), 'r': .046, 'size': (1, 1, 1.5)}, {'co': (x + .005, y, .08), 'r': .035, 'size': (1, 1, 1.6)}])
+        els.append({'co': (x + .02, y, .022), 'r': .038, 'size': (1.35, 1.05, .6)})
+        leg = blob(name + 'Mesh', els, FUR, res=.012, ratio=.5)
+        paint(leg, [(CREAM, lambda c, n: c.z < .055)])
+        parent_keep(leg, piv)
+
+    # tail: a chain of pivots, each with a short tapered segment
+    parent = body
+    for i in range(7):
+        piv = empty('Tail%d' % i, (-.24 - i * .072, 0, .31), parent)
+        r = .036 - i * .0027
+        m = CREAM if i == 6 else (DARK if i % 2 else FUR)
+        seg = cone('TailSeg%d' % i, r, r * .85, .082, (-.24 - i * .072 - .036, 0, .31), m, verts=7, rot=(0, math.pi / 2, 0))
+        parent_keep(seg, piv)
+        parent = piv
+    parent_keep(ico('TailTip', .022, (-.24 - 7 * .072 + .01, 0, .31), CREAM, sub=1), parent)
+    return root
+
+# ---------------------------------------------------------------- people
+def build_person():
+    SKIN, COAT, COATD, TRIM = mat('Skin', 0xE0AC85), mat('Coat', 0x3F5E4A), mat('CoatDark', 0x2F4638), mat('Trim', 0xE2C28A)
+    SCARF, HAIR, HAT, HATT = mat('Scarf', 0xC0392B), mat('Hair', 0x5A3720), mat('Hat', 0x8E3B35), mat('HatTrim', 0xF4E8D4)
+    MITT, PANTS, BOOTS, SOLE = mat('Mitt', 0x6B4A35), mat('Pants', 0x3B3A4A), mat('Boots', 0x5A3A26), mat('Sole', 0x2A211C)
+    EW, EYE, INK, BLUSH = mat('EyeWhite', 0xFFFFFF, .3), mat('Eye', 0x3A2A20, .3), mat('Ink', 0x1E1512, .4), mat('Blush', 0xEE9A8E)
+
+    root = empty('Person', (0, 0, 0))
+    torso = empty('Torso', (0, 0, 0), root)
+    coat = blob('CoatBody', [
+        {'co': (0, 0, 1.08), 'r': .175, 'size': (1.05, .75, 1.1)},
+        {'co': (0, 0, .9), 'r': .18, 'size': (1.05, .8, 1.0)},
+        {'co': (0, 0, .75), 'r': .2, 'size': (1.06, .86, .62)},
+        {'co': (.17, 0, 1.19), 'r': .08}, {'co': (-.17, 0, 1.19), 'r': .08},
+    ], COAT, res=.025, ratio=.45)
+    paint(coat, [(COATD, lambda c, n: c.z < .72)])
+    parent_keep(coat, torso)
+    for i in range(3): parent_keep(ico('Button%d' % i, .018, (0, -.158, 1.12 - i * .12), TRIM, sub=1), torso)
+    parent_keep(cone('Neck', .055, .05, .12, (0, 0, 1.36), SKIN, verts=8), torso)
+    parent_keep(torus('Scarf', .12, .046, (0, 0, 1.31), SCARF), torso)
+    parent_keep(box('ScarfTail', (.075, .03, .22), (.075, -.13, 1.2), SCARF, rot=(-.1, 0, .12), bevel=.008), torso)
+
+    head = empty('Head', (0, 0, 1.47), torso)
+    skull = blob('Face', [
+        {'co': (0, 0, 1.52), 'r': .15, 'size': (1, 1, 1.08)},
+        {'co': (0, -.03, 1.44), 'r': .1, 'size': (1, .9, .9)},
+        {'co': (.06, -.08, 1.46), 'r': .05}, {'co': (-.06, -.08, 1.46), 'r': .05},
+    ], SKIN, res=.016, ratio=.5)
+    parent_keep(skull, head)
+    face = lambda x, z: surf(skull, (x, -1, z), (0, 1, 0))
+    nz = face(0, 1.49)
+    parent_keep(ico('Nose', .028, (0, nz.y - .008, 1.49), SKIN, scale=(1, 1, 1.25), sub=1), head)
+    for s in (1, -1):
+        sfx = 'L' if s > 0 else 'R'
+        side = surf(skull, (s * 1, 0, 1.5), (-s, 0, 0))
+        parent_keep(ico('Ear' + sfx, .036, (side.x + s * .005, -.005, 1.5), SKIN, scale=(.5, 1, 1.25), sub=1), head)
+        e = face(s * .055, 1.53)
+        parent_keep(ico('EyeW' + sfx, .024, (e.x, e.y + .004, e.z), EW, scale=(1, .55, 1.12)), head)
+        parent_keep(ico('Iris' + sfx, .015, (e.x, e.y - .01, e.z - .002), EYE), head)
+        parent_keep(ico('Glint' + sfx, .005, (e.x - s * .005, e.y - .021, e.z + .007), EW, sub=1), head)
+        b = face(s * .057, 1.578)
+        parent_keep(box('Brow' + sfx, (.05, .012, .012), (b.x, b.y - .004, b.z), HAIR, rot=(0, -s * .15, 0)), head)
+        c = face(s * .085, 1.465)
+        parent_keep(ico('Cheek' + sfx, .022, (c.x, c.y + .002, c.z), BLUSH, scale=(1, .4, .7), sub=1), head)
+    m = face(0, 1.443)
+    parent_keep(box('SmileMid', (.022, .008, .007), (0, m.y - .002, 1.443), INK), head)
+    for s in (1, -1):
+        me = face(s * .017, 1.449)
+        parent_keep(box('SmileEnd' + ('L' if s > 0 else 'R'), (.016, .008, .007), (s * .017, me.y - .002, 1.449), INK, rot=(0, -s * .55, 0)), head)
+
+    def hair(name, extra):
+        o = blob(name, [{'co': (0, .03, 1.6), 'r': .155, 'size': (1.02, 1.05, .72)}, {'co': (0, .07, 1.52), 'r': .135}] + extra, HAIR, res=.016, ratio=.5)
+        parent_keep(o, head)
+    hair('Hair_short', [])
+    hair('Hair_long', [{'co': (0, .07, 1.4), 'r': .14, 'size': (1.05, .7, 1.45)}])
+    hair('Hair_bun', [{'co': (0, .09, 1.72), 'r': .07}])
+    hair('Hair_pony', [{'co': (0, .17, 1.46), 'r': .045, 'size': (1, 1, 2.3)}])
+    beard = blob('Beard', [{'co': (0, -.075, 1.42), 'r': .1, 'size': (1.1, .8, .9)}, {'co': (.03, -.148, 1.466), 'r': .026}, {'co': (-.03, -.148, 1.466), 'r': .026}], HAIR, res=.014, ratio=.5)
+    parent_keep(beard, head)
+
+    def hat_dome(name, size, z, y=.01):
+        return blob(name, [{'co': (0, y, z), 'r': .165, 'size': size}], HAT, res=.016, ratio=.5)
+    beanie = hat_dome('Hat_beanie', (1.04, 1.04, .74), 1.625)
+    for o in (torus('BeanieCuff', .155, .03, (0, .005, 1.585), HATT), ico('BeaniePom', .055, (0, .01, 1.79), HATT)): parent_keep(o, beanie)
+    parent_keep(beanie, head)
+    earflap = hat_dome('Hat_earflap', (1.05, 1.05, .7), 1.615)
+    for s in (1, -1): parent_keep(box('Flap' + ('L' if s > 0 else 'R'), (.04, .085, .13), (s * .158, 0, 1.5), HAT, bevel=.012), earflap)
+    parent_keep(ico('FlapPom', .04, (0, .01, 1.74), HATT, sub=1), earflap)
+    parent_keep(earflap, head)
+    cap = hat_dome('Hat_cap', (1.02, 1.02, .6), 1.62)
+    parent_keep(box('Visor', (.2, .12, .016), (0, -.175, 1.6), HAT, rot=(-.18, 0, 0), bevel=.006), cap)
+    parent_keep(ico('CapButton', .02, (0, .01, 1.72), HATT, sub=1), cap)
+    parent_keep(cap, head)
+    brim = cone('Hat_brim', .13, .12, .17, (0, 0, 1.715), HAT, verts=10)
+    for o in (cone('BrimDisc', .27, .27, .02, (0, 0, 1.635), HAT, verts=14), cone('BrimBand', .136, .134, .04, (0, 0, 1.66), HATT, verts=10)): parent_keep(o, brim)
+    parent_keep(brim, head)
+    hood = blob('Hat_hood', [{'co': (0, .04, 1.54), 'r': .2, 'size': (1.06, 1.02, 1.08)},
+                             {'co': (0, -.14, 1.5), 'r': .16, 'size': (.9, 1, 1.0), 'neg': True}], HAT, res=.018, ratio=.5)
+    parent_keep(torus('HoodRim', .135, .035, (0, -.09, 1.5), HATT, rot=(math.pi / 2, 0, 0)), hood)
+    parent_keep(hood, head)
+    kerchief = hat_dome('Hat_kerchief', (1.04, 1.06, .8), 1.585, y=.03)
+    parent_keep(ico('KerchiefKnot', .035, (0, .14, 1.47), HAT, sub=1), kerchief)
+    parent_keep(kerchief, head)
+    glasses = empty('Glasses', (0, 0, 1.47), head)
+    for s in (1, -1): parent_keep(torus('Lens' + ('L' if s > 0 else 'R'), .03, .005, (s * .056, -.162, 1.53), INK, rot=(math.pi / 2, 0, 0), seg=12, ring=4), glasses)
+    parent_keep(box('Bridge', (.03, .006, .006), (0, -.165, 1.54), INK), glasses)
+
+    for s, side in ((1, 'L'), (-1, 'R')):
+        arm = empty('Arm' + side, (s * .27, 0, 1.2), torso)
+        upper = blob('Sleeve' + side, limb((s * .26, 0, 1.19), (s * .275, 0, .93), .05, .045), COAT, res=.016, ratio=.5)
+        parent_keep(upper, arm)
+        elbow = empty('Elbow' + side, (s * .275, 0, .94), arm)
+        fore = blob('Forearm' + side, limb((s * .275, 0, .95), (s * .275, 0, .75), .045, .04), COAT, res=.016, ratio=.5)
+        parent_keep(fore, elbow)
+        parent_keep(torus('Cuff' + side, .05, .018, (s * .275, 0, .745), TRIM, seg=10, ring=4), elbow)
+        mitt = blob('Mitt' + side, [{'co': (s * .275, -.01, .68), 'r': .05, 'size': (.8, 1.1, 1.15)}, {'co': (s * .245, -.045, .7), 'r': .022}], MITT, res=.012, ratio=.5)
+        parent_keep(mitt, elbow)
+    for s, side in ((1, 'L'), (-1, 'R')):
+        leg = empty('Leg' + side, (s * .1, 0, .64), root)
+        parent_keep(blob('Thigh' + side, limb((s * .1, 0, .68), (s * .1, 0, .33), .075, .064), PANTS, res=.016, ratio=.5), leg)
+        knee = empty('Knee' + side, (s * .1, 0, .34), leg)
+        parent_keep(blob('Shin' + side, limb((s * .1, 0, .36), (s * .1, 0, .1), .062, .055), PANTS, res=.016, ratio=.5), knee)
+        boot = blob('Boot' + side, [{'co': (s * .1, -.035, .065), 'r': .075, 'size': (1.0, 1.6, .78)}, {'co': (s * .1, 0, .12), 'r': .066}], BOOTS, res=.014, ratio=.5)
+        parent_keep(boot, knee)
+        # rounded rubber sole that follows the boot's footprint instead of a flat plate
+        parent_keep(blob('Sole' + side, [{'co': (s * .1, -.04, .03), 'r': .07, 'size': (.95, 1.62, .34)}], SOLE, res=.012, ratio=.5), knee)
+    return root
+
+# ---------------------------------------------------------------- preview renders
+def preview(root, path, cam_loc, target, size=640, hide=(), show=()):
+    sc = bpy.context.scene
+    sc.render.engine = 'BLENDER_WORKBENCH'
+    sh = sc.display.shading
+    sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_shadows = True; sh.show_cavity = True
+    sc.render.resolution_x = size; sc.render.resolution_y = size
+    sc.render.image_settings.file_format = 'PNG'
+    sc.render.film_transparent = False
+    if not sc.world: sc.world = bpy.data.worlds.new('World')
+    sc.world.color = (0.18, 0.14, 0.12)
+    cam = bpy.data.objects.get('PreviewCam')
+    if not cam:
+        cam = bpy.data.objects.new('PreviewCam', bpy.data.cameras.new('PreviewCam')); coll().objects.link(cam)
+    cam.location = cam_loc
+    d = Vector(target) - Vector(cam_loc)
+    cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    cam.data.lens = 50
+    sc.camera = cam
+    for o in root.children_recursive:
+        if o.name in hide: o.hide_render = True; [setattr(c, 'hide_render', True) for c in o.children_recursive]
+        if o.name in show: o.hide_render = False; [setattr(c, 'hide_render', False) for c in o.children_recursive]
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+cat = build_cat()
+export(cat, os.path.join(OUT, 'cat.glb'))
+if PREVIEW:
+    preview(cat, os.path.join(OUT, 'preview_cat_front.png'), (.95, -.75, .55), (.08, 0, .27), hide=['EyesShut', 'MouthOpen'])
+    preview(cat, os.path.join(OUT, 'preview_cat_face.png'), (.75, -.22, .43), (.3, 0, .38), hide=['EyesShut', 'MouthOpen'])
+    preview(cat, os.path.join(OUT, 'preview_cat_side.png'), (.05, -1.25, .4), (0, 0, .25), hide=['EyesShut', 'MouthOpen'])
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+person = build_person()
+export(person, os.path.join(OUT, 'people.glb'))
+if PREVIEW:
+    HATS = ['Hat_beanie', 'Hat_earflap', 'Hat_cap', 'Hat_brim', 'Hat_hood', 'Hat_kerchief']
+    HAIRS = ['Hair_short', 'Hair_long', 'Hair_bun', 'Hair_pony', 'Beard', 'Glasses']
+    looks = [('A', ['Hat_beanie', 'Hair_short', 'Beard']), ('B', ['Hair_bun', 'Glasses']), ('C', ['Hat_hood', 'Hair_long']), ('D', ['Hat_brim', 'Hair_pony'])]
+    for tag, on in looks:
+        preview(person, os.path.join(OUT, 'preview_person_%s.png' % tag), (.9, -2.6, 1.35), (0, 0, .95), hide=HATS + HAIRS, show=on)
+print('BUILD_OK', OUT)

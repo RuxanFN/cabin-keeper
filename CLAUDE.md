@@ -1,0 +1,25 @@
+# Cabin Keeper
+
+A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged as a Windows Electron app.
+
+## Where things are
+- `cabin-keeper/cabin-keeper.html`: the whole game (scene, systems, UI, audio). Large file: search it, don't read it whole.
+- `cabin-keeper/assets/*.json`: 3D models as glTF JSON (cabin, items, furniture, people, cat), plus `music/` and `sfx/`.
+- `cabin-keeper/blender/`: Blender build scripts (`build_cabin.py`, `build_items.py`, `build_furniture.py`, `build_models.py`) and `glb_to_json.js`.
+- `cabin-keeper/desktop/`: the Electron wrapper. `tools/build-app.js` then `tools/package.mjs` build `dist/Cabin Keeper-win32-x64/Cabin Keeper.exe`.
+
+## Build and run
+- Rebuild models: `blender.exe -b --factory-startup --python blender/build_items.py -- assets`, then `node blender/glb_to_json.js`.
+  Scriptable Blender: `C:\Users\Kevin\AppData\Local\Programs\Blender\blender-5.3.0-windows-x64\blender.exe`.
+- Build the app: in `cabin-keeper/desktop`, run `node tools/build-app.js` then `node tools/package.mjs`.
+- Zip for sharing: in `desktop/dist`, run `tar -a -c -f "Cabin Keeper-win32-x64.zip" "Cabin Keeper-win32-x64"` (Compress-Archive fails while the exe is open).
+- Test: launch the exe with `--remote-debugging-port=9333` and drive it over CDP.
+
+## Habits the player cares about
+- Back up and restore the localStorage save `cabin-keeper-save-v1` around every test, then reload the page. Otherwise the running game autosaves test state.
+- Mute audio in tests.
+- After every feature, hunt for clipping and floating objects with close-up screenshots, and fix them before shipping.
+- Send screenshot previews of visual changes.
+- Keep everything cozy, low-poly and indie, and keep the UI consistent: cream pixel-font text with a soft dark glow, floating over the scene.
+- Model new props properly in Blender. No placeholder shapes or flat PNG-looking decals.
+- Order work as bugs first, then clarity, then polish.

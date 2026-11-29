@@ -1,0 +1,709 @@
+"""
+Props for Cabin Keeper: things you hold (axe, log, firewood, bowl, mug, basket) and pantry ingredients.
+
+  blender.exe -b --factory-startup --python build_items.py -- <out_dir> [--preview]
+
+Writes items.glb. Every prop is a top-level node named Item_* or Ing_*, built around its own origin in metres.
+The bowl's soup uses a material named "Soup" so the game can tint it per recipe.
+"""
+import bpy, math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import importlib.util
+spec = importlib.util.spec_from_file_location('bm', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build_models.py'))
+# Reuse the helpers from build_models.py without running its build: read the helper section only.
+src = open(spec.origin, encoding='utf8').read()
+helpers = src.split('# ---------------------------------------------------------------- Biscuit')[0]
+ns = {'__file__': spec.origin}
+exec(compile(helpers.replace("ARGS = sys.argv", "ARGS = []  # overridden below\n_ignored = sys.argv"), spec.origin, 'exec'), ns)
+globals().update({k: v for k, v in ns.items() if not k.startswith('__')})
+
+ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+OUT = ARGS[0] if ARGS else os.path.dirname(os.path.abspath(__file__))
+PREVIEW = '--preview' in ARGS
+from mathutils import Vector
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+M = {
+    'Bark': mat('Bark', 0x5E3F28), 'WoodEnd': mat('WoodEnd', 0xD9B27C), 'Ring': mat('Ring', 0xB48A58), 'Wood': mat('Wood', 0xC9965E),
+    'Handle': mat('Handle', 0x8A6340, .6), 'Steel': mat('Steel', 0x8F969C, .35), 'Edge': mat('Edge', 0xD5DADF, .25), 'Iron': mat('Iron', 0x2E2A28, .5),
+    'Bowl': mat('Bowl', 0xC98582, .45), 'Glaze': mat('Glaze', 0xF1E3CF, .4), 'Soup': mat('Soup', 0xC9792E, .35),
+    'Mug': mat('Mug', 0xE9D8C0, .45), 'Cocoa': mat('Cocoa', 0x5C3320, .3), 'Mallow': mat('Mallow', 0xFFF8F0, .8),
+    'Wicker': mat('Wicker', 0xB4895A), 'WickerD': mat('WickerDark', 0x8E6A42), 'Cloth': mat('Cloth', 0xC0392B), 'ClothW': mat('ClothLight', 0xF4E8D4),
+    'Potato': mat('Potato', 0xB98A55), 'Eye': mat('PotatoEye', 0x7A5A35), 'Carrot': mat('Carrot', 0xE07B2C), 'Leaf': mat('Leaf', 0x5E8C4A), 'LeafD': mat('LeafDark', 0x3F6B35),
+    'Onion': mat('Onion', 0xD9A55A), 'OnionD': mat('OnionDark', 0xA8743A), 'TurnipW': mat('TurnipWhite', 0xEFE6E0), 'TurnipP': mat('TurnipPurple', 0x8E5A8A),
+    'Stem': mat('MushStem', 0xEDE1CC), 'Cap': mat('MushCap', 0xA8754F), 'Corn': mat('Corn', 0xEFC94A), 'Husk': mat('Husk', 0xA9C47E),
+    'Honey': mat('Honey', 0xD9921E, .2), 'Glass': mat('Glass', 0xE8D7A8, .15), 'Twine': mat('Twine', 0xC8B08A),
+    'Milk': mat('Milk', 0xF4F0E8, .4), 'Blue': mat('JugBlue', 0x557A8C, .4), 'Cream': mat('CreamJug', 0xF3E2B8, .4),
+    'Burlap': mat('Burlap', 0xB99B6B), 'BurlapD': mat('BurlapDark', 0x9C8156), 'Rope': mat('Rope', 0x8A6A44), 'Tin': mat('Tin', 0x9C3B2E, .4), 'Label': mat('Label', 0xF1E3CF),
+}
+roots = []
+def item(name, x):
+    r = empty(name, (x, 0, 0)); roots.append(r); return r
+def put(o, parent): parent_keep(o, parent); return o
+
+# ----- axe: handle along +Z, blade facing +X at the top
+M['Hickory'] = mat('Hickory', 0xB98A57, .55); M['HickoryD'] = mat('HickoryDark', 0x8F6238, .6)
+M['Leather'] = mat('Leather', 0x5A3826, .7); M['Forged'] = mat('Forged', 0x3A3B40, .45); M['Wedge'] = mat('Wedge', 0x4A3322, .7)
+def obj_from(name, verts, faces, mats, face_mat=None, smooth=False):
+    me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o)
+    for m in mats: o.data.materials.append(m)
+    if face_mat:
+        for i, p in enumerate(o.data.polygons): p.material_index = face_mat(i)
+    for p in o.data.polygons: p.use_smooth = smooth
+    return o
+x = 0
+axe = item('Item_axe', x)
+L = .76
+# handle: lofted elliptical rings along a gentle S-curve, swelling into a flared knob at the bottom
+def spine(z): return .009 * math.sin(math.pi * z / L) - .004 * math.sin(2 * math.pi * z / L)
+def rad(z):
+    t = z / L
+    r = .0165 + .0035 * (1 - t) - .002 * math.sin(math.pi * t)      # thicker at the grip, slimmer mid, filling out under the head
+    if z < .05: r += .011 * (1 - z / .05) ** 1.6                     # knob
+    if z > .62: r += .0025 * (z - .62) / .14                         # shoulder into the eye
+    return r
+NS, NZ = 14, 48
+hv, hf = [], []
+for k in range(NZ + 1):
+    z = k / NZ * L; r = rad(z); cx = spine(z)
+    for s_ in range(NS):
+        a = s_ / NS * 2 * math.pi
+        hv.append((x + cx + math.cos(a) * r * 1.18, math.sin(a) * r * .82, z))
+for k in range(NZ):
+    for s_ in range(NS):
+        a0, a1 = k * NS + s_, k * NS + (s_ + 1) % NS
+        hf.append((a0, a1, a1 + NS, a0 + NS))
+hv.append((x + spine(0), 0, -.003)); hf += [(len(hv) - 1, (s_ + 1) % NS, s_) for s_ in range(NS)]
+hv.append((x + spine(L), 0, L + .002)); top = len(hv) - 1; hf += [(top, NZ * NS + s_, NZ * NS + (s_ + 1) % NS) for s_ in range(NS)]
+handle = obj_from('AxeHandle', hv, hf, [M['Hickory'], M['HickoryD']], face_mat=lambda i: 1 if (i // NS) < 3 else 0, smooth=True)
+put(handle, axe)
+# leather grip wrap: a spiral of slightly tilted bands
+for i in range(14):
+    z = .075 + i * .0105
+    t = torus('Wrap', rad(z) * 1.02, .0058, (x + spine(z), 0, z), M['Leather'], seg=18, ring=5)
+    t.scale = (1.18, .82, 1); t.rotation_euler = (.22, 0, 0); put(t, axe)
+# head: side profile swept across a tapering thickness - poll, eye, cheeks, flared bearded bit, convex edge
+ZC = .675
+NX, NK = 30, 11
+hv, hf, cols = [], [], []
+def prof(xx):
+    if xx <= .022: return .036, -.036, .044
+    s_ = min(1.0, max(0.0, (xx - .022) / .148))
+    return .036 + .052 * s_ ** 1.55, -.036 - .07 * s_ ** 1.3, .044 * (1 - s_) ** 1.15 + .0028
+xs = [-.046 + i / (NX - 1) * (.17 + .046) for i in range(NX)]
+for i, xx in enumerate(xs):
+    tz, bz, th = prof(xx)
+    if i == 0: th *= .9
+    for j in range(NK):
+        v = j / (NK - 1); zz = bz + (tz - bz) * v; vn = 2 * v - 1
+        bulge = .012 * (1 - vn * vn) * max(0, (xx - .12) / .05)              # convex cutting edge
+        round_ = 1 - .3 * vn ** 4                                            # rounded top/bottom of the cheeks
+        for side in (1, -1):
+            hv.append((x + xx + bulge, side * th / 2 * round_, ZC + zz))
+idx = lambda i, j, side: (i * NK + j) * 2 + (0 if side > 0 else 1)
+for i in range(NX - 1):
+    for j in range(NK - 1):
+        hf.append((idx(i, j, 1), idx(i + 1, j, 1), idx(i + 1, j + 1, 1), idx(i, j + 1, 1))); cols.append(i)
+        hf.append((idx(i, j, -1), idx(i, j + 1, -1), idx(i + 1, j + 1, -1), idx(i + 1, j, -1))); cols.append(i)
+    hf.append((idx(i, NK - 1, 1), idx(i + 1, NK - 1, 1), idx(i + 1, NK - 1, -1), idx(i, NK - 1, -1))); cols.append(i)
+    hf.append((idx(i, 0, 1), idx(i, 0, -1), idx(i + 1, 0, -1), idx(i + 1, 0, 1))); cols.append(i)
+for j in range(NK - 1):
+    hf.append((idx(0, j, 1), idx(0, j + 1, 1), idx(0, j + 1, -1), idx(0, j, -1))); cols.append(0)
+    hf.append((idx(NX - 1, j, 1), idx(NX - 1, j, -1), idx(NX - 1, j + 1, -1), idx(NX - 1, j + 1, 1))); cols.append(NX - 1)
+edge_from = next(i for i, xx in enumerate(xs) if xx > .138)
+head = obj_from('AxeHead', hv, hf, [M['Forged'], M['Steel'], M['Edge']],
+                face_mat=lambda f: 2 if cols[f] >= edge_from else (0 if xs[cols[f]] < .03 else 1))
+put(head, axe)
+# the wooden wedge and iron pin showing at the top of the eye
+put(box('AxeWedge', (.034, .006, .008), (x + spine(L) , 0, ZC + .038), M['Wedge'], bevel=.002), axe)
+put(cone('AxePin', .0045, .0045, .006, (x + spine(L), 0, ZC + .041), M['Iron'], verts=8), axe)
+
+# ----- log: bark cylinder with end grain
+x = .5
+log = item('Item_log', x)
+put(cone('LogBark', .11, .105, .45, (x, 0, 0), M['Bark'], verts=9, rot=(0, math.pi / 2, 0)), log)
+for s in (1, -1):
+    put(cone('LogEnd%d' % s, .1, .1, .012, (x + s * .226, 0, 0), M['WoodEnd'], verts=9, rot=(0, math.pi / 2, 0)), log)
+    put(torus('LogRing%d' % s, .055, .007, (x + s * .233, 0, 0), M['Ring'], rot=(0, math.pi / 2, 0), seg=9, ring=3), log)
+
+# ----- firewood bundle: three split wedges
+x = 1.0
+fw = item('Item_firewood', x)
+for i, (dy, dz, rz) in enumerate([(-.06, 0, .2), (.06, 0, -.15), (0, .085, .05)]):
+    w = cone('Split%d' % i, .07, .068, .42, (x, dy, dz), M['Wood'], verts=3, rot=(0, math.pi / 2, 0))
+    paint(w, [(M['Bark'], lambda c, n: n.y * (1 if dy >= 0 else -1) > .6 or n.z > .75)])
+    w.rotation_euler = (rz, 0, 0); put(w, fw)
+
+# ----- lathe + tube helpers for smooth round crockery
+def lathe(name, prof, mats, mat_of=lambda k: 0, seg=48, x0=0.0, bottom=None, top=None):
+    """Revolve a (r, z) profile around Z. bottom/top: z of a centre vertex closing the first/last ring."""
+    vs, fs, fm = [], [], []
+    n = len(prof)
+    for (r, z) in prof:
+        for k in range(seg):
+            a = k / seg * 2 * math.pi
+            vs.append((x0 + math.cos(a) * r, math.sin(a) * r, z))
+    for i in range(n - 1):
+        for k in range(seg):
+            fs.append((i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k)); fm.append(mat_of(i))
+    if bottom is not None:
+        vs.append((x0, 0, bottom)); c = len(vs) - 1
+        for k in range(seg): fs.append((c, (k + 1) % seg, k)); fm.append(mat_of(0))
+    if top is not None:
+        vs.append((x0, 0, top)); c = len(vs) - 1; base = (n - 1) * seg
+        for k in range(seg): fs.append((c, base + k, base + (k + 1) % seg)); fm.append(mat_of(n - 2))
+    o = obj_from(name, vs, fs, mats, face_mat=lambda f: fm[f], smooth=True)
+    return o
+
+def disc(name, r, z, m, x0=0.0, rings=6, seg=48):
+    """A flat round surface with concentric rings (so the game can ripple it)."""
+    vs, fs = [(x0, 0, z)], []
+    for j in range(1, rings + 1):
+        rr = r * j / rings
+        for k in range(seg):
+            a = k / seg * 2 * math.pi; vs.append((x0 + math.cos(a) * rr, math.sin(a) * rr, z))
+    for k in range(seg): fs.append((0, 1 + k, 1 + (k + 1) % seg))
+    for j in range(rings - 1):
+        b0, b1 = 1 + j * seg, 1 + (j + 1) * seg
+        for k in range(seg): fs.append((b0 + k, b1 + k, b1 + (k + 1) % seg, b0 + (k + 1) % seg))
+    return obj_from(name, vs, fs, [m], smooth=True)
+
+def tube_c(name, pts, r, m, seg=12, up=None):
+    vs, fs = [], []
+    n = len(pts)
+    for i, p in enumerate(pts):
+        p = Vector(p); t = (Vector(pts[min(n - 1, i + 1)]) - Vector(pts[max(0, i - 1)])).normalized()
+        a = (t.cross(Vector(up)).normalized() if up else t.orthogonal().normalized()); b = t.cross(a)
+        for k in range(seg):
+            ang = k / seg * 2 * math.pi; vs.append(tuple(p + (a * math.cos(ang) + b * math.sin(ang)) * r))
+    for i in range(n - 1):
+        for k in range(seg): fs.append((i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k))
+    vs.append(tuple(pts[0])); c0 = len(vs) - 1
+    for k in range(seg): fs.append((c0, (k + 1) % seg, k))
+    vs.append(tuple(pts[-1])); c1 = len(vs) - 1; base = (n - 1) * seg
+    for k in range(seg): fs.append((c1, base + k, base + (k + 1) % seg))
+    return obj_from(name, vs, fs, [m], smooth=True)
+
+def smooth_obj(o, levels=1):
+    mod = o.modifiers.new('sub', 'SUBSURF'); mod.levels = levels; mod.render_levels = levels
+    select_only(o); bpy.ops.object.modifier_apply(modifier=mod.name); bpy.ops.object.shade_smooth()
+    return o
+
+# ----- bowl of soup: glazed stoneware with a foot ring and a rolled rim
+x = 1.5
+bowl = item('Item_bowl', x)
+M['Bowl'] = mat('BowlClay', 0xB86A4E, .5)
+BOWL_PROF = [(.040, .0), (.046, .0), (.050, .004), (.048, .009), (.056, .013), (.070, .023), (.085, .038), (.097, .055), (.104, .068),
+             (.108, .074), (.106, .080), (.100, .082), (.096, .077),
+             (.094, .068), (.087, .052), (.074, .035), (.057, .022), (.035, .015), (.012, .013)]
+RIM_AT = 9
+put(lathe('BowlBody', BOWL_PROF, [M['Bowl'], M['Glaze']], mat_of=lambda i: 0 if i < RIM_AT else 1, x0=x, bottom=0.0, top=.013), bowl)
+soup = disc('SoupTop', .088, .058, M['Soup'], x0=x, rings=7)
+put(soup, bowl)
+# what's floating in it: carrot coins, potato cubes, a few herbs
+for i, (dx, dy, kind) in enumerate([(.03, .02, 'c'), (-.035, .015, 'c'), (.005, -.04, 'c'), (-.012, .035, 'p'), (.04, -.02, 'p'), (-.04, -.025, 'p')]):
+    if kind == 'c':
+        o = cone('Chunk%d' % i, .012, .012, .005, (x + dx, dy, .061), M['Carrot'], verts=16)
+    else:
+        o = box('Chunk%d' % i, (.014, .014, .012), (x + dx, dy, .061), M['Potato'], rot=(0, 0, i * .7), bevel=.003)
+    put(o, soup)
+for i in range(7):
+    a = i * 2.4; rr = .02 + (i % 3) * .018
+    put(ico('Herb%d' % i, .0045, (x + math.cos(a) * rr, math.sin(a) * rr, .0595), M['Leaf'], scale=(1.4, 1, .35), sub=1), soup)
+# a spoon resting in the bowl: its bowl dipped under the soup, the handle rising out and lying over the rim
+spoon = empty('Spoon', (x + .02, .0, .05), bowl)
+ctrl = [(x - .006, -.004, .044), (x + .02, .002, .05), (x + .05, .009, .062), (x + .08, .016, .077), (x + .101, .021, .0855), (x + .12, .026, .089), (x + .145, .032, .091)]
+def catmull(pts, n):
+    out = []
+    for i in range(len(pts) - 1):
+        p0, p1, p2, p3 = [Vector(pts[max(0, min(len(pts) - 1, j))]) for j in (i - 1, i, i + 1, i + 2)]
+        for k in range(n):
+            t = k / n; t2, t3 = t * t, t * t * t
+            out.append(tuple(.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)))
+    out.append(pts[-1]); return out
+put(tube_c('SpoonHandle', catmull(ctrl, 6), .0042, M['Steel'], seg=12, up=(0, 0, 1)), spoon)
+sb = ico('SpoonBowl', .021, (x - .018, -.008, .041), M['Steel'], scale=(1.3, .9, .35), sub=3); sb.rotation_euler = (0, .25, .25)
+select_only(sb); bpy.ops.object.shade_smooth(); put(sb, spoon)
+put(ico('SpoonTip', .0075, (x + .147, .0325, .0915), M['Steel'], scale=(1.6, 1.1, .45), sub=2), spoon)
+
+# ----- mug of cocoa: a bellied glazed mug, cream inside, a curved handle, marshmallows afloat
+x = 2.0
+mug = item('Item_mug', x)
+M['Mug'] = mat('MugRed', 0xA94438, .4)
+MUG_PROF = [(.036, .0), (.041, .001), (.043, .004), (.044, .010), (.047, .030), (.048, .055), (.047, .080), (.046, .095), (.047, .100),
+            (.046, .104), (.043, .105), (.041, .102),
+            (.041, .090), (.042, .060), (.041, .030), (.036, .012), (.020, .009), (.005, .009)]
+put(lathe('MugBody', MUG_PROF, [M['Mug'], M['Glaze']], mat_of=lambda i: 0 if i < 10 else 1, x0=x, bottom=0.0, top=.009), mug)
+hp = []
+for i in range(21):
+    t = i / 20; a = math.pi / 2 - t * math.pi
+    hp.append((x + .044 + math.cos(a) * .03, 0, .058 + math.sin(a) * .028))
+put(tube_c('MugHandle', hp, .0075, M['Mug'], seg=14, up=(0, 1, 0)), mug)
+cocoa = disc('CocoaTop', .0405, .092, M['Cocoa'], x0=x, rings=6)
+put(cocoa, mug)
+for i, (dx, dy, rz) in enumerate([(-.013, .009, 0), (.014, -.004, .7), (.0, -.018, 1.3)]):
+    mm = box('Mallow%d' % i, (.017, .017, .013), (x + dx, dy, .096), M['Mallow'], rot=(.2, .1 * i, rz), bevel=.0045)
+    select_only(mm); bpy.ops.object.shade_smooth(); put(mm, cocoa)
+
+# ----- wicker basket
+x = 2.5
+bk = item('Item_basket', x)
+# a woven basket: upright stakes, weavers stacked in alternating tones, a braided rim, a wrapped arched handle
+put(cone('BasketBase', .118, .118, .014, (x, 0, .007), M['WickerD'], verts=20), bk)
+rows = 10
+for k in range(rows):
+    z = .016 + k * .0122; r = .12 + (.158 - .12) * (z / .135)
+    w = torus('Weave', r, .0068, (x, 0, z), M['Wicker' if k % 2 else 'WickerD'], seg=28, ring=5)
+    w.scale = (1, 1, .9); put(w, bk)
+for s_ in range(18):
+    a = s_ / 18 * 2 * math.pi
+    p0 = Vector((x + math.cos(a) * .121, math.sin(a) * .121, .008)); p1 = Vector((x + math.cos(a) * .161, math.sin(a) * .161, .14))
+    d = p1 - p0; st = cone('Stake', .0042, .0036, d.length, tuple((p0 + p1) / 2), M['WickerD'], verts=5)
+    st.rotation_mode = 'QUATERNION'; st.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized()); put(st, bk)
+def tube(name, pts, r, m, seg=8):
+    """A smooth round tube along a polyline of 3D points."""
+    vs, fs = [], []
+    n = len(pts)
+    for i, p in enumerate(pts):
+        p = Vector(p); t = (Vector(pts[min(n - 1, i + 1)]) - Vector(pts[max(0, i - 1)])).normalized()
+        a = t.orthogonal().normalized(); b = t.cross(a)
+        for k in range(seg):
+            ang = k / seg * 2 * math.pi; vs.append(tuple(p + (a * math.cos(ang) + b * math.sin(ang)) * r))
+    for i in range(n - 1):
+        for k in range(seg): fs.append((i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k))
+    return obj_from(name, vs, fs, [m], smooth=True)
+# rim: two strands twisted around each other like a rope
+for strand in (0, 1):
+    pts = []
+    for i in range(241):
+        a = i / 240 * 2 * math.pi; tw = a * 22 + strand * math.pi
+        rr = .162 + math.cos(tw) * .0055
+        pts.append((x + math.cos(a) * rr, math.sin(a) * rr, .143 + math.sin(tw) * .0055))
+    put(tube('RimStrand', pts, .0062, M['Wicker' if strand else 'WickerD'], seg=7), bk)
+# handle: a bent cane with a cane strip spiralled tightly around it
+core = [(x + math.cos(i / 40 * math.pi) * .152, 0, .145 + math.sin(i / 40 * math.pi) * .16) for i in range(41)]
+put(tube('HandleCore', core, .0085, M['WickerD'], seg=10), bk)
+wrap = []
+for i in range(401):
+    u = i / 400; a = u * math.pi; c = Vector((x + math.cos(a) * .152, 0, .145 + math.sin(a) * .16))
+    tng = Vector((-math.sin(a) * .152, 0, math.cos(a) * .16)).normalized(); side = Vector((0, 1, 0)); up = tng.cross(side)
+    tw = u * 2 * math.pi * 30
+    wrap.append(tuple(c + (side * math.cos(tw) + up * math.sin(tw)) * .0105))
+put(tube('HandleWrap', wrap, .0032, M['Wicker'], seg=5), bk)
+# a soft gingham cloth tucked in, sagging in the middle with one corner flopped over the rim
+gx, gy = 14, 12
+cv, cf, cm = [], [], []
+for j in range(gy + 1):
+    for i in range(gx + 1):
+        u, v = i / gx, j / gy
+        px, py = -.12 + u * .27, -.1 + v * .2
+        pz = .126 - .02 * math.sin(u * math.pi) * math.sin(v * math.pi) + .004 * math.sin(u * 17 + v * 11)
+        over = math.hypot(px, py) - .155
+        if over > 0: d = over; px, py = px - d * .7 * px / (math.hypot(px, py)), py - d * .7 * py / (math.hypot(px, py)); pz = .146 - d * 1.4
+        cv.append((x + px, py, pz))
+for j in range(gy):
+    for i in range(gx):
+        a0 = j * (gx + 1) + i
+        quad = (a0, a0 + 1, a0 + gx + 2, a0 + gx + 1)
+        cf.append(quad); cm.append(((i // 2) + (j // 2)) % 2)
+        cf.append(tuple(reversed(quad))); cm.append(((i // 2) + (j // 2)) % 2)
+put(obj_from('BasketCloth', cv, cf, [M['Cloth'], M['ClothW']], face_mat=lambda f: cm[f]), bk)
+
+# ----- slatted wooden crate for the pantry (open top), 0.3 wide (z), 0.26 deep (x), 0.12 tall
+cr = item('Item_crate', 4.6)
+M['CrateWood'] = mat('CrateWood', 0xB88B5A, .8); M['CrateDark'] = mat('CrateDark', 0x8A6038, .8)
+X0 = 4.6
+put(box('CrateFloor', (.24, .28, .012), (X0, 0, .006), M['CrateDark'], bevel=.003), cr)
+for k in range(2):
+    z = .03 + k * .055
+    for sy in (-1, 1): put(box('SlatLong', (.26, .012, .04), (X0, sy * .144, z), M['CrateWood'], bevel=.004), cr)
+    for sx in (-1, 1): put(box('SlatEnd', (.012, .3, .04), (X0 + sx * .124, 0, z), M['CrateWood'], bevel=.004), cr)
+for sx in (-1, 1):
+    for sy in (-1, 1): put(box('Post', (.02, .02, .118), (X0 + sx * .122, sy * .142, .059), M['CrateDark'], bevel=.004), cr)
+
+# ----- ingredients: each one modelled properly, same footprint as before so the pantry shelves still fit
+from mathutils import noise as _noise
+for k, c, r in [('PotatoSpeck', 0x9A6E40, .9), ('PotatoLight', 0xCFA06A, .85), ('CarrotRing', 0xC9661F, .7), ('CarrotTip', 0xB85A1C, .7),
+                ('OnionSkin', 0xE6B66A, .75), ('OnionRoot', 0xE8D8B8, .9), ('OnionNeck', 0x8C5A2C, .9), ('TurnipBlush', 0xB07AA8, .6),
+                ('Gill', 0xD9C29A, .9), ('GillD', 0xB89A70, .9), ('CapRim', 0xC89566, .5), ('Kernel', 0xF2CD52, .35), ('KernelD', 0xDDB13C, .4),
+                ('HuskD', 0x8FA866, .8), ('HuskL', 0xC9D69A, .8), ('HoneyD', 0xB8740F, .15), ('Crock', 0xE9E1D2, .35), ('CrockD', 0xC9BFAE, .4),
+                ('MilkTop', 0xFBF8F2, .3), ('OatFlake', 0xE6D3A6, .9), ('BarleyGrain', 0xD2AD5E, .7), ('TinGold', 0xC9A04A, .3), ('TinRed', 0x9C3B2E, .35)]:
+    M[k] = mat(k, c, r)
+def jitter(o, amp, freq, seed=0.0):
+    """Nudge every vertex along its normal by smooth noise: lumps, wrinkles, the not-quite-round of real food."""
+    me = o.data
+    for v in me.vertices:
+        n = _noise.noise(v.co * freq + Vector((seed, seed * 1.7, seed * .3)))
+        v.co += v.normal * n * amp
+    me.update(); return o
+def joined(objs, name):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); o = bpy.context.active_object; o.name = name; return o
+def thick(o, t):
+    mod = o.modifiers.new('sol', 'SOLIDIFY'); mod.thickness = t; mod.offset = 0
+    select_only(o); bpy.ops.object.modifier_apply(modifier=mod.name); return o
+def ing(name, x, build):
+    r = item(name, x); build(r, x); return r
+def potato(r, x):
+    o = blob('PotatoBody', [{'co': (x, 0, .035), 'r': .04, 'size': (1.35, 1, .85)}, {'co': (x + .024, .008, .04), 'r': .026}, {'co': (x - .026, -.006, .033), 'r': .024}], M['Potato'], res=.0055, ratio=.7)
+    jitter(o, .0035, 38, 1.3); select_only(o); bpy.ops.object.shade_smooth()
+    paint(o, [(M['PotatoSpeck'], lambda c, n: _noise.noise(c * 160) > .42), (M['PotatoLight'], lambda c, n: n.z > .75 and _noise.noise(c * 90 + Vector((3, 3, 3))) > .1)]); put(o, r)
+    for i, (dx, dy) in enumerate([(.032, .018), (-.018, -.026), (.004, .03), (-.04, .01), (.02, -.02)]):   # eyes: little dark dimples sat on the skin
+        p = surf(o, (x + dx, dy, .2), (0, 0, -1)); e = ico('PEye%d' % i, .0042, tuple(p), M['Eye'], scale=(1.3, 1, .35), sub=1); e.location.z -= .001; put(e, r)
+def carrot(r, x):
+    L_ = .17
+    prof = [(.0005, 0), (.012, .001), (.021, .006), (.024, .016)]
+    for k in range(1, 23):
+        z = .016 + k / 22 * (L_ - .016); t = (z - .016) / (L_ - .016)
+        prof.append((max(.0012, .024 * (1 - t) ** .85 + .0011 * math.sin(z * 260)), z))   # tapering, with the little growth ridges
+    prof.append((.0005, L_ + .002))
+    o = lathe('CarrotRoot', prof, [M['Carrot'], M['CarrotRing']], mat_of=lambda i: 1 if i % 5 == 3 else 0, seg=14)
+    o.data.transform(__import__('mathutils').Matrix.Rotation(math.pi / 2, 4, 'Y')); o.location = (x - .085, 0, .024)
+    for v in o.data.vertices: v.co.y += .006 * math.sin(v.co.x / L_ * math.pi); v.co.z -= .004 * math.sin(v.co.x / L_ * math.pi)   # a gentle bend
+    jitter(o, .0012, 70, 2.1); put(o, r)
+    for i, (yy, up) in enumerate([(-.014, .05), (0, .07), (.014, .055), (.006, .035)]):   # fronds: stems with feathery leaflets
+        pts = [(x - .088, yy * .3, .03), (x - .11, yy * .8, .03 + up * .4), (x - .135, yy * 1.3, .03 + up * .75), (x - .155, yy * 1.6, .03 + up)]
+        put(tube_c('CarrotStem%d' % i, catmull(pts, 4), .0022, M['LeafD'], seg=6), r)
+        for j in range(5):
+            t = .35 + j * .15; a, b = Vector(pts[1]), Vector(pts[3]); p = a.lerp(b, t)
+            for s in (-1, 1):
+                lf = ico('CarrotLeaf', .007, (p.x - .002, p.y + s * .006, p.z), M['Leaf' if (i + j) % 2 else 'LeafD'], scale=(1.4, .55, .25), sub=1, rot=(s * .6, .3, s * .5)); put(lf, r)
+def onion(r, x):
+    prof = [(.0005, .0), (.01, .002), (.026, .009), (.039, .022), (.046, .038), (.045, .052), (.039, .066), (.028, .079), (.017, .089), (.009, .098), (.006, .108), (.0005, .112)]
+    o = lathe('OnionBody', prof, [M['Onion']], seg=28, x0=x); jitter(o, .0012, 55, 4.2)
+    paint(o, [(M['OnionNeck'], lambda c, n: c.z > .094), (M['OnionD'], lambda c, n: int((math.atan2(c.y, c.x - x) + 7) * 28 / (2 * math.pi)) % 4 == 0),
+              (M['OnionSkin'], lambda c, n: n.z > .55 and _noise.noise(c * 120) > 0)]); put(o, r)
+    tip = [(x + .002 * math.cos(i * .9), .002 * math.sin(i * .9), .108 + i * .005) for i in range(7)]   # the dry papery neck, twisted
+    put(tube_c('OnionTip', tip, .0035, M['OnionNeck'], seg=6), r)
+    for i in range(9):   # a tuft of roots
+        a = i / 9 * 2 * math.pi; pts = [(x + math.cos(a) * .003, math.sin(a) * .003, .003), (x + math.cos(a) * .01, math.sin(a) * .01, .0), (x + math.cos(a + .4) * .016, math.sin(a + .4) * .016, .001)]
+        put(tube_c('OnionRoot%d' % i, pts, .0011, M['OnionRoot'], seg=4), r)
+def turnip(r, x):
+    prof = [(.0005, .004), (.007, .007), (.021, .016), (.038, .03), (.046, .045), (.044, .062), (.035, .077), (.02, .088), (.008, .093), (.0005, .094)]
+    o = lathe('TurnipBody', prof, [M['TurnipW']], seg=26, x0=x); jitter(o, .001, 50, 5.5)
+    paint(o, [(M['TurnipP'], lambda c, n: c.z > .062 + .004 * math.sin(math.atan2(c.y, c.x - x) * 5))]); put(o, r)
+    put(tube_c('TurnipTail', catmull([(x, 0, .006), (x + .012, .003, .002), (x + .03, .008, .0015), (x + .05, .006, .002)], 4), .0016, M['TurnipW'], seg=5), r)
+    for i in range(4):   # leaf stalks with broad ruffled leaves
+        a = i / 4 * 2 * math.pi + .4; dx, dy = math.cos(a), math.sin(a)
+        pts = [(x + dx * .004, dy * .004, .092), (x + dx * .012, dy * .012, .115), (x + dx * .022, dy * .022, .135)]
+        put(tube_c('TurnipStalk%d' % i, catmull(pts, 4), .0028, M['TurnipP'] if i % 2 else M['LeafD'], seg=6), r)
+        lf = ico('TurnipLeaf%d' % i, .03, (x + dx * .045, dy * .045, .16), M['LeafD' if i % 2 else 'Leaf'], scale=(1.5, .55, .12), sub=2)
+        lf.rotation_euler = (0, -.55, a); jitter(lf, .003, 120, i); put(lf, r)
+def mushroom(r, x):
+    put(lathe('MushStem', [(.0005, 0), (.015, 0), (.018, .004), (.016, .014), (.0135, .03), (.0125, .044), (.0005, .046)], [M['Stem']], seg=16, x0=x), r)
+    put(torus('MushSkirt', .0135, .002, (x, 0, .036), M['Stem'], seg=16, ring=4), r)
+    cap = [(.0005, .042), (.012, .0425), (.026, .044), (.036, .046), (.0395, .049), (.0395, .054), (.036, .063), (.028, .072), (.017, .078), (.006, .0805), (.0005, .081)]
+    o = lathe('MushCap', cap, [M['Gill'], M['CapRim'], M['Cap']], mat_of=lambda i: 0 if i < 3 else 1 if i < 5 else 2, seg=30, x0=x); jitter(o, .0012, 60, 6.1); put(o, r)
+    for i in range(22):   # gills under the cap
+        a = i / 22 * 2 * math.pi; put(box('MushGill', (.022, .0012, .003), (x + math.cos(a) * .025, math.sin(a) * .025, .0432), M['GillD'], rot=(0, 0, a)), r)
+def corn(r, x):
+    core = lathe('CobCore', [(.0005, 0), (.016, .004), (.021, .03), (.022, .1), (.019, .15), (.012, .17), (.0005, .175)], [M['KernelD']], seg=14)
+    ks = [core]
+    for j in range(14):
+        z = .012 + j * .0115; rr = .021 if j < 11 else .021 - (j - 10) * .0025
+        for k in range(12):
+            a = (k + (j % 2) * .5) / 12 * 2 * math.pi
+            kn = ico('Kernel', .0062, (math.cos(a) * rr, math.sin(a) * rr, z), M['Kernel' if (j + k) % 3 else 'KernelD'], scale=(.75, 1.05, 1.0), sub=1, rot=(0, 0, a))
+            ks.append(kn)
+    cob = joined(ks, 'Cob'); cob.data.transform(__import__('mathutils').Matrix.Rotation(math.pi / 2, 4, 'Y')); cob.location = (x - .07, 0, .028); put(cob, r)
+    for s, (ang, tone) in enumerate([(-1.0, 'Husk'), (.15, 'HuskL'), (1.1, 'HuskD')]):   # three husk leaves peeled back from the stem end
+        vs, fs = [], []
+        nu, nv = 10, 5
+        for i in range(nu + 1):
+            u = i / nu
+            for j in range(nv + 1):
+                v = (j / nv - .5) * 2; w = .022 * (1 - u * .85) * (1 - .3 * u)
+                ca, sa = math.cos(ang + v * .5), math.sin(ang + v * .5)
+                px = x - .07 - u * .07; rad_ = .022 + u * .016 + .004 * math.sin(u * 3)
+                vs.append((px, ca * rad_ + 0 * w, .028 + sa * rad_ + u * u * .02))
+        for i in range(nu):
+            for j in range(nv):
+                a0 = i * (nv + 1) + j; q = (a0, a0 + nv + 1, a0 + nv + 2, a0 + 1); fs.append(q)
+        hk = obj_from('Husk%d' % s, vs, fs, [M[tone]], smooth=True); jitter(hk, .0015, 90, s); thick(hk, .0016); put(hk, r)
+    put(cone('CornStem', .009, .007, .02, (x - .08, 0, .028), M['HuskD'], verts=8, rot=(0, math.pi / 2, 0)), r)
+def jar(r, x, fill, name):
+    prof = [(.0005, 0), (.031, 0), (.0365, .003), (.0385, .012), (.0392, .055), (.037, .066), (.032, .073), (.029, .078), (.0295, .084), (.031, .086), (.031, .09), (.0005, .09)]
+    put(lathe(name + 'Jar', prof, [fill, M['Glass']], mat_of=lambda i: 0 if i < 6 else 1, seg=28, x0=x), r)
+    for i, (a, h) in enumerate([(-.6, .018), (1.9, .012), (3.6, .022)]):   # a few honey drips down the shoulder
+        put(ico(name + 'Drip%d' % i, .0045, (x + math.cos(a) * .0385, math.sin(a) * .0385, .064 - h), fill, scale=(.8, .8, 1.8), sub=2), r)
+    # the gingham cover, draped over the lid and tied with twine
+    gx = 18; cv, cf, cm = [], [], []
+    for j in range(gx + 1):
+        for i in range(gx + 1):
+            u, v = (i / gx - .5) * 2, (j / gx - .5) * 2; rr = math.hypot(u, v) * .058
+            a = math.atan2(v, u); z = .093 if rr < .031 else max(.07 + .004 * math.sin(a * 6), .093 - (rr - .031) * 1.4 - .004 * math.sin(a * 6) ** 2)   # a short skirt, honey showing beneath
+            k = min(1, .031 / max(rr, 1e-6)) if rr > .031 else 1
+            px, py = math.cos(a) * rr, math.sin(a) * rr
+            if rr > .031: px, py = math.cos(a) * (.031 + (rr - .031) * .35 + .004), math.sin(a) * (.031 + (rr - .031) * .35 + .004)
+            cv.append((x + px, py, z))
+    for j in range(gx):
+        for i in range(gx):
+            a0 = j * (gx + 1) + i; q = (a0, a0 + 1, a0 + gx + 2, a0 + gx + 1); cf.append(q); cm.append(((i // 3) + (j // 3)) % 2)
+    put(thick(obj_from(name + 'Cloth', cv, cf, [M['Cloth'], M['ClothW']], face_mat=lambda f: cm[f], smooth=True), .0018), r)
+    put(torus(name + 'Twine', .0335, .0022, (x, 0, .083), M['Twine'], seg=24, ring=4), r)
+    for s in (-1, 1): put(torus(name + 'Bow', .006, .0016, (x + s * .007, -.034, .085), M['Twine'], rot=(math.pi / 2, s * .5, 0), seg=10, ring=3), r)
+    # a curved paper label on the front
+    vs, fs = [], []
+    for i in range(9):
+        a = -math.pi / 2 - .42 + i / 8 * .84
+        for zz in (.028, .05): vs.append((x + math.cos(a) * .0398, math.sin(a) * .0398, zz))
+    for i in range(8): fs.append((i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1))
+    put(obj_from(name + 'Label', vs, fs, [M['Label']], smooth=True), r)
+def jug(r, x, body_m, scale, name):
+    s_ = scale
+    prof = [(.0005, 0), (.04, 0), (.045, .004), (.05, .02), (.054, .05), (.053, .08), (.046, .104), (.036, .12), (.029, .132), (.029, .145), (.033, .152), (.031, .156), (.027, .152), (.0005, .15)]
+    prof = [(a * s_, b * s_) for a, b in prof]
+    o = lathe(name + 'Body', prof, [M['Crock'], M['Blue'], M['CrockD']], mat_of=lambda i: 1 if i in (4, 5) else 2 if i < 2 else 0, seg=30, x0=x)
+    for v in o.data.vertices:   # pinch a pouring lip on the front
+        dx = v.co.x - x
+        if v.co.z > .138 * s_ and dx < 0: v.co.x -= .012 * s_ * max(0, -dx / (.033 * s_)) ** 3
+    o.data.update(); put(o, r)
+    put(disc(name + 'Top', .027 * s_, .149 * s_, body_m if name == 'Cream' else M['MilkTop'], x0=x, rings=3, seg=24), r)
+    hp = [(x + .03 * s_, 0, .132 * s_), (x + .062 * s_, 0, .128 * s_), (x + .072 * s_, 0, .095 * s_), (x + .062 * s_, 0, .06 * s_), (x + .05 * s_, 0, .05 * s_)]
+    put(tube_c(name + 'Handle', catmull(hp, 5), .0065 * s_, M['Crock'], seg=10), r)
+def sack(r, x, m, name):
+    o = blob(name + 'Body', [{'co': (x, 0, .07), 'r': .075, 'size': (1, .85, 1.0)}, {'co': (x, 0, .03), 'r': .08, 'size': (1.05, .9, .6)}, {'co': (x, 0, .135), 'r': .03}], m, res=.009, ratio=.75)
+    jitter(o, .004, 45, 7.7); select_only(o); bpy.ops.object.shade_smooth(); put(o, r)
+    rope = [(x + math.cos(i / 24 * 2 * math.pi) * (.029 + .002 * math.sin(i * 1.7)), math.sin(i / 24 * 2 * math.pi) * .029, .135 + .003 * math.sin(i * 2.3)) for i in range(25)]
+    put(tube_c(name + 'Tie', rope, .0045, M['Rope'], seg=6), r)
+    for s in (-1, 1): put(tube_c(name + 'Tail', catmull([(x + s * .012, -.028, .134), (x + s * .02, -.04, .115), (x + s * .016, -.044, .09)], 4), .0035, M['Rope'], seg=5), r)
+    top = cone(name + 'Top', .03, .05, .042, (x, 0, .16), m, verts=24)
+    for v in top.data.vertices:
+        if v.co.z > 0: a = math.atan2(v.co.y, v.co.x); k = 1 + .22 * math.sin(a * 7); v.co.x *= k; v.co.y *= k; v.co.z += .006 * math.cos(a * 7)
+    top.data.update(); jitter(top, .003, 70, 3.3); select_only(top); bpy.ops.object.shade_smooth(); put(top, r)
+    put(box(name + 'Patch', (.06, .008, .045), (x, -.066, .07), M['Label'], rot=(.08, 0, 0), bevel=.002), r)
+    grain = M['OatFlake'] if name == 'Oats' else M['BarleyGrain']
+    for i in range(11):   # a few grains spilled at the foot
+        a = -1.9 + i * .33; d = .072 + (i % 3) * .009
+        put(ico(name + 'Grain', .0045, (x + math.cos(a) * d, math.sin(a) * d * .9, .003), grain, scale=(1.4, .9, .45) if name == 'Oats' else (1.7, .7, .7), sub=1, rot=(0, 0, a * 2.3)), r)
+def tin(r, x):
+    put(lathe('TinBody', [(.0005, 0), (.04, 0), (.042, .003), (.042, .011), (.0438, .0135), (.042, .016), (.042, .084), (.0438, .0865), (.042, .089), (.042, .096), (.0005, .096)],
+              [M['TinRed'], M['TinGold'], M['Label']], mat_of=lambda i: 1 if i in (3, 4, 7, 8) else 2 if i == 5 else 0, seg=30, x0=x), r)
+    put(lathe('TinLid', [(.0005, .094), (.0442, .094), (.0452, .097), (.0452, .106), (.043, .109), (.0005, .109)], [M['TinGold']], seg=30, x0=x), r)
+    put(ico('TinKnob', .008, (x, 0, .11), M['TinGold'], scale=(1, 1, .5), sub=2), r)
+builders = [('Ing_potato', potato), ('Ing_carrot', carrot), ('Ing_onion', onion), ('Ing_turnip', turnip), ('Ing_mushroom', mushroom), ('Ing_corn', corn),
+            ('Ing_honey', lambda r, x: jar(r, x, M['Honey'], 'Honey')), ('Ing_milk', lambda r, x: jug(r, x, M['Milk'], 1.0, 'Milk')),
+            ('Ing_cream', lambda r, x: jug(r, x, M['Cream'], .75, 'Cream')), ('Ing_oats', lambda r, x: sack(r, x, M['Burlap'], 'Oats')),
+            ('Ing_barley', lambda r, x: sack(r, x, M['BurlapD'], 'Barley')), ('Ing_cocoa', tin)]
+for i, (name, fn) in enumerate(builders):
+    rt = ing(name, 3.0 + i * .3, fn)
+    bpy.context.view_layer.update()   # sit every ingredient exactly on its base, so nothing sinks into a shelf or hovers over it
+    lo = min((c.matrix_world @ v.co).z for c in rt.children_recursive if c.type == 'MESH' for v in c.data.vertices)
+    for c in rt.children: c.location.z -= lo
+
+# ----- hurricane lantern: enamelled tank, glass globe inside wire guards, vented cap, bail handle, a wick flame
+for k, c, r in [('LanternTin', 0x9C2F26, .45), ('LanternBlack', 0x1F1A18, .5), ('Brass', 0xC9A04A, .3), ('LanternGlass', 0xFFE9B8, .1), ('LanternFlame', 0xFFC060, .2), ('Wax', 0xF2E2C0, .6)]:
+    M[k] = mat(k, c, r)
+x = 9.0
+ln = item('Item_lantern', x)
+tank = [(.0005, 0), (.05, 0), (.058, .006), (.062, .02), (.06, .038), (.052, .05), (.04, .056), (.032, .058), (.0005, .058)]
+put(lathe('LanternTank', tank, [M['LanternTin']], x0=x, seg=40), ln)
+put(lathe('LanternBurner', [(.0005, .058), (.03, .058), (.031, .07), (.024, .076), (.0005, .076)], [M['Brass']], x0=x, seg=32), ln)
+glob = [(.024, .074), (.034, .085), (.048, .105), (.056, .13), (.055, .155), (.046, .18), (.034, .198), (.026, .21)]
+put(lathe('LanternGlobe', glob, [M['LanternGlass']], x0=x, seg=40), ln)
+put(cone('LanternWick', .0035, .0035, .012, (x, 0, .08), M['LanternBlack'], verts=8), ln)
+fl = lathe('LanternFlameMesh', [(.0005, .085), (.007, .092), (.009, .102), (.006, .114), (.0005, .126)], [M['LanternFlame']], x0=x, seg=16)
+put(fl, ln)
+# wire guards: four bowed uprights and two rings
+for k in range(4):
+    a = k / 4 * 2 * math.pi + math.pi / 4
+    pts = [(x + math.cos(a) * (.04 + .025 * math.sin(t / 10 * math.pi)), math.sin(a) * (.04 + .025 * math.sin(t / 10 * math.pi)), .072 + t * .0138) for t in range(11)]
+    put(tube_c('LanternGuard%d' % k, pts, .0018, M['LanternBlack'], seg=6), ln)
+for z, r in ((.105, .055), (.16, .06)):
+    put(torus('LanternRing', r, .0018, (x, 0, z), M['LanternBlack'], seg=40, ring=6), ln)
+cap = [(.0005, .205), (.03, .205), (.048, .212), (.05, .218), (.036, .232), (.02, .24), (.018, .252), (.0005, .252)]
+put(lathe('LanternCap', cap, [M['LanternTin']], x0=x, seg=40), ln)
+for k in range(8):   # little vent holes in the cap
+    a = k / 8 * 2 * math.pi
+    put(ico('LanternVent', .0035, (x + math.cos(a) * .043, math.sin(a) * .043, .217), M['LanternBlack'], scale=(1, 1, .5), sub=1), ln)
+# side tubes from tank to cap (classic hurricane frame)
+for s in (1, -1):
+    pts = [(x + s * .062, 0, .03), (x + s * .07, 0, .06), (x + s * .074, 0, .15), (x + s * .06, 0, .2), (x + s * .045, 0, .214)]
+    put(tube_c('LanternTube', pts, .004, M['LanternTin'], seg=8), ln)
+# bail handle
+hp = [(x + math.cos(a) * .07, 0, .2 + math.sin(a) * .09) for a in [k / 20 * math.pi for k in range(21)]]
+put(tube_c('LanternBail', hp, .0028, M['LanternBlack'], seg=8, up=(0, 1, 0)), ln)
+
+# ----- brass candlestick with a dripping beeswax candle
+x = 9.5
+cs = item('Item_candle', x)
+dish = [(.0005, 0), (.06, 0), (.066, .004), (.068, .012), (.062, .013), (.054, .007), (.02, .008), (.018, .02), (.024, .028), (.022, .042), (.016, .046), (.0005, .046)]
+put(lathe('CandleDish', dish, [M['Brass']], x0=x, seg=40), cs)
+put(tube_c('CandleRing', [(x + .06 + math.cos(a) * .018, 0, .01 + math.sin(a) * .018) for a in [k / 16 * 2 * math.pi - math.pi / 2 for k in range(17)]], .0035, M['Brass'], seg=8, up=(0, 1, 0)), cs)
+wax = [(.0005, .044), (.017, .044), (.017, .16), (.015, .166), (.012, .163), (.008, .162), (.0005, .162)]
+put(lathe('CandleWax', wax, [M['Wax']], x0=x, seg=32), cs)
+for k, (a, L) in enumerate([(.3, .03), (2.1, .05), (3.9, .022), (5.0, .04)]):   # wax drips down the side
+    d = ico('CandleDrip%d' % k, .0045, (x + math.cos(a) * .0175, math.sin(a) * .0175, .162 - L / 2), M['Wax'], scale=(1, 1, L / .009), sub=2)
+    select_only(d); bpy.ops.object.shade_smooth(); put(d, cs)
+put(cone('CandleWick', .0012, .001, .012, (x, 0, .168), M['LanternBlack'], verts=6), cs)
+
+# ----- snow shovel: a scooped, painted steel blade with raised side walls and a back lip, a steel wear edge,
+#       a riveted socket, an ash handle that leans back a touch, and a proper D-grip. Origin at the blade's front edge.
+x = 10.0
+sv = item('Item_shovel', x)
+M['ShovelPaint'] = mat('ShovelPaint', 0xB2473B, .45); M['ShovelDark'] = mat('ShovelDark', 0x7E2E27, .5)
+W, HB, NXs, NZs = .3, .34, 14, 10
+def scoop_y(u, z):   # u in [-1, 1] across the blade; the middle is pushed back so the face is a shallow scoop
+    return .035 * (1 - u * u) + .045 * (z / HB) ** 2
+vs, fs = [], []
+for j in range(NZs + 1):
+    z = j / NZs * HB; wall = .065 * (1 - .75 * z / HB)
+    row = [(x - W / 2 - .004, -wall + scoop_y(-1, z), z)]                     # left wall, folded forward
+    for i in range(NXs + 1):
+        u = -1 + 2 * i / NXs; row.append((x + u * W / 2, scoop_y(u, z), z))
+    row.append((x + W / 2 + .004, -wall + scoop_y(1, z), z))                  # right wall
+    vs += row
+RW = NXs + 3
+for j in range(NZs):
+    for i in range(RW - 1):
+        a = j * RW + i; fs.append((a, a + 1, a + 1 + RW, a + RW))
+blade = obj_from('ShovelBlade', vs, fs, [M['ShovelPaint']], smooth=True)
+sm = blade.modifiers.new('solid', 'SOLIDIFY'); sm.thickness = .007; sm.offset = 1
+select_only(blade); bpy.ops.object.modifier_apply(modifier=sm.name); put(blade, sv)
+# back lip rolled over at the top of the blade, and the wear strip along the front edge
+lip = [(x + (-1 + 2 * i / 10) * W / 2, scoop_y(-1 + 2 * i / 10, HB) + .004, HB + .004) for i in range(11)]
+put(tube_c('ShovelLip', lip, .008, M['ShovelDark'], seg=8), sv)
+edge = [(x + (-1 + 2 * i / 10) * W / 2, scoop_y(-1 + 2 * i / 10, 0) + .002, .006) for i in range(11)]
+put(tube_c('ShovelEdge', edge, .006, M['Edge'], seg=6), sv)
+# socket: a tapered steel sleeve riveted to the back of the blade, then a ferrule ring
+y0 = scoop_y(0, HB * .6) + .036   # sits fully behind the blade (blade is .007 thick, sleeve radius .022)
+sock = tube_c('ShovelSocket', [(x, y0, HB * .45), (x, y0 + .012, HB * .75), (x, y0 + .028, HB + .1)], .022, M['Iron'], seg=12)
+put(sock, sv)
+for k, zz in enumerate((HB * .55, HB * .8)):
+    put(ico('ShovelRivet%d' % k, .0065, (x, scoop_y(0, zz) - .001, zz), M['Edge'], sub=1), sv)   # rivet heads on the scoop face
+hb0 = (x, y0 + .028, HB + .09)
+put(torus('ShovelFerrule', .021, .006, hb0, M['Edge'], rot=(math.radians(-6), 0, 0), seg=16, ring=6), sv)
+# ash handle, leaning back very slightly, then a D-grip: two arms splitting from the shaft and a crossbar
+top = (x, hb0[1] + .07, 1.05)
+put(tube_c('ShovelHandle', [hb0, ((hb0[0] + top[0]) / 2, (hb0[1] + top[1]) / 2, (hb0[2] + top[2]) / 2), top], .017, M['Handle'], seg=12), sv)
+for sx in (-1, 1):
+    arm = [top, (x + sx * .03, top[1] + .004, top[2] + .045), (x + sx * .058, top[1] + .008, top[2] + .1), (x + sx * .062, top[1] + .01, top[2] + .15)]
+    put(tube_c('ShovelGripArm%d' % (sx + 1), arm, .012, M['Handle'], seg=10), sv)
+put(tube_c('ShovelGripBar', [(x - .072, top[1] + .01, top[2] + .155), (x, top[1] + .01, top[2] + .16), (x + .072, top[1] + .01, top[2] + .155)], .015, M['HickoryD'], seg=10), sv)
+
+# ----- a wool coat hanging from a hook: lofted body, hanging sleeves, collar, buttons and pockets. Origin = the hook point; front faces +Y
+x = 10.6
+ct = item('Item_coat', x)
+M['CoatWool'] = mat('CoatWool', 0x8E3B2F, .9); M['CoatDark'] = mat('CoatDark', 0x6B2A21, .9); M['CoatTrim'] = mat('CoatTrim', 0xE8DCC7, .95); M['CoatBtn'] = mat('CoatButton', 0x3A2A20, .5)
+def loft(name, rings, seg, m, capb=True, capt=True):
+    vs, fs = [], []
+    for (cx, cy, cz, rx, ry) in rings:
+        for k in range(seg):
+            a = k / seg * 2 * math.pi; vs.append((cx + math.cos(a) * rx, cy + math.sin(a) * ry, cz))
+    n = len(rings)
+    for i in range(n - 1):
+        for k in range(seg): fs.append((i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k))
+    if capt: vs.append((rings[0][0], rings[0][1], rings[0][2] + .004)); c = len(vs) - 1; fs += [(c, (k + 1) % seg, k) for k in range(seg)]
+    if capb: vs.append((rings[-1][0], rings[-1][1], rings[-1][2] - .004)); c = len(vs) - 1; b = (n - 1) * seg; fs += [(c, b + k, b + (k + 1) % seg) for k in range(seg)]
+    return obj_from(name, vs, fs, [m], smooth=True)
+# body: narrow at the hanger, broad soft shoulders, gentle drape, a slight flare at the hem; the back sits flat against the wall
+prof = [(-.035, .045, .035), (-.06, .13, .06), (-.1, .2, .085), (-.16, .205, .095), (-.3, .2, .1), (-.45, .19, .098), (-.6, .195, .1), (-.75, .21, .105), (-.88, .225, .11), (-.95, .23, .112)]
+rings = []
+for j, (zz, rx, ry) in enumerate(prof):
+    sway = .006 * math.sin(j * 1.7)
+    rings.append((x + sway, ry * .35, zz, rx, ry))
+put(loft('CoatBody', rings, 28, M['CoatWool']), ct)
+# hem band and front placket in a darker wool; buttons down the front; two patch pockets
+put(loft('CoatHem', [(x, .23 * .35 * .4 + .0, -.93, .232, .114), (x, .0, -.955, .235, .116)], 28, M['CoatDark'], capb=False, capt=False), ct)
+put(box('CoatPlacket', (.03, .006, .78), (x, .112 * 1.35 - .002, -.55), M['CoatDark']), ct)
+for k in range(5):
+    zz = -.22 - k * .15; ry = .1 * 1.35
+    b = ico('CoatButton%d' % k, .012, (x + .022, ry + .004, zz), M['CoatBtn'], scale=(1, .5, 1), sub=2); select_only(b); bpy.ops.object.shade_smooth(); put(b, ct)
+for sx in (-1, 1):
+    put(box('CoatPocket', (.11, .008, .1), (x + sx * .11, .1 * 1.33, -.66), M['CoatDark'], bevel=.004), ct)
+    put(box('CoatPocketFlap', (.115, .01, .025), (x + sx * .11, .1 * 1.36, -.605), M['CoatWool'], bevel=.004), ct)
+# sleeves hang from the shoulders, falling forward a touch, with cream cuffs
+for sx in (-1, 1):
+    pts = [(x + sx * .15, .03, -.15), (x + sx * .19, .035, -.2), (x + sx * .212, .05, -.32), (x + sx * .212, .068, -.5), (x + sx * .203, .085, -.66)]   # starts inside the shoulder, so there's no stump
+    s = tube_c('CoatSleeve', pts, .05, M['CoatWool'], seg=16); put(s, ct)
+    cu = torus('CoatCuff', .05, .014, (x + sx * .2, .085, -.66), M['CoatTrim'], seg=16, ring=8); put(cu, ct)
+# a soft cream collar folded down over the shoulders
+col = torus('CoatCollar', .075, .025, (x, .04, -.065), M['CoatTrim'], seg=24, ring=10); col.scale = (1.15, .75, .7); put(col, ct)
+# hanging loop
+put(torus('CoatLoop', .016, .004, (x, .0, -.015), M['CoatDark'], rot=(math.pi / 2, 0, 0), seg=12, ring=6), ct)
+
+# ----- the supply chest at the bed: planked pine, iron bands, the lid propped a little open with a quilt and a scarf spilling out
+x = 11.4
+ch = item('Item_chest', x)
+M['ChestWood'] = mat('ChestWood', 0x8A5A36, .8); M['ChestWood2'] = mat('ChestWood2', 0x7A4E2E, .8); M['ChestIron'] = mat('ChestIron', 0x2E2A28, .45)
+M['Quilt1'] = mat('Quilt1', 0xB9483B, .95); M['Quilt2'] = mat('Quilt2', 0xE2C28A, .95); M['Quilt3'] = mat('Quilt3', 0x557A8C, .95); M['ScarfW'] = mat('ScarfWool', 0x3F6B55, .95); M['ScarfS'] = mat('ScarfStripe', 0xE8DCC7, .95)
+W, D, H = .74, .42, .38
+for i in range(4):     # body planks, alternating tones
+    zz = .03 + i * (H - .03) / 4
+    p = box('ChestPlank', (W, D, (H - .03) / 4 - .006), (x, 0, zz + (H - .03) / 8), M['ChestWood'] if i % 2 else M['ChestWood2'], bevel=.008); put(p, ch)
+put(box('ChestBase', (W + .03, D + .03, .035), (x, 0, .018), M['ChestWood2'], bevel=.006), ch)
+for sx in (-1, 1):
+    put(box('ChestBand', (.03, D + .012, H - .01), (x + sx * (W / 2 - .08), 0, H / 2 + .01), M['ChestIron'], bevel=.004), ch)
+    for sy in (-1, 1): put(box('ChestCorner', (.05, .05, .05), (x + sx * (W / 2 - .02), sy * (D / 2 - .02), H - .02), M['ChestIron'], bevel=.006), ch)
+    h = torus('ChestHandle', .04, .007, (x + sx * (W / 2 + .012), 0, H * .62), M['ChestIron'], rot=(0, math.pi / 2, 0), seg=14, ring=6); put(h, ch)
+put(box('ChestLock', (.07, .012, .08), (x, -D / 2 - .005, H - .05), M['ChestIron'], bevel=.004), ch)
+# domed lid, hinged at the back, propped open ~14 degrees
+lid_pts = []
+for k in range(13):
+    a = k / 12 * math.pi
+    lid_pts.append((math.cos(a) * D / 2, math.sin(a) * .09))
+vs, fs = [], []
+for sx in (-W / 2, W / 2):
+    for (yy, zz) in lid_pts: vs.append((x + sx, yy, zz))
+n = len(lid_pts)
+for k in range(n - 1): fs.append((k, k + 1, n + k + 1, n + k))
+fs.append(tuple(range(n))[::-1]); fs.append(tuple(range(n, 2 * n)))
+lid = obj_from('ChestLid', vs, fs, [M['ChestWood']], smooth=True)
+lid.location = (0, D / 2, H); lid.data.transform(__import__('mathutils').Matrix.Translation((0, -D / 2, 0)))
+lid.rotation_euler = (-math.radians(14), 0, 0); put(lid, ch)
+# quilt bulging out under the lid, and a striped scarf hanging over the front
+for k, (dx, m) in enumerate([(-.2, M['Quilt1']), (0, M['Quilt2']), (.2, M['Quilt3'])]):
+    q = ico('ChestQuilt', .14, (x + dx, -.02, H + .02), m, scale=(1.05, 1.2, .35), sub=2); select_only(q); bpy.ops.object.shade_smooth(); put(q, ch)
+sc = [(x + .1 + .01 * math.sin(t * 3), -D / 2 + .05 - t * .1 if t < .5 else -D / 2 - .012, H + .05 - t * .33) for t in [i / 10 for i in range(11)]]
+put(tube_c('ChestScarf', sc, .03, M['ScarfW'], seg=10), ch)
+for k in range(3):     # knitted stripes wrap round the scarf
+    t = (k + 5) / 10; p = sc[int(round(t * 10))]
+    put(torus('ChestScarfStripe', .03, .007, p, M['ScarfS'], seg=12, ring=6), ch)
+
+if PREVIEW:
+    sc = bpy.context.scene
+    sc.render.engine = 'BLENDER_WORKBENCH'
+    sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_shadows = True; sh.show_cavity = True
+    sc.render.resolution_x = 1600; sc.render.resolution_y = 560
+    if not sc.world: sc.world = bpy.data.worlds.new('World')
+    sc.world.color = (0.18, 0.14, 0.12)
+    cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); coll().objects.link(cam)
+    cam.data.type = 'ORTHO'; cam.data.ortho_scale = 6.9
+    cam.location = (3.2, -6, 2.2); cam.rotation_euler = (math.radians(70), 0, 0)
+    sc.camera = cam
+    sc.render.filepath = os.path.join(OUT, 'preview_items.png')
+    bpy.ops.render.render(write_still=True)
+    # the pantry ingredients, close up, in two halves
+    sc.render.resolution_x = 1600; sc.render.resolution_y = 520
+    for k, (x0, x1) in enumerate([(2.85, 4.65), (4.65, 6.45)]):
+        cam.data.type = 'ORTHO'; cam.data.ortho_scale = (x1 - x0)
+        cam.location = ((x0 + x1) / 2, -3, 1.2); cam.rotation_euler = (math.radians(68), 0, 0)
+        sc.render.filepath = os.path.join(OUT, 'preview_ing%d.png' % k)
+        bpy.ops.render.render(write_still=True)
+    # close-up of the axe
+    sc.render.resolution_x = 900; sc.render.resolution_y = 900
+    cam.data.type = 'PERSP'; cam.data.lens = 50
+    cam.location = (.55, -.75, .72); d = Vector((.05, 0, .52)) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    sc.render.filepath = os.path.join(OUT, 'preview_axe.png')
+    bpy.ops.render.render(write_still=True)
+    cam.location = (2.5 + .35, -.5, .45); d = Vector((2.5, 0, .09)) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    sc.render.filepath = os.path.join(OUT, 'preview_basket.png')
+    bpy.ops.render.render(write_still=True)
+    for nm, cx, cz in (('bowl', 1.5, .05), ('mug', 2.0, .06), ('lantern', 9.0, .13), ('candle', 9.5, .09)):
+        cam.location = (cx + .2, -.24, cz + .2); d = Vector((cx, 0, cz)) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(OUT, 'preview_' + nm + '.png')
+        bpy.ops.render.render(write_still=True)
+    for nm, loc, tgt in (('shovel', (10.55, -.9, .75), (10.0, .05, .55)), ('shovel_blade', (10.25, -.45, .3), (10.0, .03, .16)), ('shovel_back', (10.45, .75, .6), (10.0, .06, .45)), ('shovel_grip', (10.3, -.35, 1.35), (10.0, .12, 1.12)), ('coat', (10.6 + .55, 1.3, -.35), (10.6, 0, -.5)), ('chest', (11.4 + .7, -.9, .75), (11.4, 0, .2))):
+        cam.location = loc; d = Vector(tgt) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(OUT, 'preview_' + nm + '.png')
+        bpy.ops.render.render(write_still=True)
+
+for r in roots: r.location = (0, 0, 0)
+bpy.ops.object.select_all(action='DESELECT')
+for r in roots:
+    r.select_set(True)
+    for c in r.children_recursive: c.select_set(True)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'items.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True)
+print('ITEMS_OK', len(roots))

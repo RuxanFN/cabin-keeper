@@ -1,0 +1,28 @@
+# --- Cabin Keeper repository ---
+
+# Dependencies and packaged builds (rebuild with tools/build-app.js + tools/package.mjs)
+node_modules/
+dist/
+
+# Desktop app: build-app.js generates these from cabin-keeper.html, intro.js and assets/.
+# main.js, preload.js and icon.png in app/ are hand-written and stay tracked.
+cabin-keeper/desktop/app/index.html
+cabin-keeper/desktop/app/intro.js
+cabin-keeper/desktop/app/vendor/
+cabin-keeper/desktop/app/assets/
+cabin-keeper/desktop/app/fonts/
+
+# Pre-git rollback copies and save-game backups (kept on disk, not versioned)
+cabin-keeper/backup/
+
+# A separate project (Spreadsheet Tycoon) that shares this folder
+spreadsheet-tycoon.html
+/desktop/
+
+# Local tool settings
+.claude/settings.local.json
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
