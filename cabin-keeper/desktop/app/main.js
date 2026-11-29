@@ -46,6 +46,7 @@ function createWindow() {
   win.on('leave-full-screen', () => changed(false));
   ipcMain.handle('fs-toggle', () => toggle());
   ipcMain.handle('fs-get', () => win.isFullScreen());
+  ipcMain.handle('app-quit', () => app.quit());   // "Quit" on the title menu
 
   // F11 or Alt+Enter toggle fullscreen; Ctrl+R / F5 reload are left out so a stray key can't interrupt a run.
   win.webContents.on('before-input-event', (e, input) => {

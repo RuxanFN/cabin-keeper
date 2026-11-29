@@ -20,6 +20,8 @@ for (const dir of ['postprocessing', 'shaders', 'utils', 'loaders']){
 
 // the pixel-art opening is its own module
 fs.copyFileSync(path.join(root, '..', 'intro.js'), path.join(app, 'intro.js'));
+// so is the title screen's music
+fs.copyFileSync(path.join(root, '..', 'menu-music.js'), path.join(app, 'menu-music.js'));
 
 // Blender models
 const assetsOut = path.join(app, 'assets');
@@ -37,11 +39,12 @@ fs.mkdirSync(fontDir, { recursive: true });
 const fonts = [
   ['Silkscreen', 'silkscreen', 400],
   ['Nunito', 'nunito', 500], ['Nunito', 'nunito', 600], ['Nunito', 'nunito', 700], ['Nunito', 'nunito', 800],
+  ['Nunito', 'nunito', 700, 'italic'], ['Nunito', 'nunito', 800, 'italic'],   // Grandma Ada's handwriting on the title
 ];
-const faces = fonts.map(([family, pkg, weight]) => {
-  const file = `${pkg}-latin-${weight}-normal.woff2`;
+const faces = fonts.map(([family, pkg, weight, style = 'normal']) => {
+  const file = `${pkg}-latin-${weight}-${style}.woff2`;
   fs.copyFileSync(path.join(nm, '@fontsource', pkg, 'files', file), path.join(fontDir, file));
-  return `@font-face{font-family:"${family}";font-style:normal;font-weight:${weight};font-display:swap;src:url("fonts/${file}") format("woff2")}`;
+  return `@font-face{font-family:"${family}";font-style:${style};font-weight:${weight};font-display:swap;src:url("fonts/${file}") format("woff2")}`;
 }).join('\n');
 
 let html = fs.readFileSync(src, 'utf8');
