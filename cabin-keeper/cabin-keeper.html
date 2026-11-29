@@ -431,7 +431,7 @@ body.hud-off .ui-hint{opacity:.45}
 /* menu views: main, confirm, settings. Only one is shown; they swap with a short slide */
 .tview{display:flex; flex-direction:column; align-items:flex-start; gap:calc(var(--u) * .35)}
 .tview.vin > *{animation:tslide .34s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i, 0) * 35ms)}
-.tview.vin > .primary{animation:tslide .34s cubic-bezier(.2,.7,.2,1) both, tglow 2.6s ease-in-out .4s infinite}
+.tview.vin > .primary{animation:tslide .34s cubic-bezier(.2,.7,.2,1) both, tglow 4.6s ease-in-out .4s infinite}
 .tview.vout{animation:tfade .17s ease both}
 
 /* quiet options: pixel caps in cream; the selected one brightens, nudges right and gets a little flame and a warm underline */
@@ -452,17 +452,18 @@ body.hud-off .ui-hint{opacity:.45}
 /* the one big button: Ada's orange, the lit flame, a slow warm glow */
 .tbtn.primary{margin:0 0 calc(var(--u) * 1.3); padding:clamp(15px, calc(var(--u) * 1.15), 22px) clamp(28px, calc(var(--u) * 2.1), 42px) clamp(14px, calc(var(--u) * 1.1), 21px) clamp(50px, calc(var(--u) * 3.5), 68px);
   border-radius:10px; opacity:1; font-size:clamp(15px, calc(var(--u) * 1.12), 21px); letter-spacing:.08em; color:#FFF6E8; text-shadow:0 1px 0 rgba(70,30,12,.8);
-  background:linear-gradient(180deg, #E59658, #C9693A); box-shadow:0 4px 0 #8E4424, 0 0 0 2px rgba(255,214,160,.35) inset, 0 0 28px rgba(255,150,70,.45), 0 12px 24px -8px rgba(0,0,0,.7);
-  outline:1.5px solid rgba(255,227,160,0); outline-offset:9px; animation:tglow 2.6s ease-in-out infinite;
-  transition:transform .18s cubic-bezier(.2,.8,.2,1), filter .2s ease, outline-color .25s ease, outline-offset .3s cubic-bezier(.2,.8,.2,1)}
+  background:linear-gradient(180deg, #EBA266, #CC6C3C); --halo:.22; --sel:1; animation:tglow 4.6s ease-in-out infinite;
+  /* lit like an ember: a warm top edge, a baked bottom lip, then a soft round halo that slowly breathes (no hard ring); selected, it glows brighter */
+  box-shadow:inset 0 1px 0 rgba(255,234,204,.6), inset 0 -2px 0 rgba(120,48,18,.3), 0 3px 0 #8E4424, 0 10px 18px -8px rgba(0,0,0,.65), 0 0 22px 2px rgba(255,140,60,calc(var(--halo) * var(--sel))), 0 0 64px 12px rgba(255,140,60,calc(var(--halo) * var(--sel) * .45));
+  transition:transform .18s cubic-bezier(.2,.8,.2,1), filter .2s ease}
 .tbtn.primary::before{left:clamp(18px, calc(var(--u) * 1.35), 26px); width:clamp(18px, calc(var(--u) * 1.4), 24px); height:clamp(18px, calc(var(--u) * 1.4), 24px); margin-top:0; top:50%;
   opacity:1; transform:translateY(-55%); filter:none; animation:tflick 1.4s ease-in-out infinite}
 .tbtn.primary::after{left:0; right:0; top:0; bottom:0; height:auto; border-radius:inherit; background:radial-gradient(circle at 12% 50%, rgba(255,236,190,.95), rgba(255,190,110,.4) 40%, transparent 70%); box-shadow:none; transform:none; opacity:0; transition:none}
 .tbtn.primary small{display:block; margin-top:7px; font:800 clamp(12px, calc(var(--u) * .9), 15px)/1 var(--f-ui); letter-spacing:.02em; text-transform:none; color:#FFE7C4; opacity:.92}
 .tbtn.primary small:empty{display:none}
-.tbtn.primary.sel{transform:translateY(-2px); filter:brightness(1.07); outline-color:rgba(255,227,160,.6); outline-offset:5px}
+.tbtn.primary.sel{transform:translateY(-2px); filter:brightness(1.07); --sel:1.55}
 .tbtn.primary.sel::before{animation:tflick 1.4s ease-in-out infinite}
-.tbtn.primary:active{transform:translateY(2px); filter:brightness(.98); box-shadow:0 1px 0 #8E4424, 0 0 0 2px rgba(255,214,160,.35) inset, 0 0 22px rgba(255,150,70,.4); animation:none}
+.tbtn.primary:active{transform:translateY(2px); filter:brightness(.97); animation:none; --halo:.3; box-shadow:inset 0 1px 0 rgba(255,234,204,.4), inset 0 -1px 0 rgba(120,48,18,.3), 0 1px 0 #8E4424, 0 4px 10px -6px rgba(0,0,0,.6), 0 0 18px 2px rgba(255,140,60,.3)}
 .tbtn.primary.lit::after{animation:tlit .6s ease-out both}
 
 /* "start over?" */
@@ -510,7 +511,7 @@ body.hud-off .ui-hint{opacity:.45}
 /* coming in: the name rises, then the menu follows one line at a time */
 .title.enter .tname{animation:trise 1.1s cubic-bezier(.2,.7,.2,1) both}
 .title.enter .tmain > *{animation:trise .9s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(.32s + var(--i, 0) * 70ms)}
-.title.enter .tmain > .primary{animation:trise .9s cubic-bezier(.2,.7,.2,1) .32s both, tglow 2.6s ease-in-out 1.2s infinite}
+.title.enter .tmain > .primary{animation:trise .9s cubic-bezier(.2,.7,.2,1) .32s both, tglow 4.6s ease-in-out 1.2s infinite}
 /* going out: everything sinks and fades as the scene dims */
 .title.leaving .tcol > *{animation:tleave .42s cubic-bezier(.5,0,.75,0) both}
 .title.leaving, .title.busy{pointer-events:none}
@@ -522,7 +523,8 @@ body.hud-off .ui-hint{opacity:.45}
 @keyframes tfade{to{opacity:0; transform:translateX(-8px)}}
 @keyframes tleave{to{opacity:0; transform:translateY(10px)}}
 @keyframes tlit{0%{opacity:.85; transform:scale(.96)} 100%{opacity:0; transform:scale(1.06)}}
-@keyframes tglow{0%,100%{box-shadow:0 4px 0 #8E4424, 0 0 0 2px rgba(255,214,160,.35) inset, 0 0 22px rgba(255,150,70,.35), 0 12px 24px -8px rgba(0,0,0,.7)} 50%{box-shadow:0 4px 0 #8E4424, 0 0 0 2px rgba(255,214,160,.45) inset, 0 0 38px rgba(255,160,80,.65), 0 12px 24px -8px rgba(0,0,0,.7)}}
+@property --halo{syntax:'<number>'; inherits:false; initial-value:.22}
+@keyframes tglow{0%,100%{--halo:.18} 50%{--halo:.3}}
 @keyframes tflick{0%,100%{transform:translateY(-55%) scale(1)} 50%{transform:translateY(-58%) scale(1.08, .94)}}
 .tbtn:not(.primary).sel::before{animation-name:tflickS}
 @keyframes tflickS{0%,100%{transform:scale(1)} 50%{transform:translateY(-1px) scale(1.08, .93)}}
@@ -1668,7 +1670,7 @@ function resetForest(){
 }
 function hitTree(i){
   const T = forest[i]; if (!T || T.state !== 'up') return;
-  T.hp--; T.wobble = 1; player.shake = 1.4; SFX.chop(); tone({ freq:120, to:55, dur:.3, vol:.35, verb:.35 });
+  T.hp--; T.wobble = 1; player.shake = 1.4; SFX.chop(); tone({ freq:120, to:55, dur:.3, vol:.2, verb:.35 });
   const dx = T.x - player.pos.x, dz = T.z - player.pos.z, d = Math.hypot(dx, dz) || 1;
   spawnChips(T.x - dx / d * .2, .75, T.z - dz / d * .2, 8);
   for (let k = 0; k < 16; k++) emit(steam, T.x + (R() - .5) * 2 * T.s, 2.2 * T.s + R() * 1.4, T.z + (R() - .5) * 2 * T.s, (R() - .5) * .3, -.7 - R() * .6, (R() - .5) * .3, 1.8);
@@ -1687,7 +1689,7 @@ function updateForest(dt, t){
       T.g.quaternion.setFromAxisAngle(T.axis, k * (Math.PI / 2 - .05)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), T.ry));
       if (k >= 1){
         T.state = 'down'; T.t = 0; SFX.thud(); setTimeout(SFX.thud, 90);
-        noiseHit({ dur:.6, type:'lowpass', freq:280, vol:.45, buf:'brown', verb:.45 });
+        noiseHit({ dur:.6, type:'lowpass', freq:280, vol:.3, buf:'brown', verb:.45 });
         if (Math.hypot(T.x - player.pos.x, T.z - player.pos.z) < 9) player.shake = Math.max(player.shake, .9);
         for (let q = 0; q < 34; q++) emit(steam, T.x + T.dir.x * (1 + R() * 3) * T.s, .3 + R() * .6, T.z + T.dir.y * (1 + R() * 3) * T.s, (R() - .5) * .8, .4 + R() * .6, (R() - .5) * .8, 1.6);
       }
@@ -2412,7 +2414,12 @@ function drawDropPad(dt){
 function updateMinigames(dt, t){
   updateGuestCard(t);
   if (MG.catHold){
-    if (keys.KeyE && mode === 'play'){ MG.catHold.t += dt; if (MG.catHold.t >= .45){ MG.catHold = null; pickUpCat(); $('#mgMeter').hidden = true; } else { meterShow('Keep holding E to pick her up', { fill:MG.catHold.t / .45, kind:'cat' }); return; } }
+    // a tap pets her; only a real hold picks her up. The meter waits until the press is clearly a hold, so a tap never flashes it
+    const GRACE = .22, HOLD = .75;
+    if (keys.KeyE && mode === 'play'){ MG.catHold.t += dt;
+      if (MG.catHold.t >= HOLD){ MG.catHold = null; pickUpCat(); $('#mgMeter').hidden = true; }
+      else if (MG.catHold.t < GRACE){ $('#mgMeter').hidden = true; return; }
+      else { meterShow('Keep holding E to pick her up', { fill:(MG.catHold.t - GRACE) / (HOLD - GRACE), kind:'cat' }); return; } }
     else { MG.catHold = null; $('#mgMeter').hidden = true; if (mode === 'play') petCat(); refreshHands(); }
   }
   $('#mgMeter').hidden = true;
@@ -5687,8 +5694,10 @@ function initAudio(){
   if (A.ctx){ if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
   let ctx; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) { return; }
   A.ctx = ctx;
-  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.connect(ctx.destination);
-  A.master = ctx.createGain(); A.master.gain.value = .9; A.master.connect(comp);
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 2.5; comp.knee.value = 12; comp.connect(ctx.destination);
+  // a gentle high shelf over everything: noise-based sounds (wind, crunches, clicks) stay soft instead of fizzy
+  const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 5000; shelf.gain.value = -4; shelf.connect(comp);
+  A.master = ctx.createGain(); A.master.gain.value = .9; A.master.connect(shelf);
   A.music = ctx.createGain(); A.amb = ctx.createGain(); A.sfx = ctx.createGain();
   A.gen = ctx.createGain(); A.gen.gain.value = 0; A.gen.connect(A.music);   // the generated songs; silent while a track plays
   [A.music, A.amb, A.sfx].forEach(g => g.connect(A.master));
@@ -5796,17 +5805,17 @@ function woodTap(t, freq, vol, pan){
   tone({ t, freq:freq * .55, to:freq * .38, dur:.05, type:'sine', vol:vol * .3, verb:.04 });
 }
 const SFX = {
-  knock(){ for (let i = 0; i < 3; i++){ tone({ t:i * .2, freq:130, to:70, dur:.14, vol:.5, verb:.35 }); noiseHit({ t:i * .2, dur:.05, type:'lowpass', freq:900, vol:.35, verb:.3 }); } },
+  knock(){ for (let i = 0; i < 3; i++){ tone({ t:i * .2, freq:130, to:70, dur:.14, vol:.3, verb:.35 }); noiseHit({ t:i * .2, dur:.05, type:'lowpass', freq:800, vol:.2, verb:.3 }); } },
   creak(){ if (!A.ctx) return; const ctx = A.ctx, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t0 = ctx.currentTime;
     o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t0); o.frequency.linearRampToValueAtTime(120, t0 + .45); o.frequency.linearRampToValueAtTime(85, t0 + .7);
     f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 6; env(g, t0, .07, .05, .7); o.connect(f).connect(g).connect(A.sfx); o.start(t0); o.stop(t0 + .8); },
-  thud(){ tone({ freq:90, to:50, dur:.18, vol:.45, verb:.25 }); noiseHit({ dur:.06, type:'lowpass', freq:600, vol:.3 }); },
+  thud(){ tone({ freq:90, to:50, dur:.18, vol:.28, verb:.25 }); noiseHit({ dur:.06, type:'lowpass', freq:600, vol:.18 }); },
   wood(){ tone({ freq:520 + Math.random() * 80, to:300, dur:.08, type:'triangle', vol:.12 }); noiseHit({ dur:.04, type:'bandpass', freq:1500, vol:.12 }); },
   tick(){ tone({ freq:880, to:990, dur:.04, type:'triangle', vol:.04, verb:.02 }); },
   pickup(){ tone({ freq:660, to:880, dur:.12, type:'triangle', vol:.08 }); },
-  chop(){ tone({ freq:160, to:60, dur:.16, vol:.5, verb:.3 }); noiseHit({ dur:.12, type:'bandpass', freq:1200, q:1.2, vol:.4, verb:.3 }); noiseHit({ t:.03, dur:.2, type:'highpass', freq:3000, vol:.12 }); },
+  chop(){ tone({ freq:160, to:60, dur:.16, vol:.3, verb:.3 }); noiseHit({ dur:.12, type:'bandpass', freq:1100, q:1.2, vol:.24, verb:.3 }); noiseHit({ t:.03, dur:.16, type:'bandpass', freq:2600, q:.8, vol:.04 }); },
   split(){ SFX.chop(); for (let i = 0; i < 3; i++) tone({ t:.1 + i * .07, freq:420 - i * 60, to:200, dur:.1, type:'triangle', vol:.1 }); },
-  whoosh(){ noiseHit({ dur:.5, type:'bandpass', freq:500, q:.8, vol:.35, buf:'brown', verb:.2 }); for (let i = 0; i < 6; i++) noiseHit({ t:.05 + Math.random() * .5, dur:.02, type:'highpass', freq:3000, vol:.18 }); },
+  whoosh(){ noiseHit({ dur:.5, type:'bandpass', freq:500, q:.8, vol:.26, buf:'brown', verb:.2 }); for (let i = 0; i < 6; i++) noiseHit({ t:.05 + Math.random() * .5, dur:.02, type:'bandpass', freq:2400, q:1.2, vol:.05 }); },
   plop(){ tone({ freq:300, to:620, dur:.1, vol:.15 }); noiseHit({ dur:.06, type:'lowpass', freq:700, vol:.12 }); },
   bubble(){ tone({ freq:180 + Math.random() * 120, to:420 + Math.random() * 200, dur:.07, vol:.05, verb:.05 }); },
   ladle(){ noiseHit({ dur:.18, type:'lowpass', freq:900, vol:.18, buf:'brown' }); tone({ freq:900, to:700, dur:.12, type:'triangle', vol:.05 }); },
@@ -5815,7 +5824,7 @@ const SFX = {
   nail(){ for (let i = 0; i < 3; i++){ tone({ t:i * .16, freq:1800, to:1400, dur:.05, type:'square', vol:.04 }); noiseHit({ t:i * .16, dur:.04, type:'bandpass', freq:2500, vol:.25 }); } SFX.wood(); },
   step(outside, soft){
     // footsteps: a heel, then the roll onto the toe, a little different every time, left and right in turn
-    const run = keys.ShiftLeft || keys.ShiftRight, v = (soft ? .45 : 1) * (run ? 1.2 : 1) * (.85 + Math.random() * .3), pan = (stepSide = -stepSide) * .14;
+    const run = keys.ShiftLeft || keys.ShiftRight, v = (soft ? .45 : 1) * (run ? 1.2 : 1) * (.85 + Math.random() * .3) * (outside ? 1.3 : .55), pan = (stepSide = -stepSide) * .14;
     const dock = outside && Math.abs(player.pos.x - POND.dockX) < .7 && player.pos.z < POND.dock0 + .3 && player.pos.z > POND.dock1 - .3;
     if (dock){   // hollow boards over water
       woodTap(0, 120 + Math.random() * 30, .7 * v, pan); woodTap(.06, 190 + Math.random() * 40, .35 * v, pan);
@@ -5868,7 +5877,7 @@ const SFX = {
   chime(){ [880, 1175].forEach((fq, i) => tone({ t:i * .09, freq:fq, dur:.5, vol:.05, verb:.4 })); },
   purr(){ if (!A.ctx) return; const ctx = A.ctx, s = ctx.createBufferSource(); s.buffer = A.brown; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
     const am = ctx.createGain(); am.gain.value = 0; const lfo = ctx.createOscillator(); lfo.frequency.value = 23; const lg = ctx.createGain(); lg.gain.value = .5; lfo.connect(lg).connect(am.gain);
-    const g = ctx.createGain(), t0 = ctx.currentTime; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.6, t0 + .3); g.gain.setValueAtTime(.6, t0 + 2.2); g.gain.linearRampToValueAtTime(0, t0 + 3);
+    const g = ctx.createGain(), t0 = ctx.currentTime; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.42, t0 + .3); g.gain.setValueAtTime(.42, t0 + 2.2); g.gain.linearRampToValueAtTime(0, t0 + 3);
     s.connect(f).connect(am).connect(g).connect(A.sfx); s.start(t0); lfo.start(t0); s.stop(t0 + 3.1); lfo.stop(t0 + 3.1); },
   meow(){ if (!A.ctx) return; const ctx = A.ctx, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t0 = ctx.currentTime;
     o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t0); o.frequency.linearRampToValueAtTime(780, t0 + .15); o.frequency.linearRampToValueAtTime(480, t0 + .5);
@@ -8153,17 +8162,17 @@ function frame(){
     const open = outside || (N && N.doorOpen);
     const ev = N && N.event;
     // no wind on the title, so the menu music carries
-    A.windGain.gain.setTargetAtTime(mode === 'title' ? 0 : (.12 + s * .45) * (open ? 1.5 : .55) * (ev === 'wind' ? 1.5 : ev === 'fog' ? .55 : ev === 'clear' ? .7 : 1), ct, .4);
-    A.windMuffle.frequency.setTargetAtTime((open ? 2600 : 650) * (ev === 'fog' ? .6 : 1), ct, .3);
+    A.windGain.gain.setTargetAtTime(mode === 'title' ? 0 : (.08 + s * .2) * (open ? 1.5 : .5) * (ev === 'wind' ? 1.35 : ev === 'fog' ? .55 : ev === 'clear' ? .7 : 1), ct, .4);
+    A.windMuffle.frequency.setTargetAtTime((open ? 1800 : 600) * (ev === 'fog' ? .6 : 1), ct, .3);
     if (N && outside){   // the brazier crackles and the pond laps when you're out back
       const bd = Math.hypot(player.pos.x - POND.brazier[0], player.pos.z - POND.brazier[1]), pd = Math.hypot(player.pos.x - POND.hole[0], player.pos.z - POND.hole[1]);
       if (N.brazier && bd < 7 && Math.random() < dt * 6) SFX.crackle(.5 / (1 + bd * .6));
       if (pd < 8 && Math.random() < dt * 1.4) noiseHit({ dur:.25 + Math.random() * .2, type:'lowpass', freq:500 + Math.random() * 300, vol:.035 / (1 + pd * .35), buf:'brown', verb:.12 });
     }
     A.windBand.frequency.setTargetAtTime(320 + Math.sin(t * .23) * 160 + Math.sin(t * .071) * 120 + s * 200, ct, .5);
-    A.gustGain.gain.setTargetAtTime(mode === 'title' ? 0 : Math.max(0, Math.sin(t * .17) * Math.sin(t * .41)) * s * .08 * (open ? 1.6 : .7), ct, .5);
+    A.gustGain.gain.setTargetAtTime(mode === 'title' ? 0 : Math.max(0, Math.sin(t * .17) * Math.sin(t * .41)) * s * .035 * (open ? 1.6 : .7), ct, .5);
     A.gust.frequency.setTargetAtTime(700 + Math.sin(t * .3) * 300, ct, .5);
-    A.whistleGain.gain.setTargetAtTime(N && N.drafts.length && !outside ? .015 + N.drafts.length * .008 : 0, ct, .4);
+    A.whistleGain.gain.setTargetAtTime(N && N.drafts.length && !outside ? .009 + N.drafts.length * .004 : 0, ct, .4);
     A.whistle.frequency.setTargetAtTime(1000 + Math.sin(t * .9) * 180, ct, .3);
     const fd = Math.hypot(camera.position.x - 0, camera.position.z + 2.6);
     const fireVol = fire * (1 / (1 + fd * .45)) * (outside ? .3 : 1);
@@ -8385,9 +8394,9 @@ function introAudio(){
     amb(l, t){
       const ct = A.ctx.currentTime;
       A.windGain.gain.setTargetAtTime(l.wind, ct, .4);
-      A.windMuffle.frequency.setTargetAtTime(lerp(650, 2600, l.open), ct, .3);
-      A.windBand.frequency.setTargetAtTime(440 + Math.sin(t * .23) * 160 + Math.sin(t * .071) * 120, ct, .5);
-      A.gustGain.gain.setTargetAtTime(Math.max(0, Math.sin(t * .17) * Math.sin(t * .41)) * .06 * (.3 + l.open), ct, .5);
+      A.windMuffle.frequency.setTargetAtTime(lerp(500, 1500, l.open), ct, .3);   // a dark, distant wind, not a hiss
+      A.windBand.frequency.setTargetAtTime(380 + Math.sin(t * .23) * 130 + Math.sin(t * .071) * 90, ct, .5);
+      A.gustGain.gain.setTargetAtTime(Math.max(0, Math.sin(t * .17) * Math.sin(t * .41)) * .018 * (.3 + l.open), ct, .5);
       A.whistleGain.gain.setTargetAtTime(0, ct, .3); A.hissGain.gain.setTargetAtTime(0, ct, .3);
       if (A.fireLoop) A.fireLoop.gain.setTargetAtTime(A.fireOk ? l.fire : 0, ct, .3);
       A.fireGain.gain.setTargetAtTime(A.fireOk ? 0 : l.fire * .2, ct, .3);

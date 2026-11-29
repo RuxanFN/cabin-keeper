@@ -890,6 +890,8 @@ function mixPose(a, b, t){
   const out = {};
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])){
     const x = a[k] !== undefined ? a[k] : 0, y = b[k] !== undefined ? b[k] : 0;
+    // the tail stays drawn in front for the whole move if either pose has it in front, so it never ducks behind the body mid-swing
+    if (k === 'tailFront'){ out.tailFront = Math.max(x, y); continue; }
     if (k === 'tail'){ const n = Math.max(x.length, y.length), ex = i => x[Math.min(i, x.length - 1)], ey = i => y[Math.min(i, y.length - 1)]; out.tail = []; for (let i = 0; i < n; i++) out.tail.push(mix(ex(i), ey(i))); }
     else out[k] = mix(x, y);
   }
@@ -926,7 +928,7 @@ function catPoseAt(t){
 function drawCat(pix, ox, oy, p0, light = 1, SC = 1.5){
   const W = Math.ceil(90 * SC), H = Math.ceil(64 * SC), HX = Math.round(45 * SC), HY = Math.round(56 * SC), X0 = ox - HX, Y0 = oy - HY;
   const sc = v => Array.isArray(v) ? v.map(sc) : v * SC;
-  const p = Object.assign({}, p0, { body:[...p0.body.slice(0, 4).map(v => v * SC), p0.body[4]], chest:sc(p0.chest), hip:sc(p0.hip), head:sc(p0.head), legs:p0.legs.map(l => l.map(v => v * SC)), tail:sc(p0.tail) });
+  const p = Object.assign({ tailFront:0 }, p0, { body:[...p0.body.slice(0, 4).map(v => v * SC), p0.body[4]], chest:sc(p0.chest), hip:sc(p0.hip), head:sc(p0.head), legs:p0.legs.map(l => l.map(v => v * SC)), tail:sc(p0.tail) });
   const id = new Int8Array(W * H).fill(-1);
   const segD = (px, py, ax, ay, bx, by) => { const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy || 1e-6, t = clamp(((px - ax) * vx + (py - ay) * vy) / l2, 0, 1); return [Math.hypot(px - ax - vx * t, py - ay - vy * t), t]; };
   const [hx, hy, hr] = p.head, turn = clamp(p.turn, 0, 1);
@@ -1224,6 +1226,7 @@ const BEAT = 60 / 64;
 class IntroMusic {
   constructor(ad){
     this.ad = ad; const c = ad.ctx;
+    this.level = 2;   // the piano leads the opening; the wind and fire sit underneath it
     this.out = c.createGain(); this.out.gain.value = 0;
     const warm = c.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 3600; warm.Q.value = .4;
     this.out.connect(warm).connect(ad.music);
@@ -1251,7 +1254,7 @@ class IntroMusic {
   start(){
     if (this.on) return; const c = this.ad.ctx;
     this.on = true; this.next = c.currentTime + .4; this.bar = 0;
-    this.out.gain.cancelScheduledValues(c.currentTime); this.out.gain.setValueAtTime(this.out.gain.value, c.currentTime); this.out.gain.linearRampToValueAtTime(1, c.currentTime + 2.5);
+    this.out.gain.cancelScheduledValues(c.currentTime); this.out.gain.setValueAtTime(this.out.gain.value, c.currentTime); this.out.gain.linearRampToValueAtTime(this.level, c.currentTime + 2.5);
   }
   stop(fade = 2.2){ if (!this.on) return; this.on = false; const c = this.ad.ctx; this.out.gain.cancelScheduledValues(c.currentTime); this.out.gain.setValueAtTime(this.out.gain.value, c.currentTime); this.out.gain.linearRampToValueAtTime(0, c.currentTime + fade); }
   tick(){
@@ -1272,13 +1275,23 @@ class IntroMusic {
   }
 }
 
-/* A typewriter, synthesised: a sharp type-bar strike over a wooden thunk, a duller space bar,
-   a carriage return between paragraphs and the little margin bell at the end. Plays on the effects bus. */
+/* A typewriter, synthesised to match the game's dialog: a soft felted key tap with a small wooden knock under it,
+   a muffled carriage return between paragraphs and a gentle margin bell at the end. It ticks on roughly every other
+   letter (always on punctuation), so it patters instead of buzzing, and a lowpass keeps every click warm. */
 class Typewriter {
   constructor(ad){
-    this.ad = ad; const c = ad.ctx, n = c.sampleRate * .25, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    this.noise = b; this.out = c.createGain(); this.out.gain.value = .9; this.out.connect(ad.sfxBus);
+    this.ad = ad; const c = ad.ctx, n = c.sampleRate * .5, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    let l = 0; for (let i = 0; i < n; i++){ l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; }   // brown noise: soft, no fizz
+    this.noise = b; this.last = 0;
+    this.out = c.createGain(); this.out.gain.value = .8;
+    const warm = c.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 3200; warm.Q.value = .5;
+    this.out.connect(warm).connect(ad.sfxBus);
+  }
+  tone(t, f0, f1, dur, vol){
+    const c = this.ad.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + .02);
   }
   burst(t, { f, q = 1, type = 'bandpass', vol, dur, off = 0 }){
     const c = this.ad.ctx, s = c.createBufferSource(); s.buffer = this.noise;
@@ -1287,25 +1300,23 @@ class Typewriter {
     s.connect(fl).connect(g).connect(this.out); s.start(t, off); s.stop(t + dur + .02);
   }
   key(ch){
-    const c = this.ad.ctx, t = c.currentTime + .005, j = Math.random();
-    if (ch === ' '){ this.burst(t, { f:700 + j * 200, q:.7, vol:.09, dur:.045 }); return; }
-    const heavy = /[.,!?]/.test(ch);
-    this.burst(t, { f:3000 + j * 1400, q:1.6, vol:heavy ? .3 : .22, dur:.022, off:j * .2 });         // the type bar striking
-    this.burst(t + .004, { f:240 + j * 80, type:'lowpass', q:.8, vol:heavy ? .32 : .22, dur:.06 });    // the platen thunk
-    const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 1700 + j * 500;   // a tiny metal ring
-    g.gain.setValueAtTime(.012, t); g.gain.exponentialRampToValueAtTime(.0001, t + .05); o.connect(g).connect(this.out); o.start(t); o.stop(t + .06);
+    const c = this.ad.ctx, t = c.currentTime + .005, j = Math.random(), heavy = /[.,!?]/.test(ch);
+    if (ch === ' ' || (!heavy && t - this.last < .055)) return;   // spaces are silent, and taps never come faster than ~18 a second
+    this.last = t;
+    this.burst(t, { f:(heavy ? 1500 : 2000) + j * 500, type:'lowpass', q:.9, vol:heavy ? .13 : .09, dur:.03 + j * .012, off:j * .3 });   // the felted key
+    this.tone(t, (heavy ? 260 : 330) + j * 60, heavy ? 190 : 250, .05, heavy ? .055 : .035);                                          // a small wooden knock
   }
   ret(){
     const c = this.ad.ctx, t = c.currentTime + .05;
     const s = c.createBufferSource(); s.buffer = this.noise; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2;
     f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(2400, t + .28);
-    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.06, t + .05); g.gain.linearRampToValueAtTime(0, t + .3);
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .05); g.gain.linearRampToValueAtTime(0, t + .3);
     s.connect(f).connect(g).connect(this.out); s.start(t); s.stop(t + .32);
-    this.burst(t + .3, { f:500, type:'lowpass', vol:.2, dur:.08 });
+    this.burst(t + .3, { f:420, type:'lowpass', vol:.11, dur:.08 });
   }
   bell(){
     const c = this.ad.ctx, t = c.currentTime + .06;
-    for (const [f, v, d] of [[2093, .05, 1.4], [4186, .015, .7], [2637, .02, 1]]){
+    for (const [f, v, d] of [[1318, .03, 1.4], [2637, .006, .7], [1976, .01, 1]]){   // a soft, low ding, like the dialog's
       const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d);
       o.connect(g).connect(this.out); const vs = c.createGain(); vs.gain.value = .5; g.connect(vs).connect(this.ad.verb); o.start(t); o.stop(t + d + .05);
@@ -1330,7 +1341,8 @@ const SCENE_LINES = {
   hearth:"You won't be alone up here.",
 };
 // ambience targets per scene: wind level, how open/bright the wind sounds, fire level
-const AMB = { mountain:{ wind:.62, open:1, fire:0 }, cabin:{ wind:.5, open:1, fire:.05 }, letter:{ wind:.14, open:0, fire:.55 }, hearth:{ wind:.1, open:0, fire:.95 } };
+// (the wind sits a few dB under Ada's piano outdoors and is barely there indoors; the fire carries the inside scenes)
+const AMB = { mountain:{ wind:.13, open:1, fire:0 }, cabin:{ wind:.11, open:.8, fire:.05 }, letter:{ wind:.04, open:0, fire:.5 }, hearth:{ wind:.03, open:0, fire:.8 } };
 
 let SCENES = null;
 // typed text keeps its full layout from the start: the rest of the line waits invisibly, so nothing jumps
