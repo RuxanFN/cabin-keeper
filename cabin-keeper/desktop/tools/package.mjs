@@ -55,3 +55,7 @@ fs.writeFileSync(exePath, Buffer.from(exe.generate()));
 
 const size = fs.readdirSync(out, { recursive: true }).reduce((s, f) => { const p = path.join(out, f); const st = fs.statSync(p); return s + (st.isFile() ? st.size : 0); }, 0);
 console.log(`Built ${path.relative(root, exePath)} (folder ${(size / 1048576).toFixed(0)} MB)`);
+
+// Copy the zipped game into a shared Google Drive folder, if this machine opted in (see drive-drop.mjs).
+const { driveDrop } = await import('./drive-drop.mjs');
+driveDrop();
