@@ -782,6 +782,146 @@ sm = plate.modifiers.new('solid', 'SOLIDIFY'); sm.thickness = .005; sm.offset = 
 select_only(plate); bpy.ops.object.modifier_apply(modifier=sm.name); put(plate, pl)
 put(torus('PlateBand', .142, .0028, (x, 0, .0175), M['PlateBand'], seg=32, ring=4), pl)
 
+# ----- a supply crate from the valley: pine slats with gaps, corner battens, a nailed lid, rope handles, straw poking
+#       out, and a paper shipping tag tied on with twine. Origin at the middle of its base; long side along X.
+x = 14.9
+sc = item('Item_shipcrate', x)
+M['Pine'] = mat('CratePine', 0xC9A06A, .85); M['PineD'] = mat('CratePineDark', 0xA27E50, .85); M['Straw'] = mat('Straw', 0xE3C36E, .9)
+M['NailHead'] = mat('NailHead', 0x55504C, .4); M['Tag'] = mat('ShipTag', 0xEFE3C6, .9); M['TagInk'] = mat('TagInk', 0x5A3826, .9)
+CW, CD, CH, TH = .56, .4, .36, .018
+srnd = random.Random(5)
+# side slats: three per long side, two per short side, with gaps between
+for side in (-1, 1):
+    for k in range(3):
+        z0 = .03 + k * (CH - .04) / 3
+        put(box('CrateSlatL%d%d' % (side + 1, k), (CW - .02, TH, (CH - .04) / 3 - .012), (x, side * (CD / 2 - TH / 2), z0 + (CH - .04) / 6), M['Pine'] if k % 2 else M['PineD'], bevel=.003), sc)
+    for k in range(2):
+        z0 = .03 + k * (CH - .04) / 2
+        put(box('CrateSlatS%d%d' % (side + 1, k), (TH, CD - .05, (CH - .04) / 2 - .012), (x + side * (CW / 2 - TH / 2), 0, z0 + (CH - .04) / 4), M['PineD'] if k % 2 else M['Pine'], bevel=.003), sc)
+# corner battens, the base and the lid boards
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        put(box('CrateBatten', (.034, .034, CH), (x + sx * (CW / 2 - .005), sy * (CD / 2 - .005), CH / 2), M['PineD'], bevel=.004), sc)
+put(box('CrateBase', (CW - .01, CD - .01, .03), (x, 0, .015), M['PineD'], bevel=.003), sc)
+for k in range(4):
+    yy = -CD / 2 + .055 + k * (CD - .11) / 3
+    lid = box('CrateLid%d' % k, (CW + .01, (CD - .04) / 4 - .01, TH), (x, yy, CH + TH / 2), M['Pine'] if k % 2 else M['PineD'], bevel=.003)
+    lid.rotation_euler = (0, srnd.uniform(-.015, .015), 0); put(lid, sc)
+    for sx in (-1, 1): put(ico('CrateNail', .0045, (x + sx * (CW / 2 - .03), yy, CH + TH + .001), M['NailHead'], sub=1, scale=(1, 1, .4)), sc)
+# rope handles on the short ends
+for sx in (-1, 1):
+    ex = x + sx * (CW / 2 + .012)
+    put(tube_c('CrateRope%d' % (sx + 1), [(ex, -.07, CH * .62), (ex + sx * .025, -.04, CH * .5), (ex + sx * .03, 0, CH * .46), (ex + sx * .025, .04, CH * .5), (ex, .07, CH * .62)], .007, M['Rope'], seg=8), sc)
+# straw poking out of the gaps under the lid
+for k in range(14):
+    a = srnd.random() * 2 * math.pi; side = srnd.choice((-1, 1))
+    bx = x + srnd.uniform(-CW / 2 + .05, CW / 2 - .05); by = side * (CD / 2 + .002)
+    tip = (bx + srnd.uniform(-.03, .03), by + side * srnd.uniform(.02, .045), CH + srnd.uniform(-.02, .015))
+    put(tube_c('Straw%d' % k, [(bx, by - side * .02, CH - .01), tip], .0022, M['Straw'], seg=4), sc)
+# a paper shipping tag on a loop of twine, hanging off one corner
+put(tube_c('TagTwine', [(x + CW / 2 - .02, -CD / 2 - .002, CH + .01), (x + CW / 2 - .04, -CD / 2 - .012, CH - .04), (x + CW / 2 - .06, -CD / 2 - .014, CH - .08)], .0018, M['Twine'], seg=4), sc)
+tag = box('ShipTag', (.06, .003, .036), (x + CW / 2 - .075, -CD / 2 - .016, CH - .1), M['Tag'], rot=(0, .25, 0)); put(tag, sc)
+for k in range(3): put(box('TagLine%d' % k, (.036 - k * .008, .001, .003), (x + CW / 2 - .078, -CD / 2 - .018, CH - .09 - k * .009), M['TagInk'], rot=(0, .25, 0)), sc)
+
+# ----- a folded quilt to carry: three soft folded layers, a patchwork top in Ada's colours with stitched seams,
+#       a ribbon tie, and a knitted scarf folded on top with fringed ends. Origin at the middle of its base.
+x = 15.6
+qb = item('Item_quiltbundle', x)
+QC = [mat('QuiltRed', 0xB9483B, .95), mat('QuiltGold', 0xE2C28A, .95), mat('QuiltBlue', 0x557A8C, .95), mat('QuiltCream', 0xE8DCC7, .95),
+      mat('QuiltPlum', 0x8E5A7A, .95), mat('QuiltRust', 0xD07A3E, .95), mat('QuiltSage', 0x6E8B5B, .95)]
+M['Stitch'] = mat('QuiltStitch', 0xF6EEDD, .9); M['Ribbon'] = mat('QuiltRibbon', 0xC9473A, .7)
+M['ScarfG'] = mat('ScarfGreen', 0x3F6B55, .95); M['ScarfC'] = mat('ScarfCream', 0xE8DCC7, .95)
+qr = random.Random(9)
+QW, QD, LH = .3, .22, .028
+# the folded layers, each a soft pillowy slab with rounded edges, edges peeking out a little unevenly
+for k in range(3):
+    sl = box('QuiltFold%d' % k, (QW - k * .004 + qr.uniform(-.004, .004), QD - k * .003, LH), (x + qr.uniform(-.004, .004), qr.uniform(-.003, .003), LH / 2 + k * (LH - .002)), QC[(k * 3) % 7], bevel=.011)
+    sm = sl.modifiers.new('sub', 'SUBSURF'); sm.levels = 1; select_only(sl); bpy.ops.object.modifier_apply(modifier=sm.name); bpy.ops.object.shade_flat()
+    put(sl, qb)
+top = 3 * (LH - .002)
+# patchwork on top: a 4 x 3 grid of squares, each its own colour, with cream stitched seams between
+nx, ny = 4, 3; pw, pd = (QW - .03) / nx, (QD - .03) / ny
+for i in range(nx):
+    for j in range(ny):
+        cx = x - (QW - .03) / 2 + pw * (i + .5); cy = -(QD - .03) / 2 + pd * (j + .5)
+        put(box('Patch%d%d' % (i, j), (pw - .005, pd - .005, .003), (cx, cy, top + .0015), QC[(i * 2 + j * 3 + 1) % 7], bevel=.0012), qb)
+for i in range(nx + 1):
+    put(box('SeamX%d' % i, (.0016, QD - .028, .0012), (x - (QW - .03) / 2 + pw * i, 0, top + .0028), M['Stitch']), qb)
+for j in range(ny + 1):
+    put(box('SeamY%d' % j, (QW - .028, .0016, .0012), (x, -(QD - .03) / 2 + pd * j, top + .0028), M['Stitch']), qb)
+# a ribbon round the bundle, tied in a little bow on top
+rib_x = x + QW * .18
+put(tube_c('RibbonLoop', [(rib_x, -QD / 2 - .006, -.001), (rib_x, -QD / 2 - .008, top * .5), (rib_x, -QD / 2 - .004, top + .006), (rib_x, 0, top + .009),
+                          (rib_x, QD / 2 + .004, top + .006), (rib_x, QD / 2 + .008, top * .5), (rib_x, QD / 2 + .006, -.001)], .0045, M['Ribbon'], seg=6), qb)
+for sgn in (-1, 1):
+    put(tube_c('Bow%d' % (sgn + 1), [(rib_x, .0, top + .01), (rib_x + sgn * .018, sgn * .012, top + .02), (rib_x + sgn * .03, sgn * .004, top + .014), (rib_x + sgn * .012, -sgn * .006, top + .011), (rib_x, 0, top + .01)], .004, M['Ribbon'], seg=6), qb)
+put(ico('BowKnot', .007, (rib_x, 0, top + .012), M['Ribbon'], sub=1), qb)
+# the scarf: a striped knitted strip folded in three on top, one fringed end hanging over the side
+sx0 = x - QW * .2; stripes = 8
+for k in range(stripes):
+    yy = -QD * .42 + k * (QD * .84) / stripes
+    put(box('ScarfStripe%d' % k, (.075, QD * .84 / stripes + .0005, .012), (sx0, yy + QD * .42 / stripes, top + .012), M['ScarfG'] if k % 2 == 0 else M['ScarfC'], bevel=.004), qb)
+put(box('ScarfFold', (.07, .022, .024), (sx0, QD * .43, top + .006), M['ScarfG'], bevel=.008), qb)
+for k in range(6):
+    fx = sx0 - .03 + k * .012
+    put(tube_c('Fringe%d' % k, [(fx, -QD * .44, top + .012), (fx + qr.uniform(-.003, .003), -QD * .5 - .01, top - .005), (fx + qr.uniform(-.004, .004), -QD * .5 - .012, top - .03)], .0016, M['ScarfC'], seg=4), qb)
+
+# ----- the keeper's own arms, for the first-person view. Two keepers (f: slimmer hand, green knit sleeve, a silver ring;
+#       m: broader hand, red wool sleeve), each in two poses: 'grip' (a loose fist round a handle) and 'flat' (palm up,
+#       for holding a tray or a cat). Origin at the middle of the hand; fingers point toward +Y, the forearm runs back
+#       along -Y (in the game: fingers away from you, forearm toward you). Built as right arms; the game mirrors for the left.
+M['Skin'] = mat('Skin', 0xF2CBA6, .7); M['SkinShade'] = mat('SkinShade', 0xE2B48E, .75); M['Nail'] = mat('Nail', 0xF6DCC6, .5)
+M['SleeveF'] = mat('SleeveKnitGreen', 0x3F6B55, .95); M['SleeveM'] = mat('SleeveWoolRed', 0x8E3B2F, .9); M['CuffF'] = mat('CuffCream', 0xE8DCC7, .95); M['CuffM'] = mat('CuffDark', 0x5E2620, .9)
+M['Ring'] = mat('RingSilver', 0xD8DDE2, .25)
+def make_arm(name, x, fem, pose):
+    root = item(name, x)
+    w = .9 if fem else 1.0                     # hand width scale
+    wr = .025 if fem else .029                 # wrist radius
+    sleeve, cuff = (M['SleeveF'], M['CuffF']) if fem else (M['SleeveM'], M['CuffM'])
+    # forearm in its sleeve: tapered, a little flattened, from the cuff back toward the elbow
+    fa = cone(name + 'Sleeve', (.044 if fem else .05), wr + .009, .34, (x, -.235, -.004), sleeve, verts=12, rot=(math.pi / 2, 0, 0))
+    fa.scale = (1, 1, .86); select_only(fa); bpy.ops.object.transform_apply(scale=True); put(fa, root)
+    for k in range(3 if fem else 1):          # ribbed knit cuff, or one thick wool cuff
+        put(torus(name + 'Cuff%d' % k, wr + .009, .0075 if fem else .011, (x, -.068 - k * .012, -.004), cuff, rot=(math.pi / 2, 0, 0), seg=14, ring=6), root)
+    put(cone(name + 'Wrist', wr + .002, wr, .05, (x, -.045, -.004), M['Skin'], verts=10, rot=(math.pi / 2, 0, 0)), root)
+    if pose == 'grip':
+        put(box(name + 'Palm', (.058 * w, .062, .044), (x, -.004, 0), M['Skin'], bevel=.012), root)
+        fist = box(name + 'Fingers', (.06 * w, .036, .05), (x + .002, .038, -.012), M['Skin'], bevel=.013); put(fist, root)
+        for k in range(4):                      # knuckles, and the curled finger tips tucked under
+            kx = x - .021 * w + k * .014 * w
+            put(ico(name + 'Knuckle%d' % k, .0085 * w, (kx, .05, .012), M['Skin'], sub=1, scale=(1, 1.1, .9)), root)
+            put(box(name + 'Tip%d' % k, (.012 * w, .012, .016), (kx, .028, -.038), M['SkinShade'], bevel=.004), root)
+        put(tube_c(name + 'Thumb', [(x - .03 * w, -.006, .01), (x - .028 * w, .022, .022), (x - .012 * w, .04, .026)], .0105 * w, M['Skin'], seg=8), root)
+        put(box(name + 'ThumbNail', (.008, .009, .002), (x - .012 * w, .044, .036), M['Nail']), root)
+        if fem: put(torus(name + 'Ring', .009, .0022, (x + .007 * w, .046, .006), M['Ring'], rot=(0, math.pi / 2, 0), seg=10, ring=4), root)
+    else:
+        put(box(name + 'Palm', (.066 * w, .072, .024), (x, .0, 0), M['Skin'], bevel=.01), root)
+        for k in range(4):                      # fingers together, slightly curved up at the tips
+            kx = x - .024 * w + k * .016 * w; L = (.05, .056, .053, .044)[k] * (.95 if fem else 1)
+            put(tube_c(name + 'Finger%d' % k, [(kx, .034, .003), (kx, .034 + L * .6, .005), (kx, .034 + L, .012)], .0078 * w, M['Skin'], seg=8), root)
+            put(box(name + 'Nail%d' % k, (.009 * w, .008, .002), (kx, .03 + L, .02), M['Nail']), root)
+        put(tube_c(name + 'Thumb', [(x - .034 * w, -.01, .004), (x - .05 * w, .018, .01), (x - .056 * w, .042, .018)], .0098 * w, M['Skin'], seg=8), root)
+        if fem: put(torus(name + 'Ring', .0093, .0022, (x + .008 * w, .055, .005), M['Ring'], rot=(0, math.pi / 2, 0), seg=10, ring=4), root)
+    return root
+for i, (fem, pose) in enumerate(((True, 'grip'), (True, 'flat'), (False, 'grip'), (False, 'flat'))):
+    make_arm('Item_arm_%s_%s' % ('f' if fem else 'm', pose), 16.2 + i * .25, fem, pose)
+
+# ----- carried by the odd visitors: Santa's sack of presents (hangs from its gathered neck) and a wizard's staff.
+#       Both hang from their origin like the other carried things.
+x = 17.4
+sk = item('Item_carry_sack', x)
+M['Sack'] = mat('SackCloth', 0x8E3B35, .9); M['SackTie'] = mat('SackTie', 0xD9A441, .6)
+put(blob('SackBody', [{'co': (x, 0, -.3), 'r': .2, 'size': (1, .9, 1.15)}, {'co': (x + .05, .02, -.2), 'r': .14}, {'co': (x - .06, -.03, -.36), 'r': .15}], M['Sack'], res=.02, ratio=.5), sk)
+put(cone('SackNeck', .05, .07, .1, (x, 0, -.06), M['Sack'], verts=10), sk)
+put(torus('SackTieRing', .06, .012, (x, 0, -.1), M['SackTie'], seg=12, ring=4), sk)
+for k, (px, py, c) in enumerate(((.03, .0, 0x557A8C), (-.04, .02, 0xD9A441))):
+    put(box('SackGift%d' % k, (.07, .07, .06), (x + px, py, -.0), mat('Gift%d' % k, c, .6), rot=(0, .3 * k, .4), bevel=.006), sk)
+x = 17.9
+st = item('Item_carry_staff', x)
+put(tube_c('StaffShaft', [(x, 0, .25), (x + .01, 0, -.3), (x - .01, 0, -.9)], .016, M['Hickory'], seg=8), st)
+put(tube_c('StaffKnot', [(x, 0, .25), (x + .04, 0, .32), (x + .02, 0, .38), (x - .02, 0, .35)], .022, M['Hickory'], seg=8), st)
+put(ico('StaffGem', .035, (x + .005, 0, .33), mat('StaffGem', 0x9FD9F0, .1), sub=2), st)
+
 # ----- a wool coat hanging from a hook: lofted body, hanging sleeves, collar, buttons and pockets. Origin = the hook point; front faces +Y
 x = 10.6
 ct = item('Item_coat', x)

@@ -720,6 +720,11 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       <p id="tConfirmP" style="--i:1"></p>
       <div class="tpair" style="--i:2"><button class="tbtn" id="btnKeep" type="button">Keep my save</button><button class="tbtn warn" id="btnWipe" type="button">Start over</button></div>
     </div>
+    <div class="tview tconfirm" id="tKeeper" role="dialog" aria-labelledby="tKeeperH" aria-describedby="tKeeperP" hidden>
+      <h2 id="tKeeperH" style="--i:0">Who keeps the inn?</h2>
+      <p id="tKeeperP" style="--i:1">Grandma Ada left her cabin to her grandchild. That's you.</p>
+      <div class="tpair" style="--i:2"><button class="tbtn" id="btnKeeperF" type="button">Granddaughter</button><button class="tbtn" id="btnKeeperM" type="button">Grandson</button></div>
+    </div>
     <section class="tview tset" id="tSettings" aria-label="Settings" hidden>
       <div class="gkick tsetk">Settings</div>
       <div class="ttabs" role="tablist" style="--i:0">
@@ -735,6 +740,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       <div class="tpane" data-pane="graphics" role="tabpanel" style="--i:1" hidden>
         <div class="trow" id="tFullRow" style="--i:0"><span>Fullscreen</span><button class="ttoggle" id="tFull" type="button" role="switch" aria-checked="false" aria-label="Fullscreen"><i></i></button><output></output></div>
         <label class="trow" style="--i:1"><span>Field of view</span><input type="range" data-set="fov" min="55" max="95" step="1"><output></output></label>
+        <div class="trow" id="tKeeperRow" style="--i:3"><span>Keeper</span><button class="ttoggle" id="tKeeperT" type="button" role="switch" aria-checked="false" aria-label="Play as Ada's grandson"><i></i></button><output></output></div>
         <label class="trow" style="--i:2"><span>Head bob</span><input type="range" data-set="bob" min="0" max="1" step="0.1"><output></output></label>
       </div>
       <div class="tpane" data-pane="controls" role="tabpanel" style="--i:1" hidden>
@@ -1887,7 +1893,7 @@ const vmRoot = new THREE.Group(); vmScene.add(vmRoot);
 const vmHemi = new THREE.HemisphereLight(0xffe2c4, 0x2a1d16, 1.1); vmScene.add(vmHemi);
 const vmKey = new THREE.DirectionalLight(0xffd2a0, 1.5); vmKey.position.set(-1, 2, 1.5); vmScene.add(vmKey);
 const hand = new THREE.Group(); vmRoot.add(hand);
-const HAND_REST = new THREE.Vector3(.3, -.3, -.55);
+const HAND_REST = new THREE.Vector3(.19, -.21, -.55);   // up and in enough that your hands show under what you hold
 let held = { key:null, obj:null }, swing = null, swapT = 1, lastYaw = 0, swayX = 0, swayY = 0;
 function invItems(){
   if (!N || !G) return [];
@@ -1907,8 +1913,19 @@ function invItems(){
   return a;
 }
 const holding = k => !!N && N.sel === k;
+// How many things you can carry at once (bowls each count), and how many you are carrying
+const carrySlots = () => 1 + (U('backpack') ? 1 : 0) + (U('backpack2') ? 1 : 0);
+const carrying = () => !N ? 0 : (N.bowl ? 1 + (N.spareBowls || []).length : 0) + (N.cup ? 1 : 0) + (N.log ? 1 : 0) + (hasBasket() ? 1 : 0) + (N.dough ? 1 : 0) + (N.cookies > 0 ? 1 : 0) + (N.blanket ? 1 : 0);
+const handsFull = () => carrying() >= carrySlots();
+const fullWhy = () => carrySlots() === 1 ? 'A rucksack from the store holds more' : carrySlots() === 2 ? 'A bigger pack from the store holds more' : '';
+// ladle a bowl: into your hands, or into the pack behind the one you're holding
+function takeBowl(b){
+  if (N.bowl){ (N.spareBowls = N.spareBowls || []).push(b); toast('Into the pack. ' + (1 + N.spareBowls.length) + ' bowls to hand out.'); return; }
+  N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlCold = b.cold;
+}
 let lastInv = [];
 function syncSel(){
+  if (N && !N.bowl && N.spareBowls && N.spareBowls.length){ const b = N.spareBowls.shift(); N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlCold = b.cold; }   // the next bowl out of the pack
   const a = invItems();
   const added = a.filter(k => !lastInv.includes(k));
   if (added.length){ N.sel = added[added.length - 1]; N.handsFree = false; }        // something new in your hands: hold it
@@ -1928,6 +1945,7 @@ function heldKey(){
   if (CAT.carried) return null;
   if (swing) return 'axe';
   if (MG.scoop) return 'shovel';
+  if (N.crate) return 'crate';
   switch (N.sel){
     case 'axe': return 'axe';
     case 'rod': return 'rod';
@@ -2001,6 +2019,9 @@ function buildHeld(key){
     const n = new THREE.Vector3(0, 0, 1).applyQuaternion(q0), upP = new THREE.Vector3(0, 1, 0).projectOnPlane(d).normalize();
     sh.quaternion.setFromAxisAngle(d, Math.atan2(new THREE.Vector3().crossVectors(n, upP).dot(d), n.dot(upP))).multiply(q0);
     sh.scale.setScalar(s); sh.position.copy(grip).addScaledVector(d, -1.21 * s); pivot.add(sh);
+  } else if (kind === 'crate'){
+    const o = itemClone('Item_shipcrate'); if (!o) return null;
+    o.scale.setScalar(.62); o.position.set(-.2, -.22, -.12); o.rotation.set(.12, .1, 0); g.add(o);
   } else if (kind === 'log'){
     const o = itemClone('Item_log'); o.scale.setScalar(.62); o.rotation.set(.3, .9, .25); o.position.set(.02, -.05, .02); g.add(o);
   } else if (kind === 'firewood'){
@@ -2028,6 +2049,8 @@ function buildHeld(key){
     mesh(new THREE.CylinderGeometry(.04, .04, .1, 8, 1, true), new THREE.MeshStandardMaterial({ color:0xFFE2A0, emissive:0xFFB850, emissiveIntensity:2.2, transparent:true, opacity:.9 }), 0, 0, 0, l);
     mesh(new THREE.ConeGeometry(.05, .04, 8), std(0x2A211C), 0, .07, 0, l);
     mesh(new THREE.TorusGeometry(.03, .005, 4, 10, Math.PI), std(0x2A211C), 0, .1, 0, l);
+  } else if (kind === 'blanket' && MODELS.items.getObjectByName('Item_quiltbundle')){
+    const q = itemClone('Item_quiltbundle'); q.scale.setScalar(.62); q.position.set(-.06, -.04, .02); q.rotation.set(.5, -.5, .05); g.add(q);
   } else if (kind === 'blanket'){
     const q = new THREE.Group(); q.position.set(-.05, -.02, .04); q.rotation.set(.15, -.6, 0); g.add(q);
     const roll = new THREE.Mesh(new THREE.CapsuleGeometry(.045, .13, 8, 24), new THREE.MeshStandardMaterial({ color:0x8E5A7A, roughness:.95 })); roll.rotation.z = Math.PI / 2; roll.scale.set(1, 1, .82); q.add(roll);
@@ -2055,6 +2078,51 @@ function buildHeld(key){
   } else return null;
   return g;
 }
+/* ---- The keeper's arms: a right hand on the grip of whatever you hold, a left one for two-handed things ----
+   at: where the hand sits in the held group, dir: which way the forearm runs back toward you, roll: turn about it,
+   pose: 'grip' (a fist round a handle) or 'flat' (palm up, holding something from below). parent: a named node to ride
+   on (the axe and shovel pivots, so the hands follow the swing). */
+const HANDS = {
+  axe:      { parent:'pivot', r:{ at:[0, -.1, .02], dir:[.25, -.35, 1], roll:1.6, pose:'grip' } },
+  shovel:   { parent:'spivot', r:{ at:[.03, .09, .12], dir:[.3, -.55, 1], roll:1.2, pose:'grip' }, l:{ at:[-.17, -.05, -.17], dir:[-.5, -.6, 1], roll:-1.3, pose:'grip' } },
+  rod:      { r:{ at:[.02, -.16, .06], dir:[.3, -.5, 1], roll:1.4, pose:'grip' } },
+  log:      { r:{ at:[.07, -.04, .06], dir:[.5, -.45, .8], roll:1.5, pose:'grip' } },
+  firewood: { r:{ at:[.06, -.04, .07], dir:[.5, -.45, .8], roll:1.5, pose:'grip' } },
+  bowl:     { r:{ at:[.0, -.05, .07], dir:[.32, -.35, 1], roll:3.34, pose:'flat' } },
+  mug:      { r:{ at:[.09, .03, .1], dir:[.55, -.55, .6], roll:1.9, pose:'grip' } },
+  basket:   { r:{ at:[-.06, .04, 0], dir:[.3, -.4, 1], roll:1.5, pose:'grip' } },
+  lantern:  { r:{ at:[-.02, .07, .03], dir:[.3, -.3, 1], roll:1.5, pose:'grip' } },
+  blanket:  { r:{ at:[.07, -.05, .05], dir:[.45, -.3, 1], roll:3.44, pose:'flat' }, l:{ at:[-.16, -.04, 0], dir:[-.4, -.3, 1], roll:2.84, pose:'flat' } },
+  tray:     { r:{ at:[.09, -.035, .04], dir:[.45, -.3, 1], roll:3.44, pose:'flat' }, l:{ at:[-.13, -.03, 0], dir:[-.4, -.3, 1], roll:2.84, pose:'flat' } },
+  cookies:  { r:{ at:[.04, -.035, .07], dir:[.35, -.35, 1], roll:3.39, pose:'flat' } },
+  crate:    { r:{ at:[-.005, -.1, -.06], dir:[.55, -.35, 1], roll:1.5, pose:'grip' }, l:{ at:[-.395, -.1, -.08], dir:[-.55, -.35, 1], roll:-1.5, pose:'grip' } },
+};
+const ARM_SCALE = 1.7;   // held things are drawn a bit larger than life, so the hands are too
+const _armZ = new THREE.Vector3(0, 0, 1), _armQ = new THREE.Quaternion(), _armR = new THREE.Quaternion();
+function makeArm(spec, left){
+  const keeper = G && G.keeper === 'm' ? 'm' : 'f', m = itemClone('Item_arm_' + keeper + '_' + spec.pose); if (!m) return null;
+  m.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.castShadow = false; } });   // mirrored for the left
+  const d = new THREE.Vector3(...spec.dir).normalize();
+  _armQ.setFromUnitVectors(_armZ, d); _armR.setFromAxisAngle(_armZ, spec.roll || 0); m.quaternion.copy(_armQ).multiply(_armR);
+  m.position.set(...spec.at); const k = spec.scale || ARM_SCALE; m.scale.set(left ? -k : k, k, k); m.name = left ? 'armL' : 'armR'; return m;
+}
+function addArms(g, kind){
+  const H = HANDS[kind]; if (!H || !g || !MODELS.items) return;
+  const host = H.parent ? g.getObjectByName(H.parent) || g : g;
+  if (H.r){ const a = makeArm(H.r, false); if (a) host.add(a); }
+  if (H.l){ const a = makeArm(H.l, true); if (a) host.add(a); }
+}
+// Biscuit in your arms: two palms under her, in the world with her rather than drawn over everything
+const catArms = new THREE.Group(); catArms.visible = false; scene.add(catArms); let catArmsKeeper = null;
+function updateCatArms(){
+  const on = !!(CAT.carried && MODELS.items); catArms.visible = on; if (!on) return;
+  const keeper = G && G.keeper === 'm' ? 'm' : 'f';
+  if (catArmsKeeper !== keeper){ catArmsKeeper = keeper; catArms.clear();
+    const r = makeArm({ at:[.2, .19, .12], dir:[.55, -.5, 1], roll:Math.PI + .9, pose:'flat', scale:1.15 }, false), l = makeArm({ at:[-.2, .19, .08], dir:[-.55, -.5, 1], roll:Math.PI - .9, pose:'flat', scale:1.15 }, true);   // palms cupped round her sides
+    [r, l].forEach(a => { if (a){ a.traverse(o => { if (o.isMesh) o.castShadow = true; }); catArms.add(a); } }); }
+  catArms.position.copy(cat.position); catArms.rotation.set(0, player.yaw, 0);
+}
+
 function makeShovel(){
   const g = new THREE.Group();
   const model = MODELS.items && itemClone('Item_shovel');   // the Blender-built shovel: scoop face toward +z, handle up +y
@@ -2141,11 +2209,14 @@ function startSwing(target){
 function updateViewModel(dt, t){
   vmRoot.position.copy(camera.position); vmRoot.quaternion.copy(camera.quaternion);
   const key = heldKey();
-  if (key !== held.key){
+  const keeper = G && G.keeper === 'm' ? 'm' : 'f';
+  if (key !== held.key || keeper !== held.keeper){
     if (held.obj) hand.remove(held.obj);
-    held.obj = buildHeld(key); held.key = key; swapT = 0;
+    held.obj = buildHeld(key); if (held.obj) addArms(held.obj, (key || '').split(':')[0]);
+    if (key !== held.key) swapT = 0; held.key = key; held.keeper = keeper;
     if (held.obj) hand.add(held.obj);
   }
+  updateCatArms();
   if (axe) axe.visible = !(G && G.hasAxe);
   if (held.obj && (held.key === 'mug' || (held.key || '').startsWith('bowl'))) animateDish(held.obj, t, dt, !(held.key.startsWith('bowl') && N && N.bowlCold));
   swapT = Math.min(1, swapT + dt * 4);
@@ -3144,8 +3215,11 @@ function footprint(){
 /* =========================================================
    Characters
    ========================================================= */
-const PERSON_HATS = { beanie:'Hat_beanie', cap:'Hat_cap', earflap:'Hat_earflap', brim:'Hat_brim', hood:'Hat_hood', scarfhead:'Hat_kerchief' };
-const VARIANTS = ['Hair_short', 'Hair_long', 'Hair_bun', 'Hair_pony', 'Beard', 'Glasses', ...Object.values(PERSON_HATS)];
+const PERSON_HATS = { beanie:'Hat_beanie', cap:'Hat_cap', earflap:'Hat_earflap', brim:'Hat_brim', hood:'Hat_hood', scarfhead:'Hat_kerchief',
+  santa:'Hat_santa', wizard:'Hat_wizard', helmet:'Hat_helmet', crown:'Hat_crown', ranger:'Hat_ranger', hardhat:'Hat_hardhat' };
+const VARIANTS = ['Hair_short', 'Hair_long', 'Hair_bun', 'Hair_pony', 'Hair_curly', 'Hair_braid', 'Beard', 'Beard_big', 'Mustache', 'Glasses', 'Earmuffs', 'Antlers', 'Goggles',
+  'Coat_parka', 'Coat_sweater', 'Coat_cape', 'Backpack', 'Pack_peddler', ...Object.values(PERSON_HATS)];
+const HAIR_UNDER_HATS = ['long', 'pony', 'braid'];   // these hang below a hat; the rest would poke through it, so they hide
 const MOUTH_MAT = std(0x4A1F1C, { roughness:.6 });
 function swingArms(p, sw){ const u = p.userData; if (!u.arms) return; u.arms[0].rotation.x = -sw * .8; u.arms[1].rotation.x = sw * .8; if (u.elbows) u.elbows.forEach(e => { e.rotation.x = -.3; }); }
 function makePersonGLB(o){
@@ -3153,7 +3227,7 @@ function makePersonGLB(o){
   const n = name => g.getObjectByName(name);
   const coat = new THREE.Color(o.coat);
   const col = { Skin:o.skin ?? 0xE0AC85, Coat:o.coat, CoatDark:coat.clone().multiplyScalar(.72).getHex(), Trim:o.trim ?? 0xE2C28A, Scarf:o.scarf ?? 0xC0392B,
-    Hair:o.hair ?? 0x5A3720, Hat:o.hatColor ?? 0x8E3B35, HatTrim:o.hatTrim ?? 0xF4E8D4, Mitt:o.mitt ?? 0x6B4A35, Pants:o.pants ?? 0x3B3A4A, Boots:o.boots ?? 0x5A3A26 };
+    Hair:o.hair ?? 0x5A3720, Hat:o.hatColor ?? 0x8E3B35, HatTrim:o.hatTrim ?? 0xF4E8D4, Mitt:o.mitt ?? 0x6B4A35, Pants:o.pants ?? 0x3B3A4A, Boots:o.boots ?? 0x5A3A26, Cape:o.capeColor ?? 0x3A2E5A };
   const mats = {};
   g.traverse(m => {
     if (!m.isMesh) return;
@@ -3165,9 +3239,21 @@ function makePersonGLB(o){
   const hat = o.hat && PERSON_HATS[o.hat];
   if (hat) n(hat).visible = true;
   const style = o.hairStyle || 'short';
-  if (style !== 'bald' && (!hat || style === 'long' || style === 'pony')){ const h = n('Hair_' + style); if (h) h.visible = true; }
-  if (o.beard) n('Beard').visible = true;
+  const hairFree = !hat || o.hat === 'crown';   // a crown sits on the hair; everything else covers it
+  if (style !== 'bald' && o.hat !== 'helmet' && (hairFree || HAIR_UNDER_HATS.includes(style))){ const h = n('Hair_' + style); if (h) h.visible = true; }
+  if (o.bigBeard && n('Beard_big')) n('Beard_big').visible = true;
+  else if (o.beard) n('Beard').visible = true;
+  ['antlers', 'goggles'].forEach(k => { const x = n(k[0].toUpperCase() + k.slice(1)); if (o[k] && x && (!hat || o.hat === 'crown')) x.visible = true; });
+  if (o.cape && n('Coat_cape')) n('Coat_cape').visible = true;
+  if (o.peddlerPack && n('Pack_peddler')) n('Pack_peddler').visible = true;
+  else if (o.mustache && n('Mustache')) n('Mustache').visible = true;
   if (o.glasses) n('Glasses').visible = true;
+  if (o.earmuffs && !hat && n('Earmuffs')) n('Earmuffs').visible = true;
+  // another outfit instead of the long buttoned coat: a puffy parka, or a roll-neck sweater (no scarf with that)
+  const alt = o.coatStyle && n('Coat_' + o.coatStyle);
+  if (alt){ alt.visible = true; ['CoatBody', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; });
+    if (o.coatStyle === 'sweater') ['Scarf', 'ScarfTail'].forEach(k => { const x = n(k); if (x) x.visible = false; }); }
+  if (o.backpack && n('Backpack') && style !== 'long') n('Backpack').visible = true;   // long hair would hang into it
   const torso = n('Torso'), head = n('Head');
   const arms = [n('ArmL'), n('ArmR')], elbows = [n('ElbowL'), n('ElbowR')], legs = [n('LegL'), n('LegR')], knees = [n('KneeL'), n('KneeR')];
   arms[0].rotation.z = .07; arms[1].rotation.z = -.07;
@@ -3206,7 +3292,7 @@ function buildCarry(kind){
   if (kind === 'lantern'){   // the hurricane lantern from items.glb, hung from its bail
     const l = itemClone('Item_lantern'); if (!l) return null; glowLantern(l, .9); l.position.y = -.29; g.add(l); g.userData.glow = true;
   } else {
-    const m = extraClone(CARRY_MODEL[kind]); if (!m) return null; g.add(m);
+    const m = (CARRY_MODEL[kind] && extraClone(CARRY_MODEL[kind])) || itemClone('Item_carry_' + kind); if (!m) return null; g.add(m);   // Santa's sack and the wizard's staff are in items.glb
     const tints = CARRY_TINTS[kind]; if (tints) tintMaterial(m, 'CarryTint', tints[(R() * tints.length) | 0]);
     if (kind === 'skis') g.userData.long = true;
   }
@@ -3292,19 +3378,39 @@ function makePersonProcedural(o){
 }
 const _wA = new THREE.Vector3(), _wB = new THREE.Vector3();
 // a natural stride: legs swing with bending knees, a little bob and sway, arms swing against the legs
+// A walk with weight to it. Each leg swings forward with the knee bending most in mid-swing, lands nearly straight,
+// and bends a little as it takes the weight. The hips bob twice a stride, sway over the standing leg and turn
+// against the legs; the arms swing opposite, a beat late, with the elbow bending as they come forward; the head stays
+// level. Everything scales with speed, so starting and stopping ease in and out.
+const smooth01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 function gait(p, W, dt, v){
-  const u = p.userData, amp = Math.min(1, v / .85);
-  W.ph += dt * (2.2 + v * 6.2);
-  const sw = Math.sin(W.ph), cs = Math.cos(W.ph);
-  u.legs[0].rotation.x = sw * .5 * amp; u.legs[1].rotation.x = -sw * .5 * amp;
-  if (u.knees){ u.knees[0].rotation.x = Math.max(0, cs) * .75 * amp + .05; u.knees[1].rotation.x = Math.max(0, -cs) * .75 * amp + .05; }
-  if (u.arms){ u.arms[0].rotation.set(-sw * .55 * amp, 0, -.06); u.arms[1].rotation.set(sw * .55 * amp, 0, .06); }
-  if (u.elbows) u.elbows.forEach((e, i) => { e.rotation.x = -.25 - Math.max(0, i ? sw : -sw) * .35 * amp; });
-  u.torso.position.y = (Math.abs(cs) - .6) * .028 * amp;
-  u.torso.rotation.set(.04 * amp, 0, sw * .025 * amp);
-  if (u.head) u.head.rotation.z = -sw * .02 * amp;
+  const u = p.userData, amp = smooth01(v / .85), st = .9 + .1 * amp;
+  W.ph += dt * (2.4 + v * 5.6);
+  const legs = [W.ph, W.ph + Math.PI];
+  legs.forEach((ph, i) => {
+    const s = Math.sin(ph), swing = Math.max(0, Math.sin(ph + 1.1));   // swing phase: the leg is travelling forward
+    u.legs[i].rotation.x = s * .46 * amp;                                // hip
+    if (u.knees) u.knees[i].rotation.x = (.06 + swing * swing * .95 + Math.max(0, -Math.cos(ph)) * .12) * amp + .03;   // knee: big bend in the swing, a small give on landing
+  });
+  const s0 = Math.sin(W.ph), c2 = Math.cos(W.ph * 2);
+  if (u.arms){ const a = Math.sin(W.ph - .35);                           // arms a beat behind the legs
+    u.arms[0].rotation.set(-a * .48 * amp, 0, .07 + .03 * amp); u.arms[1].rotation.set(a * .48 * amp, 0, -.07 - .03 * amp); }
+  if (u.elbows) u.elbows.forEach((e, i) => { const fwd = Math.max(0, (i ? 1 : -1) * Math.sin(W.ph - .35)); e.rotation.x = -.18 - fwd * .5 * amp - .08 * amp; });
+  u.torso.position.y = (c2 * -.5 - .5) * .022 * amp;                     // down as the legs pass each other wide, up over the standing leg
+  u.torso.position.x = s0 * .012 * amp;                                   // weight shifts side to side
+  u.torso.rotation.set(.05 * amp, -s0 * .07 * amp, -s0 * .02 * amp);       // a little forward lean; shoulders turn against the hips
+  if (u.head){ u.head.rotation.y = s0 * .06 * amp; u.head.rotation.z = s0 * .015 * amp; }   // the head stays facing where they're going
+  void st;
 }
-function standStill(p){ const u = p.userData; u.torso.rotation.set(0, 0, 0); if (u.head) u.head.rotation.z = 0; }
+// back to a relaxed stand: nothing left frozen mid-stride
+function standStill(p){
+  const u = p.userData; u.torso.rotation.set(0, 0, 0); u.torso.position.x = 0; if (u.glb) u.torso.position.y = 0;
+  if (u.head){ u.head.rotation.z = 0; u.head.rotation.y = 0; }
+  if (u.legs) u.legs.forEach(l => { l.rotation.x = 0; });
+  if (u.knees) u.knees.forEach(k => { k.rotation.x = .03; });
+  if (u.arms){ u.arms[0].rotation.set(0, 0, .07); u.arms[1].rotation.set(0, 0, -.07); }
+  if (u.elbows) u.elbows.forEach(e => { e.rotation.x = -.15; });
+}
 // walk along g.path at a steady pace, easing in and out, turning smoothly round corners
 function pathWalk(g, p, dt, speed = .9){
   let W = g.walk;
@@ -3447,7 +3553,7 @@ const _catV = new THREE.Vector3(), _catW = new THREE.Vector3();
 const catAwake = () => CAT.pose !== 'sleep';
 const catBusy = () => !!(CAT.path.length || CAT.hop || CAT.following || CAT.act);
 const catDistP = () => Math.hypot(player.pos.x - cat.position.x, player.pos.z - cat.position.z);
-function catMeow(){ CAT.mouthT = .5; SFX.meow(); }
+function catMeow(kind){ const k = kind || (Math.random() < .25 ? 'mrrp' : Math.random() < .2 ? 'long' : 'meow'); CAT.mouthT = k === 'long' ? 1 : k === 'mrrp' ? .3 : .6; SFX.meow(k); }
 function catAct(name, dur){ CAT.act = name; CAT.actT = 0; CAT.actD = dur; }
 
 /* ---------- getting around: free floor, clear lines, a few known waypoints ---------- */
@@ -3659,7 +3765,7 @@ function catBrain(dt, t){
       if (!catBusy() && (!sleeping || R() < .5)) CAT.timer = sleeping ? .5 : .2; }
   } else CAT.knockSeen = false;
   // the player comes in from the cold: she trots over to say hello
-  if (CAT.wasOutside && inside && !sleeping && !catBusy() && t > CAT.greetT){ CAT.greetT = t + 50; catFollow(); CAT.maxSp = 1.2; CAT.mood = 'happy'; CAT.moodT = 6; setTimeout(catMeow, 500); }
+  if (CAT.wasOutside && inside && !sleeping && !catBusy() && t > CAT.greetT){ CAT.greetT = t + 50; catFollow(); CAT.maxSp = 1.2; CAT.mood = 'happy'; CAT.moodT = 6; setTimeout(() => catMeow('mrrp'), 500); setTimeout(() => catMeow('meow'), 1500); }
   CAT.wasOutside = !inside;
   catHelper(inside);
   // timers
@@ -3667,7 +3773,9 @@ function catBrain(dt, t){
     CAT.timer -= dt;
     if (CAT.timer <= 0) catDecide();
     else { CAT.idleT -= dt; if (CAT.idleT <= 0){ CAT.idleT = 3 + R() * 5; catIdle(); } }
-    if (CAT.spot === 'pot' && CAT.pose === 'sit'){ CAT.meowT -= dt; if (CAT.meowT <= 0){ CAT.meowT = 9 + R() * 8; catMeow(); CAT.lookAt = 'player'; CAT.lookT = 2.5; } }
+    if (CAT.spot === 'pot' && CAT.pose === 'sit'){ CAT.meowT -= dt; if (CAT.meowT <= 0){ CAT.meowT = 9 + R() * 8; catMeow('long'); CAT.lookAt = 'player'; CAT.lookT = 2.5; } }
+    // awake and you come close: now and then she looks up and says something
+    if (!sleeping && inside && dP < 2.2 && t > (CAT.chatT || 0)){ CAT.chatT = t + 35 + R() * 45; if (R() < .6){ catMeow(); CAT.lookAt = 'player'; CAT.lookT = 2; } }
   }
   // acts run on their own clock
   if (CAT.act){
@@ -3754,7 +3862,7 @@ function catHelper(inside){
     return;
   }
   // the fire is dying
-  if (N.fire < 18 && N.fire > 0 && !CAT.fireWarned){ CAT.fireWarned = true; goSpot('rug', 1.1); setTimeout(catMeow, 2500); if (inside) catHint('fire', G.catName + ' meows at the fire. It is getting low.'); return; }
+  if (N.fire < 18 && N.fire > 0 && !CAT.fireWarned){ CAT.fireWarned = true; goSpot('rug', 1.1); setTimeout(() => catMeow('long'), 2500); if (inside) catHint('fire', G.catName + ' meows at the fire. It is getting low.'); return; }
   if (N.fire > 35) CAT.fireWarned = false;
   // soup's ready and somebody's hungry
   if (N.pot === 'ready' && !N.bowl && guests.some(g => g.state === 'sitting' && pending(g).includes('food')) && !CAT.potWarned){
@@ -4190,7 +4298,7 @@ const GENERIC = {
   hats:['beanie', 'cap', 'earflap', 'brim', 'hood', 'scarfhead', null, null],
   skins:[0xF5D5BC, 0xF1C7A5, 0xE0AC85, 0xC68863, 0x9C6B4A, 0x6E4A33],
   hairs:[0x2A1D18, 0x5A3720, 0x8A5A36, 0xC98A4B, 0xD9C3A0, 0xB0B0B0, 0x7A3B2E, 0xE6E6E6],
-  styles:['short', 'short', 'long', 'bun', 'pony', 'bald'],
+  styles:['short', 'short', 'long', 'bun', 'pony', 'bald', 'curly', 'curly', 'braid'],
   hellos:["Sorry to knock so late. The snow came out of nowhere.", "Evening! I've officially lost the road. Is there room by the fire?", "They said there was an inn up here. I didn't believe them. Now look at me."],
   // six voices for travelers who aren't in the story, picked by name
   voices:{ Marta:'gf1', Ines:'gf2', Yuki:'gf3', Odette:'gf1', June:'gf2', Signe:'gf3', Lena:'gf1', Hattie:'gf2',
@@ -4346,6 +4454,49 @@ const REP_TIERS = [
 ];
 function repTier(){ const avg = G.ratings ? G.starSum / G.ratings : 0, n = G.guestsServed + (G.critics || 0) * 2; let t = 0; REP_TIERS.forEach((r, i) => { if (n >= r.need && avg >= r.avg) t = i; }); return t; }
 // a recurring character, dressed and greeted according to how many times they've been here before
+// each regular gets something nobody else wears, so you know them across the room
+const SIGNATURE = { ike:{ hat:'ranger', hatColor:0x6B5A3A, hatTrim:0x4F6B3A }, grigor:{ hat:'hardhat', hatColor:0xE8B83A }, tilly:{ goggles:true, hat:null },
+  sven:{ goggles:true, hat:null }, quill:{ peddlerPack:true }, elspeth:{ goggles:true, hat:null } };
+UNIQUES.forEach(u => { if (SIGNATURE[u.key]) Object.assign(u.look, SIGNATURE[u.key]); if (u.key === 'quill') u.carry = null; });
+
+/* ---------- Odd visitors: now and then someone very unusual knocks. Each comes once a winter, says little,
+   and leaves something behind. ---------- */
+const ODDBALLS = [
+  { key:'nick', name:'Nick', role:'Delivery man, seasonal', odd:'nick', from:15, until:20, carry:'sack', likes:'porridge', cocoaFan:true, catLover:true, trait:'cheerful', vo:'gm2', voice:110,
+    look:{ coat:0xC0392B, trim:0xF4E8D4, hat:'santa', hatColor:0xC0392B, hatTrim:0xF4E8D4, bigBeard:true, hair:0xF2F2F2, skin:0xF1C7A5, scarf:0xF4E8D4, mitt:0x2A211C, boots:0x2A211C, pants:0xC0392B, w:1.25, scale:1.02 },
+    hello:['Ho... ho. Sorry. Long night, and it is not even the long night yet.'],
+    idle:['Nice chimney. Wide. I notice these things.', '*checks a very long list*', 'Your cat has been good this year. Mostly.'] },
+  { key:'bergstrom', name:'Mr. Bergström', role:'Definitely not a yeti', odd:'bergstrom', from:5, likes:'stew', trait:'shy', vo:'gm3', voice:80,
+    look:{ coat:0xF2F2F2, coatStyle:'parka', trim:0xF2F2F2, hatTrim:0xF2F2F2, hat:null, bigBeard:true, hair:0xF2F2F2, hairStyle:'curly', skin:0xD9C3A0, scarf:0xB8C8D8, mitt:0xF2F2F2, boots:0xE6E6E6, pants:0xE6E6E6, scale:1.3, w:1.28 },
+    hello:['Evening. Before you ask: no. I am simply a tall man who enjoys the cold.'],
+    idle:['Big feet run in the family.', 'Do you have anything... raw? No. Soup is fine.', '*hums a very low note*'] },
+  { key:'rowan', name:'Sir Rowan', role:'Knight, lost', odd:'rowan', from:4, likes:'stew', trait:'cheerful', vo:'gm1', voice:150,
+    look:{ coat:0x557A8C, hat:'helmet', hatColor:0xB8322A, cape:true, capeColor:0x8E3B35, scarf:0xD9A441, pants:0x5A5A66, boots:0x3A3A44, mitt:0xA9B0B8, scale:1.05 },
+    hello:['Hail, innkeeper! I seek the Winter Fair. This is not it? Then I seek soup.'],
+    idle:['This helmet does not come off. It is a long story.', 'I slew a dragon once. Well. A large goose.', '*clanks politely*'] },
+  { key:'pell', name:'Old Pell', role:'Wandering conjurer', odd:'pell', from:6, carry:'staff', likes:'porridge', trait:'curious', vo:'gm2', voice:130,
+    look:{ coat:0x3A2E5A, hat:'wizard', hatColor:0x3A2E5A, hatTrim:0xD9A441, bigBeard:true, hair:0xE6E6E6, cape:true, capeColor:0x2A2240, scarf:0xD9A441, mitt:0x3A2E5A, pants:0x2A2A35, boots:0x2A211C, scale:.95 },
+    hello:['Ah. A hearth with good bones. I could feel it from the pass.'],
+    idle:['Your fire likes you. Fires are terrible judges, but still.', '*a small spark drifts up from the staff*', 'I would do a trick, but the cat would be unimpressed.'] },
+  { key:'lady', name:'The Lady of the Pass', role:'Nobody knows', odd:'lady', from:9, likes:'soup', pref:'quiet', trait:'shy', vo:'gf3', voice:300,
+    look:{ coat:0xE8F0F8, trim:0xCFE7FB, hat:'crown', hairStyle:'long', hair:0xF2F6FA, skin:0xF5E6E0, cape:true, capeColor:0xBFD8EC, scarf:0xCFE7FB, mitt:0xE8F0F8, pants:0xBFD8EC, boots:0xE8F0F8, scale:1.04 },
+    hello:["It is warm in here. I had forgotten what that was like."],
+    idle:['The snow listens to me. Mostly.', '*frost blooms on the window, then fades*'] },
+  { key:'rudi', name:'Rudi', role:'A reindeer, tonight', odd:'rudi', from:4, kid:true, catLover:true, carry:'bear', likes:'porridge', trait:'cheerful', vo:'gf2', voice:420,
+    look:{ coat:0x8E3B35, antlers:true, hat:null, hairStyle:'curly', hair:0x8A5A36, skin:0xF1C7A5, scarf:0xF2B45C, mitt:0xF2B45C, pants:0x3B3A4A, scale:.7, h:1.0, w:.95 },
+    hello:["I'm a reindeer tonight. Reindeer eat porridge. I checked."],
+    idle:['*bonks antlers on the lamp, very gently*', 'Your cat could pull a sleigh if she wanted to.'] },
+];
+const ODD_FX = {
+  nick:g => { coinFly(20); jackpotSound(); toast(g.data.name + ' slips a little wrapped box under the tree when he thinks you are not looking. +20'); },
+  bergstrom:g => { SNOWCELLS.forEach(c => setCellLevel(c, 0)); toast(g.data.name + ' steps out "for some air". The porch and path come back clear, with very large footprints.'); },
+  rowan:g => { N.wood = woodCap(); refreshHands(); toast(g.data.name + ' insists on splitting your firewood, with great ceremony. The pile is full.'); },
+  pell:g => { N.fireMagic = true; for (let i = 0; i < 12; i++) emit(embers, (R() - .5) * .5, .4, -2.6 + (R() - .5) * .3, (R() - .5) * .6, .8 + R() * .6, (R() - .5) * .4, 1.4); toast(g.data.name + ' taps the hearth with his staff. The fire will burn slow and steady all night.'); },
+  lady:g => { N.snowStop = true; toast('The snow outside goes quiet. It does not fall again tonight.'); },
+  rudi:g => { G.trust = Math.min(1, (G.trust ?? .2) + .1); catFollow(); toast(G.catName + ' follows ' + g.data.name + ' around all evening, enchanted by the antlers.'); },
+};
+function oddGuest(o){ return { ...o, look:{ ...o.look }, isStory:false, unique:true, visits:0 }; }
+
 function uniqueGuest(u){
   const visits = (G.met && G.met[u.key]) || 0, hello = u.hello[Math.min(visits, u.hello.length - 1)];
   const d = { ...u, look:{ ...u.look }, isStory:false, unique:true, visits, vo:'gm1', voice:180 };
@@ -4470,6 +4621,8 @@ const UPGRADES = [
   { id:'nookfire', cat:'Rooms',    name:'Fireside nook',          cost:30,  desc:'A footstool and a reading lamp by the armchair. Guests who love the fire adore it.' },
   { id:'nookquiet',cat:'Rooms',    name:'Quiet corner',           cost:30,  desc:'A curtain and a little bookshelf by the cot. For guests who want peace and quiet.' },
   { id:'nookview', cat:'Rooms',    name:'Window seat cushions',   cost:25,  desc:'Plump cushions on the bench by the window. For guests who like to watch the snow.' },
+  { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once: two bowls in one trip, or a quilt and a mug.' },
+  { id:'backpack2',cat:'Outdoors', name:'Big trail pack',         cost:90,  need:'backpack', desc:'Carry three things at once.' },
   { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy even when it gets a bit chilly.' },
   { id:'axe',      cat:'Outdoors', name:'Sharp axe',              cost:30,  desc:'One less swing to split a log.' },
   { id:'shed',     cat:'Outdoors', name:'Wood shed',              cost:80,  desc:'Start each night with 4 extra firewood. Carry up to 12.' },
@@ -4823,7 +4976,8 @@ function genericGuest(){
   return { key:'g' + i, name, role, vo, voice:(male ? 120 : 230) + R() * 120, likes, catLover, isStory:false, carry, trait,
     look:{ coat:c(), hat:GENERIC.hats[(R() * GENERIC.hats.length) | 0], hatColor:c(), hatTrim:R() < .5 ? 0xF4E8D4 : c(), scarf:c(), mitt:c(), trim:R() < .6 ? 0xE2C28A : c(),
       skin:GENERIC.skins[(R() * GENERIC.skins.length) | 0], hair:GENERIC.hairs[(R() * GENERIC.hairs.length) | 0], hairStyle:GENERIC.styles[(R() * GENERIC.styles.length) | 0],
-      beard:male && R() < .35, glasses:R() < .22, boots:[0x5A3A26, 0x2A211C, 0x7A4E31, 0x4A3B2E][(R() * 4) | 0], pants:[0x3B3A4A, 0x4A3B2E, 0x2F3A4A, 0x5A4A3A][(R() * 4) | 0],
+      beard:male && R() < .35, glasses:R() < .22, mustache:male && R() < .3, earmuffs:R() < .3, backpack:!carry && R() < .35,
+      coatStyle:R() < .25 ? 'parka' : R() < .25 ? 'sweater' : null, boots:[0x5A3A26, 0x2A211C, 0x7A4E31, 0x4A3B2E][(R() * 4) | 0], pants:[0x3B3A4A, 0x4A3B2E, 0x2F3A4A, 0x5A4A3A][(R() * 4) | 0],
       scale:.92 + R() * .12, h:.94 + R() * .12, w:.92 + R() * .2 },
     hello:[pickLine(TRAITS[trait].hello), LIKE_LINES[likes]].concat(catLover ? ['Oh! Is that your cat? Can I say hello to her later?'] : []) };
 }
@@ -4851,6 +5005,11 @@ function resetGuests(){
     const seen = G.metNight || {};
     const pool = UNIQUES.filter(u => n >= u.from && tier >= (u.minTier || 0) && !list.some(x => x.key === u.key) && n - (seen[u.key] ?? -9) >= (u.rare ? 7 : 3) && (!u.partner || seats - list.length >= 2) && (!u.rare || R() < .5));
     if (pool.length){ const u = pool[(R() * pool.length) | 0]; list.push(uniqueGuest(u)); if (u.partner && PARTNERS[u.partner]) list.push(uniqueGuest(PARTNERS[u.partner])); }
+  }
+  if (n >= 4 && n !== FINAL_NIGHT && N.event !== 'reunion' && list.length < want && R() < .12){
+    G.oddMet = G.oddMet || {};
+    const pool = ODDBALLS.filter(o => !G.oddMet[o.key] && n >= o.from && (!o.until || n <= o.until));
+    if (pool.length){ const o = pool[(R() * pool.length) | 0]; G.oddMet[o.key] = n; list.push(oddGuest(o)); }
   }
   while (list.length < want){
     const regs = (G.regulars || []).filter(r => !list.some(x => x.key === r.key));
@@ -4956,6 +5115,34 @@ function addLateGuest(){
 }
 const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color:0xEEF3FA, roughness:1 }));
 drift.scale.set(.9, .75, .5); drift.position.set(2.0, 0, 3.45); drift.visible = false; drift.castShadow = drift.receiveShadow = true; scene.add(drift);
+/* ---------- Supply crates: bought in the shop, left by the porch steps, carried in to the pantry ---------- */
+const CRATE_BASKETS = 4, CRATE_COST = 12, CRATE_MAX = 3;
+const CRATE_SPOTS = [[3.5, 0, 5.95, .2], [4.12, 0, 6.05, -.15], [3.55, .38, 5.97, .35]];   // beside the porch steps; the third sits on the first
+const crates = [];
+function placeCrates(){
+  crates.forEach(c => { scene.remove(c); const i = rayTargets.indexOf(c); if (i >= 0) rayTargets.splice(i, 1); }); crates.length = 0;
+  const n = Math.min(CRATE_MAX, G.crates || 0);
+  for (let i = 0; i < n; i++){ const m = itemClone('Item_shipcrate'); if (!m) break; const [x, y, z, ry] = CRATE_SPOTS[i];
+    m.position.set(x, y, z); m.rotation.y = ry; m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); scene.add(m); tag(m, 'crate' + i); crates.push(m); }
+}
+function takeCrate(){   // they're all alike: whichever you grab, the top of the stack is the one that goes
+  if (N.crate) return;
+  if (carrying() > 0){ SFX.wood(); toast('The crate takes both arms. Put down what you are carrying first.'); return; }
+  N.crate = true; G.crates = Math.max(0, (G.crates || 0) - 1); saveGame(); placeCrates();
+  noiseHit({ dur:.2, type:'lowpass', freq:380, vol:.13, buf:'brown' }); player.shake = Math.max(player.shake || 0, .5); refreshHands();
+  toast('Oof. A crate of potatoes, onions, carrots and oats. Carry it in to the pantry.');
+}
+function unpackCrate(){
+  N.crate = false; G.stock = (G.stock ?? 0) + CRATE_BASKETS; saveGame(); refreshHands(); SFX.thud(); setTimeout(SFX.pickup, 180);
+  popStyled('PANTRY STOCKED', '+' + CRATE_BASKETS + ' baskets · ' + G.stock + ' in the pantry', 'gold'); comboNote(3, true);
+}
+function buyCrate(live){
+  if (G.coins < CRATE_COST || (G.crates || 0) + (N && N.crate ? 1 : 0) >= CRATE_MAX) return false;
+  G.coins -= CRATE_COST; G.crates = (G.crates || 0) + 1; saveGame();
+  if (live && N && mode !== 'morning'){ const at = N.time; setTimeout(() => { if (N && N.time >= at && mode !== 'morning'){ placeCrates(); toast('A cart rattles past. The driver leaves a supply crate by the porch steps.'); SFX.thud(); } }, 12000); }
+  return true;
+}
+
 /* ---------- Snow piles up on the porch and the path through the night. Shovel it. ---------- */
 const SNOWCELLS = [];
 {
@@ -5048,7 +5235,7 @@ function drawSnowCell(c, dt){
 let snowFallAcc = 0;
 function updateSnowCells(dt){
   if (!N) return;
-  const rate = .0022 * (N.event === 'blizzard' ? 2.6 : N.event === 'calm' ? .25 : N.event === 'drift' ? 1.6 : 1);
+  const rate = N.snowStop ? 0 : .0022 * (N.event === 'blizzard' ? 2.6 : N.event === 'calm' ? .25 : N.event === 'drift' ? 1.6 : 1);
   snowFallAcc += dt;
   const fall = snowFallAcc >= .25 && mode === 'play' && N.event === 'blizzard';   // fresh snow settles a few times a second, not every frame; once you've shovelled, only a blizzard brings more
   SNOWCELLS.forEach(c => {
@@ -5521,13 +5708,15 @@ function remarkFor(g){
   if (!pool.length) return null;
   const line = pool[(R() * pool.length) | 0]; said.push(line); return line;
 }
+// Guests say less as the winter goes on: by then you know the drill, and the bubbles over their heads carry the rest.
+const chatty = () => !G ? 1 : G.night < 5 ? 1 : G.night < 10 ? .6 : .4;
 function updateRemarks(dt){
   const talking = guests.some(x => (x.chat && x.chat.until > N.time) || x.speech);
   for (const g of guests){
     if (!g.p || !(g.state === 'sitting' || g.state === 'fed') || g.lying || g.speech) continue;
     g.remarkT = (g.remarkT ?? 18 + R() * 25) - dt;
     if (g.remarkT > 0 || talking || N.convo) continue;
-    g.remarkT = 45 + R() * 50;
+    g.remarkT = (45 + R() * 50) / chatty();
     if (Math.hypot(player.pos.x - g.p.position.x, player.pos.z - g.p.position.z) > 9) continue;
     const line = remarkFor(g); if (line){ speak(g, [line]); return; }
   }
@@ -5558,13 +5747,14 @@ function updateChatter(dt){
   if (N.argue && N.time > N.argue.until){ const { a, b } = N.argue; a.arguing = b.arguing = false; a.argued = b.argued = true; N.argue = null; toast(a.data.name + ' and ' + b.data.name + ' sit in a sulky silence.'); }
   N.chatT = (N.chatT ?? 25 + R() * 20) - dt;
   if (N.chatT > 0 || dlg) return;
-  N.chatT = 35 + R() * 35;
+  N.chatT = (35 + R() * 35) / chatty();
   const awake = guests.filter(g => g.p && (g.state === 'sitting' || g.state === 'fed') && !g.lying && !g.arguing && !g.speech);
   if (awake.length < 2) return;
   const a = awake[(R() * awake.length) | 0], near = awake.filter(x => x !== a && x.p.position.distanceTo(a.p.position) < 5.5), b = near.find(x => isPair(a.data, x.data)) || near[0];
   if (!b) return;
   const pair = isPair(a.data, b.data), argue = !pair && !N.argue && R() < (a.data.bickers || b.data.bickers || a.data.trait === 'grumpy' || b.data.trait === 'grumpy' ? .4 : .12), pool = pair ? PAIR_CHATS : argue ? ARGUES : CHATS;
-  N.convo = { a, b, argue, i:0, t:0, lines:pool[(R() * pool.length) | 0]([a.data, b.data]) };
+  const lines = pool[(R() * pool.length) | 0]([a.data, b.data]);
+  N.convo = { a, b, argue, i:0, t:0, lines:chatty() < 1 ? lines.slice(0, Math.max(2, Math.round(lines.length * chatty()))) : lines };   // later on, the short version
 }
 // After eating, guests may wander over to the guest cot, tuck in, and sleep there.
 function lieDown(g){
@@ -5699,6 +5889,7 @@ function talkToGuest(i){
     const ings = N.bowlIngs && N.bowlIngs.length ? N.bowlIngs : [...RECIPE_PARTS[g.dish].core, RECIPE_PARTS[g.dish].extra];
     g.allergic = !!(g.avoid && ings.some(i => ING[i].avoid === g.avoid.key)); g.fullRecipe = ings.includes(RECIPE_PARTS[g.dish].extra); if (g.allergic) g.liked = false; g.wellMade = N.bowlQ >= 2; g.chef = N.bowlQ >= 3; g.lukewarm = !!N.bowlCold;
     needDone(g, 'food', true);
+    if (d.odd && ODD_FX[d.odd]) setTimeout(() => { if (N && g.state !== 'none') ODD_FX[d.odd](g); }, 2600);
     N.chores.guest = guests.every(x => x.state === 'fed' || x.state === 'asleep');
     SFX.serve();
     const lap = itemClone('Item_bowl');
@@ -5726,9 +5917,13 @@ function talkToGuest(i){
         g.eatT = g.eatTotal = 18 + R() * 8; if (d.key === 'pip') G.catName = 'Marmalade'; saveGame();
       });
     } else sayTo(d, g.allergic ? ['Oh. Oh no. There are ' + g.avoid.word + ' in this.', "I'll eat around them. It's fine. Really. It's fine."] : [traitOf(g) && traitOf(g).fed && g.liked ? traitOf(g).fed : pickLine(g.liked ? THANKS.liked : THANKS.ok)], () => { g.eatT = g.eatTotal = (g.allergic ? 10 : 18) + R() * 8; }); }, 700);
+    refreshHands();   // the next bowl comes out of the pack
     return;
   }
-  if (!g.talked){ g.talked = true; const wish = needLines(g); sayTo(d, d.hello.slice(0, d.isStory ? 3 : 1).concat(d.isStory ? [LIKE_LINES[d.likes]] : d.hello.slice(1, 2)).concat(wish.slice(0, 2))); }
+  if (!g.talked){ g.talked = true; const wish = needLines(g).slice(0, 1);
+    const metBefore = (G.journal && G.journal[d.key] && G.journal[d.key].visits > 0);
+    const hello = d.isStory && !metBefore ? d.hello.slice(0, 2) : chatty() < .5 && wish.length ? [] : d.hello.slice(0, 1);
+    sayTo(d, hello.concat(wish)); }
   else if (pending(g).some(k => k !== 'food')) sayTo(d, needLines(g).slice(0, 1).concat(pending(g).includes('food') ? ['And if there were ' + RECIPES[d.likes].name.toLowerCase() + ", I'd be very grateful."] : []));
   else sayTo(d, [N.pot === 'cooking' ? "Is that something bubbling? I'll wait. I'm good at waiting." : 'If there were ' + RECIPES[d.likes].name.toLowerCase() + ", I'd be very grateful."]);
 }
@@ -5950,12 +6145,14 @@ function renderShop(earned, live){
   const was = document.activeElement && panel.contains(document.activeElement) && document.activeElement.dataset.buy, wasAt = was ? [...panel.querySelectorAll('.buy')].findIndex(b => b.dataset.buy === was) : -1;
   panel.innerHTML = `<div class="gkick">The general store${live ? ' · B to close' : ''}</div><h2 class="gtitle">Fix up the inn</h2>
     <div class="purse"><span>Upgrades stay for good.</span><span>Coins<b>${G.coins}</b></span></div>
-    <div class="shop">${cats.map(c => `<h4>${c}</h4>` + UPGRADES.filter(u => u.cat === c).map(u => {
+    <div class="shop"><h4>Supplies</h4>${(() => { const waiting = (G.crates || 0) + (N && N.crate ? 1 : 0), full = waiting >= CRATE_MAX, can = G.coins >= CRATE_COST;
+      return `<div class="shop-item"><div><b>Supply crate</b><small>${CRATE_BASKETS} baskets of food for the pantry, left by the porch steps${live ? ' in a moment' : ' tonight'}. You have ${G.stock ?? 0} in the pantry${waiting ? ', ' + waiting + ' crate' + (waiting > 1 ? 's' : '') + ' waiting' : ''}.</small></div><button class="buy" data-supply="crate" type="button" ${full || !can ? 'disabled' : ''}>${full ? 'Porch is full' : CRATE_COST + ' coins'}</button></div>`; })()}${cats.map(c => `<h4>${c}</h4>` + UPGRADES.filter(u => u.cat === c).map(u => {
       const cost = G.sale === u.id ? Math.round(u.cost * .6) : u.cost, own = U(u.id), can = G.coins >= cost, locked = !own && u.need && !U(u.need);
-      return `<div class="shop-item${own ? ' owned' : ''}"><div><b>${u.name}</b><small>${u.desc}</small></div><button class="buy" data-buy="${u.id}" type="button" ${own || !can || locked ? 'disabled' : ''}>${own ? 'Owned' : locked ? 'Needs ' + UPGRADES.find(x => x.id === u.need).name.toLowerCase() : (G.sale === u.id ? '<s>' + u.cost + '</s> ' : '') + cost + ' coins'}</button></div>`;
+      return `<div class="shop-item${own ? ' owned' : ''}"><div><b>${u.name}</b><small>${u.desc}</small></div><button class="buy" data-buy="${u.id}" type="button" ${own || !can || locked ? 'disabled' : ''}>${own ? 'Owned' : locked ? 'Needs ' + UPGRADES.find(x => x.id === u.need).name : (G.sale === u.id ? '<s>' + u.cost + '</s> ' : '') + cost + ' coins'}</button></div>`;
     }).join('')).join('')}</div>
     ${live ? '<div class="gbtns"><button class="tbtn primary" id="btnBack" type="button">Back to the cabin</button></div>' : `<div class="gbtns"><button class="tbtn primary" id="btnNext" type="button">Light the fire for night ${G.night + 1}</button><button class="tbtn" id="btnBack" type="button">Back to the ledger</button></div>`}`;
   panel.querySelector('.shop').scrollTop = scroll;
+  panel.querySelectorAll('[data-supply]').forEach(b => b.addEventListener('click', () => { if (buyCrate(live)){ SFX.gift(); renderShop(earned, live); } }));
   panel.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
     const u = UPGRADES.find(x => x.id === b.dataset.buy), cost = u && G.sale === u.id ? Math.round(u.cost * .6) : u && u.cost; if (!u || U(u.id) || G.coins < cost || (u.need && !U(u.need))) return;
     G.coins -= cost; G.up[u.id] = 1; if (RECIPES[u.id]) G.recipe = u.id;
@@ -6253,10 +6450,28 @@ const SFX = {
     const am = ctx.createGain(); am.gain.value = 0; const lfo = ctx.createOscillator(); lfo.frequency.value = 23; const lg = ctx.createGain(); lg.gain.value = .5; lfo.connect(lg).connect(am.gain);
     const g = ctx.createGain(), t0 = ctx.currentTime; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.42, t0 + .3); g.gain.setValueAtTime(.42, t0 + 2.2); g.gain.linearRampToValueAtTime(0, t0 + 3);
     s.connect(f).connect(am).connect(g).connect(A.sfx); s.start(t0); lfo.start(t0); s.stop(t0 + 3.1); lfo.stop(t0 + 3.1); },
-  meow(){ if (!A.ctx) return; const ctx = A.ctx, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t0 = ctx.currentTime;
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t0); o.frequency.linearRampToValueAtTime(780, t0 + .15); o.frequency.linearRampToValueAtTime(480, t0 + .5);
-    f.type = 'bandpass'; f.frequency.setValueAtTime(900, t0); f.frequency.linearRampToValueAtTime(1800, t0 + .15); f.frequency.linearRampToValueAtTime(700, t0 + .5); f.Q.value = 4;
-    env(g, t0, .12, .04, .5); o.connect(f).connect(g).connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .2; g.connect(vs).connect(A.verb); o.start(t0); o.stop(t0 + .6); },
+  // Biscuit's voice. A meow is a pitched, buzzy "m-ee-ow": the mouth opens as the pitch rises, then rounds off as it
+  // falls, so two formant filters slide from a closed "m" through a bright "ee" to a round "ow". Kinds: a short
+  // trilled 'mrrp' hello, an ordinary 'meow', and a long plaintive 'long' when she wants something.
+  meow(kind = 'meow'){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime + .01;
+    const K = { mrrp:{ d:.32, f:[480, 640, 600], ee:.35, trill:.14, vol:.2 }, meow:{ d:.62, f:[540, 790, 450], ee:.3, trill:0, vol:.24 }, long:{ d:1.05, f:[500, 820, 400], ee:.32, trill:0, vol:.24 } }[kind] || null;
+    if (!K) return; const D = K.d * (.9 + Math.random() * .2), pit = .92 + Math.random() * .16, at = k => t0 + D * k;
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(K.f[0] * pit, t0); o.frequency.linearRampToValueAtTime(K.f[1] * pit, at(K.ee + .08)); o.frequency.exponentialRampToValueAtTime(K.f[2] * pit, at(1));
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.5 + Math.random() * 1.5; vg.gain.value = 9; vib.connect(vg).connect(o.frequency);   // a slight waver
+    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3600; o.connect(soft);
+    const fm = (f0, f1, f2, q, g) => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = q;
+      b.frequency.setValueAtTime(f0, t0); b.frequency.linearRampToValueAtTime(f1, at(K.ee)); b.frequency.linearRampToValueAtTime(f2, at(1));
+      const gg = ctx.createGain(); gg.gain.value = g; soft.connect(b).connect(gg); return gg; };
+    const F1 = fm(320, 520, 760, 5, 1.3), F2 = fm(1000, 2500, 1050, 7, .8);   // m -> ee -> ow
+    const out = ctx.createGain(); F1.connect(out); F2.connect(out);
+    // a breath of air on top, and a soft nasal start
+    const n = ctx.createBufferSource(); n.buffer = A.white; const nb = ctx.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = 3200; nb.Q.value = .8; const ng = ctx.createGain(); ng.gain.value = .04; n.connect(nb).connect(ng).connect(out);
+    const amp = ctx.createGain(); amp.gain.setValueAtTime(0, t0); amp.gain.linearRampToValueAtTime(K.vol * .35, t0 + .05); amp.gain.linearRampToValueAtTime(K.vol, at(K.ee)); amp.gain.setValueAtTime(K.vol, at(.6)); amp.gain.exponentialRampToValueAtTime(.0005, at(1));
+    if (K.trill){ const tr = ctx.createOscillator(), tg = ctx.createGain(), base = ctx.createGain(); tr.frequency.value = 26; tg.gain.value = .5; base.gain.value = .5; tr.connect(tg).connect(base.gain); out.connect(base).connect(amp); tr.start(t0); tr.stop(t0 + K.trill); setTimeout(() => { try { out.disconnect(base); out.connect(amp); } catch(e) {} }, K.trill * 1000); }   // the rolled "rr"
+    else out.connect(amp);
+    amp.connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .18; amp.connect(vs).connect(A.verb);
+    [o, vib, n].forEach(x => { x.start(t0); x.stop(at(1) + .05); }); },
   voice(base){ tone({ freq:base * (1 + (Math.random() - .5) * .35), dur:.07, type:'triangle', vol:.035, verb:.05, a:.01 }); },
   ding(){ [1568, 2093].forEach((fq, i) => tone({ t:i * .12, freq:fq, dur:.9, vol:.07, verb:.4 })); tone({ freq:3136, dur:.4, vol:.02, verb:.3 }); },
   munch(){ for (let i = 0; i < 3; i++) noiseHit({ t:i * .13, dur:.06, type:'bandpass', freq:2200 + Math.random() * 900, q:1.5, vol:.14, verb:.03 }); },
@@ -6515,7 +6730,7 @@ function updatePlayer(dt){
     if (player.y <= 0){ player.y = 0; if (player.vy < -2) SFX.land(isOutside()); player.vy = 0; }
   }
   const wadeLvl = snowLvlAt(player.pos.x, player.pos.z), sink = wadeLvl > .25 ? 1 - .42 * wadeLvl : 1;   // wading through deep snow
-  const speed = (keys.ShiftLeft || keys.ShiftRight ? 3.6 : 2.4) * (N.body < 25 ? .8 : 1) * (N.freezeT > 0 ? .7 : 1) * (1 - player.crouch * .5) * sink;
+  const speed = (keys.ShiftLeft || keys.ShiftRight ? 3.6 : 2.4) * (N.body < 25 ? .8 : 1) * (N.freezeT > 0 ? .7 : 1) * (1 - player.crouch * .5) * sink * (N.crate ? .78 : 1);
   const moving = fwd || str;
   if (moving) tutMoved += speed * dt;
   if (moving){
@@ -6629,13 +6844,15 @@ function takeGlint(i){
 }
 const coldGuest = () => guests.find(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cold'));   // the guest (truthy) or undefined
 function promptFor(id){
+  if (N && N.crate) return id === 'pantry' || (id && id.startsWith('ing_')) ? ['Unpack the supply crate', '+' + CRATE_BASKETS + ' baskets for the pantry'] : id ? ['Your arms are full', 'Take the crate to the pantry', true] : null;
+  if (id && id.startsWith('crate')) return ['Pick up the supply crate', CRATE_BASKETS + ' baskets of food for the pantry'];
   if (id && id.startsWith('ing_')){
     const k = id.slice(4), I = ING[k]; if (!I) return [k === 'cocoa' ? 'A tin of cocoa' : 'Pantry stores', k === 'cocoa' ? 'The kettle takes care of that' : '', true];
     if (k === 'fish' && !(N.fishStock > 0)) return ['The fish bucket is empty', 'Catch something at the pond behind the cabin', true];
     if (k === 'fish' && !U('fishstew')) return [N.fishStock + ' fish in the bucket', "You'll need the fisherman's stew recipe to cook them. They sell in the morning.", true];
     const b = N.basket || [];
-    if (G.stock <= 0 && !b.length) return ['The pantry is bare', 'Take the sled down to the valley in the morning', true];
-    if (N.bowl || N.cup || N.log || N.dough || N.cookies) return ['Your hands are full', '', true];
+    if (G.stock <= 0 && !b.length) return ['The pantry is bare', crates.length ? 'A supply crate is waiting by the porch steps' : 'Order a supply crate from the store (B)', true];
+    if (!hasBasket() && handsFull()) return ['Your hands are full', fullWhy(), true];
     if (b.includes(k)) return ['Already in your basket', ingsWord(b), true];
     if (b.length >= 3) return ['Your basket is full', 'Tip it into the pot', true];
     if (!canAddIng(b, k)) return ['That doesn\'t go with ' + ingsWord(b), 'Check the recipe card on the chalkboard', true];
@@ -6684,19 +6901,19 @@ function promptFor(id){
     case 'block':
       if (N.blockLog) return holding('axe') ? ['', ''] : null;   // no label: the crosshair still lights up and E / click swings
       return N.log ? ['Set the log on the block', ''] : ['Chopping block', 'Bring a log from the woodpile', true];
-    case 'pantry': if (G.stock <= 0 && !hasBasket()) return ['The pantry is bare', 'Take the sled down to the valley in the morning', true];
+    case 'pantry': if (G.stock <= 0 && !hasBasket()) return ['The pantry is bare', crates.length ? 'A supply crate is waiting by the porch steps' : 'Order a supply crate from the store (B)', true];
       return ['The pantry', 'Look at an ingredient on the shelves to put it in your basket', true];
     case 'menu': { const n = unlockedRecipes().length; return ['Look at the recipe board', n + ' recipe' + (n > 1 ? 's' : '') + ' you know']; }
     case 'pot2': { const P = N.pot2; if (!U('pot2') || !P) return null;
       if (P.state === 'ready' && P.readyT >= 110 && N.veg) return ['Tip out the cold pot and start fresh', RECIPES[N.veg].name.toLowerCase()];
-      if (P.state === 'ready') return N.bowl ? ['You already have a bowl', '', true] : ['Ladle a bowl of ' + RECIPES[P.dish].name.toLowerCase(), P.bowls + ' left · slow-cooked'];
+      if (P.state === 'ready') return handsFull() ? ['Your hands are full', fullWhy(), true] : ['Ladle a bowl of ' + RECIPES[P.dish].name.toLowerCase(), P.bowls + ' left · slow-cooked' + (N.bowl ? ' · into your pack' : '')];
       if (P.state === 'cooking') return N.fire < 25 ? ['The slow pot is off the boil', 'Feed the fire', true] : ['The slow pot is simmering', Math.floor(P.cook * 100) + '% · it looks after itself', true];
       if (N.veg) return ['Tip the basket into the slow pot', RECIPES[N.veg].name.toLowerCase() + ' · cooks by itself, no stirring'];
       if (hasBasket()) return ['Not a whole recipe yet', 'You have ' + ingsWord(N.basket), true];
       return ['The slow pot is empty', 'Fill a basket at the pantry', true]; }
     case 'pot':
       if (N.pot === 'ready' && (N.readyT || 0) >= 110 && N.veg) return ['Tip out the cold soup and start fresh', RECIPES[N.veg].name.toLowerCase()];
-      if (N.pot === 'ready') return N.bowl ? ['You already have a bowl', '', true] : ['Ladle a bowl of ' + RECIPES[N.potDish].name.toLowerCase(), N.bowls + ' left'];
+      if (N.pot === 'ready') return handsFull() ? ['Your hands are full', fullWhy(), true] : ['Ladle a bowl of ' + RECIPES[N.potDish].name.toLowerCase(), N.bowls + ' left' + (N.bowl ? ' · into your pack' : '')];
       if (N.pot === 'cooking') return N.fire < 25 ? ['Too cold to simmer', 'Feed the fire', true] : ['Stir the pot', Math.floor(N.cook * 100) + '%'];
       if (N.veg) return ['Tip the basket into the pot', RECIPES[N.veg].name.toLowerCase() + ' · ' + ingsWord(N.basket)];
       if (hasBasket()) return ['Not a whole recipe yet', 'You have ' + ingsWord(N.basket), true];
@@ -6714,7 +6931,7 @@ function promptFor(id){
       if (N.kettle === 'heating') return N.fire < 20 ? ['The kettle needs a hotter fire', 'Feed the fire', true] : ['Heating up', Math.floor(N.kheat * 100) + '%', true];
       return N.cup ? ['You already have a mug', 'Press F to drink it', true] : ['Pour a mug of hot cocoa', 'with marshmallows'];
     case 'tree': return [treeOn ? 'Unplug the tree lights' : 'Plug in the tree lights', ''];
-    case 'chest': return N.blanket ? ['Put the quilt back', ''] : (N.bowl || N.cup || N.log || hasBasket()) ? ['Supply chest', 'Your hands are full', true] : ['Take a quilt and scarf', coldGuest() ? 'for ' + coldGuest().data.name + ', who is freezing' : 'for a guest who comes in cold'];
+    case 'chest': return N.blanket ? ['Put the quilt back', ''] : handsFull() ? ['Supply chest', 'Your hands are full', true] : ['Take a quilt and scarf', coldGuest() ? 'for ' + coldGuest().data.name + ', who is freezing' : 'for a guest who comes in cold'];
     case 'coat': return N.coat ? ['Hang up the coat', ''] : ['Put on the wool coat', 'halves the cold outside'];
     case 'bed':
       if (canSleep()) return ['Sleep until morning', ''];
@@ -6724,7 +6941,7 @@ function promptFor(id){
       if (MG.dough) return null;
       if (N.dough) return ['You have a tray of dough', 'Bake it in the Dutch oven on the hearth', true];
       if (N.oven !== 'empty' || N.cookies > 0) return ['One batch at a time', '', true];
-      if (N.bowl || N.cup || hasBasket() || N.log) return ['Your hands are full', '', true];
+      if (handsFull()) return ['Your hands are full', fullWhy(), true];
       return ['Make cookie dough', cookieKinds().map(k => COOKIE[k].pl).join(', ')];
     case 'oven':
       if (N.oven === 'empty') return N.dough ? ['Slide the tray into the Dutch oven', ''] : ['The Dutch oven is empty', 'Make dough at the table', true];
@@ -6741,6 +6958,11 @@ const chopsNeeded = () => Math.max(1, (G.gifts.mittens ? 2 : 3) - (U('axe') ? 1 
 function canSleep(){ return guests.every(g => g.state === 'fed' || g.state === 'asleep') && N.time > 90; }
 function interactNow(){
   const id = lookTarget();
+  if (N.crate){   // arms full: the only thing to do is take it to the pantry
+    if (id === 'pantry' || (id && id.startsWith('ing_'))) unpackCrate();
+    else { SFX.wood(); toast('Your arms are full. The crate goes in the pantry.'); }
+    return; }
+  if (id && id.startsWith('crate')){ takeCrate(); return; }
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
   if (!id){ if (holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
@@ -6753,7 +6975,7 @@ function interactNow(){
   if (id.startsWith('ing_')){
     { const pr = promptFor(id); if (!pr || pr[2]){ SFX.wood(); return; } }   // the shelf says no (already in the basket, doesn't go, hands full): don't add it anyway
     const k = id.slice(4); N.basket = N.basket || [];
-    if (!N.basket.length){ G.stock = Math.max(0, (G.stock ?? 10) - 1); if (G.stock === 2) setTimeout(() => toast('The pantry is running low. Only 2 baskets left.'), 1500); }
+    if (!N.basket.length){ G.stock = Math.max(0, (G.stock ?? 10) - 1); if (G.stock === 2) setTimeout(() => toast('The pantry is running low. Only 2 baskets left. Order a supply crate from the store (B).'), 1500); }
     if (k === 'fish'){ N.fishStock--; N.fishUsed = (N.fishUsed || 0) + 1; updateFishBucket(); }
     const was = N.veg; N.basket.push(k); N.veg = basketDish(N.basket); SFX.pickup(); comboNote(N.basket.length, false);
     if (N.veg && !was){ const P = RECIPE_PARTS[N.veg]; toast('That makes ' + RECIPES[N.veg].name.toLowerCase() + '.' + (N.basket.length < 3 ? ' Add ' + ING[P.extra].a + ' if you like, or take it to the pot.' : ' Take it to the pot.')); }
@@ -6792,13 +7014,13 @@ function interactNow(){
     case 'menu': openRecipes(); break;
     case 'pot2': { const P = N.pot2;
       if (P.state === 'ready' && P.readyT >= 110 && N.veg){ P.state = 'empty'; P.bowls = 0; P.readyT = 0; SFX.plop(); }
-      if (P.state === 'ready'){ N.bowl = true; N.bowlDish = P.dish; N.bowlIngs = P.ings.slice(); N.bowlQ = 1; N.bowlCold = P.readyT >= 110; P.bowls--; SFX.ladle(); if (P.bowls <= 0){ P.state = 'empty'; P.dish = null; } break; }
+      if (P.state === 'ready'){ takeBowl({ dish:P.dish, ings:P.ings.slice(), q:1, cold:P.readyT >= 110 }); P.bowls--; SFX.ladle(); if (P.bowls <= 0){ P.state = 'empty'; P.dish = null; } break; }
       if (P.state === 'empty' && N.veg){ P.dish = N.veg; P.ings = N.basket.slice(); N.veg = null; N.basket = []; P.state = 'cooking'; P.cook = 0; SFX.plop(); setTimeout(SFX.plop, 140);
         toast('The ' + RECIPES[P.dish].name.toLowerCase() + ' goes in the slow pot. It will simmer by itself while the fire is hot.'); }
       break; }
     case 'pot':
       if (N.pot === 'ready' && (N.readyT || 0) >= 110 && N.veg){ N.pot = 'empty'; N.bowls = 0; N.potCount = 0; N.readyT = 0; SFX.plop(); }
-      if (N.pot === 'ready'){ N.bowl = true; N.bowlDish = N.potDish; N.bowlIngs = (N.potIngs || []).slice(); N.bowlQ = N.potQ || 0; N.bowlCold = (N.readyT || 0) >= 110; N.bowls--; SFX.ladle(); if (N.bowls <= 0){ N.pot = 'empty'; N.potCount = 0; N.cook = 0; } break; }
+      if (N.pot === 'ready'){ takeBowl({ dish:N.potDish, ings:(N.potIngs || []).slice(), q:N.potQ || 0, cold:(N.readyT || 0) >= 110 }); N.bowls--; SFX.ladle(); if (N.bowls <= 0){ N.pot = 'empty'; N.potCount = 0; N.cook = 0; } break; }
       if (N.pot === 'cooking'){ stirGrab(!!keys.KeyE); break; }
       if (N.veg){ N.goodStirs = 0; N.potQ = 0; N.stirPts = 0; N.stirCombo = 0; N.stirT0 = N.time; N.boilAt = R() < .3 ? .3 + R() * .3 : 0; N.boilDone = false; N.boilT = 0; N.potDish = N.veg; N.potIngs = N.basket.slice(); N.veg = null; N.basket = []; N.potCount = 3; SFX.plop(); setTimeout(SFX.plop, 120); setTimeout(SFX.plop, 260); N.pot = 'cooking'; N.cook = 0; toast('The ' + RECIPES[N.potDish].name.toLowerCase() + ' is on. Keep the fire going.'); }
       break;
@@ -6882,7 +7104,7 @@ function toggleDoor(){
 ICONS.cat = '<svg viewBox="0 0 24 24"><path d="M5 9 6 4l3.5 3.2a8 8 0 0 1 5 0L18 4l1 5a7 7 0 0 1-14 0Z" fill="#E8964B" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/><circle cx="9.3" cy="11" r="1.1" fill="#33241F"/><circle cx="14.7" cy="11" r="1.1" fill="#33241F"/><path d="M11 13.3h2l-1 1Z" fill="#C98582"/></svg>';
 function pickUpCat(){
   Object.assign(CAT, { carried:true, path:[], hop:null, act:null, following:false, pose:'loaf', dyn:null });
-  refreshHands(); SFX.purr(); toast('You scoop up ' + G.catName + '. She tolerates it. Press E on a guest to introduce her, or anywhere else to set her down.');
+  refreshHands(); SFX.purr(); setTimeout(() => catMeow('mrrp'), 250); toast('You scoop up ' + G.catName + '. She tolerates it. Press E on a guest to introduce her, or anywhere else to set her down.');
 }
 function putDownCat(near){
   const p = (near ? catSpotNear(near[0], near[1], [.55, .7, .85]) : catSpotNear(player.pos.x, player.pos.z, [.45, .6])) || [player.pos.x, 0, player.pos.z];
@@ -7533,6 +7755,7 @@ function startNight(){
   if (typeof drift !== 'undefined'){ drift.visible = false; drift.scale.y = .75; }
   if (player.seat){ player.seat = null; rocker.rotation.x = 0; }
   if (N) clearBoards();
+  if (N && N.crate) G.crates = (G.crates || 0) + 1;   // still in your arms at dawn: it goes back by the steps
   N = freshNight();
   if (!G.plan || G.plan.night !== G.night) G.plan = makePlan(G.night);
   N.event = G.plan.event; N.challenge = G.plan.challenge;
@@ -7541,7 +7764,7 @@ function startNight(){
   resetSnow();   // after the weather is known: only a blizzard brings the snow back
   G.morningPick = null;   // (the old morning picks are gone; clears it from older saves)
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
-  resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints();
+  resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates();
   applyGifts();
   player.pos.set(.6, 0, 1.3); player.yaw = 0; player.pitch = -.05;
   if (N.doorOpen === false){ door.rotation.y = 0; doorCollider.on = true; }
@@ -7575,7 +7798,7 @@ function simulate(dt){
   N.time += dt * (easy ? .4 : 1);
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
   // fire
-  N.fire = Math.max(0, N.fire - (.5 + s * .35) * (U('hearth') ? .75 : 1) * (N.event === 'blizzard' ? 1.45 : N.event === 'wind' ? 1.2 : N.event === 'calm' ? .8 : 1) * dt);
+  N.fire = Math.max(0, N.fire - (.5 + s * .35) * (N.fireMagic ? .5 : 1) * (U('hearth') ? .75 : 1) * (N.event === 'blizzard' ? 1.45 : N.event === 'wind' ? 1.2 : N.event === 'calm' ? .8 : 1) * dt);
   if (easy) N.fire = Math.max(N.fire, Math.min(34, N.fire + dt * 2));
   if (N.time > 20) N.minFire = Math.min(N.minFire, N.fire);
   if (N.cabin >= 55) N.cozyT += dt;
@@ -7684,7 +7907,7 @@ const TUT = [
     at:() => NOTE_AT, glow:() => 'note', done:() => N.readNote && !dlg, praise:'The inn is yours now.' },
   { goal:() => 'Say hello to ' + G.catName, hint:() => 'Look at her · ' + USE + ' to pet',
     at:() => [cat.position.x, cat.position.y + .65, cat.position.z], glow:() => 'cat', done:() => N.petted, praise:() => G.catName + ' purrs. You can stay.' },
-  { goal:'Add wood to the fire', start:() => { N.fedFire = false; N.fire = Math.min(N.fire, 35); },
+  { goal:'Add wood to the fire', start:() => { N.fire = Math.min(N.fire, 35); },
     hint:() => 'The fire is getting low · look at it · ' + USE, meter:'#mFire',
     at:() => HEARTH_AT, glow:() => 'fire', done:() => N.fedFire, praise:'The fire warms the cabin, and the cabin warms everyone in it. Watch the Fire bar.' },
   { goal:'Split firewood for the night', start:() => { N.splits = 0; },
@@ -7753,7 +7976,7 @@ function tutLines(){
   const L = [[`<span>${V.head}</span>${V.skip ? `<span>${KEY('T')} skip</span>` : ''}`, 'tut-h']];
   L.push([V.goal, 'tut' + (V.ok ? ' done' : '') + (V.fresh ? ' fresh' : '')]);
   if (V.hint) L.push([V.hint, 'tut-sub' + (V.ok ? ' ok' : '')]);
-  if (V.lost) L.push(['Lost? Follow the orange marker', 'tut-sub dim']);
+  if (V.lost) L.push(['Lost? Follow the glowing marker', 'tut-sub dim']);
   return L;
 }
 let wishTut = null;
@@ -7867,7 +8090,7 @@ ICONS.dough = '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="8" 
 ICONS.axe = '<svg viewBox="0 0 24 24"><path d="M6 21 15 7" stroke="#33241F" stroke-width="4" stroke-linecap="round"/><path d="M6 21 15 7" stroke="#B7794A" stroke-width="2" stroke-linecap="round"/><path d="M12.5 4.5c2.5-1.5 6-1 8 1.5l-3.5 5c-1.5-1.8-3.5-2.6-6.2-2.2Z" fill="#C9D1D8" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const INV = {
   axe:() => ['axe', '', 'Axe'], rod:() => ['rod', '', 'Fishing rod'], shovel:() => ['shovel', '', 'Shovel'], wood:() => ['wood', N.wood + 'x', 'Firewood'], log:() => ['log', '1x', 'Log to split'],
-  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', '1x', (N.bowlDish ? RECIPES[N.bowlDish].short : 'Soup') + ' · F'],
+  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', (1 + (N.spareBowls || []).length) + 'x', (N.bowlDish ? RECIPES[N.bowlDish].short : 'Soup') + ' · F'],
   cup:() => ['cocoa', '1x', 'Cocoa · F'], lantern:() => ['lantern', '1x', 'Lantern'], blanket:() => ['blanket', '1x', 'Quilt & scarf'], dough:() => ['dough', '1x', 'Cookie dough'], cookies:() => ['cookie', N.cookies + 'x', 'Cookies · F'],
 };
 function refreshHands(){
@@ -7877,7 +8100,7 @@ function refreshHands(){
   const a = invItems();
   $('#hands').innerHTML = a.map((k, i) => { const [icon, n, label] = INV[k]();
     return `<div class="item card${k === N.sel ? ' sel' : ''}"><span class="key">${i + 1}</span><div class="tile">${ICONS[icon]}</div><span class="n">${n}</span><small>${label}</small></div>`; }).join('')
-    + (a.length > 1 ? '<div class="inv-hint">Scroll · Q · 1-' + a.length + '</div>' : '');
+    + (a.length > 1 || carrySlots() > 1 ? '<div class="inv-hint">' + (carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() + (a.length > 1 ? ' · ' : '') : '') + (a.length > 1 ? 'Scroll · Q · 1-' + a.length : '') + '</div>' : '');
 }
 ICONS.shovel = ICONS_SHOVEL;
 let lastHud = 0, lastChores = '';
@@ -8793,6 +9016,8 @@ if (window.desktop){ window.desktop.isFullscreen().then(FS.label); window.deskto
 else { document.addEventListener('fullscreenchange', () => FS.label(!!document.fullscreenElement)); FS.label(!!document.fullscreenElement); }
 if (!FS.can) $('#tFullRow').hidden = true;
 $('#tFull').addEventListener('click', FS.toggle);
+function syncKeeper(){ const m = G && G.keeper === 'm'; $('#tKeeperT').setAttribute('aria-checked', m ? 'true' : 'false'); $('#tKeeperRow output').textContent = m ? 'Grandson' : 'Granddaughter'; }
+$('#tKeeperT').addEventListener('click', () => { if (!G) return; G.keeper = G.keeper === 'm' ? 'f' : 'm'; keeperPick = G.keeper; saveGame(); syncKeeper(); });
 // Pause menu "Title": the scene dims, then the menu comes back in
 $('#btnQuit').addEventListener('click', () => {
   const f = $('#fade'); f.classList.remove('boot'); f.classList.add('quick', 'on'); $('#pauseScreen').hidden = true; menuOff($('#pauseScreen'));
@@ -8806,7 +9031,7 @@ function paintSetting(el){
   el.style.setProperty('--p', ((v - el.min) / (el.max - el.min) * 100) + '%');
   const out = el.parentElement.querySelector('output'); if (out) out.textContent = SET_FMT[el.dataset.set](v);
 }
-function syncSettings(){ document.querySelectorAll('input[data-set]').forEach(el => { el.value = settings[el.dataset.set]; paintSetting(el); }); }
+function syncSettings(){ document.querySelectorAll('input[data-set]').forEach(el => { el.value = settings[el.dataset.set]; paintSetting(el); }); if (typeof syncKeeper === 'function') syncKeeper(); }
 document.querySelectorAll('input[data-set]').forEach(el => {
   el.addEventListener('input', () => {
     const key = el.dataset.set; settings[key] = +el.value;
@@ -8826,7 +9051,7 @@ syncSettings();
    menu opens it, so the title and the pause menu show exactly the same settings. */
 const TM = { root:null, views:{}, view:'main', busy:false, esc:null };
 const titleEl = $('#titleScreen'), setEl = $('#tSettings');
-const TITLE_VIEWS = { main:$('#tMain'), confirm:$('#tConfirm'), settings:setEl };
+const TITLE_VIEWS = { main:$('#tMain'), confirm:$('#tConfirm'), keeper:$('#tKeeper'), settings:setEl };
 const PICKABLE = '.tbtn, .ttab, .favour, .buy, input[data-set], .ttoggle';
 function menuOn(root, views, esc){
   TM.root = root; TM.views = views; TM.view = 'main'; TM.busy = false; TM.esc = esc || null;
@@ -8901,7 +9126,7 @@ function showTitle(){
   mode = 'title'; setupTitle(); syncSettings();
   titleEl.querySelector('.tcol').appendChild(setEl);
   for (const [k, v] of Object.entries(TITLE_VIEWS)){ v.hidden = k !== 'main'; v.classList.remove('vin', 'vout'); }
-  menuOn(titleEl, TITLE_VIEWS, () => { if (TM.view === 'confirm') $('#btnKeep').click(); });
+  menuOn(titleEl, TITLE_VIEWS, () => { if (TM.view === 'confirm') $('#btnKeep').click(); else if (TM.view === 'keeper') tShow('main', '#btnStart'); });
   titleEl.classList.remove('leaving', 'busy', 'enter');
   titleEl.hidden = false; void titleEl.offsetWidth; titleEl.classList.add('enter');
   tFocus($('#btnStart'));
@@ -8989,7 +9214,7 @@ function tIgnite(b){ b.classList.remove('lit'); void b.offsetWidth; b.classList.
 $('#btnStart').addEventListener('click', () => {
   if (TM.busy) return;
   initAudio(); tIgnite($('#btnStart'));
-  if (!loadGame()){ leaveTitle(() => playIntro(false, () => { beginGame(); arriveAtCabin(); })); return; }
+  if (!loadGame()){ askKeeper(() => leaveTitle(() => playIntro(false, () => { beginGame(); G.keeper = keeperPick; saveGame(); arriveAtCabin(); }))); return; }
   lock();   // grab the mouse now, while the click still counts as a gesture
   leaveTitle(() => { beginGame(); if (A.ctx && !MUS.on) startMusic(); });
 });
@@ -9003,7 +9228,14 @@ $('#btnWipe').addEventListener('click', () => {
   if (TM.busy) return;
   initAudio();
   // the old save is left alone until the opening ends and the first night actually begins
-  leaveTitle(() => playIntro(false, () => { G = freshGame(); saveGame(); startNight(); arriveAtCabin(); }));
+  askKeeper(() => leaveTitle(() => playIntro(false, () => { G = freshGame(); G.keeper = keeperPick; saveGame(); startNight(); arriveAtCabin(); })));
+});
+// a new game first asks who you are: Ada's granddaughter or her grandson (it decides the hands you see)
+let keeperPick = 'f', keeperThen = null;
+function askKeeper(then){ keeperThen = then; tShow('keeper', keeperPick === 'm' ? '#btnKeeperM' : '#btnKeeperF'); }
+for (const [id, k] of [['#btnKeeperF', 'f'], ['#btnKeeperM', 'm']]) $(id).addEventListener('click', () => {
+  if (TM.busy || !keeperThen) return;
+  keeperPick = k; initAudio(); tIgnite($(id)); const f = keeperThen; keeperThen = null; f();
 });
 $('#btnIntro').addEventListener('click', () => { if (TM.busy) return; initAudio(); leaveTitle(() => playIntro(true, showTitle)); });
 $('#btnSettings').addEventListener('click', () => { syncSettings(); tShow('settings'); });
@@ -9021,5 +9253,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
