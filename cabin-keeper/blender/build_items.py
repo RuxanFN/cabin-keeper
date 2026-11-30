@@ -583,6 +583,35 @@ for sx in (-1, 1):
     put(tube_c('ShovelGripArm%d' % (sx + 1), arm, .012, M['Handle'], seg=10), sv)
 put(tube_c('ShovelGripBar', [(x - .072, top[1] + .01, top[2] + .155), (x, top[1] + .01, top[2] + .16), (x + .072, top[1] + .01, top[2] + .155)], .015, M['HickoryD'], seg=10), sv)
 
+# ----- a shovelful of snow: a lumpy faceted heap that sits in the shovel's scoop. Same frame as Item_shovel (origin at the
+#       blade's front edge, scoop face toward -Y), so the game drops it straight onto the blade.
+x = 12.4
+sl = item('Item_snowload', x)
+M['SnowLoad'] = mat('SnowLoad', 0xEEF3FA, .95); M['SnowLoadShade'] = mat('SnowLoadShade', 0xD5DFEE, .95)
+import random
+rnd = random.Random(31)
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1, location=(0, 0, 0))
+heap = bpy.context.active_object; heap.name = 'SnowLoadHeap'
+for v in heap.data.vertices:
+    vx, vy, vz = v.co
+    u = max(-1, min(1, vx * 1.02))
+    t = vz * .5 + .5                                    # 0 at the blade's edge, 1 up near the lip
+    z = .02 + t * .2
+    face = scoop_y(u, z) - .004                         # the blade face this vertex rests on
+    bulge = .15 * (1 - u * u) ** .5 * math.sin(math.pi * min(1, t * 1.15)) ** .8   # heaped in the middle, thin at the rims
+    out = max(0, -vy)                                   # only the front half bulges out; the back lies on the blade
+    j = lambda a: (rnd.random() - .5) * a
+    v.co = Vector((x + u * (W / 2 - .008) * (1 - .12 * t) + j(.012), face - bulge * out + j(.012) * out, z + j(.01)))
+heap.data.update()
+finish(heap, 'SnowLoadHeap', M['SnowLoad'])
+for p in heap.data.polygons: p.use_smooth = False
+put(heap, sl)
+# a few clumps tumbling on top, so it reads as scooped snow, not a cushion
+for k, (cx, cz, r) in enumerate(((-.05, .11, .034), (.045, .15, .03), (.0, .07, .038), (.08, .09, .026), (-.09, .07, .024))):
+    c = ico('SnowLoadClump%d' % k, r, (x + cx, scoop_y(cx / (W / 2), cz) - .12 * (1 - (cx / .14) ** 2) - r * .2, cz), M['SnowLoad'] if k % 2 == 0 else M['SnowLoadShade'], scale=(1.2, .8, .9), sub=1)
+    for p in c.data.polygons: p.use_smooth = False
+    put(c, sl)
+
 # ----- a wool coat hanging from a hook: lofted body, hanging sleeves, collar, buttons and pockets. Origin = the hook point; front faces +Y
 x = 10.6
 ct = item('Item_coat', x)
