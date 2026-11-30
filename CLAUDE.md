@@ -7,6 +7,8 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - `cabin-keeper/assets/*.json`: 3D models as glTF JSON (cabin, items, furniture, people, cat), plus `music/` and `sfx/`.
 - `cabin-keeper/blender/`: Blender build scripts (`build_cabin.py`, `build_items.py`, `build_furniture.py`, `build_models.py`) and `glb_to_json.js`.
 - `cabin-keeper/desktop/`: the Electron wrapper. `tools/build-app.js` then `tools/package.mjs` build `dist/Cabin Keeper-win32-x64/Cabin Keeper.exe`.
+- Tutorial: `TUT` in the "Tutorial" section of `cabin-keeper.html`. It shows in the chore list (top left), not a separate panel. Each step checks a real game action. Later lessons are in `LESSONS`, and guest wishes are in `wishSteps`. When you add a mechanic, add a lesson there and a card in `GUIDE`, the pause menu's guide page. The floating amber marker is the Blender model `Item_marker`.
+- Porch and path snow is saved per point in `G.snow` at the end of each night. It only comes back in a blizzard.
 
 ## Build and run
 - Rebuild models: `blender.exe -b --factory-startup --python blender/build_items.py -- assets`, then `node blender/glb_to_json.js`.
@@ -23,6 +25,11 @@ Two people build this game, each with their own Claude. The shared copy is the p
 - Handing off mid-task (usage ran out, end of day): commit the work in progress to the branch, push it, and say in the PR description what is done and what is left.
 - Anything the other person's Claude must know goes in this file. Personal Claude memory does not sync between machines.
 - Never commit build output (`dist/`), `node_modules/`, save backups, or secrets.
+
+## Roadmap
+- **1.0 (now): the cabin.** Finish and polish the current game in Three.js + Electron. No engine change and no Godot work during 1.0 unless asked. Don't do big refactors of `cabin-keeper.html` (such as splitting it into modules), since 2.0 replaces it.
+- **2.0 (later): in Godot**, aimed at Steam. A big inn, NPCs who arrive by car and walk in, and a town with shops (record store, food store, upgrade store).
+- Godot plan: start with a 1–2 week test (a street, a car that parks, an NPC walking into the inn, one shop) before the full move. Put it in a `godot/` folder in this repo, merged in small PRs, not a long-lived branch. Both people use the exact same Godot version. One owner per scene at a time, and keep scenes small (each shop, the inn, the street, each NPC its own scene). Ignore `.godot/`, commit `.import` files. Blender `.glb` models, mp3 audio and the pixel font carry over; game logic is rewritten in GDScript.
 
 ## Habits the player cares about
 - Back up and restore the localStorage save `cabin-keeper-save-v1` around every test, then reload the page. Otherwise the running game autosaves test state.

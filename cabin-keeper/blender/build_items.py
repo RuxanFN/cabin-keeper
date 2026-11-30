@@ -539,49 +539,119 @@ for k, (a, L) in enumerate([(.3, .03), (2.1, .05), (3.9, .022), (5.0, .04)]):   
     select_only(d); bpy.ops.object.shade_smooth(); put(d, cs)
 put(cone('CandleWick', .0012, .001, .012, (x, 0, .168), M['LanternBlack'], verts=6), cs)
 
-# ----- snow shovel: a scooped, painted steel blade with raised side walls and a back lip, a steel wear edge,
-#       a riveted socket, an ash handle that leans back a touch, and a proper D-grip. Origin at the blade's front edge.
+# ----- snow shovel: an old, well-loved steel pusher shovel. A scooped blade painted barn red, with two pressed stiffening
+#       ribs, folded side walls, a rolled top edge and a bare-steel wear band along the front where the paint has scraped
+#       off. A riveted strap plate on the back carries a tapered socket; the ash shaft has a twine-wrapped grip where the
+#       low hand goes, a steel yoke splitting it into a proper D-grip, and a leather hanging loop. A little snow is still
+#       packed into the corners of the scoop. Origin at the blade's front edge, scoop face toward -Y, handle up +Z.
 x = 10.0
 sv = item('Item_shovel', x)
 M['ShovelPaint'] = mat('ShovelPaint', 0xB2473B, .45); M['ShovelDark'] = mat('ShovelDark', 0x7E2E27, .5)
-W, HB, NXs, NZs = .3, .34, 14, 10
+M['ShovelWorn'] = mat('ShovelWorn', 0xA9AFB4, .3); M['Ash'] = mat('Ash', 0xC79A64, .6); M['AshDark'] = mat('AshDark', 0x9A6E43, .65)
+M['ShovelTwine'] = mat('ShovelTwine', 0xCDB389, .9); M['ShovelSnow'] = mat('ShovelSnow', 0xEEF3FA, .95)
+W, HB, NXs, NZs = .3, .34, 18, 14
 def scoop_y(u, z):   # u in [-1, 1] across the blade; the middle is pushed back so the face is a shallow scoop
     return .035 * (1 - u * u) + .045 * (z / HB) ** 2
+def half_w(z):       # the blade narrows a touch and its top corners round off
+    t = z / HB; c = max(0.0, (t - .82) / .18)
+    return W / 2 * (1 - .04 * t) - .028 * (1 - math.sqrt(max(0.0, 1 - c * c)))
+RIB_U = (-.42, .42)
+def rib(u, z):       # two pressed ribs, raised toward the face, fading out at both ends
+    t = z / HB; along = max(0.0, min(1.0, (t - .12) / .1, (.86 - t) / .1))
+    return sum(.011 * math.exp(-((u - r) / .05) ** 2) for r in RIB_U) * along
+FACE = .0068   # the blade's solidify grows toward the face (-Y): anything on the face sits this far forward
 vs, fs = [], []
 for j in range(NZs + 1):
-    z = j / NZs * HB; wall = .065 * (1 - .75 * z / HB)
-    row = [(x - W / 2 - .004, -wall + scoop_y(-1, z), z)]                     # left wall, folded forward
+    z = j / NZs * HB; hw = half_w(z); wall = .062 * (1 - .7 * z / HB)
+    row = [(x - hw - .004, -wall + scoop_y(-1, z), z)]                        # left wall, folded forward
     for i in range(NXs + 1):
-        u = -1 + 2 * i / NXs; row.append((x + u * W / 2, scoop_y(u, z), z))
-    row.append((x + W / 2 + .004, -wall + scoop_y(1, z), z))                  # right wall
+        u = -1 + 2 * i / NXs; row.append((x + u * hw, scoop_y(u, z) - rib(u, z), z))
+    row.append((x + hw + .004, -wall + scoop_y(1, z), z))                     # right wall
     vs += row
 RW = NXs + 3
 for j in range(NZs):
     for i in range(RW - 1):
         a = j * RW + i; fs.append((a, a + 1, a + 1 + RW, a + RW))
 blade = obj_from('ShovelBlade', vs, fs, [M['ShovelPaint']], smooth=True)
-sm = blade.modifiers.new('solid', 'SOLIDIFY'); sm.thickness = .007; sm.offset = 1
+sm = blade.modifiers.new('solid', 'SOLIDIFY'); sm.thickness = .006; sm.offset = 1
 select_only(blade); bpy.ops.object.modifier_apply(modifier=sm.name); put(blade, sv)
-# back lip rolled over at the top of the blade, and the wear strip along the front edge
-lip = [(x + (-1 + 2 * i / 10) * W / 2, scoop_y(-1 + 2 * i / 10, HB) + .004, HB + .004) for i in range(11)]
-put(tube_c('ShovelLip', lip, .008, M['ShovelDark'], seg=8), sv)
-edge = [(x + (-1 + 2 * i / 10) * W / 2, scoop_y(-1 + 2 * i / 10, 0) + .002, .006) for i in range(11)]
-put(tube_c('ShovelEdge', edge, .006, M['Edge'], seg=6), sv)
-# socket: a tapered steel sleeve riveted to the back of the blade, then a ferrule ring
-y0 = scoop_y(0, HB * .6) + .036   # sits fully behind the blade (blade is .007 thick, sleeve radius .022)
-sock = tube_c('ShovelSocket', [(x, y0, HB * .45), (x, y0 + .012, HB * .75), (x, y0 + .028, HB + .1)], .022, M['Iron'], seg=12)
-put(sock, sv)
-for k, zz in enumerate((HB * .55, HB * .8)):
-    put(ico('ShovelRivet%d' % k, .0065, (x, scoop_y(0, zz) - .001, zz), M['Edge'], sub=1), sv)   # rivet heads on the scoop face
-hb0 = (x, y0 + .028, HB + .09)
-put(torus('ShovelFerrule', .021, .006, hb0, M['Edge'], rot=(math.radians(-6), 0, 0), seg=16, ring=6), sv)
-# ash handle, leaning back very slightly, then a D-grip: two arms splitting from the shaft and a crossbar
-top = (x, hb0[1] + .07, 1.05)
-put(tube_c('ShovelHandle', [hb0, ((hb0[0] + top[0]) / 2, (hb0[1] + top[1]) / 2, (hb0[2] + top[2]) / 2), top], .017, M['Handle'], seg=12), sv)
-for sx in (-1, 1):
-    arm = [top, (x + sx * .03, top[1] + .004, top[2] + .045), (x + sx * .058, top[1] + .008, top[2] + .1), (x + sx * .062, top[1] + .01, top[2] + .15)]
-    put(tube_c('ShovelGripArm%d' % (sx + 1), arm, .012, M['Handle'], seg=10), sv)
-put(tube_c('ShovelGripBar', [(x - .072, top[1] + .01, top[2] + .155), (x, top[1] + .01, top[2] + .16), (x + .072, top[1] + .01, top[2] + .155)], .015, M['HickoryD'], seg=10), sv)
+# the wear band: bare steel showing through along the front of the face, its top edge ragged where the paint chipped
+wb_v, wb_f, NW = [], [], 40
+for i in range(NW + 1):
+    u = -1 + 2 * i / NW; hw = half_w(0)
+    top = .022 + .005 * math.sin(i * .9) + .003 * math.sin(i * 2.3 + 1) + .01 * max(0.0, abs(u) - .7) / .3   # scraped higher at the corners
+    for z in (.0, top):
+        wb_v.append((x + u * hw * .985, scoop_y(u, z) - rib(u, z) - FACE - .0006, z))
+for i in range(NW):
+    a = i * 2; wb_f.append((a, a + 2, a + 3, a + 1))
+put(obj_from('ShovelWear', wb_v, wb_f, [M['ShovelWorn']], smooth=True), sv)
+# rolled top edge, following the rounded corners, and a steel wear strip under the front edge
+lip = []
+for i in range(17):
+    u = -1 + 2 * i / 16; z = HB - .004 - .02 * abs(u) ** 6
+    lip.append((x + u * half_w(z) * .99, scoop_y(u, z) + .004, z + .004))
+put(tube_c('ShovelLip', lip, .0075, M['ShovelDark'], seg=8), sv)
+edge = [(x + (-1 + 2 * i / 12) * half_w(0) * .99, scoop_y(-1 + 2 * i / 12, 0) + .002, .004) for i in range(13)]
+put(tube_c('ShovelEdge', edge, .0055, M['Edge'], seg=6), sv)
+# the strap plate: a tapered steel tongue riveted down the back of the blade, carrying the socket
+back = lambda u, z: scoop_y(u, z) + .0075
+sp_v, sp_f, NSP = [], [], 10
+for j in range(NSP + 1):
+    z = HB * (.18 + .82 * j / NSP); hw = .045 - .022 * (j / NSP)
+    for u in (-hw, -hw * .5, 0, hw * .5, hw):
+        uu = u / (W / 2); sp_v.append((x + u, back(uu, z) + .0035 * (1 - (2 * u / max(hw, 1e-6)) ** 2 * .3), z))
+for j in range(NSP):
+    for i in range(4):
+        a = j * 5 + i; sp_f.append((a, a + 5, a + 6, a + 1))
+strap = obj_from('ShovelStrap', sp_v, sp_f, [M['Iron']], smooth=True)
+sm = strap.modifiers.new('solid', 'SOLIDIFY'); sm.thickness = .003; sm.offset = 1
+select_only(strap); bpy.ops.object.modifier_apply(modifier=sm.name); put(strap, sv)
+for k, zz in enumerate((HB * .3, HB * .55, HB * .8)):   # rivets right through: domed heads on the face, peened ends on the strap
+    put(ico('ShovelRivet%d' % k, .0062, (x, scoop_y(0, zz) - FACE - .0005, zz), M['Edge'], scale=(1, .55, 1), sub=1), sv)
+    put(ico('ShovelRivetB%d' % k, .0055, (x, back(0, zz) + .0072, zz), M['Edge'], scale=(1, .5, 1), sub=1), sv)
+# socket: a tapered steel collar rising off the strap, with a rolled seam and a ferrule ring where the shaft goes in
+y0 = scoop_y(0, HB) + .026
+sk = lathe('ShovelSocket', [(.017, 0), (.021, .02), (.0235, .09), (.0215, .15), (.0225, .158), (.019, .162)], [M['Iron']], seg=14, x0=0)
+sk.location = (x, y0 - .012, HB * .62); sk.rotation_euler = (math.radians(-6), 0, 0); put(sk, sv)
+seam_z = HB * .62 + .155
+put(torus('ShovelFerrule', .0215, .0045, (x, y0 + .004, seam_z + .004), M['Edge'], rot=(math.radians(-6), 0, 0), seg=16, ring=6), sv)
+# ash shaft: tapers toward the top and leans back a touch
+hb0 = (x, y0 + .005, seam_z + .006)
+top = (x, hb0[1] + .07, 1.02)
+shaft_pts = [tuple(hb0[c] + (top[c] - hb0[c]) * t for c in range(3)) for t in (0, .5, 1)]
+shaft = lathe('ShovelHandle', [(.0175, 0), (.0172, .25), (.0165, .5), (.016, .72), (.0168, .74)], [M['Ash']], seg=12, x0=0)
+Lsh = (Vector(top) - Vector(hb0)).length
+for v in shaft.data.vertices: v.co.z *= Lsh / .74
+shaft.location = hb0; shaft.rotation_euler = (math.atan2(-(top[1] - hb0[1]), top[2] - hb0[2]), 0, 0); put(shaft, sv)
+# twine wrapped tight round the shaft where the low hand grips, with a knotted tail
+def on_shaft(t): return Vector(hb0) + (Vector(top) - Vector(hb0)) * t
+for k in range(11):
+    p = on_shaft(.52 + k * .0115)
+    put(torus('ShovelWrap%d' % k, .0172, .0028, tuple(p), M['ShovelTwine'], rot=(math.radians(-6), 0, 0), seg=14, ring=5), sv)
+knot = on_shaft(.52 + 10 * .0115)
+put(ico('ShovelKnot', .006, tuple(knot + Vector((.016, -.004, 0))), M['ShovelTwine'], sub=1), sv)
+put(tube_c('ShovelTail', [tuple(knot + Vector((.018, -.004, 0))), tuple(knot + Vector((.026, -.008, -.03))), tuple(knot + Vector((.024, -.004, -.055)))], .0018, M['ShovelTwine'], seg=5), sv)
+# the D-grip: a steel yoke where the shaft splits, two arms bowing out, a barrel-shaped crossbar
+yoke = lathe('ShovelYoke', [(.0168, 0), (.0182, .006), (.019, .05), (.0215, .062), (.022, .07)], [M['Iron']], seg=14, x0=0)
+yoke.location = top; yoke.rotation_euler = (math.radians(-4), 0, 0); put(yoke, sv)
+for sz in (.02, .05):
+    put(ico('ShovelYokeRivet%d' % int(sz * 100), .0045, (x - .019, top[1] + .001, top[2] + sz), M['Edge'], scale=(.5, 1, 1), sub=1), sv)
+y_top = top[2] + .07
+for sx in (-1, 1):   # each arm leaves the yoke, bows out and comes back into the end of the crossbar (a smooth quadratic curve)
+    a0, c0, a1 = Vector((x + sx * .004, top[1] + .002, y_top - .018)), Vector((x + sx * .082, top[1] + .008, y_top + .06)), Vector((x + sx * .056, top[1] + .01, y_top + .138))
+    arm = [tuple(a0 * (1 - t) ** 2 + c0 * 2 * t * (1 - t) + a1 * t * t) for t in [k / 10 for k in range(11)]]
+    put(tube_c('ShovelGripArm%d' % (sx + 1), arm, .0118, M['Ash'], seg=12), sv)
+bar = lathe('ShovelGripBar', [(.0125, -.07), (.0155, -.055), (.0168, 0), (.0155, .055), (.0125, .07)], [M['AshDark']], seg=12, x0=0, bottom=-.07, top=.07)
+bar.location = (x, top[1] + .01, y_top + .14); bar.rotation_euler = (0, math.radians(90), 0); put(bar, sv)
+# a leather hanging loop through the yoke, hanging down the back
+loop = torus('ShovelLoop', .022, .0032, (x, top[1] + .03, top[2] + .005), M['Leather'], rot=(0, math.radians(90), 0), seg=16, ring=5)
+loop.scale = (1, .55, 1.5); put(loop, sv)
+# packed snow left in the scoop's bottom corners and along the ribs
+import random as _r
+sr = _r.Random(7)
+for k, (u, z, s) in enumerate([(-.88, .02, 1.0), (-.72, .03, .75), (.86, .022, .9), (.7, .028, .6), (.05, .012, .55)]):
+    p = (x + u * half_w(z), scoop_y(u, z) - FACE - .006 * s, z + .006 * s)
+    put(ico('ShovelSnow%d' % k, .024 * s, p, M['ShovelSnow'], scale=(1.5, .55, .75), sub=2, rot=(sr.random() * .4, sr.random() * .4, sr.random() * .4)), sv)
 
 # ----- a shovelful of snow: a lumpy faceted heap that sits in the shovel's scoop. Same frame as Item_shovel (origin at the
 #       blade's front edge, scoop face toward -Y), so the game drops it straight onto the blade.
@@ -930,6 +1000,31 @@ put(tube_c('ChestScarf', sc, .03, M['ScarfW'], seg=10), ch)
 for k in range(3):     # knitted stripes wrap round the scarf
     t = (k + 5) / 10; p = sc[int(round(t * 10))]
     put(torus('ChestScarfStripe', .03, .007, p, M['ScarfS'], seg=12, ring=6), ch)
+
+# ----- the "over here" marker for the tutorial: a little faceted ember, a crystal of firelight that hangs point-down
+#       over the thing to use. Six facets above the girdle in a pale gold, a long six-sided point below in ember orange,
+#       and a narrow bevelled girdle between them. Origin at the bottom tip, so it points exactly at its spot.
+x = 15.0
+mk = item('Item_marker', x)
+M['MarkerHi'] = mat('MarkerHi', 0xFFD48A, .35); M['MarkerMid'] = mat('MarkerMid', 0xF5A04E, .35); M['MarkerLo'] = mat('MarkerLo', 0xE0702A, .35)
+SEG, R0, ZG, ZT, ZB = 6, .034, .072, .102, 0.0
+mv = [(x, 0, ZB)]                                                                     # 0: the bottom point
+for z, r in ((ZG - .006, R0), (ZG + .004, R0)):                                       # 1..12: the two girdle rings
+    for k in range(SEG):
+        a = (k + .5) / SEG * 2 * math.pi; mv.append((x + math.cos(a) * r, math.sin(a) * r, z))
+for k in range(SEG):                                                                   # 13..18: the crown, a smaller ring turned half a facet
+    a = k / SEG * 2 * math.pi; mv.append((x + math.cos(a) * R0 * .62, math.sin(a) * R0 * .62, ZT - .012))
+mv.append((x, 0, ZT))                                                                  # 19: the table's centre, barely raised
+mf, mm = [], []
+for k in range(SEG):
+    k1 = (k + 1) % SEG
+    mf.append((0, 1 + k1, 1 + k)); mm.append(2)                                        # the long point
+    mf.append((1 + k, 1 + k1, 7 + k1, 7 + k)); mm.append(1)                            # the girdle band
+    mf.append((7 + k, 7 + k1, 13 + k1)); mm.append(0)                                  # crown facets, alternating
+    mf.append((7 + k, 13 + k1, 13 + k)); mm.append(0)
+    mf.append((13 + k, 13 + k1, 19)); mm.append(0)                                     # the table
+gem = obj_from('MarkerGem', mv, mf, [M['MarkerHi'], M['MarkerMid'], M['MarkerLo']], face_mat=lambda i: mm[i], smooth=False)
+put(gem, mk)
 
 if PREVIEW:
     sc = bpy.context.scene

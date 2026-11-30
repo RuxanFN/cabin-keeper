@@ -317,14 +317,23 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 /* menu pointer: a little cream pixel arrow with a dark outline, matching the HUD */
 body, button, .btn{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M4 2.5 4 20.5 8.6 16.4 11.8 23.2 15 21.8 11.9 15.2 18.2 15.2Z' fill='%23FFF6E8' stroke='%232E1E1A' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M5.6 6.2 5.6 9.6 8.2 9.6Z' fill='%23FFC98A'/%3E%3C/svg%3E") 4 2, auto}
 
-.tut{position:absolute; top:max(44px, calc(env(safe-area-inset-top,0px) + 30px)); right:max(16px, env(safe-area-inset-right,0px)); width:min(320px, calc(100vw - 32px)); color:#FFF6E8}
-.tut-h{display:flex; justify-content:space-between; align-items:center; font:11px var(--f-pixel); color:#FFC98A; text-shadow:var(--glow); letter-spacing:.04em}
-.tut-h kbd{font-size:9px}
-.tut-t{margin-top:7px; font-weight:800; font-size:15px; line-height:1.45; text-shadow:var(--glow)}
-.tut-t b{display:block; font-size:16.5px; line-height:1.3}
-.tut-t small{display:block; margin-top:4px; font-size:13px; font-weight:700; opacity:.88; line-height:1.5}
-.tut-t kbd{font-size:10px; padding:1px 5px; vertical-align:1px}
-.tut.flash .tut-t{animation:pop .45s ease}
+/* the tutorial and later lessons sit at the top of the chore list: a small orange header, the goal, one hint line with keys */
+.hud .chores li.tut-h{display:flex; justify-content:space-between; align-items:center; gap:10px; font:10px var(--f-pixel); color:#FFC98A; letter-spacing:.06em; text-transform:uppercase; margin-bottom:-1px}
+.hud .chores li.tut-h::before{display:none}
+.hud .chores li.tut-h kbd{font-size:8px; padding:1px 4px 0; text-transform:none}
+.hud .chores li.tut{font-size:15.5px; font-weight:800; color:#FFF6E8; line-height:1.3}
+.hud .chores li.tut::before{border-color:#FFB45C; background:rgba(242,163,94,.3); animation:pulse 1.6s ease-in-out infinite}
+.hud .chores li.tut.fresh{animation:tutIn .5s ease-out}
+.hud .chores li.tut.done{color:#FFF6E8; text-decoration:none}
+.hud .chores li.tut.done::before{animation:pop .35s ease}
+.hud .chores li.tut-sub{display:block; padding-left:22px; font-size:13px; font-weight:700; line-height:1.55; color:#F4E6D2; margin-top:-3px; max-width:290px}
+.hud .chores li.tut-sub::before{display:none}
+.hud .chores li.tut-sub.ok{color:#D8EBC6}
+.hud .chores li.tut-sub kbd{font-size:9.5px; padding:1px 5px 0; vertical-align:1px; margin:0 1px}
+.hud .chores li.tut-sub + li:not(.tut-sub){margin-top:6px}
+@keyframes tutIn{0%{opacity:0; transform:translateX(-8px)}100%{opacity:1; transform:none}}
+.meter.tutpulse .tile{animation:pulse 1.1s ease-in-out infinite}
+.meter.tutpulse .lbl{color:#FFC98A}
 .hud .coins{padding-left:26px; color:#FFE3A3; gap:6px}
 .hud .coins svg{width:14px; height:14px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .panel.wide{width:min(640px, calc(100vw - 48px))}
@@ -596,6 +605,8 @@ body.hud-off .ui-hint{opacity:.45}
 .gm .journal{max-height:52vh; padding-right:8px; scrollbar-width:thin; scrollbar-color:rgba(255,201,138,.35) transparent}
 .gm .jcard{background:rgba(255,246,232,.06); border:1px solid rgba(255,236,206,.14); color:#F3E3CC; text-shadow:var(--glow)}
 .gm .jcard b{color:#FFF6E8}
+.gm .guide .jcard span{line-height:1.45}
+.gm .guide .jcard kbd{font-size:9.5px; padding:1px 4px 0; vertical-align:1px; background:rgba(255,246,232,.1); color:#FFF6E8; border:1.5px solid rgba(255,246,232,.55); border-bottom-width:3px; text-shadow:none}
 .gm .jcard .stars{color:#F2C46B}
 .gm .keeps{color:#F3E3CC; text-shadow:var(--glow)}
 .gm .rvhead{background:rgba(255,246,232,.06); border:1px solid rgba(255,236,206,.14); color:#F3E3CC; text-shadow:var(--glow)}
@@ -678,7 +689,6 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       <div class="meter m-you" id="mYou"><div class="tile"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.4-7.5-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7.5 2.4C19.5 15.6 12 20 12 20Z" fill="#C98582" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/></svg></div><div class="top"><span class="lbl">You</span><span class="word">Warm</span></div><div class="barx"><i></i></div></div>
     </div>
   </div>
-  <div class="tut" id="tut" hidden><div class="tut-h"><span id="tutStep">How to keep house</span><span><kbd>T</kbd> skip</span></div><div class="tut-t" id="tutText"></div></div>
   <div class="lockhint" id="lockHint" hidden>Click to look around</div>
   <div class="hands" id="hands"></div>
   <div class="cross" id="cross"></div>
@@ -736,6 +746,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       <div class="tpane" data-pane="controls" role="tabpanel" style="--i:1" hidden>
         <label class="trow" style="--i:0"><span>Mouse speed</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><output></output></label>
         <div class="tkeylist" style="--i:1"><kbd>WASD</kbd><span>walk, Shift to run</span><kbd>Mouse</kbd><span>look around</span><kbd>E</kbd><span>use, or click</span><kbd>F</kbd><span>eat or drink</span><kbd>Q</kbd><span>switch item</span><kbd>Space</kbd><span>jump</span><kbd>C</kbd><span>crouch</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span>hide the UI</span><kbd>Esc</kbd><span>pause</span><kbd>F11</kbd><span>fullscreen</span></div>
+        <button class="tbtn" id="btnReplayTut" type="button" style="--i:2"><span>Replay the tutorial</span><small id="replayTutSub">Learn the ropes again on your next night</small></button>
       </div>
       <button class="tbtn tback" id="btnSetBack" type="button" style="--i:2"><span>Back</span><kbd>Esc</kbd></button>
     </section>
@@ -750,6 +761,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       <nav class="gbtns" aria-label="Pause menu">
         <button class="tbtn primary" id="btnResume" type="button">Resume</button>
         <button class="tbtn" id="btnPSettings" type="button">Settings</button>
+        <button class="tbtn" id="btnGuide" type="button">Guide</button>
         <button class="tbtn" id="btnJournal" type="button">Journal</button>
         <button class="tbtn" id="btnReviews" type="button">Reviews</button>
         <button class="tbtn" id="btnQuit" type="button">Main menu</button>
@@ -1812,11 +1824,23 @@ function dropLogs(T){
 // big drifted heaps around the yard; you can dig them away with the shovel (they fill back in overnight)
 const PILES = [];
 for (let i = 0; i < 26; i++){
-  const d = mesh(new THREE.IcosahedronGeometry(1, 0), MAT.snowPlain, (R() - .5) * 30, -.35, 4 + R() * 14, scene, { cast:false });
-  d.scale.set(.8 + R() * 1.6, .55, .8 + R() * 1.4); d.rotation.y = R() * 6;
-  PILES.push({ m:d, base:d.scale.clone(), lvl:1, show:1 }); tag(d, 'pile' + i);
+  const x = (R() - .5) * 30, z = 4 + R() * 14, sx = .8 + R() * 1.6, sz = .8 + R() * 1.4, ry = R() * 6;   // draw all five every time, so the other heaps keep their places
+  const r = Math.hypot(sx, sz);   // the widest the heap can reach at any rotation
+  if (x + r > -4.6 && x - r < 4.6 && z - r < 5.5) continue;   // never against the porch: it would poke up through the deck
+  const d = mesh(new THREE.IcosahedronGeometry(1, 0), MAT.snowPlain, x, -.35, z, scene, { cast:false });
+  d.scale.set(sx, .55, sz); d.rotation.y = ry;
+  tag(d, 'pile' + PILES.length); PILES.push({ m:d, base:d.scale.clone(), lvl:1, show:1 });
 }
 // A split-rail fence all the way round the inn and its yard, with a gate at the front
+let gateLeaf = null, gateOpen = 0;
+function updateGate(dt){
+  if (!gateLeaf) return;
+  const near = (x, z) => Math.abs(x - 2.46) < 1.1 && Math.abs(z - 11.2) < 1.7;
+  const want = near(player.pos.x, player.pos.z) || guests.some(g => g.p && g.p.visible && near(g.p.position.x, g.p.position.z)) ? 1 : 0;
+  const was = gateOpen; gateOpen += (want - gateOpen) * Math.min(1, dt * (want ? 4 : 2.2));
+  gateLeaf.rotation.y = gateOpen * 1.45;
+  if (was > .06 && gateOpen <= .06 && !want && isOutside()) tone({ freq:140, dur:.08, type:'triangle', vol:.05 });   // a soft wooden clack as it swings shut
+}
 {
   const FX = 8.2, FZ0 = -13, FZ1 = 11.2, wood = std(0x6B4A33, { roughness:.95 }), woodD = std(0x55392A, { roughness:.95 }), snowCap = std(0xEEF2F8, { roughness:.95 });
   const fence = new THREE.Group(); scene.add(fence);
@@ -1833,8 +1857,10 @@ for (let i = 0; i < 26; i++){
   line(-FX, FZ1, FX, FZ1, gate); line(-FX, FZ0, FX, FZ0); line(-FX, FZ0, -FX, FZ1); line(FX, FZ0, FX, FZ1);
   // the front gate: two tall posts, a little arch of boards, a closed gate leaf
   for (const gx of [1.64, 3.28]){ mesh(new THREE.CylinderGeometry(.08, .09, 1.25, 14), wood, gx, .62, FZ1, fence); const c = mesh(new THREE.SphereGeometry(.11, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), snowCap, gx, 1.25, FZ1, fence, { cast:false }); c.scale.y = .55; }
-  for (let b = 0; b < 5; b++) mesh(new THREE.BoxGeometry(.25, .78, .04), b % 2 ? wood : woodD, 1.88 + b * .29, .45, FZ1, fence);
-  for (const y of [.25, .7]) mesh(new THREE.BoxGeometry(1.46, .08, .05), woodD, 2.46, y, FZ1 + .03, fence);
+  // the leaf hangs on the left post and swings into the yard (updateGate)
+  gateLeaf = new THREE.Group(); gateLeaf.position.set(1.71, 0, FZ1); fence.add(gateLeaf);
+  for (let b = 0; b < 5; b++) mesh(new THREE.BoxGeometry(.25, .78, .04), b % 2 ? wood : woodD, 1.88 + b * .29 - 1.71, .45, 0, gateLeaf);
+  for (const y of [.25, .7]) mesh(new THREE.BoxGeometry(1.46, .08, .05), woodD, 2.46 - 1.71, y, .03, gateLeaf);
   mesh(new THREE.BoxGeometry(1.8, .1, .1), wood, 2.46, 1.2, FZ1, fence); mesh(new THREE.BoxGeometry(1.84, .05, .14), snowCap, 2.46, 1.27, FZ1, fence, { cast:false });
 }
 const mailbox = new THREE.Group(); mailbox.position.set(-5.2, 0, 9.4); scene.add(mailbox);
@@ -2841,7 +2867,7 @@ function doChop(){
   logCrack.visible = true; logCrack.scale.set(.5 + .5 * N.chops / chopsNeeded(), .4 + .8 * N.chops / chopsNeeded(), 1);
   for (let k = 0; k < 6; k++) bit(k % 3 ? BITMAT.wood : BITMAT.bark, block.position.x + (R() - .5) * .12, 1.0, block.position.z + (R() - .5) * .12, (R() - .5) * 2.2, 1.2 + R() * 1.6, (R() - .5) * 2.2, .012 + R() * .012, 1.4);
   if (N.chops >= chopsNeeded()){
-    N.chops = 0; N.blockLog = false; blockLog.visible = false; N.chopped = true;
+    N.chops = 0; N.blockLog = false; blockLog.visible = false; N.chopped = true; N.splits = (N.splits || 0) + 1;
     const kind = N.logKind; N.logKind = null;
     const add = Math.min((U('sled') ? 5 : 3) + (clean ? 1 : 0) + (kind === 'knot' ? 2 : 0), woodCap() - N.wood); N.wood += add;
     if (kind === 'birch') N.birchWood = Math.min(N.wood, (N.birchWood || 0) + add);
@@ -3093,7 +3119,7 @@ const adaNote = new THREE.Group(); adaNote.position.set(-.75, 1.622, -2.38); ada
 }
 tag(adaNote, 'note');
 const ADA_NOTES = [
-  ["If the fire's low, feed it before you feed yourself. If the soup's low, the other way round.", "Biscuit likes the rug. Don't let her tell you otherwise."],
+  ["Welcome home, love. The inn is yours now. Keep the fire lit, keep a pot on, and open the door to anyone the snow sends up the pass.", "If the fire's low, feed it before you feed yourself. If the soup's low, the other way round.", "Biscuit likes the rug. Don't let her tell you otherwise."],
   ["Your grandfather Emil built the little dock behind the cabin the summer you were born. The rod's leaning by the back of the woodpile.", "The trout bite best when it's quiet. So do I."],
   ["Drafts come with the bad nights. One board and three nails. Emil used to say the cabin was just keeping us honest."],
   ["Hollis's wife and I traded rug patterns for soup recipes for twenty years. I got the better deal. Don't tell him."],
@@ -5174,7 +5200,18 @@ function refillPiles(){ PILES.forEach(P => { P.lvl = 1; }); }
 const snowedIn = () => SNOWCELLS.reduce((a, c) => a + c.lvl, 0) / SNOWCELLS.length;
 function cellLevel(c){ let a = 0; for (let i = 0; i < c.lv.length; i++) a += c.lv[i]; c.lvl = a / c.lv.length; return c.lvl; }
 function setCellLevel(c, v){ c.lv.fill(v); c.disp.fill(v); c.lvl = v; c.dirty = true; }
-function resetSnow(){ refillPiles(); const fresh = U('path') ? .1 : .45; SNOWCELLS.forEach(c => setCellLevel(c, c.area === 'porch' ? .25 : fresh)); if (N) N.snowClear = false; }
+// Shovelled snow stays shovelled: the porch and path keep last night's snow (dug strips and all, saved one character a
+// point) and only a blizzard buries them again.
+function saveSnow(){ if (G) G.snow = SNOWCELLS.map(c => Array.from(c.lv, v => Math.round(clamp(v, 0, 1) * 35).toString(36)).join('')); }
+function resetSnow(){
+  refillPiles(); const fresh = U('path') ? .1 : .45, S = G && G.snow;
+  const keep = N && N.event !== 'blizzard' && S && S.length === SNOWCELLS.length && SNOWCELLS.every((c, i) => S[i].length === c.lv.length);
+  SNOWCELLS.forEach((c, i) => {
+    if (!keep){ setCellLevel(c, c.area === 'porch' ? .25 : fresh); return; }
+    for (let k = 0; k < c.lv.length; k++) c.lv[k] = c.disp[k] = parseInt(S[i][k], 36) / 35;
+    cellLevel(c); c.dirty = true; });
+  if (N) N.snowClear = SNOWCELLS.every(k => k.lvl < .05);
+}
 function snowAt(x, z){ for (const c of SNOWCELLS) if (Math.abs(x - c.x) < c.w / 2 && Math.abs(z - c.z) < c.d / 2) return c; return null; }
 // the snow level right under a point (for wading and footsteps), not the cell's average
 function snowLvlAt(x, z){
@@ -5200,7 +5237,7 @@ function updateSnowCells(dt){
   if (!N) return;
   const rate = N.snowStop ? 0 : .0022 * (N.event === 'blizzard' ? 2.6 : N.event === 'calm' ? .25 : N.event === 'drift' ? 1.6 : 1);
   snowFallAcc += dt;
-  const fall = snowFallAcc >= .25 && mode === 'play';   // fresh snow settles a few times a second, not every frame
+  const fall = snowFallAcc >= .25 && mode === 'play' && N.event === 'blizzard';   // fresh snow settles a few times a second, not every frame; once you've shovelled, only a blizzard brings more
   SNOWCELLS.forEach(c => {
     if (fall){ const add = rate * snowFallAcc * (c.area === 'path' && U('path') ? .5 : 1) * (c.area === 'porch' ? .7 : 1); for (let i = 0; i < c.lv.length; i++) c.lv[i] = Math.min(1, c.lv[i] + add); c.dirty = true; cellLevel(c); }
     drawSnowCell(c, dt);
@@ -5252,9 +5289,30 @@ function arriveKnocking(){
     setTimeout(() => { if (mode === 'play') toast(g.data.name + ' stamps the snow off their boots. Close the door!'); }, 900 + k * 1200);
   });
 }
+// Guests come up the road, in through the front gate and along the path, then knock. They set off early enough
+// to knock on time; a snowed-in path slows them down.
+const APPROACH_S = 14;
+function approachDoor(g, dt){
+  if (!g.p){
+    const p = makePerson(g.data.look); scene.add(p); g.p = p; attachCarry(g);   // tagged only once they knock, so there's nothing to click on the road
+    const k = guests.filter(x => x !== g && (x.state === 'knocking' || x.approach)).length;
+    const door = new THREE.Vector3(2.0 + k * .75, 0, 4.35 + k * .35);
+    g.path = [new THREE.Vector3(2.6 + k * .3, 0, 15.5 + k * 1.2), new THREE.Vector3(2.46, 0, 12.0), new THREE.Vector3(2.4, 0, 10.4), new THREE.Vector3(2.32, 0, 6.3), door];
+    p.position.copy(g.path[0]); p.rotation.y = Math.PI; g.walk = null; g.rise = false; g.approach = true;
+  }
+  const p = g.p, slow = 1 - snowedIn() * .45;
+  const done = pathWalk(g, p, dt, .95 * slow);
+  if (p.position.z < 5.25) p.position.y = .07;   // up on the porch boards
+  if (!done && N.time < g.knockAt + 40) return;   // never left waiting on the road for long
+  if (!done){ p.position.copy(g.path.at(-1)); standStill(p); }
+  p.position.y = .07; p.rotation.y = Math.PI;
+  g.approach = false; g.walk = null; g.waited = true; g.state = 'knocking'; g.nextKnock = 0;
+  tag(p, 'guest' + guests.indexOf(g));
+}
 function updateGuests(dt, t){
+  updateGate(dt);
   guests.forEach(g => {
-    if (g.state === 'none' && N.time >= g.knockAt){ g.state = 'knocking'; g.nextKnock = 0; }
+    if (g.state === 'none' && (g.approach || N.time >= g.knockAt - APPROACH_S)) approachDoor(g, dt);
     if (g.state === 'knocking'){
       g.nextKnock -= dt;
       if (!g.p){
@@ -5444,6 +5502,7 @@ function updateNeeds(g, dt, t){
     if (k === 'cold') rate = N.cabin < 40 ? 1.6 : N.cabin > 65 ? .7 : 1;
     if (catNear && (k === 'cold' || k === 'company' || k === 'cat')) rate *= .5;      // Biscuit's company helps
     if (dlg && dlg.who === g.data) rate = 0;
+    if (tutActive()) rate = 0;   // nobody runs out of patience while you're learning
     g.needs[k].t -= dt * rate;
     if (g.needs[k].t <= 0){ g.needs[k].failed = true; toast(g.data.name + ' ' + NEED_FAIL[k]); SFX.wood(); }
   }
@@ -6068,6 +6127,7 @@ $('#adminScreen').addEventListener('click', e => {
 $('#btnAdminClose').addEventListener('click', closeAdmin);
 function openShop(){
   if (mode !== 'play') return;
+  G.learned = G.learned || {}; G.learned.shopOpened = true;
   mode = 'shop';
   if (document.pointerLockElement) document.exitPointerLock();
   gmOpen($('#morningScreen')); $('#fade').classList.remove('on');
@@ -6550,14 +6610,16 @@ addEventListener('keydown', e => {
   if (e.code === 'F9' || e.code === 'Backquote'){ openAdmin(); e.preventDefault(); }
   if (e.code === 'Space'){ e.preventDefault(); if (player.y <= .001 && player.crouch < .4){ player.vy = 3.3; SFX.jump(); } }
   if (e.code === 'KeyT' && wishTut){ finishWishTut(false); toast('Tips hidden.'); }
-  if (e.code === 'KeyT' && tutActive()){ G.tutDone = true; saveGame(); $('#tut').hidden = true; marker.visible = false; if (guests[0] && guests[0].knockAt === Infinity) guests[0].knockAt = N.time + 25; if (N.nextDraft > 9999) N.nextDraft = N.time + 120; toast("Tips hidden. You've got this."); }
+  if (e.code === 'KeyT' && tutActive()) tutSkip();
+  if (e.code === 'KeyT' && lesson){ G.learned[lesson.L.key] = true; lesson = null; saveGame(); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
+  if (locked) dragLook = false;   // drag-to-look is only a stopgap until capture works again
   if (!locked && mode === 'play' && !dragLook) pause();
 });
-document.addEventListener('pointerlockerror', () => { if (mode === 'intro') return; if (!dragLook){ dragLook = true; toast('Mouse capture was blocked. Hold the left mouse button and drag to look.'); } });
+document.addEventListener('pointerlockerror', () => { if (mode === 'intro') return; lockFailed(); });
 document.addEventListener('mousemove', e => {
   if (!(mode === 'play' || mode === 'dialog')) return;
   if (mode === 'play' && MG.grab && (locked || dragLook)){ MG.grab(e.movementX, e.movementY); return; }
@@ -6577,6 +6639,7 @@ canvas.addEventListener('mouseup', e => {
   if (mode === 'dialog'){ advanceDialog(); return; }
   if (mode !== 'play') return;
   if (!locked && !dragLook){ lock(); return; }
+  if (!locked && dragLook && performance.now() - lockTriedAt > 1500) lock();   // the browser refuses a capture right after one ends, so keep asking on later clicks
   if (FISH.on) return;
   if (shovelPress){ shovelPress = false; return; }   // the press already dug; letting go just stops
   const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
@@ -6587,8 +6650,14 @@ canvas.addEventListener('mouseup', e => {
   if (MG.stir && !MG.stir.byKey){ stirRelease(); return; }
   if (locked || moved < 6) interactNow();
 });
+let lockTriedAt = 0, dragTold = false;
+function lockFailed(){
+  if (dragLook) return; dragLook = true;
+  if (!dragTold){ dragTold = true; toast('Mouse capture slipped. Hold the left mouse button and drag to look, or click again to capture the mouse.'); }
+}
 function lock(){
-  const fallback = () => { dragLook = true; toast('This window blocked mouse capture. Hold the left mouse button and drag to look, or use the arrow keys.'); };
+  lockTriedAt = performance.now();
+  const fallback = lockFailed;
   try {
     const p = canvas.requestPointerLock({ unadjustedMovement:true });
     if (p && p.catch) p.catch(() => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(fallback); } catch(e) { fallback(); } });
@@ -6711,7 +6780,7 @@ function updateHover(dt, t, id){
   }
   if (!HOVER.meshes.length) return;
   HOVER.k = Math.min(1, HOVER.k + dt * 5);
-  const e = 1 - Math.pow(1 - HOVER.k, 3), glow = e * (.13 + .06 * Math.sin(t * 4.2));
+  const e = 1 - Math.pow(1 - HOVER.k, 3), glow = e * (.09 + .05 * Math.sin(t * 4.2));
   HOVER.meshes.forEach(m => { const c = m.material.emissive, b = m.userData._hoverE, bi = m.userData._hoverEI ?? 1;
     c.setRGB(b.r * bi + _hoverWarm.r * glow, b.g * bi + _hoverWarm.g * glow, b.b * bi + _hoverWarm.b * glow); m.material.emissiveIntensity = 1; });
 }
@@ -6932,6 +7001,7 @@ function interactNow(){
     case 'woodpile': if (N.log){ N.log = false; N.pile++; } else { N.pile--; N.log = true; } SFX.wood(); updatePile(); break;
     case 'block':
       if (!N.blockLog){ MG.axeT = null; N.log = false; N.blockLog = true; blockLog.visible = true; blockLog.rotation.y = R() * 6; SFX.thud();
+        if (G.hasAxe){ N.sel = 'axe'; N.handsFree = false; }   // the log is on the block: the axe comes to hand
         // now and then the log is something special: a gnarled knot that fights the axe, or a pale birch log that splits like butter
         const cold = N.event === 'coldsnap' || N.event === 'clear';
         N.logKind = R() < .07 ? 'birch' : R() < (cold ? .3 : .18) ? 'knot' : null; tintLog(N.logKind);
@@ -7683,7 +7753,6 @@ function updateDialog(dt){
 function startNight(){
   MG.pour = null; MG.perfectSwing = false;
   if (typeof drift !== 'undefined'){ drift.visible = false; drift.scale.y = .75; }
-  resetSnow();
   if (player.seat){ player.seat = null; rocker.rotation.x = 0; }
   if (N) clearBoards();
   if (N && N.crate) G.crates = (G.crates || 0) + 1;   // still in your arms at dawn: it goes back by the steps
@@ -7692,6 +7761,7 @@ function startNight(){
   N.event = G.plan.event; N.challenge = G.plan.challenge;
   if (N.event === 'solstice') treeOn = true;
   if (N.event === 'drift') N.driftAt = 70 + R() * 90;
+  resetSnow();   // after the weather is known: only a blizzard brings the snow back
   G.morningPick = null;   // (the old morning picks are gone; clears it from older saves)
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
   resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates();
@@ -7709,15 +7779,14 @@ function startNight(){
   toast(intro);
   { const ev = N.event && EVENTS[N.event] && EVENTS[N.event].start; if (ev) setTimeout(() => mode === 'play' && toast(ev), 2200); }
   if (N.challenge){ const ch = CHALLENGES[N.challenge], msg = 'Bonus tonight: ' + ch.text.replace('the cat', G.catName) + ' (+' + ch.bonus + ' coins).'; setTimeout(() => mode === 'play' && toast(msg), 6500); }
-  if (n === 1) setTimeout(() => mode === 'play' && toast('Walk with WASD. Look with the mouse. Press E or click to use things.'), 4200);
-  setTimeout(() => mode === 'play' && toast("There's a note from Ada on the mantel."), n === 1 ? 9000 : 4500);
+  if (!tutActive()) setTimeout(() => mode === 'play' && toast("There's a note from Ada on the mantel."), 4500);
 }
 function sleep(){
-  if (tutActive()){ G.tutDone = true; $('#tut').hidden = true; }
+  if (tutActive()){ G.tutDone = true; G.tutReplay = false; }
   N.slept = true; endNight();
 }
 function endNight(){
-  mode = 'morning';
+  mode = 'morning'; saveSnow();
   if (document.pointerLockElement) document.exitPointerLock();
   $('#fade').classList.add('on');
   setTimeout(() => showMorning(), 1300);
@@ -7725,10 +7794,12 @@ function endNight(){
 /* ---------- Simulation ---------- */
 function simulate(dt){
   const s = storm();
-  N.time += dt;
+  const easy = tutActive();   // the tutorial night: a slow clock, a fire that never quite dies, soup that stays hot
+  N.time += dt * (easy ? .4 : 1);
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
   // fire
   N.fire = Math.max(0, N.fire - (.5 + s * .35) * (N.fireMagic ? .5 : 1) * (U('hearth') ? .75 : 1) * (N.event === 'blizzard' ? 1.45 : N.event === 'wind' ? 1.2 : N.event === 'calm' ? .8 : 1) * dt);
+  if (easy) N.fire = Math.max(N.fire, Math.min(34, N.fire + dt * 2));
   if (N.time > 20) N.minFire = Math.min(N.minFire, N.fire);
   if (N.cabin >= 55) N.cozyT += dt;
   // drifting snow buries the door
@@ -7743,7 +7814,7 @@ function simulate(dt){
   const before = N.cabin; N.cabin += (target - N.cabin) * rate * dt * 2;
   N.cabinRate = lerp(N.cabinRate || 0, (N.cabin - before) / Math.max(dt, 1e-3), Math.min(1, dt * 2));
   // body warmth
-  if (isOutside()) N.body -= (.55 + s * .9) * (N.coat ? .5 : 1) * (N.lantern && N.sel === 'lantern' ? .85 : 1) * (G.gifts.mittens ? .6 : 1) * (N.cozy > 0 ? .5 : 1) * (U('path') ? .8 : 1) * dt;
+  if (isOutside()) N.body -= (easy ? .5 : 1) * (.55 + s * .9) * (N.coat ? .5 : 1) * (N.lantern && N.sel === 'lantern' ? .85 : 1) * (G.gifts.mittens ? .6 : 1) * (N.cozy > 0 ? .5 : 1) * (U('path') ? .8 : 1) * dt;
   if (nearBrazier()){ N.body += (78 - N.body) * .07 * dt + (isOutside() ? (.55 + s * .9) * (N.coat ? .5 : 1) * dt * .9 : 0); }   // the brazier more than cancels the cold
   N.cozy = Math.max(0, N.cozy - dt);
   if (N.oven === 'baking' && N.fire >= 25){ N.ovenT += dt / 18; if (N.ovenT >= 1){ N.oven = 'ready'; N.ovenB = 0; } }
@@ -7763,7 +7834,7 @@ function simulate(dt){
   if (N.body <= 0 && isOutside() && mode === 'play'){ N.freezeT = (N.freezeT || 0) + dt; if (N.freezeT > 8) faint(); }
   else N.freezeT = Math.max(0, (N.freezeT || 0) - dt * 2);
   // ready soup cools if it waits too long (a hot fire keeps it warm longer)
-  if (N.pot === 'ready'){ const was = N.readyT || 0; N.readyT = was + dt * (N.fire > 50 ? .5 : 1); if (was < 110 && N.readyT >= 110) toast('The soup in the pot has gone lukewarm. Serve it anyway, or cook a fresh pot.'); }
+  if (N.pot === 'ready'){ const was = N.readyT || 0; N.readyT = was + (easy ? 0 : dt * (N.fire > 50 ? .5 : 1)); if (was < 110 && N.readyT >= 110) toast('The soup in the pot has gone lukewarm. Serve it anyway, or cook a fresh pot.'); }
   // soup
   if (N.pot === 'cooking' && N.fire >= 25){
     N.cook += dt / 35;
@@ -7812,90 +7883,200 @@ function pumpToast(){
   setTimeout(pumpToast, toastUntil - now + 20);
 }
 function word(v, words){ return words[Math.min(words.length - 1, Math.floor(v / (100 / words.length)))]; }
-/* ---------- Tutorial ---------- */
-let tutMoved = 0, tutIdx = -1, tutHint = null;
-const tutActive = () => !!G && G.night === 1 && !G.tutDone;
+/* ---------- Tutorial ----------
+   The first night teaches one thing at a time, inside the chore list (top left): a short goal, one hint line with the
+   real keys, a warm glow on the thing to use and the orange marker over it. Each step watches for the real action, says
+   a word of thanks, and moves on by itself. Later nights add a lesson only when something new turns up (see LESSONS).
+   While it runs the night is forgiving: the clock runs slow, the fire never quite goes out, soup stays hot and guests wait. */
+let tutMoved = 0, tutIdx = -1, tutT0 = 0, tutProg = 0, tutLastHint = '', tutQuiet = true, tutDoneAt = -1, tutPraise = null, tutView = null;
+const tutActive = () => !!G && !G.tutDone && (G.night === 1 || !!G.tutReplay);
 const DOOR_AT = [2, 2.55, 3.1], KETTLE_AT = [-1.02, .75, -2.18], POT_AT = [.38, 1.1, -2.5];
-// The first night: one short goal at a time, one hint line that changes with what you're doing, a marker on the spot.
-const KEY = k => `<kbd>${k}</kbd>`;
+const NOTE_AT = [-.75, 1.98, -2.38], HEARTH_AT = [0, 1.15, -2.6], PANTRY_AT = [-3.7, 1.0, -2.15], BLOCK_AT = [.9, 1.3, 6.6], PILE_AT = [-3.1, 1.6, 4.55], BED_AT = [3.35, 1.15, .55];
+const KEY = k => `<kbd>${k}</kbd>`, USE = KEY('E');
+const outdoors = at => isOutside() ? at : DOOR_AT;   // things outside: point at the front door until you're out there
+const tutGuest = () => guests.find(g => g.state !== 'none') || guests[0];
+const guestAt = g => g && g.p ? [g.p.position.x, 1.95, g.p.position.z] : null;
+const guestId = g => 'guest' + guests.indexOf(g);
+const SOUP_NEED = () => RECIPE_PARTS.soup.core.filter(k => !(N.basket || []).includes(k));
 const TUT = [
-  { goal:'Look around and walk', hint:() => KEY('Mouse') + ' look · ' + KEY('W A S D') + ' walk', done:() => tutMoved > 1.5 },
-  { goal:"Read Ada's note", hint:() => 'It\'s on the mantel · ' + KEY('E') + ' to read', at:() => [-.75, 1.98, -2.38], done:() => N.readNote },
-  { goal:'Feed the fire', hint:() => 'Look at the fire · ' + KEY('E') + ' adds a log', at:() => [0, 1.15, -2.6], done:() => N.fedFire },
-  { goal:'Take a potato and a carrot', hint:() => (N.basket && N.basket.length ? 'One more · ' : 'The pantry is on the left wall · ') + KEY('E') + ' on each', at:() => [-3.7, 1.0, -2.15], done:() => !!N.veg || N.pot !== 'empty' },
-  { goal:'Tip them into the pot', hint:() => 'The pot hangs in the fireplace · ' + KEY('E'), at:() => POT_AT, done:() => N.pot !== 'empty' },
-  { goal:'Put the kettle on', hint:() => 'On the hearth, left of the fire · ' + KEY('E'), at:() => KETTLE_AT, done:() => N.kettle !== 'empty' || N.cup || N.drankCocoa },
-  { goal:'Someone is knocking: let them in', hint:() => N.doorOpen ? 'They\'ll close it behind them when they sit' : 'Open the door · ' + KEY('E'),
-    start:() => { const g = guests[0]; if (g && g.state === 'none') g.knockAt = N.time + 3; }, at:() => DOOR_AT, done:() => ['sitting', 'fed', 'asleep'].includes((guests[0] || {}).state) },
-  { goal:'Serve your guest the soup', hint:() => N.bowl ? 'Look at ' + (guests[0] ? guests[0].data.name : 'them') + ' · ' + KEY('E') : N.pot === 'ready' ? 'It\'s ready! Ladle a bowl at the pot · ' + KEY('E') : N.pot === 'cooking' ? (N.fire < 25 ? 'The fire is too low to cook. Feed it' : 'It\'s cooking. Hold ' + KEY('E') + ' on the pot and stir circles for a tastier pot') : 'Make another pot at the pantry',
-    at:() => N.bowl ? (guests[0] && guests[0].p ? [guests[0].p.position.x, 1.85, guests[0].p.position.z] : null) : POT_AT, done:() => ['fed', 'asleep'].includes((guests[0] || {}).state) },
-  { goal:'Give Biscuit a pet', hint:() => 'Look at her · ' + KEY('E') + ' · she has been very patient', at:() => [cat.position.x, cat.position.y + .65, cat.position.z], done:() => N.petted },
-  { goal:'Split a log for firewood', hint:() => !G.hasAxe ? 'Take the axe from the chopping block outside' : N.blockLog ? 'Hold ' + KEY('E') + ', steady the blade on the gold, let go to chop' : N.log ? 'Set it on the chopping block' : 'Grab a log from the pile on the porch',
-    at:() => !G.hasAxe || N.log || N.blockLog ? [.9, 1.3, 6.6] : (isOutside() ? [-3.1, 1.6, 4.55] : DOOR_AT), done:() => N.chopped },
-  { goal:"That's the job. Rest when you're ready", hint:() => 'Keep the fire going · sleep in the bed when everyone is settled', at:() => [3.35, 1.15, .55], done:() => N.slept },
+  { goal:() => isOutside() ? 'Go inside' : 'Close the door behind you',
+    hint:() => !isOutside() ? 'The cold gets in while it is open · ' + USE
+      : N.doorOpen ? KEY('W') + ' walk in' : KEY('Mouse') + ' look · ' + KEY('W A S D') + ' walk · ' + USE + ' open the door',
+    at:() => DOOR_AT, glow:() => 'door', done:() => !isOutside() && !N.doorOpen, praise:'Home. It is warm in here.' },
+  { goal:"Read Grandma Ada's note", hint:() => 'On the mantel, above the fire · ' + USE,
+    at:() => NOTE_AT, glow:() => 'note', done:() => N.readNote && !dlg, praise:'The inn is yours now.' },
+  { goal:() => 'Say hello to ' + G.catName, hint:() => 'Look at her · ' + USE + ' to pet',
+    at:() => [cat.position.x, cat.position.y + .65, cat.position.z], glow:() => 'cat', done:() => N.petted, praise:() => G.catName + ' purrs. You can stay.' },
+  { goal:'Add wood to the fire', start:() => { N.fire = Math.min(N.fire, 35); },
+    hint:() => 'The fire is getting low · look at it · ' + USE, meter:'#mFire',
+    at:() => HEARTH_AT, glow:() => 'fire', done:() => N.fedFire, praise:'The fire warms the cabin, and the cabin warms everyone in it. Watch the Fire bar.' },
+  { goal:'Split firewood for the night', start:() => { N.splits = 0; },
+    hint:() => {
+      if (!G.hasAxe) return 'Take the axe from the chopping block outside · ' + USE;
+      if (N.blockLog) return holding('axe') ? 'Hold ' + USE + ' to lift the axe · let go when the blade is on the gold' : 'Hold the axe: ' + KEY('Q') + ' or scroll';
+      if (N.log) return 'Set the log on the chopping block · ' + USE;
+      return (N.splits ? 'One more · ' : '') + 'Take a log from the woodpile on the porch · ' + USE; },
+    at:() => outdoors(!G.hasAxe || N.log || N.blockLog ? BLOCK_AT : PILE_AT), glow:() => !G.hasAxe ? 'axe' : N.log || N.blockLog ? 'block' : 'woodpile',
+    done:() => (N.splits || 0) >= 2 || (N.chopped && N.pile <= 0 && !N.log && !N.blockLog), praise:'Plenty of firewood. Split more when you run low.' },
+  { goal:'Cook a pot of soup',
+    hint:() => {
+      if (N.veg) return 'Tip the basket into the pot over the fire · ' + USE;
+      const need = SOUP_NEED(), b = N.basket || [];
+      if (b.length && !basketDish([...b, ...need])) return 'That is not soup. Soup is a potato and a carrot';
+      return (b.length ? 'Now the ' + need[0] : 'Soup is a potato and a carrot') + ' · on the pantry shelves · ' + USE; },
+    at:() => N.veg ? POT_AT : PANTRY_AT, glow:() => N.veg ? 'pot' : 'ing_' + (SOUP_NEED()[0] || 'potato'),
+    done:() => N.pot !== 'empty', praise:'It cooks while the fire is hot. Every recipe you know is on the board by the pantry.' },
+  { goal:() => anyKnocking() || N.doorOpen ? 'Someone is knocking. Let them in' : 'Wait for your first traveler',
+    start:() => { const g = guests.find(g => g.state === 'none'); if (g && g.knockAt === Infinity) g.knockAt = N.time + 4; },
+    hint:() => N.doorOpen ? 'They will come in and find a seat' : anyKnocking() ? 'Open the front door · ' + USE : guests.some(g => g.approach) ? 'Someone is coming up the path' : 'Keep the fire going. Someone is on the way',
+    at:() => anyKnocking() ? DOOR_AT : null, glow:() => anyKnocking() ? 'door' : null,
+    done:() => guests.some(g => ['arriving', 'sitting', 'fed', 'asleep'].includes(g.state)), praise:'' },
+  { goal:() => 'Find out what ' + tutGuest().data.name + ' wants',
+    hint:() => tutGuest().state === 'arriving' ? 'Let them sit down first' : 'Look at them · ' + USE + ' to talk',
+    at:() => guestAt(tutGuest()), glow:() => guestId(tutGuest()),
+    done:() => { const g = tutGuest(); return g.state === 'fed' || g.state === 'asleep' || (g.talked && !g.speech && !dlg); },
+    praise:() => { const g = tutGuest(), d = g.data.likes; return 'Look at any guest to see what they want. ' + (unlockedRecipes().includes(d) ? 'This one loves ' + RECIPES[d].name.toLowerCase() + '.' : 'This one loves ' + RECIPES[d].name.toLowerCase() + ', but any hot bowl will do tonight.'); } },
+  { goal:() => 'Serve ' + tutGuest().data.name + ' a bowl',
+    hint:() => { const nm = tutGuest().data.name;
+      if (N.bowl) return N.sel !== 'bowl' ? 'Hold the bowl: ' + KEY('Q') + ' or scroll' : 'Bring it to ' + nm + ' · ' + USE;
+      if (N.pot === 'ready') return 'It is ready! Ladle a bowl at the pot · ' + USE;
+      if (N.pot === 'cooking') return N.fire < 25 ? 'Too cold to cook. Add wood to the fire' : 'Cooking. Hold ' + USE + ' on the pot and stir in circles for a tastier pot';
+      return N.veg ? 'Tip the basket into the pot · ' + USE : 'Cook another pot: a potato and a carrot'; },
+    at:() => N.bowl ? guestAt(tutGuest()) : N.pot === 'empty' && !N.veg ? PANTRY_AT : POT_AT,
+    glow:() => N.bowl ? guestId(tutGuest()) : N.pot === 'cooking' && N.fire < 25 ? 'fire' : N.pot === 'empty' && !N.veg ? 'ing_' + (SOUP_NEED()[0] || 'potato') : 'pot',
+    done:() => ['fed', 'asleep'].includes(tutGuest().state),
+    praise:'Guests tip in coins and leave a review in the morning. Warm, quick and tasty earns more stars.' },
 ];
-const markerTex = canvasTex(128, 128, (g) => {
-  g.fillStyle = 'rgba(255,201,138,.22)'; g.beginPath(); g.arc(64, 54, 56, 0, 7); g.fill();
-  g.fillStyle = '#F2A35E'; g.strokeStyle = '#33241F'; g.lineWidth = 6; g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(64, 116); g.lineTo(30, 66); g.arc(64, 50, 38, Math.PI * .82, Math.PI * .18); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#FFF6E8'; g.beginPath(); g.arc(64, 49, 14, 0, 7); g.fill();
-});
-const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map:markerTex, depthTest:false, transparent:true }));
-marker.scale.set(.26, .26, 1); marker.renderOrder = 20; marker.visible = false; scene.add(marker);
+// the "over here" marker: a little faceted ember (Item_marker, built in Blender) that hangs point-down over the spot,
+// turning slowly in a soft glow of its own. It draws over everything, so you can find it through a wall.
+const marker = new THREE.Group(); marker.visible = false; scene.add(marker);
+{ const glowTex = canvasTex(64, 64, g => { const rg = g.createRadialGradient(32, 32, 0, 32, 32, 31); rg.addColorStop(0, 'rgba(255,196,120,.55)'); rg.addColorStop(.45, 'rgba(255,160,80,.16)'); rg.addColorStop(1, 'rgba(255,150,70,0)'); g.fillStyle = rg; g.fillRect(0, 0, 64, 64); });
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTex, depthTest:false, depthWrite:false, transparent:true, blending:THREE.AdditiveBlending, fog:false }));
+  glow.scale.setScalar(.3); glow.position.y = .07; glow.renderOrder = 20; marker.add(glow); }
+function dressMarker(){
+  const gem = MODELS.items && itemClone('Item_marker'); if (!gem) return;
+  gem.traverse(m => { if (!m.isMesh) return; m.material = m.material.clone(); m.material.emissive = m.material.color.clone(); m.material.emissiveIntensity = .22;
+    m.material.depthTest = false; m.material.fog = false; m.renderOrder = 21; m.castShadow = m.receiveShadow = false; });
+  marker.add(gem); marker.userData.gem = gem;
+}
+const tval = v => typeof v === 'function' ? v() : v;
+// point at something: the marker bobs over it, the thing itself glows, and a HUD meter can pulse
+function tutPoint(t, dt, at, glowId, meter){
+  if (at && !marker.userData.gem) dressMarker();
+  if (at){ marker.visible = true; marker.position.set(at[0], at[1] - .03 + Math.sin(t * 2.6) * .045, at[2]); marker.rotation.y = t * 1.3;
+    marker.scale.setScalar(clamp(camera.position.distanceTo(marker.position) * .55, 1.2, 4)); } else marker.visible = false;   // bobs gently and turns, so its facets catch the light
+  updateHover(dt, t, glowId || null);
+  document.querySelectorAll('.meter.tutpulse').forEach(m => { if (!meter || !m.matches(meter)) m.classList.remove('tutpulse'); });
+  if (meter) $(meter).classList.add('tutpulse');
+}
+function tutClear(dt, t){ tutView = null; marker.visible = false; if (HOVER.id) updateHover(dt, t, null); document.querySelectorAll('.meter.tutpulse').forEach(m => m.classList.remove('tutpulse')); }
+// the lines the chore list shows for whatever is teaching right now (see checklist)
+function tutLines(){
+  const V = tutView; if (!V) return [];
+  const L = [[`<span>${V.head}</span>${V.skip ? `<span>${KEY('T')} skip</span>` : ''}`, 'tut-h']];
+  L.push([V.goal, 'tut' + (V.ok ? ' done' : '') + (V.fresh ? ' fresh' : '')]);
+  if (V.hint) L.push([V.hint, 'tut-sub' + (V.ok ? ' ok' : '')]);
+  if (V.lost) L.push(['Lost? Follow the glowing marker', 'tut-sub dim']);
+  return L;
+}
 let wishTut = null;
 function wishSteps(g, k){
-  const nm = g.data.name, at = () => g.p ? [g.p.position.x, 1.95, g.p.position.z] : null, open = () => pending(g).includes(k);
+  const nm = g.data.name, at = () => g.p ? [g.p.position.x, 1.95, g.p.position.z] : null, open = () => pending(g).includes(k), gid = () => guestId(g);
   switch (k){
-    case 'cold': return [{ text:nm + ' is freezing. Take a quilt from the chest by the door.', at:() => [.38, .85, 2.68], done:() => N.blanket || !open() },
-      { text:'Now give the blanket to ' + nm + ': look at them and press E.', at, done:() => !open() }];
-    case 'cocoa': return [{ text:'Put the kettle on. It sits on the hearth, to the left of the fire.', at:() => KETTLE_AT, done:() => N.kettle !== 'empty' || N.cup || !open() },
-      { text:'When it whistles, pour: hold E at the kettle and let go when the cocoa reaches the green line.', at:() => KETTLE_AT, done:() => N.cup || !open() },
-      { text:'Bring the mug to ' + nm + ' and press E.', at, done:() => !open() }];
-    case 'company': return [{ text:nm + ' is lonely. Sit in a chair near them (look at a chair, press E) or stand right beside them for a little while.', at, done:() => !open() }];
-    case 'cat': return [{ text:nm + ' wants to meet ' + G.catName + '. Look at her and press E to pick her up.', at:() => [cat.position.x, cat.position.y + .7, cat.position.z], done:() => CAT.carried || !open() },
-      { text:'Carry her over to ' + nm + ' and press E on them.', at, done:() => !open() }];
-    case 'sweet': return [{ text:'Roll out cookie dough at the table.', at:() => [-2.75, 1.2, 1.7], done:() => N.dough || N.oven !== 'empty' || N.cookies || !open() },
-      { text:'Slide the tray into the Dutch oven on the hearth.', at:() => [1.02, .6, -2.18], done:() => N.oven !== 'empty' || N.cookies || !open() },
-      { text:'Wait until it dings, then take the cookies out.', at:() => [1.02, .6, -2.18], done:() => N.cookies || !open() },
-      { text:'Give ' + nm + ' a cookie.', at, done:() => !open() }];
-    case 'music': return [{ text:'Play a record on the record player by the bed.', at:() => [3.55, 1.2, -2.35], done:() => !open() }];
+    case 'cold': return [{ goal:nm + ' is freezing', hint:'Take a quilt from the chest by the door · ' + USE, at:() => [.38, .85, 2.68], glow:'chest', done:() => N.blanket || !open() },
+      { goal:'Wrap ' + nm + ' in the quilt', hint:'Look at them · ' + USE, at, glow:gid, done:() => !open() }];
+    case 'cocoa': return [{ goal:'Put the kettle on', hint:'On the hearth, left of the fire · ' + USE, at:() => KETTLE_AT, glow:'kettle', done:() => N.kettle !== 'empty' || N.cup || !open() },
+      { goal:'Pour the cocoa', hint:'When it whistles, hold ' + USE + ' at the kettle · let go at the green line', at:() => KETTLE_AT, glow:'kettle', done:() => N.cup || !open() },
+      { goal:'Bring the mug to ' + nm, hint:'Look at them · ' + USE, at, glow:gid, done:() => !open() }];
+    case 'company': return [{ goal:nm + ' is lonely', hint:'Sit in a chair near them (' + USE + ' on a chair), or stand close a while', at, glow:gid, done:() => !open() }];
+    case 'cat': return [{ goal:nm + ' wants to meet ' + G.catName, hint:'Hold ' + USE + ' on her to pick her up', at:() => [cat.position.x, cat.position.y + .7, cat.position.z], glow:'cat', done:() => CAT.carried || !open() },
+      { goal:'Carry her to ' + nm, hint:'Look at them · ' + USE, at, glow:gid, done:() => !open() }];
+    case 'sweet': return [{ goal:'Roll out cookie dough', hint:'At the table · ' + USE, at:() => [-2.75, 1.2, 1.7], glow:'dough', done:() => N.dough || N.oven !== 'empty' || N.cookies || !open() },
+      { goal:'Bake the cookies', hint:'Slide the tray into the Dutch oven on the hearth · ' + USE, at:() => [1.02, .6, -2.18], glow:'oven', done:() => N.oven !== 'empty' || N.cookies || !open() },
+      { goal:'Take the cookies out', hint:'Wait for the ding · ' + USE, at:() => [1.02, .6, -2.18], glow:'oven', done:() => N.cookies || !open() },
+      { goal:'Give ' + nm + ' a cookie', hint:'Look at them · ' + USE, at, glow:gid, done:() => !open() }];
+    case 'music': return [{ goal:'Play a record for ' + nm, hint:'The record player by the bed · ' + USE, at:() => [3.55, 1.2, -2.35], glow:'record', done:() => !open() }];
   }
   return [];
 }
-function updateWishTut(t){
-  if (!N || !G || tutActive() || G.wishTutDone || mode !== 'play') return;
-  const el = $('#tut');
+function updateWishTut(t, dt){
+  if (!N || !G || tutActive() || G.wishTutDone || mode !== 'play') return false;
   if (!wishTut){
-    const i = guests.findIndex(g => g.state === 'sitting' && g.p && pending(g).some(k => k !== 'food'));
-    if (i < 0) return;
+    const i = guests.findIndex(g => (g.state === 'sitting' || g.state === 'fed') && g.p && !g.lying && pending(g).some(k => k !== 'food'));
+    if (i < 0) return false;
     const g = guests[i], k = pending(g).find(k => k !== 'food');
-    wishTut = { g, k, i:0, idx:-1, steps:[{ text:'Guests have wishes. Look at ' + g.data.name + ' to see what they want and how to help.', at:() => g.p ? [g.p.position.x, 1.95, g.p.position.z] : null, done:() => hoverId === 'guest' + i }, ...wishSteps(g, k)] };
+    wishTut = { g, k, i:0, idx:-1, t0:t, steps:[{ goal:'Guests have wishes', hint:'Look at ' + g.data.name + ' to see what they hope for', at:() => g.p ? [g.p.position.x, 1.95, g.p.position.z] : null, glow:() => 'guest' + i, done:() => hoverId === 'guest' + i }, ...wishSteps(g, k)] };
   }
   const W = wishTut, step = W.steps[W.i];
-  if (!step || W.g.state === 'asleep' || W.g.needs[W.k].failed){ finishWishTut(); return; }
-  if (W.idx !== W.i){ W.idx = W.i; { const [goal, ...rest] = step.text.split('. '); $('#tutText').innerHTML = `<b>${goal.replace(/\.$/, '')}</b>${rest.length ? '<small>' + rest.join('. ') + '</small>' : ''}`; } $('#tutStep').textContent = 'Guest wishes · ' + (W.i + 1) + '/' + W.steps.length; el.hidden = false; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
-  if (step.done()){ SFX.chime(); W.i++; if (W.i >= W.steps.length) finishWishTut(true); return; }
-  const at = step.at && step.at();
-  if (at){ marker.visible = true; marker.position.set(at[0], at[1] + Math.sin(t * 3) * .06, at[2]); } else marker.visible = false;
+  if (!step || W.g.state === 'asleep' || W.g.needs[W.k].failed){ finishWishTut(); return false; }
+  if (W.idx !== W.i){ W.idx = W.i; W.t0 = t; }
+  if (step.done()){ SFX.chime(); W.i++; if (W.i >= W.steps.length){ finishWishTut(true); return false; } return true; }
+  tutView = { head:'Guest wishes · ' + (W.i + 1) + ' of ' + W.steps.length, goal:step.goal, hint:step.hint, fresh:t - W.t0 < .6, skip:false };
+  tutPoint(t, dt, step.at && step.at(), tval(step.glow));
+  return true;
 }
 function finishWishTut(ok){
-  G.wishTutDone = true; saveGame(); wishTut = null; $('#tut').hidden = true; marker.visible = false;
+  G.wishTutDone = true; saveGame(); wishTut = null;
   if (ok){ pop('WISH GRANTED!', 'Look at any guest to see their wishes'); SFX.gift(); }
 }
-function updateTutorial(t){
-  const el = $('#tut');
-  if (!tutActive()){ el.hidden = true; marker.visible = false; return; }
-  if (G.tutStep === undefined) G.tutStep = 0;
-  const step = TUT[Math.min(G.tutStep, TUT.length - 1)];
-  if (tutIdx !== G.tutStep){
-    tutIdx = G.tutStep; if (step.start) step.start();
-    $('#tutStep').textContent = 'First night · step ' + (G.tutStep + 1) + ' of ' + TUT.length; tutHint = null;
-    el.hidden = false; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+/* Later lessons: each one waits until it matters, shows once, and is ticked off by doing it (or quietly after a while). */
+const LESSONS = [
+  { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
+  { key:'snow', when:() => G.night >= 2 && snowedIn() > .4, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · ' + USE + ' to dig',
+    at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowedIn() < .3, max:70 },
+];
+let lesson = null;
+function updateLessons(t, dt){
+  if (!N || !G || mode !== 'play' || tutActive()) return false;
+  G.learned = G.learned || {};
+  if (!lesson){
+    if (t < (updateLessons.next || 0)) return false;
+    const L = LESSONS.find(l => !G.learned[l.key] && l.when()); if (!L) return false;
+    lesson = { L, t0:t };
   }
-  { const h = step.hint ? step.hint() : ''; if (h !== tutHint){ tutHint = h; $('#tutText').innerHTML = `<b>${step.goal}</b><small>${h}</small>`; } }
-  if (step.done()){ SFX.chime(); G.tutStep++; saveGame(); if (G.tutStep >= TUT.length){ G.tutDone = true; el.hidden = true; marker.visible = false; } return; }
-  const at = step.at && step.at();
-  if (at){ marker.visible = true; marker.position.set(at[0], at[1] + Math.sin(t * 3) * .06, at[2]); } else marker.visible = false;
+  const { L, t0 } = lesson;
+  if (L.done() || t - t0 > L.max){ G.learned[L.key] = true; saveGame(); if (L.done()) SFX.chime(); lesson = null; updateLessons.next = t + 20; return false; }
+  tutView = { head:'New', goal:L.goal, hint:L.hint(), fresh:t - t0 < .6, skip:false };
+  tutPoint(t, dt, L.at && L.at(), L.glow && L.glow());
+  return true;
+}
+function tutSkip(){
+  G.tutDone = true; G.tutReplay = false; saveGame();
+  guests.forEach(g => { if (g.knockAt === Infinity) g.knockAt = N.time + 25; });
+  if (N.nextDraft > 9999) N.nextDraft = N.time + 120;
+  toast("Tips hidden. You've got this. The pause menu has a guide.");
+}
+function updateTutorial(t, dt){
+  if (!tutActive()){ tutPraise = null; return false; }
+  if (G.tutStep === undefined) G.tutStep = 0;
+  if (tutPraise){   // the finished step stays on screen a moment, ticked, with a word about what it was for
+    if (t < tutPraise.until){ tutView = tutPraise.view; tutPoint(t, dt, null, null); return true; }
+    tutPraise = null;
+  }
+  if (G.tutStep >= TUT.length){ G.tutDone = true; G.tutReplay = false; saveGame(); toast('That is the whole job. Look after the fire, and sleep once everyone is fed.'); return false; }
+  const step = TUT[G.tutStep];
+  if (tutIdx !== G.tutStep){
+    tutIdx = G.tutStep; tutT0 = t;
+    if (step.done() && tutQuiet){ G.tutStep++; tutIdx = -1; return updateTutorial(t, dt); }   // done before the tutorial got here (a reload or a replay): move on quietly
+    if (step.start) step.start();
+  }
+  const goal = tval(step.goal);
+  if (step.done()){
+    SFX.chime(); G.tutStep++; saveGame();
+    const pr = tval(step.praise);
+    tutPraise = { until:t + (pr ? 2.8 : 1.1), view:{ head:'First night · ' + G.tutStep + ' of ' + TUT.length, goal, hint:pr, ok:true, skip:true } };
+    tutView = tutPraise.view; return true;
+  }
+  const at = step.at && step.at(), hint = step.hint();
+  if (hint !== tutLastHint || tutIdx !== G.tutStep){ tutLastHint = hint; tutProg = t; }   // any progress restarts the clock on the "lost?" nudge
+  const far = at && Math.hypot(player.pos.x - at[0], player.pos.z - at[2]) > 3.2;
+  tutView = { head:'First night · ' + (G.tutStep + 1) + ' of ' + TUT.length, goal, hint, fresh:t - tutT0 < .6, skip:true, lost:far && t - Math.max(tutT0, tutProg) > 30 };
+  tutPoint(t, dt, at, step.glow && step.glow(), step.meter); tutQuiet = false;
+  return true;
+}
+function updateTeaching(t, dt){
+  if (updateTutorial(t, dt) || updateWishTut(t, dt) || updateLessons(t, dt)) return;
+  tutClear(dt, t);
 }
 function toggleHud(force){
   settings.hudOff = typeof force === 'boolean' ? force : !settings.hudOff;
@@ -8464,6 +8645,15 @@ function nextJob(here){
 }
 function checklist(){
   const L = [], cat = G.catName;
+  const T = tutLines();
+  if (T.length && tutActive()){   // first night: the lesson, a warning only if you're freezing, and your guests
+    L.push(...T);
+    if (N.body < 35) L.push(['You are freezing. Warm up by the fire', 'urgent']);
+    guests.filter(g => ['arriving', 'sitting', 'fed', 'asleep'].includes(g.state)).forEach(g => {
+      const p = pending(g); L.push([g.data.name + ' ' + (g.state === 'arriving' ? '<span class="dim">coming in</span>' : p.length ? p.map(k => `<span class="wi">${needInfo(g, k).e}</span>`).join('') : '<span class="dim">' + (g.state === 'asleep' ? 'asleep' : 'content') + '</span>'), 'sub' + (p.length ? '' : ' done')]); });
+    return L;
+  }
+  L.push(...T);
   const woodHint = N.wood ? N.wood + ' firewood left' : N.pile ? 'split a log from the porch pile' : 'fell a pine for logs';
   // at most two things that can't wait
   const urgent = [];
@@ -8491,10 +8681,10 @@ function checklist(){
   const road = guests.filter(g => g.state === 'none').length;
   if (road) L.push([road === 1 ? 'One more traveler on the road' : road + ' more on the road', 'sub dim']);
   // the single most useful next step
-  const nx = nextJob(here); if (nx) L.push(['Next: ' + nx, 'goal']);
+  const nx = !T.length && nextJob(here); if (nx) L.push(['Next: ' + nx, 'goal']);
   if (N.challenge) L.push(['★ ' + CHALLENGES[N.challenge].text.replace('the cat', cat), 'bonus' + (challengeDone() ? ' done' : '')]);
   if (canSleep()) L.push(['Everyone is settled. Sleep when you are ready', 'goal']);
-  return L.slice(0, 9);
+  return L.slice(0, T.length ? 11 : 9);
 }
 function tipText(){
   if (N.doorOpen && !anyKnocking()) return 'The door is open. The heat is pouring out.';
@@ -8747,7 +8937,7 @@ function frame(){
     $('#cross').classList.toggle('hot', !!p && !p[2]);
     if ((id || '') !== el.dataset.hid){ el.dataset.hid = id || ''; if (p && p[0]){ el.classList.remove('pin'); void el.offsetWidth; el.classList.add('pin'); } }   // the prompt drifts up into place
     updateHud(t);
-    updateTutorial(t); updateWishTut(t);
+    updateTeaching(t, dt);
     $('#lockHint').hidden = locked || dragLook;
   } else { $('#prompt').hidden = true; $('#lockHint').hidden = true; marker.visible = false; if (HOVER.id) updateHover(dt, t, null); }
 
@@ -8780,6 +8970,31 @@ $('#btnReviews').addEventListener('click', () => {
   const list = R0.length ? '<div class="reviews">' + R0.map(r => `<div class="rv"><div class="rvtop"><b>${r.name}</b><span class="rvstars">${stars(r.stars)}</span></div><small>${r.role} · night ${r.night}</small><p>"${r.quote}"</p>${r.good.length ? '<div class="rvg">+ ' + r.good.join(' · ') + '</div>' : ''}${r.bad.length ? '<div class="rvb">− ' + r.bad.join(' · ') + '</div>' : ''}</div>`).join('') + '</div>' : '<p>No reviews yet. Guests leave them in the morning.</p>';
   const v = $('#journalView'); v.innerHTML = `<div class="gkick">Guest reviews</div><h2 class="gtitle">How the inn is doing</h2>${head}${list}<div class="gbtns"><button class="tbtn tback" id="btnJBack" type="button"><span>Back</span><kbd>Esc</kbd></button></div>`;
   $('#btnJBack').addEventListener('click', () => tShow('main', '#btnReviews')); tShow('journal', '#btnJBack');
+});
+// the guide: everything the tutorial taught, one card per job, to look back at any time
+const GUIDE = () => [
+  ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold'],
+  ['The fire', 'Look at the fire and press ' + KEY('E') + ' to add firewood. The fire warms the cabin, and the cabin warms you and your guests.'],
+  ['Firewood', 'Take a log from the porch woodpile and set it on the chopping block. Hold ' + KEY('E') + ' with the axe and let go on the gold.'],
+  ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. The board by the pantry lists every recipe you know.'],
+  ['Guests', 'Open the door when someone knocks. Look at a guest to see what they want. Ladle a bowl and bring it to them.'],
+  ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.'],
+  ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
+  ['Snow and supplies', 'Shovel the porch and path. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
+];
+function replayTutorial(){
+  G.tutDone = false; G.tutStep = 0; G.tutReplay = true; G.wishTutDone = false; G.learned = {};
+  tutIdx = -1; tutQuiet = true; tutPraise = null; wishTut = null; lesson = null; saveGame();
+}
+$('#btnGuide').addEventListener('click', () => {
+  const v = $('#journalView'); v.innerHTML = `<div class="gkick">How to keep the inn</div><h2 class="gtitle">Guide</h2><div class="journal guide">${GUIDE().map(([h, t]) => `<div class="jcard"><b>${h}</b><span>${t}</span></div>`).join('')}</div><div class="gbtns"><button class="tbtn" id="btnGuideReplay" type="button">Replay the tutorial</button><button class="tbtn tback" id="btnJBack" type="button"><span>Back</span><kbd>Esc</kbd></button></div>`;
+  $('#btnGuideReplay').addEventListener('click', () => { replayTutorial(); resume(); toast('The tutorial is back on. Follow the list at the top left.'); });
+  $('#btnJBack').addEventListener('click', () => tShow('main', '#btnGuide')); tShow('journal', '#btnJBack');
+});
+$('#btnReplayTut').addEventListener('click', () => {
+  if (mode === 'paused'){ replayTutorial(); resume(); toast('The tutorial is back on. Follow the list at the top left.'); return; }
+  if (!loadGame()){ $('#replayTutSub').textContent = 'A new game always starts with it'; return; }
+  G = loadGame(); replayTutorial(); $('#replayTutSub').textContent = 'On. It plays when you next continue';
 });
 $('#btnJournal').addEventListener('click', () => {
   const v = $('#journalView'); v.innerHTML = `<div class="gkick">The inn journal</div><h2 class="gtitle">${Object.keys(G.journal || {}).length} travelers so far</h2>${journalHtml()}<div class="gbtns"><button class="tbtn tback" id="btnJBack" type="button"><span>Back</span><kbd>Esc</kbd></button></div>`;
@@ -8991,7 +9206,7 @@ function beginGame(){ G = loadGame() || freshGame(); $('#titleScreen').hidden = 
 function arriveAtCabin(){
   player.pos.set(DOOR.c - .25, 0, 6.2); player.yaw = .04; player.pitch = .02;
   N.sel = null; N.handsFree = true; refreshHands();   // you arrive empty-handed; the firewood waits in the hotbar
-  setTimeout(() => mode === 'play' && toast("Grandma Ada's cabin. Open the door to go in."), 1400);
+  if (!tutActive()) setTimeout(() => mode === 'play' && toast("Grandma Ada's cabin. Open the door to go in."), 1400);
 }
 /* The opening plays every time a new game starts ("New game" with no save, or "Start over" after the confirm),
    never on launch and never when continuing a save. "Watch the intro" replays it and comes back to the menu. */
