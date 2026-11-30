@@ -5594,13 +5594,15 @@ function remarkFor(g){
   if (!pool.length) return null;
   const line = pool[(R() * pool.length) | 0]; said.push(line); return line;
 }
+// Guests say less as the winter goes on: by then you know the drill, and the bubbles over their heads carry the rest.
+const chatty = () => !G ? 1 : G.night < 5 ? 1 : G.night < 10 ? .6 : .4;
 function updateRemarks(dt){
   const talking = guests.some(x => (x.chat && x.chat.until > N.time) || x.speech);
   for (const g of guests){
     if (!g.p || !(g.state === 'sitting' || g.state === 'fed') || g.lying || g.speech) continue;
     g.remarkT = (g.remarkT ?? 18 + R() * 25) - dt;
     if (g.remarkT > 0 || talking || N.convo) continue;
-    g.remarkT = 45 + R() * 50;
+    g.remarkT = (45 + R() * 50) / chatty();
     if (Math.hypot(player.pos.x - g.p.position.x, player.pos.z - g.p.position.z) > 9) continue;
     const line = remarkFor(g); if (line){ speak(g, [line]); return; }
   }
@@ -5631,13 +5633,14 @@ function updateChatter(dt){
   if (N.argue && N.time > N.argue.until){ const { a, b } = N.argue; a.arguing = b.arguing = false; a.argued = b.argued = true; N.argue = null; toast(a.data.name + ' and ' + b.data.name + ' sit in a sulky silence.'); }
   N.chatT = (N.chatT ?? 25 + R() * 20) - dt;
   if (N.chatT > 0 || dlg) return;
-  N.chatT = 35 + R() * 35;
+  N.chatT = (35 + R() * 35) / chatty();
   const awake = guests.filter(g => g.p && (g.state === 'sitting' || g.state === 'fed') && !g.lying && !g.arguing && !g.speech);
   if (awake.length < 2) return;
   const a = awake[(R() * awake.length) | 0], near = awake.filter(x => x !== a && x.p.position.distanceTo(a.p.position) < 5.5), b = near.find(x => isPair(a.data, x.data)) || near[0];
   if (!b) return;
   const pair = isPair(a.data, b.data), argue = !pair && !N.argue && R() < (a.data.bickers || b.data.bickers || a.data.trait === 'grumpy' || b.data.trait === 'grumpy' ? .4 : .12), pool = pair ? PAIR_CHATS : argue ? ARGUES : CHATS;
-  N.convo = { a, b, argue, i:0, t:0, lines:pool[(R() * pool.length) | 0]([a.data, b.data]) };
+  const lines = pool[(R() * pool.length) | 0]([a.data, b.data]);
+  N.convo = { a, b, argue, i:0, t:0, lines:chatty() < 1 ? lines.slice(0, Math.max(2, Math.round(lines.length * chatty()))) : lines };   // later on, the short version
 }
 // After eating, guests may wander over to the guest cot, tuck in, and sleep there.
 function lieDown(g){
@@ -5802,7 +5805,10 @@ function talkToGuest(i){
     refreshHands();   // the next bowl comes out of the pack
     return;
   }
-  if (!g.talked){ g.talked = true; const wish = needLines(g); sayTo(d, d.hello.slice(0, d.isStory ? 3 : 1).concat(d.isStory ? [LIKE_LINES[d.likes]] : d.hello.slice(1, 2)).concat(wish.slice(0, 2))); }
+  if (!g.talked){ g.talked = true; const wish = needLines(g).slice(0, 1);
+    const metBefore = (G.journal && G.journal[d.key] && G.journal[d.key].visits > 0);
+    const hello = d.isStory && !metBefore ? d.hello.slice(0, 2) : chatty() < .5 && wish.length ? [] : d.hello.slice(0, 1);
+    sayTo(d, hello.concat(wish)); }
   else if (pending(g).some(k => k !== 'food')) sayTo(d, needLines(g).slice(0, 1).concat(pending(g).includes('food') ? ['And if there were ' + RECIPES[d.likes].name.toLowerCase() + ", I'd be very grateful."] : []));
   else sayTo(d, [N.pot === 'cooking' ? "Is that something bubbling? I'll wait. I'm good at waiting." : 'If there were ' + RECIPES[d.likes].name.toLowerCase() + ", I'd be very grateful."]);
 }
