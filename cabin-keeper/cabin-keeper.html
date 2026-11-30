@@ -5207,6 +5207,7 @@ function resetGuests(){
       list.push({ ...r, regular:true, isStory:false, hello:[pickLine(['Remember me? I told everyone in the valley about this place.', "Back again! I hoped you'd still be here.", 'I could have stopped at the lodge. I came here instead. Do not tell the lodge.']), LIKE_LINES[r.likes]] });
     } else list.push(genericGuest());
   }
+  makeGroup(list.slice(0, seats), n);
   N.turnedAway = Math.max(0, list.length - seats);
   // seat guests where they'd like to be: by the fire (armchair), somewhere quiet (cot), or by the window (bench)
   const PREF_SEAT = { warm:0, quiet:1, view:2 }, chosen = list.slice(0, seats);
@@ -5223,6 +5224,9 @@ function resetGuests(){
   let tk = 40 + R() * 25 + (N.event === 'fog' ? 25 : 0);
   guests.forEach((g, i) => { g.knockAt = n === 1 && !G.tutDone && i === 0 ? Infinity : tk; tk += 45 + R() * 40 + (N.event === 'fog' ? 15 : 0);
     if (N.event === 'fog' && !g.needs.company && R() < .5) g.needs.company = { t:NEEDS.company.patience, max:NEEDS.company.patience, done:false, failed:false }; });   // lost in the fog: they want someone to talk to
+  { const r = guests.find(g => g.data.group && g.data.group.kind === 'rivals'), m = r && groupMate(r), third = m && guests.find(x => x !== r && x !== m);   // rivals at opposite ends: armchair and bench
+    if (r && m && third && seats === 3 && third.seat !== 1){ const mid = r.seat === 1 ? r : m; const s0 = third.seat; third.seat = 1; mid.seat = s0; } }   // the third guest takes the middle (the cot)
+  guests.forEach(g => { const m = g.data.group && g.data.group.kind !== 'rivals' && groupMate(g); if (m && isFinite(g.knockAt) && isFinite(m.knockAt)) g.knockAt = m.knockAt = Math.min(g.knockAt, m.knockAt); });   // a pair arrives together
 }
 const bubbleCache = {};
 function bubbleTex(dish){
@@ -6033,6 +6037,28 @@ const PAIR_CHATS = [
   a => [[0, 'Pass me the salt?'], [1, 'There is no salt.'], [0, "I know. I just like asking you things."]],
 ];
 const isPair = (a, b) => a.partner === b.key || b.partner === a.key;
+/* ---------- Pairs and groups: about a third of nights from night 3, two of the travelers come together. A couple wants
+   an evening for two; a parent brings a kid (who wants the cat or cocoa, and whose happiness is the parent's); two old
+   rivals bicker far more than strangers, so they get seats apart and it's worth settling them. ---------- */
+const GROUP_LINES = {
+  couple:['We came up together. {b} insisted we stop, and I am glad.', 'Just the two of us tonight. Somewhere warm is all we need.'],
+  parent:['Sorry, we are both soaked. Say hello, little one.', 'Two of us tonight. The small one is the important one.'],
+  kid:['Is there a cat? Someone said there is a cat.', 'I walked the WHOLE way. Mostly.'],
+  rival:['Oh, wonderful. {b} is here. Of all the inns on the mountain.', '{b}. Of course it is {b}. Seat me far away, please.'],
+};
+function makeGroup(chosen, n){
+  if (n < 3 || n === FINAL_NIGHT || N.event === 'reunion' || R() >= .35) return;
+  const gen = chosen.filter(d => !d.isStory && !d.unique && !d.regular && !d.partner && !d.kid); if (gen.length < 2) return;
+  const [a, b] = gen, r = R(), kind = r < .45 ? 'couple' : r < .75 ? 'family' : 'rivals', line = (k, other) => pickLine(GROUP_LINES[k]).split('{b}').join(other.name);
+  a.group = b.group = { kind, a:a.key, b:b.key };
+  if (kind === 'couple'){ a.partner = b.key; b.partner = a.key; a.hello = [line('couple', b)]; }
+  if (kind === 'family'){ a.partner = b.key; b.partner = a.key; a.hello = [line('parent', b)];
+    Object.assign(b, { kid:true, catLover:true, role:a.name + "'s kid", voice:400 + R() * 60, carry:R() < .5 ? 'bear' : null, hello:[line('kid', a)] });
+    Object.assign(b.look, { scale:.68, h:1, w:.95, beard:false, mustache:false, glasses:false, backpack:false, coatStyle:null, hairStyle:R() < .5 ? 'pony' : 'curly' }); }
+  if (kind === 'rivals'){ a.rival = b.key; b.rival = a.key; a.bickers = b.bickers = true; a.pref = 'warm'; b.pref = 'view';   // the armchair and the bench: as far apart as it gets
+    a.hello = [line('rival', b)]; b.hello = [line('rival', a)]; }
+}
+const groupMate = g => { const gr = g.data.group; return gr ? guests.find(x => x !== g && (x.data.key === gr.a || x.data.key === gr.b)) : null; };
 function remarkFor(g){
   const d = g.data, urgent = [], calm = [];
   const near = (o, r) => g.p && o && Math.hypot(g.p.position.x - o.position.x, g.p.position.z - o.position.z) < r;
@@ -6096,9 +6122,9 @@ function updateChatter(dt){
   N.chatT = (35 + R() * 35) / chatty();
   const awake = guests.filter(g => g.p && (g.state === 'sitting' || g.state === 'fed') && !g.lying && !g.arguing && !g.speech);
   if (awake.length < 2) return;
-  const a = awake[(R() * awake.length) | 0], near = awake.filter(x => x !== a && x.p.position.distanceTo(a.p.position) < 5.5), b = near.find(x => isPair(a.data, x.data)) || near[0];
+  const a = awake[(R() * awake.length) | 0], near = awake.filter(x => x !== a && x.p.position.distanceTo(a.p.position) < 5.5), b = near.find(x => x.data.key === a.data.rival) || near.find(x => isPair(a.data, x.data)) || near[0];
   if (!b) return;
-  const pair = isPair(a.data, b.data), argue = !pair && !N.argue && R() < (a.data.bickers || b.data.bickers || a.data.trait === 'grumpy' || b.data.trait === 'grumpy' ? .4 : .12), pool = pair ? PAIR_CHATS : argue ? ARGUES : CHATS;
+  const pair = isPair(a.data, b.data), argue = !pair && !N.argue && R() < (a.data.rival === b.data.key ? .8 : a.data.bickers || b.data.bickers || a.data.trait === 'grumpy' || b.data.trait === 'grumpy' ? .4 : .12), pool = pair ? PAIR_CHATS : argue ? ARGUES : CHATS;
   const lines = pool[(R() * pool.length) | 0]([a.data, b.data]);
   N.convo = { a, b, argue, i:0, t:0, lines:chatty() < 1 ? lines.slice(0, Math.max(2, Math.round(lines.length * chatty()))) : lines };   // later on, the short version
 }
@@ -6282,6 +6308,10 @@ function rateGuest(g){
   let st = 1 + (warm >= 40 ? .75 : 0) + (warm >= 62 || (U('quilts') && warm >= 45) ? .75 : 0) + (wait < 70 ? 1 : wait < 140 ? .5 : 0)
     + (g.liked ? 1 : 0) + met * .75 - failed * .5 - (g.allergic ? 2 : 0) + (N.herbs ? .5 : 0) + (g.mediated ? .5 : 0) - (g.argued ? .3 : 0) + (g.data.regular ? .25 : 0) + (g.wellMade ? .25 : 0) + (g.chef ? .25 : 0) + (g.cocoaPerfect ? .5 : 0) + (g.cocoaDeluxe ? .25 : 0) + (prefMet(g) ? .25 + (U(PREF[g.data.pref].nook) ? .5 : 0) : 0) - (g.lukewarm ? .5 : 0)
     + (g.data.catLover && G.kittens ? .25 : 0) + (g.cocoa && !nd.cocoa ? .5 : 0) + (g.cookie && !nd.sweet ? .5 : 0) + decor + (g.data.catLover && !nd.cat && (U('catbed') || g.petNear) ? .5 : 0);
+  { const gr = g.data.group, m = groupMate(g), mateFed = m && (m.state === 'fed' || m.state === 'asleep');
+    g.groupTip = 0; g.groupNote = null;
+    if (gr && gr.kind === 'couple' && mateFed){ st += .25; g.groupTip = 2; g.groupNote = 'a cozy evening for two'; }
+    if (gr && gr.kind === 'family' && !g.data.kid && m && m.data.kid && mateFed && !pending(m).length){ st += .5; g.groupTip = 3; g.groupNote = 'a very happy kid'; } }
   if (g.data.critic) st -= .75;
   if (G.gifts.starter) st += .25;
   st += Math.min(.5, (N.stars || 0) * .2);
@@ -6298,12 +6328,13 @@ function rateGuest(g){
     if (g.fullRecipe && !g.allergic) good.push('a proper full recipe'); if (g.chef) good.push('a three-star pot');
     if (met) good.push(met > 1 ? 'every little wish looked after' : 'you remembered what they needed'); if (failed) bad.push(failed > 1 ? 'a few wishes forgotten' : 'one wish forgotten');
     if (snowIn < .15) good.push('a shovelled path'); else if (snowIn > .55) bad.push('knee-deep snow on the way in');
-    if (g.cocoa) good.push('hot cocoa'); if (g.cookie) good.push(g.cookieKind ? 'warm ' + COOKIE[g.cookieKind].pl : 'warm cookies'); if (g.mediated) good.push('you settled a squabble');
+    if (g.cocoa) good.push('hot cocoa'); if (g.cookie) good.push(g.cookieKind ? 'warm ' + COOKIE[g.cookieKind].pl : 'warm cookies'); if (g.mediated) good.push('you settled a squabble'); if (g.groupNote) good.push(g.groupNote);
     g.good = good; g.bad = bad; }
   // Economy (rebalanced): earnings are modest so upgrades are real choices across a 21-night winter
   g.tip = Math.round((2 + g.stars * 2.6) * (U('spices') ? 1.2 : 1) + (g.liked ? 3 : 0) + (g.cocoa ? 2 : 0) + (g.cookie ? Math.max(0, 2 + (g.cookieTip || 0)) : 0) + met * 2);
   if (g.wellMade) g.tip += g.chef ? 3 : 1;
   if (g.snowBonus) g.tip += 1;
+  g.tip += g.groupTip || 0;   // a couple's evening, a happy kid
   if (g.data.critic) g.tip = Math.round(g.tip * 1.8);
   if (g.data.ranger || g.data.impatient) g.tip = Math.round(g.tip * 1.3);
   if (g.data.kid){ g.tip = Math.round(g.tip * .4); if (g.stars >= 4) G.critics = (G.critics || 0) + .5; }   // kids tell everyone: good for your reputation
