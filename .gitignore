@@ -28,3 +28,6 @@ spreadsheet-tycoon.html
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Each person's own Google Drive folder for auto-sharing builds (see cabin-keeper/desktop/tools/drive-drop.mjs)
+cabin-keeper/desktop/tools/drive-drop.local.json
