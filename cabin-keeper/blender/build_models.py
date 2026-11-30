@@ -361,6 +361,62 @@ def build_person():
         parent_keep(cone('MuffBand%d' % i, .012, .012, ((band[i + 1][0] - band[i][0]) ** 2 + (band[i + 1][2] - band[i][2]) ** 2) ** .5 + .004,
                          ((band[i][0] + band[i + 1][0]) / 2, 0, (band[i][2] + band[i + 1][2]) / 2), HAT, verts=6, rot=(0, math.atan2(band[i + 1][0] - band[i][0], band[i + 1][2] - band[i][2]), 0)), muffs)
     for s in (1, -1): parent_keep(ico('Muff' + ('L' if s > 0 else 'R'), .052, (s * .17, -.005, 1.5), HATT, scale=(.7, 1, 1), sub=2), muffs)
+    # ---- headwear and extras for the odd visitors and the regulars' signature looks
+    STEEL = mat('Steel', 0xA9B0B8, .3); ICE = mat('IceCrown', 0xCFE7FB, .1); LENS = mat('GogLens', 0x5FA8C9, .15); GOLD = mat('Gold', 0xD9A441, .3)
+    # Santa's hat: a soft red cone flopping to one side, a fur band and a pom
+    santa = blob('Hat_santa', [{'co': (0, .01, 1.62), 'r': .165, 'size': (1.05, 1.05, .6)}, {'co': (.03, .03, 1.72), 'r': .11}, {'co': (.09, .06, 1.79), 'r': .07},
+                               {'co': (.16, .08, 1.78), 'r': .05}, {'co': (.21, .09, 1.72), 'r': .038}], HAT, res=.016, ratio=.5)
+    parent_keep(torus('SantaBand', .158, .035, (0, .005, 1.58), HATT, seg=16, ring=6), santa)
+    parent_keep(ico('SantaPom', .045, (.235, .09, 1.68), HATT, sub=2), santa)
+    parent_keep(santa, head)
+    # a big full beard (Santa, the wizard, the not-a-yeti)
+    bigb = blob('Beard_big', [{'co': (0, -.08, 1.4), 'r': .13, 'size': (1.15, .85, 1.1)}, {'co': (0, -.1, 1.29), 'r': .1, 'size': (1, .8, 1.2)},
+                              {'co': (.07, -.13, 1.46), 'r': .045}, {'co': (-.07, -.13, 1.46), 'r': .045}, {'co': (0, -.157, 1.455), 'r': .03, 'size': (1.6, .7, .6)}], HAIR, res=.014, ratio=.5)
+    parent_keep(bigb, head)
+    # the wizard's hat: a tall bent cone with a wide brim and little stars
+    wiz = empty('Hat_wizard', (0, 0, 1.62), head)
+    parent_keep(cone('WizBrim', .26, .25, .02, (0, .01, 1.63), HAT, verts=16), wiz)
+    pts = [(0, .01, 1.64), (.0, .02, 1.75), (.02, .04, 1.86), (.06, .07, 1.95), (.12, .1, 1.99)]
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]; r0 = .15 * (1 - i / 4.2); r1 = .15 * (1 - (i + 1) / 4.2)
+        d = Vector(b) - Vector(a); c = cone('WizCone%d' % i, r0, max(r1, .01), d.length + .01, tuple((Vector(a) + Vector(b)) / 2), HAT, verts=12)
+        c.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); parent_keep(c, wiz)
+    for k, (sx, sz) in enumerate(((.1, 1.7), (-.09, 1.76), (.05, 1.84), (-.03, 1.68))):
+        parent_keep(ico('WizStar%d' % k, .014, (sx, -.11 + abs(sx) * .3, sz), GOLD, sub=1, scale=(1, .4, 1)), wiz)
+    # reindeer antlers on a headband
+    ant = empty('Antlers', (0, 0, 1.6), head)
+    parent_keep(torus('AntBand', .158, .012, (0, .01, 1.62), HAT, rot=(math.pi / 2, 0, math.pi / 2), seg=16, ring=4), ant)
+    for s in (1, -1):
+        base = (s * .12, .01, 1.72)
+        ANT = mat('Antler', 0xB98A57, .8)
+        parent_keep(tube_strap('Antler' + ('L' if s > 0 else 'R'), [base, (s * .16, .0, 1.8), (s * .2, -.01, 1.88), (s * .22, .0, 1.95)], .022, ANT, seg=7), ant)
+        parent_keep(tube_strap('Tine' + ('L' if s > 0 else 'R'), [(s * .17, .0, 1.82), (s * .12, -.03, 1.9)], .017, ANT, seg=7), ant)
+        parent_keep(tube_strap('Tine2' + ('L' if s > 0 else 'R'), [(s * .205, -.005, 1.9), (s * .25, -.02, 1.96)], .014, ANT, seg=6), ant)
+    # a knight's helm: rounded steel, a visor slit, a red plume
+    helm = blob('Hat_helmet', [{'co': (0, 0, 1.55), 'r': .19, 'size': (1, 1.05, 1.08)}], STEEL, res=.018, ratio=.5)
+    parent_keep(box('Visor', (.22, .03, .022), (0, -.19, 1.54), mat('Ink', 0x1E1512, .4)), helm)
+    parent_keep(box('Crest', (.02, .3, .05), (0, .0, 1.76), STEEL, bevel=.008), helm)
+    parent_keep(blob('Plume', [{'co': (0, .05 + k * .04, 1.8 + k * .02 - k * k * .008), 'r': .04 - k * .004} for k in range(5)], HAT, res=.012, ratio=.5), helm)
+    parent_keep(helm, head)
+    # a crown of ice for the Winter Queen
+    crown = empty('Hat_crown', (0, 0, 1.63), head)
+    parent_keep(torus('CrownBand', .15, .016, (0, .01, 1.64), ICE, seg=18, ring=4), crown)
+    for k in range(9):
+        a = k / 9 * 2 * math.pi; h = .07 + (.05 if k % 2 == 0 else 0)
+        parent_keep(cone('Spike%d' % k, .022, .002, h, (math.cos(a) * .15, .01 + math.sin(a) * .15, 1.65 + h / 2), ICE, verts=5), crown)
+    # a ranger's campaign hat (pinched crown, flat brim) and a snowplow driver's hard hat
+    rang = empty('Hat_ranger', (0, 0, 1.62), head)
+    parent_keep(cone('RangerBrim', .25, .25, .016, (0, .01, 1.635), HAT, verts=16), rang)
+    rc = cone('RangerCrown', .15, .11, .14, (0, .01, 1.71), HAT, verts=4); rc.rotation_euler = (0, 0, math.pi / 4); parent_keep(rc, rang)
+    parent_keep(cone('RangerBand', .152, .15, .025, (0, .01, 1.655), HATT, verts=4, rot=(0, 0, math.pi / 4)), rang)
+    hard = blob('Hat_hardhat', [{'co': (0, .01, 1.62), 'r': .17, 'size': (1.05, 1.08, .72)}], HAT, res=.016, ratio=.5)
+    parent_keep(cone('HardBrim', .21, .2, .014, (0, -.01, 1.6), HAT, verts=16), hard)
+    parent_keep(box('HardRidge', (.03, .3, .03), (0, .01, 1.74), HAT, bevel=.01), hard)
+    parent_keep(hard, head)
+    # sled goggles pushed up on the forehead
+    gog = empty('Goggles', (0, 0, 1.6), head)
+    parent_keep(torus('GogStrap', .158, .011, (0, .01, 1.6), mat('Ink', 0x1E1512, .4), seg=16, ring=4), gog)
+    for s in (1, -1): parent_keep(ico('GogLens' + ('L' if s > 0 else 'R'), .036, (s * .045, -.155, 1.61), LENS, scale=(1.2, .5, .85), sub=1), gog)
     glasses = empty('Glasses', (0, 0, 1.47), head)
     for s in (1, -1): parent_keep(torus('Lens' + ('L' if s > 0 else 'R'), .03, .005, (s * .056, -.162, 1.53), INK, rot=(math.pi / 2, 0, 0), seg=12, ring=4), glasses)
     parent_keep(box('Bridge', (.03, .006, .006), (0, -.165, 1.54), INK), glasses)
@@ -378,6 +434,33 @@ def build_person():
     for k in range(3): parent_keep(torus('KnitRib%d' % k, .182, .006, (0, 0, 1.0 - k * .07), COATD, seg=18, ring=4), sweater)
     parent_keep(blob('Hips', [{'co': (0, 0, .73), 'r': .17, 'size': (1.05, .78, .62)}], PANTS, res=.02, ratio=.5), sweater)
     parent_keep(sweater, torso)
+    # a long cape from the shoulders (the wizard, the knight, the Winter Queen)
+    CAPE = mat('Cape', 0x3A2E5A, .9)
+    # a drape: a half-cylinder of cloth behind the body, narrow at the shoulders and flaring to the calves, with soft folds
+    vs, fs, NA, NZ = [], [], 16, 10
+    for j in range(NZ + 1):
+        t = j / NZ; z = 1.3 - t * 1.0; r = .21 + t * .16
+        for i in range(NA + 1):
+            a = math.radians(-105 + 210 * i / NA); fold = .012 * math.sin(i * 1.6) * t
+            vs.append((math.sin(a) * (r + fold) * 1.08, math.cos(a) * (r + fold) * .62 + .02, z))
+    for j in range(NZ):
+        for i in range(NA): a0 = j * (NA + 1) + i; fs.append((a0, a0 + 1, a0 + NA + 2, a0 + NA + 1))
+    me = bpy.data.meshes.new('Coat_cape'); me.from_pydata(vs, [], fs); me.update()
+    cape = bpy.data.objects.new('Coat_cape', me); coll().objects.link(cape); cape.data.materials.append(CAPE)
+    sm = cape.modifiers.new('solid', 'SOLIDIFY'); sm.thickness = .012; select_only(cape); bpy.ops.object.modifier_apply(modifier=sm.name); bpy.ops.object.shade_flat()
+    parent_keep(torus('CapeCollar', .14, .022, (0, .0, 1.31), CAPE, seg=16, ring=5), cape)
+    parent_keep(ico('CapeClasp', .025, (0, -.15, 1.25), mat('Gold', 0xD9A441, .3), sub=1), cape)
+    parent_keep(cape, torso)
+    # the peddler's enormous pack, pots and a kettle hanging off it
+    ped = empty('Pack_peddler', (0, 0, 1.0), torso)
+    PK = mat('Pack', 0x6B5A3A, .85); POT = mat('Steel', 0xA9B0B8, .3)
+    parent_keep(box('PedBody', (.36, .22, .52), (0, .26, 1.08), PK, bevel=.05), ped)
+    parent_keep(box('PedRoll', (.4, .14, .12), (0, .26, 1.4), mat('Blanket', 0x8E3B35, .9), bevel=.05), ped)
+    for k, (px, pz) in enumerate(((.2, 1.0), (-.21, .95), (.0, .78))):
+        parent_keep(cone('PedPot%d' % k, .06, .05, .07, (px, .3, pz), POT, verts=10), ped)
+        parent_keep(torus('PedPotHandle%d' % k, .03, .005, (px, .3, pz + .06), POT, rot=(math.pi / 2, 0, 0), seg=8, ring=3), ped)
+    for s in (1, -1):
+        parent_keep(tube_strap('PedStrap' + ('L' if s > 0 else 'R'), [(s * .12, .16, 1.24), (s * .13, .02, 1.31), (s * .15, -.14, 1.18), (s * .14, -.15, 1.0), (s * .13, .15, .9)], .016, PK), ped)
     # a small canvas backpack with straps over the shoulders
     pack = empty('Backpack', (0, 0, 1.0), torso)
     PACK = mat('Pack', 0x6B5A3A, .85)
@@ -446,9 +529,12 @@ export(person, os.path.join(OUT, 'people.glb'))
 if PREVIEW:
     HATS = ['Hat_beanie', 'Hat_earflap', 'Hat_cap', 'Hat_brim', 'Hat_hood', 'Hat_kerchief']
     HAIRS = ['Hair_short', 'Hair_long', 'Hair_bun', 'Hair_pony', 'Beard', 'Glasses']
-    HAIRS += ['Hair_curly', 'Hair_braid', 'Mustache', 'Earmuffs', 'Coat_parka', 'Coat_sweater', 'Backpack']
+    HAIRS += ['Hair_curly', 'Hair_braid', 'Mustache', 'Earmuffs', 'Coat_parka', 'Coat_sweater', 'Backpack', 'Hat_santa', 'Beard_big', 'Hat_wizard', 'Antlers', 'Hat_helmet', 'Hat_crown',
+              'Hat_ranger', 'Hat_hardhat', 'Goggles', 'Coat_cape', 'Pack_peddler']
     looks = [('A', ['Hat_beanie', 'Hair_short', 'Beard']), ('B', ['Hair_bun', 'Glasses']), ('C', ['Hat_hood', 'Hair_long']), ('D', ['Hat_brim', 'Hair_pony']),
-             ('E', ['Hair_curly', 'Coat_parka', 'Earmuffs']), ('F', ['Hair_braid', 'Coat_sweater', 'Backpack']), ('G', ['Hair_long', 'Mustache', 'Hat_brim'])]
+             ('E', ['Hair_curly', 'Coat_parka', 'Earmuffs']), ('F', ['Hair_braid', 'Coat_sweater', 'Backpack']), ('G', ['Hair_long', 'Mustache', 'Hat_brim']),
+             ('Santa', ['Hat_santa', 'Beard_big']), ('Wizard', ['Hat_wizard', 'Beard_big', 'Coat_cape']), ('Knight', ['Hat_helmet', 'Coat_cape']), ('Queen', ['Hat_crown', 'Hair_long', 'Coat_cape']),
+             ('Antlers', ['Antlers', 'Hair_short']), ('Ranger', ['Hat_ranger', 'Hair_short', 'Beard']), ('Hardhat', ['Hat_hardhat', 'Hair_short']), ('Goggles', ['Goggles', 'Hair_pony']), ('Peddler', ['Pack_peddler', 'Hat_cap'])]
     COATS = ['CoatBody', 'Button0', 'Button1', 'Button2']
     for tag, on in looks:
         alt = 'Coat_parka' in on or 'Coat_sweater' in on

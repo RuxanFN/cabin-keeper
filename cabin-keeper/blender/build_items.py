@@ -836,6 +836,22 @@ def make_arm(name, x, fem, pose):
 for i, (fem, pose) in enumerate(((True, 'grip'), (True, 'flat'), (False, 'grip'), (False, 'flat'))):
     make_arm('Item_arm_%s_%s' % ('f' if fem else 'm', pose), 16.2 + i * .25, fem, pose)
 
+# ----- carried by the odd visitors: Santa's sack of presents (hangs from its gathered neck) and a wizard's staff.
+#       Both hang from their origin like the other carried things.
+x = 17.4
+sk = item('Item_carry_sack', x)
+M['Sack'] = mat('SackCloth', 0x8E3B35, .9); M['SackTie'] = mat('SackTie', 0xD9A441, .6)
+put(blob('SackBody', [{'co': (x, 0, -.3), 'r': .2, 'size': (1, .9, 1.15)}, {'co': (x + .05, .02, -.2), 'r': .14}, {'co': (x - .06, -.03, -.36), 'r': .15}], M['Sack'], res=.02, ratio=.5), sk)
+put(cone('SackNeck', .05, .07, .1, (x, 0, -.06), M['Sack'], verts=10), sk)
+put(torus('SackTieRing', .06, .012, (x, 0, -.1), M['SackTie'], seg=12, ring=4), sk)
+for k, (px, py, c) in enumerate(((.03, .0, 0x557A8C), (-.04, .02, 0xD9A441))):
+    put(box('SackGift%d' % k, (.07, .07, .06), (x + px, py, -.0), mat('Gift%d' % k, c, .6), rot=(0, .3 * k, .4), bevel=.006), sk)
+x = 17.9
+st = item('Item_carry_staff', x)
+put(tube_c('StaffShaft', [(x, 0, .25), (x + .01, 0, -.3), (x - .01, 0, -.9)], .016, M['Hickory'], seg=8), st)
+put(tube_c('StaffKnot', [(x, 0, .25), (x + .04, 0, .32), (x + .02, 0, .38), (x - .02, 0, .35)], .022, M['Hickory'], seg=8), st)
+put(ico('StaffGem', .035, (x + .005, 0, .33), mat('StaffGem', 0x9FD9F0, .1), sub=2), st)
+
 # ----- a wool coat hanging from a hook: lofted body, hanging sleeves, collar, buttons and pockets. Origin = the hook point; front faces +Y
 x = 10.6
 ct = item('Item_coat', x)

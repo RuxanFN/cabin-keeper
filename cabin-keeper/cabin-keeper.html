@@ -3189,8 +3189,10 @@ function footprint(){
 /* =========================================================
    Characters
    ========================================================= */
-const PERSON_HATS = { beanie:'Hat_beanie', cap:'Hat_cap', earflap:'Hat_earflap', brim:'Hat_brim', hood:'Hat_hood', scarfhead:'Hat_kerchief' };
-const VARIANTS = ['Hair_short', 'Hair_long', 'Hair_bun', 'Hair_pony', 'Hair_curly', 'Hair_braid', 'Beard', 'Mustache', 'Glasses', 'Earmuffs', 'Coat_parka', 'Coat_sweater', 'Backpack', ...Object.values(PERSON_HATS)];
+const PERSON_HATS = { beanie:'Hat_beanie', cap:'Hat_cap', earflap:'Hat_earflap', brim:'Hat_brim', hood:'Hat_hood', scarfhead:'Hat_kerchief',
+  santa:'Hat_santa', wizard:'Hat_wizard', helmet:'Hat_helmet', crown:'Hat_crown', ranger:'Hat_ranger', hardhat:'Hat_hardhat' };
+const VARIANTS = ['Hair_short', 'Hair_long', 'Hair_bun', 'Hair_pony', 'Hair_curly', 'Hair_braid', 'Beard', 'Beard_big', 'Mustache', 'Glasses', 'Earmuffs', 'Antlers', 'Goggles',
+  'Coat_parka', 'Coat_sweater', 'Coat_cape', 'Backpack', 'Pack_peddler', ...Object.values(PERSON_HATS)];
 const HAIR_UNDER_HATS = ['long', 'pony', 'braid'];   // these hang below a hat; the rest would poke through it, so they hide
 const MOUTH_MAT = std(0x4A1F1C, { roughness:.6 });
 function swingArms(p, sw){ const u = p.userData; if (!u.arms) return; u.arms[0].rotation.x = -sw * .8; u.arms[1].rotation.x = sw * .8; if (u.elbows) u.elbows.forEach(e => { e.rotation.x = -.3; }); }
@@ -3199,7 +3201,7 @@ function makePersonGLB(o){
   const n = name => g.getObjectByName(name);
   const coat = new THREE.Color(o.coat);
   const col = { Skin:o.skin ?? 0xE0AC85, Coat:o.coat, CoatDark:coat.clone().multiplyScalar(.72).getHex(), Trim:o.trim ?? 0xE2C28A, Scarf:o.scarf ?? 0xC0392B,
-    Hair:o.hair ?? 0x5A3720, Hat:o.hatColor ?? 0x8E3B35, HatTrim:o.hatTrim ?? 0xF4E8D4, Mitt:o.mitt ?? 0x6B4A35, Pants:o.pants ?? 0x3B3A4A, Boots:o.boots ?? 0x5A3A26 };
+    Hair:o.hair ?? 0x5A3720, Hat:o.hatColor ?? 0x8E3B35, HatTrim:o.hatTrim ?? 0xF4E8D4, Mitt:o.mitt ?? 0x6B4A35, Pants:o.pants ?? 0x3B3A4A, Boots:o.boots ?? 0x5A3A26, Cape:o.capeColor ?? 0x3A2E5A };
   const mats = {};
   g.traverse(m => {
     if (!m.isMesh) return;
@@ -3211,8 +3213,13 @@ function makePersonGLB(o){
   const hat = o.hat && PERSON_HATS[o.hat];
   if (hat) n(hat).visible = true;
   const style = o.hairStyle || 'short';
-  if (style !== 'bald' && (!hat || HAIR_UNDER_HATS.includes(style))){ const h = n('Hair_' + style); if (h) h.visible = true; }
-  if (o.beard) n('Beard').visible = true;
+  const hairFree = !hat || o.hat === 'crown';   // a crown sits on the hair; everything else covers it
+  if (style !== 'bald' && o.hat !== 'helmet' && (hairFree || HAIR_UNDER_HATS.includes(style))){ const h = n('Hair_' + style); if (h) h.visible = true; }
+  if (o.bigBeard && n('Beard_big')) n('Beard_big').visible = true;
+  else if (o.beard) n('Beard').visible = true;
+  ['antlers', 'goggles'].forEach(k => { const x = n(k[0].toUpperCase() + k.slice(1)); if (o[k] && x && (!hat || o.hat === 'crown')) x.visible = true; });
+  if (o.cape && n('Coat_cape')) n('Coat_cape').visible = true;
+  if (o.peddlerPack && n('Pack_peddler')) n('Pack_peddler').visible = true;
   else if (o.mustache && n('Mustache')) n('Mustache').visible = true;
   if (o.glasses) n('Glasses').visible = true;
   if (o.earmuffs && !hat && n('Earmuffs')) n('Earmuffs').visible = true;
@@ -3259,7 +3266,7 @@ function buildCarry(kind){
   if (kind === 'lantern'){   // the hurricane lantern from items.glb, hung from its bail
     const l = itemClone('Item_lantern'); if (!l) return null; glowLantern(l, .9); l.position.y = -.29; g.add(l); g.userData.glow = true;
   } else {
-    const m = extraClone(CARRY_MODEL[kind]); if (!m) return null; g.add(m);
+    const m = (CARRY_MODEL[kind] && extraClone(CARRY_MODEL[kind])) || itemClone('Item_carry_' + kind); if (!m) return null; g.add(m);   // Santa's sack and the wizard's staff are in items.glb
     const tints = CARRY_TINTS[kind]; if (tints) tintMaterial(m, 'CarryTint', tints[(R() * tints.length) | 0]);
     if (kind === 'skis') g.userData.long = true;
   }
@@ -4421,6 +4428,49 @@ const REP_TIERS = [
 ];
 function repTier(){ const avg = G.ratings ? G.starSum / G.ratings : 0, n = G.guestsServed + (G.critics || 0) * 2; let t = 0; REP_TIERS.forEach((r, i) => { if (n >= r.need && avg >= r.avg) t = i; }); return t; }
 // a recurring character, dressed and greeted according to how many times they've been here before
+// each regular gets something nobody else wears, so you know them across the room
+const SIGNATURE = { ike:{ hat:'ranger', hatColor:0x6B5A3A, hatTrim:0x4F6B3A }, grigor:{ hat:'hardhat', hatColor:0xE8B83A }, tilly:{ goggles:true, hat:null },
+  sven:{ goggles:true, hat:null }, quill:{ peddlerPack:true }, elspeth:{ goggles:true, hat:null } };
+UNIQUES.forEach(u => { if (SIGNATURE[u.key]) Object.assign(u.look, SIGNATURE[u.key]); if (u.key === 'quill') u.carry = null; });
+
+/* ---------- Odd visitors: now and then someone very unusual knocks. Each comes once a winter, says little,
+   and leaves something behind. ---------- */
+const ODDBALLS = [
+  { key:'nick', name:'Nick', role:'Delivery man, seasonal', odd:'nick', from:15, until:20, carry:'sack', likes:'porridge', cocoaFan:true, catLover:true, trait:'cheerful', vo:'gm2', voice:110,
+    look:{ coat:0xC0392B, trim:0xF4E8D4, hat:'santa', hatColor:0xC0392B, hatTrim:0xF4E8D4, bigBeard:true, hair:0xF2F2F2, skin:0xF1C7A5, scarf:0xF4E8D4, mitt:0x2A211C, boots:0x2A211C, pants:0xC0392B, w:1.25, scale:1.02 },
+    hello:['Ho... ho. Sorry. Long night, and it is not even the long night yet.'],
+    idle:['Nice chimney. Wide. I notice these things.', '*checks a very long list*', 'Your cat has been good this year. Mostly.'] },
+  { key:'bergstrom', name:'Mr. Bergström', role:'Definitely not a yeti', odd:'bergstrom', from:5, likes:'stew', trait:'shy', vo:'gm3', voice:80,
+    look:{ coat:0xF2F2F2, coatStyle:'parka', trim:0xF2F2F2, hatTrim:0xF2F2F2, hat:null, bigBeard:true, hair:0xF2F2F2, hairStyle:'curly', skin:0xD9C3A0, scarf:0xB8C8D8, mitt:0xF2F2F2, boots:0xE6E6E6, pants:0xE6E6E6, scale:1.3, w:1.28 },
+    hello:['Evening. Before you ask: no. I am simply a tall man who enjoys the cold.'],
+    idle:['Big feet run in the family.', 'Do you have anything... raw? No. Soup is fine.', '*hums a very low note*'] },
+  { key:'rowan', name:'Sir Rowan', role:'Knight, lost', odd:'rowan', from:4, likes:'stew', trait:'cheerful', vo:'gm1', voice:150,
+    look:{ coat:0x557A8C, hat:'helmet', hatColor:0xB8322A, cape:true, capeColor:0x8E3B35, scarf:0xD9A441, pants:0x5A5A66, boots:0x3A3A44, mitt:0xA9B0B8, scale:1.05 },
+    hello:['Hail, innkeeper! I seek the Winter Fair. This is not it? Then I seek soup.'],
+    idle:['This helmet does not come off. It is a long story.', 'I slew a dragon once. Well. A large goose.', '*clanks politely*'] },
+  { key:'pell', name:'Old Pell', role:'Wandering conjurer', odd:'pell', from:6, carry:'staff', likes:'porridge', trait:'curious', vo:'gm2', voice:130,
+    look:{ coat:0x3A2E5A, hat:'wizard', hatColor:0x3A2E5A, hatTrim:0xD9A441, bigBeard:true, hair:0xE6E6E6, cape:true, capeColor:0x2A2240, scarf:0xD9A441, mitt:0x3A2E5A, pants:0x2A2A35, boots:0x2A211C, scale:.95 },
+    hello:['Ah. A hearth with good bones. I could feel it from the pass.'],
+    idle:['Your fire likes you. Fires are terrible judges, but still.', '*a small spark drifts up from the staff*', 'I would do a trick, but the cat would be unimpressed.'] },
+  { key:'lady', name:'The Lady of the Pass', role:'Nobody knows', odd:'lady', from:9, likes:'soup', pref:'quiet', trait:'shy', vo:'gf3', voice:300,
+    look:{ coat:0xE8F0F8, trim:0xCFE7FB, hat:'crown', hairStyle:'long', hair:0xF2F6FA, skin:0xF5E6E0, cape:true, capeColor:0xBFD8EC, scarf:0xCFE7FB, mitt:0xE8F0F8, pants:0xBFD8EC, boots:0xE8F0F8, scale:1.04 },
+    hello:["It is warm in here. I had forgotten what that was like."],
+    idle:['The snow listens to me. Mostly.', '*frost blooms on the window, then fades*'] },
+  { key:'rudi', name:'Rudi', role:'A reindeer, tonight', odd:'rudi', from:4, kid:true, catLover:true, carry:'bear', likes:'porridge', trait:'cheerful', vo:'gf2', voice:420,
+    look:{ coat:0x8E3B35, antlers:true, hat:null, hairStyle:'curly', hair:0x8A5A36, skin:0xF1C7A5, scarf:0xF2B45C, mitt:0xF2B45C, pants:0x3B3A4A, scale:.7, h:1.0, w:.95 },
+    hello:["I'm a reindeer tonight. Reindeer eat porridge. I checked."],
+    idle:['*bonks antlers on the lamp, very gently*', 'Your cat could pull a sleigh if she wanted to.'] },
+];
+const ODD_FX = {
+  nick:g => { coinFly(20); jackpotSound(); toast(g.data.name + ' slips a little wrapped box under the tree when he thinks you are not looking. +20'); },
+  bergstrom:g => { SNOWCELLS.forEach(c => setCellLevel(c, 0)); toast(g.data.name + ' steps out "for some air". The porch and path come back clear, with very large footprints.'); },
+  rowan:g => { N.wood = woodCap(); refreshHands(); toast(g.data.name + ' insists on splitting your firewood, with great ceremony. The pile is full.'); },
+  pell:g => { N.fireMagic = true; for (let i = 0; i < 12; i++) emit(embers, (R() - .5) * .5, .4, -2.6 + (R() - .5) * .3, (R() - .5) * .6, .8 + R() * .6, (R() - .5) * .4, 1.4); toast(g.data.name + ' taps the hearth with his staff. The fire will burn slow and steady all night.'); },
+  lady:g => { N.snowStop = true; toast('The snow outside goes quiet. It does not fall again tonight.'); },
+  rudi:g => { G.trust = Math.min(1, (G.trust ?? .2) + .1); catFollow(); toast(G.catName + ' follows ' + g.data.name + ' around all evening, enchanted by the antlers.'); },
+};
+function oddGuest(o){ return { ...o, look:{ ...o.look }, isStory:false, unique:true, visits:0 }; }
+
 function uniqueGuest(u){
   const visits = (G.met && G.met[u.key]) || 0, hello = u.hello[Math.min(visits, u.hello.length - 1)];
   const d = { ...u, look:{ ...u.look }, isStory:false, unique:true, visits, vo:'gm1', voice:180 };
@@ -4930,6 +4980,11 @@ function resetGuests(){
     const pool = UNIQUES.filter(u => n >= u.from && tier >= (u.minTier || 0) && !list.some(x => x.key === u.key) && n - (seen[u.key] ?? -9) >= (u.rare ? 7 : 3) && (!u.partner || seats - list.length >= 2) && (!u.rare || R() < .5));
     if (pool.length){ const u = pool[(R() * pool.length) | 0]; list.push(uniqueGuest(u)); if (u.partner && PARTNERS[u.partner]) list.push(uniqueGuest(PARTNERS[u.partner])); }
   }
+  if (n >= 4 && n !== FINAL_NIGHT && N.event !== 'reunion' && list.length < want && R() < .12){
+    G.oddMet = G.oddMet || {};
+    const pool = ODDBALLS.filter(o => !G.oddMet[o.key] && n >= o.from && (!o.until || n <= o.until));
+    if (pool.length){ const o = pool[(R() * pool.length) | 0]; G.oddMet[o.key] = n; list.push(oddGuest(o)); }
+  }
   while (list.length < want){
     const regs = (G.regulars || []).filter(r => !list.some(x => x.key === r.key));
     if (regs.length && n >= 4 && R() < .28){
@@ -5143,7 +5198,7 @@ function drawSnowCell(c, dt){
 let snowFallAcc = 0;
 function updateSnowCells(dt){
   if (!N) return;
-  const rate = .0022 * (N.event === 'blizzard' ? 2.6 : N.event === 'calm' ? .25 : N.event === 'drift' ? 1.6 : 1);
+  const rate = N.snowStop ? 0 : .0022 * (N.event === 'blizzard' ? 2.6 : N.event === 'calm' ? .25 : N.event === 'drift' ? 1.6 : 1);
   snowFallAcc += dt;
   const fall = snowFallAcc >= .25 && mode === 'play';   // fresh snow settles a few times a second, not every frame
   SNOWCELLS.forEach(c => {
@@ -5775,6 +5830,7 @@ function talkToGuest(i){
     const ings = N.bowlIngs && N.bowlIngs.length ? N.bowlIngs : [...RECIPE_PARTS[g.dish].core, RECIPE_PARTS[g.dish].extra];
     g.allergic = !!(g.avoid && ings.some(i => ING[i].avoid === g.avoid.key)); g.fullRecipe = ings.includes(RECIPE_PARTS[g.dish].extra); if (g.allergic) g.liked = false; g.wellMade = N.bowlQ >= 2; g.chef = N.bowlQ >= 3; g.lukewarm = !!N.bowlCold;
     needDone(g, 'food', true);
+    if (d.odd && ODD_FX[d.odd]) setTimeout(() => { if (N && g.state !== 'none') ODD_FX[d.odd](g); }, 2600);
     N.chores.guest = guests.every(x => x.state === 'fed' || x.state === 'asleep');
     SFX.serve();
     const lap = itemClone('Item_bowl');
@@ -7672,7 +7728,7 @@ function simulate(dt){
   N.time += dt;
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
   // fire
-  N.fire = Math.max(0, N.fire - (.5 + s * .35) * (U('hearth') ? .75 : 1) * (N.event === 'blizzard' ? 1.45 : N.event === 'wind' ? 1.2 : N.event === 'calm' ? .8 : 1) * dt);
+  N.fire = Math.max(0, N.fire - (.5 + s * .35) * (N.fireMagic ? .5 : 1) * (U('hearth') ? .75 : 1) * (N.event === 'blizzard' ? 1.45 : N.event === 'wind' ? 1.2 : N.event === 'calm' ? .8 : 1) * dt);
   if (N.time > 20) N.minFire = Math.min(N.minFire, N.fire);
   if (N.cabin >= 55) N.cozyT += dt;
   // drifting snow buries the door
@@ -8982,5 +9038,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
