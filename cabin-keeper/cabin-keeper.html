@@ -2073,7 +2073,7 @@ function buildHeld(key){
     o.traverse(m => { if (m.isMesh && m.material.name === 'Soup'){ m.material = m.material.clone(); m.material.color.copy(tint); } });
     g.add(o);
   } else if (kind === 'mug'){
-    const o = itemClone('Item_mug'); o.scale.setScalar(1.35); o.position.set(-.02, -.02, .08); o.rotation.y = -.9; g.add(o);
+    const o = itemClone('Item_mug'); o.scale.setScalar(1.35); o.position.set(-.06, -.02, .06); o.rotation.y = .18; g.add(o);   // handle to the right, across your forearm
   } else if (kind === 'basket'){
     const o = itemClone('Item_basket'); o.scale.setScalar(.95); o.position.set(-.08, -.25, -.04); g.add(o);   // carried low by its handle, the handle top in your fist
     (arg ? arg.split(',') : []).map(k => ING[k] && ING[k].model).filter(Boolean).forEach((n, i) => {
@@ -2142,13 +2142,13 @@ const ARM_SCALE = 1.7;   // held things are drawn a bit larger than life, so the
 const _armZ = new THREE.Vector3(0, 0, 1), _armQ = new THREE.Quaternion(), _armR = new THREE.Quaternion();
 // put a hand on a handle: the mitten at 'at', its forearm running back along 'dir', the handle ('along') across the palm
 const _aimA = new THREE.Vector3(), _aimX = new THREE.Vector3(), _aimU = new THREE.Vector3(), _aimQ = new THREE.Quaternion(), _aimR = new THREE.Quaternion();
-function aimArm(m, at, dir, along, palmUp, k){
+function aimArm(m, at, dir, along, palmUp, k, back){
   const d = _aimU.copy(dir).normalize().clone();
   _aimQ.setFromUnitVectors(_armZ, d);
   const a = _aimA.copy(along).projectOnPlane(d).normalize(), x = _aimX.set(1, 0, 0).applyQuaternion(_aimQ);
   const ang = Math.atan2(new THREE.Vector3().crossVectors(x, a).dot(d), x.dot(a));
   _aimR.setFromAxisAngle(d, ang); const up = new THREE.Vector3(0, 1, 0).applyQuaternion(_aimQ).applyQuaternion(_aimR);
-  if ((up.y < 0) !== palmUp) _aimR.setFromAxisAngle(d, ang + Math.PI);   // back of the hand up (or, carrying from below, palm up)
+  if (back ? up.dot(back) < 0 : (up.y < 0) !== palmUp) _aimR.setFromAxisAngle(d, ang + Math.PI);   // back of the hand up (or, carrying from below, palm up; or facing 'back')
   m.quaternion.copy(_aimR).multiply(_aimQ);
   const upNow = new THREE.Vector3(0, 1, 0).applyQuaternion(m.quaternion);
   m.position.copy(at).addScaledVector(upNow, (palmUp ? -.01 : .015) * k);   // the handle runs through the mitten's curl (or rests on the palm)
@@ -2158,7 +2158,7 @@ function makeArm(spec, left){
   m.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.castShadow = false; } });   // mirrored for the left
   const d = new THREE.Vector3(...spec.dir).normalize();
   _armQ.setFromUnitVectors(_armZ, d); const k = spec.scale || ARM_SCALE;
-  if (spec.along) aimArm(m, new THREE.Vector3(...spec.at), d, new THREE.Vector3(...spec.along), !!spec.palmUp, k);
+  if (spec.along) aimArm(m, new THREE.Vector3(...spec.at), d, new THREE.Vector3(...spec.along), !!spec.palmUp, k, spec.back && new THREE.Vector3(...spec.back));
   else {
     _armR.setFromAxisAngle(_armZ, spec.roll || 0); m.quaternion.copy(_armQ).multiply(_armR); m.position.set(...spec.at);
   }
@@ -2174,7 +2174,7 @@ const SEATS_FP = {
   basket:  { part:/^HandleCore/, top:true, across:true },                      // the top of the arched handle
   log:     { part:/^LogBark/, side:true },                                     // a fist round the near side of the log
   firewood:{ part:/^Cone00[456]/, side:true },
-  mug:     { part:/^MugHandle/, upright:true },                                // a fist round the handle, which stands upright
+  mug:     { part:/^MugHandle/, upright:true, body:/^MugBody/, scale:.95, armDir:[.62, -.5, .6], backDir:[1, .15, -.55] },   // forearm up from the lower right, fingers through the handle toward the mug, back of the hand to the right and a little away, thumb over the top
 };
 const _sv = new THREE.Vector3();
 function seatSpec(host, S, g){
@@ -2183,7 +2183,10 @@ function seatSpec(host, S, g){
   const B = box(S.part); if (B.isEmpty()) return null;
   const c = B.getCenter(new THREE.Vector3()), sz = B.getSize(new THREE.Vector3());
   let at, along;
-  if (S.upright){ at = c.clone(); along = new THREE.Vector3(0, 1, 0); }
+  let back = null;
+  if (S.upright){ at = c.clone(); along = new THREE.Vector3(0, 1, 0);
+    if (S.backDir) back = new THREE.Vector3(...S.backDir).normalize();
+    if (S.body){ const bc = box(S.body).getCenter(new THREE.Vector3()), out = c.clone().sub(bc).setY(0).normalize(); at.addScaledVector(out, sz.x * .32); } }   // round the handle's outer bar, its top and bottom showing above and below the fingers
   else if (S.toward){ const T = box(S.toward).getCenter(new THREE.Vector3()); along = T.clone().sub(c).normalize(); at = c.clone().addScaledVector(along, -(S.at - .5) * sz.length() * .5); }
   else if (S.top || S.side){
     // shoot a ray at the part (down onto a handle's top, or in from the right onto a log's side) to find the real surface
@@ -2198,7 +2201,8 @@ function seatSpec(host, S, g){
   else { at = new THREE.Vector3(c.x, B.min.y - .006, c.z); along = sz.x >= sz.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1); }
   // the right shoulder, just below and behind the eye, in the host's frame (the held group sits at HAND_REST under the hand)
   const sh = host.worldToLocal(_sv.set(...(S.shoulder || [.2, -.34, .08])).sub(HAND_REST).clone());
-  return { at:at.toArray(), dir:sh.sub(at).toArray(), along:along.toArray(), pose:S.under ? 'flat' : 'grip', palmUp:!!S.under };
+  const dir = S.armDir ? new THREE.Vector3(...S.armDir) : sh.sub(at);
+  return { at:at.toArray(), dir:dir.toArray(), along:along.toArray(), pose:S.under ? 'flat' : 'grip', palmUp:!!S.under, back:back && back.toArray(), scale:S.scale };
 }
 // last step of a seat: push the mitten straight at the part until it's actually touching it (no gap, not sunk in)
 function seatContact(host, arm, S){
@@ -2222,7 +2226,7 @@ function seatContact(host, arm, S){
 function addArms(g, kind){
   const H = HANDS[kind]; if (!H || !g || !MODELS.items) return;
   const host = H.parent ? g.getObjectByName(H.parent) || g : g;
-  if (SEATS_FP[kind]){ g.updateMatrixWorld(true); const S = SEATS_FP[kind], sp = seatSpec(host, S, g); if (sp){ const a = makeArm(sp, false); if (a){ host.add(a); seatContact(host, a, S); } return; } }
+  if (SEATS_FP[kind]){ g.updateMatrixWorld(true); const S = SEATS_FP[kind], sp = seatSpec(host, S, g); if (sp){ const a = makeArm(sp, false); if (a){ host.add(a); if (!S.upright) seatContact(host, a, S); } return; } }
   if (H.r){ const a = makeArm(H.r, false); if (a) host.add(a); }
   if (H.l){ const a = makeArm(H.l, true); if (a) host.add(a); }
 }
