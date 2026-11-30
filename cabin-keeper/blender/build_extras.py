@@ -636,6 +636,29 @@ put(box('BottleNote', (.03, .004, .05), (x, 0, .045), M['Paper'], rot=(0, .2, 0)
 put(cone('BottleCork', .011, .012, .02, (x, 0, .148), M['Cork'], verts=8), r)
 
 # ================================================================ preview renders (for checking, not shipped)
+# ---- seasoning by the pot: a stoneware salt crock with a wooden lid and a little spoon, and a tied bunch of dried herbs,
+#      on a small cutting board. Origin at the middle of the board's underside.
+x = nx(); r = item('Prop_seasoning', x)
+ware, glaze, wood, woodd = mat2('CrockWare', 0xD8CBB4, .6), mat2('CrockGlaze', 0x557A8C, .35), mat2('BoardWood', 0xB9895A, .8), mat2('LidWood', 0x8A5A36, .75)
+salt, twine = mat2('Salt', 0xF7F4EE, .9), mat2('HerbTwine', 0xC8B08A, .9)
+herbs = [mat2('Thyme', 0x6E8B5B, .9), mat2('Sage', 0x8FA88A, .9), mat2('Rosemary', 0x4F6B3A, .9)]
+put(box('SeasonBoard', (.3, .16, .02), (x, 0, .01), wood, bevel=.006), r)
+# the crock: a squat lathe with a blue glaze band
+cx = x - .055
+put(lathe('SaltCrock', [(.0, .02), (.045, .02), (.052, .03), (.055, .07), (.05, .1), (.044, .11), (.04, .112)], [ware, glaze], mat_of=lambda k: 1 if k in (2, 3) else 0, at=(cx, 0, 0), seg=24), r)
+put(lathe('SaltInside', [(.0, .095), (.038, .095)], [salt], at=(cx, 0, 0), seg=20), r)
+put(lathe('CrockLid', [(.0, .124), (.046, .118), (.047, .112)], [woodd], at=(cx + .012, .01, .0), seg=20, bottom=.112), r)
+put(tube('LidKnob', [(cx + .012, .01, .124), (cx + .012, .01, .136)], .008, woodd, seg=8), r)
+put(tube('SaltSpoon', [(cx + .02, -.02, .1), (cx + .05, -.04, .16)], .004, woodd, seg=6), r)
+put(ico('SpoonBowl', .012, (cx + .018, -.018, .098), woodd, sub=1, scale=(1, 1.3, .5)), r)
+# the herbs: three short bundles of stems tied together, lying on the board
+hx = x + .06
+for k in range(9):
+    a = (k - 4) * .06; c = herbs[k % 3]
+    put(tube('HerbStem%d' % k, [(hx - .07, (k - 4) * .004, .03), (hx + .02, (k - 4) * .007, .03 + (k % 3) * .004), (hx + .08, (k - 4) * .012 + a * .2, .028 + (k % 2) * .006)], .005, c, seg=5), r)
+    put(ico('HerbLeaf%d' % k, .013, (hx + .07, (k - 4) * .011, .035 + (k % 2) * .006), c, sub=1, scale=(1.4, .8, .6)), r)
+put(lathe('HerbTie', [(.018, -.006), (.02, 0), (.018, .006)], [twine], at=(hx - .03, 0, .03), seg=12), r)
+
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'

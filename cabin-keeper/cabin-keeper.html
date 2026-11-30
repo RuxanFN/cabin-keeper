@@ -1945,11 +1945,11 @@ const fullWhy = () => carrySlots() === 1 ? 'A rucksack from the store holds more
 // ladle a bowl: into your hands, or into the pack behind the one you're holding
 function takeBowl(b){
   if (N.bowl){ (N.spareBowls = N.spareBowls || []).push(b); toast('Into the pack. ' + (1 + N.spareBowls.length) + ' bowls to hand out.'); return; }
-  N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlCold = b.cold;
+  N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlSp = b.sp || 0; N.bowlCold = b.cold;
 }
 let lastInv = [];
 function syncSel(){
-  if (N && !N.bowl && N.spareBowls && N.spareBowls.length){ const b = N.spareBowls.shift(); N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlCold = b.cold; }   // the next bowl out of the pack
+  if (N && !N.bowl && N.spareBowls && N.spareBowls.length){ const b = N.spareBowls.shift(); N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlSp = b.sp || 0; N.bowlCold = b.cold; }   // the next bowl out of the pack
   const a = invItems();
   const added = a.filter(k => !lastInv.includes(k));
   if (added.length){ N.sel = added[added.length - 1]; N.handsFree = false; }        // something new in your hands: hold it
@@ -2786,6 +2786,73 @@ function takeCookies(){
   toast('Warm ' + nm + '! Share them with guests, or press F to eat one.');
 }
 
+/* ---- Seasoning: a pinch of salt, then of herbs, at the right moment. The flavour needle drifts from bland to too
+   salty; a pinch in the gold is perfect, in the green it's fine, past it the pot turns salty. It stacks with stirring. ---- */
+const SEASON_AT = [.6, .132, -2.09];   // on the hearth stone, right of the pot (the cat bed takes the left)
+function startSeason(){
+  if (N.pot !== 'cooking'){ SFX.wood(); toast(N.pot === 'ready' ? 'Too late to season this pot. Next time, while it simmers.' : 'Season the pot while it simmers.'); return; }
+  if ((N.seasonN || 0) >= 2){ SFX.wood(); toast('Salt and herbs are in. Any more would be too much.'); return; }
+  const c = .5 + R() * .18;
+  MG.season = { t:0, kind:(N.seasonN || 0) === 0 ? 'salt' : 'herbs', c, sd:R() * 6, fall:null };
+}
+const seasonPos = S => clamp(.5 + .36 * Math.sin(S.t * 1.35 + S.sd) + .1 * Math.sin(S.t * 3.7 + S.sd * 2), .02, .98);
+function seasonPinch(){
+  const S = MG.season; if (!S || S.fall) return;
+  const v = seasonPos(S), d = v - S.c, grade = Math.abs(d) <= .045 ? 'perfect' : Math.abs(d) <= .13 ? 'good' : d > 0 ? 'salty' : 'bland';
+  S.fall = { t:0, v, grade }; SFX.tick(); noiseHit({ t:.15, dur:.12, type:'bandpass', freq:3200, q:1, vol:.04, buf:'white' });   // a pinch hitting the broth
+}
+function finishSeason(){
+  const S = MG.season; MG.season = null; if (!S || !S.fall) return;
+  const g = S.fall.grade, what = S.kind === 'salt' ? 'salt' : 'herbs';
+  N.seasonN = (N.seasonN || 0) + 1;
+  const pts = g === 'perfect' ? 1 : g === 'good' ? .5 : g === 'salty' ? -1 : 0;
+  N.seasonPts = clamp((N.seasonPts || 0) + pts, -1, 2);
+  padBurst(8 + S.fall.v * 96, 44, g === 'perfect' ? 'perfect' : g === 'good' ? 'good' : 'miss'); MG.padHold = .6;
+  if (g === 'perfect'){ comboNote(3 + N.seasonN, true); popStyled(what === 'salt' ? 'JUST ENOUGH SALT' : 'PERFECT HERBS', N.seasonN < 2 ? 'Now a pinch of herbs' : 'This pot is going to sing', 'gold'); }
+  else if (g === 'good') popStyled(what === 'salt' ? 'A PINCH OF SALT' : 'A PINCH OF HERBS', 'Nice. Gold is even better', '');
+  else if (g === 'salty') popStyled('TOO SALTY', 'Easy on the pinch next time', 'miss');
+  else popStyled('A LITTLE BLAND', 'A touch more next time', 'miss');
+  for (let i = 0; i < 6; i++) emit(steam, POT_AT[0] + (R() - .5) * .2, .8, POT_AT[2] + (R() - .5) * .2, (R() - .5) * .2, .5 + R() * .3, (R() - .5) * .2, 1.1);
+}
+function updateSeason(dt){
+  const S = MG.season; S.t += dt;
+  if (S.fall){ S.fall.t += dt; if (S.fall.t > .55) finishSeason(); return; }
+  if (N.pot !== 'cooking' || Math.hypot(player.pos.x - SEASON_AT[0], player.pos.z - SEASON_AT[2]) > 2.6) MG.season = null;
+}
+function drawSeasonPad(dt){
+  const S = MG.season, x = padOpen('season', S && !S.fall ? 'A pinch of ' + (S.kind === 'salt' ? 'salt' : 'herbs') + ' when the needle is in the gold · click or <kbd>E</kbd>' : 'Seasoning');
+  // the pot from above, then the flavour scale: bland on the left, too salty on the right
+  pEll(x, 56, 30, 34, 20, '#141210'); pEll(x, 56, 28, 34, 20, '#4A4644'); pEll(x, 56, 28, 30, 17, hexCol(RECIPES[N.potDish || 'soup'].color));
+  for (let i = 0; i < 5; i++){ const a = N.time * .6 + i * 1.3; pRect(x, 56 + Math.cos(a) * 16, 28 + Math.sin(a) * 8, 2, 1, 'rgba(255,244,220,.35)'); }
+  const bx = 8, bw = 96, by = 60, c = S ? S.c : .6;
+  for (let i = 0; i < bw; i++){ const v = i / bw, col = v < .3 ? '#9AA3AA' : v > .85 ? '#C0523F' : '#7D9466'; pRect(x, bx + i, by, 1, 6, col); }
+  pRect(x, bx + (c - .13) * bw, by, .26 * bw, 6, 'rgba(150,200,130,.85)'); pRect(x, bx + (c - .045) * bw, by - 1, .09 * bw, 8, '#FFD86B');
+  pRect(x, bx - 1, by - 1, 1, 8, '#2B1D1A'); pRect(x, bx + bw, by - 1, 1, 8, '#2B1D1A');
+  if (S){ const v = S.fall ? S.fall.v : seasonPos(S), nx0 = bx + v * bw;
+    pRect(x, nx0 - 1, by - 4, 3, 14, '#2B1D1A'); pRect(x, nx0, by - 3, 1, 12, '#FFF9EE');
+    // the pinch: salt crystals or green flecks, falling into the pot
+    const fx = 56 + (v - .5) * 40, fy = S.fall ? 6 + S.fall.t * 46 : 6 + Math.sin(N.time * 4) * 1;
+    for (let i = 0; i < 6; i++) pRect(x, fx - 3 + (i * 5) % 7, fy + (i * 3) % 5, 1, 1, S.kind === 'salt' ? '#FFFFFF' : i % 2 ? '#6E8B5B' : '#8FA88A'); }
+  for (let i = 0; i < 2; i++){ const done = i < (N.seasonN || 0); pEll(x, 100 + i * 0, 8 + i * 9, 3, 2, done ? (i ? '#6E8B5B' : '#FFFFFF') : 'rgba(255,240,216,.25)'); }
+  padFx(x, dt);
+}
+// A dish's tier: stirring stars plus seasoning. Plain, good or perfect, and guests can tell.
+function dishTier(q, sp){ const score = (q || 0) + Math.max(0, sp || 0) * 1.5 - ((sp || 0) < 0 ? 1 : 0); return score >= 4 ? 'perfect' : score >= 2 ? 'good' : 'plain'; }
+const TIER_WORD = { plain:'Plain', good:'Good', perfect:'Perfect' };
+const TIER_LINES = {
+  plain:['Warm, at least. Thank you.', 'It is... soup. Thank you.', 'Hot food is hot food. I will not complain.'],
+  perfect:['Oh. Oh, this is the best thing I have eaten all winter.', 'Whatever you did to this, never stop doing it.', 'I am going to tell everyone in the valley about this bowl.'],
+};
+let seasonProp = null;
+function placeSeasoning(){
+  if (seasonProp || !MODELS.extras) return;
+  const m = extraClone('Prop_seasoning'); if (!m) return;
+  seasonProp = new THREE.Group(); seasonProp.position.set(...SEASON_AT); seasonProp.rotation.y = -.25; seasonProp.add(m); scene.add(seasonProp);
+  m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } });
+  mesh(new THREE.BoxGeometry(.34, .2, .22), MAT.invisible, 0, .08, 0, seasonProp, { cast:false });
+  tag(seasonProp, 'season');
+}
+
 /* ---- Pouring: tip the kettle ---- */
 function drawPourPad(dt){
   const P = MG.pour, pouring = P.byKey ? keys.KeyE : !P.stop;
@@ -2899,6 +2966,8 @@ function updateMinigames(dt, t){
   }
   if (MG.drop){ updateDrop(dt); drawDropPad(dt); return; }
   if (MG.dough){ updateDough(dt); if (MG.dough) { drawDoughPad(dt); return; } }
+  if (MG.season){ updateSeason(dt); if (MG.season || MG.padHold > 0){ drawSeasonPad(dt); return; } }
+  if (MG.padHold > 0 && PAD.kind === 'season'){ drawSeasonPad(dt); return; }
   if (MG.padHold > 0 && PAD.kind === 'dough'){ drawDoughPad(dt); return; }
   if (hoverId === 'oven' && (N.oven === 'ready' || (N.oven === 'baking' && N.ovenT > .7 && N.fire >= 25))){ drawOvenPad(dt); return; }
   if (MG.padHold > 0 && PAD.kind === 'drop' && MG.dropLast){ drawDropPad(dt); return; }
@@ -2959,7 +3028,7 @@ function updateJuice(dt, t){
     if (N && N.pot === 'cooking' && hoverId === 'pot' && N.fire >= 25){ const ph = stirPhase(); g = 1 + 3.2 * Math.max(0, 1 - Math.abs(ph - MG.stirC) / .18) ** 2;
       if (MG.lastBeat != null && ph < MG.lastBeat) soupSplash(2, false); MG.lastBeat = ph; } else MG.lastBeat = null;
     sp.material.emissiveIntensity = g; }
-  updateScoop(dt);
+  updateScoop(dt); if (!seasonProp) placeSeasoning();
   if (typeof drift !== 'undefined' && drift.userData.ty != null){ drift.scale.y += (drift.userData.ty - drift.scale.y) * Math.min(1, dt * 10); }
   if (shovelProp) shovelProp.visible = !(G && G.hasShovel);
   if (coatModel) coatModel.visible = !(N && N.coat);
@@ -6077,7 +6146,7 @@ function talkToGuest(i){
   if (act.kind === 'bowl'){
     g.dish = N.bowlDish; g.liked = d.likes === N.bowlDish; N.bowl = false; g.state = 'fed'; g.fedAt = N.time; G.served++;
     const ings = N.bowlIngs && N.bowlIngs.length ? N.bowlIngs : [...RECIPE_PARTS[g.dish].core, RECIPE_PARTS[g.dish].extra];
-    g.allergic = !!(g.avoid && ings.some(i => ING[i].avoid === g.avoid.key)); g.fullRecipe = ings.includes(RECIPE_PARTS[g.dish].extra); if (g.allergic) g.liked = false; g.wellMade = N.bowlQ >= 2; g.chef = N.bowlQ >= 3; g.lukewarm = !!N.bowlCold;
+    g.allergic = !!(g.avoid && ings.some(i => ING[i].avoid === g.avoid.key)); g.fullRecipe = ings.includes(RECIPE_PARTS[g.dish].extra); if (g.allergic) g.liked = false; g.tier = dishTier(N.bowlQ, N.bowlSp); g.wellMade = g.tier !== 'plain'; g.chef = g.tier === 'perfect'; g.lukewarm = !!N.bowlCold;
     needDone(g, 'food', true);
     if (d.odd && ODD_FX[d.odd]) setTimeout(() => { if (N && g.state !== 'none') ODD_FX[d.odd](g); }, 2600);
     N.chores.guest = guests.every(x => x.state === 'fed' || x.state === 'asleep');
@@ -6106,7 +6175,7 @@ function talkToGuest(i){
         G.gifts[d.gift.id] = true; applyGifts(); SFX.gift(); toast(d.gift.name + ': ' + d.gift.effect);
         g.eatT = g.eatTotal = 18 + R() * 8; if (d.key === 'pip') G.catName = 'Marmalade'; saveGame();
       });
-    } else sayTo(d, g.allergic ? ['Oh. Oh no. There are ' + g.avoid.word + ' in this.', "I'll eat around them. It's fine. Really. It's fine."] : [traitOf(g) && traitOf(g).fed && g.liked ? traitOf(g).fed : pickLine(g.liked ? THANKS.liked : THANKS.ok)], () => { g.eatT = g.eatTotal = (g.allergic ? 10 : 18) + R() * 8; }); }, 700);
+    } else sayTo(d, g.allergic ? ['Oh. Oh no. There are ' + g.avoid.word + ' in this.', "I'll eat around them. It's fine. Really. It's fine."] : [g.tier === 'perfect' ? pickLine(TIER_LINES.perfect) : g.tier === 'plain' && !g.liked ? pickLine(TIER_LINES.plain) : traitOf(g) && traitOf(g).fed && g.liked ? traitOf(g).fed : pickLine(g.liked ? THANKS.liked : THANKS.ok)], () => { g.eatT = g.eatTotal = (g.allergic ? 10 : 18) + R() * 8; }); }, 700);
     refreshHands();   // the next bowl comes out of the pack
     return;
   }
@@ -6145,7 +6214,7 @@ function rateGuest(g){
     g.good = good; g.bad = bad; }
   // Economy (rebalanced): earnings are modest so upgrades are real choices across a 21-night winter
   g.tip = Math.round((2 + g.stars * 2.6) * (U('spices') ? 1.2 : 1) + (g.liked ? 3 : 0) + (g.cocoa ? 2 : 0) + (g.cookie ? Math.max(0, 2 + (g.cookieTip || 0)) : 0) + met * 2);
-  if (g.wellMade) g.tip += g.chef ? 3 : 1;
+  if (g.wellMade) g.tip += g.chef ? 5 : 2;   // a good bowl, or a perfect one
   if (g.snowBonus) g.tip += 1;
   if (g.data.critic) g.tip = Math.round(g.tip * 1.8);
   if (g.data.ranger || g.data.impatient) g.tip = Math.round(g.tip * 1.3);
@@ -6244,7 +6313,7 @@ function renderLedger(earned){
     const nd = g.needs || {}, metW = { cold:'warmed up', company:'kept company', cat:'met the cat', music:'got music', sweet:'cookies', cocoa:'cocoa' };
     const notes = (g.allergic ? ['served ' + g.avoid.word + '!'] : []).concat(Object.keys(nd).filter(k => k !== 'food' && nd[k].failed).map(k => 'no ' + NEEDS[k].what.replace(/^(a |some |to )/, ''))).concat(Object.keys(nd).filter(k => k !== 'food' && nd[k].done).map(k => metW[k]));
     if (g.cocoa && !nd.cocoa) notes.push('cocoa'); if (g.cookie && !nd.sweet) notes.push('cookies');
-    if (prefMet(g) && U(PREF[g.data.pref].nook)) notes.push('loved their nook'); if (g.chef) notes.push("chef's touch"); else if (g.wellMade) notes.push('well stirred'); if (g.cocoaPerfect) notes.push('perfect cocoa'); if (g.lukewarm) notes.push('lukewarm soup');
+    if (prefMet(g) && U(PREF[g.data.pref].nook)) notes.push('loved their nook'); if (g.chef) notes.push('a perfect bowl'); else if (g.wellMade) notes.push('a good bowl'); else if (g.dish) notes.push('a plain bowl'); if (g.cocoaPerfect) notes.push('perfect cocoa'); if (g.lukewarm) notes.push('lukewarm soup');
     const fav = g.favour && !U(g.favour) && !g.favourTaken ? UPGRADES.find(u => u.id === g.favour) : null;
     const favHtml = fav ? `<button class="favour" type="button" data-favour="${guests.indexOf(g)}">Or: ${g.data.ranger ? 'shovel your path' : 'help with the ' + fav.name.toLowerCase()} instead of paying</button>` : (g.favourTaken ? '<small>· paid with a favour</small>' : '');
     return `<li><span class="who">${g.data.name}<small>${what}${notes.length ? ' · ' + notes.slice(0, 2).join(' · ') : ''}</small>${favHtml}</span><span class="stars">${starStr(g.stars)}</span><b>+${g.tip}</b></li>`;
@@ -6788,6 +6857,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !e.repeat){
     if (FISH.on){ fishPress(); return; }
     if (MG.dough){ doughClick(); return; }
+    if (MG.season){ seasonPinch(); return; }
     if (MG.drop){ dropMarshmallows(); return; }
     if (!CAT.carried && lookTarget() === 'cat' && !guests.some(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cat'))){ MG.catHold = { t:0 }; return; }
     interactNow();
@@ -6835,6 +6905,7 @@ canvas.addEventListener('mouseup', e => {
   if (shovelPress){ shovelPress = false; return; }   // the press already dug; letting go just stops
   const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
   if (MG.dough){ doughClick(); return; }
+  if (MG.season){ seasonPinch(); return; }
   if (MG.pour){ if (!MG.pour.byKey) MG.pour.stop = true; return; }
   if (MG.drop){ dropMarshmallows(); return; }
   if (MG.axe && !MG.axe.byKey){ axeChop(); return; }
@@ -7054,6 +7125,8 @@ function promptFor(id){
     const next = basketDish([...b, k]);
     return ['Add ' + I.word, who.length ? '⚠ ' + who.join(' & ') + " can't eat this" : next ? 'makes ' + RECIPES[next].name.toLowerCase() + (b.length + 1 < 3 && RECIPE_PARTS[next].extra && ![...b, k].includes(RECIPE_PARTS[next].extra) ? ' · ' + RECIPE_PARTS[next].extra + ' optional' : '') : b.length ? 'with ' + ingsWord(b) : G.stock + ' baskets left'];
   }
+  if (id === 'season'){ if (MG.season) return null; const n = N.seasonN || 0;
+    return N.pot !== 'cooking' ? ['Salt and herbs', 'season a pot while it simmers', true] : n >= 2 ? ['Seasoned', 'salt and herbs are in', true] : ['Add a pinch of ' + (n ? 'herbs' : 'salt'), 'right as the flavour peaks']; }
   if (id && id.startsWith('pile')){ const P = PILES[+id.slice(4)]; if (!P || P.lvl <= 0) return null;
     const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Dig into the snow pile', n + (n === 1 ? ' more scoop' : ' scoops') + ' · something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
   if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || c.lvl < .05) return null;
@@ -7162,6 +7235,7 @@ function interactNow(){
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
   if (!id){ if (holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
+  if (id === 'season'){ startSeason(); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
@@ -7216,9 +7290,9 @@ function interactNow(){
       break; }
     case 'pot':
       if (N.pot === 'ready' && (N.readyT || 0) >= 110 && N.veg){ N.pot = 'empty'; N.bowls = 0; N.potCount = 0; N.readyT = 0; SFX.plop(); }
-      if (N.pot === 'ready'){ takeBowl({ dish:N.potDish, ings:(N.potIngs || []).slice(), q:N.potQ || 0, cold:(N.readyT || 0) >= 110 }); N.bowls--; SFX.ladle(); if (N.bowls <= 0){ N.pot = 'empty'; N.potCount = 0; N.cook = 0; } break; }
+      if (N.pot === 'ready'){ takeBowl({ dish:N.potDish, ings:(N.potIngs || []).slice(), q:N.potQ || 0, sp:N.seasonPts || 0, cold:(N.readyT || 0) >= 110 }); N.bowls--; SFX.ladle(); if (N.bowls <= 0){ N.pot = 'empty'; N.potCount = 0; N.cook = 0; } break; }
       if (N.pot === 'cooking'){ stirGrab(!!keys.KeyE); break; }
-      if (N.veg){ N.goodStirs = 0; N.potQ = 0; N.stirPts = 0; N.stirCombo = 0; N.stirT0 = N.time; N.boilAt = R() < .3 ? .3 + R() * .3 : 0; N.boilDone = false; N.boilT = 0; N.potDish = N.veg; N.potIngs = N.basket.slice(); N.veg = null; N.basket = []; N.potCount = 3; SFX.plop(); setTimeout(SFX.plop, 120); setTimeout(SFX.plop, 260); N.pot = 'cooking'; N.cook = 0; toast('The ' + RECIPES[N.potDish].name.toLowerCase() + ' is on. Keep the fire going.'); }
+      if (N.veg){ N.seasonN = 0; N.seasonPts = 0; N.goodStirs = 0; N.potQ = 0; N.stirPts = 0; N.stirCombo = 0; N.stirT0 = N.time; N.boilAt = R() < .3 ? .3 + R() * .3 : 0; N.boilDone = false; N.boilT = 0; N.potDish = N.veg; N.potIngs = N.basket.slice(); N.veg = null; N.basket = []; N.potCount = 3; SFX.plop(); setTimeout(SFX.plop, 120); setTimeout(SFX.plop, 260); N.pot = 'cooking'; N.cook = 0; toast('The ' + RECIPES[N.potDish].name.toLowerCase() + ' is on. Keep the fire going.'); }
       break;
     case 'door':
       if (N.drift > 0){
@@ -8343,7 +8417,7 @@ ICONS.dough = '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="8" 
 ICONS.axe = '<svg viewBox="0 0 24 24"><path d="M6 21 15 7" stroke="#33241F" stroke-width="4" stroke-linecap="round"/><path d="M6 21 15 7" stroke="#B7794A" stroke-width="2" stroke-linecap="round"/><path d="M12.5 4.5c2.5-1.5 6-1 8 1.5l-3.5 5c-1.5-1.8-3.5-2.6-6.2-2.2Z" fill="#C9D1D8" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const INV = {
   axe:() => ['axe', '', 'Axe'], rod:() => ['rod', '', 'Fishing rod'], shovel:() => ['shovel', '', 'Shovel'], wood:() => ['wood', N.wood + 'x', 'Firewood'], log:() => ['log', '1x', 'Log to split'],
-  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', (1 + (N.spareBowls || []).length) + 'x', (N.bowlDish ? RECIPES[N.bowlDish].short : 'Soup') + ' · F'],
+  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', (1 + (N.spareBowls || []).length) + 'x', TIER_WORD[dishTier(N.bowlQ, N.bowlSp)] + ' ' + (N.bowlDish ? RECIPES[N.bowlDish].short.toLowerCase() : 'soup') + ' · F'],
   cup:() => ['cocoa', '1x', 'Cocoa · F'], lantern:() => ['lantern', '1x', 'Lantern'], blanket:() => ['blanket', '1x', 'Quilt & scarf'], dough:() => ['dough', '1x', 'Cookie dough'], cookies:() => ['cookie', N.cookies + 'x', 'Cookies · F'],
 };
 function refreshHands(){
