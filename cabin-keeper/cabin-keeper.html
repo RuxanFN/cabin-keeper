@@ -6174,9 +6174,10 @@ function rateGuest(g){
     if (g.cocoa) good.push('hot cocoa'); if (g.cookie) good.push(g.cookieKind ? 'warm ' + COOKIE[g.cookieKind].pl : 'warm cookies'); if (g.mediated) good.push('you settled a squabble'); if (g.groupNote) good.push(g.groupNote);
     g.good = good; g.bad = bad; }
   // Economy (rebalanced): earnings are modest so upgrades are real choices across a 21-night winter
-  g.tip = Math.round((2 + g.stars * 2.6) * (U('spices') ? 1.2 : 1) + (g.liked ? 3 : 0) + (g.cocoa ? 2 : 0) + (g.cookie ? Math.max(0, 2 + (g.cookieTip || 0)) : 0) + met * 2 + (g.groupTip || 0));
+  g.tip = Math.round((2 + g.stars * 2.6) * (U('spices') ? 1.2 : 1) + (g.liked ? 3 : 0) + (g.cocoa ? 2 : 0) + (g.cookie ? Math.max(0, 2 + (g.cookieTip || 0)) : 0) + met * 2);
   if (g.wellMade) g.tip += g.chef ? 3 : 1;
   if (g.snowBonus) g.tip += 1;
+  g.tip += g.groupTip || 0;   // a couple's evening, a happy kid
   if (g.data.critic) g.tip = Math.round(g.tip * 1.8);
   if (g.data.ranger || g.data.impatient) g.tip = Math.round(g.tip * 1.3);
   if (g.data.kid){ g.tip = Math.round(g.tip * .4); if (g.stars >= 4) G.critics = (G.critics || 0) + .5; }   // kids tell everyone: good for your reputation
