@@ -301,6 +301,11 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 .hud .prompt .act{display:flex; flex-direction:column; gap:2px; text-align:left; line-height:1.15}
 .hud .prompt .act b{font:400 12px/1.1 var(--f-pixel); letter-spacing:.06em; text-transform:uppercase; color:#FFF6E8; text-shadow:var(--glow)}
 .hud .prompt .act small{font-size:12px; font-weight:700; color:#F3D9B8; text-shadow:var(--glow); opacity:.85}
+.hud .prompt .sprog{display:flex; align-items:center; gap:6px; margin-top:3px}
+.hud .prompt .sprog .track{width:62px; height:4px; border-radius:3px; background:rgba(30,20,16,.55); box-shadow:0 0 0 1px rgba(255,236,210,.18), 0 1px 4px rgba(20,10,6,.5); overflow:hidden}
+.hud .prompt .sprog i{display:block; height:100%; width:0; border-radius:3px; background:linear-gradient(90deg, #F3D9B8, #FFF6E8); box-shadow:0 0 6px rgba(255,230,190,.6); transition:width .45s cubic-bezier(.2,.8,.3,1)}
+.hud .prompt .sprog.full i{background:linear-gradient(90deg, #FFD27A, #FFE9A8)}
+.hud .prompt .sprog em{font:400 9px/1 var(--f-pixel); font-style:normal; letter-spacing:.06em; color:#F3D9B8; opacity:.8; text-shadow:var(--glow)}
 .hud .prompt .mouseico{width:18px; height:25px; display:block; filter:drop-shadow(0 1px 0 rgba(46,30,26,.9)) drop-shadow(0 2px 6px rgba(20,10,6,.6)); animation:kbdBob 1.8s ease-in-out infinite}
 .hud .prompt .mouseico .lb{animation:lbClick 1.8s ease-in-out infinite}
 @keyframes lbClick{0%,55%,100%{fill:#FFB45E} 70%{fill:#FF8A3D}}
@@ -7059,7 +7064,7 @@ function promptFor(id){
     const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Hold', 'something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
   if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || c.lvl < .05) return null;
     const deep = c.lvl > .66 ? 'Deep snow' : c.lvl > .33 ? 'Snow' : 'A dusting of snow';
-    return G.hasShovel ? ['Hold', ''] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
+    return G.hasShovel ? ['Hold', '', false, 1 - snowedIn()] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
@@ -8920,7 +8925,7 @@ function checklist(){
   if (N.fire < 20) urgent.push(['The fire is nearly out (' + woodHint + ')', 'urgent']);
   else if (N.fire < 40) urgent.push(['Feed the fire soon', '']);
   if (N.pot === 'cooking' && N.fire < 25) urgent.push(['The pot has gone off the boil', 'urgent']);
-  { const sv = snowedIn(); if (sv > .55) urgent.push(['Shovel the path (' + Math.round(sv * 100) + '% snowed in)', sv > .75 ? 'urgent' : '']); }
+  { const sv = snowedIn(); if (sv > .55) urgent.push(['Shovel the path (' + Math.round((1 - sv) * 100) + '% clear)', sv > .75 ? 'urgent' : '']); }
   L.push(...urgent.slice(0, 2));
   // one line per guest: their name and what they're hoping for, as icons (look at them for the details)
   const here = guests.filter(g => g.state === 'sitting' || g.state === 'fed' || g.state === 'arriving' || g.state === 'asleep');
@@ -9187,8 +9192,11 @@ function frame(){
     // something you can use: just a little mouse with the left button lit; things you can't use yet still say why
     if (p && p[0]){ el.hidden = false; el.classList.toggle('dim', !!p[2]); el.classList.toggle('mouse', !p[2]);
       const html = p[2] ? '<span>' + p[0] + '</span>' + (p[1] ? `<span class="sub2">· ${p[1]}</span>` : '')
-        : MOUSE_ICON + '<div class="act"><b>' + p[0] + '</b>' + (p[1] ? '<small>' + p[1] + '</small>' : '') + '</div>';
-      if (el.dataset.k !== html){ el.dataset.k = html; el.innerHTML = html; } }   // only rewrite when it changes, so the little animations keep running
+        : MOUSE_ICON + '<div class="act"><b>' + p[0] + '</b>' + (p[1] ? '<small>' + p[1] + '</small>' : '')
+          + (p[3] != null ? '<div class="sprog"><span class="track"><i></i></span><em></em></div>' : '') + '</div>';   // shovelling: how clear the porch and path are
+      if (el.dataset.k !== html){ el.dataset.k = html; el.innerHTML = html; }   // only rewrite when it changes, so the little animations keep running
+      if (p[3] != null){ const v = Math.round(clamp(p[3], 0, 1) * 100), bar = el.querySelector('.sprog i');   // the bar slides as you dig, without a rewrite
+        bar.style.width = v + '%'; bar.parentNode.parentNode.classList.toggle('full', v >= 95); el.querySelector('.sprog em').textContent = v + '% clear'; } }
     else el.hidden = true;
     $('#cross').classList.toggle('hot', !!p && !p[2]);
     if ((id || '') !== el.dataset.hid){ el.dataset.hid = id || ''; if (p && p[0]){ el.classList.remove('pin'); void el.offsetWidth; el.classList.add('pin'); } }   // the prompt drifts up into place
