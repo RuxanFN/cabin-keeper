@@ -1892,11 +1892,19 @@ function updateGate(dt){
   for (const y of [.25, .7]) mesh(new THREE.BoxGeometry(1.46, .08, .05), woodD, 2.46 - 1.71, y, .03, gateLeaf);
   mesh(new THREE.BoxGeometry(1.8, .1, .1), wood, 2.46, 1.2, FZ1, fence); mesh(new THREE.BoxGeometry(1.84, .05, .14), snowCap, 2.46, 1.27, FZ1, fence, { cast:false });
 }
-const mailbox = new THREE.Group(); mailbox.position.set(-5.2, 0, 9.4); scene.add(mailbox);
-mesh(new THREE.BoxGeometry(.1, 1.1, .1), MAT.beam, 0, .55, 0, mailbox);
-mesh(new THREE.BoxGeometry(.3, .26, .48), std(0x9C3B2E), 0, 1.2, 0, mailbox);
-mesh(new THREE.BoxGeometry(.32, .09, .5), MAT.snowPlain, 0, 1.37, 0, mailbox);
-mesh(new THREE.BoxGeometry(.02, .14, .06), std(0xF2B45C), .16, 1.3, .12, mailbox);
+const mailbox = new THREE.Group(); mailbox.position.set(1.05, 0, 10.85); scene.add(mailbox);   // by the gate (it used to stand inside a pine's branches)
+const mailModel = propClone('Prop_mailbox');   // the rural box from props.glb; its flag goes up when there's mail
+if (mailModel){ mailbox.add(mailModel); mesh(new THREE.BoxGeometry(.34, .36, .56), MAT.invisible, 0, 1.28, 0, mailbox, { cast:false }); tag(mailbox, 'mailbox'); }
+else { mesh(new THREE.BoxGeometry(.1, 1.1, .1), MAT.beam, 0, .55, 0, mailbox);
+  mesh(new THREE.BoxGeometry(.3, .26, .48), std(0x9C3B2E), 0, 1.2, 0, mailbox);
+  mesh(new THREE.BoxGeometry(.32, .09, .5), MAT.snowPlain, 0, 1.37, 0, mailbox);
+  mesh(new THREE.BoxGeometry(.02, .14, .06), std(0xF2B45C), .16, 1.3, .12, mailbox); }
+function updateMailbox(dt){
+  if (!mailModel) return;
+  const has = !!(G && G.mail && G.mail.length), flag = mailModel.getObjectByName('Flag'), env = mailModel.getObjectByName('Envelope');
+  if (flag) flag.rotation.x += ((has ? -Math.PI / 2 : 0) - flag.rotation.x) * Math.min(1, dt * 4);
+  if (env) env.visible = has;
+}
 {
   const sm = new THREE.Group(); sm.position.set(4.6, 0, 8.2); sm.rotation.y = -2.6; scene.add(sm);
   mesh(new THREE.IcosahedronGeometry(.42, 1), MAT.snowPlain, 0, .36, 0, sm);
@@ -2964,7 +2972,7 @@ function updateJuice(dt, t){
     if (N && N.pot === 'cooking' && hoverId === 'pot' && N.fire >= 25){ const ph = stirPhase(); g = 1 + 3.2 * Math.max(0, 1 - Math.abs(ph - MG.stirC) / .18) ** 2;
       if (MG.lastBeat != null && ph < MG.lastBeat) soupSplash(2, false); MG.lastBeat = ph; } else MG.lastBeat = null;
     sp.material.emissiveIntensity = g; }
-  updateScoop(dt);
+  updateScoop(dt); updateMailbox(dt);
   if (typeof drift !== 'undefined' && drift.userData.ty != null){ drift.scale.y += (drift.userData.ty - drift.scale.y) * Math.min(1, dt * 10); }
   if (shovelProp) shovelProp.visible = !(G && G.hasShovel);
   if (coatModel) coatModel.visible = !(N && N.coat);
@@ -4812,7 +4820,7 @@ propCollider('stove', 2.3, 2.9, -2.8, -2.3);
 // yard things you shouldn't walk through
 collider(4.15, 5.05, 7.75, 8.65);   // snowman
 collider(-4.65, 4.65, -4.15, -3.1); collider(-4.65, -4.1, -4.15, 3.2); collider(4.1, 4.65, -4.15, 3.2);   // the cabin's outer walls and log ends
-collider(-5.36, -5.04, 9.2, 9.6);   // mailbox
+collider(.89, 1.21, 10.65, 11.05);   // mailbox
 
 prop('cot', g => {
   g.position.set(-3.55, 0, -.15);
@@ -6200,7 +6208,7 @@ function showMorning(){
   // a letter from someone who stayed here before, now and then, with a small thing tucked inside
   N.letter = null;
   { const pool = Object.entries(G.journal || {}).filter(([k, j]) => j.last < G.night && j.best >= 3.5);
-    if (G.night >= 3 && pool.length && R() < .38){
+    if (G.night >= 3 && pool.length && R() < .7 && (G.mail || []).length < 3){
       const [key, j] = pool[(R() * pool.length) | 0], base = key.replace(/-sol$/, ''), dish = RECIPES[j.likes] ? RECIPES[j.likes].name.toLowerCase() : 'soup';
       const STORY_LETTERS = { hollis:'Ice is thick on the lake this year. I keep a perch in the snow for you, in case you come down. — H.', wren:"Two lights on the ridge every night now. I don't need them, but I look anyway. — Wren",
         opal:'Another pair of mittens is on its way. Do not argue. — Opal', teodor:'I played the cabin song at a wedding. The bride cried. So did the goat. — T.', barty:'Your bell rang true all the way down the pass. I could hear it in my sleep. — B. Cobb',
@@ -6209,9 +6217,9 @@ function showMorning(){
         'I told everyone where I work about your cabin. Expect company. I put a little something in the envelope.', 'I found this postcard of the mountain and thought of your fire. Pin it somewhere warm.',
         'I dreamed about your cat last night. That is all. That is the whole letter.']) + ' — ' + j.name;
       const gifts = [['coins', 'A few coins were tucked inside (+4).', () => { G.coins += 4; G.earned += 4; }], ['stock', 'A parcel came with it: enough for two more baskets in the pantry.', () => { G.stock = (G.stock ?? 0) + 2; }], ['card', 'Just the postcard. You pin it up.', () => {}]];
-      const gift = gifts[(R() * gifts.length) | 0]; gift[2]();
-      G.postcards = G.postcards || []; G.postcards.push({ from:j.name, night:G.night, tint:(R() * 6) | 0 });
-      N.letter = { from:j.name, text, gift:gift[1] }; applyLived();
+      const gi = (R() * gifts.length) | 0;
+      (G.mail = G.mail || []).push({ from:j.name, text, gift:['coins', 'stock', 'card'][gi] });   // it waits in the mailbox until you go out for it
+      N.letter = { from:j.name };
     } }
   guests.forEach(g => {
     g.favour = null;
@@ -6264,7 +6272,7 @@ function renderLedger(earned){
     return `<li><span class="who">${g.data.name}<small>${what}${notes.length ? ' · ' + notes.slice(0, 2).join(' · ') : ''}</small>${favHtml}</span><span class="stars">${starStr(g.stars)}</span><b>+${g.tip}</b></li>`;
   }).join('');
   const story = guests.find(g => g.data.isStory && (g.state === 'fed' || g.state === 'asleep'));
-  const letterHtml = N.letter ? `<div class="note gletter"><small>A letter from ${N.letter.from}</small>${N.letter.text}<small>${N.letter.gift} 📌 Pinned to the corkboard by the door.</small></div>` : '';
+  const letterHtml = N.letter ? `<div class="note gletter"><small>📬 The mailbox flag is up</small>A letter from ${N.letter.from} is waiting by the road.<small>Read it tonight; whatever's tucked inside is yours, and the postcard goes on the corkboard.</small></div>` : '';
   const storyHtml = story ? `<div class="note">${story.data.note || 'Thank you for the soup.'}</div><div class="gift"><div class="tile">${ICONS[story.data.gift.id]}</div><div><b>${story.data.gift.name}</b>${story.data.gift.effect}</div></div>` : '';
   // the night's small news, one short line each
   const news = [];
@@ -7050,7 +7058,17 @@ function takeGlint(i){
 const coldGuest = () => guests.find(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cold'));   // the guest (truthy) or undefined
 // with a crate in your arms you can still nudge the door open (or let in whoever's knocking) with an elbow
 const crateDoor = id => N && N.crate && !N.drift && (id === 'door' || (id && id.startsWith('guest') && (guests[+id.slice(5)] || {}).state === 'knocking'));
+function readMail(){
+  const L = (G.mail || []).shift(); if (!L) return;
+  SFX.pickup(); saveGame();
+  say({ name:'A letter from ' + L.from, role:'' }, [L.text], () => {
+    const msg = L.gift === 'coins' ? (coinFly(4), 'A few coins were tucked inside (+4).') : L.gift === 'stock' ? (G.stock = (G.stock ?? 0) + 2, 'A parcel came with it: two more baskets for the pantry.') : 'Just the postcard.';
+    G.postcards = G.postcards || []; G.postcards.push({ from:L.from, night:G.night, tint:(R() * 6) | 0 }); applyLived(); saveGame();
+    toast(msg + ' You pin the postcard to the corkboard by the door.' + (G.mail.length ? ' There is more mail in the box.' : ''));
+  });
+}
 function promptFor(id){
+  if (id === 'mailbox') return G.mail && G.mail.length ? ['Check the mail', 'a letter from ' + G.mail[0].from + (G.mail.length > 1 ? ' and ' + (G.mail.length - 1) + ' more' : '')] : ['The mailbox', 'empty tonight', true];
   if (crateDoor(id)) return id === 'door' ? (anyKnocking() ? ['Open the door', "Someone's out there"] : [N.doorOpen ? 'Close the door' : 'Open the door', 'with your elbow']) : ['Let ' + guests[+id.slice(5)].data.name + ' in', ''];
   if (N && N.crate) return id === 'pantry' || (id && id.startsWith('ing_')) ? ['Unpack the supply crate', '+' + CRATE_BASKETS + ' baskets for the pantry'] : id ? ['Your arms are full', 'Take the crate to the pantry', true] : null;
   if (id && (id.startsWith('crate') || id.startsWith('dcrate'))) return ['Pick up the supply crate', CRATE_BASKETS + ' baskets of food for the pantry'];
@@ -7177,6 +7195,7 @@ function interactNow(){
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
   if (!id){ if (holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
+  if (id === 'mailbox'){ if (G.mail && G.mail.length) readMail(); else SFX.wood(); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
