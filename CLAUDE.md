@@ -7,6 +7,8 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - `cabin-keeper/assets/*.json`: 3D models as glTF JSON (cabin, items, furniture, people, cat), plus `music/` and `sfx/`.
 - `cabin-keeper/blender/`: Blender build scripts (`build_cabin.py`, `build_items.py`, `build_furniture.py`, `build_models.py`) and `glb_to_json.js`.
 - `cabin-keeper/desktop/`: the Electron wrapper. `tools/build-app.js` then `tools/package.mjs` build `dist/Cabin Keeper-win32-x64/Cabin Keeper.exe`.
+- Tutorial: `TUT` in the "Tutorial" section of `cabin-keeper.html`. It shows in the chore list (top left), not a separate panel. Each step checks a real game action. Later lessons are in `LESSONS`, and guest wishes are in `wishSteps`. When you add a mechanic, add a lesson there and a card in `GUIDE`, the pause menu's guide page. The floating amber marker is the Blender model `Item_marker`.
+- Porch and path snow is saved per point in `G.snow` at the end of each night. It only comes back in a blizzard.
 
 ## Build and run
 - Rebuild models: `blender.exe -b --factory-startup --python blender/build_items.py -- assets`, then `node blender/glb_to_json.js`.
