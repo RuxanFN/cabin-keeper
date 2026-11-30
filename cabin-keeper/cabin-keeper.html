@@ -1881,8 +1881,19 @@ function invItems(){
   return a;
 }
 const holding = k => !!N && N.sel === k;
+// How many things you can carry at once (bowls each count), and how many you are carrying
+const carrySlots = () => 1 + (U('backpack') ? 1 : 0) + (U('backpack2') ? 1 : 0);
+const carrying = () => !N ? 0 : (N.bowl ? 1 + (N.spareBowls || []).length : 0) + (N.cup ? 1 : 0) + (N.log ? 1 : 0) + (hasBasket() ? 1 : 0) + (N.dough ? 1 : 0) + (N.cookies > 0 ? 1 : 0) + (N.blanket ? 1 : 0);
+const handsFull = () => carrying() >= carrySlots();
+const fullWhy = () => carrySlots() === 1 ? 'A rucksack from the store holds more' : carrySlots() === 2 ? 'A bigger pack from the store holds more' : '';
+// ladle a bowl: into your hands, or into the pack behind the one you're holding
+function takeBowl(b){
+  if (N.bowl){ (N.spareBowls = N.spareBowls || []).push(b); toast('Into the pack. ' + (1 + N.spareBowls.length) + ' bowls to hand out.'); return; }
+  N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlCold = b.cold;
+}
 let lastInv = [];
 function syncSel(){
+  if (N && !N.bowl && N.spareBowls && N.spareBowls.length){ const b = N.spareBowls.shift(); N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlCold = b.cold; }   // the next bowl out of the pack
   const a = invItems();
   const added = a.filter(k => !lastInv.includes(k));
   if (added.length){ N.sel = added[added.length - 1]; N.handsFree = false; }        // something new in your hands: hold it
@@ -4448,6 +4459,8 @@ const UPGRADES = [
   { id:'nookfire', cat:'Rooms',    name:'Fireside nook',          cost:30,  desc:'A footstool and a reading lamp by the armchair. Guests who love the fire adore it.' },
   { id:'nookquiet',cat:'Rooms',    name:'Quiet corner',           cost:30,  desc:'A curtain and a little bookshelf by the cot. For guests who want peace and quiet.' },
   { id:'nookview', cat:'Rooms',    name:'Window seat cushions',   cost:25,  desc:'Plump cushions on the bench by the window. For guests who like to watch the snow.' },
+  { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once: two bowls in one trip, or a quilt and a mug.' },
+  { id:'backpack2',cat:'Outdoors', name:'Big trail pack',         cost:90,  need:'backpack', desc:'Carry three things at once.' },
   { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy even when it gets a bit chilly.' },
   { id:'axe',      cat:'Outdoors', name:'Sharp axe',              cost:30,  desc:'One less swing to split a log.' },
   { id:'shed',     cat:'Outdoors', name:'Wood shed',              cost:80,  desc:'Start each night with 4 extra firewood. Carry up to 12.' },
@@ -4946,7 +4959,7 @@ function placeCrates(){
 }
 function takeCrate(){   // they're all alike: whichever you grab, the top of the stack is the one that goes
   if (N.crate) return;
-  if (N.bowl || N.cup || N.log || hasBasket() || N.dough || N.cookies || N.blanket){ SFX.wood(); toast('Your hands are full. Put that down first.'); return; }
+  if (carrying() > 0){ SFX.wood(); toast('The crate takes both arms. Put down what you are carrying first.'); return; }
   N.crate = true; G.crates = Math.max(0, (G.crates || 0) - 1); saveGame(); placeCrates();
   noiseHit({ dur:.2, type:'lowpass', freq:380, vol:.13, buf:'brown' }); player.shake = Math.max(player.shake || 0, .5); refreshHands();
   toast('Oof. A crate of potatoes, onions, carrots and oats. Carry it in to the pantry.');
@@ -5699,6 +5712,7 @@ function talkToGuest(i){
         g.eatT = g.eatTotal = 18 + R() * 8; if (d.key === 'pip') G.catName = 'Marmalade'; saveGame();
       });
     } else sayTo(d, g.allergic ? ['Oh. Oh no. There are ' + g.avoid.word + ' in this.', "I'll eat around them. It's fine. Really. It's fine."] : [traitOf(g) && traitOf(g).fed && g.liked ? traitOf(g).fed : pickLine(g.liked ? THANKS.liked : THANKS.ok)], () => { g.eatT = g.eatTotal = (g.allergic ? 10 : 18) + R() * 8; }); }, 700);
+    refreshHands();   // the next bowl comes out of the pack
     return;
   }
   if (!g.talked){ g.talked = true; const wish = needLines(g); sayTo(d, d.hello.slice(0, d.isStory ? 3 : 1).concat(d.isStory ? [LIKE_LINES[d.likes]] : d.hello.slice(1, 2)).concat(wish.slice(0, 2))); }
@@ -5925,7 +5939,7 @@ function renderShop(earned, live){
     <div class="shop"><h4>Supplies</h4>${(() => { const waiting = (G.crates || 0) + (N && N.crate ? 1 : 0), full = waiting >= CRATE_MAX, can = G.coins >= CRATE_COST;
       return `<div class="shop-item"><div><b>Supply crate</b><small>${CRATE_BASKETS} baskets of food for the pantry, left by the porch steps${live ? ' in a moment' : ' tonight'}. You have ${G.stock ?? 0} in the pantry${waiting ? ', ' + waiting + ' crate' + (waiting > 1 ? 's' : '') + ' waiting' : ''}.</small></div><button class="buy" data-supply="crate" type="button" ${full || !can ? 'disabled' : ''}>${full ? 'Porch is full' : CRATE_COST + ' coins'}</button></div>`; })()}${cats.map(c => `<h4>${c}</h4>` + UPGRADES.filter(u => u.cat === c).map(u => {
       const cost = G.sale === u.id ? Math.round(u.cost * .6) : u.cost, own = U(u.id), can = G.coins >= cost, locked = !own && u.need && !U(u.need);
-      return `<div class="shop-item${own ? ' owned' : ''}"><div><b>${u.name}</b><small>${u.desc}</small></div><button class="buy" data-buy="${u.id}" type="button" ${own || !can || locked ? 'disabled' : ''}>${own ? 'Owned' : locked ? 'Needs ' + UPGRADES.find(x => x.id === u.need).name.toLowerCase() : (G.sale === u.id ? '<s>' + u.cost + '</s> ' : '') + cost + ' coins'}</button></div>`;
+      return `<div class="shop-item${own ? ' owned' : ''}"><div><b>${u.name}</b><small>${u.desc}</small></div><button class="buy" data-buy="${u.id}" type="button" ${own || !can || locked ? 'disabled' : ''}>${own ? 'Owned' : locked ? 'Needs ' + UPGRADES.find(x => x.id === u.need).name : (G.sale === u.id ? '<s>' + u.cost + '</s> ' : '') + cost + ' coins'}</button></div>`;
     }).join('')).join('')}</div>
     ${live ? '<div class="gbtns"><button class="tbtn primary" id="btnBack" type="button">Back to the cabin</button></div>' : `<div class="gbtns"><button class="tbtn primary" id="btnNext" type="button">Light the fire for night ${G.night + 1}</button><button class="tbtn" id="btnBack" type="button">Back to the ledger</button></div>`}`;
   panel.querySelector('.shop').scrollTop = scroll;
@@ -6602,7 +6616,7 @@ function promptFor(id){
     if (k === 'fish' && !U('fishstew')) return [N.fishStock + ' fish in the bucket', "You'll need the fisherman's stew recipe to cook them. They sell in the morning.", true];
     const b = N.basket || [];
     if (G.stock <= 0 && !b.length) return ['The pantry is bare', crates.length ? 'A supply crate is waiting by the porch steps' : 'Order a supply crate from the store (B)', true];
-    if (N.bowl || N.cup || N.log || N.dough || N.cookies) return ['Your hands are full', '', true];
+    if (!hasBasket() && handsFull()) return ['Your hands are full', fullWhy(), true];
     if (b.includes(k)) return ['Already in your basket', ingsWord(b), true];
     if (b.length >= 3) return ['Your basket is full', 'Tip it into the pot', true];
     if (!canAddIng(b, k)) return ['That doesn\'t go with ' + ingsWord(b), 'Check the recipe card on the chalkboard', true];
@@ -6656,14 +6670,14 @@ function promptFor(id){
     case 'menu': { const n = unlockedRecipes().length; return ['Look at the recipe board', n + ' recipe' + (n > 1 ? 's' : '') + ' you know']; }
     case 'pot2': { const P = N.pot2; if (!U('pot2') || !P) return null;
       if (P.state === 'ready' && P.readyT >= 110 && N.veg) return ['Tip out the cold pot and start fresh', RECIPES[N.veg].name.toLowerCase()];
-      if (P.state === 'ready') return N.bowl ? ['You already have a bowl', '', true] : ['Ladle a bowl of ' + RECIPES[P.dish].name.toLowerCase(), P.bowls + ' left · slow-cooked'];
+      if (P.state === 'ready') return handsFull() ? ['Your hands are full', fullWhy(), true] : ['Ladle a bowl of ' + RECIPES[P.dish].name.toLowerCase(), P.bowls + ' left · slow-cooked' + (N.bowl ? ' · into your pack' : '')];
       if (P.state === 'cooking') return N.fire < 25 ? ['The slow pot is off the boil', 'Feed the fire', true] : ['The slow pot is simmering', Math.floor(P.cook * 100) + '% · it looks after itself', true];
       if (N.veg) return ['Tip the basket into the slow pot', RECIPES[N.veg].name.toLowerCase() + ' · cooks by itself, no stirring'];
       if (hasBasket()) return ['Not a whole recipe yet', 'You have ' + ingsWord(N.basket), true];
       return ['The slow pot is empty', 'Fill a basket at the pantry', true]; }
     case 'pot':
       if (N.pot === 'ready' && (N.readyT || 0) >= 110 && N.veg) return ['Tip out the cold soup and start fresh', RECIPES[N.veg].name.toLowerCase()];
-      if (N.pot === 'ready') return N.bowl ? ['You already have a bowl', '', true] : ['Ladle a bowl of ' + RECIPES[N.potDish].name.toLowerCase(), N.bowls + ' left'];
+      if (N.pot === 'ready') return handsFull() ? ['Your hands are full', fullWhy(), true] : ['Ladle a bowl of ' + RECIPES[N.potDish].name.toLowerCase(), N.bowls + ' left' + (N.bowl ? ' · into your pack' : '')];
       if (N.pot === 'cooking') return N.fire < 25 ? ['Too cold to simmer', 'Feed the fire', true] : ['Stir the pot', Math.floor(N.cook * 100) + '%'];
       if (N.veg) return ['Tip the basket into the pot', RECIPES[N.veg].name.toLowerCase() + ' · ' + ingsWord(N.basket)];
       if (hasBasket()) return ['Not a whole recipe yet', 'You have ' + ingsWord(N.basket), true];
@@ -6681,7 +6695,7 @@ function promptFor(id){
       if (N.kettle === 'heating') return N.fire < 20 ? ['The kettle needs a hotter fire', 'Feed the fire', true] : ['Heating up', Math.floor(N.kheat * 100) + '%', true];
       return N.cup ? ['You already have a mug', 'Press F to drink it', true] : ['Pour a mug of hot cocoa', 'with marshmallows'];
     case 'tree': return [treeOn ? 'Unplug the tree lights' : 'Plug in the tree lights', ''];
-    case 'chest': return N.blanket ? ['Put the quilt back', ''] : (N.bowl || N.cup || N.log || hasBasket()) ? ['Supply chest', 'Your hands are full', true] : ['Take a quilt and scarf', coldGuest() ? 'for ' + coldGuest().data.name + ', who is freezing' : 'for a guest who comes in cold'];
+    case 'chest': return N.blanket ? ['Put the quilt back', ''] : handsFull() ? ['Supply chest', 'Your hands are full', true] : ['Take a quilt and scarf', coldGuest() ? 'for ' + coldGuest().data.name + ', who is freezing' : 'for a guest who comes in cold'];
     case 'coat': return N.coat ? ['Hang up the coat', ''] : ['Put on the wool coat', 'halves the cold outside'];
     case 'bed':
       if (canSleep()) return ['Sleep until morning', ''];
@@ -6691,7 +6705,7 @@ function promptFor(id){
       if (MG.dough) return null;
       if (N.dough) return ['You have a tray of dough', 'Bake it in the Dutch oven on the hearth', true];
       if (N.oven !== 'empty' || N.cookies > 0) return ['One batch at a time', '', true];
-      if (N.bowl || N.cup || hasBasket() || N.log) return ['Your hands are full', '', true];
+      if (handsFull()) return ['Your hands are full', fullWhy(), true];
       return ['Make cookie dough', cookieKinds().map(k => COOKIE[k].pl).join(', ')];
     case 'oven':
       if (N.oven === 'empty') return N.dough ? ['Slide the tray into the Dutch oven', ''] : ['The Dutch oven is empty', 'Make dough at the table', true];
@@ -6763,13 +6777,13 @@ function interactNow(){
     case 'menu': openRecipes(); break;
     case 'pot2': { const P = N.pot2;
       if (P.state === 'ready' && P.readyT >= 110 && N.veg){ P.state = 'empty'; P.bowls = 0; P.readyT = 0; SFX.plop(); }
-      if (P.state === 'ready'){ N.bowl = true; N.bowlDish = P.dish; N.bowlIngs = P.ings.slice(); N.bowlQ = 1; N.bowlCold = P.readyT >= 110; P.bowls--; SFX.ladle(); if (P.bowls <= 0){ P.state = 'empty'; P.dish = null; } break; }
+      if (P.state === 'ready'){ takeBowl({ dish:P.dish, ings:P.ings.slice(), q:1, cold:P.readyT >= 110 }); P.bowls--; SFX.ladle(); if (P.bowls <= 0){ P.state = 'empty'; P.dish = null; } break; }
       if (P.state === 'empty' && N.veg){ P.dish = N.veg; P.ings = N.basket.slice(); N.veg = null; N.basket = []; P.state = 'cooking'; P.cook = 0; SFX.plop(); setTimeout(SFX.plop, 140);
         toast('The ' + RECIPES[P.dish].name.toLowerCase() + ' goes in the slow pot. It will simmer by itself while the fire is hot.'); }
       break; }
     case 'pot':
       if (N.pot === 'ready' && (N.readyT || 0) >= 110 && N.veg){ N.pot = 'empty'; N.bowls = 0; N.potCount = 0; N.readyT = 0; SFX.plop(); }
-      if (N.pot === 'ready'){ N.bowl = true; N.bowlDish = N.potDish; N.bowlIngs = (N.potIngs || []).slice(); N.bowlQ = N.potQ || 0; N.bowlCold = (N.readyT || 0) >= 110; N.bowls--; SFX.ladle(); if (N.bowls <= 0){ N.pot = 'empty'; N.potCount = 0; N.cook = 0; } break; }
+      if (N.pot === 'ready'){ takeBowl({ dish:N.potDish, ings:(N.potIngs || []).slice(), q:N.potQ || 0, cold:(N.readyT || 0) >= 110 }); N.bowls--; SFX.ladle(); if (N.bowls <= 0){ N.pot = 'empty'; N.potCount = 0; N.cook = 0; } break; }
       if (N.pot === 'cooking'){ stirGrab(!!keys.KeyE); break; }
       if (N.veg){ N.goodStirs = 0; N.potQ = 0; N.stirPts = 0; N.stirCombo = 0; N.stirT0 = N.time; N.boilAt = R() < .3 ? .3 + R() * .3 : 0; N.boilDone = false; N.boilT = 0; N.potDish = N.veg; N.potIngs = N.basket.slice(); N.veg = null; N.basket = []; N.potCount = 3; SFX.plop(); setTimeout(SFX.plop, 120); setTimeout(SFX.plop, 260); N.pot = 'cooking'; N.cook = 0; toast('The ' + RECIPES[N.potDish].name.toLowerCase() + ' is on. Keep the fire going.'); }
       break;
@@ -7728,7 +7742,7 @@ ICONS.dough = '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="8" 
 ICONS.axe = '<svg viewBox="0 0 24 24"><path d="M6 21 15 7" stroke="#33241F" stroke-width="4" stroke-linecap="round"/><path d="M6 21 15 7" stroke="#B7794A" stroke-width="2" stroke-linecap="round"/><path d="M12.5 4.5c2.5-1.5 6-1 8 1.5l-3.5 5c-1.5-1.8-3.5-2.6-6.2-2.2Z" fill="#C9D1D8" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const INV = {
   axe:() => ['axe', '', 'Axe'], rod:() => ['rod', '', 'Fishing rod'], shovel:() => ['shovel', '', 'Shovel'], wood:() => ['wood', N.wood + 'x', 'Firewood'], log:() => ['log', '1x', 'Log to split'],
-  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', '1x', (N.bowlDish ? RECIPES[N.bowlDish].short : 'Soup') + ' · F'],
+  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', (1 + (N.spareBowls || []).length) + 'x', (N.bowlDish ? RECIPES[N.bowlDish].short : 'Soup') + ' · F'],
   cup:() => ['cocoa', '1x', 'Cocoa · F'], lantern:() => ['lantern', '1x', 'Lantern'], blanket:() => ['blanket', '1x', 'Quilt & scarf'], dough:() => ['dough', '1x', 'Cookie dough'], cookies:() => ['cookie', N.cookies + 'x', 'Cookies · F'],
 };
 function refreshHands(){
@@ -7738,7 +7752,7 @@ function refreshHands(){
   const a = invItems();
   $('#hands').innerHTML = a.map((k, i) => { const [icon, n, label] = INV[k]();
     return `<div class="item card${k === N.sel ? ' sel' : ''}"><span class="key">${i + 1}</span><div class="tile">${ICONS[icon]}</div><span class="n">${n}</span><small>${label}</small></div>`; }).join('')
-    + (a.length > 1 ? '<div class="inv-hint">Scroll · Q · 1-' + a.length + '</div>' : '');
+    + (a.length > 1 || carrySlots() > 1 ? '<div class="inv-hint">' + (carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() + (a.length > 1 ? ' · ' : '') : '') + (a.length > 1 ? 'Scroll · Q · 1-' + a.length : '') + '</div>' : '');
 }
 ICONS.shovel = ICONS_SHOVEL;
 let lastHud = 0, lastChores = '';
