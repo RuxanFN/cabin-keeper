@@ -865,7 +865,7 @@ const vmScene = new THREE.Scene();   // first-person hands, drawn on top of the 
 
 /* ---------- Blender-built models (assets/*.glb), with the old shapes as a fallback ---------- */
 const MODELS = {};
-await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json']].map(([k, url]) =>
+await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json']].map(([k, url]) =>
   new Promise(res => new GLTFLoader().load(url, g => { MODELS[k] = g.scene; res(); }, undefined, e => { console.warn('Model failed to load, using built-in shapes:', url, e); res(); }))));
 function furnClone(name){
   const src = MODELS.furniture && MODELS.furniture.getObjectByName(name);
@@ -890,6 +890,11 @@ function glowLantern(o, k = 1){
   return o;
 }
 // props built in blender/build_extras.py (carried bags, story gifts, the slow pot, the pond and its fish)
+function propClone(name){   // props.glb: the newer props (build_props.py)
+  const src = MODELS.props && MODELS.props.getObjectByName(name); if (!src) return null;
+  const o = src.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
+  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } }); return o;
+}
 function extraClone(name){
   const src = MODELS.extras && MODELS.extras.getObjectByName(name);
   if (!src) return null;
@@ -4753,6 +4758,7 @@ const UPGRADES = [
   { id:'nookfire', cat:'Rooms',    name:'Fireside nook',          cost:30,  desc:'A footstool and a reading lamp by the armchair. Guests who love the fire adore it.' },
   { id:'nookquiet',cat:'Rooms',    name:'Quiet corner',           cost:30,  desc:'A curtain and a little bookshelf by the cot. For guests who want peace and quiet.' },
   { id:'nookview', cat:'Rooms',    name:'Window seat cushions',   cost:25,  desc:'Plump cushions on the bench by the window. For guests who like to watch the snow.' },
+  { id:'innsign',  cat:'Outdoors', name:'Lantern-lit inn sign',   cost:60,  desc:'A carved INN sign with two lanterns by the front gate. Late travelers see the light, and some nights one more knocks.' },
   { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once: two bowls in one trip, or a quilt and a mug.' },
   { id:'backpack2',cat:'Outdoors', name:'Big trail pack',         cost:90,  need:'backpack', desc:'Carry three things at once.' },
   { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy even when it gets a bit chilly.' },
@@ -4908,6 +4914,14 @@ prop('shed', g => {
   for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++){ const l = mesh(new THREE.CylinderGeometry(.11, .11, .9, 6), MAT.log, -.6 + i * .3, .12 + row * .21, -.1, g); l.rotation.x = Math.PI / 2; }
 });
 propCollider('shed', 4.6, 6.2, 5.5, 6.9);
+prop('innsign', g => {
+  const m = propClone('Prop_innsign'); if (!m) return;
+  g.position.set(3.62, 0, 10.92); g.add(m);   // just inside the fence, right of the gate, the board facing the road
+  ['LanternL', 'LanternR'].forEach((k, i) => { const hook = m.getObjectByName(k), l = itemClone('Item_lantern'); if (!hook || !l) return;
+    glowLantern(l, 1.1); l.scale.setScalar(1.15); l.position.y = -.29 * 1.15; hook.add(l);
+    if (i === 1){ const light = new THREE.PointLight(0xFFB15A, 2.2, 7, 2); light.position.y = -.18; hook.add(light); } });   // one warm light is enough to pool on the snow
+  collider(3.55, 3.69, 10.85, 10.99);
+});
 prop('path', g => {
   const m = std(0xC9D3E2, { roughness:1 }), ridge = MAT.snowPlain;
   mesh(new THREE.BoxGeometry(1.0, .02, 1.6), m, 1.45, 0, 5.95, g).rotation.y = .45;
@@ -7977,6 +7991,7 @@ function startNight(){
   N.event = G.plan.event; N.challenge = G.plan.challenge;
   if (N.event === 'solstice') treeOn = true;
   if (N.event === 'drift') N.driftAt = 70 + R() * 90;
+  N.signLate = U('innsign') && R() < .45;   // the lantern sign draws a late traveler about every other night
   resetSnow();   // after the weather is known: only a blizzard brings the snow back
   G.morningPick = null;   // (the old morning picks are gone; clears it from older saves)
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
@@ -8022,6 +8037,7 @@ function simulate(dt){
   if (N.event === 'drift' && N.driftAt && N.time >= N.driftAt){ N.driftAt = 0; N.drift = 4; if (N.doorOpen) toggleDoor(); drift.visible = true; toast('Snow has drifted against the door. You will have to dig it out.'); SFX.thud(); }
   // a late traveler, if there's a free seat
   if (N.event === 'late' && !N.lateDone && N.time > 170){ N.lateDone = true; addLateGuest(); }
+  if (N.signLate && !N.lateDone && N.time > 215 && guests.length < 1 + (U('cot') ? 1 : 0) + (U('bench') ? 1 : 0)){ N.lateDone = true; addLateGuest(); setTimeout(() => mode === 'play' && toast('Someone on the road saw your lantern sign and is heading up to the gate.'), 1500); }
   if (N.fire > 0) N.chores.fire = N.chores.fire || N.time > 60;
   // cabin warmth
   let target = 12 + N.fire * .8 + (G.gifts.lantern ? 6 : 0) + (U('stove') ? 10 : 0) - N.drafts.length * 7 - (N.doorOpen ? 28 : 0) - s * 10 - (N.event === 'coldsnap' ? 9 : N.event === 'clear' ? 5 : N.event === 'wind' ? 3 : 0);
