@@ -1511,7 +1511,7 @@ export class Intro {
   }
   // a quiet purr once she settles
   purr(on){
-    if (!this.ad || this.purring === on) return; this.purring = on;
+    if (!this.ad || this.purring === on || (on && this.done)) return; this.purring = on;   // the frame that finishes the intro must not start it again
     const c = this.ad.ctx;
     if (on){
       const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let l = 0;
