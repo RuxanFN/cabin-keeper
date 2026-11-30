@@ -4640,7 +4640,7 @@ function genericGuest(){
     hello:[pickLine(TRAITS[trait].hello), LIKE_LINES[likes]].concat(catLover ? ['Oh! Is that your cat? Can I say hello to her later?'] : []) };
 }
 function clearGuests(){
-  guests.forEach(g => { if (g.p){ scene.remove(g.p); const ri = rayTargets.indexOf(g.p); if (ri >= 0) rayTargets.splice(ri, 1); } if (g.bubble) scene.remove(g.bubble); if (g.blanket) scene.remove(g.blanket); dropCarry(g); if (g.chat) scene.remove(g.chat.sp); if (g.lapQuilt) g.lapQuilt.parent && g.lapQuilt.parent.remove(g.lapQuilt); });
+  guests.forEach(g => { if (g.p){ scene.remove(g.p); const ri = rayTargets.indexOf(g.p); if (ri >= 0) rayTargets.splice(ri, 1); } if (g.bubble) scene.remove(g.bubble); if (g.blanket) scene.remove(g.blanket); dropCarry(g); if (g.chat) scene.remove(g.chat.sp); if (g.lapQuilt) g.lapQuilt.parent && g.lapQuilt.parent.remove(g.lapQuilt); if (g.spoon){ g.spoon.parent && g.spoon.parent.remove(g.spoon); g.spoon = null; } });   // the spoon hangs off the scene, not the guest
   guests.length = 0;
   cotBlanketParts.forEach(m => { m.visible = true; });
 }
