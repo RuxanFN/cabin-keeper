@@ -301,6 +301,11 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 .hud .prompt .act{display:flex; flex-direction:column; gap:2px; text-align:left; line-height:1.15}
 .hud .prompt .act b{font:400 12px/1.1 var(--f-pixel); letter-spacing:.06em; text-transform:uppercase; color:#FFF6E8; text-shadow:var(--glow)}
 .hud .prompt .act small{font-size:12px; font-weight:700; color:#F3D9B8; text-shadow:var(--glow); opacity:.85}
+.hud .prompt .sprog{display:flex; align-items:center; gap:6px; margin-top:3px}
+.hud .prompt .sprog .track{width:62px; height:4px; border-radius:3px; background:rgba(30,20,16,.55); box-shadow:0 0 0 1px rgba(255,236,210,.18), 0 1px 4px rgba(20,10,6,.5); overflow:hidden}
+.hud .prompt .sprog i{display:block; height:100%; width:0; border-radius:3px; background:linear-gradient(90deg, #F3D9B8, #FFF6E8); box-shadow:0 0 6px rgba(255,230,190,.6); transition:width .45s cubic-bezier(.2,.8,.3,1)}
+.hud .prompt .sprog.full i{background:linear-gradient(90deg, #FFD27A, #FFE9A8)}
+.hud .prompt .sprog em{font:400 9px/1 var(--f-pixel); font-style:normal; letter-spacing:.06em; color:#F3D9B8; opacity:.8; text-shadow:var(--glow)}
 .hud .prompt .mouseico{width:18px; height:25px; display:block; filter:drop-shadow(0 1px 0 rgba(46,30,26,.9)) drop-shadow(0 2px 6px rgba(20,10,6,.6)); animation:kbdBob 1.8s ease-in-out infinite}
 .hud .prompt .mouseico .lb{animation:lbClick 1.8s ease-in-out infinite}
 @keyframes lbClick{0%,55%,100%{fill:#FFB45E} 70%{fill:#FF8A3D}}
@@ -2288,8 +2293,9 @@ function shovelTarget(){
   return null;
 }
 function holdShovel(){
-  if (!mouseHeld || MG.scoop || mode !== 'play' || !(locked || dragLook) || !G.hasShovel || !holding('shovel')) return false;
+  if (!mouseHeld || MG.scoop || mode !== 'play' || !(locked || dragLook) || !G.hasShovel || N.crate || CAT.carried || FISH.on) return false;
   const t = shovelTarget(); if (!t) return false;
+  if (!holding('shovel')){ N.sel = 'shovel'; N.handsFree = false; refreshHands(); }
   startScoop(t); shovelPress = true; return true;
 }
 function updateScoop(dt){
@@ -6790,7 +6796,7 @@ addEventListener('keydown', e => {
     if (MG.dough){ doughClick(); return; }
     if (MG.drop){ dropMarshmallows(); return; }
     if (!CAT.carried && lookTarget() === 'cat' && !guests.some(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cat'))){ MG.catHold = { t:0 }; return; }
-    interactNow();
+    interactNow(true);
   }
   if (e.code === 'KeyF') drinkSoup();
   if (e.code === 'KeyH') toggleHud();
@@ -7055,11 +7061,10 @@ function promptFor(id){
     return ['Add ' + I.word, who.length ? '⚠ ' + who.join(' & ') + " can't eat this" : next ? 'makes ' + RECIPES[next].name.toLowerCase() + (b.length + 1 < 3 && RECIPE_PARTS[next].extra && ![...b, k].includes(RECIPE_PARTS[next].extra) ? ' · ' + RECIPE_PARTS[next].extra + ' optional' : '') : b.length ? 'with ' + ingsWord(b) : G.stock + ' baskets left'];
   }
   if (id && id.startsWith('pile')){ const P = PILES[+id.slice(4)]; if (!P || P.lvl <= 0) return null;
-    const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Dig into the snow pile', n + (n === 1 ? ' more scoop' : ' scoops') + ' · something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
+    const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Hold', 'something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
   if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || c.lvl < .05) return null;
     const deep = c.lvl > .66 ? 'Deep snow' : c.lvl > .33 ? 'Snow' : 'A dusting of snow';
-    const left = Math.round(snowedIn() * 100);
-    return G.hasShovel ? ['Hold to shovel the ' + c.area, deep + ' · porch and path ' + left + '% snowed in'] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
+    return G.hasShovel ? ['Hold', '', false, 1 - snowedIn()] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
@@ -7113,7 +7118,7 @@ function promptFor(id){
       if (hasBasket()) return ['Not a whole recipe yet', 'You have ' + ingsWord(N.basket), true];
       return ['The pot is empty', 'Fill a basket at the pantry', true];
     case 'door':
-      if (N.drift > 0) return ['Dig out the snow drift', N.drift + (N.drift === 1 ? ' more scoop' : ' more scoops') + (G.hasShovel ? '' : ' · faster with the shovel by the door')];
+      if (N.drift > 0) return G.hasShovel ? ['Hold', 'dig out the drift'] : ['Dig out the snow drift', N.drift + (N.drift === 1 ? ' more scoop' : ' more scoops') + ' · faster with the shovel by the door'];
       if (anyKnocking()) return ['Open the door', 'Someone\'s out there'];
       return N.doorOpen ? ['Close the door', 'The heat is getting out'] : ['Open the door', ''];
     case 'cat': { const w = guests.find(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cat'));
@@ -7150,7 +7155,9 @@ function promptFor(id){
 }
 const chopsNeeded = () => Math.max(1, (G.gifts.mittens ? 2 : 3) - (U('axe') ? 1 : 0)) + (N && N.logKind === 'knot' ? 1 : 0);
 function canSleep(){ return guests.every(g => g.state === 'fed' || g.state === 'asleep') && N.time > 90; }
-function interactNow(){
+// E doesn't shovel: digging is holding the left button, so a press of E just says so
+function holdHint(){ if (performance.now() - (holdHint.at || 0) > 2500){ holdHint.at = performance.now(); SFX.wood(); toast('Hold left click to shovel.'); } }
+function interactNow(byKey){
   const id = lookTarget();
   if (N.crate){   // arms full: take it to the pantry (the door still opens, with an elbow)
     if (crateDoor(id)){ if (id === 'door') toggleDoor(); else talkToGuest(+id.slice(5)); return; }
@@ -7161,7 +7168,7 @@ function interactNow(){
   if (id && id.startsWith('crate')){ takeCrate(); return; }
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
-  if (!id){ if (holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
+  if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
@@ -7178,10 +7185,10 @@ function interactNow(){
     refreshHands(); return; }
   if (id.startsWith('pile')){
     if (!G.hasShovel){ SFX.wood(); toast('That is a lot of snow. The shovel leans by the front door.'); return; }
-    if (N.sel !== 'shovel'){ N.sel = 'shovel'; refreshHands(); } startScoop(id); return; }
+    if (byKey) holdHint(); return; }
   if (id.startsWith('snow')){
     if (!G.hasShovel){ SFX.wood(); toast('Too deep to clear by hand. The snow shovel leans by the front door.'); return; }
-    if (N.sel !== 'shovel'){ N.sel = 'shovel'; refreshHands(); } startScoop(id); return; }
+    if (byKey) holdHint(); return; }
   if (id.startsWith('seat')){ const st = PSEATS.find(x => x.id === id); const p = promptFor(id); if (st && p && !p[2]) sitDown(st); else if (p) SFX.wood(); return; }
   const p = promptFor(id); if (!p || p[2]) { if (p) SFX.wood(); return; }
   if (id.startsWith('draft')){ patchDraft(id); return; }
@@ -7222,7 +7229,7 @@ function interactNow(){
       break;
     case 'door':
       if (N.drift > 0){
-        if (G.hasShovel){ if (N.sel !== 'shovel'){ N.sel = 'shovel'; } startScoop('drift'); break; }
+        if (G.hasShovel){ if (byKey) holdHint(); break; }
         N.driftHand = (N.driftHand || 0) + 1; noiseHit({ dur:.18, type:'lowpass', freq:800, vol:.1, buf:'brown' });   // by hand: two scoops of mittens per shovelful
         for (let k = 0; k < 5; k++) bit(BITMAT.snow, drift.position.x + (R() - .5) * .4, .3, drift.position.z + (R() - .5) * .2, (R() - .5) * 1, .8 + R() * .6, (R() - .5) * 1, .015 + R() * .012, .7);
         if (N.driftHand % 2 === 0) digDrift(1); break; }
@@ -7240,7 +7247,7 @@ function interactNow(){
     case 'coat': N.coat = !N.coat; SFX.pickup(); toast(N.coat ? 'You shrug on the heavy wool coat. The cold bites half as hard outside.' : 'You hang the coat back on its hook.'); break;
     case 'rodrack': if (!G.hasRod){ G.hasRod = true; N.sel = 'rod'; saveGame(); SFX.pickup(); updateRackRod(); refreshHands(); toast("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water."); } break;
     case 'axe': G.hasAxe = true; saveGame(); SFX.pickup(); toast('You take the axe. Scroll, press Q or a number key to switch what you hold.'); break;
-    case 'shovel': G.hasShovel = true; saveGame(); SFX.pickup(); toast('You take the snow shovel. Look down at the snow and press E to dig.'); break;
+    case 'shovel': G.hasShovel = true; saveGame(); SFX.pickup(); toast('You take the snow shovel. Look down at the snow and hold left click to dig.'); break;
     case 'dough': startDough(); break;
     case 'oven':
       if (N.oven === 'empty' && N.dough){ N.dough = false; N.oven = 'baking'; N.ovenT = 0; N.ovenB = 0; N.ovenType = N.doughType || 'choc'; N.ovenMade = N.doughMade || 6; N.ovenPerf = N.doughPerf || 0; SFX.thud(); refreshHands(); toast('Into the Dutch oven they go. Keep the fire hot, and pull them out when they are golden.'); }
@@ -8244,7 +8251,7 @@ function finishWishTut(ok){
 /* Later lessons: each one waits until it matters, shows once, and is ticked off by doing it (or quietly after a while). */
 const LESSONS = [
   { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
-  { key:'snow', when:() => G.night >= 2 && snowedIn() > .4, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · ' + USE + ' to dig',
+  { key:'snow', when:() => G.night === 1 && snowedIn() > .25, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · hold ' + KEY('Left click') + ' to dig',
     at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowedIn() < .3, max:70 },
 ];
 let lesson = null;
@@ -8353,7 +8360,9 @@ function refreshHands(){
   const a = invItems();
   $('#hands').innerHTML = a.map((k, i) => { const [icon, n, label] = INV[k]();
     return `<div class="item card${k === N.sel ? ' sel' : ''}"><span class="key">${i + 1}</span><div class="tile">${ICONS[icon]}</div><span class="n">${n}</span><small>${label}</small></div>`; }).join('')
-    + (a.length > 1 || carrySlots() > 1 || canDrop() ? '<div class="inv-hint">' + [carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() : '', a.length > 1 ? 'Scroll · Q · 1-' + a.length : '', canDrop() ? 'G drop' : ''].filter(Boolean).join(' · ') + '</div>' : '');
+    + (() => { const first = G.night === 1;   // the key reminders are for the first night; after that only the pack count stays
+      const h = [carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() : '', first && a.length > 1 ? 'Scroll · Q · 1-' + a.length : '', first && canDrop() ? 'G drop' : ''].filter(Boolean).join(' · ');
+      return h ? '<div class="inv-hint">' + h + '</div>' : ''; })();
 }
 ICONS.shovel = ICONS_SHOVEL;
 let lastHud = 0, lastChores = '';
@@ -8916,7 +8925,7 @@ function checklist(){
   if (N.fire < 20) urgent.push(['The fire is nearly out (' + woodHint + ')', 'urgent']);
   else if (N.fire < 40) urgent.push(['Feed the fire soon', '']);
   if (N.pot === 'cooking' && N.fire < 25) urgent.push(['The pot has gone off the boil', 'urgent']);
-  { const sv = snowedIn(); if (sv > .55) urgent.push(['Shovel the path (' + Math.round(sv * 100) + '% snowed in)', sv > .75 ? 'urgent' : '']); }
+  { const sv = snowedIn(); if (sv > .55) urgent.push(['Shovel the path (' + Math.round((1 - sv) * 100) + '% clear)', sv > .75 ? 'urgent' : '']); }
   L.push(...urgent.slice(0, 2));
   // one line per guest: their name and what they're hoping for, as icons (look at them for the details)
   const here = guests.filter(g => g.state === 'sitting' || g.state === 'fed' || g.state === 'arriving' || g.state === 'asleep');
@@ -9183,8 +9192,11 @@ function frame(){
     // something you can use: just a little mouse with the left button lit; things you can't use yet still say why
     if (p && p[0]){ el.hidden = false; el.classList.toggle('dim', !!p[2]); el.classList.toggle('mouse', !p[2]);
       const html = p[2] ? '<span>' + p[0] + '</span>' + (p[1] ? `<span class="sub2">· ${p[1]}</span>` : '')
-        : MOUSE_ICON + '<div class="act"><b>' + p[0] + '</b>' + (p[1] ? '<small>' + p[1] + '</small>' : '') + '</div>';
-      if (el.dataset.k !== html){ el.dataset.k = html; el.innerHTML = html; } }   // only rewrite when it changes, so the little animations keep running
+        : MOUSE_ICON + '<div class="act"><b>' + p[0] + '</b>' + (p[1] ? '<small>' + p[1] + '</small>' : '')
+          + (p[3] != null ? '<div class="sprog"><span class="track"><i></i></span><em></em></div>' : '') + '</div>';   // shovelling: how clear the porch and path are
+      if (el.dataset.k !== html){ el.dataset.k = html; el.innerHTML = html; }   // only rewrite when it changes, so the little animations keep running
+      if (p[3] != null){ const v = Math.round(clamp(p[3], 0, 1) * 100), bar = el.querySelector('.sprog i');   // the bar slides as you dig, without a rewrite
+        bar.style.width = v + '%'; bar.parentNode.parentNode.classList.toggle('full', v >= 95); el.querySelector('.sprog em').textContent = v + '% clear'; } }
     else el.hidden = true;
     $('#cross').classList.toggle('hot', !!p && !p[2]);
     if ((id || '') !== el.dataset.hid){ el.dataset.hid = id || ''; if (p && p[0]){ el.classList.remove('pin'); void el.offsetWidth; el.classList.add('pin'); } }   // the prompt drifts up into place
@@ -9232,7 +9244,7 @@ const GUIDE = () => [
   ['Guests', 'Open the door when someone knocks. Look at a guest to see what they want. Ladle a bowl and bring it to them.'],
   ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
-  ['Snow and supplies', 'Shovel the porch and path. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
+  ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
 ];
 function replayTutorial(){
   G.tutDone = false; G.tutStep = 0; G.tutReplay = true; G.wishTutDone = false; G.learned = {};
