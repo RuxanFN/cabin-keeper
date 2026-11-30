@@ -10,10 +10,19 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 
 ## Build and run
 - Rebuild models: `blender.exe -b --factory-startup --python blender/build_items.py -- assets`, then `node blender/glb_to_json.js`.
-  Scriptable Blender: `C:\Users\Kevin\AppData\Local\Programs\Blender\blender-5.3.0-windows-x64\blender.exe`.
+  Scriptable Blender 5.3. Kevin's copy: `C:\Users\Kevin\AppData\Local\Programs\Blender\blender-5.3.0-windows-x64\blender.exe`. On another machine, find the local `blender.exe` and use that.
 - Build the app: in `cabin-keeper/desktop`, run `node tools/build-app.js` then `node tools/package.mjs`.
 - Zip for sharing: in `desktop/dist`, run `tar -a -c -f "Cabin Keeper-win32-x64.zip" "Cabin Keeper-win32-x64"` (Compress-Archive fails while the exe is open).
 - Test: launch the exe with `--remote-debugging-port=9333` and drive it over CDP.
+
+## Working together
+Two people build this game, each with their own Claude. The shared copy is the private GitHub repo (`origin`).
+- Start every session with `git pull` on `main`, so you have the other person's latest work.
+- Never commit straight to `main`. Work on a branch, push it, and open a pull request. Merge only after the other person (or their Claude) has looked at it, unless the owner says otherwise.
+- Keep pull requests small and merge them soon. `cabin-keeper.html` is one big file, so long-lived branches end in merge conflicts.
+- Handing off mid-task (usage ran out, end of day): commit the work in progress to the branch, push it, and say in the PR description what is done and what is left.
+- Anything the other person's Claude must know goes in this file. Personal Claude memory does not sync between machines.
+- Never commit build output (`dist/`), `node_modules/`, save backups, or secrets.
 
 ## Habits the player cares about
 - Back up and restore the localStorage save `cabin-keeper-save-v1` around every test, then reload the page. Otherwise the running game autosaves test state.

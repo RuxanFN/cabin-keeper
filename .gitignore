@@ -20,8 +20,9 @@ cabin-keeper/backup/
 spreadsheet-tycoon.html
 /desktop/
 
-# Local tool settings
+# Local tool settings and Claude Code worktrees (each person's own)
 .claude/settings.local.json
+.claude/worktrees/
 
 # OS clutter
 Thumbs.db
