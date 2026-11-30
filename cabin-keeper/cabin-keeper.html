@@ -2509,14 +2509,28 @@ function updateViewModel(dt, t){
     const s = swing.t;
     const eo = x => 1 - (1 - x) ** 3, ei = x => x * x * x, eio = x => x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
     let rx, push = 0;
+    if (swing.target && swing.target.startsWith('pine')){
+      // felling: a flat swing from the right, across into the trunk, then back. Wound back, chop, a shudder on the bite, recover.
+      let yw, rz;
+      if (s < .2){ const k = eo(s / .2); yw = lerp(0, .55, k); rz = lerp(0, -.95, k); }
+      else if (s < .29){ const k = ei((s - .2) / .09); yw = lerp(.55, -.3, k); rz = -.95; push = k; }
+      else if (s < .37){ yw = -.3 + Math.sin(s * 150) * .03 * (1 - (s - .29) / .08); rz = -.95; push = 1; }
+      else { const k = eio(Math.min(1, (s - .37) / .3)); yw = lerp(-.3, 0, k); rz = lerp(-.95, 0, k); push = 1 - k; }
+      if (pivot){ pivot.rotation.order = 'YZX'; pivot.rotation.set(.35 - push * .1, yw, rz); }
+      const wind = yw > 0 ? yw / .55 : 0;   // the hands draw back to the right, then drive across
+      hand.position.x += wind * .07 - push * .09; hand.position.y += (rz / -.95) * .03; hand.position.z -= push * .07 - wind * .03;
+      if (!swing.hit && s >= .29){ swing.hit = true; hitTree(+swing.target.slice(4)); }
+      if (s > .67){ swing = null; if (pivot) pivot.rotation.set(.35, 0, 0); }
+    } else {
     if (s < .16) rx = lerp(.35, 1.3, eo(s / .16));
     else if (s < .25){ const k = ei((s - .16) / .09); rx = lerp(1.3, -1.15, k); push = k; }
     else if (s < .32){ rx = -1.15 + Math.sin(s * 140) * .035 * (1 - (s - .25) / .07); push = 1; }
     else { const k = eio(Math.min(1, (s - .32) / .3)); rx = lerp(-1.15, .35, k); push = 1 - k; }
     if (pivot){ pivot.rotation.x = rx; pivot.rotation.z = -Math.sin(Math.min(1, s / .62) * Math.PI) * .22; }
     hand.position.y -= push * .07; hand.position.z -= push * .06;
-    if (!swing.hit && s >= .25){ swing.hit = true; if (swing.target && swing.target.startsWith('pine')) hitTree(+swing.target.slice(4)); else doChop(); }
+    if (!swing.hit && s >= .25){ swing.hit = true; doChop(); }
     if (s > .64) swing = null;
+    }
   } else if (pivot) pivot.rotation.x = .35 + Math.sin(t * 2) * .02;
   const sp = held.obj && held.obj.getObjectByName('spivot');
   if (sp){
@@ -2771,19 +2785,46 @@ function axStump(x){
   for (let i = 0; i < 6; i++){ const a = axHash(i + 2) * 6.28, r = .4 + axHash(i + 9) * .5; pLine(x, 56 + Math.cos(a) * 41 * r - 3, 50.5 + Math.sin(a) * 11.6 * r, 56 + Math.cos(a) * 41 * r + 3, 50.5 + Math.sin(a) * 11.6 * r + 1, '#6E4E33'); }   // old axe marks
 }
 // a real axe: hickory handle up and away to the right, a steel head with its bit along the grain
+// One fixed sprite, moved and turned as a whole but never stretched: the handle and the honed bit both line up with
+// the grain you are about to split (the swing travels along that line), the bit facing down onto the log. Drawn pixel by
+// pixel in the axe's own frame (u along the handle, v from the eye down to the bit), so its shape is the same at any angle.
+const AX_EDGE = 10;
+function axFrame(ca, sa){
+  let hx = ca * AX.k, hy = sa * AX.ky; const n = Math.hypot(hx, hy) || 1; hx /= n; hy /= n;
+  if (hy > .02 || (Math.abs(hy) <= .02 && hx < 0)){ hx = -hx; hy = -hy; }   // the handle always rises away from the log (to the right when level)
+  let bx = -hy, by = hx; if (by < 0 || (by === 0 && bx < 0)){ bx = -bx; by = -by; }   // the bit faces down
+  return [hx, hy, bx, by];
+}
+const axHead = (u, v) => {   // the head's outline: a narrow poll round the eye, flaring into a wide bearded bit
+  if (v < -2.5 || u < -6 || u > 7) return false;
+  if (v < 2.5) return Math.abs(u) <= 2.6;
+  const k = (v - 2.5) / (AX_EDGE - 3), front = 2.4 + k * 4.2, back = 2.4 + k * k * 3.6;   // the beard sweeps back further than the toe
+  if (u > front || u < -back) return false;
+  const w = u > 0 ? front : back; return v <= AX_EDGE - 2 + 2 * (1 - (u / (w + .6)) ** 2);   // a gently curved bit
+};
+const axBit = (u, v) => { const w = u > 0 ? 6.6 : 6; return v > AX_EDGE - 3.6 + 2 * (1 - (u / (w + .6)) ** 2); };
 function axAxe(x, bx, by, ca, sa, lift, alpha, sunk){
-  const ex = bx, ey = by - lift, L = 7.5, dx = ca * AX.k, dy = sa * AX.ky, n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n;
-  if (lift > 0) pLine(x, bx - ux * L + 1, by - uy * L + 1, bx + ux * L + 1, by + uy * L + 1, 'rgba(20,10,6,.45)', 2);   // its shadow on the end grain shows where it will land
+  const [h0, h1, b0, b1] = axFrame(ca, sa);
+  if (lift > 0) pLine(x, bx - h0 * 8 + 1, by - h1 * 8 + 1, bx + h0 * 8 + 1, by + h1 * 8 + 1, 'rgba(20,10,6,.42)', 2);   // its shadow on the end grain shows where it will land
   x.globalAlpha = alpha;
-  const H = sunk ? 3 : 7, hx = ex + 3, hy = ey - H, tx = Math.min(111, hx + 30), ty = Math.max(1, hy - 12);
-  pLine(x, hx, hy, tx, ty, '#2B1D1A', 4); pLine(x, hx, hy, tx, ty, '#A9784A', 2); pLine(x, hx - 1, hy, tx - 1, ty, '#C99A68', 1);   // the handle
-  pLine(x, hx + (tx - hx) * .7, hy + (ty - hy) * .7, hx + (tx - hx) * .86, hy + (ty - hy) * .86, '#5A3A26', 3);                   // a leather wrap at the grip
-  for (let i = -L; i <= L; i += .5){ const px = ex + ux * i, py = ey + uy * i, w = 1 - Math.abs(i) / (L + 2);   // the head: a wedge rising from the bit to the eye
-    pLine(x, px, py, hx + (px - ex) * .35, hy - 1 + (py - ey) * .3, '#2B1D1A', 2); }
-  for (let i = -L + 1; i <= L - 1; i += .5){ const px = ex + ux * i, py = ey + uy * i;
-    pLine(x, px, py - 1, hx + (px - ex) * .3, hy + (py - ey) * .25, i < 0 ? '#A4ACB4' : '#7E868E'); }
-  pEll(x, hx, hy, 2.6, 1.8, '#2B1D1A'); pEll(x, hx, hy - .3, 1.6, 1, '#4A4F55');                                                  // the eye, where the handle goes in
-  if (!sunk){ pLine(x, ex - ux * L, ey - uy * L, ex + ux * L, ey + uy * L, '#2B1D1A', 2); pLine(x, ex - ux * (L - 1), ey - uy * (L - 1) - 1, ex + ux * (L - 1), ey + uy * (L - 1) - 1, '#F2F4F6'); }   // the honed bit
+  const S = 1.25, edgeY = sunk ? by + 3 : by - lift, ox = bx - b0 * AX_EDGE * S, oy = edgeY - b1 * AX_EDGE * S;   // the eye
+  const cut = sunk ? AX_EDGE - 2.2 : 99;   // a buried bit hides below the wood
+  const loc = (px, py) => { const dx = (px + .5 - ox) / S, dy = (py + .5 - oy) / S; return [dx * h0 + dy * h1, dx * b0 + dy * b1]; };
+  // the hickory handle, with a leather grip and a swelled knob at the end
+  for (let py = Math.floor(oy - 40); py <= oy + 40; py++) for (let px = Math.floor(ox - 40); px <= ox + 40; px++){
+    const [u, v] = loc(px, py), half = u > 28.5 ? 2.1 : 1.6;
+    if (u < -3.5 || u > 30.5 || Math.abs(v) > half) continue;
+    const edge = Math.abs(v) > half - .75 || u > 29.8 || u < -2.8;
+    pRect(x, px, py, 1, 1, edge ? '#2B1D1A' : u > 20 && u < 26 ? (v < 0 ? '#7A5236' : '#5A3A26') : v < -.2 ? '#D2A472' : '#A9784A');
+  }
+  // the steel head over it
+  for (let py = Math.floor(oy - 18); py <= oy + 18; py++) for (let px = Math.floor(ox - 18); px <= ox + 18; px++){
+    const [u, v] = loc(px, py); if (!axHead(u, v) || v > cut) continue;
+    const e = .75, rim = !axHead(u + e, v) || !axHead(u - e, v) || !axHead(u, v + e) || !axHead(u, v - e);
+    let c = rim ? '#22262B' : axBit(u, v) ? (u < -1 ? '#C9D0D6' : '#F2F5F8') : v < 2.5 ? '#3E4349' : u > 1.5 ? '#6C747C' : u < -1.5 ? '#9CA4AC' : '#868E96';
+    if (!rim && Math.abs(u + .5) < .8 && v > -1.2 && v < 1.4) c = '#5A3A26';   // the handle end showing through the eye
+    pRect(x, px, py, 1, 1, c);
+  }
   x.globalAlpha = 1;
 }
 function drawAxePad(dt){
@@ -2801,13 +2842,13 @@ function drawAxePad(dt){
   pERing(x, tx, ty, rg * AX.k + .6, rg * AX.ky + .6, 1.2, 'rgba(191,227,168,.85)');
   pEll(x, tx, ty, (rp + 1 + pulse) * AX.k, (rp + 1 + pulse) * AX.ky, 'rgba(255,216,107,.45)'); pEll(x, tx, ty, rp * AX.k, rp * AX.ky, '#FFD86B'); pRect(x, tx - 1, ty - 1, 1, 1, '#FFF9EE');
   let bx, by, lift = 0, sunk = false;
-  if (A){ A.t += dt; const [sx, sy] = axeSway(A); [bx, by] = axP(A.x + sx, A.y + sy); lift = 9; if (A.t > 4.5) axeChop(); }   // hold it too long and your arms give out
+  if (A){ A.t += dt; const [sx, sy] = axeSway(A); [bx, by] = axP(A.x + sx, A.y + sy); lift = 5; if (A.t > 4.5) axeChop(); }   // hold it too long and your arms give out
   else if (MG.axeHit && MG.padHold > 0){ [bx, by] = axP(MG.axeHit[0], MG.axeHit[1]); sunk = MG.axeGrade !== 'miss';
     if (sunk){ const k = clamp((.55 - MG.padHold) / .12, 0, 1);
       pLine(x, bx - ca * AX.k * 30 * k, by - sa * AX.ky * 30 * k, bx + ca * AX.k * 30 * k, by + sa * AX.ky * 30 * k, '#2A160C');   // the crack runs out along the grain
       const [ex, ey] = axP(56 + ca * 27, 40 + sa * 23), [fx, fy] = axP(56 - ca * 27, 40 - sa * 23), fr = ey > fy ? [ex, ey] : [fx, fy];
       pLine(x, fr[0], fr[1], fr[0] + 1, fr[1] + 16 * k, '#2A160C'); } }   // and down the front of the log
-  else { [bx, by] = axP(56 + Math.sin(N.time * 1.3) * 3, 40 + Math.sin(N.time * 1.9) * 2); lift = 7 + Math.sin(N.time * 2) * 1.5; }
+  else { [bx, by] = axP(56 + Math.sin(N.time * 1.3) * 3, 40 + Math.sin(N.time * 1.9) * 2); lift = 4 + Math.sin(N.time * 2) * 1.5; }
   axAxe(x, bx, by, ca, sa, lift, A || MG.padHold > 0 ? 1 : .55, sunk);
   if (A && A.t > 3) pRect(x, 6, PAD_H - 6, Math.round((A.t - 3) / 1.5 * 30), 2, '#F2A7A2');   // your arms are getting tired
   for (let i = 0; i < Math.min(10, N.axeStreak || 0); i++) pStar(x, 5 + i * 7, 4, true);
@@ -7328,7 +7369,7 @@ document.addEventListener('mousemove', e => {
 });
 let downAt = 0, downX = 0, downY = 0;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-let shovelPress = false;
+let shovelPress = false, chopPress = false;
 canvas.addEventListener('mousedown', e => { downAt = performance.now(); downX = e.clientX; downY = e.clientY; if (e.button === 0){ mouseHeld = true; if (FISH.on && mode === 'play' && (locked || dragLook)) fishPress(); shovelPress = holdShovel(); } });
 addEventListener('mouseup', () => { mouseHeld = false; });
 canvas.addEventListener('mouseup', e => {
@@ -7339,6 +7380,7 @@ canvas.addEventListener('mouseup', e => {
   if (!locked && dragLook && performance.now() - lockTriedAt > 1500) lock();   // the browser refuses a capture right after one ends, so keep asking on later clicks
   if (FISH.on) return;
   if (shovelPress){ shovelPress = false; return; }   // the press already dug; letting go just stops
+  if (chopPress){ chopPress = false; return; }     // holding on a pine already swung; letting go just stops
   const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
   if (MG.dough){ doughClick(); return; }
   if (MG.season){ seasonPinch(); return; }
@@ -7586,7 +7628,7 @@ function promptFor(id){
   }
   if (id.startsWith('pine')){
     const T = forest[+id.slice(4)]; if (!T || T.state !== 'up') return null;
-    return holding('axe') ? ['', ''] : null;
+    return holding('axe') ? ['Hold to chop', T.hp > 1 ? T.hp + ' more swings' : 'One more swing!'] : null;
   }
   if (id.startsWith('seat')){
     const st = PSEATS.find(x => x.id === id); if (!st || (st.need && !U(st.need))) return null;
@@ -9599,6 +9641,8 @@ function frame(){
   filmPass.uniforms.uWarm.value = lerp(filmPass.uniforms.uWarm.value, isOutside() || mode === 'title' ? .25 : .45 + fire * .35, 1 - Math.pow(.1, dt));
   updateFrost(dt);
   if (mouseHeld && mode === 'play' && (hoverId || '').startsWith('win') && !MG.scoop) wipeFrost();
+  // hold the left button on a pine with the axe and you keep swinging, one chop after another
+  if (mouseHeld && mode === 'play' && (locked || dragLook) && !swing && !FISH.on && (hoverId || '').startsWith('pine') && holding('axe')){ const T = forest[+hoverId.slice(4)]; if (T && T.state === 'up'){ startSwing(hoverId); chopPress = true; } }
   // dust motes drift lazily, faster near the fire's updraft
   for (let i = 0; i < MOTES; i++){
     const j = i * 3, sd = moteSeed[i];
