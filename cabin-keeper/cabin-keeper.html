@@ -289,6 +289,8 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 .hands .item{position:relative; opacity:.55; transition:opacity .15s, transform .15s}
 .hands .item.sel{opacity:1; transform:translateY(-7px)}
 .hands .item.sel .tile{box-shadow:0 0 0 2px #FFD9A6, 0 0 14px rgba(255,190,120,.45); border-radius:10px}
+.hands .item.bare{min-width:46px; padding-left:4px; padding-right:4px}
+.hands .item.bare .tile svg{width:30px; height:30px; animation:none}
 .hands .item .key{position:absolute; top:-4px; left:2px; font:10px/1 var(--f-pixel); color:#FFE3A3; text-shadow:var(--glow)}
 .hands .inv-hint{position:absolute; right:0; bottom:-14px; font:9px/1 var(--f-pixel); color:#F3E3CC; opacity:.7; white-space:nowrap; text-shadow:var(--glow)}
 
@@ -306,6 +308,11 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 .hud .prompt .sprog i{display:block; height:100%; width:0; border-radius:3px; background:linear-gradient(90deg, #F3D9B8, #FFF6E8); box-shadow:0 0 6px rgba(255,230,190,.6); transition:width .45s cubic-bezier(.2,.8,.3,1)}
 .hud .prompt .sprog.full i{background:linear-gradient(90deg, #FFD27A, #FFE9A8)}
 .hud .prompt .sprog em{font:400 9px/1 var(--f-pixel); font-style:normal; letter-spacing:.06em; color:#F3D9B8; opacity:.8; text-shadow:var(--glow)}
+.hud .prompt .sprog .gain{font:400 9px/1 var(--f-pixel); color:#FFE3A0; text-shadow:var(--glow); opacity:0; min-width:2.5em}
+.hud .prompt .sprog.bump .track{animation:sbump .42s ease-out}
+.hud .prompt .sprog.bump .gain{animation:sgain .9s ease-out}
+@keyframes sbump{0%{transform:scaleY(1.9); box-shadow:0 0 0 1px rgba(255,236,210,.5), 0 0 10px rgba(255,225,170,.75)} 100%{transform:scaleY(1)}}
+@keyframes sgain{0%{opacity:0; transform:translateY(3px)} 20%{opacity:1; transform:translateY(0)} 70%{opacity:1} 100%{opacity:0; transform:translateY(-5px)}}
 .hud .prompt .mouseico{width:18px; height:25px; display:block; filter:drop-shadow(0 1px 0 rgba(46,30,26,.9)) drop-shadow(0 2px 6px rgba(20,10,6,.6)); animation:kbdBob 1.8s ease-in-out infinite}
 .hud .prompt .mouseico .lb{animation:lbClick 1.8s ease-in-out infinite}
 @keyframes lbClick{0%,55%,100%{fill:#FFB45E} 70%{fill:#FF8A3D}}
@@ -774,7 +781,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       </div>
       <div class="tpane" data-pane="controls" role="tabpanel" style="--i:1" hidden>
         <label class="trow" style="--i:0"><span>Mouse speed</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><output></output></label>
-        <div class="tkeylist" style="--i:1"><kbd>WASD</kbd><span>walk, Shift to run</span><kbd>Mouse</kbd><span>look around</span><kbd>E</kbd><span>use, or click</span><kbd>F</kbd><span>eat or drink</span><kbd>Q</kbd><span>switch item</span><kbd>G</kbd><span>drop what you carry</span><kbd>Space</kbd><span>jump</span><kbd>C</kbd><span>crouch</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span>hide the UI</span><kbd>Esc</kbd><span>pause</span><kbd>F11</kbd><span>fullscreen</span></div>
+        <div class="tkeylist" style="--i:1"><kbd>WASD</kbd><span>walk, Shift to run</span><kbd>Mouse</kbd><span>look around</span><kbd>E</kbd><span>use, or click</span><kbd>F</kbd><span>eat or drink</span><kbd>Q</kbd><span>switch item</span><kbd>X</kbd><span>empty hands</span><kbd>G</kbd><span>drop what you carry</span><kbd>Space</kbd><span>jump</span><kbd>C</kbd><span>crouch</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span>hide the UI</span><kbd>Esc</kbd><span>pause</span><kbd>F11</kbd><span>fullscreen</span></div>
         <button class="tbtn" id="btnReplayTut" type="button" style="--i:2"><span>Replay the tutorial</span><small id="replayTutSub">Learn the ropes again on your next night</small></button>
       </div>
       <button class="tbtn tback" id="btnSetBack" type="button" style="--i:2"><span>Back</span><kbd>Esc</kbd></button>
@@ -1899,6 +1906,8 @@ mesh(new THREE.BoxGeometry(.32, .09, .5), MAT.snowPlain, 0, 1.37, 0, mailbox);
 mesh(new THREE.BoxGeometry(.02, .14, .06), std(0xF2B45C), .16, 1.3, .12, mailbox);
 {
   const sm = new THREE.Group(); sm.position.set(4.6, 0, 8.2); sm.rotation.y = -2.6; scene.add(sm);
+  const model = furnClone('Item_snowman');   // built in Blender: beanie, striped scarf, coal smile, twig arms
+  if (model) sm.add(model); else {
   mesh(new THREE.IcosahedronGeometry(.42, 1), MAT.snowPlain, 0, .36, 0, sm);
   mesh(new THREE.IcosahedronGeometry(.3, 1), MAT.snowPlain, 0, .9, 0, sm);
   mesh(new THREE.IcosahedronGeometry(.21, 1), MAT.snowPlain, 0, 1.32, 0, sm);
@@ -1910,6 +1919,7 @@ mesh(new THREE.BoxGeometry(.02, .14, .06), std(0xF2B45C), .16, 1.3, .12, mailbox
   for (const s of [-1, 1]){ const arm = mesh(new THREE.CylinderGeometry(.015, .02, .55, 4), MAT.trunk, s * .45, 1.0, 0, sm); arm.rotation.z = s * -1.0; }
   mesh(new THREE.CylinderGeometry(.13, .15, .2, 6), std(0x2A2A2E), 0, 1.58, 0, sm);
   mesh(new THREE.CylinderGeometry(.22, .22, .03, 6), std(0x2A2A2E), 0, 1.48, 0, sm);
+  }
 }
 
 let treeOn = true;
@@ -1958,16 +1968,27 @@ function syncSel(){
   const a = invItems();
   const added = a.filter(k => !lastInv.includes(k));
   if (added.length){ N.sel = added[added.length - 1]; N.handsFree = false; }        // something new in your hands: hold it
-  if (!a.includes(N.sel) && !N.handsFree) N.sel = a.find(k => k !== 'axe' && k !== 'shovel') || a[0] || null;   // (handsFree: empty-handed on arrival)
+  // what you held is used up or put down: hold the next thing you're carrying, or nothing (never a tool you didn't ask for)
+  if (N.sel && !a.includes(N.sel)){ N.sel = a.find(k => CARRIED.has(k)) || null; N.handsFree = !N.sel; }
   lastInv = a;
+}
+const CARRIED = new Set(['bowl', 'cup', 'log', 'veg', 'dough', 'cookies', 'blanket']);
+// empty hands are a slot of their own: X (or the number of what you're holding) puts it away, scrolling passes through it
+function selectSlot(k){
+  if (k === N.sel && !N.handsFree) return;
+  if (k){ N.sel = k; N.handsFree = false; } else { N.sel = null; N.handsFree = true; }
+  refreshHands(); SFX.tick();
+}
+function toggleHands(){
+  if (typeof CAT !== 'undefined' && CAT.carried) return;
+  if (!N.handsFree){ N.lastSel = N.sel; selectSlot(null); return; }
+  const a = invItems(); selectSlot(a.includes(N.lastSel) ? N.lastSel : a[0] || null);
 }
 function cycleItem(d){
   if (typeof CAT !== 'undefined' && CAT.carried) return;   // both hands are full of cat
-  const a = invItems();
-  if (N.handsFree){ if (!a.length) return; N.handsFree = false; N.sel = d > 0 ? a[0] : a[a.length - 1]; refreshHands(); SFX.tick(); return; }
-  if (a.length < 2) return;
-  const i = Math.max(0, a.indexOf(N.sel));
-  N.sel = a[(i + d + a.length) % a.length]; refreshHands(); SFX.tick();
+  const slots = [null, ...invItems()]; if (slots.length < 2) return;
+  const i = Math.max(0, slots.indexOf(N.handsFree ? null : N.sel));
+  selectSlot(slots[(i + d + slots.length) % slots.length]);
 }
 function heldKey(){
   if (!N || !(mode === 'play' || mode === 'dialog')) return null;
@@ -2178,7 +2199,7 @@ const SEATS_FP = {
   lantern: { part:/^LanternBail/, top:true, across:true, shoulder:[.42, -.3, .05] },   // the wire bail over the cap; arm out to the right so it doesn't hide the glass
   basket:  { part:/^HandleCore/, top:true, across:true },                      // the top of the arched handle
   log:     { part:/^LogBark/, side:true },                                     // a fist round the near side of the log
-  firewood:{ part:/^Cone00[456]/, side:true },
+  firewood:{ part:/^SplitWood/, side:true },
   mug:     { part:/^MugHandle/, upright:true, body:/^MugBody/, scale:.95, armDir:[.62, -.5, .6], backDir:[1, .15, -.55] },   // forearm up from the lower right, fingers through the handle toward the mug, back of the hand to the right and a little away, thumb over the top
 };
 const _sv = new THREE.Vector3();
@@ -2287,10 +2308,16 @@ function startScoop(target){
 // hold the button with the shovel and it keeps digging wherever you look; walk while holding to clear a strip
 function shovelTarget(){
   const id = hoverId || '';
-  if (id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; return c && c.lvl >= .02 ? id : null; }
+  if (id.startsWith('snow')) return snowUnderAim() ? id : null;
   if (id.startsWith('pile')){ const P = PILES[+id.slice(4)]; return P && P.lvl > 0 ? id : null; }
   if (id === 'door' && N.drift > 0) return 'drift';
   return null;
+}
+// is there snow worth a scoop where the blade would bite (anywhere across its width)? Bare boards: no.
+function snowUnderAim(){
+  const a = scoopAim(), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+  for (const o of [0, -.3, .3]) if (snowLvlAt(a.x + rx * o, a.z + rz * o) >= SNOW_CLEAR) return true;
+  return false;
 }
 function holdShovel(){
   if (!mouseHeld || MG.scoop || mode !== 'play' || !(locked || dragLook) || !G.hasShovel || N.crate || CAT.carried || FISH.on) return false;
@@ -2304,7 +2331,9 @@ function updateScoop(dt){
   if (!S.dug && S.t > .14){ S.dug = true; player.shake = Math.max(player.shake || 0, .5);
     const cell = S.target && S.target.startsWith('snow') ? SNOWCELLS[+S.target.slice(4)] : null;
     const at = S.target === 'drift' ? drift.position : cell ? (S.at || { x:player.pos.x + fx * 1.0, z:player.pos.z + fz * 1.0 }) : { x:player.pos.x + fx * 1.1, z:player.pos.z + fz * 1.1 };
-    for (let k = 0; k < 6; k++) bit(R() < .3 ? BITMAT.snowDim : BITMAT.snow, at.x + (R() - .5) * .3, .08, at.z + (R() - .5) * .3, (R() - .5) * .6, .5 + R() * .6, (R() - .5) * .6, .015 + R() * .015, .6); }
+    const deep = cell ? snowLvlAt(at.x, at.z) : 1, n = 6 + Math.round(deep * 10);   // deeper snow: a bigger, chunkier burst where the blade bites
+    for (let k = 0; k < n; k++) bit(R() < .3 ? BITMAT.snowDim : BITMAT.snow, at.x + (R() - .5) * .34, .08, at.z + (R() - .5) * .34, (R() - .5) * .8, .5 + R() * (.6 + deep * .6), (R() - .5) * .8, .015 + R() * (.015 + deep * .015), .6 + deep * .3);
+    for (let k = 0; k < 2 + deep * 4; k++) emit(steam, at.x + (R() - .5) * .3, .1, at.z + (R() - .5) * .3, (R() - .5) * .25, .25 + R() * .3, (R() - .5) * .25, .9); }   // and a soft puff of powder
   if (!S.tossed && S.t > .42){ S.tossed = true;
     noiseHit({ dur:.22, type:'bandpass', freq:1200, q:.8, vol:.08, buf:'white' });
     const ox = camera.position.x + fx * 1.05 + rx * .45, oz = camera.position.z + fz * 1.05 + rz * .45, oy = camera.position.y - .35;   // far enough from the lens not to bloom
@@ -5342,7 +5371,19 @@ function buyCrate(live){
 /* ---------- Snow piles up on the porch and the path through the night. Shovel it. ---------- */
 const SNOWCELLS = [];
 {
-  const snowM = new THREE.MeshStandardMaterial({ color:0xEEF3FA, roughness:1, flatShading:true }), stoneM = new THREE.MeshStandardMaterial({ color:0x737683, roughness:.9, flatShading:true });
+  // Soft-shaded snow, tinted per vertex (thin and trodden snow reads a little grey-blue, deep snow bright), with a
+  // scatter of tiny glints that wink as you move your head.
+  const snowM = new THREE.MeshStandardMaterial({ color:0xFFFFFF, roughness:.92, vertexColors:true }), stoneM = new THREE.MeshStandardMaterial({ color:0x737683, roughness:.9, flatShading:true });
+  snowM.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnowW;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSnowW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnowW;')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        { vec3 q = floor(vSnowW * 75.0); float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          vec3 V = normalize(cameraPosition - vSnowW); float tw = fract(h * 91.7 + dot(V, vec3(3.1, 5.7, 2.3)) * 1.7);
+          float g = step(.982, h) * smoothstep(.8, 1.0, tw); float lum = dot(gl_FragColor.rgb, vec3(.33));
+          gl_FragColor.rgb += g * vec3(.92, .96, 1.0) * (.25 + lum * 1.4); }`);
+  };
   // Each cell is a lumpy heightfield, about eleven vertices a metre, and every vertex keeps its own snow level: the shovel
   // carves bites out where it digs, so you see boards and stones come through. Where the snow is thin the surface
   // dips under the boards, so the edge of a patch is ragged, never a flat sheet with straight sides.
@@ -5354,10 +5395,11 @@ const SNOWCELLS = [];
     return lerp(lerp(hash(i, j), hash(i + 1, j), su), lerp(hash(i, j + 1), hash(i + 1, j + 1), su), sv); };
   const wob = (a, b) => (vn(a * 2.1, b * 2.1) * .65 + vn(a * 5.3 + 9, b * 5.3) * .35) * 2 - 1;   // -1..1, lumpy at two scales
   const mk = (x, z, w, d, y0, area) => {
-    const nx = Math.max(6, Math.round(w * 11)), nz = Math.max(6, Math.round(d * 11));
+    const nx = Math.max(6, Math.round(w * 15)), nz = Math.max(6, Math.round(d * 15));
     const g = new THREE.PlaneGeometry(w, d, nx, nz); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, [ax0, ax1, az0, az1] = AREA[area]; let seed = Math.abs((x * 131 + z * 77) | 0) + 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const base = new Float32Array(p.count), patch = new Float32Array(p.count), lv = new Float32Array(p.count), disp = new Float32Array(p.count);
+    const base = new Float32Array(p.count), patch = new Float32Array(p.count), lv = new Float32Array(p.count), disp = new Float32Array(p.count), pack = new Float32Array(p.count);
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3));
     for (let i = 0; i < p.count; i++){
       const lx = p.getX(i), lz = p.getZ(i), wx = +(x + lx).toFixed(4), wz = +(z + lz).toFixed(4);
       const edge = Math.min(wx - ax0, ax1 - wx, wz - az0, az1 - wz);
@@ -5369,7 +5411,7 @@ const SNOWCELLS = [];
       if (inner){ p.setX(i, lx + (hash(wx + 3, wz) - .5) * .035); p.setZ(i, lz + (hash(wx, wz + 3) - .5) * .035); }
     }
     const m = new THREE.Mesh(g, snowM); m.position.set(x, y0 + .004, z); m.receiveShadow = true; m.visible = false; scene.add(m);
-    const c = { m, x, z, w, d, area, lvl:0, base, patch, lv, disp, dirty:true }; tag(m, 'snow' + SNOWCELLS.length); SNOWCELLS.push(c);
+    const c = { m, x, z, w, d, area, lvl:0, base, patch, lv, disp, pack, dirty:true }; tag(m, 'snow' + SNOWCELLS.length); SNOWCELLS.push(c);
     if (area === 'path') for (const [ox, oz, r] of [[-.2, -.17, .25], [.2, .19, .27]]){   // flat stepping stones under the path snow
       const st = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, .04, 7), stoneM); st.position.set(x + ox, .012, z + oz); st.rotation.y = rnd() * 3; st.receiveShadow = true; scene.add(st); }
   };
@@ -5394,8 +5436,19 @@ function updatePiles(dt){
 }
 function refillPiles(){ PILES.forEach(P => { P.lvl = 1; }); }
 const snowedIn = () => SNOWCELLS.reduce((a, c) => a + c.lvl, 0) / SNOWCELLS.length;
+// How much of the porch and path is shovelled: the share of the ground where the snow is down to bare boards and
+// stones (below SNOW_CLEAR). This drives the progress bar and ALL CLEAR, so a fresh dusting on a patch you already
+// dug doesn't undo your work, and there's always a finish line.
+const SNOW_CLEAR = .15, ALL_CLEAR = .95;
+let clearFracCache = 1;
+function measureClear(){
+  let n = 0, k = 0;
+  for (const c of SNOWCELLS) for (let i = 0; i < c.lv.length; i++){ if (c.base[i] < .03) continue; n++; if (c.lv[i] < SNOW_CLEAR) k++; }
+  return clearFracCache = n ? k / n : 1;
+}
+const snowClearFrac = () => clearFracCache;
 function cellLevel(c){ let a = 0; for (let i = 0; i < c.lv.length; i++) a += c.lv[i]; c.lvl = a / c.lv.length; return c.lvl; }
-function setCellLevel(c, v){ c.lv.fill(v); c.disp.fill(v); c.lvl = v; c.dirty = true; }
+function setCellLevel(c, v){ c.lv.fill(v); c.disp.fill(v); c.pack.fill(0); c.lvl = v; c.dirty = true; measureClear(); }
 // The porch and path carry over: each night starts with the snow you left at dawn (dug strips and all, saved one
 // character a point), and snow keeps falling through the night at the usual rate. A blizzard starts it buried again.
 function saveSnow(){ if (G) G.snow = SNOWCELLS.map(c => Array.from(c.lv, v => Math.round(clamp(v, 0, 1) * 35).toString(36)).join('')); }
@@ -5405,8 +5458,9 @@ function resetSnow(){
   SNOWCELLS.forEach((c, i) => {
     if (!keep){ setCellLevel(c, c.area === 'porch' ? .25 : fresh); return; }
     for (let k = 0; k < c.lv.length; k++) c.lv[k] = c.disp[k] = parseInt(S[i][k], 36) / 35;
-    cellLevel(c); c.dirty = true; });
-  if (N) N.snowClear = SNOWCELLS.every(k => k.lvl < .05);
+    c.pack.fill(0); cellLevel(c); c.dirty = true; });
+  measureClear();
+  if (N){ N.snowClear = snowClearFrac() >= ALL_CLEAR; N.snowMilestone = Math.floor(snowClearFrac() * 4); }
 }
 function snowAt(x, z){ for (const c of SNOWCELLS) if (Math.abs(x - c.x) < c.w / 2 && Math.abs(z - c.z) < c.d / 2) return c; return null; }
 // the snow level right under a point (for wading and footsteps), not the cell's average
@@ -5416,8 +5470,9 @@ function snowLvlAt(x, z){
   const i = Math.round(clamp((x - c.x) / c.w + .5, 0, 1) * nx), j = Math.round(clamp((z - c.z) / c.d + .5, 0, 1) * nz);
   return c.lv[j * (nx + 1) + i];
 }
+const SNOW_DEEP = [.97, .985, 1], SNOW_THIN = [.78, .82, .9], SNOW_PACKED = [.8, .86, .97];
 function drawSnowCell(c, dt){
-  const p = c.m.geometry.attributes.position; let any = false, moved = false;
+  const p = c.m.geometry.attributes.position, col = c.m.geometry.attributes.color; let any = false, moved = false;
   const k = Math.min(1, dt * 10);
   for (let i = 0; i < p.count; i++){
     const d0 = c.disp[i], d = d0 + (c.lv[i] - d0) * k; c.disp[i] = d; if (Math.abs(d - d0) > 1e-4) moved = true;
@@ -5425,7 +5480,13 @@ function drawSnowCell(c, dt){
     const h = c.base[i] * Math.pow(cover, .65);
     p.setY(i, h < .012 ? -.03 : h); if (h >= .012) any = true;   // too thin to show: tuck it under the boards, so a patch's edge is ragged
   }
-  if (moved || c.dirty){ p.needsUpdate = true; c.m.geometry.computeVertexNormals(); c.m.geometry.computeBoundingSphere(); c.dirty = false; }
+  if (moved || c.dirty){
+    for (let i = 0; i < p.count; i++){   // thin snow is grey-blue where the boards show through; trodden snow packs bluer
+      const th = clamp(c.disp[i] * 2.2, 0, 1), pk = c.pack[i] * .8;
+      for (let j = 0; j < 3; j++) col.array[i * 3 + j] = lerp(lerp(SNOW_THIN[j], SNOW_DEEP[j], th), SNOW_PACKED[j], pk);
+    }
+    col.needsUpdate = true; p.needsUpdate = true; c.m.geometry.computeVertexNormals(); c.m.geometry.computeBoundingSphere(); c.dirty = false;
+  }
   c.m.visible = any;
 }
 let snowFallAcc = 0;
@@ -5435,38 +5496,83 @@ function updateSnowCells(dt){
   snowFallAcc += dt;
   const fall = snowFallAcc >= .25 && mode === 'play';   // fresh snow settles a few times a second, not every frame
   SNOWCELLS.forEach(c => {
-    if (fall){ const add = rate * snowFallAcc * (c.area === 'path' && U('path') ? .5 : 1) * (c.area === 'porch' ? .7 : 1); for (let i = 0; i < c.lv.length; i++) c.lv[i] = Math.min(1, c.lv[i] + add); c.dirty = true; cellLevel(c); }
+    if (fall && rate > 0){
+      const add = rate * snowFallAcc * (c.area === 'path' && U('path') ? .5 : 1) * (c.area === 'porch' ? .7 : 1);
+      for (let i = 0; i < c.lv.length; i++){
+        // it drifts in unevenly (the hollows fill first), and it is slow to stick to boards you've just shovelled,
+        // so a cleared porch stays clear for a good couple of minutes
+        const bare = c.lv[i] < SNOW_CLEAR;
+        c.lv[i] = Math.min(1, c.lv[i] + add * (1.35 - .7 * c.patch[i]) * (bare ? .45 : 1));
+        if (c.pack[i] > 0) c.pack[i] = Math.max(0, c.pack[i] - add * 3);   // fresh snow covers old footprints
+      }
+      c.dirty = true; cellLevel(c);
+    }
     drawSnowCell(c, dt);
   });
-  if (fall) snowFallAcc = 0;
-  if (N.snowClear && snowedIn() > .25) N.snowClear = false;
+  if (fall){
+    snowFallAcc = 0; const f = measureClear();
+    if (N.snowClear && f < .75) N.snowClear = false;
+    N.snowMilestone = Math.min(N.snowMilestone ?? 0, Math.floor(f * 4));
+  }
 }
 // One shovelful: a blade-wide bite of snow where you dug, deepest in the middle. Thin snow comes up in one pass, and the
-// crumbs left at the edge of a bite go too, so you are never chasing specks.
+// crumbs left at the edge of a bite go too, so you are never chasing specks. Returns how much snow came up.
 function carveSnow(x, z, yaw){
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), W = .42, L = .36;   // half-width across the blade, half-length along the throw
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), W = .48, L = .4;   // half-width across the blade, half-length along the throw
+  let moved = 0;
   SNOWCELLS.forEach(c => {
     if (Math.abs(x - c.x) > c.w / 2 + W + .1 || Math.abs(z - c.z) > c.d / 2 + W + .1) return;
     const p = c.m.geometry.attributes.position; let hit = false;
     for (let i = 0; i < p.count; i++){
       const dx = c.x + p.getX(i) - x, dz = c.z + p.getZ(i) - z, a = dx * fx + dz * fz, b = dx * -fz + dz * fx;
       const r = (a / L) ** 2 + (b / W) ** 2; if (r > 1) continue;
-      const take = r < .55 ? 1 : (1 - r) / .45 * .9;
-      let after = Math.max(0, c.lv[i] - take); if (after < .14) after = 0;
-      c.lv[i] = after; hit = true;
+      const take = r < .6 ? 1 : (1 - r) / .4 * .9;
+      let after = Math.max(0, c.lv[i] - take); if (after < SNOW_CLEAR) after = 0;
+      moved += (c.lv[i] - after) * c.base[i]; c.lv[i] = after; c.pack[i] = 0; hit = true;
     }
     if (hit){ c.dirty = true; cellLevel(c); }
   });
+  return moved;
+}
+let pressSide = 1;
+// a boot pressing into the snow: a shallow, bluer dent that fresh snow slowly fills in
+function pressSnow(x, z, yaw){
+  const c = snowAt(x, z); if (!c) return;
+  const p = c.m.geometry.attributes.position, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  for (let i = 0; i < p.count; i++){
+    const dx = c.x + p.getX(i) - x, dz = c.z + p.getZ(i) - z; if (Math.abs(dx) > .16 || Math.abs(dz) > .16) continue;
+    const a = dx * fx + dz * fz, b = dx * -fz + dz * fx, r = (a / .15) ** 2 + (b / .085) ** 2; if (r > 1 || c.lv[i] < .25) continue;
+    c.lv[i] = Math.max(.2, c.lv[i] * (.55 + r * .3)); c.pack[i] = 1;
+  }
+  c.dirty = true; cellLevel(c);
 }
 function shovelSnowCell(c, at){
-  const before = SNOWCELLS.reduce((a, k) => a + k.lvl, 0);
-  SNOWCELLS.forEach(k => { if (k.lvl >= .1) k.wasDeep = true; });
-  if (at) carveSnow(at.x, at.z, player.yaw);
-  else setCellLevel(c, Math.max(0, c.lvl - .34));   // no aim point (the playtest bot): the old even scoop
-  SNOWCELLS.forEach(k => { if (k.wasDeep && k.lvl < .02){ k.wasDeep = false; tone({ freq:880, dur:.12, type:'triangle', vol:.05, verb:.3 }); } });   // a bright ping as a patch comes clear
-  if (SNOWCELLS.reduce((a, k) => a + k.lvl, 0) < before - .001){ N.scoops = (N.scoops || 0) + 1; comboNote(Math.min(8, N.scoops % 9), false); }
-  if (!N.snowClear && SNOWCELLS.every(k => k.lvl < .05)){ N.snowClear = true; coinFly(5); jackpotSound(); popStyled('ALL CLEAR!', 'The porch and path are shovelled · guests will rate the inn higher', 'gold'); }
+  const f0 = snowClearFrac();
+  let moved;
+  if (at) moved = carveSnow(at.x, at.z, player.yaw);
+  else { const b = c.lvl; setCellLevel(c, Math.max(0, c.lvl - .34)); moved = (b - c.lvl) * .1; }   // no aim point (the playtest bot): the old even scoop
+  const f = measureClear(), gain = f - f0;
+  if (moved > .001){ N.scoops = (N.scoops || 0) + 1; MG.lastLoad = moved; }
+  if (gain > .001){
+    comboNote(Math.round(f * 8), false);   // each bite rings a little higher as the porch comes clear
+    snowBarBump(gain);
+  }
+  const q = Math.floor(f * 4);
+  if (q > (N.snowMilestone ?? 0) && q < 4){ N.snowMilestone = q;   // a quarter, half, three quarters clear
+    [659, 784, 988].slice(0, q).forEach((fq, i) => tone({ t:i * .07, freq:fq, dur:.35, type:'triangle', vol:.05, verb:.4 }));
+    snowBarBump(0, ['', 'A quarter clear', 'Halfway there', 'Nearly done'][q]); }
+  if (!N.snowClear && f >= ALL_CLEAR){
+    N.snowClear = true; N.snowMilestone = 4; jackpotSound(); snowBarBump(0, 'All clear');
+    const first = !N.clearPaid; N.clearPaid = true; coinFly(first ? 5 : 2);
+    popStyled('ALL CLEAR!', first ? 'The porch and path are shovelled · guests will rate the inn higher' : 'Spotless again', 'gold');
+    for (const k of SNOWCELLS) for (let n = 0; n < 3; n++)   // a glittering puff over the whole porch and path
+      bit(BITMAT.snow, k.x + (R() - .5) * k.w, .05, k.z + (R() - .5) * k.d, (R() - .5) * .5, 1.2 + R() * 1.4, (R() - .5) * .5, .014 + R() * .014, 1.1);
+  }
 }
+// the progress bar under HOLD gives a little kick for every bite that clears ground, and says so at each quarter
+let snowBarFx = null;
+function snowBarBump(gain, word){ const now = performance.now(), prev = snowBarFx && now - snowBarFx.t < 1400 ? snowBarFx : null;
+  snowBarFx = { t:now, gain:gain || (prev && now - prev.t < 200 ? prev.gain : 0), word:word || (prev ? prev.word : '') }; }   // this bite's gain; a milestone word lingers a moment
 function arriveKnocking(){
   guests.filter(g => g.state === 'knocking').forEach((g, k) => {
     let p = g.p;
@@ -6826,7 +6932,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB') openShop();
   if (e.code === 'KeyQ') cycleItem(1);
   if (e.code === 'KeyG') dropHeld();
-  if (/^Digit[1-9]$/.test(e.code) && N && !CAT.carried){ const k = invItems()[+e.code.slice(5) - 1]; if (k && k !== N.sel){ N.sel = k; N.handsFree = false; refreshHands(); SFX.tick(); } }
+  if (/^Digit[1-9]$/.test(e.code) && N && !CAT.carried){ const k = invItems()[+e.code.slice(5) - 1]; if (k) selectSlot(k === N.sel && !N.handsFree ? null : k); }   // the same number again: empty your hands
+  if ((e.code === 'KeyX' || e.code === 'Digit0') && N) toggleHands();
   if (e.code === 'F9' || e.code === 'Backquote'){ openAdmin(); e.preventDefault(); }
   if (e.code === 'Space'){ e.preventDefault(); if (player.y <= .001 && player.crouch < .4){ player.vy = 3.3; SFX.jump(); } }
   if (e.code === 'KeyT' && wishTut){ finishWishTut(false); toast('Tips hidden.'); }
@@ -6961,7 +7068,7 @@ function updatePlayer(dt){
     collide(player.pos);
     player.bob += dt * speed * 3.2;
     player.stepT -= dt * speed;
-    if (player.stepT <= 0 && player.y <= 0){ player.stepT = 1.25; SFX.step(isOutside(), player.crouch > .5); if (isOutside() && player.pos.z > 5.1) footprint(); }
+    if (player.stepT <= 0 && player.y <= 0){ player.stepT = 1.25; SFX.step(isOutside(), player.crouch > .5); if (isOutside() && player.pos.z > 5.1) footprint(); if (isOutside()){ pressSide = -pressSide; pressSnow(player.pos.x + Math.cos(player.yaw) * .1 * pressSide, player.pos.z - Math.sin(player.yaw) * .1 * pressSide, player.yaw); } }
   } else player.bob *= Math.pow(.02, dt);
 }
 function updateCamera(t){
@@ -7086,9 +7193,9 @@ function promptFor(id){
   }
   if (id && id.startsWith('pile')){ const P = PILES[+id.slice(4)]; if (!P || P.lvl <= 0) return null;
     const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Hold', 'something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
-  if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || c.lvl < .05) return null;
+  if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || !snowUnderAim()) return null;   // bare boards under the crosshair: nothing to dig
     const deep = c.lvl > .66 ? 'Deep snow' : c.lvl > .33 ? 'Snow' : 'A dusting of snow';
-    return G.hasShovel ? ['Hold', '', false, 1 - snowedIn()] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
+    return G.hasShovel ? ['Hold', '', false, snowClearFrac()] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
@@ -8279,7 +8386,7 @@ function finishWishTut(ok){
 const LESSONS = [
   { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
   { key:'snow', when:() => G.night === 1 && snowedIn() > .25, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · hold ' + KEY('Left click') + ' to dig',
-    at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowedIn() < .3, max:70 },
+    at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowClearFrac() > .7, max:70 },
 ];
 let lesson = null;
 function updateLessons(t, dt){
@@ -8385,13 +8492,16 @@ function refreshHands(){
   syncSel();
   if (CAT.carried){ $('#hands').innerHTML = '<div class="item card sel"><div class="tile">' + ICONS.cat + '</div><span class="n">1x</span><small>' + G.catName + ' · E or G to set down</small></div>'; return; }
   const a = invItems();
-  $('#hands').innerHTML = a.map((k, i) => { const [icon, n, label] = INV[k]();
-    return `<div class="item card${k === N.sel ? ' sel' : ''}"><span class="key">${i + 1}</span><div class="tile">${ICONS[icon]}</div><span class="n">${n}</span><small>${label}</small></div>`; }).join('')
+  // the empty-hands slot: small and quiet, only labelled while it's the one you've picked
+  const bare = a.length ? `<div class="item card bare${N.handsFree ? ' sel' : ''}"><span class="key">X</span><div class="tile">${ICONS.hand}</div><small>${N.handsFree ? 'Empty hands' : ''}</small></div>` : '';
+  $('#hands').innerHTML = bare + a.map((k, i) => { const [icon, n, label] = INV[k]();
+    return `<div class="item card${k === N.sel && !N.handsFree ? ' sel' : ''}"><span class="key">${i + 1}</span><div class="tile">${ICONS[icon]}</div><span class="n">${n}</span><small>${label}</small></div>`; }).join('')
     + (() => { const first = G.night === 1;   // the key reminders are for the first night; after that only the pack count stays
-      const h = [carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() : '', first && a.length > 1 ? 'Scroll · Q · 1-' + a.length : '', first && canDrop() ? 'G drop' : ''].filter(Boolean).join(' · ');
+      const h = [carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() : '', first && a.length ? 'Scroll · Q · 1-' + a.length + ' · X hands' : '', first && canDrop() ? 'G drop' : ''].filter(Boolean).join(' · ');
       return h ? '<div class="inv-hint">' + h + '</div>' : ''; })();
 }
 ICONS.shovel = ICONS_SHOVEL;
+ICONS.hand = '<svg viewBox="0 0 24 24"><path d="M7 20v-6.5L5.2 10.4a1.5 1.5 0 0 1 2.5-1.6L9 10.6V5.5a1.5 1.5 0 0 1 3 0V4.8a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-2 4.5V20Z" fill="#E9C39A" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 5.5V11M15 5.8V11" stroke="#B98A5E" stroke-width="1.2" stroke-linecap="round"/><path d="M7.4 17.5h8.8" stroke="#C0392B" stroke-width="2.4"/></svg>';
 let lastHud = 0, lastChores = '';
 function updateHud(t){
   if (t - lastHud < .12) return; lastHud = t;
@@ -8953,7 +9063,7 @@ function checklist(){
   if (N.fire < 20) urgent.push(['The fire is nearly out (' + woodHint + ')', 'urgent']);
   else if (N.fire < 40) urgent.push(['Feed the fire soon', '']);
   if (N.pot === 'cooking' && N.fire < 25) urgent.push(['The pot has gone off the boil', 'urgent']);
-  { const sv = snowedIn(); if (sv > .55) urgent.push(['Shovel the path (' + Math.round((1 - sv) * 100) + '% clear)', sv > .75 ? 'urgent' : '']); }
+  { const sv = snowedIn(); if (sv > .55) urgent.push(['Shovel the path (' + Math.round(snowClearFrac() * 100) + '% clear)', sv > .75 ? 'urgent' : '']); }
   L.push(...urgent.slice(0, 2));
   // one line per guest: their name and what they're hoping for, as icons (look at them for the details)
   const here = guests.filter(g => g.state === 'sitting' || g.state === 'fed' || g.state === 'arriving' || g.state === 'asleep');
@@ -9216,18 +9326,26 @@ function frame(){
   // interaction prompt
   if (mode === 'play'){
     const id = lookTarget(); hoverId = id;
-    const p = promptFor(id), el = $('#prompt');
+    let p = promptFor(id); const el = $('#prompt');
+    // mid-dig, or a moment after, the bar stays up even when the boards under the crosshair are already bare
+    if (!p && G.hasShovel && isOutside() && (MG.scoop || (snowBarFx && performance.now() - snowBarFx.t < 1600))) p = ['Hold', '', false, snowClearFrac()];
     // something you can use: just a little mouse with the left button lit; things you can't use yet still say why
     if (p && p[0]){ el.hidden = false; el.classList.toggle('dim', !!p[2]); el.classList.toggle('mouse', !p[2]);
       const html = p[2] ? '<span>' + p[0] + '</span>' + (p[1] ? `<span class="sub2">· ${p[1]}</span>` : '')
         : MOUSE_ICON + '<div class="act"><b>' + p[0] + '</b>' + (p[1] ? '<small>' + p[1] + '</small>' : '')
-          + (p[3] != null ? '<div class="sprog"><span class="track"><i></i></span><em></em></div>' : '') + '</div>';   // shovelling: how clear the porch and path are
+          + (p[3] != null ? '<div class="sprog"><span class="track"><i></i></span><em></em><b class="gain"></b></div>' : '') + '</div>';   // shovelling: how clear the porch and path are
       if (el.dataset.k !== html){ el.dataset.k = html; el.innerHTML = html; }   // only rewrite when it changes, so the little animations keep running
-      if (p[3] != null){ const v = Math.round(clamp(p[3], 0, 1) * 100), bar = el.querySelector('.sprog i');   // the bar slides as you dig, without a rewrite
-        bar.style.width = v + '%'; bar.parentNode.parentNode.classList.toggle('full', v >= 95); el.querySelector('.sprog em').textContent = v + '% clear'; } }
+      if (p[3] != null){ const v = Math.round(clamp(p[3], 0, 1) * 100), bar = el.querySelector('.sprog i'), sp = el.querySelector('.sprog');   // the bar slides as you dig, without a rewrite
+        const fx = snowBarFx, age = fx ? performance.now() - fx.t : 1e9;
+        bar.style.width = v + '%'; sp.classList.toggle('full', v >= 95);
+        sp.querySelector('em').textContent = fx && fx.word && age < 1400 ? fx.word : v + '% clear';
+        if (fx && sp.dataset.fx !== String(fx.t)){ sp.dataset.fx = fx.t;   // a little kick on every bite that clears ground
+          const g = sp.querySelector('.gain'), pct = Math.round(fx.gain * 100); g.textContent = pct >= 1 ? '+' + pct + '%' : '';
+          sp.classList.remove('bump'); void sp.offsetWidth; sp.classList.add('bump'); } } }
     else el.hidden = true;
     $('#cross').classList.toggle('hot', !!p && !p[2]);
-    if ((id || '') !== el.dataset.hid){ el.dataset.hid = id || ''; if (p && p[0]){ el.classList.remove('pin'); void el.offsetWidth; el.classList.add('pin'); } }   // the prompt drifts up into place
+    const hid = p && p[3] != null ? 'snow' : id || '';   // moving along the snow doesn't replay the drift-in
+    if (hid !== el.dataset.hid){ el.dataset.hid = hid; if (p && p[0]){ el.classList.remove('pin'); void el.offsetWidth; el.classList.add('pin'); } }   // the prompt drifts up into place
     updateHud(t);
     updateTeaching(t, dt);
     $('#lockHint').hidden = locked || dragLook;
@@ -9265,7 +9383,7 @@ $('#btnReviews').addEventListener('click', () => {
 });
 // the guide: everything the tutorial taught, one card per job, to look back at any time
 const GUIDE = () => [
-  ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold · ' + KEY('G') + ' drop a crate or log'],
+  ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold · ' + KEY('X') + ' empty your hands · ' + KEY('G') + ' drop a crate or log'],
   ['The fire', 'Look at the fire and press ' + KEY('E') + ' to add firewood. The fire warms the cabin, and the cabin warms you and your guests.'],
   ['Firewood', 'Take a log from the porch woodpile and set it on the chopping block. Hold ' + KEY('E') + ' with the axe and let go on the gold.'],
   ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. The board by the pantry lists every recipe you know.'],
@@ -9545,5 +9663,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>

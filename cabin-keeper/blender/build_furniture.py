@@ -3,7 +3,7 @@ Furniture and trees for Cabin Keeper: armchair, rocking chair, Christmas tree, s
 
   blender.exe -b --factory-startup --python build_furniture.py -- <out_dir> [--preview]
 
-Writes furniture.glb with top-level nodes Item_armchair, Item_rocker, Item_xmastree, Item_pine.
+Writes furniture.glb with top-level nodes Item_armchair, Item_rocker, Item_xmastree, Item_pine, Item_snowman.
 Chairs face -Y in Blender (the game's +Z) with their backs toward +Y. Fabric uses a material named "Fabric"
 so the game can recolour each chair. Christmas lights use materials Bulb1..3, the star uses "Star".
 Ornaments and lights are placed by ray casts so they sit on the branches instead of floating.
@@ -352,6 +352,115 @@ for i, (r, h, z) in enumerate([(1.35, 1.25, .75), (1.12, 1.1, 1.4), (.9, .98, 2.
     paint(t, [(M['Snow'], lambda c, n, z=z, h=h: n.z > .45 and (c.z > z + h * .55 or (random.random() < .35 and c.z > z + h * .15)))])
     put(t, pn)
 
+# ---------------------------------------------------------------- snowman (yard): faces -Y (the game's +Z)
+# Three hand-packed balls, a little lumpy and settled into each other, on a trodden mound. Coal eyes, smile and
+# buttons sit on the surface (ray cast), a carrot nose that droops a touch, a knitted beanie with a turned-up cuff
+# and a pompom, a striped scarf with a tail and fringe, and twig arms with little forks.
+from mathutils import noise as _sn
+for k, c, r in [('SnowShade', 0xDCE3EE, .95), ('Coal', 0x26221F, .6), ('Carrot', 0xE07B2C, .6), ('CarrotRing', 0xC9661F, .6),
+                ('Twig', 0x5A3D28, .9), ('ScarfRed', 0xC0392B, .9), ('ScarfCream', 0xF1E3CF, .9), ('Knit', 0x3F6B55, .95), ('KnitCuff', 0x355C48, .95), ('Pom', 0xF4E8D4, .95)]:
+    M[k] = mat(k, c, r)
+def lumpy(name, r, loc, m, squash=1.0, amp=.045, freq=2.2, seed=0.0, sub=3):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=r, location=(0, 0, 0))
+    o = bpy.context.active_object; o.name = name
+    for v in o.data.vertices:
+        d = v.co.normalized()
+        n = _sn.noise(d * freq + Vector((seed, seed * 1.3, -seed))) * amp + _sn.noise(d * freq * 2.7 + Vector((seed, 3, 1))) * amp * .35
+        v.co = d * r * (1 + n); v.co.z *= squash
+    o.location = loc; o.data.materials.clear(); o.data.materials.append(m); smooth(o)
+    return o
+x = 6.6
+sn = item('Item_snowman', x)
+mound = lumpy('SnowMound', .62, (x, 0, -.02), M['SnowShade'], squash=.2, amp=.08, freq=1.7, seed=4.2); put(mound, sn)
+b1 = lumpy('SnowBall1', .43, (x, 0, .38), M['Snow'], squash=.9, amp=.05, seed=1.1); put(b1, sn)
+b2 = lumpy('SnowBall2', .31, (x + .01, -.01, .9), M['Snow'], squash=.94, amp=.045, seed=2.3); put(b2, sn)
+b3 = lumpy('SnowHead', .215, (x, -.015, 1.3), M['Snow'], squash=.97, amp=.035, seed=3.7); put(b3, sn)
+# packed collars where the balls meet
+put(lumpy('SnowCollar1', .3, (x, 0, .7), M['Snow'], squash=.25, amp=.06, seed=5.5, sub=2), sn)
+put(lumpy('SnowCollar2', .2, (x, -.01, 1.14), M['Snow'], squash=.3, amp=.05, seed=6.1, sub=2), sn)
+def on_surface(obj, frm, to):
+    d = Vector(to) - Vector(frm); h = hit_any([obj], frm, d)
+    if not h: raise RuntimeError('missed ' + obj.name)
+    return h[1], h[2]
+# coal eyes
+for s_ in (-1, 1):
+    p, nrm = on_surface(b3, (x + s_ * .075, -1, 1.355), (x + s_ * .075, 0, 1.355))
+    put(aligned(ico('Eye%d' % (s_ + 1), .026, tuple(p + nrm * .006), M['Coal'], scale=(1, 1, .7), sub=1), nrm), sn)
+# a coal smile: five pieces on an arc under the nose
+for i in range(5):
+    a = (i - 2) * .32; zz = 1.235 + (1 - math.cos(a)) * .09
+    p, nrm = on_surface(b3, (x + math.sin(a) * .1, -1, zz), (x + math.sin(a) * .1, 0, zz))
+    put(aligned(ico('Smile%d' % i, .0145 + (.003 if i == 2 else 0), tuple(p + nrm * .004), M['Coal'], scale=(1, 1, .7), sub=1), nrm), sn)
+# coal buttons down the middle ball
+for i, zz in enumerate((1.02, .9, .78)):
+    p, nrm = on_surface(b2, (x + .01, -1, zz), (x + .01, 0, zz))
+    put(aligned(ico('Button%d' % i, .026, tuple(p + nrm * .005), M['Coal'], scale=(1, 1, .6), sub=1), nrm), sn)
+# the carrot: a lathe that tapers to a point with a couple of growth rings, drooping a touch at the tip
+p_nose, n_nose = on_surface(b3, (x, -1, 1.31), (x, 0, 1.31))
+prof = [(.033, 0), (.034, .02), (.03, .05), (.026, .08), (.02, .12), (.013, .16), (.006, .195), (.001, .215)]
+nose = lathe_obj('Nose', prof, [M['Carrot'], M['CarrotRing']], mat_of=lambda i: 1 if i in (2, 4) else 0, seg=10)
+ndir = Vector((0, -1, -.08)).normalized(); base = p_nose - ndir * .035
+nose.rotation_mode = 'QUATERNION'; nose.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(ndir); nose.location = base
+select_only(nose); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+for v in nose.data.vertices:   # bend in world space: the tip sags downward
+    t = max(0.0, (v.co - base).dot(ndir)) / .215; v.co.z -= t * t * .035
+put(nose, sn)
+# twig arms: a main stick with two little forks near the end
+def twig(name, a, b, r):
+    pts = [Vector(a).lerp(Vector(b), t) + Vector((0, 0, math.sin(t * 3.1) * .02)) for t in (0, .25, .5, .75, 1)]
+    return tube(name, [tuple(q_) for q_ in pts], r, M['Twig'], seg=6)
+for s_ in (-1, 1):
+    root = Vector((x + s_ * .2, 0, .98)); tip = Vector((x + s_ * .74, .04, 1.2 + (.08 if s_ > 0 else -.02)))
+    put(twig('Arm%d' % (s_ + 1), root, tip, .016), sn)
+    for j, (t, ang, ln) in enumerate(((.72, .9, .16), (.86, -.7, .12))):
+        st = root.lerp(tip, t); d = (tip - root).normalized()
+        f = Vector((d.x * math.cos(ang) - d.z * math.sin(ang) * s_, d.y, d.x * math.sin(ang) * s_ + d.z * math.cos(ang))).normalized()
+        put(twig('Fork%d%d' % (s_ + 1, j), st, st + f * ln, .009), sn)
+# the beanie: a knitted dome with ribs, a turned-up cuff and a pompom
+hat_prof = [(.2, 0), (.205, .03), (.2, .07), (.185, .11), (.155, .15), (.11, .18), (.05, .2), (.001, .205)]
+hat = lathe_obj('Beanie', hat_prof, [M['Knit']], seg=30)
+for v in hat.data.vertices:   # knitted ribs running up the dome
+    a = math.atan2(v.co.y, v.co.x); rr = math.hypot(v.co.x, v.co.y)
+    if rr > .01: k = 1 + .022 * math.cos(a * 15); v.co.x *= k; v.co.y *= k
+hat.location = (x, -.015, 1.43); hat.rotation_euler = (.12, -.1, 0); put(hat, sn)
+cuff = torus('BeanieCuff', .205, .036, (0, 0, 0), M['KnitCuff'], seg=30, ring=8); smooth(cuff)
+cuff.location = (x, -.015, 1.445); cuff.scale = (1, 1, .9); cuff.rotation_euler = (.12, -.1, 0); put(cuff, sn)
+bpy.context.view_layer.update()
+top = hat.matrix_world @ Vector((0, 0, .205))
+pom = lumpy('Pompom', .062, tuple(top + Vector((0, 0, .04))), M['Pom'], amp=.14, freq=4, seed=8.8, sub=2); put(pom, sn)
+# the scarf: a knitted band wrapped round the neck in red and cream stripes, and a tail hanging down the front
+# over the middle ball, with a fringe
+band = [(.17, -.055), (.205, -.052), (.225, -.03), (.23, 0), (.226, .03), (.208, .05), (.17, .054)]
+scf = lathe_obj('Scarf', band, [M['ScarfRed']], seg=36)
+for v in scf.data.vertices:   # a lumpy, hand-knitted wrap
+    a_ = math.atan2(v.co.y, v.co.x); k = 1 + .03 * math.sin(a_ * 3 + 1) + .015 * math.cos(a_ * 9); v.co.x *= k; v.co.y *= k; v.co.z += .012 * math.sin(a_ * 2)
+bpy.context.view_layer.update()   # stripes by column, painted while it still sits at the origin, so they run straight
+paint(scf, [(M['ScarfCream'], lambda c, n: int((math.atan2(c.y, c.x) + math.pi) / (2 * math.pi) * 36 + .5) % 4 == 0)])
+scf.location = (x, -.012, 1.125); scf.rotation_euler = (-.08, .05, 0); put(scf, sn)
+# the tail: a flat knitted strip that follows the curve of the middle ball
+W, TH = .085, .02
+path = []
+for i in range(9):
+    zz = 1.08 - i * .042; px = x + .11 + i * .004
+    p, nrm = on_surface(b2, (px, -1, zz), (px, 0, zz)); path.append((p + nrm * (.012 + .004 * (i == 0)), nrm))
+vs, fs, fm = [], [], []
+for p, nrm in path:
+    side = Vector((1, 0, 0))
+    for o in (p - side * W / 2, p + side * W / 2, p + side * W / 2 + nrm * TH, p - side * W / 2 + nrm * TH): vs.append(tuple(o))
+for i in range(len(path) - 1):
+    for k in range(4):
+        a0, a1 = i * 4 + k, i * 4 + (k + 1) % 4
+        fs.append((a0, a1, a1 + 4, a0 + 4)); fm.append(1 if (i // 2) % 2 else 0)
+fs.append((3, 2, 1, 0)); fm.append(0); e = (len(path) - 1) * 4; fs.append((e, e + 1, e + 2, e + 3)); fm.append(0)
+me = bpy.data.meshes.new('ScarfTail'); me.from_pydata(vs, [], fs); me.update()
+tl = bpy.data.objects.new('ScarfTail', me); coll().objects.link(tl); tl.data.materials.append(M['ScarfRed']); tl.data.materials.append(M['ScarfCream'])
+for i_, pg in enumerate(tl.data.polygons): pg.material_index = fm[i_]; pg.use_smooth = True
+put(tl, sn)
+endp, endn = path[-1]
+for k in range(6):
+    f0 = endp + Vector((-W / 2 + .007 + k * (W - .014) / 5, 0, 0)) + endn * (TH / 2)
+    put(tube('Fringe%d' % k, [tuple(f0), tuple(f0 + Vector(((k % 2 - .5) * .006, -.004, -.03))), tuple(f0 + Vector(((k % 3 - 1) * .006, -.002, -.058)))], .0042, M['ScarfRed'], seg=4), sn)
+
 if PREVIEW:
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_WORKBENCH'
@@ -371,6 +480,10 @@ if PREVIEW:
     cam.location = (2.8, -1.3, 1.0); d = Vector((2.8, 0, .92)) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     sc.render.filepath = os.path.join(OUT, 'preview_tree_close.png')
     bpy.ops.render.render(write_still=True)
+    for nm, loc in (('snowman', (6.6 + .9, -2.6, 1.3)), ('snowman_face', (6.6 + .25, -1.1, 1.38))):
+        cam.location = loc; d = Vector((6.6, 0, .85 if nm == 'snowman' else 1.3)) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(OUT, 'preview_' + nm + '.png')
+        bpy.ops.render.render(write_still=True)
 
 for r in roots: r.location = (0, 0, 0)
 bpy.ops.object.select_all(action='DESELECT')
