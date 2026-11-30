@@ -16,7 +16,7 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - Test: launch the exe with `--remote-debugging-port=9333` and drive it over CDP.
 
 ## Working together
-Two people build this game, each with their own Claude. The shared copy is the private GitHub repo (`origin`).
+Two people build this game, each with their own Claude. The shared copy is the private GitHub repo (`origin`). GitHub accounts: `RuxanFN` (owner) and `CKS1129`.
 - Start every session with `git pull` on `main`, so you have the other person's latest work.
 - Never commit straight to `main`. Work on a branch, push it, and open a pull request. Merge only after the other person (or their Claude) has looked at it, unless the owner says otherwise.
 - Keep pull requests small and merge them soon. `cabin-keeper.html` is one big file, so long-lived branches end in merge conflicts.
