@@ -710,6 +710,11 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       <p id="tConfirmP" style="--i:1"></p>
       <div class="tpair" style="--i:2"><button class="tbtn" id="btnKeep" type="button">Keep my save</button><button class="tbtn warn" id="btnWipe" type="button">Start over</button></div>
     </div>
+    <div class="tview tconfirm" id="tKeeper" role="dialog" aria-labelledby="tKeeperH" aria-describedby="tKeeperP" hidden>
+      <h2 id="tKeeperH" style="--i:0">Who keeps the inn?</h2>
+      <p id="tKeeperP" style="--i:1">Grandma Ada left her cabin to her grandchild. That's you.</p>
+      <div class="tpair" style="--i:2"><button class="tbtn" id="btnKeeperF" type="button">Granddaughter</button><button class="tbtn" id="btnKeeperM" type="button">Grandson</button></div>
+    </div>
     <section class="tview tset" id="tSettings" aria-label="Settings" hidden>
       <div class="gkick tsetk">Settings</div>
       <div class="ttabs" role="tablist" style="--i:0">
@@ -725,6 +730,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       <div class="tpane" data-pane="graphics" role="tabpanel" style="--i:1" hidden>
         <div class="trow" id="tFullRow" style="--i:0"><span>Fullscreen</span><button class="ttoggle" id="tFull" type="button" role="switch" aria-checked="false" aria-label="Fullscreen"><i></i></button><output></output></div>
         <label class="trow" style="--i:1"><span>Field of view</span><input type="range" data-set="fov" min="55" max="95" step="1"><output></output></label>
+        <div class="trow" id="tKeeperRow" style="--i:3"><span>Keeper</span><button class="ttoggle" id="tKeeperT" type="button" role="switch" aria-checked="false" aria-label="Play as Ada's grandson"><i></i></button><output></output></div>
         <label class="trow" style="--i:2"><span>Head bob</span><input type="range" data-set="bob" min="0" max="1" step="0.1"><output></output></label>
       </div>
       <div class="tpane" data-pane="controls" role="tabpanel" style="--i:1" hidden>
@@ -1861,7 +1867,7 @@ const vmRoot = new THREE.Group(); vmScene.add(vmRoot);
 const vmHemi = new THREE.HemisphereLight(0xffe2c4, 0x2a1d16, 1.1); vmScene.add(vmHemi);
 const vmKey = new THREE.DirectionalLight(0xffd2a0, 1.5); vmKey.position.set(-1, 2, 1.5); vmScene.add(vmKey);
 const hand = new THREE.Group(); vmRoot.add(hand);
-const HAND_REST = new THREE.Vector3(.3, -.3, -.55);
+const HAND_REST = new THREE.Vector3(.19, -.21, -.55);   // up and in enough that your hands show under what you hold
 let held = { key:null, obj:null }, swing = null, swapT = 1, lastYaw = 0, swayX = 0, swayY = 0;
 function invItems(){
   if (!N || !G) return [];
@@ -2046,6 +2052,51 @@ function buildHeld(key){
   } else return null;
   return g;
 }
+/* ---- The keeper's arms: a right hand on the grip of whatever you hold, a left one for two-handed things ----
+   at: where the hand sits in the held group, dir: which way the forearm runs back toward you, roll: turn about it,
+   pose: 'grip' (a fist round a handle) or 'flat' (palm up, holding something from below). parent: a named node to ride
+   on (the axe and shovel pivots, so the hands follow the swing). */
+const HANDS = {
+  axe:      { parent:'pivot', r:{ at:[0, -.1, .02], dir:[.25, -.35, 1], roll:1.6, pose:'grip' } },
+  shovel:   { parent:'spivot', r:{ at:[.03, .09, .12], dir:[.3, -.55, 1], roll:1.2, pose:'grip' }, l:{ at:[-.17, -.05, -.17], dir:[-.5, -.6, 1], roll:-1.3, pose:'grip' } },
+  rod:      { r:{ at:[.02, -.16, .06], dir:[.3, -.5, 1], roll:1.4, pose:'grip' } },
+  log:      { r:{ at:[.07, -.04, .06], dir:[.5, -.45, .8], roll:1.5, pose:'grip' } },
+  firewood: { r:{ at:[.06, -.04, .07], dir:[.5, -.45, .8], roll:1.5, pose:'grip' } },
+  bowl:     { r:{ at:[.0, -.05, .07], dir:[.32, -.35, 1], roll:3.34, pose:'flat' } },
+  mug:      { r:{ at:[.09, .03, .1], dir:[.55, -.55, .6], roll:1.9, pose:'grip' } },
+  basket:   { r:{ at:[-.06, .04, 0], dir:[.3, -.4, 1], roll:1.5, pose:'grip' } },
+  lantern:  { r:{ at:[-.02, .07, .03], dir:[.3, -.3, 1], roll:1.5, pose:'grip' } },
+  blanket:  { r:{ at:[.07, -.05, .05], dir:[.45, -.3, 1], roll:3.44, pose:'flat' }, l:{ at:[-.16, -.04, 0], dir:[-.4, -.3, 1], roll:2.84, pose:'flat' } },
+  tray:     { r:{ at:[.09, -.035, .04], dir:[.45, -.3, 1], roll:3.44, pose:'flat' }, l:{ at:[-.13, -.03, 0], dir:[-.4, -.3, 1], roll:2.84, pose:'flat' } },
+  cookies:  { r:{ at:[.04, -.035, .07], dir:[.35, -.35, 1], roll:3.39, pose:'flat' } },
+  crate:    { r:{ at:[-.005, -.1, -.06], dir:[.55, -.35, 1], roll:1.5, pose:'grip' }, l:{ at:[-.395, -.1, -.08], dir:[-.55, -.35, 1], roll:-1.5, pose:'grip' } },
+};
+const ARM_SCALE = 1.7;   // held things are drawn a bit larger than life, so the hands are too
+const _armZ = new THREE.Vector3(0, 0, 1), _armQ = new THREE.Quaternion(), _armR = new THREE.Quaternion();
+function makeArm(spec, left){
+  const keeper = G && G.keeper === 'm' ? 'm' : 'f', m = itemClone('Item_arm_' + keeper + '_' + spec.pose); if (!m) return null;
+  m.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.castShadow = false; } });   // mirrored for the left
+  const d = new THREE.Vector3(...spec.dir).normalize();
+  _armQ.setFromUnitVectors(_armZ, d); _armR.setFromAxisAngle(_armZ, spec.roll || 0); m.quaternion.copy(_armQ).multiply(_armR);
+  m.position.set(...spec.at); const k = spec.scale || ARM_SCALE; m.scale.set(left ? -k : k, k, k); m.name = left ? 'armL' : 'armR'; return m;
+}
+function addArms(g, kind){
+  const H = HANDS[kind]; if (!H || !g || !MODELS.items) return;
+  const host = H.parent ? g.getObjectByName(H.parent) || g : g;
+  if (H.r){ const a = makeArm(H.r, false); if (a) host.add(a); }
+  if (H.l){ const a = makeArm(H.l, true); if (a) host.add(a); }
+}
+// Biscuit in your arms: two palms under her, in the world with her rather than drawn over everything
+const catArms = new THREE.Group(); catArms.visible = false; scene.add(catArms); let catArmsKeeper = null;
+function updateCatArms(){
+  const on = !!(CAT.carried && MODELS.items); catArms.visible = on; if (!on) return;
+  const keeper = G && G.keeper === 'm' ? 'm' : 'f';
+  if (catArmsKeeper !== keeper){ catArmsKeeper = keeper; catArms.clear();
+    const r = makeArm({ at:[.2, .19, .12], dir:[.55, -.5, 1], roll:Math.PI + .9, pose:'flat', scale:1.15 }, false), l = makeArm({ at:[-.2, .19, .08], dir:[-.55, -.5, 1], roll:Math.PI - .9, pose:'flat', scale:1.15 }, true);   // palms cupped round her sides
+    [r, l].forEach(a => { if (a){ a.traverse(o => { if (o.isMesh) o.castShadow = true; }); catArms.add(a); } }); }
+  catArms.position.copy(cat.position); catArms.rotation.set(0, player.yaw, 0);
+}
+
 function makeShovel(){
   const g = new THREE.Group();
   const model = MODELS.items && itemClone('Item_shovel');   // the Blender-built shovel: scoop face toward +z, handle up +y
@@ -2132,11 +2183,14 @@ function startSwing(target){
 function updateViewModel(dt, t){
   vmRoot.position.copy(camera.position); vmRoot.quaternion.copy(camera.quaternion);
   const key = heldKey();
-  if (key !== held.key){
+  const keeper = G && G.keeper === 'm' ? 'm' : 'f';
+  if (key !== held.key || keeper !== held.keeper){
     if (held.obj) hand.remove(held.obj);
-    held.obj = buildHeld(key); held.key = key; swapT = 0;
+    held.obj = buildHeld(key); if (held.obj) addArms(held.obj, (key || '').split(':')[0]);
+    if (key !== held.key) swapT = 0; held.key = key; held.keeper = keeper;
     if (held.obj) hand.add(held.obj);
   }
+  updateCatArms();
   if (axe) axe.visible = !(G && G.hasAxe);
   if (held.obj && (held.key === 'mug' || (held.key || '').startsWith('bowl'))) animateDish(held.obj, t, dt, !(held.key.startsWith('bowl') && N && N.bowlCold));
   swapT = Math.min(1, swapT + dt * 4);
@@ -8656,6 +8710,8 @@ if (window.desktop){ window.desktop.isFullscreen().then(FS.label); window.deskto
 else { document.addEventListener('fullscreenchange', () => FS.label(!!document.fullscreenElement)); FS.label(!!document.fullscreenElement); }
 if (!FS.can) $('#tFullRow').hidden = true;
 $('#tFull').addEventListener('click', FS.toggle);
+function syncKeeper(){ const m = G && G.keeper === 'm'; $('#tKeeperT').setAttribute('aria-checked', m ? 'true' : 'false'); $('#tKeeperRow output').textContent = m ? 'Grandson' : 'Granddaughter'; }
+$('#tKeeperT').addEventListener('click', () => { if (!G) return; G.keeper = G.keeper === 'm' ? 'f' : 'm'; keeperPick = G.keeper; saveGame(); syncKeeper(); });
 // Pause menu "Title": the scene dims, then the menu comes back in
 $('#btnQuit').addEventListener('click', () => {
   const f = $('#fade'); f.classList.remove('boot'); f.classList.add('quick', 'on'); $('#pauseScreen').hidden = true; menuOff($('#pauseScreen'));
@@ -8669,7 +8725,7 @@ function paintSetting(el){
   el.style.setProperty('--p', ((v - el.min) / (el.max - el.min) * 100) + '%');
   const out = el.parentElement.querySelector('output'); if (out) out.textContent = SET_FMT[el.dataset.set](v);
 }
-function syncSettings(){ document.querySelectorAll('input[data-set]').forEach(el => { el.value = settings[el.dataset.set]; paintSetting(el); }); }
+function syncSettings(){ document.querySelectorAll('input[data-set]').forEach(el => { el.value = settings[el.dataset.set]; paintSetting(el); }); if (typeof syncKeeper === 'function') syncKeeper(); }
 document.querySelectorAll('input[data-set]').forEach(el => {
   el.addEventListener('input', () => {
     const key = el.dataset.set; settings[key] = +el.value;
@@ -8689,7 +8745,7 @@ syncSettings();
    menu opens it, so the title and the pause menu show exactly the same settings. */
 const TM = { root:null, views:{}, view:'main', busy:false, esc:null };
 const titleEl = $('#titleScreen'), setEl = $('#tSettings');
-const TITLE_VIEWS = { main:$('#tMain'), confirm:$('#tConfirm'), settings:setEl };
+const TITLE_VIEWS = { main:$('#tMain'), confirm:$('#tConfirm'), keeper:$('#tKeeper'), settings:setEl };
 const PICKABLE = '.tbtn, .ttab, .favour, .buy, input[data-set], .ttoggle';
 function menuOn(root, views, esc){
   TM.root = root; TM.views = views; TM.view = 'main'; TM.busy = false; TM.esc = esc || null;
@@ -8764,7 +8820,7 @@ function showTitle(){
   mode = 'title'; setupTitle(); syncSettings();
   titleEl.querySelector('.tcol').appendChild(setEl);
   for (const [k, v] of Object.entries(TITLE_VIEWS)){ v.hidden = k !== 'main'; v.classList.remove('vin', 'vout'); }
-  menuOn(titleEl, TITLE_VIEWS, () => { if (TM.view === 'confirm') $('#btnKeep').click(); });
+  menuOn(titleEl, TITLE_VIEWS, () => { if (TM.view === 'confirm') $('#btnKeep').click(); else if (TM.view === 'keeper') tShow('main', '#btnStart'); });
   titleEl.classList.remove('leaving', 'busy', 'enter');
   titleEl.hidden = false; void titleEl.offsetWidth; titleEl.classList.add('enter');
   tFocus($('#btnStart'));
@@ -8852,7 +8908,7 @@ function tIgnite(b){ b.classList.remove('lit'); void b.offsetWidth; b.classList.
 $('#btnStart').addEventListener('click', () => {
   if (TM.busy) return;
   initAudio(); tIgnite($('#btnStart'));
-  if (!loadGame()){ leaveTitle(() => playIntro(false, () => { beginGame(); arriveAtCabin(); })); return; }
+  if (!loadGame()){ askKeeper(() => leaveTitle(() => playIntro(false, () => { beginGame(); G.keeper = keeperPick; saveGame(); arriveAtCabin(); }))); return; }
   lock();   // grab the mouse now, while the click still counts as a gesture
   leaveTitle(() => { beginGame(); if (A.ctx && !MUS.on) startMusic(); });
 });
@@ -8866,7 +8922,14 @@ $('#btnWipe').addEventListener('click', () => {
   if (TM.busy) return;
   initAudio();
   // the old save is left alone until the opening ends and the first night actually begins
-  leaveTitle(() => playIntro(false, () => { G = freshGame(); saveGame(); startNight(); arriveAtCabin(); }));
+  askKeeper(() => leaveTitle(() => playIntro(false, () => { G = freshGame(); G.keeper = keeperPick; saveGame(); startNight(); arriveAtCabin(); })));
+});
+// a new game first asks who you are: Ada's granddaughter or her grandson (it decides the hands you see)
+let keeperPick = 'f', keeperThen = null;
+function askKeeper(then){ keeperThen = then; tShow('keeper', keeperPick === 'm' ? '#btnKeeperM' : '#btnKeeperF'); }
+for (const [id, k] of [['#btnKeeperF', 'f'], ['#btnKeeperM', 'm']]) $(id).addEventListener('click', () => {
+  if (TM.busy || !keeperThen) return;
+  keeperPick = k; initAudio(); tIgnite($(id)); const f = keeperThen; keeperThen = null; f();
 });
 $('#btnIntro').addEventListener('click', () => { if (TM.busy) return; initAudio(); leaveTitle(() => playIntro(true, showTitle)); });
 $('#btnSettings').addEventListener('click', () => { syncSettings(); tShow('settings'); });
@@ -8884,5 +8947,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>

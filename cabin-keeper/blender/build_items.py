@@ -796,6 +796,46 @@ for k in range(6):
     fx = sx0 - .03 + k * .012
     put(tube_c('Fringe%d' % k, [(fx, -QD * .44, top + .012), (fx + qr.uniform(-.003, .003), -QD * .5 - .01, top - .005), (fx + qr.uniform(-.004, .004), -QD * .5 - .012, top - .03)], .0016, M['ScarfC'], seg=4), qb)
 
+# ----- the keeper's own arms, for the first-person view. Two keepers (f: slimmer hand, green knit sleeve, a silver ring;
+#       m: broader hand, red wool sleeve), each in two poses: 'grip' (a loose fist round a handle) and 'flat' (palm up,
+#       for holding a tray or a cat). Origin at the middle of the hand; fingers point toward +Y, the forearm runs back
+#       along -Y (in the game: fingers away from you, forearm toward you). Built as right arms; the game mirrors for the left.
+M['Skin'] = mat('Skin', 0xF2CBA6, .7); M['SkinShade'] = mat('SkinShade', 0xE2B48E, .75); M['Nail'] = mat('Nail', 0xF6DCC6, .5)
+M['SleeveF'] = mat('SleeveKnitGreen', 0x3F6B55, .95); M['SleeveM'] = mat('SleeveWoolRed', 0x8E3B2F, .9); M['CuffF'] = mat('CuffCream', 0xE8DCC7, .95); M['CuffM'] = mat('CuffDark', 0x5E2620, .9)
+M['Ring'] = mat('RingSilver', 0xD8DDE2, .25)
+def make_arm(name, x, fem, pose):
+    root = item(name, x)
+    w = .9 if fem else 1.0                     # hand width scale
+    wr = .025 if fem else .029                 # wrist radius
+    sleeve, cuff = (M['SleeveF'], M['CuffF']) if fem else (M['SleeveM'], M['CuffM'])
+    # forearm in its sleeve: tapered, a little flattened, from the cuff back toward the elbow
+    fa = cone(name + 'Sleeve', (.044 if fem else .05), wr + .009, .34, (x, -.235, -.004), sleeve, verts=12, rot=(math.pi / 2, 0, 0))
+    fa.scale = (1, 1, .86); select_only(fa); bpy.ops.object.transform_apply(scale=True); put(fa, root)
+    for k in range(3 if fem else 1):          # ribbed knit cuff, or one thick wool cuff
+        put(torus(name + 'Cuff%d' % k, wr + .009, .0075 if fem else .011, (x, -.068 - k * .012, -.004), cuff, rot=(math.pi / 2, 0, 0), seg=14, ring=6), root)
+    put(cone(name + 'Wrist', wr + .002, wr, .05, (x, -.045, -.004), M['Skin'], verts=10, rot=(math.pi / 2, 0, 0)), root)
+    if pose == 'grip':
+        put(box(name + 'Palm', (.058 * w, .062, .044), (x, -.004, 0), M['Skin'], bevel=.012), root)
+        fist = box(name + 'Fingers', (.06 * w, .036, .05), (x + .002, .038, -.012), M['Skin'], bevel=.013); put(fist, root)
+        for k in range(4):                      # knuckles, and the curled finger tips tucked under
+            kx = x - .021 * w + k * .014 * w
+            put(ico(name + 'Knuckle%d' % k, .0085 * w, (kx, .05, .012), M['Skin'], sub=1, scale=(1, 1.1, .9)), root)
+            put(box(name + 'Tip%d' % k, (.012 * w, .012, .016), (kx, .028, -.038), M['SkinShade'], bevel=.004), root)
+        put(tube_c(name + 'Thumb', [(x - .03 * w, -.006, .01), (x - .028 * w, .022, .022), (x - .012 * w, .04, .026)], .0105 * w, M['Skin'], seg=8), root)
+        put(box(name + 'ThumbNail', (.008, .009, .002), (x - .012 * w, .044, .036), M['Nail']), root)
+        if fem: put(torus(name + 'Ring', .009, .0022, (x + .007 * w, .046, .006), M['Ring'], rot=(0, math.pi / 2, 0), seg=10, ring=4), root)
+    else:
+        put(box(name + 'Palm', (.066 * w, .072, .024), (x, .0, 0), M['Skin'], bevel=.01), root)
+        for k in range(4):                      # fingers together, slightly curved up at the tips
+            kx = x - .024 * w + k * .016 * w; L = (.05, .056, .053, .044)[k] * (.95 if fem else 1)
+            put(tube_c(name + 'Finger%d' % k, [(kx, .034, .003), (kx, .034 + L * .6, .005), (kx, .034 + L, .012)], .0078 * w, M['Skin'], seg=8), root)
+            put(box(name + 'Nail%d' % k, (.009 * w, .008, .002), (kx, .03 + L, .02), M['Nail']), root)
+        put(tube_c(name + 'Thumb', [(x - .034 * w, -.01, .004), (x - .05 * w, .018, .01), (x - .056 * w, .042, .018)], .0098 * w, M['Skin'], seg=8), root)
+        if fem: put(torus(name + 'Ring', .0093, .0022, (x + .008 * w, .055, .005), M['Ring'], rot=(0, math.pi / 2, 0), seg=10, ring=4), root)
+    return root
+for i, (fem, pose) in enumerate(((True, 'grip'), (True, 'flat'), (False, 'grip'), (False, 'flat'))):
+    make_arm('Item_arm_%s_%s' % ('f' if fem else 'm', pose), 16.2 + i * .25, fem, pose)
+
 # ----- a wool coat hanging from a hook: lofted body, hanging sleeves, collar, buttons and pockets. Origin = the hook point; front faces +Y
 x = 10.6
 ct = item('Item_coat', x)
