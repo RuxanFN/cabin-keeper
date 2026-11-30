@@ -7129,7 +7129,6 @@ function promptFor(id){
     const next = basketDish([...b, k]);
     return ['Add ' + I.word, who.length ? '⚠ ' + who.join(' & ') + " can't eat this" : next ? 'makes ' + RECIPES[next].name.toLowerCase() + (b.length + 1 < 3 && RECIPE_PARTS[next].extra && ![...b, k].includes(RECIPE_PARTS[next].extra) ? ' · ' + RECIPE_PARTS[next].extra + ' optional' : '') : b.length ? 'with ' + ingsWord(b) : G.stock + ' baskets left'];
   }
-  if (id && id.startsWith('win')){ const F = FROST[+id.slice(3)]; return F && F.level > .12 ? ['Hold to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'rub where you look'] : null; }
   if (id && id.startsWith('pile')){ const P = PILES[+id.slice(4)]; if (!P || P.lvl <= 0) return null;
     const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Dig into the snow pile', n + (n === 1 ? ' more scoop' : ' scoops') + ' · something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
   if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || c.lvl < .05) return null;
@@ -7137,6 +7136,7 @@ function promptFor(id){
     const left = Math.round(snowedIn() * 100);
     return G.hasShovel ? ['Hold to shovel the ' + c.area, deep + ' · porch and path ' + left + '% snowed in'] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
+  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; return F && F.level > .12 ? ['Hold to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'rub where you look'] : null; }
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
     return N.wood > 0 ? ['Nail a board over the draft', 'uses 1 firewood'] : ['A cold draft', 'Bring firewood to board it up', true];
@@ -7238,8 +7238,8 @@ function interactNow(){
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
   if (!id){ if (holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
-  if (id && id.startsWith('win')){ wipeFrost(); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
+  if (id.startsWith('win')){ wipeFrost(); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
@@ -8057,8 +8057,8 @@ function startNight(){
   resetSnow();   // after the weather is known: only a blizzard brings the snow back
   G.morningPick = null;   // (the old morning picks are gone; clears it from older saves)
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
-  resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); resetFrost();
-  applyGifts();
+  resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates();
+  applyGifts(); resetFrost();
   player.pos.set(.6, 0, 1.3); player.yaw = 0; player.pitch = -.05;
   if (N.doorOpen === false){ door.rotation.y = 0; doorCollider.on = true; }
   placeCat();
