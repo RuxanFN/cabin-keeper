@@ -1806,9 +1806,12 @@ function dropLogs(T){
 // big drifted heaps around the yard; you can dig them away with the shovel (they fill back in overnight)
 const PILES = [];
 for (let i = 0; i < 26; i++){
-  const d = mesh(new THREE.IcosahedronGeometry(1, 0), MAT.snowPlain, (R() - .5) * 30, -.35, 4 + R() * 14, scene, { cast:false });
-  d.scale.set(.8 + R() * 1.6, .55, .8 + R() * 1.4); d.rotation.y = R() * 6;
-  PILES.push({ m:d, base:d.scale.clone(), lvl:1, show:1 }); tag(d, 'pile' + i);
+  const x = (R() - .5) * 30, z = 4 + R() * 14, sx = .8 + R() * 1.6, sz = .8 + R() * 1.4, ry = R() * 6;   // draw all five every time, so the other heaps keep their places
+  const r = Math.hypot(sx, sz);   // the widest the heap can reach at any rotation
+  if (x + r > -4.6 && x - r < 4.6 && z - r < 5.5) continue;   // never against the porch: it would poke up through the deck
+  const d = mesh(new THREE.IcosahedronGeometry(1, 0), MAT.snowPlain, x, -.35, z, scene, { cast:false });
+  d.scale.set(sx, .55, sz); d.rotation.y = ry;
+  tag(d, 'pile' + PILES.length); PILES.push({ m:d, base:d.scale.clone(), lvl:1, show:1 });
 }
 // A split-rail fence all the way round the inn and its yard, with a gate at the front
 {
