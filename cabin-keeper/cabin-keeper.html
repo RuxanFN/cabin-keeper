@@ -5852,6 +5852,7 @@ function updateGuests(dt, t){
       }
       return;
     }
+    if (g.aurora){ updateAuroraGuest(g, dt, t); return; }
     g.warmSum += N.cabin * dt; g.warmN += dt;
     if (g.state === 'sitting' || g.state === 'fed') updateNeeds(g, dt, t);
     if (g.hearth){ updateHearth(g, dt, t); return; }
@@ -6390,6 +6391,7 @@ function guestAction(g){
   if (g.state === 'knocking') return { kind:'knock', label:'Let ' + nm + ' in' };
   if (g.state === 'asleep') return { kind:'none', label:nm + ' is asleep', sub:'Let them sleep' };
   if (!sit && !fed) return null;
+  if (g.aurora) return { kind:'talk', label:'Talk to ' + nm, sub:'out watching the northern lights' };
   if (g.hearth && N.sel === 'blanket' && N.blanket && p.includes('cold')) return { kind:'blanket', label:'Tuck the quilt around ' + nm, sub:'while they warm up by the fire' };
   if (g.hearth) return { kind:'talk', label:'Talk to ' + nm, sub:'warming their hands at the fire · back in a moment' };
   if (CAT.carried) return { kind:'cat', label:p.includes('cat') ? 'Hand ' + G.catName + ' to ' + nm : 'Set ' + G.catName + ' down by ' + nm, sub:p.includes('cat') ? 'they asked to meet her' : '' };
@@ -6488,6 +6490,7 @@ function rateGuest(g){
   if (G.gifts.starter) st += .25;
   st += Math.min(.5, (N.stars || 0) * .2);
   if (N.event === 'solstice') st += .5;
+  if (g.sawAurora) st += .4;
   // a shovelled inn: a clear path when they came in, and a tidy porch by morning, both count
   const snowIn = g.arriveSnow ?? snowedIn(), snowNow = snowedIn();
   st += (snowIn < .15 ? .5 : snowIn < .35 ? .25 : snowIn > .55 ? -.5 : 0) + (snowNow < .25 ? .25 : 0);
@@ -6501,6 +6504,7 @@ function rateGuest(g){
     if (met) good.push(met > 1 ? 'every little wish looked after' : 'you remembered what they needed'); if (failed) bad.push(failed > 1 ? 'a few wishes forgotten' : 'one wish forgotten');
     if (snowIn < .15) good.push('a shovelled path'); else if (snowIn > .55) bad.push('knee-deep snow on the way in');
     if (g.cocoa) good.push('hot cocoa'); if (g.cookie) good.push(g.cookieKind ? 'warm ' + COOKIE[g.cookieKind].pl : 'warm cookies'); if (g.mediated) good.push('you settled a squabble'); if (g.groupNote) good.push(g.groupNote);
+    if (g.sawAurora) good.push('the northern lights');
     g.good = good; g.bad = bad; }
   // Economy (rebalanced): earnings are modest so upgrades are real choices across a 21-night winter
   g.tip = Math.round((2 + g.stars * 2.6) * (U('spices') ? 1.2 : 1) + (g.liked ? 3 : 0) + (g.cocoa ? 2 : 0) + (g.cookie ? Math.max(0, 2 + (g.cookieTip || 0)) : 0) + met * 2);
@@ -6582,6 +6586,7 @@ function showMorning(){
     if (N.event === 'blizzard') m.push('Outside, the mountain was ending. Inside, it was warm.');
     if (N.event === 'fog') m.push('I was lost in the fog until I saw the porch light.');
     if (N.event === 'clear') m.push('I have never seen so many stars as from that window.');
+    if (g.sawAurora) m.push('We stood in the snow in our coats and watched the sky turn green. I will tell my grandchildren.');
     if (g.data.companion || g.data.partner) m.push('We had the good chairs by the fire, together. Forty winters, and that was one of the best nights.');
     g.memory = g.stars >= 3.5 && m.length ? m[(R() * m.length) | 0] : null;
   });
@@ -8307,6 +8312,7 @@ function updatePot2(dt, t){
   if (P.state === 'cooking' && N.fire >= 25 && Math.random() < dt * 2) SFX.bubble();
 }
 function updateStars(dt){
+  updateAurora(dt);
   if (starFx){
     starFx.t += dt / .9; const k = Math.min(1, starFx.t);
     streak.position.lerpVectors(starFx.a, starFx.b, k); streak.scale.set(9, .35, 1); streak.material.opacity = Math.sin(k * Math.PI);
@@ -8322,6 +8328,112 @@ function updateStars(dt){
     if (N.gazeT > 4 + (N.stars || 0) * 2.5){ N.gazeT = 0; shootingStar(); }
   } else if (porch && !clear && player.pitch > .45 && !N.cloudHint){ N.cloudHint = true; toast('Too much snow in the sky to see any stars tonight.'); }
   else N.gazeT = Math.max(0, (N.gazeT || 0) - dt);
+}
+
+/* ---------- Northern lights: on clear and calm nights, curtains of green and violet light rise over the pass for a
+   while. Guests who are sitting about put their coats back on and go out into the yard to watch, then come back in
+   and sit down again; they remember it in the morning. Step out and look up to see it yourself. ---------- */
+const AURORA_SPOTS = [[1.55, 7.7], [2.95, 7.45], [3.55, 8.45], [2.0, 8.75]];   // in the yard, clear of the chopping block and the snowman
+const AURORA_DOOR = [[2, 0, 3.4], [2.08, 0, 4.6], [2.3, 0, 6.2]];   // through the doorway, across the porch, down the steps
+const aurora = new THREE.Group(); aurora.visible = false; aurora.renderOrder = 2; scene.add(aurora);
+const AURORA_VS = `uniform float t, ph; varying vec2 vUv;
+  void main(){ vUv = uv; vec3 p = position; float u = uv.x;
+    p.z += sin(u * 6.0 + t * .22 + ph) * 6.0 + sin(u * 17.0 - t * .37 + ph * 2.0) * 1.6;   // the curtain folds and drifts
+    p.x += sin(u * 9.0 + t * .16 + ph) * 1.5;
+    p.y += sin(u * 5.0 + t * .3 + ph) * 2.2 * uv.y;   // its top edge sways more than the hem
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`;
+const AURORA_FS = `uniform float t, ph, k; varying vec2 vUv;
+  void main(){ float u = vUv.x, v = vUv.y;
+    float rays = .55 + .45 * sin(u * 90.0 + sin(u * 23.0 + t * .6 + ph) * 3.0 + t * .5);   // fine vertical rays that shimmer along it
+    rays *= .6 + .4 * sin(u * 37.0 - t * .35 + ph * 3.0);
+    float hem = smoothstep(0.0, .09, v), top = pow(1.0 - v, 1.5), ends = smoothstep(0.0, .16, u) * smoothstep(1.0, .84, u);
+    vec3 col = mix(vec3(.3, 1.0, .58), vec3(.58, .34, 1.0), smoothstep(.35, .95, v));   // green low down, violet up high
+    float a = hem * top * ends * rays * k * (.75 + .25 * sin(t * .4 + ph + u * 4.0));
+    gl_FragColor = vec4(col, a * .85); }`;
+[[86, 13, 25, 0, 1.45, .08], [96, 19, 28, 2.1, 1.1, -.4], [78, 10, 17, 4.0, .8, .6]].forEach(([rad, base, h, ph, arc, off]) => {
+  const geo = new THREE.PlaneGeometry(1, 1, 140, 6), pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++){ const u = pos.getX(i) + .5, v = pos.getY(i) + .5, a = off + (u - .5) * arc;
+    pos.setXYZ(i, 2 + Math.sin(a) * rad, base + v * h, 7 + Math.cos(a) * rad); }   // an arc out over the road, seen from the yard
+  geo.computeBoundingSphere();
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms:{ t:{ value:0 }, ph:{ value:ph }, k:{ value:0 } }, vertexShader:AURORA_VS, fragmentShader:AURORA_FS,
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, fog:false }));
+  m.frustumCulled = false; m.renderOrder = 2; aurora.add(m);
+});
+const auroraOn = () => !!(N && N.aurora && N.aurora.on);
+function updateAurora(dt){
+  const A = N && N.aurora; if (!A){ aurora.visible = false; return; }
+  if (!A.on && !A.done && N.time >= A.at && mode === 'play') startAurora();
+  if (A.on && N.time >= A.at + A.dur){ A.on = false; A.done = true; if (isOutside()) toast('The lights fade back into the stars.'); }
+  A.k += ((A.on ? 1 : 0) - A.k) * Math.min(1, dt / 4);
+  aurora.visible = A.k > .002;
+  if (!aurora.visible) return;
+  A.tt = (A.tt || 0) + dt; aurora.children.forEach(m => { m.material.uniforms.t.value = A.tt; m.material.uniforms.k.value = A.k; });
+  if (A.on && !A.seen && isOutside() && player.pitch > .18){ A.seen = true; N.body = 100; N.cozy = Math.max(N.cozy || 0, 60);
+    popStyled('NORTHERN LIGHTS', 'The whole sky over the pass is dancing', 'gold'); }
+}
+function startAurora(){
+  const A = N.aurora; A.on = true;
+  [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ t:i * .45, freq:f, dur:3.6, type:'sine', vol:.022, verb:.75, a:.6 }));
+  const who = guests.filter(canWatchAurora);
+  toast('The northern lights are out over the pass!' + (who.length ? ' Your guests are putting their coats on to go and see.' : ' Step outside and look up.'));
+  who.forEach((g, i) => startAuroraWatch(g, i));
+}
+function canWatchAurora(g){
+  return !!(g.p && !g.aurora && !g.hearth && !g.lying && !g.arguing && !g.sitA && !g.lap && !g.eat && (g.state === 'sitting' || g.state === 'fed'));
+}
+function wearCoat(g, on){   // the long coat comes back off the coat tree to go outside
+  if (!g.hungCoat || !g.p) return;
+  g.hungCoat.visible = !on; const n = k => g.p.getObjectByName(k), sw = n('Coat_sweater');
+  if (sw) sw.visible = !on; ['CoatBody', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = on; });
+}
+function startAuroraWatch(g, i){
+  const seat = SEATS[g.seat], sry = seat.ry(), front = new THREE.Vector3(seat.p[0] + Math.sin(sry) * .62, 0, seat.p[2] + Math.cos(sry) * .62);
+  const S = AURORA_SPOTS[i % AURORA_SPOTS.length], V = a => new THREE.Vector3(...a);
+  const out = [g.p.position.clone().setY(0), front, ...[...seat.via].reverse().map(V), ...AURORA_DOOR.map(V), new THREE.Vector3(S[0], 0, S[1])];
+  g.aurora = { ph:'out', t:-1.2 - i * 1.4, back:out.slice(1).reverse(), face:(R() - .5) * .5, point:R() < .5, puff:R() * 2, linger:.5 + R() * 3, out };
+}
+function updateAuroraGuest(g, dt, t){
+  const A = g.aurora, p = g.p, u = p.userData, seat = SEATS[g.seat];
+  if (A.t < 0){ A.t += dt; if (!auroraOn()) g.aurora = null;   // still finishing their sentence; if it's over before they're up, they stay put
+    else if (A.t >= 0){ g.path = A.out; g.walk = null; g.rise = true; g.riseH = seat.h; wearCoat(g, true); if (g.lapQuilt) g.lapQuilt.visible = false; }
+    return; }
+  A.t += dt;
+  if (A.ph === 'out' || A.ph === 'back'){
+    if (!N.doorOpen && Math.hypot(p.position.x - 2, p.position.z - 3.08) < 1.5){ toggleDoor(); }   // they let themselves out (and back in)
+    const done = pathWalk(g, p, dt, .8);
+    if (p.position.z > 3.1 && p.position.z < 5.25 && Math.abs(p.position.x) < 4.6) p.position.y = .07;   // up on the porch boards
+    if (!done) return;
+    if (A.ph === 'out'){ A.ph = 'watch'; A.t = 0;
+      if (N.doorOpen && !guests.some(x => (x.aurora && x.aurora.ph === 'out') || x.state === 'arriving' || x.state === 'knocking')) toggleDoor();   // the last one out pulls the door to, to keep the heat in
+      if (R() < .6) speak(g, [pickLine(['Oh. Oh, look at that.', 'I have waited my whole life to see this.', 'It is moving. The sky is actually moving.', 'Green! I did not know the sky could do green.', 'Nobody back home will believe me.'])]); }
+    else { A.ph = 'sit'; A.t = 0; A.from = p.position.clone(); A.ry0 = p.rotation.y; }
+    return;
+  }
+  if (A.ph === 'watch'){
+    const want = A.face; p.rotation.y += angDiff(want, p.rotation.y) * Math.min(1, dt * 3);   // facing out over the road, where the lights are
+    u.head.rotation.x = lerp(u.head.rotation.x, -.42, Math.min(1, dt * 2));   // chin up
+    const sc = p.scale.y || 1;
+    if (A.point && A.t > 2 && A.t < 5.5){ const fwd = _hA.set(Math.sin(p.rotation.y), 0, Math.cos(p.rotation.y));
+      reachArm(u.arms[1], u.elbows[1], _hB.copy(p.position).addScaledVector(fwd, .45 * sc).setY(1.85 * sc)); }   // "there, look!"
+    else if (A.point && A.t >= 5.5){ A.point = false; u.arms[1].rotation.set(0, 0, 0); u.elbows[1].rotation.x = -.25; }
+    if ((A.puff -= dt) < 0){ A.puff = 1.6 + R() * 1.4; const hp = u.head.localToWorld(_hA.set(0, -.06, .14)); emit(steam, hp.x, hp.y, hp.z, (R() - .5) * .05, .12, .1, .9); }   // breath in the cold
+    if (!auroraOn() && (A.linger -= dt) < 0){
+      A.ph = 'back'; A.t = 0; g.path = A.back; g.walk = null; g.rise = false; u.head.rotation.x = 0;
+      u.arms.forEach(a => a.rotation.set(0, 0, 0)); u.elbows.forEach(e => { e.rotation.x = -.25; });
+      if (R() < .4) speak(g, [pickLine(['Back inside before my nose falls off.', 'I will remember that for the rest of my life.', 'Thank you for this. Truly.'])]);
+    }
+    return;
+  }
+  if (A.ph === 'sit'){
+    const k0 = Math.min(1, A.t / 1.3), e = x => x * x * (3 - 2 * x), k1 = e(clamp(k0 / .5, 0, 1)), k2 = e(clamp((k0 - .42) / .58, 0, 1));
+    p.rotation.y = A.ry0 + angDiff(seat.ry(), A.ry0) * k1;
+    p.position.set(lerp(A.from.x, seat.p[0], k2), .02 * k2, lerp(A.from.z, seat.p[2], k2));
+    poseSitBlend(p, k2, seat.h);
+    if (k0 < 1) return;
+    p.position.set(...seat.p); p.position.y = .02; p.rotation.y = seat.ry(); poseSit(p, true, seat.h);
+    g.aurora = null; g.sawAurora = true; wearCoat(g, false); if (g.lapQuilt) g.lapQuilt.visible = true;
+    if (N.doorOpen && !guests.some(x => x.aurora || x.state === 'arriving' || x.state === 'knocking')){ toggleDoor(); toast(g.data.name + ' pulls the door shut behind them, cheeks pink from the cold.'); }
+  }
 }
 
 /* ---------- Dialogue ---------- */
@@ -8386,6 +8498,7 @@ function startNight(){
   if (N.event === 'solstice') treeOn = true;
   if (N.event === 'drift') N.driftAt = 70 + R() * 90;
   N.signLate = U('innsign') && R() < .45;   // the lantern sign draws a late traveler about every other night
+  N.aurora = N.event === 'clear' || N.event === 'calm' ? { at:110 + R() * 90, dur:70 + R() * 25, k:0, on:false, done:false } : null;   // northern lights
   resetSnow();   // after the weather is known: only a blizzard brings the snow back
   G.morningPick = null;   // (the old morning picks are gone; clears it from older saves)
   updateMailbox();
@@ -9675,6 +9788,7 @@ const GUIDE = () => [
   ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. The board by the pantry lists every recipe you know.'],
   ['Guests', 'Open the door when someone knocks. Look at a guest to see what they want. Ladle a bowl and bring it to them.'],
   ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.'],
+  ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
 ];
