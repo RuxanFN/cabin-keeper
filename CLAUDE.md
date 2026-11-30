@@ -24,6 +24,11 @@ Two people build this game, each with their own Claude. The shared copy is the p
 - Anything the other person's Claude must know goes in this file. Personal Claude memory does not sync between machines.
 - Never commit build output (`dist/`), `node_modules/`, save backups, or secrets.
 
+## Roadmap
+- **1.0 (now): the cabin.** Finish and polish the current game in Three.js + Electron. No engine change and no Godot work during 1.0 unless asked. Don't do big refactors of `cabin-keeper.html` (such as splitting it into modules), since 2.0 replaces it.
+- **2.0 (later): in Godot**, aimed at Steam. A big inn, NPCs who arrive by car and walk in, and a town with shops (record store, food store, upgrade store).
+- Godot plan: start with a 1–2 week test (a street, a car that parks, an NPC walking into the inn, one shop) before the full move. Put it in a `godot/` folder in this repo, merged in small PRs, not a long-lived branch. Both people use the exact same Godot version. One owner per scene at a time, and keep scenes small (each shop, the inn, the street, each NPC its own scene). Ignore `.godot/`, commit `.import` files. Blender `.glb` models, mp3 audio and the pixel font carry over; game logic is rewritten in GDScript.
+
 ## Habits the player cares about
 - Back up and restore the localStorage save `cabin-keeper-save-v1` around every test, then reload the page. Otherwise the running game autosaves test state.
 - Mute audio in tests.
