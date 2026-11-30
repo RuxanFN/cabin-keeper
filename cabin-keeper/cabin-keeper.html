@@ -1908,8 +1908,8 @@ function heldKey(){
     case 'shovel': return 'shovel';
     case 'bowl': return 'bowl:' + N.bowlDish;
     case 'cup': return 'mug';
-    case 'cookies': return 'cookies';
-    case 'dough': return 'tray';
+    case 'cookies': return 'cookies:' + (N.cookieType || 'choc') + '|' + N.cookies + '|' + (N.cookieQ || 'good');
+    case 'dough': return 'tray:' + (N.doughType || 'choc') + '|' + (N.doughMade || 6);
     case 'veg': return 'basket:' + N.basket.join(',');
     case 'log': return 'log';
     case 'wood': return 'firewood';
@@ -2007,6 +2007,22 @@ function buildHeld(key){
     const roll = new THREE.Mesh(new THREE.CapsuleGeometry(.045, .13, 8, 24), new THREE.MeshStandardMaterial({ color:0x8E5A7A, roughness:.95 })); roll.rotation.z = Math.PI / 2; roll.scale.set(1, 1, .82); q.add(roll);
     for (const bx of [-.045, .045]){ const tie = new THREE.Mesh(new THREE.TorusGeometry(.044, .006, 10, 32), new THREE.MeshStandardMaterial({ color:0xE2C28A, roughness:.9 })); tie.rotation.y = Math.PI / 2; tie.position.x = bx; tie.scale.set(1, 1, .82); q.add(tie); }
     const fold = new THREE.Mesh(new THREE.CylinderGeometry(.046, .046, .004, 32, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color:0xF4E8D4, roughness:.95 })); fold.rotation.z = Math.PI / 2; fold.position.x = .112; q.add(fold);
+  } else if ((kind === 'tray' || kind === 'cookies') && MODELS.items.getObjectByName('Item_bakingtray')){
+    const [ck, nS, q] = (arg || 'choc|6|good').split('|'), n = +nS || 0, o = new THREE.Group(); g.add(o);
+    const put = (name, x, y, z, rx, ry, rz, burnt) => { const m = itemClone(name); if (!m) return; m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+      if (burnt) m.traverse(c => { if (c.isMesh && /^Cookie/.test(c.material.name)){ c.material = c.material.clone(); c.material.color.multiplyScalar(.58); c.material.color.r *= 1.06; } });
+      o.add(m); };
+    if (kind === 'tray'){
+      put('Item_bakingtray', 0, 0, 0, 0, 0, 0);
+      [[-.12, -.065], [0, -.065], [.12, -.065], [-.12, .065], [0, .065], [.12, .065]].slice(0, n).forEach(([x, z], i) => put('Item_dough_' + ck, x, .006, z, 0, i * 1.9, 0));
+      o.scale.setScalar(.58); o.position.set(-.04, -.005, .02); o.rotation.set(.45, -.45, 0);   // tipped toward you so you can see the dough
+    } else {
+      put('Item_cookieplate', 0, 0, 0, 0, 0, 0);
+      // a loose pile: up to four flat on the plate, the rest leaning on top
+      const spots = [[-.05, .004, -.03, 0], [.05, .004, -.035, 0], [.045, .004, .05, 0], [-.05, .004, .045, 0], [-.01, .02, .0, .18], [.02, .032, .015, -.14]];
+      for (let i = 0; i < Math.min(n, spots.length); i++){ const [x, y, z, tilt] = spots[i]; put('Item_cookie_' + ck, x, y, z, tilt, i * 2.3, tilt * .6, q === 'crisp'); }
+      o.scale.setScalar(.6); o.position.set(-.04, .0, .03); o.rotation.set(.5, -.4, 0);   // tipped toward you so you can see the cookies
+    }
   } else if (kind === 'tray' || kind === 'cookies'){
     const o = cabinClone(kind === 'tray' ? 'Item_tray_raw' : 'Item_cookies'); if (!o) return null;
     o.scale.setScalar(kind === 'tray' ? 1.1 : 1.3); o.position.set(-.06, -.04, .04); o.rotation.y = -.5; g.add(o);
@@ -2436,6 +2452,122 @@ function stirResult(grade, why){
   else popStyled(grade === 'perfect' ? 'LOVELY STIR' + (N.stirCombo > 1 ? ' ×' + N.stirCombo : '') : 'GOOD STIR', grade === 'perfect' ? '' : 'Find the gold pace', grade === 'perfect' ? 'gold' : '');
 }
 
+/* ---- Cookies: pick a kind, scoop six onto the tray, then pull them from the oven while they're golden ---- */
+const COOKIE = {
+  choc:  { name:'Chocolate chip', a:'a chocolate chip cookie', pl:'chocolate chip cookies', up:null,           dough:0xE9C690, gold:0xD49A55, burnt:0x6B3E1E, dot:'#3E2416' },
+  sugar: { name:'Sugar',          a:'a sugar cookie',          pl:'sugar cookies',          up:'sugarcookie',  dough:0xF6E5C2, gold:0xEFD39C, burnt:0x7A4A26, dot:null },
+  snick: { name:'Snickerdoodle',  a:'a snickerdoodle',         pl:'snickerdoodles',         up:'snickerdoodle', dough:0xE7C089, gold:0xD9A866, burnt:0x6E4020, dot:'#8E5228' },
+};
+const cookieKinds = () => Object.keys(COOKIE).filter(k => !COOKIE[k].up || U(COOKIE[k].up));
+// each guest has a favourite; kids always go for sugar cookies
+function cookieFav(g){ if (g.data.kid) return 'sugar'; let h = 0; for (const ch of g.data.key || g.data.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ['choc', 'sugar', 'snick'][h % 3]; }
+const KIT_AT = [-2.65, 1.5];
+const DOUGH_SPOTS = [[30, 34], [56, 34], [82, 34], [30, 56], [56, 56], [82, 56]];
+function startDough(){
+  const kinds = cookieKinds();
+  MG.dough = { phase:kinds.length > 1 ? 'pick' : 'scoop', kinds, sel:Math.max(0, kinds.indexOf(N.lastDough || 'choc')), t:0, placed:[], sd:R() * 6, selX:0 };
+  if (MG.dough.phase === 'pick') MG.grab = dx => { const D = MG.dough; if (!D || D.phase !== 'pick') return; D.selX += dx * .02 * (settings.sens || 1); if (Math.abs(D.selX) > 1){ D.sel = clamp(D.sel + Math.sign(D.selX), 0, D.kinds.length - 1); D.selX = 0; SFX.tick(); } };
+  noiseHit({ dur:.18, type:'lowpass', freq:500, vol:.08, buf:'brown' });   // the bowl slides over
+}
+const doughX = D => 56 + 38 * Math.sin(D.t * (1.7 + D.placed.length * .14) + D.sd);
+function doughClick(){
+  const D = MG.dough; if (!D) return;
+  if (D.phase === 'pick'){ D.phase = 'scoop'; D.t = 0; MG.grab = null; N.lastDough = D.kinds[D.sel]; SFX.pickup(); return; }
+  if (D.placed.length >= 6 || D.done) return;
+  const [tx, ty] = DOUGH_SPOTS[D.placed.length], hx = doughX(D), d = Math.abs(hx - tx);
+  const grade = d <= 2.6 ? 'perfect' : d <= 6.5 ? 'good' : 'miss';
+  D.placed.push({ x:hx, y:ty, grade }); padBurst(hx, ty, grade); SFX.plop();
+  if (grade !== 'miss') comboNote(D.placed.filter(q => q.grade !== 'miss').length, grade === 'perfect');
+  if (D.placed.length >= 6){ D.done = true; MG.padHold = .7; setTimeout(finishDough, 450); }
+}
+function finishDough(){
+  const D = MG.dough; if (!D) return; MG.dough = null; MG.grab = null;
+  const perf = D.placed.filter(q => q.grade === 'perfect').length, good = D.placed.filter(q => q.grade === 'good').length, miss = 6 - perf - good;
+  N.dough = true; N.doughType = D.kinds[D.sel] || 'choc'; N.doughMade = Math.max(2, perf + good + Math.floor(miss / 2)); N.doughPerf = perf; refreshHands(); SFX.thud();
+  const nm = COOKIE[N.doughType].pl;
+  if (perf >= 5){ popStyled('PERFECT SCOOPS!', (N.doughMade === 6 ? 'Six' : N.doughMade) + ' even ' + nm + ' · bake them on the hearth', 'gold'); jackpotSound(); }
+  else if (miss === 0) popStyled('NICE AND EVEN', N.doughMade + ' ' + nm + ' on the tray');
+  else popStyled(miss > 2 ? 'A BIT BLOBBY' : 'ONE BLOB', 'Some ran together · ' + N.doughMade + ' ' + nm, miss > 2 ? 'miss' : '');
+  toast('A tray of ' + nm + '. Bake them in the Dutch oven on the hearth.');
+}
+function updateDough(dt){
+  const D = MG.dough; D.t += dt;
+  if (Math.hypot(player.pos.x - KIT_AT[0], player.pos.z - KIT_AT[1]) > 2.6){ MG.dough = null; MG.grab = null; toast('You leave the dough for later.'); }
+}
+const hexMix = (a, b, t) => { t = clamp(t, 0, 1); const r = ((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t, g = ((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t, bl = (a & 255) + ((b & 255) - (a & 255)) * t;
+  return '#' + [r, g, bl].map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); };
+// how a cookie looks at a bake level: raw dough at 0, golden at .5, dark past 1
+function cookieCol(k, b){ const C = COOKIE[k]; return b <= .5 ? hexMix(C.dough, C.gold, b / .5) : hexMix(C.gold, C.burnt, (b - .5) / .7); }
+function pCookie(x, cx, cy, r, k, b, raw){
+  const col = cookieCol(k, b), sd = Math.round(cx * 7 + cy * 3);
+  pEll(x, cx + .5, cy + 1, r, r * .8, 'rgba(20,10,6,.35)');
+  pEll(x, cx, cy, r, r * (raw ? .85 : .8), col);
+  if (!raw && b > .25) pEll(x, cx, cy, r * .7, r * .55, hexMix(COOKIE[k].dough, COOKIE[k].gold, Math.min(1, b / .5) * .6));   // a paler middle, darker rim
+  if (k === 'choc') for (let i = 0; i < (raw ? 2 : 4); i++){ const a = sd + i * 2.1, q = r * (.25 + (i % 2) * .3); pRect(x, cx + Math.cos(a) * q, cy + Math.sin(a) * q * .8, 2, 1, COOKIE.choc.dot); }
+  if (k === 'snick') for (let i = 0; i < 6; i++){ const a = sd + i * 1.3, q = r * (.2 + (i % 3) * .22); pRect(x, cx + Math.cos(a) * q, cy + Math.sin(a) * q * .8, 1, 1, COOKIE.snick.dot); }
+  if (k === 'sugar' && !raw){ const sp = ['#F2A0B6', '#95C4E8', '#F5D677', '#FFF8EE']; for (let i = 0; i < 6; i++){ const a = sd + i * 1.1, q = r * (.2 + (i % 3) * .2); pRect(x, cx + Math.cos(a) * q, cy + Math.sin(a) * q * .8, 1, 1, sp[i % 4]); } }
+  pRect(x, cx - r * .45, cy - r * .5, 2, 1, 'rgba(255,248,230,.5)');   // a little shine top-left
+}
+function drawDoughPad(dt){
+  const D = MG.dough;
+  if (D && D.phase === 'pick'){
+    const x = padOpen('dough-pick', '<b>' + COOKIE[D.kinds[D.sel]].name + '</b> · mouse left or right to choose · click or <kbd>E</kbd> to pick');
+    D.kinds.forEach((k, i) => { const cx = D.kinds.length === 2 ? 34 + i * 44 : 22 + i * 34, on = i === D.sel, bob = on ? Math.sin(N.time * 5) * 1.2 : 0;
+      if (on){ pEll(x, cx, 40, 15, 13, 'rgba(255,216,107,.25)'); pRing(x, cx, 40, 13, 14.2, '#FFD86B'); }
+      x.globalAlpha = on ? 1 : .55; pCookie(x, cx, 40 + bob, 10, k, .5, false); x.globalAlpha = 1; });
+    padFx(x, dt); return;
+  }
+  const kind = D ? D.kinds[D.sel] : N.doughType || 'choc', placed = D ? D.placed : [];
+  const x = padOpen('dough', 'Drop the dough on each mark · ' + (D && !D.done ? 'click or <kbd>E</kbd>' : 'all six on the tray'));
+  // the baking sheet from above: steel with a rolled, lit rim
+  pRect(x, 9, 19, 94, 54, '#2B1D1A'); pRect(x, 10, 20, 92, 52, '#8E979E'); pRect(x, 11, 21, 90, 50, '#B4BCC2'); pRect(x, 11, 21, 90, 1, '#E6EBEE'); pRect(x, 11, 21, 1, 50, '#D3D9DD');
+  DOUGH_SPOTS.forEach(([tx, ty], i) => {
+    if (i < placed.length) return;
+    const cur = i === placed.length && D && !D.done, pulse = .5 + .5 * Math.sin(N.time * 6);
+    pRing(x, tx, ty, 6, 7, cur ? 'rgba(191,227,168,.85)' : 'rgba(255,255,255,.28)');
+    if (cur){ pEll(x, tx, ty, 2.6 + pulse * .7, 2.6 + pulse * .7, 'rgba(255,216,107,.5)'); pEll(x, tx, ty, 2, 2, '#FFD86B'); }
+  });
+  placed.forEach((q, i) => { const off = q.grade === 'miss' ? (q.x - DOUGH_SPOTS[i][0]) * .5 : 0;
+    if (q.grade === 'miss'){ pEll(x, q.x - off * .3, q.y, 8.5, 5, cookieCol(kind, 0)); }   // a lopsided blob
+    pCookie(x, q.x, q.y, q.grade === 'perfect' ? 6 : 5.5, kind, 0, true); });
+  // the scoop of dough, swinging over the row you're filling
+  if (D && !D.done){ const row = DOUGH_SPOTS[placed.length][1], hx = doughX(D);
+    pEll(x, hx + 2, row + 3, 5, 3, 'rgba(20,10,6,.3)');                      // its shadow on the tray
+    pLine(x, hx + 3, row - 10, hx + 14, row - 20, '#2B1D1A', 3); pLine(x, hx + 3, row - 10, hx + 14, row - 20, '#B0834F');
+    pEll(x, hx, row - 9, 5.5, 4.5, '#2B1D1A'); pEll(x, hx, row - 9.5, 4.5, 3.6, cookieCol(kind, 0)); pRect(x, hx - 2, row - 12, 2, 1, '#FFF8EE'); }
+  const perf = placed.filter(q => q.grade === 'perfect').length; for (let i = 0; i < 6; i++) pStar(x, 4 + i * 7, 4, i < perf);
+  padFx(x, dt);
+}
+function drawOvenPad(dt){
+  const b = N.oven === 'ready' ? N.ovenB : 0, k = N.ovenType || 'choc', n = N.ovenMade || 6;
+  const x = padOpen('oven', N.oven === 'baking' ? 'Baking · they start to brown soon' : b > 1 ? 'Burning! Take them out · <kbd>E</kbd>' : 'Take them out while they are golden · <kbd>E</kbd>');
+  // the Dutch oven with its lid off: iron rim, the tray inside, the cookies browning
+  pEll(x, 50, 44, 42, 31, '#141210'); pEll(x, 50, 42, 42, 31, '#3A3634'); pEll(x, 50, 42, 38, 27, '#1E1B1A');
+  for (let i = 0; i < 14; i++){ const a = -2.9 + i * .11; pRect(x, 50 + Math.cos(a) * 41, 42 + Math.sin(a) * 30, 1, 1, '#8A827C'); }
+  pRect(x, 22, 26, 56, 33, '#8E979E'); pRect(x, 23, 27, 54, 31, '#A9B1B7');
+  [[32, 35], [50, 35], [68, 35], [32, 50], [50, 50], [68, 50]].slice(0, n).forEach(([cx, cy]) => pCookie(x, cx, cy, 6.5, k, b, false));
+  if (b > .9) for (let i = 0; i < 4; i++){ const ph = (N.time * .7 + i * .25) % 1; pRect(x, 32 + i * 12 + Math.sin(N.time * 2 + i) * 2, 26 - ph * 20, 2, 2, 'rgba(90,80,76,' + (.6 - ph * .6).toFixed(2) + ')'); }   // smoke
+  // doneness gauge: pale at the bottom, the golden window, dark, then burnt
+  const gx = 101, gy0 = 8, gh = 64, toY = v => gy0 + gh - clamp(v / 1.3, 0, 1) * gh;
+  pRect(x, gx - 1, gy0 - 1, 7, gh + 2, '#2B1D1A');
+  for (let y = 0; y < gh; y++){ const v = (gh - y) / gh * 1.3; pRect(x, gx, gy0 + y, 5, 1, cookieCol(k, v)); }
+  pRect(x, gx, toY(.8), 5, toY(.2) - toY(.8), 'rgba(150,200,130,.55)'); pRect(x, gx, toY(.63), 5, toY(.37) - toY(.63), 'rgba(255,216,107,.85)');
+  if (N.oven === 'ready'){ const ny = toY(b); pRect(x, gx - 2, ny - 1, 9, 3, '#2B1D1A'); pRect(x, gx - 1, ny, 7, 1, '#FFF9EE'); }
+  padFx(x, dt);
+}
+function takeCookies(){
+  const b = N.ovenB || 0, made = N.ovenMade || 6, k = N.ovenType || 'choc', d = Math.abs(b - .5), nm = COOKIE[k].pl;
+  N.oven = 'empty'; N.chores.cookies = true; N.cookieType = k; SFX.pickup();
+  if (b > 1){ N.cookies = Math.max(2, Math.ceil(made / 2)); N.cookieQ = 'crisp'; padBurst(103, 12, 'miss'); popStyled('A BIT CRISPY', 'The worst ones go to the birds · pull them sooner', 'miss'); }
+  else if (d <= .13){ N.cookies = made; N.cookieQ = (N.ovenPerf || 0) >= 4 ? 'perfect' : 'good'; padBurst(103, 40, 'perfect'); hitStop(.06); comboNote(4, true);
+    if (N.cookieQ === 'perfect'){ coinFly(2); jackpotSound(); popStyled('GOLDEN AND PERFECT!', made + ' ' + nm + ' · guests will love these', 'gold'); }
+    else popStyled('GOLDEN!', made + ' warm ' + nm, 'gold'); }
+  else if (d <= .3){ N.cookies = made; N.cookieQ = 'good'; padBurst(103, 40, 'good'); popStyled('NICELY BAKED', made + ' ' + nm); }
+  else { N.cookies = Math.max(2, made - 1); N.cookieQ = 'good'; padBurst(103, 40, 'miss'); popStyled(b < .5 ? 'A LITTLE PALE' : 'A LITTLE DARK', 'One crumbled · ' + N.cookies + ' left', ''); }
+  N.ovenB = 0; refreshHands();
+  toast('Warm ' + nm + '! Share them with guests, or press F to eat one.');
+}
+
 /* ---- Pouring: tip the kettle ---- */
 function drawPourPad(dt){
   const P = MG.pour, pouring = P.byKey ? keys.KeyE : !P.stop;
@@ -2548,6 +2680,9 @@ function updateMinigames(dt, t){
     else { drawPourPad(dt); return; }
   }
   if (MG.drop){ updateDrop(dt); drawDropPad(dt); return; }
+  if (MG.dough){ updateDough(dt); if (MG.dough) { drawDoughPad(dt); return; } }
+  if (MG.padHold > 0 && PAD.kind === 'dough'){ drawDoughPad(dt); return; }
+  if (hoverId === 'oven' && (N.oven === 'ready' || (N.oven === 'baking' && N.ovenT > .7 && N.fire >= 25))){ drawOvenPad(dt); return; }
   if (MG.padHold > 0 && PAD.kind === 'drop' && MG.dropLast){ drawDropPad(dt); return; }
   if (MG.axe && (MG.axe.byKey && !keys.KeyE)) axeChop();
   if (MG.axe && (!N.blockLog || Math.hypot(player.pos.x - block.position.x, player.pos.z - block.position.z) > 2.8)){ MG.axe = null; MG.grab = null; }
@@ -4299,7 +4434,9 @@ const UPGRADES = [
   { id:'stew',     cat:'Kitchen',  name:'Recipe: hearty stew',    cost:45,  desc:"Turnips, barley, mushrooms. Hollis's favorite." },
   { id:'porridge', cat:'Kitchen',  name:'Recipe: honey porridge', cost:30,  desc:'Oats, honey, milk. Sweet and simple.' },
   { id:'chowder',  cat:'Kitchen',  name:'Recipe: corn chowder',   cost:60,  desc:'Corn, potato, cream. A crowd pleaser.' },
-  { id:'cookies',  cat:'Kitchen',  name:'Cookie baking',          cost:55,  desc:'A Dutch oven and a baking set. Bake cookies to share: guests rate higher and tip more.' },
+  { id:'cookies',  cat:'Kitchen',  name:'Cookie baking',          cost:55,  desc:'A Dutch oven and a baking set. Bake chocolate chip cookies to share: guests rate higher and tip more.' },
+  { id:'sugarcookie', cat:'Kitchen', name:'Recipe: sugar cookies', cost:30, need:'cookies', desc:'Pale and buttery, covered in sprinkles. Kids go wild for them.' },
+  { id:'snickerdoodle', cat:'Kitchen', name:'Recipe: snickerdoodles', cost:40, need:'cookies', desc:'Rolled in cinnamon sugar, with a crackled top. Plenty of guests swear by them.' },
   { id:'fishstew', cat:'Kitchen',  name:"Recipe: fisherman's stew", cost:40, desc:'Fish from the pond, a potato, an onion. Some travelers will ask for nothing else.' },
   { id:'kettle2',  cat:'Kitchen',  name:'Copper kettle',          cost:25,  desc:'Cocoa is ready twice as fast.' },
   { id:'cot',      cat:'Rooms',    name:'Guest cot',              cost:60,  desc:'Room for a second guest each night.' },
@@ -5446,6 +5583,12 @@ function goToSleep(g){
   g.anim = 'tobed'; g.t = 0; if (g.lapQuilt) g.lapQuilt.visible = false;
   setTimeout(() => { if (mode === 'play') toast(g.data.name + ' yawns and heads for the guest cot.'); }, 300);
 }
+const COOKIE_FAV = {
+  choc:['Chocolate chip! The proper kind. You have no idea how much I needed this.', 'Still melty in the middle. Oh, that is my favourite.'],
+  sugar:['Sprinkles! Sugar cookies are the best cookies. Everyone knows that.', 'A sugar cookie! I always pick these first.'],
+  snick:['A snickerdoodle! Nobody makes these anymore. My favourite.', 'Cinnamon sugar. Oh, you have made my whole week.'],
+};
+const COOKIE_CRISP = ['A little crispy round the edges. I like them that way. Mostly.', 'Well done, as they say. Very well done. Thank you, though.'];
 const COOKIE_LINES = ['A cookie? Still warm! You spoil your guests.', 'Oh, these are lovely. Did you bake them here?', 'My grandmother made cookies like this. Thank you.', 'Is that icing? I am going to remember this place.'];
 function giveCocoa(g, d){ N.cup = false; g.cocoa = true; g.goldMallow = !!N.goldMallow; N.goldMallow = false; g.cocoaPerfect = N.cupQ === 'perfect' || N.cupQ === 'deluxe'; g.cocoaDeluxe = N.cupQ === 'deluxe'; needDone(g, 'cocoa', true); refreshHands(); SFX.serve(); sayTo(d, ['Cocoa? For me? That is the nicest thing anyone has done all week.', d.key === 'pip' ? 'Marmalade, look, it has marshmallows!' : 'I could get used to this inn.']); }
 // What clicking on a guest will do, decided by what you're holding. The prompt and the action both use this.
@@ -5464,7 +5607,8 @@ function guestAction(g){
     return { kind:'bowl', label:'Serve ' + nm + ' the ' + RECIPES[N.bowlDish].short.toLowerCase(), sub:bad ? "⚠ it has " + g.avoid.word + " in it. They can't eat that" : g.data.likes === N.bowlDish ? 'their favourite!' : N.bowlCold ? 'it has gone lukewarm' : '' };
   }
   if (sel === 'cup' && N.cup) return g.cocoa ? { kind:'none', label:nm + ' already has cocoa', sub:'' } : { kind:'cocoa', label:'Give ' + nm + ' your cocoa', sub:p.includes('cocoa') ? 'they asked for some' : 'a little treat' };
-  if (sel === 'cookies' && N.cookies > 0) return g.cookie ? { kind:'none', label:nm + ' already had a cookie', sub:'' } : { kind:'cookie', label:'Give ' + nm + ' a cookie', sub:N.cookies + ' left' };
+  if (sel === 'cookies' && N.cookies > 0){ const ck = N.cookieType || 'choc', fav = cookieFav(g) === ck;
+    return g.cookie ? { kind:'none', label:nm + ' already had a cookie', sub:'' } : { kind:'cookie', label:'Give ' + nm + ' ' + COOKIE[ck].a, sub:(fav ? 'their favourite! · ' : '') + N.cookies + ' left' }; }
   if (sel === 'blanket' && N.blanket) return p.includes('cold') ? { kind:'blanket', label:'Tuck the quilt around ' + nm, sub:'and the scarf' } : { kind:'none', label:nm + ' is warm enough', sub:'Find a guest who is freezing' };
   const top = p.filter(k => k !== 'food').map(k => needInfo(g, k).title.toLowerCase());
   return { kind:'talk', label:'Talk to ' + nm, sub:fed ? (top.length ? 'still hoping for: ' + top.join(', ') : 'enjoying the evening') : (p.includes('food') ? 'hungry for ' + RECIPES[g.data.likes].name.toLowerCase() + (g.avoid ? ', no ' + g.avoid.word : '') : '') + (top.length ? (p.includes('food') ? ' · ' : '') + 'wants: ' + top.join(', ') : '') };
@@ -5484,9 +5628,11 @@ function talkToGuest(i){
   if (act.kind === 'blanket'){ N.blanket = false; refreshHands(); SFX.serve(); wrapBlanket(g); needDone(g, 'cold'); sayTo(d, [pickLine(['Oh, that is heaven. Thank you.', 'I can feel my toes again. Both of them. All of them.', 'Warm. Finally warm. You are very kind.'])]); return; }
   if (act.kind === 'cocoa') return giveCocoa(g, d);
   if (act.kind === 'cookie'){
-    N.cookies--; g.cookie = true; needDone(g, 'sweet', true); refreshHands(); SFX.serve();
-    if (g.p) for (let k = 0; k < 5; k++) emit(hearts, g.p.position.x + (R() - .5) * .4, 1.4, g.p.position.z + (R() - .5) * .4, (R() - .5) * .2, .6, (R() - .5) * .2, 1.6);
-    setTimeout(() => sayTo(d, [vPick(d, COOKIE_LINES)]), 450);
+    const ck = N.cookieType || 'choc', q = N.cookieQ || 'good', fav = cookieFav(g) === ck;
+    N.cookies--; g.cookie = true; g.cookieKind = ck; g.cookieTip = (fav ? 2 : 0) + (q === 'perfect' ? 1 : 0) - (q === 'crisp' ? 1 : 0); needDone(g, 'sweet', true); refreshHands(); SFX.serve();
+    if (g.p) for (let k = 0; k < (fav ? 9 : 5); k++) emit(hearts, g.p.position.x + (R() - .5) * .4, 1.4, g.p.position.z + (R() - .5) * .4, (R() - .5) * .2, .6, (R() - .5) * .2, 1.6);
+    const line = fav ? pickLine(COOKIE_FAV[ck]) : q === 'crisp' ? pickLine(COOKIE_CRISP) : vPick(d, COOKIE_LINES);
+    setTimeout(() => sayTo(d, [line]), 450);
     return;
   }
   if (act.kind === 'bowl'){
@@ -5551,10 +5697,10 @@ function rateGuest(g){
     if (g.fullRecipe && !g.allergic) good.push('a proper full recipe'); if (g.chef) good.push('a three-star pot');
     if (met) good.push(met > 1 ? 'every little wish looked after' : 'you remembered what they needed'); if (failed) bad.push(failed > 1 ? 'a few wishes forgotten' : 'one wish forgotten');
     if (snowIn < .15) good.push('a shovelled path'); else if (snowIn > .55) bad.push('knee-deep snow on the way in');
-    if (g.cocoa) good.push('hot cocoa'); if (g.cookie) good.push('warm cookies'); if (g.mediated) good.push('you settled a squabble');
+    if (g.cocoa) good.push('hot cocoa'); if (g.cookie) good.push(g.cookieKind ? 'warm ' + COOKIE[g.cookieKind].pl : 'warm cookies'); if (g.mediated) good.push('you settled a squabble');
     g.good = good; g.bad = bad; }
   // Economy (rebalanced): earnings are modest so upgrades are real choices across a 21-night winter
-  g.tip = Math.round((2 + g.stars * 2.6) * (U('spices') ? 1.2 : 1) + (g.liked ? 3 : 0) + (g.cocoa ? 2 : 0) + (g.cookie ? 2 : 0) + met * 2);
+  g.tip = Math.round((2 + g.stars * 2.6) * (U('spices') ? 1.2 : 1) + (g.liked ? 3 : 0) + (g.cocoa ? 2 : 0) + (g.cookie ? Math.max(0, 2 + (g.cookieTip || 0)) : 0) + met * 2);
   if (g.wellMade) g.tip += g.chef ? 3 : 1;
   if (g.snowBonus) g.tip += 1;
   if (g.data.critic) g.tip = Math.round(g.tip * 1.8);
@@ -5590,7 +5736,7 @@ function showMorning(){
                [100, 'A hundred guests fed. Someone carved the inn into the signpost at the bottom of the pass.'], [200, 'Two hundred guests. The cabin at the top of the pass is a legend now.']];
     const hit = M.find(([n]) => before < n && G.guestsServed >= n); N.milestone = hit ? hit[1] : null; if (hit){ G.milestones = (G.milestones || []).concat(hit[0]); } }
   G.plan = makePlan(G.night + 1); G.sale = null; G.morningPick = null; N.peddlerNews = null;
-  { const ped = guests.find(g => g.data.peddler && (g.state === 'fed' || g.state === 'asleep')), opts = UPGRADES.filter(u => !U(u.id));
+  { const ped = guests.find(g => g.data.peddler && (g.state === 'fed' || g.state === 'asleep')), opts = UPGRADES.filter(u => !U(u.id) && (!u.need || U(u.need)));
     if (ped && opts.length){ const u = opts[(R() * opts.length) | 0]; G.sale = u.id; N.peddlerNews = ped.data.name + ' marked down the ' + u.name.toLowerCase() + ' at the store before leaving. 40% off today.'; } }
   recordGuests();
   // a letter from someone who stayed here before, now and then, with a small thing tucked inside
@@ -5612,7 +5758,7 @@ function showMorning(){
   guests.forEach(g => {
     g.favour = null;
     if (g.data.ranger && !U('path')) g.favour = 'path';
-    else if (!g.data.isStory && g.stars >= 4 && R() < .2){ const opts = UPGRADES.filter(u => !U(u.id) && u.cost <= g.tip * 2 + 10 && !RECIPES[u.id]); if (opts.length) g.favour = opts[(R() * opts.length) | 0].id; }
+    else if (!g.data.isStory && g.stars >= 4 && R() < .2){ const opts = UPGRADES.filter(u => !U(u.id) && (!u.need || U(u.need)) && u.cost <= g.tip * 2 + 10 && !RECIPES[u.id]); if (opts.length) g.favour = opts[(R() * opts.length) | 0].id; }
   });
   served.forEach(g => { G.starSum += g.stars; G.ratings++; });
   // a memory for the guest book, from what actually happened to them tonight
@@ -5745,13 +5891,13 @@ function renderShop(earned, live){
   panel.innerHTML = `<div class="gkick">The general store${live ? ' · B to close' : ''}</div><h2 class="gtitle">Fix up the inn</h2>
     <div class="purse"><span>Upgrades stay for good.</span><span>Coins<b>${G.coins}</b></span></div>
     <div class="shop">${cats.map(c => `<h4>${c}</h4>` + UPGRADES.filter(u => u.cat === c).map(u => {
-      const cost = G.sale === u.id ? Math.round(u.cost * .6) : u.cost, own = U(u.id), can = G.coins >= cost;
-      return `<div class="shop-item${own ? ' owned' : ''}"><div><b>${u.name}</b><small>${u.desc}</small></div><button class="buy" data-buy="${u.id}" type="button" ${own || !can ? 'disabled' : ''}>${own ? 'Owned' : (G.sale === u.id ? '<s>' + u.cost + '</s> ' : '') + cost + ' coins'}</button></div>`;
+      const cost = G.sale === u.id ? Math.round(u.cost * .6) : u.cost, own = U(u.id), can = G.coins >= cost, locked = !own && u.need && !U(u.need);
+      return `<div class="shop-item${own ? ' owned' : ''}"><div><b>${u.name}</b><small>${u.desc}</small></div><button class="buy" data-buy="${u.id}" type="button" ${own || !can || locked ? 'disabled' : ''}>${own ? 'Owned' : locked ? 'Needs ' + UPGRADES.find(x => x.id === u.need).name.toLowerCase() : (G.sale === u.id ? '<s>' + u.cost + '</s> ' : '') + cost + ' coins'}</button></div>`;
     }).join('')).join('')}</div>
     ${live ? '<div class="gbtns"><button class="tbtn primary" id="btnBack" type="button">Back to the cabin</button></div>' : `<div class="gbtns"><button class="tbtn primary" id="btnNext" type="button">Light the fire for night ${G.night + 1}</button><button class="tbtn" id="btnBack" type="button">Back to the ledger</button></div>`}`;
   panel.querySelector('.shop').scrollTop = scroll;
   panel.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
-    const u = UPGRADES.find(x => x.id === b.dataset.buy), cost = u && G.sale === u.id ? Math.round(u.cost * .6) : u && u.cost; if (!u || U(u.id) || G.coins < cost) return;
+    const u = UPGRADES.find(x => x.id === b.dataset.buy), cost = u && G.sale === u.id ? Math.round(u.cost * .6) : u && u.cost; if (!u || U(u.id) || G.coins < cost || (u.need && !U(u.need))) return;
     G.coins -= cost; G.up[u.id] = 1; if (RECIPES[u.id]) G.recipe = u.id;
     saveGame(); applyUpgrades(); applyLived(); SFX.gift(); renderShop(earned, live);
   }));
@@ -6176,6 +6322,7 @@ addEventListener('keydown', e => {
   if (mode !== 'play') return;
   if (e.code === 'KeyE' && !e.repeat){
     if (FISH.on){ fishPress(); return; }
+    if (MG.dough){ doughClick(); return; }
     if (MG.drop){ dropMarshmallows(); return; }
     if (!CAT.carried && lookTarget() === 'cat' && !guests.some(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cat'))){ MG.catHold = { t:0 }; return; }
     interactNow();
@@ -6218,6 +6365,7 @@ canvas.addEventListener('mouseup', e => {
   if (FISH.on) return;
   if (shovelPress){ shovelPress = false; return; }   // the press already dug; letting go just stops
   const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+  if (MG.dough){ doughClick(); return; }
   if (MG.pour){ if (!MG.pour.byKey) MG.pour.stop = true; return; }
   if (MG.drop){ dropMarshmallows(); return; }
   if (MG.axe && !MG.axe.byKey){ axeChop(); return; }
@@ -6504,14 +6652,15 @@ function promptFor(id){
       return ['Not yet', guests.some(g => g.state === 'none' || g.state === 'knocking') ? 'Someone is still on the way' : 'A guest is still hungry', true];
     case 'record': return G.gifts.record ? ['Play the next record', nextRecordName()] : null;
     case 'dough':
+      if (MG.dough) return null;
       if (N.dough) return ['You have a tray of dough', 'Bake it in the Dutch oven on the hearth', true];
       if (N.oven !== 'empty' || N.cookies > 0) return ['One batch at a time', '', true];
       if (N.bowl || N.cup || hasBasket() || N.log) return ['Your hands are full', '', true];
-      return ['Roll out cookie dough', 'six cookies on a tray'];
+      return ['Make cookie dough', cookieKinds().map(k => COOKIE[k].pl).join(', ')];
     case 'oven':
-      if (N.oven === 'empty') return N.dough ? ['Slide the tray into the Dutch oven', ''] : ['The Dutch oven is empty', 'Roll out dough at the table', true];
+      if (N.oven === 'empty') return N.dough ? ['Slide the tray into the Dutch oven', ''] : ['The Dutch oven is empty', 'Make dough at the table', true];
       if (N.oven === 'baking') return N.fire < 25 ? ['Too cold to bake', 'Feed the fire', true] : ['Baking', Math.floor(N.ovenT * 100) + '%', true];
-      return N.cookies > 0 ? ['Your hands are full of cookies', '', true] : ['Take out the cookies', 'golden and warm'];
+      { const b = N.ovenB || 0; return N.cookies > 0 ? ['Your hands are full of cookies', '', true] : ['Take out the cookies', b < .37 ? 'still pale' : b <= .63 ? 'golden: now!' : b <= 1 ? 'getting dark' : 'burning!']; }
     case 'axe': return G.hasAxe ? null : ['Pick up the axe', 'for splitting logs and felling pines'];
     case 'rodrack': return G.hasRod ? null : ["Take Ada's fishing rod", 'cast it from the end of the dock'];
     case 'shovel': return G.hasShovel ? null : ['Take the snow shovel', 'for digging out drifts'];
@@ -6604,10 +6753,10 @@ function interactNow(){
     case 'rodrack': if (!G.hasRod){ G.hasRod = true; N.sel = 'rod'; saveGame(); SFX.pickup(); updateRackRod(); refreshHands(); toast("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water."); } break;
     case 'axe': G.hasAxe = true; saveGame(); SFX.pickup(); toast('You take the axe. Scroll, press Q or a number key to switch what you hold.'); break;
     case 'shovel': G.hasShovel = true; saveGame(); SFX.pickup(); toast('You take the snow shovel. Look down at the snow and press E to dig.'); break;
-    case 'dough': N.dough = true; SFX.thud(); toast('Six little cookies on a tray. Bake them on the hearth.'); break;
+    case 'dough': startDough(); break;
     case 'oven':
-      if (N.oven === 'empty' && N.dough){ N.dough = false; N.oven = 'baking'; N.ovenT = 0; SFX.thud(); toast('Into the Dutch oven they go. Keep the fire hot.'); }
-      else if (N.oven === 'ready'){ N.oven = 'empty'; N.cookies = 4; N.chores.cookies = true; SFX.pickup(); toast('Warm cookies! Share them with guests, or press F to eat one.'); }
+      if (N.oven === 'empty' && N.dough){ N.dough = false; N.oven = 'baking'; N.ovenT = 0; N.ovenB = 0; N.ovenType = N.doughType || 'choc'; N.ovenMade = N.doughMade || 6; N.ovenPerf = N.doughPerf || 0; SFX.thud(); refreshHands(); toast('Into the Dutch oven they go. Keep the fire hot, and pull them out when they are golden.'); }
+      else if (N.oven === 'ready') takeCookies();
       break;
     case 'record': SFX.wood(); toast('Now playing: ' + nextRecord()); guests.forEach(g => { if (g.state === 'sitting' || g.state === 'fed') needDone(g, 'music'); }); break;
   }
@@ -7374,7 +7523,10 @@ function simulate(dt){
   if (isOutside()) N.body -= (.55 + s * .9) * (N.coat ? .5 : 1) * (N.lantern && N.sel === 'lantern' ? .85 : 1) * (G.gifts.mittens ? .6 : 1) * (N.cozy > 0 ? .5 : 1) * (U('path') ? .8 : 1) * dt;
   if (nearBrazier()){ N.body += (78 - N.body) * .07 * dt + (isOutside() ? (.55 + s * .9) * (N.coat ? .5 : 1) * dt * .9 : 0); }   // the brazier more than cancels the cold
   N.cozy = Math.max(0, N.cozy - dt);
-  if (N.oven === 'baking' && N.fire >= 25){ N.ovenT += dt / 22; if (N.ovenT >= 1){ N.oven = 'ready'; SFX.ding(); toast('Ding! The cookies are ready.'); } }
+  if (N.oven === 'baking' && N.fire >= 25){ N.ovenT += dt / 18; if (N.ovenT >= 1){ N.oven = 'ready'; N.ovenB = 0; } }
+  if (N.oven === 'ready' && N.fire >= 15){ const was = N.ovenB || 0; N.ovenB = Math.min(1.4, was + dt / 11);   // about four golden seconds in an eleven-second bake
+    if (was < .37 && N.ovenB >= .37){ SFX.ding(); toast('Ding! The ' + COOKIE[N.ovenType || 'choc'].pl + ' are golden. Take them out!'); }
+    if (was <= 1 && N.ovenB > 1) toast('Something smells toasty. The cookies are burning!'); }
   if (N.kettle === 'heating' && N.fire >= 20){ N.kheat += dt / (U('kettle2') ? 8 : 16); if (N.kheat >= 1){ N.kettle = 'ready'; N.whistleT = 0; toast('The kettle is whistling. Cocoa time.'); } }
   if (N.kettle === 'ready'){ N.whistleT -= dt; if (N.whistleT <= 0){ N.whistleT = 6; SFX.whistle(); } }
   if (!isOutside()) N.body += (N.cabin - N.body) * .09 * dt;   // warm up indoors (this used to hang off the kettle check by mistake)
@@ -8245,6 +8397,7 @@ function frame(){
   // steam curling off the mug on the table
   if (Math.random() < dt * 1.4) emit(steam, -3.05, .93, 1.6, (R() - .5) * .02, .12, 0, 1.8);
   if (N && N.oven !== 'empty' && Math.random() < dt * (N.oven === 'ready' ? 8 : 2)) emit(steam, OVEN_AT[0], .5, OVEN_AT[2], (R() - .5) * .05, .3, .02, 1.3);
+  if (N && N.oven === 'ready' && N.ovenB > 1 && Math.random() < dt * 6) emit(smoke, OVEN_AT[0], .45, OVEN_AT[2], (R() - .5) * .08, .4, (R() - .5) * .08, 2.2);   // burning
   if (N && ((N.kettle === 'heating' && N.kheat > .4 && Math.random() < dt * 3) || (N.kettle === 'ready' && Math.random() < dt * 14))) emit(steam, -.87, .33, -2.26, .12 + (R() - .5) * .05, .35, -.05, 1.4);
   // pot soup level
   pot.userData.soup.visible = !!(N && N.potCount > 0);
