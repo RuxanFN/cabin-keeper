@@ -2029,20 +2029,35 @@ function buildHeld(key){
   const [kind, arg] = key.split(':');
   const g = new THREE.Group();
   if (kind === 'rod'){
-    const r = extraClone('Item_rod'); if (r){ r.traverse(o => { o.castShadow = false; }); r.scale.setScalar(.55); r.rotation.set(-1.05, .15, -.2); r.position.set(.02, -.16, .05); g.add(r); }
+    const r = extraClone('Item_rod'); if (r){ r.traverse(o => { o.castShadow = false; }); r.scale.setScalar(.55); r.rotation.set(-1.05, .15, -.2); r.position.set(.0, -.07, .05); g.add(r); }
   } else if (kind === 'axe'){
     const pivot = new THREE.Group(); pivot.name = 'pivot'; g.add(pivot);
     const a = itemClone('Item_axe'); a.scale.setScalar(.68); a.rotation.y = Math.PI / 2; a.position.set(0, -.1, 0); pivot.add(a);
-    g.position.set(.0, -.1, .02); pivot.rotation.x = .35;
+    g.position.set(.0, -.02, .02); pivot.rotation.x = .35;
   } else if (kind === 'shovel'){
     const pivot = new THREE.Group(); pivot.name = 'spivot'; g.add(pivot);
-    // carried across the body: the D-grip low on the right (in view), the handle angling down-left to the blade, scoop up
-    const sh = makeShovel(); sh.name = 'shovelModel';
-    const grip = new THREE.Vector3(.03, .1, .12), bladeAt = new THREE.Vector3(-.36, -.2, -.46), s = .66;
-    const d = grip.clone().sub(bladeAt).normalize(), q0 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
-    const n = new THREE.Vector3(0, 0, 1).applyQuaternion(q0), upP = new THREE.Vector3(0, 1, 0).projectOnPlane(d).normalize();
+    // held the way you'd hold it to dig: the blade out in front and low, scoop up (so you see the snow you lift), the
+    // shaft rising from the bottom of the screen to the D-grip. The right mitten closes over the grip's crossbar, the
+    // left one holds the shaft lower down. Everything is measured off the model itself (its ferrule, yoke and grip
+    // bar), so the hands sit exactly on the wood. Points are in the held group's frame, which sits at HAND_REST.
+    const sh = makeShovel(); sh.name = 'shovelModel'; sh.updateMatrixWorld(true);
+    const local = n => { const o = sh.getObjectByName(n); return o ? sh.worldToLocal(o.getWorldPosition(new THREE.Vector3())) : null; };
+    const A = local('ShovelFerrule') || new THREE.Vector3(0, .36, -.05), B = local('ShovelYoke') || new THREE.Vector3(0, 1.02, -.1), BARc = local('ShovelGripBar') || new THREE.Vector3(0, 1.23, -.1);
+    const s = .76, grip = new THREE.Vector3(-.01, -.11, .1), bladeDir = new THREE.Vector3(-.54, -.13, -.75).normalize();   // where the grip sits, and which way the shaft runs from it
+    const ms = B.clone().sub(A).normalize(), d = bladeDir.clone().negate();        // the model's shaft, and where it should point (blade to grip)
+    const q0 = new THREE.Quaternion().setFromUnitVectors(ms, d);
+    const n = new THREE.Vector3(0, 0, 1).applyQuaternion(q0), upP = new THREE.Vector3(0, 1, 0).projectOnPlane(d).normalize();   // scoop face up
     sh.quaternion.setFromAxisAngle(d, Math.atan2(new THREE.Vector3().crossVectors(n, upP).dot(d), n.dot(upP))).multiply(q0);
-    sh.scale.setScalar(s); sh.position.copy(grip).addScaledVector(d, -1.21 * s); pivot.add(sh);
+    sh.scale.setScalar(s);
+    const P = v => v.clone().multiplyScalar(s).applyQuaternion(sh.quaternion);   // model point to pivot space, before the offset
+    sh.position.copy(grip).sub(P(BARc)); pivot.add(sh);
+    const at = v => P(v).add(sh.position);
+    const bar = new THREE.Vector3(1, 0, 0).applyQuaternion(sh.quaternion), low = at(A.clone().lerp(B, .58));
+    // each forearm runs back toward its own shoulder, just below and behind the eye (in the held group's frame)
+    const shR = new THREE.Vector3(.2, -.34, .08).sub(HAND_REST), shL = new THREE.Vector3(-.55, -.36, -.12).sub(HAND_REST);   // the left elbow out to the side, as you'd brace a shovel
+    HANDS.shovel = { parent:'spivot',
+      r:{ at:at(BARc).toArray(), dir:shR.clone().sub(at(BARc)).toArray(), along:bar.toArray(), pose:'grip' },   // over the D-grip
+      l:{ at:low.toArray(), dir:shL.clone().sub(low).toArray(), along:d.toArray(), pose:'grip' } };           // round the shaft
   } else if (kind === 'crate'){
     const o = itemClone('Item_shipcrate'); if (!o) return null;
     o.scale.setScalar(.62); o.position.set(-.2, -.22, -.12); o.rotation.set(.12, .1, 0); g.add(o);
@@ -2058,7 +2073,7 @@ function buildHeld(key){
   } else if (kind === 'mug'){
     const o = itemClone('Item_mug'); o.scale.setScalar(1.35); o.position.set(-.02, -.02, .08); o.rotation.y = -.9; g.add(o);
   } else if (kind === 'basket'){
-    const o = itemClone('Item_basket'); o.scale.setScalar(.95); o.position.set(-.06, -.1, 0); g.add(o);
+    const o = itemClone('Item_basket'); o.scale.setScalar(.95); o.position.set(-.08, -.25, -.04); g.add(o);   // carried low by its handle, the handle top in your fist
     (arg ? arg.split(',') : []).map(k => ING[k] && ING[k].model).filter(Boolean).forEach((n, i) => {
       const ing = itemClone(n); if (!ing) return;
       const big = /oats|barley|milk|cream/.test(n);
@@ -2127,12 +2142,77 @@ function makeArm(spec, left){
   const keeper = G && G.keeper === 'm' ? 'm' : 'f', m = itemClone('Item_arm_' + keeper + '_' + spec.pose); if (!m) return null;
   m.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.castShadow = false; } });   // mirrored for the left
   const d = new THREE.Vector3(...spec.dir).normalize();
-  _armQ.setFromUnitVectors(_armZ, d); _armR.setFromAxisAngle(_armZ, spec.roll || 0); m.quaternion.copy(_armQ).multiply(_armR);
-  m.position.set(...spec.at); const k = spec.scale || ARM_SCALE; m.scale.set(left ? -k : k, k, k); m.name = left ? 'armL' : 'armR'; return m;
+  _armQ.setFromUnitVectors(_armZ, d); const k = spec.scale || ARM_SCALE;
+  if (spec.along){
+    const a = new THREE.Vector3(...spec.along).projectOnPlane(d).normalize(), x = new THREE.Vector3(1, 0, 0).applyQuaternion(_armQ);
+    let ang = Math.atan2(new THREE.Vector3().crossVectors(x, a).dot(d), x.dot(a));
+    _armR.setFromAxisAngle(d, ang); const up = new THREE.Vector3(0, 1, 0).applyQuaternion(_armQ).applyQuaternion(_armR);
+    if ((up.y < 0) !== !!spec.palmUp) _armR.setFromAxisAngle(d, ang + Math.PI);   // back of the hand up (or, carrying from below, palm up)
+    m.quaternion.copy(_armR).multiply(_armQ);
+    const upNow = new THREE.Vector3(0, 1, 0).applyQuaternion(m.quaternion);
+    m.position.set(...spec.at).addScaledVector(upNow, (spec.palmUp ? -.01 : .015) * k);   // the handle runs through the mitten's curl (or rests on the palm)
+  } else {
+    _armR.setFromAxisAngle(_armZ, spec.roll || 0); m.quaternion.copy(_armQ).multiply(_armR); m.position.set(...spec.at);
+  }
+  m.scale.set(left ? -k : k, k, k); m.name = left ? 'armL' : 'armR'; return m;
+}
+/* Some holds are worked out from the held model itself, so the mitten closes round the actual handle: the part to
+   hold (a name pattern), where on it (centre, top, or a point along it), and which way the handle runs through the
+   palm. The forearm then runs back toward the right shoulder. */
+const SEATS_FP = {
+  axe:     { part:/^Wrap/, toward:/^AxeHead/, at:.35 },                        // the leather-wrapped grip, low on the handle
+  rod:     { part:/^RodCork/, toward:/^RodBlank/, at:.45 },                    // round the cork, above the reel
+  lantern: { part:/^LanternBail/, top:true, across:true, shoulder:[.42, -.3, .05] },   // the wire bail over the cap; arm out to the right so it doesn't hide the glass
+  basket:  { part:/^HandleCore/, top:true, across:true },                      // the top of the arched handle
+  log:     { part:/^LogBark/, side:true },                                     // a fist round the near side of the log
+  firewood:{ part:/^Cone00[456]/, side:true },
+};
+const _sv = new THREE.Vector3();
+function seatSpec(host, S, g){
+  host.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(host.matrixWorld).invert(), box = re => { const b = new THREE.Box3(); host.traverse(o => { if (o.isMesh && re.test(o.name)) b.union(new THREE.Box3().setFromObject(o).applyMatrix4(inv)); }); return b; };
+  const B = box(S.part); if (B.isEmpty()) return null;
+  const c = B.getCenter(new THREE.Vector3()), sz = B.getSize(new THREE.Vector3());
+  let at, along;
+  if (S.toward){ const T = box(S.toward).getCenter(new THREE.Vector3()); along = T.clone().sub(c).normalize(); at = c.clone().addScaledVector(along, -(S.at - .5) * sz.length() * .5); }
+  else if (S.top || S.side){
+    // shoot a ray at the part (down onto a handle's top, or in from the right onto a log's side) to find the real surface
+    const meshes = []; host.traverse(o => { if (o.isMesh && S.part.test(o.name)) meshes.push(o); });
+    const from = S.top ? new THREE.Vector3(c.x, B.max.y + .3, c.z) : new THREE.Vector3(B.max.x + .3, c.y - sz.y * .1, c.z + sz.z * .08);
+    const dirL = S.top ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(-1, 0, 0);
+    const rc = new THREE.Raycaster(host.localToWorld(from.clone()), dirL.clone().transformDirection(host.matrixWorld)), hit = rc.intersectObjects(meshes, false)[0];
+    at = hit ? host.worldToLocal(hit.point.clone()) : (S.top ? new THREE.Vector3(c.x, B.max.y, c.z) : new THREE.Vector3(B.max.x, c.y, c.z));
+    if (S.top) along = sz.x >= sz.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+    else { at.x += .018; along = sz.y >= sz.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1); }   // the fist's middle sits just outside the bark, fingers round it
+  }
+  else { at = new THREE.Vector3(c.x, B.min.y - .006, c.z); along = sz.x >= sz.z ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1); }
+  // the right shoulder, just below and behind the eye, in the host's frame (the held group sits at HAND_REST under the hand)
+  const sh = host.worldToLocal(_sv.set(...(S.shoulder || [.2, -.34, .08])).sub(HAND_REST).clone());
+  return { at:at.toArray(), dir:sh.sub(at).toArray(), along:along.toArray(), pose:S.under ? 'flat' : 'grip', palmUp:!!S.under };
+}
+// last step of a seat: push the mitten straight at the part until it's actually touching it (no gap, not sunk in)
+function seatContact(host, arm, S){
+  host.updateMatrixWorld(true);
+  let mitt = null; arm.traverse(o => { if (o.isMesh && /Mitt$/.test(o.name)) mitt = o; }); if (!mitt) return;
+  const parts = []; host.traverse(o => { if (o.isMesh && S.part.test(o.name)) parts.push(o); }); if (!parts.length) return;
+  const mb = new THREE.Box3().setFromObject(mitt), mc = mb.getCenter(new THREE.Vector3()), ms = mb.getSize(new THREE.Vector3());
+  // the nearest point on the part's surface (its vertices and the middles of its faces), not its bounding box
+  const best = new THREE.Vector3(), v = new THREE.Vector3(), t = new THREE.Triangle(), q = new THREE.Vector3(); let bd = Infinity;
+  parts.forEach(p => { const pa = p.geometry.attributes.position, idx = p.geometry.index, n = idx ? idx.count : pa.count;
+    for (let i = 0; i < n; i += 3){ const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+      t.set(v.fromBufferAttribute(pa, ia).applyMatrix4(p.matrixWorld).clone(), v.fromBufferAttribute(pa, ib).applyMatrix4(p.matrixWorld).clone(), v.fromBufferAttribute(pa, ic).applyMatrix4(p.matrixWorld).clone());
+      t.closestPointToPoint(mc, q); const d = q.distanceTo(mc); if (d < bd){ bd = d; best.copy(q); } } });
+  if (!isFinite(bd)) return;
+  const dir = best.clone().sub(mc).normalize(), dist = bd;
+  const want = Math.min(ms.x, ms.y, ms.z) * (S.side ? .12 : .42);      // a handle meets the mitten's surface; a log sits deep in the fist, fingers round it
+  const move = dir.multiplyScalar(dist - want);
+  const inv = new THREE.Matrix4().copy(host.matrixWorld).invert(), m0 = new THREE.Vector3().applyMatrix4(inv), m1 = move.clone().applyMatrix4(inv);
+  arm.position.add(m1.sub(m0));
 }
 function addArms(g, kind){
   const H = HANDS[kind]; if (!H || !g || !MODELS.items) return;
   const host = H.parent ? g.getObjectByName(H.parent) || g : g;
+  if (SEATS_FP[kind]){ g.updateMatrixWorld(true); const S = SEATS_FP[kind], sp = seatSpec(host, S, g); if (sp){ const a = makeArm(sp, false); if (a){ host.add(a); seatContact(host, a, S); } return; } }
   if (H.r){ const a = makeArm(H.r, false); if (a) host.add(a); }
   if (H.l){ const a = makeArm(H.l, true); if (a) host.add(a); }
 }

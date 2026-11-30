@@ -879,18 +879,23 @@ def make_arm(name, x, fem, pose):
     w = .92 if fem else 1.0
     sleeve, cuff, mitt = (M['SleeveF'], M['CuffF'], M['MittF']) if fem else (M['SleeveM'], M['CuffM'], M['MittM'])
     # forearm in its sleeve: a tapered blob tube back toward the elbow, like a guest's forearm
-    put(blob(name + 'Sleeve', limb((x, -.075, -.004), (x, -.40, -.006), .036 * w, .046 * w, step=.025), sleeve, res=.01, ratio=.5), root)
-    put(torus(name + 'Cuff', .037 * w, .012, (x, -.07, -.004), cuff, rot=(math.pi / 2, 0, 0), seg=16, ring=6), root)
+    put(blob(name + 'Sleeve', limb((x, -.07, -.004), (x, -.40, -.006), .031 * w, .042 * w, step=.025), sleeve, res=.01, ratio=.5), root)
+    put(torus(name + 'Cuff', .032 * w, .011, (x, -.066, -.004), cuff, rot=(math.pi / 2, 0, 0), seg=16, ring=6), root)
     # the mitten's ribbed wrist, tucked into the cuff
-    put(torus(name + 'MittWrist', .029 * w, .0075, (x, -.052, -.003), M['MittCuffF'] if fem else mitt, rot=(math.pi / 2, 0, 0), seg=14, ring=5), root)
+    put(torus(name + 'MittWrist', .025 * w, .007, (x, -.05, -.003), M['MittCuffF'] if fem else mitt, rot=(math.pi / 2, 0, 0), seg=14, ring=5), root)
     if pose == 'grip':   # balled up round a handle that runs across the palm (along X)
-        body = [{'co': (x, .004, 0), 'r': .04 * w, 'size': (.9, 1.05, .82)}, {'co': (x + .004, .03, -.008), 'r': .033 * w, 'size': (.95, .8, .9)},
-                {'co': (x, -.034, -.002), 'r': .028 * w, 'size': (1, 1, .85)}]
-        thumb = [{'co': (x - .03 * w, .0, .014), 'r': .015 * w}, {'co': (x - .026 * w, .022, .02), 'r': .013 * w}]
+        # (the handle runs just under the palm, where the old fist's fingers curled: the mitten wraps down round it)
+        # a closed fist: wide across the handle (X), short from wrist to knuckles (Y), the fingers curled down and back under
+        # the handle (-Z), and the thumb wrapped over the top of it. The handle runs along X at z = -.014, through the curl.
+        body = [{'co': (x, -.004, -.002), 'r': .027 * w, 'size': (1.15, .8, .85)},             # back of the hand, over the handle
+                {'co': (x + .002, .014, -.026), 'r': .022 * w, 'size': (1.2, .75, .8)},          # curled fingers, in front of and under it
+                {'co': (x + .001, -.006, -.03), 'r': .018 * w, 'size': (1.15, .7, .7)},          # fingertips tucked back under
+                {'co': (x, -.03, -.004), 'r': .02 * w, 'size': (1, 1, .85)}]                     # wrist
+        thumb = [{'co': (x - .027 * w, -.008, .006), 'r': .0105 * w}, {'co': (x - .02 * w, .008, .004), 'r': .0095 * w}]
     else:                # open and palm up, the thumb out to the side
-        body = [{'co': (x, .012, 0), 'r': .041 * w, 'size': (1.0, 1.25, .48)}, {'co': (x, .05, .004), 'r': .03 * w, 'size': (1.05, .9, .45)},
-                {'co': (x, -.032, -.002), 'r': .028 * w, 'size': (1, 1, .7)}]
-        thumb = [{'co': (x - .036 * w, -.006, .004), 'r': .013 * w}, {'co': (x - .05 * w, .016, .008), 'r': .012 * w}]
+        body = [{'co': (x, .01, 0), 'r': .034 * w, 'size': (1.0, 1.25, .46)}, {'co': (x, .042, .003), 'r': .025 * w, 'size': (1.05, .9, .44)},
+                {'co': (x, -.028, -.002), 'r': .023 * w, 'size': (1, 1, .7)}]
+        thumb = [{'co': (x - .03 * w, -.005, .003), 'r': .0105 * w}, {'co': (x - .042 * w, .013, .006), 'r': .0095 * w}]
     m = blob(name + 'Mitt', body + thumb, mitt, res=.0055, ratio=.5); put(m, root)
     select_only(m); bpy.ops.object.shade_flat()
     return root
