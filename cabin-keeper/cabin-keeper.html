@@ -6106,9 +6106,10 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
+  if (locked) dragLook = false;   // drag-to-look is only a stopgap until capture works again
   if (!locked && mode === 'play' && !dragLook) pause();
 });
-document.addEventListener('pointerlockerror', () => { if (mode === 'intro') return; if (!dragLook){ dragLook = true; toast('Mouse capture was blocked. Hold the left mouse button and drag to look.'); } });
+document.addEventListener('pointerlockerror', () => { if (mode === 'intro') return; lockFailed(); });
 document.addEventListener('mousemove', e => {
   if (!(mode === 'play' || mode === 'dialog')) return;
   if (mode === 'play' && MG.grab && (locked || dragLook)){ MG.grab(e.movementX, e.movementY); return; }
@@ -6127,6 +6128,7 @@ canvas.addEventListener('mouseup', e => {
   if (mode === 'dialog'){ advanceDialog(); return; }
   if (mode !== 'play') return;
   if (!locked && !dragLook){ lock(); return; }
+  if (!locked && dragLook && performance.now() - lockTriedAt > 1500) lock();   // the browser refuses a capture right after one ends, so keep asking on later clicks
   if (FISH.on) return;
   const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
   if (MG.pour){ if (!MG.pour.byKey) MG.pour.stop = true; return; }
@@ -6135,8 +6137,14 @@ canvas.addEventListener('mouseup', e => {
   if (MG.stir && !MG.stir.byKey){ stirRelease(); return; }
   if (locked || moved < 6) interactNow();
 });
+let lockTriedAt = 0, dragTold = false;
+function lockFailed(){
+  if (dragLook) return; dragLook = true;
+  if (!dragTold){ dragTold = true; toast('Mouse capture slipped. Hold the left mouse button and drag to look, or click again to capture the mouse.'); }
+}
 function lock(){
-  const fallback = () => { dragLook = true; toast('This window blocked mouse capture. Hold the left mouse button and drag to look, or use the arrow keys.'); };
+  lockTriedAt = performance.now();
+  const fallback = lockFailed;
   try {
     const p = canvas.requestPointerLock({ unadjustedMovement:true });
     if (p && p.catch) p.catch(() => { try { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(fallback); } catch(e) { fallback(); } });
