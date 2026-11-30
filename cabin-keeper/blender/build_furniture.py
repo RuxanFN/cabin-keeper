@@ -352,6 +352,25 @@ for i, (r, h, z) in enumerate([(1.35, 1.25, .75), (1.12, 1.1, 1.4), (.9, .98, 2.
     paint(t, [(M['Snow'], lambda c, n, z=z, h=h: n.z > .45 and (c.z > z + h * .55 or (random.random() < .35 and c.z > z + h * .15)))])
     put(t, pn)
 
+# ---- a coat tree by the front window, for the guests' coats: a turned pole on three curved feet, a knob on top and
+#      four iron hooks. Children "Hook0".."Hook3" mark where a coat hangs (origin of the coat = the hook point).
+x = 6.2
+ct = item('Item_coattree', x)
+CT_W, CT_D, IRON = mat('CoatTreeWood', 0x8A5A36, .7), mat('CoatTreeDark', 0x5E3A22, .75), mat('CoatHookIron', 0x2E2A28, .45)
+put(lathe_obj('CoatPole', [(.0, .06), (.03, .06), (.026, .12), (.022, .4), (.025, .42), (.02, .9), (.023, .92), (.019, 1.6), (.03, 1.66), (.034, 1.7), (.026, 1.74), (.0, 1.76)],
+              [CT_W], at=(x, 0, 0), seg=14), ct)
+put(ico('CoatKnob', .04, (x, 0, 1.78), CT_D, sub=2), ct)
+for k in range(3):   # feet curving down to the floor
+    a = k / 3 * 2 * math.pi + math.pi / 6
+    pts = [(x + math.cos(a) * .02, math.sin(a) * .02, .14), (x + math.cos(a) * .14, math.sin(a) * .14, .1), (x + math.cos(a) * .24, math.sin(a) * .24, .03), (x + math.cos(a) * .27, math.sin(a) * .27, .015)]
+    put(tube('CoatFoot%d' % k, pts, .018, CT_D, seg=8), ct)
+    put(ico('CoatToe%d' % k, .02, (x + math.cos(a) * .27, math.sin(a) * .27, .016), CT_D, sub=1, scale=(1, 1, .6)), ct)
+for k in range(4):   # hooks: out, then curling up, at the four sides of the pole
+    a = k / 4 * 2 * math.pi + math.pi / 4; ca, sa = math.cos(a), math.sin(a)
+    put(tube('CoatHookArm%d' % k, [(x + ca * .02, sa * .02, 1.6), (x + ca * .08, sa * .08, 1.58), (x + ca * .12, sa * .12, 1.6), (x + ca * .125, sa * .125, 1.64)], .007, IRON, seg=6), ct)
+    put(ico('CoatHookTip%d' % k, .01, (x + ca * .125, sa * .125, 1.645), IRON, sub=1), ct)
+    h = empty('Hook%d' % k, (x + ca * .1, sa * .1, 1.59)); h.rotation_euler = (0, 0, a - math.pi / 2); put(h, ct)
+
 if PREVIEW:
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_WORKBENCH'

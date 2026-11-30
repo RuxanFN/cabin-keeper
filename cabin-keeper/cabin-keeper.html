@@ -2961,6 +2961,7 @@ function updateJuice(dt, t){
     sp.material.emissiveIntensity = g; }
   updateScoop(dt);
   if (typeof drift !== 'undefined' && drift.userData.ty != null){ drift.scale.y += (drift.userData.ty - drift.scale.y) * Math.min(1, dt * 10); }
+  if (!coatTree) placeCoatTree();   // once the furniture models are in
   if (shovelProp) shovelProp.visible = !(G && G.hasShovel);
   if (coatModel) coatModel.visible = !(N && N.coat);
 }
@@ -5114,6 +5115,7 @@ function genericGuest(){
     hello:[pickLine(TRAITS[trait].hello), LIKE_LINES[likes]].concat(catLover ? ['Oh! Is that your cat? Can I say hello to her later?'] : []) };
 }
 function clearGuests(){
+  takeCoats();
   guests.forEach(g => { if (g.p){ scene.remove(g.p); const ri = rayTargets.indexOf(g.p); if (ri >= 0) rayTargets.splice(ri, 1); } if (g.bubble) scene.remove(g.bubble); if (g.blanket) scene.remove(g.blanket); dropCarry(g); if (g.chat) scene.remove(g.chat.sp); if (g.lapQuilt) g.lapQuilt.parent && g.lapQuilt.parent.remove(g.lapQuilt); if (g.spoon){ g.spoon.parent && g.spoon.parent.remove(g.spoon); g.spoon = null; } });   // the spoon hangs off the scene, not the guest
   guests.length = 0;
   cotBlanketParts.forEach(m => { m.visible = true; });
@@ -5247,6 +5249,31 @@ function addLateGuest(){
 }
 const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color:0xEEF3FA, roughness:1 }));
 drift.scale.set(.9, .75, .5); drift.position.set(2.0, 0, 3.45); drift.visible = false; drift.castShadow = drift.receiveShadow = true; scene.add(drift);
+/* ---------- Guests' coats: whoever comes in out of the snow hangs their long coat on the coat tree by the door (in
+   their own colour) and sits down in the sweater they had on underneath. The coats go when they do. ---------- */
+const COAT_TREE_AT = [1.12, 0, 2.48];   // just inside the door, on its hinge side (the door swings the other way)
+let coatTree = null;
+function placeCoatTree(){
+  if (coatTree || !MODELS.furniture) return;
+  const m = furnClone('Item_coattree'); if (!m) return;
+  m.position.set(...COAT_TREE_AT); m.rotation.y = .3; m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); scene.add(m); coatTree = m;
+  collider(COAT_TREE_AT[0] - .2, COAT_TREE_AT[0] + .2, COAT_TREE_AT[2] - .2, COAT_TREE_AT[2] + .2);
+}
+function hangCoat(g){
+  if (g.hungCoat || !coatTree || !g.p || !g.p.userData.glb) return;
+  const look = g.data.look || {}; if (look.coatStyle || look.cape) return;   // parkas and capes stay on
+  const used = guests.filter(x => x.hungCoat).map(x => x.hookIdx), idx = [0, 2, 1, 3].find(i => !used.includes(i));   // opposite hooks first, so two coats never touch if (idx == null) return;
+  const hook = coatTree.getObjectByName('Hook' + idx), coat = itemClone('Item_coat'); if (!hook || !coat) return;
+  const col = new THREE.Color(look.coat ?? 0x3F5E4A);
+  coat.traverse(o => { if (o.isMesh){ o.castShadow = true; o.material = o.material.clone();
+    if (o.material.name === 'CoatWool') o.material.color.copy(col); else if (o.material.name === 'CoatDark') o.material.color.copy(col).multiplyScalar(.72); } });
+  coat.scale.setScalar(.82); hook.add(coat); g.hungCoat = coat; g.hookIdx = idx;
+  // and on them: the long coat comes off, the sweater underneath shows
+  const P = g.p, n = k => P.getObjectByName(k), sw = n('Coat_sweater');
+  if (sw){ sw.visible = true; ['CoatBody', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; }); }
+}
+function takeCoats(){ guests.forEach(g => { if (g.hungCoat){ g.hungCoat.parent && g.hungCoat.parent.remove(g.hungCoat); g.hungCoat = null; } }); }
+
 /* ---------- Supply crates: bought in the shop, left by the porch steps, carried in to the pantry ---------- */
 const CRATE_BASKETS = 4, CRATE_COST = 12, CRATE_MAX = 3;
 const CRATE_SPOTS = [[3.5, 0, 5.95, .2], [4.12, 0, 6.05, -.15], [3.55, .38, 5.97, .35]];   // beside the porch steps; the third sits on the first
@@ -5513,7 +5540,7 @@ function updateGuests(dt, t){
         g.sitA = null; p.userData.torso.rotation.set(0, 0, 0);
       }
       if (g.walkDone){
-        g.state = 'sitting'; g.seatedAt = N.time; p.position.set(...SEATS[g.seat].p); p.position.y = .02; setDownCarry(g);
+        g.state = 'sitting'; g.seatedAt = N.time; hangCoat(g); p.position.set(...SEATS[g.seat].p); p.position.y = .02; setDownCarry(g);
         p.rotation.y = SEATS[g.seat].ry(); poseSit(p, true, SEATS[g.seat].h);
         if (N.doorOpen && !isOutside() && !guests.some(x => x !== g && (x.state === 'arriving' || x.state === 'knocking'))){ toggleDoor(); toast(g.data.name + ' pulls the door shut behind them.'); }
       }
@@ -6623,6 +6650,32 @@ const SFX = {
     if (outside){ for (let i = 0; i < 18; i++) grain(i * .006, 1500 + Math.random() * 3200, .2, 0); noiseHit({ dur:.1, type:'lowpass', freq:380, vol:.12, buf:'brown', verb:.02 }); }
     else { woodTap(0, 130, .8, 0); woodTap(.025, 190, .45, 0); }
   },
+  // a big gust: a swell of air through the eaves with a thin whistle on top; muffled indoors
+  gust(strength = 1, inside = true){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime, D = 2.4 + Math.random() * 1.6;
+    const n = ctx.createBufferSource(); n.buffer = A.brown; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(380, t0); bp.frequency.linearRampToValueAtTime(820 + Math.random() * 300, t0 + D * .45); bp.frequency.linearRampToValueAtTime(320, t0 + D);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = inside ? 700 : 2600;
+    const g = ctx.createGain(), peak = (inside ? .085 : .13) * strength; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + D * .45); g.gain.linearRampToValueAtTime(0, t0 + D);
+    n.connect(bp).connect(lp).connect(g).connect(A.amb); n.start(t0); n.stop(t0 + D + .1);
+    const w = ctx.createOscillator(), wg = ctx.createGain(), vib = ctx.createOscillator(), vg = ctx.createGain(); w.type = 'sine'; w.frequency.value = 900 + Math.random() * 400;
+    vib.frequency.value = 3 + Math.random() * 2; vg.gain.value = 40; vib.connect(vg).connect(w.frequency);
+    const wp = (inside ? .006 : .012) * strength; wg.gain.setValueAtTime(0, t0); wg.gain.linearRampToValueAtTime(wp, t0 + D * .5); wg.gain.linearRampToValueAtTime(0, t0 + D);
+    w.connect(wg).connect(A.amb); [w, vib].forEach(o => { o.start(t0); o.stop(t0 + D + .1); }); },
+  // the roof beams settling in the cold: a slow, low wooden groan that stutters
+  beam(){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime, D = .8 + Math.random() * .7, f0 = 70 + Math.random() * 50;
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t0); o.frequency.linearRampToValueAtTime(f0 * (1.15 + Math.random() * .2), t0 + D);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 320 + Math.random() * 120; bp.Q.value = 5;
+    const am = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(); am.gain.value = .55; lfo.frequency.value = 11 + Math.random() * 9; lg.gain.value = .45; lfo.connect(lg).connect(am.gain);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.05, t0 + .12); g.gain.setValueAtTime(.05, t0 + D * .7); g.gain.linearRampToValueAtTime(0, t0 + D);
+    o.connect(bp).connect(am).connect(g).connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .3; g.connect(vs).connect(A.verb);
+    [o, lfo].forEach(x => { x.start(t0); x.stop(t0 + D + .05); }); },
+  // an owl in the pines: "hoo ... hoo-hoo", soft and far off; through the walls, just a murmur
+  owl(near = false){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime + .05, base = 330 + Math.random() * 40;
+    const hoo = (at, len, f, v) => { const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter(); o.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = near ? 1400 : 600;
+      o.frequency.setValueAtTime(f * 1.04, at); o.frequency.exponentialRampToValueAtTime(f * .94, at + len);
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + len * .25); g.gain.linearRampToValueAtTime(0, at + len);
+      o.connect(lp).connect(g).connect(A.amb); const vs = ctx.createGain(); vs.gain.value = .5; g.connect(vs).connect(A.verb); o.start(at); o.stop(at + len + .05); };
+    const v = near ? .035 : .012; hoo(t0, .42, base, v); hoo(t0 + .75, .22, base * 1.02, v * .9); hoo(t0 + 1.0, .5, base * .98, v); },
   creakSmall(){ tone({ freq:240 + Math.random() * 70, to:300, dur:.22, type:'triangle', vol:.02, verb:.1, a:.03 }); },
   crackle(vol){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = A.white;
     const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 900 + Math.random() * 2600; fl.Q.value = 1.8;
@@ -8008,8 +8061,20 @@ function endNight(){
   setTimeout(() => showMorning(), 1300);
 }
 /* ---------- Simulation ---------- */
+// now and then: a gust, a beam settling, an owl (more of each when it's windy or cold; the owl keeps quiet in a blizzard)
+function ambientEvents(dt, s){
+  if (!A.ctx || mode !== 'play') return;
+  const out = isOutside(), heard = out || N.doorOpen;
+  A.gustT = (A.gustT ?? 20) - dt * (.6 + s * 1.4 + (N.event === 'wind' ? 1 : 0));
+  if (A.gustT <= 0){ A.gustT = 25 + Math.random() * 35; SFX.gust(.7 + s * .6, !heard); }
+  A.beamT = (A.beamT ?? 30) - dt * (out ? 0 : 1 + (N.cabin < 40 ? .8 : 0) + s * .5);
+  if (A.beamT <= 0){ A.beamT = 35 + Math.random() * 50; SFX.beam(); }
+  A.owlT = (A.owlT ?? 40) - dt * (s > .7 ? 0 : 1);
+  if (A.owlT <= 0){ A.owlT = 50 + Math.random() * 60; SFX.owl(heard); }
+}
 function simulate(dt){
   const s = storm();
+  ambientEvents(dt, s);
   const easy = tutActive();   // the tutorial night: a slow clock, a fire that never quite dies, soup that stays hot
   N.time += dt * (easy ? .4 : 1);
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
