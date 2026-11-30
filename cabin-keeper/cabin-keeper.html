@@ -2017,6 +2017,8 @@ function buildHeld(key){
     mesh(new THREE.CylinderGeometry(.04, .04, .1, 8, 1, true), new THREE.MeshStandardMaterial({ color:0xFFE2A0, emissive:0xFFB850, emissiveIntensity:2.2, transparent:true, opacity:.9 }), 0, 0, 0, l);
     mesh(new THREE.ConeGeometry(.05, .04, 8), std(0x2A211C), 0, .07, 0, l);
     mesh(new THREE.TorusGeometry(.03, .005, 4, 10, Math.PI), std(0x2A211C), 0, .1, 0, l);
+  } else if (kind === 'blanket' && MODELS.items.getObjectByName('Item_quiltbundle')){
+    const q = itemClone('Item_quiltbundle'); q.scale.setScalar(.62); q.position.set(-.06, -.04, .02); q.rotation.set(.5, -.5, .05); g.add(q);
   } else if (kind === 'blanket'){
     const q = new THREE.Group(); q.position.set(-.05, -.02, .04); q.rotation.set(.15, -.6, 0); g.add(q);
     const roll = new THREE.Mesh(new THREE.CapsuleGeometry(.045, .13, 8, 24), new THREE.MeshStandardMaterial({ color:0x8E5A7A, roughness:.95 })); roll.rotation.z = Math.PI / 2; roll.scale.set(1, 1, .82); q.add(roll);
@@ -3436,7 +3438,7 @@ const _catV = new THREE.Vector3(), _catW = new THREE.Vector3();
 const catAwake = () => CAT.pose !== 'sleep';
 const catBusy = () => !!(CAT.path.length || CAT.hop || CAT.following || CAT.act);
 const catDistP = () => Math.hypot(player.pos.x - cat.position.x, player.pos.z - cat.position.z);
-function catMeow(){ CAT.mouthT = .5; SFX.meow(); }
+function catMeow(kind){ const k = kind || (Math.random() < .25 ? 'mrrp' : Math.random() < .2 ? 'long' : 'meow'); CAT.mouthT = k === 'long' ? 1 : k === 'mrrp' ? .3 : .6; SFX.meow(k); }
 function catAct(name, dur){ CAT.act = name; CAT.actT = 0; CAT.actD = dur; }
 
 /* ---------- getting around: free floor, clear lines, a few known waypoints ---------- */
@@ -3648,7 +3650,7 @@ function catBrain(dt, t){
       if (!catBusy() && (!sleeping || R() < .5)) CAT.timer = sleeping ? .5 : .2; }
   } else CAT.knockSeen = false;
   // the player comes in from the cold: she trots over to say hello
-  if (CAT.wasOutside && inside && !sleeping && !catBusy() && t > CAT.greetT){ CAT.greetT = t + 50; catFollow(); CAT.maxSp = 1.2; CAT.mood = 'happy'; CAT.moodT = 6; setTimeout(catMeow, 500); }
+  if (CAT.wasOutside && inside && !sleeping && !catBusy() && t > CAT.greetT){ CAT.greetT = t + 50; catFollow(); CAT.maxSp = 1.2; CAT.mood = 'happy'; CAT.moodT = 6; setTimeout(() => catMeow('mrrp'), 500); setTimeout(() => catMeow('meow'), 1500); }
   CAT.wasOutside = !inside;
   catHelper(inside);
   // timers
@@ -3656,7 +3658,9 @@ function catBrain(dt, t){
     CAT.timer -= dt;
     if (CAT.timer <= 0) catDecide();
     else { CAT.idleT -= dt; if (CAT.idleT <= 0){ CAT.idleT = 3 + R() * 5; catIdle(); } }
-    if (CAT.spot === 'pot' && CAT.pose === 'sit'){ CAT.meowT -= dt; if (CAT.meowT <= 0){ CAT.meowT = 9 + R() * 8; catMeow(); CAT.lookAt = 'player'; CAT.lookT = 2.5; } }
+    if (CAT.spot === 'pot' && CAT.pose === 'sit'){ CAT.meowT -= dt; if (CAT.meowT <= 0){ CAT.meowT = 9 + R() * 8; catMeow('long'); CAT.lookAt = 'player'; CAT.lookT = 2.5; } }
+    // awake and you come close: now and then she looks up and says something
+    if (!sleeping && inside && dP < 2.2 && t > (CAT.chatT || 0)){ CAT.chatT = t + 35 + R() * 45; if (R() < .6){ catMeow(); CAT.lookAt = 'player'; CAT.lookT = 2; } }
   }
   // acts run on their own clock
   if (CAT.act){
@@ -3743,7 +3747,7 @@ function catHelper(inside){
     return;
   }
   // the fire is dying
-  if (N.fire < 18 && N.fire > 0 && !CAT.fireWarned){ CAT.fireWarned = true; goSpot('rug', 1.1); setTimeout(catMeow, 2500); if (inside) catHint('fire', G.catName + ' meows at the fire. It is getting low.'); return; }
+  if (N.fire < 18 && N.fire > 0 && !CAT.fireWarned){ CAT.fireWarned = true; goSpot('rug', 1.1); setTimeout(() => catMeow('long'), 2500); if (inside) catHint('fire', G.catName + ' meows at the fire. It is getting low.'); return; }
   if (N.fire > 35) CAT.fireWarned = false;
   // soup's ready and somebody's hungry
   if (N.pot === 'ready' && !N.bowl && guests.some(g => g.state === 'sitting' && pending(g).includes('food')) && !CAT.potWarned){
@@ -6241,10 +6245,28 @@ const SFX = {
     const am = ctx.createGain(); am.gain.value = 0; const lfo = ctx.createOscillator(); lfo.frequency.value = 23; const lg = ctx.createGain(); lg.gain.value = .5; lfo.connect(lg).connect(am.gain);
     const g = ctx.createGain(), t0 = ctx.currentTime; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.42, t0 + .3); g.gain.setValueAtTime(.42, t0 + 2.2); g.gain.linearRampToValueAtTime(0, t0 + 3);
     s.connect(f).connect(am).connect(g).connect(A.sfx); s.start(t0); lfo.start(t0); s.stop(t0 + 3.1); lfo.stop(t0 + 3.1); },
-  meow(){ if (!A.ctx) return; const ctx = A.ctx, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t0 = ctx.currentTime;
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t0); o.frequency.linearRampToValueAtTime(780, t0 + .15); o.frequency.linearRampToValueAtTime(480, t0 + .5);
-    f.type = 'bandpass'; f.frequency.setValueAtTime(900, t0); f.frequency.linearRampToValueAtTime(1800, t0 + .15); f.frequency.linearRampToValueAtTime(700, t0 + .5); f.Q.value = 4;
-    env(g, t0, .12, .04, .5); o.connect(f).connect(g).connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .2; g.connect(vs).connect(A.verb); o.start(t0); o.stop(t0 + .6); },
+  // Biscuit's voice. A meow is a pitched, buzzy "m-ee-ow": the mouth opens as the pitch rises, then rounds off as it
+  // falls, so two formant filters slide from a closed "m" through a bright "ee" to a round "ow". Kinds: a short
+  // trilled 'mrrp' hello, an ordinary 'meow', and a long plaintive 'long' when she wants something.
+  meow(kind = 'meow'){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime + .01;
+    const K = { mrrp:{ d:.32, f:[480, 640, 600], ee:.35, trill:.14, vol:.2 }, meow:{ d:.62, f:[540, 790, 450], ee:.3, trill:0, vol:.24 }, long:{ d:1.05, f:[500, 820, 400], ee:.32, trill:0, vol:.24 } }[kind] || null;
+    if (!K) return; const D = K.d * (.9 + Math.random() * .2), pit = .92 + Math.random() * .16, at = k => t0 + D * k;
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(K.f[0] * pit, t0); o.frequency.linearRampToValueAtTime(K.f[1] * pit, at(K.ee + .08)); o.frequency.exponentialRampToValueAtTime(K.f[2] * pit, at(1));
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.5 + Math.random() * 1.5; vg.gain.value = 9; vib.connect(vg).connect(o.frequency);   // a slight waver
+    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3600; o.connect(soft);
+    const fm = (f0, f1, f2, q, g) => { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = q;
+      b.frequency.setValueAtTime(f0, t0); b.frequency.linearRampToValueAtTime(f1, at(K.ee)); b.frequency.linearRampToValueAtTime(f2, at(1));
+      const gg = ctx.createGain(); gg.gain.value = g; soft.connect(b).connect(gg); return gg; };
+    const F1 = fm(320, 520, 760, 5, 1.3), F2 = fm(1000, 2500, 1050, 7, .8);   // m -> ee -> ow
+    const out = ctx.createGain(); F1.connect(out); F2.connect(out);
+    // a breath of air on top, and a soft nasal start
+    const n = ctx.createBufferSource(); n.buffer = A.white; const nb = ctx.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = 3200; nb.Q.value = .8; const ng = ctx.createGain(); ng.gain.value = .04; n.connect(nb).connect(ng).connect(out);
+    const amp = ctx.createGain(); amp.gain.setValueAtTime(0, t0); amp.gain.linearRampToValueAtTime(K.vol * .35, t0 + .05); amp.gain.linearRampToValueAtTime(K.vol, at(K.ee)); amp.gain.setValueAtTime(K.vol, at(.6)); amp.gain.exponentialRampToValueAtTime(.0005, at(1));
+    if (K.trill){ const tr = ctx.createOscillator(), tg = ctx.createGain(), base = ctx.createGain(); tr.frequency.value = 26; tg.gain.value = .5; base.gain.value = .5; tr.connect(tg).connect(base.gain); out.connect(base).connect(amp); tr.start(t0); tr.stop(t0 + K.trill); setTimeout(() => { try { out.disconnect(base); out.connect(amp); } catch(e) {} }, K.trill * 1000); }   // the rolled "rr"
+    else out.connect(amp);
+    amp.connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .18; amp.connect(vs).connect(A.verb);
+    [o, vib, n].forEach(x => { x.start(t0); x.stop(at(1) + .05); }); },
   voice(base){ tone({ freq:base * (1 + (Math.random() - .5) * .35), dur:.07, type:'triangle', vol:.035, verb:.05, a:.01 }); },
   ding(){ [1568, 2093].forEach((fq, i) => tone({ t:i * .12, freq:fq, dur:.9, vol:.07, verb:.4 })); tone({ freq:3136, dur:.4, vol:.02, verb:.3 }); },
   munch(){ for (let i = 0; i < 3; i++) noiseHit({ t:i * .13, dur:.06, type:'bandpass', freq:2200 + Math.random() * 900, q:1.5, vol:.14, verb:.03 }); },
@@ -6867,7 +6889,7 @@ function toggleDoor(){
 ICONS.cat = '<svg viewBox="0 0 24 24"><path d="M5 9 6 4l3.5 3.2a8 8 0 0 1 5 0L18 4l1 5a7 7 0 0 1-14 0Z" fill="#E8964B" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/><circle cx="9.3" cy="11" r="1.1" fill="#33241F"/><circle cx="14.7" cy="11" r="1.1" fill="#33241F"/><path d="M11 13.3h2l-1 1Z" fill="#C98582"/></svg>';
 function pickUpCat(){
   Object.assign(CAT, { carried:true, path:[], hop:null, act:null, following:false, pose:'loaf', dyn:null });
-  refreshHands(); SFX.purr(); toast('You scoop up ' + G.catName + '. She tolerates it. Press E on a guest to introduce her, or anywhere else to set her down.');
+  refreshHands(); SFX.purr(); setTimeout(() => catMeow('mrrp'), 250); toast('You scoop up ' + G.catName + '. She tolerates it. Press E on a guest to introduce her, or anywhere else to set her down.');
 }
 function putDownCat(near){
   const p = (near ? catSpotNear(near[0], near[1], [.55, .7, .85]) : catSpotNear(player.pos.x, player.pos.z, [.45, .6])) || [player.pos.x, 0, player.pos.z];
