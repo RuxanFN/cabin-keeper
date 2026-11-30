@@ -5249,31 +5249,6 @@ function addLateGuest(){
 }
 const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color:0xEEF3FA, roughness:1 }));
 drift.scale.set(.9, .75, .5); drift.position.set(2.0, 0, 3.45); drift.visible = false; drift.castShadow = drift.receiveShadow = true; scene.add(drift);
-/* ---------- Guests' coats: whoever comes in out of the snow hangs their long coat on the coat tree by the door (in
-   their own colour) and sits down in the sweater they had on underneath. The coats go when they do. ---------- */
-const COAT_TREE_AT = [1.12, 0, 2.48];   // just inside the door, on its hinge side (the door swings the other way)
-let coatTree = null;
-function placeCoatTree(){
-  if (coatTree || !MODELS.furniture) return;
-  const m = furnClone('Item_coattree'); if (!m) return;
-  m.position.set(...COAT_TREE_AT); m.rotation.y = .3; m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); scene.add(m); coatTree = m;
-  collider(COAT_TREE_AT[0] - .2, COAT_TREE_AT[0] + .2, COAT_TREE_AT[2] - .2, COAT_TREE_AT[2] + .2);
-}
-function hangCoat(g){
-  if (g.hungCoat || !coatTree || !g.p || !g.p.userData.glb) return;
-  const look = g.data.look || {}; if (look.coatStyle || look.cape) return;   // parkas and capes stay on
-  const used = guests.filter(x => x.hungCoat).map(x => x.hookIdx), idx = [0, 2, 1, 3].find(i => !used.includes(i));   // opposite hooks first, so two coats never touch if (idx == null) return;
-  const hook = coatTree.getObjectByName('Hook' + idx), coat = itemClone('Item_coat'); if (!hook || !coat) return;
-  const col = new THREE.Color(look.coat ?? 0x3F5E4A);
-  coat.traverse(o => { if (o.isMesh){ o.castShadow = true; o.material = o.material.clone();
-    if (o.material.name === 'CoatWool') o.material.color.copy(col); else if (o.material.name === 'CoatDark') o.material.color.copy(col).multiplyScalar(.72); } });
-  coat.scale.setScalar(.82); hook.add(coat); g.hungCoat = coat; g.hookIdx = idx;
-  // and on them: the long coat comes off, the sweater underneath shows
-  const P = g.p, n = k => P.getObjectByName(k), sw = n('Coat_sweater');
-  if (sw){ sw.visible = true; ['CoatBody', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; }); }
-}
-function takeCoats(){ guests.forEach(g => { if (g.hungCoat){ g.hungCoat.parent && g.hungCoat.parent.remove(g.hungCoat); g.hungCoat = null; } }); }
-
 /* ---------- Supply crates: bought in the shop, left by the porch steps, carried in to the pantry ---------- */
 const CRATE_BASKETS = 4, CRATE_COST = 12, CRATE_MAX = 3;
 const CRATE_SPOTS = [[3.5, 0, 5.95, .2], [4.12, 0, 6.05, -.15], [3.55, .38, 5.97, .35]];   // beside the porch steps; the third sits on the first
@@ -5336,6 +5311,31 @@ function buyCrate(live){
   if (live && N && mode !== 'morning'){ const at = N.time; setTimeout(() => { if (N && N.time >= at && mode !== 'morning'){ placeCrates(); toast('A cart rattles past. The driver leaves a supply crate by the porch steps.'); SFX.thud(); } }, 12000); }
   return true;
 }
+
+/* ---------- Guests' coats: whoever comes in out of the snow hangs their long coat on the coat tree by the door (in
+   their own colour) and sits down in the sweater they had on underneath. The coats go when they do. ---------- */
+const COAT_TREE_AT = [1.12, 0, 2.48];   // just inside the door, on its hinge side (the door swings the other way)
+let coatTree = null;
+function placeCoatTree(){
+  if (coatTree || !MODELS.furniture) return;
+  const m = furnClone('Item_coattree'); if (!m) return;
+  m.position.set(...COAT_TREE_AT); m.rotation.y = .3; m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); scene.add(m); coatTree = m;
+  collider(COAT_TREE_AT[0] - .2, COAT_TREE_AT[0] + .2, COAT_TREE_AT[2] - .2, COAT_TREE_AT[2] + .2);
+}
+function hangCoat(g){
+  if (g.hungCoat || !coatTree || !g.p || !g.p.userData.glb) return;
+  const look = g.data.look || {}; if (look.coatStyle || look.cape) return;   // parkas and capes stay on
+  const used = guests.filter(x => x.hungCoat).map(x => x.hookIdx), idx = [0, 2, 1, 3].find(i => !used.includes(i));   // opposite hooks first, so two coats never touch if (idx == null) return;
+  const hook = coatTree.getObjectByName('Hook' + idx), coat = itemClone('Item_coat'); if (!hook || !coat) return;
+  const col = new THREE.Color(look.coat ?? 0x3F5E4A);
+  coat.traverse(o => { if (o.isMesh){ o.castShadow = true; o.material = o.material.clone();
+    if (o.material.name === 'CoatWool') o.material.color.copy(col); else if (o.material.name === 'CoatDark') o.material.color.copy(col).multiplyScalar(.72); } });
+  coat.scale.setScalar(.82); hook.add(coat); g.hungCoat = coat; g.hookIdx = idx;
+  // and on them: the long coat comes off, the sweater underneath shows
+  const P = g.p, n = k => P.getObjectByName(k), sw = n('Coat_sweater');
+  if (sw){ sw.visible = true; ['CoatBody', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; }); }
+}
+function takeCoats(){ guests.forEach(g => { if (g.hungCoat){ g.hungCoat.parent && g.hungCoat.parent.remove(g.hungCoat); g.hungCoat = null; } }); }
 
 /* ---------- Snow piles up on the porch and the path through the night. Shovel it. ---------- */
 const SNOWCELLS = [];
