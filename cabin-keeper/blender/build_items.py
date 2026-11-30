@@ -583,6 +583,135 @@ for sx in (-1, 1):
     put(tube_c('ShovelGripArm%d' % (sx + 1), arm, .012, M['Handle'], seg=10), sv)
 put(tube_c('ShovelGripBar', [(x - .072, top[1] + .01, top[2] + .155), (x, top[1] + .01, top[2] + .16), (x + .072, top[1] + .01, top[2] + .155)], .015, M['HickoryD'], seg=10), sv)
 
+# ----- a shovelful of snow: a lumpy faceted heap that sits in the shovel's scoop. Same frame as Item_shovel (origin at the
+#       blade's front edge, scoop face toward -Y), so the game drops it straight onto the blade.
+x = 12.4
+sl = item('Item_snowload', x)
+M['SnowLoad'] = mat('SnowLoad', 0xEEF3FA, .95); M['SnowLoadShade'] = mat('SnowLoadShade', 0xD5DFEE, .95)
+import random
+rnd = random.Random(31)
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1, location=(0, 0, 0))
+heap = bpy.context.active_object; heap.name = 'SnowLoadHeap'
+for v in heap.data.vertices:
+    vx, vy, vz = v.co
+    u = max(-1, min(1, vx * 1.02))
+    t = vz * .5 + .5                                    # 0 at the blade's edge, 1 up near the lip
+    z = .02 + t * .2
+    face = scoop_y(u, z) - .004                         # the blade face this vertex rests on
+    bulge = .15 * (1 - u * u) ** .5 * math.sin(math.pi * min(1, t * 1.15)) ** .8   # heaped in the middle, thin at the rims
+    out = max(0, -vy)                                   # only the front half bulges out; the back lies on the blade
+    j = lambda a: (rnd.random() - .5) * a
+    v.co = Vector((x + u * (W / 2 - .008) * (1 - .12 * t) + j(.012), face - bulge * out + j(.012) * out, z + j(.01)))
+heap.data.update()
+finish(heap, 'SnowLoadHeap', M['SnowLoad'])
+for p in heap.data.polygons: p.use_smooth = False
+put(heap, sl)
+# a few clumps tumbling on top, so it reads as scooped snow, not a cushion
+for k, (cx, cz, r) in enumerate(((-.05, .11, .034), (.045, .15, .03), (.0, .07, .038), (.08, .09, .026), (-.09, .07, .024))):
+    c = ico('SnowLoadClump%d' % k, r, (x + cx, scoop_y(cx / (W / 2), cz) - .12 * (1 - (cx / .14) ** 2) - r * .2, cz), M['SnowLoad'] if k % 2 == 0 else M['SnowLoadShade'], scale=(1.2, .8, .9), sub=1)
+    for p in c.data.polygons: p.use_smooth = False
+    put(c, sl)
+
+# ----- cookies, three kinds, each baked and as raw dough, plus the baking sheet and a serving plate.
+#       A cookie is a domed disc with a slightly wobbly rim; origin at the centre of its base. Radius ~4.5 cm.
+CK = {
+    'choc':  {'base': mat('CookieChoc', 0xD49A55, .8), 'dough': mat('DoughChoc', 0xE9C690, .7)},
+    'sugar': {'base': mat('CookieSugar', 0xF0D9A8, .75), 'dough': mat('DoughSugar', 0xF6E5C2, .7)},
+    'snick': {'base': mat('CookieSnick', 0xDDB074, .8), 'dough': mat('DoughSnick', 0xE7C089, .7)},
+}
+M['ChocChunk'] = mat('ChocChunk', 0x3E2416, .45); M['Cinnamon'] = mat('Cinnamon', 0x8E5228, .9); M['Crack'] = mat('CookieCrack', 0xB07A44, .9)
+M['SprPink'] = mat('SprinklePink', 0xF2A0B6, .5); M['SprBlue'] = mat('SprinkleBlue', 0x95C4E8, .5); M['SprYellow'] = mat('SprinkleYellow', 0xF5D677, .5); M['SprWhite'] = mat('SprinkleWhite', 0xFFF8EE, .5)
+M['TraySteel'] = mat('TraySteel', 0xBCC3C9, .35); M['PlateGlaze'] = mat('PlateGlaze', 0xF3E7D3, .4); M['PlateBand'] = mat('PlateBand', 0x557A8C, .4)
+crnd = random.Random(77)
+
+def dome_disc(name, cx, r, h, m, wob=.06, rings=4, seg=18, edge_h=.35):
+    """a cookie or dough body: flat base, domed top, the rim a little uneven"""
+    jit = [1 + (crnd.random() - .5) * 2 * wob for _ in range(seg)]
+    vs, fs = [(cx, 0, h)], []
+    for k in range(1, rings + 1):
+        t = k / rings
+        for a in range(seg):
+            ang = a / seg * 2 * math.pi; rr = r * t * jit[a]
+            z = h * (1 - t ** 2.4 * (1 - edge_h)) + (crnd.random() - .5) * h * .08
+            vs.append((cx + math.cos(ang) * rr, math.sin(ang) * rr, z))
+    for a in range(seg): fs.append((0, 1 + a, 1 + (a + 1) % seg))
+    for k in range(rings - 1):
+        b0, b1 = 1 + k * seg, 1 + (k + 1) * seg
+        for a in range(seg): fs.append((b0 + a, b1 + a, b1 + (a + 1) % seg, b0 + (a + 1) % seg))
+    outer = 1 + (rings - 1) * seg; bot = len(vs)
+    for a in range(seg):
+        ang = a / seg * 2 * math.pi; rr = r * jit[a] * .96
+        vs.append((cx + math.cos(ang) * rr, math.sin(ang) * rr, 0))
+    for a in range(seg): fs.append((outer + a, bot + a, bot + (a + 1) % seg, outer + (a + 1) % seg))
+    vs.append((cx, 0, 0)); c = len(vs) - 1
+    for a in range(seg): fs.append((c, bot + (a + 1) % seg, bot + a))
+    o = obj_from(name, vs, fs, [m]); return o
+
+def top_at(r, h, rr, edge_h=.35):   # height of a dome_disc's top at radius rr
+    t = min(1, rr / r); return h * (1 - t ** 2.4 * (1 - edge_h))
+
+def scatter(n, r_max):
+    out = []
+    while len(out) < n:
+        a = crnd.random() * 2 * math.pi; rr = math.sqrt(crnd.random()) * r_max
+        if all(math.hypot(math.cos(a) * rr - px, math.sin(a) * rr - py) > r_max * .28 for px, py in out): out.append((math.cos(a) * rr, math.sin(a) * rr))
+    return out
+
+def cookie(kind, x, raw=False):
+    root = item(('Item_dough_' if raw else 'Item_cookie_') + kind, x)
+    r, h = (.03, .022) if raw else (.045, .013)
+    m = CK[kind]['dough' if raw else 'base']
+    body = dome_disc(('Dough' if raw else 'Cookie') + kind.title(), x, r, h, m, wob=.04 if raw else (.09 if kind == 'snick' else .06), edge_h=.15 if raw else .35)
+    put(body, root)
+    if kind == 'choc':
+        for k, (px, py) in enumerate(scatter(3 if raw else 6, r * .72)):
+            cr = (.0065 if raw else .0085) * (.8 + crnd.random() * .5)
+            c = ico('ChocChunk%d' % k, cr, (x + px, py, top_at(r, h, math.hypot(px, py), .15 if raw else .35) - cr * .25), M['ChocChunk'], scale=(1.15, .9, .7), sub=1,
+                    rot=(crnd.random(), crnd.random(), crnd.random()))
+            put(c, root)
+    elif kind == 'sugar' and not raw:
+        cols = [M['SprPink'], M['SprBlue'], M['SprYellow'], M['SprWhite']]
+        for k, (px, py) in enumerate(scatter(16, r * .78)):
+            b = box('Sprinkle%d' % k, (.0075, .0022, .0022), (x + px, py, top_at(r, h, math.hypot(px, py)) + .0008), cols[k % 4], rot=(0, 0, crnd.random() * math.pi))
+            put(b, root)
+    elif kind == 'snick':
+        n = 26 if raw else 20
+        for k, (px, py) in enumerate(scatter(n, r * .82)):
+            put(ico('CinnamonSpeck%d' % k, .0022 if raw else .0018, (x + px, py, top_at(r, h, math.hypot(px, py), .15 if raw else .35)), M['Cinnamon'], sub=1), root)
+        if not raw:   # the crinkle: a few shallow cracks running out from the middle
+            for k in range(6):
+                a = k / 6 * 2 * math.pi + crnd.random() * .5; r0, r1 = r * (.15 + crnd.random() * .15), r * (.6 + crnd.random() * .25)
+                pts = [(x + math.cos(a + (crnd.random() - .5) * .25) * q, math.sin(a + (crnd.random() - .5) * .25) * q, top_at(r, h, q) + .0006) for q in (r0, (r0 + r1) / 2, r1)]
+                put(tube_c('Crack%d' % k, pts, .0012, M['Crack'], seg=4), root)
+    return root
+
+for i, kind in enumerate(('choc', 'sugar', 'snick')):
+    cookie(kind, 12.9 + i * .14)
+    cookie(kind, 12.9 + i * .14 + .42, raw=True)
+
+# the baking sheet: a thin steel pan with a rolled rim. Origin at the middle of its base, long side along X
+x = 13.8
+tr = item('Item_bakingtray', x)
+put(box('TrayPan', (.4, .28, .006), (x, 0, .003), M['TraySteel'], bevel=.002), tr)
+rim = [(x - .2, -.14, .008), (x + .2, -.14, .008), (x + .2, .14, .008), (x - .2, .14, .008), (x - .2, -.14, .008)]
+for k in range(4):
+    a, b = rim[k], rim[k + 1]
+    put(tube_c('TrayRim%d' % k, [a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, .009), b], .0055, M['TraySteel'], seg=8), tr)
+
+# a serving plate: glazed stoneware with a blue band. Origin at the middle of its base
+x = 14.3
+pl = item('Item_cookieplate', x)
+prof = [(.0, .0), (.09, .0), (.1, .006), (.13, .012), (.155, .02), (.158, .024)]
+vs, fs, seg = [], [], 28
+for (rr, zz) in prof:
+    for a in range(seg): ang = a / seg * 2 * math.pi; vs.append((x + math.cos(ang) * rr, math.sin(ang) * rr, zz))
+for k in range(len(prof) - 1):
+    for a in range(seg): fs.append((k * seg + a, k * seg + (a + 1) % seg, (k + 1) * seg + (a + 1) % seg, (k + 1) * seg + a))
+plate = obj_from('Plate', vs, fs, [M['PlateGlaze']], smooth=True)
+sm = plate.modifiers.new('solid', 'SOLIDIFY'); sm.thickness = .005; sm.offset = -1
+select_only(plate); bpy.ops.object.modifier_apply(modifier=sm.name); put(plate, pl)
+put(torus('PlateBand', .142, .0028, (x, 0, .0175), M['PlateBand'], seg=32, ring=4), pl)
+
 # ----- a wool coat hanging from a hook: lofted body, hanging sleeves, collar, buttons and pockets. Origin = the hook point; front faces +Y
 x = 10.6
 ct = item('Item_coat', x)
