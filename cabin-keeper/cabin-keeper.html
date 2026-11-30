@@ -2409,7 +2409,7 @@ function snowUnderAim(){
   const a = scoopAim(); if (!a) return null;
   const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw), fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   for (const [o, f] of [[0, 0], [-.35, 0], [.35, 0], [0, .25], [0, -.25], [-.35, .25], [.35, .25]]){
-    const x = a.x + rx * o + fx * f, z = a.z + rz * o + fz * f, c = snowAt(x, z); if (c && snowVisAt(c, x, z)) return c; }
+    const x = a.x + rx * o + fx * f, z = a.z + rz * o + fz * f, c = snowAt(x, z); if (c && snowVisAt(c, x, z)){ lastSnowArea = c.area; return c; } }
   return null;
 }
 function holdShovel(){
@@ -5631,11 +5631,21 @@ const snowedIn = () => SNOWCELLS.reduce((a, c) => a + c.lvl, 0) / SNOWCELLS.leng
 // stones (below SNOW_CLEAR). This drives the progress bar and ALL CLEAR, so a fresh dusting on a patch you already
 // dug doesn't undo your work, and there's always a finish line.
 const SNOW_CLEAR = .15, ALL_CLEAR = .95;
-let clearFracCache = 1;
+const SNOW_BARE = -.3;   // a shovelled spot drops below zero: fresh snow has to fill that in before any shows again (~2-3 minutes)
+let clearFracCache = 1, lastSnowArea = 'path';
+const clearArea = { porch:1, path:1 };   // the porch and the path each have their own progress
 function measureClear(){
-  let n = 0, k = 0;
-  for (const c of SNOWCELLS) for (let i = 0; i < c.lv.length; i++){ if (c.base[i] < .03) continue; n++; if (snowVisH(c, i) < .012) k++; }
-  return clearFracCache = n ? k / n : 1;
+  const n = { porch:0, path:0 }, k = { porch:0, path:0 };
+  for (const c of SNOWCELLS) for (let i = 0; i < c.lv.length; i++){ if (c.base[i] < .03) continue; n[c.area]++; if (snowVisH(c, i) < .012) k[c.area]++; }
+  for (const a in n) clearArea[a] = n[a] ? k[a] / n[a] : 1;
+  return clearFracCache = (k.porch + k.path) / Math.max(1, n.porch + n.path);
+}
+const AREA_NAME = { porch:'Porch', path:'Path' };
+function snowMilestones(){   // per section: 0-3 quarters announced, 4 once it's been called clear
+  const ms = N.snowMs || (N.snowMs = {});
+  for (const a in clearArea){ const f = clearArea[a], q = f >= ALL_CLEAR ? 4 : Math.floor(f * 4);
+    if (ms[a] == null || (f < .75 && q < ms[a])) ms[a] = q; }   // snowed back in: the callouts can come again
+  return ms;
 }
 const snowClearFrac = () => clearFracCache;
 // how tall the snow looks at a vertex (the same sum drawSnowCell does): what you see is what counts
@@ -5645,7 +5655,7 @@ function snowVisAt(c, x, z){
   const i = Math.round(clamp((x - c.x) / c.w + .5, 0, 1) * nx), j = Math.round(clamp((z - c.z) / c.d + .5, 0, 1) * nz);
   return snowVisH(c, j * (nx + 1) + i) >= .012;
 }
-function cellLevel(c){ let a = 0; for (let i = 0; i < c.lv.length; i++) a += c.lv[i]; c.lvl = a / c.lv.length; return c.lvl; }
+function cellLevel(c){ let a = 0; for (let i = 0; i < c.lv.length; i++) a += Math.max(0, c.lv[i]); c.lvl = a / c.lv.length; return c.lvl; }
 function setCellLevel(c, v){ c.lv.fill(v); c.disp.fill(v); c.pack.fill(0); c.lvl = v; c.dirty = true; measureClear(); }
 // The porch and path carry over: each night starts with the snow you left at dawn (dug strips and all, saved one
 // character a point), and snow keeps falling through the night at the usual rate. A blizzard starts it buried again.
@@ -5658,7 +5668,7 @@ function resetSnow(){
     for (let k = 0; k < c.lv.length; k++) c.lv[k] = c.disp[k] = parseInt(S[i][k], 36) / 35;
     c.pack.fill(0); cellLevel(c); c.dirty = true; });
   measureClear();
-  if (N){ N.snowClear = snowClearFrac() >= ALL_CLEAR; N.snowMilestone = Math.floor(snowClearFrac() * 4); }
+  if (N){ N.snowClear = snowClearFrac() >= ALL_CLEAR; N.snowMs = null; snowMilestones(); }
 }
 function snowAt(x, z){ for (const c of SNOWCELLS) if (Math.abs(x - c.x) < c.w / 2 && Math.abs(z - c.z) < c.d / 2) return c; return null; }
 // the snow level right under a point (for wading and footsteps), not the cell's average
@@ -5699,8 +5709,7 @@ function updateSnowCells(dt){
       for (let i = 0; i < c.lv.length; i++){
         // it drifts in unevenly (the hollows fill first), and it is slow to stick to boards you've just shovelled,
         // so a cleared porch stays clear for a good couple of minutes
-        const bare = c.lv[i] < SNOW_CLEAR;
-        c.lv[i] = Math.min(1, c.lv[i] + add * (1.35 - .7 * c.patch[i]) * (bare ? .45 : 1));
+        c.lv[i] = Math.min(1, c.lv[i] + add * (1.35 - .7 * c.patch[i]));
         if (c.pack[i] > 0) c.pack[i] = Math.max(0, c.pack[i] - add * 3);   // fresh snow covers old footprints
       }
       c.dirty = true; cellLevel(c);
@@ -5710,7 +5719,7 @@ function updateSnowCells(dt){
   if (fall){
     snowFallAcc = 0; const f = measureClear();
     if (N.snowClear && f < .75) N.snowClear = false;
-    N.snowMilestone = Math.min(N.snowMilestone ?? 0, Math.floor(f * 4));
+    snowMilestones();
   }
 }
 // One shovelful: a blade-wide bite of snow where you dug, deepest in the middle. Thin snow comes up in one pass, and the
@@ -5725,7 +5734,7 @@ function carveSnow(x, z, yaw){
       const dx = c.x + p.getX(i) - x, dz = c.z + p.getZ(i) - z, a = dx * fx + dz * fz, b = dx * -fz + dz * fx;
       const r = (a / L) ** 2 + (b / W) ** 2; if (r > 1) continue;
       const take = r < .7 ? 1 : (1 - r) / .3;
-      let after = Math.max(0, c.lv[i] - take); if (after < SNOW_CLEAR) after = 0;
+      let after = Math.max(0, c.lv[i] - take); if (after < SNOW_CLEAR) after = SNOW_BARE;
       moved += (c.lv[i] - after) * c.base[i]; c.lv[i] = after; c.pack[i] = 0; hit = true;
     }
     if (hit){ c.dirty = true; cellLevel(c); }
@@ -5745,26 +5754,26 @@ function pressSnow(x, z, yaw){
   c.dirty = true; cellLevel(c);
 }
 function shovelSnowCell(c, at){
-  const f0 = snowClearFrac();
+  const area = ((at && snowAt(at.x, at.z)) || c).area; lastSnowArea = area;
+  const f0 = clearArea[area];
   let moved;
   if (at) moved = carveSnow(at.x, at.z, player.yaw);
   else { const b = c.lvl; setCellLevel(c, Math.max(0, c.lvl - .34)); moved = (b - c.lvl) * .1; }   // no aim point (the playtest bot): the old even scoop
-  const f = measureClear(), gain = f - f0;
+  measureClear(); const f = clearArea[area], gain = f - f0, ms = snowMilestones(), nm = AREA_NAME[area];
   if (moved > .001){ N.scoops = (N.scoops || 0) + 1; MG.lastLoad = moved; }
-  if (gain > .001){
-    comboNote(Math.round(f * 8), false);   // each bite rings a little higher as the porch comes clear
-    snowBarBump(gain);
-  }
-  const q = Math.floor(f * 4);
-  if (q > (N.snowMilestone ?? 0) && q < 4){ N.snowMilestone = q;   // a quarter, half, three quarters clear
+  if (gain > .001){ comboNote(Math.round(f * 8), false); snowBarBump(gain); }   // each bite rings a little higher as this section comes clear
+  const q = f >= ALL_CLEAR ? 4 : Math.floor(f * 4);
+  if (q > ms[area] && q < 4){ ms[area] = q;   // a quarter, half, three quarters of this section
     [659, 784, 988].slice(0, q).forEach((fq, i) => tone({ t:i * .07, freq:fq, dur:.35, type:'triangle', vol:.05, verb:.4 }));
     snowBarBump(0, ['', 'A quarter clear', 'Halfway there', 'Nearly done'][q]); }
-  if (!N.snowClear && f >= ALL_CLEAR){
-    N.snowClear = true; N.snowMilestone = 4; jackpotSound(); snowBarBump(0, 'All clear');
+  if (q === 4 && ms[area] < 4){ ms[area] = 4;   // this section is done
+    comboNote(8, true); snowBarBump(0, nm + ' clear!'); coinFly(2); toast('The ' + area + ' is clear.');
+    for (const k of SNOWCELLS) if (k.area === area) for (let n = 0; n < 3; n++)
+      bit(BITMAT.snow, k.x + (R() - .5) * k.w, .05, k.z + (R() - .5) * k.d, (R() - .5) * .5, 1.2 + R() * 1.4, (R() - .5) * .5, .014 + R() * .014, 1.1); }
+  if (!N.snowClear && ms.porch === 4 && ms.path === 4){
+    N.snowClear = true; jackpotSound(); snowBarBump(0, 'All clear');
     const first = !N.clearPaid; N.clearPaid = true; coinFly(first ? 5 : 2);
     popStyled('ALL CLEAR!', first ? 'The porch and path are shovelled · guests will rate the inn higher' : 'Spotless again', 'gold');
-    for (const k of SNOWCELLS) for (let n = 0; n < 3; n++)   // a glittering puff over the whole porch and path
-      bit(BITMAT.snow, k.x + (R() - .5) * k.w, .05, k.z + (R() - .5) * k.d, (R() - .5) * .5, 1.2 + R() * 1.4, (R() - .5) * .5, .014 + R() * .014, 1.1);
   }
 }
 // the progress bar under HOLD gives a little kick for every bite that clears ground, and says so at each quarter
@@ -7459,7 +7468,7 @@ function promptFor(id){
     const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Hold', 'something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
   if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || !snowUnderAim()) return null;   // bare boards under the crosshair: nothing to dig
     const deep = c.lvl > .66 ? 'Deep snow' : c.lvl > .33 ? 'Snow' : 'A dusting of snow';
-    return G.hasShovel ? ['Hold', '', false, snowClearFrac()] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
+    return G.hasShovel ? ['Hold', '', false, clearArea[lastSnowArea], AREA_NAME[lastSnowArea]] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
   if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; return F && F.level > .12 ? ['Hold to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'rub where you look'] : null; }
   if (id.startsWith('draft')){
@@ -9614,7 +9623,7 @@ function frame(){
     const id = lookTarget(); hoverId = id;
     let p = promptFor(id); const el = $('#prompt');
     // mid-dig, or a moment after, the bar stays up even when the boards under the crosshair are already bare
-    if (!p && G.hasShovel && isOutside() && (MG.scoop || snowUnderAim() || (snowBarFx && performance.now() - snowBarFx.t < 1600))) p = ['Hold', '', false, snowClearFrac()];
+    if (!p && G.hasShovel && isOutside() && (MG.scoop || snowUnderAim() || (snowBarFx && performance.now() - snowBarFx.t < 1600))) p = ['Hold', '', false, clearArea[lastSnowArea], AREA_NAME[lastSnowArea]];
     // something you can use: just a little mouse with the left button lit; things you can't use yet still say why
     if (p && p[0]){ el.hidden = false; el.classList.toggle('dim', !!p[2]); el.classList.toggle('mouse', !p[2]);
       const html = p[2] ? '<span>' + p[0] + '</span>' + (p[1] ? `<span class="sub2">· ${p[1]}</span>` : '')
@@ -9624,7 +9633,7 @@ function frame(){
       if (p[3] != null){ const v = Math.round(clamp(p[3], 0, 1) * 100), bar = el.querySelector('.sprog i'), sp = el.querySelector('.sprog');   // the bar slides as you dig, without a rewrite
         const fx = snowBarFx, age = fx ? performance.now() - fx.t : 1e9;
         bar.style.width = v + '%'; sp.classList.toggle('full', v >= 95);
-        sp.querySelector('em').textContent = fx && fx.word && age < 1400 ? fx.word : v + '% clear';
+        sp.querySelector('em').textContent = fx && fx.word && age < 1400 ? fx.word : (p[4] ? p[4] + ' ' : '') + v + '% clear';
         if (fx && sp.dataset.fx !== String(fx.t)){ sp.dataset.fx = fx.t;   // a little kick on every bite that clears ground
           const g = sp.querySelector('.gain'), pct = Math.round(fx.gain * 100); g.textContent = pct >= 1 ? '+' + pct + '%' : '';
           sp.classList.remove('bump'); void sp.offsetWidth; sp.classList.add('bump'); } } }
