@@ -5564,13 +5564,13 @@ function addLateGuest(){
 }
 const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color:0xEEF3FA, roughness:1 }));
 drift.scale.set(.9, .75, .5); drift.position.set(2.0, 0, 3.45); drift.visible = false; drift.castShadow = drift.receiveShadow = true; scene.add(drift);
-/* ---------- The OPEN / CLOSED sign inside the front door. Every night starts closed, so you can light the fire, shovel
+/* ---------- The OPEN / CLOSED sign on the outside of the front door, under the wreath. Every night starts closed, so you can light the fire, shovel
    and get a pot on without the clock running. Flip it and the night begins. ---------- */
 let openSign = null;
 function hangOpenSign(){
   if (openSign || !MODELS.items) return;
   const m = itemClone('Item_opensign'); if (!m) return;
-  openSign = new THREE.Group(); openSign.position.set(DOOR.w / 2, 1.42, -.062); door.add(openSign);
+  openSign = new THREE.Group(); openSign.position.set(DOOR.w / 2, 1.24, .062); door.add(openSign);   // nail just below the wreath, facing the porch
   m.traverse(o => { if (o.isMesh){ o.castShadow = true; } }); openSign.add(m);
   mesh(new THREE.BoxGeometry(.38, .2, .05), MAT.invisible, 0, -.15, 0, openSign, { cast:false });   // an easy thing to aim at
   tag(openSign, 'opensign'); openSign.userData.flip = 0;
@@ -5578,9 +5578,9 @@ function hangOpenSign(){
 function updateOpenSign(dt){
   if (!openSign || !N) return;
   const want = N.open ? 1 : 0, u = openSign.userData; u.flip += (want - u.flip) * Math.min(1, dt * 6);
-  // CLOSED faces the room when shut, OPEN once flipped; it swings a little on its twine as it turns
+  // CLOSED faces the porch when shut, OPEN once flipped; it swings a little on its twine as it turns
   const mid = Math.sin(u.flip * Math.PI);
-  openSign.rotation.y = u.flip * Math.PI; openSign.rotation.z = mid * .12; openSign.position.z = -.062 - mid * .19;   // lifted off the door as it turns, so it never swings through it
+  openSign.rotation.y = (1 - u.flip) * Math.PI; openSign.rotation.z = mid * .12; openSign.position.z = .062 + mid * .19;   // lifted off the door as it turns, so it never swings through it
 }
 function openForTheNight(){
   if (N.open) return; N.open = true; SFX.wood(); setTimeout(() => SFX.ding && SFX.ding(), 120);
@@ -5663,12 +5663,13 @@ function placeCoatTree(){
 function hangCoat(g){
   if (g.hungCoat || !coatTree || !g.p || !g.p.userData.glb) return;
   const look = g.data.look || {}; if (look.coatStyle || look.cape) return;   // parkas and capes stay on
-  const used = guests.filter(x => x.hungCoat).map(x => x.hookIdx), idx = [0, 2, 1, 3].find(i => !used.includes(i));   // opposite hooks first, so two coats never touch if (idx == null) return;
+  const used = guests.filter(x => x.hungCoat).map(x => x.hookIdx), idx = [0, 2, 1, 3].find(i => !used.includes(i));   // opposite hooks first
+  if (idx == null) return;
   const hook = coatTree.getObjectByName('Hook' + idx), coat = itemClone('Item_coat'); if (!hook || !coat) return;
   const col = new THREE.Color(look.coat ?? 0x3F5E4A);
   coat.traverse(o => { if (o.isMesh){ o.castShadow = true; o.material = o.material.clone();
     if (o.material.name === 'CoatWool') o.material.color.copy(col); else if (o.material.name === 'CoatDark') o.material.color.copy(col).multiplyScalar(.72); } });
-  coat.scale.setScalar(.82); hook.add(coat); g.hungCoat = coat; g.hookIdx = idx;
+  coat.scale.set(.82 * .55, .82, .82); coat.position.y = .05; coat.rotation.x = .2; hook.add(coat); g.hungCoat = coat; g.hookIdx = idx;
   // and on them: the long coat comes off, the sweater underneath shows
   const P = g.p, n = k => P.getObjectByName(k), sw = n('Coat_sweater');
   if (sw){ sw.visible = true; ['CoatBody', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; }); }
