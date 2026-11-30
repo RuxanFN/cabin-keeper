@@ -1899,10 +1899,10 @@ else { mesh(new THREE.BoxGeometry(.1, 1.1, .1), MAT.beam, 0, .55, 0, mailbox);
   mesh(new THREE.BoxGeometry(.3, .26, .48), std(0x9C3B2E), 0, 1.2, 0, mailbox);
   mesh(new THREE.BoxGeometry(.32, .09, .5), MAT.snowPlain, 0, 1.37, 0, mailbox);
   mesh(new THREE.BoxGeometry(.02, .14, .06), std(0xF2B45C), .16, 1.3, .12, mailbox); }
-function updateMailbox(dt){
+function updateMailbox(){   // flag up and an envelope showing while there's mail waiting
   if (!mailModel) return;
   const has = !!(G && G.mail && G.mail.length), flag = mailModel.getObjectByName('Flag'), env = mailModel.getObjectByName('Envelope');
-  if (flag) flag.rotation.x += ((has ? -Math.PI / 2 : 0) - flag.rotation.x) * Math.min(1, dt * 4);
+  if (flag) flag.rotation.x = has ? -Math.PI / 2 : 0;
   if (env) env.visible = has;
 }
 {
@@ -2972,7 +2972,7 @@ function updateJuice(dt, t){
     if (N && N.pot === 'cooking' && hoverId === 'pot' && N.fire >= 25){ const ph = stirPhase(); g = 1 + 3.2 * Math.max(0, 1 - Math.abs(ph - MG.stirC) / .18) ** 2;
       if (MG.lastBeat != null && ph < MG.lastBeat) soupSplash(2, false); MG.lastBeat = ph; } else MG.lastBeat = null;
     sp.material.emissiveIntensity = g; }
-  updateScoop(dt); updateMailbox(dt);
+  updateScoop(dt);
   if (typeof drift !== 'undefined' && drift.userData.ty != null){ drift.scale.y += (drift.userData.ty - drift.scale.y) * Math.min(1, dt * 10); }
   if (shovelProp) shovelProp.visible = !(G && G.hasShovel);
   if (coatModel) coatModel.visible = !(N && N.coat);
@@ -7064,11 +7064,10 @@ function readMail(){
   say({ name:'A letter from ' + L.from, role:'' }, [L.text], () => {
     const msg = L.gift === 'coins' ? (coinFly(4), 'A few coins were tucked inside (+4).') : L.gift === 'stock' ? (G.stock = (G.stock ?? 0) + 2, 'A parcel came with it: two more baskets for the pantry.') : 'Just the postcard.';
     G.postcards = G.postcards || []; G.postcards.push({ from:L.from, night:G.night, tint:(R() * 6) | 0 }); applyLived(); saveGame();
-    toast(msg + ' You pin the postcard to the corkboard by the door.' + (G.mail.length ? ' There is more mail in the box.' : ''));
+    updateMailbox(); toast(msg + ' You pin the postcard to the corkboard by the door.' + (G.mail.length ? ' There is more mail in the box.' : ''));
   });
 }
 function promptFor(id){
-  if (id === 'mailbox') return G.mail && G.mail.length ? ['Check the mail', 'a letter from ' + G.mail[0].from + (G.mail.length > 1 ? ' and ' + (G.mail.length - 1) + ' more' : '')] : ['The mailbox', 'empty tonight', true];
   if (crateDoor(id)) return id === 'door' ? (anyKnocking() ? ['Open the door', "Someone's out there"] : [N.doorOpen ? 'Close the door' : 'Open the door', 'with your elbow']) : ['Let ' + guests[+id.slice(5)].data.name + ' in', ''];
   if (N && N.crate) return id === 'pantry' || (id && id.startsWith('ing_')) ? ['Unpack the supply crate', '+' + CRATE_BASKETS + ' baskets for the pantry'] : id ? ['Your arms are full', 'Take the crate to the pantry', true] : null;
   if (id && (id.startsWith('crate') || id.startsWith('dcrate'))) return ['Pick up the supply crate', CRATE_BASKETS + ' baskets of food for the pantry'];
@@ -7156,6 +7155,7 @@ function promptFor(id){
       if (N.kettle === 'empty') return N.cup ? ['You already have a mug', 'Press F to drink it', true] : ['Put the kettle on', 'for hot cocoa'];
       if (N.kettle === 'heating') return N.fire < 20 ? ['The kettle needs a hotter fire', 'Feed the fire', true] : ['Heating up', Math.floor(N.kheat * 100) + '%', true];
       return N.cup ? ['You already have a mug', 'Press F to drink it', true] : ['Pour a mug of hot cocoa', 'with marshmallows'];
+    case 'mailbox': return G.mail && G.mail.length ? ['Check the mail', 'a letter from ' + G.mail[0].from + (G.mail.length > 1 ? ' and ' + (G.mail.length - 1) + ' more' : '')] : ['The mailbox', 'empty tonight', true];
     case 'tree': return [treeOn ? 'Unplug the tree lights' : 'Plug in the tree lights', ''];
     case 'chest': return N.blanket ? ['Put the quilt back', ''] : handsFull() ? ['Supply chest', 'Your hands are full', true] : ['Take a quilt and scarf', coldGuest() ? 'for ' + coldGuest().data.name + ', who is freezing' : 'for a guest who comes in cold'];
     case 'coat': return N.coat ? ['Hang up the coat', ''] : ['Put on the wool coat', 'halves the cold outside'];
@@ -7195,7 +7195,6 @@ function interactNow(){
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
   if (!id){ if (holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
-  if (id === 'mailbox'){ if (G.mail && G.mail.length) readMail(); else SFX.wood(); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
@@ -7270,6 +7269,7 @@ function interactNow(){
     case 'note': N.readNote = true; SFX.pickup(); say(ADA, ADA_NOTES[G.night === FINAL_NIGHT ? ADA_NOTES.length - 1 : G.night < FINAL_NIGHT ? G.night - 1 : [4, 5, 7, 8, 9, 11, 13, 14, 17][G.night % 9]]); break;
     case 'bed': sleep(); break;
     case 'chest': if (N.blanket){ N.blanket = false; SFX.thud(); toast('You fold the quilt back into the chest.'); break; } N.blanket = true; SFX.pickup(); toast(coldGuest() ? 'A quilt and a wool scarf. Bring them to ' + coldGuest().data.name + '.' : 'A quilt and a wool scarf, for anyone who comes in frozen.'); break;
+    case 'mailbox': readMail(); break;
     case 'coat': N.coat = !N.coat; SFX.pickup(); toast(N.coat ? 'You shrug on the heavy wool coat. The cold bites half as hard outside.' : 'You hang the coat back on its hook.'); break;
     case 'rodrack': if (!G.hasRod){ G.hasRod = true; N.sel = 'rod'; saveGame(); SFX.pickup(); updateRackRod(); refreshHands(); toast("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water."); } break;
     case 'axe': G.hasAxe = true; saveGame(); SFX.pickup(); toast('You take the axe. Scroll, press Q or a number key to switch what you hold.'); break;
@@ -8013,6 +8013,7 @@ function startNight(){
   N.signLate = U('innsign') && R() < .45;   // the lantern sign draws a late traveler about every other night
   resetSnow();   // after the weather is known: only a blizzard brings the snow back
   G.morningPick = null;   // (the old morning picks are gone; clears it from older saves)
+  updateMailbox();
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
   resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates();
   applyGifts();
