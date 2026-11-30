@@ -127,13 +127,96 @@ for s in (1, -1):
     put(cone('LogEnd%d' % s, .1, .1, .012, (x + s * .226, 0, 0), M['WoodEnd'], verts=9, rot=(0, math.pi / 2, 0)), log)
     put(torus('LogRing%d' % s, .055, .007, (x + s * .233, 0, 0), M['Ring'], rot=(0, math.pi / 2, 0), seg=9, ring=3), log)
 
-# ----- firewood bundle: three split wedges
+# ----- firewood bundle: three split quarter-logs, tied in a loose stack
+# Each piece is a wedge split from a round: bark on the curved back, two rough split faces meeting at the pith, and end
+# grain on both ends (the bark rim, then growth rings round the pith). Built around its own centre, along X, so the
+# game can lift a single piece out (Split0..2) for the basket and the chopping block.
+from mathutils import noise as _fwn
+M['SplitFace'] = mat('SplitFace', 0xD3A46C, .9); M['BarkD'] = mat('BarkDark', 0x4A3020, .95); M['RingD'] = mat('RingDark', 0xA97C4C, .9)
+def split_piece(name, L, R, th, seed):
+    K = 7                                                  # bark arc points
+    def section(t):                                        # one cross-section (y, z) at t in 0..1 along the length
+        pts, kinds = [(0.0, 0.0)], ['pith']
+        for side in (-1, 1):
+            face = []
+            for j in (1, 2, 3):                            # the split face from the pith out to the bark: a little jagged
+                u = j / 4; a = side * th
+                n = _fwn.noise(Vector((seed + u * 3.1, t * 2.3 + side, seed * .7))) * .012
+                face.append(((R * u) * math.sin(a) + n * math.cos(a), (R * u) * math.cos(a) - n * math.sin(a)))
+            if side < 0: pts += face; kinds += ['face'] * 3
+            else: face_b = face[::-1]
+        for k in range(K + 1):                             # the bark: bumpy, a little lumpier lengthways
+            a = -th + 2 * th * k / K
+            r = R * (1 + _fwn.noise(Vector((math.cos(a) * 2 + seed, math.sin(a) * 2, t * 3.7))) * .05)
+            pts.append((r * math.sin(a), r * math.cos(a))); kinds.append('bark')
+        pts += face_b; kinds += ['face'] * 3
+        return pts, kinds
+    NS = 7
+    secs = [section(i / (NS - 1)) for i in range(NS)]
+    kinds = secs[0][1]; n = len(kinds)
+    # centre the piece on its middle (the pith sits at one edge of a wedge)
+    cy = sum(p[0] for p in secs[0][0]) / n; cz = sum(p[1] for p in secs[0][0]) / n
+    vs, fs, fm = [], [], []
+    for i, (pts, _) in enumerate(secs):
+        xx = -L / 2 + L * i / (NS - 1)
+        tw = (i / (NS - 1) - .5) * .06                     # a slight twist in the grain
+        for (y, z) in pts:
+            y2, z2 = y * math.cos(tw) - z * math.sin(tw), y * math.sin(tw) + z * math.cos(tw)
+            vs.append((xx, y2 - cy, z2 - cz))
+    for i in range(NS - 1):
+        for k in range(n):
+            a0, a1 = i * n + k, i * n + (k + 1) % n
+            fs.append((a0, a1, a1 + n, a0 + n))
+            fm.append(0 if kinds[k] == 'bark' and kinds[(k + 1) % n] == 'bark' else 1)
+    # end grain: bands round the pith, the outermost dark bark, then light and darker rings
+    for end, i in ((0, 0), (1, NS - 1)):
+        ring0 = [vs[i * n + k] for k in range(n)]
+        pith = ring0[0]
+        prev = list(range(i * n, i * n + n))
+        scales = [.9, .68, .46, .24]
+        for b, sc in enumerate(scales):
+            cur = []
+            for k in range(n):
+                v = ring0[k]; nx = v[0] + (.004 if end == 0 else -.004) * (b + 1) / len(scales)   # end grain dishes in a hair
+                vs.append((nx, pith[1] + (v[1] - pith[1]) * sc, pith[2] + (v[2] - pith[2]) * sc)); cur.append(len(vs) - 1)
+            for k in range(n):                             # (the bands next to the pith collapse to triangles; merged below)
+                k1 = (k + 1) % n
+                q = (prev[k], prev[k1], cur[k1], cur[k]) if end == 1 else (prev[k], cur[k], cur[k1], prev[k1])
+                fs.append(q); fm.append(4 if b == 0 and kinds[k] == 'bark' and kinds[k1] == 'bark' else (2 if b % 2 else 3))
+            prev = cur
+        c = vs[prev[0]]; vs.append(c); ci = len(vs) - 1
+        for k in range(n):
+            k1 = (k + 1) % n
+            fs.append((ci, prev[k1], prev[k]) if end == 1 else (ci, prev[k], prev[k1])); fm.append(3)
+    o = obj_from(name, vs, fs, [M['Bark'], M['SplitFace'], M['WoodEnd'], M['RingD'], M['BarkD']], face_mat=lambda f: fm[f])
+    o.data.name = 'SplitWood' + name[-1]
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(o.data); bm.free()
+    return o
 x = 1.0
 fw = item('Item_firewood', x)
-for i, (dy, dz, rz) in enumerate([(-.06, 0, .2), (.06, 0, -.15), (0, .085, .05)]):
-    w = cone('Split%d' % i, .07, .068, .42, (x, dy, dz), M['Wood'], verts=3, rot=(0, math.pi / 2, 0))
-    paint(w, [(M['Bark'], lambda c, n: n.y * (1 if dy >= 0 else -1) > .6 or n.z > .75)])
-    w.rotation_euler = (rz, 0, 0); put(w, fw)
+# a little stack: two pieces bark-down with their pith edges up, the third bark-up, nested in the valley between them.
+# Each is nudged until it just touches its neighbours (BVH overlap test), so nothing cuts through anything.
+from mathutils.bvhtree import BVHTree
+def _bvh(o):   # in world space, so pieces can be tested against each other
+    bpy.context.view_layer.update(); mw = o.matrix_world
+    return BVHTree.FromPolygons([mw @ v.co for v in o.data.vertices], [tuple(pg.vertices) for pg in o.data.polygons])
+pieces = []
+for i, (dy, dz, rx, L, R, th, dx) in enumerate([(-.06, 0, 2.78, .42, .118, .74, .012), (.06, 0, -2.74, .40, .112, .7, -.014), (0, .2, .06, .44, .12, .72, 0)]):
+    w = split_piece('Split%d' % i, L, R, th, 3.7 + i * 5.3)
+    w.location = (x + dx, dy, dz); w.rotation_euler = (rx, 0, 0); pieces.append(w)
+for _ in range(60):
+    if not _bvh(pieces[0]).overlap(_bvh(pieces[1])): break            # the bottom two: side by side, just touching
+    pieces[0].location.y -= .002; pieces[1].location.y += .002
+for _ in range(150):   # the top one settles down onto them
+    if _bvh(pieces[2]).overlap(_bvh(pieces[0])) or _bvh(pieces[2]).overlap(_bvh(pieces[1])): break
+    pieces[2].location.z -= .002
+pieces[2].location.z += .003
+for w in pieces: put(w, fw)
 
 # ----- lathe + tube helpers for smooth round crockery
 def lathe(name, prof, mats, mat_of=lambda k: 0, seg=48, x0=0.0, bottom=None, top=None):
@@ -1145,6 +1228,13 @@ if PREVIEW:
     cam.location = (2.5 + .35, -.5, .45); d = Vector((2.5, 0, .09)) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
     sc.render.filepath = os.path.join(OUT, 'preview_basket.png')
     bpy.ops.render.render(write_still=True)
+    others = [o for r in roots if r.name != 'Item_firewood' for o in r.children_recursive]   # the firewood on its own
+    for o in others: o.hide_render = True
+    for nm, loc, tgt in (('firewood', (1.0 + .3, -.62, .4), (1.0, 0, .03)), ('firewood_end', (1.0 + .55, -.32, .16), (1.0 + .2, 0, .03))):
+        cam.location = loc; d = Vector(tgt) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+        sc.render.filepath = os.path.join(OUT, 'preview_' + nm + '.png')
+        bpy.ops.render.render(write_still=True)
+    for o in others: o.hide_render = False
     for nm, cx, cz in (('bowl', 1.5, .05), ('mug', 2.0, .06), ('lantern', 9.0, .13), ('candle', 9.5, .09)):
         cam.location = (cx + .2, -.24, cz + .2); d = Vector((cx, 0, cz)) - cam.location; cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(OUT, 'preview_' + nm + '.png')

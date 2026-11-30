@@ -289,6 +289,8 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 .hands .item{position:relative; opacity:.55; transition:opacity .15s, transform .15s}
 .hands .item.sel{opacity:1; transform:translateY(-7px)}
 .hands .item.sel .tile{box-shadow:0 0 0 2px #FFD9A6, 0 0 14px rgba(255,190,120,.45); border-radius:10px}
+.hands .item.bare{min-width:46px; padding-left:4px; padding-right:4px}
+.hands .item.bare .tile svg{width:30px; height:30px; animation:none}
 .hands .item .key{position:absolute; top:-4px; left:2px; font:10px/1 var(--f-pixel); color:#FFE3A3; text-shadow:var(--glow)}
 .hands .inv-hint{position:absolute; right:0; bottom:-14px; font:9px/1 var(--f-pixel); color:#F3E3CC; opacity:.7; white-space:nowrap; text-shadow:var(--glow)}
 
@@ -306,6 +308,11 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 .hud .prompt .sprog i{display:block; height:100%; width:0; border-radius:3px; background:linear-gradient(90deg, #F3D9B8, #FFF6E8); box-shadow:0 0 6px rgba(255,230,190,.6); transition:width .45s cubic-bezier(.2,.8,.3,1)}
 .hud .prompt .sprog.full i{background:linear-gradient(90deg, #FFD27A, #FFE9A8)}
 .hud .prompt .sprog em{font:400 9px/1 var(--f-pixel); font-style:normal; letter-spacing:.06em; color:#F3D9B8; opacity:.8; text-shadow:var(--glow)}
+.hud .prompt .sprog .gain{font:400 9px/1 var(--f-pixel); color:#FFE3A0; text-shadow:var(--glow); opacity:0; min-width:2.5em}
+.hud .prompt .sprog.bump .track{animation:sbump .42s ease-out}
+.hud .prompt .sprog.bump .gain{animation:sgain .9s ease-out}
+@keyframes sbump{0%{transform:scaleY(1.9); box-shadow:0 0 0 1px rgba(255,236,210,.5), 0 0 10px rgba(255,225,170,.75)} 100%{transform:scaleY(1)}}
+@keyframes sgain{0%{opacity:0; transform:translateY(3px)} 20%{opacity:1; transform:translateY(0)} 70%{opacity:1} 100%{opacity:0; transform:translateY(-5px)}}
 .hud .prompt .mouseico{width:18px; height:25px; display:block; filter:drop-shadow(0 1px 0 rgba(46,30,26,.9)) drop-shadow(0 2px 6px rgba(20,10,6,.6)); animation:kbdBob 1.8s ease-in-out infinite}
 .hud .prompt .mouseico .lb{animation:lbClick 1.8s ease-in-out infinite}
 @keyframes lbClick{0%,55%,100%{fill:#FFB45E} 70%{fill:#FF8A3D}}
@@ -774,7 +781,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       </div>
       <div class="tpane" data-pane="controls" role="tabpanel" style="--i:1" hidden>
         <label class="trow" style="--i:0"><span>Mouse speed</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><output></output></label>
-        <div class="tkeylist" style="--i:1"><kbd>WASD</kbd><span>walk, Shift to run</span><kbd>Mouse</kbd><span>look around</span><kbd>E</kbd><span>use, or click</span><kbd>F</kbd><span>eat or drink</span><kbd>Q</kbd><span>switch item</span><kbd>G</kbd><span>drop what you carry</span><kbd>Space</kbd><span>jump</span><kbd>C</kbd><span>crouch</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span>hide the UI</span><kbd>Esc</kbd><span>pause</span><kbd>F11</kbd><span>fullscreen</span></div>
+        <div class="tkeylist" style="--i:1"><kbd>WASD</kbd><span>walk, Shift to run</span><kbd>Mouse</kbd><span>look around</span><kbd>E</kbd><span>use, or click</span><kbd>F</kbd><span>eat or drink</span><kbd>Q</kbd><span>switch item</span><kbd>X</kbd><span>empty hands</span><kbd>G</kbd><span>drop what you carry</span><kbd>Space</kbd><span>jump</span><kbd>C</kbd><span>crouch</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span>hide the UI</span><kbd>Esc</kbd><span>pause</span><kbd>F11</kbd><span>fullscreen</span></div>
         <button class="tbtn" id="btnReplayTut" type="button" style="--i:2"><span>Replay the tutorial</span><small id="replayTutSub">Learn the ropes again on your next night</small></button>
       </div>
       <button class="tbtn tback" id="btnSetBack" type="button" style="--i:2"><span>Back</span><kbd>Esc</kbd></button>
@@ -870,7 +877,7 @@ const vmScene = new THREE.Scene();   // first-person hands, drawn on top of the 
 
 /* ---------- Blender-built models (assets/*.glb), with the old shapes as a fallback ---------- */
 const MODELS = {};
-await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json']].map(([k, url]) =>
+await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json']].map(([k, url]) =>
   new Promise(res => new GLTFLoader().load(url, g => { MODELS[k] = g.scene; res(); }, undefined, e => { console.warn('Model failed to load, using built-in shapes:', url, e); res(); }))));
 function furnClone(name){
   const src = MODELS.furniture && MODELS.furniture.getObjectByName(name);
@@ -895,6 +902,11 @@ function glowLantern(o, k = 1){
   return o;
 }
 // props built in blender/build_extras.py (carried bags, story gifts, the slow pot, the pond and its fish)
+function propClone(name){   // props.glb: the newer props (build_props.py)
+  const src = MODELS.props && MODELS.props.getObjectByName(name); if (!src) return null;
+  const o = src.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
+  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } }); return o;
+}
 function extraClone(name){
   const src = MODELS.extras && MODELS.extras.getObjectByName(name);
   if (!src) return null;
@@ -1228,7 +1240,90 @@ box('walls', 1.4, .9, .06, 0, .6, -2.98, '#140C08', { jitter:0 });
 collider(-1.4, 1.4, -3.0, -2.15);
 const SHELL = [flush('walls', { block:true }), flush('floor', { cast:false }), flush('roof'), flush('snow'), flush('stone', { block:true })];
 
-// Windows: chunky frames, clear glass, little frost triangles in the corners
+/* ---------- Window frost. Each pane has a field of frost cells (0 clear .. 1 thick) drawn over a crystal pattern of
+   its own. On very cold nights it creeps in from the edges toward the middle; hold the left button and rub the glass to
+   clear it where you look, and the cleared patch slowly frosts over again. ---------- */
+const FROST = [], FROST_N = 40, FROST_PX = 128;
+function frostPattern(seed){
+  const cv = document.createElement('canvas'); cv.width = cv.height = FROST_PX; const x = cv.getContext('2d');
+  let sd = seed; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(0, 0, FROST_PX, FROST_PX);   // the milky haze between the crystals
+  x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineCap = 'round';
+  const fern = (px, py, a, len, w, depth) => {   // a frost fern: a stem with side branches that branch again
+    if (depth > 3 || len < 2) return;
+    const ex = px + Math.cos(a) * len, ey = py + Math.sin(a) * len;
+    x.lineWidth = w; x.beginPath(); x.moveTo(px, py); x.lineTo(ex, ey); x.stroke();
+    const n = 3 + ((rnd() * 3) | 0);
+    for (let i = 1; i <= n; i++){ const t = i / (n + 1), bx = px + (ex - px) * t, by = py + (ey - py) * t;
+      for (const sgn of [-1, 1]) fern(bx, by, a + sgn * (.7 + rnd() * .35), len * (.38 + rnd() * .15), Math.max(.5, w * .6), depth + 1); }
+  };
+  for (let i = 0; i < 26; i++){ const edge = (rnd() * 4) | 0, t = rnd() * FROST_PX;
+    const [px, py, a] = edge === 0 ? [t, 0, Math.PI / 2] : edge === 1 ? [t, FROST_PX, -Math.PI / 2] : edge === 2 ? [0, t, 0] : [FROST_PX, t, Math.PI];
+    fern(px, py, a + (rnd() - .5) * 1.1, 18 + rnd() * 30, 1.6, 0); }
+  return x.getImageData(0, 0, FROST_PX, FROST_PX).data;
+}
+function makeFrost(w, h, parent){
+  const cv = document.createElement('canvas'); cv.width = cv.height = FROST_PX;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map:tex, color:0xEEF5FF, transparent:true, depthWrite:false, side:THREE.DoubleSide }));
+  parent.add(m); m.castShadow = m.receiveShadow = false;
+  const F = { m, cv, tex, w, h, pat:frostPattern(7 + FROST.length * 131), f:new Float32Array(FROST_N * FROST_N), edge:new Float32Array(FROST_N * FROST_N), regrow:new Float32Array(FROST_N * FROST_N), dirty:true, level:0 };
+  for (let j = 0; j < FROST_N; j++) for (let i = 0; i < FROST_N; i++){   // how far each cell is from the frame, a little ragged
+    const u = (i + .5) / FROST_N, v = (j + .5) / FROST_N, d = Math.min(u, 1 - u, v, 1 - v) * 2;
+    F.edge[j * FROST_N + i] = clamp(d + Math.sin(i * 1.7 + j * .9) * .06 + Math.sin(i * .4 - j * 1.3) * .05, 0, 1); }
+  FROST.push(F); tag(m, 'win' + (FROST.length - 1)); return m;
+}
+function drawFrost(F){
+  const x = F.cv.getContext('2d'), img = x.createImageData(FROST_PX, FROST_PX), d = img.data, k = FROST_PX / FROST_N;
+  let sum = 0;
+  for (let py = 0; py < FROST_PX; py++) for (let px = 0; px < FROST_PX; px++){
+    const fx = clamp(px / k - .5, 0, FROST_N - 1.001), fy = clamp((FROST_PX - 1 - py) / k - .5, 0, FROST_N - 1.001), i0 = fx | 0, j0 = fy | 0, tx = fx - i0, ty = fy - j0;   // blend the four nearest cells: soft edges
+    const c00 = F.f[j0 * FROST_N + i0], c10 = F.f[j0 * FROST_N + i0 + 1], c01 = F.f[(j0 + 1) * FROST_N + i0], c11 = F.f[(j0 + 1) * FROST_N + i0 + 1];
+    const c = (c00 * (1 - tx) + c10 * tx) * (1 - ty) + (c01 * (1 - tx) + c11 * tx) * ty, o = (py * FROST_PX + px) * 4;
+    d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = F.pat[o + 3] * Math.min(1, c * 1.4);
+  }
+  for (let i = 0; i < F.f.length; i++) sum += F.f[i];
+  F.level = sum / F.f.length;
+  x.putImageData(img, 0, 0); F.tex.needsUpdate = true; F.dirty = false;
+}
+// how frosty tonight gets: real frost only on very cold nights; otherwise a light rim
+function frostTarget(){
+  if (!N) return 0;
+  const cold = N.event === 'coldsnap' || N.event === 'clear' || storm() > .75;
+  return clamp((cold ? .55 : .12) + (cold ? (60 - N.cabin) / 70 : 0), 0, cold ? .95 : .15);
+}
+let frostAcc = 0;
+function updateFrost(dt){
+  if (!N || !FROST.length) return;
+  frostAcc += dt; if (frostAcc < .35) return; const step = frostAcc; frostAcc = 0;
+  const tgt = frostTarget();
+  for (const F of FROST){
+    let changed = F.dirty;
+    for (let i = 0; i < F.f.length; i++){
+      if (F.regrow[i] > 0){ F.regrow[i] -= step; continue; }
+      const want = clamp((tgt - F.edge[i] * .9) * 3, 0, 1), cur = F.f[i];
+      const nf = cur + clamp(want - cur, -step / 30, step / 55);   // creeps in slowly, melts a bit quicker
+      if (Math.abs(nf - cur) > .002){ F.f[i] = nf; changed = true; }
+    }
+    if (changed) drawFrost(F);
+  }
+}
+function resetFrost(){ for (const F of FROST){ F.f.fill(0); F.regrow.fill(0); F.dirty = true; } }
+// rub the glass where you look
+function wipeFrost(){
+  ray.setFromCamera({ x:0, y:0 }, camera);
+  const h = ray.intersectObjects(FROST.map(F => F.m), false)[0]; if (!h || h.distance > 2.2 || !h.uv) return false;
+  const F = FROST.find(q => q.m === h.object), ci = h.uv.x * FROST_N, cj = h.uv.y * FROST_N, r = .1 / F.w * FROST_N;
+  let wiped = 0;
+  for (let j = Math.max(0, cj - r - 1 | 0); j < Math.min(FROST_N, cj + r + 1); j++) for (let i = Math.max(0, ci - r - 1 | 0); i < Math.min(FROST_N, ci + r + 1); i++){
+    const dd = Math.hypot((i + .5 - ci) * (F.w / F.h), j + .5 - cj) / r; if (dd > 1) continue;
+    const idx = j * FROST_N + i; wiped += F.f[idx]; F.f[idx] = Math.min(F.f[idx], dd * dd * .3); F.regrow[idx] = 25 + Math.random() * 15; }
+  if (wiped > .05){ F.dirty = true; drawFrost(F); if (Math.random() < .3) noiseHit({ dur:.12, type:'bandpass', freq:2600 + Math.random() * 800, q:1.4, vol:.035, buf:'white' }); }
+  return true;
+}
+const frontFrosted = () => FROST[0] && FROST[0].level > .45;
+
+// Windows: chunky frames, clear glass, a layer of frost on the inside
 const windowGlowMat = new THREE.MeshBasicMaterial({ color:0xffa257, transparent:true, opacity:.5, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.FrontSide });
 function windowAt(x, z, axis, o){
   const g = new THREE.Group(); scene.add(g);
@@ -1242,16 +1337,8 @@ function windowAt(x, z, axis, o){
   else mesh(new THREE.BoxGeometry(.22, .07, w + .24), MAT.snowPlain, x + Math.sign(x) * .2, o.y0 + .02, c, g);
   const pane = new THREE.PlaneGeometry(w, h);
   const glass = mesh(pane, MAT.glass, 0, 0, 0, g, { cast:false, receive:false }); glass.renderOrder = 2;
-  // frost: four triangles tucked into the corners
-  const fs = Math.min(w, h) * .3, tri = new THREE.BufferGeometry();
-  const verts = [];
-  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){
-    const cx = sx * w / 2, cyy = sy * h / 2;
-    verts.push(cx, cyy, 0, cx - sx * fs, cyy, 0, cx, cyy - sy * fs * .8, 0);
-    verts.push(cx - sx * fs * .5, cyy, 0, cx - sx * fs * 1.3, cyy, 0, cx - sx * fs * .8, cyy - sy * fs * .35, 0);
-  }
-  tri.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  const frost = mesh(tri, MAT.frostPane, 0, 0, 0, g, { cast:false, receive:false }); frost.renderOrder = 3;
+  // frost: a layer of its own on the inside of the glass, grown from the edges and wiped where you rub it (FROST)
+  const frost = makeFrost(w, h, g); frost.renderOrder = 3;
   if (axis === 'x'){ glass.position.set(c, cy, z); frost.position.set(c, cy, z - Math.sign(z) * .02); }
   else { glass.rotation.y = Math.PI / 2; frost.rotation.y = Math.PI / 2; glass.position.set(x, cy, c); frost.position.set(x - Math.sign(x) * .02, cy, c); }
   const glow = mesh(pane, windowGlowMat, 0, 0, 0, g, { cast:false, receive:false }); glow.renderOrder = 4;
@@ -1892,13 +1979,23 @@ function updateGate(dt){
   for (const y of [.25, .7]) mesh(new THREE.BoxGeometry(1.46, .08, .05), woodD, 2.46 - 1.71, y, .03, gateLeaf);
   mesh(new THREE.BoxGeometry(1.8, .1, .1), wood, 2.46, 1.2, FZ1, fence); mesh(new THREE.BoxGeometry(1.84, .05, .14), snowCap, 2.46, 1.27, FZ1, fence, { cast:false });
 }
-const mailbox = new THREE.Group(); mailbox.position.set(-5.2, 0, 9.4); scene.add(mailbox);
-mesh(new THREE.BoxGeometry(.1, 1.1, .1), MAT.beam, 0, .55, 0, mailbox);
-mesh(new THREE.BoxGeometry(.3, .26, .48), std(0x9C3B2E), 0, 1.2, 0, mailbox);
-mesh(new THREE.BoxGeometry(.32, .09, .5), MAT.snowPlain, 0, 1.37, 0, mailbox);
-mesh(new THREE.BoxGeometry(.02, .14, .06), std(0xF2B45C), .16, 1.3, .12, mailbox);
+const mailbox = new THREE.Group(); mailbox.position.set(1.05, 0, 10.85); scene.add(mailbox);   // by the gate (it used to stand inside a pine's branches)
+const mailModel = propClone('Prop_mailbox');   // the rural box from props.glb; its flag goes up when there's mail
+if (mailModel){ mailbox.add(mailModel); mesh(new THREE.BoxGeometry(.34, .36, .56), MAT.invisible, 0, 1.28, 0, mailbox, { cast:false }); tag(mailbox, 'mailbox'); }
+else { mesh(new THREE.BoxGeometry(.1, 1.1, .1), MAT.beam, 0, .55, 0, mailbox);
+  mesh(new THREE.BoxGeometry(.3, .26, .48), std(0x9C3B2E), 0, 1.2, 0, mailbox);
+  mesh(new THREE.BoxGeometry(.32, .09, .5), MAT.snowPlain, 0, 1.37, 0, mailbox);
+  mesh(new THREE.BoxGeometry(.02, .14, .06), std(0xF2B45C), .16, 1.3, .12, mailbox); }
+function updateMailbox(){   // flag up and an envelope showing while there's mail waiting
+  if (!mailModel) return;
+  const has = !!(G && G.mail && G.mail.length), flag = mailModel.getObjectByName('Flag'), env = mailModel.getObjectByName('Envelope');
+  if (flag) flag.rotation.x = has ? -Math.PI / 2 : 0;
+  if (env) env.visible = has;
+}
 {
   const sm = new THREE.Group(); sm.position.set(4.6, 0, 8.2); sm.rotation.y = -2.6; scene.add(sm);
+  const model = furnClone('Item_snowman');   // built in Blender: beanie, striped scarf, coal smile, twig arms
+  if (model) sm.add(model); else {
   mesh(new THREE.IcosahedronGeometry(.42, 1), MAT.snowPlain, 0, .36, 0, sm);
   mesh(new THREE.IcosahedronGeometry(.3, 1), MAT.snowPlain, 0, .9, 0, sm);
   mesh(new THREE.IcosahedronGeometry(.21, 1), MAT.snowPlain, 0, 1.32, 0, sm);
@@ -1910,6 +2007,7 @@ mesh(new THREE.BoxGeometry(.02, .14, .06), std(0xF2B45C), .16, 1.3, .12, mailbox
   for (const s of [-1, 1]){ const arm = mesh(new THREE.CylinderGeometry(.015, .02, .55, 4), MAT.trunk, s * .45, 1.0, 0, sm); arm.rotation.z = s * -1.0; }
   mesh(new THREE.CylinderGeometry(.13, .15, .2, 6), std(0x2A2A2E), 0, 1.58, 0, sm);
   mesh(new THREE.CylinderGeometry(.22, .22, .03, 6), std(0x2A2A2E), 0, 1.48, 0, sm);
+  }
 }
 
 let treeOn = true;
@@ -1950,24 +2048,35 @@ const fullWhy = () => carrySlots() === 1 ? 'A rucksack from the store holds more
 // ladle a bowl: into your hands, or into the pack behind the one you're holding
 function takeBowl(b){
   if (N.bowl){ (N.spareBowls = N.spareBowls || []).push(b); toast('Into the pack. ' + (1 + N.spareBowls.length) + ' bowls to hand out.'); return; }
-  N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlCold = b.cold;
+  N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlSp = b.sp || 0; N.bowlCold = b.cold;
 }
 let lastInv = [];
 function syncSel(){
-  if (N && !N.bowl && N.spareBowls && N.spareBowls.length){ const b = N.spareBowls.shift(); N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlCold = b.cold; }   // the next bowl out of the pack
+  if (N && !N.bowl && N.spareBowls && N.spareBowls.length){ const b = N.spareBowls.shift(); N.bowl = true; N.bowlDish = b.dish; N.bowlIngs = b.ings; N.bowlQ = b.q; N.bowlSp = b.sp || 0; N.bowlCold = b.cold; }   // the next bowl out of the pack
   const a = invItems();
   const added = a.filter(k => !lastInv.includes(k));
   if (added.length){ N.sel = added[added.length - 1]; N.handsFree = false; }        // something new in your hands: hold it
-  if (!a.includes(N.sel) && !N.handsFree) N.sel = a.find(k => k !== 'axe' && k !== 'shovel') || a[0] || null;   // (handsFree: empty-handed on arrival)
+  // what you held is used up or put down: hold the next thing you're carrying, or nothing (never a tool you didn't ask for)
+  if (N.sel && !a.includes(N.sel)){ N.sel = a.find(k => CARRIED.has(k)) || null; N.handsFree = !N.sel; }
   lastInv = a;
+}
+const CARRIED = new Set(['bowl', 'cup', 'log', 'veg', 'dough', 'cookies', 'blanket']);
+// empty hands are a slot of their own: X (or the number of what you're holding) puts it away, scrolling passes through it
+function selectSlot(k){
+  if (k === N.sel && !N.handsFree) return;
+  if (k){ N.sel = k; N.handsFree = false; } else { N.sel = null; N.handsFree = true; }
+  refreshHands(); SFX.tick();
+}
+function toggleHands(){
+  if (typeof CAT !== 'undefined' && CAT.carried) return;
+  if (!N.handsFree){ N.lastSel = N.sel; selectSlot(null); return; }
+  const a = invItems(); selectSlot(a.includes(N.lastSel) ? N.lastSel : a[0] || null);
 }
 function cycleItem(d){
   if (typeof CAT !== 'undefined' && CAT.carried) return;   // both hands are full of cat
-  const a = invItems();
-  if (N.handsFree){ if (!a.length) return; N.handsFree = false; N.sel = d > 0 ? a[0] : a[a.length - 1]; refreshHands(); SFX.tick(); return; }
-  if (a.length < 2) return;
-  const i = Math.max(0, a.indexOf(N.sel));
-  N.sel = a[(i + d + a.length) % a.length]; refreshHands(); SFX.tick();
+  const slots = [null, ...invItems()]; if (slots.length < 2) return;
+  const i = Math.max(0, slots.indexOf(N.handsFree ? null : N.sel));
+  selectSlot(slots[(i + d + slots.length) % slots.length]);
 }
 function heldKey(){
   if (!N || !(mode === 'play' || mode === 'dialog')) return null;
@@ -2178,7 +2287,7 @@ const SEATS_FP = {
   lantern: { part:/^LanternBail/, top:true, across:true, shoulder:[.42, -.3, .05] },   // the wire bail over the cap; arm out to the right so it doesn't hide the glass
   basket:  { part:/^HandleCore/, top:true, across:true },                      // the top of the arched handle
   log:     { part:/^LogBark/, side:true },                                     // a fist round the near side of the log
-  firewood:{ part:/^Cone00[456]/, side:true },
+  firewood:{ part:/^SplitWood/, side:true },
   mug:     { part:/^MugHandle/, upright:true, body:/^MugBody/, scale:.95, armDir:[.62, -.5, .6], backDir:[1, .15, -.55] },   // forearm up from the lower right, fingers through the handle toward the mug, back of the hand to the right and a little away, thumb over the top
 };
 const _sv = new THREE.Vector3();
@@ -2287,10 +2396,16 @@ function startScoop(target){
 // hold the button with the shovel and it keeps digging wherever you look; walk while holding to clear a strip
 function shovelTarget(){
   const id = hoverId || '';
-  if (id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; return c && c.lvl >= .02 ? id : null; }
+  if (id.startsWith('snow')) return snowUnderAim() ? id : null;
   if (id.startsWith('pile')){ const P = PILES[+id.slice(4)]; return P && P.lvl > 0 ? id : null; }
   if (id === 'door' && N.drift > 0) return 'drift';
   return null;
+}
+// is there snow worth a scoop where the blade would bite (anywhere across its width)? Bare boards: no.
+function snowUnderAim(){
+  const a = scoopAim(), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+  for (const o of [0, -.3, .3]) if (snowLvlAt(a.x + rx * o, a.z + rz * o) >= SNOW_CLEAR) return true;
+  return false;
 }
 function holdShovel(){
   if (!mouseHeld || MG.scoop || mode !== 'play' || !(locked || dragLook) || !G.hasShovel || N.crate || CAT.carried || FISH.on) return false;
@@ -2304,7 +2419,9 @@ function updateScoop(dt){
   if (!S.dug && S.t > .14){ S.dug = true; player.shake = Math.max(player.shake || 0, .5);
     const cell = S.target && S.target.startsWith('snow') ? SNOWCELLS[+S.target.slice(4)] : null;
     const at = S.target === 'drift' ? drift.position : cell ? (S.at || { x:player.pos.x + fx * 1.0, z:player.pos.z + fz * 1.0 }) : { x:player.pos.x + fx * 1.1, z:player.pos.z + fz * 1.1 };
-    for (let k = 0; k < 6; k++) bit(R() < .3 ? BITMAT.snowDim : BITMAT.snow, at.x + (R() - .5) * .3, .08, at.z + (R() - .5) * .3, (R() - .5) * .6, .5 + R() * .6, (R() - .5) * .6, .015 + R() * .015, .6); }
+    const deep = cell ? snowLvlAt(at.x, at.z) : 1, n = 6 + Math.round(deep * 10);   // deeper snow: a bigger, chunkier burst where the blade bites
+    for (let k = 0; k < n; k++) bit(R() < .3 ? BITMAT.snowDim : BITMAT.snow, at.x + (R() - .5) * .34, .08, at.z + (R() - .5) * .34, (R() - .5) * .8, .5 + R() * (.6 + deep * .6), (R() - .5) * .8, .015 + R() * (.015 + deep * .015), .6 + deep * .3);
+    for (let k = 0; k < 2 + deep * 4; k++) emit(steam, at.x + (R() - .5) * .3, .1, at.z + (R() - .5) * .3, (R() - .5) * .25, .25 + R() * .3, (R() - .5) * .25, .9); }   // and a soft puff of powder
   if (!S.tossed && S.t > .42){ S.tossed = true;
     noiseHit({ dur:.22, type:'bandpass', freq:1200, q:.8, vol:.08, buf:'white' });
     const ox = camera.position.x + fx * 1.05 + rx * .45, oz = camera.position.z + fz * 1.05 + rz * .45, oy = camera.position.y - .35;   // far enough from the lens not to bloom
@@ -2792,6 +2909,73 @@ function takeCookies(){
   toast('Warm ' + nm + '! Share them with guests, or press F to eat one.');
 }
 
+/* ---- Seasoning: a pinch of salt, then of herbs, at the right moment. The flavour needle drifts from bland to too
+   salty; a pinch in the gold is perfect, in the green it's fine, past it the pot turns salty. It stacks with stirring. ---- */
+const SEASON_AT = [.6, .132, -2.09];   // on the hearth stone, right of the pot (the cat bed takes the left)
+function startSeason(){
+  if (N.pot !== 'cooking'){ SFX.wood(); toast(N.pot === 'ready' ? 'Too late to season this pot. Next time, while it simmers.' : 'Season the pot while it simmers.'); return; }
+  if ((N.seasonN || 0) >= 2){ SFX.wood(); toast('Salt and herbs are in. Any more would be too much.'); return; }
+  const c = .5 + R() * .18;
+  MG.season = { t:0, kind:(N.seasonN || 0) === 0 ? 'salt' : 'herbs', c, sd:R() * 6, fall:null };
+}
+const seasonPos = S => clamp(.5 + .36 * Math.sin(S.t * 1.35 + S.sd) + .1 * Math.sin(S.t * 3.7 + S.sd * 2), .02, .98);
+function seasonPinch(){
+  const S = MG.season; if (!S || S.fall) return;
+  const v = seasonPos(S), d = v - S.c, grade = Math.abs(d) <= .045 ? 'perfect' : Math.abs(d) <= .13 ? 'good' : d > 0 ? 'salty' : 'bland';
+  S.fall = { t:0, v, grade }; SFX.tick(); noiseHit({ t:.15, dur:.12, type:'bandpass', freq:3200, q:1, vol:.04, buf:'white' });   // a pinch hitting the broth
+}
+function finishSeason(){
+  const S = MG.season; MG.season = null; if (!S || !S.fall) return;
+  const g = S.fall.grade, what = S.kind === 'salt' ? 'salt' : 'herbs';
+  N.seasonN = (N.seasonN || 0) + 1;
+  const pts = g === 'perfect' ? 1 : g === 'good' ? .5 : g === 'salty' ? -1 : 0;
+  N.seasonPts = clamp((N.seasonPts || 0) + pts, -1, 2);
+  padBurst(8 + S.fall.v * 96, 44, g === 'perfect' ? 'perfect' : g === 'good' ? 'good' : 'miss'); MG.padHold = .6;
+  if (g === 'perfect'){ comboNote(3 + N.seasonN, true); popStyled(what === 'salt' ? 'JUST ENOUGH SALT' : 'PERFECT HERBS', N.seasonN < 2 ? 'Now a pinch of herbs' : 'This pot is going to sing', 'gold'); }
+  else if (g === 'good') popStyled(what === 'salt' ? 'A PINCH OF SALT' : 'A PINCH OF HERBS', 'Nice. Gold is even better', '');
+  else if (g === 'salty') popStyled('TOO SALTY', 'Easy on the pinch next time', 'miss');
+  else popStyled('A LITTLE BLAND', 'A touch more next time', 'miss');
+  for (let i = 0; i < 6; i++) emit(steam, POT_AT[0] + (R() - .5) * .2, .8, POT_AT[2] + (R() - .5) * .2, (R() - .5) * .2, .5 + R() * .3, (R() - .5) * .2, 1.1);
+}
+function updateSeason(dt){
+  const S = MG.season; S.t += dt;
+  if (S.fall){ S.fall.t += dt; if (S.fall.t > .55) finishSeason(); return; }
+  if (N.pot !== 'cooking' || Math.hypot(player.pos.x - SEASON_AT[0], player.pos.z - SEASON_AT[2]) > 2.6) MG.season = null;
+}
+function drawSeasonPad(dt){
+  const S = MG.season, x = padOpen('season', S && !S.fall ? 'A pinch of ' + (S.kind === 'salt' ? 'salt' : 'herbs') + ' when the needle is in the gold · click or <kbd>E</kbd>' : 'Seasoning');
+  // the pot from above, then the flavour scale: bland on the left, too salty on the right
+  pEll(x, 56, 30, 34, 20, '#141210'); pEll(x, 56, 28, 34, 20, '#4A4644'); pEll(x, 56, 28, 30, 17, hexCol(RECIPES[N.potDish || 'soup'].color));
+  for (let i = 0; i < 5; i++){ const a = N.time * .6 + i * 1.3; pRect(x, 56 + Math.cos(a) * 16, 28 + Math.sin(a) * 8, 2, 1, 'rgba(255,244,220,.35)'); }
+  const bx = 8, bw = 96, by = 60, c = S ? S.c : .6;
+  for (let i = 0; i < bw; i++){ const v = i / bw, col = v < .3 ? '#9AA3AA' : v > .85 ? '#C0523F' : '#7D9466'; pRect(x, bx + i, by, 1, 6, col); }
+  pRect(x, bx + (c - .13) * bw, by, .26 * bw, 6, 'rgba(150,200,130,.85)'); pRect(x, bx + (c - .045) * bw, by - 1, .09 * bw, 8, '#FFD86B');
+  pRect(x, bx - 1, by - 1, 1, 8, '#2B1D1A'); pRect(x, bx + bw, by - 1, 1, 8, '#2B1D1A');
+  if (S){ const v = S.fall ? S.fall.v : seasonPos(S), nx0 = bx + v * bw;
+    pRect(x, nx0 - 1, by - 4, 3, 14, '#2B1D1A'); pRect(x, nx0, by - 3, 1, 12, '#FFF9EE');
+    // the pinch: salt crystals or green flecks, falling into the pot
+    const fx = 56 + (v - .5) * 40, fy = S.fall ? 6 + S.fall.t * 46 : 6 + Math.sin(N.time * 4) * 1;
+    for (let i = 0; i < 6; i++) pRect(x, fx - 3 + (i * 5) % 7, fy + (i * 3) % 5, 1, 1, S.kind === 'salt' ? '#FFFFFF' : i % 2 ? '#6E8B5B' : '#8FA88A'); }
+  for (let i = 0; i < 2; i++){ const done = i < (N.seasonN || 0); pEll(x, 100 + i * 0, 8 + i * 9, 3, 2, done ? (i ? '#6E8B5B' : '#FFFFFF') : 'rgba(255,240,216,.25)'); }
+  padFx(x, dt);
+}
+// A dish's tier: stirring stars plus seasoning. Plain, good or perfect, and guests can tell.
+function dishTier(q, sp){ const score = (q || 0) + Math.max(0, sp || 0) * 1.5 - ((sp || 0) < 0 ? 1 : 0); return score >= 4 ? 'perfect' : score >= 2 ? 'good' : 'plain'; }
+const TIER_WORD = { plain:'Plain', good:'Good', perfect:'Perfect' };
+const TIER_LINES = {
+  plain:['Warm, at least. Thank you.', 'It is... soup. Thank you.', 'Hot food is hot food. I will not complain.'],
+  perfect:['Oh. Oh, this is the best thing I have eaten all winter.', 'Whatever you did to this, never stop doing it.', 'I am going to tell everyone in the valley about this bowl.'],
+};
+let seasonProp = null;
+function placeSeasoning(){
+  if (seasonProp || !MODELS.extras) return;
+  const m = extraClone('Prop_seasoning'); if (!m) return;
+  seasonProp = new THREE.Group(); seasonProp.position.set(...SEASON_AT); seasonProp.rotation.y = -.25; seasonProp.add(m); scene.add(seasonProp);
+  m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } });
+  mesh(new THREE.BoxGeometry(.34, .2, .22), MAT.invisible, 0, .08, 0, seasonProp, { cast:false });
+  tag(seasonProp, 'season');
+}
+
 /* ---- Pouring: tip the kettle ---- */
 function drawPourPad(dt){
   const P = MG.pour, pouring = P.byKey ? keys.KeyE : !P.stop;
@@ -2905,6 +3089,8 @@ function updateMinigames(dt, t){
   }
   if (MG.drop){ updateDrop(dt); drawDropPad(dt); return; }
   if (MG.dough){ updateDough(dt); if (MG.dough) { drawDoughPad(dt); return; } }
+  if (MG.season){ updateSeason(dt); if (MG.season || MG.padHold > 0){ drawSeasonPad(dt); return; } }
+  if (MG.padHold > 0 && PAD.kind === 'season'){ drawSeasonPad(dt); return; }
   if (MG.padHold > 0 && PAD.kind === 'dough'){ drawDoughPad(dt); return; }
   if (hoverId === 'oven' && (N.oven === 'ready' || (N.oven === 'baking' && N.ovenT > .7 && N.fire >= 25))){ drawOvenPad(dt); return; }
   if (MG.padHold > 0 && PAD.kind === 'drop' && MG.dropLast){ drawDropPad(dt); return; }
@@ -2967,8 +3153,10 @@ function updateJuice(dt, t){
     sp.material.emissiveIntensity = g; }
   updateScoop(dt); updateOpenSign(dt);
   if (typeof drift !== 'undefined' && drift.userData.ty != null){ drift.scale.y += (drift.userData.ty - drift.scale.y) * Math.min(1, dt * 10); }
+  if (!coatTree) placeCoatTree();   // once the furniture models are in
   if (shovelProp) shovelProp.visible = !(G && G.hasShovel);
   if (coatModel) coatModel.visible = !(N && N.coat);
+  if (!seasonProp) placeSeasoning();   // once the models are in
 }
 function doChop(){
   if (!N || !N.blockLog) return;
@@ -4671,7 +4859,7 @@ const PREF = {
   quiet:{ seat:1, nook:'nookquiet', ask:['Somewhere quiet, if there is such a thing tonight.', 'I just want a quiet corner and my own thoughts.'], word:'somewhere quiet' },
   view: { seat:2, nook:'nookview', ask:['Could I sit where I can watch the snow?', 'I love a window on a night like this.'], word:'by the window' },
 };
-const prefMet = g => g.data.pref && PREF[g.data.pref].seat === g.seat;
+const prefMet = g => g.data.pref && PREF[g.data.pref].seat === g.seat && !(g.data.pref === 'view' && frontFrosted());   // can't watch the snow through frost
 function needLines(g){
   const out = [];
   if (g.data.pref && !g.talkedPref){ g.talkedPref = true; out.push(pickLine(PREF[g.data.pref].ask) + (prefMet(g) ? '' : ' Oh well. This seat is fine too.')); }
@@ -4759,6 +4947,7 @@ const UPGRADES = [
   { id:'nookfire', cat:'Rooms',    name:'Fireside nook',          cost:30,  desc:'A footstool and a reading lamp by the armchair. Guests who love the fire adore it.' },
   { id:'nookquiet',cat:'Rooms',    name:'Quiet corner',           cost:30,  desc:'A curtain and a little bookshelf by the cot. For guests who want peace and quiet.' },
   { id:'nookview', cat:'Rooms',    name:'Window seat cushions',   cost:25,  desc:'Plump cushions on the bench by the window. For guests who like to watch the snow.' },
+  { id:'innsign',  cat:'Outdoors', name:'Lantern-lit inn sign',   cost:60,  desc:'A carved INN sign with two lanterns by the front gate. Late travelers see the light, and some nights one more knocks.' },
   { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once: two bowls in one trip, or a quilt and a mug.' },
   { id:'backpack2',cat:'Outdoors', name:'Big trail pack',         cost:90,  need:'backpack', desc:'Carry three things at once.' },
   { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy even when it gets a bit chilly.' },
@@ -4812,7 +5001,7 @@ propCollider('stove', 2.3, 2.9, -2.8, -2.3);
 // yard things you shouldn't walk through
 collider(4.15, 5.05, 7.75, 8.65);   // snowman
 collider(-4.65, 4.65, -4.15, -3.1); collider(-4.65, -4.1, -4.15, 3.2); collider(4.1, 4.65, -4.15, 3.2);   // the cabin's outer walls and log ends
-collider(-5.36, -5.04, 9.2, 9.6);   // mailbox
+collider(.89, 1.21, 10.65, 11.05);   // mailbox
 
 prop('cot', g => {
   g.position.set(-3.55, 0, -.15);
@@ -4914,6 +5103,14 @@ prop('shed', g => {
   for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++){ const l = mesh(new THREE.CylinderGeometry(.11, .11, .9, 6), MAT.log, -.6 + i * .3, .12 + row * .21, -.1, g); l.rotation.x = Math.PI / 2; }
 });
 propCollider('shed', 4.6, 6.2, 5.5, 6.9);
+prop('innsign', g => {
+  const m = propClone('Prop_innsign'); if (!m) return;
+  g.position.set(3.62, 0, 10.92); g.add(m);   // just inside the fence, right of the gate, the board facing the road
+  ['LanternL', 'LanternR'].forEach((k, i) => { const hook = m.getObjectByName(k), l = itemClone('Item_lantern'); if (!hook || !l) return;
+    glowLantern(l, 1.1); l.scale.setScalar(1.15); l.position.y = -.29 * 1.15; hook.add(l);
+    if (i === 1){ const light = new THREE.PointLight(0xFFB15A, 2.2, 7, 2); light.position.y = -.18; hook.add(light); } });   // one warm light is enough to pool on the snow
+  collider(3.55, 3.69, 10.85, 10.99);
+});
 prop('path', g => {
   const m = std(0xC9D3E2, { roughness:1 }), ridge = MAT.snowPlain;
   mesh(new THREE.BoxGeometry(1.0, .02, 1.6), m, 1.45, 0, 5.95, g).rotation.y = .45;
@@ -5120,6 +5317,7 @@ function genericGuest(){
     hello:[pickLine(TRAITS[trait].hello), LIKE_LINES[likes]].concat(catLover ? ['Oh! Is that your cat? Can I say hello to her later?'] : []) };
 }
 function clearGuests(){
+  takeCoats();
   guests.forEach(g => { if (g.p){ scene.remove(g.p); const ri = rayTargets.indexOf(g.p); if (ri >= 0) rayTargets.splice(ri, 1); } if (g.bubble) scene.remove(g.bubble); if (g.blanket) scene.remove(g.blanket); dropCarry(g); if (g.chat) scene.remove(g.chat.sp); if (g.lapQuilt) g.lapQuilt.parent && g.lapQuilt.parent.remove(g.lapQuilt); if (g.spoon){ g.spoon.parent && g.spoon.parent.remove(g.spoon); g.spoon = null; } });   // the spoon hangs off the scene, not the guest
   guests.length = 0;
   cotBlanketParts.forEach(m => { m.visible = true; });
@@ -5156,6 +5354,7 @@ function resetGuests(){
       list.push({ ...r, regular:true, isStory:false, hello:[pickLine(['Remember me? I told everyone in the valley about this place.', "Back again! I hoped you'd still be here.", 'I could have stopped at the lodge. I came here instead. Do not tell the lodge.']), LIKE_LINES[r.likes]] });
     } else list.push(genericGuest());
   }
+  makeGroup(list.slice(0, seats), n);
   N.turnedAway = Math.max(0, list.length - seats);
   // seat guests where they'd like to be: by the fire (armchair), somewhere quiet (cot), or by the window (bench)
   const PREF_SEAT = { warm:0, quiet:1, view:2 }, chosen = list.slice(0, seats);
@@ -5172,6 +5371,9 @@ function resetGuests(){
   let tk = 40 + R() * 25 + (N.event === 'fog' ? 25 : 0);
   guests.forEach((g, i) => { g.knockAt = n === 1 && !G.tutDone && i === 0 ? Infinity : tk; tk += 45 + R() * 40 + (N.event === 'fog' ? 15 : 0);
     if (N.event === 'fog' && !g.needs.company && R() < .5) g.needs.company = { t:NEEDS.company.patience, max:NEEDS.company.patience, done:false, failed:false }; });   // lost in the fog: they want someone to talk to
+  { const r = guests.find(g => g.data.group && g.data.group.kind === 'rivals'), m = r && groupMate(r), third = m && guests.find(x => x !== r && x !== m);   // rivals at opposite ends: armchair and bench
+    if (r && m && third && seats === 3 && third.seat !== 1){ const mid = r.seat === 1 ? r : m; const s0 = third.seat; third.seat = 1; mid.seat = s0; } }   // the third guest takes the middle (the cot)
+  guests.forEach(g => { const m = g.data.group && g.data.group.kind !== 'rivals' && groupMate(g); if (m && isFinite(g.knockAt) && isFinite(m.knockAt)) g.knockAt = m.knockAt = Math.min(g.knockAt, m.knockAt); });   // a pair arrives together
 }
 const bubbleCache = {};
 function bubbleTex(dish){
@@ -5339,10 +5541,47 @@ function buyCrate(live){
   return true;
 }
 
+/* ---------- Guests' coats: whoever comes in out of the snow hangs their long coat on the coat tree by the door (in
+   their own colour) and sits down in the sweater they had on underneath. The coats go when they do. ---------- */
+const COAT_TREE_AT = [1.12, 0, 2.48];   // just inside the door, on its hinge side (the door swings the other way)
+let coatTree = null;
+function placeCoatTree(){
+  if (coatTree || !MODELS.furniture) return;
+  const m = furnClone('Item_coattree'); if (!m) return;
+  m.position.set(...COAT_TREE_AT); m.rotation.y = .3; m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); scene.add(m); coatTree = m;
+  collider(COAT_TREE_AT[0] - .2, COAT_TREE_AT[0] + .2, COAT_TREE_AT[2] - .2, COAT_TREE_AT[2] + .2);
+}
+function hangCoat(g){
+  if (g.hungCoat || !coatTree || !g.p || !g.p.userData.glb) return;
+  const look = g.data.look || {}; if (look.coatStyle || look.cape) return;   // parkas and capes stay on
+  const used = guests.filter(x => x.hungCoat).map(x => x.hookIdx), idx = [0, 2, 1, 3].find(i => !used.includes(i));   // opposite hooks first, so two coats never touch if (idx == null) return;
+  const hook = coatTree.getObjectByName('Hook' + idx), coat = itemClone('Item_coat'); if (!hook || !coat) return;
+  const col = new THREE.Color(look.coat ?? 0x3F5E4A);
+  coat.traverse(o => { if (o.isMesh){ o.castShadow = true; o.material = o.material.clone();
+    if (o.material.name === 'CoatWool') o.material.color.copy(col); else if (o.material.name === 'CoatDark') o.material.color.copy(col).multiplyScalar(.72); } });
+  coat.scale.setScalar(.82); hook.add(coat); g.hungCoat = coat; g.hookIdx = idx;
+  // and on them: the long coat comes off, the sweater underneath shows
+  const P = g.p, n = k => P.getObjectByName(k), sw = n('Coat_sweater');
+  if (sw){ sw.visible = true; ['CoatBody', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; }); }
+}
+function takeCoats(){ guests.forEach(g => { if (g.hungCoat){ g.hungCoat.parent && g.hungCoat.parent.remove(g.hungCoat); g.hungCoat = null; } }); }
+
 /* ---------- Snow piles up on the porch and the path through the night. Shovel it. ---------- */
 const SNOWCELLS = [];
 {
-  const snowM = new THREE.MeshStandardMaterial({ color:0xEEF3FA, roughness:1, flatShading:true }), stoneM = new THREE.MeshStandardMaterial({ color:0x737683, roughness:.9, flatShading:true });
+  // Soft-shaded snow, tinted per vertex (thin and trodden snow reads a little grey-blue, deep snow bright), with a
+  // scatter of tiny glints that wink as you move your head.
+  const snowM = new THREE.MeshStandardMaterial({ color:0xFFFFFF, roughness:.92, vertexColors:true }), stoneM = new THREE.MeshStandardMaterial({ color:0x737683, roughness:.9, flatShading:true });
+  snowM.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnowW;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSnowW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnowW;')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        { vec3 q = floor(vSnowW * 75.0); float h = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          vec3 V = normalize(cameraPosition - vSnowW); float tw = fract(h * 91.7 + dot(V, vec3(3.1, 5.7, 2.3)) * 1.7);
+          float g = step(.982, h) * smoothstep(.8, 1.0, tw); float lum = dot(gl_FragColor.rgb, vec3(.33));
+          gl_FragColor.rgb += g * vec3(.92, .96, 1.0) * (.25 + lum * 1.4); }`);
+  };
   // Each cell is a lumpy heightfield, about eleven vertices a metre, and every vertex keeps its own snow level: the shovel
   // carves bites out where it digs, so you see boards and stones come through. Where the snow is thin the surface
   // dips under the boards, so the edge of a patch is ragged, never a flat sheet with straight sides.
@@ -5354,10 +5593,11 @@ const SNOWCELLS = [];
     return lerp(lerp(hash(i, j), hash(i + 1, j), su), lerp(hash(i, j + 1), hash(i + 1, j + 1), su), sv); };
   const wob = (a, b) => (vn(a * 2.1, b * 2.1) * .65 + vn(a * 5.3 + 9, b * 5.3) * .35) * 2 - 1;   // -1..1, lumpy at two scales
   const mk = (x, z, w, d, y0, area) => {
-    const nx = Math.max(6, Math.round(w * 11)), nz = Math.max(6, Math.round(d * 11));
+    const nx = Math.max(6, Math.round(w * 15)), nz = Math.max(6, Math.round(d * 15));
     const g = new THREE.PlaneGeometry(w, d, nx, nz); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position, [ax0, ax1, az0, az1] = AREA[area]; let seed = Math.abs((x * 131 + z * 77) | 0) + 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const base = new Float32Array(p.count), patch = new Float32Array(p.count), lv = new Float32Array(p.count), disp = new Float32Array(p.count);
+    const base = new Float32Array(p.count), patch = new Float32Array(p.count), lv = new Float32Array(p.count), disp = new Float32Array(p.count), pack = new Float32Array(p.count);
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3));
     for (let i = 0; i < p.count; i++){
       const lx = p.getX(i), lz = p.getZ(i), wx = +(x + lx).toFixed(4), wz = +(z + lz).toFixed(4);
       const edge = Math.min(wx - ax0, ax1 - wx, wz - az0, az1 - wz);
@@ -5369,7 +5609,7 @@ const SNOWCELLS = [];
       if (inner){ p.setX(i, lx + (hash(wx + 3, wz) - .5) * .035); p.setZ(i, lz + (hash(wx, wz + 3) - .5) * .035); }
     }
     const m = new THREE.Mesh(g, snowM); m.position.set(x, y0 + .004, z); m.receiveShadow = true; m.visible = false; scene.add(m);
-    const c = { m, x, z, w, d, area, lvl:0, base, patch, lv, disp, dirty:true }; tag(m, 'snow' + SNOWCELLS.length); SNOWCELLS.push(c);
+    const c = { m, x, z, w, d, area, lvl:0, base, patch, lv, disp, pack, dirty:true }; tag(m, 'snow' + SNOWCELLS.length); SNOWCELLS.push(c);
     if (area === 'path') for (const [ox, oz, r] of [[-.2, -.17, .25], [.2, .19, .27]]){   // flat stepping stones under the path snow
       const st = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, .04, 7), stoneM); st.position.set(x + ox, .012, z + oz); st.rotation.y = rnd() * 3; st.receiveShadow = true; scene.add(st); }
   };
@@ -5394,8 +5634,19 @@ function updatePiles(dt){
 }
 function refillPiles(){ PILES.forEach(P => { P.lvl = 1; }); }
 const snowedIn = () => SNOWCELLS.reduce((a, c) => a + c.lvl, 0) / SNOWCELLS.length;
+// How much of the porch and path is shovelled: the share of the ground where the snow is down to bare boards and
+// stones (below SNOW_CLEAR). This drives the progress bar and ALL CLEAR, so a fresh dusting on a patch you already
+// dug doesn't undo your work, and there's always a finish line.
+const SNOW_CLEAR = .15, ALL_CLEAR = .95;
+let clearFracCache = 1;
+function measureClear(){
+  let n = 0, k = 0;
+  for (const c of SNOWCELLS) for (let i = 0; i < c.lv.length; i++){ if (c.base[i] < .03) continue; n++; if (c.lv[i] < SNOW_CLEAR) k++; }
+  return clearFracCache = n ? k / n : 1;
+}
+const snowClearFrac = () => clearFracCache;
 function cellLevel(c){ let a = 0; for (let i = 0; i < c.lv.length; i++) a += c.lv[i]; c.lvl = a / c.lv.length; return c.lvl; }
-function setCellLevel(c, v){ c.lv.fill(v); c.disp.fill(v); c.lvl = v; c.dirty = true; }
+function setCellLevel(c, v){ c.lv.fill(v); c.disp.fill(v); c.pack.fill(0); c.lvl = v; c.dirty = true; measureClear(); }
 // The porch and path carry over: each night starts with the snow you left at dawn (dug strips and all, saved one
 // character a point), and snow keeps falling through the night at the usual rate. A blizzard starts it buried again.
 function saveSnow(){ if (G) G.snow = SNOWCELLS.map(c => Array.from(c.lv, v => Math.round(clamp(v, 0, 1) * 35).toString(36)).join('')); }
@@ -5405,8 +5656,9 @@ function resetSnow(){
   SNOWCELLS.forEach((c, i) => {
     if (!keep){ setCellLevel(c, c.area === 'porch' ? .25 : fresh); return; }
     for (let k = 0; k < c.lv.length; k++) c.lv[k] = c.disp[k] = parseInt(S[i][k], 36) / 35;
-    cellLevel(c); c.dirty = true; });
-  if (N) N.snowClear = SNOWCELLS.every(k => k.lvl < .05);
+    c.pack.fill(0); cellLevel(c); c.dirty = true; });
+  measureClear();
+  if (N){ N.snowClear = snowClearFrac() >= ALL_CLEAR; N.snowMilestone = Math.floor(snowClearFrac() * 4); }
 }
 function snowAt(x, z){ for (const c of SNOWCELLS) if (Math.abs(x - c.x) < c.w / 2 && Math.abs(z - c.z) < c.d / 2) return c; return null; }
 // the snow level right under a point (for wading and footsteps), not the cell's average
@@ -5416,8 +5668,9 @@ function snowLvlAt(x, z){
   const i = Math.round(clamp((x - c.x) / c.w + .5, 0, 1) * nx), j = Math.round(clamp((z - c.z) / c.d + .5, 0, 1) * nz);
   return c.lv[j * (nx + 1) + i];
 }
+const SNOW_DEEP = [.97, .985, 1], SNOW_THIN = [.78, .82, .9], SNOW_PACKED = [.8, .86, .97];
 function drawSnowCell(c, dt){
-  const p = c.m.geometry.attributes.position; let any = false, moved = false;
+  const p = c.m.geometry.attributes.position, col = c.m.geometry.attributes.color; let any = false, moved = false;
   const k = Math.min(1, dt * 10);
   for (let i = 0; i < p.count; i++){
     const d0 = c.disp[i], d = d0 + (c.lv[i] - d0) * k; c.disp[i] = d; if (Math.abs(d - d0) > 1e-4) moved = true;
@@ -5425,7 +5678,13 @@ function drawSnowCell(c, dt){
     const h = c.base[i] * Math.pow(cover, .65);
     p.setY(i, h < .012 ? -.03 : h); if (h >= .012) any = true;   // too thin to show: tuck it under the boards, so a patch's edge is ragged
   }
-  if (moved || c.dirty){ p.needsUpdate = true; c.m.geometry.computeVertexNormals(); c.m.geometry.computeBoundingSphere(); c.dirty = false; }
+  if (moved || c.dirty){
+    for (let i = 0; i < p.count; i++){   // thin snow is grey-blue where the boards show through; trodden snow packs bluer
+      const th = clamp(c.disp[i] * 2.2, 0, 1), pk = c.pack[i] * .8;
+      for (let j = 0; j < 3; j++) col.array[i * 3 + j] = lerp(lerp(SNOW_THIN[j], SNOW_DEEP[j], th), SNOW_PACKED[j], pk);
+    }
+    col.needsUpdate = true; p.needsUpdate = true; c.m.geometry.computeVertexNormals(); c.m.geometry.computeBoundingSphere(); c.dirty = false;
+  }
   c.m.visible = any;
 }
 let snowFallAcc = 0;
@@ -5435,38 +5694,83 @@ function updateSnowCells(dt){
   snowFallAcc += dt;
   const fall = snowFallAcc >= .25 && mode === 'play';   // fresh snow settles a few times a second, not every frame
   SNOWCELLS.forEach(c => {
-    if (fall){ const add = rate * snowFallAcc * (c.area === 'path' && U('path') ? .5 : 1) * (c.area === 'porch' ? .7 : 1); for (let i = 0; i < c.lv.length; i++) c.lv[i] = Math.min(1, c.lv[i] + add); c.dirty = true; cellLevel(c); }
+    if (fall && rate > 0){
+      const add = rate * snowFallAcc * (c.area === 'path' && U('path') ? .5 : 1) * (c.area === 'porch' ? .7 : 1);
+      for (let i = 0; i < c.lv.length; i++){
+        // it drifts in unevenly (the hollows fill first), and it is slow to stick to boards you've just shovelled,
+        // so a cleared porch stays clear for a good couple of minutes
+        const bare = c.lv[i] < SNOW_CLEAR;
+        c.lv[i] = Math.min(1, c.lv[i] + add * (1.35 - .7 * c.patch[i]) * (bare ? .45 : 1));
+        if (c.pack[i] > 0) c.pack[i] = Math.max(0, c.pack[i] - add * 3);   // fresh snow covers old footprints
+      }
+      c.dirty = true; cellLevel(c);
+    }
     drawSnowCell(c, dt);
   });
-  if (fall) snowFallAcc = 0;
-  if (N.snowClear && snowedIn() > .25) N.snowClear = false;
+  if (fall){
+    snowFallAcc = 0; const f = measureClear();
+    if (N.snowClear && f < .75) N.snowClear = false;
+    N.snowMilestone = Math.min(N.snowMilestone ?? 0, Math.floor(f * 4));
+  }
 }
 // One shovelful: a blade-wide bite of snow where you dug, deepest in the middle. Thin snow comes up in one pass, and the
-// crumbs left at the edge of a bite go too, so you are never chasing specks.
+// crumbs left at the edge of a bite go too, so you are never chasing specks. Returns how much snow came up.
 function carveSnow(x, z, yaw){
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), W = .42, L = .36;   // half-width across the blade, half-length along the throw
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), W = .48, L = .4;   // half-width across the blade, half-length along the throw
+  let moved = 0;
   SNOWCELLS.forEach(c => {
     if (Math.abs(x - c.x) > c.w / 2 + W + .1 || Math.abs(z - c.z) > c.d / 2 + W + .1) return;
     const p = c.m.geometry.attributes.position; let hit = false;
     for (let i = 0; i < p.count; i++){
       const dx = c.x + p.getX(i) - x, dz = c.z + p.getZ(i) - z, a = dx * fx + dz * fz, b = dx * -fz + dz * fx;
       const r = (a / L) ** 2 + (b / W) ** 2; if (r > 1) continue;
-      const take = r < .55 ? 1 : (1 - r) / .45 * .9;
-      let after = Math.max(0, c.lv[i] - take); if (after < .14) after = 0;
-      c.lv[i] = after; hit = true;
+      const take = r < .6 ? 1 : (1 - r) / .4 * .9;
+      let after = Math.max(0, c.lv[i] - take); if (after < SNOW_CLEAR) after = 0;
+      moved += (c.lv[i] - after) * c.base[i]; c.lv[i] = after; c.pack[i] = 0; hit = true;
     }
     if (hit){ c.dirty = true; cellLevel(c); }
   });
+  return moved;
+}
+let pressSide = 1;
+// a boot pressing into the snow: a shallow, bluer dent that fresh snow slowly fills in
+function pressSnow(x, z, yaw){
+  const c = snowAt(x, z); if (!c) return;
+  const p = c.m.geometry.attributes.position, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  for (let i = 0; i < p.count; i++){
+    const dx = c.x + p.getX(i) - x, dz = c.z + p.getZ(i) - z; if (Math.abs(dx) > .16 || Math.abs(dz) > .16) continue;
+    const a = dx * fx + dz * fz, b = dx * -fz + dz * fx, r = (a / .15) ** 2 + (b / .085) ** 2; if (r > 1 || c.lv[i] < .25) continue;
+    c.lv[i] = Math.max(.2, c.lv[i] * (.55 + r * .3)); c.pack[i] = 1;
+  }
+  c.dirty = true; cellLevel(c);
 }
 function shovelSnowCell(c, at){
-  const before = SNOWCELLS.reduce((a, k) => a + k.lvl, 0);
-  SNOWCELLS.forEach(k => { if (k.lvl >= .1) k.wasDeep = true; });
-  if (at) carveSnow(at.x, at.z, player.yaw);
-  else setCellLevel(c, Math.max(0, c.lvl - .34));   // no aim point (the playtest bot): the old even scoop
-  SNOWCELLS.forEach(k => { if (k.wasDeep && k.lvl < .02){ k.wasDeep = false; tone({ freq:880, dur:.12, type:'triangle', vol:.05, verb:.3 }); } });   // a bright ping as a patch comes clear
-  if (SNOWCELLS.reduce((a, k) => a + k.lvl, 0) < before - .001){ N.scoops = (N.scoops || 0) + 1; comboNote(Math.min(8, N.scoops % 9), false); }
-  if (!N.snowClear && SNOWCELLS.every(k => k.lvl < .05)){ N.snowClear = true; coinFly(5); jackpotSound(); popStyled('ALL CLEAR!', 'The porch and path are shovelled · guests will rate the inn higher', 'gold'); }
+  const f0 = snowClearFrac();
+  let moved;
+  if (at) moved = carveSnow(at.x, at.z, player.yaw);
+  else { const b = c.lvl; setCellLevel(c, Math.max(0, c.lvl - .34)); moved = (b - c.lvl) * .1; }   // no aim point (the playtest bot): the old even scoop
+  const f = measureClear(), gain = f - f0;
+  if (moved > .001){ N.scoops = (N.scoops || 0) + 1; MG.lastLoad = moved; }
+  if (gain > .001){
+    comboNote(Math.round(f * 8), false);   // each bite rings a little higher as the porch comes clear
+    snowBarBump(gain);
+  }
+  const q = Math.floor(f * 4);
+  if (q > (N.snowMilestone ?? 0) && q < 4){ N.snowMilestone = q;   // a quarter, half, three quarters clear
+    [659, 784, 988].slice(0, q).forEach((fq, i) => tone({ t:i * .07, freq:fq, dur:.35, type:'triangle', vol:.05, verb:.4 }));
+    snowBarBump(0, ['', 'A quarter clear', 'Halfway there', 'Nearly done'][q]); }
+  if (!N.snowClear && f >= ALL_CLEAR){
+    N.snowClear = true; N.snowMilestone = 4; jackpotSound(); snowBarBump(0, 'All clear');
+    const first = !N.clearPaid; N.clearPaid = true; coinFly(first ? 5 : 2);
+    popStyled('ALL CLEAR!', first ? 'The porch and path are shovelled · guests will rate the inn higher' : 'Spotless again', 'gold');
+    for (const k of SNOWCELLS) for (let n = 0; n < 3; n++)   // a glittering puff over the whole porch and path
+      bit(BITMAT.snow, k.x + (R() - .5) * k.w, .05, k.z + (R() - .5) * k.d, (R() - .5) * .5, 1.2 + R() * 1.4, (R() - .5) * .5, .014 + R() * .014, 1.1);
+  }
 }
+// the progress bar under HOLD gives a little kick for every bite that clears ground, and says so at each quarter
+let snowBarFx = null;
+function snowBarBump(gain, word){ const now = performance.now(), prev = snowBarFx && now - snowBarFx.t < 1400 ? snowBarFx : null;
+  snowBarFx = { t:now, gain:gain || (prev && now - prev.t < 200 ? prev.gain : 0), word:word || (prev ? prev.word : '') }; }   // this bite's gain; a milestone word lingers a moment
 function arriveKnocking(){
   guests.filter(g => g.state === 'knocking').forEach((g, k) => {
     let p = g.p;
@@ -5542,7 +5846,7 @@ function updateGuests(dt, t){
         g.sitA = null; p.userData.torso.rotation.set(0, 0, 0);
       }
       if (g.walkDone){
-        g.state = 'sitting'; g.seatedAt = N.time; p.position.set(...SEATS[g.seat].p); p.position.y = .02; setDownCarry(g);
+        g.state = 'sitting'; g.seatedAt = N.time; hangCoat(g); p.position.set(...SEATS[g.seat].p); p.position.y = .02; setDownCarry(g);
         p.rotation.y = SEATS[g.seat].ry(); poseSit(p, true, SEATS[g.seat].h);
         if (N.doorOpen && !isOutside() && !guests.some(x => x !== g && (x.state === 'arriving' || x.state === 'knocking'))){ toggleDoor(); toast(g.data.name + ' pulls the door shut behind them.'); }
       }
@@ -5905,6 +6209,28 @@ const PAIR_CHATS = [
   a => [[0, 'Pass me the salt?'], [1, 'There is no salt.'], [0, "I know. I just like asking you things."]],
 ];
 const isPair = (a, b) => a.partner === b.key || b.partner === a.key;
+/* ---------- Pairs and groups: about a third of nights from night 3, two of the travelers come together. A couple wants
+   an evening for two; a parent brings a kid (who wants the cat or cocoa, and whose happiness is the parent's); two old
+   rivals bicker far more than strangers, so they get seats apart and it's worth settling them. ---------- */
+const GROUP_LINES = {
+  couple:['We came up together. {b} insisted we stop, and I am glad.', 'Just the two of us tonight. Somewhere warm is all we need.'],
+  parent:['Sorry, we are both soaked. Say hello, little one.', 'Two of us tonight. The small one is the important one.'],
+  kid:['Is there a cat? Someone said there is a cat.', 'I walked the WHOLE way. Mostly.'],
+  rival:['Oh, wonderful. {b} is here. Of all the inns on the mountain.', '{b}. Of course it is {b}. Seat me far away, please.'],
+};
+function makeGroup(chosen, n){
+  if (n < 3 || n === FINAL_NIGHT || N.event === 'reunion' || R() >= .35) return;
+  const gen = chosen.filter(d => !d.isStory && !d.unique && !d.regular && !d.partner && !d.kid); if (gen.length < 2) return;
+  const [a, b] = gen, r = R(), kind = r < .45 ? 'couple' : r < .75 ? 'family' : 'rivals', line = (k, other) => pickLine(GROUP_LINES[k]).split('{b}').join(other.name);
+  a.group = b.group = { kind, a:a.key, b:b.key };
+  if (kind === 'couple'){ a.partner = b.key; b.partner = a.key; a.hello = [line('couple', b)]; }
+  if (kind === 'family'){ a.partner = b.key; b.partner = a.key; a.hello = [line('parent', b)];
+    Object.assign(b, { kid:true, catLover:true, role:a.name + "'s kid", voice:400 + R() * 60, carry:R() < .5 ? 'bear' : null, hello:[line('kid', a)] });
+    Object.assign(b.look, { scale:.68, h:1, w:.95, beard:false, mustache:false, glasses:false, backpack:false, coatStyle:null, hairStyle:R() < .5 ? 'pony' : 'curly' }); }
+  if (kind === 'rivals'){ a.rival = b.key; b.rival = a.key; a.bickers = b.bickers = true; a.pref = 'warm'; b.pref = 'view';   // the armchair and the bench: as far apart as it gets
+    a.hello = [line('rival', b)]; b.hello = [line('rival', a)]; }
+}
+const groupMate = g => { const gr = g.data.group; return gr ? guests.find(x => x !== g && (x.data.key === gr.a || x.data.key === gr.b)) : null; };
 function remarkFor(g){
   const d = g.data, urgent = [], calm = [];
   const near = (o, r) => g.p && o && Math.hypot(g.p.position.x - o.position.x, g.p.position.z - o.position.z) < r;
@@ -5968,9 +6294,9 @@ function updateChatter(dt){
   N.chatT = (35 + R() * 35) / chatty();
   const awake = guests.filter(g => g.p && (g.state === 'sitting' || g.state === 'fed') && !g.lying && !g.arguing && !g.speech);
   if (awake.length < 2) return;
-  const a = awake[(R() * awake.length) | 0], near = awake.filter(x => x !== a && x.p.position.distanceTo(a.p.position) < 5.5), b = near.find(x => isPair(a.data, x.data)) || near[0];
+  const a = awake[(R() * awake.length) | 0], near = awake.filter(x => x !== a && x.p.position.distanceTo(a.p.position) < 5.5), b = near.find(x => x.data.key === a.data.rival) || near.find(x => isPair(a.data, x.data)) || near[0];
   if (!b) return;
-  const pair = isPair(a.data, b.data), argue = !pair && !N.argue && R() < (a.data.bickers || b.data.bickers || a.data.trait === 'grumpy' || b.data.trait === 'grumpy' ? .4 : .12), pool = pair ? PAIR_CHATS : argue ? ARGUES : CHATS;
+  const pair = isPair(a.data, b.data), argue = !pair && !N.argue && R() < (a.data.rival === b.data.key ? .8 : a.data.bickers || b.data.bickers || a.data.trait === 'grumpy' || b.data.trait === 'grumpy' ? .4 : .12), pool = pair ? PAIR_CHATS : argue ? ARGUES : CHATS;
   const lines = pool[(R() * pool.length) | 0]([a.data, b.data]);
   N.convo = { a, b, argue, i:0, t:0, lines:chatty() < 1 ? lines.slice(0, Math.max(2, Math.round(lines.length * chatty()))) : lines };   // later on, the short version
 }
@@ -6106,7 +6432,7 @@ function talkToGuest(i){
   if (act.kind === 'bowl'){
     g.dish = N.bowlDish; g.liked = d.likes === N.bowlDish; N.bowl = false; g.state = 'fed'; g.fedAt = N.time; G.served++;
     const ings = N.bowlIngs && N.bowlIngs.length ? N.bowlIngs : [...RECIPE_PARTS[g.dish].core, RECIPE_PARTS[g.dish].extra];
-    g.allergic = !!(g.avoid && ings.some(i => ING[i].avoid === g.avoid.key)); g.fullRecipe = ings.includes(RECIPE_PARTS[g.dish].extra); if (g.allergic) g.liked = false; g.wellMade = N.bowlQ >= 2; g.chef = N.bowlQ >= 3; g.lukewarm = !!N.bowlCold;
+    g.allergic = !!(g.avoid && ings.some(i => ING[i].avoid === g.avoid.key)); g.fullRecipe = ings.includes(RECIPE_PARTS[g.dish].extra); if (g.allergic) g.liked = false; g.tier = dishTier(N.bowlQ, N.bowlSp); g.wellMade = g.tier !== 'plain'; g.chef = g.tier === 'perfect'; g.lukewarm = !!N.bowlCold;
     needDone(g, 'food', true);
     if (d.odd && ODD_FX[d.odd]) setTimeout(() => { if (N && g.state !== 'none') ODD_FX[d.odd](g); }, 2600);
     N.chores.guest = guests.every(x => x.state === 'fed' || x.state === 'asleep');
@@ -6135,7 +6461,7 @@ function talkToGuest(i){
         G.gifts[d.gift.id] = true; applyGifts(); SFX.gift(); toast(d.gift.name + ': ' + d.gift.effect);
         g.eatT = g.eatTotal = 18 + R() * 8; if (d.key === 'pip') G.catName = 'Marmalade'; saveGame();
       });
-    } else sayTo(d, g.allergic ? ['Oh. Oh no. There are ' + g.avoid.word + ' in this.', "I'll eat around them. It's fine. Really. It's fine."] : [traitOf(g) && traitOf(g).fed && g.liked ? traitOf(g).fed : pickLine(g.liked ? THANKS.liked : THANKS.ok)], () => { g.eatT = g.eatTotal = (g.allergic ? 10 : 18) + R() * 8; }); }, 700);
+    } else sayTo(d, g.allergic ? ['Oh. Oh no. There are ' + g.avoid.word + ' in this.', "I'll eat around them. It's fine. Really. It's fine."] : [g.tier === 'perfect' ? pickLine(TIER_LINES.perfect) : g.tier === 'plain' && !g.liked ? pickLine(TIER_LINES.plain) : traitOf(g) && traitOf(g).fed && g.liked ? traitOf(g).fed : pickLine(g.liked ? THANKS.liked : THANKS.ok)], () => { g.eatT = g.eatTotal = (g.allergic ? 10 : 18) + R() * 8; }); }, 700);
     refreshHands();   // the next bowl comes out of the pack
     return;
   }
@@ -6154,6 +6480,10 @@ function rateGuest(g){
   let st = 1 + (warm >= 40 ? .75 : 0) + (warm >= 62 || (U('quilts') && warm >= 45) ? .75 : 0) + (wait < 70 ? 1 : wait < 140 ? .5 : 0)
     + (g.liked ? 1 : 0) + met * .75 - failed * .5 - (g.allergic ? 2 : 0) + (N.herbs ? .5 : 0) + (g.mediated ? .5 : 0) - (g.argued ? .3 : 0) + (g.data.regular ? .25 : 0) + (g.wellMade ? .25 : 0) + (g.chef ? .25 : 0) + (g.cocoaPerfect ? .5 : 0) + (g.cocoaDeluxe ? .25 : 0) + (prefMet(g) ? .25 + (U(PREF[g.data.pref].nook) ? .5 : 0) : 0) - (g.lukewarm ? .5 : 0)
     + (g.data.catLover && G.kittens ? .25 : 0) + (g.cocoa && !nd.cocoa ? .5 : 0) + (g.cookie && !nd.sweet ? .5 : 0) + decor + (g.data.catLover && !nd.cat && (U('catbed') || g.petNear) ? .5 : 0);
+  { const gr = g.data.group, m = groupMate(g), mateFed = m && (m.state === 'fed' || m.state === 'asleep');
+    g.groupTip = 0; g.groupNote = null;
+    if (gr && gr.kind === 'couple' && mateFed){ st += .25; g.groupTip = 2; g.groupNote = 'a cozy evening for two'; }
+    if (gr && gr.kind === 'family' && !g.data.kid && m && m.data.kid && mateFed && !pending(m).length){ st += .5; g.groupTip = 3; g.groupNote = 'a very happy kid'; } }
   if (g.data.critic) st -= .75;
   if (G.gifts.starter) st += .25;
   st += Math.min(.5, (N.stars || 0) * .2);
@@ -6170,12 +6500,13 @@ function rateGuest(g){
     if (g.fullRecipe && !g.allergic) good.push('a proper full recipe'); if (g.chef) good.push('a three-star pot');
     if (met) good.push(met > 1 ? 'every little wish looked after' : 'you remembered what they needed'); if (failed) bad.push(failed > 1 ? 'a few wishes forgotten' : 'one wish forgotten');
     if (snowIn < .15) good.push('a shovelled path'); else if (snowIn > .55) bad.push('knee-deep snow on the way in');
-    if (g.cocoa) good.push('hot cocoa'); if (g.cookie) good.push(g.cookieKind ? 'warm ' + COOKIE[g.cookieKind].pl : 'warm cookies'); if (g.mediated) good.push('you settled a squabble');
+    if (g.cocoa) good.push('hot cocoa'); if (g.cookie) good.push(g.cookieKind ? 'warm ' + COOKIE[g.cookieKind].pl : 'warm cookies'); if (g.mediated) good.push('you settled a squabble'); if (g.groupNote) good.push(g.groupNote);
     g.good = good; g.bad = bad; }
   // Economy (rebalanced): earnings are modest so upgrades are real choices across a 21-night winter
   g.tip = Math.round((2 + g.stars * 2.6) * (U('spices') ? 1.2 : 1) + (g.liked ? 3 : 0) + (g.cocoa ? 2 : 0) + (g.cookie ? Math.max(0, 2 + (g.cookieTip || 0)) : 0) + met * 2);
-  if (g.wellMade) g.tip += g.chef ? 3 : 1;
+  if (g.wellMade) g.tip += g.chef ? 5 : 2;   // a good bowl, or a perfect one
   if (g.snowBonus) g.tip += 1;
+  g.tip += g.groupTip || 0;   // a couple's evening, a happy kid
   if (g.data.critic) g.tip = Math.round(g.tip * 1.8);
   if (g.data.ranger || g.data.impatient) g.tip = Math.round(g.tip * 1.3);
   if (g.data.kid){ g.tip = Math.round(g.tip * .4); if (g.stars >= 4) G.critics = (G.critics || 0) + .5; }   // kids tell everyone: good for your reputation
@@ -6215,7 +6546,7 @@ function showMorning(){
   // a letter from someone who stayed here before, now and then, with a small thing tucked inside
   N.letter = null;
   { const pool = Object.entries(G.journal || {}).filter(([k, j]) => j.last < G.night && j.best >= 3.5);
-    if (G.night >= 3 && pool.length && R() < .38){
+    if (G.night >= 3 && pool.length && R() < .7 && (G.mail || []).length < 3){
       const [key, j] = pool[(R() * pool.length) | 0], base = key.replace(/-sol$/, ''), dish = RECIPES[j.likes] ? RECIPES[j.likes].name.toLowerCase() : 'soup';
       const STORY_LETTERS = { hollis:'Ice is thick on the lake this year. I keep a perch in the snow for you, in case you come down. — H.', wren:"Two lights on the ridge every night now. I don't need them, but I look anyway. — Wren",
         opal:'Another pair of mittens is on its way. Do not argue. — Opal', teodor:'I played the cabin song at a wedding. The bride cried. So did the goat. — T.', barty:'Your bell rang true all the way down the pass. I could hear it in my sleep. — B. Cobb',
@@ -6224,9 +6555,9 @@ function showMorning(){
         'I told everyone where I work about your cabin. Expect company. I put a little something in the envelope.', 'I found this postcard of the mountain and thought of your fire. Pin it somewhere warm.',
         'I dreamed about your cat last night. That is all. That is the whole letter.']) + ' — ' + j.name;
       const gifts = [['coins', 'A few coins were tucked inside (+4).', () => { G.coins += 4; G.earned += 4; }], ['stock', 'A parcel came with it: enough for two more baskets in the pantry.', () => { G.stock = (G.stock ?? 0) + 2; }], ['card', 'Just the postcard. You pin it up.', () => {}]];
-      const gift = gifts[(R() * gifts.length) | 0]; gift[2]();
-      G.postcards = G.postcards || []; G.postcards.push({ from:j.name, night:G.night, tint:(R() * 6) | 0 });
-      N.letter = { from:j.name, text, gift:gift[1] }; applyLived();
+      const gi = (R() * gifts.length) | 0;
+      (G.mail = G.mail || []).push({ from:j.name, text, gift:['coins', 'stock', 'card'][gi] });   // it waits in the mailbox until you go out for it
+      N.letter = { from:j.name };
     } }
   guests.forEach(g => {
     g.favour = null;
@@ -6273,13 +6604,13 @@ function renderLedger(earned){
     const nd = g.needs || {}, metW = { cold:'warmed up', company:'kept company', cat:'met the cat', music:'got music', sweet:'cookies', cocoa:'cocoa' };
     const notes = (g.allergic ? ['served ' + g.avoid.word + '!'] : []).concat(Object.keys(nd).filter(k => k !== 'food' && nd[k].failed).map(k => 'no ' + NEEDS[k].what.replace(/^(a |some |to )/, ''))).concat(Object.keys(nd).filter(k => k !== 'food' && nd[k].done).map(k => metW[k]));
     if (g.cocoa && !nd.cocoa) notes.push('cocoa'); if (g.cookie && !nd.sweet) notes.push('cookies');
-    if (prefMet(g) && U(PREF[g.data.pref].nook)) notes.push('loved their nook'); if (g.chef) notes.push("chef's touch"); else if (g.wellMade) notes.push('well stirred'); if (g.cocoaPerfect) notes.push('perfect cocoa'); if (g.lukewarm) notes.push('lukewarm soup');
+    if (prefMet(g) && U(PREF[g.data.pref].nook)) notes.push('loved their nook'); if (g.chef) notes.push('a perfect bowl'); else if (g.wellMade) notes.push('a good bowl'); else if (g.dish) notes.push('a plain bowl'); if (g.cocoaPerfect) notes.push('perfect cocoa'); if (g.lukewarm) notes.push('lukewarm soup');
     const fav = g.favour && !U(g.favour) && !g.favourTaken ? UPGRADES.find(u => u.id === g.favour) : null;
     const favHtml = fav ? `<button class="favour" type="button" data-favour="${guests.indexOf(g)}">Or: ${g.data.ranger ? 'shovel your path' : 'help with the ' + fav.name.toLowerCase()} instead of paying</button>` : (g.favourTaken ? '<small>· paid with a favour</small>' : '');
     return `<li><span class="who">${g.data.name}<small>${what}${notes.length ? ' · ' + notes.slice(0, 2).join(' · ') : ''}</small>${favHtml}</span><span class="stars">${starStr(g.stars)}</span><b>+${g.tip}</b></li>`;
   }).join('');
   const story = guests.find(g => g.data.isStory && (g.state === 'fed' || g.state === 'asleep'));
-  const letterHtml = N.letter ? `<div class="note gletter"><small>A letter from ${N.letter.from}</small>${N.letter.text}<small>${N.letter.gift} 📌 Pinned to the corkboard by the door.</small></div>` : '';
+  const letterHtml = N.letter ? `<div class="note gletter"><small>📬 The mailbox flag is up</small>A letter from ${N.letter.from} is waiting by the road.<small>Read it tonight; whatever's tucked inside is yours, and the postcard goes on the corkboard.</small></div>` : '';
   const storyHtml = story ? `<div class="note">${story.data.note || 'Thank you for the soup.'}</div><div class="gift"><div class="tile">${ICONS[story.data.gift.id]}</div><div><b>${story.data.gift.name}</b>${story.data.gift.effect}</div></div>` : '';
   // the night's small news, one short line each
   const news = [];
@@ -6652,6 +6983,32 @@ const SFX = {
     if (outside){ for (let i = 0; i < 18; i++) grain(i * .006, 1500 + Math.random() * 3200, .2, 0); noiseHit({ dur:.1, type:'lowpass', freq:380, vol:.12, buf:'brown', verb:.02 }); }
     else { woodTap(0, 130, .8, 0); woodTap(.025, 190, .45, 0); }
   },
+  // a big gust: a swell of air through the eaves with a thin whistle on top; muffled indoors
+  gust(strength = 1, inside = true){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime, D = 2.4 + Math.random() * 1.6;
+    const n = ctx.createBufferSource(); n.buffer = A.brown; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(380, t0); bp.frequency.linearRampToValueAtTime(820 + Math.random() * 300, t0 + D * .45); bp.frequency.linearRampToValueAtTime(320, t0 + D);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = inside ? 700 : 2600;
+    const g = ctx.createGain(), peak = (inside ? .085 : .13) * strength; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + D * .45); g.gain.linearRampToValueAtTime(0, t0 + D);
+    n.connect(bp).connect(lp).connect(g).connect(A.amb); n.start(t0); n.stop(t0 + D + .1);
+    const w = ctx.createOscillator(), wg = ctx.createGain(), vib = ctx.createOscillator(), vg = ctx.createGain(); w.type = 'sine'; w.frequency.value = 900 + Math.random() * 400;
+    vib.frequency.value = 3 + Math.random() * 2; vg.gain.value = 40; vib.connect(vg).connect(w.frequency);
+    const wp = (inside ? .006 : .012) * strength; wg.gain.setValueAtTime(0, t0); wg.gain.linearRampToValueAtTime(wp, t0 + D * .5); wg.gain.linearRampToValueAtTime(0, t0 + D);
+    w.connect(wg).connect(A.amb); [w, vib].forEach(o => { o.start(t0); o.stop(t0 + D + .1); }); },
+  // the roof beams settling in the cold: a slow, low wooden groan that stutters
+  beam(){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime, D = .8 + Math.random() * .7, f0 = 70 + Math.random() * 50;
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t0); o.frequency.linearRampToValueAtTime(f0 * (1.15 + Math.random() * .2), t0 + D);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 320 + Math.random() * 120; bp.Q.value = 5;
+    const am = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(); am.gain.value = .55; lfo.frequency.value = 11 + Math.random() * 9; lg.gain.value = .45; lfo.connect(lg).connect(am.gain);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.05, t0 + .12); g.gain.setValueAtTime(.05, t0 + D * .7); g.gain.linearRampToValueAtTime(0, t0 + D);
+    o.connect(bp).connect(am).connect(g).connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .3; g.connect(vs).connect(A.verb);
+    [o, lfo].forEach(x => { x.start(t0); x.stop(t0 + D + .05); }); },
+  // an owl in the pines: "hoo ... hoo-hoo", soft and far off; through the walls, just a murmur
+  owl(near = false){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime + .05, base = 330 + Math.random() * 40;
+    const hoo = (at, len, f, v) => { const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter(); o.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = near ? 1400 : 600;
+      o.frequency.setValueAtTime(f * 1.04, at); o.frequency.exponentialRampToValueAtTime(f * .94, at + len);
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + len * .25); g.gain.linearRampToValueAtTime(0, at + len);
+      o.connect(lp).connect(g).connect(A.amb); const vs = ctx.createGain(); vs.gain.value = .5; g.connect(vs).connect(A.verb); o.start(at); o.stop(at + len + .05); };
+    const v = near ? .035 : .012; hoo(t0, .42, base, v); hoo(t0 + .75, .22, base * 1.02, v * .9); hoo(t0 + 1.0, .5, base * .98, v); },
   creakSmall(){ tone({ freq:240 + Math.random() * 70, to:300, dur:.22, type:'triangle', vol:.02, verb:.1, a:.03 }); },
   crackle(vol){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = A.white;
     const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 900 + Math.random() * 2600; fl.Q.value = 1.8;
@@ -6817,6 +7174,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !e.repeat){
     if (FISH.on){ fishPress(); return; }
     if (MG.dough){ doughClick(); return; }
+    if (MG.season){ seasonPinch(); return; }
     if (MG.drop){ dropMarshmallows(); return; }
     if (!CAT.carried && lookTarget() === 'cat' && !guests.some(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cat'))){ MG.catHold = { t:0 }; return; }
     interactNow(true);
@@ -6826,7 +7184,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB') openShop();
   if (e.code === 'KeyQ') cycleItem(1);
   if (e.code === 'KeyG') dropHeld();
-  if (/^Digit[1-9]$/.test(e.code) && N && !CAT.carried){ const k = invItems()[+e.code.slice(5) - 1]; if (k && k !== N.sel){ N.sel = k; N.handsFree = false; refreshHands(); SFX.tick(); } }
+  if (/^Digit[1-9]$/.test(e.code) && N && !CAT.carried){ const k = invItems()[+e.code.slice(5) - 1]; if (k) selectSlot(k === N.sel && !N.handsFree ? null : k); }   // the same number again: empty your hands
+  if ((e.code === 'KeyX' || e.code === 'Digit0') && N) toggleHands();
   if (e.code === 'F9' || e.code === 'Backquote'){ openAdmin(); e.preventDefault(); }
   if (e.code === 'Space'){ e.preventDefault(); if (player.y <= .001 && player.crouch < .4){ player.vy = 3.3; SFX.jump(); } }
   if (e.code === 'KeyT' && wishTut){ finishWishTut(false); toast('Tips hidden.'); }
@@ -6864,6 +7223,7 @@ canvas.addEventListener('mouseup', e => {
   if (shovelPress){ shovelPress = false; return; }   // the press already dug; letting go just stops
   const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
   if (MG.dough){ doughClick(); return; }
+  if (MG.season){ seasonPinch(); return; }
   if (MG.pour){ if (!MG.pour.byKey) MG.pour.stop = true; return; }
   if (MG.drop){ dropMarshmallows(); return; }
   if (MG.axe && !MG.axe.byKey){ axeChop(); return; }
@@ -6961,7 +7321,7 @@ function updatePlayer(dt){
     collide(player.pos);
     player.bob += dt * speed * 3.2;
     player.stepT -= dt * speed;
-    if (player.stepT <= 0 && player.y <= 0){ player.stepT = 1.25; SFX.step(isOutside(), player.crouch > .5); if (isOutside() && player.pos.z > 5.1) footprint(); }
+    if (player.stepT <= 0 && player.y <= 0){ player.stepT = 1.25; SFX.step(isOutside(), player.crouch > .5); if (isOutside() && player.pos.z > 5.1) footprint(); if (isOutside()){ pressSide = -pressSide; pressSnow(player.pos.x + Math.cos(player.yaw) * .1 * pressSide, player.pos.z - Math.sin(player.yaw) * .1 * pressSide, player.yaw); } }
   } else player.bob *= Math.pow(.02, dt);
 }
 function updateCamera(t){
@@ -7065,6 +7425,15 @@ function takeGlint(i){
 const coldGuest = () => guests.find(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cold'));   // the guest (truthy) or undefined
 // with a crate in your arms you can still nudge the door open (or let in whoever's knocking) with an elbow
 const crateDoor = id => N && N.crate && !N.drift && (id === 'door' || (id && id.startsWith('guest') && (guests[+id.slice(5)] || {}).state === 'knocking'));
+function readMail(){
+  const L = (G.mail || []).shift(); if (!L) return;
+  SFX.pickup(); saveGame();
+  say({ name:'A letter from ' + L.from, role:'' }, [L.text], () => {
+    const msg = L.gift === 'coins' ? (coinFly(4), 'A few coins were tucked inside (+4).') : L.gift === 'stock' ? (G.stock = (G.stock ?? 0) + 2, 'A parcel came with it: two more baskets for the pantry.') : 'Just the postcard.';
+    G.postcards = G.postcards || []; G.postcards.push({ from:L.from, night:G.night, tint:(R() * 6) | 0 }); applyLived(); saveGame();
+    updateMailbox(); toast(msg + ' You pin the postcard to the corkboard by the door.' + (G.mail.length ? ' There is more mail in the box.' : ''));
+  });
+}
 function promptFor(id){
   if (id === 'opensign') return N.open ? ['Open for the night', 'no turning anyone away now', true] : ['Flip the sign to Open', 'the night begins and guests start coming'];
   if (crateDoor(id)) return id === 'door' ? (anyKnocking() ? ['Open the door', "Someone's out there"] : [N.doorOpen ? 'Close the door' : 'Open the door', 'with your elbow']) : ['Let ' + guests[+id.slice(5)].data.name + ' in', ''];
@@ -7084,12 +7453,15 @@ function promptFor(id){
     const next = basketDish([...b, k]);
     return ['Add ' + I.word, who.length ? '⚠ ' + who.join(' & ') + " can't eat this" : next ? 'makes ' + RECIPES[next].name.toLowerCase() + (b.length + 1 < 3 && RECIPE_PARTS[next].extra && ![...b, k].includes(RECIPE_PARTS[next].extra) ? ' · ' + RECIPE_PARTS[next].extra + ' optional' : '') : b.length ? 'with ' + ingsWord(b) : G.stock + ' baskets left'];
   }
+  if (id === 'season'){ if (MG.season) return null; const n = N.seasonN || 0;
+    return N.pot !== 'cooking' ? ['Salt and herbs', 'season a pot while it simmers', true] : n >= 2 ? ['Seasoned', 'salt and herbs are in', true] : ['Add a pinch of ' + (n ? 'herbs' : 'salt'), 'right as the flavour peaks']; }
   if (id && id.startsWith('pile')){ const P = PILES[+id.slice(4)]; if (!P || P.lvl <= 0) return null;
     const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Hold', 'something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
-  if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || c.lvl < .05) return null;
+  if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || !snowUnderAim()) return null;   // bare boards under the crosshair: nothing to dig
     const deep = c.lvl > .66 ? 'Deep snow' : c.lvl > .33 ? 'Snow' : 'A dusting of snow';
-    return G.hasShovel ? ['Hold', '', false, 1 - snowedIn()] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
+    return G.hasShovel ? ['Hold', '', false, snowClearFrac()] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
+  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; return F && F.level > .12 ? ['Hold to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'rub where you look'] : null; }
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
     return N.wood > 0 ? ['Nail a board over the draft', 'uses 1 firewood'] : ['A cold draft', 'Bring firewood to board it up', true];
@@ -7153,6 +7525,7 @@ function promptFor(id){
       if (N.kettle === 'empty') return N.cup ? ['You already have a mug', 'Press F to drink it', true] : ['Put the kettle on', 'for hot cocoa'];
       if (N.kettle === 'heating') return N.fire < 20 ? ['The kettle needs a hotter fire', 'Feed the fire', true] : ['Heating up', Math.floor(N.kheat * 100) + '%', true];
       return N.cup ? ['You already have a mug', 'Press F to drink it', true] : ['Pour a mug of hot cocoa', 'with marshmallows'];
+    case 'mailbox': return G.mail && G.mail.length ? ['Check the mail', 'a letter from ' + G.mail[0].from + (G.mail.length > 1 ? ' and ' + (G.mail.length - 1) + ' more' : '')] : ['The mailbox', 'empty tonight', true];
     case 'tree': return [treeOn ? 'Unplug the tree lights' : 'Plug in the tree lights', ''];
     case 'chest': return N.blanket ? ['Put the quilt back', ''] : handsFull() ? ['Supply chest', 'Your hands are full', true] : ['Take a quilt and scarf', coldGuest() ? 'for ' + coldGuest().data.name + ', who is freezing' : 'for a guest who comes in cold'];
     case 'coat': return N.coat ? ['Hang up the coat', ''] : ['Put on the wool coat', 'halves the cold outside'];
@@ -7194,7 +7567,9 @@ function interactNow(byKey){
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
   if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
+  if (id === 'season'){ startSeason(); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
+  if (id.startsWith('win')){ wipeFrost(); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
@@ -7248,9 +7623,9 @@ function interactNow(byKey){
       break; }
     case 'pot':
       if (N.pot === 'ready' && (N.readyT || 0) >= 110 && N.veg){ N.pot = 'empty'; N.bowls = 0; N.potCount = 0; N.readyT = 0; SFX.plop(); }
-      if (N.pot === 'ready'){ takeBowl({ dish:N.potDish, ings:(N.potIngs || []).slice(), q:N.potQ || 0, cold:(N.readyT || 0) >= 110 }); N.bowls--; SFX.ladle(); if (N.bowls <= 0){ N.pot = 'empty'; N.potCount = 0; N.cook = 0; } break; }
+      if (N.pot === 'ready'){ takeBowl({ dish:N.potDish, ings:(N.potIngs || []).slice(), q:N.potQ || 0, sp:N.seasonPts || 0, cold:(N.readyT || 0) >= 110 }); N.bowls--; SFX.ladle(); if (N.bowls <= 0){ N.pot = 'empty'; N.potCount = 0; N.cook = 0; } break; }
       if (N.pot === 'cooking'){ stirGrab(!!keys.KeyE); break; }
-      if (N.veg){ N.goodStirs = 0; N.potQ = 0; N.stirPts = 0; N.stirCombo = 0; N.stirT0 = N.time; N.boilAt = R() < .3 ? .3 + R() * .3 : 0; N.boilDone = false; N.boilT = 0; N.potDish = N.veg; N.potIngs = N.basket.slice(); N.veg = null; N.basket = []; N.potCount = 3; SFX.plop(); setTimeout(SFX.plop, 120); setTimeout(SFX.plop, 260); N.pot = 'cooking'; N.cook = 0; toast('The ' + RECIPES[N.potDish].name.toLowerCase() + ' is on. Keep the fire going.'); }
+      if (N.veg){ N.seasonN = 0; N.seasonPts = 0; N.goodStirs = 0; N.potQ = 0; N.stirPts = 0; N.stirCombo = 0; N.stirT0 = N.time; N.boilAt = R() < .3 ? .3 + R() * .3 : 0; N.boilDone = false; N.boilT = 0; N.potDish = N.veg; N.potIngs = N.basket.slice(); N.veg = null; N.basket = []; N.potCount = 3; SFX.plop(); setTimeout(SFX.plop, 120); setTimeout(SFX.plop, 260); N.pot = 'cooking'; N.cook = 0; toast('The ' + RECIPES[N.potDish].name.toLowerCase() + ' is on. Keep the fire going.'); }
       break;
     case 'door':
       if (N.drift > 0){
@@ -7269,6 +7644,7 @@ function interactNow(byKey){
     case 'note': N.readNote = true; SFX.pickup(); say(ADA, ADA_NOTES[G.night === FINAL_NIGHT ? ADA_NOTES.length - 1 : G.night < FINAL_NIGHT ? G.night - 1 : [4, 5, 7, 8, 9, 11, 13, 14, 17][G.night % 9]]); break;
     case 'bed': sleep(); break;
     case 'chest': if (N.blanket){ N.blanket = false; SFX.thud(); toast('You fold the quilt back into the chest.'); break; } N.blanket = true; SFX.pickup(); toast(coldGuest() ? 'A quilt and a wool scarf. Bring them to ' + coldGuest().data.name + '.' : 'A quilt and a wool scarf, for anyone who comes in frozen.'); break;
+    case 'mailbox': readMail(); break;
     case 'coat': N.coat = !N.coat; SFX.pickup(); toast(N.coat ? 'You shrug on the heavy wool coat. The cold bites half as hard outside.' : 'You hang the coat back on its hook.'); break;
     case 'rodrack': if (!G.hasRod){ G.hasRod = true; N.sel = 'rod'; saveGame(); SFX.pickup(); updateRackRod(); refreshHands(); toast("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water."); } break;
     case 'axe': G.hasAxe = true; saveGame(); SFX.pickup(); toast('You take the axe. Scroll, press Q or a number key to switch what you hold.'); break;
@@ -8009,14 +8385,17 @@ function startNight(){
   N.event = G.plan.event; N.challenge = G.plan.challenge;
   if (N.event === 'solstice') treeOn = true;
   if (N.event === 'drift') N.driftAt = 70 + R() * 90;
+  N.signLate = U('innsign') && R() < .45;   // the lantern sign draws a late traveler about every other night
   resetSnow();   // after the weather is known: only a blizzard brings the snow back
   G.morningPick = null;   // (the old morning picks are gone; clears it from older saves)
+  updateMailbox();
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
   resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); hangOpenSign();
   N.open = tutActive();   // the first night's lesson opens up for you; every other night starts closed
   if (!N.open) setTimeout(() => mode === 'play' && N && !N.open && toast('The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.'), 2600);
   applyGifts();
   player.pos.set(.6, 0, 1.3); player.yaw = 0; player.pitch = -.05;
+  resetFrost();   // clear glass at dusk
   if (N.doorOpen === false){ door.rotation.y = 0; doorCollider.on = true; }
   placeCat();
   saveGame();
@@ -8042,8 +8421,20 @@ function endNight(){
   setTimeout(() => showMorning(), 1300);
 }
 /* ---------- Simulation ---------- */
+// now and then: a gust, a beam settling, an owl (more of each when it's windy or cold; the owl keeps quiet in a blizzard)
+function ambientEvents(dt, s){
+  if (!A.ctx || mode !== 'play') return;
+  const out = isOutside(), heard = out || N.doorOpen;
+  A.gustT = (A.gustT ?? 20) - dt * (.6 + s * 1.4 + (N.event === 'wind' ? 1 : 0));
+  if (A.gustT <= 0){ A.gustT = 25 + Math.random() * 35; SFX.gust(.7 + s * .6, !heard); }
+  A.beamT = (A.beamT ?? 30) - dt * (out ? 0 : 1 + (N.cabin < 40 ? .8 : 0) + s * .5);
+  if (A.beamT <= 0){ A.beamT = 35 + Math.random() * 50; SFX.beam(); }
+  A.owlT = (A.owlT ?? 40) - dt * (s > .7 ? 0 : 1);
+  if (A.owlT <= 0){ A.owlT = 50 + Math.random() * 60; SFX.owl(heard); }
+}
 function simulate(dt){
   const s = storm();
+  ambientEvents(dt, s);
   const easy = tutActive();   // the tutorial night: a slow clock, a fire that never quite dies, soup that stays hot
   if (N.open) N.time += dt * (easy ? .4 : 1);   // closed: it stays 8 PM while you get ready
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
@@ -8056,6 +8447,7 @@ function simulate(dt){
   if (N.event === 'drift' && N.driftAt && N.time >= N.driftAt){ N.driftAt = 0; N.drift = 4; if (N.doorOpen) toggleDoor(); drift.visible = true; toast('Snow has drifted against the door. You will have to dig it out.'); SFX.thud(); }
   // a late traveler, if there's a free seat
   if (N.event === 'late' && !N.lateDone && N.time > 170){ N.lateDone = true; addLateGuest(); }
+  if (N.signLate && !N.lateDone && N.time > 215 && guests.length < 1 + (U('cot') ? 1 : 0) + (U('bench') ? 1 : 0)){ N.lateDone = true; addLateGuest(); setTimeout(() => mode === 'play' && toast('Someone on the road saw your lantern sign and is heading up to the gate.'), 1500); }
   if (N.fire > 0) N.chores.fire = N.chores.fire || N.time > 60;
   // cabin warmth
   let target = 12 + N.fire * .8 + (G.gifts.lantern ? 6 : 0) + (U('stove') ? 10 : 0) - N.drafts.length * 7 - (N.doorOpen ? 28 : 0) - s * 10 - (N.event === 'coldsnap' ? 9 : N.event === 'clear' ? 5 : N.event === 'wind' ? 3 : 0);
@@ -8279,7 +8671,7 @@ function finishWishTut(ok){
 const LESSONS = [
   { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
   { key:'snow', when:() => G.night === 1 && snowedIn() > .25, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · hold ' + KEY('Left click') + ' to dig',
-    at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowedIn() < .3, max:70 },
+    at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowClearFrac() > .7, max:70 },
 ];
 let lesson = null;
 function updateLessons(t, dt){
@@ -8377,7 +8769,7 @@ ICONS.dough = '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="8" 
 ICONS.axe = '<svg viewBox="0 0 24 24"><path d="M6 21 15 7" stroke="#33241F" stroke-width="4" stroke-linecap="round"/><path d="M6 21 15 7" stroke="#B7794A" stroke-width="2" stroke-linecap="round"/><path d="M12.5 4.5c2.5-1.5 6-1 8 1.5l-3.5 5c-1.5-1.8-3.5-2.6-6.2-2.2Z" fill="#C9D1D8" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const INV = {
   axe:() => ['axe', '', 'Axe'], rod:() => ['rod', '', 'Fishing rod'], shovel:() => ['shovel', '', 'Shovel'], wood:() => ['wood', N.wood + 'x', 'Firewood'], log:() => ['log', '1x', 'Log to split'],
-  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', (1 + (N.spareBowls || []).length) + 'x', (N.bowlDish ? RECIPES[N.bowlDish].short : 'Soup') + ' · F'],
+  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', (1 + (N.spareBowls || []).length) + 'x', TIER_WORD[dishTier(N.bowlQ, N.bowlSp)] + ' ' + (N.bowlDish ? RECIPES[N.bowlDish].short.toLowerCase() : 'soup') + ' · F'],
   cup:() => ['cocoa', '1x', 'Cocoa · F'], lantern:() => ['lantern', '1x', 'Lantern'], blanket:() => ['blanket', '1x', 'Quilt & scarf'], dough:() => ['dough', '1x', 'Cookie dough'], cookies:() => ['cookie', N.cookies + 'x', 'Cookies · F'],
 };
 function refreshHands(){
@@ -8385,13 +8777,16 @@ function refreshHands(){
   syncSel();
   if (CAT.carried){ $('#hands').innerHTML = '<div class="item card sel"><div class="tile">' + ICONS.cat + '</div><span class="n">1x</span><small>' + G.catName + ' · E or G to set down</small></div>'; return; }
   const a = invItems();
-  $('#hands').innerHTML = a.map((k, i) => { const [icon, n, label] = INV[k]();
-    return `<div class="item card${k === N.sel ? ' sel' : ''}"><span class="key">${i + 1}</span><div class="tile">${ICONS[icon]}</div><span class="n">${n}</span><small>${label}</small></div>`; }).join('')
+  // the empty-hands slot: small and quiet, only labelled while it's the one you've picked
+  const bare = a.length ? `<div class="item card bare${N.handsFree ? ' sel' : ''}"><span class="key">X</span><div class="tile">${ICONS.hand}</div><small>${N.handsFree ? 'Empty hands' : ''}</small></div>` : '';
+  $('#hands').innerHTML = bare + a.map((k, i) => { const [icon, n, label] = INV[k]();
+    return `<div class="item card${k === N.sel && !N.handsFree ? ' sel' : ''}"><span class="key">${i + 1}</span><div class="tile">${ICONS[icon]}</div><span class="n">${n}</span><small>${label}</small></div>`; }).join('')
     + (() => { const first = G.night === 1;   // the key reminders are for the first night; after that only the pack count stays
-      const h = [carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() : '', first && a.length > 1 ? 'Scroll · Q · 1-' + a.length : '', first && canDrop() ? 'G drop' : ''].filter(Boolean).join(' · ');
+      const h = [carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() : '', first && a.length ? 'Scroll · Q · 1-' + a.length + ' · X hands' : '', first && canDrop() ? 'G drop' : ''].filter(Boolean).join(' · ');
       return h ? '<div class="inv-hint">' + h + '</div>' : ''; })();
 }
 ICONS.shovel = ICONS_SHOVEL;
+ICONS.hand = '<svg viewBox="0 0 24 24"><path d="M7 20v-6.5L5.2 10.4a1.5 1.5 0 0 1 2.5-1.6L9 10.6V5.5a1.5 1.5 0 0 1 3 0V4.8a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-2 4.5V20Z" fill="#E9C39A" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 5.5V11M15 5.8V11" stroke="#B98A5E" stroke-width="1.2" stroke-linecap="round"/><path d="M7.4 17.5h8.8" stroke="#C0392B" stroke-width="2.4"/></svg>';
 let lastHud = 0, lastChores = '';
 function updateHud(t){
   if (t - lastHud < .12) return; lastHud = t;
@@ -8953,7 +9348,7 @@ function checklist(){
   if (N.fire < 20) urgent.push(['The fire is nearly out (' + woodHint + ')', 'urgent']);
   else if (N.fire < 40) urgent.push(['Feed the fire soon', '']);
   if (N.pot === 'cooking' && N.fire < 25) urgent.push(['The pot has gone off the boil', 'urgent']);
-  { const sv = snowedIn(); if (sv > .55) urgent.push(['Shovel the path (' + Math.round((1 - sv) * 100) + '% clear)', sv > .75 ? 'urgent' : '']); }
+  { const sv = snowedIn(); if (sv > .55) urgent.push(['Shovel the path (' + Math.round(snowClearFrac() * 100) + '% clear)', sv > .75 ? 'urgent' : '']); }
   L.push(...urgent.slice(0, 2));
   // one line per guest: their name and what they're hoping for, as icons (look at them for the details)
   const here = guests.filter(g => g.state === 'sitting' || g.state === 'fed' || g.state === 'arriving' || g.state === 'asleep');
@@ -9076,7 +9471,8 @@ function frame(){
   const coldness = N && mode !== 'title' ? clamp((45 - N.body) / 45, 0, 1) : 0;
   filmPass.uniforms.uCold.value = lerp(filmPass.uniforms.uCold.value, coldness * .8 + (isOutside() || mode === 'title' ? .22 : 0), 1 - Math.pow(.1, dt));
   filmPass.uniforms.uWarm.value = lerp(filmPass.uniforms.uWarm.value, isOutside() || mode === 'title' ? .25 : .45 + fire * .35, 1 - Math.pow(.1, dt));
-  MAT.frostPane.opacity = .3 + (N ? (1 - N.cabin / 100) * .65 : .5);
+  updateFrost(dt);
+  if (mouseHeld && mode === 'play' && (hoverId || '').startsWith('win') && !MG.scoop) wipeFrost();
   // dust motes drift lazily, faster near the fire's updraft
   for (let i = 0; i < MOTES; i++){
     const j = i * 3, sd = moteSeed[i];
@@ -9216,18 +9612,26 @@ function frame(){
   // interaction prompt
   if (mode === 'play'){
     const id = lookTarget(); hoverId = id;
-    const p = promptFor(id), el = $('#prompt');
+    let p = promptFor(id); const el = $('#prompt');
+    // mid-dig, or a moment after, the bar stays up even when the boards under the crosshair are already bare
+    if (!p && G.hasShovel && isOutside() && (MG.scoop || (snowBarFx && performance.now() - snowBarFx.t < 1600))) p = ['Hold', '', false, snowClearFrac()];
     // something you can use: just a little mouse with the left button lit; things you can't use yet still say why
     if (p && p[0]){ el.hidden = false; el.classList.toggle('dim', !!p[2]); el.classList.toggle('mouse', !p[2]);
       const html = p[2] ? '<span>' + p[0] + '</span>' + (p[1] ? `<span class="sub2">· ${p[1]}</span>` : '')
         : MOUSE_ICON + '<div class="act"><b>' + p[0] + '</b>' + (p[1] ? '<small>' + p[1] + '</small>' : '')
-          + (p[3] != null ? '<div class="sprog"><span class="track"><i></i></span><em></em></div>' : '') + '</div>';   // shovelling: how clear the porch and path are
+          + (p[3] != null ? '<div class="sprog"><span class="track"><i></i></span><em></em><b class="gain"></b></div>' : '') + '</div>';   // shovelling: how clear the porch and path are
       if (el.dataset.k !== html){ el.dataset.k = html; el.innerHTML = html; }   // only rewrite when it changes, so the little animations keep running
-      if (p[3] != null){ const v = Math.round(clamp(p[3], 0, 1) * 100), bar = el.querySelector('.sprog i');   // the bar slides as you dig, without a rewrite
-        bar.style.width = v + '%'; bar.parentNode.parentNode.classList.toggle('full', v >= 95); el.querySelector('.sprog em').textContent = v + '% clear'; } }
+      if (p[3] != null){ const v = Math.round(clamp(p[3], 0, 1) * 100), bar = el.querySelector('.sprog i'), sp = el.querySelector('.sprog');   // the bar slides as you dig, without a rewrite
+        const fx = snowBarFx, age = fx ? performance.now() - fx.t : 1e9;
+        bar.style.width = v + '%'; sp.classList.toggle('full', v >= 95);
+        sp.querySelector('em').textContent = fx && fx.word && age < 1400 ? fx.word : v + '% clear';
+        if (fx && sp.dataset.fx !== String(fx.t)){ sp.dataset.fx = fx.t;   // a little kick on every bite that clears ground
+          const g = sp.querySelector('.gain'), pct = Math.round(fx.gain * 100); g.textContent = pct >= 1 ? '+' + pct + '%' : '';
+          sp.classList.remove('bump'); void sp.offsetWidth; sp.classList.add('bump'); } } }
     else el.hidden = true;
     $('#cross').classList.toggle('hot', !!p && !p[2]);
-    if ((id || '') !== el.dataset.hid){ el.dataset.hid = id || ''; if (p && p[0]){ el.classList.remove('pin'); void el.offsetWidth; el.classList.add('pin'); } }   // the prompt drifts up into place
+    const hid = p && p[3] != null ? 'snow' : id || '';   // moving along the snow doesn't replay the drift-in
+    if (hid !== el.dataset.hid){ el.dataset.hid = hid; if (p && p[0]){ el.classList.remove('pin'); void el.offsetWidth; el.classList.add('pin'); } }   // the prompt drifts up into place
     updateHud(t);
     updateTeaching(t, dt);
     $('#lockHint').hidden = locked || dragLook;
@@ -9265,7 +9669,7 @@ $('#btnReviews').addEventListener('click', () => {
 });
 // the guide: everything the tutorial taught, one card per job, to look back at any time
 const GUIDE = () => [
-  ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold · ' + KEY('G') + ' drop a crate or log'],
+  ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold · ' + KEY('X') + ' empty your hands · ' + KEY('G') + ' drop a crate or log'],
   ['The fire', 'Look at the fire and press ' + KEY('E') + ' to add firewood. The fire warms the cabin, and the cabin warms you and your guests.'],
   ['Firewood', 'Take a log from the porch woodpile and set it on the chopping block. Hold ' + KEY('E') + ' with the axe and let go on the gold.'],
   ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. The board by the pantry lists every recipe you know.'],
@@ -9545,5 +9949,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
