@@ -1240,7 +1240,90 @@ box('walls', 1.4, .9, .06, 0, .6, -2.98, '#140C08', { jitter:0 });
 collider(-1.4, 1.4, -3.0, -2.15);
 const SHELL = [flush('walls', { block:true }), flush('floor', { cast:false }), flush('roof'), flush('snow'), flush('stone', { block:true })];
 
-// Windows: chunky frames, clear glass, little frost triangles in the corners
+/* ---------- Window frost. Each pane has a field of frost cells (0 clear .. 1 thick) drawn over a crystal pattern of
+   its own. On very cold nights it creeps in from the edges toward the middle; hold the left button and rub the glass to
+   clear it where you look, and the cleared patch slowly frosts over again. ---------- */
+const FROST = [], FROST_N = 40, FROST_PX = 128;
+function frostPattern(seed){
+  const cv = document.createElement('canvas'); cv.width = cv.height = FROST_PX; const x = cv.getContext('2d');
+  let sd = seed; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(0, 0, FROST_PX, FROST_PX);   // the milky haze between the crystals
+  x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineCap = 'round';
+  const fern = (px, py, a, len, w, depth) => {   // a frost fern: a stem with side branches that branch again
+    if (depth > 3 || len < 2) return;
+    const ex = px + Math.cos(a) * len, ey = py + Math.sin(a) * len;
+    x.lineWidth = w; x.beginPath(); x.moveTo(px, py); x.lineTo(ex, ey); x.stroke();
+    const n = 3 + ((rnd() * 3) | 0);
+    for (let i = 1; i <= n; i++){ const t = i / (n + 1), bx = px + (ex - px) * t, by = py + (ey - py) * t;
+      for (const sgn of [-1, 1]) fern(bx, by, a + sgn * (.7 + rnd() * .35), len * (.38 + rnd() * .15), Math.max(.5, w * .6), depth + 1); }
+  };
+  for (let i = 0; i < 26; i++){ const edge = (rnd() * 4) | 0, t = rnd() * FROST_PX;
+    const [px, py, a] = edge === 0 ? [t, 0, Math.PI / 2] : edge === 1 ? [t, FROST_PX, -Math.PI / 2] : edge === 2 ? [0, t, 0] : [FROST_PX, t, Math.PI];
+    fern(px, py, a + (rnd() - .5) * 1.1, 18 + rnd() * 30, 1.6, 0); }
+  return x.getImageData(0, 0, FROST_PX, FROST_PX).data;
+}
+function makeFrost(w, h, parent){
+  const cv = document.createElement('canvas'); cv.width = cv.height = FROST_PX;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map:tex, color:0xEEF5FF, transparent:true, depthWrite:false, side:THREE.DoubleSide }));
+  parent.add(m); m.castShadow = m.receiveShadow = false;
+  const F = { m, cv, tex, w, h, pat:frostPattern(7 + FROST.length * 131), f:new Float32Array(FROST_N * FROST_N), edge:new Float32Array(FROST_N * FROST_N), regrow:new Float32Array(FROST_N * FROST_N), dirty:true, level:0 };
+  for (let j = 0; j < FROST_N; j++) for (let i = 0; i < FROST_N; i++){   // how far each cell is from the frame, a little ragged
+    const u = (i + .5) / FROST_N, v = (j + .5) / FROST_N, d = Math.min(u, 1 - u, v, 1 - v) * 2;
+    F.edge[j * FROST_N + i] = clamp(d + Math.sin(i * 1.7 + j * .9) * .06 + Math.sin(i * .4 - j * 1.3) * .05, 0, 1); }
+  FROST.push(F); tag(m, 'win' + (FROST.length - 1)); return m;
+}
+function drawFrost(F){
+  const x = F.cv.getContext('2d'), img = x.createImageData(FROST_PX, FROST_PX), d = img.data, k = FROST_PX / FROST_N;
+  let sum = 0;
+  for (let py = 0; py < FROST_PX; py++) for (let px = 0; px < FROST_PX; px++){
+    const fx = clamp(px / k - .5, 0, FROST_N - 1.001), fy = clamp((FROST_PX - 1 - py) / k - .5, 0, FROST_N - 1.001), i0 = fx | 0, j0 = fy | 0, tx = fx - i0, ty = fy - j0;   // blend the four nearest cells: soft edges
+    const c00 = F.f[j0 * FROST_N + i0], c10 = F.f[j0 * FROST_N + i0 + 1], c01 = F.f[(j0 + 1) * FROST_N + i0], c11 = F.f[(j0 + 1) * FROST_N + i0 + 1];
+    const c = (c00 * (1 - tx) + c10 * tx) * (1 - ty) + (c01 * (1 - tx) + c11 * tx) * ty, o = (py * FROST_PX + px) * 4;
+    d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = F.pat[o + 3] * Math.min(1, c * 1.4);
+  }
+  for (let i = 0; i < F.f.length; i++) sum += F.f[i];
+  F.level = sum / F.f.length;
+  x.putImageData(img, 0, 0); F.tex.needsUpdate = true; F.dirty = false;
+}
+// how frosty tonight gets: real frost only on very cold nights; otherwise a light rim
+function frostTarget(){
+  if (!N) return 0;
+  const cold = N.event === 'coldsnap' || N.event === 'clear' || storm() > .75;
+  return clamp((cold ? .55 : .12) + (cold ? (60 - N.cabin) / 70 : 0), 0, cold ? .95 : .15);
+}
+let frostAcc = 0;
+function updateFrost(dt){
+  if (!N || !FROST.length) return;
+  frostAcc += dt; if (frostAcc < .35) return; const step = frostAcc; frostAcc = 0;
+  const tgt = frostTarget();
+  for (const F of FROST){
+    let changed = F.dirty;
+    for (let i = 0; i < F.f.length; i++){
+      if (F.regrow[i] > 0){ F.regrow[i] -= step; continue; }
+      const want = clamp((tgt - F.edge[i] * .9) * 3, 0, 1), cur = F.f[i];
+      const nf = cur + clamp(want - cur, -step / 30, step / 55);   // creeps in slowly, melts a bit quicker
+      if (Math.abs(nf - cur) > .002){ F.f[i] = nf; changed = true; }
+    }
+    if (changed) drawFrost(F);
+  }
+}
+function resetFrost(){ for (const F of FROST){ F.f.fill(0); F.regrow.fill(0); F.dirty = true; } }
+// rub the glass where you look
+function wipeFrost(){
+  ray.setFromCamera({ x:0, y:0 }, camera);
+  const h = ray.intersectObjects(FROST.map(F => F.m), false)[0]; if (!h || h.distance > 2.2 || !h.uv) return false;
+  const F = FROST.find(q => q.m === h.object), ci = h.uv.x * FROST_N, cj = h.uv.y * FROST_N, r = .1 / F.w * FROST_N;
+  let wiped = 0;
+  for (let j = Math.max(0, cj - r - 1 | 0); j < Math.min(FROST_N, cj + r + 1); j++) for (let i = Math.max(0, ci - r - 1 | 0); i < Math.min(FROST_N, ci + r + 1); i++){
+    const dd = Math.hypot((i + .5 - ci) * (F.w / F.h), j + .5 - cj) / r; if (dd > 1) continue;
+    const idx = j * FROST_N + i; wiped += F.f[idx]; F.f[idx] = Math.min(F.f[idx], dd * dd * .3); F.regrow[idx] = 25 + Math.random() * 15; }
+  if (wiped > .05){ F.dirty = true; drawFrost(F); if (Math.random() < .3) noiseHit({ dur:.12, type:'bandpass', freq:2600 + Math.random() * 800, q:1.4, vol:.035, buf:'white' }); }
+  return true;
+}
+const frontFrosted = () => FROST[0] && FROST[0].level > .45;
+
+// Windows: chunky frames, clear glass, a layer of frost on the inside
 const windowGlowMat = new THREE.MeshBasicMaterial({ color:0xffa257, transparent:true, opacity:.5, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.FrontSide });
 function windowAt(x, z, axis, o){
   const g = new THREE.Group(); scene.add(g);
@@ -1254,16 +1337,8 @@ function windowAt(x, z, axis, o){
   else mesh(new THREE.BoxGeometry(.22, .07, w + .24), MAT.snowPlain, x + Math.sign(x) * .2, o.y0 + .02, c, g);
   const pane = new THREE.PlaneGeometry(w, h);
   const glass = mesh(pane, MAT.glass, 0, 0, 0, g, { cast:false, receive:false }); glass.renderOrder = 2;
-  // frost: four triangles tucked into the corners
-  const fs = Math.min(w, h) * .3, tri = new THREE.BufferGeometry();
-  const verts = [];
-  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){
-    const cx = sx * w / 2, cyy = sy * h / 2;
-    verts.push(cx, cyy, 0, cx - sx * fs, cyy, 0, cx, cyy - sy * fs * .8, 0);
-    verts.push(cx - sx * fs * .5, cyy, 0, cx - sx * fs * 1.3, cyy, 0, cx - sx * fs * .8, cyy - sy * fs * .35, 0);
-  }
-  tri.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  const frost = mesh(tri, MAT.frostPane, 0, 0, 0, g, { cast:false, receive:false }); frost.renderOrder = 3;
+  // frost: a layer of its own on the inside of the glass, grown from the edges and wiped where you rub it (FROST)
+  const frost = makeFrost(w, h, g); frost.renderOrder = 3;
   if (axis === 'x'){ glass.position.set(c, cy, z); frost.position.set(c, cy, z - Math.sign(z) * .02); }
   else { glass.rotation.y = Math.PI / 2; frost.rotation.y = Math.PI / 2; glass.position.set(x, cy, c); frost.position.set(x - Math.sign(x) * .02, cy, c); }
   const glow = mesh(pane, windowGlowMat, 0, 0, 0, g, { cast:false, receive:false }); glow.renderOrder = 4;
@@ -4713,7 +4788,7 @@ const PREF = {
   quiet:{ seat:1, nook:'nookquiet', ask:['Somewhere quiet, if there is such a thing tonight.', 'I just want a quiet corner and my own thoughts.'], word:'somewhere quiet' },
   view: { seat:2, nook:'nookview', ask:['Could I sit where I can watch the snow?', 'I love a window on a night like this.'], word:'by the window' },
 };
-const prefMet = g => g.data.pref && PREF[g.data.pref].seat === g.seat;
+const prefMet = g => g.data.pref && PREF[g.data.pref].seat === g.seat && !(g.data.pref === 'view' && frontFrosted());   // can't watch the snow through frost
 function needLines(g){
   const out = [];
   if (g.data.pref && !g.talkedPref){ g.talkedPref = true; out.push(pickLine(PREF[g.data.pref].ask) + (prefMet(g) ? '' : ' Oh well. This seat is fine too.')); }
@@ -7259,6 +7334,7 @@ function promptFor(id){
     const deep = c.lvl > .66 ? 'Deep snow' : c.lvl > .33 ? 'Snow' : 'A dusting of snow';
     return G.hasShovel ? ['Hold', '', false, snowClearFrac()] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
+  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; return F && F.level > .12 ? ['Hold to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'rub where you look'] : null; }
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
     return N.wood > 0 ? ['Nail a board over the draft', 'uses 1 firewood'] : ['A cold draft', 'Bring firewood to board it up', true];
@@ -7365,6 +7441,7 @@ function interactNow(byKey){
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
   if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
+  if (id.startsWith('win')){ wipeFrost(); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
@@ -8190,6 +8267,7 @@ function startNight(){
   if (!N.open) setTimeout(() => mode === 'play' && N && !N.open && toast('The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.'), 2600);
   applyGifts();
   player.pos.set(.6, 0, 1.3); player.yaw = 0; player.pitch = -.05;
+  resetFrost();   // clear glass at dusk
   if (N.doorOpen === false){ door.rotation.y = 0; doorCollider.on = true; }
   placeCat();
   saveGame();
@@ -9253,7 +9331,8 @@ function frame(){
   const coldness = N && mode !== 'title' ? clamp((45 - N.body) / 45, 0, 1) : 0;
   filmPass.uniforms.uCold.value = lerp(filmPass.uniforms.uCold.value, coldness * .8 + (isOutside() || mode === 'title' ? .22 : 0), 1 - Math.pow(.1, dt));
   filmPass.uniforms.uWarm.value = lerp(filmPass.uniforms.uWarm.value, isOutside() || mode === 'title' ? .25 : .45 + fire * .35, 1 - Math.pow(.1, dt));
-  MAT.frostPane.opacity = .3 + (N ? (1 - N.cabin / 100) * .65 : .5);
+  updateFrost(dt);
+  if (mouseHeld && mode === 'play' && (hoverId || '').startsWith('win') && !MG.scoop) wipeFrost();
   // dust motes drift lazily, faster near the fire's updraft
   for (let i = 0; i < MOTES; i++){
     const j = i * 3, sd = moteSeed[i];
