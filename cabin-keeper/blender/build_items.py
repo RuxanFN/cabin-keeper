@@ -866,42 +866,33 @@ for k in range(6):
     fx = sx0 - .03 + k * .012
     put(tube_c('Fringe%d' % k, [(fx, -QD * .44, top + .012), (fx + qr.uniform(-.003, .003), -QD * .5 - .01, top - .005), (fx + qr.uniform(-.004, .004), -QD * .5 - .012, top - .03)], .0016, M['ScarfC'], seg=4), qb)
 
-# ----- the keeper's own arms, for the first-person view. Two keepers (f: slimmer hand, green knit sleeve, a silver ring;
-#       m: broader hand, red wool sleeve), each in two poses: 'grip' (a loose fist round a handle) and 'flat' (palm up,
-#       for holding a tray or a cat). Origin at the middle of the hand; fingers point toward +Y, the forearm runs back
-#       along -Y (in the game: fingers away from you, forearm toward you). Built as right arms; the game mirrors for the left.
-M['Skin'] = mat('Skin', 0xF2CBA6, .7); M['SkinShade'] = mat('SkinShade', 0xE2B48E, .75); M['Nail'] = mat('Nail', 0xF6DCC6, .5)
+# ----- the keeper's own arms, for the first-person view, made the same way as the guests' arms (build_models.py):
+#       a soft blob sleeve, a rolled cuff and a rounded knitted mitten with its thumb, so your hands match everyone
+#       else's. Two keepers (f: green knit sleeve, cream cuff, red mittens; m: red wool sleeve, dark cuff, brown leather
+#       mittens), each in two poses: 'grip' (a mitten balled round a handle) and 'flat' (palm up, holding something from
+#       below). Origin at the middle of the hand; fingers point toward +Y, the forearm runs back along -Y, the back of the
+#       hand faces +Z. Built as right arms; the game mirrors them for the left.
 M['SleeveF'] = mat('SleeveKnitGreen', 0x3F6B55, .95); M['SleeveM'] = mat('SleeveWoolRed', 0x8E3B2F, .9); M['CuffF'] = mat('CuffCream', 0xE8DCC7, .95); M['CuffM'] = mat('CuffDark', 0x5E2620, .9)
-M['Ring'] = mat('RingSilver', 0xD8DDE2, .25)
+M['MittF'] = mat('MittKnitRed', 0xB4473A, .95); M['MittM'] = mat('MittLeather', 0x6B4A35, .8); M['MittCuffF'] = mat('MittRib', 0xE8DCC7, .95)
 def make_arm(name, x, fem, pose):
     root = item(name, x)
-    w = .9 if fem else 1.0                     # hand width scale
-    wr = .025 if fem else .029                 # wrist radius
-    sleeve, cuff = (M['SleeveF'], M['CuffF']) if fem else (M['SleeveM'], M['CuffM'])
-    # forearm in its sleeve: tapered, a little flattened, from the cuff back toward the elbow
-    fa = cone(name + 'Sleeve', (.044 if fem else .05), wr + .009, .34, (x, -.235, -.004), sleeve, verts=12, rot=(math.pi / 2, 0, 0))
-    fa.scale = (1, 1, .86); select_only(fa); bpy.ops.object.transform_apply(scale=True); put(fa, root)
-    for k in range(3 if fem else 1):          # ribbed knit cuff, or one thick wool cuff
-        put(torus(name + 'Cuff%d' % k, wr + .009, .0075 if fem else .011, (x, -.068 - k * .012, -.004), cuff, rot=(math.pi / 2, 0, 0), seg=14, ring=6), root)
-    put(cone(name + 'Wrist', wr + .002, wr, .05, (x, -.045, -.004), M['Skin'], verts=10, rot=(math.pi / 2, 0, 0)), root)
-    if pose == 'grip':
-        put(box(name + 'Palm', (.058 * w, .062, .044), (x, -.004, 0), M['Skin'], bevel=.012), root)
-        fist = box(name + 'Fingers', (.06 * w, .036, .05), (x + .002, .038, -.012), M['Skin'], bevel=.013); put(fist, root)
-        for k in range(4):                      # knuckles, and the curled finger tips tucked under
-            kx = x - .021 * w + k * .014 * w
-            put(ico(name + 'Knuckle%d' % k, .0085 * w, (kx, .05, .012), M['Skin'], sub=1, scale=(1, 1.1, .9)), root)
-            put(box(name + 'Tip%d' % k, (.012 * w, .012, .016), (kx, .028, -.038), M['SkinShade'], bevel=.004), root)
-        put(tube_c(name + 'Thumb', [(x - .03 * w, -.006, .01), (x - .028 * w, .022, .022), (x - .012 * w, .04, .026)], .0105 * w, M['Skin'], seg=8), root)
-        put(box(name + 'ThumbNail', (.008, .009, .002), (x - .012 * w, .044, .036), M['Nail']), root)
-        if fem: put(torus(name + 'Ring', .009, .0022, (x + .007 * w, .046, .006), M['Ring'], rot=(0, math.pi / 2, 0), seg=10, ring=4), root)
-    else:
-        put(box(name + 'Palm', (.066 * w, .072, .024), (x, .0, 0), M['Skin'], bevel=.01), root)
-        for k in range(4):                      # fingers together, slightly curved up at the tips
-            kx = x - .024 * w + k * .016 * w; L = (.05, .056, .053, .044)[k] * (.95 if fem else 1)
-            put(tube_c(name + 'Finger%d' % k, [(kx, .034, .003), (kx, .034 + L * .6, .005), (kx, .034 + L, .012)], .0078 * w, M['Skin'], seg=8), root)
-            put(box(name + 'Nail%d' % k, (.009 * w, .008, .002), (kx, .03 + L, .02), M['Nail']), root)
-        put(tube_c(name + 'Thumb', [(x - .034 * w, -.01, .004), (x - .05 * w, .018, .01), (x - .056 * w, .042, .018)], .0098 * w, M['Skin'], seg=8), root)
-        if fem: put(torus(name + 'Ring', .0093, .0022, (x + .008 * w, .055, .005), M['Ring'], rot=(0, math.pi / 2, 0), seg=10, ring=4), root)
+    w = .92 if fem else 1.0
+    sleeve, cuff, mitt = (M['SleeveF'], M['CuffF'], M['MittF']) if fem else (M['SleeveM'], M['CuffM'], M['MittM'])
+    # forearm in its sleeve: a tapered blob tube back toward the elbow, like a guest's forearm
+    put(blob(name + 'Sleeve', limb((x, -.075, -.004), (x, -.40, -.006), .036 * w, .046 * w, step=.025), sleeve, res=.01, ratio=.5), root)
+    put(torus(name + 'Cuff', .037 * w, .012, (x, -.07, -.004), cuff, rot=(math.pi / 2, 0, 0), seg=16, ring=6), root)
+    # the mitten's ribbed wrist, tucked into the cuff
+    put(torus(name + 'MittWrist', .029 * w, .0075, (x, -.052, -.003), M['MittCuffF'] if fem else mitt, rot=(math.pi / 2, 0, 0), seg=14, ring=5), root)
+    if pose == 'grip':   # balled up round a handle that runs across the palm (along X)
+        body = [{'co': (x, .004, 0), 'r': .04 * w, 'size': (.9, 1.05, .82)}, {'co': (x + .004, .03, -.008), 'r': .033 * w, 'size': (.95, .8, .9)},
+                {'co': (x, -.034, -.002), 'r': .028 * w, 'size': (1, 1, .85)}]
+        thumb = [{'co': (x - .03 * w, .0, .014), 'r': .015 * w}, {'co': (x - .026 * w, .022, .02), 'r': .013 * w}]
+    else:                # open and palm up, the thumb out to the side
+        body = [{'co': (x, .012, 0), 'r': .041 * w, 'size': (1.0, 1.25, .48)}, {'co': (x, .05, .004), 'r': .03 * w, 'size': (1.05, .9, .45)},
+                {'co': (x, -.032, -.002), 'r': .028 * w, 'size': (1, 1, .7)}]
+        thumb = [{'co': (x - .036 * w, -.006, .004), 'r': .013 * w}, {'co': (x - .05 * w, .016, .008), 'r': .012 * w}]
+    m = blob(name + 'Mitt', body + thumb, mitt, res=.0055, ratio=.5); put(m, root)
+    select_only(m); bpy.ops.object.shade_flat()
     return root
 for i, (fem, pose) in enumerate(((True, 'grip'), (True, 'flat'), (False, 'grip'), (False, 'flat'))):
     make_arm('Item_arm_%s_%s' % ('f' if fem else 'm', pose), 16.2 + i * .25, fem, pose)
@@ -1025,6 +1016,70 @@ for k in range(SEG):
     mf.append((13 + k, 13 + k1, 19)); mm.append(0)                                     # the table
 gem = obj_from('MarkerGem', mv, mf, [M['MarkerHi'], M['MarkerMid'], M['MarkerLo']], face_mat=lambda i: mm[i], smooth=False)
 put(gem, mk)
+
+# ----- the chopping stump in the yard: an old pine round, years of splitting on it. Ridged bark that flares out into
+#       roots going down into the ground, a sawn top with growth rings and a darker heart, radial drying cracks, a few
+#       old axe bites in the top, and snow banked against the foot. Origin on the ground at the centre; the top is flat at
+#       z = .555 (logs stand on it and the axe bites into it). Footprint about .38 across, like the block it replaces.
+x = 18.6
+st = item('Item_stump', x)
+M['StumpBark'] = mat('StumpBark', 0x5A3B27, .95); M['StumpBarkD'] = mat('StumpBarkDark', 0x3F2A1C, .95)
+M['StumpRing'] = mat('StumpRing', 0xC99A62, .8); M['StumpRingD'] = mat('StumpRingDark', 0xAE7E4C, .8); M['StumpHeart'] = mat('StumpHeart', 0x8E5E36, .8)
+M['StumpCrack'] = mat('StumpCrack', 0x2A1A10, 1.0); M['StumpCut'] = mat('StumpCut', 0xE0B983, .75); M['StumpSnow'] = mat('StumpSnow', 0xEEF3FA, .95)
+import random as _rs
+srnd = _rs.Random(11)
+TOP, SEG, NZ = .555, 28, 12
+ridge = [srnd.uniform(-.012, .012) for _ in range(SEG)]                        # bark ridges, the same up the trunk
+def stump_r(z, k):
+    r = .335 + ridge[k] + .006 * math.sin(k * 2.3 + z * 9)                     # ridged, a little uneven
+    if z < .16: r += .07 * (1 - z / .16) ** 2                                  # flares out at the foot
+    if z > TOP - .03: r -= .008 * (z - (TOP - .03)) / .03                      # the sawn edge is a touch rounded
+    return r
+bv, bf, bm = [], [], []
+for j in range(NZ + 1):
+    z = TOP * j / NZ
+    for k in range(SEG):
+        a = k / SEG * 2 * math.pi; r = stump_r(z, k); bv.append((x + math.cos(a) * r, math.sin(a) * r, z))
+for j in range(NZ):
+    for k in range(SEG):
+        k1 = (k + 1) % SEG; bf.append((j * SEG + k, j * SEG + k1, (j + 1) * SEG + k1, (j + 1) * SEG + k)); bm.append(1 if ridge[k] < -.004 else 0)   # dark bark in the furrows
+put(obj_from('StumpTrunk', bv, bf, [M['StumpBark'], M['StumpBarkD']], face_mat=lambda i: bm[i], smooth=False), st)
+# the sawn top: concentric growth rings out to a thin bark rim, pale sapwood outside, a darker heart in the middle
+RINGS = 9; tv, tf, tm = [(x + .012, -.008, TOP)], [], []
+for ri in range(1, RINGS + 1):
+    f = ri / RINGS
+    for k in range(SEG):
+        a = k / SEG * 2 * math.pi; r = stump_r(TOP, k) * f * (1 + .03 * math.sin(a * 3 + ri)) * (1 if ri < RINGS else .985)
+        tv.append((x + math.cos(a) * r + .012 * (1 - f), math.sin(a) * r - .008 * (1 - f), TOP + .0008 * (ri % 2)))
+for k in range(SEG): tf.append((0, 1 + k, 1 + (k + 1) % SEG)); tm.append(2)
+for ri in range(RINGS - 1):
+    b0, b1 = 1 + ri * SEG, 1 + (ri + 1) * SEG
+    for k in range(SEG): tf.append((b0 + k, b1 + k, b1 + (k + 1) % SEG, b0 + (k + 1) % SEG)); tm.append(2 if ri < 2 else (ri % 2))
+put(obj_from('StumpTop', tv, tf, [M['StumpRing'], M['StumpRingD'], M['StumpHeart']], face_mat=lambda i: tm[i], smooth=False), st)
+# drying cracks running out from the heart, and old axe bites: shallow wedges of fresh pale wood across the grain
+for k, (a, L0, L1) in enumerate(((.4, .05, .3), (2.5, .08, .24), (4.4, .03, .2))):
+    cv = []
+    for t, wd in ((0, .001), (.5, .006), (1, .002)):
+        r = L0 + (L1 - L0) * t; ca, sa = math.cos(a + t * .12), math.sin(a + t * .12)
+        cv += [(x + ca * r - sa * wd, sa * r + ca * wd, TOP + .0025), (x + ca * r + sa * wd, sa * r - ca * wd, TOP + .0025)]
+    put(obj_from('StumpCrack%d' % k, cv, [(0, 1, 3, 2), (2, 3, 5, 4)], [M['StumpCrack']]), st)
+    put(obj_from('StumpCrackDown%d' % k, [(x + math.cos(a) * .33, math.sin(a) * .33, TOP - .002), (x + math.cos(a) * .345, math.sin(a) * .345, TOP - .002),
+        (x + math.cos(a) * .345, math.sin(a) * .345, TOP - .12), (x + math.cos(a) * .33, math.sin(a) * .33, TOP - .09)], [(0, 1, 2, 3)], [M['StumpCrack']]), st) if L1 > .25 else None
+for k, (cx, cy, rot, L) in enumerate(((-.08, .1, .5, .16), (.1, -.06, -.9, .13), (-.02, -.15, 1.4, .1))):   # flush, pale, lens-shaped scars
+    ca, sa = math.cos(rot), math.sin(rot); pts = []
+    for t in (-1, -.5, 0, .5, 1):
+        wd = .011 * (1 - t * t); px, py = cx + ca * t * L / 2, cy + sa * t * L / 2
+        pts += [(x + px - sa * wd, py + ca * wd, TOP + .0018), (x + px + sa * wd, py - ca * wd, TOP + .0018)]
+    put(obj_from('StumpBite%d' % k, pts, [(i, i + 1, i + 3, i + 2) for i in range(0, 8, 2)], [M['StumpCut']]), st)
+# roots: tapered blobs leaving the foot and going down into the ground
+for k, a in enumerate((.3, 1.6, 2.7, 3.9, 5.1)):
+    a += srnd.uniform(-.2, .2); ca, sa = math.cos(a), math.sin(a)
+    els = [{'co': (x + ca * r, sa * r, z), 'r': rr, 'size': (1, 1, .75)} for r, z, rr in ((.27, .13, .085), (.33, .08, .075), (.39, .04, .058), (.45, .005, .042), (.5, -.02, .03))]
+    put(blob('StumpRoot%d' % k, els, M['StumpBarkD'] if k % 2 else M['StumpBark'], res=.011, ratio=.55), st)   # buttress roots, melting into the flare
+# snow banked against the foot on the weather side
+for k, (a, s) in enumerate(((2.2, 1.0), (2.9, .8), (1.6, .6), (3.6, .55))):
+    put(blob('StumpSnow%d' % k, [{'co': (x + math.cos(a) * .4, math.sin(a) * .4, .0), 'r': .09 * s, 'size': (1.5, 1.0, .55)}], M['StumpSnow'], res=.014, ratio=.6), st)
+
 
 if PREVIEW:
     sc = bpy.context.scene
