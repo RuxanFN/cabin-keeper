@@ -333,6 +333,28 @@ body, button, .btn{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.or
 .hud .chores li.tut-sub + li:not(.tut-sub){margin-top:6px}
 @keyframes tutIn{0%{opacity:0; transform:translateX(-8px)}100%{opacity:1; transform:none}}
 .meter.tutpulse .tile{animation:pulse 1.1s ease-in-out infinite}
+.tutcard{position:absolute; left:50%; bottom:max(30px, calc(env(safe-area-inset-bottom,0px) + 22px)); transform:translateX(-50%); width:min(640px, calc(100vw - 32px)); padding:18px 26px 16px; text-align:center; color:#FFF6E8; text-shadow:var(--glow); pointer-events:none;
+  background:radial-gradient(closest-side, rgba(24,14,10,.62), rgba(24,14,10,.42) 55%, rgba(24,14,10,.12) 85%, rgba(24,14,10,0) 100%)}
+.tutcard.fresh{animation:tutCardIn .45s ease-out}
+@keyframes tutCardIn{0%{opacity:0; transform:translate(-50%, 10px)}100%{opacity:1; transform:translate(-50%, 0)}}
+.tc-head{display:flex; justify-content:center; align-items:center; gap:12px; font:11px var(--f-pixel); letter-spacing:.14em; text-transform:uppercase; color:#FFC98A}
+.tc-dots{display:inline-flex; gap:5px}
+.tc-dots i{width:8px; height:8px; border-radius:50%; background:rgba(255,246,232,.22); box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.tc-dots i.on{background:#FFC98A}
+.tc-dots i.cur{background:#FFF6E8; box-shadow:0 0 0 2px rgba(255,201,138,.6), 0 0 8px rgba(255,201,138,.8)}
+.tc-goal{margin-top:9px; font:900 27px/1.2 var(--f-ui); letter-spacing:.005em}
+.tc-goal.ok{color:#D8EBC6}
+.tc-goal.ok::before{content:"✓"; display:inline-block; margin-right:10px; color:#BFE3A8; animation:pop .35s ease}
+.tc-hint{margin:7px auto 0; max-width:560px; font:700 17.5px/1.55 var(--f-ui); color:#F6E9D6}
+.tc-hint.ok{color:#E2F0D6}
+.tc-hint kbd, .tc-skip kbd{display:inline-block; min-width:1.6em; font:400 12px/1 var(--f-pixel); padding:5px 7px 3px; margin:0 3px; vertical-align:2px; background:rgba(255,246,232,.14); color:#FFF6E8; border:1.5px solid rgba(255,246,232,.75); border-bottom-width:3.5px; border-radius:6px; text-shadow:none; box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.tc-lost{margin-top:6px; font:800 14.5px/1.4 var(--f-ui); color:#FFC98A}
+.tc-skip{margin-top:9px; font:10px var(--f-pixel); letter-spacing:.1em; text-transform:uppercase; opacity:.62}
+.tc-skip kbd{font-size:9px; padding:3px 5px 2px}
+.tutarrow{position:absolute; width:52px; height:52px; margin:-26px 0 0 -26px; pointer-events:none; filter:drop-shadow(0 0 6px rgba(255,190,110,.7)) drop-shadow(0 2px 3px rgba(0,0,0,.6)); animation:arrowNudge 1s ease-in-out infinite}
+.tutarrow svg{width:100%; height:100%; display:block}
+@keyframes arrowNudge{50%{opacity:.75}}
+body.hud-off .tutcard, body.hud-off .tutarrow{display:none}
 .meter.tutpulse .lbl{color:#FFC98A}
 .hud .coins{padding-left:26px; color:#FFE3A3; gap:6px}
 .hud .coins svg{width:14px; height:14px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
@@ -689,6 +711,8 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       <div class="meter m-you" id="mYou"><div class="tile"><svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.4-7.5-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7.5 2.4C19.5 15.6 12 20 12 20Z" fill="#C98582" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/></svg></div><div class="top"><span class="lbl">You</span><span class="word">Warm</span></div><div class="barx"><i></i></div></div>
     </div>
   </div>
+  <div class="tutcard" id="tutCard" hidden></div>
+  <div class="tutarrow" id="tutArrow" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 9 36 24 14 39 20 24Z" fill="#FFC98A" stroke="#2E1E1A" stroke-width="3" stroke-linejoin="round"/></svg></div>
   <div class="lockhint" id="lockHint" hidden>Click to look around</div>
   <div class="hands" id="hands"></div>
   <div class="cross" id="cross"></div>
@@ -745,7 +769,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
       </div>
       <div class="tpane" data-pane="controls" role="tabpanel" style="--i:1" hidden>
         <label class="trow" style="--i:0"><span>Mouse speed</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><output></output></label>
-        <div class="tkeylist" style="--i:1"><kbd>WASD</kbd><span>walk, Shift to run</span><kbd>Mouse</kbd><span>look around</span><kbd>E</kbd><span>use, or click</span><kbd>F</kbd><span>eat or drink</span><kbd>Q</kbd><span>switch item</span><kbd>Space</kbd><span>jump</span><kbd>C</kbd><span>crouch</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span>hide the UI</span><kbd>Esc</kbd><span>pause</span><kbd>F11</kbd><span>fullscreen</span></div>
+        <div class="tkeylist" style="--i:1"><kbd>WASD</kbd><span>walk, Shift to run</span><kbd>Mouse</kbd><span>look around</span><kbd>E</kbd><span>use, or click</span><kbd>F</kbd><span>eat or drink</span><kbd>Q</kbd><span>switch item</span><kbd>G</kbd><span>drop what you carry</span><kbd>Space</kbd><span>jump</span><kbd>C</kbd><span>crouch</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span>hide the UI</span><kbd>Esc</kbd><span>pause</span><kbd>F11</kbd><span>fullscreen</span></div>
         <button class="tbtn" id="btnReplayTut" type="button" style="--i:2"><span>Replay the tutorial</span><small id="replayTutSub">Learn the ropes again on your next night</small></button>
       </div>
       <button class="tbtn tback" id="btnSetBack" type="button" style="--i:2"><span>Back</span><kbd>Esc</kbd></button>
@@ -2933,6 +2957,10 @@ function stockPantry(){
 }
 function dressChoppingBlock(){
   if (!MODELS.items) return;
+  // the Blender-built stump takes over from the two placeholder cylinders (kept, invisible, as the thing you aim at)
+  const sm = itemClone('Item_stump');
+  if (sm){ block.children.slice(0, 2).forEach(c => { c.material = MAT.invisible; c.castShadow = false; });
+    sm.traverse(o => { o.userData.id = 'block'; if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } }); block.add(sm); }
   const am = itemClone('Item_axe');
   if (am){
     axe.children.slice().forEach(c => { if (c.isMesh && c.material !== MAT.invisible) c.visible = false; });
@@ -3383,24 +3411,31 @@ const _wA = new THREE.Vector3(), _wB = new THREE.Vector3();
 // against the legs; the arms swing opposite, a beat late, with the elbow bending as they come forward; the head stays
 // level. Everything scales with speed, so starting and stopping ease in and out.
 const smooth01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+// The stride is worked out from the walking speed and the leg's length, so the planted foot stays put on the ground:
+// each step is as long as the body travels in half a cycle. A positive hip angle swings the foot back, so the foot
+// is planted while sin(ph) rises (cos > 0) and swings forward, knee bent, while it falls.
 function gait(p, W, dt, v){
-  const u = p.userData, amp = smooth01(v / .85), st = .9 + .1 * amp;
-  W.ph += dt * (2.4 + v * 5.6);
+  const u = p.userData, amp = smooth01(v / .85);
+  const rate = 2.2 + v * 3.8, L = .64 * (p.scale.y || 1), stepLen = v * Math.PI / rate;    // ~1.8 steps a second at a stroll
+  const hipA = Math.asin(clamp(stepLen / (2 * L), 0, .6));
+  W.ph += dt * rate;
   const legs = [W.ph, W.ph + Math.PI];
   legs.forEach((ph, i) => {
-    const s = Math.sin(ph), swing = Math.max(0, Math.sin(ph + 1.1));   // swing phase: the leg is travelling forward
-    u.legs[i].rotation.x = s * .46 * amp;                                // hip
-    if (u.knees) u.knees[i].rotation.x = (.06 + swing * swing * .95 + Math.max(0, -Math.cos(ph)) * .12) * amp + .03;   // knee: big bend in the swing, a small give on landing
+    const s = Math.sin(ph), swing = Math.max(0, -Math.cos(ph - .2));    // swing: the foot travels forward off the ground
+    const w = Math.atan2(Math.sin(ph), Math.cos(ph));                     // -π..π; planted from -π/2 to π/2
+    const hip = Math.abs(w) <= Math.PI / 2 ? Math.asin(clamp(w / (Math.PI / 2) * Math.sin(hipA), -1, 1))   // planted: the foot moves back at the body's speed
+      : hipA * Math.cos(w - Math.sign(w) * Math.PI / 2) * Math.sign(w);   // swinging: eases forward to the next step
+    u.legs[i].rotation.x = lerp(s * hipA, hip, amp);                      // hip
+    if (u.knees) u.knees[i].rotation.x = (.05 + swing * swing * 1.0 + Math.max(0, -s) * Math.max(0, Math.cos(ph)) * .22) * amp + .03;   // knee: lifts the foot through the swing, gives a little as it lands
   });
-  const s0 = Math.sin(W.ph), c2 = Math.cos(W.ph * 2);
+  const s0 = Math.sin(W.ph), c0 = Math.cos(W.ph), c2 = Math.cos(W.ph * 2);
   if (u.arms){ const a = Math.sin(W.ph - .35);                           // arms a beat behind the legs
     u.arms[0].rotation.set(-a * .48 * amp, 0, .07 + .03 * amp); u.arms[1].rotation.set(a * .48 * amp, 0, -.07 - .03 * amp); }
   if (u.elbows) u.elbows.forEach((e, i) => { const fwd = Math.max(0, (i ? 1 : -1) * Math.sin(W.ph - .35)); e.rotation.x = -.18 - fwd * .5 * amp - .08 * amp; });
-  u.torso.position.y = (c2 * -.5 - .5) * .022 * amp;                     // down as the legs pass each other wide, up over the standing leg
-  u.torso.position.x = s0 * .012 * amp;                                   // weight shifts side to side
+  u.torso.position.y = (c2 * .5 - .5) * .028 * amp;                      // up over the standing leg, down as the feet pass wide apart
+  u.torso.position.x = Math.sign(u.legs[0].position.x || 1) * c0 * .014 * amp;   // weight over whichever foot is planted
   u.torso.rotation.set(.05 * amp, -s0 * .07 * amp, -s0 * .02 * amp);       // a little forward lean; shoulders turn against the hips
   if (u.head){ u.head.rotation.y = s0 * .06 * amp; u.head.rotation.z = s0 * .015 * amp; }   // the head stays facing where they're going
-  void st;
 }
 // back to a relaxed stand: nothing left frozen mid-stride
 function standStill(p){
@@ -5136,6 +5171,41 @@ function unpackCrate(){
   N.crate = false; G.stock = (G.stock ?? 0) + CRATE_BASKETS; saveGame(); refreshHands(); SFX.thud(); setTimeout(SFX.pickup, 180);
   popStyled('PANTRY STOCKED', '+' + CRATE_BASKETS + ' baskets · ' + G.stock + ' in the pantry', 'gold'); comboNote(3, true);
 }
+/* G drops what's in your arms where you stand: a crate (pick it up again later; any left lying about go back by the steps
+   at dawn), a log (it lies in the snow like a felled one), or the cat. */
+const droppedCrates = [];
+function dropSpot(){   // a step in front of you, on the floor, deck or snow
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw); let x = player.pos.x + fx * .75, z = player.pos.z + fz * .75;
+  const deck = x > -4.6 && x < 4.6 && z > 3.1 && z < 5.3;
+  return [x, deck ? .075 : 0, z];
+}
+const canDrop = () => !!N && (N.crate || N.log || (typeof CAT !== 'undefined' && CAT.carried));
+function dropHeld(){
+  if (!canDrop() || mode !== 'play') return;
+  if (CAT.carried){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
+  const [x, y, z] = dropSpot();
+  if (N.crate){
+    const m = itemClone('Item_shipcrate'); if (!m) return;
+    m.position.set(x, y, z); m.rotation.y = player.yaw + (R() - .5) * .3; m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } }); scene.add(m);
+    tag(m, 'dcrate' + droppedCrates.length); droppedCrates.push(m);
+    N.crate = false; SFX.thud(); player.shake = Math.max(player.shake || 0, .4); refreshHands(); return; }
+  if (N.log){
+    const m = new THREE.Group(); m.position.set(x, y + .11, z); m.rotation.y = player.yaw + Math.PI / 2; scene.add(m);
+    const lg = itemClone('Item_log'); if (lg) m.add(lg); else mesh(new THREE.CylinderGeometry(.11, .11, .45, 7), MAT.log, 0, 0, 0, m).rotation.z = Math.PI / 2;
+    mesh(new THREE.BoxGeometry(.55, .32, .32), MAT.invisible, 0, 0, 0, m, { cast:false });
+    const id = 'glog' + groundLogs.length; tag(m, id); groundLogs.push({ m, id, alive:true });
+    N.log = false; SFX.wood(); refreshHands(); }
+}
+function takeDroppedCrate(id){
+  const i = +id.slice(6), m = droppedCrates[i]; if (!m || !m.parent || N.crate) return;
+  if (carrying() > 0){ SFX.wood(); toast('The crate takes both arms. Put down what you are carrying first.'); return; }
+  scene.remove(m); const ri = rayTargets.indexOf(m); if (ri >= 0) rayTargets.splice(ri, 1);
+  N.crate = true; noiseHit({ dur:.2, type:'lowpass', freq:380, vol:.13, buf:'brown' }); refreshHands();
+}
+function clearDroppedCrates(){   // dawn: whatever's lying about goes back by the steps
+  droppedCrates.forEach(m => { if (m.parent){ scene.remove(m); G.crates = (G.crates || 0) + 1; } const ri = rayTargets.indexOf(m); if (ri >= 0) rayTargets.splice(ri, 1); });
+  droppedCrates.length = 0;
+}
 function buyCrate(live){
   if (G.coins < CRATE_COST || (G.crates || 0) + (N && N.crate ? 1 : 0) >= CRATE_MAX) return false;
   G.coins -= CRATE_COST; G.crates = (G.crates || 0) + 1; saveGame();
@@ -5200,8 +5270,8 @@ function refillPiles(){ PILES.forEach(P => { P.lvl = 1; }); }
 const snowedIn = () => SNOWCELLS.reduce((a, c) => a + c.lvl, 0) / SNOWCELLS.length;
 function cellLevel(c){ let a = 0; for (let i = 0; i < c.lv.length; i++) a += c.lv[i]; c.lvl = a / c.lv.length; return c.lvl; }
 function setCellLevel(c, v){ c.lv.fill(v); c.disp.fill(v); c.lvl = v; c.dirty = true; }
-// Shovelled snow stays shovelled: the porch and path keep last night's snow (dug strips and all, saved one character a
-// point) and only a blizzard buries them again.
+// The porch and path carry over: each night starts with the snow you left at dawn (dug strips and all, saved one
+// character a point), and snow keeps falling through the night at the usual rate. A blizzard starts it buried again.
 function saveSnow(){ if (G) G.snow = SNOWCELLS.map(c => Array.from(c.lv, v => Math.round(clamp(v, 0, 1) * 35).toString(36)).join('')); }
 function resetSnow(){
   refillPiles(); const fresh = U('path') ? .1 : .45, S = G && G.snow;
@@ -5237,7 +5307,7 @@ function updateSnowCells(dt){
   if (!N) return;
   const rate = N.snowStop ? 0 : .0022 * (N.event === 'blizzard' ? 2.6 : N.event === 'calm' ? .25 : N.event === 'drift' ? 1.6 : 1);
   snowFallAcc += dt;
-  const fall = snowFallAcc >= .25 && mode === 'play' && N.event === 'blizzard';   // fresh snow settles a few times a second, not every frame; once you've shovelled, only a blizzard brings more
+  const fall = snowFallAcc >= .25 && mode === 'play';   // fresh snow settles a few times a second, not every frame
   SNOWCELLS.forEach(c => {
     if (fall){ const add = rate * snowFallAcc * (c.area === 'path' && U('path') ? .5 : 1) * (c.area === 'porch' ? .7 : 1); for (let i = 0; i < c.lv.length; i++) c.lv[i] = Math.min(1, c.lv[i] + add); c.dirty = true; cellLevel(c); }
     drawSnowCell(c, dt);
@@ -5579,18 +5649,19 @@ function updateHearth(g, dt, t){
     p.rotation.y = H.ry0 + angDiff(seat.ry(), H.ry0) * k1;
     p.position.set(lerp(H.from.x, seat.p[0], k2), .02 * k2, lerp(H.from.z, seat.p[2], k2));
     poseSitBlend(p, k2, seat.h);
-    if (k0 >= 1){ p.position.set(...seat.p); p.position.y = .02; p.rotation.y = seat.ry(); poseSit(p, true, seat.h); g.hearth = null; g.hearthDone = true; if (g.lapQuilt) g.lapQuilt.visible = true; }
+    if (k0 >= 1){ p.position.set(...seat.p); p.position.y = .02; p.rotation.y = seat.ry(); poseSit(p, true, seat.h); g.hearth = null; g.hearthDone = true; if (g.lapQuilt) g.lapQuilt.visible = true; else if (g.shawl) lapQuilt(g, (g.seat * 5 + guests.indexOf(g) * 3 + 1) | 0); }
   }
 }
 // The quilt from the supply chest: a patchwork wrap round the shoulders, and a matching corner tucked over the knees.
 const QUILT_PAL = [0x8E5A7A, 0xE8DCC7, 0xC99A45, 0x6E8B5B, 0x5F7F8E, 0xA9503F, 0x7E4E6C];
 function quiltColor(i, j, seed){ const k = (i * 7 + j * 3 + seed) % 11; return k === 0 || k === 5 ? 0xF4E8D4 : QUILT_PAL[(i + j * 2 + seed) % QUILT_PAL.length]; }
-// a shawl: rings from a soft roll round the collar down to the elbows, open at the front where the hands are
-function shawlGeo(seed){
+// a shawl: rings from a soft roll round the collar down to the elbows, open at the front where the hands are.
+// fit(ri, ci) says how much wider than the base shape each part must be to clear this person's coat and arms.
+function shawlGeo(seed, fit){
   const rows = [[.16, .15, .03], [.255, .2, .01], [.33, .245, -.05], [.36, .265, -.15], [.37, .275, -.26], [.372, .28, -.34]];   // [rx, rz, y] from the shoulder line
   const cols = 22, a0 = .62, a1 = Math.PI * 2 - .62, pos = [], col = [], c = new THREE.Color();
-  const at = (ri, ci) => { const [rx, rz, y] = rows[ri], a = a0 + (a1 - a0) * ci / cols, fold = Math.sin(ci * 1.9 + seed) * .014 * ri / rows.length;
-    return [Math.sin(a) * (rx + fold), y + (ri === rows.length - 1 ? Math.sin(ci * 2.3) * .012 : 0), Math.cos(a) * (rz + fold)]; };
+  const at = (ri, ci) => { const [rx, rz, y] = rows[ri], a = a0 + (a1 - a0) * ci / cols, k = fit ? fit(ri, ci) : 1, fold = Math.sin(ci * 1.9 + seed) * .014 * ri / rows.length;
+    return [Math.sin(a) * (rx * k + fold), y + (ri === rows.length - 1 ? Math.sin(ci * 2.3) * .012 : 0), Math.cos(a) * (rz * k + fold)]; };
   for (let ri = 0; ri < rows.length - 1; ri++) for (let ci = 0; ci < cols; ci++){
     const A = at(ri, ci), B = at(ri, ci + 1), C2 = at(ri + 1, ci + 1), D = at(ri + 1, ci);
     c.setHex(ri === 0 ? 0xF4E8D4 : quiltColor(Math.floor(ci / 2), ri, seed));
@@ -5607,10 +5678,31 @@ function wrapBlanket(g){
   p.updateMatrixWorld(true); _qInv.copy(u.torso.matrixWorld).invert();
   const scarf = p.getObjectByName('Scarf'), coat = p.getObjectByName('CoatBody');
   const sTop = scarf ? _qBox.setFromObject(scarf, true).applyMatrix4(_qInv).max.y : u.head.position.y - .2;
-  const sh = new THREE.Mesh(shawlGeo(seed), clothMat); sh.castShadow = true;
-  sh.position.set(0, sTop - .05, -.02); u.torso.add(sh); g.shawl = sh;
-  // knees: a folded corner of the same quilt laid over the thighs and falling past the shins
-  if (g.state === 'sitting' || g.state === 'fed'){
+  // measure the coat and both arms as they sit now, in the shawl's own frame, so it drapes over them instead of through
+  const SY = sTop - .05, SZ = -.02, ROWY = [.03, .01, -.05, -.15, -.26, -.34], RXZ = [[.16, .15], [.255, .2], [.33, .245], [.36, .265], [.37, .275], [.372, .28]];
+  const COLS = 22, A0 = .62, A1 = Math.PI * 2 - .62, need = ROWY.map(() => new Array(COLS + 1).fill(1)), v = new THREE.Vector3();
+  const body = [p.getObjectByName('CoatBody'), ...u.arms].filter(Boolean);
+  body.forEach(root => root.traverse(m => { if (!m.isMesh || !m.geometry.attributes.position) return; const pa = m.geometry.attributes.position, step = Math.max(1, Math.floor(pa.count / 400));
+    for (let i = 0; i < pa.count; i += step){
+      v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld).applyMatrix4(_qInv); const y = v.y - SY, x = v.x, z = v.z - SZ;
+      if (y > ROWY[0] + .02 || y < ROWY[ROWY.length - 1] - .02) continue;
+      let a = Math.atan2(x, z); if (a < 0) a += Math.PI * 2; if (a < A0 || a > A1) continue;   // the open front: hands come out there
+      const ci = Math.round((a - A0) / (A1 - A0) * COLS);
+      for (let ri = 0; ri < ROWY.length; ri++){ if (Math.abs(y - ROWY[ri]) > .07) continue;
+        const [rx, rz] = RXZ[ri], base = 1 / Math.hypot(Math.sin(a) / rx, Math.cos(a) / rz);   // the base ellipse's radius at this angle
+        need[ri][ci] = Math.max(need[ri][ci], Math.hypot(x, z) / base * 1.07); }
+    } }));
+  for (let ri = 0; ri < ROWY.length; ri++){   // soften across the folds, then let each row hang at least as wide as the one above
+    const row = need[ri].slice(); for (let ci = 0; ci <= COLS; ci++) need[ri][ci] = Math.max(row[ci], (row[ci - 1] || 1) * .97, (row[ci + 1] || 1) * .97, (row[ci - 2] || 1) * .92, (row[ci + 2] || 1) * .92);
+    if (ri > 0) for (let ci = 0; ci <= COLS; ci++) need[ri][ci] = Math.max(need[ri][ci], need[ri - 1][ci] * RXZ[ri - 1][0] / RXZ[ri][0]); }
+  const sh = new THREE.Mesh(shawlGeo(seed, (ri, ci) => need[ri][Math.min(COLS, ci)]), clothMat); sh.castShadow = true;
+  sh.position.set(0, SY, SZ); u.torso.add(sh); g.shawl = sh;
+  if ((g.state === 'sitting' || g.state === 'fed') && !g.hearth) lapQuilt(g, seed);   // at the fire they're standing: the knee corner waits till they sit
+}
+// knees: a folded corner of the same quilt laid over the thighs and falling past the shins
+function lapQuilt(g, seed){
+  const p = g.p; if (!p || g.lapQuilt) return; p.updateMatrixWorld(true);
+  {
     _qInv.copy(p.matrixWorld).invert(); _qBox.makeEmpty();
     ['ThighL', 'ThighR'].forEach(n => { const o = p.getObjectByName(n); if (o) _qBox.union(new THREE.Box3().setFromObject(o, true).applyMatrix4(_qInv)); });
     if (!_qBox.isEmpty()){
@@ -5846,6 +5938,7 @@ function guestAction(g){
   if (g.state === 'knocking') return { kind:'knock', label:'Let ' + nm + ' in' };
   if (g.state === 'asleep') return { kind:'none', label:nm + ' is asleep', sub:'Let them sleep' };
   if (!sit && !fed) return null;
+  if (g.hearth && N.sel === 'blanket' && N.blanket && p.includes('cold')) return { kind:'blanket', label:'Tuck the quilt around ' + nm, sub:'while they warm up by the fire' };
   if (g.hearth) return { kind:'talk', label:'Talk to ' + nm, sub:'warming their hands at the fire · back in a moment' };
   if (CAT.carried) return { kind:'cat', label:p.includes('cat') ? 'Hand ' + G.catName + ' to ' + nm : 'Set ' + G.catName + ' down by ' + nm, sub:p.includes('cat') ? 'they asked to meet her' : '' };
   if (g.arguing && N.argue) return { kind:'argue', label:'Calm ' + nm + ' down', sub:'they are bickering' };
@@ -6606,6 +6699,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyH') toggleHud();
   if (e.code === 'KeyB') openShop();
   if (e.code === 'KeyQ') cycleItem(1);
+  if (e.code === 'KeyG') dropHeld();
   if (/^Digit[1-9]$/.test(e.code) && N && !CAT.carried){ const k = invItems()[+e.code.slice(5) - 1]; if (k && k !== N.sel){ N.sel = k; N.handsFree = false; refreshHands(); SFX.tick(); } }
   if (e.code === 'F9' || e.code === 'Backquote'){ openAdmin(); e.preventDefault(); }
   if (e.code === 'Space'){ e.preventDefault(); if (player.y <= .001 && player.crouch < .4){ player.vy = 3.3; SFX.jump(); } }
@@ -6843,9 +6937,12 @@ function takeGlint(i){
   saveGame();
 }
 const coldGuest = () => guests.find(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cold'));   // the guest (truthy) or undefined
+// with a crate in your arms you can still nudge the door open (or let in whoever's knocking) with an elbow
+const crateDoor = id => N && N.crate && !N.drift && (id === 'door' || (id && id.startsWith('guest') && (guests[+id.slice(5)] || {}).state === 'knocking'));
 function promptFor(id){
+  if (crateDoor(id)) return id === 'door' ? (anyKnocking() ? ['Open the door', "Someone's out there"] : [N.doorOpen ? 'Close the door' : 'Open the door', 'with your elbow']) : ['Let ' + guests[+id.slice(5)].data.name + ' in', ''];
   if (N && N.crate) return id === 'pantry' || (id && id.startsWith('ing_')) ? ['Unpack the supply crate', '+' + CRATE_BASKETS + ' baskets for the pantry'] : id ? ['Your arms are full', 'Take the crate to the pantry', true] : null;
-  if (id && id.startsWith('crate')) return ['Pick up the supply crate', CRATE_BASKETS + ' baskets of food for the pantry'];
+  if (id && (id.startsWith('crate') || id.startsWith('dcrate'))) return ['Pick up the supply crate', CRATE_BASKETS + ' baskets of food for the pantry'];
   if (id && id.startsWith('ing_')){
     const k = id.slice(4), I = ING[k]; if (!I) return [k === 'cocoa' ? 'A tin of cocoa' : 'Pantry stores', k === 'cocoa' ? 'The kettle takes care of that' : '', true];
     if (k === 'fish' && !(N.fishStock > 0)) return ['The fish bucket is empty', 'Catch something at the pond behind the cabin', true];
@@ -6958,10 +7055,12 @@ const chopsNeeded = () => Math.max(1, (G.gifts.mittens ? 2 : 3) - (U('axe') ? 1 
 function canSleep(){ return guests.every(g => g.state === 'fed' || g.state === 'asleep') && N.time > 90; }
 function interactNow(){
   const id = lookTarget();
-  if (N.crate){   // arms full: the only thing to do is take it to the pantry
+  if (N.crate){   // arms full: take it to the pantry (the door still opens, with an elbow)
+    if (crateDoor(id)){ if (id === 'door') toggleDoor(); else talkToGuest(+id.slice(5)); return; }
     if (id === 'pantry' || (id && id.startsWith('ing_'))) unpackCrate();
     else { SFX.wood(); toast('Your arms are full. The crate goes in the pantry.'); }
     return; }
+  if (id && id.startsWith('dcrate')){ takeDroppedCrate(id); return; }
   if (id && id.startsWith('crate')){ takeCrate(); return; }
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
@@ -7756,6 +7855,7 @@ function startNight(){
   if (player.seat){ player.seat = null; rocker.rotation.x = 0; }
   if (N) clearBoards();
   if (N && N.crate) G.crates = (G.crates || 0) + 1;   // still in your arms at dawn: it goes back by the steps
+  clearDroppedCrates();
   N = freshNight();
   if (!G.plan || G.plan.night !== G.night) G.plan = makePlan(G.night);
   N.event = G.plan.event; N.challenge = G.plan.challenge;
@@ -7799,7 +7899,7 @@ function simulate(dt){
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
   // fire
   N.fire = Math.max(0, N.fire - (.5 + s * .35) * (N.fireMagic ? .5 : 1) * (U('hearth') ? .75 : 1) * (N.event === 'blizzard' ? 1.45 : N.event === 'wind' ? 1.2 : N.event === 'calm' ? .8 : 1) * dt);
-  if (easy) N.fire = Math.max(N.fire, Math.min(34, N.fire + dt * 2));
+  if (easy) N.fire = Math.max(N.fire, Math.min(40, N.fire + dt * 1.1));   // creeps back up slowly (faster than it burns), so a low fire still looks low for a while
   if (N.time > 20) N.minFire = Math.min(N.minFire, N.fire);
   if (N.cabin >= 55) N.cozyT += dt;
   // drifting snow buries the door
@@ -7907,7 +8007,7 @@ const TUT = [
     at:() => NOTE_AT, glow:() => 'note', done:() => N.readNote && !dlg, praise:'The inn is yours now.' },
   { goal:() => 'Say hello to ' + G.catName, hint:() => 'Look at her · ' + USE + ' to pet',
     at:() => [cat.position.x, cat.position.y + .65, cat.position.z], glow:() => 'cat', done:() => N.petted, praise:() => G.catName + ' purrs. You can stay.' },
-  { goal:'Add wood to the fire', start:() => { N.fire = Math.min(N.fire, 35); },
+  { goal:'Add wood to the fire', start:() => { N.fire = Math.min(N.fire, 30); },
     hint:() => 'The fire is getting low · look at it · ' + USE, meter:'#mFire',
     at:() => HEARTH_AT, glow:() => 'fire', done:() => N.fedFire, praise:'The fire warms the cabin, and the cabin warms everyone in it. Watch the Fire bar.' },
   { goal:'Split firewood for the night', start:() => { N.splits = 0; },
@@ -7931,17 +8031,22 @@ const TUT = [
     hint:() => N.doorOpen ? 'They will come in and find a seat' : anyKnocking() ? 'Open the front door · ' + USE : guests.some(g => g.approach) ? 'Someone is coming up the path' : 'Keep the fire going. Someone is on the way',
     at:() => anyKnocking() ? DOOR_AT : null, glow:() => anyKnocking() ? 'door' : null,
     done:() => guests.some(g => ['arriving', 'sitting', 'fed', 'asleep'].includes(g.state)), praise:'' },
-  { goal:() => 'Find out what ' + tutGuest().data.name + ' wants',
-    hint:() => tutGuest().state === 'arriving' ? 'Let them sit down first' : 'Look at them · ' + USE + ' to talk',
+  { goal:() => 'Talk to ' + tutGuest().data.name,
+    hint:() => tutGuest().state === 'arriving' ? 'Let them find a seat first' : 'Look at them and press ' + USE + '. They will tell you what they would like to eat',
     at:() => guestAt(tutGuest()), glow:() => guestId(tutGuest()),
     done:() => { const g = tutGuest(); return g.state === 'fed' || g.state === 'asleep' || (g.talked && !g.speech && !dlg); },
-    praise:() => { const g = tutGuest(), d = g.data.likes; return 'Look at any guest to see what they want. ' + (unlockedRecipes().includes(d) ? 'This one loves ' + RECIPES[d].name.toLowerCase() + '.' : 'This one loves ' + RECIPES[d].name.toLowerCase() + ', but any hot bowl will do tonight.'); } },
-  { goal:() => 'Serve ' + tutGuest().data.name + ' a bowl',
+    praise:() => { const g = tutGuest(), d = g.data.likes, nm = g.data.name, dish = RECIPES[d].name.toLowerCase();
+      return unlockedRecipes().includes(d) ? nm + ' wants ' + dish + '. Bring them a bowl of it.' : nm + " wants " + dish + ". You can't cook that yet, so a bowl of your soup will do."; } },
+  { goal:() => { const nm = tutGuest().data.name;
+      if (N.bowl) return N.sel !== 'bowl' ? 'Hold the bowl' : 'Give the bowl to ' + nm;
+      if (N.pot === 'ready') return 'Ladle a bowl of soup';
+      if (N.pot === 'cooking') return N.fire < 25 ? 'Add wood to the fire' : 'Wait for the soup to cook';
+      return 'Cook more soup'; },
     hint:() => { const nm = tutGuest().data.name;
-      if (N.bowl) return N.sel !== 'bowl' ? 'Hold the bowl: ' + KEY('Q') + ' or scroll' : 'Bring it to ' + nm + ' · ' + USE;
-      if (N.pot === 'ready') return 'It is ready! Ladle a bowl at the pot · ' + USE;
-      if (N.pot === 'cooking') return N.fire < 25 ? 'Too cold to cook. Add wood to the fire' : 'Cooking. Hold ' + USE + ' on the pot and stir in circles for a tastier pot';
-      return N.veg ? 'Tip the basket into the pot · ' + USE : 'Cook another pot: a potato and a carrot'; },
+      if (N.bowl) return N.sel !== 'bowl' ? 'Press ' + KEY('Q') + ' or scroll until the bowl is in your hands' : 'Walk up to ' + nm + ', look at them and press ' + USE;
+      if (N.pot === 'ready') return 'Look at the pot over the fire and press ' + USE;
+      if (N.pot === 'cooking') return N.fire < 25 ? 'The pot stops cooking when the fire is low' : 'Almost there (' + Math.floor(N.cook * 100) + '%). Hold ' + USE + ' on the pot and stir in circles for a tastier bowl';
+      return N.veg ? 'Tip the basket into the pot · ' + USE : 'A potato and a carrot from the pantry, then into the pot'; },
     at:() => N.bowl ? guestAt(tutGuest()) : N.pot === 'empty' && !N.veg ? PANTRY_AT : POT_AT,
     glow:() => N.bowl ? guestId(tutGuest()) : N.pot === 'cooking' && N.fire < 25 ? 'fire' : N.pot === 'empty' && !N.veg ? 'ing_' + (SOUP_NEED()[0] || 'potato') : 'pot',
     done:() => ['fed', 'asleep'].includes(tutGuest().state),
@@ -7972,6 +8077,7 @@ function tutPoint(t, dt, at, glowId, meter){
 function tutClear(dt, t){ tutView = null; marker.visible = false; if (HOVER.id) updateHover(dt, t, null); document.querySelectorAll('.meter.tutpulse').forEach(m => m.classList.remove('tutpulse')); }
 // the lines the chore list shows for whatever is teaching right now (see checklist)
 function tutLines(){
+  return [];   // (the lesson shows on the tutorial card now, not in the chore list)
   const V = tutView; if (!V) return [];
   const L = [[`<span>${V.head}</span>${V.skip ? `<span>${KEY('T')} skip</span>` : ''}`, 'tut-h']];
   L.push([V.goal, 'tut' + (V.ok ? ' done' : '') + (V.fresh ? ' fresh' : '')]);
@@ -8011,7 +8117,7 @@ function updateWishTut(t, dt){
   if (!step || W.g.state === 'asleep' || W.g.needs[W.k].failed){ finishWishTut(); return false; }
   if (W.idx !== W.i){ W.idx = W.i; W.t0 = t; }
   if (step.done()){ SFX.chime(); W.i++; if (W.i >= W.steps.length){ finishWishTut(true); return false; } return true; }
-  tutView = { head:'Guest wishes · ' + (W.i + 1) + ' of ' + W.steps.length, goal:step.goal, hint:step.hint, fresh:t - W.t0 < .6, skip:false };
+  tutView = { head:'Guest wishes', dots:[W.i, W.steps.length], goal:step.goal, hint:step.hint, fresh:t - W.t0 < .6, skip:false };
   tutPoint(t, dt, step.at && step.at(), tval(step.glow));
   return true;
 }
@@ -8064,19 +8170,50 @@ function updateTutorial(t, dt){
   if (step.done()){
     SFX.chime(); G.tutStep++; saveGame();
     const pr = tval(step.praise);
-    tutPraise = { until:t + (pr ? 2.8 : 1.1), view:{ head:'First night · ' + G.tutStep + ' of ' + TUT.length, goal, hint:pr, ok:true, skip:true } };
+    tutPraise = { until:t + (pr ? 2.8 : 1.1), view:{ head:'First night', dots:[G.tutStep - 1, TUT.length], goal, hint:pr, ok:true, skip:true } };
     tutView = tutPraise.view; return true;
   }
   const at = step.at && step.at(), hint = step.hint();
   if (hint !== tutLastHint || tutIdx !== G.tutStep){ tutLastHint = hint; tutProg = t; }   // any progress restarts the clock on the "lost?" nudge
   const far = at && Math.hypot(player.pos.x - at[0], player.pos.z - at[2]) > 3.2;
-  tutView = { head:'First night · ' + (G.tutStep + 1) + ' of ' + TUT.length, goal, hint, fresh:t - tutT0 < .6, skip:true, lost:far && t - Math.max(tutT0, tutProg) > 30 };
+  tutView = { head:'First night', dots:[G.tutStep, TUT.length], goal, hint, fresh:t - tutT0 < .6, skip:true, lost:far && t - Math.max(tutT0, tutProg) > 30 };
   tutPoint(t, dt, at, step.glow && step.glow(), step.meter); tutQuiet = false;
   return true;
 }
 function updateTeaching(t, dt){
-  if (updateTutorial(t, dt) || updateWishTut(t, dt) || updateLessons(t, dt)) return;
-  tutClear(dt, t);
+  if (!(updateTutorial(t, dt) || updateWishTut(t, dt) || updateLessons(t, dt))) tutClear(dt, t);
+  renderTutCard(); tutEdgeArrow();
+}
+// The card: a short heading with progress dots, the goal in big letters, one line on how with the real keys. It floats
+// low in the middle of the screen, where your eyes already are, and ticks itself off when you've done it.
+let tutCardKey = '';
+function renderTutCard(){
+  const el = $('#tutCard'), V = tutView;
+  if (!V || mode !== 'play'){ if (!el.hidden){ el.hidden = true; tutCardKey = ''; } return; }
+  const dots = V.dots ? '<span class="tc-dots">' + Array.from({ length:V.dots[1] }, (_, i) => '<i class="' + (i < V.dots[0] || (V.ok && i === V.dots[0]) ? 'on' : i === V.dots[0] ? 'cur' : '') + '"></i>').join('') + '</span>' : '';
+  const html = '<div class="tc-head"><span>' + V.head + '</span>' + dots + '</div><div class="tc-goal' + (V.ok ? ' ok' : '') + '">' + V.goal + '</div>'
+    + (V.hint ? '<div class="tc-hint' + (V.ok ? ' ok' : '') + '">' + V.hint + '</div>' : '')
+    + (V.lost ? '<div class="tc-lost">Lost? Follow the glowing marker, or the arrow at the edge of the screen</div>' : '')
+    + (V.skip ? '<div class="tc-skip">' + KEY('T') + ' skip tutorial</div>' : '');
+  if (html === tutCardKey) return;
+  const newStep = !tutCardKey || V.fresh || V.ok;
+  tutCardKey = html; el.innerHTML = html; el.hidden = false;
+  if (newStep){ el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh'); }
+}
+// when the thing to use is off screen (or behind you), an arrow at the edge of the screen points the way
+const _arrowV = new THREE.Vector3();
+function tutEdgeArrow(){
+  const el = $('#tutArrow');
+  if (!marker.visible || !tutView || mode !== 'play'){ el.hidden = true; return; }
+  _arrowV.copy(marker.position).project(camera);
+  const behind = _arrowV.z > 1; let x = _arrowV.x, y = _arrowV.y;
+  if (behind){ x = -x; y = -y; }
+  if (!behind && Math.abs(x) < .88 && Math.abs(y) < .82){ el.hidden = true; return; }
+  const W = innerWidth, H = innerHeight, a = Math.atan2(-y * H, x * W), m = 64;
+  const k = Math.min((W / 2 - m) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - m) / Math.abs(Math.sin(a) || 1e-6));
+  el.style.left = clamp(W / 2 + Math.cos(a) * k, m, W - m) + 'px'; el.style.top = clamp(H / 2 + Math.sin(a) * k, H * .24, H * .7) + 'px';   // kept off the corners, where the clock and meters sit
+  el.style.transform = 'rotate(' + a + 'rad)';
+  el.hidden = false;
 }
 function toggleHud(force){
   settings.hudOff = typeof force === 'boolean' ? force : !settings.hudOff;
@@ -8096,11 +8233,11 @@ const INV = {
 function refreshHands(){
   if (!N) return;
   syncSel();
-  if (CAT.carried){ $('#hands').innerHTML = '<div class="item card sel"><div class="tile">' + ICONS.cat + '</div><span class="n">1x</span><small>' + G.catName + ' · E to set down</small></div>'; return; }
+  if (CAT.carried){ $('#hands').innerHTML = '<div class="item card sel"><div class="tile">' + ICONS.cat + '</div><span class="n">1x</span><small>' + G.catName + ' · E or G to set down</small></div>'; return; }
   const a = invItems();
   $('#hands').innerHTML = a.map((k, i) => { const [icon, n, label] = INV[k]();
     return `<div class="item card${k === N.sel ? ' sel' : ''}"><span class="key">${i + 1}</span><div class="tile">${ICONS[icon]}</div><span class="n">${n}</span><small>${label}</small></div>`; }).join('')
-    + (a.length > 1 || carrySlots() > 1 ? '<div class="inv-hint">' + (carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() + (a.length > 1 ? ' · ' : '') : '') + (a.length > 1 ? 'Scroll · Q · 1-' + a.length : '') + '</div>' : '');
+    + (a.length > 1 || carrySlots() > 1 || canDrop() ? '<div class="inv-hint">' + [carrySlots() > 1 ? 'Pack ' + carrying() + '/' + carrySlots() : '', a.length > 1 ? 'Scroll · Q · 1-' + a.length : '', canDrop() ? 'G drop' : ''].filter(Boolean).join(' · ') + '</div>' : '');
 }
 ICONS.shovel = ICONS_SHOVEL;
 let lastHud = 0, lastChores = '';
@@ -8646,8 +8783,7 @@ function nextJob(here){
 function checklist(){
   const L = [], cat = G.catName;
   const T = tutLines();
-  if (T.length && tutActive()){   // first night: the lesson, a warning only if you're freezing, and your guests
-    L.push(...T);
+  if (tutActive()){   // first night: the card teaches; the list keeps to a freezing warning and your guests
     if (N.body < 35) L.push(['You are freezing. Warm up by the fire', 'urgent']);
     guests.filter(g => ['arriving', 'sitting', 'fed', 'asleep'].includes(g.state)).forEach(g => {
       const p = pending(g); L.push([g.data.name + ' ' + (g.state === 'arriving' ? '<span class="dim">coming in</span>' : p.length ? p.map(k => `<span class="wi">${needInfo(g, k).e}</span>`).join('') : '<span class="dim">' + (g.state === 'asleep' ? 'asleep' : 'content') + '</span>'), 'sub' + (p.length ? '' : ' done')]); });
@@ -8681,7 +8817,7 @@ function checklist(){
   const road = guests.filter(g => g.state === 'none').length;
   if (road) L.push([road === 1 ? 'One more traveler on the road' : road + ' more on the road', 'sub dim']);
   // the single most useful next step
-  const nx = !T.length && nextJob(here); if (nx) L.push(['Next: ' + nx, 'goal']);
+  const nx = !tutView && nextJob(here); if (nx) L.push(['Next: ' + nx, 'goal']);
   if (N.challenge) L.push(['★ ' + CHALLENGES[N.challenge].text.replace('the cat', cat), 'bonus' + (challengeDone() ? ' done' : '')]);
   if (canSleep()) L.push(['Everyone is settled. Sleep when you are ready', 'goal']);
   return L.slice(0, T.length ? 11 : 9);
@@ -8973,7 +9109,7 @@ $('#btnReviews').addEventListener('click', () => {
 });
 // the guide: everything the tutorial taught, one card per job, to look back at any time
 const GUIDE = () => [
-  ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold'],
+  ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold · ' + KEY('G') + ' drop a crate or log'],
   ['The fire', 'Look at the fire and press ' + KEY('E') + ' to add firewood. The fire warms the cabin, and the cabin warms you and your guests.'],
   ['Firewood', 'Take a log from the porch woodpile and set it on the chopping block. Hold ' + KEY('E') + ' with the axe and let go on the gold.'],
   ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. The board by the pantry lists every recipe you know.'],
