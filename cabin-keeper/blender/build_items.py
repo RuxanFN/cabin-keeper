@@ -712,6 +712,47 @@ sm = plate.modifiers.new('solid', 'SOLIDIFY'); sm.thickness = .005; sm.offset = 
 select_only(plate); bpy.ops.object.modifier_apply(modifier=sm.name); put(plate, pl)
 put(torus('PlateBand', .142, .0028, (x, 0, .0175), M['PlateBand'], seg=32, ring=4), pl)
 
+# ----- a supply crate from the valley: pine slats with gaps, corner battens, a nailed lid, rope handles, straw poking
+#       out, and a paper shipping tag tied on with twine. Origin at the middle of its base; long side along X.
+x = 14.9
+sc = item('Item_shipcrate', x)
+M['Pine'] = mat('CratePine', 0xC9A06A, .85); M['PineD'] = mat('CratePineDark', 0xA27E50, .85); M['Straw'] = mat('Straw', 0xE3C36E, .9)
+M['NailHead'] = mat('NailHead', 0x55504C, .4); M['Tag'] = mat('ShipTag', 0xEFE3C6, .9); M['TagInk'] = mat('TagInk', 0x5A3826, .9)
+CW, CD, CH, TH = .56, .4, .36, .018
+srnd = random.Random(5)
+# side slats: three per long side, two per short side, with gaps between
+for side in (-1, 1):
+    for k in range(3):
+        z0 = .03 + k * (CH - .04) / 3
+        put(box('CrateSlatL%d%d' % (side + 1, k), (CW - .02, TH, (CH - .04) / 3 - .012), (x, side * (CD / 2 - TH / 2), z0 + (CH - .04) / 6), M['Pine'] if k % 2 else M['PineD'], bevel=.003), sc)
+    for k in range(2):
+        z0 = .03 + k * (CH - .04) / 2
+        put(box('CrateSlatS%d%d' % (side + 1, k), (TH, CD - .05, (CH - .04) / 2 - .012), (x + side * (CW / 2 - TH / 2), 0, z0 + (CH - .04) / 4), M['PineD'] if k % 2 else M['Pine'], bevel=.003), sc)
+# corner battens, the base and the lid boards
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        put(box('CrateBatten', (.034, .034, CH), (x + sx * (CW / 2 - .005), sy * (CD / 2 - .005), CH / 2), M['PineD'], bevel=.004), sc)
+put(box('CrateBase', (CW - .01, CD - .01, .03), (x, 0, .015), M['PineD'], bevel=.003), sc)
+for k in range(4):
+    yy = -CD / 2 + .055 + k * (CD - .11) / 3
+    lid = box('CrateLid%d' % k, (CW + .01, (CD - .04) / 4 - .01, TH), (x, yy, CH + TH / 2), M['Pine'] if k % 2 else M['PineD'], bevel=.003)
+    lid.rotation_euler = (0, srnd.uniform(-.015, .015), 0); put(lid, sc)
+    for sx in (-1, 1): put(ico('CrateNail', .0045, (x + sx * (CW / 2 - .03), yy, CH + TH + .001), M['NailHead'], sub=1, scale=(1, 1, .4)), sc)
+# rope handles on the short ends
+for sx in (-1, 1):
+    ex = x + sx * (CW / 2 + .012)
+    put(tube_c('CrateRope%d' % (sx + 1), [(ex, -.07, CH * .62), (ex + sx * .025, -.04, CH * .5), (ex + sx * .03, 0, CH * .46), (ex + sx * .025, .04, CH * .5), (ex, .07, CH * .62)], .007, M['Rope'], seg=8), sc)
+# straw poking out of the gaps under the lid
+for k in range(14):
+    a = srnd.random() * 2 * math.pi; side = srnd.choice((-1, 1))
+    bx = x + srnd.uniform(-CW / 2 + .05, CW / 2 - .05); by = side * (CD / 2 + .002)
+    tip = (bx + srnd.uniform(-.03, .03), by + side * srnd.uniform(.02, .045), CH + srnd.uniform(-.02, .015))
+    put(tube_c('Straw%d' % k, [(bx, by - side * .02, CH - .01), tip], .0022, M['Straw'], seg=4), sc)
+# a paper shipping tag on a loop of twine, hanging off one corner
+put(tube_c('TagTwine', [(x + CW / 2 - .02, -CD / 2 - .002, CH + .01), (x + CW / 2 - .04, -CD / 2 - .012, CH - .04), (x + CW / 2 - .06, -CD / 2 - .014, CH - .08)], .0018, M['Twine'], seg=4), sc)
+tag = box('ShipTag', (.06, .003, .036), (x + CW / 2 - .075, -CD / 2 - .016, CH - .1), M['Tag'], rot=(0, .25, 0)); put(tag, sc)
+for k in range(3): put(box('TagLine%d' % k, (.036 - k * .008, .001, .003), (x + CW / 2 - .078, -CD / 2 - .018, CH - .09 - k * .009), M['TagInk'], rot=(0, .25, 0)), sc)
+
 # ----- a wool coat hanging from a hook: lofted body, hanging sleeves, collar, buttons and pockets. Origin = the hook point; front faces +Y
 x = 10.6
 ct = item('Item_coat', x)
