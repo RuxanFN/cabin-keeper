@@ -2052,12 +2052,14 @@ function buildHeld(key){
     const P = v => v.clone().multiplyScalar(s).applyQuaternion(sh.quaternion);   // model point to pivot space, before the offset
     sh.position.copy(grip).sub(P(BARc)); pivot.add(sh);
     const at = v => P(v).add(sh.position);
+    pivot.userData.grip = at(BARc); pivot.userData.shaft = d.clone();   // (the dig turns the shovel about the hand on the grip)
     const bar = new THREE.Vector3(1, 0, 0).applyQuaternion(sh.quaternion), low = at(A.clone().lerp(B, .58));
     // each forearm runs back toward its own shoulder, just below and behind the eye (in the held group's frame)
     const shR = new THREE.Vector3(.2, -.34, .08).sub(HAND_REST), shL = new THREE.Vector3(-.55, -.36, -.12).sub(HAND_REST);   // the left elbow out to the side, as you'd brace a shovel
-    HANDS.shovel = { parent:'spivot',
+    HANDS.shovel = {
       r:{ at:at(BARc).toArray(), dir:shR.clone().sub(at(BARc)).toArray(), along:bar.toArray(), pose:'grip' },   // over the D-grip
       l:{ at:low.toArray(), dir:shL.clone().sub(low).toArray(), along:d.toArray(), pose:'grip' } };           // round the shaft
+    Object.assign(pivot.userData, { handL:low.clone(), bar:bar.clone(), shR, shL });   // the arms follow the shovel, their shoulders stay put
   } else if (kind === 'crate'){
     const o = itemClone('Item_shipcrate'); if (!o) return null;
     o.scale.setScalar(.62); o.position.set(-.2, -.22, -.12); o.rotation.set(.12, .1, 0); g.add(o);
@@ -2138,20 +2140,26 @@ const HANDS = {
 };
 const ARM_SCALE = 1.7;   // held things are drawn a bit larger than life, so the hands are too
 const _armZ = new THREE.Vector3(0, 0, 1), _armQ = new THREE.Quaternion(), _armR = new THREE.Quaternion();
+// put a hand on a handle: the mitten at 'at', its forearm running back along 'dir', the handle ('along') across the palm
+const _aimA = new THREE.Vector3(), _aimX = new THREE.Vector3(), _aimU = new THREE.Vector3(), _aimQ = new THREE.Quaternion(), _aimR = new THREE.Quaternion();
+function aimArm(m, at, dir, along, palmUp, k){
+  const d = _aimU.copy(dir).normalize().clone();
+  _aimQ.setFromUnitVectors(_armZ, d);
+  const a = _aimA.copy(along).projectOnPlane(d).normalize(), x = _aimX.set(1, 0, 0).applyQuaternion(_aimQ);
+  const ang = Math.atan2(new THREE.Vector3().crossVectors(x, a).dot(d), x.dot(a));
+  _aimR.setFromAxisAngle(d, ang); const up = new THREE.Vector3(0, 1, 0).applyQuaternion(_aimQ).applyQuaternion(_aimR);
+  if ((up.y < 0) !== palmUp) _aimR.setFromAxisAngle(d, ang + Math.PI);   // back of the hand up (or, carrying from below, palm up)
+  m.quaternion.copy(_aimR).multiply(_aimQ);
+  const upNow = new THREE.Vector3(0, 1, 0).applyQuaternion(m.quaternion);
+  m.position.copy(at).addScaledVector(upNow, (palmUp ? -.01 : .015) * k);   // the handle runs through the mitten's curl (or rests on the palm)
+}
 function makeArm(spec, left){
   const keeper = G && G.keeper === 'm' ? 'm' : 'f', m = itemClone('Item_arm_' + keeper + '_' + spec.pose); if (!m) return null;
   m.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.castShadow = false; } });   // mirrored for the left
   const d = new THREE.Vector3(...spec.dir).normalize();
   _armQ.setFromUnitVectors(_armZ, d); const k = spec.scale || ARM_SCALE;
-  if (spec.along){
-    const a = new THREE.Vector3(...spec.along).projectOnPlane(d).normalize(), x = new THREE.Vector3(1, 0, 0).applyQuaternion(_armQ);
-    let ang = Math.atan2(new THREE.Vector3().crossVectors(x, a).dot(d), x.dot(a));
-    _armR.setFromAxisAngle(d, ang); const up = new THREE.Vector3(0, 1, 0).applyQuaternion(_armQ).applyQuaternion(_armR);
-    if ((up.y < 0) !== !!spec.palmUp) _armR.setFromAxisAngle(d, ang + Math.PI);   // back of the hand up (or, carrying from below, palm up)
-    m.quaternion.copy(_armR).multiply(_armQ);
-    const upNow = new THREE.Vector3(0, 1, 0).applyQuaternion(m.quaternion);
-    m.position.set(...spec.at).addScaledVector(upNow, (spec.palmUp ? -.01 : .015) * k);   // the handle runs through the mitten's curl (or rests on the palm)
-  } else {
+  if (spec.along) aimArm(m, new THREE.Vector3(...spec.at), d, new THREE.Vector3(...spec.along), !!spec.palmUp, k);
+  else {
     _armR.setFromAxisAngle(_armZ, spec.roll || 0); m.quaternion.copy(_armQ).multiply(_armR); m.position.set(...spec.at);
   }
   m.scale.set(left ? -k : k, k, k); m.name = left ? 'armL' : 'armR'; return m;
@@ -2166,6 +2174,7 @@ const SEATS_FP = {
   basket:  { part:/^HandleCore/, top:true, across:true },                      // the top of the arched handle
   log:     { part:/^LogBark/, side:true },                                     // a fist round the near side of the log
   firewood:{ part:/^Cone00[456]/, side:true },
+  mug:     { part:/^MugHandle/, upright:true },                                // a fist round the handle, which stands upright
 };
 const _sv = new THREE.Vector3();
 function seatSpec(host, S, g){
@@ -2174,7 +2183,8 @@ function seatSpec(host, S, g){
   const B = box(S.part); if (B.isEmpty()) return null;
   const c = B.getCenter(new THREE.Vector3()), sz = B.getSize(new THREE.Vector3());
   let at, along;
-  if (S.toward){ const T = box(S.toward).getCenter(new THREE.Vector3()); along = T.clone().sub(c).normalize(); at = c.clone().addScaledVector(along, -(S.at - .5) * sz.length() * .5); }
+  if (S.upright){ at = c.clone(); along = new THREE.Vector3(0, 1, 0); }
+  else if (S.toward){ const T = box(S.toward).getCenter(new THREE.Vector3()); along = T.clone().sub(c).normalize(); at = c.clone().addScaledVector(along, -(S.at - .5) * sz.length() * .5); }
   else if (S.top || S.side){
     // shoot a ray at the part (down onto a handle's top, or in from the right onto a log's side) to find the real surface
     const meshes = []; host.traverse(o => { if (o.isMesh && S.part.test(o.name)) meshes.push(o); });
@@ -2351,14 +2361,17 @@ function updateViewModel(dt, t){
   if (sp){
     const S = MG.scoop, lump = sp.getObjectByName('lump');
     if (S){ const s = S.t, eo = x => 1 - (1 - x) ** 3, eio = x => x < .5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
-      let z = 0, y = 0, r = 0, roll = 0;
-      if (s < .14){ const k = eo(s / .14); z = -.2 * k; y = -.08 * k; r = .12 * k; }                                   // drive the blade in
-      else if (s < .3){ const k = eio((s - .14) / .16); z = -.2 + .08 * k; y = -.08 + .14 * k; r = .12 - .32 * k; }       // lift the load
-      else if (s < .46){ const k = eio((s - .3) / .16); z = -.12 + .06 * k; y = .06 + .06 * k; r = -.2 - .25 * k; roll = -.9 * k; }   // flick it over
-      else { const k = eio(Math.min(1, (s - .46) / .34)); z = -.06 * (1 - k); y = .12 * (1 - k); r = -.45 * (1 - k); roll = -.9 * (1 - k); }
-      sp.position.set(roll * -.06, y, z); sp.rotation.set(r, 0, roll);
+      // A real shovelful, turned about the right hand on the grip: push the blade forward and down into the snow, lever
+      // it up with the left hand, swing it out to the right and turn the scoop over to tip the snow off, then come back.
+      // (push is straight ahead of you, level; lift raises the blade end; swing takes it right; twist turns the scoop over)
+      let push = 0, dip = 0, lift = 0, swingA = 0, twist = 0;
+      if (s < .14){ const k = eo(s / .14); push = .15 * k; dip = .07 * k; lift = -.1 * k; }                                         // slide the blade in along the ground
+      else if (s < .3){ const k = eio((s - .14) / .16); push = .15 - .09 * k; dip = .07 - .1 * k; lift = -.1 + .26 * k; }            // lever the load up, kept level
+      else if (s < .46){ const k = eio((s - .3) / .16); push = .06; dip = -.03 - .02 * k; lift = .16 + .06 * k; swingA = .32 * k; twist = .75 * k; }   // swing right and tip it off
+      else { const k = eio(Math.min(1, (s - .46) / .34)), j = 1 - k; push = .06 * j; dip = -.05 * j; lift = .22 * j; swingA = .32 * j; twist = .75 * j; }   // and back
+      shovelPose(sp, push, dip, lift, swingA, twist);
       if (lump){ lump.visible = s > .13 && s < .43 && S.target != null; const f = clamp((s - .13) / .05, 0, 1) * clamp((.43 - s) / .04, 0, 1); lump.scale.setScalar(.35 + .65 * f); }   // scooped up, carried, flicked off
-    } else { sp.position.set(0, 0, 0); sp.rotation.set(Math.sin(t * 2) * .015, 0, 0); if (lump) lump.visible = false; }
+    } else { shovelPose(sp, 0, 0, Math.sin(t * 2) * .015, 0, 0); if (lump) lump.visible = false; }
   }
   // light the hands like the room they're in
   const out = isOutside();
@@ -7234,6 +7247,25 @@ function interactNow(){
   refreshHands();
 }
 // the log bursts into pieces that topple off the block, bounce in the snow, then hop into your arms
+// the held shovel's pose, turned about the hand on the grip: push (along the shaft toward the blade), dip (down),
+// lift (blade up, about the axis across the shaft), swing (blade out to the right, about the vertical), twist (scoop
+// turning over to the right, about the shaft)
+const _spQ = new THREE.Quaternion(), _spQ2 = new THREE.Quaternion(), _spA = new THREE.Vector3(), _spV = new THREE.Vector3();
+function shovelPose(sp, push, dip, lift, swing, twist){
+  const U = sp.userData; if (!U.grip){ sp.position.set(0, 0, 0); sp.quaternion.identity(); return; }
+  const g = U.grip, d = U.shaft;
+  _spA.crossVectors(d, _spV.set(0, 1, 0)).normalize();                                     // across the shaft, level
+  _spQ.setFromAxisAngle(_spV.set(0, 1, 0), -swing);
+  _spQ.multiply(_spQ2.setFromAxisAngle(_spA, -lift)).multiply(_spQ2.setFromAxisAngle(d, -twist));
+  sp.quaternion.copy(_spQ);
+  sp.position.copy(g).sub(_spV.copy(g).applyQuaternion(_spQ)); sp.position.z -= push; sp.position.y -= dip;   // (the held group faces where you look: -z is straight ahead)
+  // each hand rides its spot on the shovel, but its forearm still runs back to its own shoulder
+  const host = sp.parent; if (!host || !U.handL) return;
+  const k = ARM_SCALE, P = v => v.clone().applyQuaternion(sp.quaternion).add(sp.position);
+  const aR = host.getObjectByName('armR'), aL = host.getObjectByName('armL');
+  if (aR){ const p = P(g); aimArm(aR, p, U.shR.clone().sub(p), U.bar.clone().applyQuaternion(sp.quaternion), false, k); }
+  if (aL){ const p = P(U.handL); aimArm(aL, p, U.shL.clone().sub(p), d.clone().applyQuaternion(sp.quaternion), false, k); }
+}
 function hitFlash(){ const el = $('#hitflash'); if (!el) return; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
 function startSplit(){
   const base = blockLog.rotation.y;
