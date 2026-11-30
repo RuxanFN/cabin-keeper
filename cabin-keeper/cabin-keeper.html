@@ -1814,6 +1814,15 @@ for (let i = 0; i < 26; i++){
   tag(d, 'pile' + PILES.length); PILES.push({ m:d, base:d.scale.clone(), lvl:1, show:1 });
 }
 // A split-rail fence all the way round the inn and its yard, with a gate at the front
+let gateLeaf = null, gateOpen = 0;
+function updateGate(dt){
+  if (!gateLeaf) return;
+  const near = (x, z) => Math.abs(x - 2.46) < 1.1 && Math.abs(z - 11.2) < 1.7;
+  const want = near(player.pos.x, player.pos.z) || guests.some(g => g.p && g.p.visible && near(g.p.position.x, g.p.position.z)) ? 1 : 0;
+  const was = gateOpen; gateOpen += (want - gateOpen) * Math.min(1, dt * (want ? 4 : 2.2));
+  gateLeaf.rotation.y = gateOpen * 1.45;
+  if (was > .06 && gateOpen <= .06 && !want && isOutside()) tone({ freq:140, dur:.08, type:'triangle', vol:.05 });   // a soft wooden clack as it swings shut
+}
 {
   const FX = 8.2, FZ0 = -13, FZ1 = 11.2, wood = std(0x6B4A33, { roughness:.95 }), woodD = std(0x55392A, { roughness:.95 }), snowCap = std(0xEEF2F8, { roughness:.95 });
   const fence = new THREE.Group(); scene.add(fence);
@@ -1830,8 +1839,10 @@ for (let i = 0; i < 26; i++){
   line(-FX, FZ1, FX, FZ1, gate); line(-FX, FZ0, FX, FZ0); line(-FX, FZ0, -FX, FZ1); line(FX, FZ0, FX, FZ1);
   // the front gate: two tall posts, a little arch of boards, a closed gate leaf
   for (const gx of [1.64, 3.28]){ mesh(new THREE.CylinderGeometry(.08, .09, 1.25, 14), wood, gx, .62, FZ1, fence); const c = mesh(new THREE.SphereGeometry(.11, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), snowCap, gx, 1.25, FZ1, fence, { cast:false }); c.scale.y = .55; }
-  for (let b = 0; b < 5; b++) mesh(new THREE.BoxGeometry(.25, .78, .04), b % 2 ? wood : woodD, 1.88 + b * .29, .45, FZ1, fence);
-  for (const y of [.25, .7]) mesh(new THREE.BoxGeometry(1.46, .08, .05), woodD, 2.46, y, FZ1 + .03, fence);
+  // the leaf hangs on the left post and swings into the yard (updateGate)
+  gateLeaf = new THREE.Group(); gateLeaf.position.set(1.71, 0, FZ1); fence.add(gateLeaf);
+  for (let b = 0; b < 5; b++) mesh(new THREE.BoxGeometry(.25, .78, .04), b % 2 ? wood : woodD, 1.88 + b * .29 - 1.71, .45, 0, gateLeaf);
+  for (const y of [.25, .7]) mesh(new THREE.BoxGeometry(1.46, .08, .05), woodD, 2.46 - 1.71, y, .03, gateLeaf);
   mesh(new THREE.BoxGeometry(1.8, .1, .1), wood, 2.46, 1.2, FZ1, fence); mesh(new THREE.BoxGeometry(1.84, .05, .14), snowCap, 2.46, 1.27, FZ1, fence, { cast:false });
 }
 const mailbox = new THREE.Group(); mailbox.position.set(-5.2, 0, 9.4); scene.add(mailbox);
@@ -4844,9 +4855,30 @@ function arriveKnocking(){
     setTimeout(() => { if (mode === 'play') toast(g.data.name + ' stamps the snow off their boots. Close the door!'); }, 900 + k * 1200);
   });
 }
+// Guests come up the road, in through the front gate and along the path, then knock. They set off early enough
+// to knock on time; a snowed-in path slows them down.
+const APPROACH_S = 14;
+function approachDoor(g, dt){
+  if (!g.p){
+    const p = makePerson(g.data.look); scene.add(p); g.p = p; attachCarry(g);   // tagged only once they knock, so there's nothing to click on the road
+    const k = guests.filter(x => x !== g && (x.state === 'knocking' || x.approach)).length;
+    const door = new THREE.Vector3(2.0 + k * .75, 0, 4.35 + k * .35);
+    g.path = [new THREE.Vector3(2.6 + k * .3, 0, 15.5 + k * 1.2), new THREE.Vector3(2.46, 0, 12.0), new THREE.Vector3(2.4, 0, 10.4), new THREE.Vector3(2.32, 0, 6.3), door];
+    p.position.copy(g.path[0]); p.rotation.y = Math.PI; g.walk = null; g.rise = false; g.approach = true;
+  }
+  const p = g.p, slow = 1 - snowedIn() * .45;
+  const done = pathWalk(g, p, dt, .95 * slow);
+  if (p.position.z < 5.25) p.position.y = .07;   // up on the porch boards
+  if (!done && N.time < g.knockAt + 40) return;   // never left waiting on the road for long
+  if (!done){ p.position.copy(g.path.at(-1)); standStill(p); }
+  p.position.y = .07; p.rotation.y = Math.PI;
+  g.approach = false; g.walk = null; g.waited = true; g.state = 'knocking'; g.nextKnock = 0;
+  tag(p, 'guest' + guests.indexOf(g));
+}
 function updateGuests(dt, t){
+  updateGate(dt);
   guests.forEach(g => {
-    if (g.state === 'none' && N.time >= g.knockAt){ g.state = 'knocking'; g.nextKnock = 0; }
+    if (g.state === 'none' && (g.approach || N.time >= g.knockAt - APPROACH_S)) approachDoor(g, dt);
     if (g.state === 'knocking'){
       g.nextKnock -= dt;
       if (!g.p){
