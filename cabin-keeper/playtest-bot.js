@@ -6,7 +6,7 @@ window.runBotNight = async function(night, ups = {}, opts = {}){
   const C = __CK, T = C.THREE, G = C.G;
   G.tutDone = true; G.wishTutDone = true; G.stock = 10; G.up = Object.assign({}, ups); G.night = night; G.plan = { night, event:opts.event || null, challenge:null };
   if (opts.gifts) opts.gifts.forEach(k => { G.gifts[k] = true; });
-  C.startNight(); C.applyUpgrades && C.applyUpgrades();
+  C.startNight(); C.applyUpgrades && C.applyUpgrades(); C.N.open = true;   // the bot opens up straight away
   const N = C.N, S = { idle:0, walk:0, work:0, clicks:0, failed:0, wishes:0, log:[] };
   const posOf = id => { let o = null; C.scene.traverse(m => { if (!o && m.isMesh && m.userData.id === id && (m.visible !== false)) o = m; }); if (!o) return null; return new T.Box3().setFromObject(o).getCenter(new T.Vector3()); };
   let me = new T.Vector3(.6, 0, 1.3);

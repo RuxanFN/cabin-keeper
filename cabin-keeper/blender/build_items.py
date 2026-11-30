@@ -918,6 +918,36 @@ put(tube_c('StaffShaft', [(x, 0, .25), (x + .01, 0, -.3), (x - .01, 0, -.9)], .0
 put(tube_c('StaffKnot', [(x, 0, .25), (x + .04, 0, .32), (x + .02, 0, .38), (x - .02, 0, .35)], .022, M['Hickory'], seg=8), st)
 put(ico('StaffGem', .035, (x + .005, 0, .33), mat('StaffGem', 0x9FD9F0, .1), sub=2), st)
 
+# ----- the OPEN / CLOSED sign that hangs inside the front door: a cream board with a painted border, raised letters on
+#       both faces (OPEN on the -Y face, CLOSED on the +Y face), on a loop of twine from a brass nail.
+#       Origin at the nail; the board hangs below it.
+x = 18.5
+sg = item('Item_opensign', x)
+M['SignBoard'] = mat('SignBoard', 0xEFE3C6, .8); M['SignEdge'] = mat('SignEdge', 0x8A5A36, .7)
+M['SignOpen'] = mat('SignOpen', 0x3F6B55, .6); M['SignClosed'] = mat('SignClosed', 0x9C3B2E, .6); M['Nail'] = mat('SignNail', 0xC9A04F, .3)
+BW, BH, BT, top = .34, .14, .016, -.075
+put(box('SignBoardBody', (BW, BT, BH), (x, 0, top - BH / 2), M['SignBoard'], bevel=.006), sg)
+for sy in (-1, 1):   # a painted border on both faces
+    for (w, h, dx, dz) in ((BW - .02, .007, 0, BH / 2 - .012), (BW - .02, .007, 0, -BH / 2 + .012), (.007, BH - .024, BW / 2 - .012, 0), (.007, BH - .024, -BW / 2 + .012, 0)):
+        put(box('SignBorder', (w, .002, h), (x + dx, sy * (BT / 2 + .001), top - BH / 2 + dz), M['SignEdge']), sg)
+def letters(word, face, m, size):
+    bpy.ops.object.text_add(location=(0, 0, 0)); t = bpy.context.active_object
+    t.data.body = word; t.data.size = size; t.data.extrude = .0025; t.data.align_x = 'CENTER'; t.data.align_y = 'CENTER'
+    bpy.ops.object.convert(target='MESH'); t.name = 'SignText' + word.title()
+    t.rotation_euler = (math.pi / 2, 0, 0 if face < 0 else math.pi)        # stand it up, reading the right way from its side
+    t.location = (x, face * (BT / 2 + .0035), top - BH / 2)
+    t.data.materials.clear(); t.data.materials.append(m)
+    select_only(t); bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    return t
+put(letters('OPEN', -1, M['SignOpen'], .085), sg)
+put(letters('CLOSED', 1, M['SignClosed'], .066), sg)
+# twine loop up to a brass nail
+for sx in (-1, 1):
+    put(tube_c('SignTwine%d' % (sx + 1), [(x + sx * (BW / 2 - .03), 0, top - .002), (x + sx * .05, 0, top * .45), (x, 0, -.004)], .0018, M['Twine'], seg=4), sg)
+    put(ico('SignEyelet%d' % (sx + 1), .006, (x + sx * (BW / 2 - .03), 0, top - .004), M['Nail'], sub=1), sg)
+put(cone('SignNail', .007, .007, .03, (x, -.006, 0), M['Nail'], verts=6, rot=(math.pi / 2, 0, 0)), sg)
+put(cone('SignNailHead', .011, .011, .004, (x, -.021, 0), M['Nail'], verts=8, rot=(math.pi / 2, 0, 0)), sg)
+
 # ----- a wool coat hanging from a hook: lofted body, hanging sleeves, collar, buttons and pockets. Origin = the hook point; front faces +Y
 x = 10.6
 ct = item('Item_coat', x)
