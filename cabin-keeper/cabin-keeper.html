@@ -5607,6 +5607,8 @@ const SNOWCELLS = [];
       const st = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, .04, 7), stoneM); st.position.set(x + ox, .012, z + oz); st.rotation.y = rnd() * 3; st.receiveShadow = true; scene.add(st); }
   };
   [-1.9, -.9, .1, 1.1, 2.1, 3.1, 4.0].forEach((x, i) => mk(x, 4.35, i === 6 ? .9 : 1.0, 1.5, .075, 'porch'));
+  { const under = new THREE.Mesh(new THREE.PlaneGeometry(6.85, 1.5), new THREE.MeshStandardMaterial({ color:0x1E130D, roughness:1 }));   // the dark space under the deck, so the gaps between boards read as shadow, not as the yard's snow
+    under.rotation.x = -Math.PI / 2; under.position.set(1.025, .04, 4.35); scene.add(under); }
   for (let z = 5.85; z < 11; z += .95) mk(2.35, z, 1.1, .95, 0, 'path');
 }
 function digPile(P){
@@ -5686,7 +5688,7 @@ function drawSnowCell(c, dt){
     const d0 = c.disp[i], d = d0 + (c.lv[i] - d0) * k; c.disp[i] = d; if (Math.abs(d - d0) > 1e-4) moved = true;
     const t = c.patch[i] * .4, cover = d <= t ? 0 : (d - t) / (1 - t);   // thin snow lies in patches; it fills in as it deepens
     const h = c.base[i] * Math.pow(cover, .65);
-    p.setY(i, h < .012 ? -.03 : h); if (h >= .012) any = true;   // too thin to show: tuck it under the boards, so a patch's edge is ragged
+    p.setY(i, h < .012 ? -.07 : h); if (h >= .012) any = true;   // too thin to show: tuck it under the boards, so a patch's edge is ragged
   }
   if (moved || c.dirty){
     for (let i = 0; i < p.count; i++){   // thin snow is grey-blue where the boards show through; trodden snow packs bluer
@@ -5768,6 +5770,8 @@ function shovelSnowCell(c, at){
     snowBarBump(0, ['', 'A quarter clear', 'Halfway there', 'Nearly done'][q]); }
   if (q === 4 && ms[area] < 4){ ms[area] = 4;   // this section is done
     comboNote(8, true); snowBarBump(0, nm + ' clear!'); coinFly(2); toast('The ' + area + ' is clear.');
+    for (const k of SNOWCELLS) if (k.area === area){ k.lv.fill(SNOW_BARE); k.pack.fill(0); k.dirty = true; cellLevel(k); }   // the last specks go with it
+    measureClear();
     for (const k of SNOWCELLS) if (k.area === area) for (let n = 0; n < 3; n++)
       bit(BITMAT.snow, k.x + (R() - .5) * k.w, .05, k.z + (R() - .5) * k.d, (R() - .5) * .5, 1.2 + R() * 1.4, (R() - .5) * .5, .014 + R() * .014, 1.1); }
   if (!N.snowClear && ms.porch === 4 && ms.path === 4){
