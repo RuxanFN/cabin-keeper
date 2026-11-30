@@ -1469,8 +1469,8 @@ for (let i = 0; i < 9; i++){
   const stub = mesh(new THREE.CylinderGeometry(.045, .048, .4, 6), MAT.log, 0, 0, 0, l); stub.rotation.z = Math.PI / 2; stub.name = 'stub';
   basket.add(l); basketLogs.push(l);
 }
-const supplyChest = new THREE.Group(); supplyChest.position.set(2.45, 0, .9); supplyChest.rotation.y = -Math.PI / 2; scene.add(supplyChest);
-collider(2.22, 2.68, .52, 1.28);
+const supplyChest = new THREE.Group(); supplyChest.position.set(.38, 0, 2.68); supplyChest.rotation.y = Math.PI; scene.add(supplyChest);   // against the front wall, under the coat and the mitten pegs
+collider(-.01, .77, 2.45, 2.91);
 const coatHook = new THREE.Group(); coatHook.position.set(-.08, 1.8, 2.875); scene.add(coatHook);
 let coatModel = null;
 function dressChestCoat(){
@@ -3564,7 +3564,7 @@ function catHelper(inside){
     cold.catHelped = true;
     const gp = cold.p.position, p = catSpotNear(gp.x, gp.z, [.55, .7, .85]);
     if (p){ if (CAT.pose === 'sleep') CAT.pose = 'sit'; catGoToPoint(p, { pose:'loaf', faceAt:[gp.x, gp.z], timer:45, guest:cold }, 1.1);
-      catHint('cold', G.catName + ' curls up against ' + cold.data.name + ' to warm them. They still need a quilt from the chest by the bed.'); }
+      catHint('cold', G.catName + ' curls up against ' + cold.data.name + ' to warm them. They still need a quilt from the chest by the door.'); }
     return;
   }
   // the fire is dying
@@ -4246,7 +4246,7 @@ function needInfo(g, k){
       else how = unlockedRecipes().includes(g.data.likes) ? 'Fill a basket at the pantry with ' + RECIPE_PARTS[g.data.likes].core.map(i => ING[i].word).join(' and ') + ', then tip it into the pot' : "You don't know that recipe yet. Any hot bowl will do";
       return { e:'🍲', title:'Hungry for ' + dish + (g.avoid ? ' (no ' + g.avoid.word + ')' : ''), how };
     }
-    case 'cold': return { e:'🧣', title:'Freezing', how:N.blanket ? 'Give them the quilt you are holding' : 'Take a quilt from the chest beside your bed' };
+    case 'cold': return { e:'🧣', title:'Freezing', how:N.blanket ? 'Give them the quilt you are holding' : 'Take a quilt from the chest by the door' };
     case 'cocoa': return { e:'☕', title:'Wants hot cocoa', how:N.cup ? 'Give them your mug of cocoa' : N.kettle === 'empty' ? 'Put the kettle on (on the hearth, left of the fire)' : N.kettle === 'heating' ? 'The kettle is heating (' + Math.floor(N.kheat * 100) + '%). Wait for the whistle' : 'Pour a mug at the kettle: hold E, let go at the line' };
     case 'company': return { e:'💬', title:'Lonely', how:'Sit in a chair near them, or stand right beside them (' + Math.min(100, Math.floor((g.compT || 0) / 12 * 100)) + '%)' };
     case 'cat': return { e:'🐾', title:'Wants to meet ' + cat, how:CAT.carried ? 'Carry ' + cat + ' over and press E on them' : 'Pick up ' + cat + ' (look at her, press E) and bring her over' };
@@ -7080,7 +7080,7 @@ placeExtra('Up_window', 'windows', [-1.7, 1.525, 2.97], Math.PI);
 placeExtra('Up_window', 'windows', [-3.97, 1.525, .3], Math.PI / 2);
 placeExtra('Up_window', 'windows', [3.97, 1.525, -1.9], -Math.PI / 2, [1 / 1.3, .85 / 1.05, 1]);
 placeExtra('Up_firedogs', 'hearth', [0, .15, -2.52]);                       // a bigger hearth: firedogs to hold more wood
-placeExtra('Up_quiltstack', 'quilts', [2.45, 0, 1.5], .1);                 // extra quilts, ready by the chest
+placeExtra('Up_quiltstack', 'quilts', [-.3, 0, 2.7], 0);                   // extra quilts, ready beside the chest
 // the inn grows: a sign over the porch, a corkboard for postcards, herbs drying by the pantry, a plaque by the door
 placeExtra('Deco_sign', 'tier1', [0, 2.4, 5.1]);
 placeExtra('Deco_corkboard', 'cork', [-.63, 1.58, 2.97], Math.PI);   // between the front window and the coat pegs
@@ -7381,7 +7381,7 @@ let wishTut = null;
 function wishSteps(g, k){
   const nm = g.data.name, at = () => g.p ? [g.p.position.x, 1.95, g.p.position.z] : null, open = () => pending(g).includes(k);
   switch (k){
-    case 'cold': return [{ text:nm + ' is freezing. Take a quilt from the chest beside your bed.', at:() => [2.45, .85, .9], done:() => N.blanket || !open() },
+    case 'cold': return [{ text:nm + ' is freezing. Take a quilt from the chest by the door.', at:() => [.38, .85, 2.68], done:() => N.blanket || !open() },
       { text:'Now give the blanket to ' + nm + ': look at them and press E.', at, done:() => !open() }];
     case 'cocoa': return [{ text:'Put the kettle on. It sits on the hearth, to the left of the fire.', at:() => KETTLE_AT, done:() => N.kettle !== 'empty' || N.cup || !open() },
       { text:'When it whistles, pour: hold E at the kettle and let go when the cocoa reaches the green line.', at:() => KETTLE_AT, done:() => N.cup || !open() },
@@ -8039,7 +8039,7 @@ function tipText(){
   if (isOutside() && N.body < 40) return 'You\'re getting cold. Head inside.';
   if (N.drafts.length && N.wood) return 'Board up the draft with a piece of firewood.';
   if (N.blanket) return 'Bring the blanket to the guest who is shivering.';
-  if (coldGuest()) return 'A guest is freezing. Take a quilt from the chest beside the bed.';
+  if (coldGuest()) return 'A guest is freezing. Take a quilt from the chest by the door.';
   if (N.bowl && guests.some(g => g.state === 'sitting')) return 'Bring the bowl to a hungry guest.';
   { const g = guests.find(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).some(k => k !== 'food'));
     if (g){ const k = pending(g).find(k => k !== 'food');

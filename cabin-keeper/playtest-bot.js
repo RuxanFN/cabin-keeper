@@ -49,7 +49,7 @@ window.runBotNight = async function(night, ups = {}, opts = {}){
     if (hungry.length && !N.veg && (N.pot === 'empty' || (C.U('pot2') && N.pot2 && N.pot2.state === 'empty')) && (N.pot !== 'cooking' || hungry.length > 1)){
       const r = wanted(); for (const k of PARTS[r] || PARTS.soup) aimUse('ing_' + k, shelfStand); continue; }
     if (N.veg){ aimUse(N.pot === 'empty' ? 'pot' : 'pot2', [.4, -1.6]); continue; }
-    if (cold && !N.blanket){ aimUse('chest', [2.45, .2]); continue; }
+    if (cold && !N.blanket){ aimUse('chest', [.38, 1.9]); continue; }
     if (cocoa && N.kettle === 'empty' && !N.cup){ aimUse('kettle', [-.9, -1.3]); continue; }
     if (cocoa && N.kettle === 'ready' && !N.cup){ walkTo(-.9, -1.3); step(3); S.work += 3; N.kettle = 'empty'; N.cup = true; N.cupQ = 'ok'; continue; }   // pour (approximated)
     if (lonely){ const p = lonely.p.position; walkTo(p.x + .6, p.z + .5); step(13); S.work += 13; continue; }
