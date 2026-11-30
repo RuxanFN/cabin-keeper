@@ -25,7 +25,10 @@ export function driveDrop() {
   const zipPath = path.join(dist, zipName);
   fs.rmSync(zipPath, { force: true });
   // Windows' built-in tar writes zips and, unlike Compress-Archive, works while the exe is open.
-  execFileSync('tar', ['-a', '-c', '-f', zipName, dirName], { cwd: dist, stdio: 'inherit' });
+  // Call it by full path: from Git Bash, plain `tar` is GNU tar, which ignores -a and writes a tar file named .zip.
+  const winTar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  execFileSync(winTar, ['-a', '-c', '-f', zipName, dirName], { cwd: dist, stdio: 'inherit' });
+  if (fs.readFileSync(zipPath).subarray(0, 2).toString() !== 'PK') throw new Error(`${zipName} is not a real zip`);
 
   // Same file name every time, so Drive keeps one file (with version history) and the shared link never changes.
   fs.copyFileSync(zipPath, path.join(folder, zipName));
