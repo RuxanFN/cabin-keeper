@@ -92,6 +92,18 @@ def torus(name, major, minor, loc, m, rot=(0, 0, 0), seg=14, ring=6):
     bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, major_segments=seg, minor_segments=ring, location=loc, rotation=rot)
     return finish(bpy.context.active_object, name, m)
 
+def hem(name, body, minor, m, z=None, sink=.45, seg=20, ring=6):
+    """A band that hugs an oval body: measured from the body's own mesh, so it sits on the cloth instead of hovering
+    off the front and back like a hoop. z defaults to just above the body's lowest edge."""
+    vs = [body.matrix_world @ v.co for v in body.data.vertices]
+    if z is None: z = min(v.z for v in vs) + minor * .9
+    band = [v for v in vs if abs(v.z - z) < .03]
+    rx, ry = max(abs(v.x) for v in band), max(abs(v.y) for v in band)
+    o = torus(name, rx - minor * sink, minor, (0, 0, z), m, seg=seg, ring=ring)
+    o.scale = (1, (ry - minor * sink) / (rx - minor * sink), 1)
+    select_only(o); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return o
+
 def arc(name, major, minor, loc, m):
     import bmesh
     bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, major_segments=16, minor_segments=5, location=(0, 0, 0), rotation=(0, math.pi / 2, 0))
@@ -424,14 +436,13 @@ def build_person():
     # other outfits: a puffy parka with a fur hem, and a knit roll-neck sweater (its hips show where the long coat would be)
     parka = blob('Coat_parka', [{'co': (0, 0, z), 'r': .19, 'size': (1.06, .8, .5)} for z in (1.16, 1.03, .9, .77)] +
                  [{'co': (.17, 0, 1.2), 'r': .085}, {'co': (-.17, 0, 1.2), 'r': .085}], COAT, res=.025, ratio=.45)
-    parent_keep(torus('ParkaHem', .2, .035, (0, 0, .69), HATT, seg=18, ring=6), parka)
+    parent_keep(hem('ParkaHem', parka, .032, HATT), parka)
     parent_keep(box('ParkaZip', (.012, .01, .5), (0, -.168, .97), TRIM), parka)
     parent_keep(parka, torso)
     sweater = blob('Coat_sweater', [{'co': (0, 0, 1.08), 'r': .175, 'size': (1.04, .74, 1.1)}, {'co': (0, 0, .92), 'r': .175, 'size': (1.03, .76, .75)},
                                     {'co': (.17, 0, 1.19), 'r': .08}, {'co': (-.17, 0, 1.19), 'r': .08}], COAT, res=.025, ratio=.45)
-    parent_keep(torus('SweaterHem', .178, .026, (0, 0, .83), COATD, seg=18, ring=6), sweater)
+    parent_keep(hem('SweaterHem', sweater, .024, COATD, z=.83), sweater)
     parent_keep(torus('RollNeck', .085, .04, (0, 0, 1.32), COAT, seg=14, ring=6), sweater)
-    for k in range(3): parent_keep(torus('KnitRib%d' % k, .182, .006, (0, 0, 1.0 - k * .07), COATD, seg=18, ring=4), sweater)
     parent_keep(blob('Hips', [{'co': (0, 0, .73), 'r': .17, 'size': (1.05, .78, .62)}], PANTS, res=.02, ratio=.5), sweater)
     parent_keep(sweater, torso)
     # a long cape from the shoulders (the wizard, the knight, the Winter Queen)
