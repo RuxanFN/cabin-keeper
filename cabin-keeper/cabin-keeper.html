@@ -3787,7 +3787,7 @@ function attachCarry(g){
   g.carry = c; g.carryHeld = true;
 }
 // once seated, the bag goes on the floor at their feet, on the side away from the walkway
-const CARRY_SPOT = [[.58, -.05], [.3, .55], [-.9, .15]];   // per seat, checked in game: beside the armchair, at the foot of the cot, past the bench's end   // per seat: [sideways, forward] from the seat, in the seat's frame
+const CARRY_SPOT = [[.58, -.05], [.3, .55], [-.9, .15], [-.5, -.15]];   // per seat, checked in game: beside the armchair, at the foot of the cot, past the bench's end   // per seat: [sideways, forward] from the seat, in the seat's frame
 function setDownCarry(g){
   const c = g.carry; if (!c || !g.carryHeld) return;
   g.carryHeld = false; c.parent && c.parent.remove(c); scene.add(c);
@@ -5098,6 +5098,7 @@ const UPGRADES = [
   { id:'kettle2',  cat:'Kitchen',  name:'Copper kettle',          cost:25,  desc:'Cocoa is ready twice as fast.' },
   { id:'cot',      cat:'Rooms',    name:'Guest cot',              cost:60,  desc:'Room for a second guest each night.' },
   { id:'bench',    cat:'Rooms',    name:'Fireside bench',         cost:110, desc:'Room for a third guest.' },
+  { id:'loft',     cat:'Rooms',    name:'Sleeping loft',          cost:160, desc:'A loft over your bed, with a ladder and a fourth bed. One more guest takes supper at the table, then climbs up to sleep.' },
   { id:'nookfire', cat:'Rooms',    name:'Fireside nook',          cost:30,  desc:'A footstool and a reading lamp by the armchair. Guests who love the fire adore it.' },
   { id:'nookquiet',cat:'Rooms',    name:'Quiet corner',           cost:30,  desc:'A curtain and a little bookshelf by the cot. For guests who want peace and quiet.' },
   { id:'nookview', cat:'Rooms',    name:'Window seat cushions',   cost:25,  desc:'Plump cushions on the bench by the window. For guests who like to watch the snow.' },
@@ -5126,7 +5127,13 @@ const SEATS = [
   { p:[1.62, 0, -1.21], h:.53, ry:() => guestChair.rotation.y, via:[[2, 0, 2.2], [.95, 0, -.45]] },
   { p:[-3.42, 0, -.15], h:.41, ry:() => Math.PI / 2, via:[[2, 0, 2.2], [.3, 0, .5], [-2.85, 0, -.15]] },
   { p:[-1.3, 0, 2.5], h:.52, ry:() => Math.PI, via:[[2, 0, 2.2], [-1.3, 0, 1.9]] },
+  { p:[-2.75, 0, .95], h:.47, ry:() => 0, via:[[2, 0, 2.2], [.3, 0, .55], [-1.6, 0, .75]], front:[-2.15, 0, .95], noPack:true },   // the loft guest eats at the table
 ];
+// where a guest stands before sitting down: in front of the seat, or beside it (the dining chair has the table in front)
+const seatFront = (s, d = .62) => s.front ? new THREE.Vector3(...s.front) : new THREE.Vector3(s.p[0] + Math.sin(s.ry()) * d, 0, s.p[2] + Math.cos(s.ry()) * d);
+// the seats you have: the armchair always, then whatever furniture you've bought (a seat number is its place in SEATS)
+const availableSeats = () => [0, ...(U('cot') ? [1] : []), ...(U('bench') ? [2] : []), ...(U('loft') ? [3] : [])];
+const seatCount = () => availableSeats().length;
 
 /* ---------- Upgrade props (hidden until bought) ---------- */
 const innProps = {}, propColliders = {};
@@ -5168,6 +5175,15 @@ prop('cot', g => {
 });
 propCollider('cot', -3.95, -3.15, -1.15, .85);
 let cotBlanketParts = [innProps.cot.children[6], innProps.cot.children[7]].filter(Boolean);
+prop('loft', g => {
+  const m = propClone('Prop_loft'); if (!m) return;
+  g.add(m); g.userData.quilt = []; m.traverse(o => { if (o.isMesh && /^LoftQuilt/.test(o.name)) g.userData.quilt.push(o); });
+  const fl = m.getObjectByName('LoftFlame');
+  if (fl){ mesh(new THREE.IcosahedronGeometry(.012, 0), new THREE.MeshBasicMaterial({ color:0xffd28a }), 0, 0, 0, fl, { cast:false });
+    const l = new THREE.PointLight(0xFFB868, .9, 2.6, 2); fl.add(l); }   // the candle by the pillow
+});
+propCollider('loft', 1.98, 2.5, -.46, .06);   // the ladder's foot
+const loftQuilt = on => { const q = innProps.loft && innProps.loft.userData.quilt; if (q) q.forEach(o => { o.visible = on; }); };
 prop('bench', g => {
   g.position.set(-1.3, 0, 2.62);
   mesh(new THREE.BoxGeometry(1.2, .08, .4), std(0x7A4E31), 0, .42, 0, g);
@@ -5398,7 +5414,7 @@ dressCabin();
 const PSEATS = [
   { id:'seat_rocker', g:() => rocker, p:[-1.75, -1.15], ry:() => rocker.rotation.y, eye:1.08, lapY:.64, name:'the rocking chair', rock:true },
   { id:'seat_arm', g:() => guestChair, p:[1.7, -1.15], ry:() => guestChair.rotation.y, eye:1.1, lapY:.63, name:'the armchair', guest:0 },
-  { id:'seat_dine0', g:() => diningChairs[0], p:[-2.75, .95], ry:() => 0, eye:1.1, lapY:.6, name:'the chair' },
+  { id:'seat_dine0', g:() => diningChairs[0], p:[-2.75, .95], ry:() => 0, eye:1.1, lapY:.6, name:'the chair', guest:3 },
   { id:'seat_dine1', g:() => diningChairs[1], p:[-2.75, 2.45], ry:() => Math.PI, eye:1.1, lapY:.6, name:'the chair' },
   { id:'seat_bench', g:() => innProps.bench, p:[-1.3, 2.55], ry:() => Math.PI, eye:1.1, lapY:.62, name:'the bench', guest:2, need:'bench' },
 ];
@@ -5475,12 +5491,14 @@ function clearGuests(){
   guests.forEach(g => { if (g.p){ scene.remove(g.p); const ri = rayTargets.indexOf(g.p); if (ri >= 0) rayTargets.splice(ri, 1); } if (g.bubble) scene.remove(g.bubble); if (g.blanket) scene.remove(g.blanket); dropCarry(g); if (g.chat) scene.remove(g.chat.sp); if (g.lapQuilt) g.lapQuilt.parent && g.lapQuilt.parent.remove(g.lapQuilt); if (g.spoon){ g.spoon.parent && g.spoon.parent.remove(g.spoon); g.spoon = null; } });   // the spoon hangs off the scene, not the guest
   guests.length = 0;
   cotBlanketParts.forEach(m => { m.visible = true; });
+  loftQuilt(true);
 }
 function resetGuests(){
   clearGuests(); guestSeq = 0; usedTonight.clear();
-  const seats = 1 + (U('cot') ? 1 : 0) + (U('bench') ? 1 : 0), n = G.night;
+  const seats = seatCount(), n = G.night;
   const story = STORY_NIGHTS[n] !== undefined && n !== FINAL_NIGHT ? TRAVELERS[STORY_NIGHTS[n]] : null;
-  const want = n === FINAL_NIGHT || N.event === 'reunion' ? seats : n === 1 ? 1 : n <= 3 ? 1 + (R() < .4 ? 1 : 0) : n <= 8 ? 2 + (R() < .35 ? 1 : 0) : 2 + (R() < .7 ? 1 : 0);
+  let want = n === FINAL_NIGHT || N.event === 'reunion' ? seats : n === 1 ? 1 : n <= 3 ? 1 + (R() < .4 ? 1 : 0) : n <= 8 ? 2 + (R() < .35 ? 1 : 0) : 2 + (R() < .7 ? 1 : 0);
+  if (seats > 3 && n >= 4 && want === 3 && R() < .5) want = 4;   // with the loft, some nights a fourth traveler
   const list = story ? [story] : [];
   if (story && story.partner && COMPANIONS[story.partner]) list.push({ ...COMPANIONS[story.partner], look:{ ...COMPANIONS[story.partner].look } });
   if (n === FINAL_NIGHT || N.event === 'reunion'){   // festival or reunion: friends you've made come back
@@ -5513,7 +5531,7 @@ function resetGuests(){
   // seat guests where they'd like to be: by the fire (armchair), somewhere quiet (cot), or by the window (bench)
   const PREF_SEAT = { warm:0, quiet:1, view:2 }, chosen = list.slice(0, seats);
   chosen.forEach(d => { if (!d.pref) d.pref = ['warm', 'quiet', 'view'][(R() * 3) | 0]; });
-  const order = [], free = [...Array(seats).keys()];
+  const order = [], free = availableSeats();
   chosen.forEach(d => { const want = PREF_SEAT[d.pref]; if (free.includes(want)){ order.push([d, want]); free.splice(free.indexOf(want), 1); } else order.push([d, null]); });
   order.forEach(o => { if (o[1] === null) o[1] = free.shift(); });
   order.sort((a, b) => chosen.indexOf(a[0]) - chosen.indexOf(b[0]));
@@ -5600,7 +5618,7 @@ function journalHtml(){
     + (G.keepsakes && G.keepsakes.length ? '<h4>On the mantel</h4><ul class="keeps">' + G.keepsakes.map(k => `<li>${KEEPSAKES[k.kind]}<small>from ${k.from}, night ${k.night}</small></li>`).join('') + '</ul>' : '');
 }
 function addLateGuest(){
-  const seats = 1 + (U('cot') ? 1 : 0) + (U('bench') ? 1 : 0);
+  const seats = seatCount();
   if (guests.length >= seats){ toast('A lantern bobs past on the road below. They must have found shelter somewhere else.'); return; }
   const data = genericGuest(), extra = makeNeeds(data);
   extra.needs.cold = { t:60, max:60, done:false, failed:false };
@@ -5946,7 +5964,7 @@ function arriveKnocking(){
     if (sv > .55 && g.needs && !g.needs.cold){ g.needs.cold = { t:60, max:60, done:false, failed:false }; setTimeout(() => toast(g.data.name + ' stamps snow off their boots. The path was knee deep. They need warming up.'), 900 + k * 600); }
     else if (sv < .15 && !g.pathThanks){ g.pathThanks = true; setTimeout(() => { coinFly(2); toast(g.data.name + ': "Someone shovelled the path! Bless you." +2'); }, 900 + k * 600); }
     g.talked = g.talked || false;   // from here on the overhead bubble may show their wishes
-    const sry = seat.ry(), front = new THREE.Vector3(seat.p[0] + Math.sin(sry) * .62, 0, seat.p[2] + Math.cos(sry) * .62);
+    const front = seatFront(seat);
     g.path = [from, ...seat.via.map(v => new THREE.Vector3(...v)), front]; g.sitA = null; g.walk = null; g.walkDone = false; g.rise = false;
     N.chores.door = true;
     setTimeout(() => { if (mode === 'play') toast(g.data.name + ' stamps the snow off their boots. Close the door!'); }, 900 + k * 1200);
@@ -6011,6 +6029,7 @@ function updateGuests(dt, t){
       if (g.walkDone){
         g.state = 'sitting'; g.seatedAt = N.time; hangCoat(g); p.position.set(...SEATS[g.seat].p); p.position.y = .02; setDownCarry(g);
         p.rotation.y = SEATS[g.seat].ry(); poseSit(p, true, SEATS[g.seat].h);
+        if (SEATS[g.seat].noPack){ const bp = p.getObjectByName('Backpack'); if (bp) bp.visible = false; }   // a backpack comes off for a chair with a slatted back
         if (N.doorOpen && !isOutside() && !guests.some(x => x !== g && (x.state === 'arriving' || x.state === 'knocking'))){ toggleDoor(); toast(g.data.name + ' pulls the door shut behind them.'); }
       }
       return;
@@ -6019,6 +6038,7 @@ function updateGuests(dt, t){
     g.warmSum += N.cabin * dt; g.warmN += dt;
     if (g.state === 'sitting' || g.state === 'fed') updateNeeds(g, dt, t);
     if (g.hearth){ updateHearth(g, dt, t); return; }
+    if (g.anim === 'toloft'){ updateLoftClimb(g, dt, t); return; }
 
     const br = 1 + Math.sin(t * 1.6 + g.seat) * .012; p.userData.torso.scale.set(1, br, 1);
     const pu = p.userData;
@@ -6143,7 +6163,7 @@ function updateGuests(dt, t){
         if (u.knees){ u.knees[0].rotation.x = side * .3; u.knees[1].rotation.x = side * .22; }
         if (u.arms){ u.arms[0].rotation.set(.08, 0, .04); u.arms[1].rotation.set(.08, 0, -.04); }   // arms stay down by the sides, under the blanket
         // the blanket rides with the sleeper: shifts toward the roll and puffs up a little over the raised shoulder
-        if (g.blanket){ g.blanket.rotation.z = -k * .12; g.blanket.position.set(-3.55 + k * .05, side * .04, .03); g.blanket.scale.set(1 + side * .2, 1 + side * .45, 1.12); }
+        if (g.blanket){ const b = g.bedAt || [-3.55, 0, .03]; g.blanket.rotation.z = -k * .12; g.blanket.position.set(b[0] + k * .05, b[1] + side * .04, b[2]); g.blanket.scale.set(1 + side * .2, 1 + side * .45, 1.12); }
       } else {
         u.head.rotation.x = .35 + Math.sin(t * .5 + g.seat) * .04; u.head.rotation.z = .15 + k;   // nod and slump to one side
         u.torso.rotation.z = k * .25;
@@ -6203,8 +6223,8 @@ function wantsHearth(g){
 }
 function startHearth(g){
   const taken = guests.filter(x => x.hearth).map(x => x.hearth.spot), spot = [0, 1].sort((a, b) => Math.abs(HEARTH_SPOTS[a][0] - g.p.position.x) - Math.abs(HEARTH_SPOTS[b][0] - g.p.position.x)).find(i => !taken.includes(i));
-  const seat = SEATS[g.seat], sry = seat.ry(), front = new THREE.Vector3(seat.p[0] + Math.sin(sry) * .62, 0, seat.p[2] + Math.cos(sry) * .62);
-  const S = HEARTH_SPOTS[spot], via = g.seat === 1 ? [new THREE.Vector3(-.95, 0, -.35)] : g.seat === 2 ? [new THREE.Vector3(-.6, 0, .9)] : [];
+  const seat = SEATS[g.seat], front = seatFront(seat);
+  const S = HEARTH_SPOTS[spot], via = g.seat === 1 ? [new THREE.Vector3(-.95, 0, -.35)] : g.seat === 2 ? [new THREE.Vector3(-.6, 0, .9)] : g.seat === 3 ? [new THREE.Vector3(-1.1, 0, .25)] : [];
   g.hearth = { ph:'walk', spot, t:0, front, back:[new THREE.Vector3(S[0], 0, S[1]), ...[...via].reverse(), front] };
   g.path = [g.p.position.clone().setY(0), front, ...via, new THREE.Vector3(S[0], 0, S[1])]; g.walk = null; g.rise = true; g.riseH = seat.h;
   if (g.lapQuilt) g.lapQuilt.visible = false;
@@ -6485,6 +6505,72 @@ function lieDown(g){
   g.blanket.position.set(-3.55, 0, .03); g.blanket.scale.set(1, 1, 1.12); g.blanket.visible = true;
   cotBlanketParts.forEach(m => { m.visible = false; });
 }
+/* ---------- The sleeping loft: the fourth guest eats at the table, then at bedtime walks to the ladder by your bed,
+   climbs up hand over hand, steps onto the deck, sits on the edge of the mattress and lies down under their quilt. */
+const LOFT = { foot:[1.74, -.2], deckY:2.64, climbTo:2.0, x0:2.02, x1:2.47, top:3.15, sit:[2.95, -.35], bed:[3.45, -.4] };   // sit on the rug facing the end of the loft, then lie back onto the mattress
+const loftLadderX = y => LOFT.x0 + (LOFT.x1 - LOFT.x0) * y / LOFT.top;
+const _qSitL = new THREE.Quaternion();   // sat facing +z, so lying back is a single tip backwards
+function toLoft(g){
+  const from = g.p.position.clone(); from.y = 0;
+  g.path = [from, seatFront(SEATS[g.seat]), new THREE.Vector3(-1.2, 0, .45), new THREE.Vector3(.9, 0, .2), new THREE.Vector3(LOFT.foot[0], 0, LOFT.foot[1])];
+  g.walk = null; g.walkDone = false; g.rise = true; g.riseH = SEATS[g.seat].h; g.anim = 'toloft'; g.loft = { ph:'walk', k:0 };
+  [...Object.values(PERSON_HATS), 'Antlers'].forEach(n => { const o = g.p.getObjectByName(n); if (o) o.visible = false; });   // hat off for bed (and the loft roof is low)
+  if (g.lapQuilt) g.lapQuilt.visible = false;
+  setTimeout(() => { if (mode === 'play') toast(g.data.name + ' says goodnight and climbs the ladder to the loft.'); }, 300);
+}
+function updateLoftClimb(g, dt, t){
+  const L = g.loft, p = g.p, u = p.userData, sc = p.scale.y || 1, e = x => x * x * (3 - 2 * x);
+  if (L.ph === 'walk'){ if (!pathWalk(g, p, dt, .75)) return; L.ph = 'turn'; L.k = 0; L.ry0 = p.rotation.y; return; }
+  if (L.ph === 'turn'){   // face the ladder, hands up on the rails
+    L.k = Math.min(1, L.k + dt / .6); p.rotation.y = L.ry0 + angDiff(Math.PI / 2, L.ry0) * e(L.k);
+    if (L.k >= 1){ L.ph = 'climb'; L.k = 0; } return; }
+  if (L.ph === 'climb'){   // rung by rung: a hand reaches up, the opposite foot steps up, a short pause
+    L.k = Math.min(1, L.k + dt / 5.2);
+    const y = L.k * LOFT.climbTo, step = L.k * 8, ph = step % 1, side = Math.floor(step) % 2;
+    p.position.set(loftLadderX(y + .5) - .3, y, LOFT.foot[1]); p.rotation.set(0, Math.PI / 2, 0);
+    const sw = Math.sin(ph * Math.PI);
+    u.legs[side].rotation.x = -.9 * sw; u.legs[1 - side].rotation.x = -.15;
+    if (u.knees){ u.knees[side].rotation.x = 1.3 * sw; u.knees[1 - side].rotation.x = .25; }
+    u.arms[side].rotation.set(-2.75 + .25 * sw, 0, 0); u.arms[1 - side].rotation.set(-2.45, 0, 0);
+    if (u.elbows) u.elbows.forEach(el => { el.rotation.x = -.35; });
+    u.head.rotation.x = -.2;
+    if (L.k >= 1){ L.ph = 'step'; L.k = 0; L.from = p.position.clone(); u.arms.forEach(a => a.rotation.set(0, 0, 0)); u.legs.forEach(l => { l.rotation.x = 0; }); if (u.knees) u.knees.forEach(k => { k.rotation.x = 0; }); u.head.rotation.x = 0; }
+    return; }
+  if (L.ph === 'step'){   // no headroom to stand up there: they clamber over the edge and end up sat on the mattress
+    L.k = Math.min(1, L.k + dt / 1.8); const k = e(L.k), kS = e(clamp(L.k / .4, 0, 1));
+    p.position.set(lerp(L.from.x, LOFT.sit[0], k), lerp(L.from.y, LOFT.deckY + .02, e(clamp((L.k - .2) / .6, 0, 1))), lerp(L.from.z, LOFT.sit[1], k));
+    p.rotation.y = Math.PI / 2 * (1 - e(clamp((L.k - .3) / .7, 0, 1)));   // turning to sit facing along the loft
+    poseSitBlend(p, kS, .08);
+    if (L.k >= 1){ L.ph = 'bed'; L.k = .35; L.from = p.position.clone(); } return; }
+  if (L.ph === 'bed'){   // sit on the mattress edge, swing the legs up, lie back
+    L.k = Math.min(1, L.k + dt / 2.2);
+    const kSit = e(clamp(L.k / .35, 0, 1)), kLie = e(clamp((L.k - .4) / .6, 0, 1));
+    const sitPos = _cl1.set(LOFT.sit[0], LOFT.deckY + .02, LOFT.sit[1]), liePos = _cl2.set(LOFT.bed[0], LOFT.deckY + .19 + .16 * (p.scale.z || 1), LOFT.bed[1] + .87);
+    if (kLie <= 0){ p.quaternion.copy(_qSitL); p.position.lerpVectors(L.from, sitPos, kSit); poseSitBlend(p, kSit, .08); }
+    else { p.quaternion.slerpQuaternions(_qSitL, _qLie, kLie); p.position.lerpVectors(sitPos, liePos, kLie); p.position.y = lerp(sitPos.y, liePos.y, kLie ** 3); poseSitBlend(p, 1 - kLie, .08); }   // lie back first, then settle up onto the mattress: the ridge beam is low
+    if (L.k >= 1){ g.loft = null; lieInLoft(g); }
+  }
+}
+function lieInLoft(g){
+  const p = g.p; g.anim = null; g.lying = true; g.inLoft = true;
+  if (p.userData.arms) p.userData.arms.forEach(a => { a.visible = false; });
+  if (g.shawl) g.shawl.visible = false; if (g.lapQuilt) g.lapQuilt.visible = false;
+  ['ScarfTail'].forEach(n => { const o = p.getObjectByName(n); if (o) o.visible = false; });
+  if (g.chat) g.chat.until = 0;
+  poseSit(p, false); p.userData.legs.forEach(l => { l.rotation.x = 0; });
+  p.rotation.set(-Math.PI / 2, 0, 0);
+  p.position.set(LOFT.bed[0], LOFT.deckY + .19 + .16 * (p.scale.z || 1), LOFT.bed[1] + .87);
+  if (!g.blanket){
+    const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const geo = drapeGeo({ W:.62, L:1.24, top:.42, side:.2, foot:.12, seg:[22, 28],
+      bump:(x, z) => { const h = .4 - sm(-.05, .25, z) * .08 + sm(.38, .55, z) * .17, hw = .32 - sm(-.05, .25, z) * .05; const u = Math.max(0, 1 - (x / hw) ** 2); return h * Math.pow(u, .42); },
+      colorAt:(x, z) => z < -.47 ? 0xF4E8D4 : (Math.floor((z + .6) / .2) % 2 ? 0x557A8C : 0x6E8B5B) });
+    g.blanket = new THREE.Mesh(geo, clothMat); g.blanket.castShadow = true; g.blanket.receiveShadow = true; scene.add(g.blanket);
+  }
+  g.bedAt = [LOFT.bed[0], LOFT.deckY + .17 - .41, LOFT.bed[1] + .18];   // the drape is shaped for a mattress top at .41
+  g.blanket.position.set(...g.bedAt); g.blanket.scale.set(1, 1, 1.12); g.blanket.visible = true;
+  loftQuilt(false);
+}
 const _handV = new THREE.Vector3(), _spoonA = new THREE.Vector3(), _spoonB = new THREE.Vector3(), _cl1 = new THREE.Vector3(), _cl2 = new THREE.Vector3();
 const _ikT = new THREE.Vector3(), _ikH = new THREE.Vector3(), _ax1 = new THREE.Vector3(), _ax2 = new THREE.Vector3(), _ax3 = new THREE.Vector3(), _sv1 = new THREE.Vector3(), _sv2 = new THREE.Vector3(), _sv3 = new THREE.Vector3(), HAND_OFF = new THREE.Vector3(0, -.255, .05);
 function reachArm(arm, elbow, target){
@@ -6526,10 +6612,13 @@ function goToSleep(g){
   if (g.spoon){ g.spoon.parent && g.spoon.parent.remove(g.spoon); g.spoon = null; }
   if (g.p && g.lap){ g.p.remove(g.lap); g.lap = null; }
   if (g.p && !g.lying && g.anim !== 'tobed') poseSit(g.p, true, SEATS[g.seat].h);
+  if (g.seat === 3 && U('loft') && g.p && !g.lying){
+    if ((g.p.scale.y || 1) > 1.05){ setTimeout(() => { if (mode === 'play') toast(g.data.name + ' eyes the loft ladder, then the low roof, and dozes off in the chair instead.'); }, 300); return; }   // too tall for the headroom up there
+    if (g.lap) g.p.remove(g.lap); toLoft(g); return; }
   if (!U('cot') || !g.p || g.lying) return;
-  if (g.seat === 1){ if (guests.some(x => x !== g && (x.lying || x.anim === 'tobed'))) return; if (g.lap) g.p.remove(g.lap); lieDown(g); return; }
+  if (g.seat === 1){ if (guests.some(x => x !== g && ((x.lying && !x.inLoft) || x.anim === 'tobed'))) return; if (g.lap) g.p.remove(g.lap); lieDown(g); return; }
   // one sleeper per cot: anyone booked on it (seat 1), already lying there or walking over counts
-  const cotBusy = guests.some(x => x !== g && (x.lying || x.anim === 'tobed' || x.seat === 1));
+  const cotBusy = guests.some(x => x !== g && ((x.lying && !x.inLoft) || x.anim === 'tobed' || x.seat === 1));
   if (cotBusy || Math.random() > .6) return;
   if (g.lap) g.p.remove(g.lap);
   const from = g.p.position.clone(); from.y = 0;
@@ -6790,7 +6879,7 @@ function renderLedger(earned){
   if (N.catNews) news.push(['🐾', N.catNews]);
   if (N.newKeepsake) news.push(['🎁', N.newKeepsake.from + ' left ' + KEEPSAKES[N.newKeepsake.kind] + ' on the mantel.']);
   if (N.peddlerNews) news.push(['🛒', N.peddlerNews]);
-  if (N.turnedAway) news.push(['🚪', (N.turnedAway === 1 ? 'One traveler' : N.turnedAway + ' travelers') + ' passed by with nowhere to sit.' + (!U('cot') ? ' A guest cot would make room.' : !U('bench') ? ' A fireside bench would make room.' : '')]);
+  if (N.turnedAway) news.push(['🚪', (N.turnedAway === 1 ? 'One traveler' : N.turnedAway + ' travelers') + ' passed by with nowhere to sit.' + (!U('cot') ? ' A guest cot would make room.' : !U('bench') ? ' A fireside bench would make room.' : !U('loft') ? ' A sleeping loft would make room.' : '')]);
   const turned = news.length ? `<ul class="news">${news.map(([i, t]) => `<li><span>${i}</span>${t}</li>`).join('')}</ul>` : '';
   panel.innerHTML = `<div class="gkick">Morning after night ${G.night}${G.night <= FINAL_NIGHT ? ' of ' + FINAL_NIGHT : ''} · ${REP_TIERS[repTier()].name}</div><h2 class="gtitle">${guests.length ? 'The inn ledger' : 'A quiet night'}</h2>
     ${guests.length ? `<ul class="ledger">${rows}</ul>` : `<p>Just you, ${G.catName}, and the fire.</p>`}
@@ -7433,7 +7522,7 @@ const outsideAt = (x, z) => !(x > -4.15 && x < 4.15 && z > -3.3 && z < 3.15);
 const isOutside = () => outsideAt(player.pos.x, player.pos.z);
 
 function seatTaken(st){
-  return st.guest != null && guests.some(g => g.seat === st.guest && g.state !== 'none' && g.state !== 'knocking');
+  return st.guest != null && guests.some(g => g.seat === st.guest && g.state !== 'none' && g.state !== 'knocking' && !g.inLoft && g.anim !== 'toloft');   // gone up to the loft: the chair's free
 }
 function sitDown(st){
   const ry = st.ry(), fx = Math.sin(ry), fz = Math.cos(ry);
@@ -8733,7 +8822,7 @@ function simulate(dt){
   if (N.event === 'drift' && N.driftAt && N.time >= N.driftAt){ N.driftAt = 0; N.drift = 4; if (N.doorOpen) toggleDoor(); drift.visible = true; toast('Snow has drifted against the door. You will have to dig it out.'); SFX.thud(); }
   // a late traveler, if there's a free seat
   if (N.event === 'late' && !N.lateDone && N.time > 170){ N.lateDone = true; addLateGuest(); }
-  if (N.signLate && !N.lateDone && N.time > 215 && guests.length < 1 + (U('cot') ? 1 : 0) + (U('bench') ? 1 : 0)){ N.lateDone = true; addLateGuest(); setTimeout(() => mode === 'play' && toast('Someone on the road saw your lantern sign and is heading up to the gate.'), 1500); }
+  if (N.signLate && !N.lateDone && N.time > 215 && guests.length < seatCount()){ N.lateDone = true; addLateGuest(); setTimeout(() => mode === 'play' && toast('Someone on the road saw your lantern sign and is heading up to the gate.'), 1500); }
   if (N.fire > 0) N.chores.fire = N.chores.fire || N.time > 60;
   // cabin warmth
   let target = 12 + N.fire * .8 + (G.gifts.lantern ? 6 : 0) + (U('stove') ? 10 : 0) - N.drafts.length * 7 - (N.doorOpen ? 28 : 0) - s * 10 - (N.event === 'coldsnap' ? 9 : N.event === 'clear' ? 5 : N.event === 'wind' ? 3 : 0);
