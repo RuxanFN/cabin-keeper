@@ -8649,7 +8649,7 @@ function wearCoat(g, on){   // the long coat comes back off the coat tree to go 
   if (sw) sw.visible = !on; ['CoatBody', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = on; });
 }
 function startAuroraWatch(g, i){
-  const seat = SEATS[g.seat], sry = seat.ry(), front = new THREE.Vector3(seat.p[0] + Math.sin(sry) * .62, 0, seat.p[2] + Math.cos(sry) * .62);
+  const seat = SEATS[g.seat], front = seatFront(seat);
   const S = AURORA_SPOTS[i % AURORA_SPOTS.length], V = a => new THREE.Vector3(...a);
   const out = [g.p.position.clone().setY(0), front, ...[...seat.via].reverse().map(V), ...AURORA_DOOR.map(V), new THREE.Vector3(S[0], 0, S[1])];
   g.aurora = { ph:'out', t:-1.2 - i * 1.4, back:out.slice(1).reverse(), face:(R() - .5) * .5, point:R() < .5, puff:R() * 2, linger:.5 + R() * 3, out };
