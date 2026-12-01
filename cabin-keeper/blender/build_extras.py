@@ -9,6 +9,8 @@ Axes (Blender, Z up): glTF export turns +Z into the game's up, and -Y into the g
 Conventions the game relies on:
   Carry_*   grip at the origin, the bag hanging below it (-Z), its long side along X, its front facing -Y.
             Faces using the material "CarryTint" are recoloured per traveler.
+  Prop_parcel / Keep_globe   Ada's parcel (origin at its bottom) and the snow globe from it (origin at its base).
+  Prop_painting   Inge's painting; origin at the nail. The game paints the picture onto "PaintingCanvas" (faces -Y).
   Gift_bell has a child empty "BellSwing" at the bracket pivot; the bell swings around it.
   Item_rod  grip at the origin, the rod along +Z, a child empty "RodTip" at the tip, the reel on the +Y side.
   Item_slowpot has a child "SlowSoup" (material "SlowSoup") the game shows, tints and raises.
@@ -658,6 +660,86 @@ for k in range(9):
     put(tube('HerbStem%d' % k, [(hx - .07, (k - 4) * .004, .03), (hx + .02, (k - 4) * .007, .03 + (k % 3) * .004), (hx + .08, (k - 4) * .012 + a * .2, .028 + (k % 2) * .006)], .005, c, seg=5), r)
     put(ico('HerbLeaf%d' % k, .013, (hx + .07, (k - 4) * .011, .035 + (k % 2) * .006), c, sub=1, scale=(1.4, .8, .6)), r)
 put(lathe('HerbTie', [(.018, -.006), (.02, 0), (.018, .006)], [twine], at=(hx - .03, 0, .03), seg=12), r)
+
+# ---- the two multi-night story guests' things, and what they leave behind. Each is built around its own origin, in
+#      game axes through GA() (x right, y up, z toward the viewer).
+def GA(x0):
+    return lambda gx, gy, gz: (x0 + gx, -gz, gy)
+def glass(name, hexcol, alpha):
+    m = mat(name, hexcol, .05); b = m.node_tree.nodes.get('Principled BSDF')
+    if b: b.inputs['Alpha'].default_value = alpha
+    for attr, val in (('blend_method', 'BLEND'), ('surface_render_method', 'BLENDED')):
+        if hasattr(m, attr):
+            try: setattr(m, attr, val)
+            except Exception: pass
+    return m
+LEATHER, LEATHERD, BRASS, PAPER2, TWINE, NAVY = mat('BagLeather', 0x7A4A2A, .7), mat('BagLeatherDark', 0x5A341C, .75), mat('BagBrass', 0xC9A04F, .3), mat('BrownPaper', 0xB08A5C, .9), mat('Twine2', 0xE2D2A8, .9), mat('PostNavy', 0x22355E, .6)
+
+# Carry_mailbag: Dot's parcel-post bag. Origin = the top of the carrying strap (her fist); the bag hangs below it.
+A = GA(40.0); mb2 = item('Carry_mailbag', 40.0)
+BW2, BH2, BD2, BY = .42, .3, .15, -.42
+put(box('MailbagBody', (BW2, BD2, BH2), A(0, BY, 0), LEATHER, bevel=.025), mb2)
+put(box('MailbagGusset', (BW2 - .06, BD2 + .012, .04), A(0, BY - BH2 / 2 + .03, 0), LEATHERD, bevel=.01), mb2)
+put(box('MailbagFlap', (BW2 + .012, .02, BH2 * .62), A(0, BY + BH2 * .19, BD2 / 2 + .01), LEATHERD, rot=(math.radians(-4), 0, 0), bevel=.012), mb2)
+for sx in (-1, 1):   # two buckled straps down the flap
+    put(box('MailbagStrap', (.035, .008, BH2 * .55), A(sx * .1, BY + BH2 * .05, BD2 / 2 + .022), LEATHER), mb2)
+    put(box('MailbagBuckle', (.05, .01, .04), A(sx * .1, BY - BH2 * .12, BD2 / 2 + .026), BRASS, bevel=.004), mb2)
+put(cone('MailbagHorn', .035, .035, .008, A(0, BY + BH2 * .25, BD2 / 2 + .025), BRASS, verts=16, rot=(math.pi / 2, 0, 0)), mb2)   # the post horn badge
+put(torus('MailbagHornRing', .022, .004, A(0, BY + BH2 * .25, BD2 / 2 + .031), NAVY, rot=(math.pi / 2, 0, 0), seg=16, ring=4), mb2)
+for k, (ex, ez, tilt) in enumerate(((-.12, -.02, 8), (-.03, .01, -5), (.09, -.01, 12))):   # envelopes poking out of the top
+    put(box('MailbagLetter', (.13, .006, .09), A(ex, BY + BH2 / 2 + .02, ez - .03), mat('Envelope2', 0xF1E8D8, .85), rot=(0, math.radians(tilt), 0)), mb2)
+for sx in (-1, 1):   # the strap: up from both ends of the bag to the hand
+    put(tube('MailbagSling', [A(sx * (BW2 / 2 - .02), BY + BH2 / 2 - .02, 0), A(sx * .12, -.12, 0), A(sx * .02, 0, 0)], .012, LEATHERD, seg=6), mb2)
+
+# Carry_canvas: Inge's canvas, wrapped in cloth and tied with twine, with the folded legs of her easel strapped to it.
+# Origin = the rope handle on top. The board faces +z.
+A = GA(41.5); cvs = item('Carry_canvas', 41.5)
+CW, CH, CT, CY = .52, .4, .04, -.26
+put(box('CanvasWrap', (CW, CT, CH), A(0, CY, 0), mat('CanvasCloth', 0xD9CBB0, .95), bevel=.012), cvs)
+for (w, h, dx, dy) in ((CW + .01, .012, 0, CH * .22), (CW + .01, .012, 0, -CH * .22), (.012, CH + .01, -CW * .2, 0)):
+    put(box('CanvasTwine', (w, CT + .01, h), A(dx, CY + dy, 0), TWINE), cvs)
+put(blob('CanvasDaub', [{'co': A(.14, CY - .1, CT / 2 + .004), 'r': .03, 'size': (1.2, .3, .8)}, {'co': A(.18, CY - .13, CT / 2 + .004), 'r': .02, 'size': (1, .3, 1)}], mat('PaintDaubRed', 0xB9483B, .5), res=.006, ratio=.5), cvs)   # paint that got through the cloth
+put(blob('CanvasDaub2', [{'co': A(-.15, CY + .12, CT / 2 + .004), 'r': .022, 'size': (1.3, .3, .7)}], mat('PaintDaubBlue', 0x3F6E9C, .5), res=.006, ratio=.5), cvs)
+for sx in (-.06, .0, .06):   # the easel's three legs, folded and strapped behind
+    put(box('EaselLeg', (.03, .025, .74), A(sx, CY - .04, -CT / 2 - .03), mat('EaselWood', 0xA0703F, .75), bevel=.006), cvs)
+put(box('EaselStrap', (.2, .06, .03), A(0, CY + .1, -CT / 2 - .03), LEATHERD), cvs)
+put(tube('CanvasHandle', [A(-.08, CY + CH / 2, 0), A(-.05, -.02, 0), A(0, 0, 0), A(.05, -.02, 0), A(.08, CY + CH / 2, 0)], .008, TWINE, seg=6), cvs)
+
+# Prop_parcel: the parcel Ada sent, brown paper and string, a label and a red wax seal. Origin at its bottom centre.
+A = GA(43.0); pc = item('Prop_parcel', 43.0)
+PW, PH, PD = .3, .13, .22
+put(box('ParcelBox', (PW, PD, PH), A(0, PH / 2, 0), PAPER2, bevel=.008), pc)
+put(box('ParcelString', (PW + .006, .01, PH + .006), A(0, PH / 2, 0), TWINE), pc)
+put(box('ParcelString', (.01, PD + .006, PH + .006), A(0, PH / 2, 0), TWINE), pc)
+put(box('ParcelLabel', (.11, .07, .004), A(-.075, PH + .002, .05), mat('ParcelLabel', 0xF4E8D4, .85), rot=(0, 0, math.radians(6))), pc)
+put(cone('ParcelSeal', .02, .018, .008, A(0, PH + .006, 0), mat('WaxSeal', 0x9C2B2B, .4), verts=10), pc)
+put(torus('ParcelBow', .025, .006, A(.012, PH + .012, -.01), TWINE, rot=(0, 0, .4), seg=12, ring=4), pc)
+
+# Keep_globe: Ada's snow globe for the mantel: a turned wooden base, a little cabin, two pines and snow inside the glass
+A = GA(44.5); gl = item('Keep_globe', 44.5)
+put(cone('GlobeBase', .05, .042, .035, A(0, .0175, 0), mat('GlobeBase', 0x6A4128, .6), verts=16), gl)
+put(cone('GlobeRim', .043, .043, .008, A(0, .039, 0), BRASS, verts=16), gl)
+put(ico('GlobeSnowFloor', .036, A(0, .045, 0), mat('GlobeSnow', 0xF4F7FA, .8), scale=(1, 1, .25), sub=2), gl)
+put(box('GlobeCabin', (.026, .02, .018), A(-.004, .057, 0), mat('GlobeCabin', 0x7A4A2A, .7)), gl)
+put(cone('GlobeRoof', .022, 0, .014, A(-.004, .073, 0), mat('GlobeRoof', 0xEEF2F8, .8), verts=4, rot=(0, 0, math.pi / 4)), gl)
+put(box('GlobeWindow', (.006, .002, .006), A(-.004, .058, .011), mat('GlobeWindow', 0xFFC864, .3)), gl)
+for (tx, tz, s) in ((.02, -.008, 1), (-.025, .012, .8)):
+    put(cone('GlobePine', .009 * s, 0, .03 * s, A(tx, .06 + .015 * s, tz), mat('GlobePine', 0x2F5A3C, .8), verts=6), gl)
+gg = put(ico('GlobeGlass', .045, A(0, .078, 0), glass('GlobeGlass', 0xDDEFFF, .22), sub=3), gl); select_only(gg); bpy.ops.object.shade_smooth()
+
+# Prop_painting: Inge's painting of the cabin, in a carved frame on a cord from a nail. The canvas is "PaintingCanvas"
+# (the game paints its picture); it faces +z. Origin at the nail.
+A = GA(46.0); pt = item('Prop_painting', 46.0)
+FW, FH, FY = .74, .54, -.36
+FRAME = mat('PaintingFrame', 0x8A5A36, .55)
+for (w, h, dx, dy) in ((FW, .06, 0, FH / 2 - .03), (FW, .06, 0, -FH / 2 + .03), (.06, FH, FW / 2 - .03, 0), (.06, FH, -FW / 2 + .03, 0)):
+    put(box('PaintingFrameBar', (w, .045, h), A(dx, FY + dy, 0), FRAME, bevel=.01), pt)
+put(box('PaintingFrameLip', (FW - .1, .012, FH - .1), A(0, FY, -.012), mat('PaintingFrameDark', 0x5A3720, .7)), pt)
+bpy.ops.mesh.primitive_plane_add(size=1, location=A(0, FY, .006), rotation=(math.pi / 2, 0, 0)); cnv = bpy.context.active_object
+cnv.scale = (FW - .12, FH - .12, 1); finish(cnv, 'PaintingCanvas', mat('PaintingCanvas', 0xF2EAD8, .9)); put(cnv, pt)
+put(tube('PaintingCord', [A(-FW / 2 + .12, FY + FH / 2 - .02, -.02), A(0, -.01, -.02), A(FW / 2 - .12, FY + FH / 2 - .02, -.02)], .003, TWINE, seg=4), pt)
+put(cone('PaintingNail', .008, .008, .03, A(0, 0, -.01), BRASS, verts=6, rot=(math.pi / 2, 0, 0)), pt)
+put(box('PaintingPlaque', (.12, .01, .03), A(0, FY - FH / 2 + .03, .026), BRASS, bevel=.003), pt)
 
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
