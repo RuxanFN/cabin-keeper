@@ -1,4 +1,4 @@
-// Assembles dist/Spreadsheet Tycoon-win32-x64/ by hand from the Electron runtime:
+// Assembles dist/Cabin Keeper-win32-x64/ by hand from the Electron runtime:
 // copies the runtime, packs the game into resources/app.asar, renames the exe and stamps icon + version info.
 // (Used instead of @electron/packager, whose zip extraction exits silently on this Node version.)
 import fs from 'node:fs';
