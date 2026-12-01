@@ -5033,7 +5033,7 @@ function placeParcel(){
   if (parcelObj){ parcelObj.visible = !!(N && N.parcel); return; }
   if (!(N && N.parcel)) return;
   parcelObj = extraClone('Prop_parcel'); if (!parcelObj) return;
-  parcelObj.position.set(-2.55, .8, 1.4); parcelObj.rotation.y = -.25;   // on the table, clear of the candlestick and the mugs scene.add(parcelObj);
+  parcelObj.position.set(-2.3, .806, 1.55); parcelObj.rotation.y = 1.72;   // at the end of the table, clear of the candlestick, the mugs and anyone eating there scene.add(parcelObj);
 }
 // Inge's painting: the frame is from extras.glb, the picture is painted here once, in strokes
 let paintingObj = null;
