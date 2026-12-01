@@ -2479,6 +2479,7 @@ function wantsAxe(){
   if (N.blockLog && near(block.position.x, block.position.z, 2.4)) return true;
   return forest.some(T => T.state === 'up' && near(T.x, T.z, 2.3 + T.s * .4));
 }
+const FELL = { tip:-1.0, roll:-1.5, back:-.6, hit:1.0, hx:.06, px:.06, pz:0, hy:.05 };   // the felling swing's pose (see updateViewModel)
 function startSwing(target){
   if (!swing){ swing = { t:0, hit:false, target }; noiseHit({ t:.12, dur:.14, type:'bandpass', freq:900, q:.7, vol:.12, buf:'brown', verb:.05 }); } }
 function updateViewModel(dt, t){
@@ -2509,14 +2510,30 @@ function updateViewModel(dt, t){
     const s = swing.t;
     const eo = x => 1 - (1 - x) ** 3, ei = x => x * x * x, eio = x => x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
     let rx, push = 0;
+    if (swing.target && swing.target.startsWith('pine')){
+      // felling: a flat swing. The axe tips forward and turns its bit sideways, draws back out to the right, then sweeps
+      // across, head first, so the blade (not the handle) bites the trunk in the middle of the view; a shudder, then recover.
+      // Rotation order YZX: X tips the axe forward, Z rolls it so the arm comes in from the right, Y sweeps it across (+ is to the left).
+      const F = FELL; let yw, rz, tx;
+      if (s < .2){ const k = eo(s / .2); tx = lerp(.35, F.tip, k); rz = lerp(0, F.roll, k); yw = lerp(0, F.back, k); }
+      else if (s < .29){ const k = ei((s - .2) / .09); tx = F.tip; rz = F.roll; yw = lerp(F.back, F.hit, k); push = k; }
+      else if (s < .37){ tx = F.tip; rz = F.roll; yw = F.hit + Math.sin(s * 150) * .025 * (1 - (s - .29) / .08); push = 1; }
+      else { const k = eio(Math.min(1, (s - .37) / .3)); tx = lerp(F.tip, .35, k); rz = lerp(F.roll, 0, k); yw = lerp(F.hit, 0, k); push = 1 - k; }
+      if (pivot){ pivot.rotation.order = 'YZX'; pivot.rotation.set(tx, yw, rz); }
+      const wind = yw < 0 ? yw / F.back : 0;   // the hands draw back to the right, then drive across
+      hand.position.x += wind * F.hx - push * F.px; hand.position.y += F.hy * (rz / F.roll); hand.position.z -= push * F.pz;
+      if (!swing.hit && s >= .29){ swing.hit = true; hitTree(+swing.target.slice(4)); }
+      if (s > .67){ swing = null; if (pivot) pivot.rotation.set(.35, 0, 0); }
+    } else {
     if (s < .16) rx = lerp(.35, 1.3, eo(s / .16));
     else if (s < .25){ const k = ei((s - .16) / .09); rx = lerp(1.3, -1.15, k); push = k; }
     else if (s < .32){ rx = -1.15 + Math.sin(s * 140) * .035 * (1 - (s - .25) / .07); push = 1; }
     else { const k = eio(Math.min(1, (s - .32) / .3)); rx = lerp(-1.15, .35, k); push = 1 - k; }
     if (pivot){ pivot.rotation.x = rx; pivot.rotation.z = -Math.sin(Math.min(1, s / .62) * Math.PI) * .22; }
     hand.position.y -= push * .07; hand.position.z -= push * .06;
-    if (!swing.hit && s >= .25){ swing.hit = true; if (swing.target && swing.target.startsWith('pine')) hitTree(+swing.target.slice(4)); else doChop(); }
+    if (!swing.hit && s >= .25){ swing.hit = true; doChop(); }
     if (s > .64) swing = null;
+    }
   } else if (pivot) pivot.rotation.x = .35 + Math.sin(t * 2) * .02;
   const sp = held.obj && held.obj.getObjectByName('spivot');
   if (sp){
@@ -2714,7 +2731,7 @@ function axeRaise(byKey){
   if (!MG.axeT) axeLogSetup();
   MG.padSplit = null;
   MG.axe = { t:0, byKey, x:56 + (R() - .5) * 30, y:40 + (R() - .5) * 22 };
-  MG.grab = (dx, dy) => { const A = MG.axe; if (!A) return; const k = .07 * (settings.sens || 1); A.x = clamp(A.x + dx * k, 14, 98); A.y = clamp(A.y + dy * k, 8, 72); };
+  MG.grab = (dx, dy) => { const A = MG.axe; if (!A) return; const k = .07 * (settings.sens || 1); A.x += dx * k; A.y += dy * k; const ex = (A.x - 56) / 25, ey = (A.y - 40) / 22, d = Math.hypot(ex, ey); if (d > 1){ A.x = 56 + (A.x - 56) / d; A.y = 40 + (A.y - 40) / d; } };   // the blade stays over the log's end
   noiseHit({ dur:.22, type:'bandpass', freq:420, q:.8, vol:.06, buf:'brown' });   // the axe comes up
 }
 // the blade never sits still: a little drift that grows as your arms tire, a lot more on a knotty log
@@ -2771,19 +2788,46 @@ function axStump(x){
   for (let i = 0; i < 6; i++){ const a = axHash(i + 2) * 6.28, r = .4 + axHash(i + 9) * .5; pLine(x, 56 + Math.cos(a) * 41 * r - 3, 50.5 + Math.sin(a) * 11.6 * r, 56 + Math.cos(a) * 41 * r + 3, 50.5 + Math.sin(a) * 11.6 * r + 1, '#6E4E33'); }   // old axe marks
 }
 // a real axe: hickory handle up and away to the right, a steel head with its bit along the grain
+// One fixed sprite, moved and turned as a whole but never stretched: the handle and the honed bit both line up with
+// the grain you are about to split (the swing travels along that line), the bit facing down onto the log. Drawn pixel by
+// pixel in the axe's own frame (u along the handle, v from the eye down to the bit), so its shape is the same at any angle.
+const AX_EDGE = 10, AX_DROP = 5;
+function axFrame(ca, sa){
+  let hx = ca * AX.k, hy = sa * AX.ky; const n = Math.hypot(hx, hy) || 1; hx /= n; hy /= n;
+  if (hy > .02 || (Math.abs(hy) <= .02 && hx < 0)){ hx = -hx; hy = -hy; }   // the handle always rises away from the log (to the right when level)
+  let bx = -hy, by = hx; if (by < 0 || (by === 0 && bx < 0)){ bx = -bx; by = -by; }   // the bit faces down
+  return [hx, hy, bx, by];
+}
+const axHead = (u, v) => {   // the head's outline: a narrow poll round the eye, flaring into a wide bearded bit
+  if (v < -2.5 || u < -6 || u > 7) return false;
+  if (v < 2.5) return Math.abs(u) <= 2.6;
+  const k = (v - 2.5) / (AX_EDGE - 3), front = 2.4 + k * 4.2, back = 2.4 + k * k * 3.6;   // the beard sweeps back further than the toe
+  if (u > front || u < -back) return false;
+  const w = u > 0 ? front : back; return v <= AX_EDGE - 2 + 2 * (1 - (u / (w + .6)) ** 2);   // a gently curved bit
+};
+const axBit = (u, v) => { const w = u > 0 ? 6.6 : 6; return v > AX_EDGE - 3.6 + 2 * (1 - (u / (w + .6)) ** 2); };
 function axAxe(x, bx, by, ca, sa, lift, alpha, sunk){
-  const ex = bx, ey = by - lift, L = 7.5, dx = ca * AX.k, dy = sa * AX.ky, n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n;
-  if (lift > 0) pLine(x, bx - ux * L + 1, by - uy * L + 1, bx + ux * L + 1, by + uy * L + 1, 'rgba(20,10,6,.45)', 2);   // its shadow on the end grain shows where it will land
+  const [h0, h1, b0, b1] = axFrame(ca, sa);
+  if (lift > 0) pLine(x, bx - h0 * 8 + 1, by - h1 * 8 + 1, bx + h0 * 8 + 1, by + h1 * 8 + 1, 'rgba(20,10,6,.42)', 2);   // its shadow on the end grain shows where it will land
   x.globalAlpha = alpha;
-  const H = sunk ? 3 : 7, hx = ex + 3, hy = ey - H, tx = Math.min(111, hx + 30), ty = Math.max(1, hy - 12);
-  pLine(x, hx, hy, tx, ty, '#2B1D1A', 4); pLine(x, hx, hy, tx, ty, '#A9784A', 2); pLine(x, hx - 1, hy, tx - 1, ty, '#C99A68', 1);   // the handle
-  pLine(x, hx + (tx - hx) * .7, hy + (ty - hy) * .7, hx + (tx - hx) * .86, hy + (ty - hy) * .86, '#5A3A26', 3);                   // a leather wrap at the grip
-  for (let i = -L; i <= L; i += .5){ const px = ex + ux * i, py = ey + uy * i, w = 1 - Math.abs(i) / (L + 2);   // the head: a wedge rising from the bit to the eye
-    pLine(x, px, py, hx + (px - ex) * .35, hy - 1 + (py - ey) * .3, '#2B1D1A', 2); }
-  for (let i = -L + 1; i <= L - 1; i += .5){ const px = ex + ux * i, py = ey + uy * i;
-    pLine(x, px, py - 1, hx + (px - ex) * .3, hy + (py - ey) * .25, i < 0 ? '#A4ACB4' : '#7E868E'); }
-  pEll(x, hx, hy, 2.6, 1.8, '#2B1D1A'); pEll(x, hx, hy - .3, 1.6, 1, '#4A4F55');                                                  // the eye, where the handle goes in
-  if (!sunk){ pLine(x, ex - ux * L, ey - uy * L, ex + ux * L, ey + uy * L, '#2B1D1A', 2); pLine(x, ex - ux * (L - 1), ey - uy * (L - 1) - 1, ex + ux * (L - 1), ey + uy * (L - 1) - 1, '#F2F4F6'); }   // the honed bit
+  const S = 1.2, edgeY = sunk ? by + 3 : by - lift, ox = bx - b0 * AX_EDGE * S, oy = edgeY - b1 * AX_EDGE * S;   // the eye
+  const cut = sunk ? AX_EDGE - 2.2 : 99;   // a buried bit hides below the wood
+  const loc = (px, py) => { const dx = (px + .5 - ox) / S, dy = (py + .5 - oy) / S; return [dx * h0 + dy * h1, dx * b0 + dy * b1]; };
+  // the hickory handle, with a leather grip and a swelled knob at the end
+  for (let py = Math.floor(oy - 40); py <= oy + 40; py++) for (let px = Math.floor(ox - 40); px <= ox + 40; px++){
+    const [u, v] = loc(px, py), half = u > 28.5 ? 2.1 : 1.6;
+    if (u < -3.5 || u > 30.5 || Math.abs(v) > half) continue;
+    const edge = Math.abs(v) > half - .75 || u > 29.8 || u < -2.8;
+    pRect(x, px, py, 1, 1, edge ? '#2B1D1A' : u > 20 && u < 26 ? (v < 0 ? '#7A5236' : '#5A3A26') : v < -.2 ? '#D2A472' : '#A9784A');
+  }
+  // the steel head over it
+  for (let py = Math.floor(oy - 18); py <= oy + 18; py++) for (let px = Math.floor(ox - 18); px <= ox + 18; px++){
+    const [u, v] = loc(px, py); if (!axHead(u, v) || v > cut) continue;
+    const e = .75, rim = !axHead(u + e, v) || !axHead(u - e, v) || !axHead(u, v + e) || !axHead(u, v - e);
+    let c = rim ? '#22262B' : axBit(u, v) ? (u < -1 ? '#C9D0D6' : '#F2F5F8') : v < 2.5 ? '#3E4349' : u > 1.5 ? '#6C747C' : u < -1.5 ? '#9CA4AC' : '#868E96';
+    if (!rim && Math.abs(u + .5) < .8 && v > -1.2 && v < 1.4) c = '#5A3A26';   // the handle end showing through the eye
+    pRect(x, px, py, 1, 1, c);
+  }
   x.globalAlpha = 1;
 }
 function drawAxePad(dt){
@@ -2792,8 +2836,9 @@ function drawAxePad(dt){
   const A = MG.axe, T = MG.axeT, birch = N.logKind === 'birch', SP = MG.padSplit;
   const x = padOpen('axe', SP ? 'Split!' : A ? 'Steady the blade on the gold · ' + (A.byKey ? 'let go of <kbd>E</kbd>' : 'click') + ' to swing down'
     : (N.logKind === 'knot' ? 'A knotty log: the blade will buck · ' : birch ? 'Birch: a big sweet spot · ' : '') + 'Hold <kbd>E</kbd> to raise the axe over the log');
+  x.save(); x.translate(0, AX_DROP);   // the whole scene sits a little low, so a raised axe over the far rim stays in the picture
   axStump(x);
-  if (SP){ drawPadSplit(x, dt, SP); padFx(x, dt); return; }
+  if (SP){ drawPadSplit(x, dt, SP); padFx(x, dt); x.restore(); return; }
   axLog(x, birch, T.knot, T);
   const ca = Math.cos(T.a), sa = Math.sin(T.a);
   // the sweet spot on the end grain: a green ring for a clean split, a pulsing gold heart for a perfect one
@@ -2801,17 +2846,17 @@ function drawAxePad(dt){
   pERing(x, tx, ty, rg * AX.k + .6, rg * AX.ky + .6, 1.2, 'rgba(191,227,168,.85)');
   pEll(x, tx, ty, (rp + 1 + pulse) * AX.k, (rp + 1 + pulse) * AX.ky, 'rgba(255,216,107,.45)'); pEll(x, tx, ty, rp * AX.k, rp * AX.ky, '#FFD86B'); pRect(x, tx - 1, ty - 1, 1, 1, '#FFF9EE');
   let bx, by, lift = 0, sunk = false;
-  if (A){ A.t += dt; const [sx, sy] = axeSway(A); [bx, by] = axP(A.x + sx, A.y + sy); lift = 9; if (A.t > 4.5) axeChop(); }   // hold it too long and your arms give out
+  if (A){ A.t += dt; const [sx, sy] = axeSway(A); [bx, by] = axP(A.x + sx, A.y + sy); lift = 3; if (A.t > 4.5) axeChop(); }   // hold it too long and your arms give out
   else if (MG.axeHit && MG.padHold > 0){ [bx, by] = axP(MG.axeHit[0], MG.axeHit[1]); sunk = MG.axeGrade !== 'miss';
     if (sunk){ const k = clamp((.55 - MG.padHold) / .12, 0, 1);
       pLine(x, bx - ca * AX.k * 30 * k, by - sa * AX.ky * 30 * k, bx + ca * AX.k * 30 * k, by + sa * AX.ky * 30 * k, '#2A160C');   // the crack runs out along the grain
       const [ex, ey] = axP(56 + ca * 27, 40 + sa * 23), [fx, fy] = axP(56 - ca * 27, 40 - sa * 23), fr = ey > fy ? [ex, ey] : [fx, fy];
       pLine(x, fr[0], fr[1], fr[0] + 1, fr[1] + 16 * k, '#2A160C'); } }   // and down the front of the log
-  else { [bx, by] = axP(56 + Math.sin(N.time * 1.3) * 3, 40 + Math.sin(N.time * 1.9) * 2); lift = 7 + Math.sin(N.time * 2) * 1.5; }
+  else { [bx, by] = axP(56 + Math.sin(N.time * 1.3) * 3, 40 + Math.sin(N.time * 1.9) * 2); lift = 3 + Math.sin(N.time * 2) * 1; }
   axAxe(x, bx, by, ca, sa, lift, A || MG.padHold > 0 ? 1 : .55, sunk);
+  padFx(x, dt); x.restore();
   if (A && A.t > 3) pRect(x, 6, PAD_H - 6, Math.round((A.t - 3) / 1.5 * 30), 2, '#F2A7A2');   // your arms are getting tired
   for (let i = 0; i < Math.min(10, N.axeStreak || 0); i++) pStar(x, 5 + i * 7, 4, true);
-  padFx(x, dt);
 }
 // the last swing: the two halves fall apart along the grain, chips and bark fly, the axe stays bitten into the block
 function drawPadSplit(x, dt, SP){
@@ -2821,7 +2866,7 @@ function drawPadSplit(x, dt, SP){
   const [g0x, g0y] = axP(56 - ca * 40, 40 - sa * 40), [g1x, g1y] = axP(56 + ca * 40, 40 + sa * 40);
   const order = ny >= 0 ? [-1, 1] : [1, -1];   // the half further up the screen is behind: draw it first
   for (const sg of order){
-    const front = sg * ny >= 0, ox = Math.round(nx * off * sg), oy = Math.round(ny * off * sg + drop * (front ? 1 : .6));
+    const front = sg * ny >= 0, ox = Math.round(-sa * AX.k * off * sg), oy = Math.round(ca * AX.ky * off * sg + drop * (front ? 1 : .6));   // apart across the ground, foreshortened like the log top
     x.save(); x.translate(ox, oy);
     x.beginPath(); x.moveTo(g0x, g0y); x.lineTo(g1x, g1y); x.lineTo(g1x + nx * 200 * sg, g1y + ny * 200 * sg); x.lineTo(g0x + nx * 200 * sg, g0y + ny * 200 * sg); x.closePath(); x.clip();
     axLog(x, birch, null, T);
@@ -2835,7 +2880,7 @@ function drawPadSplit(x, dt, SP){
   // chips: spawned once, then they arc out and fall
   if (!SP.chips){ SP.chips = []; for (let i = 0; i < 28; i++){ const a = R() * Math.PI * 2, v = 30 + R() * 60; SP.chips.push({ x:56 + (R() - .5) * 10, y:26 + R() * 10, vx:Math.cos(a) * v, vy:-30 - R() * 60, c:i % 4 === 0 ? (birch ? '#D6D0C4' : '#4E2E1B') : i % 3 ? '#E7B774' : '#FFF1D2', s:R() < .3 ? 2 : 1 }); } }
   SP.chips.forEach(c => { c.vy += 180 * dt; c.x += c.vx * dt; c.y += c.vy * dt; if (c.y < 76) pRect(x, c.x, c.y, c.s, c.s, c.c); });
-  if (t < .1){ x.globalAlpha = .7 * (1 - t / .1); pRect(x, 0, 0, PAD_W, PAD_H, '#FFF6E0'); x.globalAlpha = 1; }   // a flash on the crack
+  if (t < .1){ x.globalAlpha = .7 * (1 - t / .1); pRect(x, 0, -AX_DROP, PAD_W, PAD_H + AX_DROP, '#FFF6E0'); x.globalAlpha = 1; }   // a flash on the crack
   if (t > 1.1) MG.padSplit = null;
 }
 
@@ -7328,7 +7373,7 @@ document.addEventListener('mousemove', e => {
 });
 let downAt = 0, downX = 0, downY = 0;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
-let shovelPress = false;
+let shovelPress = false, chopPress = false;
 canvas.addEventListener('mousedown', e => { downAt = performance.now(); downX = e.clientX; downY = e.clientY; if (e.button === 0){ mouseHeld = true; if (FISH.on && mode === 'play' && (locked || dragLook)) fishPress(); shovelPress = holdShovel(); } });
 addEventListener('mouseup', () => { mouseHeld = false; });
 canvas.addEventListener('mouseup', e => {
@@ -7339,6 +7384,7 @@ canvas.addEventListener('mouseup', e => {
   if (!locked && dragLook && performance.now() - lockTriedAt > 1500) lock();   // the browser refuses a capture right after one ends, so keep asking on later clicks
   if (FISH.on) return;
   if (shovelPress){ shovelPress = false; return; }   // the press already dug; letting go just stops
+  if (chopPress){ chopPress = false; return; }     // holding on a pine already swung; letting go just stops
   const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
   if (MG.dough){ doughClick(); return; }
   if (MG.season){ seasonPinch(); return; }
@@ -7586,7 +7632,7 @@ function promptFor(id){
   }
   if (id.startsWith('pine')){
     const T = forest[+id.slice(4)]; if (!T || T.state !== 'up') return null;
-    return holding('axe') ? ['', ''] : null;
+    return holding('axe') ? ['Hold to chop', T.hp > 1 ? T.hp + ' more swings' : 'One more swing!'] : null;
   }
   if (id.startsWith('seat')){
     const st = PSEATS.find(x => x.id === id); if (!st || (st.need && !U(st.need))) return null;
@@ -9599,6 +9645,8 @@ function frame(){
   filmPass.uniforms.uWarm.value = lerp(filmPass.uniforms.uWarm.value, isOutside() || mode === 'title' ? .25 : .45 + fire * .35, 1 - Math.pow(.1, dt));
   updateFrost(dt);
   if (mouseHeld && mode === 'play' && (hoverId || '').startsWith('win') && !MG.scoop) wipeFrost();
+  // hold the left button on a pine with the axe and you keep swinging, one chop after another
+  if (mouseHeld && mode === 'play' && (locked || dragLook) && !swing && !FISH.on && (hoverId || '').startsWith('pine') && holding('axe')){ const T = forest[+hoverId.slice(4)]; if (T && T.state === 'up'){ startSwing(hoverId); chopPress = true; } }
   // dust motes drift lazily, faster near the fire's updraft
   for (let i = 0; i < MOTES; i++){
     const j = i * 3, sd = moteSeed[i];
@@ -10075,5 +10123,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
