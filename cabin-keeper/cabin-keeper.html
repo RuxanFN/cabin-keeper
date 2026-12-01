@@ -2479,6 +2479,7 @@ function wantsAxe(){
   if (N.blockLog && near(block.position.x, block.position.z, 2.4)) return true;
   return forest.some(T => T.state === 'up' && near(T.x, T.z, 2.3 + T.s * .4));
 }
+const FELL = { tip:-1.0, roll:-1.5, back:-.6, hit:1.0, hx:.06, px:.06, pz:0, hy:.05 };   // the felling swing's pose (see updateViewModel)
 function startSwing(target){
   if (!swing){ swing = { t:0, hit:false, target }; noiseHit({ t:.12, dur:.14, type:'bandpass', freq:900, q:.7, vol:.12, buf:'brown', verb:.05 }); } }
 function updateViewModel(dt, t){
@@ -2510,15 +2511,17 @@ function updateViewModel(dt, t){
     const eo = x => 1 - (1 - x) ** 3, ei = x => x * x * x, eio = x => x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
     let rx, push = 0;
     if (swing.target && swing.target.startsWith('pine')){
-      // felling: a flat swing from the right, across into the trunk, then back. Wound back, chop, a shudder on the bite, recover.
-      let yw, rz;
-      if (s < .2){ const k = eo(s / .2); yw = lerp(0, .55, k); rz = lerp(0, -.95, k); }
-      else if (s < .29){ const k = ei((s - .2) / .09); yw = lerp(.55, -.3, k); rz = -.95; push = k; }
-      else if (s < .37){ yw = -.3 + Math.sin(s * 150) * .03 * (1 - (s - .29) / .08); rz = -.95; push = 1; }
-      else { const k = eio(Math.min(1, (s - .37) / .3)); yw = lerp(-.3, 0, k); rz = lerp(-.95, 0, k); push = 1 - k; }
-      if (pivot){ pivot.rotation.order = 'YZX'; pivot.rotation.set(.35 - push * .1, yw, rz); }
-      const wind = yw > 0 ? yw / .55 : 0;   // the hands draw back to the right, then drive across
-      hand.position.x += wind * .07 - push * .09; hand.position.y += (rz / -.95) * .03; hand.position.z -= push * .07 - wind * .03;
+      // felling: a flat swing. The axe tips forward and turns its bit sideways, draws back out to the right, then sweeps
+      // across, head first, so the blade (not the handle) bites the trunk in the middle of the view; a shudder, then recover.
+      // Rotation order YZX: X tips the axe forward, Z rolls it so the arm comes in from the right, Y sweeps it across (+ is to the left).
+      const F = FELL; let yw, rz, tx;
+      if (s < .2){ const k = eo(s / .2); tx = lerp(.35, F.tip, k); rz = lerp(0, F.roll, k); yw = lerp(0, F.back, k); }
+      else if (s < .29){ const k = ei((s - .2) / .09); tx = F.tip; rz = F.roll; yw = lerp(F.back, F.hit, k); push = k; }
+      else if (s < .37){ tx = F.tip; rz = F.roll; yw = F.hit + Math.sin(s * 150) * .025 * (1 - (s - .29) / .08); push = 1; }
+      else { const k = eio(Math.min(1, (s - .37) / .3)); tx = lerp(F.tip, .35, k); rz = lerp(F.roll, 0, k); yw = lerp(F.hit, 0, k); push = 1 - k; }
+      if (pivot){ pivot.rotation.order = 'YZX'; pivot.rotation.set(tx, yw, rz); }
+      const wind = yw < 0 ? yw / F.back : 0;   // the hands draw back to the right, then drive across
+      hand.position.x += wind * F.hx - push * F.px; hand.position.y += F.hy * (rz / F.roll); hand.position.z -= push * F.pz;
       if (!swing.hit && s >= .29){ swing.hit = true; hitTree(+swing.target.slice(4)); }
       if (s > .67){ swing = null; if (pivot) pivot.rotation.set(.35, 0, 0); }
     } else {
@@ -2728,7 +2731,7 @@ function axeRaise(byKey){
   if (!MG.axeT) axeLogSetup();
   MG.padSplit = null;
   MG.axe = { t:0, byKey, x:56 + (R() - .5) * 30, y:40 + (R() - .5) * 22 };
-  MG.grab = (dx, dy) => { const A = MG.axe; if (!A) return; const k = .07 * (settings.sens || 1); A.x = clamp(A.x + dx * k, 14, 98); A.y = clamp(A.y + dy * k, 8, 72); };
+  MG.grab = (dx, dy) => { const A = MG.axe; if (!A) return; const k = .07 * (settings.sens || 1); A.x += dx * k; A.y += dy * k; const ex = (A.x - 56) / 25, ey = (A.y - 40) / 22, d = Math.hypot(ex, ey); if (d > 1){ A.x = 56 + (A.x - 56) / d; A.y = 40 + (A.y - 40) / d; } };   // the blade stays over the log's end
   noiseHit({ dur:.22, type:'bandpass', freq:420, q:.8, vol:.06, buf:'brown' });   // the axe comes up
 }
 // the blade never sits still: a little drift that grows as your arms tire, a lot more on a knotty log
@@ -2788,7 +2791,7 @@ function axStump(x){
 // One fixed sprite, moved and turned as a whole but never stretched: the handle and the honed bit both line up with
 // the grain you are about to split (the swing travels along that line), the bit facing down onto the log. Drawn pixel by
 // pixel in the axe's own frame (u along the handle, v from the eye down to the bit), so its shape is the same at any angle.
-const AX_EDGE = 10;
+const AX_EDGE = 10, AX_DROP = 5;
 function axFrame(ca, sa){
   let hx = ca * AX.k, hy = sa * AX.ky; const n = Math.hypot(hx, hy) || 1; hx /= n; hy /= n;
   if (hy > .02 || (Math.abs(hy) <= .02 && hx < 0)){ hx = -hx; hy = -hy; }   // the handle always rises away from the log (to the right when level)
@@ -2807,7 +2810,7 @@ function axAxe(x, bx, by, ca, sa, lift, alpha, sunk){
   const [h0, h1, b0, b1] = axFrame(ca, sa);
   if (lift > 0) pLine(x, bx - h0 * 8 + 1, by - h1 * 8 + 1, bx + h0 * 8 + 1, by + h1 * 8 + 1, 'rgba(20,10,6,.42)', 2);   // its shadow on the end grain shows where it will land
   x.globalAlpha = alpha;
-  const S = 1.25, edgeY = sunk ? by + 3 : by - lift, ox = bx - b0 * AX_EDGE * S, oy = edgeY - b1 * AX_EDGE * S;   // the eye
+  const S = 1.2, edgeY = sunk ? by + 3 : by - lift, ox = bx - b0 * AX_EDGE * S, oy = edgeY - b1 * AX_EDGE * S;   // the eye
   const cut = sunk ? AX_EDGE - 2.2 : 99;   // a buried bit hides below the wood
   const loc = (px, py) => { const dx = (px + .5 - ox) / S, dy = (py + .5 - oy) / S; return [dx * h0 + dy * h1, dx * b0 + dy * b1]; };
   // the hickory handle, with a leather grip and a swelled knob at the end
@@ -2833,8 +2836,9 @@ function drawAxePad(dt){
   const A = MG.axe, T = MG.axeT, birch = N.logKind === 'birch', SP = MG.padSplit;
   const x = padOpen('axe', SP ? 'Split!' : A ? 'Steady the blade on the gold · ' + (A.byKey ? 'let go of <kbd>E</kbd>' : 'click') + ' to swing down'
     : (N.logKind === 'knot' ? 'A knotty log: the blade will buck · ' : birch ? 'Birch: a big sweet spot · ' : '') + 'Hold <kbd>E</kbd> to raise the axe over the log');
+  x.save(); x.translate(0, AX_DROP);   // the whole scene sits a little low, so a raised axe over the far rim stays in the picture
   axStump(x);
-  if (SP){ drawPadSplit(x, dt, SP); padFx(x, dt); return; }
+  if (SP){ drawPadSplit(x, dt, SP); padFx(x, dt); x.restore(); return; }
   axLog(x, birch, T.knot, T);
   const ca = Math.cos(T.a), sa = Math.sin(T.a);
   // the sweet spot on the end grain: a green ring for a clean split, a pulsing gold heart for a perfect one
@@ -2842,17 +2846,17 @@ function drawAxePad(dt){
   pERing(x, tx, ty, rg * AX.k + .6, rg * AX.ky + .6, 1.2, 'rgba(191,227,168,.85)');
   pEll(x, tx, ty, (rp + 1 + pulse) * AX.k, (rp + 1 + pulse) * AX.ky, 'rgba(255,216,107,.45)'); pEll(x, tx, ty, rp * AX.k, rp * AX.ky, '#FFD86B'); pRect(x, tx - 1, ty - 1, 1, 1, '#FFF9EE');
   let bx, by, lift = 0, sunk = false;
-  if (A){ A.t += dt; const [sx, sy] = axeSway(A); [bx, by] = axP(A.x + sx, A.y + sy); lift = 5; if (A.t > 4.5) axeChop(); }   // hold it too long and your arms give out
+  if (A){ A.t += dt; const [sx, sy] = axeSway(A); [bx, by] = axP(A.x + sx, A.y + sy); lift = 3; if (A.t > 4.5) axeChop(); }   // hold it too long and your arms give out
   else if (MG.axeHit && MG.padHold > 0){ [bx, by] = axP(MG.axeHit[0], MG.axeHit[1]); sunk = MG.axeGrade !== 'miss';
     if (sunk){ const k = clamp((.55 - MG.padHold) / .12, 0, 1);
       pLine(x, bx - ca * AX.k * 30 * k, by - sa * AX.ky * 30 * k, bx + ca * AX.k * 30 * k, by + sa * AX.ky * 30 * k, '#2A160C');   // the crack runs out along the grain
       const [ex, ey] = axP(56 + ca * 27, 40 + sa * 23), [fx, fy] = axP(56 - ca * 27, 40 - sa * 23), fr = ey > fy ? [ex, ey] : [fx, fy];
       pLine(x, fr[0], fr[1], fr[0] + 1, fr[1] + 16 * k, '#2A160C'); } }   // and down the front of the log
-  else { [bx, by] = axP(56 + Math.sin(N.time * 1.3) * 3, 40 + Math.sin(N.time * 1.9) * 2); lift = 4 + Math.sin(N.time * 2) * 1.5; }
+  else { [bx, by] = axP(56 + Math.sin(N.time * 1.3) * 3, 40 + Math.sin(N.time * 1.9) * 2); lift = 3 + Math.sin(N.time * 2) * 1; }
   axAxe(x, bx, by, ca, sa, lift, A || MG.padHold > 0 ? 1 : .55, sunk);
+  padFx(x, dt); x.restore();
   if (A && A.t > 3) pRect(x, 6, PAD_H - 6, Math.round((A.t - 3) / 1.5 * 30), 2, '#F2A7A2');   // your arms are getting tired
   for (let i = 0; i < Math.min(10, N.axeStreak || 0); i++) pStar(x, 5 + i * 7, 4, true);
-  padFx(x, dt);
 }
 // the last swing: the two halves fall apart along the grain, chips and bark fly, the axe stays bitten into the block
 function drawPadSplit(x, dt, SP){
@@ -2862,7 +2866,7 @@ function drawPadSplit(x, dt, SP){
   const [g0x, g0y] = axP(56 - ca * 40, 40 - sa * 40), [g1x, g1y] = axP(56 + ca * 40, 40 + sa * 40);
   const order = ny >= 0 ? [-1, 1] : [1, -1];   // the half further up the screen is behind: draw it first
   for (const sg of order){
-    const front = sg * ny >= 0, ox = Math.round(nx * off * sg), oy = Math.round(ny * off * sg + drop * (front ? 1 : .6));
+    const front = sg * ny >= 0, ox = Math.round(-sa * AX.k * off * sg), oy = Math.round(ca * AX.ky * off * sg + drop * (front ? 1 : .6));   // apart across the ground, foreshortened like the log top
     x.save(); x.translate(ox, oy);
     x.beginPath(); x.moveTo(g0x, g0y); x.lineTo(g1x, g1y); x.lineTo(g1x + nx * 200 * sg, g1y + ny * 200 * sg); x.lineTo(g0x + nx * 200 * sg, g0y + ny * 200 * sg); x.closePath(); x.clip();
     axLog(x, birch, null, T);
@@ -2876,7 +2880,7 @@ function drawPadSplit(x, dt, SP){
   // chips: spawned once, then they arc out and fall
   if (!SP.chips){ SP.chips = []; for (let i = 0; i < 28; i++){ const a = R() * Math.PI * 2, v = 30 + R() * 60; SP.chips.push({ x:56 + (R() - .5) * 10, y:26 + R() * 10, vx:Math.cos(a) * v, vy:-30 - R() * 60, c:i % 4 === 0 ? (birch ? '#D6D0C4' : '#4E2E1B') : i % 3 ? '#E7B774' : '#FFF1D2', s:R() < .3 ? 2 : 1 }); } }
   SP.chips.forEach(c => { c.vy += 180 * dt; c.x += c.vx * dt; c.y += c.vy * dt; if (c.y < 76) pRect(x, c.x, c.y, c.s, c.s, c.c); });
-  if (t < .1){ x.globalAlpha = .7 * (1 - t / .1); pRect(x, 0, 0, PAD_W, PAD_H, '#FFF6E0'); x.globalAlpha = 1; }   // a flash on the crack
+  if (t < .1){ x.globalAlpha = .7 * (1 - t / .1); pRect(x, 0, -AX_DROP, PAD_W, PAD_H + AX_DROP, '#FFF6E0'); x.globalAlpha = 1; }   // a flash on the crack
   if (t > 1.1) MG.padSplit = null;
 }
 
@@ -10119,5 +10123,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
