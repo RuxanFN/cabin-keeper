@@ -6895,9 +6895,9 @@ function renderLedger(earned){
   if (N.challenge) news.push(N.bonusWon ? ['★', 'Bonus: ' + CHALLENGES[N.challenge].text.replace('the cat', G.catName).toLowerCase() + ' +' + N.bonusWon] : ['☆', 'Missed the bonus']);
   if (N.fishNews) news.push(['🐟', N.fishNews]);
   if (N.catNews) news.push(['🐾', N.catNews]);
+  (N.arcNews || []).forEach(l => news.push(l));
   if (N.newKeepsake) news.push(['🎁', N.newKeepsake.from + ' left ' + KEEPSAKES[N.newKeepsake.kind] + ' on the mantel.']);
   if (N.peddlerNews) news.push(['🛒', N.peddlerNews]);
-  (N.arcNews || []).forEach(l => news.push(l));
   if (N.turnedAway) news.push(['🚪', (N.turnedAway === 1 ? 'One traveler' : N.turnedAway + ' travelers') + ' passed by with nowhere to sit.' + (!U('cot') ? ' A guest cot would make room.' : !U('bench') ? ' A fireside bench would make room.' : '')]);
   const turned = news.length ? `<ul class="news">${news.map(([i, t]) => `<li><span>${i}</span>${t}</li>`).join('')}</ul>` : '';
   panel.innerHTML = `<div class="gkick">Morning after night ${G.night}${G.night <= FINAL_NIGHT ? ' of ' + FINAL_NIGHT : ''} · ${REP_TIERS[repTier()].name}</div><h2 class="gtitle">${guests.length ? 'The inn ledger' : 'A quiet night'}</h2>
