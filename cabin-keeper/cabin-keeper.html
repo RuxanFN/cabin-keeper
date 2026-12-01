@@ -3757,7 +3757,7 @@ function rbox(w, h, d, r = .012){   // a box whose edges are pulled in a touch, 
 }
 function handleArc(r, tube, mat, parent, y = 0, rotY = 0){ const m = mesh(new THREE.TorusGeometry(r, tube, 6, 12, Math.PI), mat, 0, y, 0, parent, { cast:false }); m.rotation.y = rotY; return m; }
 const CARRY_MODEL = { satchel:'Carry_satchel', case:'Carry_case', knit:'Carry_knit', bucket:'Carry_bucket', bear:'Carry_bear', suitcase:'Carry_suitcase',
-  duffel:'Carry_duffel', basket:'Carry_basket', toolbox:'Carry_toolbox', tube:'Carry_tube', skis:'Carry_poles' };
+  duffel:'Carry_duffel', basket:'Carry_basket', toolbox:'Carry_toolbox', tube:'Carry_tube', skis:'Carry_poles', mailbag:'Carry_mailbag', canvas:'Carry_canvas' };
 const CARRY_TINTS = { suitcase:[0x7A4E31, 0x557A8C, 0x8E3B35, 0x4F6B3A, 0x6D4C7D], duffel:[0x3F5E4A, 0x2F4A6B, 0xB86A3C, 0x7A5640], basket:[0xC0523F, 0x557A8C, 0x6E8B5B],
   toolbox:[0xC0523F, 0x4F6B3A, 0x2F4A6B], tube:[0x2F4A6B, 0x5A3720, 0x6D4C7D] };
 function buildCarry(kind){
@@ -4975,6 +4975,109 @@ const ODD_FX = {
   lady:g => { N.snowStop = true; toast('The snow outside goes quiet. It does not fall again tonight.'); },
   rudi:g => { G.trust = Math.min(1, (G.trust ?? .2) + .1); catFollow(); toast(G.catName + ' follows ' + g.data.name + ' around all evening, enchanted by the antlers.'); },
 };
+/* ---------- Multi-night stories: two travelers who come back every few nights, each visit picking up where the last
+   left off. Dot (parcel post) keeps turning up without the parcel she's meant to deliver here; Inge (a painter) sketches
+   the cabin, comes back to work on it, and leaves the finished painting, which then hangs in the cabin for good. ---------- */
+const ARCS = {
+  dot:{ from:4, data:{ key:'dot', name:'Dot Haverly', role:'Parcel post', carry:'mailbag', likes:'soup', pref:'warm', trait:'cheerful', vo:'gf2', voice:330,
+      look:{ coat:0x22355E, hat:'cap', hatColor:0x22355E, scarf:0xB9483B, pants:0x2A2F45, skin:0xD9A47E, hair:0x8A4B2A, hairStyle:'braid', boots:0x2A211C, mitt:0xB9483B, scale:.94 } },
+    hello:[["Parcel post! I've a parcel for this cabin. Somewhere.", "The label got soaked on the pass. It says 'A' something. Rules are rules: I can't hand it to an 'A something'."],
+           ["Me again! Good news: I dried the label out by the stove at the post office.", "Bad news: the parcel's in my sledge at the bottom of the pass. Next time. Promise."],
+           ["Here it is! Signed, sealed, very nearly delivered.", "It's from Ada. 'For whoever keeps the cabin now.' That's you."]],
+    idle:["Neither snow nor sleet. Mostly sleet.", "My route has eleven farms and one very rude goat.", "I always save this cabin for last. Warmest stop on the mountain."] },
+  inge:{ from:6, data:{ key:'inge', name:'Inge Falk', role:'Landscape painter', carry:'canvas', likes:'stew', pref:'view', trait:'curious', vo:'gf3', voice:290,
+      look:{ coat:0xC98A2E, hat:'beanie', hatColor:0x6D3B5C, hatTrim:0x6D3B5C, scarf:0x3F8C8C, pants:0x4A3B2E, skin:0xF1C7A5, hair:0xD8D2C8, hairStyle:'curly', glasses:true, boots:0x5A3A26, mitt:0x3F8C8C, scale:.98 } },
+    hello:[["I paint landscapes. Your cabin, seen from the road with the windows lit, is the best thing on this mountain.", "May I sketch it from your window tonight? I'll be very quiet."],
+           ["I'm back. The painting's half done, and the roof is wrong. Roofs are always wrong.", "I need to see the windows lit again, for the gold."],
+           ["It's finished. I'd like you to have it.", "Hang it where the fire can see it."]],
+    idle:["*squints at the window, thumb held out*", "The snow up here is blue, not white. Nobody believes me.", "Ada let me paint her porch once. She said I made the railings crooked. I had."] },
+};
+function arcState(){
+  G.arcs = G.arcs || {};
+  for (const k in ARCS) if (!G.arcs[k]) G.arcs[k] = { stage:0, next:ARCS[k].from };
+  return G.arcs;
+}
+function arcDue(n){   // at most one of them a night, never on the festival or a reunion
+  if (n === FINAL_NIGHT || N.event === 'reunion') return null;
+  const A = arcState(); return Object.keys(ARCS).find(k => A[k].stage < 3 && n >= A[k].next) || null;
+}
+function arcGuest(key){
+  const a = ARCS[key], st = arcState()[key].stage;
+  return { ...a.data, look:{ ...a.data.look }, isStory:false, unique:true, arc:key, arcStage:st, visits:st, hello:[...a.hello[st]], idle:a.idle };
+}
+// the last visit's gift, given when they greet you (or in the morning, if you were too busy to talk)
+function arcPayoff(key, morning){
+  const A = arcState()[key]; if (A.paid) return; A.paid = true;
+  if (key === 'dot'){
+    if (!morning){ N.parcel = true; placeParcel(); SFX.gift(); toast('Dot hands you a parcel in brown paper and string. It is from Ada. You set it on the table to open in the morning.'); }
+    G.keepsakes = G.keepsakes || []; if (G.keepsakes.length >= 9) G.keepsakes.shift();
+    G.keepsakes.push({ kind:'globe', from:'Ada', night:G.night });
+    (N.arcNews = N.arcNews || []).push(['📦', "You open Ada's parcel: a snow globe of this very cabin, and a note. <em>“Shake it when the nights get long. — A.”</em> It's on the mantel now."]);
+  }
+  if (key === 'inge'){
+    G.painting = { night:G.night, from:'Inge' }; hangPainting();
+    if (!morning){ SFX.gift(); toast('Inge hangs the painting on the wall. It is your cabin, windows lit, on a snowy night.'); }
+    (N.arcNews = N.arcNews || []).push(['🖼️', "Inge's painting of the cabin hangs on the wall now."]);
+  }
+  saveGame();
+}
+function arcGreeted(g){ const d = g.data; if (d.arcStage === 2) setTimeout(() => { if (N && guests.includes(g)) arcPayoff(d.arc, false); }, 2200); }
+function advanceArcs(){
+  guests.forEach(g => { const d = g.data; if (!d.arc || g.state === 'none') return;
+    const A = arcState()[d.arc]; A.stage = Math.max(A.stage, d.arcStage + 1); A.next = G.night + 2 + (R() < .5 ? 1 : 0);
+    if (d.arcStage === 2) arcPayoff(d.arc, true); });
+}
+// Ada's parcel waits on the table overnight
+let parcelObj = null;
+function placeParcel(){
+  if (parcelObj){ parcelObj.visible = !!(N && N.parcel); return; }
+  if (!(N && N.parcel)) return;
+  parcelObj = extraClone('Prop_parcel'); if (!parcelObj) return;
+  parcelObj.position.set(-2.3, .806, 1.55); parcelObj.rotation.y = 1.72;   // at the end of the table, clear of the candlestick, the mugs and anyone eating there scene.add(parcelObj);
+}
+// Inge's painting: the frame is from extras.glb, the picture is painted here once, in strokes
+let paintingObj = null;
+function paintCabinScene(){
+  const W = 512, H = 368, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  const sky = c.createLinearGradient(0, 0, 0, H * .62); sky.addColorStop(0, '#0F1B3A'); sky.addColorStop(.7, '#24406B'); sky.addColorStop(1, '#4D6E8E'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++){ c.fillStyle = `rgba(255,248,225,${.4 + rnd() * .6})`; c.fillRect(rnd() * W, rnd() * H * .45, 1.5 + rnd() * 1.5, 1.5 + rnd() * 1.5); }
+  const ridge = (y0, amp, col, cap) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, H); const pts = []; for (let x = 0; x <= W; x += 32){ const y = y0 - amp * (.5 + .5 * Math.sin(x * .013 + y0)) - rnd() * amp * .3; pts.push([x, y]); c.lineTo(x, y); } c.lineTo(W, H); c.fill();
+    if (cap){ c.fillStyle = cap; pts.forEach(([x, y], i) => { if (i && pts[i - 1][1] > y + 8){ c.beginPath(); c.moveTo(x - 14, y + 14); c.lineTo(x, y); c.lineTo(x + 12, y + 12); c.fill(); } }); } };
+  ridge(H * .52, 70, '#5B6F8C', '#D9E4EE'); ridge(H * .6, 40, '#3E5470', '#BFCFDF');
+  const snow = c.createLinearGradient(0, H * .62, 0, H); snow.addColorStop(0, '#C9D8E8'); snow.addColorStop(1, '#EEF3F8'); c.fillStyle = snow; c.fillRect(0, H * .62, W, H * .38);
+  const pine = (x, y, s) => { c.fillStyle = '#1F3B2E'; for (let k = 0; k < 3; k++){ c.beginPath(); c.moveTo(x, y - s * (1 - k * .28)); c.lineTo(x - s * (.28 + k * .08), y - s * (.45 - k * .22)); c.lineTo(x + s * (.28 + k * .08), y - s * (.45 - k * .22)); c.fill(); }
+    c.fillStyle = 'rgba(240,245,250,.85)'; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x - s * .14, y - s * .78); c.lineTo(x + s * .14, y - s * .78); c.fill(); };
+  [[40, H * .7, 70], [92, H * .66, 54], [440, H * .69, 76], [486, H * .73, 60], [395, H * .66, 46]].forEach(([x, y, s]) => pine(x, y, s));
+  // the cabin, windows lit
+  const cx = 256, cy = H * .78, bw = 190, bh = 86;
+  const glow = c.createRadialGradient(cx, cy - 30, 10, cx, cy - 30, 190); glow.addColorStop(0, 'rgba(255,190,90,.38)'); glow.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = glow; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#6B3F24'; c.fillRect(cx - bw / 2, cy - bh, bw, bh);
+  c.strokeStyle = '#4E2D19'; c.lineWidth = 2; for (let y = cy - bh + 10; y < cy; y += 11){ c.beginPath(); c.moveTo(cx - bw / 2, y); c.lineTo(cx + bw / 2, y); c.stroke(); }
+  c.fillStyle = '#ECF2F8'; c.beginPath(); c.moveTo(cx - bw / 2 - 18, cy - bh + 4); c.lineTo(cx, cy - bh - 62); c.lineTo(cx + bw / 2 + 18, cy - bh + 4); c.closePath(); c.fill();
+  c.fillStyle = '#5A3A26'; c.fillRect(cx + 44, cy - bh - 52, 16, 34); c.fillStyle = '#ECF2F8'; c.fillRect(cx + 42, cy - bh - 56, 20, 6);
+  for (let k = 0; k < 5; k++){ c.fillStyle = `rgba(220,225,235,${.35 - k * .06})`; c.beginPath(); c.arc(cx + 54 + k * 9, cy - bh - 66 - k * 14, 7 + k * 3, 0, Math.PI * 2); c.fill(); }
+  const win = (x, y, w, h) => { const g2 = c.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w); g2.addColorStop(0, '#FFE7A8'); g2.addColorStop(1, '#F2A64A'); c.fillStyle = g2; c.fillRect(x, y, w, h); c.strokeStyle = '#3A2414'; c.lineWidth = 3; c.strokeRect(x, y, w, h); c.beginPath(); c.moveTo(x + w / 2, y); c.lineTo(x + w / 2, y + h); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke(); };
+  win(cx - 72, cy - 60, 34, 30); win(cx + 38, cy - 60, 34, 30);
+  c.fillStyle = '#4A2A18'; c.fillRect(cx - 14, cy - 52, 28, 52); c.fillStyle = '#FFD27A'; c.fillRect(cx - 9, cy - 44, 7, 7);
+  c.fillStyle = '#E9EFF6'; c.fillRect(cx - bw / 2 - 6, cy - 6, bw + 12, 8);
+  c.fillStyle = 'rgba(160,180,205,.7)'; for (let k = 0; k < 7; k++){ c.beginPath(); c.ellipse(cx + 4 + (k % 2 ? 9 : -9), cy + 14 + k * 13, 4, 2.5, 0, 0, Math.PI * 2); c.fill(); }   // footprints up to the door
+  // brushwork: short strokes in the colours already there, so it reads as paint, not a picture
+  const img = c.getImageData(0, 0, W, H).data;
+  for (let i = 0; i < 5200; i++){ const x = rnd() * W, y = rnd() * H, o = ((y | 0) * W + (x | 0)) * 4, j = (rnd() - .5) * 26;
+    c.strokeStyle = `rgba(${clamp(img[o] + j, 0, 255) | 0},${clamp(img[o + 1] + j, 0, 255) | 0},${clamp(img[o + 2] + j, 0, 255) | 0},.55)`; c.lineWidth = 2 + rnd() * 3;
+    const a = y > H * .62 ? (rnd() - .5) * .6 : (rnd() - .5) * 1.4, L = 5 + rnd() * 10; c.beginPath(); c.moveTo(x - Math.cos(a) * L / 2, y - Math.sin(a) * L / 2); c.lineTo(x + Math.cos(a) * L / 2, y + Math.sin(a) * L / 2); c.stroke(); }
+  c.fillStyle = '#7A2E2A'; c.font = 'italic 15px Georgia, serif'; c.fillText('I. Falk', W - 66, H - 12);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; return t;   // the frame's canvas plane has its V running downward
+}
+const PAINTING_AT = { pos:[3.96, 1.72, .6], ry:-Math.PI / 2 };   // on the log wall over your bed, facing the room
+function hangPainting(){
+  if (paintingObj || !G || !G.painting || !MODELS.extras) return;
+  const m = extraClone('Prop_painting'); if (!m) return;
+  const cnv = m.getObjectByName('PaintingCanvas');
+  if (cnv) cnv.traverse(o => { if (o.isMesh){ o.material = new THREE.MeshStandardMaterial({ map:paintCabinScene(), roughness:.85 }); } });
+  m.position.set(...PAINTING_AT.pos); m.rotation.y = PAINTING_AT.ry; m.scale.setScalar(1.2); scene.add(m); paintingObj = m;
+}
 function oddGuest(o){ return { ...o, look:{ ...o.look }, isStory:false, unique:true, visits:0 }; }
 
 function uniqueGuest(u){
@@ -5514,6 +5617,7 @@ function resetGuests(){
     const pool = UNIQUES.filter(u => n >= u.from && tier >= (u.minTier || 0) && !list.some(x => x.key === u.key) && n - (seen[u.key] ?? -9) >= (u.rare ? 7 : 3) && (!u.partner || seats - list.length >= 2) && (!u.rare || R() < .5));
     if (pool.length){ const u = pool[(R() * pool.length) | 0]; list.push(uniqueGuest(u)); if (u.partner && PARTNERS[u.partner]) list.push(uniqueGuest(PARTNERS[u.partner])); }
   }
+  { const a = arcDue(n); if (a && list.length < want) list.push(arcGuest(a)); }   // Dot or Inge, back for the next part of their story
   if (n >= 4 && n !== FINAL_NIGHT && N.event !== 'reunion' && list.length < want && R() < .12){
     G.oddMet = G.oddMet || {};
     const pool = ODDBALLS.filter(o => !G.oddMet[o.key] && n >= o.from && (!o.until || n <= o.until));
@@ -5566,10 +5670,12 @@ const KEEPSAKES = {
   watch:"Emil's pocket watch", adaphoto:'a photo of Ada and Emil on the porch',
   bird:'a carved wooden bird', card:'a handwritten recipe card', photo:'a little framed photo', cone:'a perfect pinecone', star:'a tin star',
   mouse:'a knitted mouse (for the cat)', bell:'a brass sleigh bell', candle:'a beeswax candle', stone:'a smooth river stone',
+  globe:"Ada's snow globe of the cabin",
 };
 function recordGuests(){
   G.keepsakes = G.keepsakes || []; G.journal = G.journal || {}; G.regulars = G.regulars || [];
-  N.newKeepsake = null;
+  N.newKeepsake = null; N.arcNews = N.arcNews || [];
+  advanceArcs();
   guests.forEach(g => {
     if (g.state === 'none') return;
     const d = g.data, j = G.journal[d.key] || (G.journal[d.key] = { name:d.name, role:d.role, likes:d.likes, first:G.night, visits:0, best:0, story:!!d.isStory });
@@ -5590,7 +5696,7 @@ const keepGroup = new THREE.Group(); scene.add(keepGroup);
 function buildKeepsakes(){
   keepGroup.children.slice().forEach(c => { keepGroup.remove(c); const i = rayTargets.indexOf(c); if (i >= 0) rayTargets.splice(i, 1); });
   (G && G.keepsakes || []).forEach((k, i) => {
-    const g = new THREE.Group(); g.position.set(-.42 + i * .16, 1.565, -2.43); keepGroup.add(g);
+    const g = new THREE.Group(); g.position.set(-.42 + i * .16, 1.62, -2.43); keepGroup.add(g);   // on the mantel's top (it used to sit 5cm into it)
     const wood = std(0xA0703F), tin = std(0xC9CDD2, { metalness:.6, roughness:.35 }), gold = std(0xD9A441, { metalness:.6, roughness:.3 });
     switch (k.kind){
       case 'bird': mesh(new THREE.SphereGeometry(.035, 8, 6), wood, 0, .035, 0, g).scale.set(1.4, 1, 1); mesh(new THREE.SphereGeometry(.022, 8, 6), wood, .04, .06, 0, g); mesh(new THREE.ConeGeometry(.008, .025, 5), std(0xD9A441), .065, .06, 0, g).rotation.z = -Math.PI / 2; break;
@@ -5601,6 +5707,7 @@ function buildKeepsakes(){
       case 'mouse': mesh(new THREE.SphereGeometry(.03, 8, 6), std(0x8E9AA6), 0, .025, 0, g).scale.set(1.5, .9, 1); mesh(new THREE.CylinderGeometry(.004, .004, .07, 4), std(0xE8A0A0), -.06, .015, 0, g).rotation.z = 1.2; break;
       case 'bell': mesh(new THREE.SphereGeometry(.03, 10, 8), gold, 0, .03, 0, g); break;
       case 'watch': { const w = extraClone('Find_watch'); if (w){ w.position.y = .035; g.add(w); } break; }
+      case 'globe': { const w = extraClone('Keep_globe'); if (w){ w.traverse(o => { if (o.isMesh && /Glass/.test(o.material.name)){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .28; o.material.depthWrite = false; o.castShadow = false; } }); g.add(w); } break; }
       case 'adaphoto': { mesh(new THREE.BoxGeometry(.1, .12, .012), std(0x3E2A1D), 0, .06, 0, g).rotation.x = -.15; mesh(new THREE.PlaneGeometry(.08, .095), std(0xC9B48A), 0, .061, .008, g).rotation.x = -.15; break; }
       case 'candle': mesh(new THREE.CylinderGeometry(.018, .018, .08, 8), std(0xF2DFA0), 0, .04, 0, g); break;
       case 'stone': mesh(new THREE.SphereGeometry(.035, 8, 6), std(0x8A8F94), 0, .018, 0, g).scale.set(1.3, .55, 1); break;
@@ -6721,8 +6828,8 @@ function talkToGuest(i){
   }
   if (!g.talked){ g.talked = true; const wish = needLines(g).slice(0, 1);
     const metBefore = (G.journal && G.journal[d.key] && G.journal[d.key].visits > 0);
-    const hello = d.isStory && !metBefore ? d.hello.slice(0, 2) : chatty() < .5 && wish.length ? [] : d.hello.slice(0, 1);
-    sayTo(d, hello.concat(wish)); }
+    const hello = (d.isStory && !metBefore) || d.arc ? d.hello.slice(0, 2) : chatty() < .5 && wish.length ? [] : d.hello.slice(0, 1);
+    sayTo(d, hello.concat(wish)); if (d.arc) arcGreeted(g); }
   else if (pending(g).some(k => k !== 'food')) sayTo(d, needLines(g).slice(0, 1).concat(pending(g).includes('food') ? ['And if there were ' + RECIPES[d.likes].name.toLowerCase() + ", I'd be very grateful."] : []));
   else sayTo(d, [N.pot === 'cooking' ? "Is that something bubbling? I'll wait. I'm good at waiting." : 'If there were ' + RECIPES[d.likes].name.toLowerCase() + ", I'd be very grateful."]);
 }
@@ -6877,6 +6984,7 @@ function renderLedger(earned){
   if (N.challenge) news.push(N.bonusWon ? ['★', 'Bonus: ' + CHALLENGES[N.challenge].text.replace('the cat', G.catName).toLowerCase() + ' +' + N.bonusWon] : ['☆', 'Missed the bonus']);
   if (N.fishNews) news.push(['🐟', N.fishNews]);
   if (N.catNews) news.push(['🐾', N.catNews]);
+  (N.arcNews || []).forEach(l => news.push(l));
   if (N.newKeepsake) news.push(['🎁', N.newKeepsake.from + ' left ' + KEEPSAKES[N.newKeepsake.kind] + ' on the mantel.']);
   if (N.peddlerNews) news.push(['🛒', N.peddlerNews]);
   if (N.turnedAway) news.push(['🚪', (N.turnedAway === 1 ? 'One traveler' : N.turnedAway + ' travelers') + ' passed by with nowhere to sit.' + (!U('cot') ? ' A guest cot would make room.' : !U('bench') ? ' A fireside bench would make room.' : !U('loft') ? ' A sleeping loft would make room.' : '')]);
@@ -8766,6 +8874,7 @@ function startNight(){
   updateMailbox();
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
   resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); hangOpenSign();
+  placeParcel(); hangPainting();
   N.open = tutActive();   // the first night's lesson opens up for you; every other night starts closed
   if (!N.open) setTimeout(() => mode === 'play' && N && !N.open && toast('The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.'), 2600);
   applyGifts();
