@@ -8,6 +8,9 @@ Blender Z up; glTF export turns +Z into the game's up and -Y into the game's +Z 
 
   Prop_innsign  a signpost for the front gate: a post, an arm, and a carved INN board on chains. Children
                 "LanternL" / "LanternR" mark where the game hangs its glowing lanterns.
+  Prop_mailbox  the rural mailbox by the gate; "Flag" pivots up when there's mail, "Envelope" shows in its mouth.
+  Prop_loft     the sleeping loft, in the cabin's own coordinates: deck, railing, ladder, mattress and quilt
+                ("LoftQuilt*", hidden while a guest sleeps under their own drape), and "LoftFlame" for the candle.
 """
 import bpy, math, os, sys
 from mathutils import Vector
@@ -102,6 +105,68 @@ put(box('FlagPlate', (.01, .11, .09), (x + W / 2 + .018, -.17, 1.265), FLAG, bev
 env = empty('Envelope', (x, -L / 2 + .02, 1.17)); put(env, mb)
 put(box('EnvelopeBody', (.16, .1, .006), (x, -L / 2 + .02, 1.17), PAPER, rot=(math.radians(-14), 0, math.radians(4))), env)
 put(box('EnvelopeStamp', (.025, .03, .002), (x + .055, -L / 2 - .01, 1.178), STAMP, rot=(math.radians(-14), 0, math.radians(4))), env)
+
+# ---- the sleeping loft: a plank deck laid across the tie beams over the keeper's bed (right-hand end of the cabin), a
+#      railing along its open edges, a ladder up from beside the bed's head, and a mattress made up with a patchwork
+#      quilt under the roof. Built in the cabin's own coordinates (the game puts it at the origin). Parts named
+#      "LoftQuilt*" are hidden by the game while someone sleeps under their own drape.
+x0 = 8.0   # the root sits off to the side while building, then goes back to the origin
+lf = item('Prop_loft', x0)
+def G(gx, gy, gz): return (x0 + gx, -gz, gy)                 # game coords (x right, y up, z toward the door) -> Blender
+def GS(sx, sy, sz): return (sx, sz, sy)                        # a game-sized box -> Blender size
+PL = [mat('LoftPlank%d' % i, c, .8) for i, c in enumerate((0x7A4E31, 0x84553A, 0x6E4529, 0x7F5134))]
+BEAM, RUNG, TICK, PILLOW, CRATE = mat('LoftBeam', 0x5E3A22, .85), mat('LadderWood', 0x9A6A42, .75), mat('LoftMattress', 0xEDE3CC, .95), mat('LoftPillow', 0xF7F1E6, .95), mat('LoftCrate', 0x8A5A36, .8)
+DX0, DX1, DZ0, DZ1, DY = 2.5, 4.0, -2.6, 1.5, 2.59         # deck extents; DY = the underside. The deck top meets the tie beam's
+# underside, so the beam runs along the open edge like a kerb and there's room to sit up under the roof
+k = 0; z = DZ0
+while z < DZ1 - .01:                                           # deck boards, running out from the wall to the open edge
+    w = min(.2, DZ1 - z); put(box('LoftBoard', GS(DX1 - DX0, .05, w - .012), G((DX0 + DX1) / 2, DY + .025, z + w / 2), PL[k % 4], bevel=.006), lf); z += w; k += 1
+put(box('LoftFascia', GS(.04, .15, DZ1 - DZ0), G(DX0 - .015, DY - .05, (DZ0 + DZ1) / 2), BEAM), lf)
+put(box('LoftLedger', GS(.06, .1, DZ1 - DZ0), G(DX1 - .04, DY - .05, (DZ0 + DZ1) / 2), BEAM), lf)
+for jz in (-2.3, -1.5, -.75, .3, 1.1):
+    put(box('LoftJoist', GS(DX1 - DX0, .1, .07), G((DX0 + DX1) / 2, DY - .05, jz), BEAM), lf)
+put(box('LoftEndBoard', GS(DX1 - DX0, .15, .04), G((DX0 + DX1) / 2, DY - .05, DZ1 + .015), BEAM), lf)
+# railing: posts and two rails along the open edge (with a gap for the ladder) and across the end; none toward the back,
+# where the roof comes down low over the deck
+RY0, RH = DY + .05, .72
+def post(px, pz): put(box('LoftPost', GS(.06, RH, .06), G(px, RY0 + RH / 2, pz), BEAM, bevel=.006), lf)
+def rail(ax, az, bx, bz, y):
+    put(box('LoftRail', GS(abs(bx - ax) + .05, .045, abs(bz - az) + .05), G((ax + bx) / 2, y, (az + bz) / 2), RUNG, bevel=.008), lf)
+RX = DX0 + .04
+for a, b in ((-1.5, -.5), (.1, DZ1 - .04)):
+    for pz in (a, (a + b) / 2, b): post(RX, pz)
+    rail(RX, a, RX, b, RY0 + RH - .02); rail(RX, a, RX, b, RY0 + RH * .5)
+for px in (RX + .7, DX1 - .06): post(px, DZ1 - .04)
+rail(RX, DZ1 - .04, DX1 - .06, DZ1 - .04, RY0 + RH - .02); rail(RX, DZ1 - .04, DX1 - .06, DZ1 - .04, RY0 + RH * .5)
+# the ladder: two rails leaning from the floor beside the bed's head up past the deck edge (handholds), round rungs
+LZ, LW, LX0, LX1, LTOP = -.2, .44, 2.02, 2.47, 3.15
+ang = math.atan2(LX1 - LX0, LTOP)
+for sz in (-1, 1):
+    put(box('LadderRail', GS(.055, math.hypot(LX1 - LX0, LTOP), .045), G((LX0 + LX1) / 2, LTOP / 2, LZ + sz * LW / 2), RUNG, rot=(0, ang, 0), bevel=.008), lf)
+for i in range(9):
+    ry = .3 + i * .29; rx = LX0 + (LX1 - LX0) * ry / LTOP - .005
+    put(cone('LadderRung', .018, .018, LW, G(rx, ry, LZ), RUNG, verts=8, rot=(math.pi / 2, 0, 0)), lf)
+# the bed: a ticking mattress, a patchwork quilt, a plump pillow at the back end; a rag rug where you step off the ladder
+MX, MZ, MW, ML, MT = 3.45, -.4, .85, 1.9, .16
+put(box('LoftMattress', GS(MW, MT, ML), G(MX, DY + .05 + MT / 2, MZ), TICK, bevel=.03), lf)
+QC = [0xB9483B, 0xE2C28A, 0x557A8C, 0xE8DCC7, 0x8E5A7A, 0xD07A3E, 0x6E8B5B]
+QM = [mat('LoftQuilt%d' % i, c, .95) for i, c in enumerate(QC)]
+for i in range(3):
+    for j in range(5):
+        put(box('LoftQuiltPatch', GS(MW / 3 - .004, .05, .27 - .004), G(MX - MW / 3 + i * MW / 3, DY + .05 + MT + .02, MZ - .25 + j * .27 + .12), QM[(i * 3 + j * 5) % len(QM)]), lf)
+put(box('LoftQuiltFold', GS(MW + .01, .055, .1), G(MX, DY + .05 + MT + .022, MZ - .3), mat('LoftQuiltFold', 0xF4E8D4, .95)), lf)
+for sx in (-1, 1):   # the quilt hangs a little over the mattress sides
+    put(box('LoftQuiltSide', GS(.03, .12, 1.36), G(MX + sx * (MW / 2 + .012), DY + .05 + MT - .03, MZ + .32), QM[2 if sx < 0 else 4]), lf)
+put(blob('LoftPillowBody', [{'co': G(MX, DY + .05 + MT + .06, MZ - ML / 2 + .33), 'r': .17, 'size': (1.5, .75, .42)}], PILLOW, res=.012, ratio=.5), lf)
+put(box('LoftRug', GS(.32, .012, .9), G(2.8, DY + .056, -.25), mat('LoftRug', 0xA9503F, .95), bevel=.004), lf)
+for k2 in range(4): put(box('LoftRugStripe', GS(.33, .013, .05), G(2.8, DY + .057, -.6 + k2 * .23), mat('LoftRugStripe', 0xE2C28A, .95)), lf)
+# a crate for a nightstand by the pillow, with a candle in a jar on it
+CX, CZ = 3.45, -1.72
+put(box('LoftCrate', GS(.34, .3, .3), G(CX, DY + .05 + .15, CZ), CRATE, bevel=.01), lf)
+for sy in (-.08, .08): put(box('LoftCrateSlat', GS(.355, .03, .31), G(CX, DY + .05 + .15 + sy, CZ), mat('LoftCrateDark', 0x6A4128, .85)), lf)
+put(cone('LoftJar', .045, .04, .09, G(CX, DY + .05 + .3 + .045, CZ), mat('LoftJar', 0xCFE3E8, .2), verts=10), lf)
+put(cone('LoftCandle', .022, .022, .06, G(CX, DY + .05 + .3 + .035, CZ), mat('LoftCandleWax', 0xF6E7C8, .6), verts=8), lf)
+put(empty('LoftFlame', G(CX, DY + .05 + .3 + .08, CZ)), lf)
 
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
