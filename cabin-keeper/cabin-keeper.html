@@ -2783,7 +2783,7 @@ const PAD = { kind:null, fx:[], label:'' };
 const padCtx = () => $('#mgPad canvas').getContext('2d');
 function padOpen(kind, label){
   const el = $('#mgPad'); if (el.hidden) el.hidden = false;
-  if (PAD.kind !== kind){ PAD.kind = kind; el.dataset.kind = kind; PAD.fx.length = 0; }
+  if (PAD.kind !== kind){ PAD.kind = kind; el.dataset.kind = kind; PAD.fx.length = 0; el.style.opacity = ''; }
   if (PAD.label !== label){ PAD.label = label; el.querySelector('.plabel').innerHTML = label; }
   const x = padCtx(); x.imageSmoothingEnabled = false; x.clearRect(0, 0, PAD_W, PAD_H);
   // the card: a soft dark panel, a cream pixel border, nipped corners
@@ -2792,7 +2792,7 @@ function padOpen(kind, label){
   x.fillRect(1, 1, 1, 1); x.fillRect(PAD_W - 2, 1, 1, 1); x.fillRect(1, PAD_H - 2, 1, 1); x.fillRect(PAD_W - 2, PAD_H - 2, 1, 1);
   return x;
 }
-function padHide(){ if (PAD.kind){ PAD.kind = null; PAD.label = ''; $('#mgPad').hidden = true; } }
+function padHide(){ if (PAD.kind){ PAD.kind = null; PAD.label = ''; $('#mgPad').hidden = true; $('#mgPad').style.opacity = ''; } }
 function padBurst(x, y, grade){
   PAD.fx.push({ x, y, t:0, c:grade === 'perfect' ? '#FFD86B' : grade === 'good' ? '#BFE3A8' : '#F2A7A2' });
   if (grade === 'perfect') PAD.fx.push({ x, y, t:-.08, c:'#FFF9EE' });
@@ -2833,13 +2833,14 @@ function axeLogSetup(){
   const a = AXE_GRAIN[gi], off = AXE_SPOT[si], ca = Math.cos(a), sa = Math.sin(a), side = off > 0 ? -1 : 1;
   MG.axeT = { a, x:56 + ca * off, y:40 + sa * off * .85,
     knot:N.logKind === 'knot' ? [56 + ca * 11 * side - sa * 6, 40 + (sa * 11 * side + ca * 6) * .85] : null };
+  const T = MG.axeT, birch = N.logKind === 'birch'; (window.requestIdleCallback || setTimeout)(() => axHalfModel(T, birch));   // ready the split halves before the blow lands
 }
 const AXE_START = [56, 40];   // the raised blade always starts over the middle of the log
 const axeRadii = () => { const st = N.axeStreak || 0, b = N.logKind === 'birch' ? 1.6 : 1; return [Math.max(3.2, 5 - st * .1) * b, Math.max(7.5, 11 - st * .25) * b]; };
 function axeRaise(byKey){
   if (swing || MG.axe) return;
   if (!MG.axeT) axeLogSetup();
-  MG.padSplit = null;
+  MG.padSplit = null; MG.axeSw = null;
   MG.axe = { t:0, byKey, x:AXE_START[0], y:AXE_START[1] };
   MG.grab = (dx, dy) => { const A = MG.axe; if (!A) return; const k = .07 * (settings.sens || 1); A.x += dx * k; A.y += dy * k; const ex = (A.x - 56) / 25, ey = (A.y - 40) / 22, d = Math.hypot(ex, ey); if (d > 1){ A.x = 56 + (A.x - 56) / d; A.y = 40 + (A.y - 40) / d; } };   // the blade stays over the log's end
   noiseHit({ dur:.22, type:'bandpass', freq:420, q:.8, vol:.06, buf:'brown' });   // the axe comes up
@@ -2853,8 +2854,8 @@ function axeChop(){
   const A = MG.axe; if (!A) return; MG.axe = null; MG.grab = null;
   const [sx, sy] = axeSway(A), T = MG.axeT, bx = A.x + sx, by = A.y + sy, d = Math.hypot(bx - T.x, by - T.y), [rp, rg] = axeRadii();
   MG.grade = d <= rp ? 'perfect' : d <= rg ? 'good' : 'miss'; MG.perfectSwing = MG.grade !== 'miss'; MG.blockSwing = true;
-  padBurst(...axP(bx, by), MG.grade); MG.padHold = .55; MG.axeHit = [bx, by]; MG.axeGrade = MG.grade;
-  swing = { t:0, hit:false, target:'block' }; noiseHit({ t:.12, dur:.14, type:'bandpass', freq:900, q:.7, vol:.12, buf:'brown', verb:.05 });
+  MG.padHold = .55; MG.axeSw = { t:0, hitT:null, x:bx, y:by, grade:MG.grade, T };   // the pad plays the swing down; the burst comes when the blade lands
+  swing ={ t:0, hit:false, target:'block' }; noiseHit({ t:.12, dur:.14, type:'bandpass', freq:900, q:.7, vol:.12, buf:'brown', verb:.05 });
 }
 // The pad shows the chopping block from the side and a little above: a log standing on the block, its cut end facing
 // up. You aim on that end grain. The game still aims in a flat top-down space (56,40 centre); axP turns it into the picture.
@@ -2876,7 +2877,7 @@ function axCyl(x, cx, top, bot, rx, ry, pal, seed, fleck){
     if (fleck && axHash(px * 7.7 + seed) < .3) pRect(x, px, y0 + 2 + axHash(px + seed) * (y1 - y0 - 4), 2, 1, fleck);
   }
 }
-function axLog(x, birch, knot, T){
+function axLog(x, birch, knot, T, plain){
   const barkP = birch ? ['#9E978C', '#BDB6AA', '#D6D0C4', '#ECE6DB'] : ['#2E1A0F', '#432716', '#5A361F', '#73472A'];
   axCyl(x, AX.cx, AX.top, AX.bot, AX.rx, AX.ry, barkP, 4.2, birch ? '#3A3230' : null);
   // the end grain on top
@@ -2886,6 +2887,7 @@ function axLog(x, birch, knot, T){
   pRect(x, AX.cx - 1, AX.top, 2, 1, birch ? '#C9A878' : '#A8693A');
   for (let i = 0; i < 12; i++){ const a = -2.7 + i * .12; pRect(x, AX.cx + Math.cos(a) * (AX.rx - 2.4), AX.top + Math.sin(a) * (AX.ry - 2), 1, 1, 'rgba(255,248,230,.6)'); }   // light on the far rim
   // the grain the split will follow, and any knot
+  if (plain) return;
   const [g0x, g0y] = axP(56 - Math.cos(T.a) * 27, 40 - Math.sin(T.a) * 23), [g1x, g1y] = axP(56 + Math.cos(T.a) * 27, 40 + Math.sin(T.a) * 23);
   pLine(x, g0x, g0y, g1x, g1y, birch ? '#B8986A' : '#9A6235');
   if (knot){ const [kx, ky] = axP(knot[0], knot[1]); pEll(x, kx, ky, 4.4, 2.6, '#3A2012'); pEll(x, kx - .4, ky - .4, 2.4, 1.3, '#6B3E20'); }
@@ -2916,15 +2918,17 @@ const axHead = (u, v) => {   // the head's outline: a narrow poll round the eye,
   const w = u > 0 ? front : back; return v <= AX_EDGE - 2 + 2 * (1 - (u / (w + .6)) ** 2);   // a gently curved bit
 };
 const axBit = (u, v) => { const w = u > 0 ? 6.6 : 6; return v > AX_EDGE - 3.6 + 2 * (1 - (u / (w + .6)) ** 2); };
-function axAxe(x, bx, by, ca, sa, lift, alpha, sunk){
+// lift: how far the bit hangs above the wood (pixels); below zero it is buried that deep. A ghost is a faint smear
+// of the head for the fast part of the swing, drawn without the handle or a shadow.
+function axAxe(x, bx, by, ca, sa, lift, alpha, ghost){
   const [h0, h1, b0, b1] = axFrame(ca, sa);
-  if (lift > 0) pLine(x, bx - h0 * 8 + 1, by - h1 * 8 + 1, bx + h0 * 8 + 1, by + h1 * 8 + 1, 'rgba(20,10,6,.42)', 2);   // its shadow on the end grain shows where it will land
+  if (lift > 0 && !ghost) pLine(x, bx - h0 * 8 + 1, by - h1 * 8 + 1, bx + h0 * 8 + 1, by + h1 * 8 + 1, 'rgba(20,10,6,.42)', 2);   // its shadow on the end grain shows where it will land
   x.globalAlpha = alpha;
-  const S = 1.2, edgeY = sunk ? by + 3 : by - lift, ox = bx - b0 * AX_EDGE * S, oy = edgeY - b1 * AX_EDGE * S;   // the eye
-  const cut = sunk ? AX_EDGE - 2.2 : 99;   // a buried bit hides below the wood
+  bx = Math.round(bx); const S = 1.2, edgeY = Math.round(by - lift), ox = bx - b0 * AX_EDGE * S, oy = edgeY - b1 * AX_EDGE * S;   // the eye (whole pixels, so the sprite keeps its shape as it moves)
+  const cut = lift < 0 ? AX_EDGE + lift / S + .3 : 99;   // a buried bit hides below the wood
   const loc = (px, py) => { const dx = (px + .5 - ox) / S, dy = (py + .5 - oy) / S; return [dx * h0 + dy * h1, dx * b0 + dy * b1]; };
-  // the hickory handle, with a leather grip and a swelled knob at the end
-  for (let py = Math.floor(oy - 40); py <= oy + 40; py++) for (let px = Math.floor(ox - 40); px <= ox + 40; px++){
+  // the hickory handle, with a leather grip and a swelled knob at the end (a smear ghost is only the head)
+  if (!ghost) for (let py = Math.floor(oy - 40); py <= oy + 40; py++) for (let px = Math.floor(ox - 40); px <= ox + 40; px++){
     const [u, v] = loc(px, py), half = u > 28.5 ? 2.1 : 1.6;
     if (u < -3.5 || u > 30.5 || Math.abs(v) > half) continue;
     const edge = Math.abs(v) > half - .75 || u > 29.8 || u < -2.8;
@@ -2940,58 +2944,165 @@ function axAxe(x, bx, by, ca, sa, lift, alpha, sunk){
   }
   x.globalAlpha = 1;
 }
+// little wood chips on the pad: a few fly from where the blade went in, arc over and settle (no more than a handful)
+function axChipsAdd(list, cx, cy, n, birch, power){
+  for (let i = 0; i < n; i++){ const bark = i % 4 === 3, side = i % 2 ? 1 : -1;
+    list.push({ x:cx + side * (1 + R() * 2), y:cy - 1, vx:side * (8 + R() * power), vy:-(28 + R() * power * 1.3), s:R() < .25 ? 2 : 1, rest:false, life:0,
+      c:bark ? (birch ? '#D6D0C4' : '#4E2E1B') : i % 3 === 0 ? '#FFF1D2' : (birch ? '#F1DDB6' : '#E7B774') }); }
+}
+function axChipsDraw(x, dt, list, floor){
+  list.forEach(c => {
+    c.life += dt;
+    if (!c.rest){ c.vy += 260 * dt; c.x += c.vx * dt; c.y += c.vy * dt; const f = floor(c.x);
+      if (c.vy > 0 && c.y >= f){ c.y = f; if (c.vy > 45){ c.vy *= -.3; c.vx *= .5; } else c.rest = true; } }
+    pRect(x, c.x, c.y, c.s, c.s, c.c);
+  });
+}
+// the flash where steel meets wood: a small pixel star right at the bite, never a wash over the whole picture
+function axSpark(x, cx, cy, r, f){
+  if (f <= 0) return;
+  x.globalAlpha = Math.min(1, f * 1.4);
+  const ray = (dx, dy, n, c) => { for (let i = 1; i <= n; i++) pRect(x, cx + dx * i, cy + dy * i, 1, 1, c); };
+  const L = Math.max(1, Math.round(r * f)), D = Math.max(1, Math.round(r * .55 * f));
+  ray(-1, 0, L, '#FFD86B'); ray(1, 0, L, '#FFD86B'); ray(0, -1, Math.max(1, D), '#FFD86B');
+  ray(-1, -1, Math.max(1, D - 1), '#FFE9B0'); ray(1, -1, Math.max(1, D - 1), '#FFE9B0');
+  ray(-1, 0, Math.ceil(L / 2), '#FFF9EE'); ray(1, 0, Math.ceil(L / 2), '#FFF9EE');
+  pRect(x, cx - 1, cy - 1, 3, 2, '#FFF9EE');
+  x.globalAlpha = 1;
+}
+// where the swing is, in step with the arms on screen: a short wind-up, then the axe falls faster and faster into the
+// wood. Returns the blade's lift (pixels above the wood; below zero it is buried), or null once there is no swing.
+function axSwingLift(W){
+  const live = swing && swing.target === 'block' && swing.hitAt, h = live ? swing.hitAt : .19, u = live ? swing.up : .08, s = live ? swing.t : W.t;
+  if (W.hitT == null){
+    if (s < u) return { lift:3 + 6 * smoother(clamp(s / u, 0, 1)), k:0 };
+    const k = clamp((s - u) / Math.max(.01, h - u), 0, 1); return { lift:9 * (1 - k * k), k };
+  }
+  const f = W.hitT;
+  if (W.grade === 'miss') return { lift:f < .28 ? 4 * Math.sin(f / .28 * Math.PI) * (1 - f / .28 * .5) : 0, k:0 };   // it glances off and drops back
+  return { lift:-3, k:0 };   // in the wood (the split takes it from here)
+}
 function drawAxePad(dt){
   if (!MG.axeT) axeLogSetup();
   if (MG.padSplit && !(MG.padHold > 0)) MG.padSplit = null;
-  const A = MG.axe, T = MG.axeT, birch = N.logKind === 'birch', SP = MG.padSplit;
+  const A = MG.axe, birch = N.logKind === 'birch', SP = MG.padSplit;
+  // the swing in flight: the blow lands when the arms' swing does
+  let W = MG.axeSw;
+  if (W){ W.t += dt;
+    if (W.hitT != null) W.hitT += dt;
+    else if (swing && swing.target === 'block' ? swing.hit : W.t >= .19){ W.hitT = 0; padBurst(...axP(W.x, W.y), W.grade); }
+    if (!(MG.padHold > 0)){ MG.axeSw = W = null; } }   // the blow has played out
+  const T = W ? W.T : MG.axeT;   // the log you swung at stays put until the blow has played out
+  const el = $('#mgPad'); el.style.opacity = SP ? String(clamp(MG.padHold / .22, 0, 1)) : '';   // the split eases away at the end
   const x = padOpen('axe', SP ? 'Split!' : A ? 'Steady the blade on the gold · ' + (A.byKey ? 'let go of <kbd>E</kbd>' : 'click') + ' to swing down'
     : (N.logKind === 'knot' ? 'A knotty log: the blade will buck · ' : birch ? 'Birch: a big sweet spot · ' : '') + 'Hold <kbd>E</kbd> to raise the axe over the log');
   x.save(); x.translate(0, AX_DROP);   // the whole scene sits a little low, so a raised axe over the far rim stays in the picture
   axStump(x);
-  if (SP){ drawPadSplit(x, dt, SP); padFx(x, dt); x.restore(); return; }
+  if (SP){ drawPadSplit(x, dt, SP, W); padFx(x, dt); x.restore(); return; }
+  const hitT = W ? W.hitT : null;   // (a clean blow always splits the log, so a blow that lands here is one that glanced off)
   axLog(x, birch, T.knot, T);
   const ca = Math.cos(T.a), sa = Math.sin(T.a);
-  // the sweet spot on the end grain: a green ring for a clean split, a pulsing gold heart for a perfect one
+  // the sweet spot on the end grain: a green ring for a clean split, a pulsing gold heart for a perfect one (it fades once the blade lands)
   const [rp, rg] = axeRadii(), pulse = .5 + .5 * Math.sin(N.time * 6), [tx, ty] = axP(T.x, T.y);
-  pERing(x, tx, ty, rg * AX.k + .6, rg * AX.ky + .6, 1.2, 'rgba(191,227,168,.85)');
-  pEll(x, tx, ty, (rp + 1 + pulse) * AX.k, (rp + 1 + pulse) * AX.ky, 'rgba(255,216,107,.45)'); pEll(x, tx, ty, rp * AX.k, rp * AX.ky, '#FFD86B'); pRect(x, tx - 1, ty - 1, 1, 1, '#FFF9EE');
-  let bx, by, lift = 0, sunk = false;
-  if (A){ A.t += dt; const [sx, sy] = axeSway(A); [bx, by] = axP(A.x + sx, A.y + sy); lift = 3; if (A.t > 4.5) axeChop(); }   // hold it too long and your arms give out
-  else if (MG.axeHit && MG.padHold > 0){ [bx, by] = axP(MG.axeHit[0], MG.axeHit[1]); sunk = MG.axeGrade !== 'miss';
-    if (sunk){ const k = clamp((.55 - MG.padHold) / .12, 0, 1);
-      pLine(x, bx - ca * AX.k * 30 * k, by - sa * AX.ky * 30 * k, bx + ca * AX.k * 30 * k, by + sa * AX.ky * 30 * k, '#2A160C');   // the crack runs out along the grain
-      const [ex, ey] = axP(56 + ca * 27, 40 + sa * 23), [fx, fy] = axP(56 - ca * 27, 40 - sa * 23), fr = ey > fy ? [ex, ey] : [fx, fy];
-      pLine(x, fr[0], fr[1], fr[0] + 1, fr[1] + 16 * k, '#2A160C'); } }   // and down the front of the log
-  else { [bx, by] = axP(56 + Math.sin(N.time * 1.3) * 3, 40 + Math.sin(N.time * 1.9) * 2); lift = 3 + Math.sin(N.time * 2) * 1; }
-  axAxe(x, bx, by, ca, sa, lift, A || MG.padHold > 0 ? 1 : .55, sunk);
+  x.globalAlpha = hitT == null ? 1 : clamp(1 - hitT / .12, 0, 1);
+  if (x.globalAlpha > 0){
+    pERing(x, tx, ty, rg * AX.k + .6, rg * AX.ky + .6, 1.2, 'rgba(191,227,168,.85)');
+    pEll(x, tx, ty, (rp + 1 + pulse) * AX.k, (rp + 1 + pulse) * AX.ky, 'rgba(255,216,107,.45)'); pEll(x, tx, ty, rp * AX.k, rp * AX.ky, '#FFD86B'); pRect(x, tx - 1, ty - 1, 1, 1, '#FFF9EE'); }
+  x.globalAlpha = 1;
+  // where the axe wants to be; the drawn axe glides there (out of the wood and back to rest after a blow)
+  let bx, by, lift, alpha = 1, k = 0, glide = 0;
+  if (A){ A.t += dt; const [sx, sy] = axeSway(A); [bx, by] = axP(A.x + sx, A.y + sy); lift = 3; glide = A.t < .18 ? 22 : 0; if (A.t > 4.5) axeChop(); }   // hold it too long and your arms give out
+  else if (W){ [bx, by] = axP(W.x, W.y); ({ lift, k } = axSwingLift(W)); }
+  else { [bx, by] = axP(56 + Math.sin(N.time * 1.3) * 3, 40 + Math.sin(N.time * 1.9) * 2); lift = 3 + Math.sin(N.time * 2) * 1; alpha = .55; glide = 9; }
+  const D = MG.axeDraw || (MG.axeDraw = { x:bx, y:by, l:lift, a:alpha });
+  if (glide){ const g = 1 - Math.exp(-dt * glide); D.x += (bx - D.x) * g; D.y += (by - D.y) * g; D.l += (lift - D.l) * g; D.a += (alpha - D.a) * g; }
+  else Object.assign(D, { x:bx, y:by, l:lift, a:alpha });
+  if (k > .3){ axAxe(x, D.x, D.y, ca, sa, D.l + 5, .14, true); axAxe(x, D.x, D.y, ca, sa, D.l + 2.5, .28, true); }   // a smear on the fast part of the fall
+  axAxe(x, D.x, D.y, ca, sa, D.l, D.a);
+  if (hitT != null && hitT < .07) axSpark(x, bx, by - 1, 2, 1 - hitT / .07);   // a glint where it skidded
   padFx(x, dt); x.restore();
   if (A && A.t > 3) pRect(x, 6, PAD_H - 6, Math.round((A.t - 3) / 1.5 * 30), 2, '#F2A7A2');   // your arms are getting tired
   for (let i = 0; i < Math.min(10, N.axeStreak || 0); i++) pStar(x, 5 + i * 7, 4, true);
 }
-// the last swing: the two halves fall apart along the grain, chips and bark fly, the axe stays bitten into the block
-function drawPadSplit(x, dt, SP){
-  SP.t += dt; const t = SP.t, T = SP.T, birch = SP.birch, ca = Math.cos(T.a), sa = Math.sin(T.a);
-  const px = -sa * AX.k, py = ca * AX.ky, pn = Math.hypot(px, py) || 1, nx = px / pn, ny = py / pn;   // across the grain, on screen
-  const e = 1 - Math.pow(1 - Math.min(1, t / .45), 3), off = 1 + e * 15, drop = Math.max(0, t - .12) ** 2 * 26;
-  const [g0x, g0y] = axP(56 - ca * 40, 40 - sa * 40), [g1x, g1y] = axP(56 + ca * 40, 40 + sa * 40);
-  const order = ny >= 0 ? [-1, 1] : [1, -1];   // the half further up the screen is behind: draw it first
-  for (const sg of order){
-    const front = sg * ny >= 0, ox = Math.round(-sa * AX.k * off * sg), oy = Math.round(ca * AX.ky * off * sg + drop * (front ? 1 : .6));   // apart across the ground, foreshortened like the log top
-    x.save(); x.translate(ox, oy);
-    x.beginPath(); x.moveTo(g0x, g0y); x.lineTo(g1x, g1y); x.lineTo(g1x + nx * 200 * sg, g1y + ny * 200 * sg); x.lineTo(g0x + nx * 200 * sg, g0y + ny * 200 * sg); x.closePath(); x.clip();
-    axLog(x, birch, null, T);
-    x.restore();
-    if (!front){   // the fresh split face of the back half: pale heartwood, seen through the gap
-      const [a0x, a0y] = axP(56 - ca * 31, 40 - sa * 27), [a1x, a1y] = axP(56 + ca * 31, 40 + sa * 27);
-      for (let k = 0; k <= 19; k++) pLine(x, a0x + ox, a0y + oy + k, a1x + ox, a1y + oy + k, k < 2 ? '#FFF1D2' : k % 5 === 0 ? '#C98E52' : birch ? '#F1DDB6' : '#E2AE6C');
+// The split log as two real half-logs. Each half is sampled once as coloured points over its end grain, bark, base and
+// fresh split face (in the log's own frame, in pad pixels), coloured the way axLog draws the whole log, so at rest the two
+// halves are the log you were looking at. Every frame each half is tipped about its outer bottom edge, projected the
+// way the pad draws (the end grain seen from about 33° up: depth × .548, height × .836) and painted one pixel per
+// point, nearest first. The fresh face shows the heartwood with its fibres running down the log and the rings as soft
+// upright bands, bark at each edge.
+const AXV = { q:AX.ry / AX.rx, c:Math.sqrt(1 - (AX.ry / AX.rx) ** 2) }, AX_HALVES = new Map();   // built once per grain and wood
+function axHalfModel(T, birch){
+  const key = T.a + (birch ? 'b' : ''); if (AX_HALVES.has(key)) return AX_HALVES.get(key);
+  const R = AX.rx, H = (AX.bot - AX.top) / AXV.c, st = .45, ca = Math.cos(T.a), sa = Math.sin(T.a);
+  let gx = ca * 31 / 33, gy = sa * 31 / 29; { const n = Math.hypot(gx, gy); gx /= n; gy /= n; } if (gx < 0){ gx = -gx; gy = -gy; }
+  const nx = -gy, ny = gx;   // across the grain, toward the viewer
+  const bark = birch ? ['#9E978C', '#BDB6AA', '#D6D0C4', '#ECE6DB'] : ['#2E1A0F', '#432716', '#5A361F', '#73472A'];
+  const light = birch ? '#F6E6C6' : '#E7B774', dark = birch ? '#E8D2A8' : '#D69C5A', rim = birch ? '#D9D2C6' : '#5A361F';
+  const ring = birch ? ['#F6E6C6', '#EFDBB4'] : ['#E7B774', '#DCAA68'], sap = birch ? '#F8EDD6' : '#EFC68A', pith = birch ? '#C9A878' : '#A8693A', fibre = birch ? '#DCC59E' : '#C98E52';
+  const pal = [], pi = new Map(), idx = c => { let i = pi.get(c); if (i === undefined){ i = pal.length; pal.push(c); pi.set(c, i); } return i; };
+  const half = sg => {
+    const pts = [], add = (a, s, z, c, alt) => pts.push(a, s, z, idx(c), idx(alt || c));   // alt: the colour once the halves have parted
+    const world = (a, s) => [a * gx + s * sg * nx, a * gy + s * sg * ny];   // along the grain, then out from the split
+    for (let a = -R; a <= R; a += st) for (let s = 0; s <= R; s += st){ const r = Math.hypot(a, s) / R; if (r > 1) continue;
+      const [X, Y] = world(a, s), ang = Math.atan2(Y * AXV.q, X);
+      let c = r > 29 / 31 ? rim : r < .04 ? pith : r < .935 * .12 ? dark : r < .935 * .29 ? light : r < .935 * .46 ? dark : r < .935 * .63 ? light : r < .935 * .8 ? dark : light;
+      if (r > .9 && r < .95 && ang > -2.7 && ang < -1.38) c = birch ? '#FBF3E4' : '#F5DEB8';   // light on the far rim
+      add(a, s, H, s < .9 ? '#2A160C' : c, c); add(a, s, 0, '#4A3222'); }   // the crack itself is a dark seam until the halves part
+    for (let th = -Math.PI / 2; th <= Math.PI / 2 + 1e-6; th += st / R){ const a = R * Math.sin(th), s = R * Math.cos(th), [X, Y] = world(a, s);
+      const u = X / R, h = Math.sqrt(Math.max(0, 1 - u * u)), px = Math.floor(56 + X), lit = .55 - u * .45 + h * .25;
+      let b = Math.max(0, Math.min(3, Math.floor(lit * 4))); if (axHash(px * 3.1 + 4.2) < .22) b = Math.max(0, b - 1);
+      const fz = 2 + axHash(px + 4.2) * (H * AXV.c - 4), fleck = birch && axHash(px * 7.7 + 4.2) < .3;
+      for (let z = 0; z <= H; z += st) add(a, s, z, fleck && Math.abs((H - z) * AXV.c - fz) < .6 ? '#3A3230' : Y < 0 ? bark[Math.max(0, b - 1)] : bark[b]); }
+    for (let a = -R; a <= R; a += st) for (let z = 0; z <= H; z += st){ const u = Math.abs(a) / R, row = (H - z) * AXV.c;
+      let c = u > .94 ? bark[u > .97 ? 0 : 1] : u > .86 ? sap : Math.abs(a) < .9 ? pith : ring[Math.floor(u * 4.5) % 2];   // growth rings cut lengthwise: broad, soft upright bands
+      if (u <= .86 && u > .04 && axHash(Math.floor(a) * 13.7 + Math.floor((row + Math.floor(a) * 3) / 6) * 3.1) < .05) c = fibre;   // short fibres running down the log
+      if (row < 1.4 && u <= .94) c = birch ? '#FFFDF6' : '#FFF1D2';                                     // the fresh top edge catches the light
+      else if (row > H * AXV.c - 3 && u <= .94) c = birch ? '#D9C49C' : '#B98249';                     // and it is darker low down
+      add(a, 0, z, c); }
+    return new Float32Array(pts);
+  };
+  const M = { R, H, gx, gy, nx, ny, pal, seam:idx('#2A160C'), front:half(1), back:half(-1), buf:null }; AX_HALVES.set(key, M); return M;
+}
+// paint one half: tipped by phi about its outer bottom edge, slid out by d, nudged by dx and dropped by dz (pad pixels)
+function axHalfDraw(x, M, front, ps, parted, oy, crack){
+  if (!M.buf){ M.buf = document.createElement('canvas'); M.buf.width = PAD_W; M.buf.height = PAD_H; M.img = M.buf.getContext('2d').createImageData(PAD_W, PAD_H); M.z = new Float32Array(PAD_W * PAD_H);
+    M.rgb = M.pal.map(c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); }
+  const D = M.img.data, Z = M.z, R = M.R, q = AXV.q, c = AXV.c, P = front ? M.front : M.back, sg = front ? 1 : -1; D.fill(0); Z.fill(-1e9);
+  {
+    const cf = Math.cos(ps.phi), sf = Math.sin(ps.phi);
+    for (let i = 0; i < P.length; i += 5){
+      const a = P[i], s0 = P[i + 1] - R, z0 = P[i + 2];
+      const s = R + s0 * cf + z0 * sf + ps.d, z = -s0 * sf + z0 * cf;
+      const X = a * M.gx + s * sg * M.nx, Y = a * M.gy + s * sg * M.ny;
+      const px = Math.round(56 + X + ps.dx - .5), py = Math.round(AX.top + Y * q - (z - M.H) * c + ps.dz - .5);
+      if (px < 0 || py < 0 || px >= PAD_W || py >= PAD_H) continue;
+      const depth = Y * c + z * q, k = py * PAD_W + px; if (depth <= Z[k]) continue;
+      Z[k] = depth; const rgb = M.rgb[P[i + (parted || P[i + 3] === M.seam && Math.abs(a - crack[0]) > crack[1] ? 4 : 3)]], o = k * 4; D[o] = rgb[0]; D[o + 1] = rgb[1]; D[o + 2] = rgb[2]; D[o + 3] = 255;
     }
   }
-  axAxe(x, 56, 52, ca, sa, 0, 1, true);   // the axe, bitten into the block where it went through
-  // chips: spawned once, then they arc out and fall
-  if (!SP.chips){ SP.chips = []; for (let i = 0; i < 28; i++){ const a = R() * Math.PI * 2, v = 30 + R() * 60; SP.chips.push({ x:56 + (R() - .5) * 10, y:26 + R() * 10, vx:Math.cos(a) * v, vy:-30 - R() * 60, c:i % 4 === 0 ? (birch ? '#D6D0C4' : '#4E2E1B') : i % 3 ? '#E7B774' : '#FFF1D2', s:R() < .3 ? 2 : 1 }); } }
-  SP.chips.forEach(c => { c.vy += 180 * dt; c.x += c.vx * dt; c.y += c.vy * dt; if (c.y < 76) pRect(x, c.x, c.y, c.s, c.s, c.c); });
-  if (t < .1){ x.globalAlpha = .7 * (1 - t / .1); pRect(x, 0, -AX_DROP, PAD_W, PAD_H + AX_DROP, '#FFF6E0'); x.globalAlpha = 1; }   // a flash on the crack
-  if (t > 1.1) MG.padSplit = null;
+  M.buf.getContext('2d').putImageData(M.img, 0, 0); x.drawImage(M.buf, 0, oy);
+}
+// the last swing: the log splits down the grain at the bite, the axe drives on into the gap, the front half tips
+// toward you and drops off the block while the back half rocks back on its heel, and a few chips fly
+function drawPadSplit(x, dt, SP, W){
+  SP.t += dt; const t = SP.t, T = SP.T, birch = SP.birch, ca = Math.cos(T.a), sa = Math.sin(T.a);
+  const M = SP.model || (SP.model = axHalfModel(T, birch));
+  const hx = W ? W.x : T.x, hy = W ? W.y : T.y, along = (hx - 56) * ca + (hy - 40) * sa, [bx, by] = axP(56 + ca * along, 40 + sa * along);   // the blade, in the split it opened
+  const TC = .05, p = clamp((t - TC) / .45, 0, 1), e = 1 - (1 - p) ** 3, e2 = p < .5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;
+  // the front half comes off the block's edge: once it has leaned out it drops onto the snow, with one small bounce
+  if (!SP.fall) SP.fall = { y:0, v:0 };
+  const F = SP.fall; if (t > TC + .14){ F.v += 230 * dt; F.y += F.v * dt; if (F.y >= 5){ F.y = 5; F.v = F.v > 28 ? -F.v * .3 : 0; } }
+  const squash = t < .05 ? 1 : 0, lean = (sa < -.06 ? 1 : -1) * 2 * e;   // a little drift along the grain, the halves going opposite ways
+  const parted = p > .12, crack = [ca * along * 31 / 33 * M.gx + sa * along * 31 / 29 * M.gy, 3 + 60 * clamp(t / .06, 0, 1)];   // the crack runs out along the grain from the bite
+  axHalfDraw(x, M, false, { phi:.38 * e2, d:3 * e, dz:0, dx:lean }, parted, squash, crack);
+  // the axe drives on down through the gap as the halves part (the front half hides the bit), with a judder as the wood lets go
+  const ey = by + 9 * e + (t < .08 ? Math.round(Math.sin(t * 95) * (1 - t / .08)) : 0);
+  axAxe(x, bx, ey + squash, ca, sa, -3, 1);
+  axHalfDraw(x, M, true, { phi:.45 * e2, d:5 * e, dz:F.y, dx:-lean }, parted, squash, crack);
+  // chips: a handful from the bite, landing on the block or in the snow
+  if (!SP.chips){ SP.chips = []; axChipsAdd(SP.chips, bx, by, 9, birch, 40); }
+  axChipsDraw(x, dt, SP.chips, cx => Math.abs(cx - 56) < 30 ? 63 : Math.abs(cx - 56) < 42 ? 59 : 71);
+  axSpark(x, bx, by - 1 + squash, 6, 1 - t / .1);   // the flash, right where the wood gave
 }
 
 /* ---- Stirring: real circles ---- */
@@ -10673,5 +10784,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { startAuroraWatch, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
