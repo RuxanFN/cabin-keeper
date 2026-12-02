@@ -949,39 +949,9 @@ for k in range(6):
     fx = sx0 - .03 + k * .012
     put(tube_c('Fringe%d' % k, [(fx, -QD * .44, top + .012), (fx + qr.uniform(-.003, .003), -QD * .5 - .01, top - .005), (fx + qr.uniform(-.004, .004), -QD * .5 - .012, top - .03)], .0016, M['ScarfC'], seg=4), qb)
 
-# ----- the keeper's own arms, for the first-person view, made the same way as the guests' arms (build_models.py):
-#       a soft blob sleeve, a rolled cuff and a rounded knitted mitten with its thumb, so your hands match everyone
-#       else's. Two keepers (f: green knit sleeve, cream cuff, red mittens; m: red wool sleeve, dark cuff, brown leather
-#       mittens), each in two poses: 'grip' (a mitten balled round a handle) and 'flat' (palm up, holding something from
-#       below). Origin at the middle of the hand; fingers point toward +Y, the forearm runs back along -Y, the back of the
-#       hand faces +Z. Built as right arms; the game mirrors them for the left.
-M['SleeveF'] = mat('SleeveKnitGreen', 0x3F6B55, .95); M['SleeveM'] = mat('SleeveWoolRed', 0x8E3B2F, .9); M['CuffF'] = mat('CuffCream', 0xE8DCC7, .95); M['CuffM'] = mat('CuffDark', 0x5E2620, .9)
-M['MittF'] = mat('MittKnitRed', 0xB4473A, .95); M['MittM'] = mat('MittLeather', 0x6B4A35, .8); M['MittCuffF'] = mat('MittRib', 0xE8DCC7, .95)
-def make_arm(name, x, fem, pose):
-    root = item(name, x)
-    w = .92 if fem else 1.0
-    sleeve, cuff, mitt = (M['SleeveF'], M['CuffF'], M['MittF']) if fem else (M['SleeveM'], M['CuffM'], M['MittM'])
-    # forearm in its sleeve: a tapered blob tube back toward the elbow, like a guest's forearm
-    put(blob(name + 'Sleeve', limb((x, -.07, -.004), (x, -.40, -.006), .031 * w, .042 * w, step=.025), sleeve, res=.01, ratio=.5), root)
-    put(torus(name + 'Cuff', .032 * w, .011, (x, -.066, -.004), cuff, rot=(math.pi / 2, 0, 0), seg=16, ring=6), root)
-    # the mitten's ribbed wrist, tucked into the cuff
-    put(torus(name + 'MittWrist', .025 * w, .007, (x, -.05, -.003), M['MittCuffF'] if fem else mitt, rot=(math.pi / 2, 0, 0), seg=14, ring=5), root)
-    if pose == 'grip':   # balled up round a handle that runs across the palm (along X)
-        # (the handle runs just under the palm, where the old fist's fingers curled: the mitten wraps down round it)
-        # a closed fist: wide across the handle (X), short from wrist to knuckles (Y), the fingers curled down and back under
-        # the handle (-Z), and the thumb wrapped over the top of it. The handle runs along X at z = -.014, through the curl.
-        body = [{'co': (x, -.004, -.002), 'r': .027 * w, 'size': (1.15, .8, .85)},             # back of the hand, over the handle
-                {'co': (x + .002, .014, -.026), 'r': .022 * w, 'size': (1.2, .75, .8)},          # curled fingers, in front of and under it
-                {'co': (x + .001, -.006, -.03), 'r': .018 * w, 'size': (1.15, .7, .7)},          # fingertips tucked back under
-                {'co': (x, -.03, -.004), 'r': .02 * w, 'size': (1, 1, .85)}]                     # wrist
-        thumb = [{'co': (x - .027 * w, -.008, .006), 'r': .0105 * w}, {'co': (x - .02 * w, .008, .004), 'r': .0095 * w}]
-    else:                # open and palm up, the thumb out to the side
-        body = [{'co': (x, .01, 0), 'r': .034 * w, 'size': (1.0, 1.25, .46)}, {'co': (x, .042, .003), 'r': .025 * w, 'size': (1.05, .9, .44)},
-                {'co': (x, -.028, -.002), 'r': .023 * w, 'size': (1, 1, .7)}]
-        thumb = [{'co': (x - .03 * w, -.005, .003), 'r': .0105 * w}, {'co': (x - .042 * w, .013, .006), 'r': .0095 * w}]
-    m = blob(name + 'Mitt', body + thumb, mitt, res=.0055, ratio=.5); put(m, root)
-    select_only(m); bpy.ops.object.shade_flat()
-    return root
+# ----- the keeper's own arms, for the first-person view: lofted sleeves, ribbed cuffs and fused mittens with a thumb
+#       (never fingers), knit-textured. Built in keeper_arms.py; see the notes at the top of that file.
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'keeper_arms.py'), encoding='utf8').read(), 'keeper_arms.py', 'exec'))
 for i, (fem, pose) in enumerate(((True, 'grip'), (True, 'flat'), (False, 'grip'), (False, 'flat'))):
     make_arm('Item_arm_%s_%s' % ('f' if fem else 'm', pose), 16.2 + i * .25, fem, pose)
 
@@ -1249,5 +1219,6 @@ bpy.ops.object.select_all(action='DESELECT')
 for r in roots:
     r.select_set(True)
     for c in r.children_recursive: c.select_set(True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'items.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'items.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
+                          export_vertex_color='NAME', export_vertex_color_name='Color', export_active_vertex_color_when_no_material=False)
 print('ITEMS_OK', len(roots))
