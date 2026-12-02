@@ -9833,6 +9833,7 @@ const NB_INK = '#1F2642', NB_BROWN = '#4A2C1C', NB_PENCIL = 'rgba(56,50,46,.95)'
 const NB_RES = 2;        // the page canvases are drawn at twice their layout size, so the writing stays sharp up close
 const NB_TAB_FS = 34;    // one size of writing on every tab
 const NB_TABS = ['Jobs', 'Recipes', 'Notes'];
+const NB_GRIP_IN = .0245;   // how far the mittens slide in toward the spine from where the old fist grip sat
 const NB_PG = { G0:.003, PW:.150, PH:.210, T:.0075, V:5 * Math.PI / 180 };   // the model's page, in its own metres (see build_notebook.py)
 function nbBusy(){ return mode !== 'play' || !N || FISH.on || swing || CAT.carried || MG.pour || MG.dough || MG.frostWin || MG.season || MG.drop || MG.grab || MG.scoop || MG.catHold || !$('#mgPad').hidden || player.y > .01; }
 function toggleNotebook(){ if (NB.open) closeNotebook(); else openNotebook(); }
@@ -9892,8 +9893,9 @@ function nbBuild(){
   [[1, [.2, -.34, .08]], [-1, [-.2, -.34, .08]]].forEach(([s, sh]) => {
     const at = new THREE.Vector3(s * .1855 * S, -.064 * S, .006);   // far enough out that the fist wraps the page block's edge without cutting into it (checked vertex by vertex); the thumb sits over the margin, not the writing
     const shoulder = new THREE.Vector3(...sh).sub(NB_POSE.pos).applyQuaternion(inv);
-    const a = makeArm({ at:at.toArray(), dir:shoulder.sub(at).toArray(), along:[0, 1, 0], back:[s, 0, -.35], pose:'grip', scale:ARM_SCALE * .76 }, s < 0);
-    if (a){ a.traverse(o => { if (o.isMesh) o.castShadow = false; }); rig.add(a); NB.arms.push({ m:a, base:a.position.clone(), s }); }
+    const a = makeArm({ at:at.toArray(), dir:shoulder.sub(at).toArray(), along:[0, 1, 0], back:[s, 0, -.35], pose:'book', scale:ARM_SCALE * .76 }, s < 0);
+    // the notebook's own mitten (Item_arm_*_book): palm down on the book's edge, thumb hooked over the front margin; slid in until the palm rests on the edge
+    if (a){ a.traverse(o => { if (o.isMesh) o.castShadow = false; }); a.position.x -= s * NB_GRIP_IN; rig.add(a); NB.arms.push({ m:a, base:a.position.clone(), s }); }
   });
   NB.rig = rig; NB.book = book;
 }
@@ -10014,7 +10016,7 @@ function nbTick(x, cx, cy, k){   // the tick, drawn as far as k (0..1) along its
   if (k2 > 0) x.lineTo(b[0] + (c[0] - b[0]) * k2, b[1] + (c[1] - b[1]) * k2);
   x.stroke();
 }
-const nbMargins = side => side === 0 ? [80, NB_W - 84] : [128, NB_W - 62];   // a wider outer margin, where the thumbs rest
+const nbMargins = side => side === 0 ? [114, NB_W - 80] : [124, NB_W - 96];   // a wide outer margin, where the thumbs rest
 // the writing sizes, the same on every page: the page title up top, headings, the main writing, and pencilled asides
 const NB_FS = { title:54, head:42, body:37, small:28 };
 const NB_B = '600 ';   // the main writing is pressed a little harder than the pencilled asides
@@ -10248,7 +10250,7 @@ function nbGo(to){
   nbPaint(NB.pages[1], pg(dir > 0 ? to * 2 + 1 : from * 2 + 1), 1, now);
   nbPaint(NB.sheet.fR, pg(dir > 0 ? from * 2 + 1 : to * 2 + 1), 1, now);
   nbPaint(NB.sheet.fL, pg(dir > 0 ? to * 2 : from * 2), 0, now);
-  NB.flip = { from, to, dir, t:-.14 }; NB.spread = to; NB.flipAt = now; SFX.flip();   // t starts below 0: the thumbs lift off the page before the sheet moves
+  NB.flip = { from, to, dir, t:-.18 }; NB.spread = to; NB.flipAt = now; SFX.flip();   // t starts below 0: the thumbs lift off the page before the sheet moves
 }
 // the tabs under the mouse: a ray from the camera through the cursor into the hands' scene
 const _nbRay = new THREE.Raycaster(), _nbNdc = new THREE.Vector2();
@@ -10310,7 +10312,7 @@ function nbUpdate(dt, t){
     const m = tb.mesh.material, c = .74 + .26 * tb.lit; m.color.setRGB(c, c * .985, c * .96); m.emissiveIntensity = .03 + .13 * tb.lit; });
   // while a page turns, both thumbs lift up and out a little so the sheet sweeps under them, then settle back on the paper
   NB.lift = clamp((NB.lift || 0) + (NB.flip ? dt / .1 : -dt / .22), 0, 1);
-  { const l = smoother(NB.lift); NB.arms.forEach(A => A.m.position.set(A.base.x + A.s * .014 * l, A.base.y, A.base.z + .032 * l)); }
+  { const l = smoother(NB.lift); NB.arms.forEach(A => A.m.position.set(A.base.x + A.s * .016 * l, A.base.y, A.base.z + .05 * l)); }
   if (NB.flip){
     const F = NB.flip; F.t = Math.min(1, F.t + Math.min(dt, 1 / 30) / .8);   // capped steps, so a slow frame can't make it jump
     S.sF.visible = S.sB.visible = true; nbBend(Math.max(0, F.t), F.dir);
