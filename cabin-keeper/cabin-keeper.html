@@ -1310,20 +1310,56 @@ function updateFrost(dt){
   }
 }
 function resetFrost(){ for (const F of FROST){ F.f.fill(0); F.regrow.fill(0); F.dirty = true; } }
-/* ---- The frosted window: a pad game. The window's four panes, frosted over; breathe on one (hold E, or click and click
-   again) and the frost thaws out from the middle. Let go while the thaw is on the gold band: too soon and it's still
-   frosty, too long and the meltwater runs and freezes into streaks. Each pane on the pad is that quarter of the real
-   window, and how well you did decides how clear it stays and how long before the frost creeps back. ---- */
+/* ---- The frosted window: a pad game, played with the wool cloth from the front window's sill. Breathe on a pane (hold E,
+   or click and click again) and the frost softens from the middle; let go while the thaw is on the gold band, then the
+   cloth sweeps across that pane in three strokes and the frost comes away wherever it passes. Too soon and it smears,
+   leaving frost in the corners; too long and the meltwater has already run and frozen into streaks. Each pane on the pad
+   is that quarter of the real window, and how well you did decides how clear it stays. ---- */
 const FROST_PANES = [[11, 13], [51, 13], [11, 45], [51, 45]], FROST_PW = 38, FROST_PH = 28;   // top-left corners on the pad
+const WIPE_T = 1.1, WIPE_ROWS = [.2, .5, .8], WIPE_R = .27;   // a wipe takes this long, in three strokes, the cloth this wide (in panes)
+const _frostV = new THREE.Vector3(), _frostN = new THREE.Vector3(), _frostQ = new THREE.Quaternion(), _frostY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 function startFrostGame(wi, byKey){
-  if (!FROST[wi]) return;
-  MG.frostWin = { wi, pane:0, melt:0, breath:true, byKey:!!byKey, res:[], c:.62 + R() * .18, pause:0, puff:0 };
+  const F = FROST[wi]; if (!F) return;
+  // which way you're looking at the glass decides which quarter is "top left" on the pad
+  F.m.getWorldQuaternion(_frostQ); _frostN.set(0, 0, 1).applyQuaternion(_frostQ); camera.getWorldDirection(_frostV);
+  const mirror = _frostN.dot(_frostV) > 0;
+  MG.frostWin = { wi, mirror, pane:0, melt:0, breath:true, byKey:!!byKey, res:[], c:.62 + R() * .18, wipe:null, pause:0, puff:0 };
   MG.frostLast = MG.frostWin; breathSound();
+  if (!MG.cloth){ MG.cloth = extraClone('Item_clothBunch'); }
+  if (MG.cloth){ scene.add(MG.cloth); placeCloth(MG.frostWin, 3, .92, .9, .07, 0); }
 }
 const frostBands = W => [[W.c - .13, W.c + .13], [W.c - .05, W.c + .05]];   // good (green), perfect (gold)
 const breathSound = () => noiseHit({ dur:.5, type:'lowpass', freq:700, q:.5, vol:.05, buf:'brown', verb:.05 });
+const squeak = () => noiseHit({ dur:.22, type:'bandpass', freq:2400 + R() * 900, q:1.6, vol:.045, buf:'white', verb:.03 });
+// a point on pane k (lu across as you see it, lv down from its top) -> the frost layer's own u, v
+function paneUV(W, k, lu, lv){ const U = ((k % 2) + lu) / 2, V = (k > 1 ? .5 : 1) - lv / 2; return [W.mirror ? 1 - U : U, V]; }
+// the cloth on the glass: on pane k at (lu, lv), held `off` metres off the frost, turned `spin` in the plane
+function placeCloth(W, k, lu, lv, off, spin){
+  const F = FROST[W.wi], [u, v] = paneUV(W, k, lu, lv), side = W.mirror ? -1 : 1;
+  MG.cloth.position.copy(F.m.localToWorld(_frostV.set((u - .5) * F.w, (v - .5) * F.h, side * off)));
+  F.m.getWorldQuaternion(MG.cloth.quaternion); if (W.mirror) MG.cloth.quaternion.multiply(_frostY);   // its flat face on the glass, the bunch toward you
+  MG.cloth.rotateZ(spin);
+}
+// where the cloth is k (0..1) of the way through its wipe: three strokes, left-right-left, with a little scrubbing circle
+function wipeAt(k){
+  const s = Math.min(2, Math.floor(k * 3)), f = k >= 1 ? 1 : k * 3 - s, e = f * f * (3 - 2 * f), a = .06 + e * .88;
+  return [s % 2 ? 1 - a : a, WIPE_ROWS[s] + .05 * Math.sin(f * Math.PI * 5), s, f];
+}
+// has the cloth been over (lu, lv) yet, k of the way through
+function wiped(k, lu, lv){
+  if (k >= 1) return true;
+  const [, , s, f] = wipeAt(k), ri = lv < .35 ? 0 : lv < .65 ? 1 : 2, a = .06 + f * f * (3 - 2 * f) * .88;
+  return ri < s || (ri === s && (s % 2 ? lu > 1 - a - WIPE_R * .5 : lu < a + WIPE_R * .5));
+}
+// what's left on the glass once the cloth has been over it, for that pane's grade
+function wipedFrost(q, lu, lv, i, j){
+  const rim = Math.min(lu, 1 - lu, lv, 1 - lv) * 2;   // 0 at the pane's frame, 1 in its middle
+  if (q.grade === 'perfect') return [0, 160 + R() * 40];
+  if (q.grade === 'good') return [clamp(.45 - rim * 1.2, 0, 1), 90 + R() * 30];          // smeared, the corners still frosty
+  return [(i % 4 === 0 && (j * 7 + i * 3) % 11 < 8) ? .75 : q.melt < .5 ? .5 : .15, 35 + R() * 15];   // streaks of refrozen meltwater
+}
 function frostPress(byKey){
-  const W = MG.frostWin; if (!W || W.pause > 0 || W.pane >= 4) return;
+  const W = MG.frostWin; if (!W || W.wipe || W.pause > 0 || W.pane >= 4) return;
   if (W.breath){ if (!W.byKey) frostRelease(); return; }   // a click while breathing (started by a click) lets go
   W.breath = true; W.byKey = byKey; W.melt = 0; breathSound();
 }
@@ -1333,12 +1369,31 @@ function frostRelease(){
   W.res.push({ grade, melt:m }); const [px, py] = FROST_PANES[W.pane];
   padBurst(px + FROST_PW / 2, py + FROST_PH / 2, grade);
   if (grade !== 'miss') comboNote(W.res.filter(q => q.grade !== 'miss').length * 2, grade === 'perfect');
-  noiseHit({ dur:.16, type:'bandpass', freq:2600 + R() * 600, q:1.4, vol:.05, buf:'white' });   // the cloth squeaks across the glass
-  W.pane++; W.melt = 0; W.c = .58 + R() * .26; W.pause = W.pane >= 4 ? .7 : .45;
+  W.wipe = { k:0, stroke:-1 };   // now the cloth goes over it
 }
 function updateFrostGame(dt){
   const W = MG.frostWin, F = FROST[W.wi], wp = F.m.getWorldPosition(_frostV);
-  if (Math.hypot(player.pos.x - wp.x, player.pos.z - wp.z) > 2.6){ MG.frostWin = null; toast('You leave the window frosty for now.'); return; }
+  if (Math.hypot(player.pos.x - wp.x, player.pos.z - wp.z) > 2.6){ endFrostGame(); toast('You leave the window frosty for now.'); return; }
+  if (W.wipe){
+    const Wp = W.wipe; Wp.k = Math.min(1, Wp.k + dt / WIPE_T);
+    const [lu, lv, s, f] = wipeAt(Wp.k);
+    if (s !== Wp.stroke){ Wp.stroke = s; squeak(); }
+    if (MG.cloth) placeCloth(W, W.pane, lu, lv, .012 + .012 * (1 - Math.sin(f * Math.PI)), Math.sin(Wp.k * 18) * .25);   // pressed hard mid-stroke, eased off at the ends
+    // the frost comes away under the cloth, cell by cell
+    const q = W.res[W.pane], aspect = (F.w / 2) / (F.h / 2); let any = false;
+    for (let j = 0; j < FROST_N; j++) for (let i = 0; i < FROST_N; i++){
+      const U0 = (i + .5) / FROST_N, U = W.mirror ? 1 - U0 : U0, V = (j + .5) / FROST_N, col = U < .5 ? 0 : 1, row = V > .5 ? 0 : 1;
+      if (row * 2 + col !== W.pane) continue;
+      const clu = U * 2 - col, clv = row ? 1 - V * 2 : 2 - V * 2;
+      if (Math.hypot((clu - lu) * aspect, clv - lv) > WIPE_R) continue;
+      const idx = j * FROST_N + i, [fv, rg] = wipedFrost(q, clu, clv, i, j);
+      if (F.f[idx] > fv){ F.f[idx] = fv; any = true; } F.regrow[idx] = rg;
+    }
+    if (any){ F.dirty = true; drawFrost(F); }
+    if (Wp.k >= 1){ W.wipe = null; W.pane++; W.melt = 0; W.c = .58 + R() * .26; W.pause = W.pane >= 4 ? .5 : .25;
+      if (MG.cloth) placeCloth(W, Math.min(3, W.pane), .92, .9, .07, 0); }   // back down to the corner while you breathe on the next
+    return;
+  }
   if (W.pause > 0){ W.pause -= dt; if (W.pause <= 0 && W.pane >= 4) finishFrostGame(); return; }
   if (!W.breath) return;
   if (W.byKey && !keys.KeyE){ frostRelease(); return; }
@@ -1346,22 +1401,10 @@ function updateFrostGame(dt){
   if ((W.puff -= dt) <= 0){ W.puff = .45; breathSound(); }
   if (W.melt >= 1.1) frostRelease();   // held far too long: the water runs and freezes
 }
-const _frostV = new THREE.Vector3(), _frostN = new THREE.Vector3(), _frostQ = new THREE.Quaternion();
+function endFrostGame(){ MG.frostWin = null; if (MG.cloth) scene.remove(MG.cloth); }
 function finishFrostGame(){
-  const W = MG.frostWin; MG.frostWin = null; MG.padHold = 1; G.learned = G.learned || {}; G.learned.frost = true;
+  const W = MG.frostWin; endFrostGame(); MG.padHold = 1; G.learned = G.learned || {}; G.learned.frost = true;
   const F = FROST[W.wi], perf = W.res.filter(q => q.grade === 'perfect').length, miss = W.res.filter(q => q.grade === 'miss').length;
-  // which way you're looking at the glass decides which quarter is "top left" on the pad
-  F.m.getWorldQuaternion(_frostQ); _frostN.set(0, 0, 1).applyQuaternion(_frostQ); camera.getWorldDirection(_frostV);
-  const mirror = _frostN.dot(_frostV) > 0;
-  for (let j = 0; j < FROST_N; j++) for (let i = 0; i < FROST_N; i++){
-    const u = (i + .5) / FROST_N, v = (j + .5) / FROST_N, left = mirror ? u > .5 : u < .5, top = v > .5;
-    const q = W.res[(top ? 0 : 2) + (left ? 0 : 1)], idx = j * FROST_N + i;
-    const lu = u * 2 % 1, lv = v * 2 % 1, rim = Math.min(lu, 1 - lu, lv, 1 - lv) * 2;   // 0 at this pane's frame, 1 in its middle
-    if (q.grade === 'perfect'){ F.f[idx] = 0; F.regrow[idx] = 160 + R() * 40; }
-    else if (q.grade === 'good'){ F.f[idx] = Math.min(F.f[idx], clamp(.45 - rim * 1.2, 0, 1)); F.regrow[idx] = 90 + R() * 30; }       // frost left in the corners
-    else { F.f[idx] = Math.min(F.f[idx], (i % 4 === 0 && (j * 7 + i * 3) % 11 < 8) ? .75 : q.melt < .5 ? .5 : .15); F.regrow[idx] = 35 + R() * 15; }   // streaks of refrozen meltwater
-  }
-  F.dirty = true; drawFrost(F);
   if (perf === 4){ popStyled('CRYSTAL CLEAR!', 'Not a speck of frost · it stays clear a long while', 'gold'); jackpotSound(); coinFly(2); }
   else if (miss === 0) popStyled('NICE AND CLEAR', perf + ' of 4 panes perfect');
   else popStyled(miss > 2 ? 'ALL STREAKY' : 'A BIT STREAKY', 'The meltwater froze in streaks · it frosts over sooner', 'miss');
@@ -1369,7 +1412,7 @@ function finishFrostGame(){
 }
 function drawFrostPad(dt){
   const W = MG.frostWin || MG.frostLast; if (!W) return;
-  const x = padOpen('frost', MG.frostWin ? (W.pause > 0 ? 'Wiping the pane clear' : W.breath ? (W.byKey ? 'Let go of <kbd>E</kbd> on the gold' : 'Click again on the gold') : 'Breathe on the next pane · hold <kbd>E</kbd> or click') : 'All four panes done');
+  const x = padOpen('frost', MG.frostWin ? (W.wipe ? 'Wiping the pane with the cloth' : W.pause > 0 ? 'Next pane' : W.breath ? (W.byKey ? 'Let go of <kbd>E</kbd> on the gold' : 'Click again on the gold') : 'Breathe on the next pane · hold <kbd>E</kbd> or click') : 'All four panes done');
   const F = FROST[W.wi], t = N.time, [g, pf] = frostBands(W);
   // the frame: chunky wood, a cross of glazing bars
   pRect(x, 7, 9, 86, 68, '#2B1D1A'); pRect(x, 8, 10, 84, 66, '#6A4128'); pRect(x, 8, 10, 84, 1, '#8A5A36');
@@ -1379,21 +1422,26 @@ function drawFrostPad(dt){
     for (let s2 = 0; s2 < 4; s2++){ const sx = px + 3 + ((k * 13 + s2 * 9) % (FROST_PW - 6)), sy = py + 2 + ((k * 7 + s2 * 5) % 9); pRect(x, sx, sy, 1, 1, (t * 2 + s2 + k) % 3 < 2.4 ? '#FFF6E0' : '#9FB0D0'); }
     if (py > 30) pEll(x, px + FROST_PW / 2, py + FROST_PH + 4, FROST_PW * .75, 12, '#DDE6F0');
     if (py > 30) [[8, 1], [27, .8]].forEach(([tx, sc]) => { for (let r2 = 0; r2 < 12 * sc; r2++) pRect(x, px + tx - r2 * .35, py + FROST_PH - 6 - 12 * sc + r2, r2 * .7 + 1, 1, '#1E3A2C'); });
-    // the frost on it: the real window's own crystal pattern, sampled for this quarter
-    const done = W.res[k], cur = MG.frostWin && k === W.pane && !(W.pause > 0);
-    const hole = cur && W.breath ? W.melt / W.c * 21 : 0, cx = px + FROST_PW / 2, cy = py + FROST_PH / 2;
+    // the frost on it: the real window's own crystal pattern, sampled for this quarter; gone wherever the cloth has been
+    const q = W.res[k], wiping = MG.frostWin && W.wipe && k === W.pane, wk = wiping ? W.wipe.k : 1;
+    const cur = MG.frostWin && k === W.pane && !W.wipe && !(W.pause > 0);
+    const hole = cur && W.breath ? W.melt / W.c * 21 : (q ? 21 * Math.min(1, q.melt / W.c) : 0), cx = px + FROST_PW / 2, cy = py + FROST_PH / 2;
     for (let yy = 0; yy < FROST_PH; yy++) for (let xx = 0; xx < FROST_PW; xx++){
       const pu = ((k % 2) * FROST_PW + xx) / (FROST_PW * 2), pv = ((k > 1 ? 1 : 0) * FROST_PH + yy) / (FROST_PH * 2);
       const pa = F.pat[((pv * FROST_PX | 0) * FROST_PX + (pu * FROST_PX | 0)) * 4 + 3] / 255;
-      const rim = Math.min(xx, FROST_PW - 1 - xx, yy, FROST_PH - 1 - yy) / 8;
+      const lu = (xx + .5) / FROST_PW, lv = (yy + .5) / FROST_PH, rim = Math.min(lu, 1 - lu, lv, 1 - lv) * 2;
       let a;
-      if (done) a = done.grade === 'perfect' ? 0 : done.grade === 'good' ? clamp(.8 - rim, 0, .8) * pa : ((xx % 6 === 2 && yy > 4) ? .75 : clamp(.6 - rim * .5, 0, .6) * pa);
+      if (q && (k < W.pane || wiped(wk, lu, lv))) a = q.grade === 'perfect' ? 0 : q.grade === 'good' ? clamp(.8 - rim * 3, 0, .8) * pa : ((xx % 6 === 2 && yy > 4) ? .75 : clamp(.6 - rim * 1.5, 0, .6) * pa);
       else { const d = Math.hypot((xx + .5 - FROST_PW / 2) * .8, yy + .5 - FROST_PH / 2); a = (.55 + pa * .45) * clamp((d - hole) / 3 + 1, 0, 1); }
       if (a > .03) pRect(x, px + xx, py + yy, 1, 1, 'rgba(232,242,252,' + a.toFixed(2) + ')');
     }
     if (cur && W.melt > g[1]){ for (let i = 0; i < 4; i++){ const dx = cx - 9 + i * 6, len = Math.min(FROST_PH / 2, (W.melt - g[1]) * 40 + i * 2); pRect(x, dx, cy + hole * .5, 1, len, 'rgba(150,200,240,.9)'); } }   // meltwater running
     if (cur && W.breath){ const ph = (t * 1.4) % 1; pEll(x, cx + Math.sin(t * 3) * 2, py + FROST_PH - 3 - ph * 8, 4 + ph * 4, 2 + ph * 2, 'rgba(255,255,255,' + (.35 - ph * .3).toFixed(2) + ')'); }   // a puff of breath
-    if (done && done.grade === 'perfect' && (t * 3 + k) % 2 < .25) pRect(x, px + 6 + k * 5, py + 5, 2, 2, '#FFF9EE');   // a glint on the clean glass
+    if (wiping){ const [lu, lv] = wipeAt(W.wipe.k), clx = px + lu * FROST_PW, cly = py + lv * FROST_PH;   // the cloth, a striped wool wad in a mitten
+      pEll(x, clx + 1, cly + 2, 7, 5, 'rgba(20,10,6,.35)'); pEll(x, clx, cly, 7, 5, '#E8DCC7'); pEll(x, clx - 2, cly - 1, 3, 2, '#F4EEE2');
+      pRect(x, clx - 5, cly - 1, 10, 1, '#B8322A'); pRect(x, clx - 4, cly + 2, 8, 1, '#B8322A');
+      pEll(x, clx + 4, cly + 5, 4, 3, '#B9483B'); pRect(x, clx + 2, cly + 7, 5, 1, '#F4E8D4'); }
+    if (q && k < W.pane && q.grade === 'perfect' && (t * 3 + k) % 2 < .25) pRect(x, px + 6 + k * 5, py + 5, 2, 2, '#FFF9EE');   // a glint on the clean glass
   });
   pRect(x, 47, 10, 4, 66, '#6A4128'); pRect(x, 8, 41, 84, 4, '#6A4128'); pRect(x, 47, 10, 1, 66, '#8A5A36'); pRect(x, 8, 41, 84, 1, '#8A5A36');
   // the thaw gauge: frosty at the bottom, the green and gold bands, running water at the top
@@ -4029,7 +4077,7 @@ function makePersonGLB(o){
   });
   VARIANTS.forEach(v => { const x = n(v); if (x) x.visible = false; });
   g.traverse(x => { if (/^Armor_/.test(x.name)) x.visible = !!o.armor; });   // the knight's plate: helm, breastplate, pauldrons, greaves
-  if (o.armor) ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; });
+  if (o.armor) ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail', 'BootCuffL', 'BootCuffR'].forEach(k => { const x = n(k); if (x) x.visible = false; });
   const hat = o.hat && PERSON_HATS[o.hat];
   if (hat) n(hat).visible = true;
   const style = o.hairStyle || 'short';
@@ -5408,6 +5456,13 @@ function hangSword(){
   const m = extraClone('Deco_sword'); if (!m) return;
   m.position.set(...SWORD_AT); m.scale.setScalar(1.15); scene.add(m); swordObj = m;
 }
+// the wool cloth for frosted windows, folded on the front window's sill until you take it
+let sillCloth = null;
+function placeSillCloth(){
+  if (!MODELS.extras) return;
+  if (!sillCloth){ sillCloth = extraClone('Deco_clothFolded'); if (!sillCloth) return; sillCloth.position.set(WIN_FRONT.c + .4, WIN_FRONT.y0 + .02, 2.9); sillCloth.rotation.y = Math.PI + .12; scene.add(sillCloth); tag(sillCloth, 'cloth'); }
+  sillCloth.visible = !G.hasCloth;
+}
 function oddGuest(o){ return { ...o, look:{ ...o.look }, isStory:false, unique:true, visits:0 }; }
 
 function uniqueGuest(u){
@@ -6030,14 +6085,14 @@ function buildKeepsakes(){
     const g = new THREE.Group(); g.position.set(-.42 + i * .16, 1.62, -2.43); keepGroup.add(g);   // on the mantel's top (it used to sit 5cm into it)
     const wood = std(0xA0703F), tin = std(0xC9CDD2, { metalness:.6, roughness:.35 }), gold = std(0xD9A441, { metalness:.6, roughness:.3 });
     switch (k.kind){
-      case 'bird': { const w = extraClone('Keep_bird'); if (w){ w.rotation.y = -.5; g.add(w); } break; }
+      case 'bird': { const w = extraClone('Keep_bird'); if (w){ w.rotation.y = -.75; w.scale.setScalar(1.3); g.add(w); } break; }
       case 'card': { const m = mesh(new THREE.BoxGeometry(.1, .07, .004), std(0xF4E8D4), 0, .04, .02, g); m.rotation.x = -.25; break; }
       case 'photo': { mesh(new THREE.BoxGeometry(.09, .11, .012), std(0x5A3720), 0, .055, 0, g).rotation.x = -.15; mesh(new THREE.PlaneGeometry(.07, .085), std(0x9FB7C9), 0, .056, .008, g).rotation.x = -.15; break; }
       case 'cone': mesh(new THREE.ConeGeometry(.03, .08, 8), std(0x6E4A2E), 0, .04, 0, g).rotation.x = Math.PI; break;
       case 'star': { const m = mesh(new THREE.OctahedronGeometry(.045, 0), tin, 0, .05, 0, g); m.scale.set(1, 1, .25); break; }
-      case 'mouse': { const w = extraClone('Keep_mouse'); if (w){ w.rotation.y = .4; g.add(w); } break; }
+      case 'mouse': { const w = extraClone('Keep_mouse'); if (w){ w.rotation.y = .55; w.scale.setScalar(1.3); g.add(w); } break; }
       case 'bell': mesh(new THREE.SphereGeometry(.03, 10, 8), gold, 0, .03, 0, g); break;
-      case 'watch': { const w = extraClone('Find_watch'); if (w){ w.position.y = .035; g.add(w); } break; }
+      case 'watch': { const w = extraClone('Find_watch'); if (w){ w.scale.setScalar(1.3); w.position.y = .046; g.add(w); } break; }
       case 'globe': { const w = extraClone('Keep_globe'); if (w){ w.traverse(o => { if (o.isMesh && /Glass/.test(o.material.name)){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .28; o.material.depthWrite = false; o.castShadow = false; } }); g.add(w); } break; }
       case 'adaphoto': { mesh(new THREE.BoxGeometry(.1, .12, .012), std(0x3E2A1D), 0, .06, 0, g).rotation.x = -.15; mesh(new THREE.PlaneGeometry(.08, .095), std(0xC9B48A), 0, .061, .008, g).rotation.x = -.15; break; }
       case 'candle': mesh(new THREE.CylinderGeometry(.018, .018, .08, 8), std(0xF2DFA0), 0, .04, 0, g); break;
@@ -7619,10 +7674,6 @@ function initAudio(){
     }
     const node = ctx.createBufferSource(); node.buffer = b; node.loop = true; node.connect(A.fireLoop); node.start(); A.fireOk = true;
   }).catch(() => {});
-  // Biscuit's recorded voice: single meows cut from one recording (assets/sfx/meow), a few takes of each kind
-  A.meows = { mrrp:[], meow:[], long:[] };
-  for (const [k, n] of [['mrrp', 4], ['meow', 5], ['long', 2]])
-    for (let i = 1; i <= n; i++) loadBuf('assets/sfx/meow/' + k + i + '.mp3').then(b => A.meows[k].push(b)).catch(() => {});
   applyVolumes();
   if (mode !== 'title') startMusic();   // the title plays its own lofi loop (menu-music.js); the records start with the night
 }
@@ -7805,16 +7856,7 @@ const SFX = {
   // Biscuit's voice. A meow is a pitched, buzzy "m-ee-ow": the mouth opens as the pitch rises, then rounds off as it
   // falls, so two formant filters slide from a closed "m" through a bright "ee" to a round "ow". Kinds: a short
   // trilled 'mrrp' hello, an ordinary 'meow', and a long plaintive 'long' when she wants something.
-  // The recorded takes play first (a random one, never the same twice running, pitched a touch up or down); the
-  // synth below is only the fallback while they load.
   meow(kind = 'meow'){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime + .01;
-    const takes = A.meows && A.meows[kind];
-    if (takes && takes.length){
-      let b = takes[Math.floor(Math.random() * takes.length)]; if (b === A.lastMeow && takes.length > 1) b = takes[(takes.indexOf(b) + 1) % takes.length]; A.lastMeow = b;
-      const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = (kind === 'long' ? .9 : 1) * (.95 + Math.random() * .1);
-      const g = ctx.createGain(); g.gain.value = kind === 'mrrp' ? .5 : .6; s.connect(g).connect(A.sfx);
-      const vs = ctx.createGain(); vs.gain.value = .15; g.connect(vs).connect(A.verb); s.start(t0); return;
-    }
     const K = { mrrp:{ d:.32, f:[480, 640, 600], ee:.35, trill:.14, vol:.2 }, meow:{ d:.62, f:[540, 790, 450], ee:.3, trill:0, vol:.24 }, long:{ d:1.05, f:[500, 820, 400], ee:.32, trill:0, vol:.24 } }[kind] || null;
     if (!K) return; const D = K.d * (.9 + Math.random() * .2), pit = .92 + Math.random() * .16, at = k => t0 + D * k;
     const o = ctx.createOscillator(); o.type = 'sawtooth';
@@ -8249,7 +8291,9 @@ function promptFor(id){
     const deep = c.lvl > .66 ? 'Deep snow' : c.lvl > .33 ? 'Snow' : 'A dusting of snow';
     return G.hasShovel ? ['Hold', '', false, clearArea[lastSnowArea], AREA_NAME[lastSnowArea]] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
-  if (id.startsWith('win')){ if (MG.frostWin) return null; const F = FROST[+id.slice(3)]; return F && F.level > .12 ? ['Thaw the frosted window', F === FROST[0] ? 'so the window seat has a view' : 'breathe on each pane'] : null; }
+  if (id.startsWith('win')){ if (MG.frostWin) return null; const F = FROST[+id.slice(3)]; if (!F || F.level <= .12) return null;
+    return G.hasCloth ? ['Clean the frosted window', F === FROST[0] ? 'so the window seat has a view' : 'breathe on each pane, then wipe'] : ['Frosted over', 'A wool cloth lies folded on the front window sill', true]; }
+  if (id === 'cloth') return G.hasCloth ? null : ['Take the wool cloth', 'for wiping frosted windows'];
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
     return N.wood > 0 ? ['Nail a board over the draft', 'uses 1 firewood'] : ['A cold draft', 'Bring firewood to board it up', true];
@@ -8357,7 +8401,8 @@ function interactNow(byKey){
   if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
   if (id === 'season'){ startSeason(); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
-  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (F && F.level > .12 && !MG.frostWin) startFrostGame(+id.slice(3), byKey); return; }
+  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (G.hasCloth && F && F.level > .12 && !MG.frostWin) startFrostGame(+id.slice(3), byKey); return; }
+  if (id === 'cloth'){ if (G.hasCloth) return; G.hasCloth = true; placeSillCloth(); saveGame(); SFX.pickup(); toast('You take the wool cloth. Look at a frosted window and press E to breathe on it and wipe it clear.'); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
@@ -9336,7 +9381,7 @@ function startNight(){
   updateMailbox();
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
   resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); hangOpenSign();
-  placeParcel(); hangPainting(); hangSword();
+  placeParcel(); hangPainting(); hangSword(); placeSillCloth();
   N.open = tutActive();   // the first night's lesson opens up for you; every other night starts closed
   if (!N.open) setTimeout(() => mode === 'play' && N && !N.open && toast('The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.'), 2600);
   applyGifts();
@@ -9614,7 +9659,7 @@ function finishWishTut(ok){
 }
 /* Later lessons: each one waits until it matters, shows once, and is ticked off by doing it (or quietly after a while). */
 const LESSONS = [
-  { key:'frost', when:() => frontFrosted() && N.time > 20, goal:'Thaw the frosted window', hint:() => 'Look at the front window and press ' + KEY('E') + ' · breathe on each pane and let go on the gold', at:() => { const p = FROST[0].m.getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }, glow:() => 'win0', done:() => G.learned.frost, max:60 },
+  { key:'frost', when:() => frontFrosted() && N.time > 20, goal:'Clean the frosted window', hint:() => !G.hasCloth ? 'Take the wool cloth from the front window sill · ' + USE : 'Look at the front window and press ' + KEY('E') + ' · breathe on each pane, let go on the gold, and the cloth wipes it', at:() => { const p = (!G.hasCloth && sillCloth ? sillCloth : FROST[0].m).getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }, glow:() => !G.hasCloth ? 'cloth' : 'win0', done:() => G.learned.frost, max:60 },
   { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
   { key:'snow', when:() => G.night === 1 && snowedIn() > .25, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · hold ' + KEY('Left click') + ' to dig',
     at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowClearFrac() > .7, max:70 },
@@ -10624,7 +10669,7 @@ const GUIDE = () => [
   ['Guests', 'Open the door when someone knocks. Look at a guest to see what they want. Ladle a bowl and bring it to them.'],
   ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.'],
   ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
-  ['Frosty windows', 'On the coldest nights frost creeps over the glass. Look at a window and press ' + KEY('E') + ', then breathe on each pane: hold ' + KEY('E') + ' (or click, then click again) and let go while the thaw is on the gold. Hold too long and the meltwater freezes in streaks. A clear front window gives the window seat its view.'],
+  ['Frosty windows', 'On the coldest nights frost creeps over the glass. Take the wool cloth from the front window sill, look at a window and press ' + KEY('E') + ', then breathe on each pane and the cloth wipes it: hold ' + KEY('E') + ' (or click, then click again) and let go while the thaw is on the gold. Hold too long and the meltwater freezes in streaks. A clear front window gives the window seat its view.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
 ];

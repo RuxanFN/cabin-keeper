@@ -516,6 +516,68 @@ def build_person():
         parent_keep(boot, knee)
         # rounded rubber sole that follows the boot's footprint instead of a flat plate
         parent_keep(blob('Sole' + side, [{'co': (s * .1, -.04, .03), 'r': .07, 'size': (.95, 1.62, .34)}], SOLE, res=.012, ratio=.5), knee)
+    # ---- outfit detail, brought up to the knight's: seams, collars, pockets, belts, knit texture, trims. Every piece uses the
+    #      role materials (Coat, CoatDark, Trim, HatTrim, Scarf, Boots), so each guest's colours carry through.
+    coat = bpy.data.objects['CoatBody']; parka = bpy.data.objects['Coat_parka']; sweater = bpy.data.objects['Coat_sweater']
+    front = lambda body, x, z: surf(body, (x, -1, z), (0, 1, 0))
+    back = lambda body, x, z: surf(body, (x, 1, z), (0, -1, 0))
+    # the long coat: a raised placket down the front, wide lapels, a belt and buckle, flapped pockets, a hem band, a back vent
+    cd = empty('CoatDetail', (0, 0, 1.0), coat)
+    parent_keep(tube_strap('CoatPlacket', [tuple(front(coat, .0, z) + Vector((0, .004, 0))) for z in (1.24, 1.1, .96, .82, .7)], .011, COATD, seg=6), cd)
+    for sx in (1, -1):
+        sd = 'L' if sx > 0 else 'R'; f = front(coat, sx * .085, 1.15)
+        parent_keep(box('CoatLapel' + sd, (.06, .016, .15), (sx * .082, f.y + .003, 1.15), COATD, rot=(-.12, sx * .1, sx * .32), bevel=.006), cd)
+        pk = front(coat, sx * .1, .84)
+        parent_keep(box('CoatPocket' + sd, (.1, .016, .034), (sx * .1, pk.y + .002, .845), COATD, rot=(0, 0, sx * .06), bevel=.006), cd)
+        parent_keep(ico('CoatPocketBtn' + sd, .009, (sx * .1, pk.y - .008, .84), TRIM, sub=1), cd)
+    parent_keep(hem('CoatBelt', coat, .019, COATD, z=.95), cd)
+    bf = front(coat, 0, .95); parent_keep(box('CoatBuckle', (.05, .014, .038), (0, bf.y - .014, .95), TRIM, bevel=.005), cd)
+    parent_keep(box('CoatBucklePin', (.012, .006, .03), (0, bf.y - .022, .95), COATD), cd)
+    parent_keep(hem('CoatHemBand', coat, .016, COATD), cd)
+    bk = back(coat, 0, .74); parent_keep(box('CoatVent', (.012, .012, .14), (0, bk.y + .002, .73), COATD), cd)
+    for sx in (1, -1):   # a seam over each shoulder
+        parent_keep(tube_strap('CoatShoulderSeam', [(sx * .1, -.08, 1.27), (sx * .16, -.01, 1.28), (sx * .1, .07, 1.27)], .006, COATD, seg=5), cd)
+    # the parka: quilted channels, a fur-ruffed hood bunched behind the neck, a zip pull, flapped hand-warmer pockets
+    for k, z in enumerate((1.1, .97, .84)):
+        parent_keep(hem('ParkaQuilt%d' % k, parka, .013, COATD, z=z, sink=.7), parka)
+    parent_keep(blob('ParkaHood', [{'co': (0, .13, 1.3), 'r': .11, 'size': (1.3, .7, .6)}], COAT, res=.014, ratio=.5), parka)
+    parent_keep(blob('ParkaRuff', [{'co': (math.cos(a) * .15, .02 + math.sin(a) * .1, 1.34 + math.sin(a) * .015), 'r': .036} for a in [math.radians(d) for d in range(-10, 200, 21)]], HATT, res=.01, ratio=.5), parka)
+    zf = front(parka, 0, 1.2); parent_keep(box('ParkaZipPull', (.016, .01, .032), (0, zf.y - .012, 1.19), TRIM, bevel=.003), parka)
+    for sx in (1, -1):
+        pf = front(parka, sx * .1, .9)
+        parent_keep(box('ParkaPocket' + ('L' if sx > 0 else 'R'), (.09, .018, .03), (sx * .1, pf.y - .002, .9), COATD, rot=(0, 0, -sx * .25), bevel=.007), parka)
+    # the sweater: three cable-knit columns down the front, and a band of Nordic pattern across the chest
+    for cx in (-.075, 0, .075):
+        for ph in (0, math.pi):
+            pts = [front(sweater, cx + .012 * math.sin(z * 55 + ph), z) for z in [.88 + i * .02 for i in range(14)]]
+            parent_keep(tube_strap('SweaterCable', [tuple(q + Vector((0, .003, 0))) for q in pts], .0075, COAT, seg=5), sweater)
+    for i in range(11):
+        x = -.15 + i * .03; f = front(sweater, x, 1.17)
+        parent_keep(ico('SweaterYoke', .016, (x, f.y + .003, 1.17), TRIM if i % 2 else HATT, sub=1, scale=(1, .45, 1.1), rot=(0, math.pi / 4, 0)), sweater)
+        if i % 2 == 0:
+            g = front(sweater, x, 1.22); parent_keep(ico('SweaterYokeDot', .009, (x, g.y + .003, 1.22), TRIM, sub=1, scale=(1, .45, 1)), sweater)
+            g2 = front(sweater, x, 1.125); parent_keep(ico('SweaterYokeDot', .009, (x, g2.y + .003, 1.125), TRIM, sub=1, scale=(1, .45, 1)), sweater)
+    # the scarf: stripes across the hanging tail and a fringe at its end
+    tail = bpy.data.objects['ScarfTail']
+    for z in (1.24, 1.16):
+        parent_keep(box('ScarfStripe', (.079, .034, .018), (.075 + (1.2 - z) * .12, -.132 + (z - 1.2) * .1, z), TRIM, rot=(-.1, 0, .12)), tail)
+    for k in range(6):
+        fx = .05 + k * .011
+        parent_keep(tube_strap('ScarfFringe', [(fx, -.141, 1.095), (fx + .002, -.145, 1.055)], .0045, SCARF, seg=4), tail)
+    # elbow patches on every sleeve, and boots with a fur cuff and criss-cross laces
+    for s2, side in ((1, 'L'), (-1, 'R')):
+        arm = bpy.data.objects['Arm' + side]; sl = bpy.data.objects['Sleeve' + side]
+        bp = surf(sl, (s2 * .27, 1, .98), (0, -1, 0))
+        parent_keep(ico('ElbowPatch' + side, .03, (bp.x, bp.y + .004, .985), COATD, scale=(1, .35, 1.25), sub=2), arm)
+        knee = bpy.data.objects['Knee' + side]; boot = bpy.data.objects['Boot' + side]
+        parent_keep(torus('BootCuff' + side, .07, .02, (s2 * .1, 0, .16), HATT, seg=14, ring=5), knee)
+        for k in range(3):
+            bf = surf(boot, (s2 * .1, -1, .085 + k * .022), (0, 1, 0))
+            for d in (1, -1):
+                parent_keep(box('BootLace' + side, (.04, .006, .006), (s2 * .1, bf.y - .002, .085 + k * .022), TRIM, rot=(0, d * .45, 0)), knee)
+    # the cape: a trimmed edge all down its hem
+    cape = bpy.data.objects['Coat_cape']
+    parent_keep(tube_strap('CapeHemTrim', [(math.sin(a) * .37 * 1.08, math.cos(a) * .37 * .62 + .02, .305) for a in [math.radians(-105 + 210 * i / 16) for i in range(17)]], .012, TRIM, seg=5), cape)
     # ---- the knight's armour, in groups that ride on the torso and on each limb
     coat = bpy.data.objects['CoatBody']
     GOLDK = mat('KnightGold', 0xD9A441, .3); STRAP = mat('KnightStrap', 0x5A3720, .7)
