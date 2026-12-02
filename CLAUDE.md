@@ -8,6 +8,7 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - `cabin-keeper/blender/`: Blender build scripts (`build_cabin.py`, `build_items.py`, `build_furniture.py`, `build_models.py`) and `glb_to_json.js`.
 - `cabin-keeper/desktop/`: the Electron wrapper. `tools/build-app.js` then `tools/package.mjs` build `dist/Cabin Keeper-win32-x64/Cabin Keeper.exe`.
 - Tutorial: `TUT` in the "Tutorial" section of `cabin-keeper.html`. It shows on a card at the bottom centre of the screen (`renderTutCard`), with an arrow at the screen edge when the target is off screen. Each step checks a real game action. Later lessons are in `LESSONS`, and guest wishes are in `wishSteps`. When you add a mechanic, add a lesson there and a card in `GUIDE`, the pause menu's guide page. The floating amber marker is the Blender model `Item_marker`.
+- First-person arms (`Item_arm_{f,m}_{grip,flat}` in items.glb) are built by `blender/keeper_arms.py`, which `build_items.py` runs. Mittens only, never fingers. The game finds the mitten mesh by its name ending in `Mitt`, and the arm frame (fingers +Y, back of hand +Z, handle along X through the fist) must stay as it is. Hold sizes and positions are `HANDS`/`SEATS_FP` in `cabin-keeper.html`.
 - Porch and path snow is saved per point in `G.snow` at the end of each night. The next night starts with that snow, and snow keeps falling at the usual rate. A blizzard buries the porch and path again.
 
 ## Build and run
