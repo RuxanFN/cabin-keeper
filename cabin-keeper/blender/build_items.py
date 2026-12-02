@@ -956,48 +956,33 @@ put(tube_c('TagTwine', [(x + CW / 2 - .02, -CD / 2 - .002, CH + .01), (x + CW / 
 tag = box('ShipTag', (.06, .003, .036), (x + CW / 2 - .075, -CD / 2 - .016, CH - .1), M['Tag'], rot=(0, .25, 0)); put(tag, sc)
 for k in range(3): put(box('TagLine%d' % k, (.036 - k * .008, .001, .003), (x + CW / 2 - .078, -CD / 2 - .018, CH - .09 - k * .009), M['TagInk'], rot=(0, .25, 0)), sc)
 
-# ----- a folded quilt to carry: three soft folded layers, a patchwork top in Ada's colours with stitched seams,
-#       a ribbon tie, and a knitted scarf folded on top with fringed ends. Origin at the middle of its base.
+# ----- the guest quilt, folded to carry: a soft, pillowy stack of red and black Christmas plaid (buffalo check), held on
+#       two palms, its folded ends sagging down past them. The folds show as a slightly pinched line round the sides.
+#       Origin at the middle of its base.
+import bmesh
 x = 15.6
 qb = item('Item_quiltbundle', x)
-QC = [mat('QuiltRed', 0xB9483B, .95), mat('QuiltGold', 0xE2C28A, .95), mat('QuiltBlue', 0x557A8C, .95), mat('QuiltCream', 0xE8DCC7, .95),
-      mat('QuiltPlum', 0x8E5A7A, .95), mat('QuiltRust', 0xD07A3E, .95), mat('QuiltSage', 0x6E8B5B, .95)]
-M['Stitch'] = mat('QuiltStitch', 0xF6EEDD, .9); M['Ribbon'] = mat('QuiltRibbon', 0xC9473A, .7)
-M['ScarfG'] = mat('ScarfGreen', 0x3F6B55, .95); M['ScarfC'] = mat('ScarfCream', 0xE8DCC7, .95)
-qr = random.Random(9)
-QW, QD, LH = .3, .22, .028
-# the folded layers, each a soft pillowy slab with rounded edges, edges peeking out a little unevenly
-for k in range(3):
-    sl = box('QuiltFold%d' % k, (QW - k * .004 + qr.uniform(-.004, .004), QD - k * .003, LH), (x + qr.uniform(-.004, .004), qr.uniform(-.003, .003), LH / 2 + k * (LH - .002)), QC[(k * 3) % 7], bevel=.011)
-    sm = sl.modifiers.new('sub', 'SUBSURF'); sm.levels = 1; select_only(sl); bpy.ops.object.modifier_apply(modifier=sm.name); bpy.ops.object.shade_flat()
-    put(sl, qb)
-top = 3 * (LH - .002)
-# patchwork on top: a 4 x 3 grid of squares, each its own colour, with cream stitched seams between
-nx, ny = 4, 3; pw, pd = (QW - .03) / nx, (QD - .03) / ny
-for i in range(nx):
-    for j in range(ny):
-        cx = x - (QW - .03) / 2 + pw * (i + .5); cy = -(QD - .03) / 2 + pd * (j + .5)
-        put(box('Patch%d%d' % (i, j), (pw - .005, pd - .005, .003), (cx, cy, top + .0015), QC[(i * 2 + j * 3 + 1) % 7], bevel=.0012), qb)
-for i in range(nx + 1):
-    put(box('SeamX%d' % i, (.0016, QD - .028, .0012), (x - (QW - .03) / 2 + pw * i, 0, top + .0028), M['Stitch']), qb)
-for j in range(ny + 1):
-    put(box('SeamY%d' % j, (QW - .028, .0016, .0012), (x, -(QD - .03) / 2 + pd * j, top + .0028), M['Stitch']), qb)
-# a ribbon round the bundle, tied in a little bow on top
-rib_x = x + QW * .18
-put(tube_c('RibbonLoop', [(rib_x, -QD / 2 - .006, -.001), (rib_x, -QD / 2 - .008, top * .5), (rib_x, -QD / 2 - .004, top + .006), (rib_x, 0, top + .009),
-                          (rib_x, QD / 2 + .004, top + .006), (rib_x, QD / 2 + .008, top * .5), (rib_x, QD / 2 + .006, -.001)], .0045, M['Ribbon'], seg=6), qb)
-for sgn in (-1, 1):
-    put(tube_c('Bow%d' % (sgn + 1), [(rib_x, .0, top + .01), (rib_x + sgn * .018, sgn * .012, top + .02), (rib_x + sgn * .03, sgn * .004, top + .014), (rib_x + sgn * .012, -sgn * .006, top + .011), (rib_x, 0, top + .01)], .004, M['Ribbon'], seg=6), qb)
-put(ico('BowKnot', .007, (rib_x, 0, top + .012), M['Ribbon'], sub=1), qb)
-# the scarf: a striped knitted strip folded in three on top, one fringed end hanging over the side
-sx0 = x - QW * .2; stripes = 8
-for k in range(stripes):
-    yy = -QD * .42 + k * (QD * .84) / stripes
-    put(box('ScarfStripe%d' % k, (.075, QD * .84 / stripes + .0005, .012), (sx0, yy + QD * .42 / stripes, top + .012), M['ScarfG'] if k % 2 == 0 else M['ScarfC'], bevel=.004), qb)
-put(box('ScarfFold', (.07, .022, .024), (sx0, QD * .43, top + .006), M['ScarfG'], bevel=.008), qb)
-for k in range(6):
-    fx = sx0 - .03 + k * .012
-    put(tube_c('Fringe%d' % k, [(fx, -QD * .44, top + .012), (fx + qr.uniform(-.003, .003), -QD * .5 - .01, top - .005), (fx + qr.uniform(-.004, .004), -QD * .5 - .012, top - .03)], .0016, M['ScarfC'], seg=4), qb)
+PR, PB, PM = mat('PlaidRed', 0xB8282A, .95), mat('PlaidBlack', 0x1C1616, .95), mat('PlaidWine', 0x5E1C1E, .95)
+QW, QD, QH, CELL = .36, .22, .075, .045
+bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, QH / 2)); ql = bpy.context.active_object; ql.scale = (QW, QD, QH)
+select_only(ql); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bm = bmesh.new(); bm.from_mesh(ql.data); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=9, use_grid_fill=True); bm.to_mesh(ql.data); bm.free()
+sub = ql.modifiers.new('sub', 'SUBSURF'); sub.levels = 1; select_only(ql); bpy.ops.object.modifier_apply(modifier=sub.name)
+for v in ql.data.vertices:
+    lx, ly, lz = v.co.x, v.co.y, v.co.z + QH / 2   # the cube's own coordinates: centred, the base at -QH/2
+    t = lz / QH
+    over = max(0.0, abs(lx) - .09)
+    v.co.z -= over * over * 3.2 * (1 - .15 * t)                                  # the ends droop past the hands
+    v.co.z += .012 * math.cos(lx / QW * math.pi) * math.cos(ly / QD * math.pi) * t # a pillowy top
+    pinch = .006 * (1 - abs(math.cos(t * math.pi * 3)))                           # the three folds pinch in round the sides
+    v.co.x -= math.copysign(pinch, lx) * (abs(lx) > QW * .45); v.co.y -= math.copysign(pinch, ly) * (abs(ly) > QD * .45)
+    v.co.y += .004 * math.sin(lx * 60) * t                                         # a soft ripple along the cloth
+for m in (PR, PB, PM): ql.data.materials.append(m)
+for f in ql.data.polygons:
+    c = f.center; i = int(math.floor((c.x + QW) / CELL)); j = int(math.floor((c.y + QD) / CELL)) if abs(f.normal.z) > .5 else int(math.floor((c.z + QH / 2) / (QH / 3) * 2 + 9))
+    a_, b_ = i & 1, j & 1
+    f.material_index = 1 if a_ and b_ else 2 if a_ or b_ else 0
+bpy.ops.object.shade_flat(); ql.name = 'QuiltFolded'; put(ql, qb)
 
 # ----- the keeper's own arms, for the first-person view: lofted sleeves, ribbed cuffs and fused mittens with a thumb
 #       (never fingers), knit-textured. Built in keeper_arms.py; see the notes at the top of that file.

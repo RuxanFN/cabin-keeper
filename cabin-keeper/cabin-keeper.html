@@ -965,6 +965,36 @@ addEventListener('resize', () => {
    ========================================================= */
 // A cloth sheet laid over a W x L top at height `top`, hanging down the sides and foot, with soft wrinkles.
 // bump(x, z) raises it over a body; colorAt(x, z) paints each face (patchwork, stripes).
+// a patchwork quilt over someone asleep on their back: a soft rise over the chest, lower over the legs, two small humps for
+// the feet (not a tent), a cream sheet folded down at the top, and the sides rolling over the mattress edge
+// How high the sleeper's body stands above the mattress, sampled straight down on a grid in the quilt's own frame (the quilt
+// is placed at `at` and stretched by `sz` along z). The grid is spread to its neighbours and blurred, so the quilt lies over
+// the body like cloth: it bridges the gap between the legs and slopes off the shoulders instead of hugging every button.
+const _bqR = new THREE.Raycaster(), _bqO = new THREE.Vector3(), _bqD = new THREE.Vector3(0, -1, 0);
+function bodyUnderQuilt(p, at, sz){
+  const NX = 14, NZ = 26, W = .62, L = 1.24, u = p.userData, body = [];
+  p.updateMatrixWorld(true);
+  p.traverse(m => { if (!m.isMesh) return; for (let o = m; o && o !== p; o = o.parent) if (!o.visible || o === u.head) return; body.push(m); });
+  let H = [];
+  for (let j = 0; j <= NZ; j++){ H.push([]); for (let i = 0; i <= NX; i++){
+    const x = -W / 2 + W * i / NX, z = -L / 2 + L * j / NZ;
+    _bqR.set(_bqO.set(at[0] + x, at[1] + 3, at[2] + z * sz), _bqD); const hit = _bqR.intersectObjects(body, false)[0];
+    H[j].push(hit ? hit.point.y - at[1] - .42 : 0);
+  } }
+  for (let pass = 0; pass < 2; pass++) H = H.map((row, j) => row.map((v, i) => { let m = v; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) m = Math.max(m, H[j + dj]?.[i + di] ?? 0); return m; }));
+  for (let pass = 0; pass < 2; pass++) H = H.map((row, j) => row.map((v, i) => { let a = 0, n = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++){ const w = H[j + dj]?.[i + di]; if (w !== undefined){ a += w; n++; } } return Math.max(v * .9, a / n); }));
+  return (x, z) => { const fi = clamp((x + W / 2) / W * NX, 0, NX), fj = clamp((z + L / 2) / L * NZ, 0, NZ), i = Math.min(NX - 1, fi | 0), j = Math.min(NZ - 1, fj | 0), a = fi - i, b = fj - j;
+    return (H[j][i] * (1 - a) + H[j][i + 1] * a) * (1 - b) + (H[j + 1][i] * (1 - a) + H[j + 1][i + 1] * a) * b; };
+}
+function sleeperQuilt(seed, wallNegX, body){
+  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const shape = (x, z) => { const h = .36 - sm(-.05, .25, z) * .1 - sm(.3, .5, z) * .04, hw = .3 - sm(-.05, .25, z) * .06; const u = Math.max(0, 1 - (x / hw) ** 2);
+    const toes = sm(.36, .48, z) * (1 - sm(.5, .6, z)) * .05 * Math.max(Math.exp(-(((x - .07) / .05) ** 2)), Math.exp(-(((x + .07) / .05) ** 2)));
+    return h * Math.pow(u, .55) + toes; };
+  return drapeGeo({ W:.62, L:1.24, top:.42, side:.2, foot:.12, seg:[26, 32], wallNegX,
+    bump:(x, z) => Math.max(shape(x, z), body(x, z) + .03),   // over the real body, never lower than the usual soft hump
+    colorAt:(x, z) => z < -.47 ? 0xF4E8D4 : quiltColor(Math.floor((x + .6) / .1), Math.floor((z + .7) / .1)) });   // a cream sheet folded down over the plaid
+}
 function drapeGeo({ W, L, top, side = .2, foot = .16, seg = [18, 24], bump = null, colorAt = () => 0xffffff, wallNegX = false }){
   const g = new THREE.PlaneGeometry(W + side * 2, L + foot, seg[0], seg[1]).toNonIndexed();
   g.rotateX(-Math.PI / 2); g.translate(0, 0, foot / 2);
@@ -6761,50 +6791,53 @@ function updateHearth(g, dt, t){
   }
 }
 // The quilt from the supply chest: a patchwork wrap round the shoulders, and a matching corner tucked over the knees.
-const QUILT_PAL = [0x8E5A7A, 0xE8DCC7, 0xC99A45, 0x6E8B5B, 0x5F7F8E, 0xA9503F, 0x7E4E6C];
-function quiltColor(i, j, seed){ const k = (i * 7 + j * 3 + seed) % 11; return k === 0 || k === 5 ? 0xF4E8D4 : QUILT_PAL[(i + j * 2 + seed) % QUILT_PAL.length]; }
-// a shawl: rings from a soft roll round the collar down to the elbows, open at the front where the hands are.
-// fit(ri, ci) says how much wider than the base shape each part must be to clear this person's coat and arms.
-function shawlGeo(seed, fit){
-  const rows = [[.16, .15, .03], [.255, .2, .01], [.33, .245, -.05], [.36, .265, -.15], [.37, .275, -.26], [.372, .28, -.34]];   // [rx, rz, y] from the shoulder line
-  const cols = 22, a0 = .62, a1 = Math.PI * 2 - .62, pos = [], col = [], c = new THREE.Color();
-  const at = (ri, ci) => { const [rx, rz, y] = rows[ri], a = a0 + (a1 - a0) * ci / cols, k = fit ? fit(ri, ci) : 1, fold = Math.sin(ci * 1.9 + seed) * .014 * ri / rows.length;
-    return [Math.sin(a) * (rx * k + fold), y + (ri === rows.length - 1 ? Math.sin(ci * 2.3) * .012 : 0), Math.cos(a) * (rz * k + fold)]; };
-  for (let ri = 0; ri < rows.length - 1; ri++) for (let ci = 0; ci < cols; ci++){
-    const A = at(ri, ci), B = at(ri, ci + 1), C2 = at(ri + 1, ci + 1), D = at(ri + 1, ci);
-    c.setHex(ri === 0 ? 0xF4E8D4 : quiltColor(Math.floor(ci / 2), ri, seed));
-    for (const v of [A, B, C2, A, C2, D]){ pos.push(...v); col.push(c.r, c.g, c.b); }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-  return g;
-}
+// the guest quilt is a red and black Christmas plaid (buffalo check): black where two black bands cross, red where two
+// red ones do, and a deep wine where red meets black
+const PLAID = { red:0xB8282A, black:0x1C1616, mix:0x5E1C1E };
+function quiltColor(i, j){ const a = i & 1, b = j & 1; return a && b ? PLAID.black : a || b ? PLAID.mix : PLAID.red; }
 const _qBox = new THREE.Box3(), _qInv = new THREE.Matrix4();
+// The quilt round a guest's shoulders, draped for real: for every point of the cloth a ray comes in from outside toward the
+// spine and stops on whatever this guest is actually wearing (long coat, parka or sweater, the scarf, the arms as they sit
+// now). The cloth lies a finger's width off that; below the widest point it can't tuck back in, so it hangs straight
+// down off the shoulders and over the arms, with soft folds that deepen toward the hem and a cream binding round the edge.
+const _drR = new THREE.Raycaster(), _drO = new THREE.Vector3(), _drD = new THREE.Vector3(), _drC = new THREE.Vector3();
 function wrapBlanket(g){
   if (!g.p || g.shawl) return;
   const p = g.p, u = p.userData, seed = (g.seat * 5 + guests.indexOf(g) * 3 + 1) | 0;
-  // shoulders: measured off this person's own coat and scarf, so it fits a child and a fiddler alike
   p.updateMatrixWorld(true); _qInv.copy(u.torso.matrixWorld).invert();
-  const scarf = p.getObjectByName('Scarf'), coat = p.getObjectByName('CoatBody');
-  const sTop = scarf ? _qBox.setFromObject(scarf, true).applyMatrix4(_qInv).max.y : u.head.position.y - .2;
-  // measure the coat and both arms as they sit now, in the shawl's own frame, so it drapes over them instead of through
-  const SY = sTop - .05, SZ = -.02, ROWY = [.03, .01, -.05, -.15, -.26, -.34], RXZ = [[.16, .15], [.255, .2], [.33, .245], [.36, .265], [.37, .275], [.372, .28]];
-  const COLS = 22, A0 = .62, A1 = Math.PI * 2 - .62, need = ROWY.map(() => new Array(COLS + 1).fill(1)), v = new THREE.Vector3();
-  const body = [p.getObjectByName('CoatBody'), ...u.arms].filter(Boolean);
-  body.forEach(root => root.traverse(m => { if (!m.isMesh || !m.geometry.attributes.position) return; const pa = m.geometry.attributes.position, step = Math.max(1, Math.floor(pa.count / 400));
-    for (let i = 0; i < pa.count; i += step){
-      v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld).applyMatrix4(_qInv); const y = v.y - SY, x = v.x, z = v.z - SZ;
-      if (y > ROWY[0] + .02 || y < ROWY[ROWY.length - 1] - .02) continue;
-      let a = Math.atan2(x, z); if (a < 0) a += Math.PI * 2; if (a < A0 || a > A1) continue;   // the open front: hands come out there
-      const ci = Math.round((a - A0) / (A1 - A0) * COLS);
-      for (let ri = 0; ri < ROWY.length; ri++){ if (Math.abs(y - ROWY[ri]) > .07) continue;
-        const [rx, rz] = RXZ[ri], base = 1 / Math.hypot(Math.sin(a) / rx, Math.cos(a) / rz);   // the base ellipse's radius at this angle
-        need[ri][ci] = Math.max(need[ri][ci], Math.hypot(x, z) / base * 1.07); }
-    } }));
-  for (let ri = 0; ri < ROWY.length; ri++){   // soften across the folds, then let each row hang at least as wide as the one above
-    const row = need[ri].slice(); for (let ci = 0; ci <= COLS; ci++) need[ri][ci] = Math.max(row[ci], (row[ci - 1] || 1) * .97, (row[ci + 1] || 1) * .97, (row[ci - 2] || 1) * .92, (row[ci + 2] || 1) * .92);
-    if (ri > 0) for (let ci = 0; ci <= COLS; ci++) need[ri][ci] = Math.max(need[ri][ci], need[ri - 1][ci] * RXZ[ri - 1][0] / RXZ[ri][0]); }
-  const sh = new THREE.Mesh(shawlGeo(seed, (ri, ci) => need[ri][Math.min(COLS, ci)]), clothMat); sh.castShadow = true;
-  sh.position.set(0, SY, SZ); u.torso.add(sh); g.shawl = sh;
+  const worn = [];   // the meshes the cloth can rest on: whatever is showing on the body, plus the arms
+  [u.torso, ...u.arms].forEach(root => root.traverse(m => { if (m.isMesh && shown(m) && !/^(Hat_|Hair_|Face|Eye|Iris|Glint|Brow|Cheek|Smile|Nose|Ear|Beard|Mustache|Glasses|Goggles|Antlers)/.test(m.name)) worn.push(m); }));
+  const scarf = p.getObjectByName('Scarf');
+  const sTop = scarf && shown(scarf) ? _qBox.setFromObject(scarf, true).applyMatrix4(_qInv).max.y : u.head.position.y - .17;
+  const ROWS = 11, COLS = 26, A0 = .78, A1 = Math.PI * 2 - .78, Y0 = sTop + .01, Y1 = sTop - .5, CZ = .0;
+  const R = [];   // R[row][col]: the cloth's distance from the spine
+  for (let ri = 0; ri <= ROWS; ri++){
+    const y = Y0 + (Y1 - Y0) * ri / ROWS; R.push([]);
+    for (let ci = 0; ci <= COLS; ci++){
+      const a = A0 + (A1 - A0) * ci / COLS;
+      _drO.set(Math.sin(a) * .9, y, CZ + Math.cos(a) * .9).applyMatrix4(u.torso.matrixWorld);
+      _drC.set(0, y, CZ).applyMatrix4(u.torso.matrixWorld); _drD.subVectors(_drC, _drO); const far = _drD.length(); _drD.normalize();
+      _drR.set(_drO, _drD); _drR.far = far;
+      const hit = _drR.intersectObjects(worn, false)[0];
+      const hitR = hit ? _drC.copy(hit.point).applyMatrix4(_qInv).setY(0).setZ(_drC.z - CZ).length() : 0;
+      let r = Math.max(hitR + .022, ri === 0 ? .1 : 0);
+      if (ri > 0) r = Math.max(r, R[ri - 1][ci] * (ri < 3 ? .9 : .995));   // past the shoulder it falls straight, it doesn't tuck in
+      R[ri].push(r);
+    }
+  }
+  for (let ri = 1; ri <= ROWS; ri++){ const row = R[ri].slice(); for (let ci = 0; ci <= COLS; ci++) R[ri][ci] = Math.max(row[ci], ((row[ci - 1] ?? row[ci]) + (row[ci + 1] ?? row[ci])) / 2); }   // smooth across
+  const pos = [], col = [], c = new THREE.Color();
+  const at = (ri, ci) => { const a = A0 + (A1 - A0) * ci / COLS, t = ri / ROWS, fold = .016 * t * t * Math.sin(ci * 1.55 + seed) + .006 * t * Math.sin(ci * 3.7 + seed * 2);
+    const r = R[ri][ci] + fold, y = Y0 + (Y1 - Y0) * t + (ri === ROWS ? .012 * Math.sin(ci * 2.3 + seed) : 0) + (ci === 0 || ci === COLS ? -.02 * t : 0);
+    return [Math.sin(a) * r, y, CZ + Math.cos(a) * r]; };
+  for (let ri = 0; ri < ROWS; ri++) for (let ci = 0; ci < COLS; ci++){
+    const edge = ri === 0 || ri === ROWS - 1 || ci === 0 || ci === COLS - 1;   // the cream binding
+    c.setHex(edge ? PLAID.black : quiltColor(ci, ri));   // bound in black
+    const A = at(ri, ci), B = at(ri, ci + 1), C2 = at(ri + 1, ci + 1), D = at(ri + 1, ci);
+    for (const v of [A, B, C2, A, C2, D]){ pos.push(...v); col.push(c.r, c.g, c.b); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const sh = new THREE.Mesh(geo, clothMat); sh.castShadow = true; u.torso.add(sh); g.shawl = sh;
   if ((g.state === 'sitting' || g.state === 'fed') && !g.hearth) lapQuilt(g, seed);   // at the fire they're standing: the knee corner waits till they sit
 }
 // knees: a folded corner of the same quilt laid over the thighs and falling past the shins
@@ -6817,7 +6850,7 @@ function lapQuilt(g, seed){
       const W = Math.max(.34, _qBox.max.x - _qBox.min.x) + .02, z0 = _qBox.min.z + .1, L = _qBox.max.z - z0;
       const geo = drapeGeo({ W, L, top:0, side:.07, foot:.2, seg:[10, 12],
         bump:(x, z) => .025 * Math.cos(clamp(Math.abs(Math.abs(x) - W / 4) / (W / 4), 0, 1) * Math.PI / 2),
-        colorAt:(x, z) => quiltColor(Math.floor((x + 1) / .09), Math.floor((z + 1) / .1), seed) });
+        colorAt:(x, z) => quiltColor(Math.floor((x + 1) / .07), Math.floor((z + 1) / .07)) });
       const lap = new THREE.Mesh(geo, clothMat); lap.castShadow = true; lap.receiveShadow = true;
       lap.position.set((_qBox.min.x + _qBox.max.x) / 2, _qBox.max.y - .01, z0 + L / 2 - .02);
       p.add(lap); g.lapQuilt = lap;
@@ -6990,10 +7023,7 @@ function lieDown(g){
   p.rotation.set(-Math.PI / 2, 0, 0);
   p.position.set(-3.55, .43 + .16 * (p.scale.z || 1), .72);
   if (!g.blanket){
-    const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const geo = drapeGeo({ W:.62, L:1.24, top:.42, side:.2, foot:.12, seg:[22, 28], wallNegX:true,
-      bump:(x, z) => { const h = .4 - sm(-.05, .25, z) * .08 + sm(.38, .55, z) * .17, hw = .32 - sm(-.05, .25, z) * .05; const u = Math.max(0, 1 - (x / hw) ** 2); return h * Math.pow(u, .42); },
-      colorAt:(x, z) => z < -.47 ? 0xF4E8D4 : (Math.floor((z + .6) / .2) % 2 ? 0x8E5A7A : 0x7E4E6C) });
+    const geo = sleeperQuilt(guests.indexOf(g) * 3 + 2, true, bodyUnderQuilt(p, [-3.55, 0, .03], 1.12));
     g.blanket = new THREE.Mesh(geo, clothMat); g.blanket.castShadow = true; g.blanket.receiveShadow = true; scene.add(g.blanket);
   }
   g.blanket.position.set(-3.55, 0, .03); g.blanket.scale.set(1, 1, 1.12); g.blanket.visible = true;
@@ -7094,14 +7124,11 @@ function lieInLoft(g){
   poseSit(p, false); p.userData.legs.forEach(l => { l.rotation.x = 0; });
   p.rotation.set(-Math.PI / 2, 0, 0);
   p.position.set(LOFT.bed[0], LOFT.deckY + LOFT.frame + .19 + .16 * (p.scale.z || 1), LOFT.bed[1] + .87);
+  g.bedAt = [LOFT.bed[0], LOFT.deckY + LOFT.frame + .17 - .41, LOFT.bed[1] + .18];   // the drape is shaped for a mattress top at .41
   if (!g.blanket){
-    const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const geo = drapeGeo({ W:.62, L:1.24, top:.42, side:.2, foot:.12, seg:[22, 28],
-      bump:(x, z) => { const h = .4 - sm(-.05, .25, z) * .08 + sm(.38, .55, z) * .17, hw = .32 - sm(-.05, .25, z) * .05; const u = Math.max(0, 1 - (x / hw) ** 2); return h * Math.pow(u, .42); },
-      colorAt:(x, z) => z < -.47 ? 0xF4E8D4 : (Math.floor((z + .6) / .2) % 2 ? 0x557A8C : 0x6E8B5B) });
+    const geo = sleeperQuilt(guests.indexOf(g) * 3 + 5, false, bodyUnderQuilt(p, g.bedAt, 1.12));
     g.blanket = new THREE.Mesh(geo, clothMat); g.blanket.castShadow = true; g.blanket.receiveShadow = true; scene.add(g.blanket);
   }
-  g.bedAt = [LOFT.bed[0], LOFT.deckY + LOFT.frame + .17 - .41, LOFT.bed[1] + .18];   // the drape is shaped for a mattress top at .41
   g.blanket.position.set(...g.bedAt); g.blanket.scale.set(1, 1, 1.12); g.blanket.visible = true;
   loftQuilt(false);
 }
@@ -10939,5 +10966,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
