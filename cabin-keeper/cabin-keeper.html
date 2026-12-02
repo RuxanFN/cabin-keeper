@@ -3710,6 +3710,8 @@ function makePersonGLB(o){
     m.material = mats[k]; m.castShadow = true;
   });
   VARIANTS.forEach(v => { const x = n(v); if (x) x.visible = false; });
+  g.traverse(x => { if (/^Armor_/.test(x.name)) x.visible = !!o.armor; });   // the knight's plate: helm, breastplate, pauldrons, greaves
+  if (o.armor) ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; });
   const hat = o.hat && PERSON_HATS[o.hat];
   if (hat) n(hat).visible = true;
   const style = o.hairStyle || 'short';
@@ -4952,7 +4954,7 @@ const ODDBALLS = [
     hello:['Evening. Before you ask: no. I am simply a tall man who enjoys the cold.'],
     idle:['Big feet run in the family.', 'Do you have anything... raw? No. Soup is fine.', '*hums a very low note*'] },
   { key:'rowan', name:'Sir Rowan', role:'Knight, lost', odd:'rowan', from:4, likes:'stew', trait:'cheerful', vo:'gm1', voice:150,
-    look:{ coat:0x557A8C, hat:'helmet', hatColor:0xB8322A, cape:true, capeColor:0x8E3B35, scarf:0xD9A441, pants:0x5A5A66, boots:0x3A3A44, mitt:0xA9B0B8, scale:1.05 },
+    look:{ coat:0x3E5566, hat:'helmet', hatColor:0xB8322A, cape:true, capeColor:0x8E3B35, armor:true, pants:0x4A4A55, boots:0x5A6068, mitt:0xA9B0B8, scale:1.05 },
     hello:['Hail, innkeeper! I seek the Winter Fair. This is not it? Then I seek soup.'],
     idle:['This helmet does not come off. It is a long story.', 'I slew a dragon once. Well. A large goose.', '*clanks politely*'] },
   { key:'pell', name:'Old Pell', role:'Wandering conjurer', odd:'pell', from:6, carry:'staff', likes:'porridge', trait:'curious', vo:'gm2', voice:130,
@@ -4971,7 +4973,8 @@ const ODDBALLS = [
 const ODD_FX = {
   nick:g => { coinFly(20); jackpotSound(); toast(g.data.name + ' slips a little wrapped box under the tree when he thinks you are not looking. +20'); },
   bergstrom:g => { SNOWCELLS.forEach(c => setCellLevel(c, 0)); toast(g.data.name + ' steps out "for some air". The porch and path come back clear, with very large footprints.'); },
-  rowan:g => { N.wood = woodCap(); refreshHands(); toast(g.data.name + ' insists on splitting your firewood, with great ceremony. The pile is full.'); },
+  rowan:g => { N.wood = woodCap(); refreshHands(); toast(g.data.name + ' insists on splitting your firewood, with great ceremony. The pile is full.');
+    if (!G.sword) setTimeout(() => { if (!N) return; G.sword = { night:G.night }; hangSword(); SFX.gift(); sayTo(g.data, ['For your kindness, innkeeper: my sword. It has never once hit a dragon.', 'Hang it over your hearth. Let it guard the soup.']); toast("Sir Rowan's sword now hangs above the fireplace."); saveGame(); }, 4000); },
   pell:g => { N.fireMagic = true; for (let i = 0; i < 12; i++) emit(embers, (R() - .5) * .5, .4, -2.6 + (R() - .5) * .3, (R() - .5) * .6, .8 + R() * .6, (R() - .5) * .4, 1.4); toast(g.data.name + ' taps the hearth with his staff. The fire will burn slow and steady all night.'); },
   lady:g => { N.snowStop = true; toast('The snow outside goes quiet. It does not fall again tonight.'); },
   rudi:g => { G.trust = Math.min(1, (G.trust ?? .2) + .1); catFollow(); toast(G.catName + ' follows ' + g.data.name + ' around all evening, enchanted by the antlers.'); },
@@ -5078,6 +5081,14 @@ function hangPainting(){
   const cnv = m.getObjectByName('PaintingCanvas');
   if (cnv) cnv.traverse(o => { if (o.isMesh){ o.material = new THREE.MeshStandardMaterial({ map:paintCabinScene(), roughness:.85 }); } });
   m.position.set(...PAINTING_AT.pos); m.rotation.y = PAINTING_AT.ry; m.scale.setScalar(1.2); scene.add(m); paintingObj = m;
+}
+// Sir Rowan's longsword, left as thanks: hung sideways on its board above the fireplace, over the mantel keepsakes
+let swordObj = null;
+const SWORD_AT = [0, 2.2, -2.43];   // centred on the chimney's stone face, above the mantel
+function hangSword(){
+  if (swordObj || !G || !G.sword || !MODELS.extras) return;
+  const m = extraClone('Deco_sword'); if (!m) return;
+  m.position.set(...SWORD_AT); m.scale.setScalar(1.15); scene.add(m); swordObj = m;
 }
 function oddGuest(o){ return { ...o, look:{ ...o.look }, isStory:false, unique:true, visits:0 }; }
 
@@ -5723,6 +5734,7 @@ function journalHtml(){
     + (G.fish && G.fish.total ? '<h4>From the pond</h4><ul class="keeps">' + Object.keys(FISH_TYPES).map(k => G.fish.caught[k] ? `<li>${FISH_TYPES[k].name}<small>caught ${G.fish.caught[k]}</small></li>` : `<li>???<small>${FISH_TYPES[k].rare ? 'they say something golden lives down there' : 'not caught yet'}</small></li>`).join('')
       + [...new Set(G.fish.finds || [])].map(k => `<li>${POND_FINDS[k].name}<small>fished up</small></li>`).join('') + '</ul>' : '')
     + (G.postcards && G.postcards.length ? '<h4>On the corkboard</h4><ul class="keeps">' + G.postcards.slice(-12).map(pc => `<li>A postcard<small>from ${pc.from}, night ${pc.night}</small></li>`).join('') + '</ul>' : '')
+    + (G.sword ? '<h4>Over the fireplace</h4><ul class="keeps"><li>Sir Rowan&#39;s longsword<small>left as thanks, night ' + G.sword.night + '</small></li></ul>' : '')
     + (G.keepsakes && G.keepsakes.length ? '<h4>On the mantel</h4><ul class="keeps">' + G.keepsakes.map(k => `<li>${KEEPSAKES[k.kind]}<small>from ${k.from}, night ${k.night}</small></li>`).join('') + '</ul>' : '');
 }
 function addLateGuest(){
@@ -8980,7 +8992,7 @@ function startNight(){
   updateMailbox();
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
   resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); hangOpenSign();
-  placeParcel(); hangPainting();
+  placeParcel(); hangPainting(); hangSword();
   N.open = tutActive();   // the first night's lesson opens up for you; every other night starts closed
   if (!N.open) setTimeout(() => mode === 'play' && N && !N.open && toast('The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.'), 2600);
   applyGifts();

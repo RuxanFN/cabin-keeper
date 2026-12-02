@@ -827,6 +827,38 @@ put(ico('MouseNose', .0042, A(.0445, .0275, 0), YP, sub=1), km)
 tail = [A(L0 + .002, .02, 0)] + [A(L0 - .012 - .02 * math.sin(a), .004 + .004 * math.sin(a * .5), .022 * (1 - math.cos(a))) for a in [k / 10 * math.pi * 1.2 for k in range(1, 11)]]
 put(tube('MouseTail', tail, .0028, YP, seg=6, r_of=lambda t: .0028 * (1 - .45 * t)), km)
 
+# Deco_sword: Sir Rowan's longsword, hung sideways over the fireplace on a walnut board with two iron hooks. It lies
+# along game x (hilt on the left), faces the room (+z); origin at the middle of the board's back, flush on the stone.
+A = GA(51.0); sw = item('Deco_sword', 51.0)
+BLADE, BLADED, SGOLD, GRIPL, BOARD, HOOK = (mat2('SwordSteel', 0xDDE2E8, .28, .35), mat2('SwordFuller', 0x9AA2AA, .35, .3), mat2('SwordGold', 0xE2B04E, .35, .4),
+                                           mat2('SwordGrip', 0x4A2E1C, .65), mat2('SwordBoard', 0x4A2E1C, .55), mat2('SwordHook', 0x2B2826, .5, .5))
+SZ = .075   # how far the sword stands off the stone
+put(box('SwordBoardPlank', (1.12, .028, .2), A(0, 0, .014), BOARD, bevel=.012), sw)
+put(box('SwordBoardInlay', (1.04, .006, .15), A(0, 0, .03), mat2('SwordBoardLight', 0x6A4128, .6), bevel=.004), sw)
+for bx in (-.5, .5): put(ico('SwordBoardPeg', .009, A(bx, 0, .032), SGOLD, sub=1), sw)
+for hx in (-.3, .26):   # iron hooks: an arm out from the board and a lip turned up in front of the sword
+    put(box('SwordHookArm', (.03, SZ + .02, .018), A(hx, -.035, (SZ + .02) / 2 + .02), HOOK, bevel=.004), sw)
+    put(box('SwordHookLip', (.03, .014, .045), A(hx, -.018, SZ + .028), HOOK, bevel=.004), sw)
+# the blade: a flattened diamond, tapering to a point, with a darker fuller down the middle of each face
+X0, X1 = -.23, .52
+secs = [(X0, .026), (X0 + .2, .024), (X0 + .5, .019), (X1 - .06, .012), (X1, .0008)]
+put(loft_x('SwordBlade', [(51.0 + x, -SZ, 0, .0055, w) for (x, w) in secs], 4, [BLADE], smooth=False), sw)
+for fz in (-1, 1):
+    put(box('SwordFullerStrip', (.5, .0012, .007), A(X0 + .27, 0, SZ + fz * .0054), BLADED), sw)
+# the hilt: a gold cross-guard with curled ends, a leather grip wound with wire, a wheel pommel
+put(box('SwordGuard', (.028, .024, .2), A(X0 - .012, 0, SZ), SGOLD, bevel=.006), sw)
+for gy in (-1, 1):
+    put(ico('SwordGuardEnd', .017, A(X0 - .02, gy * .102, SZ), SGOLD, sub=1, scale=(1.3, .9, .9)), sw)
+put(cone('SwordRicasso', .02, .02, .02, A(X0 + .006, 0, SZ), SGOLD, verts=6, rot=(0, math.pi / 2, 0)), sw)
+put(tube('SwordGripBody', [A(X0 - .026, 0, SZ), A(X0 - .2, 0, SZ)], .016, GRIPL, seg=10, r_of=lambda t: .016 + .003 * math.sin(t * math.pi)), sw)
+for k in range(9):
+    put(torus('SwordGripWire', .018 + .002 * math.sin((k + .5) / 9 * math.pi), .0018, A(X0 - .04 - k * .018, 0, SZ), SGOLD, rot=(0, math.pi / 2, 0), seg=12, ring=4), sw)
+put(cone('SwordPommel', .03, .03, .022, A(X0 - .222, 0, SZ), SGOLD, verts=16, rot=(math.pi / 2, 0, 0)), sw)
+put(cone('SwordPommelBoss', .014, .01, .008, A(X0 - .222, 0, SZ + .014), mat2('SwordGarnet', 0x9C2B2B, .25), verts=8, rot=(math.pi / 2, 0, 0)), sw)
+# a red tassel hanging from the pommel, a knight's touch
+put(tube('SwordTasselCord', [A(X0 - .238, -.01, SZ), A(X0 - .25, -.06, SZ + .006), A(X0 - .248, -.1, SZ + .01)], .0028, mat2('TasselRed', 0xB8322A, .8), seg=5), sw)
+put(cone('SwordTassel', .018, .006, .05, A(X0 - .248, -.125, SZ + .01), mat2('TasselRed', 0xB8322A, .8), verts=8), sw)
+
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
