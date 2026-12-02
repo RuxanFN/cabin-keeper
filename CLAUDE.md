@@ -17,6 +17,7 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - Faces and body language: `EXPR` presets, `emote(g, kind, secs)`, `moodOf`, `liveFace`, `bodyLanguage`. Hook new reactions with `emote`.
 - The mail carrier only delivers ordered crates (`MAIL`, `G.crateOrder`); he is never a guest. Regular residents with costumes: `REGULAR_CHARS` (detective, hockey, farmer).
 - Cheats (`#adminScreen`): "Frost the windows" (`cheatFrost`) and a Visitor list with Spawn (`cheatSpawn`, anyone in the logbook roster plus the porch animals).
+- Falling snow ("Particles" section): one Points object in three layers (`SNOW_L`: near flakes that travel with the camera outdoors, mid yard, far ring), four flake shapes in `tex.flakes`. `updateSnowfall` sets density per layer from `storm()`, the night's event and the Snowfall setting (`settings.snow`), and the wind in `SNOWWIND`. The yard has a thin visual snow blanket over the ground (`yardGround`); footprints are one `InstancedMesh` that raycasts onto it.
 - Porch and path snow is saved per point in `G.snow` at the end of each night. The next night starts with that snow, and snow keeps falling at the usual rate. A blizzard buries the porch and path again.
 
 ## Build and run

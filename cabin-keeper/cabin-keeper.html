@@ -800,6 +800,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
         <label class="trow" style="--i:1"><span>Field of view</span><input type="range" data-set="fov" min="55" max="95" step="1"><output></output></label>
         <div class="trow" id="tKeeperRow" style="--i:3"><span>Keeper</span><button class="ttoggle" id="tKeeperT" type="button" role="switch" aria-checked="false" aria-label="Play as Ada's grandson"><i></i></button><output></output></div>
         <label class="trow" style="--i:2"><span>Head bob</span><input type="range" data-set="bob" min="0" max="1" step="0.1"><output></output></label>
+        <label class="trow" style="--i:4"><span>Snowfall</span><input type="range" data-set="snow" min="0.25" max="1.5" step="0.05"><output></output></label>
       </div>
       <div class="tpane" data-pane="controls" role="tabpanel" style="--i:1" hidden>
         <label class="trow" style="--i:0"><span>Mouse speed</span><input type="range" data-set="sens" min="0.3" max="2.5" step="0.05"><output></output></label>
@@ -1078,6 +1079,21 @@ const tex = {
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.75)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   }),
+  // falling snow: four flake shapes in a 2x2 sheet, so no two flakes need look like the same round dot
+  //   bottom-left: a lumpy soft flake · bottom-right: a small six-armed crystal · top-left: a clump of two or three
+  //   top-right: a very soft, out-of-focus disc for the flakes that drift right past the camera
+  flakes: canvasTex(256, 256, (g) => {
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const blob = (x, y, r, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.45, `rgba(255,255,255,${a * .7})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+    for (let k = 0; k < 5; k++) blob(64 + (rnd() - .5) * 22, 192 + (rnd() - .5) * 22, 22 + rnd() * 14, .8);   // lumpy flake
+    g.save(); g.translate(192, 192); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineCap = 'round'; g.shadowColor = '#fff'; g.shadowBlur = 6;   // crystal
+    for (let k = 0; k < 6; k++){ g.rotate(Math.PI / 3); g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -40); g.stroke();
+      g.lineWidth = 3.5; g.beginPath(); g.moveTo(0, -22); g.lineTo(-11, -32); g.moveTo(0, -22); g.lineTo(11, -32); g.stroke(); }
+    g.restore(); blob(192, 192, 16, .9);
+    blob(52, 52, 26, .75); blob(80, 62, 20, .7); blob(62, 84, 16, .6);   // clump
+    const gr = g.createRadialGradient(192, 64, 0, 192, 64, 56); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(.55, 'rgba(255,255,255,.5)'); gr.addColorStop(.8, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(128, 0, 128, 128);   // soft disc
+  }),
   drawing: canvasTex(512, 384, (g, w, h) => {
     g.fillStyle = '#FBF6EA'; g.fillRect(0, 0, w, h);
     g.lineCap = 'round'; g.lineJoin = 'round';
@@ -1121,6 +1137,7 @@ const MAT = {
   invisible: new THREE.MeshBasicMaterial({ visible:false }),
 };
 [MAT.pine, MAT.pineDark, MAT.snowPlain].forEach(m => { m.userData.keepFacets = true; });   // the stylised pines stay faceted
+
 
 const colliders = [];      // {x0,x1,z0,z1,on?}
 const rayTargets = [];     // meshes that can be hit by the interaction ray
@@ -1908,6 +1925,7 @@ function snowTextures(kind){
 const [CRUST_MAP, CRUST_SPARK] = snowTextures('crust'), [POWDER_MAP, POWDER_SPARK] = snowTextures('powder');
 
 /* ---------- The yard ---------- */
+const yardGround = [];   // the snowy ground meshes; footprints find their height on them
 {
   const g = new THREE.PlaneGeometry(120, 120, 60, 60); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position;
@@ -1930,6 +1948,41 @@ const [CRUST_MAP, CRUST_SPARK] = snowTextures('crust'), [POWDER_MAP, POWDER_SPAR
   CRUST_MAP.repeat.set(1, 1); CRUST_SPARK.repeat.set(1, 1);
   const crustM = new THREE.MeshStandardMaterial({ vertexColors:true, map:CRUST_MAP, roughness:.92, metalness:0, flatShading:true, emissive:0xCFE0FF, emissiveMap:CRUST_SPARK, emissiveIntensity:.35 });
   const ground = new THREE.Mesh(ng, crustM); ground.receiveShadow = true; scene.add(ground);
+  yardGround.push(ground);
+}
+// The yard's blanket of snow: a lumpy, faceted heightfield in the same style as the porch and path snow, but thin
+// (a few centimetres, so it never reads as something to shovel), with soft drifts banked up toward the fence. It sits
+// just on top of the flat yard ground and dips under it wherever something else owns the surface: under the cabin and
+// porch, along the path (which has its own snow), and round the pond ice. Visual only: walking and collisions are unchanged.
+{
+  const X0 = -10, X1 = 10, Z0 = -14.5, Z1 = 12.5, PER_M = 9;
+  const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const vn = (a, b) => { const i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    return lerp(lerp(hash(i, j), hash(i + 1, j), su), lerp(hash(i, j + 1), hash(i + 1, j + 1), su), sv); };
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const rect = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);   // signed distance outside a box (negative inside)
+  const g = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, (X1 - X0) * PER_M, (Z1 - Z0) * PER_M); g.rotateX(-Math.PI / 2); g.translate((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
+  const p = g.attributes.position, cols = new Float32Array(p.count * 3), hi = new THREE.Color(0xEEF3FA), lo = new THREE.Color(0xD5DFEE), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++){
+    const x = p.getX(i), z = p.getZ(i);
+    // how much snow lies here (0 bare .. 1): gone under the cabin and porch deck, along the path, and over the pond ice
+    let m = sstep(0, .35, rect(x, z, -4.75, 4.75, -4.05, 5.3));
+    m = Math.min(m, sstep(-.1, .12, rect(x, z, 1.95, 2.75, 5.45, 11.0)));   // tucks under the path snow's own ragged rim
+    const pe = Math.hypot((x + .3) / 3.8, (z + 9.6) / 2.45); m = Math.min(m, sstep(1.04, 1.28, pe));
+    const lump = (vn(x * 2.1, z * 2.1) * .65 + vn(x * 5.3 + 9, z * 5.3) * .35);             // the same two-scale lumps as the path snow
+    const drift = vn(x * .3 + 40, z * .3) * .025;   // broad, gentle swells
+    const fence = sstep(2.2, 0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z)) * (.05 + vn(x * .7, z * .7) * .06);   // banked up against the fence
+    const depth = .024 + lump * .032 + drift + fence + (hash(x, z) - .5) * .026;
+    p.setY(i, m > 0 ? -.03 + depth * m - (1 - m) * .03 : -.07);
+    const edge = Math.abs(x - X0) < .01 || Math.abs(x - X1) < .01 || Math.abs(z - Z0) < .01 || Math.abs(z - Z1) < .01;
+    if (!edge){ p.setX(i, x + (hash(x + 3, z) - .5) * .045); p.setZ(i, z + (hash(x, z + 3) - .5) * .045); }   // break up the grid
+    c.copy(lo).lerp(hi, clamp(.35 + lump * .55 + fence * 4 + (hash(z, x) - .5) * .15, 0, 1));   // hollows a touch bluer, crests whiter
+    cols.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 3.2, p.getZ(i) / 3.2);   // the same world-space crust tiling as the ground under it
+  const yard = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors:true, map:CRUST_MAP, roughness:.92, metalness:0, flatShading:true, emissive:0xCFE0FF, emissiveMap:CRUST_SPARK, emissiveIntensity:.35 }));
+  yard.receiveShadow = true; scene.add(yard); yardGround.unshift(yard);
 }
 // porch deck, posts and roof
 box('porch', 8.8, .05, 2.0, 0, .0, 4.2, PAL.floorDark, { jitter:0 });
@@ -3882,23 +3935,112 @@ const candleLight = new THREE.PointLight(0xffc27a, 1.2, 4, 2); candleLight.posit
 /* =========================================================
    Particles: snow, fire, embers, steam, chimney smoke
    ========================================================= */
-const SNOW_N = 5000;
+// Falling snow, in three depth layers that share one Points object (one draw call):
+//   near: a few big, soft flakes drifting right past the camera (they travel with you, outdoors only)
+//   mid:  the snowfall around the cabin and yard, flakes of every size, the layer you mostly see
+//   far:  a wide ring of fine flakes beyond the yard that the fog swallows, so the distance looks thick with snow
+// Each flake has a seed; only seeds under its layer's density draw, so the weather can thin or thicken the fall
+// smoothly without moving anything (updateSnowfall). Flakes fall at their own speed, sway on their own rhythm, spin,
+// and come in four shapes (tex.flakes), and the wind carries them.
+const SNOW_L = [140, 6500, 3200];   // flakes per layer: near, mid, far
+const SNOW_N = SNOW_L[0] + SNOW_L[1] + SNOW_L[2], SNOW_M0 = SNOW_L[0], SNOW_F0 = SNOW_L[0] + SNOW_L[1];
 const snowGeo = new THREE.BufferGeometry();
-const snowPos = new Float32Array(SNOW_N * 3), snowSpd = new Float32Array(SNOW_N), snowScale = new Float32Array(SNOW_N);
-const SB = { x0:-20, x1:20, y1:14, z0:-16, z1:20 };
+const snowPos = new Float32Array(SNOW_N * 3), snowSpd = new Float32Array(SNOW_N), snowScale = new Float32Array(SNOW_N), snowSeed = new Float32Array(SNOW_N),
+  snowLayer = new Float32Array(SNOW_N), snowPh = new Float32Array(SNOW_N), snowSway = new Float32Array(SNOW_N), snowFq = new Float32Array(SNOW_N), snowOff = new Float32Array(SNOW_L[0] * 3);
+const SB = { x0:-20, x1:20, y1:14, z0:-16, z1:20 };    // mid layer, in the world
+const SBF = { x0:-48, x1:48, y1:22, z0:-42, z1:48 };   // far layer, a ring around the mid box
+const SNEAR = { r:4.2, y:2.6 };                         // near layer: a box this big around the camera
 function inCabin(x, y, z){ return x > -4.5 && x < 4.5 && z > -3.7 && z < 3.5 && y < 4.6; }
+const inMidBox = (x, z) => x > SB.x0 + 2 && x < SB.x1 - 2 && z > SB.z0 + 2 && z < SB.z1 - 2;
+function spawnFlake(i, top){   // a fresh place for flake i: anywhere in its layer's box, or along the top of it
+  const j = i * 3;
+  if (i < SNOW_M0){ snowOff[j] = (R() * 2 - 1) * SNEAR.r; snowOff[j + 1] = top ? SNEAR.y : (R() * 2 - 1) * SNEAR.y; snowOff[j + 2] = (R() * 2 - 1) * SNEAR.r; return; }
+  const B = i < SNOW_F0 ? SB : SBF; let x, y, z;
+  do { x = lerp(B.x0, B.x1, R()); z = lerp(B.z0, B.z1, R()); y = top ? B.y1 * (.92 + R() * .08) : R() * B.y1; } while (B === SB ? inCabin(x, y, z) : inMidBox(x, z));
+  snowPos[j] = x; snowPos[j + 1] = y; snowPos[j + 2] = z;
+}
 for (let i = 0; i < SNOW_N; i++){
-  let x, y, z; do { x = lerp(SB.x0, SB.x1, R()); y = R() * SB.y1; z = lerp(SB.z0, SB.z1, R()); } while (inCabin(x, y, z));
-  snowPos.set([x, y, z], i * 3);
-  snowScale[i] = .55 + Math.pow(R(), 1.6) * 1.05;   // mostly small flakes, a few big soft ones
-  snowSpd[i] = .45 + snowScale[i] * .6 + R() * .35;
+  const L = i < SNOW_M0 ? 0 : i < SNOW_F0 ? 1 : 2;
+  snowLayer[i] = L; snowSeed[i] = R(); snowPh[i] = R() * 6.283; snowFq[i] = .45 + R() * 1.1;
+  if (L === 0){ snowScale[i] = .8 + R() * .7; snowSpd[i] = .32 + R() * .3; snowSway[i] = .3 + R() * .35; }
+  else if (L === 1){ snowScale[i] = .6 + Math.pow(R(), 1.8) * 1.2; snowSpd[i] = .5 + snowScale[i] * .45 + R() * .35; snowSway[i] = .12 + R() * .4; }   // mostly small flakes, a few big soft ones
+  else { snowScale[i] = .55 + R() * .5; snowSpd[i] = .7 + R() * .45; snowSway[i] = .1 + R() * .25; }
+  spawnFlake(i, false);
 }
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
 snowGeo.setAttribute('aScale', new THREE.BufferAttribute(snowScale, 1));
-const snowMat = new THREE.PointsMaterial({ map:tex.flake, size:.075, transparent:true, depthWrite:false, color:0xeaf2ff, opacity:.9 });
+snowGeo.setAttribute('aSeed', new THREE.BufferAttribute(snowSeed, 1));
+snowGeo.setAttribute('aLayer', new THREE.BufferAttribute(snowLayer, 1));
+const snowMat = new THREE.PointsMaterial({ map:tex.flakes, size:.07, transparent:true, depthWrite:false, color:0xeaf2ff, opacity:.92 });
 const snow = new THREE.Points(snowGeo, snowMat); snow.frustumCulled = false; scene.add(snow);
+// dens: how much of each layer shows (near, mid, far); warm: the porch lamp (xyz, strength), which tints the flakes near it
+const snowU = { dens:{ value:new THREE.Vector3(.4, .4, .4) }, warm:{ value:new THREE.Vector4(2.85, 1.9, 3.7, 1) }, time:{ value:0 } };
 // flakes that drift right past the lens fade out instead of blooming into big white blobs
-snowMat.onBeforeCompile = sh => { sh.vertexShader = 'attribute float aScale;\nvarying float vNear;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * aScale;').replace('#include <fog_vertex>', '#include <fog_vertex>\n  vNear = smoothstep(.35, 1.1, -mvPosition.z);'); sh.fragmentShader = 'varying float vNear;\n' + sh.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\n  gl_FragColor.a *= vNear;'); };
+snowMat.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, { uDens:snowU.dens, uWarm:snowU.warm, uTime:snowU.time });
+  sh.vertexShader = 'attribute float aScale, aSeed, aLayer;\nuniform vec3 uDens;\nuniform vec4 uWarm;\nuniform float uTime;\nvarying float vNear, vA, vRot, vB, vWarm, vPx;\nvarying vec2 vCell;\n' + sh.vertexShader
+    .replace('gl_PointSize = size;', `float dn = aLayer < .5 ? uDens.x : aLayer < 1.5 ? uDens.y : uDens.z;
+  vA = clamp((dn - aSeed) * 30., 0., 1.) * (aLayer < .5 ? .3 : aLayer > 1.5 ? .75 : 1.);   // near flakes soft and see-through, far ones fainter
+  gl_PointSize = size * aScale * step(.001, vA);
+  float pk = fract(aSeed * 13.37);
+  vCell = aLayer < .5 ? vec2(1.) : pk < .5 ? vec2(0.) : pk < .78 ? vec2(1., 0.) : vec2(0., 1.);
+  vRot = aSeed * 40. + uTime * (fract(aSeed * 7.1) - .5) * 1.6;
+  vB = .9 + .14 * fract(aSeed * 31.7);
+  vWarm = uWarm.w * (1. - smoothstep(.5, 5., distance((modelMatrix * vec4(transformed, 1.)).xyz, uWarm.xyz)));`)
+    .replace('#include <fog_vertex>', '#include <fog_vertex>\n  vNear = smoothstep(.35, 1.1, -mvPosition.z); vPx = size * aScale * scale / max(.05, -mvPosition.z);');
+  sh.fragmentShader = 'varying float vNear, vA, vRot, vB, vWarm, vPx;\nvarying vec2 vCell;\n' + sh.fragmentShader
+    .replace('#include <map_particle_fragment>', `vec2 pc = gl_PointCoord - .5; float cr = cos(vRot), sr = sin(vRot); pc = vec2(cr * pc.x - sr * pc.y, sr * pc.x + cr * pc.y);
+  vec4 fl = texture2D(map, (vCell + clamp(vec2(pc.x, -pc.y) + .5, .03, .97)) * .5);
+  diffuseColor.a *= mix(1., fl.a, smoothstep(3., 9., vPx));   // a flake only a few pixels across is just a soft dot; its shape shows once it is big enough to see
+  diffuseColor.a *= smoothstep(.5, .36, length(pc)) * vA;   // round, soft edges even when a far flake is only a few pixels
+  diffuseColor.rgb = mix(diffuseColor.rgb * vB, vec3(1., .8, .56), vWarm * .6);   // lamplight catches the flakes by the porch`)
+    .replace('#include <fog_fragment>', '#include <fog_fragment>\n  gl_FragColor.a *= vNear;');
+};
+
+// The weather drives the snowfall: storm() and tonight's event set how much falls and how hard the wind blows, eased
+// so a change of weather drifts in over a few seconds. Light snow is sparse and gentle, steady snow fuller, heavy snow
+// and blizzards thick and driven sideways; a calm or clear night only lets a few flakes down. The Snowfall setting
+// scales the amount. SNOWWIND is the wind right now (x, z in m/s) for anything else that wants it.
+const SNOWWIND = { amt:.4, speed:1, x:1, z:0 };
+function updateSnowfall(dt, t, s){
+  const ev = N && N.event, title = mode === 'title';
+  let amt = .4 + s * .65;   // light ~.5, steady ~.6, heavy all of the flakes
+  amt *= ev === 'clear' ? .22 : ev === 'calm' ? .5 : ev === 'fog' ? .7 : ev === 'blizzard' ? 1.15 : 1;
+  amt *= settings.snow ?? 1;
+  const wsp = title ? .9 : Math.max(.15, .35 + s * 2.4 + (ev === 'wind' || ev === 'drift' ? 1.4 : ev === 'blizzard' ? 2.2 : 0) - (ev === 'calm' || ev === 'clear' ? .3 : 0));
+  const k = 1 - Math.pow(.6, dt);
+  SNOWWIND.amt += (amt - SNOWWIND.amt) * k; SNOWWIND.speed += (wsp - SNOWWIND.speed) * k;
+  const a = SNOWWIND.amt, ang = Math.sin(t * .043) * .45 + Math.sin(t * .11 + 2) * .15;   // the wind wanders slowly about its usual quarter
+  const gust = Math.max(0, Math.sin(t * .37) * Math.sin(t * .151 + 1.3)) * (.3 + Math.min(1, a) * 1.4);
+  const w = SNOWWIND.speed * (1 + gust); SNOWWIND.x = Math.cos(ang) * w; SNOWWIND.z = Math.sin(ang) * w;
+  const near = title || !(isOutside() || (N && N.doorOpen)) ? 0 : clamp(a * .9, 0, 1);   // the title has its own lens flakes
+  snowU.dens.value.set(near, clamp(a, 0, 1), clamp(a * 1.1, 0, 1)); snowU.time.value = t;
+  snowU.warm.value.w = porchLight.intensity / 7;
+  snowMat.size = .07 + s * .035;
+  const fall = 1 + s * .55, sp = snowPos, d = snowU.dens.value, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  for (let i = 0; i < SNOW_N; i++){
+    const L = snowLayer[i], dl = L === 0 ? d.x : L === 1 ? d.y : d.z;
+    if (snowSeed[i] > dl + .04) continue;   // not showing tonight: leave it where it is
+    const j = i * 3, f = snowFq[i], ph = snowPh[i], sw = snowSway[i], wr = L === 2 ? .8 : 1;
+    const vx = SNOWWIND.x * wr + Math.sin(t * f + ph) * sw, vz = SNOWWIND.z * wr + Math.cos(t * f * .73 + ph * 1.7) * sw * .8, vy = snowSpd[i] * fall * (1 + Math.sin(t * f * 1.9 + ph) * .15);
+    if (L === 0){   // near: drift in a box that travels with the camera, wrapping round its sides
+      const o = snowOff; o[j] += vx * dt; o[j + 1] -= vy * dt; o[j + 2] += vz * dt;
+      if (o[j + 1] < -SNEAR.y) spawnFlake(i, true);
+      if (o[j] > SNEAR.r) o[j] -= 2 * SNEAR.r; else if (o[j] < -SNEAR.r) o[j] += 2 * SNEAR.r;
+      if (o[j + 2] > SNEAR.r) o[j + 2] -= 2 * SNEAR.r; else if (o[j + 2] < -SNEAR.r) o[j + 2] += 2 * SNEAR.r;
+      sp[j] = cx + o[j]; sp[j + 1] = cy + o[j + 1]; sp[j + 2] = cz + o[j + 2];
+      if (sp[j + 1] < 0 || inCabin(sp[j], sp[j + 1], sp[j + 2])) sp[j + 1] = -50;   // never under the snow or indoors
+      continue;
+    }
+    const B = L === 1 ? SB : SBF;
+    sp[j] += vx * dt; sp[j + 1] -= vy * dt; sp[j + 2] += vz * dt;
+    if (sp[j + 1] < 0){ spawnFlake(i, true); continue; }
+    if (sp[j] > B.x1) sp[j] -= B.x1 - B.x0; else if (sp[j] < B.x0) sp[j] += B.x1 - B.x0;   // blown out one side, back in the other
+    if (sp[j + 2] > B.z1) sp[j + 2] -= B.z1 - B.z0; else if (sp[j + 2] < B.z0) sp[j + 2] += B.z1 - B.z0;
+    if (L === 1 && inCabin(sp[j], sp[j + 1], sp[j + 2])) spawnFlake(i, true);
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+}
 
 function particleSystem(n, { size, color, blending = THREE.AdditiveBlending, opacity = 1 }){
   const geo = new THREE.BufferGeometry();
@@ -4032,11 +4174,11 @@ motes.frustumCulled = false; scene.add(motes);
 // Low-poly boot prints: a toe pad and a heel pad, each a hand-cut faceted hollow with a chunky
 // rim of pushed-up snow. Flat-shaded so the facets read like the rest of the cabin's pines and rocks.
 const printGeo = (() => {
-  const P = [], C = [], snow = new THREE.Color(0xEEF2F8), rim = new THREE.Color(0xFFFFFF), wall = new THREE.Color(0xD3DCF2), floor = new THREE.Color(0xB3C1E6);
+  const P = [], C = [], snow = new THREE.Color(0xEEF2F8), rim = new THREE.Color(0xFFFFFF), wall = new THREE.Color(0xD6DEF0), floor = new THREE.Color(0xBAC6E4);
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pad = (cx, cz, a, b, n) => {
     // rings: centre floor, floor edge, rim crest, outer foot (fades into the ground)
-    const rings = [[.0, .004, floor, 1], [.62, .006, floor, 1], [1.0, .03, rim, 1], [1.5, .002, snow, 0]];
+    const rings = [[.0, .003, floor, 1], [.62, .005, floor, 1], [1.0, .02, rim, 1], [1.5, .002, snow, 0]];
     const pts = rings.map(([r, h, col, al]) => { const out = []; for (let i = 0; i < n; i++){ const t = i / n * Math.PI * 2 + .3, j = r ? .9 + rnd() * .2 : 1; out.push([cx + Math.cos(t) * a * r * j, h + (r === 1 ? (rnd() - .5) * .008 : 0), cz + Math.sin(t) * b * r * j, col, al]); } return out; });
     const tri = (p, q, w, col) => { for (const v of [p, q, w]){ P.push(v[0], v[1], v[2]); const c = col || v[3]; C.push(c.r, c.g, c.b, v[4]); } };
     for (let i = 0; i < n; i++){ const k = (i + 1) % n; tri(pts[0][0], pts[1][k], pts[1][i], floor); }
@@ -4049,19 +4191,60 @@ const printGeo = (() => {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.computeVertexNormals();
   return g;
 })();
+// All the prints are one instanced mesh (one draw call). aFade (0 fresh .. 1 gone) both softens a print and flattens it:
+// falling snow fills it back in, faster the harder it snows, and it fades out rather than popping away.
 const printMat = new THREE.MeshStandardMaterial({ vertexColors:true, transparent:true, depthWrite:false, roughness:1, metalness:0, flatShading:true, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-1 });
-const prints = []; let printIdx = 0, printSide = 1;
-for (let i = 0; i < 90; i++){ const m = new THREE.Mesh(printGeo, printMat); m.visible = false; m.receiveShadow = true; m.castShadow = true; m.renderOrder = 1; scene.add(m); prints.push(m); }
-// fresh snow slowly fills the prints back in
-function updatePrints(){ if (!N) return; for (const m of prints){ if (!m.visible) continue; const age = N.time - (m.userData.t0 || 0), fill = clamp((age - 35) / 90, 0, 1); m.scale.y = 1 - fill * .92; if (fill >= 1) m.visible = false; } }
+const PRINT_N = 90, printFade = new Float32Array(PRINT_N).fill(1);
+const prints = new THREE.InstancedMesh(printGeo, printMat, PRINT_N);
+prints.geometry = printGeo.clone(); prints.geometry.setAttribute('aFade', new THREE.InstancedBufferAttribute(printFade, 1));
+prints.receiveShadow = true; prints.renderOrder = 1; prints.frustumCulled = false; prints.count = PRINT_N; scene.add(prints);
+printMat.onBeforeCompile = sh => {
+  sh.vertexShader = 'attribute float aFade;\nvarying float vFade;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y *= 1. - aFade * .85; vFade = aFade;');
+  sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= 1. - smoothstep(.3, 1., vFade);');
+};
+let printIdx = 0, printSide = 1, printLast = null;
+const printDummy = new THREE.Object3D(), printRay = new THREE.Raycaster(), printDown = new THREE.Vector3(0, -1, 0), printZero = new THREE.Matrix4().makeScale(0, 0, 0);
+for (let i = 0; i < PRINT_N; i++) prints.setMatrixAt(i, printZero);
+// fresh snow slowly fills the prints back in: they hold for a while, then soften away, sooner in heavy snow
+function updatePrints(dt){
+  if (!N || (mode !== 'play' && mode !== 'dialog')) return;
+  const rate = (.35 + SNOWWIND.amt) / 75; let hide = false, ch = false;
+  for (let i = 0; i < PRINT_N; i++){
+    if (printFade[i] >= 1) continue;
+    const p = prints.userData.age[i] += dt; if (p < 18) continue;   // crisp at first
+    printFade[i] = Math.min(1, printFade[i] + rate * dt); ch = true;
+    if (printFade[i] >= 1){ prints.setMatrixAt(i, printZero); hide = true; }
+  }
+  if (ch) prints.geometry.attributes.aFade.needsUpdate = true;
+  if (hide) prints.instanceMatrix.needsUpdate = true;
+}
+prints.userData.age = new Float32Array(PRINT_N);
+// where a print may go: the open yard snow only (the porch boards, the ice, and the porch and path snow, which takes its own dents, are skipped)
+function printSpot(x, z){
+  if (x > -4.6 && x < 4.6 && z > 3.1 && z < 5.35) return false;
+  if (snowAt(x, z)) return false;
+  if (((x - POND.c[0]) / (POND.rx + .3)) ** 2 + ((z - POND.c[1]) / (POND.rz + .3)) ** 2 < 1) return false;
+  if (Math.abs(x - POND.dockX) < .8 && z < POND.dock0 + .2 && z > POND.dock1 - .3) return false;
+  return true;
+}
 function footprint(){
-  const m = prints[printIdx++ % prints.length]; printSide *= -1;
-  const sx = Math.cos(player.yaw) * .1 * printSide, sz = -Math.sin(player.yaw) * .1 * printSide;
-  m.position.set(player.pos.x + sx, .002, player.pos.z + sz); m.rotation.y = player.yaw + (Math.random() - .5) * .12; m.scale.set(printSide > 0 ? 1 : -1, 1, .96 + Math.random() * .08);
-  m.userData.t0 = N ? N.time : 0; m.visible = true;
-  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);   // the toe flicks a few chunky crumbs of snow forward
+  // the way you're walking, not the way you're looking (strafing leaves prints pointing where you go)
+  let yaw = player.yaw;
+  if (printLast){ const dx = player.pos.x - printLast.x, dz = player.pos.z - printLast.z; if (dx * dx + dz * dz > .04) yaw = Math.atan2(-dx, -dz); }
+  printLast = { x:player.pos.x, z:player.pos.z };
+  printSide *= -1;
+  const sx = Math.cos(yaw) * .1 * printSide, sz = -Math.sin(yaw) * .1 * printSide, x = player.pos.x + sx, z = player.pos.z + sz;
+  if (!printSpot(x, z)) return;
+  printRay.set(new THREE.Vector3(x, 2, z), printDown); printRay.far = 4;
+  const hit = printRay.intersectObjects(yardGround, false)[0]; if (!hit) return;
+  const i = printIdx++ % PRINT_N;
+  printDummy.position.set(x, hit.point.y + .001, z); printDummy.rotation.set(0, yaw + (Math.random() - .5) * .12, 0);
+  printDummy.scale.set(printSide > 0 ? 1 : -1, .8 + Math.random() * .2, .96 + Math.random() * .08); printDummy.updateMatrix();
+  prints.setMatrixAt(i, printDummy.matrix); prints.instanceMatrix.needsUpdate = true;
+  printFade[i] = 0; prints.userData.age[i] = 0; prints.geometry.attributes.aFade.needsUpdate = true;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // the toe flicks a few chunky crumbs of snow forward
   for (let k = 0; k < 4; k++){ const sp = .35 + R() * .45;
-    bit(R() < .35 ? BITMAT.snowDim : BITMAT.snow, m.position.x + fx * .1 + (R() - .5) * .08, .03, m.position.z + fz * .1 + (R() - .5) * .08,
+    bit(R() < .35 ? BITMAT.snowDim : BITMAT.snow, x + fx * .1 + (R() - .5) * .08, hit.point.y + .03, z + fz * .1 + (R() - .5) * .08,
       fx * sp + (R() - .5) * .35, .55 + R() * .55, fz * sp + (R() - .5) * .35, .011 + R() * .012, .5 + R() * .3); }
 }
 
@@ -8551,7 +8734,7 @@ function freshNight(){
     readNote:false, fedFire:false, chopped:false, drankCocoa:false, petted:false, minFire:100, cozyT:0, petCount:0, drift:0, driftAt:0, lateDone:false };
 }
 let N = null;
-const settings = { music:.55, amb:.8, sfx:.8, sens:1, fov:68, bob:1 };
+const settings = { music:.55, amb:.8, sfx:.8, sens:1, fov:68, bob:1, snow:1 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('cabin-keeper-settings')) || {}); } catch(e) {}
 function saveGame(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch(e) {} }
 function loadGame(){ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.night ? Object.assign(freshGame(), s) : null; } catch(e) { return null; } }
@@ -9159,7 +9342,7 @@ function updatePlayer(dt){
     collide(player.pos);
     player.bob += dt * speed * 3.2;
     player.stepT -= dt * speed;
-    if (player.stepT <= 0 && player.y <= 0){ player.stepT = 1.25; SFX.step(isOutside(), player.crouch > .5); if (isOutside() && player.pos.z > 5.1) footprint(); if (isOutside()){ pressSide = -pressSide; pressSnow(player.pos.x + Math.cos(player.yaw) * .1 * pressSide, player.pos.z - Math.sin(player.yaw) * .1 * pressSide, player.yaw); } }
+    if (player.stepT <= 0 && player.y <= 0){ player.stepT = 1.25; SFX.step(isOutside(), player.crouch > .5); if (isOutside()) footprint(); if (isOutside()){ pressSide = -pressSide; pressSnow(player.pos.x + Math.cos(player.yaw) * .1 * pressSide, player.pos.z - Math.sin(player.yaw) * .1 * pressSide, player.yaw); } }
   } else player.bob *= Math.pow(.02, dt);
 }
 function updateCamera(t){
@@ -12353,7 +12536,7 @@ function frame(){
   updatePlayer(dt);
   if (N && (mode === 'play' || mode === 'dialog')){ updateGuests(dt, t); updateMail(dt); updatePorch(dt, t); if (mode === 'play'){ updateChatter(dt); updateStars(dt); updatePot2(dt, t); updateCatFind(); } }
   updateFishing(dt, t);
-  updateMinigames(dt, t); updatePrints();
+  updateMinigames(dt, t); updatePrints(dt);
   if (N) updateLantern(t);
   updateDialog(dt); updateConvo(dt); if (N) updateQuestMarks(t);
 
@@ -12463,17 +12646,7 @@ function frame(){
   }
 
   // snow
-  const wind = .6 + s * 3.2 + Math.sin(t * .35) * s * 1.6;
-  snowMat.size = .06 + s * .04;
-  const sp = snowGeo.attributes.position.array;
-  for (let i = 0; i < SNOW_N; i++){
-    const j = i * 3;
-    sp[j + 1] -= snowSpd[i] * (1 + s) * dt;
-    sp[j] += (wind + Math.sin(t * 1.3 + i) * .4) * dt;
-    sp[j + 2] += Math.cos(t * .9 + i * .3) * .25 * dt;
-    if (sp[j + 1] < 0 || sp[j] > SB.x1 || inCabin(sp[j], sp[j + 1], sp[j + 2])){ sp[j] = lerp(SB.x0, SB.x1 - 6, Math.random()); sp[j + 1] = SB.y1; sp[j + 2] = lerp(SB.z0, SB.z1, Math.random()); }
-  }
-  snowGeo.attributes.position.needsUpdate = true;
+  updateSnowfall(dt, t, s);
 
   // fog: thin indoors, thick in the storm
   const out = mode === 'title' || isOutside() || (N && N.doorOpen);
@@ -12674,7 +12847,7 @@ $('#btnQuit').addEventListener('click', () => {
 });
 // Settings: every slider marked data-set (in the pause menu and on the title) edits the same settings, saved as you go
 const pct = v => Math.round(v * 100) + '%';
-const SET_FMT = { music:pct, amb:pct, sfx:pct, bob:pct, sens:pct, fov:v => v + '°' };
+const SET_FMT = { music:pct, amb:pct, sfx:pct, bob:pct, sens:pct, snow:pct, fov:v => v + '°' };
 function paintSetting(el){
   const v = +el.value;
   el.style.setProperty('--p', ((v - el.min) / (el.max - el.min) * 100) + '%');
