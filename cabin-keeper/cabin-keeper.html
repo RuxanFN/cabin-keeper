@@ -2172,7 +2172,10 @@ function buildHeld(key){
   const [kind, arg] = key.split(':');
   const g = new THREE.Group();
   if (kind === 'rod'){
-    const r = extraClone('Item_rod'); if (r){ r.traverse(o => { o.castShadow = false; }); r.scale.setScalar(.55); r.rotation.set(-1.05, .15, -.2); r.position.set(.0, -.07, .05); g.add(r); }
+    // held upright in the right fist, the tip leaning forward and a little in toward the middle of the view. The pivot
+    // turns about the grip for the cast, the bite and the reel (see poseRod), so rod and mitten move as one.
+    const pivot = new THREE.Group(); pivot.name = 'rpivot'; g.add(pivot);
+    const r = extraClone('Item_rod'); if (r){ r.traverse(o => { o.castShadow = false; }); r.name = 'heldRod'; r.scale.setScalar(.55); r.rotation.set(-.5, .1, .12); r.position.set(.0, -.1, .02); pivot.add(r); }
   } else if (kind === 'axe'){
     const pivot = new THREE.Group(); pivot.name = 'pivot'; g.add(pivot);
     const a = itemClone('Item_axe'); a.scale.setScalar(.68); a.rotation.y = Math.PI / 2; a.position.set(0, -.1, 0); pivot.add(a);
@@ -2269,7 +2272,7 @@ function buildHeld(key){
 const HANDS = {
   axe:      { parent:'pivot', r:{ at:[0, -.1, .02], dir:[.25, -.35, 1], roll:1.6, pose:'grip' } },
   shovel:   { parent:'spivot', r:{ at:[.03, .09, .12], dir:[.3, -.55, 1], roll:1.2, pose:'grip' }, l:{ at:[-.17, -.05, -.17], dir:[-.5, -.6, 1], roll:-1.3, pose:'grip' } },
-  rod:      { r:{ at:[.02, -.16, .06], dir:[.3, -.5, 1], roll:1.4, pose:'grip' } },
+  rod:      { parent:'rpivot', r:{ at:[.02, -.16, .06], dir:[.3, -.5, 1], roll:1.4, pose:'grip' } },
   log:      { r:{ at:[.07, -.04, .06], dir:[.5, -.45, .8], roll:1.5, pose:'grip' } },
   firewood: { r:{ at:[.06, -.04, .07], dir:[.5, -.45, .8], roll:1.5, pose:'grip' } },
   bowl:     { r:{ at:[.0, -.05, .07], dir:[.32, -.35, 1], roll:3.34, pose:'flat' } },
@@ -2296,12 +2299,32 @@ function aimArm(m, at, dir, along, palmUp, k, back){
   const upNow = new THREE.Vector3(0, 1, 0).applyQuaternion(m.quaternion);
   m.position.copy(at).addScaledVector(upNow, (palmUp ? -.01 : .015) * k);   // the handle runs through the mitten's curl (or rests on the palm)
 }
+/* A fist on a tool handle, the way a real hand holds it: the thumb and first finger toward the working end (the axe
+   head, the rod's tip), the handle straight through the curl, the forearm running back toward the shoulder. 'toHead'
+   points up the handle toward that end, 'toShoulder' from the grip back to the shoulder. The mitten's frame: thumb
+   on -X, back of the hand +Y, forearm +Z. 'wrist' (0..1) is how far the forearm turns off square to the handle to
+   reach the shoulder: 0 keeps it square, as in a resting grip, and higher values let the wrist bend, as at the bottom
+   of a chop, when the handle points nearly back at you. */
+const _gX = new THREE.Vector3(), _gY = new THREE.Vector3(), _gZ = new THREE.Vector3(), _gA = new THREE.Vector3(), _gM = new THREE.Matrix4();
+function gripFrame(q, toHead, toShoulder, wrist = 0, prevZ = null){
+  const A = _gA.copy(toHead).normalize(), Z = _gZ.copy(toShoulder).normalize();
+  // when the handle swings round to point almost straight at the shoulder there's no single way for the forearm to go,
+  // so through that narrow spot it keeps the way it was going (no flip from one side of the handle to the other)
+  const sn = _gX.crossVectors(Z, A).length(), hold = prevZ ? 1 - clamp((sn - .12) / .4, 0, 1) : 0;
+  Z.addScaledVector(A, -(1 - wrist) * Z.dot(A)).normalize();
+  if (hold > 0) Z.lerp(prevZ, hold * hold * (3 - 2 * hold)).normalize();
+  if (prevZ) prevZ.copy(Z);
+  const X = _gX.copy(A).addScaledVector(Z, -A.dot(Z)).normalize().negate();   // thumb (-X) toward the head
+  const Y = _gY.crossVectors(Z, X);
+  return q.setFromRotationMatrix(_gM.makeBasis(X, Y, Z));
+}
 function makeArm(spec, left){
   const keeper = G && G.keeper === 'm' ? 'm' : 'f', m = itemClone('Item_arm_' + keeper + '_' + spec.pose); if (!m) return null;
   m.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.castShadow = false; } });   // mirrored for the left
   const d = new THREE.Vector3(...spec.dir).normalize();
   _armQ.setFromUnitVectors(_armZ, d); const k = spec.scale || ARM_SCALE;
-  if (spec.along) aimArm(m, new THREE.Vector3(...spec.at), d, new THREE.Vector3(...spec.along), !!spec.palmUp, k, spec.back && new THREE.Vector3(...spec.back));
+  if (spec.toHead){ gripFrame(m.quaternion, new THREE.Vector3(...spec.along), d); m.position.set(...spec.at).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(m.quaternion), .015 * k); }
+  else if (spec.along) aimArm(m, new THREE.Vector3(...spec.at), d, new THREE.Vector3(...spec.along), !!spec.palmUp, k, spec.back && new THREE.Vector3(...spec.back));
   else {
     _armR.setFromAxisAngle(_armZ, spec.roll || 0); m.quaternion.copy(_armQ).multiply(_armR); m.position.set(...spec.at);
   }
@@ -2312,7 +2335,7 @@ function makeArm(spec, left){
    palm. The forearm then runs back toward the right shoulder. */
 const SEATS_FP = {
   axe:     { part:/^Wrap/, toward:/^AxeHead/, at:.35 },                        // the leather-wrapped grip, low on the handle
-  rod:     { part:/^RodCork/, toward:/^RodBlank/, at:.45 },                    // round the cork, above the reel
+  rod:     { part:/^RodCork/, toward:/^RodBlank/, at:.45, wrist:.65 },         // round the cork, above the reel; the wrist cocked so the rod stands up while the forearm runs back
   lantern: { part:/^LanternBail/, top:true, across:true, shoulder:[.42, -.3, .05] },   // the wire bail over the cap; arm out to the right so it doesn't hide the glass
   basket:  { part:/^HandleCore/, top:true, across:true },                      // the top of the arched handle
   log:     { part:/^LogBark/, side:true },                                     // a fist round the near side of the log
@@ -2345,7 +2368,7 @@ function seatSpec(host, S, g){
   // the right shoulder, just below and behind the eye, in the host's frame (the held group sits at HAND_REST under the hand)
   const sh = host.worldToLocal(_sv.set(...(S.shoulder || [.2, -.34, .08])).sub(HAND_REST).clone());
   const dir = S.armDir ? new THREE.Vector3(...S.armDir) : sh.sub(at);
-  return { at:at.toArray(), dir:dir.toArray(), along:along.toArray(), pose:S.under ? 'flat' : 'grip', palmUp:!!S.under, back:back && back.toArray(), scale:S.scale };
+  return { at:at.toArray(), dir:dir.toArray(), along:along.toArray(), pose:S.under ? 'flat' : 'grip', palmUp:!!S.under, back:back && back.toArray(), scale:S.scale, toHead:!!S.toward };
 }
 // last step of a seat: push the mitten straight at the part until it's actually touching it (no gap, not sunk in)
 function seatContact(host, arm, S){
@@ -2369,9 +2392,28 @@ function seatContact(host, arm, S){
 function addArms(g, kind){
   const H = HANDS[kind]; if (!H || !g || !MODELS.items) return;
   const host = H.parent ? g.getObjectByName(H.parent) || g : g;
-  if (SEATS_FP[kind]){ g.updateMatrixWorld(true); const S = SEATS_FP[kind], sp = seatSpec(host, S, g); if (sp){ const a = makeArm(sp, false); if (a){ host.add(a); if (!S.upright) seatContact(host, a, S); } return; } }
+  if (SEATS_FP[kind]){ g.updateMatrixWorld(true); const S = SEATS_FP[kind], sp = seatSpec(host, S, g); if (sp){ const a = makeArm(sp, false); if (a){ host.add(a); if (!S.upright) seatContact(host, a, S);
+    // a tool that swings (the axe, the rod) keeps its hand on the grip and its forearm toward the shoulder every frame
+    if (sp.toHead){ const at = new THREE.Vector3(...sp.at), off = a.position.clone().sub(at).applyQuaternion(a.quaternion.clone().invert());
+      g.userData.grip = { arm:a, host, at, toHead:new THREE.Vector3(...sp.along), off, wrist:S.wrist || 0 }; } } return; } }
   if (H.r){ const a = makeArm(H.r, false); if (a) host.add(a); }
   if (H.l){ const a = makeArm(H.l, true); if (a) host.add(a); }
+}
+// re-aim a gripping arm for wherever the tool is now: same spot on the handle, forearm back to the shoulder
+const ARM_SHOULDER = new THREE.Vector3(.2, -.34, .08), _fsh = new THREE.Vector3();   // just below and behind the eye, in view space
+function followGrip(g){
+  const P = g && g.userData.grip; if (!P || P.rigid) return;   // rigid: the arm rides the pivot as it is
+  P.host.updateWorldMatrix(true, false);
+  const sh = P.host.worldToLocal(vmRoot.localToWorld(_fsh.copy(ARM_SHOULDER))).sub(P.at);
+  if (!P.prevZ) P.prevZ = new THREE.Vector3(0, 0, 1).applyQuaternion(P.arm.quaternion);
+  gripFrame(P.arm.quaternion, P.toHead, sh, P.wrist, P.prevZ);
+  P.arm.position.copy(P.off).applyQuaternion(P.arm.quaternion).add(P.at);
+}
+// turn a tool's pivot about the hand's grip (not the pivot's own origin), so the fist stays put while the tool turns in it;
+// 'base' is the grip's place when the pivot is at rest
+const _pv = new THREE.Vector3();
+function turnAboutGrip(pivot, grip, base){
+  _pv.copy(grip).applyQuaternion(pivot.quaternion); pivot.position.copy(base).sub(_pv);
 }
 // Biscuit in your arms: two palms under her, in the world with her rather than drawn over everything
 const catArms = new THREE.Group(); catArms.visible = false; scene.add(catArms); let catArmsKeeper = null;
@@ -2479,9 +2521,52 @@ function wantsAxe(){
   if (N.blockLog && near(block.position.x, block.position.z, 2.4)) return true;
   return forest.some(T => T.state === 'up' && near(T.x, T.z, 2.3 + T.s * .4));
 }
+/* The axe in your hands when splitting on the block. x/y/z move both hands (view space), rx tips the axe about the
+   grip (+ leans the head back toward you), rz rolls it, w lets the wrist bend (see gripFrame). */
+const AXE_POSE = {
+  rest:{ x:0, y:0, z:0, rx:.35, rz:0, w:0 },
+  up:  { x:-.03, y:.09, z:.03, rx:.75, rz:.08, w:.05 },     // raised over the log while you aim, the head back but still in view
+  cock:{ x:-.02, y:.14, z:.06, rx:1.15, rz:.12, w:.1 },     // the last draw back before the drop
+  hit: { x:-.08, y:-.09, z:-.1, rx:-.85, rz:.1, w:.55 },    // driven down into the middle of it, arms out and low
+};
+let axeNow = { ...AXE_POSE.rest };
+const smoother = x => x * x * x * (x * (x * 6 - 15) + 10);
+const poseMix = (a, b, k) => ({ x:lerp(a.x, b.x, k), y:lerp(a.y, b.y, k), z:lerp(a.z, b.z, k), rx:lerp(a.rx, b.rx, k), rz:lerp(a.rz, b.rz, k), w:lerp(a.w, b.w, k) });
+const _restQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(.35, 0, 0));
+function applyAxePose(pivot, AG, P){
+  pivot.rotation.order = 'XYZ'; pivot.rotation.set(P.rx, 0, P.rz);
+  if (AG){ AG.rigid = false; if (!AG.base) AG.base = AG.at.clone().applyQuaternion(_restQ); turnAboutGrip(pivot, AG.at, AG.base); AG.wrist = P.w; }
+}
+/* The rod in your fist, turned about the grip. Carried, it stands upright and leans forward a little. Fishing, it leans
+   further out over the hole, tip still high. The cast is a flick back over the shoulder and out. A nibble twitches
+   the tip and a bite pulls it down, and reeling lifts it against the fish and follows your aim. Each phase eases
+   into the next, so the rod never jumps. */
+function poseRod(rp, AG, dt, t){
+  const F = FISH, cur = rp.userData.cur || (rp.userData.cur = { rx:0, ry:0, rz:0 });
+  let rx = Math.sin(t * 2) * .015, ry = 0, rz = 0, rate = 6;
+  if (F.on){
+    rx = -.42 + Math.sin(t * 1.3) * .02; rz = .04;
+    if (F.phase === 'cast'){ const k = F.t / .6;
+      rx += k < .3 ? .6 * Math.sin(k / .3 * Math.PI / 2) : k < .65 ? lerp(.6, -.32, smoother((k - .3) / .35)) : lerp(-.32, 0, smoother(Math.min(1, (k - .65) / .35)));   // back, then out, then settle
+      rate = 30; }
+    else if (F.phase === 'nibble') rx -= .05 + Math.sin(t * 22) * .025;
+    else if (F.phase === 'bite'){ rx -= .22 + Math.sin(t * 16) * .04; rate = 14; }
+    else if (F.phase === 'reel'){ const b = F.tension || 0; rx += .25 * b - ((F.cy ?? 44) - 44) / 40 * .2; ry = -((F.cx ?? 56) - 56) / 56 * .35; rz += Math.sin(t * 12) * .03 * b; rate = 10; }
+  }
+  const k = 1 - Math.exp(-dt * rate); cur.rx = lerp(cur.rx, rx, k); cur.ry = lerp(cur.ry, ry, k); cur.rz = lerp(cur.rz, rz, k);
+  rp.rotation.set(cur.rx, cur.ry, cur.rz, 'YXZ');
+  if (AG) turnAboutGrip(rp, AG.at, AG.at);
+}
 const FELL = { tip:-1.0, roll:-1.5, back:-.6, hit:1.0, hx:.06, px:.06, pz:0, hy:.05 };   // the felling swing's pose (see updateViewModel)
 function startSwing(target){
   if (!swing){ swing = { t:0, hit:false, target }; noiseHit({ t:.12, dur:.14, type:'bandpass', freq:900, q:.7, vol:.12, buf:'brown', verb:.05 }); } }
+// after the camera has moved for this frame: pin the hands to it, and while fishing put the unseen stand-in rod where
+// the held one is, so the line hangs off the tip you can see
+function syncViewModel(){
+  vmRoot.position.copy(camera.position); vmRoot.quaternion.copy(camera.quaternion);
+  const hr = FISH.on && held.obj && held.obj.getObjectByName('heldRod');
+  if (hr){ hr.updateWorldMatrix(true, false); hr.matrixWorld.decompose(rodVM.position, rodVM.quaternion, rodVM.scale); rodVM.updateMatrixWorld(true); if (fishLine.visible) drawFishLine(); }
+}
 function updateViewModel(dt, t){
   vmRoot.position.copy(camera.position); vmRoot.quaternion.copy(camera.quaternion);
   const key = heldKey();
@@ -2504,7 +2589,7 @@ function updateViewModel(dt, t){
   hand.position.set(HAND_REST.x + swayX + Math.sin(player.bob * .5) * .012 * bob, HAND_REST.y - (1 - ease) * .35 + Math.abs(Math.cos(player.bob * .5)) * .01 * bob + swayY - player.crouch * .02, HAND_REST.z);
   hand.rotation.set(0, swayX * 1.5, swayX * -2);
   // axe swing: wind up, chop, follow through
-  const pivot = held.obj && held.obj.getObjectByName('pivot');
+  const pivot = held.obj && held.obj.getObjectByName('pivot'), AG = pivot && held.obj.userData.grip;
   if (swing){
     swing.t += dt;
     const s = swing.t;
@@ -2519,22 +2604,34 @@ function updateViewModel(dt, t){
       else if (s < .29){ const k = ei((s - .2) / .09); tx = F.tip; rz = F.roll; yw = lerp(F.back, F.hit, k); push = k; }
       else if (s < .37){ tx = F.tip; rz = F.roll; yw = F.hit + Math.sin(s * 150) * .025 * (1 - (s - .29) / .08); push = 1; }
       else { const k = eio(Math.min(1, (s - .37) / .3)); tx = lerp(F.tip, .35, k); rz = lerp(F.roll, 0, k); yw = lerp(F.hit, 0, k); push = 1 - k; }
-      if (pivot){ pivot.rotation.order = 'YZX'; pivot.rotation.set(tx, yw, rz); }
+      if (pivot){ pivot.rotation.order = 'YZX'; pivot.rotation.set(tx, yw, rz); pivot.position.set(0, 0, 0); }
+      if (AG) AG.rigid = true;   // the flat swing carries the arm round with the axe (it starts and ends at rest, so nothing jumps)
       const wind = yw < 0 ? yw / F.back : 0;   // the hands draw back to the right, then drive across
       hand.position.x += wind * F.hx - push * F.px; hand.position.y += F.hy * (rz / F.roll); hand.position.z -= push * F.pz;
       if (!swing.hit && s >= .29){ swing.hit = true; hitTree(+swing.target.slice(4)); }
       if (s > .67){ swing = null; if (pivot) pivot.rotation.set(.35, 0, 0); }
     } else {
-    if (s < .16) rx = lerp(.35, 1.3, eo(s / .16));
-    else if (s < .25){ const k = ei((s - .16) / .09); rx = lerp(1.3, -1.15, k); push = k; }
-    else if (s < .32){ rx = -1.15 + Math.sin(s * 140) * .035 * (1 - (s - .25) / .07); push = 1; }
-    else { const k = eio(Math.min(1, (s - .32) / .3)); rx = lerp(-1.15, .35, k); push = 1 - k; }
-    if (pivot){ pivot.rotation.x = rx; pivot.rotation.z = -Math.sin(Math.min(1, s / .62) * Math.PI) * .22; }
-    hand.position.y -= push * .07; hand.position.z -= push * .06;
-    if (!swing.hit && s >= .25){ swing.hit = true; doChop(); }
-    if (s > .64) swing = null;
+      // splitting on the block: from wherever the axe is (resting, or already raised while you aimed) up over the log,
+      // down through it, a shudder on the bite, then an unhurried return. The fist turns the axe about the grip and the
+      // forearm keeps reaching back to the shoulder (followGrip), so the arm never swings round with the axe.
+      if (!swing.from){ swing.from = { ...axeNow }; const lift = clamp(MG.axeLift || 0, 0, 1); swing.up = .08 + .08 * (1 - lift); swing.hitAt = swing.up + .11; MG.axeLift = 0; }   // the swing ends at rest, not back up in the aim
+      const C = AXE_POSE, u = swing.up, h = swing.hitAt; let P;
+      if (s < u) P = poseMix(swing.from, C.cock, smoother(s / u));
+      else if (s < h){ const k = (s - u) / (h - u); P = poseMix(C.cock, C.hit, k * k); }               // gathering speed into the log
+      else if (s < h + .08){ const f = 1 - (s - h) / .08; P = { ...C.hit }; P.rx += Math.sin((s - h) * 95) * .035 * f; P.y += .01 * f; }   // the bite: a judder, a little kick back up
+      else P = poseMix(C.hit, C.rest, smoother(Math.min(1, (s - h - .08) / .42)));
+      axeNow = P; applyAxePose(pivot, AG, P);
+      if (!swing.hit && s >= h){ swing.hit = true; doChop(); }
+      if (s > h + .5) swing = null;
     }
-  } else if (pivot) pivot.rotation.x = .35 + Math.sin(t * 2) * .02;
+  } else if (pivot){
+    // at rest the axe breathes a little; while you aim over the log it comes up and hangs there, trembling as your arms tire
+    MG.axeLift = lerp(MG.axeLift || 0, MG.axe ? 1 : 0, 1 - Math.exp(-dt * (MG.axe ? 7 : 5)));
+    const P = poseMix(AXE_POSE.rest, AXE_POSE.up, smoother(MG.axeLift)); P.rx += Math.sin(t * 2) * .02;
+    if (MG.axe){ const [sx, sy] = axeSway(MG.axe); P.x += sx * .0012; P.y -= sy * .0009; P.rz += sx * .004; }
+    axeNow = P; applyAxePose(pivot, AG, P);
+  }
+  if (pivot && !(swing && swing.target && swing.target.startsWith('pine'))){ hand.position.x += axeNow.x; hand.position.y += axeNow.y; hand.position.z += axeNow.z; }
   const sp = held.obj && held.obj.getObjectByName('spivot');
   if (sp){
     const S = MG.scoop, lump = sp.getObjectByName('lump');
@@ -2551,6 +2648,9 @@ function updateViewModel(dt, t){
       if (lump){ lump.visible = s > .13 && s < .43 && S.target != null; const f = clamp((s - .13) / .05, 0, 1) * clamp((.43 - s) / .04, 0, 1); lump.scale.setScalar(.35 + .65 * f); }   // scooped up, carried, flicked off
     } else { shovelPose(sp, 0, 0, Math.sin(t * 2) * .015, 0, 0); if (lump) lump.visible = false; }
   }
+  const rp = held.obj && held.obj.getObjectByName('rpivot');
+  if (rp) poseRod(rp, held.obj.userData.grip, dt, t);
+  followGrip(held.obj);
   // light the hands like the room they're in
   const out = isOutside();
   vmHemi.color.setHex(out ? 0xbcd0ff : 0xffe2c4); vmHemi.intensity = out ? .9 : .7 + (N ? N.fire / 100 : .5) * .7;
@@ -2721,16 +2821,26 @@ function pStar(x, x0, y0, on){ STAR5.forEach((r, j) => [...r].forEach((ch, i) =>
 const hexCol = n => '#' + n.toString(16).padStart(6, '0');
 
 /* ---- Chopping: read the grain ---- */
+// Each log is laid out from a small set of hand-picked arrangements, not scattered at random. The grain runs nearly
+// level, so the axe (which lines up with it) always reads the same way, handle up to the right. The gold spot sits at
+// one of four set places along it, never dead centre, and a knot sits on the far side of the middle from the gold.
+// The next log never repeats the last layout.
+const AXE_GRAIN = [-.26, -.13, 0], AXE_SPOT = [-10, -5, 5, 10];   // (a grain tilted the other way would turn the handle to the left)
 function axeLogSetup(){
-  const a = R() * Math.PI, off = (R() - .5) * 24;
-  MG.axeT = { a, x:56 + Math.cos(a) * off, y:40 + Math.sin(a) * off * .85, knot:N.logKind === 'knot' ? [56 + (R() - .5) * 30, 40 + (R() - .5) * 22] : null };
+  let gi, si, n = 0;
+  do { gi = Math.floor(R() * AXE_GRAIN.length); si = Math.floor(R() * AXE_SPOT.length); } while (MG.axeLayout === gi * 10 + si && n++ < 8);
+  MG.axeLayout = gi * 10 + si;
+  const a = AXE_GRAIN[gi], off = AXE_SPOT[si], ca = Math.cos(a), sa = Math.sin(a), side = off > 0 ? -1 : 1;
+  MG.axeT = { a, x:56 + ca * off, y:40 + sa * off * .85,
+    knot:N.logKind === 'knot' ? [56 + ca * 11 * side - sa * 6, 40 + (sa * 11 * side + ca * 6) * .85] : null };
 }
+const AXE_START = [56, 40];   // the raised blade always starts over the middle of the log
 const axeRadii = () => { const st = N.axeStreak || 0, b = N.logKind === 'birch' ? 1.6 : 1; return [Math.max(3.2, 5 - st * .1) * b, Math.max(7.5, 11 - st * .25) * b]; };
 function axeRaise(byKey){
   if (swing || MG.axe) return;
   if (!MG.axeT) axeLogSetup();
   MG.padSplit = null;
-  MG.axe = { t:0, byKey, x:56 + (R() - .5) * 30, y:40 + (R() - .5) * 22 };
+  MG.axe = { t:0, byKey, x:AXE_START[0], y:AXE_START[1] };
   MG.grab = (dx, dy) => { const A = MG.axe; if (!A) return; const k = .07 * (settings.sens || 1); A.x += dx * k; A.y += dy * k; const ex = (A.x - 56) / 25, ey = (A.y - 40) / 22, d = Math.hypot(ex, ey); if (d > 1){ A.x = 56 + (A.x - 56) / d; A.y = 40 + (A.y - 40) / d; } };   // the blade stays over the log's end
   noiseHit({ dur:.22, type:'bandpass', freq:420, q:.8, vol:.06, buf:'brown' });   // the axe comes up
 }
@@ -8481,7 +8591,7 @@ function startFishing(){
   Object.assign(FISH, { on:true, phase:'cast', t:0, nib:0, tension:.5, prog:0, slack:0, fish:null, run:0, tug:0 });
   const a = R() * Math.PI * 2, r = R() * .45;
   FISH.at = new THREE.Vector3(POND.hole[0] + Math.cos(a) * r, -.01, POND.hole[1] + Math.sin(a) * r - .15);
-  rodVM.visible = fishLine.visible = bobber.visible = true; SFX.whoosh();
+  fishLine.visible = bobber.visible = true; SFX.whoosh();   // (updateFishing decides whether the stand-in rodVM shows)
   if (!G.fishTold){ G.fishTold = true; toast('Wait for the bobber to dip, then press E to set the hook. Pressing early scares them off.'); }
 }
 function stopFishing(msg){
@@ -8545,14 +8655,19 @@ function updateFishing(dt, t){
   if (!FISH.on || !N) return;
   const F = FISH; F.t += dt;
   if (mode !== 'play'){ return; }
-  // the rod sits in your right hand, angled out over the water; it bends with the line
+  // the rod is the one in your mitten (poseRod moves it, and rodVM follows it unseen so the line hangs off its real tip);
+  // only if there's no held rod is this stand-in posed and shown
   camera.updateMatrixWorld(); camera.getWorldDirection(_fv);
+  if (held.obj && held.obj.getObjectByName('heldRod')) rodVM.visible = false;
+  else {
+  rodVM.visible = true;
   rodVM.position.copy(camera.position).add(_ft.set(.2, -.3, -.28).applyQuaternion(camera.quaternion));
   const bend = F.phase === 'reel' ? F.tension : F.phase === 'bite' ? .6 : 0;
   _fe.set(-1.22 + bend * .3 + (F.phase === 'cast' ? Math.sin(Math.min(1, F.t / .5) * Math.PI) * .9 : 0), 0, -.25 + (F.phase === 'reel' ? Math.sin(t * 12) * .03 * bend : 0));
   if (F.phase === 'reel'){ _fe.y -= (F.cx - 56) / 56 * .45; _fe.x -= (F.cy - 44) / 40 * .25; }
   rodVM.quaternion.copy(camera.quaternion).multiply(_fq.setFromEuler(_fe));
   vmRoot.visible = false;
+  }
   // the bobber: flies out on the cast, then floats and bobs; it plunges on a bite and drags round on the reel
   if (F.phase === 'cast'){ const k = Math.min(1, F.t / .6), tip = rodVM.userData.tip.getWorldPosition(_ft); bobber.position.lerpVectors(tip, F.at, k); bobber.position.y += Math.sin(k * Math.PI) * .6;
     if (k >= 1){ F.phase = 'wait'; F.t = 0; F.biteAt = biteDelay(); SFX.plop(); for (let i = 0; i < 6; i++) emit(steam, F.at.x, .02, F.at.z, (R() - .5) * .5, .4, (R() - .5) * .5, .4); } }
@@ -8585,10 +8700,14 @@ function updateFishing(dt, t){
     bobber.position.set(F.at.x, -.005 + Math.sin(t * 2.2) * .006 - dip, F.at.z);
   }
   // the line: from the rod tip to the bobber, sagging when slack and pulled straight under tension
-  const tip = rodVM.userData.tip.getWorldPosition(_ft), pa = fishLine.geometry.attributes.position, n = pa.count, sag = F.phase === 'reel' ? (1 - Math.min(1, F.tension * 1.3)) * .35 : .3;
+  F.sag = F.phase === 'reel' ? (1 - Math.min(1, F.tension * 1.3)) * .35 : .3; drawFishLine();
+  if (isOutside() && Math.hypot(player.pos.x - POND.hole[0], player.pos.z - POND.hole[1]) > 3.5) stopFishing('You wander off and reel the line in.');
+}
+// the line from the rod's tip to the bobber, sagging when slack (run again once the hands have their final place)
+function drawFishLine(){
+  const tip = rodVM.userData.tip.getWorldPosition(_ft), pa = fishLine.geometry.attributes.position, n = pa.count, sag = FISH.sag ?? .3;
   for (let i = 0; i < n; i++){ const k = i / (n - 1); pa.setXYZ(i, lerp(tip.x, bobber.position.x, k), lerp(tip.y, bobber.position.y, k) - Math.sin(k * Math.PI) * sag, lerp(tip.z, bobber.position.z, k)); }
   pa.needsUpdate = true;
-  if (isOutside() && Math.hypot(player.pos.x - POND.hole[0], player.pos.z - POND.hole[1]) > 3.5) stopFishing('You wander off and reel the line in.');
 }
 // Reeling: the fish darts round the hole and now and then bolts; keep your rod tip over it with the mouse.
 // Hold E (or the mouse button) to wind in. Far from the fish, reeling hard, or while it bolts, the line tightens: past the red it snaps.
@@ -10177,6 +10296,7 @@ function frame(){
     camera.position.set(Math.sin(a) * r, 3.2 + Math.sin(titleT * .7) * .3, 3 + Math.cos(a) * r);
     camera.lookAt(-Math.cos(a) * 3.4, 2.0, Math.sin(a) * 3.4);   // aim left of the cabin so it sits to the right of the menu
   } else updateCamera(t);
+  if (mode !== 'title') syncViewModel();   // the hands ride this frame's camera (shake included), not last frame's
   if (nearSnow.visible){ nearSnow.position.copy(camera.position); nearSnow.quaternion.copy(camera.quaternion); }
 
   // audio levels
