@@ -911,7 +911,8 @@ function extraClone(name){
   const src = MODELS.extras && MODELS.extras.getObjectByName(name);
   if (!src) return null;
   const o = src.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
-  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } });
+  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true;
+    if (m.material && /^WatchGlass/.test(m.material.name)){ m.material.transparent = true; m.material.opacity = .18; m.material.depthWrite = false; m.castShadow = false; } } });   // the watch crystal
   return o;
 }
 function tintMaterial(root, name, hex){ root.traverse(m => { if (m.isMesh && m.material && m.material.name === name){ m.material = m.material.clone(); m.material.color.setHex(hex); } }); }
@@ -5699,12 +5700,12 @@ function buildKeepsakes(){
     const g = new THREE.Group(); g.position.set(-.42 + i * .16, 1.62, -2.43); keepGroup.add(g);   // on the mantel's top (it used to sit 5cm into it)
     const wood = std(0xA0703F), tin = std(0xC9CDD2, { metalness:.6, roughness:.35 }), gold = std(0xD9A441, { metalness:.6, roughness:.3 });
     switch (k.kind){
-      case 'bird': mesh(new THREE.SphereGeometry(.035, 8, 6), wood, 0, .035, 0, g).scale.set(1.4, 1, 1); mesh(new THREE.SphereGeometry(.022, 8, 6), wood, .04, .06, 0, g); mesh(new THREE.ConeGeometry(.008, .025, 5), std(0xD9A441), .065, .06, 0, g).rotation.z = -Math.PI / 2; break;
+      case 'bird': { const w = extraClone('Keep_bird'); if (w){ w.rotation.y = -.5; g.add(w); } break; }
       case 'card': { const m = mesh(new THREE.BoxGeometry(.1, .07, .004), std(0xF4E8D4), 0, .04, .02, g); m.rotation.x = -.25; break; }
       case 'photo': { mesh(new THREE.BoxGeometry(.09, .11, .012), std(0x5A3720), 0, .055, 0, g).rotation.x = -.15; mesh(new THREE.PlaneGeometry(.07, .085), std(0x9FB7C9), 0, .056, .008, g).rotation.x = -.15; break; }
       case 'cone': mesh(new THREE.ConeGeometry(.03, .08, 8), std(0x6E4A2E), 0, .04, 0, g).rotation.x = Math.PI; break;
       case 'star': { const m = mesh(new THREE.OctahedronGeometry(.045, 0), tin, 0, .05, 0, g); m.scale.set(1, 1, .25); break; }
-      case 'mouse': mesh(new THREE.SphereGeometry(.03, 8, 6), std(0x8E9AA6), 0, .025, 0, g).scale.set(1.5, .9, 1); mesh(new THREE.CylinderGeometry(.004, .004, .07, 4), std(0xE8A0A0), -.06, .015, 0, g).rotation.z = 1.2; break;
+      case 'mouse': { const w = extraClone('Keep_mouse'); if (w){ w.rotation.y = .4; g.add(w); } break; }
       case 'bell': mesh(new THREE.SphereGeometry(.03, 10, 8), gold, 0, .03, 0, g); break;
       case 'watch': { const w = extraClone('Find_watch'); if (w){ w.position.y = .035; g.add(w); } break; }
       case 'globe': { const w = extraClone('Keep_globe'); if (w){ w.traverse(o => { if (o.isMesh && /Glass/.test(o.material.name)){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .28; o.material.depthWrite = false; o.castShadow = false; } }); g.add(w); } break; }
