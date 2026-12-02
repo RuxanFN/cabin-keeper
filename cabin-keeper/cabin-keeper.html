@@ -6494,6 +6494,7 @@ function approachDoor(g, dt){
   p.position.y = .07; p.rotation.y = Math.PI;
   g.approach = false; g.walk = null; g.waited = true; g.state = 'knocking'; g.nextKnock = 0;
   tag(p, 'guest' + guests.indexOf(g));
+  if (N.doorOpen) arriveKnocking();   // the door's already open for them: come straight in, don't knock at an open door
 }
 function updateGuests(dt, t){
   updateGate(dt);
@@ -8392,7 +8393,10 @@ function promptFor(id){
     case 'coat': return N.coat ? ['Hang up the coat', ''] : ['Put on the wool coat', 'halves the cold outside'];
     case 'bed':
       if (canSleep()) return ['Sleep until morning', ''];
-      return ['Not yet', guests.some(g => g.state === 'none' || g.state === 'knocking') ? 'Someone is still on the way' : 'A guest is still hungry', true];
+      return ['Not yet', guests.some(g => g.state === 'none' || g.state === 'knocking') ? 'Someone is still on the way'
+        : guests.some(g => g.state === 'arriving') ? 'Someone is just coming in'
+        : guests.some(g => g.state !== 'fed' && g.state !== 'asleep') ? 'A guest is still hungry'
+        : 'Too early to turn in · after ' + clockAt(SLEEP_AFTER), true];
     case 'record': return G.gifts.record ? ['Play the next record', nextRecordName()] : null;
     case 'dough':
       if (MG.dough) return null;
@@ -8412,7 +8416,11 @@ function promptFor(id){
   return null;
 }
 const chopsNeeded = () => Math.max(1, (G.gifts.mittens ? 2 : 3) - (U('axe') ? 1 : 0)) + (N && N.logKind === 'knot' ? 1 : 0);
-function canSleep(){ return guests.every(g => g.state === 'fed' || g.state === 'asleep') && N.time > 90; }
+const SLEEP_AFTER = 90;   // night time (s) before the keeper may turn in
+function canSleep(){ return guests.every(g => g.state === 'fed' || g.state === 'asleep') && N.time > SLEEP_AFTER; }
+// night time (s) as a wall-clock string, e.g. 90 -> '10:30 PM' (matches the HUD clock)
+function clockAt(t){ const hours = t / NIGHT_LEN * 10, h = (20 + Math.floor(hours)) % 24, m = Math.floor((hours % 1) * 60);
+  return ((h + 11) % 12) + 1 + ':' + String(m).padStart(2, '0') + (h >= 20 ? ' PM' : ' AM'); }
 // E doesn't shovel: digging is holding the left button, so a press of E just says so
 function holdHint(){ if (performance.now() - (holdHint.at || 0) > 2500){ holdHint.at = performance.now(); SFX.wood(); toast('Hold left click to shovel.'); } }
 function interactNow(byKey){
