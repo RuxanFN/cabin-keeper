@@ -168,6 +168,21 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 @keyframes rcard{0%{opacity:0; transform:translate(-50%,6px)}5%,86%{opacity:1; transform:translate(-50%,0)}100%{opacity:0}}
 
 /* Dialogue: a paper card with a name tab */
+.convo{--glow:0 1px 0 rgba(46,30,26,.95), 0 0 2px rgba(46,30,26,.9), 0 2px 10px rgba(20,10,6,.65); position:fixed; left:50%; bottom:max(7vh, 40px); transform:translateX(-50%); width:min(820px, calc(100vw - 40px)); z-index:12; text-align:center; color:#FFF6E8; text-shadow:var(--glow); pointer-events:none; padding:26px 40px 14px}
+.convo::before{content:''; position:absolute; inset:-30px -80px -20px; background:radial-gradient(ellipse at 50% 60%, rgba(14,9,6,.55), rgba(14,9,6,.28) 45%, rgba(14,9,6,0) 72%); z-index:-1}
+.convo.in{animation:cvIn .3s ease-out} .convo.out{animation:cvOut .26s ease-in forwards}
+@keyframes cvIn{from{opacity:0; transform:translate(-50%, 10px)} to{opacity:1; transform:translate(-50%, 0)}}
+@keyframes cvOut{to{opacity:0; transform:translate(-50%, 8px)}}
+.convo .cvwho{font:400 17px/1.1 var(--f-pixel); letter-spacing:.08em; color:#FFD27A; margin-bottom:8px}
+.convo .cvwho span{display:inline-block; margin-left:12px; font:800 12px var(--f-ui); letter-spacing:.06em; color:#F3E3CC; opacity:.8; text-transform:uppercase}
+.convo.you .cvwho{color:#BFD8EC} .convo.you .cvline{font-style:italic; color:#E8F0F8}
+.convo .cvline{font:800 21px/1.5 var(--f-ui); min-height:64px}
+.convo .cvopts{display:flex; flex-direction:column; align-items:center; gap:6px; margin-top:10px; pointer-events:auto}
+.convo .cvopt{all:unset; cursor:pointer; font:800 17px/1.35 var(--f-ui); color:#F3E3CC; text-shadow:var(--glow); padding:3px 14px; border-radius:8px; transition:color .12s, transform .12s}
+.convo .cvopt b{font:400 13px var(--f-pixel); color:#FFD27A; margin-right:10px; opacity:.85}
+.convo .cvopt.sel{color:#FFF6E8; transform:scale(1.04); background:rgba(255,210,122,.1)} .convo .cvopt.sel::before{content:'▸  '; color:#FFD27A}
+.convo .cvfoot{margin-top:8px; font:400 11px var(--f-pixel); letter-spacing:.08em; opacity:.6; display:flex; justify-content:center; gap:18px}
+body.convo-on .tutcard, body.convo-on .tutarrow{opacity:0}
 .dialog{position:fixed; left:50%; bottom:max(26px, env(safe-area-inset-bottom,0px)); transform:translateX(-50%); width:min(600px, calc(100vw - 32px)); z-index:8; pointer-events:none}
 .dialog .paper{background:var(--paper); border-radius:10px; box-shadow:var(--lift); padding:22px 20px 12px}
 .dialog .who{position:absolute; top:-13px; left:16px; background:var(--bar); color:var(--paper); border-radius:6px; padding:6px 10px 5px; font:12px/1 var(--f-pixel); letter-spacing:.05em; display:flex; gap:8px; align-items:baseline; z-index:2}
@@ -744,6 +759,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
 </div>
 
 <div class="ui-hint" id="uiHint" hidden><kbd>J</kbd><span>notebook</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span id="uiHintText">hide UI</span></div>
+<div class="convo" id="convo" hidden><div class="cvwho" id="cvWho"></div><div class="cvline" id="cvLine"></div><div class="cvopts" id="cvOpts"></div><div class="cvfoot"><span id="cvMore">Click or E</span><span id="cvHint"></span></div></div>
 <div class="dialog" id="dialog" hidden><div class="who" id="dlgWho"></div><div class="paper"><div class="line" id="dlgLine"></div><div class="more"><span>Click or E</span></div></div></div>
 <div id="fade" class="on boot"></div>
 
@@ -1350,15 +1366,15 @@ function updateFrost(dt){
   }
 }
 function resetFrost(){ for (const F of FROST){ F.f.fill(0); F.regrow.fill(0); F.dirty = true; } }
-/* ---- Wiping the frosted window: take the wool cloth from the front window's sill, look at a frosty window, hold the
-   left mouse button and drag. The view holds still while you rub and the cloth follows the mouse across the glass; the
+/* ---- Wiping the frosted window: look at a frosty window, hold the left mouse button and drag. The keeper always has
+   the wool cloth in a coat pocket; it comes out the moment you press on the glass and goes away when you let go. The view holds still while you rub and the cloth follows the mouse across the glass; the
    frost comes away wherever it passes, and the cleared glass stays clear a good while before the frost creeps back. ---- */
 const WIPE_R = .09, WIPE_K = .0012;   // the cloth's reach on the glass (metres); metres of glass per pixel of mouse travel
 const _frostV = new THREE.Vector3(), _frostN = new THREE.Vector3(), _frostQ = new THREE.Quaternion(), _frostY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 const squeak = () => noiseHit({ dur:.22, type:'bandpass', freq:2400 + R() * 900, q:1.6, vol:.045, buf:'white', verb:.03 });
-// the window under the crosshair, if it's frosty and you have the cloth
+// the window under the crosshair, if it's frosty
 function wipeTarget(){
-  const id = lookTarget(); if (!id || !id.startsWith('win') || !G.hasCloth) return null;
+  const id = lookTarget(); if (!id || !id.startsWith('win')) return null;
   const F = FROST[+id.slice(3)]; return F && F.level > .03 ? +id.slice(3) : null;
 }
 function startWipe(wi){
@@ -1405,7 +1421,7 @@ function updateWipe(dt){
   if (!mouseHeld || mode !== 'play' || Math.hypot(player.pos.x - wp.x, player.pos.z - wp.z) > 2.6){ endWipe(); return; }
   W.t += dt; if (F.dirty) drawFrost(F);
   if (!W.done && W.from > .1 && F.level < .03){
-    W.done = true; G.learned = G.learned || {}; G.learned.frost = true;
+    W.done = true; G.learned = G.learned || {}; G.learned.frost = true; questEvent('wipe');
     N.wiped = N.wiped || {}; const first = !N.wiped[W.wi]; N.wiped[W.wi] = true;
     popStyled('CRYSTAL CLEAR!', 'Not a speck of frost left', 'gold'); jackpotSound(); if (first) coinFly(2);
     if (F === FROST[0]) toast('The front window is clear. The window seat has its view of the snow again.');
@@ -2110,7 +2126,7 @@ let gateLeaf = null, gateOpen = 0;
 function updateGate(dt){
   if (!gateLeaf) return;
   const near = (x, z) => Math.abs(x - 2.46) < 1.1 && Math.abs(z - 11.2) < 1.7;
-  const want = near(player.pos.x, player.pos.z) || guests.some(g => g.p && g.p.visible && near(g.p.position.x, g.p.position.z)) ? 1 : 0;
+  const want = near(player.pos.x, player.pos.z) || guests.some(g => g.p && g.p.visible && near(g.p.position.x, g.p.position.z)) || [MAIL.p, PORCH.v && PORCH.v.p].some(o => o && near(o.position.x, o.position.z)) ? 1 : 0;
   const was = gateOpen; gateOpen += (want - gateOpen) * Math.min(1, dt * (want ? 4 : 2.2));
   gateLeaf.rotation.y = gateOpen * 1.45;
   if (was > .06 && gateOpen <= .06 && !want && isOutside()) tone({ freq:140, dur:.08, type:'triangle', vol:.05 });   // a soft wooden clack as it swings shut
@@ -3700,7 +3716,7 @@ function doChop(){
   logCrack.visible = true; logCrack.scale.set(.5 + .5 * N.chops / chopsNeeded(), .4 + .8 * N.chops / chopsNeeded(), 1);
   for (let k = 0; k < 6; k++) bit(k % 3 ? BITMAT.wood : BITMAT.bark, block.position.x + (R() - .5) * .12, 1.0, block.position.z + (R() - .5) * .12, (R() - .5) * 2.2, 1.2 + R() * 1.6, (R() - .5) * 2.2, .012 + R() * .012, 1.4);
   if (N.chops >= chopsNeeded()){
-    N.chops = 0; N.blockLog = false; blockLog.visible = false; N.chopped = true; N.splits = (N.splits || 0) + 1;
+    N.chops = 0; N.blockLog = false; blockLog.visible = false; N.chopped = true; N.splits = (N.splits || 0) + 1; questEvent('chop');
     const kind = N.logKind; N.logKind = null;
     const add = Math.min((U('sled') ? 5 : 3) + (clean ? 1 : 0) + (kind === 'knot' ? 2 : 0), woodCap() - N.wood); N.wood += add;
     if (kind === 'birch') N.birchWood = Math.min(N.wood, (N.birchWood || 0) + add);
@@ -4071,6 +4087,9 @@ const COSTUMES = {
   musician:{ hide:/^(Hair_)/ },
   doctor:{ hide:/^(Scarf|Button\d)/ },
   chef:{ hide:/^(Hair_|Scarf|Button\d|CoatDetail)/ },
+  detective:{ hide:/^(Scarf|Button\d|CoatDetail|Hair_)/ },
+  hockey:{ hide:/^(Scarf|Button\d|CoatDetail|Hair_)/ },
+  farmer:{ hide:/^(Scarf|Button\d|CoatDetail|BootCuff|BootLace)/ },
 };   // these hang below a hat; the rest would poke through it, so they hide
 const MOUTH_MAT = std(0x4A1F1C, { roughness:.6 });
 function swingArms(p, sw){ const u = p.userData; if (!u.arms) return; u.arms[0].rotation.x = -sw * .8; u.arms[1].rotation.x = sw * .8; if (u.elbows) u.elbows.forEach(e => { e.rotation.x = -.3; }); }
@@ -4174,13 +4193,13 @@ function attachCarry(g){
   if (el){ c.position.set(0, -.255, .05); c.rotation.y = Math.PI / 2; el.add(c); }   // left hand: the right one knocks on the door
   else { c.position.set(.3, .75, .05); g.p.add(c); }
   if (c.userData.glow){ c.userData.light = new THREE.PointLight(0xFFB15A, 1.6, 3, 2); c.userData.light.position.y = -.12; c.add(c.userData.light); }
-  g.carry = c; g.carryHeld = true;
+  g.carry = c; g.carryHeld = true; if (u) u.carrying = true;
 }
 // once seated, the bag goes on the floor at their feet, on the side away from the walkway
 const CARRY_SPOT = [[.58, -.05], [.3, .55], [-.9, .15], [-.5, -.15]];   // per seat, checked in game: beside the armchair, at the foot of the cot, past the bench's end   // per seat: [sideways, forward] from the seat, in the seat's frame
 function setDownCarry(g){
   const c = g.carry; if (!c || !g.carryHeld) return;
-  g.carryHeld = false; c.parent && c.parent.remove(c); scene.add(c);
+  g.carryHeld = false; c.parent && c.parent.remove(c); scene.add(c); if (g.p) g.p.userData.carrying = false;
   const s = SEATS[g.seat], ry = s.ry(), [sx, fz] = CARRY_SPOT[g.seat] || [.45, .3], sc = g.p.scale.x || 1;
   c.scale.setScalar(sc);
   c.position.set(s.p[0] + Math.cos(ry) * sx + Math.sin(ry) * fz, (c.userData.drop || .2) * sc, s.p[2] - Math.sin(ry) * sx + Math.cos(ry) * fz);
@@ -4188,7 +4207,7 @@ function setDownCarry(g){
   if (c.userData.long){ c.rotation.set(0, ry, .13); }   // poles stand on their tips, leaning on the seat beside their owner
   if (c.userData.light) c.userData.light.intensity = .9;
 }
-function dropCarry(g){ if (g.carry){ g.carry.parent && g.carry.parent.remove(g.carry); g.carry = null; } }
+function dropCarry(g){ if (g.p) g.p.userData.carrying = false; if (g.carry){ g.carry.parent && g.carry.parent.remove(g.carry); g.carry = null; } }
 function makePersonProcedural(o){
   const g = new THREE.Group();
   const coat = std(o.coat), skin = std(o.skin || 0xF1C7A5), dark = std(0x2A211C), pants = std(o.pants || 0x3B3A4A);
@@ -4264,9 +4283,16 @@ function gait(p, W, dt, v){
     if (u.knees) u.knees[i].rotation.x = (.05 + swing * swing * 1.0 + Math.max(0, -s) * Math.max(0, Math.cos(ph)) * .22) * amp + .03;   // knee: lifts the foot through the swing, gives a little as it lands
   });
   const s0 = Math.sin(W.ph), c0 = Math.cos(W.ph), c2 = Math.cos(W.ph * 2);
-  if (u.arms){ const a = Math.sin(W.ph - .35);                           // arms a beat behind the legs
-    u.arms[0].rotation.set(-a * .48 * amp, 0, .07 + .03 * amp); u.arms[1].rotation.set(a * .48 * amp, 0, -.07 - .03 * amp); }
-  if (u.elbows) u.elbows.forEach((e, i) => { const fwd = Math.max(0, (i ? 1 : -1) * Math.sin(W.ph - .35)); e.rotation.x = -.18 - fwd * .5 * amp - .08 * amp; });
+  // arms: a beat behind the legs, rolling in at the shoulder as they come forward, the forearm turning the palm in and
+  // bending more on the forward swing; eased toward the pose rather than set, so they follow through instead of snapping.
+  // A hand with a bag in it swings far less and holds the load a little out from the leg.
+  if (u.arms){ const a = Math.sin(W.ph - .35), k = 1 - Math.exp(-dt * 14), bag = u.carrying ? 1 : 0;
+    u.arms.forEach((arm, i) => { const sd = i ? 1 : -1, sw = a * sd * (i === 0 && bag ? .12 : .48) * amp;
+      const tx = sw, ty = -sd * Math.max(0, sw) * .22, tz = -sd * (.07 + .03 * amp + (i === 0 ? bag * .12 : 0)) + s0 * .015 * amp;
+      arm.rotation.x += (tx - arm.rotation.x) * k; arm.rotation.y += (ty - arm.rotation.y) * k; arm.rotation.z += (tz - arm.rotation.z) * k; }); }
+  if (u.elbows) u.elbows.forEach((e, i) => { const k = 1 - Math.exp(-dt * 12), fwd = Math.max(0, (i ? 1 : -1) * Math.sin(W.ph - .35)), held = i === 0 && u.carrying;
+    const bx = held ? -.1 : -.18 - fwd * .5 * amp - .08 * amp, by = held ? 0 : (i ? -1 : 1) * fwd * .25 * amp;
+    e.rotation.x += (bx - e.rotation.x) * k; e.rotation.y += (by - e.rotation.y) * k; });
   u.torso.position.y = (c2 * .5 - .5) * .028 * amp;                      // up over the standing leg, down as the feet pass wide apart
   u.torso.position.x = Math.sign(u.legs[0].position.x || 1) * c0 * .014 * amp;   // weight over whichever foot is planted
   u.torso.rotation.set(.05 * amp, -s0 * .07 * amp, -s0 * .02 * amp);       // a little forward lean; shoulders turn against the hips
@@ -4279,7 +4305,131 @@ function standStill(p){
   if (u.legs) u.legs.forEach(l => { l.rotation.x = 0; });
   if (u.knees) u.knees.forEach(k => { k.rotation.x = .03; });
   if (u.arms){ u.arms[0].rotation.set(0, 0, .07); u.arms[1].rotation.set(0, 0, -.07); }
-  if (u.elbows) u.elbows.forEach(e => { e.rotation.x = -.15; });
+  if (u.elbows) u.elbows.forEach(e => { e.rotation.x = -.15; e.rotation.y = 0; });
+  if (u.arms) u.arms.forEach(a => { a.rotation.y = 0; });
+}
+/* ---------- Faces and body language. Every guest's face moves: they blink, their eyes widen or narrow, the brows lift,
+   knit or tilt, the smile curves up or turns down, the cheeks flush, and the mouth drops open in surprise. What they
+   show comes from what is happening to them (cold, kept waiting, fed their favourite, meeting the cat, a quest done)
+   and, the rest of the time, from their nature (the cheerful smile, the grumpy scowl, the shy glance down). Seated, their
+   arms join in through the same arm IK the meals use: a cold guest hugs themself, a grumpy one folds their arms, a
+   curious one rests their chin on a hand, an excited one claps, and anyone talking gestures with a hand. ---------- */
+const EXPR = {
+  neutral:  { brow:0,     tilt:0,    eye:1,    smile:.3,  open:0,   blush:1 },
+  happy:    { brow:.004,  tilt:.05,  eye:.82,  smile:1,   open:0,   blush:1.3 },
+  excited:  { brow:.013,  tilt:.05,  eye:1.18, smile:1,   open:.6,  blush:1.5 },
+  sad:      { brow:-.002, tilt:.45,  eye:.78,  smile:-1,  open:0,   blush:.8 },
+  curious:  { brow:.005,  tilt:-.1,  eye:1.12, smile:.15, open:0,   blush:1,  asym:.009 },
+  surprised:{ brow:.017,  tilt:.12,  eye:1.32, smile:0,   open:.85, blush:1.1, round:1 },
+  grumpy:   { brow:-.006, tilt:-.4,  eye:.78,  smile:-.6, open:0,   blush:.9 },
+  shy:      { brow:.002,  tilt:.18,  eye:.88,  smile:.55, open:0,   blush:1.6 },
+  sleepy:   { brow:-.004, tilt:.05,  eye:.42,  smile:.2,  open:0,   blush:1 },
+  cold:     { brow:.006,  tilt:.35,  eye:.9,   smile:-.45,open:0,   blush:1.7 },
+  content:  { brow:.002,  tilt:.08,  eye:.62,  smile:.9,  open:0,   blush:1.25 },
+  disgust:  { brow:-.004, tilt:-.25, eye:.68,  smile:-.9, open:.25, blush:.9 },
+  angry:    { brow:-.009, tilt:-.6,  eye:.86,  smile:-.8, open:0,   blush:1.4 },
+  proud:    { brow:.006,  tilt:0,    eye:.9,   smile:1,   open:0,   blush:1.3 },
+};
+const TRAIT_MOOD = { cheerful:'happy', chatty:'happy', grumpy:'grumpy', shy:'shy', sleepy:'sleepy', curious:'curious' };
+function emote(g, kind, dur = 3.5){ if (!g || !EXPR[kind]) return; g.emote = { kind, until:(N ? N.time : 0) + dur }; }
+// the face's own parts, found once and their rest transforms kept, so every expression is an offset from the model
+function faceRig(p){
+  const u = p.userData; if (u.faceRig !== undefined) return u.faceRig;
+  const f = n => { const o = p.getObjectByName(n); return o && o.visible ? { o, p:o.position.clone(), s:o.scale.clone(), r:o.rotation.z } : null; };
+  const brows = [f('BrowL'), f('BrowR')], eyes = ['EyeWL', 'EyeWR', 'IrisL', 'IrisR', 'GlintL', 'GlintR'].map(f), smile = [f('SmileEndL'), f('SmileEndR'), f('SmileMid')], cheeks = [f('CheekL'), f('CheekR')];
+  if (!eyes[0] || !smile[2]) return u.faceRig = null;   // a costume with a face of its own (the snowman, the Yeti)
+  return u.faceRig = { brows, eyes, smile, cheeks, cur:{ ...EXPR.neutral, asym:0, round:0 }, blinkT:1 + Math.random() * 3, blink:0 };
+}
+function moodOf(g){
+  if (g.emote && g.emote.until > N.time) return g.emote.kind;
+  if (g.convoMood) return g.convoMood;
+  if (g.arguing) return 'angry';
+  const nd = g.needs || {};
+  if (Object.values(nd).some(v => v.failed)) return 'sad';
+  if (g.state === 'knocking') return storm() > .6 ? 'cold' : 'neutral';
+  if ((g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cold') && !g.shawl) return 'cold';
+  if (g.state === 'fed' && g.lap) return 'content';
+  if (g.state === 'sitting' && nd.food && !nd.food.done && nd.food.t < NEEDS.food.patience * .3) return 'sad';
+  if (g.data.catLover && cat.position.distanceTo(g.p.position) < 1.3) return 'happy';
+  return TRAIT_MOOD[g.data.trait] || 'neutral';
+}
+function liveFace(g, p, dt, t, talking, busyMouth){
+  const F = faceRig(p); if (!F) return;
+  const want = EXPR[moodOf(g)] || EXPR.neutral, c = F.cur, k = 1 - Math.exp(-dt * 7);
+  for (const key of ['brow', 'tilt', 'eye', 'smile', 'open', 'blush']) c[key] = lerp(c[key], want[key], k);
+  c.asym = lerp(c.asym, want.asym || 0, k); c.round = lerp(c.round, want.round || 0, k);
+  // blinks: every few seconds, a quick close and open (a double blink now and then)
+  F.blinkT -= dt; if (F.blinkT <= 0){ F.blink = .15; F.blinkT = R() < .15 ? .3 : 2.2 + R() * 3.8; }
+  let shut = 0; if (F.blink > 0){ F.blink -= dt; shut = Math.sin(clamp(1 - F.blink / .15, 0, 1) * Math.PI); }
+  const [bl, br] = F.brows;
+  if (bl){ bl.o.position.y = bl.p.y + c.brow + c.asym; bl.o.rotation.z = bl.r - c.tilt * .5; }
+  if (br){ br.o.position.y = br.p.y + c.brow; br.o.rotation.z = br.r + c.tilt * .5; }
+  const sy = Math.max(.06, c.eye * (1 - shut * .94));
+  F.eyes.forEach((e, i) => { if (!e) return; e.o.scale.y = e.s.y * sy; if (i >= 4) e.o.visible = sy > .35; });
+  // the eyes follow you a little when you're close
+  const dx = player.pos.x - p.position.x, dz = player.pos.z - p.position.z, look = clamp(Math.atan2(dx, dz) - p.rotation.y - (p.userData.head.rotation.y || 0), -1, 1);
+  [2, 3].forEach(i => { const e = F.eyes[i]; if (e) e.o.position.x = e.p.x + clamp(Math.sin(look), -1, 1) * .006 * (Math.hypot(dx, dz) < 5 ? 1 : 0); });
+  const [sl, sr, sm] = F.smile;
+  if (sl) sl.o.position.y = sl.p.y + c.smile * .0065;
+  if (sr) sr.o.position.y = sr.p.y + c.smile * .0065;
+  if (sm) sm.o.position.y = sm.p.y - c.smile * .0018;
+  F.cheeks.forEach(ch => { if (ch) ch.o.scale.setScalar(ch.s.x * c.blush); });
+  // an open mouth for surprise, delight and disgust, unless they're talking or eating (that drives the mouth already)
+  const pu = p.userData;
+  if (pu.mouth && !talking && !busyMouth){
+    const o = c.open > .12; pu.mouth.visible = o; pu.smile.forEach(m => { m.visible = !o; });
+    if (o){ pu.mouth.scale.set(lerp(.95, .55, c.round), .25 + c.open * .9, .4); }
+  }
+}
+// seated body language: each hand eases toward where the mood puts it (all in the torso's own frame), and the arm
+// follows by IK, so the hands land on the chest, the lap or the chin instead of floating
+const _bl1 = new THREE.Vector3();
+const SEAT_HANDS = {   // [left hand, right hand] in torso space; x is the guest's left
+  rest:    [[.13, .72, .24], [-.13, .72, .24]],      // on the knees
+  cold:    [[-.11, 1.1, .2], [.11, 1.06, .21]],       // hugging themself, hands on the opposite arms
+  grumpy:  [[-.09, .98, .22], [.1, 1.02, .24]],       // arms folded
+  angry:   [[-.09, .98, .22], [.1, 1.02, .24]],
+  shy:     [[.04, .74, .27], [-.04, .76, .27]],       // hands together in the lap
+  sad:     [[.1, .7, .2], [-.1, .7, .2]],             // slack in the lap
+  content: [[.1, .9, .2], [-.1, .9, .2]],             // on the belly
+  sleepy:  [[.12, .7, .22], [-.12, .7, .22]],
+  happy:   [[.13, .73, .25], [-.13, .73, .25]],
+  neutral: [[.13, .72, .24], [-.13, .72, .24]],
+  proud:   [[.18, .86, .1], [-.18, .86, .1]],          // hands on hips
+  curious: [[.12, .73, .25], 'chin'],
+  excited: ['clapL', 'clapR'],
+  surprised:[[.08, 1.12, .26], [-.08, 1.12, .26]],    // hands up to the chest
+  disgust: [[.12, .73, .25], [-.06, 1.12, .27]],
+};
+function bodyLanguage(g, p, dt, t, talking){
+  const u = p.userData;
+  if (!u.glb || !(g.state === 'sitting' || g.state === 'fed') || g.lap || g.shawl || g.hearth || g.loo || g.aurora || g.anim || g.knockAnim > 0) { g.hands = null; return; }
+  const mood = moodOf(g), plan = SEAT_HANDS[mood] || SEAT_HANDS.neutral, B = g.hands || (g.hands = { L:new THREE.Vector3(.13, .72, .24), R:new THREE.Vector3(-.13, .72, .24), clap:0 });
+  const want = (spec, side) => {
+    if (spec === 'chin'){ p.updateMatrixWorld(true); return u.torso.worldToLocal(u.head.localToWorld(_bl1.set(0, -.17, .13))); }
+    if (spec === 'clapL' || spec === 'clapR'){ const s = spec === 'clapL' ? 1 : -1, beat = Math.abs(Math.sin(t * 7)); return _bl1.set(s * (.025 + beat * .07), 1.12, .3); }
+    return _bl1.set(...spec);
+  };
+  // a talking hand: the right one comes up and beats with the words, palm turned up
+  let rSpec = plan[1];
+  const k = 1 - Math.exp(-dt * (mood === 'excited' ? 14 : 4.5));
+  B.L.lerp(want(plan[0], 0), k);
+  if (talking && rSpec !== 'clapR'){ const beat = Math.max(0, Math.sin(t * 4.2 + Math.sin(t * 1.3) * 1.5)); B.R.lerp(_bl1.set(-.2, .92 + beat * .13, .3 + beat * .04), 1 - Math.exp(-dt * 6)); }
+  else B.R.lerp(want(rSpec, 1), k);
+  // breathing and a little idle drift, so resting hands are never quite still
+  const br = Math.sin(t * 1.6 + g.seat) * .006, dr = Math.sin(t * .37 + g.seat * 2) * .008;
+  p.updateMatrixWorld(true);
+  reachArm(u.arms[0], u.elbows[0], u.torso.localToWorld(_sv1.copy(B.L).add(_sv2.set(dr, br, 0))));
+  reachArm(u.arms[1], u.elbows[1], u.torso.localToWorld(_sv1.copy(B.R).add(_sv2.set(-dr, br, 0))));
+  // the head and shoulders: hung low when sad, cocked when curious, bouncing when excited, nodding off when sleepy
+  const hx = mood === 'sad' ? .22 : mood === 'shy' ? .14 : mood === 'sleepy' ? .18 + Math.max(0, Math.sin(t * .9)) ** 8 * .25 : mood === 'excited' ? -.08 : mood === 'proud' ? -.1 : 0;
+  const hz = mood === 'curious' ? .14 : mood === 'shy' ? -.08 : mood === 'happy' ? Math.sin(t * 1.3) * .05 : 0;
+  u.head.rotation.x = lerp(u.head.rotation.x, hx + (talking ? Math.sin(t * 6.5) * .035 : 0), 1 - Math.exp(-dt * 4));
+  u.head.rotation.z = lerp(u.head.rotation.z, hz, 1 - Math.exp(-dt * 4));
+  const lean = mood === 'sad' ? .1 : mood === 'curious' ? .07 : mood === 'proud' ? -.05 : 0;
+  u.torso.rotation.x = lerp(u.torso.rotation.x, lean, 1 - Math.exp(-dt * 3));
+  if (B.ty0 === undefined) B.ty0 = u.torso.position.y;
+  u.torso.position.y = B.ty0 + (mood === 'excited' ? Math.abs(Math.sin(t * 7)) * .012 : 0);
 }
 // walk along g.path at a steady pace, easing in and out, turning smoothly round corners
 function pathWalk(g, p, dt, speed = .9){
@@ -4550,6 +4700,7 @@ function catDecide(){
   else catGoTo(pick);
 }
 function catPetted(){
+  questEvent('pet');
   const now = performance.now() / 1000;
   CAT.pets = CAT.pets.filter(x => now - x < 15); CAT.pets.push(now);
   if (CAT.pets.length >= 6){    // too much of a good thing
@@ -5308,6 +5459,24 @@ const PARTNERS = {
     hello:[["I'm the fast one. He's the loud one.", "Do you have stew? Skiing is mostly an excuse to eat stew."], ["He did not win."], ["Same chairs as last time? I like the one by the fire."]],
     idle:["He's wrong, by the way. About everything.", "I can hear him thinking about skiing.", "*pretends to be asleep*"] },
 };
+/* ---------- Regular residents with a look of their own: ordinary travelers (no story, no quest, no gift) who turn up
+   now and then in place of a made-up one. Each has a costume built in Blender (blender/costumes.py) and their own
+   lines, and an entry in the logbook. ---------- */
+const REGULAR_CHARS = [
+  { key:'detective', name:'Inspector Moss', role:'Valley detective', carry:'satchel', likes:'stew', pref:'quiet', trait:'curious', voice:115, vo:'gm1',
+    look:{ costume:'detective', coat:0x9C8460, trim:0x7A6648, pants:0x3B3A4A, boots:0x2A211C, mitt:0x5A3A26, skin:0xE8B894, hair:0x4A3B2E, hairStyle:'short', mustache:true, scale:1.02 },
+    hello:["Inspector Moss, valley constabulary. Nothing to worry about. A missing sledge, three villages back. The trail went cold. Literally.", "I deduce from the smell that there is stew. I am rarely wrong about stew."],
+    idle:['*peers at the woodpile through a magnifying glass*', 'Fresh boot prints on your porch. A size eleven, in a hurry. Oh. Those are mine.', 'The cat knows something. Cats always know something.', 'Every cabin has a secret. Yours is that the soup is better than it should be.'] },
+  { key:'hockey', name:'Dutch Lindqvist', role:'Hockey player, on the way to a match', carry:'duffel', likes:'chowder', pref:'warm', trait:'cheerful', voice:150, vo:'gm2',
+    look:{ costume:'hockey', coat:0x2F5A9C, trim:0xF4EEE2, pants:0x2A2A35, boots:0x1C1616, mitt:0xC0392B, skin:0xF1C7A5, hair:0xD9C3A0, hairStyle:'short', scale:1.06, w:1.1 },
+    hello:["Dutch Lindqvist, number nine! The team bus is in a ditch at the bottom of the pass. Again.", "Chowder? Chowder. Coach says carbs. I say chowder."],
+    idle:['*taps the stick on the floor, very quietly, out of habit*', 'Your pond out back would make a fine rink. Just saying.', 'Lost two teeth last season. Found one. Long story.', 'Shoot, score, nap. That is the whole game.'] },
+  { key:'farmer', name:'Hilde Brunner', role:'Dairy farmer from the lower meadows', carry:'basket', likes:'porridge', pref:'view', trait:'sleepy', voice:240, vo:'gf1',
+    look:{ costume:'farmer', coat:0x8E3B35, trim:0x5A3A26, pants:0x3F5E8C, boots:0x4A3B2E, mitt:0x7A4E31, skin:0xE0AC85, hair:0xC98A4B, hairStyle:'braid', scale:.97 },
+    hello:["Hilde Brunner, from the meadows. Up since four with the cows, and now the cart wheel's cracked on your road.", "Porridge, if there is any. With a bit of cream it is the best thing in the world. Cows agree."],
+    idle:["*yawns* Cows don't care that it's snowing. Cows want milking.", 'I brought you cheese. It is in my basket. Remind me. I will forget.', 'Your barn would hold four cows. You have no barn. Pity.', 'Good hay smells like summer. This cabin smells like soup. Both fine.'] },
+];
+function regularChar(o){ const v = (G.met && G.met[o.key]) || 0; return { ...o, look:{ ...o.look }, isStory:false, unique:false, character:true, visits:v, hello:[...o.hello] }; }
 const traitOf = g => TRAITS[g.data.trait] || null;
 const pickLine = a => a[(R() * a.length) | 0];
 
@@ -5479,80 +5648,134 @@ function buildVisitorShelf(){
     const [x, y, z] = SHELF_CUBBY(i); m.position.set(x, y, z); m.userData.gift = k; visitorShelf.add(m);
   });
 }
-/* ---------- The mail carrier: every third night (from night 2) Hob Larkin comes up the road pulling a little sled with
-   a supply crate and a bundle of firewood. He stops at the foot of the porch steps and waits; talk to him and he leaves
-   the crate by the steps and the logs on your pile, then heads back down the road. He isn't a guest: no seat, no meal.
-   Leave him waiting long enough and he drops the supplies off anyway. His first visit brings a gift for the shelf. ---------- */
+/* ---------- The mail carrier: Hob Larkin brings up the supply crates you order in the shop, on a little sled. He never
+   comes for anything else. Order during the night (B) and he sets off from the valley straight away; order in the
+   morning and he is on the road early the next night. He pulls up beside the porch steps, unloads every crate he
+   brought by the steps, says a word, and goes back down the road. If you have a bowl of something hot in your hands
+   while he is there he will gladly take it (and tip for it), but he never waits for one. He is not a guest: no seat,
+   no knock, no rating, and he is never counted among the night's travelers. His first visit brings a gift for the shelf. ---------- */
 const MAILMAN = { key:'mailman', name:'Hob Larkin', role:'Mail carrier', voice:140,
   look:{ costume:'mailman', coat:0x22355E, pants:0x3B4A63, boots:0x1C1616, mitt:0x22355E, scarf:0xB8322A, skin:0xD9A47E, hair:0x5A3720, hairStyle:'short', mustache:true, scale:1.0 },
-  hello:[["Evening! Hob Larkin, valley post. Your supplies came up on the afternoon cart, so I've brought them the last mile.", "A crate for the pantry, and a few logs. The logs were my idea. It's cold up here."],
-         ["Post's here! Same as always: a crate, and some wood for the fire.", "No letters tonight. The mountain's too busy being snowed on."],
-         ["Evening, keeper! One crate, one bundle of logs, one very cold mail carrier.", "I'd stay for soup, but the route doesn't walk itself."]],
-  gift:["And this is for you, from me. A little post box for your shelf.", "Ada always said the cabin needed one. Now it has one."] };
-const MAIL = { p:null, sled:null, crate:null, ph:'off', at:0, wait:0, W:{ ph:0 } };
-const MAIL_ROAD = [2.35, 15.5], MAIL_STOP = [2.7, 6.7], MAIL_ROPE = 1.15;
-const mailDue = n => n >= 2 && n !== FINAL_NIGHT && (n - 2) % 3 === 0;
+  drop:[['Evening! Hob Larkin, valley post. Your order came up on the afternoon cart.', 'Crates are by the steps. Mind your back lifting them.'],
+        ['Post! One order, delivered, as promised.', 'All by the steps. Signed, sealed, slightly snowy.'],
+        ['Evening, keeper! Your supplies, hot off the cart. Well. Cold off the cart.'],
+        ['Delivery for the cabin! The mountain tried to keep it. I said no.']],
+  gift:['And this is for you, from me. A little post box for your shelf.', 'Ada always said the cabin needed one. Now it has one.'],
+  soup:['Is that for me? You are a saint.', '*drinks it down in three long gulps* That will carry me all the way to the valley.'],
+  chat:['Can\'t stop long. The route doesn\'t walk itself.', 'Every crate on this mountain goes through my sled. Yours are the only ones that smell of soup.', 'Order whenever you need. I\'ll always come up.'] };
+const MAIL = { p:null, sled:null, crates:[], ph:'off', at:0, wait:0, n:0, W:{ ph:0 }, i:0 };
+const MAIL_ROAD = [2.35, 15.5], MAIL_PATH = [[2.4, 12.6], [2.45, 9.6], [3.6, 8.0], [4.3, 7.15]], MAIL_ROPE = 1.15, MAIL_LINGER = 22;
+const MAIL_SPEED = .95;
+const mailOrdered = () => G.crateOrder || 0;
 function mailClear(){
   [MAIL.p, MAIL.sled].forEach(o => { if (o){ scene.remove(o); const i = rayTargets.indexOf(o); if (i >= 0) rayTargets.splice(i, 1); } });
-  MAIL.p = MAIL.sled = MAIL.crate = null; MAIL.ph = 'off';
+  if (MAIL.bubble) MAIL.bubble.visible = false;
+  if (MAIL.g){ MAIL.g.speech = null; if (MAIL.g.chat) MAIL.g.chat.sp.visible = false; }
+  MAIL.p = MAIL.sled = null; MAIL.crates = []; MAIL.ph = 'off'; MAIL.n = 0;
 }
-function mailReset(){ mailClear(); if (N && G && mailDue(G.night)){ MAIL.ph = 'due'; MAIL.at = 45 + R() * 45; } }
+// at the start of a night, or right after an order: if anything is on order, Hob is on his way
+function mailReset(){
+  if (MAIL.ph === 'unload' && G) G.crates = Math.min(CRATE_MAX, (G.crates || 0) + MAIL.crates.filter(c => c.visible).length);   // the night ended mid-unload: the rest still land by the steps
+  mailClear(); mailDue(10 + R() * 15);
+}
+function mailDue(delay){ if (!N || !G || !mailOrdered() || MAIL.ph !== 'off') return; MAIL.ph = 'due'; MAIL.at = N.time + delay; }
 function mailSpawn(){
+  if (MAIL.p) mailClear();
   const p = makePerson(MAILMAN.look); p.position.set(MAIL_ROAD[0], 0, MAIL_ROAD[1]); p.rotation.y = Math.PI; scene.add(p); tag(p, 'mailman');
-  const s = extraClone('Prop_mailSled'), c = itemClone('Item_shipcrate');
+  const s = extraClone('Prop_mailSled');
   if (!s) throw new Error('Prop_mailSled missing from extras');
-  if (c){ c.position.set(0, .17, -.08); c.scale.setScalar(.85); s.add(c); }
+  s.traverse(o => { if (/^SledLog/.test(o.name)) o.visible = false; });   // he brings what you ordered and nothing else
+  const n = Math.max(1, Math.min(CRATE_MAX, mailOrdered())), crates = [];
+  for (let k = 0; k < n; k++){ const c = itemClone('Item_shipcrate'); if (!c) break; c.scale.setScalar(.8); c.position.set(k === 2 ? 0 : (k ? -.1 : .1) * (n > 1 ? 1 : 0), .17 + (k === 2 ? .3 : 0), -.08 + (k === 1 ? .05 : 0)); if (n > 1 && k < 2) c.position.z += k ? .22 : -.22; s.add(c); crates.push(c); }
   s.traverse(o => { if (o.isMesh){ o.castShadow = true; } }); s.position.set(MAIL_ROAD[0], 0, MAIL_ROAD[1] + MAIL_ROPE); scene.add(s);
-  MAIL.p = p; MAIL.sled = s; MAIL.crate = c; MAIL.ph = 'in'; MAIL.wait = 0; MAIL.W = { ph:0 };
+  if (!MAIL.bubble){ MAIL.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map:bubbleTex('stew'), transparent:true, depthWrite:false })); MAIL.bubble.scale.setScalar(.36); scene.add(MAIL.bubble); }
+  MAIL.bubble.visible = false;
+  MAIL.p = p; MAIL.sled = s; MAIL.crates = crates; MAIL.n = n; MAIL.ph = 'in'; MAIL.i = 0; MAIL.wait = 0; MAIL.W = { ph:0 }; MAIL.v = 0; MAIL.fed = false;
   logbookMeet('mailman', false);
+}
+function mailWalk(dt, path, then){
+  const p = MAIL.p, to = path[MAIL.i], dx = to[0] - p.position.x, dz = to[1] - p.position.z, d = Math.hypot(dx, dz), last = MAIL.i === path.length - 1;
+  MAIL.v = lerp(MAIL.v || 0, MAIL_SPEED * (last ? Math.min(1, d / .7 + .15) : 1), 1 - Math.exp(-dt * 4));
+  if (d < (last ? .04 : .3)){ if (!last){ MAIL.i++; return; } then(); return; }
+  const st = Math.min(d, MAIL.v * dt);
+  p.position.x += dx / d * st; p.position.z += dz / d * st;
+  p.rotation.y += angDiff(Math.atan2(dx, dz), p.rotation.y) * Math.min(1, dt * 6);
+  gait(p, MAIL.W, dt, MAIL.v);
 }
 function updateMail(dt){
   if (!N || MAIL.ph === 'off') return;
-  if (MAIL.ph === 'due'){ if (N.open && N.time > MAIL.at && mode === 'play') mailSpawn(); return; }
-  const p = MAIL.p;
-  if (MAIL.ph === 'in' || MAIL.ph === 'out'){
-    const to = MAIL.ph === 'in' ? MAIL_STOP : MAIL_ROAD, dx = to[0] - p.position.x, dz = to[1] - p.position.z, d = Math.hypot(dx, dz);
-    if (d < .04){
-      if (MAIL.ph === 'out'){ mailClear(); return; }
-      MAIL.ph = 'wait'; standStill(p); p.rotation.y = Math.PI;   // facing the cabin
-      SFX.ding && SFX.ding(); toast('The mail carrier is at the foot of the porch steps with a sled of supplies.'); nbNote('The mail carrier is waiting at the porch steps.');
-    } else {
-      const sp = .95, st = Math.min(d, sp * dt);
-      p.position.x += dx / d * st; p.position.z += dz / d * st;
-      p.rotation.y += angDiff(Math.atan2(dx, dz), p.rotation.y) * Math.min(1, dt * 6);
-      gait(p, MAIL.W, dt, sp);
-    }
-  } else if (MAIL.ph === 'wait'){
-    MAIL.wait += dt;
-    p.userData.head.rotation.y = Math.sin(MAIL.wait * .6) * .25;   // looks about, waiting
-    if (MAIL.wait > 110) mailDeliver(false);
+  if (MAIL.ph === 'due'){ if (N.time > MAIL.at && (mode === 'play' || mode === 'dialog')) mailSpawn(); return; }
+  const p = MAIL.p; if (!p) return;
+  if (MAIL.ph === 'in') mailWalk(dt, MAIL_PATH, mailArrive);
+  else if (MAIL.ph === 'out') mailWalk(dt, MAIL.back, () => { mailClear(); mailDue(4); });   // anything ordered while he was here: straight back up
+  else if (MAIL.ph === 'unload'){
+    // he turns to the sled, bends, and lifts each crate off onto the pile by the steps
+    MAIL.wait += dt; const u = p.userData, k = MAIL.wait % 1.4 / 1.4, bend = Math.sin(k * Math.PI);
+    p.rotation.y += angDiff(Math.atan2(MAIL.sled.position.x - p.position.x, MAIL.sled.position.z - p.position.z), p.rotation.y) * Math.min(1, dt * 4);
+    u.torso.rotation.x = bend * .45; u.arms.forEach((a, i) => a.rotation.set(-bend * 1.1, 0, (i ? -1 : 1) * .12)); u.elbows.forEach(e => { e.rotation.x = -.3 - bend * .4; });
+    const done = Math.floor(MAIL.wait / 1.4);
+    MAIL.crates.forEach((c, i) => { if (i < done && c.visible){ c.visible = false; SFX.thud(); G.crates = Math.min(CRATE_MAX, (G.crates || 0) + 1); placeCrates(); } });
+    if (done >= MAIL.crates.length) mailDelivered();
+  } else if (MAIL.ph === 'linger'){
+    MAIL.wait += dt; const u = p.userData;
+    p.rotation.y += angDiff(Math.PI * .9, p.rotation.y) * Math.min(1, dt * 3);
+    u.head.rotation.y = Math.sin(MAIL.wait * .6) * .25;
+    if (MAIL.sip){ MAIL.sip -= dt; const k = clamp(1 - MAIL.sip / 3, 0, 1);
+      reachArm(u.arms[0], u.elbows[0], MAIL.bowl.localToWorld(_sv2.set(-.11, .03, 0))); reachArm(u.arms[1], u.elbows[1], MAIL.bowl.localToWorld(_sv2.set(.11, .03, 0)));
+      MAIL.bowl.position.set(0, 1.12 + smooth01(k / .3) * .3, .26 - smooth01(k / .3) * .1); MAIL.bowl.rotation.x = -smooth01((k - .3) / .5) * .9; u.head.rotation.x = -smooth01((k - .3) / .5) * .3;
+      if (MAIL.sip <= 0){ p.remove(MAIL.bowl); MAIL.bowl = null; standStill(p); coinFly(5); SFX.gift(); MAIL.wait = MAIL_LINGER - 3; } }
+    MAIL.bubble.visible = !MAIL.fed && N.bowl && Math.hypot(player.pos.x - p.position.x, player.pos.z - p.position.z) < 6;
+    MAIL.bubble.position.set(p.position.x, 2.15 + Math.sin(MAIL.wait * 2) * .04, p.position.z);
+    if (MAIL.wait > MAIL_LINGER && !MAIL.sip) mailLeave();
   }
   // the sled follows on its rope
-  const s = MAIL.sled, vx = p.position.x - s.position.x, vz = p.position.z - s.position.z, L = Math.hypot(vx, vz);
+  const s = MAIL.sled; if (!s || MAIL.ph === 'unload') return;
+  const vx = p.position.x - s.position.x, vz = p.position.z - s.position.z, L = Math.hypot(vx, vz);
   if (L > MAIL_ROPE){ s.position.x += vx / L * (L - MAIL_ROPE); s.position.z += vz / L * (L - MAIL_ROPE); }
   if (L > .05) s.rotation.y += angDiff(Math.atan2(-vx, -vz), s.rotation.y) * Math.min(1, dt * 5);
 }
-function mailTalk(){
-  if (MAIL.ph !== 'wait') return;
-  const first = !(G.visitGifts && G.visitGifts.mailman), n = (G.mailVisits || 0);
-  const lines = [...MAILMAN.hello[Math.min(n, MAILMAN.hello.length - 1)], ...(first ? MAILMAN.gift : [])];
-  say(MAILMAN, lines, () => mailDeliver(true));
+function mailArrive(){
+  const p = MAIL.p; standStill(p); MAIL.ph = 'unload'; MAIL.wait = -.4;
+  G.crateOrder = Math.max(0, mailOrdered() - MAIL.crates.length); saveGame();
+  if (SFX.ding) SFX.ding(); nbNote('Hob the mail carrier brought your supplies up to the porch steps.');
 }
-function mailDeliver(live){
-  if (MAIL.ph !== 'wait') return;
-  const room = (G.crates || 0) + (N.crate ? 1 : 0) < CRATE_MAX;
-  if (room){ G.crates = (G.crates || 0) + 1; placeCrates(); } else { G.coins += 6; G.earned += 6; }
-  N.wood = Math.min(woodCap(), N.wood + 3); refreshHands();
-  if (MAIL.crate){ MAIL.crate.visible = false; }
-  MAIL.sled.traverse(o => { if (/^SledLog/.test(o.name)) o.visible = false; });
-  G.mailVisits = (G.mailVisits || 0) + 1;
-  G.visitGifts = G.visitGifts || {};
-  if (!G.visitGifts.mailman){ G.visitGifts.mailman = G.night; buildVisitorShelf(); }
-  logbookMeet('mailman', live);
-  SFX.thud(); setTimeout(SFX.pickup, 200);
-  toast(live ? (room ? 'A supply crate by the porch steps, and three logs on the pile.' : 'Three logs on the pile. No room for another crate, so Hob leaves 6 coins instead.')
-             : 'The mail carrier couldn\'t wait. He left the supplies by the porch steps and three logs on the pile.');
-  MAIL.ph = 'out'; standStill(MAIL.p); saveGame();
+function mailDelivered(){
+  const p = MAIL.p, first = !(G.visitGifts && G.visitGifts.mailman), n = G.mailVisits || 0;
+  standStill(p); MAIL.ph = 'linger'; MAIL.wait = 0;
+  G.mailVisits = n + 1; G.visitGifts = G.visitGifts || {};
+  if (first){ G.visitGifts.mailman = G.night; buildVisitorShelf(); SFX.gift(); }
+  logbookMeet('mailman', true);
+  mailSay([...MAILMAN.drop[n % MAILMAN.drop.length], ...(first ? MAILMAN.gift : [])]);
+  toast(MAIL.crates.length > 1 ? MAIL.crates.length + ' supply crates are waiting by the porch steps.' : 'A supply crate is waiting by the porch steps.');
+  saveGame();
+}
+function mailLeave(){
+  if (!MAIL.p) return; standStill(MAIL.p); MAIL.bubble.visible = false;
+  MAIL.ph = 'out'; MAIL.i = 0; MAIL.v = 0; MAIL.back = [[3.6, 8.0], [2.45, 9.6], [2.4, 12.6], MAIL_ROAD];
+}
+// Hob speaks over his head like a guest does, so he never stops the game
+function mailSay(lines){ if (!MAIL.p) return; const g = MAIL.g || (MAIL.g = { data:MAILMAN }); g.p = MAIL.p; speak(g, lines); }
+function mailTalk(){
+  if (!MAIL.p || MAIL.ph === 'out') return;
+  if (MAIL.ph === 'linger' && N.bowl && !MAIL.fed && N.sel === 'bowl') return mailFeed();
+  mailSay([pickLine(MAILMAN.chat)]);
+}
+function mailFeed(){
+  MAIL.fed = true; N.bowl = false; refreshHands(); SFX.serve();
+  const b = itemClone('Item_bowl'); if (!b) return;
+  b.traverse(m => { if (m.isMesh && m.material.name === 'Soup'){ m.material = m.material.clone(); m.material.color.setHex(RECIPES[N.bowlDish || 'soup'].color); } });
+  b.position.set(0, 1.12, .26); MAIL.p.add(b); MAIL.bowl = b; MAIL.sip = 3.2; MAIL.bubble.visible = false;
+  mailSay(MAILMAN.soup);
+}
+// the mail carrier on his rounds (not a guest): his own speech bubble, updated with the guests'
+function mailSpeechTick(dt){
+  const g = MAIL.g; if (!g) return;
+  if (!MAIL.p){ if (g.chat) g.chat.sp.visible = false; g.speech = null; return; }
+  g.p = MAIL.p; g.state = 'mail'; g.seat = 0;
+  if (g.speech){ g.speech.t -= dt; if (g.speech.t <= 0) nextSpeech(g); }
+  const c = chatSprite(g);
+  if (c.lines && c.until > N.time && c.shown < c.full.length) c.shown += dt * SAY_CPS;
+  if (drawOverhead(g)){ g.p.userData.head.getWorldPosition(c.sp.position); c.sp.position.y += .6; }
 }
 /* ---------- The logbook: the notebook's fourth tab. Every named character on the mountain has an entry, in the order
    you're likely to meet them: the story travelers, the regulars, the odd visitors, the special visitors and the mail
@@ -5564,7 +5787,7 @@ function logRoster(){
   if (LOG_ROSTER) return LOG_ROSTER;
   const e = d => ({ key:d.key, name:d.name, role:d.role, look:d.look, animal:d.animal, red:d.red });
   LOG_ROSTER = [...TRAVELERS.map(e), ...Object.values(COMPANIONS).map(e), ...UNIQUES.map(e), ...Object.values(PARTNERS).map(e),
-    ...Object.values(ARCS).map(a => e(a.data)), ...ODDBALLS.map(e), ...SPECIALS.map(e), ...PORCH_LOG.map(e), e(MAILMAN)];
+    ...Object.values(ARCS).map(a => e(a.data)), ...ODDBALLS.map(e), ...REGULAR_CHARS.map(e), ...SPECIALS.map(e), ...PORCH_LOG.map(e), e(MAILMAN)];
   const seen = new Set(); LOG_ROSTER = LOG_ROSTER.filter(r => !seen.has(r.key) && seen.add(r.key));
   return LOG_ROSTER;
 }
@@ -5594,15 +5817,15 @@ let logStudio = null;
    whatever is in the pot. Feed them and they eat right there in the snow, pay in their own way and head straight back
    down the road. The animals are Blender models in extras (Animal_*): pivots Body, Head and LegFL/FR/BL/BR. ---------- */
 const PORCH_KINDS = {
-  polarbear:{ key:'polarbear', name:'The polar bear', role:'Came up from the ice for a fish', animal:'polarbear', wants:'fish', from:4, pay:7, speed:.75, stop:[2.95, 6.35], head:1.5,
+  polarbear:{ key:'polarbear', name:'The polar bear', role:'Came up from the ice for a fish', animal:'polarbear', wants:'fish', from:4, pay:7, speed:.75, stop:[2.75, 7.05], head:1.5,
     arrive:'A polar bear has padded up to the porch steps. It is sniffing very hard in the direction of the fish bucket.',
     thanks:'The polar bear swallows the fish in two bites, licks its nose and nudges 7 coins out of the snow for you.',
     left:'The polar bear gave up on a fish and ambled back toward the ice.' },
-  reindeer:{ key:'reindeer', name:'A reindeer', role:'Wandered over for a carrot', animal:'reindeer', wants:'carrot', from:3, pay:5, speed:.85, stop:[2.95, 6.15], head:2.3,
+  reindeer:{ key:'reindeer', name:'A reindeer', role:'Wandered over for a carrot', animal:'reindeer', wants:'carrot', from:3, pay:5, speed:.85, stop:[2.75, 6.95], head:2.3,
     arrive:'A reindeer has wandered up to the porch steps. It looks at you, then very pointedly at the pantry.',
     thanks:'The reindeer crunches the carrot happily and shakes 5 coins loose from its harness bell for you.',
     left:'The reindeer lost interest and trotted back into the trees.' },
-  rudolph:{ key:'rudolph', name:'Rudolph', role:'A reindeer with a very shiny nose', animal:'reindeer', red:true, wants:'carrot', from:3, pay:15, speed:.85, stop:[2.95, 6.15], head:2.3,
+  rudolph:{ key:'rudolph', name:'Rudolph', role:'A reindeer with a very shiny nose', animal:'reindeer', red:true, wants:'carrot', from:3, pay:15, speed:.85, stop:[2.75, 6.95], head:2.3,
     arrive:'A reindeer is waiting at the porch steps, and its nose is glowing red. It cannot be. It is.',
     thanks:'Rudolph crunches the carrot, his nose flares bright, and he leaves 15 coins in the snow. Someone up north tips well.',
     left:'Rudolph could not wait any longer. A red glow fades away up the road.' },
@@ -5619,24 +5842,78 @@ function makeAnimal(kind, red){
   const a = extraClone('Animal_' + kind); if (!a) throw new Error('Animal_' + kind + ' missing from extras');
   const n = k => { let r = null; a.traverse(o => { if (!r && (o.name === k || (o.name.startsWith(k) && /^\d{3}$/.test(o.name.slice(k.length))))) r = o; }); return r; };   // the bear's pivots are Body, Head...; the reindeer's came out of Blender as Body001, Head001...
   a.userData = { animal:kind, body:n('Body'), head:n('Head'), legs:['LegFL', 'LegFR', 'LegBL', 'LegBR'].map(n), red:!!red };
+  { const L = a.userData.legs;   // the leg pivots sit at the hips, the feet on the ground: a pivot's height is the leg's length
+    a.userData.foreHip = [L[0].position.y, L[0].position.z]; a.userData.hindHip = [L[2].position.y, L[2].position.z];
+    a.userData.legLenF = L[0].position.y; a.userData.legLen = (L[0].position.y + L[2].position.y) / 2; }
   if (red){   // Rudolph: the same reindeer, with a nose you can see from the road
     a.traverse(m => { if (m.isMesh && m.material.name === 'ReindeerNose'){ m.material = m.material.clone(); m.material.color.setHex(0xE0201A); m.material.emissive = new THREE.Color(0xFF2A10); m.material.emissiveIntensity = 2.4; } });
     const l = new THREE.PointLight(0xFF3A20, 1.4, 2.4, 2), nose = n('ReindeerNose'); (nose || a).add(l); l.position.set(0, 0, .06); a.userData.noseLight = l;
   }
   return a;
 }
-// a four-legged walk: diagonal pairs nearly together, the body bobbing over them; the bear rolls and walks head low
+// A four-legged walk, locked to how fast the animal is really moving. Each leg spends half its cycle planted: in that
+// half the hip turns so the foot travels back under the body at exactly the body's speed (no sliding), and in the
+// other half it swings forward, shortening a touch so the paw or hoof clears the snow. Cadence rises gently with speed
+// and the stride makes up the rest, so a slow amble is short steps and a trot is long ones. Diagonal pairs move nearly
+// together; the bear rolls its shoulders and carries its head low, the reindeer stays tidy.
 function quadGait(a, W, dt, v){
-  const u = a.userData, bear = u.animal === 'polarbear', amp = smooth01(v / .5);
-  W.ph += dt * (bear ? 3.4 : 4.4) * Math.max(.5, v / .8);
-  const sw = (bear ? .36 : .44) * amp;
-  [0, Math.PI, Math.PI + .5, .5].forEach((off, i) => { u.legs[i].rotation.x = Math.sin(W.ph + off) * sw; });
-  u.body.position.y = Math.abs(Math.sin(W.ph)) * (bear ? .03 : .02) * amp;
-  u.body.rotation.z = Math.sin(W.ph) * (bear ? .035 : .012) * amp;
-  u.head.rotation.x = (Math.sin(W.ph * 2) * .04 + (bear ? .14 : 0)) * amp;
-  u.head.rotation.y = Math.sin(W.ph) * .05 * amp;
+  const u = a.userData, bear = u.animal === 'polarbear', amp = smooth01(v / .3);
+  const f = (bear ? .8 : .95) + v * (bear ? .45 : .5);                        // stride cycles per second
+  const sinA = clamp(v / (2 * f) / (2 * u.legLen), 0, .55), A = Math.asin(sinA);   // half a cycle planted covers v / 2f metres
+  W.ph += dt * 2 * Math.PI * f;
+  [0, Math.PI, Math.PI + .5, .5].forEach((off, i) => {
+    const w = Math.atan2(Math.sin(W.ph + off), Math.cos(W.ph + off));         // -pi..pi; planted from -pi/2 to pi/2
+    const planted = Math.abs(w) <= Math.PI / 2;
+    const hip = planted ? Math.asin(clamp(w / (Math.PI / 2) * sinA, -1, 1)) : A * Math.cos(w - Math.sign(w) * Math.PI / 2) * Math.sign(w);
+    const lift = planted ? 0 : Math.sin((Math.abs(w) - Math.PI / 2) * 2);   // 0 at lift-off and touch-down, 1 mid-swing
+    u.legs[i].rotation.x = hip * amp; u.legs[i].scale.y = 1 - lift * (bear ? .09 : .07) * amp;
+  });
+  const roll = Math.sin(W.ph);
+  u.body.rotation.x = 0; u.body.position.z = 0;
+  u.body.position.y = -u.legLen * (1 - Math.cos(A)) * .5 * amp + Math.abs(Math.cos(W.ph)) * (bear ? .018 : .012) * amp;   // rides over the planted legs
+  u.body.rotation.z = roll * (bear ? .035 : .012) * amp;
+  u.head.rotation.x = (Math.sin(W.ph * 2) * .04 + (bear ? .14 : 0)) * amp;       // nods twice a stride
+  u.head.rotation.y = roll * .05 * amp;
 }
-function quadStill(a){ const u = a.userData; u.legs.forEach(l => { l.rotation.x = 0; }); u.body.position.y = 0; u.body.rotation.z = 0; u.head.rotation.set(0, 0, 0); }
+function quadStill(a){ const u = a.userData; u.legs.forEach(l => { l.rotation.x = 0; l.scale.y = 1; }); u.body.position.set(0, 0, 0); u.body.rotation.set(0, 0, 0); u.head.rotation.set(0, 0, 0); }
+// Bending down to eat off the snow: the body tips forward about the hind hips, the forelegs reach forward so the paws
+// stay planted, and the head goes down. k blends it in (0 standing, 1 all the way down); th is the body's tip.
+function quadStoop(a, k, th, hang){
+  const u = a.userData, t = th * k, c = Math.cos(t), s = Math.sin(t), [hy, hz] = u.hindHip, [fy, fz] = u.foreHip;
+  u.body.rotation.set(t, 0, 0);
+  u.body.position.set(0, hy - (hy * c - hz * s), hz - (hy * s + hz * c));
+  const fyW = fy * c - fz * s + u.body.position.y, phi = Math.acos(clamp(fyW / u.legLenF, -1, 1));
+  [0, 1].forEach(i => { u.legs[i].rotation.x = -phi - t; u.legs[i].scale.y = 1; });
+  [2, 3].forEach(i => { u.legs[i].rotation.x = -t; u.legs[i].scale.y = 1; });
+  u.head.rotation.set(hang * k, 0, 0);
+}
+// where a character's hand really is, from the forearm (the Yeti's paws hang lower and wider than a mitten): found
+// once from the hand's own mesh, for reachArm
+function handOff(p, i){
+  const u = p.userData; u.handOff = u.handOff || [];
+  if (u.handOff[i]) return u.handOff[i];
+  const el = u.elbows[i]; let mesh = null;
+  el.traverse(m => { if (!mesh && m.isMesh && m.visible && /Hand|Mitt/.test(m.name)) mesh = m; });
+  if (!mesh) return u.handOff[i] = HAND_OFF;
+  p.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3());
+  return u.handOff[i] = el.worldToLocal(c);
+}
+// the lowest point of the head (the muzzle, when it's bent down), in world space
+const _qv = new THREE.Vector3();
+function headLow(a){
+  a.updateMatrixWorld(true); let best = null;
+  a.userData.head.traverse(m => { if (!m.isMesh || !m.visible) return; const pa = m.geometry.attributes.position;
+    for (let i = 0; i < pa.count; i += 3){ _qv.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); if (!best || _qv.y < best.y) best = _qv.clone(); } });
+  return best;
+}
+// how far to tip so the muzzle just reaches food lying in the snow; worked out once per animal, from its own model
+function stoopFor(a){
+  const u = a.userData; if (u.stoop) return u.stoop;
+  const hang = u.animal === 'polarbear' ? 1.05 : 1.25; let th = 0, low = null;
+  for (th = 0; th <= .6; th += .02){ quadStoop(a, 1, th, hang); low = headLow(a); if (low.y < .1) break; }
+  const local = a.worldToLocal(low.clone()); quadStill(a);
+  return u.stoop = { th, hang, mouth:[local.x, local.z] };
+}
 const porchBubbleCache = {};
 function porchBubbleTex(want){
   if (want === 'bowl') return bubbleTex('stew');
@@ -5657,7 +5934,7 @@ function porchClear(){
 function porchReset(){
   porchClear(); PORCH.due = null;
   if (!N || !G) return;
-  const n = G.night; if (n < 3 || n === FINAL_NIGHT || mailDue(n) || N.event === 'reunion' || R() > .3) return;
+  const n = G.night; if (n < 3 || n === FINAL_NIGHT || mailOrdered() || N.event === 'reunion' || R() > .3) return;
   const met = G.visitMet || {}, pool = ['polarbear', 'reindeer', 'yeti'].filter(k => n >= PORCH_KINDS[k].from && (k !== 'yeti' || !met.yeti || n - met.yeti >= 6));
   if (!pool.length) return;
   let kind = pool[(R() * pool.length) | 0]; if (kind === 'reindeer' && R() < .12) kind = 'rudolph';   // Rudolph: rare
@@ -5706,10 +5983,12 @@ function porchFeed(){
     N.basket.splice(N.basket.indexOf(w), 1); N.veg = basketDish(N.basket);
     if (w === 'fish'){ food = makeFish('trout'); food.scale.setScalar(1.1); }
     else { food = itemClone('Ing_carrot'); if (food) food.scale.setScalar(1.3); }
-    if (food){ const hd = V.K.animal === 'polarbear' ? 1.42 : 1.25, ry = p.rotation.y;   // in the snow just in front of the nose
-      food.position.set(p.position.x + Math.sin(ry) * hd, .03, p.position.z + Math.cos(ry) * hd); food.rotation.y = ry + .6; scene.add(food); }
+    if (food){   // tossed down into the snow right where the muzzle will reach when it bends to eat
+      p.rotation.y = Math.PI; quadStill(p); p.updateMatrixWorld(true);
+      const S = stoopFor(p), at = p.localToWorld(new THREE.Vector3(S.mouth[0], 0, S.mouth[1] + .1));   // just past the muzzle, so you can see it being eaten
+      food.position.set(at.x, .9, at.z); food.rotation.y = p.rotation.y + .6; food.userData.land = snowTopAt(at.x, at.z) + .03; scene.add(food); V.toss = 0; }
   }
-  V.food = food; V.ph = 'eat'; V.t = 0; V.eatDur = w === 'bowl' ? 7 : 6; V.bubble.visible = false;
+  V.food = food; V.ph = 'eat'; V.t = 0; V.eatDur = w === 'bowl' ? 7 : 7.5; V.bubble.visible = false;
   refreshHands(); SFX.serve();
   for (let k = 0; k < 8; k++) emit(hearts, p.position.x + (R() - .5) * .6, V.K.head - .4, p.position.z + (R() - .5) * .6, (R() - .5) * .2, .6, (R() - .5) * .2, 1.8);
 }
@@ -5718,7 +5997,7 @@ function porchFinish(){
   coinFly(V.K.pay); SFX.gift(); toast(V.K.thanks);
   if (V.kind === 'yeti'){ standStill(V.p); if (!(G.visitGifts && G.visitGifts.yeti)) setTimeout(() => giveSpecialGift(V.d, true), 1400); }
   else quadStill(V.p);
-  G.porchFed = (G.porchFed || 0) + 1; G.learned = G.learned || {}; G.learned.porch = true;
+  G.porchFed = (G.porchFed || 0) + 1; questEvent('porch', { kind:V.kind }); G.learned = G.learned || {}; G.learned.porch = true;
   porchLeave(true); saveGame();
 }
 function porchLeave(fed){
@@ -5750,16 +6029,33 @@ function updatePorch(dt, t){
   } else if (V.ph === 'eat'){
     const k = clamp(V.t / V.eatDur, 0, 1), chew = Math.sin(V.t * 9) * .05;
     if (V.K.animal){
-      u.head.rotation.y *= 1 - Math.min(1, dt * 4);
-      u.head.rotation.x = lerp(u.head.rotation.x, (u.animal === 'polarbear' ? .62 : .78) + chew, Math.min(1, dt * 4));
-      if (V.food) V.food.scale.setScalar(Math.max(.05, (V.food.userData.s0 ?? (V.food.userData.s0 = V.food.scale.x)) * (1 - k * .95)));
-      if (Math.random() < dt * 2) noiseHit({ dur:.08, type:'bandpass', freq:900 + R() * 500, q:2, vol:.03, buf:'white', verb:.02 });   // crunch
+      // the food drops into the snow; the animal sniffs it, bends right down, takes it in bites (the head dips and lifts a
+      // little with each one, chewing between), and the last bite goes; then it straightens up, licks its nose and goes
+      const S = stoopFor(p), T0 = .6, T1 = V.eatDur - 1.1, down = smooth01((V.t - .35) / .9) * (1 - smooth01((V.t - T1 - .2) / .8));
+      if (V.food && V.food.position.y > V.food.userData.land){ V.toss += dt; V.food.position.y = Math.max(V.food.userData.land, .9 - 4.9 * V.toss * V.toss); if (V.food.position.y === V.food.userData.land) SFX.thud(); }
+      const bites = 4, inBite = clamp((V.t - T0 - .6) / (T1 - T0 - .6), 0, 1) * bites, bk = inBite % 1, bite = Math.sin(bk * Math.PI) ** 2;
+      const chewing = V.t > T0 + .6 && V.t < T1;
+      quadStoop(p, down, S.th, S.hang - (chewing ? bite * .14 : 0));
+      u.head.rotation.y = chewing ? Math.sin(V.t * 5) * .04 : 0; u.head.rotation.z = chewing ? Math.sin(V.t * 9) * .02 : 0;
+      if (V.food){ const s0 = V.food.userData.s0 ?? (V.food.userData.s0 = V.food.scale.x), left = 1 - Math.floor(inBite) / bites;
+        V.food.scale.setScalar(s0 * Math.max(.25, left)); V.food.visible = V.t < T1; }
+      if (chewing && bk > .5 && (V.lastBite ?? -1) !== Math.floor(inBite)){ V.lastBite = Math.floor(inBite); noiseHit({ dur:.1, type:'bandpass', freq:800 + R() * 500, q:2, vol:.04, buf:'white', verb:.02 }); }   // crunch
+      if (chewing && Math.random() < dt * 3) noiseHit({ dur:.06, type:'bandpass', freq:1200 + R() * 400, q:2.5, vol:.018, buf:'white', verb:.02 });
       if (u.noseLight) u.noseLight.intensity = 2 + Math.sin(t * 7) * .6;
-    } else {   // the Yeti lifts the bowl in both hands, tips it and drinks it down
-      const lift = smooth01(k / .25), tip = smooth01((k - .25) / .6);
-      u.arms[0].rotation.set(-.9 - lift * .35, 0, -.35); u.arms[1].rotation.set(-.9 - lift * .35, 0, .35); u.elbows.forEach(e => { e.rotation.x = -1.0 - lift * .2; });
-      u.head.rotation.x = -tip * .35;
-      if (V.food){ V.food.position.set(0, 1.08 + lift * .3, .3 - lift * .08); V.food.rotation.x = -tip * .9; }
+    } else {   // the Yeti cups the bowl in both hands, raises it to his mouth, tips it and drinks it down, then lowers it
+      const lift = smooth01(k / .22), tip = smooth01((k - .25) / .55), down = smooth01((k - .88) / .12);
+      p.updateMatrixWorld(true);
+      const mouth = p.worldToLocal(u.head.localToWorld(_sv1.set(0, -.2, .24)));
+      const rest = _sv2.set(0, 1.0, .34), up = lift * (1 - down);
+      if (V.food){
+        V.food.position.copy(rest).lerp(_sv3.set(mouth.x, mouth.y - .07, mouth.z + .02), up * .92);
+        V.food.rotation.set(-tip * 1.0 * (1 - down), 0, 0); V.food.updateMatrixWorld(true);
+        // each hand round the side of the bowl, palm on the curve under the rim, all the way through
+        const o0 = handOff(p, 0), o1 = handOff(p, 1);
+        reachArm(u.arms[0], u.elbows[0], V.food.localToWorld(_sv1.set(.125, .035, .0)), o0);
+        reachArm(u.arms[1], u.elbows[1], V.food.localToWorld(_sv1.set(-.125, .035, .0)), o1);
+      }
+      u.head.rotation.x = -tip * .32 * (1 - down);
       if (V.soup) V.soup.position.y = V.soupY - tip * .03;
       if (Math.random() < dt * 1.5) noiseHit({ dur:.25, type:'lowpass', freq:500, q:.6, vol:.035, buf:'brown', verb:.05 });   // slurp
     }
@@ -5773,19 +6069,28 @@ function updatePorch(dt, t){
 function cheatSpawn(key){
   if (!N) return 'No night is running.';
   if (PORCH_KINDS[key]){ porchSpawn(key); return null; }
-  if (key === 'mailman'){ mailClear(); mailSpawn(); return null; }
+  if (key === 'mailman'){ G.crateOrder = Math.max(1, G.crateOrder || 0); mailClear(); mailSpawn(); return null; }   // he only ever comes with an order, so the cheat orders one
   const find = list => list.find(x => x.key === key);
   let d = null;
   const sp = find(SPECIALS), un = find(UNIQUES), pa = find(Object.values(PARTNERS)), od = find(ODDBALLS), tr = find(TRAVELERS), co = find(Object.values(COMPANIONS));
   if (sp) d = specialGuest(sp); else if (un) d = uniqueGuest(un); else if (pa) d = uniqueGuest(pa); else if (od) d = oddGuest(od);
   else { const ak = Object.keys(ARCS).find(k => ARCS[k].data.key === key); if (ak) d = arcGuest(ak); }
   if (!d && (tr || co)){ const s = tr || co; d = { ...s, look:{ ...s.look } }; }
+  if (!d && key === '__regular') d = genericGuest();   // an ordinary traveler, made up the same way the night makes them
+  if (!d){ const rc = find(REGULAR_CHARS); if (rc) d = regularChar(rc); }
   if (!d) return 'Nobody called ' + key + '.';
-  const free = availableSeats().filter(s => !guests.some(g => g.seat === s));
-  if (!free.length) return 'Every seat is taken tonight. Buy another room, or try a porch visitor.';
+  if (guests.some(g => g.data.key === key && g.state !== 'none' && key !== '__regular')) return d.name + ' is already here tonight.';
   if (!d.pref) d.pref = ['warm', 'quiet', 'view'][(R() * 3) | 0];
-  guests.push({ data:d, p:null, state:'none', t:0, talked:false, path:[], seat:free[0], knockAt:N.time, nextKnock:0,
+  const fresh = seat => ({ data:d, p:null, state:'none', t:0, talked:false, path:[], seat, knockAt:N.time, nextKnock:0, approach:true,   // walks up now, open sign or not
     warmSum:0, warmN:0, seatedAt:0, fedAt:0, dish:null, liked:false, cocoa:false, petNear:false, stars:0, tip:0, ...makeNeeds(d), compT:0, catT:0 });
+  const free = availableSeats().filter(s => !guests.some(g => g.seat === s));
+  if (free.length){ guests.push(fresh(free[0])); return null; }
+  // every seat is spoken for: someone still on their way (not yet on the road) gives up their seat. Swapped in place, so
+  // the other guests keep their places in the list (their clickable ids are their index)
+  const i = guests.findIndex(g => g.state === 'none' && !g.p);
+  if (i < 0) return 'Every seat is taken by someone already here. Buy another room, or try a porch visitor.';
+  const old = guests[i]; if (old.data.special && !(G.visitGifts && G.visitGifts[old.data.key]) && G.visitMet) delete G.visitMet[old.data.key];
+  guests[i] = fresh(old.seat);
   return null;
 }
 function cheatFrost(){ N.frostCheat = N.time + 240; FROST.forEach(F => { F.f.fill(1); F.regrow.fill(0); F.dirty = true; drawFrost(F); }); }
@@ -5963,13 +6268,8 @@ function hangSword(){
   const m = extraClone('Deco_sword'); if (!m) return;
   m.position.set(...SWORD_AT); m.scale.setScalar(1.15); scene.add(m); swordObj = m;
 }
-// the wool cloth for frosted windows, folded on the front window's sill until you take it
-let sillCloth = null;
-function placeSillCloth(){
-  if (!MODELS.extras) return;
-  if (!sillCloth){ sillCloth = extraClone('Deco_clothFolded'); if (!sillCloth) return; sillCloth.position.set(WIN_FRONT.c + .4, WIN_FRONT.y0 + .02, 2.9); sillCloth.rotation.y = Math.PI + .12; scene.add(sillCloth); tag(sillCloth, 'cloth'); }
-  sillCloth.visible = !G.hasCloth;
-}
+// the wool cloth for frosted windows lives in the keeper's pocket now (it comes out when you wipe), so the sill is bare
+function placeSillCloth(){}
 function oddGuest(o){ return { ...o, look:{ ...o.look }, isStory:false, unique:true, visits:0 }; }
 
 function uniqueGuest(u){
@@ -6070,6 +6370,7 @@ function needInfo(g, k){
 function needDone(g, k, quiet){
   const v = g.needs && g.needs[k]; if (!v || v.done || v.failed) return false;
   v.done = true; G.needsMet = (G.needsMet || 0) + 1;
+  if (k !== 'food'){ questEvent('need', { g, k }); emote(g, 'happy', 3); }
   if (g.p) for (let i = 0; i < 6; i++) emit(hearts, g.p.position.x + (R() - .5) * .4, 1.35, g.p.position.z + (R() - .5) * .4, (R() - .5) * .2, .6, (R() - .5) * .2, 1.6);
   if (!quiet && NEED_DONE[k]) toast(g.data.name + ' ' + NEED_DONE[k]);
   return true;
@@ -6649,7 +6950,8 @@ function resetGuests(){
   // a familiar face: one of the mountain's regulars drops in, but never the same one two nights running
   if (n >= 3 && n !== FINAL_NIGHT && N.event !== 'reunion' && list.length < want && R() < (n >= 8 ? .55 : .4)){
     const seen = G.metNight || {};
-    const pool = UNIQUES.filter(u => n >= u.from && tier >= (u.minTier || 0) && !list.some(x => x.key === u.key) && n - (seen[u.key] ?? -9) >= (u.rare ? 7 : 3) && (!u.partner || seats - list.length >= 2) && (!u.rare || R() < .5));
+    const pool = UNIQUES.filter(u => n >= u.from && tier >= (u.minTier || 0) && !list.some(x => x.key === u.key) && n - (seen[u.key] ?? -9) >= (u.rare ? 7 : questPull(u.key) ? 2 : 3) && (!u.partner || seats - list.length >= 2) && (!u.rare || R() < .5));
+    pool.push(...pool.filter(u => questPull(u.key)));   // someone with a favour to ask or a step to hear about comes round more often
     if (pool.length){ const u = pool[(R() * pool.length) | 0]; list.push(uniqueGuest(u)); if (u.partner && PARTNERS[u.partner]) list.push(uniqueGuest(PARTNERS[u.partner])); }
   }
   { const a = arcDue(n); if (a && list.length < want) list.push(arcGuest(a)); }   // Dot or Inge, back for the next part of their story
@@ -6670,7 +6972,10 @@ function resetGuests(){
     if (regs.length && n >= 4 && R() < .28){
       const r = regs[(R() * regs.length) | 0];
       list.push({ ...r, regular:true, isStory:false, hello:[pickLine(['Remember me? I told everyone in the valley about this place.', "Back again! I hoped you'd still be here.", 'I could have stopped at the lodge. I came here instead. Do not tell the lodge.']), LIKE_LINES[r.likes]] });
-    } else list.push(genericGuest());
+    } else {   // now and then one of the regulars with a look of their own instead of a made-up traveler
+      const rc = n >= 2 && R() < .2 && REGULAR_CHARS.filter(o => !list.some(x => x.key === o.key));
+      list.push(rc && rc.length ? regularChar(rc[(R() * rc.length) | 0]) : genericGuest());
+    }
   }
   makeGroup(list.slice(0, seats), n);
   mailReset(); porchReset(); pottyReset();
@@ -6822,6 +7127,7 @@ function takeCrate(){   // they're all alike: whichever you grab, the top of the
   toast('Oof. A crate of potatoes, onions, carrots and oats. Carry it in to the pantry.');
 }
 function unpackCrate(){
+  questEvent('crate');
   N.crate = false; G.stock = (G.stock ?? 0) + CRATE_BASKETS; saveGame(); refreshHands(); SFX.thud(); setTimeout(SFX.pickup, 180);
   popStyled('PANTRY STOCKED', '+' + CRATE_BASKETS + ' baskets · ' + G.stock + ' in the pantry', 'gold'); comboNote(3, true);
 }
@@ -6860,10 +7166,12 @@ function clearDroppedCrates(){   // dawn: whatever's lying about goes back by th
   droppedCrates.forEach(m => { if (m.parent){ scene.remove(m); G.crates = (G.crates || 0) + 1; } const ri = rayTargets.indexOf(m); if (ri >= 0) rayTargets.splice(ri, 1); });
   droppedCrates.length = 0;
 }
+// crates by the steps, in your arms and on order: the porch only has room for so many
+const cratesOwed = () => (G.crates || 0) + (N && N.crate ? 1 : 0) + (G.crateOrder || 0);
 function buyCrate(live){
-  if (G.coins < CRATE_COST || (G.crates || 0) + (N && N.crate ? 1 : 0) >= CRATE_MAX) return false;
-  G.coins -= CRATE_COST; G.crates = (G.crates || 0) + 1; saveGame();
-  if (live && N && mode !== 'morning'){ const at = N.time; setTimeout(() => { if (N && N.time >= at && mode !== 'morning'){ placeCrates(); toast('A cart rattles past. The driver leaves a supply crate by the porch steps.'); SFX.thud(); } }, 12000); }
+  if (G.coins < CRATE_COST || cratesOwed() >= CRATE_MAX) return false;
+  G.coins -= CRATE_COST; G.crateOrder = (G.crateOrder || 0) + 1; saveGame();
+  if (live && N && mode !== 'morning'){ mailDue(6); nbNote('Ordered a supply crate. Hob the mail carrier is bringing it up the road.'); }   // he sets off straight away
   return true;
 }
 
@@ -6999,6 +7307,9 @@ function resetSnow(){
   measureClear();
   if (N){ N.snowClear = snowClearFrac() >= ALL_CLEAR; N.snowMs = null; snowMilestones(); }
 }
+// the height of the top of the snow (or the ground) at a point: something set down here rests on it
+const _gRay = new THREE.Raycaster(), _gDown = new THREE.Vector3(0, -1, 0), _gFrom = new THREE.Vector3();
+function snowTopAt(x, z){ const c = snowAt(x, z); if (!c) return 0; _gRay.set(_gFrom.set(x, 3, z), _gDown); const h = _gRay.intersectObject(c.m, false)[0]; return h ? Math.max(0, h.point.y) : 0; }
 function snowAt(x, z){ for (const c of SNOWCELLS) if (Math.abs(x - c.x) < c.w / 2 && Math.abs(z - c.z) < c.d / 2) return c; return null; }
 // the snow level right under a point (for wading and footsteps), not the cell's average
 function snowLvlAt(x, z){
@@ -7105,7 +7416,7 @@ function shovelSnowCell(c, at){
     for (const k of SNOWCELLS) if (k.area === area) for (let n = 0; n < 3; n++)
       bit(BITMAT.snow, k.x + (R() - .5) * k.w, .05, k.z + (R() - .5) * k.d, (R() - .5) * .5, 1.2 + R() * 1.4, (R() - .5) * .5, .014 + R() * .014, 1.1); }
   if (!N.snowClear && ms.porch === 4 && ms.path === 4){
-    N.snowClear = true; jackpotSound(); snowBarBump(0, 'All clear');
+    N.snowClear = true; jackpotSound(); snowBarBump(0, 'All clear'); questEvent('clear');
     const first = !N.clearPaid; N.clearPaid = true; coinFly(first ? 5 : 2);
     popStyled('ALL CLEAR!', first ? 'The porch and path are shovelled · guests will rate the inn higher' : 'Spotless again', 'gold');
   }
@@ -7287,11 +7598,12 @@ function updateGuests(dt, t){
         if (pending(g).length){ g.waitNeeds = true; toast(g.data.name + ' finishes eating, but is still hoping for ' + pending(g).map(k => NEEDS[k].what).join(' and ') + '.'); } else goToSleep(g);
       }
     }
+    const talkingNow = !!((dlg && dlg.who === g.data && dlg.shown < dlg.full.length) || (g.chat && g.chat.talkUntil > N.time) || (CONVO.on && CONVO.g === g && CONVO.typing)) && g.state !== 'asleep';
     if (pu.mouth && !(g.state === 'fed' && g.lap && !(dlg && dlg.who === g.data))){
-      const talking = !!((dlg && dlg.who === g.data && dlg.shown < dlg.full.length) || (g.chat && g.chat.talkUntil > N.time)) && g.state !== 'asleep';
-      pu.mouth.visible = talking; pu.smile.forEach(m => { m.visible = !talking; });
-      if (talking) pu.mouth.scale.y = .3 + .8 * Math.abs(Math.sin(t * 16 + Math.sin(t * 4.3) * 2));
+      pu.mouth.visible = talkingNow; pu.smile.forEach(m => { m.visible = !talkingNow; });
+      if (talkingNow){ pu.mouth.scale.x = .85; pu.mouth.scale.y = .3 + .8 * Math.abs(Math.sin(t * 16 + Math.sin(t * 4.3) * 2)); }
     }
+    if (pu.glb && g.state !== 'asleep'){ liveFace(g, p, dt, t, talkingNow, g.state === 'fed' && !!g.lap); bodyLanguage(g, p, dt, t, talkingNow); }
     if (g.state === 'asleep' && g.anim === 'tobed'){
       if (!g.walkDone){ g.walkDone = pathWalk(g, p, dt, .75); if (!g.walkDone) return; }
       {
@@ -7362,9 +7674,10 @@ function updateNeeds(g, dt, t){
     if (k === 'cold') rate = N.cabin < 40 ? 1.6 : N.cabin > 65 ? .7 : 1;
     if (catNear && (k === 'cold' || k === 'company' || k === 'cat')) rate *= .5;      // Biscuit's company helps
     if (dlg && dlg.who === g.data) rate = 0;
+    if (CONVO.on) rate = 0;   // nobody runs out of patience while you're talking with someone
     if (tutActive()) rate = 0;   // nobody runs out of patience while you're learning
     g.needs[k].t -= dt * rate;
-    if (g.needs[k].t <= 0){ g.needs[k].failed = true; toast(g.data.name + ' ' + NEED_FAIL[k]); SFX.wood(); }
+    if (g.needs[k].t <= 0){ g.needs[k].failed = true; emote(g, 'sad', 5); toast(g.data.name + ' ' + NEED_FAIL[k]); SFX.wood(); }
   }
   // company: sit nearby (or stand close) for a while
   keepCompany(g, dt);
@@ -7623,7 +7936,7 @@ function updateRemarks(dt){
   }
 }
 function updateChatter(dt){
-  updateRemarks(dt);
+  updateRemarks(dt); mailSpeechTick(dt);
   guests.forEach(g => {
     if (g.speech){ g.speech.t -= dt; if (g.speech.t <= 0) nextSpeech(g); }
     if (g.p && g.state !== 'none' && g.state !== 'knocking'){
@@ -7780,9 +8093,9 @@ function lieInLoft(g){
 }
 const _handV = new THREE.Vector3(), _spoonA = new THREE.Vector3(), _spoonB = new THREE.Vector3(), _cl1 = new THREE.Vector3(), _cl2 = new THREE.Vector3();
 const _ikT = new THREE.Vector3(), _ikH = new THREE.Vector3(), _ax1 = new THREE.Vector3(), _ax2 = new THREE.Vector3(), _ax3 = new THREE.Vector3(), _sv1 = new THREE.Vector3(), _sv2 = new THREE.Vector3(), _sv3 = new THREE.Vector3(), HAND_OFF = new THREE.Vector3(0, -.255, .05);
-function reachArm(arm, elbow, target){
+function reachArm(arm, elbow, target, h = HAND_OFF){
   arm.parent.updateMatrixWorld(true);
-  const T = arm.parent.worldToLocal(_ikT.copy(target)).sub(arm.position), E0 = elbow.position, h = HAND_OFF;
+  const T = arm.parent.worldToLocal(_ikT.copy(target)).sub(arm.position), E0 = elbow.position;
   const H = (b, o) => o.set(h.x, h.y * Math.cos(b) - h.z * Math.sin(b), h.y * Math.sin(b) + h.z * Math.cos(b)).add(E0);
   const d = Math.min(T.length(), H(0, _ikH).length() - .002);
   let lo = -2.6, hi = 0; for (let i = 0; i < 16; i++){ const m = (lo + hi) / 2; if (H(m, _ikH).length() > d) hi = m; else lo = m; }
@@ -7844,7 +8157,7 @@ const COOKIE_FAV = {
 };
 const COOKIE_CRISP = ['A little crispy round the edges. I like them that way. Mostly.', 'Well done, as they say. Very well done. Thank you, though.'];
 const COOKIE_LINES = ['A cookie? Still warm! You spoil your guests.', 'Oh, these are lovely. Did you bake them here?', 'My grandmother made cookies like this. Thank you.', 'Is that icing? I am going to remember this place.'];
-function giveCocoa(g, d){ N.cup = false; g.cocoa = true; g.goldMallow = !!N.goldMallow; N.goldMallow = false; g.cocoaPerfect = N.cupQ === 'perfect' || N.cupQ === 'deluxe'; g.cocoaDeluxe = N.cupQ === 'deluxe'; needDone(g, 'cocoa', true); refreshHands(); SFX.serve(); sayTo(d, ['Cocoa? For me? That is the nicest thing anyone has done all week.', d.key === 'pip' ? 'Marmalade, look, it has marshmallows!' : 'I could get used to this inn.']); }
+function giveCocoa(g, d){ questEvent('cocoa', { g }); emote(g, 'happy', 3.5); N.cup = false; g.cocoa = true; g.goldMallow = !!N.goldMallow; N.goldMallow = false; g.cocoaPerfect = N.cupQ === 'perfect' || N.cupQ === 'deluxe'; g.cocoaDeluxe = N.cupQ === 'deluxe'; needDone(g, 'cocoa', true); refreshHands(); SFX.serve(); sayTo(d, ['Cocoa? For me? That is the nicest thing anyone has done all week.', d.key === 'pip' ? 'Marmalade, look, it has marshmallows!' : 'I could get used to this inn.']); }
 // cocoa, a cookie or the quilt: whatever you're holding, wherever they are (at the table, by the fire, out under the lights)
 function giftAction(g, nm, p){
   if (N.sel === 'cup' && N.cup) return g.cocoa ? { kind:'none', label:nm + ' already has cocoa', sub:'' } : { kind:'cocoa', label:'Give ' + nm + ' your cocoa', sub:p.includes('cocoa') ? 'they asked for some' : 'a little treat' };
@@ -7891,11 +8204,11 @@ function talkToGuest(i){
   }
   if (act.kind === 'argue'){ const { a, b } = N.argue; a.arguing = b.arguing = false; a.mediated = b.mediated = true; N.argue = null; SFX.gift();
     sayTo(d, [pickLine(["You're right. I'm being silly. It's the snow, it makes everyone prickly.", 'Sorry. I am tired and cold and I took it out on them.', 'Fine. Fine! We will share the light.'])]); return; }
-  if (act.kind === 'blanket'){ N.blanket = false; refreshHands(); SFX.serve(); wrapBlanket(g); needDone(g, 'cold'); sayTo(d, [pickLine(['Oh, that is heaven. Thank you.', 'I can feel my toes again. Both of them. All of them.', 'Warm. Finally warm. You are very kind.'])]); return; }
+  if (act.kind === 'blanket'){ N.blanket = false; refreshHands(); SFX.serve(); wrapBlanket(g); needDone(g, 'cold'); questEvent('blanket', { g }); emote(g, 'content', 4); sayTo(d, [pickLine(['Oh, that is heaven. Thank you.', 'I can feel my toes again. Both of them. All of them.', 'Warm. Finally warm. You are very kind.'])]); return; }
   if (act.kind === 'cocoa') return giveCocoa(g, d);
   if (act.kind === 'cookie'){
     const ck = N.cookieType || 'choc', q = N.cookieQ || 'good', fav = cookieFav(g) === ck;
-    N.cookies--; g.cookie = true; g.cookieKind = ck; g.cookieTip = (fav ? 2 : 0) + (q === 'perfect' ? 1 : 0) - (q === 'crisp' ? 1 : 0); needDone(g, 'sweet', true); refreshHands(); SFX.serve();
+    N.cookies--; g.cookie = true; g.cookieKind = ck; g.cookieTip = (fav ? 2 : 0) + (q === 'perfect' ? 1 : 0) - (q === 'crisp' ? 1 : 0); needDone(g, 'sweet', true); refreshHands(); SFX.serve(); questEvent('cookie', { g }); emote(g, fav ? 'excited' : 'happy', 3.5);
     if (g.p) for (let k = 0; k < (fav ? 9 : 5); k++) emit(hearts, g.p.position.x + (R() - .5) * .4, 1.4, g.p.position.z + (R() - .5) * .4, (R() - .5) * .2, .6, (R() - .5) * .2, 1.6);
     const line = fav ? pickLine(COOKIE_FAV[ck]) : q === 'crisp' ? pickLine(COOKIE_CRISP) : vPick(d, COOKIE_LINES);
     setTimeout(() => sayTo(d, [line]), 450);
@@ -7909,6 +8222,8 @@ function talkToGuest(i){
     needDone(g, 'food', true);
     if (d.odd && ODD_FX[d.odd]) setTimeout(() => { if (N && g.state !== 'none') ODD_FX[d.odd](g); }, 2600);
     N.chores.guest = guests.every(x => x.state === 'fed' || x.state === 'asleep');
+    questEvent('bowl', { g, dish:g.dish, tier:g.tier });
+    emote(g, g.allergic ? 'disgust' : g.liked || g.tier === 'perfect' ? 'excited' : g.tier === 'plain' ? 'content' : 'happy', 4);
     SFX.serve();
     const lap = itemClone('Item_bowl');
     if (lap && g.p){
@@ -7938,6 +8253,7 @@ function talkToGuest(i){
     refreshHands();   // the next bowl comes out of the pack
     return;
   }
+  if (questTalk(g)) return;
   if (!g.talked){ g.talked = true; const wish = needLines(g).slice(0, 1);
     const metBefore = (G.journal && G.journal[d.key] && G.journal[d.key].visits > 0);
     const hello = (d.isStory && !metBefore) || d.arc ? d.hello.slice(0, 2) : chatty() < .5 && wish.length ? [] : d.hello.slice(0, 1);
@@ -7959,6 +8275,7 @@ function rateGuest(g){
     if (gr && gr.kind === 'family' && !g.data.kid && m && m.data.kid && mateFed && !pending(m).length){ st += .5; g.groupTip = 3; g.groupNote = 'a very happy kid'; } }
   if (g.data.critic) st -= .75;
   if (G.gifts.starter) st += .25;
+  if (G.friends && G.friends[questKey(g.data)]) st += .5;   // a friend, after their whole questline
   st += Math.min(.5, (N.stars || 0) * .2);
   if (N.event === 'solstice') st += .5;
   if (g.sawAurora) st += .4;
@@ -8122,7 +8439,7 @@ function openAdmin(){
   if (mode !== 'play') return;
   mode = 'admin';
   if (document.pointerLockElement) document.exitPointerLock();
-  { const sel = $('#adminWho'); if (!sel.options.length) logRoster().forEach(r => sel.add(new Option(r.name + ' (' + r.role + ')', r.key))); }
+  { const sel = $('#adminWho'); if (!sel.options.length){ sel.add(new Option('A regular traveler (random)', '__regular')); logRoster().forEach(r => sel.add(new Option(r.name + ' (' + r.role + ')', r.key))); } }
   gmOpen($('#adminScreen')); $('#adminCoins').textContent = G.coins; $('#adminNight').value = G.night;
   menuOn($('#adminScreen'), { main:$('#adminCol') }); tFocus($('#btnAdminClose'));
 }
@@ -8175,8 +8492,8 @@ function renderShop(earned, live){
   const was = document.activeElement && panel.contains(document.activeElement) && document.activeElement.dataset.buy, wasAt = was ? [...panel.querySelectorAll('.buy')].findIndex(b => b.dataset.buy === was) : -1;
   panel.innerHTML = `<div class="gkick">The general store${live ? ' · B to close' : ''}</div><h2 class="gtitle">Fix up the inn</h2>
     <div class="purse"><span>Upgrades stay for good.</span><span>Coins<b>${G.coins}</b></span></div>
-    <div class="shop"><h4>Supplies</h4>${(() => { const waiting = (G.crates || 0) + (N && N.crate ? 1 : 0), full = waiting >= CRATE_MAX, can = G.coins >= CRATE_COST;
-      return `<div class="shop-item"><div><b>Supply crate</b><small>${CRATE_BASKETS} baskets of food for the pantry, left by the porch steps${live ? ' in a moment' : ' tonight'}. You have ${G.stock ?? 0} in the pantry${waiting ? ', ' + waiting + ' crate' + (waiting > 1 ? 's' : '') + ' waiting' : ''}.</small></div><button class="buy" data-supply="crate" type="button" ${full || !can ? 'disabled' : ''}>${full ? 'Porch is full' : CRATE_COST + ' coins'}</button></div>`; })()}${cats.map(c => `<h4>${c}</h4>` + UPGRADES.filter(u => u.cat === c).map(u => {
+    <div class="shop"><h4>Supplies</h4>${(() => { const waiting = (G.crates || 0) + (N && N.crate ? 1 : 0), coming = G.crateOrder || 0, full = cratesOwed() >= CRATE_MAX, can = G.coins >= CRATE_COST;
+      return `<div class="shop-item"><div><b>Supply crate</b><small>${CRATE_BASKETS} baskets of food for the pantry. Hob the mail carrier brings it up to the porch steps${live ? ' in a minute or so' : ' early tonight'}. You have ${G.stock ?? 0} in the pantry${waiting ? ', ' + waiting + ' crate' + (waiting > 1 ? 's' : '') + ' by the steps' : ''}${coming ? ', ' + coming + ' on the way' : ''}.</small></div><button class="buy" data-supply="crate" type="button" ${full || !can ? 'disabled' : ''}>${full ? 'Porch is full' : CRATE_COST + ' coins'}</button></div>`; })()}${cats.map(c => `<h4>${c}</h4>` + UPGRADES.filter(u => u.cat === c).map(u => {
       const cost = G.sale === u.id ? Math.round(u.cost * .6) : u.cost, own = U(u.id), can = G.coins >= cost, locked = !own && u.need && !U(u.need);
       return `<div class="shop-item${own ? ' owned' : ''}"><div><b>${u.name}</b><small>${u.desc}</small></div><button class="buy" data-buy="${u.id}" type="button" ${own || !can || locked ? 'disabled' : ''}>${own ? 'Owned' : locked ? 'Needs ' + UPGRADES.find(x => x.id === u.need).name : (G.sale === u.id ? '<s>' + u.cost + '</s> ' : '') + cost + ' coins'}</button></div>`;
     }).join('')).join('')}</div>
@@ -8681,7 +8998,7 @@ addEventListener('keydown', e => {
     else if (e.code === 'KeyA' || e.code === 'ArrowLeft') nbPage(-1);
     else if (e.code === 'KeyD' || e.code === 'ArrowRight') nbPage(1);
     else if (/^Digit[1-4]$/.test(e.code)) nbTab(+e.code.slice(5) - 1);
-    else if (e.code === 'Tab'){ nbTab((nbSpreadTab(NB.spread) + 1) % NB_TABS.length); e.preventDefault(); }
+    else if (e.code === 'Tab'){ const pg = nbBookPages(); let k = nbSpreadTab(NB.spread); do k = (k + 1) % NB_TABS.length; while (!pg.some(p => p.tab === k)); nbTab(k); e.preventDefault(); }
     else if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && !e.repeat){ nbClick(); e.preventDefault(); }
     else if (e.code === 'KeyH') toggleHud();
     return;
@@ -8983,8 +9300,7 @@ function promptFor(id){
     return G.hasShovel ? ['Hold', '', false, clearArea[lastSnowArea], AREA_NAME[lastSnowArea]] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
   if (id.startsWith('win')){ if (MG.wipe) return null; const F = FROST[+id.slice(3)]; if (!F || F.level <= .03) return null;
-    return G.hasCloth ? ['Hold and drag to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'with the wool cloth'] : ['Frosted over', 'A wool cloth lies folded on the front window sill', true]; }
-  if (id === 'cloth') return G.hasCloth ? null : ['Take the wool cloth', 'for wiping frosted windows'];
+    return ['Hold and drag to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'with the wool cloth from your pocket']; }
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
     return N.wood > 0 ? ['Nail a board over the draft', 'uses 1 firewood'] : ['A cold draft', 'Bring firewood to board it up', true];
@@ -9008,7 +9324,7 @@ function promptFor(id){
   if (id.startsWith('glint')){ const G2 = glints[+id.slice(5)]; return G2 && !G2.found && G2.s.visible ? ['Something glints in the snow', 'pick it up'] : null; }
   if (id === 'porchv') return porchPrompt();
   if (id.startsWith('potty')) return pottyPrompt(+id.slice(5));
-  if (id === 'mailman') return MAIL.ph === 'wait' ? ['Talk to Hob, the mail carrier', 'He has brought supplies up the road'] : null;
+  if (id === 'mailman'){ if (!MAIL.p || MAIL.ph === 'out') return null; if (MAIL.ph === 'linger' && N.bowl && !MAIL.fed && N.sel === 'bowl') return ['Give Hob the bowl', 'he would never ask, but he is cold']; return ['Talk to Hob, the mail carrier', MAIL.ph === 'linger' ? 'your supplies are by the porch steps' : 'he is bringing your supply order']; }
   if (id === 'vshelf'){ const n = Object.keys(G.visitGifts || {}).length; return ["The visitors' shelf", n ? n + ' of 9 gifts from special visitors' : 'Empty, for now. Special visitors leave gifts here', true]; }
   if (id.startsWith('keep')){ const k = G.keepsakes[+id.slice(4)]; return k ? [KEEPSAKES[k.kind][0].toUpperCase() + KEEPSAKES[k.kind].slice(1), 'from ' + k.from + ', night ' + k.night, true] : null; }
   if (id.startsWith('glog')) return N.log ? ['Your arms are full', 'Take your log to the block or the woodpile', true] : ['Pick up the log', 'Split it at the chopping block'];
@@ -9106,8 +9422,7 @@ function interactNow(byKey){
   if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
   if (id === 'season'){ startSeason(); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
-  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (G.hasCloth && F && F.level > .03) toast('Hold the left mouse button on the glass and drag the cloth across it.'); return; }
-  if (id === 'cloth'){ if (G.hasCloth) return; G.hasCloth = true; placeSillCloth(); saveGame(); SFX.pickup(); toast('You take the wool cloth. Hold the left mouse button on a frosted window and drag to wipe it clear.'); return; }
+  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (F && F.level > .03) toast('Hold the left mouse button on the glass and drag the cloth across it.'); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
@@ -9596,7 +9911,7 @@ function landFish(){
   const k = FISH.fish, F = FISH_TYPES[k];
   G.fish = G.fish || { total:0, caught:{}, golden:0, sold:0 };
   G.fish.total++; G.fish.caught[k] = (G.fish.caught[k] || 0) + 1; if (k === 'golden') G.fish.golden++;
-  N.fishStock = (N.fishStock || 0) + 1; (N.fishTonight = N.fishTonight || []).push(k); updateFishBucket();
+  N.fishStock = (N.fishStock || 0) + 1; (N.fishTonight = N.fishTonight || []).push(k); updateFishBucket(); questEvent('fish', { k });
   const first = G.fish.caught[k] === 1;
   catchFish = makeFish(k); catchFish.position.copy(FISH.at); catchFish.userData.t = 0; catchFish.scale.setScalar(1.6); scene.add(catchFish);   // held up a little bigger, so you can admire it
   for (let i = 0; i < 14; i++) emit(steam, FISH.at.x + (R() - .5) * .2, .05, FISH.at.z + (R() - .5) * .2, (R() - .5) * .8, .8 + R() * .8, (R() - .5) * .8, .6);
@@ -10029,6 +10344,7 @@ function say(who, lines, done){
 }
 function nextLine(){ dlg.full = dlg.lines[dlg.i]; dlg.shown = 0; dlg.rate = null; playVoice(dlg.who, dlg.full); }
 function advanceDialog(){
+  if (CONVO.on){ convoAdvance(); return; }
   if (!dlg) return;
   if (dlg.shown < dlg.full.length){ dlg.shown = dlg.full.length; return; }
   dlg.i++;
@@ -10065,6 +10381,416 @@ function updateDialog(dt){
 }
 
 /* =========================================================
+   Conversations with the unique residents: subtitles along the bottom of the screen instead of a speech bubble,
+   the keeper's own replies to pick from (1-3, or W/S and E), the camera easing round to the speaker, and their face
+   following the mood of each line. Each resident has a questline (QUESTS): three steps, each opened by a conversation,
+   tracked in the notebook's Quests tab, and handed back in another one for a reward. Ordinary travelers keep their
+   bubbles and their old lines.
+   Script steps: 'text' (they say it), '(mood) text' (said with that face: see EXPR), { you:'text' } (the keeper says it),
+   { ask:[['reply', [steps...]], ...] } (a choice; the chosen reply is said by the keeper, then its steps follow).
+   ========================================================= */
+const CONVO = { on:false, g:null, d:null, q:[], cur:null, shown:0, typing:false, opts:null, sel:0, done:null, acc:0, t:0, ease:0 };
+function convoStart(g, script, done){
+  if (CONVO.on || !g || !g.data) return false;
+  Object.assign(CONVO, { on:true, g, d:g.data, q:[...script], cur:null, shown:0, typing:false, opts:null, sel:0, done, acc:0, t:0, ease:1.4 });
+  mode = 'dialog'; document.body.classList.add('convo-on');
+  if (document.pointerLockElement){ CONVO.relock = true; } else CONVO.relock = false;
+  const el = $('#convo'); el.hidden = false; el.classList.remove('out'); void el.offsetWidth; el.classList.add('in');
+  convoNext(); return true;
+}
+function convoParse(s){
+  if (typeof s === 'string'){ const m = /^\((\w+)\)\s*/.exec(s); return { who:'them', text:m ? s.slice(m[0].length) : s, mood:m ? m[1] : null }; }
+  if (s.you) return { who:'you', text:s.you };
+  if (s.ask) return { who:'ask', ask:s.ask };
+  return { who:'them', text:'' };
+}
+function convoNext(){
+  const C = CONVO;
+  if (!C.q.length){ convoEnd(); return; }
+  const st = convoParse(C.q.shift());
+  if (st.who === 'ask'){ convoAsk(st.ask); return; }
+  C.cur = st; C.shown = 0; C.acc = 0; C.typing = st.who === 'them';
+  if (st.who === 'them'){ if (st.mood && C.g) C.g.convoMood = st.mood; playVoice(C.d, st.text); } else stopVoice();
+  $('#cvWho').innerHTML = st.who === 'you' ? 'You' : `${C.d.name}<span>${C.d.role}</span>`;
+  $('#convo').classList.toggle('you', st.who === 'you');
+  $('#cvOpts').innerHTML = ''; C.opts = null;
+  $('#cvHint').textContent = '';
+}
+function convoAsk(opts){
+  const C = CONVO; C.opts = opts; C.sel = 0; C.typing = false;
+  const box = $('#cvOpts'); box.innerHTML = '';
+  opts.forEach((o, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'cvopt' + (i ? '' : ' sel');
+    b.innerHTML = `<b>${i + 1}</b>${o[0]}`; b.onmouseenter = () => convoSel(i); b.onclick = ev => { ev.stopPropagation(); convoChoose(i); }; box.appendChild(b); });
+  $('#cvHint').textContent = '1-' + opts.length + ' or W/S, then E';
+}
+function convoSel(i){ const C = CONVO; if (!C.opts) return; C.sel = (i + C.opts.length) % C.opts.length; [...$('#cvOpts').children].forEach((b, k) => b.classList.toggle('sel', k === C.sel)); }
+function convoChoose(i){
+  const C = CONVO; if (!C.opts || !C.opts[i]) return;
+  const [reply, then] = C.opts[i]; C.opts = null; SFX.page && SFX.page();
+  C.q.unshift({ you:reply }, ...(then || []));
+  convoNext();
+}
+function convoAdvance(){
+  const C = CONVO; if (!C.on) return;
+  if (C.opts){ convoChoose(C.sel); return; }
+  if (C.cur && C.shown < C.cur.text.length){ C.shown = C.cur.text.length; C.typing = false; return; }
+  convoNext();
+}
+function convoEnd(){
+  const C = CONVO, done = C.done, g = C.g;
+  C.on = false; C.typing = false; C.opts = null; C.cur = null; stopVoice();
+  if (g){ g.convoMood = null; g.talkUntil = 0; }
+  const el = $('#convo'); el.classList.remove('in'); el.classList.add('out'); setTimeout(() => { if (!CONVO.on) el.hidden = true; }, 260);
+  document.body.classList.remove('convo-on');
+  if (mode === 'dialog') mode = 'play';
+  C.g = C.d = null;
+  if (done) done();
+}
+function updateConvo(dt){
+  const C = CONVO; if (!C.on) return;
+  if (!C.g || !C.g.p || C.g.state === 'none'){ C.q.length = 0; convoEnd(); return; }   // they left mid-sentence
+  if (C.cur && C.shown < C.cur.text.length){
+    C.acc += dt * (C.cur.who === 'you' ? 60 : 38);
+    while (C.acc >= 1 && C.shown < C.cur.text.length){ C.acc--; C.shown++;
+      const ch = C.cur.text[C.shown - 1]; if (C.cur.who === 'them' && ch !== ' ' && (C.shown % 2 === 0 || /[.,!?]/.test(ch))) typeTick(/[.,!?]/.test(ch)); }
+    if (C.shown >= C.cur.text.length){ C.typing = false; if (C.cur.who === 'them') typeDing(); }
+  }
+  if (C.cur) $('#cvLine').textContent = C.cur.text.slice(0, C.shown);
+  if (C.opts) $('#cvLine').textContent = C.cur ? C.cur.text : '';
+  $('#cvMore').style.visibility = !C.opts && C.cur && C.shown >= C.cur.text.length ? 'visible' : 'hidden';
+  // the camera eases round to their face for the first moment, then the mouse is yours again
+  if (C.ease > 0){ C.ease -= dt;
+    const h = C.g.p.userData.head; if (h){ const hp = h.getWorldPosition(new THREE.Vector3()), dx = hp.x - player.pos.x, dz = hp.z - player.pos.z;
+      const yaw = Math.atan2(-dx, -dz), pitch = clamp(Math.atan2(hp.y - (EYE - player.crouch * .55 + player.y), Math.hypot(dx, dz)), -.9, .6), k = 1 - Math.pow(.04, dt);
+      player.yaw += Math.atan2(Math.sin(yaw - player.yaw), Math.cos(yaw - player.yaw)) * k; player.pitch += (pitch - player.pitch) * k; } }
+}
+addEventListener('keydown', e => {
+  if (!CONVO.on || !CONVO.opts) return;
+  const n = /^Digit([1-9])$/.exec(e.code); if (n){ const i = +n[1] - 1; if (i < CONVO.opts.length){ convoSel(i); convoChoose(i); } e.preventDefault(); return; }
+  if (e.code === 'KeyW' || e.code === 'ArrowUp'){ convoSel(CONVO.sel - 1); e.preventDefault(); }
+  if (e.code === 'KeyS' || e.code === 'ArrowDown'){ convoSel(CONVO.sel + 1); e.preventDefault(); }
+});
+
+/* ---------- Questlines: three steps for each unique resident. A step opens in conversation the next time they visit,
+   counts the real thing you do (on any night unless it says them), and is handed back to them in person. ---------- */
+const QUEST_EV = {   // how each kind of goal is worded in the notebook
+  bowl:'Serve bowls of supper', chop:'Split logs at the block', cocoa:'Bring someone cocoa', cookie:'Bring someone a cookie', blanket:'Wrap a cold guest in a blanket',
+  need:"Look after guests' little wishes", wipe:'Wipe a frosted window clear', fish:'Catch fish in the pond', pet:'Pet the cat', crate:'Unpack a supply crate',
+  porch:'Feed a visitor at the porch steps', clear:'Shovel the porch and path all clear',
+};
+const QUESTS = {
+  bram:{ name:'The Keeper\'s Waltz', steps:[
+    { t:'A Full Room', ev:'bowl', n:4, goal:'Serve 4 bowls of supper, so Bram can hear the room happy.',
+      intro:["(excited) I am writing a waltz about this inn. The tune is easy. The feeling is the hard part.", "(curious) A waltz needs a room full of fed, happy people. Spoons on bowls. That little clink.",
+        { ask:[["I can fill the room. Leave it to me.", ["(happy) Marvellous! Four bowls, and I'll have my first verse."]], ["Can't you just make it up?", ["(grumpy) Make it up? Never. A tune is only honest if it was heard first.", "(content) Four bowls. I'll listen."]]] }],
+      done:["(excited) Did you hear it? Clink, clink, sigh, clink. That's three-four time!", "(happy) The first verse is done. Here, for the inspiration. Don't argue."], pay:12 },
+    { t:'The Woodpile Beat', ev:'chop', n:3, goal:'Split 3 logs at the chopping block. Bram wants the rhythm of the axe.',
+      intro:["(curious) The middle of the waltz is missing something. A beat. A thud.", "(excited) Your axe! The chopping block! Thock... thock... Split me three logs and I'll write it down.",
+        { ask:[["Three logs, coming up.", ["(happy) Swing on the one. Not the three. Musicians are very fussy."]], ["You could split them yourself.", ["(shy) With these fingers? I'd never play again. Please?"]]] }],
+      done:["(proud) Thock, two, three. Thock, two, three. It's perfect. The whole middle section is firewood now.", "(happy) Only the ending left. And endings need stew."], pay:14 },
+    { t:'The Last Verse', ev:'bowl', n:1, self:true, dish:'stew', goal:'Serve Bram a bowl of stew while he plays the ending.',
+      intro:["(content) The last verse is about the end of a long cold night. Somebody brings you stew. You stop shivering.", "(shy) I can't write it unless it happens. Would you?",
+        { ask:[["One bowl of stew for the composer.", ["(excited) And I'll play while you serve. Like a proper premiere!"]], ["Is this a trick to get free stew?", ["(happy) ...Partly. But mostly art."]]] }],
+      done:["(excited) That's it. That's the ending. Listen.", "*plays the whole waltz, start to finish, and the room goes quiet to hear it*", "(proud) 'The Keeper's Waltz.' It's yours. Every inn I play from now on will hear about this one."], pay:25 } ] },
+  ilse:{ name:'House Calls', steps:[
+    { t:'Doctor\'s Rounds', ev:'blanket', n:2, goal:'Wrap 2 shivering guests in a blanket.',
+      intro:["(shy) Forgive me. I can't stop noticing who's shivering. Two of your guests were blue at the lips last week.", "(curious) I can't carry blankets for everyone. But you can. Would you keep an eye out for me?",
+        { ask:[["Of course. Nobody freezes here.", ["(happy) Thank you. Two blankets. Doctor's orders."]], ["They should dress warmer.", ["(grumpy) They should. They won't. People never do.", "(content) Two blankets, please."]]] }],
+      done:["(happy) Pink cheeks, both of them. You'd make a decent nurse.", "(shy) Here. My fee from the farm. I didn't need it, and you earned it."], pay:12 },
+    { t:'Something Warm Inside', ev:'cocoa', n:3, goal:'Bring 3 guests a mug of cocoa.',
+      intro:["(curious) Blankets warm the outside. The inside needs something hot. Cocoa is underrated, medically speaking.", "(shy) Three mugs to three guests. I'll write it in my notes as research.",
+        { ask:[["Research. Right.", ["(happy) Very serious research. With marshmallows."]], ["Does the doctor want one too?", ["(surprised) Me? Oh. Well. Perhaps after the research."]]] }],
+      done:["(content) Three warm guests. Not one cough in the room. I'm almost out of a job.", "(happy) Almost."], pay:14 },
+    { t:'A Quiet Corner', ev:'bowl', n:1, self:true, dish:'soup', goal:'Serve Dr. Brandt a bowl of soup, and let her rest.',
+      intro:["(sleepy) Twenty-two house calls this month. I am so tired I diagnosed my own boots.", "(shy) Could I just have a bowl of soup and not be a doctor for an hour?",
+        { ask:[["The doctor is off duty. Sit.", ["(content) Thank you. Truly."]], ["What did your boots have?", ["(happy) Frostbite. Terminal. They'll be fine."]]] }],
+      done:["(content) That's the first meal I've eaten sitting down in a week.", "(shy) This cabin is my prescription now. I'm recommending it to everyone on the ridge.", "(happy) And I'll always look in on your guests, whenever I'm here."], pay:25 } ] },
+  auguste:{ name:'A Chef\'s Holiday', steps:[
+    { t:'The Palate Test', ev:'bowl', n:1, tier:'perfect', goal:'Serve anyone a perfect bowl: hot, stirred right, every ingredient.',
+      intro:["(grumpy) I have been watching your pot. You stir like a man rowing a boat.", "(curious) But. There is something there. One perfect bowl. To anyone. Show me.",
+        { ask:[["You're on, chef.", ["(proud) Good. Fear is a fine seasoning."]], ["I stir just fine.", ["(angry) Fine is the enemy of good! One perfect bowl."]]] }],
+      done:["(surprised) ...Hm.", "(proud) That was perfect. I hate to say it. Here, the critic's fee."], pay:14 },
+    { t:'Mise en Place', ev:'crate', n:2, goal:'Unpack 2 supply crates into the pantry.',
+      intro:["(grumpy) Your pantry. It is a tragedy. Half empty, the onions are lonely.", "(curious) A kitchen is only as good as its shelves. Two crates, unpacked. Then we talk.",
+        { ask:[["I'll order in and stock up.", ["(content) Good. The mail fellow can carry them, you unpack."]], ["The onions seem fine.", ["(sad) They are weeping. Can you not hear them?"]]] }],
+      done:["(happy) Full shelves! Look at them. Like an orchestra before the concert.", "(proud) Now you are a kitchen."], pay:16 },
+    { t:'Chowder Royale', ev:'bowl', n:1, self:true, dish:'chowder', tier:'good', goal:'Serve Chef Auguste a well-made bowl of chowder.',
+      intro:["(shy) I will tell you something. I have not eaten food someone else cooked for me in eleven years.", "(content) Make me your chowder. Properly. I want to be a guest, just once.",
+        { ask:[["It'll be the best you've had.", ["(grumpy) Do not promise. Just cook."]], ["No pressure, then.", ["(happy) All of the pressure. Good luck."]]] }],
+      done:["(sad) ...", "(happy) Forgive me. It is the steam. It gets in the eyes.", "(proud) Chef to chef: you have the gift. I will send you my best customers."], pay:30 } ] },
+  cass:{ name:'The Review', steps:[
+    { t:'First Impressions', ev:'clear', n:1, goal:'Shovel the porch and path all clear.',
+      intro:["(grumpy) A review begins at the road. Yours began knee-deep in snow.", "(curious) I'm giving you the chance to make a better first impression. Clear path, clear porch.",
+        { ask:[["Consider it shovelled.", ["(content) Noted."]], ["It's a mountain. It snows.", ["(grumpy) Also noted. Shovel anyway."]]] }],
+      done:["(surprised) I could see the steps tonight. Actual steps.", "(proud) Paragraph one: 'A welcome that begins at the gate.' Don't let it go to your head."], pay:12 },
+    { t:'A Clear View', ev:'wipe', n:2, goal:'Wipe 2 frosted windows clear.',
+      intro:["(curious) My readers want to know about the view. I can't describe frost. I've tried. It's just 'white'.", "(grumpy) Two windows, clear. Then I'll write about the mountains.",
+        { ask:[["I'll get the cloth out.", ["(content) Good. And polish, not smear."]], ["You could describe the frost beautifully.", ["(shy) ...I could. But I won't."]]] }],
+      done:["(happy) Oh. The ridge in the moonlight. That's going in.", "*scribbles very fast*"], pay:14 },
+    { t:'The Last Word', ev:'bowl', n:1, self:true, dish:'chowder', tier:'good', goal:'Serve Cass a well-made bowl of chowder for the review.',
+      intro:["(shy) The review's due Friday. Everything's written except the food.", "(grumpy) I'll be honest. I'm nervous. I'd rather it was good. For your sake. And mine.",
+        { ask:[["Then let's give them something to read.", ["(content) That's the spirit."]], ["You like it here, don't you?", ["(surprised) I... yes. Don't print that."]]] }],
+      done:["(happy) 'The chowder alone is worth the climb.' There. I wrote it. In ink.", "(proud) Five stars. The valley paper doesn't do five stars. They do now."], pay:30 } ] },
+  ike:{ name:'Ranger\'s Rounds', steps:[
+    { t:'Juniper\'s Friends', ev:'porch', n:1, goal:'Feed a visitor who waits at the porch steps.',
+      intro:["(curious) Juniper's been barking at tracks by your porch. Big ones. Bear, maybe. Reindeer.", "(happy) They're hungry, not dangerous. If one comes by, feed it. It keeps them off the road.",
+        { ask:[["I'll keep the bucket handy.", ["(content) Good keeper. Ada used to do the same."]], ["A bear? At my door?", ["(happy) Polite bear. Mostly. Just toss it a fish."]]] }],
+      done:["(excited) Juniper says they went home full and happy. Well. She wagged.", "(proud) The station pays a little for wildlife work. That's you now."], pay:12 },
+    { t:'The Woodpile Check', ev:'chop', n:4, goal:'Split 4 logs. Ike wants the woodpile ready for the cold snap.',
+      intro:["(cold) The wind's swung north. In a few nights it gets bitter.", "(curious) Four logs split, and I'll sleep easy. Ranger's orders. Well. Ranger's request.",
+        { ask:[["Four logs. Easy.", ["(happy) That's what I like to hear."]], ["Can Juniper help?", ["(happy) She'd fetch the sticks and eat them. No."]]] }],
+      done:["(content) That's a proper woodpile. Ada would've nodded at that.", "(happy) You're ready for whatever comes down the pass."], pay:14 },
+    { t:'Off Duty', ev:'bowl', n:1, self:true, dish:'stew', goal:'Serve Ranger Ike a bowl of stew.',
+      intro:["(sleepy) Fifteen years on this mountain and I've never once taken a night off.", "(shy) Tonight I'd like to. A bowl of stew, the fire, nothing to check.",
+        { ask:[["Off duty it is.", ["(happy) Don't tell the station."]], ["Juniper can stand watch.", ["(happy) She'd stand watch over the stew."]]] }],
+      done:["(content) That's the best night off a ranger ever had.", "(proud) I've put your inn on the station map. A shelter. Anyone lost on the pass gets sent here."], pay:25 } ] },
+  tilly:{ name:'Tilly and the Cat', steps:[
+    { t:'Cat Whisperer', ev:'pet', n:5, goal:'Pet the cat 5 times. Tilly is learning how.',
+      intro:["(excited) I want to be a cat whisperer! Mom says you have to earn it.", "(curious) Show me how you pet her. Five times. I'll watch really carefully.",
+        { ask:[["Behind the ears, gently.", ["(excited) Behind the ears! Got it!"]], ["Cats choose you, not the other way round.", ["(surprised) Whoa. That's so wise."]]] }],
+      done:["(excited) She purred at me! She PURRED!", "(proud) I'm a cat whisperer now. It's official. Here's my sled-race money."], pay:8 },
+    { t:'Racer\'s Cocoa', ev:'cocoa', n:1, self:true, goal:'Bring Tilly a mug of cocoa.',
+      intro:["(cold) We crashed into a drift and my mittens filled up with snow.", "(shy) Mom says no cocoa before supper. But Mom's digging. Mom isn't here.",
+        { ask:[["One cocoa. Our secret.", ["(excited) Our secret! Pinky swear!"]], ["Only a small one.", ["(happy) Small with BIG marshmallows."]]] }],
+      done:["(happy) My fingers work again. Look, I can wiggle all of them.", "(content) You're the best innkeeper on the whole mountain. I asked around."], pay:8 },
+    { t:'Race Day Breakfast', ev:'bowl', n:1, self:true, dish:'porridge', goal:'Serve Tilly a bowl of porridge before the big race.',
+      intro:["(excited) The big race is tomorrow! The real one! With four people!", "(curious) Racers need porridge. That's science. Will you make me some?",
+        { ask:[["The fastest porridge on the mountain.", ["(excited) YES."]], ["Are you nervous?", ["(shy) A bit. Porridge helps."]]] }],
+      done:["(happy) I feel faster already.", "(proud) If I win, I'm naming the sled after your cat. If I lose, I'm naming it after you."], pay:15 } ] },
+  nell:{ name:'Long Nights', steps:[
+    { t:'Quick Bowls', ev:'bowl', n:3, goal:'Serve 3 bowls. Nell knows how a hungry room feels.',
+      intro:["(sleepy) Three babies this week. I've learnt something: a fed room is a calm room.", "(curious) Get three bowls out to people. Watch how the whole place settles.",
+        { ask:[["Three bowls, fast.", ["(happy) That's my kind of keeper."]], ["Like a nursery, then.", ["(happy) Exactly like. With less crying. Usually."]]] }],
+      done:["(content) See? Quiet as a sleeping baby. Told you.", "(happy) Here, from the Larsen twins' parents. They insisted I spend it somewhere warm."], pay:12 },
+    { t:'Small Kindnesses', ev:'need', n:3, goal:"Look after 3 of your guests' little wishes.",
+      intro:["(curious) Being a midwife is mostly noticing. Who's cold, who's lonely, who wants their mum.", "(content) Notice three little wishes tonight or soon. Blanket, cocoa, a chat. That's the job.",
+        { ask:[["I'll keep my eyes open.", ["(happy) And your ears. People ask quietly."]], ["Sounds tiring.", ["(sleepy) Oh, it is. Wonderful, though."]]] }],
+      done:["(happy) You noticed. That's rarer than you'd think.", "(proud) You'd have made a fine midwife, you know."], pay:14 },
+    { t:'Resting Her Eyes', ev:'bowl', n:1, self:true, dish:'soup', goal:'Serve Nell a bowl of soup and let her sleep by the fire.',
+      intro:["(sleepy) I haven't slept in a bed in four nights. I'm not even sure I remember how.", "(shy) A bowl of soup, and then I'd like to rest my eyes. Properly this time.",
+        { ask:[["Soup, then sleep. I'll keep the fire up.", ["(content) Bless you."]], ["Your eyes are already closed.", ["(sleepy) Resting. They're resting."]]] }],
+      done:["(content) ...", "(sleepy) Oh. I nodded off. That was the best sleep I've had all winter.", "(happy) I'm telling every new mother on the mountain: the cabin, for when you're at the end of your rope."], pay:25 } ] },
+  grigor:{ name:'The Plow Man', steps:[
+    { t:'Big Mug', ev:'cocoa', n:1, self:true, goal:'Bring Grigor a big mug of cocoa.',
+      intro:["(grumpy) Plow is stuck. Grigor is cold. Grigor is a simple man.", "(curious) Big mug. Cocoa. Then Grigor is a happy simple man.",
+        { ask:[["One big mug.", ["(happy) Good. Big."]], ["Medium mug?", ["(angry) BIG."]]] }],
+      done:["(happy) Ahh. Now plow can stay stuck. Grigor does not mind.", "(content) Here. Plow money. Plow does not need it tonight."], pay:10 },
+    { t:'A Proper Path', ev:'clear', n:1, goal:'Shovel the porch and path all clear, like a real plow man.',
+      intro:["(curious) You shovel? Show Grigor. Forty winters, Grigor knows a good path.", "(grumpy) Porch and path. All of it. Clean to the gravel.",
+        { ask:[["Watch and learn.", ["(happy) Ha! Cheeky. Good."]], ["Will you help?", ["(sleepy) Grigor will supervise. From the chair."]]] }],
+      done:["(surprised) Clean to the gravel. Hm.", "(proud) You would make a fine plow driver. Grigor does not say this to anyone."], pay:14 },
+    { t:'Forty-One Winters', ev:'bowl', n:1, self:true, dish:'stew', goal:'Serve Grigor a bowl of stew for his last winter on the plow.',
+      intro:["(sad) This is Grigor's last winter on the plow. Forty-one. My knees say enough.", "(shy) Every winter I think: one day, I will stop at that cabin and eat stew properly. Not standing.",
+        { ask:[["Then sit. Stew's on me.", ["(happy) Sitting. Grigor will remember this."]], ["What will you do next?", ["(content) Sit. Eat stew. Exactly this."]]] }],
+      done:["(content) Good stew. Good chair. Good winter.", "(proud) When the new plow man comes, I tell him: stop at the cabin. Clear their road first."], pay:28 } ] },
+  elspeth:{ name:'Field Notes', steps:[
+    { t:'Pond Samples', ev:'fish', n:2, goal:'Catch 2 fish in the pond. Elspeth is curious what lives in the ice.',
+      intro:["(curious) Your pond froze in a very peculiar pattern. Something is moving the water under the ice.", "(excited) Fish, I suspect. Catch me two and I'll know whether I'm right.",
+        { ask:[["Two fish, for science.", ["(happy) For science! Splendid."]], ["You're a geologist, not a fish person.", ["(proud) A geologist is interested in everything that sits on rock. Fish sit on rock. Eventually."]]] }],
+      done:["(excited) Trout! In ice that old! I was right.", "(proud) This goes in the journal. Here, the department pays for samples."], pay:12 },
+    { t:'Reading the Ridge', ev:'wipe', n:2, goal:'Wipe 2 frosted windows clear so Elspeth can sketch the ridge.',
+      intro:["(curious) The ridge from your window shows three distinct strata. Or it would, if I could see through the frost.", "(grumpy) Two clear windows, please. Geology waits for no one. Except snow.",
+        { ask:[["Clear glass, coming up.", ["(happy) Good. I'll fetch my pencils."]], ["Can't you just go outside?", ["(cold) I am seventy-one. I can go outside in summer."]]] }],
+      done:["(excited) There! Granite, schist, and a band of something I can't name yet.", "(happy) I may have to name it after your cabin."], pay:14 },
+    { t:'Supper at Dusk', ev:'bowl', n:1, self:true, dish:'chowder', goal:'Serve Professor Elspeth a bowl of chowder.',
+      intro:["(content) I have finished the survey of the pass. Forty years of work.", "(shy) I always meant to celebrate. I'm not good at celebrating. Chowder, perhaps?",
+        { ask:[["Chowder, and a toast.", ["(happy) A toast! To rocks."]], ["Forty years is worth more than chowder.", ["(content) Is anything worth more than chowder? I've never found it."]]] }],
+      done:["(happy) To rocks, and to the people who build on them.", "(proud) I've named the stratum: 'Keeper's Band.' It's in the paper. Peer reviewed and everything."], pay:25 } ] },
+  quill:{ name:'The Peddler\'s Bargain', steps:[
+    { t:'Stock Check', ev:'crate', n:1, goal:'Unpack a supply crate. Quill wants to see what you sell.',
+      intro:["(curious) Professional curiosity. What does an inn keep in its pantry? Open a crate for me.", "(excited) I may have a buyer for your extra turnips. Don't ask who.",
+        { ask:[["One crate, opened.", ["(happy) Wonderful. Smell that cardboard."]], ["Who buys turnips?", ["(shy) A goat. A very rich goat."]]] }],
+      done:["(happy) Good stock. Fresh. I'd buy from you.", "(proud) Finder's fee. Standard rates."], pay:10 },
+    { t:'A Fair Trade', ev:'fish', n:3, goal:'Catch 3 fish. Quill has a buyer in the valley.',
+      intro:["(excited) Mountain trout fetch a pretty price in the valley. Three of them, and I'll split the profit.", "(curious) You catch, I sell. Classic partnership.",
+        { ask:[["Deal.", ["(happy) Shake on it! Mittens on is fine."]], ["What's your cut?", ["(shy) Small. Medium. Fair. Ish."]]] }],
+      done:["(excited) Three beauties! I'll have them sold by noon.", "(content) Your half, as promised. I rounded up. Don't tell anyone, it's bad for my reputation."], pay:16 },
+    { t:'Off the Books', ev:'bowl', n:1, self:true, dish:'soup', goal:'Serve Quill a bowl of soup. On the house.',
+      intro:["(shy) I've been selling things since I was nine. I don't think anybody's ever given me anything.", "(sad) Silly to say. Forget I said it.",
+        { ask:[["Soup's on the house tonight.", ["(surprised) On the... no charge? None?"]], ["What would you buy, if you could?", ["(content) Honestly? A bowl of soup somebody made for me."]]] }],
+      done:["(content) This is the best thing I've never paid for.", "(proud) From now on you get the friend's price. That's a very rare list. You're the only one on it."], pay:22 } ] },
+  sven:{ name:'The Twins\' Rematch', steps:[
+    { t:'Racing Fuel', ev:'bowl', n:2, goal:'Serve 2 bowls. The twins are carbo-loading before the rematch.',
+      intro:["(excited) Rematch tomorrow. Saga cheated. Saga says I cheated. We both need fuel.", "(curious) Two bowls, to anyone. We'll be watching to see who gets theirs first.",
+        { ask:[["I'll serve fairly.", ["(happy) Fair is boring. But fine."]], ["Do you two ever stop?", ["(proud) Never. It's why we're fast."]]] }],
+      done:["(happy) Fuelled. Saga's fuelled. Everyone's fuelled.", "(excited) Here, from the race fund. Saga put in half. I put in more."], pay:12 },
+    { t:'Warm Hands', ev:'cocoa', n:2, goal:'Bring 2 mugs of cocoa. Cold hands lose races.',
+      intro:["(cold) Cold hands lose races. Saga's hands are like ice.", "(curious) Two cocoas, and our hands will be ready.",
+        { ask:[["Two cocoas, both the same size.", ["(happy) Same size! Or she'll complain."]], ["Is that a real racing rule?", ["(proud) It is now."]]] }],
+      done:["(happy) Warm hands. We're ready.", "(content) If we tie, it's your fault. A good fault."], pay:12 },
+    { t:'The Tie-Breaker', ev:'bowl', n:1, self:true, dish:'chowder', goal:'Serve Sven a bowl of chowder after the rematch.',
+      intro:["(shy) We raced. We tied. Down to the hundredth.", "(content) We've decided whoever gets the better bowl tonight wins. I'd like chowder.",
+        { ask:[["Chowder for the winner.", ["(excited) WINNER! Did you hear, Saga?"]], ["Saga said the same thing.", ["(surprised) She what?!"]]] }],
+      done:["(happy) Best chowder. I win.", "(content) ...She'll say she won. She didn't. But it's alright. It was the best race we ever had."], pay:24 } ] },
+  marit:{ name:'Ada\'s Friend', steps:[
+    { t:'Burnt Porridge', ev:'bowl', n:1, self:true, dish:'porridge', goal:'Serve Marit a bowl of porridge, the way Ada made it.',
+      intro:["(content) Ada made porridge every morning for sixty years. She burnt it every single time.", "(shy) Would you make me a bowl? You needn't burn it. Though I wouldn't mind.",
+        { ask:[["Slightly burnt, for Ada.", ["(happy) Oh, she'd laugh at that."]], ["What was she like?", ["(content) Stubborn. Warm. Always singing off-key."]]] }],
+      done:["(happy) Not burnt. She'd be cross. I'm delighted.", "(content) Here. She left a little money with me, for whoever kept her fire. That's you."], pay:15 },
+    { t:'Emil\'s Woodpile', ev:'chop', n:3, goal:'Split 3 logs at Emil\'s old chopping block.',
+      intro:["(sad) Emil built that chopping block. Ada's husband. He's been gone thirty years.", "(curious) He'd split three logs every evening, no more, no less. Would you, while I'm here?",
+        { ask:[["Three, like Emil.", ["(content) Thank you, dear."]], ["Tell me about him.", ["(happy) He carved that mantel crooked on purpose. Said straight was boring."]]] }],
+      done:["(sad) I could close my eyes and it was him at the block.", "(content) Thank you. I'm glad the block's still being used."], pay:15 },
+    { t:'The Cabin Chooses', ev:'pet', n:3, goal:'Pet the cat 3 times while Marit tells you about Ada.',
+      intro:["(curious) Ada always said this cabin chooses its keepers. And its cats.", "(content) Sit with the cat a moment. Let her tell you if Ada was right.",
+        { ask:[["Here, puss.", ["(happy) There, see? She knows you."]], ["Do you believe that? The cabin choosing?", ["(content) I believe it more every time I visit."]]] }],
+      done:["(happy) She chose you. Ada was right, as usual.", "(content) I'll stop worrying about the cabin now. It's in good hands. Paws. Both."], pay:30 } ] },
+  oren:{ name:'Lamps on the Pass', steps:[
+    { t:'A Clear Light', ev:'clear', n:1, goal:'Shovel the porch and path all clear, so the porch light reaches the road.',
+      intro:["(shy) Your porch lamp reaches the road. Unless there's snow on the path. Then it just lights snow.", "(curious) Clear it, and travellers will see your door from the switchback.",
+        { ask:[["I'll clear it.", ["(content) Thank you."]], ["Is that why you're here?", ["(shy) Partly. Mostly the stew."]]] }],
+      done:["(happy) I saw your door from the switchback. A straight line of light.", "(content) Here. Lamp oil money. You've saved me a lamp."], pay:14 },
+    { t:'Lamp Oil', ev:'crate', n:1, goal:'Unpack a supply crate. There\'s oil for Oren\'s lamps in it.',
+      intro:["(cold) My oil cart is stuck at the bottom. I asked the mail fellow to bring a tin up with your supplies.", "(shy) If you open the next crate, it should be in there.",
+        { ask:[["I'll look for it.", ["(happy) Thank you. Forty-one lamps can't go out."]], ["What if it's not?", ["(sad) Then the pass is dark tonight."]]] }],
+      done:["(happy) There it is. All forty-one lamps will burn tonight.", "(content) I'll light yours last. It's the best part of the walk."], pay:14 },
+    { t:'The Last Lamp', ev:'bowl', n:1, self:true, dish:'stew', goal:'Serve Oren a bowl of stew after the last lamp.',
+      intro:["(sleepy) Thirty years I've lit the pass. Tonight they're putting electric ones in.", "(sad) I don't know what I'll do now. Eat, I suppose. Stew?",
+        { ask:[["Stew, and a seat by the fire.", ["(content) That sounds right."]], ["Light my lamp, at least.", ["(happy) Every night. Electric or not."]]] }],
+      done:["(content) I'll keep lighting your lamp. They can't electrify that one.", "(happy) You'll always see me coming. Look for the little light on the road."], pay:26 } ] },
+};
+// small talk for a resident with no step to give or hand in: a little conversation, a different one each visit
+const SMALL_TALK = {
+  bram:[["(happy) Ah, my favourite audience. You clap at the right parts.", { ask:[["What are you playing tonight?", ["(excited) A polka. Ruins everyone's digestion. Worth it."]], ["Just the quiet ones, please.", ["(content) Quiet ones are the hardest. I'll try."]]] }],
+        ["(curious) Do you hum? Everyone hums. I can tell from the walk.", { ask:[["Only when no one's listening.", ["(happy) Then I'll stop listening. Hum away."]], ["Never.", ["(surprised) Never? We'll fix that."]]] }]],
+  ilse:[["(shy) I won't diagnose anyone tonight. I promise. Mostly.", { ask:[["How are your patients?", ["(content) All well. One sheep. Long story."]], ["Diagnose me.", ["(curious) Overworked. Underslept. Excellent soup. Prognosis: good."]]] }],
+        ["(curious) Your cheeks are pink. Good circulation. That's the fire.", { ask:[["Or the shovelling.", ["(happy) Exercise and fire. The two best medicines."]], ["Or I'm embarrassed.", ["(shy) Oh. Well. Also good for circulation."]]] }]],
+  auguste:[["(grumpy) I smell the pot from the door. Too much salt yesterday. Better today.", { ask:[["You can smell yesterday?", ["(proud) I can smell last Tuesday."]], ["Thank you, chef.", ["(content) Do not thank me. Stir."]]] }],
+           ["(curious) What is your secret ingredient?", { ask:[["Butter.", ["(happy) Correct answer."]], ["Patience.", ["(proud) Also correct. And butter."]]] }]],
+  cass:[["(grumpy) I'm not reviewing tonight. I'm just eating. Pretend you didn't see the notebook.", { ask:[["What notebook?", ["(happy) Good answer."]], ["You're writing right now.", ["(shy) ...Shopping list."]]] }],
+        ["(curious) The fire's excellent. I don't say that.", { ask:[["Can I quote you?", ["(grumpy) Absolutely not."]], ["You just did say it.", ["(shy) Hm. So I did."]]] }]],
+  ike:[["(happy) Juniper sends her regards. She's eating snow on the porch.", { ask:[["Bring her in!", ["(content) She'd only want to go back out. She's a snow dog."]], ["Tell her hello.", ["(happy) She'll wag. That's hello."]]] }],
+       ["(curious) Pass was quiet tonight. Saw an owl.", { ask:[["What kind?", ["(excited) Snowy! Big as a cat."]], ["Lucky.", ["(content) Lucky every night up here."]]] }]],
+  tilly:[["(excited) Guess what I can do now. Go on, guess.", { ask:[["Whistle?", ["(proud) YES. Well. Nearly."]], ["Fly?", ["(happy) Only off the big jump."]]] }],
+         ["(curious) Does the cat have a middle name?", { ask:[["She does, but it's a secret.", ["(surprised) Whoa. I'll find out."]], ["What would you call her?", ["(excited) Princess Sledface the Third."]]] }]],
+  nell:[["(sleepy) Another baby. Girl. She yawned at me. Rude.", { ask:[["Congratulations!", ["(happy) I'll pass it on. Very tired congratulations."]], ["Sit, I'll bring something.", ["(content) You're a treasure."]]] }],
+        ["(content) Your fire's the right warm. Babies sleep at this warm.", { ask:[["Will you sleep here?", ["(sleepy) Already am. Inside."]], ["How do you know?", ["(proud) Thirty years of very sleepy babies."]]] }]],
+  grigor:[["(grumpy) Plow stuck. Again. Different drift.", { ask:[["Cocoa?", ["(happy) Cocoa."]], ["Maybe it's the plow.", ["(angry) It is NEVER the plow."]]] }],
+          ["(sleepy) Grigor is tired. Good tired.", { ask:[["Rest, then.", ["(content) Yes."]], ["How many winters now?", ["(proud) Forty-one. Or forty. Grigor stopped counting."]]] }]],
+  elspeth:[["(curious) Did you know this hearth is local schist? Lovely foliation.", { ask:[["What's foliation?", ["(excited) Oh, I'm so glad you asked. Sit down."]], ["I did not.", ["(happy) Now you do. Education."]]] }],
+           ["(grumpy) The snow is very poorly sorted tonight. Clumps everywhere.", { ask:[["I'll talk to it.", ["(happy) Do. Firmly."]], ["How should snow be?", ["(proud) Even. Like good sediment."]]] }]],
+  quill:[["(excited) I have a special offer! For you only! It's... a button.", { ask:[["What's special about it?", ["(proud) It's the last one. Probably."]], ["No thank you.", ["(sad) Nobody wants buttons. Their loss."]]] }],
+         ["(curious) That kettle. Is it copper? No? Pity.", { ask:[["It's tin.", ["(sad) Tin. Oh well."]], ["Want to buy it?", ["(happy) Never. Too sentimental. For you."]]] }]],
+  sven:[["(excited) Saga's pretending she's not cold. She's freezing.", { ask:[["And you?", ["(proud) Warm as toast. Lying, also."]], ["I'll put another log on.", ["(happy) For her. Not for me."]]] }],
+        ["(curious) Who's faster, me or Saga? Honestly.", { ask:[["You, obviously.", ["(excited) HA. I'm telling her."]], ["Saga.", ["(sad) You've been talking to her."]]] }]],
+  marit:[["(content) I like your chairs better than mine. Don't tell my chairs.", { ask:[["They were Ada's.", ["(happy) Then I like them even more."]], ["Stay as long as you like.", ["(content) I might, dear. I might."]]] }],
+         ["(curious) Does the porridge still stick to the pot?", { ask:[["Every time.", ["(happy) Then it's still her pot."]], ["Not any more.", ["(surprised) You'll have to show me how."]]] }]],
+  oren:[["(shy) Yours was lit again. That never happens.", { ask:[["It'll always be lit.", ["(content) Then I'll always stop."]], ["How many lamps tonight?", ["(proud) Forty-one. Yours makes forty-two."]]] }],
+        ["(cold) My hands. Lamplighters have the coldest hands in the world.", { ask:[["By the fire, then.", ["(happy) Thank you."]], ["Cocoa?", ["(content) Something warm, please."]]] }]],
+};
+const questKey = d => d && (d.key === 'saga' ? 'sven' : d.key);
+function questOf(key){ G.quests = G.quests || {}; return QUESTS[key] ? (G.quests[key] = G.quests[key] || { s:0, st:'new', prog:0, night:0 }) : null; }
+// a step waiting for them to hand it out, or to be handed back: they come round a bit more often
+function questPull(key){ const Q = QUESTS[key] && G.quests && G.quests[key]; return !Q ? false : Q.st === 'ready' || (Q.st === 'new' && Q.s > 0) || (Q.st === 'wait' && G.night > Q.night); }
+function questStep(key){ const Q = questOf(key); return Q && QUESTS[key].steps[Q.s]; }
+function questStatus(key){ const Q = questOf(key); if (!Q) return null; if (Q.st === 'wait' && G.night > Q.night) Q.st = 'new'; return Q; }
+const dishOpen = k => !k || unlockedRecipes().includes(k);
+// something happened in the game: count it toward any step that's open
+function questEvent(type, info = {}){
+  if (!G || !G.quests) return;
+  for (const key in G.quests){
+    const Q = G.quests[key], S = QUESTS[key] && QUESTS[key].steps[Q.s]; if (!S || Q.st !== 'active' || S.ev !== type) continue;
+    if (S.self && !(info.g && questKey(info.g.data) === key)) continue;
+    if (type === 'bowl'){
+      if (S.dish && dishOpen(S.dish) && info.dish !== S.dish) continue;
+      if (S.tier === 'perfect' && info.tier !== 'perfect') continue;
+      if (S.tier === 'good' && info.tier === 'plain') continue;
+      if (info.g && info.g.allergic) continue;
+    }
+    Q.prog = Math.min(S.n, (Q.prog || 0) + 1);
+    if (Q.prog >= S.n){ Q.st = 'ready'; const who = logRoster().find(r => r.key === key);
+      const g = guests.find(x => questKey(x.data) === key && x.p && x.state !== 'none');
+      popStyled('QUEST STEP DONE', S.t + (g ? ' · talk to ' + g.data.name : ''), 'gold'); jackpotSound();
+      nbNote(S.t + ': done. ' + (g ? 'Tell ' + g.data.name + '.' : 'Tell ' + (who ? who.name : key) + ' next time they visit.')); }
+    else nbNote(S.t + ': ' + Q.prog + ' of ' + S.n + '.');
+    saveGame();
+  }
+}
+// the greeting conversation for a unique resident: a new step, a step handed back, a reminder, or a little small talk
+function questTalk(g){
+  const d = g.data, key = questKey(d); if (!d.unique || !QUESTS[key] || d.odd || d.special) return false;
+  const Q = questStatus(key), S = QUESTS[key].steps[Q.s], first = !g.talked;
+  if (!first && !(Q.st === 'ready' || (Q.st === 'new' && S))) return false;
+  g.talked = true;
+  const tail = [], wish = needLines(g).slice(0, 1); if (first && wish.length) tail.push(...wish);
+  if (first && d.hello && d.hello.length) tail.unshift(d.hello[d.hello.length - 1]);   // what they'd like to eat
+  let script, done;
+  if (S && Q.st === 'ready'){
+    script = [...S.done]; done = () => { coinFly(S.pay); SFX.gift(); emote(g, 'happy', 4);
+      Q.s++; Q.prog = 0; Q.night = G.night;
+      if (Q.s >= QUESTS[key].steps.length){ Q.st = 'done'; G.friends = G.friends || {}; G.friends[key] = G.night;
+        popStyled('QUESTLINE COMPLETE', QUESTS[key].name, 'gold'); nbNote(d.name + ' counts you as a friend now. They will rate their stays a little higher.'); }
+      else { Q.st = 'wait'; nbNote(S.t + ' handed in. ' + d.name + ' will have more to ask next visit.'); }
+      saveGame(); };
+  } else if (S && Q.st === 'new'){
+    script = [...S.intro]; done = () => { Q.st = 'active'; Q.prog = 0; popStyled('NEW QUEST', QUESTS[key].name + ': ' + S.t, 'gold'); nbNote('New quest from ' + d.name + ': ' + S.goal); saveGame(); };
+  } else if (S && Q.st === 'active'){
+    script = ['(curious) ' + pickLine(['How is it going?', 'Any luck with what I asked?', 'No rush. Well. Some rush.']), { you:S.goal + (S.n > 1 ? ' (' + (Q.prog || 0) + ' of ' + S.n + ')' : '') }, '(happy) ' + pickLine(['Good. I knew I could count on you.', "I'll be right here.", 'Wonderful.'])];
+  } else {
+    const pool = SMALL_TALK[key] || [[pickLine(d.idle || ['Good evening.'])]], i = ((G.met && G.met[d.key]) || 0) % pool.length; script = [...pool[i]];
+  }
+  convoStart(g, script.concat(tail), done);
+  return true;
+}
+// a little "!" (a step to hand out) or "?" (a step to hand back) over their head
+function questMark(g){
+  const key = questKey(g.data); if (!g.data.unique || !QUESTS[key] || g.data.odd || g.data.special || !g.p) return '';
+  if (!(g.state === 'sitting' || g.state === 'fed')) return '';
+  const Q = G.quests && G.quests[key], st = Q ? (Q.st === 'wait' && G.night > Q.night ? 'new' : Q.st) : 'new';
+  return st === 'ready' ? '?' : st === 'new' && QUESTS[key].steps[Q ? Q.s : 0] ? '!' : '';
+}
+function updateQuestMarks(t){
+  guests.forEach(g => {
+    const m = (CONVO.on && CONVO.g === g) ? '' : questMark(g);
+    if (!m){ if (g.qSprite) g.qSprite.visible = false; return; }
+    if (!g.qSprite){ const cv = document.createElement('canvas'); cv.width = cv.height = 64; const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      g.qSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map:tx, transparent:true, depthWrite:false })); g.qSprite.scale.setScalar(.2); g.qSprite.renderOrder = 5; scene.add(g.qSprite); g.qCv = cv; g.qTex = tx; }
+    if (g.qChar !== m){ g.qChar = m; const x = g.qCv.getContext('2d'); x.clearRect(0, 0, 64, 64); x.font = '400 50px Silkscreen, monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.lineWidth = 8; x.strokeStyle = 'rgba(46,30,26,.95)'; x.lineJoin = 'round'; x.strokeText(m, 32, 35); x.fillStyle = m === '?' ? '#FFE3A0' : '#FFD27A'; x.fillText(m, 32, 35); g.qTex.needsUpdate = true; }
+    const h = g.p.userData.head; if (!h) return; h.getWorldPosition(g.qSprite.position);
+    const c = g.chat, up = c && c.sp && c.sp.visible ? .98 : .62;
+    g.qSprite.position.y += up * g.p.scale.y + Math.sin(t * 3 + g.seat) * .03; g.qSprite.visible = mode === 'play' || mode === 'dialog';
+  });
+}
+function clearQuestMarks(){ guests.forEach(g => { if (g.qSprite){ scene.remove(g.qSprite); g.qSprite = null; g.qChar = null; } }); }
+// the notebook's Quests pages: every questline you've been given, the step you're on, and what's left
+function questList(){
+  const out = []; G.quests = G.quests || {};
+  for (const key in QUESTS){ const Q = G.quests[key]; if (!Q || (Q.s === 0 && Q.st === 'new')) continue;
+    const r = logRoster().find(x => x.key === key); out.push({ key, Q, L:QUESTS[key], who:r ? r.name : key }); }
+  const rank = e => e.Q.st === 'ready' ? 0 : e.Q.st === 'active' ? 1 : e.Q.st === 'done' ? 3 : 2;
+  return out.sort((a, b) => rank(a) - rank(b));
+}
+const QUEST_PER_PAGE = 2;
+function questPages(){
+  const L = questList(), P = [];
+  for (let i = 0; i < Math.max(1, L.length); i += QUEST_PER_PAGE) P.push({ tab:4, kind:'quests', from:i });
+  if (P.length % 2) P.push({ tab:4, kind:'quests', from:L.length + 99 });
+  return P;
+}
+function nbDrawQuests(x, page, side){
+  const [left, right] = nbMargins(side), L = questList(), done = L.filter(e => e.Q.st === 'done').length;
+  nbTitle(x, 'Quests', side, done + ' of ' + Object.keys(QUESTS).length + ' friends');
+  const list = L.slice(page.from, page.from + QUEST_PER_PAGE);
+  if (!list.length){ nbPencil(x, page.from ? 'Room for more favours.' : 'Nobody has asked you for anything yet. The regulars will, once they know you.', left, right, 1); nbSnowflake(x, NB_W / 2, NB_H / 2 + 80, 60); return; }
+  list.forEach((e, i) => {
+    const row = i * 5, S = e.L.steps[Math.min(e.Q.s, e.L.steps.length - 1)], fin = e.Q.st === 'done';
+    x.font = NB_B + NB_FS.head + 'px ' + NB_FONT; x.fillStyle = NB_BROWN; let head = e.L.name; while (x.measureText(head).width > right - left - 70 && head.length > 6) head = head.slice(0, -2) + '.';
+    x.fillText(head, left, nbRule(row));
+    // three little boxes: one per step, ticked when handed in
+    for (let k = 0; k < 3; k++){ const cx = right - 22 - (2 - k) * 26, cy = nbRule(row) - 12, ticked = k < e.Q.s; x.strokeStyle = NB_INK; x.lineWidth = 2; x.strokeRect(cx - 9, cy - 9, 18, 18);
+      if (ticked){ x.save(); x.translate(cx, cy); x.scale(.45, .45); nbTick(x, 0, 0, 1); x.restore(); } }
+    x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL;
+    x.fillText(e.who + (fin ? ', a friend now' : ' · step ' + (e.Q.s + 1) + ' of 3'), left, nbRule(row + 1));
+    if (fin){ x.fillStyle = NB_INK; x.font = NB_B + NB_FS.body + 'px ' + NB_FONT; x.fillText('Every favour done.', left, nbRule(row + 2)); return; }
+    x.font = NB_B + NB_FS.body * .82 + 'px ' + NB_FONT; x.fillStyle = e.Q.st === 'ready' ? NB_RED : NB_INK;
+    const what = e.Q.st === 'ready' ? S.t + ': done! Tell them.' : e.Q.st === 'active' ? S.goal + (S.n > 1 ? ' (' + (e.Q.prog || 0) + '/' + S.n + ')' : '') : 'Waiting for their next visit.';
+    nbWrap(x, what, right - left).slice(0, 2).forEach((ln, k) => x.fillText(ln, left, nbRule(row + 2 + k)));
+  });
+  list.slice(1).forEach((e, i) => { const y = nbRule((i + 1) * 5 - 1) - 20, w = nbWob(e.key); x.strokeStyle = 'rgba(74,44,28,.22)'; x.lineWidth = 2; x.beginPath(); x.moveTo(left + 40, y); x.lineTo(right - 40, y + (w - .5) * 4); x.stroke(); });
+}
+
+/* =========================================================
    Night flow
    ========================================================= */
 function startNight(){
@@ -10085,7 +10811,7 @@ function startNight(){
   G.morningPick = null;   // (the old morning picks are gone; clears it from older saves)
   updateMailbox();
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
-  resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); hangOpenSign();
+  clearQuestMarks(); resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); hangOpenSign();
   placeParcel(); hangPainting(); hangSword(); placeSillCloth(); buildVisitorShelf();
   N.open = tutActive();   // the first night's lesson opens up for you; every other night starts closed
   if (!N.open) setTimeout(() => mode === 'play' && N && !N.open && toast('The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.'), 2600);
@@ -10350,11 +11076,11 @@ function finishWishTut(ok){
 }
 /* Later lessons: each one waits until it matters, shows once, and is ticked off by doing it (or quietly after a while). */
 const LESSONS = [
-  { key:'frost', when:() => frontFrosted() && N.time > 20, goal:'Clean the frosted window', hint:() => !G.hasCloth ? 'Take the wool cloth from the front window sill · ' + USE : 'Look at the front window, hold the left mouse button and drag the cloth over the glass', at:() => { const p = (!G.hasCloth && sillCloth ? sillCloth : FROST[0].m).getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }, glow:() => !G.hasCloth ? 'cloth' : 'win0', done:() => G.learned.frost, max:60 },
+  { key:'frost', when:() => frontFrosted() && N.time > 20, goal:'Clean the frosted window', hint:() => 'Look at the front window, hold the left mouse button and drag the cloth over the glass', at:() => { const p = FROST[0].m.getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }, glow:() => 'win0', done:() => G.learned.frost, max:60 },
   { key:'notebook', when:() => N.time > 25, goal:'Check your notebook', hint:() => KEY('J') + ' pulls it out · tonight\'s jobs and what your guests are hoping for', done:() => G.learned.notebook, max:40 },
   { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
-  { key:'mail', when:() => MAIL.ph === 'wait' && MAIL.wait > 3, goal:'Meet the mail carrier', hint:() => 'He is waiting at the foot of the porch steps · look at him and ' + USE,
-    at:() => MAIL.p ? [MAIL.p.position.x, 1.5, MAIL.p.position.z] : null, done:() => MAIL.ph !== 'wait', max:90 },
+  { key:'mail', when:() => MAIL.ph === 'linger' && G.crates > 0, goal:'Carry in your supplies', hint:() => 'Hob left your order by the porch steps · pick up a crate and take it to the pantry',
+    at:() => crates[0] ? [crates[0].position.x, .6, crates[0].position.z] : null, done:() => !!N.crate || MAIL.ph !== 'linger', max:60 },
   { key:'porch', when:() => PORCH.v && PORCH.v.ph === 'wait' && PORCH.v.wait > 3, goal:'Feed the visitor at the porch steps', hint:() => { const V = PORCH.v; return V ? porchWhere(V.K.wants) + ', then look at them and ' + USE : ''; },
     at:() => PORCH.v ? [PORCH.v.p.position.x, PORCH.v.K.head - .4, PORCH.v.p.position.z] : null, done:() => !PORCH.v || PORCH.v.ph !== 'wait', max:120 },
   { key:'potty', when:() => POTTIES.some(P => pottyOn(P) && pottyDirty(P) && !P.who), goal:'Scrub the porta-potty', hint:() => 'Flies mean it needs a clean · look at it and ' + USE,
@@ -10515,7 +11241,7 @@ const NB_FONT = "'Segoe Print', 'Ink Free', 'Bradley Hand', 'Comic Sans MS', cur
 const NB_INK = '#1F2642', NB_BROWN = '#4A2C1C', NB_PENCIL = 'rgba(56,50,46,.95)', NB_RED = '#A23A30';   // ink, brown ink, pencil, red pencil
 const NB_RES = 2;        // the page canvases are drawn at twice their layout size, so the writing stays sharp up close
 const NB_TAB_FS = 28;    // one size of writing on every tab
-const NB_TABS = ['Jobs', 'Recipes', 'Notes', 'Logbook'];
+const NB_TABS = ['Jobs', 'Recipes', 'Notes', 'Logbook', 'Quests', 'Fish'];
 const NB_SHEET = 1;   // how far across the page the turning sheet reaches (as a share of its width): the whole page; the hands stay still and the page may brush the thumbs
 const NB_GRIP_IN = .0245;   // how far the mittens slide in toward the spine from where the old fist grip sat
 const NB_PG = { G0:.003, PW:.150, PH:.210, T:.0075, V:5 * Math.PI / 180 };   // the model's page, in its own metres (see build_notebook.py)
@@ -10556,9 +11282,9 @@ function nbBuild(){
     if (/^NbPage[LR]$/.test(o.name)){ const p = nbTex(NB_W * NB_RES, NB_H * NB_RES); NB.pages[o.name.endsWith('L') ? 0 : 1] = p; o.material = nbPaperMat(p); }
     if (o.name === 'NbLabel'){ const p = nbTex(256, 128); NB.label = p; nbDrawLabel(p); o.material = new THREE.MeshStandardMaterial({ map:p.t, roughness:.95, side:THREE.DoubleSide }); }
     const tm = /^NbTab(\d)$/.exec(o.name);
-    if (tm){ const i = +tm[1], p = nbTex(148, 100), col = '#' + o.material.color.getHexString(THREE.SRGBColorSpace);
+    if (tm){ const i = +tm[1], p = nbTex(112, 100), col = '#' + o.material.color.getHexString(THREE.SRGBColorSpace);
       nbDrawTab(p, NB_TABS[i], col); o.material = new THREE.MeshStandardMaterial({ map:p.t, roughness:.9, emissive:0xffffff, emissiveMap:p.t, emissiveIntensity:.1, side:THREE.DoubleSide });
-      NB.tabs[i] = { mesh:o, y:o.position.y, lit:i === 0 ? 1 : 0 }; } });
+      NB.tabs[i] = { mesh:o, y:o.position.y, lit:i === 0 ? 1 : 0 }; o.visible = nbBookPages().some(pg => pg.tab === i); } });   // a section with nothing in it yet keeps its tab tucked away
   // the sheet that turns: a page-sized strip, bent every frame as it goes over; one face for each side of the paper
   const n = 24, pos = new Float32Array((n + 1) * 2 * 3), uvF = [], uvB = [], idx = [];
   for (let i = 0; i <= n; i++) for (let j = 0; j < 2; j++){ uvF.push(i / n * NB_SHEET, j); uvB.push(1 - i / n * NB_SHEET, j); }
@@ -10600,7 +11326,8 @@ function nbDrawTab(p, text, col){   // a card divider: its paper colour, a littl
   x.fillStyle = g; x.fillRect(0, 0, w, h);
   x.strokeStyle = 'rgba(70,40,20,.28)'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, h * .8); x.lineTo(w, h * .8); x.stroke();   // the crease
   x.fillStyle = 'rgba(40,26,18,.92)'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = '600 ' + NB_TAB_FS + 'px ' + NB_FONT; x.fillText(text, w / 2, h * .42);
+  let fs = NB_TAB_FS; x.font = '600 ' + fs + 'px ' + NB_FONT; while (x.measureText(text).width > w - 10 && fs > 14){ fs--; x.font = '600 ' + fs + 'px ' + NB_FONT; }
+  x.fillText(text, w / 2, h * .42);
   p.t.needsUpdate = true;
 }
 // the paper itself, made once per side: warm cream, a little fibre and speckle, yellowed toward the edges, ruled lines
@@ -10641,7 +11368,7 @@ function nbBookPages(){
   const P = [{ tab:0, kind:'jobs' }, { tab:0, kind:'guests' }];
   const R = [...nbRecipeKeys().map(k => ({ tab:1, kind:'recipe', k })), { tab:1, kind:'cookies' }, { tab:1, kind:'cocoa' }];
   if (R.length % 2) R.push({ tab:1, kind:'pantry' });
-  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'reminders' }, ...logPages());
+  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'reminders' }, ...logPages(), ...questPages());
   return P;
 }
 const nbSpreads = () => nbBookPages().length / 2;
@@ -10905,6 +11632,7 @@ function nbPaint(p, page, side, now){
   else if (page.kind === 'notes') nbDrawNotes(x, side);
   else if (page.kind === 'reminders') nbDrawReminders(x, side);
   else if (page.kind === 'log') nbDrawLog(x, page, side);
+  else if (page.kind === 'quests') nbDrawQuests(x, page, side);
   // the page number, at the outer bottom corner
   x.font = '24px ' + NB_FONT; x.fillStyle = 'rgba(74,66,60,.75)'; x.textAlign = side ? 'right' : 'left';
   x.fillText(String(page.n || ''), side ? nbMargins(1)[1] : nbMargins(0)[0], NB_H - 36); x.textAlign = 'left';
@@ -10943,7 +11671,7 @@ function nbTabAt(cx, cy){
   if (!NB.rig || NB.k < .85 || !NB.tabs.length) return -1;
   const r = canvas.getBoundingClientRect(); _nbNdc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
   vmRoot.updateMatrixWorld(true); _nbRay.setFromCamera(_nbNdc, camera);
-  const hit = _nbRay.intersectObjects(NB.tabs.filter(Boolean).map(t => t.mesh), false)[0];
+  const hit = _nbRay.intersectObjects(NB.tabs.filter(t => t && t.mesh.visible).map(t => t.mesh), false)[0];
   return hit ? NB.tabs.findIndex(t => t && t.mesh === hit.object) : -1;
 }
 function nbHover(cx, cy){ const i = nbTabAt(cx, cy); if (i !== NB.hoverTab){ NB.hoverTab = i; canvas.style.cursor = i >= 0 ? 'pointer' : ''; } }
@@ -11019,7 +11747,7 @@ function nbUpdate(dt, t){
     if (NB.open) [...lists[0], ...lists[1]].forEach(e => { if (!(e.key in NB.born)) NB.born[e.key] = NB.sig ? now : 0; });   // lines that appear while you read get written in
   }
   const animating = Object.values(NB.anim).some(a => now - a < 800) || Object.values(NB.born).some(b => b && now - b < 500);
-  const sig = JSON.stringify([NB.spread, lists, pl.kind === 'notes' ? N.nbNotes : null, pl.kind === 'recipe' || pl.kind === 'cookies' ? guests.map(g => g.state + pending(g).join()) : null, N.nbTicks, G.stock, N.fishStock, N.basket && N.basket.length, pl.kind === 'log' ? G.logbook : null]);
+  const sig = JSON.stringify([NB.spread, lists, pl.kind === 'notes' ? N.nbNotes : null, pl.kind === 'recipe' || pl.kind === 'cookies' ? guests.map(g => g.state + pending(g).join()) : null, N.nbTicks, G.stock, N.fishStock, N.basket && N.basket.length, pl.kind === 'log' ? G.logbook : null, pl.kind === 'quests' || pr.kind === 'quests' ? G.quests : null]);
   if (sig !== NB.sig || (animating && now - NB.drawT > 33)){
     NB.sig = sig; NB.drawT = now;
     nbPaint(NB.pages[0], pl, 0, now); nbPaint(NB.pages[1], pr, 1, now);
@@ -11627,7 +12355,7 @@ function frame(){
   updateFishing(dt, t);
   updateMinigames(dt, t); updatePrints();
   if (N) updateLantern(t);
-  updateDialog(dt);
+  updateDialog(dt); updateConvo(dt); if (N) updateQuestMarks(t);
 
   // door swing
   const doorTarget = N && N.doorOpen ? -1.65 : 0;
@@ -11896,7 +12624,7 @@ const GUIDE = () => [
   ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
   ['Frosty windows', 'On the coldest nights frost creeps over the glass. Take the wool cloth from the front window sill, look at a window, hold the left mouse button and drag. The cloth follows the mouse across the glass and wipes the frost away wherever it goes. Wiped glass stays clear for a while before the frost creeps back. A clear front window gives the window seat its view.'],
   ['Your notebook', KEY('J') + ' pulls out your notebook. The tabs along the top are Jobs (tonight\'s chores and your guests\' wishes, ticked off as you finish them), Recipes, Notes and the Logbook (everyone you have met, with a little portrait). ' + KEY('A') + ' / ' + KEY('D') + ', the wheel, or holding the mouse button and dragging sideways turns the page; ' + KEY('1') + ' ' + KEY('2') + ' ' + KEY('3') + ' ' + KEY('4') + ' jump to a tab. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.'],
-  ['Special visitors', 'Now and then someone unusual comes up the road: a snowman, a yeti, an elf on her break. The first time each one visits they bring a gift, which goes on the visitors\' shelf by the front window. Every third night Hob the mail carrier pulls a sled of supplies up to the porch steps. Talk to him for a crate and three logs.'],
+  ['Special visitors', 'Now and then someone unusual comes up the road: a snowman, a yeti, an elf on her break. The first time each one visits they bring a gift, which goes on the visitors\' shelf by the front window. When you order a supply crate in the general store, Hob the mail carrier pulls it up the road on his sled and leaves it by the porch steps.'],
   ['Porch visitors', 'Some nights an animal comes to the foot of the porch steps and waits. They never come inside. A polar bear wants a fish from the bucket, a reindeer wants a carrot from the pantry, and the Yeti wants a bowl of whatever is in the pot. Hold it, look at them and ' + KEY('E') + '. They eat, pay and head home. Keep an eye out for a reindeer with a red nose.'],
   ['The porta-potty', 'Guests get up now and then to use the porta-potty outside, against the left wall of the cabin by the front corner. After a few visits it gets grubby and the flies arrive. Look at it and ' + KEY('E') + ' to scrub it, or the next guest will hold it against you. A second one can be bought in the store under Rooms, and goes up right beside it.'],
   ['Guests with a knack', 'A few travelers bring a talent. The accordionist keeps lonely guests company while he plays. The doctor warms up anyone with a chill. The chef pays a bonus for every perfect bowl served while he is in: perfectly cooked, the full recipe, still hot, and nothing the guest cannot eat.'],
@@ -12174,5 +12902,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailDeliver, updateMail, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { CONVO, QUESTS, questTalk, questEvent, convoAdvance, convoChoose, emote, nbGo, buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
