@@ -7233,6 +7233,10 @@ function initAudio(){
     }
     const node = ctx.createBufferSource(); node.buffer = b; node.loop = true; node.connect(A.fireLoop); node.start(); A.fireOk = true;
   }).catch(() => {});
+  // Biscuit's recorded voice: single meows cut from one recording (assets/sfx/meow), a few takes of each kind
+  A.meows = { mrrp:[], meow:[], long:[] };
+  for (const [k, n] of [['mrrp', 4], ['meow', 5], ['long', 2]])
+    for (let i = 1; i <= n; i++) loadBuf('assets/sfx/meow/' + k + i + '.mp3').then(b => A.meows[k].push(b)).catch(() => {});
   applyVolumes();
   if (mode !== 'title') startMusic();   // the title plays its own lofi loop (menu-music.js); the records start with the night
 }
@@ -7394,7 +7398,16 @@ const SFX = {
   // Biscuit's voice. A meow is a pitched, buzzy "m-ee-ow": the mouth opens as the pitch rises, then rounds off as it
   // falls, so two formant filters slide from a closed "m" through a bright "ee" to a round "ow". Kinds: a short
   // trilled 'mrrp' hello, an ordinary 'meow', and a long plaintive 'long' when she wants something.
+  // The recorded takes play first (a random one, never the same twice running, pitched a touch up or down); the
+  // synth below is only the fallback while they load.
   meow(kind = 'meow'){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime + .01;
+    const takes = A.meows && A.meows[kind];
+    if (takes && takes.length){
+      let b = takes[Math.floor(Math.random() * takes.length)]; if (b === A.lastMeow && takes.length > 1) b = takes[(takes.indexOf(b) + 1) % takes.length]; A.lastMeow = b;
+      const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = (kind === 'long' ? .9 : 1) * (.95 + Math.random() * .1);
+      const g = ctx.createGain(); g.gain.value = kind === 'mrrp' ? .5 : .6; s.connect(g).connect(A.sfx);
+      const vs = ctx.createGain(); vs.gain.value = .15; g.connect(vs).connect(A.verb); s.start(t0); return;
+    }
     const K = { mrrp:{ d:.32, f:[480, 640, 600], ee:.35, trill:.14, vol:.2 }, meow:{ d:.62, f:[540, 790, 450], ee:.3, trill:0, vol:.24 }, long:{ d:1.05, f:[500, 820, 400], ee:.32, trill:0, vol:.24 } }[kind] || null;
     if (!K) return; const D = K.d * (.9 + Math.random() * .2), pit = .92 + Math.random() * .16, at = k => t0 + D * k;
     const o = ctx.createOscillator(); o.type = 'sawtooth';
