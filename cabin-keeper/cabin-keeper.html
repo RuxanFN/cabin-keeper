@@ -1515,12 +1515,12 @@ function chair(x, z, rotY, color = 0x7A4E31, armchair = false){
   return g;
 }
 const towardFire = (x, z) => Math.atan2(0 - x, -2.5 - z);
-const guestChair = chair(1.7, -1.15, towardFire(1.7, -1.15), 0x7A4E31, true);
+const guestChair = chair(1.45, -.85, towardFire(1.45, -.85), 0x7A4E31, true);
 const rocker = chair(-1.75, -1.15, towardFire(-1.75, -1.15), 0x6A4128, true);
 rocker.children.forEach(m => { if (m.material.color.getHex() === 0x8e3b35) m.material = std(0x3F6B55); });
 // a knitted throw over the rocker
 mesh(new THREE.BoxGeometry(.5, .04, .5), std(0xE2C28A), 0, .76, -.18, rocker).rotation.x = -.5;
-collider(1.3, 2.1, -1.55, -.75); collider(-2.15, -1.35, -1.55, -.75);
+collider(1.05, 1.85, -1.25, -.45); collider(-2.15, -1.35, -1.55, -.75);
 
 // Table + chairs + candle + mugs
 const table = new THREE.Group(); table.position.set(-2.75, 0, 1.7); scene.add(table);
@@ -4025,7 +4025,7 @@ const CAT_SPOTS = {
   rocker:{ p:[-1.75, .5, -1.15], approach:[-1.25, 0, -.45], pose:'sleep', face:Math.atan2(-Math.cos(towardFire(-1.75, -1.15)), Math.sin(towardFire(-1.75, -1.15))), w:() => .8 },
   pot:{ p:[.62, 0, -1.72], pose:'sit', face:1.86, w:() => N && (N.pot === 'cooking' || N.pot === 'ready') ? 4 : 0 },
   mat:{ p:[1.75, 0, 2.3], pose:'sit', face:-1.2, w:() => anyKnocking() ? 12 : 0 },
-  catbed:{ p:[-.75, .125, -1.72], pose:'sleep', face:2.6, w:() => U('catbed') ? 5 : 0 },
+  catbed:{ p:[-2.55, .125, -2.5], pose:'sleep', face:1.2, w:() => U('catbed') ? 5 : 0 },
 };
 const faceTo = (dx, dz) => Math.atan2(-dz, dx);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -4371,7 +4371,7 @@ function syncKittens(){
     k.position.set(cat.position.x + .4, 0, cat.position.z + .3);
   }
 }
-const kitFree = (x, z, m) => catFree(x, z, m) && !(U('catbed') && Math.hypot(x + .75, z + 1.72) < .62);
+const kitFree = (x, z, m) => catFree(x, z, m) && !(U('catbed') && Math.hypot(x + 2.55, z + 2.5) < .62);
 function updateKittens(dt, t){
   if (!kittens.length) return;
   const bx = cat.position.x, bz = cat.position.z, up = cat.position.y > .2 || CAT.carried;
@@ -5219,7 +5219,7 @@ const UPGRADES = [
   { id:'plants',   cat:'Decor',    name:'Potted plants',          cost:20,  desc:'A bit of green. Guests rate a little higher.' },
   { id:'paintings',cat:'Decor',    name:'Paintings',              cost:30,  desc:'Mountains in frames. Guests rate a little higher.' },
   { id:'garland',  cat:'Decor',    name:'Pine garland',           cost:30,  desc:'Over the mantel. Guests rate a little higher.' },
-  { id:'catbed',   cat:'Decor',    name:'Cat bed',                cost:25,  desc:'Biscuit gets her own spot by the fire. Cat lovers adore it.' },
+  { id:'catbed',   cat:'Decor',    name:'Cat bed',                cost:25,  desc:'Biscuit gets her own quiet corner under the clock. Cat lovers adore it.' },
 ];
 const U = id => !!(G && G.up && G.up[id]);
 const unlockedRecipes = () => Object.keys(RECIPES).filter(k => !RECIPES[k].up || U(RECIPES[k].up));
@@ -5227,7 +5227,7 @@ const woodCap = () => U('shed') ? 12 : 9;
 
 // Seats guests can take. The armchair is always there; the cot and bench are bought.
 const SEATS = [
-  { p:[1.62, 0, -1.21], h:.53, ry:() => guestChair.rotation.y, via:[[2, 0, 2.2], [.95, 0, -.45]] },
+  { p:[1.37, 0, -.91], h:.53, ry:() => guestChair.rotation.y, via:[[2, 0, 2.2], [.7, 0, -.35]] },
   { p:[-3.42, 0, -.15], h:.41, ry:() => Math.PI / 2, via:[[2, 0, 2.2], [.3, 0, .5], [-2.85, 0, -.15]] },
   { p:[-1.3, 0, 2.5], h:.52, ry:() => Math.PI, via:[[2, 0, 2.2], [-1.3, 0, 1.9]] },
   { p:[-2.75, 0, .95], h:.47, ry:() => 0, via:[[2, 0, 2.2], [.3, 0, .55], [-1.6, 0, .75]], front:[-2.15, 0, .95], noPack:true },   // the loft guest eats at the table
@@ -5319,8 +5319,8 @@ prop('paintings', g => {
     mesh(new THREE.ConeGeometry(.05, .06, 3), std(0xF4F0E8), -.1, .02, .035, f);
     mesh(new THREE.IcosahedronGeometry(.035, 0), std(0xF7D88C, { emissive:0xF7D88C, emissiveIntensity:.4 }), .17, .1, .03, f);
   };
-  mk(3.96, 1.75, .55, -Math.PI / 2, 0x8FB0CB, 0x7E756C);
-  mk(-.6, 1.75, 2.96, Math.PI, 0xE2A07A, 0x6D4C7D);
+  mk(3.96, 1.75, -.75, -Math.PI / 2, 0x8FB0CB, 0x7E756C);
+  mk(-3.96, 1.75, 1.75, Math.PI / 2, 0xE2A07A, 0x6D4C7D);
 });
 prop('garland', g => {
   const green = std(0x2F5D3A), green2 = std(0x3A6B45), berry = std(0xC0392B, { emissive:0x400000 });
@@ -5332,7 +5332,7 @@ prop('garland', g => {
 });
 prop('nookfire', g => {
   g.position.set(1.42, 0, -.58);
-  const lamp = new THREE.Group(); lamp.position.set(.74, 0, -1.24); g.add(lamp);   // a reading lamp beside the armchair, clear of the sitter
+  const lamp = new THREE.Group(); lamp.position.set(.63, 0, -.37); g.add(lamp);   // a reading lamp at the armchair's elbow, off the way to the record player
   mesh(new THREE.CylinderGeometry(.13, .15, .03, 20), std(0x2A211C), 0, .015, 0, lamp);
   mesh(new THREE.CylinderGeometry(.03, .05, 1.25, 6), std(0x2A211C), 0, .62, 0, lamp);
   mesh(new THREE.CylinderGeometry(.11, .17, .2, 8, 1, true), new THREE.MeshStandardMaterial({ color:0xF2D49A, emissive:0xF2B45C, emissiveIntensity:.8, side:THREE.DoubleSide }), 0, 1.3, 0, lamp);
@@ -5352,7 +5352,7 @@ prop('nookview', g => {
   mesh(new THREE.BoxGeometry(.3, .26, .1), std(0xE2C28A), -.42, .72, .12, g).rotation.x = -.25;
 });
 prop('catbed', g => {
-  g.position.set(-.75, 0, -1.72); g.scale.set(1.5, 1.1, 1.5);
+  g.position.set(-2.55, 0, -2.5); g.scale.set(1.5, 1.1, 1.5);   // a quiet corner under the clock, out of everyone's way
   mesh(new THREE.CylinderGeometry(.32, .3, .06, 10), std(0x8E5A7A), 0, .06, 0, g);
   mesh(new THREE.TorusGeometry(.28, .08, 5, 10), std(0xB4527A), 0, .125, 0, g).rotation.x = Math.PI / 2;
   mesh(new THREE.CylinderGeometry(.25, .25, .04, 10), std(0xF1E8D8), 0, .105, 0, g);
@@ -5516,7 +5516,7 @@ dressCabin();
 /* ---------- Chairs you can sit in ---------- */
 const PSEATS = [
   { id:'seat_rocker', g:() => rocker, p:[-1.75, -1.15], ry:() => rocker.rotation.y, eye:1.08, lapY:.64, name:'the rocking chair', rock:true },
-  { id:'seat_arm', g:() => guestChair, p:[1.7, -1.15], ry:() => guestChair.rotation.y, eye:1.1, lapY:.63, name:'the armchair', guest:0 },
+  { id:'seat_arm', g:() => guestChair, p:[1.45, -.85], ry:() => guestChair.rotation.y, eye:1.1, lapY:.63, name:'the armchair', guest:0 },
   { id:'seat_dine0', g:() => diningChairs[0], p:[-2.75, .95], ry:() => 0, eye:1.1, lapY:.6, name:'the chair', guest:3 },
   { id:'seat_dine1', g:() => diningChairs[1], p:[-2.75, 2.45], ry:() => Math.PI, eye:1.1, lapY:.6, name:'the chair' },
   { id:'seat_bench', g:() => innProps.bench, p:[-1.3, 2.55], ry:() => Math.PI, eye:1.1, lapY:.62, name:'the bench', guest:2, need:'bench' },
@@ -10540,5 +10540,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { startAuroraWatch, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { colliders, startAuroraWatch, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
