@@ -404,12 +404,29 @@ def build_person():
         parent_keep(tube_strap('Antler' + ('L' if s > 0 else 'R'), [base, (s * .16, .0, 1.8), (s * .2, -.01, 1.88), (s * .22, .0, 1.95)], .022, ANT, seg=7), ant)
         parent_keep(tube_strap('Tine' + ('L' if s > 0 else 'R'), [(s * .17, .0, 1.82), (s * .12, -.03, 1.9)], .017, ANT, seg=7), ant)
         parent_keep(tube_strap('Tine2' + ('L' if s > 0 else 'R'), [(s * .205, -.005, 1.9), (s * .25, -.02, 1.96)], .014, ANT, seg=6), ant)
-    # a knight's helm: rounded steel, a visor slit, a red plume
-    helm = blob('Hat_helmet', [{'co': (0, 0, 1.55), 'r': .19, 'size': (1, 1.05, 1.08)}], STEEL, res=.018, ratio=.5)
-    parent_keep(box('Visor', (.22, .03, .022), (0, -.19, 1.54), mat('Ink', 0x1E1512, .4)), helm)
-    parent_keep(box('Crest', (.02, .3, .05), (0, .0, 1.76), STEEL, bevel=.008), helm)
-    parent_keep(blob('Plume', [{'co': (0, .05 + k * .04, 1.8 + k * .02 - k * k * .008), 'r': .04 - k * .004} for k in range(5)], HAT, res=.012, ratio=.5), helm)
-    parent_keep(helm, head)
+    # a knight's great helm: a steel barrel with a domed top, a riveted brow band, a reinforcing strip down the face
+    # with the eye slits either side, breathing holes on the cheek, and a red plume streaming back from a crest
+    STEELD = mat('SteelDark', 0x6E757D, .35)
+    helm = empty('Hat_helmet', (0, 0, 1.53), head)
+    def oval(o, sy=1.08):
+        o.scale = (1, sy, 1); select_only(o); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); return o
+    parent_keep(oval(cone('HelmBarrel', .18, .174, .27, (0, 0, 1.485), STEEL, verts=24)), helm)
+    parent_keep(ico('HelmDome', .179, (0, 0, 1.62), STEEL, scale=(1, 1.08, .52), sub=3), helm)
+    parent_keep(oval(torus('HelmBrow', .181, .011, (0, 0, 1.585), STEELD, seg=28, ring=5)), helm)
+    parent_keep(oval(torus('HelmRim', .176, .01, (0, 0, 1.355), STEELD, seg=28, ring=5)), helm)
+    for sx in (-1, 1):
+        parent_keep(box('HelmSlit', (.075, .03, .024), (sx * .055, -.186, 1.55), INK, rot=(0, 0, -sx * .18)), helm)
+    parent_keep(box('HelmStrip', (.032, .022, .255), (0, -.19, 1.49), STEELD, bevel=.006), helm)
+    parent_keep(box('HelmBrowCross', (.15, .018, .022), (0, -.19, 1.585), STEELD, bevel=.005), helm)
+    for k in range(6):   # breathing holes on the right cheek
+        hx, hz = -.06 - (k % 3) * .028, 1.445 - (k // 3) * .03
+        hy = -math.sqrt(max(0, .174 ** 2 - hx ** 2)) * 1.08 - .002
+        parent_keep(cone('HelmBreath', .0065, .0065, .01, (hx, hy, hz), INK, verts=8, rot=(math.pi / 2, 0, math.atan2(hx, -hy))), helm)
+    for k in range(14):  # rivets round the brow band
+        an = k / 14 * 2 * math.pi
+        parent_keep(ico('HelmRivet', .0065, (math.sin(an) * .19, -math.cos(an) * .19 * 1.08, 1.585), GOLD, sub=1), helm)
+    parent_keep(box('Crest', (.022, .26, .045), (0, .01, 1.715), STEELD, bevel=.008), helm)
+    parent_keep(blob('Plume', [{'co': (0, -.03 + k * .05, 1.76 + k * .012 - k * k * .009), 'r': .045 - k * .004} for k in range(6)], HAT, res=.012, ratio=.5), helm)
     # a crown of ice for the Winter Queen
     crown = empty('Hat_crown', (0, 0, 1.63), head)
     parent_keep(torus('CrownBand', .15, .016, (0, .01, 1.64), ICE, seg=18, ring=4), crown)
@@ -499,6 +516,53 @@ def build_person():
         parent_keep(boot, knee)
         # rounded rubber sole that follows the boot's footprint instead of a flat plate
         parent_keep(blob('Sole' + side, [{'co': (s * .1, -.04, .03), 'r': .07, 'size': (.95, 1.62, .34)}], SOLE, res=.012, ratio=.5), knee)
+    # ---- the knight's armour, in groups that ride on the torso and on each limb
+    coat = bpy.data.objects['CoatBody']
+    GOLDK = mat('KnightGold', 0xD9A441, .3); STRAP = mat('KnightStrap', 0x5A3720, .7)
+    kt = empty('Armor_knight', (0, 0, 1.0), torso)
+    parent_keep(blob('Breastplate', [{'co': (0, -.012, 1.1), 'r': .19, 'size': (1.08, .88, .95)}, {'co': (0, -.02, .98), 'r': .175, 'size': (1.02, .9, .7)}], STEEL, res=.018, ratio=.55), kt)
+    parent_keep(box('BreastRidge', (.014, .012, .27), (0, -.178, 1.06), STEELD, bevel=.004), kt)
+    for sx in (-1, 1): parent_keep(box('BreastEdge', (.012, .01, .2), (sx * .13, -.15, 1.06), STEELD, rot=(0, 0, sx * .5)), kt)
+    parent_keep(blob('Backplate', [{'co': (0, .03, 1.08), 'r': .18, 'size': (1.06, .84, .95)}], STEEL, res=.02, ratio=.5), kt)
+    # a gold lion-ish boss on the chest: a round badge with a cross on it
+    parent_keep(cone('ChestBadge', .042, .042, .01, (0, -.182, 1.12), GOLDK, verts=16, rot=(math.pi / 2, 0, 0)), kt)
+    parent_keep(box('ChestCrossV', (.012, .006, .06), (0, -.189, 1.12), mat('KnightRed', 0xB8322A, .6)), kt)
+    parent_keep(box('ChestCrossH', (.05, .006, .012), (0, -.189, 1.125), mat('KnightRed', 0xB8322A, .6)), kt)
+    parent_keep(torus('Gorget', .125, .045, (0, 0, 1.32), STEEL, seg=20, ring=6), kt)
+    parent_keep(torus('GorgetTop', .1, .03, (0, 0, 1.36), STEELD, seg=18, ring=5), kt)
+    parent_keep(hem('Fauld1', coat, .02, STEEL, z=.86), kt)
+    parent_keep(hem('Fauld2', coat, .02, STEELD, z=.8), kt)
+    parent_keep(hem('KnightBelt', coat, .017, STRAP, z=.92), kt)
+    parent_keep(box('BeltBuckle', (.05, .016, .04), (0, -.2, .92), GOLDK, bevel=.005), kt)
+    # a baldric from the right shoulder to the left hip, carrying the scabbard behind the left hip
+    parent_keep(tube_strap('Baldric', [(-.16, -.15, 1.28), (-.06, -.178, 1.17), (.06, -.18, 1.03), (.17, -.15, .92), (.215, -.02, .88)], .016, CAPE, seg=6), kt)
+    parent_keep(tube_strap('BaldricBack', [(-.16, .12, 1.28), (.0, .16, 1.1), (.19, .12, .9)], .016, CAPE, seg=6), kt)
+    top, end = Vector((.2, .07, .88)), Vector((.25, .25, .36)); d = (end - top).normalized()
+    parent_keep(tube_strap('Scabbard', [tuple(top), tuple(top.lerp(end, .5)), tuple(end)], .022, STRAP, seg=8), kt)
+    parent_keep(ico('ScabbardChape', .026, tuple(end + d * .01), GOLDK, sub=1, scale=(1, 1, 1.3)), kt)
+    parent_keep(tube_strap('ScabbardLocket', [tuple(top - d * .005), tuple(top + d * .03)], .026, GOLDK, seg=8), kt)
+    hilt0 = top - d * .03; hilt1 = top - d * .2
+    parent_keep(tube_strap('SwordGrip', [tuple(hilt0), tuple(hilt1)], .013, STRAP, seg=6), kt)
+    cg = box('SwordGuard', (.022, .16, .022), tuple(hilt0), GOLDK, bevel=.005); parent_keep(cg, kt)
+    parent_keep(ico('SwordPommel', .022, tuple(hilt1 - d * .015), GOLDK, sub=1), kt)
+    arms = [bpy.data.objects['ArmL'], bpy.data.objects['ArmR']]; elbows = [bpy.data.objects['ElbowL'], bpy.data.objects['ElbowR']]
+    legs = [bpy.data.objects['LegL'], bpy.data.objects['LegR']]; knees = [bpy.data.objects['KneeL'], bpy.data.objects['KneeR']]
+    for i, (sx, side) in enumerate(((1, 'L'), (-1, 'R'))):
+        ga = empty('Armor_arm' + side, (sx * .27, 0, 1.2), arms[i])
+        parent_keep(blob('Pauldron' + side, [{'co': (sx * .265, 0, 1.235), 'r': .092, 'size': (1.15, 1.12, .72)}], STEEL, res=.014, ratio=.55), ga)
+        parent_keep(ico('PauldronLame' + side, .086, (sx * .275, 0, 1.165), STEELD, scale=(1.08, 1.06, .42), sub=2), ga)
+        parent_keep(ico('PauldronLame2' + side, .08, (sx * .278, 0, 1.12), STEEL, scale=(1.02, 1.0, .36), sub=2), ga)
+        parent_keep(ico('PauldronRivet' + side, .008, (sx * .3, -.07, 1.24), GOLDK, sub=1), ga)
+        gf = empty('Armor_fore' + side, (sx * .275, 0, .94), elbows[i])
+        parent_keep(ico('Couter' + side, .052, (sx * .275, .012, .94), STEEL, scale=(1, 1, .9), sub=2), gf)
+        parent_keep(cone('Vambrace' + side, .055, .049, .16, (sx * .275, 0, .845), STEEL, verts=14), gf)
+        parent_keep(torus('VambraceRim' + side, .05, .008, (sx * .275, 0, .77), STEELD, seg=14, ring=4), gf)
+        gt = empty('Armor_thigh' + side, (sx * .1, 0, .64), legs[i])
+        parent_keep(cone('Cuisse' + side, .098, .086, .24, (sx * .1, 0, .5), STEEL, verts=14), gt)
+        gs = empty('Armor_shin' + side, (sx * .1, 0, .34), knees[i])
+        parent_keep(ico('Poleyn' + side, .062, (sx * .1, -.025, .345), STEEL, scale=(1, .9, 1), sub=2), gs)
+        parent_keep(ico('PoleynWing' + side, .03, (sx * .155, -.04, .345), STEELD, scale=(.6, 1, 1.2), sub=1), gs)
+        parent_keep(cone('Greave' + side, .082, .07, .2, (sx * .1, 0, .22), STEEL, verts=14), gs)
     return root
 
 # ---------------------------------------------------------------- preview renders
@@ -541,10 +605,10 @@ if PREVIEW:
     HATS = ['Hat_beanie', 'Hat_earflap', 'Hat_cap', 'Hat_brim', 'Hat_hood', 'Hat_kerchief']
     HAIRS = ['Hair_short', 'Hair_long', 'Hair_bun', 'Hair_pony', 'Beard', 'Glasses']
     HAIRS += ['Hair_curly', 'Hair_braid', 'Mustache', 'Earmuffs', 'Coat_parka', 'Coat_sweater', 'Backpack', 'Hat_santa', 'Beard_big', 'Hat_wizard', 'Antlers', 'Hat_helmet', 'Hat_crown',
-              'Hat_ranger', 'Hat_hardhat', 'Goggles', 'Coat_cape', 'Pack_peddler']
+              'Hat_ranger', 'Hat_hardhat', 'Goggles', 'Coat_cape', 'Pack_peddler', 'Armor_knight', 'Armor_armL', 'Armor_armR', 'Armor_foreL', 'Armor_foreR', 'Armor_thighL', 'Armor_thighR', 'Armor_shinL', 'Armor_shinR']
     looks = [('A', ['Hat_beanie', 'Hair_short', 'Beard']), ('B', ['Hair_bun', 'Glasses']), ('C', ['Hat_hood', 'Hair_long']), ('D', ['Hat_brim', 'Hair_pony']),
              ('E', ['Hair_curly', 'Coat_parka', 'Earmuffs']), ('F', ['Hair_braid', 'Coat_sweater', 'Backpack']), ('G', ['Hair_long', 'Mustache', 'Hat_brim']),
-             ('Santa', ['Hat_santa', 'Beard_big']), ('Wizard', ['Hat_wizard', 'Beard_big', 'Coat_cape']), ('Knight', ['Hat_helmet', 'Coat_cape']), ('Queen', ['Hat_crown', 'Hair_long', 'Coat_cape']),
+             ('Santa', ['Hat_santa', 'Beard_big']), ('Wizard', ['Hat_wizard', 'Beard_big', 'Coat_cape']), ('Knight', ['Hat_helmet', 'Coat_cape', 'Armor_knight', 'Armor_armL', 'Armor_armR', 'Armor_foreL', 'Armor_foreR', 'Armor_thighL', 'Armor_thighR', 'Armor_shinL', 'Armor_shinR']), ('Queen', ['Hat_crown', 'Hair_long', 'Coat_cape']),
              ('Antlers', ['Antlers', 'Hair_short']), ('Ranger', ['Hat_ranger', 'Hair_short', 'Beard']), ('Hardhat', ['Hat_hardhat', 'Hair_short']), ('Goggles', ['Goggles', 'Hair_pony']), ('Peddler', ['Pack_peddler', 'Hat_cap'])]
     COATS = ['CoatBody', 'Button0', 'Button1', 'Button2']
     for tag, on in looks:

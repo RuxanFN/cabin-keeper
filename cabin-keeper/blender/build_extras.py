@@ -629,9 +629,39 @@ x = nx(); r = item('Find_boot', x)
 bt = blob('Boot', [{'co': (x, 0, .06), 'r': .05, 'size': (1, .8, 1.6)}, {'co': (x + .06, 0, .02), 'r': .045, 'size': (1.6, .8, .6)}], M['LeatherD'], res=.012, ratio=.5); put(bt, r)
 put(torus('BootLace', .03, .004, (x, 0, .1), M['Twine'] if 'Twine' in M else M['Cane'], seg=10, ring=3), r)
 x = nx(); r = item('Find_watch', x)
-put(cone('WatchCase', .03, .03, .012, (x, 0, 0), M['Brass'], verts=20, rot=(math.pi / 2, 0, 0)), r)
-put(cone('WatchFace', .025, .025, .013, (x, -.001, 0), M['Paper'], verts=20, rot=(math.pi / 2, 0, 0)), r)
-put(torus('WatchBow', .01, .003, (x, 0, .035), M['Brass'], seg=10, ring=3), r)
+# Emil's pocket watch: a domed brass case with a milled edge, crown and bow, an enamel dial with hour marks, a seconds
+# dial, blued hands under a glass crystal, and a few links of its chain. Built face-up, then stood on edge facing -Y.
+WGOLD, WGOLDD, WDIAL, WHAND = mat2('WatchGold', 0xD9A441, .3, .85), mat2('WatchGoldDark', 0x9C7330, .4, .8), mat2('WatchEnamel', 0xF4EEDF, .35), mat2('WatchHand', 0x1E2A44, .3, .6)
+WGLASS = mat('WatchGlass', 0xEAF4FF, .05)
+_wb = WGLASS.node_tree.nodes.get('Principled BSDF')
+if _wb: _wb.inputs['Alpha'].default_value = .18
+for _attr, _val in (('blend_method', 'BLEND'), ('surface_render_method', 'BLENDED')):
+    if hasattr(WGLASS, _attr):
+        try: setattr(WGLASS, _attr, _val)
+        except Exception: pass
+wparts = [
+    lathe('WatchCase', [(.0005, -.0085), (.012, -.0088), (.022, -.0078), (.028, -.006), (.0312, -.0032), (.0318, 0), (.0312, .0028), (.0296, .0046), (.0276, .0052)],
+          [WGOLD], seg=40, at=(x, 0, 0), bottom=-.0085),
+    lathe('WatchBackRing', [(.0172, -.0084), (.0182, -.0089), (.0192, -.0084)], [WGOLDD], seg=32, at=(x, 0, 0)),
+    lathe('WatchDial', [(.0005, .0042), (.0272, .0042)], [WDIAL], seg=40, at=(x, 0, 0)),
+    lathe('WatchSubDial', [(.0045, .00435), (.0058, .00435)], [WGOLDD], seg=20, at=(x, -.0115, 0)),
+    lathe('WatchCrystal', [(.0274, .0048), (.022, .0068), (.012, .0079), (.0005, .0082)], [WGLASS], seg=32, at=(x, 0, 0)),
+    tube('WatchStem', [(x, .0315, 0), (x, .036, 0)], .0026, WGOLD, seg=10),
+    lathe('WatchCrown', [(.0005, 0), (.0042, 0), (.0046, .0015), (.0046, .0045), (.0042, .006), (.0005, .006)], [WGOLDD], seg=14, at=(x, 0, 0)),
+    torus('WatchBow', .0085, .0013, (x, .0505, 0), WGOLD, rot=(0, math.pi / 2, 0), seg=16, ring=6),
+    cone('WatchCap', .0016, .0016, .0012, (x, 0, .0052), WHAND, verts=10),
+    box('WatchHourHand', (.0024, .011, .0006), (x - .0024, .0044, .0049), WHAND, rot=(0, 0, math.radians(-30))),
+    box('WatchMinuteHand', (.0016, .019, .0006), (x + .0045, .0075, .0051), WHAND, rot=(0, 0, math.radians(-38))),
+]
+# the crown: the lathe is made around Z at the origin height; stand it on the stem, pointing +Y (12 o'clock)
+wparts[6].data.transform(Matrix.Translation((x, .036, 0)) @ Matrix.Rotation(-math.pi / 2, 4, 'X') @ Matrix.Translation((-x, 0, 0)))
+for k in range(12):   # hour marks: long at 12, 3, 6 and 9
+    a = k / 12 * 2 * math.pi; big = k % 3 == 0; rr = .0225 if big else .0235
+    wparts.append(box('WatchTick', (.0014 if big else .0009, .0048 if big else .0028, .0004), (x + math.sin(a) * rr, math.cos(a) * rr, .00445), WHAND, rot=(0, 0, -a)))
+for k in range(5):    # a short run of chain from the bow
+    wparts.append(torus('WatchChain', .0032, .0007, (x + .004 + k * .0052, .058 + (k % 2) * .001, -.001 * k), WGOLD, rot=(math.pi / 2 * (k % 2), 0, .3), seg=10, ring=4))
+_R = Matrix.Translation((x, 0, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Translation((-x, 0, 0))
+for o in wparts: o.matrix_world = _R @ o.matrix_world; put(o, r)
 x = nx(); r = item('Find_bottle', x)
 put(lathe('Bottle', [(.0005, 0), (.03, 0), (.032, .08), (.014, .11), (.012, .14), (.0005, .14)], [M['Pane']], seg=16, at=(x, 0, 0)), r)
 put(box('BottleNote', (.03, .004, .05), (x, 0, .045), M['Paper'], rot=(0, .2, 0)), r)
@@ -740,6 +770,94 @@ cnv.scale = (FW - .12, FH - .12, 1); finish(cnv, 'PaintingCanvas', mat('Painting
 put(tube('PaintingCord', [A(-FW / 2 + .12, FY + FH / 2 - .02, -.02), A(0, -.01, -.02), A(FW / 2 - .12, FY + FH / 2 - .02, -.02)], .003, TWINE, seg=4), pt)
 put(cone('PaintingNail', .008, .008, .03, A(0, 0, -.01), BRASS, verts=6, rot=(math.pi / 2, 0, 0)), pt)
 put(box('PaintingPlaque', (.12, .01, .03), A(0, FY - FH / 2 + .03, .026), BRASS, bevel=.003), pt)
+
+# Keep_bird: a carved wooden robin on a turned stand, faceted from the knife, its breast painted. It faces +x (game);
+# origin at the bottom of the stand. Built in game axes through GA().
+A = GA(47.5); kb = item('Keep_bird', 47.5)
+BIRCH, BIRCHD, ROBIN, WALNUT = mat2('CarvedBirch', 0xC9A06A, .7), mat2('CarvedBirchDark', 0x8A6238, .8), mat2('RobinPaint', 0xC8582E, .6), mat2('StandWalnut', 0x5A3A22, .55)
+put(lathe('BirdStand', [(.0005, 0), (.036, 0), (.038, .004), (.036, .009), (.03, .011), (.0005, .011)], [WALNUT], seg=20, at=A(0, 0, 0)), kb)
+for sz in (-1, 1):   # two wire legs
+    put(tube('BirdLeg', [A(.004, .011, sz * .008), A(.006, .03, sz * .009), A(.002, .04, sz * .008)], .0017, mat2('BirdLegIron', 0x2B2826, .5, .5), seg=5), kb)
+# the body, lofted tail to chest with only eight sides so the knife facets show
+secs = [(-.05, .055, .004, .003), (-.034, .051, .011, .012), (-.016, .05, .019, .021), (.002, .052, .022, .025), (.018, .057, .02, .023), (.03, .065, .015, .017), (.036, .07, .009, .01)]
+put(loft_x('BirdBody', [(47.5 + gx, 0, gy, hz, hy) for (gx, gy, hz, hy) in secs], 8, [BIRCH], smooth=False), kb)
+put(ico('BirdBreast', .02, A(.02, .05, 0), ROBIN, scale=(.8, 1.0, 1.18), sub=1), kb)
+put(ico('BirdHead', .0175, A(.036, .078, 0), BIRCH, scale=(1.1, .92, .95), sub=1), kb)
+put(cone('BirdBeak', .0048, 0, .016, A(.058, .077, 0), BIRCHD, verts=6, rot=(0, math.pi / 2, 0)), kb)
+for sz in (-1, 1):
+    put(ico('BirdEye', .0028, A(.045, .082, sz * .0135), mat2('BirdEyeBead', 0x14100E, .2), sub=1), kb)
+    # a wing: a flat carved leaf pressed to each side, with three feather cuts across its tip
+    wing = plate('BirdWing', [(.022, .002), (.006, .012), (-.022, .01), (-.048, .0), (-.026, -.008), (.004, -.009)], .004, BIRCHD, at=(47.5, -sz * .0215, .06), bevel=.0012)
+    put(wing, kb)
+    for k in range(3):
+        put(box('BirdFeatherCut', (.0012, .0008, .011), A(-.026 - k * .007, .058 + k * .0012, sz * (.0235 + k * .0004)), BIRCH, rot=(0, .5, 0)), kb)
+put(plate('BirdTail', [(-.044, .002), (-.082, .022), (-.088, .012), (-.086, .001), (-.08, -.006), (-.044, -.004)], .006, BIRCHD, at=(47.5, 0, .052), bevel=.0012), kb)
+for k in (-1, 0, 1):   # notches across the tail fan
+    put(box('BirdTailCut', (.012, .0072, .0009), A(-.074, .062 + k * .006, 0), BIRCH, rot=(0, -.45, 0)), kb)
+
+# Keep_mouse: a knitted cat toy: a plump striped body with rows of stitches, felt ears, bead eyes, a stitched pink
+# nose, thread whiskers and a curled yarn tail. It faces +x (game); origin on the mantel under its belly.
+A = GA(49.0); km = item('Keep_mouse', 49.0)
+YG, YC, YP, FELT = mat2('YarnGrey', 0x8E9AA6, 1.0), mat2('YarnCream', 0xEDE3D0, 1.0), mat2('YarnPink', 0xE8A0A0, 1.0), mat2('FeltPink', 0xF2B8B8, .95)
+ROWS, COLS, L0, L1 = 26, 20, -.046, .044
+vs, fs, fm = [], [], []
+for i in range(ROWS + 1):
+    t = i / ROWS; gx = L0 + (L1 - L0) * t
+    base = .03 * (math.sin(math.pi * min(1, t * 1.08)) ** .62) * (1 - .38 * t ** 1.6) + .0008
+    rib = 1 + .07 * abs(math.sin(i * math.pi / 2))               # a ridge for every row of stitches
+    for k in range(COLS):
+        a = k / COLS * 2 * math.pi; vee = 1 + .035 * abs(math.sin(k * math.pi / 2 + i * .5))   # the little V of each knit stitch
+        rr = base * rib * vee
+        vs.append(A(gx, .026 + math.sin(a) * rr * .86, math.cos(a) * rr))
+for i in range(ROWS):
+    for k in range(COLS):
+        fs.append((i * COLS + k, i * COLS + (k + 1) % COLS, (i + 1) * COLS + (k + 1) % COLS, (i + 1) * COLS + k)); fm.append(1 if 8 <= i <= 10 or 15 <= i <= 17 else 0)
+vs.append(A(L0, .026, 0)); c0 = len(vs) - 1; fs += [(c0, (k + 1) % COLS, k) for k in range(COLS)]; fm += [0] * COLS
+vs.append(A(L1, .026, 0)); c1 = len(vs) - 1; b0 = ROWS * COLS; fs += [(c1, b0 + k, b0 + (k + 1) % COLS) for k in range(COLS)]; fm += [0] * COLS
+mb = obj_from('MouseBody', vs, fs, [YG, YC], face_mat=lambda f: fm[f], smooth=True)
+import bmesh
+_bm = bmesh.new(); _bm.from_mesh(mb.data); bmesh.ops.recalc_face_normals(_bm, faces=_bm.faces); _bm.to_mesh(mb.data); _bm.free(); mb.data.update(); put(mb, km)
+for sz in (-1, 1):
+    ear = cone('MouseEar', .0125, .0125, .003, A(.017, .05, sz * .0135), YG, verts=14); ear.rotation_euler = (math.pi / 2 + sz * .35, 0, -.25); put(ear, km)
+    inner = cone('MouseEarIn', .0085, .0085, .0012, A(.0185, .0505, sz * .0125), FELT, verts=12); inner.rotation_euler = (math.pi / 2 + sz * .35, 0, -.25); put(inner, km)
+    put(ico('MouseEye', .0026, A(.031, .036, sz * .0095), mat2('MouseBead', 0x14100E, .2), sub=1), km)
+    for k in (-1, 0, 1):
+        put(tube('MouseWhisker', [A(.04, .029, sz * .004), A(.05, .03 + k * .004, sz * .016), A(.056, .029 + k * .007, sz * .022)], .0006, mat2('WhiskerThread', 0x3A2E2A, .6), seg=3, caps=False), km)
+put(ico('MouseNose', .0042, A(.0445, .0275, 0), YP, sub=1), km)
+tail = [A(L0 + .002, .02, 0)] + [A(L0 - .012 - .02 * math.sin(a), .004 + .004 * math.sin(a * .5), .022 * (1 - math.cos(a))) for a in [k / 10 * math.pi * 1.2 for k in range(1, 11)]]
+put(tube('MouseTail', tail, .0028, YP, seg=6, r_of=lambda t: .0028 * (1 - .45 * t)), km)
+
+# Deco_sword: Sir Rowan's longsword, hung sideways over the fireplace on a walnut board with two iron hooks. It lies
+# along game x (hilt on the left), faces the room (+z); origin at the middle of the board's back, flush on the stone.
+A = GA(51.0); sw = item('Deco_sword', 51.0)
+BLADE, BLADED, SGOLD, GRIPL, BOARD, HOOK = (mat2('SwordSteel', 0xDDE2E8, .28, .35), mat2('SwordFuller', 0x9AA2AA, .35, .3), mat2('SwordGold', 0xE2B04E, .35, .4),
+                                           mat2('SwordGrip', 0x4A2E1C, .65), mat2('SwordBoard', 0x4A2E1C, .55), mat2('SwordHook', 0x2B2826, .5, .5))
+SZ = .075   # how far the sword stands off the stone
+put(box('SwordBoardPlank', (1.12, .028, .2), A(0, 0, .014), BOARD, bevel=.012), sw)
+put(box('SwordBoardInlay', (1.04, .006, .15), A(0, 0, .03), mat2('SwordBoardLight', 0x6A4128, .6), bevel=.004), sw)
+for bx in (-.5, .5): put(ico('SwordBoardPeg', .009, A(bx, 0, .032), SGOLD, sub=1), sw)
+for hx in (-.3, .26):   # iron hooks: an arm out from the board and a lip turned up in front of the sword
+    put(box('SwordHookArm', (.03, SZ + .02, .018), A(hx, -.035, (SZ + .02) / 2 + .02), HOOK, bevel=.004), sw)
+    put(box('SwordHookLip', (.03, .014, .045), A(hx, -.018, SZ + .028), HOOK, bevel=.004), sw)
+# the blade: a flattened diamond, tapering to a point, with a darker fuller down the middle of each face
+X0, X1 = -.23, .52
+secs = [(X0, .026), (X0 + .2, .024), (X0 + .5, .019), (X1 - .06, .012), (X1, .0008)]
+put(loft_x('SwordBlade', [(51.0 + x, -SZ, 0, .0055, w) for (x, w) in secs], 4, [BLADE], smooth=False), sw)
+for fz in (-1, 1):
+    put(box('SwordFullerStrip', (.5, .0012, .007), A(X0 + .27, 0, SZ + fz * .0054), BLADED), sw)
+# the hilt: a gold cross-guard with curled ends, a leather grip wound with wire, a wheel pommel
+put(box('SwordGuard', (.028, .024, .2), A(X0 - .012, 0, SZ), SGOLD, bevel=.006), sw)
+for gy in (-1, 1):
+    put(ico('SwordGuardEnd', .017, A(X0 - .02, gy * .102, SZ), SGOLD, sub=1, scale=(1.3, .9, .9)), sw)
+put(cone('SwordRicasso', .02, .02, .02, A(X0 + .006, 0, SZ), SGOLD, verts=6, rot=(0, math.pi / 2, 0)), sw)
+put(tube('SwordGripBody', [A(X0 - .026, 0, SZ), A(X0 - .2, 0, SZ)], .016, GRIPL, seg=10, r_of=lambda t: .016 + .003 * math.sin(t * math.pi)), sw)
+for k in range(9):
+    put(torus('SwordGripWire', .018 + .002 * math.sin((k + .5) / 9 * math.pi), .0018, A(X0 - .04 - k * .018, 0, SZ), SGOLD, rot=(0, math.pi / 2, 0), seg=12, ring=4), sw)
+put(cone('SwordPommel', .03, .03, .022, A(X0 - .222, 0, SZ), SGOLD, verts=16, rot=(math.pi / 2, 0, 0)), sw)
+put(cone('SwordPommelBoss', .014, .01, .008, A(X0 - .222, 0, SZ + .014), mat2('SwordGarnet', 0x9C2B2B, .25), verts=8, rot=(math.pi / 2, 0, 0)), sw)
+# a red tassel hanging from the pommel, a knight's touch
+put(tube('SwordTasselCord', [A(X0 - .238, -.01, SZ), A(X0 - .25, -.06, SZ + .006), A(X0 - .248, -.1, SZ + .01)], .0028, mat2('TasselRed', 0xB8322A, .8), seg=5), sw)
+put(cone('SwordTassel', .018, .006, .05, A(X0 - .248, -.125, SZ + .01), mat2('TasselRed', 0xB8322A, .8), verts=8), sw)
 
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)

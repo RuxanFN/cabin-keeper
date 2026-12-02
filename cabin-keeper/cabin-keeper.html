@@ -911,7 +911,8 @@ function extraClone(name){
   const src = MODELS.extras && MODELS.extras.getObjectByName(name);
   if (!src) return null;
   const o = src.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
-  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } });
+  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true;
+    if (m.material && /^WatchGlass/.test(m.material.name)){ m.material.transparent = true; m.material.opacity = .18; m.material.depthWrite = false; m.castShadow = false; } } });   // the watch crystal
   return o;
 }
 function tintMaterial(root, name, hex){ root.traverse(m => { if (m.isMesh && m.material && m.material.name === name){ m.material = m.material.clone(); m.material.color.setHex(hex); } }); }
@@ -1309,17 +1310,100 @@ function updateFrost(dt){
   }
 }
 function resetFrost(){ for (const F of FROST){ F.f.fill(0); F.regrow.fill(0); F.dirty = true; } }
-// rub the glass where you look
-function wipeFrost(){
-  ray.setFromCamera({ x:0, y:0 }, camera);
-  const h = ray.intersectObjects(FROST.map(F => F.m), false)[0]; if (!h || h.distance > 2.2 || !h.uv) return false;
-  const F = FROST.find(q => q.m === h.object), ci = h.uv.x * FROST_N, cj = h.uv.y * FROST_N, r = .1 / F.w * FROST_N;
-  let wiped = 0;
-  for (let j = Math.max(0, cj - r - 1 | 0); j < Math.min(FROST_N, cj + r + 1); j++) for (let i = Math.max(0, ci - r - 1 | 0); i < Math.min(FROST_N, ci + r + 1); i++){
-    const dd = Math.hypot((i + .5 - ci) * (F.w / F.h), j + .5 - cj) / r; if (dd > 1) continue;
-    const idx = j * FROST_N + i; wiped += F.f[idx]; F.f[idx] = Math.min(F.f[idx], dd * dd * .3); F.regrow[idx] = 25 + Math.random() * 15; }
-  if (wiped > .05){ F.dirty = true; drawFrost(F); if (Math.random() < .3) noiseHit({ dur:.12, type:'bandpass', freq:2600 + Math.random() * 800, q:1.4, vol:.035, buf:'white' }); }
-  return true;
+/* ---- The frosted window: a pad game. The window's four panes, frosted over; breathe on one (hold E, or click and click
+   again) and the frost thaws out from the middle. Let go while the thaw is on the gold band: too soon and it's still
+   frosty, too long and the meltwater runs and freezes into streaks. Each pane on the pad is that quarter of the real
+   window, and how well you did decides how clear it stays and how long before the frost creeps back. ---- */
+const FROST_PANES = [[11, 13], [51, 13], [11, 45], [51, 45]], FROST_PW = 38, FROST_PH = 28;   // top-left corners on the pad
+function startFrostGame(wi, byKey){
+  if (!FROST[wi]) return;
+  MG.frostWin = { wi, pane:0, melt:0, breath:true, byKey:!!byKey, res:[], c:.62 + R() * .18, pause:0, puff:0 };
+  MG.frostLast = MG.frostWin; breathSound();
+}
+const frostBands = W => [[W.c - .13, W.c + .13], [W.c - .05, W.c + .05]];   // good (green), perfect (gold)
+const breathSound = () => noiseHit({ dur:.5, type:'lowpass', freq:700, q:.5, vol:.05, buf:'brown', verb:.05 });
+function frostPress(byKey){
+  const W = MG.frostWin; if (!W || W.pause > 0 || W.pane >= 4) return;
+  if (W.breath){ if (!W.byKey) frostRelease(); return; }   // a click while breathing (started by a click) lets go
+  W.breath = true; W.byKey = byKey; W.melt = 0; breathSound();
+}
+function frostRelease(){
+  const W = MG.frostWin; if (!W || !W.breath) return; W.breath = false;
+  const [g, pf] = frostBands(W), m = W.melt, grade = m >= pf[0] && m <= pf[1] ? 'perfect' : m >= g[0] && m <= g[1] ? 'good' : 'miss';
+  W.res.push({ grade, melt:m }); const [px, py] = FROST_PANES[W.pane];
+  padBurst(px + FROST_PW / 2, py + FROST_PH / 2, grade);
+  if (grade !== 'miss') comboNote(W.res.filter(q => q.grade !== 'miss').length * 2, grade === 'perfect');
+  noiseHit({ dur:.16, type:'bandpass', freq:2600 + R() * 600, q:1.4, vol:.05, buf:'white' });   // the cloth squeaks across the glass
+  W.pane++; W.melt = 0; W.c = .58 + R() * .26; W.pause = W.pane >= 4 ? .7 : .45;
+}
+function updateFrostGame(dt){
+  const W = MG.frostWin, F = FROST[W.wi], wp = F.m.getWorldPosition(_frostV);
+  if (Math.hypot(player.pos.x - wp.x, player.pos.z - wp.z) > 2.6){ MG.frostWin = null; toast('You leave the window frosty for now.'); return; }
+  if (W.pause > 0){ W.pause -= dt; if (W.pause <= 0 && W.pane >= 4) finishFrostGame(); return; }
+  if (!W.breath) return;
+  if (W.byKey && !keys.KeyE){ frostRelease(); return; }
+  W.melt += dt * (.36 + W.pane * .05);
+  if ((W.puff -= dt) <= 0){ W.puff = .45; breathSound(); }
+  if (W.melt >= 1.1) frostRelease();   // held far too long: the water runs and freezes
+}
+const _frostV = new THREE.Vector3(), _frostN = new THREE.Vector3(), _frostQ = new THREE.Quaternion();
+function finishFrostGame(){
+  const W = MG.frostWin; MG.frostWin = null; MG.padHold = 1; G.learned = G.learned || {}; G.learned.frost = true;
+  const F = FROST[W.wi], perf = W.res.filter(q => q.grade === 'perfect').length, miss = W.res.filter(q => q.grade === 'miss').length;
+  // which way you're looking at the glass decides which quarter is "top left" on the pad
+  F.m.getWorldQuaternion(_frostQ); _frostN.set(0, 0, 1).applyQuaternion(_frostQ); camera.getWorldDirection(_frostV);
+  const mirror = _frostN.dot(_frostV) > 0;
+  for (let j = 0; j < FROST_N; j++) for (let i = 0; i < FROST_N; i++){
+    const u = (i + .5) / FROST_N, v = (j + .5) / FROST_N, left = mirror ? u > .5 : u < .5, top = v > .5;
+    const q = W.res[(top ? 0 : 2) + (left ? 0 : 1)], idx = j * FROST_N + i;
+    const lu = u * 2 % 1, lv = v * 2 % 1, rim = Math.min(lu, 1 - lu, lv, 1 - lv) * 2;   // 0 at this pane's frame, 1 in its middle
+    if (q.grade === 'perfect'){ F.f[idx] = 0; F.regrow[idx] = 160 + R() * 40; }
+    else if (q.grade === 'good'){ F.f[idx] = Math.min(F.f[idx], clamp(.45 - rim * 1.2, 0, 1)); F.regrow[idx] = 90 + R() * 30; }       // frost left in the corners
+    else { F.f[idx] = Math.min(F.f[idx], (i % 4 === 0 && (j * 7 + i * 3) % 11 < 8) ? .75 : q.melt < .5 ? .5 : .15); F.regrow[idx] = 35 + R() * 15; }   // streaks of refrozen meltwater
+  }
+  F.dirty = true; drawFrost(F);
+  if (perf === 4){ popStyled('CRYSTAL CLEAR!', 'Not a speck of frost · it stays clear a long while', 'gold'); jackpotSound(); coinFly(2); }
+  else if (miss === 0) popStyled('NICE AND CLEAR', perf + ' of 4 panes perfect');
+  else popStyled(miss > 2 ? 'ALL STREAKY' : 'A BIT STREAKY', 'The meltwater froze in streaks · it frosts over sooner', 'miss');
+  if (F === FROST[0]) toast(miss < 2 ? 'The front window is clear. The window seat has its view of the snow again.' : 'The front window is streaky. The window seat can just about see out.');
+}
+function drawFrostPad(dt){
+  const W = MG.frostWin || MG.frostLast; if (!W) return;
+  const x = padOpen('frost', MG.frostWin ? (W.pause > 0 ? 'Wiping the pane clear' : W.breath ? (W.byKey ? 'Let go of <kbd>E</kbd> on the gold' : 'Click again on the gold') : 'Breathe on the next pane · hold <kbd>E</kbd> or click') : 'All four panes done');
+  const F = FROST[W.wi], t = N.time, [g, pf] = frostBands(W);
+  // the frame: chunky wood, a cross of glazing bars
+  pRect(x, 7, 9, 86, 68, '#2B1D1A'); pRect(x, 8, 10, 84, 66, '#6A4128'); pRect(x, 8, 10, 84, 1, '#8A5A36');
+  FROST_PANES.forEach(([px, py], k) => {
+    // the night outside: deep blue sky, a few stars, a snowy rise with two pines
+    for (let yy = 0; yy < FROST_PH; yy++) pRect(x, px, py + yy, FROST_PW, 1, hexMix(0x1C2540, 0x3A4C78, yy / FROST_PH));
+    for (let s2 = 0; s2 < 4; s2++){ const sx = px + 3 + ((k * 13 + s2 * 9) % (FROST_PW - 6)), sy = py + 2 + ((k * 7 + s2 * 5) % 9); pRect(x, sx, sy, 1, 1, (t * 2 + s2 + k) % 3 < 2.4 ? '#FFF6E0' : '#9FB0D0'); }
+    if (py > 30) pEll(x, px + FROST_PW / 2, py + FROST_PH + 4, FROST_PW * .75, 12, '#DDE6F0');
+    if (py > 30) [[8, 1], [27, .8]].forEach(([tx, sc]) => { for (let r2 = 0; r2 < 12 * sc; r2++) pRect(x, px + tx - r2 * .35, py + FROST_PH - 6 - 12 * sc + r2, r2 * .7 + 1, 1, '#1E3A2C'); });
+    // the frost on it: the real window's own crystal pattern, sampled for this quarter
+    const done = W.res[k], cur = MG.frostWin && k === W.pane && !(W.pause > 0);
+    const hole = cur && W.breath ? W.melt / W.c * 21 : 0, cx = px + FROST_PW / 2, cy = py + FROST_PH / 2;
+    for (let yy = 0; yy < FROST_PH; yy++) for (let xx = 0; xx < FROST_PW; xx++){
+      const pu = ((k % 2) * FROST_PW + xx) / (FROST_PW * 2), pv = ((k > 1 ? 1 : 0) * FROST_PH + yy) / (FROST_PH * 2);
+      const pa = F.pat[((pv * FROST_PX | 0) * FROST_PX + (pu * FROST_PX | 0)) * 4 + 3] / 255;
+      const rim = Math.min(xx, FROST_PW - 1 - xx, yy, FROST_PH - 1 - yy) / 8;
+      let a;
+      if (done) a = done.grade === 'perfect' ? 0 : done.grade === 'good' ? clamp(.8 - rim, 0, .8) * pa : ((xx % 6 === 2 && yy > 4) ? .75 : clamp(.6 - rim * .5, 0, .6) * pa);
+      else { const d = Math.hypot((xx + .5 - FROST_PW / 2) * .8, yy + .5 - FROST_PH / 2); a = (.55 + pa * .45) * clamp((d - hole) / 3 + 1, 0, 1); }
+      if (a > .03) pRect(x, px + xx, py + yy, 1, 1, 'rgba(232,242,252,' + a.toFixed(2) + ')');
+    }
+    if (cur && W.melt > g[1]){ for (let i = 0; i < 4; i++){ const dx = cx - 9 + i * 6, len = Math.min(FROST_PH / 2, (W.melt - g[1]) * 40 + i * 2); pRect(x, dx, cy + hole * .5, 1, len, 'rgba(150,200,240,.9)'); } }   // meltwater running
+    if (cur && W.breath){ const ph = (t * 1.4) % 1; pEll(x, cx + Math.sin(t * 3) * 2, py + FROST_PH - 3 - ph * 8, 4 + ph * 4, 2 + ph * 2, 'rgba(255,255,255,' + (.35 - ph * .3).toFixed(2) + ')'); }   // a puff of breath
+    if (done && done.grade === 'perfect' && (t * 3 + k) % 2 < .25) pRect(x, px + 6 + k * 5, py + 5, 2, 2, '#FFF9EE');   // a glint on the clean glass
+  });
+  pRect(x, 47, 10, 4, 66, '#6A4128'); pRect(x, 8, 41, 84, 4, '#6A4128'); pRect(x, 47, 10, 1, 66, '#8A5A36'); pRect(x, 8, 41, 84, 1, '#8A5A36');
+  // the thaw gauge: frosty at the bottom, the green and gold bands, running water at the top
+  const gx = 99, gy0 = 9, gh = 66, toY = v => gy0 + gh - clamp(v / 1.1, 0, 1) * gh;
+  pRect(x, gx - 1, gy0 - 1, 7, gh + 2, '#2B1D1A');
+  for (let y = 0; y < gh; y++){ const v = (gh - y) / gh * 1.1; pRect(x, gx, gy0 + y, 5, 1, v < g[0] ? '#DCE8F4' : v > g[1] ? '#6FA6D8' : '#2E3E66'); }
+  pRect(x, gx, toY(g[1]), 5, toY(g[0]) - toY(g[1]), 'rgba(150,200,130,.55)'); pRect(x, gx, toY(pf[1]), 5, toY(pf[0]) - toY(pf[1]), 'rgba(255,216,107,.85)');
+  if (MG.frostWin && W.breath){ const ny = toY(W.melt); pRect(x, gx - 2, ny - 1, 9, 3, '#2B1D1A'); pRect(x, gx - 1, ny, 7, 1, '#FFF9EE'); }
+  const perf = W.res.filter(q => q.grade === 'perfect').length; for (let i = 0; i < 4; i++) pStar(x, 8 + i * 7, 2, i < perf);
+  padFx(x, dt);
 }
 const frontFrosted = () => FROST[0] && FROST[0].level > .45;
 
@@ -1515,12 +1599,12 @@ function chair(x, z, rotY, color = 0x7A4E31, armchair = false){
   return g;
 }
 const towardFire = (x, z) => Math.atan2(0 - x, -2.5 - z);
-const guestChair = chair(1.7, -1.15, towardFire(1.7, -1.15), 0x7A4E31, true);
+const guestChair = chair(1.45, -.85, towardFire(1.45, -.85), 0x7A4E31, true);
 const rocker = chair(-1.75, -1.15, towardFire(-1.75, -1.15), 0x6A4128, true);
 rocker.children.forEach(m => { if (m.material.color.getHex() === 0x8e3b35) m.material = std(0x3F6B55); });
 // a knitted throw over the rocker
 mesh(new THREE.BoxGeometry(.5, .04, .5), std(0xE2C28A), 0, .76, -.18, rocker).rotation.x = -.5;
-collider(1.3, 2.1, -1.55, -.75); collider(-2.15, -1.35, -1.55, -.75);
+collider(1.05, 1.85, -1.25, -.45); collider(-2.15, -1.35, -1.55, -.75);
 
 // Table + chairs + candle + mugs
 const table = new THREE.Group(); table.position.set(-2.75, 0, 1.7); scene.add(table);
@@ -3172,10 +3256,11 @@ const COOKIE = {
   choc:  { name:'Chocolate chip', a:'a chocolate chip cookie', pl:'chocolate chip cookies', up:null,           dough:0xE9C690, gold:0xD49A55, burnt:0x6B3E1E, dot:'#3E2416' },
   sugar: { name:'Sugar',          a:'a sugar cookie',          pl:'sugar cookies',          up:'sugarcookie',  dough:0xF6E5C2, gold:0xEFD39C, burnt:0x7A4A26, dot:null },
   snick: { name:'Snickerdoodle',  a:'a snickerdoodle',         pl:'snickerdoodles',         up:'snickerdoodle', dough:0xE7C089, gold:0xD9A866, burnt:0x6E4020, dot:'#8E5228' },
+  ginger:{ name:'Gingerbread',    a:'a gingerbread man',       pl:'gingerbread men',        up:'gingerbread',   dough:0xC98A52, gold:0xA8642E, burnt:0x5A3018, dot:'#FFF8EE' },
 };
 const cookieKinds = () => Object.keys(COOKIE).filter(k => !COOKIE[k].up || U(COOKIE[k].up));
 // each guest has a favourite; kids always go for sugar cookies
-function cookieFav(g){ if (g.data.kid) return 'sugar'; let h = 0; for (const ch of g.data.key || g.data.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ['choc', 'sugar', 'snick'][h % 3]; }
+function cookieFav(g){ if (g.data.kid) return 'sugar'; let h = 0; for (const ch of g.data.key || g.data.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ['choc', 'sugar', 'snick', 'ginger'][h % 4]; }
 const KIT_AT = [-2.65, 1.5];
 const DOUGH_SPOTS = [[30, 34], [56, 34], [82, 34], [30, 56], [56, 56], [82, 56]];
 function startDough(){
@@ -3213,7 +3298,18 @@ const hexMix = (a, b, t) => { t = clamp(t, 0, 1); const r = ((a >> 16) & 255) + 
   return '#' + [r, g, bl].map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); };
 // how a cookie looks at a bake level: raw dough at 0, golden at .5, dark past 1
 function cookieCol(k, b){ const C = COOKIE[k]; return b <= .5 ? hexMix(C.dough, C.gold, b / .5) : hexMix(C.gold, C.burnt, (b - .5) / .7); }
+function pGinger(x, cx, cy, r, b, raw){   // a little gingerbread man on the pad: head, body, arms out, legs apart
+  const col = cookieCol('ginger', b), sh = 'rgba(20,10,6,.35)';
+  [[0, -.55, .36, .34], [0, .05, .42, .46], [-.55, -.08, .34, .17], [.55, -.08, .34, .17], [-.25, .62, .18, .34], [.25, .62, .18, .34]].forEach(([dx, dy, rx, ry]) => pEll(x, cx + dx * r + .5, cy + dy * r + 1, rx * r, ry * r, sh));
+  [[0, -.55, .36, .34], [0, .05, .42, .46], [-.55, -.08, .34, .17], [.55, -.08, .34, .17], [-.25, .62, .18, .34], [.25, .62, .18, .34]].forEach(([dx, dy, rx, ry]) => pEll(x, cx + dx * r, cy + dy * r, rx * r, ry * r, col));
+  if (raw) return;
+  const ic = COOKIE.ginger.dot;
+  pRect(x, cx - r * .15, cy - r * .62, 1, 1, ic); pRect(x, cx + r * .1, cy - r * .62, 1, 1, ic);       // icing eyes
+  [-.1, .15, .4].forEach((dy, i) => pRect(x, cx, cy + dy * r, 1, 1, i === 1 ? '#4E9A4E' : '#D23A3A'));   // candy buttons
+  pRect(x, cx - r * .85, cy - r * .12, 1, 2, ic); pRect(x, cx + r * .8, cy - r * .12, 1, 2, ic);       // icing cuffs
+}
 function pCookie(x, cx, cy, r, k, b, raw){
+  if (k === 'ginger') return pGinger(x, cx, cy, r, b, raw);
   const col = cookieCol(k, b), sd = Math.round(cx * 7 + cy * 3);
   pEll(x, cx + .5, cy + 1, r, r * .8, 'rgba(20,10,6,.35)');
   pEll(x, cx, cy, r, r * (raw ? .85 : .8), col);
@@ -3463,6 +3559,8 @@ function updateMinigames(dt, t){
   }
   if (MG.drop){ updateDrop(dt); drawDropPad(dt); return; }
   if (MG.dough){ updateDough(dt); if (MG.dough) { drawDoughPad(dt); return; } }
+  if (MG.frostWin){ updateFrostGame(dt); drawFrostPad(dt); return; }
+  if (MG.padHold > 0 && PAD.kind === 'frost'){ drawFrostPad(dt); return; }
   if (MG.season){ updateSeason(dt); if (MG.season || MG.padHold > 0){ drawSeasonPad(dt); return; } }
   if (MG.padHold > 0 && PAD.kind === 'season'){ drawSeasonPad(dt); return; }
   if (MG.padHold > 0 && PAD.kind === 'dough'){ drawDoughPad(dt); return; }
@@ -3930,6 +4028,8 @@ function makePersonGLB(o){
     m.material = mats[k]; m.castShadow = true;
   });
   VARIANTS.forEach(v => { const x = n(v); if (x) x.visible = false; });
+  g.traverse(x => { if (/^Armor_/.test(x.name)) x.visible = !!o.armor; });   // the knight's plate: helm, breastplate, pauldrons, greaves
+  if (o.armor) ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; });
   const hat = o.hat && PERSON_HATS[o.hat];
   if (hat) n(hat).visible = true;
   const style = o.hairStyle || 'short';
@@ -4246,7 +4346,7 @@ const CAT_SPOTS = {
   rocker:{ p:[-1.75, .5, -1.15], approach:[-1.25, 0, -.45], pose:'sleep', face:Math.atan2(-Math.cos(towardFire(-1.75, -1.15)), Math.sin(towardFire(-1.75, -1.15))), w:() => .8 },
   pot:{ p:[.62, 0, -1.72], pose:'sit', face:1.86, w:() => N && (N.pot === 'cooking' || N.pot === 'ready') ? 4 : 0 },
   mat:{ p:[1.75, 0, 2.3], pose:'sit', face:-1.2, w:() => anyKnocking() ? 12 : 0 },
-  catbed:{ p:[-.75, .125, -1.72], pose:'sleep', face:2.6, w:() => U('catbed') ? 5 : 0 },
+  catbed:{ p:[-2.55, .125, -2.5], pose:'sleep', face:1.2, w:() => U('catbed') ? 5 : 0 },
 };
 const faceTo = (dx, dz) => Math.atan2(-dz, dx);
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -4592,7 +4692,7 @@ function syncKittens(){
     k.position.set(cat.position.x + .4, 0, cat.position.z + .3);
   }
 }
-const kitFree = (x, z, m) => catFree(x, z, m) && !(U('catbed') && Math.hypot(x + .75, z + 1.72) < .62);
+const kitFree = (x, z, m) => catFree(x, z, m) && !(U('catbed') && Math.hypot(x + 2.55, z + 2.5) < .62);
 function updateKittens(dt, t){
   if (!kittens.length) return;
   const bx = cat.position.x, bz = cat.position.z, up = cat.position.y > .2 || CAT.carried;
@@ -5172,7 +5272,7 @@ const ODDBALLS = [
     hello:['Evening. Before you ask: no. I am simply a tall man who enjoys the cold.'],
     idle:['Big feet run in the family.', 'Do you have anything... raw? No. Soup is fine.', '*hums a very low note*'] },
   { key:'rowan', name:'Sir Rowan', role:'Knight, lost', odd:'rowan', from:4, likes:'stew', trait:'cheerful', vo:'gm1', voice:150,
-    look:{ coat:0x557A8C, hat:'helmet', hatColor:0xB8322A, cape:true, capeColor:0x8E3B35, scarf:0xD9A441, pants:0x5A5A66, boots:0x3A3A44, mitt:0xA9B0B8, scale:1.05 },
+    look:{ coat:0x3E5566, hat:'helmet', hatColor:0xB8322A, cape:true, capeColor:0x8E3B35, armor:true, pants:0x4A4A55, boots:0x5A6068, mitt:0xA9B0B8, scale:1.05 },
     hello:['Hail, innkeeper! I seek the Winter Fair. This is not it? Then I seek soup.'],
     idle:['This helmet does not come off. It is a long story.', 'I slew a dragon once. Well. A large goose.', '*clanks politely*'] },
   { key:'pell', name:'Old Pell', role:'Wandering conjurer', odd:'pell', from:6, carry:'staff', likes:'porridge', trait:'curious', vo:'gm2', voice:130,
@@ -5191,7 +5291,8 @@ const ODDBALLS = [
 const ODD_FX = {
   nick:g => { coinFly(20); jackpotSound(); toast(g.data.name + ' slips a little wrapped box under the tree when he thinks you are not looking. +20'); },
   bergstrom:g => { SNOWCELLS.forEach(c => setCellLevel(c, 0)); toast(g.data.name + ' steps out "for some air". The porch and path come back clear, with very large footprints.'); },
-  rowan:g => { N.wood = woodCap(); refreshHands(); toast(g.data.name + ' insists on splitting your firewood, with great ceremony. The pile is full.'); },
+  rowan:g => { N.wood = woodCap(); refreshHands(); toast(g.data.name + ' insists on splitting your firewood, with great ceremony. The pile is full.');
+    if (!G.sword) setTimeout(() => { if (!N) return; G.sword = { night:G.night }; hangSword(); SFX.gift(); sayTo(g.data, ['For your kindness, innkeeper: my sword. It has never once hit a dragon.', 'Hang it over your hearth. Let it guard the soup.']); toast("Sir Rowan's sword now hangs above the fireplace."); saveGame(); }, 4000); },
   pell:g => { N.fireMagic = true; for (let i = 0; i < 12; i++) emit(embers, (R() - .5) * .5, .4, -2.6 + (R() - .5) * .3, (R() - .5) * .6, .8 + R() * .6, (R() - .5) * .4, 1.4); toast(g.data.name + ' taps the hearth with his staff. The fire will burn slow and steady all night.'); },
   lady:g => { N.snowStop = true; toast('The snow outside goes quiet. It does not fall again tonight.'); },
   rudi:g => { G.trust = Math.min(1, (G.trust ?? .2) + .1); catFollow(); toast(G.catName + ' follows ' + g.data.name + ' around all evening, enchanted by the antlers.'); },
@@ -5298,6 +5399,14 @@ function hangPainting(){
   const cnv = m.getObjectByName('PaintingCanvas');
   if (cnv) cnv.traverse(o => { if (o.isMesh){ o.material = new THREE.MeshStandardMaterial({ map:paintCabinScene(), roughness:.85 }); } });
   m.position.set(...PAINTING_AT.pos); m.rotation.y = PAINTING_AT.ry; m.scale.setScalar(1.2); scene.add(m); paintingObj = m;
+}
+// Sir Rowan's longsword, left as thanks: hung sideways on its board above the fireplace, over the mantel keepsakes
+let swordObj = null;
+const SWORD_AT = [0, 2.2, -2.43];   // centred on the chimney's stone face, above the mantel
+function hangSword(){
+  if (swordObj || !G || !G.sword || !MODELS.extras) return;
+  const m = extraClone('Deco_sword'); if (!m) return;
+  m.position.set(...SWORD_AT); m.scale.setScalar(1.15); scene.add(m); swordObj = m;
 }
 function oddGuest(o){ return { ...o, look:{ ...o.look }, isStory:false, unique:true, visits:0 }; }
 
@@ -5418,6 +5527,7 @@ const UPGRADES = [
   { id:'cookies',  cat:'Kitchen',  name:'Cookie baking',          cost:55,  desc:'A Dutch oven and a baking set. Bake chocolate chip cookies to share: guests rate higher and tip more.' },
   { id:'sugarcookie', cat:'Kitchen', name:'Recipe: sugar cookies', cost:30, need:'cookies', desc:'Pale and buttery, covered in sprinkles. Kids go wild for them.' },
   { id:'snickerdoodle', cat:'Kitchen', name:'Recipe: snickerdoodles', cost:40, need:'cookies', desc:'Rolled in cinnamon sugar, with a crackled top. Plenty of guests swear by them.' },
+  { id:'gingerbread', cat:'Kitchen', name:'Recipe: gingerbread men', cost:35, need:'cookies', desc:'Spiced with ginger and cinnamon, iced with little cuffs and candy buttons. The most wintry cookie there is.' },
   { id:'fishstew', cat:'Kitchen',  name:"Recipe: fisherman's stew", cost:40, desc:'Fish from the pond, a potato, an onion. Some travelers will ask for nothing else.' },
   { id:'kettle2',  cat:'Kitchen',  name:'Copper kettle',          cost:25,  desc:'Cocoa is ready twice as fast.' },
   { id:'cot',      cat:'Rooms',    name:'Guest cot',              cost:60,  desc:'Room for a second guest each night.' },
@@ -5440,7 +5550,7 @@ const UPGRADES = [
   { id:'plants',   cat:'Decor',    name:'Potted plants',          cost:20,  desc:'A bit of green. Guests rate a little higher.' },
   { id:'paintings',cat:'Decor',    name:'Paintings',              cost:30,  desc:'Mountains in frames. Guests rate a little higher.' },
   { id:'garland',  cat:'Decor',    name:'Pine garland',           cost:30,  desc:'Over the mantel. Guests rate a little higher.' },
-  { id:'catbed',   cat:'Decor',    name:'Cat bed',                cost:25,  desc:'Biscuit gets her own spot by the fire. Cat lovers adore it.' },
+  { id:'catbed',   cat:'Decor',    name:'Cat bed',                cost:25,  desc:'Biscuit gets her own quiet corner under the clock. Cat lovers adore it.' },
 ];
 const U = id => !!(G && G.up && G.up[id]);
 const unlockedRecipes = () => Object.keys(RECIPES).filter(k => !RECIPES[k].up || U(RECIPES[k].up));
@@ -5448,7 +5558,7 @@ const woodCap = () => U('shed') ? 12 : 9;
 
 // Seats guests can take. The armchair is always there; the cot and bench are bought.
 const SEATS = [
-  { p:[1.62, 0, -1.21], h:.53, ry:() => guestChair.rotation.y, via:[[2, 0, 2.2], [.95, 0, -.45]] },
+  { p:[1.37, 0, -.91], h:.53, ry:() => guestChair.rotation.y, via:[[2, 0, 2.2], [.7, 0, -.35]] },
   { p:[-3.42, 0, -.15], h:.41, ry:() => Math.PI / 2, via:[[2, 0, 2.2], [.3, 0, .5], [-2.85, 0, -.15]] },
   { p:[-1.3, 0, 2.5], h:.52, ry:() => Math.PI, via:[[2, 0, 2.2], [-1.3, 0, 1.9]] },
   { p:[-2.75, 0, .95], h:.47, ry:() => 0, via:[[2, 0, 2.2], [.3, 0, .55], [-1.6, 0, .75]], front:[-2.15, 0, .95], noPack:true },   // the loft guest eats at the table
@@ -5540,8 +5650,8 @@ prop('paintings', g => {
     mesh(new THREE.ConeGeometry(.05, .06, 3), std(0xF4F0E8), -.1, .02, .035, f);
     mesh(new THREE.IcosahedronGeometry(.035, 0), std(0xF7D88C, { emissive:0xF7D88C, emissiveIntensity:.4 }), .17, .1, .03, f);
   };
-  mk(3.96, 1.75, .55, -Math.PI / 2, 0x8FB0CB, 0x7E756C);
-  mk(-.6, 1.75, 2.96, Math.PI, 0xE2A07A, 0x6D4C7D);
+  mk(3.96, 1.75, -.75, -Math.PI / 2, 0x8FB0CB, 0x7E756C);
+  mk(-3.96, 1.75, 1.75, Math.PI / 2, 0xE2A07A, 0x6D4C7D);
 });
 prop('garland', g => {
   const green = std(0x2F5D3A), green2 = std(0x3A6B45), berry = std(0xC0392B, { emissive:0x400000 });
@@ -5553,7 +5663,7 @@ prop('garland', g => {
 });
 prop('nookfire', g => {
   g.position.set(1.42, 0, -.58);
-  const lamp = new THREE.Group(); lamp.position.set(.74, 0, -1.24); g.add(lamp);   // a reading lamp beside the armchair, clear of the sitter
+  const lamp = new THREE.Group(); lamp.position.set(.63, 0, -.37); g.add(lamp);   // a reading lamp at the armchair's elbow, off the way to the record player
   mesh(new THREE.CylinderGeometry(.13, .15, .03, 20), std(0x2A211C), 0, .015, 0, lamp);
   mesh(new THREE.CylinderGeometry(.03, .05, 1.25, 6), std(0x2A211C), 0, .62, 0, lamp);
   mesh(new THREE.CylinderGeometry(.11, .17, .2, 8, 1, true), new THREE.MeshStandardMaterial({ color:0xF2D49A, emissive:0xF2B45C, emissiveIntensity:.8, side:THREE.DoubleSide }), 0, 1.3, 0, lamp);
@@ -5573,7 +5683,7 @@ prop('nookview', g => {
   mesh(new THREE.BoxGeometry(.3, .26, .1), std(0xE2C28A), -.42, .72, .12, g).rotation.x = -.25;
 });
 prop('catbed', g => {
-  g.position.set(-.75, 0, -1.72); g.scale.set(1.5, 1.1, 1.5);
+  g.position.set(-2.55, 0, -2.5); g.scale.set(1.5, 1.1, 1.5);   // a quiet corner under the clock, out of everyone's way
   mesh(new THREE.CylinderGeometry(.32, .3, .06, 10), std(0x8E5A7A), 0, .06, 0, g);
   mesh(new THREE.TorusGeometry(.28, .08, 5, 10), std(0xB4527A), 0, .125, 0, g).rotation.x = Math.PI / 2;
   mesh(new THREE.CylinderGeometry(.25, .25, .04, 10), std(0xF1E8D8), 0, .105, 0, g);
@@ -5737,7 +5847,7 @@ dressCabin();
 /* ---------- Chairs you can sit in ---------- */
 const PSEATS = [
   { id:'seat_rocker', g:() => rocker, p:[-1.75, -1.15], ry:() => rocker.rotation.y, eye:1.08, lapY:.64, name:'the rocking chair', rock:true },
-  { id:'seat_arm', g:() => guestChair, p:[1.7, -1.15], ry:() => guestChair.rotation.y, eye:1.1, lapY:.63, name:'the armchair', guest:0 },
+  { id:'seat_arm', g:() => guestChair, p:[1.45, -.85], ry:() => guestChair.rotation.y, eye:1.1, lapY:.63, name:'the armchair', guest:0 },
   { id:'seat_dine0', g:() => diningChairs[0], p:[-2.75, .95], ry:() => 0, eye:1.1, lapY:.6, name:'the chair', guest:3 },
   { id:'seat_dine1', g:() => diningChairs[1], p:[-2.75, 2.45], ry:() => Math.PI, eye:1.1, lapY:.6, name:'the chair' },
   { id:'seat_bench', g:() => innProps.bench, p:[-1.3, 2.55], ry:() => Math.PI, eye:1.1, lapY:.62, name:'the bench', guest:2, need:'bench' },
@@ -5920,12 +6030,12 @@ function buildKeepsakes(){
     const g = new THREE.Group(); g.position.set(-.42 + i * .16, 1.62, -2.43); keepGroup.add(g);   // on the mantel's top (it used to sit 5cm into it)
     const wood = std(0xA0703F), tin = std(0xC9CDD2, { metalness:.6, roughness:.35 }), gold = std(0xD9A441, { metalness:.6, roughness:.3 });
     switch (k.kind){
-      case 'bird': mesh(new THREE.SphereGeometry(.035, 8, 6), wood, 0, .035, 0, g).scale.set(1.4, 1, 1); mesh(new THREE.SphereGeometry(.022, 8, 6), wood, .04, .06, 0, g); mesh(new THREE.ConeGeometry(.008, .025, 5), std(0xD9A441), .065, .06, 0, g).rotation.z = -Math.PI / 2; break;
+      case 'bird': { const w = extraClone('Keep_bird'); if (w){ w.rotation.y = -.5; g.add(w); } break; }
       case 'card': { const m = mesh(new THREE.BoxGeometry(.1, .07, .004), std(0xF4E8D4), 0, .04, .02, g); m.rotation.x = -.25; break; }
       case 'photo': { mesh(new THREE.BoxGeometry(.09, .11, .012), std(0x5A3720), 0, .055, 0, g).rotation.x = -.15; mesh(new THREE.PlaneGeometry(.07, .085), std(0x9FB7C9), 0, .056, .008, g).rotation.x = -.15; break; }
       case 'cone': mesh(new THREE.ConeGeometry(.03, .08, 8), std(0x6E4A2E), 0, .04, 0, g).rotation.x = Math.PI; break;
       case 'star': { const m = mesh(new THREE.OctahedronGeometry(.045, 0), tin, 0, .05, 0, g); m.scale.set(1, 1, .25); break; }
-      case 'mouse': mesh(new THREE.SphereGeometry(.03, 8, 6), std(0x8E9AA6), 0, .025, 0, g).scale.set(1.5, .9, 1); mesh(new THREE.CylinderGeometry(.004, .004, .07, 4), std(0xE8A0A0), -.06, .015, 0, g).rotation.z = 1.2; break;
+      case 'mouse': { const w = extraClone('Keep_mouse'); if (w){ w.rotation.y = .4; g.add(w); } break; }
       case 'bell': mesh(new THREE.SphereGeometry(.03, 10, 8), gold, 0, .03, 0, g); break;
       case 'watch': { const w = extraClone('Find_watch'); if (w){ w.position.y = .035; g.add(w); } break; }
       case 'globe': { const w = extraClone('Keep_globe'); if (w){ w.traverse(o => { if (o.isMesh && /Glass/.test(o.material.name)){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .28; o.material.depthWrite = false; o.castShadow = false; } }); g.add(w); } break; }
@@ -5943,6 +6053,7 @@ function journalHtml(){
     + (G.fish && G.fish.total ? '<h4>From the pond</h4><ul class="keeps">' + Object.keys(FISH_TYPES).map(k => G.fish.caught[k] ? `<li>${FISH_TYPES[k].name}<small>caught ${G.fish.caught[k]}</small></li>` : `<li>???<small>${FISH_TYPES[k].rare ? 'they say something golden lives down there' : 'not caught yet'}</small></li>`).join('')
       + [...new Set(G.fish.finds || [])].map(k => `<li>${POND_FINDS[k].name}<small>fished up</small></li>`).join('') + '</ul>' : '')
     + (G.postcards && G.postcards.length ? '<h4>On the corkboard</h4><ul class="keeps">' + G.postcards.slice(-12).map(pc => `<li>A postcard<small>from ${pc.from}, night ${pc.night}</small></li>`).join('') + '</ul>' : '')
+    + (G.sword ? '<h4>Over the fireplace</h4><ul class="keeps"><li>Sir Rowan&#39;s longsword<small>left as thanks, night ' + G.sword.night + '</small></li></ul>' : '')
     + (G.keepsakes && G.keepsakes.length ? '<h4>On the mantel</h4><ul class="keeps">' + G.keepsakes.map(k => `<li>${KEEPSAKES[k.kind]}<small>from ${k.from}, night ${k.night}</small></li>`).join('') + '</ul>' : '');
 }
 function addLateGuest(){
@@ -7005,6 +7116,7 @@ const COOKIE_FAV = {
   choc:['Chocolate chip! The proper kind. You have no idea how much I needed this.', 'Still melty in the middle. Oh, that is my favourite.'],
   sugar:['Sprinkles! Sugar cookies are the best cookies. Everyone knows that.', 'A sugar cookie! I always pick these first.'],
   snick:['A snickerdoodle! Nobody makes these anymore. My favourite.', 'Cinnamon sugar. Oh, you have made my whole week.'],
+  ginger:['A gingerbread man! I always bite the head off first. Is that terrible?', 'Gingerbread. Now it really feels like winter.'],
 };
 const COOKIE_CRISP = ['A little crispy round the edges. I like them that way. Mostly.', 'Well done, as they say. Very well done. Thank you, though.'];
 const COOKIE_LINES = ['A cookie? Still warm! You spoil your guests.', 'Oh, these are lovely. Did you bake them here?', 'My grandmother made cookies like this. Thank you.', 'Is that icing? I am going to remember this place.'];
@@ -7847,6 +7959,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !e.repeat){
     if (FISH.on){ fishPress(); return; }
     if (MG.dough){ doughClick(); return; }
+    if (MG.frostWin){ frostPress(true); return; }
     if (MG.season){ seasonPinch(); return; }
     if (MG.drop){ dropMarshmallows(); return; }
     if (!CAT.carried && lookTarget() === 'cat' && !guests.some(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).includes('cat'))){ MG.catHold = { t:0 }; return; }
@@ -7897,6 +8010,7 @@ canvas.addEventListener('mouseup', e => {
   if (chopPress){ chopPress = false; return; }     // holding on a pine already swung; letting go just stops
   const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
   if (MG.dough){ doughClick(); return; }
+  if (MG.frostWin){ frostPress(false); return; }
   if (MG.season){ seasonPinch(); return; }
   if (MG.pour){ if (!MG.pour.byKey) MG.pour.stop = true; return; }
   if (MG.drop){ dropMarshmallows(); return; }
@@ -8135,7 +8249,7 @@ function promptFor(id){
     const deep = c.lvl > .66 ? 'Deep snow' : c.lvl > .33 ? 'Snow' : 'A dusting of snow';
     return G.hasShovel ? ['Hold', '', false, clearArea[lastSnowArea], AREA_NAME[lastSnowArea]] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
-  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; return F && F.level > .12 ? ['Hold to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'rub where you look'] : null; }
+  if (id.startsWith('win')){ if (MG.frostWin) return null; const F = FROST[+id.slice(3)]; return F && F.level > .12 ? ['Thaw the frosted window', F === FROST[0] ? 'so the window seat has a view' : 'breathe on each pane'] : null; }
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
     return N.wood > 0 ? ['Nail a board over the draft', 'uses 1 firewood'] : ['A cold draft', 'Bring firewood to board it up', true];
@@ -8243,7 +8357,7 @@ function interactNow(byKey){
   if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
   if (id === 'season'){ startSeason(); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
-  if (id.startsWith('win')){ wipeFrost(); return; }
+  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (F && F.level > .12 && !MG.frostWin) startFrostGame(+id.slice(3), byKey); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
@@ -9222,7 +9336,7 @@ function startNight(){
   updateMailbox();
   if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
   resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); hangOpenSign();
-  placeParcel(); hangPainting();
+  placeParcel(); hangPainting(); hangSword();
   N.open = tutActive();   // the first night's lesson opens up for you; every other night starts closed
   if (!N.open) setTimeout(() => mode === 'play' && N && !N.open && toast('The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.'), 2600);
   applyGifts();
@@ -9500,6 +9614,7 @@ function finishWishTut(ok){
 }
 /* Later lessons: each one waits until it matters, shows once, and is ticked off by doing it (or quietly after a while). */
 const LESSONS = [
+  { key:'frost', when:() => frontFrosted() && N.time > 20, goal:'Thaw the frosted window', hint:() => 'Look at the front window and press ' + KEY('E') + ' · breathe on each pane and let go on the gold', at:() => { const p = FROST[0].m.getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }, glow:() => 'win0', done:() => G.learned.frost, max:60 },
   { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
   { key:'snow', when:() => G.night === 1 && snowedIn() > .25, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · hold ' + KEY('Left click') + ' to dig',
     at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowClearFrac() > .7, max:70 },
@@ -10303,7 +10418,6 @@ function frame(){
   filmPass.uniforms.uCold.value = lerp(filmPass.uniforms.uCold.value, coldness * .8 + (isOutside() || mode === 'title' ? .22 : 0), 1 - Math.pow(.1, dt));
   filmPass.uniforms.uWarm.value = lerp(filmPass.uniforms.uWarm.value, isOutside() || mode === 'title' ? .25 : .45 + fire * .35, 1 - Math.pow(.1, dt));
   updateFrost(dt);
-  if (mouseHeld && mode === 'play' && (hoverId || '').startsWith('win') && !MG.scoop) wipeFrost();
   // hold the left button on a pine with the axe and you keep swinging, one chop after another
   if (mouseHeld && mode === 'play' && (locked || dragLook) && !swing && !FISH.on && (hoverId || '').startsWith('pine') && holding('axe')){ const T = forest[+hoverId.slice(4)]; if (T && T.state === 'up'){ startSwing(hoverId); chopPress = true; } }
   // dust motes drift lazily, faster near the fire's updraft
@@ -10510,6 +10624,7 @@ const GUIDE = () => [
   ['Guests', 'Open the door when someone knocks. Look at a guest to see what they want. Ladle a bowl and bring it to them.'],
   ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.'],
   ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
+  ['Frosty windows', 'On the coldest nights frost creeps over the glass. Look at a window and press ' + KEY('E') + ', then breathe on each pane: hold ' + KEY('E') + ' (or click, then click again) and let go while the thaw is on the gold. Hold too long and the meltwater freezes in streaks. A clear front window gives the window seat its view.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
 ];
@@ -10784,5 +10899,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
