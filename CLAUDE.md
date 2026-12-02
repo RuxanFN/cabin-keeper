@@ -1,6 +1,6 @@
 # Cabin Keeper
 
-A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged as a Windows Electron app.
+A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged as an Electron app for Windows and macOS.
 
 ## Where things are
 - `cabin-keeper/cabin-keeper.html`: the whole game (scene, systems, UI, audio). Large file: search it, don't read it whole.
@@ -25,6 +25,7 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - Build the app: in `cabin-keeper/desktop`, run `node tools/build-app.js` then `node tools/package.mjs`.
 - Zip for sharing: in `desktop/dist`, run `tar -a -c -f "Cabin Keeper-win32-x64.zip" "Cabin Keeper-win32-x64"` (Compress-Archive fails while the exe is open).
 - Auto-share builds: if `desktop/tools/drive-drop.local.json` exists (gitignored, e.g. `{ "folder": "G:\\My Drive\\Cabin Keeper" }`), `package.mjs` ends by zipping the build and copying it there for Google Drive for Desktop to upload. Without that file it does nothing.
+- Build the Mac app (on a Mac): in `cabin-keeper/desktop`, run `npm run package-mac` (builds the game, then packages it for this Mac; for Intel Macs add `-- --arch=x64`). It writes `dist/Cabin Keeper-darwin-<arch>/Cabin Keeper.app` and a zip beside it. It is signed ad hoc, not notarised, so on another Mac the first open is right-click the app → Open → Open (or `xattr -cr "Cabin Keeper.app"`). On macOS `main.js` sets a small app menu (no Reload / Close Window, so Cmd+R and Cmd+W can't end a night); Ctrl+Cmd+F toggles fullscreen.
 - Test: launch the exe with `--remote-debugging-port=9333` and drive it over CDP.
 
 ## Working together
