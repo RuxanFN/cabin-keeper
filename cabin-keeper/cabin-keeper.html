@@ -6633,6 +6633,13 @@ function loftGrip(i, side, out){
   const y = Math.min(LOFT.top - .06, LOFT.rung0 + i * LOFT.rungStep);
   return out.set(loftLadderX(y) - .035, y + .01, LOFT.foot[1] + (side ? .15 : -.15));
 }
+// lean the upper body about the hips, not the feet, so the waist stays on the legs
+const _hl = new THREE.Vector3();
+function hipLean(u, x, z){
+  u.torso.rotation.set(x, 0, z);
+  _hl.set(0, .64, 0).applyEuler(u.torso.rotation);
+  u.torso.position.set(-_hl.x, .64 - _hl.y, -_hl.z);
+}
 function updateLoftClimb(g, dt, t){
   const L = g.loft, p = g.p, u = p.userData, e = x => x * x * (3 - 2 * x), bump = (k, a, b) => Math.sin(clamp((k - a) / (b - a), 0, 1) * Math.PI);
   const steps = Math.round(LOFT.climbTo / LOFT.rungStep);
@@ -6651,7 +6658,7 @@ function updateLoftClimb(g, dt, t){
     const reach = e(clamp(f / .42, 0, 1)), lift = e(clamp((f - .3) / .7, 0, 1));
     const y = (s + lift) * LOFT.rungStep;
     p.position.set(loftLadderX(y + .55) - .3, y, LOFT.foot[1]); p.rotation.set(0, Math.PI / 2, 0);
-    u.torso.rotation.z = (side ? 1 : -1) * .06 * Math.sin(f * Math.PI); u.torso.rotation.x = .08;   // a slight lean in to the ladder
+    hipLean(u, .08, (side ? 1 : -1) * .06 * Math.sin(f * Math.PI));   // a slight lean in to the ladder
     p.updateMatrixWorld(true);
     [0, 1].forEach(j => {
       const moves = s > j ? Math.ceil((s - j) / 2) : 0, i0 = L.h0 + j + 2 * moves, tg = loftGrip(i0, j, _lc1);
@@ -6669,7 +6676,7 @@ function updateLoftClimb(g, dt, t){
     const x = lerp(L.from.x, LOFT.stand, e(clamp(k / .85, 0, 1)));
     const y = k < .4 ? lerp(L.from.y, top, e(k / .4)) : k < .68 ? top : lerp(top, LOFT.deckY, e((k - .68) / .32));
     p.position.set(x, y, LOFT.foot[1]); p.rotation.set(0, Math.PI / 2, 0);
-    u.torso.rotation.z = 0; u.torso.rotation.x = .1 + .45 * bump(k, .1, 1);   // ducking forward under the roof
+    hipLean(u, .1 + .45 * bump(k, .1, 1), 0);   // ducking forward under the roof
     const b0 = bump(k, .12, .74), b1 = bump(k, .36, .92);
     u.legs[0].rotation.x = -1.55 * b0; u.knees[0].rotation.x = .2 + 1.75 * b0;
     u.legs[1].rotation.x = (k < .36 ? .25 : 0) - 1.4 * b1; u.knees[1].rotation.x = .2 + 1.85 * b1;
@@ -6678,7 +6685,7 @@ function updateLoftClimb(g, dt, t){
     if (k < .7){ const r = e(clamp(k / .25, 0, 1));   // hands from the rail tops onto the beam
       [0, 1].forEach(j => { const hand = loftGrip(L.h0 + j + steps, j, _cl2); reachArm(u.arms[j], u.elbows[j], hand.lerp(_lc1.set(LOFT.beamX + .02, LOFT.beamTop + .03, LOFT.foot[1] + (j ? .17 : -.17)), r)); }); }
     else { const r = Math.min(1, dt * 6); u.arms.forEach(a => { a.rotation.set(lerp(a.rotation.x, 0, r), lerp(a.rotation.y, 0, r), lerp(a.rotation.z, 0, r)); }); u.elbows.forEach(el => { el.rotation.x = lerp(el.rotation.x, -.25, r); }); }
-    if (L.k >= 1){ L.ph = 'bed'; L.k = 0; L.from = p.position.clone(); u.torso.rotation.set(0, 0, 0); u.legs.forEach(l => { l.rotation.x = 0; }); u.knees.forEach(q => { q.rotation.x = 0; }); u.head.rotation.x = 0; }
+    if (L.k >= 1){ L.ph = 'bed'; L.k = 0; L.from = p.position.clone(); hipLean(u, 0, 0); u.legs.forEach(l => { l.rotation.x = 0; }); u.knees.forEach(q => { q.rotation.x = 0; }); u.head.rotation.x = 0; }
     return; }
   if (L.ph === 'bed'){   // turn round on the rug, back up to the bed and sit on its edge, swing the legs up and lie back
     L.k = Math.min(1, L.k + dt / 3.2);
@@ -10510,5 +10517,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
