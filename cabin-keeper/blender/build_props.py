@@ -49,8 +49,8 @@ POST, POSTD, BOARD, INK, IRON, SNOW = mat('SignPost', 0x6A4128, .8), mat('SignPo
 put(box('Post', (.12, .12, 2.3), (x, 0, 1.15), POST, bevel=.012), sg)
 put(box('PostCap', (.16, .16, .05), (x, 0, 2.32), POSTD, bevel=.01), sg)
 put(blob('PostSnow', [{'co': (x, 0, 2.38), 'r': .09, 'size': (1.1, 1.1, .45)}], SNOW, res=.012, ratio=.5), sg)
-put(box('Arm', (.95, .09, .09), (x + .44, 0, 2.08), POST, bevel=.01), sg)
-put(blob('ArmSnow', [{'co': (x + .2 + k * .17, 0, 2.14), 'r': .055, 'size': (1.6, 1.1, .5)} for k in range(5)], SNOW, res=.012, ratio=.5), sg)
+put(box('Arm', (1.24, .09, .09), (x + .58, 0, 2.08), POST, bevel=.01), sg)   # long enough to hang a lantern past the board's end
+put(blob('ArmSnow', [{'co': (x + .2 + k * .17, 0, 2.14), 'r': .055, 'size': (1.6, 1.1, .5)} for k in range(7)], SNOW, res=.012, ratio=.5), sg)
 brace = box('Brace', (.42, .07, .07), (x + .2, 0, 1.93), POSTD, rot=(0, math.radians(-36), 0), bevel=.008); put(brace, sg)   # from the post up under the arm, clear of the board
 # the board: a thick plank with a carved border, raised letters on both faces
 BX, BZ = x + .55, 1.62
@@ -66,9 +66,15 @@ for sy in (-1, 1):
 for dx in (-.24, .24):   # two short chains of links up to the arm
     for k in range(9):   # board top to the underside of the arm
         put(torus('ChainLink', .016, .004, (BX + dx, 0, BZ + .185 + k * .028), IRON, rot=(math.pi / 2 if k % 2 else 0, 0, math.pi / 2 if k % 2 else 0), seg=10, ring=4), sg)
-# lantern hooks: one at the end of the arm, one on the post facing the road
-for nm, at in (('LanternL', (x + .1, -.08, 1.55)), ('LanternR', (x + .88, 0, 2.02))):
-    put(tube(nm + 'Hook', [(at[0], at[1] + (.06 if nm == 'LanternL' else 0), at[2] + .12), (at[0], at[1], at[2] + .12), (at[0], at[1], at[2] + .05)], .006, IRON, seg=6), sg)
+# two lanterns framing the board: one hangs from the tip of the arm, past the board's end; the other from a curled
+# iron bracket on the far side of the post, at the same height, so post, board and lights read as one sign
+LZ = 1.94   # where each lantern's bail hangs
+put(tube('LanternRHook', [(x + 1.12, 0, 2.035), (x + 1.12, 0, LZ + .04), (x + 1.135, 0, LZ + .015), (x + 1.12, 0, LZ)], .007, IRON, seg=6), sg)
+put(tube('LanternLBracket', [(x - .06, 0, LZ + .02), (x - .2, 0, LZ + .03), (x - .3, 0, LZ + .06), (x - .34, 0, LZ + .12), (x - .3, 0, LZ + .16), (x - .26, 0, LZ + .12)], .009, IRON, seg=6), sg)
+put(tube('LanternLStay', [(x - .06, 0, LZ - .14), (x - .2, 0, LZ - .02), (x - .24, 0, LZ + .025)], .007, IRON, seg=6), sg)   # a diagonal stay under it
+put(box('LanternLPlate', (.02, .07, .2), (x - .065, 0, LZ - .05), IRON, bevel=.004), sg)
+put(tube('LanternLHook', [(x - .3, 0, LZ + .03), (x - .3, 0, LZ + .015), (x - .315, 0, LZ + .005), (x - .3, 0, LZ)], .006, IRON, seg=6), sg)
+for nm, at in (('LanternL', (x - .3, 0, LZ)), ('LanternR', (x + 1.12, 0, LZ))):
     h = empty(nm, at); put(h, sg)
 
 # ---- the mailbox by the road: a rural box with a rounded lid on a post, a red flag on a pivot ("Flag", raised by the
@@ -116,8 +122,8 @@ def G(gx, gy, gz): return (x0 + gx, -gz, gy)                 # game coords (x ri
 def GS(sx, sy, sz): return (sx, sz, sy)                        # a game-sized box -> Blender size
 PL = [mat('LoftPlank%d' % i, c, .8) for i, c in enumerate((0x7A4E31, 0x84553A, 0x6E4529, 0x7F5134))]
 BEAM, RUNG, TICK, PILLOW, CRATE = mat('LoftBeam', 0x5E3A22, .85), mat('LadderWood', 0x9A6A42, .75), mat('LoftMattress', 0xEDE3CC, .95), mat('LoftPillow', 0xF7F1E6, .95), mat('LoftCrate', 0x8A5A36, .8)
-DX0, DX1, DZ0, DZ1, DY = 2.5, 4.0, -2.6, 1.5, 2.59         # deck extents; DY = the underside. The deck top meets the tie beam's
-# underside, so the beam runs along the open edge like a kerb and there's room to sit up under the roof
+DX0, DX1, DZ0, DZ1, DY = 2.5, 4.0, -2.6, 1.5, 2.29         # deck extents; DY = the underside. The deck sits 30 cm below the tie
+# beam (x 2.51-2.69, 2.63-2.86), so the beam runs along the open edge as a low wall and there's headroom to sit up in bed
 k = 0; z = DZ0
 while z < DZ1 - .01:                                           # deck boards, running out from the wall to the open edge
     w = min(.2, DZ1 - z); put(box('LoftBoard', GS(DX1 - DX0, .05, w - .012), G((DX0 + DX1) / 2, DY + .025, z + w / 2), PL[k % 4], bevel=.006), lf); z += w; k += 1
@@ -128,36 +134,56 @@ for jz in (-2.3, -1.5, -.75, .3, 1.1):
 put(box('LoftEndBoard', GS(DX1 - DX0, .15, .04), G((DX0 + DX1) / 2, DY - .05, DZ1 + .015), BEAM), lf)
 # railing: posts and two rails along the open edge (with a gap for the ladder) and across the end; none toward the back,
 # where the roof comes down low over the deck
-RY0, RH = DY + .05, .72
+RY0, RH = DY + .05, .8
 def post(px, pz): put(box('LoftPost', GS(.06, RH, .06), G(px, RY0 + RH / 2, pz), BEAM, bevel=.006), lf)
 def rail(ax, az, bx, bz, y):
     put(box('LoftRail', GS(abs(bx - ax) + .05, .045, abs(bz - az) + .05), G((ax + bx) / 2, y, (az + bz) / 2), RUNG, bevel=.008), lf)
-RX = DX0 + .04
-for a, b in ((-1.5, -.5), (.1, DZ1 - .04)):
-    for pz in (a, (a + b) / 2, b): post(RX, pz)
-    rail(RX, a, RX, b, RY0 + RH - .02); rail(RX, a, RX, b, RY0 + RH * .5)
-for px in (RX + .7, DX1 - .06): post(px, DZ1 - .04)
-rail(RX, DZ1 - .04, DX1 - .06, DZ1 - .04, RY0 + RH - .02); rail(RX, DZ1 - .04, DX1 - .06, DZ1 - .04, RY0 + RH * .5)
+BX0, BTOP = 2.6, 2.86          # the tie beam's centre line and top
+RTOP = DY + .05 + .8           # top rail height
+def bpost(pz): put(box('LoftPost', GS(.06, RTOP - BTOP, .06), G(BX0, (BTOP + RTOP) / 2, pz), BEAM, bevel=.006), lf)
+for a, b in ((-2.5, -.55), (.15, DZ1 - .04)):   # a gap over the ladder
+    for pz in (a, (a + b) / 2, b): bpost(pz)
+    rail(BX0, a, BX0, b, RTOP - .02)
+for a, b in ((DZ0, -.55), (.15, DZ1)):   # boards close the slot between the deck and the beam above it, so it reads as a low wall
+    put(box('LoftKnee', GS(.12, BTOP - .23 - (DY + .05), b - a), G(BX0, (DY + .05 + BTOP - .23) / 2, (a + b) / 2), PL[1], bevel=.005), lf)
+for px in (2.72, 3.3, DX1 - .06): post(px, DZ1 - .04)
+rail(2.72, DZ1 - .04, DX1 - .06, DZ1 - .04, RTOP - .02); rail(2.72, DZ1 - .04, DX1 - .06, DZ1 - .04, DY + .05 + .4)
 # the ladder: two rails leaning from the floor beside the bed's head up past the deck edge (handholds), round rungs
-LZ, LW, LX0, LX1, LTOP = -.2, .44, 2.02, 2.47, 3.15
+LZ, LW, LX0, LX1, LTOP = -.2, .44, 2.02, 2.47, 3.15   # its top leans on the tie beam, rails standing proud as handholds
 ang = math.atan2(LX1 - LX0, LTOP)
 for sz in (-1, 1):
     put(box('LadderRail', GS(.055, math.hypot(LX1 - LX0, LTOP), .045), G((LX0 + LX1) / 2, LTOP / 2, LZ + sz * LW / 2), RUNG, rot=(0, ang, 0), bevel=.008), lf)
 for i in range(9):
     ry = .3 + i * .29; rx = LX0 + (LX1 - LX0) * ry / LTOP - .005
     put(cone('LadderRung', .018, .018, LW, G(rx, ry, LZ), RUNG, verts=8, rot=(math.pi / 2, 0, 0)), lf)
-# the bed: a ticking mattress, a patchwork quilt, a plump pillow at the back end; a rag rug where you step off the ladder
-MX, MZ, MW, ML, MT = 3.45, -.4, .85, 1.9, .16
-put(box('LoftMattress', GS(MW, MT, ML), G(MX, DY + .05 + MT / 2, MZ), TICK, bevel=.03), lf)
+# the bed: a low wooden frame (posts, side rails, a headboard with a rail and slats, a lower footboard), a ticking
+# mattress on it, a patchwork quilt and a plump pillow at the head end; a rag rug beside it where you step off the ladder
+MX, MZ, MW, ML, MT = 3.52, -.4, .78, 1.9, .16   # pushed toward the end wall to leave a walkway beside the beam
+FRAME = .2                                  # the mattress bottom, above the deck
+BY = DY + .05 + FRAME                       # mattress underside
+BED, BEDD = mat('LoftBedWood', 0x8A5A36, .75), mat('LoftBedDark', 0x6A4128, .8)
+HZ, FZ = MZ - ML / 2 - .035, MZ + ML / 2 + .035   # head and foot board lines
+for sx in (-1, 1):
+    bx = MX + sx * (MW / 2 + .035)
+    put(box('LoftBedSide', GS(.06, .14, ML + .07), G(bx, BY - .05, MZ), BED, bevel=.01), lf)
+    put(box('LoftBedPostH', GS(.08, .58, .08), G(bx, DY + .05 + .29, HZ), BEDD, bevel=.012), lf)
+    put(box('LoftBedPostF', GS(.08, .4, .08), G(bx, DY + .05 + .2, FZ), BEDD, bevel=.012), lf)
+    put(cone('LoftBedKnob', .045, .03, .05, G(bx, DY + .05 + .6, HZ), BEDD, verts=8), lf)
+put(box('LoftHeadRail', GS(MW + .07, .07, .06), G(MX, DY + .05 + .52, HZ), BED, bevel=.01), lf)
+put(box('LoftHeadBoard', GS(MW + .07, .2, .04), G(MX, BY + .1, HZ), BED, bevel=.008), lf)
+for k3 in range(4): put(box('LoftHeadSlat', GS(.05, .2, .035), G(MX - .27 + k3 * .18, BY + .3, HZ), BEDD), lf)
+put(box('LoftFootBoard', GS(MW + .07, .2, .04), G(MX, BY + .05, FZ), BED, bevel=.008), lf)
+for k3 in range(3): put(box('LoftSlat', GS(MW, .025, .08), G(MX, BY - .02, MZ - .6 + k3 * .6), BEDD), lf)
+put(box('LoftMattress', GS(MW, MT, ML), G(MX, BY + MT / 2, MZ), TICK, bevel=.03), lf)
 QC = [0xB9483B, 0xE2C28A, 0x557A8C, 0xE8DCC7, 0x8E5A7A, 0xD07A3E, 0x6E8B5B]
 QM = [mat('LoftQuilt%d' % i, c, .95) for i, c in enumerate(QC)]
 for i in range(3):
     for j in range(5):
-        put(box('LoftQuiltPatch', GS(MW / 3 - .004, .05, .27 - .004), G(MX - MW / 3 + i * MW / 3, DY + .05 + MT + .02, MZ - .25 + j * .27 + .12), QM[(i * 3 + j * 5) % len(QM)]), lf)
-put(box('LoftQuiltFold', GS(MW + .01, .055, .1), G(MX, DY + .05 + MT + .022, MZ - .3), mat('LoftQuiltFold', 0xF4E8D4, .95)), lf)
+        put(box('LoftQuiltPatch', GS(MW / 3 - .004, .05, .27 - .004), G(MX - MW / 3 + i * MW / 3, BY + MT + .02, MZ - .25 + j * .27 + .12), QM[(i * 3 + j * 5) % len(QM)]), lf)
+put(box('LoftQuiltFold', GS(MW + .01, .055, .1), G(MX, BY + MT + .022, MZ - .3), mat('LoftQuiltFold', 0xF4E8D4, .95)), lf)
 for sx in (-1, 1):   # the quilt hangs a little over the mattress sides
-    put(box('LoftQuiltSide', GS(.03, .12, 1.36), G(MX + sx * (MW / 2 + .012), DY + .05 + MT - .03, MZ + .32), QM[2 if sx < 0 else 4]), lf)
-put(blob('LoftPillowBody', [{'co': G(MX, DY + .05 + MT + .06, MZ - ML / 2 + .33), 'r': .17, 'size': (1.5, .75, .42)}], PILLOW, res=.012, ratio=.5), lf)
+    put(box('LoftQuiltSide', GS(.03, .12, 1.36), G(MX + sx * (MW / 2 + .012), BY + MT - .03, MZ + .32), QM[2 if sx < 0 else 4]), lf)
+put(blob('LoftPillowBody', [{'co': G(MX, BY + MT + .06, MZ - ML / 2 + .33), 'r': .17, 'size': (1.5, .75, .42)}], PILLOW, res=.012, ratio=.5), lf)
 put(box('LoftRug', GS(.32, .012, .9), G(2.8, DY + .056, -.25), mat('LoftRug', 0xA9503F, .95), bevel=.004), lf)
 for k2 in range(4): put(box('LoftRugStripe', GS(.33, .013, .05), G(2.8, DY + .057, -.6 + k2 * .23), mat('LoftRugStripe', 0xE2C28A, .95)), lf)
 # a crate for a nightstand by the pillow, with a candle in a jar on it
