@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Nunito:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&display=swap">
 <style>
-/* Layout: the 3D cabin fills the window. The HUD is a few small paper "windows" (cream sheets with a chocolate title bar and three dots) pinned to the corners like notes on a desk: clock + chores top-left, warmth bottom-left, what you're holding bottom-right. */
+/* Layout: the 3D cabin fills the window. The HUD is a few small paper "windows" (cream sheets with a chocolate title bar and three dots) pinned to the corners like notes on a desk: clock + survival warnings top-left (the jobs are in the notebook, J), warmth bottom-left, what you're holding bottom-right. */
 :root{
   --paper:#F6F0E4; --paper-2:#EFE6D5; --sheet:#E2D6C2; --line:#D8C9B1;
   --ink:#33241F; --ink-2:#6E5D55; --ink-3:#9A8A80;
@@ -443,6 +443,9 @@ img.px{image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:mi
 body.hud-off .hud > :not(.cross):not(.prompt){opacity:0}
 body.hud-off .hud > *{transition:opacity .3s ease}
 body.hud-off .ui-hint{opacity:.45}
+.ui-hint.nb-new kbd:first-child{animation:nbPing 1.2s ease-in-out 3; border-color:#FFC98A}
+@keyframes nbPing{50%{background:rgba(255,201,138,.45); box-shadow:0 0 10px rgba(255,180,92,.8)}}
+body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard){opacity:0 !important; transition:opacity .2s ease}
 
 @media (max-width: 640px){ .meters, .clock{width:200px} .chores{font-size:12px} .title-inner{gap:20px} }
 @media (prefers-reduced-motion: reduce){ *{animation-duration:.01ms !important; transition:none !important} }
@@ -737,7 +740,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
   <div id="hitflash"></div>
 </div>
 
-<div class="ui-hint" id="uiHint" hidden><kbd>B</kbd><span>shop</span><kbd>H</kbd><span id="uiHintText">hide UI</span></div>
+<div class="ui-hint" id="uiHint" hidden><kbd>J</kbd><span>notebook</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span id="uiHintText">hide UI</span></div>
 <div class="dialog" id="dialog" hidden><div class="who" id="dlgWho"></div><div class="paper"><div class="line" id="dlgLine"></div><div class="more"><span>Click or E</span></div></div></div>
 <div id="fade" class="on boot"></div>
 
@@ -877,7 +880,7 @@ const vmScene = new THREE.Scene();   // first-person hands, drawn on top of the 
 
 /* ---------- Blender-built models (assets/*.glb), with the old shapes as a fallback ---------- */
 const MODELS = {};
-await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json']].map(([k, url]) =>
+await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json'], ['notebook', 'assets/notebook.json']].map(([k, url]) =>
   new Promise(res => new GLTFLoader().load(url, g => { MODELS[k] = g.scene; res(); }, undefined, e => { console.warn('Model failed to load, using built-in shapes:', url, e); res(); }))));
 function furnClone(name){
   const src = MODELS.furniture && MODELS.furniture.getObjectByName(name);
@@ -2720,6 +2723,7 @@ function updateViewModel(dt, t){
   const bob = (settings.bob ?? 1);
   hand.position.set(HAND_REST.x + swayX + Math.sin(player.bob * .5) * .012 * bob, HAND_REST.y - (1 - ease) * .35 + Math.abs(Math.cos(player.bob * .5)) * .01 * bob + swayY - player.crouch * .02, HAND_REST.z);
   hand.rotation.set(0, swayX * 1.5, swayX * -2);
+  nbUpdate(dt, t); if (NB.k > 0) hand.position.y -= smoother(NB.k) * .5;   // both hands on the notebook: what you hold drops out of view
   // axe swing: wind up, chop, follow through
   const pivot = held.obj && held.obj.getObjectByName('pivot'), AG = pivot && held.obj.userData.grip;
   if (swing){
@@ -7878,6 +7882,8 @@ const SFX = {
   voice(base){ tone({ freq:base * (1 + (Math.random() - .5) * .35), dur:.07, type:'triangle', vol:.035, verb:.05, a:.01 }); },
   ding(){ [1568, 2093].forEach((fq, i) => tone({ t:i * .12, freq:fq, dur:.9, vol:.07, verb:.4 })); tone({ freq:3136, dur:.4, vol:.02, verb:.3 }); },
   munch(){ for (let i = 0; i < 3; i++) noiseHit({ t:i * .13, dur:.06, type:'bandpass', freq:2200 + Math.random() * 900, q:1.5, vol:.14, verb:.03 }); },
+  scribble(){ for (let i = 0; i < 6; i++) noiseHit({ t:i * .05 + Math.random() * .015, dur:.03 + Math.random() * .025, type:'bandpass', freq:2600 + Math.random() * 1800, q:1.4, vol:.045, verb:.02 }); },   // a pencil tick
+  page(down){ noiseHit({ dur:.3, type:'bandpass', freq:down ? 1300 : 1700, q:.6, vol:.07, buf:'brown', verb:.05 }); noiseHit({ t:.12, dur:.14, type:'bandpass', freq:3200, q:.9, vol:.03, verb:.03 }); },   // paper and leather
   faint(){ [392, 330, 262, 196].forEach((f, i) => tone({ t:i * .35, freq:f, dur:1.2, vol:.06, verb:.6 })); },
 };
 
@@ -7998,6 +8004,17 @@ addEventListener('keydown', e => {
   if (mode === 'admin' && (e.code === 'F9' || e.code === 'Backquote' || e.code === 'Escape')){ closeAdmin(); e.preventDefault(); return; }
   if (mode === 'dialog' && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')){ advanceDialog(); e.preventDefault(); return; }
   if (mode !== 'play') return;
+  if (e.code === 'KeyJ' && !e.repeat){ toggleNotebook(); e.preventDefault(); return; }
+  if (NB.open){   // reading: the keys move the red arrow and tick jobs off, nothing reaches the world
+    if (e.code === 'Escape'){ closeNotebook(); e.preventDefault(); }
+    else if (e.code === 'KeyW' || e.code === 'ArrowUp') nbMove(-1);
+    else if (e.code === 'KeyS' || e.code === 'ArrowDown') nbMove(1);
+    else if (e.code === 'KeyA' || e.code === 'ArrowLeft') nbPage(-1);
+    else if (e.code === 'KeyD' || e.code === 'ArrowRight') nbPage(1);
+    else if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && !e.repeat){ nbClick(); e.preventDefault(); }
+    else if (e.code === 'KeyH') toggleHud();
+    return;
+  }
   if (e.code === 'KeyE' && !e.repeat){
     if (FISH.on){ fishPress(); return; }
     if (MG.dough){ doughClick(); return; }
@@ -8024,11 +8041,12 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) dragLook = false;   // drag-to-look is only a stopgap until capture works again
-  if (!locked && mode === 'play' && !dragLook) pause();
+  if (!locked && mode === 'play' && !dragLook){ if (NB.open || performance.now() - NB.closedAt < 500){ closeNotebook(); return; } pause(); }
 });
 document.addEventListener('pointerlockerror', () => { if (mode === 'intro') return; lockFailed(); });
 document.addEventListener('mousemove', e => {
   if (!(mode === 'play' || mode === 'dialog')) return;
+  if (mode === 'play' && NB.open && (locked || dragLook)){ nbMouse(e.movementX, e.movementY); return; }   // the mouse moves the arrow down the page, not your head
   if (mode === 'play' && MG.grab && (locked || dragLook)){ MG.grab(e.movementX, e.movementY); return; }
   if (locked || (dragLook && e.buttons === 1)){
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return; // ignore the odd mouse-capture spike
@@ -8039,12 +8057,13 @@ document.addEventListener('mousemove', e => {
 let downAt = 0, downX = 0, downY = 0;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 let shovelPress = false, chopPress = false;
-canvas.addEventListener('mousedown', e => { downAt = performance.now(); downX = e.clientX; downY = e.clientY; if (e.button === 0){ mouseHeld = true; if (FISH.on && mode === 'play' && (locked || dragLook)) fishPress(); shovelPress = holdShovel(); } });
+canvas.addEventListener('mousedown', e => { downAt = performance.now(); downX = e.clientX; downY = e.clientY; if (NB.open) return; if (e.button === 0){ mouseHeld = true; if (FISH.on && mode === 'play' && (locked || dragLook)) fishPress(); shovelPress = holdShovel(); } });
 addEventListener('mouseup', () => { mouseHeld = false; });
 canvas.addEventListener('mouseup', e => {
   if (e.button !== 0) return;   // left click only: the prompt shows a left click, so right and middle clicks do nothing
   if (mode === 'dialog'){ advanceDialog(); return; }
   if (mode !== 'play') return;
+  if (NB.open){ if (!locked && !dragLook) lock(); nbClick(); return; }   // reading: a click ticks the job under the arrow
   if (!locked && !dragLook){ lock(); return; }
   if (!locked && dragLook && performance.now() - lockTriedAt > 1500) lock();   // the browser refuses a capture right after one ends, so keep asking on later clicks
   if (FISH.on) return;
@@ -8129,7 +8148,8 @@ function seatUpdate(dt){
 }
 function updatePlayer(dt){
   if (mode !== 'play') return;
-  if (player.seat){ seatUpdate(dt); return; }
+  if (player.seat){ if (!NB.open) seatUpdate(dt); return; }
+  if (NB.open){ player.bob *= Math.pow(.02, dt); return; }   // reading: you stand still
   const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   const str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   if (FISH.on){ if ((fwd || str) && (FISH.phase === 'wait' || FISH.phase === 'cast' || FISH.phase === 'nibble')) stopFishing('You reel the line in.'); else return; }
@@ -9498,22 +9518,8 @@ function faint(){
 /* =========================================================
    HUD
    ========================================================= */
-const toastQ = []; let toastUntil = 0;
-function toast(text){
-  if (toastQ.includes(text)) return;
-  toastQ.push(text); if (toastQ.length > 3) toastQ.shift();
-  pumpToast();
-}
-function pumpToast(){
-  const now = performance.now();
-  if (now < toastUntil || !toastQ.length) return;
-  const text = toastQ.shift();
-  document.querySelectorAll('.toast').forEach(t => t.remove());
-  const el = document.createElement('div'); el.className = 'toast card'; el.textContent = text;
-  $('#hud').appendChild(el); setTimeout(() => el.remove(), 4000);
-  toastUntil = now + (toastQ.length ? 1700 : 600);
-  setTimeout(pumpToast, toastUntil - now + 20);
-}
+// the little messages that used to pop up at the top middle of the screen: written into the notebook's notes now
+function toast(text){ nbNote(text); }
 function word(v, words){ return words[Math.min(words.length - 1, Math.floor(v / (100 / words.length)))]; }
 /* ---------- Tutorial ----------
    The first night teaches one thing at a time, inside the chore list (top left): a short goal, one hint line with the
@@ -9660,6 +9666,7 @@ function finishWishTut(ok){
 /* Later lessons: each one waits until it matters, shows once, and is ticked off by doing it (or quietly after a while). */
 const LESSONS = [
   { key:'frost', when:() => frontFrosted() && N.time > 20, goal:'Clean the frosted window', hint:() => !G.hasCloth ? 'Take the wool cloth from the front window sill · ' + USE : 'Look at the front window and press ' + KEY('E') + ' · breathe on each pane, let go on the gold, and the cloth wipes it', at:() => { const p = (!G.hasCloth && sillCloth ? sillCloth : FROST[0].m).getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }, glow:() => !G.hasCloth ? 'cloth' : 'win0', done:() => G.learned.frost, max:60 },
+  { key:'notebook', when:() => N.time > 25, goal:'Check your notebook', hint:() => KEY('J') + ' pulls it out · tonight\'s jobs and what your guests are hoping for', done:() => G.learned.notebook, max:40 },
   { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
   { key:'snow', when:() => G.night === 1 && snowedIn() > .25, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · hold ' + KEY('Left click') + ' to dig',
     at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowClearFrac() > .7, max:70 },
@@ -9799,6 +9806,267 @@ function updateHud(t){
   { const w = $('#mYou .word'); if (N.coat) w.textContent += ' · coat';  }
   { const r = N.cabinRate || 0, w = $('#mCabin .word'); w.textContent += r < -.25 ? ' ↓↓' : r < -.06 ? ' ↓' : r > .06 ? ' ↑' : ''; }   // which way the warmth is heading
   $('#frost').style.opacity = clamp((38 - N.body) / 38, 0, .95).toFixed(2);
+}
+/* ---------- The keeper's notebook (J) ----------
+   Tonight's jobs live in a little leather journal instead of a list on the screen. J raises it in both mittens (the
+   Blender model Item_notebook, assets/notebook.json); J or Esc lowers it. The two pages are canvases drawn in a
+   handwriting face from the game's own state: the night's chores (N.chores, the sign, the challenge) on the left,
+   each guest and their wishes on the right, and the little notes that used to pop up at the top of the screen.
+   Nothing here decides whether a job is done: the game does, and the notebook reads it. What the player does is
+   tick a finished job off with the mouse (it waits, an empty box beside a finished job, until they do). */
+const NB = { open:false, k:0, rig:null, book:null, pages:[], label:null, sel:0, acc:0, accX:0, lines:[], sig:'', drawT:0, anim:{}, nope:null, born:{}, closedAt:0, ping:false };
+const NB_POSE = { pos:new THREE.Vector3(0, -.055, -.35), tilt:-.58, scale:1.22 };   // where it settles in front of the eyes
+const NB_W = 768, NB_H = 1076;                         // one page's canvas (the page is 150 x 210 mm)
+const NB_FONT = "'Segoe Print', 'Ink Free', 'Bradley Hand', 'Comic Sans MS', cursive";
+const NB_INK = '#2E3550', NB_BROWN = '#5B3A27', NB_PENCIL = 'rgba(70,64,60,.92)', NB_RED = '#A8443A';
+function nbBusy(){ return mode !== 'play' || !N || FISH.on || swing || CAT.carried || MG.pour || MG.dough || MG.frostWin || MG.season || MG.drop || MG.grab || MG.scoop || MG.catHold || !$('#mgPad').hidden || player.y > .01; }
+function toggleNotebook(){ if (NB.open) closeNotebook(); else openNotebook(); }
+function openNotebook(){
+  if (NB.open || nbBusy() || !MODELS.notebook) return;
+  if (!NB.rig) nbBuild();
+  if (!NB.rig) return;
+  NB.open = true; NB.ping = false; $('#uiHint').classList.remove('nb-new'); document.body.classList.add('nb-open');
+  NB.sel = Math.min(NB.sel, Math.max(0, NB.lines.length - 1)); NB.acc = NB.accX = 0; NB.sig = '';
+  SFX.page(); G.learned = G.learned || {}; if (!G.learned.notebook){ G.learned.notebook = true; saveGame(); }
+}
+function closeNotebook(){
+  if (!NB.open) return;
+  NB.open = false; NB.closedAt = performance.now(); document.body.classList.remove('nb-open'); SFX.page(true);
+}
+// one finished-job note for later: the little messages that used to pop up at the top of the screen
+function nbNote(text){
+  if (!N) return;
+  const L = N.nbNotes = N.nbNotes || [];
+  const was = L.findIndex(n => n.text === text); if (was === 0) return; if (was > 0) L.splice(was, 1);
+  L.unshift({ text, at:performance.now() }); if (L.length > 6) L.pop();
+  if (!NB.open){ NB.ping = true; const h = $('#uiHint'); h.classList.remove('nb-new'); void h.offsetWidth; h.classList.add('nb-new'); }
+}
+function nbBuild(){
+  const src = MODELS.notebook.getObjectByName('Item_notebook'); if (!src) return;
+  const rig = new THREE.Group(), book = src.clone(true);
+  book.scale.setScalar(NB_POSE.scale); rig.add(book); rig.visible = false; vmRoot.add(rig);
+  const mkTex = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c);
+    t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return { c, t }; };
+  book.traverse(o => { if (!o.isMesh) return;
+    o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = false;
+    if (/^NbPage[LR]$/.test(o.name)){ const p = mkTex(NB_W, NB_H); p.side = o.name.slice(-1); NB.pages[p.side === 'L' ? 0 : 1] = p;
+      o.material = new THREE.MeshStandardMaterial({ map:p.t, roughness:.95, emissive:0xffffff, emissiveMap:p.t, emissiveIntensity:.16, side:THREE.DoubleSide }); }
+    if (o.name === 'NbLabel'){ const p = mkTex(256, 128); NB.label = p; nbDrawLabel(p);
+      o.material = new THREE.MeshStandardMaterial({ map:p.t, roughness:.95, side:THREE.DoubleSide }); } });
+  // both mittens hold it by its outer edges, thumbs over the page, forearms running back to the shoulders
+  const S = NB_POSE.scale, rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(NB_POSE.tilt, 0, 0));
+  const inv = rot.clone().invert();
+  [[1, [.2, -.34, .08]], [-1, [-.2, -.34, .08]]].forEach(([s, sh]) => {
+    const at = new THREE.Vector3(s * .174 * S, -.062 * S, .002);   // just outside the page block, so the mitten covers the margin, not the writing
+    const shoulder = new THREE.Vector3(...sh).sub(NB_POSE.pos).applyQuaternion(inv);
+    const a = makeArm({ at:at.toArray(), dir:shoulder.sub(at).toArray(), along:[0, 1, 0], back:[s, 0, -.35], pose:'grip', scale:ARM_SCALE * .86 }, s < 0);
+    if (a){ a.traverse(o => { if (o.isMesh) o.castShadow = false; }); rig.add(a); }
+  });
+  NB.rig = rig; NB.book = book;
+}
+function nbDrawLabel(p){
+  const x = p.c.getContext('2d'); x.fillStyle = '#EFE2C4'; x.fillRect(0, 0, 256, 128);
+  x.strokeStyle = 'rgba(91,58,39,.55)'; x.lineWidth = 3; x.strokeRect(9, 9, 238, 110);
+  x.fillStyle = NB_BROWN; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '600 34px ' + NB_FONT; x.fillText('Cabin Log', 128, 54);
+  x.font = '20px ' + NB_FONT; x.fillStyle = 'rgba(91,58,39,.8)'; x.fillText('the keeper', 128, 92);
+  p.t.needsUpdate = true;
+}
+// the paper itself, made once: warm cream, a little fibre and speckle, yellowed toward the edges, ruled lines
+let NB_PAPER = null;
+function nbPaper(side){
+  if (!NB_PAPER){
+    NB_PAPER = [0, 1].map(s => {
+      const c = document.createElement('canvas'); c.width = NB_W; c.height = NB_H; const x = c.getContext('2d'), rr = rng(31 + s);
+      x.fillStyle = '#F5EAD3'; x.fillRect(0, 0, NB_W, NB_H);
+      const gx = s ? 0 : NB_W, g = x.createLinearGradient(gx, 0, s ? NB_W : 0, 0);   // a soft shadow into the gutter
+      g.addColorStop(0, 'rgba(120,90,50,.16)'); g.addColorStop(.12, 'rgba(120,90,50,0)'); x.fillStyle = g; x.fillRect(0, 0, NB_W, NB_H);
+      const v = x.createRadialGradient(NB_W / 2, NB_H / 2, NB_H * .35, NB_W / 2, NB_H / 2, NB_H * .75);   // age at the edges
+      v.addColorStop(0, 'rgba(200,160,90,0)'); v.addColorStop(1, 'rgba(190,140,70,.18)'); x.fillStyle = v; x.fillRect(0, 0, NB_W, NB_H);
+      for (let i = 0; i < 2600; i++){ x.fillStyle = `rgba(${rr() < .5 ? '120,95,60' : '255,250,240'},${.05 + rr() * .08})`; x.fillRect(rr() * NB_W, rr() * NB_H, 1 + rr() * 2, 1 + rr() * 2); }
+      x.strokeStyle = 'rgba(140,110,70,.07)'; x.lineWidth = 1;
+      for (let i = 0; i < 160; i++){ const px = rr() * NB_W, py = rr() * NB_H, a = rr() * Math.PI, l = 6 + rr() * 18; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
+      x.strokeStyle = 'rgba(110,140,170,.28)'; x.lineWidth = 2;   // ruled lines
+      for (let y = NB_TOP; y < NB_H - 50; y += NB_LH){ x.beginPath(); x.moveTo(26, y); x.lineTo(NB_W - 26, y); x.stroke(); }
+      x.strokeStyle = 'rgba(190,90,80,.3)'; x.beginPath(); x.moveTo(s ? 104 : NB_W - 64, 30); x.lineTo(s ? 104 : NB_W - 64, NB_H - 30); x.stroke();   // the margin
+      if (!s){   // a faint ring where a mug of cocoa once sat
+        x.strokeStyle = 'rgba(140,90,45,.13)'; x.lineWidth = 7; x.beginPath(); x.arc(NB_W - 170, NB_H - 160, 66, .3, Math.PI * 1.85); x.stroke();
+        x.lineWidth = 2; x.beginPath(); x.arc(NB_W - 170, NB_H - 160, 58, 1, Math.PI * 1.6); x.stroke(); }
+      return c;
+    });
+  }
+  return NB_PAPER[side];
+}
+const NB_TOP = 158, NB_LH = 62;
+// tonight's jobs, read from the game: { key, text, kind:'head'|'task'|'guest'|'need'|'note', state:'todo'|'done'|'failed' }
+function nbEntries(){
+  const L = [], Rr = [], cat = G.catName;
+  const ch = N.chores || {};
+  const job = (key, text, done) => L.push({ key, text, kind:'task', state:done ? 'done' : 'todo' });
+  L.push({ key:'h-night', text:'Night ' + G.night, kind:'title' });
+  L.push({ key:'h-wx', text:($('#stormWord').textContent || '').trim(), kind:'date' });
+  L.push({ key:'h-tonight', text:'Tonight', kind:'head' });
+  job('open', 'Flip the sign on the door to Open', !!N.open);
+  job('fire', 'Keep the fire going', !!ch.fire);
+  job('door', 'Let the first guest in', !!ch.door);
+  job('soup', 'Cook a pot of something hot', !!ch.soup);
+  job('guest', 'See every guest fed', !!ch.guest);
+  job('cocoa', 'Have a mug of cocoa yourself', !!ch.cocoa);
+  if (ch.cookies || guests.some(g => g.needs && g.needs.sweet)) job('cookies', 'Bake a tray of cookies', !!ch.cookies);
+  if (N.challenge) L.push({ key:'ch-' + N.challenge, text:'★ ' + CHALLENGES[N.challenge].text.replace('the cat', cat) + ' (+' + CHALLENGES[N.challenge].bonus + ')', kind:'task', state:challengeDone() ? 'done' : 'todo' });
+  const here = guests.filter(g => ['sitting', 'fed', 'arriving', 'asleep'].includes(g.state));
+  const nx = nextJob(here);
+  if (canSleep()) L.push({ key:'n-sleep', text:'Everyone is settled. Sleep when you are ready.', kind:'next' });
+  else if (nx) L.push({ key:'n-next', text:'Next: ' + nx, kind:'next' });
+  Rr.push({ key:'h-guests', text:'Guests', kind:'head' });
+  if (!here.length) Rr.push({ key:'g-none', text:N.open ? 'No one yet. Listen for a knock.' : 'No one yet. The sign still says Closed.', kind:'note' });
+  here.forEach(g => {
+    const id = guestId(g), st = g.state === 'arriving' ? 'coming in' : g.state === 'asleep' ? 'asleep' : g.arguing ? 'bickering, talk to them' : g.state === 'fed' && g.eatT > 0 ? 'eating' : '';
+    Rr.push({ key:id, text:g.data.name, sub:st, kind:'guest' });
+    Object.entries(g.needs || {}).forEach(([k, v]) => Rr.push({ key:id + ':' + k + ':' + g.data.name, text:needInfo(g, k).title, kind:'need', state:v.done ? 'done' : v.failed ? 'failed' : 'todo' }));
+  });
+  const road = guests.filter(g => g.state === 'none').length;
+  if (road) Rr.push({ key:'g-road', text:road === 1 ? 'One more traveler on the road.' : road + ' more on the road.', kind:'note' });
+  const notes = (N.nbNotes || []).slice(0, 4);
+  if (notes.length){ Rr.push({ key:'h-notes', text:'Notes', kind:'head' }); notes.forEach((n, i) => Rr.push({ key:'note' + n.at, text:n.text, kind:'small' })); }
+  return [L, Rr];
+}
+// a stable little wobble per line, so the writing isn't machine-straight
+function nbWob(key){ let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0; return ((h >>> 0) % 1000) / 1000; }
+function nbWrap(x, text, w){
+  const words = String(text).split(' '), out = []; let line = '';
+  for (const wd of words){ const t = line ? line + ' ' + wd : wd; if (x.measureText(t).width > w && line){ out.push(line); line = wd; } else line = t; }
+  if (line) out.push(line); return out;
+}
+function nbBox(x, cx, cy, s, wob){   // a hand-drawn square, never quite square
+  x.strokeStyle = NB_INK; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath();
+  const j = k => (nbWob(wob + k) - .5) * 3;
+  x.moveTo(cx - s + j('a'), cy - s + j('b')); x.lineTo(cx + s + j('c'), cy - s + j('d')); x.lineTo(cx + s + j('e'), cy + s + j('f')); x.lineTo(cx - s + j('g'), cy + s + j('h')); x.closePath(); x.stroke();
+}
+function nbTick(x, cx, cy, k){   // the tick, drawn as far as k (0..1) along its two strokes
+  x.strokeStyle = NB_INK; x.lineWidth = 5; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath();
+  const a = [cx - 13, cy - 2], b = [cx - 3, cy + 11], c = [cx + 20, cy - 24], k1 = Math.min(1, k / .35), k2 = clamp((k - .35) / .65, 0, 1);
+  x.moveTo(...a); x.lineTo(a[0] + (b[0] - a[0]) * k1, a[1] + (b[1] - a[1]) * k1);
+  if (k2 > 0) x.lineTo(b[0] + (c[0] - b[0]) * k2, b[1] + (c[1] - b[1]) * k2);
+  x.stroke();
+}
+function nbDrawPage(side, list, now){
+  const p = NB.pages[side]; if (!p) return;
+  const x = p.c.getContext('2d'); x.drawImage(nbPaper(side), 0, 0);
+  const ticks = N.nbTicks = N.nbTicks || {};
+  const left = side === 0 ? 58 : 128, right = side === 0 ? NB_W - 84 : NB_W - 40;
+  let y = side === 0 ? 74 : NB_TOP - 14, fs = 38;
+  // shrink the writing a little if a busy night would run off the bottom of the page
+  const need = list.reduce((s, e) => s + (e.kind === 'small' ? 1.4 : e.kind === 'need' || e.kind === 'task' ? 1.15 : 1.1), 0);
+  const room = (NB_H - 70 - y) / NB_LH; if (need > room) fs = Math.max(26, fs * room / need);
+  const lh = NB_LH * fs / 38;
+  x.textBaseline = 'alphabetic';
+  list.forEach(e => {
+    const w = nbWob(e.key), rot = (w - .5) * .012, born = NB.born[e.key], reveal = born ? clamp((now - born) / 450, 0, 1) : 1;
+    x.save(); x.translate(0, y); x.rotate(rot);
+    const clipW = reveal < 1 ? (right - left) * reveal + 40 : 1e4;
+    if (reveal < 1){ x.beginPath(); x.rect(0, -lh, left + clipW, lh * 4); x.clip(); }
+    if (e.kind === 'title'){ x.font = '600 60px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText(e.text, left, 0);
+      const tw = x.measureText(e.text).width; x.strokeStyle = 'rgba(91,58,39,.6)'; x.lineWidth = 3; x.beginPath(); x.moveTo(left, 14); x.quadraticCurveTo(left + tw / 2, 20 + w * 4, left + tw + 10, 11); x.stroke();
+      nbSnowflake(x, right - 34, -18, 22); y += 50; }
+    else if (e.kind === 'date'){ x.font = '28px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText(e.text, left + 2, 0); y = NB_TOP + NB_LH - 12; }
+    else if (e.kind === 'head'){ x.font = '600 ' + Math.round(fs * 1.12) + 'px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText(e.text, left, 0);
+      const tw = x.measureText(e.text).width; x.strokeStyle = 'rgba(91,58,39,.45)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(left - 2, 8); x.lineTo(left + tw + 6, 6 + w * 3); x.stroke(); y += lh * 1.1; }
+    else if (e.kind === 'task' || e.kind === 'need'){
+      const ind = e.kind === 'need' ? 34 : 0, bx = left + ind + 16, tx = bx + 34;
+      x.font = (e.kind === 'need' ? '' : '600 ') + fs + 'px ' + NB_FONT;
+      const lines = nbWrap(x, e.text, right - tx);
+      const sel = NB.open && NB.lines[NB.sel] && NB.lines[NB.sel].key === e.key;
+      if (sel){ x.fillStyle = 'rgba(255,214,110,.32)'; x.beginPath(); x.roundRect(tx - 10, -fs * .95, Math.min(right - tx + 16, x.measureText(lines[0]).width + 22), lh * (lines.length - 1) + fs * 1.35, 10); x.fill();
+        nbArrow(x, bx - 30, -fs * .32); }
+      nbBox(x, bx, -fs * .32, 11, e.key);
+      const ticked = ticks[e.key], an = NB.anim[e.key];
+      x.fillStyle = e.state === 'failed' ? 'rgba(120,110,105,.75)' : ticked ? 'rgba(46,53,80,.62)' : NB_INK;
+      lines.forEach((ln, i) => x.fillText(ln, tx, i * lh));
+      if (e.state === 'failed'){ x.strokeStyle = NB_RED; x.lineWidth = 3.5; x.lineCap = 'round';   // a cross in the box, and a wavy line through the words
+        x.beginPath(); x.moveTo(bx - 8, -fs * .32 - 8); x.lineTo(bx + 8, -fs * .32 + 8); x.moveTo(bx + 8, -fs * .32 - 8); x.lineTo(bx - 8, -fs * .32 + 8); x.stroke();
+        lines.forEach((ln, i) => { const lw = x.measureText(ln).width; x.beginPath(); for (let u = 0; u <= lw; u += 6) x.lineTo(tx + u, i * lh - fs * .3 + Math.sin(u * .25) * 2.5); x.stroke(); }); }
+      else if (ticked || an){ const k = an ? clamp((now - an) / 380, 0, 1) : 1; nbTick(x, bx + 2, -fs * .32, k);
+        const k2 = an ? clamp((now - an - 300) / 420, 0, 1) : 1;   // then a line through the job
+        if (k2 > 0){ x.strokeStyle = 'rgba(46,53,80,.75)'; x.lineWidth = 2.5; x.lineCap = 'round';
+          lines.forEach((ln, i) => { const lw = x.measureText(ln).width * k2; x.beginPath(); x.moveTo(tx - 4, i * lh - fs * .32 + w * 3); x.lineTo(tx + lw + 4, i * lh - fs * .3 - w * 2); x.stroke(); }); } }
+      else if (e.state === 'done'){ const lw = x.measureText(lines[lines.length - 1]).width; x.font = '25px ' + NB_FONT; x.fillStyle = 'rgba(60,118,56,.95)'; x.fillText('done! tick it', tx + Math.min(right - tx - 140, lw + 16), (lines.length - 1) * lh - 2); }
+      if (NB.nope && NB.nope.key === e.key && now - NB.nope.at < 1400){ x.font = '20px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.globalAlpha = 1 - clamp((now - NB.nope.at - 900) / 500, 0, 1); x.fillText('not yet', right - 70, 20); x.globalAlpha = 1; }
+      e._y0 = y - fs; e._y1 = y + lh * (lines.length - 1) + 10;
+      y += lh * lines.length;
+    }
+    else if (e.kind === 'guest'){ x.font = '600 ' + fs + 'px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText(e.text, left + 6, 0);
+      if (e.sub){ const tw = x.measureText(e.text).width; x.font = Math.round(fs * .74) + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('· ' + e.sub, left + 16 + tw, 0); }
+      y += lh; }
+    else if (e.kind === 'next'){ x.font = fs * .92 + 'px ' + NB_FONT; x.fillStyle = '#7A4B2A'; const lines = nbWrap(x, e.text, right - left - 40);
+      nbArrow(x, left + 8, lh * .3 - fs * .3); y += lh * .3; lines.forEach((ln, i) => x.fillText(ln, left + 34, lh * .3 + i * lh * .9)); y += lh * .9 * lines.length; }
+    else if (e.kind === 'note' || e.kind === 'small'){ const sm = e.kind === 'small'; x.font = Math.round(fs * (sm ? .8 : .88)) + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL;
+      const lines = nbWrap(x, (sm ? '· ' : '') + e.text, right - left - 20).slice(0, 3); lines.forEach((ln, i) => x.fillText(ln, left + (sm && i ? 18 : 4), i * lh * (sm ? .7 : .8)));
+      y += lh * (sm ? .7 : .8) * lines.length + (sm ? lh * .18 : lh * .2); }
+    x.restore();
+  });
+  if (side === 0){   // how to use it, in pencil at the foot of the page
+    x.font = '23px ' + NB_FONT; x.fillStyle = 'rgba(80,74,70,.85)'; x.fillText('mouse: choose · click: tick it off · J or Esc: put away', left, NB_H - 36); }
+  else nbPine(x, NB_W - 86, NB_H - 66, 34);
+  p.t.needsUpdate = true;
+}
+function nbArrow(x, cx, cy){
+  x.strokeStyle = NB_RED; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(cx - 14, cy + 1); x.quadraticCurveTo(cx - 4, cy - 2, cx + 10, cy); x.moveTo(cx + 2, cy - 7); x.lineTo(cx + 11, cy); x.lineTo(cx + 2, cy + 7); x.stroke();
+}
+function nbSnowflake(x, cx, cy, r){
+  x.strokeStyle = 'rgba(80,110,150,.55)'; x.lineWidth = 2.5; x.lineCap = 'round';
+  for (let i = 0; i < 6; i++){ const a = i * Math.PI / 3, ex = cx + Math.cos(a) * r, ey = cy + Math.sin(a) * r; x.beginPath(); x.moveTo(cx, cy); x.lineTo(ex, ey);
+    const mx = cx + Math.cos(a) * r * .6, my = cy + Math.sin(a) * r * .6; x.moveTo(mx, my); x.lineTo(mx + Math.cos(a + .7) * r * .3, my + Math.sin(a + .7) * r * .3); x.moveTo(mx, my); x.lineTo(mx + Math.cos(a - .7) * r * .3, my + Math.sin(a - .7) * r * .3); x.stroke(); }
+}
+function nbPine(x, cx, cy, h){
+  x.strokeStyle = 'rgba(70,110,70,.55)'; x.lineWidth = 2.5; x.lineJoin = 'round'; x.beginPath();
+  x.moveTo(cx, cy - h); x.lineTo(cx - h * .32, cy - h * .45); x.lineTo(cx - h * .12, cy - h * .48); x.lineTo(cx - h * .45, cy); x.lineTo(cx + h * .45, cy); x.lineTo(cx + h * .12, cy - h * .48); x.lineTo(cx + h * .32, cy - h * .45); x.closePath(); x.stroke();
+  x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx, cy + h * .22); x.stroke();
+}
+// mouse and keys while the notebook is up: move the red arrow from job to job, click (or E / Space) to tick one off
+function nbMove(d){ if (!NB.lines.length) return; const n = clamp(NB.sel + d, 0, NB.lines.length - 1); if (n !== NB.sel){ NB.sel = n; SFX.tick(); } }
+function nbPage(dir){   // jump to the first job on the other page
+  const i = NB.lines.findIndex(l => l.page === (dir > 0 ? 1 : 0)); if (i >= 0 && NB.lines[NB.sel] && NB.lines[NB.sel].page !== (dir > 0 ? 1 : 0)){ NB.sel = i; SFX.tick(); } }
+function nbMouse(dx, dy){
+  NB.acc += dy; NB.accX += dx;
+  while (NB.acc > 46){ NB.acc -= 46; nbMove(1); } while (NB.acc < -46){ NB.acc += 46; nbMove(-1); }
+  if (NB.accX > 110){ NB.accX = 0; nbPage(1); } else if (NB.accX < -110){ NB.accX = 0; nbPage(-1); }
+}
+function nbClick(){
+  const l = NB.lines[NB.sel]; if (!l || NB.k < .9) return;
+  const ticks = N.nbTicks = N.nbTicks || {};
+  if (l.state === 'done' && !ticks[l.key]){ ticks[l.key] = true; NB.anim[l.key] = performance.now(); SFX.scribble(); }
+  else if (l.state === 'todo'){ NB.nope = { key:l.key, at:performance.now() }; SFX.wood(); }
+}
+// every frame: raise or lower the book, keep the pages up to date while it's in view
+function nbUpdate(dt, t){
+  if (NB.open && mode !== 'play' && mode !== 'paused') closeNotebook();   // a guest wants a word, the night ends...
+  NB.k = clamp(NB.k + (NB.open ? dt / .42 : -dt / .32), 0, 1);
+  if (!NB.rig){ return; }
+  NB.rig.visible = NB.k > 0;
+  if (NB.k <= 0) return;
+  const e = NB.open ? 1 - Math.pow(1 - NB.k, 3) : NB.k * NB.k * (3 - 2 * NB.k);
+  const P = NB_POSE.pos;
+  NB.rig.position.set(P.x + (1 - e) * .05 + swayX * .4, P.y - (1 - e) * .42 + Math.sin(t * 1.3) * .0025, P.z + (1 - e) * .06);
+  NB.rig.rotation.set(NB_POSE.tilt - (1 - e) * .9 + Math.sin(t * .9) * .006, swayX * .6, (1 - e) * .18 + Math.sin(t * .7) * .004);
+  const left = NB.book.getObjectByName('NbLeft');
+  if (left) left.rotation.y = (1 - smoother(clamp((NB.k - .25) / .75, 0, 1))) * .5 * (NB.open ? 1 : .6);   // the front half settles open as it comes up
+  // the pages: redraw when what they say changes, and every frame while a tick or a new line is being written
+  const now = performance.now();
+  const [L, Rr] = nbEntries();
+  const sel = [...L.map(e => [0, e]), ...Rr.map(e => [1, e])].filter(([, e]) => e.kind === 'task' || e.kind === 'need');
+  const prevKey = NB.lines[NB.sel] && NB.lines[NB.sel].key;
+  NB.lines = sel.map(([page, e]) => ({ key:e.key, page, state:e.state }));
+  if (prevKey){ const i = NB.lines.findIndex(l => l.key === prevKey); if (i >= 0) NB.sel = i; }
+  NB.sel = clamp(NB.sel, 0, Math.max(0, NB.lines.length - 1));
+  if (NB.open) [...L, ...Rr].forEach(e => { if (!(e.key in NB.born)) NB.born[e.key] = NB.sig ? now : 0; });   // lines that appear while you read get written in
+  const animating = Object.values(NB.anim).some(a => now - a < 800) || Object.values(NB.born).some(b => b && now - b < 500) || (NB.nope && now - NB.nope.at < 1500);
+  const sig = JSON.stringify([L, Rr, NB.sel, NB.open, N.nbTicks]);
+  if (sig !== NB.sig || (animating && now - NB.drawT > 33)){
+    NB.sig = sig; NB.drawT = now;
+    nbDrawPage(0, L, now); nbDrawPage(1, Rr, now);
+  }
+  for (const k in NB.anim) if (now - NB.anim[k] > 900) delete NB.anim[k];
 }
 /* ---------- Hand-drawn pixel sprites ----------
    Every sprite is drawn by hand, one character per pixel, fill colours only. The renderer centres it, then adds a
@@ -10319,47 +10587,20 @@ function nextJob(here){
   return null;
 }
 function checklist(){
-  const L = [], cat = G.catName;
-  const T = tutLines();
-  if (tutActive()){   // first night: the card teaches; the list keeps to a freezing warning and your guests
-    if (N.body < 35) L.push(['You are freezing. Warm up by the fire', 'urgent']);
-    guests.filter(g => ['arriving', 'sitting', 'fed', 'asleep'].includes(g.state)).forEach(g => {
-      const p = pending(g); L.push([g.data.name + ' ' + (g.state === 'arriving' ? '<span class="dim">coming in</span>' : p.length ? p.map(k => `<span class="wi">${needInfo(g, k).e}</span>`).join('') : '<span class="dim">' + (g.state === 'asleep' ? 'asleep' : 'content') + '</span>'), 'sub' + (p.length ? '' : ' done')]); });
-    return L;
-  }
-  L.push(...T);
+  // The jobs, the guests and what they're hoping for live in the notebook (J) now. Up here stay only the survival
+  // warnings that can't wait: freezing, a drift at the door, a knock, the open door, the fire going out.
+  const L = [];
+  if (N.body < 35) L.push(['You are freezing. Warm up by the fire', 'urgent']);
+  if (tutActive()) return L;
   const woodHint = N.wood ? N.wood + ' firewood left' : N.pile ? 'split a log from the porch pile' : 'fell a pine for logs';
-  if (!N.open) L.unshift(['Flip the sign on the door to Open when you are ready', '']);
-  // at most two things that can't wait
-  const urgent = [];
-  if (N.body < 35) urgent.push(['You are freezing. Warm up by the fire', 'urgent']);
-  if (N.drift > 0) urgent.push(['Dig out the drift at the door', 'urgent']);
-  if (anyKnocking()) urgent.push(['Someone is knocking', 'urgent']);
-  else if (N.doorOpen && !guests.some(g => g.state === 'arriving')) urgent.push(['Close the door', 'urgent']);
-  if (N.fire < 20) urgent.push(['The fire is nearly out (' + woodHint + ')', 'urgent']);
-  else if (N.fire < 40) urgent.push(['Feed the fire soon', '']);
-  if (N.pot === 'cooking' && N.fire < 25) urgent.push(['The pot has gone off the boil', 'urgent']);
-  { const sv = snowedIn(); if (sv > .55) urgent.push(['Shovel the path (' + Math.round(snowClearFrac() * 100) + '% clear)', sv > .75 ? 'urgent' : '']); }
-  L.push(...urgent.slice(0, 2));
-  // one line per guest: their name and what they're hoping for, as icons (look at them for the details)
-  const here = guests.filter(g => g.state === 'sitting' || g.state === 'fed' || g.state === 'arriving' || g.state === 'asleep');
-  here.forEach(g => {
-    const nm = g.data.name;
-    if (g.state === 'arriving') return L.push([nm + ' <span class="dim">coming in</span>', 'sub']);
-    if (g.state === 'asleep') return L.push([nm + ' <span class="dim">asleep</span>', 'sub done']);
-    if (g.arguing) return L.push([nm + ' <span class="dim">is bickering · talk to them</span>', 'sub urgent']);
-    const p = pending(g);
-    if (!p.length) return L.push([nm + ' <span class="dim">' + (g.state === 'fed' && g.eatT > 0 ? 'eating' : 'content') + '</span>', 'sub done']);
-    const low = p.some(k => g.needs[k].t / g.needs[k].max < .3);
-    L.push([nm + ' ' + p.map(k => `<span class="wi${g.needs[k].t / g.needs[k].max < .3 ? ' low' : ''}">${needInfo(g, k).e}</span>`).join(''), 'sub' + (low ? ' urgent' : '')]);
-  });
-  const road = guests.filter(g => g.state === 'none').length;
-  if (road) L.push([road === 1 ? 'One more traveler on the road' : road + ' more on the road', 'sub dim']);
-  // the single most useful next step
-  const nx = !tutView && nextJob(here); if (nx) L.push(['Next: ' + nx, 'goal']);
-  if (N.challenge) L.push(['★ ' + CHALLENGES[N.challenge].text.replace('the cat', cat), 'bonus' + (challengeDone() ? ' done' : '')]);
-  if (canSleep()) L.push(['Everyone is settled. Sleep when you are ready', 'goal']);
-  return L.slice(0, T.length ? 11 : 9);
+  if (N.drift > 0) L.push(['Dig out the drift at the door', 'urgent']);
+  if (anyKnocking()) L.push(['Someone is knocking', 'urgent']);
+  else if (N.doorOpen && !guests.some(g => g.state === 'arriving')) L.push(['Close the door', 'urgent']);
+  if (N.fire < 20) L.push(['The fire is nearly out (' + woodHint + ')', 'urgent']);
+  else if (N.fire < 40) L.push(['Feed the fire soon', '']);
+  if (N.pot === 'cooking' && N.fire < 25) L.push(['The pot has gone off the boil', 'urgent']);
+  { const sv = snowedIn(); if (sv > .55) L.push(['Shovel the path (' + Math.round(snowClearFrac() * 100) + '% clear)', sv > .75 ? 'urgent' : '']); }
+  return L.slice(0, 3);
 }
 function tipText(){
   if (N.doorOpen && !anyKnocking()) return 'The door is open. The heat is pouring out.';
@@ -10385,7 +10626,7 @@ function tipText(){
    ========================================================= */
 const clockObj = new THREE.Clock();
 let titleT = 0, breathT = 1;
-addEventListener('wheel', e => { if (mode === 'play' && N && Math.abs(e.deltaY) > 2) cycleItem(e.deltaY > 0 ? 1 : -1); }, { passive:true });
+addEventListener('wheel', e => { if (mode === 'play' && N && Math.abs(e.deltaY) > 2){ if (NB.open) nbMove(e.deltaY > 0 ? 1 : -1); else cycleItem(e.deltaY > 0 ? 1 : -1); } }, { passive:true });
 let frameN = 0;
 function frame(){
   requestAnimationFrame(frame);
@@ -10604,7 +10845,7 @@ function frame(){
 
   // interaction prompt
   if (mode === 'play'){
-    const id = lookTarget(); hoverId = id;
+    const id = NB.open ? null : lookTarget(); hoverId = id;
     let p = promptFor(id); const el = $('#prompt');
     // mid-dig, or a moment after, the bar stays up even when the boards under the crosshair are already bare
     if (!p && G.hasShovel && isOutside() && (MG.scoop || snowUnderAim() || (snowBarFx && performance.now() - snowBarFx.t < 1600))) p = ['Hold', '', false, clearArea[lastSnowArea], AREA_NAME[lastSnowArea]];
@@ -10670,6 +10911,7 @@ const GUIDE = () => [
   ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.'],
   ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
   ['Frosty windows', 'On the coldest nights frost creeps over the glass. Take the wool cloth from the front window sill, look at a window and press ' + KEY('E') + ', then breathe on each pane and the cloth wipes it: hold ' + KEY('E') + ' (or click, then click again) and let go while the thaw is on the gold. Hold too long and the meltwater freezes in streaks. A clear front window gives the window seat its view.'],
+  ['Your notebook', KEY('J') + ' pulls out your notebook: tonight\'s jobs on the left, your guests and their wishes on the right, and notes on what just happened. Move the mouse to point at a job and click to tick it off once it\'s done. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
 ];
@@ -10679,11 +10921,11 @@ function replayTutorial(){
 }
 $('#btnGuide').addEventListener('click', () => {
   const v = $('#journalView'); v.innerHTML = `<div class="gkick">How to keep the inn</div><h2 class="gtitle">Guide</h2><div class="journal guide">${GUIDE().map(([h, t]) => `<div class="jcard"><b>${h}</b><span>${t}</span></div>`).join('')}</div><div class="gbtns"><button class="tbtn" id="btnGuideReplay" type="button">Replay the tutorial</button><button class="tbtn tback" id="btnJBack" type="button"><span>Back</span><kbd>Esc</kbd></button></div>`;
-  $('#btnGuideReplay').addEventListener('click', () => { replayTutorial(); resume(); toast('The tutorial is back on. Follow the list at the top left.'); });
+  $('#btnGuideReplay').addEventListener('click', () => { replayTutorial(); resume(); toast('The tutorial is back on.'); });
   $('#btnJBack').addEventListener('click', () => tShow('main', '#btnGuide')); tShow('journal', '#btnJBack');
 });
 $('#btnReplayTut').addEventListener('click', () => {
-  if (mode === 'paused'){ replayTutorial(); resume(); toast('The tutorial is back on. Follow the list at the top left.'); return; }
+  if (mode === 'paused'){ replayTutorial(); resume(); toast('The tutorial is back on.'); return; }
   if (!loadGame()){ $('#replayTutSub').textContent = 'A new game always starts with it'; return; }
   G = loadGame(); replayTutorial(); $('#replayTutSub').textContent = 'On. It plays when you next continue';
 });
