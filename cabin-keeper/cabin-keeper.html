@@ -2952,10 +2952,11 @@ const COOKIE = {
   choc:  { name:'Chocolate chip', a:'a chocolate chip cookie', pl:'chocolate chip cookies', up:null,           dough:0xE9C690, gold:0xD49A55, burnt:0x6B3E1E, dot:'#3E2416' },
   sugar: { name:'Sugar',          a:'a sugar cookie',          pl:'sugar cookies',          up:'sugarcookie',  dough:0xF6E5C2, gold:0xEFD39C, burnt:0x7A4A26, dot:null },
   snick: { name:'Snickerdoodle',  a:'a snickerdoodle',         pl:'snickerdoodles',         up:'snickerdoodle', dough:0xE7C089, gold:0xD9A866, burnt:0x6E4020, dot:'#8E5228' },
+  ginger:{ name:'Gingerbread',    a:'a gingerbread man',       pl:'gingerbread men',        up:'gingerbread',   dough:0xC98A52, gold:0xA8642E, burnt:0x5A3018, dot:'#FFF8EE' },
 };
 const cookieKinds = () => Object.keys(COOKIE).filter(k => !COOKIE[k].up || U(COOKIE[k].up));
 // each guest has a favourite; kids always go for sugar cookies
-function cookieFav(g){ if (g.data.kid) return 'sugar'; let h = 0; for (const ch of g.data.key || g.data.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ['choc', 'sugar', 'snick'][h % 3]; }
+function cookieFav(g){ if (g.data.kid) return 'sugar'; let h = 0; for (const ch of g.data.key || g.data.name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return ['choc', 'sugar', 'snick', 'ginger'][h % 4]; }
 const KIT_AT = [-2.65, 1.5];
 const DOUGH_SPOTS = [[30, 34], [56, 34], [82, 34], [30, 56], [56, 56], [82, 56]];
 function startDough(){
@@ -2993,7 +2994,18 @@ const hexMix = (a, b, t) => { t = clamp(t, 0, 1); const r = ((a >> 16) & 255) + 
   return '#' + [r, g, bl].map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); };
 // how a cookie looks at a bake level: raw dough at 0, golden at .5, dark past 1
 function cookieCol(k, b){ const C = COOKIE[k]; return b <= .5 ? hexMix(C.dough, C.gold, b / .5) : hexMix(C.gold, C.burnt, (b - .5) / .7); }
+function pGinger(x, cx, cy, r, b, raw){   // a little gingerbread man on the pad: head, body, arms out, legs apart
+  const col = cookieCol('ginger', b), sh = 'rgba(20,10,6,.35)';
+  [[0, -.55, .36, .34], [0, .05, .42, .46], [-.55, -.08, .34, .17], [.55, -.08, .34, .17], [-.25, .62, .18, .34], [.25, .62, .18, .34]].forEach(([dx, dy, rx, ry]) => pEll(x, cx + dx * r + .5, cy + dy * r + 1, rx * r, ry * r, sh));
+  [[0, -.55, .36, .34], [0, .05, .42, .46], [-.55, -.08, .34, .17], [.55, -.08, .34, .17], [-.25, .62, .18, .34], [.25, .62, .18, .34]].forEach(([dx, dy, rx, ry]) => pEll(x, cx + dx * r, cy + dy * r, rx * r, ry * r, col));
+  if (raw) return;
+  const ic = COOKIE.ginger.dot;
+  pRect(x, cx - r * .15, cy - r * .62, 1, 1, ic); pRect(x, cx + r * .1, cy - r * .62, 1, 1, ic);       // icing eyes
+  [-.1, .15, .4].forEach((dy, i) => pRect(x, cx, cy + dy * r, 1, 1, i === 1 ? '#4E9A4E' : '#D23A3A'));   // candy buttons
+  pRect(x, cx - r * .85, cy - r * .12, 1, 2, ic); pRect(x, cx + r * .8, cy - r * .12, 1, 2, ic);       // icing cuffs
+}
 function pCookie(x, cx, cy, r, k, b, raw){
+  if (k === 'ginger') return pGinger(x, cx, cy, r, b, raw);
   const col = cookieCol(k, b), sd = Math.round(cx * 7 + cy * 3);
   pEll(x, cx + .5, cy + 1, r, r * .8, 'rgba(20,10,6,.35)');
   pEll(x, cx, cy, r, r * (raw ? .85 : .8), col);
@@ -5209,6 +5221,7 @@ const UPGRADES = [
   { id:'cookies',  cat:'Kitchen',  name:'Cookie baking',          cost:55,  desc:'A Dutch oven and a baking set. Bake chocolate chip cookies to share: guests rate higher and tip more.' },
   { id:'sugarcookie', cat:'Kitchen', name:'Recipe: sugar cookies', cost:30, need:'cookies', desc:'Pale and buttery, covered in sprinkles. Kids go wild for them.' },
   { id:'snickerdoodle', cat:'Kitchen', name:'Recipe: snickerdoodles', cost:40, need:'cookies', desc:'Rolled in cinnamon sugar, with a crackled top. Plenty of guests swear by them.' },
+  { id:'gingerbread', cat:'Kitchen', name:'Recipe: gingerbread men', cost:35, need:'cookies', desc:'Spiced with ginger and cinnamon, iced with little cuffs and candy buttons. The most wintry cookie there is.' },
   { id:'fishstew', cat:'Kitchen',  name:"Recipe: fisherman's stew", cost:40, desc:'Fish from the pond, a potato, an onion. Some travelers will ask for nothing else.' },
   { id:'kettle2',  cat:'Kitchen',  name:'Copper kettle',          cost:25,  desc:'Cocoa is ready twice as fast.' },
   { id:'cot',      cat:'Rooms',    name:'Guest cot',              cost:60,  desc:'Room for a second guest each night.' },
@@ -6797,6 +6810,7 @@ const COOKIE_FAV = {
   choc:['Chocolate chip! The proper kind. You have no idea how much I needed this.', 'Still melty in the middle. Oh, that is my favourite.'],
   sugar:['Sprinkles! Sugar cookies are the best cookies. Everyone knows that.', 'A sugar cookie! I always pick these first.'],
   snick:['A snickerdoodle! Nobody makes these anymore. My favourite.', 'Cinnamon sugar. Oh, you have made my whole week.'],
+  ginger:['A gingerbread man! I always bite the head off first. Is that terrible?', 'Gingerbread. Now it really feels like winter.'],
 };
 const COOKIE_CRISP = ['A little crispy round the edges. I like them that way. Mostly.', 'Well done, as they say. Very well done. Thank you, though.'];
 const COOKIE_LINES = ['A cookie? Still warm! You spoil your guests.', 'Oh, these are lovely. Did you bake them here?', 'My grandmother made cookies like this. Thank you.', 'Is that icing? I am going to remember this place.'];
