@@ -29,6 +29,7 @@ globals().update({k: v for k, v in ns.items() if not k.startswith('__')})
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = ARGS[0] if ARGS else os.path.join(HERE, '..', 'assets')
 PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
+ONLY = ARGS[ARGS.index('--only') + 1].split(',') if '--only' in ARGS else None   # preview just these props (name prefixes)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def mat2(name, hexcol, rough=.85, metal=0.0, emit=None, strength=1.0, alpha=1.0):
@@ -1087,6 +1088,149 @@ for gx in (-.1, .1): put(torus('SledLogTie', .07, .005, A(gx, .22, .33), ROPE, r
 put(tube('SledRope', [A(-.15, .12, -.42), A(-.05, .05, -.6), A(0, .02, -.8), A(.05, .03, -1.0)], .008, ROPE, seg=5), v)
 put(tube('SledRope2', [A(.15, .12, -.42), A(.05, .05, -.6)], .008, ROPE, seg=5), v)
 
+
+# ================================================================ the doctor's bag, the porta-potty, and the animals who come to the porch
+# blobs and pivots in game axes (x right, y up, z toward the viewer), like GA()
+def gblob(name, A, elems, m, res=.02, ratio=.5):
+    return blob(name, [{**e, 'co': A(*e['co']), **({'size': (e['size'][0], e['size'][2], e['size'][1])} if 'size' in e else {})} for e in elems], m, res=res, ratio=ratio)
+def glimb(A, a, b, r0, r1, step=.03):
+    a, b = Vector(a), Vector(b); n = max(2, int((b - a).length / step) + 1)
+    return [{'co': tuple(a.lerp(b, i / (n - 1))), 'r': r0 + (r1 - r0) * i / (n - 1)} for i in range(n)]
+def gpivot(name, A, at, parent): return empty(name, A(*at), parent)
+
+# ---- the doctor's bag: a black leather Gladstone bag with a hinged brass frame along the top, a rolled handle, a
+#      brass clasp and corner studs (Carry_ convention: grip at the origin, the bag below it, front -Y)
+x = 72.0; r = item('Carry_doctorbag', x)
+DBL, DBD, DBB = mat2('DocBagLeather', 0x2A2024, .55), mat2('DocBagSeam', 0x1A1416, .6), mat2('DocBagBrass', 0xD9A441, .3, .7)
+prof = [(-.085, -.26), (.085, -.26), (.096, -.2), (.088, -.14), (.058, -.095), (.03, -.078), (-.03, -.078), (-.058, -.095), (-.088, -.14), (-.096, -.2)]
+bag = plate('DocBagBody', prof, .34, DBL, bevel=.018); bag.rotation_euler = (0, 0, math.pi / 2); bag.location = (x, 0, 0); put(bag, r)
+put(box('DocBagBase', (.35, .18, .022), (x, 0, -.258), DBD, bevel=.008), r)
+for s in (-1, 1): put(tube('DocBagJaw', [(x - .165, s * .028, -.074), (x + .165, s * .028, -.074)], .008, DBB, seg=6), r)
+put(handle_arc('DocBagHandle', .13, .06, .011, DBL, z0=-.06, y=0, cx=x), r)
+for s in (-1, 1): put(box('DocBagHandleFoot', (.026, .03, .016), (x + s * .065, 0, -.064), DBB, bevel=.004), r)
+put(box('DocBagClasp', (.036, .014, .03), (x, -.05, -.088), DBB, rot=(-.6, 0, 0), bevel=.004), r)
+for s in (-1, 1): put(box('DocBagStrap', (.026, .008, .13), (x + s * .1, -.093, -.19), DBD, bevel=.002), r)
+for s in (-1, 1): put(box('DocBagBuckle', (.032, .01, .026), (x + s * .1, -.099, -.16), DBB, bevel=.003), r)
+for sx in (-1, 1): put(ico('DocBagStud', .008, (x + sx * .15, -.087, -.25), DBB, sub=1), r)
+
+# ---- the porta-potty: a cosy wooden privy booth for inside the cabin. Origin on the floor at the middle of its
+#      footprint, door on the front (+z in game axes). A child empty "PottyDoor" sits on the hinge (the door swings round
+#      it); "PottySignFree" / "PottySignBusy" are the little vacant / engaged slider the game switches; inside there's a
+#      bench with a seat and lid, a roll of paper and a pine air freshener.
+x0 = 74.0; A = GA(x0); v = item('Prop_portapotty', x0)
+PW1, PW2, PW3 = mat2('PottyPlank1', 0x8A6A4A, .9), mat2('PottyPlank2', 0x7A5A3D, .9), mat2('PottyPlank3', 0x96744F, .9)
+PTR, PRF, PST = mat2('PottyTrim', 0x5A3E2A, .85), mat2('PottyRoof', 0x4A3A30, .85), mat2('PottySeat', 0xEDE6D6, .5)
+PMOON, PBR = mat2('PottyMoon', 0x2A1D18, .9), mat2('PottyBrass', 0xD9A441, .3, .7)
+W, D, H = .9, .86, 2.02
+put(gbox('PottyFloor', (W, .05, D), A(0, .025, 0), PTR, bevel=.01), v)
+for k in range(6):   # walls of vertical boards
+    m = (PW1, PW2, PW3)[k % 3]; gx = -W / 2 + .075 + k * .15
+    put(gbox('PottyBackBoard', (.148, H, .045), A(gx, .05 + H / 2, -D / 2 + .0225), m, bevel=.006), v)
+for s in (-1, 1):
+    for k in range(6):
+        m = (PW2, PW3, PW1)[k % 3]; gz = -D / 2 + .072 + k * .143
+        put(gbox('PottySideBoard', (.045, H, .141), A(s * (W / 2 - .0225), .05 + H / 2, gz), m, bevel=.006), v)
+    for gy in (.4, 1.62): put(gbox('PottySideBatten', (.02, .07, D - .06), A(s * (W / 2 + .008), gy, 0), PTR, bevel=.004), v)
+    put(gbox('PottyVent', (.022, .03, .3), A(s * (W / 2 + .005), 1.86, 0), PMOON, bevel=.004), v)
+    put(gbox('PottyCornerPost', (.06, H + .02, .06), A(s * (W / 2 - .01), .06 + H / 2, D / 2 - .02), PTR, bevel=.008), v)
+put(gbox('PottyHeader', (W, .1, .06), A(0, H + .01, D / 2 - .02), PTR, bevel=.008), v)
+roof_y = H + .1
+put(gbox('PottyRoof', (W + .16, .06, D + .16), A(0, roof_y, .0), PRF, bevel=.015), v)
+put(gbox('PottyRoofCap', (W + .2, .03, .08), A(0, roof_y + .04, D / 2 + .06), PTR, bevel=.006), v)
+put(tube('PottyFlue', [A(.24, roof_y, -.22), A(.24, roof_y + .3, -.22)], .035, PTR, seg=10), v)
+put(cone('PottyFlueCap', .07, .02, .06, A(.24, roof_y + .33, -.22), PRF, verts=10), v)
+# the door, on its hinge at the left front corner
+hinge = gpivot('PottyDoor', A, (-W / 2 + .05, 0, D / 2 - .01), v)
+DW = W - .12
+for k in range(5):
+    m = (PW1, PW3, PW2)[k % 3]
+    put(gbox('PottyDoorBoard', (DW / 5 - .004, 1.84, .035), A(-W / 2 + .06 + DW / 10 + k * DW / 5, 1.0, D / 2 - .01), m, bevel=.005), hinge)
+for gy in (.35, 1.0, 1.62): put(gbox('PottyDoorBrace', (DW - .02, .08, .02), A(-W / 2 + .06 + DW / 2, gy, D / 2 + .016), PTR, bevel=.005), hinge)
+put(gbox('PottyDoorDiag', (.05, .82, .02), A(-W / 2 + .06 + DW / 2, .68, D / 2 + .018), PTR, rot=(0, .78, 0), bevel=.004), hinge)
+moon = cone('PottyMoonHole', .085, .085, .012, A(-W / 2 + .06 + DW / 2, 1.78, D / 2 + .012), PMOON, verts=24, rot=(math.pi / 2, 0, 0)); put(moon, hinge)
+put(cone('PottyMoonBite', .072, .072, .014, A(-W / 2 + .06 + DW / 2 + .05, 1.8, D / 2 + .016), PW1, verts=24, rot=(math.pi / 2, 0, 0)), hinge)
+for gy in (.3, 1.7):
+    put(gbox('PottyHinge', (.16, .03, .012), A(-W / 2 + .1, gy, D / 2 + .022), PMOON, bevel=.003), v)
+put(ico('PottyKnob', .025, A(W / 2 - .13, 1.0, D / 2 + .04), PBR, sub=2), hinge)
+put(gbox('PottySignPlate', (.12, .05, .012), A(W / 2 - .14, 1.22, D / 2 + .022), PBR, bevel=.004), hinge)
+put(gbox('PottySignFree', (.05, .03, .006), A(W / 2 - .165, 1.22, D / 2 + .03), mat2('PottyGreen', 0x5FA35A, .5)), hinge)
+put(gbox('PottySignBusy', (.05, .03, .006), A(W / 2 - .115, 1.22, D / 2 + .03), mat2('PottyRed', 0xC0392B, .5)), hinge)
+# inside: the bench, the seat and lid, the paper, the little pine
+put(gbox('PottyBench', (W - .1, .46, .42), A(0, .28, -D / 2 + .255), PW2, bevel=.012), v)
+put(gbox('PottyBenchTop', (W - .08, .035, .46), A(0, .52, -D / 2 + .26), PW3, bevel=.008), v)
+put(torus('PottySeatRing', .13, .03, A(0, .55, -D / 2 + .25), PST, seg=20, ring=6), v)
+lid = gbox('PottyLid', (.3, .02, .34), A(0, .73, -D / 2 + .08), PST, rot=(1.35, 0, 0), bevel=.008); put(lid, v)
+put(tube('PottyPaperRod', [A(W / 2 - .05, .85, -.05), A(W / 2 - .05, .85, .1)], .006, PBR, seg=6), v)
+put(tube('PottyPaper', [A(W / 2 - .09, .85, -.04), A(W / 2 - .09, .85, .08)], .055, PST, seg=14), v)
+put(tube('PottyPaperHole', [A(W / 2 - .09, .85, -.042), A(W / 2 - .09, .85, .082)], .02, PTR, seg=10), v)
+for k in range(3): put(cone('PottyPine', .05 - k * .012, .004, .07, A(-W / 2 + .12, 1.42 + k * .04, -.1), mat2('PottyPineGreen', 0x2E6B3A, .7), verts=8), v)
+put(tube('PottyPineString', [A(-W / 2 + .12, 1.55, -.1), A(-W / 2 + .06, 1.7, -.1)], .002, M['Line'], seg=4), v)
+put(gbox('PottyHook', (.03, .03, .1), A(-W / 2 + .05, 1.5, .1), PBR, bevel=.004), v)
+
+# ---- the polar bear: big, cream white, a long neck and a narrow head with a Roman nose, small round ears, hindquarters
+#      higher than the shoulders, huge furry paws with black claws. Faces +z (game). Pivots: "Body" (the whole animal),
+#      "Head" (at the base of the neck), "LegFL", "LegFR", "LegBL", "LegBR" (at the shoulder and hip joints).
+x0 = 77.0; A = GA(x0); bear = item('Animal_polarbear', x0)
+PBF, PBS, PBN, PBC, PBE = mat2('PolarFur', 0xF2EEE2, 1.0), mat2('PolarFurShade', 0xD2CAB6, 1.0), mat2('PolarNose', 0x1E1A1E, .35), mat2('PolarClaw', 0x2A2420, .45), mat2('PolarEye', 0x14100E, .2)
+body = gpivot('Body', A, (0, 0, 0), bear)
+tor = gblob('PolarTorso', A, [{'co': (0, .95, -.42), 'r': .36, 'size': (1, .95, 1.1)}, {'co': (0, .86, -.02), 'r': .38, 'size': (1, .94, 1.25)},
+    {'co': (0, .9, .36), 'r': .34, 'size': (1, 1, 1)}, {'co': (0, 1.0, .28), 'r': .2}, {'co': (0, .93, .62), 'r': .22, 'size': (.95, 1, 1.15)},
+    {'co': (0, .97, .76), 'r': .17}, {'co': (0, .98, -.8), 'r': .06}], PBF, res=.03)
+paint(tor, [(PBS, lambda c, n: n.z < -.45)]); put(tor, body)
+head = gpivot('Head', A, (0, .97, .74), body)
+hd = gblob('PolarHead', A, [{'co': (0, 1.0, .96), 'r': .19, 'size': (.95, .9, 1.15)}, {'co': (0, .965, 1.16), 'r': .105, 'size': (.85, .78, 1.4)}, {'co': (0, 1.06, 1.04), 'r': .085}], PBF, res=.016)
+paint(hd, [(PBS, lambda c, n: n.z < -.6)]); put(hd, head)
+put(ico('PolarNose', .036, A(0, .985, 1.315), PBN, sub=2, scale=(1.25, 1, .8)), head)
+put(gbox('PolarMouth', (.1, .008, .07), A(0, .915, 1.22), PBN, bevel=.003), head)
+for s in (1, -1):
+    put(ico('PolarEye', .017, A(s * .078, 1.075, 1.12), PBE, sub=2), head)
+    put(gblob('PolarEar', A, [{'co': (s * .12, 1.15, .9), 'r': .045, 'size': (1, 1, .55)}], PBF, res=.01), head)
+    put(ico('PolarEarIn', .022, A(s * .12, 1.15, .925), PBS, sub=1, scale=(1, 1, .4)), head)
+def bear_leg(name, at, knee, foot, r0, r1, r2):
+    pv = gpivot(name, A, at, body)
+    put(gblob('PolarLeg', A, glimb(A, at, knee, r0, r1) + glimb(A, knee, foot, r1, r2) + [{'co': (foot[0], .065, foot[2] + .07), 'r': .12, 'size': (1, .5, 1.35)}], PBF, res=.02), pv)
+    for k in range(4): put(cone('PolarClaw', .012, .002, .05, A(foot[0] - .06 + k * .04, .04, foot[2] + .22), PBC, verts=5, rot=(-math.pi / 2 - .3, 0, 0)), pv)
+    return pv
+for s, sd in ((1, 'L'), (-1, 'R')):
+    bear_leg('LegF' + sd, (s * .2, .82, .4), (s * .2, .45, .44), (s * .2, .12, .44), .15, .12, .1)
+    bear_leg('LegB' + sd, (s * .21, .88, -.45), (s * .21, .45, -.52), (s * .21, .12, -.44), .19, .13, .1)
+
+# ---- the reindeer: a brown coat, a pale shaggy mane under the neck and a white rump, dark slender legs on black split
+#      hooves, big branching antlers with a flat brow tine, a soft dark nose ("ReindeerNose", which Rudolph wears red).
+#      Faces +z. Pivots: "Body", "Head" (at the base of the neck: the neck and head dip together), "LegFL/FR/BL/BR".
+x0 = 80.0; A = GA(x0); deer = item('Animal_reindeer', x0)
+RB, RL, RD, RH = mat2('DeerCoat', 0x7A5A40, .95), mat2('DeerMane', 0xE8E0CC, 1.0), mat2('DeerLeg', 0x3E2E22, .9), mat2('DeerHoof', 0x1E1A1A, .5)
+RA, RN, RE = mat2('DeerAntler', 0xC8B08A, .75), mat2('ReindeerNose', 0x2A2420, .4), mat2('DeerEye', 0x14100E, .2)
+body = gpivot('Body', A, (0, 0, 0), deer)
+tor = gblob('DeerTorso', A, [{'co': (0, 1.0, -.02), 'r': .29, 'size': (.85, .86, 1.85)}, {'co': (0, 1.03, -.4), 'r': .24, 'size': (.9, .95, 1)}, {'co': (0, .99, .38), 'r': .26, 'size': (.85, 1, 1)}], RB, res=.022)
+paint(tor, [(RL, lambda c, n: n.z < -.55)]); put(tor, body)
+put(gblob('DeerRump', A, [{'co': (0, 1.04, -.62), 'r': .13, 'size': (1.3, 1, .6)}, {'co': (0, 1.1, -.64), 'r': .06, 'size': (1, 1.4, 1)}], RL, res=.014), body)
+head = gpivot('Head', A, (0, 1.12, .55), body)
+put(gblob('DeerNeck', A, glimb(A, (0, 1.1, .5), (0, 1.44, .88), .14, .095), RB, res=.02), head)
+put(gblob('DeerMane', A, [{'co': (0, 1.07 + k * .062, .62 + k * .06), 'r': .085 - k * .008, 'size': (.9, 1.5, .8)} for k in range(5)], RL, res=.016), head)
+hd = gblob('DeerHead', A, [{'co': (0, 1.53, .99), 'r': .11, 'size': (.85, .85, 1.35)}, {'co': (0, 1.48, 1.13), 'r': .075, 'size': (.95, .85, 1.2)}], RB, res=.014)
+paint(hd, [(RL, lambda c, n: n.z < -.6)]); put(hd, head)
+put(ico('ReindeerNose', .034, A(0, 1.485, 1.205), RN, sub=2, scale=(1.1, 1, .85)), head)
+for s in (1, -1):
+    put(ico('DeerEye', .015, A(s * .066, 1.57, 1.02), RE, sub=2), head)
+    ear = cone('DeerEar', .035, .004, .1, A(s * .1, 1.61, .93), RB, verts=6, rot=(0, -s * 1.1, 0)); ear.scale = (1, .45, 1); put(ear, head)
+    sx = lambda gx: s * gx   # one antler: the main beam sweeps back and up, tines off it, a flat brow tine over the face
+    beam = [(sx(.05), 1.62, 0.95), (sx(.12), 1.77, 0.89), (sx(.2), 1.92, 0.81), (sx(.27), 2.04, 0.81), (sx(.31), 2.11, 0.89)]
+    put(tube('DeerAntler', [A(*p) for p in beam], .02, RA, seg=8, r_of=lambda t: .03 - t * .016), head)
+    for a, b in (((sx(.2), 1.92, 0.81), (sx(.23), 2.06, 0.71)), ((sx(.26), 2.03, 0.81), (sx(.35), 2.13, 0.75)), ((sx(.14), 1.8, 0.88), (sx(.2), 1.88, 0.99)), ((sx(.31), 2.11, 0.89), (sx(.33), 2.16, 0.99))):
+        put(tube('DeerTine', [A(*a), A(*b)], .01, RA, seg=6, r_of=lambda t: .012 - t * .007), head)
+    put(tube('DeerBrowTine', [A(sx(.08), 1.68, 0.93), A(sx(.07), 1.74, 1.05), A(sx(.04), 1.72, 1.11)], .01, RA, seg=6, r_of=lambda t: .012 - t * .005), head)
+    put(gbox('DeerBrowShovel', (.05, .008, .06), A(sx(.045), 1.725, 1.09), RA, rot=(.4, 0, 0), bevel=.003), head)
+def deer_leg(name, at, mid, foot, r0, r1):
+    pv = gpivot(name, A, at, body)
+    put(gblob('DeerUpperLeg', A, glimb(A, at, mid, r0, r1), RB, res=.016), pv)
+    put(gblob('DeerLowerLeg', A, glimb(A, mid, foot, .036, .03), RD, res=.012), pv)
+    for s in (1, -1): put(gblob('DeerHoof', A, [{'co': (foot[0] + s * .018, .035, foot[2] + .025), 'r': .03, 'size': (.8, 1, 1.4)}], RH, res=.008), pv)
+    return pv
+for s, sd in ((1, 'L'), (-1, 'R')):
+    deer_leg('LegF' + sd, (s * .13, .95, .38), (s * .13, .55, .4), (s * .13, .06, .4), .08, .045)
+    deer_leg('LegB' + sd, (s * .13, 1.0, -.4), (s * .13, .58, -.5), (s * .13, .06, -.42), .11, .05)
+
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
@@ -1098,7 +1242,7 @@ if PREVIEW:
     bpy.context.view_layer.update()
     for rt in roots:
         objs = [o for o in rt.children_recursive if o.type == 'MESH']
-        if not objs: continue
+        if not objs or (ONLY and not any(rt.name.startswith(k) for k in ONLY)): continue
         pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
         lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))); hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
         c = (lo + hi) / 2; size = max((hi - lo).length, .05)

@@ -690,6 +690,8 @@ if PREVIEW or '--costumes' in ARGS:
         'toymaker': ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail'],
         'hiker': ['Scarf', 'ScarfTail'], 'mailman': ['Button0', 'Button1', 'Button2', 'CoatPlacket'],
         'fisherman': ['Scarf', 'ScarfTail', 'Hair_short', 'Button0', 'Button1', 'Button2', 'BootCuffL', 'BootCuffR'],
+        'musician': ['Hair_short'], 'doctor': ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2'],
+        'chef': ['Hair_short', 'Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail'],
     }
     pdir = os.path.join(OUT, 'previews') if not PREVIEW else OUT
     os.makedirs(pdir, exist_ok=True)
