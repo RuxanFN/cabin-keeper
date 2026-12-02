@@ -198,6 +198,28 @@ sol = rib.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = .0005
 select_only(rib); bpy.ops.object.modifier_apply(modifier=sol.name)
 parts['R'].append(rib)
 
+# index tabs: three stiff paper tabs glued between the sheets of the right-hand block, poking up past its top edge,
+# each a different faded colour. Their fronts are UV-mapped 0..1 so the game writes the section names on them.
+TABS = [('NbTab0', .036, 0xD9B66A), ('NbTab1', .083, 0xA9BC93), ('NbTab2', .130, 0xD08B6C)]
+TW, TH, TT, TR = .041, .021, .0009, .005
+for name, cx, col in TABS:
+    m = mat(name, col, .9)
+    z0, z1 = PH / 2 - .006, PH / 2 + TH
+    # outline in (x, z), counter-clockwise: bottom edge, up the right side, round both top corners, down the left
+    prof = [(cx - TW / 2, z0), (cx + TW / 2, z0)]
+    for k in range(5):
+        a = math.pi / 2 * k / 4
+        prof.append((cx + TW / 2 - TR + TR * math.cos(a), z1 - TR + TR * math.sin(a)))
+    for k in range(5):
+        a = math.pi / 2 + math.pi / 2 * k / 4
+        prof.append((cx - TW / 2 + TR + TR * math.cos(a), z1 - TR + TR * math.sin(a)))
+    n = len(prof); yf = -T * .55
+    vs = [(x, yf, z) for x, z in prof] + [(x, yf + TT, z) for x, z in prof]
+    uvs = [((x - (cx - TW / 2)) / TW, (z - z0) / (z1 - z0)) for x, z in prof] * 2
+    fs = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    o = mesh_obj(name, vs, fs, m, uvs)
+    parts['R'].append(o)
+
 # the elastic band: it runs down the outside of the back cover and, open, hangs in a loose loop off its edge
 xe = G0 + PW + OV - .016
 band = box('NbBand', (.0045, .0009, PH + 2 * OVZ + .002), (xe, CT + .00055, 0), TAPE, bevel=.0002)
