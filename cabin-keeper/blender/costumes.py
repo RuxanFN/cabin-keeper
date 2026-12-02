@@ -497,3 +497,151 @@ add(box('ChefTowel', (.07, .02, .16), (-.17, sk.y + .03, .82), mat('ChefTowel', 
 for k in range(2): add(box('ChefTowelStripe', (.072, .022, .01), (-.17, sk.y + .03, .78 + k * .05), APS, rot=(0, .15, -.4)), G['t'])
 for s, sd in SIDES:
     add(torus('ChefCuff' + sd, .052, .018, (s * .275, 0, .8), TOQ, seg=12, ring=4), G['f' + sd])
+
+# ======================================================================== three regular residents (not special visitors)
+# They wear the base coat in their own role colour (the game recolours Coat/CoatDark/Pants/Mitt per character) and these
+# costume groups on top, brought up to the knight's level of detail.
+COATM, COATDM, PANTM, TRIMM = (bpy.data.materials[n] for n in ('Coat', 'CoatDark', 'Pants', 'Trim'))
+coat = rig['CoatBody']
+def on_front(x, z, push=.006): f = front_of(coat, x, z); return Vector((x, f.y - push, z))
+def back_of(x, z): return surf(coat, (x, 1, z), (0, -1, 0))
+
+# ---------------------------------------------------------------- the Detective (Inspector Moss)
+# A belted, double-breasted trench coat: the skirt hangs to the knee in two panels that ride on the thighs (so it swings
+# with each step and folds when he sits), wide storm lapels and a turned-up collar, epaulettes, a gun flap on the right
+# shoulder, cuff straps with buckles, two rows of horn buttons. A brown fedora with a pinched crown and a band, a briar
+# pipe in the corner of the mouth, and a brass magnifying glass on a cord, tucked in the breast pocket.
+FEDORA = mat('Fedora', 0x4A3A2E, .8); FEDBAND = mat('FedoraBand', 0x1E1A18, .6); HORN = mat('HornButton', 0x3A2A1E, .4)
+BRIAR = mat('Briar', 0x5A3420, .5); LENSM = mat('MagnifierGlass', 0xBFE0F0, .05)
+G = groups('detective')
+add(cone('FedoraCrown', .152, .132, .15, (0, .01, 1.7), FEDORA, verts=18), G['h'])
+add(blob('FedoraTop', [{'co': (-.045, .01, 1.775), 'r': .07, 'size': (1, 1.6, .4)}, {'co': (.045, .01, 1.775), 'r': .07, 'size': (1, 1.6, .4)}], FEDORA, res=.01, ratio=.5), G['h'])
+fb = cone('FedoraBrim', .27, .27, .012, (0, .02, 1.63), FEDORA, verts=24); fb.scale = (1, 1.1, 1); fb.rotation_euler = (-.16, 0, 0); add(fb, G['h'])   # snapped down at the front
+add(torus('FedoraBand', .15, .018, (0, .01, 1.655), FEDBAND, seg=20, ring=4), G['h'])
+add(box('FedoraBow', (.03, .01, .025), (.13, -.06, 1.645), FEDBAND, rot=(0, 0, .6)), G['h'])
+# the pipe: stem from the mouth corner, bowl hanging down and out
+mp = face_pt(-.035, 1.43)
+add(tube_strap('PipeStem', [(mp.x, mp.y - .005, 1.43), (-.06, mp.y - .05, 1.415), (-.075, mp.y - .08, 1.405)], .008, FEDBAND, seg=6), G['h'])
+add(cone('PipeBowl', .024, .018, .05, (-.08, mp.y - .09, 1.425), BRIAR, verts=10), G['h'])
+add(torus('PipeRim', .021, .004, (-.08, mp.y - .09, 1.45), FEDBAND, seg=10, ring=3), G['h'])
+# collar and lapels
+add(torus('TrenchCollar', .1, .034, (0, .015, 1.31), COATM, seg=18, ring=5), G['t'])
+for s in (1, -1):
+    a = on_front(s * .08, 1.22, .012)
+    add(box('TrenchLapel', (.075, .018, .17), (s * .085, a.y, 1.16), COATDM, rot=(-.1, s * .12, s * .38), bevel=.006), G['t'])
+    add(box('TrenchEpaulette', (.1, .05, .012), (s * .2, .0, 1.27), COATDM, rot=(0, s * -.2, 0), bevel=.005), G['t'])
+    add(ico('TrenchEpBtn', .009, (s * .16, -.01, 1.28), HORN, sub=1), G['t'])
+gf = on_front(-.11, 1.15, .012); add(box('TrenchGunFlap', (.13, .016, .12), (-.12, gf.y, 1.14), COATDM, rot=(-.1, 0, -.06), bevel=.006), G['t'])
+for s in (1, -1):
+    for k in range(3):
+        z = 1.1 - k * .09; p = on_front(s * .065, z, .006); add(ico('TrenchButton', .013, (s * .065, p.y, z), HORN, sub=1, scale=(1, .55, 1)), G['t'])
+add(hem('TrenchBelt', coat, .022, COATDM, z=.9), G['t'])
+bf = on_front(0, .9, .02); add(box('TrenchBuckle', (.055, .012, .045), (0, bf.y, .9), HORN, bevel=.005), G['t'])
+add(box('TrenchBeltTail', (.05, .012, .1), (.04, bf.y + .002, .85), COATDM, rot=(0, 0, .15), bevel=.004), G['t'])
+bk = back_of(0, 1.12); add(box('TrenchStormFlap', (.32, .014, .14), (0, bk.y + .006, 1.12), COATDM, rot=(.08, 0, 0), bevel=.006), G['t'])
+for s in (1, -1):   # slash pockets
+    p = on_front(s * .12, .78, .01); add(box('TrenchPocket', (.1, .014, .03), (s * .12, p.y, .78), COATDM, rot=(0, 0, s * -.35), bevel=.004), G['t'])
+# the magnifying glass in the breast pocket: handle down, lens peeking up over the edge, a cord to a buttonhole
+bp = on_front(.11, 1.05, .012)
+add(box('TrenchBreastPocket', (.09, .012, .08), (.11, bp.y, 1.04), COATDM, bevel=.004), G['t'])
+add(torus('MagnifierRim', .03, .006, (.11, bp.y - .008, 1.12), GOLDC, rot=(math.pi / 2, 0, .2), seg=14, ring=3), G['t'])
+add(cone('MagnifierLens', .027, .027, .004, (.11, bp.y - .008, 1.12), LENSM, verts=14, rot=(math.pi / 2, 0, 0)), G['t'])
+add(tube_strap('MagnifierCord', [(.11, bp.y - .01, 1.09), (.09, bp.y - .015, 1.06), (.065, bp.y - .01, 1.1)], .003, GOLDC, seg=4), G['t'])
+# the skirt: a panel round each thigh, flaring a little toward the knee, with a hem band
+for s, sd in SIDES:
+    # wide enough at the top to tuck up under the coat and meet in the middle, so it reads as one long skirt with a slit
+    add(cone('TrenchSkirt' + sd, .15, .138, .36, (s * .085, .012, .48), COATM, verts=16), G['l' + sd])
+    add(torus('TrenchSkirtHem' + sd, .15, .011, (s * .085, .012, .305), COATDM, seg=16, ring=4), G['l' + sd])
+    add(box('TrenchSkirtSeam' + sd, (.012, .012, .3), (s * .2, .0, .48), COATDM, rot=(0, s * .04, 0)), G['l' + sd])
+    add(torus('TrenchCuff' + sd, .054, .012, (s * .275, 0, .76), COATDM, seg=12, ring=4), G['f' + sd])
+    add(box('TrenchCuffBuckle' + sd, (.02, .012, .018), (s * .275, -.055, .76), HORN), G['f' + sd])
+
+# ---------------------------------------------------------------- the Hockey Player (Dutch Lindqvist)
+# A team jersey (the coat, in the team colour) with white and red stripes round the sleeves and the hem, a laced V-neck,
+# a big white 9 on the back and a little crest on the chest; padded hockey gloves with cuffs; padded breezers over the
+# hips; striped socks over shin guards; a helmet with a chin strap; and his stick strapped across his back.
+JWHITE = mat('JerseyWhite', 0xF4EEE2, .8); JRED = mat('JerseyRed', 0xC0392B, .8); HELM = mat('HockeyHelmet', 0x1F2E4A, .35)
+BREEZ = mat('Breezers', 0x1E2230, .7); GLOVE = mat('HockeyGlove', 0xB8322A, .6); GLOVED = mat('HockeyGloveD', 0x7A1F1A, .6)
+STICKW = mat('StickWood', 0xC9A06A, .6); TAPE = mat('StickTape', 0x1C1A1E, .7); SKATE = mat('SkateBoot', 0x1C1A1E, .5); BLADE = mat('SkateBlade', 0xC8CED4, .25)
+G = groups('hockey')
+add(blob('HelmetShell', [{'co': (0, .015, 1.585), 'r': .168, 'size': (1, 1.12, .78)}, {'co': (0, .06, 1.53), 'r': .13, 'size': (1.1, 1, .8)}], HELM, res=.013, ratio=.5), G['h'])
+for k in range(3): add(box('HelmetVent', (.02, .1, .008), (-.05 + k * .05, .03, 1.705), BLACKC), G['h'])
+for s in (1, -1):
+    add(box('HelmetEarGuard', (.025, .07, .08), (s * .158, .0, 1.5), HELM, bevel=.012), G['h'])
+    add(tube_strap('HelmetChinStrap', [(s * .155, -.03, 1.46), (s * .1, -.09, 1.38), (0, -.1, 1.355)], .006, BLACKC, seg=4), G['h'])
+add(box('HelmetVisorEdge', (.24, .03, .016), (0, -.15, 1.62), BLACKC, rot=(-.3, 0, 0), bevel=.005), G['h'])
+# jersey stripes and neck
+for z, m in ((.7, JWHITE), (.665, JRED)): add(hem('JerseyHem', coat, .016, m, z=z, sink=.5), G['t'])
+nk = on_front(0, 1.24, .006)
+add(box('JerseyVNeck', (.09, .014, .1), (0, nk.y, 1.23), JWHITE, rot=(-.1, 0, 0), bevel=.004), G['t'])
+for k in range(3): add(box('JerseyLace', (.06, .008, .004), (0, nk.y - .008, 1.25 - k * .03), BLACKC, rot=(0, 0, .5 if k % 2 else -.5)), G['t'])
+cp = on_front(-.08, 1.05, .006); add(ico('JerseyCrest', .045, (-.08, cp.y, 1.05), JWHITE, sub=2, scale=(1, .25, 1.1)), G['t'])
+add(box('JerseyCrestStar', (.03, .012, .03), (-.08, cp.y - .01, 1.05), JRED, rot=(0, .78, 0)), G['t'])
+# the number 9 on the back, in raised felt
+b9 = back_of(0, 1.0).y + .006
+for (x, z, w, h) in ((0, 1.13, .1, .022), (-.045, 1.09, .022, .08), (.045, 1.06, .022, .16), (0, 1.05, .1, .022), (-.01, .98, .08, .022)):
+    add(box('JerseyNine', (w, .012, h), (x, b9, z), JWHITE), G['t'])
+for s, sd in SIDES:
+    for z, m in ((.9, JWHITE), (.865, JRED), (.83, JWHITE)): add(torus('JerseySleeve' + sd, .057, .011, (s * .275, 0, z), m, seg=12, ring=4), G['f' + sd])
+    add(torus('JerseyShoulder' + sd, .07, .012, (s * .27, 0, 1.13), JWHITE, rot=(0, math.pi / 2, 0), seg=12, ring=4), G['a' + sd])
+    # gloves: a padded back, a stiff cuff, finger rolls
+    add(blob('GloveBack' + sd, [{'co': (s * .275, -.005, .68), 'r': .07, 'size': (.95, 1.15, 1.1)}], GLOVE, res=.012, ratio=.5), G['f' + sd])
+    add(cone('GloveCuff' + sd, .068, .075, .08, (s * .275, 0, .755), GLOVED, verts=12), G['f' + sd])
+    for k in range(3): add(torus('GloveRoll' + sd, .062, .009, (s * .275, -.005, .655 - k * .025), GLOVED, seg=10, ring=3), G['f' + sd])
+    # breezers on the thighs, socks and shin guards below the knee
+    add(cone('Breezer' + sd, .118, .108, .2, (s * .1, 0, .54), BREEZ, verts=14), G['l' + sd])
+    add(torus('BreezerHem' + sd, .108, .01, (s * .1, 0, .44), JRED, seg=14, ring=4), G['l' + sd])
+    add(cone('HockeySock' + sd, .08, .072, .22, (s * .1, -.003, .23), coat.data.materials[0], verts=14), G['s' + sd])
+    for z, m in ((.27, JWHITE), (.24, JRED)): add(torus('SockStripe' + sd, .078, .008, (s * .1, -.003, z), m, seg=14, ring=3), G['s' + sd])
+    add(blob('SockGuard' + sd, [{'co': (s * .1, -.04, .23), 'r': .07, 'size': (1, .8, 1.6)}], coat.data.materials[0], res=.012, ratio=.5), G['s' + sd])   # the shin guard's bulge under the sock
+# the stick across his back: shaft from the right hip up past the left shoulder, a taped blade at the bottom
+st0, st1 = Vector((-.24, .2, .72)), Vector((.24, .19, 1.55))
+add(tube_strap('StickShaft', [tuple(st0), tuple(st1)], .014, STICKW, seg=6), G['t'])
+add(tube_strap('StickGrip', [tuple(st1 - (st1 - st0) * .12), tuple(st1)], .016, TAPE, seg=6), G['t'])
+add(box('StickBlade', (.2, .022, .06), (-.31, .2, .69), STICKW, rot=(0, -.35, 0), bevel=.008), G['t'])
+add(box('StickBladeTape', (.12, .025, .062), (-.34, .2, .68), TAPE, rot=(0, -.35, 0)), G['t'])
+add(hem('StickStrap', coat, .01, BLACKC, z=1.05, sink=.6), G['t'])
+
+# ---------------------------------------------------------------- the Farmer (Hilde Brunner)
+# A red plaid flannel shirt-jacket (the coat, with plaid lines in a darker red) under denim bib overalls (the trousers'
+# colour): a bib with a pocket, straps with brass clasps, side buttons; rolled cuffs over green wellies with a muddy
+# toe; a knitted wool cap with a turned-up brim; a red kerchief at the neck; and a stalk of straw tucked behind one ear.
+WELLY = mat('Welly', 0x3F5E3A, .4); MUD = mat('Mud', 0x4A3A2A, .95); BRASSF = mat('OverallBrass', 0xC9A04A, .3)
+STRAW = mat('Straw', 0xE8C870, .8); KNITF = mat('FarmerKnit', 0xE6DCC8, .95); KNITD = mat('FarmerKnitD', 0x6E8B5B, .95); KERCHF = mat('FarmerKerchief', 0xB8322A, .8)
+G = groups('farmer')
+# plaid: dark bands round the body and down it
+for k, z in enumerate((1.17, 1.05, .93, .81)): add(hem('Plaid%d' % k, coat, .005, COATDM, z=z, sink=.85, seg=24, ring=3), G['t'])
+for x in (-.13, -.045, .045, .13):
+    add(tube_strap('PlaidV', [tuple(on_front(x, z, -.001)) for z in (1.22, 1.08, .94, .8)], .005, COATDM, seg=4), G['t'])
+    add(tube_strap('PlaidVB', [tuple(back_of(x, z) + Vector((0, .001, 0))) for z in (1.22, 1.08, .94, .8)], .005, COATDM, seg=4), G['t'])
+for s, sd in SIDES:
+    for z in (1.08, .98, .88): add(torus('PlaidSleeve' + sd, .052, .004, (s * .272, 0, z), COATDM, seg=12, ring=3), G['a' + sd] if z > .94 else G['f' + sd])
+# the overalls: bib, waistband, straps, clasps, pockets, side buttons
+bib = on_front(0, 1.0, .014)
+add(box('OverallBib', (.22, .018, .25), (0, bib.y, .99), PANTM, rot=(-.05, 0, 0), bevel=.01), G['t'])
+add(box('OverallBibPocket', (.12, .012, .09), (0, bib.y - .012, 1.0), PANTM, rot=(-.05, 0, 0), bevel=.005), G['t'])
+add(tube_strap('OverallStitch', [(-.06, bib.y - .019, .96), (.06, bib.y - .019, .96)], .002, mat('Stitch', 0xE8B83A, .8), seg=3), G['t'])
+add(hem('OverallWaist', coat, .03, PANTM, z=.75, sink=.4), G['t'])
+add(hem('OverallWaistLow', coat, .03, PANTM, z=.68, sink=.4), G['t'])
+for s in (1, -1):
+    add(tube_strap('OverallStrap', [(s * .09, bib.y, 1.1), (s * .1, -.1, 1.24), (s * .11, .0, 1.3), (s * .08, .14, 1.2), (s * .03, .17, .95)], .014, PANTM, seg=5), G['t'])
+    add(box('OverallClasp', (.035, .012, .03), (s * .085, bib.y - .012, 1.1), BRASSF, bevel=.004), G['t'])
+    p = on_front(s * .15, .74, .03); add(ico('OverallSideBtn', .012, (s * .16, p.y + .02, .76), BRASSF, sub=1), G['t'])
+add(box('OverallBackX', (.03, .012, .12), (0, back_of(0, 1.0).y + .012, 1.0), PANTM, rot=(0, .6, 0)), G['t'])
+# kerchief, knotted at the front
+add(torus('FarmerKerchief', .1, .026, (0, 0, 1.32), KERCHF, seg=16, ring=4), G['t'])
+kk = on_front(0, 1.26, .02); add(cone('FarmerKerchiefTip', .05, .004, .09, (0, kk.y, 1.24), KERCHF, verts=3, rot=(math.pi, 0, 0)), G['t'])
+add(ico('FarmerKerchiefKnot', .02, (0, kk.y - .005, 1.29), KERCHF, sub=1), G['t'])
+# the knitted cap: a ribbed brim turned up, a rounded crown, a little knitted stalk
+add(blob('FarmerCapCrown', [{'co': (0, .01, 1.64), 'r': .16, 'size': (1, 1.04, .78)}], KNITF, res=.013, ratio=.5), G['h'])
+add(torus('FarmerCapBrim', .158, .028, (0, .01, 1.6), KNITD, seg=20, ring=5), G['h'])
+add(torus('FarmerCapBrimTop', .162, .014, (0, .01, 1.63), KNITF, seg=20, ring=4), G['h'])
+add(cone('FarmerCapStalk', .014, .008, .03, (0, .01, 1.76), KNITD, verts=6), G['h'])
+add(tube_strap('StrawStalk', [(.15, .02, 1.56), (.18, -.02, 1.62), (.2, -.06, 1.7)], .003, STRAW, seg=4), G['h'])
+# rolled overall cuffs over wellies, mud splashed on the toes
+for s, sd in SIDES:
+    add(torus('OverallCuff' + sd, .075, .018, (s * .1, 0, .31), PANTM, seg=14, ring=4), G['s' + sd])
+    add(cone('WellyShaft' + sd, .074, .08, .2, (s * .1, -.005, .19), WELLY, verts=14), G['s' + sd])
+    add(torus('WellyTop' + sd, .073, .007, (s * .1, -.005, .29), WELLY, seg=14, ring=3), G['s' + sd])
+    add(blob('WellyToe' + sd, [{'co': (s * .1, -.045, .06), 'r': .078, 'size': (1.02, 1.62, .8)}], WELLY, res=.013, ratio=.5), G['s' + sd])
+    add(blob('WellyMud' + sd, [{'co': (s * .1 + .02, -.12, .04), 'r': .03, 'size': (1.4, 1, .6)}, {'co': (s * .1 - .03, -.1, .03), 'r': .025}], MUD, res=.008, ratio=.5), G['s' + sd])

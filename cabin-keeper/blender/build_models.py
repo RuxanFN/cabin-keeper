@@ -692,7 +692,12 @@ if PREVIEW or '--costumes' in ARGS:
         'fisherman': ['Scarf', 'ScarfTail', 'Hair_short', 'Button0', 'Button1', 'Button2', 'BootCuffL', 'BootCuffR'],
         'musician': ['Hair_short'], 'doctor': ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2'],
         'chef': ['Hair_short', 'Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail'],
+        'detective': ['Hair_short', 'Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail'],
+        'hockey': ['Hair_short', 'Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail'],
+        'farmer': ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail', 'BootCuffL', 'BootCuffR'] + ['BootLace%s%s' % (sd, k) for sd in 'LR' for k in ('', '.001', '.002', '.003', '.004', '.005')],
     }
+    ONLY = [a.split('=', 1)[1] for a in ARGS if a.startswith('--only=')]
+    if ONLY: BASE_HIDE = {k: v for k, v in BASE_HIDE.items() if k in ONLY[0].split(',')}
     pdir = os.path.join(OUT, 'previews') if not PREVIEW else OUT
     os.makedirs(pdir, exist_ok=True)
     allc = [o for o in person.children_recursive if o.name.startswith('Costume_')]

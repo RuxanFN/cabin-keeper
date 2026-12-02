@@ -1350,15 +1350,15 @@ function updateFrost(dt){
   }
 }
 function resetFrost(){ for (const F of FROST){ F.f.fill(0); F.regrow.fill(0); F.dirty = true; } }
-/* ---- Wiping the frosted window: take the wool cloth from the front window's sill, look at a frosty window, hold the
-   left mouse button and drag. The view holds still while you rub and the cloth follows the mouse across the glass; the
+/* ---- Wiping the frosted window: look at a frosty window, hold the left mouse button and drag. The keeper always has
+   the wool cloth in a coat pocket; it comes out the moment you press on the glass and goes away when you let go. The view holds still while you rub and the cloth follows the mouse across the glass; the
    frost comes away wherever it passes, and the cleared glass stays clear a good while before the frost creeps back. ---- */
 const WIPE_R = .09, WIPE_K = .0012;   // the cloth's reach on the glass (metres); metres of glass per pixel of mouse travel
 const _frostV = new THREE.Vector3(), _frostN = new THREE.Vector3(), _frostQ = new THREE.Quaternion(), _frostY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 const squeak = () => noiseHit({ dur:.22, type:'bandpass', freq:2400 + R() * 900, q:1.6, vol:.045, buf:'white', verb:.03 });
-// the window under the crosshair, if it's frosty and you have the cloth
+// the window under the crosshair, if it's frosty
 function wipeTarget(){
-  const id = lookTarget(); if (!id || !id.startsWith('win') || !G.hasCloth) return null;
+  const id = lookTarget(); if (!id || !id.startsWith('win')) return null;
   const F = FROST[+id.slice(3)]; return F && F.level > .03 ? +id.slice(3) : null;
 }
 function startWipe(wi){
@@ -2110,7 +2110,7 @@ let gateLeaf = null, gateOpen = 0;
 function updateGate(dt){
   if (!gateLeaf) return;
   const near = (x, z) => Math.abs(x - 2.46) < 1.1 && Math.abs(z - 11.2) < 1.7;
-  const want = near(player.pos.x, player.pos.z) || guests.some(g => g.p && g.p.visible && near(g.p.position.x, g.p.position.z)) ? 1 : 0;
+  const want = near(player.pos.x, player.pos.z) || guests.some(g => g.p && g.p.visible && near(g.p.position.x, g.p.position.z)) || [MAIL.p, PORCH.v && PORCH.v.p].some(o => o && near(o.position.x, o.position.z)) ? 1 : 0;
   const was = gateOpen; gateOpen += (want - gateOpen) * Math.min(1, dt * (want ? 4 : 2.2));
   gateLeaf.rotation.y = gateOpen * 1.45;
   if (was > .06 && gateOpen <= .06 && !want && isOutside()) tone({ freq:140, dur:.08, type:'triangle', vol:.05 });   // a soft wooden clack as it swings shut
@@ -4071,6 +4071,9 @@ const COSTUMES = {
   musician:{ hide:/^(Hair_)/ },
   doctor:{ hide:/^(Scarf|Button\d)/ },
   chef:{ hide:/^(Hair_|Scarf|Button\d|CoatDetail)/ },
+  detective:{ hide:/^(Scarf|Button\d|CoatDetail|Hair_)/ },
+  hockey:{ hide:/^(Scarf|Button\d|CoatDetail|Hair_)/ },
+  farmer:{ hide:/^(Scarf|Button\d|CoatDetail|BootCuff|BootLace)/ },
 };   // these hang below a hat; the rest would poke through it, so they hide
 const MOUTH_MAT = std(0x4A1F1C, { roughness:.6 });
 function swingArms(p, sw){ const u = p.userData; if (!u.arms) return; u.arms[0].rotation.x = -sw * .8; u.arms[1].rotation.x = sw * .8; if (u.elbows) u.elbows.forEach(e => { e.rotation.x = -.3; }); }
@@ -5308,6 +5311,24 @@ const PARTNERS = {
     hello:[["I'm the fast one. He's the loud one.", "Do you have stew? Skiing is mostly an excuse to eat stew."], ["He did not win."], ["Same chairs as last time? I like the one by the fire."]],
     idle:["He's wrong, by the way. About everything.", "I can hear him thinking about skiing.", "*pretends to be asleep*"] },
 };
+/* ---------- Regular residents with a look of their own: ordinary travelers (no story, no quest, no gift) who turn up
+   now and then in place of a made-up one. Each has a costume built in Blender (blender/costumes.py) and their own
+   lines, and an entry in the logbook. ---------- */
+const REGULAR_CHARS = [
+  { key:'detective', name:'Inspector Moss', role:'Valley detective', carry:'satchel', likes:'stew', pref:'quiet', trait:'curious', voice:115, vo:'gm1',
+    look:{ costume:'detective', coat:0x9C8460, trim:0x7A6648, pants:0x3B3A4A, boots:0x2A211C, mitt:0x5A3A26, skin:0xE8B894, hair:0x4A3B2E, hairStyle:'short', mustache:true, scale:1.02 },
+    hello:["Inspector Moss, valley constabulary. Nothing to worry about. A missing sledge, three villages back. The trail went cold. Literally.", "I deduce from the smell that there is stew. I am rarely wrong about stew."],
+    idle:['*peers at the woodpile through a magnifying glass*', 'Fresh boot prints on your porch. A size eleven, in a hurry. Oh. Those are mine.', 'The cat knows something. Cats always know something.', 'Every cabin has a secret. Yours is that the soup is better than it should be.'] },
+  { key:'hockey', name:'Dutch Lindqvist', role:'Hockey player, on the way to a match', carry:'duffel', likes:'chowder', pref:'warm', trait:'cheerful', voice:150, vo:'gm2',
+    look:{ costume:'hockey', coat:0x2F5A9C, trim:0xF4EEE2, pants:0x2A2A35, boots:0x1C1616, mitt:0xC0392B, skin:0xF1C7A5, hair:0xD9C3A0, hairStyle:'short', scale:1.06, w:1.1 },
+    hello:["Dutch Lindqvist, number nine! The team bus is in a ditch at the bottom of the pass. Again.", "Chowder? Chowder. Coach says carbs. I say chowder."],
+    idle:['*taps the stick on the floor, very quietly, out of habit*', 'Your pond out back would make a fine rink. Just saying.', 'Lost two teeth last season. Found one. Long story.', 'Shoot, score, nap. That is the whole game.'] },
+  { key:'farmer', name:'Hilde Brunner', role:'Dairy farmer from the lower meadows', carry:'basket', likes:'porridge', pref:'view', trait:'sleepy', voice:240, vo:'gf1',
+    look:{ costume:'farmer', coat:0x8E3B35, trim:0x5A3A26, pants:0x3F5E8C, boots:0x4A3B2E, mitt:0x7A4E31, skin:0xE0AC85, hair:0xC98A4B, hairStyle:'braid', scale:.97 },
+    hello:["Hilde Brunner, from the meadows. Up since four with the cows, and now the cart wheel's cracked on your road.", "Porridge, if there is any. With a bit of cream it is the best thing in the world. Cows agree."],
+    idle:["*yawns* Cows don't care that it's snowing. Cows want milking.", 'I brought you cheese. It is in my basket. Remind me. I will forget.', 'Your barn would hold four cows. You have no barn. Pity.', 'Good hay smells like summer. This cabin smells like soup. Both fine.'] },
+];
+function regularChar(o){ const v = (G.met && G.met[o.key]) || 0; return { ...o, look:{ ...o.look }, isStory:false, unique:false, character:true, visits:v, hello:[...o.hello] }; }
 const traitOf = g => TRAITS[g.data.trait] || null;
 const pickLine = a => a[(R() * a.length) | 0];
 
@@ -5479,80 +5500,134 @@ function buildVisitorShelf(){
     const [x, y, z] = SHELF_CUBBY(i); m.position.set(x, y, z); m.userData.gift = k; visitorShelf.add(m);
   });
 }
-/* ---------- The mail carrier: every third night (from night 2) Hob Larkin comes up the road pulling a little sled with
-   a supply crate and a bundle of firewood. He stops at the foot of the porch steps and waits; talk to him and he leaves
-   the crate by the steps and the logs on your pile, then heads back down the road. He isn't a guest: no seat, no meal.
-   Leave him waiting long enough and he drops the supplies off anyway. His first visit brings a gift for the shelf. ---------- */
+/* ---------- The mail carrier: Hob Larkin brings up the supply crates you order in the shop, on a little sled. He never
+   comes for anything else. Order during the night (B) and he sets off from the valley straight away; order in the
+   morning and he is on the road early the next night. He pulls up beside the porch steps, unloads every crate he
+   brought by the steps, says a word, and goes back down the road. If you have a bowl of something hot in your hands
+   while he is there he will gladly take it (and tip for it), but he never waits for one. He is not a guest: no seat,
+   no knock, no rating, and he is never counted among the night's travelers. His first visit brings a gift for the shelf. ---------- */
 const MAILMAN = { key:'mailman', name:'Hob Larkin', role:'Mail carrier', voice:140,
   look:{ costume:'mailman', coat:0x22355E, pants:0x3B4A63, boots:0x1C1616, mitt:0x22355E, scarf:0xB8322A, skin:0xD9A47E, hair:0x5A3720, hairStyle:'short', mustache:true, scale:1.0 },
-  hello:[["Evening! Hob Larkin, valley post. Your supplies came up on the afternoon cart, so I've brought them the last mile.", "A crate for the pantry, and a few logs. The logs were my idea. It's cold up here."],
-         ["Post's here! Same as always: a crate, and some wood for the fire.", "No letters tonight. The mountain's too busy being snowed on."],
-         ["Evening, keeper! One crate, one bundle of logs, one very cold mail carrier.", "I'd stay for soup, but the route doesn't walk itself."]],
-  gift:["And this is for you, from me. A little post box for your shelf.", "Ada always said the cabin needed one. Now it has one."] };
-const MAIL = { p:null, sled:null, crate:null, ph:'off', at:0, wait:0, W:{ ph:0 } };
-const MAIL_ROAD = [2.35, 15.5], MAIL_STOP = [2.7, 6.7], MAIL_ROPE = 1.15;
-const mailDue = n => n >= 2 && n !== FINAL_NIGHT && (n - 2) % 3 === 0;
+  drop:[['Evening! Hob Larkin, valley post. Your order came up on the afternoon cart.', 'Crates are by the steps. Mind your back lifting them.'],
+        ['Post! One order, delivered, as promised.', 'All by the steps. Signed, sealed, slightly snowy.'],
+        ['Evening, keeper! Your supplies, hot off the cart. Well. Cold off the cart.'],
+        ['Delivery for the cabin! The mountain tried to keep it. I said no.']],
+  gift:['And this is for you, from me. A little post box for your shelf.', 'Ada always said the cabin needed one. Now it has one.'],
+  soup:['Is that for me? You are a saint.', '*drinks it down in three long gulps* That will carry me all the way to the valley.'],
+  chat:['Can\'t stop long. The route doesn\'t walk itself.', 'Every crate on this mountain goes through my sled. Yours are the only ones that smell of soup.', 'Order whenever you need. I\'ll always come up.'] };
+const MAIL = { p:null, sled:null, crates:[], ph:'off', at:0, wait:0, n:0, W:{ ph:0 }, i:0 };
+const MAIL_ROAD = [2.35, 15.5], MAIL_PATH = [[2.4, 12.6], [2.45, 9.6], [3.6, 8.0], [4.3, 7.15]], MAIL_ROPE = 1.15, MAIL_LINGER = 22;
+const MAIL_SPEED = .95;
+const mailOrdered = () => G.crateOrder || 0;
 function mailClear(){
   [MAIL.p, MAIL.sled].forEach(o => { if (o){ scene.remove(o); const i = rayTargets.indexOf(o); if (i >= 0) rayTargets.splice(i, 1); } });
-  MAIL.p = MAIL.sled = MAIL.crate = null; MAIL.ph = 'off';
+  if (MAIL.bubble) MAIL.bubble.visible = false;
+  if (MAIL.g){ MAIL.g.speech = null; if (MAIL.g.chat) MAIL.g.chat.sp.visible = false; }
+  MAIL.p = MAIL.sled = null; MAIL.crates = []; MAIL.ph = 'off'; MAIL.n = 0;
 }
-function mailReset(){ mailClear(); if (N && G && mailDue(G.night)){ MAIL.ph = 'due'; MAIL.at = 45 + R() * 45; } }
+// at the start of a night, or right after an order: if anything is on order, Hob is on his way
+function mailReset(){
+  if (MAIL.ph === 'unload' && G) G.crates = Math.min(CRATE_MAX, (G.crates || 0) + MAIL.crates.filter(c => c.visible).length);   // the night ended mid-unload: the rest still land by the steps
+  mailClear(); mailDue(10 + R() * 15);
+}
+function mailDue(delay){ if (!N || !G || !mailOrdered() || MAIL.ph !== 'off') return; MAIL.ph = 'due'; MAIL.at = N.time + delay; }
 function mailSpawn(){
+  if (MAIL.p) mailClear();
   const p = makePerson(MAILMAN.look); p.position.set(MAIL_ROAD[0], 0, MAIL_ROAD[1]); p.rotation.y = Math.PI; scene.add(p); tag(p, 'mailman');
-  const s = extraClone('Prop_mailSled'), c = itemClone('Item_shipcrate');
+  const s = extraClone('Prop_mailSled');
   if (!s) throw new Error('Prop_mailSled missing from extras');
-  if (c){ c.position.set(0, .17, -.08); c.scale.setScalar(.85); s.add(c); }
+  s.traverse(o => { if (/^SledLog/.test(o.name)) o.visible = false; });   // he brings what you ordered and nothing else
+  const n = Math.max(1, Math.min(CRATE_MAX, mailOrdered())), crates = [];
+  for (let k = 0; k < n; k++){ const c = itemClone('Item_shipcrate'); if (!c) break; c.scale.setScalar(.8); c.position.set(k === 2 ? 0 : (k ? -.1 : .1) * (n > 1 ? 1 : 0), .17 + (k === 2 ? .3 : 0), -.08 + (k === 1 ? .05 : 0)); if (n > 1 && k < 2) c.position.z += k ? .22 : -.22; s.add(c); crates.push(c); }
   s.traverse(o => { if (o.isMesh){ o.castShadow = true; } }); s.position.set(MAIL_ROAD[0], 0, MAIL_ROAD[1] + MAIL_ROPE); scene.add(s);
-  MAIL.p = p; MAIL.sled = s; MAIL.crate = c; MAIL.ph = 'in'; MAIL.wait = 0; MAIL.W = { ph:0 };
+  if (!MAIL.bubble){ MAIL.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map:bubbleTex('stew'), transparent:true, depthWrite:false })); MAIL.bubble.scale.setScalar(.36); scene.add(MAIL.bubble); }
+  MAIL.bubble.visible = false;
+  MAIL.p = p; MAIL.sled = s; MAIL.crates = crates; MAIL.n = n; MAIL.ph = 'in'; MAIL.i = 0; MAIL.wait = 0; MAIL.W = { ph:0 }; MAIL.v = 0; MAIL.fed = false;
   logbookMeet('mailman', false);
+}
+function mailWalk(dt, path, then){
+  const p = MAIL.p, to = path[MAIL.i], dx = to[0] - p.position.x, dz = to[1] - p.position.z, d = Math.hypot(dx, dz), last = MAIL.i === path.length - 1;
+  MAIL.v = lerp(MAIL.v || 0, MAIL_SPEED * (last ? Math.min(1, d / .7 + .15) : 1), 1 - Math.exp(-dt * 4));
+  if (d < (last ? .04 : .3)){ if (!last){ MAIL.i++; return; } then(); return; }
+  const st = Math.min(d, MAIL.v * dt);
+  p.position.x += dx / d * st; p.position.z += dz / d * st;
+  p.rotation.y += angDiff(Math.atan2(dx, dz), p.rotation.y) * Math.min(1, dt * 6);
+  gait(p, MAIL.W, dt, MAIL.v);
 }
 function updateMail(dt){
   if (!N || MAIL.ph === 'off') return;
-  if (MAIL.ph === 'due'){ if (N.open && N.time > MAIL.at && mode === 'play') mailSpawn(); return; }
-  const p = MAIL.p;
-  if (MAIL.ph === 'in' || MAIL.ph === 'out'){
-    const to = MAIL.ph === 'in' ? MAIL_STOP : MAIL_ROAD, dx = to[0] - p.position.x, dz = to[1] - p.position.z, d = Math.hypot(dx, dz);
-    if (d < .04){
-      if (MAIL.ph === 'out'){ mailClear(); return; }
-      MAIL.ph = 'wait'; standStill(p); p.rotation.y = Math.PI;   // facing the cabin
-      SFX.ding && SFX.ding(); toast('The mail carrier is at the foot of the porch steps with a sled of supplies.'); nbNote('The mail carrier is waiting at the porch steps.');
-    } else {
-      const sp = .95, st = Math.min(d, sp * dt);
-      p.position.x += dx / d * st; p.position.z += dz / d * st;
-      p.rotation.y += angDiff(Math.atan2(dx, dz), p.rotation.y) * Math.min(1, dt * 6);
-      gait(p, MAIL.W, dt, sp);
-    }
-  } else if (MAIL.ph === 'wait'){
-    MAIL.wait += dt;
-    p.userData.head.rotation.y = Math.sin(MAIL.wait * .6) * .25;   // looks about, waiting
-    if (MAIL.wait > 110) mailDeliver(false);
+  if (MAIL.ph === 'due'){ if (N.time > MAIL.at && (mode === 'play' || mode === 'dialog')) mailSpawn(); return; }
+  const p = MAIL.p; if (!p) return;
+  if (MAIL.ph === 'in') mailWalk(dt, MAIL_PATH, mailArrive);
+  else if (MAIL.ph === 'out') mailWalk(dt, MAIL.back, () => { mailClear(); mailDue(4); });   // anything ordered while he was here: straight back up
+  else if (MAIL.ph === 'unload'){
+    // he turns to the sled, bends, and lifts each crate off onto the pile by the steps
+    MAIL.wait += dt; const u = p.userData, k = MAIL.wait % 1.4 / 1.4, bend = Math.sin(k * Math.PI);
+    p.rotation.y += angDiff(Math.atan2(MAIL.sled.position.x - p.position.x, MAIL.sled.position.z - p.position.z), p.rotation.y) * Math.min(1, dt * 4);
+    u.torso.rotation.x = bend * .45; u.arms.forEach((a, i) => a.rotation.set(-bend * 1.1, 0, (i ? -1 : 1) * .12)); u.elbows.forEach(e => { e.rotation.x = -.3 - bend * .4; });
+    const done = Math.floor(MAIL.wait / 1.4);
+    MAIL.crates.forEach((c, i) => { if (i < done && c.visible){ c.visible = false; SFX.thud(); G.crates = Math.min(CRATE_MAX, (G.crates || 0) + 1); placeCrates(); } });
+    if (done >= MAIL.crates.length) mailDelivered();
+  } else if (MAIL.ph === 'linger'){
+    MAIL.wait += dt; const u = p.userData;
+    p.rotation.y += angDiff(Math.PI * .9, p.rotation.y) * Math.min(1, dt * 3);
+    u.head.rotation.y = Math.sin(MAIL.wait * .6) * .25;
+    if (MAIL.sip){ MAIL.sip -= dt; const k = clamp(1 - MAIL.sip / 3, 0, 1);
+      reachArm(u.arms[0], u.elbows[0], MAIL.bowl.localToWorld(_sv2.set(-.11, .03, 0))); reachArm(u.arms[1], u.elbows[1], MAIL.bowl.localToWorld(_sv2.set(.11, .03, 0)));
+      MAIL.bowl.position.set(0, 1.12 + smooth01(k / .3) * .3, .26 - smooth01(k / .3) * .1); MAIL.bowl.rotation.x = -smooth01((k - .3) / .5) * .9; u.head.rotation.x = -smooth01((k - .3) / .5) * .3;
+      if (MAIL.sip <= 0){ p.remove(MAIL.bowl); MAIL.bowl = null; standStill(p); coinFly(5); SFX.gift(); MAIL.wait = MAIL_LINGER - 3; } }
+    MAIL.bubble.visible = !MAIL.fed && N.bowl && Math.hypot(player.pos.x - p.position.x, player.pos.z - p.position.z) < 6;
+    MAIL.bubble.position.set(p.position.x, 2.15 + Math.sin(MAIL.wait * 2) * .04, p.position.z);
+    if (MAIL.wait > MAIL_LINGER && !MAIL.sip) mailLeave();
   }
   // the sled follows on its rope
-  const s = MAIL.sled, vx = p.position.x - s.position.x, vz = p.position.z - s.position.z, L = Math.hypot(vx, vz);
+  const s = MAIL.sled; if (!s || MAIL.ph === 'unload') return;
+  const vx = p.position.x - s.position.x, vz = p.position.z - s.position.z, L = Math.hypot(vx, vz);
   if (L > MAIL_ROPE){ s.position.x += vx / L * (L - MAIL_ROPE); s.position.z += vz / L * (L - MAIL_ROPE); }
   if (L > .05) s.rotation.y += angDiff(Math.atan2(-vx, -vz), s.rotation.y) * Math.min(1, dt * 5);
 }
-function mailTalk(){
-  if (MAIL.ph !== 'wait') return;
-  const first = !(G.visitGifts && G.visitGifts.mailman), n = (G.mailVisits || 0);
-  const lines = [...MAILMAN.hello[Math.min(n, MAILMAN.hello.length - 1)], ...(first ? MAILMAN.gift : [])];
-  say(MAILMAN, lines, () => mailDeliver(true));
+function mailArrive(){
+  const p = MAIL.p; standStill(p); MAIL.ph = 'unload'; MAIL.wait = -.4;
+  G.crateOrder = Math.max(0, mailOrdered() - MAIL.crates.length); saveGame();
+  if (SFX.ding) SFX.ding(); nbNote('Hob the mail carrier brought your supplies up to the porch steps.');
 }
-function mailDeliver(live){
-  if (MAIL.ph !== 'wait') return;
-  const room = (G.crates || 0) + (N.crate ? 1 : 0) < CRATE_MAX;
-  if (room){ G.crates = (G.crates || 0) + 1; placeCrates(); } else { G.coins += 6; G.earned += 6; }
-  N.wood = Math.min(woodCap(), N.wood + 3); refreshHands();
-  if (MAIL.crate){ MAIL.crate.visible = false; }
-  MAIL.sled.traverse(o => { if (/^SledLog/.test(o.name)) o.visible = false; });
-  G.mailVisits = (G.mailVisits || 0) + 1;
-  G.visitGifts = G.visitGifts || {};
-  if (!G.visitGifts.mailman){ G.visitGifts.mailman = G.night; buildVisitorShelf(); }
-  logbookMeet('mailman', live);
-  SFX.thud(); setTimeout(SFX.pickup, 200);
-  toast(live ? (room ? 'A supply crate by the porch steps, and three logs on the pile.' : 'Three logs on the pile. No room for another crate, so Hob leaves 6 coins instead.')
-             : 'The mail carrier couldn\'t wait. He left the supplies by the porch steps and three logs on the pile.');
-  MAIL.ph = 'out'; standStill(MAIL.p); saveGame();
+function mailDelivered(){
+  const p = MAIL.p, first = !(G.visitGifts && G.visitGifts.mailman), n = G.mailVisits || 0;
+  standStill(p); MAIL.ph = 'linger'; MAIL.wait = 0;
+  G.mailVisits = n + 1; G.visitGifts = G.visitGifts || {};
+  if (first){ G.visitGifts.mailman = G.night; buildVisitorShelf(); SFX.gift(); }
+  logbookMeet('mailman', true);
+  mailSay([...MAILMAN.drop[n % MAILMAN.drop.length], ...(first ? MAILMAN.gift : [])]);
+  toast(MAIL.crates.length > 1 ? MAIL.crates.length + ' supply crates are waiting by the porch steps.' : 'A supply crate is waiting by the porch steps.');
+  saveGame();
+}
+function mailLeave(){
+  if (!MAIL.p) return; standStill(MAIL.p); MAIL.bubble.visible = false;
+  MAIL.ph = 'out'; MAIL.i = 0; MAIL.v = 0; MAIL.back = [[3.6, 8.0], [2.45, 9.6], [2.4, 12.6], MAIL_ROAD];
+}
+// Hob speaks over his head like a guest does, so he never stops the game
+function mailSay(lines){ if (!MAIL.p) return; const g = MAIL.g || (MAIL.g = { data:MAILMAN }); g.p = MAIL.p; speak(g, lines); }
+function mailTalk(){
+  if (!MAIL.p || MAIL.ph === 'out') return;
+  if (MAIL.ph === 'linger' && N.bowl && !MAIL.fed && N.sel === 'bowl') return mailFeed();
+  mailSay([pickLine(MAILMAN.chat)]);
+}
+function mailFeed(){
+  MAIL.fed = true; N.bowl = false; refreshHands(); SFX.serve();
+  const b = itemClone('Item_bowl'); if (!b) return;
+  b.traverse(m => { if (m.isMesh && m.material.name === 'Soup'){ m.material = m.material.clone(); m.material.color.setHex(RECIPES[N.bowlDish || 'soup'].color); } });
+  b.position.set(0, 1.12, .26); MAIL.p.add(b); MAIL.bowl = b; MAIL.sip = 3.2; MAIL.bubble.visible = false;
+  mailSay(MAILMAN.soup);
+}
+// the mail carrier on his rounds (not a guest): his own speech bubble, updated with the guests'
+function mailSpeechTick(dt){
+  const g = MAIL.g; if (!g) return;
+  if (!MAIL.p){ if (g.chat) g.chat.sp.visible = false; g.speech = null; return; }
+  g.p = MAIL.p; g.state = 'mail'; g.seat = 0;
+  if (g.speech){ g.speech.t -= dt; if (g.speech.t <= 0) nextSpeech(g); }
+  const c = chatSprite(g);
+  if (c.lines && c.until > N.time && c.shown < c.full.length) c.shown += dt * SAY_CPS;
+  if (drawOverhead(g)){ g.p.userData.head.getWorldPosition(c.sp.position); c.sp.position.y += .6; }
 }
 /* ---------- The logbook: the notebook's fourth tab. Every named character on the mountain has an entry, in the order
    you're likely to meet them: the story travelers, the regulars, the odd visitors, the special visitors and the mail
@@ -5564,7 +5639,7 @@ function logRoster(){
   if (LOG_ROSTER) return LOG_ROSTER;
   const e = d => ({ key:d.key, name:d.name, role:d.role, look:d.look, animal:d.animal, red:d.red });
   LOG_ROSTER = [...TRAVELERS.map(e), ...Object.values(COMPANIONS).map(e), ...UNIQUES.map(e), ...Object.values(PARTNERS).map(e),
-    ...Object.values(ARCS).map(a => e(a.data)), ...ODDBALLS.map(e), ...SPECIALS.map(e), ...PORCH_LOG.map(e), e(MAILMAN)];
+    ...Object.values(ARCS).map(a => e(a.data)), ...ODDBALLS.map(e), ...REGULAR_CHARS.map(e), ...SPECIALS.map(e), ...PORCH_LOG.map(e), e(MAILMAN)];
   const seen = new Set(); LOG_ROSTER = LOG_ROSTER.filter(r => !seen.has(r.key) && seen.add(r.key));
   return LOG_ROSTER;
 }
@@ -5594,15 +5669,15 @@ let logStudio = null;
    whatever is in the pot. Feed them and they eat right there in the snow, pay in their own way and head straight back
    down the road. The animals are Blender models in extras (Animal_*): pivots Body, Head and LegFL/FR/BL/BR. ---------- */
 const PORCH_KINDS = {
-  polarbear:{ key:'polarbear', name:'The polar bear', role:'Came up from the ice for a fish', animal:'polarbear', wants:'fish', from:4, pay:7, speed:.75, stop:[2.95, 6.35], head:1.5,
+  polarbear:{ key:'polarbear', name:'The polar bear', role:'Came up from the ice for a fish', animal:'polarbear', wants:'fish', from:4, pay:7, speed:.75, stop:[2.75, 7.05], head:1.5,
     arrive:'A polar bear has padded up to the porch steps. It is sniffing very hard in the direction of the fish bucket.',
     thanks:'The polar bear swallows the fish in two bites, licks its nose and nudges 7 coins out of the snow for you.',
     left:'The polar bear gave up on a fish and ambled back toward the ice.' },
-  reindeer:{ key:'reindeer', name:'A reindeer', role:'Wandered over for a carrot', animal:'reindeer', wants:'carrot', from:3, pay:5, speed:.85, stop:[2.95, 6.15], head:2.3,
+  reindeer:{ key:'reindeer', name:'A reindeer', role:'Wandered over for a carrot', animal:'reindeer', wants:'carrot', from:3, pay:5, speed:.85, stop:[2.75, 6.95], head:2.3,
     arrive:'A reindeer has wandered up to the porch steps. It looks at you, then very pointedly at the pantry.',
     thanks:'The reindeer crunches the carrot happily and shakes 5 coins loose from its harness bell for you.',
     left:'The reindeer lost interest and trotted back into the trees.' },
-  rudolph:{ key:'rudolph', name:'Rudolph', role:'A reindeer with a very shiny nose', animal:'reindeer', red:true, wants:'carrot', from:3, pay:15, speed:.85, stop:[2.95, 6.15], head:2.3,
+  rudolph:{ key:'rudolph', name:'Rudolph', role:'A reindeer with a very shiny nose', animal:'reindeer', red:true, wants:'carrot', from:3, pay:15, speed:.85, stop:[2.75, 6.95], head:2.3,
     arrive:'A reindeer is waiting at the porch steps, and its nose is glowing red. It cannot be. It is.',
     thanks:'Rudolph crunches the carrot, his nose flares bright, and he leaves 15 coins in the snow. Someone up north tips well.',
     left:'Rudolph could not wait any longer. A red glow fades away up the road.' },
@@ -5619,24 +5694,78 @@ function makeAnimal(kind, red){
   const a = extraClone('Animal_' + kind); if (!a) throw new Error('Animal_' + kind + ' missing from extras');
   const n = k => { let r = null; a.traverse(o => { if (!r && (o.name === k || (o.name.startsWith(k) && /^\d{3}$/.test(o.name.slice(k.length))))) r = o; }); return r; };   // the bear's pivots are Body, Head...; the reindeer's came out of Blender as Body001, Head001...
   a.userData = { animal:kind, body:n('Body'), head:n('Head'), legs:['LegFL', 'LegFR', 'LegBL', 'LegBR'].map(n), red:!!red };
+  { const L = a.userData.legs;   // the leg pivots sit at the hips, the feet on the ground: a pivot's height is the leg's length
+    a.userData.foreHip = [L[0].position.y, L[0].position.z]; a.userData.hindHip = [L[2].position.y, L[2].position.z];
+    a.userData.legLenF = L[0].position.y; a.userData.legLen = (L[0].position.y + L[2].position.y) / 2; }
   if (red){   // Rudolph: the same reindeer, with a nose you can see from the road
     a.traverse(m => { if (m.isMesh && m.material.name === 'ReindeerNose'){ m.material = m.material.clone(); m.material.color.setHex(0xE0201A); m.material.emissive = new THREE.Color(0xFF2A10); m.material.emissiveIntensity = 2.4; } });
     const l = new THREE.PointLight(0xFF3A20, 1.4, 2.4, 2), nose = n('ReindeerNose'); (nose || a).add(l); l.position.set(0, 0, .06); a.userData.noseLight = l;
   }
   return a;
 }
-// a four-legged walk: diagonal pairs nearly together, the body bobbing over them; the bear rolls and walks head low
+// A four-legged walk, locked to how fast the animal is really moving. Each leg spends half its cycle planted: in that
+// half the hip turns so the foot travels back under the body at exactly the body's speed (no sliding), and in the
+// other half it swings forward, shortening a touch so the paw or hoof clears the snow. Cadence rises gently with speed
+// and the stride makes up the rest, so a slow amble is short steps and a trot is long ones. Diagonal pairs move nearly
+// together; the bear rolls its shoulders and carries its head low, the reindeer stays tidy.
 function quadGait(a, W, dt, v){
-  const u = a.userData, bear = u.animal === 'polarbear', amp = smooth01(v / .5);
-  W.ph += dt * (bear ? 3.4 : 4.4) * Math.max(.5, v / .8);
-  const sw = (bear ? .36 : .44) * amp;
-  [0, Math.PI, Math.PI + .5, .5].forEach((off, i) => { u.legs[i].rotation.x = Math.sin(W.ph + off) * sw; });
-  u.body.position.y = Math.abs(Math.sin(W.ph)) * (bear ? .03 : .02) * amp;
-  u.body.rotation.z = Math.sin(W.ph) * (bear ? .035 : .012) * amp;
-  u.head.rotation.x = (Math.sin(W.ph * 2) * .04 + (bear ? .14 : 0)) * amp;
-  u.head.rotation.y = Math.sin(W.ph) * .05 * amp;
+  const u = a.userData, bear = u.animal === 'polarbear', amp = smooth01(v / .3);
+  const f = (bear ? .8 : .95) + v * (bear ? .45 : .5);                        // stride cycles per second
+  const sinA = clamp(v / (2 * f) / (2 * u.legLen), 0, .55), A = Math.asin(sinA);   // half a cycle planted covers v / 2f metres
+  W.ph += dt * 2 * Math.PI * f;
+  [0, Math.PI, Math.PI + .5, .5].forEach((off, i) => {
+    const w = Math.atan2(Math.sin(W.ph + off), Math.cos(W.ph + off));         // -pi..pi; planted from -pi/2 to pi/2
+    const planted = Math.abs(w) <= Math.PI / 2;
+    const hip = planted ? Math.asin(clamp(w / (Math.PI / 2) * sinA, -1, 1)) : A * Math.cos(w - Math.sign(w) * Math.PI / 2) * Math.sign(w);
+    const lift = planted ? 0 : Math.sin((Math.abs(w) - Math.PI / 2) * 2);   // 0 at lift-off and touch-down, 1 mid-swing
+    u.legs[i].rotation.x = hip * amp; u.legs[i].scale.y = 1 - lift * (bear ? .09 : .07) * amp;
+  });
+  const roll = Math.sin(W.ph);
+  u.body.rotation.x = 0; u.body.position.z = 0;
+  u.body.position.y = -u.legLen * (1 - Math.cos(A)) * .5 * amp + Math.abs(Math.cos(W.ph)) * (bear ? .018 : .012) * amp;   // rides over the planted legs
+  u.body.rotation.z = roll * (bear ? .035 : .012) * amp;
+  u.head.rotation.x = (Math.sin(W.ph * 2) * .04 + (bear ? .14 : 0)) * amp;       // nods twice a stride
+  u.head.rotation.y = roll * .05 * amp;
 }
-function quadStill(a){ const u = a.userData; u.legs.forEach(l => { l.rotation.x = 0; }); u.body.position.y = 0; u.body.rotation.z = 0; u.head.rotation.set(0, 0, 0); }
+function quadStill(a){ const u = a.userData; u.legs.forEach(l => { l.rotation.x = 0; l.scale.y = 1; }); u.body.position.set(0, 0, 0); u.body.rotation.set(0, 0, 0); u.head.rotation.set(0, 0, 0); }
+// Bending down to eat off the snow: the body tips forward about the hind hips, the forelegs reach forward so the paws
+// stay planted, and the head goes down. k blends it in (0 standing, 1 all the way down); th is the body's tip.
+function quadStoop(a, k, th, hang){
+  const u = a.userData, t = th * k, c = Math.cos(t), s = Math.sin(t), [hy, hz] = u.hindHip, [fy, fz] = u.foreHip;
+  u.body.rotation.set(t, 0, 0);
+  u.body.position.set(0, hy - (hy * c - hz * s), hz - (hy * s + hz * c));
+  const fyW = fy * c - fz * s + u.body.position.y, phi = Math.acos(clamp(fyW / u.legLenF, -1, 1));
+  [0, 1].forEach(i => { u.legs[i].rotation.x = -phi - t; u.legs[i].scale.y = 1; });
+  [2, 3].forEach(i => { u.legs[i].rotation.x = -t; u.legs[i].scale.y = 1; });
+  u.head.rotation.set(hang * k, 0, 0);
+}
+// where a character's hand really is, from the forearm (the Yeti's paws hang lower and wider than a mitten): found
+// once from the hand's own mesh, for reachArm
+function handOff(p, i){
+  const u = p.userData; u.handOff = u.handOff || [];
+  if (u.handOff[i]) return u.handOff[i];
+  const el = u.elbows[i]; let mesh = null;
+  el.traverse(m => { if (!mesh && m.isMesh && m.visible && /Hand|Mitt/.test(m.name)) mesh = m; });
+  if (!mesh) return u.handOff[i] = HAND_OFF;
+  p.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3());
+  return u.handOff[i] = el.worldToLocal(c);
+}
+// the lowest point of the head (the muzzle, when it's bent down), in world space
+const _qv = new THREE.Vector3();
+function headLow(a){
+  a.updateMatrixWorld(true); let best = null;
+  a.userData.head.traverse(m => { if (!m.isMesh || !m.visible) return; const pa = m.geometry.attributes.position;
+    for (let i = 0; i < pa.count; i += 3){ _qv.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); if (!best || _qv.y < best.y) best = _qv.clone(); } });
+  return best;
+}
+// how far to tip so the muzzle just reaches food lying in the snow; worked out once per animal, from its own model
+function stoopFor(a){
+  const u = a.userData; if (u.stoop) return u.stoop;
+  const hang = u.animal === 'polarbear' ? 1.05 : 1.25; let th = 0, low = null;
+  for (th = 0; th <= .6; th += .02){ quadStoop(a, 1, th, hang); low = headLow(a); if (low.y < .1) break; }
+  const local = a.worldToLocal(low.clone()); quadStill(a);
+  return u.stoop = { th, hang, mouth:[local.x, local.z] };
+}
 const porchBubbleCache = {};
 function porchBubbleTex(want){
   if (want === 'bowl') return bubbleTex('stew');
@@ -5657,7 +5786,7 @@ function porchClear(){
 function porchReset(){
   porchClear(); PORCH.due = null;
   if (!N || !G) return;
-  const n = G.night; if (n < 3 || n === FINAL_NIGHT || mailDue(n) || N.event === 'reunion' || R() > .3) return;
+  const n = G.night; if (n < 3 || n === FINAL_NIGHT || mailOrdered() || N.event === 'reunion' || R() > .3) return;
   const met = G.visitMet || {}, pool = ['polarbear', 'reindeer', 'yeti'].filter(k => n >= PORCH_KINDS[k].from && (k !== 'yeti' || !met.yeti || n - met.yeti >= 6));
   if (!pool.length) return;
   let kind = pool[(R() * pool.length) | 0]; if (kind === 'reindeer' && R() < .12) kind = 'rudolph';   // Rudolph: rare
@@ -5706,10 +5835,12 @@ function porchFeed(){
     N.basket.splice(N.basket.indexOf(w), 1); N.veg = basketDish(N.basket);
     if (w === 'fish'){ food = makeFish('trout'); food.scale.setScalar(1.1); }
     else { food = itemClone('Ing_carrot'); if (food) food.scale.setScalar(1.3); }
-    if (food){ const hd = V.K.animal === 'polarbear' ? 1.42 : 1.25, ry = p.rotation.y;   // in the snow just in front of the nose
-      food.position.set(p.position.x + Math.sin(ry) * hd, .03, p.position.z + Math.cos(ry) * hd); food.rotation.y = ry + .6; scene.add(food); }
+    if (food){   // tossed down into the snow right where the muzzle will reach when it bends to eat
+      p.rotation.y = Math.PI; quadStill(p); p.updateMatrixWorld(true);
+      const S = stoopFor(p), at = p.localToWorld(new THREE.Vector3(S.mouth[0], 0, S.mouth[1] + .1));   // just past the muzzle, so you can see it being eaten
+      food.position.set(at.x, .9, at.z); food.rotation.y = p.rotation.y + .6; food.userData.land = snowTopAt(at.x, at.z) + .03; scene.add(food); V.toss = 0; }
   }
-  V.food = food; V.ph = 'eat'; V.t = 0; V.eatDur = w === 'bowl' ? 7 : 6; V.bubble.visible = false;
+  V.food = food; V.ph = 'eat'; V.t = 0; V.eatDur = w === 'bowl' ? 7 : 7.5; V.bubble.visible = false;
   refreshHands(); SFX.serve();
   for (let k = 0; k < 8; k++) emit(hearts, p.position.x + (R() - .5) * .6, V.K.head - .4, p.position.z + (R() - .5) * .6, (R() - .5) * .2, .6, (R() - .5) * .2, 1.8);
 }
@@ -5750,16 +5881,33 @@ function updatePorch(dt, t){
   } else if (V.ph === 'eat'){
     const k = clamp(V.t / V.eatDur, 0, 1), chew = Math.sin(V.t * 9) * .05;
     if (V.K.animal){
-      u.head.rotation.y *= 1 - Math.min(1, dt * 4);
-      u.head.rotation.x = lerp(u.head.rotation.x, (u.animal === 'polarbear' ? .62 : .78) + chew, Math.min(1, dt * 4));
-      if (V.food) V.food.scale.setScalar(Math.max(.05, (V.food.userData.s0 ?? (V.food.userData.s0 = V.food.scale.x)) * (1 - k * .95)));
-      if (Math.random() < dt * 2) noiseHit({ dur:.08, type:'bandpass', freq:900 + R() * 500, q:2, vol:.03, buf:'white', verb:.02 });   // crunch
+      // the food drops into the snow; the animal sniffs it, bends right down, takes it in bites (the head dips and lifts a
+      // little with each one, chewing between), and the last bite goes; then it straightens up, licks its nose and goes
+      const S = stoopFor(p), T0 = .6, T1 = V.eatDur - 1.1, down = smooth01((V.t - .35) / .9) * (1 - smooth01((V.t - T1 - .2) / .8));
+      if (V.food && V.food.position.y > V.food.userData.land){ V.toss += dt; V.food.position.y = Math.max(V.food.userData.land, .9 - 4.9 * V.toss * V.toss); if (V.food.position.y === V.food.userData.land) SFX.thud(); }
+      const bites = 4, inBite = clamp((V.t - T0 - .6) / (T1 - T0 - .6), 0, 1) * bites, bk = inBite % 1, bite = Math.sin(bk * Math.PI) ** 2;
+      const chewing = V.t > T0 + .6 && V.t < T1;
+      quadStoop(p, down, S.th, S.hang - (chewing ? bite * .14 : 0));
+      u.head.rotation.y = chewing ? Math.sin(V.t * 5) * .04 : 0; u.head.rotation.z = chewing ? Math.sin(V.t * 9) * .02 : 0;
+      if (V.food){ const s0 = V.food.userData.s0 ?? (V.food.userData.s0 = V.food.scale.x), left = 1 - Math.floor(inBite) / bites;
+        V.food.scale.setScalar(s0 * Math.max(.25, left)); V.food.visible = V.t < T1; }
+      if (chewing && bk > .5 && (V.lastBite ?? -1) !== Math.floor(inBite)){ V.lastBite = Math.floor(inBite); noiseHit({ dur:.1, type:'bandpass', freq:800 + R() * 500, q:2, vol:.04, buf:'white', verb:.02 }); }   // crunch
+      if (chewing && Math.random() < dt * 3) noiseHit({ dur:.06, type:'bandpass', freq:1200 + R() * 400, q:2.5, vol:.018, buf:'white', verb:.02 });
       if (u.noseLight) u.noseLight.intensity = 2 + Math.sin(t * 7) * .6;
-    } else {   // the Yeti lifts the bowl in both hands, tips it and drinks it down
-      const lift = smooth01(k / .25), tip = smooth01((k - .25) / .6);
-      u.arms[0].rotation.set(-.9 - lift * .35, 0, -.35); u.arms[1].rotation.set(-.9 - lift * .35, 0, .35); u.elbows.forEach(e => { e.rotation.x = -1.0 - lift * .2; });
-      u.head.rotation.x = -tip * .35;
-      if (V.food){ V.food.position.set(0, 1.08 + lift * .3, .3 - lift * .08); V.food.rotation.x = -tip * .9; }
+    } else {   // the Yeti cups the bowl in both hands, raises it to his mouth, tips it and drinks it down, then lowers it
+      const lift = smooth01(k / .22), tip = smooth01((k - .25) / .55), down = smooth01((k - .88) / .12);
+      p.updateMatrixWorld(true);
+      const mouth = p.worldToLocal(u.head.localToWorld(_sv1.set(0, -.2, .24)));
+      const rest = _sv2.set(0, 1.0, .34), up = lift * (1 - down);
+      if (V.food){
+        V.food.position.copy(rest).lerp(_sv3.set(mouth.x, mouth.y - .07, mouth.z + .02), up * .92);
+        V.food.rotation.set(-tip * 1.0 * (1 - down), 0, 0); V.food.updateMatrixWorld(true);
+        // each hand round the side of the bowl, palm on the curve under the rim, all the way through
+        const o0 = handOff(p, 0), o1 = handOff(p, 1);
+        reachArm(u.arms[0], u.elbows[0], V.food.localToWorld(_sv1.set(.125, .035, .0)), o0);
+        reachArm(u.arms[1], u.elbows[1], V.food.localToWorld(_sv1.set(-.125, .035, .0)), o1);
+      }
+      u.head.rotation.x = -tip * .32 * (1 - down);
       if (V.soup) V.soup.position.y = V.soupY - tip * .03;
       if (Math.random() < dt * 1.5) noiseHit({ dur:.25, type:'lowpass', freq:500, q:.6, vol:.035, buf:'brown', verb:.05 });   // slurp
     }
@@ -5773,19 +5921,28 @@ function updatePorch(dt, t){
 function cheatSpawn(key){
   if (!N) return 'No night is running.';
   if (PORCH_KINDS[key]){ porchSpawn(key); return null; }
-  if (key === 'mailman'){ mailClear(); mailSpawn(); return null; }
+  if (key === 'mailman'){ G.crateOrder = Math.max(1, G.crateOrder || 0); mailClear(); mailSpawn(); return null; }   // he only ever comes with an order, so the cheat orders one
   const find = list => list.find(x => x.key === key);
   let d = null;
   const sp = find(SPECIALS), un = find(UNIQUES), pa = find(Object.values(PARTNERS)), od = find(ODDBALLS), tr = find(TRAVELERS), co = find(Object.values(COMPANIONS));
   if (sp) d = specialGuest(sp); else if (un) d = uniqueGuest(un); else if (pa) d = uniqueGuest(pa); else if (od) d = oddGuest(od);
   else { const ak = Object.keys(ARCS).find(k => ARCS[k].data.key === key); if (ak) d = arcGuest(ak); }
   if (!d && (tr || co)){ const s = tr || co; d = { ...s, look:{ ...s.look } }; }
+  if (!d && key === '__regular') d = genericGuest();   // an ordinary traveler, made up the same way the night makes them
+  if (!d){ const rc = find(REGULAR_CHARS); if (rc) d = regularChar(rc); }
   if (!d) return 'Nobody called ' + key + '.';
-  const free = availableSeats().filter(s => !guests.some(g => g.seat === s));
-  if (!free.length) return 'Every seat is taken tonight. Buy another room, or try a porch visitor.';
+  if (guests.some(g => g.data.key === key && g.state !== 'none' && key !== '__regular')) return d.name + ' is already here tonight.';
   if (!d.pref) d.pref = ['warm', 'quiet', 'view'][(R() * 3) | 0];
-  guests.push({ data:d, p:null, state:'none', t:0, talked:false, path:[], seat:free[0], knockAt:N.time, nextKnock:0,
+  const fresh = seat => ({ data:d, p:null, state:'none', t:0, talked:false, path:[], seat, knockAt:N.time, nextKnock:0, approach:true,   // walks up now, open sign or not
     warmSum:0, warmN:0, seatedAt:0, fedAt:0, dish:null, liked:false, cocoa:false, petNear:false, stars:0, tip:0, ...makeNeeds(d), compT:0, catT:0 });
+  const free = availableSeats().filter(s => !guests.some(g => g.seat === s));
+  if (free.length){ guests.push(fresh(free[0])); return null; }
+  // every seat is spoken for: someone still on their way (not yet on the road) gives up their seat. Swapped in place, so
+  // the other guests keep their places in the list (their clickable ids are their index)
+  const i = guests.findIndex(g => g.state === 'none' && !g.p);
+  if (i < 0) return 'Every seat is taken by someone already here. Buy another room, or try a porch visitor.';
+  const old = guests[i]; if (old.data.special && !(G.visitGifts && G.visitGifts[old.data.key]) && G.visitMet) delete G.visitMet[old.data.key];
+  guests[i] = fresh(old.seat);
   return null;
 }
 function cheatFrost(){ N.frostCheat = N.time + 240; FROST.forEach(F => { F.f.fill(1); F.regrow.fill(0); F.dirty = true; drawFrost(F); }); }
@@ -5963,13 +6120,8 @@ function hangSword(){
   const m = extraClone('Deco_sword'); if (!m) return;
   m.position.set(...SWORD_AT); m.scale.setScalar(1.15); scene.add(m); swordObj = m;
 }
-// the wool cloth for frosted windows, folded on the front window's sill until you take it
-let sillCloth = null;
-function placeSillCloth(){
-  if (!MODELS.extras) return;
-  if (!sillCloth){ sillCloth = extraClone('Deco_clothFolded'); if (!sillCloth) return; sillCloth.position.set(WIN_FRONT.c + .4, WIN_FRONT.y0 + .02, 2.9); sillCloth.rotation.y = Math.PI + .12; scene.add(sillCloth); tag(sillCloth, 'cloth'); }
-  sillCloth.visible = !G.hasCloth;
-}
+// the wool cloth for frosted windows lives in the keeper's pocket now (it comes out when you wipe), so the sill is bare
+function placeSillCloth(){}
 function oddGuest(o){ return { ...o, look:{ ...o.look }, isStory:false, unique:true, visits:0 }; }
 
 function uniqueGuest(u){
@@ -6670,7 +6822,10 @@ function resetGuests(){
     if (regs.length && n >= 4 && R() < .28){
       const r = regs[(R() * regs.length) | 0];
       list.push({ ...r, regular:true, isStory:false, hello:[pickLine(['Remember me? I told everyone in the valley about this place.', "Back again! I hoped you'd still be here.", 'I could have stopped at the lodge. I came here instead. Do not tell the lodge.']), LIKE_LINES[r.likes]] });
-    } else list.push(genericGuest());
+    } else {   // now and then one of the regulars with a look of their own instead of a made-up traveler
+      const rc = n >= 2 && R() < .2 && REGULAR_CHARS.filter(o => !list.some(x => x.key === o.key));
+      list.push(rc && rc.length ? regularChar(rc[(R() * rc.length) | 0]) : genericGuest());
+    }
   }
   makeGroup(list.slice(0, seats), n);
   mailReset(); porchReset(); pottyReset();
@@ -6860,10 +7015,12 @@ function clearDroppedCrates(){   // dawn: whatever's lying about goes back by th
   droppedCrates.forEach(m => { if (m.parent){ scene.remove(m); G.crates = (G.crates || 0) + 1; } const ri = rayTargets.indexOf(m); if (ri >= 0) rayTargets.splice(ri, 1); });
   droppedCrates.length = 0;
 }
+// crates by the steps, in your arms and on order: the porch only has room for so many
+const cratesOwed = () => (G.crates || 0) + (N && N.crate ? 1 : 0) + (G.crateOrder || 0);
 function buyCrate(live){
-  if (G.coins < CRATE_COST || (G.crates || 0) + (N && N.crate ? 1 : 0) >= CRATE_MAX) return false;
-  G.coins -= CRATE_COST; G.crates = (G.crates || 0) + 1; saveGame();
-  if (live && N && mode !== 'morning'){ const at = N.time; setTimeout(() => { if (N && N.time >= at && mode !== 'morning'){ placeCrates(); toast('A cart rattles past. The driver leaves a supply crate by the porch steps.'); SFX.thud(); } }, 12000); }
+  if (G.coins < CRATE_COST || cratesOwed() >= CRATE_MAX) return false;
+  G.coins -= CRATE_COST; G.crateOrder = (G.crateOrder || 0) + 1; saveGame();
+  if (live && N && mode !== 'morning'){ mailDue(6); nbNote('Ordered a supply crate. Hob the mail carrier is bringing it up the road.'); }   // he sets off straight away
   return true;
 }
 
@@ -6999,6 +7156,9 @@ function resetSnow(){
   measureClear();
   if (N){ N.snowClear = snowClearFrac() >= ALL_CLEAR; N.snowMs = null; snowMilestones(); }
 }
+// the height of the top of the snow (or the ground) at a point: something set down here rests on it
+const _gRay = new THREE.Raycaster(), _gDown = new THREE.Vector3(0, -1, 0), _gFrom = new THREE.Vector3();
+function snowTopAt(x, z){ const c = snowAt(x, z); if (!c) return 0; _gRay.set(_gFrom.set(x, 3, z), _gDown); const h = _gRay.intersectObject(c.m, false)[0]; return h ? Math.max(0, h.point.y) : 0; }
 function snowAt(x, z){ for (const c of SNOWCELLS) if (Math.abs(x - c.x) < c.w / 2 && Math.abs(z - c.z) < c.d / 2) return c; return null; }
 // the snow level right under a point (for wading and footsteps), not the cell's average
 function snowLvlAt(x, z){
@@ -7623,7 +7783,7 @@ function updateRemarks(dt){
   }
 }
 function updateChatter(dt){
-  updateRemarks(dt);
+  updateRemarks(dt); mailSpeechTick(dt);
   guests.forEach(g => {
     if (g.speech){ g.speech.t -= dt; if (g.speech.t <= 0) nextSpeech(g); }
     if (g.p && g.state !== 'none' && g.state !== 'knocking'){
@@ -7780,9 +7940,9 @@ function lieInLoft(g){
 }
 const _handV = new THREE.Vector3(), _spoonA = new THREE.Vector3(), _spoonB = new THREE.Vector3(), _cl1 = new THREE.Vector3(), _cl2 = new THREE.Vector3();
 const _ikT = new THREE.Vector3(), _ikH = new THREE.Vector3(), _ax1 = new THREE.Vector3(), _ax2 = new THREE.Vector3(), _ax3 = new THREE.Vector3(), _sv1 = new THREE.Vector3(), _sv2 = new THREE.Vector3(), _sv3 = new THREE.Vector3(), HAND_OFF = new THREE.Vector3(0, -.255, .05);
-function reachArm(arm, elbow, target){
+function reachArm(arm, elbow, target, h = HAND_OFF){
   arm.parent.updateMatrixWorld(true);
-  const T = arm.parent.worldToLocal(_ikT.copy(target)).sub(arm.position), E0 = elbow.position, h = HAND_OFF;
+  const T = arm.parent.worldToLocal(_ikT.copy(target)).sub(arm.position), E0 = elbow.position;
   const H = (b, o) => o.set(h.x, h.y * Math.cos(b) - h.z * Math.sin(b), h.y * Math.sin(b) + h.z * Math.cos(b)).add(E0);
   const d = Math.min(T.length(), H(0, _ikH).length() - .002);
   let lo = -2.6, hi = 0; for (let i = 0; i < 16; i++){ const m = (lo + hi) / 2; if (H(m, _ikH).length() > d) hi = m; else lo = m; }
@@ -8122,7 +8282,7 @@ function openAdmin(){
   if (mode !== 'play') return;
   mode = 'admin';
   if (document.pointerLockElement) document.exitPointerLock();
-  { const sel = $('#adminWho'); if (!sel.options.length) logRoster().forEach(r => sel.add(new Option(r.name + ' (' + r.role + ')', r.key))); }
+  { const sel = $('#adminWho'); if (!sel.options.length){ sel.add(new Option('A regular traveler (random)', '__regular')); logRoster().forEach(r => sel.add(new Option(r.name + ' (' + r.role + ')', r.key))); } }
   gmOpen($('#adminScreen')); $('#adminCoins').textContent = G.coins; $('#adminNight').value = G.night;
   menuOn($('#adminScreen'), { main:$('#adminCol') }); tFocus($('#btnAdminClose'));
 }
@@ -8175,8 +8335,8 @@ function renderShop(earned, live){
   const was = document.activeElement && panel.contains(document.activeElement) && document.activeElement.dataset.buy, wasAt = was ? [...panel.querySelectorAll('.buy')].findIndex(b => b.dataset.buy === was) : -1;
   panel.innerHTML = `<div class="gkick">The general store${live ? ' · B to close' : ''}</div><h2 class="gtitle">Fix up the inn</h2>
     <div class="purse"><span>Upgrades stay for good.</span><span>Coins<b>${G.coins}</b></span></div>
-    <div class="shop"><h4>Supplies</h4>${(() => { const waiting = (G.crates || 0) + (N && N.crate ? 1 : 0), full = waiting >= CRATE_MAX, can = G.coins >= CRATE_COST;
-      return `<div class="shop-item"><div><b>Supply crate</b><small>${CRATE_BASKETS} baskets of food for the pantry, left by the porch steps${live ? ' in a moment' : ' tonight'}. You have ${G.stock ?? 0} in the pantry${waiting ? ', ' + waiting + ' crate' + (waiting > 1 ? 's' : '') + ' waiting' : ''}.</small></div><button class="buy" data-supply="crate" type="button" ${full || !can ? 'disabled' : ''}>${full ? 'Porch is full' : CRATE_COST + ' coins'}</button></div>`; })()}${cats.map(c => `<h4>${c}</h4>` + UPGRADES.filter(u => u.cat === c).map(u => {
+    <div class="shop"><h4>Supplies</h4>${(() => { const waiting = (G.crates || 0) + (N && N.crate ? 1 : 0), coming = G.crateOrder || 0, full = cratesOwed() >= CRATE_MAX, can = G.coins >= CRATE_COST;
+      return `<div class="shop-item"><div><b>Supply crate</b><small>${CRATE_BASKETS} baskets of food for the pantry. Hob the mail carrier brings it up to the porch steps${live ? ' in a minute or so' : ' early tonight'}. You have ${G.stock ?? 0} in the pantry${waiting ? ', ' + waiting + ' crate' + (waiting > 1 ? 's' : '') + ' by the steps' : ''}${coming ? ', ' + coming + ' on the way' : ''}.</small></div><button class="buy" data-supply="crate" type="button" ${full || !can ? 'disabled' : ''}>${full ? 'Porch is full' : CRATE_COST + ' coins'}</button></div>`; })()}${cats.map(c => `<h4>${c}</h4>` + UPGRADES.filter(u => u.cat === c).map(u => {
       const cost = G.sale === u.id ? Math.round(u.cost * .6) : u.cost, own = U(u.id), can = G.coins >= cost, locked = !own && u.need && !U(u.need);
       return `<div class="shop-item${own ? ' owned' : ''}"><div><b>${u.name}</b><small>${u.desc}</small></div><button class="buy" data-buy="${u.id}" type="button" ${own || !can || locked ? 'disabled' : ''}>${own ? 'Owned' : locked ? 'Needs ' + UPGRADES.find(x => x.id === u.need).name : (G.sale === u.id ? '<s>' + u.cost + '</s> ' : '') + cost + ' coins'}</button></div>`;
     }).join('')).join('')}</div>
@@ -8983,8 +9143,7 @@ function promptFor(id){
     return G.hasShovel ? ['Hold', '', false, clearArea[lastSnowArea], AREA_NAME[lastSnowArea]] : [deep + ' on the ' + c.area, 'The shovel leans by the front door', true]; }
   if (!id) return null;
   if (id.startsWith('win')){ if (MG.wipe) return null; const F = FROST[+id.slice(3)]; if (!F || F.level <= .03) return null;
-    return G.hasCloth ? ['Hold and drag to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'with the wool cloth'] : ['Frosted over', 'A wool cloth lies folded on the front window sill', true]; }
-  if (id === 'cloth') return G.hasCloth ? null : ['Take the wool cloth', 'for wiping frosted windows'];
+    return ['Hold and drag to wipe the frost', F === FROST[0] ? 'so the window seat has a view' : 'with the wool cloth from your pocket']; }
   if (id.startsWith('draft')){
     const d = N.drafts.find(x => x.id === id); if (!d) return null;
     return N.wood > 0 ? ['Nail a board over the draft', 'uses 1 firewood'] : ['A cold draft', 'Bring firewood to board it up', true];
@@ -9008,7 +9167,7 @@ function promptFor(id){
   if (id.startsWith('glint')){ const G2 = glints[+id.slice(5)]; return G2 && !G2.found && G2.s.visible ? ['Something glints in the snow', 'pick it up'] : null; }
   if (id === 'porchv') return porchPrompt();
   if (id.startsWith('potty')) return pottyPrompt(+id.slice(5));
-  if (id === 'mailman') return MAIL.ph === 'wait' ? ['Talk to Hob, the mail carrier', 'He has brought supplies up the road'] : null;
+  if (id === 'mailman'){ if (!MAIL.p || MAIL.ph === 'out') return null; if (MAIL.ph === 'linger' && N.bowl && !MAIL.fed && N.sel === 'bowl') return ['Give Hob the bowl', 'he would never ask, but he is cold']; return ['Talk to Hob, the mail carrier', MAIL.ph === 'linger' ? 'your supplies are by the porch steps' : 'he is bringing your supply order']; }
   if (id === 'vshelf'){ const n = Object.keys(G.visitGifts || {}).length; return ["The visitors' shelf", n ? n + ' of 9 gifts from special visitors' : 'Empty, for now. Special visitors leave gifts here', true]; }
   if (id.startsWith('keep')){ const k = G.keepsakes[+id.slice(4)]; return k ? [KEEPSAKES[k.kind][0].toUpperCase() + KEEPSAKES[k.kind].slice(1), 'from ' + k.from + ', night ' + k.night, true] : null; }
   if (id.startsWith('glog')) return N.log ? ['Your arms are full', 'Take your log to the block or the woodpile', true] : ['Pick up the log', 'Split it at the chopping block'];
@@ -9106,8 +9265,7 @@ function interactNow(byKey){
   if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
   if (id === 'season'){ startSeason(); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
-  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (G.hasCloth && F && F.level > .03) toast('Hold the left mouse button on the glass and drag the cloth across it.'); return; }
-  if (id === 'cloth'){ if (G.hasCloth) return; G.hasCloth = true; placeSillCloth(); saveGame(); SFX.pickup(); toast('You take the wool cloth. Hold the left mouse button on a frosted window and drag to wipe it clear.'); return; }
+  if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (F && F.level > .03) toast('Hold the left mouse button on the glass and drag the cloth across it.'); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
@@ -10350,11 +10508,11 @@ function finishWishTut(ok){
 }
 /* Later lessons: each one waits until it matters, shows once, and is ticked off by doing it (or quietly after a while). */
 const LESSONS = [
-  { key:'frost', when:() => frontFrosted() && N.time > 20, goal:'Clean the frosted window', hint:() => !G.hasCloth ? 'Take the wool cloth from the front window sill · ' + USE : 'Look at the front window, hold the left mouse button and drag the cloth over the glass', at:() => { const p = (!G.hasCloth && sillCloth ? sillCloth : FROST[0].m).getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }, glow:() => !G.hasCloth ? 'cloth' : 'win0', done:() => G.learned.frost, max:60 },
+  { key:'frost', when:() => frontFrosted() && N.time > 20, goal:'Clean the frosted window', hint:() => 'Look at the front window, hold the left mouse button and drag the cloth over the glass', at:() => { const p = FROST[0].m.getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }, glow:() => 'win0', done:() => G.learned.frost, max:60 },
   { key:'notebook', when:() => N.time > 25, goal:'Check your notebook', hint:() => KEY('J') + ' pulls it out · tonight\'s jobs and what your guests are hoping for', done:() => G.learned.notebook, max:40 },
   { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
-  { key:'mail', when:() => MAIL.ph === 'wait' && MAIL.wait > 3, goal:'Meet the mail carrier', hint:() => 'He is waiting at the foot of the porch steps · look at him and ' + USE,
-    at:() => MAIL.p ? [MAIL.p.position.x, 1.5, MAIL.p.position.z] : null, done:() => MAIL.ph !== 'wait', max:90 },
+  { key:'mail', when:() => MAIL.ph === 'linger' && G.crates > 0, goal:'Carry in your supplies', hint:() => 'Hob left your order by the porch steps · pick up a crate and take it to the pantry',
+    at:() => crates[0] ? [crates[0].position.x, .6, crates[0].position.z] : null, done:() => !!N.crate || MAIL.ph !== 'linger', max:60 },
   { key:'porch', when:() => PORCH.v && PORCH.v.ph === 'wait' && PORCH.v.wait > 3, goal:'Feed the visitor at the porch steps', hint:() => { const V = PORCH.v; return V ? porchWhere(V.K.wants) + ', then look at them and ' + USE : ''; },
     at:() => PORCH.v ? [PORCH.v.p.position.x, PORCH.v.K.head - .4, PORCH.v.p.position.z] : null, done:() => !PORCH.v || PORCH.v.ph !== 'wait', max:120 },
   { key:'potty', when:() => POTTIES.some(P => pottyOn(P) && pottyDirty(P) && !P.who), goal:'Scrub the porta-potty', hint:() => 'Flies mean it needs a clean · look at it and ' + USE,
@@ -11896,7 +12054,7 @@ const GUIDE = () => [
   ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
   ['Frosty windows', 'On the coldest nights frost creeps over the glass. Take the wool cloth from the front window sill, look at a window, hold the left mouse button and drag. The cloth follows the mouse across the glass and wipes the frost away wherever it goes. Wiped glass stays clear for a while before the frost creeps back. A clear front window gives the window seat its view.'],
   ['Your notebook', KEY('J') + ' pulls out your notebook. The tabs along the top are Jobs (tonight\'s chores and your guests\' wishes, ticked off as you finish them), Recipes, Notes and the Logbook (everyone you have met, with a little portrait). ' + KEY('A') + ' / ' + KEY('D') + ', the wheel, or holding the mouse button and dragging sideways turns the page; ' + KEY('1') + ' ' + KEY('2') + ' ' + KEY('3') + ' ' + KEY('4') + ' jump to a tab. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.'],
-  ['Special visitors', 'Now and then someone unusual comes up the road: a snowman, a yeti, an elf on her break. The first time each one visits they bring a gift, which goes on the visitors\' shelf by the front window. Every third night Hob the mail carrier pulls a sled of supplies up to the porch steps. Talk to him for a crate and three logs.'],
+  ['Special visitors', 'Now and then someone unusual comes up the road: a snowman, a yeti, an elf on her break. The first time each one visits they bring a gift, which goes on the visitors\' shelf by the front window. When you order a supply crate in the general store, Hob the mail carrier pulls it up the road on his sled and leaves it by the porch steps.'],
   ['Porch visitors', 'Some nights an animal comes to the foot of the porch steps and waits. They never come inside. A polar bear wants a fish from the bucket, a reindeer wants a carrot from the pantry, and the Yeti wants a bowl of whatever is in the pot. Hold it, look at them and ' + KEY('E') + '. They eat, pay and head home. Keep an eye out for a reindeer with a red nose.'],
   ['The porta-potty', 'Guests get up now and then to use the porta-potty outside, against the left wall of the cabin by the front corner. After a few visits it gets grubby and the flies arrive. Look at it and ' + KEY('E') + ' to scrub it, or the next guest will hold it against you. A second one can be bought in the store under Rooms, and goes up right beside it.'],
   ['Guests with a knack', 'A few travelers bring a talent. The accordionist keeps lonely guests company while he plays. The doctor warms up anyone with a chill. The chef pays a bonus for every perfect bowl served while he is in: perfectly cooked, the full recipe, still hot, and nothing the guest cannot eat.'],
@@ -12174,5 +12332,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailDeliver, updateMail, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
