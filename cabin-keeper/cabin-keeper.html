@@ -4077,7 +4077,7 @@ function makePersonGLB(o){
   });
   VARIANTS.forEach(v => { const x = n(v); if (x) x.visible = false; });
   g.traverse(x => { if (/^Armor_/.test(x.name)) x.visible = !!o.armor; });   // the knight's plate: helm, breastplate, pauldrons, greaves
-  if (o.armor) ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; });
+  if (o.armor) ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail', 'BootCuffL', 'BootCuffR'].forEach(k => { const x = n(k); if (x) x.visible = false; });
   const hat = o.hat && PERSON_HATS[o.hat];
   if (hat) n(hat).visible = true;
   const style = o.hairStyle || 'short';
