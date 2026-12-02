@@ -9833,7 +9833,7 @@ const NB_INK = '#1F2642', NB_BROWN = '#4A2C1C', NB_PENCIL = 'rgba(56,50,46,.95)'
 const NB_RES = 2;        // the page canvases are drawn at twice their layout size, so the writing stays sharp up close
 const NB_TAB_FS = 34;    // one size of writing on every tab
 const NB_TABS = ['Jobs', 'Recipes', 'Notes'];
-const NB_SHEET = .82;   // the turning sheet stops this far across the page (as a share of its width), just short of the thumbs, so the hands never have to move
+const NB_SHEET = 1;   // how far across the page the turning sheet reaches (as a share of its width): the whole page; the hands stay still and the page may brush the thumbs
 const NB_GRIP_IN = .0245;   // how far the mittens slide in toward the spine from where the old fist grip sat
 const NB_PG = { G0:.003, PW:.150, PH:.210, T:.0075, V:5 * Math.PI / 180 };   // the model's page, in its own metres (see build_notebook.py)
 function nbBusy(){ return mode !== 'play' || !N || FISH.on || swing || CAT.carried || MG.pour || MG.dough || MG.frostWin || MG.season || MG.drop || MG.grab || MG.scoop || MG.catHold || !$('#mgPad').hidden || player.y > .01; }
@@ -10017,7 +10017,7 @@ function nbTick(x, cx, cy, k){   // the tick, drawn as far as k (0..1) along its
   if (k2 > 0) x.lineTo(b[0] + (c[0] - b[0]) * k2, b[1] + (c[1] - b[1]) * k2);
   x.stroke();
 }
-const nbMargins = side => side === 0 ? [140, NB_W - 72] : [118, NB_W - 140];   // a wide outer margin: the thumbs rest there, and the turning sheet (NB_SHEET) stops short of it, so it holds no writing
+const nbMargins = side => side === 0 ? [114, NB_W - 80] : [124, NB_W - 96];   // a wide outer margin, where the thumbs rest
 // the writing sizes, the same on every page: the page title up top, headings, the main writing, and pencilled asides
 const NB_FS = { title:54, head:42, body:37, small:28 };
 const NB_B = '600 ';   // the main writing is pressed a little harder than the pencilled asides
@@ -10204,7 +10204,7 @@ function nbDrawReminders(x, side){
   const rows = [['E / click', 'use things'], ['F', 'eat or drink'], ['Q / scroll', 'switch what you hold'], ['X', 'empty your hands'], ['G', 'drop a crate or log'],
     ['C', 'crouch'], ['B', 'the general store'], ['H', 'hide the screen bits'], ['J', 'this notebook'], ['A / D', 'turn its pages'], ['1  2  3', 'jump to a tab']];
   rows.forEach(([k, t], i) => { const y = nbRule(i); x.fillStyle = NB_BROWN; x.font = '600 ' + NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(k, left, y); x.fillStyle = NB_INK; x.font = NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(t, left + 190, y); });
-  nbPine(x, NB_W - 170, NB_H - 66, 34);
+  nbPine(x, NB_W - 86, NB_H - 66, 34);
 }
 // paint one page of the book into a canvas (side 0 = a left-hand page, 1 = right-hand)
 function nbPaint(p, page, side, now){
@@ -10214,7 +10214,7 @@ function nbPaint(p, page, side, now){
   if (page.kind === 'jobs'){ nbTitle(x, 'Night ' + G.night, side, ($('#stormWord').textContent || '').trim()); nbDrawList(x, nbJobs(), side, now);
     x.strokeStyle = 'rgba(140,90,45,.12)'; x.lineWidth = 7; x.beginPath(); x.arc(NB_W - 170, NB_H - 150, 66, .3, Math.PI * 1.85); x.stroke();   // a faint ring where a mug once sat
     x.lineWidth = 2; x.beginPath(); x.arc(NB_W - 170, NB_H - 150, 58, 1, Math.PI * 1.6); x.stroke(); }
-  else if (page.kind === 'guests'){ nbTitle(x, 'Guests', side); nbDrawList(x, nbGuests(), side, now); nbPine(x, NB_W - 170, NB_H - 66, 34); }
+  else if (page.kind === 'guests'){ nbTitle(x, 'Guests', side); nbDrawList(x, nbGuests(), side, now); nbPine(x, NB_W - 86, NB_H - 66, 34); }
   else if (page.kind === 'recipe') nbDrawRecipe(x, page.k, side);
   else if (page.kind === 'cookies') nbDrawCookies(x, side);
   else if (page.kind === 'cocoa') nbDrawCocoa(x, side);
