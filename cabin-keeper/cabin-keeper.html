@@ -2725,7 +2725,7 @@ function axeLogSetup(){
   const a = R() * Math.PI, off = (R() - .5) * 24;
   MG.axeT = { a, x:56 + Math.cos(a) * off, y:40 + Math.sin(a) * off * .85, knot:N.logKind === 'knot' ? [56 + (R() - .5) * 30, 40 + (R() - .5) * 22] : null };
 }
-const axeRadii = () => { const st = N.axeStreak || 0, b = N.logKind === 'birch' ? 1.6 : 1; return [Math.max(2.2, 3.8 - st * .15) * b, Math.max(6, 9.5 - st * .3) * b]; };
+const axeRadii = () => { const st = N.axeStreak || 0, b = N.logKind === 'birch' ? 1.6 : 1; return [Math.max(3.2, 5 - st * .1) * b, Math.max(7.5, 11 - st * .25) * b]; };
 function axeRaise(byKey){
   if (swing || MG.axe) return;
   if (!MG.axeT) axeLogSetup();
@@ -2963,13 +2963,13 @@ function startDough(){
   if (MG.dough.phase === 'pick') MG.grab = dx => { const D = MG.dough; if (!D || D.phase !== 'pick') return; D.selX += dx * .02 * (settings.sens || 1); if (Math.abs(D.selX) > 1){ D.sel = clamp(D.sel + Math.sign(D.selX), 0, D.kinds.length - 1); D.selX = 0; SFX.tick(); } };
   noiseHit({ dur:.18, type:'lowpass', freq:500, vol:.08, buf:'brown' });   // the bowl slides over
 }
-const doughX = D => 56 + 38 * Math.sin(D.t * (1.7 + D.placed.length * .14) + D.sd);
+const doughX = D => 56 + 38 * Math.sin(D.t * (1.6 + D.placed.length * .08) + D.sd);
 function doughClick(){
   const D = MG.dough; if (!D) return;
   if (D.phase === 'pick'){ D.phase = 'scoop'; D.t = 0; MG.grab = null; N.lastDough = D.kinds[D.sel]; SFX.pickup(); return; }
   if (D.placed.length >= 6 || D.done) return;
   const [tx, ty] = DOUGH_SPOTS[D.placed.length], hx = doughX(D), d = Math.abs(hx - tx);
-  const grade = d <= 2.6 ? 'perfect' : d <= 6.5 ? 'good' : 'miss';
+  const grade = d <= 4 ? 'perfect' : d <= 8 ? 'good' : 'miss';
   D.placed.push({ x:hx, y:ty, grade }); padBurst(hx, ty, grade); SFX.plop();
   if (grade !== 'miss') comboNote(D.placed.filter(q => q.grade !== 'miss').length, grade === 'perfect');
   if (D.placed.length >= 6){ D.done = true; MG.padHold = .7; setTimeout(finishDough, 450); }
@@ -3019,7 +3019,7 @@ function drawDoughPad(dt){
     if (i < placed.length) return;
     const cur = i === placed.length && D && !D.done, pulse = .5 + .5 * Math.sin(N.time * 6);
     pRing(x, tx, ty, 6, 7, cur ? 'rgba(191,227,168,.85)' : 'rgba(255,255,255,.28)');
-    if (cur){ pEll(x, tx, ty, 2.6 + pulse * .7, 2.6 + pulse * .7, 'rgba(255,216,107,.5)'); pEll(x, tx, ty, 2, 2, '#FFD86B'); }
+    if (cur){ pEll(x, tx, ty, 3.4 + pulse * .6, 3.4 + pulse * .6, 'rgba(255,216,107,.5)'); pEll(x, tx, ty, 2, 2, '#FFD86B'); }
   });
   placed.forEach((q, i) => { const off = q.grade === 'miss' ? (q.x - DOUGH_SPOTS[i][0]) * .5 : 0;
     if (q.grade === 'miss'){ pEll(x, q.x - off * .3, q.y, 8.5, 5, cookieCol(kind, 0)); }   // a lopsided blob
@@ -6285,6 +6285,17 @@ function updateGuests(dt, t){
     }
   });
 }
+// company: sit nearby (or stand close) for a while; out under the northern lights, standing with them watching counts double
+function keepCompany(g, dt){
+  if (!pending(g).includes('company')) return;
+  const p = g.p, d = Math.hypot(player.pos.x - p.position.x, player.pos.z - p.position.z), sky = !!g.aurora;
+  if (sky ? d < 2.2 : !isOutside() && d < (player.seat ? 2.9 : 1.5)){
+    if (!g.compT) toast(sky ? 'You stand with ' + g.data.name + ' and watch the lights together.' : 'You keep ' + g.data.name + ' company.' + (player.seat ? '' : ' Sitting down nearby is cozier.'));
+    g.compT += dt * (sky ? 2 : player.seat ? 1.4 : 1);
+    if (g.compT >= 12 && needDone(g, 'company', true)) toast(g.data.name + ': "' + pickLine(sky ? AURORA_COMPANY : COMPANY_LINES) + '"');
+  }
+}
+const AURORA_COMPANY = ['I am glad I did not watch this alone. Thank you for coming out.', 'Look at that green. I will never forget standing here with you.', 'It is better with someone to say "look!" to.'];
 function updateNeeds(g, dt, t){
   const p = g.p, catNear = cat.position.distanceTo(p.position) < 1.25 && !CAT.path.length;
   for (const k of pending(g)){
@@ -6298,14 +6309,7 @@ function updateNeeds(g, dt, t){
     if (g.needs[k].t <= 0){ g.needs[k].failed = true; toast(g.data.name + ' ' + NEED_FAIL[k]); SFX.wood(); }
   }
   // company: sit nearby (or stand close) for a while
-  if (pending(g).includes('company')){
-    const d = Math.hypot(player.pos.x - p.position.x, player.pos.z - p.position.z);
-    if (!isOutside() && d < (player.seat ? 2.9 : 1.5)){
-      if (!g.compT) toast('You keep ' + g.data.name + ' company.' + (player.seat ? '' : ' Sitting down nearby is cozier.'));
-      g.compT += dt * (player.seat ? 1.4 : 1);
-      if (g.compT >= 12 && needDone(g, 'company', true)) toast(g.data.name + ': "' + pickLine(COMPANY_LINES) + '"');
-    }
-  }
+  keepCompany(g, dt);
   // the cat: Biscuit settles beside them for a few seconds
   if (pending(g).includes('cat') && catNear && CAT.pose !== 'stand'){ g.catT += dt; if (g.catT > 3) needDone(g, 'cat'); }
   // frozen guests shiver until they're warm
@@ -6784,6 +6788,14 @@ const COOKIE_FAV = {
 const COOKIE_CRISP = ['A little crispy round the edges. I like them that way. Mostly.', 'Well done, as they say. Very well done. Thank you, though.'];
 const COOKIE_LINES = ['A cookie? Still warm! You spoil your guests.', 'Oh, these are lovely. Did you bake them here?', 'My grandmother made cookies like this. Thank you.', 'Is that icing? I am going to remember this place.'];
 function giveCocoa(g, d){ N.cup = false; g.cocoa = true; g.goldMallow = !!N.goldMallow; N.goldMallow = false; g.cocoaPerfect = N.cupQ === 'perfect' || N.cupQ === 'deluxe'; g.cocoaDeluxe = N.cupQ === 'deluxe'; needDone(g, 'cocoa', true); refreshHands(); SFX.serve(); sayTo(d, ['Cocoa? For me? That is the nicest thing anyone has done all week.', d.key === 'pip' ? 'Marmalade, look, it has marshmallows!' : 'I could get used to this inn.']); }
+// cocoa, a cookie or the quilt: whatever you're holding, wherever they are (at the table, by the fire, out under the lights)
+function giftAction(g, nm, p){
+  if (N.sel === 'cup' && N.cup) return g.cocoa ? { kind:'none', label:nm + ' already has cocoa', sub:'' } : { kind:'cocoa', label:'Give ' + nm + ' your cocoa', sub:p.includes('cocoa') ? 'they asked for some' : 'a little treat' };
+  if (N.sel === 'cookies' && N.cookies > 0){ const ck = N.cookieType || 'choc', fav = cookieFav(g) === ck;
+    return g.cookie ? { kind:'none', label:nm + ' already had a cookie', sub:'' } : { kind:'cookie', label:'Give ' + nm + ' ' + COOKIE[ck].a, sub:(fav ? 'their favourite! · ' : '') + N.cookies + ' left' }; }
+  if (N.sel === 'blanket' && N.blanket) return p.includes('cold') ? { kind:'blanket', label:'Tuck the quilt around ' + nm, sub:'and the scarf' } : { kind:'none', label:nm + ' is warm enough', sub:'Find a guest who is freezing' };
+  return null;
+}
 // What clicking on a guest will do, decided by what you're holding. The prompt and the action both use this.
 function guestAction(g){
   const nm = g.data.name, p = pending(g), sit = g.state === 'sitting', fed = g.state === 'fed';
@@ -6792,9 +6804,10 @@ function guestAction(g){
   if (!sit && !fed) return null;
   if (g.aurora){
     if (g.aurora.ph === 'watch' && sit && !g.lap && N.sel === 'bowl' && N.bowl) return { kind:'bowl', label:'Hand ' + nm + ' the ' + RECIPES[N.bowlDish].short.toLowerCase(), sub:'something hot to hold while they watch' };
+    if (g.aurora.ph === 'watch'){ const gift = giftAction(g, nm, p); if (gift) return gift; }
     return { kind:'talk', label:'Talk to ' + nm, sub:fed || g.lap ? 'out watching the northern lights' : 'out watching the northern lights · bring them a bowl' };
   }
-  if (g.hearth && N.sel === 'blanket' && N.blanket && p.includes('cold')) return { kind:'blanket', label:'Tuck the quilt around ' + nm, sub:'while they warm up by the fire' };
+  if (g.hearth){ const gift = giftAction(g, nm, p); if (gift) return gift; }
   if (g.hearth) return { kind:'talk', label:'Talk to ' + nm, sub:'warming their hands at the fire · back in a moment' };
   if (CAT.carried) return { kind:'cat', label:p.includes('cat') ? 'Hand ' + G.catName + ' to ' + nm : 'Set ' + G.catName + ' down by ' + nm, sub:p.includes('cat') ? 'they asked to meet her' : '' };
   if (g.arguing && N.argue) return { kind:'argue', label:'Calm ' + nm + ' down', sub:'they are bickering' };
@@ -6804,10 +6817,7 @@ function guestAction(g){
     const bad = g.avoid && (N.bowlIngs || []).some(i => ING[i].avoid === g.avoid.key);
     return { kind:'bowl', label:'Serve ' + nm + ' the ' + RECIPES[N.bowlDish].short.toLowerCase(), sub:bad ? "⚠ it has " + g.avoid.word + " in it. They can't eat that" : g.data.likes === N.bowlDish ? 'their favourite!' : N.bowlCold ? 'it has gone lukewarm' : '' };
   }
-  if (sel === 'cup' && N.cup) return g.cocoa ? { kind:'none', label:nm + ' already has cocoa', sub:'' } : { kind:'cocoa', label:'Give ' + nm + ' your cocoa', sub:p.includes('cocoa') ? 'they asked for some' : 'a little treat' };
-  if (sel === 'cookies' && N.cookies > 0){ const ck = N.cookieType || 'choc', fav = cookieFav(g) === ck;
-    return g.cookie ? { kind:'none', label:nm + ' already had a cookie', sub:'' } : { kind:'cookie', label:'Give ' + nm + ' ' + COOKIE[ck].a, sub:(fav ? 'their favourite! · ' : '') + N.cookies + ' left' }; }
-  if (sel === 'blanket' && N.blanket) return p.includes('cold') ? { kind:'blanket', label:'Tuck the quilt around ' + nm, sub:'and the scarf' } : { kind:'none', label:nm + ' is warm enough', sub:'Find a guest who is freezing' };
+  const gift = giftAction(g, nm, p); if (gift) return gift;
   const top = p.filter(k => k !== 'food').map(k => needInfo(g, k).title.toLowerCase());
   return { kind:'talk', label:'Talk to ' + nm, sub:fed ? (top.length ? 'still hoping for: ' + top.join(', ') : 'enjoying the evening') : (p.includes('food') ? 'hungry for ' + RECIPES[g.data.likes].name.toLowerCase() + (g.avoid ? ', no ' + g.avoid.word : '') : '') + (top.length ? (p.includes('food') ? ' · ' : '') + 'wants: ' + top.join(', ') : '') };
 }
@@ -7387,13 +7397,25 @@ const SFX = {
     [659, 784, 1047].forEach((fq, i) => tone({ t:.2 + i * .09, freq:fq, dur:.45, type:'triangle', vol:.05, verb:.45 }));
   },
   // a guest fully looked after: a little handful of coins dropping onto a pile, then the bright ring of the till
+  // getting paid: the till drawer thunks open with its bell, then a handful of coins pours into the tray and settles
   coins(){
-    [0, .07, .12, .19, .23].forEach((t, i) => { const f = 3100 + Math.random() * 500 - i * 90, v = .045 * (1 - i * .12);
-      tone({ t, freq:f, dur:.16, vol:v, verb:.12 }); tone({ t, freq:f * 1.47, dur:.1, vol:v * .6, verb:.1 }); tone({ t, freq:f * 2.31, dur:.06, vol:v * .35 });   // a coin's inharmonic ring
-      noiseHit({ t, dur:.02, type:'bandpass', freq:5200, q:3, vol:.05 }); });
-    noiseHit({ t:.2, dur:.09, type:'lowpass', freq:1400, vol:.05 });   // the pile settling
-    [[1568, .07], [2093, .055], [2637, .03]].forEach(([fq, v]) => tone({ t:.32, freq:fq, dur:1.1, vol:v, verb:.5, a:.003 }));   // ka-ching
-    tone({ t:.3, freq:4200, to:3900, dur:.05, type:'triangle', vol:.03 });
+    noiseHit({ dur:.07, type:'lowpass', freq:700, vol:.13, buf:'brown', verb:.05 });            // the drawer springs out
+    noiseHit({ t:.005, dur:.015, type:'bandpass', freq:3200, q:2, vol:.06 });                    // its latch
+    [[2350, .075, 1.3], [2350 * 2.76, .03, .6], [2350 * 5.4, .012, .3], [2350 * 1.003, .05, 1.3]].forEach(([fq, v, d]) =>
+      tone({ t:.03, freq:fq, dur:d, vol:v, verb:.35, a:.002 }));                                // ding
+    const coin = (t, f, v) => {   // one coin: a bright, quickly damped metal chink
+      noiseHit({ t, dur:.012, type:'bandpass', freq:7000, q:2, vol:v * 1.2, verb:.06 });
+      [[1, .09], [1.59, .06], [2.41, .04], [3.32, .025]].forEach(([m, d]) => tone({ t, freq:f * m, dur:d + Math.random() * .04, vol:v * (m === 1 ? 1 : .55 / m), verb:.12, a:.001 }));
+    };
+    let t = .3;
+    for (let i = 0; i < 16; i++){   // the pour: quick at first, thinning out as the last few drop
+      coin(t, 3600 + Math.random() * 2600, .05 * (1 - i / 22));
+      if (Math.random() < .35) coin(t + .012, 3800 + Math.random() * 2400, .03);
+      t += .022 + i * i * .0012 + Math.random() * .02;
+    }
+    noiseHit({ t:.32, dur:.35, type:'bandpass', freq:5200, q:.8, vol:.025, verb:.08 });         // the pile shifting under them
+    const f = 4400 + Math.random() * 600;   // one last coin spinning down flat
+    [0, .09, .16, .21, .245, .27].forEach((d, i) => coin(t + .08 + d, f, .028 * (1 - i * .12)));
   },
   jump(){ noiseHit({ dur:.12, type:'bandpass', freq:650, q:.8, vol:.07, buf:'brown', verb:.04 }); },
   land(outside){
@@ -8841,6 +8863,7 @@ function auroraSip(g, dt, t){
   }
 }
 function updateAuroraGuest(g, dt, t){
+  if (g.aurora.ph === 'watch') keepCompany(g, dt);
   const A = g.aurora, p = g.p, u = p.userData, seat = SEATS[g.seat];
   if (A.t < 0){ A.t += dt; if (!auroraOn()) g.aurora = null;   // still finishing their sentence; if it's over before they're up, they stay put
     else if (A.t >= 0){ g.path = A.out; g.walk = null; g.rise = true; g.riseH = seat.h; if (g.lapQuilt) g.lapQuilt.visible = false; }
@@ -10517,5 +10540,5 @@ frame();
 // first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
 showTitle();
 requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { startAuroraWatch, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
