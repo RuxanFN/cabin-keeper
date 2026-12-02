@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "package": "node tools/build-app.js && node tools/package.mjs",
-    "icon": "node tools/make-icon.js"
+    "icon": "node tools/make-icon.js",
+    "package-mac": "node tools/build-app.js && node tools/package-mac.mjs"
   },
   "devDependencies": {
     "@electron/packager": "^18.3.6",
