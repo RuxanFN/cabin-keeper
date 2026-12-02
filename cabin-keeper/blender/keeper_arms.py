@@ -2,11 +2,12 @@
 The keeper's own arms for the first-person view. Run from build_items.py (exec'd into its namespace: it uses
 mat, item, put, select_only and M from there).
 
-Two keepers, each in two poses:
+Two keepers, each in three poses:
   f: green knit sleeve, cream ribbed cuff with two red knit stripes, red knit mittens with a red ribbed wrist
   m: red wool sleeve, dark ribbed cuff, brown leather mittens with a dark knit wrist
   'grip': the mitten balled round a handle that runs across the palm (along X, through the curl at about z = -.016)
   'flat': open and palm down in this frame (palm up in the game), holding something from below, thumb out to the side
+  'book': open, palm resting on the notebook's edge, the thumb hooked down over the front of the page (the notebook only)
 
 Frame (kept from the old arms, the game depends on it): origin at the middle of the hand, fingers toward +Y, the
 forearm back along -Y, the back of the hand facing +Z. Built as right arms (thumb on -X); the game mirrors them for the
@@ -327,6 +328,24 @@ def mitt_flat(w):
              {'p': (-.0405, .008, -.005), 'w': .0110 * w, 'tu': .0096 * w, 'td': .0090 * w, 'e': 2.0}]
     return body, (.006 * w, .0155 * w), thumb, (.006 * w, .0095 * w), []
 
+def mitt_book(w):
+    """Holding the notebook by its side: the open mitten lies with its palm on the book's edge (the edge runs under the
+    palm, the pages go off toward -Z), the pocket straight along the edge and a little lifted at the tip, and the thumb
+    leaves the heel toward the reader (-X), turns down and lies along the front of the page, over the margin. The book
+    sits under the palm about 2 cm down; its front face is roughly -.917x - .389y + .087z = .0177 in this frame."""
+    body = [{'p': (0, -.058, -.004), 'w': .0255 * w, 'tu': .0215 * w, 'td': .0205 * w, 'e': 2.0},
+            {'p': (0, -.040, -.003), 'w': .0268 * w, 'tu': .0185 * w, 'td': .0165 * w, 'e': 2.1},
+            {'p': (-.001, -.016, .000), 'w': .0326 * w, 'tu': .0168 * w, 'td': .0128 * w, 'e': 2.45},
+            {'p': (-.001, .008, .001), 'w': .0334 * w, 'tu': .0152 * w, 'td': .0108 * w, 'e': 2.6},
+            {'p': (-.002, .030, .000), 'w': .0316 * w, 'tu': .0132 * w, 'td': .0098 * w, 'e': 2.5},
+            {'p': (-.003, .046, -.002), 'w': .0280 * w, 'tu': .0116 * w, 'td': .0090 * w, 'e': 2.3}]
+    thumb = [{'p': (-.011, -.034, -.006), 'w': .0136 * w, 'tu': .0124 * w, 'td': .0114 * w, 'e': 2.0},
+             {'p': (-.027, -.023, -.009), 'w': .0124 * w, 'tu': .0108 * w, 'td': .0100 * w, 'e': 2.0},
+             {'p': (-.037, -.010, -.015), 'w': .0112 * w, 'tu': .0098 * w, 'td': .0092 * w, 'e': 2.0},
+             {'p': (-.041, .000, -.025), 'w': .0102 * w, 'tu': .0090 * w, 'td': .0086 * w, 'e': 2.0},
+             {'p': (-.042, .005, -.034), 'w': .0090 * w, 'tu': .0080 * w, 'td': .0076 * w, 'e': 2.0}]   # short enough to stay on the margin
+    return body, (.006 * w, .0150 * w), thumb, (.006 * w, .0080 * w), []
+
 def mitt_grip(w, C=(.004, -.018), R=.0168):
     """Mitten balled round a handle running along X through C = (y, z): the back of the hand sloping down to the
     knuckles, then the mitten pocket rolling tight round the handle (radius R about it) and tucking back under, up
@@ -355,7 +374,7 @@ def mitt_grip(w, C=(.004, -.018), R=.0168):
     return body, (.006 * w, .008 * w), thumb, (.006 * w, .0075 * w), fill
 
 def mitten(name, w, m, pose, leather, seed=0):
-    body, bcap, thumb, tcap, fill = (mitt_grip if pose == 'grip' else mitt_flat)(w)
+    body, bcap, thumb, tcap, fill = {'grip': mitt_grip, 'flat': mitt_flat, 'book': mitt_book}[pose](w)
     parts = [loft(name + 'B', body, n=48, ring=32, caps=bcap, u_rep=6, v_len=.022),
              loft(name + 'T', thumb, n=24, ring=20, caps=tcap, u_rep=2, v_len=.022, up=(.3, 0, 1))]
     if fill: parts.append(loft(name + 'F', fill, n=6, ring=16, caps=(.007, .007), up=(0, 0, 1)))
@@ -378,7 +397,7 @@ M['MittRibM'] = arm_mat('MittRibDark', 0x3E2A22, .96, 'knit', .5)
 def make_arm(name, x, fem, pose):
     root = item(name, x)
     w = .92 if fem else 1.0
-    seed = (1 if fem else 2) + (0 if pose == 'grip' else 10)
+    seed = (1 if fem else 2) + {'grip': 0, 'flat': 10, 'book': 20}[pose]
     if fem:
         parts = [sleeve(name, w, M['SleeveF'], seed), cuff(name, w, M['CuffF'], M['CuffStripeF'], seed), mitt_wrist(name, w, M['MittRibF'], seed)]
         mt, body = mitten(name, w, M['MittF'], pose, False, seed); parts.append(mt)
