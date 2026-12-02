@@ -980,7 +980,7 @@ for k in range(6):
 # ----- the keeper's own arms, for the first-person view: lofted sleeves, ribbed cuffs and fused mittens with a thumb
 #       (never fingers), knit-textured. Built in keeper_arms.py; see the notes at the top of that file.
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'keeper_arms.py'), encoding='utf8').read(), 'keeper_arms.py', 'exec'))
-for i, (fem, pose) in enumerate(((True, 'grip'), (True, 'flat'), (False, 'grip'), (False, 'flat'))):
+for i, (fem, pose) in enumerate(((True, 'grip'), (True, 'flat'), (False, 'grip'), (False, 'flat'), (True, 'book'), (False, 'book'))):
     make_arm('Item_arm_%s_%s' % ('f' if fem else 'm', pose), 16.2 + i * .25, fem, pose)
 
 # ----- carried by the odd visitors: Santa's sack of presents (hangs from its gathered neck) and a wizard's staff.

@@ -9826,11 +9826,14 @@ function updateHud(t){
    done tick themselves off, one pencil stroke at a time. */
 const NB = { arms:[], lift:0, hoverTab:-1, freeing:false, open:false, k:0, rig:null, book:null, pages:[], sheet:null, tabs:[], label:null, spread:0, flip:null, born:{}, anim:{}, lastTick:0,
   sig:'', drawT:0, closedAt:0, ping:false, accX:0, flipAt:0 };
-const NB_POSE = { pos:new THREE.Vector3(0, -.055, -.35), tilt:-.58, scale:1.22 };   // where it settles in front of the eyes
+const NB_POSE = { pos:new THREE.Vector3(0, -.038, -.34), tilt:-.6, scale:1.24 };   // where it settles in front of the eyes
 const NB_W = 768, NB_H = 1076;                         // one page's canvas (the page is 150 x 210 mm)
 const NB_FONT = "'Segoe Print', 'Ink Free', 'Bradley Hand', 'Comic Sans MS', cursive";
-const NB_INK = '#2E3550', NB_BROWN = '#5B3A27', NB_PENCIL = 'rgba(70,64,60,.92)', NB_RED = '#A8443A';
+const NB_INK = '#1F2642', NB_BROWN = '#4A2C1C', NB_PENCIL = 'rgba(56,50,46,.95)', NB_RED = '#A23A30';   // ink, brown ink, pencil, red pencil
+const NB_RES = 2;        // the page canvases are drawn at twice their layout size, so the writing stays sharp up close
+const NB_TAB_FS = 34;    // one size of writing on every tab
 const NB_TABS = ['Jobs', 'Recipes', 'Notes'];
+const NB_GRIP_IN = .0245;   // how far the mittens slide in toward the spine from where the old fist grip sat
 const NB_PG = { G0:.003, PW:.150, PH:.210, T:.0075, V:5 * Math.PI / 180 };   // the model's page, in its own metres (see build_notebook.py)
 function nbBusy(){ return mode !== 'play' || !N || FISH.on || swing || CAT.carried || MG.pour || MG.dough || MG.frostWin || MG.season || MG.drop || MG.grab || MG.scoop || MG.catHold || !$('#mgPad').hidden || player.y > .01; }
 function toggleNotebook(){ if (NB.open) closeNotebook(); else openNotebook(); }
@@ -9854,33 +9857,33 @@ function nbNote(text){
   if (!N) return;
   const L = N.nbNotes = N.nbNotes || [];
   const was = L.findIndex(n => n.text === text); if (was === 0) return; if (was > 0) L.splice(was, 1);
-  L.unshift({ text, at:performance.now() }); if (L.length > 12) L.pop();
+  L.unshift({ text, at:performance.now(), clock:(($('#clockT em') || {}).textContent || '').replace(/ (AM|PM)$/, '') }); if (L.length > 12) L.pop();
   if (!NB.open){ NB.ping = true; const h = $('#uiHint'); h.classList.remove('nb-new'); void h.offsetWidth; h.classList.add('nb-new'); }
 }
 const nbTex = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c);
   t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return { c, t }; };
-const nbPaperMat = p => new THREE.MeshStandardMaterial({ map:p.t, roughness:.95, emissive:0xffffff, emissiveMap:p.t, emissiveIntensity:.16, side:THREE.DoubleSide });
+const nbPaperMat = p => new THREE.MeshStandardMaterial({ map:p.t, roughness:.95, emissive:0xffffff, emissiveMap:p.t, emissiveIntensity:.2, side:THREE.DoubleSide });
 function nbBuild(){
   const src = MODELS.notebook.getObjectByName('Item_notebook'); if (!src) return;
   const rig = new THREE.Group(), book = src.clone(true);
   book.scale.setScalar(NB_POSE.scale); rig.add(book); rig.visible = false; vmRoot.add(rig);
   book.traverse(o => { if (!o.isMesh) return;
     o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = false;
-    if (/^NbPage[LR]$/.test(o.name)){ const p = nbTex(NB_W, NB_H); NB.pages[o.name.endsWith('L') ? 0 : 1] = p; o.material = nbPaperMat(p); }
+    if (/^NbPage[LR]$/.test(o.name)){ const p = nbTex(NB_W * NB_RES, NB_H * NB_RES); NB.pages[o.name.endsWith('L') ? 0 : 1] = p; o.material = nbPaperMat(p); }
     if (o.name === 'NbLabel'){ const p = nbTex(256, 128); NB.label = p; nbDrawLabel(p); o.material = new THREE.MeshStandardMaterial({ map:p.t, roughness:.95, side:THREE.DoubleSide }); }
     const tm = /^NbTab(\d)$/.exec(o.name);
     if (tm){ const i = +tm[1], p = nbTex(192, 100), col = '#' + o.material.color.getHexString(THREE.SRGBColorSpace);
       nbDrawTab(p, NB_TABS[i], col); o.material = new THREE.MeshStandardMaterial({ map:p.t, roughness:.9, emissive:0xffffff, emissiveMap:p.t, emissiveIntensity:.1, side:THREE.DoubleSide });
-      NB.tabs[i] = { mesh:o, y:o.position.y }; } });
+      NB.tabs[i] = { mesh:o, y:o.position.y, lit:i === 0 ? 1 : 0 }; } });
   // the sheet that turns: a page-sized strip, bent every frame as it goes over; one face for each side of the paper
   const n = 24, pos = new Float32Array((n + 1) * 2 * 3), uvF = [], uvB = [], idx = [];
   for (let i = 0; i <= n; i++) for (let j = 0; j < 2; j++){ uvF.push(i / n, j); uvB.push(1 - i / n, j); }
   for (let i = 0; i < n; i++){ const a = i * 2, b = (i + 1) * 2, c = i * 2 + 1, d = (i + 1) * 2 + 1; idx.push(c, d, b, c, b, a); }
   const gF = new THREE.BufferGeometry(); gF.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gF.setAttribute('uv', new THREE.Float32BufferAttribute(uvF, 2)); gF.setIndex(idx);
   const gB = new THREE.BufferGeometry(); gB.setAttribute('position', gF.attributes.position); gB.setAttribute('uv', new THREE.Float32BufferAttribute(uvB, 2)); gB.setIndex(idx);
-  const fR = nbTex(NB_W, NB_H), fL = nbTex(NB_W, NB_H);
-  const mF = new THREE.MeshStandardMaterial({ map:fR.t, roughness:.95, emissive:0xffffff, emissiveMap:fR.t, emissiveIntensity:.16, side:THREE.FrontSide });
-  const mB = new THREE.MeshStandardMaterial({ map:fL.t, roughness:.95, emissive:0xffffff, emissiveMap:fL.t, emissiveIntensity:.16, side:THREE.BackSide });
+  const fR = nbTex(NB_W * NB_RES, NB_H * NB_RES), fL = nbTex(NB_W * NB_RES, NB_H * NB_RES);
+  const mF = new THREE.MeshStandardMaterial({ map:fR.t, roughness:.95, emissive:0xffffff, emissiveMap:fR.t, emissiveIntensity:.2, side:THREE.FrontSide });
+  const mB = new THREE.MeshStandardMaterial({ map:fL.t, roughness:.95, emissive:0xffffff, emissiveMap:fL.t, emissiveIntensity:.2, side:THREE.BackSide });
   const sF = new THREE.Mesh(gF, mF), sB = new THREE.Mesh(gB, mB); sF.visible = sB.visible = false; sF.frustumCulled = sB.frustumCulled = false;
   book.add(sF, sB);
   NB.sheet = { n, gF, gB, sF, sB, fR, fL };
@@ -9888,10 +9891,11 @@ function nbBuild(){
   NB.arms = [];
   const S = NB_POSE.scale, inv = new THREE.Quaternion().setFromEuler(new THREE.Euler(NB_POSE.tilt, 0, 0)).invert();
   [[1, [.2, -.34, .08]], [-1, [-.2, -.34, .08]]].forEach(([s, sh]) => {
-    const at = new THREE.Vector3(s * .174 * S, -.062 * S, .002);   // just outside the page block, so the mitten covers the margin, not the writing
+    const at = new THREE.Vector3(s * .1855 * S, -.064 * S, .006);   // far enough out that the fist wraps the page block's edge without cutting into it (checked vertex by vertex); the thumb sits over the margin, not the writing
     const shoulder = new THREE.Vector3(...sh).sub(NB_POSE.pos).applyQuaternion(inv);
-    const a = makeArm({ at:at.toArray(), dir:shoulder.sub(at).toArray(), along:[0, 1, 0], back:[s, 0, -.35], pose:'grip', scale:ARM_SCALE * .86 }, s < 0);
-    if (a){ a.traverse(o => { if (o.isMesh) o.castShadow = false; }); rig.add(a); NB.arms.push({ m:a, base:a.position.clone(), s }); }
+    const a = makeArm({ at:at.toArray(), dir:shoulder.sub(at).toArray(), along:[0, 1, 0], back:[s, 0, -.35], pose:'book', scale:ARM_SCALE * .76 }, s < 0);
+    // the notebook's own mitten (Item_arm_*_book): palm down on the book's edge, thumb hooked over the front margin; slid in until the palm rests on the edge
+    if (a){ a.traverse(o => { if (o.isMesh) o.castShadow = false; }); a.position.x -= s * NB_GRIP_IN; rig.add(a); NB.arms.push({ m:a, base:a.position.clone(), s }); }
   });
   NB.rig = rig; NB.book = book;
 }
@@ -9903,31 +9907,44 @@ function nbDrawLabel(p){
   x.font = '20px ' + NB_FONT; x.fillStyle = 'rgba(91,58,39,.8)'; x.fillText('the keeper', 128, 92);
   p.t.needsUpdate = true;
 }
-function nbDrawTab(p, text, col){   // the tab's paper colour, a little grain, and its name in ink
+function nbDrawTab(p, text, col){   // a card divider: its paper colour, a little grain, a crease where it tucks into the pages, and its name in ink
   const x = p.c.getContext('2d'), w = p.c.width, h = p.c.height, rr = rng(text.length * 7);
   x.fillStyle = col; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 260; i++){ x.fillStyle = `rgba(${rr() < .5 ? '60,40,20' : '255,250,235'},${.05 + rr() * .07})`; x.fillRect(rr() * w, rr() * h, 2, 2); }
-  x.fillStyle = 'rgba(46,30,22,.88)'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 36px ' + NB_FONT;
-  x.fillText(text, w / 2, h * .44);
+  for (let i = 0; i < 420; i++){ x.fillStyle = `rgba(${rr() < .5 ? '60,40,20' : '255,250,235'},${.04 + rr() * .07})`; x.fillRect(rr() * w, rr() * h, 2, 2); }
+  const g = x.createLinearGradient(0, 0, 0, h);   // lighter along the top edge, shaded where it goes in behind the pages
+  g.addColorStop(0, 'rgba(255,248,230,.28)'); g.addColorStop(.12, 'rgba(255,248,230,0)'); g.addColorStop(.72, 'rgba(70,40,20,0)'); g.addColorStop(1, 'rgba(70,40,20,.32)');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.strokeStyle = 'rgba(70,40,20,.28)'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, h * .8); x.lineTo(w, h * .8); x.stroke();   // the crease
+  x.fillStyle = 'rgba(40,26,18,.92)'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '600 ' + NB_TAB_FS + 'px ' + NB_FONT; x.fillText(text, w / 2, h * .42);
   p.t.needsUpdate = true;
 }
 // the paper itself, made once per side: warm cream, a little fibre and speckle, yellowed toward the edges, ruled lines
 let NB_PAPER = null;
 const NB_TOP = 158, NB_LH = 62;
+const nbRule = k => NB_TOP + (k + 1) * NB_LH - 10;   // the baseline for writing on row k (row 0 is the second ruled line: the first is left clear under the page's title)
+const NB_ROWS = 13;                                  // rows there's room to write on
 function nbPaper(side){
   if (!NB_PAPER){
     NB_PAPER = [0, 1].map(s => {
-      const c = document.createElement('canvas'); c.width = NB_W; c.height = NB_H; const x = c.getContext('2d'), rr = rng(31 + s);
-      x.fillStyle = '#F5EAD3'; x.fillRect(0, 0, NB_W, NB_H);
-      const g = x.createLinearGradient(s ? 0 : NB_W, 0, s ? NB_W : 0, 0);   // a soft shadow into the gutter
-      g.addColorStop(0, 'rgba(120,90,50,.16)'); g.addColorStop(.12, 'rgba(120,90,50,0)'); x.fillStyle = g; x.fillRect(0, 0, NB_W, NB_H);
-      const v = x.createRadialGradient(NB_W / 2, NB_H / 2, NB_H * .35, NB_W / 2, NB_H / 2, NB_H * .75);   // age at the edges
-      v.addColorStop(0, 'rgba(200,160,90,0)'); v.addColorStop(1, 'rgba(190,140,70,.18)'); x.fillStyle = v; x.fillRect(0, 0, NB_W, NB_H);
-      for (let i = 0; i < 2600; i++){ x.fillStyle = `rgba(${rr() < .5 ? '120,95,60' : '255,250,240'},${.05 + rr() * .08})`; x.fillRect(rr() * NB_W, rr() * NB_H, 1 + rr() * 2, 1 + rr() * 2); }
+      const c = document.createElement('canvas'); c.width = NB_W * NB_RES; c.height = NB_H * NB_RES; const x = c.getContext('2d'), rr = rng(31 + s);
+      x.scale(NB_RES, NB_RES);
+      x.fillStyle = '#F6EBD4'; x.fillRect(0, 0, NB_W, NB_H);
+      for (let i = 0; i < 46; i++){   // soft, uneven mottling, the way old paper takes the light
+        const px = rr() * NB_W, py = rr() * NB_H, r = 60 + rr() * 180, m = x.createRadialGradient(px, py, 0, px, py, r);
+        m.addColorStop(0, `rgba(${rr() < .6 ? '180,140,80' : '255,252,240'},${.03 + rr() * .03})`); m.addColorStop(1, 'rgba(180,140,80,0)'); x.fillStyle = m; x.fillRect(px - r, py - r, r * 2, r * 2); }
+      const g = x.createLinearGradient(s ? 0 : NB_W, 0, s ? NB_W : 0, 0);   // the page curving down into the gutter
+      g.addColorStop(0, 'rgba(110,78,40,.3)'); g.addColorStop(.04, 'rgba(110,78,40,.14)'); g.addColorStop(.16, 'rgba(110,78,40,0)'); x.fillStyle = g; x.fillRect(0, 0, NB_W, NB_H);
+      const o = x.createLinearGradient(s ? NB_W : 0, 0, s ? NB_W - 40 : 40, 0);   // and a little worn at the outer edge
+      o.addColorStop(0, 'rgba(150,105,55,.2)'); o.addColorStop(1, 'rgba(150,105,55,0)'); x.fillStyle = o; x.fillRect(0, 0, NB_W, NB_H);
+      const v = x.createRadialGradient(NB_W / 2, NB_H / 2, NB_H * .38, NB_W / 2, NB_H / 2, NB_H * .78);   // age at the corners
+      v.addColorStop(0, 'rgba(200,160,90,0)'); v.addColorStop(1, 'rgba(185,135,65,.2)'); x.fillStyle = v; x.fillRect(0, 0, NB_W, NB_H);
+      for (let i = 0; i < 2600; i++){ x.fillStyle = `rgba(${rr() < .5 ? '120,95,60' : '255,250,240'},${.04 + rr() * .07})`; x.fillRect(rr() * NB_W, rr() * NB_H, 1 + rr() * 2, 1 + rr() * 2); }
       x.strokeStyle = 'rgba(140,110,70,.07)'; x.lineWidth = 1;
       for (let i = 0; i < 160; i++){ const px = rr() * NB_W, py = rr() * NB_H, a = rr() * Math.PI, l = 6 + rr() * 18; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
-      x.strokeStyle = 'rgba(110,140,170,.28)'; x.lineWidth = 2;   // ruled lines
-      for (let y = NB_TOP; y < NB_H - 50; y += NB_LH){ x.beginPath(); x.moveTo(26, y); x.lineTo(NB_W - 26, y); x.stroke(); }
+      for (let i = 0; i < 4; i++){ x.fillStyle = 'rgba(150,100,50,.09)'; x.beginPath(); x.arc(rr() * NB_W, rr() * NB_H, 1.5 + rr() * 3, 0, 7); x.fill(); }   // a few foxing spots
+      x.strokeStyle = 'rgba(110,140,170,.26)'; x.lineWidth = 2;   // ruled lines
+      for (let k = 0; k <= NB_ROWS; k++){ const y = NB_TOP + k * NB_LH; x.beginPath(); x.moveTo(26, y); x.lineTo(NB_W - 26, y); x.stroke(); }
       x.strokeStyle = 'rgba(190,90,80,.3)'; x.beginPath(); x.moveTo(s ? 104 : NB_W - 64, 30); x.lineTo(s ? 104 : NB_W - 64, NB_H - 30); x.stroke();   // the margin
       return c;
     });
@@ -9945,21 +9962,21 @@ function nbBookPages(){
 }
 const nbSpreads = () => nbBookPages().length / 2;
 const nbSpreadTab = i => nbBookPages()[i * 2].tab;
-// tonight's jobs, read from the game: { key, text, kind:'head'|'task'|'guest'|'need'|'note', state:'todo'|'done'|'failed' }
+// tonight's jobs, read from the game: { key, text, sub?, kind:'head'|'task'|'guest'|'need'|'note'|'next', state:'todo'|'done'|'failed' }
 function nbJobs(){
   const L = [], cat = G.catName, ch = N.chores || {};
   const job = (key, text, done) => L.push({ key, text, kind:'task', state:done ? 'done' : 'todo' });
-  L.push({ key:'h-night', text:'Night ' + G.night, kind:'title' });
-  L.push({ key:'h-wx', text:($('#stormWord').textContent || '').trim(), kind:'date' });
   L.push({ key:'h-tonight', text:'Tonight', kind:'head' });
-  job('open', 'Flip the sign on the door to Open', !!N.open);
+  job('open', 'Turn the door sign to Open', !!N.open);
   job('fire', 'Keep the fire going', !!ch.fire);
   job('door', 'Let the first guest in', !!ch.door);
   job('soup', 'Cook a pot of something hot', !!ch.soup);
   job('guest', 'See every guest fed', !!ch.guest);
   job('cocoa', 'Have a mug of cocoa yourself', !!ch.cocoa);
   if (ch.cookies || guests.some(g => g.needs && g.needs.sweet)) job('cookies', 'Bake a tray of cookies', !!ch.cookies);
-  if (N.challenge) L.push({ key:'ch-' + N.challenge, text:'★ ' + CHALLENGES[N.challenge].text.replace('the cat', cat) + ' (+' + CHALLENGES[N.challenge].bonus + ')', kind:'task', state:challengeDone() ? 'done' : 'todo' });
+  if (N.challenge){ const C = CHALLENGES[N.challenge];
+    L.push({ key:'h-challenge', text:'Challenge', kind:'head' });
+    L.push({ key:'ch-' + N.challenge, text:C.text.replace('the cat', cat), sub:'+' + C.bonus + ' coins at the end of the night', kind:'task', state:challengeDone() ? 'done' : 'todo' }); }
   const here = guests.filter(g => ['sitting', 'fed', 'arriving', 'asleep'].includes(g.state));
   let nx = null; try { nx = nextJob(here); } catch(e) {}   // a hint is never worth breaking the notebook over
   if (canSleep()) L.push({ key:'n-sleep', text:'Everyone is settled. Sleep when you are ready.', kind:'next' });
@@ -9967,13 +9984,14 @@ function nbJobs(){
   return L;
 }
 function nbGuests(){
-  const Rr = [{ key:'h-guests', text:'Guests', kind:'head' }];
+  const Rr = [];
   const here = guests.filter(g => ['sitting', 'fed', 'arriving', 'asleep'].includes(g.state));
   if (!here.length) Rr.push({ key:'g-none', text:N.open ? 'No one yet. Listen for a knock.' : 'No one yet. The sign still says Closed.', kind:'note' });
   here.forEach(g => {
     const id = guestId(g), st = g.state === 'arriving' ? 'coming in' : g.state === 'asleep' ? 'asleep' : g.arguing ? 'bickering, talk to them' : g.state === 'fed' && g.eatT > 0 ? 'eating' : '';
     Rr.push({ key:id, text:g.data.name, sub:st, kind:'guest' });
-    Object.entries(g.needs || {}).forEach(([k, v]) => Rr.push({ key:id + ':' + k + ':' + g.data.name, text:needInfo(g, k).title, kind:'need', state:v.done ? 'done' : v.failed ? 'failed' : 'todo' }));
+    Object.entries(g.needs || {}).forEach(([k, v]) => { const I = needInfo(g, k), state = v.done ? 'done' : v.failed ? 'failed' : 'todo';
+      Rr.push({ key:id + ':' + k + ':' + g.data.name, text:I.title, sub:state === 'todo' ? I.how : '', kind:'need', state }); });
   });
   const road = guests.filter(g => g.state === 'none').length;
   if (road) Rr.push({ key:'g-road', text:road === 1 ? 'One more traveler on the road.' : road + ' more on the road.', kind:'note' });
@@ -9998,164 +10016,213 @@ function nbTick(x, cx, cy, k){   // the tick, drawn as far as k (0..1) along its
   if (k2 > 0) x.lineTo(b[0] + (c[0] - b[0]) * k2, b[1] + (c[1] - b[1]) * k2);
   x.stroke();
 }
-const nbMargins = side => side === 0 ? [58, NB_W - 84] : [128, NB_W - 40];
-function nbHead(x, text, left, y, fs, w){
-  x.font = '600 ' + Math.round(fs) + 'px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText(text, left, y);
-  const tw = x.measureText(text).width; x.strokeStyle = 'rgba(91,58,39,.45)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(left - 2, y + 8); x.lineTo(left + tw + 6, y + 6 + w * 3); x.stroke();
+const nbMargins = side => side === 0 ? [114, NB_W - 80] : [124, NB_W - 96];   // a wide outer margin, where the thumbs rest
+// the writing sizes, the same on every page: the page title up top, headings, the main writing, and pencilled asides
+const NB_FS = { title:54, head:42, body:37, small:28 };
+const NB_B = '600 ';   // the main writing is pressed a little harder than the pencilled asides
+function nbTitle(x, text, side, sub){   // the page's name above the first ruled line, underlined once by hand; an aside in pencil on the right
+  const [left, right] = nbMargins(side), w = nbWob(text);
+  x.font = '600 ' + NB_FS.title + 'px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText(text, left, 120);
+  const tw = x.measureText(text).width; x.strokeStyle = 'rgba(74,44,28,.6)'; x.lineWidth = 3; x.beginPath(); x.moveTo(left, 134); x.quadraticCurveTo(left + tw / 2, 140 + w * 4, left + tw + 10, 131); x.stroke();
+  if (sub){ x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.textAlign = 'right'; x.fillText(sub, right, 120); x.textAlign = 'left'; }
 }
-// a written list: titles, headings, jobs with their boxes, guests, little notes
-function nbDrawList(x, list, side, now, y0 = null){
+function nbHead(x, text, left, y, w){
+  x.font = '600 ' + NB_FS.head + 'px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText(text, left, y);
+  const tw = x.measureText(text).width; x.strokeStyle = 'rgba(74,44,28,.45)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(left - 2, y + 7); x.lineTo(left + tw + 6, y + 5 + w * 3); x.stroke();
+}
+// a written list on the ruled lines: headings, jobs with their boxes, guests, little notes; every line sits on a rule
+function nbDrawList(x, list, side, now){
   const ticks = N.nbTicks = N.nbTicks || {};
   const [left, right] = nbMargins(side);
-  let y = y0 ?? (side === 0 ? 74 : NB_TOP - 14), fs = 38;
-  const need = list.reduce((s, e) => s + (e.kind === 'small' ? 1.4 : e.kind === 'need' || e.kind === 'task' ? 1.15 : 1.1), 0);   // shrink the writing a little on a busy night
-  const room = (NB_H - 90 - y) / NB_LH; if (need > room) fs = Math.max(26, fs * room / need);
-  const lh = NB_LH * fs / 38;
   x.textBaseline = 'alphabetic';
+  // how many rules each entry takes; on a busy night the pencilled hints go first, then the writing shrinks a little
+  const rows = (e, subs, fs) => { x.font = NB_B + fs + 'px ' + NB_FONT;
+    const ind = e.kind === 'need' ? 84 : e.kind === 'task' ? 50 : e.kind === 'next' ? 34 : 0;
+    let n = e.kind === 'head' || e.kind === 'guest' ? 1 : nbWrap(x, e.text, right - left - ind).length;
+    if (subs && e.sub && e.kind !== 'guest'){ x.font = NB_FS.small + 'px ' + NB_FONT; n += Math.min(3, nbWrap(x, e.sub, right - left - ind).length); }
+    return n; };
+  let subs = true, fs = NB_FS.body, total = list.reduce((s, e) => s + rows(e, subs, fs), 0);
+  if (total > NB_ROWS){ subs = false; total = list.reduce((s, e) => s + rows(e, subs, fs), 0); }
+  const lh = total > NB_ROWS ? NB_LH * NB_ROWS / total : NB_LH; if (lh < NB_LH) fs = Math.max(26, Math.round(fs * lh / NB_LH));
+  let y = nbRule(0);
   list.forEach(e => {
     const w = nbWob(e.key), born = NB.born[e.key], reveal = born ? clamp((now - born) / 450, 0, 1) : 1;
-    x.save(); x.translate(0, y); x.rotate((w - .5) * .012);
-    if (reveal < 1){ x.beginPath(); x.rect(0, -lh, left + (right - left) * reveal + 40, lh * 4); x.clip(); }   // a new line gets written in, left to right
-    if (e.kind === 'title'){ x.font = '600 60px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText(e.text, left, 0);
-      const tw = x.measureText(e.text).width; x.strokeStyle = 'rgba(91,58,39,.6)'; x.lineWidth = 3; x.beginPath(); x.moveTo(left, 14); x.quadraticCurveTo(left + tw / 2, 20 + w * 4, left + tw + 10, 11); x.stroke();
-      nbSnowflake(x, right - 34, -18, 22); y += 50; }
-    else if (e.kind === 'date'){ x.font = '28px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText(e.text, left + 2, 0); y = NB_TOP + NB_LH - 12; }
-    else if (e.kind === 'head'){ nbHead(x, e.text, left, 0, fs * 1.12, w); y += lh * 1.1; }
+    x.save(); x.translate(0, y); x.rotate((w - .5) * .01);
+    if (reveal < 1){ x.beginPath(); x.rect(0, -lh, left + (right - left) * reveal + 40, lh * 5); x.clip(); }   // a new line gets written in, left to right
+    if (e.kind === 'head'){ nbHead(x, e.text, left, 0, w); y += lh; }
     else if (e.kind === 'task' || e.kind === 'need'){
       const ind = e.kind === 'need' ? 34 : 0, bx = left + ind + 16, tx = bx + 34, by = -fs * .32;
-      x.font = (e.kind === 'need' ? '' : '600 ') + fs + 'px ' + NB_FONT;
+      x.font = NB_B + fs + 'px ' + NB_FONT;
       const lines = nbWrap(x, e.text, right - tx);
       nbBox(x, bx, by, 11, e.key);
-      const ticked = ticks[e.key], an = NB.anim[e.key];
-      x.fillStyle = e.state === 'failed' ? 'rgba(120,110,105,.75)' : ticked ? 'rgba(46,53,80,.62)' : NB_INK;
+      const ticked = ticks[e.key], an = NB.anim[e.key], dim = e.state === 'failed' || ticked;
+      x.fillStyle = e.state === 'failed' ? 'rgba(110,100,95,.8)' : ticked ? 'rgba(31,38,66,.55)' : NB_INK;
       lines.forEach((ln, i) => x.fillText(ln, tx, i * lh));
       if (e.state === 'failed'){ x.strokeStyle = NB_RED; x.lineWidth = 3.5; x.lineCap = 'round';   // a cross in the box, and a wavy line through the words
         x.beginPath(); x.moveTo(bx - 8, by - 8); x.lineTo(bx + 8, by + 8); x.moveTo(bx + 8, by - 8); x.lineTo(bx - 8, by + 8); x.stroke();
         lines.forEach((ln, i) => { const lw = x.measureText(ln).width; x.beginPath(); for (let u = 0; u <= lw; u += 6) x.lineTo(tx + u, i * lh - fs * .3 + Math.sin(u * .25) * 2.5); x.stroke(); }); }
       else if (ticked){ const k = an ? clamp((now - an) / 380, 0, 1) : 1; nbTick(x, bx + 2, by, k);
         const k2 = an ? clamp((now - an - 300) / 420, 0, 1) : 1;   // then a line through the job
-        if (k2 > 0){ x.strokeStyle = 'rgba(46,53,80,.75)'; x.lineWidth = 2.5; x.lineCap = 'round';
+        if (k2 > 0){ x.strokeStyle = 'rgba(31,38,66,.7)'; x.lineWidth = 2.5; x.lineCap = 'round';
           lines.forEach((ln, i) => { const lw = x.measureText(ln).width * k2; x.beginPath(); x.moveTo(tx - 4, i * lh - fs * .32 + w * 3); x.lineTo(tx + lw + 4, i * lh - fs * .3 - w * 2); x.stroke(); }); } }
-      y += lh * lines.length;
+      let n = lines.length;
+      if (subs && e.sub){ x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = dim ? 'rgba(56,50,46,.5)' : NB_PENCIL;   // what it takes, pencilled underneath
+        nbWrap(x, e.sub, right - tx).slice(0, 3).forEach((ln, i) => x.fillText(ln, tx, (n + i) * lh)); n += Math.min(3, nbWrap(x, e.sub, right - tx).length); }
+      y += lh * n;
     }
-    else if (e.kind === 'guest'){ x.font = '600 ' + fs + 'px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText(e.text, left + 6, 0);
-      if (e.sub){ const tw = x.measureText(e.text).width; x.font = Math.round(fs * .74) + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('· ' + e.sub, left + 16 + tw, 0); }
+    else if (e.kind === 'guest'){ x.font = '600 ' + Math.round(fs * NB_FS.head / NB_FS.body) + 'px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText(e.text, left + 4, 0);   // each guest's name, a size up from their wishes
+      if (e.sub){ const tw = x.measureText(e.text).width; x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('· ' + e.sub, left + 16 + tw, 0); }
       y += lh; }
-    else if (e.kind === 'next'){ x.font = fs * .92 + 'px ' + NB_FONT; x.fillStyle = '#7A4B2A'; const lines = nbWrap(x, e.text, right - left - 40);
-      nbArrow(x, left + 8, lh * .3 - fs * .3); lines.forEach((ln, i) => x.fillText(ln, left + 34, lh * .3 + i * lh * .9)); y += lh * .3 + lh * .9 * lines.length; }
-    else if (e.kind === 'note' || e.kind === 'small'){ const sm = e.kind === 'small'; x.font = Math.round(fs * (sm ? .8 : .88)) + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL;
-      const lines = nbWrap(x, (sm ? '· ' : '') + e.text, right - left - 20).slice(0, 3); lines.forEach((ln, i) => x.fillText(ln, left + (sm && i ? 18 : 4), i * lh * (sm ? .7 : .8)));
-      y += lh * (sm ? .7 : .8) * lines.length + (sm ? lh * .18 : lh * .2); }
+    else if (e.kind === 'next'){ x.font = fs + 'px ' + NB_FONT; x.fillStyle = '#6E3F22'; const lines = nbWrap(x, e.text, right - left - 34);
+      nbArrow(x, left + 10, -fs * .3); lines.forEach((ln, i) => x.fillText(ln, left + 34, i * lh)); y += lh * lines.length; }
+    else if (e.kind === 'note'){ x.font = fs + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL;
+      const lines = nbWrap(x, e.text, right - left - 8).slice(0, 3); lines.forEach((ln, i) => x.fillText(ln, left + 4, i * lh)); y += lh * lines.length; }
     x.restore();
   });
   return y;
 }
-// a pixel sprite from the game's own set, glued in like a little drawing
+// a pixel sprite from the game's own set, glued in like a little drawing: always a whole number of paper pixels per sprite pixel, so it stays crisp
 function nbSprite(x, name, cx, cy, size, faded){
   const c = pxCanvas(name); if (!c) return;
-  x.save(); x.imageSmoothingEnabled = false; if (faded){ x.globalAlpha = .32; x.filter = 'grayscale(1)'; }
-  x.drawImage(c, cx - size / 2, cy - size / 2, size, size); x.restore();
+  const s = Math.max(1, Math.round(size / c.width)) * c.width;
+  x.save(); x.imageSmoothingEnabled = false; if (faded){ x.globalAlpha = .5; x.filter = 'grayscale(1) sepia(.35)'; }
+  x.drawImage(c, Math.round(cx - s / 2), Math.round(cy - s / 2), s, s); x.restore();
 }
-function nbSteps(x, steps, left, right, y, fs){
-  x.font = fs + 'px ' + NB_FONT; x.fillStyle = NB_INK;
-  steps.forEach((st, i) => { const lines = nbWrap(x, st, right - left - 44); x.fillStyle = NB_BROWN; x.fillText((i + 1) + '.', left, y); x.fillStyle = NB_INK;
-    lines.forEach((ln, j) => x.fillText(ln, left + 40, y + j * NB_LH * .86)); y += NB_LH * .86 * lines.length + 8; });
-  return y;
+function nbSteps(x, steps, left, right, row){   // numbered steps, one ruled line each (a long one runs on to the next)
+  x.font = NB_B + NB_FS.body * .86 + 'px ' + NB_FONT;
+  steps.forEach((st, i) => { const lines = nbWrap(x, st, right - left - 44); x.fillStyle = NB_BROWN; x.fillText((i + 1) + '.', left, nbRule(row)); x.fillStyle = NB_INK;
+    lines.forEach((ln, j) => x.fillText(ln, left + 40, nbRule(row + j))); row += lines.length; });
+  return row;
 }
-function nbRedNote(x, text, left, right, y, fs = 28){
-  x.font = fs + 'px ' + NB_FONT; x.fillStyle = NB_RED; nbWrap(x, text, right - left).forEach((ln, i) => x.fillText(ln, left, y + i * fs * 1.3));
-  return y + nbWrap(x, text, right - left).length * fs * 1.3;
+function nbRedNote(x, text, left, right, row){   // a reminder in red, on the rules
+  x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_RED; const L = nbWrap(x, text, right - left); L.forEach((ln, i) => x.fillText(ln, left, nbRule(row + i)));
+  return row + L.length;
+}
+function nbPencil(x, text, left, right, row, max = 3){   // a pencilled aside, on the rules
+  x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; const L = nbWrap(x, text, right - left).slice(0, max); L.forEach((ln, i) => x.fillText(ln, left, nbRule(row + i)));
+  return row + L.length;
+}
+function nbLocked(x, text, left, right, row){   // "not learned yet": a pencilled note in a dashed box, still easy to read
+  x.font = NB_FS.small + 'px ' + NB_FONT; const L = nbWrap(x, text, right - left - 30), top = nbRule(row) - 34, h = L.length * NB_LH - 4;
+  x.save(); x.setLineDash([9, 7]); x.strokeStyle = 'rgba(74,44,28,.55)'; x.lineWidth = 2.5; x.beginPath(); x.roundRect(left - 6, top, right - left + 6, h, 10); x.stroke(); x.restore();
+  x.fillStyle = NB_BROWN; L.forEach((ln, i) => x.fillText(ln, left + 12, nbRule(row + i)));
+  return row + L.length;
+}
+// is this ingredient to hand right now? the shelves have it while there's a basket of stock; fish come out of the bucket by the pond
+function nbHave(i){
+  if (i === 'fish'){ const n = N.fishStock || 0; return n > 0 ? [true, n + ' in the bucket'] : [false, 'catch one at the pond']; }
+  return G.stock > 0 || (N.basket && N.basket.length) ? [true, 'on the shelf'] : [false, 'pantry is empty'];
+}
+function nbIngredient(x, i, opt, has, left, right, row){
+  const y = nbRule(row), I = ING[i];
+  nbSprite(x, I.px || i, left + 22, y - 12, 48, !has);
+  x.font = NB_B + NB_FS.body * .92 + 'px ' + NB_FONT; x.fillStyle = has ? NB_INK : NB_PENCIL; x.fillText(I.word, left + 60, y);
+  let tx = left + 60 + x.measureText(I.word).width + 12;
+  if (opt){ x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('(optional)', tx, y); }
+  if (!has) return;   // a recipe you haven't learned doesn't say what's on the shelf
+  const [ok, word] = nbHave(i);
+  x.font = NB_FS.small + 'px ' + NB_FONT; x.textAlign = 'right'; x.fillStyle = ok ? NB_PENCIL : NB_RED; x.fillText(word, right - (ok ? 30 : 0), y); x.textAlign = 'left';
+  if (ok){ x.save(); x.translate(right - 12, y - 10); x.scale(.62, .62); nbTick(x, 0, 0, 1); x.restore(); }
 }
 function nbDrawRecipe(x, k, side){
   const [left, right] = nbMargins(side), R0 = RECIPES[k], P = RECIPE_PARTS[k], has = unlockedRecipes().includes(k), w = nbWob(k);
   const up = R0.up && UPGRADES.find(u => u.id === R0.up);
-  nbSprite(x, DISH_PX[k] || 'bowl', right - 90, 130, 150, !has);
-  x.font = '600 50px ' + NB_FONT; x.fillStyle = has ? NB_BROWN : 'rgba(91,58,39,.5)';
-  const tl = nbWrap(x, R0.name, right - left - 170); tl.forEach((ln, i) => x.fillText(ln, left, 104 + i * 54));
-  let y = 104 + tl.length * 54 + 30;
-  if (!has){ x.font = '30px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('Not learned yet.', left, y); y += 44;
-    x.fillText('The general store has it' + (up ? ' (' + up.cost + ' coins).' : '.'), left, y); y += 70; }
-  nbHead(x, 'You need', left, y, 36, w); y += 60;
-  const ing = (i, opt) => { nbSprite(x, ING[i].px || i, left + 22, y - 12, 46, !has); x.font = (opt ? '' : '600 ') + '32px ' + NB_FONT; x.fillStyle = has ? NB_INK : 'rgba(46,53,80,.45)';
-    x.fillText(ING[i].word + (opt ? '  (if you like)' : ''), left + 60, y); y += NB_LH * .95; };
-  P.core.forEach(i => ing(i)); ing(P.extra, true);
+  nbSprite(x, DISH_PX[k] || 'bowl', right - 76, 112, 144, !has);
+  let tfs = NB_FS.title; x.font = '600 ' + tfs + 'px ' + NB_FONT;
+  while (tfs > 36 && x.measureText(R0.name).width > right - left - 160){ tfs -= 2; x.font = '600 ' + tfs + 'px ' + NB_FONT; }   // a long name is written a little smaller, never over the lines
+  x.fillStyle = has ? NB_BROWN : 'rgba(74,44,28,.7)'; x.fillText(R0.name, left, 120);
+  { const tw = x.measureText(R0.name).width; x.strokeStyle = has ? 'rgba(74,44,28,.6)' : 'rgba(74,44,28,.4)'; x.lineWidth = 3; x.beginPath(); x.moveTo(left, 134); x.quadraticCurveTo(left + tw / 2, 140 + w * 4, left + tw + 10, 131); x.stroke(); }
+  let row = 0;
+  if (!has) row = nbLocked(x, 'Not learned yet. The general store sells it' + (up ? ' for ' + up.cost + ' coins.' : '.'), left, right, row) + 1;
+  nbHead(x, 'You need', left, nbRule(row), w); row++;
+  P.core.forEach(i => nbIngredient(x, i, false, has, left, right, row++)); nbIngredient(x, P.extra, true, has, left, right, row++);
   if (!has) return;
-  y += 18; nbHead(x, 'How', left, y, 36, w + .3); y += 58;
+  nbHead(x, 'How', left, nbRule(row), w + .3); row++;
   const steps = [...(k === 'fishstew' ? ['Catch a fish at the pond out back.'] : []), 'Fill a basket off the pantry shelves.', 'Tip the basket into the pot on the hearth.', 'Stir when it bubbles up.', 'Ladle it into bowls and serve it warm.'];
-  y = nbSteps(x, steps, left, right, y, 30) + 14;
+  row = nbSteps(x, steps, left, right, row);
   const who = guests.filter(g => g.data.likes === k && pending(g).includes('food') && g.state !== 'none').map(g => g.data.name);
   const avoid = guests.filter(g => g.avoid && pending(g).includes('food') && ING[P.extra].avoid === g.avoid.key && g.state !== 'none').map(g => g.data.name);
-  if (who.length) y = nbRedNote(x, '♥ ' + who.join(' & ') + (who.length > 1 ? ' are' : ' is') + ' hoping for this tonight!', left, right, y);
-  if (avoid.length) nbRedNote(x, 'Leave out the ' + ING[P.extra].word + ' for ' + avoid.join(' & ') + '.', left, right, y + 6);
+  if (who.length && row < NB_ROWS) row = nbRedNote(x, '♥ ' + who.join(' & ') + (who.length > 1 ? ' are' : ' is') + ' hoping for this tonight!', left, right, row);
+  if (avoid.length && row < NB_ROWS) nbRedNote(x, 'Leave out the ' + ING[P.extra].word + ' for ' + avoid.join(' & ') + '.', left, right, row);
 }
 function nbDrawCookies(x, side){
   const [left, right] = nbMargins(side), has = U('cookies'), up = UPGRADES.find(u => u.id === 'cookies');
-  nbSprite(x, 'cookie', right - 90, 130, 140, !has);
-  x.font = '600 50px ' + NB_FONT; x.fillStyle = has ? NB_BROWN : 'rgba(91,58,39,.5)'; x.fillText('Cookies', left, 104);
-  let y = 190;
-  if (!has){ x.font = '30px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('No oven yet.', left, y); y += 44; x.fillText('Cookie baking is in the general store' + (up ? ' (' + up.cost + ').' : '.'), left, y); return; }
-  nbHead(x, 'Kinds', left, y, 36, .2); y += 58;
-  Object.keys(COOKIE).forEach(c => { const ok = !COOKIE[c].up || U(COOKIE[c].up); x.font = '31px ' + NB_FONT; x.fillStyle = ok ? NB_INK : 'rgba(46,53,80,.42)';
-    x.fillText('· ' + COOKIE[c].name + (ok ? '' : '  (store)'), left + 4, y); y += NB_LH * .82; });
-  y += 14; nbHead(x, 'How', left, y, 36, .6); y += 58;
-  y = nbSteps(x, ['Roll out dough at the table.', 'Bake it in the Dutch oven on the hearth.', 'Take them out golden, before they burn.', 'Share them, or press F to eat one.'], left, right, y, 30) + 14;
+  nbSprite(x, 'cookie', right - 76, 112, 144, !has);
+  nbTitle(x, 'Cookies', side);
+  let row = 0;
+  if (!has){ nbLocked(x, 'No oven yet. Cookie baking is in the general store' + (up ? ' for ' + up.cost + ' coins.' : '.'), left, right, row); return; }
+  nbHead(x, 'Kinds', left, nbRule(row), .2); row++;
+  Object.keys(COOKIE).forEach(c => { const ok = !COOKIE[c].up || U(COOKIE[c].up), y = nbRule(row++);
+    x.font = NB_FS.body * .92 + 'px ' + NB_FONT; x.fillStyle = ok ? NB_INK : NB_PENCIL; x.fillText('· ' + COOKIE[c].name, left + 4, y);
+    if (!ok){ x.font = NB_FS.small + 'px ' + NB_FONT; x.textAlign = 'right'; x.fillText('at the store', right, y); x.textAlign = 'left'; } });
+  nbHead(x, 'How', left, nbRule(row), .6); row++;
+  row = nbSteps(x, ['Roll out dough at the table.', 'Bake it in the Dutch oven on the hearth.', 'Take them out golden, before they burn.', 'Share them, or press F to eat one.'], left, right, row);
   const fans = guests.filter(g => pending(g).includes('sweet') && g.state !== 'none').map(g => g.data.name + ' loves ' + COOKIE[cookieFav(g)].pl);
-  fans.slice(0, 3).forEach(t => { y = nbRedNote(x, '♥ ' + t + '.', left, right, y); });
+  fans.slice(0, 3).forEach(t => { if (row < NB_ROWS) row = nbRedNote(x, '♥ ' + t + '.', left, right, row); });
 }
 function nbDrawCocoa(x, side){
   const [left, right] = nbMargins(side);
-  nbSprite(x, 'cocoa', right - 90, 130, 140);
-  x.font = '600 50px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText('Hot cocoa', left, 104);
-  let y = 200; nbHead(x, 'How', left, y, 36, .4); y += 58;
-  y = nbSteps(x, ['Put the kettle on the hearth, left of the fire.', 'Wait for it to whistle.', 'Pour a mug. Stop at the line.', 'Drop in the marshmallows.', 'Hand it over, or press F to drink it.'], left, right, y, 30) + 20;
-  x.font = '27px ' + NB_FONT; x.fillStyle = NB_PENCIL; nbWrap(x, 'Some guests like it filled right to the brim. Hold on a little longer than feels safe.', right - left).forEach((ln, i) => x.fillText(ln, left, y + i * 36));
+  nbSprite(x, 'cocoa', right - 76, 112, 144);
+  nbTitle(x, 'Hot cocoa', side);
+  let row = 0; nbHead(x, 'How', left, nbRule(row), .4); row++;
+  row = nbSteps(x, ['Put the kettle on the hearth, left of the fire.', 'Wait for it to whistle.', 'Pour a mug. Stop at the line.', 'Drop in the marshmallows.', 'Hand it over, or press F to drink it.'], left, right, row) + 1;
+  row = nbPencil(x, 'Some guests like it filled right to the brim. Hold on a little longer than feels safe.', left, right, row);
   const want = guests.filter(g => pending(g).includes('cocoa') && g.state !== 'none').map(g => g.data.name);
-  if (want.length) nbRedNote(x, '♥ ' + want.join(' & ') + (want.length > 1 ? ' want' : ' wants') + ' a mug tonight!', left, right, y + 110);
+  if (want.length) nbRedNote(x, '♥ ' + want.join(' & ') + (want.length > 1 ? ' want' : ' wants') + ' a mug tonight!', left, right, row + 1);
 }
 function nbDrawPantry(x, side){
-  const [left, right] = nbMargins(side), st = G.stock ?? 10;
-  nbSprite(x, 'basket', right - 90, 130, 130);
-  x.font = '600 50px ' + NB_FONT; x.fillStyle = NB_BROWN; x.fillText('The pantry', left, 104);
-  x.font = '32px ' + NB_FONT; x.fillStyle = NB_INK; x.fillText(st + (st === 1 ? ' basket' : ' baskets') + ' of food left', left, 220);
-  for (let i = 0; i < Math.min(st, 12); i++){ const bx = left + 20 + (i % 6) * 52, by = 290 + Math.floor(i / 6) * 52;   // a tally, in fives
-    x.strokeStyle = NB_INK; x.lineWidth = 3; x.beginPath(); x.moveTo(bx, by - 20); x.lineTo(bx + (nbWob('t' + i) - .5) * 6, by + 18); x.stroke(); }
-  if (st <= 3) nbRedNote(x, 'Running low! Order a supply crate from the store (B).', left, right, 440, 30);
-  x.font = '27px ' + NB_FONT; x.fillStyle = NB_PENCIL;
-  nbWrap(x, 'Each recipe needs its two main things. The third is extra, so you can leave it out for a guest who can\'t eat it.', right - left).forEach((ln, i) => x.fillText(ln, left, 560 + i * 38));
+  const [left, right] = nbMargins(side), st = G.stock ?? 10, fish = N.fishStock || 0;
+  nbSprite(x, 'basket', right - 76, 112, 128);
+  nbTitle(x, 'The pantry', side);
+  x.font = NB_FS.body + 'px ' + NB_FONT; x.fillStyle = NB_INK; x.fillText(st + (st === 1 ? ' basket' : ' baskets') + ' of food left', left, nbRule(0));
+  x.strokeStyle = NB_INK; x.lineWidth = 3; x.lineCap = 'round';   // a tally, in gates of five
+  for (let i = 0; i < Math.min(st, 25); i++){ const gx = left + 20 + Math.floor(i / 5) * 104, j = i % 5, by = nbRule(1) - 12, jw = (nbWob('t' + i) - .5) * 5;
+    x.beginPath(); if (j < 4){ x.moveTo(gx + j * 18, by - 18); x.lineTo(gx + j * 18 + jw, by + 16); } else { x.moveTo(gx - 8, by + 10); x.lineTo(gx + 64, by - 12 + jw); } x.stroke(); }
+  let row = 3;
+  x.font = NB_FS.body + 'px ' + NB_FONT; x.fillStyle = NB_INK; x.fillText(fish ? fish + (fish === 1 ? ' fish' : ' fish') + ' in the bucket' : 'No fish in the bucket', left, nbRule(row)); row += 2;
+  if (st <= 3) row = nbRedNote(x, 'Running low! Order a supply crate from the store (B).', left, right, row) + 1;
+  nbPencil(x, 'Each recipe needs its two main things. The third is extra, so you can leave it out for a guest who can\'t eat it.', left, right, row);
 }
-function nbDrawNotes(x, side, now){
-  const notes = (N.nbNotes || []);
-  const L = [{ key:'h-notes', text:'Notes', kind:'head' }];
-  if (!notes.length) L.push({ key:'n-none', text:'Nothing yet tonight.', kind:'note' });
-  notes.slice(0, 10).forEach(n => L.push({ key:'note' + n.at, text:n.text, kind:'small' }));
-  nbDrawList(x, L, side, now, 100);
+function nbDrawNotes(x, side){   // what's happened tonight, newest first: the time in the margin, the note in ink, one rule per line
+  const [left, right] = nbMargins(side), notes = N.nbNotes || [];
+  nbTitle(x, 'Notes', side);
+  if (!notes.length){ nbPencil(x, 'Nothing yet tonight.', left, right, 0); return; }
+  let row = 0; const tx = left + 96;
+  for (const n of notes){
+    x.font = NB_FS.small + 'px ' + NB_FONT; const L = nbWrap(x, n.text, right - tx).slice(0, 3);
+    if (row + L.length > NB_ROWS) break;
+    if (row){ const y = nbRule(row) - NB_LH + 22; x.strokeStyle = 'rgba(74,44,28,.22)'; x.lineWidth = 2; x.lineCap = 'round'; x.beginPath(); x.moveTo(left + 4, y); x.lineTo(left + 54, y + 1); x.stroke(); }   // a short dash between notes
+    x.fillStyle = NB_BROWN; x.font = NB_FS.small * .9 + 'px ' + NB_FONT; x.fillText(n.clock || '', left, nbRule(row));
+    x.fillStyle = NB_INK; x.font = NB_FS.small + 'px ' + NB_FONT; L.forEach((ln, i) => x.fillText(ln, tx, nbRule(row + i)));
+    row += L.length;
+  }
 }
 function nbDrawReminders(x, side){
-  const [left, right] = nbMargins(side);
-  nbHead(x, 'Reminders', left, 100, 42, .5);
+  const [left] = nbMargins(side);
+  nbTitle(x, 'Reminders', side);
   const rows = [['E / click', 'use things'], ['F', 'eat or drink'], ['Q / scroll', 'switch what you hold'], ['X', 'empty your hands'], ['G', 'drop a crate or log'],
-    ['C', 'crouch'], ['B', 'the general store'], ['H', 'hide the screen bits'], ['J', 'this notebook']];
-  let y = 190; x.font = '30px ' + NB_FONT;
-  rows.forEach(([k, t]) => { x.fillStyle = NB_BROWN; x.font = '600 30px ' + NB_FONT; x.fillText(k, left, y); x.fillStyle = NB_INK; x.font = '30px ' + NB_FONT; x.fillText(t, left + 190, y); y += NB_LH * .9; });
+    ['C', 'crouch'], ['B', 'the general store'], ['H', 'hide the screen bits'], ['J', 'this notebook'], ['A / D', 'turn its pages'], ['1  2  3', 'jump to a tab']];
+  rows.forEach(([k, t], i) => { const y = nbRule(i); x.fillStyle = NB_BROWN; x.font = '600 ' + NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(k, left, y); x.fillStyle = NB_INK; x.font = NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(t, left + 190, y); });
   nbPine(x, NB_W - 86, NB_H - 66, 34);
 }
 // paint one page of the book into a canvas (side 0 = a left-hand page, 1 = right-hand)
 function nbPaint(p, page, side, now){
   if (!p) return;
-  const x = p.c.getContext('2d'); x.drawImage(nbPaper(side), 0, 0); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+  const x = p.c.getContext('2d'); x.setTransform(NB_RES, 0, 0, NB_RES, 0, 0); x.drawImage(nbPaper(side), 0, 0, NB_W, NB_H); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
   if (!page){ p.t.needsUpdate = true; return; }
-  if (page.kind === 'jobs'){ nbDrawList(x, nbJobs(), side, now);
-    x.strokeStyle = 'rgba(140,90,45,.13)'; x.lineWidth = 7; x.beginPath(); x.arc(NB_W - 170, NB_H - 160, 66, .3, Math.PI * 1.85); x.stroke();   // a faint ring where a mug once sat
-    x.lineWidth = 2; x.beginPath(); x.arc(NB_W - 170, NB_H - 160, 58, 1, Math.PI * 1.6); x.stroke(); }
-  else if (page.kind === 'guests'){ nbDrawList(x, nbGuests(), side, now); nbPine(x, NB_W - 86, NB_H - 66, 34); }
+  if (page.kind === 'jobs'){ nbTitle(x, 'Night ' + G.night, side, ($('#stormWord').textContent || '').trim()); nbDrawList(x, nbJobs(), side, now);
+    x.strokeStyle = 'rgba(140,90,45,.12)'; x.lineWidth = 7; x.beginPath(); x.arc(NB_W - 170, NB_H - 150, 66, .3, Math.PI * 1.85); x.stroke();   // a faint ring where a mug once sat
+    x.lineWidth = 2; x.beginPath(); x.arc(NB_W - 170, NB_H - 150, 58, 1, Math.PI * 1.6); x.stroke(); }
+  else if (page.kind === 'guests'){ nbTitle(x, 'Guests', side); nbDrawList(x, nbGuests(), side, now); nbPine(x, NB_W - 86, NB_H - 66, 34); }
   else if (page.kind === 'recipe') nbDrawRecipe(x, page.k, side);
   else if (page.kind === 'cookies') nbDrawCookies(x, side);
   else if (page.kind === 'cocoa') nbDrawCocoa(x, side);
   else if (page.kind === 'pantry') nbDrawPantry(x, side);
-  else if (page.kind === 'notes') nbDrawNotes(x, side, now);
+  else if (page.kind === 'notes') nbDrawNotes(x, side);
   else if (page.kind === 'reminders') nbDrawReminders(x, side);
-  if (side === 0){ x.font = '22px ' + NB_FONT; x.fillStyle = 'rgba(80,74,70,.8)'; x.fillText('A / D or drag to turn · click a tab · J put away', nbMargins(0)[0], NB_H - 34); }
-  else { x.font = '22px ' + NB_FONT; x.fillStyle = 'rgba(80,74,70,.7)'; x.textAlign = 'right'; x.fillText(String(page.n || ''), nbMargins(1)[1], NB_H - 34); x.textAlign = 'left'; }
+  // the page number, at the outer bottom corner
+  x.font = '24px ' + NB_FONT; x.fillStyle = 'rgba(74,66,60,.75)'; x.textAlign = side ? 'right' : 'left';
+  x.fillText(String(page.n || ''), side ? nbMargins(1)[1] : nbMargins(0)[0], NB_H - 36); x.textAlign = 'left';
   p.t.needsUpdate = true;
 }
 function nbArrow(x, cx, cy){
@@ -10183,7 +10250,7 @@ function nbGo(to){
   nbPaint(NB.pages[1], pg(dir > 0 ? to * 2 + 1 : from * 2 + 1), 1, now);
   nbPaint(NB.sheet.fR, pg(dir > 0 ? from * 2 + 1 : to * 2 + 1), 1, now);
   nbPaint(NB.sheet.fL, pg(dir > 0 ? to * 2 : from * 2), 0, now);
-  NB.flip = { from, to, dir, t:-.14 }; NB.spread = to; NB.flipAt = now; SFX.flip();   // t starts below 0: the thumbs lift off the page before the sheet moves
+  NB.flip = { from, to, dir, t:-.18 }; NB.spread = to; NB.flipAt = now; SFX.flip();   // t starts below 0: the thumbs lift off the page before the sheet moves
 }
 // the tabs under the mouse: a ray from the camera through the cursor into the hands' scene
 const _nbRay = new THREE.Raycaster(), _nbNdc = new THREE.Vector2();
@@ -10239,10 +10306,13 @@ function nbUpdate(dt, t){
   const now = performance.now(), S = NB.sheet;
   // the active tab stands a little proud of the others
   const tab = nbSpreadTab(NB.spread);
-  NB.tabs.forEach((tb, i) => { if (!tb) return; const want = tb.y + (i === tab ? .0035 : i === NB.hoverTab ? .0018 : 0); tb.mesh.position.y = lerp(tb.mesh.position.y, want, 1 - Math.pow(.001, dt)); });
+  NB.tabs.forEach((tb, i) => { if (!tb) return; const f = 1 - Math.pow(.001, dt);
+    tb.mesh.position.y = lerp(tb.mesh.position.y, tb.y + (i === tab ? .005 : i === NB.hoverTab ? .0022 : 0), f);
+    tb.lit = lerp(tb.lit, i === tab ? 1 : i === NB.hoverTab ? .5 : 0, f);   // the open section's divider stands taller and brighter; the others sit back a shade
+    const m = tb.mesh.material, c = .74 + .26 * tb.lit; m.color.setRGB(c, c * .985, c * .96); m.emissiveIntensity = .03 + .13 * tb.lit; });
   // while a page turns, both thumbs lift up and out a little so the sheet sweeps under them, then settle back on the paper
   NB.lift = clamp((NB.lift || 0) + (NB.flip ? dt / .1 : -dt / .22), 0, 1);
-  { const l = smoother(NB.lift); NB.arms.forEach(A => A.m.position.set(A.base.x + A.s * .014 * l, A.base.y, A.base.z + .032 * l)); }
+  { const l = smoother(NB.lift); NB.arms.forEach(A => A.m.position.set(A.base.x + A.s * .016 * l, A.base.y, A.base.z + .05 * l)); }
   if (NB.flip){
     const F = NB.flip; F.t = Math.min(1, F.t + Math.min(dt, 1 / 30) / .8);   // capped steps, so a slow frame can't make it jump
     S.sF.visible = S.sB.visible = true; nbBend(Math.max(0, F.t), F.dir);
@@ -10267,7 +10337,7 @@ function nbUpdate(dt, t){
     if (NB.open) [...lists[0], ...lists[1]].forEach(e => { if (!(e.key in NB.born)) NB.born[e.key] = NB.sig ? now : 0; });   // lines that appear while you read get written in
   }
   const animating = Object.values(NB.anim).some(a => now - a < 800) || Object.values(NB.born).some(b => b && now - b < 500);
-  const sig = JSON.stringify([NB.spread, lists, pl.kind === 'notes' ? N.nbNotes : null, pl.kind === 'recipe' || pl.kind === 'cookies' ? guests.map(g => g.state + pending(g).join()) : null, N.nbTicks, G.stock]);
+  const sig = JSON.stringify([NB.spread, lists, pl.kind === 'notes' ? N.nbNotes : null, pl.kind === 'recipe' || pl.kind === 'cookies' ? guests.map(g => g.state + pending(g).join()) : null, N.nbTicks, G.stock, N.fishStock, N.basket && N.basket.length]);
   if (sig !== NB.sig || (animating && now - NB.drawT > 33)){
     NB.sig = sig; NB.drawT = now;
     nbPaint(NB.pages[0], pl, 0, now); nbPaint(NB.pages[1], pr, 1, now);
