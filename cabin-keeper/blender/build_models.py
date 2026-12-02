@@ -625,6 +625,8 @@ def build_person():
         parent_keep(ico('Poleyn' + side, .062, (sx * .1, -.025, .345), STEEL, scale=(1, .9, 1), sub=2), gs)
         parent_keep(ico('PoleynWing' + side, .03, (sx * .155, -.04, .345), STEELD, scale=(.6, 1, 1.2), sub=1), gs)
         parent_keep(cone('Greave' + side, .082, .07, .2, (sx * .1, 0, .22), STEEL, verts=14), gs)
+    # ---- the nine special visitors' costumes (blender/costumes.py)
+    exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'costumes.py'), encoding='utf8').read(), 'costumes.py', 'exec'), {**globals(), **locals()})
     return root
 
 # ---------------------------------------------------------------- preview renders
@@ -678,4 +680,44 @@ if PREVIEW:
         hide = HATS + HAIRS + (COATS if alt else []) + (['Scarf', 'ScarfTail'] if 'Coat_sweater' in on else [])
         preview(person, os.path.join(OUT, 'preview_person_%s.png' % tag), (.9, -2.6, 1.35), (0, 0, .95), hide=hide, show=on + ([] if alt else COATS + ['Scarf', 'ScarfTail']))
     preview(person, os.path.join(OUT, 'preview_person_F_back.png'), (-.9, 2.6, 1.35), (0, 0, .95), hide=HATS + HAIRS + COATS + ['Scarf', 'ScarfTail'], show=['Hair_braid', 'Coat_sweater', 'Backpack'])
+if PREVIEW or '--costumes' in ARGS:
+    # each special visitor on its own: every base part the costume replaces hidden, as the game does (COSTUMES there)
+    BASE_HIDE = {
+        'snowman': None, 'yeti': None,   # None: only the costume (and the scarf, for the snowman)
+        'nutcracker': ['Hair_short', 'Beard', 'Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail', 'BootCuffL', 'BootCuffR'],
+        'elf': ['EarL', 'EarR', 'CoatHemBand', 'CoatBelt', 'CoatBuckle', 'CoatBucklePin', 'Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'BootL', 'BootR', 'SoleL', 'SoleR', 'BootCuffL', 'BootCuffR'] + ['BootLace%s%s' % (sd, k) for sd in 'LR' for k in ('', '.001', '.002', '.003', '.004', '.005')],
+        'jackfrost': ['Hair_short', 'Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail', 'BootCuffL', 'BootCuffR'],
+        'toymaker': ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail'],
+        'hiker': ['Scarf', 'ScarfTail'], 'mailman': ['Button0', 'Button1', 'Button2', 'CoatPlacket'],
+        'fisherman': ['Scarf', 'ScarfTail', 'Hair_short', 'Button0', 'Button1', 'Button2', 'BootCuffL', 'BootCuffR'],
+        'musician': ['Hair_short'], 'doctor': ['Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2'],
+        'chef': ['Hair_short', 'Scarf', 'ScarfTail', 'Button0', 'Button1', 'Button2', 'CoatDetail'],
+    }
+    pdir = os.path.join(OUT, 'previews') if not PREVIEW else OUT
+    os.makedirs(pdir, exist_ok=True)
+    allc = [o for o in person.children_recursive if o.name.startswith('Costume_')]
+    variants = [o for o in person.children_recursive if o.name.split('.')[0] in VARIANTS_ALL] if 'VARIANTS_ALL' in dir() else []
+    for key, hide in BASE_HIDE.items():
+        for o in person.children_recursive: o.hide_render = False
+        for o in allc:
+            if not o.name.startswith('Costume_' + key):
+                o.hide_render = True; [setattr(c, 'hide_render', True) for c in o.children_recursive]
+        for o in person.children_recursive:   # the optional parts stay off, as in the game
+            if o.name.split('.')[0] in ('Hair_long', 'Hair_bun', 'Hair_pony', 'Hair_curly', 'Hair_braid', 'Beard', 'Beard_big', 'Mustache', 'Glasses', 'Earmuffs', 'Antlers', 'Goggles', 'Coat_parka', 'Coat_sweater', 'Coat_cape', 'Backpack', 'Pack_peddler') or o.name.startswith('Hat_') or o.name.startswith('Armor_'):
+                o.hide_render = True; [setattr(c, 'hide_render', True) for c in o.children_recursive]
+        if hide is None:
+            keep = set()
+            for o in allc:
+                if o.name.startswith('Costume_' + key): keep |= {o, *o.children_recursive}
+            if key == 'snowman':
+                for n in ('Scarf', 'ScarfTail'): keep |= {bpy.data.objects[n], *bpy.data.objects[n].children_recursive}
+            for o in person.children_recursive:
+                if o.type == 'MESH' and o not in keep: o.hide_render = True
+        else:
+            for n in hide:
+                o = bpy.data.objects.get(n)
+                if o: o.hide_render = True; [setattr(c, 'hide_render', True) for c in o.children_recursive]
+        sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
+        preview(person, os.path.join(pdir, 'costume_%s.png' % key), (1.0, -2.9, 1.45), (0, 0, 1.0), hide=(), show=())
+        preview(person, os.path.join(pdir, 'costume_%s_back.png' % key), (-1.0, 2.9, 1.45), (0, 0, 1.0), hide=(), show=())
 print('BUILD_OK', OUT)

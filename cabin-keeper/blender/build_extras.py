@@ -29,6 +29,7 @@ globals().update({k: v for k, v in ns.items() if not k.startswith('__')})
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = ARGS[0] if ARGS else os.path.join(HERE, '..', 'assets')
 PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
+ONLY = ARGS[ARGS.index('--only') + 1].split(',') if '--only' in ARGS else None   # preview just these props (name prefixes)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 def mat2(name, hexcol, rough=.85, metal=0.0, emit=None, strength=1.0, alpha=1.0):
@@ -427,18 +428,39 @@ put(cone('RackRodGrip', .014, .012, .2, (x - .27, -.03, .19), M['Cork'], verts=8
 put(box('TackleBox', (.24, .13, .1), (x + .08, -.02, .05), M['CarryTint'], bevel=.008), r)
 put(box('TackleLid', (.245, .135, .025), (x + .08, -.02, .11), M['Iron'], bevel=.004), r)
 
-# ---- the rod you hold: cork grip, reel seat and a little reel on the +Y side, a tapering blank, line guides, the tip marker
+# ---- the rod you hold: a rubber butt cap, a cork grip banded with dark rings, a walnut reel seat between brass hoods, a
+#      little red reel full of line on the +Y side, a tapering blank with a hook keeper, thread-wrapped guides, a tip-top,
+#      and the line itself running from the reel up through every guide. Grip at the origin, the rod along +Z.
 x = nx(); r = item('Item_rod', x)
-put(lathe('RodCork', [(.0005, -.02), (.014, -.02), (.017, .0), (.016, .12), (.014, .2), (.0005, .2)], [M['Cork']], seg=12, at=(x, 0, 0)), r)
-put(lathe('RodSeat', [(.0005, .2), (.011, .2), (.011, .28), (.0005, .28)], [M['Galv']], seg=12, at=(x, 0, 0)), r)
-put(tube('RodBlank', [(x, 0, .28), (x, 0, 1.25)], .008, M['RodBlank'], seg=8, r_of=lambda u: .008 - u * .0055), r)
-put(box('ReelFoot', (.012, .03, .04), (x, .02, .24), M['Galv'], bevel=.002), r)
-put(cone('ReelBody', .032, .032, .026, (x, .045, .24), M['Wax'], verts=16, rot=(0, math.pi / 2, 0)), r)
-put(cone('ReelSpool', .022, .022, .03, (x, .045, .24), M['Line'], verts=14, rot=(0, math.pi / 2, 0)), r)
-put(tube('ReelCrank', [(x + .016, .045, .24), (x + .02, .065, .26)], .003, M['Galv'], seg=5), r)
-put(ico('ReelKnob', .007, (x + .02, .068, .263), M['PostWood'], sub=1), r)
-for k, zz in enumerate((.45, .65, .85, 1.03, 1.18)):
-    put(torus('RodGuide', .007 - k * .0008, .0012, (x, .012, zz), M['Galv'], rot=(math.pi / 2, 0, 0), seg=10, ring=3), r)
+WRAP, WALNUT2 = mat2('RodWrap', 0xB8322A, .5), mat2('RodSeatWood', 0x5A3A22, .45)
+put(lathe('RodButt', [(.0005, -.035), (.012, -.035), (.016, -.03), (.0175, -.02), (.0005, -.02)], [M['Rubber']], seg=14, at=(x, 0, 0)), r)
+put(lathe('RodCork', [(.0005, -.02), (.014, -.02), (.017, .0), (.016, .12), (.014, .2), (.0005, .2)], [M['Cork']], seg=14, at=(x, 0, 0)), r)
+for z in (.035, .09, .15):   # dark composite cork rings banding the grip
+    put(lathe('RodGripBand', [(.0168, z - .004), (.0172, z), (.0168, z + .004)], [M['RodBlank']], seg=14, at=(x, 0, 0)), r)
+put(lathe('RodHoodLow', [(.0105, .2), (.0125, .203), (.0125, .216), (.0105, .218)], [M['Bell']], seg=14, at=(x, 0, 0)), r)
+put(lathe('RodSeat', [(.0005, .216), (.0108, .216), (.0108, .27), (.0005, .27)], [WALNUT2], seg=14, at=(x, 0, 0)), r)
+put(lathe('RodHoodHigh', [(.0105, .268), (.0125, .27), (.0125, .284), (.0098, .288)], [M['Bell']], seg=14, at=(x, 0, 0)), r)
+put(tube('RodBlank', [(x, 0, .28), (x, 0, 1.25)], .008, M['RodBlank'], seg=10, r_of=lambda u: .008 - u * .0055), r)
+put(lathe('RodLabel', [(.0082, .3), (.0086, .302), (.0086, .33), (.0082, .332)], [M['Bell']], seg=12, at=(x, 0, 0)), r)
+put(box('ReelFoot', (.012, .03, .04), (x, .02, .243), M['Galv'], bevel=.002), r)
+put(cone('ReelBody', .032, .032, .026, (x, .045, .243), M['Wax'], verts=20, rot=(0, math.pi / 2, 0)), r)
+put(cone('ReelSpool', .024, .024, .02, (x, .045, .243), M['Line'], verts=18, rot=(0, math.pi / 2, 0)), r)
+for k in range(4):   # the spokes on the reel's face
+    a2 = k / 4 * math.pi
+    put(box('ReelSpoke', (.003, .05, .004), (x + .0135, .045, .243), M['Galv'], rot=(a2, 0, 0)), r)
+put(torus('ReelRim', .032, .0025, (x + .013, .045, .243), M['Galv'], rot=(0, math.pi / 2, 0), seg=20, ring=4), r)
+put(tube('ReelCrank', [(x + .016, .045, .243), (x + .02, .065, .263)], .003, M['Galv'], seg=5), r)
+put(ico('ReelKnob', .007, (x + .02, .068, .266), M['PostWood'], sub=1), r)
+put(torus('RodHookKeeper', .004, .0011, (x, .009, .31), M['Galv'], rot=(math.pi / 2, 0, 0), seg=10, ring=3), r)
+guides = [(.45, .0072), (.65, .0064), (.85, .0056), (1.03, .0048), (1.18, .004)]
+for zz, gr in guides:
+    br = .008 - (zz - .28) / .97 * .0055
+    put(torus('RodGuide', gr, .0012, (x, br + gr + .002, zz), M['Galv'], rot=(math.pi / 2, 0, 0), seg=10, ring=3), r)
+    put(tube('RodGuideFoot', [(x, br, zz - .014), (x, br + .002, zz), (x, br, zz + .014)], .0013, M['Galv'], seg=4), r)
+    put(lathe('RodGuideWrap', [(br + .0004, zz - .02), (br + .0012, zz - .018), (br + .0012, zz + .018), (br + .0004, zz + .02)], [WRAP], seg=10, at=(x, 0, 0)), r)
+put(torus('RodTipTop', .003, .0012, (x, .0055, 1.248), M['Galv'], rot=(math.pi / 2, 0, 0), seg=10, ring=3), r)
+line = [(x, .045 - .024, .243)] + [(x, (.008 - (zz - .28) / .97 * .0055) + gr + .002, zz) for zz, gr in guides] + [(x, .0055, 1.248)]
+put(tube('RodLine', line, .0005, M['Line'], seg=3), r)
 empty('RodTip', (x, 0, 1.25), r)
 
 # ---- the bobber: red cap, cream belly, a little antenna
@@ -886,6 +908,329 @@ put(bunch, cb)
 for k in range(5):   # fringe on the corner that hangs out of the fist
     put(tube('ClothBunchFringe', [A(.054 + k * .005, -.08 - k * .002, .012), A(.056 + k * .005, -.096 - k * .002, .014)], .0016, FRINGE, seg=4), cb)
 
+# ================================================================ the special visitors' gifts, their shelf, the mail sled
+# Visit_<key>: what each of the nine special visitors leaves on their first visit. Every one stands on its own base
+# with its origin at the middle of its bottom and its front toward game +z, sized to sit in one cubby of
+# Deco_visitorShelf (about .26 wide, .24 tall, .17 deep).
+# Deco_visitorShelf: a wall shelf of nine cubbies in three rows, origin at the middle of its back, bottom edge; it faces
+# game +z. Cubby floors are at game y .03, .33, .63 and centres at x -.31, 0, .31, z .1 (CUBBY in the game).
+# Prop_mailSled: the mail carrier's little sled: origin at the middle between the runners on the ground, the tow rope
+# along game -z. A supply crate rides on it (the game sets an Item_shipcrate on top, at game y .17).
+SHELFW, SHELFD = mat2('ShelfWood', 0x8E5E36, .8), mat2('ShelfWoodD', 0x5E3C22, .8)
+x0 = 60.0; A = GA(x0); sh = item('Deco_visitorShelf', x0)
+put(box('ShelfBack', (.96, .02, .92), A(0, .46, .01), SHELFD, bevel=.004), sh)
+for y in (0, .3, .6, .9):
+    put(box('ShelfBoard', (.98, .19, .03), A(0, y + .015, .1), SHELFW, bevel=.006), sh)
+for gx in (-.475, -.155, .155, .475):
+    put(box('ShelfSide', (.03, .19, .9), A(gx, .45, .1), SHELFW, bevel=.006), sh)
+put(box('ShelfCrown', (1.04, .21, .05), A(0, .955, .1), SHELFD, bevel=.012), sh)
+for gx in (-.4, -.2, 0, .2, .4):   # a carved scalloped apron under the bottom board
+    put(cone('ShelfScallop', .05, .05, .02, A(gx, -.005, .185), SHELFD, verts=12, rot=(math.pi / 2, 0, 0)), sh)
+put(box('ShelfPlaque', (.24, .012, .05), A(0, .955, .21), mat2('PlaqueBrass', 0xC9A04A, .3, .7), bevel=.006), sh)
+for gx in (-.1, .1): put(ico('ShelfPlaqueNail', .006, A(gx, .955, .218), M['Iron'], sub=1), sh)
+
+def gbox(name, size, loc, m, rot=(0, 0, 0), bevel=0.0):   # a box sized in game axes: (width x, height y, depth z)
+    return box(name, (size[0], size[2], size[1]), loc, m, rot=rot, bevel=bevel)
+# the Snowman's spare top hat: battered black felt, a red band, a sprig of holly with three berries
+x0 = 61.0; A = GA(x0); v = item('Visit_snowman', x0)
+FELT, BAND, HOL, BER = mat2('VFelt', 0x1C1A1E, .65), mat2('VBand', 0xA8282A, .7), mat2('VHolly', 0x2E6B3A, .6), mat2('VBerry', 0xC0282A, .35)
+put(lathe('VHatCrown', [(.058, .16), (.062, .155), (.064, .1), (.066, .03), (.07, .018)], [FELT], seg=24, at=A(0, 0, 0), top=.16), v)
+put(lathe('VHatBrim', [(.065, .022), (.1, .02), (.112, .028), (.112, .016), (.065, .006)], [FELT], seg=24, at=A(0, 0, 0)), v)
+put(lathe('VHatBand', [(.0665, .024), (.0685, .03), (.0675, .05)], [BAND], seg=24, at=A(0, 0, 0)), v)
+for k, a in enumerate((.6, -.3, 1.4)):
+    put(ico('VHollyLeaf', .02, A(.045 + k * .008, .045, .045 - k * .01), HOL, sub=1, scale=(1.8, .35, .8), rot=(0, a, .3)), v)
+for k in range(3): put(ico('VHollyBerry', .007, A(.055 + (k - 1) * .009, .05 + (k % 2) * .007, .058), BER, sub=1), v)
+
+# the Nutcracker's toy drum: red rims laced with gold cord, a brass shell, two drumsticks across the top
+x0 = 62.0; A = GA(x0); v = item('Visit_nutcracker', x0)
+DSHELL, DRIM, DHEAD, DCORD, STK = mat2('VDrumShell', 0xC9A04A, .3, .6), mat2('VDrumRim', 0xB8282A, .5), mat2('VDrumHead', 0xF2E8D2, .7), mat2('VDrumCord', 0xF2DFA0, .6), mat2('VStick', 0xC08A55, .6)
+put(lathe('VDrumBody', [(.07, .012), (.072, .02), (.072, .1), (.07, .108)], [DSHELL], seg=24, at=A(0, 0, 0)), v)
+for y in (.012, .108): put(torus('VDrumHoop', .074, .009, A(0, y, 0), DRIM, seg=24, ring=6), v)
+put(cone('VDrumSkin', .07, .07, .004, A(0, .114, 0), DHEAD, verts=24), v)
+for k in range(8):   # the zigzag lacing
+    a0, a1, a2 = k / 8 * 2 * math.pi, (k + .5) / 8 * 2 * math.pi, (k + 1) / 8 * 2 * math.pi
+    p0, p1, p2 = A(math.cos(a0) * .075, .02, math.sin(a0) * .075), A(math.cos(a1) * .075, .1, math.sin(a1) * .075), A(math.cos(a2) * .075, .02, math.sin(a2) * .075)
+    put(tube('VDrumLace', [p0, p1], .0018, DCORD, seg=4), v); put(tube('VDrumLace', [p1, p2], .0018, DCORD, seg=4), v)
+for s in (1, -1):
+    put(tube('VDrumStick', [A(-.06, .12, s * .025), A(.07, .125, s * .045 - .02)], .0045, STK, seg=6), v)
+    put(ico('VDrumStickTip', .009, A(-.064, .12, s * .025), STK, sub=1), v)
+
+# the Elf's jar of peppermints: a glass jar, a red cloth tied over the lid with twine, striped mints inside
+x0 = 63.0; A = GA(x0); v = item('Visit_elf', x0)
+JAR = glass('VJarGlass', 0xDCEFF5, .28); MINTW, MINTR = mat2('VMintW', 0xF8F4EE, .35), mat2('VMintR', 0xD02A2A, .35)
+put(lathe('VJar', [(.052, .0), (.058, .01), (.06, .1), (.05, .12), (.045, .13), (.046, .145)], [JAR], seg=24, at=A(0, 0, 0), bottom=0), v)
+put(lathe('VJarCloth', [(.052, .156), (.058, .145), (.064, .12)], [mat2('VGinghamR', 0xC0392B, .9)], seg=16, at=A(0, 0, 0), top=.16), v)
+put(torus('VJarTwine', .049, .003, A(0, .143, 0), mat2('VTwine', 0xE2D2A8, .9), seg=20, ring=3), v)
+import random as _vr
+rnd2 = _vr.Random(8)
+for k in range(16):
+    a = rnd2.uniform(0, 2 * math.pi); r = rnd2.uniform(0, .038); y = .014 + (k // 5) * .022 + rnd2.random() * .008
+    rot = (rnd2.uniform(0, 1.5), rnd2.uniform(0, 1.5), 0)
+    put(cone('VMint', .014, .014, .008, A(math.cos(a) * r, y, math.sin(a) * r), MINTW, verts=12, rot=rot), v)
+    put(gbox('VMintStripe', (.029, .009, .004), A(math.cos(a) * r, y, math.sin(a) * r), MINTR, rot=rot), v)
+
+# Jack Frost's snowflake: a six-armed crystal of ice that never melts, on a little silver stand
+x0 = 64.0; A = GA(x0); v = item('Visit_jackfrost', x0)
+ICEV, SILV = glass('VIce', 0xBFE6FA, .7), mat2('VSilver', 0xC9CDD2, .25, .8)
+put(lathe('VFlakeStand', [(.045, 0), (.045, .008), (.02, .014), (.008, .04), (.012, .05)], [SILV], seg=20, at=A(0, 0, 0), bottom=0), v)
+C0 = Vector(A(0, .14, 0))
+for k in range(6):
+    a = k / 6 * 2 * math.pi; d = Vector((math.cos(a), 0, math.sin(a)))   # in the flake's plane, facing the room
+    put(tube('VFlakeArm', [tuple(C0), tuple(C0 + d * .085)], .006, ICEV, seg=6), v)
+    for t, L in ((.45, .035), (.7, .025)):
+        p = C0 + d * .085 * t
+        for s in (1, -1):
+            d2 = Vector((math.cos(a + s * .8), 0, math.sin(a + s * .8)))
+            put(tube('VFlakeBranch', [tuple(p), tuple(p + d2 * L)], .004, ICEV, seg=5), v)
+put(ico('VFlakeHeart', .02, tuple(C0), ICEV, sub=1, scale=(1, .5, 1)), v)
+put(tube('VFlakePin', [A(0, .05, 0), A(0, .056 + .0, 0), tuple(C0 + Vector((0, 0, -.085)))], .003, SILV, seg=6), v)
+
+# the Toy Maker's wind-up train engine: a red boiler with gold bands, a black cab, a tall funnel, spoked wheels, a cow
+# catcher, and a brass winding key in its side
+x0 = 65.0; A = GA(x0); v = item('Visit_toymaker', x0)
+TRED, TBLK, TGOLD = mat2('VTrainRed', 0xB8282A, .45, .2), mat2('VTrainBlack', 0x1C1A1E, .45, .2), mat2('VTrainGold', 0xD9A441, .3, .7)
+put(gbox('VTrainBed', (.2, .012, .07), A(0, .035, 0), TBLK, bevel=.003), v)
+put(cone('VTrainBoiler', .03, .03, .11, A(-.035, .07, 0), TRED, verts=18, rot=(0, math.pi / 2, 0)), v)
+for gx in (-.07, -.035, 0): put(torus('VTrainBand', .031, .003, A(gx, .07, 0), TGOLD, rot=(0, math.pi / 2, 0), seg=18, ring=3), v)
+put(cone('VTrainNose', .031, .031, .006, A(-.093, .07, 0), TGOLD, verts=18, rot=(0, math.pi / 2, 0)), v)
+put(lathe('VTrainFunnel', [(.009, .1), (.011, .13), (.018, .15), (.016, .155)], [TBLK], seg=14, at=A(-.07, 0, 0)), v)
+put(ico('VTrainDome', .013, A(-.025, .1, 0), TGOLD, sub=2), v)
+put(gbox('VTrainCab', (.07, .08, .07), A(.06, .08, 0), TBLK, bevel=.004), v)
+put(gbox('VTrainRoof', (.085, .01, .085), A(.06, .125, 0), TRED, bevel=.004), v)
+for s in (1, -1): put(gbox('VTrainWindow', (.03, .025, .002), A(.06, .095, s * .036), TGOLD), v)
+for gx in (-.07, -.02, .045, .075):
+    for s in (1, -1):
+        r = .022 if gx > 0 else .018
+        put(cone('VTrainWheel', r, r, .008, A(gx, r, s * .04), TRED, verts=16, rot=(math.pi / 2, 0, 0)), v)
+        put(torus('VTrainTyre', r, .003, A(gx, r, s * .044), TBLK, rot=(math.pi / 2, 0, 0), seg=16, ring=3), v)
+for s in (1, -1): put(gbox('VTrainRod', (.12, .004, .004), A(.0, .022, s * .047), TGOLD), v)
+put(cone('VTrainCatcher', .035, .002, .03, A(-.11, .022, 0), TBLK, verts=4, rot=(0, -math.pi / 2, math.pi / 4)), v)
+put(tube('VTrainKeyStem', [A(.06, .08, .036), A(.06, .08, .055)], .003, TGOLD, seg=6), v)
+put(torus('VTrainKeyBow', .01, .003, A(.06, .08, .062), TGOLD, seg=10, ring=3), v)
+put(torus('VTrainKeyBow2', .01, .003, A(.06, .08, .062), TGOLD, rot=(0, math.pi / 2, 0), seg=10, ring=3), v)
+
+# the Hiker's compass: an open brass case, a sighting lid with a mirror, a white dial with a red and silver needle, a
+# lanyard ring, lying on a folded square of map
+x0 = 66.0; A = GA(x0); v = item('Visit_hiker', x0)
+CBR, DIAL, NEEDR, MIRR, MAPM = mat2('VCompassBrass', 0xC9A04A, .3, .75), mat2('VDial', 0xF4EEE2, .5), mat2('VNeedleR', 0xC0392B, .4), mat2('VMirror', 0xC8D8E0, .1, .9), mat2('VMap', 0xD9C9A0, .9)
+put(gbox('VMapSheet', (.17, .006, .14), A(0, .003, 0), MAPM, rot=(0, 0, .15)), v)
+for k in range(4): put(gbox('VMapLine', (.15 - k * .03, .003, .002), A(-.01, .007, -.05 + k * .03), mat2('VMapInk', 0x6E8B5B, .9), rot=(0, 0, .15 + k * .2)), v)
+put(lathe('VCompassCase', [(.045, .006), (.05, .012), (.05, .024), (.046, .026)], [CBR], seg=28, at=A(0, 0, 0), bottom=.006), v)
+put(cone('VCompassDial', .043, .043, .003, A(0, .022, 0), DIAL, verts=28), v)
+for k in range(12):
+    a = k / 12 * 2 * math.pi
+    put(gbox('VCompassTick', (.002, .003 if k % 3 else .006, .002), A(math.cos(a) * .036, .025, math.sin(a) * .036), M['Iron'], rot=(0, 0, -a)), v)
+put(cone('VNeedleN', .007, .001, .032, A(0, .027, -.016), NEEDR, verts=4, rot=(math.pi / 2, 0, 0)), v)
+put(cone('VNeedleS', .007, .001, .032, A(0, .027, .016), mat2('VNeedleS', 0xC9CDD2, .3, .8), verts=4, rot=(-math.pi / 2, 0, 0)), v)
+put(ico('VNeedlePin', .004, A(0, .03, 0), CBR, sub=1), v)
+lid = lathe('VCompassLid', [(.048, 0), (.05, .006)], [CBR], seg=28, at=(0, 0, 0), bottom=0)
+lid.location = A(0, .05, -.07); lid.rotation_euler = (1.25, 0, 0); put(lid, v)
+mir = cone('VCompassMirror', .04, .04, .002, (0, 0, 0), MIRR, verts=24); mir.location = Vector(A(0, .05, -.07)) + Vector((0, .003, 0)); mir.rotation_euler = (1.25, 0, 0); put(mir, v)
+put(torus('VCompassRing', .011, .003, A(0, .016, .057), CBR, rot=(math.pi / 2, 0, 0), seg=10, ring=3), v)
+
+# the Mail carrier's toy post box: red, on a black post, a domed top, a slot, a door, a brass horn badge, a raised flag
+x0 = 67.0; A = GA(x0); v = item('Visit_mailman', x0)
+PRED, PBLK = mat2('VPostRed', 0xB8322A, .45), mat2('VPostBlack', 0x1C1A1E, .5)
+put(gbox('VPostBase', (.08, .012, .08), A(0, .006, 0), PBLK, bevel=.003), v)
+put(gbox('VPostLeg', (.02, .08, .02), A(0, .05, 0), PBLK), v)
+put(gbox('VPostBox', (.1, .07, .09), A(0, .125, 0), PRED, bevel=.008), v)
+put(cone('VPostDome', .045, .045, .1, A(0, .16, 0), PRED, verts=20, rot=(0, math.pi / 2, 0)), v)
+put(gbox('VPostSlot', (.04, .004, .004), A(0, .143, .046), PBLK), v)
+put(gbox('VPostDoor', (.07, .04, .003), A(0, .115, .046), mat2('VPostRedD', 0x8E2420, .5), bevel=.002), v)
+put(torus('VPostBadge', .009, .0025, A(0, .115, .049), mat2('VPostGold', 0xD9A441, .3, .7), rot=(math.pi / 2, 0, 0), seg=10, ring=3), v)
+put(gbox('VPostFlagArm', (.004, .07, .004), A(.053, .17, 0), PBLK), v)
+put(gbox('VPostFlag', (.004, .022, .03), A(.053, .195, .014), mat2('VPostYellow', 0xE8B83A, .5)), v)
+
+# the Yeti's gift: a plaster cast of its own enormous footprint, propped on a little wooden easel, with a paper label
+x0 = 68.0; A = GA(x0); v = item('Visit_yeti', x0)
+PLAS, PLASD, EAS = mat2('VPlaster', 0xEDE6D8, .9), mat2('VPlasterShade', 0xB8AE9A, .9), mat2('VEasel', 0x8E5E36, .8)
+for s in (1, -1): put(tube('VEaselLeg', [A(s * .055, 0, .03), A(s * .03, .21, -.03)], .005, EAS, seg=6), v)
+put(tube('VEaselBack', [A(0, 0, -.07), A(0, .2, -.03)], .005, EAS, seg=6), v)
+put(gbox('VEaselLedge', (.15, .008, .03), A(0, .03, .03), EAS), v)
+TILT = .25   # the cast leans back against the easel
+slab = plate('VCastSlab', [(math.cos(a) * .062, math.sin(a) * .1) for a in [k / 20 * 2 * math.pi for k in range(20)]], .018, PLAS, bevel=.004)
+slab.location = A(0, .135, .01); slab.rotation_euler = (-TILT, 0, 0); put(slab, v)
+def on_cast(px, pz): return Vector(A(0, .135, .01)) + Vector((px, -.01 * math.cos(TILT) - pz * math.sin(TILT), pz * math.cos(TILT)))
+for (px, pz, r) in ((0, .0, .036), (0, -.06, .026)) + tuple((-.036 + k * .024, .06, .012) for k in range(4)):
+    put(ico('VCastPrint', r, tuple(on_cast(px, pz)), PLASD, sub=2, scale=(1, .3, 1.25), rot=(-TILT, 0, 0)), v)
+for k in range(4): put(cone('VCastClaw', .005, .001, .016, tuple(on_cast(-.036 + k * .024, .08)), PLASD, verts=5, rot=(-TILT, 0, 0)), v)
+put(gbox('VCastLabel', (.06, .003, .016), A(0, .045, .046), mat2('VLabel', 0xF4E8D4, .9)), v)
+
+# the Fisherman's ship in a bottle: a green glass bottle with a cork, on a wooden cradle; inside, a little two-masted
+# ship with a brown hull and white sails on a painted sea
+x0 = 69.0; A = GA(x0); v = item('Visit_fisherman', x0)
+BOT = glass('VBottleGlass', 0x9FD0B0, .3); CRAD, HULL, SAIL, SEA = mat2('VCradle', 0x6B4A2E, .8), mat2('VHull', 0x5A3A22, .7), mat2('VSail', 0xF4EEE2, .9), mat2('VSea', 0x3F6E8C, .6)
+for gx in (-.05, .05): put(gbox('VCradle', (.02, .035, .07), A(gx, .0175, 0), CRAD, bevel=.004), v)
+put(gbox('VCradleBase', (.14, .008, .05), A(0, .004, 0), CRAD, bevel=.003), v)
+bottle = lathe('VBottle', [(.04, -.08), (.045, -.07), (.045, .05), (.035, .07), (.014, .085), (.013, .11), (.016, .115)], [BOT], seg=24, at=(0, 0, 0), bottom=-.08)
+bottle.rotation_euler = (0, math.pi / 2, 0); bottle.location = A(0, .078, 0); put(bottle, v)
+put(cone('VCork', .012, .011, .025, A(.125, .078, 0), mat2('VCork2', 0xB9946A, .9), verts=10, rot=(0, math.pi / 2, 0)), v)
+put(gbox('VSeaBed', (.12, .01, .055), A(-.01, .046, 0), SEA, bevel=.003), v)
+put(gbox('VShipHull', (.08, .014, .022), A(-.01, .058, 0), HULL, bevel=.006), v)
+for gx, h in ((-.03, .05), (.01, .06)):
+    put(tube('VShipMast', [A(gx, .062, 0), A(gx, .062 + h, 0)], .0015, HULL, seg=4), v)
+    for k in range(2): put(gbox('VShipSail', (.026 - k * .006, .02, .002), A(gx, .077 + k * .022, 0), SAIL, bevel=.001), v)
+put(gbox('VShipFlag', (.012, .007, .001), A(.016, .124, 0), mat2('VFlag', 0xC0392B, .7)), v)
+
+# the mail carrier's sled: two curled steel runners, a slatted deck with side rails, a tied bundle of firewood at the
+# back (the supply crate rides in front of it), and a tow rope
+x0 = 70.5; A = GA(x0); v = item('Prop_mailSled', x0)
+SLW, SLR, ROPE = mat2('SledWood', 0xA0703F, .8), mat2('SledRunner', 0x8C989E, .45, .6), mat2('SledRope', 0xC9B48A, .9)
+for s in (1, -1):
+    put(tube('SledRunner', [A(s * .2, .02, .42), A(s * .2, .0, .3), A(s * .2, .0, -.3), A(s * .2, .03, -.4), A(s * .2, .09, -.43), A(s * .2, .12, -.39)], .012, SLR, seg=6), v)
+    for gz in (-.25, 0, .25): put(gbox('SledStrut', (.02, .14, .02), A(s * .2, .08, gz), SLW), v)
+for k in range(6): put(gbox('SledSlat', (.48, .018, .11), A(0, .16, -.3 + k * .12), SLW, bevel=.004), v)
+for s in (1, -1): put(gbox('SledRail', (.025, .03, .76), A(s * .23, .185, 0), SLW, bevel=.004), v)
+for k in range(5):
+    y, z = .195 + (k // 3) * .045, .29 + (k % 3) * .045 + (k // 3) * .022
+    put(tube('SledLog', [A(-.2, y, z), A(.2, y, z)], .022, M['Log'], seg=7), v)
+for gx in (-.1, .1): put(torus('SledLogTie', .07, .005, A(gx, .22, .33), ROPE, rot=(0, math.pi / 2, 0), seg=12, ring=3), v)
+put(tube('SledRope', [A(-.15, .12, -.42), A(-.05, .05, -.6), A(0, .02, -.8), A(.05, .03, -1.0)], .008, ROPE, seg=5), v)
+put(tube('SledRope2', [A(.15, .12, -.42), A(.05, .05, -.6)], .008, ROPE, seg=5), v)
+
+
+# ================================================================ the doctor's bag, the porta-potty, and the animals who come to the porch
+# blobs and pivots in game axes (x right, y up, z toward the viewer), like GA()
+def gblob(name, A, elems, m, res=.02, ratio=.5):
+    return blob(name, [{**e, 'co': A(*e['co']), **({'size': (e['size'][0], e['size'][2], e['size'][1])} if 'size' in e else {})} for e in elems], m, res=res, ratio=ratio)
+def glimb(A, a, b, r0, r1, step=.03):
+    a, b = Vector(a), Vector(b); n = max(2, int((b - a).length / step) + 1)
+    return [{'co': tuple(a.lerp(b, i / (n - 1))), 'r': r0 + (r1 - r0) * i / (n - 1)} for i in range(n)]
+def gpivot(name, A, at, parent): return empty(name, A(*at), parent)
+
+# ---- the doctor's bag: a black leather Gladstone bag with a hinged brass frame along the top, a rolled handle, a
+#      brass clasp and corner studs (Carry_ convention: grip at the origin, the bag below it, front -Y)
+x = 72.0; r = item('Carry_doctorbag', x)
+DBL, DBD, DBB = mat2('DocBagLeather', 0x2A2024, .55), mat2('DocBagSeam', 0x1A1416, .6), mat2('DocBagBrass', 0xD9A441, .3, .7)
+prof = [(-.085, -.26), (.085, -.26), (.096, -.2), (.088, -.14), (.058, -.095), (.03, -.078), (-.03, -.078), (-.058, -.095), (-.088, -.14), (-.096, -.2)]
+bag = plate('DocBagBody', prof, .34, DBL, bevel=.018); bag.rotation_euler = (0, 0, math.pi / 2); bag.location = (x, 0, 0); put(bag, r)
+put(box('DocBagBase', (.35, .18, .022), (x, 0, -.258), DBD, bevel=.008), r)
+for s in (-1, 1): put(tube('DocBagJaw', [(x - .165, s * .028, -.074), (x + .165, s * .028, -.074)], .008, DBB, seg=6), r)
+put(handle_arc('DocBagHandle', .13, .06, .011, DBL, z0=-.06, y=0, cx=x), r)
+for s in (-1, 1): put(box('DocBagHandleFoot', (.026, .03, .016), (x + s * .065, 0, -.064), DBB, bevel=.004), r)
+put(box('DocBagClasp', (.036, .014, .03), (x, -.05, -.088), DBB, rot=(-.6, 0, 0), bevel=.004), r)
+for s in (-1, 1): put(box('DocBagStrap', (.026, .008, .13), (x + s * .1, -.093, -.19), DBD, bevel=.002), r)
+for s in (-1, 1): put(box('DocBagBuckle', (.032, .01, .026), (x + s * .1, -.099, -.16), DBB, bevel=.003), r)
+for sx in (-1, 1): put(ico('DocBagStud', .008, (x + sx * .15, -.087, -.25), DBB, sub=1), r)
+
+# ---- the porta-potty: a cosy wooden privy booth for inside the cabin. Origin on the floor at the middle of its
+#      footprint, door on the front (+z in game axes). A child empty "PottyDoor" sits on the hinge (the door swings round
+#      it); "PottySignFree" / "PottySignBusy" are the little vacant / engaged slider the game switches; inside there's a
+#      bench with a seat and lid, a roll of paper and a pine air freshener.
+x0 = 74.0; A = GA(x0); v = item('Prop_portapotty', x0)
+PW1, PW2, PW3 = mat2('PottyPlank1', 0x8A6A4A, .9), mat2('PottyPlank2', 0x7A5A3D, .9), mat2('PottyPlank3', 0x96744F, .9)
+PTR, PRF, PST = mat2('PottyTrim', 0x5A3E2A, .85), mat2('PottyRoof', 0x4A3A30, .85), mat2('PottySeat', 0xEDE6D6, .5)
+PMOON, PBR = mat2('PottyMoon', 0x2A1D18, .9), mat2('PottyBrass', 0xD9A441, .3, .7)
+W, D, H = .9, .86, 2.02
+put(gbox('PottyFloor', (W, .05, D), A(0, .025, 0), PTR, bevel=.01), v)
+for k in range(6):   # walls of vertical boards
+    m = (PW1, PW2, PW3)[k % 3]; gx = -W / 2 + .075 + k * .15
+    put(gbox('PottyBackBoard', (.148, H, .045), A(gx, .05 + H / 2, -D / 2 + .0225), m, bevel=.006), v)
+for s in (-1, 1):
+    for k in range(6):
+        m = (PW2, PW3, PW1)[k % 3]; gz = -D / 2 + .072 + k * .143
+        put(gbox('PottySideBoard', (.045, H, .141), A(s * (W / 2 - .0225), .05 + H / 2, gz), m, bevel=.006), v)
+    for gy in (.4, 1.62): put(gbox('PottySideBatten', (.02, .07, D - .06), A(s * (W / 2 + .008), gy, 0), PTR, bevel=.004), v)
+    put(gbox('PottyVent', (.022, .03, .3), A(s * (W / 2 + .005), 1.86, 0), PMOON, bevel=.004), v)
+    put(gbox('PottyCornerPost', (.06, H + .02, .06), A(s * (W / 2 - .01), .06 + H / 2, D / 2 - .02), PTR, bevel=.008), v)
+put(gbox('PottyHeader', (W, .1, .06), A(0, H + .01, D / 2 - .02), PTR, bevel=.008), v)
+roof_y = H + .1
+put(gbox('PottyRoof', (W + .16, .06, D + .16), A(0, roof_y, .0), PRF, bevel=.015), v)
+put(gbox('PottyRoofCap', (W + .2, .03, .08), A(0, roof_y + .04, D / 2 + .06), PTR, bevel=.006), v)
+put(tube('PottyFlue', [A(.24, roof_y, -.22), A(.24, roof_y + .3, -.22)], .035, PTR, seg=10), v)
+put(cone('PottyFlueCap', .07, .02, .06, A(.24, roof_y + .33, -.22), PRF, verts=10), v)
+# the door, on its hinge at the left front corner
+hinge = gpivot('PottyDoor', A, (-W / 2 + .05, 0, D / 2 - .01), v)
+DW = W - .12
+for k in range(5):
+    m = (PW1, PW3, PW2)[k % 3]
+    put(gbox('PottyDoorBoard', (DW / 5 - .004, 1.84, .035), A(-W / 2 + .06 + DW / 10 + k * DW / 5, 1.0, D / 2 - .01), m, bevel=.005), hinge)
+for gy in (.35, 1.0, 1.62): put(gbox('PottyDoorBrace', (DW - .02, .08, .02), A(-W / 2 + .06 + DW / 2, gy, D / 2 + .016), PTR, bevel=.005), hinge)
+put(gbox('PottyDoorDiag', (.05, .82, .02), A(-W / 2 + .06 + DW / 2, .68, D / 2 + .018), PTR, rot=(0, .78, 0), bevel=.004), hinge)
+moon = cone('PottyMoonHole', .085, .085, .012, A(-W / 2 + .06 + DW / 2, 1.78, D / 2 + .012), PMOON, verts=24, rot=(math.pi / 2, 0, 0)); put(moon, hinge)
+put(cone('PottyMoonBite', .072, .072, .014, A(-W / 2 + .06 + DW / 2 + .05, 1.8, D / 2 + .016), PW1, verts=24, rot=(math.pi / 2, 0, 0)), hinge)
+for gy in (.3, 1.7):
+    put(gbox('PottyHinge', (.16, .03, .012), A(-W / 2 + .1, gy, D / 2 + .022), PMOON, bevel=.003), v)
+put(ico('PottyKnob', .025, A(W / 2 - .13, 1.0, D / 2 + .04), PBR, sub=2), hinge)
+put(gbox('PottySignPlate', (.12, .05, .012), A(W / 2 - .14, 1.22, D / 2 + .022), PBR, bevel=.004), hinge)
+put(gbox('PottySignFree', (.05, .03, .006), A(W / 2 - .165, 1.22, D / 2 + .03), mat2('PottyGreen', 0x5FA35A, .5)), hinge)
+put(gbox('PottySignBusy', (.05, .03, .006), A(W / 2 - .115, 1.22, D / 2 + .03), mat2('PottyRed', 0xC0392B, .5)), hinge)
+# inside: the bench, the seat and lid, the paper, the little pine
+put(gbox('PottyBench', (W - .1, .46, .42), A(0, .28, -D / 2 + .255), PW2, bevel=.012), v)
+put(gbox('PottyBenchTop', (W - .08, .035, .46), A(0, .52, -D / 2 + .26), PW3, bevel=.008), v)
+put(torus('PottySeatRing', .13, .03, A(0, .55, -D / 2 + .25), PST, seg=20, ring=6), v)
+lid = gbox('PottyLid', (.3, .02, .34), A(0, .73, -D / 2 + .08), PST, rot=(1.35, 0, 0), bevel=.008); put(lid, v)
+put(tube('PottyPaperRod', [A(W / 2 - .05, .85, -.05), A(W / 2 - .05, .85, .1)], .006, PBR, seg=6), v)
+put(tube('PottyPaper', [A(W / 2 - .09, .85, -.04), A(W / 2 - .09, .85, .08)], .055, PST, seg=14), v)
+put(tube('PottyPaperHole', [A(W / 2 - .09, .85, -.042), A(W / 2 - .09, .85, .082)], .02, PTR, seg=10), v)
+for k in range(3): put(cone('PottyPine', .05 - k * .012, .004, .07, A(-W / 2 + .12, 1.42 + k * .04, -.1), mat2('PottyPineGreen', 0x2E6B3A, .7), verts=8), v)
+put(tube('PottyPineString', [A(-W / 2 + .12, 1.55, -.1), A(-W / 2 + .06, 1.7, -.1)], .002, M['Line'], seg=4), v)
+put(gbox('PottyHook', (.03, .03, .1), A(-W / 2 + .05, 1.5, .1), PBR, bevel=.004), v)
+
+# ---- the polar bear: big, cream white, a long neck and a narrow head with a Roman nose, small round ears, hindquarters
+#      higher than the shoulders, huge furry paws with black claws. Faces +z (game). Pivots: "Body" (the whole animal),
+#      "Head" (at the base of the neck), "LegFL", "LegFR", "LegBL", "LegBR" (at the shoulder and hip joints).
+x0 = 77.0; A = GA(x0); bear = item('Animal_polarbear', x0)
+PBF, PBS, PBN, PBC, PBE = mat2('PolarFur', 0xF2EEE2, 1.0), mat2('PolarFurShade', 0xD2CAB6, 1.0), mat2('PolarNose', 0x1E1A1E, .35), mat2('PolarClaw', 0x2A2420, .45), mat2('PolarEye', 0x14100E, .2)
+body = gpivot('Body', A, (0, 0, 0), bear)
+tor = gblob('PolarTorso', A, [{'co': (0, .95, -.42), 'r': .36, 'size': (1, .95, 1.1)}, {'co': (0, .86, -.02), 'r': .38, 'size': (1, .94, 1.25)},
+    {'co': (0, .9, .36), 'r': .34, 'size': (1, 1, 1)}, {'co': (0, 1.0, .28), 'r': .2}, {'co': (0, .93, .62), 'r': .22, 'size': (.95, 1, 1.15)},
+    {'co': (0, .97, .76), 'r': .17}, {'co': (0, .98, -.8), 'r': .06}], PBF, res=.03)
+paint(tor, [(PBS, lambda c, n: n.z < -.45)]); put(tor, body)
+head = gpivot('Head', A, (0, .97, .74), body)
+hd = gblob('PolarHead', A, [{'co': (0, 1.0, .96), 'r': .19, 'size': (.95, .9, 1.15)}, {'co': (0, .965, 1.16), 'r': .105, 'size': (.85, .78, 1.4)}, {'co': (0, 1.06, 1.04), 'r': .085}], PBF, res=.016)
+paint(hd, [(PBS, lambda c, n: n.z < -.6)]); put(hd, head)
+put(ico('PolarNose', .036, A(0, .985, 1.315), PBN, sub=2, scale=(1.25, 1, .8)), head)
+put(gbox('PolarMouth', (.1, .008, .07), A(0, .915, 1.22), PBN, bevel=.003), head)
+for s in (1, -1):
+    put(ico('PolarEye', .017, A(s * .078, 1.075, 1.12), PBE, sub=2), head)
+    put(gblob('PolarEar', A, [{'co': (s * .12, 1.15, .9), 'r': .045, 'size': (1, 1, .55)}], PBF, res=.01), head)
+    put(ico('PolarEarIn', .022, A(s * .12, 1.15, .925), PBS, sub=1, scale=(1, 1, .4)), head)
+def bear_leg(name, at, knee, foot, r0, r1, r2):
+    pv = gpivot(name, A, at, body)
+    put(gblob('PolarLeg', A, glimb(A, at, knee, r0, r1) + glimb(A, knee, foot, r1, r2) + [{'co': (foot[0], .065, foot[2] + .07), 'r': .12, 'size': (1, .5, 1.35)}], PBF, res=.02), pv)
+    for k in range(4): put(cone('PolarClaw', .012, .002, .05, A(foot[0] - .06 + k * .04, .04, foot[2] + .22), PBC, verts=5, rot=(-math.pi / 2 - .3, 0, 0)), pv)
+    return pv
+for s, sd in ((1, 'L'), (-1, 'R')):
+    bear_leg('LegF' + sd, (s * .2, .82, .4), (s * .2, .45, .44), (s * .2, .12, .44), .15, .12, .1)
+    bear_leg('LegB' + sd, (s * .21, .88, -.45), (s * .21, .45, -.52), (s * .21, .12, -.44), .19, .13, .1)
+
+# ---- the reindeer: a brown coat, a pale shaggy mane under the neck and a white rump, dark slender legs on black split
+#      hooves, big branching antlers with a flat brow tine, a soft dark nose ("ReindeerNose", which Rudolph wears red).
+#      Faces +z. Pivots: "Body", "Head" (at the base of the neck: the neck and head dip together), "LegFL/FR/BL/BR".
+x0 = 80.0; A = GA(x0); deer = item('Animal_reindeer', x0)
+RB, RL, RD, RH = mat2('DeerCoat', 0x7A5A40, .95), mat2('DeerMane', 0xE8E0CC, 1.0), mat2('DeerLeg', 0x3E2E22, .9), mat2('DeerHoof', 0x1E1A1A, .5)
+RA, RN, RE = mat2('DeerAntler', 0xC8B08A, .75), mat2('ReindeerNose', 0x2A2420, .4), mat2('DeerEye', 0x14100E, .2)
+body = gpivot('Body', A, (0, 0, 0), deer)
+tor = gblob('DeerTorso', A, [{'co': (0, 1.0, -.02), 'r': .29, 'size': (.85, .86, 1.85)}, {'co': (0, 1.03, -.4), 'r': .24, 'size': (.9, .95, 1)}, {'co': (0, .99, .38), 'r': .26, 'size': (.85, 1, 1)}], RB, res=.022)
+paint(tor, [(RL, lambda c, n: n.z < -.55)]); put(tor, body)
+put(gblob('DeerRump', A, [{'co': (0, 1.04, -.62), 'r': .13, 'size': (1.3, 1, .6)}, {'co': (0, 1.1, -.64), 'r': .06, 'size': (1, 1.4, 1)}], RL, res=.014), body)
+head = gpivot('Head', A, (0, 1.12, .55), body)
+put(gblob('DeerNeck', A, glimb(A, (0, 1.1, .5), (0, 1.44, .88), .14, .095), RB, res=.02), head)
+put(gblob('DeerMane', A, [{'co': (0, 1.07 + k * .062, .62 + k * .06), 'r': .085 - k * .008, 'size': (.9, 1.5, .8)} for k in range(5)], RL, res=.016), head)
+hd = gblob('DeerHead', A, [{'co': (0, 1.53, .99), 'r': .11, 'size': (.85, .85, 1.35)}, {'co': (0, 1.48, 1.13), 'r': .075, 'size': (.95, .85, 1.2)}], RB, res=.014)
+paint(hd, [(RL, lambda c, n: n.z < -.6)]); put(hd, head)
+put(ico('ReindeerNose', .034, A(0, 1.485, 1.205), RN, sub=2, scale=(1.1, 1, .85)), head)
+for s in (1, -1):
+    put(ico('DeerEye', .015, A(s * .066, 1.57, 1.02), RE, sub=2), head)
+    ear = cone('DeerEar', .035, .004, .1, A(s * .1, 1.61, .93), RB, verts=6, rot=(0, -s * 1.1, 0)); ear.scale = (1, .45, 1); put(ear, head)
+    sx = lambda gx: s * gx   # one antler: the main beam sweeps back and up, tines off it, a flat brow tine over the face
+    beam = [(sx(.05), 1.62, 0.95), (sx(.12), 1.77, 0.89), (sx(.2), 1.92, 0.81), (sx(.27), 2.04, 0.81), (sx(.31), 2.11, 0.89)]
+    put(tube('DeerAntler', [A(*p) for p in beam], .02, RA, seg=8, r_of=lambda t: .03 - t * .016), head)
+    for a, b in (((sx(.2), 1.92, 0.81), (sx(.23), 2.06, 0.71)), ((sx(.26), 2.03, 0.81), (sx(.35), 2.13, 0.75)), ((sx(.14), 1.8, 0.88), (sx(.2), 1.88, 0.99)), ((sx(.31), 2.11, 0.89), (sx(.33), 2.16, 0.99))):
+        put(tube('DeerTine', [A(*a), A(*b)], .01, RA, seg=6, r_of=lambda t: .012 - t * .007), head)
+    put(tube('DeerBrowTine', [A(sx(.08), 1.68, 0.93), A(sx(.07), 1.74, 1.05), A(sx(.04), 1.72, 1.11)], .01, RA, seg=6, r_of=lambda t: .012 - t * .005), head)
+    put(gbox('DeerBrowShovel', (.05, .008, .06), A(sx(.045), 1.725, 1.09), RA, rot=(.4, 0, 0), bevel=.003), head)
+def deer_leg(name, at, mid, foot, r0, r1):
+    pv = gpivot(name, A, at, body)
+    put(gblob('DeerUpperLeg', A, glimb(A, at, mid, r0, r1), RB, res=.016), pv)
+    put(gblob('DeerLowerLeg', A, glimb(A, mid, foot, .036, .03), RD, res=.012), pv)
+    for s in (1, -1): put(gblob('DeerHoof', A, [{'co': (foot[0] + s * .018, .035, foot[2] + .025), 'r': .03, 'size': (.8, 1, 1.4)}], RH, res=.008), pv)
+    return pv
+for s, sd in ((1, 'L'), (-1, 'R')):
+    deer_leg('LegF' + sd, (s * .13, .95, .38), (s * .13, .55, .4), (s * .13, .06, .4), .08, .045)
+    deer_leg('LegB' + sd, (s * .13, 1.0, -.4), (s * .13, .58, -.5), (s * .13, .06, -.42), .11, .05)
+
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
@@ -897,7 +1242,7 @@ if PREVIEW:
     bpy.context.view_layer.update()
     for rt in roots:
         objs = [o for o in rt.children_recursive if o.type == 'MESH']
-        if not objs: continue
+        if not objs or (ONLY and not any(rt.name.startswith(k) for k in ONLY)): continue
         pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
         lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))); hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
         c = (lo + hi) / 2; size = max((hi - lo).length, .05)
