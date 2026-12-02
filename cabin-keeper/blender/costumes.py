@@ -314,17 +314,19 @@ def shaggy(name, core, grp, n, spread, zr, m=FUR, tuft=.05):
     paint(o, [(FURD, lambda c, n_: n_.z < -.5)])
     return add(o, grp)
 shaggy('YetiBody', [{'co': (0, 0, 1.0), 'r': .25, 'size': (1, .85, 1.25)}, {'co': (0, 0, .72), 'r': .23, 'size': (1, .9, .7)}, {'co': (.19, 0, 1.18), 'r': .1}, {'co': (-.19, 0, 1.18), 'r': .1}], G['t'], 46, (.235, .19), (.6, 1.22), tuft=.04)
+shaggy('YetiMane', [{'co': (0, .05, 1.29), 'r': .17, 'size': (1.35, 1.1, .62)}], G['t'], 26, (.2, .17), (1.16, 1.36), tuft=.042)
 add(blob('YetiChest', [{'co': (0, -.16, 1.02), 'r': .13, 'size': (1, .4, 1.3)}], FURD, res=.018, ratio=.5), G['t'])
-yh = shaggy('YetiHead', [{'co': (0, .02, 1.53), 'r': .17, 'size': (1, .95, 1.05)}], G['h'], 16, (.15, .13), (1.48, 1.68), tuft=.045)
-add(blob('YetiFace', [{'co': (0, -.1, 1.5), 'r': .11, 'size': (1.05, .55, 1)}, {'co': (0, -.14, 1.46), 'r': .06, 'size': (1.3, .7, .7)}], YSKIN, res=.012, ratio=.5), G['h'])
-add(blob('YetiBrow', [{'co': (s * .045, -.15, 1.56), 'r': .035, 'size': (1.5, .8, .6)} for s in (1, -1)], FUR, res=.01, ratio=.5), G['h'])
+# the head sits low between the shoulders, sunk into a thick ruff of fur, so there is no neck to see
+yh = shaggy('YetiHead', [{'co': (0, .02, 1.43), 'r': .17, 'size': (1, .95, 1.05)}], G['h'], 16, (.15, .13), (1.38, 1.58), tuft=.045)
+add(blob('YetiFace', [{'co': (0, -.1, 1.4), 'r': .11, 'size': (1.05, .55, 1)}, {'co': (0, -.14, 1.36), 'r': .06, 'size': (1.3, .7, .7)}], YSKIN, res=.012, ratio=.5), G['h'])
+add(blob('YetiBrow', [{'co': (s * .045, -.15, 1.46), 'r': .035, 'size': (1.5, .8, .6)} for s in (1, -1)], FUR, res=.01, ratio=.5), G['h'])
 for s in (1, -1):
-    add(ico('YetiEye', .014, (s * .042, -.16, 1.535), CLAW, sub=1), G['h'])
-    add(ico('YetiEyeGlint', .004, (s * .038, -.172, 1.54), FANG, sub=1), G['h'])
-    add(ico('YetiFangTip', .008, (s * .03, -.185, 1.425), FANG, sub=1, scale=(.8, .8, 1.6)), G['h'])
-    add(tube_strap('YetiHorn' + ('L' if s > 0 else 'R'), [(s * .12, .02, 1.64), (s * .17, .0, 1.7), (s * .2, -.03, 1.69), (s * .21, -.05, 1.65)], .022, HORN, seg=7), G['h'])
-add(ico('YetiNose', .028, (0, -.18, 1.49), mat('YetiNose', 0x3A3F4A, .5), sub=1, scale=(1.3, .7, .8)), G['h'])
-add(box('YetiMouth', (.09, .01, .012), (0, -.186, 1.44), CLAW, bevel=.004), G['h'])
+    add(ico('YetiEye', .014, (s * .042, -.16, 1.435), CLAW, sub=1), G['h'])
+    add(ico('YetiEyeGlint', .004, (s * .038, -.172, 1.44), FANG, sub=1), G['h'])
+    add(ico('YetiFangTip', .008, (s * .03, -.185, 1.325), FANG, sub=1, scale=(.8, .8, 1.6)), G['h'])
+    add(tube_strap('YetiHorn' + ('L' if s > 0 else 'R'), [(s * .12, .02, 1.54), (s * .17, .0, 1.6), (s * .2, -.03, 1.59), (s * .21, -.05, 1.55)], .022, HORN, seg=7), G['h'])
+add(ico('YetiNose', .028, (0, -.18, 1.39), mat('YetiNose', 0x3A3F4A, .5), sub=1, scale=(1.3, .7, .8)), G['h'])
+add(box('YetiMouth', (.09, .01, .012), (0, -.186, 1.34), CLAW, bevel=.004), G['h'])
 for s, sd in SIDES:
     shaggy('YetiUpperArm' + sd, [{'co': (s * .3, 0, 1.08), 'r': .1, 'size': (1, 1, 1.6)}], G['a' + sd], 9, (.08, .08), (.95, 1.2))
     shaggy('YetiForearm' + sd, [{'co': (s * .3, 0, .82), 'r': .09, 'size': (1, 1, 1.5)}], G['f' + sd], 8, (.08, .08), (.72, .9))
@@ -373,3 +375,125 @@ add(cone('CreelFishTail', .03, .002, .05, (.31, -.02, .9), FISHC, verts=4, rot=(
 for s, sd in SIDES:
     add(torus('WaderTop' + sd, .08, .022, (s * .1, 0, .6), BLACKC, seg=14, ring=5), G['l' + sd])
     add(tube_strap('WaderSeam' + sd, [(s * .1 + s * .072, 0, .58), (s * .1 + s * .062, 0, .36)], .005, BLACKC, seg=4), G['l' + sd])
+
+# ======================================================================== the Musician
+# A travelling accordionist: a red piano accordion strapped to his chest (pearl and ebony keys on the treble end, a
+# chrome grille and bass buttons on the other, black bellows with pale ribs between), a green felt hat with a band and
+# a pheasant feather, curls showing under the brim, and a few sheets of music poking out of his coat pocket.
+ACCR = mat('AccordionRed', 0xB8282A, .3); ACCB = mat('AccordionBellows', 0x1E1A1E, .6); PEARL = mat('AccordionPearl', 0xF4EEE2, .25)
+CHROME = mat('Chrome', 0xC8CED4, .2); FELT = mat('FeltGreen', 0x3E5A3E, .95); FELTD = mat('FeltBand', 0x2A211C, .8); FEATH = mat('Feather', 0xB86A3C, .8)
+FEATHD = mat('FeatherBar', 0x3A2416, .8); SHEET = mat('SheetMusic', 0xF4E8D4, .9)
+G = groups('musician')
+coat = rig['CoatBody']
+f = front_of(coat, 0, 1.0); cy = f.y - .085
+for s, sd in ((-1, 'Keys'), (1, 'Bass')):   # the two ends; the treble keys are on the player's right (-x)
+    add(box('Accordion' + sd, (.075, .15, .31), (s * .15, cy, 1.0), ACCR, bevel=.012), G['t'])
+    add(box('AccordionTrim' + sd, (.08, .155, .012), (s * .15, cy, 1.15), CHROME, bevel=.003), G['t'])
+    add(box('AccordionTrimLow' + sd, (.08, .155, .012), (s * .15, cy, .85), CHROME, bevel=.003), G['t'])
+add(box('AccordionKeybed', (.05, .012, .27), (-.15, cy - .078, 1.0), FELTD), G['t'])
+for k in range(10):   # pearl keys, with ebony sharps between in twos and threes
+    add(box('AccordionKey', (.044, .01, .023), (-.152, cy - .084, .885 + k * .026), PEARL, bevel=.002), G['t'])
+    if k % 7 not in (2, 6) and k < 9: add(box('AccordionSharp', (.026, .012, .012), (-.162, cy - .09, .898 + k * .026), FELTD, bevel=.002), G['t'])
+add(box('AccordionGrille', (.06, .01, .2), (.15, cy - .078, 1.0), CHROME, bevel=.004), G['t'])
+for k in range(6): add(box('AccordionSlot', (.04, .012, .008), (.15, cy - .082, .925 + k * .03), FELTD), G['t'])
+add(ico('AccordionJewel', .012, (.15, cy - .086, 1.12), mat('AccordionJewel', 0x3F7FBF, .1), sub=1, scale=(1, .5, 1)), G['t'])
+for j in range(4):
+    for k in range(3): add(ico('AccordionBassButton', .008, (.19, cy - .04 + k * .035, .9 + j * .06), PEARL, sub=1, scale=(.5, 1, 1)), G['t'])
+for k in range(9):   # the bellows: dark folds with pale ribs between
+    xx = -.105 + k * .0262
+    add(box('AccordionFold', (.02, .14 - (k % 2) * .012, .29 - (k % 2) * .012), (xx, cy, 1.0), ACCB), G['t'])
+    if k < 8: add(box('AccordionRib', (.004, .143, .293), (xx + .013, cy, 1.0), PEARL), G['t'])
+for s in (1, -1):   # shoulder straps, over the shoulders and down the back
+    add(tube_strap('AccordionStrap', [(s * .14, cy + .02, 1.15), (s * .13, -.12, 1.27), (s * .12, .0, 1.33), (s * .13, .14, 1.24), (s * .15, .17, 1.02)], .013, FELTD, seg=5), G['t'])
+add(box('AccordionStrapBack', (.3, .01, .025), (0, .18, 1.05), FELTD), G['t'])
+add(blob('FeltCrown', [{'co': (0, .01, 1.665), 'r': .155, 'size': (1, 1.06, .62)}, {'co': (0, .01, 1.72), 'r': .1, 'size': (1.1, 1.2, .5)}], FELT, res=.014, ratio=.5), G['h'])
+add(box('FeltDent', (.012, .16, .02), (0, .01, 1.755), FELTD), G['h'])
+brim = cone('FeltBrim', .23, .23, .012, (0, .01, 1.615), FELT, verts=24); brim.scale = (1, 1.08, 1); brim.rotation_euler = (-.08, 0, 0); add(brim, G['h'])
+add(torus('FeltBand', .157, .014, (0, .01, 1.64), FELTD, seg=20, ring=4), G['h'])
+add(tube_strap('FeatherQuill', [(.15, .04, 1.64), (.17, .08, 1.72), (.18, .13, 1.8)], .003, FEATHD, seg=4), G['h'])
+add(blob('Feather', [{'co': (.155 + k * .009, .05 + k * .03, 1.67 + k * .05), 'r': .02 - k * .003, 'size': (.5, 1, 1.6)} for k in range(4)], FEATH, res=.008, ratio=.5), G['h'])
+for k in range(3): add(box('FeatherBar', (.006, .025, .006), (.162 + k * .009, .065 + k * .03, 1.69 + k * .05), FEATHD), G['h'])
+HAIRM = bpy.data.materials['Hair']   # the role material, so the curls take the musician's own hair colour
+add(blob('MusicianCurls', [{'co': (math.sin(a) * .15, math.cos(a) * .13 + .02, 1.55 - abs(math.cos(a)) * .02), 'r': .045} for a in [k * .45 - 1.6 for k in range(8)] if math.cos(a) > -.2], HAIRM, res=.01, ratio=.5), G['h'])
+p = front_of(coat, -.11, .82)
+for k in range(3): add(box('SheetMusic', (.09, .004, .12), (-.11 + k * .012, p.y - .004 - k * .003, .9 + k * .01), SHEET, rot=(0, .1 - k * .1, 0)), G['t'])
+for k in range(4): add(box('SheetStave', (.07, .005, .002), (-.1, p.y - .012, .93 + k * .012), FELTD), G['t'])
+
+# ======================================================================== the Doctor
+# The valley doctor in a long white coat: wide lapels, a stethoscope round her neck (black tubing, chrome earpieces,
+# the chest piece hanging), a round head mirror on a band pushed up on her forehead, a breast pocket with two pens and
+# a little torch, and a name badge with a red cross.
+DOCSH = mat('DocCoatShade', 0xD8D8D0, .8); TUBE = mat('StethTube', 0x1E1A1E, .5); PENB = mat('PenBlue', 0x2F4A8C, .4); PENR = mat('PenRed', 0xB8282A, .4)
+CROSS = mat('RedCross', 0xC0282A, .5); BADGE = mat('Badge', 0xF4F4F0, .5); MIRROR = mat('HeadMirror', 0xE6ECF2, .08)
+G = groups('doctor')
+coat = rig['CoatBody']
+for s in (1, -1):   # lapels, folded back from the collar to the top button
+    a = on_front(s * .07, 1.2, .012); b = on_front(s * .035, 1.02, .012)
+    add(tube_strap('DocLapel', [(s * .1, a.y + .01, 1.28), (s * .08, a.y, 1.18), (s * .045, b.y, 1.06), (s * .025, b.y, 1.0)], .022, DOCSH, seg=4), G['t'])
+for k in range(3):
+    p = on_front(0, 1.0 - k * .1, .008); add(ico('DocButton', .012, (0, p.y, 1.0 - k * .1), DOCSH, sub=1, scale=(1, .5, 1)), G['t'])
+for s in (1, -1): p = on_front(s * .1, .8, .01); add(box('DocPocket', (.1, .01, .09), (s * .1, p.y, .78), DOCSH, bevel=.004), G['t'])
+bp = on_front(.09, 1.08, .012); add(box('DocBreastPocket', (.08, .01, .07), (.09, bp.y, 1.06), DOCSH, bevel=.004), G['t'])
+for k, (dx, m) in enumerate(((-.02, PENB), (.0, PENR), (.022, CHROME))):
+    add(tube_strap('DocPen', [(.09 + dx, bp.y - .004, 1.06), (.09 + dx, bp.y - .004, 1.125 - k * .006)], .006, m, seg=6), G['t'])
+    add(box('DocPenClip', (.003, .004, .03), (.09 + dx, bp.y - .011, 1.1), CHROME), G['t'])
+bd = on_front(-.1, 1.08, .012); add(box('DocBadge', (.06, .006, .04), (-.1, bd.y, 1.08), BADGE, bevel=.003), G['t'])
+add(box('DocCrossV', (.008, .004, .026), (-.118, bd.y - .004, 1.08), CROSS), G['t']); add(box('DocCrossH', (.026, .004, .008), (-.118, bd.y - .004, 1.08), CROSS), G['t'])
+for k in range(2): add(box('DocBadgeLine', (.026, .004, .003), (-.09, bd.y - .004, 1.087 - k * .012), TUBE), G['t'])
+# the stethoscope: draped round the neck, both ends hanging down the front
+add(tube_strap('StethNeck', [(.1, -.12, 1.2), (.12, -.04, 1.32), (.07, .07, 1.36), (-.07, .07, 1.36), (-.12, -.04, 1.32), (-.1, -.12, 1.2)], .008, TUBE, seg=6), G['t'])
+c1 = on_front(.075, 1.02, .02); c2 = on_front(-.07, 1.0, .022)
+add(tube_strap('StethLeft', [(.1, -.12, 1.2), (.085, c1.y + .01, 1.1), (.075, c1.y, 1.04)], .008, TUBE, seg=6), G['t'])
+add(tube_strap('StethRight', [(-.1, -.12, 1.2), (-.08, c2.y + .01, 1.08), (-.07, c2.y, 1.02)], .008, TUBE, seg=6), G['t'])
+for s in (1, -1): add(tube_strap('StethEarTube', [(.075, c1.y, 1.04), (.075 + s * .025, c1.y - .005, .99), (.075 + s * .03, c1.y - .01, .96)], .004, CHROME, seg=5), G['t'])
+for s in (1, -1): add(ico('StethEarTip', .008, (.075 + s * .03, c1.y - .012, .955), TUBE, sub=1), G['t'])
+add(cone('StethChest', .025, .025, .012, (-.07, c2.y - .006, .99), CHROME, verts=16, rot=(math.pi / 2, 0, 0)), G['t'])
+add(cone('StethDiaphragm', .021, .021, .004, (-.07, c2.y - .013, .99), mat('StethDisc', 0xE8E8E0, .3), verts=16, rot=(math.pi / 2, 0, 0)), G['t'])
+add(cone('StethStem', .006, .006, .02, (-.07, c2.y - .004, 1.008), CHROME, verts=8), G['t'])
+# the head mirror: a band round the forehead, the mirror tipped up on a little ball joint
+add(torus('MirrorBand', .156, .008, (0, .0, 1.6), TUBE, rot=(-.12, 0, 0), seg=18, ring=4), G['h'])
+add(ico('MirrorJoint', .01, (0, -.165, 1.62), CHROME, sub=1), G['h'])
+add(cone('MirrorDisc', .045, .045, .006, (0, -.18, 1.66), MIRROR, verts=20, rot=(math.pi / 2 - .6, 0, 0)), G['h'])
+add(torus('MirrorRim', .045, .004, (0, -.18, 1.66), CHROME, rot=(math.pi / 2 - .6, 0, 0), seg=20, ring=3), G['h'])
+add(cone('MirrorHole', .008, .008, .008, (0, -.181, 1.661), TUBE, verts=10, rot=(math.pi / 2 - .6, 0, 0)), G['h'])
+
+# ======================================================================== the Chef
+# A proper chef: a tall pleated toque, a double-breasted white jacket with two rows of cloth knot buttons and a mandarin
+# collar, a red neckerchief knotted at the throat, a long striped apron tied at the waist with a folded towel tucked
+# in at the hip, and a wooden spoon and a whisk in the apron pocket.
+TOQ = mat('ChefWhite', 0xF8F6F0, .85); TOQD = mat('ChefWhiteShade', 0xDCD8CE, .85); KERCH = mat('ChefKerchief', 0xC0282A, .8)
+APW = mat('ChefApron', 0xF0EEE6, .9); APS = mat('ChefApronStripe', 0x2F4A6B, .9); SPOON = mat('SpoonWood', 0xC08A55, .7)
+G = groups('chef')
+coat = rig['CoatBody']
+add(cone('ToqueBand', .158, .16, .06, (0, .0, 1.63), TOQ, verts=24), G['h'])
+add(cone('ToqueBody', .16, .175, .2, (0, .0, 1.76), TOQ, verts=24), G['h'])
+for k in range(16):   # pleats down the tall part
+    a = k / 16 * 2 * math.pi
+    add(tube_strap('ToquePleat', [(math.cos(a) * .162, math.sin(a) * .162, 1.665), (math.cos(a) * .176, math.sin(a) * .176, 1.85)], .006, TOQD, seg=4), G['h'])
+add(blob('ToquePuff', [{'co': (0, 0, 1.87), 'r': .19, 'size': (1, 1, .42)}, {'co': (.05, .03, 1.9), 'r': .1, 'size': (1, 1, .5)}, {'co': (-.06, -.02, 1.89), 'r': .1, 'size': (1, 1, .5)}], TOQ, res=.014, ratio=.5), G['h'])
+add(torus('ChefCollar', .088, .03, (0, .0, 1.29), TOQ, seg=18, ring=5), G['t'])
+add(torus('ChefKerchief', .078, .034, (0, .0, 1.335), KERCH, seg=18, ring=5), G['t'])
+k0 = on_front(0, 1.26, .03)
+add(ico('ChefKerchiefKnot', .025, (0, k0.y, 1.3), KERCH, sub=1, scale=(1.2, .7, 1)), G['t'])
+for s in (1, -1): add(cone('ChefKerchiefTail', .03, .006, .07, (s * .018, k0.y - .004, 1.25), KERCH, verts=4, rot=(.1, s * .3, 0)), G['t'])
+for s in (1, -1):   # two rows of knotted cloth buttons
+    for k in range(4):
+        z = 1.17 - k * .075; p = on_front(s * .06, z, .006); add(ico('ChefButton', .011, (s * .06, p.y, z), TOQD, sub=1, scale=(1, .6, 1)), G['t'])
+edge = [on_front(.1, z, .004) for z in (1.24, 1.1, .96)]
+add(tube_strap('ChefJacketEdge', [(.1, e.y, e.z) for e in edge], .004, TOQD, seg=4), G['t'])
+add(hem('ChefApronString', coat, .012, APS, z=.93), G['t'])
+sk = on_front(0, .8, .014)
+add(box('ChefApron', (.32, .016, .3), (0, sk.y, .77), APW, rot=(-.05, 0, 0), bevel=.01), G['t'])
+for k in range(5): add(box('ChefApronStripe', (.004, .018, .29), (-.12 + k * .06, sk.y - .002, .77), APS, rot=(-.05, 0, 0)), G['t'])
+add(box('ChefApronPocket', (.13, .014, .08), (.06, sk.y - .012, .82), APW, rot=(-.05, 0, 0), bevel=.004), G['t'])
+Y = sk.y - .022
+add(tube_strap('ChefSpoon', [(.03, Y, .8), (.04, Y, .96)], .006, SPOON, seg=6), G['t'])
+add(blob('ChefSpoonBowl', [{'co': (.041, Y, .975), 'r': .018, 'size': (1, .5, 1.4)}], SPOON, res=.006, ratio=.5), G['t'])
+add(tube_strap('ChefWhiskHandle', [(.09, Y, .8), (.092, Y, .9)], .007, CHROME, seg=6), G['t'])
+for k in range(4):
+    a = k / 4 * math.pi
+    add(tube_strap('ChefWhiskWire', [(.092, Y, .9), (.092 + math.cos(a) * .018, Y + math.sin(a) * .006, .94), (.092, Y, .975)], .0025, CHROME, seg=4), G['t'])
+add(box('ChefTowel', (.07, .02, .16), (-.17, sk.y + .03, .82), mat('ChefTowel', 0xF4E8D4, .95), rot=(0, .15, -.4), bevel=.008), G['t'])
+for k in range(2): add(box('ChefTowelStripe', (.072, .022, .01), (-.17, sk.y + .03, .78 + k * .05), APS, rot=(0, .15, -.4)), G['t'])
+for s, sd in SIDES:
+    add(torus('ChefCuff' + sd, .052, .018, (s * .275, 0, .8), TOQ, seg=12, ring=4), G['f' + sd])
