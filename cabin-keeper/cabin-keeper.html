@@ -9833,6 +9833,7 @@ const NB_INK = '#1F2642', NB_BROWN = '#4A2C1C', NB_PENCIL = 'rgba(56,50,46,.95)'
 const NB_RES = 2;        // the page canvases are drawn at twice their layout size, so the writing stays sharp up close
 const NB_TAB_FS = 34;    // one size of writing on every tab
 const NB_TABS = ['Jobs', 'Recipes', 'Notes'];
+const NB_SHEET = .82;   // the turning sheet stops this far across the page (as a share of its width), just short of the thumbs, so the hands never have to move
 const NB_GRIP_IN = .0245;   // how far the mittens slide in toward the spine from where the old fist grip sat
 const NB_PG = { G0:.003, PW:.150, PH:.210, T:.0075, V:5 * Math.PI / 180 };   // the model's page, in its own metres (see build_notebook.py)
 function nbBusy(){ return mode !== 'play' || !N || FISH.on || swing || CAT.carried || MG.pour || MG.dough || MG.frostWin || MG.season || MG.drop || MG.grab || MG.scoop || MG.catHold || !$('#mgPad').hidden || player.y > .01; }
@@ -9877,7 +9878,7 @@ function nbBuild(){
       NB.tabs[i] = { mesh:o, y:o.position.y, lit:i === 0 ? 1 : 0 }; } });
   // the sheet that turns: a page-sized strip, bent every frame as it goes over; one face for each side of the paper
   const n = 24, pos = new Float32Array((n + 1) * 2 * 3), uvF = [], uvB = [], idx = [];
-  for (let i = 0; i <= n; i++) for (let j = 0; j < 2; j++){ uvF.push(i / n, j); uvB.push(1 - i / n, j); }
+  for (let i = 0; i <= n; i++) for (let j = 0; j < 2; j++){ uvF.push(i / n * NB_SHEET, j); uvB.push(1 - i / n * NB_SHEET, j); }
   for (let i = 0; i < n; i++){ const a = i * 2, b = (i + 1) * 2, c = i * 2 + 1, d = (i + 1) * 2 + 1; idx.push(c, d, b, c, b, a); }
   const gF = new THREE.BufferGeometry(); gF.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gF.setAttribute('uv', new THREE.Float32BufferAttribute(uvF, 2)); gF.setIndex(idx);
   const gB = new THREE.BufferGeometry(); gB.setAttribute('position', gF.attributes.position); gB.setAttribute('uv', new THREE.Float32BufferAttribute(uvB, 2)); gB.setIndex(idx);
@@ -10016,7 +10017,7 @@ function nbTick(x, cx, cy, k){   // the tick, drawn as far as k (0..1) along its
   if (k2 > 0) x.lineTo(b[0] + (c[0] - b[0]) * k2, b[1] + (c[1] - b[1]) * k2);
   x.stroke();
 }
-const nbMargins = side => side === 0 ? [114, NB_W - 80] : [124, NB_W - 96];   // a wide outer margin, where the thumbs rest
+const nbMargins = side => side === 0 ? [140, NB_W - 72] : [118, NB_W - 140];   // a wide outer margin: the thumbs rest there, and the turning sheet (NB_SHEET) stops short of it, so it holds no writing
 // the writing sizes, the same on every page: the page title up top, headings, the main writing, and pencilled asides
 const NB_FS = { title:54, head:42, body:37, small:28 };
 const NB_B = '600 ';   // the main writing is pressed a little harder than the pencilled asides
@@ -10203,7 +10204,7 @@ function nbDrawReminders(x, side){
   const rows = [['E / click', 'use things'], ['F', 'eat or drink'], ['Q / scroll', 'switch what you hold'], ['X', 'empty your hands'], ['G', 'drop a crate or log'],
     ['C', 'crouch'], ['B', 'the general store'], ['H', 'hide the screen bits'], ['J', 'this notebook'], ['A / D', 'turn its pages'], ['1  2  3', 'jump to a tab']];
   rows.forEach(([k, t], i) => { const y = nbRule(i); x.fillStyle = NB_BROWN; x.font = '600 ' + NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(k, left, y); x.fillStyle = NB_INK; x.font = NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(t, left + 190, y); });
-  nbPine(x, NB_W - 86, NB_H - 66, 34);
+  nbPine(x, NB_W - 170, NB_H - 66, 34);
 }
 // paint one page of the book into a canvas (side 0 = a left-hand page, 1 = right-hand)
 function nbPaint(p, page, side, now){
@@ -10213,7 +10214,7 @@ function nbPaint(p, page, side, now){
   if (page.kind === 'jobs'){ nbTitle(x, 'Night ' + G.night, side, ($('#stormWord').textContent || '').trim()); nbDrawList(x, nbJobs(), side, now);
     x.strokeStyle = 'rgba(140,90,45,.12)'; x.lineWidth = 7; x.beginPath(); x.arc(NB_W - 170, NB_H - 150, 66, .3, Math.PI * 1.85); x.stroke();   // a faint ring where a mug once sat
     x.lineWidth = 2; x.beginPath(); x.arc(NB_W - 170, NB_H - 150, 58, 1, Math.PI * 1.6); x.stroke(); }
-  else if (page.kind === 'guests'){ nbTitle(x, 'Guests', side); nbDrawList(x, nbGuests(), side, now); nbPine(x, NB_W - 86, NB_H - 66, 34); }
+  else if (page.kind === 'guests'){ nbTitle(x, 'Guests', side); nbDrawList(x, nbGuests(), side, now); nbPine(x, NB_W - 170, NB_H - 66, 34); }
   else if (page.kind === 'recipe') nbDrawRecipe(x, page.k, side);
   else if (page.kind === 'cookies') nbDrawCookies(x, side);
   else if (page.kind === 'cocoa') nbDrawCocoa(x, side);
@@ -10250,7 +10251,7 @@ function nbGo(to){
   nbPaint(NB.pages[1], pg(dir > 0 ? to * 2 + 1 : from * 2 + 1), 1, now);
   nbPaint(NB.sheet.fR, pg(dir > 0 ? from * 2 + 1 : to * 2 + 1), 1, now);
   nbPaint(NB.sheet.fL, pg(dir > 0 ? to * 2 : from * 2), 0, now);
-  NB.flip = { from, to, dir, t:-.18 }; NB.spread = to; NB.flipAt = now; SFX.flip();   // t starts below 0: the thumbs lift off the page before the sheet moves
+  NB.flip = { from, to, dir, t:0 }; NB.spread = to; NB.flipAt = now; SFX.flip();
 }
 // the tabs under the mouse: a ray from the camera through the cursor into the hands' scene
 const _nbRay = new THREE.Raycaster(), _nbNdc = new THREE.Vector2();
@@ -10282,10 +10283,10 @@ function nbBend(k, dir){
   for (let i = 0; i <= n; i++){
     const u = i / n, w = Math.pow(u, 1.6), f = lerp(spine, edge, w), a = lerp(A0, A1, f);
     if (i === 0){ px = Math.cos(a) * G0; pz = Math.sin(a) * G0; }
-    else { px += Math.cos(a) * PW / n; pz += Math.sin(a) * PW / n; }
+    else { px += Math.cos(a) * PW * NB_SHEET / n; pz += Math.sin(a) * PW * NB_SHEET / n; }
     // lying on a page it rests on that page's curved top; in the air it just clears the gutter
     const onR = clamp(1 - (a - V) / .35, 0, 1), onL = clamp(1 - (Math.PI - V - a) / .35, 0, 1);
-    const h = (NB_RISE(u) + .0008) * Math.max(onR, onL) + .002 * lift;
+    const h = (NB_RISE(u * NB_SHEET) + .0008) * Math.max(onR, onL) + .002 * lift;
     for (let j = 0; j < 2; j++){ const q = (i * 2 + j) * 3; pos.array[q] = px; pos.array[q + 1] = j ? -PH / 2 : PH / 2; pos.array[q + 2] = pz + h; }
   }
   pos.needsUpdate = true; S.gF.computeVertexNormals(); S.gB.setAttribute('normal', S.gF.attributes.normal);
@@ -10310,9 +10311,6 @@ function nbUpdate(dt, t){
     tb.mesh.position.y = lerp(tb.mesh.position.y, tb.y + (i === tab ? .005 : i === NB.hoverTab ? .0022 : 0), f);
     tb.lit = lerp(tb.lit, i === tab ? 1 : i === NB.hoverTab ? .5 : 0, f);   // the open section's divider stands taller and brighter; the others sit back a shade
     const m = tb.mesh.material, c = .74 + .26 * tb.lit; m.color.setRGB(c, c * .985, c * .96); m.emissiveIntensity = .03 + .13 * tb.lit; });
-  // while a page turns, both thumbs lift up and out a little so the sheet sweeps under them, then settle back on the paper
-  NB.lift = clamp((NB.lift || 0) + (NB.flip ? dt / .1 : -dt / .22), 0, 1);
-  { const l = smoother(NB.lift); NB.arms.forEach(A => A.m.position.set(A.base.x + A.s * .016 * l, A.base.y, A.base.z + .05 * l)); }
   if (NB.flip){
     const F = NB.flip; F.t = Math.min(1, F.t + Math.min(dt, 1 / 30) / .8);   // capped steps, so a slow frame can't make it jump
     S.sF.visible = S.sB.visible = true; nbBend(Math.max(0, F.t), F.dir);
