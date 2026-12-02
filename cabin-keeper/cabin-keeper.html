@@ -8050,7 +8050,7 @@ document.addEventListener('pointerlockchange', () => {
 document.addEventListener('pointerlockerror', () => { if (mode === 'intro') return; lockFailed(); });
 document.addEventListener('mousemove', e => {
   if (!(mode === 'play' || mode === 'dialog')) return;
-  if (mode === 'play' && NB.open && (locked || dragLook)){ nbMouse(e.movementX, e.movementY); return; }   // a sideways swipe turns the page; your head stays put
+  if (mode === 'play' && NB.open && (locked || dragLook)){ nbMouse(e.movementX, (e.buttons & 1) === 1); return; }   // hold the left button and drag sideways to turn the page; just moving does nothing
   if (mode === 'play' && MG.grab && (locked || dragLook)){ MG.grab(e.movementX, e.movementY); return; }
   if (locked || (dragLook && e.buttons === 1)){
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return; // ignore the odd mouse-capture spike
@@ -8061,13 +8061,13 @@ document.addEventListener('mousemove', e => {
 let downAt = 0, downX = 0, downY = 0;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 let shovelPress = false, chopPress = false;
-canvas.addEventListener('mousedown', e => { downAt = performance.now(); downX = e.clientX; downY = e.clientY; if (NB.open) return; if (e.button === 0){ mouseHeld = true; if (FISH.on && mode === 'play' && (locked || dragLook)) fishPress(); shovelPress = holdShovel(); } });
+canvas.addEventListener('mousedown', e => { downAt = performance.now(); downX = e.clientX; downY = e.clientY; if (NB.open){ NB.accX = 0; return; } if (e.button === 0){ mouseHeld = true; if (FISH.on && mode === 'play' && (locked || dragLook)) fishPress(); shovelPress = holdShovel(); } });
 addEventListener('mouseup', () => { mouseHeld = false; });
 canvas.addEventListener('mouseup', e => {
   if (e.button !== 0) return;   // left click only: the prompt shows a left click, so right and middle clicks do nothing
   if (mode === 'dialog'){ advanceDialog(); return; }
   if (mode !== 'play') return;
-  if (NB.open){ if (!locked && !dragLook) lock(); nbClick(); return; }   // reading: a click turns the page
+  if (NB.open){ if (!locked && !dragLook) lock(); return; }   // reading: a plain click does nothing (drag to turn the page)
   if (!locked && !dragLook){ lock(); return; }
   if (!locked && dragLook && performance.now() - lockTriedAt > 1500) lock();   // the browser refuses a capture right after one ends, so keep asking on later clicks
   if (FISH.on) return;
@@ -9815,8 +9815,8 @@ function updateHud(t){
    Tonight's jobs live in a little leather journal instead of a list on the screen. J raises it in both mittens (the
    Blender model Item_notebook, assets/notebook.json); J or Esc lowers it. Three paper tabs along the top split it into
    sections: Jobs (tonight's chores on the left, guests and their wishes on the right), Recipes (one page per dish,
-   with what goes in and how) and Notes (what just happened, and a page of reminders). A / D, the wheel, a click or a
-   sideways swipe of the mouse turn the page, a real sheet curling over the gutter; 1 2 3 or Tab jump to a tab.
+   with what goes in and how) and Notes (what just happened, and a page of reminders). A / D, the wheel, E, or holding
+   the mouse button and dragging the page sideways turn it, a real sheet curling over the gutter; 1 2 3 or Tab jump to a tab.
    Nothing here decides whether a job is done: the game does. When the notebook is in view, jobs the game has marked
    done tick themselves off, one pencil stroke at a time. */
 const NB = { open:false, k:0, rig:null, book:null, pages:[], sheet:null, tabs:[], label:null, spread:0, flip:null, born:{}, anim:{}, lastTick:0,
@@ -10145,7 +10145,7 @@ function nbPaint(p, page, side, now){
   else if (page.kind === 'pantry') nbDrawPantry(x, side);
   else if (page.kind === 'notes') nbDrawNotes(x, side, now);
   else if (page.kind === 'reminders') nbDrawReminders(x, side);
-  if (side === 0){ x.font = '22px ' + NB_FONT; x.fillStyle = 'rgba(80,74,70,.8)'; x.fillText('A / D turn the page · 1 2 3 tabs · J put away', nbMargins(0)[0], NB_H - 34); }
+  if (side === 0){ x.font = '22px ' + NB_FONT; x.fillStyle = 'rgba(80,74,70,.8)'; x.fillText('A / D or drag to turn · 1 2 3 tabs · J put away', nbMargins(0)[0], NB_H - 34); }
   else { x.font = '22px ' + NB_FONT; x.fillStyle = 'rgba(80,74,70,.7)'; x.textAlign = 'right'; x.fillText(String(page.n || ''), nbMargins(1)[1], NB_H - 34); x.textAlign = 'left'; }
   p.t.needsUpdate = true;
 }
@@ -10180,7 +10180,8 @@ const nbTab = i => { const pages = nbBookPages(), s = Math.floor(pages.findIndex
 function nbMove(d){ nbGo(NB.spread + d); }
 function nbPage(d){ nbGo(NB.spread + d); }
 function nbClick(){ nbGo(NB.spread + 1); }
-function nbMouse(dx){ NB.accX += dx; if (NB.accX > 150){ NB.accX = 0; nbGo(NB.spread + 1); } else if (NB.accX < -150){ NB.accX = 0; nbGo(NB.spread - 1); } }
+// grab the page and pull it: dragging left turns to the next page, right goes back (only while the button is held)
+function nbMouse(dx, held){ if (!held){ NB.accX = 0; return; } NB.accX += dx; if (NB.accX < -90){ NB.accX = 0; nbGo(NB.spread + 1); } else if (NB.accX > 90){ NB.accX = 0; nbGo(NB.spread - 1); } }
 // the turning sheet's shape for an angle (0 = lying on the right page, pi = on the left): it pivots at the gutter and
 // its far edge lags behind, so it curls over; it hugs the curved page block at both ends
 const NB_RISE = u => { const a = Math.min(1, u / .2); return NB_PG.T * (1 - (1 - a) ** 3) * (1 + .12 * Math.sin(Math.PI * u)) * (1 - .05 * u); };
@@ -11103,7 +11104,7 @@ const GUIDE = () => [
   ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.'],
   ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
   ['Frosty windows', 'On the coldest nights frost creeps over the glass. Take the wool cloth from the front window sill, look at a window and press ' + KEY('E') + ', then breathe on each pane and the cloth wipes it: hold ' + KEY('E') + ' (or click, then click again) and let go while the thaw is on the gold. Hold too long and the meltwater freezes in streaks. A clear front window gives the window seat its view.'],
-  ['Your notebook', KEY('J') + ' pulls out your notebook. The tabs along the top are Jobs (tonight\'s chores and your guests\' wishes, ticked off as you finish them), Recipes and Notes. ' + KEY('A') + ' / ' + KEY('D') + ', the wheel or a click turns the page; ' + KEY('1') + ' ' + KEY('2') + ' ' + KEY('3') + ' jump to a tab. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.'],
+  ['Your notebook', KEY('J') + ' pulls out your notebook. The tabs along the top are Jobs (tonight\'s chores and your guests\' wishes, ticked off as you finish them), Recipes and Notes. ' + KEY('A') + ' / ' + KEY('D') + ', the wheel, or holding the mouse button and dragging sideways turns the page; ' + KEY('1') + ' ' + KEY('2') + ' ' + KEY('3') + ' jump to a tab. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
 ];
