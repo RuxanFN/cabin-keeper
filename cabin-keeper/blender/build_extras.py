@@ -427,18 +427,39 @@ put(cone('RackRodGrip', .014, .012, .2, (x - .27, -.03, .19), M['Cork'], verts=8
 put(box('TackleBox', (.24, .13, .1), (x + .08, -.02, .05), M['CarryTint'], bevel=.008), r)
 put(box('TackleLid', (.245, .135, .025), (x + .08, -.02, .11), M['Iron'], bevel=.004), r)
 
-# ---- the rod you hold: cork grip, reel seat and a little reel on the +Y side, a tapering blank, line guides, the tip marker
+# ---- the rod you hold: a rubber butt cap, a cork grip banded with dark rings, a walnut reel seat between brass hoods, a
+#      little red reel full of line on the +Y side, a tapering blank with a hook keeper, thread-wrapped guides, a tip-top,
+#      and the line itself running from the reel up through every guide. Grip at the origin, the rod along +Z.
 x = nx(); r = item('Item_rod', x)
-put(lathe('RodCork', [(.0005, -.02), (.014, -.02), (.017, .0), (.016, .12), (.014, .2), (.0005, .2)], [M['Cork']], seg=12, at=(x, 0, 0)), r)
-put(lathe('RodSeat', [(.0005, .2), (.011, .2), (.011, .28), (.0005, .28)], [M['Galv']], seg=12, at=(x, 0, 0)), r)
-put(tube('RodBlank', [(x, 0, .28), (x, 0, 1.25)], .008, M['RodBlank'], seg=8, r_of=lambda u: .008 - u * .0055), r)
-put(box('ReelFoot', (.012, .03, .04), (x, .02, .24), M['Galv'], bevel=.002), r)
-put(cone('ReelBody', .032, .032, .026, (x, .045, .24), M['Wax'], verts=16, rot=(0, math.pi / 2, 0)), r)
-put(cone('ReelSpool', .022, .022, .03, (x, .045, .24), M['Line'], verts=14, rot=(0, math.pi / 2, 0)), r)
-put(tube('ReelCrank', [(x + .016, .045, .24), (x + .02, .065, .26)], .003, M['Galv'], seg=5), r)
-put(ico('ReelKnob', .007, (x + .02, .068, .263), M['PostWood'], sub=1), r)
-for k, zz in enumerate((.45, .65, .85, 1.03, 1.18)):
-    put(torus('RodGuide', .007 - k * .0008, .0012, (x, .012, zz), M['Galv'], rot=(math.pi / 2, 0, 0), seg=10, ring=3), r)
+WRAP, WALNUT2 = mat2('RodWrap', 0xB8322A, .5), mat2('RodSeatWood', 0x5A3A22, .45)
+put(lathe('RodButt', [(.0005, -.035), (.012, -.035), (.016, -.03), (.0175, -.02), (.0005, -.02)], [M['Rubber']], seg=14, at=(x, 0, 0)), r)
+put(lathe('RodCork', [(.0005, -.02), (.014, -.02), (.017, .0), (.016, .12), (.014, .2), (.0005, .2)], [M['Cork']], seg=14, at=(x, 0, 0)), r)
+for z in (.035, .09, .15):   # dark composite cork rings banding the grip
+    put(lathe('RodGripBand', [(.0168, z - .004), (.0172, z), (.0168, z + .004)], [M['RodBlank']], seg=14, at=(x, 0, 0)), r)
+put(lathe('RodHoodLow', [(.0105, .2), (.0125, .203), (.0125, .216), (.0105, .218)], [M['Bell']], seg=14, at=(x, 0, 0)), r)
+put(lathe('RodSeat', [(.0005, .216), (.0108, .216), (.0108, .27), (.0005, .27)], [WALNUT2], seg=14, at=(x, 0, 0)), r)
+put(lathe('RodHoodHigh', [(.0105, .268), (.0125, .27), (.0125, .284), (.0098, .288)], [M['Bell']], seg=14, at=(x, 0, 0)), r)
+put(tube('RodBlank', [(x, 0, .28), (x, 0, 1.25)], .008, M['RodBlank'], seg=10, r_of=lambda u: .008 - u * .0055), r)
+put(lathe('RodLabel', [(.0082, .3), (.0086, .302), (.0086, .33), (.0082, .332)], [M['Bell']], seg=12, at=(x, 0, 0)), r)
+put(box('ReelFoot', (.012, .03, .04), (x, .02, .243), M['Galv'], bevel=.002), r)
+put(cone('ReelBody', .032, .032, .026, (x, .045, .243), M['Wax'], verts=20, rot=(0, math.pi / 2, 0)), r)
+put(cone('ReelSpool', .024, .024, .02, (x, .045, .243), M['Line'], verts=18, rot=(0, math.pi / 2, 0)), r)
+for k in range(4):   # the spokes on the reel's face
+    a2 = k / 4 * math.pi
+    put(box('ReelSpoke', (.003, .05, .004), (x + .0135, .045, .243), M['Galv'], rot=(a2, 0, 0)), r)
+put(torus('ReelRim', .032, .0025, (x + .013, .045, .243), M['Galv'], rot=(0, math.pi / 2, 0), seg=20, ring=4), r)
+put(tube('ReelCrank', [(x + .016, .045, .243), (x + .02, .065, .263)], .003, M['Galv'], seg=5), r)
+put(ico('ReelKnob', .007, (x + .02, .068, .266), M['PostWood'], sub=1), r)
+put(torus('RodHookKeeper', .004, .0011, (x, .009, .31), M['Galv'], rot=(math.pi / 2, 0, 0), seg=10, ring=3), r)
+guides = [(.45, .0072), (.65, .0064), (.85, .0056), (1.03, .0048), (1.18, .004)]
+for zz, gr in guides:
+    br = .008 - (zz - .28) / .97 * .0055
+    put(torus('RodGuide', gr, .0012, (x, br + gr + .002, zz), M['Galv'], rot=(math.pi / 2, 0, 0), seg=10, ring=3), r)
+    put(tube('RodGuideFoot', [(x, br, zz - .014), (x, br + .002, zz), (x, br, zz + .014)], .0013, M['Galv'], seg=4), r)
+    put(lathe('RodGuideWrap', [(br + .0004, zz - .02), (br + .0012, zz - .018), (br + .0012, zz + .018), (br + .0004, zz + .02)], [WRAP], seg=10, at=(x, 0, 0)), r)
+put(torus('RodTipTop', .003, .0012, (x, .0055, 1.248), M['Galv'], rot=(math.pi / 2, 0, 0), seg=10, ring=3), r)
+line = [(x, .045 - .024, .243)] + [(x, (.008 - (zz - .28) / .97 * .0055) + gr + .002, zz) for zz, gr in guides] + [(x, .0055, 1.248)]
+put(tube('RodLine', line, .0005, M['Line'], seg=3), r)
 empty('RodTip', (x, 0, 1.25), r)
 
 # ---- the bobber: red cap, cream belly, a little antenna

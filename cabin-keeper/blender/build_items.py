@@ -76,13 +76,22 @@ for k in range(NZ):
         hf.append((a0, a1, a1 + NS, a0 + NS))
 hv.append((x + spine(0), 0, -.003)); hf += [(len(hv) - 1, (s_ + 1) % NS, s_) for s_ in range(NS)]
 hv.append((x + spine(L), 0, L + .002)); top = len(hv) - 1; hf += [(top, NZ * NS + s_, NZ * NS + (s_ + 1) % NS) for s_ in range(NS)]
-handle = obj_from('AxeHandle', hv, hf, [M['Hickory'], M['HickoryD']], face_mat=lambda i: 1 if (i // NS) < 3 else 0, smooth=True)
+M['AxeRed'] = mat('AxePaint', 0xB8322A, .5)
+def handle_mat(i):   # the knob darker, a band of red paint under the head, long streaks of grain down the hickory
+    k, a = i // NS, i % NS
+    if k < 3: return 1
+    if 33 <= k <= 37: return 2
+    return 1 if (a * 7 + k // 8) % 6 == 0 else 0
+handle = obj_from('AxeHandle', hv, hf, [M['Hickory'], M['HickoryD'], M['AxeRed']], face_mat=handle_mat, smooth=True)
 put(handle, axe)
 # leather grip wrap: a spiral of slightly tilted bands
 for i in range(14):
     z = .075 + i * .0105
     t = torus('Wrap', rad(z) * 1.02, .0058, (x + spine(z), 0, z), M['Leather'], seg=18, ring=5)
     t.scale = (1.18, .82, 1); t.rotation_euler = (.22, 0, 0); put(t, axe)
+# a leather lanyard through a hole in the knob, and the grip wrap's tied-off end
+lan = torus('AxeLanyard', .022, .0035, (x + spine(.02) - .006, 0, -.012), M['Leather'], rot=(math.pi / 2, .35, 0), seg=14, ring=4); put(lan, axe)
+put(box('AxeWrapTie', (.007, .005, .045), (x + spine(.2) + rad(.2) * 1.2 + .002, 0, .2), M['Leather'], rot=(0, .25, 0), bevel=.0015), axe)
 # head: side profile swept across a tapering thickness - poll, eye, cheeks, flared bearded bit, convex edge
 ZC = .675
 NX, NK = 30, 11
@@ -115,6 +124,19 @@ edge_from = next(i for i, xx in enumerate(xs) if xx > .138)
 head = obj_from('AxeHead', hv, hf, [M['Forged'], M['Steel'], M['Edge']],
                 face_mat=lambda f: 2 if cols[f] >= edge_from else (0 if xs[cols[f]] < .03 else 1))
 put(head, axe)
+# an iron collar where the handle meets the head, hammer dimples on the cheeks, a maker's stamp, a honed bright edge
+put(torus('AxeCollar', rad(.62) * 1.12, .0045, (x + spine(.62), 0, .622), M['Forged'], seg=16, ring=5), axe)
+put(torus('AxeCollarRivet', .004, .0025, (x + spine(.62) + rad(.62) * 1.2, 0, .622), M['Forged'], seg=8, ring=3), axe)
+import random as _ar
+M['Dimple'] = mat('AxeDimple', 0x6E757D, .45)
+_rr = _ar.Random(5)
+for side in (1, -1):
+    for k in range(7):   # shallow hammer marks, a shade darker than the cheek
+        dx, dz = .035 + _rr.random() * .06, -.028 + _rr.random() * .056
+        th = prof(dx)[2] / 2 * side
+        put(ico('AxeDimple', .007 + _rr.random() * .003, (x + dx, th, ZC + dz), M['Dimple'], scale=(1, .08, 1), sub=1), axe)
+    put(torus('AxeStamp', .011, .0018, (x + .075, side * (prof(.075)[2] / 2 + .0008), ZC + .005), M['Forged'], rot=(math.pi / 2, 0, 0), seg=14, ring=3), axe)
+    put(ico('AxeStampStar', .006, (x + .075, side * (prof(.075)[2] / 2 + .0008), ZC + .005), M['Forged'], scale=(1, .25, 1), sub=0), axe)
 # the wooden wedge and iron pin showing at the top of the eye
 put(box('AxeWedge', (.034, .006, .008), (x + spine(L) , 0, ZC + .038), M['Wedge'], bevel=.002), axe)
 put(cone('AxePin', .0045, .0045, .006, (x + spine(L), 0, ZC + .041), M['Iron'], verts=8), axe)
