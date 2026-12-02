@@ -859,6 +859,33 @@ put(cone('SwordPommelBoss', .014, .01, .008, A(X0 - .222, 0, SZ + .014), mat2('S
 put(tube('SwordTasselCord', [A(X0 - .238, -.01, SZ), A(X0 - .25, -.06, SZ + .006), A(X0 - .248, -.1, SZ + .01)], .0028, mat2('TasselRed', 0xB8322A, .8), seg=5), sw)
 put(cone('SwordTassel', .018, .006, .05, A(X0 - .248, -.125, SZ + .01), mat2('TasselRed', 0xB8322A, .8), verts=8), sw)
 
+# The window cloth: a cream wool rag with red stripes and a fringed end. Deco_clothFolded lies folded on the front window's
+# sill (origin at its bottom middle, the fringe toward +x). Item_clothBunch is the same cloth bunched in a fist to wipe
+# the glass: its flat face (the one on the glass) is at z = 0 and it bulges toward +z, the viewer.
+WOOL, STRIPE, FRINGE = mat2('ClothWool', 0xE8DCC7, .95), mat2('ClothStripe', 0xB8322A, .95), mat2('ClothFringe', 0xD9CBB0, .95)
+A = GA(52.5); cf = item('Deco_clothFolded', 52.5)
+# soft folded layers: rounded wool slabs, the top one lying a little askew, a rolled edge where the cloth folds over
+for k, (ty, dx, w, rz) in enumerate(((.006, 0, .2, 0), (.018, .004, .196, 1.6), (.03, -.003, .192, -1.2))):
+    lay = smoothed(box('ClothLayer', (w, .132, .011), A(dx, ty, 0), WOOL, rot=(0, 0, math.radians(rz)), bevel=.004), 2)
+    paint(lay, [(STRIPE, lambda c, n: abs(abs(c.x - 52.5) - .05) < .007)])   # two red bands across each layer
+    put(lay, cf)
+put(tube('ClothFoldEdge', [A(-.1, .006, z) for z in (-.064, -.03, 0, .03, .064)], .0075, WOOL, seg=8), cf)
+put(tube('ClothFoldEdge2', [A(-.098, .03, z) for z in (-.062, -.03, 0, .03, .062)], .0072, WOOL, seg=8), cf)
+for k in range(9):   # the fringe, flopping off the top layer's end and down over the folds below
+    fz = -.052 + k * .013
+    put(tube('ClothFringe', [A(.098, .04, fz), A(.11, .036, fz + .002), A(.114, .02, fz - .001), A(.112, .006, fz)], .0019, FRINGE, seg=4), cf)
+
+A = GA(53.2); cb = item('Item_clothBunch', 53.2)
+# a wad of wool in a fist: soft lumps and creases on the outside, flattened where it's pressed to the glass (z = 0)
+bunch = blob('ClothBunch', [{'co': A(0, 0, .02), 'r': .052, 'size': (1.3, 1.05, .45)},
+                            {'co': A(.03, .022, .03), 'r': .026, 'size': (1.4, .8, 1)}, {'co': A(-.032, .02, .028), 'r': .024, 'size': (1, 1.3, 1)},
+                            {'co': A(.008, -.024, .03), 'r': .026, 'size': (1.6, .7, 1)}, {'co': A(-.04, -.018, .024), 'r': .02},
+                            {'co': A(.052, -.045, .014), 'r': .018, 'size': (.8, 1.8, .5)}, {'co': A(.06, -.07, .01), 'r': .014, 'size': (.9, 1.5, .5)}], WOOL, res=.0045, ratio=.6)
+paint(bunch, [(STRIPE, lambda c, n: abs(((c.x - 53.2) + (c.z) * .6) % .06 - .03) < .006)])   # stripes wandering round the folds
+put(bunch, cb)
+for k in range(5):   # fringe on the corner that hangs out of the fist
+    put(tube('ClothBunchFringe', [A(.054 + k * .005, -.08 - k * .002, .012), A(.056 + k * .005, -.096 - k * .002, .014)], .0016, FRINGE, seg=4), cb)
+
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
