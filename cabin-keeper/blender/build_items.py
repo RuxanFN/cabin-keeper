@@ -842,6 +842,34 @@ for i, kind in enumerate(('choc', 'sugar', 'snick')):
     cookie(kind, 12.9 + i * .14)
     cookie(kind, 12.9 + i * .14 + .42, raw=True)
 
+# gingerbread men: a puffy flat gingerbread figure (head, body, arms, legs), lying on its back. Baked ones get white
+# icing cuffs at the wrists and ankles, icing eyes and a smile, and three candy buttons. Up is +Y; origin under the
+# middle of the body. About 10 cm head to toe, so it sits among the round cookies.
+CK['ginger'] = {'base': mat('CookieGinger', 0xA8642E, .75), 'dough': mat('DoughGinger', 0xC98A52, .7)}
+M['Icing'] = mat('Icing', 0xFFF8EE, .45); M['CandyRed'] = mat('CandyRed', 0xD23A3A, .3); M['CandyGreen'] = mat('CandyGreen', 0x4E9A4E, .3)
+def gingerman(x, raw=False):
+    root = item(('Item_dough_' if raw else 'Item_cookie_') + 'ginger', x)
+    t = .55 if raw else .42; zc = .0068 if raw else .0062; m = CK['ginger']['dough' if raw else 'base']
+    parts = [{'co': (x, .03, zc), 'r': .0165, 'size': (1, 1, t)},                       # head
+             {'co': (x, -.002, zc), 'r': .021, 'size': (1, 1.2, t)},                    # body
+             {'co': (x + .027, .007, zc), 'r': .0115, 'size': (1.55, .85, t)},          # arms, held out
+             {'co': (x - .027, .007, zc), 'r': .0115, 'size': (1.55, .85, t)},
+             {'co': (x + .013, -.031, zc), 'r': .0125, 'size': (.85, 1.5, t)},          # legs, a little apart
+             {'co': (x - .013, -.031, zc), 'r': .0125, 'size': (.85, 1.5, t)}]
+    put(blob('Gingerbread' + ('Dough' if raw else ''), parts, m, res=.0028, ratio=.6), root)
+    if raw: return root
+    tH, tB, tA, tL = (zc + rr * t + .0011 for rr in (.0165, .021, .0115, .0125))   # the top of the head, body, arms and legs
+    for sx in (-1, 1):
+        put(tube_c('IcingCuff', [(x + sx * .0355 + (k % 2) * sx * .003, .0135 - k * .0034, tA) for k in range(5)], .0012, M['Icing'], seg=5), root)   # a zigzag at each wrist
+        put(tube_c('IcingAnkle', [(x + sx * .013 - .0065 + k * .0033, -.041 + (k % 2) * .003, tL) for k in range(5)], .0012, M['Icing'], seg=5), root)
+        put(ico('IcingEye', .0024, (x + sx * .0058, .034, tH), M['Icing'], sub=1, scale=(1, 1, .5)), root)
+    put(tube_c('IcingSmile', [(x + math.cos(a) * .0065, .0275 - math.sin(a) * .0045, tH - .0003) for a in [math.pi * (.15 + .7 * k / 6) for k in range(7)]], .0010, M['Icing'], seg=5), root)
+    for k, c in enumerate((M['CandyRed'], M['CandyGreen'], M['CandyRed'])):
+        put(ico('CandyButton%d' % k, .0034, (x, .006 - k * .0095, tB), c, sub=1, scale=(1, 1, .55)), root)
+    return root
+gingerman(25.0)
+gingerman(25.2, raw=True)
+
 # the baking sheet: a thin steel pan with a rolled rim. Origin at the middle of its base, long side along X
 x = 13.8
 tr = item('Item_bakingtray', x)
