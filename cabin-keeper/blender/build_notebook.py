@@ -198,11 +198,12 @@ sol = rib.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = .0005
 select_only(rib); bpy.ops.object.modifier_apply(modifier=sol.name)
 parts['R'].append(rib)
 
-# index tabs: four stiff paper tabs glued between the sheets of the right-hand block, poking up past its top edge,
-# each a different faded colour (Jobs, Recipes, Notes, Logbook). Their fronts are UV-mapped 0..1 so the game writes the
-# section names on them.
-TABS = [('NbTab0', .031, 0xD9B66A), ('NbTab1', .0655, 0xA9BC93), ('NbTab2', .1, 0xD08B6C), ('NbTab3', .1345, 0x9DB0C8)]
-TW, TH, TT, TR = .031, .021, .0009, .005
+# index tabs: six stiff paper tabs glued between the sheets of the right-hand block, poking up past its top edge,
+# each a different faded colour (Jobs, Recipes, Notes, Logbook, Quests, Fish). Their fronts are UV-mapped 0..1 so the
+# game writes the section names on them.
+TABS = [('NbTab0', .016, 0xD9B66A), ('NbTab1', .0405, 0xA9BC93), ('NbTab2', .065, 0xD08B6C), ('NbTab3', .0895, 0x9DB0C8),
+        ('NbTab4', .114, 0xC9A0B8), ('NbTab5', .1385, 0x8FC0BC)]
+TW, TH, TT, TR = .0232, .021, .0009, .0045
 for name, cx, col in TABS:
     m = mat(name, col, .9)
     z0, z1 = PH / 2 - .006, PH / 2 + TH
