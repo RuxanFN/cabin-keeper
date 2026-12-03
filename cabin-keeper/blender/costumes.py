@@ -41,9 +41,10 @@ SNOW = mat('SnowBody', 0xF2F6FB, .95); SNOWD = mat('SnowShadow', 0xD8E2EE, .95);
 TWIG = mat('Twig', 0x5A3E2A, .9); TOPHAT = mat('TopHat', 0x1C1A1E, .6); HOLLY = mat('Holly', 0x2E6B3A, .6); BERRY = mat('Berry', 0xC0282A, .4)
 G = groups('snowman')
 rnd = random.Random(3)
-bottom = add(blob('SnowBottom', [{'co': (0, 0, .47), 'r': .29, 'size': (1, .93, .9)}] +
-                  [{'co': (math.cos(a) * .24, math.sin(a) * .22, .45 + rnd.random() * .08), 'r': .035 + rnd.random() * .02} for a in [k * 1.3 for k in range(5)]], SNOW, res=.024, ratio=.5), G['t'])
-paint(bottom, [(SNOWD, lambda c, n: c.z < .3)])
+# the bottom ball sits on the ground (a touch sunk into the snow) and the middle one sits down into it: no legs, so no gap
+bottom = add(blob('SnowBottom', [{'co': (0, 0, .385), 'r': .38, 'size': (1, .93, .97)}] +
+                  [{'co': (math.cos(a) * .32, math.sin(a) * .29, .4 + rnd.random() * .1), 'r': .04 + rnd.random() * .02} for a in [k * 1.3 for k in range(5)]], SNOW, res=.026, ratio=.5), G['t'])
+paint(bottom, [(SNOWD, lambda c, n: c.z < .2)])
 mid = add(blob('SnowMiddle', [{'co': (0, 0, .97), 'r': .235, 'size': (1, .92, 1.0)}, {'co': (.12, -.06, 1.04), 'r': .05}, {'co': (-.1, .08, .9), 'r': .05}], SNOW, res=.022, ratio=.5), G['t'])
 for k in range(3):
     b = front_of(mid, 0, 1.1 - k * .1)
@@ -53,11 +54,15 @@ head = add(blob('SnowHead', [{'co': (0, 0, 1.5 + HZ), 'r': .16, 'size': (1, .95,
 hf = lambda x, z: front_of(head, x, z)
 for s in (1, -1):
     e = hf(s * .055, 1.55 + HZ); add(ico('SnowEye', .019, (e.x, e.y + .004, e.z), COAL, sub=1, scale=(1, .6, 1.1)), G['h'])
-n0 = hf(0, 1.5 + HZ); nose = cone('SnowCarrot', .026, .003, .15, (0, n0.y - .07, 1.5 + HZ), CARROT, verts=8, rot=(math.pi / 2, 0, 0))
-nose.rotation_euler = (math.pi / 2 + .12, 0, .1); add(nose, G['h'])
-for k in range(3): add(torus('CarrotRidge', .02 - k * .005, .0025, (0, n0.y - .02 - k * .035, 1.5 + HZ - k * .004), CARROT, rot=(math.pi / 2, 0, 0), seg=8, ring=3), G['h'])
+# the carrot: its thick end pushed into the face and its tip pointing out front, a little down and to one side
+# (cone() bakes its rotation into the mesh, so it is given once, here, and never set again on the object)
+n0 = hf(0, 1.5 + HZ); NT, NY = .12, .1; nd = Vector((math.sin(NY) * math.cos(NT), -math.cos(NY) * math.cos(NT), -math.sin(NT)))
+nose = cone('SnowCarrot', .026, .003, .15, tuple(Vector(n0) + Vector((0, .012, 0)) + nd * .075), CARROT, verts=8, rot=(math.pi / 2 + NT, 0, NY)); add(nose, G['h'])
+for k in range(3):   # rings round the carrot, square to it and sized to it so they sit on its skin
+    t = .035 + k * .035
+    add(torus('CarrotRidge', .026 - .023 * t / .15, .0025, tuple(Vector(n0) + Vector((0, .012, 0)) + nd * t), CARROT, rot=(math.pi / 2 + NT, 0, NY), seg=8, ring=3), G['h'])
 for k in range(5):
-    a = math.radians(-50 + k * 25); sx, sz = math.sin(a) * .07, 1.44 + HZ - math.cos(a) * .025 + .01
+    a = math.radians(-50 + k * 25); sx, sz = math.sin(a) * .07, 1.465 + HZ - math.cos(a) * .025 + .01   # just under the carrot, clear of the scarf
     p = hf(sx, sz); add(ico('SnowSmile', .011, (p.x, p.y + .003, p.z), COAL, sub=1), G['h'])
 hat = empty('SnowTopHat', (0, 0, 1.64 + HZ), G['h']); hat.rotation_euler = (0, -.12, .1)
 add(cone('TopHatCrown', .105, .115, .2, (0, 0, 1.74 + HZ), TOPHAT, verts=18), hat)

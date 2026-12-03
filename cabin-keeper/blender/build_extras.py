@@ -539,6 +539,98 @@ fish('Fish_trout', .3, 'TroutBack', 'TroutSide', 'TroutBelly', 'TroutFin', spots
 fish('Fish_char', .36, 'CharBack', 'CharSide', 'CharBelly', 'CharFin', spots='CharSpot')
 fish('Fish_golden', .32, 'GoldBack', 'GoldSide', 'GoldBelly', 'GoldFin', spots='GoldBelly')
 
+# ---- the rest of the pond, each its own shape (not the trout recoloured): fish_x lofts a body from a height profile
+# along it (u = 0 at the tail, 1 at the nose), colours it back/flank/belly by height (plus a stripe or mottling), and
+# adds its own fins as flat plates in the XZ plane (outlines in fractions of the length, from the middle of the body).
+def fish_x(name, L, back, side, belly, fin, prof, width=.48, fins=(), tail=None, eye_u=.38, eye_z=.025, stripe=None, mottle=None, belly_dots=None, extra=None):
+    x = nx(); r = item(name, x)
+    def hz_at(u): return max(1e-4, .5 * L * prof(min(1, max(0, u))))
+    secs = []
+    for i in range(25):
+        u = i / 24; xx = x - L / 2 + u * L; hz = hz_at(u); secs.append((xx, 0, hz * .1, hz * width, hz))
+    body = loft_x(name + 'Body', secs, 16, [M[side]]); [body.data.materials.append(M[m]) for m in (back, belly)]
+    if stripe: body.data.materials.append(M[stripe])
+    if mottle: body.data.materials.append(M[mottle])
+    rs = random.Random(len(name) * 7)
+    for p in body.data.polygons:
+        u = (p.center.x - (x - L / 2)) / L; k = (p.center.z - hz_at(u) * .1) / hz_at(u)
+        p.material_index = 1 if k > .45 else 2 if k < -.45 else 0
+        if stripe and -.08 < k < .14 and .12 < u < .9: p.material_index = 3
+        if mottle and p.material_index in (0, 1) and rs.random() < .34: p.material_index = 3 + (1 if stripe else 0)
+    put(body, r)
+    tl = tail or [(0, 0), (-.18, .12), (-.22, .14), (-.15, 0), (-.22, -.14), (-.18, -.12)]
+    put(plate(name + 'Tail', [(x - L / 2 + .02 * L + a * L, b * L) for (a, b) in tl], .05 * L, M[fin]), r)
+    for (outline, m, th) in fins:
+        put(plate(name + 'Fin', [(x + a * L, b * L) for (a, b) in outline], th * L, M[m]), r)
+    for sgn in (-1, 1):
+        pec = plate(name + 'Pec', [(x + (eye_u - .2) * L, -.02 * L), (x + (eye_u - .3) * L, -.06 * L), (x + (eye_u - .24) * L, -.075 * L)], .02 * L, M[fin], at=(0, sgn * .035 * L, 0)); pec.rotation_euler = (sgn * .5, 0, 0); put(pec, r)
+        uy = .5 + eye_u; hy = hz_at(uy) * width
+        put(ico(name + 'EyeRing', .03 * L, (x + eye_u * L, sgn * hy * .92, eye_z * L), M['EyeRing'], scale=(1, .4, 1), sub=1), r)
+        put(ico(name + 'Eye', .02 * L, (x + (eye_u + .005) * L, sgn * (hy * .92 + .005 * L), eye_z * L), M['Eye'], scale=(1, .4, 1), sub=1), r)
+    if belly_dots:
+        for k in range(belly_dots[1]):
+            u = .15 + rs.random() * .7; sgn = rs.choice((-1, 1)); hz = hz_at(u); zz = (rs.random() - .25) * hz * 1.1
+            put(ico(name + 'Spot', belly_dots[2] * L, (x - L / 2 + u * L, sgn * hz * width * math.sqrt(max(.05, 1 - (zz / hz) ** 2)) * .97, zz + hz * .1), M[belly_dots[0]], scale=(1.6 if belly_dots[3] else 1, .3, 1), sub=1), r)
+    if extra: extra(r, x, L, hz_at, width)
+    return r
+def taper(depth, peak=.55, nose=.3, tail=.06):
+    """A body height profile: 'depth' tall at 'peak' along it, easing to a 'tail' wrist and a 'nose' fraction at the snout."""
+    def f(u):
+        if u < peak: k = math.sin(u / peak * math.pi / 2); return depth * (tail + (1 - tail) * k ** 1.3)
+        k = (u - peak) / (1 - peak); return depth * (1 - (1 - nose) * k ** 1.6)
+    return f
+for k, v in {'SmeltBack': (0x4E6E5A, .3, .3), 'SmeltSide': (0xC8D4D8, .2, .6), 'SmeltBelly': (0xEEF2F2, .3, .4), 'SmeltFin': (0xB8C4C0, .4), 'SmeltStripe': (0x9FC8C8, .15, .8, 0x2A5A5A, .3),
+             'WhiteBack': (0x5E6A72, .3, .3), 'WhiteSide': (0xD8DEE2, .25, .5), 'WhiteBelly': (0xF4F4F0, .35), 'WhiteFin': (0x9AA4A8, .5),
+             'GrayBack': (0x4A4A5E, .3, .2), 'GraySide': (0x8E8AA6, .25, .45), 'GrayBelly': (0xE2DCE8, .35), 'GrayFin': (0x6A5A8A, .45), 'GraySail': (0x7A4E9A, .4, .1, 0x3A1A5A, .25), 'GraySpot': (0x1E1A22, .4), 'GraySailDot': (0xD8505A, .4),
+             'BurbotBack': (0x4A4026, .7), 'BurbotSide': (0x7A6A3A, .65), 'BurbotBelly': (0xD8CCA0, .6), 'BurbotFin': (0x5E5230, .7), 'BurbotMottle': (0x3A3020, .75),
+             'PikeBack': (0x2F4A2A, .4), 'PikeSide': (0x5E7A3A, .35, .1), 'PikeBelly': (0xE8E2C0, .4), 'PikeFin': (0xB85A3A, .5), 'PikeSpot': (0xE2DCA0, .45),
+             'SturBack': (0x4A4A40, .55), 'SturSide': (0x7A7A68, .5), 'SturBelly': (0xE0D8C8, .5), 'SturFin': (0x5A5A4E, .55), 'SturScute': (0xC8C0A8, .45)}.items():
+    M[k] = mat2(k, *v)
+# rainbow smelt: small and slender, olive back, silver flanks with a shining stripe, a little adipose fin
+fish_x('Fish_smelt', .17, 'SmeltBack', 'SmeltSide', 'SmeltBelly', 'SmeltFin', taper(.19, .55, .35, .1), stripe='SmeltStripe',
+       fins=[([(-.06, .07), (.06, .07), (.0, .15)], 'SmeltFin', .03), ([(-.3, .05), (-.24, .05), (-.28, .085)], 'SmeltFin', .03), ([(-.2, -.07), (-.06, -.07), (-.14, -.13)], 'SmeltFin', .03)],
+       tail=[(0, 0), (-.16, .1), (-.2, .13), (-.13, 0), (-.2, -.13), (-.16, -.1)])
+# lake whitefish: a humped back behind a small head, all silver, a deep forked tail
+fish_x('Fish_whitefish', .32, 'WhiteBack', 'WhiteSide', 'WhiteBelly', 'WhiteFin', taper(.31, .62, .3, .08), width=.42,
+       fins=[([(-.04, .13), (.1, .12), (.0, .27)], 'WhiteFin', .025), ([(-.3, .08), (-.25, .08), (-.28, .12)], 'WhiteFin', .025), ([(-.22, -.08), (-.1, -.09), (-.18, -.16)], 'WhiteFin', .025)],
+       tail=[(0, 0), (-.14, .13), (-.24, .19), (-.13, 0), (-.24, -.19), (-.14, -.13)])
+# arctic grayling: a tall purple sail of a dorsal fin with red dots, a lilac-grey body peppered with black spots up front
+def grayling_extra(r, x, L, hz, w):
+    for k in range(7):   # red dots on the sail
+        a, b = -.15 + k * .05, .2 + (k % 2) * .05
+        for sgn in (-1, 1): put(ico('Fish_graylingSailDot', .009 * L, (x + a * L, sgn * .014 * L, b * L), M['GraySailDot'], scale=(1, .3, 1), sub=1), r)
+fish_x('Fish_grayling', .3, 'GrayBack', 'GraySide', 'GrayBelly', 'GrayFin', taper(.23, .6, .35, .08), width=.42, belly_dots=('GraySpot', 10, .009, False),
+       fins=[([(-.2, .09), (.16, .11), (.1, .3), (-.06, .32), (-.2, .24)], 'GraySail', .028), ([(-.33, .06), (-.28, .06), (-.31, .1)], 'GrayFin', .025), ([(-.22, -.07), (-.1, -.08), (-.18, -.14)], 'GrayFin', .025)],
+       extra=grayling_extra)
+# burbot: long and round like an eel, mottled, a long low second dorsal and anal fin, a rounded tail and one chin barbel
+def burbot_extra(r, x, L, hz, w):
+    put(tube('Fish_burbotBarbel', [(x + .45 * L, 0, -hz(.95) * .7), (x + .47 * L, 0, -hz(.95) * 1.15), (x + .46 * L, .004, -hz(.95) * 1.45)], .006 * L, M['BurbotFin'], seg=5), r)
+    for sgn in (-1, 1): put(tube('Fish_burbotNostril', [(x + .49 * L, sgn * .02 * L, hz(.98) * .3), (x + .51 * L, sgn * .022 * L, hz(.98) * .5)], .004 * L, M['BurbotFin'], seg=4), r)
+fish_x('Fish_burbot', .44, 'BurbotBack', 'BurbotSide', 'BurbotBelly', 'BurbotFin', taper(.16, .7, .55, .3), width=.78, mottle='BurbotMottle', eye_u=.42, eye_z=.03,
+       fins=[([(-.4, .05), (-.02, .07), (-.04, .1), (-.38, .09)], 'BurbotFin', .02), ([(.04, .07), (.12, .07), (.08, .11)], 'BurbotFin', .02), ([(-.4, -.05), (-.04, -.06), (-.06, -.09), (-.38, -.085)], 'BurbotFin', .02)],
+       tail=[(0, .04), (-.06, .07), (-.11, .05), (-.13, 0), (-.11, -.05), (-.06, -.07), (0, -.04)], extra=burbot_extra)
+# northern pike: long, a flat duck-bill snout, the dorsal and anal fins set far back by the tail, rows of pale bean spots, red fins
+def pike_extra(r, x, L, hz, w):
+    put(box('Fish_pikeJaw', (.16 * L, .07 * L, .014 * L), (x + .42 * L, 0, -.006 * L), M['PikeBelly'], bevel=.004), r)
+    put(box('Fish_pikeSnout', (.15 * L, .065 * L, .012 * L), (x + .42 * L, 0, .012 * L), M['PikeBack'], bevel=.004), r)
+fish_x('Fish_pike', .56, 'PikeBack', 'PikeSide', 'PikeBelly', 'PikeFin', taper(.17, .45, .32, .12), width=.5, belly_dots=('PikeSpot', 26, .011, True), eye_u=.33, eye_z=.03,
+       fins=[([(-.38, .06), (-.24, .07), (-.27, .14), (-.35, .13)], 'PikeFin', .02), ([(-.38, -.06), (-.26, -.06), (-.3, -.12), (-.36, -.12)], 'PikeFin', .02), ([(-.04, -.07), (.04, -.07), (0, -.11)], 'PikeFin', .02)],
+       tail=[(0, 0), (-.12, .09), (-.18, .12), (-.11, 0), (-.18, -.12), (-.12, -.09)], extra=pike_extra)
+# lake sturgeon ("Old Whiskers"): an armoured old thing, rows of bony scutes, a pointed snout with four barbels, and a
+# shark's tail with its top lobe swept long
+def sturgeon_extra(r, x, L, hz, w):
+    for k in range(11):   # the scutes: a ridge along the back and a row down each flank
+        u = .2 + k * .065; z = hz(u)
+        put(cone('Fish_sturgeonScute', .016 * L, .002 * L, .03 * L, (x - L / 2 + u * L, 0, z * 1.08 + .01 * L), M['SturScute'], verts=5), r)
+        for sgn in (-1, 1): put(cone('Fish_sturgeonScute', .012 * L, .002 * L, .022 * L, (x - L / 2 + u * L, sgn * z * w * .95, z * .25), M['SturScute'], verts=5, rot=(sgn * -math.pi / 2, 0, 0)), r)
+    put(cone('Fish_sturgeonSnout', .03 * L, .004 * L, .1 * L, (x + .53 * L, 0, -.005 * L), M['SturBack'], verts=8, rot=(0, math.pi / 2, 0)), r)
+    for k in range(4):   # four whiskers in a row under the snout
+        yy = (k - 1.5) * .014 * L
+        put(tube('Fish_sturgeonBarbel', [(x + .5 * L, yy, -.02 * L), (x + .505 * L, yy * 1.2, -.05 * L), (x + .5 * L, yy * 1.3, -.07 * L)], .0035 * L, M['SturBelly'], seg=4), r)
+fish_x('Fish_sturgeon', .72, 'SturBack', 'SturSide', 'SturBelly', 'SturFin', taper(.16, .5, .4, .1), width=.6, eye_u=.38, eye_z=.035,
+       fins=[([(-.34, .07), (-.24, .08), (-.27, .13)], 'SturFin', .018), ([(-.32, -.06), (-.24, -.07), (-.28, -.11)], 'SturFin', .018), ([(.16, -.06), (.28, -.06), (.2, -.14)], 'SturFin', .018)],
+       tail=[(0, .03), (-.1, .08), (-.24, .19), (-.2, .1), (-.1, -.02), (-.13, -.07), (-.06, -.05), (0, -.03)], extra=sturgeon_extra)
+
 # ================================================================ upgrades you can see
 for k, v in {'Moss': (0x6E7F3E, 1.0), 'MossD': (0x4E5E2C, 1.0), 'MossL': (0x95A35A, 1.0), 'Curtain': (0xA9503F, .95), 'CurtainD': (0x7E3A2E, .95),
              'Sash': (0xE8DCC7, .7), 'Pane': (0xCFE3EE, .1), 'Cork': (0xB98A5A, 1.0), 'Postcard': (0xF4E8D4, .9), 'Pin': (0xC0523F, .4),
