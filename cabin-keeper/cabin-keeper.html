@@ -91,7 +91,7 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 .pop{position:absolute; left:50%; top:36%; transform:translate(-50%, -50%) scale(.6); font:400 26px/1.2 var(--f-pixel); letter-spacing:.08em; color:#FFF6E8; text-align:center; text-shadow:0 2px 0 var(--bar), 0 0 2px var(--bar), 0 0 18px rgba(255,170,80,.75); opacity:0; pointer-events:none; white-space:nowrap}
 .pop.gold{color:#FFE3A0; text-shadow:0 2px 0 #5A2E16, 0 0 2px #5A2E16, 0 0 24px rgba(255,200,90,1)}
 .pop.miss{color:#F3E3CC; font-size:20px; text-shadow:var(--glow)}
-.coinfly img{width:22px; height:22px; image-rendering:pixelated; vertical-align:-4px}
+.coinfly img{width:20px; height:20px; image-rendering:pixelated; vertical-align:-4px}
 .coinfly{position:absolute; left:50%; top:46%; font:400 18px var(--f-pixel); color:#FFD98A; text-shadow:0 2px 0 var(--bar), 0 0 10px rgba(255,190,90,.8); pointer-events:none; animation:coinfly 1.1s ease-out forwards}
 @keyframes coinfly{0%{opacity:0; transform:translate(-50%, 0) scale(.6)} 20%{opacity:1; transform:translate(-50%, -14px) scale(1.15)} 100%{opacity:0; transform:translate(-50%, -70px) scale(1)}}
 .pop.go{animation:popgo 1.3s ease-out forwards}
@@ -272,7 +272,7 @@ body.convo-on .tutcard, body.convo-on .tutarrow{opacity:0}
 @keyframes shiver{25%{transform:translateX(-1px) rotate(-4deg)}75%{transform:translateX(1px) rotate(4deg)}}
 
 .hud .item{padding:0; min-width:64px; gap:2px}
-.hud .item .tile{background:transparent; border:none; width:42px; height:42px}
+.hud .item .tile{background:transparent; border:none; width:48px; height:48px}
 .hud .item .tile svg{width:38px; height:38px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.65)); animation:float 2.6s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-3px)}}
 .hud .item .n{text-shadow:var(--glow); font-size:12px}
@@ -374,11 +374,11 @@ body.hud-off .tutcard, body.hud-off .tutarrow{display:none}
 .hud .chores .wi{font-size:13px; margin-left:1px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .hud .chores .wi.low{filter:drop-shadow(0 0 4px #FF6A50); animation:pulse 1.1s ease-in-out infinite}
 .hud .chores .dim, .hud .chores li.dim{opacity:.7; font-weight:600}
-img.px{image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:middle; margin-right:6px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
-.tile img.px{margin:0; width:24px; height:24px}
-.hud .meter .tile img.px{width:28px; height:28px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+img.px{image-rendering:crisp-edges; image-rendering:pixelated; vertical-align:middle; margin-right:6px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.tile img.px{margin:0; width:32px; height:32px}
+.hud .meter .tile img.px{width:32px; height:32px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
 .hud .meter.low .tile img.px{animation:shiver .5s ease-in-out infinite}
-.hud .item .tile img.px{width:42px; height:42px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.65)); animation:float 2.6s ease-in-out infinite}
+.hud .item .tile img.px{width:48px; height:48px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.65)); animation:float 2.6s ease-in-out infinite}
 .s.coins img.px{width:20px; height:20px; margin:0 6px 0 0}
 #stormWord img.px{width:22px; height:22px}
 .hud .chores li.urgent{color:#FFB8A0}
@@ -893,7 +893,7 @@ const vmScene = new THREE.Scene();   // first-person hands, drawn on top of the 
 
 /* ---------- Blender-built models (assets/*.glb), with the old shapes as a fallback ---------- */
 const MODELS = {};
-await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json'], ['notebook', 'assets/notebook.json']].map(([k, url]) =>
+await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json'], ['notebook', 'assets/notebook.json'], ['trees', 'assets/trees.json'], ['pond', 'assets/pond.json']].map(([k, url]) =>
   new Promise(res => new GLTFLoader().load(url, g => { MODELS[k] = g.scene; res(); }, undefined, e => { console.warn('Model failed to load, using built-in shapes:', url, e); res(); }))));
 function furnClone(name){
   const src = MODELS.furniture && MODELS.furniture.getObjectByName(name);
@@ -930,6 +930,11 @@ function extraClone(name){
   o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true;
     if (m.material && /^WatchGlass/.test(m.material.name)){ m.material.transparent = true; m.material.opacity = .18; m.material.depthWrite = false; m.castShadow = false; } } });   // the watch crystal
   return o;
+}
+function pondClone(name){   // pond.glb (build_pond.py): the dock, its lantern, the shore stones and frozen reeds, the stump
+  const src = MODELS.pond && MODELS.pond.getObjectByName(name); if (!src) return null;
+  const o = src.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
+  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } }); return o;
 }
 function tintMaterial(root, name, hex){ root.traverse(m => { if (m.isMesh && m.material && m.material.name === name){ m.material = m.material.clone(); m.material.color.setHex(hex); } }); }
 function itemClone(name){
@@ -2165,8 +2170,21 @@ axe.traverse(o => { o.userData.id = 'axe'; });
 mesh(new THREE.BoxGeometry(.32, .9, .32), MAT.invisible, 0, .32, 0, axe, { cast:false }).userData.id = 'axe';
 
 // Trees, drifts, fence, mailbox, a snowman
-function pine(x, z, s){
+// The pines come from blender/build_trees.py (Tree_pine1..4, Tree_young, Tree_far): boughs with snow settled on top. Their
+// needles and snow get a faint cool glow of their own, so at night they keep their shape instead of going black.
+const TREE_KINDS = ['Tree_pine1', 'Tree_pine2', 'Tree_pine3', 'Tree_pine4'];
+if (MODELS.trees){
+  const glow = { Needles:[0x0B1C13, .55], NeedlesB:[0x0B1C13, .55], NeedlesTip:[0x0F2318, .55], NeedlesDark:[0x06100B, .5], TreeSnow:[0x2A3548, .45], TreeSnowShade:[0x222C3E, .45], Bark:[0x140D08, .5], BarkDark:[0x140D08, .4], BarkLight:[0x140D08, .5] };
+  MODELS.trees.traverse(o => { if (o.isMesh && glow[o.material.name]){ const [c, k] = glow[o.material.name]; o.material.emissive.setHex(c); o.material.emissiveIntensity = k; o.material.flatShading = true; o.material.needsUpdate = true; } });
+}
+function treeClone(kind){
+  const src = MODELS.trees && MODELS.trees.getObjectByName(kind); if (!src) return null;
+  const o = src.clone(true); o.position.set(0, 0, 0); o.name = kind;
+  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } }); return o;
+}
+function pine(x, z, s, kind){
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); g.rotation.y = R() * 6; scene.add(g);
+  const t = treeClone(kind || TREE_KINDS[(Math.abs(x * 7.3 + z * 3.1) | 0) % TREE_KINDS.length]); if (t){ g.add(t); return g; }
   if (MODELS.furniture){ const m = furnClone('Item_pine'); if (m){ g.add(m); return g; } }
   mesh(new THREE.CylinderGeometry(.12, .16, .8, 5), MAT.trunk, 0, .4, 0, g);
   for (let i = 0; i < 4; i++){
@@ -2176,16 +2194,54 @@ function pine(x, z, s){
   }
   return g;
 }
-for (let i = 0; i < 70; i++){
-  const a = R() * Math.PI * 2, d = 12 + R() * 34, x = Math.cos(a) * d, z = Math.sin(a) * d;
-  if (z > 3 && Math.abs(x) < 7 && d < 16) continue;
-  if ((Math.abs(Math.abs(x) - 8.2) < 1.3 && z > -14.2 && z < 12.5) || ((Math.abs(z - 11.2) < 1.3 || Math.abs(z + 13) < 1.3) && Math.abs(x) < 9.5) || (Math.abs(x) < 8.2 && z > -13 && z < 11.2)) continue;   // keep the fence line, the yard and the pond garden clear
-  pine(x, z, .8 + R() * .9);
+/* The woods round the cabin, in three depths: scattered pines and young trees just past the fence, a thicker wood behind
+   them, and a ring of cheap silhouettes fading into the fog. Trees keep their distance from one another (bigger trees
+   more), thin out near the fence and gather into loose stands further back. All of it is instanced: one draw per tree
+   kind and material. */
+const FOREST_DECOR = [];
+{
+  const fr = rng(2412), placed = [];
+  const clearOf = (x, z) => !((Math.abs(Math.abs(x) - 8.2) < 1.6 && z > -14.5 && z < 12.8) || ((Math.abs(z - 11.2) < 1.6 || Math.abs(z + 13) < 1.6) && Math.abs(x) < 9.8) || (Math.abs(x) < 8.2 && z > -13 && z < 11.2))   // the fence line, the yard and the pond garden
+    && !(z > 3 && Math.abs(x) < 7 && Math.hypot(x, z) < 16) && !(z > 11 && Math.abs(x - 1) < 2.2 && z < 30)   // the view out the front gate, and the lane past it
+    && ![[-11.5, 3.5], [11.8, -2.5], [10.2, 9.5], [-10.5, -6.5], [9.8, -9], [-9.5, 6], [9.4, 4.5]].some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 1.7);   // the boulders and shrubs out past the fence
+  const kindAt = () => { const k = fr(); return k < .34 ? 'Tree_pine1' : k < .58 ? 'Tree_pine2' : k < .78 ? 'Tree_pine3' : 'Tree_pine4'; };
+  const tryPlace = (d0, d1, n, kind, s0, s1, gap, cast) => {
+    for (let i = 0, tries = 0; i < n && tries < n * 40; tries++){
+      const a = fr() * Math.PI * 2, d = d0 + Math.sqrt(fr()) * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (!clearOf(x, z)) continue;
+      const s = s0 + fr() * (s1 - s0), r = gap * s;
+      if (placed.some(p => Math.hypot(p.x - x, p.z - z) < (p.r + r) * .62)) continue;   // crowns may brush, trunks never crowd
+      const k = typeof kind === 'function' ? kind() : kind;
+      placed.push({ x, z, r }); FOREST_DECOR.push({ kind:k, x, z, s, sy:.88 + fr() * .26, ry:fr() * 6.283, cast }); i++;
+    }
+  };
+  tryPlace(10.5, 20, 46, kindAt, .7, 1.25, 1.5, true);         // just past the fence: a loose scatter
+  tryPlace(10.5, 18, 22, 'Tree_young', .7, 1.3, .8, true);      // young pines at the wood's edge
+  tryPlace(20, 40, 95, kindAt, .85, 1.4, 1.5, false);           // the wood behind
+  tryPlace(38, 72, 150, 'Tree_far', 1.0, 1.7, 1.6, false);      // the far ring, fading into the fog
 }
+function buildForest(){
+  if (!MODELS.trees || !FOREST_DECOR.length) return false;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3();
+  for (const kind of new Set(FOREST_DECOR.map(t => t.kind))) for (const cast of [true, false]){
+    const list = FOREST_DECOR.filter(t => t.kind === kind && t.cast === cast); if (!list.length) continue;
+    const src = MODELS.trees.getObjectByName(kind); if (!src) continue;
+    src.updateMatrixWorld(true); const inv = src.matrixWorld.clone().invert();
+    src.traverse(o => {
+      if (!o.isMesh) return;
+      const rel = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+      const im = new THREE.InstancedMesh(o.geometry, o.material, list.length);
+      list.forEach((t, i) => { m4.compose(new THREE.Vector3(t.x, 0, t.z), q.setFromAxisAngle(up, t.ry), one.set(t.s, t.s * t.sy, t.s)).multiply(rel); im.setMatrixAt(i, m4); });
+      im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
+    });
+  }
+  return true;
+}
+if (!buildForest()) FOREST_DECOR.filter(t => t.kind !== 'Tree_far').forEach(t => pine(t.x, t.z, t.s * .9));   // no trees.json: the older single pine
 /* ---------- The forest: pines in the yard you can fell for logs ---------- */
 const CHOP_SPOTS = [[-6.2, 9.5, 1.1], [6.5, 9.0, 1.3], [-7.5, 5.5, .9], [7.6, 4.0, 1.0], [-3.3, 9.9, .9], [-.9, 10.1, .85], [6.9, 6.95, .95], [-5.6, 7.3, .8]];
 const forest = CHOP_SPOTS.map(([x, z, sc], i) => {
-  const g = pine(x, z, sc);
+  const g = pine(x, z, sc, ['Tree_yard1', 'Tree_yard2', 'Tree_yard2', 'Tree_yard1', 'Tree_yard1', 'Tree_yard2', 'Tree_yard1', 'Tree_yard2'][i]);
   mesh(new THREE.CylinderGeometry(.45, .45, 2.4, 8), MAT.invisible, 0, 1.2, 0, g, { cast:false });
   tag(g, 'pine' + i);
   const col = collider(x - .38 * sc, x + .38 * sc, z - .38 * sc, z + .38 * sc);
@@ -2214,15 +2270,13 @@ function hitTree(i){
   player.shake = 1.6 + frac; MG.fovKick = -2.4 - frac * 2; hitStop(.05 + frac * .03);
   SFX.chop(); tone({ freq:120, to:55, dur:.3, vol:.2, verb:.35 }); comboNote(done * 2, false);   // each bite rings a little higher
   noiseHit({ dur:.09, type:'bandpass', freq:1400 + done * 150, q:1.2, vol:.1, buf:'brown' });       // the crack of the bite
-  const dx = T.x - player.pos.x, dz = T.z - player.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, r = .165 * T.s;
+  const dx = T.x - player.pos.x, dz = T.z - player.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, r = (MODELS.trees ? .2 : .165) * T.s;
   // the notch grows toward you
   const nh = .04 + frac * .12; T.notch.visible = true; T.notch.position.set(T.x - ux * r, .2 * T.s, T.z - uz * r); T.notch.rotation.set(0, Math.atan2(ux, uz), 0);
   T.notch.scale.set(.15 * T.s + frac * .06, nh, 1);
-  // chips and bark fly back at you, snow drops off the boughs
+  // chips and bark fly back at you (no snow puffs: Kevin found the white dots noisy)
   spawnChips(T.x - ux * .22, .45 * T.s, T.z - uz * .22, 10 + done * 3);
   for (let k = 0; k < 7 + done * 2; k++) bit(k % 3 ? BITMAT.wood : BITMAT.bark, T.x - ux * .2, .45 * T.s, T.z - uz * .2, -ux * (1 + R() * 1.6) + (R() - .5) * 1.4, .8 + R() * 1.6, -uz * (1 + R() * 1.6) + (R() - .5) * 1.4, .012 + R() * .014, 1.4);
-  for (let k = 0; k < 10; k++) bit(k % 2 ? BITMAT.snow : BITMAT.snowDim, T.x + (R() - .5) * 1.8 * T.s, 1.6 * T.s + R() * 1.6 * T.s, T.z + (R() - .5) * 1.8 * T.s, (R() - .5) * .4, -.2 - R() * .4, (R() - .5) * .4, .03 + R() * .03, 2.2);
-  for (let k = 0; k < 16; k++) emit(steam, T.x + (R() - .5) * 2 * T.s, 2.2 * T.s + R() * 1.4, T.z + (R() - .5) * 2 * T.s, (R() - .5) * .3, -.7 - R() * .6, (R() - .5) * .3, 1.8);
   if (T.hp <= 0){
     T.state = 'creak'; T.t = 0; T.wobble = 0; T.dir.set(ux, uz); T.axis.set(uz, 0, -ux);
     T.col.on = false; hitStop(.12); popStyled('TIMBER!', 'Stand clear', 'gold');
@@ -2243,21 +2297,17 @@ function updateForest(dt, t){
       T.t += dt;
       const k = Math.min(1, (T.t / 1.15) ** 2.2), ang = .13 + k * (Math.PI / 2 - .05 - .13);
       tilt(T, ang);
-      if (Math.random() < dt * 30) emit(steam, T.x + T.dir.x * 2 * T.s * k, 1 + 2 * (1 - k) * T.s, T.z + T.dir.y * 2 * T.s * k, (R() - .5) * .4, -.3, (R() - .5) * .4, 1.2);   // snow streaming off the boughs
       if (k >= 1){
         T.state = 'down'; T.t = 0; SFX.thud(); setTimeout(SFX.thud, 90); hitStop(.07);
         noiseHit({ dur:.7, type:'lowpass', freq:260, vol:.34, buf:'brown', verb:.5 });
         noiseHit({ t:.04, dur:.35, type:'bandpass', freq:1800, q:.6, vol:.06, buf:'white' });   // the boughs whumping into the snow
         const near = Math.hypot(T.x - player.pos.x, T.z - player.pos.z);
         if (near < 10){ player.shake = Math.max(player.shake, 2.4 - near * .15); MG.fovKick = -3; }
-        for (let q = 0; q < 46; q++) emit(steam, T.x + T.dir.x * (1 + R() * 3) * T.s, .3 + R() * .7, T.z + T.dir.y * (1 + R() * 3) * T.s, (R() - .5) * 1.1, .5 + R() * .8, (R() - .5) * 1.1, 1.8);
-        for (let q = 0; q < 24; q++){ const f = 1 + R() * 3; bit(q % 2 ? BITMAT.snow : BITMAT.snowDim, T.x + T.dir.x * f * T.s, .2, T.z + T.dir.y * f * T.s, (R() - .5) * 2.4, 1.4 + R() * 2.2, (R() - .5) * 2.4, .03 + R() * .04, 1.6); }
       }
     } else if (T.state === 'down'){
       T.t += dt;
       if (T.g.visible) tilt(T, Math.PI / 2 - .05 - Math.abs(Math.sin(T.t * 13)) * Math.exp(-T.t * 7) * .12);   // it bounces once or twice on its boughs
-      if (T.t > .6 && T.g.visible){ T.g.visible = false; dropLogs(T); popStyled('+3 LOGS', 'Carry them to the chopping block', 'gold'); comboNote(6, true);
-        for (let q = 0; q < 20; q++) emit(steam, T.x + T.dir.x * (1 + R() * 2.5) * T.s, .3 + R() * .4, T.z + T.dir.y * (1 + R() * 2.5) * T.s, (R() - .5) * .6, .4 + R() * .4, (R() - .5) * .6, 1.2); }
+      if (T.t > .6 && T.g.visible){ T.g.visible = false; dropLogs(T); popStyled('+3 LOGS', 'Carry them to the chopping block', 'gold'); comboNote(6, true); }
     }
   });
 }
@@ -2365,6 +2415,249 @@ function updateMailbox(){   // flag up and an envelope showing while there's mai
   mesh(new THREE.CylinderGeometry(.13, .15, .2, 6), std(0x2A2A2E), 0, 1.58, 0, sm);
   mesh(new THREE.CylinderGeometry(.22, .22, .03, 6), std(0x2A2A2E), 0, 1.48, 0, sm);
   }
+}
+
+/* ---------- The outside of the cabin: porch furniture, rocks and shrubs, a signpost, icicles, wind chimes and a little
+   wildlife (chickadees on the posts, a snowshoe hare at the edge of the yard, an owl and a wolf far off). All Blender props
+   (build_props.py). The bonfire (fire pit) is always there; the bird feeder and ice hut are shop upgrades: see prop('feeder') below. ---------- */
+const OUT = { rocker:null, chimes:null, birds:[], hare:null, nextCall:35 };
+function placeProp(name, x, z, ry = 0, s = 1, y = 0){
+  const m = propClone(name); if (!m) return null;
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(s); g.add(m); scene.add(g); return g;
+}
+{
+  OUT.rocker = placeProp('Prop_rocker', -.85, 4.15, .1, 1, .07); if (OUT.rocker) collider(-1.2, -.5, 3.85, 4.5);   // on the porch, left of the window, facing the yard
+  placeProp('Prop_bootmat', DOOR.c, 3.55, 0, 1, .07);                                       // a mat and a pair of boots at the front door
+  [-2.2, 2.2].forEach(x => placeProp('Prop_icicles', x, 5.4, 0, 1, 2.34));                  // along the porch roof's front edge, outside the string lights
+  OUT.chimes = placeProp('Prop_chimes', 3.5, 4.55, 0, 1, 2.43);                            // hung from the porch roof, right of the door
+  // Laid out to keep every way through clear: the front path, both sides of the cabin (the left one past the potties) and the
+  // way round the back to the dock. Shrubs hug the cabin walls like foundation planting, flanking the side windows; rocks
+  // sit at the feet of trees, in the fence corners and round the pond garden; a signpost stands at the fence where the left
+  // side opens onto the back garden, its POND arrow pointing the way.
+  // [prop, x, z, turn, scale, collider half-size (0: out past the fence, nothing to bump)]
+  [['Prop_shrub', 5.15, 2.55, 2, .9, .4], ['Prop_shrub', 5.15, -2.55, .6, .95, .4], ['Prop_shrub', -5.15, -2.55, 1.3, .95, .4],
+   ['Prop_shrub', -3.3, -4.7, 2.6, .8, .35], ['Prop_shrub', 3.3, -4.7, 4.1, .8, .35],
+   ['Prop_boulder1', 6.0, 10.25, 4, 1, .5], ['Prop_boulder2', -2.1, 10.5, 1.2, 1.1, .4], ['Prop_boulder3', -6.5, -10.2, 2.1, .85, .65], ['Prop_boulder2', 7.6, -5.0, .4, .9, .35],
+   ['Prop_boulder1', -11.5, 3.5, 2.2, 1.4, 0], ['Prop_boulder3', 11.8, -2.5, .4, 1.3, 0], ['Prop_boulder1', 10.2, 9.5, 5, 1.1, 0], ['Prop_boulder2', -10.5, -6.5, 1, 1.5, 0], ['Prop_boulder1', 9.8, -9, 3, 1.5, 0],
+   ['Prop_shrub', -9.5, 6, 2.5, 1.2, 0], ['Prop_shrub', 9.4, 4.5, 4, 1.2, 0],
+   ['Prop_signpost', -7.7, -3.4, .15, 1, .15]].forEach(([n, x, z, ry, s, r]) => { const g = placeProp(n, x, z, ry, s); if (g && r) collider(x - r, x + r, z - r, z + r); });
+}
+// chickadees: a little flock with minds of their own. Each bird sits on a perch (looking about in quick snaps, flicking its
+// tail, hopping round to face another way), drops to the snow to forage (short hops and pecks), and flies between spots in
+// bouncy chickadee bursts: a spring off the perch, a few wingbeats, wings folded for a beat, and a flared landing. Walk up and
+// it flushes with a thin alarm call and the birds near it go too (crouch, or sit in the porch rocker, and they let you much
+// closer). A blizzard sends the flock off into the trees until it eases.
+const PERCHES = [[.9, .6, 6.6], [1.05, 1.42, 10.85], [1.64, 1.3, 11.2], [3.28, 1.3, 11.2], [-.85, 1.21, 3.82], [-7.7, 2.2, -3.4]];
+const ROCKER_PERCH = PERCHES[4];   // the porch rocker's top rail: not while you're sitting in it
+const FEEDER_AT = [-1.6, 6.8], FEEDER_PERCHES = [[-1.72, 1.47, 6.8, 1], [-1.48, 1.47, 6.8, 1]];   // in sight of the rocker and the front window; [3] = 1: they feed there
+const livePerches = () => (OUT.live && U('feeder') ? PERCHES.concat(FEEDER_PERCHES, FEEDER_PERCHES) : PERCHES).filter(p => p !== ROCKER_PERCH || !(player.seat && player.seat.porch));   // twice the feeder's seats: the birds like it
+const BIRD_S = 1.7;
+const _bP = new THREE.Vector3(), _bD = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bX = new THREE.Vector3(1, 0, 0), _bY = new THREE.Vector3(0, 1, 0), _bZ = new THREE.Vector3(0, 0, 1);
+function birdWings(B, open, flap){   // open 0..1 lays the folded wing flat and swings it out; flap > 0 raises it
+  B.open = open; B.flap = flap;
+  [[B.wl, 1], [B.wr, -1]].forEach(([w, sd]) => { if (!w) return;
+    w.quaternion.setFromAxisAngle(_bZ, -sd * flap).multiply(_bq.setFromAxisAngle(_bY, sd * open * 1.3)).multiply(_bq2.setFromAxisAngle(_bZ, sd * open * Math.PI / 2)); });
+}
+function birdCall(B, kind){
+  const d = Math.hypot(player.pos.x - B.g.position.x, player.pos.z - B.g.position.z); if (d > 18 || B.g.visible === false) return;
+  const v = .014 / (1 + d * .25) * (isOutside() ? 1 : .35);
+  if (kind === 'song'){ tone({ freq:3950, to:3900, dur:.32, vol:v, a:.02, verb:.3 }); tone({ t:.4, freq:3420, to:3380, dur:.3, vol:v, a:.02, verb:.3 }); }   // fee-bee
+  else if (kind === 'chick'){ tone({ freq:4300, to:3600, dur:.06, vol:v, verb:.25 }); tone({ t:.09, freq:3900, to:3400, dur:.05, vol:v, verb:.25 });   // chick-a-dee-dee
+    for (let k = 0; k < 2; k++) tone({ t:.2 + k * .16, freq:2950, to:2850, dur:.12, vol:v * .9, a:.01, verb:.25 }); }
+  else tone({ freq:5400, to:4900, dur:.07, vol:v * .8, verb:.2 });   // the thin alarm "tseet"
+}
+function birdGroundOk(x, z){
+  if (Math.abs(x) > 7.6 || z < -12.4 || z > 10.6) return false;
+  if (x > -5.4 && x < 5.4 && z > -4.7 && z < 5.8) return false;   // the cabin and the porch
+  if (((x - POND.c[0]) / (POND.rx + .5)) ** 2 + ((z - POND.c[1]) / (POND.rz + .5)) ** 2 < 1) return false;
+  for (const c of colliders) if (c.on !== false && x > c.x0 - .3 && x < c.x1 + .3 && z > c.z0 - .3 && z < c.z1 + .3) return false;
+  return true;
+}
+function birdGroundSpot(B, minFromPlayer){
+  for (let i = 0; i < 24; i++){
+    let x, z;
+    if (U('feeder') && R() < .45){ x = FEEDER_AT[0] + (R() - .5) * 1.6; z = FEEDER_AT[1] + (R() - .5) * 1.6; }   // seed spilled under the feeder
+    else { const a = R() * 6.28, r = 2 + R() * 6; x = B.g.position.x + Math.cos(a) * r; z = B.g.position.z + Math.sin(a) * r; }
+    if (birdGroundOk(x, z) && Math.hypot(x - player.pos.x, z - player.pos.z) > minFromPlayer) return [x, .02, z];
+  }
+  return null;
+}
+function birdPickPerch(B, minFromPlayer){
+  const taken = OUT.birds.filter(o => o !== B).map(o => o.spot), list = livePerches().filter(p => p !== B.spot && !taken.includes(p) && Math.hypot(p[0] - player.pos.x, p[2] - player.pos.z) > minFromPlayer);
+  return list.length ? list[Math.floor(R() * list.length)] : null;
+}
+// Flight paths are smooth curves through a few waypoints: a spring up off the start, out from under the porch roof first if it
+// was on the rocker, up over the cabin roof if the way crosses the cabin, and a drop in from a little above (from the side
+// onto the feeder, under its roof).
+const birdUnderPorch = p => Math.abs(p.x) < 4.7 && p.z > 3.1 && p.z < 5.6;
+function birdCrossesCabin(a, b){ for (let k = 1; k < 12; k++){ const x = lerp(a.x, b.x, k / 12), z = lerp(a.z, b.z, k / 12); if (x > -5.2 && x < 5.2 && z > -4.8 && z < 5.6) return [x, z]; } return null; }
+function birdFly(B, to, kind, fast){
+  const V = THREE.Vector3, p0 = B.g.position.clone(), p3 = new V(to[0], to[1], to[2]), pts = [p0];
+  let from = p0;
+  if (birdUnderPorch(p0)){ pts.push(new V(p0.x, p0.y + .1, 5.95), new V(p0.x, 1.9 + (fast ? .3 : 0), 7.0)); from = pts[pts.length - 1]; }
+  else { const dx = p3.x - p0.x, dz = p3.z - p0.z, d = Math.hypot(dx, dz) || 1; from = new V(p0.x + dx / d * Math.min(.6, d * .2), p0.y + .3 + (fast ? .3 : 0), p0.z + dz / d * Math.min(.6, d * .2)); pts.push(from); }
+  let into = null;   // the last waypoint before the end
+  if (birdUnderPorch(p3)) into = [new V(p3.x, 1.9, 7.0), new V(p3.x, p3.y + .12, 5.95)];
+  else if (to[3] === 1) into = [new V(p3.x + (p3.x < FEEDER_AT[0] ? -.7 : .7), p3.y + .12, p3.z)];
+  else { const dx = p3.x - from.x, dz = p3.z - from.z, d = Math.hypot(dx, dz) || 1; into = [new V(p3.x - dx / d * Math.min(.5, d * .2), p3.y + .25 + Math.min(.5, d * .05), p3.z - dz / d * Math.min(.5, d * .2))]; }
+  const c = birdCrossesCabin(from, into[0]);
+  if (c) pts.push(new V(clamp(c[0], -3.5, 3.5), 5.6, clamp(c[1], -3, 2)));   // up and over the roof
+  pts.push(...into, p3);
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  B.fl = { curve, t:0, dur:Math.max(.55, curve.getLength() / (fast ? 4.6 : 3.1)), ph:R() };
+  B.st = 'fly'; B.spot = kind === 'perch' ? to : null; B.kind = kind; B.g.visible = true; B.hopT = 1; B.peckT = 1;
+  if (fast) birdCall(B, 'alarm');
+}
+function birdFlush(B){   // spooked: off to somewhere well away from you, and the birds nearby go with it
+  B.alarm = null;
+  const p = birdPickPerch(B, 5), gs = p ? null : birdGroundSpot(B, 6);
+  if (p) birdFly(B, p, 'perch', true); else if (gs) birdFly(B, gs, 'ground', true); else birdGoAway(B, true);
+  OUT.birds.forEach(o => { if (o !== B && o.st !== 'fly' && o.st !== 'away' && o.alarm == null && o.g.position.distanceTo(B.g.position) < 4) o.alarm = .08 + R() * .35; });
+}
+function birdGoAway(B, fast){   // into the trees past the fence, on the side away from you
+  const side = player.pos.x > B.g.position.x ? -1 : 1;
+  B.awayAt = [side * (15 + R() * 4), 4 + R() * 2, clamp(B.g.position.z + (R() - .5) * 8, -14, 12)];
+  birdFly(B, B.awayAt, 'away', fast);
+}
+for (let i = 0; i < 4; i++){
+  const m = propClone('Prop_bird'); if (!m) break;
+  const g = new THREE.Group(); g.add(m); g.scale.setScalar(BIRD_S); g.rotation.order = 'YXZ'; scene.add(g);
+  const B = { g, wl:m.getObjectByName('WingL'), wr:m.getObjectByName('WingR'), head:m.getObjectByName('Head'), tail:m.getObjectByName('Tail'),
+    st:'perch', spot:null, kind:'perch', fl:null, wait:3 + R() * 10, look:0, hy:0, hp:0, tailK:0, hopT:1, hopFrom:new THREE.Vector3(), hopTo:new THREE.Vector3(), hopYaw0:0, hopYaw1:0,
+    pecks:0, peckT:1, pause:0, alarm:null, open:0, flap:0, awayAt:null };
+  OUT.birds.push(B);
+  const p = [PERCHES[0], PERCHES[1], PERCHES[3], PERCHES[5]][i]; B.spot = p; g.position.set(p[0], p[1], p[2]); g.rotation.y = R() * 6.28;   // (player isn't set up yet: no picking here)
+}
+function updateBirds(dt, t, s){
+  OUT.birds.forEach(B => {
+    const pos = B.g.position;
+    if (B.st === 'away'){   // off in the trees: back when the weather allows
+      B.g.visible = false; B.wait -= dt;
+      if (B.wait <= 0 && s < .55){ const p = birdPickPerch(B, 4); if (p){ pos.set(B.awayAt[0], B.awayAt[1], B.awayAt[2]); birdFly(B, p, 'perch', false); } else B.wait = 5; }
+      return;
+    }
+    if (B.st === 'fly'){
+      const F = B.fl; F.t = Math.min(1, F.t + dt / F.dur);
+      const u = lerp(F.t, F.t * F.t * (3 - 2 * F.t), .45), P = F.curve.getPointAt(u, _bP), D = F.curve.getTangentAt(u, _bD), tx = D.x, ty = D.y, tz = D.z;
+      F.ph += dt / .4;   // bounding flight: a burst of wingbeats, then wings tucked for a beat
+      const cyc = F.ph % 1, lift = F.t < .12, land = F.t > .84 && B.kind !== 'away';
+      if (lift || land) birdWings(B, 1, .3 + Math.sin(t * 72) * .9);
+      else if (cyc < .68) birdWings(B, 1, .2 + Math.sin(cyc / .68 * Math.PI * 6) * .85);
+      else birdWings(B, .12, -.1);
+      const bob = Math.sin(F.ph * Math.PI * 2) * .045 * Math.sin(F.t * Math.PI);
+      pos.set(P.x, P.y + bob, P.z);
+      if (Math.hypot(tx, tz) > .01){ let dy = Math.atan2(tx, tz) - B.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        const turn = dy * Math.min(1, dt * 14); B.g.rotation.y += turn; B.g.rotation.z = lerp(B.g.rotation.z, clamp(-turn / Math.max(dt, .001) * .08, -.6, .6), Math.min(1, dt * 8)); }   // bank into turns
+      B.g.rotation.x = land ? -.6 * (F.t - .84) / .16 : clamp(-Math.atan2(ty, Math.hypot(tx, tz)) * .5, -.5, .5);   // nose up to flare
+      if (B.head){ B.head.rotation.y = lerp(B.head.rotation.y, 0, Math.min(1, dt * 10)); B.head.rotation.x = lerp(B.head.rotation.x, 0, Math.min(1, dt * 10)); }
+      if (F.t >= 1){
+        if (B.kind === 'away'){ B.st = 'away'; B.wait = 15 + R() * 30; return; }
+        B.st = B.kind; B.wait = B.kind === 'ground' ? 4 + R() * 7 : 6 + R() * 16; B.tailK = 1; B.pause = .3; B.pecks = 0;
+        B.g.rotation.x = 0; B.g.rotation.z = 0; F.curve.getPointAt(1, pos);
+        if (R() < .3) birdCall(B, R() < .5 ? 'chick' : 'song');
+      }
+      return;
+    }
+    // perched or on the snow
+    B.g.visible = true;
+    if (s > .7){ if (B.alarm == null) B.alarm = R() * 1.5; }   // a blizzard coming in: off to the trees, one after another
+    if (B.alarm != null){ B.alarm -= dt; if (B.alarm <= 0){ if (s > .7){ B.alarm = null; birdGoAway(B, false); } else birdFlush(B); return; } }
+    const fear = (B.st === 'ground' ? 2.8 : 2.1) * (player.seat ? .35 : player.crouch > .5 ? .55 : 1);
+    if (Math.hypot(player.pos.x - pos.x, player.pos.z - pos.z) < fear || (B.spot === ROCKER_PERCH && player.seat && player.seat.porch)){ birdFlush(B); return; }
+    if (B.open > .01 || Math.abs(B.flap) > .01) birdWings(B, lerp(B.open, 0, Math.min(1, dt * 12)), lerp(B.flap, 0, Math.min(1, dt * 12)));   // fold up
+    B.g.scale.y = BIRD_S * (1 + Math.sin(t * 2.4 + B.hy) * .02);   // breathing
+    B.tailK = Math.max(0, B.tailK - dt * 2.2); if (R() < dt * .35) B.tailK = 1;
+    if (B.tail) B.tail.rotation.x = Math.sin(B.tailK * Math.PI * 3) * .45 * B.tailK;
+    // a head that never stops: quick snaps to look about, or the peck
+    B.look -= dt; if (B.look <= 0){ B.look = .25 + R() * 1.2; B.hy = (R() - .5) * 2.2; B.hp = (R() - .5) * .5; }
+    const feeding = B.st === 'ground' || (B.spot && B.spot[3] === 1);
+    if (B.peckT < 1){ B.peckT = Math.min(1, B.peckT + dt / .15); const pk = Math.sin(B.peckT * Math.PI);
+      if (B.head){ B.head.rotation.x = .25 + pk * .9; B.head.rotation.y = lerp(B.head.rotation.y, 0, Math.min(1, dt * 20)); } B.g.rotation.x = pk * .4; }
+    else { if (B.head){ B.head.rotation.y = lerp(B.head.rotation.y, B.hy, Math.min(1, dt * 28)); B.head.rotation.x = lerp(B.head.rotation.x, B.hp, Math.min(1, dt * 28)); } B.g.rotation.x = lerp(B.g.rotation.x, 0, Math.min(1, dt * 10)); }
+    if (B.hopT < 1){   // a hop: on a perch it turns round; on the snow it moves on a little
+      B.hopT = Math.min(1, B.hopT + dt / .17); const k = B.hopT;
+      pos.set(lerp(B.hopFrom.x, B.hopTo.x, k), lerp(B.hopFrom.y, B.hopTo.y, k) + Math.sin(k * Math.PI) * .04, lerp(B.hopFrom.z, B.hopTo.z, k));
+      B.g.rotation.y = lerp(B.hopYaw0, B.hopYaw1, k); birdWings(B, .15 * Math.sin(k * Math.PI), .3 * Math.sin(k * Math.PI));
+      return;
+    }
+    B.pause -= dt;
+    if (feeding && B.pause <= 0 && B.pecks > 0){ B.pecks--; B.peckT = 0; B.pause = .25 + R() * .25; }
+    else if (B.pause <= 0){
+      const yaw0 = B.g.rotation.y; B.hopFrom.copy(pos); B.hopTo.copy(pos); B.hopYaw0 = yaw0;
+      if (B.st === 'ground'){
+        let dir = yaw0 + (R() - .5) * 1.8, len = .1 + R() * .14, nx = pos.x + Math.sin(dir) * len, nz = pos.z + Math.cos(dir) * len;
+        if (!birdGroundOk(nx, nz)){ dir += Math.PI; nx = pos.x + Math.sin(dir) * len; nz = pos.z + Math.cos(dir) * len; }
+        if (birdGroundOk(nx, nz)){ B.hopTo.set(nx, pos.y, nz); let dy = dir - yaw0; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); B.hopYaw1 = yaw0 + dy; B.hopT = 0; }
+        B.pecks = R() < .75 ? 1 + Math.floor(R() * 3) : 0; B.pause = .15 + R() * .4;
+      } else {
+        if (R() < .35){ B.hopYaw1 = yaw0 + (R() < .5 ? -1 : 1) * (.7 + R() * 1.6); B.hopT = 0; }   // turn round on the perch
+        B.pecks = feeding ? 1 + Math.floor(R() * 3) : 0; B.pause = .8 + R() * 2.2;
+      }
+    }
+    if (B.st === 'perch' && R() < dt * .04) birdCall(B, R() < .5 ? 'chick' : 'song');
+    B.wait -= dt;
+    if (B.wait <= 0){   // somewhere new: down to the snow to forage, or another perch
+      const g2 = R() < .45 ? birdGroundSpot(B, 4) : null, p = g2 ? null : birdPickPerch(B, 3);
+      if (g2) birdFly(B, g2, 'ground', false); else if (p) birdFly(B, p, 'perch', false); else B.wait = 3;
+    }
+  });
+}
+// a snowshoe hare comes to the edge of the yard now and then, grazes a little and slips off (and bolts if you come close)
+{
+  const m = propClone('Prop_hare');
+  if (m){ m.traverse(o => { if (o.isMesh && /^Hare(White|Grey)$/.test(o.material.name)){ if (!o.material.userData.glow){ o.material = o.material.clone(); o.material.userData.glow = 1; o.material.emissive = new THREE.Color(0x2B3A58); } } });   // a pale coat should still read pale in the dark
+    const g = new THREE.Group(); g.add(m); g.scale.setScalar(1.7); g.visible = false; scene.add(g);
+    OUT.hare = { g, head:m.getObjectByName('Head'), st:'gone', wait:30 + Math.random() * 50, hop:1, from:new THREE.Vector3(), to:new THREE.Vector3(), dur:.45, pause:1, stay:0, fast:false }; }
+}
+function hareHop(H, dx, dz, len, dur){
+  const l = Math.hypot(dx, dz) || 1; H.from.copy(H.g.position); H.to.set(H.from.x + dx / l * len, 0, H.from.z + dz / l * len);
+  if (H.st === 'graze' && Math.abs(H.to.x) < 9.4) H.to.x = Math.sign(H.to.x || 1) * 9.4;   // never inside the fence
+  H.to.z = clamp(H.to.z, -12, 11); H.hop = 0; H.dur = dur;
+}
+function updateHare(dt, t, s){
+  const H = OUT.hare; if (!H) return;
+  if (H.st === 'gone'){ H.wait -= dt; if (H.wait <= 0 && s < .7){ const side = Math.random() < .5 ? -1 : 1; H.g.position.set(side * (11.5 + Math.random() * 2), 0, -8 + Math.random() * 15); H.g.visible = true; H.st = 'graze'; H.stay = 22 + Math.random() * 25; H.pause = .5; H.hop = 1; } return; }
+  const px = player.pos.x - H.g.position.x, pz = player.pos.z - H.g.position.z, pd = Math.hypot(px, pz);
+  if (H.st === 'graze' && (pd < 3.2 || s > .8 || H.stay <= 0)){ H.st = 'leave'; H.hop = 1; H.pause = 0; }
+  if (H.hop < 1){   // mid-hop: a low arc with a bit of stretch
+    H.hop = Math.min(1, H.hop + dt / H.dur); const k = H.hop;
+    H.g.position.set(lerp(H.from.x, H.to.x, k), Math.sin(k * Math.PI) * (H.st === 'leave' ? .38 : .22), lerp(H.from.z, H.to.z, k));
+    H.g.scale.set(1.7, 1.7 * (1 + Math.sin(k * Math.PI) * .1), 1.7 * (1 + Math.sin(k * Math.PI) * .08));
+    if (H.head) H.head.rotation.x = -.25 * Math.sin(k * Math.PI);
+    return;
+  }
+  H.g.scale.setScalar(1.7); H.g.position.y = 0;
+  if (H.st === 'leave'){   // bolt: quick hops away from you, then gone into the dark
+    const ax = H.g.position.x >= 0 ? 1 : -1, az = (H.g.position.z - player.pos.z) * .3;   // always out into the woods, whichever side you are on
+    if (Math.abs(H.g.position.x) > 17){ H.g.visible = false; H.st = 'gone'; H.wait = 70 + Math.random() * 140; return; }
+    H.g.rotation.y = Math.atan2(ax, az); hareHop(H, ax, az, 1.2, .3); return;
+  }
+  H.stay -= dt; H.pause -= dt;
+  if (H.head) H.head.rotation.x = Math.max(0, Math.sin(t * 8)) * .35 * (H.pause > .3 ? 1 : 0);   // nibbling
+  if (H.pause <= 0){ const a = Math.random() * 6.28; H.g.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)); hareHop(H, Math.cos(a), Math.sin(a), .5 + Math.random() * .4, .42); H.pause = 1.2 + Math.random() * 3; }
+}
+function owlHoot(k){ const v = .05 * k; tone({ freq:420, to:360, dur:.28, vol:v, verb:.5, a:.04 }); tone({ t:.42, freq:410, to:350, dur:.28, vol:v, verb:.5, a:.04 }); tone({ t:.95, freq:400, to:300, dur:.75, vol:v * 1.1, verb:.6, a:.06 }); }
+function wolfHowl(k){ const v = .04 * k; tone({ freq:260, to:520, dur:1.5, vol:v, verb:.75, a:.5, type:'triangle' }); tone({ t:1.4, freq:520, to:430, dur:1.7, vol:v, verb:.75, a:.15, type:'triangle' }); tone({ t:3.0, freq:430, to:250, dur:2, vol:v * .8, verb:.8, a:.1, type:'triangle' }); }
+function updateOutside(dt, t){
+  OUT.live = true; const s = storm();
+  // porch furniture and chimes answer the wind
+  if (OUT.rocker && !(player.seat && player.seat.porch)) OUT.rocker.rotation.x = Math.sin(t * 1.25) * (.012 + s * .05);   // the wind rocks it while it's empty
+  if (OUT.chimes){
+    const w = .06 + s * .4; OUT.chimes.rotation.z = Math.sin(t * 1.6) * w * .25;
+    for (let k = 0; k < 5; k++){ const p = OUT.chimes.getObjectByName('Chime' + k); if (p){ p.rotation.x = Math.sin(t * (2.1 + k * .37) + k) * w * .5; p.rotation.z = Math.cos(t * (1.7 + k * .29) + k * 2) * w * .5; } }
+    const d = Math.hypot(player.pos.x - 3.5, player.pos.z - 4.55);
+    if (d < 24 && Math.random() < dt * (.05 + s * 1.5)) tone({ freq:[1568, 1760, 2093, 2349, 2637][Math.floor(Math.random() * 5)], dur:1.5, vol:.03 / (1 + d * .35), verb:.45, a:.002 });
+  }
+  updateBirds(dt, t, s); updateHare(dt, t, s);
+  OUT.nextCall -= dt;   // far off: an owl, now and then a wolf
+  if (OUT.nextCall <= 0){ OUT.nextCall = 50 + Math.random() * 110; if (s < .85) (Math.random() < .7 ? owlHoot : wolfHowl)(isOutside() ? 1.6 : .6); }
+  // the fire pit's fire and warmth, the ice hut's stovepipe smoke
+  const P = OUT.pit; if (P){
+    const lit = !!(N && N.pit); P.light.intensity = lit ? 3.2 + Math.sin(t * 9) * .4 + Math.sin(t * 23) * .3 : 0;
+    if (lit){ for (let i = 0; i < 90 * dt; i++) emit(flames, PIT_AT[0] + (R() - .5) * .45, .18, PIT_AT[1] + (R() - .5) * .45, (R() - .5) * .12, .3 + R() * .45, (R() - .5) * .12, .45 + R() * .4);
+      if (Math.random() < dt * 8) emit(embers, PIT_AT[0] + (R() - .5) * .3, .5, PIT_AT[1] + (R() - .5) * .3, (R() - .5) * .4, .8 + R(), (R() - .5) * .4, 1.3); }
+  }
+  if (U('icehut') && Math.random() < dt * 1.3) emit(smoke, HUT_AT[0] + .45, 2.15, HUT_AT[1] - .3, .12 + s * .5, .45 + Math.random() * .2, (Math.random() - .5) * .1, 3);
 }
 
 let treeOn = true;
@@ -3042,7 +3335,7 @@ MG.axePh = 0;
 function hitStop(sec){ MG.hitStop = Math.max(MG.hitStop, sec); }
 function comboNote(n, perfect){ if (!A.ctx) return; const f0 = 392 * Math.pow(2, Math.min(n, 14) * 2 / 12); tone({ freq:f0, dur:.22, type:'triangle', vol:.09, verb:.25 }); tone({ t:.05, freq:f0 * (perfect ? 2 : 1.5), dur:.3, vol:.05, verb:.35 }); if (perfect) tone({ t:.1, freq:f0 * 3, dur:.35, vol:.025, verb:.5 }); }
 function jackpotSound(){ if (!A.ctx) return; [784, 988, 1175, 1568, 1976].forEach((fq, i) => tone({ t:i * .06, freq:fq, dur:.5, type:'triangle', vol:.07, verb:.5 })); }
-function coinFly(n){ G.coins += n; G.earned += n; const el = document.createElement('div'); el.className = 'coinfly'; el.innerHTML = '+' + n + ' ' + pxImg('coin', 22); $('#coinflies').appendChild(el); setTimeout(() => el.remove(), 1200); }
+function coinFly(n){ G.coins += n; G.earned += n; const el = document.createElement('div'); el.className = 'coinfly'; el.innerHTML = '+' + n + ' ' + pxImg('coin', 20); $('#coinflies').appendChild(el); setTimeout(() => el.remove(), 1200); }
 function meterPulse(){ const m = $('#mgMeter'); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); }
 function popStyled(text, sub, kind){ pop(text, sub); const el = $('#pop'); el.classList.toggle('gold', kind === 'gold'); el.classList.toggle('miss', kind === 'miss'); }
 const streakFlames = n => n >= 2 ? '🔥'.repeat(Math.min(5, Math.floor(n / 2))) + ' ×' + n : '';
@@ -6368,7 +6661,7 @@ function porchBubbleTex(want){
     g.beginPath(); g.roundRect(10, 8, 108, 84, 24); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(54, 90); g.lineTo(64, 116); g.lineTo(76, 90); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#FFF6E8'; g.fillRect(56, 84, 18, 9);
-    g.imageSmoothingEnabled = false; g.drawImage(pxCanvas(want), 34, 18, 60, 60);
+    g.imageSmoothingEnabled = false; g.drawImage(pxCanvas(want), 32, 16, 64, 64);
   }));
 }
 function porchClear(){
@@ -6784,11 +7077,11 @@ function drawNeedBubble(g){
     c.lineWidth = 6; c.strokeStyle = '#E8DCC7'; c.beginPath(); c.arc(cx, cy, 27, 0, Math.PI * 2); c.stroke();
     c.strokeStyle = f > .5 ? '#6E9B5B' : f > .25 ? '#E0A13C' : '#C9473A';
     c.beginPath(); c.arc(cx, cy, 27, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); c.stroke();
-    c.imageSmoothingEnabled = false; c.drawImage(pxCanvas(k === 'food' ? (g.data.likes === 'porridge' ? 'porridge' : 'bowl') : NEED_PX[k]), cx - 24, cy - 24, 48, 48);
+    c.imageSmoothingEnabled = false; c.drawImage(pxCanvas(k === 'food' ? DISH_PX[g.data.likes] || 'bowl' : NEED_PX[k]), cx - 24, cy - 24, 48, 48);
   });
   if (g.avoid && g.state === 'sitting'){
     const cx = x0 + 46 + keys.length * 66, cy = 45;
-    c.imageSmoothingEnabled = false; c.drawImage(pxCanvas({ onion:'onion', mushroom:'mushroom', dairy:'milk', potato:'potato' }[g.avoid.key] || 'onion'), cx - 22, cy - 22, 44, 44);
+    c.imageSmoothingEnabled = false; c.drawImage(pxCanvas({ onion:'onion', mushroom:'mushroom', dairy:'milk', potato:'potato' }[g.avoid.key] || 'onion'), cx - 24, cy - 24, 48, 48);
     c.strokeStyle = '#C9473A'; c.lineWidth = 6; c.beginPath(); c.arc(cx, cy, 25, 0, Math.PI * 2); c.moveTo(cx - 18, cy + 18); c.lineTo(cx + 18, cy - 18); c.stroke();
   }
   g.bubbleTex.needsUpdate = true;
@@ -6849,11 +7142,12 @@ const UPGRADES = [
   { id:'nookquiet',cat:'Rooms',    name:'Quiet corner',           cost:30,  desc:'A curtain and a little bookshelf by the cot. For guests who want peace and quiet.' },
   { id:'nookview', cat:'Rooms',    name:'Window seat cushions',   cost:25,  desc:'Plump cushions on the bench by the window. For guests who like to watch the snow.' },
   { id:'innsign',  cat:'Outdoors', name:'Lantern-lit inn sign',   cost:60,  desc:'A carved INN sign with a lantern by the front gate. Late travelers see the light, and some nights one more knocks.' },
+  { id:'feeder',  cat:'Outdoors', name:'Bird feeder',            cost:30,  desc:'A little roofed tray on a post in the front yard. The chickadees like it a lot.' },
+  { id:'icehut',  cat:'Outdoors', name:'Ice-fishing hut',        cost:90,  desc:'A small red shack with a stovepipe at the edge of the pond. Smoke curls up from it all night. Pure charm.' },
   { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once: two bowls in one trip, or a quilt and a mug.' },
   { id:'backpack2',cat:'Outdoors', name:'Big trail pack',         cost:90,  need:'backpack', desc:'Carry three things at once.' },
   { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy even when it gets a bit chilly.' },
   { id:'axe',      cat:'Outdoors', name:'Sharp axe',              cost:30,  desc:'One less swing to split a log.' },
-  { id:'shed',     cat:'Outdoors', name:'Wood shed',              cost:80,  desc:'Start each night with 4 extra firewood. Carry up to 12.' },
   { id:'path',     cat:'Outdoors', name:'Shoveled path',          cost:25,  desc:'You get cold 30% slower outside.' },
   { id:'rod',      cat:'Outdoors', name:"Ada's good rod, re-strung", cost:35, desc:'A wider safe zone while you reel, and a moment longer to set the hook.' },
   { id:'bait',     cat:'Outdoors', name:'A tin of bait',          cost:25,  desc:'Fish bite sooner, and golden trout come up more often.' },
@@ -6866,7 +7160,7 @@ const UPGRADES = [
 ];
 const U = id => !!(G && G.up && G.up[id]);
 const unlockedRecipes = () => Object.keys(RECIPES).filter(k => !RECIPES[k].up || U(RECIPES[k].up));
-const woodCap = () => U('shed') ? 12 : 9;
+const woodCap = () => U('shed') ? 12 : 9;   // the wood shed was taken out of the shop (and the yard); old saves that bought it keep the bonus
 
 // Seats guests can take. The armchair is always there; the cot and bench are bought.
 const SEATS = [
@@ -7147,16 +7441,6 @@ prop('spices', g => {
     mesh(new THREE.CylinderGeometry(.037, .037, .02, 6), std(0xD9C3A0), -.22 + i * .11, .13, 0, g);
   });
 });
-prop('shed', g => {
-  g.position.set(5.4, 0, 6.2); g.rotation.y = -.4;
-  const wood = std(0x7A4E31);
-  mesh(new THREE.BoxGeometry(1.6, 1.3, .08), wood, 0, .65, -.6, g);
-  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.08, 1.3, 1.2), wood, s * .8, .65, 0, g);
-  mesh(new THREE.BoxGeometry(1.9, .1, 1.5), std(0x5E3A22), 0, 1.35, 0, g).rotation.x = .15;
-  mesh(new THREE.BoxGeometry(1.95, .1, 1.55), MAT.snowPlain, 0, 1.44, 0, g).rotation.x = .15;
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++){ const l = mesh(new THREE.CylinderGeometry(.11, .11, .9, 6), MAT.log, -.6 + i * .3, .12 + row * .21, -.1, g); l.rotation.x = Math.PI / 2; }
-});
-propCollider('shed', 4.6, 6.2, 5.5, 6.9);
 prop('innsign', g => {
   const m = propClone('Prop_innsign'); if (!m) return;
   g.position.set(3.62, 0, 10.92); g.add(m);   // just inside the fence, right of the gate, the board facing the road
@@ -7165,11 +7449,23 @@ prop('innsign', g => {
       const light = new THREE.PointLight(0xFFB15A, 2.2, 7, 2); light.position.y = -.18; hook.add(light); } }
   collider(3.55, 3.69, 10.85, 10.99);
 });
+const PIT_AT = [5.9, -5.9], HUT_AT = [-1.5, -12.35];   // the hut: on the far shore with its back to the fence, door facing the dock
+{   // the bonfire: a stone ring with three log seats behind the cabin, always there; light it with a log and it keeps you warm out there
+  const g = new THREE.Group(); g.position.set(PIT_AT[0], 0, PIT_AT[1]); scene.add(g);
+  const m = propClone('Prop_firepit');
+  if (m){ g.add(m);
+    const light = new THREE.PointLight(0xFF9A4A, 0, 11, 1.6); light.position.set(0, .75, 0); g.add(light); OUT.pit = { g, light };
+    tag(mesh(new THREE.CylinderGeometry(.62, .62, .6, 8), MAT.invisible, 0, .3, 0, g, { cast:false }), 'firepit');
+    collider(PIT_AT[0] - .75, PIT_AT[0] + .75, PIT_AT[1] - .75, PIT_AT[1] + .75); }
+}
+prop('feeder', g => { g.position.set(FEEDER_AT[0], 0, FEEDER_AT[1]); const m = propClone('Prop_feeder'); if (m) g.add(m); });
+propCollider('feeder', FEEDER_AT[0] - .2, FEEDER_AT[0] + .2, FEEDER_AT[1] - .2, FEEDER_AT[1] + .2);
+prop('icehut', g => { g.position.set(HUT_AT[0], 0, HUT_AT[1]); const m = propClone('Prop_icehut'); if (m) g.add(m); });
+propCollider('icehut', HUT_AT[0] - .8, HUT_AT[0] + .8, HUT_AT[1] - .62, HUT_AT[1] + .62);
 prop('path', g => {
-  const m = std(0xC9D3E2, { roughness:1 }), ridge = MAT.snowPlain;
+  const m = std(0xC9D3E2, { roughness:1 });
   mesh(new THREE.BoxGeometry(1.0, .02, 1.6), m, 1.45, 0, 5.95, g).rotation.y = .45;
-  mesh(new THREE.BoxGeometry(4.2, .02, .8), m, -1.0, 0, 5.55, g);
-  for (let i = 0; i < 9; i++){ const r = mesh(new THREE.IcosahedronGeometry(.16, 0), ridge, -3 + i * .5, .02, 6.0, g); r.scale.y = .5; }
+  mesh(new THREE.BoxGeometry(4.2, .02, .8), m, -1.0, 0, 5.55, g);   // (the row of snow lumps along its edge was taken out: Kevin found it odd)
 });
 prop('sled', g => {
   g.position.set(1.9, 0, 7.0); g.rotation.y = .6;
@@ -7297,13 +7593,15 @@ function dressCabin(){
 dressCabin();
 /* ---------- Chairs you can sit in ---------- */
 const PSEATS = [
-  { id:'seat_rocker', g:() => rocker, p:[-1.75, -1.15], ry:() => rocker.rotation.y, eye:1.08, lapY:.64, name:'the rocking chair', rock:true },
+  { id:'seat_rocker', g:() => rocker, p:[-1.75, -1.15], ry:() => rocker.rotation.y, eye:1.08, lapY:.64, name:'the rocking chair', rock:true, rk:() => rocker },
+  { id:'seat_porch', g:() => OUT.rocker, p:[-.85, 4.15], ry:() => OUT.rocker.rotation.y, eye:1.15, lapY:.7, name:'the porch rocker', rock:true, rk:() => OUT.rocker, porch:true },
   { id:'seat_arm', g:() => guestChair, p:[1.45, -.85], ry:() => guestChair.rotation.y, eye:1.1, lapY:.63, name:'the armchair', guest:0 },
   { id:'seat_dine0', g:() => diningChairs[0], p:[-2.75, .95], ry:() => 0, eye:1.1, lapY:.6, name:'the chair', guest:3 },
   { id:'seat_dine1', g:() => diningChairs[1], p:[-2.75, 2.45], ry:() => Math.PI, eye:1.1, lapY:.6, name:'the chair' },
   { id:'seat_bench', g:() => innProps.bench, p:[-1.3, 2.55], ry:() => Math.PI, eye:1.1, lapY:.62, name:'the bench', guest:2, need:'bench' },
 ];
 PSEATS.forEach(st => { const g = st.g(); if (g) tag(g, st.id); });
+if (OUT.rocker) OUT.rocker.rotation.order = 'YXZ';
 rocker.rotation.order = 'YXZ';   // so the rock is a pitch about the chair's own runners
 // One-time bake of everything that never moves or changes on its own.
 {
@@ -7324,7 +7622,7 @@ rocker.rotation.order = 'YXZ';   // so the rock is a pitch about the chair's own
   scene.children.filter(o => o.name === 'Cabin_porch' || o.name === 'Item_shelf').forEach(o => bakeStatic(o));
   const rack = woodpile.children.find(o => o.name === 'Item_woodrack'); if (rack) bakeStatic(rack);
   // every pine (the yard ones keep their group, so felling and shaking still work)
-  scene.children.forEach(o => { if (!o.isMesh && o.getObjectByName('Item_pine')) bakeStatic(o); });
+  scene.children.forEach(o => { if (!o.isMesh && (o.getObjectByName('Item_pine') || o.children.some(c => /^Tree_/.test(c.name)))) bakeStatic(o); });
 }
 function applyUpgrades(){
   applyDecor();
@@ -7435,16 +7733,12 @@ function resetGuests(){
 const bubbleCache = {};
 function bubbleTex(dish){
   if (bubbleCache[dish]) return bubbleCache[dish];
-  const col = '#' + (RECIPES[dish] ? RECIPES[dish].color : 0xC9792E).toString(16).padStart(6, '0');
   return bubbleCache[dish] = canvasTex(128, 128, g => {
     g.lineJoin = 'round'; g.fillStyle = '#FFF6E8'; g.strokeStyle = '#33241F'; g.lineWidth = 5;
     g.beginPath(); g.roundRect(10, 8, 108, 84, 24); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(54, 90); g.lineTo(64, 116); g.lineTo(76, 90); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#FFF6E8'; g.fillRect(56, 84, 18, 9);
-    g.fillStyle = '#C98582'; g.beginPath(); g.moveTo(30, 52); g.lineTo(98, 52); g.arc(64, 52, 34, 0, Math.PI); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = col; g.beginPath(); g.ellipse(64, 52, 30, 7, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#9A8A80'; g.lineWidth = 4; g.lineCap = 'round';
-    for (const x of [50, 64, 78]){ g.beginPath(); g.moveTo(x, 42); g.quadraticCurveTo(x - 7, 33, x, 22); g.stroke(); }
+    g.imageSmoothingEnabled = false; g.drawImage(pxCanvas(DISH_PX[dish] || 'bowl'), 32, 16, 64, 64);   // the same pixel bowl as everywhere else
   });
 }
 const KEEPSAKES = {
@@ -7640,7 +7934,7 @@ const SNOWCELLS = [], SNOW_POWDER = { mat:null, glow:0 };
   // The porch and path snow is the same snow as the yard: the same colours, the same shader (snowShader) and the same
   // cold glow in the shade, so it reads as one blanket. What gives it away as fresh, diggable snow is its shape: it
   // lies thicker, in soft heaped drifts with a ragged rim where it thins out, and its grain is finer and fluffier
-  // (POWDER_MAP) than the yard's wind-packed crust. With the shovel in your hands it glows faintly warm.
+  // (POWDER_MAP) than the yard's wind-packed crust. (It no longer glows when you hold the shovel: Kevin found that looked bad.)
   const snowM = snowShader(new THREE.MeshStandardMaterial({ color:0xFFFFFF, vertexColors:true, map:POWDER_MAP, roughness:1, metalness:0, flatShading:false, emissive:0x0B1222 }));
   SNOW_POWDER.mat = snowM; SNOW_POWDER.u = { value:new THREE.Color(0, 0, 0) };
   { const shade = snowM.onBeforeCompile;
@@ -7780,9 +8074,6 @@ function drawSnowCell(c, dt){
 let snowFallAcc = 0;
 function updateSnowCells(dt){
   if (!N) return;
-  { const want = heldKey() === 'shovel' ? 1 : 0, P = SNOW_POWDER; P.glow += (want - P.glow) * Math.min(1, dt * 4);   // shovel in hand: the snow you can dig glows
-    const pulse = P.glow * (.5 + .5 * Math.sin(performance.now() / 1000 * 2.6));
-    const gl = P.glow * .1 + pulse * .1; P.u.value.setRGB(gl, gl * .9, gl * .72); }   // a soft warm wash over the whole drift
   const rate = N.snowStop ? 0 : .0022 * (N.event === 'blizzard' ? 2.6 : N.event === 'calm' ? .25 : N.event === 'drift' ? 1.6 : 1);
   snowFallAcc += dt;
   const fall = snowFallAcc >= .25 && mode === 'play';   // fresh snow settles a few times a second, not every frame
@@ -8871,7 +9162,7 @@ function renderLedger(earned){
   panel.innerHTML = `<div class="gkick">Morning after night ${G.night}${G.night <= FINAL_NIGHT ? ' of ' + FINAL_NIGHT : ''} · ${REP_TIERS[repTier()].name}</div><h2 class="gtitle">${guests.length ? 'The inn ledger' : 'A quiet night'}</h2>
     ${guests.length ? `<ul class="ledger">${rows}</ul>` : `<p>Just you, ${G.catName}, and the fire.</p>`}
     ${storyHtml}${letterHtml}${turned}
-    ${G.night !== FINAL_NIGHT ? `<div class="forecast">${pxIcon(weatherKind(G.plan.event, .5), 40)}<div><b>Tomorrow night</b>${G.plan.event ? EVENTS[G.plan.event].fore : 'Steady snow. Nothing out of the ordinary.'}</div></div>` : ''}
+    ${G.night !== FINAL_NIGHT ? `<div class="forecast">${pxIcon(weatherKind(G.plan.event, .5), 44)}<div><b>Tomorrow night</b>${G.plan.event ? EVENTS[G.plan.event].fore : 'Steady snow. Nothing out of the ordinary.'}</div></div>` : ''}
     <div class="purse"><span>Earned last night<b>+${earned}</b></span><span>Coins<b>${G.coins}</b></span></div>
     <div class="gbtns"><button class="tbtn primary" id="btnNext" type="button">Light the fire for night ${G.night + 1}</button><button class="tbtn" id="btnShop" type="button">Visit the shop</button></div>`;
   $('#btnShop').addEventListener('click', () => { renderShop(earned); });
@@ -9902,14 +10193,14 @@ function sitDown(st){
   // Biscuit was napping there? She moves (and may well end up on your lap)
   if (cat.position.y > .3 && Math.hypot(cat.position.x - st.p[0], cat.position.z - st.p[1]) < .5){ CAT.act = null; catGoTo(N.fire > 30 ? 'rug' : 'tree'); }
   SFX.thud();
-  toast(st.rock ? 'You settle into the rocking chair. Press E or move to get up.' : 'You sit down. Press E or move to get up.');
+  toast(st.porch ? 'You settle into the porch rocker. Press E or move to get up.' : st.rock ? 'You settle into the rocking chair. Press E or move to get up.' : 'You sit down. Press E or move to get up.');
 }
 function standUp(){
   const st = player.seat; if (!st) return;
   player.seat = null;
   const ry = st.ry(), fx = Math.sin(ry), fz = Math.cos(ry);
   player.pos.set(st.p[0] + fx * .75, 0, st.p[1] + fz * .75); collide(player.pos);
-  if (st.rock) rocker.rotation.x = 0;
+  if (st.rock) st.rk().rotation.x = 0;
   if (CAT.spot === 'lap' && cat.position.y < .3){ CAT.path = []; CAT.dyn = null; CAT.spot = 'floor'; CAT.pose = 'sit'; CAT.timer = 3; }
   else if (CAT.spot === 'lap'){   // the cat in your lap hops down
     const p = catSpotNear(cat.position.x, cat.position.z, [.55, .75]) || HUB;
@@ -9923,7 +10214,7 @@ function seatUpdate(dt){
   player.y = 0; player.vy = 0; player.bob *= Math.pow(.02, dt);
   if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.Space){ standUp(); return; }
   if (seatTaken(st)){ standUp(); toast('You get up so your guest can have the seat.'); return; }
-  if (st.rock){ player.rockT += dt; rocker.rotation.x = Math.sin(player.rockT * 1.5) * .07; }
+  if (st.rock){ player.rockT += dt; st.rk().rotation.x = Math.sin(player.rockT * 1.5) * .07; }
 }
 function updatePlayer(dt){
   if (mode !== 'play') return;
@@ -9957,7 +10248,7 @@ function updateCamera(t){
   if (mode === 'title' || window.__camOverride) return;
   if (mode === 'decor'){ decorCam(); return; }   // the decorating screen frames what you're choosing
   if (player.seat){
-    const st = player.seat, ry = st.ry(), fx = Math.sin(ry), fz = Math.cos(ry), rk = st.rock ? rocker.rotation.x : 0;
+    const st = player.seat, ry = st.ry(), fx = Math.sin(ry), fz = Math.cos(ry), rk = st.rock ? st.rk().rotation.x : 0;
     const fwd = .1 + Math.sin(rk) * .55, up = st.eye - (1 - Math.cos(rk)) * .5;
     camera.position.set(st.p[0] + fx * fwd, up, st.p[1] + fz * fwd);
     camera.rotation.set(player.pitch + rk * .5, player.yaw, 0);
@@ -10173,7 +10464,7 @@ function promptFor(id){
     const st = PSEATS.find(x => x.id === id); if (!st || (st.need && !U(st.need))) return null;
     if (player.seat) return player.seat === st ? ['Get up', ''] : null;
     if (seatTaken(st)) return ['Someone is sitting there', '', true];
-    return ['Sit in ' + st.name, st.rock ? 'rock by the fire' : ''];
+    return ['Sit in ' + st.name, st.porch ? 'rock and watch the yard' : st.rock ? 'rock by the fire' : ''];
   }
   if (id === 'lanternhook' && N.lanternDown) return ['The lantern is set down', 'pick it up and bring it back here', true];
   if (id === 'lanternhook') return N.lantern ? ['Hang up the lantern', ''] : ['Take the lantern', 'light the way outside'];
@@ -10181,6 +10472,7 @@ function promptFor(id){
   if (id === 'pond' && !G.hasRod) return ['You need a fishing rod', "Ada's rests on the rack at the head of the dock", true];
   if (id === 'pond') return FISH.on ? null : ['Cast a line', (U('bait') ? 'baited hook · ' : '') + 'perch, trout, char... and something golden, they say'];
   if (id === 'ice') return ['Thick ice', 'Fish from the open water at the end of the dock', true];
+  if (id === 'firepit') return N.pit ? ['The fire pit is burning', 'sit close to stay warm', true] : ['Light the fire pit', N.wood > 0 ? 'uses 1 firewood · keeps you warm out back' : 'needs a piece of firewood'];
   if (id === 'brazier') return N.brazier ? ['The brazier is burning', 'stand close to stay warm', true] : ['Light the brazier', N.wood > 0 ? 'uses 1 firewood · keeps you warm out here' : 'needs a piece of firewood'];
   if (id === 'bell') return !G.gifts.bell ? null : N.bellRung ? ["Ada's supper bell", 'already rung tonight', true] : ['Ring the supper bell', 'once a night: everyone waits a little longer'];
   if (id.startsWith('glint')){ const G2 = glints[+id.slice(5)]; return G2 && !G2.found && G2.s.visible ? ['Something glints in the snow', 'pick it up'] : null; }
@@ -10287,6 +10579,7 @@ function interactNow(byKey){
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'plantern'){ takePlacedLantern(); return; }
   if (id === 'lanternhook' && N.lanternDown){ SFX.wood(); return; }
+  if (id === 'firepit'){ lightPit(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
   if (id === 'lanternhook'){ N.lantern = true; SFX.pickup(); toast('You take the lantern. Things glint in the snow when it is lit. Hang it back up by the door.'); refreshHands(); return; }
   if (id.startsWith('glint')){ takeGlint(+id.slice(5)); return; }
@@ -10670,49 +10963,136 @@ function fishPortrait(k){
   return FISH_PORTRAITS[k] = cv;
 }
 const pondGroup = new THREE.Group(); scene.add(pondGroup);
-// The water in the ice hole: deep teal fading to near-black in the middle, little wind ripples, rings spreading from the bobber,
-// moonlight glinting off the crests, the sky in it at a glancing angle, a frosty slush lip at the ice edge, warm brazier light.
+/* The water in the ice hole. Cold deep water, not a flat black disc:
+   - the surface is a few layers of slow noise drifting different ways (calm, no river flow), with lapping rings round the
+     dock's posts and the stones, rings from the bobber, and short-lived rings from fish rises, bites and bubbles (pondRing);
+   - you see INTO it straight down (navy, deeper in the middle, the ice ledge going under round the rim) and the world ON it
+     at a glancing angle (Fresnel): the night sky, the ragged black line of the spruce tops, the moon;
+   - the dock lantern and the brazier draw broken warm streaks that move with the ripples, and light the top of the water;
+   - at the rim a dark wet band and a thin lip of grey slush; round the stones a wet collar. */
+const WATER_RINGS = 6;
 const WATER_MAT = new THREE.ShaderMaterial({
-  uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime:{ value:0 }, uR:{ value:1.04 }, uBob:{ value:new THREE.Vector3(0, -9, 0) }, uBobAmp:{ value:0 }, uGlow:{ value:new THREE.Color(0xFF9A4A) }, uGlowAmt:{ value:0 } }]),
+  uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime:{ value:0 }, uBob:{ value:new THREE.Vector3(0, -9, 0) }, uBobAmp:{ value:0 }, uGlow:{ value:new THREE.Color(0xFF9A4A) }, uGlowAmt:{ value:0 },
+    uLamp:{ value:new THREE.Vector3(0, -50, 0) }, uBrz:{ value:new THREE.Vector3(0, -50, 0) }, uHole:{ value:new THREE.Vector3(0, 0, 1) }, uMoon:{ value:new THREE.Vector3(-.5, .7, .5).normalize() },
+    uSky:{ value:new THREE.Color(0x111a2e) }, uPosts:{ value:new THREE.Vector4(0, -50, 0, -50) }, uRocks:{ value:new THREE.Vector4(0, -50, 0, -50) }, uRockR:{ value:new THREE.Vector2(.1, .1) } }]),
   fog:true, transparent:true,
-  vertexShader:`varying vec2 vP; varying vec3 vW;
+  vertexShader:`varying vec3 vW;
     #include <fog_pars_vertex>
-    void main(){ vP = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+    void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
     }`,
-  fragmentShader:`uniform float uTime, uR, uBobAmp, uGlowAmt; uniform vec3 uBob, uGlow; varying vec2 vP; varying vec3 vW;
+  fragmentShader:`uniform float uTime, uBobAmp, uGlowAmt; uniform vec3 uBob, uGlow, uLamp, uBrz, uHole, uMoon, uSky; uniform vec4 uPosts, uRocks; uniform vec2 uRockR;
+    uniform vec4 uRings[${WATER_RINGS}];
+    varying vec3 vW;
     #include <fog_pars_fragment>
+    float wH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float wN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wH(i), wH(i + vec2(1, 0)), f.x), mix(wH(i + vec2(0, 1)), wH(i + vec2(1, 1)), f.x), f.y); }
+    float rockD(vec2 w){ return min(length(w - uRocks.xy) - uRockR.x, length(w - uRocks.zw) - uRockR.y); }
+    float wave(vec2 w){
+      float t = uTime;
+      float h = wN(w * 2.4 + vec2(t * .10, t * .035)) * .5 + wN(w * 4.7 - vec2(t * .06, -t * .09)) * .32 + wN(w * 9.8 + vec2(-t * .15, t * .12)) * .16 + wN(w * 21. - vec2(t * .3, t * .22)) * .05;
+      h *= .55;
+      float dp = min(length(w - uPosts.xy), length(w - uPosts.zw));            // the water lapping at the dock posts
+      h += sin(dp * 44. - t * 2.4) * exp(-dp * 6.5) * .06;
+      float dr = max(rockD(w), 0.);                                              // and round the stones
+      h += sin(dr * 50. - t * 2.1) * exp(-dr * 9.) * .05;
+      vec2 bd = w - uBob.xz; float db = length(bd);                              // the bobber
+      h += cos(db * 52. - t * 7.) * exp(-db * 3.5) * uBobAmp * .28;
+      for (int i = 0; i < ${WATER_RINGS}; i++){ vec4 R = uRings[i]; float age = t - R.z;   // rises, bites, bubbles: a ring that spreads and fades
+        if (age > 0. && age < 4.){ float f = length(w - R.xy) - age * .3; h += sin(f * 60.) * exp(-f * f * 110.) * exp(-age * 1.2) * R.w; } }
+      return h;
+    }
     void main(){
-      float r = length(vP) / uR;
-      vec2 p = vP * 9.0;
-      float a1 = p.x * 1.3 + uTime * 1.1, a2 = p.y * 1.7 - uTime * .9, a3 = (p.x + p.y) * 2.3 + uTime * 1.7, a4 = (p.x - p.y * .6) * 3.1 - uTime * 2.3;
-      float h = sin(a1) * .5 + sin(a2) * .5 + sin(a3) * .25 + sin(a4) * .12;
-      vec2 g = vec2(cos(a1) * .65 + cos(a3) * .57 + cos(a4) * .37, cos(a2) * .85 + cos(a3) * .57 - cos(a4) * .22);
-      vec2 bd = vW.xz - uBob.xz; float db = length(bd);
-      float ring = cos(db * 52.0 - uTime * 7.0) * exp(-db * 3.5) * uBobAmp;
-      g += (bd / max(db, 1e-3)) * ring * 2.2; h += ring;
-      vec3 n = normalize(vec3(-g.x * .07, 1.0, -g.y * .07));
-      vec3 v = normalize(cameraPosition - vW);
-      float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-      vec3 deep = vec3(.002, .007, .012), mid = vec3(.006, .026, .04), shallow = vec3(.022, .075, .095);
-      vec3 col = mix(deep, mid, smoothstep(.0, .7, r)); col = mix(col, shallow, smoothstep(.62, .95, r));
-      col = mix(col, vec3(.045, .07, .13), fres * .7);                      // the night sky in it at a glancing angle
-      vec3 L = normalize(vec3(-.4, .8, -.45)); float sp = pow(max(dot(n, normalize(L + v)), 0.0), 140.0);
-      col += vec3(.6, .7, .85) * sp * .7;                                   // moonlight on the ripples
-      col += uGlow * uGlowAmt * .25 * (.2 + .6 * fres) * (.6 + .4 * h);            // the brazier's warmth
-      col += vec3(.4, .5, .6) * max(ring, 0.0) * .12;                       // bright crests on the bobber's rings
-      col *= .3; col += vec3(.5, .6, .75) * sp * .4;   // the scene is exposed for a dark night: keep the hole darker than the snow round it
-      float edge = smoothstep(.84, .985, r + h * .025);
-      col = mix(col, vec3(.05, .07, .09) + h * .006, edge * .85);               // a lip of frosty slush where the water meets the ice
-      gl_FragColor = vec4(col, mix(.9, 1.0, max(fres, edge)));
+      vec2 w = vW.xz; float r = length(w - uHole.xy) / uHole.z;
+      const float e = .012; float h0 = wave(w);
+      vec2 g = vec2(wave(w + vec2(e, 0.)) - h0, wave(w + vec2(0., e)) - h0) / e;
+      vec3 n = normalize(vec3(-g.x * .15, 1., -g.y * .15));
+      vec3 v = normalize(cameraPosition - vW); float nv = max(dot(n, v), 0.);
+      float F = .34 + .66 * pow(1. - nv, 3.);   // far more mirror than real water: at night that's the only way the ripples read
+      // looking in: cold navy, a little uneven, deepest in the middle, the ice ledge showing pale through the water round the rim
+      float vr = wN(w * 1.2 + 7.) * .6 + wN(w * 3.1 - 2.) * .4;
+      vec3 body = mix(vec3(.003, .008, .02), vec3(.01, .024, .046), vr * .7 + smoothstep(.3, .85, r) * .45);
+      body *= .8 + h0 * .5;                                                     // troughs a shade deeper than crests
+      body = mix(body, vec3(.028, .055, .075), smoothstep(.72, .95, r) * (.55 + .45 * wN(w * 6. + 3.)) * (1. - F));
+      float dl = dot(uLamp.xz - w, uLamp.xz - w);
+      body += vec3(1., .58, .28) * .028 / (1. + dl * 2.2);                       // the lantern lighting the top of the water
+      body += uGlow * uGlowAmt * .02 / (1. + dot(uBrz.xz - w, uBrz.xz - w) * .8);
+      // looking across: the world mirrored, broken up by the ripples
+      vec3 Rv = reflect(-v, n); float el = Rv.y, az = atan(Rv.z, Rv.x);
+      vec3 sky = mix(uSky * 4. + vec3(.012, .014, .016), uSky * 1.5, smoothstep(.3, 1.2, el));   // the night sky, paler low down
+      float tl = .36 + wN(vec2(az * 7., 1.)) * .3 + wN(vec2(az * 26., 4.)) * .07;    // the spruce tops round the pond, black against the sky, with snow on the boughs
+      vec3 trees = vec3(.004, .008, .01) + vec3(.035, .042, .055) * smoothstep(.6, .78, wN(vec2(az * 40., el * 30.)));
+      vec2 sg = vec2(az * 70., el * 70.); float star = step(.982, wH(floor(sg))) * smoothstep(.4, .1, length(fract(sg) - .5));
+      sky += vec3(.45, .5, .65) * star * .5;                                     // stars, broken up and twinkling on the ripples
+      sky = mix(mix(trees, sky, .3), sky, smoothstep(tl - .05, tl + .05, el));
+      float md = max(dot(Rv, uMoon), 0.); sky += vec3(.7, .78, .9) * (pow(md, 900.) * 1.2 + pow(md, 120.) * .015);
+      vec3 col = mix(body, sky * 1.5, F);
+      // highlights where the lights catch the ripples: a sharp glint and a soft streak, moving with the surface
+      vec3 L = uLamp - vW; float ld = length(L); L /= ld; float nh = max(dot(n, normalize(L + v)), 0.);
+      col += vec3(1., .66, .33) * (pow(nh, 500.) * 1. + pow(nh, 60.) * .07 + pow(nh, 14.) * .012) / (1. + ld * ld * .18);
+      vec3 B = uBrz - vW; float bdist = length(B); B /= bdist; float nb = max(dot(n, normalize(B + v)), 0.);
+      col += vec3(1., .6, .28) * (pow(nb, 200.) * 1.6 + pow(nb, 50.) * .05) / (1. + bdist * bdist * .12) * uGlowAmt * 2.;
+      float nm = max(dot(n, normalize(uMoon + v)), 0.); col += vec3(.55, .65, .82) * (pow(nm, 320.) * .5 + pow(nm, 24.) * .006);   // moonlight: glints and a faint sheen
+      // the rim: water darkens where it runs under the ice, then a thin ragged lip of grey slush
+      float rr = r + h0 * .02 + (wN(w * 13.) - .5) * .035;
+      col *= 1. - smoothstep(.82, .95, rr) * .35;
+      float lip = smoothstep(.945, .995, rr);
+      col = mix(col, vec3(.055, .07, .085), lip * .85);
+      // the stones: a dark wet collar, and a thin pale line where the water touches
+      float rd = rockD(w);
+      col *= mix(.55, 1., smoothstep(.0, .14, rd));
+      col = mix(col, vec3(.09, .11, .13), (1. - smoothstep(.0, .025, abs(rd - .01))) * .5);
+      gl_FragColor = vec4(col, mix(.86, 1., max(F, lip)));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       #include <fog_fragment>
     }`,
 });
+// a ring on the pond water (a fish rising, a bite, a bubble): the oldest of the six slots is reused
+let waterRingN = 0;
+function pondRing(x, z, amp = 1){ const U = WATER_MAT.uniforms.uRings.value[waterRingN++ % WATER_RINGS]; U.set(x, z, WATER_MAT.uniforms.uTime.value, amp); }
+WATER_MAT.uniforms.uRings = { value:Array.from({ length:WATER_RINGS }, () => new THREE.Vector4(0, -50, -99, 0)) };
 var rackRod = [];   // var: applyGifts may ask about it before this line runs
 function updateRackRod(){ (rackRod || []).forEach(o => { o.visible = !(G && G.hasRod); }); }
 let pondWater = null, pondWaterBase = null; const fishShadows = [];
+/* The pond ice is not one flat colour: wind-streaked powder snow drifts across it in soft patches, the clear black ice
+   between them shows the depth (glossy, so the lantern, the brazier and the moon glint in it), fine white cracks run
+   through it, it frosts over toward the shore, and round the fishing hole it turns to grey wet slush. All in the shader,
+   so there are no flat decals lying on top. */
+function iceMaterial(){
+  const m = new THREE.MeshStandardMaterial({ color:0x8DB4CB, roughness:.12, metalness:.2, emissive:0x12283A, emissiveIntensity:.35, flatShading:true });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uPond = { value:new THREE.Vector4(POND.c[0], POND.c[1], POND.rx, POND.rz) }; sh.uniforms.uHole = { value:new THREE.Vector3(POND.hole[0], POND.hole[1], POND.holeR) };
+    sh.vertexShader = 'varying vec3 vIceW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIceW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = `varying vec3 vIceW; uniform vec4 uPond; uniform vec3 uHole;
+      float iH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float iN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(iH(i), iH(i + vec2(1, 0)), f.x), mix(iH(i + vec2(0, 1)), iH(i + vec2(1, 1)), f.x), f.y); }
+      float iF(vec2 p){ return iN(p) * .55 + iN(p * 2.1 + 3.7) * .3 + iN(p * 4.7 - 1.3) * .15; }
+    ` + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { vec2 w = vIceW.xz;
+        float e = length((w - uPond.xy) / uPond.zw);                                   // 0 in the middle, 1 at the shore
+        float dh = length(w - uHole.xy) / uHole.z;                                     // 1 at the fishing hole's rim
+        float powder = smoothstep(.56, .74, iF(vec2(w.x * .5, w.y * 1.8) + 2.)) * (.55 + .45 * smoothstep(.3, .9, e));   // streaks along the wind
+        powder *= smoothstep(1.25, 1.9, dh);                                           // swept off round the hole (people stand there)
+        float frost = smoothstep(.84, 1.0, e + (iN(w * 3.) - .5) * .1);               // frosted ice along the shore
+        float clear = (1. - powder) * (1. - frost) * smoothstep(.15, .55, iF(w * .9 + 9.));
+        float crk = 1. - smoothstep(.0, .035, abs(iF(w * 1.3 + 5.) - .5));              // fine cracks, a few
+        crk *= (1. - powder) * smoothstep(.55, .8, iN(w * .7 + 1.));
+        float slush = smoothstep(1.45, 1.05, dh);
+        vec3 ice = diffuseColor.rgb;
+        ice = mix(ice, vec3(.09, .19, .26), clear * .85);                               // clear black ice: you see down into it
+        ice = mix(ice, vec3(.78, .87, .93), frost * .8);
+        ice = mix(ice, vec3(.9, .94, .98), crk * .55);
+        ice = mix(ice, vec3(.6, .66, .72), slush * .7);                                // wet grey slush round the hole
+        ice = mix(ice, vec3(.9, .93, .97), powder * .85);
+        diffuseColor.rgb = ice;
+        roughnessFactor = mix(mix(roughnessFactor, .05, clear), .95, max(max(powder, frost * .7), slush * .5));
+        iceMetal = 1. - max(powder, frost * .6); }`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= iceMetal;')
+      .replace('void main() {', 'void main() {\n float iceMetal = 1.;');
+  };
+  return m;
+}
 {
   const P = POND, rnd = rng(77);
   const edge = (a, k = 1) => [P.c[0] + Math.cos(a) * P.rx * k * (1 + Math.sin(a * 3 + .7) * .07 + Math.sin(a * 7) * .03), P.c[1] + Math.sin(a) * P.rz * k * (1 + Math.cos(a * 4) * .06)];
@@ -10721,33 +11101,68 @@ let pondWater = null, pondWaterBase = null; const fishShadows = [];
   const hole = new THREE.Path(); for (let i = 0; i <= 28; i++){ const a = i / 28 * Math.PI * 2, r = P.holeR * (1 + Math.sin(a * 5) * .06); const x = P.hole[0] + Math.cos(a) * r, z = P.hole[1] + Math.sin(a) * r; i ? hole.lineTo(x, -z) : hole.moveTo(x, -z); }
   shape.holes.push(hole);
   const iceGeo = new THREE.ExtrudeGeometry(shape, { depth:.06, bevelEnabled:false }); iceGeo.rotateX(-Math.PI / 2);
-  const ice = new THREE.Mesh(iceGeo, new THREE.MeshStandardMaterial({ color:0x8DB4CB, roughness:.12, metalness:.25, emissive:0x12283A, emissiveIntensity:.35, flatShading:true })); ice.position.y = -.04; ice.receiveShadow = true; pondGroup.add(ice);
+  const ice = new THREE.Mesh(iceGeo, iceMaterial()); ice.position.y = -.04; ice.receiveShadow = true; pondGroup.add(ice);
   tag(ice, 'ice');
-  // windblown snow lying on the ice
-  for (let i = 0; i < 11; i++){ const a = rnd() * Math.PI * 2, k = .35 + rnd() * .55, [x, z] = edge(a, k); if (Math.hypot(x - P.hole[0], z - P.hole[1]) < P.holeR + .5) continue;
-    const sn = mesh(new THREE.CircleGeometry(.3 + rnd() * .55, 7), MAT.snowPlain, x, .03, z, pondGroup, { cast:false }); sn.rotation.x = -Math.PI / 2; sn.scale.set(1.6, 1, 1); sn.rotation.z = rnd() * 3; }
   // the open water: dark, rippling, with fish shadows turning slowly beneath
   pondWater = mesh(new THREE.CircleGeometry(P.holeR * 1.04, 48), WATER_MAT, P.hole[0], -.015, P.hole[1], pondGroup, { cast:false });
+  { const bed = mesh(new THREE.CircleGeometry(P.holeR * 1.1, 32), new THREE.MeshBasicMaterial({ color:0x01050B }), P.hole[0], -.024, P.hole[1], pondGroup, { cast:false, receive:false }); bed.rotation.x = -Math.PI / 2; }   // the deep water under the hole: dark, so lit snow never shows through (the yard's snow blanket runs under the pond at -.03, so this sits just above it)
+  { const U = WATER_MAT.uniforms; U.uHole.value.set(P.hole[0], P.hole[1], P.holeR); U.uPosts.value.set(P.dockX - .5, P.dock0 - 1.75, P.dockX + .5, P.dock0 - 1.75);
+    U.uMoon.value.copy(moon.position).sub(moon.target.position).normalize(); }
+  // two stones breaking the water on the far side of the hole, half sunk, the water lapping round them
+  if (MODELS.pond) [[2.05, .8, 2, .85], [1.4, .86, 3, .7]].forEach(([a, k, n, sc], i) => { const st = pondClone('Pond_stone' + n); if (!st) return;
+    const x = P.hole[0] + Math.cos(a) * P.holeR * k, z = P.hole[1] - Math.sin(a) * P.holeR * k;
+    st.position.set(x, -.06, z); st.rotation.y = i * 2.3 + .4; st.scale.setScalar(sc); pondGroup.add(st);
+    const bb = new THREE.Box3().setFromObject(st), rr = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * .42;
+    const U = WATER_MAT.uniforms; if (i) { U.uRocks.value.z = x; U.uRocks.value.w = z; U.uRockR.value.y = rr; } else { U.uRocks.value.x = x; U.uRocks.value.y = z; U.uRockR.value.x = rr; } });
   pondWater.rotation.x = -Math.PI / 2; pondWaterBase = pondWater.geometry.attributes.position.array.slice(); tag(pondWater, 'pond');
-  for (let i = 0; i < 3; i++){ const sh = mesh(new THREE.CircleGeometry(.09, 10), new THREE.MeshBasicMaterial({ color:0x05121A, transparent:true, opacity:.55, depthWrite:false }), P.hole[0], -.035, P.hole[1], pondGroup, { cast:false });
+  for (let i = 0; i < 3; i++){ const sh = mesh(new THREE.CircleGeometry(.09, 10), new THREE.MeshBasicMaterial({ color:0x05121A, transparent:true, opacity:.55, depthWrite:false }), P.hole[0], -.019, P.hole[1], pondGroup, { cast:false });
     sh.rotation.x = -Math.PI / 2; sh.scale.set(2.4, 1, 1); sh.userData = { a:rnd() * 6, r:.25 + i * .2, sp:.25 + rnd() * .3 }; fishShadows.push(sh); }
   // broken ice round the hole
   for (let i = 0; i < 9; i++){ const a = rnd() * Math.PI * 2, r = P.holeR * (.75 + rnd() * .25);
     const ch = mesh(new THREE.DodecahedronGeometry(.06 + rnd() * .07, 0), new THREE.MeshStandardMaterial({ color:0xD8E8F0, roughness:.2, transparent:true, opacity:.9, flatShading:true }), P.hole[0] + Math.cos(a) * r, 0, P.hole[1] + Math.sin(a) * r, pondGroup, { cast:false }); ch.scale.y = .35; ch.userData.float = rnd() * 6; }
-  // the shore: snow banks, rocks, reeds
-  for (let i = 0; i < 26; i++){ const a = i / 26 * Math.PI * 2 + rnd() * .2, [x, z] = edge(a, 1.06);
-    if (Math.abs(x - P.dockX) < .8 && z > P.c[1]) continue;   // keep the dock's footing clear
-    const b = mesh(new THREE.SphereGeometry(.28 + rnd() * .22, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), MAT.snowPlain, x, -.04, z, pondGroup, { cast:false }); b.scale.set(1.7, .28 + rnd() * .2, 1); b.rotation.y = -a;
+  // the shore: low drifts of the yard's own snow lapping onto the ice (same material, so the bank and the yard are one), a
+  // thin frosted ice shelf along the edge, a few stones half under the snow, reeds in two or three stands rather than
+  // dotted evenly round, and short frozen grass between
+  const clearShore = (x, z) => !(Math.abs(x - P.dockX) < .9 && z > P.c[1]) && !(Math.abs(x - HUT_AT[0]) < 1.3 && Math.abs(z - HUT_AT[1]) < 1.2) && Math.hypot(x - POND.brazier[0], z - POND.brazier[1]) > .7;
+  const pond2 = !!MODELS.pond;
+  for (let i = 0; i < 22; i++){ const a = i / 22 * Math.PI * 2 + rnd() * .2, [x, z] = edge(a, 1.07 + rnd() * .05);
+    if (!clearShore(x, z) || rnd() < .25) continue;
+    const b = mesh(pileGeo, pileMat, x, -.05, z, pondGroup, { cast:false }); b.scale.set(.6 + rnd() * .5, .2 + rnd() * .14, .32 + rnd() * .16); b.rotation.y = -a + Math.PI / 2 + (rnd() - .5) * .3; }
+  { const shelf = new THREE.Shape(), N2 = 72;   // the ice shelf: a ragged inner edge, frozen a touch proud of the pond ice
+    for (let i = 0; i <= N2; i++){ const [x, z] = edge(i / N2 * Math.PI * 2, 1.02); i ? shelf.lineTo(x, -z) : shelf.moveTo(x, -z); }
+    const inner = new THREE.Path(); for (let i = N2; i >= 0; i--){ const a = i / N2 * Math.PI * 2, k = .9 + (i % 2 ? .03 : 0) + gNoise(Math.cos(a) * 2 + 4, Math.sin(a) * 2) * .05, [x, z] = edge(a, k); i === N2 ? inner.moveTo(x, -z) : inner.lineTo(x, -z); }
+    shelf.holes.push(inner);
+    const sg = new THREE.ExtrudeGeometry(shelf, { depth:.012, bevelEnabled:false }); sg.rotateX(-Math.PI / 2);
+    const sm = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color:0xC8DAE6, roughness:.45, metalness:.1, emissive:0x1A2A3A, emissiveIntensity:.35, flatShading:true }));
+    sm.position.y = .018; sm.receiveShadow = true; pondGroup.add(sm); tag(sm, 'ice'); }
+  if (pond2){
+    [[.35, 1.1, 1, 1.1], [1.25, 1.12, 2, .8], [2.2, 1.1, 3, 1.25], [3.4, 1.12, 1, .9], [4.3, 1.08, 2, 1.0], [5.5, 1.12, 3, .85], [2.75, 1.16, 2, .7]].forEach(([a, k, n, sc]) => {
+      const [x, z] = edge(a, k); if (!clearShore(x, z)) return; const st = pondClone('Pond_stone' + n); if (!st) return;
+      st.position.set(x, -.02, z); st.rotation.y = rnd() * 6; st.scale.setScalar(sc); pondGroup.add(st); });
+    // reed stands where the shore is shallow: the far left, the far right, and a few by the dock's foot
+    [[2.75, 6, .12], [.55, 5, .1], [1.75, 3, .08], [5.05, 3, .1]].forEach(([a0, n, spread]) => { for (let i = 0; i < n; i++){
+      const a = a0 + (rnd() - .5) * spread * 4, [x, z] = edge(a, .95 + rnd() * .1); if (!clearShore(x, z)) continue;
+      const rd = pondClone(i % 3 === 2 ? 'Pond_reedsB' : 'Pond_reedsA'); if (!rd) continue;
+      rd.position.set(x, -.02, z); rd.rotation.y = rnd() * 6; rd.scale.setScalar(.8 + rnd() * .45); pondGroup.add(rd); } });
+    for (let i = 0; i < 9; i++){ const a = rnd() * Math.PI * 2, [x, z] = edge(a, 1.12 + rnd() * .12); if (!clearShore(x, z)) continue;   // frozen grass poking through
+      const g = pondClone('Pond_reedsB'); if (g){ g.position.set(x, -.03, z); g.rotation.y = rnd() * 6; g.scale.set(.7, .5 + rnd() * .3, .7); pondGroup.add(g); } }
+    // a sawn stump to sit on by the brazier
+    const sp = pondClone('Pond_stump'); if (sp){ sp.position.set(POND.brazier[0] - .75, 0, POND.brazier[1] + .35); sp.rotation.y = 2.4; pondGroup.add(sp); collider(POND.brazier[0] - 1.0, POND.brazier[0] - .5, POND.brazier[1] + .1, POND.brazier[1] + .6); }
+  } else for (let i = 0; i < 26; i++){ const a = i / 26 * Math.PI * 2 + rnd() * .2, [x, z] = edge(a, 1.06);   // (older models: the first shore)
+    if (!clearShore(x, z)) continue;
     if (rnd() < .45){ const rk = extraClone(rnd() < .5 ? 'Pond_rock1' : 'Pond_rock2'); if (rk){ rk.position.set(x + (rnd() - .5) * .4, -.02, z + (rnd() - .5) * .4); rk.rotation.y = rnd() * 6; rk.scale.setScalar(.8 + rnd() * .7); pondGroup.add(rk); } }
     if (rnd() < .4){ const [rx, rz] = edge(a + (rnd() - .5) * .1, .97), rd = extraClone('Pond_reeds'); if (rd){ rd.position.set(rx, -.02, rz); rd.rotation.y = rnd() * 6; rd.scale.setScalar(.85 + rnd() * .4); pondGroup.add(rd); } }
   }
-  // the dock: weathered planks out over the ice to the open water, on posts
-  { const d = extraClone('Pond_dock'); if (d){ d.position.set(P.dockX, 0, P.dock0); pondGroup.add(d); } }
+  // the dock: weathered planks out over the ice to the open water, on posts, a lantern on a pole at its far corner
+  { const d = pondClone('Pond_dock2') || extraClone('Pond_dock'); if (d){ d.position.set(P.dockX, 0, P.dock0); pondGroup.add(d);
+    const lamp = d.getObjectByName('DockLamp');
+    if (lamp){ glowLantern(d, 1.1); d.traverse(o => { if (o.isMesh && /LanternGlass|LanternFlame/.test(o.material.name)) o.castShadow = false; });
+      const l = new THREE.PointLight(0xFFB566, 3.2, 7, 1.5); lamp.add(l); POND.lamp = l; POND.lampAt = new THREE.Vector3(); } } }
   collider(P.dockX - .6, P.dockX + .6, -12.4, P.dock1 - .15);   // the hole and the ice past the dock: no walking on thin ice
   // Ada's rod rack at the head of the dock
   { const rk = extraClone('Pond_rack'); if (rk){ rk.traverse(o => { if (o.isMesh && /RackRod/.test(o.name)) rackRod.push(o); }); { const hb = mesh(new THREE.BoxGeometry(.25, 1.3, .25), MAT.invisible, 0, .7, 0, rk, { cast:false }); rackRod.push(hb); } rackRod.forEach(o => tag(o, 'rodrack')); rk.position.set(P.dockX + .95, 0, P.dock0 + .35); rk.rotation.y = -Math.PI / 2 + .2; pondGroup.add(rk); collider(P.dockX + .8, P.dockX + 1.1, P.dock0 + .05, P.dock0 + .65); } }
   // pines round the back of the garden
-  [[-6.6, -11.8, 1.2], [-4.4, -12.4, 1.0], [3.6, -12.3, 1.25], [6.4, -11.2, 1.05], [6.8, -7.6, .9], [-6.9, -8.4, .95], [1.2, -12.6, .8]].forEach(([x, z, sc]) => { pine(x, z, sc); collider(x - .3 * sc, x + .3 * sc, z - .3 * sc, z + .3 * sc); });
+  [[-6.6, -11.8, 1.2], [-4.4, -12.4, 1.0], [3.6, -12.3, 1.25], [6.4, -11.2, 1.05], [6.8, -7.6, .9], [-6.9, -8.4, .95], [1.2, -12.6, .8]].forEach(([x, z, sc], i) => { pine(x, z, sc, TREE_KINDS[(i * 3 + 1) % 4]); collider(x - .3 * sc, x + .3 * sc, z - .3 * sc, z + .3 * sc); });
   // a pond collider for the ice that isn't by the dock: you fish from the planks, not the ice
   collider(P.c[0] - P.rx * .78, P.dockX - .55, P.c[1] - P.rz * .7, P.c[1] + P.rz * .55); collider(P.dockX + .55, P.c[0] + P.rx * .78, P.c[1] - P.rz * .7, P.c[1] + P.rz * .55);
 }
@@ -10757,7 +11172,7 @@ const brazier = new THREE.Group(); brazier.position.set(POND.brazier[0], 0, POND
   const flames = m && m.getObjectByName('BrazierFlames') || new THREE.Group();
   flames.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .9; o.material.depthWrite = false; o.castShadow = false; } });
   flames.visible = false; brazier.userData.flames = flames; brazier.userData.fy = flames.scale.y;
-  brazier.userData.light = new THREE.PointLight(0xFF9A4A, 0, 7, 1.8); brazier.userData.light.position.y = 1.0; brazier.add(brazier.userData.light);
+  brazier.userData.light = new THREE.PointLight(0xFF9A4A, 0, 9, 1.6); brazier.userData.light.position.y = 1.0; brazier.add(brazier.userData.light);
   mesh(new THREE.CylinderGeometry(.32, .32, 1, 8), MAT.invisible, 0, .5, 0, brazier, { cast:false });
   tag(brazier, 'brazier'); collider(POND.brazier[0] - .3, POND.brazier[0] + .3, POND.brazier[1] - .3, POND.brazier[1] + .3);
 }
@@ -10840,6 +11255,7 @@ function landFish(){
   fishBag().push(k); (N.fishTonight = N.fishTonight || []).push(k); syncFish(); questEvent('fish', { k });
   const first = G.fish.caught[k] === 1;
   catchFish = makeFish(k); catchFish.position.copy(FISH.at); catchFish.userData.t = 0; catchFish.scale.setScalar(1.6); scene.add(catchFish);   // held up a little bigger, so you can admire it
+  pondRing(FISH.at.x, FISH.at.z, 1.4);
   for (let i = 0; i < 14; i++) emit(steam, FISH.at.x + (R() - .5) * .2, .05, FISH.at.z + (R() - .5) * .2, (R() - .5) * .8, .8 + R() * .8, (R() - .5) * .8, .6);
   jackpotSound(); hitStop(.08);
   const rl = FISH_RARITY[F.rarity].label;
@@ -10854,7 +11270,10 @@ function updateFishing(dt, t){
   // the water ripples, ice chunks bob, fish shadows circle; the brazier flickers
   if (pondWater){ const U_ = WATER_MAT.uniforms; U_.uTime.value = t;
     const bobbing = FISH.on && FISH.phase !== 'cast'; if (bobbing) U_.uBob.value.copy(FISH.at); U_.uBobAmp.value = lerp(U_.uBobAmp.value, bobbing ? (FISH.phase === 'reel' ? .9 : FISH.phase === 'bite' ? 1 : .35) : 0, Math.min(1, dt * 3));
-    U_.uGlowAmt.value = N && N.brazier ? .45 + Math.sin(t * 9) * .05 : 0; }
+    U_.uGlowAmt.value = N && N.brazier ? .45 + Math.sin(t * 9) * .05 : 0;
+    if (POND.lamp){ POND.lamp.getWorldPosition(U_.uLamp.value); POND.lamp.intensity = 3.2 + Math.sin(t * 5.3) * .1 + Math.sin(t * 13.1) * .06; }   // a lantern flame, barely flickering
+    U_.uBrz.value.set(POND.brazier[0], 1.0, POND.brazier[1]); U_.uSky.value.copy(scene.fog.color);
+    if (Math.random() < dt * .25){ const a = R() * 6, r = Math.sqrt(R()) * .75; pondRing(POND.hole[0] + Math.cos(a) * r, POND.hole[1] + Math.sin(a) * r, .18 + R() * .12); } }   // a bubble rising now and then
   if (false){ const pa = pondWater.geometry.attributes.position, b = pondWaterBase;
     for (let i = 0; i < pa.count; i++){ const x = b[i * 3], y = b[i * 3 + 1], r = Math.hypot(x, y); pa.setZ(i, (Math.sin(x * 7 + t * 1.3) + Math.sin(y * 6 - t * 1.1)) * .004 + (FISH.on && FISH.phase !== 'cast' ? Math.sin(r * 30 - t * 6) * .003 * Math.max(0, 1 - Math.hypot(x - (FISH.at.x - POND.hole[0]), -y - (FISH.at.z - POND.hole[1])) * 2) : 0)); }
     pa.needsUpdate = true; pondWater.geometry.computeVertexNormals(); }
@@ -10868,7 +11287,7 @@ function updateFishing(dt, t){
     if (lit){ L.flames.scale.set(1 + Math.sin(t * 11) * .05, L.fy * (1 + Math.sin(t * 7) * .12 + Math.sin(t * 17) * .06), 1 + Math.cos(t * 9) * .05); if (Math.random() < dt * 8) emit(embers, brazier.position.x + (R() - .5) * .2, .85, brazier.position.z + (R() - .5) * .2, (R() - .5) * .3, .8 + R(), (R() - .5) * .3, 1.2); } }
   // now and then a fish breaks the surface
   if (N && !FISH.on && Math.random() < dt * .07){ const a = R() * 6, r = R() * .7, x = POND.hole[0] + Math.cos(a) * r, z = POND.hole[1] + Math.sin(a) * r;
-    for (let i = 0; i < 8; i++) emit(steam, x, .02, z, (R() - .5) * .5, .5 + R() * .4, (R() - .5) * .5, .45);
+    for (let i = 0; i < 8; i++) emit(steam, x, .02, z, (R() - .5) * .5, .5 + R() * .4, (R() - .5) * .5, .45); pondRing(x, z, 1);
     if (A.ctx && Math.hypot(player.pos.x - x, player.pos.z - z) < 9) noiseHit({ dur:.14, type:'lowpass', freq:900, vol:.06, buf:'brown', verb:.15 }); }
   if (!FISH.on || !N) return;
   const F = FISH; F.t += dt;
@@ -10888,10 +11307,10 @@ function updateFishing(dt, t){
   }
   // the bobber: flies out on the cast, then floats and bobs; it plunges on a bite and drags round on the reel
   if (F.phase === 'cast'){ const k = Math.min(1, F.t / .6), tip = rodVM.userData.tip.getWorldPosition(_ft); bobber.position.lerpVectors(tip, F.at, k); bobber.position.y += Math.sin(k * Math.PI) * .6;
-    if (k >= 1){ F.phase = 'wait'; F.t = 0; F.biteAt = biteDelay(); SFX.plop(); for (let i = 0; i < 6; i++) emit(steam, F.at.x, .02, F.at.z, (R() - .5) * .5, .4, (R() - .5) * .5, .4); } }
+    if (k >= 1){ F.phase = 'wait'; F.t = 0; F.biteAt = biteDelay(); SFX.plop(); pondRing(F.at.x, F.at.z, .8); for (let i = 0; i < 6; i++) emit(steam, F.at.x, .02, F.at.z, (R() - .5) * .5, .4, (R() - .5) * .5, .4); } }
   else {
     let dip = 0;
-    if (F.phase === 'wait'){ if (F.t > F.biteAt){ F.phase = 'bite'; F.t = 0; F.fish = pickFish(); SFX.plop(); SFX.thud(); popStyled('BITE!', 'Press E now!', 'gold'); for (let i = 0; i < 10; i++) emit(steam, F.at.x, .02, F.at.z, (R() - .5) * .6, .6 + R() * .5, (R() - .5) * .6, .5); }
+    if (F.phase === 'wait'){ if (F.t > F.biteAt){ F.phase = 'bite'; F.t = 0; F.fish = pickFish(); SFX.plop(); SFX.thud(); popStyled('BITE!', 'Press E now!', 'gold'); pondRing(F.at.x, F.at.z, 1.2); for (let i = 0; i < 10; i++) emit(steam, F.at.x, .02, F.at.z, (R() - .5) * .6, .6 + R() * .5, (R() - .5) * .6, .5); }
       else if (F.t > 1.5 && R() < dt * .45 && F.t < F.biteAt - .8){ F.phase = 'nibble'; F.nib = 0; noiseHit({ dur:.05, type:'lowpass', freq:900, vol:.05, buf:'brown' }); } }
     if (F.phase === 'nibble'){ F.nib += dt; dip = Math.sin(F.nib / .35 * Math.PI) * .02; if (F.nib > .35){ F.phase = 'wait'; } }
     if (F.phase === 'bite'){ dip = .05 + Math.sin(t * 30) * .01; if (F.t > (U('rod') ? 1.05 : .8)){ F.phase = 'wait'; F.t = 0; F.biteAt = biteDelay(); popStyled('IT GOT AWAY', 'Too slow. It stole the bait', 'miss'); } }
@@ -11001,6 +11420,14 @@ function lightBrazier(){
   for (let i = 0; i < 18; i++) emit(embers, brazier.position.x + (R() - .5) * .3, .8, brazier.position.z + (R() - .5) * .3, (R() - .5) * .6, 1 + R() * 1.4, (R() - .5) * .6, 1.4);
   toast('The brazier crackles to life. You can stand out here and stay warm all night.');
 }
+function lightPit(){
+  if (N.pit) return;
+  if (N.wood <= 0){ toast('You need a piece of firewood to light the fire pit.'); SFX.wood(); return; }
+  N.wood--; N.pit = true; SFX.whoosh(); refreshHands();
+  for (let i = 0; i < 18; i++) emit(embers, PIT_AT[0] + (R() - .5) * .4, .4, PIT_AT[1] + (R() - .5) * .4, (R() - .5) * .6, 1 + R() * 1.4, (R() - .5) * .6, 1.4);
+  toast('The fire pit catches. Pull up a log seat and stay warm out back.');
+}
+const nearPit = () => N && N.pit && Math.hypot(player.pos.x - PIT_AT[0], player.pos.z - PIT_AT[1]) < 3.2;
 const nearBrazier = () => N && N.brazier && Math.hypot(player.pos.x - POND.brazier[0], player.pos.z - POND.brazier[1]) < 3.4;
 
 /* ---------- Gifts from the new story travelers ---------- */
@@ -11801,7 +12228,7 @@ function nbDrawQuests(x, page, side){
 function startNight(){
   MG.pour = null; MG.perfectSwing = false;
   if (typeof drift !== 'undefined'){ drift.visible = false; drift.scale.y = .75; }
-  if (player.seat){ player.seat = null; rocker.rotation.x = 0; }
+  if (player.seat){ if (player.seat.rk) player.seat.rk().rotation.x = 0; player.seat = null; }
   if (N) clearBoards();
   if (N && N.crate) G.crates = (G.crates || 0) + 1;   // still in your arms at dawn: it goes back by the steps
   clearDroppedCrates(); clearPlacedLantern();
@@ -11884,6 +12311,7 @@ function simulate(dt){
   N.cabinRate = lerp(N.cabinRate || 0, (N.cabin - before) / Math.max(dt, 1e-3), Math.min(1, dt * 2));
   // body warmth
   if (isOutside()) N.body -= (easy ? .5 : 1) * (.55 + s * .9) * (N.coat ? .5 : 1) * (N.lantern && N.sel === 'lantern' ? .85 : 1) * (G.gifts.mittens ? .6 : 1) * (N.cozy > 0 ? .5 : 1) * (U('path') ? .8 : 1) * dt;
+  if (nearPit()){ N.body += (78 - N.body) * .06 * dt + (isOutside() ? (.55 + s * .9) * (N.coat ? .5 : 1) * dt * .9 : 0); }   // the fire pit does the same
   if (nearBrazier()){ N.body += (78 - N.body) * .07 * dt + (isOutside() ? (.55 + s * .9) * (N.coat ? .5 : 1) * dt * .9 : 0); }   // the brazier more than cancels the cold
   N.cozy = Math.max(0, N.cozy - dt);
   if (N.oven === 'baking' && N.fire >= 25){ N.ovenT += dt / 18; if (N.ovenT >= 1){ N.oven = 'ready'; N.ovenB = 0; } }
@@ -12193,7 +12621,7 @@ ICONS.dough = '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="8" 
 ICONS.axe = '<svg viewBox="0 0 24 24"><path d="M6 21 15 7" stroke="#33241F" stroke-width="4" stroke-linecap="round"/><path d="M6 21 15 7" stroke="#B7794A" stroke-width="2" stroke-linecap="round"/><path d="M12.5 4.5c2.5-1.5 6-1 8 1.5l-3.5 5c-1.5-1.8-3.5-2.6-6.2-2.2Z" fill="#C9D1D8" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const INV = {
   axe:() => ['axe', '', 'Axe'], rod:() => ['rod', '', 'Fishing rod'], shovel:() => ['shovel', '', 'Shovel'], wood:() => ['wood', N.wood + 'x', 'Firewood'], log:() => ['log', '1x', 'Log to split'],
-  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', (1 + (N.spareBowls || []).length) + 'x', TIER_WORD[dishTier(N.bowlQ, N.bowlSp)] + ' ' + (N.bowlDish ? RECIPES[N.bowlDish].short.toLowerCase() : 'soup') + ' · F'],
+  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => [DISH_PX[N.bowlDish] || 'bowl', (1 + (N.spareBowls || []).length) + 'x', TIER_WORD[dishTier(N.bowlQ, N.bowlSp)] + ' ' + (N.bowlDish ? RECIPES[N.bowlDish].short.toLowerCase() : 'soup') + ' · F'],
   cup:() => ['cocoa', '1x', 'Cocoa · F'], lantern:() => ['lantern', '1x', 'Lantern'], blanket:() => ['blanket', '1x', 'Quilt & scarf'], dough:() => ['dough', '1x', 'Cookie dough'], cookies:() => ['cookie', N.cookies + 'x', 'Cookies · F'],
 };
 function refreshHands(){
@@ -12949,48 +13377,24 @@ const PXS = {
     'hh...........',
   ],
   fish:[
-    '......nn.........',
-    '....nnBBnn.....n.',
-    '..nBBbbBBBNn..nN.',
-    '.BBbwbbbbBBNN.NN.',
-    'BkBiIIiiIIBBNNNN.',
-    '.BbbbbbbbbBNN.NN.',
-    '..NBBBBBBNNn..nN.',
-    '....NNNNNN.....N.',
-  ],
-  bowl:[
-    '...a...a....',
-    '....a...a...',
-    '...a...a....',
-    '..BBBBBBBB..',
-    '.BoOoOOoOOB.',
-    '.nOOOoOOOON.',
-    'nBbBBBBBBNNN',
-    '.nBbBBBBBNN.',
-    '..nBBBBBNN..',
-    '....NNNN....',
-  ],
-  porridge:[
-    '...a...a....',
-    '....a...a...',
-    '..BBBBBBBB..',
-    '.BcCYcCcCCB.',
-    '.nCcCCYCCeN.',
-    'nBbBBBBBBNNN',
-    '.nBbBBBBBNN.',
-    '..nBBBBBNN..',
-    '....NNNN....',
+    '......nn......',
+    '....nnBBn....n',
+    '..nBBbbBBNn.nN',
+    '.BBbwbbbBBNNNN',
+    'BkBiIIiiIBBNNN',
+    '.BbbbbbbbBNNNN',
+    '..NBBBBBNNn.nN',
+    '....NNNNN....N',
   ],
   // the warnings up in the top left (see checklist)
-  hz_door:['..555555555.....', '..5NNNNNNN5.....', '..5NbNNNNN534...', '..5NNNNbNN5334..', '..5NNNNNNN53334.', '..5NNbNNNN53334.', 'BB5BBBBNNN53334.', '..5NNNNNNN53O34.', '..5NNNNbNN53334.', 'BBBBBBNNNN53334.', '..5NNNNNNN53334.', '..5NbNNNNN5334..', '..5NNNNNNN534...', '..5NNNNNNN5.....', '.555555555555...'],
+  hz_door:['..55555555....', '..5NNNNNN5....', '..5NbNNNN534..', '..5NNNNbN5334.', '..5NNNNNN53334', '..5NNbNNN53334', 'BB5BBBBNN53334', '..5NNNNNN53O34', '..5NNNNbN53334', 'BBBBBBNNN53334', '..5NNNNNN53334', '..5NbNNNN5334.', '..5NNNNNN534..', '.55555555555..'],
   hz_knock:['...55555555.....', '...53333335..YY.', '...53444435..YY.', '...53444435..YY.', '...53333335..YY.', '...53444435..YY.', '...53444435.....', '...533333O5..YY.', '...53444435..YY.', '...53444435.....', '...53333335.....', '...53444435.....', '...55555555.....', '..5555555555....'],
-  hz_drift:['...55555555.....', '...53333335.....', '...53444435.....', '...53444435.....', '...53333335.....', '...53444435.....', '..a53444435a....', '.aaa333333aaa...', 'aaaaaaaaaaaaaab.', 'aaaaaaaaaaaaabbB', 'baaaaaaaaaaabbBB', '.BbbbbbbbbbbbBB.'],
+  hz_drift:['...5555555....', '...5333335....', '...5344435....', '...5344435....', '...5333335....', '...5344435....', '..a5344435a...', '.aaa33333aaa..', 'aaaaaaaaaaaab.', 'aaaaaaaaaaabbB', 'baaaaaaaaaabBB', '.BbbbbbbbbbBB.'],
   hz_firelow:['................', '.......o........', '......oO........', '......oOo.......', '.....oOyOo......', '.....OyyyO......', '....4OOOOO4.....', '..445555554455..', '.44455555544455.', '..kkkkkkkkkkkk..'],
-  hz_pot:['.......b........', '.....b.B.b......', '......bBb.......', '.....BBBBB......', '......bBb.......', '.....b.B.b......', '................', '..dddddddddddd..', '.d333333333333d.', 'dddddddddddddddd', '.dSSSSSSSSSSSSd.', '.dSSSSSSSSSSSSd.', '..dSSSSSSSSSSd..', '...dddddddddd...'],
+  hz_pot:['......b.......', '....b.B.b.....', '.....bBb......', '....BBBBB.....', '.....bBb......', '....b.B.b.....', '..............', '..dddddddddd..', '.d3333333333d.', 'dddddddddddddd', '.dSSSSSSSSSSd.', '.dSSSSSSSSSSd.', '..dSSSSSSSSd..', '...dddddddd...'],
   fireout:[   // the fire is out: an unlit teepee of logs on its stone ring, one dim ember, a curl of smoke
     '..........aa........',
     '.........asSa.......',
-    '..........aS........',
     '.......sss..........',
     '......sasaS.........',
     '.......sSS..........',
@@ -13063,14 +13467,16 @@ const PXS = {
     'z.z..........',
   ],
   heart:[
-    '.rrR..rRR.',
-    'rwrRRrRRRq',
-    'rwRRRRRRRq',
-    'rRRRRRRRqq',
-    '.RRRRRRqq.',
-    '..RRRRqq..',
-    '...RRqq...',
-    '....qq....',
+    '..rrR..rRR..',
+    '.rwwrRrRRRq.',
+    'rwwrRRRRRRRq',
+    'rwrRRRRRRRqq',
+    'rRRRRRRRRRqq',
+    '.RRRRRRRRqq.',
+    '..RRRRRRqq..',
+    '...RRRRqq...',
+    '....RRqq....',
+    '.....qq.....',
   ],
   chat:[
     '.cccccccccc.',
@@ -13119,34 +13525,37 @@ const PXS = {
     '.zzz...zzz.',
   ],
   axe:[
-    '.......dd.....',
-    '......dSSaaw..',
-    '.....4dSSaaaw.',
-    '....434SSaaaaw',
-    '.....3.dSSaaaw',
-    '....43..dSaaw.',
-    '...43....dSw..',
-    '..43..........',
-    '.43...........',
-    '43............',
-    '3.............',
+    '.........dSa..',
+    '........dSsaw.',
+    '.......3dSssaw',
+    '......34dSsssw',
+    '......34.dSssw',
+    '.....34...dSw.',
+    '....Rq.....d..',
+    '...Rq.........',
+    '..34..........',
+    '.34...........',
+    '34............',
+    '5.............',
   ],
   shovel:[
-    '.........3333',
-    '..........43.',
-    '.........43..',
-    '........43...',
-    '.......43....',
-    '......43.....',
-    '....sS4......',
-    '...saaS......',
-    '..saawaS.....',
-    '.saawaaS.....',
-    '.saaaaS......',
-    '..sSSS.......',
+    '..........33..',
+    '.........3..4.',
+    '.........4..4.',
+    '..........344.',
+    '.........34...',
+    '........34....',
+    '.......34.....',
+    '......34......',
+    '....dSd.......',
+    '..rRRRd.......',
+    '.rRrRRq.......',
+    'rRRRRq........',
+    'RRRRq.........',
+    '.qqq..........',
   ],
-  log:{ w:15, h:7, layers:[[['.3333333333.', '343334333433', '444444444444', '434443444344', '444544454444', '454445444544', '.5555555555.'], 3, 0], [LOGEND, 0, 0]] },
-  wood:{ w:15, h:13, layers:[[LOGEND, 0, 6], [LOGEND, 8, 6], [LOGEND, 4, 0]] },
+  log:{ w:14, h:7, layers:[[['.3333333333.', '343334333433', '444444444444', '434443444344', '444544454444', '454445444544', '.5555555555.'], 2, 0], [LOGEND, 0, 0]] },
+  wood:{ w:14, h:13, layers:[[LOGEND, 0, 6], [LOGEND, 7, 6], [LOGEND, 4, 0]] },
   basket:[
     '....5555555....',
     '...5.O..g..5...',
@@ -13161,17 +13570,19 @@ const PXS = {
     '...444444444...',
   ],
   lantern:[
-    '...kkkkk...',
-    '..k.....k..',
-    '...RRRRR...',
-    '..RrRRRRq..',
-    '...dyyyd...',
-    '...dywYd...',
-    '...dyYYd...',
-    '...dYYzd...',
-    '..RRRRRRq..',
-    '..RrRRRRq..',
-    '...qqqqq...',
+    '..kkkkk..',
+    '.k.....k.',
+    '..RRRRR..',
+    '.RrRRRRq.',
+    'RrRRRRRRq',
+    '.dyyyyYd.',
+    '.dywyyYd.',
+    '.dyyyYYd.',
+    '.dyyYYzd.',
+    '.dYYYzzd.',
+    'RrRRRRRRq',
+    '.RrRRRRq.',
+    '..qqqqq..',
   ],
   dough:[
     '..CcC...CcC..',
@@ -13197,15 +13608,16 @@ const PXS = {
     '...ppppp...',
   ],
   spoon:[
-    '..........ss',
-    '.........sS.',
-    '........sS..',
-    '.......sS...',
-    '......sS....',
-    '..saa.S.....',
-    '.saawaS.....',
-    '.saaaaS.....',
-    '..sSSS......',
+    '...........as',
+    '..........asS',
+    '.........asS.',
+    '........asS..',
+    '.......asS...',
+    '..aaaaasS....',
+    '.awwaaaS.....',
+    '.awaaasS.....',
+    '.aaaasSS.....',
+    '..sSSSS......',
   ],
 };
 const CLOUD = [
@@ -13220,15 +13632,16 @@ const CLOUD = [
   '.sSSSSSSSSSSSSSS..',
 ];
 const CLOUD_S = ['....aaaa....', '..aawwwaa...', '.awwaaaas.a.', 'awwaaaaasaws', 'aaaaaaaaasss', 'saaaaaaassss', '.SSSSSSSSSS.'];
-const STORM = CLOUD.map(r => r.replace(/w/g, 'a').replace(/a/g, 's').replace(/S/g, 'd').replace(/s(?=[^s]*$)/, 's'));
+const STORM = CLOUD.map(r => r.replace(/[sS]/g, 'd').replace(/a/g, 'S').replace(/w/g, 's'));
+const SLASH = ['wb..', '..bB'], SLASH_S = ['b.', '.B'];
 const FLAKE = ['..B..', '.BbB.', 'BbwbB', '.BbB.', '..B..'], FLAKE_S = ['.B.', 'BwB', '.B.'];
 const SPARK = ['..y..', '..Y..', 'yYwYy', '..Y..', '..y..'], SPARK_S = ['.y.', 'ywy', '.y.'];
 const GUST = ['BBBBBBBBBBB...', '...........B..', '........b..B..', '.........BB...'];
 const PINE = ['...G...', '..gGh..', '..GGh..', '.gGGhh.', '..gGh..', '.gGGGh.', 'gGGGGhh', '.gGGGh.', 'gGGGGGh', '...4...', '...4...'];
 Object.assign(PXS, {
   w_snow:{ w:18, h:19, layers:[[CLOUD, 0, 0], [FLAKE, 1, 11], [FLAKE_S, 8, 12], [FLAKE, 12, 11], [FLAKE_S, 5, 16], [FLAKE_S, 14, 16]] },
-  w_light:{ w:14, h:15, layers:[[CLOUD_S, 1, 0], [FLAKE, 2, 9], [FLAKE_S, 9, 11]] },
-  w_blizzard:{ w:20, h:19, layers:[[STORM, 1, 0], [GUST, 0, 10], [GUST, 6, 14], [['b...', '.B..', '..B.'], 15, 10], [['b...', '.B..', '..B.'], 2, 15], [['b..', '.B.'], 17, 16]] },
+  w_light:{ w:14, h:15, layers:[[CLOUD_S, 1, 0], [FLAKE_S, 2, 9], [FLAKE_S, 7, 11], [FLAKE_S, 11, 9]] },   // only small flakes, so it reads apart from steady snow
+  w_blizzard:{ w:20, h:19, layers:[[STORM, 1, 0], [SLASH, 0, 9], [SLASH, 7, 10], [SLASH, 14, 9], [SLASH, 3, 13], [SLASH, 10, 14], [SLASH, 16, 13], [SLASH_S, 0, 16], [SLASH, 6, 17], [SLASH_S, 13, 17], [SLASH_S, 18, 17]] },   // a dark cloud and snow driven sideways (the wind curls are the drift's)
   w_coldsnap:{ w:17, h:15, layers:[[['.....B.....', '.B..bBb..B.', '..B..B..B..', '...BbBbB...', '.b..BwB..b.', 'BBBBwwwBBBB', '.b..BwB..b.', '...BbBbB...', '..B..B..B..', '.B..bBb..B.', '.....B.....'], 0, 1],
     [['.a.', 'aba', 'aba', 'aba', 'aba', 'aba', 'aRa', 'aRa', 'aRa', 'RRR', 'RrR', 'RRR'], 13, 3]] },
   w_clear:{ w:19, h:17, layers:[[['....yyyy...', '..yyyYY....', '.yyYYY.....', '.yYYY......', 'yyYYz......', 'yYYYz......', 'yYkYz......', 'yYYYzz.....', 'yIYYYzz...z', '.yYYYYzzzz.', '..YYYYYzz..', '....zzzz...'], 0, 3],
@@ -13245,21 +13658,34 @@ Object.assign(PXS, {
     [SPARK_S, 0, 1], [SPARK_S, 16, 2],
     [['......h......', '..GgGGhGGgG..', '.gGGhGhGhGGh.', '..hh.R.R.hh..', '.....RrRq....', '......qq.....'], 3, 12]] },
 });
-const PXS_N = { fireout:20, w_snow:22, w_light:22, w_blizzard:22, w_coldsnap:22, w_clear:22, w_drift:22, w_fog:22, w_late:22, w_solstice:22 };
+const PXS_N = { fireout:20, hz_door:20, hz_knock:20, hz_drift:20, hz_firelow:20, hz_pot:20, coin:20, w_snow:22, w_light:22, w_blizzard:22, w_coldsnap:22, w_clear:22, w_drift:22, w_fog:22, w_late:22, w_solstice:22 };
 Object.assign(PXS, {
   flame:['....o.....', '....oo....', '...oOo....', '...oOOo.o.', '..oOOyOooo', '.oOOyyOOOo', '.oOyyyyOOp', 'oOOyywyyOp', 'oOyywwwyOp', 'oOyyywyyOp', '.pOyyyyOp.', '..ppOOpp..'],
   house:['.....R...44.', '....RRq..44.', '...RRRRq.44.', '..RRRRRRqq4.', '.RRRRRRRRqq.', 'RRRRRRRRRRqq', '.1222222223.', '.1yY2255523.', '.1Yz2254523.', '.1222255523.', '.3333355533.'],
-  rod:['...........4..', '..........4.a.', '.........4..a.', '........4...a.', '.......4....a.', '......4.....R.', '.....4.....Rw.', '...ss4........', '..sSs.........', '..2s..........', '.22...........', '22............'],
-  fishgold:['......zz.........', '....zzYYzz.....z.', '..zYYyyYYYzz..zz.', '.YYywyyyyYYzz.zz.', 'YkYwwwwwwwYYzzzz.', '.YyyyyyyyyYzz.zz.', '..zYYYYYYzzz..zz.', '....zzzzzz.....z.'],
-  coin:['....zzzzz....', '..zzyyyyyzz..', '.zyywYYYYYYz.', '.zywYYYzYYYz.', 'zyyYYYzzzYYYz', 'zyYYYzzzzzYYz', 'zyYYYYzzzYYYz', 'zyYYYzzzzzYYz', 'zYYYzzzzzzzYz', '.zYYYYYzYYYz.', '.zzYYYYzYYzz.', '..zzYYYYYzz..', '....zzzzz....'],
+  rod:['............4.', '...........4.a', '..........4..a', '.........4...a', '........44...a', '.......34....R', '......34....Rw', '.....34.....qR', '...ss4.......a', '..sSsd........', '..1sd.........', '.112..........', '123...........', '23............'],
+  fishgold:['......zz......', '....zzYYz....z', '..zYYyyYYzz.zz', '.YYywyyyYYzzzz', 'YkYwwwwwwYYzzz', '.YyyyyyyyYzzzz', '..zYYYYYzzz.zz', '....zzzzz....z'],
+  coin:['....zzzzz....', '..zzyyyyyzz..', '.zyywYYYYYYz.', '.zywYzzzYYYz.', 'zyyYzyyyzyYYz', 'zyYYzyYYYYYYz', 'zyYYzyYYYYYYz', 'zyYYzyYYYYYYz', 'zYYYzyYYzyYYz', '.zYYYzzzyYYz.', '.zzYYyyyYYzz.', '..zzYYYYYzz..', '....zzzzz....'],
 });
-{ const sw = m => PXS.bowl.map(r => r.replace(/[oO]/g, ch => m[ch])); Object.assign(PXS, { d_soup:PXS.bowl, d_stew:sw({ o:'3', O:'4' }), d_chowder:sw({ o:'y', O:'Y' }), d_fishstew:sw({ o:'c', O:'I' }) }); }   // a bowl for every dish
+// a bowl for every dish: the same bowl, steam and rim, with what's in it drawn into its two visible rows (a is the
+// back row, b the front), so soup, stew, chowder, fish stew and porridge read apart even at icon size
+{ const STEAM = ['....a...a.....', '.....a...a....', '....a...a.....'];
+  const BOWL = (a, b, steam = STEAM) => [...steam, '..bBBBBBBBBN..', '.B' + a + 'N.', 'B' + b + 'N', 'nbBBBBBBBBBBNN', '.nBbBBBBBBBNN.', '..nBBBBBBBNN..', '....NNNNNN....'];
+  Object.assign(PXS, {
+    d_soup:BOWL('oOgOOoOOGO', 'oOOcOOOgOOOp'),       // carrot broth, onion and herbs
+    d_stew:BOWL('4312O4g344', '3124O34124O4'),       // brown gravy, potato and carrot chunks
+    d_chowder:BOWL('cwYcw1cGcY', 'wcYcc1cwYcGc'),    // white cream, corn kernels, potato, a herb
+    d_fishstew:BOWL('rRiwRRgRrR', 'RRaiRrRRiwRq', ['..........s...', '....a....sS..', '.....a...aS...']),   // tomato broth, white fish, a tail sticking out
+    porridge:BOWL('CeCYYzCeCe', 'eCYzCCRCeCCe', ['..............', '....a...a.....', '.....a...a....']),   // oats with a honey swirl and a berry
+  });
+  PXS.bowl = PXS.d_soup; }
 // render a sprite into an N x N canvas, centred, with the coloured outline
 function pxSprite(name, N = PXS_N[name] || 16){
   const def = PXS[name]; if (!def) return null;
   let W, H, grid;
   if (Array.isArray(def)){ H = def.length; W = Math.max(...def.map(r => r.length)); grid = def.map(r => r.padEnd(W, '.')); }
   else { W = def.w; H = def.h; const g = Array.from({ length:H }, () => Array(W).fill('.')); def.layers.forEach(([rows, dx, dy]) => rows.forEach((r, j) => [...r].forEach((ch, i) => { const x = Math.round(dx) + i, y = dy + j; if (ch !== '.' && g[y] && x < W) g[y][x] = ch; }))); grid = g.map(r => r.join('')); }
+  { let x0 = W, x1 = -1, y0 = H, y1 = -1; grid.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.'){ x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); } }));
+    if (x1 >= 0){ grid = grid.slice(y0, y1 + 1).map(r => r.slice(x0, x1 + 1)); W = x1 - x0 + 1; H = y1 - y0 + 1; } }   // centre the drawing itself, not the blank padding in its rows
   const ox = Math.floor((N - W) / 2), oy = Math.floor((N - H) / 2);
   const P = Array.from({ length:N }, () => Array(N).fill(null));
   grid.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.' && PXP[ch] && P[oy + j]) P[oy + j][ox + i] = ch; }));
@@ -13294,6 +13720,7 @@ function pxIcon(kind, size = 32){ return pxImg('w_' + kind, size) || pxImg('w_sn
 // every item, meter and wish in the UI uses the same hand-drawn set
 const PX_INV = { rod:'rod', axe:'axe', shovel:'shovel', wood:'wood', log:'log', veg:'basket', bowl:'bowl', cocoa:'cocoa', lantern:'lantern', blanket:'quilt', dough:'dough', cookie:'cookie', cat:'cat' };
 Object.entries(PX_INV).forEach(([k, sp]) => { ICONS[k] = pxImg(sp, 48); });
+Object.values(DISH_PX).forEach(sp => { ICONS[sp] = pxImg(sp, 48); });   // a bowl in hand shows the dish that's in it
 [['#mFire', 'flame'], ['#mCabin', 'house'], ['#mYou', 'heart']].forEach(([id, sp]) => { const t = $(id + ' .tile'); if (t) t.innerHTML = pxImg(sp, 32); });
 { const c = document.querySelector('.s.coins svg'); if (c) c.outerHTML = pxImg('coin', 20); }
 // what tomorrow (or tonight) looks like out the window
@@ -13374,6 +13801,7 @@ function frame(){
   updatePlayer(dt);
   if (N && (mode === 'play' || mode === 'dialog')){ updateGuests(dt, t); updateMail(dt); updatePorch(dt, t); if (mode === 'play'){ updateChatter(dt); updateStars(dt); updatePot2(dt, t); updateCatFind(); } }
   updateFishing(dt, t);
+  if (N && mode === 'play') updateOutside(dt, t);
   updateMinigames(dt, t); updatePrints(dt);
   if (N) updateLantern(t);
   updateDialog(dt); updateConvo(dt); if (N) updateQuestMarks(t);
@@ -13638,13 +14066,14 @@ const GUIDE = () => [
   ['Your notebook', KEY('J') + ' pulls out your notebook. The tabs along the top are Jobs (tonight\'s chores and your guests\' wishes, ticked off as you finish them), Recipes, Notes, the Logbook (everyone you have met, with a little portrait), Quests and, once you have a rod, Fish. ' + KEY('A') + ' / ' + KEY('D') + ', the wheel, or holding the mouse button and dragging sideways turns the page; ' + KEY('1') + ' to ' + KEY('6') + ' jump to a tab. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.'],
   ['Special visitors', 'Now and then someone unusual comes up the road: a snowman, a yeti, an elf on her break. The first time each one visits they bring a gift, which goes on the visitors\' shelf by the front window. When you order a supply crate in the general store, Hob the mail carrier pulls it up the road on his sled and leaves it by the porch steps.'],
   ['Porch visitors', 'Some nights an animal comes to the foot of the porch steps and waits. They never come inside. A polar bear wants a fish from the bucket, a reindeer wants a carrot from the pantry, and the Yeti wants a bowl of whatever is in the pot. Hold it, look at them and ' + KEY('E') + '. They eat, pay and head home. Keep an eye out for a reindeer with a red nose.'],
+  ['Out in the yard', 'Chickadees sit on the posts and flit about, a hare comes to the edge of the yard now and then, and an owl hoots far off. The wind chimes on the porch ring when it blows, and you can sit in the porch rocker. The bonfire behind the cabin keeps you warm once you light it with a log. In the shop, the bird feeder draws the chickadees in.'],
   ['The porta-potty', 'Guests get up now and then to use the porta-potty outside, against the left wall of the cabin by the front corner. After a few visits it gets grubby and the flies arrive. Look at it and ' + KEY('E') + ' to scrub it, or the next guest will hold it against you. A second one can be bought in the store under Rooms, and goes up right beside it.'],
   ['Guests with a knack', 'A few travelers bring a talent. The accordionist keeps lonely guests company while he plays. The doctor warms up anyone with a chill. The chef pays a bonus for every perfect bowl served while he is in: perfectly cooked, the full recipe, still hot, and nothing the guest cannot eat.'],
   ['Fish and Old Halvard', 'Ten kinds of fish live in the pond, from common perch to two legends. Each one you land gets a page under the Fish tab of your notebook. Fish keep in the pail by the pantry from night to night. Sell them to Old Halvard from those pages, one at a time or the whole pail with Sell all on his page (click, then click again to be sure), or in person when he stays the night, when he pays a quarter more. Selling never takes a fish out of your collection.'],
   ['Decorating', 'Open the shop with ' + KEY('B') + ' and choose Decorate to refinish the cabin: the log walls, the floor, the furniture, its fabrics, the pantry hutch, the shelf and table wood, and the runners, curtains and rug. Point at a finish and the cabin wears it straight away, so you can look before you buy. A finish you have bought stays yours, and you can switch between them for free. The first one in each list is the cabin as Ada left it.'],
   ['The lantern', 'Take the lantern from its hook by the front door to light your way outside. Press ' + KEY('G') + ' to set it down on a table, the floor, the porch or the snow, where it keeps burning. Press ' + KEY('E') + ' on it to pick it up again. At dawn it goes back on its hook.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
-  ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder, and it glows while the shovel is in your hands. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
+  ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
 ];
 function replayTutorial(){
   G.tutDone = false; G.tutStep = 0; G.tutReplay = true; G.wishTutDone = false; G.learned = {};
