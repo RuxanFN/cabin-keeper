@@ -1901,8 +1901,7 @@ tag(xmasTree, 'tree');
    which snow is new and wants shovelling. Each texture also has a sparkle map: tiny points that catch the light. */
 function snowTextures(kind){
   const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d');
-  const sp = document.createElement('canvas'); sp.width = sp.height = S; const y = sp.getContext('2d');
-  let seed = kind === 'crust' ? 11 : 37; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const seed = kind === 'crust' ? 11 : 37;
   const img = x.createImageData(S, S), d = img.data;
   const hv = (i, j, n) => { i = ((i % n) + n) % n; j = ((j % n) + n) % n; const v = Math.sin(i * 127.1 + j * 311.7 + seed * .01) * 43758.5453; return v - Math.floor(v); };
   const noise = (u, v, n) => { const a = u * n, b = v * n, i = Math.floor(a), j = Math.floor(b), fu = a - i, fv = b - j, su = fu * fu * (3 - 2 * fu), sv = fv * fv * (3 - 2 * fv);
@@ -1916,13 +1915,10 @@ function snowTextures(kind){
     const o = (j * S + i) * 4; d[o] = 255 * k * (kind === 'crust' ? .97 : 1); d[o + 1] = 255 * k * (kind === 'crust' ? .985 : 1); d[o + 2] = 255 * k; d[o + 3] = 255;
   }
   x.putImageData(img, 0, 0);
-  y.fillStyle = '#000'; y.fillRect(0, 0, S, S);
-  const n = kind === 'crust' ? 90 : 420;
-  for (let k = 0; k < n; k++){ const a = rnd() * S, b = rnd() * S, r = rnd() < .15 ? 1.4 : .8; y.fillStyle = 'rgba(255,255,255,' + (.55 + rnd() * .45) + ')'; y.fillRect(a, b, r, r); }
-  const out = [cv, sp].map(c => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.magFilter = THREE.NearestFilter; return t; });
-  out[0].colorSpace = THREE.SRGBColorSpace; return out;
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
-const [CRUST_MAP, CRUST_SPARK] = snowTextures('crust'), [POWDER_MAP, POWDER_SPARK] = snowTextures('powder');
+const CRUST_MAP = snowTextures('crust'), POWDER_MAP = snowTextures('powder');
 
 /* ---------- The yard ---------- */
 const yardGround = [];   // the snowy ground meshes; footprints find their height on them
@@ -1945,8 +1941,8 @@ const yardGround = [];   // the snowy ground meshes; footprints find their heigh
     for (let k = 0; k < 3; k++){ cols[(t + k) * 3] = c.r; cols[(t + k) * 3 + 1] = c.g; cols[(t + k) * 3 + 2] = c.b; } }
   ng.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   const uv = ng.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, P2.getX(i) / 3.2, P2.getZ(i) / 3.2);   // a texture tile every 3.2 m, in world space
-  CRUST_MAP.repeat.set(1, 1); CRUST_SPARK.repeat.set(1, 1);
-  const crustM = new THREE.MeshStandardMaterial({ vertexColors:true, map:CRUST_MAP, roughness:.92, metalness:0, flatShading:true, emissive:0xCFE0FF, emissiveMap:CRUST_SPARK, emissiveIntensity:.35 });
+  CRUST_MAP.repeat.set(1, 1);
+  const crustM = new THREE.MeshStandardMaterial({ vertexColors:true, map:CRUST_MAP, roughness:.92, metalness:0, flatShading:true });
   const ground = new THREE.Mesh(ng, crustM); ground.receiveShadow = true; scene.add(ground);
   yardGround.push(ground);
 }
@@ -1981,7 +1977,7 @@ const yardGround = [];   // the snowy ground meshes; footprints find their heigh
   }
   g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 3.2, p.getZ(i) / 3.2);   // the same world-space crust tiling as the ground under it
-  const yard = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors:true, map:CRUST_MAP, roughness:.92, metalness:0, flatShading:true, emissive:0xCFE0FF, emissiveMap:CRUST_SPARK, emissiveIntensity:.35 }));
+  const yard = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors:true, map:CRUST_MAP, roughness:.92, metalness:0, flatShading:true }));
   yard.receiveShadow = true; scene.add(yard); yardGround.unshift(yard);
 }
 // porch deck, posts and roof
@@ -7387,8 +7383,8 @@ function takeCoats(){ guests.forEach(g => { if (g.hungCoat){ g.hungCoat.parent &
 /* ---------- Snow piles up on the porch and the path through the night. Shovel it. ---------- */
 const SNOWCELLS = [], SNOW_POWDER = { mat:null, glow:0 };
 {
-  // fresh powder: the whitest snow in the scene, glittering, and glowing faintly warm while the shovel is in your hands
-  const snowM = new THREE.MeshStandardMaterial({ color:0xFFFFFF, vertexColors:true, map:POWDER_MAP, roughness:.85, flatShading:false, emissive:0xFFFFFF, emissiveMap:POWDER_SPARK, emissiveIntensity:.6 });
+  // fresh powder: the whitest snow in the scene, glowing faintly warm while the shovel is in your hands
+  const snowM = new THREE.MeshStandardMaterial({ color:0xFFFFFF, vertexColors:true, map:POWDER_MAP, roughness:.85, flatShading:false, emissive:0x000000 });
   SNOW_POWDER.mat = snowM; SNOW_POWDER.u = { value:new THREE.Color(0, 0, 0) };
   snowM.onBeforeCompile = sh => { sh.uniforms.uGlow = SNOW_POWDER.u; sh.fragmentShader = 'uniform vec3 uGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uGlow * diffuseColor.rgb;'); };
   const stoneM = new THREE.MeshStandardMaterial({ color:0x737683, roughness:.9, flatShading:true });
