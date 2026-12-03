@@ -597,7 +597,9 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
 /* pause menu (main view): light warm vignette so the fire and cabin show, a soft dark panel behind the menu */
 #pauseScreen:has(#pauseMain:not([hidden])){background:radial-gradient(ellipse 55% 80% at 50% 50%, rgba(14,9,7,.5), rgba(14,9,7,.3) 60%, rgba(14,9,7,.16))}
 #pauseMain{align-items:center; padding:calc(var(--u) * 3.2) calc(var(--u) * 4.5); border-radius:14px; background:linear-gradient(180deg, rgba(20,12,9,.74), rgba(20,12,9,.6)); box-shadow:0 12px 50px rgba(8,4,2,.45)}
-#pauseMain .gkick{margin:0}
+#pauseMain .gtitle{margin:0; font-size:clamp(22px, calc(var(--u) * 2.4), 40px); letter-spacing:.04em}
+#pauseMain .gkick{margin:calc(var(--u) * .7) 0 0; font-family:var(--f-ui); font-weight:700; font-size:clamp(12px, calc(var(--u) * .9), 15px); letter-spacing:.04em; text-transform:none; color:#E6D6C2; opacity:.85}
+#pauseMain .gkick::before, #pauseMain .gkick::after{display:none}
 #pauseMain .gbtns{width:min(300px, 100%); align-items:stretch; gap:calc(var(--u) * .3); margin-top:calc(var(--u) * 2.6)}
 #pauseMain .tbtn.primary{margin:0 0 calc(var(--u) * .8); align-items:center; padding:calc(var(--u) * 1.1) 0; font-size:clamp(14px, calc(var(--u) * 1.1), 20px); letter-spacing:.06em; animation:none}
 #pauseMain .tbtn.primary::before{display:none}
@@ -818,6 +820,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
 <div class="screen gm" id="pauseScreen" hidden>
   <div class="gcol">
     <div class="tview" id="pauseMain">
+      <h2 class="gtitle">Paused</h2>
       <div class="gkick" id="pauseKick"></div>
       <nav class="gbtns" aria-label="Pause menu">
         <button class="tbtn primary" id="btnResume" type="button">Resume</button>
@@ -14081,7 +14084,7 @@ function pause(){
   if (mode !== 'play') return;
   PAUSE_VIEWS = PAUSE_VIEWS || { main:$('#pauseMain'), settings:setEl, journal:$('#journalView') };
   mode = 'paused';
-  $('#pauseKick').textContent = 'Paused · ' + $('#clockT').textContent;   // clock already reads "Night N · time"
+  $('#pauseKick').textContent = $('#clockT').textContent;   // already reads "Night N · time"
   for (const [k, v] of Object.entries(PAUSE_VIEWS)){ if (k === 'settings' && !$('#pauseScreen').contains(v)) continue; v.hidden = k !== 'main'; v.classList.remove('vin', 'vout'); }
   syncSettings(); gmOpen($('#pauseScreen'));
   menuOn($('#pauseScreen'), PAUSE_VIEWS, () => { if (TM.view === 'journal') $('#btnJBack').click(); });
