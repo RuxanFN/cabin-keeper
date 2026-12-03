@@ -11,6 +11,9 @@ Blender Z up; glTF export turns +Z into the game's up and -Y into the game's +Z 
   Prop_mailbox  the rural mailbox by the gate; "Flag" pivots up when there's mail, "Envelope" shows in its mouth.
   Prop_loft     the sleeping loft, in the cabin's own coordinates: deck, railing, ladder, mattress and quilt
                 ("LoftQuilt*", hidden while a guest sleeps under their own drape), and "LoftFlame" for the candle.
+  Outside props (see the "outside of the cabin" block): Prop_rocker, Prop_bootmat, Prop_feeder ("FeederSeed"),
+  Prop_firepit ("PitFlame", "PitSeat0..2"), Prop_boulder1..3, Prop_shrub, Prop_signpost, Prop_icehut ("HutSmoke"),
+  Prop_icicles (4.4 m strip), Prop_chimes ("Chime0..4"), Prop_sled, Prop_bird ("WingL/R", "Head", "Tail"), Prop_hare ("Head").
 """
 import bpy, math, os, sys
 from mathutils import Vector
@@ -194,15 +197,254 @@ put(cone('LoftJar', .045, .04, .09, G(CX, DY + .05 + .3 + .045, CZ), mat('LoftJa
 put(cone('LoftCandle', .022, .022, .06, G(CX, DY + .05 + .3 + .035, CZ), mat('LoftCandleWax', 0xF6E7C8, .6), verts=8), lf)
 put(empty('LoftFlame', G(CX, DY + .05 + .3 + .08, CZ)), lf)
 
+# ======================================================================================================================
+#  The outside of the cabin: porch furniture, yard props, wildlife. All built facing -Y (the game's +Z, toward the
+#  viewer), standing on Z = 0, each around its own origin.
+# ======================================================================================================================
+_blob_orig = blob
+def blob(name, elems, m, res=0.02, ratio=0.5, threshold=0.6):   # coarser than the older props: these are scattered about the yard, so keep them light
+    return _blob_orig(name, elems, m, res=max(res, .032), ratio=min(ratio, .3), threshold=threshold)
+SNOWW = mat('OutSnow', 0xF2F6FB, .9)
+WD, WDD, WDL = mat('OutWood', 0x7A4A2B, .8), mat('OutWoodDark', 0x4F3020, .85), mat('OutWoodLight', 0xA8794A, .8)
+IRN = mat('OutIron', 0x2E2A28, .45)
+CREAM = mat('OutCream', 0xF1DDAE, .6)
+
+def text_on(body, size, loc, rot, m, parent, name='SignText'):
+    bpy.ops.object.text_add(location=(0, 0, 0)); t = bpy.context.active_object
+    t.data.body = body; t.data.size = size; t.data.extrude = .006; t.data.resolution_u = 2; t.data.align_x = 'CENTER'; t.data.align_y = 'CENTER'
+    bpy.ops.object.convert(target='MESH'); t.name = name
+    t.rotation_euler = rot; t.location = loc
+    t.data.materials.clear(); t.data.materials.append(m); select_only(t)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True); put(t, parent); return t
+
+def arc_tube(name, c, r, a0, a1, plane, m, rad=.015, n=14, seg=6):
+    """a tube along an arc about c in the XZ ('xz') or YZ ('yz') plane"""
+    pts = []
+    for i in range(n + 1):
+        a = a0 + (a1 - a0) * i / n
+        pts.append((c[0] + math.cos(a) * r, c[1], c[2] + math.sin(a) * r) if plane == 'xz' else (c[0], c[1] + math.cos(a) * r, c[2] + math.sin(a) * r))
+    return tube(name, pts, rad, m, seg)
+
+# ---- rocking chair for the porch: slatted back, curved arms, two bowed runners, a folded wool blanket on the seat
+x = 6
+rk = item('Prop_rocker', x)
+WOOL, WOOLS = mat('RockerWool', 0xB04A3A, .95), mat('RockerWoolStripe', 0xE8D3A8, .95)
+for sx in (-1, 1):   # runners: a shallow bow along Y
+    put(tube('RockerRunner', [(x + sx * .27, t * .46, .035 + .08 * t * t) for t in [i / 8 - 1 + i / 8 for i in range(9)]], .02, WDD, seg=6), rk)
+    for sy in (-1, 1):   # legs from the runner up to the seat
+        t = sy * .62; zr = .035 + .08 * t * t * .8
+        put(box('RockerLeg', (.045, .045, .42 - zr), (x + sx * .26, sy * .26, zr + (.42 - zr) / 2), WD, bevel=.006), rk)
+put(box('RockerSeat', (.58, .52, .05), (x, 0, .44), WDL, bevel=.01), rk)
+for sx in (-1, 1):
+    put(box('RockerBackPost', (.045, .045, .6), (x + sx * .26, .24, .75), WD, bevel=.006, rot=(math.radians(-8), 0, 0)), rk)
+    put(box('RockerArmPost', (.04, .04, .24), (x + sx * .29, -.2, .56), WD, bevel=.005), rk)
+    put(box('RockerArm', (.06, .46, .04), (x + sx * .29, .0, .69), WDL, bevel=.008), rk)
+for k in range(4):   # back slats, leaning back with the posts
+    z = .56 + k * .12
+    put(box('RockerSlat', (.5, .025, .075), (x, .24 + (z - .45) * .14, z), WDL, bevel=.006, rot=(math.radians(-8), 0, 0)), rk)
+put(box('RockerTopRail', (.58, .04, .09), (x, .24 + .52 * .14 + .02, 1.08), WD, bevel=.01, rot=(math.radians(-8), 0, 0)), rk)
+for k, (bw, bd_, bz) in enumerate(((.46, .36, .485), (.42, .33, .515), (.4, .3, .545))):   # a folded wool blanket: three layers, stripes on the front edge
+    put(box('RockerBlanket', (bw, bd_, .03), (x - .02 + k * .01, -.02 + k * .015, bz), WOOL, bevel=.01), rk)
+    put(box('RockerBlanketStripe', (bw + .004, .012, .012), (x - .02 + k * .01, -.02 + k * .015 - bd_ / 2 - .002, bz + .004), WOOLS), rk)
+
+# ---- coir boot mat at the front door
+x = 9
+bm = item('Prop_bootmat', x)
+COIR, COIRD, LEATH, SOLE, FUR = mat('MatCoir', 0x8A6A3F, .98), mat('MatCoirDark', 0x5E4528, .98), mat('BootLeather', 0x6B3F25, .7), mat('BootSole', 0x25201C, .9), mat('BootFur', 0xE9E2D2, .95)
+put(box('BootMat', (.9, .52, .035), (x, 0, .0175), COIR, bevel=.008), bm)
+put(box('BootMatEdgeF', (.9, .04, .038), (x, -.24, .019), COIRD), bm); put(box('BootMatEdgeB', (.9, .04, .038), (x, .24, .019), COIRD), bm)
+for sx in (-1, 1):
+    put(box('BootMatEdgeS', (.04, .52, .038), (x + sx * .43, 0, .019), COIRD), bm)
+for k in range(5): put(box('BootMatStripe', (.78, .02, .037), (x, -.16 + k * .08, .0185), COIRD), bm)
+# (the boots that stood on it were taken out: Kevin wanted the porch without them)
+
+# ---- bird feeder on a post: a roofed tray with seed ("FeederSeed" shows while it's filled), snow on the roof, a perch
+x = 12
+fd = item('Prop_feeder', x)
+put(box('FeederPost', (.07, .07, 1.5), (x, 0, .75), WD, bevel=.008), fd)
+put(box('FeederTray', (.4, .34, .035), (x, 0, 1.42), WDL, bevel=.006), fd)
+for sx in (-1, 1):
+    put(box('FeederSide', (.025, .34, .05), (x + sx * .1925, 0, 1.45), WD), fd)
+    put(box('FeederPost2', (.03, .03, .26), (x + sx * .17, -.14, 1.56), WD), fd); put(box('FeederPost2', (.03, .03, .26), (x + sx * .17, .14, 1.56), WD), fd)
+put(box('FeederLip', (.4, .025, .05), (x, -.1925, 1.45), WD), fd); put(box('FeederLip', (.4, .025, .05), (x, .1925, 1.45), WD), fd)
+for sx in (-1, 1):   # gable roof
+    put(box('FeederRoof', (.28, .42, .025), (x + sx * .115, 0, 1.755), WDD, bevel=.005, rot=(0, math.radians(sx * 26), 0)), fd)
+put(blob('FeederRoofSnow', [{'co': (x + sx * .1, 0, 1.79), 'r': .05, 'size': (2.0, 2.6, .35)} for sx in (-1, 1)], SNOWW, res=.01, ratio=.5), fd)
+put(blob('FeederSeed', [{'co': (x - .09 + k * .09, (k % 2) * .05 - .025, 1.46), 'r': .06, 'size': (1.3, 1.2, .35)} for k in range(3)], mat('FeederSeedMat', 0xC9A050, .9), res=.01, ratio=.5), fd)
+put(tube('FeederHook', [(x, 0, 1.9), (x, 0, 1.96), (x + .05, 0, 2.0)], .006, IRN, seg=5), fd)
+put(box('FeederPerch', (.36, .02, .02), (x, -.2, 1.4), WD), fd)
+
+# ---- fire pit in the yard: a ring of stones round a bed of ash and crossed charred logs ("PitFlame" marks the fire),
+#      with three log seats. Seats are "PitSeat0..2", each topped by snow.
+x = 15
+fp = item('Prop_firepit', x)
+STONE, STONED, ASH, CHAR, LOGEND = mat('PitStone', 0x7D8791, .95), mat('PitStoneDark', 0x5C6671, .95), mat('PitAsh', 0x2A2523, 1.0), mat('PitChar', 0x1D1816, .95), mat('PitLogEnd', 0xC59C68, .8)
+for i in range(11):
+    a = i / 11 * 2 * math.pi
+    st = ico('PitStone', .1, (x + math.cos(a) * .58, math.sin(a) * .58, .055 + (i % 3) * .008), STONE if i % 2 else STONED, scale=(1.1 + (i % 3) * .12, .9, .62), sub=1, rot=(0, 0, a * 3))
+    put(st, fp)
+    if i % 3 == 0: put(blob('PitStoneSnow', [{'co': (x + math.cos(a) * .58, math.sin(a) * .58, .1), 'r': .04, 'size': (1.5, 1.2, .4)}], SNOWW, res=.01, ratio=.5), fp)
+put(cone('PitAsh', .5, .5, .03, (x, 0, .03), ASH, verts=14), fp)
+for k, ang in enumerate((20, 80, 140)):
+    put(cone('PitLog', .045, .045, .62, (x, 0, .1 + k * .02), CHAR, verts=6, rot=(0, math.radians(90), math.radians(ang))), fp)
+# the bonfire: split logs stood up in a teepee over the charred ones, bases on a ring, tops leaning together
+BARK = mat('PitBark', 0x4A3322, .9)
+L, TIP = .82, math.asin(.3 / .82)
+for k in range(7):
+    a = k / 7 * 2 * math.pi + .2
+    mx, my = x + math.cos(a) * .15, math.sin(a) * .15
+    put(cone('PitTeepee', .05 - (k % 2) * .008, .036, L, (mx, my, .05 + L * math.cos(TIP) / 2), BARK if k % 3 else LOGEND, verts=6, rot=(TIP, 0, a - math.pi / 2)), fp)
+for k in range(5):   # kindling sticks poking out at the foot
+    a = k / 5 * 2 * math.pi + .7
+    put(cone('PitKindling', .012, .008, .3, (x + math.cos(a) * .2, math.sin(a) * .2, .1), LOGEND, verts=4, rot=(math.radians(62), 0, a - math.pi / 2)), fp)
+put(empty('PitFlame', (x, 0, .3)), fp)
+for k in range(3):
+    a = math.radians(200 + k * 70) if False else math.radians(90 + k * 120 + 30)
+    sx_, sy_ = x + math.cos(a) * 1.5, math.sin(a) * 1.5
+    seat = empty('PitSeat%d' % k, (sx_, sy_, 0)); put(seat, fp)
+    put(cone('PitSeatLog', .21, .24, .4, (sx_, sy_, .2), WDD, verts=9), seat)
+    put(cone('PitSeatTop', .205, .205, .02, (sx_, sy_, .405), LOGEND, verts=9), seat)
+    put(blob('PitSeatSnow', [{'co': (sx_ + .02, sy_, .42), 'r': .09, 'size': (1.4, 1.4, .3)}], SNOWW, res=.01, ratio=.5), seat)
+
+# ---- boulders and a berry shrub, half-buried in snow: three boulder shapes and a shrub, each with a cap of snow
+ROCK, ROCKD, BUSH, BUSHD, BERRY = mat('BoulderGrey', 0x6F7C8C, .95), mat('BoulderDark', 0x56626F, .95), mat('ShrubGreen', 0x335A3F, .95), mat('ShrubDark', 0x264630, .95), mat('ShrubBerry', 0xC0392B, .6)
+def rocks(root, x, parts, m):   # faceted lumps (flattened icospheres, like the game's other rocks), each with a snow cap
+    for i, (dx, dy, r, sx_, sy_, sz_, rz) in enumerate(parts):
+        z = r * sz_ * .78
+        put(ico('Boulder', r, (x + dx, dy, z), m if i % 2 == 0 else ROCKD, scale=(sx_, sy_, sz_), sub=1, rot=(.1 * i, .08 * i, rz)), root)
+        put(ico('BoulderSnow', r * .72, (x + dx, dy, z + r * sz_ * .62), SNOWW, scale=(sx_ * .95, sy_ * .95, .36), sub=1, rot=(0, 0, rz)), root)
+x = 18
+b1 = item('Prop_boulder1', x); rocks(b1, x, ((0, 0, .46, 1.25, 1.0, .85, .3), (.42, .14, .3, 1.0, 1.0, .8, 1.1), (-.38, -.16, .26, 1.1, 1.0, .75, 2.0)), ROCK)
+x = 20
+b2 = item('Prop_boulder2', x); rocks(b2, x, ((0, 0, .28, 1.3, 1.0, .7, .5), (.3, .08, .17, 1.0, 1.0, .8, 1.4)), ROCKD)
+x = 22
+b3 = item('Prop_boulder3', x); rocks(b3, x, ((-.55, 0, .3, 1.1, 1.0, .85, .2), (.1, .1, .5, 1.2, 1.1, .9, 1.3), (.72, -.08, .24, 1.0, 1.0, .8, 2.5), (.05, -.42, .2, 1.0, 1.0, .7, .7)), ROCK)
+x = 25
+sh = item('Prop_shrub', x)
+LUMPS = ((0, 0, .3, .36, 1.0, .85), (.36, .1, .22, .27, 1.0, .85), (-.34, -.08, .24, .29, 1.0, .85), (.1, .27, .26, .24, 1.0, .85), (-.12, -.26, .22, .22, 1.0, .85), (.04, -.02, .5, .24, 1.0, .85), (.3, -.24, .2, .2, 1.0, .85))
+for i, (dx, dy, dz, r, sx_, sz_) in enumerate(LUMPS):   # faceted clumps, like the game's pines: dark and mid greens, a cap of snow on the upper ones
+    put(ico('ShrubClump', r, (x + dx, dy, dz), BUSH if i % 2 else BUSHD, scale=(sx_, sx_, sz_), sub=1, rot=(0, 0, i * 1.7)), sh)
+    if dz > .2 and i != 6: put(ico('ShrubSnow', r * .62, (x + dx, dy, dz + r * .62), SNOWW, scale=(1.0, 1.0, .45), sub=1, rot=(0, 0, i)), sh)
+for k, (dx, dy, dz) in enumerate(((.18, -.3, .38), (-.2, -.28, .3), (.4, -.12, .26), (-.42, -.1, .22), (.0, -.34, .2), (.3, -.3, .2))):
+    put(ico('ShrubBerry', .028, (x + dx, dy, dz), BERRY, sub=1), sh)
+
+# ---- signpost out in the yard: a post with two carved arrow boards, snow on top and on the boards
+x = 28
+sp = item('Prop_signpost', x)
+put(box('SignPost', (.12, .12, 2.1), (x, 0, 1.05), WD, bevel=.012), sp)
+put(box('SignPostCap', (.17, .17, .05), (x, 0, 2.125), WDD, bevel=.01), sp)
+put(blob('SignPostSnow', [{'co': (x, 0, 2.18), 'r': .09, 'size': (1.1, 1.1, .45)}], SNOWW, res=.012, ratio=.5), sp)
+for nm, z, d, word in (('A', 1.78, 1, 'POND'), ('B', 1.46, -1, 'WOODS')):
+    bx = x + d * .38
+    put(box('SignBoard' + nm, (.76, .045, .2), (bx, 0, z), WDL, bevel=.012), sp)
+    put(box('SignTip' + nm, (.14, .045, .14), (x + d * .78, 0, z), WDL, bevel=.008, rot=(0, math.radians(45), 0)), sp)
+    for sy in (-1, 1):
+        text_on(word, .12, (bx - d * .02, sy * .028, z), (math.pi / 2, 0, 0 if sy < 0 else math.pi), CREAM, sp)
+    put(blob('SignBoardSnow' + nm, [{'co': (bx + k * .1, 0, z + .105), 'r': .04, 'size': (1.6, 1.0, .4)} for k in range(-2, 3)], SNOWW, res=.01, ratio=.5), sp)
+
+# ---- ice-fishing hut: a small red shack with a tin roof, a stovepipe, a window with a warm pane, plank door
+x = 31
+ih = item('Prop_icehut', x)
+HUTR, HUTT, TIN, PANE = mat('HutRed', 0xA8402F, .8), mat('HutTrim', 0xF1DDAE, .7), mat('HutTin', 0x8C98A4, .5), mat('HutWindow', 0xFFC878, .4)
+put(box('HutBody', (1.5, 1.2, 1.35), (x, 0, .68), HUTR, bevel=.012), ih)
+for sx in (-1, 1): put(box('HutCorner', (.07, .07, 1.37), (x + sx * .75, -.6, .685), HUTT), ih)
+for k in range(5): put(box('HutPlank', (1.48, .01, .02), (x, -.607, .15 + k * .26), mat('HutPlankLine', 0x7A2C22, .8)), ih)
+put(box('HutDoor', (.5, .03, .95), (x - .35, -.61, .5), WDD, bevel=.008), ih)
+put(box('HutDoorKnob', (.04, .04, .04), (x - .16, -.64, .5), IRN), ih)
+put(box('HutWin', (.36, .02, .32), (x + .36, -.608, .78), PANE), ih)
+for k, (w, h, dx, dz) in enumerate(((.42, .04, 0, .18), (.42, .04, 0, -.18), (.04, .4, .2, 0), (.04, .4, -.2, 0), (.02, .36, 0, 0), (.4, .02, 0, 0))):
+    put(box('HutWinFrame', (w, .025, h), (x + .36 + dx, -.62, .78 + dz), HUTT), ih)
+for s in (-1, 1):   # a single-pitch tin roof, tilted back
+    pass
+put(box('HutRoof', (1.8, 1.55, .06), (x, .02, 1.4), TIN, bevel=.01, rot=(math.radians(-9), 0, 0)), ih)
+put(blob('HutRoofSnow', [{'co': (x + k * .3, .02 + (k % 2) * .05, 1.46), 'r': .18, 'size': (1.9, 2.2, .3)} for k in range(-2, 3)], SNOWW, res=.015, ratio=.4), ih)
+put(cone('HutPipe', .05, .05, .55, (x + .45, .3, 1.75), IRN, verts=8), ih)
+put(cone('HutPipeCap', .08, .02, .06, (x + .45, .3, 2.04), IRN, verts=8), ih)
+put(empty('HutSmoke', (x + .45, .3, 2.1)), ih)
+put(cone('HutBucket', .1, .12, .2, (x + 1.0, -.5, .1), mat('HutBucket', 0x4E87B8, .6), verts=10), ih)
+
+# ---- icicles: a 4.4 m eave strip of ice spikes (the game lays them along the roof edges)
+x = 0
+ic = item('Prop_icicles', x)
+ICE = mat('IcicleIce', 0xCFE8F5, .12)
+put(box('IcicleSnowLip', (4.4, .06, .035), (x, 0, .018), ICE, bevel=.008), ic)
+for i in range(30):
+    t = (i + .5) / 30; h = .1 + .24 * abs(math.sin(i * 2.7 + 1.3)) * (.5 + .5 * math.sin(i * .9)) ** 2 + .05 * ((i * 7) % 3)
+    put(cone('Icicle', .004, .018 + .01 * ((i * 5) % 3), h, (x - 2.2 + t * 4.4 + .02 * math.sin(i * 3), 0, -h / 2), ICE, verts=5), ic)
+
+# ---- wind chimes: a ring on a short hook, five tubes of different lengths, a clapper and a sail ("Chime0..4" pivots)
+x = 3
+wc = item('Prop_chimes', x)
+BRASS = mat('ChimeBrass', 0xC9A24A, .3)
+put(tube('ChimeHook', [(x, 0, 0), (x, 0, -.1)], .007, IRN, seg=5), wc)
+put(cone('ChimeTop', .12, .1, .03, (x, 0, -.115), WDD, verts=10), wc)
+for k in range(5):
+    a = k / 5 * 2 * math.pi; cx, cy = x + math.cos(a) * .07, math.sin(a) * .07; L = .26 + .09 * ((k * 3) % 5) / 4
+    pv = empty('Chime%d' % k, (cx, cy, -.13)); put(pv, wc)
+    put(cone('ChimeTube', .012, .012, L, (cx, cy, -.13 - L / 2 - .02), BRASS, verts=8), pv)
+put(tube('ChimeClapper', [(x, 0, -.13), (x, 0, -.3)], .004, IRN, seg=4), wc)
+put(cone('ChimeBob', .022, .022, .02, (x, 0, -.31), WDD, verts=8), wc)
+put(box('ChimeSail', (.07, .008, .12), (x, 0, -.42), WDL, bevel=.002), wc)
+
+# ---- sled propped against the cabin wall, lying flat around its own origin: two runners curled at the front,
+#      slats, a rope loop
+x = 34
+sl = item('Prop_sled', x)
+for sx in (-1, 1):
+    put(tube('SledRunner', [(x + sx * .17, -.5 + i * .1, .03 + (.14 * ((i - 10) / 3) ** 2 if i > 10 else 0)) for i in range(14)] + [(x + sx * .17, .5, .0)][:0], .018, IRN, seg=6), sl)
+for k in range(8):
+    put(box('SledSlat', (.46, .09, .02), (x, -.42 + k * .12, .09), WDL if k % 2 else WD, bevel=.004), sl)
+for sx in (-1, 1): put(box('SledBrace', (.03, .9, .03), (x + sx * .17, -.05, .07), WDD), sl)
+put(tube('SledRope', [(x - .2, -.55, .12), (x - .1, -.7, .2), (x + .1, -.7, .2), (x + .2, -.55, .12)], .01, mat('SledRope', 0xC8B27E, .95), seg=5), sl)
+
+# ---- a little chickadee: black cap, white cheek, grey back, buff belly. "WingL"/"WingR" pivot at the shoulders.
+x = 37
+bd = item('Prop_bird', x)
+BG, BC, BW, BB, BK = mat('BirdGrey', 0x7C8791, .9), mat('BirdCap', 0x1D1D1F, .9), mat('BirdWhite', 0xEDEDEA, .9), mat('BirdBuff', 0xD7C2A0, .9), mat('BirdBeak', 0xE0A53A, .6)
+put(ico('BirdBody', .05, (x, 0, .07), BG, scale=(.9, 1.4, 1.0), sub=2), bd)
+put(ico('BirdBelly', .042, (x, -.012, .058), BB, scale=(.9, 1.3, .9), sub=1), bd)
+hp = empty('Head', (x, -.035, .1)); put(hp, bd)   # neck pivot: the game turns and dips it (looking about, pecking)
+put(ico('BirdHead', .036, (x, -.05, .115), BC, sub=2), hp)
+put(ico('BirdCheek', .022, (x, -.062, .104), BW, scale=(1.1, .6, .9), sub=1), hp)
+put(cone('BirdBeak', .009, .002, .026, (x, -.088, .112), BK, verts=4, rot=(math.radians(90), 0, 0)), hp)
+for sx in (-1, 1):
+    put(ico('BirdEye', .007, (x + sx * .026, -.074, .124), BC, sub=1), hp)
+for sx in (-1, 1):
+    pv = empty('Wing' + ('L' if sx < 0 else 'R'), (x + sx * .042, -.005, .09)); put(pv, bd)
+    put(ico('BirdWing', .04, (x + sx * .046, .02, .082), BG, scale=(.3, 1.5, .85), sub=1, rot=(math.radians(-8), 0, math.radians(-sx * 6))), pv)
+tp = empty('Tail', (x, .06, .065)); put(tp, bd)   # tail pivot: flicks when it lands and while it sits
+put(box('BirdTail', (.03, .07, .012), (x, .095, .06), BG, bevel=.003, rot=(math.radians(-18), 0, 0)), tp)
+for sx in (-1, 1): put(tube('BirdLeg', [(x + sx * .015, 0, .03), (x + sx * .015, 0, 0)], .003, IRN, seg=4), bd)
+
+# ---- snowshoe hare, white winter coat: haunches, long ears with dark tips, a puff tail. "Head" pivots for nibbling.
+x = 40
+hr = item('Prop_hare', x)
+HW, HWG, HEAR, HNOSE = mat('HareWhite', 0xF2F2EE, .95), mat('HareGrey', 0xD3D5D6, .95), mat('HareEarTip', 0x3A3532, .9), mat('HareNose', 0xE49A9A, .6)
+put(blob('HareBody', [{'co': (x, .04, .16), 'r': .13, 'size': (1.0, 1.5, .95)}, {'co': (x, .13, .14), 'r': .12}], HW, res=.012, ratio=.5), hr)
+for sx in (-1, 1):
+    put(ico('HareHaunch', .08, (x + sx * .085, .1, .1), HWG, scale=(.7, 1.3, 1.0), sub=1), hr)
+    put(ico('HareFoot', .035, (x + sx * .09, -.02, .02), HW, scale=(.8, 1.6, .5), sub=1), hr)
+    put(ico('HareFrontLeg', .03, (x + sx * .05, -.1, .06), HW, scale=(.8, .8, 2.0), sub=1), hr)
+put(ico('HareTail', .05, (x, .26, .15), HW, sub=1), hr)
+hd = empty('Head', (x, -.11, .22)); put(hd, hr)
+put(ico('HareHead', .075, (x, -.15, .26), HW, scale=(.9, 1.2, 1.0), sub=2), hd)
+put(ico('HareNoseTip', .014, (x, -.23, .255), HNOSE, sub=1), hd)
+for sx in (-1, 1):
+    put(ico('HareEar', .035, (x + sx * .04, -.1, .38), HW, scale=(.5, .45, 2.4), sub=1, rot=(math.radians(10), math.radians(sx * 9), 0)), hd)
+    put(ico('HareEarTip', .02, (x + sx * .048, -.095, .455), HEAR, scale=(.6, .45, 1.2), sub=1), hd)
+    put(ico('HareEye', .012, (x + sx * .052, -.195, .285), BC, sub=1), hd)
+
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
     sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_shadows = True
-    sc.render.resolution_x = sc.render.resolution_y = 640
+    sc.render.resolution_x = sc.render.resolution_y = 440
     if not sc.world: sc.world = bpy.data.worlds.new('World')
     sc.world.color = (0.16, 0.13, 0.12)
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); coll().objects.link(cam); sc.camera = cam
     for rt in roots:
-        cam.location = rt.location + Vector((1.6, -2.6, 1.6)); cam.rotation_euler = (rt.location + Vector((.4, 0, 1.4)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        k, tz = {'Prop_bird': (.09, .07), 'Prop_hare': (.22, .2), 'Prop_chimes': (.3, -.25), 'Prop_bootmat': (.4, .1), 'Prop_boulder1': (.45, .3), 'Prop_boulder2': (.3, .15), 'Prop_boulder3': (.6, .3), 'Prop_shrub': (.4, .3),
+                'Prop_rocker': (.5, .5), 'Prop_sled': (.5, .1), 'Prop_firepit': (.8, .2), 'Prop_icicles': (1.6, 0), 'Prop_icehut': (.9, .8), 'Prop_feeder': (.8, 1.1), 'Prop_signpost': (1.0, 1.1)}.get(rt.name, (1, 1.4))
+        cam.location = rt.location + Vector((1.6 * k * 2.1, -2.6 * k * 2.1, tz + .2 * k * 2)); cam.rotation_euler = (rt.location + Vector((.1 * k, 0, tz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(PREVIEW, rt.name + '.png'); bpy.ops.render.render(write_still=True)
 
 for rt in roots: rt.location = (0, 0, 0)
