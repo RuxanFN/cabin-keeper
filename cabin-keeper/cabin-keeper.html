@@ -460,10 +460,10 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
   padding:max(24px, calc(50vh - var(--u) * 20)) 24px max(20px, calc(var(--u) * 4.6)) max(7vw, 32px); overflow:hidden auto;
   background:radial-gradient(ellipse 70% 90% at 0% 60%, rgba(14,9,7,.74), rgba(14,9,7,.26) 55%, transparent 75%), linear-gradient(180deg, transparent 55%, rgba(11,8,10,.55))}
 .tcol{display:flex; flex-direction:column; align-items:flex-start; color:#FFF6E8; max-width:min(640px, 52vw)}
-.title .tname{margin:0 0 calc(var(--u) * 3.4); font:400 clamp(40px, calc(var(--u) * 6.4), 124px)/.98 var(--f-pixel); letter-spacing:.08em; text-transform:uppercase; color:#FFF6E8;
-  text-shadow:0 4px 0 #2E1E1A, 0 0 3px #2E1E1A, 0 0 34px rgba(255,170,90,.45), 0 10px 30px rgba(10,5,3,.7)}
-.title .tname span{display:block}
-.title .tname span:first-child{color:#FFE7C4}
+/* the logo: the hanging inn sign (cabin-logo.svg, pixel art built by marketing/source/logo.mjs), with the fire's warm glow behind it */
+.title .tname{margin:0 0 calc(var(--u) * 3); line-height:0; width:clamp(240px, calc(var(--u) * 29), 540px)}
+.title .tname img{display:block; width:100%; height:auto; image-rendering:pixelated; user-select:none; -webkit-user-drag:none;
+  filter:brightness(.85) saturate(.92) drop-shadow(0 0 calc(var(--u) * 2.4) rgba(255,170,90,.2)) drop-shadow(0 calc(var(--u) * .6) calc(var(--u) * 1.4) rgba(10,5,3,.6))}
 
 /* menu views: main, confirm, settings. Only one is shown; they swap with a short slide */
 .tview{display:flex; flex-direction:column; align-items:flex-start; gap:calc(var(--u) * .35)}
@@ -755,7 +755,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
 
 <div class="screen title" id="titleScreen" hidden>
   <div class="tcol">
-    <h1 class="tname"><span>Cabin</span><span>Keeper</span></h1>
+    <h1 class="tname"><img src="cabin-logo.svg" alt="Cabin Keeper" draggable="false"></h1>
     <nav class="tview tmain" id="tMain" aria-label="Main menu">
       <button class="tbtn primary" id="btnStart" type="button" style="--i:0"><span id="tStartLbl">New game</span><small id="tStartSub"></small></button>
       <button class="tbtn" id="btnNew" type="button" style="--i:1" hidden>New game</button>

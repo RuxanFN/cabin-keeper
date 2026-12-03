@@ -24,6 +24,8 @@ fs.copyFileSync(path.join(root, '..', 'intro.js'), path.join(app, 'intro.js'));
 fs.copyFileSync(path.join(root, '..', 'menu-music.js'), path.join(app, 'menu-music.js'));
 // and the studio splash
 fs.copyFileSync(path.join(root, '..', 'kc-splash.js'), path.join(app, 'kc-splash.js'));
+// and the logo on the title screen
+fs.copyFileSync(path.join(root, '..', 'cabin-logo.svg'), path.join(app, 'cabin-logo.svg'));
 
 // Blender models
 const assetsOut = path.join(app, 'assets');
