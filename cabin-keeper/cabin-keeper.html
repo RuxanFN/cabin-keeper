@@ -1897,8 +1897,8 @@ collider(2.7, 3.9, 1.75, 2.95);
 tag(xmasTree, 'tree');
 
 /* ---------- Snow textures, drawn once on canvases. The yard is old, wind-packed crust: soft drifts, long wind ripples
-   and a faint blue tint. The porch and path are fresh powder, whiter and full of glitter, so you can tell at a glance
-   which snow is new and wants shovelling. Each texture also has a sparkle map: tiny points that catch the light. */
+   and a faint blue tint. The porch and path are fresh powder, whiter and finer grained, so you can tell at a glance
+   which snow is new and wants shovelling. Both are kept low in contrast so the snow reads soft, not gritty. */
 function snowTextures(kind){
   const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d');
   const seed = kind === 'crust' ? 11 : 37;
@@ -1909,9 +1909,9 @@ function snowTextures(kind){
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++){
     const u = i / S, v = j / S;
     let t = noise(u, v, 4) * .5 + noise(u, v, 9) * .3 + noise(u, v, 23) * .2;
-    if (kind === 'crust'){ const rip = Math.sin((v + noise(u, v, 3) * .18) * Math.PI * 2 * 14); t = t * .75 + Math.pow(Math.max(0, rip), 3) * .25; }   // long wind ripples
+    if (kind === 'crust'){ const rip = Math.sin((v + noise(u, v, 3) * .18) * Math.PI * 2 * 14); t = t * .85 + Math.pow(Math.max(0, rip), 3) * .15; }   // long wind ripples
     else t = t * .55 + noise(u, v, 48) * .45;                                                                          // fine, fluffy grain
-    const k = kind === 'crust' ? .84 + t * .16 : .93 + t * .07;
+    const k = kind === 'crust' ? .9 + t * .1 : .93 + t * .07;
     const o = (j * S + i) * 4; d[o] = 255 * k * (kind === 'crust' ? .97 : 1); d[o + 1] = 255 * k * (kind === 'crust' ? .985 : 1); d[o + 2] = 255 * k; d[o + 3] = 255;
   }
   x.putImageData(img, 0, 0);
@@ -1922,6 +1922,27 @@ const CRUST_MAP = snowTextures('crust'), POWDER_MAP = snowTextures('powder');
 
 /* ---------- The yard ---------- */
 const yardGround = [];   // the snowy ground meshes; footprints find their height on them
+// Smooth value noise (0..1) for the snow ground: soft rolling drifts, never a random height per vertex.
+const gHash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+const gNoise = (a, b) => { const i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+  return lerp(lerp(gHash(i, j), gHash(i + 1, j), su), lerp(gHash(i, j + 1), gHash(i + 1, j + 1), su), sv); };
+// Soft low-poly shading for snow: each triangle keeps a hint of its own facet (FACET of its normal), the rest is the
+// smooth normal shared with its neighbours. The low-poly look stays, but light rolls over the drifts instead of
+// flipping from bright to near black between two triangles, which made the snow read as broken stone.
+function softFacets(g, FACET){
+  g.computeVertexNormals();
+  const ng = g.toNonIndexed(), p = ng.attributes.position, nr = ng.attributes.normal;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), f = new THREE.Vector3(), s = new THREE.Vector3();
+  for (let t = 0; t < p.count; t += 3){
+    a.fromBufferAttribute(p, t); b.fromBufferAttribute(p, t + 1); c.fromBufferAttribute(p, t + 2);
+    f.subVectors(c, b).cross(a.sub(b)).normalize();
+    for (let k = 0; k < 3; k++){ s.fromBufferAttribute(nr, t + k).multiplyScalar(1 - FACET).addScaledVector(f, FACET).normalize(); nr.setXYZ(t + k, s.x, s.y, s.z); }
+  }
+  return ng;
+}
+// The snow's material: matte (no plastic sheen), smooth-shaded over the soft facets above, with a faint cold glow of its
+// own so the shaded side of a drift stays moonlit blue instead of going black. Warm lights still add on top.
+const snowGroundMat = () => new THREE.MeshStandardMaterial({ vertexColors:true, map:CRUST_MAP, roughness:1, metalness:0, flatShading:false, emissive:0x0B1222 });
 {
   const g = new THREE.PlaneGeometry(120, 120, 60, 60); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position;
@@ -1930,31 +1951,29 @@ const yardGround = [];   // the snowy ground meshes; footprints find their heigh
     const inYard = x > -10 && x < 10 && z > -14.5 && z < 12.5;   // the back garden reaches the pond
     const d = inYard ? 0 : Math.min(1, (Math.max(Math.abs(x) - 10, -14.5 - z, z - 12.5, 0)) / 6);
     const under = x > -4.8 && x < 4.8 && z > -4.1 && z < 3.5;
-    p.setY(i, under ? -.09 : -.03 + (inYard ? 0 : (Math.sin(x * .35) * Math.cos(z * .3) * .5 + R() * .45) * d));
+    const r = R();   // still drawn, so everything placed after the ground keeps its spot, but barely used: no random spikes
+    p.setY(i, under ? -.09 : -.03 + (inYard ? 0 : (Math.sin(x * .35) * Math.cos(z * .3) * .3 + gNoise(x * .22 + 7, z * .22) * .32 + r * .03) * d));
   }
-  const ng = g.toNonIndexed(); ng.computeVertexNormals();
+  const ng = softFacets(g, .3);
   const n = ng.attributes.position.count, cols = new Float32Array(n * 3), a = new THREE.Color(PAL.snow), b = new THREE.Color(PAL.snowShade), c = new THREE.Color();
   const P2 = ng.attributes.position;
   for (let t = 0; t < n; t += 3){   // broad drifts of shade across the yard, not a speckle per triangle
     const cx = (P2.getX(t) + P2.getX(t + 1) + P2.getX(t + 2)) / 3, cz = (P2.getZ(t) + P2.getZ(t + 1) + P2.getZ(t + 2)) / 3;
-    c.copy(a).lerp(b, clamp(.35 + Math.sin(cx * .45 + cz * .2) * Math.cos(cz * .38 - cx * .1) * .4 + R() * .2, 0, 1));
+    c.copy(a).lerp(b, clamp(.3 + Math.sin(cx * .45 + cz * .2) * Math.cos(cz * .38 - cx * .1) * .25 + R() * .04, 0, 1));
     for (let k = 0; k < 3; k++){ cols[(t + k) * 3] = c.r; cols[(t + k) * 3 + 1] = c.g; cols[(t + k) * 3 + 2] = c.b; } }
   ng.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   const uv = ng.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, P2.getX(i) / 3.2, P2.getZ(i) / 3.2);   // a texture tile every 3.2 m, in world space
   CRUST_MAP.repeat.set(1, 1);
-  const crustM = new THREE.MeshStandardMaterial({ vertexColors:true, map:CRUST_MAP, roughness:.92, metalness:0, flatShading:true });
-  const ground = new THREE.Mesh(ng, crustM); ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(ng, snowGroundMat()); ground.receiveShadow = true; scene.add(ground);
   yardGround.push(ground);
 }
-// The yard's blanket of snow: a lumpy, faceted heightfield in the same style as the porch and path snow, but thin
+// The yard's blanket of snow: a softly faceted heightfield in the same style as the porch and path snow, but thin
 // (a few centimetres, so it never reads as something to shovel), with soft drifts banked up toward the fence. It sits
 // just on top of the flat yard ground and dips under it wherever something else owns the surface: under the cabin and
 // porch, along the path (which has its own snow), and round the pond ice. Visual only: walking and collisions are unchanged.
 {
-  const X0 = -10, X1 = 10, Z0 = -14.5, Z1 = 12.5, PER_M = 9;
-  const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-  const vn = (a, b) => { const i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-    return lerp(lerp(hash(i, j), hash(i + 1, j), su), lerp(hash(i, j + 1), hash(i + 1, j + 1), su), sv); };
+  const X0 = -10, X1 = 10, Z0 = -14.5, Z1 = 12.5, PER_M = 5;   // 20 cm facets: low-poly, but too small to read as rocks
+  const hash = gHash, vn = gNoise;
   const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const rect = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);   // signed distance outside a box (negative inside)
   const g = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0, (X1 - X0) * PER_M, (Z1 - Z0) * PER_M); g.rotateX(-Math.PI / 2); g.translate((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
@@ -1965,19 +1984,20 @@ const yardGround = [];   // the snowy ground meshes; footprints find their heigh
     let m = sstep(0, .35, rect(x, z, -4.75, 4.75, -4.05, 5.3));
     m = Math.min(m, sstep(-.1, .12, rect(x, z, 1.95, 2.75, 5.45, 11.0)));   // tucks under the path snow's own ragged rim
     const pe = Math.hypot((x + .3) / 3.8, (z + 9.6) / 2.45); m = Math.min(m, sstep(1.04, 1.28, pe));
-    const lump = (vn(x * 2.1, z * 2.1) * .65 + vn(x * 5.3 + 9, z * 5.3) * .35);             // the same two-scale lumps as the path snow
-    const drift = vn(x * .3 + 40, z * .3) * .025;   // broad, gentle swells
-    const fence = sstep(2.2, 0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z)) * (.05 + vn(x * .7, z * .7) * .06);   // banked up against the fence
-    const depth = .024 + lump * .032 + drift + fence + (hash(x, z) - .5) * .026;
+    // Soft rolling drifts: low, wide lumps and long swells, no per-vertex noise (that made sharp little peaks).
+    const lump = vn(x * 1.1, z * 1.1) * .7 + vn(x * 2.6 + 9, z * 2.6) * .3;
+    const drift = vn(x * .28 + 40, z * .28) * .045;   // broad, gentle swells a few metres across
+    const fence = sstep(2.2, 0, Math.min(x - X0, X1 - x, z - Z0, Z1 - z)) * (.05 + vn(x * .7, z * .7) * .05);   // banked up against the fence
+    const depth = .024 + lump * .022 + drift + fence;
     p.setY(i, m > 0 ? -.03 + depth * m - (1 - m) * .03 : -.07);
     const edge = Math.abs(x - X0) < .01 || Math.abs(x - X1) < .01 || Math.abs(z - Z0) < .01 || Math.abs(z - Z1) < .01;
-    if (!edge){ p.setX(i, x + (hash(x + 3, z) - .5) * .045); p.setZ(i, z + (hash(x, z + 3) - .5) * .045); }   // break up the grid
-    c.copy(lo).lerp(hi, clamp(.35 + lump * .55 + fence * 4 + (hash(z, x) - .5) * .15, 0, 1));   // hollows a touch bluer, crests whiter
+    if (!edge){ p.setX(i, x + (hash(x + 3, z) - .5) * .06); p.setZ(i, z + (hash(x, z + 3) - .5) * .06); }   // break up the grid
+    c.copy(lo).lerp(hi, clamp(.4 + (lump - .5) * .5 + drift * 4 + fence * 3, 0, 1));   // hollows a touch bluer, crests whiter, gradually
     cols.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 3.2, p.getZ(i) / 3.2);   // the same world-space crust tiling as the ground under it
-  const yard = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors:true, map:CRUST_MAP, roughness:.92, metalness:0, flatShading:true }));
+  const yard = new THREE.Mesh(softFacets(g, .3), snowGroundMat());
   yard.receiveShadow = true; scene.add(yard); yardGround.unshift(yard);
 }
 // porch deck, posts and roof
