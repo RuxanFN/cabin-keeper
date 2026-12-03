@@ -41,10 +41,13 @@ SNOW = mat('SnowBody', 0xF2F6FB, .95); SNOWD = mat('SnowShadow', 0xD8E2EE, .95);
 TWIG = mat('Twig', 0x5A3E2A, .9); TOPHAT = mat('TopHat', 0x1C1A1E, .6); HOLLY = mat('Holly', 0x2E6B3A, .6); BERRY = mat('Berry', 0xC0282A, .4)
 G = groups('snowman')
 rnd = random.Random(3)
-bottom = add(blob('SnowBottom', [{'co': (0, 0, .47), 'r': .29, 'size': (1, .93, .9)}] +
-                  [{'co': (math.cos(a) * .24, math.sin(a) * .22, .45 + rnd.random() * .08), 'r': .035 + rnd.random() * .02} for a in [k * 1.3 for k in range(5)]], SNOW, res=.024, ratio=.5), G['t'])
-paint(bottom, [(SNOWD, lambda c, n: c.z < .3)])
-mid = add(blob('SnowMiddle', [{'co': (0, 0, .97), 'r': .235, 'size': (1, .92, 1.0)}, {'co': (.12, -.06, 1.04), 'r': .05}, {'co': (-.1, .08, .9), 'r': .05}], SNOW, res=.022, ratio=.5), G['t'])
+# the bottom ball sits on the ground (a touch sunk into the snow) and the middle one sits down into it: no legs, so no gap
+bottom = add(blob('SnowBottom', [{'co': (0, 0, .385), 'r': .38, 'size': (1, .93, .97)}] +
+                  [{'co': (math.cos(a) * .32, math.sin(a) * .29, .4 + rnd.random() * .1), 'r': .04 + rnd.random() * .02} for a in [k * 1.3 for k in range(5)]], SNOW, res=.026, ratio=.5), G['t'])
+paint(bottom, [(SNOWD, lambda c, n: c.z < .2)])
+# the middle ball runs from inside the bottom one up to just inside the head, so the three read as one stacked snowman
+# from every side (the head's lowest point is at 1.263; this ball's top is at 1.27)
+mid = add(blob('SnowMiddle', [{'co': (0, 0, 1.0), 'r': .27, 'size': (1, .92, 1.0)}, {'co': (.13, -.06, 1.07), 'r': .05}, {'co': (-.11, .08, .92), 'r': .05}], SNOW, res=.022, ratio=.5), G['t'])
 for k in range(3):
     b = front_of(mid, 0, 1.1 - k * .1)
     add(ico('SnowButton', .022 - k * .002, (0, b.y + .004, 1.1 - k * .1), COAL, sub=1, scale=(1, .7, 1)), G['t'])
@@ -53,11 +56,15 @@ head = add(blob('SnowHead', [{'co': (0, 0, 1.5 + HZ), 'r': .16, 'size': (1, .95,
 hf = lambda x, z: front_of(head, x, z)
 for s in (1, -1):
     e = hf(s * .055, 1.55 + HZ); add(ico('SnowEye', .019, (e.x, e.y + .004, e.z), COAL, sub=1, scale=(1, .6, 1.1)), G['h'])
-n0 = hf(0, 1.5 + HZ); nose = cone('SnowCarrot', .026, .003, .15, (0, n0.y - .07, 1.5 + HZ), CARROT, verts=8, rot=(math.pi / 2, 0, 0))
-nose.rotation_euler = (math.pi / 2 + .12, 0, .1); add(nose, G['h'])
-for k in range(3): add(torus('CarrotRidge', .02 - k * .005, .0025, (0, n0.y - .02 - k * .035, 1.5 + HZ - k * .004), CARROT, rot=(math.pi / 2, 0, 0), seg=8, ring=3), G['h'])
+# the carrot: its thick end pushed into the face and its tip pointing out front, a little down and to one side
+# (cone() bakes its rotation into the mesh, so it is given once, here, and never set again on the object)
+n0 = hf(0, 1.5 + HZ); NT, NY = .12, .1; nd = Vector((math.sin(NY) * math.cos(NT), -math.cos(NY) * math.cos(NT), -math.sin(NT)))
+nose = cone('SnowCarrot', .026, .003, .15, tuple(Vector(n0) + Vector((0, .012, 0)) + nd * .075), CARROT, verts=8, rot=(math.pi / 2 + NT, 0, NY)); add(nose, G['h'])
+for k in range(3):   # rings round the carrot, square to it and sized to it so they sit on its skin
+    t = .035 + k * .035
+    add(torus('CarrotRidge', .026 - .023 * t / .15, .0025, tuple(Vector(n0) + Vector((0, .012, 0)) + nd * t), CARROT, rot=(math.pi / 2 + NT, 0, NY), seg=8, ring=3), G['h'])
 for k in range(5):
-    a = math.radians(-50 + k * 25); sx, sz = math.sin(a) * .07, 1.44 + HZ - math.cos(a) * .025 + .01
+    a = math.radians(-50 + k * 25); sx, sz = math.sin(a) * .07, 1.465 + HZ - math.cos(a) * .025 + .01   # just under the carrot, clear of the scarf
     p = hf(sx, sz); add(ico('SnowSmile', .011, (p.x, p.y + .003, p.z), COAL, sub=1), G['h'])
 hat = empty('SnowTopHat', (0, 0, 1.64 + HZ), G['h']); hat.rotation_euler = (0, -.12, .1)
 add(cone('TopHatCrown', .105, .115, .2, (0, 0, 1.74 + HZ), TOPHAT, verts=18), hat)
@@ -67,11 +74,12 @@ for k, (a, r) in enumerate(((.5, .9), (-.4, .7))):
     add(ico('HollyLeaf', .035, (.08 + k * .02, -.08, 1.69 + HZ + k * .01), HOLLY, sub=1, scale=(1.6, .35, .7), rot=(0, a, 0)), hat)
 for k in range(3): add(ico('HollyBerry', .012, (.105 + (k - 1) * .016, -.1, 1.69 + HZ + (k % 2) * .014), BERRY, sub=1), hat)
 for s, sd in SIDES:   # twig arms, a crook at the elbow, three twig fingers
-    add(tube_strap('TwigUpper' + sd, [(s * .17, 0, 1.1), (s * .23, -.01, 1.03), (s * .275, 0, .95)], .013, TWIG, seg=5), G['a' + sd])
-    add(tube_strap('TwigSnag' + sd, [(s * .22, 0, 1.04), (s * .25, .01, 1.1)], .006, TWIG, seg=4), G['a' + sd])
-    add(tube_strap('TwigFore' + sd, [(s * .275, 0, .95), (s * .285, -.01, .84), (s * .28, -.015, .74)], .011, TWIG, seg=5), G['f' + sd])
+    # pushed into the (wider) middle ball at the shoulder, elbow out in the air
+    add(tube_strap('TwigUpper' + sd, [(s * .2, 0, 1.1), (s * .265, -.01, 1.03), (s * .31, 0, .95)], .013, TWIG, seg=5), G['a' + sd])
+    add(tube_strap('TwigSnag' + sd, [(s * .255, 0, 1.04), (s * .285, .01, 1.1)], .006, TWIG, seg=4), G['a' + sd])
+    add(tube_strap('TwigFore' + sd, [(s * .31, 0, .95), (s * .32, -.01, .84), (s * .315, -.015, .74)], .011, TWIG, seg=5), G['f' + sd])
     for d in (-1, 0, 1):
-        add(tube_strap('TwigFinger' + sd, [(s * .28, -.015, .745), (s * (.28 + d * .022), -.02, .69)], .005, TWIG, seg=4), G['f' + sd])
+        add(tube_strap('TwigFinger' + sd, [(s * .315, -.015, .745), (s * (.315 + d * .022), -.02, .69)], .005, TWIG, seg=4), G['f' + sd])
 
 # ======================================================================== the Nutcracker
 # A painted wooden soldier: a tall black shako with a gold plate and a red and white plume, a big square white beard
@@ -572,6 +580,11 @@ for s in (1, -1):
 add(box('HelmetVisorEdge', (.24, .03, .016), (0, -.15, 1.62), BLACKC, rot=(-.3, 0, 0), bevel=.005), G['h'])
 # jersey stripes and neck
 for z, m in ((.7, JWHITE), (.665, JRED)): add(hem('JerseyHem', coat, .016, m, z=z, sink=.5), G['t'])
+# a padded neck guard up under the jaw and a ribbed jersey collar round its foot: without the scarf the bare neck
+# read as a stalk, and the head looked stuck on rather than joined. Both ride the torso; the head turns over the guard
+add(cone('NeckGuard', .088, .068, .11, (0, .004, 1.37), HELM, verts=16), G['t'])
+add(torus('NeckGuardRim', .07, .009, (0, .004, 1.418), BLACKC, seg=16, ring=4), G['t'])
+add(torus('JerseyCollar', .1, .026, (0, .004, 1.305), JWHITE, seg=16, ring=6), G['t'])
 nk = on_front(0, 1.24, .006)
 add(box('JerseyVNeck', (.09, .014, .1), (0, nk.y, 1.23), JWHITE, rot=(-.1, 0, 0), bevel=.004), G['t'])
 for k in range(3): add(box('JerseyLace', (.06, .008, .004), (0, nk.y - .008, 1.25 - k * .03), BLACKC, rot=(0, 0, .5 if k % 2 else -.5)), G['t'])
@@ -579,7 +592,7 @@ cp = on_front(-.08, 1.05, .006); add(ico('JerseyCrest', .045, (-.08, cp.y, 1.05)
 add(box('JerseyCrestStar', (.03, .012, .03), (-.08, cp.y - .01, 1.05), JRED, rot=(0, .78, 0)), G['t'])
 # the number 9 on the back, in raised felt
 b9 = back_of(0, 1.0).y + .006
-for (x, z, w, h) in ((0, 1.13, .1, .022), (-.045, 1.09, .022, .08), (.045, 1.06, .022, .16), (0, 1.05, .1, .022), (-.01, .98, .08, .022)):
+for (x, z, w, h) in ((0, 1.13, .1, .022), (.045, 1.09, .022, .08), (-.045, 1.06, .022, .16), (0, 1.05, .1, .022), (0, .98, .08, .022)):   # read from behind: +x is on the left
     add(box('JerseyNine', (w, .012, h), (x, b9, z), JWHITE), G['t'])
 for s, sd in SIDES:
     for z, m in ((.9, JWHITE), (.865, JRED), (.83, JWHITE)): add(torus('JerseySleeve' + sd, .057, .011, (s * .275, 0, z), m, seg=12, ring=4), G['f' + sd])

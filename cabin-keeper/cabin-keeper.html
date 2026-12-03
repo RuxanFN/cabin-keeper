@@ -215,29 +215,7 @@ body.convo-on .tutcard, body.convo-on .tutarrow{opacity:0}
 .controls kbd{justify-self:start}
 
 .dim-bg{background:rgba(18,12,10,.5)}
-.rbook-bg{background:radial-gradient(ellipse at center, rgba(28,18,14,.62), rgba(14,9,7,.86)); animation:fadein .25s ease}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
-.rbook{--glow:0 1px 0 rgba(46,30,26,.95), 0 0 2px rgba(46,30,26,.9), 0 2px 10px rgba(20,10,6,.65); color:#FFF6E8; text-shadow:var(--glow); width:min(760px, 100%); text-align:center}
-.rbook h2{font-family:var(--f-pixel); font-weight:400; font-size:26px; letter-spacing:.1em; margin:0}
-.rbook .rsub{font-weight:700; font-size:13.5px; opacity:.8; margin:6px 0 18px}
-.rbook .rsub kbd{font-size:10px; padding:1px 5px; vertical-align:1px}
-.rgrid{display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; text-align:left}
-.rc{display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border-radius:12px; background:rgba(255,246,232,.06); border:1.5px solid rgba(255,236,206,.16); animation:rcin .35s ease backwards}
-.rc.want{border-color:rgba(255,210,120,.65); background:rgba(255,200,110,.1); box-shadow:0 0 18px rgba(255,190,100,.12)}
-.rc.locked{opacity:.5; filter:grayscale(.7)}
-.rc > img.px{width:64px; height:64px; margin:0; flex:none}
-.rc b{display:block; font-family:var(--f-pixel); font-weight:400; font-size:15px; letter-spacing:.05em}
-.rc .ings{display:flex; flex-wrap:wrap; align-items:center; gap:2px 4px; margin-top:6px; font-weight:800; font-size:13.5px}
-.rc .ing{display:inline-flex; align-items:center; gap:3px}
-.rc .ing img.px{width:32px; height:32px; margin:0}
-.rc .ing.opt{opacity:.7}
-.rc .ing.opt em{font-style:normal; font-size:11px; opacity:.8}
-.rc .plus{opacity:.55; font-weight:800}
-.rc small{display:block; margin-top:6px; font-weight:700; font-size:12.5px; opacity:.85; line-height:1.45}
-.rc small.warn{color:#FFC2B0; opacity:1}
-.rc small.for{color:#FFE0A0; opacity:1}
-@keyframes rcin{from{opacity:0; transform:translateY(8px)}}
-@media (max-width:560px){ .rgrid{grid-template-columns:1fr} .rbook h2{font-size:20px} }
 .panel{background:var(--paper); color:var(--ink); border-radius:10px; width:min(460px, calc(100vw - 48px)); box-shadow:var(--lift); padding:0 0 20px; overflow:hidden}
 .panel > :not(.sub){margin-left:22px; margin-right:22px}
 .panel .sub{height:24px; background:var(--bar); color:var(--paper); display:flex; align-items:center; justify-content:space-between; padding:0 10px 0 12px; font:11px var(--f-pixel); letter-spacing:.06em; text-transform:uppercase; margin-bottom:18px}
@@ -482,10 +460,10 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
   padding:max(24px, calc(50vh - var(--u) * 20)) 24px max(20px, calc(var(--u) * 4.6)) max(7vw, 32px); overflow:hidden auto;
   background:radial-gradient(ellipse 70% 90% at 0% 60%, rgba(14,9,7,.74), rgba(14,9,7,.26) 55%, transparent 75%), linear-gradient(180deg, transparent 55%, rgba(11,8,10,.55))}
 .tcol{display:flex; flex-direction:column; align-items:flex-start; color:#FFF6E8; max-width:min(640px, 52vw)}
-.title .tname{margin:0 0 calc(var(--u) * 3.4); font:400 clamp(40px, calc(var(--u) * 6.4), 124px)/.98 var(--f-pixel); letter-spacing:.08em; text-transform:uppercase; color:#FFF6E8;
-  text-shadow:0 4px 0 #2E1E1A, 0 0 3px #2E1E1A, 0 0 34px rgba(255,170,90,.45), 0 10px 30px rgba(10,5,3,.7)}
-.title .tname span{display:block}
-.title .tname span:first-child{color:#FFE7C4}
+/* the logo: the hanging inn sign (cabin-logo.svg, pixel art built by marketing/source/logo.mjs), with the fire's warm glow behind it */
+.title .tname{margin:0 0 calc(var(--u) * 3); line-height:0; width:clamp(240px, calc(var(--u) * 29), 540px)}
+.title .tname img{display:block; width:100%; height:auto; image-rendering:pixelated; user-select:none; -webkit-user-drag:none;
+  filter:brightness(.85) saturate(.92) drop-shadow(0 0 calc(var(--u) * 2.4) rgba(255,170,90,.2)) drop-shadow(0 calc(var(--u) * .6) calc(var(--u) * 1.4) rgba(10,5,3,.6))}
 
 /* menu views: main, confirm, settings. Only one is shown; they swap with a short slide */
 .tview{display:flex; flex-direction:column; align-items:flex-start; gap:calc(var(--u) * .35)}
@@ -656,6 +634,18 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
 .gm .buy.sel{transform:translateY(-1px); filter:brightness(1.08); box-shadow:inset 0 1px 0 rgba(255,234,204,.5), 0 3px 0 #8E4424, 0 0 16px rgba(255,150,70,.45)}
 .gm .buy:active{transform:translateY(2px); box-shadow:0 1px 0 #8E4424}
 .gm .buy:disabled{background:rgba(255,246,232,.07); box-shadow:inset 0 0 0 1.5px rgba(255,246,232,.18); color:rgba(255,246,232,.45); text-shadow:none; cursor:default}
+/* decorating: the menu sits on the right so the cabin shows on the left */
+.gm.side{align-items:flex-end; padding-right:max(28px, calc(var(--u) * 4)); background:linear-gradient(90deg, rgba(14,9,7,0) 38%, rgba(14,9,7,.6) 56%, rgba(14,9,7,.86))}
+.gm.side .gcol{width:min(460px, 100%)}
+.gm.side .gtitle{margin-bottom:calc(var(--u) * 1.2)}
+.gm .dtabs{flex-wrap:wrap; gap:calc(var(--u) * .5) calc(var(--u) * 1.3)}
+.gm .dtabs .ttab{font-size:clamp(9.5px, calc(var(--u) * .78), 13px); letter-spacing:.1em}
+.gm .dshop{max-height:min(48vh, 500px)}
+.gm .dshop .shop-item{justify-content:flex-start}
+.gm .dshop .dtxt{flex:1; min-width:0}
+.gm .dshop .shop-item.dtry:not(.owned) b::after{content:' · trying it'; color:#FFC98A; font-weight:700}
+.dchip{flex:none; width:34px; height:34px; border-radius:7px; box-shadow:inset 0 0 0 1.5px rgba(255,246,232,.28), 0 2px 6px rgba(0,0,0,.4)}
+.gm .dshop .buy[aria-disabled="true"]{filter:saturate(.35) brightness(.8)}
 .gm .shop-item.owned .buy{background:none; box-shadow:none; color:#BFE3A8; text-shadow:var(--glow)}
 /* journal and reviews */
 .gm .journal{max-height:52vh; padding-right:8px; scrollbar-width:thin; scrollbar-color:rgba(255,201,138,.35) transparent}
@@ -765,7 +755,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
 
 <div class="screen title" id="titleScreen" hidden>
   <div class="tcol">
-    <h1 class="tname"><span>Cabin</span><span>Keeper</span></h1>
+    <h1 class="tname"><img src="cabin-logo.svg" alt="Cabin Keeper" draggable="false"></h1>
     <nav class="tview tmain" id="tMain" aria-label="Main menu">
       <button class="tbtn primary" id="btnStart" type="button" style="--i:0"><span id="tStartLbl">New game</span><small id="tStartSub"></small></button>
       <button class="tbtn" id="btnNew" type="button" style="--i:1" hidden>New game</button>
@@ -851,8 +841,8 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
   </div>
   <div class="gbtns"><button class="tbtn primary" id="btnAdminClose" type="button">Back to the cabin</button></div>
 </div></div>
-<div class="screen rbook-bg" id="recipeScreen" hidden><div class="rbook" id="recipeBook"></div></div>
 <div class="screen gm" id="morningScreen" hidden><div class="gcol" id="morningPanel"></div></div>
+<div class="screen gm side" id="decorScreen" hidden><div class="gcol" id="decorPanel"></div></div>
 
 <script type="importmap">
 { "imports": {
@@ -871,6 +861,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Intro, prewarm as prewarmIntro } from './intro.js';
 import { MenuMusic } from './menu-music.js';
+import { kcSplash } from './kc-splash.js';
 
 const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1027,18 +1018,28 @@ function sleeperQuilt(seed, wallNegX, body){
     return h * Math.pow(u, .55) + toes; };
   return drapeGeo({ W:.62, L:1.24, top:.42, side:.2, foot:.12, seg:[26, 32], wallNegX,
     bump:(x, z) => Math.max(shape(x, z), body(x, z) + .03),   // over the real body, never lower than the usual soft hump
-    colorAt:(x, z) => z < -.47 ? 0xF4E8D4 : quiltColor(Math.floor((x + .6) / .1), Math.floor((z + .7) / .1)) });   // a cream sheet folded down over the plaid
+    plaid:[PLAID_P, PLAID_P / 1.12],   // (the blanket is stretched 1.12 along its length to fit the body, so the checks are cut shorter to stay square)
+    plainAt:(x, z) => z < -.47 ? 0xF4E8D4 : null });   // a cream sheet folded down over the plaid
 }
-function drapeGeo({ W, L, top, side = .2, foot = .16, seg = [18, 24], bump = null, colorAt = () => 0xffffff, wallNegX = false }){
+// A cloth laid over a bed or a lap. Colours go by grid square (both triangles of a square match, so there are no sawtooth
+// edges). With `plaid` ([check period across, along] in metres) the cloth is the plaid texture, mapped by distance across
+// the flat cloth so the checks keep their size as it rolls over an edge and falls; `plainAt` picks out any squares that
+// are plain colour instead (a folded sheet). Such a geometry has two groups: use it with QUILT_MATS.
+function drapeGeo({ W, L, top, side = .2, foot = .16, seg = [18, 24], bump = null, colorAt = () => 0xffffff, wallNegX = false, plaid = null, plainAt = null }){
   const g = new THREE.PlaneGeometry(W + side * 2, L + foot, seg[0], seg[1]).toNonIndexed();
   g.rotateX(-Math.PI / 2); g.translate(0, 0, foot / 2);
-  const p = g.attributes.position, cols = new Float32Array(p.count * 3), c = new THREE.Color();
+  const p = g.attributes.position, uv = g.attributes.uv, cols = new Float32Array(p.count * 3), c = new THREE.Color(), plain = [];
+  const dx = (W + side * 2) / seg[0], dz = (L + foot) / seg[1], x0 = -(W + side * 2) / 2, z0 = -(L + foot) / 2 + foot / 2;
   for (let i = 0; i < p.count; i += 3){
-    c.setHex(colorAt((p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3));
+    const mx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, mz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+    const qx = x0 + (Math.floor((mx - x0) / dx) + .5) * dx, qz = z0 + (Math.floor((mz - z0) / dz) + .5) * dz;
+    if (plaid){ const h = plainAt ? plainAt(qx, qz) : null; plain.push(h !== null); c.setHex(h ?? 0xffffff); }
+    else c.setHex(colorAt(qx, qz));
     for (let k = 0; k < 3; k++) c.toArray(cols, (i + k) * 3);
   }
   for (let i = 0; i < p.count; i++){
     let x = p.getX(i), z = p.getZ(i);
+    if (plaid) uv.setXY(i, (x - x0) / plaid[0], (z - z0) / plaid[1]);
     const ox = Math.abs(x) - W / 2, oz = z - L / 2;
     const cx = Math.max(-W / 2, Math.min(W / 2, x)), cz = Math.min(L / 2, z);
     let y = top + (bump ? bump(cx, cz) : 0);
@@ -1054,8 +1055,20 @@ function drapeGeo({ W, L, top, side = .2, foot = .16, seg = [18, 24], bump = nul
     p.setXYZ(i, x, y, z);
   }
   g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  if (plaid) splitPlaid(g, plain);
   g.computeVertexNormals();
   return g;
+}
+// put a non-indexed cloth's plaid triangles first and its plain ones after, as two groups (0: QUILT_MATS[0], 1: [1])
+function splitPlaid(g, plain){
+  const order = [...plain.keys()].filter(t => !plain[t]), n0 = order.length;
+  plain.forEach((v, t) => { if (v) order.push(t); });
+  for (const name of ['position', 'uv', 'color']){
+    const a = g.attributes[name], s = a.itemSize, out = new Float32Array(a.array.length);
+    order.forEach((t, k) => out.set(a.array.subarray(t * 3 * s, t * 3 * s + 3 * s), k * 3 * s));
+    g.setAttribute(name, new THREE.BufferAttribute(out, s));
+  }
+  g.clearGroups(); g.addGroup(0, n0 * 3, 0); g.addGroup(n0 * 3, (order.length - n0) * 3, 1);
 }
 function pillowGeo(w, h, d){
   const g = new THREE.SphereGeometry(1, 24, 14), p = g.attributes.position;
@@ -1071,6 +1084,21 @@ function pillowGeo(w, h, d){
 }
 const pillowMat = new THREE.MeshStandardMaterial({ color:0xF7F1E6, roughness:1 });
 const clothMat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.95, flatShading:true, side:THREE.DoubleSide });
+// the guest quilt's red and black buffalo plaid as a real texture: black where two black bands cross, a deep wine where a
+// black band crosses red, red elsewhere, with a soft woven grain. One tile is one full check pattern, PLAID_P metres across.
+const PLAID_P = .16;
+const plaidMat = new THREE.MeshStandardMaterial({ roughness:.95, flatShading:true, side:THREE.DoubleSide, map:(() => {
+  const t = canvasTex(128, 128, (x, w, h) => {
+    const cell = (i, j) => (i && j ? '#1C1616' : i || j ? '#5E1C1E' : '#B8282A');
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++){ x.fillStyle = cell(i, j); x.fillRect(i * w / 2, j * h / 2, w / 2, h / 2); }
+    x.globalAlpha = .1; x.fillStyle = '#000';
+    for (let k = 0; k < w; k += 4){ x.fillRect(k, 0, 1, h); x.fillRect(0, k + 2, w, 1); }   // the weave: fine threads both ways
+    x.globalAlpha = .06; x.fillStyle = '#fff';
+    for (let k = 2; k < w; k += 4){ x.fillRect(k, 0, 1, h); }
+    x.globalAlpha = 1;
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; })() });
+const QUILT_MATS = [plaidMat, clothMat];
 function canvasTex(w, h, draw, { srgb = true } = {}){
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -1479,7 +1507,7 @@ function windowAt(x, z, axis, o){
   // a deep sill board on the inside of the logs
   if (axis === 'x') mesh(new THREE.BoxGeometry(w + .3, .04, .2), MAT.beam, c, o.y0 - .01, z - Math.sign(z) * .21, g);
   else mesh(new THREE.BoxGeometry(.2, .04, w + .3), MAT.beam, x - Math.sign(x) * .21, o.y0 - .01, c, g);
-  const red = std(0xA8432F);
+  const red = std(0xA8432F); red.name = 'Valance';   // the decorating screen recolours it with the curtains
   if (axis === 'x') mesh(new THREE.BoxGeometry(w + .35, .16, .06), red, c, o.y1 + .1, z - Math.sign(z) * .15, g);
   else mesh(new THREE.BoxGeometry(.06, .16, w + .35), red, x - Math.sign(x) * .15, o.y1 + .1, c, g);
   return g;
@@ -2875,7 +2903,9 @@ const HANDS = {
   blanket:  { r:{ at:[.07, -.05, .05], dir:[.45, -.3, 1], roll:3.44, pose:'flat' }, l:{ at:[-.16, -.04, 0], dir:[-.4, -.3, 1], roll:2.84, pose:'flat' } },
   tray:     { r:{ at:[.09, -.035, .04], dir:[.45, -.3, 1], roll:3.44, pose:'flat' }, l:{ at:[-.13, -.03, 0], dir:[-.4, -.3, 1], roll:2.84, pose:'flat' } },
   cookies:  { r:{ at:[.04, -.035, .07], dir:[.35, -.35, 1], roll:3.39, pose:'flat' } },
-  crate:    { r:{ at:[-.005, -.1, -.06], dir:[.55, -.35, 1], roll:1.5, pose:'grip' }, l:{ at:[-.395, -.1, -.08], dir:[-.55, -.35, 1], roll:-1.5, pose:'grip' } },
+  // a crate is carried by its sides: open palms flat on the side boards (touching, checked against the slats), thumbs up
+  // along the top, fingers forward, backs of the hands outward. The left arm is mirrored, so its 'along' flips.
+  crate:    { r:{ at:[.029, -.14, -.1], dir:[.35, -.25, 1], along:[0, -1, 0], back:[1, 0, 0], pose:'flat' }, l:{ at:[-.429, -.14, -.1], dir:[-.35, -.25, 1], along:[0, 1, 0], back:[-1, 0, 0], pose:'flat' } },
 };
 const ARM_SCALE = 1.7;   // held things are drawn a bit larger than life, so the hands are too
 const _armZ = new THREE.Vector3(0, 0, 1), _armQ = new THREE.Quaternion(), _armR = new THREE.Quaternion();
@@ -3707,7 +3737,11 @@ function stirGrab(byKey){
   MG.grab = (dx, dy) => { const S = MG.stir; if (!S) return; const k = .1 * (settings.sens || 1); S.cx += dx * k; S.cy += dy * k; const r = Math.hypot(S.cx, S.cy); if (r > 26){ S.cx *= 26 / r; S.cy *= 26 / r; } };
   SFX.bubble();
 }
-function stirRelease(){ MG.stir = null; MG.grab = null; const lp = pot.userData.ladle; if (lp) MG.stirBase = lp.rotation.y % (Math.PI * 2); }
+function stirRelease(){
+  const S = MG.stir; MG.stir = null; MG.grab = null; const lp = pot.userData.ladle; if (lp) MG.stirBase = lp.rotation.y % (Math.PI * 2);
+  // mixed well and still at the pot: seasoning follows straight on
+  if (S && S.good && Math.hypot(player.pos.x - POT_AT[0], player.pos.z - POT_AT[2]) <= 2.8) startSeason();
+}
 function updateStir(dt){
   const S = MG.stir, r = Math.hypot(S.cx, S.cy), a = Math.atan2(S.cy, S.cx);
   let da = Math.atan2(Math.sin(a - S.lastA), Math.cos(a - S.lastA)); S.lastA = a;
@@ -3718,6 +3752,7 @@ function updateStir(dt){
   const [lo, hi] = stirBand();
   if (Math.abs(S.acc) >= Math.PI * 2){ S.acc = 0;
     const m = (hi - lo) * .22, grade = S.w >= lo + m && S.w <= hi - m ? 'perfect' : S.w >= lo && S.w <= hi ? 'good' : 'miss';
+    if (grade !== 'miss') S.good = (S.good || 0) + 1;
     stirResult(grade, S.w > hi ? 'fast' : 'slow'); padBurst(50 + Math.cos(a) * 32, 44 + Math.sin(a) * 21, grade); }
   if (S.w > hi && Math.random() < dt * 8) soupSplash(2, false);   // too fast: it slops over
 }
@@ -3889,18 +3924,18 @@ function takeCookies(){
   toast('Warm ' + nm + '! Share them with guests, or press F to eat one.');
 }
 
-/* ---- Seasoning: a pinch of salt, then of herbs, at the right moment. The flavour needle drifts from bland to too
-   salty; a pinch in the gold is perfect, in the green it's fine, past it the pot turns salty. It stacks with stirring. ---- */
-const SEASON_AT = [.6, .132, -2.09];   // on the hearth stone, right of the pot (the cat bed takes the left)
+/* ---- Seasoning: the second half of the soup game. Let go of the ladle after a good stir and the salt comes out by
+   itself, then the herbs: a pinch of each at the right moment. The flavour needle drifts from bland to too salty; a
+   pinch in the gold is perfect, in the green it's fine, past it the pot turns salty. The bowl counts both: the stirring
+   stars and the seasoning (dishTier). ---- */
 function startSeason(){
-  if (N.pot !== 'cooking'){ SFX.wood(); toast(N.pot === 'ready' ? 'Too late to season this pot. Next time, while it simmers.' : 'Season the pot while it simmers.'); return; }
-  if ((N.seasonN || 0) >= 2){ SFX.wood(); toast('Salt and herbs are in. Any more would be too much.'); return; }
+  if (N.pot !== 'cooking' || (N.seasonN || 0) >= 2 || MG.season) return;
   const c = .5 + R() * .18;
   MG.season = { t:0, kind:(N.seasonN || 0) === 0 ? 'salt' : 'herbs', c, sd:R() * 6, fall:null };
 }
 const seasonPos = S => clamp(.5 + .36 * Math.sin(S.t * 1.35 + S.sd) + .1 * Math.sin(S.t * 3.7 + S.sd * 2), .02, .98);
 function seasonPinch(){
-  const S = MG.season; if (!S || S.fall) return;
+  const S = MG.season; if (!S || S.fall || S.t < .35) return;   // a moment to see the needle before a pinch counts
   const v = seasonPos(S), d = v - S.c, grade = Math.abs(d) <= .045 ? 'perfect' : Math.abs(d) <= .13 ? 'good' : d > 0 ? 'salty' : 'bland';
   S.fall = { t:0, v, grade }; SFX.tick(); noiseHit({ t:.15, dur:.12, type:'bandpass', freq:3200, q:1, vol:.04, buf:'white' });   // a pinch hitting the broth
 }
@@ -3916,11 +3951,12 @@ function finishSeason(){
   else if (g === 'salty') popStyled('TOO SALTY', 'Easy on the pinch next time', 'miss');
   else popStyled('A LITTLE BLAND', 'A touch more next time', 'miss');
   for (let i = 0; i < 6; i++) emit(steam, POT_AT[0] + (R() - .5) * .2, .8, POT_AT[2] + (R() - .5) * .2, (R() - .5) * .2, .5 + R() * .3, (R() - .5) * .2, 1.1);
+  if (N.seasonN < 2) setTimeout(startSeason, 650);   // the herbs follow the salt
 }
 function updateSeason(dt){
   const S = MG.season; S.t += dt;
   if (S.fall){ S.fall.t += dt; if (S.fall.t > .55) finishSeason(); return; }
-  if (N.pot !== 'cooking' || Math.hypot(player.pos.x - SEASON_AT[0], player.pos.z - SEASON_AT[2]) > 2.6) MG.season = null;
+  if (N.pot !== 'cooking' || Math.hypot(player.pos.x - POT_AT[0], player.pos.z - POT_AT[2]) > 2.8) MG.season = null;
 }
 function drawSeasonPad(dt){
   const S = MG.season, x = padOpen('season', S && !S.fall ? 'A pinch of ' + (S.kind === 'salt' ? 'salt' : 'herbs') + ' when the needle is in the gold · click or <kbd>E</kbd>' : 'Seasoning');
@@ -3946,15 +3982,6 @@ const TIER_LINES = {
   plain:['Warm, at least. Thank you.', 'It is... soup. Thank you.', 'Hot food is hot food. I will not complain.'],
   perfect:['Oh. Oh, this is the best thing I have eaten all winter.', 'Whatever you did to this, never stop doing it.', 'I am going to tell everyone in the valley about this bowl.'],
 };
-let seasonProp = null;
-function placeSeasoning(){
-  if (seasonProp || !MODELS.extras) return;
-  const m = extraClone('Prop_seasoning'); if (!m) return;
-  seasonProp = new THREE.Group(); seasonProp.position.set(...SEASON_AT); seasonProp.rotation.y = -.25; seasonProp.add(m); scene.add(seasonProp);
-  m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } });
-  mesh(new THREE.BoxGeometry(.34, .2, .22), MAT.invisible, 0, .08, 0, seasonProp, { cast:false });
-  tag(seasonProp, 'season');
-}
 
 /* ---- Pouring: tip the kettle ---- */
 function drawPourPad(dt){
@@ -4137,7 +4164,6 @@ function updateJuice(dt, t){
   if (!coatTree) placeCoatTree();   // once the furniture models are in
   if (shovelProp) shovelProp.visible = !(G && G.hasShovel);
   if (coatModel) coatModel.visible = !(N && N.coat);
-  if (!seasonProp) placeSeasoning();   // once the models are in
 }
 function doChop(){
   if (!N || !N.blockLog) return;
@@ -4521,7 +4547,7 @@ const ADA_NOTES = [
   ["Most nights someone knocks. Some nights nobody does, and those are good too. Sit with the fire. It's good company."],
   ["Folks pay what they can up here. Some pay in coins, some in stories. Take both, and spend the coins on the cabin, slowly."],
   ["A guest cot was always on my list. Never got around to it. Maybe you will."],
-  ["Learn what people like to eat. The right bowl does more than the best bowl. The recipe card by the pantry remembers what I forget."],
+  ["Learn what people like to eat. The right bowl does more than the best bowl. The recipes in my notebook remember what I forget."],
   ["If Biscuit sits by someone, they're a good one. She has never once been wrong."],
   ["When Emil and I came up here it was one room and one pot. Everything else got added one winter at a time. Don't rush it."],
   ["There's a tinker who comes through some winters. Barty. He borrowed my supper bell forty years ago to fix the clapper.", "I've stopped asking for it back. Mostly to annoy him."],
@@ -4573,24 +4599,26 @@ motes.frustumCulled = false; scene.add(motes);
 // Footprints in the snow (a ring buffer of little dents)
 // Low-poly boot prints: a toe pad and a heel pad, each a hand-cut faceted hollow with a chunky
 // rim of pushed-up snow. Flat-shaded so the facets read like the rest of the cabin's pines and rocks.
-const printGeo = (() => {
+// pads: [centre x, centre z, half-width, half-length, sides, depth scale], toe toward -z. Shared by every kind of print.
+function buildPrintGeo(pads, seed = 7){
   const P = [], C = [], snow = new THREE.Color(0xEEF2F8), rim = new THREE.Color(0xFFFFFF), wall = new THREE.Color(0xD6DEF0), floor = new THREE.Color(0xBAC6E4);
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const pad = (cx, cz, a, b, n) => {
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pad = (cx, cz, a, b, n, dk = 1) => {
     // rings: centre floor, floor edge, rim crest, outer foot (fades into the ground)
-    const rings = [[.0, .003, floor, 1], [.62, .005, floor, 1], [1.0, .02, rim, 1], [1.5, .002, snow, 0]];
+    const rings = [[.0, .003 * dk, floor, 1], [.62, .005 * dk, floor, 1], [1.0, .02 * dk, rim, 1], [1.5, .002, snow, 0]];
     const pts = rings.map(([r, h, col, al]) => { const out = []; for (let i = 0; i < n; i++){ const t = i / n * Math.PI * 2 + .3, j = r ? .9 + rnd() * .2 : 1; out.push([cx + Math.cos(t) * a * r * j, h + (r === 1 ? (rnd() - .5) * .008 : 0), cz + Math.sin(t) * b * r * j, col, al]); } return out; });
     const tri = (p, q, w, col) => { for (const v of [p, q, w]){ P.push(v[0], v[1], v[2]); const c = col || v[3]; C.push(c.r, c.g, c.b, v[4]); } };
     for (let i = 0; i < n; i++){ const k = (i + 1) % n; tri(pts[0][0], pts[1][k], pts[1][i], floor); }
     for (let r = 1; r < 3; r++) for (let i = 0; i < n; i++){ const k = (i + 1) % n, A = pts[r][i], B = pts[r][k], D = pts[r + 1][i], E = pts[r + 1][k], col = r === 1 ? wall : null;
       tri(A, B, D, col); tri(B, E, D, col); }
   };
-  pad(0, -.055, .058, .095, 8);   // toe / ball of the foot
-  pad(0, .115, .05, .052, 7);     // heel
+  pads.forEach(d => pad(...d));
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.computeVertexNormals();
   return g;
-})();
+}
+const BOOT_PADS = [[0, -.055, .058, .095, 8], [0, .115, .05, .052, 7]];   // toe / ball of the foot, heel
+const printGeo = buildPrintGeo(BOOT_PADS);
 // All the prints are one instanced mesh (one draw call). aFade (0 fresh .. 1 gone) both softens a print and flattens it:
 // falling snow fills it back in, faster the harder it snows, and it fades out rather than popping away.
 const printMat = new THREE.MeshStandardMaterial({ vertexColors:true, transparent:true, depthWrite:false, roughness:1, metalness:0, flatShading:true, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-1 });
@@ -4605,6 +4633,83 @@ printMat.onBeforeCompile = sh => {
 let printIdx = 0, printSide = 1, printLast = null;
 const printDummy = new THREE.Object3D(), printRay = new THREE.Raycaster(), printDown = new THREE.Vector3(0, -1, 0), printZero = new THREE.Matrix4().makeScale(0, 0, 0);
 for (let i = 0; i < PRINT_N; i++) prints.setMatrixAt(i, printZero);
+/* Everyone else leaves prints too, each their own shape: boots for people, a broad paw with five toes and claw marks
+   for the polar bear, a long bare five-toed foot for the Yeti, a cloven hoof with its dewclaws for a reindeer, and a
+   round dent where the snowman lands each hop. Each print is laid down when that foot is planted (read off the walk
+   cycle, so they follow the stride: longer apart the faster they go) and turned the way they're walking. They go on the
+   yard's snow blanket and on the porch and path snow (not on cleared boards or stones); shovelling takes them with the
+   snow, and falling snow fills them in like the keeper's. */
+const NPC_PRINT_PADS = {
+  boot: BOOT_PADS,
+  paw:  [[0, .04, .085, .07, 9], [-.085, -.06, .024, .028, 6], [-.045, -.088, .025, .03, 6], [0, -.098, .026, .031, 6], [.045, -.088, .025, .03, 6], [.085, -.06, .024, .028, 6],
+         [-.05, -.135, .008, .014, 5, .7], [0, -.148, .008, .014, 5, .7], [.05, -.135, .008, .014, 5, .7]],
+  yeti: [[0, .02, .085, .16, 10], [0, .15, .07, .06, 8], [-.075, -.185, .028, .032, 6], [-.035, -.205, .03, .036, 6], [.008, -.21, .036, .042, 7], [.052, -.198, .03, .034, 6], [.088, -.17, .025, .028, 6]],
+  hoof: [[-.024, -.01, .02, .05, 7], [.024, -.01, .02, .05, 7], [-.034, .07, .009, .011, 5, .6], [.034, .07, .009, .011, 5, .6]],
+  hop:  [[0, 0, .17, .16, 12, 1.4]],
+};
+const NPC_PRINT_N = 110, npcPrintSets = {};
+Object.entries(NPC_PRINT_PADS).forEach(([k, pads], i) => {
+  const geo = buildPrintGeo(pads, 11 + i * 17), fade = new Float32Array(NPC_PRINT_N).fill(1);
+  const m = new THREE.InstancedMesh(geo, printMat, NPC_PRINT_N); m.geometry.setAttribute('aFade', new THREE.InstancedBufferAttribute(fade, 1));
+  m.receiveShadow = true; m.renderOrder = 1; m.frustumCulled = false; scene.add(m);
+  for (let j = 0; j < NPC_PRINT_N; j++) m.setMatrixAt(j, printZero);
+  npcPrintSets[k] = { m, fade, age:new Float32Array(NPC_PRINT_N), at:new Float32Array(NPC_PRINT_N * 2), cell:new Int16Array(NPC_PRINT_N).fill(-1), idx:0 };
+});
+function npcPrint(kind, x, z, yaw, side = 1, sc = 1){
+  const S = npcPrintSets[kind]; if (!S || !N || !outsideAt(x, z)) return;
+  if (((x - POND.c[0]) / (POND.rx + .3)) ** 2 + ((z - POND.c[1]) / (POND.rz + .3)) ** 2 < 1) return;   // not on the ice
+  if (Math.abs(x - POND.dockX) < .8 && z < POND.dock0 + .2 && z > POND.dock1 - .3) return;              // or the dock
+  const c = snowAt(x, z), deck = x > -4.6 && x < 4.6 && z > 3.1 && z < 5.35;
+  if (c ? c.lvl < .12 : deck) return;   // swept boards and cleared stones keep no print
+  printRay.set(_npV.set(x, 2, z), printDown); printRay.far = 4;
+  const hit = printRay.intersectObjects(c ? [c.m] : yardGround, false)[0]; if (!hit || (c && hit.point.y < npcPrintFloor(c))) return;   // too thin here: it'd be under the boards or stones
+  const i = S.idx++ % NPC_PRINT_N;
+  printDummy.position.set(x, hit.point.y + .001, z); printDummy.rotation.set(0, yaw + (Math.random() - .5) * .1, 0);
+  printDummy.scale.set(side * sc, sc * (.85 + Math.random() * .15), sc * (.96 + Math.random() * .08)); printDummy.updateMatrix();
+  S.m.setMatrixAt(i, printDummy.matrix); S.m.instanceMatrix.needsUpdate = true;
+  S.fade[i] = 0; S.age[i] = 0; S.at[i * 2] = x; S.at[i * 2 + 1] = z; S.cell[i] = c ? SNOWCELLS.indexOf(c) : -1; S.m.geometry.attributes.aFade.needsUpdate = true;
+}
+const _npV = new THREE.Vector3(), _npF = new THREE.Vector3();
+// the world spot under a leg's pivot and the way its owner faces; 'fwd' reaches the foot a little ahead of the pivot
+function npcFoot(owner, leg, fwd){
+  owner.updateMatrixWorld(true); leg.getWorldPosition(_npV);
+  _npF.set(0, 0, 1).transformDirection(owner.matrixWorld); _npF.y = 0; _npF.normalize();
+  _npV.addScaledVector(_npF, fwd);
+  return [_npV.x, _npV.z, Math.atan2(-_npF.x, -_npF.z)];   // a print's yaw, the same convention as the keeper's (toe along its -z)
+}
+// a foot comes down when its phase crosses into the planted half (-pi/2): W.plant remembers which feet were down
+function plantedNow(W, i, w){
+  const down = Math.abs(w) <= Math.PI / 2; if (!W.plant) W.plant = [];
+  const was = W.plant[i]; W.plant[i] = down; return down && was === false;
+}
+function npcPrintsClear(x0, x1, z0, z1){   // shovelled: the snow, and any prints in it, are gone
+  Object.values(npcPrintSets).forEach(S => { let ch = false;
+    for (let i = 0; i < NPC_PRINT_N; i++){ if (S.fade[i] >= 1) continue; const x = S.at[i * 2], z = S.at[i * 2 + 1];
+      if (x > x0 && x < x1 && z > z0 && z < z1){ S.fade[i] = 1; S.m.setMatrixAt(i, printZero); ch = true; } }
+    if (ch){ S.m.instanceMatrix.needsUpdate = true; S.m.geometry.attributes.aFade.needsUpdate = true; } });
+}
+const npcPrintFloor = c => c.area === 'porch' ? .088 : .045;   // the snow has to be above the deck boards (or the path's stones) to hold a print
+let npcPrintLift = 0;
+const _npM = new THREE.Matrix4();
+function updateNpcPrints(dt){
+  const rate = (.35 + SNOWWIND.amt) / 75, lift = (npcPrintLift += dt) > .5;   // twice a second, prints in porch and path snow ride up as it deepens
+  if (lift) npcPrintLift = 0;
+  Object.values(npcPrintSets).forEach(S => { let hide = false, ch = false;
+    if (lift) for (let i = 0; i < NPC_PRINT_N; i++){
+      if (S.fade[i] >= 1 || S.cell[i] < 0) continue;
+      const c = SNOWCELLS[S.cell[i]]; printRay.set(_npV.set(S.at[i * 2], 2, S.at[i * 2 + 1]), printDown); printRay.far = 4;
+      const h = printRay.intersectObjects([c.m], false)[0]; S.m.getMatrixAt(i, _npM);
+      if (!h || c.lvl < .12 || h.point.y < npcPrintFloor(c)){ S.fade[i] = 1; S.m.setMatrixAt(i, printZero); hide = true; continue; }   // swept away
+      _npM.elements[13] = h.point.y + .001; S.m.setMatrixAt(i, _npM); hide = true; }
+    for (let i = 0; i < NPC_PRINT_N; i++){
+      if (S.fade[i] >= 1) continue;
+      if ((S.age[i] += dt) < 18) continue;
+      S.fade[i] = Math.min(1, S.fade[i] + rate * dt); ch = true;
+      if (S.fade[i] >= 1){ S.m.setMatrixAt(i, printZero); hide = true; }
+    }
+    if (ch) S.m.geometry.attributes.aFade.needsUpdate = true;
+    if (hide) S.m.instanceMatrix.needsUpdate = true; });
+}
 // fresh snow slowly fills the prints back in: they hold for a while, then soften away, sooner in heavy snow
 function updatePrints(dt){
   if (!N || (mode !== 'play' && mode !== 'dialog')) return;
@@ -4617,6 +4722,7 @@ function updatePrints(dt){
   }
   if (ch) prints.geometry.attributes.aFade.needsUpdate = true;
   if (hide) prints.instanceMatrix.needsUpdate = true;
+  updateNpcPrints(dt);
 }
 prints.userData.age = new Float32Array(PRINT_N);
 // where a print may go: the open yard snow only (the porch boards, the ice, and the porch and path snow, which takes its own dents, are skipped)
@@ -4724,7 +4830,10 @@ function makePersonGLB(o){
   arms[0].rotation.z = .07; arms[1].rotation.z = -.07;
   if (o.extra) o.extra(g, torso, head);
   const sc = o.scale || 1; g.scale.set(sc * (o.w || 1), sc * (o.h || 1), sc * (o.w || 1));
-  const smile = ['SmileEndL', 'SmileEndR', 'SmileMid'].map(n).filter(Boolean), mid = n('SmileMid');
+  // a costume that hides the base face (the snowman, the Yeti) has a mouth of its own: no talking mouth on top of it,
+  // or the base smile would come back whenever they talk or eat, floating over the costume's face
+  const ownFace = (() => { const m = n('SmileMid'); for (let a = m; a && a !== g; a = a.parent) if (!a.visible) return true; return false; })();
+  const smile = ownFace ? [] : ['SmileEndL', 'SmileEndR', 'SmileMid'].map(n).filter(Boolean), mid = ownFace ? null : n('SmileMid');
   let mouth = null;
   if (mid){
     mouth = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 6), MOUTH_MAT);
@@ -4781,7 +4890,7 @@ function attachCarry(g){
 // once seated, the bag goes on the floor at their feet, on the side away from the walkway
 const CARRY_SPOT = [[.58, -.05], [.3, .55], [-.9, .15], [-.5, -.15]];   // per seat, checked in game: beside the armchair, at the foot of the cot, past the bench's end   // per seat: [sideways, forward] from the seat, in the seat's frame
 function setDownCarry(g){
-  const c = g.carry; if (!c || !g.carryHeld) return;
+  const c = g.carry; if (!c || !g.carryHeld || g.data.lapCarry) return;   // (a lapCarry guest keeps theirs: lapCarrySync)
   g.carryHeld = false; c.parent && c.parent.remove(c); scene.add(c); if (g.p) g.p.userData.carrying = false;
   const s = SEATS[g.seat], ry = s.ry(), [sx, fz] = CARRY_SPOT[g.seat] || [.45, .3], sc = g.p.scale.x || 1;
   c.scale.setScalar(sc);
@@ -4789,6 +4898,26 @@ function setDownCarry(g){
   c.rotation.set(0, ry + (R() - .5) * .3 + ((c.userData.width || 0) > .45 ? Math.PI / 2 : 0), 0);   // front faces the room; long cases lie alongside the seat, not across the walkway
   if (c.userData.long){ c.rotation.set(0, ry, .13); }   // poles stand on their tips, leaning on the seat beside their owner
   if (c.userData.light) c.userData.light.intensity = .9;
+}
+/* Chef Auguste never leaves his basket on the floor. While he sits it rides on his lap, on his left thigh with the
+   handle running front to back, his left hand on the rim and room beside it for a bowl; whenever he's up it goes back
+   on his arm, and at bedtime it waits at the foot of the bed. Called every frame, so every way of sitting down or
+   getting up (the seat, the hearth, the porta-potty, the northern lights, the loft) is covered. */
+function lapCarrySync(g){
+  const c = g.carry, p = g.p; if (!c || !p) return;
+  const u = p.userData, seated = !g.lying && u.legs && u.legs[0].rotation.x < -1.3;
+  const want = g.lying || g.state === 'asleep' && !g.anim ? 'bed' : seated ? 'lap' : 'hand';
+  if (g.carryAt === want) return;
+  g.carryAt = want; c.parent && c.parent.remove(c); c.scale.setScalar(1); c.rotation.set(0, 0, 0);
+  if (want === 'hand'){ c.position.set(0, -.255, .05); c.rotation.y = Math.PI / 2; u.elbows[0].add(c); g.carryHeld = true; u.carrying = true; return; }
+  g.carryHeld = false; u.carrying = false;
+  if (want === 'lap'){
+    const s = SEATS[g.seat], sx = p.scale.x || 1, sy = p.scale.y || 1, sz = p.scale.z || 1;
+    c.scale.set(1 / sx, 1 / sy, 1 / sz); c.rotation.y = Math.PI / 2;
+    c.position.set(.13 / sx, (s.h + .14 + (c.userData.drop || .25)) / sy, .22 / sz); p.add(c); return;
+  }
+  const s = SEATS[g.seat], ry = s.ry(), [sx, fz] = CARRY_SPOT[g.seat] || [.45, .3];   // asleep: set down at the foot of the bed
+  scene.add(c); c.position.set(s.p[0] + Math.cos(ry) * sx + Math.sin(ry) * fz, c.userData.drop || .2, s.p[2] - Math.sin(ry) * sx + Math.cos(ry) * fz); c.rotation.y = ry;
 }
 function dropCarry(g){ if (g.p) g.p.userData.carrying = false; if (g.carry){ g.carry.parent && g.carry.parent.remove(g.carry); g.carry = null; } }
 function makePersonProcedural(o){
@@ -4851,7 +4980,29 @@ const smooth01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // The stride is worked out from the walking speed and the leg's length, so the planted foot stays put on the ground:
 // each step is as long as the body travels in half a cycle. A positive hip angle swings the foot back, so the foot
 // is planted while sin(ph) rises (cos > 0) and swings forward, knee bent, while it falls.
+/* The snowman has no legs, so he hops: both ends of him leave the ground together, one hop for every HOP_LEN of ground
+   covered, so quicker going means quicker hops. He only moves forward while he's in the air (pathWalk reads W.pace),
+   stretches a little as he springs, and squashes down into the snow as he lands. His torso's origin is on the ground,
+   so scaling it squashes him about his base. */
+const HOP_LEN = .42, HOP_AIR = .68;
+function hopGait(p, W, dt, v){
+  const u = p.userData, amp = smooth01(v / .45);
+  W.ph += dt * Math.max(v, .22) / HOP_LEN;                                  // W.ph counts hops
+  const f = W.ph % 1, air = f < HOP_AIR, x = f / HOP_AIR, g = air ? 0 : (f - HOP_AIR) / (1 - HOP_AIR);
+  const h = air ? 4 * x * (1 - x) * .13 * Math.max(amp, .45) : 0;
+  if (!air && W.inAir){ const [fx, fz, fy] = npcFoot(p, u.torso, 0); npcPrint('hop', fx, fz, fy, 1, p.scale.x); }   // a round dent where he lands
+  W.inAir = air;
+  const sq = air ? (x < .25 ? 1 + .05 * Math.sin(x / .25 * Math.PI) : 1) : 1 - .1 * Math.sin(g * Math.PI) * Math.max(amp, .5);   // stretch on take-off, squash on landing
+  W.pace = air ? 1 / HOP_AIR * (.55 + .45 * Math.sin(x * Math.PI)) / .836 : 0;   // forward only in the air; the mean over a hop is 1
+  u.torso.position.set(0, h, 0); u.torso.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+  u.torso.rotation.set(air ? .06 + .05 * Math.sin(x * Math.PI) : .03, 0, 0);   // leans into the hop
+  if (u.head){ u.head.rotation.x = air ? -.08 * Math.cos(x * Math.PI) : .06 * Math.sin(g * Math.PI); u.head.rotation.y = 0; u.head.rotation.z = 0; }   // the head lags a beat
+  if (u.arms){ const up = air ? Math.sin(x * Math.PI) : 0, k = 1 - Math.exp(-dt * 16);   // the twig arms fly up and out in the air
+    u.arms.forEach((a, i) => { const sd = i ? -1 : 1; a.rotation.x += (-.15 * up - a.rotation.x) * k; a.rotation.z += (sd * (.07 + .55 * up) - a.rotation.z) * k; a.rotation.y += (0 - a.rotation.y) * k; }); }
+  if (u.elbows) u.elbows.forEach(e => { e.rotation.x = -.15; e.rotation.y = 0; });
+}
 function gait(p, W, dt, v){
+  if (p.userData.o && p.userData.o.costume === 'snowman') return hopGait(p, W, dt, v);
   const u = p.userData, amp = smooth01(v / .85);
   const rate = 2.2 + v * 3.8, L = .64 * (p.scale.y || 1), stepLen = v * Math.PI / rate;    // ~1.8 steps a second at a stroll
   const hipA = Math.asin(clamp(stepLen / (2 * L), 0, .6));
@@ -4863,6 +5014,7 @@ function gait(p, W, dt, v){
     const hip = Math.abs(w) <= Math.PI / 2 ? Math.asin(clamp(w / (Math.PI / 2) * Math.sin(hipA), -1, 1))   // planted: the foot moves back at the body's speed
       : hipA * Math.cos(w - Math.sign(w) * Math.PI / 2) * Math.sign(w);   // swinging: eases forward to the next step
     u.legs[i].rotation.x = lerp(s * hipA, hip, amp);                      // hip
+    if (plantedNow(W, i, w) && amp > .3){ const [fx, fz, fy] = npcFoot(p, u.legs[i], stepLen * .5); npcPrint(u.o && u.o.costume === 'yeti' ? 'yeti' : 'boot', fx, fz, fy, i ? -1 : 1, p.scale.x); }   // a print as the foot comes down
     if (u.knees) u.knees[i].rotation.x = (.05 + swing * swing * 1.0 + Math.max(0, -s) * Math.max(0, Math.cos(ph)) * .22) * amp + .03;   // knee: lifts the foot through the swing, gives a little as it lands
   });
   const s0 = Math.sin(W.ph), c0 = Math.cos(W.ph), c2 = Math.cos(W.ph * 2);
@@ -4883,7 +5035,7 @@ function gait(p, W, dt, v){
 }
 // back to a relaxed stand: nothing left frozen mid-stride
 function standStill(p){
-  const u = p.userData; u.torso.rotation.set(0, 0, 0); u.torso.position.x = 0; if (u.glb) u.torso.position.y = 0;
+  const u = p.userData; u.torso.rotation.set(0, 0, 0); u.torso.position.x = 0; if (u.glb) u.torso.position.y = 0; u.torso.scale.set(1, 1, 1);
   if (u.head){ u.head.rotation.z = 0; u.head.rotation.y = 0; }
   if (u.legs) u.legs.forEach(l => { l.rotation.x = 0; });
   if (u.knees) u.knees.forEach(k => { k.rotation.x = .03; });
@@ -4968,15 +5120,16 @@ function liveFace(g, p, dt, t, talking, busyMouth){
 // follows by IK, so the hands land on the chest, the lap or the chin instead of floating
 const _bl1 = new THREE.Vector3();
 const SEAT_HANDS = {   // [left hand, right hand] in torso space; x is the guest's left
+  // each hand stays on its own side of the body: mittens never cross or pass through each other
   rest:    [[.13, .72, .24], [-.13, .72, .24]],      // on the knees
-  cold:    [[-.11, 1.1, .2], [.11, 1.06, .21]],       // hugging themself, hands on the opposite arms
-  grumpy:  [[-.09, .98, .22], [.1, 1.02, .24]],       // arms folded
-  angry:   [[-.09, .98, .22], [.1, 1.02, .24]],
-  shy:     [[.04, .74, .27], [-.04, .76, .27]],       // hands together in the lap
+  cold:    ['rubL', 'rubR'],                           // mittens held out in front of the chest, rubbed together for warmth
+  grumpy:  [[.18, .76, .13], [-.18, .76, .13]],      // braced on the thighs, elbows out
+  angry:   [[.15, .77, .3], [-.15, .77, .3]],        // fists planted on the knees
+  shy:     [[.075, .74, .26], [-.075, .75, .26]],    // hands side by side in the lap
   sad:     [[.1, .7, .2], [-.1, .7, .2]],             // slack in the lap
-  content: [[.1, .9, .2], [-.1, .9, .2]],             // on the belly
+  content: [[.1, .9, .24], [-.1, .9, .24]],           // resting on the belly
   sleepy:  [[.12, .7, .22], [-.12, .7, .22]],
-  happy:   [[.13, .73, .25], [-.13, .73, .25]],
+  happy:   [[.14, .73, .26], [-.17, .74, .12]],      // easy: one hand on the knee, the other back on the thigh
   neutral: [[.13, .72, .24], [-.13, .72, .24]],
   proud:   [[.18, .86, .1], [-.18, .86, .1]],          // hands on hips
   curious: [[.12, .73, .25], 'chin'],
@@ -4987,10 +5140,12 @@ const SEAT_HANDS = {   // [left hand, right hand] in torso space; x is the guest
 function bodyLanguage(g, p, dt, t, talking){
   const u = p.userData;
   if (!u.glb || !(g.state === 'sitting' || g.state === 'fed') || g.lap || g.shawl || g.hearth || g.loo || g.aurora || g.anim || g.knockAnim > 0) { g.hands = null; return; }
-  const mood = moodOf(g), plan = SEAT_HANDS[mood] || SEAT_HANDS.neutral, B = g.hands || (g.hands = { L:new THREE.Vector3(.13, .72, .24), R:new THREE.Vector3(-.13, .72, .24), clap:0 });
+  const mood = moodOf(g), plan = g.carryAt === 'lap' ? ['basket', (SEAT_HANDS[mood] || SEAT_HANDS.neutral)[1]] : SEAT_HANDS[mood] || SEAT_HANDS.neutral, B = g.hands || (g.hands = { L:new THREE.Vector3(.13, .72, .24), R:new THREE.Vector3(-.13, .72, .24), clap:0 });
   const want = (spec, side) => {
     if (spec === 'chin'){ p.updateMatrixWorld(true); return u.torso.worldToLocal(u.head.localToWorld(_bl1.set(0, -.17, .13))); }
+    if (spec === 'basket'){ p.updateMatrixWorld(true); return u.torso.worldToLocal(g.carry.localToWorld(_bl1.set(.03, -.08, .1))); }   // the left hand rests on the basket's outer rim, arm easy at his side (local +z faces out)
     if (spec === 'clapL' || spec === 'clapR'){ const s = spec === 'clapL' ? 1 : -1, beat = Math.abs(Math.sin(t * 7)); return _bl1.set(s * (.025 + beat * .07), 1.12, .3); }
+    if (spec === 'rubL' || spec === 'rubR'){ const s = spec === 'rubL' ? 1 : -1, rub = Math.sin(t * 9 + g.seat); return _bl1.set(s * .06, .98 + s * rub * .03, .4); }
     return _bl1.set(...spec);
   };
   // a talking hand: the right one comes up and beats with the words, palm turned up
@@ -5022,7 +5177,7 @@ function pathWalk(g, p, dt, speed = .9){
   const at = (sv, out) => { let i = 1; while (i < W.cum.length - 1 && W.cum[i] < sv) i++; const a = g.path[i - 1], b = g.path[i], L = (W.cum[i] - W.cum[i - 1]) || 1; return out.lerpVectors(a, b, clamp((sv - W.cum[i - 1]) / L, 0, 1)); };
   const remain = W.total - W.s, want = remain < .01 ? 0 : speed * Math.min(1, remain / .55 + .2) * (W.s < .3 ? .55 + W.s * 1.5 : 1);
   W.v = lerp(W.v, want, 1 - Math.exp(-dt * 5));
-  W.s = Math.min(W.total, W.s + W.v * dt);
+  W.s = Math.min(W.total, W.s + W.v * dt * (W.pace ?? 1));   // W.pace: a hopper only moves while in the air
   const pos = at(W.s, _wA), ahead = at(Math.min(W.total, W.s + .5), _wB);
   p.position.x = pos.x; p.position.z = pos.z; p.position.y = 0;
   const dx = ahead.x - pos.x, dz = ahead.z - pos.z;
@@ -5968,7 +6123,7 @@ const UNIQUES = [
            ["Back again. I see nobody has frozen yet. Well done.", "Soup, please, and a quiet corner. I'll keep an ear out for coughs."],
            ["I've started telling patients your soup is medicine. It is not a lie."]],
     idle:['*checks her pocket watch*', 'Feet warm, head cool. That is all of medicine, really.', 'Somebody in the valley is sneezing right now. I can feel it.'] },
-  { key:'auguste', name:'Chef Auguste', role:'Head chef, on holiday', perk:'chef', carry:'basket', likes:'chowder', pref:'view', from:5, trait:'grumpy',
+  { key:'auguste', name:'Chef Auguste', role:'Head chef, on holiday', perk:'chef', carry:'basket', lapCarry:true, likes:'chowder', pref:'view', from:5, trait:'grumpy',
     look:{ costume:'chef', coat:0xF2EFE8, trim:0xE6E1D6, pants:0x2A2A30, boots:0x2A211C, mitt:0xF2EFE8, skin:0xE8B894, hair:0x2A1D18, hairStyle:'short', mustache:true, scale:1.04, w:1.12 },
     hello:[["Auguste. Head chef, on holiday. I am not here to cook. I am here to eat. And to judge, a little.", "Bring me a perfect bowl and I will pay for the privilege. A perfect one. Hot. Every ingredient."],
            ["Ah, the cabin with the pot. You have been practising?", "A perfect bowl, and I pay the cook. Those are the rules."],
@@ -6450,6 +6605,7 @@ function quadGait(a, W, dt, v){
     const hip = planted ? Math.asin(clamp(w / (Math.PI / 2) * sinA, -1, 1)) : A * Math.cos(w - Math.sign(w) * Math.PI / 2) * Math.sign(w);
     const lift = planted ? 0 : Math.sin((Math.abs(w) - Math.PI / 2) * 2);   // 0 at lift-off and touch-down, 1 mid-swing
     u.legs[i].rotation.x = hip * amp; u.legs[i].scale.y = 1 - lift * (bear ? .09 : .07) * amp;
+    if (plantedNow(W, i, w) && amp > .3){ const [fx, fz, fy] = npcFoot(a, u.legs[i], sinA * u.legLen * .5); npcPrint(bear ? 'paw' : 'hoof', fx, fz, fy, i % 2 ? -1 : 1, bear ? 1.3 : 1); }
   });
   const roll = Math.sin(W.ph);
   u.body.rotation.x = 0; u.body.position.z = 0;
@@ -6562,6 +6718,7 @@ function porchFeed(){
     food = itemClone('Item_bowl');
     if (food) food.traverse(m => { if (m.isMesh && m.material.name === 'Soup'){ m.material = m.material.clone(); m.material.color.setHex(RECIPES[V.dish].color); V.soup = m; V.soupY = m.position.y; } });
     if (food){ food.position.set(0, 1.08, .3); p.add(food); }
+    standStill(p);   // square to the door: no head turn or twist left over from looking about, so both hands meet the bowl alike
   } else {
     N.basket.splice(N.basket.indexOf(w), 1); N.veg = basketDish(N.basket);
     if (w === 'fish'){ food = makeFish('trout'); food.scale.setScalar(1.1); }
@@ -6627,11 +6784,12 @@ function updatePorch(dt, t){
       if (u.noseLight) u.noseLight.intensity = 2 + Math.sin(t * 7) * .6;
     } else {   // the Yeti cups the bowl in both hands, raises it to his mouth, tips it and drinks it down, then lowers it
       const lift = smooth01(k / .22), tip = smooth01((k - .25) / .55), down = smooth01((k - .88) / .12);
+      u.head.rotation.y = 0; u.head.rotation.z = 0; u.torso.rotation.set(0, 0, 0);
       p.updateMatrixWorld(true);
       const mouth = p.worldToLocal(u.head.localToWorld(_sv1.set(0, -.2, .24)));
       const rest = _sv2.set(0, 1.0, .34), up = lift * (1 - down);
       if (V.food){
-        V.food.position.copy(rest).lerp(_sv3.set(mouth.x, mouth.y - .07, mouth.z + .02), up * .92);
+        V.food.position.copy(rest).lerp(_sv3.set(0, mouth.y - .07, mouth.z + .02), up * .92);   // on his centre line, so the arms mirror
         V.food.rotation.set(-tip * 1.0 * (1 - down), 0, 0); V.food.updateMatrixWorld(true);
         // each hand round the side of the bowl, palm on the curve under the rim, all the way through
         const o0 = handOff(p, 0), o1 = handOff(p, 1);
@@ -6960,7 +7118,7 @@ function needDone(g, k, quiet){
 }
 
 const UPGRADES = [
-  { id:'insul',    cat:'Comfort',  name:'Moss insulation',        cost:30,  desc:'Moss packed into every corner: heat leaks 15% slower and drafts come half as often. Watch the arrow on the cabin meter.' },
+  { id:'insul',    cat:'Comfort',  name:'Moss insulation',        cost:30,  desc:'Moss packed into the chinks between the logs: heat leaks 15% slower and drafts come half as often. Watch the arrow on the cabin meter.' },
   { id:'windows',  cat:'Comfort',  name:'Double windows',         cost:50,  desc:'Inner sashes and heavy curtains: the cabin loses heat 25% slower.' },
   { id:'hearth',   cat:'Comfort',  name:'Bigger hearth',          cost:70,  desc:'Iron firedogs hold more wood: the fire burns 25% longer.' },
   { id:'stove',    cat:'Comfort',  name:'Little wood stove',      cost:140, desc:'A second heat source in the corner.' },
@@ -6983,7 +7141,7 @@ const UPGRADES = [
   { id:'nookfire', cat:'Rooms',    name:'Fireside nook',          cost:30,  desc:'A footstool and a reading lamp by the armchair. Guests who love the fire adore it.' },
   { id:'nookquiet',cat:'Rooms',    name:'Quiet corner',           cost:30,  desc:'A curtain and a little bookshelf by the cot. For guests who want peace and quiet.' },
   { id:'nookview', cat:'Rooms',    name:'Window seat cushions',   cost:25,  desc:'Plump cushions on the bench by the window. For guests who like to watch the snow.' },
-  { id:'innsign',  cat:'Outdoors', name:'Lantern-lit inn sign',   cost:60,  desc:'A carved INN sign with two lanterns by the front gate. Late travelers see the light, and some nights one more knocks.' },
+  { id:'innsign',  cat:'Outdoors', name:'Lantern-lit inn sign',   cost:60,  desc:'A carved INN sign with a lantern by the front gate. Late travelers see the light, and some nights one more knocks.' },
   { id:'feeder',  cat:'Outdoors', name:'Bird feeder',            cost:30,  desc:'A little roofed tray on a post in the front yard. The chickadees like it a lot.' },
   { id:'icehut',  cat:'Outdoors', name:'Ice-fishing hut',        cost:90,  desc:'A small red shack with a stovepipe at the edge of the pond. Smoke curls up from it all night. Pure charm.' },
   { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once: two bowls in one trip, or a quilt and a mug.' },
@@ -7192,12 +7350,9 @@ prop('cot', g => {
   mesh(new THREE.BoxGeometry(.75, .22, 2.0), std(0x6A4128), 0, .2, 0, g);
   for (const [lx, lz] of [[-.32, -.92], [.32, -.92], [-.32, .92], [.32, .92]]) mesh(new THREE.BoxGeometry(.06, .12, .06), std(0x5A3720), lx, .05, lz, g);
   mesh(new THREE.BoxGeometry(.7, .1, 1.9), std(0xF1E8D8), 0, .36, 0, g);
-  mesh(new THREE.BoxGeometry(.72, .05, 1.2), std(0x557A8C), 0, .43, .3, g);
-  mesh(new THREE.BoxGeometry(.73, .052, .12), std(0xE2C28A), 0, .432, .05, g);
   mesh(new THREE.BoxGeometry(.5, .1, .3), std(0xF7F1E6), 0, .46, -.75, g);
 });
 propCollider('cot', -3.95, -3.15, -1.15, .85);
-let cotBlanketParts = [innProps.cot.children[6], innProps.cot.children[7]].filter(Boolean);
 prop('loft', g => {
   const m = propClone('Prop_loft'); if (!m) return;
   g.add(m); g.userData.quilt = []; m.traverse(o => { if (o.isMesh && /^LoftQuilt/.test(o.name)) g.userData.quilt.push(o); });
@@ -7240,7 +7395,7 @@ prop('paintings', g => {
     mesh(new THREE.IcosahedronGeometry(.035, 0), std(0xF7D88C, { emissive:0xF7D88C, emissiveIntensity:.4 }), .17, .1, .03, f);
   };
   mk(3.96, 1.75, -.75, -Math.PI / 2, 0x8FB0CB, 0x7E756C);
-  mk(-3.96, 1.75, 1.75, Math.PI / 2, 0xE2A07A, 0x6D4C7D);
+  mk(-3.96, 1.6, -.95, Math.PI / 2, 0xE2A07A, 0x6D4C7D);   // where the recipe chalkboard used to hang, clear of the visitors' shelf
 });
 prop('garland', g => {
   const green = std(0x2F5D3A), green2 = std(0x3A6B45), berry = std(0xC0392B, { emissive:0x400000 });
@@ -7258,7 +7413,7 @@ prop('nookfire', g => {
   mesh(new THREE.CylinderGeometry(.11, .17, .2, 8, 1, true), new THREE.MeshStandardMaterial({ color:0xF2D49A, emissive:0xF2B45C, emissiveIntensity:.8, side:THREE.DoubleSide }), 0, 1.3, 0, lamp);
 });
 prop('nookquiet', g => {
-  g.position.set(-3.8, -.4, -.82);   // a wall shelf above the head of the cot, set low so it sits under the recipe chalkboard, not through it or the window: books and a little sconce, nothing on the floor
+  g.position.set(-3.8, -.4, -.82);   // a wall shelf above the head of the cot, set low so it stays clear of the window: books and a little sconce, nothing on the floor
   mesh(new THREE.BoxGeometry(.22, .03, .62), std(0x6E4428), 0, 1.3, 0, g);
   for (const z of [-.24, .24]) mesh(new THREE.BoxGeometry(.18, .12, .025), std(0x5A3720), -.02, 1.23, z, g);
   const bc = [0x8E3B35, 0x3F5E4A, 0x2F4A6B, 0xD9A441, 0x6D4C7D, 0xB86A3C];
@@ -7289,9 +7444,9 @@ prop('spices', g => {
 prop('innsign', g => {
   const m = propClone('Prop_innsign'); if (!m) return;
   g.position.set(3.62, 0, 10.92); g.add(m);   // just inside the fence, right of the gate, the board facing the road
-  ['LanternL', 'LanternR'].forEach((k, i) => { const hook = m.getObjectByName(k), l = itemClone('Item_lantern'); if (!hook || !l) return;
-    glowLantern(l, 1.1); l.scale.setScalar(1.15); l.position.y = -.29 * 1.15; hook.add(l);
-    if (i === 1){ const light = new THREE.PointLight(0xFFB15A, 2.2, 7, 2); light.position.y = -.18; hook.add(light); } });   // one warm light is enough to pool on the snow
+  { const hook = m.getObjectByName('LanternR'), l = itemClone('Item_lantern');   // one lantern, at the tip of the arm
+    if (hook && l){ glowLantern(l, 1.1); l.scale.setScalar(1.15); l.position.y = -.29 * 1.15; hook.add(l);
+      const light = new THREE.PointLight(0xFFB15A, 2.2, 7, 2); light.position.y = -.18; hook.add(light); } }
   collider(3.55, 3.69, 10.85, 10.99);
 });
 const PIT_AT = [5.9, -5.9], HUT_AT = [-1.5, -12.35];   // the hut: on the far shore with its back to the fence, door facing the dock
@@ -7336,6 +7491,7 @@ prop('cookies', g => {
   mesh(new THREE.SphereGeometry(.22, 6, 4), MAT.invisible, .1, .08, 0, kit, { cast:false });
   tag(kit, 'dough');
 });
+let decorShell = null;   // set by dressCabin, used by the decorating screen
 // Swap the procedural cabin and furniture for the Blender-built ones
 function dressCabin(){
   // the fireplace stones: a warmer, deeper tone so firelight glows on them instead of glaring
@@ -7346,6 +7502,7 @@ function dressCabin(){
   const glow = (root, name, col, k) => root && root.traverse(o => { if (o.isMesh && o.material.name === name){ o.material = o.material.clone(); o.material.emissive = new THREE.Color(col); o.material.emissiveIntensity = k; o.castShadow = false; } });
   const shell = cabinClone('Cabin_shell'), porch = cabinClone('Cabin_porch');
   if (!shell) return;
+  decorShell = shell;   // the walls and floor you can redecorate (the porch keeps its own boards)
   // icicles: clear, cool ice that catches the porch light and the string bulbs, with a faint glow of its own at night
   { const ice = new THREE.MeshStandardMaterial({ color:0xD9EEFF, roughness:.06, metalness:.0, transparent:true, opacity:.82, emissive:0x3A5C80, emissiveIntensity:.35, depthWrite:true });
     ice.name = 'Ice'; [shell, porch].forEach(r => r && r.traverse(o => { if (o.isMesh && o.material.name === 'Ice'){ o.material = ice; o.castShadow = false; } })); }
@@ -7401,8 +7558,7 @@ function dressCabin(){
   const cm = into(innProps.cot, 'Item_cot');
   if (cm){
     cm.traverse(o => { if (o.isMesh && o.material.name === 'Pillow') o.visible = false; });
-    const pl = new THREE.Mesh(pillowGeo(.5, .14, .3), pillowMat); pl.position.set(0, .47, -.75); pl.castShadow = pl.receiveShadow = true; innProps.cot.add(pl);
-    cotBlanketParts = ['CotBlanket', 'CotBlanketStripe'].map(n => cm.getObjectByName(n)).filter(Boolean); }
+    const pl = new THREE.Mesh(pillowGeo(.5, .14, .3), pillowMat); pl.position.set(0, .47, -.75); pl.castShadow = pl.receiveShadow = true; innProps.cot.add(pl); }
   hideMeshes(innProps.bench); into(innProps.bench, 'Item_bench');
   hideMeshes(innProps.stove); glow(into(innProps.stove, 'Item_stove'), 'StoveGlow', 0xFF7A20, 2.4);
   hideMeshes(rug); const rm = into(rug, 'Item_rug'); if (rm) rm.scale.y = .45;
@@ -7462,31 +7618,18 @@ rocker.rotation.order = 'YXZ';   // so the rock is a pitch about the chair's own
   bakeStatic(xmasTree, o => keepTree.has(o));
   bakeStatic(pantry);
   for (const grp of [bed, table, ...diningChairs, guestChair, rocker, rug, innProps.bench, innProps.stove, innProps.cot, innProps.shed, innProps.sled, innProps.paintings, innProps.plants, innProps.spices, innProps.garland, innProps.catbed, door, recordTable].filter(Boolean))
-    bakeStatic(grp, o => o === candleFlame || cotBlanketParts.includes(o) || /CotBlanket/.test(o.name));
+    bakeStatic(grp, o => o === candleFlame);
   scene.children.filter(o => o.name === 'Cabin_porch' || o.name === 'Item_shelf').forEach(o => bakeStatic(o));
   const rack = woodpile.children.find(o => o.name === 'Item_woodrack'); if (rack) bakeStatic(rack);
   // every pine (the yard ones keep their group, so felling and shaking still work)
   scene.children.forEach(o => { if (!o.isMesh && (o.getObjectByName('Item_pine') || o.children.some(c => /^Tree_/.test(c.name)))) bakeStatic(o); });
 }
-// Chalkboard menu by the pantry: pick tonight's recipe
-const menuBoard = new THREE.Group(); menuBoard.position.set(-3.96, 1.5, -1.05); menuBoard.rotation.y = Math.PI / 2; scene.add(menuBoard);
-mesh(new THREE.BoxGeometry(.56, .46, .04), std(0x5A3720), 0, 0, 0, menuBoard);
-mesh(new THREE.BoxGeometry(.48, .38, .01), std(0x2F3B33), 0, 0, .022, menuBoard);
-mesh(new THREE.BoxGeometry(.5, .03, .06), std(0x5A3720), 0, -.24, .03, menuBoard);
-const menuDots = Object.keys(RECIPES).map((k, i) => mesh(new THREE.BoxGeometry(.24, .035, .012), std(0xEDE6D6), .03, .12 - i * .08, .03, menuBoard));
-const menuMarker = mesh(new THREE.IcosahedronGeometry(.022, 0), std(0xF2A35E, { emissive:0xF2A35E, emissiveIntensity:.8 }), -.15, .12, .035, menuBoard);
-tag(menuBoard, 'menu');
-function updateMenuBoard(){
-  const keys = Object.keys(RECIPES), open = unlockedRecipes();
-  menuDots.forEach((d, i) => d.material.color.setHex(open.includes(keys[i]) ? 0xEDE6D6 : 0x56635B));
-  menuMarker.position.y = .12 - keys.indexOf(G.recipe) * .08;
-}
 function applyUpgrades(){
+  applyDecor();
   for (const id in innProps) innProps[id].visible = U(id);
   for (const id in propColliders) propColliders[id].on = U(id);
   pot.scale.setScalar(U('bigpot') ? 1.2 : 1);
   if (!unlockedRecipes().includes(G.recipe)) G.recipe = 'soup';
-  updateMenuBoard();
 }
 
 /* ---------- Guests ---------- */
@@ -7517,7 +7660,6 @@ function clearGuests(){
   takeCoats();
   guests.forEach(g => { if (g.p){ scene.remove(g.p); const ri = rayTargets.indexOf(g.p); if (ri >= 0) rayTargets.splice(ri, 1); } if (g.bubble) scene.remove(g.bubble); if (g.blanket) scene.remove(g.blanket); dropCarry(g); if (g.chat) scene.remove(g.chat.sp); if (g.lapQuilt) g.lapQuilt.parent && g.lapQuilt.parent.remove(g.lapQuilt); if (g.spoon){ g.spoon.parent && g.spoon.parent.remove(g.spoon); g.spoon = null; } });   // the spoon hangs off the scene, not the guest
   guests.length = 0;
-  cotBlanketParts.forEach(m => { m.visible = true; });
   loftQuilt(true);
 }
 function resetGuests(){
@@ -7654,7 +7796,7 @@ function journalHtml(){
   const J = Object.values(G.journal || {}).sort((a, b) => (b.story - a.story) || a.first - b.first);
   if (!J.length) return '<p>No guests yet. The road is quiet.</p>';
   return '<div class="journal">' + J.map(j => `<div class="jcard"><b>${j.name}</b><small>${j.role}${j.trait ? ' · ' + j.trait.toLowerCase() : ''}</small><span>Loves ${RECIPES[j.likes].name.toLowerCase()}${j.avoid ? ' · no ' + j.avoid : ''}${j.pref ? ' · likes to sit ' + j.pref : ''}</span><span>First came night ${j.first}${j.visits > 1 ? ' · ' + j.visits + ' visits' : ''}</span><span class="stars">${starStr(j.best)}</span></div>`).join('') + '</div>'
-    + (G.fish && G.fish.total ? '<h4>From the pond</h4><ul class="keeps">' + Object.keys(FISH_TYPES).map(k => G.fish.caught[k] ? `<li>${FISH_TYPES[k].name}<small>caught ${G.fish.caught[k]}</small></li>` : `<li>???<small>${FISH_TYPES[k].rare ? 'they say something golden lives down there' : 'not caught yet'}</small></li>`).join('')
+    + (G.fish && G.fish.total ? '<h4>From the pond</h4><ul class="keeps">' + Object.keys(FISH_TYPES).map(k => G.fish.caught[k] ? `<li>${FISH_TYPES[k].name}<small>caught ${G.fish.caught[k]}</small></li>` : `<li>???<small>${k === 'golden' ? 'they say something golden lives down there' : k === 'sturgeon' ? 'Ada wrote about something old and whiskered' : FISH_RARITY[FISH_TYPES[k].rarity].label.toLowerCase() + ', not caught yet'}</small></li>`).join('')
       + [...new Set(G.fish.finds || [])].map(k => `<li>${POND_FINDS[k].name}<small>fished up</small></li>`).join('') + '</ul>' : '')
     + (G.postcards && G.postcards.length ? '<h4>On the corkboard</h4><ul class="keeps">' + G.postcards.slice(-12).map(pc => `<li>A postcard<small>from ${pc.from}, night ${pc.night}</small></li>`).join('') + '</ul>' : '')
     + (G.sword ? '<h4>Over the fireplace</h4><ul class="keeps"><li>Sir Rowan&#39;s longsword<small>left as thanks, night ' + G.sword.night + '</small></li></ul>' : '')
@@ -7723,10 +7865,11 @@ function dropSpot(){   // a step in front of you, on the floor, deck or snow
   const deck = x > -4.6 && x < 4.6 && z > 3.1 && z < 5.3;
   return [x, deck ? .075 : 0, z];
 }
-const canDrop = () => !!N && (N.crate || N.log || (typeof CAT !== 'undefined' && CAT.carried));
+const canDrop = () => !!N && (N.crate || N.log || (typeof CAT !== 'undefined' && CAT.carried) || (N.lantern && N.sel === 'lantern' && !N.handsFree));
 function dropHeld(){
   if (!canDrop() || mode !== 'play') return;
   if (CAT.carried){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
+  if (!N.crate && !N.log && N.lantern && N.sel === 'lantern'){ setLanternDown(); return; }
   const [x, y, z] = dropSpot();
   if (N.crate){
     const m = itemClone('Item_shipcrate'); if (!m) return;
@@ -7882,7 +8025,7 @@ function snowVisAt(c, x, z){
   return snowVisH(c, j * (nx + 1) + i) >= .012;
 }
 function cellLevel(c){ let a = 0; for (let i = 0; i < c.lv.length; i++) a += Math.max(0, c.lv[i]); c.lvl = a / c.lv.length; return c.lvl; }
-function setCellLevel(c, v){ c.lv.fill(v); c.disp.fill(v); c.pack.fill(0); c.lvl = v; c.dirty = true; measureClear(); }
+function setCellLevel(c, v){ npcPrintsClear(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2); c.lv.fill(v); c.disp.fill(v); c.pack.fill(0); c.lvl = v; c.dirty = true; measureClear(); }
 // The porch and path carry over: each night starts with the snow you left at dawn (dug strips and all, saved one
 // character a point), and snow keeps falling through the night at the usual rate. A blizzard starts it buried again.
 function saveSnow(){ if (G) G.snow = SNOWCELLS.map(c => Array.from(c.lv, v => Math.round(clamp(v, 0, 1) * 35).toString(36)).join('')); }
@@ -7956,6 +8099,7 @@ function updateSnowCells(dt){
 // One shovelful: a blade-wide bite of snow where you dug, deepest in the middle. Thin snow comes up in one pass, and the
 // crumbs left at the edge of a bite go too, so you are never chasing specks. Returns how much snow came up.
 function carveSnow(x, z, yaw){
+  npcPrintsClear(x - .65, x + .65, z - .65, z + .65);   // the shovel takes the prints with the snow
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw), W = .62, L = .5;   // half-width across the blade, half-length along the throw
   let moved = 0;
   SNOWCELLS.forEach(c => {
@@ -7999,7 +8143,7 @@ function shovelSnowCell(c, at){
     snowBarBump(0, ['', 'A quarter clear', 'Halfway there', 'Nearly done'][q]); }
   if (q === 4 && ms[area] < 4){ ms[area] = 4;   // this section is done
     comboNote(8, true); snowBarBump(0, nm + ' clear!'); coinFly(2); toast('The ' + area + ' is clear.');
-    for (const k of SNOWCELLS) if (k.area === area){ k.lv.fill(SNOW_BARE); k.pack.fill(0); k.dirty = true; cellLevel(k); }   // the last specks go with it
+    for (const k of SNOWCELLS) if (k.area === area){ npcPrintsClear(k.x - k.w / 2, k.x + k.w / 2, k.z - k.d / 2, k.z + k.d / 2); k.lv.fill(SNOW_BARE); k.pack.fill(0); k.dirty = true; cellLevel(k); }   // the last specks go with it
     measureClear();
     for (const k of SNOWCELLS) if (k.area === area) for (let n = 0; n < 3; n++)
       bit(BITMAT.snow, k.x + (R() - .5) * k.w, .05, k.z + (R() - .5) * k.d, (R() - .5) * .5, 1.2 + R() * 1.4, (R() - .5) * .5, .014 + R() * .014, 1.1); }
@@ -8054,6 +8198,7 @@ function approachDoor(g, dt){
 }
 function updateGuests(dt, t){
   updateGate(dt);
+  guests.forEach(g => { if (g.data.lapCarry) lapCarrySync(g); });
   guests.forEach(g => {
     if (g.state === 'none' && (g.approach || (N.open && N.time >= g.knockAt - APPROACH_S))) approachDoor(g, dt);
     if (g.state === 'knocking'){
@@ -8104,7 +8249,8 @@ function updateGuests(dt, t){
     if (g.hearth){ updateHearth(g, dt, t); return; }
     if (g.anim === 'toloft'){ updateLoftClimb(g, dt, t); return; }
 
-    const br = 1 + Math.sin(t * 1.6 + g.seat) * .012; p.userData.torso.scale.set(1, br, 1);
+    const br = 1 + Math.sin(t * 1.6 + g.seat) * .012, hopping = p.userData.o && p.userData.o.costume === 'snowman' && g.walk && g.walk.v > .02;
+    if (!hopping) p.userData.torso.scale.set(1, br, 1);   // (a hopping snowman's squash and stretch is his own)
     const pu = p.userData;
     if (g.state === 'fed' && pu.glb && g.lap){
       // a real meal: scoop, lift, blow on the hot ones, bite, chew; pauses to look around; tips the bowl for the last of it
@@ -8341,7 +8487,6 @@ function updateHearth(g, dt, t){
 // the guest quilt is a red and black Christmas plaid (buffalo check): black where two black bands cross, red where two
 // red ones do, and a deep wine where red meets black
 const PLAID = { red:0xB8282A, black:0x1C1616, mix:0x5E1C1E };
-function quiltColor(i, j){ const a = i & 1, b = j & 1; return a && b ? PLAID.black : a || b ? PLAID.mix : PLAID.red; }
 const _qBox = new THREE.Box3(), _qInv = new THREE.Matrix4();
 // The quilt round a guest's shoulders, draped for real: for every point of the cloth a ray comes in from outside toward the
 // spine and stops on whatever this guest is actually wearing (long coat, parka or sweater, the scarf, the arms as they sit
@@ -8373,18 +8518,28 @@ function wrapBlanket(g){
     }
   }
   for (let ri = 1; ri <= ROWS; ri++){ const row = R[ri].slice(); for (let ci = 0; ci <= COLS; ci++) R[ri][ci] = Math.max(row[ci], ((row[ci - 1] ?? row[ci]) + (row[ci + 1] ?? row[ci])) / 2); }   // smooth across
-  const pos = [], col = [], c = new THREE.Color();
+  const pos = [], col = [], uvs = [], plain = [], c = new THREE.Color();
   const at = (ri, ci) => { const a = A0 + (A1 - A0) * ci / COLS, t = ri / ROWS, fold = .016 * t * t * Math.sin(ci * 1.55 + seed) + .006 * t * Math.sin(ci * 3.7 + seed * 2);
     const r = R[ri][ci] + fold, y = Y0 + (Y1 - Y0) * t + (ri === ROWS ? .012 * Math.sin(ci * 2.3 + seed) : 0) + (ci === 0 || ci === COLS ? -.02 * t : 0);
     return [Math.sin(a) * r, y, CZ + Math.cos(a) * r]; };
+  // the plaid is mapped by real distance over the cloth: across each row out from the middle of the back, and down each
+  // column from the neck, so the checks stay square where the cloth flares out over the arms instead of widening
+  const P = [], U = [], V = [], d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), mid = COLS >> 1;
+  for (let ri = 0; ri <= ROWS; ri++){ P.push([]); for (let ci = 0; ci <= COLS; ci++) P[ri].push(at(ri, ci)); }
+  for (let ri = 0; ri <= ROWS; ri++){ U.push([]); V.push([]); U[ri][mid] = 0;
+    for (let ci = mid + 1; ci <= COLS; ci++) U[ri][ci] = U[ri][ci - 1] + d3(P[ri][ci], P[ri][ci - 1]);
+    for (let ci = mid - 1; ci >= 0; ci--) U[ri][ci] = U[ri][ci + 1] - d3(P[ri][ci], P[ri][ci + 1]);
+    for (let ci = 0; ci <= COLS; ci++) V[ri][ci] = ri ? V[ri - 1][ci] + d3(P[ri][ci], P[ri - 1][ci]) : 0; }
   for (let ri = 0; ri < ROWS; ri++) for (let ci = 0; ci < COLS; ci++){
-    const edge = ri === 0 || ri === ROWS - 1 || ci === 0 || ci === COLS - 1;   // the cream binding
-    c.setHex(edge ? PLAID.black : quiltColor(ci, ri));   // bound in black
-    const A = at(ri, ci), B = at(ri, ci + 1), C2 = at(ri + 1, ci + 1), D = at(ri + 1, ci);
-    for (const v of [A, B, C2, A, C2, D]){ pos.push(...v); col.push(c.r, c.g, c.b); }
+    const edge = ri === 0 || ri === ROWS - 1 || ci === 0 || ci === COLS - 1;   // bound in black all round
+    c.setHex(edge ? PLAID.black : 0xffffff);
+    for (const [r2, c2] of [[ri, ci], [ri, ci + 1], [ri + 1, ci + 1], [ri, ci], [ri + 1, ci + 1], [ri + 1, ci]]){
+      pos.push(...P[r2][c2]); col.push(c.r, c.g, c.b); uvs.push(U[r2][c2] / PLAID_P, V[r2][c2] / PLAID_P); }
+    plain.push(edge, edge);
   }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-  const sh = new THREE.Mesh(geo, clothMat); sh.castShadow = true; u.torso.add(sh); g.shawl = sh;
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); splitPlaid(geo, plain); geo.computeVertexNormals();
+  const sh = new THREE.Mesh(geo, QUILT_MATS); sh.castShadow = true; u.torso.add(sh); g.shawl = sh;
   if ((g.state === 'sitting' || g.state === 'fed') && !g.hearth) lapQuilt(g, seed);   // at the fire they're standing: the knee corner waits till they sit
 }
 // knees: a folded corner of the same quilt laid over the thighs and falling past the shins
@@ -8397,8 +8552,8 @@ function lapQuilt(g, seed){
       const W = Math.max(.34, _qBox.max.x - _qBox.min.x) + .02, z0 = _qBox.min.z + .1, L = _qBox.max.z - z0;
       const geo = drapeGeo({ W, L, top:0, side:.07, foot:.2, seg:[10, 12],
         bump:(x, z) => .025 * Math.cos(clamp(Math.abs(Math.abs(x) - W / 4) / (W / 4), 0, 1) * Math.PI / 2),
-        colorAt:(x, z) => quiltColor(Math.floor((x + 1) / .07), Math.floor((z + 1) / .07)) });
-      const lap = new THREE.Mesh(geo, clothMat); lap.castShadow = true; lap.receiveShadow = true;
+        plaid:[PLAID_P, PLAID_P] });
+      const lap = new THREE.Mesh(geo, QUILT_MATS); lap.castShadow = true; lap.receiveShadow = true;
       lap.position.set((_qBox.min.x + _qBox.max.x) / 2, _qBox.max.y - .01, z0 + L / 2 - .02);
       p.add(lap); g.lapQuilt = lap;
     }
@@ -8571,10 +8726,9 @@ function lieDown(g){
   p.position.set(-3.55, .43 + .16 * (p.scale.z || 1), .72);
   if (!g.blanket){
     const geo = sleeperQuilt(guests.indexOf(g) * 3 + 2, true, bodyUnderQuilt(p, [-3.55, 0, .03], 1.12));
-    g.blanket = new THREE.Mesh(geo, clothMat); g.blanket.castShadow = true; g.blanket.receiveShadow = true; scene.add(g.blanket);
+    g.blanket = new THREE.Mesh(geo, QUILT_MATS); g.blanket.castShadow = true; g.blanket.receiveShadow = true; scene.add(g.blanket);
   }
   g.blanket.position.set(-3.55, 0, .03); g.blanket.scale.set(1, 1, 1.12); g.blanket.visible = true;
-  cotBlanketParts.forEach(m => { m.visible = false; });
 }
 /* ---------- The sleeping loft: the fourth guest eats at the table, then at bedtime walks to the ladder by your bed,
    climbs it hand over hand on the real rungs, knees up over the tie beam, sits on the edge of the bed up there and
@@ -8674,7 +8828,7 @@ function lieInLoft(g){
   g.bedAt = [LOFT.bed[0], LOFT.deckY + LOFT.frame + .17 - .41, LOFT.bed[1] + .18];   // the drape is shaped for a mattress top at .41
   if (!g.blanket){
     const geo = sleeperQuilt(guests.indexOf(g) * 3 + 5, false, bodyUnderQuilt(p, g.bedAt, 1.12));
-    g.blanket = new THREE.Mesh(geo, clothMat); g.blanket.castShadow = true; g.blanket.receiveShadow = true; scene.add(g.blanket);
+    g.blanket = new THREE.Mesh(geo, QUILT_MATS); g.blanket.castShadow = true; g.blanket.receiveShadow = true; scene.add(g.blanket);
   }
   g.blanket.position.set(...g.bedAt); g.blanket.scale.set(1, 1, 1.12); g.blanket.visible = true;
   loftQuilt(false);
@@ -8842,6 +8996,7 @@ function talkToGuest(i){
     return;
   }
   if (questTalk(g)) return;
+  if (halvardSell(g)) return;   // Old Halvard buys fish, in person
   if (!g.talked){ g.talked = true; const wish = needLines(g).slice(0, 1);
     const metBefore = (G.journal && G.journal[d.key] && G.journal[d.key].visits > 0);
     const hello = (d.isStory && !metBefore) || d.arc ? d.hello.slice(0, 2) : chatty() < .5 && wish.length ? [] : d.hello.slice(0, 1);
@@ -8907,12 +9062,10 @@ function showMorning(){
   else if (G.trust >= .35 && R() < .3){ const gifts = ['a felt mouse', 'a pinecone', 'a single mitten (not yours)', 'a crow feather', 'a very proud stick']; const gf = gifts[(R() * gifts.length) | 0]; N.catNews = G.catName + ' left ' + gf + ' by your boots. A gift. She trusts you.'; }
   earned += N.bonusWon;
   N.fishNews = null;
-  if (N.fishStock > 0){
-    G.fish = G.fish || { total:0, caught:{}, golden:0, sold:0 };
-    const left = (N.fishTonight || []).slice(-N.fishStock), sold = left.slice(0, 5), cat = left.length - sold.length, coins = sold.reduce((a, k) => a + FISH_TYPES[k].value, 0);
-    earned += coins; G.fish.sold = (G.fish.sold || 0) + sold.length;
-    N.fishNews = 'You sold ' + (sold.length === 1 ? 'a fish' : sold.length + ' fish') + ' at the valley market (+' + coins + ').' + (cat ? ' The fishmonger only takes five. ' + G.catName + ' had the rest and is unbearable about it.' : '');
-    if (cat) G.trust = Math.min(1, (G.trust ?? .2) + .02);
+  if (fishBag().length > FISH_BAG_MAX){   // the pail only holds so many: the cat helps herself to the small ones
+    let n = 0; while (fishBag().length > FISH_BAG_MAX){ fishTake(); n++; }
+    N.fishNews = 'The fish pail was overflowing. ' + G.catName + ' took ' + (n === 1 ? 'a little one' : n + ' little ones') + ' and is unbearable about it. Old Halvard buys fish: sell from the Fish pages of your notebook.';
+    G.trust = Math.min(1, (G.trust ?? .2) + .02);
   }
   G.coins += earned; G.earned += earned;
   { const before = G.guestsServed; G.guestsServed += served.length;
@@ -9080,7 +9233,7 @@ function renderShop(earned, live){
   const was = document.activeElement && panel.contains(document.activeElement) && document.activeElement.dataset.buy, wasAt = was ? [...panel.querySelectorAll('.buy')].findIndex(b => b.dataset.buy === was) : -1;
   panel.innerHTML = `<div class="gkick">The general store${live ? ' · B to close' : ''}</div><h2 class="gtitle">Fix up the inn</h2>
     <div class="purse"><span>Upgrades stay for good.</span><span>Coins<b>${G.coins}</b></span></div>
-    <div class="shop"><h4>Supplies</h4>${(() => { const waiting = (G.crates || 0) + (N && N.crate ? 1 : 0), coming = G.crateOrder || 0, full = cratesOwed() >= CRATE_MAX, can = G.coins >= CRATE_COST;
+    <div class="shop"><h4>Make it yours</h4><div class="shop-item"><div><b>Decorate the cabin</b><small>Walls, floors, furniture, fabrics, cabinets, shelf and table wood, and rugs. Try any finish on the cabin before you buy it.</small></div><button class="buy" data-decor type="button">Decorate</button></div><h4>Supplies</h4>${(() => { const waiting = (G.crates || 0) + (N && N.crate ? 1 : 0), coming = G.crateOrder || 0, full = cratesOwed() >= CRATE_MAX, can = G.coins >= CRATE_COST;
       return `<div class="shop-item"><div><b>Supply crate</b><small>${CRATE_BASKETS} baskets of food for the pantry. Hob the mail carrier brings it up to the porch steps${live ? ' in a minute or so' : ' early tonight'}. You have ${G.stock ?? 0} in the pantry${waiting ? ', ' + waiting + ' crate' + (waiting > 1 ? 's' : '') + ' by the steps' : ''}${coming ? ', ' + coming + ' on the way' : ''}.</small></div><button class="buy" data-supply="crate" type="button" ${full || !can ? 'disabled' : ''}>${full ? 'Porch is full' : CRATE_COST + ' coins'}</button></div>`; })()}${cats.map(c => `<h4>${c}</h4>` + UPGRADES.filter(u => u.cat === c).map(u => {
       const cost = G.sale === u.id ? Math.round(u.cost * .6) : u.cost, own = U(u.id), can = G.coins >= cost, locked = !own && u.need && !U(u.need);
       return `<div class="shop-item${own ? ' owned' : ''}"><div><b>${u.name}</b><small>${u.desc}</small></div><button class="buy" data-buy="${u.id}" type="button" ${own || !can || locked ? 'disabled' : ''}>${own ? 'Owned' : locked ? 'Needs ' + UPGRADES.find(x => x.id === u.need).name : (G.sale === u.id ? '<s>' + u.cost + '</s> ' : '') + cost + ' coins'}</button></div>`;
@@ -9088,6 +9241,7 @@ function renderShop(earned, live){
     ${live ? '<div class="gbtns"><button class="tbtn primary" id="btnBack" type="button">Back to the cabin</button></div>' : `<div class="gbtns"><button class="tbtn primary" id="btnNext" type="button">Light the fire for night ${G.night + 1}</button><button class="tbtn" id="btnBack" type="button">Back to the ledger</button></div>`}`;
   panel.querySelector('.shop').scrollTop = scroll;
   panel.querySelectorAll('[data-supply]').forEach(b => b.addEventListener('click', () => { if (buyCrate(live)){ SFX.gift(); renderShop(earned, live); } }));
+  panel.querySelector('[data-decor]').addEventListener('click', () => openDecor(() => renderShop(earned, live)));
   panel.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => {
     const u = UPGRADES.find(x => x.id === b.dataset.buy), cost = u && G.sale === u.id ? Math.round(u.cost * .6) : u && u.cost; if (!u || U(u.id) || G.coins < cost || (u.need && !U(u.need))) return;
     G.coins -= cost; G.up[u.id] = 1; if (RECIPES[u.id]) G.recipe = u.id;
@@ -9098,6 +9252,336 @@ function renderShop(earned, live){
   menuOn($('#morningScreen'), { main:panel }, live ? null : () => renderLedger(earned));
   const next = wasAt >= 0 && [...panel.querySelectorAll('.buy')].slice(wasAt).find(b => !b.disabled);
   if (next) tFocus(next); else tRefocus(null, live ? '#btnBack' : '#btnNext');
+}
+/* ---------- Decorating the cabin ----------
+   Seven things you can refinish: the log walls, the floor, the furniture's wood, its fabrics, the pantry hutch (the
+   cabinets), the plain wood of the hutch's shelves and the table, and the rug, runners and curtains. Each option is a
+   palette plus an optional pattern drawn in world space by the material's shader (wood grain, whitewash, worn paint,
+   checkerboard, tile, stone, plaid...), so no model needs new UVs. The first option of each is the cabin as Ada left it.
+   Bought finishes are kept in G.decor.own, the ones in use in G.decor.sel; you can try any of them before buying. */
+const DECOR = [
+  { key:'walls', name:'Walls', view:[[2.7, 1.75, 2.35], [-1.6, 1.35, -1.6]], mats:/^(LogA|LogB|LogC|LogEnd|LogRing|Chink)$/,
+    opts:[
+      { id:'ada',   name:'Honey pine logs',  cost:0,  desc:'Ada\'s logs, oiled every autumn. The cabin as it has always been.' },
+      { id:'white', name:'Whitewashed logs', cost:45, pat:'wash', amt:.55, sec:0x9A7A58, desc:'Lime wash brushed over the logs, the grain still showing through. Bright as a snowy morning.',
+        cols:{ LogA:0xD8CCB6, LogB:0xE2D7C2, LogC:0xCDBFA6, LogEnd:0xEADFC6, LogRing:0xC4B08C, Chink:0xF3ECDC } },
+      { id:'cedar', name:'Dark cedar stain', cost:45, pat:'grain', amt:.4, desc:'A deep red-brown stain. Firelight glows on it like embers.',
+        cols:{ LogA:0x4A2619, LogB:0x56301F, LogC:0x421F14, LogEnd:0x9A6440, LogRing:0x6E3E24, Chink:0xA8916E } },
+      { id:'barn',  name:'Barn-red paint',   cost:60, pat:'paint', amt:.55, sec:0x6A4128, desc:'Falu red, like the farmhouses down in the valley, worn back to the wood in places.',
+        cols:{ LogA:0x8E2F26, LogB:0x9A352A, LogC:0x852B23, LogEnd:0xC9A06A, LogRing:0xA5774A, Chink:0xE8DCC4 } },
+      { id:'drift', name:'Silver driftwood', cost:55, pat:'grain', amt:.5, desc:'Weathered grey, like logs that spent a hundred winters on a lake shore.',
+        cols:{ LogA:0x8C8478, LogB:0x9A9184, LogC:0x7F776C, LogEnd:0xC8BCA6, LogRing:0xA59A86, Chink:0xD8D2C4 } },
+      { id:'brick', name:'Old red brick',    cost:80, pat:'brick', amt:1, sec:0xC9BBA4, desc:'Warm red brick in cream mortar, every brick a slightly different shade. Holds the fire\'s heat.',
+        cols:{ LogA:0x8E4632, LogB:0x8E4632, LogC:0x8E4632, LogEnd:0x8E4632, LogRing:0x8E4632, Chink:0x8E4632 } },
+      { id:'wbrick', name:'Whitewashed brick', cost:80, pat:'brick', amt:1, sec:0xB8AE9C, desc:'Brick painted over in chalky white, the red showing at the worn corners. Bright and calm.',
+        cols:{ LogA:0xE4DCCC, LogB:0xE4DCCC, LogC:0xE4DCCC, LogEnd:0xE4DCCC, LogRing:0xE4DCCC, Chink:0xE4DCCC } },
+    ] },
+  { key:'floor', name:'Floor', view:[[2.2, 2.35, 2.5], [-.6, 0, -.7]], mats:/^(Floor1|Floor2|Floor3|FloorDark)$/,
+    opts:[
+      { id:'ada',    name:'Oak boards',           cost:0,  desc:'Wide oak boards, worn soft by a lot of boots.' },
+      { id:'birch',  name:'Pale birch',           cost:40, pat:'grain', amt:.35, desc:'Light, creamy boards. The room feels a size bigger.',
+        cols:{ Floor1:0xB8935F, Floor2:0xC4A06C, Floor3:0xAB8656, FloorDark:0x4A3420 } },
+      { id:'walnut', name:'Dark walnut',          cost:40, pat:'grain', amt:.3, desc:'Rich, dark and polished. Rugs and cats both look good on it.',
+        cols:{ Floor1:0x4A2C1A, Floor2:0x55331F, Floor3:0x422716, FloorDark:0x1E120A } },
+      { id:'check',  name:'Painted checkerboard', cost:65, pat:'check', amt:1, sec:0x6E8B5B, desc:'Cream and sage squares, painted by hand and scuffed by boots.',
+        cols:{ Floor1:0xE6DCC6, Floor2:0xE2D7BF, Floor3:0xDDD1B8 } },
+      { id:'grey',   name:'Grey-washed planks',   cost:45, pat:'wash', amt:.45, sec:0x5A4634, desc:'Boards washed silver-grey, with the old brown peeking out of the grain.',
+        cols:{ Floor1:0x8A8276, Floor2:0x958C7F, Floor3:0x7E776C } },
+      { id:'cherry', name:'Cherry boards',        cost:45, pat:'grain', amt:.35, desc:'Red-gold cherry that darkens a little more every winter by the fire.',
+        cols:{ Floor1:0x8A4A2C, Floor2:0x965334, Floor3:0x7E4226, FloorDark:0x3A1C10 } },
+      { id:'barn',   name:'Reclaimed barnwood',   cost:50, pat:'wash', amt:.5, sec:0x4A3628, desc:'Old barn boards, sun-bleached on top and dark in the grain, nail holes and all.',
+        cols:{ Floor1:0x8E7458, Floor2:0x9A8064, Floor3:0x82694E, FloorDark:0x2A1E14 } },
+      { id:'brick',  name:'Brick floor',          cost:75, pat:'brick', amt:1, sec:0x9C9080, desc:'Worn red brick laid in rows, like an old farmhouse kitchen. Cool underfoot, warm to look at.',
+        cols:{ Floor1:0x8A4430, Floor2:0x8A4430, Floor3:0x8A4430, FloorDark:0x8A4430 } },
+      { id:'tile',   name:'Terracotta tile',      cost:70, pat:'slab', amt:1, sec:0xB4A48C, desc:'Big square clay tiles in sandy grout, each one fired a slightly different orange.',
+        cols:{ Floor1:0xB4643E, Floor2:0xB4643E, Floor3:0xB4643E, FloorDark:0xB4643E } },
+      { id:'stone',  name:'Slate tile',           cost:70, pat:'slab', amt:1, sec:0x6E6A64, desc:'Dark grey slate squares from the quarry at the pass, set in charcoal grout.',
+        cols:{ Floor1:0x4E5256, Floor2:0x4E5256, Floor3:0x4E5256, FloorDark:0x4E5256 } },
+      { id:'carpet', name:'Oatmeal wool carpet',  cost:60, pat:'carpet', amt:1, desc:'Soft, thick, undyed wool from wall to wall. Every cat in the valley would approve.',
+        cols:{ Floor1:0xC9B89A, Floor2:0xC9B89A, Floor3:0xC9B89A, FloorDark:0xC9B89A } },
+      { id:'redcarpet', name:'Cranberry carpet',  cost:60, pat:'carpet', amt:1, desc:'Deep berry-red wool carpet, warm as a mug of cocoa.',
+        cols:{ Floor1:0x7E2A2A, Floor2:0x7E2A2A, Floor3:0x7E2A2A, FloorDark:0x7E2A2A } },
+    ] },
+  { key:'furn', name:'Furniture', view:[[-.9, 1.55, .3], [-2.75, .5, 1.6]], mats:/^(Wood|WoodLight|WoodDark)$/,
+    opts:[
+      { id:'ada',   name:'Walnut brown',   cost:0,  desc:'Ada\'s chairs, bed and bench, in the brown they came in.' },
+      { id:'honey', name:'Honey birch',    cost:35, pat:'grain', amt:.3, desc:'Golden, warm and light. Every chair looks freshly sanded.',
+        cols:{ Wood:0x9A6A3C, WoodLight:0xB88A56, WoodDark:0x6E4A2C } },
+      { id:'dark',  name:'Espresso stain', cost:35, pat:'grain', amt:.25, desc:'Nearly black-brown, like an old farmhouse kitchen.',
+        cols:{ Wood:0x3E2618, WoodLight:0x55361F, WoodDark:0x2A1910 } },
+      { id:'sage',  name:'Painted sage',   cost:50, pat:'paint', amt:.45, sec:0x6A4128, desc:'Soft green paint, chipped on the corners where hands rest.',
+        cols:{ Wood:0x7D8F6C, WoodLight:0x93A582, WoodDark:0x5E6E50 } },
+      { id:'blue',  name:'Swedish blue',   cost:50, pat:'paint', amt:.45, sec:0x6A4128, desc:'Painted the grey-blue of a winter sky at four o\'clock.',
+        cols:{ Wood:0x5B7A8C, WoodLight:0x7393A4, WoodDark:0x445E6C } },
+    ] },
+  { key:'fabric', name:'Fabrics', view:[[.15, 1.55, 1.55], [-.1, .55, -1.1]], mats:/^(Fabric|Cushion|Throw|ThrowStripe)$/,
+    opts:[
+      { id:'ada',     name:'Cranberry and pine', cost:0,  desc:'A cranberry armchair, a green rocker and rust cushions.' },
+      { id:'plaid',   name:'Red buffalo plaid',  cost:45, pat:'plaid', amt:.75, sec:0x2A1D18, desc:'Big red-and-black checks, the most cabin of all fabrics.',
+        cols:{ Fabric:0xA3352C, Cushion:0xA3352C, 'seat_arm:Cushion':0xC9473A, Throw:0xE2C28A, ThrowStripe:0xA3352C } },
+      { id:'forest',  name:'Forest wool',        cost:40, pat:'tweed', amt:.35, desc:'Thick green wool with cream cushions. Smells faintly of pine.',
+        cols:{ Fabric:0x3F5E48, Cushion:0x4A6B52, 'seat_arm:Cushion':0xE2D4B8, Throw:0xE2D4B8, ThrowStripe:0x3F5E48 } },
+      { id:'mustard', name:'Mustard corduroy',   cost:40, pat:'cord', amt:.35, desc:'Ribbed, soft and the colour of a candle flame.',
+        cols:{ Fabric:0xC08F34, Cushion:0xC8993E, 'seat_arm:Cushion':0xF0E2C4, Throw:0xF0E2C4, ThrowStripe:0xC08F34 } },
+      { id:'lake',    name:'Lake-blue tweed',    cost:40, pat:'tweed', amt:.35, desc:'Blue-grey flecked tweed, cool as the pond under its ice.',
+        cols:{ Fabric:0x4F6F86, Cushion:0x5A7A90, 'seat_arm:Cushion':0xE2D6BE, Throw:0xE2D6BE, ThrowStripe:0x4F6F86 } },
+    ] },
+  { key:'cab', name:'Cabinets', view:[[-1.9, 1.6, -1.2], [-3.8, 1.0, -2.2]], mats:/^(WoodDark|Beam|WoodLight|Plank|Plank2)$/,
+    opts:[
+      { id:'ada',   name:'Natural pine',    cost:0,  desc:'The pantry hutch Ada built from the same logs as the walls.' },
+      { id:'cream', name:'Buttermilk paint', cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Creamy farmhouse paint, rubbed through to the wood on the edges.',
+        cols:{ WoodDark:0xE6DCC2, Beam:0xD8CCB0, WoodLight:0xEFE6D0, Plank:0xD2C4A4, Plank2:0xC8B998 } },
+      { id:'sage',  name:'Sage paint',      cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Herb-garden green, with a cream back behind the jars.',
+        cols:{ WoodDark:0x7D8F6C, Beam:0x6E7F5E, WoodLight:0x93A582, Plank:0xE6DCC2, Plank2:0xDCD1B6 } },
+      { id:'red',   name:'Cranberry paint', cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Deep berry red, the cheeriest thing in the kitchen.',
+        cols:{ WoodDark:0x8E3530, Beam:0x7A2C28, WoodLight:0xA3433A, Plank:0xE6DCC2, Plank2:0xDCD1B6 } },
+      { id:'blue',  name:'Fjord blue',      cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Dusky blue paint with a pale back, like an old Norwegian dresser.',
+        cols:{ WoodDark:0x4C6A7E, Beam:0x405C6E, WoodLight:0x5E7E92, Plank:0xE2DCCB, Plank2:0xD8D1BE } },
+    ] },
+  { key:'top', name:'Shelf and table wood', view:[[-1.3, 1.9, 2.75], [-3.7, .9, -2.1]], mats:/^Wood$/,
+    opts:[
+      { id:'ada',    name:'Oiled pine',          cost:0,  desc:'Plain oiled pine on the hutch\'s shelves and the table, scarred by many knives.' },
+      { id:'maple',  name:'Pale maple',          cost:30, pat:'grain', amt:.4, desc:'Light, smooth maple, scrubbed pale with salt.',
+        cols:{ Wood:0xC49A64 } },
+      { id:'cherry', name:'Cherry',              cost:35, pat:'grain', amt:.35, desc:'Warm red-brown cherry that glows in the lamplight.',
+        cols:{ Wood:0x8A4A2C } },
+      { id:'oak',    name:'Smoked oak',          cost:35, pat:'grain', amt:.3, desc:'Oak darkened over years of wood smoke, nearly the colour of strong coffee.',
+        cols:{ Wood:0x4A3020 } },
+      { id:'cream',  name:'Painted cream',       cost:40, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Buttermilk paint, worn back to the wood where hands and plates rub.',
+        cols:{ Wood:0xE6DCC2 } },
+      { id:'green',  name:'Painted moss green',  cost:40, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Old-fashioned green paint, chipped on the edges.',
+        cols:{ Wood:0x6E7F5E } },
+    ] },
+  { key:'soft', name:'Rugs and curtains', view:[[-.5, 1.75, -.3], [-2.5, .95, 2.2]], mats:/^(Rug[A-E]|Runner|Curtain|CurtainD|Valance)$/,
+    opts:[
+      { id:'ada',     name:'Cranberry',  cost:0,  desc:'Red runners and rust curtains, and the rug, once there is one.' },
+      { id:'pine',    name:'Evergreen',  cost:35, desc:'Deep greens with cream and a little red, like a wreath on the door.',
+        cols:{ RugA:0x3F6B55, RugB:0xE2C28A, RugC:0x2F4F3E, RugD:0xEDE3CC, RugE:0xA3433A, Runner:0x3F6B55, Curtain:0x3F5E48, CurtainD:0x2E4636, Valance:0x3F5E48 } },
+      { id:'saffron', name:'Saffron',    cost:35, desc:'Warm golds and oranges. Even a blizzard looks friendly through it.',
+        cols:{ RugA:0xD08A2A, RugB:0xE8C060, RugC:0xA8572E, RugD:0xF0E2C4, RugE:0x7E5A3A, Runner:0xD49A3A, Curtain:0xC98E35, CurtainD:0x9A6524, Valance:0xC08A34 } },
+      { id:'lake',    name:'Lake blue',  cost:35, desc:'Blues and greys with a cream border, cool and calm.',
+        cols:{ RugA:0x557A8C, RugB:0xC9D6DC, RugC:0x3E5A6C, RugD:0xEDE6D8, RugE:0x8C7A6A, Runner:0x557A8C, Curtain:0x4F6F86, CurtainD:0x3A5468, Valance:0x4F6F86 } },
+      { id:'heather', name:'Heather',    cost:35, desc:'Plum, rose and lavender, like a hillside in late summer.',
+        cols:{ RugA:0x8E5A7A, RugB:0xD8A6B0, RugC:0x6A4262, RugD:0xEDE0DC, RugE:0x9A8AB0, Runner:0x8E5A7A, Curtain:0x8A5676, CurtainD:0x67405A, Valance:0x8A5676 } },
+    ] },
+];
+const DECOR_PATS = { grain:1, wash:2, paint:3, check:4, tile:5, stone:6, marble:7, plaid:8, tweed:9, cord:10, brick:11, carpet:12, slab:13 };
+const DECOR_GLSL = `
+varying vec3 vDW; varying vec3 vDN;
+uniform float uDA; uniform vec3 uDC; uniform float uDF;
+float dHash(vec2 p){ p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+float dNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(dHash(i), dHash(i + vec2(1, 0)), f.x), mix(dHash(i + vec2(0, 1)), dHash(i + vec2(1, 1)), f.x), f.y); }
+float dFbm(vec2 p){ return dNoise(p) * .55 + dNoise(p * 2.1 + 7.3) * .3 + dNoise(p * 4.3 - 3.1) * .15; }
+`;
+// u runs along a board or log, v across it; flat tops use the floor's x (the boards run along x) and z
+const DECOR_FRAG = pat => `
+{ vec3 n = normalize(vDN); bool fl = uDF > .5 || abs(n.y) > .6;   // uDF: the floor, every face of it (board edges too)
+  vec3 tg = normalize(vec3(-n.z, 0., n.x) + vec3(1e-4, 0., 0.));
+  float u = fl ? vDW.x : dot(vDW, tg), v = fl ? vDW.z : vDW.y;
+  vec3 col = diffuseColor.rgb;
+  #if DPAT == 1
+    float g = dNoise(vec2(u * 1.3, v * 34.)) * .6 + dNoise(vec2(u * 3.1, v * 90.)) * .4;
+    float ring = smoothstep(.82, 1., sin(v * 140. + dNoise(vec2(u * 1.7, v * 6.)) * 9.));
+    col *= 1. + uDA * ((g - .5) * .55 - ring * .22);
+  #elif DPAT == 2
+    float m = smoothstep(.42, .82, dNoise(vec2(u * 1.1, v * 26.)) * .7 + dNoise(vec2(u * 4., v * 70.)) * .3);
+    col = mix(col, uDC, m * uDA * .75); col *= .97 + .06 * dNoise(vec2(u * .7, v * 5.));
+  #elif DPAT == 3
+    float wear = smoothstep(.7, .86, dFbm(vec2(u, v) * 3.2 + 1.7));
+    col *= .95 + .08 * dNoise(vec2(u * .8, v * 9.)) + .03 * dNoise(vec2(u * 18., v * 3.));
+    col = mix(col, uDC, wear * uDA);
+  #elif DPAT == 4
+    float c = mod(floor(vDW.x / .4) + floor(vDW.z / .4), 2.);
+    if (fl) col = mix(col, uDC, c * uDA);
+    col *= .95 + .08 * dNoise(vDW.xz * 7.); col = mix(col, col * .82, smoothstep(.75, .9, dFbm(vDW.xz * 2.3)) * .5);
+  #elif DPAT == 5
+    vec2 tq = fl ? vDW.xz / .1 : vec2(u, v) / .1; vec2 cell = floor(tq), f = fract(tq);
+    float grout = 1. - step(.07, f.x) * step(.07, f.y) * step(f.x, .97) * step(f.y, .97);
+    float blue = mod(cell.x + cell.y, 2.);
+    col = mix(col, uDC, blue * uDA) * (.93 + .1 * dHash(cell));
+    col = mix(col, vec3(.78, .76, .72), grout);
+  #elif DPAT == 6
+    vec2 sp = fl ? vDW.xz : vec2(u, v);
+    col *= .88 + .2 * dFbm(sp * 5.);
+    col = mix(col, uDC, step(.9, dHash(floor(sp * 140.))) * uDA * .8);
+  #elif DPAT == 7
+    vec2 sp = fl ? vDW.xz : vec2(u, v);
+    float w = dFbm(sp * 2.4) * 6.;
+    float vein = 1. - smoothstep(0., .07, abs(sin((sp.x * .8 + sp.y * 1.3) * 4. + w)));
+    float fine = 1. - smoothstep(0., .03, abs(sin((sp.x * 1.9 - sp.y) * 9. + w * 1.6)));
+    col = mix(col, uDC, (vein * .85 + fine * .35) * uDA); col *= .97 + .05 * dNoise(sp * 20.);
+  #elif DPAT == 8
+    vec2 sp = (fl ? vDW.xz : vec2(u, v)) / .11;
+    float bx = step(.5, fract(sp.x)), by = step(.5, fract(sp.y));
+    float k = bx * by, half_ = (bx + by) * .5 - k;
+    col = mix(col, uDC, k * uDA); col = mix(col, mix(col, uDC, .5), half_ * uDA * .9);
+    col *= .96 + .06 * dNoise(sp * 9.);
+  #elif DPAT == 9
+    vec2 sp = fl ? vDW.xz : vec2(u, v);
+    col *= 1. + uDA * (dHash(floor(sp * 220.)) - .5) * .5; col *= .95 + .08 * dNoise(sp * 30.);
+  #elif DPAT == 10
+    vec2 sp = fl ? vDW.xz : vec2(u, v);
+    col *= 1. - uDA * .35 * smoothstep(.2, .8, abs(sin(sp.x * 180.))); col *= .96 + .06 * dNoise(sp * 12.);
+  #elif DPAT == 11
+    // brick in running bond, 21 x 7 cm, every brick its own shade, uDC is the mortar
+    vec2 sp = fl ? vDW.xz : vec2(u, v), q = sp / vec2(.21, .07); q.x += .5 * mod(floor(q.y), 2.);
+    vec2 cell = floor(q), f = fract(q);
+    float mortar = 1. - step(.035, f.x) * step(f.x, .975) * step(.1, f.y) * step(f.y, .92);
+    col *= .8 + .3 * dHash(cell); col *= .92 + .12 * dNoise(sp * 30.); col = mix(col, col * .85, smoothstep(.6, .9, dFbm(sp * 3.)) * .6);
+    col = mix(col, uDC * (.9 + .15 * dNoise(sp * 50.)), mortar * uDA);
+  #elif DPAT == 12
+    // wool carpet: no boards, just a soft pile with a faint mottling
+    vec2 sp = fl ? vDW.xz : vec2(u, v);
+    col *= .9 + .12 * dNoise(sp * 70.) + .06 * dNoise(sp * 6.); col *= 1. - .07 * dHash(floor(sp * 420.));
+  #elif DPAT == 13
+    // square tiles, 30 cm, each fired a little differently, uDC is the grout
+    vec2 sp = fl ? vDW.xz : vec2(u, v), q = sp / .3, cell = floor(q), f = fract(q);
+    float grout = 1. - step(.025, f.x) * step(f.x, .975) * step(.025, f.y) * step(f.y, .975);
+    col *= .86 + .22 * dHash(cell); col *= .95 + .08 * dNoise(sp * 14.) + .04 * dNoise(sp * 80.);
+    col = mix(col, uDC, grout * uDA);
+  #endif
+  diffuseColor.rgb = col; }`;
+// brick, carpet and tile lie flat over whatever is under them: the floor's board bevels and the logs' roundness stop
+// showing through as stripes of light and shade (a floor faces straight up, a wall straight out)
+const DECOR_FLAT = `
+#if DPAT == 11 || DPAT == 12 || DPAT == 13
+{ vec3 nw = normalize(vDN); vec3 nf = uDF > .5 ? vec3(0., 1., 0.) : abs(nw.y) > .6 ? vec3(0., sign(nw.y), 0.) : normalize(vec3(nw.x, 0., nw.z) + vec3(1e-4, 0., 0.));
+  normal = normalize((viewMatrix * vec4(nf, 0.)).xyz); }
+#endif`;
+function decorShader(m, pat){
+  const U_ = m.userData.decorU || (m.userData.decorU = { uDA:{ value:0 }, uDC:{ value:new THREE.Color() }, uDF:{ value:0 } });
+  if (m.userData.decorPat === pat) return U_;
+  if (!('decorPrev' in m.userData)) m.userData.decorPrev = m.onBeforeCompile;   // keep whatever shader tweak the material had
+  const prev = m.userData.decorPrev, base = THREE.Material.prototype.onBeforeCompile;
+  m.userData.decorPat = pat;
+  if (!pat){ m.onBeforeCompile = prev; m.customProgramCacheKey = THREE.Material.prototype.customProgramCacheKey; m.needsUpdate = true; return U_; }
+  m.onBeforeCompile = (sh, r) => {
+    if (prev && prev !== base) prev(sh, r);
+    Object.assign(sh.uniforms, U_);
+    sh.vertexShader = 'varying vec3 vDW; varying vec3 vDN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vDW = (modelMatrix * vec4(transformed, 1.)).xyz; vDN = normalize(mat3(modelMatrix) * objectNormal);`);
+    sh.fragmentShader = '#define DPAT ' + DECOR_PATS[pat] + '\n' + DECOR_GLSL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + DECOR_FRAG(pat))
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + DECOR_FLAT);
+  };
+  m.customProgramCacheKey = () => 'decor' + pat + (prev && prev !== base ? 'P' : '');
+  m.needsUpdate = true;
+  return U_;
+}
+// what each category paints: its own copies of the materials, so the porch, the loft and the props keep theirs
+const DECOR_T = {}, DECOR_COPY = {}, DECOR_OWNER = new Map();
+function decorTargets(key, rescan){
+  if (DECOR_T[key] && !rescan) return DECOR_T[key];
+  const C = DECOR.find(c => c.key === key), copies = DECOR_COPY[key] = DECOR_COPY[key] || new Map(), list = DECOR_T[key] = DECOR_T[key] || [];
+  const grab = (root, test = () => true) => root && root.traverse(o => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material) || !C.mats.test(o.material.name) || !test(o)) return;
+    const own = DECOR_OWNER.get(o.material); if (own) return;   // already one of ours (this category's or another's)
+    let id = o.userData.id, p = o; while (!id && p.parent){ p = p.parent; id = p.userData.id; }
+    let m = copies.get(o.material);
+    if (!m){ m = o.material.clone(); copies.set(o.material, m); DECOR_OWNER.set(m, key); list.push({ m, name:m.name, id:id || '', base:m.color.clone() }); }
+    o.material = m;
+  });
+  const hutch = scene.children.find(r => r.name === 'Item_shelf');
+  const furnRoots = [], inCabin = o => { const p = o.getWorldPosition(new THREE.Vector3()); return Math.abs(p.x) < 4.2 && Math.abs(p.z) < 3.2; };
+  scene.children.forEach(r => { let id = r.userData.id; if (!id) r.traverse(o => { if (!id && o.userData.id) id = o.userData.id; }); if (/^seat_|^bed$|^cot/.test(id || '')) furnRoots.push(r); });
+  if (key === 'walls' || key === 'floor') grab(decorShell);
+  else if (key === 'furn'){ furnRoots.forEach(r => grab(r)); grab(table, o => o.material.name === 'WoodDark'); }
+  else if (key === 'fabric') furnRoots.forEach(r => grab(r));
+  else if (key === 'cab') grab(hutch);
+  else if (key === 'top'){ grab(hutch); grab(table); }
+  else if (key === 'soft'){ grab(rug); scene.children.forEach(r => grab(r, inCabin)); }
+  // a material shared by meshes under different ids (say every dining cushion) is one target, under the first id
+  return list;
+}
+const decorG = () => (G.decor = G.decor || { own:{}, sel:{} });
+const decorOwned = (cat, id) => id === 'ada' || !!decorG().own[cat + '.' + id];
+// paint the cabin: the chosen finish of each category, or `try_` ({ cat, id }) to preview one without keeping it
+function applyDecor(try_){
+  if (!G || !decorShell) return;
+  const sel = decorG().sel, rescan = !try_ && mode !== 'decor';   // furniture bought since last time gets picked up
+  DECOR.forEach(C => decorTargets(C.key, rescan));
+  DECOR.forEach(C => {
+    const id = try_ && try_.cat === C.key ? try_.id : sel[C.key] || 'ada', o = C.opts.find(x => x.id === id) || C.opts[0];
+    decorTargets(C.key).forEach(t => {
+      const hex = o.cols && (o.cols[t.id + ':' + t.name] ?? o.cols[t.name]);
+      if (hex !== undefined) t.m.color.setHex(hex); else t.m.color.copy(t.base);
+      const U_ = decorShader(t.m, o.pat || null); U_.uDA.value = o.amt || 0; U_.uDC.value.setHex(o.sec ?? 0x000000); U_.uDF.value = C.key === 'floor' ? 1 : 0;
+    });
+  });
+}
+// a little paint chip for the list: the option's main colours side by side
+function decorChip(C, o){
+  const T_ = decorTargets(C.key), seen = new Set(), cols = [];
+  T_.forEach(t => { const hex = o.cols && (o.cols[t.id + ':' + t.name] ?? o.cols[t.name]); const c = hex !== undefined ? '#' + new THREE.Color(hex).getHexString() : '#' + t.base.getHexString(); if (!seen.has(c)){ seen.add(c); cols.push(c); } });
+  if (o.sec !== undefined && o.pat !== 'grain') cols.push('#' + new THREE.Color(o.sec).getHexString());
+  const cs = cols.slice(0, 4); if (!cs.length) cs.push('#8a5a36');
+  return `<span class="dchip" style="background:linear-gradient(135deg, ${cs.map((c, i) => c + ' ' + (i * 100 / cs.length) + '% ' + ((i + 1) * 100 / cs.length) + '%').join(', ')})"></span>`;
+}
+const DEC = { cat:'walls', back:null, prevMode:'play', look:new THREE.Vector3(), pos:new THREE.Vector3(), tPos:new THREE.Vector3(), tLook:new THREE.Vector3(), trying:null, note:'', t:0, fade:false };
+function openDecor(back){
+  if (!G || !decorShell) return;
+  DEC.back = back; DEC.prevMode = mode; DEC.trying = null; DEC.note = '';
+  DEC.pos.copy(camera.position); DEC.look.copy(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(2).add(camera.position)); DEC.t = performance.now();
+  DEC.fade = $('#fade').classList.contains('on'); $('#fade').classList.remove('on');
+  G.learned = G.learned || {}; G.learned.decorated = true;
+  $('#morningScreen').hidden = true; menuOff($('#morningScreen'));
+  mode = 'decor'; vmRoot.visible = false;
+  gmOpen($('#decorScreen')); renderDecor(true);
+}
+function closeDecor(){
+  if (mode !== 'decor') return;
+  applyDecor(); DEC.trying = null;
+  $('#decorScreen').hidden = true; menuOff($('#decorScreen'));
+  mode = DEC.prevMode; vmRoot.visible = !FISH.on; if (DEC.fade) $('#fade').classList.add('on');
+  gmOpen($('#morningScreen')); if (DEC.back) DEC.back();
+}
+function decorTry(cat, id){
+  if (DEC.trying && DEC.trying.cat === cat && DEC.trying.id === id) return;
+  DEC.trying = { cat, id }; applyDecor(DEC.trying);
+  $('#decorPanel').querySelectorAll('[data-drow]').forEach(r => r.classList.toggle('dtry', r.dataset.drow === id));
+}
+function decorPick(cat, id){
+  const C = DECOR.find(c => c.key === cat), o = C && C.opts.find(x => x.id === id); if (!o) return;
+  const D = decorG();
+  if (!decorOwned(cat, id)){
+    if (G.coins < o.cost){ DEC.note = 'Not enough coins for ' + o.name.toLowerCase() + ' yet.'; renderDecor(); return; }
+    G.coins -= o.cost; D.own[cat + '.' + id] = 1; SFX.gift();
+  } else SFX.pickup();
+  D.sel[cat] = id; DEC.note = o.name + ' it is.'; DEC.trying = null;
+  applyDecor(); saveGame(); renderDecor();
+}
+function renderDecor(first){
+  const panel = $('#decorPanel'), C = DECOR.find(c => c.key === DEC.cat), sel = decorG().sel[C.key] || 'ada';
+  const wasBtn = document.activeElement && panel.contains(document.activeElement) && document.activeElement.dataset.dopt;
+  const wasTab = document.activeElement && panel.contains(document.activeElement) && document.activeElement.dataset.dcat;
+  if (!DEC.trying || DEC.trying.cat !== C.key) applyDecor();
+  panel.innerHTML = `<div class="gkick">Decorate the cabin</div><h2 class="gtitle">${C.name}</h2>
+    <div class="ttabs dtabs" role="tablist">${DECOR.map(c => `<button class="ttab" role="tab" type="button" data-dcat="${c.key}" aria-selected="${c.key === C.key}">${c.name.split(' ')[0]}</button>`).join('')}</div>
+    <div class="purse"><span>${DEC.note || 'Point at a finish to try it on the cabin.'}</span><span>Coins<b>${G.coins}</b></span></div>
+    <div class="shop dshop">${C.opts.map(o => { const own = decorOwned(C.key, o.id), used = sel === o.id, can = own || G.coins >= o.cost;
+      return `<div class="shop-item${used ? ' owned' : ''}" data-drow="${o.id}">${decorChip(C, o)}<div class="dtxt"><b>${o.name}</b><small>${o.desc}</small></div>
+        <button class="buy" type="button" data-dopt="${o.id}" ${used ? 'disabled' : ''} ${!can && !used ? 'aria-disabled="true"' : ''}>${used ? 'In use' : own ? 'Use' : o.cost + ' coins'}</button></div>`; }).join('')}</div>
+    <div class="gbtns"><button class="tbtn primary" id="btnDecorDone" type="button">Done</button></div>`;
+  panel.querySelectorAll('[data-dcat]').forEach(b => b.addEventListener('click', () => decorTab(b.dataset.dcat)));
+  panel.querySelectorAll('[data-drow]').forEach(r => r.addEventListener('pointerenter', () => decorTry(C.key, r.dataset.drow)));
+  panel.querySelectorAll('[data-dopt]').forEach(b => { b.addEventListener('focus', () => decorTry(C.key, b.dataset.dopt)); b.addEventListener('click', () => decorPick(C.key, b.dataset.dopt)); });
+  panel.querySelector('.dshop').addEventListener('pointerleave', () => { DEC.trying = null; applyDecor(); panel.querySelectorAll('.dtry').forEach(r => r.classList.remove('dtry')); });
+  $('#btnDecorDone').addEventListener('click', closeDecor);
+  menuOn($('#decorScreen'), { main:panel }, closeDecor);
+  if (wasTab) tFocus(panel.querySelector(`[data-dcat="${wasTab}"]`));
+  else if (wasBtn && panel.querySelector(`[data-dopt="${wasBtn}"]:not([disabled])`)) tFocus(panel.querySelector(`[data-dopt="${wasBtn}"]`));
+  else if (first) tFocus(panel.querySelector(`[data-dcat="${C.key}"]`));
+}
+function decorTab(key){ if (!DECOR.some(c => c.key === key) || key === DEC.cat && $('#decorPanel').childElementCount) return; DEC.cat = key; DEC.trying = null; DEC.note = ''; renderDecor(); }
+function decorTabStep(a, dir){ const i = DECOR.findIndex(c => c.key === a.dataset.dcat), k = DECOR[(i + dir + DECOR.length) % DECOR.length].key; decorTab(k); tFocus($('#decorPanel').querySelector(`[data-dcat="${k}"]`)); }
+// while decorating, the camera glides to a view of whatever you're choosing (left of the panel)
+function decorCam(){
+  const now = performance.now(), dt = Math.min(.05, (now - DEC.t) / 1000); DEC.t = now;
+  const C = DECOR.find(c => c.key === DEC.cat); DEC.tPos.set(...C.view[0]); DEC.tLook.set(...C.view[1]);
+  const k = 1 - Math.pow(.03, dt);
+  DEC.pos.lerp(DEC.tPos, k); DEC.look.lerp(DEC.tLook, k);
+  camera.position.copy(DEC.pos); camera.lookAt(DEC.look);
+  const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect); camera.rotateY(-hf * .2);   // what you're choosing sits left of the panel
 }
 function showEnding(){
   G.ended = true; saveGame();
@@ -9243,7 +9727,8 @@ function initAudio(){
   loop(A.brown).connect(rlp).connect(A.room).connect(A.amb);
   // the recorded fireplace: keep 75 s of it and crossfade the end into the start so the loop has no seam
   A.fireLoop = ctx.createGain(); A.fireLoop.gain.value = 0; A.fireLoop.connect(A.amb); A.fireOk = false;
-  loadBuf('assets/sfx/fireplace.mp3').then(full => {
+  A.fireLoad = loadBuf('assets/sfx/fireplace.mp3');   // the splash's crackle plays from it too
+  A.fireLoad.then(full => {
     const sr = full.sampleRate, n = Math.min(full.length, Math.floor(sr * 75)), fade = Math.min(Math.floor(sr * 2), Math.floor(n / 4)), L = n - fade;
     const b = ctx.createBuffer(full.numberOfChannels, L, sr);
     for (let c = 0; c < full.numberOfChannels; c++){
@@ -9530,6 +10015,16 @@ function vinylPop(t){
   s.connect(f).connect(g).connect(A.gen); s.start(t, Math.random() * 3); s.stop(t + .02);
 }
 // the title's loop: starting it quiets the records, stopping it fades it out (the records come back when a night starts)
+// the splash's fire: the recorded fireplace straight to the master (the title hushes the ambience bus), at the ambience level
+let splashOn = true;
+function splashCrackle(){
+  A.fireLoad.then(full => {
+    if (!splashOn) return;   // decoded too late: the title is already up
+    const ctx = A.ctx, t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = full; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(settings.amb * .9, t + .5);
+    s.connect(g).connect(A.master); s.start(t, 3); A.splashFire = { s, g };
+  });
+}
 function menuMusic(on){
   if (!A.ctx) return;
   if (!A.menu) A.menu = new MenuMusic(A.ctx, A.music);
@@ -9576,7 +10071,6 @@ let locked = false, dragLook = false;
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (mode === 'shop' && (e.code === 'KeyB' || e.code === 'Escape')){ closeShop(); return; }
-  if (mode === 'recipes'){ if (['KeyE', 'Escape', 'Tab', 'Space'].includes(e.code) && !e.repeat){ closeRecipes(); e.preventDefault(); } return; }
   if (mode === 'admin' && (e.code === 'F9' || e.code === 'Backquote' || e.code === 'Escape')){ closeAdmin(); e.preventDefault(); return; }
   if (mode === 'dialog' && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')){ advanceDialog(); e.preventDefault(); return; }
   if (mode !== 'play') return;
@@ -9585,7 +10079,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Escape'){ closeNotebook(false); e.preventDefault(); }
     else if (e.code === 'KeyA' || e.code === 'ArrowLeft') nbPage(-1);
     else if (e.code === 'KeyD' || e.code === 'ArrowRight') nbPage(1);
-    else if (/^Digit[1-4]$/.test(e.code)) nbTab(+e.code.slice(5) - 1);
+    else if (/^Digit[1-6]$/.test(e.code)) nbTab(+e.code.slice(5) - 1);
     else if (e.code === 'Tab'){ const pg = nbBookPages(); let k = nbSpreadTab(NB.spread); do k = (k + 1) % NB_TABS.length; while (!pg.some(p => p.tab === k)); nbTab(k); e.preventDefault(); }
     else if ((e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') && !e.repeat){ nbClick(); e.preventDefault(); }
     else if (e.code === 'KeyH') toggleHud();
@@ -9752,6 +10246,7 @@ function updatePlayer(dt){
 }
 function updateCamera(t){
   if (mode === 'title' || window.__camOverride) return;
+  if (mode === 'decor'){ decorCam(); return; }   // the decorating screen frames what you're choosing
   if (player.seat){
     const st = player.seat, ry = st.ry(), fx = Math.sin(ry), fz = Math.cos(ry), rk = st.rock ? st.rk().rotation.x : 0;
     const fwd = .1 + Math.sin(rk) * .55, up = st.eye - (1 - Math.cos(rk)) * .5;
@@ -9828,17 +10323,87 @@ function resetGlints(){
   }
 }
 function updateLantern(t){
-  const out = isOutside(), carrying = N && N.lantern && N.sel === 'lantern';
-  porchLantern.visible = !(N && N.lantern);
+  const out = isOutside(), carrying = N && N.lantern && N.sel === 'lantern', down = !!(N && N.lanternDown);
+  porchLantern.visible = !(N && (N.lantern || N.lanternDown));
+  placedLight.intensity = down ? (placedLantern.position.z > 3 || placedLantern.position.y < .05 ? 3.2 : 1.8) * (.93 + Math.sin(t * 8.3) * .05 + Math.sin(t * 13.1) * .02) : 0;
   if (carrying){ carryLight.position.set(camera.position.x, camera.position.y - .3, camera.position.z); carryLight.intensity = (out ? 6 : 2.5) * (.92 + Math.sin(t * 9) * .05); }
   else carryLight.intensity = 0;
   glints.forEach((G2, i) => {
     if (G2.found){ G2.s.visible = false; return; }
     const d = Math.hypot(player.pos.x - G2.s.position.x, player.pos.z - G2.s.position.z);
-    G2.s.visible = !!carrying && out && d < 7.5;
+    const dl = down ? Math.hypot(placedLantern.position.x - G2.s.position.x, placedLantern.position.z - G2.s.position.z) : 99;
+    G2.s.visible = (!!carrying && out && d < 7.5) || dl < 4;   // a lantern set down in the snow lights up what's near it too
     if (G2.s.visible) G2.s.material.opacity = .55 + Math.sin(t * 5 + i * 2) * .4;
   });
 }
+/* Setting the lantern down (G while you hold it): it stands on whatever level spot you're looking at within reach (a
+   table, a shelf, the floor, the porch boards or the snow), or on the ground a step ahead. Rays straight down round its
+   base check the spot is level under the whole of it (no hanging off an edge, no sinking into the snow), rays out
+   sideways keep it off walls, and it stands on the bottom of its own model. It keeps burning there with its own light,
+   E picks it up again (as often as you like), and at dawn it goes back on its hook. */
+const LANTERN_DOWN = 1.25, LANTERN_R = .065 * LANTERN_DOWN, LANTERN_H = .26 * LANTERN_DOWN;
+const placedLantern = new THREE.Group(); placedLantern.visible = false; scene.add(placedLantern);
+const placedLight = new THREE.PointLight(0xFFB15A, 0, 7, 1.7); placedLight.position.y = LANTERN_H * .42; placedLantern.add(placedLight);
+{ const l = itemClone('Item_lantern'); if (l){ glowLantern(l, 1.1); l.scale.setScalar(LANTERN_DOWN); l.traverse(o => { if (o.isMesh) o.castShadow = o.material.name !== 'LanternGlass'; }); placedLantern.add(l); }
+  else mesh(new THREE.CylinderGeometry(LANTERN_R, LANTERN_R, LANTERN_H, 8), std(0x9C2F26), 0, LANTERN_H / 2, 0, placedLantern);
+  mesh(new THREE.CylinderGeometry(LANTERN_R * 1.6, LANTERN_R * 1.6, LANTERN_H * 1.1, 8), MAT.invisible, 0, LANTERN_H * .55, 0, placedLantern, { cast:false });   // easier to aim at
+  tag(placedLantern, 'plantern'); }
+const _lsRay = new THREE.Raycaster(); _lsRay.camera = camera; const _lsV = new THREE.Vector3(), _lsD = new THREE.Vector3(0, -1, 0);
+function lanternSolid(o){   // what a lantern can stand on or bump into: real, visible, solid things (not people, the cat, glints or the lantern itself)
+  if (!o.isMesh || o.isSprite || !shown(o) || !o.material || o.material.visible === false || (o.material.transparent && o.material.opacity < .5)) return false;
+  for (let a = o; a; a = a.parent){ if (a === placedLantern || a === cat || (a.userData && a.userData.glb)) return false; const id = a.userData && a.userData.id; if (id && (id.startsWith('guest') || id.startsWith('glint'))) return false; }
+  return true;
+}
+function lanternFloor(x, z, top){   // the first level surface straight down at (x, z), from 'top'
+  _lsRay.set(_lsV.set(x, top, z), _lsD); _lsRay.far = top + .5;
+  const h = _lsRay.intersectObjects(scene.children, true).find(h => lanternSolid(h.object));
+  if (!h || !h.face) return null;
+  const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+  return n.y > .5 ? h.point.y : null;   // not a wall or a steep side (the five points round the base judge how level it is)
+}
+function lanternStand(x, z, top){   // a level spot under the whole base: the middle and four points round the rim agree
+  const y = lanternFloor(x, z, top); if (y === null) return null;
+  let sum = y;
+  for (let k = 0; k < 4; k++){ const a = k * Math.PI / 2 + .4, y2 = lanternFloor(x + Math.cos(a) * LANTERN_R, z + Math.sin(a) * LANTERN_R, top); if (y2 === null || Math.abs(y2 - y) > .035) return null; sum += y2; }
+  return sum / 5;   // on lumpy snow it settles in a touch rather than perching on the highest lump
+}
+function lanternClear(p){   // push it out from any wall or post it would stand in
+  for (let k = 0; k < 8; k++){ const a = k * Math.PI / 4, d = _lsV.set(Math.cos(a), 0, Math.sin(a));
+    for (const hy of [.05, LANTERN_H * .6]){ _lsRay.set(new THREE.Vector3(p.x, p.y + hy, p.z), d); _lsRay.far = LANTERN_R + .02;
+      const h = _lsRay.intersectObjects(scene.children, true).find(h => lanternSolid(h.object)); if (h) p.addScaledVector(d, -(LANTERN_R + .02 - h.distance)); } }
+  return p;
+}
+function lanternSpot(){
+  ray.setFromCamera({ x:0, y:0 }, camera); const far = ray.far; ray.far = 2.4;
+  const hit = ray.intersectObjects(scene.children, true).find(h => lanternSolid(h.object)); ray.far = far;
+  const tries = [];
+  if (hit && hit.face && hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y > .6) tries.push([hit.point.x, hit.point.z, hit.point.y + .3]);   // where you're looking, if it's a level top
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const low = camera.position.y - 1.0;   // from knee height, so window boxes and sills overhead don't count
+  for (const d of [.7, .55, .9, .4]) tries.push([player.pos.x + fx * d, player.pos.z + fz * d, low]);   // else the ground a step ahead
+  for (const [x0, z0, top] of tries){
+    for (let k = 0; k < 6; k++){   // against a wall or off an edge: slide back toward you a little at a time
+      const x = x0 + (player.pos.x - x0) * k * .08, z = z0 + (player.pos.z - z0) * k * .08;
+      const y = lanternStand(x, z, top); if (y === null) continue;
+      const p = lanternClear(new THREE.Vector3(x, y, z)), y2 = lanternStand(p.x, p.z, y + .3);   // still level after the nudge?
+      if (y2 !== null && Math.abs(y2 - y) < .03) return p.setY(y2);
+    }
+  }
+  return null;
+}
+function setLanternDown(){
+  const p = lanternSpot();
+  if (!p){ SFX.wood(); toast('There is nowhere level to stand the lantern there.'); return; }
+  placedLantern.position.copy(p); placedLantern.rotation.y = player.yaw + .6; placedLantern.visible = true; G.learned = G.learned || {}; G.learned.lanternDown = true;
+  N.lantern = false; N.lanternDown = true; if (N.sel === 'lantern') N.sel = null;
+  SFX.thud(); refreshHands();
+}
+function takePlacedLantern(){
+  if (!N.lanternDown) return;
+  placedLantern.visible = false; N.lanternDown = false; N.lantern = true; N.sel = 'lantern'; N.handsFree = false;
+  SFX.pickup(); refreshHands();
+}
+function clearPlacedLantern(){ placedLantern.visible = false; placedLight.intensity = 0; if (N) N.lanternDown = false; }   // dawn: back on its hook
 function takeGlint(i){
   const G2 = glints[i]; if (!G2 || G2.found) return; G2.found = true; SFX.pickup();
   const r = R();
@@ -9868,19 +10433,17 @@ function promptFor(id){
   if (id && id.startsWith('ing_')){
     const k = id.slice(4), I = ING[k]; if (!I) return [k === 'cocoa' ? 'A tin of cocoa' : 'Pantry stores', k === 'cocoa' ? 'The kettle takes care of that' : '', true];
     if (k === 'fish' && !(N.fishStock > 0)) return ['The fish bucket is empty', 'Catch something at the pond behind the cabin', true];
-    if (k === 'fish' && !U('fishstew') && !(PORCH.v && PORCH.v.K.wants === 'fish' && PORCH.v.ph === 'wait')) return [N.fishStock + ' fish in the bucket', "You'll need the fisherman's stew recipe to cook them. They sell in the morning.", true];
+    if (k === 'fish' && !U('fishstew') && !(PORCH.v && PORCH.v.K.wants === 'fish' && PORCH.v.ph === 'wait')) return [N.fishStock + ' fish in the bucket', "You'll need the fisherman's stew recipe to cook them. Or sell them to Old Halvard from your notebook (J, then 6).", true];
     const b = N.basket || [];
     if (G.stock <= 0 && !b.length) return ['The pantry is bare', crates.length ? 'A supply crate is waiting by the porch steps' : 'Order a supply crate from the store (B)', true];
     if (!hasBasket() && handsFull()) return ['Your hands are full', fullWhy(), true];
     if (b.includes(k)) return ['Already in your basket', ingsWord(b), true];
     if (b.length >= 3) return ['Your basket is full', 'Tip it into the pot', true];
-    if (!canAddIng(b, k)) return ['That doesn\'t go with ' + ingsWord(b), 'Check the recipe card on the chalkboard', true];
+    if (!canAddIng(b, k)) return ['That doesn\'t go with ' + ingsWord(b), 'Check the Recipes page in your notebook (J)', true];
     const who = guests.filter(g => (g.state === 'sitting' || g.state === 'arriving') && g.avoid && g.avoid.key === I.avoid && !pending(g).includes('food') === false).map(g => g.data.name);
     const next = basketDish([...b, k]);
     return ['Add ' + I.word, who.length ? '⚠ ' + who.join(' & ') + " can't eat this" : next ? 'makes ' + RECIPES[next].name.toLowerCase() + (b.length + 1 < 3 && RECIPE_PARTS[next].extra && ![...b, k].includes(RECIPE_PARTS[next].extra) ? ' · ' + RECIPE_PARTS[next].extra + ' optional' : '') : b.length ? 'with ' + ingsWord(b) : G.stock + ' baskets left'];
   }
-  if (id === 'season'){ if (MG.season) return null; const n = N.seasonN || 0;
-    return N.pot !== 'cooking' ? ['Salt and herbs', 'season a pot while it simmers', true] : n >= 2 ? ['Seasoned', 'salt and herbs are in', true] : ['Add a pinch of ' + (n ? 'herbs' : 'salt'), 'right as the flavour peaks']; }
   if (id && id.startsWith('pile')){ const P = PILES[+id.slice(4)]; if (!P || P.lvl <= 0) return null;
     const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Hold', 'something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
   if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || !snowUnderAim()) return null;   // bare boards under the crosshair: nothing to dig
@@ -9903,7 +10466,9 @@ function promptFor(id){
     if (seatTaken(st)) return ['Someone is sitting there', '', true];
     return ['Sit in ' + st.name, st.porch ? 'rock and watch the yard' : st.rock ? 'rock by the fire' : ''];
   }
+  if (id === 'lanternhook' && N.lanternDown) return ['The lantern is set down', 'pick it up and bring it back here', true];
   if (id === 'lanternhook') return N.lantern ? ['Hang up the lantern', ''] : ['Take the lantern', 'light the way outside'];
+  if (id === 'plantern') return ['Pick up the lantern', ''];
   if (id === 'pond' && !G.hasRod) return ['You need a fishing rod', "Ada's rests on the rack at the head of the dock", true];
   if (id === 'pond') return FISH.on ? null : ['Cast a line', (U('bait') ? 'baited hook · ' : '') + 'perch, trout, char... and something golden, they say'];
   if (id === 'ice') return ['Thick ice', 'Fish from the open water at the end of the dock', true];
@@ -9930,7 +10495,6 @@ function promptFor(id){
       return N.log ? ['Set the log on the block', ''] : ['Chopping block', 'Bring a log from the woodpile', true];
     case 'pantry': if (G.stock <= 0 && !hasBasket()) return ['The pantry is bare', crates.length ? 'A supply crate is waiting by the porch steps' : 'Order a supply crate from the store (B)', true];
       return ['The pantry', 'Look at an ingredient on the shelves to put it in your basket', true];
-    case 'menu': { const n = unlockedRecipes().length; return ['Look at the recipe board', n + ' recipe' + (n > 1 ? 's' : '') + ' you know']; }
     case 'pot2': { const P = N.pot2; if (!U('pot2') || !P) return null;
       if (P.state === 'ready' && P.readyT >= 110 && N.veg) return ['Tip out the cold pot and start fresh', RECIPES[N.veg].name.toLowerCase()];
       if (P.state === 'ready') return handsFull() ? ['Your hands are full', fullWhy(), true] : ['Ladle a bowl of ' + RECIPES[P.dish].name.toLowerCase(), P.bowls + ' left · slow-cooked' + (N.bowl ? ' · into your pack' : '')];
@@ -10009,11 +10573,12 @@ function interactNow(byKey){
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
   if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
-  if (id === 'season'){ startSeason(); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
   if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (F && F.level > .03) toast('Hold the left mouse button on the glass and drag the cloth across it.'); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
+  if (id === 'plantern'){ takePlacedLantern(); return; }
+  if (id === 'lanternhook' && N.lanternDown){ SFX.wood(); return; }
   if (id === 'firepit'){ lightPit(); return; }
   if (id === 'lanternhook' && N.lantern){ N.lantern = false; SFX.thud(); refreshHands(); return; }
   if (id === 'lanternhook'){ N.lantern = true; SFX.pickup(); toast('You take the lantern. Things glint in the snow when it is lit. Hang it back up by the door.'); refreshHands(); return; }
@@ -10022,7 +10587,7 @@ function interactNow(byKey){
     { const pr = promptFor(id); if (!pr || pr[2]){ SFX.wood(); return; } }   // the shelf says no (already in the basket, doesn't go, hands full): don't add it anyway
     const k = id.slice(4); N.basket = N.basket || [];
     if (!N.basket.length){ G.stock = Math.max(0, (G.stock ?? 10) - 1); if (G.stock === 2) setTimeout(() => toast('The pantry is running low. Only 2 baskets left. Order a supply crate from the store (B).'), 1500); }
-    if (k === 'fish'){ N.fishStock--; N.fishUsed = (N.fishUsed || 0) + 1; updateFishBucket(); }
+    if (k === 'fish'){ fishTake(); N.fishUsed = (N.fishUsed || 0) + 1; }
     const was = N.veg; N.basket.push(k); N.veg = basketDish(N.basket); SFX.pickup(); comboNote(N.basket.length, false);
     if (N.veg && !was){ const P = RECIPE_PARTS[N.veg]; toast('That makes ' + RECIPES[N.veg].name.toLowerCase() + '.' + (N.basket.length < 3 ? ' Add ' + ING[P.extra].a + ' if you like, or take it to the pot.' : ' Take it to the pot.')); }
     refreshHands(); return; }
@@ -10057,7 +10622,6 @@ function interactNow(byKey){
       axeRaise(!!keys.KeyE);
       break;
     case 'pantry': break;
-    case 'menu': openRecipes(); break;
     case 'pot2': { const P = N.pot2;
       if (P.state === 'ready' && P.readyT >= 110 && N.veg){ P.state = 'empty'; P.bowls = 0; P.readyT = 0; SFX.plop(); }
       if (P.state === 'ready'){ takeBowl({ dish:P.dish, ings:P.ings.slice(), q:1, cold:P.readyT >= 110 }); P.bowls--; SFX.ladle(); if (P.bowls <= 0){ P.state = 'empty'; P.dish = null; } break; }
@@ -10263,39 +10827,12 @@ function applyGifts(){
   if (G.gifts.record && MUS.song === 0 && !applyGifts.once){ applyGifts.once = true; MUS.song = 1; }
 }
 
-/* ---------- The recipe card: one card at a time, starting with what a guest is waiting for ---------- */
+/* ---------- Recipe order for the notebook's Recipes pages: what a guest is waiting for comes first ---------- */
 function recipeOrder(){
   const open = unlockedRecipes();
   const wanted = guests.filter(g => (g.state === 'sitting' || g.state === 'arriving') && pending(g).includes('food') && open.includes(g.data.likes)).map(g => g.data.likes);
   return [...new Set([...(N && N.veg ? [N.veg] : []), ...wanted, ...open])];
 }
-function openRecipes(){
-  if (mode !== 'play') return;
-  mode = 'recipes'; if (document.pointerLockElement) document.exitPointerLock();
-  const open = unlockedRecipes(), order = [...recipeOrder(), ...Object.keys(RECIPES).filter(k => !open.includes(k))];
-  const card = (k, n) => {
-    const P = RECIPE_PARTS[k], R = RECIPES[k], has = open.includes(k), up = R.up && UPGRADES.find(u => u.id === R.up);
-    const who = guests.filter(g => g.data.likes === k && pending(g).includes('food') && g.state !== 'none').map(g => g.data.name);
-    const avoid = guests.filter(g => g.avoid && pending(g).includes('food') && ING[P.extra].avoid === g.avoid.key && g.state !== 'none').map(g => g.data.name);
-    const ing = (i, opt) => `<span class="ing${opt ? ' opt' : ''}">${pxImg(ING[i].px || i, 32)}${ING[i].word}${opt ? ' <em>(optional)</em>' : ''}</span>`;
-    return `<div class="rc${who.length && has ? ' want' : ''}${has ? '' : ' locked'}" style="animation-delay:${n * .05}s">${pxImg(DISH_PX[k] || 'bowl', 64)}<div>
-      <b>${R.name}</b>
-      <div class="ings">${P.core.map(i => ing(i)).join('<span class="plus">+</span>')}<span class="plus">+</span>${ing(P.extra, true)}</div>
-      ${!has ? `<small>In the general store${up ? ' · ' + up.cost + ' coins' : ''}</small>`
-        : (who.length ? `<small class="for">${who.join(' & ')} ${who.length > 1 ? 'are' : 'is'} hoping for this tonight</small>` : '')
-          + (avoid.length ? `<small class="warn">Leave out the ${ING[P.extra].word} for ${avoid.join(' & ')}</small>` : '')
-          + (k === 'fishstew' ? '<small>Catch the fish at the pond out back</small>' : '')}
-    </div></div>`;
-  };
-  $('#recipeBook').innerHTML = `<h2>THE RECIPE BOARD</h2><div class="rsub">Pick the ingredients off the pantry shelves, then tip the basket into a pot · ${KEY('E')} or ${KEY('Esc')} to close</div>
-    <div class="rgrid">${order.map(card).join('')}</div>`;
-  $('#recipeScreen').hidden = false; SFX.pickup();
-}
-function closeRecipes(){
-  if (mode !== 'recipes') return;
-  $('#recipeScreen').hidden = true; mode = 'play'; lock();
-}
-$('#recipeScreen').addEventListener('click', e => { if (e.target.id === 'recipeScreen') closeRecipes(); });
 
 
 /* ---------- Guests speak over their heads: no pause, nothing to click through ---------- */
@@ -10325,17 +10862,105 @@ function sayTo(d, lines, done){ const g = speakerOf(d); if (g && g.p) speak(g, l
    The pond behind the cabin: ice, an open hole by the dock, a brazier, and fish
    ========================================================= */
 const POND = { c:[-.3, -9.6], rx:3.8, rz:2.45, hole:[-1.05, -8.85], holeR:1.0, dockX:-1.05, dock0:-6.4, dock1:-8.05, brazier:[-2.25, -6.7] };
+/* Ten fish live in Ada's pond, from the everyday perch to two legends. Rarity sets how often each bites (w, then the
+   weather and the hour in fishWeights), how hard it fights (pull, tugs, run, need) and what Old Halvard pays (value). */
+const FISH_RARITY = { common:{ label:'Common', col:'#55663F' }, uncommon:{ label:'Uncommon', col:'#2F6A8A' }, rare:{ label:'Rare', col:'#7A3A9A' }, legendary:{ label:'Legendary', col:'#B07A12' } };
 const FISH_TYPES = {
-  perch: { name:'Yellow perch', word:'a perch',        body:0xC9B04A, back:0x5A6A2E, belly:0xEDE0A8, len:.22, pull:.11, tugs:.7,  run:0,   need:3.2, value:2,  w:44 },
-  trout: { name:'Brook trout',  word:'a brook trout',  body:0x6E7F5A, back:0x3E4F3A, belly:0xE09A6A, len:.3,  pull:.15, tugs:.95, run:.25, need:4.2, value:3,  w:32 },
-  char:  { name:'Arctic char',  word:'an arctic char', body:0x55707E, back:0x2F4552, belly:0xD8604A, len:.36, pull:.19, tugs:1.15, run:.4, need:5.2, value:5,  w:18 },
-  golden:{ name:'Golden trout', word:'a GOLDEN TROUT', body:0xE8B23A, back:0xC98A1F, belly:0xF7DC8A, len:.32, pull:.24, tugs:1.6, run:.6,  need:5.6, value:15, w:2.2, rare:true },
+  perch:    { name:'Yellow perch',   word:'a perch',          rarity:'common',    len:.22, pull:.11, tugs:.7,  run:0,   need:3.2, value:2,  w:40,
+    desc:'Barred green and gold, with orange fins. Bites at anything, any hour.' },
+  smelt:    { name:'Rainbow smelt',  word:'a smelt',          rarity:'common',    len:.17, pull:.08, tugs:.6,  run:0,   need:2.6, value:2,  w:34,
+    desc:'A slim silver flicker with a shining stripe down its side. Smells oddly of cucumber.' },
+  whitefish:{ name:'Lake whitefish', word:'a whitefish',      rarity:'common',    len:.32, pull:.13, tugs:.8,  run:.1,  need:3.8, value:3,  w:28,
+    desc:'All silver, a humped back and a shy little mouth. Ada smoked them by the dozen.' },
+  trout:    { name:'Brook trout',    word:'a brook trout',    rarity:'common',    len:.3,  pull:.15, tugs:.95, run:.25, need:4.2, value:3,  w:30,
+    desc:"Speckled olive with a sunset belly. The pond's old faithful." },
+  grayling: { name:'Arctic grayling', word:'a grayling',      rarity:'uncommon',  len:.3,  pull:.15, tugs:1.0, run:.3,  need:4.6, value:6,  w:13,
+    desc:'Raises a great purple sail of a fin, dotted red. Rises on clear, calm nights.' },
+  burbot:   { name:'Burbot',         word:'a burbot',         rarity:'uncommon',  len:.44, pull:.18, tugs:.9,  run:.2,  need:5.0, value:7,  w:9,
+    desc:'Long, mottled and whiskered, like an eel with a beard. Only bites late at night.' },
+  char:     { name:'Arctic char',    word:'an arctic char',   rarity:'rare',      len:.36, pull:.19, tugs:1.15, run:.4, need:5.2, value:10, w:7,
+    desc:'Slate blue with a red belly and pale spots. Comes up in storms and fog.' },
+  pike:     { name:'Northern pike',  word:'a northern pike',  rarity:'rare',      len:.56, pull:.22, tugs:1.35, run:.55, need:6.0, value:12, w:5,
+    desc:'A duck-billed ambusher in green, rows of pale spots, and a temper. Mind your mittens.' },
+  golden:   { name:'Golden trout',   word:'a GOLDEN TROUT',   rarity:'legendary', len:.32, pull:.24, tugs:1.6, run:.6,  need:5.6, value:25, w:2.2, rare:true,
+    desc:'Gold as a candle flame. Hollis swears it is a myth.' },
+  sturgeon: { name:'Old Whiskers',   word:'OLD WHISKERS',     rarity:'legendary', len:.72, pull:.27, tugs:1.8, run:.7,  need:6.6, value:30, w:1.1, rare:true,
+    desc:'A lake sturgeon older than the cabin, plated in bone. Ada hooked him once, in 1961.' },
 };
 // a low-poly fish: a tapered body (dark back, pale belly), a tail, a fin and an eye; nose points +x
 function makeFish(kind){
   const g = new THREE.Group(), m = extraClone('Fish_' + kind) || extraClone('Fish_trout');
   if (m){ g.add(m); g.userData.tail = m.getObjectByName('Fish_' + kind + 'Tail'); }
   return g;
+}
+/* The fish pail keeps (G.fishBag, a list of kinds, saved with the game): fish stay frozen in the snow-packed pail from
+   night to night until they go in the pot, to the polar bear, or to Old Halvard. Cooking and the bear always get the
+   commonest fish, never your prize catch. The pail holds FISH_BAG_MAX; past that, the cat has the small ones at dawn. */
+const FISH_BAG_MAX = 14, FISH_ORDER = Object.keys(FISH_TYPES);
+const fishBag = () => (G.fishBag = G.fishBag || []);
+function syncFish(){ if (N) N.fishStock = fishBag().length; updateFishBucket(); }
+function fishTake(){
+  const B = fishBag(); if (!B.length) return null;
+  let bi = 0; B.forEach((k, i) => { if (FISH_TYPES[k].value < FISH_TYPES[B[bi]].value) bi = i; });
+  const k = B.splice(bi, 1)[0]; syncFish(); return k;
+}
+/* Selling to Old Halvard: from the notebook's Fish pages (he collects from the pail on his round) or in person when he
+   stays the night, when he pays a quarter more. Selling never touches the collection: a fish caught stays caught. */
+const FISH_IN_PERSON = 1.25;
+const fishPrice = (k, inPerson) => Math.round(FISH_TYPES[k].value * (inPerson ? FISH_IN_PERSON : 1));
+const pailValue = inPerson => fishBag().reduce((s, k) => s + fishPrice(k, inPerson), 0);
+function fishSold(n, c){
+  G.fish = G.fish || { total:0, caught:{}, golden:0, sold:0 }; G.fish.sold = (G.fish.sold || 0) + n; G.fish.soldCoins = (G.fish.soldCoins || 0) + c;
+  coinFly(c); syncFish(); saveGame(); SFX.gift();
+}
+function sellFish(k, inPerson){
+  const B = fishBag(), i = B.indexOf(k); if (i < 0 || !FISH_TYPES[k]) return 0;
+  const c = fishPrice(k, inPerson); B.splice(i, 1); fishSold(1, c);
+  return c;
+}
+// the whole pail at once: says what it came to, and how much of that was his in-person bonus
+function sellAllFish(inPerson){
+  const n = fishBag().length; if (!n) return 0;
+  const c = pailValue(inPerson), bonus = inPerson ? c - pailValue(false) : 0;
+  fishBag().length = 0; fishSold(n, c);
+  popStyled('SOLD!', n + ' fish to Old Halvard · ' + c + ' coins' + (bonus ? ' (' + bonus + ' of it his in-person bonus)' : ''), 'gold');
+  nbNote('Sold ' + n + ' fish to Old Halvard for ' + c + ' coins' + (bonus ? ', ' + bonus + ' of it for selling in person.' : '.'));
+  return c;
+}
+// Halvard at the table, once he's said hello: one line, then straight to the deal. Keeping comes first, so clicking
+// through never sells; every choice says what it pays, bonus included
+function halvardSell(g){
+  if (!g || g.data.key !== 'fisherman' || !g.talked || !fishBag().length || !(g.state === 'sitting' || g.state === 'fed')) return false;
+  const n = fishBag().length, all = pailValue(true), bonus = all - pailValue(false);
+  const legend = fishBag().find(k => FISH_TYPES[k].rarity === 'legendary');
+  const kinds = [...new Set(fishBag())].sort((a, b) => FISH_TYPES[b].value - FISH_TYPES[a].value).slice(0, 2);
+  const thanks = () => pickLine(['(happy) Pleasure doing business.', '(happy) Ha! Wrapped in snow, in my sled.', '(happy) Good. Now I can stop pretending I came for the soup.']);
+  return convoStart(g, ['(neutral) Anything in that pail? In person I pay a quarter more.', { ask:[
+    ['Not tonight', ['(grumpy) Then why are we talking?']],
+    ['Sell all ' + n + ' fish · ' + all + ' coins (+' + bonus + ' bonus)' + (legend ? ', ' + FISH_TYPES[legend].name + ' too' : ''), [{ do:() => [sellAllFish(true) ? thanks() : '(neutral) Hm. The pail is empty.'] }]],
+    ...kinds.map(k => ['Sell one ' + FISH_TYPES[k].name + ' · ' + fishPrice(k, true) + ' coins', [{ do:() => [sellFish(k, true) ? thanks() : '(neutral) Hm. It seems to have swum off.'] }]]),
+  ] }]);
+}
+// a fish's picture for the notebook, rendered once from its model, side on
+const FISH_PORTRAITS = {}; let fishStudio = null;
+function fishPortrait(k){
+  if (FISH_PORTRAITS[k]) return FISH_PORTRAITS[k];
+  const W = 280, H = 130;
+  if (!fishStudio){ const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xFFF2DC, 0x5A4A3A, 1.6));
+    const key = new THREE.DirectionalLight(0xFFE6C0, 2.2); key.position.set(1, 2.5, 3); sc.add(key);
+    const rt = new THREE.WebGLRenderTarget(W, H, { samples:4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+    fishStudio = { sc, cam:new THREE.PerspectiveCamera(20, W / H, .05, 20), rt, buf:new Uint8Array(W * H * 4) }; }
+  const S = fishStudio, f = makeFish(k); f.rotation.set(.05, -.28, .06); S.sc.add(f); f.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(f), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3()), tan = Math.tan(THREE.MathUtils.degToRad(S.cam.fov / 2));
+  const dist = Math.max(sz.x * .56 / S.cam.aspect, sz.y * .62) / tan + sz.z / 2;
+  S.cam.position.set(c.x, c.y + dist * .08, c.z + dist); S.cam.lookAt(c);
+  const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+  renderer.setRenderTarget(S.rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(S.sc, S.cam);
+  renderer.readRenderTargetPixels(S.rt, 0, 0, W, H, S.buf); renderer.setRenderTarget(null); renderer.setClearColor(cc, ca); S.sc.remove(f);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'), img = x.createImageData(W, H);
+  for (let y = 0; y < H; y++) img.data.set(S.buf.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+  x.putImageData(img, 0, 0);
+  return FISH_PORTRAITS[k] = cv;
 }
 const pondGroup = new THREE.Group(); scene.add(pondGroup);
 /* The water in the ice hole. Cold deep water, not a flat black disc:
@@ -10559,9 +11184,9 @@ const fishBucket = new THREE.Group(); fishBucket.position.set(-2.95, 0, -1.95); 
   fishBucket.traverse(o => { o.userData.id = 'ing_fish'; }); rayTargets.push(fishBucket); fishBucket.visible = false; }
 function updateFishBucket(){
   const inside = fishBucket.userData.inside; inside.children.slice().forEach(c => inside.remove(c));
-  const list = (N && N.fishTonight || []).slice(0, Math.max(0, N ? N.fishStock : 0));
-  list.slice(-3).forEach((k, i) => { const f = makeFish(k); f.scale.setScalar(.8); f.position.set((i - 1) * .04, .2 + i * .02, (i % 2) * .04 - .02); f.rotation.set(0, i * 1.9, Math.PI / 2 - .35); inside.add(f); });   // tails up out of the pail
-  fishBucket.visible = !!(N && (N.fishStock > 0 || N.fishTonight && N.fishTonight.length));
+  const list = G && G.fishBag || [];
+  list.slice(-3).forEach((k, i) => { const f = makeFish(k); f.scale.setScalar(.8 * Math.min(1, .32 / FISH_TYPES[k].len)); /* the long ones go in smaller, tails up all the same */ f.position.set((i - 1) * .04, .2 + i * .02, (i % 2) * .04 - .02); f.rotation.set(0, i * 1.9, Math.PI / 2 - .35); inside.add(f); });   // tails up out of the pail
+  fishBucket.visible = !!(N && list.length);
 }
 
 /* ---------- Fishing: cast, wait, strike, then reel with the line's tension ---------- */
@@ -10582,6 +11207,10 @@ function fishWeights(){
   for (const k in FISH_TYPES){ let w = FISH_TYPES[k].w;
     if (k === 'char'){ if (late) w *= 1.6; if (st > .7) w *= 1.5; if (N.event === 'fog' || N.event === 'coldsnap') w *= 1.4; }
     if (k === 'perch' && st > .7) w *= 1.2;
+    if (k === 'grayling'){ if (N.event === 'calm' || N.event === 'clear') w *= 2; if (st > .7) w *= .5; }
+    if (k === 'burbot') w *= late ? 2.2 : .35;
+    if (k === 'pike'){ if (N.event === 'fog' || st > .7) w *= 1.8; if (U('bait')) w *= 1.4; }
+    if (k === 'sturgeon'){ if ((G.fish && G.fish.total || 0) < 12) w = 0; if (late && (N.event === 'calm' || N.event === 'fog')) w *= 3; if (U('bait')) w *= 2; }
     if (k === 'golden'){ if (st < .45 || N.event === 'calm' || N.event === 'clear') w *= 2.5; if (U('bait')) w *= 2; if (N.event === 'fog') w *= 1.5; if ((G.fish && G.fish.total || 0) < 4) w *= .3; }
     out[k] = w; }
   return out;
@@ -10623,15 +11252,17 @@ function landFish(){
   const k = FISH.fish, F = FISH_TYPES[k];
   G.fish = G.fish || { total:0, caught:{}, golden:0, sold:0 };
   G.fish.total++; G.fish.caught[k] = (G.fish.caught[k] || 0) + 1; if (k === 'golden') G.fish.golden++;
-  N.fishStock = (N.fishStock || 0) + 1; (N.fishTonight = N.fishTonight || []).push(k); updateFishBucket(); questEvent('fish', { k });
+  fishBag().push(k); (N.fishTonight = N.fishTonight || []).push(k); syncFish(); questEvent('fish', { k });
   const first = G.fish.caught[k] === 1;
   catchFish = makeFish(k); catchFish.position.copy(FISH.at); catchFish.userData.t = 0; catchFish.scale.setScalar(1.6); scene.add(catchFish);   // held up a little bigger, so you can admire it
   pondRing(FISH.at.x, FISH.at.z, 1.4);
   for (let i = 0; i < 14; i++) emit(steam, FISH.at.x + (R() - .5) * .2, .05, FISH.at.z + (R() - .5) * .2, (R() - .5) * .8, .8 + R() * .8, (R() - .5) * .8, .6);
   jackpotSound(); hitStop(.08);
-  if (F.rare){ popStyled('GOLDEN TROUT!', first ? 'A new entry in your journal · Hollis will never believe you' : 'Another one! The pond likes you', 'gold'); coinFly(3); }
-  else popStyled(F.name.toUpperCase() + '!', first ? 'A new entry in your journal' : N.fishStock + ' in the bucket tonight', first ? 'gold' : '');
-  if (G.fish.total === 1) setTimeout(() => toast('Your first fish! It goes in the bucket by the pantry. Sell the catch in the morning, or cook it.'), 1400);
+  const rl = FISH_RARITY[F.rarity].label;
+  if (k === 'golden'){ popStyled('GOLDEN TROUT!', first ? 'Legendary · a new page in your notebook · Hollis will never believe you' : 'Another one! The pond likes you', 'gold'); coinFly(3); }
+  else if (k === 'sturgeon'){ popStyled('OLD WHISKERS!', first ? 'Legendary · Ada hooked him once, in 1961' : 'He came back to see you', 'gold'); coinFly(5); }
+  else popStyled(F.name.toUpperCase() + '!', (first ? rl + ' · a new page in your notebook' : rl + ' · ' + N.fishStock + ' in the pail'), first || F.rarity === 'rare' ? 'gold' : '');
+  if (G.fish.total === 1) setTimeout(() => toast('Your first fish! It goes in the pail by the pantry. Cook it, or sell it to Old Halvard from the Fish page of your notebook (J, then 6).'), 1400);
   if (G.fish.total === 10) setTimeout(() => toast('Ten fish from Ada\'s pond. Somewhere, Hollis just smiled and does not know why.'), 1800);
   saveGame(); stopFishing();
 }
@@ -10822,8 +11453,6 @@ function placeExtra(name, key, pos, ry = 0, scale = [1, 1, 1]){
   m.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Pane'){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .14; o.material.depthWrite = false; o.castShadow = false; } });   // the inner pane is glass you can see through
   return m;
 }
-// moss packed into the four inside corners (insulation)
-[[-3.93, -2.93], [3.93, -2.93], [-3.93, 2.93], [3.93, 2.93]].forEach(([x, z]) => placeExtra('Up_moss', 'insul', [x, 0, z], Math.atan2(-x, -z)));
 // inner sashes with curtains on all three windows (double windows)
 placeExtra('Up_window', 'windows', [-1.7, 1.525, 2.97], Math.PI);
 placeExtra('Up_window', 'windows', [-3.97, 1.525, .3], Math.PI / 2);
@@ -10850,7 +11479,7 @@ function buildPostcards(){
 }
 function applyLived(){
   const tier = repTier(), served = G.guestsServed || 0;
-  const on = { insul:U('insul'), windows:U('windows'), hearth:U('hearth'), quilts:U('quilts'), tier1:tier >= 1, cork:(G.postcards || []).length > 0, herbs:served >= 50, tier3:tier >= 3 };
+  const on = { windows:U('windows'), hearth:U('hearth'), quilts:U('quilts'), tier1:tier >= 1, cork:(G.postcards || []).length > 0, herbs:served >= 50, tier3:tier >= 3 };
   for (const k in LIVED) LIVED[k].forEach(m => { m.visible = !!on[k]; });
   buildPostcards();
   // a copper kettle really is copper
@@ -11126,6 +11755,7 @@ function convoParse(s){
   if (typeof s === 'string'){ const m = /^\((\w+)\)\s*/.exec(s); return { who:'them', text:m ? s.slice(m[0].length) : s, mood:m ? m[1] : null }; }
   if (s.you) return { who:'you', text:s.you };
   if (s.ask) return { who:'ask', ask:s.ask };
+  if (s.do) return { who:'do', fn:s.do };   // runs when reached; any steps it returns come next
   return { who:'them', text:'' };
 }
 function convoNext(){
@@ -11133,6 +11763,7 @@ function convoNext(){
   if (!C.q.length){ convoEnd(); return; }
   const st = convoParse(C.q.shift());
   if (st.who === 'ask'){ convoAsk(st.ask); return; }
+  if (st.who === 'do'){ const more = st.fn(); if (more && more.length) C.q.unshift(...more); convoNext(); return; }
   C.cur = st; C.shown = 0; C.acc = 0; C.typing = st.who === 'them';
   if (st.who === 'them'){ if (st.mood && C.g) C.g.convoMood = st.mood; playVoice(C.d, st.text); } else stopVoice();
   $('#cvWho').innerHTML = st.who === 'you' ? 'You' : `${C.d.name}<span>${C.d.role}</span>`;
@@ -11492,6 +12123,83 @@ function questPages(){
   if (P.length % 2) P.push({ tab:4, kind:'quests', from:L.length + 99 });
   return P;
 }
+/* The Fish pages (tab 5): the whole pond, two fish to a page, each a "?" until you've caught one. Caught: its
+   picture, rarity, how many you've landed, a note, and how many are in the pail with a button to sell one to Old
+   Halvard. Selling takes two clicks (the button turns red and asks), so a stray click never sells a fish. */
+const FISH_PER_PAGE = 2;
+function fishPages(){
+  if (!(G.hasRod || (G.fish && G.fish.total))) return [];
+  const P = []; for (let i = 0; i < FISH_ORDER.length; i += FISH_PER_PAGE) P.push({ tab:5, kind:'fish', from:i });
+  P.push({ tab:5, kind:'fish', from:99 });   // Halvard's note
+  if (P.length % 2) P.push({ tab:5, kind:'fish', from:100 });
+  return P;
+}
+function nbButton(x, label, cx, cy, armed, act){   // an inked box with a label, right edge at cx; clickable when on a live page
+  x.font = NB_B + NB_FS.small + 'px ' + NB_FONT; const w = x.measureText(label).width + 30, h = 44, x0 = cx - w, y0 = cy - 32;
+  x.fillStyle = armed ? 'rgba(162,58,48,.12)' : 'rgba(120,90,50,.08)'; x.fillRect(x0, y0, w, h);
+  x.strokeStyle = armed ? NB_RED : NB_INK; x.lineWidth = 2.5; x.beginPath(); x.moveTo(x0 + 2, y0); x.lineTo(x0 + w, y0 + 1); x.lineTo(x0 + w - 1, y0 + h); x.lineTo(x0, y0 + h - 1); x.closePath(); x.stroke();
+  x.fillStyle = armed ? NB_RED : NB_INK; x.fillText(label, x0 + 15, y0 + 31);
+  if (NB.btnOut) NB.btnOut.push({ x0, y0, x1:x0 + w, y1:y0 + h, act });
+}
+const fishArmed = k => NB.sellArm && NB.sellArm.k === k && performance.now() - NB.sellArm.t < 6000;
+function nbSellFish(k){   // k '*': the whole pail
+  if (fishArmed(k)){ NB.sellArm = null; if (k === '*'){ sellAllFish(false); return; } const c = sellFish(k, false); if (c) nbNote('Sold a fish to Old Halvard: ' + FISH_TYPES[k].name + ', ' + c + ' coins.'); return; }
+  NB.sellArm = { k, t:performance.now() }; SFX.tick();
+}
+function nbDrawFish(x, page, side){
+  const [left, right] = nbMargins(side), caughtN = FISH_ORDER.filter(k => G.fish && G.fish.caught[k]).length;
+  G.learned = G.learned || {}; G.learned.fishSeen = true;   // for the lesson that points you here
+  nbTitle(x, 'Fish', side, caughtN + ' of ' + FISH_ORDER.length + ' caught');
+  if (page.from >= FISH_ORDER.length){
+    if (page.from > 99){ nbPine(x, NB_W / 2, NB_H / 2 + 40, 70); return; }
+    nbHead(x, 'Old Halvard buys fish', left, nbRule(0), nbWob('halvard'));
+    nbPencil(x, 'Sell here and he takes them from the pail on his morning round. In person, when he stays the night, he pays a quarter more. Your pages stay filled in.', left, right, 1, 5);
+    const sold = G.fish && G.fish.sold || 0;
+    x.font = NB_B + NB_FS.body + 'px ' + NB_FONT; x.fillStyle = NB_INK;
+    x.fillText('In the pail: ' + fishBag().length + ' of ' + FISH_BAG_MAX, left, nbRule(7));
+    if (sold) x.fillText('Sold so far: ' + sold + ' fish, ' + (G.fish.soldCoins || 0) + ' coins', left, nbRule(8));
+    if (fishBag().length){   // the whole pail in two clicks (the first arms it), at the notebook price
+      const armed = fishArmed('*');
+      nbButton(x, armed ? 'Sure? Sells all ' + fishBag().length + ' · click again' : 'Sell all ' + fishBag().length + ' · ' + pailValue(false) + 'c', right, nbRule(10), armed, () => nbSellFish('*'));
+      x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL;
+      x.fillText('In person: ' + pailValue(true) + 'c', left, nbRule(11));
+    } else nbSnowflake(x, right - 70, nbRule(11), 40);
+    return;
+  }
+  FISH_ORDER.slice(page.from, page.from + FISH_PER_PAGE).forEach((k, i) => {
+    const F = FISH_TYPES[k], RY = FISH_RARITY[F.rarity], row = i * 7, n = G.fish && G.fish.caught[k] || 0, known = n > 0, have = fishBag().filter(b => b === k).length, w = nbWob(k);
+    const pw = 250, ph = 122, px = left + 2, py = nbRule(row) - 42;
+    x.save(); x.translate(px + pw / 2, py + ph / 2); x.rotate((w - .5) * .05);
+    if (known){   // a little picture, glued in: cream border, soft shadow, a strip of tape
+      x.fillStyle = 'rgba(60,40,20,.16)'; x.fillRect(-pw / 2 + 4, -ph / 2 + 5, pw, ph);
+      x.fillStyle = '#FBF4E4'; x.fillRect(-pw / 2, -ph / 2, pw, ph);
+      const gr = x.createLinearGradient(0, -ph / 2, 0, ph / 2); gr.addColorStop(0, '#C9D8DE'); gr.addColorStop(1, '#93ABB6');
+      x.fillStyle = gr; x.fillRect(-pw / 2 + 7, -ph / 2 + 7, pw - 14, ph - 14);
+      x.drawImage(fishPortrait(k), -pw / 2 + 7, -ph / 2 + 7, pw - 14, ph - 14);
+      x.fillStyle = 'rgba(235,225,190,.75)'; x.fillRect(-26, -ph / 2 - 9, 52, 20);
+    } else {
+      x.setLineDash([9, 7]); x.strokeStyle = 'rgba(74,44,28,.5)'; x.lineWidth = 2.5; x.strokeRect(-pw / 2, -ph / 2, pw, ph); x.setLineDash([]);
+      x.fillStyle = 'rgba(74,44,28,.55)'; x.font = '600 84px ' + NB_FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 0, 4);
+      x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+    }
+    x.restore();
+    const tx = px + pw + 24;
+    const name = known ? F.name : '???'; let fs = NB_FS.head; x.fillStyle = known ? NB_BROWN : 'rgba(74,44,28,.6)';
+    do x.font = '600 ' + fs + 'px ' + NB_FONT; while (x.measureText(name).width > right - tx && (fs -= 2) > 26);   // a long name writes smaller, never cut
+    x.fillText(name, tx, nbRule(row));
+    x.font = NB_B + NB_FS.small + 'px ' + NB_FONT; x.fillStyle = RY.col; x.fillText(RY.label, tx, nbRule(row + 1));
+    if (known){ const lw = x.measureText(RY.label).width; x.fillStyle = NB_PENCIL; x.font = NB_FS.small + 'px ' + NB_FONT; x.fillText(' · caught ' + n, tx + lw, nbRule(row + 1)); }
+    x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = known ? NB_INK : NB_PENCIL;
+    const note = known ? F.desc : k === 'golden' ? 'They say something golden lives down there.' : k === 'sturgeon' ? 'Ada wrote about something old and whiskered, deep down.' : 'Not caught yet.';
+    nbWrap(x, note, right - left).slice(0, 3).forEach((ln, j) => x.fillText(ln, left, nbRule(row + 2 + j)));
+    if (have){
+      x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('In the pail: ' + have, left, nbRule(row + 5));
+      const armed = fishArmed(k);
+      nbButton(x, armed ? 'Sure? Click again' : 'Sell one · ' + fishPrice(k, false) + 'c', right, nbRule(row + 5), armed, () => nbSellFish(k));
+    } else if (known){ x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('None in the pail.', left, nbRule(row + 5)); }
+  });
+  { const y = nbRule(5) - 18; x.strokeStyle = 'rgba(74,44,28,.22)'; x.lineWidth = 2; x.beginPath(); x.moveTo(left + 40, y); x.lineTo(right - 40, y + 3); x.stroke(); }
+}
 function nbDrawQuests(x, page, side){
   const [left, right] = nbMargins(side), L = questList(), done = L.filter(e => e.Q.st === 'done').length;
   nbTitle(x, 'Quests', side, done + ' of ' + Object.keys(QUESTS).length + ' friends');
@@ -11523,7 +12231,7 @@ function startNight(){
   if (player.seat){ if (player.seat.rk) player.seat.rk().rotation.x = 0; player.seat = null; }
   if (N) clearBoards();
   if (N && N.crate) G.crates = (G.crates || 0) + 1;   // still in your arms at dawn: it goes back by the steps
-  clearDroppedCrates();
+  clearDroppedCrates(); clearPlacedLantern();
   N = freshNight();
   if (!G.plan || G.plan.night !== G.night) G.plan = makePlan(G.night);
   N.event = G.plan.event; N.challenge = G.plan.challenge;
@@ -11534,7 +12242,7 @@ function startNight(){
   resetSnow();   // after the weather is known: only a blizzard brings the snow back
   G.morningPick = null;   // (the old morning picks are gone; clears it from older saves)
   updateMailbox();
-  if (FISH.on) stopFishing(); N.fishStock = 0; N.fishTonight = []; updateFishBucket();
+  if (FISH.on) stopFishing(); N.fishTonight = []; syncFish();   // the pail keeps from night to night
   clearQuestMarks(); resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); hangOpenSign();
   placeParcel(); hangPainting(); hangSword(); placeSillCloth(); buildVisitorShelf();
   N.open = tutActive();   // the first night's lesson opens up for you; every other night starts closed
@@ -11810,6 +12518,9 @@ const LESSONS = [
     at:() => PORCH.v ? [PORCH.v.p.position.x, PORCH.v.K.head - .4, PORCH.v.p.position.z] : null, done:() => !PORCH.v || PORCH.v.ph !== 'wait', max:120 },
   { key:'potty', when:() => POTTIES.some(P => pottyOn(P) && pottyDirty(P) && !P.who), goal:'Scrub the porta-potty', hint:() => 'Flies mean it needs a clean · look at it and ' + USE,
     at:() => { const P = POTTIES.find(P => pottyOn(P) && pottyDirty(P)); return P ? [P.A.pos[0], 1.6, P.A.pos[1]] : null; }, done:() => !POTTIES.some(P => pottyOn(P) && pottyDirty(P)), max:90 },
+  { key:'fishpage', when:() => G.fish && G.fish.total >= 2 && fishBag().length >= 2 && N.time > 15, goal:'Look at your fish', hint:() => KEY('J') + ' then ' + KEY('6') + ' · every fish in the pond, and Old Halvard buys them', done:() => G.learned.fishSeen, max:40 },
+  { key:'lanterndown', when:() => N.lantern && N.sel === 'lantern' && isOutside() && N.time > 10, goal:'Set the lantern down', hint:() => KEY('G') + ' stands it where you look, still lit · ' + KEY('E') + ' picks it up again', done:() => G.learned.lanternDown, max:30 },
+  { key:'decor', when:() => G.night >= 3 && G.learned.shopOpened && G.coins >= 30 && N.time > 20, goal:'Make the cabin yours', hint:() => KEY('B') + ' then Decorate · try new walls, floors and fabrics on the cabin before you buy', done:() => G.learned.decorated, max:40 },
   { key:'logbook', when:() => G.logbook && Object.keys(G.logbook).length >= 3 && N.time > 30, goal:'Look through the logbook', hint:() => KEY('J') + ' then ' + KEY('4') + ' · everyone you have met so far', done:() => G.learned.logbookSeen, max:40 },
   { key:'snow', when:() => G.night === 1 && snowedIn() > .25, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · hold ' + KEY('Left click') + ' to dig',
     at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowClearFrac() > .7, max:70 },
@@ -11958,7 +12669,7 @@ function updateHud(t){
    the mouse button and dragging the page sideways turn it, a real sheet curling over the gutter; 1 2 3 4 or Tab jump to a tab.
    Nothing here decides whether a job is done: the game does. When the notebook is in view, jobs the game has marked
    done tick themselves off, one pencil stroke at a time. */
-const NB = { arms:[], lift:0, hoverTab:-1, freeing:false, open:false, k:0, rig:null, book:null, pages:[], sheet:null, tabs:[], label:null, spread:0, flip:null, born:{}, anim:{}, lastTick:0,
+const NB = { arms:[], btns:[[], []], btnOut:null, sellArm:null, lift:0, hoverTab:-1, freeing:false, open:false, k:0, rig:null, book:null, pages:[], sheet:null, tabs:[], label:null, spread:0, flip:null, born:{}, anim:{}, lastTick:0,
   sig:'', drawT:0, closedAt:0, ping:false, accX:0, flipAt:0 };
 const NB_POSE = { pos:new THREE.Vector3(0, -.038, -.34), tilt:-.6, scale:1.24 };   // where it settles in front of the eyes
 const NB_W = 768, NB_H = 1076;                         // one page's canvas (the page is 150 x 210 mm)
@@ -12004,7 +12715,7 @@ function nbBuild(){
   book.scale.setScalar(NB_POSE.scale); rig.add(book); rig.visible = false; vmRoot.add(rig);
   book.traverse(o => { if (!o.isMesh) return;
     o.material = o.material.clone(); o.material.side = THREE.DoubleSide; o.castShadow = o.receiveShadow = false;
-    if (/^NbPage[LR]$/.test(o.name)){ const p = nbTex(NB_W * NB_RES, NB_H * NB_RES); NB.pages[o.name.endsWith('L') ? 0 : 1] = p; o.material = nbPaperMat(p); }
+    if (/^NbPage[LR]$/.test(o.name)){ const p = nbTex(NB_W * NB_RES, NB_H * NB_RES), sd = o.name.endsWith('L') ? 0 : 1; NB.pages[sd] = p; (NB.pageMesh = NB.pageMesh || [])[sd] = o; o.material = nbPaperMat(p); }
     if (o.name === 'NbLabel'){ const p = nbTex(256, 128); NB.label = p; nbDrawLabel(p); o.material = new THREE.MeshStandardMaterial({ map:p.t, roughness:.95, side:THREE.DoubleSide }); }
     const tm = /^NbTab(\d)$/.exec(o.name);
     if (tm){ const i = +tm[1], p = nbTex(112, 100), col = '#' + o.material.color.getHexString(THREE.SRGBColorSpace);
@@ -12093,7 +12804,7 @@ function nbBookPages(){
   const P = [{ tab:0, kind:'jobs' }, { tab:0, kind:'guests' }];
   const R = [...nbRecipeKeys().map(k => ({ tab:1, kind:'recipe', k })), { tab:1, kind:'cookies' }, { tab:1, kind:'cocoa' }];
   if (R.length % 2) R.push({ tab:1, kind:'pantry' });
-  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'reminders' }, ...logPages(), ...questPages());
+  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'reminders' }, ...logPages(), ...questPages(), ...fishPages());
   return P;
 }
 const nbSpreads = () => nbBookPages().length / 2;
@@ -12274,7 +12985,7 @@ function nbDrawRecipe(x, k, side){
   P.core.forEach(i => nbIngredient(x, i, false, has, left, right, row++)); nbIngredient(x, P.extra, true, has, left, right, row++);
   if (!has) return;
   nbHead(x, 'How', left, nbRule(row), w + .3); row++;
-  const steps = [...(k === 'fishstew' ? ['Catch a fish at the pond out back.'] : []), 'Fill a basket off the pantry shelves.', 'Tip the basket into the pot on the hearth.', 'Stir when it bubbles up.', 'Ladle it into bowls and serve it warm.'];
+  const steps = [...(k === 'fishstew' ? ['Catch a fish at the pond out back.'] : []), 'Fill a basket off the pantry shelves.', 'Tip the basket into the pot on the hearth.', 'Stir when it bubbles up, then let go of the ladle and season it: a pinch of salt, then herbs.', 'Ladle it into bowls and serve it warm.'];
   row = nbSteps(x, steps, left, right, row);
   const who = guests.filter(g => g.data.likes === k && pending(g).includes('food') && g.state !== 'none').map(g => g.data.name);
   const avoid = guests.filter(g => g.avoid && pending(g).includes('food') && ING[P.extra].avoid === g.avoid.key && g.state !== 'none').map(g => g.data.name);
@@ -12336,7 +13047,7 @@ function nbDrawNotes(x, side){   // what's happened tonight, newest first: the t
 function nbDrawReminders(x, side){
   const [left] = nbMargins(side);
   nbTitle(x, 'Reminders', side);
-  const rows = [['E / click', 'use things'], ['F', 'eat or drink'], ['Q / scroll', 'switch what you hold'], ['X', 'empty your hands'], ['G', 'drop a crate or log'],
+  const rows = [['E / click', 'use things'], ['F', 'eat or drink'], ['Q / scroll', 'switch what you hold'], ['X', 'empty your hands'], ['G', 'drop a crate or log, set the lantern down'],
     ['C', 'crouch'], ['B', 'the general store'], ['H', 'hide the screen bits'], ['J', 'this notebook'], ['A / D', 'turn its pages'], ['1  2  3  4', 'jump to a tab']];
   rows.forEach(([k, t], i) => { const y = nbRule(i); x.fillStyle = NB_BROWN; x.font = '600 ' + NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(k, left, y); x.fillStyle = NB_INK; x.font = NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(t, left + 190, y); });
   nbPine(x, NB_W - 86, NB_H - 66, 34);
@@ -12344,6 +13055,7 @@ function nbDrawReminders(x, side){
 // paint one page of the book into a canvas (side 0 = a left-hand page, 1 = right-hand)
 function nbPaint(p, page, side, now){
   if (!p) return;
+  NB.btnOut = p === NB.pages[side] ? (NB.btns[side] = []) : null;   // buttons drawn on a page you can click (not on the turning sheet)
   const x = p.c.getContext('2d'); x.setTransform(NB_RES, 0, 0, NB_RES, 0, 0); x.drawImage(nbPaper(side), 0, 0, NB_W, NB_H); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
   if (!page){ p.t.needsUpdate = true; return; }
   if (page.kind === 'jobs'){ nbTitle(x, 'Night ' + G.night, side, ($('#stormWord').textContent || '').trim()); nbDrawList(x, nbJobs(), side, now);
@@ -12358,6 +13070,7 @@ function nbPaint(p, page, side, now){
   else if (page.kind === 'reminders') nbDrawReminders(x, side);
   else if (page.kind === 'log') nbDrawLog(x, page, side);
   else if (page.kind === 'quests') nbDrawQuests(x, page, side);
+  else if (page.kind === 'fish') nbDrawFish(x, page, side);
   // the page number, at the outer bottom corner
   x.font = '24px ' + NB_FONT; x.fillStyle = 'rgba(74,66,60,.75)'; x.textAlign = side ? 'right' : 'left';
   x.fillText(String(page.n || ''), side ? nbMargins(1)[1] : nbMargins(0)[0], NB_H - 36); x.textAlign = 'left';
@@ -12399,8 +13112,18 @@ function nbTabAt(cx, cy){
   const hit = _nbRay.intersectObjects(NB.tabs.filter(t => t && t.mesh.visible).map(t => t.mesh), false)[0];
   return hit ? NB.tabs.findIndex(t => t && t.mesh === hit.object) : -1;
 }
-function nbHover(cx, cy){ const i = nbTabAt(cx, cy); if (i !== NB.hoverTab){ NB.hoverTab = i; canvas.style.cursor = i >= 0 ? 'pointer' : ''; } }
-function nbClickAt(cx, cy){ const i = nbTabAt(cx, cy); if (i >= 0 && i !== nbSpreadTab(NB.spread)) nbTab(i); }
+function nbHover(cx, cy){ const i = nbTabAt(cx, cy), b = i < 0 && nbButtonAt(cx, cy); if (i !== NB.hoverTab) NB.hoverTab = i; canvas.style.cursor = i >= 0 || b ? 'pointer' : ''; }
+function nbClickAt(cx, cy){ const i = nbTabAt(cx, cy); if (i >= 0){ if (i !== nbSpreadTab(NB.spread)) nbTab(i); return; }
+  const b = nbButtonAt(cx, cy); if (b) b.act(); }
+// a button drawn on an open page: a ray through the cursor onto the page, its UV turned into the page canvas's own units
+function nbButtonAt(cx, cy){
+  if (!NB.rig || NB.k < .85 || NB.flip || !NB.pageMesh) return null;
+  const r = canvas.getBoundingClientRect(); _nbNdc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  vmRoot.updateMatrixWorld(true); _nbRay.setFromCamera(_nbNdc, camera);
+  const hit = _nbRay.intersectObjects(NB.pageMesh.filter(Boolean), false)[0]; if (!hit || !hit.uv) return null;
+  const side = NB.pageMesh.indexOf(hit.object), px = hit.uv.x * NB_W, py = hit.uv.y * NB_H;   // the page textures are not flipped (flipY off), so v runs down the page
+  return (NB.btns[side] || []).find(b => px >= b.x0 && px <= b.x1 && py >= b.y0 && py <= b.y1) || null;
+}
 const nbTab = i => { const pages = nbBookPages(), s = Math.floor(pages.findIndex(p => p.tab === i) / 2); if (s >= 0) nbGo(s); };
 function nbMove(d){ nbGo(NB.spread + d); }
 function nbPage(d){ nbGo(NB.spread + d); }
@@ -12444,6 +13167,7 @@ function nbUpdate(dt, t){
   const now = performance.now(), S = NB.sheet;
   // the active tab stands a little proud of the others
   const tab = nbSpreadTab(NB.spread);
+  if (!NB.tabVisT || performance.now() - NB.tabVisT > 1000){ NB.tabVisT = performance.now(); const pg = nbBookPages(); NB.tabs.forEach((tb, i) => { if (tb) tb.mesh.visible = pg.some(p => p.tab === i); }); }   // a section shows its tab once it has pages
   NB.tabs.forEach((tb, i) => { if (!tb) return; const f = 1 - Math.pow(.001, dt);
     tb.mesh.position.y = lerp(tb.mesh.position.y, tb.y + (i === tab ? .005 : i === NB.hoverTab ? .0022 : 0), f);
     tb.lit = lerp(tb.lit, i === tab ? 1 : i === NB.hoverTab ? .5 : 0, f);   // the open section's divider stands taller and brighter; the others sit back a shade
@@ -12472,7 +13196,7 @@ function nbUpdate(dt, t){
     if (NB.open) [...lists[0], ...lists[1]].forEach(e => { if (!(e.key in NB.born)) NB.born[e.key] = NB.sig ? now : 0; });   // lines that appear while you read get written in
   }
   const animating = Object.values(NB.anim).some(a => now - a < 800) || Object.values(NB.born).some(b => b && now - b < 500);
-  const sig = JSON.stringify([NB.spread, lists, pl.kind === 'notes' ? N.nbNotes : null, pl.kind === 'recipe' || pl.kind === 'cookies' ? guests.map(g => g.state + pending(g).join()) : null, N.nbTicks, G.stock, N.fishStock, N.basket && N.basket.length, pl.kind === 'log' ? G.logbook : null, pl.kind === 'quests' || pr.kind === 'quests' ? G.quests : null]);
+  const sig = JSON.stringify([NB.spread, lists, pl.kind === 'notes' ? N.nbNotes : null, pl.kind === 'recipe' || pl.kind === 'cookies' ? guests.map(g => g.state + pending(g).join()) : null, N.nbTicks, G.stock, N.fishStock, (G.fishBag || []).join(), NB.sellArm && fishArmed(NB.sellArm.k) ? NB.sellArm.k : null, G.fish && G.fish.total, N.basket && N.basket.length, pl.kind === 'log' ? G.logbook : null, pl.kind === 'quests' || pr.kind === 'quests' ? G.quests : null]);
   if (sig !== NB.sig || (animating && now - NB.drawT > 33)){
     NB.sig = sig; NB.drawT = now;
     nbPaint(NB.pages[0], pl, 0, now); nbPaint(NB.pages[1], pr, 1, now);
@@ -13051,7 +13775,7 @@ function tipText(){
   { const g = guests.find(g => (g.state === 'sitting' || g.state === 'fed') && pending(g).some(k => k !== 'food'));
     if (g){ const k = pending(g).find(k => k !== 'food');
       return { company:'Sit near ' + g.data.name + ' for a while. They want company.', cat:g.data.name + ' wants to meet ' + G.catName + '. Pet her near them.', cocoa:'Make ' + g.data.name + ' a mug of cocoa.', sweet:'Bake cookies for ' + g.data.name + '.', music:'Play a record for ' + g.data.name + '.' }[k] || ''; } }
-  if (guests.some(g => g.state === 'sitting') && N.pot === 'empty' && !N.potCount) return 'Your guests are hungry. Check the chalkboard menu, then cook.';
+  if (guests.some(g => g.state === 'sitting') && N.pot === 'empty' && !N.potCount) return 'Your guests are hungry. Check the recipes in your notebook (J), then cook.';
   if (N.pot === 'empty' && N.potCount === 0 && !N.veg) return hasBasket() ? 'Add the rest of the recipe to your basket.' : 'Pick ingredients off the pantry shelves to start cooking.';
   if (canSleep()) return 'When you\'re ready, the bed is calling.';
   return '';
@@ -13266,7 +13990,7 @@ function frame(){
     if (!rec && mode !== 'title' && Math.random() < dt * (1.5 + fire * 7)) SFX.crackle(fireVol * .7);
     musicTick();
     if ((mode === 'title') !== !!A.onTitle){ A.onTitle = mode === 'title'; applyVolumes(); }   // hush everything else on the title, bring it back after
-    if (mode === 'title' && !TM.busy) menuMusic(true);   // (not while the menu is fading out to start something)
+    if (mode === 'title' && !TM.busy && !splashOn) menuMusic(true);   // (not while the menu is fading out to start something)
     else if (mode !== 'title' && A.menu && A.menu.on) menuMusic(false);
     if (A.menu) A.menu.tick();
   }
@@ -13331,20 +14055,23 @@ $('#btnReviews').addEventListener('click', () => {
 });
 // the guide: everything the tutorial taught, one card per job, to look back at any time
 const GUIDE = () => [
-  ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold · ' + KEY('X') + ' empty your hands · ' + KEY('G') + ' drop a crate or log'],
+  ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold · ' + KEY('X') + ' empty your hands · ' + KEY('G') + ' drop a crate or log, or set the lantern down'],
   ['The fire', 'Look at the fire and press ' + KEY('E') + ' to add firewood. The fire warms the cabin, and the cabin warms you and your guests.'],
   ['Firewood', 'Take a log from the porch woodpile and set it on the chopping block. Hold ' + KEY('E') + ' with the axe and let go on the gold.'],
-  ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. The board by the pantry lists every recipe you know.'],
+  ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. Stir it in circles with the ladle; when you let go after a good stir, the salt and then the herbs come out, a pinch of each when the needle is in the gold. A bowl is plain, good or perfect from both. Your notebook (J) lists every recipe you know.'],
   ['Guests', 'Open the door when someone knocks. Look at a guest to see what they want. Ladle a bowl and bring it to them.'],
   ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.'],
   ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
   ['Frosty windows', 'On the coldest nights frost creeps over the glass. Take the wool cloth from the front window sill, look at a window, hold the left mouse button and drag. The cloth follows the mouse across the glass and wipes the frost away wherever it goes. Wiped glass stays clear for a while before the frost creeps back. A clear front window gives the window seat its view.'],
-  ['Your notebook', KEY('J') + ' pulls out your notebook. The tabs along the top are Jobs (tonight\'s chores and your guests\' wishes, ticked off as you finish them), Recipes, Notes and the Logbook (everyone you have met, with a little portrait). ' + KEY('A') + ' / ' + KEY('D') + ', the wheel, or holding the mouse button and dragging sideways turns the page; ' + KEY('1') + ' ' + KEY('2') + ' ' + KEY('3') + ' ' + KEY('4') + ' jump to a tab. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.'],
+  ['Your notebook', KEY('J') + ' pulls out your notebook. The tabs along the top are Jobs (tonight\'s chores and your guests\' wishes, ticked off as you finish them), Recipes, Notes, the Logbook (everyone you have met, with a little portrait), Quests and, once you have a rod, Fish. ' + KEY('A') + ' / ' + KEY('D') + ', the wheel, or holding the mouse button and dragging sideways turns the page; ' + KEY('1') + ' to ' + KEY('6') + ' jump to a tab. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.'],
   ['Special visitors', 'Now and then someone unusual comes up the road: a snowman, a yeti, an elf on her break. The first time each one visits they bring a gift, which goes on the visitors\' shelf by the front window. When you order a supply crate in the general store, Hob the mail carrier pulls it up the road on his sled and leaves it by the porch steps.'],
   ['Porch visitors', 'Some nights an animal comes to the foot of the porch steps and waits. They never come inside. A polar bear wants a fish from the bucket, a reindeer wants a carrot from the pantry, and the Yeti wants a bowl of whatever is in the pot. Hold it, look at them and ' + KEY('E') + '. They eat, pay and head home. Keep an eye out for a reindeer with a red nose.'],
   ['Out in the yard', 'Chickadees sit on the posts and flit about, a hare comes to the edge of the yard now and then, and an owl hoots far off. The wind chimes on the porch ring when it blows, and you can sit in the porch rocker. The bonfire behind the cabin keeps you warm once you light it with a log. In the shop, the bird feeder draws the chickadees in.'],
   ['The porta-potty', 'Guests get up now and then to use the porta-potty outside, against the left wall of the cabin by the front corner. After a few visits it gets grubby and the flies arrive. Look at it and ' + KEY('E') + ' to scrub it, or the next guest will hold it against you. A second one can be bought in the store under Rooms, and goes up right beside it.'],
   ['Guests with a knack', 'A few travelers bring a talent. The accordionist keeps lonely guests company while he plays. The doctor warms up anyone with a chill. The chef pays a bonus for every perfect bowl served while he is in: perfectly cooked, the full recipe, still hot, and nothing the guest cannot eat.'],
+  ['Fish and Old Halvard', 'Ten kinds of fish live in the pond, from common perch to two legends. Each one you land gets a page under the Fish tab of your notebook. Fish keep in the pail by the pantry from night to night. Sell them to Old Halvard from those pages, one at a time or the whole pail with Sell all on his page (click, then click again to be sure), or in person when he stays the night, when he pays a quarter more. Selling never takes a fish out of your collection.'],
+  ['Decorating', 'Open the shop with ' + KEY('B') + ' and choose Decorate to refinish the cabin: the log walls, the floor, the furniture, its fabrics, the pantry hutch, the shelf and table wood, and the runners, curtains and rug. Point at a finish and the cabin wears it straight away, so you can look before you buy. A finish you have bought stays yours, and you can switch between them for free. The first one in each list is the cabin as Ada left it.'],
+  ['The lantern', 'Take the lantern from its hook by the front door to light your way outside. Press ' + KEY('G') + ' to set it down on a table, the floor, the porch or the snow, where it keeps burning. Press ' + KEY('E') + ' on it to pick it up again. At dawn it goes back on its hook.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
 ];
@@ -13430,7 +14157,7 @@ function tItems(){
     const pane = v.querySelector('.tpane:not([hidden])');
     return [v.querySelector('.ttab[aria-selected="true"]'), ...[...pane.querySelectorAll('input, .ttoggle')].filter(el => !el.closest('[hidden]')), $('#btnSetBack')];
   }
-  return [...v.querySelectorAll(PICKABLE)].filter(b => !b.hidden && !b.disabled && !b.closest('[hidden]'));
+  return [...v.querySelectorAll(PICKABLE)].filter(b => !b.hidden && !b.disabled && !b.closest('[hidden]') && !(b.dataset.dcat && b.getAttribute('aria-selected') !== 'true'));   // decorating: only the open tab is in the up/down order
 }
 // light up an item (its whole row, for sliders and switches); marked by hand too, since focus events don't fire while the window is in the background
 function tMark(el){
@@ -13519,6 +14246,7 @@ addEventListener('keydown', e => {
   const horiz = k === 'ArrowLeft' || k === 'ArrowRight', dir = k === 'ArrowRight' ? 1 : -1;
   if (horiz && a && a.classList.contains('ttab')){
     e.preventDefault();
+    if (a.dataset.dcat){ decorTabStep(a, dir); return; }
     const tabs = [...setEl.querySelectorAll('.ttab')];
     tTab(tabs[(tabs.indexOf(a) + dir + tabs.length) % tabs.length].dataset.tab, true); return;
   }
@@ -13616,8 +14344,18 @@ G = loadGame() || freshGame();
 N = freshNight();
 applyGifts(); placeCat();
 frame();
-// first launch: the scene fades up out of the dark once the first frames (and their shaders) are done, as the menu rises in
-showTitle();
-requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
-window.__CK = { SNOWU, setKey:(k, v) => { keys[k] = v; }, CONVO, QUESTS, questTalk, questEvent, convoAdvance, convoChoose, emote, nbGo, buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, openRecipes, closeRecipes, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+// every launch opens on the KC Studios splash (it can't be skipped). The fire crackles in as the logo builds; as it fades,
+// the scene comes up out of the dark, the menu rises and the title music starts while the crackle dies away
+initAudio();
+kcSplash({
+  onLogo:splashCrackle,
+  onOut:() => {
+    if (A.splashFire){ const t = A.ctx.currentTime; A.splashFire.g.gain.setTargetAtTime(0, t, .6); A.splashFire.s.stop(t + 4); }
+    splashOn = false; showTitle();
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { $('#fade').classList.remove('on'); setTimeout(() => $('#fade').classList.remove('boot'), 2000); }, 150)));
+  },
+  onDone:() => {},
+  onInput:initAudio,
+});
+window.__CK = { openDecor, closeDecor, applyDecor, DECOR, decorTry, decorPick, decorTargets, decorTab, NB, makeFish, sellFish, sellAllFish, halvardSell, landFish, fishBag, fishPrice, fishPortrait, FISH_TYPES, nbClickAt, nbButtonAt, fishPages, renderer, npcPrintSets, npcPrint, dropHeld, placedLantern, lanternSpot, lanternStand, lanternFloor, takePlacedLantern, refreshHands, SNOWU, setKey:(k, v) => { keys[k] = v; }, CONVO, QUESTS, questTalk, questEvent, convoAdvance, convoChoose, emote, nbGo, buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>

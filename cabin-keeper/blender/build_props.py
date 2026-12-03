@@ -7,7 +7,7 @@ Writes props.glb (then run glb_to_json.js). Every prop is a top-level node built
 Blender Z up; glTF export turns +Z into the game's up and -Y into the game's +Z (toward the viewer).
 
   Prop_innsign  a signpost for the front gate: a post, an arm, and a carved INN board on chains. Children
-                "LanternL" / "LanternR" mark where the game hangs its glowing lanterns.
+                "LanternR" marks where the game hangs its glowing lantern.
   Prop_mailbox  the rural mailbox by the gate; "Flag" pivots up when there's mail, "Envelope" shows in its mouth.
   Prop_loft     the sleeping loft, in the cabin's own coordinates: deck, railing, ladder, mattress and quilt
                 ("LoftQuilt*", hidden while a guest sleeps under their own drape), and "LoftFlame" for the candle.
@@ -69,16 +69,10 @@ for sy in (-1, 1):
 for dx in (-.24, .24):   # two short chains of links up to the arm
     for k in range(9):   # board top to the underside of the arm
         put(torus('ChainLink', .016, .004, (BX + dx, 0, BZ + .185 + k * .028), IRON, rot=(math.pi / 2 if k % 2 else 0, 0, math.pi / 2 if k % 2 else 0), seg=10, ring=4), sg)
-# two lanterns framing the board: one hangs from the tip of the arm, past the board's end; the other from a curled
-# iron bracket on the far side of the post, at the same height, so post, board and lights read as one sign
-LZ = 1.94   # where each lantern's bail hangs
+# one lantern, hung from the tip of the arm past the board's end (the second one, on a bracket off the post, was taken away)
+LZ = 1.94   # where the lantern's bail hangs
 put(tube('LanternRHook', [(x + 1.12, 0, 2.035), (x + 1.12, 0, LZ + .04), (x + 1.135, 0, LZ + .015), (x + 1.12, 0, LZ)], .007, IRON, seg=6), sg)
-put(tube('LanternLBracket', [(x - .06, 0, LZ + .02), (x - .2, 0, LZ + .03), (x - .3, 0, LZ + .06), (x - .34, 0, LZ + .12), (x - .3, 0, LZ + .16), (x - .26, 0, LZ + .12)], .009, IRON, seg=6), sg)
-put(tube('LanternLStay', [(x - .06, 0, LZ - .14), (x - .2, 0, LZ - .02), (x - .24, 0, LZ + .025)], .007, IRON, seg=6), sg)   # a diagonal stay under it
-put(box('LanternLPlate', (.02, .07, .2), (x - .065, 0, LZ - .05), IRON, bevel=.004), sg)
-put(tube('LanternLHook', [(x - .3, 0, LZ + .03), (x - .3, 0, LZ + .015), (x - .315, 0, LZ + .005), (x - .3, 0, LZ)], .006, IRON, seg=6), sg)
-for nm, at in (('LanternL', (x - .3, 0, LZ)), ('LanternR', (x + 1.12, 0, LZ))):
-    h = empty(nm, at); put(h, sg)
+put(empty('LanternR', (x + 1.12, 0, LZ)), sg)
 
 # ---- the mailbox by the road: a rural box with a rounded lid on a post, a red flag on a pivot ("Flag", raised by the
 #      game when there's mail) and a door at the front. A child "Envelope" sits inside the mouth; the game shows it.
