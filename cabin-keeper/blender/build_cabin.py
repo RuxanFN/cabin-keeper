@@ -415,9 +415,7 @@ def cot(p):
     p.append(gsoft('Sling', -.33, .33, .3, .36, -.95, .95, M['Canvas'], bevel=.015))
     p.append(gsoft('Pad', -.32, .32, .35, .41, -.93, .93, M['Linen'], bevel=.025, segs=2))
     p.append(blob('CotPillow', [{'co': g(0, .45, -.75), 'r': .11, 'size': (2.2, 1.1, .55)}], M['Pillow'], res=.03, ratio=.4))
-    bl = gsoft('CotBlanketFold', -.33, .33, .41, .47, .25, .78, M['CotBlanket'], bevel=.02); bl.name = 'CotBlanket'
-    st = gsoft('CotBlanketStripe', -.335, .335, .412, .472, .45, .52, M['Stripe'], bevel=.01); st.name = 'CotBlanketStripe'
-    p.extend([bl, st])
+    # no folded blanket on the cot: a sleeping guest gets their own quilt (sleeperQuilt in the game)
 def bench(p):
     p.append(gsoft('BenchTop', -.6, .6, .42, .48, -.2, .2, M['WoodLight'], bevel=.015))
     for sx in (-1, 1):
@@ -436,10 +434,13 @@ def stove(p):
     p.append(ico('Knob', .03, g(.12, .37, .25), M['Brass'], sub=1))
 def rug(p):
     cols = ['RugA', 'RugB', 'RugC', 'RugD', 'RugE', 'RugB']
+    # a stitched backing under the braids, so the floor never shows between two rings
+    p.append(cone('RugBase', 1.16, 1.16, .014, g(0, .007, 0), M['RugA'], verts=56))
     for i in range(7):
         rr = 1.1 - i * .155
         if rr < .1: break
-        t = torus('Braid', rr, .075, g(0, .02, 0), M[cols[i % len(cols)]], seg=28, ring=5)
+        # minor radius a touch over half the spacing (hexagonal cross-section), so neighbouring braids press together
+        t = torus('Braid', rr, .09, g(0, .02, 0), M[cols[i % len(cols)]], seg=48, ring=6)
         t.scale = (1, 1, .28); select_only(t); bpy.ops.object.transform_apply(scale=True); p.append(t)
     p.append(cone('RugCenter', .12, .12, .03, g(0, .018, 0), M['RugD'], verts=12))
 def woodrack(p):

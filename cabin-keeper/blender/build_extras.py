@@ -638,20 +638,6 @@ for k, v in {'Moss': (0x6E7F3E, 1.0), 'MossD': (0x4E5E2C, 1.0), 'MossL': (0x95A3
              'Chain': (0x2B2826, .5), 'Copper': (0xC27A4A, .35), 'Tin2': (0x7A8A94, .45)}.items():
     M[k] = mat2(k, *v)
 
-# ---- moss insulation: a strip of moss tufts packed into an inside corner, floor to ceiling (stands at the origin, rises +Z)
-x = nx(); r = item('Up_moss', x)
-rs = random.Random(11)
-els = []
-for k in range(44):
-    z = .03 + k * .06 + rs.random() * .02
-    els.append({'co': (x + (rs.random() - .5) * .05, (rs.random() - .5) * .05, z), 'r': .04 + rs.random() * .035, 'size': (1 + rs.random() * .6, 1 + rs.random() * .4, .7)})
-mo = blob('MossStrip', els, M['Moss'], res=.014, ratio=.45)
-paint(mo, [(M['MossL'], lambda c, n: n.z > .4 or (c.x - x) < -.03), (M['MossD'], lambda c, n: n.z < -.4 or (c.y) > .03)])
-put(mo, r)
-for k in range(9):   # loose wisps hanging out of the gap
-    z0 = .2 + k * .28 + rs.random() * .1
-    put(tube('MossWisp', [(x + .03, -.02, z0), (x + .06 + rs.random() * .03, -.04, z0 - .05), (x + .05, -.05, z0 - .1)], .006, M['MossL'], seg=4), r)
-
 # ---- the inner sash of a double window: a painted frame with a cross bar, a second pane, and curtains tied back (1.3 wide, 1.05 tall; scale for other windows)
 x = nx(); r = item('Up_window', x)
 W, Hh = 1.3, 1.05
@@ -973,32 +959,28 @@ put(cone('SwordPommelBoss', .014, .01, .008, A(X0 - .222, 0, SZ + .014), mat2('S
 put(tube('SwordTasselCord', [A(X0 - .238, -.01, SZ), A(X0 - .25, -.06, SZ + .006), A(X0 - .248, -.1, SZ + .01)], .0028, mat2('TasselRed', 0xB8322A, .8), seg=5), sw)
 put(cone('SwordTassel', .018, .006, .05, A(X0 - .248, -.125, SZ + .01), mat2('TasselRed', 0xB8322A, .8), verts=8), sw)
 
-# The window cloth: a cream wool rag with red stripes and a fringed end. Deco_clothFolded lies folded on the front window's
-# sill (origin at its bottom middle, the fringe toward +x). Item_clothBunch is the same cloth bunched in a fist to wipe
-# the glass: its flat face (the one on the glass) is at z = 0 and it bulges toward +z, the viewer.
-WOOL, STRIPE, FRINGE = mat2('ClothWool', 0xE8DCC7, .95), mat2('ClothStripe', 0xB8322A, .95), mat2('ClothFringe', 0xD9CBB0, .95)
+# The window cloth: a plain soft-blue cleaning cloth, one colour all over, like a microfibre cloth. Deco_clothFolded lies
+# folded on the front window's sill (origin at its bottom middle). Item_clothBunch is the same cloth folded over once and
+# pressed flat under a palm to wipe the glass: its flat face (the one on the glass) is at z = 0, it bulges a little toward
+# +z (the viewer), and one loose corner hangs out below the fold.
+CLOTH = mat2('ClothMicro', 0x7FA9CF, .9)
 A = GA(52.5); cf = item('Deco_clothFolded', 52.5)
-# soft folded layers: rounded wool slabs, the top one lying a little askew, a rolled edge where the cloth folds over
-for k, (ty, dx, w, rz) in enumerate(((.006, 0, .2, 0), (.018, .004, .196, 1.6), (.03, -.003, .192, -1.2))):
-    lay = smoothed(box('ClothLayer', (w, .132, .011), A(dx, ty, 0), WOOL, rot=(0, 0, math.radians(rz)), bevel=.004), 2)
-    paint(lay, [(STRIPE, lambda c, n: abs(abs(c.x - 52.5) - .05) < .007)])   # two red bands across each layer
-    put(lay, cf)
-put(tube('ClothFoldEdge', [A(-.1, .006, z) for z in (-.064, -.03, 0, .03, .064)], .0075, WOOL, seg=8), cf)
-put(tube('ClothFoldEdge2', [A(-.098, .03, z) for z in (-.062, -.03, 0, .03, .062)], .0072, WOOL, seg=8), cf)
-for k in range(9):   # the fringe, flopping off the top layer's end and down over the folds below
-    fz = -.052 + k * .013
-    put(tube('ClothFringe', [A(.098, .04, fz), A(.11, .036, fz + .002), A(.114, .02, fz - .001), A(.112, .006, fz)], .0019, FRINGE, seg=4), cf)
+# soft folded layers: rounded slabs, the top one lying a little askew, a rolled edge where the cloth folds over
+for k, (ty, dx, w, rz) in enumerate(((.005, 0, .18, 0), (.0145, .003, .176, 1.4), (.024, -.002, .172, -1.0))):
+    put(smoothed(box('ClothLayer', (w, .12, .009), A(dx, ty, 0), CLOTH, rot=(0, 0, math.radians(rz)), bevel=.0035), 2), cf)
+put(tube('ClothFoldEdge', [A(-.09, .005, z) for z in (-.058, -.03, 0, .03, .058)], .0062, CLOTH, seg=8), cf)
+put(tube('ClothFoldEdge2', [A(-.088, .024, z) for z in (-.056, -.028, 0, .028, .056)], .006, CLOTH, seg=8), cf)
 
 A = GA(53.2); cb = item('Item_clothBunch', 53.2)
-# a wad of wool in a fist: soft lumps and creases on the outside, flattened where it's pressed to the glass (z = 0)
-bunch = blob('ClothBunch', [{'co': A(0, 0, .02), 'r': .052, 'size': (1.3, 1.05, .45)},
-                            {'co': A(.03, .022, .03), 'r': .026, 'size': (1.4, .8, 1)}, {'co': A(-.032, .02, .028), 'r': .024, 'size': (1, 1.3, 1)},
-                            {'co': A(.008, -.024, .03), 'r': .026, 'size': (1.6, .7, 1)}, {'co': A(-.04, -.018, .024), 'r': .02},
-                            {'co': A(.052, -.045, .014), 'r': .018, 'size': (.8, 1.8, .5)}, {'co': A(.06, -.07, .01), 'r': .014, 'size': (.9, 1.5, .5)}], WOOL, res=.0045, ratio=.6)
-paint(bunch, [(STRIPE, lambda c, n: abs(((c.x - 53.2) + (c.z) * .6) % .06 - .03) < .006)])   # stripes wandering round the folds
+# blob sizes are in Blender axes (x, depth off the glass, height): every lump is thin in depth, so it reads as cloth, not a ball
+bunch = blob('ClothBunch', [{'co': A(0, 0, .01), 'r': .06, 'size': (1.25, .26, 1.05)},                 # the pad on the glass
+                            {'co': A(-.006, .012, .02), 'r': .05, 'size': (1.15, .26, .85)},          # the layer folded back over it
+                            {'co': A(0, .046, .017), 'r': .02, 'size': (2.9, .75, .7)},               # the rounded fold along the top
+                            {'co': A(.016, -.004, .027), 'r': .022, 'size': (1.5, .55, 1.1)},         # bunched where the palm presses
+                            {'co': A(-.03, .018, .026), 'r': .016, 'size': (1.6, .5, .9)},
+                            {'co': A(.036, -.072, .008), 'r': .024, 'size': (1.1, .3, 1.5)},          # the loose corner hanging out below
+                            {'co': A(.046, -.1, .006), 'r': .016, 'size': (.9, .3, 1.3)}], CLOTH, res=.004, ratio=.6)
 put(bunch, cb)
-for k in range(5):   # fringe on the corner that hangs out of the fist
-    put(tube('ClothBunchFringe', [A(.054 + k * .005, -.08 - k * .002, .012), A(.056 + k * .005, -.096 - k * .002, .014)], .0016, FRINGE, seg=4), cb)
 
 # ================================================================ the special visitors' gifts, their shelf, the mail sled
 # Visit_<key>: what each of the nine special visitors leaves on their first visit. Every one stands on its own base

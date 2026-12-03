@@ -4,11 +4,12 @@
 node_modules/
 dist/
 
-# Desktop app: build-app.js generates these from cabin-keeper.html, intro.js, menu-music.js and assets/.
+# Desktop app: build-app.js generates these from cabin-keeper.html, intro.js, menu-music.js, kc-splash.js and assets/.
 # main.js, preload.js and icon.png in app/ are hand-written and stay tracked.
 cabin-keeper/desktop/app/index.html
 cabin-keeper/desktop/app/intro.js
 cabin-keeper/desktop/app/menu-music.js
+cabin-keeper/desktop/app/kc-splash.js
 cabin-keeper/desktop/app/vendor/
 cabin-keeper/desktop/app/assets/
 cabin-keeper/desktop/app/fonts/
