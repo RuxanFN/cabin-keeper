@@ -902,7 +902,7 @@ const vmScene = new THREE.Scene();   // first-person hands, drawn on top of the 
 
 /* ---------- Blender-built models (assets/*.glb), with the old shapes as a fallback ---------- */
 const MODELS = {};
-await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json'], ['notebook', 'assets/notebook.json']].map(([k, url]) =>
+await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json'], ['notebook', 'assets/notebook.json'], ['trees', 'assets/trees.json'], ['pond', 'assets/pond.json']].map(([k, url]) =>
   new Promise(res => new GLTFLoader().load(url, g => { MODELS[k] = g.scene; res(); }, undefined, e => { console.warn('Model failed to load, using built-in shapes:', url, e); res(); }))));
 function furnClone(name){
   const src = MODELS.furniture && MODELS.furniture.getObjectByName(name);
@@ -939,6 +939,11 @@ function extraClone(name){
   o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true;
     if (m.material && /^WatchGlass/.test(m.material.name)){ m.material.transparent = true; m.material.opacity = .18; m.material.depthWrite = false; m.castShadow = false; } } });   // the watch crystal
   return o;
+}
+function pondClone(name){   // pond.glb (build_pond.py): the dock, its lantern, the shore stones and frozen reeds, the stump
+  const src = MODELS.pond && MODELS.pond.getObjectByName(name); if (!src) return null;
+  const o = src.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
+  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } }); return o;
 }
 function tintMaterial(root, name, hex){ root.traverse(m => { if (m.isMesh && m.material && m.material.name === name){ m.material = m.material.clone(); m.material.color.setHex(hex); } }); }
 function itemClone(name){
@@ -2137,8 +2142,21 @@ axe.traverse(o => { o.userData.id = 'axe'; });
 mesh(new THREE.BoxGeometry(.32, .9, .32), MAT.invisible, 0, .32, 0, axe, { cast:false }).userData.id = 'axe';
 
 // Trees, drifts, fence, mailbox, a snowman
-function pine(x, z, s){
+// The pines come from blender/build_trees.py (Tree_pine1..4, Tree_young, Tree_far): boughs with snow settled on top. Their
+// needles and snow get a faint cool glow of their own, so at night they keep their shape instead of going black.
+const TREE_KINDS = ['Tree_pine1', 'Tree_pine2', 'Tree_pine3', 'Tree_pine4'];
+if (MODELS.trees){
+  const glow = { Needles:[0x16301F, .6], NeedlesB:[0x16301F, .6], NeedlesTip:[0x1E3A26, .6], NeedlesDark:[0x0A1810, .5], TreeSnow:[0x2A3548, .45], TreeSnowShade:[0x222C3E, .45], Bark:[0x140D08, .5], BarkDark:[0x140D08, .4], BarkLight:[0x140D08, .5] };
+  MODELS.trees.traverse(o => { if (o.isMesh && glow[o.material.name]){ const [c, k] = glow[o.material.name]; o.material.emissive.setHex(c); o.material.emissiveIntensity = k; o.material.flatShading = true; o.material.needsUpdate = true; } });
+}
+function treeClone(kind){
+  const src = MODELS.trees && MODELS.trees.getObjectByName(kind); if (!src) return null;
+  const o = src.clone(true); o.position.set(0, 0, 0); o.name = kind;
+  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } }); return o;
+}
+function pine(x, z, s, kind){
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); g.rotation.y = R() * 6; scene.add(g);
+  const t = treeClone(kind || TREE_KINDS[(Math.abs(x * 7.3 + z * 3.1) | 0) % TREE_KINDS.length]); if (t){ g.add(t); return g; }
   if (MODELS.furniture){ const m = furnClone('Item_pine'); if (m){ g.add(m); return g; } }
   mesh(new THREE.CylinderGeometry(.12, .16, .8, 5), MAT.trunk, 0, .4, 0, g);
   for (let i = 0; i < 4; i++){
@@ -2148,16 +2166,54 @@ function pine(x, z, s){
   }
   return g;
 }
-for (let i = 0; i < 70; i++){
-  const a = R() * Math.PI * 2, d = 12 + R() * 34, x = Math.cos(a) * d, z = Math.sin(a) * d;
-  if (z > 3 && Math.abs(x) < 7 && d < 16) continue;
-  if ((Math.abs(Math.abs(x) - 8.2) < 1.3 && z > -14.2 && z < 12.5) || ((Math.abs(z - 11.2) < 1.3 || Math.abs(z + 13) < 1.3) && Math.abs(x) < 9.5) || (Math.abs(x) < 8.2 && z > -13 && z < 11.2)) continue;   // keep the fence line, the yard and the pond garden clear
-  pine(x, z, .8 + R() * .9);
+/* The woods round the cabin, in three depths: scattered pines and young trees just past the fence, a thicker wood behind
+   them, and a ring of cheap silhouettes fading into the fog. Trees keep their distance from one another (bigger trees
+   more), thin out near the fence and gather into loose stands further back. All of it is instanced: one draw per tree
+   kind and material. */
+const FOREST_DECOR = [];
+{
+  const fr = rng(2412), placed = [];
+  const clearOf = (x, z) => !((Math.abs(Math.abs(x) - 8.2) < 1.6 && z > -14.5 && z < 12.8) || ((Math.abs(z - 11.2) < 1.6 || Math.abs(z + 13) < 1.6) && Math.abs(x) < 9.8) || (Math.abs(x) < 8.2 && z > -13 && z < 11.2))   // the fence line, the yard and the pond garden
+    && !(z > 3 && Math.abs(x) < 7 && Math.hypot(x, z) < 16) && !(z > 11 && Math.abs(x - 1) < 2.2 && z < 30)   // the view out the front gate, and the lane past it
+    && ![[-11.5, 3.5], [11.8, -2.5], [10.2, 9.5], [-10.5, -6.5], [9.8, -9], [-9.5, 6], [9.4, 4.5]].some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 1.7);   // the boulders and shrubs out past the fence
+  const kindAt = () => { const k = fr(); return k < .34 ? 'Tree_pine1' : k < .58 ? 'Tree_pine2' : k < .78 ? 'Tree_pine3' : 'Tree_pine4'; };
+  const tryPlace = (d0, d1, n, kind, s0, s1, gap, cast) => {
+    for (let i = 0, tries = 0; i < n && tries < n * 40; tries++){
+      const a = fr() * Math.PI * 2, d = d0 + Math.sqrt(fr()) * (d1 - d0), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (!clearOf(x, z)) continue;
+      const s = s0 + fr() * (s1 - s0), r = gap * s;
+      if (placed.some(p => Math.hypot(p.x - x, p.z - z) < (p.r + r) * .62)) continue;   // crowns may brush, trunks never crowd
+      const k = typeof kind === 'function' ? kind() : kind;
+      placed.push({ x, z, r }); FOREST_DECOR.push({ kind:k, x, z, s, sy:.88 + fr() * .26, ry:fr() * 6.283, cast }); i++;
+    }
+  };
+  tryPlace(10.5, 20, 46, kindAt, .7, 1.25, 1.5, true);         // just past the fence: a loose scatter
+  tryPlace(10.5, 18, 22, 'Tree_young', .7, 1.3, .8, true);      // young pines at the wood's edge
+  tryPlace(20, 40, 95, kindAt, .85, 1.4, 1.5, false);           // the wood behind
+  tryPlace(38, 72, 150, 'Tree_far', 1.0, 1.7, 1.6, false);      // the far ring, fading into the fog
 }
+function buildForest(){
+  if (!MODELS.trees || !FOREST_DECOR.length) return false;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3();
+  for (const kind of new Set(FOREST_DECOR.map(t => t.kind))) for (const cast of [true, false]){
+    const list = FOREST_DECOR.filter(t => t.kind === kind && t.cast === cast); if (!list.length) continue;
+    const src = MODELS.trees.getObjectByName(kind); if (!src) continue;
+    src.updateMatrixWorld(true); const inv = src.matrixWorld.clone().invert();
+    src.traverse(o => {
+      if (!o.isMesh) return;
+      const rel = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+      const im = new THREE.InstancedMesh(o.geometry, o.material, list.length);
+      list.forEach((t, i) => { m4.compose(new THREE.Vector3(t.x, 0, t.z), q.setFromAxisAngle(up, t.ry), one.set(t.s, t.s * t.sy, t.s)).multiply(rel); im.setMatrixAt(i, m4); });
+      im.castShadow = cast; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
+    });
+  }
+  return true;
+}
+if (!buildForest()) FOREST_DECOR.filter(t => t.kind !== 'Tree_far').forEach(t => pine(t.x, t.z, t.s * .9));   // no trees.json: the older single pine
 /* ---------- The forest: pines in the yard you can fell for logs ---------- */
 const CHOP_SPOTS = [[-6.2, 9.5, 1.1], [6.5, 9.0, 1.3], [-7.5, 5.5, .9], [7.6, 4.0, 1.0], [-3.3, 9.9, .9], [-.9, 10.1, .85], [6.9, 6.95, .95], [-5.6, 7.3, .8]];
 const forest = CHOP_SPOTS.map(([x, z, sc], i) => {
-  const g = pine(x, z, sc);
+  const g = pine(x, z, sc, ['Tree_yard1', 'Tree_yard2', 'Tree_yard2', 'Tree_yard1', 'Tree_yard1', 'Tree_yard2', 'Tree_yard1', 'Tree_yard2'][i]);
   mesh(new THREE.CylinderGeometry(.45, .45, 2.4, 8), MAT.invisible, 0, 1.2, 0, g, { cast:false });
   tag(g, 'pine' + i);
   const col = collider(x - .38 * sc, x + .38 * sc, z - .38 * sc, z + .38 * sc);
@@ -2186,7 +2242,7 @@ function hitTree(i){
   player.shake = 1.6 + frac; MG.fovKick = -2.4 - frac * 2; hitStop(.05 + frac * .03);
   SFX.chop(); tone({ freq:120, to:55, dur:.3, vol:.2, verb:.35 }); comboNote(done * 2, false);   // each bite rings a little higher
   noiseHit({ dur:.09, type:'bandpass', freq:1400 + done * 150, q:1.2, vol:.1, buf:'brown' });       // the crack of the bite
-  const dx = T.x - player.pos.x, dz = T.z - player.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, r = .165 * T.s;
+  const dx = T.x - player.pos.x, dz = T.z - player.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, r = (MODELS.trees ? .2 : .165) * T.s;
   // the notch grows toward you
   const nh = .04 + frac * .12; T.notch.visible = true; T.notch.position.set(T.x - ux * r, .2 * T.s, T.z - uz * r); T.notch.rotation.set(0, Math.atan2(ux, uz), 0);
   T.notch.scale.set(.15 * T.s + frac * .06, nh, 1);
@@ -7243,7 +7299,7 @@ const PIT_AT = [5.9, -5.9], HUT_AT = [-1.5, -12.35];   // the hut: on the far sh
   const g = new THREE.Group(); g.position.set(PIT_AT[0], 0, PIT_AT[1]); scene.add(g);
   const m = propClone('Prop_firepit');
   if (m){ g.add(m);
-    const light = new THREE.PointLight(0xFF9A4A, 0, 8, 1.8); light.position.set(0, .75, 0); g.add(light); OUT.pit = { g, light };
+    const light = new THREE.PointLight(0xFF9A4A, 0, 11, 1.6); light.position.set(0, .75, 0); g.add(light); OUT.pit = { g, light };
     tag(mesh(new THREE.CylinderGeometry(.62, .62, .6, 8), MAT.invisible, 0, .3, 0, g, { cast:false }), 'firepit');
     collider(PIT_AT[0] - .75, PIT_AT[0] + .75, PIT_AT[1] - .75, PIT_AT[1] + .75); }
 }
@@ -7410,7 +7466,7 @@ rocker.rotation.order = 'YXZ';   // so the rock is a pitch about the chair's own
   scene.children.filter(o => o.name === 'Cabin_porch' || o.name === 'Item_shelf').forEach(o => bakeStatic(o));
   const rack = woodpile.children.find(o => o.name === 'Item_woodrack'); if (rack) bakeStatic(rack);
   // every pine (the yard ones keep their group, so felling and shaking still work)
-  scene.children.forEach(o => { if (!o.isMesh && o.getObjectByName('Item_pine')) bakeStatic(o); });
+  scene.children.forEach(o => { if (!o.isMesh && (o.getObjectByName('Item_pine') || o.children.some(c => /^Tree_/.test(c.name)))) bakeStatic(o); });
 }
 // Chalkboard menu by the pantry: pick tonight's recipe
 const menuBoard = new THREE.Group(); menuBoard.position.set(-3.96, 1.5, -1.05); menuBoard.rotation.y = Math.PI / 2; scene.add(menuBoard);
@@ -10292,14 +10348,14 @@ const pondGroup = new THREE.Group(); scene.add(pondGroup);
 // The water in the ice hole: deep teal fading to near-black in the middle, little wind ripples, rings spreading from the bobber,
 // moonlight glinting off the crests, the sky in it at a glancing angle, a frosty slush lip at the ice edge, warm brazier light.
 const WATER_MAT = new THREE.ShaderMaterial({
-  uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime:{ value:0 }, uR:{ value:1.04 }, uBob:{ value:new THREE.Vector3(0, -9, 0) }, uBobAmp:{ value:0 }, uGlow:{ value:new THREE.Color(0xFF9A4A) }, uGlowAmt:{ value:0 } }]),
+  uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime:{ value:0 }, uR:{ value:1.04 }, uBob:{ value:new THREE.Vector3(0, -9, 0) }, uBobAmp:{ value:0 }, uGlow:{ value:new THREE.Color(0xFF9A4A) }, uGlowAmt:{ value:0 }, uLamp:{ value:new THREE.Vector3(0, -50, 0) }, uBrz:{ value:new THREE.Vector3(0, -50, 0) } }]),
   fog:true, transparent:true,
   vertexShader:`varying vec2 vP; varying vec3 vW;
     #include <fog_pars_vertex>
     void main(){ vP = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
     }`,
-  fragmentShader:`uniform float uTime, uR, uBobAmp, uGlowAmt; uniform vec3 uBob, uGlow; varying vec2 vP; varying vec3 vW;
+  fragmentShader:`uniform float uTime, uR, uBobAmp, uGlowAmt; uniform vec3 uBob, uGlow, uLamp, uBrz; varying vec2 vP; varying vec3 vW;
     #include <fog_pars_fragment>
     void main(){
       float r = length(vP) / uR;
@@ -10321,6 +10377,11 @@ const WATER_MAT = new THREE.ShaderMaterial({
       col += uGlow * uGlowAmt * .25 * (.2 + .6 * fres) * (.6 + .4 * h);            // the brazier's warmth
       col += vec3(.4, .5, .6) * max(ring, 0.0) * .12;                       // bright crests on the bobber's rings
       col *= .3; col += vec3(.5, .6, .75) * sp * .4;   // the scene is exposed for a dark night: keep the hole darker than the snow round it
+      // the dock lantern and the brazier glinting on the ripples: a broken warm streak toward you, brighter on the crests
+      vec3 Ll = normalize(uLamp - vW); float sl = pow(max(dot(n, normalize(Ll + v)), 0.0), 70.0) / (1.0 + dot(uLamp - vW, uLamp - vW) * .25);
+      vec3 Lb = normalize(uBrz - vW); float sb = pow(max(dot(n, normalize(Lb + v)), 0.0), 50.0) / (1.0 + dot(uBrz - vW, uBrz - vW) * .15) * uGlowAmt * 2.0;
+      col += vec3(1.0, .66, .32) * (sl * 1.1 + sb) * (.75 + .5 * h);
+      col += vec3(1.0, .62, .3) * .012 / (1.0 + dot(uLamp.xz - vW.xz, uLamp.xz - vW.xz) * 1.5);   // the lantern's soft pool on the water
       float edge = smoothstep(.84, .985, r + h * .025);
       col = mix(col, vec3(.05, .07, .09) + h * .006, edge * .85);               // a lip of frosty slush where the water meets the ice
       gl_FragColor = vec4(col, mix(.9, 1.0, max(fres, edge)));
@@ -10332,6 +10393,44 @@ const WATER_MAT = new THREE.ShaderMaterial({
 var rackRod = [];   // var: applyGifts may ask about it before this line runs
 function updateRackRod(){ (rackRod || []).forEach(o => { o.visible = !(G && G.hasRod); }); }
 let pondWater = null, pondWaterBase = null; const fishShadows = [];
+/* The pond ice is not one flat colour: wind-streaked powder snow drifts across it in soft patches, the clear black ice
+   between them shows the depth (glossy, so the lantern, the brazier and the moon glint in it), fine white cracks run
+   through it, it frosts over toward the shore, and round the fishing hole it turns to grey wet slush. All in the shader,
+   so there are no flat decals lying on top. */
+function iceMaterial(){
+  const m = new THREE.MeshStandardMaterial({ color:0x8DB4CB, roughness:.12, metalness:.2, emissive:0x12283A, emissiveIntensity:.35, flatShading:true });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uPond = { value:new THREE.Vector4(POND.c[0], POND.c[1], POND.rx, POND.rz) }; sh.uniforms.uHole = { value:new THREE.Vector3(POND.hole[0], POND.hole[1], POND.holeR) };
+    sh.vertexShader = 'varying vec3 vIceW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIceW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = `varying vec3 vIceW; uniform vec4 uPond; uniform vec3 uHole;
+      float iH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float iN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(iH(i), iH(i + vec2(1, 0)), f.x), mix(iH(i + vec2(0, 1)), iH(i + vec2(1, 1)), f.x), f.y); }
+      float iF(vec2 p){ return iN(p) * .55 + iN(p * 2.1 + 3.7) * .3 + iN(p * 4.7 - 1.3) * .15; }
+    ` + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { vec2 w = vIceW.xz;
+        float e = length((w - uPond.xy) / uPond.zw);                                   // 0 in the middle, 1 at the shore
+        float dh = length(w - uHole.xy) / uHole.z;                                     // 1 at the fishing hole's rim
+        float powder = smoothstep(.56, .74, iF(vec2(w.x * .5, w.y * 1.8) + 2.)) * (.55 + .45 * smoothstep(.3, .9, e));   // streaks along the wind
+        powder *= smoothstep(1.25, 1.9, dh);                                           // swept off round the hole (people stand there)
+        float frost = smoothstep(.84, 1.0, e + (iN(w * 3.) - .5) * .1);               // frosted ice along the shore
+        float clear = (1. - powder) * (1. - frost) * smoothstep(.15, .55, iF(w * .9 + 9.));
+        float crk = 1. - smoothstep(.0, .035, abs(iF(w * 1.3 + 5.) - .5));              // fine cracks, a few
+        crk *= (1. - powder) * smoothstep(.55, .8, iN(w * .7 + 1.));
+        float slush = smoothstep(1.45, 1.05, dh);
+        vec3 ice = diffuseColor.rgb;
+        ice = mix(ice, vec3(.09, .19, .26), clear * .85);                               // clear black ice: you see down into it
+        ice = mix(ice, vec3(.78, .87, .93), frost * .8);
+        ice = mix(ice, vec3(.9, .94, .98), crk * .55);
+        ice = mix(ice, vec3(.6, .66, .72), slush * .7);                                // wet grey slush round the hole
+        ice = mix(ice, vec3(.9, .93, .97), powder * .85);
+        diffuseColor.rgb = ice;
+        roughnessFactor = mix(mix(roughnessFactor, .05, clear), .95, max(max(powder, frost * .7), slush * .5));
+        iceMetal = 1. - max(powder, frost * .6); }`)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= iceMetal;')
+      .replace('void main() {', 'void main() {\n float iceMetal = 1.;');
+  };
+  return m;
+}
 {
   const P = POND, rnd = rng(77);
   const edge = (a, k = 1) => [P.c[0] + Math.cos(a) * P.rx * k * (1 + Math.sin(a * 3 + .7) * .07 + Math.sin(a * 7) * .03), P.c[1] + Math.sin(a) * P.rz * k * (1 + Math.cos(a * 4) * .06)];
@@ -10340,34 +10439,60 @@ let pondWater = null, pondWaterBase = null; const fishShadows = [];
   const hole = new THREE.Path(); for (let i = 0; i <= 28; i++){ const a = i / 28 * Math.PI * 2, r = P.holeR * (1 + Math.sin(a * 5) * .06); const x = P.hole[0] + Math.cos(a) * r, z = P.hole[1] + Math.sin(a) * r; i ? hole.lineTo(x, -z) : hole.moveTo(x, -z); }
   shape.holes.push(hole);
   const iceGeo = new THREE.ExtrudeGeometry(shape, { depth:.06, bevelEnabled:false }); iceGeo.rotateX(-Math.PI / 2);
-  const ice = new THREE.Mesh(iceGeo, new THREE.MeshStandardMaterial({ color:0x8DB4CB, roughness:.12, metalness:.25, emissive:0x12283A, emissiveIntensity:.35, flatShading:true })); ice.position.y = -.04; ice.receiveShadow = true; pondGroup.add(ice);
+  const ice = new THREE.Mesh(iceGeo, iceMaterial()); ice.position.y = -.04; ice.receiveShadow = true; pondGroup.add(ice);
   tag(ice, 'ice');
-  // windblown snow lying on the ice
-  for (let i = 0; i < 11; i++){ const a = rnd() * Math.PI * 2, k = .35 + rnd() * .55, [x, z] = edge(a, k); if (Math.hypot(x - P.hole[0], z - P.hole[1]) < P.holeR + .5) continue;
-    const sn = mesh(new THREE.CircleGeometry(.3 + rnd() * .55, 7), MAT.snowPlain, x, .03, z, pondGroup, { cast:false }); sn.rotation.x = -Math.PI / 2; sn.scale.set(1.6, 1, 1); sn.rotation.z = rnd() * 3; }
   // the open water: dark, rippling, with fish shadows turning slowly beneath
   pondWater = mesh(new THREE.CircleGeometry(P.holeR * 1.04, 48), WATER_MAT, P.hole[0], -.015, P.hole[1], pondGroup, { cast:false });
+  { const bed = mesh(new THREE.CircleGeometry(P.holeR * 1.1, 32), new THREE.MeshBasicMaterial({ color:0x02070A }), P.hole[0], -.06, P.hole[1], pondGroup, { cast:false, receive:false }); bed.rotation.x = -Math.PI / 2; }   // the deep water under the hole: dark, so lit snow never shows through
   pondWater.rotation.x = -Math.PI / 2; pondWaterBase = pondWater.geometry.attributes.position.array.slice(); tag(pondWater, 'pond');
   for (let i = 0; i < 3; i++){ const sh = mesh(new THREE.CircleGeometry(.09, 10), new THREE.MeshBasicMaterial({ color:0x05121A, transparent:true, opacity:.55, depthWrite:false }), P.hole[0], -.035, P.hole[1], pondGroup, { cast:false });
     sh.rotation.x = -Math.PI / 2; sh.scale.set(2.4, 1, 1); sh.userData = { a:rnd() * 6, r:.25 + i * .2, sp:.25 + rnd() * .3 }; fishShadows.push(sh); }
   // broken ice round the hole
   for (let i = 0; i < 9; i++){ const a = rnd() * Math.PI * 2, r = P.holeR * (.75 + rnd() * .25);
     const ch = mesh(new THREE.DodecahedronGeometry(.06 + rnd() * .07, 0), new THREE.MeshStandardMaterial({ color:0xD8E8F0, roughness:.2, transparent:true, opacity:.9, flatShading:true }), P.hole[0] + Math.cos(a) * r, 0, P.hole[1] + Math.sin(a) * r, pondGroup, { cast:false }); ch.scale.y = .35; ch.userData.float = rnd() * 6; }
-  // the shore: snow banks, rocks, reeds
-  for (let i = 0; i < 26; i++){ const a = i / 26 * Math.PI * 2 + rnd() * .2, [x, z] = edge(a, 1.06);
-    if (Math.abs(x - P.dockX) < .8 && z > P.c[1]) continue;   // keep the dock's footing clear
-    if (Math.abs(x - HUT_AT[0]) < 1.2 && Math.abs(z - HUT_AT[1]) < 1.1) continue;   // and the ice hut's spot on the far shore
-    const b = mesh(new THREE.SphereGeometry(.28 + rnd() * .22, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), MAT.snowPlain, x, -.04, z, pondGroup, { cast:false }); b.scale.set(1.7, .28 + rnd() * .2, 1); b.rotation.y = -a;
+  // the shore: low drifts of the yard's own snow lapping onto the ice (same material, so the bank and the yard are one), a
+  // thin frosted ice shelf along the edge, a few stones half under the snow, reeds in two or three stands rather than
+  // dotted evenly round, and short frozen grass between
+  const clearShore = (x, z) => !(Math.abs(x - P.dockX) < .9 && z > P.c[1]) && !(Math.abs(x - HUT_AT[0]) < 1.3 && Math.abs(z - HUT_AT[1]) < 1.2) && Math.hypot(x - POND.brazier[0], z - POND.brazier[1]) > .7;
+  const pond2 = !!MODELS.pond;
+  for (let i = 0; i < 22; i++){ const a = i / 22 * Math.PI * 2 + rnd() * .2, [x, z] = edge(a, 1.07 + rnd() * .05);
+    if (!clearShore(x, z) || rnd() < .25) continue;
+    const b = mesh(pileGeo, pileMat, x, -.05, z, pondGroup, { cast:false }); b.scale.set(.6 + rnd() * .5, .2 + rnd() * .14, .32 + rnd() * .16); b.rotation.y = -a + Math.PI / 2 + (rnd() - .5) * .3; }
+  { const shelf = new THREE.Shape(), N2 = 72;   // the ice shelf: a ragged inner edge, frozen a touch proud of the pond ice
+    for (let i = 0; i <= N2; i++){ const [x, z] = edge(i / N2 * Math.PI * 2, 1.02); i ? shelf.lineTo(x, -z) : shelf.moveTo(x, -z); }
+    const inner = new THREE.Path(); for (let i = N2; i >= 0; i--){ const a = i / N2 * Math.PI * 2, k = .9 + (i % 2 ? .03 : 0) + gNoise(Math.cos(a) * 2 + 4, Math.sin(a) * 2) * .05, [x, z] = edge(a, k); i === N2 ? inner.moveTo(x, -z) : inner.lineTo(x, -z); }
+    shelf.holes.push(inner);
+    const sg = new THREE.ExtrudeGeometry(shelf, { depth:.012, bevelEnabled:false }); sg.rotateX(-Math.PI / 2);
+    const sm = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color:0xC8DAE6, roughness:.45, metalness:.1, emissive:0x1A2A3A, emissiveIntensity:.35, flatShading:true }));
+    sm.position.y = .018; sm.receiveShadow = true; pondGroup.add(sm); tag(sm, 'ice'); }
+  if (pond2){
+    [[.35, 1.1, 1, 1.1], [1.25, 1.12, 2, .8], [2.2, 1.1, 3, 1.25], [3.4, 1.12, 1, .9], [4.3, 1.08, 2, 1.0], [5.5, 1.12, 3, .85], [2.75, 1.16, 2, .7]].forEach(([a, k, n, sc]) => {
+      const [x, z] = edge(a, k); if (!clearShore(x, z)) return; const st = pondClone('Pond_stone' + n); if (!st) return;
+      st.position.set(x, -.02, z); st.rotation.y = rnd() * 6; st.scale.setScalar(sc); pondGroup.add(st); });
+    // reed stands where the shore is shallow: the far left, the far right, and a few by the dock's foot
+    [[2.75, 6, .12], [.55, 5, .1], [1.75, 3, .08], [5.05, 3, .1]].forEach(([a0, n, spread]) => { for (let i = 0; i < n; i++){
+      const a = a0 + (rnd() - .5) * spread * 4, [x, z] = edge(a, .95 + rnd() * .1); if (!clearShore(x, z)) continue;
+      const rd = pondClone(i % 3 === 2 ? 'Pond_reedsB' : 'Pond_reedsA'); if (!rd) continue;
+      rd.position.set(x, -.02, z); rd.rotation.y = rnd() * 6; rd.scale.setScalar(.8 + rnd() * .45); pondGroup.add(rd); } });
+    for (let i = 0; i < 9; i++){ const a = rnd() * Math.PI * 2, [x, z] = edge(a, 1.12 + rnd() * .12); if (!clearShore(x, z)) continue;   // frozen grass poking through
+      const g = pondClone('Pond_reedsB'); if (g){ g.position.set(x, -.03, z); g.rotation.y = rnd() * 6; g.scale.set(.7, .5 + rnd() * .3, .7); pondGroup.add(g); } }
+    // a sawn stump to sit on by the brazier
+    const sp = pondClone('Pond_stump'); if (sp){ sp.position.set(POND.brazier[0] - .75, 0, POND.brazier[1] + .35); sp.rotation.y = 2.4; pondGroup.add(sp); collider(POND.brazier[0] - 1.0, POND.brazier[0] - .5, POND.brazier[1] + .1, POND.brazier[1] + .6); }
+  } else for (let i = 0; i < 26; i++){ const a = i / 26 * Math.PI * 2 + rnd() * .2, [x, z] = edge(a, 1.06);   // (older models: the first shore)
+    if (!clearShore(x, z)) continue;
     if (rnd() < .45){ const rk = extraClone(rnd() < .5 ? 'Pond_rock1' : 'Pond_rock2'); if (rk){ rk.position.set(x + (rnd() - .5) * .4, -.02, z + (rnd() - .5) * .4); rk.rotation.y = rnd() * 6; rk.scale.setScalar(.8 + rnd() * .7); pondGroup.add(rk); } }
     if (rnd() < .4){ const [rx, rz] = edge(a + (rnd() - .5) * .1, .97), rd = extraClone('Pond_reeds'); if (rd){ rd.position.set(rx, -.02, rz); rd.rotation.y = rnd() * 6; rd.scale.setScalar(.85 + rnd() * .4); pondGroup.add(rd); } }
   }
-  // the dock: weathered planks out over the ice to the open water, on posts
-  { const d = extraClone('Pond_dock'); if (d){ d.position.set(P.dockX, 0, P.dock0); pondGroup.add(d); } }
+  // the dock: weathered planks out over the ice to the open water, on posts, a lantern on a pole at its far corner
+  { const d = pondClone('Pond_dock2') || extraClone('Pond_dock'); if (d){ d.position.set(P.dockX, 0, P.dock0); pondGroup.add(d);
+    const lamp = d.getObjectByName('DockLamp');
+    if (lamp){ glowLantern(d, 1.1); d.traverse(o => { if (o.isMesh && /LanternGlass|LanternFlame/.test(o.material.name)) o.castShadow = false; });
+      const l = new THREE.PointLight(0xFFB566, 3.2, 7, 1.5); lamp.add(l); POND.lamp = l; POND.lampAt = new THREE.Vector3(); } } }
   collider(P.dockX - .6, P.dockX + .6, -12.4, P.dock1 - .15);   // the hole and the ice past the dock: no walking on thin ice
   // Ada's rod rack at the head of the dock
   { const rk = extraClone('Pond_rack'); if (rk){ rk.traverse(o => { if (o.isMesh && /RackRod/.test(o.name)) rackRod.push(o); }); { const hb = mesh(new THREE.BoxGeometry(.25, 1.3, .25), MAT.invisible, 0, .7, 0, rk, { cast:false }); rackRod.push(hb); } rackRod.forEach(o => tag(o, 'rodrack')); rk.position.set(P.dockX + .95, 0, P.dock0 + .35); rk.rotation.y = -Math.PI / 2 + .2; pondGroup.add(rk); collider(P.dockX + .8, P.dockX + 1.1, P.dock0 + .05, P.dock0 + .65); } }
   // pines round the back of the garden
-  [[-6.6, -11.8, 1.2], [-4.4, -12.4, 1.0], [3.6, -12.3, 1.25], [6.4, -11.2, 1.05], [6.8, -7.6, .9], [-6.9, -8.4, .95], [1.2, -12.6, .8]].forEach(([x, z, sc]) => { pine(x, z, sc); collider(x - .3 * sc, x + .3 * sc, z - .3 * sc, z + .3 * sc); });
+  [[-6.6, -11.8, 1.2], [-4.4, -12.4, 1.0], [3.6, -12.3, 1.25], [6.4, -11.2, 1.05], [6.8, -7.6, .9], [-6.9, -8.4, .95], [1.2, -12.6, .8]].forEach(([x, z, sc], i) => { pine(x, z, sc, TREE_KINDS[(i * 3 + 1) % 4]); collider(x - .3 * sc, x + .3 * sc, z - .3 * sc, z + .3 * sc); });
   // a pond collider for the ice that isn't by the dock: you fish from the planks, not the ice
   collider(P.c[0] - P.rx * .78, P.dockX - .55, P.c[1] - P.rz * .7, P.c[1] + P.rz * .55); collider(P.dockX + .55, P.c[0] + P.rx * .78, P.c[1] - P.rz * .7, P.c[1] + P.rz * .55);
 }
@@ -10377,7 +10502,7 @@ const brazier = new THREE.Group(); brazier.position.set(POND.brazier[0], 0, POND
   const flames = m && m.getObjectByName('BrazierFlames') || new THREE.Group();
   flames.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .9; o.material.depthWrite = false; o.castShadow = false; } });
   flames.visible = false; brazier.userData.flames = flames; brazier.userData.fy = flames.scale.y;
-  brazier.userData.light = new THREE.PointLight(0xFF9A4A, 0, 7, 1.8); brazier.userData.light.position.y = 1.0; brazier.add(brazier.userData.light);
+  brazier.userData.light = new THREE.PointLight(0xFF9A4A, 0, 9, 1.6); brazier.userData.light.position.y = 1.0; brazier.add(brazier.userData.light);
   mesh(new THREE.CylinderGeometry(.32, .32, 1, 8), MAT.invisible, 0, .5, 0, brazier, { cast:false });
   tag(brazier, 'brazier'); collider(POND.brazier[0] - .3, POND.brazier[0] + .3, POND.brazier[1] - .3, POND.brazier[1] + .3);
 }
@@ -10468,7 +10593,9 @@ function updateFishing(dt, t){
   // the water ripples, ice chunks bob, fish shadows circle; the brazier flickers
   if (pondWater){ const U_ = WATER_MAT.uniforms; U_.uTime.value = t;
     const bobbing = FISH.on && FISH.phase !== 'cast'; if (bobbing) U_.uBob.value.copy(FISH.at); U_.uBobAmp.value = lerp(U_.uBobAmp.value, bobbing ? (FISH.phase === 'reel' ? .9 : FISH.phase === 'bite' ? 1 : .35) : 0, Math.min(1, dt * 3));
-    U_.uGlowAmt.value = N && N.brazier ? .45 + Math.sin(t * 9) * .05 : 0; }
+    U_.uGlowAmt.value = N && N.brazier ? .45 + Math.sin(t * 9) * .05 : 0;
+    if (POND.lamp){ POND.lamp.getWorldPosition(U_.uLamp.value); POND.lamp.intensity = 3.2 + Math.sin(t * 5.3) * .1 + Math.sin(t * 13.1) * .06; }   // a lantern flame, barely flickering
+    U_.uBrz.value.set(POND.brazier[0], 1.0, POND.brazier[1]); }
   if (false){ const pa = pondWater.geometry.attributes.position, b = pondWaterBase;
     for (let i = 0; i < pa.count; i++){ const x = b[i * 3], y = b[i * 3 + 1], r = Math.hypot(x, y); pa.setZ(i, (Math.sin(x * 7 + t * 1.3) + Math.sin(y * 6 - t * 1.1)) * .004 + (FISH.on && FISH.phase !== 'cast' ? Math.sin(r * 30 - t * 6) * .003 * Math.max(0, 1 - Math.hypot(x - (FISH.at.x - POND.hole[0]), -y - (FISH.at.z - POND.hole[1])) * 2) : 0)); }
     pa.needsUpdate = true; pondWater.geometry.computeVertexNormals(); }
