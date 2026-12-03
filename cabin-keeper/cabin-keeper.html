@@ -91,7 +91,7 @@ kbd{font:11px/1 var(--f-pixel); background:var(--paper); color:var(--ink); borde
 .pop{position:absolute; left:50%; top:36%; transform:translate(-50%, -50%) scale(.6); font:400 26px/1.2 var(--f-pixel); letter-spacing:.08em; color:#FFF6E8; text-align:center; text-shadow:0 2px 0 var(--bar), 0 0 2px var(--bar), 0 0 18px rgba(255,170,80,.75); opacity:0; pointer-events:none; white-space:nowrap}
 .pop.gold{color:#FFE3A0; text-shadow:0 2px 0 #5A2E16, 0 0 2px #5A2E16, 0 0 24px rgba(255,200,90,1)}
 .pop.miss{color:#F3E3CC; font-size:20px; text-shadow:var(--glow)}
-.coinfly img{width:22px; height:22px; image-rendering:pixelated; vertical-align:-4px}
+.coinfly img{width:20px; height:20px; image-rendering:pixelated; vertical-align:-4px}
 .coinfly{position:absolute; left:50%; top:46%; font:400 18px var(--f-pixel); color:#FFD98A; text-shadow:0 2px 0 var(--bar), 0 0 10px rgba(255,190,90,.8); pointer-events:none; animation:coinfly 1.1s ease-out forwards}
 @keyframes coinfly{0%{opacity:0; transform:translate(-50%, 0) scale(.6)} 20%{opacity:1; transform:translate(-50%, -14px) scale(1.15)} 100%{opacity:0; transform:translate(-50%, -70px) scale(1)}}
 .pop.go{animation:popgo 1.3s ease-out forwards}
@@ -225,11 +225,11 @@ body.convo-on .tutcard, body.convo-on .tutarrow{opacity:0}
 .rc{display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border-radius:12px; background:rgba(255,246,232,.06); border:1.5px solid rgba(255,236,206,.16); animation:rcin .35s ease backwards}
 .rc.want{border-color:rgba(255,210,120,.65); background:rgba(255,200,110,.1); box-shadow:0 0 18px rgba(255,190,100,.12)}
 .rc.locked{opacity:.5; filter:grayscale(.7)}
-.rc > img.px{width:56px; height:56px; margin:0; flex:none}
+.rc > img.px{width:64px; height:64px; margin:0; flex:none}
 .rc b{display:block; font-family:var(--f-pixel); font-weight:400; font-size:15px; letter-spacing:.05em}
 .rc .ings{display:flex; flex-wrap:wrap; align-items:center; gap:2px 4px; margin-top:6px; font-weight:800; font-size:13.5px}
 .rc .ing{display:inline-flex; align-items:center; gap:3px}
-.rc .ing img.px{width:28px; height:28px; margin:0}
+.rc .ing img.px{width:32px; height:32px; margin:0}
 .rc .ing.opt{opacity:.7}
 .rc .ing.opt em{font-style:normal; font-size:11px; opacity:.8}
 .rc .plus{opacity:.55; font-weight:800}
@@ -294,7 +294,7 @@ body.convo-on .tutcard, body.convo-on .tutarrow{opacity:0}
 @keyframes shiver{25%{transform:translateX(-1px) rotate(-4deg)}75%{transform:translateX(1px) rotate(4deg)}}
 
 .hud .item{padding:0; min-width:64px; gap:2px}
-.hud .item .tile{background:transparent; border:none; width:42px; height:42px}
+.hud .item .tile{background:transparent; border:none; width:48px; height:48px}
 .hud .item .tile svg{width:38px; height:38px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.65)); animation:float 2.6s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-3px)}}
 .hud .item .n{text-shadow:var(--glow); font-size:12px}
@@ -396,11 +396,11 @@ body.hud-off .tutcard, body.hud-off .tutarrow{display:none}
 .hud .chores .wi{font-size:13px; margin-left:1px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 .hud .chores .wi.low{filter:drop-shadow(0 0 4px #FF6A50); animation:pulse 1.1s ease-in-out infinite}
 .hud .chores .dim, .hud .chores li.dim{opacity:.7; font-weight:600}
-img.px{image-rendering:pixelated; image-rendering:crisp-edges; vertical-align:middle; margin-right:6px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
-.tile img.px{margin:0; width:24px; height:24px}
-.hud .meter .tile img.px{width:28px; height:28px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+img.px{image-rendering:crisp-edges; image-rendering:pixelated; vertical-align:middle; margin-right:6px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.tile img.px{margin:0; width:32px; height:32px}
+.hud .meter .tile img.px{width:32px; height:32px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
 .hud .meter.low .tile img.px{animation:shiver .5s ease-in-out infinite}
-.hud .item .tile img.px{width:42px; height:42px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.65)); animation:float 2.6s ease-in-out infinite}
+.hud .item .tile img.px{width:48px; height:48px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.65)); animation:float 2.6s ease-in-out infinite}
 .s.coins img.px{width:20px; height:20px; margin:0 6px 0 0}
 #stormWord img.px{width:22px; height:22px}
 .hud .chores li.urgent{color:#FFB8A0}
@@ -3305,7 +3305,7 @@ MG.axePh = 0;
 function hitStop(sec){ MG.hitStop = Math.max(MG.hitStop, sec); }
 function comboNote(n, perfect){ if (!A.ctx) return; const f0 = 392 * Math.pow(2, Math.min(n, 14) * 2 / 12); tone({ freq:f0, dur:.22, type:'triangle', vol:.09, verb:.25 }); tone({ t:.05, freq:f0 * (perfect ? 2 : 1.5), dur:.3, vol:.05, verb:.35 }); if (perfect) tone({ t:.1, freq:f0 * 3, dur:.35, vol:.025, verb:.5 }); }
 function jackpotSound(){ if (!A.ctx) return; [784, 988, 1175, 1568, 1976].forEach((fq, i) => tone({ t:i * .06, freq:fq, dur:.5, type:'triangle', vol:.07, verb:.5 })); }
-function coinFly(n){ G.coins += n; G.earned += n; const el = document.createElement('div'); el.className = 'coinfly'; el.innerHTML = '+' + n + ' ' + pxImg('coin', 22); $('#coinflies').appendChild(el); setTimeout(() => el.remove(), 1200); }
+function coinFly(n){ G.coins += n; G.earned += n; const el = document.createElement('div'); el.className = 'coinfly'; el.innerHTML = '+' + n + ' ' + pxImg('coin', 20); $('#coinflies').appendChild(el); setTimeout(() => el.remove(), 1200); }
 function meterPulse(){ const m = $('#mgMeter'); m.classList.remove('pulse'); void m.offsetWidth; m.classList.add('pulse'); }
 function popStyled(text, sub, kind){ pop(text, sub); const el = $('#pop'); el.classList.toggle('gold', kind === 'gold'); el.classList.toggle('miss', kind === 'miss'); }
 const streakFlames = n => n >= 2 ? '🔥'.repeat(Math.min(5, Math.floor(n / 2))) + ' ×' + n : '';
@@ -6505,7 +6505,7 @@ function porchBubbleTex(want){
     g.beginPath(); g.roundRect(10, 8, 108, 84, 24); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(54, 90); g.lineTo(64, 116); g.lineTo(76, 90); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#FFF6E8'; g.fillRect(56, 84, 18, 9);
-    g.imageSmoothingEnabled = false; g.drawImage(pxCanvas(want), 34, 18, 60, 60);
+    g.imageSmoothingEnabled = false; g.drawImage(pxCanvas(want), 32, 16, 64, 64);
   }));
 }
 function porchClear(){
@@ -6919,11 +6919,11 @@ function drawNeedBubble(g){
     c.lineWidth = 6; c.strokeStyle = '#E8DCC7'; c.beginPath(); c.arc(cx, cy, 27, 0, Math.PI * 2); c.stroke();
     c.strokeStyle = f > .5 ? '#6E9B5B' : f > .25 ? '#E0A13C' : '#C9473A';
     c.beginPath(); c.arc(cx, cy, 27, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); c.stroke();
-    c.imageSmoothingEnabled = false; c.drawImage(pxCanvas(k === 'food' ? (g.data.likes === 'porridge' ? 'porridge' : 'bowl') : NEED_PX[k]), cx - 24, cy - 24, 48, 48);
+    c.imageSmoothingEnabled = false; c.drawImage(pxCanvas(k === 'food' ? DISH_PX[g.data.likes] || 'bowl' : NEED_PX[k]), cx - 24, cy - 24, 48, 48);
   });
   if (g.avoid && g.state === 'sitting'){
     const cx = x0 + 46 + keys.length * 66, cy = 45;
-    c.imageSmoothingEnabled = false; c.drawImage(pxCanvas({ onion:'onion', mushroom:'mushroom', dairy:'milk', potato:'potato' }[g.avoid.key] || 'onion'), cx - 22, cy - 22, 44, 44);
+    c.imageSmoothingEnabled = false; c.drawImage(pxCanvas({ onion:'onion', mushroom:'mushroom', dairy:'milk', potato:'potato' }[g.avoid.key] || 'onion'), cx - 24, cy - 24, 48, 48);
     c.strokeStyle = '#C9473A'; c.lineWidth = 6; c.beginPath(); c.arc(cx, cy, 25, 0, Math.PI * 2); c.moveTo(cx - 18, cy + 18); c.lineTo(cx + 18, cy - 18); c.stroke();
   }
   g.bubbleTex.needsUpdate = true;
@@ -7591,16 +7591,12 @@ function resetGuests(){
 const bubbleCache = {};
 function bubbleTex(dish){
   if (bubbleCache[dish]) return bubbleCache[dish];
-  const col = '#' + (RECIPES[dish] ? RECIPES[dish].color : 0xC9792E).toString(16).padStart(6, '0');
   return bubbleCache[dish] = canvasTex(128, 128, g => {
     g.lineJoin = 'round'; g.fillStyle = '#FFF6E8'; g.strokeStyle = '#33241F'; g.lineWidth = 5;
     g.beginPath(); g.roundRect(10, 8, 108, 84, 24); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(54, 90); g.lineTo(64, 116); g.lineTo(76, 90); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#FFF6E8'; g.fillRect(56, 84, 18, 9);
-    g.fillStyle = '#C98582'; g.beginPath(); g.moveTo(30, 52); g.lineTo(98, 52); g.arc(64, 52, 34, 0, Math.PI); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = col; g.beginPath(); g.ellipse(64, 52, 30, 7, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#9A8A80'; g.lineWidth = 4; g.lineCap = 'round';
-    for (const x of [50, 64, 78]){ g.beginPath(); g.moveTo(x, 42); g.quadraticCurveTo(x - 7, 33, x, 22); g.stroke(); }
+    g.imageSmoothingEnabled = false; g.drawImage(pxCanvas(DISH_PX[dish] || 'bowl'), 32, 16, 64, 64);   // the same pixel bowl as everywhere else
   });
 }
 const KEEPSAKES = {
@@ -9013,7 +9009,7 @@ function renderLedger(earned){
   panel.innerHTML = `<div class="gkick">Morning after night ${G.night}${G.night <= FINAL_NIGHT ? ' of ' + FINAL_NIGHT : ''} · ${REP_TIERS[repTier()].name}</div><h2 class="gtitle">${guests.length ? 'The inn ledger' : 'A quiet night'}</h2>
     ${guests.length ? `<ul class="ledger">${rows}</ul>` : `<p>Just you, ${G.catName}, and the fire.</p>`}
     ${storyHtml}${letterHtml}${turned}
-    ${G.night !== FINAL_NIGHT ? `<div class="forecast">${pxIcon(weatherKind(G.plan.event, .5), 40)}<div><b>Tomorrow night</b>${G.plan.event ? EVENTS[G.plan.event].fore : 'Steady snow. Nothing out of the ordinary.'}</div></div>` : ''}
+    ${G.night !== FINAL_NIGHT ? `<div class="forecast">${pxIcon(weatherKind(G.plan.event, .5), 44)}<div><b>Tomorrow night</b>${G.plan.event ? EVENTS[G.plan.event].fore : 'Steady snow. Nothing out of the ordinary.'}</div></div>` : ''}
     <div class="purse"><span>Earned last night<b>+${earned}</b></span><span>Coins<b>${G.coins}</b></span></div>
     <div class="gbtns"><button class="tbtn primary" id="btnNext" type="button">Light the fire for night ${G.night + 1}</button><button class="tbtn" id="btnShop" type="button">Visit the shop</button></div>`;
   $('#btnShop').addEventListener('click', () => { renderShop(earned); });
@@ -10281,8 +10277,8 @@ function openRecipes(){
     const P = RECIPE_PARTS[k], R = RECIPES[k], has = open.includes(k), up = R.up && UPGRADES.find(u => u.id === R.up);
     const who = guests.filter(g => g.data.likes === k && pending(g).includes('food') && g.state !== 'none').map(g => g.data.name);
     const avoid = guests.filter(g => g.avoid && pending(g).includes('food') && ING[P.extra].avoid === g.avoid.key && g.state !== 'none').map(g => g.data.name);
-    const ing = (i, opt) => `<span class="ing${opt ? ' opt' : ''}">${pxImg(ING[i].px || i, 28)}${ING[i].word}${opt ? ' <em>(optional)</em>' : ''}</span>`;
-    return `<div class="rc${who.length && has ? ' want' : ''}${has ? '' : ' locked'}" style="animation-delay:${n * .05}s">${pxImg(DISH_PX[k] || 'bowl', 56)}<div>
+    const ing = (i, opt) => `<span class="ing${opt ? ' opt' : ''}">${pxImg(ING[i].px || i, 32)}${ING[i].word}${opt ? ' <em>(optional)</em>' : ''}</span>`;
+    return `<div class="rc${who.length && has ? ' want' : ''}${has ? '' : ' locked'}" style="animation-delay:${n * .05}s">${pxImg(DISH_PX[k] || 'bowl', 64)}<div>
       <b>${R.name}</b>
       <div class="ings">${P.core.map(i => ing(i)).join('<span class="plus">+</span>')}<span class="plus">+</span>${ing(P.extra, true)}</div>
       ${!has ? `<small>In the general store${up ? ' · ' + up.cost + ' coins' : ''}</small>`
@@ -11914,7 +11910,7 @@ ICONS.dough = '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="8" 
 ICONS.axe = '<svg viewBox="0 0 24 24"><path d="M6 21 15 7" stroke="#33241F" stroke-width="4" stroke-linecap="round"/><path d="M6 21 15 7" stroke="#B7794A" stroke-width="2" stroke-linecap="round"/><path d="M12.5 4.5c2.5-1.5 6-1 8 1.5l-3.5 5c-1.5-1.8-3.5-2.6-6.2-2.2Z" fill="#C9D1D8" stroke="#33241F" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const INV = {
   axe:() => ['axe', '', 'Axe'], rod:() => ['rod', '', 'Fishing rod'], shovel:() => ['shovel', '', 'Shovel'], wood:() => ['wood', N.wood + 'x', 'Firewood'], log:() => ['log', '1x', 'Log to split'],
-  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => ['bowl', (1 + (N.spareBowls || []).length) + 'x', TIER_WORD[dishTier(N.bowlQ, N.bowlSp)] + ' ' + (N.bowlDish ? RECIPES[N.bowlDish].short.toLowerCase() : 'soup') + ' · F'],
+  veg:() => ['veg', N.basket.length + '/3', (N.veg ? RECIPES[N.veg].short : 'Unfinished') + ' basket'], bowl:() => [DISH_PX[N.bowlDish] || 'bowl', (1 + (N.spareBowls || []).length) + 'x', TIER_WORD[dishTier(N.bowlQ, N.bowlSp)] + ' ' + (N.bowlDish ? RECIPES[N.bowlDish].short.toLowerCase() : 'soup') + ' · F'],
   cup:() => ['cocoa', '1x', 'Cocoa · F'], lantern:() => ['lantern', '1x', 'Lantern'], blanket:() => ['blanket', '1x', 'Quilt & scarf'], dough:() => ['dough', '1x', 'Cookie dough'], cookies:() => ['cookie', N.cookies + 'x', 'Cookies · F'],
 };
 function refreshHands(){
@@ -12657,48 +12653,24 @@ const PXS = {
     'hh...........',
   ],
   fish:[
-    '......nn.........',
-    '....nnBBnn.....n.',
-    '..nBBbbBBBNn..nN.',
-    '.BBbwbbbbBBNN.NN.',
-    'BkBiIIiiIIBBNNNN.',
-    '.BbbbbbbbbBNN.NN.',
-    '..NBBBBBBNNn..nN.',
-    '....NNNNNN.....N.',
-  ],
-  bowl:[
-    '...a...a....',
-    '....a...a...',
-    '...a...a....',
-    '..BBBBBBBB..',
-    '.BoOoOOoOOB.',
-    '.nOOOoOOOON.',
-    'nBbBBBBBBNNN',
-    '.nBbBBBBBNN.',
-    '..nBBBBBNN..',
-    '....NNNN....',
-  ],
-  porridge:[
-    '...a...a....',
-    '....a...a...',
-    '..BBBBBBBB..',
-    '.BcCYcCcCCB.',
-    '.nCcCCYCCeN.',
-    'nBbBBBBBBNNN',
-    '.nBbBBBBBNN.',
-    '..nBBBBBNN..',
-    '....NNNN....',
+    '......nn......',
+    '....nnBBn....n',
+    '..nBBbbBBNn.nN',
+    '.BBbwbbbBBNNNN',
+    'BkBiIIiiIBBNNN',
+    '.BbbbbbbbBNNNN',
+    '..NBBBBBNNn.nN',
+    '....NNNNN....N',
   ],
   // the warnings up in the top left (see checklist)
-  hz_door:['..555555555.....', '..5NNNNNNN5.....', '..5NbNNNNN534...', '..5NNNNbNN5334..', '..5NNNNNNN53334.', '..5NNbNNNN53334.', 'BB5BBBBNNN53334.', '..5NNNNNNN53O34.', '..5NNNNbNN53334.', 'BBBBBBNNNN53334.', '..5NNNNNNN53334.', '..5NbNNNNN5334..', '..5NNNNNNN534...', '..5NNNNNNN5.....', '.555555555555...'],
+  hz_door:['..55555555....', '..5NNNNNN5....', '..5NbNNNN534..', '..5NNNNbN5334.', '..5NNNNNN53334', '..5NNbNNN53334', 'BB5BBBBNN53334', '..5NNNNNN53O34', '..5NNNNbN53334', 'BBBBBBNNN53334', '..5NNNNNN53334', '..5NbNNNN5334.', '..5NNNNNN534..', '.55555555555..'],
   hz_knock:['...55555555.....', '...53333335..YY.', '...53444435..YY.', '...53444435..YY.', '...53333335..YY.', '...53444435..YY.', '...53444435.....', '...533333O5..YY.', '...53444435..YY.', '...53444435.....', '...53333335.....', '...53444435.....', '...55555555.....', '..5555555555....'],
-  hz_drift:['...55555555.....', '...53333335.....', '...53444435.....', '...53444435.....', '...53333335.....', '...53444435.....', '..a53444435a....', '.aaa333333aaa...', 'aaaaaaaaaaaaaab.', 'aaaaaaaaaaaaabbB', 'baaaaaaaaaaabbBB', '.BbbbbbbbbbbbBB.'],
+  hz_drift:['...5555555....', '...5333335....', '...5344435....', '...5344435....', '...5333335....', '...5344435....', '..a5344435a...', '.aaa33333aaa..', 'aaaaaaaaaaaab.', 'aaaaaaaaaaabbB', 'baaaaaaaaaabBB', '.BbbbbbbbbbBB.'],
   hz_firelow:['................', '.......o........', '......oO........', '......oOo.......', '.....oOyOo......', '.....OyyyO......', '....4OOOOO4.....', '..445555554455..', '.44455555544455.', '..kkkkkkkkkkkk..'],
-  hz_pot:['.......b........', '.....b.B.b......', '......bBb.......', '.....BBBBB......', '......bBb.......', '.....b.B.b......', '................', '..dddddddddddd..', '.d333333333333d.', 'dddddddddddddddd', '.dSSSSSSSSSSSSd.', '.dSSSSSSSSSSSSd.', '..dSSSSSSSSSSd..', '...dddddddddd...'],
+  hz_pot:['......b.......', '....b.B.b.....', '.....bBb......', '....BBBBB.....', '.....bBb......', '....b.B.b.....', '..............', '..dddddddddd..', '.d3333333333d.', 'dddddddddddddd', '.dSSSSSSSSSSd.', '.dSSSSSSSSSSd.', '..dSSSSSSSSd..', '...dddddddd...'],
   fireout:[   // the fire is out: an unlit teepee of logs on its stone ring, one dim ember, a curl of smoke
     '..........aa........',
     '.........asSa.......',
-    '..........aS........',
     '.......sss..........',
     '......sasaS.........',
     '.......sSS..........',
@@ -12771,14 +12743,16 @@ const PXS = {
     'z.z..........',
   ],
   heart:[
-    '.rrR..rRR.',
-    'rwrRRrRRRq',
-    'rwRRRRRRRq',
-    'rRRRRRRRqq',
-    '.RRRRRRqq.',
-    '..RRRRqq..',
-    '...RRqq...',
-    '....qq....',
+    '..rrR..rRR..',
+    '.rwwrRrRRRq.',
+    'rwwrRRRRRRRq',
+    'rwrRRRRRRRqq',
+    'rRRRRRRRRRqq',
+    '.RRRRRRRRqq.',
+    '..RRRRRRqq..',
+    '...RRRRqq...',
+    '....RRqq....',
+    '.....qq.....',
   ],
   chat:[
     '.cccccccccc.',
@@ -12827,34 +12801,37 @@ const PXS = {
     '.zzz...zzz.',
   ],
   axe:[
-    '.......dd.....',
-    '......dSSaaw..',
-    '.....4dSSaaaw.',
-    '....434SSaaaaw',
-    '.....3.dSSaaaw',
-    '....43..dSaaw.',
-    '...43....dSw..',
-    '..43..........',
-    '.43...........',
-    '43............',
-    '3.............',
+    '.........dSa..',
+    '........dSsaw.',
+    '.......3dSssaw',
+    '......34dSsssw',
+    '......34.dSssw',
+    '.....34...dSw.',
+    '....Rq.....d..',
+    '...Rq.........',
+    '..34..........',
+    '.34...........',
+    '34............',
+    '5.............',
   ],
   shovel:[
-    '.........3333',
-    '..........43.',
-    '.........43..',
-    '........43...',
-    '.......43....',
-    '......43.....',
-    '....sS4......',
-    '...saaS......',
-    '..saawaS.....',
-    '.saawaaS.....',
-    '.saaaaS......',
-    '..sSSS.......',
+    '..........33..',
+    '.........3..4.',
+    '.........4..4.',
+    '..........344.',
+    '.........34...',
+    '........34....',
+    '.......34.....',
+    '......34......',
+    '....dSd.......',
+    '..rRRRd.......',
+    '.rRrRRq.......',
+    'rRRRRq........',
+    'RRRRq.........',
+    '.qqq..........',
   ],
-  log:{ w:15, h:7, layers:[[['.3333333333.', '343334333433', '444444444444', '434443444344', '444544454444', '454445444544', '.5555555555.'], 3, 0], [LOGEND, 0, 0]] },
-  wood:{ w:15, h:13, layers:[[LOGEND, 0, 6], [LOGEND, 8, 6], [LOGEND, 4, 0]] },
+  log:{ w:14, h:7, layers:[[['.3333333333.', '343334333433', '444444444444', '434443444344', '444544454444', '454445444544', '.5555555555.'], 2, 0], [LOGEND, 0, 0]] },
+  wood:{ w:14, h:13, layers:[[LOGEND, 0, 6], [LOGEND, 7, 6], [LOGEND, 4, 0]] },
   basket:[
     '....5555555....',
     '...5.O..g..5...',
@@ -12869,17 +12846,19 @@ const PXS = {
     '...444444444...',
   ],
   lantern:[
-    '...kkkkk...',
-    '..k.....k..',
-    '...RRRRR...',
-    '..RrRRRRq..',
-    '...dyyyd...',
-    '...dywYd...',
-    '...dyYYd...',
-    '...dYYzd...',
-    '..RRRRRRq..',
-    '..RrRRRRq..',
-    '...qqqqq...',
+    '..kkkkk..',
+    '.k.....k.',
+    '..RRRRR..',
+    '.RrRRRRq.',
+    'RrRRRRRRq',
+    '.dyyyyYd.',
+    '.dywyyYd.',
+    '.dyyyYYd.',
+    '.dyyYYzd.',
+    '.dYYYzzd.',
+    'RrRRRRRRq',
+    '.RrRRRRq.',
+    '..qqqqq..',
   ],
   dough:[
     '..CcC...CcC..',
@@ -12905,15 +12884,16 @@ const PXS = {
     '...ppppp...',
   ],
   spoon:[
-    '..........ss',
-    '.........sS.',
-    '........sS..',
-    '.......sS...',
-    '......sS....',
-    '..saa.S.....',
-    '.saawaS.....',
-    '.saaaaS.....',
-    '..sSSS......',
+    '...........as',
+    '..........asS',
+    '.........asS.',
+    '........asS..',
+    '.......asS...',
+    '..aaaaasS....',
+    '.awwaaaS.....',
+    '.awaaasS.....',
+    '.aaaasSS.....',
+    '..sSSSS......',
   ],
 };
 const CLOUD = [
@@ -12928,15 +12908,16 @@ const CLOUD = [
   '.sSSSSSSSSSSSSSS..',
 ];
 const CLOUD_S = ['....aaaa....', '..aawwwaa...', '.awwaaaas.a.', 'awwaaaaasaws', 'aaaaaaaaasss', 'saaaaaaassss', '.SSSSSSSSSS.'];
-const STORM = CLOUD.map(r => r.replace(/w/g, 'a').replace(/a/g, 's').replace(/S/g, 'd').replace(/s(?=[^s]*$)/, 's'));
+const STORM = CLOUD.map(r => r.replace(/[sS]/g, 'd').replace(/a/g, 'S').replace(/w/g, 's'));
+const SLASH = ['wb..', '..bB'], SLASH_S = ['b.', '.B'];
 const FLAKE = ['..B..', '.BbB.', 'BbwbB', '.BbB.', '..B..'], FLAKE_S = ['.B.', 'BwB', '.B.'];
 const SPARK = ['..y..', '..Y..', 'yYwYy', '..Y..', '..y..'], SPARK_S = ['.y.', 'ywy', '.y.'];
 const GUST = ['BBBBBBBBBBB...', '...........B..', '........b..B..', '.........BB...'];
 const PINE = ['...G...', '..gGh..', '..GGh..', '.gGGhh.', '..gGh..', '.gGGGh.', 'gGGGGhh', '.gGGGh.', 'gGGGGGh', '...4...', '...4...'];
 Object.assign(PXS, {
   w_snow:{ w:18, h:19, layers:[[CLOUD, 0, 0], [FLAKE, 1, 11], [FLAKE_S, 8, 12], [FLAKE, 12, 11], [FLAKE_S, 5, 16], [FLAKE_S, 14, 16]] },
-  w_light:{ w:14, h:15, layers:[[CLOUD_S, 1, 0], [FLAKE, 2, 9], [FLAKE_S, 9, 11]] },
-  w_blizzard:{ w:20, h:19, layers:[[STORM, 1, 0], [GUST, 0, 10], [GUST, 6, 14], [['b...', '.B..', '..B.'], 15, 10], [['b...', '.B..', '..B.'], 2, 15], [['b..', '.B.'], 17, 16]] },
+  w_light:{ w:14, h:15, layers:[[CLOUD_S, 1, 0], [FLAKE_S, 2, 9], [FLAKE_S, 7, 11], [FLAKE_S, 11, 9]] },   // only small flakes, so it reads apart from steady snow
+  w_blizzard:{ w:20, h:19, layers:[[STORM, 1, 0], [SLASH, 0, 9], [SLASH, 7, 10], [SLASH, 14, 9], [SLASH, 3, 13], [SLASH, 10, 14], [SLASH, 16, 13], [SLASH_S, 0, 16], [SLASH, 6, 17], [SLASH_S, 13, 17], [SLASH_S, 18, 17]] },   // a dark cloud and snow driven sideways (the wind curls are the drift's)
   w_coldsnap:{ w:17, h:15, layers:[[['.....B.....', '.B..bBb..B.', '..B..B..B..', '...BbBbB...', '.b..BwB..b.', 'BBBBwwwBBBB', '.b..BwB..b.', '...BbBbB...', '..B..B..B..', '.B..bBb..B.', '.....B.....'], 0, 1],
     [['.a.', 'aba', 'aba', 'aba', 'aba', 'aba', 'aRa', 'aRa', 'aRa', 'RRR', 'RrR', 'RRR'], 13, 3]] },
   w_clear:{ w:19, h:17, layers:[[['....yyyy...', '..yyyYY....', '.yyYYY.....', '.yYYY......', 'yyYYz......', 'yYYYz......', 'yYkYz......', 'yYYYzz.....', 'yIYYYzz...z', '.yYYYYzzzz.', '..YYYYYzz..', '....zzzz...'], 0, 3],
@@ -12953,21 +12934,34 @@ Object.assign(PXS, {
     [SPARK_S, 0, 1], [SPARK_S, 16, 2],
     [['......h......', '..GgGGhGGgG..', '.gGGhGhGhGGh.', '..hh.R.R.hh..', '.....RrRq....', '......qq.....'], 3, 12]] },
 });
-const PXS_N = { fireout:20, w_snow:22, w_light:22, w_blizzard:22, w_coldsnap:22, w_clear:22, w_drift:22, w_fog:22, w_late:22, w_solstice:22 };
+const PXS_N = { fireout:20, hz_door:20, hz_knock:20, hz_drift:20, hz_firelow:20, hz_pot:20, coin:20, w_snow:22, w_light:22, w_blizzard:22, w_coldsnap:22, w_clear:22, w_drift:22, w_fog:22, w_late:22, w_solstice:22 };
 Object.assign(PXS, {
   flame:['....o.....', '....oo....', '...oOo....', '...oOOo.o.', '..oOOyOooo', '.oOOyyOOOo', '.oOyyyyOOp', 'oOOyywyyOp', 'oOyywwwyOp', 'oOyyywyyOp', '.pOyyyyOp.', '..ppOOpp..'],
   house:['.....R...44.', '....RRq..44.', '...RRRRq.44.', '..RRRRRRqq4.', '.RRRRRRRRqq.', 'RRRRRRRRRRqq', '.1222222223.', '.1yY2255523.', '.1Yz2254523.', '.1222255523.', '.3333355533.'],
-  rod:['...........4..', '..........4.a.', '.........4..a.', '........4...a.', '.......4....a.', '......4.....R.', '.....4.....Rw.', '...ss4........', '..sSs.........', '..2s..........', '.22...........', '22............'],
-  fishgold:['......zz.........', '....zzYYzz.....z.', '..zYYyyYYYzz..zz.', '.YYywyyyyYYzz.zz.', 'YkYwwwwwwwYYzzzz.', '.YyyyyyyyyYzz.zz.', '..zYYYYYYzzz..zz.', '....zzzzzz.....z.'],
-  coin:['....zzzzz....', '..zzyyyyyzz..', '.zyywYYYYYYz.', '.zywYYYzYYYz.', 'zyyYYYzzzYYYz', 'zyYYYzzzzzYYz', 'zyYYYYzzzYYYz', 'zyYYYzzzzzYYz', 'zYYYzzzzzzzYz', '.zYYYYYzYYYz.', '.zzYYYYzYYzz.', '..zzYYYYYzz..', '....zzzzz....'],
+  rod:['............4.', '...........4.a', '..........4..a', '.........4...a', '........44...a', '.......34....R', '......34....Rw', '.....34.....qR', '...ss4.......a', '..sSsd........', '..1sd.........', '.112..........', '123...........', '23............'],
+  fishgold:['......zz......', '....zzYYz....z', '..zYYyyYYzz.zz', '.YYywyyyYYzzzz', 'YkYwwwwwwYYzzz', '.YyyyyyyyYzzzz', '..zYYYYYzzz.zz', '....zzzzz....z'],
+  coin:['....zzzzz....', '..zzyyyyyzz..', '.zyywYYYYYYz.', '.zywYzzzYYYz.', 'zyyYzyyyzyYYz', 'zyYYzyYYYYYYz', 'zyYYzyYYYYYYz', 'zyYYzyYYYYYYz', 'zYYYzyYYzyYYz', '.zYYYzzzyYYz.', '.zzYYyyyYYzz.', '..zzYYYYYzz..', '....zzzzz....'],
 });
-{ const sw = m => PXS.bowl.map(r => r.replace(/[oO]/g, ch => m[ch])); Object.assign(PXS, { d_soup:PXS.bowl, d_stew:sw({ o:'3', O:'4' }), d_chowder:sw({ o:'y', O:'Y' }), d_fishstew:sw({ o:'c', O:'I' }) }); }   // a bowl for every dish
+// a bowl for every dish: the same bowl, steam and rim, with what's in it drawn into its two visible rows (a is the
+// back row, b the front), so soup, stew, chowder, fish stew and porridge read apart even at icon size
+{ const STEAM = ['....a...a.....', '.....a...a....', '....a...a.....'];
+  const BOWL = (a, b, steam = STEAM) => [...steam, '..bBBBBBBBBN..', '.B' + a + 'N.', 'B' + b + 'N', 'nbBBBBBBBBBBNN', '.nBbBBBBBBBNN.', '..nBBBBBBBNN..', '....NNNNNN....'];
+  Object.assign(PXS, {
+    d_soup:BOWL('oOgOOoOOGO', 'oOOcOOOgOOOp'),       // carrot broth, onion and herbs
+    d_stew:BOWL('4312O4g344', '3124O34124O4'),       // brown gravy, potato and carrot chunks
+    d_chowder:BOWL('cwYcw1cGcY', 'wcYcc1cwYcGc'),    // white cream, corn kernels, potato, a herb
+    d_fishstew:BOWL('rRiwRRgRrR', 'RRaiRrRRiwRq', ['..........s...', '....a....sS..', '.....a...aS...']),   // tomato broth, white fish, a tail sticking out
+    porridge:BOWL('CeCYYzCeCe', 'eCYzCCRCeCCe', ['..............', '....a...a.....', '.....a...a....']),   // oats with a honey swirl and a berry
+  });
+  PXS.bowl = PXS.d_soup; }
 // render a sprite into an N x N canvas, centred, with the coloured outline
 function pxSprite(name, N = PXS_N[name] || 16){
   const def = PXS[name]; if (!def) return null;
   let W, H, grid;
   if (Array.isArray(def)){ H = def.length; W = Math.max(...def.map(r => r.length)); grid = def.map(r => r.padEnd(W, '.')); }
   else { W = def.w; H = def.h; const g = Array.from({ length:H }, () => Array(W).fill('.')); def.layers.forEach(([rows, dx, dy]) => rows.forEach((r, j) => [...r].forEach((ch, i) => { const x = Math.round(dx) + i, y = dy + j; if (ch !== '.' && g[y] && x < W) g[y][x] = ch; }))); grid = g.map(r => r.join('')); }
+  { let x0 = W, x1 = -1, y0 = H, y1 = -1; grid.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.'){ x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); } }));
+    if (x1 >= 0){ grid = grid.slice(y0, y1 + 1).map(r => r.slice(x0, x1 + 1)); W = x1 - x0 + 1; H = y1 - y0 + 1; } }   // centre the drawing itself, not the blank padding in its rows
   const ox = Math.floor((N - W) / 2), oy = Math.floor((N - H) / 2);
   const P = Array.from({ length:N }, () => Array(N).fill(null));
   grid.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.' && PXP[ch] && P[oy + j]) P[oy + j][ox + i] = ch; }));
@@ -13002,6 +12996,7 @@ function pxIcon(kind, size = 32){ return pxImg('w_' + kind, size) || pxImg('w_sn
 // every item, meter and wish in the UI uses the same hand-drawn set
 const PX_INV = { rod:'rod', axe:'axe', shovel:'shovel', wood:'wood', log:'log', veg:'basket', bowl:'bowl', cocoa:'cocoa', lantern:'lantern', blanket:'quilt', dough:'dough', cookie:'cookie', cat:'cat' };
 Object.entries(PX_INV).forEach(([k, sp]) => { ICONS[k] = pxImg(sp, 48); });
+Object.values(DISH_PX).forEach(sp => { ICONS[sp] = pxImg(sp, 48); });   // a bowl in hand shows the dish that's in it
 [['#mFire', 'flame'], ['#mCabin', 'house'], ['#mYou', 'heart']].forEach(([id, sp]) => { const t = $(id + ' .tile'); if (t) t.innerHTML = pxImg(sp, 32); });
 { const c = document.querySelector('.s.coins svg'); if (c) c.outerHTML = pxImg('coin', 20); }
 // what tomorrow (or tonight) looks like out the window
