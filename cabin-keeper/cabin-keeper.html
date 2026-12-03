@@ -10345,51 +10345,95 @@ function makeFish(kind){
   return g;
 }
 const pondGroup = new THREE.Group(); scene.add(pondGroup);
-// The water in the ice hole: deep teal fading to near-black in the middle, little wind ripples, rings spreading from the bobber,
-// moonlight glinting off the crests, the sky in it at a glancing angle, a frosty slush lip at the ice edge, warm brazier light.
+/* The water in the ice hole. Cold deep water, not a flat black disc:
+   - the surface is a few layers of slow noise drifting different ways (calm, no river flow), with lapping rings round the
+     dock's posts and the stones, rings from the bobber, and short-lived rings from fish rises, bites and bubbles (pondRing);
+   - you see INTO it straight down (navy, deeper in the middle, the ice ledge going under round the rim) and the world ON it
+     at a glancing angle (Fresnel): the night sky, the ragged black line of the spruce tops, the moon;
+   - the dock lantern and the brazier draw broken warm streaks that move with the ripples, and light the top of the water;
+   - at the rim a dark wet band and a thin lip of grey slush; round the stones a wet collar. */
+const WATER_RINGS = 6;
 const WATER_MAT = new THREE.ShaderMaterial({
-  uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime:{ value:0 }, uR:{ value:1.04 }, uBob:{ value:new THREE.Vector3(0, -9, 0) }, uBobAmp:{ value:0 }, uGlow:{ value:new THREE.Color(0xFF9A4A) }, uGlowAmt:{ value:0 }, uLamp:{ value:new THREE.Vector3(0, -50, 0) }, uBrz:{ value:new THREE.Vector3(0, -50, 0) } }]),
+  uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime:{ value:0 }, uBob:{ value:new THREE.Vector3(0, -9, 0) }, uBobAmp:{ value:0 }, uGlow:{ value:new THREE.Color(0xFF9A4A) }, uGlowAmt:{ value:0 },
+    uLamp:{ value:new THREE.Vector3(0, -50, 0) }, uBrz:{ value:new THREE.Vector3(0, -50, 0) }, uHole:{ value:new THREE.Vector3(0, 0, 1) }, uMoon:{ value:new THREE.Vector3(-.5, .7, .5).normalize() },
+    uSky:{ value:new THREE.Color(0x111a2e) }, uPosts:{ value:new THREE.Vector4(0, -50, 0, -50) }, uRocks:{ value:new THREE.Vector4(0, -50, 0, -50) }, uRockR:{ value:new THREE.Vector2(.1, .1) } }]),
   fog:true, transparent:true,
-  vertexShader:`varying vec2 vP; varying vec3 vW;
+  vertexShader:`varying vec3 vW;
     #include <fog_pars_vertex>
-    void main(){ vP = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+    void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
     }`,
-  fragmentShader:`uniform float uTime, uR, uBobAmp, uGlowAmt; uniform vec3 uBob, uGlow, uLamp, uBrz; varying vec2 vP; varying vec3 vW;
+  fragmentShader:`uniform float uTime, uBobAmp, uGlowAmt; uniform vec3 uBob, uGlow, uLamp, uBrz, uHole, uMoon, uSky; uniform vec4 uPosts, uRocks; uniform vec2 uRockR;
+    uniform vec4 uRings[${WATER_RINGS}];
+    varying vec3 vW;
     #include <fog_pars_fragment>
+    float wH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float wN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wH(i), wH(i + vec2(1, 0)), f.x), mix(wH(i + vec2(0, 1)), wH(i + vec2(1, 1)), f.x), f.y); }
+    float rockD(vec2 w){ return min(length(w - uRocks.xy) - uRockR.x, length(w - uRocks.zw) - uRockR.y); }
+    float wave(vec2 w){
+      float t = uTime;
+      float h = wN(w * 2.4 + vec2(t * .10, t * .035)) * .5 + wN(w * 4.7 - vec2(t * .06, -t * .09)) * .32 + wN(w * 9.8 + vec2(-t * .15, t * .12)) * .16 + wN(w * 21. - vec2(t * .3, t * .22)) * .05;
+      h *= .55;
+      float dp = min(length(w - uPosts.xy), length(w - uPosts.zw));            // the water lapping at the dock posts
+      h += sin(dp * 44. - t * 2.4) * exp(-dp * 6.5) * .06;
+      float dr = max(rockD(w), 0.);                                              // and round the stones
+      h += sin(dr * 50. - t * 2.1) * exp(-dr * 9.) * .05;
+      vec2 bd = w - uBob.xz; float db = length(bd);                              // the bobber
+      h += cos(db * 52. - t * 7.) * exp(-db * 3.5) * uBobAmp * .28;
+      for (int i = 0; i < ${WATER_RINGS}; i++){ vec4 R = uRings[i]; float age = t - R.z;   // rises, bites, bubbles: a ring that spreads and fades
+        if (age > 0. && age < 4.){ float f = length(w - R.xy) - age * .3; h += sin(f * 60.) * exp(-f * f * 110.) * exp(-age * 1.2) * R.w; } }
+      return h;
+    }
     void main(){
-      float r = length(vP) / uR;
-      vec2 p = vP * 9.0;
-      float a1 = p.x * 1.3 + uTime * 1.1, a2 = p.y * 1.7 - uTime * .9, a3 = (p.x + p.y) * 2.3 + uTime * 1.7, a4 = (p.x - p.y * .6) * 3.1 - uTime * 2.3;
-      float h = sin(a1) * .5 + sin(a2) * .5 + sin(a3) * .25 + sin(a4) * .12;
-      vec2 g = vec2(cos(a1) * .65 + cos(a3) * .57 + cos(a4) * .37, cos(a2) * .85 + cos(a3) * .57 - cos(a4) * .22);
-      vec2 bd = vW.xz - uBob.xz; float db = length(bd);
-      float ring = cos(db * 52.0 - uTime * 7.0) * exp(-db * 3.5) * uBobAmp;
-      g += (bd / max(db, 1e-3)) * ring * 2.2; h += ring;
-      vec3 n = normalize(vec3(-g.x * .07, 1.0, -g.y * .07));
-      vec3 v = normalize(cameraPosition - vW);
-      float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-      vec3 deep = vec3(.002, .007, .012), mid = vec3(.006, .026, .04), shallow = vec3(.022, .075, .095);
-      vec3 col = mix(deep, mid, smoothstep(.0, .7, r)); col = mix(col, shallow, smoothstep(.62, .95, r));
-      col = mix(col, vec3(.045, .07, .13), fres * .7);                      // the night sky in it at a glancing angle
-      vec3 L = normalize(vec3(-.4, .8, -.45)); float sp = pow(max(dot(n, normalize(L + v)), 0.0), 140.0);
-      col += vec3(.6, .7, .85) * sp * .7;                                   // moonlight on the ripples
-      col += uGlow * uGlowAmt * .25 * (.2 + .6 * fres) * (.6 + .4 * h);            // the brazier's warmth
-      col += vec3(.4, .5, .6) * max(ring, 0.0) * .12;                       // bright crests on the bobber's rings
-      col *= .3; col += vec3(.5, .6, .75) * sp * .4;   // the scene is exposed for a dark night: keep the hole darker than the snow round it
-      // the dock lantern and the brazier glinting on the ripples: a broken warm streak toward you, brighter on the crests
-      vec3 Ll = normalize(uLamp - vW); float sl = pow(max(dot(n, normalize(Ll + v)), 0.0), 70.0) / (1.0 + dot(uLamp - vW, uLamp - vW) * .25);
-      vec3 Lb = normalize(uBrz - vW); float sb = pow(max(dot(n, normalize(Lb + v)), 0.0), 50.0) / (1.0 + dot(uBrz - vW, uBrz - vW) * .15) * uGlowAmt * 2.0;
-      col += vec3(1.0, .66, .32) * (sl * 1.1 + sb) * (.75 + .5 * h);
-      col += vec3(1.0, .62, .3) * .012 / (1.0 + dot(uLamp.xz - vW.xz, uLamp.xz - vW.xz) * 1.5);   // the lantern's soft pool on the water
-      float edge = smoothstep(.84, .985, r + h * .025);
-      col = mix(col, vec3(.05, .07, .09) + h * .006, edge * .85);               // a lip of frosty slush where the water meets the ice
-      gl_FragColor = vec4(col, mix(.9, 1.0, max(fres, edge)));
+      vec2 w = vW.xz; float r = length(w - uHole.xy) / uHole.z;
+      const float e = .012; float h0 = wave(w);
+      vec2 g = vec2(wave(w + vec2(e, 0.)) - h0, wave(w + vec2(0., e)) - h0) / e;
+      vec3 n = normalize(vec3(-g.x * .15, 1., -g.y * .15));
+      vec3 v = normalize(cameraPosition - vW); float nv = max(dot(n, v), 0.);
+      float F = .34 + .66 * pow(1. - nv, 3.);   // far more mirror than real water: at night that's the only way the ripples read
+      // looking in: cold navy, a little uneven, deepest in the middle, the ice ledge showing pale through the water round the rim
+      float vr = wN(w * 1.2 + 7.) * .6 + wN(w * 3.1 - 2.) * .4;
+      vec3 body = mix(vec3(.003, .008, .02), vec3(.01, .024, .046), vr * .7 + smoothstep(.3, .85, r) * .45);
+      body *= .8 + h0 * .5;                                                     // troughs a shade deeper than crests
+      body = mix(body, vec3(.028, .055, .075), smoothstep(.72, .95, r) * (.55 + .45 * wN(w * 6. + 3.)) * (1. - F));
+      float dl = dot(uLamp.xz - w, uLamp.xz - w);
+      body += vec3(1., .58, .28) * .028 / (1. + dl * 2.2);                       // the lantern lighting the top of the water
+      body += uGlow * uGlowAmt * .02 / (1. + dot(uBrz.xz - w, uBrz.xz - w) * .8);
+      // looking across: the world mirrored, broken up by the ripples
+      vec3 Rv = reflect(-v, n); float el = Rv.y, az = atan(Rv.z, Rv.x);
+      vec3 sky = mix(uSky * 4. + vec3(.012, .014, .016), uSky * 1.5, smoothstep(.3, 1.2, el));   // the night sky, paler low down
+      float tl = .36 + wN(vec2(az * 7., 1.)) * .3 + wN(vec2(az * 26., 4.)) * .07;    // the spruce tops round the pond, black against the sky, with snow on the boughs
+      vec3 trees = vec3(.004, .008, .01) + vec3(.035, .042, .055) * smoothstep(.6, .78, wN(vec2(az * 40., el * 30.)));
+      vec2 sg = vec2(az * 70., el * 70.); float star = step(.982, wH(floor(sg))) * smoothstep(.4, .1, length(fract(sg) - .5));
+      sky += vec3(.45, .5, .65) * star * .5;                                     // stars, broken up and twinkling on the ripples
+      sky = mix(mix(trees, sky, .3), sky, smoothstep(tl - .05, tl + .05, el));
+      float md = max(dot(Rv, uMoon), 0.); sky += vec3(.7, .78, .9) * (pow(md, 900.) * 1.2 + pow(md, 120.) * .015);
+      vec3 col = mix(body, sky * 1.5, F);
+      // highlights where the lights catch the ripples: a sharp glint and a soft streak, moving with the surface
+      vec3 L = uLamp - vW; float ld = length(L); L /= ld; float nh = max(dot(n, normalize(L + v)), 0.);
+      col += vec3(1., .66, .33) * (pow(nh, 500.) * 1. + pow(nh, 60.) * .07 + pow(nh, 14.) * .012) / (1. + ld * ld * .18);
+      vec3 B = uBrz - vW; float bdist = length(B); B /= bdist; float nb = max(dot(n, normalize(B + v)), 0.);
+      col += vec3(1., .6, .28) * (pow(nb, 200.) * 1.6 + pow(nb, 50.) * .05) / (1. + bdist * bdist * .12) * uGlowAmt * 2.;
+      float nm = max(dot(n, normalize(uMoon + v)), 0.); col += vec3(.55, .65, .82) * (pow(nm, 320.) * .5 + pow(nm, 24.) * .006);   // moonlight: glints and a faint sheen
+      // the rim: water darkens where it runs under the ice, then a thin ragged lip of grey slush
+      float rr = r + h0 * .02 + (wN(w * 13.) - .5) * .035;
+      col *= 1. - smoothstep(.82, .95, rr) * .35;
+      float lip = smoothstep(.945, .995, rr);
+      col = mix(col, vec3(.055, .07, .085), lip * .85);
+      // the stones: a dark wet collar, and a thin pale line where the water touches
+      float rd = rockD(w);
+      col *= mix(.55, 1., smoothstep(.0, .14, rd));
+      col = mix(col, vec3(.09, .11, .13), (1. - smoothstep(.0, .025, abs(rd - .01))) * .5);
+      gl_FragColor = vec4(col, mix(.86, 1., max(F, lip)));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       #include <fog_fragment>
     }`,
 });
+// a ring on the pond water (a fish rising, a bite, a bubble): the oldest of the six slots is reused
+let waterRingN = 0;
+function pondRing(x, z, amp = 1){ const U = WATER_MAT.uniforms.uRings.value[waterRingN++ % WATER_RINGS]; U.set(x, z, WATER_MAT.uniforms.uTime.value, amp); }
+WATER_MAT.uniforms.uRings = { value:Array.from({ length:WATER_RINGS }, () => new THREE.Vector4(0, -50, -99, 0)) };
 var rackRod = [];   // var: applyGifts may ask about it before this line runs
 function updateRackRod(){ (rackRod || []).forEach(o => { o.visible = !(G && G.hasRod); }); }
 let pondWater = null, pondWaterBase = null; const fishShadows = [];
@@ -10443,9 +10487,17 @@ function iceMaterial(){
   tag(ice, 'ice');
   // the open water: dark, rippling, with fish shadows turning slowly beneath
   pondWater = mesh(new THREE.CircleGeometry(P.holeR * 1.04, 48), WATER_MAT, P.hole[0], -.015, P.hole[1], pondGroup, { cast:false });
-  { const bed = mesh(new THREE.CircleGeometry(P.holeR * 1.1, 32), new THREE.MeshBasicMaterial({ color:0x02070A }), P.hole[0], -.06, P.hole[1], pondGroup, { cast:false, receive:false }); bed.rotation.x = -Math.PI / 2; }   // the deep water under the hole: dark, so lit snow never shows through
+  { const bed = mesh(new THREE.CircleGeometry(P.holeR * 1.1, 32), new THREE.MeshBasicMaterial({ color:0x01050B }), P.hole[0], -.024, P.hole[1], pondGroup, { cast:false, receive:false }); bed.rotation.x = -Math.PI / 2; }   // the deep water under the hole: dark, so lit snow never shows through (the yard's snow blanket runs under the pond at -.03, so this sits just above it)
+  { const U = WATER_MAT.uniforms; U.uHole.value.set(P.hole[0], P.hole[1], P.holeR); U.uPosts.value.set(P.dockX - .5, P.dock0 - 1.75, P.dockX + .5, P.dock0 - 1.75);
+    U.uMoon.value.copy(moon.position).sub(moon.target.position).normalize(); }
+  // two stones breaking the water on the far side of the hole, half sunk, the water lapping round them
+  if (MODELS.pond) [[2.05, .8, 2, .85], [1.4, .86, 3, .7]].forEach(([a, k, n, sc], i) => { const st = pondClone('Pond_stone' + n); if (!st) return;
+    const x = P.hole[0] + Math.cos(a) * P.holeR * k, z = P.hole[1] - Math.sin(a) * P.holeR * k;
+    st.position.set(x, -.06, z); st.rotation.y = i * 2.3 + .4; st.scale.setScalar(sc); pondGroup.add(st);
+    const bb = new THREE.Box3().setFromObject(st), rr = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * .42;
+    const U = WATER_MAT.uniforms; if (i) { U.uRocks.value.z = x; U.uRocks.value.w = z; U.uRockR.value.y = rr; } else { U.uRocks.value.x = x; U.uRocks.value.y = z; U.uRockR.value.x = rr; } });
   pondWater.rotation.x = -Math.PI / 2; pondWaterBase = pondWater.geometry.attributes.position.array.slice(); tag(pondWater, 'pond');
-  for (let i = 0; i < 3; i++){ const sh = mesh(new THREE.CircleGeometry(.09, 10), new THREE.MeshBasicMaterial({ color:0x05121A, transparent:true, opacity:.55, depthWrite:false }), P.hole[0], -.035, P.hole[1], pondGroup, { cast:false });
+  for (let i = 0; i < 3; i++){ const sh = mesh(new THREE.CircleGeometry(.09, 10), new THREE.MeshBasicMaterial({ color:0x05121A, transparent:true, opacity:.55, depthWrite:false }), P.hole[0], -.019, P.hole[1], pondGroup, { cast:false });
     sh.rotation.x = -Math.PI / 2; sh.scale.set(2.4, 1, 1); sh.userData = { a:rnd() * 6, r:.25 + i * .2, sp:.25 + rnd() * .3 }; fishShadows.push(sh); }
   // broken ice round the hole
   for (let i = 0; i < 9; i++){ const a = rnd() * Math.PI * 2, r = P.holeR * (.75 + rnd() * .25);
@@ -10581,6 +10633,7 @@ function landFish(){
   N.fishStock = (N.fishStock || 0) + 1; (N.fishTonight = N.fishTonight || []).push(k); updateFishBucket(); questEvent('fish', { k });
   const first = G.fish.caught[k] === 1;
   catchFish = makeFish(k); catchFish.position.copy(FISH.at); catchFish.userData.t = 0; catchFish.scale.setScalar(1.6); scene.add(catchFish);   // held up a little bigger, so you can admire it
+  pondRing(FISH.at.x, FISH.at.z, 1.4);
   for (let i = 0; i < 14; i++) emit(steam, FISH.at.x + (R() - .5) * .2, .05, FISH.at.z + (R() - .5) * .2, (R() - .5) * .8, .8 + R() * .8, (R() - .5) * .8, .6);
   jackpotSound(); hitStop(.08);
   if (F.rare){ popStyled('GOLDEN TROUT!', first ? 'A new entry in your journal · Hollis will never believe you' : 'Another one! The pond likes you', 'gold'); coinFly(3); }
@@ -10595,7 +10648,8 @@ function updateFishing(dt, t){
     const bobbing = FISH.on && FISH.phase !== 'cast'; if (bobbing) U_.uBob.value.copy(FISH.at); U_.uBobAmp.value = lerp(U_.uBobAmp.value, bobbing ? (FISH.phase === 'reel' ? .9 : FISH.phase === 'bite' ? 1 : .35) : 0, Math.min(1, dt * 3));
     U_.uGlowAmt.value = N && N.brazier ? .45 + Math.sin(t * 9) * .05 : 0;
     if (POND.lamp){ POND.lamp.getWorldPosition(U_.uLamp.value); POND.lamp.intensity = 3.2 + Math.sin(t * 5.3) * .1 + Math.sin(t * 13.1) * .06; }   // a lantern flame, barely flickering
-    U_.uBrz.value.set(POND.brazier[0], 1.0, POND.brazier[1]); }
+    U_.uBrz.value.set(POND.brazier[0], 1.0, POND.brazier[1]); U_.uSky.value.copy(scene.fog.color);
+    if (Math.random() < dt * .25){ const a = R() * 6, r = Math.sqrt(R()) * .75; pondRing(POND.hole[0] + Math.cos(a) * r, POND.hole[1] + Math.sin(a) * r, .18 + R() * .12); } }   // a bubble rising now and then
   if (false){ const pa = pondWater.geometry.attributes.position, b = pondWaterBase;
     for (let i = 0; i < pa.count; i++){ const x = b[i * 3], y = b[i * 3 + 1], r = Math.hypot(x, y); pa.setZ(i, (Math.sin(x * 7 + t * 1.3) + Math.sin(y * 6 - t * 1.1)) * .004 + (FISH.on && FISH.phase !== 'cast' ? Math.sin(r * 30 - t * 6) * .003 * Math.max(0, 1 - Math.hypot(x - (FISH.at.x - POND.hole[0]), -y - (FISH.at.z - POND.hole[1])) * 2) : 0)); }
     pa.needsUpdate = true; pondWater.geometry.computeVertexNormals(); }
@@ -10609,7 +10663,7 @@ function updateFishing(dt, t){
     if (lit){ L.flames.scale.set(1 + Math.sin(t * 11) * .05, L.fy * (1 + Math.sin(t * 7) * .12 + Math.sin(t * 17) * .06), 1 + Math.cos(t * 9) * .05); if (Math.random() < dt * 8) emit(embers, brazier.position.x + (R() - .5) * .2, .85, brazier.position.z + (R() - .5) * .2, (R() - .5) * .3, .8 + R(), (R() - .5) * .3, 1.2); } }
   // now and then a fish breaks the surface
   if (N && !FISH.on && Math.random() < dt * .07){ const a = R() * 6, r = R() * .7, x = POND.hole[0] + Math.cos(a) * r, z = POND.hole[1] + Math.sin(a) * r;
-    for (let i = 0; i < 8; i++) emit(steam, x, .02, z, (R() - .5) * .5, .5 + R() * .4, (R() - .5) * .5, .45);
+    for (let i = 0; i < 8; i++) emit(steam, x, .02, z, (R() - .5) * .5, .5 + R() * .4, (R() - .5) * .5, .45); pondRing(x, z, 1);
     if (A.ctx && Math.hypot(player.pos.x - x, player.pos.z - z) < 9) noiseHit({ dur:.14, type:'lowpass', freq:900, vol:.06, buf:'brown', verb:.15 }); }
   if (!FISH.on || !N) return;
   const F = FISH; F.t += dt;
@@ -10629,10 +10683,10 @@ function updateFishing(dt, t){
   }
   // the bobber: flies out on the cast, then floats and bobs; it plunges on a bite and drags round on the reel
   if (F.phase === 'cast'){ const k = Math.min(1, F.t / .6), tip = rodVM.userData.tip.getWorldPosition(_ft); bobber.position.lerpVectors(tip, F.at, k); bobber.position.y += Math.sin(k * Math.PI) * .6;
-    if (k >= 1){ F.phase = 'wait'; F.t = 0; F.biteAt = biteDelay(); SFX.plop(); for (let i = 0; i < 6; i++) emit(steam, F.at.x, .02, F.at.z, (R() - .5) * .5, .4, (R() - .5) * .5, .4); } }
+    if (k >= 1){ F.phase = 'wait'; F.t = 0; F.biteAt = biteDelay(); SFX.plop(); pondRing(F.at.x, F.at.z, .8); for (let i = 0; i < 6; i++) emit(steam, F.at.x, .02, F.at.z, (R() - .5) * .5, .4, (R() - .5) * .5, .4); } }
   else {
     let dip = 0;
-    if (F.phase === 'wait'){ if (F.t > F.biteAt){ F.phase = 'bite'; F.t = 0; F.fish = pickFish(); SFX.plop(); SFX.thud(); popStyled('BITE!', 'Press E now!', 'gold'); for (let i = 0; i < 10; i++) emit(steam, F.at.x, .02, F.at.z, (R() - .5) * .6, .6 + R() * .5, (R() - .5) * .6, .5); }
+    if (F.phase === 'wait'){ if (F.t > F.biteAt){ F.phase = 'bite'; F.t = 0; F.fish = pickFish(); SFX.plop(); SFX.thud(); popStyled('BITE!', 'Press E now!', 'gold'); pondRing(F.at.x, F.at.z, 1.2); for (let i = 0; i < 10; i++) emit(steam, F.at.x, .02, F.at.z, (R() - .5) * .6, .6 + R() * .5, (R() - .5) * .6, .5); }
       else if (F.t > 1.5 && R() < dt * .45 && F.t < F.biteAt - .8){ F.phase = 'nibble'; F.nib = 0; noiseHit({ dur:.05, type:'lowpass', freq:900, vol:.05, buf:'brown' }); } }
     if (F.phase === 'nibble'){ F.nib += dt; dip = Math.sin(F.nib / .35 * Math.PI) * .02; if (F.nib > .35){ F.phase = 'wait'; } }
     if (F.phase === 'bite'){ dip = .05 + Math.sin(t * 30) * .01; if (F.t > (U('rod') ? 1.05 : .8)){ F.phase = 'wait'; F.t = 0; F.biteAt = biteDelay(); popStyled('IT GOT AWAY', 'Too slow. It stole the bait', 'miss'); } }
