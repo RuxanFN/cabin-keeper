@@ -652,6 +652,8 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
 .gm .jcard{background:rgba(255,246,232,.06); border:1px solid rgba(255,236,206,.14); color:#F3E3CC; text-shadow:var(--glow)}
 .gm .jcard b{color:#FFF6E8}
 .gm .guide .jcard span{line-height:1.45}
+.gm .guide .jremind{align-self:flex-start; margin-top:4px; background:none; border:1px solid rgba(255,236,206,.3); border-radius:5px; padding:2px 8px; font:inherit; font-size:11px; color:#F3E3CC; text-shadow:var(--glow); cursor:pointer}
+.gm .guide .jremind:hover{background:rgba(255,246,232,.1)}.gm .guide .jremind:disabled{opacity:.55; cursor:default}
 .gm .guide .jcard kbd{font-size:9.5px; padding:1px 4px 0; vertical-align:1px; background:rgba(255,246,232,.1); color:#FFF6E8; border:1.5px solid rgba(255,246,232,.55); border-bottom-width:3px; text-shadow:none}
 .gm .jcard .stars{color:#F2C46B}
 .gm .keeps{color:#F3E3CC; text-shadow:var(--glow)}
@@ -3740,6 +3742,7 @@ function stirGrab(byKey){
 function stirRelease(){
   const S = MG.stir; MG.stir = null; MG.grab = null; const lp = pot.userData.ladle; if (lp) MG.stirBase = lp.rotation.y % (Math.PI * 2);
   // mixed well and still at the pot: seasoning follows straight on
+  if (S && S.good) N.stirred = true;   // for the tutorial's stir step
   if (S && S.good && Math.hypot(player.pos.x - POT_AT[0], player.pos.z - POT_AT[2]) <= 2.8) startSeason();
 }
 function updateStir(dt){
@@ -10102,11 +10105,16 @@ addEventListener('keydown', e => {
   if ((e.code === 'KeyX' || e.code === 'Digit0') && N) toggleHands();
   if (e.code === 'F9' || e.code === 'Backquote'){ openAdmin(); e.preventDefault(); }
   if (e.code === 'Space'){ e.preventDefault(); if (player.y <= .001 && player.crouch < .4){ player.vy = 3.3; SFX.jump(); } }
-  if (e.code === 'KeyT' && wishTut){ finishWishTut(false); toast('Tips hidden.'); }
-  if (e.code === 'KeyT' && tutActive()) tutSkip();
-  if (e.code === 'KeyT' && lesson){ G.learned[lesson.L.key] = true; lesson = null; saveGame(); }
+  if (e.code === 'KeyT' && !e.repeat){
+    if (wishTut){ finishWishTut(false, true); toast('Tips hidden.'); }
+    if (lesson){ G.learned[lesson.L.key] = true; lesson = null; saveGame(); }
+    if (tutActive()) tutHold = setTimeout(() => { tutHold = 0; if (tutActive()) tutSkip(); }, 700);   // hold T: the whole tutorial
+  }
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+let tutHold = 0;
+addEventListener('keyup', e => { keys[e.code] = false;
+  if (e.code === 'KeyT' && tutHold){ clearTimeout(tutHold); tutHold = 0; if (tutActive()) tutSkipStep(); }   // tap T: just this step
+});
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) dragLook = false;   // drag-to-look is only a stopgap until capture works again
@@ -12266,6 +12274,7 @@ function startNight(){
 }
 function sleep(){
   if (tutActive()){ G.tutDone = true; G.tutReplay = false; }
+  G.learned = G.learned || {}; G.learned.bed = true;
   N.slept = true; endNight();
 }
 function endNight(){
@@ -12408,6 +12417,10 @@ const TUT = [
       return (b.length ? 'Now the ' + need[0] : 'Soup is a potato and a carrot') + ' · on the pantry shelves · ' + USE; },
     at:() => N.veg ? POT_AT : PANTRY_AT, glow:() => N.veg ? 'pot' : 'ing_' + (SOUP_NEED()[0] || 'potato'),
     done:() => N.pot !== 'empty', praise:'It cooks while the fire is hot. Every recipe you know is on the board by the pantry.' },
+  { goal:'Stir the soup',
+    hint:() => MG.stir ? 'Slow, even circles with the mouse · let go after a few good turns' : 'Look at the pot and hold ' + USE + ', then move the mouse round in circles',
+    at:() => POT_AT, glow:() => 'pot', done:() => N.stirred || N.pot !== 'cooking',
+    praise:() => N.stirred ? 'A good stir brings out the salt, then the herbs. Click for a pinch of each when the needle is in the gold.' : '' },
   { goal:() => anyKnocking() || N.doorOpen ? 'Someone is knocking. Let them in' : 'Wait for your first traveler',
     start:() => { const g = guests.find(g => g.state === 'none'); if (g && g.knockAt === Infinity) g.knockAt = N.time + 4; },
     hint:() => N.doorOpen ? 'They will come in and find a seat' : anyKnocking() ? 'Open the front door · ' + USE : guests.some(g => g.approach) ? 'Someone is coming up the path' : 'Keep the fire going. Someone is on the way',
@@ -12457,16 +12470,6 @@ function tutPoint(t, dt, at, glowId, meter){
   if (meter) $(meter).classList.add('tutpulse');
 }
 function tutClear(dt, t){ tutView = null; marker.visible = false; if (HOVER.id) updateHover(dt, t, null); document.querySelectorAll('.meter.tutpulse').forEach(m => m.classList.remove('tutpulse')); }
-// the lines the chore list shows for whatever is teaching right now (see checklist)
-function tutLines(){
-  return [];   // (the lesson shows on the tutorial card now, not in the chore list)
-  const V = tutView; if (!V) return [];
-  const L = [[`<span>${V.head}</span>${V.skip ? `<span>${KEY('T')} skip</span>` : ''}`, 'tut-h']];
-  L.push([V.goal, 'tut' + (V.ok ? ' done' : '') + (V.fresh ? ' fresh' : '')]);
-  if (V.hint) L.push([V.hint, 'tut-sub' + (V.ok ? ' ok' : '')]);
-  if (V.lost) L.push(['Lost? Follow the glowing marker', 'tut-sub dim']);
-  return L;
-}
 let wishTut = null;
 function wishSteps(g, k){
   const nm = g.data.name, at = () => g.p ? [g.p.position.x, 1.95, g.p.position.z] : null, open = () => pending(g).includes(k), gid = () => guestId(g);
@@ -12488,12 +12491,16 @@ function wishSteps(g, k){
   return [];
 }
 function updateWishTut(t, dt){
-  if (!N || !G || tutActive() || G.wishTutDone || mode !== 'play') return false;
+  if (!N || !G || tutActive() || mode !== 'play') return false;
   if (!wishTut){
-    const i = guests.findIndex(g => (g.state === 'sitting' || g.state === 'fed') && g.p && !g.lying && pending(g).some(k => k !== 'food'));
+    G.wishTaught = G.wishTaught || {};   // each kind of wish is walked through once, the first time a guest has it
+    const fresh = k => k !== 'food' && !G.wishTaught[k];
+    const i = guests.findIndex(g => (g.state === 'sitting' || g.state === 'fed') && g.p && !g.lying && pending(g).some(fresh));
     if (i < 0) return false;
-    const g = guests[i], k = pending(g).find(k => k !== 'food');
-    wishTut = { g, k, i:0, idx:-1, t0:t, steps:[{ goal:'Guests have wishes', hint:'Look at ' + g.data.name + ' to see what they hope for', at:() => g.p ? [g.p.position.x, 1.95, g.p.position.z] : null, glow:() => 'guest' + i, done:() => hoverId === 'guest' + i }, ...wishSteps(g, k)] };
+    const g = guests[i], k = pending(g).find(fresh), steps = wishSteps(g, k);
+    if (!steps.length){ G.wishTaught[k] = true; return false; }
+    const intro = G.wishTutDone ? [] : [{ goal:'Guests have wishes', hint:'Look at ' + g.data.name + ' to see what they hope for', at:() => g.p ? [g.p.position.x, 1.95, g.p.position.z] : null, glow:() => 'guest' + i, done:() => hoverId === 'guest' + i }];
+    wishTut = { g, k, i:0, idx:-1, t0:t, steps:[...intro, ...steps] };
   }
   const W = wishTut, step = W.steps[W.i];
   if (!step || W.g.state === 'asleep' || W.g.needs[W.k].failed){ finishWishTut(); return false; }
@@ -12503,12 +12510,31 @@ function updateWishTut(t, dt){
   tutPoint(t, dt, step.at && step.at(), tval(step.glow));
   return true;
 }
-function finishWishTut(ok){
-  G.wishTutDone = true; saveGame(); wishTut = null;
+const WISH_KINDS = ['cold', 'cocoa', 'company', 'cat', 'sweet', 'music'];
+// ok: granted, so that kind is taught. skip: T, so every kind counts as taught. Otherwise (the guest fell asleep) it tries again with the next guest.
+function finishWishTut(ok, skip){
+  G.wishTaught = G.wishTaught || {};
+  if (skip) WISH_KINDS.forEach(k => G.wishTaught[k] = true); else if (ok && wishTut) G.wishTaught[wishTut.k] = true;
+  if (ok || skip) G.wishTutDone = true;
+  saveGame(); wishTut = null;
   if (ok){ pop('WISH GRANTED!', 'Look at any guest to see their wishes'); SFX.gift(); }
 }
 /* Later lessons: each one waits until it matters, shows once, and is ticked off by doing it (or quietly after a while). */
 const LESSONS = [
+  { key:'bed', when:() => canSleep() && !anyKnocking(), goal:'Go to bed', hint:() => 'Everyone is fed · the bed is by the record player · ' + USE + ' to sleep until morning',
+    at:() => BED_AT, glow:() => 'bed', done:() => !!N.slept, max:300 },
+  { key:'warm', when:() => isOutside() && N.body < 45, goal:'Warm up', meter:'#mYou',
+    hint:() => 'You are getting cold · head in to the fire' + (N.coat ? '' : ' · the wool coat by the door halves the cold outside'),
+    at:() => isOutside() ? DOOR_AT : null, glow:() => isOutside() ? 'door' : null, done:() => !isOutside(), max:90 },
+  { key:'quest', when:() => guests.some(g => questMark(g)), goal:'Someone needs a hand',
+    hint:() => '"!" over a head is a favour to ask · "?" means they are waiting for what you promised · look at them · ' + USE,
+    at:() => { const g = guests.find(g => questMark(g)); return g ? [g.p.position.x, 2.15, g.p.position.z] : null; },
+    glow:() => { const g = guests.find(g => questMark(g)); return g ? guestId(g) : null; }, done:() => CONVO.on || !guests.some(g => questMark(g)), max:90 },
+  { key:'fishing', when:() => G.hasRod && !(G.fish && G.fish.total) && isOutside() && Math.hypot(player.pos.x - POND.c[0], player.pos.z - POND.c[1]) < 9, goal:'Catch a fish',
+    hint:() => !FISH.on ? 'At the end of the dock, look at the open water · ' + USE + ' to cast'
+      : FISH.phase === 'bite' ? 'Now! ' + USE : FISH.phase === 'reel' ? 'Follow the fish with the mouse · hold ' + USE + ' to reel'
+      : 'Wait for the bobber to dip right under, then ' + USE + ' · a little twitch is only a nibble',
+    at:() => FISH.on ? null : [POND.dockX, 1.1, POND.dock1], done:() => !!(G.fish && G.fish.total), max:240 },
   { key:'frost', when:() => frontFrosted() && N.time > 20, goal:'Clean the frosted window', hint:() => 'Look at the front window, hold the left mouse button and drag the cloth over the glass', at:() => { const p = FROST[0].m.getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z]; }, glow:() => 'win0', done:() => G.learned.frost, max:60 },
   { key:'notebook', when:() => N.time > 25, goal:'Check your notebook', hint:() => KEY('J') + ' pulls it out · tonight\'s jobs and what your guests are hoping for', done:() => G.learned.notebook, max:40 },
   { key:'shop', when:() => G.night >= 2 && N.time > 8 && G.coins > 0, goal:'Spend your tips', hint:() => KEY('B') + ' opens the shop · upgrades make the inn cozier', done:() => G.learned.shopOpened, max:40 },
@@ -12526,18 +12552,24 @@ const LESSONS = [
     at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowClearFrac() > .7, max:70 },
 ];
 let lesson = null;
+const lessonSnooze = {};   // a lesson that timed out unlearned waits a few minutes before it tries again
 function updateLessons(t, dt){
   if (!N || !G || mode !== 'play' || tutActive()) return false;
-  G.learned = G.learned || {};
+  G.learned = G.learned || {}; G.learnTries = G.learnTries || {};
   if (!lesson){
     if (t < (updateLessons.next || 0)) return false;
-    const L = LESSONS.find(l => !G.learned[l.key] && l.when()); if (!L) return false;
+    const L = LESSONS.find(l => !G.learned[l.key] && !(t < lessonSnooze[l.key]) && l.when()); if (!L) return false;
     lesson = { L, t0:t };
   }
   const { L, t0 } = lesson;
-  if (L.done() || t - t0 > L.max){ G.learned[L.key] = true; saveGame(); if (L.done()) SFX.chime(); lesson = null; updateLessons.next = t + 20; return false; }
-  tutView = { head:'New', goal:L.goal, hint:L.hint(), fresh:t - t0 < .6, skip:false };
-  tutPoint(t, dt, L.at && L.at(), L.glow && L.glow());
+  if (L.done()){ G.learned[L.key] = true; saveGame(); SFX.chime(); lesson = null; updateLessons.next = t + 20; return false; }
+  if (t - t0 > L.max){   // never done: try again later, and give up after three tries
+    G.learnTries[L.key] = (G.learnTries[L.key] || 0) + 1;
+    if (G.learnTries[L.key] >= 3) G.learned[L.key] = true; else lessonSnooze[L.key] = t + 240;
+    saveGame(); lesson = null; updateLessons.next = t + 20; return false;
+  }
+  tutView = { head:'New', goal:tval(L.goal), hint:L.hint(), fresh:t - t0 < .6, skip:false };
+  tutPoint(t, dt, L.at && L.at(), L.glow && L.glow(), L.meter);
   return true;
 }
 function tutSkip(){
@@ -12545,6 +12577,10 @@ function tutSkip(){
   guests.forEach(g => { if (g.knockAt === Infinity) g.knockAt = N.time + 25; });
   if (N.nextDraft > 9999) N.nextDraft = N.time + 120;
   toast("Tips hidden. You've got this. The pause menu has a guide.");
+}
+function tutSkipStep(){
+  if (tutPraise) return;   // the step just finished; the next one hasn't been shown yet
+  G.tutStep = (G.tutStep || 0) + 1; tutIdx = -1; saveGame(); SFX.chime();
 }
 function updateTutorial(t, dt){
   if (!tutActive()){ tutPraise = null; return false; }
@@ -12564,7 +12600,7 @@ function updateTutorial(t, dt){
   if (step.done()){
     SFX.chime(); G.tutStep++; saveGame();
     const pr = tval(step.praise);
-    tutPraise = { until:t + (pr ? 2.8 : 1.1), view:{ head:'First night', dots:[G.tutStep - 1, TUT.length], goal, hint:pr, ok:true, skip:true } };
+    tutPraise = { until:t + (pr ? clamp(1.5 + pr.length * .05, 2.8, 7) : 1.1), view:{ head:'First night', dots:[G.tutStep - 1, TUT.length], goal, hint:pr, ok:true, skip:true } };
     tutView = tutPraise.view; return true;
   }
   const at = step.at && step.at(), hint = step.hint();
@@ -12588,7 +12624,7 @@ function renderTutCard(){
   const html = '<div class="tc-head"><span>' + V.head + '</span>' + dots + '</div><div class="tc-goal' + (V.ok ? ' ok' : '') + '">' + V.goal + '</div>'
     + (V.hint ? '<div class="tc-hint' + (V.ok ? ' ok' : '') + '">' + V.hint + '</div>' : '')
     + (V.lost ? '<div class="tc-lost">Lost? Follow the glowing marker, or the arrow at the edge of the screen</div>' : '')
-    + (V.skip ? '<div class="tc-skip">' + KEY('T') + ' skip tutorial</div>' : '');
+    + (V.skip ? '<div class="tc-skip">' + KEY('T') + ' skip step · hold ' + KEY('T') + ' skip tutorial</div>' : '');
   if (html === tutCardKey) return;
   const newStep = !tutCardKey || V.fresh || V.ok;
   tutCardKey = html; el.innerHTML = html; el.hidden = false;
@@ -14060,28 +14096,40 @@ const GUIDE = () => [
   ['Firewood', 'Take a log from the porch woodpile and set it on the chopping block. Hold ' + KEY('E') + ' with the axe and let go on the gold.'],
   ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. Stir it in circles with the ladle; when you let go after a good stir, the salt and then the herbs come out, a pinch of each when the needle is in the gold. A bowl is plain, good or perfect from both. Your notebook (J) lists every recipe you know.'],
   ['Guests', 'Open the door when someone knocks. Look at a guest to see what they want. Ladle a bowl and bring it to them.'],
-  ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.'],
+  ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.', ['wishes']],
   ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
-  ['Frosty windows', 'On the coldest nights frost creeps over the glass. Take the wool cloth from the front window sill, look at a window, hold the left mouse button and drag. The cloth follows the mouse across the glass and wipes the frost away wherever it goes. Wiped glass stays clear for a while before the frost creeps back. A clear front window gives the window seat its view.'],
-  ['Your notebook', KEY('J') + ' pulls out your notebook. The tabs along the top are Jobs (tonight\'s chores and your guests\' wishes, ticked off as you finish them), Recipes, Notes, the Logbook (everyone you have met, with a little portrait), Quests and, once you have a rod, Fish. ' + KEY('A') + ' / ' + KEY('D') + ', the wheel, or holding the mouse button and dragging sideways turns the page; ' + KEY('1') + ' to ' + KEY('6') + ' jump to a tab. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.'],
+  ['Frosty windows', 'On the coldest nights frost creeps over the glass. Take the wool cloth from the front window sill, look at a window, hold the left mouse button and drag. The cloth follows the mouse across the glass and wipes the frost away wherever it goes. Wiped glass stays clear for a while before the frost creeps back. A clear front window gives the window seat its view.', ['frost']],
+  ['Your notebook', KEY('J') + ' pulls out your notebook. The tabs along the top are Jobs (tonight\'s chores and your guests\' wishes, ticked off as you finish them), Recipes, Notes, the Logbook (everyone you have met, with a little portrait), Quests and, once you have a rod, Fish. ' + KEY('A') + ' / ' + KEY('D') + ', the wheel, or holding the mouse button and dragging sideways turns the page; ' + KEY('1') + ' to ' + KEY('6') + ' jump to a tab. ' + KEY('J') + ' or ' + KEY('Esc') + ' puts it away.', ['notebook', 'logbook']],
   ['Special visitors', 'Now and then someone unusual comes up the road: a snowman, a yeti, an elf on her break. The first time each one visits they bring a gift, which goes on the visitors\' shelf by the front window. When you order a supply crate in the general store, Hob the mail carrier pulls it up the road on his sled and leaves it by the porch steps.'],
-  ['Porch visitors', 'Some nights an animal comes to the foot of the porch steps and waits. They never come inside. A polar bear wants a fish from the bucket, a reindeer wants a carrot from the pantry, and the Yeti wants a bowl of whatever is in the pot. Hold it, look at them and ' + KEY('E') + '. They eat, pay and head home. Keep an eye out for a reindeer with a red nose.'],
+  ['Porch visitors', 'Some nights an animal comes to the foot of the porch steps and waits. They never come inside. A polar bear wants a fish from the bucket, a reindeer wants a carrot from the pantry, and the Yeti wants a bowl of whatever is in the pot. Hold it, look at them and ' + KEY('E') + '. They eat, pay and head home. Keep an eye out for a reindeer with a red nose.', ['porch']],
   ['Out in the yard', 'Chickadees sit on the posts and flit about, a hare comes to the edge of the yard now and then, and an owl hoots far off. The wind chimes on the porch ring when it blows, and you can sit in the porch rocker. The bonfire behind the cabin keeps you warm once you light it with a log. In the shop, the bird feeder draws the chickadees in.'],
-  ['The porta-potty', 'Guests get up now and then to use the porta-potty outside, against the left wall of the cabin by the front corner. After a few visits it gets grubby and the flies arrive. Look at it and ' + KEY('E') + ' to scrub it, or the next guest will hold it against you. A second one can be bought in the store under Rooms, and goes up right beside it.'],
+  ['The porta-potty', 'Guests get up now and then to use the porta-potty outside, against the left wall of the cabin by the front corner. After a few visits it gets grubby and the flies arrive. Look at it and ' + KEY('E') + ' to scrub it, or the next guest will hold it against you. A second one can be bought in the store under Rooms, and goes up right beside it.', ['potty']],
   ['Guests with a knack', 'A few travelers bring a talent. The accordionist keeps lonely guests company while he plays. The doctor warms up anyone with a chill. The chef pays a bonus for every perfect bowl served while he is in: perfectly cooked, the full recipe, still hot, and nothing the guest cannot eat.'],
-  ['Fish and Old Halvard', 'Ten kinds of fish live in the pond, from common perch to two legends. Each one you land gets a page under the Fish tab of your notebook. Fish keep in the pail by the pantry from night to night. Sell them to Old Halvard from those pages, one at a time or the whole pail with Sell all on his page (click, then click again to be sure), or in person when he stays the night, when he pays a quarter more. Selling never takes a fish out of your collection.'],
-  ['Decorating', 'Open the shop with ' + KEY('B') + ' and choose Decorate to refinish the cabin: the log walls, the floor, the furniture, its fabrics, the pantry hutch, the shelf and table wood, and the runners, curtains and rug. Point at a finish and the cabin wears it straight away, so you can look before you buy. A finish you have bought stays yours, and you can switch between them for free. The first one in each list is the cabin as Ada left it.'],
-  ['The lantern', 'Take the lantern from its hook by the front door to light your way outside. Press ' + KEY('G') + ' to set it down on a table, the floor, the porch or the snow, where it keeps burning. Press ' + KEY('E') + ' on it to pick it up again. At dawn it goes back on its hook.'],
+  ['Fish and Old Halvard', 'Ten kinds of fish live in the pond, from common perch to two legends. Each one you land gets a page under the Fish tab of your notebook. Fish keep in the pail by the pantry from night to night. Sell them to Old Halvard from those pages, one at a time or the whole pail with Sell all on his page (click, then click again to be sure), or in person when he stays the night, when he pays a quarter more. Selling never takes a fish out of your collection.', ['fishing', 'fishpage']],
+  ['Decorating', 'Open the shop with ' + KEY('B') + ' and choose Decorate to refinish the cabin: the log walls, the floor, the furniture, its fabrics, the pantry hutch, the shelf and table wood, and the runners, curtains and rug. Point at a finish and the cabin wears it straight away, so you can look before you buy. A finish you have bought stays yours, and you can switch between them for free. The first one in each list is the cabin as Ada left it.', ['decor']],
+  ['The lantern', 'Take the lantern from its hook by the front door to light your way outside. Press ' + KEY('G') + ' to set it down on a table, the floor, the porch or the snow, where it keeps burning. Press ' + KEY('E') + ' on it to pick it up again. At dawn it goes back on its hook.', ['lanterndown']],
+  ['Staying warm', 'The You bar is how warm you are. It drops outside, faster in a storm, and fills back up by the fire. The wool coat on its hook by the door halves the cold outside.', ['warm']],
+  ['Quests', 'A "!" over the head of a resident means they have a favour to ask; a "?" means they are waiting for what you promised. Talk to them with ' + KEY('E') + '. The Quests tab of your notebook keeps track. Finish all three favours for someone and they become a friend of the inn.', ['quest']],
+  ['Bedtime', 'Once every guest is fed and it is late enough, sleep in the bed by the record player to end the night. Reviews and tips come in the morning.', ['bed']],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
-  ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
+  ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.', ['snow', 'shop']],
 ];
+// "Show me again" on a guide card: forget those lessons, so their card walks you through it the next time it comes up
+const LESSON_FLAGS = { shop:'shopOpened', fishpage:'fishSeen', lanterndown:'lanternDown', decor:'decorated', logbook:'logbookSeen' };   // the flag each lesson's done() reads, when it isn't its own key
+function remindLessons(keys){
+  G.learned = G.learned || {}; G.learnTries = G.learnTries || {};
+  keys.forEach(k => { if (k === 'wishes'){ G.wishTaught = {}; G.wishTutDone = false; return; }
+    delete G.learned[k]; delete G.learnTries[k]; delete lessonSnooze[k]; if (LESSON_FLAGS[k]) delete G.learned[LESSON_FLAGS[k]]; });
+  saveGame();
+}
 function replayTutorial(){
-  G.tutDone = false; G.tutStep = 0; G.tutReplay = true; G.wishTutDone = false; G.learned = {};
+  G.tutDone = false; G.tutStep = 0; G.tutReplay = true; G.wishTutDone = false; G.wishTaught = {}; G.learned = {}; G.learnTries = {};
   tutIdx = -1; tutQuiet = true; tutPraise = null; wishTut = null; lesson = null; saveGame();
 }
 $('#btnGuide').addEventListener('click', () => {
-  const v = $('#journalView'); v.innerHTML = `<div class="gkick">How to keep the inn</div><h2 class="gtitle">Guide</h2><div class="journal guide">${GUIDE().map(([h, t]) => `<div class="jcard"><b>${h}</b><span>${t}</span></div>`).join('')}</div><div class="gbtns"><button class="tbtn" id="btnGuideReplay" type="button">Replay the tutorial</button><button class="tbtn tback" id="btnJBack" type="button"><span>Back</span><kbd>Esc</kbd></button></div>`;
+  const v = $('#journalView'); v.innerHTML = `<div class="gkick">How to keep the inn</div><h2 class="gtitle">Guide</h2><div class="journal guide">${GUIDE().map(([h, t, ks]) => `<div class="jcard"><b>${h}</b><span>${t}</span>${ks ? `<button class="jremind" type="button" data-k="${ks.join(' ')}">Show me again</button>` : ''}</div>`).join('')}</div><div class="gbtns"><button class="tbtn" id="btnGuideReplay" type="button">Replay the tutorial</button><button class="tbtn tback" id="btnJBack" type="button"><span>Back</span><kbd>Esc</kbd></button></div>`;
   $('#btnGuideReplay').addEventListener('click', () => { replayTutorial(); resume(); toast('The tutorial is back on.'); });
+  v.querySelectorAll('.jremind').forEach(b => b.addEventListener('click', () => { remindLessons(b.dataset.k.split(' ')); b.textContent = 'Next time it comes up'; b.disabled = true; }));
   $('#btnJBack').addEventListener('click', () => tShow('main', '#btnGuide')); tShow('journal', '#btnJBack');
 });
 $('#btnReplayTut').addEventListener('click', () => {
