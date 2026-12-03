@@ -594,19 +594,6 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
 .gm .tbtn:not(.primary){margin-left:0; padding-left:30px; padding-right:30px; align-items:center}
 .gm .tbtn:not(.primary)::after{left:30px; right:30px}
 .gm .tbtn.sel:not(.primary), .gm .tbtn:not(.primary):active{transform:none}
-/* pause menu (main view): light warm vignette so the fire and cabin show, a soft dark panel behind the menu */
-#pauseScreen:has(#pauseMain:not([hidden])){background:radial-gradient(ellipse 55% 80% at 50% 50%, rgba(14,9,7,.5), rgba(14,9,7,.3) 60%, rgba(14,9,7,.16))}
-#pauseMain{align-items:center; padding:calc(var(--u) * 3.2) calc(var(--u) * 4.5); border-radius:14px; background:linear-gradient(180deg, rgba(20,12,9,.74), rgba(20,12,9,.6)); box-shadow:0 12px 50px rgba(8,4,2,.45)}
-#pauseMain .gtitle{margin:0; font-size:clamp(22px, calc(var(--u) * 2.4), 40px); letter-spacing:.04em}
-#pauseMain .gkick{margin:calc(var(--u) * .7) 0 0; font-family:var(--f-ui); font-weight:700; font-size:clamp(12px, calc(var(--u) * .9), 15px); letter-spacing:.04em; text-transform:none; color:#E6D6C2; opacity:.85}
-#pauseMain .gkick::before, #pauseMain .gkick::after{display:none}
-#pauseMain .gbtns{width:min(300px, 100%); align-items:stretch; gap:calc(var(--u) * .3); margin-top:calc(var(--u) * 2.6)}
-#pauseMain .tbtn.primary{margin:0 0 calc(var(--u) * .8); align-items:center; padding:calc(var(--u) * 1.1) 0; font-size:clamp(14px, calc(var(--u) * 1.1), 20px); letter-spacing:.06em; animation:none}
-#pauseMain .tbtn.primary::before{display:none}
-#pauseMain .tbtn:not(.primary){padding:calc(var(--u) * .8) 0; border-radius:8px; font-size:clamp(11px, calc(var(--u) * .9), 16px); letter-spacing:.08em; opacity:.85; transition:opacity .2s ease, color .2s ease, background .2s ease}
-#pauseMain .tbtn:not(.primary)::before, #pauseMain .tbtn:not(.primary)::after{display:none}
-#pauseMain .tbtn:not(.primary):hover, #pauseMain .tbtn:not(.primary).sel{opacity:1; background:rgba(255,246,232,.09); transform:none}
-#pauseMain .tbtn.quit{margin-top:calc(var(--u) * 1.4); opacity:.65}
 .gm .ttabs{justify-content:center}
 .gm .tset{align-items:center}
 .gm .tpane{align-items:center}
@@ -820,14 +807,15 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
 <div class="screen gm" id="pauseScreen" hidden>
   <div class="gcol">
     <div class="tview" id="pauseMain">
-      <h2 class="gtitle">Paused</h2>
-      <div class="gkick" id="pauseKick"></div>
+      <div class="gkick" id="pauseKick">Paused</div>
+      <h2 class="gtitle">The fire will wait.</h2>
       <nav class="gbtns" aria-label="Pause menu">
         <button class="tbtn primary" id="btnResume" type="button">Resume</button>
         <button class="tbtn" id="btnPSettings" type="button">Settings</button>
-        <button class="tbtn" id="btnJournal" type="button">Journal</button>
         <button class="tbtn" id="btnGuide" type="button">Guide</button>
-        <button class="tbtn quit" id="btnQuit" type="button">Return to main menu</button>
+        <button class="tbtn" id="btnJournal" type="button">Journal</button>
+        <button class="tbtn" id="btnReviews" type="button">Reviews</button>
+        <button class="tbtn" id="btnQuit" type="button">Main menu</button>
       </nav>
     </div>
     <div class="tview" id="journalView" hidden></div>
@@ -14084,7 +14072,7 @@ function pause(){
   if (mode !== 'play') return;
   PAUSE_VIEWS = PAUSE_VIEWS || { main:$('#pauseMain'), settings:setEl, journal:$('#journalView') };
   mode = 'paused';
-  $('#pauseKick').textContent = $('#clockT').textContent;   // already reads "Night N · time"
+  $('#pauseKick').textContent = 'Paused · ' + $('#clockT').textContent;
   for (const [k, v] of Object.entries(PAUSE_VIEWS)){ if (k === 'settings' && !$('#pauseScreen').contains(v)) continue; v.hidden = k !== 'main'; v.classList.remove('vin', 'vout'); }
   syncSettings(); gmOpen($('#pauseScreen'));
   menuOn($('#pauseScreen'), PAUSE_VIEWS, () => { if (TM.view === 'journal') $('#btnJBack').click(); });
@@ -14093,6 +14081,14 @@ function pause(){
 function resume(){ $('#pauseScreen').hidden = true; menuOff($('#pauseScreen')); mode = 'play'; lock(); }
 $('#btnPSettings').addEventListener('click', () => { syncSettings(); tShow('settings'); });
 $('#btnResume').addEventListener('click', resume);
+$('#btnReviews').addEventListener('click', () => {
+  const R0 = G.reviews || [], avg = G.ratings ? G.starSum / G.ratings : 0, tier = REP_TIERS[repTier()], nx = REP_TIERS[repTier() + 1];
+  const stars = s2 => '★'.repeat(Math.floor(s2)) + (s2 % 1 ? '½' : '') + '<i>' + '★'.repeat(5 - Math.ceil(s2)) + '</i>';
+  const head = `<div class="rvhead"><div class="rvavg">${G.ratings ? avg.toFixed(1) : '–'}</div><div><div class="rvstars">${G.ratings ? stars(Math.round(avg * 2) / 2) : ''}</div><b>${tier.name}</b><small>${G.ratings} ratings${nx ? ' · next: ' + nx.name + ' (' + nx.avg.toFixed(1) + '★ avg, ' + nx.need + ' guests)' : ''}</small></div></div>`;
+  const list = R0.length ? '<div class="reviews">' + R0.map(r => `<div class="rv"><div class="rvtop"><b>${r.name}</b><span class="rvstars">${stars(r.stars)}</span></div><small>${r.role} · night ${r.night}</small><p>"${r.quote}"</p>${r.good.length ? '<div class="rvg">+ ' + r.good.join(' · ') + '</div>' : ''}${r.bad.length ? '<div class="rvb">− ' + r.bad.join(' · ') + '</div>' : ''}</div>`).join('') + '</div>' : '<p>No reviews yet. Guests leave them in the morning.</p>';
+  const v = $('#journalView'); v.innerHTML = `<div class="gkick">Guest reviews</div><h2 class="gtitle">How the inn is doing</h2>${head}${list}<div class="gbtns"><button class="tbtn tback" id="btnJBack" type="button"><span>Back</span><kbd>Esc</kbd></button></div>`;
+  $('#btnJBack').addEventListener('click', () => tShow('main', '#btnReviews')); tShow('journal', '#btnJBack');
+});
 // the guide: everything the tutorial taught, one card per job, to look back at any time
 const GUIDE = () => [
   ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold · ' + KEY('X') + ' empty your hands · ' + KEY('G') + ' drop a crate or log, or set the lantern down'],
