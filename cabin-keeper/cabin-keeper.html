@@ -2146,7 +2146,7 @@ mesh(new THREE.BoxGeometry(.32, .9, .32), MAT.invisible, 0, .32, 0, axe, { cast:
 // needles and snow get a faint cool glow of their own, so at night they keep their shape instead of going black.
 const TREE_KINDS = ['Tree_pine1', 'Tree_pine2', 'Tree_pine3', 'Tree_pine4'];
 if (MODELS.trees){
-  const glow = { Needles:[0x16301F, .6], NeedlesB:[0x16301F, .6], NeedlesTip:[0x1E3A26, .6], NeedlesDark:[0x0A1810, .5], TreeSnow:[0x2A3548, .45], TreeSnowShade:[0x222C3E, .45], Bark:[0x140D08, .5], BarkDark:[0x140D08, .4], BarkLight:[0x140D08, .5] };
+  const glow = { Needles:[0x0B1C13, .55], NeedlesB:[0x0B1C13, .55], NeedlesTip:[0x0F2318, .55], NeedlesDark:[0x06100B, .5], TreeSnow:[0x2A3548, .45], TreeSnowShade:[0x222C3E, .45], Bark:[0x140D08, .5], BarkDark:[0x140D08, .4], BarkLight:[0x140D08, .5] };
   MODELS.trees.traverse(o => { if (o.isMesh && glow[o.material.name]){ const [c, k] = glow[o.material.name]; o.material.emissive.setHex(c); o.material.emissiveIntensity = k; o.material.flatShading = true; o.material.needsUpdate = true; } });
 }
 function treeClone(kind){
