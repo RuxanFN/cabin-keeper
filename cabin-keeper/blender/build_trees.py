@@ -34,9 +34,9 @@ OUT = ARGS[0] if ARGS else os.path.join(HERE, '..', 'assets')
 PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-# a cool spruce green with a touch of blue, lighter new growth at the tips, a deep shadowed inside; bark in three tones
+# a deep, cool spruce green with a touch of blue, slightly lighter new growth at the tips, a deep shadowed inside; bark in three tones
 MATS = [mat(k, c, r) for k, c, r in [
-    ('Needles', 0x2E5A3F, .95), ('NeedlesB', 0x335F3A, .95), ('NeedlesTip', 0x4A7A52, .95), ('NeedlesDark', 0x1B3A2C, .95),
+    ('Needles', 0x1F3D2B, .95), ('NeedlesB', 0x23412B, .95), ('NeedlesTip', 0x2D4F36, .95), ('NeedlesDark', 0x112419, .95),
     ('TreeSnow', 0xEEF2F8, .9), ('TreeSnowShade', 0xD5DEEB, .9),
     ('Bark', 0x4A3222, .95), ('BarkDark', 0x35241A, .95), ('BarkLight', 0x5E4430, .95)]]
 NEEDLES, NEEDLES_B, TIP, DARK, SNOW, SNOW_SH, BARK, BARK_D, BARK_L = range(9)
