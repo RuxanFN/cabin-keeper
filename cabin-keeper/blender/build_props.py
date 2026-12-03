@@ -11,10 +11,6 @@ Blender Z up; glTF export turns +Z into the game's up and -Y into the game's +Z 
   Prop_mailbox  the rural mailbox by the gate; "Flag" pivots up when there's mail, "Envelope" shows in its mouth.
   Prop_loft     the sleeping loft, in the cabin's own coordinates: deck, railing, ladder, mattress and quilt
                 ("LoftQuilt*", hidden while a guest sleeps under their own drape), and "LoftFlame" for the candle.
-  Prop_stepstone_a / _b  a flat stepping stone for the path, half sunk in the ground: a chunky faceted slab with a
-                low dome, and "StoneSnow", a soft collar of snow banked round its edge (the game paints the collar
-                with its snow material). Built at unit radius with real heights in metres: the game scales x and z
-                by the stone's radius. Ground level is z = -0.03 (the yard ground's height in the game).
 """
 import bpy, math, os, sys
 from mathutils import Vector
@@ -197,52 +193,6 @@ for sy in (-.08, .08): put(box('LoftCrateSlat', GS(.355, .03, .31), G(CX, DY + .
 put(cone('LoftJar', .045, .04, .09, G(CX, DY + .05 + .3 + .045, CZ), mat('LoftJar', 0xCFE3E8, .2), verts=10), lf)
 put(cone('LoftCandle', .022, .022, .06, G(CX, DY + .05 + .3 + .035, CZ), mat('LoftCandleWax', 0xF6E7C8, .6), verts=8), lf)
 put(empty('LoftFlame', G(CX, DY + .05 + .3 + .08, CZ)), lf)
-
-# ---- stepping stones: a slab with a low dome, sunk to the ground, and a lumpy collar of snow banked round it
-def stepstone(name, x, seed):
-    import random
-    rnd = random.Random(seed); rt = item(name, x)
-    N = 9; ang = [2 * math.pi * k / N + rnd.uniform(-.18, .18) for k in range(N)]
-    rad = [rnd.uniform(.86, 1.06) for _ in range(N)]                       # an irregular outline, never a cylinder
-    def ring(f, z, jz=0.):
-        return [(x + math.cos(a) * r * f, math.sin(a) * r * f, z + rnd.uniform(-jz, jz)) for a, r in zip(ang, rad)]
-    G0 = -.03   # the ground
-    vs = [(x, 0, .036)] + ring(.55, .03, .004) + ring(.97, .019, .005) + ring(1.02, -.006) + ring(.9, G0 - .045) + [(x, 0, G0 - .05)]
-    C, R1, R2, R3, R4, B = 0, 1, 1 + N, 1 + 2 * N, 1 + 3 * N, 1 + 4 * N
-    fs = []
-    for k in range(N):
-        k2 = (k + 1) % N
-        fs.append((C, R1 + k, R1 + k2))                                   # the dome
-        for a, b in ((R1, R2), (R2, R3), (R3, R4)): fs.append((a + k, b + k, b + k2, a + k2))
-        fs.append((B, R4 + k2, R4 + k))                                   # the buried underside
-    me = bpy.data.meshes.new(name + 'Stone'); me.from_pydata(vs, [], fs); me.update()
-    st = bpy.data.objects.new(name + 'Stone', me); coll().objects.link(st); st.data.materials.append(mat('StepStone', 0x6E7381, .88))
-    finish(st, 'StoneBody', None); put(st, rt)
-    # the collar: rings out from just over the stone's rim down into the ground, lumpy all the way round
-    M = 27; sv, sf = [], []
-    def rim(a):   # the stone's radius at angle a, interpolated between its corners
-        a %= 2 * math.pi
-        for k in range(N):
-            a0, a1 = ang[k], ang[(k + 1) % N] + (2 * math.pi if k == N - 1 else 0)
-            aa = a if a >= a0 else a + 2 * math.pi
-            if a0 <= aa <= a1: t = (aa - a0) / (a1 - a0); return rad[k] * (1 - t) + rad[(k + 1) % N] * t
-        return 1.
-    lump = [rnd.uniform(0, 1) for _ in range(M)]
-    rings = [(.92, .026, .005), (1.06, .014, .008), (1.22, .0, .006), (1.4, G0 - .006, .003), (1.58, G0 - .02, 0.)]
-    for f, z, jz in rings:
-        for m in range(M):
-            a = 2 * math.pi * m / M; l = (lump[m] + lump[(m + 1) % M] * .5) / 1.5
-            r = rim(a) * f + (l - .5) * .06 * (f > 1)
-            sv.append((x + math.cos(a) * r, math.sin(a) * r, z + (l - .4) * jz * 2))
-    for q in range(len(rings) - 1):
-        for m in range(M): m2 = (m + 1) % M; sf.append((q * M + m, (q + 1) * M + m, (q + 1) * M + m2, q * M + m2))
-    me2 = bpy.data.meshes.new(name + 'Snow'); me2.from_pydata(sv, [], sf); me2.update()
-    sn = bpy.data.objects.new('StoneSnow', me2); coll().objects.link(sn); sn.data.materials.append(mat('StoneSnow', 0xE4EBF5, .95))
-    finish(sn, 'StoneSnow', None, smooth=True); put(sn, rt)
-    return rt
-stepstone('Prop_stepstone_a', 20.0, 5)
-stepstone('Prop_stepstone_b', 22.0, 12)
-
 
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'

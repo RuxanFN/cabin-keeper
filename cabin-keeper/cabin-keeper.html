@@ -2271,6 +2271,7 @@ for (let i = 0; i < 26; i++){
   const x = (R() - .5) * 30, z = 4 + R() * 14, sx = .8 + R() * 1.6, sz = .8 + R() * 1.4, ry = R() * 6;   // draw all five every time, so the other heaps keep their places
   const r = Math.hypot(sx, sz);   // the widest the heap can reach at any rotation
   if (x + r > -4.6 && x - r < 4.6 && z - r < 5.5) continue;   // never against the porch: it would poke up through the deck
+  if (x + r > 1.4 && x - r < 3.3 && z - r < 11.4) continue;   // nor on the path to the gate: that snow is the shovel's own
   const d = mesh(pileGeo, pileMat, x, -.04, z, scene, { cast:false });
   d.scale.set(sx, .55, sz); d.rotation.y = ry;
   tag(d, 'pile' + PILES.length); PILES.push({ m:d, base:d.scale.clone(), lvl:1, show:1 });
@@ -7502,16 +7503,7 @@ const SNOWCELLS = [], SNOW_POWDER = { mat:null, glow:0 };
   { const shade = snowM.onBeforeCompile;
     snowM.onBeforeCompile = (sh, r) => { shade(sh, r); sh.uniforms.uGlow = SNOW_POWDER.u; sh.fragmentShader = 'uniform vec3 uGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uGlow * diffuseColor.rgb;'); };
     snowM.customProgramCacheKey = () => 'snowPowder'; }
-  // Stepping stones, half sunk in the path (the Blender-built Prop_stepstone_a/b): a frosty top, and a soft collar of
-  // snow banked round each one in the yard snow's own material, so they sit in the ground rather than on it.
-  const stoneM = new THREE.MeshStandardMaterial({ color:0x6E7381, roughness:.88, metalness:0, flatShading:true });
-  stoneM.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vStW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vStW = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    sh.fragmentShader = 'varying vec3 vStW;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  { float up = inverseTransformDirection(normal, viewMatrix).y, n = fract(sin(dot(floor(vStW.xz * 18.), vec2(12.9, 78.2))) * 43758.5);
-    diffuseColor.rgb *= .92 + n * .14;                                                                      // facets not all one grey
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74, .79, .88), smoothstep(.8, .98, up) * (.25 + n * .2)); }   // a frosting of rime on the top`); };
-  stoneM.customProgramCacheKey = () => 'stepstone';
-  const stoneSnowM = snowShader(snowGroundMat(false)); stoneSnowM.color.set(0xE4EBF5);
+  const stoneM = new THREE.MeshStandardMaterial({ color:0x737683, roughness:.9, flatShading:true });
   // Each cell is a lumpy heightfield, about eleven vertices a metre, and every vertex keeps its own snow level: the shovel
   // carves bites out where it digs, so you see boards and stones come through. Where the snow is thin the surface
   // dips under the boards, so the edge of a patch is ragged, never a flat sheet with straight sides.
@@ -7541,11 +7533,8 @@ const SNOWCELLS = [], SNOW_POWDER = { mat:null, glow:0 };
     }
     const m = new THREE.Mesh(g, snowM); m.position.set(x, y0 + .004, z); m.receiveShadow = true; m.visible = false; scene.add(m);
     const c = { m, x, z, w, d, area, lvl:0, base, patch, lv, disp, pack, dirty:true }; tag(m, 'snow' + SNOWCELLS.length); SNOWCELLS.push(c);
-    if (area === 'path') [[-.2, -.17, .25], [.2, .19, .27]].forEach(([ox, oz, r], k) => {   // stepping stones under the path snow
-      const ry = rnd() * 3, model = propClone(k ? 'Prop_stepstone_b' : 'Prop_stepstone_a');
-      if (model){ model.traverse(o => { if (!o.isMesh) return; o.material = /Snow/.test(o.material.name) ? stoneSnowM : stoneM; o.castShadow = false; o.receiveShadow = true; });
-        model.position.set(x + ox, 0, z + oz); model.scale.set(r, 1, r); model.rotation.y = ry; scene.add(model); return; }
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, .04, 7), stoneM); st.position.set(x + ox, .012, z + oz); st.rotation.y = ry; st.receiveShadow = true; scene.add(st); });
+    if (area === 'path') for (const [ox, oz, r] of [[-.2, -.17, .25], [.2, .19, .27]]){   // flat stepping stones under the path snow
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, .04, 7), stoneM); st.position.set(x + ox, .012, z + oz); st.rotation.y = rnd() * 3; st.receiveShadow = true; scene.add(st); }
   };
   [-1.9, -.9, .1, 1.1, 2.1, 3.1, 4.0].forEach((x, i) => mk(x, 4.35, i === 6 ? .9 : 1.0, 1.5, .075, 'porch'));
   { const under = new THREE.Mesh(new THREE.PlaneGeometry(6.85, 1.5), new THREE.MeshStandardMaterial({ color:0x1E130D, roughness:1 }));   // the dark space under the deck, so the gaps between boards read as shadow, not as the yard's snow
