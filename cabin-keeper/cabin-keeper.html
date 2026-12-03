@@ -7795,7 +7795,7 @@ const SNOWCELLS = [], SNOW_POWDER = { mat:null, glow:0 };
   // The porch and path snow is the same snow as the yard: the same colours, the same shader (snowShader) and the same
   // cold glow in the shade, so it reads as one blanket. What gives it away as fresh, diggable snow is its shape: it
   // lies thicker, in soft heaped drifts with a ragged rim where it thins out, and its grain is finer and fluffier
-  // (POWDER_MAP) than the yard's wind-packed crust. With the shovel in your hands it glows faintly warm.
+  // (POWDER_MAP) than the yard's wind-packed crust. (It no longer glows when you hold the shovel: Kevin found that looked bad.)
   const snowM = snowShader(new THREE.MeshStandardMaterial({ color:0xFFFFFF, vertexColors:true, map:POWDER_MAP, roughness:1, metalness:0, flatShading:false, emissive:0x0B1222 }));
   SNOW_POWDER.mat = snowM; SNOW_POWDER.u = { value:new THREE.Color(0, 0, 0) };
   { const shade = snowM.onBeforeCompile;
@@ -7935,9 +7935,6 @@ function drawSnowCell(c, dt){
 let snowFallAcc = 0;
 function updateSnowCells(dt){
   if (!N) return;
-  { const want = heldKey() === 'shovel' ? 1 : 0, P = SNOW_POWDER; P.glow += (want - P.glow) * Math.min(1, dt * 4);   // shovel in hand: the snow you can dig glows
-    const pulse = P.glow * (.5 + .5 * Math.sin(performance.now() / 1000 * 2.6));
-    const gl = P.glow * .1 + pulse * .1; P.u.value.setRGB(gl, gl * .9, gl * .72); }   // a soft warm wash over the whole drift
   const rate = N.snowStop ? 0 : .0022 * (N.event === 'blizzard' ? 2.6 : N.event === 'calm' ? .25 : N.event === 'drift' ? 1.6 : 1);
   snowFallAcc += dt;
   const fall = snowFallAcc >= .25 && mode === 'play';   // fresh snow settles a few times a second, not every frame
@@ -13354,7 +13351,7 @@ const GUIDE = () => [
   ['The porta-potty', 'Guests get up now and then to use the porta-potty outside, against the left wall of the cabin by the front corner. After a few visits it gets grubby and the flies arrive. Look at it and ' + KEY('E') + ' to scrub it, or the next guest will hold it against you. A second one can be bought in the store under Rooms, and goes up right beside it.'],
   ['Guests with a knack', 'A few travelers bring a talent. The accordionist keeps lonely guests company while he plays. The doctor warms up anyone with a chill. The chef pays a bonus for every perfect bowl served while he is in: perfectly cooked, the full recipe, still hot, and nothing the guest cannot eat.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
-  ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder, and it glows while the shovel is in your hands. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
+  ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.'],
 ];
 function replayTutorial(){
   G.tutDone = false; G.tutStep = 0; G.tutReplay = true; G.wishTutDone = false; G.learned = {};
