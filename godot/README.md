@@ -34,7 +34,7 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 ## Where things are
 - `scenes/`: one small scene per thing (`main`, `street`, `lamp`, `inn`, `shop`, `car`, `person`, `player`, `hud`, and
   `mountain_inn`, `mountain_road` with the drivable `drive_car`). The inn scene is the street's `inn.tscn` (1.0 cabin shell, porch, door)
-  on a plain snow plane with a plowed driveway: ground and driveway are still flat planes, not Blender models.
+  on the Blender-built yard (`inn_yard.glb` from `build_inn_yard.py`: drifts, plowed driveway with berms and tracks, bay, mailbox).
 - `scripts/`: `game_state.gd` (autoload: coins, purchases, key bindings, save in `user://save.json`), `npc.gd`
   (dresses `people.gltf` like `makePersonGLB` and walks it on the navmesh), `car.gd`, `inn.gd`, `shop.gd`,
   `door_swing.gd`, `player.gd`, `hud.gd` (1.0 look: Silkscreen, cream text, dark glow, no boxes), `static_collision.gd`.

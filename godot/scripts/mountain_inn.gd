@@ -38,43 +38,12 @@ func _ready() -> void:
 		Input.action_press("forward")
 
 
-## Flat snow yard with the driveway plowed down to the road. Collision is one box under it.
+## The yard from Blender (build_inn_yard.py): terrain with drifts, the plowed driveway, bay, berms, mailbox.
 func _ground() -> void:
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(220, 2, 220)
-	shape.shape = box
-	shape.position = Vector3(0, -1, 20)
-	body.add_child(shape)
-	add_child(body)
-	var snow := StandardMaterial3D.new()
-	snow.albedo_color = Color("#E6EBF3")
-	snow.roughness = 0.95
-	var yard := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(220, 220)
-	yard.mesh = plane
-	yard.material_override = snow
-	yard.position = Vector3(0, -0.02, 20)
-	add_child(yard)
-	var slush := StandardMaterial3D.new()
-	slush.albedo_color = Color("#B7BCC6")
-	slush.roughness = 0.95
-	var drive := MeshInstance3D.new()
-	var strip := PlaneMesh.new()
-	strip.size = Vector2(5.5, 46)
-	drive.mesh = strip
-	drive.material_override = slush
-	drive.position = Vector3(DRIVE_X, 0.0, 28)
-	add_child(drive)
-	var pad := MeshInstance3D.new()   # the bay beside it
-	var padm := PlaneMesh.new()
-	padm.size = Vector2(4.0, 6.5)
-	pad.mesh = padm
-	pad.material_override = slush
-	pad.position = Vector3(BAY.x - 0.5, 0.0, BAY.z)
-	add_child(pad)
+	var g := Node3D.new()
+	g.set_script(load("res://scripts/static_collision.gd"))
+	g.add_child(load("res://assets/models/inn_yard.glb").instantiate())   # children first: the script builds colliders when it enters the tree
+	add_child(g)
 
 
 func _pines() -> void:
