@@ -428,6 +428,71 @@ for sx in (-1, 1):
     put(ico('HareEarTip', .02, (x + sx * .048, -.095, .455), HEAR, scale=(.6, .45, 1.2), sub=1), hd)
     put(ico('HareEye', .012, (x + sx * .052, -.195, .285), BC, sub=1), hd)
 
+# ---- the flagstone path from the porch steps to the gate, built around the path's centre (game x 2.35, z 8.225):
+#      irregular flat stones, singles and pairs, laid with joints between them, edges chipped and bevelled, tops a little
+#      worn and uneven, and small pebbles in the joints. Every stone top stays at or under 3.5 cm, so the path snow
+#      (and the prints in it) always covers them until it is shovelled.
+import random as _rnd
+_rnd.seed(23)
+x = 44
+ps = item('Prop_pathstones', x)
+STONES = [mat('PathStone%d' % i, c, .92) for i, c in enumerate((0xA4A6B0, 0xB2AEA6, 0x9498A2, 0xBAB2A8, 0xA8ABB4, 0x929196, 0xC2C2C6, 0xAEA296))]
+PEB = mat('PathPebble', 0x84858C, .9)
+def slab(name, outline, th, m, bevel):
+    n = len(outline); vs = [(px, py, z) for z in (-th / 2, th / 2) for (px, py) in outline]
+    fs = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
+    mod = o.modifiers.new('bev', 'BEVEL'); mod.width = bevel; mod.segments = 2; mod.limit_method = 'ANGLE'
+    select_only(o); bpy.ops.object.modifier_apply(modifier=mod.name)
+    return o
+def flag(cx, cy, w, d, rot):
+    n = _rnd.choice((6, 7, 7, 8)); vs = []; a0 = _rnd.uniform(0, 1)
+    for k in range(n):   # an angular flag: few corners, uneven sides, pushed out toward a rectangle so neighbours fit
+        a = (k + a0) / n * 2 * math.pi + _rnd.uniform(-.22, .22)
+        cx_, cy_ = math.cos(a), math.sin(a); sq = 1 / max(abs(cx_), abs(cy_)) ** .55
+        rr = _rnd.uniform(.97, 1.12) * sq
+        vs.append((cx_ * w / 2 * rr, cy_ * d / 2 * rr))
+    for k in range(n):   # a chipped corner here and there
+        if _rnd.random() < .3:
+            p0, p1 = Vector((*vs[k], 0)), Vector((*vs[(k + 1) % n], 0)); m_ = p0.lerp(p1, .5) * .93
+            vs.insert(k + 1, (m_.x, m_.y)); break
+    top = .028 + _rnd.uniform(-.004, .005); th = .07
+    o = slab('PathStone', vs, th, _rnd.choice(STONES), .012)
+    for v in o.data.vertices:   # worn, uneven top: a gentle dome, a slight tilt, a few dips
+        if v.co.z > -.001:
+            v.co.z += .006 * (1 - (v.co.x / (w / 2)) ** 2) * (1 - (v.co.y / (d / 2)) ** 2) + .004 * v.co.x / w + _rnd.uniform(-.002, .002)
+    bpy.context.view_layer.update()
+    zmax = max(v.co.z for v in o.data.vertices)
+    o.location = (cx, cy, top - zmax); o.rotation_euler = (0, 0, rot)
+    select_only(o); bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    put(o, ps); return o
+zz = -2.72
+last = None
+while zz < 2.72:   # each row picks a pattern, never the same one twice running, and every stone gets its own size and shape
+    kind = _rnd.choice([k_ for k_ in ('one', 'two', 'two', 'three', 'stagger') if k_ != last]); last = kind
+    L = _rnd.uniform(.3, .52) if kind != 'three' else _rnd.uniform(.26, .36)
+    yc = -(zz + L / 2)
+    if kind == 'one':
+        flag(x + _rnd.uniform(-.06, .06), yc, _rnd.uniform(.66, .9), L, _rnd.uniform(-.15, .15))
+    elif kind == 'two':
+        j = _rnd.uniform(-.14, .14)
+        flag(x - .23 + j / 2 - .012, yc + _rnd.uniform(-.03, .03), .44 + j, L * _rnd.uniform(.82, 1.0), _rnd.uniform(-.18, .18))
+        flag(x + .23 + j / 2 + .012, yc + _rnd.uniform(-.04, .04), .44 - j, L * _rnd.uniform(.78, 1.0), _rnd.uniform(-.18, .18))
+    elif kind == 'three':
+        ws = [_rnd.uniform(.24, .34) for _ in range(3)]; tot = sum(ws) + .06; cx_ = x - tot / 2
+        for w_ in ws:
+            flag(cx_ + w_ / 2, yc + _rnd.uniform(-.03, .03), w_, L * _rnd.uniform(.8, 1.05), _rnd.uniform(-.3, .3)); cx_ += w_ + .03
+    else:   # a big stone on one side, a small one tucked beside it, pushed forward
+        sd = _rnd.choice((-1, 1)); bw = _rnd.uniform(.52, .6)
+        flag(x + sd * (.5 - bw / 2) * 1.0 - sd * .02, yc, bw, L * 1.05, _rnd.uniform(-.12, .12))
+        flag(x - sd * (.5 - (.95 - bw) / 2) + sd * .02, yc - _rnd.uniform(.04, .08), .95 - bw - .05, L * .7, _rnd.uniform(-.4, .4))
+    zz += L + _rnd.uniform(.04, .09)
+for k in range(70):   # pebbles in the joints and along the edges
+    px_ = x + _rnd.choice((-1, 1)) * _rnd.uniform(.0, .52); py_ = _rnd.uniform(-2.75, 2.75)
+    r_ = _rnd.uniform(.012, .026)
+    put(ico('PathPebble', r_, (px_, py_, r_ * .3), PEB, scale=(_rnd.uniform(1, 1.5), _rnd.uniform(.8, 1.2), .55), sub=1, rot=(0, 0, _rnd.uniform(0, 3))), ps)
+
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
     sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_shadows = True

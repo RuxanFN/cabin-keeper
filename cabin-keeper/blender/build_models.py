@@ -160,6 +160,49 @@ def surf(obj, origin, direction):
     if not hit: raise RuntimeError('ray missed %s from %s' % (obj.name, origin))
     return obj.matrix_world @ loc
 
+def turned(name, a, b, prof, m, seg=10, smooth=True):
+    """A lathe-turned part (chair leg, spindle, finial) from point a to point b, in Blender coords.
+    prof: [(t, r)] with t running 0 at a to 1 at b; both ends are capped."""
+    a, b = Vector(a), Vector(b); d = b - a; L = d.length; ax = d.normalized()
+    u = ax.orthogonal().normalized(); w = ax.cross(u)
+    vs, fs = [], []
+    for (t, r) in prof:
+        c = a + ax * (t * L)
+        for k in range(seg):
+            ang = k / seg * 2 * math.pi; vs.append(tuple(c + (u * math.cos(ang) + w * math.sin(ang)) * r))
+    n = len(prof)
+    for i in range(n - 1):
+        for k in range(seg): fs.append((i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k))
+    fs.append(tuple(range(seg))[::-1]); fs.append(tuple((n - 1) * seg + k for k in range(seg)))
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
+    for p in o.data.polygons: p.use_smooth = smooth and len(p.vertices) == 4
+    return o
+
+def plump(name, size, loc, m, crown=.02, bevel=.04, rot=(0, 0, 0), cuts=6):
+    """A soft cushion: a bevelled box, subdivided, its top pushed up into a gentle dome and its sides bowed out a touch."""
+    o = box(name, size, (0, 0, 0), m)
+    select_only(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.subdivide(number_cuts=cuts); bpy.ops.object.mode_set(mode='OBJECT')
+    sx, sy, sz = size[0] / 2, size[1] / 2, size[2] / 2
+    for v in o.data.vertices:
+        u, w = v.co.x / sx, v.co.y / sy
+        f = max(0.0, 1 - u * u) * max(0.0, 1 - w * w)
+        if v.co.z > 0: v.co.z += crown * f
+        else: v.co.z -= crown * .3 * f
+        side = max(0.0, 1 - (v.co.z / sz) ** 2)
+        v.co.x *= 1 + .05 * side * (1 - w * w); v.co.y *= 1 + .05 * side * (1 - u * u)
+    mod = o.modifiers.new('bev', 'BEVEL'); mod.width = bevel; mod.segments = 3; mod.limit_method = 'ANGLE'
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    o.rotation_euler = rot; o.location = loc; select_only(o); bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+    bpy.ops.object.shade_smooth()
+    return o
+
+def bend(o, fn):
+    """Move every vertex by fn(co) -> new co (world space; apply transforms first). For curving rails and slats."""
+    for v in o.data.vertices: v.co = fn(v.co.copy())
+    o.data.update(); return o
+
 def origin_to(o, point):
     bpy.context.scene.cursor.location = point
     select_only(o)

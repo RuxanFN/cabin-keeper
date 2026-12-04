@@ -2402,7 +2402,7 @@ function updateMailbox(){   // flag up and an envelope showing while there's mai
   if (env) env.visible = has;
 }
 {
-  const sm = new THREE.Group(); sm.position.set(4.6, 0, 8.2); sm.rotation.y = -2.6; scene.add(sm);
+  const sm = new THREE.Group(); sm.position.set(3.85, 0, 7.5); sm.rotation.y = -2.75; scene.add(sm);   // 3m clear of the big yard pine at (6.5, 9), whose boughs reach 2.4m
   const model = furnClone('Item_snowman');   // built in Blender: beanie, striped scarf, coal smile, twig arms
   if (model) sm.add(model); else {
   mesh(new THREE.IcosahedronGeometry(.42, 1), MAT.snowPlain, 0, .36, 0, sm);
@@ -4483,13 +4483,45 @@ function particleSystem(n, { size, color, blending = THREE.AdditiveBlending, opa
 const flames = particleSystem(140, { size:.26, opacity:.55 });
 const embers = particleSystem(60, { size:.04 });
 const steam = particleSystem(40, { size:.22, blending:THREE.NormalBlending, opacity:.35 });
-const smoke = particleSystem(70, { size:1.1, blending:THREE.NormalBlending, opacity:.3 });
-// each puff starts small and dense at the chimney, swells as it climbs, and thins away instead of popping out
-smoke.age = new Float32Array(smoke.n);
+const smoke = particleSystem(110, { size:1.0, blending:THREE.NormalBlending, opacity:.62 });
+/* Chimney smoke: chunky, storybook cloud puffs instead of a soft blur. Four lumpy cloud shapes in a 2x2 sheet; red is
+   how lit that spot is (rounded bumps lit from above, a shaded underside), alpha the shape. Each puff picks a shape,
+   turns slowly as it climbs, starts small, dense and warm from the fire below, then swells, cools to moonlit grey-blue
+   and thins away. */
+const SMOKE_TEX = canvasTex(256, 256, (g) => {
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let c = 0; c < 4; c++){
+    const ox = (c % 2) * 128 + 64, oy = (c >> 1) * 128 + 66, n = 5 + (c % 3), bumps = [];
+    for (let k = 0; k < n; k++){ const a = k / n * Math.PI * 2 + rnd() * .6, d = 14 + rnd() * 12; bumps.push([ox + Math.cos(a) * d, oy + Math.sin(a) * d * .8, 17 + rnd() * 11]); }
+    bumps.push([ox, oy, 26 + rnd() * 6]);
+    const shape = (dx, dy, k, col) => { g.fillStyle = col; bumps.forEach(([x, y, r]) => { g.beginPath(); g.arc(x + dx, y + dy, Math.max(1, r * k), 0, Math.PI * 2); g.fill(); }); };
+    g.save(); g.beginPath(); g.rect(ox - 64, oy - 66, 128, 128); g.clip();
+    g.filter = 'blur(2.5px)'; shape(0, 0, 1, 'rgb(60,0,0)');           // the whole puff, in shadow
+    g.filter = 'blur(3.5px)'; shape(-3, -5, .8, 'rgb(150,0,0)');       // each bump catches the light on its upper side
+    g.filter = 'blur(4px)'; shape(-5, -8, .5, 'rgb(255,0,0)');         // a bright crown on top of each bump
+    g.restore();
+  }
+  g.filter = 'none';
+  const im = g.getImageData(0, 0, 256, 256), d = im.data;   // the shape's alpha comes from where any paint landed
+  for (let i = 0; i < d.length; i += 4){ const v = d[i + 3]; d[i + 3] = Math.min(255, v * 1.15); }
+  g.putImageData(im, 0, 0);
+}, { srgb:false });
+smoke.pts.material.map = SMOKE_TEX;
+smoke.age = new Float32Array(smoke.n); smoke.seed = new Float32Array(smoke.n).map(() => Math.random());
 smoke.pts.geometry.setAttribute('aAge', new THREE.BufferAttribute(smoke.age, 1));
+smoke.pts.geometry.setAttribute('aSeed', new THREE.BufferAttribute(smoke.seed, 1));
 smoke.pts.material.onBeforeCompile = sh => {
-  sh.vertexShader = 'attribute float aAge;\nvarying float vAge;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * (.42 + aAge * 1.75);\n  vAge = aAge;');
-  sh.fragmentShader = 'varying float vAge;\n' + sh.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\n  gl_FragColor.a *= smoothstep(0., .1, vAge) * (1. - smoothstep(.45, 1., vAge));');
+  sh.vertexShader = 'attribute float aAge;\nattribute float aSeed;\nvarying float vAge;\nvarying float vSeed;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * (.3 + sqrt(aAge) * 1.9) * (.8 + aSeed * .45);\n  vAge = aAge; vSeed = aSeed;');
+  sh.fragmentShader = 'varying float vAge;\nvarying float vSeed;\n' + sh.fragmentShader.replace('#include <map_particle_fragment>', `
+    vec2 pc = gl_PointCoord - .5; float ang = vSeed * 6.283 + vAge * (vSeed - .5) * 2.4, cs = cos(ang), sn = sin(ang);
+    vec2 cell = vec2(step(.5, fract(vSeed * 7.31)), step(.5, fract(vSeed * 3.97)));
+    vec2 suv = (mat2(cs, sn, -sn, cs) * pc) * .96 + .5;   // turns, but the light stays on top: the lit side is rotated back below
+    vec4 tx = texture2D(map, (cell + vec2(suv.x, 1. - suv.y)) * .5);
+    float lit = tx.r + clamp(-pc.y * .9, -.25, .3);
+    vec3 shade = vec3(.26, .28, .4), light = vec3(.72, .75, .88);
+    vec3 warm = vec3(1., .66, .4) * (1. - smoothstep(.0, .22, vAge));   // glowing from the fire underneath as it leaves the pot
+    diffuseColor.rgb *= mix(shade, light, clamp(lit, 0., 1.)) + warm * .45;
+    diffuseColor.a *= tx.a;`).replace('#include <fog_fragment>', '#include <fog_fragment>\n  gl_FragColor.a *= smoothstep(0., .07, vAge) * (1. - smoothstep(.35, 1., vAge)) * (.95 - vAge * .4);');
 };
 // Title only: a few big, soft, out-of-focus flakes drifting just in front of the lens, for depth. Few and slow on purpose.
 const NEAR_N = 34, nearPos = new Float32Array(NEAR_N * 3), nearSeed = new Float32Array(NEAR_N);
@@ -7203,7 +7235,7 @@ prop('stove', g => {
 });
 propCollider('stove', 2.3, 2.9, -2.8, -2.3);
 // yard things you shouldn't walk through
-collider(4.15, 5.05, 7.75, 8.65);   // snowman
+collider(3.4, 4.3, 7.05, 7.95);   // snowman
 collider(-4.65, 4.65, -4.15, -3.1); collider(-4.65, -4.1, -4.15, 3.2); collider(4.1, 4.65, -4.15, 3.2);   // the cabin's outer walls and log ends
 collider(.89, 1.21, 10.65, 11.05);   // mailbox
 
@@ -7973,13 +8005,14 @@ const SNOWCELLS = [], SNOW_POWDER = { mat:null, glow:0 };
     }
     const m = new THREE.Mesh(g, snowM); m.position.set(x, y0 + .004, z); m.receiveShadow = true; m.visible = false; scene.add(m);
     const c = { m, x, z, w, d, area, lvl:0, base, patch, lv, disp, pack, dirty:true }; tag(m, 'snow' + SNOWCELLS.length); SNOWCELLS.push(c);
-    if (area === 'path') for (const [ox, oz, r] of [[-.2, -.17, .25], [.2, .19, .27]]){   // flat stepping stones under the path snow
+    if (area === 'path' && !MODELS.props) for (const [ox, oz, r] of [[-.2, -.17, .25], [.2, .19, .27]]){   // fallback stepping stones (no props.glb)
       const st = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, .04, 7), stoneM); st.position.set(x + ox, .012, z + oz); st.rotation.y = rnd() * 3; st.receiveShadow = true; scene.add(st); }
   };
   [-1.9, -.9, .1, 1.1, 2.1, 3.1, 4.0].forEach((x, i) => mk(x, 4.35, i === 6 ? .9 : 1.0, 1.5, .075, 'porch'));
   { const under = new THREE.Mesh(new THREE.PlaneGeometry(6.85, 1.5), new THREE.MeshStandardMaterial({ color:0x1E130D, roughness:1 }));   // the dark space under the deck, so the gaps between boards read as shadow, not as the yard's snow
     under.rotation.x = -Math.PI / 2; under.position.set(1.025, .04, 4.35); scene.add(under); }
   for (let z = 5.85; z < 11; z += .95) mk(2.35, z, 1.1, .95, 0, 'path');
+  placeProp('Prop_pathstones', 2.35, 8.225);   // the flagstones under the path snow (build_props.py): tops under 3.5 cm, so the snow covers them
 }
 function digPile(P){
   if (!P || P.lvl <= 0) return;
@@ -12573,7 +12606,11 @@ function updateLessons(t, dt){
   return true;
 }
 function tutSkip(){
-  G.tutDone = true; G.tutReplay = false; saveGame();
+  G.tutDone = true; G.tutReplay = false;
+  // skipping the tutorial skips all of it: the later lessons and the guest-wish walkthroughs too (the guide's "Show me again" brings any back)
+  G.learned = G.learned || {}; LESSONS.forEach(L => G.learned[L.key] = true); lesson = null;
+  G.wishTaught = G.wishTaught || {}; WISH_KINDS.forEach(k => G.wishTaught[k] = true); G.wishTutDone = true; wishTut = null;
+  saveGame();
   guests.forEach(g => { if (g.knockAt === Infinity) g.knockAt = N.time + 25; });
   if (N.nextDraft > 9999) N.nextDraft = N.time + 120;
   toast("Tips hidden. You've got this. The pause menu has a guide.");
@@ -13888,13 +13925,16 @@ function frame(){
   stepParticles(draftSnow, dt, (k) => [.95, .97, 1]);
   stepParticles(steam, dt, (k) => { const v = .95 - k * .3; return [v, v, v]; });
   stepParticles(breathPS, dt, () => [.92, .94, 1], .8);
-  if (Math.random() < dt * 5.5) emit(smoke, (R() - .5) * .22, 5.75, -3.45, .22 + s * .7, .55 + R() * .25, (R() - .5) * .16, 7 + R() * 1.5);
-  stepParticles(smoke, dt, (k) => { const v = .6 - k * .22; return [v + .03, v + .02, v + .06]; }, .06);
+  { const puff = Math.max(0, Math.sin(t * 2.4)) * (.7 + .3 * Math.sin(t * .63 + 1));   // the fire breathes: puffs come in little bursts
+    if (Math.random() < dt * 11 * puff){ const k = smoke.life.indexOf(-1);
+      emit(smoke, (R() - .5) * .16, 5.72, -3.45 + (R() - .5) * .12, .12 + s * .7 + (R() - .5) * .08, .62 + R() * .3, (R() - .5) * .12, 6.5 + R() * 2);
+      if (k >= 0) smoke.seed[k] = R(); } }
+  stepParticles(smoke, dt, () => [1, 1, 1], .1);
   for (let i = 0; i < smoke.n; i++){
     const a = smoke.life[i] < 0 ? 0 : smoke.life[i] / smoke.max[i]; smoke.age[i] = a;
-    if (a > 0) smoke.pos[i * 3] += Math.sin(t * .7 + i * 1.9) * .1 * a * dt;   // drifts and curls a little more the higher it gets
+    if (a > 0){ smoke.pos[i * 3] += (Math.sin(t * .6 + i * 1.9) * .14 + SNOWWIND.x * .05) * a * dt; smoke.pos[i * 3 + 2] += (Math.cos(t * .5 + i * 2.3) * .08 + SNOWWIND.z * .05) * a * dt; }   // drifts with the wind and curls the higher it gets
   }
-  smoke.pts.geometry.attributes.aAge.needsUpdate = true;
+  smoke.pts.geometry.attributes.aAge.needsUpdate = true; smoke.pts.geometry.attributes.aSeed.needsUpdate = true;
   stepParticles(hearts, dt, (k) => [1, .45 + k * .2, .55]);
   // film look follows how warm you are
   filmPass.uniforms.uTime.value = t;
@@ -14392,7 +14432,7 @@ G = loadGame() || freshGame();
 N = freshNight();
 applyGifts(); placeCat();
 frame();
-// every launch opens on the KC Studios splash (it can't be skipped). The fire crackles in as the logo builds; as it fades,
+// every launch opens on the KC Studios splash (a left click skips it). The fire crackles in as the logo builds; as it fades,
 // the scene comes up out of the dark, the menu rises and the title music starts while the crackle dies away
 initAudio();
 kcSplash({

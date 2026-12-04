@@ -244,6 +244,10 @@ for sz in (1, -1):                 # +1 = front (toward the porch)
         o = soft('RoofPlank', (.72, L, .14), (0, 0, 0), random_pick('Plank', 'Plank2'), bevel=.015, segs=1)
         o.rotation_euler = (th, 0, 0); select_only(o); bpy.ops.object.transform_apply(rotation=True)
         o.location = g(x, cy, sz * run / 2); shell.append(o)
+    # a continuous board deck just inside the planks' top faces: the gaps between planks show dark wood, not the snow above
+    dk = box('RoofDeck', (9.0, L - .02, .1), (0, 0, 0), M['Plank2'])
+    dk.rotation_euler = (th, 0, 0); select_only(dk); bpy.ops.object.transform_apply(rotation=True)
+    dk.location = g(0, cy, sz * run / 2); shell.append(dk)
     sn = soft('RoofSnow', (9.2, L + .1, .22), (0, 0, 0), M['Snow'], bevel=.08, segs=3)
     sn.rotation_euler = (th, 0, 0); select_only(sn); bpy.ops.object.transform_apply(rotation=True)
     sn.location = g(0, cy + .18, sz * (run / 2 + .02)); shell.append(sn)
@@ -345,16 +349,37 @@ def bed(p):
             x0 = -.6 + i * .3; z0 = -.33 + j * .29
             p.append(gsoft('Patch', x0 + .004, x0 + .296, .49, .57, z0 + .004, z0 + .286, M[qc[(i * 3 + j * 5) % 7]], bevel=.03, segs=2))
     for s in (-1, 1): p.append(blob('PillowBlob', [{'co': g(s * .22, .58, -.78), 'r': .1, 'size': (2.1, 1.3, .6)}], M['Pillow'], res=.03, ratio=.4))
+TLEG = [(0, .62), (.04, .78), (.08, .7), (.12, .82), (.16, .82), (.2, .66), (.55, .8), (.75, .9), (.8, 1.0), (.84, .8), (.92, .95), (.96, 1.0), (1, 1.0)]
+def turned_g(name, a, b, r, m, prof, seg=10): return turned(name, g(*a), g(*b), [(t, k * r) for t, k in prof], m, seg=seg)
 def table(p):
-    p.append(gsoft('Top', -.66, .66, .72, .8, -.44, .44, M['Wood'], bevel=.025, segs=2))
-    p.append(gsoft('Apron', -.58, .58, .62, .72, -.36, .36, M['WoodDark'], bevel=.01, segs=1))
+    # a farmhouse table: four planks between breadboard ends held by pegs, a beaded apron, turned legs with square tops,
+    # and an H-stretcher low down. Top at .8 (the game reads it off the "Top" meshes and sets the candle and mugs on it).
+    for i in range(4):
+        z0 = -.44 + i * .22
+        p.append(gsoft('TopBoard', -.6, .6, .75, .8, z0 + .002, z0 + .218, M['Wood'], bevel=.008, segs=2))
+    p.append(gsoft('TopUnder', -.6, .6, .73, .755, -.43, .43, M['WoodDark'], bevel=.004, segs=1))   # under the plank gaps: shadow, not floor
+    for sx in (-1, 1):
+        p.append(gsoft('TopEnd', min(sx * .6, sx * .66), max(sx * .6, sx * .66), .75, .8, -.44, .44, M['Wood'], bevel=.01, segs=2))
+        for k in (-1, 0, 1): p.append(ico('TopPeg', .011, g(sx * .63, .8, k * .3), M['WoodDark'], scale=(1, 1, .35), sub=1))
+    for sz in (-1, 1):
+        p.append(gsoft('Apron', -.52, .52, .62, .73, sz * .34 - .02, sz * .34 + .02, M['WoodDark'], bevel=.008, segs=1))
+        p.append(rod('ApronBead', g(-.52, .625, sz * .362), g(.52, .625, sz * .362), .008, M['WoodDark'], verts=6))
+    for sx in (-1, 1):
+        p.append(gsoft('Apron', sx * .56 - .02, sx * .56 + .02, .62, .73, -.3, .3, M['WoodDark'], bevel=.008, segs=1))
     for sx in (-1, 1):
         for sz in (-1, 1):
             x, z = sx * .56, sz * .34
-            p.append(rod('LegLow', g(x, 0, z), g(x, .32, z), .045, M['WoodDark'], verts=8, r2=.035))
-            p.append(ico('LegKnob', .055, g(x, .34, z), M['WoodDark'], sub=1))
-            p.append(rod('LegHigh', g(x, .36, z), g(x, .72, z), .035, M['WoodDark'], verts=8, r2=.045))
+            p.append(gsoft('LegBlock', x - .042, x + .042, .6, .73, z - .042, z + .042, M['WoodDark'], bevel=.008, segs=2))
+            p.append(turned_g('Leg', (x, 0, z), (x, .6, z), .046, M['WoodDark'], TLEG))
+        p.append(turned_g('Stretcher', (sx * .56, .14, -.34), (sx * .56, .14, .34), .018, M['WoodDark'], [(0, 1), (.1, .8), (.45, .9), (.5, 1.2), (.55, .9), (.9, .8), (1, 1)], seg=8))
+    p.append(turned_g('Stretcher', (-.56, .14, 0), (.56, .14, 0), .02, M['WoodDark'], [(0, 1), (.08, .8), (.46, .9), (.5, 1.25), (.54, .9), (.92, .8), (1, 1)], seg=8))
+    # the runner, hanging a little over each end, with tassels
     p.append(gsoft('Runner', -.66, .66, .8, .806, -.15, .15, M['Runner'], bevel=.002, segs=1))
+    for sx in (-1, 1):
+        p.append(gsoft('Runner', sx * .666 - .004, sx * .666 + .004, .69, .806, -.15, .15, M['Runner'], bevel=.002, segs=1))
+        for k in range(3):
+            tz = -.13 + k * .13
+            p.append(cone('RunnerTassel', .012, .003, .04, g(sx * .668, .665, tz), M['Runner'], verts=6, rot=(0, 0, 0)))
     p.append(cone('Holder', .06, .045, .025, g(.15, .815, .05), M['Brass'], verts=10))
     p.append(cone('Candle', .03, .03, .16, g(.15, .905, .05), M['Wax'], verts=10))
     p.append(ico('Flame', .02, g(.15, 1.0, .05), M['Flame'], scale=(1, 1, 1.8), sub=1))
@@ -362,13 +387,30 @@ def table(p):
         p.append(cone('Mug', .045, .04, .1, g(x, .85, z), M[m], verts=10))
         p.append(torus('MugHandle', .028, .008, g(x + .05, .85, z), M[m], rot=(math.pi / 2, 0, 0), seg=8, ring=3))
 def chair(p):
-    p.append(gsoft('Seat', -.24, .24, .43, .49, -.23, .23, M['WoodLight'], bevel=.015))
+    # a ladder-back chair: dished seat, turned front legs, back posts that run up from the floor with finials, three
+    # curved slats, turned stretchers, and a tie-on cushion. Seat top .48, pad to ~.52 (the game sits people on it).
+    seat = gsoft('Seat', -.24, .24, .44, .48, -.225, .225, M['WoodLight'], bevel=.016)
+    bend(seat, lambda c: Vector((c.x, c.y, c.z - .01 * max(0, 1 - (c.x / .22) ** 2) * max(0, 1 - (c.y / .21) ** 2) * (c.z > .47))))
+    p.append(seat)
+    LP = [(0, .75), (.05, .9), (.1, .8), (.3, .95), (.5, .85), (.56, 1.15), (.62, 1.15), (.68, .85), (.92, .95), (1, 1.0)]
     for sx in (-1, 1):
-        for sz in (-1, 1): p.append(rod('CLeg', g(sx * .2, 0, sz * .19), g(sx * .2, .43, sz * .19), .025, M['Wood'], verts=8))
-        p.append(rod('BackPost', g(sx * .2, .43, -.21), g(sx * .21, 1.0, -.25), .026, M['Wood'], verts=8))
-    for yy in (.72, .92): p.append(gsoft('BackRail', -.22, .22, yy - .04, yy + .04, -.26, -.2, M['WoodLight'], bevel=.012))
-    for sz in (-1, 1): p.append(rod('Stretcher', g(-.2, .15, sz * .19), g(.2, .15, sz * .19), .014, M['Wood'], verts=6))
-    p.append(gsoft('Pad', -.2, .2, .49, .52, -.19, .19, M['Cushion'], bevel=.012))
+        p.append(turned_g('CLeg', (sx * .215, 0, .2), (sx * .2, .44, .185), .024, M['Wood'], LP, seg=8))
+        p.append(turned_g('BackPost', (sx * .215, 0, -.2), (sx * .205, 1.0, -.255), .025, M['Wood'],
+                          [(0, .75), (.04, .9), (.12, .8), (.24, 1.15), (.28, 1.15), (.32, .85), (.95, .85), (1, .8)], seg=8))
+        p.append(ico('Finial', .03, g(sx * .205, 1.03, -.258), M['Wood'], scale=(1, 1, 1.3), sub=2))
+        p.append(turned_g('Stretcher', (sx * .21, .16, -.19), (sx * .21, .16, .19), .012, M['Wood'], [(0, 1), (.45, .9), (.5, 1.25), (.55, .9), (1, 1)], seg=6))
+    p.append(turned_g('Stretcher', (-.21, .2, .19), (.21, .2, .19), .013, M['Wood'], [(0, 1), (.45, .9), (.5, 1.3), (.55, .9), (1, 1)], seg=6))
+    p.append(turned_g('Stretcher', (-.21, .24, -.2), (.21, .24, -.2), .012, M['Wood'], [(0, 1), (1, 1)], seg=6))
+    for yy, hh in ((.62, .06), (.77, .07), (.93, .09)):   # ladder slats, bowed back to hug a back, the top one tallest
+        zb = -.2 - .055 * (yy - .48) / .52
+        sl = gsoft('BackRail', -.2, .2, yy - hh / 2, yy + hh / 2, zb - .012, zb + .012, M['WoodLight'], bevel=.008)
+        bend(sl, lambda c: Vector((c.x, c.y + .35 * (.04 - c.x * c.x) * -1 + .014, c.z + (.012 if yy > .9 else 0) * max(0, 1 - (c.x / .2) ** 2))))
+        p.append(sl)
+    pad = plump('Pad', (.4, .38, .035), g(0, .497, .01), M['Cushion'], crown=.012, bevel=.014)
+    p.append(pad)
+    for sx in (-1, 1):   # ties round the back posts
+        tp = [g(sx * .17, .5, -.18), g(sx * .195, .51, -.21), g(sx * .232, .5, -.222), g(sx * .238, .47, -.21), g(sx * .232, .43, -.2)]
+        for a_, b_ in zip(tp, tp[1:]): p.append(rod('PadTie', a_, b_, .006, M['Cushion'], verts=5))
 for k, c, r in [('Herb', 0x6E8B4A, .9), ('HerbDry', 0x9C8A4E, .9), ('Garlic', 0xEFE6D6, .7), ('Crock', 0xC9A77A, .4), ('CrockDark', 0x7A5A3A, .5),
                 ('JamRed', 0xA8323A, .25), ('JamAmber', 0xD08A2A, .25), ('Gingham', 0xC94A3C, .9), ('TwineC', 0xC8B08A, .9)]:
     M[k] = mat(k, c, r)

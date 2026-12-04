@@ -1,4 +1,4 @@
-/* KC Studios splash screen, shown on every launch before the title. It can't be skipped.
+/* KC Studios splash screen, shown on every launch before the title. A left click skips to the fade-out.
    The pixel cabin roof builds over the letters KC, the chimney starts to smoke, the studio name types in,
    then everything fades out. About 5.5 seconds. Light pixel snow falls the whole time.
 
@@ -94,17 +94,20 @@ export function kcSplash({ onLogo, onOut, onDone, onInput }){
   document.body.appendChild(el);
   const stopSnow = calm ? () => {} : snow(el.querySelector('canvas'), px);
 
-  // unskippable: every key and click during the splash stops here, so nothing leaks into the title behind it
-  const swallow = e => { e.preventDefault(); e.stopImmediatePropagation(); onInput(); };
-  const kinds = ['keydown', 'keyup', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'wheel', 'contextmenu'];
-  kinds.forEach(k => addEventListener(k, swallow, { capture:true, passive:false }));
-
-  setTimeout(onLogo, T.roof * 1000);
-  setTimeout(() => {
+  // every key and click during the splash stops here, so nothing leaks into the title behind it; a left click skips to the fade
+  let going = false;
+  const out = () => {
+    if (going) return; going = true; clearTimeout(logoT); clearTimeout(outT);
     el.classList.add('out'); onOut();
     setTimeout(() => {
       kinds.forEach(k => removeEventListener(k, swallow, { capture:true }));
       stopSnow(); el.remove(); st.remove(); onDone();
     }, T.fade * 1000);
-  }, T.out * 1000);
+  };
+  const swallow = e => { e.preventDefault(); e.stopImmediatePropagation(); onInput(); if (e.type === 'pointerdown' && e.button === 0) out(); };
+  const kinds = ['keydown', 'keyup', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'wheel', 'contextmenu'];
+  kinds.forEach(k => addEventListener(k, swallow, { capture:true, passive:false }));
+
+  const logoT = setTimeout(onLogo, T.roof * 1000);
+  const outT = setTimeout(out, T.out * 1000);
 }
