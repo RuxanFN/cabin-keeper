@@ -54,7 +54,7 @@ sits behind and a little above; headlights come on while you drive.
 - Trimesh colliders are one-sided by default: a wheel ray or a falling car went through the road until
   `backface_collision` was turned on (`static_collision.gd`).
 - Headless runs in real time unless `Engine.time_scale` is raised; `--check` uses 4 (about 11 s for the road).
-- Tuning so far (`drive_car.gd`): top speed 40 km/h, engine 1900 N/wheel, full pull until ~60% of top speed then fading, steering 0.5 rad
+- Camera: runs in `_process` off `get_global_transform_interpolated()` with project physics interpolation on (the old per-tick camera stuttered). Tuning so far (`drive_car.gd`): top speed 40 km/h, engine 1900 N/wheel, full pull until ~60% of top speed then fading, steering 0.5 rad
   shrinking with speed, snow tyres `wheel_friction_slip` 4, low centre of mass, `wheel_roll_influence` 0.05. The autopilot
   reaches ~37 km/h on this road. The mouse orbits the camera while driving and it swings back after 1.5 s. Kevin's first lap: physics decent, too slow and no look-around (both fixed here), the rest
   keyboard still needs a human lap (what to tune: engine force, steering rate, camera lag `exp(-4 * dt)`).

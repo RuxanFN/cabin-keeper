@@ -2,7 +2,7 @@ extends VehicleBody3D
 ## The keeper's own car: a slow, forgiving drive. W/S throttle and brake (S reverses from a stop), A/D steer, E gets in and out.
 ## Soft suspension, grippy snow tyres, a low centre of mass and a speed-scaled steering angle keep it from spinning or tipping.
 
-const TOP_SPEED := 11.1        ## m/s, 40 km/h
+const TOP_SPEED := 14.0        ## m/s, 50 km/h
 const REVERSE_SPEED := 4.0
 const ENGINE := 1900.0          ## N per wheel at a standstill; fades to nothing at top speed
 const BRAKE := 14.0
@@ -26,6 +26,7 @@ func _ready() -> void:
 	add_to_group("interactables")
 	cam.add_to_group("chase_cam")
 	cam.top_level = true
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame in _process already
 	_set_lights(false)
 
 
@@ -46,6 +47,7 @@ func interact(p: Node3D) -> void:
 	p.get_node("Shape").set_deferred("disabled", true)
 	_heading = global_rotation.y
 	cam.global_position = global_position + _cam_offset()
+	cam.reset_physics_interpolation()
 	cam.make_current()
 	_set_lights(true)
 
@@ -107,7 +109,6 @@ func _physics_process(dt: float) -> void:
 		steering = move_toward(steering, target, STEER_RATE * dt)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
 		get_tree().call_group("hud", "show_prompt", "E: get out" if absf(v) < EXIT_SPEED else "")
-		_chase(dt)
 	else:
 		engine_force = 0.0
 		brake = BRAKE   # parked
@@ -116,13 +117,16 @@ func _physics_process(dt: float) -> void:
 		_pivots[i].transform = _wheels[i].transform
 
 
-func _chase(dt: float) -> void:
-	# follow the direction of travel, not the body's wobble; creeping slowly (or reversing) follows the nose instead
+## The camera runs every rendered frame off the car's interpolated transform (the physics ticks alone made it stutter).
+func _process(dt: float) -> void:
+	if not driving:
+		return
+	var xf := get_global_transform_interpolated()
 	_look_idle += dt   # let go of the mouse for a moment and the view swings back behind the car
 	if _look_idle > 1.5:
 		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
-	var ahead := global_rotation.y
-	_heading = lerp_angle(_heading, ahead, 1.0 - exp(-1.6 * dt))
-	var want := global_position + _cam_offset()
-	cam.global_position = cam.global_position.lerp(want, 1.0 - exp(-4.0 * dt))
-	cam.look_at(global_position + Vector3(0, 1.1, 0))
+	_heading = lerp_angle(_heading, xf.basis.get_euler().y, 1.0 - exp(-2.5 * dt))
+	var want := xf.origin + _cam_offset()
+	want.y = lerpf(cam.global_position.y, want.y, 1.0 - exp(-3.0 * dt))   # bumps and slopes are eased; the sideways swing is not
+	cam.global_position = want
+	cam.look_at(xf.origin + Vector3(0, 1.2, 0))
