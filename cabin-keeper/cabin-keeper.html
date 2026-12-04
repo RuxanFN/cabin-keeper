@@ -14414,11 +14414,26 @@ function tipText(){
 const clockObj = new THREE.Clock();
 let titleT = 0, breathT = 1;
 addEventListener('wheel', e => { if (mode === 'play' && N && Math.abs(e.deltaY) > 2){ if (NB.open) nbMove(e.deltaY > 0 ? 1 : -1); else cycleItem(e.deltaY > 0 ? 1 : -1); } }, { passive:true });
-let frameN = 0;
+// Small things (cups, knobs, pebbles, twigs) cast moon shadows nobody sees, but each one is a draw call in the shadow pass.
+// Only what exists at load is trimmed, so guests, porch visitors, blankets and held items keep their full shadows;
+// the cat is skipped so its shadow keeps its head.
+{
+  const SHADOW_MIN_R = .15, ws = new THREE.Vector3();
+  scene.updateMatrixWorld(true);
+  scene.traverse(o => {
+    if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return;
+    for (let p = o; p; p = p.parent) if (p === cat) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    o.getWorldScale(ws);
+    if (o.geometry.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z) < SHADOW_MIN_R) o.castShadow = false;
+  });
+}
+let shadowAt = 0;
+const SHADOW_EVERY = 1000 / 24;   // the moon's shadow map is redrawn ~24 times a second (it costs ~4.7 ms), never less often than every other frame
 function frame(){
   requestAnimationFrame(frame);
   if (mode === 'intro') return;   // the opening draws itself; the 3D scene rests underneath
-  if ((frameN++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
+  { const now = performance.now(); if (now - shadowAt >= SHADOW_EVERY){ shadowAt = now; renderer.shadowMap.needsUpdate = true; } }
   let dt = Math.min(clockObj.getDelta(), .05); const t = clockObj.elapsedTime;
   if (MG.hitStop > 0){ MG.hitStop -= dt; dt *= .06; }
   const s = G ? storm() : .35;
