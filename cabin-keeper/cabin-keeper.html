@@ -2767,7 +2767,9 @@ function cycleItem(d){
   const i = Math.max(0, slots.indexOf(N.handsFree ? null : N.sel));
   selectSlot(slots[(i + d + slots.length) % slots.length]);
 }
+let cine = null;   // the bedtime cinematic ("Turning in"), declared up here because heldKey reads it
 function heldKey(){
+  if (cine) return cine.mug ? 'mug' : null;   // dawn on the porch: coffee
   if (!N || !(mode === 'play' || mode === 'dialog')) return null;
   if (CAT.carried) return null;
   if (swing) return 'axe';
@@ -4384,6 +4386,100 @@ moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
 Object.assign(moon.shadow.camera, { left:-16, right:16, top:16, bottom:-16, near:1, far:70 });
 moon.shadow.bias = -.0005; moon.shadow.normalBias = .05;
 scene.add(moon, moon.target);
+
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+/* ---------- The sky by the hour: a dome that rides with the camera. Stars wheel slowly round the pole, the moon rises over
+   the treeline on the left, crosses the yard and sets on the right (a different phase each night, `moonPhase`), and
+   the sun brings dusk and dawn. `moon` (the shadow light) and `hemi` follow whichever of the two is up. `skyHour()` is
+   the hour now (20 is 8 PM, 30 is 6 AM the next morning); the sleep cinematic holds its own hour in `SKY.hold`. ---------- */
+const SKY_KEYS = [   // hour, zenith, horizon, for a clear sky
+  [14, 0x6f9fd3, 0xd8e4ee], [16.5, 0x5a84ba, 0xe9c9a4], [17.6, 0x34508a, 0xe59a72], [18.6, 0x1c2c5c, 0x6a5878], [20, 0x0f1a3c, 0x26365c],
+  [22, 0x0a1230, 0x17233f], [25.5, 0x05090f, 0x0c1427], [28.5, 0x0a1330, 0x1c2846], [29.4, 0x1c2e58, 0x5c5878], [30, 0x34528a, 0xd98f74],
+  [30.6, 0x5784bc, 0xf0b68a], [31.5, 0x6f9fd3, 0xe8d4b8], [33, 0x7fb0e0, 0xdfe8ee]];
+const SKY = { hold:null, cloud:null, top:new THREE.Color(), hor:new THREE.Color(), sun:new THREE.Vector3(), moon:new THREE.Vector3() };
+const skyU = { uTop:{ value:SKY.top }, uHor:{ value:SKY.hor }, uSun:{ value:SKY.sun }, uMoon:{ value:SKY.moon }, uGlow:{ value:new THREE.Color() },
+  uStars:{ value:1 }, uPhase:{ value:Math.PI }, uCloud:{ value:0 }, uTime:{ value:0 }, uRot:{ value:0 }, uMoonK:{ value:1 } };
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), new THREE.ShaderMaterial({ uniforms:skyU, side:THREE.BackSide, depthWrite:false, fog:false,
+  vertexShader:`varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; gl_Position.z *= .99999; }`,
+  fragmentShader:`uniform vec3 uTop, uHor, uSun, uMoon, uGlow; uniform float uStars, uPhase, uCloud, uTime, uRot, uMoonK; varying vec3 vDir;
+    float hash(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    void main(){
+      vec3 v = normalize(vDir);
+      float hz = pow(1. - clamp(v.y, 0., 1.), 3.2);
+      vec3 col = mix(uTop, uHor, hz);
+      float sd = max(dot(v, uSun), 0.);
+      col += uGlow * (pow(sd, 5.) * .8 + pow(sd, 1.6) * .18) * (hz * .75 + .25);   // the bright side of the sky round the sun
+      col += (vec3(1.6, 1.1, .6) * smoothstep(.9993, .9996, sd) + vec3(1., .6, .3) * pow(sd, 400.) * .5) * step(-.03, uSun.y) * (1. - uCloud);   // a warm disc and a halo, so it never reads as the moon
+      float dark = clamp(1. - dot(col, vec3(.3, .55, .15)) * 4.5, 0., 1.);
+      // stars, turning about a pole up behind the cabin
+      vec3 A = normalize(vec3(0., .8, -.6)); float c = cos(uRot), s = sin(uRot);
+      vec3 r = v * c + cross(A, v) * s + A * dot(A, v) * (1. - c);
+      float st = 0.;
+      for (int k = 0; k < 2; k++){
+        float sc = k == 0 ? 150. : 290.;
+        vec3 p = r * sc, cell = floor(p); float h = hash(cell + float(k) * 31.);
+        float th = k == 0 ? .975 : .955;
+        if (h > th){ vec3 cen = cell + .5 + (vec3(hash(cell + 1.7), hash(cell + 3.1), hash(cell + 5.3)) - .5) * .5;
+          float b = (h - th) / (1. - th), tw = .7 + .3 * sin(uTime * (1.5 + h * 6.) + h * 50.);
+          st += smoothstep(.34, .04, length(p - cen)) * (k == 0 ? .35 + b * b * 1.6 : .22 + b * .4) * tw; }
+      }
+      col += vec3(.86, .9, 1.) * st * uStars * dark * (1. - uCloud) * smoothstep(-.02, .2, v.y);
+      // the moon: a disc lit from the side that faces the sun, with faint seas, and a halo
+      float md = dot(v, uMoon), mr = .03;
+      vec3 mx = normalize(cross(vec3(0., 1., 0.), uMoon)), my = cross(uMoon, mx);
+      vec2 q = vec2(dot(v, mx), dot(v, my)) / mr; float r2 = dot(q, q);
+      float mk = uMoonK * (1. - uCloud * .92) * smoothstep(-.06, .02, uMoon.y);
+      if (md > 0. && r2 < 1.){ vec3 n = vec3(q, sqrt(1. - r2)), L = vec3(sin(uPhase), 0., -cos(uPhase));
+        float lit = smoothstep(-.06, .08, dot(n, L)), sea = .84 + .16 * sin(q.x * 6.3 + 1.) * sin(q.y * 7.7 - q.x * 2.);
+        vec3 mc = mix(col + vec3(.012, .016, .026), vec3(1., .97, .9) * sea * mix(1., .75, 1. - dark), lit);
+        col = mix(col, mc, smoothstep(1., .9, r2) * mk); }
+      float illum = .5 - .5 * cos(uPhase);
+      col += vec3(.5, .58, .78) * (pow(max(md, 0.), 900.) * .5 + pow(max(md, 0.), 60.) * .05) * illum * mk;
+      col += vec3(.16, .18, .24) * pow(max(md, 0.), 14.) * illum * uCloud * uMoonK * smoothstep(-.1, .05, uMoon.y);   // glow through the cloud
+      gl_FragColor = vec4(col, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }));
+skyDome.frustumCulled = false; skyDome.renderOrder = -10; scene.add(skyDome);
+const _skA = new THREE.Color(), _skB = new THREE.Color(), _skC = new THREE.Color(), _skD = new THREE.Color();
+const MOON_LIGHT = new THREE.Color(0x9db5e6), SUN_LOW = new THREE.Color(0xffb784), SUN_HIGH = new THREE.Color(0xfff1dc);
+const HEMI_NIGHT = new THREE.Color(0x34446a), HEMI_DAY = new THREE.Color(0xa8c0de);
+function skyHour(){ if (SKY.hold != null) return SKY.hold; if (mode === 'title' || !N) return 21.5; return 20 + N.time / NIGHT_LEN * 10; }
+const moonPhase = () => Math.PI * (1 + ((((G && G.night) || 1) - 1) % 12) / 6);   // night 1 full, then waning, new on night 7, waxing again
+const moonIllum = () => .5 - .5 * Math.cos(moonPhase());
+function sunDir(h, out){ const a = (h - 12) / 24 * Math.PI * 2; return out.set(Math.sin(a), Math.cos(a) * .9 + .02, .15).normalize(); }   // up at 6 on the left (east) of the yard, down at 6 on the right
+function moonDir(h, out){ const k = clamp((h - 19) / 12, -.1, 1.1), a = (k - .5) * 3.2, e = Math.sin(k * Math.PI) * 1.0 - .06;   // rises about 7 PM, highest about 1 AM, sets about 7 AM
+  return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e) * .8 + .25).normalize(); }
+function skyCloud(){ if (SKY.cloud != null) return SKY.cloud; const s = G ? storm() : .35, e = N && N.event; return clamp((s - .28) / .5, 0, 1) * (e === 'fog' ? 1 : .92) + (e === 'fog' ? .3 : 0); }
+function skyColors(h, out1, out2){
+  let i = 0; while (i < SKY_KEYS.length - 2 && SKY_KEYS[i + 1][0] < h) i++;
+  const a = SKY_KEYS[i], b = SKY_KEYS[i + 1], k = clamp((h - a[0]) / (b[0] - a[0]), 0, 1), e = k * k * (3 - 2 * k);
+  out1.setHex(a[1]).lerp(_skC.setHex(b[1]), e); out2.setHex(a[2]).lerp(_skD.setHex(b[2]), e);
+}
+function updateSky(dt, t){
+  const h = skyHour(), cl = clamp(skyCloud(), 0, 1);
+  skyColors(h, SKY.top, SKY.hor);
+  // overcast: the sky goes to a flat grey of the same brightness
+  const gt = SKY.top.r * .3 + SKY.top.g * .55 + SKY.top.b * .15, gh = SKY.hor.r * .3 + SKY.hor.g * .55 + SKY.hor.b * .15;
+  SKY.top.lerp(_skA.setRGB(gt * 1.05, gt * 1.1, gt * 1.25), cl * .8); SKY.hor.lerp(_skB.setRGB(gh * 1.15, gh * 1.18, gh * 1.3), cl * .85);
+  sunDir(h, SKY.sun); moonDir(h, SKY.moon);
+  const sunUp = SKY.sun.y;
+  skyU.uGlow.value.setRGB(1, .55, .32).multiplyScalar(clamp(1 - Math.abs(sunUp + .02) * 5, 0, 1) * .85 * (1 - cl * .7));   // dusk and dawn colour round the sun, gone when it's high or deep down
+  skyU.uPhase.value = moonPhase(); skyU.uCloud.value = cl; skyU.uTime.value = t;
+  skyU.uRot.value = h / 24 * Math.PI * 2; skyU.uStars.value = 1; skyU.uMoonK.value = 1;
+  skyDome.position.copy(camera.position);
+  scene.background.copy(SKY.hor); scene.fog.color.copy(SKY.hor);
+  // the key light: the moon by night, the sun from first light
+  const day = smoothstep(-.12, .3, sunUp), mUp = smoothstep(-.04, .12, SKY.moon.y), illum = moonIllum();
+  const titleCloud = mode === 'title' ? 1 + Math.sin(t * .083) * .09 + Math.sin(t * .21 + 2) * .04 : 1;
+  const mI = .55 * (.6 + .4 * illum) * (.35 + .65 * mUp) * (1 - cl * .35), sI = 1.7 * day * (1 - cl * .55);
+  const useSun = sI > mI, dir = useSun ? SKY.sun : SKY.moon;
+  moon.position.copy(moon.target.position).addScaledVector(dir.y < .08 ? _skv.copy(dir).setY(.08).normalize() : dir, 30);   // never quite along the ground: the shadows stay sane
+  moon.color.copy(useSun ? _skA.copy(SUN_LOW).lerp(SUN_HIGH, smoothstep(.05, .5, sunUp)) : MOON_LIGHT);
+  moon.intensity = Math.max(mI, sI) * titleCloud;
+  hemi.color.copy(HEMI_NIGHT).lerp(HEMI_DAY, day); hemi.intensity = (.42 + day * .75) * (1 + (titleCloud - 1) * .6);
+}
+const _skv = new THREE.Vector3();
 const fireLight = new THREE.PointLight(0xff8a3d, 30, 0, 1.45);
 fireLight.position.set(0, .95, -1.8);   // out of the firebox a little, so the stones don't blow out fireLight.castShadow = true; fireLight.shadow.camera.far = 9;
 fireLight.shadow.mapSize.set(1024, 1024); fireLight.shadow.bias = -.0015; fireLight.shadow.normalBias = .04; fireLight.shadow.radius = 4;
@@ -9777,7 +9873,6 @@ function showEnding(){
     <div class="gbtns"><button class="tbtn primary" id="btnStay" type="button">Keep the inn open</button><button class="tbtn" id="btnRestart" type="button">Start a new winter</button></div>`;
   $('#morningScreen').hidden = false;
   $('#fade').classList.remove('on');
-  scene.background.set(0x8fb0d6);
   $('#btnStay').addEventListener('click', nextNight);
   gmOpen($('#morningScreen')); menuOn($('#morningScreen'), { main:panel }); tFocus($('#btnStay'));
   $('#btnRestart').addEventListener('click', () => { G = freshGame(); saveGame(); $('#morningScreen').hidden = true; menuOff($('#morningScreen')); applyGifts(); startNight(); lock(); });
@@ -12432,6 +12527,7 @@ function nbDrawQuests(x, page, side){
    Night flow
    ========================================================= */
 function startNight(){
+  endCine();
   MG.pour = null; MG.perfectSwing = false;
   if (typeof drift !== 'undefined'){ drift.visible = false; drift.scale.y = .75; }
   if (player.seat){ if (player.seat.rk) player.seat.rk().rotation.x = 0; player.seat = null; }
@@ -12473,13 +12569,63 @@ function startNight(){
 function sleep(){
   if (tutActive()){ G.tutDone = true; G.tutReplay = false; }
   G.learned = G.learned || {}; G.learned.bed = true;
-  N.slept = true; endNight();
+  N.slept = true; endNight(true);
 }
-function endNight(){
-  mode = 'morning'; saveSnow();
+function endNight(bed){
+  mode = 'cine'; saveSnow();
   if (document.pointerLockElement) document.exitPointerLock();
-  $('#fade').classList.add('on');
-  setTimeout(() => showMorning(), 1300);
+  startCine(!!bed);
+}
+/* ---------- Turning in: you lie back on the bed and look at the ceiling, the screen goes dark, and then the night goes by
+   in a few seconds from the yard: the camera tilts up over the roof, the stars wheel, the moon sets, the snow eases
+   and the fire burns down to embers, and the sky pales into dawn. The last shot is from the porch rocker at sunrise,
+   a mug of coffee in your mittens (`heldKey` gives 'mug' while `cine.mug`), and the morning tally opens over it. A night that simply runs out skips the bed
+   and the long time-lapse. `SKY.hold` carries the hour; it lets go when the next night starts. ---------- */
+const CINE = { bedHead:new THREE.Vector3(3.35, .82, -.18), yard:new THREE.Vector3(2.6, 1.6, 11.2), porch:new THREE.Vector3(-.85, 1.15, 4.25) };
+const _cq = new THREE.Quaternion(), _ce = new THREE.Euler(0, 0, 0, 'YXZ'), _cv = new THREE.Vector3(), _cw = new THREE.Vector3();
+function startCine(bed){
+  $('#hud').hidden = true; $('#uiHint').hidden = true; vmRoot.visible = false;
+  const h0 = skyHour();
+  cine = { t:0, bed, h0, h1:30.75, fire0:N.fire, cl0:clamp(skyCloud(), 0, 1), p0:camera.position.clone(), q0:camera.quaternion.clone(), cut:0, morning:false };
+  if (bed) SFX.wood && SFX.wood();
+  SKY.hold = h0; SKY.cloud = cine.cl0;
+  if (!bed) $('#fade').classList.add('on');
+}
+function endCine(){ cine = null; SKY.hold = null; SKY.cloud = null; vmRoot.visible = true; if (OUT.rocker) OUT.rocker.rotation.x = 0; }
+const ease = k => k * k * (3 - 2 * k);
+function cineLook(target){ camera.lookAt(target); }
+function updateCine(dt){
+  const C = cine; if (!C) return; C.t += dt;
+  const T = C.t, TL0 = 2.6, TL1 = TL0 + (C.bed ? 11 : 4), TP = TL1 + .9;
+  if (T < 2.2){   // lying back: eyes to the ceiling, then sleep
+    if (!C.bed) return;
+    const k = ease(Math.min(1, T / 1.6));
+    camera.position.lerpVectors(C.p0, CINE.bedHead, k);
+    _cq.setFromEuler(_ce.set(1.45, Math.PI, 0)); camera.quaternion.slerpQuaternions(C.q0, _cq, k);
+    if (T > 1 && !C.dark){ C.dark = true; $('#fade').classList.add('on'); }
+    return;
+  }
+  if (T < TL1){   // the night from the yard
+    if (C.cut < 1){ C.cut = 1; C.dark = false; $('#fade').classList.remove('on'); }
+    const k = clamp((T - TL0) / (TL1 - TL0), 0, 1), hk = ease(k);
+    SKY.hold = lerp(C.h0, C.h1 - .35, hk);
+    SKY.cloud = lerp(C.cl0, Math.min(C.cl0, .12), ease(Math.min(1, k * 1.6)));   // the snow eases off towards morning
+    N.fire = lerp(C.fire0, Math.min(C.fire0, 6), k);   // the windows go from firelight to embers
+    camera.position.copy(CINE.yard).add(_cv.set(-k * .8, k * .5, -k * 1.2));
+    const up = ease(clamp(k / .3, 0, 1)), down = ease(clamp((k - .68) / .32, 0, 1));
+    _cv.set(.4, 2.2, 0).lerp(_cw.set(-1.5 + k * 3, 60, -14), up);   // over the roof and up into the sky ...
+    _cv.lerp(_cw.set(-40, 6, -4), down);                            // ... then down to where the sun comes up
+    cineLook(_cv); return;
+  }
+  if (T < TP){ if (C.cut < 2){ C.cut = 2; $('#fade').classList.add('on'); } SKY.hold = lerp(C.h1 - .35, C.h1, (T - TL1) / (TP - TL1)); return; }
+  // dawn on the porch: coffee on the rail, the rocker, the yard going gold
+  if (C.cut < 3){ C.cut = 3; C.mug = true; vmRoot.visible = true; $('#fade').classList.remove('on'); }
+  SKY.hold = Math.min(C.h1 + (T - TP) * .02, C.h1 + .4); SKY.cloud = Math.min(C.cl0, .12);
+  const k = ease(Math.min(1, (T - TP) / 6)), rk = Math.sin((T - TP) * 1.3) * .05;   // a slow rock in the chair
+  if (OUT.rocker) OUT.rocker.rotation.x = rk;
+  camera.position.copy(CINE.porch).add(_cv.set(0, -Math.abs(rk) * .3, rk * .5));
+  cineLook(_cv.set(-3.6 + k * 1.2, 1.5 + k * .3 + rk * 2, 14));   // past the porch post, out over the yard
+  if (!C.morning && T > TP + 2.2){ C.morning = true; mode = 'morning'; showMorning(); }
 }
 /* ---------- Simulation ---------- */
 // now and then: a gust, a beam settling, an owl (more of each when it's windy or cold; the owl keeps quiet in a blizzard)
@@ -14197,8 +14343,7 @@ function frame(){
     }
     nearGeo.attributes.position.needsUpdate = true;
   }
-  const cloud = onTitle ? 1 + Math.sin(t * .083) * .09 + Math.sin(t * .21 + 2) * .04 : 1;
-  moon.intensity = .55 * cloud; hemi.intensity = .42 * (1 + (cloud - 1) * .6);
+  updateSky(dt, t);   // sky, moon, sun and the light they cast (the title's clouds over the moon too)
 
   // title camera: slow drift in front of the cabin
   if (mode === 'title'){
@@ -14206,7 +14351,7 @@ function frame(){
     const a = Math.sin(titleT) * .45, r = 12.5;
     camera.position.set(Math.sin(a) * r, 3.2 + Math.sin(titleT * .7) * .3, 3 + Math.cos(a) * r);
     camera.lookAt(-Math.cos(a) * 3.4, 2.0, Math.sin(a) * 3.4);   // aim left of the cabin so it sits to the right of the menu
-  } else updateCamera(t);
+  } else if (mode === 'cine' || (mode === 'morning' && cine)) updateCine(dt); else updateCamera(t);
   if (mode !== 'title') syncViewModel();   // the hands ride this frame's camera (shake included), not last frame's
   if (nearSnow.visible){ nearSnow.position.copy(camera.position); nearSnow.quaternion.copy(camera.quaternion); }
 
@@ -14620,5 +14765,5 @@ kcSplash({
   onDone:() => {},
   onInput:initAudio,
 });
-window.__CK = { openDecor, closeDecor, applyDecor, DECOR, decorTry, decorPick, decorTargets, decorTab, NB, makeFish, sellFish, sellAllFish, halvardSell, landFish, fishBag, fishPrice, fishPortrait, FISH_TYPES, nbClickAt, nbButtonAt, fishPages, renderer, npcPrintSets, npcPrint, dropHeld, placedLantern, lanternSpot, lanternStand, lanternFloor, takePlacedLantern, refreshHands, SNOWU, setKey:(k, v) => { keys[k] = v; }, CONVO, QUESTS, questTalk, questEvent, convoAdvance, convoChoose, emote, nbGo, buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { openDecor, closeDecor, applyDecor, DECOR, decorTry, decorPick, decorTargets, decorTab, NB, makeFish, sellFish, sellAllFish, halvardSell, landFish, fishBag, fishPrice, fishPortrait, FISH_TYPES, nbClickAt, nbButtonAt, fishPages, renderer, npcPrintSets, npcPrint, dropHeld, placedLantern, lanternSpot, lanternStand, lanternFloor, takePlacedLantern, refreshHands, SNOWU, setKey:(k, v) => { keys[k] = v; }, CONVO, QUESTS, questTalk, questEvent, convoAdvance, convoChoose, emote, nbGo, buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, SKY, skyHour, skyU, updateSky, moon, hemi, sleep, get cine(){ return cine; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
