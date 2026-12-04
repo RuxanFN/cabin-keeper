@@ -21,6 +21,9 @@ const SEATS_FP := {
 }
 
 static var _roots := {}   ## items / extras glTF scenes, instanced once and cloned from
+## Carried things other systems add (1.0 CARRIED): key -> {has: Callable() -> bool, build: Callable(hands) -> Node3D,
+## name: String}. `build` returns the held model with its mitten arms already placed (use hands._make_arm etc.).
+static var carried := {}
 
 var held_key := ""
 var held: Node3D = null
@@ -142,6 +145,7 @@ func inv_items() -> Array:
 		a.append("rod")
 	if GameState.n.get("lantern"):
 		a.append("lantern")
+	a.append_array(carried.keys().filter(func(k): return carried[k].has.call()))
 	return a
 
 
@@ -190,7 +194,7 @@ func cycle_item(d: int) -> void:
 
 
 func held_name() -> String:
-	return NAMES.get(held_key, "")
+	return NAMES.get(held_key, carried.get(held_key, {}).get("name", ""))
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -340,7 +344,7 @@ func _build(key: String) -> Node3D:
 			_lantern_light.position = Vector3(-0.02, -0.06, 0.03)
 			g.add_child(_lantern_light)
 		_:
-			return null
+			return carried[key].build.call(self) if carried.has(key) else null
 	return g
 
 
@@ -389,6 +393,8 @@ func _build_shovel(g: Node3D) -> bool:
 
 ## Mittens for what was just built (1.0 addArms).
 func _dress(g: Node3D, key: String) -> void:
+	if carried.has(key):
+		return
 	if g.has_meta("arms"):
 		var host := g.get_node("spivot")
 		for spec in g.get_meta("arms"):
