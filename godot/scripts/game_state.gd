@@ -23,6 +23,8 @@ var ui_open := false   ## true while a panel is up: the player stops walking and
 
 func _ready() -> void:
 	_bind_keys()
+	if _check:   # every --check starts from no save, whatever an earlier check left in the scratch file
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	load_settings()
 	if not load_game():
 		g = fresh_game()
