@@ -11,6 +11,7 @@ const SHOTS := [
 ]
 
 var dir := ""
+var shots: Array = SHOTS   ## the road scene brings its own list; a null camera position means "keep the scene's camera"
 
 
 func _ready() -> void:
@@ -18,19 +19,22 @@ func _ready() -> void:
 	cam.fov = 70
 	get_parent().add_child.call_deferred(cam)
 	var t0 := 0.0
-	var sheet := Image.create(1280, 720, false, Image.FORMAT_RGBA8)   # all shots at half size on one sheet
-	for s in SHOTS:
+	var sheet := Image.create(1280, 360 * ceili(shots.size() / 2.0), false, Image.FORMAT_RGBA8)   # all shots at half size on one sheet
+	for s in shots:
 		await get_tree().create_timer(s[3] - t0).timeout
 		t0 = s[3]
-		cam.current = true
-		cam.look_at_from_position(s[1], s[2])
+		if s[1] == null:
+			get_tree().call_group("chase_cam", "make_current")
+		else:
+			cam.current = true
+			cam.look_at_from_position(s[1], s[2])
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(dir.path_join(s[0]))
 		img.convert(Image.FORMAT_RGBA8)
 		img.resize(640, 360)
-		var i := SHOTS.find(s)
+		var i := shots.find(s)
 		sheet.blit_rect(img, Rect2i(0, 0, 640, 360), Vector2i((i % 2) * 640, (i / 2) * 360))
 		print("saved ", s[0])
 	sheet.save_png(dir.path_join("sheet.png"))

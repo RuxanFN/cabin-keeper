@@ -18,6 +18,9 @@ var _check := "--check" in OS.get_cmdline_user_args()
 
 
 func _ready() -> void:
+	if "--road" in OS.get_cmdline_user_args():   # `-- --road` starts on the mountain road instead
+		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_road.tscn")
+		return
 	nav.bake_navigation_mesh(false)
 	if nav.navigation_mesh.get_polygon_count() == 0:
 		push_error("The navmesh baked empty: guests cannot walk")

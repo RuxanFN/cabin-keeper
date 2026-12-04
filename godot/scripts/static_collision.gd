@@ -7,3 +7,4 @@ extends Node3D
 func _ready() -> void:
 	for m in find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).create_trimesh_collision()
+		((m.get_child(m.get_child_count() - 1).get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).backface_collision = true   # a wheel or a fall from below never sees a hole

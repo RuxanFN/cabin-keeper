@@ -26,6 +26,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		rotate_y(-e.relative.x * LOOK)
 		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * LOOK, -1.4, 1.4)
 	elif e.is_action_pressed("interact") and _target:
+		get_viewport().set_input_as_handled()   # so a car that takes you in doesn't see this same E and put you out
 		_target.interact(self)
 
 
