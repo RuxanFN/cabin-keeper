@@ -7,7 +7,7 @@ signal departed(car: Node3D)   ## after depart(): out of sight at the east end, 
 const TOP_SPEED := 9.0
 const WHEEL_R := 0.34
 
-@export var from := Vector3(-36, 0, 1.5)
+@export var from := Vector3(-36, 0, 0.3)   ## the lane: clear of the parked cars (their sides reach z 1.35)
 @export var bay := Vector3(0, 0, 2.25)
 
 var _curve := Curve3D.new()

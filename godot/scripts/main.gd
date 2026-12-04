@@ -87,7 +87,7 @@ func _on_parked(car: Node3D, x: float) -> void:
 		await get_tree().physics_frame
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(car.global_position + Vector3(0, 5, 0), car.global_position + Vector3(0, 0.3, 0)))
 		if hit.is_empty() or hit.collider != car:
-			push_error("CHECK FAILED: the parked guest car has no collider (hit %s, car at %s)" % [hit, car.global_position])
+			push_error("CHECK FAILED: the parked guest car has no collider (hit %s, car %s at %s)" % [hit, car, car.global_position])
 			get_tree().quit(1)
 			return
 	var p := PERSON.instantiate()
@@ -157,6 +157,7 @@ func _check_player_walks_in() -> void:
 		get_tree().quit(1)
 	else:
 		print("walk-in check ok, keeper at %s" % player.global_position)
+		await _check_inn_use()
 
 
 ## Driven in from the mountain road: the wagon parks in the bay by the curb facing the way home, the keeper stands at its door.
@@ -178,3 +179,50 @@ func _arrive_by_car() -> void:
 		else:
 			push_error("CHECK FAILED: the wagon is at %s after the drive into town" % car.global_position)
 			get_tree().quit(1)
+
+
+## The prompt the player would see at `at` (what _pick_target would offer), and the node offering it.
+func _offer(player: Node3D, at: Vector3) -> Array:
+	player.global_position = at
+	for n in get_tree().get_nodes_in_group("interactables"):
+		var t: String = n.prompt_for(player)
+		if t != "":
+			return [t, n]
+	return ["", null]
+
+
+## --check: E at a dining chair sits the keeper down and again stands them up; E at the hearth lights and puts out the fire.
+func _check_inn_use() -> void:
+	var player: Node = $Player
+	var use: Node = inn.get_node("Use")
+	var chair := inn.to_global(Vector3(-2.75, 0.0, 0.95))
+	var o := _offer(player, chair + Vector3(0, 0.1, -0.4))
+	if o[0] != "E: sit down":
+		return _use_fail("no sit prompt at the chair (got '%s')" % o[0])
+	o[1].interact(player)
+	await get_tree().physics_frame
+	if not player.seated or player.cam.position.y > 1.3 or player.global_position.distance_to(chair) > 0.3:
+		return _use_fail("sitting put the keeper at %s, eye %.2f" % [player.global_position, player.cam.position.y])
+	if _offer(player, player.global_position)[0] != "E: stand up":
+		return _use_fail("no stand-up prompt while seated")
+	o[1].interact(player)
+	if player.seated or player.global_position.distance_to(chair + Vector3(0, 0.1, -0.4)) > 0.1 or player.cam.position.y < 1.5:
+		return _use_fail("standing up left the keeper at %s" % player.global_position)
+	o = _offer(player, inn.to_global(Vector3(0.4, 0.1, -1.3)))
+	if o[0] != "E: light the fire":
+		return _use_fail("no light prompt at the hearth (got '%s')" % o[0])
+	o[1].interact(player)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not use.lit or use._light.light_energy < 1.0 or not use._flames.emitting:
+		return _use_fail("the fire did not light (lit %s, energy %.2f, emitting %s)" % [use.lit, use._light.light_energy, use._flames.emitting])
+	o = _offer(player, inn.to_global(Vector3(0.4, 0.1, -1.3)))
+	o[1].interact(player)
+	if use.lit or use._flames.emitting:
+		return _use_fail("the fire did not go out")
+	print("inn use check ok")
+
+
+func _use_fail(why: String) -> void:
+	push_error("CHECK FAILED: " + why)
+	get_tree().quit(1)

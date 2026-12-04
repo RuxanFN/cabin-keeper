@@ -23,6 +23,7 @@ func _ready() -> void:
 	player.global_position = BAY + Vector3(-2.4, 0.3, 0)
 	player.look_at_from_position(player.global_position, BAY + Vector3(0, 0.3, 0), Vector3.UP)
 	if "--shots" in args:
+		$Inn/Use.set_lit(true)
 		var shots: Node = load("res://tools/shots.gd").new()
 		shots.dir = args[args.find("--shots") + 1]
 		shots.shots = [

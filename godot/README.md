@@ -19,7 +19,7 @@ In the far bay F drives on to town (fade, then the street scene with the wagon p
 street F drives back up (the road scene parks you at its far bay, facing up the mountain; `-- --road --from-town` jumps there).
 
 ## Checks
-- `godot_console --headless --path godot -- --check` exits 0 when two guests (arriving by car into different bays, up to three cars at once) reach the inside of the inn, a guest car has driven away again, the keeper
+- `godot_console --headless --path godot -- --check` exits 0 when two guests (arriving by car into different bays, up to three cars at once) reach the inside of the inn, a guest car has driven away again, the keeper can sit at a chair and light the hearth, the keeper
   can walk up the porch and through the door, and a purchase takes coins and saves (to a scratch file). Exit 1 otherwise.
 - `godot_console --headless --path godot -- --inn --check` runs the whole loop: down the inn's driveway, F to the road, the road check below, F to town (about 15 s). Exit 1 if any leg fails.
 - `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
@@ -54,7 +54,7 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
   import time instead of at load (`static_collision.gd` is the shortcut).
 
 ## The inn's interior
-`inn.gd` now keeps the 1.0 furniture from `cabin.gltf` and stands it where the 1.0 game does (`FURNITURE`: bed, dining table and two chairs, pantry hutch, rug, hearth cauldron and kettle, porch woodrack; table markers hidden). Not yet: the candle, mugs, stove, cot and bench upgrades, anything you can use, guests sitting down. Screenshots: `screenshots/inn_interior_*.png`.
+`inn.gd` now keeps the 1.0 furniture from `cabin.gltf` and stands it where the 1.0 game does (`FURNITURE`: bed, dining table and two chairs, pantry hutch, rug, hearth cauldron and kettle, porch woodrack; table markers hidden). Usable now (`inn_use.gd`, `usable.gd`): E at a dining chair sits you down (low eye height, look around, E to stand up), E at the hearth lights or puts out the fire (flame particles, flickering light, no sound yet). Not yet: the candle, mugs, stove, cot and bench upgrades, the bed, cooking, guests sitting down. Screenshots: `screenshots/inn_interior_*.png`.
 
 ## Guests in town
 A guest car arrives every 10-16 s into a free bay (never the one your wagon is in), the driver walks into the inn, the car leaves 20 s

@@ -46,6 +46,9 @@ func _ready() -> void:
 	model.get_node("Item_door").reparent(hinge, false)
 	add_child(DoorSwing.new(hinge))
 	super()
+	var use := preload("res://scripts/inn_use.gd").new()
+	use.name = "Use"
+	add_child(use)
 
 
 func inside() -> Vector3:
