@@ -6,6 +6,8 @@ const CAR := preload("res://scenes/car.tscn")
 const DRIVE_CAR := preload("res://scenes/drive_car.tscn")
 const PERSON := preload("res://scenes/person.tscn")
 const CHECK_TIMEOUT := 90.0
+const BAYS := [-11.0, -5.5, 0.0, 5.5, 11.0]   ## bay centres along the street (x)
+const MAX_GUEST_CARS := 3
 const OUTFITS := [
 	{"coat": Color("#3D5A80"), "scarf": Color("#C0392B"), "hat": "Hat_beanie", "hat_color": Color("#8E3B35"),
 		"hair": "Hair_short", "hair_color": Color("#5A3720"), "skin": Color("#E0AC85"), "pants": Color("#3B3A4A")},
@@ -13,6 +15,9 @@ const OUTFITS := [
 		"hair": "Hair_long", "hair_color": Color("#2B1D1A"), "skin": Color("#A8724F"), "pants": Color("#2E2A28")},
 ]
 
+var _taken := {}            ## bay x -> the guest car parked (or arriving) there
+var _arrivals: Array = []   ## bays where a guest got inside, for --check
+var _departed := 0
 var _check := "--check" in OS.get_cmdline_user_args()
 @onready var nav: NavigationRegion3D = $Nav
 @onready var inn: Node3D = $Nav/Inn
@@ -29,6 +34,7 @@ func _ready() -> void:
 	GameState.trip_from = ""
 	if by_car:
 		_arrive_by_car()
+		_guest_loop()
 		return
 	if _check:
 		_check_shop()
@@ -41,36 +47,70 @@ func _ready() -> void:
 		var shots: Node = load("res://tools/shots.gd").new()
 		shots.dir = args[args.find("--shots") + 1]
 		add_child(shots)
+	_guest_loop()
+
+
+## Guests keep coming: a car every 10-16 s (4 s in --check) into a free bay, up to three at once.
+func _guest_loop() -> void:
 	await get_tree().create_timer(1.5).timeout
-	send_guest()
+	while is_inside_tree():
+		if get_tree().get_nodes_in_group("guest_cars").size() < MAX_GUEST_CARS:
+			send_guest()
+		await get_tree().create_timer(4.0 if _check else randf_range(10.0, 16.0)).timeout
+
+
+func _free_bay() -> float:
+	var free: Array = BAYS.filter(func(x):
+		return not _taken.has(x) and not get_tree().get_nodes_in_group("player_car").any(func(c): return absf(c.global_position.x - x) < 3.5 and c.global_position.z > 0.5 and c.global_position.z < 4.5))
+	return NAN if free.is_empty() else free.pick_random()
 
 
 func send_guest() -> void:
+	var x := _free_bay()
+	if is_nan(x):
+		return
 	var car := CAR.instantiate()
+	car.bay = Vector3(x, 0, 2.25)
+	car.add_to_group("guest_cars")
+	_taken[x] = car
 	add_child(car)
-	car.parked.connect(_on_parked)
+	car.parked.connect(_on_parked.bind(x))
+	car.departed.connect(func(_c):
+		_taken.erase(x)
+		_departed += 1
+		_try_finish())
 
 
-func _on_parked(car: Node3D) -> void:
-	print("car parked at %.1f s" % (Time.get_ticks_msec() / 1000.0))
+func _on_parked(car: Node3D, x: float) -> void:
+	print("car parked in bay %.1f at %.1f s" % [x, Time.get_ticks_msec() / 1000.0])
 	var p := PERSON.instantiate()
 	add_child(p)
 	p.global_position = car.driver_out()
 	p.dress(OUTFITS.pick_random())
 	p.walk_to(inn.inside())
-	p.arrived.connect(_on_arrived.bind(p))
+	p.arrived.connect(_on_arrived.bind(p, car, x))
 
 
-func _on_arrived(p: Node3D) -> void:
+func _on_arrived(p: Node3D, car: Node3D, x: float) -> void:
 	var miss := p.global_position.distance_to(inn.inside())
 	print("guest arrived at %.1f s, %.2f m from the spot inside the inn" % [Time.get_ticks_msec() / 1000.0, miss])
-	if _check:
-		if miss < 1.0:
-			print("CHECK OK")
-			get_tree().quit(0)
-		else:
-			push_error("CHECK FAILED: the guest stopped %.2f m short" % miss)
-			get_tree().quit(1)
+	if _check and miss >= 1.0:
+		push_error("CHECK FAILED: the guest stopped %.2f m short" % miss)
+		get_tree().quit(1)
+		return
+	_arrivals.append(x)
+	p.queue_free()   # inside now; the inn has no interior yet
+	await get_tree().create_timer(2.0 if _check else 20.0).timeout
+	if is_instance_valid(car):
+		car.depart()
+	_try_finish()
+
+
+## --check passes once two guests have got inside from different bays and a car has driven away again.
+func _try_finish() -> void:
+	if _check and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
+		print("CHECK OK")
+		get_tree().quit(0)
 
 
 ## --check: buying in the shop takes the coins and is saved (to a scratch file, so a real save is never touched).

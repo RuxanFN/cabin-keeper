@@ -19,7 +19,7 @@ In the far bay F drives on to town (fade, then the street scene with the wagon p
 street F drives back up (the road scene parks you at its far bay, facing up the mountain; `-- --road --from-town` jumps there).
 
 ## Checks
-- `godot_console --headless --path godot -- --check` exits 0 when the guest reaches the inside of the inn, the keeper
+- `godot_console --headless --path godot -- --check` exits 0 when two guests (arriving by car into different bays, up to three cars at once) reach the inside of the inn, a guest car has driven away again, the keeper
   can walk up the porch and through the door, and a purchase takes coins and saves (to a scratch file). Exit 1 otherwise.
 - `godot_console --headless --path godot -- --inn --check` runs the whole loop: down the inn's driveway, F to the road, the road check below, F to town (about 15 s). Exit 1 if any leg fails.
 - `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
@@ -52,6 +52,10 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 - `CharacterBody3D` does not climb steps by itself; `player.gd` has a small step-up.
 - Not tried yet: audio, the sky/snow/ice shaders, car doors, several guests at once, a shopkeeper, colliders made at
   import time instead of at load (`static_collision.gd` is the shortcut).
+
+## Guests in town
+A guest car arrives every 10-16 s into a free bay (never the one your wagon is in), the driver walks into the inn, the car leaves 20 s
+later. Not yet: guest cars have no colliders (your wagon drives through them), no queueing when all bays are full beyond skipping the visit.
 
 ## What the drive showed
 - `VehicleBody3D` works for this: wheels must be direct children of the body; a positive `engine_force` pushes toward

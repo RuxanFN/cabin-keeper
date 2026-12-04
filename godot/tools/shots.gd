@@ -7,7 +7,8 @@ const SHOTS := [
 	["street.png", Vector3(-1, 3.2, -3.5), Vector3(-6, 1, 5), 4.0],
 	["parked.png", Vector3(4, 1.7, 0.2), Vector3(-2, 0.8, 3), 11.0],
 	["walk.png", Vector3(-2, 1.7, 1.5), Vector3(-8, 0.9, 6.5), 15.0],
-	["shop.png", Vector3(5, 1.6, 7.2), Vector3(3.6, 1.0, 9.0), 20.0],
+	["bays.png", Vector3(0, 7, -9), Vector3(0, 0.3, 3.0), 16.0],
+	["shop.png", Vector3(5, 1.6, 7.2), Vector3(3.6, 1.0, 9.0), 22.0],
 ]
 
 var dir := ""

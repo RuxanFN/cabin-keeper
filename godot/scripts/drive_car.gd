@@ -28,6 +28,7 @@ var _base_y := 0.0
 
 func _ready() -> void:
 	add_to_group("interactables")
+	add_to_group("player_car")
 	cam.add_to_group("chase_cam")
 	cam.top_level = true
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame in _process already
