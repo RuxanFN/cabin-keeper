@@ -2696,13 +2696,14 @@ function updateOutside(dt, t){
   updateBirds(dt, t, s); updateHare(dt, t, s); updateCurtains(dt);
   OUT.nextCall -= dt;   // far off: an owl, now and then a wolf
   if (OUT.nextCall <= 0){ OUT.nextCall = 50 + Math.random() * 110; const h = skyHour(), wolves = h > 25 && h < 29;   // owls in the evening, wolves only in the small hours
-    if (s < .85 && h < 29.5) (wolves && Math.random() < .6 ? wolfHowl : owlHoot)(isOutside() ? 1.6 : .6); }
+    if (s < .85 && h > 19.5 && h < 29.5) (wolves && Math.random() < .6 ? wolfHowl : owlHoot)(isOutside() ? 1.6 : .6); }
   // the fire pit's fire and warmth, the ice hut's stovepipe smoke
   const P = OUT.pit; if (P){
     const lit = !!(N && N.pit); P.light.intensity = lit ? 3.2 + Math.sin(t * 9) * .4 + Math.sin(t * 23) * .3 : 0;
     if (lit){ for (let i = 0; i < 90 * dt; i++) emit(flames, PIT_AT[0] + (R() - .5) * .45, .18, PIT_AT[1] + (R() - .5) * .45, (R() - .5) * .12, .3 + R() * .45, (R() - .5) * .12, .45 + R() * .4);
       if (Math.random() < dt * 8) emit(embers, PIT_AT[0] + (R() - .5) * .3, .5, PIT_AT[1] + (R() - .5) * .3, (R() - .5) * .4, .8 + R(), (R() - .5) * .4, 1.3); }
   }
+  updateSauna(dt, s);
   if (U('icehut') && Math.random() < dt * 1.3) emit(smoke, HUT_AT[0] + .45, 2.15, HUT_AT[1] - .3, .12 + s * .5, .45 + Math.random() * .2, (Math.random() - .5) * .1, 3);
 }
 
@@ -4451,7 +4452,7 @@ skyDome.frustumCulled = false; skyDome.renderOrder = -10; scene.add(skyDome);
 const _skA = new THREE.Color(), _skB = new THREE.Color(), _skC = new THREE.Color(), _skD = new THREE.Color();
 const MOON_LIGHT = new THREE.Color(0x9db5e6), SUN_LOW = new THREE.Color(0xffb784), SUN_HIGH = new THREE.Color(0xfff1dc);
 const HEMI_NIGHT = new THREE.Color(0x34446a), HEMI_DAY = new THREE.Color(0xa8c0de);
-function skyHour(){ if (SKY.hold != null) return SKY.hold; if (mode === 'title' || !N) return 21.5; return 20 + N.time / NIGHT_LEN * 10; }
+function skyHour(){ if (SKY.hold != null) return SKY.hold; if (mode === 'title' || !N) return 21.5; return N.day < 20 ? N.day : 20 + N.time / NIGHT_LEN * 10; }   // N.day: the afternoon before the night (dayStart)
 const moonPhase = () => Math.PI * (1 + ((((G && G.night) || 1) - 1) % 12) / 6);   // night 1 full, then waning, new on night 7, waxing again
 const moonIllum = () => .5 - .5 * Math.cos(moonPhase());
 function sunDir(h, out){ const a = (h - 12) / 24 * Math.PI * 2; return out.set(Math.sin(a), Math.cos(a) * .9 + .02, .15).normalize(); }   // up at 6 on the left (east) of the yard, down at 6 on the right
@@ -7419,6 +7420,7 @@ const UPGRADES = [
   { id:'feeder',  cat:'Outdoors', name:'Bird feeder',            cost:30,  desc:'The chickadees like it a lot.' },
   { id:'icehut',  cat:'Outdoors', name:'Ice-fishing hut',        cost:90,  desc:'A red shack by the pond, smoke all night.' },
   { id:'telescope', cat:'Outdoors', name:'Brass telescope',      cost:75,  desc:"For the yard. Find Ada's six constellations on clear nights." },
+  { id:'sauna',    cat:'Outdoors', name:'Log sauna',              cost:120, desc:'Out back by the pond. Guests love a steam. Dare the ice hole after.' },
   { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once.' },
   { id:'backpack2',cat:'Outdoors', name:'Big trail pack',         cost:90,  need:'backpack', desc:'Carry three things at once.' },
   { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy when it gets chilly.' },
@@ -7533,23 +7535,24 @@ function pottyStep(L, p){
 }
 const pottySpeed = v => v * (1 - snowedIn() * .35);
 function startPotty(g, P){
-  const seat = SEATS[g.seat], front = seatFront(seat), via = g.seat === 1 ? [_v3([-.95, -.35])] : g.seat === 2 ? [_v3([-.6, .9])] : [], way = [front, ...via, _v3(POTTY_HUB), ...POTTY_DOOR.map(_v3), ...POTTY_YARD.map(_v3), _v3(P.A.front)];
+  const seat = SEATS[g.seat], front = seatFront(seat), via = g.seat === 1 ? [_v3([-.95, -.35])] : g.seat === 2 ? [_v3([-.6, .9])] : [], way = [front, ...via, _v3(POTTY_HUB), ...POTTY_DOOR.map(_v3), ...POTTY_YARD.map(_v3), ...(P.A.via || []).map(_v3), _v3(P.A.front)];
   P.who = g; g.loo = { P, ph:'walk', t:0, back:[...way].reverse() };
   g.path = [g.p.position.clone().setY(0), ...way]; g.walk = null; g.rise = true; g.riseH = seat.h;
   if (g.lapQuilt) g.lapQuilt.visible = false;
-  if (R() < .5 && Math.hypot(player.pos.x - g.p.position.x, player.pos.z - g.p.position.z) < 6) speak(g, [pickLine(['Excuse me a moment.', 'Back in a minute. Nature calls.', 'Where is the... ah, I see it.'])]);
+  if (R() < .5 && Math.hypot(player.pos.x - g.p.position.x, player.pos.z - g.p.position.z) < 6) speak(g, [pickLine(P.sauna ? ['Is that the sauna I smell? I am going out for a steam.', 'A sauna! Back when I am pink.', 'Nothing like a steam on a night like this.'] : ['Excuse me a moment.', 'Back in a minute. Nature calls.', 'Where is the... ah, I see it.'])]);
 }
 function updatePottyGuest(g, dt){
   const L = g.loo, P = L.P, p = g.p, seat = SEATS[g.seat], face = (x, z) => { p.rotation.y += angDiff(Math.atan2(x - p.position.x, z - p.position.z), p.rotation.y) * Math.min(1, dt * 5); };
   L.t += dt;
   if (L.ph === 'walk'){ const done = pathWalk(g, p, dt, pottySpeed(.85)); pottyStep(L, p); if (done){ L.ph = 'open'; L.t = 0; P.want = 1; } return; }
   if (L.ph === 'open'){ face(...P.A.inside); if (L.t > .8){ L.ph = 'in'; g.path = [p.position.clone().setY(0), _v3(P.A.inside)]; g.walk = null; g.rise = false; } return; }
-  if (L.ph === 'in'){ if (pathWalk(g, p, dt, .55)){ L.ph = 'busy'; L.t = 0; P.want = 0; L.dur = 6 + R() * 5; L.yuck = pottyDirty(P);
-      G.potty = G.potty || []; G.potty[P.i] = pottyUses(P.i) + 1; } return; }
+  if (L.ph === 'in'){ if (pathWalk(g, p, dt, .55)){ L.ph = 'busy'; L.t = 0; P.want = 0; L.dur = P.sauna ? 16 + R() * 8 : 6 + R() * 5; L.yuck = !P.sauna && pottyDirty(P);
+      if (!P.sauna){ G.potty = G.potty || []; G.potty[P.i] = pottyUses(P.i) + 1; } } return; }
   if (L.ph === 'busy'){ face(...P.A.front); if (L.t > L.dur){ L.ph = 'open2'; L.t = 0; P.want = 1; SFX.wood(); } return; }
   if (L.ph === 'open2'){ face(...P.A.front); if (L.t > .7){ L.ph = 'out'; g.path = [p.position.clone().setY(0), _v3(P.A.front)]; g.walk = null; } return; }
   if (L.ph === 'out'){ if (pathWalk(g, p, dt, .7)){ P.want = 0; P.who = null; L.ph = 'back'; g.path = [p.position.clone().setY(0), ...L.back.slice(1)]; g.walk = null;
       if (L.yuck){ g.looYuck = true; speak(g, [pickLine(['That could do with a scrub. Just saying.', 'Hm. Somebody should clean that.', 'I have seen cleaner barns.'])]); nbNote('The porta-potty needs a scrub. Look at it and click.'); }
+      else if (P.sauna){ g.sauna = true; emote(g, 'happy', 6); if (R() < .6) speak(g, [pickLine(['Ahh. I am made of butter now.', 'That was exactly what I needed.', 'Pink as a boiled shrimp, and happy.', 'Whoever built that sauna, bless them.'])]); }
       else if (pottyDirty(P)) nbNote('The porta-potty needs a scrub. Look at it and click.'); }
     return; }
   if (L.ph === 'back'){ const done = pathWalk(g, p, dt, pottySpeed(.85)); pottyStep(L, p); if (done){ L.ph = 'sit'; L.t = 0; L.from = p.position.clone(); L.ry0 = p.rotation.y; } return; }
@@ -7713,6 +7716,80 @@ prop('icehut', g => { g.position.set(HUT_AT[0], 0, HUT_AT[1]); const m = propClo
 propCollider('icehut', HUT_AT[0] - .8, HUT_AT[0] + .8, HUT_AT[1] - .62, HUT_AT[1] + .62);
 prop('telescope', g => { g.position.set(TELE_AT[0], 0, TELE_AT[1]); const m = propClone('Prop_telescope'); if (m){ g.add(m); tag(g, 'telescope'); } });
 propCollider('telescope', TELE_AT[0] - .36, TELE_AT[0] + .36, TELE_AT[1] - .36, TELE_AT[1] + .36);
+/* ---------- The sauna out back (upgrade 'sauna', Blender Prop_sauna): a little log sauna by the pond's west shore, its door
+   facing the ice. Light its stove with a piece of firewood (`N.sauna`): smoke from the stovepipe, a warm window, the
+   lantern by the door lit. E at the door takes a sauna (`takeSauna`): the screen fogs over and you come out warm to the
+   bone, steaming for a while (`N.saunaHot`), and while you're steaming the hole in the ice offers the cold plunge
+   (`coldPlunge`, counted in `G.plunges`). Guests go out for a steam too while it's lit (`wantsSauna`): the porta-potty
+   walk with the sauna as the booth (`SAUNA.sauna`), and they rate the inn higher for it (`g.sauna`). ---------- */
+const SAUNA_AT = [-6.5, -6.0], SAUNA_RY = Math.PI / 2;   // the model faces +z; turned, its door faces the pond (+x)
+const saunaW = (x, z) => [SAUNA_AT[0] + z, SAUNA_AT[1] - x];   // model (x, z) to the yard, for SAUNA_RY = pi/2
+const SAUNA = { i:-1, sauna:true, open:0, want:0, who:null, door:null, glass:[], light:null, smoke:null, steam:null,
+  A:{ front:saunaW(-.3, 1.6), inside:saunaW(-.3, .35), via:[[-6.6, 2.2], [-6.6, -4.2], [-4.9, -4.3]] } };
+prop('sauna', g => {
+  g.position.set(SAUNA_AT[0], 0, SAUNA_AT[1]); g.rotation.y = SAUNA_RY;
+  const m = propClone('Prop_sauna'); if (!m) return; g.add(m); tag(g, 'sauna');
+  SAUNA.door = m.getObjectByName('SaunaDoor'); SAUNA.smoke = m.getObjectByName('SaunaSmoke'); SAUNA.steam = m.getObjectByName('SaunaSteam');
+  m.traverse(o => { if (o.isMesh && o.material.name === 'SaunaWindow'){ o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xFFA24A); o.material.emissiveIntensity = 0; SAUNA.glass.push(o.material); } });
+  const hook = m.getObjectByName('SaunaLamp'), l = itemClone('Item_lantern');
+  if (hook && l){ glowLantern(l, 1); l.position.y = -.3; hook.add(l); SAUNA.lamp = l; SAUNA.light = new THREE.PointLight(0xFFB15A, 0, 6, 2); SAUNA.light.position.y = -.2; hook.add(SAUNA.light); }
+});
+propCollider('sauna', SAUNA_AT[0] - 1.08, SAUNA_AT[0] + 1.08, SAUNA_AT[1] - 1.95, SAUNA_AT[1] + 1.4);       // the walls, and the woodstack on the south end
+propCollider('saunabench', SAUNA_AT[0] + 1.08, SAUNA_AT[0] + 1.5, SAUNA_AT[1] + .42, SAUNA_AT[1] + 1.28);   // the bench by the door
+const _swp = new THREE.Vector3();
+function updateSauna(dt, s){
+  if (!SAUNA.door) return;
+  SAUNA.clutter ??= scene.children.filter(o => o.children[0] && /^Prop_(branch|grass)/.test(o.children[0].name) && Math.abs(o.position.x - SAUNA_AT[0]) < 1.6 && Math.abs(o.position.z - SAUNA_AT[1]) < 2.2);   // yard scraps under its floor
+  SAUNA.clutter.forEach(o => { o.visible = !U('sauna'); });
+  const lit = !!(N && N.sauna && U('sauna'));
+  SAUNA.open += clamp(SAUNA.want - SAUNA.open, -dt * 1.6, dt * 1.6); SAUNA.door.rotation.y = 1.5 * smooth01(SAUNA.open);   // hinged on the window side: swings out towards the pond, clear of the bench and short of the lantern
+  SAUNA.glass.forEach(m => { m.emissiveIntensity = lit ? 1.1 : 0; });
+  if (SAUNA.light) SAUNA.light.intensity = lit ? 1.8 : 0;
+  if (SAUNA.lamp) SAUNA.lamp.visible = lit;
+  if (!lit) return;
+  if (SAUNA.smoke && Math.random() < dt * 1.6){ SAUNA.smoke.getWorldPosition(_swp); emit(smoke, _swp.x, _swp.y, _swp.z, .12 + s * .5, .45 + Math.random() * .2, (Math.random() - .5) * .1, 3); }
+  if (SAUNA.steam && SAUNA.open > .3 && Math.random() < dt * 10){ SAUNA.steam.getWorldPosition(_swp); emit(steam, _swp.x + (R() - .5) * .3, _swp.y, _swp.z + (R() - .5) * .3, .15 + R() * .2, .25 + R() * .2, (R() - .5) * .15, 1.6); }
+}
+function saunaReset(){ SAUNA.who = null; SAUNA.want = SAUNA.open = 0; if (SAUNA.door) SAUNA.door.rotation.y = 0; }
+function saunaPrompt(){
+  if (!N.sauna) return ['Light the sauna stove', N.wood > 0 ? 'uses 1 firewood · steams all night' : 'needs a piece of firewood'];
+  if (SAUNA.who || N.saunaIn) return ['Someone is having a steam', 'steam curls out round the door', true];
+  return ['Take a sauna', N.saunaHot > 0 ? 'you are still steaming from the last one' : 'warm to the bone · then dare the ice hole?'];
+}
+function saunaUse(){
+  const pr = saunaPrompt(); if (pr[2]){ SFX.wood(); return; }
+  if (!N.sauna){
+    if (N.wood <= 0){ toast('You need a piece of firewood to light the sauna stove.'); SFX.wood(); return; }
+    N.wood--; N.sauna = true; SFX.whoosh(); refreshHands();
+    toast(G.learned && G.learned.sauna ? 'The sauna stove catches.' : 'The sauna stove catches, and the stones start to tick as they heat. Guests may wander out for a steam tonight.'); return;
+  }
+  takeSauna();
+}
+function takeSauna(){   // in, a ladle of water on the stones, out again glowing
+  N.saunaIn = true; SAUNA.want = 1; SFX.creak();
+  setTimeout(() => { $('#fade').classList.add('on'); SAUNA.want = 0; }, 500);
+  setTimeout(() => { SFX.bubble && SFX.bubble(); }, 1400);
+  setTimeout(() => {
+    N.saunaIn = false; N.body = 100; N.saunaHot = 75; N.warn30 = N.warn15 = false; SAUNA.want = 1;
+    $('#fade').classList.remove('on'); SFX.creak(); setTimeout(() => { SAUNA.want = 0; }, 1800);
+    const [x, z] = SAUNA.A.front; player.pos.set(x, 0, z); player.yaw = Math.PI / 2 + .25;   // out on the step, the pond in front of you
+    const first = !(G.learned && G.learned.sauna); G.learned = G.learned || {}; G.learned.sauna = true;
+    toast(first ? 'Cedar, heat, a hiss of steam on the stones. You step out glowing, warm right through. Steaming like that, you could even dare the hole in the ice...' : 'A good long steam. You come out pink and warm right through.');
+  }, 2600);
+}
+// straight from the sauna into the ice hole and out again: no fish are harmed, a little bravery is earned
+function coldPlunge(){
+  const [x, z] = POND.hole; N.saunaHot = 0; N.plunged = true; G.plunges = (G.plunges || 0) + 1;
+  SFX.jump && SFX.jump(); $('#fade').classList.add('on');
+  setTimeout(() => { SFX.plop(); pondRing(x, z, 3); pondRing(x + .3, z - .2, 2); }, 250);
+  setTimeout(() => { $('#fade').classList.remove('on'); N.body = 90; N.cozy = Math.max(N.cozy, 150);   // the tingle keeps the cold off for a good while
+    for (let k = 0; k < 14; k++) emit(steam, player.pos.x + (R() - .5) * .5, 1 + R() * .6, player.pos.z + (R() - .5) * .5, (R() - .5) * .2, .3 + R() * .3, (R() - .5) * .2, 1.6);
+    const n = G.plunges;
+    toast(n === 1 ? 'Into the black water... and out again, whooping. Every inch of you tingles. The cold can\'t touch you for a while.' : 'Plunge number ' + n + '. It never gets easier, and it never stops being wonderful.');
+    if (n === 1 || n % 5 === 0) nbNote(n === 1 ? 'Took my first cold plunge, straight from the sauna into the ice hole.' : n + ' cold plunges this winter.');
+    saveGame(); }, 1300);
+}
+const wantsSauna = g => N.sauna && U('sauna') && !SAUNA.who && !N.saunaIn && (g.saunaWant ??= R() < .45) && !g.sauna && !g.loo && g.state === 'sitting' && g.p && !g.hearth && !g.aurora && !g.lying && !g.speech && !g.arguing && g.anim !== 'toloft' && g.seat < 3 && N.time - g.seatedAt > 20;
 prop('path', g => {
   const m = std(0xC9D3E2, { roughness:1 });
   mesh(new THREE.BoxGeometry(1.0, .02, 1.6), m, 1.45, 0, 5.95, g).rotation.y = .45;
@@ -7881,7 +7958,7 @@ rocker.rotation.order = 'YXZ';   // so the rock is a pitch about the chair's own
 function applyUpgrades(){
   applyDecor(); placeDecoMoves();
   for (const id in innProps) innProps[id].visible = U(id);
-  for (const id in propColliders) propColliders[id].on = U(id);
+  for (const id in propColliders) propColliders[id].on = U(id === 'saunabench' ? 'sauna' : id);
   pot.scale.setScalar(U('bigpot') ? 1.2 : 1);
   if (!unlockedRecipes().includes(G.recipe)) G.recipe = 'soup';
 }
@@ -7962,7 +8039,7 @@ function resetGuests(){
     }
   }
   makeGroup(list.slice(0, seats), n);
-  mailReset(); porchReset(); pottyReset();
+  mailReset(); porchReset(); pottyReset(); saunaReset();
   N.turnedAway = Math.max(0, list.length - seats);
   list.slice(seats).forEach(d => { if (d.special && !(G.visitGifts && G.visitGifts[d.key])) delete G.visitMet[d.key]; });   // no seat for them: they'll still be new next time
   // seat guests where they'd like to be: by the fire (armchair), somewhere quiet (cot), or by the window (bench)
@@ -8682,6 +8759,7 @@ function updateNeeds(g, dt, t){
   if (g.state === 'fed' && g.waitNeeds && !pending(g).length){ g.waitNeeds = false; goToSleep(g); }
   if (wantsHearth(g) && Math.random() < dt * .12) startHearth(g);
   else if (wantsPotty(g) && Math.random() < dt * .025){ const P = pottyFor(g); if (P) startPotty(g, P); }
+  else if (wantsSauna(g) && Math.random() < dt * .02) startPotty(g, SAUNA);
 }
 /* ---------- Cold guests get up and warm their hands at the fire ----------
    They rise, walk to the hearth, rub their hands, hold their palms out to the flames (steaming a little as they thaw),
@@ -9194,7 +9272,7 @@ function guestAction(g){
   }
   if (g.hearth){ const gift = giftAction(g, nm, p); if (gift) return gift; }
   if (g.hearth) return { kind:'talk', label:'Talk to ' + nm, sub:'warming their hands at the fire · back in a moment' };
-  if (g.loo) return { kind:'none', label:nm + (g.loo.ph === 'busy' ? ' is in the porta-potty' : ' is off to the porta-potty'), sub:'back in a moment' };
+  if (g.loo) return { kind:'none', label:nm + (g.loo.P.sauna ? (g.loo.ph === 'busy' ? ' is having a steam' : ' is off to the sauna') : g.loo.ph === 'busy' ? ' is in the porta-potty' : ' is off to the porta-potty'), sub:'back in a moment' };
   if (CAT.carried) return { kind:'cat', label:p.includes('cat') ? 'Hand ' + G.catName + ' to ' + nm : 'Set ' + G.catName + ' down by ' + nm, sub:p.includes('cat') ? 'they asked to meet her' : '' };
   if (g.arguing && N.argue) return { kind:'argue', label:'Calm ' + nm + ' down', sub:'they are bickering' };
   const sel = N.sel;
@@ -9295,6 +9373,7 @@ function rateGuest(g){
   st += Math.min(.5, (N.stars || 0) * .2);
   if (N.event === 'solstice') st += .5;
   if (g.sawAurora) st += .4;
+  if (g.sauna) st += .5;   // a steam in the sauna out back
   // a shovelled inn: a clear path when they came in, and a tidy porch by morning, both count
   const snowIn = g.arriveSnow ?? snowedIn(), snowNow = snowedIn();
   st += (snowIn < .15 ? .5 : snowIn < .35 ? .25 : snowIn > .55 ? -.5 : 0) + (snowNow < .25 ? .25 : 0);
@@ -9895,6 +9974,12 @@ function showEnding(){
    ========================================================= */
 const SAVE_KEY = 'cabin-keeper-save-v1';
 const NIGHT_LEN = 360;           // seconds from 8 PM to 6 AM
+/* The afternoon before each night: while the sign says Closed the day runs from `dayStart()` towards dusk at DAY_HOUR
+   seconds a game hour, and holds at 8 PM if you're still not open. Flip the sign early and dusk falls in a few seconds
+   (DUSK_HOUR). The days slowly lengthen: night 2 starts at half past five, each night a little earlier, never before 3 PM.
+   The tutorial night has no daytime. */
+const DAY_HOUR = 40, DUSK_HOUR = 2.5;
+const dayStart = () => tutActive() ? 20 : 20 - Math.min(5, 2.5 + (G.night - 2) * .15);
 const FINAL_NIGHT = 21;
 let G = null;
 function freshGame(){
@@ -9902,7 +9987,7 @@ function freshGame(){
 }
 function freshNight(){
   const tut = G.night === 1 && !G.tutDone;
-  return { time:0, fire:70, cabin:62, body:75, wood:U('shed') ? 8 : 4, pile:G.night === 1 ? 3 : 2, bowlDish:null, potDish:null, turnedAway:0, log:false, veg:null, vegIdx:0, potCount:0, pot:'empty', cook:0, bowls:0, bowl:false,
+  return { time:0, day:dayStart(), fire:70, cabin:62, body:75, wood:U('shed') ? 8 : 4, pile:G.night === 1 ? 3 : 2, bowlDish:null, potDish:null, turnedAway:0, log:false, veg:null, vegIdx:0, potCount:0, pot:'empty', cook:0, bowls:0, bowl:false,
     blockLog:false, chops:0, drafts:[], nextDraft:tut ? 99999 : G.night === 1 ? 110 : 55 + R() * 30, doorOpen:false, chores:{ fire:false, soup:false, cocoa:false, cookies:false, door:false, guest:false },
     faint:0, slept:false, kettle:'empty', kheat:0, cup:false, blanket:false, lantern:false, dough:false, oven:'empty', ovenT:0, cookies:0, cozy:0, whistleT:0,
     pot2:{ state:'empty', dish:null, ings:[], cook:0, bowls:0, readyT:0 },
@@ -10777,7 +10862,9 @@ function promptFor(id){
   if (id === 'lanternhook' && N.lanternDown) return ['The lantern is set down', 'pick it up and bring it back here', true];
   if (id === 'lanternhook') return N.lantern ? ['Hang up the lantern', ''] : ['Take the lantern', 'light the way outside'];
   if (id === 'plantern') return ['Pick up the lantern', ''];
+  if (id === 'sauna') return saunaPrompt();
   if (id === 'pond' && !G.hasRod) return ['You need a fishing rod', "Ada's rests on the rack at the head of the dock", true];
+  if (id === 'pond' && N.saunaHot > 0 && !FISH.on) return ['Take the cold plunge', 'straight from the sauna into the ice hole. Brr!'];
   if (id === 'pond') return FISH.on ? null : ['Cast a line', (U('bait') ? 'baited hook · ' : '') + 'perch, trout, char... and something golden, they say'];
   if (id === 'ice') return ['Thick ice', 'Fish from the open water at the end of the dock', true];
   if (id === 'firepit') return N.pit ? ['The fire pit is burning', 'sit close to stay warm', true] : ['Light the fire pit', N.wood > 0 ? 'uses 1 firewood · keeps you warm out back' : 'needs a piece of firewood'];
@@ -10889,6 +10976,8 @@ function interactNow(byKey){
   if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
   if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (F && F.level > .03) toast('Hold the left mouse button on the glass and drag the cloth across it.'); return; }
+  if (id === 'sauna'){ saunaUse(); return; }
+  if (id === 'pond' && N.saunaHot > 0 && !FISH.on){ coldPlunge(); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
   if (id === 'brazier'){ lightBrazier(); return; }
   if (id === 'plantern'){ takePlacedLantern(); return; }
@@ -11476,7 +11565,7 @@ function iceMaterial(){
   // Ada's rod rack at the head of the dock
   { const rk = extraClone('Pond_rack'); if (rk){ rk.traverse(o => { if (o.isMesh && /RackRod/.test(o.name)) rackRod.push(o); }); { const hb = mesh(new THREE.BoxGeometry(.25, 1.3, .25), MAT.invisible, 0, .7, 0, rk, { cast:false }); rackRod.push(hb); } rackRod.forEach(o => tag(o, 'rodrack')); rk.position.set(P.dockX + .95, 0, P.dock0 + .35); rk.rotation.y = -Math.PI / 2 + .2; pondGroup.add(rk); collider(P.dockX + .8, P.dockX + 1.1, P.dock0 + .05, P.dock0 + .65); } }
   // pines round the back of the garden
-  [[-6.6, -11.8, 1.2], [-4.4, -12.4, 1.0], [3.6, -12.3, 1.25], [6.4, -11.2, 1.05], [6.8, -7.6, .9], [-6.9, -8.4, .95], [1.2, -12.6, .8]].forEach(([x, z, sc], i) => { pine(x, z, sc, TREE_KINDS[(i * 3 + 1) % 4]); collider(x - .3 * sc, x + .3 * sc, z - .3 * sc, z + .3 * sc); });
+  [[-6.6, -11.8, 1.2], [-4.4, -12.4, 1.0], [3.6, -12.3, 1.25], [6.4, -11.2, 1.05], [6.8, -7.6, .9], [-7.1, -9.3, .95], [1.2, -12.6, .8]].forEach(([x, z, sc], i) => { pine(x, z, sc, TREE_KINDS[(i * 3 + 1) % 4]); collider(x - .3 * sc, x + .3 * sc, z - .3 * sc, z + .3 * sc); });
   // a pond collider for the ice that isn't by the dock: you fish from the planks, not the ice
   collider(P.c[0] - P.rx * .78, P.dockX - .55, P.c[1] - P.rz * .7, P.c[1] + P.rz * .55); collider(P.dockX + .55, P.c[0] + P.rx * .78, P.c[1] - P.rz * .7, P.c[1] + P.rz * .55);
 }
@@ -11922,7 +12011,7 @@ function updateScope(dt){
     C.lines3.material.opacity = dark * (found ? (on ? .55 : .22) : near * near * .5);
     if (on && dark && up && !found && ang < .06){ C.hold += dt; if (C.hold > 1.1) findConst(C); } else C.hold = Math.max(0, C.hold - dt);
   });
-  if (on && !dark && !N.scopeCloudHint){ N.scopeCloudHint = true; toast(skyHour() > 29.5 ? 'The sky is too bright now. The stars will be back tonight.' : 'Nothing but cloud in the eyepiece tonight.'); }
+  if (on && !dark && !N.scopeCloudHint){ N.scopeCloudHint = true; toast(skyHour() > 29.5 ? 'The sky is too bright now. The stars will be back tonight.' : skyHour() < 20.5 ? 'Still too light for stars. Come back after dark.' : 'Nothing but cloud in the eyepiece tonight.'); }
 }
 function findConst(C){
   G.consts = G.consts || {}; G.consts[C.key] = G.night; saveGame();
@@ -12655,7 +12744,7 @@ function startNight(){
   clearQuestMarks(); resetGuests(); resetForest(); updatePile(); buildKeepsakes(); syncKittens(); resetGlints(); placeCrates(); hangOpenSign();
   placeParcel(); hangPainting(); hangSword(); placeSillCloth(); buildVisitorShelf();
   N.open = tutActive();   // the first night's lesson opens up for you; every other night starts closed
-  if (!N.open) setTimeout(() => mode === 'play' && N && !N.open && toast('The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.'), 2600);
+  if (!N.open) setTimeout(() => mode === 'play' && N && !N.open && toast(N.day < 19.5 ? 'Afternoon, and the sign on the door says Closed. Chop, fish, get the fire going while it is light. Travelers come once you flip it to Open.' : 'The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.'), 2600);
   applyGifts();
   player.pos.set(.6, 0, 1.3); player.yaw = 0; player.pitch = -.05;
   resetFrost();   // clear glass at dusk
@@ -12778,14 +12867,15 @@ function ambientEvents(dt, s){
   if (A.gustT <= 0){ A.gustT = 25 + Math.random() * 35; SFX.gust(.7 + s * .6, !heard); }
   A.beamT = (A.beamT ?? 30) - dt * (out ? 0 : 1 + (N.cabin < 40 ? .8 : 0) + s * .5);
   if (A.beamT <= 0){ A.beamT = 35 + Math.random() * 50; SFX.beam(); }
-  { const h = skyHour(); A.owlT = (A.owlT ?? 40) - dt * (s > .7 ? 0 : h < 26 ? 1 : h < 28.5 ? .4 : 0); }   // the owl is busiest before midnight and quiet by dawn
+  { const h = skyHour(); A.owlT = (A.owlT ?? 40) - dt * (s > .7 || h < 19.5 ? 0 : h < 26 ? 1 : h < 28.5 ? .4 : 0); }   // the owl is busiest before midnight and quiet by dawn
   if (A.owlT <= 0){ A.owlT = 50 + Math.random() * 60; SFX.owl(heard); }
 }
 function simulate(dt){
   const s = storm();
   ambientEvents(dt, s);
   const easy = tutActive();   // the tutorial night: a slow clock, a fire that never quite dies, soup that stays hot
-  if (N.open) N.time += dt * (easy ? .4 : 1);   // closed: it stays 8 PM while you get ready
+  if (N.day < 20) N.day = Math.min(20, N.day + dt / (N.open ? DUSK_HOUR : DAY_HOUR));   // the afternoon: dusk falls fast once you open
+  else if (N.open) N.time += dt * (easy ? .4 : 1);   // closed: it stays 8 PM while you get ready
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
   nightHours(dt); powerCut();
   // fire
@@ -12807,6 +12897,7 @@ function simulate(dt){
   N.cabinRate = lerp(N.cabinRate || 0, (N.cabin - before) / Math.max(dt, 1e-3), Math.min(1, dt * 2));
   // body warmth
   if (isOutside()) N.body -= (easy ? .5 : 1) * (.55 + s * .9) * (N.lantern && N.sel === 'lantern' ? .85 : 1) * (G.gifts.mittens ? .6 : 1) * (N.cozy > 0 ? .5 : 1) * (U('path') ? .8 : 1) * dt;
+  if (N.saunaHot > 0){ N.saunaHot -= dt; if (isOutside()) N.body = Math.max(N.body, 85); }   // still steaming from the sauna
   if (nearPit()){ N.body += (78 - N.body) * .06 * dt + (isOutside() ? (.55 + s * .9) * dt * .9 : 0); }   // the fire pit does the same
   if (nearBrazier()){ N.body += (78 - N.body) * .07 * dt + (isOutside() ? (.55 + s * .9) * dt * .9 : 0); }   // the brazier more than cancels the cold
   N.cozy = Math.max(0, N.cozy - dt);
@@ -13031,6 +13122,9 @@ const LESSONS = [
     at:() => PORCH.v ? [PORCH.v.p.position.x, PORCH.v.K.head - .4, PORCH.v.p.position.z] : null, done:() => !PORCH.v || PORCH.v.ph !== 'wait', max:120 },
   { key:'potty', when:() => POTTIES.some(P => pottyOn(P) && pottyDirty(P) && !P.who), goal:'Scrub the porta-potty', hint:() => 'Flies mean it needs a clean · look at it and ' + USE,
     at:() => { const P = POTTIES.find(P => pottyOn(P) && pottyDirty(P)); return P ? [P.A.pos[0], 1.6, P.A.pos[1]] : null; }, done:() => !POTTIES.some(P => pottyOn(P) && pottyDirty(P)), max:90 },
+  { key:'sauna', when:() => U('sauna') && isOutside() && Math.hypot(player.pos.x - SAUNA_AT[0], player.pos.z - SAUNA_AT[1]) < 9, goal:'Take a sauna',
+    hint:() => N.sauna ? 'At the sauna door · ' + USE + ' for a steam · steaming, the ice hole is a cold plunge' : 'Light the sauna stove with a piece of firewood · ' + USE,
+    at:() => [SAUNA.A.front[0], 1.5, SAUNA.A.front[1]], glow:() => 'sauna', done:() => !!G.learned.sauna, max:120 },
   { key:'fishpage', when:() => G.fish && G.fish.total >= 2 && fishBag().length >= 2 && N.time > 15, goal:'Look at your fish', hint:() => KEY('J') + ' then ' + KEY('6') + ' · every fish in the pond, and Old Halvard buys them', done:() => G.learned.fishSeen, max:40 },
   { key:'lanterndown', when:() => N.lantern && N.sel === 'lantern' && isOutside() && N.time > 10, goal:'Set the lantern down', hint:() => KEY('G') + ' stands it where you look, still lit · ' + KEY('E') + ' picks it up again', done:() => G.learned.lanternDown, max:30 },
   { key:'decor', when:() => G.night >= 3 && G.learned.shopOpened && G.coins >= 30 && N.time > 20, goal:'Make the cabin yours', hint:() => KEY('B') + ' then Decorate · try new walls, floors and fabrics on the cabin before you buy', done:() => G.learned.decorated, max:40 },
@@ -13170,9 +13264,8 @@ ICONS.hand = '<svg viewBox="0 0 24 24"><path d="M7 20v-6.5L5.2 10.4a1.5 1.5 0 0 
 let lastHud = 0, lastChores = '';
 function updateHud(t){
   if (t - lastHud < .12) return; lastHud = t;
-  const hours = N.time / NIGHT_LEN * 10, h = (20 + Math.floor(hours)) % 24, m = Math.floor((hours % 1) * 60);
-  const hh = ((h + 11) % 12) + 1, ampm = h >= 12 && h < 24 && h >= 20 ? 'PM' : 'AM';
-  $('#clockT').innerHTML = `Night ${G.night} · <em>${hh}:${String(m).padStart(2, '0')} ${h >= 20 ? 'PM' : 'AM'}</em>`;
+  const hours = skyHour(), h = Math.floor(hours) % 24, m = Math.floor((hours % 1) * 60), hh = ((h + 11) % 12) + 1;
+  $('#clockT').innerHTML = `Night ${G.night} · <em>${hh}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}</em>`;
   const s = storm();
   $('#coinsT').textContent = G.coins;
   { const wk = weatherKind(N.event, s), wd = N.event === 'fog' ? 'Fog' : N.event === 'calm' || N.event === 'clear' ? 'Clear and still' : word(s * 100, ['Light snow', 'Steady snow', 'Heavy snow', 'Blowing snow', 'Blizzard']);
@@ -14472,7 +14565,7 @@ function frame(){
   }
 
   // clock hands
-  if (N){ const hours = 8 + N.time / NIGHT_LEN * 10; minHand.rotation.z = -(hours % 1) * Math.PI * 2; hourHand.rotation.z = -(hours % 12) / 12 * Math.PI * 2; }   // the same time as the HUD clock (clockAt)
+  if (N){ const hours = skyHour() - 12; minHand.rotation.z = -(hours % 1) * Math.PI * 2; hourHand.rotation.z = -(hours % 12) / 12 * Math.PI * 2; }   // the same time as the HUD clock (clockAt)
   if (clockPendulum) clockPendulum.rotation.z = Math.sin(t * Math.PI) * .12;   // one tick a second
   // basket shows firewood
   basketLogs.forEach((l, i) => { l.visible = !!N && i < N.wood; });
@@ -14619,6 +14712,8 @@ const GUIDE = () => [
   ['Quests', 'A "!" over the head of a resident means they have a favour to ask; a "?" means they are waiting for what you promised. Talk to them with ' + KEY('E') + '. The Quests tab of your notebook keeps track. Finish all three favours for someone and they become a friend of the inn.', ['quest']],
   ['Bedtime', 'Once every guest is fed and it is late enough, sleep in the bed by the record player to end the night. Reviews and tips come in the morning.', ['bed']],
   ['The telescope', 'Buy the brass telescope in the shop and it stands in the yard. On a clear night press ' + KEY('E') + " at it and sweep the sky with the mouse. Hold a pattern in the middle of the eyepiece to find one of Ada's six constellations; your notebook keeps them under Notes, with Linnea's stories."],
+  ['The sauna', 'Buy the log sauna in the shop and it stands out back by the pond. Light its stove with a piece of firewood and it steams all night. Press ' + KEY('E') + ' at the door for a steam: you come out warm right through. While you are still steaming, the hole in the ice offers a cold plunge, and the tingle keeps the cold off for a good while. Guests wander out for a steam of their own and rate the inn higher for it.', ['sauna']],
+  ['Afternoons', 'Each night starts in the afternoon while the door sign says Closed: daylight for chopping, fishing and getting the fire going. Flip the sign to Open and dusk falls; the travelers follow. The days slowly lengthen as the winter goes on.'],
   ['A power cut', 'On a night of freezing rain the power line can come down. The string lights, porch light and lamps go out until just before dawn. The guests feel the cold: bring them quilts from the chest and keep the fire high.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.', ['snow', 'shop']],
