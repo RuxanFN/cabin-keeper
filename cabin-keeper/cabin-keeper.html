@@ -1582,9 +1582,9 @@ fireGlow.position.set(0, .64, -2.915); fireGlow.renderOrder = 3; scene.add(fireG
 const fireLogs = new THREE.Group(); fireLogs.position.set(0, .2, -2.68); scene.add(fireLogs);
 const charMat = new THREE.MeshStandardMaterial({ color:0x2a1d16, roughness:1, flatShading:true, emissive:0xff4a12, emissiveIntensity:.06 });
 for (const [x, ry, y] of [[-.16, .35, 0], [.16, -.35, 0], [0, .05, .11]]){
-  const l = mesh(new THREE.CylinderGeometry(.07, .08, .66, 9), charMat, x, y, 0, fireLogs);
+  const l = mesh(new THREE.CylinderGeometry(.07, .08, .48, 9), charMat, x * .7, y, 0, fireLogs);   // short enough to stay clear of the cauldron and the slow pot
   l.rotation.set(0, ry, Math.PI / 2);
-  for (const e of [-1, 1]){ const c = mesh(new THREE.CircleGeometry(.065, 7), std(0x3a2418, { emissive:0xff6a1a, emissiveIntensity:.55 }), 0, e * .331, 0, l, { cast:false }); c.rotation.x = e * -Math.PI / 2; }
+  for (const e of [-1, 1]){ const c = mesh(new THREE.CircleGeometry(.065, 7), std(0x3a2418, { emissive:0xff6a1a, emissiveIntensity:.55 }), 0, e * .241, 0, l, { cast:false }); c.rotation.x = e * -Math.PI / 2; }
 }
 // glowing coal bed under the logs
 const coalMat = new THREE.MeshBasicMaterial({ color:0xff6a20 });
@@ -1638,7 +1638,7 @@ const tongues = [
   [-.07, .14, .4, .07, 1], [.09, .14, .44, .05, 1], [.22, .1, .3, .1, 1], [-.2, .1, .3, .12, 1],
 ].map(([x, w, h, z, core], i) => {
   const m = flameMatBase.clone(); m.uniforms.uSeed.value = i * 1.37 + .3; m.uniforms.uCore.value = core; flameMats.push(m);
-  const f = new THREE.Mesh(flameGeo, m); f.position.set(x, .02, z); f.scale.set(w * 1.3, h, w * 1.05); f.renderOrder = 6 + core; f.frustumCulled = false;
+  const f = new THREE.Mesh(flameGeo, m); f.position.set(x * .6, .02, z); f.scale.set(w * 1.05, h, w * 1.05);   // x squeezed: the pots hang either side f.renderOrder = 6 + core; f.frustumCulled = false;
   fireLogs.add(f);
   return { m:f, h };
 });
@@ -1650,9 +1650,9 @@ tag(fireTarget, 'fire');
 const pot = new THREE.Group(); pot.position.set(.38, .55, -2.5); scene.add(pot);
 {
   const pts = []; for (let i = 0; i <= 5; i++){ const t = i / 5; pts.push(new THREE.Vector2(.05 + Math.sin(t * Math.PI * .5) * .19 - t * t * .02, -.18 + t * .3)); }
-  mesh(new THREE.LatheGeometry(pts, 8), std(0x2a2725, { roughness:.5, metalness:.5, side:THREE.DoubleSide }), 0, 0, 0, pot);
-  mesh(new THREE.TorusGeometry(.2, .018, 4, 8), MAT.iron, 0, .12, 0, pot).rotation.x = Math.PI / 2;
-  mesh(new THREE.TorusGeometry(.2, .012, 4, 8, Math.PI), MAT.iron, 0, .12, 0, pot);
+  pot.userData.shell = [mesh(new THREE.LatheGeometry(pts, 8), std(0x2a2725, { roughness:.5, metalness:.5, side:THREE.DoubleSide }), 0, 0, 0, pot),
+    mesh(new THREE.TorusGeometry(.2, .018, 4, 8), MAT.iron, 0, .12, 0, pot), mesh(new THREE.TorusGeometry(.2, .012, 4, 8, Math.PI), MAT.iron, 0, .12, 0, pot)];
+  pot.userData.shell[1].rotation.x = Math.PI / 2;
   pot.userData.soup = mesh(new THREE.RingGeometry(.0005, .18, 24, 6), std(0xC9792E, { emissive:0x3a1a05, roughness:.35 }), 0, .02, 0, pot);
   pot.userData.soupBase = pot.userData.soup.geometry.attributes.position.array.slice();
   pot.userData.bubbles = Array.from({ length:7 }, () => { const b = mesh(new THREE.SphereGeometry(.012, 8, 6), std(0xE8A860, { roughness:.2, transparent:true, opacity:.85 }), 0, 0, 0, pot.userData.soup, { cast:false }); b.visible = false; b.userData.t = -Math.random(); return b; });
@@ -1671,7 +1671,7 @@ const pot = new THREE.Group(); pot.position.set(.38, .55, -2.5); scene.add(pot);
   const ripple = new THREE.Mesh(new THREE.RingGeometry(.82, 1, 14), new THREE.MeshBasicMaterial({ color:0xFFE2B0, transparent:true, opacity:0, depthWrite:false })); ripple.rotation.x = -Math.PI / 2; ripple.visible = false; pot.add(ripple);
   pot.userData.ripple = ripple;
 }
-mesh(new THREE.CylinderGeometry(.015, .015, .5, 4), MAT.iron, .38, .93, -2.5);
+pot.userData.shell.push(mesh(new THREE.CylinderGeometry(.015, .015, .5, 4), MAT.iron, .38, .93, -2.5));
 tag(pot, 'pot');
 
 // Kettle on the hearth, for hot cocoa
@@ -2430,7 +2430,7 @@ function updateMailbox(){   // flag up and an envelope showing while there's mai
   if (env) env.visible = has;
 }
 {
-  const sm = new THREE.Group(); sm.position.set(4.6, 0, 8.2); sm.rotation.y = -2.6; scene.add(sm);
+  const sm = new THREE.Group(); sm.position.set(3.85, 0, 7.5); sm.rotation.y = -2.75; scene.add(sm);   // 3m clear of the big yard pine at (6.5, 9), whose boughs reach 2.4m
   const model = furnClone('Item_snowman');   // built in Blender: beanie, striped scarf, coal smile, twig arms
   if (model) sm.add(model); else {
   mesh(new THREE.IcosahedronGeometry(.42, 1), MAT.snowPlain, 0, .36, 0, sm);
@@ -3829,7 +3829,7 @@ function stirResult(grade, why){
     popStyled(why === 'fast' ? 'SLOSH!' : 'TOO SLOW', why === 'fast' ? "Easy, it's slopping over the rim" : 'Stir a little quicker', 'miss'); return; }
   N.stirCombo = (N.stirCombo || 0) + 1; N.stirPts = (N.stirPts || 0) + (grade === 'perfect' ? 2 : 1) * (N.boilT > 0 ? 2 : 1); N.goodStirs = (N.goodStirs || 0) + 1; if (N.boilT > 0) N.boilTamed = (N.boilTamed || 0) + 1;
   N.cook = Math.min(.99, N.cook + (grade === 'perfect' ? .07 : .04)); comboNote(N.stirCombo, grade === 'perfect');
-  for (let i = 0; i < (grade === 'perfect' ? 10 : 4); i++) emit(steam, (R() - .5) * .3, .75, -2.5 + (R() - .5) * .2, (R() - .5) * .3, .6 + R() * .4, (R() - .5) * .2, 1.2);
+  for (let i = 0; i < (grade === 'perfect' ? 10 : 4); i++) emit(steam, POT_AT[0] + (R() - .5) * .2, .75, -2.45, (R() - .5) * .2, .3 + R() * .2, .3 + R() * .15, 1.2);
   soupSplash(grade === 'perfect' ? 7 : 3, grade === 'perfect');
   const before = N.potQ || 0; N.potQ = Math.min(3, Math.floor(N.stirPts / 3));
   if (N.potQ > before){ hitStop(.06); jackpotSound(); if (N.potQ >= 3){ coinFly(3); popStyled("CHEF'S TOUCH!", 'A three-star pot · guests will notice', 'gold'); } else popStyled('POT ' + '★'.repeat(N.potQ) + '☆'.repeat(3 - N.potQ), 'Keep that steady rhythm', 'gold'); }
@@ -3990,7 +3990,7 @@ function finishSeason(){
   else if (g === 'good') popStyled(what === 'salt' ? 'A PINCH OF SALT' : 'A PINCH OF HERBS', 'Nice. Gold is even better', '');
   else if (g === 'salty') popStyled('TOO SALTY', 'Easy on the pinch next time', 'miss');
   else popStyled('A LITTLE BLAND', 'A touch more next time', 'miss');
-  for (let i = 0; i < 6; i++) emit(steam, POT_AT[0] + (R() - .5) * .2, .8, POT_AT[2] + (R() - .5) * .2, (R() - .5) * .2, .5 + R() * .3, (R() - .5) * .2, 1.1);
+  for (let i = 0; i < 6; i++) emit(steam, POT_AT[0] + (R() - .5) * .2, .8, POT_AT[2] + .05, (R() - .5) * .2, .3 + R() * .15, .3 + R() * .15, 1.1);
   if (N.seasonN < 2) setTimeout(startSeason, 650);   // the herbs follow the salt
 }
 function updateSeason(dt){
@@ -4526,13 +4526,45 @@ function particleSystem(n, { size, color, blending = THREE.AdditiveBlending, opa
 const flames = particleSystem(140, { size:.26, opacity:.55 });
 const embers = particleSystem(60, { size:.04 });
 const steam = particleSystem(40, { size:.22, blending:THREE.NormalBlending, opacity:.35 });
-const smoke = particleSystem(70, { size:1.1, blending:THREE.NormalBlending, opacity:.3 });
-// each puff starts small and dense at the chimney, swells as it climbs, and thins away instead of popping out
-smoke.age = new Float32Array(smoke.n);
+const smoke = particleSystem(110, { size:1.0, blending:THREE.NormalBlending, opacity:.62 });
+/* Chimney smoke: chunky, storybook cloud puffs instead of a soft blur. Four lumpy cloud shapes in a 2x2 sheet; red is
+   how lit that spot is (rounded bumps lit from above, a shaded underside), alpha the shape. Each puff picks a shape,
+   turns slowly as it climbs, starts small, dense and warm from the fire below, then swells, cools to moonlit grey-blue
+   and thins away. */
+const SMOKE_TEX = canvasTex(256, 256, (g) => {
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let c = 0; c < 4; c++){
+    const ox = (c % 2) * 128 + 64, oy = (c >> 1) * 128 + 66, n = 5 + (c % 3), bumps = [];
+    for (let k = 0; k < n; k++){ const a = k / n * Math.PI * 2 + rnd() * .6, d = 14 + rnd() * 12; bumps.push([ox + Math.cos(a) * d, oy + Math.sin(a) * d * .8, 17 + rnd() * 11]); }
+    bumps.push([ox, oy, 26 + rnd() * 6]);
+    const shape = (dx, dy, k, col) => { g.fillStyle = col; bumps.forEach(([x, y, r]) => { g.beginPath(); g.arc(x + dx, y + dy, Math.max(1, r * k), 0, Math.PI * 2); g.fill(); }); };
+    g.save(); g.beginPath(); g.rect(ox - 64, oy - 66, 128, 128); g.clip();
+    g.filter = 'blur(2.5px)'; shape(0, 0, 1, 'rgb(60,0,0)');           // the whole puff, in shadow
+    g.filter = 'blur(3.5px)'; shape(-3, -5, .8, 'rgb(150,0,0)');       // each bump catches the light on its upper side
+    g.filter = 'blur(4px)'; shape(-5, -8, .5, 'rgb(255,0,0)');         // a bright crown on top of each bump
+    g.restore();
+  }
+  g.filter = 'none';
+  const im = g.getImageData(0, 0, 256, 256), d = im.data;   // the shape's alpha comes from where any paint landed
+  for (let i = 0; i < d.length; i += 4){ const v = d[i + 3]; d[i + 3] = Math.min(255, v * 1.15); }
+  g.putImageData(im, 0, 0);
+}, { srgb:false });
+smoke.pts.material.map = SMOKE_TEX;
+smoke.age = new Float32Array(smoke.n); smoke.seed = new Float32Array(smoke.n).map(() => Math.random());
 smoke.pts.geometry.setAttribute('aAge', new THREE.BufferAttribute(smoke.age, 1));
+smoke.pts.geometry.setAttribute('aSeed', new THREE.BufferAttribute(smoke.seed, 1));
 smoke.pts.material.onBeforeCompile = sh => {
-  sh.vertexShader = 'attribute float aAge;\nvarying float vAge;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * (.42 + aAge * 1.75);\n  vAge = aAge;');
-  sh.fragmentShader = 'varying float vAge;\n' + sh.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\n  gl_FragColor.a *= smoothstep(0., .1, vAge) * (1. - smoothstep(.45, 1., vAge));');
+  sh.vertexShader = 'attribute float aAge;\nattribute float aSeed;\nvarying float vAge;\nvarying float vSeed;\n' + sh.vertexShader.replace('gl_PointSize = size;', 'gl_PointSize = size * (.3 + sqrt(aAge) * 1.9) * (.8 + aSeed * .45);\n  vAge = aAge; vSeed = aSeed;');
+  sh.fragmentShader = 'varying float vAge;\nvarying float vSeed;\n' + sh.fragmentShader.replace('#include <map_particle_fragment>', `
+    vec2 pc = gl_PointCoord - .5; float ang = vSeed * 6.283 + vAge * (vSeed - .5) * 2.4, cs = cos(ang), sn = sin(ang);
+    vec2 cell = vec2(step(.5, fract(vSeed * 7.31)), step(.5, fract(vSeed * 3.97)));
+    vec2 suv = (mat2(cs, sn, -sn, cs) * pc) * .96 + .5;   // turns, but the light stays on top: the lit side is rotated back below
+    vec4 tx = texture2D(map, (cell + vec2(suv.x, 1. - suv.y)) * .5);
+    float lit = tx.r + clamp(-pc.y * .9, -.25, .3);
+    vec3 shade = vec3(.26, .28, .4), light = vec3(.72, .75, .88);
+    vec3 warm = vec3(1., .66, .4) * (1. - smoothstep(.0, .22, vAge));   // glowing from the fire underneath as it leaves the pot
+    diffuseColor.rgb *= mix(shade, light, clamp(lit, 0., 1.)) + warm * .45;
+    diffuseColor.a *= tx.a;`).replace('#include <fog_fragment>', '#include <fog_fragment>\n  gl_FragColor.a *= smoothstep(0., .07, vAge) * (1. - smoothstep(.35, 1., vAge)) * (.95 - vAge * .4);');
 };
 // Title only: a few big, soft, out-of-focus flakes drifting just in front of the lens, for depth. Few and slow on purpose.
 const NEAR_N = 34, nearPos = new Float32Array(NEAR_N * 3), nearSeed = new Float32Array(NEAR_N);
@@ -7319,7 +7351,7 @@ function prop(id, build){ const g = new THREE.Group(); g.visible = false; scene.
 function propCollider(id, x0, x1, z0, z1){ const c = collider(x0, x1, z0, z1); c.on = false; propColliders[id] = c; }
 const iron = std(0x2B2826, { roughness:.5, metalness:.4 });
 prop('pot2', g => {
-  g.position.set(-.4, .3, -2.58);
+  g.position.set(-.44, .3, -2.58);
   const m = extraClone('Item_slowpot'); if (m) g.add(m);
   const soup = m && m.getObjectByName('SlowSoup');
   if (soup){ soup.visible = false; soup.userData.y0 = soup.position.y; soup.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a1a05); } }); g.userData.soup = soup; }
@@ -7338,7 +7370,7 @@ prop('stove', g => {
 });
 propCollider('stove', 2.3, 2.9, -2.8, -2.3);
 // yard things you shouldn't walk through
-collider(4.15, 5.05, 7.75, 8.65);   // snowman
+collider(3.4, 4.3, 7.05, 7.95);   // snowman
 collider(-4.65, 4.65, -4.15, -3.1); collider(-4.65, -4.1, -4.15, 3.2); collider(4.1, 4.65, -4.15, 3.2);   // the cabin's outer walls and log ends
 collider(.89, 1.21, 10.65, 11.05);   // mailbox
 
@@ -7672,6 +7704,9 @@ function dressCabin(){
     cm.traverse(o => { if (o.isMesh && o.material.name === 'Pillow') o.visible = false; });
     const pl = new THREE.Mesh(pillowGeo(.5, .14, .3), pillowMat); pl.position.set(0, .47, -.75); pl.castShadow = pl.receiveShadow = true; innProps.cot.add(pl); }
   hideMeshes(innProps.bench); into(innProps.bench, 'Item_bench');
+  // the hearth: cauldron on its crane (soup, ladle and bubbles stay the game's own) and the enamel kettle
+  if (into(pot, 'Item_cauldron', 'pot')) pot.userData.shell.forEach(m => { m.visible = false; });
+  if (cabinClone('Item_kettle')){ kettle.traverse(o => { if (o.isMesh && o.material !== MAT.invisible) o.visible = false; }); into(kettle, 'Item_kettle', 'kettle'); }
   hideMeshes(innProps.stove); glow(into(innProps.stove, 'Item_stove'), 'StoveGlow', 0xFF7A20, 2.4);
   hideMeshes(rug); const rm = into(rug, 'Item_rug'); if (rm) rm.scale.y = .45;
   if (woodpile.userData.slab) woodpile.userData.slab.visible = false;
@@ -8085,13 +8120,14 @@ const SNOWCELLS = [], SNOW_POWDER = { mat:null, glow:0 };
     }
     const m = new THREE.Mesh(g, snowM); m.position.set(x, y0 + .004, z); m.receiveShadow = true; m.visible = false; scene.add(m);
     const c = { m, x, z, w, d, area, lvl:0, base, patch, lv, disp, pack, dirty:true }; tag(m, 'snow' + SNOWCELLS.length); SNOWCELLS.push(c);
-    if (area === 'path') for (const [ox, oz, r] of [[-.2, -.17, .25], [.2, .19, .27]]){   // flat stepping stones under the path snow
+    if (area === 'path' && !MODELS.props) for (const [ox, oz, r] of [[-.2, -.17, .25], [.2, .19, .27]]){   // fallback stepping stones (no props.glb)
       const st = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, .04, 7), stoneM); st.position.set(x + ox, .012, z + oz); st.rotation.y = rnd() * 3; st.receiveShadow = true; scene.add(st); }
   };
   [-1.9, -.9, .1, 1.1, 2.1, 3.1, 4.0].forEach((x, i) => mk(x, 4.35, i === 6 ? .9 : 1.0, 1.5, .075, 'porch'));
   { const under = new THREE.Mesh(new THREE.PlaneGeometry(6.85, 1.5), new THREE.MeshStandardMaterial({ color:0x1E130D, roughness:1 }));   // the dark space under the deck, so the gaps between boards read as shadow, not as the yard's snow
     under.rotation.x = -Math.PI / 2; under.position.set(1.025, .04, 4.35); scene.add(under); }
   for (let z = 5.85; z < 11; z += .95) mk(2.35, z, 1.1, .95, 0, 'path');
+  placeProp('Prop_pathstones', 2.35, 8.225);   // the flagstones under the path snow (build_props.py): tops under 3.5 cm, so the snow covers them
 }
 function digPile(P){
   if (!P || P.lvl <= 0) return;
@@ -10629,7 +10665,7 @@ function promptFor(id){
     const st = PSEATS.find(x => x.id === id); if (!st || (st.need && !U(st.need))) return null;
     if (player.seat) return player.seat === st ? ['Get up', ''] : null;
     if (seatTaken(st)) return ['Someone is sitting there', '', true];
-    return ['Sit in ' + st.name, st.porch ? 'rock and watch the yard' : st.rock ? 'rock by the fire' : ''];
+    return [st.rock ? 'Rock' : 'Sit', ''];   // one short word: the crosshair is already on the chair
   }
   if (id === 'lanternhook' && N.lanternDown) return ['The lantern is set down', 'pick it up and bring it back here', true];
   if (id === 'lanternhook') return N.lantern ? ['Hang up the lantern', ''] : ['Take the lantern', 'light the way outside'];
@@ -11697,7 +11733,7 @@ function updatePot2(dt, t){
   if (P.dish) s.traverse(o => { if (o.isMesh) o.material.color.setHex(RECIPES[P.dish].color); });
   s.position.y = s.userData.y0 + (P.state === 'ready' ? -(2 - Math.min(P.bowls, 2)) * .03 : -.05 + Math.min(1, P.cook) * .05);   // fills as it cooks, drops as it's ladled
   const hot = P.state === 'cooking' && N.fire >= 25 ? 4 : P.state === 'ready' && P.readyT < 110 ? 1.2 : 0;
-  if (hot && Math.random() < dt * hot) emit(steam, g.position.x + (R() - .5) * .12, g.position.y + .25, g.position.z + (R() - .5) * .12, (R() - .5) * .1, .45 + R() * .3, (R() - .5) * .1, 1.1);
+  if (hot && Math.random() < dt * hot) emit(steam, g.position.x + (R() - .5) * .12, g.position.y + .25, g.position.z + .05, (R() - .5) * .1, .3 + R() * .15, .3 + R() * .1, 1.1);
   if (P.state === 'cooking' && N.fire >= 25 && Math.random() < dt * 2) SFX.bubble();
 }
 function updateStars(dt){
@@ -12506,7 +12542,7 @@ function simulate(dt){
   if (N.pot === 'cooking' && N.fire >= 25){
     N.cook += dt / 35;
     if (N.boilAt && !N.boilDone && N.cook >= N.boilAt){ N.boilDone = true; N.boilT = 7; N.boilTamed = 0; toast('The pot is boiling hard! Quick stirs tame it, and each perfect one counts double.'); SFX.bubble(); }
-    if (N.boilT > 0){ N.boilT -= dt; if (Math.random() < dt * 10) SFX.bubble(); if (Math.random() < dt * 14) emit(steam, POT_AT[0] + (R() - .5) * .25, .75, POT_AT[2] + (R() - .5) * .2, (R() - .5) * .3, .9 + R() * .5, (R() - .5) * .2, 1.1);
+    if (N.boilT > 0){ N.boilT -= dt; if (Math.random() < dt * 10) SFX.bubble(); if (Math.random() < dt * 14) emit(steam, POT_AT[0] + (R() - .5) * .25, .75, POT_AT[2] + .05, (R() - .5) * .2, .3 + R() * .2, .3 + R() * .15, 1.1);
       if (N.boilT <= 0 && N.boilTamed >= 2) popStyled('BOIL TAMED!', 'The pot settles to a happy simmer', 'gold'); }
     if (Math.random() < dt * 3) SFX.bubble();
     if (N.cook >= 1){ N.readyT = 0; N.pot = 'ready'; N.bowls = U('bigpot') ? 4 : 2; N.chores.soup = true; toast('The ' + RECIPES[N.potDish].name.toLowerCase() + ' is ready. It smells like Ada\'s.'); SFX.gift(); }
@@ -12736,7 +12772,11 @@ function updateLessons(t, dt){
   return true;
 }
 function tutSkip(){
-  G.tutDone = true; G.tutReplay = false; saveGame();
+  G.tutDone = true; G.tutReplay = false;
+  // skipping the tutorial skips all of it: the later lessons and the guest-wish walkthroughs too (the guide's "Show me again" brings any back)
+  G.learned = G.learned || {}; LESSONS.forEach(L => G.learned[L.key] = true); lesson = null;
+  G.wishTaught = G.wishTaught || {}; WISH_KINDS.forEach(k => G.wishTaught[k] = true); G.wishTutDone = true; wishTut = null;
+  saveGame();
   guests.forEach(g => { if (g.knockAt === Infinity) g.knockAt = N.time + 25; });
   if (N.nextDraft > 9999) N.nextDraft = N.time + 120;
   toast("Tips hidden. You've got this. The pause menu has a guide.");
@@ -14044,11 +14084,11 @@ function frame(){
 
   // particles
   const flameRate = 0;
-  for (let i = 0; i < flameRate * dt; i++) emit(flames, (R() - .5) * .55 * (.5 + fire), .28, -2.68 + (R() - .5) * .2, (R() - .5) * .1, .35 + R() * .5 * fire, .03, .5 + R() * .45);
-  if (Math.random() < fire * dt * 5) emit(embers, (R() - .5) * .4, .4, -2.65, (R() - .5) * .3, .8 + R(), .1, 1.2 + R() * 1.5);
+  for (let i = 0; i < flameRate * dt; i++) emit(flames, (R() - .5) * .34 * (.5 + fire), .28, -2.68 + (R() - .5) * .2, (R() - .5) * .1, .35 + R() * .5 * fire, .03, .5 + R() * .45);
+  if (Math.random() < fire * dt * 5) emit(embers, (R() - .5) * .3, .4, -2.65, (R() - .5) * .2, .45 + R() * .35, .12, .5 + R() * .4);   // gone before the lintel
   stepParticles(flames, dt, (k) => k < .25 ? [1, .62 - k * .4, .18] : [.95 - k * .5, .42 - k * .38, .06 * (1 - k)]);
   stepParticles(embers, dt, (k) => [1, .6 - k * .4, .2 * (1 - k)]);
-  if (N && (N.pot === 'cooking' || N.pot === 'ready') && Math.random() < dt * 6) emit(steam, pot.position.x + (R() - .5) * .15, .7, pot.position.z + .05, (R() - .5) * .05, .3 + R() * .2, .05, 2.2);
+  if (N && (N.pot === 'cooking' || N.pot === 'ready') && Math.random() < dt * 6) emit(steam, pot.position.x + (R() - .5) * .15, .7, pot.position.z + .05, (R() - .5) * .05, .25 + R() * .12, .22, 2.2);   // forward, out under the lintel
   if (N) N.drafts.forEach((d, i) => {
     const m = d.mesh; m.scale.setScalar(1 + Math.sin(t * 2.3 + i) * .04);
     for (let k = 0; k < 2; k++) if (Math.random() < dt * 9){ const r = m.rotation.y; emit(draftSnow, m.position.x + (R() - .5) * .3, m.position.y + (R() - .5) * .08, m.position.z + (R() - .5) * .05, Math.sin(r) * (.5 + R() * .6) + (R() - .5) * .2, -.15 + R() * .2, Math.cos(r) * (.5 + R() * .6) + (R() - .5) * .2, 1 + R() * .8); }
@@ -14056,13 +14096,16 @@ function frame(){
   stepParticles(draftSnow, dt, (k) => [.95, .97, 1]);
   stepParticles(steam, dt, (k) => { const v = .95 - k * .3; return [v, v, v]; });
   stepParticles(breathPS, dt, () => [.92, .94, 1], .8);
-  if (Math.random() < dt * 5.5) emit(smoke, (R() - .5) * .22, 5.75, -3.45, .22 + s * .7, .55 + R() * .25, (R() - .5) * .16, 7 + R() * 1.5);
-  stepParticles(smoke, dt, (k) => { const v = .6 - k * .22; return [v + .03, v + .02, v + .06]; }, .06);
+  { const puff = Math.max(0, Math.sin(t * 2.4)) * (.7 + .3 * Math.sin(t * .63 + 1));   // the fire breathes: puffs come in little bursts
+    if (Math.random() < dt * 11 * puff){ const k = smoke.life.indexOf(-1);
+      emit(smoke, (R() - .5) * .16, 5.72, -3.45 + (R() - .5) * .12, .12 + s * .7 + (R() - .5) * .08, .62 + R() * .3, (R() - .5) * .12, 6.5 + R() * 2);
+      if (k >= 0) smoke.seed[k] = R(); } }
+  stepParticles(smoke, dt, () => [1, 1, 1], .1);
   for (let i = 0; i < smoke.n; i++){
     const a = smoke.life[i] < 0 ? 0 : smoke.life[i] / smoke.max[i]; smoke.age[i] = a;
-    if (a > 0) smoke.pos[i * 3] += Math.sin(t * .7 + i * 1.9) * .1 * a * dt;   // drifts and curls a little more the higher it gets
+    if (a > 0){ smoke.pos[i * 3] += (Math.sin(t * .6 + i * 1.9) * .14 + SNOWWIND.x * .05) * a * dt; smoke.pos[i * 3 + 2] += (Math.cos(t * .5 + i * 2.3) * .08 + SNOWWIND.z * .05) * a * dt; }   // drifts with the wind and curls the higher it gets
   }
-  smoke.pts.geometry.attributes.aAge.needsUpdate = true;
+  smoke.pts.geometry.attributes.aAge.needsUpdate = true; smoke.pts.geometry.attributes.aSeed.needsUpdate = true;
   stepParticles(hearts, dt, (k) => [1, .45 + k * .2, .55]);
   // film look follows how warm you are
   filmPass.uniforms.uTime.value = t;
@@ -14564,7 +14607,7 @@ G = loadGame() || freshGame();
 N = freshNight();
 applyGifts(); placeCat();
 frame();
-// every launch opens on the KC Studios splash (it can't be skipped). The fire crackles in as the logo builds; as it fades,
+// every launch opens on the KC Studios splash (a left click skips it). The fire crackles in as the logo builds; as it fades,
 // the scene comes up out of the dark, the menu rises and the title music starts while the crackle dies away
 initAudio();
 kcSplash({
