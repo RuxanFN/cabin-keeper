@@ -461,8 +461,7 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
   background:radial-gradient(ellipse 70% 90% at 0% 60%, rgba(14,9,7,.74), rgba(14,9,7,.26) 55%, transparent 75%), linear-gradient(180deg, transparent 55%, rgba(11,8,10,.55))}
 .tcol{display:flex; flex-direction:column; align-items:flex-start; color:#FFF6E8; max-width:min(640px, 52vw)}
 /* the logo: the hanging inn sign (cabin-logo.svg, pixel art built by marketing/source/logo.mjs), with the fire's warm glow behind it */
-.title{--lw:clamp(240px, calc(var(--u) * 29), 540px); --lg:calc(var(--u) * 3)}   /* the logo's width and the gap under it: the menu's signs hang from its board */
-.title .tname{margin:0 0 var(--lg); line-height:0; width:var(--lw)}
+.title .tname{margin:0 0 calc(var(--u) * 3); line-height:0; width:clamp(240px, calc(var(--u) * 29), 540px)}
 .title .tname img{display:block; width:100%; height:auto; image-rendering:pixelated; user-select:none; -webkit-user-drag:none;
   filter:brightness(.85) saturate(.92) drop-shadow(0 0 calc(var(--u) * 2.4) rgba(255,170,90,.2)) drop-shadow(0 calc(var(--u) * .6) calc(var(--u) * 1.4) rgba(10,5,3,.6))}
 
@@ -582,56 +581,7 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
 @keyframes tflick{0%,100%{transform:translateY(-55%) scale(1)} 50%{transform:translateY(-58%) scale(1.08, .94)}}
 .tbtn:not(.primary).sel::before{animation-name:tflickS}
 @keyframes tflickS{0%,100%{transform:scale(1)} 50%{transform:translateY(-1px) scale(1.08, .93)}}
-/* the main menu: small wooden signs hanging on iron chains under the logo's KEEPER board, in the logo's own pixel art.
-   --lp is one logo pixel; the signs are drawn at about half that (--px). The plank, grain, knot, chain and icons are
-   pixel grids drawn by pxArt() in the title code. Each sign sways a hair; picked, it swings on its chains; pushed, it knocks. */
-#tMain{--lp:calc(var(--lw) / 58); --px:max(3px, round(down, calc(var(--lp) / 2), 1px)); --ip:max(2px, round(calc(var(--px) * .75), 1px));
-  --chain:calc(var(--px) * 5); align-items:stretch; gap:var(--chain); width:calc(var(--lp) * 40); margin-left:calc(var(--lp) * 8.5); margin-top:0}
-#tMain .tbtn, #tMain .tbtn.primary{--ch:var(--chain); --tilt:calc((mod(var(--i) * 7, 5) - 2) * .22deg); --sw:tsway calc(6s + var(--i) * .7s) ease-in-out calc(var(--i) * -1.9s) infinite alternate;
-  display:grid; grid-template-columns:auto auto; justify-content:center; align-items:center; column-gap:calc(var(--px) * 2.5);
-  margin:0; padding:calc(var(--px) * 2.2) calc(var(--px) * 4); border:calc(var(--px) * 2) solid transparent; border-radius:0;
-  border-image:var(--plank) 2 / calc(var(--px) * 2) / 0 stretch;
-  background:var(--knot) calc(14% + mod(var(--i) * 31, 70) * 1%) calc(var(--px) * (1 + mod(var(--i), 2) * 3)) / calc(var(--px) * 4) calc(var(--px) * 3) no-repeat,
-    var(--grain) calc(var(--i) * var(--px) * -7) 0 / calc(var(--px) * 24) calc(var(--px) * 6) repeat #8A5A3C;
-  background-clip:padding-box; box-shadow:none; opacity:1; color:#FFF1DC; letter-spacing:.12em;
-  text-shadow:0 1px 0 #2E1E1A, 1px 0 0 #2E1E1A, -1px 0 0 #2E1E1A, 0 -1px 0 #2E1E1A, 0 2px 0 #2E1E1A;
-  transform:none; transform-origin:50% calc(var(--ch) * -1); rotate:var(--tilt); animation:var(--sw);
-  filter:brightness(.82) saturate(.9) drop-shadow(0 var(--px) 0 rgba(18,10,8,.55));
-  transition:filter .3s ease, color .2s ease}
-#tMain .tbtn.primary{--ch:calc(var(--lp) * 5 + var(--lg)); padding:calc(var(--px) * 3.2) calc(var(--px) * 4); color:#FFC983;
-  background:linear-gradient(#5E3A27, #5E3A27) 0 calc(50% - var(--px) / 2) / 100% var(--px) no-repeat,
-    linear-gradient(#A87650, #A87650) 0 calc(50% + var(--px) / 2) / 100% var(--px) no-repeat,
-    var(--knot) 78% calc(var(--px) * 1.5) / calc(var(--px) * 4) calc(var(--px) * 3) no-repeat,
-    var(--grain) 0 0 / calc(var(--px) * 24) calc(var(--px) * 6) repeat #8A5A3C;
-  background-clip:padding-box;
-  filter:brightness(.92) drop-shadow(0 var(--px) 0 rgba(18,10,8,.55)) drop-shadow(0 0 calc(var(--px) * 4) rgba(255,160,80,.16))}
-#tMain .tbtn > *{grid-column:2}
-#tMain .tbtn.primary small{margin-top:calc(var(--px) * 1.5); white-space:nowrap; color:#FFF1DC; opacity:.9; text-shadow:0 1px 0 #2E1E1A, 0 0 2px #2E1E1A}
-/* the chains: two, a little in from each side, from the sign up to the one above (the first one goes up to the logo, between its icicles) */
-#tMain .tbtn::before{content:""; position:absolute; left:calc(var(--lp) * 10 - var(--px) * 2 - var(--px) * 1.5); right:calc(var(--lp) * 10 - var(--px) * 2 - var(--px) * 1.5);
-  top:calc(var(--ch) * -1 - var(--px) * 2); height:calc(var(--ch) + var(--px)); width:auto; margin:0; opacity:1; transform:none; filter:none; animation:none; transition:none;
-  background:var(--chainpx) 0 100% / calc(var(--px) * 3) calc(var(--px) * 2) repeat-y, var(--chainpx) 100% 100% / calc(var(--px) * 3) calc(var(--px) * 2) repeat-y}
-/* the icon, left of the label */
-#tMain .tbtn::after{content:""; position:static; grid-column:1; grid-row:1 / span 2; width:calc(var(--icow) * var(--ip)); height:calc(var(--icoh) * var(--ip));
-  background:var(--ico) center / 100% 100% no-repeat; border-radius:0; box-shadow:none; opacity:1; transform:none; transition:none; animation:none}
-/* a cap of snow, cut from the logo's KEEPER snow: a dark top edge with snow peeking through, then a full row where the plank's top outline was.
-   It sits over the chains, so they run down into it as the logo's do. */
-#tMain .snow{position:absolute; grid-area:auto; justify-self:stretch; z-index:1; pointer-events:none;
-  left:calc(var(--px) * -3); right:calc(var(--px) * -3); top:calc(var(--px) * -4); height:calc(var(--px) * 3);
-  background:linear-gradient(#2E1E1A, #2E1E1A) calc(var(--px) * 3) 0 / calc(100% - var(--px) * 6) var(--px) no-repeat,
-    linear-gradient(#2E1E1A, #2E1E1A) 0 100% / var(--px) calc(var(--px) * 2) no-repeat, linear-gradient(#2E1E1A, #2E1E1A) 100% 100% / var(--px) calc(var(--px) * 2) no-repeat,
-    var(--snow) calc(var(--i) * var(--px) * -11) 100% / calc(var(--px) * 32) calc(var(--px) * 2) repeat-x}
-#tMain .tbtn.sel{--sw:tswing 1.5s cubic-bezier(.3,.6,.4,1) both; color:#FFFBF2;
-  text-shadow:0 1px 0 #2E1E1A, 1px 0 0 #2E1E1A, -1px 0 0 #2E1E1A, 0 -1px 0 #2E1E1A, 0 2px 0 #2E1E1A, 0 0 10px rgba(255,196,120,.55);
-  filter:brightness(1.06) drop-shadow(0 var(--px) 0 rgba(18,10,8,.55)) drop-shadow(0 0 calc(var(--px) * 3) rgba(255,170,90,.42))}
-#tMain .tbtn.primary.sel{color:#FFE7A8; filter:brightness(1.08) drop-shadow(0 var(--px) 0 rgba(18,10,8,.55)) drop-shadow(0 0 calc(var(--px) * 4) rgba(255,170,90,.5))}
-#tMain .tbtn.lit{--sw:tknock .65s cubic-bezier(.3,.7,.4,1) both}
-.title.enter #tMain > .tbtn{animation:trise .9s cubic-bezier(.2,.7,.2,1) calc(.32s + var(--i, 0) * 70ms) both, var(--sw)}
-#tMain.vin > .tbtn{animation:tslide .34s cubic-bezier(.2,.7,.2,1) calc(var(--i, 0) * 35ms) both, var(--sw)}
-@keyframes tsway{from{rotate:calc(var(--tilt) - .3deg)} to{rotate:calc(var(--tilt) + .3deg)}}
-@keyframes tswing{0%{rotate:var(--tilt)} 22%{rotate:calc(var(--tilt) + 2deg)} 48%{rotate:calc(var(--tilt) - 1.2deg)} 72%{rotate:calc(var(--tilt) + .5deg)} 100%{rotate:var(--tilt)}}
-@keyframes tknock{0%{translate:0 0; rotate:var(--tilt)} 18%{translate:0 calc(var(--px) * 1.5); rotate:calc(var(--tilt) - 1.4deg)} 45%{translate:0 calc(var(--px) * -.5); rotate:calc(var(--tilt) + 1deg)} 100%{translate:0 0; rotate:var(--tilt)}}
-@media (max-height: 700px){ .title{--lg:calc(var(--u) * 2.4)} .tbtn.primary{margin-bottom:calc(var(--u) * .8)} }
+@media (max-height: 700px){ .title .tname{margin-bottom:calc(var(--u) * 2.4)} .tbtn.primary{margin-bottom:calc(var(--u) * .8)} }
 @media (max-width: 640px){ .title{padding-left:32px} .tcol{max-width:none} .trow{grid-template-columns:7em 1fr 3.6em} .tpane{min-width:0} .tkeylist{grid-template-columns:auto 1fr} }
 @media (prefers-reduced-motion: reduce){ .title *, .title *::before, .title *::after{animation:none !important} }
 /* ---- In-game menus: pause, the morning ledger, the shop, the ending, the admin panel ----
@@ -14472,35 +14422,6 @@ syncSettings();
    Only the open menu listens, so play input is untouched. The Settings view is one element that moves into whichever
    menu opens it, so the title and the pause menu show exactly the same settings. */
 const TM = { root:null, views:{}, view:'main', busy:false, esc:null };
-// pixel art for the main menu's hanging signs: letter grids (one letter a pixel, '.' empty) turned into SVG data URIs for CSS.
-// ring adds the dark outline the logo's pixels have. Sets --<name> (and --<name>w/h, its size in pixels) on el.
-function pxArt(el, name, rows, pal, ring){
-  const pad = ring ? 1 : 0, at = new Map();
-  rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') at.set((x + pad) + ',' + (y + pad), pal[c]); }));
-  if (ring) for (const k of [...at.keys()]){ const [x, y] = k.split(',').map(Number);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const n = (x + dx) + ',' + (y + dy); if (!at.has(n)) at.set(n, '#2E1E1A'); } }
-  const W = rows[0].length + pad * 2, H = rows.length + pad * 2;
-  let s = ''; for (const [k, c] of at){ const [x, y] = k.split(','); s += `<rect x="${x}" y="${y}" width="1" height="1" fill="${c}"/>`; }
-  el.style.setProperty('--' + name, `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges">${s}</svg>`)}")`);
-  el.style.setProperty('--' + name + 'w', W); el.style.setProperty('--' + name + 'h', H);
-}
-{ const W = { k:'#2E1E1A', h:'#A87650', b:'#9A6846', w:'#8A5A3C', d:'#5E3A27', g:'#7A4D32', l:'#976443', i:'#4B3A35', j:'#7A6560' }, nav = $('#tMain');
-  pxArt(nav, 'plank', ['.kkk.', 'khhhk', 'kbwdk', 'kdddk', '.kkk.'], W);   // a 9-slice: outline, lit top and left, shaded bottom and right
-  pxArt(nav, 'grain', ['wwwgggggggwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwllllllwwww', 'ggwwwwwwwwwwwwwwwwwwgggg', 'wwwwwwwwllllwwwwwwwwwwww', 'wwwwwggggggggggwwwwwwwww', 'wllllwwwwwwwwwwwwwwggwww'], W);
-  pxArt(nav, 'knot', ['.gg.', 'gddg', '.gg.'], W);
-  pxArt(nav, 'chainpx', ['kjk', 'kik'], W);
-  const P = { c:'#FFF1DC', l:'#B89270', a:'#FFC983', h:'#FFE7A8', y:'#FFC36B', o:'#FF9A3C', i:'#4B3A35', j:'#7A6560', w:'#C08A5C', d:'#8A5A3C', b:'#FFC983' };
-  const ICONS = {
-    btnStart:['..j..', '.iii.', 'ihhyi', 'iyoyi', 'iyoyi', 'iyyyi', '.iii.'],   // a lit lantern
-    btnNew:['hhh.....', 'a.ahhhhh', 'aaa..a.a'],                                 // a key
-    btnIntro:['ccc.ccc', 'cll.llc', 'ccc.ccc', 'cll.llc', 'ccc.ccc'],             // an open book
-    btnSettings:['..c.c..', '.ccccc.', 'ccc.ccc', '.c...c.', 'ccc.ccc', '.ccccc.', '..c.c..'],   // a gear
-    btnExit:['.www.', 'wwwww', 'wdwdw', 'wdwdw', 'wwwww', 'wdwbw', 'wdwdw', 'wwwww'],   // the door
-  };
-  for (const [id, rows] of Object.entries(ICONS)) pxArt($('#' + id), 'ico', rows, P, true);
-  pxArt(nav, 'snow', ['kksskkkksskkkskkskskkkkskkkksksk', 'ssssssssssssssssssssssssssssssss'], { k:'#2E1E1A', s:'#F7FBFF' });   // the logo's KEEPER snow
-  nav.querySelectorAll('.tbtn').forEach(b => { const sn = document.createElement('i'); sn.className = 'snow'; sn.setAttribute('aria-hidden', 'true'); b.append(sn); });
-}
 const titleEl = $('#titleScreen'), setEl = $('#tSettings');
 const TITLE_VIEWS = { main:$('#tMain'), confirm:$('#tConfirm'), keeper:$('#tKeeper'), settings:setEl };
 const PICKABLE = '.tbtn, .ttab, .favour, .buy, input[data-set], .ttoggle';
@@ -14663,8 +14584,6 @@ function arriveAtCabin(){
 /* The opening plays every time a new game starts ("New game" with no save, or "Start over" after the confirm),
    never on launch and never when continuing a save. "Watch the intro" replays it and comes back to the menu. */
 function tIgnite(b){ b.classList.remove('lit'); void b.offsetWidth; b.classList.add('lit'); }
-// a pushed sign knocks and swings on its chains
-$('#tMain').addEventListener('click', e => { const b = e.target.closest('.tbtn'); if (!b) return; tIgnite(b); clearTimeout(b._knock); b._knock = setTimeout(() => b.classList.remove('lit'), 700); });
 $('#btnStart').addEventListener('click', () => {
   if (TM.busy) return;
   initAudio(); tIgnite($('#btnStart'));
