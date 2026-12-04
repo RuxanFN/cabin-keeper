@@ -194,6 +194,8 @@ body.convo-on .tutcard, body.convo-on .tutarrow{opacity:0}
 
 /* Overlays */
 #vignette{position:fixed; inset:0; pointer-events:none; z-index:3; background:radial-gradient(ellipse 75% 70% at 50% 48%, transparent 58%, rgba(28,14,8,.28) 82%, rgba(18,8,4,.55) 100%)}
+#scopeRing{position:fixed; inset:0; pointer-events:none; z-index:3; opacity:0; transition:opacity .35s ease; background:radial-gradient(circle at 50% 50%, transparent 0 31vmin, rgba(10,8,8,.55) 33vmin, #0a0808 36vmin)}
+#scopeRing.on{opacity:1}
 #fade{position:fixed; inset:0; background:#120C0A; opacity:0; pointer-events:none; z-index:9; transition:opacity 1.2s ease}
 #fade.on{opacity:1}
 
@@ -753,6 +755,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
 <div class="ui-hint" id="uiHint" hidden><kbd>J</kbd><span>notebook</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span id="uiHintText">hide UI</span></div>
 <div class="convo" id="convo" hidden><div class="cvwho" id="cvWho"></div><div class="cvline" id="cvLine"></div><div class="cvopts" id="cvOpts"></div><div class="cvfoot"><span id="cvMore">Click or E</span><span id="cvHint"></span></div></div>
 <div class="dialog" id="dialog" hidden><div class="who" id="dlgWho"></div><div class="paper"><div class="line" id="dlgLine"></div><div class="more"><span>Click or E</span></div></div></div>
+<div id="scopeRing"></div>
 <div id="fade" class="on boot"></div>
 
 <div class="screen title" id="titleScreen" hidden>
@@ -7415,6 +7418,7 @@ const UPGRADES = [
   { id:'innsign',  cat:'Outdoors', name:'Lantern-lit inn sign',   cost:60,  desc:'Late travelers see it. Some nights one more knocks.' },
   { id:'feeder',  cat:'Outdoors', name:'Bird feeder',            cost:30,  desc:'The chickadees like it a lot.' },
   { id:'icehut',  cat:'Outdoors', name:'Ice-fishing hut',        cost:90,  desc:'A red shack by the pond, smoke all night.' },
+  { id:'telescope', cat:'Outdoors', name:'Brass telescope',      cost:75,  desc:"For the yard. Find Ada's six constellations on clear nights." },
   { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once.' },
   { id:'backpack2',cat:'Outdoors', name:'Big trail pack',         cost:90,  need:'backpack', desc:'Carry three things at once.' },
   { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy when it gets chilly.' },
@@ -7694,7 +7698,7 @@ prop('innsign', g => {
       const light = new THREE.PointLight(0xFFB15A, 2.2, 7, 2); light.position.y = -.18; hook.add(light); } }
   collider(3.55, 3.69, 10.85, 10.99);
 });
-const PIT_AT = [5.9, -5.9], HUT_AT = [-1.5, -12.35];   // the hut: on the far shore with its back to the fence, door facing the dock
+const PIT_AT = [5.9, -5.9], HUT_AT = [-1.5, -12.35], TELE_AT = [-3.1, 7.9];   // TELE_AT: the telescope, out in the yard where the porch roof doesn't hide the sky   // the hut: on the far shore with its back to the fence, door facing the dock
 {   // the bonfire: a stone ring with three log seats behind the cabin, always there; light it with a log and it keeps you warm out there
   const g = new THREE.Group(); g.position.set(PIT_AT[0], 0, PIT_AT[1]); scene.add(g);
   const m = propClone('Prop_firepit');
@@ -7707,6 +7711,8 @@ prop('feeder', g => { g.position.set(FEEDER_AT[0], 0, FEEDER_AT[1]); const m = p
 propCollider('feeder', FEEDER_AT[0] - .2, FEEDER_AT[0] + .2, FEEDER_AT[1] - .2, FEEDER_AT[1] + .2);
 prop('icehut', g => { g.position.set(HUT_AT[0], 0, HUT_AT[1]); const m = propClone('Prop_icehut'); if (m) g.add(m); });
 propCollider('icehut', HUT_AT[0] - .8, HUT_AT[0] + .8, HUT_AT[1] - .62, HUT_AT[1] + .62);
+prop('telescope', g => { g.position.set(TELE_AT[0], 0, TELE_AT[1]); const m = propClone('Prop_telescope'); if (m){ g.add(m); tag(g, 'telescope'); } });
+propCollider('telescope', TELE_AT[0] - .36, TELE_AT[0] + .36, TELE_AT[1] - .36, TELE_AT[1] + .36);
 prop('path', g => {
   const m = std(0xC9D3E2, { roughness:1 });
   mesh(new THREE.BoxGeometry(1.0, .02, 1.6), m, 1.45, 0, 5.95, g).rotation.y = .45;
@@ -10410,7 +10416,7 @@ document.addEventListener('mousemove', e => {
   if (mode === 'play' && MG.grab && (locked || dragLook)){ MG.grab(e.movementX, e.movementY); return; }
   if (locked || (dragLook && e.buttons === 1)){
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return; // ignore the odd mouse-capture spike
-    const k = (locked ? .0021 : .005) * (settings.sens || 1);
+    const k = (locked ? .0021 : .005) * (settings.sens || 1) * (player.seat && player.seat.scope ? SCOPE_FOV / (settings.fov || 68) : 1);   // slower in the eyepiece
     player.yaw -= e.movementX * k; player.pitch = clamp(player.pitch - e.movementY * k, -1.3, 1.3);
   }
 });
@@ -10494,7 +10500,7 @@ function sitDown(st){
   // Biscuit was napping there? She moves (and may well end up on your lap)
   if (cat.position.y > .3 && Math.hypot(cat.position.x - st.p[0], cat.position.z - st.p[1]) < .5){ CAT.act = null; catGoTo(N.fire > 30 ? 'rug' : 'tree'); }
   SFX.thud();
-  toast(st.porch ? 'You settle into the porch rocker. Press E or move to get up.' : st.rock ? 'You settle into the rocking chair. Press E or move to get up.' : 'You sit down. Press E or move to get up.');
+  if (!st.scope) toast(st.porch ? 'You settle into the porch rocker. Press E or move to get up.' : st.rock ? 'You settle into the rocking chair. Press E or move to get up.' : 'You sit down. Press E or move to get up.');
 }
 function standUp(){
   const st = player.seat; if (!st) return;
@@ -10828,6 +10834,7 @@ function promptFor(id){
       return N.cup ? ['You already have a mug', 'Press F to drink it', true] : ['Pour a mug of hot cocoa', 'with marshmallows'];
     case 'mailbox': return G.mail && G.mail.length ? ['Check the mail', 'a letter from ' + G.mail[0].from + (G.mail.length > 1 ? ' and ' + (G.mail.length - 1) + ' more' : '')] : ['The mailbox', 'empty tonight', true];
     case 'tree': return [treeOn ? 'Unplug the tree lights' : 'Plug in the tree lights', ''];
+    case 'telescope': return ['Look through the telescope', scopeDark() ? (CONSTS.filter(c => constFound(c.key)).length + ' of ' + CONSTS.length + ' constellations found') : 'cloudy or light: try another night'];
     case 'chest': return N.blanket ? ['Put the quilt back', ''] : handsFull() ? ['Supply chest', 'Your hands are full', true] : ['Take a quilt and scarf', coldGuest() ? 'for ' + coldGuest().data.name + ', who is freezing' : 'for a guest who comes in cold'];
     case 'bed':
       if (canSleep()) return ['Sleep until morning', ''];
@@ -10874,6 +10881,7 @@ function interactNow(byKey){
   if (id && id.startsWith('curtain')){ toggleCurtain(+id.slice(7)); return; }
   if (id && id.startsWith('potty')){ const pr = pottyPrompt(+id.slice(5)); if (pr && !pr[2]) pottyScrub(+id.slice(5)); else SFX.wood(); return; }
   if (id === 'mailman'){ mailTalk(); return; }
+  if (id === 'telescope'){ sitDown(SCOPE_SEAT); player.pitch = .55; toast('You stoop to the eyepiece. Sweep the sky with the mouse; hold a pattern in the middle. E or move to stand up.'); return; }
   if (id === 'opensign'){ openForTheNight(); return; }
   if (id && id.startsWith('crate')){ takeCrate(); return; }
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
@@ -11838,7 +11846,7 @@ function updatePot2(dt, t){
   if (P.state === 'cooking' && N.fire >= 25 && Math.random() < dt * 2) SFX.bubble();
 }
 function updateStars(dt){
-  updateAurora(dt);
+  updateAurora(dt); updateScope(dt);
   if (starFx){
     starFx.t += dt / .9; const k = Math.min(1, starFx.t);
     streak.position.lerpVectors(starFx.a, starFx.b, k); streak.scale.set(9, .35, 1); streak.material.opacity = Math.sin(k * Math.PI);
@@ -11854,6 +11862,99 @@ function updateStars(dt){
     if (N.gazeT > 4 + (N.stars || 0) * 2.5){ N.gazeT = 0; shootingStar(); }
   } else if (porch && !clear && player.pitch > .45 && !N.cloudHint){ N.cloudHint = true; toast('Too much snow in the sky to see any stars tonight.'); }
   else N.gazeT = Math.max(0, (N.gazeT || 0) - dt);
+}
+
+/* ---------- The telescope (upgrade 'telescope', Blender Prop_telescope in the yard): press E at it and you stoop to the
+   eyepiece. The view narrows (`SCOPE_FOV`) inside a dark ring (#scopeRing), and you sweep the sky with the mouse. Six
+   of Ada's own constellations (`CONSTS`) ride the turning sky with the stars (same pole and turn as the sky dome);
+   centre one in the eyepiece for a moment and it's found: its lines draw in, and it goes in the notebook under Notes
+   (`starPages`, `nbDrawStars`) with the story Linnea tells about it. Cloud hides them; so does daylight. ---------- */
+const SCOPE_FOV = 16;
+const SCOPE_SEAT = { p:[TELE_AT[0], TELE_AT[1] - .62], ry:() => 0, eye:1.02, name:'the telescope', scope:true };
+const CONSTS = [   // ra: degrees round the pole, pd: degrees from it, pts: the pattern in degrees, ln: lines between points
+  { key:'kettle', name:'The Kettle', ra:20, pd:28, pts:[[0, 0], [5, 0], [6, 4], [-1, 4], [8, 6], [2, 7]], ln:[[0, 1], [1, 2], [2, 3], [3, 0], [2, 4], [3, 5]],
+    story:'Ada said the Kettle is always on, somewhere. When it tips toward the pass, the cold is coming.' },
+  { key:'lantern', name:"Ada's Lantern", ra:85, pd:42, pts:[[0, 0], [3, 0], [3, 5], [0, 5], [1.5, 7.5], [1.5, 2.5]], ln:[[0, 1], [1, 2], [2, 3], [3, 0], [2, 4], [3, 4]],
+    story:'Linnea named it for Ada, who hung a lantern in the window every night of her life so the road could find her.' },
+  { key:'sled', name:'The Sled', ra:150, pd:35, pts:[[0, 0], [9, 0], [11, 2], [1, 3], [8, 3]], ln:[[0, 1], [1, 2], [0, 3], [3, 4], [4, 2]],
+    story:'Two children slid down the moon on it and never came back up. On clear nights you can hear them laughing on the ridge.' },
+  { key:'cat', name:'The Sleeping Cat', ra:210, pd:22, pts:[[0, 0], [4, -1], [7, 1], [8, 4], [6, 3], [2, 3], [-1, 2]], ln:[[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 0]],
+    story:'Curled nose to tail round the pole, so the whole sky turns about her and she never has to move. Biscuit approves.' },
+  { key:'goose', name:'The Snow Goose', ra:270, pd:46, pts:[[0, 0], [4, 1], [8, 0], [4, 5], [4, -3], [10, 2]], ln:[[0, 1], [1, 2], [1, 3], [1, 4], [2, 5]],
+    story:'She flies south every spring and comes back with the first snow. The old herders set their calendars by her wings.' },
+  { key:'axe', name:"The Woodcutter's Axe", ra:330, pd:32, pts:[[0, 0], [0, 9], [-3, 8], [-3, 11], [0, 11]], ln:[[0, 1], [1, 2], [2, 3], [3, 4], [4, 1]],
+    story:'Whoever cut the first log for this cabin hung his axe up there when he was done. It points at the woodpile, Ada said, as a hint.' },
+];
+const SKY_POLE = new THREE.Vector3(0, .8, -.6).normalize();
+const constSky = new THREE.Group(); constSky.renderOrder = -5; scene.add(constSky);
+{ const e1 = new THREE.Vector3().crossVectors(SKY_POLE, new THREE.Vector3(1, 0, 0)).normalize(), e2 = new THREE.Vector3().crossVectors(SKY_POLE, e1);
+  const D = 90, rad = THREE.MathUtils.degToRad;
+  const dirAt = (ra, pd) => new THREE.Vector3().copy(SKY_POLE).multiplyScalar(Math.cos(rad(pd))).addScaledVector(e1, Math.sin(rad(pd)) * Math.cos(rad(ra))).addScaledVector(e2, Math.sin(rad(pd)) * Math.sin(rad(ra)));
+  const starTex = canvasTex(32, 32, g => { const rg = g.createRadialGradient(16, 16, 0, 16, 16, 16); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.25, 'rgba(235,240,255,.85)'); rg.addColorStop(1, 'rgba(200,215,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 32, 32); });
+  CONSTS.forEach(C => {
+    const c = dirAt(C.ra, C.pd), u = new THREE.Vector3().crossVectors(c, SKY_POLE).normalize(), v = new THREE.Vector3().crossVectors(u, c);
+    const P = C.pts.map(([a, b]) => c.clone().addScaledVector(u, rad((a - 3) * .6)).addScaledVector(v, rad((b - 3) * .6)).normalize().multiplyScalar(D));   // small enough to fit the eyepiece
+    const pts = new THREE.Points(new THREE.BufferGeometry().setFromPoints(P), new THREE.PointsMaterial({ map:starTex, size:2.2, sizeAttenuation:true, transparent:true, depthWrite:false, fog:false, color:0xfff4dc, opacity:0 }));
+    const lg = new THREE.BufferGeometry().setFromPoints(C.ln.flatMap(([i, j]) => [P[i], P[j]]));
+    const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color:0xffe2a8, transparent:true, depthWrite:false, fog:false, opacity:0 }));
+    pts.frustumCulled = lines.frustumCulled = false; pts.renderOrder = lines.renderOrder = -5;
+    constSky.add(pts, lines);
+    C.dir = c.clone(); C.mid = P.reduce((a, p) => a.add(p), new THREE.Vector3()).normalize(); C.pts3 = pts; C.lines3 = lines; C.hold = 0;
+  });
+}
+const constFound = k => !!(G.consts && G.consts[k]);
+const _cs = new THREE.Vector3(), _cf = new THREE.Vector3();
+function scopeDark(){ const h = skyHour(); return h > 20.5 && h < 29.6 && skyCloud() < .45; }
+function updateScope(dt){
+  const on = !!(player.seat && player.seat.scope);
+  constSky.position.copy(camera.position); constSky.quaternion.setFromAxisAngle(SKY_POLE, -skyU.uRot.value);   // turns with the sky dome's stars
+  const fov = on ? SCOPE_FOV : (settings.fov || 68) + (MG.fovKick || 0);
+  if (Math.abs(camera.fov - fov) > .05){ camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 7)); camera.updateProjectionMatrix(); }
+  $('#scopeRing').classList.toggle('on', on);
+  if (innProps.telescope) innProps.telescope.children.forEach(o => { o.visible = !on; });   // you're bent to the eyepiece: the tube isn't in your eye
+  const dark = scopeDark() ? 1 : 0, nightK = clamp(1 - Math.abs(skyHour() - 25) / 5, 0, 1) * .5 + .5;
+  camera.getWorldDirection(_cf);
+  CONSTS.forEach(C => {
+    _cs.copy(C.mid).applyQuaternion(constSky.quaternion);
+    const ang = _cf.angleTo(_cs), found = constFound(C.key), up = _cs.y > .12;
+    const near = on && up ? clamp(1 - ang / .2, 0, 1) : 0;   // swing close in the eyepiece and the pattern starts to show
+    C.pts3.material.opacity = dark * nightK * (found ? .9 : .55 + near * .45) * (on ? 1 : .8);
+    C.lines3.material.opacity = dark * (found ? (on ? .55 : .22) : near * near * .5);
+    if (on && dark && up && !found && ang < .06){ C.hold += dt; if (C.hold > 1.1) findConst(C); } else C.hold = Math.max(0, C.hold - dt);
+  });
+  if (on && !dark && !N.scopeCloudHint){ N.scopeCloudHint = true; toast(skyHour() > 29.5 ? 'The sky is too bright now. The stars will be back tonight.' : 'Nothing but cloud in the eyepiece tonight.'); }
+}
+function findConst(C){
+  G.consts = G.consts || {}; G.consts[C.key] = G.night; saveGame();
+  if (A.ctx) [1175, 1568, 1760].forEach((f, i) => tone({ t:i * .14, freq:f, dur:1.1, type:'sine', vol:.04, verb:.6 }));
+  const n = CONSTS.filter(c => constFound(c.key)).length;
+  toast('You found ' + C.name + '! (' + n + ' of ' + CONSTS.length + ') It is in your notebook, under Notes.');
+  nbNote('Found ' + C.name + ' in the telescope.');
+  if (n === CONSTS.length) setTimeout(() => { pop('THE WHOLE SKY', "Every one of Ada's constellations"); SFX.gift(); }, 1800);
+}
+const starPages = () => U('telescope') || (G.consts && Object.keys(G.consts).length) ? [0, 1, 2, 3].map(from => ({ tab:2, kind:'stars', from })) : [];   // the chart, two pages of stories, a pine
+function nbDrawStars(x, page, side){
+  const [left, right] = nbMargins(side), n = CONSTS.filter(c => constFound(c.key)).length;
+  if (page.from === 0){   // the chart: each pattern in its own little box, pencilled in once you've found it
+    nbTitle(x, 'Stars', side, n + ' of ' + CONSTS.length + ' found');
+    CONSTS.forEach((C, i) => {
+      const bx = left + (i % 2) * (right - left) / 2, by = nbRule(1) + Math.floor(i / 2) * 250, w = (right - left) / 2 - 30, f = constFound(C.key);
+      const xs = C.pts.map(p => p[0]), ys = C.pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), s = Math.min(w / (x1 - x0 + 2), 150 / (y1 - y0 + 2));
+      const P = C.pts.map(([a, b]) => [bx + 15 + (a - x0 + 1) * s, by + 175 - (b - y0 + 1) * s]);
+      x.strokeStyle = f ? NB_INK : 'rgba(56,50,46,.25)'; x.lineWidth = 3;
+      if (f){ x.beginPath(); C.ln.forEach(([i0, j]) => { x.moveTo(...P[i0]); x.lineTo(...P[j]); }); x.stroke(); }
+      x.fillStyle = f ? NB_INK : 'rgba(56,50,46,.3)'; P.forEach(([px, py]) => { x.beginPath(); x.arc(px, py, f ? 7 : 5, 0, Math.PI * 2); x.fill(); });
+      x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = f ? NB_BROWN : 'rgba(56,50,46,.45)'; x.fillText(f ? C.name : '?', bx + 15, by + 215);
+    });
+    return;
+  }
+  if (page.from === 3){ nbPine(x, NB_W / 2, NB_H / 2 + 40, 70); return; }
+  nbTitle(x, "Linnea's stories", side);   // the stories for the ones you've found, three to a page
+  let row = 0;
+  CONSTS.slice((page.from - 1) * 3, page.from * 3).forEach(C => { if (!constFound(C.key)) return;
+    nbHead(x, C.name, left, nbRule(row), nbWob(C.key));
+    row = nbPencil(x, C.story, left, right, row + 1, 3); });
+  if (!n && page.from === 1) nbPencil(x, U('telescope') ? 'Out in the yard on a clear night, look through the telescope and sweep the sky. Hold a pattern in the middle of the eyepiece and it will come clear.' : 'Ada always meant to buy a telescope.', left, right, 0, 6);
 }
 
 /* ---------- Northern lights: on clear and calm nights, curtains of green and violet light rise over the pass for a
@@ -13230,7 +13331,7 @@ function nbBookPages(){
   const P = [{ tab:0, kind:'jobs' }, { tab:0, kind:'guests' }];
   const R = [...nbRecipeKeys().map(k => ({ tab:1, kind:'recipe', k })), { tab:1, kind:'cookies' }, { tab:1, kind:'cocoa' }];
   if (R.length % 2) R.push({ tab:1, kind:'pantry' });
-  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'controls' }, ...logPages(), ...questPages(), ...fishPages());
+  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'controls' }, ...starPages(), ...logPages(), ...questPages(), ...fishPages());
   return P;
 }
 const nbSpreads = () => nbBookPages().length / 2;
@@ -13503,6 +13604,7 @@ function nbPaint(p, page, side, now){
   else if (page.kind === 'log') nbDrawLog(x, page, side);
   else if (page.kind === 'quests') nbDrawQuests(x, page, side);
   else if (page.kind === 'fish') nbDrawFish(x, page, side);
+  else if (page.kind === 'stars') nbDrawStars(x, page, side);
   // the page number, at the outer bottom corner
   x.font = '24px ' + NB_FONT; x.fillStyle = 'rgba(74,66,60,.75)'; x.textAlign = side ? 'right' : 'left';
   x.fillText(String(page.n || ''), side ? nbMargins(1)[1] : nbMargins(0)[0], NB_H - 36); x.textAlign = 'left';
@@ -14516,6 +14618,8 @@ const GUIDE = () => [
   ['Staying warm', 'The You bar is how warm you are. It drops outside, faster in a storm, and fills back up by the fire, the bonfire or the brazier.', ['warm']],
   ['Quests', 'A "!" over the head of a resident means they have a favour to ask; a "?" means they are waiting for what you promised. Talk to them with ' + KEY('E') + '. The Quests tab of your notebook keeps track. Finish all three favours for someone and they become a friend of the inn.', ['quest']],
   ['Bedtime', 'Once every guest is fed and it is late enough, sleep in the bed by the record player to end the night. Reviews and tips come in the morning.', ['bed']],
+  ['The telescope', 'Buy the brass telescope in the shop and it stands in the yard. On a clear night press ' + KEY('E') + ' at it and sweep the sky with the mouse. Hold a pattern in the middle of the eyepiece to find one of Ada's six constellations; your notebook keeps them under Notes, with Linnea's stories.'],
+  ['A power cut', 'On a night of freezing rain the power line can come down. The string lights, porch light and lamps go out until just before dawn. The guests feel the cold: bring them quilts from the chest and keep the fire high.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.', ['snow', 'shop']],
 ];
@@ -14810,5 +14914,5 @@ kcSplash({
   onDone:() => {},
   onInput:initAudio,
 });
-window.__CK = { openDecor, closeDecor, applyDecor, DECOR, decorTry, decorPick, decorTargets, decorTab, NB, makeFish, sellFish, sellAllFish, halvardSell, landFish, fishBag, fishPrice, fishPortrait, FISH_TYPES, nbClickAt, nbButtonAt, fishPages, renderer, npcPrintSets, npcPrint, dropHeld, placedLantern, lanternSpot, lanternStand, lanternFloor, takePlacedLantern, refreshHands, SNOWU, setKey:(k, v) => { keys[k] = v; }, CONVO, QUESTS, questTalk, questEvent, convoAdvance, convoChoose, emote, nbGo, buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, SKY, skyHour, skyU, updateSky, moon, hemi, sleep, get cine(){ return cine; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { openDecor, closeDecor, applyDecor, DECOR, decorTry, decorPick, decorTargets, decorTab, NB, makeFish, sellFish, sellAllFish, halvardSell, landFish, fishBag, fishPrice, fishPortrait, FISH_TYPES, nbClickAt, nbButtonAt, fishPages, renderer, npcPrintSets, npcPrint, dropHeld, placedLantern, lanternSpot, lanternStand, lanternFloor, takePlacedLantern, refreshHands, SNOWU, setKey:(k, v) => { keys[k] = v; }, CONVO, QUESTS, questTalk, questEvent, convoAdvance, convoChoose, emote, nbGo, buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, SKY, skyHour, skyU, updateSky, moon, hemi, CONSTS, SCOPE_SEAT, sitDown, standUp, updateScope, innProps, sleep, get cine(){ return cine; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>

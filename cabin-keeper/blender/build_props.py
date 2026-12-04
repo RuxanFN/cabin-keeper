@@ -13,7 +13,8 @@ Blender Z up; glTF export turns +Z into the game's up and -Y into the game's +Z 
                 ("LoftQuilt*", hidden while a guest sleeps under their own drape), and "LoftFlame" for the candle.
   Outside props (see the "outside of the cabin" block): Prop_rocker, Prop_bootmat, Prop_feeder ("FeederSeed"),
   Prop_firepit ("PitFlame", "PitSeat0..2"), Prop_boulder1..3, Prop_shrub, Prop_signpost, Prop_icehut ("HutSmoke"),
-  Prop_icicles (4.4 m strip), Prop_chimes ("Chime0..4"), Prop_sled, Prop_bird ("WingL/R", "Head", "Tail"), Prop_hare ("Head").
+  Prop_icicles (4.4 m strip), Prop_chimes ("Chime0..4"), Prop_sled, Prop_bird ("WingL/R", "Head", "Tail"), Prop_hare ("Head"),
+  Prop_telescope ("ScopeEye" at the eyepiece).
 """
 import bpy, math, os, sys, random
 from mathutils import Vector
@@ -531,6 +532,37 @@ for k in range(70):   # pebbles in the joints and along the edges
     r_ = _rnd.uniform(.012, .026)
     put(ico('PathPebble', r_, (px_, py_, r_ * .3), PEB, scale=(_rnd.uniform(1, 1.5), _rnd.uniform(.8, 1.2), .55), sub=1, rot=(0, 0, _rnd.uniform(0, 3))), ps)
 
+# ---- a brass telescope on a wooden tripod, for the yard (upgrade 'telescope'): a navy enamel tube with brass bands, a
+#      brass dew shield and eyepiece, a little finder scope on top. The objective points out over the yard (game +Z),
+#      tipped up 35 degrees; you look in at the eyepiece end. "ScopeEye" marks the eyepiece.
+x = 53
+ts = item('Prop_telescope', x)
+NAVY, BRASS, GLASS = mat('ScopeNavy', 0x2C3A56, .45), mat('ScopeBrass', 0xC9A052, .35), mat('ScopeGlass', 0x16222E, .1)
+H = Vector((x, 0, 1.12)); el = math.radians(35); d = Vector((0, -math.cos(el), math.sin(el))); up = Vector((0, math.sin(el), math.cos(el)))
+E, O = H - d * .36, H + d * .56
+put(turned('ScopeTube', E, O - d * .1, [(0, .036), (.04, .044), (1, .048)], NAVY, seg=14), ts)
+put(turned('ScopeShield', O - d * .12, O, [(0, .052), (.15, .056), (1, .056)], BRASS, seg=14), ts)
+put(turned('ScopeLens', O - d * .03, O - d * .025, [(0, .05), (1, .05)], GLASS, seg=14), ts)
+for t_ in (.18, .62):   # brass bands
+    c = E + (O - E) * t_
+    put(turned('ScopeBand', c - d * .012, c + d * .012, [(0, .051), (1, .051)], BRASS, seg=14), ts)
+put(turned('ScopeEyepiece', E - d * .1, E + d * .01, [(0, .016), (.25, .02), (.3, .026), (1, .03)], BRASS, seg=10), ts)
+put(empty('ScopeEye', tuple(E - d * .12)), ts)
+F0, F1 = H - d * .05 + up * .075, H + d * .2 + up * .075   # finder scope on two little brass posts
+put(turned('ScopeFinder', F0, F1, [(0, .012), (.8, .014), (1, .017)], BRASS, seg=8), ts)
+for t_ in (.25, .8): put(turned('ScopeFinderPost', F0 + (F1 - F0) * t_ - up * .05, F0 + (F1 - F0) * t_, [(0, .005), (1, .005)], BRASS, seg=6), ts)
+put(box('ScopeMount', (.07, .1, .07), (x, 0, 1.06), WDD, bevel=.008), ts)   # the fork that holds the tube, and its tilt knob
+for sx in (-1, 1): put(box('ScopeFork', (.016, .08, .11), (x + sx * .058, 0, 1.11), WDD, bevel=.004), ts)
+put(turned('ScopeKnob', (x + .066, 0, 1.12), (x + .1, 0, 1.12), [(0, .012), (.4, .02), (1, .02)], BRASS, seg=10), ts)
+top = Vector((x, 0, 1.02))
+feet = [Vector((x + math.cos(a_) * .42, math.sin(a_) * .42, 0)) for a_ in (math.radians(90), math.radians(210), math.radians(330))]
+for f_ in feet:   # the tripod: three turned wooden legs with iron tips, a brass spreader chain between them
+    put(turned('ScopeLeg', f_ + (top - f_) * .06, top, [(0, .014), (.5, .019), (1, .022)], WD, seg=8), ts)
+    put(turned('ScopeFoot', f_, f_ + (top - f_) * .06, [(0, .006), (1, .014)], IRN, seg=8), ts)
+mids = [f_ + (top - f_) * .45 for f_ in feet]
+for i_ in range(3): put(tube('ScopeChain', [mids[i_], (mids[i_] + mids[(i_ + 1) % 3]) / 2 - Vector((0, 0, .03)), mids[(i_ + 1) % 3]], .004, BRASS, seg=5), ts)
+put(blob('ScopeSnow', [{'co': (x, 0, 1.1), 'r': .03, 'size': (1.6, 2.2, .4)}], SNOWW, res=.008, ratio=.5), ts)   # a pinch of snow on the mount
+
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
     sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_shadows = True
@@ -540,7 +572,7 @@ if PREVIEW:
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); coll().objects.link(cam); sc.camera = cam
     for rt in roots:
         k, tz = {'Prop_bird': (.09, .07), 'Prop_hare': (.22, .2), 'Prop_chimes': (.3, -.25), 'Prop_bootmat': (.4, .1), 'Prop_boulder1': (.45, .3), 'Prop_boulder2': (.3, .15), 'Prop_boulder3': (.6, .3), 'Prop_shrub': (.4, .3),
-                'Prop_rocker': (.5, .5), 'Prop_sled': (.5, .1), 'Prop_firepit': (.8, .2), 'Prop_icicles': (1.6, 0), 'Prop_icehut': (.9, .8), 'Prop_feeder': (.8, 1.1), 'Prop_signpost': (1.0, 1.1)}.get(rt.name, (1, 1.4))
+                'Prop_rocker': (.5, .5), 'Prop_sled': (.5, .1), 'Prop_firepit': (.8, .2), 'Prop_icicles': (1.6, 0), 'Prop_icehut': (.9, .8), 'Prop_feeder': (.8, 1.1), 'Prop_signpost': (1.0, 1.1), 'Prop_telescope': (.7, 1.0)}.get(rt.name, (1, 1.4))
         cam.location = rt.location + Vector((1.6 * k * 2.1, -2.6 * k * 2.1, tz + .2 * k * 2)); cam.rotation_euler = (rt.location + Vector((.1 * k, 0, tz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(PREVIEW, rt.name + '.png'); bpy.ops.render.render(write_still=True)
 
