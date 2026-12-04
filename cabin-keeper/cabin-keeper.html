@@ -461,7 +461,7 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
   background:radial-gradient(ellipse 70% 90% at 0% 60%, rgba(14,9,7,.74), rgba(14,9,7,.26) 55%, transparent 75%), linear-gradient(180deg, transparent 55%, rgba(11,8,10,.55))}
 .tcol{display:flex; flex-direction:column; align-items:flex-start; color:#FFF6E8; max-width:min(640px, 52vw)}
 /* the logo: the hanging inn sign (cabin-logo.svg, pixel art built by marketing/source/logo.mjs), with the fire's warm glow behind it */
-.title{--lw:clamp(240px, calc(var(--u) * 29), 540px); --lg:calc(var(--u) * 3)}   /* the logo's width and the gap under it: the menu's signs hang from its board */
+.title{--lw:clamp(240px, calc(var(--u) * 29), 540px); --lg:calc(var(--u) * 2.4)}   /* the logo's width and the gap under it: the menu's signs hang from its board */
 .title .tname{margin:0 0 var(--lg); line-height:0; width:var(--lw)}
 .title .tname img{display:block; width:100%; height:auto; image-rendering:pixelated; user-select:none; -webkit-user-drag:none;
   filter:brightness(.85) saturate(.92) drop-shadow(0 0 calc(var(--u) * 2.4) rgba(255,170,90,.2)) drop-shadow(0 calc(var(--u) * .6) calc(var(--u) * 1.4) rgba(10,5,3,.6))}
@@ -571,31 +571,25 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
    the pixel font's own (1em / 8, so the icon matches its label), and --rp for the ropes. Plank, grain, knot, rope, staple and
    icons are letter grids drawn by pxArt() in the title code. Each sign sways a hair; picked, it swings and glows; pushed, it knocks. */
 #tMain{--lp:calc(var(--lw) / 58); --px:max(3px, round(down, calc(var(--lp) / 2), 1px)); --rp:max(2px, round(down, calc(var(--px) / 2), 1px));
-  --chain:calc(var(--px) * 4); --nw:max(calc(var(--lp) * 40), 214px);
+  --bp:max(2px, round(var(--lp), 1px)); --chain:max(calc(var(--px) * 4), calc(var(--bp) * 2.2)); --nw:max(calc(var(--lp) * 40), 214px);
   align-items:stretch; gap:var(--chain); width:var(--nw); margin-left:max(0px, calc(var(--lp) * 28.5 - var(--nw) / 2)); margin-top:0}   /* centred under the KEEPER board */
-#tMain .tbtn{--ch:var(--chain); --bt:calc(var(--px) * 2); --bl:calc(var(--px) * 2);
+#tMain .tbtn{--ch:var(--chain); --bt:calc(var(--bp) * 2); --bl:calc(var(--bp) * 2);
   --tilt:calc((mod(var(--i) * 7, 5) - 2) * .2deg); --sw:tsway calc(6s + var(--i) * .7s) ease-in-out calc(var(--i) * -1.9s) infinite alternate;
   display:grid; grid-template-columns:1.5em 1fr 1.5em; align-items:center; column-gap:calc(var(--px) * 2);
-  margin:0; padding:calc(var(--px) * 1.75) calc(var(--px) * 4) calc(var(--px) * 1.25); border-style:solid; border-color:transparent; border-radius:0;
-  border-width:var(--bt) var(--bl) calc(var(--px) * 4); border-image:var(--plank) 2 2 4 2 / var(--bt) var(--bl) calc(var(--px) * 4) / 0 round;
-  background:linear-gradient(rgba(46,30,26,calc(mod(var(--i) * 3, 4) * .035)), rgba(46,30,26,calc(mod(var(--i) * 3, 4) * .035))),
-    var(--knot) calc(12% + mod(var(--i) * 31, 72) * 1%) calc(var(--px) * (1 + mod(var(--i), 2) * 3)) / calc(var(--px) * 5) calc(var(--px) * 3) no-repeat,
-    var(--grain) calc(var(--i) * var(--px) * -9) calc(var(--i) * var(--px) * -3) / calc(var(--px) * 32) calc(var(--px) * 8) repeat #8A5A3C;
-  background-clip:padding-box; box-shadow:none; opacity:1;
-  font:400 max(12px, round(down, min(calc(var(--u) * 1.06), 19px), 8px))/1 var(--f-pixel); letter-spacing:.125em; text-transform:uppercase; color:#F3E6D2;
+  margin:0; padding:calc(var(--px) * .5) calc(var(--px) * 2) calc(var(--px) * .375); border:var(--bt) solid transparent; border-radius:0;
+  border-image:var(--plank) 2 / var(--bt) / 0 stretch;   /* the logo's board: dark outline, lit top row, dark sides and bottom */
+  background:#8A5A3C padding-box; box-shadow:none; opacity:1;
+  font:400 max(12px, round(down, min(calc(var(--u) * 1.06), 19px), 8px))/1 var(--f-pixel); letter-spacing:.125em; text-transform:uppercase; color:#FFF1DC;
   text-shadow:.125em 0 0 #2E1E1A, -.125em 0 0 #2E1E1A, 0 .125em 0 #2E1E1A, 0 -.125em 0 #2E1E1A, .125em .125em 0 #2E1E1A, -.125em .125em 0 #2E1E1A, .125em -.125em 0 #2E1E1A, -.125em -.125em 0 #2E1E1A, 0 .25em 0 rgba(46,30,26,.6);
   transform:none; transform-origin:50% calc(var(--ch) * -1); rotate:var(--tilt); animation:var(--sw);
-  filter:brightness(.86) saturate(.94) drop-shadow(0 var(--px) 0 rgba(18,10,8,.5)) drop-shadow(0 calc(var(--px) * 2) calc(var(--px) * 3) rgba(10,5,3,.4));
+  filter:brightness(.85) saturate(.92) drop-shadow(0 var(--bp) 0 rgba(18,10,8,.55)) drop-shadow(0 calc(var(--px) * 2) calc(var(--px) * 3) rgba(10,5,3,.4));
   transition:filter .3s ease, color .2s ease}
 /* Continue: the biggest sign, two planks, amber lettering; the night and coins sit small underneath */
-#tMain .tbtn.primary{--ch:calc(var(--lp) * 5 + var(--lg)); padding:calc(var(--px) * 2.5) calc(var(--px) * 4) calc(var(--px) * 2); color:#FFC983;
+#tMain .tbtn.primary{--ch:calc(var(--lp) * 5 + var(--lg)); padding:calc(var(--px) * 1.5) calc(var(--px) * 2) calc(var(--px) * 1.25); color:#FFC983;
   font-size:max(14px, round(down, min(calc(var(--u) * 1.3), 24px), 8px)); letter-spacing:.125em; border-radius:0;
-  background:linear-gradient(#5E3A27, #5E3A27) 0 calc(50% - var(--px) / 2) / 100% var(--px) no-repeat,
-    linear-gradient(#A87650, #A87650) 0 calc(50% + var(--px) / 2) / 100% var(--px) no-repeat,
-    var(--knot) 82% calc(var(--px) * 1.5) / calc(var(--px) * 5) calc(var(--px) * 3) no-repeat,
-    var(--grain) calc(var(--px) * -5) 0 / calc(var(--px) * 32) calc(var(--px) * 8) repeat #8A5A3C;
-  background-clip:padding-box; animation:var(--sw);
-  filter:brightness(.9) drop-shadow(0 var(--px) 0 rgba(18,10,8,.5)) drop-shadow(0 calc(var(--px) * 2) calc(var(--px) * 3) rgba(10,5,3,.4)) drop-shadow(0 0 calc(var(--px) * 4) rgba(255,160,80,.14))}
+  background:linear-gradient(#5E3A27, #5E3A27) 0 calc(50% - var(--bp) / 2) / 100% var(--bp) no-repeat padding-box, #8A5A3C padding-box;   /* two planks, the seam in the board's dark */
+  animation:var(--sw);
+  filter:brightness(.9) drop-shadow(0 var(--bp) 0 rgba(18,10,8,.55)) drop-shadow(0 calc(var(--px) * 2) calc(var(--px) * 3) rgba(10,5,3,.4)) drop-shadow(0 0 calc(var(--px) * 4) rgba(255,160,80,.14))}
 #tMain .tbtn > *{grid-column:2; justify-self:center}
 #tMain .lbl, #tMain #tStartLbl{margin-right:-.125em}   /* the outline needs a font pixel between letters; take back the one after the last so the word sits centred */
 #tMain .tbtn.primary small{grid-column:1 / -1; white-space:nowrap; margin-top:calc(var(--px) * 1.5); font:700 clamp(12px, calc(var(--u) * .74), 14px)/1 var(--f-ui); letter-spacing:0; color:#E3CCAA; opacity:1;
@@ -604,16 +598,21 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
 #tMain .ico{--ip:calc(1em / 8); grid-column:1; grid-row:1; justify-self:center; display:block; width:calc(var(--icow) * var(--ip)); height:calc(var(--icoh) * var(--ip));
   background:var(--ico) center / 100% 100% no-repeat; transition:translate .2s steps(2), filter .25s ease}
 #tMain .tbtn.primary .ico{animation:tlamp 3.4s ease-in-out infinite}
+/* snow along the top, as on the logo's boards: it lies on the outline row, hangs a pixel past each end, and drips onto the lit row */
+#tMain .snow{position:absolute; grid-area:auto; justify-self:stretch; left:calc(var(--bl) * -1 - var(--bp)); right:calc(var(--bl) * -1 - var(--bp)); top:calc(var(--bt) * -1 - var(--bp) * 2); height:calc(var(--bp) * 4); pointer-events:none;
+  background:var(--snowcap) 0 0 / var(--bp) calc(var(--bp) * 4) no-repeat, var(--snowcap) 100% 0 / var(--bp) calc(var(--bp) * 4) no-repeat,
+    var(--snow) calc(var(--bp) * (1 - var(--i) * 6)) 0 / calc(var(--bp) * 35) calc(var(--bp) * 4) repeat-x;
+  background-clip:border-box; -webkit-mask:linear-gradient(#000, #000) var(--bp) 0 / calc(100% - var(--bp) * 2) 100% no-repeat, linear-gradient(#000, #000) 0 calc(var(--bp) * 2) / 100% var(--bp) no-repeat}
 /* the ropes: two, a little in from each side, up to the sign above (the first pair goes up to the logo, between its icicles). Each has
    its own twist and sits a pixel off its neighbour's line, and ends in an iron staple on the plank's top edge */
 #tMain .tbtn::before, #tMain .tbtn::after{content:""; position:absolute; left:calc(50% - var(--lp) * 10 - var(--rp) * 3 + mod(var(--i), 2) * var(--rp)); right:auto; bottom:auto;
   top:calc(var(--ch) * -1 - var(--bt)); width:calc(var(--rp) * 6); height:calc(var(--ch) + var(--bt) + var(--rp) * 2); margin:0; border-radius:0; box-shadow:none;
-  opacity:1; transform:none; filter:none; animation:none; transition:none;
+  z-index:1; opacity:1; transform:none; filter:none; animation:none; transition:none;
   background:var(--staple) 50% 100% / calc(var(--rp) * 6) calc(var(--rp) * 3) no-repeat, var(--rope) 50% calc(var(--i) * var(--rp) * 2) / calc(var(--rp) * 4) calc(var(--rp) * 3) repeat-y}
 #tMain .tbtn::after{left:calc(50% + var(--lp) * 10 - var(--rp) * 3 - mod(var(--i) + 1, 3) * var(--rp) * .5);
   background:var(--staple) 50% 100% / calc(var(--rp) * 6) calc(var(--rp) * 3) no-repeat, var(--rope) 50% calc(var(--i) * var(--rp) * -1) / calc(var(--rp) * 4) calc(var(--rp) * 3) repeat-y}
 #tMain .tbtn.sel{--sw:tswing 1.5s cubic-bezier(.3,.6,.4,1) both; color:#FFF6E8;
-    filter:brightness(1.07) drop-shadow(0 var(--px) 0 rgba(18,10,8,.5)) drop-shadow(0 calc(var(--px) * 2) calc(var(--px) * 3) rgba(10,5,3,.4)) drop-shadow(0 0 calc(var(--px) * 4) rgba(255,170,90,.5))}
+    filter:brightness(1.07) drop-shadow(0 var(--bp) 0 rgba(18,10,8,.55)) drop-shadow(0 calc(var(--px) * 2) calc(var(--px) * 3) rgba(10,5,3,.4)) drop-shadow(0 0 calc(var(--px) * 4) rgba(255,170,90,.5))}
 #tMain .tbtn.primary.sel{color:#FFE7A8}
 #tMain .tbtn.sel .ico{translate:0 calc(var(--ip) * -1); filter:brightness(1.12) drop-shadow(0 0 calc(var(--ip) * 2) rgba(255,190,110,.45))}
 #tMain .tbtn.lit{--sw:tknock .65s cubic-bezier(.3,.7,.4,1) both}
@@ -14263,14 +14262,12 @@ function pxArt(el, name, rows, pal, ring){
   el.style.setProperty('--' + name + 'w', W); el.style.setProperty('--' + name + 'h', H);
 }
 { const nav = $('#tMain');
-  // wood: outline k, lit edge h/b, face w with grain g (dark), m (mid), l (light), d (worn dots), shaded edge d, plank thickness e
-  const W = { k:'#2E1E1A', h:'#A87650', b:'#9A6846', w:'#8A5A3C', m:'#835639', g:'#7A4D32', l:'#976443', d:'#5E3A27', e:'#4A2C20',
-    R:'#C9A27E', r:'#9C7A56', s:'#6E5338', I:'#8C7670', i:'#5B4640' };
-  // a 9-slice (slices 2, 2, 4, 2; edges repeat): a nick in the top and bottom edges, the lit top and left, a shaded right, and two rows of plank thickness underneath
-  pxArt(nav, 'plank', ['.kkkkkkkkkkkk.kkkkkkkkkkkkkkkkkkkkkkkkk.', 'khhhhbhhhhhhhkhhhhhhhhhhhhhhhbhhhhhhhhhk', 'kbwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdk', 'khwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdk', 'kbwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwdk', 'kddddddddddddddddddddddddddddddddddddddk', 'keeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeek', 'keeeeeeeeeeeeeeeeeeeeeeeeeekeeeeeeeeeeek', '.kkkkkkkkkkkkkkkkkkkkkkkkkk.kkkkkkkkkkk.'], W);
-  pxArt(nav, 'grain', ['wwwwwwwwmmmmmgggwwwwwwwwwgggwwww', 'wwwgggggggmwwwmmmmmmmmwwwwwmmmww', 'wwwwwwmmmmmmmlwwwwwwwwwwwwwwwwww', 'wwwwwdwwwwwwwwwwwwwwwwwmmmwwwwww',
-    'wwwwwwwwwwwwwwwwlllllwwwwwwwwwwd', 'wwwwwwwwwggggggwwwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwwwwwwwwwwwwwgggwww', 'llllwwwwwwwwwwwwwwwwwwwwwwwlllll'], W);
-  pxArt(nav, 'knot', ['.ggg.', 'gdddg', '.ggg.'], W);
+  // the logo's board, as marketing/source/logo.mjs draws it: outline k, lit top row h, dark sides and bottom d, face w
+  const W = { k:'#2E1E1A', h:'#A87650', w:'#8A5A3C', d:'#5E3A27', S:'#F7FBFF', D:'#C9D6E6', R:'#C9A27E', r:'#9C7A56', s:'#6E5338', I:'#8C7670', i:'#5B4640' };
+  pxArt(nav, 'plank', ['.kkk.', 'kdhdk', 'kdwdk', 'kdddk', '.kkk.'], W);   // a 9-slice (slice 2): the board and its outline
+  { const n = 35, row = f => Array.from({ length:n }, (_, i) => f(i)).join(''), bump = i => (i - 1) % 5 === 1 || (i - 1) % 7 === 3;   // the logo's snowTop bumps
+    pxArt(nav, 'snow', [row(i => bump(i) ? 'k' : '.'), row(i => bump(i) ? 'S' : 'k'), row(() => 'S'), row(i => i === 9 || i === 27 ? 'D' : '.')], W);
+    pxArt(nav, 'snowcap', ['.', '.', 'k', '.'], W); }
   pxArt(nav, 'rope', ['kRrk', 'krsk', 'ksRk'], W);   // a twisted rope, light strand winding down
   pxArt(nav, 'staple', ['.kkkk.', 'kIIiik', 'kI..ik'], W);
   // the icons: one sprite set, one pixel size (the font's), a 1px dark outline, lit from the top left
@@ -14286,7 +14283,7 @@ function pxArt(el, name, rows, pal, ring){
   for (const [id, rows] of Object.entries(ICONS)){
     const b = $('#' + id), ico = document.createElement('i'); ico.className = 'ico'; ico.setAttribute('aria-hidden', 'true'); pxArt(ico, 'ico', rows, P, true);
     for (const n of b.childNodes) if (n.nodeType === 3 && n.textContent.trim()){ const l = document.createElement('span'); l.className = 'lbl'; n.replaceWith(l); l.append(n); break; }
-    b.prepend(ico);
+    b.prepend(ico); const snow = document.createElement('i'); snow.className = 'snow'; snow.setAttribute('aria-hidden', 'true'); b.append(snow);
   }
 }
 const titleEl = $('#titleScreen'), setEl = $('#tSettings');
