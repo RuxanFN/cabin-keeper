@@ -895,7 +895,7 @@ const vmScene = new THREE.Scene();   // first-person hands, drawn on top of the 
 
 /* ---------- Blender-built models (assets/*.glb), with the old shapes as a fallback ---------- */
 const MODELS = {};
-await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json'], ['notebook', 'assets/notebook.json'], ['trees', 'assets/trees.json'], ['pond', 'assets/pond.json']].map(([k, url]) =>
+await Promise.all([['cat', 'assets/cat.json'], ['people', 'assets/people.json'], ['items', 'assets/items.json'], ['furniture', 'assets/furniture.json'], ['cabin', 'assets/cabin.json'], ['extras', 'assets/extras.json'], ['props', 'assets/props.json'], ['notebook', 'assets/notebook.json'], ['trees', 'assets/trees.json'], ['pond', 'assets/pond.json'], ['decor', 'assets/decor.json']].map(([k, url]) =>
   new Promise(res => new GLTFLoader().load(url, g => { MODELS[k] = g.scene; res(); }, undefined, e => { console.warn('Model failed to load, using built-in shapes:', url, e); res(); }))));
 function furnClone(name){
   const src = MODELS.furniture && MODELS.furniture.getObjectByName(name);
@@ -931,6 +931,13 @@ function extraClone(name){
   const o = src.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
   o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true;
     if (m.material && /^WatchGlass/.test(m.material.name)){ m.material.transparent = true; m.material.opacity = .18; m.material.depthWrite = false; m.castShadow = false; } } });   // the watch crystal
+  return o;
+}
+function decorClone(name){   // decor.glb (build_decor.py): plants, the bookshelf, frames, spice rack, gramophone, clock, cat bed, curtains, wood sled
+  const src = MODELS.decor && MODELS.decor.getObjectByName(name); if (!src) return null;
+  const o = src.clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
+  o.traverse(m => { if (m.isMesh){ m.castShadow = true; m.receiveShadow = true;
+    if (m.material && m.material.name === 'SpiceGlass'){ m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = .35; m.material.depthWrite = false; m.castShadow = false; } } });
   return o;
 }
 function pondClone(name){   // pond.glb (build_pond.py): the dock, its lantern, the shore stones and frozen reeds, the stump
@@ -1227,7 +1234,7 @@ function bakeStatic(root, skip = () => false){
   const inv = root.matrixWorld.clone().invert(), groups = new Map(), victims = [];
   const visibleUnder = o => { for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return false; return true; };
   root.traverse(o => {
-    if (!o.isMesh || Array.isArray(o.material) || o.material === MAT.invisible || o.material.visible === false || !visibleUnder(o) || skip(o)) return;
+    if (!o.isMesh || Array.isArray(o.material) || o.material === MAT.invisible || o.material.visible === false || o.material.map || !visibleUnder(o) || skip(o)) return;   // a textured mesh keeps its UVs: the merge drops them
     for (let p = o.parent; p && p !== root; p = p.parent) if (skip(p)) return;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
@@ -1509,6 +1516,7 @@ function windowAt(x, z, axis, o){
   // a deep sill board on the inside of the logs
   if (axis === 'x') mesh(new THREE.BoxGeometry(w + .3, .04, .2), MAT.beam, c, o.y0 - .01, z - Math.sign(z) * .21, g);
   else mesh(new THREE.BoxGeometry(.2, .04, w + .3), MAT.beam, x - Math.sign(x) * .21, o.y0 - .01, c, g);
+  if (MODELS.decor) return g;   // the curtains and their valance are a model now (curtainAt)
   const red = std(0xA8432F); red.name = 'Valance';   // the decorating screen recolours it with the curtains
   if (axis === 'x') mesh(new THREE.BoxGeometry(w + .35, .16, .06), red, c, o.y1 + .1, z - Math.sign(z) * .15, g);
   else mesh(new THREE.BoxGeometry(.06, .16, w + .35), red, x - Math.sign(x) * .15, o.y1 + .1, c, g);
@@ -1517,6 +1525,27 @@ function windowAt(x, z, axis, o){
 windowAt(0, 3.1, 'x', WIN_FRONT);
 windowAt(-4.1, 0, 'z', WIN_LEFT);
 windowAt(4.1, 0, 'z', WIN_RIGHT);
+// Curtains on every window (build_decor.py): a rod clear of the deep sill, a pleated valance, two panels that draw shut
+// (E on either) and gather back to the sides. Their colour is a Decorate category of its own.
+const CURTAINS = [];
+function curtainAt(pos, ry, o){
+  const m = decorClone('Decor_curtains'); if (!m) return;
+  const g = new THREE.Group(); g.position.set(...pos); g.rotation.y = ry; scene.add(g);
+  const sx = o.w / 1.3, drop = (o.y1 + .1) - (o.y0 - .06);   // the model is for a 1.3 m window, its panels 1.22 m long
+  m.scale.set(sx, drop / 1.22, 1); g.add(m);
+  const C = { g, L:m.getObjectByName('CurtL'), R:m.getObjectByName('CurtR'), k:null, id:'curtain' + CURTAINS.length };
+  [C.L, C.R].forEach(p => p && tag(p, C.id)); CURTAINS.push(C);
+}
+curtainAt([WIN_FRONT.c, WIN_FRONT.y1 + .1, 2.74], Math.PI, WIN_FRONT);
+curtainAt([-3.74, WIN_LEFT.y1 + .1, WIN_LEFT.c], Math.PI / 2, WIN_LEFT);
+curtainAt([3.74, WIN_RIGHT.y1 + .1, WIN_RIGHT.c], -Math.PI / 2, WIN_RIGHT);
+const curtainsOpen = i => !(G && G.curtains && G.curtains[i]);   // G.curtains[i] true = drawn shut
+function updateCurtains(dt){
+  CURTAINS.forEach((C, i) => { const want = curtainsOpen(i) ? .24 : 1; if (C.k !== null && Math.abs(C.k - want) < .001) return;
+    C.k = C.k === null ? want : C.k + (want - C.k) * Math.min(1, dt * 3.5); if (Math.abs(C.k - want) < .002) C.k = want;   // the first frame snaps to the saved state
+    [C.L, C.R].forEach(p => { if (p) p.scale.x = C.k; }); });
+}
+function toggleCurtain(i){ G.curtains = G.curtains || []; G.curtains[i] = !G.curtains[i]; SFX.page(); saveGame(); }
 
 // Door: five boards, two battens, a wreath
 const door = new THREE.Group(); door.position.set(DOOR.c - DOOR.w / 2, 0, 3.08); scene.add(door);
@@ -1775,9 +1804,9 @@ function dressChestCoat(){
   const iron = std(0x2A2725, { metalness:.5, roughness:.4 });
   mesh(new THREE.BoxGeometry(.05, .08, .02), iron, 0, .02, .07, coatHook); const hk = mesh(new THREE.CylinderGeometry(.008, .008, .08, 8), iron, 0, .0, .03, coatHook); hk.rotation.x = Math.PI / 2 - .4;
   coatModel = itemClone('Item_coat'); if (coatModel){ coatModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); coatHook.add(coatModel); }
-  mesh(new THREE.BoxGeometry(.5, 1.0, .25), MAT.invisible, 0, -.5, -.05, coatHook, { cast:false }); tag(coatHook, 'coat');
-}
-function dressShovel(){ shovelProp.children.slice().forEach(c => shovelProp.remove(c)); shovelProp.add(makeShovel()); mesh(new THREE.BoxGeometry(.4, 1.2, .3), MAT.invisible, 0, .6, 0, shovelProp, { cast:false }); tag(shovelProp, 'shovel'); }
+  }
+function dressShovel(){ shovelProp.children.slice().forEach(c => shovelProp.remove(c)); shovelProp.add(makeShovel());
+  if (!shovelSpot){ shovelSpot = new THREE.Group(); shovelSpot.position.copy(shovelProp.position); scene.add(shovelSpot); mesh(new THREE.BoxGeometry(.4, 1.2, .3), MAT.invisible, 0, .6, 0, shovelSpot, { cast:false }); tag(shovelSpot, 'shovel'); } }   // the spot stays lookable while you carry it, so you can lean it back
 function dressWoodBasket(){
   const fw = MODELS.items && itemClone('Item_firewood'); if (!fw) return;
   basketLogs.forEach((l, i) => { const src = fw.getObjectByName('Split' + (i % 3)); if (!src) return;
@@ -1787,12 +1816,14 @@ function dressWoodBasket(){
 collider(1.48, 2.12, -2.75, -2.15);
 
 // Wall clock (diegetic time)
-const clock = new THREE.Group(); clock.position.set(-2.3, 2.05, -2.95); scene.add(clock);
-mesh(new THREE.CylinderGeometry(.24, .24, .06, 8), std(0x5A3720), 0, 0, 0, clock).rotation.x = Math.PI / 2;
-mesh(new THREE.CircleGeometry(.2, 8), std(0xF4E8D4), 0, 0, .035, clock);
-const hourHand = mesh(new THREE.BoxGeometry(.025, .11, .01), std(0x2B1D14), 0, 0, .045, clock);
-const minHand = mesh(new THREE.BoxGeometry(.015, .16, .01), std(0x2B1D14), 0, 0, .05, clock);
-hourHand.geometry.translate(0, .05, 0); minHand.geometry.translate(0, .07, 0);
+const clock = new THREE.Group(); clock.position.set(-2.3, 2.1, -2.94); scene.add(clock);   // its back against the logs
+let hourHand, minHand, clockPendulum = null;
+{ const ck = decorClone('Decor_clock');   // a turned wooden case, numerals, a little pendulum box underneath
+  if (ck){ clock.add(ck); hourHand = ck.getObjectByName('ClockHour'); minHand = ck.getObjectByName('ClockMin'); clockPendulum = ck.getObjectByName('ClockPendulum'); }
+  else { mesh(new THREE.CylinderGeometry(.24, .24, .06, 8), std(0x5A3720), 0, 0, .03, clock).rotation.x = Math.PI / 2;
+    mesh(new THREE.CircleGeometry(.2, 8), std(0xF4E8D4), 0, 0, .065, clock);
+    hourHand = mesh(new THREE.BoxGeometry(.025, .11, .01), std(0x2B1D14), 0, 0, .075, clock); minHand = mesh(new THREE.BoxGeometry(.015, .16, .01), std(0x2B1D14), 0, 0, .08, clock);
+    hourHand.geometry.translate(0, .05, 0); minHand.geometry.translate(0, .07, 0); } }
 
 // Picture frame (holds Pip's drawing later)
 const pictureFrame = new THREE.Group(); pictureFrame.position.set(2.35, 1.85, -2.94); scene.add(pictureFrame);
@@ -1855,13 +1886,11 @@ const lanternLight = new THREE.PointLight(0xffb46b, 0, 7, 2); lanternLight.posit
 lantern.visible = false;
 
 // Record player (gift) on a little side table
-const recordTable = new THREE.Group(); recordTable.position.set(3.55, 0, -2.35); scene.add(recordTable);
-mesh(new THREE.BoxGeometry(.55, .6, .5), std(0x6A4128), 0, .3, 0, recordTable);
-const recordPlayer = new THREE.Group(); recordPlayer.position.set(0, .6, 0); recordTable.add(recordPlayer);
-mesh(new THREE.BoxGeometry(.45, .1, .4), std(0x8A2F2A), 0, .05, 0, recordPlayer);
-const platter = mesh(new THREE.CylinderGeometry(.16, .16, .015, 10), std(0x111111, { roughness:.3 }), -.03, .11, 0, recordPlayer);
-mesh(new THREE.CylinderGeometry(.05, .05, .017, 8), std(0xF2B45C), 0, .002, 0, platter);
-mesh(new THREE.BoxGeometry(.02, .02, .22), std(0xC9C9C9, { metalness:.8, roughness:.3 }), .16, .14, -.02, recordPlayer).rotation.y = .4;
+const recordTable = new THREE.Group(); recordTable.position.set(3.55, 0, -2.35); recordTable.rotation.y = -Math.PI / 4; scene.add(recordTable);   // the horn turned toward the room
+let recordDisc = null;
+{ const gm = decorClone('Decor_gramophone');   // a horn gramophone on a little turned-leg table, records in sleeves on the shelf below
+  if (gm){ recordTable.add(gm); recordDisc = gm.getObjectByName('Record'); mesh(new THREE.BoxGeometry(.52, 1.25, .5), MAT.invisible, 0, .62, 0, recordTable, { cast:false }); }
+  else { mesh(new THREE.BoxGeometry(.55, .6, .5), std(0x6A4128), 0, .3, 0, recordTable); mesh(new THREE.BoxGeometry(.45, .1, .4), std(0x8A2F2A), 0, .65, 0, recordTable); } }
 recordTable.visible = false;
 collider(3.25, 3.85, -2.65, -2.05);
 tag(recordTable, 'record');
@@ -2380,13 +2409,12 @@ function updateGate(dt){
       if (skip && skip((xa + xb) / 2, (za + zb) / 2)) continue; rail(xa, za, xb, zb, .38, k); rail(xa, za, xb, zb, .74, k + 7); } };
   const gate = (x, z) => Math.abs(x - 2.46) < .5 && Math.abs(z - FZ1) < .1;   // the gap between the posts at 1.64 and 3.28
   line(-FX, FZ1, FX, FZ1, gate); line(-FX, FZ0, FX, FZ0); line(-FX, FZ0, -FX, FZ1); line(FX, FZ0, FX, FZ1);
-  // the front gate: two tall posts, a little arch of boards, a closed gate leaf
+  // the front gate: two tall posts and a gate leaf (nothing across the top: it read as a beam floating over the way in)
   for (const gx of [1.64, 3.28]){ mesh(new THREE.CylinderGeometry(.08, .09, 1.25, 14), wood, gx, .62, FZ1, fence); const c = mesh(new THREE.SphereGeometry(.11, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), snowCap, gx, 1.25, FZ1, fence, { cast:false }); c.scale.y = .55; }
   // the leaf hangs on the left post and swings into the yard (updateGate)
   gateLeaf = new THREE.Group(); gateLeaf.position.set(1.71, 0, FZ1); fence.add(gateLeaf);
   for (let b = 0; b < 5; b++) mesh(new THREE.BoxGeometry(.25, .78, .04), b % 2 ? wood : woodD, 1.88 + b * .29 - 1.71, .45, 0, gateLeaf);
   for (const y of [.25, .7]) mesh(new THREE.BoxGeometry(1.46, .08, .05), woodD, 2.46 - 1.71, y, .03, gateLeaf);
-  mesh(new THREE.BoxGeometry(1.8, .1, .1), wood, 2.46, 1.2, FZ1, fence); mesh(new THREE.BoxGeometry(1.84, .05, .14), snowCap, 2.46, 1.27, FZ1, fence, { cast:false });
 }
 const mailbox = new THREE.Group(); mailbox.position.set(1.05, 0, 10.85); scene.add(mailbox);   // by the gate (it used to stand inside a pine's branches)
 const mailModel = propClone('Prop_mailbox');   // the rural box from props.glb; its flag goes up when there's mail
@@ -2431,7 +2459,7 @@ function placeProp(name, x, z, ry = 0, s = 1, y = 0){
   OUT.rocker = placeProp('Prop_rocker', -.85, 4.15, .1, 1, .07); if (OUT.rocker) collider(-1.2, -.5, 3.85, 4.5);   // on the porch, left of the window, facing the yard
   placeProp('Prop_bootmat', DOOR.c, 3.55, 0, 1, .07);                                       // a mat and a pair of boots at the front door
   [-2.2, 2.2].forEach(x => placeProp('Prop_icicles', x, 5.4, 0, 1, 2.34));                  // along the porch roof's front edge, outside the string lights
-  OUT.chimes = placeProp('Prop_chimes', 3.5, 4.55, 0, 1, 2.43);                            // hung from the porch roof, right of the door
+  OUT.chimes = placeProp('Prop_chimes', 3.5, 4.55, 0, 1, 2.507);   // screwed to the underside of the porch roof (2.504 here), right of the door
   // Laid out to keep every way through clear: the front path, both sides of the cabin (the left one past the potties) and the
   // way round the back to the dock. Shrubs hug the cabin walls like foundation planting, flanking the side windows; rocks
   // sit at the feet of trees, in the fence corners and round the pond garden; a signpost stands at the fence where the left
@@ -2443,6 +2471,15 @@ function placeProp(name, x, z, ry = 0, s = 1, y = 0){
    ['Prop_boulder1', -11.5, 3.5, 2.2, 1.4, 0], ['Prop_boulder3', 11.8, -2.5, .4, 1.3, 0], ['Prop_boulder1', 10.2, 9.5, 5, 1.1, 0], ['Prop_boulder2', -10.5, -6.5, 1, 1.5, 0], ['Prop_boulder1', 9.8, -9, 3, 1.5, 0],
    ['Prop_shrub', -9.5, 6, 2.5, 1.2, 0], ['Prop_shrub', 9.4, 4.5, 4, 1.2, 0],
    ['Prop_signpost', -7.7, -3.4, .15, 1, .15]].forEach(([n, x, z, ry, s, r]) => { const g = placeProp(n, x, z, ry, s); if (g && r) collider(x - r, x + r, z - r, z + r); });
+  // dry grass poking up through the snow and a few fallen pine branches (build_props.py): along the fence, by the rocks
+  // and out at the edge of the woods, never on the path, the porch or the pond (spots checked with birdGroundOk)
+  [['Prop_grassA', 6.8, 9.8, .3], ['Prop_grassB', 6.6, 6.2, 1.1], ['Prop_grassA', -6.6, 5.8, 2.2], ['Prop_grassB', 7.2, 1.5, .7], ['Prop_grassA', -7.2, 1.0, 1.9],
+   ['Prop_grassB', 6.7, -3.2, 2.8], ['Prop_grassA', -6.8, -4.6, .4], ['Prop_grassB', 5.6, -11.6, 1.5], ['Prop_grassA', 4.4, 9.9, 2.6], ['Prop_grassB', -4.2, 10.1, .2],
+   ['Prop_grassB', .9, 9.1, 1.3], ['Prop_grassA', -1.0, 7.4, 3.0], ['Prop_grassB', -3.4, 8.6, 2.0], ['Prop_grassA', 5.8, 4.0, .9], ['Prop_grassB', -5.9, 3.2, 1.7], ['Prop_grassA', -7.3, -2.0, 2.4],
+   ['Prop_grassA', -10.8, 3.0, 1], ['Prop_grassB', 11.2, -1.8, 2], ['Prop_grassA', 9.6, 8.8, .5], ['Prop_grassB', -9.9, -5.8, 2.9], ['Prop_grassA', 10.4, -8.4, 1.4],
+   ['Prop_branch', 6.9, 7.8, 1.2], ['Prop_branch', -6.2, -6.2, 2.6], ['Prop_branch', -9.6, 6.8, .4], ['Prop_branch', 9.9, 3.2, 2.1]
+  ].forEach(([n, x, z, ry]) => { const g = placeProp(n, x, z, ry, .9 + ((x * 7 + z * 3) % 1 + 1) % 1 * .3);
+    if (g) g.traverse(o => { if (o.isMesh && o.material && o.material.name === 'OutSnow') o.material = pileMat; }); });   // their snow is the yard's snow
 }
 // chickadees: a little flock with minds of their own. Each bird sits on a perch (looking about in quick snaps, flicking its
 // tail, hopping round to face another way), drops to the snow to forage (short hops and pecks), and flies between spots in
@@ -2650,7 +2687,7 @@ function updateOutside(dt, t){
     const d = Math.hypot(player.pos.x - 3.5, player.pos.z - 4.55);
     if (d < 24 && Math.random() < dt * (.05 + s * 1.5)) tone({ freq:[1568, 1760, 2093, 2349, 2637][Math.floor(Math.random() * 5)], dur:1.5, vol:.03 / (1 + d * .35), verb:.45, a:.002 });
   }
-  updateBirds(dt, t, s); updateHare(dt, t, s);
+  updateBirds(dt, t, s); updateHare(dt, t, s); updateCurtains(dt);
   OUT.nextCall -= dt;   // far off: an owl, now and then a wolf
   if (OUT.nextCall <= 0){ OUT.nextCall = 50 + Math.random() * 110; if (s < .85) (Math.random() < .7 ? owlHoot : wolfHowl)(isOutside() ? 1.6 : .6); }
   // the fire pit's fire and warmth, the ice hut's stovepipe smoke
@@ -3074,7 +3111,7 @@ function makeShovel(){
   const lump = add(new THREE.IcosahedronGeometry(.09, 0), BITMAT.snow, 0, .14, .06); lump.scale.set(1.2, .55, .9); lump.name = 'lump'; lump.visible = false;
   g.userData.blade = blade; return g;
 }
-let shovelProp = null;
+let shovelProp = null, shovelSpot = null;
 // shovelling: dig in, lift the load, flick it over your shoulder
 const SCOOP_PACE = 1.75;   // the dig, lift and toss run this much faster than they were authored, so holding the button keeps a brisk rhythm
 // where the blade bites: the point on the ground under the crosshair (the ground, not the snow mesh, so thin snow
@@ -3871,8 +3908,8 @@ function drawDoughPad(dt){
   const D = MG.dough;
   if (D && D.phase === 'pick'){
     const x = padOpen('dough-pick', '<b>' + COOKIE[D.kinds[D.sel]].name + '</b> · mouse left or right to choose · click or <kbd>E</kbd> to pick');
-    D.kinds.forEach((k, i) => { const cx = D.kinds.length === 2 ? 34 + i * 44 : 22 + i * 34, on = i === D.sel, bob = on ? Math.sin(N.time * 5) * 1.2 : 0;
-      if (on){ pEll(x, cx, 40, 15, 13, 'rgba(255,216,107,.25)'); pRing(x, cx, 40, 13, 14.2, '#FFD86B'); }
+    D.kinds.forEach((k, i) => { const n = D.kinds.length, cx = n === 2 ? 34 + i * 44 : 14 + i * (PAD_W - 28) / (n - 1), on = i === D.sel, bob = on ? Math.sin(N.time * 5) * 1.2 : 0;
+      if (on){ pEll(x, cx, 40, 14, 13, 'rgba(255,216,107,.25)'); pRing(x, cx, 40, 12.6, 13.8, '#FFD86B'); }
       x.globalAlpha = on ? 1 : .55; pCookie(x, cx, 40 + bob, 10, k, .5, false); x.globalAlpha = 1; });
     padFx(x, dt); return;
   }
@@ -4166,7 +4203,13 @@ function updateJuice(dt, t){
   if (typeof drift !== 'undefined' && drift.userData.ty != null){ drift.scale.y += (drift.userData.ty - drift.scale.y) * Math.min(1, dt * 10); }
   if (!coatTree) placeCoatTree();   // once the furniture models are in
   if (shovelProp) shovelProp.visible = !(G && G.hasShovel);
-  if (coatModel) coatModel.visible = !(N && N.coat);
+}
+// put the axe back on its block, or the shovel back by the door: you can always take them again
+function putToolBack(k){
+  if (k === 'axe') G.hasAxe = false; else G.hasShovel = false;
+  if (N.sel === k){ N.sel = null; N.handsFree = true; }
+  saveGame(); SFX.thud(); refreshHands();
+  toast(k === 'axe' ? 'You sink the axe back into the block.' : 'You lean the shovel back against the wall.');
 }
 function doChop(){
   if (!N || !N.blockLog) return;
@@ -4681,6 +4724,20 @@ function npcFoot(owner, leg, fwd){
   return [_npV.x, _npV.z, Math.atan2(-_npF.x, -_npF.z)];   // a print's yaw, the same convention as the keeper's (toe along its -z)
 }
 // a foot comes down when its phase crosses into the planted half (-pi/2): W.plant remembers which feet were down
+// someone else's footstep: as loud as their distance allows, panned to where they are, muffled through the walls, and
+// several walkers at once share the loudness (each quieter the more feet landed in the last moment), so a crowd patters
+// rather than thunders. Only called as a foot lands while they are really walking, so standing still is silent.
+const NPC_STEPS = [];
+function npcStep(x, z, k = 1){
+  if (!N || mode !== 'play' && mode !== 'dialog') return;
+  const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz); if (d > 13) return;
+  const now = performance.now(); while (NPC_STEPS.length && now - NPC_STEPS[0] > 300) NPC_STEPS.shift(); NPC_STEPS.push(now);
+  const out = outsideAt(x, z), wall = out !== isOutside() ? .35 : 1;
+  const vol = k * wall * .75 / (1 + d * d * .18) / Math.sqrt(NPC_STEPS.length);
+  if (vol < .015) return;
+  const yaw = camera.rotation.y, rx = dx * Math.cos(yaw) - dz * Math.sin(yaw);   // to your right (+) or left (-)
+  SFX.step(out, false, { x, z, vol, pan:clamp(rx / Math.max(d, .5), -1, 1) * .5 });
+}
 function plantedNow(W, i, w){
   const down = Math.abs(w) <= Math.PI / 2; if (!W.plant) W.plant = [];
   const was = W.plant[i]; W.plant[i] = down; return down && was === false;
@@ -4993,7 +5050,7 @@ function hopGait(p, W, dt, v){
   W.ph += dt * Math.max(v, .22) / HOP_LEN;                                  // W.ph counts hops
   const f = W.ph % 1, air = f < HOP_AIR, x = f / HOP_AIR, g = air ? 0 : (f - HOP_AIR) / (1 - HOP_AIR);
   const h = air ? 4 * x * (1 - x) * .13 * Math.max(amp, .45) : 0;
-  if (!air && W.inAir){ const [fx, fz, fy] = npcFoot(p, u.torso, 0); npcPrint('hop', fx, fz, fy, 1, p.scale.x); }   // a round dent where he lands
+  if (!air && W.inAir){ const [fx, fz, fy] = npcFoot(p, u.torso, 0); npcPrint('hop', fx, fz, fy, 1, p.scale.x); if (shown(p)) npcStep(fx, fz, .8); }   // a round dent where he lands, and a soft thump
   W.inAir = air;
   const sq = air ? (x < .25 ? 1 + .05 * Math.sin(x / .25 * Math.PI) : 1) : 1 - .1 * Math.sin(g * Math.PI) * Math.max(amp, .5);   // stretch on take-off, squash on landing
   W.pace = air ? 1 / HOP_AIR * (.55 + .45 * Math.sin(x * Math.PI)) / .836 : 0;   // forward only in the air; the mean over a hop is 1
@@ -5017,7 +5074,7 @@ function gait(p, W, dt, v){
     const hip = Math.abs(w) <= Math.PI / 2 ? Math.asin(clamp(w / (Math.PI / 2) * Math.sin(hipA), -1, 1))   // planted: the foot moves back at the body's speed
       : hipA * Math.cos(w - Math.sign(w) * Math.PI / 2) * Math.sign(w);   // swinging: eases forward to the next step
     u.legs[i].rotation.x = lerp(s * hipA, hip, amp);                      // hip
-    if (plantedNow(W, i, w) && amp > .3){ const [fx, fz, fy] = npcFoot(p, u.legs[i], stepLen * .5); npcPrint(u.o && u.o.costume === 'yeti' ? 'yeti' : 'boot', fx, fz, fy, i ? -1 : 1, p.scale.x); }   // a print as the foot comes down
+    if (plantedNow(W, i, w) && amp > .3){ const [fx, fz, fy] = npcFoot(p, u.legs[i], stepLen * .5); npcPrint(u.o && u.o.costume === 'yeti' ? 'yeti' : 'boot', fx, fz, fy, i ? -1 : 1, p.scale.x); if (shown(p)) npcStep(fx, fz, amp * (p.scale.y || 1)); }   // a print, and a footstep, as the foot comes down
     if (u.knees) u.knees[i].rotation.x = (.05 + swing * swing * 1.0 + Math.max(0, -s) * Math.max(0, Math.cos(ph)) * .22) * amp + .03;   // knee: lifts the foot through the swing, gives a little as it lands
   });
   const s0 = Math.sin(W.ph), c0 = Math.cos(W.ph), c2 = Math.cos(W.ph * 2);
@@ -6405,13 +6462,14 @@ const MAILMAN = { key:'mailman', name:'Hob Larkin', role:'Mail carrier', voice:1
   soup:['Is that for me? You are a saint.', '*drinks it down in three long gulps* That will carry me all the way to the valley.'],
   chat:['Can\'t stop long. The route doesn\'t walk itself.', 'Every crate on this mountain goes through my sled. Yours are the only ones that smell of soup.', 'Order whenever you need. I\'ll always come up.'] };
 const MAIL = { p:null, sled:null, crates:[], ph:'off', at:0, wait:0, n:0, W:{ ph:0 }, i:0 };
-const MAIL_ROAD = [2.35, 15.5], MAIL_PATH = [[2.4, 12.6], [2.45, 9.6], [3.6, 8.0], [4.3, 7.15]], MAIL_ROPE = 1.15, MAIL_LINGER = 22;
+const MAIL_ROAD = [2.35, 15.5], MAIL_PATH = [[2.4, 12.6], [2.45, 9.6], [3.6, 8.0], [4.3, 7.15]], MAIL_ROPE = 1.6, MAIL_LINGER = 22;   // the rope is to the sled's origin at its back end; the sled reaches 1 m toward him, so its front rides .6 m behind his heels
 const MAIL_SPEED = .95;
 const mailOrdered = () => G.crateOrder || 0;
 function mailClear(){
   [MAIL.p, MAIL.sled].forEach(o => { if (o){ scene.remove(o); const i = rayTargets.indexOf(o); if (i >= 0) rayTargets.splice(i, 1); } });
   if (MAIL.bubble) MAIL.bubble.visible = false;
   if (MAIL.g){ MAIL.g.speech = null; if (MAIL.g.chat) MAIL.g.chat.sp.visible = false; }
+  MAIL.crates.forEach(c => { if (c.parent === scene) scene.remove(c); });   // one in his arms
   MAIL.p = MAIL.sled = null; MAIL.crates = []; MAIL.ph = 'off'; MAIL.n = 0;
 }
 // at the start of a night, or right after an order: if anything is on order, Hob is on his way
@@ -6449,15 +6507,7 @@ function updateMail(dt){
   const p = MAIL.p; if (!p) return;
   if (MAIL.ph === 'in') mailWalk(dt, MAIL_PATH, mailArrive);
   else if (MAIL.ph === 'out') mailWalk(dt, MAIL.back, () => { mailClear(); mailDue(4); });   // anything ordered while he was here: straight back up
-  else if (MAIL.ph === 'unload'){
-    // he turns to the sled, bends, and lifts each crate off onto the pile by the steps
-    MAIL.wait += dt; const u = p.userData, k = MAIL.wait % 1.4 / 1.4, bend = Math.sin(k * Math.PI);
-    p.rotation.y += angDiff(Math.atan2(MAIL.sled.position.x - p.position.x, MAIL.sled.position.z - p.position.z), p.rotation.y) * Math.min(1, dt * 4);
-    u.torso.rotation.x = bend * .45; u.arms.forEach((a, i) => a.rotation.set(-bend * 1.1, 0, (i ? -1 : 1) * .12)); u.elbows.forEach(e => { e.rotation.x = -.3 - bend * .4; });
-    const done = Math.floor(MAIL.wait / 1.4);
-    MAIL.crates.forEach((c, i) => { if (i < done && c.visible){ c.visible = false; SFX.thud(); G.crates = Math.min(CRATE_MAX, (G.crates || 0) + 1); placeCrates(); } });
-    if (done >= MAIL.crates.length) mailDelivered();
-  } else if (MAIL.ph === 'linger'){
+  else if (MAIL.ph === 'unload') mailUnload(dt); else if (MAIL.ph === 'linger'){
     MAIL.wait += dt; const u = p.userData;
     p.rotation.y += angDiff(Math.PI * .9, p.rotation.y) * Math.min(1, dt * 3);
     u.head.rotation.y = Math.sin(MAIL.wait * .6) * .25;
@@ -6472,11 +6522,48 @@ function updateMail(dt){
   // the sled follows on its rope
   const s = MAIL.sled; if (!s || MAIL.ph === 'unload') return;
   const vx = p.position.x - s.position.x, vz = p.position.z - s.position.z, L = Math.hypot(vx, vz);
-  if (L > MAIL_ROPE){ s.position.x += vx / L * (L - MAIL_ROPE); s.position.z += vz / L * (L - MAIL_ROPE); }
-  if (L > .05) s.rotation.y += angDiff(Math.atan2(-vx, -vz), s.rotation.y) * Math.min(1, dt * 5);
+  if (L > MAIL_ROPE){ s.position.x += vx / L * (L - MAIL_ROPE); s.position.z += vz / L * (L - MAIL_ROPE);
+    s.rotation.y += angDiff(Math.atan2(-vx, -vz), s.rotation.y) * Math.min(1, dt * 5); }   // it only swings round when the rope pulls: a slack rope left it sweeping into his legs
+}
+// Unloading, one crate at a time: walk round to the side of the sled, bend and take it by its sides, straighten, carry
+// it to the pile by the steps, bend and set it down. His hands stay on the crate the whole way (reachArm).
+const mailSide = (lz, side) => MAIL.sled.localToWorld(new THREE.Vector3(side * .62, 0, lz));   // a spot beside the sled, in its own frame (z runs from his end, -1, to the back, .42)
+function mailHold(c, u){ c.updateMatrixWorld(true);   // a mitten on each side of the crate
+  reachArm(u.arms[0], u.elbows[0], c.localToWorld(_sv2.set(.34, .2, 0))); reachArm(u.arms[1], u.elbows[1], c.localToWorld(_sv2.set(-.34, .2, 0))); }
+function mailCarryAt(p, out){ const f = p.rotation.y; return out.set(p.position.x + Math.sin(f) * .4, .62, p.position.z + Math.cos(f) * .4); }
+function mailUnload(dt){
+  const p = MAIL.p, u = p.userData, U_ = MAIL.U, c = MAIL.crates[U_.i];
+  if (!c){ standStill(p); u.torso.rotation.x = 0; mailDelivered(); return; }
+  const face = (x, z) => { p.rotation.y += angDiff(Math.atan2(x - p.position.x, z - p.position.z), p.rotation.y) * Math.min(1, dt * 6); };
+  if (U_.ph === 'walk'){
+    mailWalk(dt, U_.leg, () => { standStill(p); U_.ph = U_.carry ? 'drop' : 'lift'; U_.t = 0; });
+    if (U_.carry){ c.position.copy(mailCarryAt(p, _sv3)); c.rotation.y = p.rotation.y; mailHold(c, u); }
+    return;
+  }
+  U_.t += dt / .95; const t = Math.min(1, U_.t), bend = Math.sin(t * Math.PI);
+  u.torso.rotation.x = bend * .55; u.legs.forEach(l => { l.rotation.x = -bend * .35; }); u.knees.forEach(k => { k.rotation.x = bend * .7; });
+  if (U_.ph === 'lift'){
+    const w = c.getWorldPosition(_sv3); face(w.x, w.z);
+    if (t >= .5 && c.parent !== scene){ scene.attach(c); U_.from = c.position.clone(); U_.fromRy = c.rotation.y; SFX.wood(); }
+    if (c.parent === scene){ const k = smooth01((t - .5) / .5), to = mailCarryAt(p, _sv4);
+      c.position.lerpVectors(U_.from, to, k); c.position.y += Math.sin(k * Math.PI) * .12; c.rotation.y = U_.fromRy + angDiff(p.rotation.y, U_.fromRy) * k; c.scale.setScalar(.8 + .2 * k); }
+    if (t > .2) mailHold(c, u);
+    if (t >= 1){ U_.carry = true; U_.ph = 'walk'; U_.from = null; MAIL.i = 0; const S = CRATE_SPOTS[Math.min(G.crates || 0, CRATE_SPOTS.length - 1)];
+      const d = Math.hypot(p.position.x - S[0], p.position.z - S[2]) || 1; U_.leg = [[S[0] + (p.position.x - S[0]) / d * .62, S[2] + (p.position.z - S[2]) / d * .62]]; }
+  } else {   // drop: down onto its spot by the steps
+    const S = CRATE_SPOTS[Math.min(G.crates || 0, CRATE_SPOTS.length - 1)]; face(S[0], S[2]);
+    if (!U_.from){ U_.from = c.position.clone(); U_.fromRy = c.rotation.y; }
+    const k = smooth01(t / .55); c.position.set(lerp(U_.from.x, S[0], k), lerp(U_.from.y, S[1], k), lerp(U_.from.z, S[2], k)); c.rotation.y = U_.fromRy + angDiff(S[3], U_.fromRy) * k;
+    if (t < .55) mailHold(c, u); else u.arms.forEach((a, i) => a.rotation.set(-bend * .8, 0, (i ? -1 : 1) * .12));
+    if (t >= .55 && c.visible){ c.visible = false; scene.remove(c); SFX.thud(); G.crates = Math.min(CRATE_MAX, (G.crates || 0) + 1); placeCrates(); }
+    if (t >= 1){ U_.i++; U_.carry = false; U_.from = null; U_.ph = 'walk'; MAIL.i = 0; U_.leg = [mailSide(-.1, U_.side).toArray().filter((_, j) => j !== 1)]; }
+  }
 }
 function mailArrive(){
-  const p = MAIL.p; standStill(p); MAIL.ph = 'unload'; MAIL.wait = -.4;
+  const p = MAIL.p; standStill(p); MAIL.ph = 'unload'; MAIL.wait = 0;
+  { const pile = MAIL.sled.worldToLocal(new THREE.Vector3(CRATE_SPOTS[0][0], 0, CRATE_SPOTS[0][2])), side = pile.x < 0 ? -1 : 1;   // the side of the sled the pile is on
+    const xz = v => [v.x, v.z];
+    MAIL.U = { i:0, side, ph:'walk', t:0, carry:false, from:null, leg:[xz(mailSide(-1.25, side)), xz(mailSide(-.1, side))] }; MAIL.i = 0; }
   G.crateOrder = Math.max(0, mailOrdered() - MAIL.crates.length); saveGame();
   if (SFX.ding) SFX.ding(); nbNote('Hob the mail carrier brought your supplies up to the porch steps.');
 }
@@ -6493,6 +6580,9 @@ function mailDelivered(){
 function mailLeave(){
   if (!MAIL.p) return; standStill(MAIL.p); MAIL.bubble.visible = false;
   MAIL.ph = 'out'; MAIL.i = 0; MAIL.v = 0; MAIL.back = [[3.6, 8.0], [2.45, 9.6], [2.4, 12.6], MAIL_ROAD];
+  if (MAIL.sled){   // round the sled on the pile's side and past its back end before heading down the road
+    const side = MAIL.U ? MAIL.U.side : 1, a = mailSide(-.3, side), b = mailSide(.95, side * .6);
+    MAIL.back = [[a.x, a.z], [b.x, b.z], [2.45, 9.6], [2.4, 12.6], MAIL_ROAD]; }
 }
 // Hob speaks over his head like a guest does, so he never stops the game
 function mailSay(lines){ if (!MAIL.p) return; const g = MAIL.g || (MAIL.g = { data:MAILMAN }); g.p = MAIL.p; speak(g, lines); }
@@ -6608,7 +6698,7 @@ function quadGait(a, W, dt, v){
     const hip = planted ? Math.asin(clamp(w / (Math.PI / 2) * sinA, -1, 1)) : A * Math.cos(w - Math.sign(w) * Math.PI / 2) * Math.sign(w);
     const lift = planted ? 0 : Math.sin((Math.abs(w) - Math.PI / 2) * 2);   // 0 at lift-off and touch-down, 1 mid-swing
     u.legs[i].rotation.x = hip * amp; u.legs[i].scale.y = 1 - lift * (bear ? .09 : .07) * amp;
-    if (plantedNow(W, i, w) && amp > .3){ const [fx, fz, fy] = npcFoot(a, u.legs[i], sinA * u.legLen * .5); npcPrint(bear ? 'paw' : 'hoof', fx, fz, fy, i % 2 ? -1 : 1, bear ? 1.3 : 1); }
+    if (plantedNow(W, i, w) && amp > .3){ const [fx, fz, fy] = npcFoot(a, u.legs[i], sinA * u.legLen * .5); npcPrint(bear ? 'paw' : 'hoof', fx, fz, fy, i % 2 ? -1 : 1, bear ? 1.3 : 1); npcStep(fx, fz, amp * (bear ? .55 : .4)); }   // four feet: each one softer
   });
   const roll = Math.sin(W.ph);
   u.body.rotation.x = 0; u.body.position.z = 0;
@@ -6996,6 +7086,51 @@ function paintCabinScene(){
   c.fillStyle = '#7A2E2A'; c.font = 'italic 15px Georgia, serif'; c.fillText('I. Falk', W - 66, H - 12);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; return t;   // the frame's canvas plane has its V running downward
 }
+// the two landscapes bought as the 'paintings' upgrade: a lake under snowy peaks, and a dusk ridge
+function paintLandscape(kind){
+  const W = 384, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  const dusk = kind === 'dusk'; let seed = dusk ? 11 : 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const sky = c.createLinearGradient(0, 0, 0, H * .6);
+  if (dusk){ sky.addColorStop(0, '#3B2E5A'); sky.addColorStop(.6, '#C9687A'); sky.addColorStop(1, '#F2B27A'); } else { sky.addColorStop(0, '#6F98C2'); sky.addColorStop(1, '#CFE0EE'); }
+  c.fillStyle = sky; c.fillRect(0, 0, W, H);
+  if (dusk){ c.fillStyle = '#FFE2A8'; c.beginPath(); c.arc(W * .7, H * .5, 22, 0, Math.PI * 2); c.fill(); }
+  const ridge = (y0, amp, col, cap) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, H); const pts = []; for (let x = 0; x <= W; x += 24){ const y = y0 - amp * (.5 + .5 * Math.sin(x * .02 + y0)) - rnd() * amp * .3; pts.push([x, y]); c.lineTo(x, y); } c.lineTo(W, H); c.fill();
+    if (cap){ c.fillStyle = cap; pts.forEach(([x, y], i) => { if (i && pts[i - 1][1] > y + 6){ c.beginPath(); c.moveTo(x - 11, y + 11); c.lineTo(x, y); c.lineTo(x + 9, y + 9); c.fill(); } }); } };
+  ridge(H * .5, 60, dusk ? '#6D4C7D' : '#7E8A9A', dusk ? '#E8C7C9' : '#F2F5F8'); ridge(H * .6, 34, dusk ? '#4A3560' : '#56677C', dusk ? '#C9A2B0' : '#DCE6EF');
+  const low = c.createLinearGradient(0, H * .64, 0, H);
+  if (dusk){ low.addColorStop(0, '#B89AB0'); low.addColorStop(1, '#E9D9DC'); } else { low.addColorStop(0, '#5D86A8'); low.addColorStop(.35, '#9FBCD4'); low.addColorStop(.4, '#E6EEF5'); low.addColorStop(1, '#F4F7FA'); }
+  c.fillStyle = low; c.fillRect(0, H * .64, W, H * .36);
+  c.fillStyle = dusk ? '#2A2238' : '#2C4A38';
+  [[30, H * .78, 56], [70, H * .74, 44], [330, H * .76, 60], [362, H * .8, 46]].forEach(([x, y, s]) => { for (let k = 0; k < 3; k++){ c.beginPath(); c.moveTo(x, y - s * (1 - k * .28)); c.lineTo(x - s * (.28 + k * .08), y - s * (.45 - k * .22)); c.lineTo(x + s * (.28 + k * .08), y - s * (.45 - k * .22)); c.fill(); } });
+  const img = c.getImageData(0, 0, W, H).data;
+  for (let i = 0; i < 3200; i++){ const x = rnd() * W, y = rnd() * H, o = ((y | 0) * W + (x | 0)) * 4, j = (rnd() - .5) * 22;
+    c.strokeStyle = `rgba(${clamp(img[o] + j, 0, 255) | 0},${clamp(img[o + 1] + j, 0, 255) | 0},${clamp(img[o + 2] + j, 0, 255) | 0},.55)`; c.lineWidth = 2 + rnd() * 2.5;
+    const a = (rnd() - .5) * (y > H * .64 ? .5 : 1.3), L = 4 + rnd() * 8; c.beginPath(); c.moveTo(x - Math.cos(a) * L / 2, y - Math.sin(a) * L / 2); c.lineTo(x + Math.cos(a) * L / 2, y + Math.sin(a) * L / 2); c.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; return t;   // Decor_frame's canvas has V running down too
+}
+// Small decorations you can move: E picks one up (it rides in front of you), G stands it on any level spot the lantern
+// could stand on. Where each one stands is saved in G.decoAt; a night that ends with one in your arms puts it back.
+const DECO_MOVE = [];
+const decoHeld = () => N && N.decoCarry != null ? DECO_MOVE[N.decoCarry] : null;
+function placeDecoMoves(){
+  DECO_MOVE.forEach((D, i) => { if (N && N.decoCarry === i) return;
+    const a = (G && G.decoAt && G.decoAt[D.key]) || D.at; D.home.add(D.m); D.m.userData.carried = false;
+    D.m.position.set(a[0], a[1], a[2]); D.m.rotation.set(0, a[3], 0); D.m.scale.setScalar(1); });
+}
+function pickUpDeco(i){
+  const D = DECO_MOVE[i]; if (!D || !N) return;
+  if (!camera.parent) scene.add(camera);   // so what rides on the camera renders
+  N.decoCarry = i; D.m.userData.carried = true; camera.add(D.m);
+  D.m.position.set(.32, -.62, -.85); D.m.rotation.set(0, .4, 0); D.m.scale.setScalar(.7);   // low in front of you, to one side, clear of the crosshair
+  SFX.pickup(); G.learned = G.learned || {}; G.learned.decoMoved = G.learned.decoMoved || false;
+}
+function setDecoDown(){
+  const D = decoHeld(); if (!D) return;
+  const p = lanternSpot();
+  if (!p){ SFX.wood(); toast('There is nowhere level to set ' + D.what + ' down there.'); return; }
+  G.decoAt = G.decoAt || {}; G.decoAt[D.key] = [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3), +(player.yaw + Math.PI).toFixed(2)];
+  N.decoCarry = null; placeDecoMoves(); G.learned.decoMoved = true; SFX.thud(); saveGame();
+}
 const PAINTING_AT = { pos:[3.96, 1.72, .6], ry:-Math.PI / 2 };   // on the log wall over your bed, facing the room
 function hangPainting(){
   if (paintingObj || !G || !G.painting || !MODELS.extras) return;
@@ -7121,45 +7256,45 @@ function needDone(g, k, quiet){
 }
 
 const UPGRADES = [
-  { id:'insul',    cat:'Comfort',  name:'Moss insulation',        cost:30,  desc:'Moss packed into the chinks between the logs: heat leaks 15% slower and drafts come half as often. Watch the arrow on the cabin meter.' },
-  { id:'windows',  cat:'Comfort',  name:'Double windows',         cost:50,  desc:'Inner sashes and heavy curtains: the cabin loses heat 25% slower.' },
-  { id:'hearth',   cat:'Comfort',  name:'Bigger hearth',          cost:70,  desc:'Iron firedogs hold more wood: the fire burns 25% longer.' },
+  { id:'insul',    cat:'Comfort',  name:'Moss insulation',        cost:30,  desc:'Heat leaks 15% slower, fewer drafts.' },
+  { id:'windows',  cat:'Comfort',  name:'Double windows',         cost:50,  desc:'The cabin loses heat 25% slower.' },
+  { id:'hearth',   cat:'Comfort',  name:'Bigger hearth',          cost:70,  desc:'The fire burns 25% longer.' },
   { id:'stove',    cat:'Comfort',  name:'Little wood stove',      cost:140, desc:'A second heat source in the corner.' },
   { id:'bigpot',   cat:'Kitchen',  name:'Big stockpot',           cost:40,  desc:'Each pot serves 4 bowls instead of 2.' },
-  { id:'pot2',     cat:'Kitchen',  name:'Second pot: the slow cooker', cost:85, desc:'A cast-iron pot on a trivet in the fire. Tip a basket in and it simmers by itself: no stirring, but no stirring bonus either. Two dishes at once.' },
+  { id:'pot2',     cat:'Kitchen',  name:'Second pot: the slow cooker', cost:85, desc:'A second pot that cooks itself. No stir bonus.' },
   { id:'spices',   cat:'Kitchen',  name:'Spice rack',             cost:35,  desc:'Tastier food. Guests tip 30% more.' },
   { id:'stew',     cat:'Kitchen',  name:'Recipe: hearty stew',    cost:45,  desc:"Turnips, barley, mushrooms. Hollis's favorite." },
   { id:'porridge', cat:'Kitchen',  name:'Recipe: honey porridge', cost:30,  desc:'Oats, honey, milk. Sweet and simple.' },
   { id:'chowder',  cat:'Kitchen',  name:'Recipe: corn chowder',   cost:60,  desc:'Corn, potato, cream. A crowd pleaser.' },
-  { id:'cookies',  cat:'Kitchen',  name:'Cookie baking',          cost:55,  desc:'A Dutch oven and a baking set. Bake chocolate chip cookies to share: guests rate higher and tip more.' },
-  { id:'sugarcookie', cat:'Kitchen', name:'Recipe: sugar cookies', cost:30, need:'cookies', desc:'Pale and buttery, covered in sprinkles. Kids go wild for them.' },
-  { id:'snickerdoodle', cat:'Kitchen', name:'Recipe: snickerdoodles', cost:40, need:'cookies', desc:'Rolled in cinnamon sugar, with a crackled top. Plenty of guests swear by them.' },
-  { id:'gingerbread', cat:'Kitchen', name:'Recipe: gingerbread men', cost:35, need:'cookies', desc:'Spiced with ginger and cinnamon, iced with little cuffs and candy buttons. The most wintry cookie there is.' },
-  { id:'fishstew', cat:'Kitchen',  name:"Recipe: fisherman's stew", cost:40, desc:'Fish from the pond, a potato, an onion. Some travelers will ask for nothing else.' },
+  { id:'cookies',  cat:'Kitchen',  name:'Cookie baking',          cost:55,  desc:'Bake cookies. Guests rate and tip more.' },
+  { id:'sugarcookie', cat:'Kitchen', name:'Recipe: sugar cookies', cost:30, need:'cookies', desc:'Buttery, with sprinkles. Kids love them.' },
+  { id:'snickerdoodle', cat:'Kitchen', name:'Recipe: snickerdoodles', cost:40, need:'cookies', desc:'Cinnamon sugar, crackled top.' },
+  { id:'gingerbread', cat:'Kitchen', name:'Recipe: gingerbread men', cost:35, need:'cookies', desc:'Spiced and iced. Very wintry.' },
+  { id:'fishstew', cat:'Kitchen',  name:"Recipe: fisherman's stew", cost:40, desc:'Pond fish, potato, onion.' },
   { id:'kettle2',  cat:'Kitchen',  name:'Copper kettle',          cost:25,  desc:'Cocoa is ready twice as fast.' },
   { id:'cot',      cat:'Rooms',    name:'Guest cot',              cost:60,  desc:'Room for a second guest each night.' },
   { id:'bench',    cat:'Rooms',    name:'Fireside bench',         cost:110, desc:'Room for a third guest.' },
-  { id:'loft',     cat:'Rooms',    name:'Sleeping loft',          cost:160, desc:'A loft over your bed, with a ladder and a fourth bed. One more guest takes supper at the table, then climbs up to sleep.' },
-  { id:'potty2',   cat:'Rooms',    name:'Second porta-potty',     cost:70,  desc:'Another little privy outside, beside the first against the cabin wall. Two to share means less waiting, and each stays clean longer.' },
-  { id:'nookfire', cat:'Rooms',    name:'Fireside nook',          cost:30,  desc:'A footstool and a reading lamp by the armchair. Guests who love the fire adore it.' },
-  { id:'nookquiet',cat:'Rooms',    name:'Quiet corner',           cost:30,  desc:'A curtain and a little bookshelf by the cot. For guests who want peace and quiet.' },
-  { id:'nookview', cat:'Rooms',    name:'Window seat cushions',   cost:25,  desc:'Plump cushions on the bench by the window. For guests who like to watch the snow.' },
-  { id:'innsign',  cat:'Outdoors', name:'Lantern-lit inn sign',   cost:60,  desc:'A carved INN sign with a lantern by the front gate. Late travelers see the light, and some nights one more knocks.' },
-  { id:'feeder',  cat:'Outdoors', name:'Bird feeder',            cost:30,  desc:'A little roofed tray on a post in the front yard. The chickadees like it a lot.' },
-  { id:'icehut',  cat:'Outdoors', name:'Ice-fishing hut',        cost:90,  desc:'A small red shack with a stovepipe at the edge of the pond. Smoke curls up from it all night. Pure charm.' },
-  { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once: two bowls in one trip, or a quilt and a mug.' },
+  { id:'loft',     cat:'Rooms',    name:'Sleeping loft',          cost:160, desc:'A fourth bed up a ladder over yours.' },
+  { id:'potty2',   cat:'Rooms',    name:'Second porta-potty',     cost:70,  desc:'Less waiting, cleaner for longer.' },
+  { id:'nookfire', cat:'Rooms',    name:'Fireside nook',          cost:30,  desc:'Footstool and lamp. Fire lovers adore it.' },
+  { id:'nookquiet',cat:'Rooms',    name:'Quiet corner',           cost:30,  desc:'A bookshelf by the cot. For quiet guests.' },
+  { id:'nookview', cat:'Rooms',    name:'Window seat',   cost:25,  desc:'For guests who like to watch the snow.' },
+  { id:'innsign',  cat:'Outdoors', name:'Lantern-lit inn sign',   cost:60,  desc:'Late travelers see it. Some nights one more knocks.' },
+  { id:'feeder',  cat:'Outdoors', name:'Bird feeder',            cost:30,  desc:'The chickadees like it a lot.' },
+  { id:'icehut',  cat:'Outdoors', name:'Ice-fishing hut',        cost:90,  desc:'A red shack by the pond, smoke all night.' },
+  { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once.' },
   { id:'backpack2',cat:'Outdoors', name:'Big trail pack',         cost:90,  need:'backpack', desc:'Carry three things at once.' },
-  { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy even when it gets a bit chilly.' },
+  { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy when it gets chilly.' },
   { id:'axe',      cat:'Outdoors', name:'Sharp axe',              cost:30,  desc:'One less swing to split a log.' },
   { id:'path',     cat:'Outdoors', name:'Shoveled path',          cost:25,  desc:'You get cold 30% slower outside.' },
-  { id:'rod',      cat:'Outdoors', name:"Ada's good rod, re-strung", cost:35, desc:'A wider safe zone while you reel, and a moment longer to set the hook.' },
-  { id:'bait',     cat:'Outdoors', name:'A tin of bait',          cost:25,  desc:'Fish bite sooner, and golden trout come up more often.' },
+  { id:'rod',      cat:'Outdoors', name:"Ada's good rod, re-strung", cost:35, desc:'Wider reel zone, longer to set the hook.' },
+  { id:'bait',     cat:'Outdoors', name:'A tin of bait',          cost:25,  desc:'Faster bites, more golden trout.' },
   { id:'sled',     cat:'Outdoors', name:'Wood sled',              cost:50,  desc:'Each log splits into 5 pieces instead of 3.' },
   { id:'candles',  cat:'Decor',    name:'Candles everywhere',     cost:20,  desc:'Cozier rooms. Guests rate a little higher.' },
   { id:'plants',   cat:'Decor',    name:'Potted plants',          cost:20,  desc:'A bit of green. Guests rate a little higher.' },
   { id:'paintings',cat:'Decor',    name:'Paintings',              cost:30,  desc:'Mountains in frames. Guests rate a little higher.' },
   { id:'garland',  cat:'Decor',    name:'Pine garland',           cost:30,  desc:'Over the mantel. Guests rate a little higher.' },
-  { id:'catbed',   cat:'Decor',    name:'Cat bed',                cost:25,  desc:'Biscuit gets her own quiet corner under the clock. Cat lovers adore it.' },
+  { id:'catbed',   cat:'Decor',    name:'Cat bed',                cost:25,  desc:'Biscuit gets her own bed. Cat lovers adore it.' },
 ];
 const U = id => !!(G && G.up && G.up[id]);
 const unlockedRecipes = () => Object.keys(RECIPES).filter(k => !RECIPES[k].up || U(RECIPES[k].up));
@@ -7379,26 +7514,18 @@ prop('candles', g => {
     mesh(new THREE.IcosahedronGeometry(.02, 0), flame, x, y + h + .03, z, g, { cast:false }).scale.y = 1.8;
   }
 });
-prop('plants', g => {
-  const pot = std(0xB5643C), leaf = std(0x5E8C4A), leaf2 = std(0x4A7A3C);
-  for (const [x, y, z, s] of [[.95, 0, 2.55, 1], [-3.89, 1.01, -.15, .6]]){
-    const pg = new THREE.Group(); pg.position.set(x, y, z); pg.scale.setScalar(s); g.add(pg);
-    mesh(new THREE.CylinderGeometry(.14, .11, .24, 6), pot, 0, .12, 0, pg);
-    for (let k = 0; k < 7; k++){ const l = mesh(new THREE.ConeGeometry(.06, .35, 4), k % 2 ? leaf : leaf2, Math.cos(k) * .06, .38, Math.sin(k) * .06, pg); l.rotation.set(Math.sin(k * 2) * .5, 0, Math.cos(k * 2) * .5); }
-  }
+prop('plants', g => {   // a rubber plant on the floor by the door, a trailing pothos on the left window sill (Blender: build_decor.py)
+  for (const [name, x, y, z, ry] of [['Decor_plantTall', .95, 0, 2.55, .6], ['Decor_plantSmall', -3.89, 1.01, -.15, 1.2]]){
+    const m = decorClone(name); if (!m) continue; m.position.set(x, y, z); m.rotation.y = ry; g.add(m);
+    tag(m, 'deco' + DECO_MOVE.length); DECO_MOVE.push({ m, home:g, key:name, at:[x, y, z, ry], what:name === 'Decor_plantTall' ? 'the rubber plant' : 'the pothos' }); }
 });
-prop('paintings', g => {
-  const mk = (x, y, z, ry, sky, mtn) => {
-    const f = new THREE.Group(); f.position.set(x, y, z); f.rotation.y = ry; g.add(f);
-    mesh(new THREE.BoxGeometry(.62, .46, .04), std(0x3E2A1D), 0, 0, 0, f);
-    mesh(new THREE.BoxGeometry(.54, .38, .01), std(sky), 0, 0, .022, f);
-    mesh(new THREE.ConeGeometry(.16, .22, 3), std(mtn), -.1, -.07, .03, f);
-    mesh(new THREE.ConeGeometry(.13, .18, 3), std(0x6E8B5B), .12, -.09, .03, f);
-    mesh(new THREE.ConeGeometry(.05, .06, 3), std(0xF4F0E8), -.1, .02, .035, f);
-    mesh(new THREE.IcosahedronGeometry(.035, 0), std(0xF7D88C, { emissive:0xF7D88C, emissiveIntensity:.4 }), .17, .1, .03, f);
+prop('paintings', g => {   // two landscapes in moulded frames (build_decor.py), the pictures painted here with brush strokes
+  const mk = (x, y, z, ry, kind) => {
+    const f = decorClone('Decor_frame'); if (!f) return; f.position.set(x, y, z); f.rotation.y = ry; g.add(f);
+    const c = f.getObjectByName('DecorCanvas'); if (c) c.traverse(o => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ map:paintLandscape(kind), roughness:.85 }); });
   };
-  mk(3.96, 1.75, -.75, -Math.PI / 2, 0x8FB0CB, 0x7E756C);
-  mk(-3.96, 1.6, -.95, Math.PI / 2, 0xE2A07A, 0x6D4C7D);   // where the recipe chalkboard used to hang, clear of the visitors' shelf
+  mk(3.95, 1.75, -.75, -Math.PI / 2, 'lake');
+  mk(-3.95, 1.6, -.95, Math.PI / 2, 'dusk');   // where the recipe chalkboard used to hang, clear of the visitors' shelf
 });
 prop('garland', g => {
   const green = std(0x2F5D3A), green2 = std(0x3A6B45), berry = std(0xC0392B, { emissive:0x400000 });
@@ -7415,34 +7542,16 @@ prop('nookfire', g => {
   mesh(new THREE.CylinderGeometry(.03, .05, 1.25, 6), std(0x2A211C), 0, .62, 0, lamp);
   mesh(new THREE.CylinderGeometry(.11, .17, .2, 8, 1, true), new THREE.MeshStandardMaterial({ color:0xF2D49A, emissive:0xF2B45C, emissiveIntensity:.8, side:THREE.DoubleSide }), 0, 1.3, 0, lamp);
 });
-prop('nookquiet', g => {
-  g.position.set(-3.8, -.4, -.82);   // a wall shelf above the head of the cot, set low so it stays clear of the window: books and a little sconce, nothing on the floor
-  mesh(new THREE.BoxGeometry(.22, .03, .62), std(0x6E4428), 0, 1.3, 0, g);
-  for (const z of [-.24, .24]) mesh(new THREE.BoxGeometry(.18, .12, .025), std(0x5A3720), -.02, 1.23, z, g);
-  const bc = [0x8E3B35, 0x3F5E4A, 0x2F4A6B, 0xD9A441, 0x6D4C7D, 0xB86A3C];
-  for (let i = 0; i < 7; i++){ const h = .15 + (i % 3) * .03; const b = mesh(new THREE.BoxGeometry(.14, h, .05), std(bc[i % 6]), 0, 1.315 + h / 2, -.26 + i * .062, g); if (i === 6){ b.rotation.x = .35; b.position.z += .02; } }
-  mesh(new THREE.CylinderGeometry(.05, .07, .09, 16, 1, true), new THREE.MeshStandardMaterial({ color:0xF2D49A, emissive:0xF2B45C, emissiveIntensity:.9, side:THREE.DoubleSide }), .02, 1.68, .2, g);
-  mesh(new THREE.BoxGeometry(.04, .08, .04), std(0x2A211C), -.07, 1.64, .2, g);
+prop('nookquiet', g => {   // a wall shelf of books above the head of the cot, set low so it stays clear of the window (build_decor.py)
+  const m = decorClone('Decor_books'); if (!m) return;
+  m.position.set(-3.955, .885, -.95); m.rotation.y = Math.PI / 2; g.add(m);   // its back against the logs, clear of the open curtain
 });
-prop('nookview', g => {
-  g.position.set(-1.3, 0, 2.62);
-  for (const x of [-.32, .32]){ const c = mesh(new THREE.BoxGeometry(.42, .1, .32), std(0x557A8C), x, .57, 0, g); c.rotation.z = x * .05; }
-  mesh(new THREE.BoxGeometry(.3, .26, .1), std(0xE2C28A), -.42, .72, .12, g).rotation.x = -.25;
+prop('nookview', g => {});   // the window bench itself is the seat; nothing is piled on it
+prop('catbed', g => {   // a plump round bed with a cushion and a folded blanket, in the quiet corner under the clock (build_decor.py)
+  const m = decorClone('Decor_catbed'); if (!m) return; m.position.set(-2.55, 0, -2.5); m.rotation.y = .5; g.add(m);
 });
-prop('catbed', g => {
-  g.position.set(-2.55, 0, -2.5); g.scale.set(1.5, 1.1, 1.5);   // a quiet corner under the clock, out of everyone's way
-  mesh(new THREE.CylinderGeometry(.32, .3, .06, 10), std(0x8E5A7A), 0, .06, 0, g);
-  mesh(new THREE.TorusGeometry(.28, .08, 5, 10), std(0xB4527A), 0, .125, 0, g).rotation.x = Math.PI / 2;
-  mesh(new THREE.CylinderGeometry(.25, .25, .04, 10), std(0xF1E8D8), 0, .105, 0, g);
-});
-prop('spices', g => {
-  g.position.set(-3.0, 1.45, -2.93);
-  mesh(new THREE.BoxGeometry(.6, .04, .14), std(0x6E4428), 0, 0, 0, g);
-  mesh(new THREE.BoxGeometry(.6, .3, .03), std(0x6E4428), 0, .13, -.06, g);
-  [0xC9473A, 0xE2A53A, 0x6E8B5B, 0xB4683A, 0x8E5A7A].forEach((c, i) => {
-    mesh(new THREE.CylinderGeometry(.035, .035, .1, 6), std(c), -.22 + i * .11, .07, 0, g);
-    mesh(new THREE.CylinderGeometry(.037, .037, .02, 6), std(0xD9C3A0), -.22 + i * .11, .13, 0, g);
-  });
+prop('spices', g => {   // a spice rack on the back wall beside the pantry: arched back, two railed tiers, ten jars (build_decor.py)
+  const m = decorClone('Decor_spices'); if (!m) return; m.position.set(-3.0, 1.4, -2.94); g.add(m);
 });
 prop('innsign', g => {
   const m = propClone('Prop_innsign'); if (!m) return;
@@ -7470,12 +7579,12 @@ prop('path', g => {
   mesh(new THREE.BoxGeometry(1.0, .02, 1.6), m, 1.45, 0, 5.95, g).rotation.y = .45;
   mesh(new THREE.BoxGeometry(4.2, .02, .8), m, -1.0, 0, 5.55, g);   // (the row of snow lumps along its edge was taken out: Kevin found it odd)
 });
-prop('sled', g => {
+prop('sled', g => {   // a freight sled with bunks and stakes (build_decor.py), loaded with the same bark logs as the woodpile
   g.position.set(1.9, 0, 7.0); g.rotation.y = .6;
-  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.05, .05, 1.0), MAT.iron, s * .2, .03, 0, g);
-  mesh(new THREE.BoxGeometry(.5, .05, .85), std(0xB5503C), 0, .15, 0, g);
-  for (const [px, pz] of [[-.2, -.3], [.2, -.3], [-.2, .3], [.2, .3]]) mesh(new THREE.BoxGeometry(.04, .12, .04), std(0x5A3720), px, .08, pz, g);
-  for (let i = 0; i < 2; i++){ const l = mesh(new THREE.CylinderGeometry(.09, .09, .45, 6), MAT.log, -.08 + i * .17, .26, 0, g); l.rotation.x = Math.PI / 2; }
+  const m = decorClone('Decor_woodsled'); if (m) g.add(m);
+  const log = itemClone('Item_log'); if (!log) return;
+  [[-.11, .25, .4], [.11, .25, 1.9], [0, .44, 3.1]].forEach(([x, y, r], i) => {   // two on the deck, one nested on top, lying lengthwise between the stakes (Item_log is long in x)
+    const l = log.clone(true); l.rotation.set(r, Math.PI / 2 + (i - 1) * .04, 0, 'YXZ'); l.scale.set(1.5, .95, .95); l.position.set(x, y, .12 + (i - 1) * .03); g.add(l); });
 });
 
 propCollider('sled', 1.55, 2.25, 6.6, 7.4);
@@ -7620,15 +7729,15 @@ rocker.rotation.order = 'YXZ';   // so the rock is a pitch about the chair's own
   const keepTree = new Set([...treeBulbs, treeStar].filter(Boolean));
   bakeStatic(xmasTree, o => keepTree.has(o));
   bakeStatic(pantry);
-  for (const grp of [bed, table, ...diningChairs, guestChair, rocker, rug, innProps.bench, innProps.stove, innProps.cot, innProps.shed, innProps.sled, innProps.paintings, innProps.plants, innProps.spices, innProps.garland, innProps.catbed, door, recordTable].filter(Boolean))
-    bakeStatic(grp, o => o === candleFlame);
+  for (const grp of [bed, table, ...diningChairs, guestChair, rocker, rug, innProps.bench, innProps.stove, innProps.cot, innProps.shed, innProps.sled, innProps.paintings, innProps.spices, innProps.garland, innProps.catbed, door, recordTable].filter(Boolean))
+    bakeStatic(grp, o => o === candleFlame || o === recordDisc);   // the record keeps turning
   scene.children.filter(o => o.name === 'Cabin_porch' || o.name === 'Item_shelf').forEach(o => bakeStatic(o));
   const rack = woodpile.children.find(o => o.name === 'Item_woodrack'); if (rack) bakeStatic(rack);
   // every pine (the yard ones keep their group, so felling and shaking still work)
   scene.children.forEach(o => { if (!o.isMesh && (o.getObjectByName('Item_pine') || o.children.some(c => /^Tree_/.test(c.name)))) bakeStatic(o); });
 }
 function applyUpgrades(){
-  applyDecor();
+  applyDecor(); placeDecoMoves();
   for (const id in innProps) innProps[id].visible = U(id);
   for (const id in propColliders) propColliders[id].on = U(id);
   pot.scale.setScalar(U('bigpot') ? 1.2 : 1);
@@ -7868,10 +7977,11 @@ function dropSpot(){   // a step in front of you, on the floor, deck or snow
   const deck = x > -4.6 && x < 4.6 && z > 3.1 && z < 5.3;
   return [x, deck ? .075 : 0, z];
 }
-const canDrop = () => !!N && (N.crate || N.log || (typeof CAT !== 'undefined' && CAT.carried) || (N.lantern && N.sel === 'lantern' && !N.handsFree));
+const canDrop = () => !!N && (N.decoCarry != null || N.crate || N.log || (typeof CAT !== 'undefined' && CAT.carried) || (N.lantern && N.sel === 'lantern' && !N.handsFree));
 function dropHeld(){
   if (!canDrop() || mode !== 'play') return;
   if (CAT.carried){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
+  if (N.decoCarry != null){ setDecoDown(); return; }
   if (!N.crate && !N.log && N.lantern && N.sel === 'lantern'){ setLanternDown(); return; }
   const [x, y, z] = dropSpot();
   if (N.crate){
@@ -7924,7 +8034,9 @@ function hangCoat(g){
   const col = new THREE.Color(look.coat ?? 0x3F5E4A);
   coat.traverse(o => { if (o.isMesh){ o.castShadow = true; o.material = o.material.clone();
     if (o.material.name === 'CoatWool') o.material.color.copy(col); else if (o.material.name === 'CoatDark') o.material.color.copy(col).multiplyScalar(.72); } });
-  coat.scale.set(.82 * .55, .82, .82); coat.position.y = .05; coat.rotation.x = .2; hook.add(coat); g.hungCoat = coat; g.hookIdx = idx;
+  // hung flat: thin front to back, its inner face just past the hook tip, so it clears the post, and the coats on the
+  // hooks either side clear each other (half its width, .128, is less than its .13 from the post)
+  coat.scale.set(.82 * .6, .82, .82 * .4); coat.position.set(0, .03, -.075); hook.add(coat); g.hungCoat = coat; g.hookIdx = idx;
   // and on them: the long coat comes off, the sweater underneath shows
   const P = g.p, n = k => P.getObjectByName(k), sw = n('Coat_sweater');
   if (sw){ sw.visible = true; ['CoatBody', 'Button0', 'Button1', 'Button2'].forEach(k => { const x = n(k); if (x) x.visible = false; }); }
@@ -8761,6 +8873,18 @@ function hipLean(u, x, z){
   _hl.set(0, .64, 0).applyEuler(u.torso.rotation);
   u.torso.position.set(-_hl.x, .64 - _hl.y, -_hl.z);
 }
+// a rung for a foot on the loft ladder (i < 0: the floor at its foot), the ball of the boot on its middle
+function loftFoot(i, p, out){
+  if (i < 0) return out.set(p.position.x + .04, 0, LOFT.foot[1]);
+  const y = LOFT.rung0 + i * LOFT.rungStep + .02; return out.set(loftLadderX(y) - .045, y, LOFT.foot[1]);
+}
+const _lk = new THREE.Vector3();
+function legIK(p, j, target){   // thigh (legs[j]) and shin (knees[j]) bend in the leg's own plane to put the sole on target
+  const u = p.userData, L = u.legs[j], t = L.parent.worldToLocal(_lk.copy(target)).sub(L.position);
+  const T = .3, S = .33, d = clamp(Math.hypot(t.y, t.z), .08, T + S - .002), phi = Math.atan2(t.z, -t.y);
+  const a = Math.acos(clamp((T * T + d * d - S * S) / (2 * T * d), -1, 1)), g = Math.acos(clamp((T * T + S * S - d * d) / (2 * T * S), -1, 1));
+  L.rotation.x = -(phi + a); u.knees[j].rotation.x = Math.PI - g;
+}
 function updateLoftClimb(g, dt, t){
   const L = g.loft, p = g.p, u = p.userData, e = x => x * x * (3 - 2 * x), bump = (k, a, b) => Math.sin(clamp((k - a) / (b - a), 0, 1) * Math.PI);
   const steps = Math.round(LOFT.climbTo / LOFT.rungStep);
@@ -8786,9 +8910,12 @@ function updateLoftClimb(g, dt, t){
       if (side === j){ tg.lerp(loftGrip(i0 + 2, j, _cl2), reach); tg.x -= .09 * Math.sin(reach * Math.PI); }   // off the rung, up, back on
       reachArm(u.arms[j], u.elbows[j], tg);
     });
-    const up = 1 - side, raise = bump(f, 0, .62) * (1 - lift);   // the foot opposite the moving hand steps up a rung
-    u.legs[up].rotation.x = -.2 - .95 * raise - .3 * (1 - lift); u.knees[up].rotation.x = .3 + 1.25 * raise + .35 * (1 - lift);
-    u.legs[1 - up].rotation.x = -.12 - .1 * lift; u.knees[1 - up].rotation.x = .2 + .15 * lift;
+    // the feet stand on real rungs (two-bone IK): the foot opposite the moving hand comes off its rung, swings back clear
+    // of the ladder and up two rungs; the other stays planted on the rung between
+    const up = 1 - side, sw = e(clamp(f / .62, 0, 1));
+    legIK(p, 1 - up, loftFoot(s - 1, p, _lc1));
+    const ft = loftFoot(s - 2, p, _lc1).lerp(loftFoot(s, p, _cl2), sw); ft.x -= .12 * Math.sin(sw * Math.PI); ft.y += .04 * Math.sin(sw * Math.PI);
+    legIK(p, up, ft);
     u.head.rotation.x = -.25 + .1 * Math.sin(f * Math.PI);
     if (L.k >= steps){ L.ph = 'over'; L.k = 0; L.from = p.position.clone(); }
     return; }
@@ -8837,7 +8964,7 @@ function lieInLoft(g){
   loftQuilt(false);
 }
 const _handV = new THREE.Vector3(), _spoonA = new THREE.Vector3(), _spoonB = new THREE.Vector3(), _cl1 = new THREE.Vector3(), _cl2 = new THREE.Vector3();
-const _ikT = new THREE.Vector3(), _ikH = new THREE.Vector3(), _ax1 = new THREE.Vector3(), _ax2 = new THREE.Vector3(), _ax3 = new THREE.Vector3(), _sv1 = new THREE.Vector3(), _sv2 = new THREE.Vector3(), _sv3 = new THREE.Vector3(), HAND_OFF = new THREE.Vector3(0, -.255, .05);
+const _ikT = new THREE.Vector3(), _ikH = new THREE.Vector3(), _ax1 = new THREE.Vector3(), _ax2 = new THREE.Vector3(), _ax3 = new THREE.Vector3(), _sv1 = new THREE.Vector3(), _sv2 = new THREE.Vector3(), _sv3 = new THREE.Vector3(), _sv4 = new THREE.Vector3(), HAND_OFF = new THREE.Vector3(0, -.255, .05);
 function reachArm(arm, elbow, target, h = HAND_OFF){
   arm.parent.updateMatrixWorld(true);
   const T = arm.parent.worldToLocal(_ikT.copy(target)).sub(arm.position), E0 = elbow.position;
@@ -9257,115 +9384,125 @@ function renderShop(earned, live){
   if (next) tFocus(next); else tRefocus(null, live ? '#btnBack' : '#btnNext');
 }
 /* ---------- Decorating the cabin ----------
-   Seven things you can refinish: the log walls, the floor, the furniture's wood, its fabrics, the pantry hutch (the
-   cabinets), the plain wood of the hutch's shelves and the table, and the rug, runners and curtains. Each option is a
+   Eight things you can refinish: the log walls, the floor, the furniture's wood, its fabrics, the pantry hutch (the
+   cabinets), the plain wood of the hutch's shelves and the table, the rug and runners, and the curtains. Each option is a
    palette plus an optional pattern drawn in world space by the material's shader (wood grain, whitewash, worn paint,
    checkerboard, tile, stone, plaid...), so no model needs new UVs. The first option of each is the cabin as Ada left it.
    Bought finishes are kept in G.decor.own, the ones in use in G.decor.sel; you can try any of them before buying. */
 const DECOR = [
   { key:'walls', name:'Walls', view:[[2.7, 1.75, 2.35], [-1.6, 1.35, -1.6]], mats:/^(LogA|LogB|LogC|LogEnd|LogRing|Chink)$/,
     opts:[
-      { id:'ada',   name:'Honey pine logs',  cost:0,  desc:'Ada\'s logs, oiled every autumn. The cabin as it has always been.' },
-      { id:'white', name:'Whitewashed logs', cost:45, pat:'wash', amt:.55, sec:0x9A7A58, desc:'Lime wash brushed over the logs, the grain still showing through. Bright as a snowy morning.',
+      { id:'ada',   name:'Honey pine logs',  cost:0,  desc:'Ada\'s oiled pine logs.' },
+      { id:'white', name:'Whitewashed logs', cost:45, pat:'wash', amt:.55, sec:0x9A7A58, desc:'Lime wash, the grain showing through.',
         cols:{ LogA:0xD8CCB6, LogB:0xE2D7C2, LogC:0xCDBFA6, LogEnd:0xEADFC6, LogRing:0xC4B08C, Chink:0xF3ECDC } },
-      { id:'cedar', name:'Dark cedar stain', cost:45, pat:'grain', amt:.4, desc:'A deep red-brown stain. Firelight glows on it like embers.',
+      { id:'cedar', name:'Dark cedar stain', cost:45, pat:'grain', amt:.4, desc:'A deep red-brown stain.',
         cols:{ LogA:0x4A2619, LogB:0x56301F, LogC:0x421F14, LogEnd:0x9A6440, LogRing:0x6E3E24, Chink:0xA8916E } },
-      { id:'barn',  name:'Barn-red paint',   cost:60, pat:'paint', amt:.55, sec:0x6A4128, desc:'Falu red, like the farmhouses down in the valley, worn back to the wood in places.',
+      { id:'barn',  name:'Barn-red paint',   cost:60, pat:'paint', amt:.55, sec:0x6A4128, desc:'Falu red, worn back in places.',
         cols:{ LogA:0x8E2F26, LogB:0x9A352A, LogC:0x852B23, LogEnd:0xC9A06A, LogRing:0xA5774A, Chink:0xE8DCC4 } },
-      { id:'drift', name:'Silver driftwood', cost:55, pat:'grain', amt:.5, desc:'Weathered grey, like logs that spent a hundred winters on a lake shore.',
+      { id:'drift', name:'Silver driftwood', cost:55, pat:'grain', amt:.5, desc:'Weathered silver-grey.',
         cols:{ LogA:0x8C8478, LogB:0x9A9184, LogC:0x7F776C, LogEnd:0xC8BCA6, LogRing:0xA59A86, Chink:0xD8D2C4 } },
-      { id:'brick', name:'Old red brick',    cost:80, pat:'brick', amt:1, sec:0xC9BBA4, desc:'Warm red brick in cream mortar, every brick a slightly different shade. Holds the fire\'s heat.',
+      { id:'brick', name:'Old red brick',    cost:80, pat:'brick', amt:1, sec:0xC9BBA4, desc:'Red brick in cream mortar.',
         cols:{ LogA:0x8E4632, LogB:0x8E4632, LogC:0x8E4632, LogEnd:0x8E4632, LogRing:0x8E4632, Chink:0x8E4632 } },
-      { id:'wbrick', name:'Whitewashed brick', cost:80, pat:'brick', amt:1, sec:0xB8AE9C, desc:'Brick painted over in chalky white, the red showing at the worn corners. Bright and calm.',
+      { id:'wbrick', name:'Whitewashed brick', cost:80, pat:'brick', amt:1, sec:0xB8AE9C, desc:'Brick painted chalky white.',
         cols:{ LogA:0xE4DCCC, LogB:0xE4DCCC, LogC:0xE4DCCC, LogEnd:0xE4DCCC, LogRing:0xE4DCCC, Chink:0xE4DCCC } },
     ] },
   { key:'floor', name:'Floor', view:[[2.2, 2.35, 2.5], [-.6, 0, -.7]], mats:/^(Floor1|Floor2|Floor3|FloorDark)$/,
     opts:[
-      { id:'ada',    name:'Oak boards',           cost:0,  desc:'Wide oak boards, worn soft by a lot of boots.' },
-      { id:'birch',  name:'Pale birch',           cost:40, pat:'grain', amt:.35, desc:'Light, creamy boards. The room feels a size bigger.',
+      { id:'ada',    name:'Oak boards',           cost:0,  desc:'Wide oak boards, worn soft.' },
+      { id:'birch',  name:'Pale birch',           cost:40, pat:'grain', amt:.35, desc:'Light, creamy boards.',
         cols:{ Floor1:0xB8935F, Floor2:0xC4A06C, Floor3:0xAB8656, FloorDark:0x4A3420 } },
-      { id:'walnut', name:'Dark walnut',          cost:40, pat:'grain', amt:.3, desc:'Rich, dark and polished. Rugs and cats both look good on it.',
+      { id:'walnut', name:'Dark walnut',          cost:40, pat:'grain', amt:.3, desc:'Rich and dark.',
         cols:{ Floor1:0x4A2C1A, Floor2:0x55331F, Floor3:0x422716, FloorDark:0x1E120A } },
-      { id:'check',  name:'Painted checkerboard', cost:65, pat:'check', amt:1, sec:0x6E8B5B, desc:'Cream and sage squares, painted by hand and scuffed by boots.',
+      { id:'check',  name:'Painted checkerboard', cost:65, pat:'check', amt:1, sec:0x6E8B5B, desc:'Cream and sage squares.',
         cols:{ Floor1:0xE6DCC6, Floor2:0xE2D7BF, Floor3:0xDDD1B8 } },
-      { id:'grey',   name:'Grey-washed planks',   cost:45, pat:'wash', amt:.45, sec:0x5A4634, desc:'Boards washed silver-grey, with the old brown peeking out of the grain.',
+      { id:'grey',   name:'Grey-washed planks',   cost:45, pat:'wash', amt:.45, sec:0x5A4634, desc:'Boards washed silver-grey.',
         cols:{ Floor1:0x8A8276, Floor2:0x958C7F, Floor3:0x7E776C } },
-      { id:'cherry', name:'Cherry boards',        cost:45, pat:'grain', amt:.35, desc:'Red-gold cherry that darkens a little more every winter by the fire.',
+      { id:'cherry', name:'Cherry boards',        cost:45, pat:'grain', amt:.35, desc:'Red-gold cherry boards.',
         cols:{ Floor1:0x8A4A2C, Floor2:0x965334, Floor3:0x7E4226, FloorDark:0x3A1C10 } },
-      { id:'barn',   name:'Reclaimed barnwood',   cost:50, pat:'wash', amt:.5, sec:0x4A3628, desc:'Old barn boards, sun-bleached on top and dark in the grain, nail holes and all.',
+      { id:'barn',   name:'Reclaimed barnwood',   cost:50, pat:'wash', amt:.5, sec:0x4A3628, desc:'Old barn boards, nail holes and all.',
         cols:{ Floor1:0x8E7458, Floor2:0x9A8064, Floor3:0x82694E, FloorDark:0x2A1E14 } },
-      { id:'brick',  name:'Brick floor',          cost:75, pat:'brick', amt:1, sec:0x9C9080, desc:'Worn red brick laid in rows, like an old farmhouse kitchen. Cool underfoot, warm to look at.',
+      { id:'brick',  name:'Brick floor',          cost:75, pat:'brick', amt:1, sec:0x9C9080, desc:'Worn red brick in rows.',
         cols:{ Floor1:0x8A4430, Floor2:0x8A4430, Floor3:0x8A4430, FloorDark:0x8A4430 } },
-      { id:'tile',   name:'Terracotta tile',      cost:70, pat:'slab', amt:1, sec:0xB4A48C, desc:'Big square clay tiles in sandy grout, each one fired a slightly different orange.',
+      { id:'tile',   name:'Terracotta tile',      cost:70, pat:'slab', amt:1, sec:0xB4A48C, desc:'Square clay tiles.',
         cols:{ Floor1:0xB4643E, Floor2:0xB4643E, Floor3:0xB4643E, FloorDark:0xB4643E } },
-      { id:'stone',  name:'Slate tile',           cost:70, pat:'slab', amt:1, sec:0x6E6A64, desc:'Dark grey slate squares from the quarry at the pass, set in charcoal grout.',
+      { id:'stone',  name:'Slate tile',           cost:70, pat:'slab', amt:1, sec:0x6E6A64, desc:'Dark slate in charcoal grout.',
         cols:{ Floor1:0x4E5256, Floor2:0x4E5256, Floor3:0x4E5256, FloorDark:0x4E5256 } },
-      { id:'carpet', name:'Oatmeal wool carpet',  cost:60, pat:'carpet', amt:1, desc:'Soft, thick, undyed wool from wall to wall. Every cat in the valley would approve.',
+      { id:'carpet', name:'Oatmeal wool carpet',  cost:60, pat:'carpet', amt:1, desc:'Soft undyed wool.',
         cols:{ Floor1:0xC9B89A, Floor2:0xC9B89A, Floor3:0xC9B89A, FloorDark:0xC9B89A } },
-      { id:'redcarpet', name:'Cranberry carpet',  cost:60, pat:'carpet', amt:1, desc:'Deep berry-red wool carpet, warm as a mug of cocoa.',
+      { id:'redcarpet', name:'Cranberry carpet',  cost:60, pat:'carpet', amt:1, desc:'Deep berry-red wool.',
         cols:{ Floor1:0x7E2A2A, Floor2:0x7E2A2A, Floor3:0x7E2A2A, FloorDark:0x7E2A2A } },
     ] },
   { key:'furn', name:'Furniture', view:[[-.9, 1.55, .3], [-2.75, .5, 1.6]], mats:/^(Wood|WoodLight|WoodDark)$/,
     opts:[
-      { id:'ada',   name:'Walnut brown',   cost:0,  desc:'Ada\'s chairs, bed and bench, in the brown they came in.' },
-      { id:'honey', name:'Honey birch',    cost:35, pat:'grain', amt:.3, desc:'Golden, warm and light. Every chair looks freshly sanded.',
+      { id:'ada',   name:'Walnut brown',   cost:0,  desc:'Ada\'s chairs, bed and bench.' },
+      { id:'honey', name:'Honey birch',    cost:35, pat:'grain', amt:.3, desc:'Golden and light.',
         cols:{ Wood:0x9A6A3C, WoodLight:0xB88A56, WoodDark:0x6E4A2C } },
-      { id:'dark',  name:'Espresso stain', cost:35, pat:'grain', amt:.25, desc:'Nearly black-brown, like an old farmhouse kitchen.',
+      { id:'dark',  name:'Espresso stain', cost:35, pat:'grain', amt:.25, desc:'Nearly black-brown.',
         cols:{ Wood:0x3E2618, WoodLight:0x55361F, WoodDark:0x2A1910 } },
-      { id:'sage',  name:'Painted sage',   cost:50, pat:'paint', amt:.45, sec:0x6A4128, desc:'Soft green paint, chipped on the corners where hands rest.',
+      { id:'sage',  name:'Painted sage',   cost:50, pat:'paint', amt:.45, sec:0x6A4128, desc:'Soft green paint, chipped.',
         cols:{ Wood:0x7D8F6C, WoodLight:0x93A582, WoodDark:0x5E6E50 } },
-      { id:'blue',  name:'Swedish blue',   cost:50, pat:'paint', amt:.45, sec:0x6A4128, desc:'Painted the grey-blue of a winter sky at four o\'clock.',
+      { id:'blue',  name:'Swedish blue',   cost:50, pat:'paint', amt:.45, sec:0x6A4128, desc:'Winter-sky grey-blue.',
         cols:{ Wood:0x5B7A8C, WoodLight:0x7393A4, WoodDark:0x445E6C } },
     ] },
   { key:'fabric', name:'Fabrics', view:[[.15, 1.55, 1.55], [-.1, .55, -1.1]], mats:/^(Fabric|Cushion|Throw|ThrowStripe)$/,
     opts:[
-      { id:'ada',     name:'Cranberry and pine', cost:0,  desc:'A cranberry armchair, a green rocker and rust cushions.' },
-      { id:'plaid',   name:'Red buffalo plaid',  cost:45, pat:'plaid', amt:.75, sec:0x2A1D18, desc:'Big red-and-black checks, the most cabin of all fabrics.',
+      { id:'ada',     name:'Cranberry and pine', cost:0,  desc:'Cranberry, green and rust.' },
+      { id:'plaid',   name:'Red buffalo plaid',  cost:45, pat:'plaid', amt:.75, sec:0x2A1D18, desc:'Red and black checks.',
         cols:{ Fabric:0xA3352C, Cushion:0xA3352C, 'seat_arm:Cushion':0xC9473A, Throw:0xE2C28A, ThrowStripe:0xA3352C } },
-      { id:'forest',  name:'Forest wool',        cost:40, pat:'tweed', amt:.35, desc:'Thick green wool with cream cushions. Smells faintly of pine.',
+      { id:'forest',  name:'Forest wool',        cost:40, pat:'tweed', amt:.35, desc:'Green wool, cream cushions.',
         cols:{ Fabric:0x3F5E48, Cushion:0x4A6B52, 'seat_arm:Cushion':0xE2D4B8, Throw:0xE2D4B8, ThrowStripe:0x3F5E48 } },
-      { id:'mustard', name:'Mustard corduroy',   cost:40, pat:'cord', amt:.35, desc:'Ribbed, soft and the colour of a candle flame.',
+      { id:'mustard', name:'Mustard corduroy',   cost:40, pat:'cord', amt:.35, desc:'Ribbed, candle-flame gold.',
         cols:{ Fabric:0xC08F34, Cushion:0xC8993E, 'seat_arm:Cushion':0xF0E2C4, Throw:0xF0E2C4, ThrowStripe:0xC08F34 } },
-      { id:'lake',    name:'Lake-blue tweed',    cost:40, pat:'tweed', amt:.35, desc:'Blue-grey flecked tweed, cool as the pond under its ice.',
+      { id:'lake',    name:'Lake-blue tweed',    cost:40, pat:'tweed', amt:.35, desc:'Blue-grey flecked tweed.',
         cols:{ Fabric:0x4F6F86, Cushion:0x5A7A90, 'seat_arm:Cushion':0xE2D6BE, Throw:0xE2D6BE, ThrowStripe:0x4F6F86 } },
     ] },
   { key:'cab', name:'Cabinets', view:[[-1.9, 1.6, -1.2], [-3.8, 1.0, -2.2]], mats:/^(WoodDark|Beam|WoodLight|Plank|Plank2)$/,
     opts:[
-      { id:'ada',   name:'Natural pine',    cost:0,  desc:'The pantry hutch Ada built from the same logs as the walls.' },
-      { id:'cream', name:'Buttermilk paint', cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Creamy farmhouse paint, rubbed through to the wood on the edges.',
+      { id:'ada',   name:'Natural pine',    cost:0,  desc:'The hutch in natural pine.' },
+      { id:'cream', name:'Buttermilk paint', cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Creamy paint, worn edges.',
         cols:{ WoodDark:0xE6DCC2, Beam:0xD8CCB0, WoodLight:0xEFE6D0, Plank:0xD2C4A4, Plank2:0xC8B998 } },
-      { id:'sage',  name:'Sage paint',      cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Herb-garden green, with a cream back behind the jars.',
+      { id:'sage',  name:'Sage paint',      cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Herb green, cream back.',
         cols:{ WoodDark:0x7D8F6C, Beam:0x6E7F5E, WoodLight:0x93A582, Plank:0xE6DCC2, Plank2:0xDCD1B6 } },
-      { id:'red',   name:'Cranberry paint', cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Deep berry red, the cheeriest thing in the kitchen.',
+      { id:'red',   name:'Cranberry paint', cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Deep berry red.',
         cols:{ WoodDark:0x8E3530, Beam:0x7A2C28, WoodLight:0xA3433A, Plank:0xE6DCC2, Plank2:0xDCD1B6 } },
-      { id:'blue',  name:'Fjord blue',      cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Dusky blue paint with a pale back, like an old Norwegian dresser.',
+      { id:'blue',  name:'Fjord blue',      cost:45, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Dusky Norwegian blue.',
         cols:{ WoodDark:0x4C6A7E, Beam:0x405C6E, WoodLight:0x5E7E92, Plank:0xE2DCCB, Plank2:0xD8D1BE } },
     ] },
   { key:'top', name:'Shelf and table wood', view:[[-1.3, 1.9, 2.75], [-3.7, .9, -2.1]], mats:/^Wood$/,
     opts:[
-      { id:'ada',    name:'Oiled pine',          cost:0,  desc:'Plain oiled pine on the hutch\'s shelves and the table, scarred by many knives.' },
-      { id:'maple',  name:'Pale maple',          cost:30, pat:'grain', amt:.4, desc:'Light, smooth maple, scrubbed pale with salt.',
+      { id:'ada',    name:'Oiled pine',          cost:0,  desc:'Plain oiled pine.' },
+      { id:'maple',  name:'Pale maple',          cost:30, pat:'grain', amt:.4, desc:'Light, scrubbed maple.',
         cols:{ Wood:0xC49A64 } },
-      { id:'cherry', name:'Cherry',              cost:35, pat:'grain', amt:.35, desc:'Warm red-brown cherry that glows in the lamplight.',
+      { id:'cherry', name:'Cherry',              cost:35, pat:'grain', amt:.35, desc:'Warm red-brown cherry.',
         cols:{ Wood:0x8A4A2C } },
-      { id:'oak',    name:'Smoked oak',          cost:35, pat:'grain', amt:.3, desc:'Oak darkened over years of wood smoke, nearly the colour of strong coffee.',
+      { id:'oak',    name:'Smoked oak',          cost:35, pat:'grain', amt:.3, desc:'Smoke-darkened oak.',
         cols:{ Wood:0x4A3020 } },
-      { id:'cream',  name:'Painted cream',       cost:40, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Buttermilk paint, worn back to the wood where hands and plates rub.',
+      { id:'cream',  name:'Painted cream',       cost:40, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Buttermilk paint, worn.',
         cols:{ Wood:0xE6DCC2 } },
-      { id:'green',  name:'Painted moss green',  cost:40, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Old-fashioned green paint, chipped on the edges.',
+      { id:'green',  name:'Painted moss green',  cost:40, pat:'paint', amt:.4, sec:0x8A5A36, desc:'Old moss-green paint.',
         cols:{ Wood:0x6E7F5E } },
     ] },
-  { key:'soft', name:'Rugs and curtains', view:[[-.5, 1.75, -.3], [-2.5, .95, 2.2]], mats:/^(Rug[A-E]|Runner|Curtain|CurtainD|Valance)$/,
+  { key:'soft', name:'Rugs and runners', view:[[-.5, 1.75, -.3], [-2.5, .95, 2.2]], mats:/^(Rug[A-E]|Runner)$/,
     opts:[
-      { id:'ada',     name:'Cranberry',  cost:0,  desc:'Red runners and rust curtains, and the rug, once there is one.' },
-      { id:'pine',    name:'Evergreen',  cost:35, desc:'Deep greens with cream and a little red, like a wreath on the door.',
-        cols:{ RugA:0x3F6B55, RugB:0xE2C28A, RugC:0x2F4F3E, RugD:0xEDE3CC, RugE:0xA3433A, Runner:0x3F6B55, Curtain:0x3F5E48, CurtainD:0x2E4636, Valance:0x3F5E48 } },
-      { id:'saffron', name:'Saffron',    cost:35, desc:'Warm golds and oranges. Even a blizzard looks friendly through it.',
-        cols:{ RugA:0xD08A2A, RugB:0xE8C060, RugC:0xA8572E, RugD:0xF0E2C4, RugE:0x7E5A3A, Runner:0xD49A3A, Curtain:0xC98E35, CurtainD:0x9A6524, Valance:0xC08A34 } },
-      { id:'lake',    name:'Lake blue',  cost:35, desc:'Blues and greys with a cream border, cool and calm.',
-        cols:{ RugA:0x557A8C, RugB:0xC9D6DC, RugC:0x3E5A6C, RugD:0xEDE6D8, RugE:0x8C7A6A, Runner:0x557A8C, Curtain:0x4F6F86, CurtainD:0x3A5468, Valance:0x4F6F86 } },
-      { id:'heather', name:'Heather',    cost:35, desc:'Plum, rose and lavender, like a hillside in late summer.',
-        cols:{ RugA:0x8E5A7A, RugB:0xD8A6B0, RugC:0x6A4262, RugD:0xEDE0DC, RugE:0x9A8AB0, Runner:0x8E5A7A, Curtain:0x8A5676, CurtainD:0x67405A, Valance:0x8A5676 } },
+      { id:'ada',     name:'Cranberry',  cost:0,  desc:'Red runners, and the rug.' },
+      { id:'pine',    name:'Evergreen',  cost:35, desc:'Deep greens with cream.',
+        cols:{ RugA:0x3F6B55, RugB:0xE2C28A, RugC:0x2F4F3E, RugD:0xEDE3CC, RugE:0xA3433A, Runner:0x3F6B55 } },
+      { id:'saffron', name:'Saffron',    cost:35, desc:'Warm golds and oranges.',
+        cols:{ RugA:0xD08A2A, RugB:0xE8C060, RugC:0xA8572E, RugD:0xF0E2C4, RugE:0x7E5A3A, Runner:0xD49A3A } },
+      { id:'lake',    name:'Lake blue',  cost:35, desc:'Blues and greys, cool and calm.',
+        cols:{ RugA:0x557A8C, RugB:0xC9D6DC, RugC:0x3E5A6C, RugD:0xEDE6D8, RugE:0x8C7A6A, Runner:0x557A8C } },
+      { id:'heather', name:'Heather',    cost:35, desc:'Plum, rose and lavender.',
+        cols:{ RugA:0x8E5A7A, RugB:0xD8A6B0, RugC:0x6A4262, RugD:0xEDE0DC, RugE:0x9A8AB0, Runner:0x8E5A7A } },
+    ] },
+  { key:'curt', name:'Curtains', view:[[1.0, 1.7, .2], [-1.7, 1.5, 2.9]], mats:/^(Curtain|CurtainD|Valance)$/,
+    opts:[
+      { id:'ada',     name:'Rust red',   cost:0,  desc:'Ada\'s rust-red curtains.' },
+      { id:'pine',    name:'Evergreen',  cost:25, desc:'Deep forest green.', cols:{ Curtain:0x3F5E48, CurtainD:0x2E4636, Valance:0x3F5E48 } },
+      { id:'saffron', name:'Saffron',    cost:25, desc:'Warm gold.', cols:{ Curtain:0xC98E35, CurtainD:0x9A6524, Valance:0xC08A34 } },
+      { id:'lake',    name:'Lake blue',  cost:25, desc:'Cool blue-grey.', cols:{ Curtain:0x4F6F86, CurtainD:0x3A5468, Valance:0x4F6F86 } },
+      { id:'heather', name:'Heather',    cost:25, desc:'Soft plum.', cols:{ Curtain:0x8A5676, CurtainD:0x67405A, Valance:0x8A5676 } },
+      { id:'cream',   name:'Linen',      cost:25, desc:'Undyed cream linen.', cols:{ Curtain:0xE6DCC6, CurtainD:0xC9BCA2, Valance:0xE6DCC6 } },
+      { id:'plaid',   name:'Red plaid',  cost:35, pat:'plaid', amt:.75, sec:0x2A1D18, desc:'Red and black checks.', cols:{ Curtain:0xA3352C, CurtainD:0x7E2A22, Valance:0xA3352C } },
     ] },
 ];
 const DECOR_PATS = { grain:1, wash:2, paint:3, check:4, tile:5, stone:6, marble:7, plaid:8, tweed:9, cord:10, brick:11, carpet:12, slab:13 };
@@ -9492,11 +9629,15 @@ function decorTargets(key, rescan){
   else if (key === 'fabric') furnRoots.forEach(r => grab(r));
   else if (key === 'cab') grab(hutch);
   else if (key === 'top'){ grab(hutch); grab(table); }
-  else if (key === 'soft'){ grab(rug); scene.children.forEach(r => grab(r, inCabin)); }
+  else if (key === 'soft' || key === 'curt'){ if (key === 'soft') grab(rug); scene.children.forEach(r => grab(r, inCabin)); }
   // a material shared by meshes under different ids (say every dining cushion) is one target, under the first id
   return list;
 }
-const decorG = () => (G.decor = G.decor || { own:{}, sel:{} });
+function decorG(){
+  const D = G.decor = G.decor || { own:{}, sel:{} };
+  if (D.sel.soft && !('curt' in D.sel)){ D.sel.curt = D.sel.soft; if (D.sel.soft !== 'ada') D.own['curt.' + D.sel.soft] = true; }   // saves from before the curtains had their own category keep their colour
+  return D;
+}
 const decorOwned = (cat, id) => id === 'ada' || !!decorG().own[cat + '.' + id];
 // paint the cabin: the chosen finish of each category, or `try_` ({ cat, id }) to preview one without keeping it
 function applyDecor(try_){
@@ -9816,10 +9957,14 @@ const SFX = {
   sip(){ noiseHit({ dur:.3, type:'bandpass', freq:700, q:2, vol:.12, buf:'brown' }); tone({ t:.35, freq:440, to:660, dur:.25, vol:.06 }); },
   gift(){ [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ t:i * .1, freq:f, dur:.8, vol:.08, verb:.5 })); },
   nail(){ for (let i = 0; i < 3; i++){ tone({ t:i * .16, freq:1800, to:1400, dur:.05, type:'square', vol:.04 }); noiseHit({ t:i * .16, dur:.04, type:'bandpass', freq:2500, vol:.25 }); } SFX.wood(); },
-  step(outside, soft){
-    // footsteps: a heel, then the roll onto the toe, a little different every time, left and right in turn
-    const run = keys.ShiftLeft || keys.ShiftRight, v = (soft ? .45 : 1) * (run ? 1.2 : 1) * (.85 + Math.random() * .3) * (outside ? 1.3 : .55), pan = (stepSide = -stepSide) * .14;
-    const dock = outside && Math.abs(player.pos.x - POND.dockX) < .7 && player.pos.z < POND.dock0 + .3 && player.pos.z > POND.dock1 - .3;
+  step(outside, soft, at){
+    // footsteps: a heel, then the roll onto the toe, a little different every time, left and right in turn.
+    // `at` is someone else's foot ({ x, z, vol, pan }): the same sounds, from where they are (npcStep)
+    const px = at ? at.x : player.pos.x, pz = at ? at.z : player.pos.z;
+    const run = !at && (keys.ShiftLeft || keys.ShiftRight), v = (soft ? .45 : 1) * (run ? 1.2 : 1) * (.85 + Math.random() * .3) * (outside ? 1.3 : .55) * (at ? at.vol : 1), pan = at ? at.pan : (stepSide = -stepSide) * .14;
+    const dock = outside && Math.abs(px - POND.dockX) < .7 && pz < POND.dock0 + .3 && pz > POND.dock1 - .3;
+    const boards = outside && !dock && px > -4.6 && px < 4.6 && pz > 3.1 && pz < 5.35 && snowLvlAt(px, pz) < .12;   // the swept porch: boots on planks
+    if (boards){ woodTap(0, 140 + Math.random() * 40, .6 * v, pan); woodTap(.07, 230 + Math.random() * 60, .28 * v, pan); noiseHit({ dur:.06, type:'lowpass', freq:480, vol:.12 * v, buf:'brown', verb:.1 }); return; }
     if (dock){   // hollow boards over water
       woodTap(0, 120 + Math.random() * 30, .7 * v, pan); woodTap(.06, 190 + Math.random() * 40, .35 * v, pan);
       tone({ freq:95 + Math.random() * 15, to:70, dur:.18, vol:.06 * v, verb:.25 });
@@ -9827,7 +9972,7 @@ const SFX = {
       return;
     }
     if (outside){
-      const wadeLvl = snowLvlAt(player.pos.x, player.pos.z), deep = wadeLvl > .25, cold = N && (N.event === 'coldsnap' || N.event === 'clear');
+      const wadeLvl = snowLvlAt(px, pz), deep = wadeLvl > .25, cold = N && (N.event === 'coldsnap' || N.event === 'clear');
       // the heel packs the snow down: a soft whump under a dense crunch
       noiseHit({ dur:deep ? .2 : .12, type:'lowpass', freq:deep ? 260 : 340, vol:(deep ? .16 : .11) * v, buf:'brown', verb:.03 });
       const n1 = (deep ? 16 : 11) + (Math.random() * 6 | 0);
@@ -9843,7 +9988,7 @@ const SFX = {
       tone({ freq:105 + Math.random() * 20, to:72, dur:.11, vol:.07 * v, verb:.14 });
       woodTap(.004, 170 + Math.random() * 50, .5 * v, pan); woodTap(.07 + Math.random() * .02, 260 + Math.random() * 70, .24 * v, pan);
       noiseHit({ t:.075, dur:.03, type:'bandpass', freq:2400, q:1.2, vol:.025 * v, verb:.05 });   // a scuff of leather
-      if (Math.random() < .08) SFX.creakSmall();
+      if (!at && Math.random() < .08) SFX.creakSmall();
     }
   },
   serve(){
@@ -10193,7 +10338,18 @@ const isOutside = () => outsideAt(player.pos.x, player.pos.z);
 function seatTaken(st){
   return st.guest != null && guests.some(g => g.seat === st.guest && g.state !== 'none' && g.state !== 'knocking' && !g.inLoft && g.anim !== 'toloft');   // gone up to the loft: the chair's free
 }
+// sitting down and getting up ease the view over half a second from where it was, instead of snapping into the seat
+const CAM_BLEND = { on:false, t0:0, dur:.5, pos:new THREE.Vector3(), yaw:0, pitch:0 };
+function camBlendStart(dur){ Object.assign(CAM_BLEND, { on:true, t0:performance.now(), dur, yaw:camera.rotation.y, pitch:camera.rotation.x }); CAM_BLEND.pos.copy(camera.position); }
+function camBlendApply(){
+  if (!CAM_BLEND.on) return;
+  const k = clamp((performance.now() - CAM_BLEND.t0) / 1000 / CAM_BLEND.dur, 0, 1), e = k * k * (3 - 2 * k), dip = Math.sin(k * Math.PI) * .04;   // a little settle in the middle
+  camera.position.set(lerp(CAM_BLEND.pos.x, camera.position.x, e), lerp(CAM_BLEND.pos.y, camera.position.y, e) - dip, lerp(CAM_BLEND.pos.z, camera.position.z, e));
+  camera.rotation.set(lerp(CAM_BLEND.pitch, camera.rotation.x, e), CAM_BLEND.yaw + angDiff(camera.rotation.y, CAM_BLEND.yaw) * e, 0);
+  if (k >= 1) CAM_BLEND.on = false;
+}
 function sitDown(st){
+  camBlendStart(.55);
   const ry = st.ry(), fx = Math.sin(ry), fz = Math.cos(ry);
   player.seat = st; player.rockT = 0;
   player.pos.set(st.p[0] + fx * .05, 0, st.p[1] + fz * .05);
@@ -10205,7 +10361,7 @@ function sitDown(st){
 }
 function standUp(){
   const st = player.seat; if (!st) return;
-  player.seat = null;
+  camBlendStart(.45); player.seat = null;
   const ry = st.ry(), fx = Math.sin(ry), fz = Math.cos(ry);
   player.pos.set(st.p[0] + fx * .75, 0, st.p[1] + fz * .75); collide(player.pos);
   if (st.rock) st.rk().rotation.x = 0;
@@ -10260,12 +10416,13 @@ function updateCamera(t){
     const fwd = .1 + Math.sin(rk) * .55, up = st.eye - (1 - Math.cos(rk)) * .5;
     camera.position.set(st.p[0] + fx * fwd, up, st.p[1] + fz * fwd);
     camera.rotation.set(player.pitch + rk * .5, player.yaw, 0);
-    return;
+    camBlendApply(); return;
   }
   const bb = settings.bob ?? 1, bobY = Math.sin(player.bob) * .035 * bb, bobX = Math.cos(player.bob * .5) * .02 * bb;
   const sh = player.shake; player.shake = Math.max(0, sh - .016 * 3);
   camera.position.set(player.pos.x + bobX, EYE - player.crouch * .55 + player.y + bobY - (N && N.faint ? N.faint * .8 : 0), player.pos.z);
   camera.rotation.set(player.pitch + (Math.random() - .5) * sh * .05, player.yaw + (Math.random() - .5) * sh * .05, 0);
+  camBlendApply();
 }
 
 /* =========================================================
@@ -10359,7 +10516,7 @@ const placedLight = new THREE.PointLight(0xFFB15A, 0, 7, 1.7); placedLight.posit
 const _lsRay = new THREE.Raycaster(); _lsRay.camera = camera; const _lsV = new THREE.Vector3(), _lsD = new THREE.Vector3(0, -1, 0);
 function lanternSolid(o){   // what a lantern can stand on or bump into: real, visible, solid things (not people, the cat, glints or the lantern itself)
   if (!o.isMesh || o.isSprite || !shown(o) || !o.material || o.material.visible === false || (o.material.transparent && o.material.opacity < .5)) return false;
-  for (let a = o; a; a = a.parent){ if (a === placedLantern || a === cat || (a.userData && a.userData.glb)) return false; const id = a.userData && a.userData.id; if (id && (id.startsWith('guest') || id.startsWith('glint'))) return false; }
+  for (let a = o; a; a = a.parent){ if (a === placedLantern || a === cat || (a.userData && a.userData.carried) || (a.userData && a.userData.glb)) return false; const id = a.userData && a.userData.id; if (id && (id.startsWith('guest') || id.startsWith('glint'))) return false; }
   return true;
 }
 function lanternFloor(x, z, top){   // the first level surface straight down at (x, z), from 'top'
@@ -10486,6 +10643,8 @@ function promptFor(id){
   if (id.startsWith('glint')){ const G2 = glints[+id.slice(5)]; return G2 && !G2.found && G2.s.visible ? ['Something glints in the snow', 'pick it up'] : null; }
   if (id === 'porchv') return porchPrompt();
   if (id.startsWith('potty')) return pottyPrompt(+id.slice(5));
+  if (id.startsWith('deco')){ const D = DECO_MOVE[+id.slice(4)]; return !D || decoHeld() ? null : N.crate || N.log || CAT.carried ? ['Your arms are full', '', true] : ['Pick up ' + D.what, KEY('G') + ' sets it down']; }
+  if (id.startsWith('curtain')) return curtainsOpen(+id.slice(7)) ? ['Draw the curtains', ''] : ['Open the curtains', ''];
   if (id === 'mailman'){ if (!MAIL.p || MAIL.ph === 'out') return null; if (MAIL.ph === 'linger' && N.bowl && !MAIL.fed && N.sel === 'bowl') return ['Give Hob the bowl', 'he would never ask, but he is cold']; return ['Talk to Hob, the mail carrier', MAIL.ph === 'linger' ? 'your supplies are by the porch steps' : 'he is bringing your supply order']; }
   if (id === 'vshelf'){ const n = Object.keys(G.visitGifts || {}).length; return ["The visitors' shelf", n ? n + ' of 9 gifts from special visitors' : 'Empty, for now. Special visitors leave gifts here', true]; }
   if (id.startsWith('keep')){ const k = G.keepsakes[+id.slice(4)]; return k ? [KEEPSAKES[k.kind][0].toUpperCase() + KEEPSAKES[k.kind].slice(1), 'from ' + k.from + ', night ' + k.night, true] : null; }
@@ -10500,6 +10659,7 @@ function promptFor(id){
     case 'woodpile': if (N.log) return ['Stack the log', N.pile + ' in the pile']; return N.pile > 0 ? ['Take a log', N.pile + ' left in the pile'] : ['The woodpile is empty', 'Fell a pine in the yard with the axe', true];
     case 'block':
       if (N.blockLog) return holding('axe') ? ['', ''] : null;   // no label: the crosshair still lights up and E / click swings
+      if (!N.log && G.hasAxe && holding('axe')) return ['Leave the axe on the block', ''];
       return N.log ? ['Set the log on the block', ''] : ['Chopping block', 'Bring a log from the woodpile', true];
     case 'pantry': if (G.stock <= 0 && !hasBasket()) return ['The pantry is bare', crates.length ? 'A supply crate is waiting by the porch steps' : 'Order a supply crate from the store (B)', true];
       return ['The pantry', 'Look at an ingredient on the shelves to put it in your basket', true];
@@ -10532,7 +10692,6 @@ function promptFor(id){
     case 'mailbox': return G.mail && G.mail.length ? ['Check the mail', 'a letter from ' + G.mail[0].from + (G.mail.length > 1 ? ' and ' + (G.mail.length - 1) + ' more' : '')] : ['The mailbox', 'empty tonight', true];
     case 'tree': return [treeOn ? 'Unplug the tree lights' : 'Plug in the tree lights', ''];
     case 'chest': return N.blanket ? ['Put the quilt back', ''] : handsFull() ? ['Supply chest', 'Your hands are full', true] : ['Take a quilt and scarf', coldGuest() ? 'for ' + coldGuest().data.name + ', who is freezing' : 'for a guest who comes in cold'];
-    case 'coat': return N.coat ? ['Hang up the coat', ''] : ['Put on the wool coat', 'halves the cold outside'];
     case 'bed':
       if (canSleep()) return ['Sleep until morning', ''];
       return ['Not yet', guests.some(g => g.state === 'none' || g.state === 'knocking') ? 'Someone is still on the way'
@@ -10552,7 +10711,7 @@ function promptFor(id){
       { const b = N.ovenB || 0; return N.cookies > 0 ? ['Your hands are full of cookies', '', true] : ['Take out the cookies', b < .37 ? 'still pale' : b <= .63 ? 'golden: now!' : b <= 1 ? 'getting dark' : 'burning!']; }
     case 'axe': return G.hasAxe ? null : ['Pick up the axe', 'for splitting logs and felling pines'];
     case 'rodrack': return G.hasRod ? null : ["Take Ada's fishing rod", 'cast it from the end of the dock'];
-    case 'shovel': return G.hasShovel ? null : ['Take the snow shovel', 'for digging out drifts'];
+    case 'shovel': return G.hasShovel ? (MG.scoop ? null : ['Lean the shovel back here', '']) : ['Take the snow shovel', 'for digging out drifts'];
     case 'guestChair': return null;
   }
   return null;
@@ -10574,6 +10733,8 @@ function interactNow(byKey){
     return; }
   if (id && id.startsWith('dcrate')){ takeDroppedCrate(id); return; }
   if (id === 'porchv'){ const pr = porchPrompt(); if (pr && !pr[2]) porchFeed(); else SFX.wood(); return; }
+  if (id && id.startsWith('deco')){ const pr = promptFor(id); if (pr && !pr[2]) pickUpDeco(+id.slice(4)); else SFX.wood(); return; }
+  if (id && id.startsWith('curtain')){ toggleCurtain(+id.slice(7)); return; }
   if (id && id.startsWith('potty')){ const pr = pottyPrompt(+id.slice(5)); if (pr && !pr[2]) pottyScrub(+id.slice(5)); else SFX.wood(); return; }
   if (id === 'mailman'){ mailTalk(); return; }
   if (id === 'opensign'){ openForTheNight(); return; }
@@ -10619,6 +10780,7 @@ function interactNow(byKey){
     case 'fire': N.fedFire = true; N.wood--; { const birch = (N.birchWood || 0) > 0; if (birch) N.birchWood--; N.fire = Math.min(100, N.fire + (birch ? 34 : 22)); if (birch) toast('The birch catches with a bright, clean flame.'); } SFX.whoosh(); for (let i = 0; i < 25; i++) emit(embers, (R() - .5) * .5, .4, -2.6, (R() - .5) * .6, 1 + R() * 1.5, (R() - .5) * .4 + .2, 1.5 + R()); toast('The fire roars up.'); break;
     case 'woodpile': if (N.log){ N.log = false; N.pile++; } else { N.pile--; N.log = true; } SFX.wood(); updatePile(); break;
     case 'block':
+      if (!N.blockLog && !N.log && G.hasAxe && holding('axe')){ putToolBack('axe'); break; }
       if (!N.blockLog){ MG.axeT = null; N.log = false; N.blockLog = true; blockLog.visible = true; blockLog.rotation.y = R() * 6; SFX.thud();
         if (G.hasAxe){ N.sel = 'axe'; N.handsFree = false; }   // the log is on the block: the axe comes to hand
         // now and then the log is something special: a gnarled knot that fights the axe, or a pale birch log that splits like butter
@@ -10660,10 +10822,9 @@ function interactNow(byKey){
     case 'bed': sleep(); break;
     case 'chest': if (N.blanket){ N.blanket = false; SFX.thud(); toast('You fold the quilt back into the chest.'); break; } N.blanket = true; SFX.pickup(); toast(coldGuest() ? 'A quilt and a wool scarf. Bring them to ' + coldGuest().data.name + '.' : 'A quilt and a wool scarf, for anyone who comes in frozen.'); break;
     case 'mailbox': readMail(); break;
-    case 'coat': N.coat = !N.coat; SFX.pickup(); toast(N.coat ? 'You shrug on the heavy wool coat. The cold bites half as hard outside.' : 'You hang the coat back on its hook.'); break;
     case 'rodrack': if (!G.hasRod){ G.hasRod = true; N.sel = 'rod'; saveGame(); SFX.pickup(); updateRackRod(); refreshHands(); toast("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water."); } break;
     case 'axe': G.hasAxe = true; saveGame(); SFX.pickup(); toast('You take the axe. Scroll, press Q or a number key to switch what you hold.'); break;
-    case 'shovel': G.hasShovel = true; saveGame(); SFX.pickup(); toast('You take the snow shovel. Look down at the snow and hold left click to dig.'); break;
+    case 'shovel': if (G.hasShovel){ putToolBack('shovel'); break; } G.hasShovel = true; saveGame(); SFX.pickup(); toast('You take the snow shovel. Look down at the snow and hold left click to dig.'); break;
     case 'dough': startDough(); break;
     case 'oven':
       if (N.oven === 'empty' && N.dough){ N.dough = false; N.oven = 'baking'; N.ovenT = 0; N.ovenB = 0; N.ovenType = N.doughType || 'choc'; N.ovenMade = N.doughMade || 6; N.ovenPerf = N.doughPerf || 0; SFX.thud(); refreshHands(); toast('Into the Dutch oven they go. Keep the fire hot, and pull them out when they are golden.'); }
@@ -11458,6 +11619,7 @@ const LIVED = {};
 function placeExtra(name, key, pos, ry = 0, scale = [1, 1, 1]){
   const m = extraClone(name); if (!m) return null;
   m.position.set(...pos); m.rotation.y = ry; m.scale.set(...scale); m.visible = false; lived.add(m); (LIVED[key] = LIVED[key] || []).push(m);
+  if (name === 'Up_window' && CURTAINS.length) m.traverse(o => { if (o.isMesh && /^Curtain/.test(o.name)) o.visible = false; });   // the curtains on every window replace its tied-back pair
   m.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Pane'){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .14; o.material.depthWrite = false; o.castShadow = false; } });   // the inner pane is glass you can see through
   return m;
 }
@@ -12196,7 +12358,7 @@ function nbDrawFish(x, page, side){
     do x.font = '600 ' + fs + 'px ' + NB_FONT; while (x.measureText(name).width > right - tx && (fs -= 2) > 26);   // a long name writes smaller, never cut
     x.fillText(name, tx, nbRule(row));
     x.font = NB_B + NB_FS.small + 'px ' + NB_FONT; x.fillStyle = RY.col; x.fillText(RY.label, tx, nbRule(row + 1));
-    if (known){ const lw = x.measureText(RY.label).width; x.fillStyle = NB_PENCIL; x.font = NB_FS.small + 'px ' + NB_FONT; x.fillText(' · caught ' + n, tx + lw, nbRule(row + 1)); }
+    if (known){ const lw = x.measureText(RY.label).width; x.fillStyle = NB_PENCIL; x.font = NB_FS.small + 'px ' + NB_FONT; const cw = ' · caught ' + n; x.fillText(x.measureText(cw).width > right - tx - lw ? ' · ×' + n : cw, tx + lw, nbRule(row + 1)); }   // short form where the rarity name is long
     x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = known ? NB_INK : NB_PENCIL;
     const note = known ? F.desc : k === 'golden' ? 'They say something golden lives down there.' : k === 'sturgeon' ? 'Ada wrote about something old and whiskered, deep down.' : 'Not caught yet.';
     nbWrap(x, note, right - left).slice(0, 3).forEach((ln, j) => x.fillText(ln, left, nbRule(row + 2 + j)));
@@ -12319,9 +12481,9 @@ function simulate(dt){
   const before = N.cabin; N.cabin += (target - N.cabin) * rate * dt * 2;
   N.cabinRate = lerp(N.cabinRate || 0, (N.cabin - before) / Math.max(dt, 1e-3), Math.min(1, dt * 2));
   // body warmth
-  if (isOutside()) N.body -= (easy ? .5 : 1) * (.55 + s * .9) * (N.coat ? .5 : 1) * (N.lantern && N.sel === 'lantern' ? .85 : 1) * (G.gifts.mittens ? .6 : 1) * (N.cozy > 0 ? .5 : 1) * (U('path') ? .8 : 1) * dt;
-  if (nearPit()){ N.body += (78 - N.body) * .06 * dt + (isOutside() ? (.55 + s * .9) * (N.coat ? .5 : 1) * dt * .9 : 0); }   // the fire pit does the same
-  if (nearBrazier()){ N.body += (78 - N.body) * .07 * dt + (isOutside() ? (.55 + s * .9) * (N.coat ? .5 : 1) * dt * .9 : 0); }   // the brazier more than cancels the cold
+  if (isOutside()) N.body -= (easy ? .5 : 1) * (.55 + s * .9) * (N.lantern && N.sel === 'lantern' ? .85 : 1) * (G.gifts.mittens ? .6 : 1) * (N.cozy > 0 ? .5 : 1) * (U('path') ? .8 : 1) * dt;
+  if (nearPit()){ N.body += (78 - N.body) * .06 * dt + (isOutside() ? (.55 + s * .9) * dt * .9 : 0); }   // the fire pit does the same
+  if (nearBrazier()){ N.body += (78 - N.body) * .07 * dt + (isOutside() ? (.55 + s * .9) * dt * .9 : 0); }   // the brazier more than cancels the cold
   N.cozy = Math.max(0, N.cozy - dt);
   if (N.oven === 'baking' && N.fire >= 25){ N.ovenT += dt / 18; if (N.ovenT >= 1){ N.oven = 'ready'; N.ovenB = 0; } }
   if (N.oven === 'ready' && N.fire >= 15){ const was = N.ovenB || 0; N.ovenB = Math.min(1.4, was + dt / 11);   // about four golden seconds in an eleven-second bake
@@ -12333,7 +12495,7 @@ function simulate(dt){
   N.body = clamp(N.body, 0, 100);
   // gentle reminders on the way down (the cold no longer slows you or makes you pass out)
   if (isOutside()){
-    if (N.body < 30 && !N.warn30){ N.warn30 = true; toast(N.coat ? 'Your hands are going numb. Time to head in.' : 'Your hands are going numb. Head inside, and grab the coat by the door next time.'); }
+    if (N.body < 30 && !N.warn30){ N.warn30 = true; toast('Your hands are going numb. Time to head in by the fire.'); }
     if (N.body < 15 && !N.warn15){ N.warn15 = true; toast('Brr! The fire would feel lovely right now.'); }
   }
   if (N.body > 40){ N.warn30 = N.warn15 = false; }
@@ -12364,7 +12526,7 @@ function faint(){
     N.body = 55; N.fire = Math.max(N.fire, 35); N.freezeT = 0; N.warn30 = N.warn15 = false;   // you keep what you were carrying
     if (N.doorOpen) toggleDoor();
     $('#fade').classList.remove('on'); mode = 'play';
-    toast(`You wake up by the hearth, wrapped in a quilt. ${G.catName} is curled on your chest, keeping you warm.` + (N.coat ? '' : ' (The coat by the door halves the cold outside.)'));
+    toast(`You wake up by the hearth, wrapped in a quilt. ${G.catName} is curled on your chest, keeping you warm.`);
   }, 2200);
 }
 
@@ -12524,7 +12686,7 @@ const LESSONS = [
   { key:'bed', when:() => canSleep() && !anyKnocking(), goal:'Go to bed', hint:() => 'Everyone is fed · the bed is by the record player · ' + USE + ' to sleep until morning',
     at:() => BED_AT, glow:() => 'bed', done:() => !!N.slept, max:300 },
   { key:'warm', when:() => isOutside() && N.body < 45, goal:'Warm up', meter:'#mYou',
-    hint:() => 'You are getting cold · head in to the fire' + (N.coat ? '' : ' · the wool coat by the door halves the cold outside'),
+    hint:() => 'You are getting cold · head in to the fire',
     at:() => isOutside() ? DOOR_AT : null, glow:() => isOutside() ? 'door' : null, done:() => !isOutside(), max:90 },
   { key:'quest', when:() => guests.some(g => questMark(g)), goal:'Someone needs a hand',
     hint:() => '"!" over a head is a favour to ask · "?" means they are waiting for what you promised · look at them · ' + USE,
@@ -12547,6 +12709,7 @@ const LESSONS = [
   { key:'fishpage', when:() => G.fish && G.fish.total >= 2 && fishBag().length >= 2 && N.time > 15, goal:'Look at your fish', hint:() => KEY('J') + ' then ' + KEY('6') + ' · every fish in the pond, and Old Halvard buys them', done:() => G.learned.fishSeen, max:40 },
   { key:'lanterndown', when:() => N.lantern && N.sel === 'lantern' && isOutside() && N.time > 10, goal:'Set the lantern down', hint:() => KEY('G') + ' stands it where you look, still lit · ' + KEY('E') + ' picks it up again', done:() => G.learned.lanternDown, max:30 },
   { key:'decor', when:() => G.night >= 3 && G.learned.shopOpened && G.coins >= 30 && N.time > 20, goal:'Make the cabin yours', hint:() => KEY('B') + ' then Decorate · try new walls, floors and fabrics on the cabin before you buy', done:() => G.learned.decorated, max:40 },
+  { key:'decomove', when:() => U('plants') && G.night >= 2 && N.time > 30 && !isOutside(), goal:'Move a plant', hint:() => 'Look at a potted plant and ' + USE + ' · ' + KEY('G') + ' sets it down anywhere level', glow:() => 'deco0', done:() => G.learned.decoMoved, max:40 },
   { key:'logbook', when:() => G.logbook && Object.keys(G.logbook).length >= 3 && N.time > 30, goal:'Look through the logbook', hint:() => KEY('J') + ' then ' + KEY('4') + ' · everyone you have met so far', done:() => G.learned.logbookSeen, max:40 },
   { key:'snow', when:() => G.night === 1 && snowedIn() > .25, goal:'Shovel the path', hint:() => !G.hasShovel ? 'Take the snow shovel by the front door · ' + USE : 'Outside, look down at the snow · hold ' + KEY('Left click') + ' to dig',
     at:() => !G.hasShovel ? DOOR_AT : null, glow:() => !G.hasShovel ? 'shovel' : null, done:() => snowClearFrac() > .7, max:70 },
@@ -12693,14 +12856,13 @@ function updateHud(t){
   setM('#mFire', N.fire, ['Out', 'Embers', 'Low', 'Crackling', 'Roaring']);
   setM('#mCabin', N.cabin, ['Freezing', 'Chilly', 'Cool', 'Cozy', 'Toasty']);
   setM('#mYou', N.body, ['Frozen', 'Shivering', 'Cold', 'Warm', 'Toasty']);
-  { const w = $('#mYou .word'); if (N.coat) w.textContent += ' · coat';  }
   { const r = N.cabinRate || 0, w = $('#mCabin .word'); w.textContent += r < -.25 ? ' ↓↓' : r < -.06 ? ' ↓' : r > .06 ? ' ↑' : ''; }   // which way the warmth is heading
 }
 /* ---------- The keeper's notebook (J) ----------
    Tonight's jobs live in a little leather journal instead of a list on the screen. J raises it in both mittens (the
    Blender model Item_notebook, assets/notebook.json); J or Esc lowers it. Four paper tabs along the top split it into
    sections: Jobs (tonight's chores on the left, guests and their wishes on the right), Recipes (one page per dish,
-   with what goes in and how), Notes (what just happened, and a page of reminders) and the Logbook (every character
+   with what goes in and how), Notes (what just happened, and a page of controls) and the Logbook (every character
    on the mountain: a question mark until you meet them, then their name and portrait). A / D, the wheel, E, or holding
    the mouse button and dragging the page sideways turn it, a real sheet curling over the gutter; 1 2 3 4 or Tab jump to a tab.
    Nothing here decides whether a job is done: the game does. When the notebook is in view, jobs the game has marked
@@ -12840,7 +13002,7 @@ function nbBookPages(){
   const P = [{ tab:0, kind:'jobs' }, { tab:0, kind:'guests' }];
   const R = [...nbRecipeKeys().map(k => ({ tab:1, kind:'recipe', k })), { tab:1, kind:'cookies' }, { tab:1, kind:'cocoa' }];
   if (R.length % 2) R.push({ tab:1, kind:'pantry' });
-  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'reminders' }, ...logPages(), ...questPages(), ...fishPages());
+  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'controls' }, ...logPages(), ...questPages(), ...fishPages());
   return P;
 }
 const nbSpreads = () => nbBookPages().length / 2;
@@ -12971,8 +13133,9 @@ function nbSprite(x, name, cx, cy, size, faded){
   x.save(); x.imageSmoothingEnabled = false; if (faded){ x.globalAlpha = .5; x.filter = 'grayscale(1) sepia(.35)'; }
   x.drawImage(c, Math.round(cx - s / 2), Math.round(cy - s / 2), s, s); x.restore();
 }
-function nbSteps(x, steps, left, right, row){   // numbered steps, one ruled line each (a long one runs on to the next)
-  x.font = NB_B + NB_FS.body * .86 + 'px ' + NB_FONT;
+function nbSteps(x, steps, left, right, row){   // numbered steps, one ruled line each (a long one runs on to the next); smaller writing if they'd run off the page
+  let fs = NB_FS.body * .86; x.font = NB_B + fs + 'px ' + NB_FONT;
+  while (fs > 22 && row + steps.reduce((n, st) => n + nbWrap(x, st, right - left - 44).length, 0) > NB_ROWS){ fs -= 1; x.font = NB_B + fs + 'px ' + NB_FONT; }
   steps.forEach((st, i) => { const lines = nbWrap(x, st, right - left - 44); x.fillStyle = NB_BROWN; x.fillText((i + 1) + '.', left, nbRule(row)); x.fillStyle = NB_INK;
     lines.forEach((ln, j) => x.fillText(ln, left + 40, nbRule(row + j))); row += lines.length; });
   return row;
@@ -13001,10 +13164,12 @@ function nbIngredient(x, i, opt, has, left, right, row){
   nbSprite(x, I.px || i, left + 22, y - 12, 48, !has);
   x.font = NB_B + NB_FS.body * .92 + 'px ' + NB_FONT; x.fillStyle = has ? NB_INK : NB_PENCIL; x.fillText(I.word, left + 60, y);
   let tx = left + 60 + x.measureText(I.word).width + 12;
-  if (opt){ x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('(optional)', tx, y); }
+  if (opt){ x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = NB_PENCIL; x.fillText('(extra)', tx, y); tx += x.measureText('(extra)').width + 12; }
   if (!has) return;   // a recipe you haven't learned doesn't say what's on the shelf
   const [ok, word] = nbHave(i);
-  x.font = NB_FS.small + 'px ' + NB_FONT; x.textAlign = 'right'; x.fillStyle = ok ? NB_PENCIL : NB_RED; x.fillText(word, right - (ok ? 30 : 0), y); x.textAlign = 'left';
+  x.font = NB_FS.small + 'px ' + NB_FONT; x.textAlign = 'right'; x.fillStyle = ok ? NB_PENCIL : NB_RED;
+  if (right - (ok ? 30 : 0) - x.measureText(word).width > tx) x.fillText(word, right - (ok ? 30 : 0), y);   // no room beside a long name: the tick says it
+  x.textAlign = 'left';
   if (ok){ x.save(); x.translate(right - 12, y - 10); x.scale(.62, .62); nbTick(x, 0, 0, 1); x.restore(); }
 }
 function nbDrawRecipe(x, k, side){
@@ -13021,7 +13186,7 @@ function nbDrawRecipe(x, k, side){
   P.core.forEach(i => nbIngredient(x, i, false, has, left, right, row++)); nbIngredient(x, P.extra, true, has, left, right, row++);
   if (!has) return;
   nbHead(x, 'How', left, nbRule(row), w + .3); row++;
-  const steps = [...(k === 'fishstew' ? ['Catch a fish at the pond out back.'] : []), 'Fill a basket off the pantry shelves.', 'Tip the basket into the pot on the hearth.', 'Stir when it bubbles up, then let go of the ladle and season it: a pinch of salt, then herbs.', 'Ladle it into bowls and serve it warm.'];
+  const steps = [...(k === 'fishstew' ? ['Catch a fish off the dock.'] : []), 'E on each one at the pantry.', 'E on the pot to tip them in.', 'Hold E on the pot, circle the mouse.', 'Let go. Click on gold: salt, herbs.', 'E on the pot for a bowl.', 'E on a guest to serve it.'];
   row = nbSteps(x, steps, left, right, row);
   const who = guests.filter(g => g.data.likes === k && pending(g).includes('food') && g.state !== 'none').map(g => g.data.name);
   const avoid = guests.filter(g => g.avoid && pending(g).includes('food') && ING[P.extra].avoid === g.avoid.key && g.state !== 'none').map(g => g.data.name);
@@ -13039,7 +13204,7 @@ function nbDrawCookies(x, side){
     x.font = NB_FS.body * .92 + 'px ' + NB_FONT; x.fillStyle = ok ? NB_INK : NB_PENCIL; x.fillText('· ' + COOKIE[c].name, left + 4, y);
     if (!ok){ x.font = NB_FS.small + 'px ' + NB_FONT; x.textAlign = 'right'; x.fillText('at the store', right, y); x.textAlign = 'left'; } });
   nbHead(x, 'How', left, nbRule(row), .6); row++;
-  row = nbSteps(x, ['Roll out dough at the table.', 'Bake it in the Dutch oven on the hearth.', 'Take them out golden, before they burn.', 'Share them, or press F to eat one.'], left, right, row);
+  row = nbSteps(x, ['E on the dough bowl by the table.', 'Mouse picks a kind, click to start.', 'Click as the scoop is on each mark.', 'E on the Dutch oven to bake.', 'E again when they are golden.', 'E on a guest, or F to eat one.'], left, right, row);
   const fans = guests.filter(g => pending(g).includes('sweet') && g.state !== 'none').map(g => g.data.name + ' loves ' + COOKIE[cookieFav(g)].pl);
   fans.slice(0, 3).forEach(t => { if (row < NB_ROWS) row = nbRedNote(x, '♥ ' + t + '.', left, right, row); });
 }
@@ -13048,8 +13213,8 @@ function nbDrawCocoa(x, side){
   nbSprite(x, 'cocoa', right - 76, 112, 144);
   nbTitle(x, 'Hot cocoa', side);
   let row = 0; nbHead(x, 'How', left, nbRule(row), .4); row++;
-  row = nbSteps(x, ['Put the kettle on the hearth, left of the fire.', 'Wait for it to whistle.', 'Pour a mug. Stop at the line.', 'Drop in the marshmallows.', 'Hand it over, or press F to drink it.'], left, right, row) + 1;
-  row = nbPencil(x, 'Some guests like it filled right to the brim. Hold on a little longer than feels safe.', left, right, row);
+  row = nbSteps(x, ['E on the kettle by the fire.', 'When it whistles, E again.', 'Mouse up to pour. Stop on the line.', 'Click to drop the marshmallows.', 'E on a guest, or F to drink it.'], left, right, row) + 1;
+  row = nbPencil(x, 'Some guests want it to the brim.', left, right, row);
   const want = guests.filter(g => pending(g).includes('cocoa') && g.state !== 'none').map(g => g.data.name);
   if (want.length) nbRedNote(x, '♥ ' + want.join(' & ') + (want.length > 1 ? ' want' : ' wants') + ' a mug tonight!', left, right, row + 1);
 }
@@ -13064,7 +13229,7 @@ function nbDrawPantry(x, side){
   let row = 3;
   x.font = NB_FS.body + 'px ' + NB_FONT; x.fillStyle = NB_INK; x.fillText(fish ? fish + (fish === 1 ? ' fish' : ' fish') + ' in the bucket' : 'No fish in the bucket', left, nbRule(row)); row += 2;
   if (st <= 3) row = nbRedNote(x, 'Running low! Order a supply crate from the store (B).', left, right, row) + 1;
-  nbPencil(x, 'Each recipe needs its two main things. The third is extra, so you can leave it out for a guest who can\'t eat it.', left, right, row);
+  nbPencil(x, 'Two main things, plus an extra you can leave out for a guest who can\'t eat it.', left, right, row);
 }
 function nbDrawNotes(x, side){   // what's happened tonight, newest first: the time in the margin, the note in ink, one rule per line
   const [left, right] = nbMargins(side), notes = N.nbNotes || [];
@@ -13080,12 +13245,15 @@ function nbDrawNotes(x, side){   // what's happened tonight, newest first: the t
     row += L.length;
   }
 }
-function nbDrawReminders(x, side){
+function nbDrawControls(x, side){
   const [left] = nbMargins(side);
-  nbTitle(x, 'Reminders', side);
-  const rows = [['E / click', 'use things'], ['F', 'eat or drink'], ['Q / scroll', 'switch what you hold'], ['X', 'empty your hands'], ['G', 'drop a crate or log, set the lantern down'],
-    ['C', 'crouch'], ['B', 'the general store'], ['H', 'hide the screen bits'], ['J', 'this notebook'], ['A / D', 'turn its pages'], ['1  2  3  4', 'jump to a tab']];
-  rows.forEach(([k, t], i) => { const y = nbRule(i); x.fillStyle = NB_BROWN; x.font = '600 ' + NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(k, left, y); x.fillStyle = NB_INK; x.font = NB_FS.body * .86 + 'px ' + NB_FONT; x.fillText(t, left + 190, y); });
+  nbTitle(x, 'Controls', side);
+  const [, right] = nbMargins(side);
+  const rows = [['E / click', 'use things'], ['F', 'eat or drink'], ['Q / scroll', 'switch what you hold'], ['X', 'empty your hands'], ['G', 'put down what you carry'],
+    ['C', 'crouch'], ['B', 'the general store'], ['H', 'hide the screen bits'], ['J', 'this notebook'], ['A / D', 'turn its pages'], ['1 to 6', 'jump to a tab']];
+  let row = 0; const fs = NB_FS.body * .86;
+  rows.forEach(([k, t]) => { x.fillStyle = NB_BROWN; x.font = '600 ' + fs + 'px ' + NB_FONT; x.fillText(k, left, nbRule(row)); x.fillStyle = NB_INK; x.font = fs + 'px ' + NB_FONT;
+    nbWrap(x, t, right - left - 190).forEach(ln => x.fillText(ln, left + 190, nbRule(row++))); });
   nbPine(x, NB_W - 86, NB_H - 66, 34);
 }
 // paint one page of the book into a canvas (side 0 = a left-hand page, 1 = right-hand)
@@ -13103,7 +13271,7 @@ function nbPaint(p, page, side, now){
   else if (page.kind === 'cocoa') nbDrawCocoa(x, side);
   else if (page.kind === 'pantry') nbDrawPantry(x, side);
   else if (page.kind === 'notes') nbDrawNotes(x, side);
-  else if (page.kind === 'reminders') nbDrawReminders(x, side);
+  else if (page.kind === 'controls') nbDrawControls(x, side);
   else if (page.kind === 'log') nbDrawLog(x, page, side);
   else if (page.kind === 'quests') nbDrawQuests(x, page, side);
   else if (page.kind === 'fish') nbDrawFish(x, page, side);
@@ -13968,7 +14136,8 @@ function frame(){
   }
 
   // clock hands
-  if (N){ const hours = 8 + N.time / NIGHT_LEN * 10; minHand.rotation.z = -(hours % 1) * Math.PI * 2; hourHand.rotation.z = -(hours % 12) / 12 * Math.PI * 2; }
+  if (N){ const hours = 8 + N.time / NIGHT_LEN * 10; minHand.rotation.z = -(hours % 1) * Math.PI * 2; hourHand.rotation.z = -(hours % 12) / 12 * Math.PI * 2; }   // the same time as the HUD clock (clockAt)
+  if (clockPendulum) clockPendulum.rotation.z = Math.sin(t * Math.PI) * .12;   // one tick a second
   // basket shows firewood
   basketLogs.forEach((l, i) => { l.visible = !!N && i < N.wood; });
 
@@ -14106,16 +14275,19 @@ const GUIDE = () => [
   ['The porta-potty', 'Guests get up now and then to use the porta-potty outside, against the left wall of the cabin by the front corner. After a few visits it gets grubby and the flies arrive. Look at it and ' + KEY('E') + ' to scrub it, or the next guest will hold it against you. A second one can be bought in the store under Rooms, and goes up right beside it.', ['potty']],
   ['Guests with a knack', 'A few travelers bring a talent. The accordionist keeps lonely guests company while he plays. The doctor warms up anyone with a chill. The chef pays a bonus for every perfect bowl served while he is in: perfectly cooked, the full recipe, still hot, and nothing the guest cannot eat.'],
   ['Fish and Old Halvard', 'Ten kinds of fish live in the pond, from common perch to two legends. Each one you land gets a page under the Fish tab of your notebook. Fish keep in the pail by the pantry from night to night. Sell them to Old Halvard from those pages, one at a time or the whole pail with Sell all on his page (click, then click again to be sure), or in person when he stays the night, when he pays a quarter more. Selling never takes a fish out of your collection.', ['fishing', 'fishpage']],
-  ['Decorating', 'Open the shop with ' + KEY('B') + ' and choose Decorate to refinish the cabin: the log walls, the floor, the furniture, its fabrics, the pantry hutch, the shelf and table wood, and the runners, curtains and rug. Point at a finish and the cabin wears it straight away, so you can look before you buy. A finish you have bought stays yours, and you can switch between them for free. The first one in each list is the cabin as Ada left it.', ['decor']],
+  ['Decorating', 'Open the shop with ' + KEY('B') + ' and choose Decorate to refinish the cabin: the log walls, the floor, the furniture, its fabrics, the pantry hutch, the shelf and table wood, the rug and runners, and the curtains. Point at a finish and the cabin wears it straight away, so you can look before you buy. A finish you have bought stays yours, and you can switch between them for free. The first one in each list is the cabin as Ada left it.', ['decor']],
   ['The lantern', 'Take the lantern from its hook by the front door to light your way outside. Press ' + KEY('G') + ' to set it down on a table, the floor, the porch or the snow, where it keeps burning. Press ' + KEY('E') + ' on it to pick it up again. At dawn it goes back on its hook.', ['lanterndown']],
-  ['Staying warm', 'The You bar is how warm you are. It drops outside, faster in a storm, and fills back up by the fire. The wool coat on its hook by the door halves the cold outside.', ['warm']],
+  ['Curtains', 'Look at a curtain and press ' + KEY('E') + ' to draw it shut or open it again. Choose their colour under Decorate.'],
+  ['Moving things', 'Potted plants can go wherever you like. Look at one and press ' + KEY('E') + ' to pick it up, then ' + KEY('G') + ' to set it on the floor, a table or a sill. It stays there.', ['decomove']],
+  ['Putting tools back', 'Holding the axe, look at the empty chopping block and press ' + KEY('E') + ' to sink it back in. The shovel leans back by the front door the same way.'],
+  ['Staying warm', 'The You bar is how warm you are. It drops outside, faster in a storm, and fills back up by the fire, the bonfire or the brazier.', ['warm']],
   ['Quests', 'A "!" over the head of a resident means they have a favour to ask; a "?" means they are waiting for what you promised. Talk to them with ' + KEY('E') + '. The Quests tab of your notebook keeps track. Finish all three favours for someone and they become a friend of the inn.', ['quest']],
   ['Bedtime', 'Once every guest is fed and it is late enough, sleep in the bed by the record player to end the night. Reviews and tips come in the morning.', ['bed']],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.', ['snow', 'shop']],
 ];
 // "Show me again" on a guide card: forget those lessons, so their card walks you through it the next time it comes up
-const LESSON_FLAGS = { shop:'shopOpened', fishpage:'fishSeen', lanterndown:'lanternDown', decor:'decorated', logbook:'logbookSeen' };   // the flag each lesson's done() reads, when it isn't its own key
+const LESSON_FLAGS = { decomove:'decoMoved', shop:'shopOpened', fishpage:'fishSeen', lanterndown:'lanternDown', decor:'decorated', logbook:'logbookSeen' };   // the flag each lesson's done() reads, when it isn't its own key
 function remindLessons(keys){
   G.learned = G.learned || {}; G.learnTries = G.learnTries || {};
   keys.forEach(k => { if (k === 'wishes'){ G.wishTaught = {}; G.wishTutDone = false; return; }

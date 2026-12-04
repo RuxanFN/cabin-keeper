@@ -393,10 +393,7 @@ def shelf(p):
     for i in range(13):
         zz = -.66 + i * .11
         p.append(gsoft('Dentil', .265, .29, 1.85, 1.88, zz - .025, zz + .025, M['WoodLight'], bevel=.004, segs=1))
-    # a garlic braid hanging on the side (the drying herbs that hung inside were removed: they floated in front of the jars)
-    for k in range(6):
-        p.append(ico('Garlic', .028 - k * .002, g(.27, 1.45 - k * .065, .74 - (k % 2) * .015), M['Garlic'], scale=(1, 1, 1.15), sub=1))
-    p.append(rod('GarlicRope', g(.27, 1.52, .74), g(.27, 1.1, .73), .005, M['TwineC'], verts=5))
+    # (the garlic braid that hung on the side was taken out: it read as a stray ball on a string)
     # on top: a crock, two jars of preserves with gingham tops, and a folded cloth
     p.append(rod('Crock', g(0, 1.975, -.45), g(0, 2.17, -.45), .09, M['Crock'], verts=14, r2=.075))
     p.append(cone('CrockLid', .08, .07, .025, g(0, 2.18, -.45), M['CrockDark'], verts=14))
@@ -462,8 +459,7 @@ def dutchoven(p):
     for s in (1, -1): p.append(torus('Ear', .03, .01, g(s * .165, .17, 0), M['CastIron'], rot=(math.pi / 2, 0, math.pi / 2), seg=8, ring=3))
     for a in range(3): p.append(cone('OvenFoot', .02, .015, .04, g(math.cos(a * 2.1) * .1, .015, math.sin(a * 2.1) * .1), M['CastIron'], verts=5))
 def bakeset(p):
-    p.append(cone('MixBowl', .13, .08, .09, g(0, .045, 0), M['Bowl'], verts=14))
-    p.append(blob('DoughBall', [{'co': g(0, .1, 0), 'r': .07, 'size': (1.2, .8, 1.2)}], M['Dough'], res=.012, ratio=.45))
+    p.append(blob('DoughBall', [{'co': g(0, .045, 0), 'r': .07, 'size': (1.2, .8, 1.2)}], M['Dough'], res=.012, ratio=.45))   # straight on the floured table: no bowl cone under it
     p.append(rod('Pin', g(.1, .03, .2), g(.42, .03, .1), .025, M['WoodLight'], verts=10))
     for s, q in ((.1, .2), (.42, .1)):
         d = Vector((.32, 0, -.1)).normalized() * .07 * (1 if s > .2 else -1)

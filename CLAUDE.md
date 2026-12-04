@@ -31,6 +31,14 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 
 - Splash: `kc-splash.js` (an ES module, copied by `build-app.js`) shows the KC Studios logo on every launch before the title. It can't be skipped and swallows input while it plays. The fire crackle (`splashCrackle`, from `fireplace.mp3`) starts as the logo builds; the title, its fade and the menu music start in `onOut` (`splashOn` holds the menu music back until then).
 - Soup is one minigame in two halves: stirring, then seasoning. Letting go of the ladle after a good circle (`stirRelease`, `MG.stir.good`) starts the salt pinch, and the herbs follow (`startSeason`). There is no separate spice prop any more (`Prop_seasoning` is unused). The bowl's tier counts both (`dishTier(q, sp)`).
+- Decor models: `blender/build_decor.py` → `assets/decor.json`, loaded with `decorClone`. Plants, the quiet-corner bookshelf, picture frames (canvas `DecorCanvas`, painted by `paintLandscape`), spice rack, the gramophone (`recordTable`; its `Record` spins, kept out of the bake), the clock (`ClockHour`/`ClockMin` follow the HUD time, `ClockPendulum` swings), cat bed, curtains, the wood sled (loaded with real `Item_log`s). `bakeStatic` now skips textured meshes (merging dropped their UVs).
+- Curtains on all three windows (`curtainAt`, `CURTAINS`): E on a panel draws or opens it (`toggleCurtain`, saved in `G.curtains`). Their colour is its own Decorate category, `curt`; `decorG()` copies an old save's rug colour (`sel.soft`) into it once.
+- Movable decorations (`DECO_MOVE`): the two potted plants. E picks one up (it rides on the camera), G sets it on any level spot `lanternSpot` finds; saved in `G.decoAt`. Lesson `decomove`.
+- The wool coat on the hook is decoration only (wearing it was removed). The axe goes back with E on the empty chopping block, the shovel with E at its spot by the door (`putToolBack`).
+- Mail carrier: the rope is to the sled's back end (`MAIL_ROPE` 1.6, the sled reaches 1 m toward him), the sled only turns while the rope is taut, and he unloads by carrying each crate (`mailUnload`: walk to the sled's side, lift, carry, set down, hands on it via `reachArm`). Leaving, he walks round the sled.
+- NPC footsteps: `npcStep(x, z, k)` from `gait`, `quadGait` and the snowman's hop as each foot lands; `SFX.step(outside, soft, at)` takes a source. Loft-ladder feet use `legIK` onto rungs (`loftFoot`). The keeper's sit/stand eases the view (`camBlendStart`).
+- Yard detail: `Prop_grassA/B` (dry grass tufts) and `Prop_branch` in build_props.py, placed after the shrubs; their snow uses `pileMat`.
+- `build_cabin.py` runs fine on Christian's machine too.
 
 ## Build and run
 - Rebuild models: `blender.exe -b --factory-startup --python blender/build_items.py -- assets`, then `node blender/glb_to_json.js`.
