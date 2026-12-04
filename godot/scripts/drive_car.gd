@@ -4,7 +4,7 @@ extends VehicleBody3D
 
 const TOP_SPEED := 11.1        ## m/s, 40 km/h
 const REVERSE_SPEED := 4.0
-const ENGINE := 800.0          ## N per wheel at a standstill; fades to nothing at top speed
+const ENGINE := 1900.0          ## N per wheel at a standstill; fades to nothing at top speed
 const BRAKE := 14.0
 const STEER_MAX := 0.5         ## rad at a crawl
 const STEER_RATE := 2.2        ## rad/s the wheel turns
@@ -14,6 +14,8 @@ var driving := false
 var player: Node3D = null
 var steer_in := 0.0
 var _heading := 0.0
+var _look := Vector2.ZERO   ## mouse look while driving: yaw, pitch around the car
+var _look_idle := 0.0
 @onready var cam: Camera3D = $ChaseCam
 @onready var _wheels: Array = [$FL, $FR, $BL, $BR]
 @onready var _pivots: Array = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(n): return $Model.find_child(n))
@@ -65,6 +67,10 @@ func get_out() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_look.x = wrapf(_look.x - e.relative.x * 0.003, -PI, PI)
+		_look.y = clampf(_look.y + e.relative.y * 0.003, -0.3, 0.9)
+		_look_idle = 0.0
 	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED:
 		get_viewport().set_input_as_handled()
 		get_out()
@@ -76,7 +82,8 @@ func _set_lights(on: bool) -> void:
 
 
 func _cam_offset() -> Vector3:
-	return Vector3(sin(_heading), 0, cos(_heading)) * 6.5 + Vector3.UP * 2.6   # behind (+Z of the heading) and a little above
+	var a := _heading + _look.x
+	return Vector3(sin(a), 0, cos(a)) * 6.5 * cos(_look.y) + Vector3.UP * (2.6 + 6.5 * sin(_look.y))   # behind (+Z of the heading) and a little above
 
 
 func _physics_process(dt: float) -> void:
@@ -87,7 +94,7 @@ func _physics_process(dt: float) -> void:
 		var force := 0.0
 		brake = 0.0
 		if thr > 0.0 and v < TOP_SPEED:
-			force = thr * ENGINE * clampf(1.0 - v / TOP_SPEED, 0.05, 1.0)
+			force = thr * ENGINE * clampf((1.0 - v / TOP_SPEED) * 2.5, 0.0, 1.0)   # full pull until about 60% of top speed
 		if back > 0.0:
 			if v > 0.6:
 				brake = back * BRAKE
@@ -111,6 +118,9 @@ func _physics_process(dt: float) -> void:
 
 func _chase(dt: float) -> void:
 	# follow the direction of travel, not the body's wobble; creeping slowly (or reversing) follows the nose instead
+	_look_idle += dt   # let go of the mouse for a moment and the view swings back behind the car
+	if _look_idle > 1.5:
+		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
 	var ahead := global_rotation.y
 	_heading = lerp_angle(_heading, ahead, 1.0 - exp(-1.6 * dt))
 	var want := global_position + _cam_offset()

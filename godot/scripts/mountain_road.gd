@@ -117,7 +117,6 @@ func _nearest(p: Vector3) -> int:
 
 func _physics_process(dt: float) -> void:
 	_t += dt
-		print("%.0f s pos %s v %.2f eng %.0f brake %.1f steer %.2f wheel0 %s contact %s" % [_t, car.global_position, car.forward_speed(), car.engine_force, car.brake, car.steering, car.get_node('FL').position, car.get_node('FL').is_in_contact()])
 	if not autopilot:
 		return
 	if _t < _drive_from:
@@ -131,12 +130,12 @@ func _physics_process(dt: float) -> void:
 	var v: float = car.forward_speed()
 	Input.action_release("forward")
 	Input.action_release("back")
-	if to_end < 5.0:
+	if to_end < 6.0:
 		if v > 0.6:
 			Input.action_press("back")   # stop in the bay
-	elif s > total - 30.0 and v > 3.0:
+	elif s > total - 50.0 and v > 3.0:
 		Input.action_press("back")      # roll in slowly
-	elif s <= total - 30.0 or v < 2.5:
+	elif s <= total - 50.0 or v < 2.5:
 		Input.action_press("forward")
 	# pull out of the bay, follow the road, and slide into the far bay (lateral offset = the bay's distance from the centreline)
 	var bay_lat := Vector2(park_start.x - path[int(9 / 2.0)].x, park_start.z - path[int(9 / 2.0)].z).length()
