@@ -194,6 +194,8 @@ body.convo-on .tutcard, body.convo-on .tutarrow{opacity:0}
 
 /* Overlays */
 #vignette{position:fixed; inset:0; pointer-events:none; z-index:3; background:radial-gradient(ellipse 75% 70% at 50% 48%, transparent 58%, rgba(28,14,8,.28) 82%, rgba(18,8,4,.55) 100%)}
+#scopeRing{position:fixed; inset:0; pointer-events:none; z-index:3; opacity:0; transition:opacity .35s ease; background:radial-gradient(circle at 50% 50%, transparent 0 31vmin, rgba(10,8,8,.55) 33vmin, #0a0808 36vmin)}
+#scopeRing.on{opacity:1}
 #fade{position:fixed; inset:0; background:#120C0A; opacity:0; pointer-events:none; z-index:9; transition:opacity 1.2s ease}
 #fade.on{opacity:1}
 
@@ -753,6 +755,7 @@ body:has(.gm:not([hidden])) :is(#hud, #uiHint){opacity:0; transition:opacity .25
 <div class="ui-hint" id="uiHint" hidden><kbd>J</kbd><span>notebook</span><kbd>B</kbd><span>shop</span><kbd>H</kbd><span id="uiHintText">hide UI</span></div>
 <div class="convo" id="convo" hidden><div class="cvwho" id="cvWho"></div><div class="cvline" id="cvLine"></div><div class="cvopts" id="cvOpts"></div><div class="cvfoot"><span id="cvMore">Click or E</span><span id="cvHint"></span></div></div>
 <div class="dialog" id="dialog" hidden><div class="who" id="dlgWho"></div><div class="paper"><div class="line" id="dlgLine"></div><div class="more"><span>Click or E</span></div></div></div>
+<div id="scopeRing"></div>
 <div id="fade" class="on boot"></div>
 
 <div class="screen title" id="titleScreen" hidden>
@@ -2567,12 +2570,14 @@ for (let i = 0; i < 4; i++){
   OUT.birds.push(B);
   const p = [PERCHES[0], PERCHES[1], PERCHES[3], PERCHES[5]][i]; B.spot = p; g.position.set(p[0], p[1], p[2]); g.rotation.y = R() * 6.28;   // (player isn't set up yet: no picking here)
 }
+const birdsRoost = () => { const h = skyHour(); return h > 25 && h < 28; };   // chickadees sleep in the trees from 1 to 4 AM, and are back singing before dawn
 function updateBirds(dt, t, s){
+  if (skyHour() > 28.3 && R() < dt * .5){ const B = OUT.birds.find(b => b.st !== 'away' && b.st !== 'fly'); if (B) birdCall(B, 'song'); }   // the dawn chorus
   OUT.birds.forEach(B => {
     const pos = B.g.position;
     if (B.st === 'away'){   // off in the trees: back when the weather allows
       B.g.visible = false; B.wait -= dt;
-      if (B.wait <= 0 && s < .55){ const p = birdPickPerch(B, 4); if (p){ pos.set(B.awayAt[0], B.awayAt[1], B.awayAt[2]); birdFly(B, p, 'perch', false); } else B.wait = 5; }
+      if (B.wait <= 0 && s < .55 && !birdsRoost()){ const p = birdPickPerch(B, 4); if (p){ pos.set(B.awayAt[0], B.awayAt[1], B.awayAt[2]); birdFly(B, p, 'perch', false); } else B.wait = 5; }
       return;
     }
     if (B.st === 'fly'){
@@ -2599,8 +2604,9 @@ function updateBirds(dt, t, s){
     }
     // perched or on the snow
     B.g.visible = true;
-    if (s > .7){ if (B.alarm == null) B.alarm = R() * 1.5; }   // a blizzard coming in: off to the trees, one after another
-    if (B.alarm != null){ B.alarm -= dt; if (B.alarm <= 0){ if (s > .7){ B.alarm = null; birdGoAway(B, false); } else birdFlush(B); return; } }
+    const roost = s > .7 || birdsRoost();
+    if (roost){ if (B.alarm == null) B.alarm = R() * 1.5; }   // a blizzard coming in, or the small hours: off to the trees to roost, one after another
+    if (B.alarm != null){ B.alarm -= dt; if (B.alarm <= 0){ if (roost){ B.alarm = null; birdGoAway(B, false); } else birdFlush(B); return; } }
     const fear = (B.st === 'ground' ? 2.8 : 2.1) * (player.seat ? .35 : player.crouch > .5 ? .55 : 1);
     if (Math.hypot(player.pos.x - pos.x, player.pos.z - pos.z) < fear || (B.spot === ROCKER_PERCH && player.seat && player.seat.porch)){ birdFlush(B); return; }
     if (B.open > .01 || Math.abs(B.flap) > .01) birdWings(B, lerp(B.open, 0, Math.min(1, dt * 12)), lerp(B.flap, 0, Math.min(1, dt * 12)));   // fold up
@@ -2689,7 +2695,8 @@ function updateOutside(dt, t){
   }
   updateBirds(dt, t, s); updateHare(dt, t, s); updateCurtains(dt);
   OUT.nextCall -= dt;   // far off: an owl, now and then a wolf
-  if (OUT.nextCall <= 0){ OUT.nextCall = 50 + Math.random() * 110; if (s < .85) (Math.random() < .7 ? owlHoot : wolfHowl)(isOutside() ? 1.6 : .6); }
+  if (OUT.nextCall <= 0){ OUT.nextCall = 50 + Math.random() * 110; const h = skyHour(), wolves = h > 25 && h < 29;   // owls in the evening, wolves only in the small hours
+    if (s < .85 && h < 29.5) (wolves && Math.random() < .6 ? wolfHowl : owlHoot)(isOutside() ? 1.6 : .6); }
   // the fire pit's fire and warmth, the ice hut's stovepipe smoke
   const P = OUT.pit; if (P){
     const lit = !!(N && N.pit); P.light.intensity = lit ? 3.2 + Math.sin(t * 9) * .4 + Math.sin(t * 23) * .3 : 0;
@@ -2767,7 +2774,9 @@ function cycleItem(d){
   const i = Math.max(0, slots.indexOf(N.handsFree ? null : N.sel));
   selectSlot(slots[(i + d + slots.length) % slots.length]);
 }
+let cine = null;   // the bedtime cinematic ("Turning in"), declared up here because heldKey reads it
 function heldKey(){
+  if (cine) return cine.mug ? 'mug' : null;   // dawn on the porch: coffee
   if (!N || !(mode === 'play' || mode === 'dialog')) return null;
   if (CAT.carried) return null;
   if (swing) return 'axe';
@@ -4384,6 +4393,100 @@ moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
 Object.assign(moon.shadow.camera, { left:-16, right:16, top:16, bottom:-16, near:1, far:70 });
 moon.shadow.bias = -.0005; moon.shadow.normalBias = .05;
 scene.add(moon, moon.target);
+
+const smoothstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+/* ---------- The sky by the hour: a dome that rides with the camera. Stars wheel slowly round the pole, the moon rises over
+   the treeline on the left, crosses the yard and sets on the right (a different phase each night, `moonPhase`), and
+   the sun brings dusk and dawn. `moon` (the shadow light) and `hemi` follow whichever of the two is up. `skyHour()` is
+   the hour now (20 is 8 PM, 30 is 6 AM the next morning); the sleep cinematic holds its own hour in `SKY.hold`. ---------- */
+const SKY_KEYS = [   // hour, zenith, horizon, for a clear sky
+  [14, 0x6f9fd3, 0xd8e4ee], [16.5, 0x5a84ba, 0xe9c9a4], [17.6, 0x34508a, 0xe59a72], [18.6, 0x1c2c5c, 0x6a5878], [20, 0x0f1a3c, 0x26365c],
+  [22, 0x0a1230, 0x17233f], [25.5, 0x05090f, 0x0c1427], [28.5, 0x0a1330, 0x1c2846], [29.4, 0x1c2e58, 0x5c5878], [30, 0x34528a, 0xd98f74],
+  [30.6, 0x5784bc, 0xf0b68a], [31.5, 0x6f9fd3, 0xe8d4b8], [33, 0x7fb0e0, 0xdfe8ee]];
+const SKY = { hold:null, cloud:null, top:new THREE.Color(), hor:new THREE.Color(), sun:new THREE.Vector3(), moon:new THREE.Vector3() };
+const skyU = { uTop:{ value:SKY.top }, uHor:{ value:SKY.hor }, uSun:{ value:SKY.sun }, uMoon:{ value:SKY.moon }, uGlow:{ value:new THREE.Color() },
+  uStars:{ value:1 }, uPhase:{ value:Math.PI }, uCloud:{ value:0 }, uTime:{ value:0 }, uRot:{ value:0 }, uMoonK:{ value:1 } };
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), new THREE.ShaderMaterial({ uniforms:skyU, side:THREE.BackSide, depthWrite:false, fog:false,
+  vertexShader:`varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; gl_Position.z *= .99999; }`,
+  fragmentShader:`uniform vec3 uTop, uHor, uSun, uMoon, uGlow; uniform float uStars, uPhase, uCloud, uTime, uRot, uMoonK; varying vec3 vDir;
+    float hash(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    void main(){
+      vec3 v = normalize(vDir);
+      float hz = pow(1. - clamp(v.y, 0., 1.), 3.2);
+      vec3 col = mix(uTop, uHor, hz);
+      float sd = max(dot(v, uSun), 0.);
+      col += uGlow * (pow(sd, 5.) * .8 + pow(sd, 1.6) * .18) * (hz * .75 + .25);   // the bright side of the sky round the sun
+      col += (vec3(1.6, 1.1, .6) * smoothstep(.9993, .9996, sd) + vec3(1., .6, .3) * pow(sd, 400.) * .5) * step(-.03, uSun.y) * (1. - uCloud);   // a warm disc and a halo, so it never reads as the moon
+      float dark = clamp(1. - dot(col, vec3(.3, .55, .15)) * 4.5, 0., 1.);
+      // stars, turning about a pole up behind the cabin
+      vec3 A = normalize(vec3(0., .8, -.6)); float c = cos(uRot), s = sin(uRot);
+      vec3 r = v * c + cross(A, v) * s + A * dot(A, v) * (1. - c);
+      float st = 0.;
+      for (int k = 0; k < 2; k++){
+        float sc = k == 0 ? 150. : 290.;
+        vec3 p = r * sc, cell = floor(p); float h = hash(cell + float(k) * 31.);
+        float th = k == 0 ? .975 : .955;
+        if (h > th){ vec3 cen = cell + .5 + (vec3(hash(cell + 1.7), hash(cell + 3.1), hash(cell + 5.3)) - .5) * .5;
+          float b = (h - th) / (1. - th), tw = .7 + .3 * sin(uTime * (1.5 + h * 6.) + h * 50.);
+          st += smoothstep(.34, .04, length(p - cen)) * (k == 0 ? .35 + b * b * 1.6 : .22 + b * .4) * tw; }
+      }
+      col += vec3(.86, .9, 1.) * st * uStars * dark * (1. - uCloud) * smoothstep(-.02, .2, v.y);
+      // the moon: a disc lit from the side that faces the sun, with faint seas, and a halo
+      float md = dot(v, uMoon), mr = .03;
+      vec3 mx = normalize(cross(vec3(0., 1., 0.), uMoon)), my = cross(uMoon, mx);
+      vec2 q = vec2(dot(v, mx), dot(v, my)) / mr; float r2 = dot(q, q);
+      float mk = uMoonK * (1. - uCloud * .92) * smoothstep(-.06, .02, uMoon.y);
+      if (md > 0. && r2 < 1.){ vec3 n = vec3(q, sqrt(1. - r2)), L = vec3(sin(uPhase), 0., -cos(uPhase));
+        float lit = smoothstep(-.06, .08, dot(n, L)), sea = .84 + .16 * sin(q.x * 6.3 + 1.) * sin(q.y * 7.7 - q.x * 2.);
+        vec3 mc = mix(col + vec3(.012, .016, .026), vec3(1., .97, .9) * sea * mix(1., .75, 1. - dark), lit);
+        col = mix(col, mc, smoothstep(1., .9, r2) * mk); }
+      float illum = .5 - .5 * cos(uPhase);
+      col += vec3(.5, .58, .78) * (pow(max(md, 0.), 900.) * .5 + pow(max(md, 0.), 60.) * .05) * illum * mk;
+      col += vec3(.16, .18, .24) * pow(max(md, 0.), 14.) * illum * uCloud * uMoonK * smoothstep(-.1, .05, uMoon.y);   // glow through the cloud
+      gl_FragColor = vec4(col, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }));
+skyDome.frustumCulled = false; skyDome.renderOrder = -10; scene.add(skyDome);
+const _skA = new THREE.Color(), _skB = new THREE.Color(), _skC = new THREE.Color(), _skD = new THREE.Color();
+const MOON_LIGHT = new THREE.Color(0x9db5e6), SUN_LOW = new THREE.Color(0xffb784), SUN_HIGH = new THREE.Color(0xfff1dc);
+const HEMI_NIGHT = new THREE.Color(0x34446a), HEMI_DAY = new THREE.Color(0xa8c0de);
+function skyHour(){ if (SKY.hold != null) return SKY.hold; if (mode === 'title' || !N) return 21.5; return 20 + N.time / NIGHT_LEN * 10; }
+const moonPhase = () => Math.PI * (1 + ((((G && G.night) || 1) - 1) % 12) / 6);   // night 1 full, then waning, new on night 7, waxing again
+const moonIllum = () => .5 - .5 * Math.cos(moonPhase());
+function sunDir(h, out){ const a = (h - 12) / 24 * Math.PI * 2; return out.set(Math.sin(a), Math.cos(a) * .9 + .02, .15).normalize(); }   // up at 6 on the left (east) of the yard, down at 6 on the right
+function moonDir(h, out){ const k = clamp((h - 19) / 12, -.1, 1.1), a = (k - .5) * 3.2, e = Math.sin(k * Math.PI) * 1.0 - .06;   // rises about 7 PM, highest about 1 AM, sets about 7 AM
+  return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e) * .8 + .25).normalize(); }
+function skyCloud(){ if (SKY.cloud != null) return SKY.cloud; const s = G ? storm() : .35, e = N && N.event; return clamp((s - .28) / .5, 0, 1) * (e === 'fog' ? 1 : .92) + (e === 'fog' ? .3 : 0); }
+function skyColors(h, out1, out2){
+  let i = 0; while (i < SKY_KEYS.length - 2 && SKY_KEYS[i + 1][0] < h) i++;
+  const a = SKY_KEYS[i], b = SKY_KEYS[i + 1], k = clamp((h - a[0]) / (b[0] - a[0]), 0, 1), e = k * k * (3 - 2 * k);
+  out1.setHex(a[1]).lerp(_skC.setHex(b[1]), e); out2.setHex(a[2]).lerp(_skD.setHex(b[2]), e);
+}
+function updateSky(dt, t){
+  const h = skyHour(), cl = clamp(skyCloud(), 0, 1);
+  skyColors(h, SKY.top, SKY.hor);
+  // overcast: the sky goes to a flat grey of the same brightness
+  const gt = SKY.top.r * .3 + SKY.top.g * .55 + SKY.top.b * .15, gh = SKY.hor.r * .3 + SKY.hor.g * .55 + SKY.hor.b * .15;
+  SKY.top.lerp(_skA.setRGB(gt * 1.05, gt * 1.1, gt * 1.25), cl * .8); SKY.hor.lerp(_skB.setRGB(gh * 1.15, gh * 1.18, gh * 1.3), cl * .85);
+  sunDir(h, SKY.sun); moonDir(h, SKY.moon);
+  const sunUp = SKY.sun.y;
+  skyU.uGlow.value.setRGB(1, .55, .32).multiplyScalar(clamp(1 - Math.abs(sunUp + .02) * 5, 0, 1) * .85 * (1 - cl * .7));   // dusk and dawn colour round the sun, gone when it's high or deep down
+  skyU.uPhase.value = moonPhase(); skyU.uCloud.value = cl; skyU.uTime.value = t;
+  skyU.uRot.value = h / 24 * Math.PI * 2; skyU.uStars.value = 1; skyU.uMoonK.value = 1;
+  skyDome.position.copy(camera.position);
+  scene.background.copy(SKY.hor); scene.fog.color.copy(SKY.hor);
+  // the key light: the moon by night, the sun from first light
+  const day = smoothstep(-.12, .3, sunUp), mUp = smoothstep(-.04, .12, SKY.moon.y), illum = moonIllum();
+  const titleCloud = mode === 'title' ? 1 + Math.sin(t * .083) * .09 + Math.sin(t * .21 + 2) * .04 : 1;
+  const mI = .55 * (.6 + .4 * illum) * (.35 + .65 * mUp) * (1 - cl * .35), sI = 1.7 * day * (1 - cl * .55);
+  const useSun = sI > mI, dir = useSun ? SKY.sun : SKY.moon;
+  moon.position.copy(moon.target.position).addScaledVector(dir.y < .08 ? _skv.copy(dir).setY(.08).normalize() : dir, 30);   // never quite along the ground: the shadows stay sane
+  moon.color.copy(useSun ? _skA.copy(SUN_LOW).lerp(SUN_HIGH, smoothstep(.05, .5, sunUp)) : MOON_LIGHT);
+  moon.intensity = Math.max(mI, sI) * titleCloud;
+  hemi.color.copy(HEMI_NIGHT).lerp(HEMI_DAY, day); hemi.intensity = (.42 + day * .75) * (1 + (titleCloud - 1) * .6);
+}
+const _skv = new THREE.Vector3();
 const fireLight = new THREE.PointLight(0xff8a3d, 30, 0, 1.45);
 fireLight.position.set(0, .95, -1.8);   // out of the firebox a little, so the stones don't blow out fireLight.castShadow = true; fireLight.shadow.camera.far = 9;
 fireLight.shadow.mapSize.set(1024, 1024); fireLight.shadow.bias = -.0015; fireLight.shadow.normalBias = .04; fireLight.shadow.radius = 4;
@@ -6798,11 +6901,12 @@ function porchClear(){
 function porchReset(){
   porchClear(); PORCH.due = null;
   if (!N || !G) return;
-  const n = G.night; if (n < 3 || n === FINAL_NIGHT || mailOrdered() || N.event === 'reunion' || R() > .3) return;
+  const witch = R() < .25;   // or, now and then, three in the morning: something comes up the road
+  const n = G.night; if (n < 3 || n === FINAL_NIGHT || mailOrdered() || N.event === 'reunion' || (R() > .3 && !witch)) return;
   const met = G.visitMet || {}, pool = ['polarbear', 'reindeer', 'yeti'].filter(k => n >= PORCH_KINDS[k].from && (k !== 'yeti' || !met.yeti || n - met.yeti >= 6));
   if (!pool.length) return;
   let kind = pool[(R() * pool.length) | 0]; if (kind === 'reindeer' && R() < .12) kind = 'rudolph';   // Rudolph: rare
-  PORCH.due = { kind, at:60 + R() * 90 };
+  PORCH.due = witch ? { kind, at:NIGHT_LEN * .7, witch } : { kind, at:60 + R() * 90 };
 }
 function porchSpawn(kind){
   porchClear();
@@ -6871,7 +6975,7 @@ function porchLeave(fed){
 }
 function updatePorch(dt, t){
   if (!N) return;
-  if (PORCH.due && !PORCH.v){ if (N.open && N.time > PORCH.due.at && mode === 'play'){ const k = PORCH.due.kind; PORCH.due = null; porchSpawn(k); } return; }
+  if (PORCH.due && !PORCH.v){ if (N.open && N.time > PORCH.due.at && mode === 'play'){ const k = PORCH.due.kind, w = PORCH.due.witch; PORCH.due = null; porchSpawn(k); if (w) toast('Three in the morning. Something is coming up the road, slow and heavy in the snow.'); } return; }
   const V = PORCH.v; if (!V) return;
   const p = V.p, u = p.userData; V.t += dt;
   if (V.ph === 'in' || V.ph === 'out'){
@@ -7314,6 +7418,7 @@ const UPGRADES = [
   { id:'innsign',  cat:'Outdoors', name:'Lantern-lit inn sign',   cost:60,  desc:'Late travelers see it. Some nights one more knocks.' },
   { id:'feeder',  cat:'Outdoors', name:'Bird feeder',            cost:30,  desc:'The chickadees like it a lot.' },
   { id:'icehut',  cat:'Outdoors', name:'Ice-fishing hut',        cost:90,  desc:'A red shack by the pond, smoke all night.' },
+  { id:'telescope', cat:'Outdoors', name:'Brass telescope',      cost:75,  desc:"For the yard. Find Ada's six constellations on clear nights." },
   { id:'backpack', cat:'Outdoors', name:"Ada's old rucksack",     cost:45,  desc:'Carry two things at once.' },
   { id:'backpack2',cat:'Outdoors', name:'Big trail pack',         cost:90,  need:'backpack', desc:'Carry three things at once.' },
   { id:'quilts',   cat:'Rooms',    name:'Extra quilts',           cost:35,  desc:'Guests stay happy when it gets chilly.' },
@@ -7398,7 +7503,7 @@ POTTY_AT.forEach((A, i) => {
   const flies = [0, 1, 2].map(() => { const f = mesh(new THREE.SphereGeometry(.009, 6, 4), std(0x141010), 0, 0, 0, scene, { cast:false }); f.visible = false; return f; });
   POTTIES.push({ i, A, m, door:m.getObjectByName('PottyDoor'), free:m.getObjectByName('PottySignFree'), busy:m.getObjectByName('PottySignBusy'), open:0, want:0, who:null, flies });
 });
-{ const lamp = new THREE.PointLight(0xFFB46A, 1.6, 4.5, 2); lamp.position.set(-5.9, 2.2, 2.2); scene.add(lamp); }   // a warm glow over the booths, so they can be found in the dark
+const boothLamp = new THREE.PointLight(0xFFB46A, 1.6, 4.5, 2); boothLamp.position.set(-5.9, 2.2, 2.2); scene.add(boothLamp);   // a warm glow over the booths, so they can be found in the dark
 function pottyReset(){ POTTIES.forEach(P => { P.who = null; P.want = P.open = 0; P.door.rotation.y = 0; }); }
 function updatePotties(dt, t){
   POTTIES.forEach(P => {
@@ -7593,7 +7698,7 @@ prop('innsign', g => {
       const light = new THREE.PointLight(0xFFB15A, 2.2, 7, 2); light.position.y = -.18; hook.add(light); } }
   collider(3.55, 3.69, 10.85, 10.99);
 });
-const PIT_AT = [5.9, -5.9], HUT_AT = [-1.5, -12.35];   // the hut: on the far shore with its back to the fence, door facing the dock
+const PIT_AT = [5.9, -5.9], HUT_AT = [-1.5, -12.35], TELE_AT = [-3.1, 7.9];   // TELE_AT: the telescope, out in the yard where the porch roof doesn't hide the sky   // the hut: on the far shore with its back to the fence, door facing the dock
 {   // the bonfire: a stone ring with three log seats behind the cabin, always there; light it with a log and it keeps you warm out there
   const g = new THREE.Group(); g.position.set(PIT_AT[0], 0, PIT_AT[1]); scene.add(g);
   const m = propClone('Prop_firepit');
@@ -7606,6 +7711,8 @@ prop('feeder', g => { g.position.set(FEEDER_AT[0], 0, FEEDER_AT[1]); const m = p
 propCollider('feeder', FEEDER_AT[0] - .2, FEEDER_AT[0] + .2, FEEDER_AT[1] - .2, FEEDER_AT[1] + .2);
 prop('icehut', g => { g.position.set(HUT_AT[0], 0, HUT_AT[1]); const m = propClone('Prop_icehut'); if (m) g.add(m); });
 propCollider('icehut', HUT_AT[0] - .8, HUT_AT[0] + .8, HUT_AT[1] - .62, HUT_AT[1] + .62);
+prop('telescope', g => { g.position.set(TELE_AT[0], 0, TELE_AT[1]); const m = propClone('Prop_telescope'); if (m){ g.add(m); tag(g, 'telescope'); } });
+propCollider('telescope', TELE_AT[0] - .36, TELE_AT[0] + .36, TELE_AT[1] - .36, TELE_AT[1] + .36);
 prop('path', g => {
   const m = std(0xC9D3E2, { roughness:1 });
   mesh(new THREE.BoxGeometry(1.0, .02, 1.6), m, 1.45, 0, 5.95, g).rotation.y = .45;
@@ -9777,7 +9884,6 @@ function showEnding(){
     <div class="gbtns"><button class="tbtn primary" id="btnStay" type="button">Keep the inn open</button><button class="tbtn" id="btnRestart" type="button">Start a new winter</button></div>`;
   $('#morningScreen').hidden = false;
   $('#fade').classList.remove('on');
-  scene.background.set(0x8fb0d6);
   $('#btnStay').addEventListener('click', nextNight);
   gmOpen($('#morningScreen')); menuOn($('#morningScreen'), { main:panel }); tFocus($('#btnStay'));
   $('#btnRestart').addEventListener('click', () => { G = freshGame(); saveGame(); $('#morningScreen').hidden = true; menuOff($('#morningScreen')); applyGifts(); startNight(); lock(); });
@@ -9819,6 +9925,7 @@ const EVENTS = {
   calm:    { name:'A calm night', fore:'Clear skies tomorrow. A quiet, easy night.', start:'A calm night. The stars are out.' },
   fog:     { name:'Freezing fog', fore:'Freezing fog tomorrow. Travelers will be slow to find the door, and lost ones need company.', start:'Fog has rolled up the pass. You can barely see the woodpile.' },
   wind:    { name:'A howling wind', fore:'A howling wind tomorrow. The fire will pull hard, and drafts will find every crack.', start:'The wind is howling round the cabin. Watch for drafts.' },
+  outage:  { name:'A power cut', fore:'Freezing rain tomorrow. Ice on the lines: the power may go out.', start:'Freezing rain is ticking on the windows. The lights keep flickering.' },
   clear:   { name:'A clear, bitter night', fore:'Clear skies and a sharp cold tomorrow. A good night for the stars, if you can keep the cabin warm.', start:'Not a cloud. Every star is out, and the cold has teeth.' },
   reunion: { name:'A reunion', fore:'Word is, some old friends are walking up the pass tomorrow.', start:'Lanterns on the road below. Old friends are coming back to the cabin tonight.' },
   solstice:{ name:'The winter solstice', fore:'Tomorrow is the winter solstice, the longest night. Old friends are coming back for the festival.', start:'The winter solstice. Old friends are coming up the mountain to celebrate. Tips are generous tonight.' },
@@ -9837,7 +9944,7 @@ function makePlan(night){
   if (night > FINAL_NIGHT && (night - FINAL_NIGHT) % 7 === 0) event = 'reunion';   // in the endless winter, old friends come back every week
   else if (night >= 3 && night !== FINAL_NIGHT && R() < (night > FINAL_NIGHT ? .7 : .6)){
     const pool = ['blizzard', 'drift', 'late', 'coldsnap', 'calm', 'clear', 'blizzard'];
-    if (night >= 4) pool.push('fog', 'fog'); if (night >= 5) pool.push('wind', 'wind'); if (night >= 9) pool.push('clear', 'coldsnap');
+    if (night >= 4) pool.push('fog', 'fog'); if (night >= 5) pool.push('wind', 'wind', 'outage'); if (night >= 9) pool.push('clear', 'coldsnap');
     do { event = pool[(R() * pool.length) | 0]; } while (G && G.plan && G.plan.event === event && R() < .7);   // rarely the same weather twice running
   }
   let challenge = null;
@@ -10309,7 +10416,7 @@ document.addEventListener('mousemove', e => {
   if (mode === 'play' && MG.grab && (locked || dragLook)){ MG.grab(e.movementX, e.movementY); return; }
   if (locked || (dragLook && e.buttons === 1)){
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return; // ignore the odd mouse-capture spike
-    const k = (locked ? .0021 : .005) * (settings.sens || 1);
+    const k = (locked ? .0021 : .005) * (settings.sens || 1) * (player.seat && player.seat.scope ? SCOPE_FOV / (settings.fov || 68) : 1);   // slower in the eyepiece
     player.yaw -= e.movementX * k; player.pitch = clamp(player.pitch - e.movementY * k, -1.3, 1.3);
   }
 });
@@ -10393,7 +10500,7 @@ function sitDown(st){
   // Biscuit was napping there? She moves (and may well end up on your lap)
   if (cat.position.y > .3 && Math.hypot(cat.position.x - st.p[0], cat.position.z - st.p[1]) < .5){ CAT.act = null; catGoTo(N.fire > 30 ? 'rug' : 'tree'); }
   SFX.thud();
-  toast(st.porch ? 'You settle into the porch rocker. Press E or move to get up.' : st.rock ? 'You settle into the rocking chair. Press E or move to get up.' : 'You sit down. Press E or move to get up.');
+  if (!st.scope) toast(st.porch ? 'You settle into the porch rocker. Press E or move to get up.' : st.rock ? 'You settle into the rocking chair. Press E or move to get up.' : 'You sit down. Press E or move to get up.');
 }
 function standUp(){
   const st = player.seat; if (!st) return;
@@ -10727,6 +10834,7 @@ function promptFor(id){
       return N.cup ? ['You already have a mug', 'Press F to drink it', true] : ['Pour a mug of hot cocoa', 'with marshmallows'];
     case 'mailbox': return G.mail && G.mail.length ? ['Check the mail', 'a letter from ' + G.mail[0].from + (G.mail.length > 1 ? ' and ' + (G.mail.length - 1) + ' more' : '')] : ['The mailbox', 'empty tonight', true];
     case 'tree': return [treeOn ? 'Unplug the tree lights' : 'Plug in the tree lights', ''];
+    case 'telescope': return ['Look through the telescope', scopeDark() ? (CONSTS.filter(c => constFound(c.key)).length + ' of ' + CONSTS.length + ' constellations found') : 'cloudy or light: try another night'];
     case 'chest': return N.blanket ? ['Put the quilt back', ''] : handsFull() ? ['Supply chest', 'Your hands are full', true] : ['Take a quilt and scarf', coldGuest() ? 'for ' + coldGuest().data.name + ', who is freezing' : 'for a guest who comes in cold'];
     case 'bed':
       if (canSleep()) return ['Sleep until morning', ''];
@@ -10773,6 +10881,7 @@ function interactNow(byKey){
   if (id && id.startsWith('curtain')){ toggleCurtain(+id.slice(7)); return; }
   if (id && id.startsWith('potty')){ const pr = pottyPrompt(+id.slice(5)); if (pr && !pr[2]) pottyScrub(+id.slice(5)); else SFX.wood(); return; }
   if (id === 'mailman'){ mailTalk(); return; }
+  if (id === 'telescope'){ sitDown(SCOPE_SEAT); player.pitch = .55; toast('You stoop to the eyepiece. Sweep the sky with the mouse; hold a pattern in the middle. E or move to stand up.'); return; }
   if (id === 'opensign'){ openForTheNight(); return; }
   if (id && id.startsWith('crate')){ takeCrate(); return; }
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
@@ -11737,7 +11846,7 @@ function updatePot2(dt, t){
   if (P.state === 'cooking' && N.fire >= 25 && Math.random() < dt * 2) SFX.bubble();
 }
 function updateStars(dt){
-  updateAurora(dt);
+  updateAurora(dt); updateScope(dt);
   if (starFx){
     starFx.t += dt / .9; const k = Math.min(1, starFx.t);
     streak.position.lerpVectors(starFx.a, starFx.b, k); streak.scale.set(9, .35, 1); streak.material.opacity = Math.sin(k * Math.PI);
@@ -11753,6 +11862,99 @@ function updateStars(dt){
     if (N.gazeT > 4 + (N.stars || 0) * 2.5){ N.gazeT = 0; shootingStar(); }
   } else if (porch && !clear && player.pitch > .45 && !N.cloudHint){ N.cloudHint = true; toast('Too much snow in the sky to see any stars tonight.'); }
   else N.gazeT = Math.max(0, (N.gazeT || 0) - dt);
+}
+
+/* ---------- The telescope (upgrade 'telescope', Blender Prop_telescope in the yard): press E at it and you stoop to the
+   eyepiece. The view narrows (`SCOPE_FOV`) inside a dark ring (#scopeRing), and you sweep the sky with the mouse. Six
+   of Ada's own constellations (`CONSTS`) ride the turning sky with the stars (same pole and turn as the sky dome);
+   centre one in the eyepiece for a moment and it's found: its lines draw in, and it goes in the notebook under Notes
+   (`starPages`, `nbDrawStars`) with the story Linnea tells about it. Cloud hides them; so does daylight. ---------- */
+const SCOPE_FOV = 16;
+const SCOPE_SEAT = { p:[TELE_AT[0], TELE_AT[1] - .62], ry:() => 0, eye:1.02, name:'the telescope', scope:true };
+const CONSTS = [   // ra: degrees round the pole, pd: degrees from it, pts: the pattern in degrees, ln: lines between points
+  { key:'kettle', name:'The Kettle', ra:20, pd:28, pts:[[0, 0], [5, 0], [6, 4], [-1, 4], [8, 6], [2, 7]], ln:[[0, 1], [1, 2], [2, 3], [3, 0], [2, 4], [3, 5]],
+    story:'Ada said the Kettle is always on, somewhere. When it tips toward the pass, the cold is coming.' },
+  { key:'lantern', name:"Ada's Lantern", ra:85, pd:42, pts:[[0, 0], [3, 0], [3, 5], [0, 5], [1.5, 7.5], [1.5, 2.5]], ln:[[0, 1], [1, 2], [2, 3], [3, 0], [2, 4], [3, 4]],
+    story:'Linnea named it for Ada, who hung a lantern in the window every night of her life so the road could find her.' },
+  { key:'sled', name:'The Sled', ra:150, pd:35, pts:[[0, 0], [9, 0], [11, 2], [1, 3], [8, 3]], ln:[[0, 1], [1, 2], [0, 3], [3, 4], [4, 2]],
+    story:'Two children slid down the moon on it and never came back up. On clear nights you can hear them laughing on the ridge.' },
+  { key:'cat', name:'The Sleeping Cat', ra:210, pd:22, pts:[[0, 0], [4, -1], [7, 1], [8, 4], [6, 3], [2, 3], [-1, 2]], ln:[[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 0]],
+    story:'Curled nose to tail round the pole, so the whole sky turns about her and she never has to move. Biscuit approves.' },
+  { key:'goose', name:'The Snow Goose', ra:270, pd:46, pts:[[0, 0], [4, 1], [8, 0], [4, 5], [4, -3], [10, 2]], ln:[[0, 1], [1, 2], [1, 3], [1, 4], [2, 5]],
+    story:'She flies south every spring and comes back with the first snow. The old herders set their calendars by her wings.' },
+  { key:'axe', name:"The Woodcutter's Axe", ra:330, pd:32, pts:[[0, 0], [0, 9], [-3, 8], [-3, 11], [0, 11]], ln:[[0, 1], [1, 2], [2, 3], [3, 4], [4, 1]],
+    story:'Whoever cut the first log for this cabin hung his axe up there when he was done. It points at the woodpile, Ada said, as a hint.' },
+];
+const SKY_POLE = new THREE.Vector3(0, .8, -.6).normalize();
+const constSky = new THREE.Group(); constSky.renderOrder = -5; scene.add(constSky);
+{ const e1 = new THREE.Vector3().crossVectors(SKY_POLE, new THREE.Vector3(1, 0, 0)).normalize(), e2 = new THREE.Vector3().crossVectors(SKY_POLE, e1);
+  const D = 90, rad = THREE.MathUtils.degToRad;
+  const dirAt = (ra, pd) => new THREE.Vector3().copy(SKY_POLE).multiplyScalar(Math.cos(rad(pd))).addScaledVector(e1, Math.sin(rad(pd)) * Math.cos(rad(ra))).addScaledVector(e2, Math.sin(rad(pd)) * Math.sin(rad(ra)));
+  const starTex = canvasTex(32, 32, g => { const rg = g.createRadialGradient(16, 16, 0, 16, 16, 16); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.25, 'rgba(235,240,255,.85)'); rg.addColorStop(1, 'rgba(200,215,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 32, 32); });
+  CONSTS.forEach(C => {
+    const c = dirAt(C.ra, C.pd), u = new THREE.Vector3().crossVectors(c, SKY_POLE).normalize(), v = new THREE.Vector3().crossVectors(u, c);
+    const P = C.pts.map(([a, b]) => c.clone().addScaledVector(u, rad((a - 3) * .6)).addScaledVector(v, rad((b - 3) * .6)).normalize().multiplyScalar(D));   // small enough to fit the eyepiece
+    const pts = new THREE.Points(new THREE.BufferGeometry().setFromPoints(P), new THREE.PointsMaterial({ map:starTex, size:2.2, sizeAttenuation:true, transparent:true, depthWrite:false, fog:false, color:0xfff4dc, opacity:0 }));
+    const lg = new THREE.BufferGeometry().setFromPoints(C.ln.flatMap(([i, j]) => [P[i], P[j]]));
+    const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color:0xffe2a8, transparent:true, depthWrite:false, fog:false, opacity:0 }));
+    pts.frustumCulled = lines.frustumCulled = false; pts.renderOrder = lines.renderOrder = -5;
+    constSky.add(pts, lines);
+    C.dir = c.clone(); C.mid = P.reduce((a, p) => a.add(p), new THREE.Vector3()).normalize(); C.pts3 = pts; C.lines3 = lines; C.hold = 0;
+  });
+}
+const constFound = k => !!(G.consts && G.consts[k]);
+const _cs = new THREE.Vector3(), _cf = new THREE.Vector3();
+function scopeDark(){ const h = skyHour(); return h > 20.5 && h < 29.6 && skyCloud() < .45; }
+function updateScope(dt){
+  const on = !!(player.seat && player.seat.scope);
+  constSky.position.copy(camera.position); constSky.quaternion.setFromAxisAngle(SKY_POLE, -skyU.uRot.value);   // turns with the sky dome's stars
+  const fov = on ? SCOPE_FOV : (settings.fov || 68) + (MG.fovKick || 0);
+  if (Math.abs(camera.fov - fov) > .05){ camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 7)); camera.updateProjectionMatrix(); }
+  $('#scopeRing').classList.toggle('on', on);
+  if (innProps.telescope) innProps.telescope.children.forEach(o => { o.visible = !on; });   // you're bent to the eyepiece: the tube isn't in your eye
+  const dark = scopeDark() ? 1 : 0, nightK = clamp(1 - Math.abs(skyHour() - 25) / 5, 0, 1) * .5 + .5;
+  camera.getWorldDirection(_cf);
+  CONSTS.forEach(C => {
+    _cs.copy(C.mid).applyQuaternion(constSky.quaternion);
+    const ang = _cf.angleTo(_cs), found = constFound(C.key), up = _cs.y > .12;
+    const near = on && up ? clamp(1 - ang / .2, 0, 1) : 0;   // swing close in the eyepiece and the pattern starts to show
+    C.pts3.material.opacity = dark * nightK * (found ? .9 : .55 + near * .45) * (on ? 1 : .8);
+    C.lines3.material.opacity = dark * (found ? (on ? .55 : .22) : near * near * .5);
+    if (on && dark && up && !found && ang < .06){ C.hold += dt; if (C.hold > 1.1) findConst(C); } else C.hold = Math.max(0, C.hold - dt);
+  });
+  if (on && !dark && !N.scopeCloudHint){ N.scopeCloudHint = true; toast(skyHour() > 29.5 ? 'The sky is too bright now. The stars will be back tonight.' : 'Nothing but cloud in the eyepiece tonight.'); }
+}
+function findConst(C){
+  G.consts = G.consts || {}; G.consts[C.key] = G.night; saveGame();
+  if (A.ctx) [1175, 1568, 1760].forEach((f, i) => tone({ t:i * .14, freq:f, dur:1.1, type:'sine', vol:.04, verb:.6 }));
+  const n = CONSTS.filter(c => constFound(c.key)).length;
+  toast('You found ' + C.name + '! (' + n + ' of ' + CONSTS.length + ') It is in your notebook, under Notes.');
+  nbNote('Found ' + C.name + ' in the telescope.');
+  if (n === CONSTS.length) setTimeout(() => { pop('THE WHOLE SKY', "Every one of Ada's constellations"); SFX.gift(); }, 1800);
+}
+const starPages = () => U('telescope') || (G.consts && Object.keys(G.consts).length) ? [0, 1, 2, 3].map(from => ({ tab:2, kind:'stars', from })) : [];   // the chart, two pages of stories, a pine
+function nbDrawStars(x, page, side){
+  const [left, right] = nbMargins(side), n = CONSTS.filter(c => constFound(c.key)).length;
+  if (page.from === 0){   // the chart: each pattern in its own little box, pencilled in once you've found it
+    nbTitle(x, 'Stars', side, n + ' of ' + CONSTS.length + ' found');
+    CONSTS.forEach((C, i) => {
+      const bx = left + (i % 2) * (right - left) / 2, by = nbRule(1) + Math.floor(i / 2) * 250, w = (right - left) / 2 - 30, f = constFound(C.key);
+      const xs = C.pts.map(p => p[0]), ys = C.pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), s = Math.min(w / (x1 - x0 + 2), 150 / (y1 - y0 + 2));
+      const P = C.pts.map(([a, b]) => [bx + 15 + (a - x0 + 1) * s, by + 175 - (b - y0 + 1) * s]);
+      x.strokeStyle = f ? NB_INK : 'rgba(56,50,46,.25)'; x.lineWidth = 3;
+      if (f){ x.beginPath(); C.ln.forEach(([i0, j]) => { x.moveTo(...P[i0]); x.lineTo(...P[j]); }); x.stroke(); }
+      x.fillStyle = f ? NB_INK : 'rgba(56,50,46,.3)'; P.forEach(([px, py]) => { x.beginPath(); x.arc(px, py, f ? 7 : 5, 0, Math.PI * 2); x.fill(); });
+      x.font = NB_FS.small + 'px ' + NB_FONT; x.fillStyle = f ? NB_BROWN : 'rgba(56,50,46,.45)'; x.fillText(f ? C.name : '?', bx + 15, by + 215);
+    });
+    return;
+  }
+  if (page.from === 3){ nbPine(x, NB_W / 2, NB_H / 2 + 40, 70); return; }
+  nbTitle(x, "Linnea's stories", side);   // the stories for the ones you've found, three to a page
+  let row = 0;
+  CONSTS.slice((page.from - 1) * 3, page.from * 3).forEach(C => { if (!constFound(C.key)) return;
+    nbHead(x, C.name, left, nbRule(row), nbWob(C.key));
+    row = nbPencil(x, C.story, left, right, row + 1, 3); });
+  if (!n && page.from === 1) nbPencil(x, U('telescope') ? 'Out in the yard on a clear night, look through the telescope and sweep the sky. Hold a pattern in the middle of the eyepiece and it will come clear.' : 'Ada always meant to buy a telescope.', left, right, 0, 6);
 }
 
 /* ---------- Northern lights: on clear and calm nights, curtains of green and violet light rise over the pass for a
@@ -12432,6 +12634,7 @@ function nbDrawQuests(x, page, side){
    Night flow
    ========================================================= */
 function startNight(){
+  endCine();
   MG.pour = null; MG.perfectSwing = false;
   if (typeof drift !== 'undefined'){ drift.visible = false; drift.scale.y = .75; }
   if (player.seat){ if (player.seat.rk) player.seat.rk().rotation.x = 0; player.seat = null; }
@@ -12473,15 +12676,100 @@ function startNight(){
 function sleep(){
   if (tutActive()){ G.tutDone = true; G.tutReplay = false; }
   G.learned = G.learned || {}; G.learned.bed = true;
-  N.slept = true; endNight();
+  N.slept = true; endNight(true);
 }
-function endNight(){
-  mode = 'morning'; saveSnow();
+function endNight(bed){
+  mode = 'cine'; saveSnow();
   if (document.pointerLockElement) document.exitPointerLock();
-  $('#fade').classList.add('on');
-  setTimeout(() => showMorning(), 1300);
+  startCine(!!bed);
+}
+/* ---------- Turning in: you lie back on the bed and look at the ceiling, the screen goes dark, and then the night goes by
+   in a few seconds from the yard: the camera tilts up over the roof, the stars wheel, the moon sets, the snow eases
+   and the fire burns down to embers, and the sky pales into dawn. The last shot is from the porch rocker at sunrise,
+   a mug of coffee in your mittens (`heldKey` gives 'mug' while `cine.mug`), and the morning tally opens over it. A night that simply runs out skips the bed
+   and the long time-lapse. `SKY.hold` carries the hour; it lets go when the next night starts. ---------- */
+const CINE = { bedHead:new THREE.Vector3(3.35, .82, -.18), yard:new THREE.Vector3(2.6, 1.6, 11.2), porch:new THREE.Vector3(-.85, 1.15, 4.25) };
+const _cq = new THREE.Quaternion(), _ce = new THREE.Euler(0, 0, 0, 'YXZ'), _cv = new THREE.Vector3(), _cw = new THREE.Vector3();
+function startCine(bed){
+  $('#hud').hidden = true; $('#uiHint').hidden = true; vmRoot.visible = false;
+  const h0 = skyHour();
+  cine = { t:0, bed, h0, h1:30.75, fire0:N.fire, cl0:clamp(skyCloud(), 0, 1), p0:camera.position.clone(), q0:camera.quaternion.clone(), cut:0, morning:false };
+  if (bed) SFX.wood && SFX.wood();
+  SKY.hold = h0; SKY.cloud = cine.cl0;
+  if (!bed) $('#fade').classList.add('on');
+}
+function endCine(){ cine = null; SKY.hold = null; SKY.cloud = null; vmRoot.visible = true; if (OUT.rocker) OUT.rocker.rotation.x = 0; }
+const ease = k => k * k * (3 - 2 * k);
+function cineLook(target){ camera.lookAt(target); }
+function updateCine(dt){
+  const C = cine; if (!C) return; C.t += dt;
+  const T = C.t, TL0 = 2.6, TL1 = TL0 + (C.bed ? 11 : 4), TP = TL1 + .9;
+  if (T < 2.2){   // lying back: eyes to the ceiling, then sleep
+    if (!C.bed) return;
+    const k = ease(Math.min(1, T / 1.6));
+    camera.position.lerpVectors(C.p0, CINE.bedHead, k);
+    _cq.setFromEuler(_ce.set(1.45, Math.PI, 0)); camera.quaternion.slerpQuaternions(C.q0, _cq, k);
+    if (T > 1 && !C.dark){ C.dark = true; $('#fade').classList.add('on'); }
+    return;
+  }
+  if (T < TL1){   // the night from the yard
+    if (C.cut < 1){ C.cut = 1; C.dark = false; $('#fade').classList.remove('on'); }
+    const k = clamp((T - TL0) / (TL1 - TL0), 0, 1), hk = ease(k);
+    SKY.hold = lerp(C.h0, C.h1 - .35, hk);
+    SKY.cloud = lerp(C.cl0, Math.min(C.cl0, .12), ease(Math.min(1, k * 1.6)));   // the snow eases off towards morning
+    N.fire = lerp(C.fire0, Math.min(C.fire0, 6), k);   // the windows go from firelight to embers
+    camera.position.copy(CINE.yard).add(_cv.set(-k * .8, k * .5, -k * 1.2));
+    const up = ease(clamp(k / .3, 0, 1)), down = ease(clamp((k - .68) / .32, 0, 1));
+    _cv.set(.4, 2.2, 0).lerp(_cw.set(-1.5 + k * 3, 60, -14), up);   // over the roof and up into the sky ...
+    _cv.lerp(_cw.set(-40, 6, -4), down);                            // ... then down to where the sun comes up
+    cineLook(_cv); return;
+  }
+  if (T < TP){ if (C.cut < 2){ C.cut = 2; $('#fade').classList.add('on'); } SKY.hold = lerp(C.h1 - .35, C.h1, (T - TL1) / (TP - TL1)); return; }
+  // dawn on the porch: coffee on the rail, the rocker, the yard going gold
+  if (C.cut < 3){ C.cut = 3; C.mug = true; vmRoot.visible = true; $('#fade').classList.remove('on'); }
+  SKY.hold = Math.min(C.h1 + (T - TP) * .02, C.h1 + .4); SKY.cloud = Math.min(C.cl0, .12);
+  const k = ease(Math.min(1, (T - TP) / 6)), rk = Math.sin((T - TP) * 1.3) * .05;   // a slow rock in the chair
+  if (OUT.rocker) OUT.rocker.rotation.x = rk;
+  camera.position.copy(CINE.porch).add(_cv.set(0, -Math.abs(rk) * .3, rk * .5));
+  cineLook(_cv.set(-3.6 + k * 1.2, 1.5 + k * .3 + rk * 2, 14));   // past the porch post, out over the yard
+  if (!C.morning && T > TP + 2.2){ C.morning = true; mode = 'morning'; showMorning(); }
 }
 /* ---------- Simulation ---------- */
+/* The night by the hour: the wall clock strikes each hour (the count, softly; outside you barely hear it), the small
+   hours get colder (`smallHoursCold`, deepest about 4 AM), and after midnight the guests start to nod: a yawn, heavy
+   eyelids, now and then a word about bed. */
+function nightHours(dt){
+  const h = skyHour(), hr = Math.floor(h + 1e-4);
+  if (N.lastHour == null) N.lastHour = hr;
+  if (hr !== N.lastHour){ N.lastHour = hr; clockStrike(((hr + 11) % 12) + 1); }
+  if (h > 24 && (N.nodT = (N.nodT ?? 14) - dt) <= 0){
+    N.nodT = 16 + R() * 22 - Math.min(10, (h - 24) * 2.5);
+    const g = pickLine(guests.filter(g => g.p && (g.state === 'sitting' || g.state === 'fed') && !g.speech && !g.aurora && !g.lying && !g.hearth && !(g.emote && g.emote.until > N.time)).concat([null]));   // sometimes nobody
+    if (g){ emote(g, 'sleepy', 7); if (R() < .35) speak(g, [pickLine(LATE_LINES)]); }
+  }
+}
+const LATE_LINES = ['*yawns* Sorry. It must be the fire.', 'Is it really past midnight? It feels like five minutes ago it was supper.', 'My eyes keep closing on their own.', 'I could sleep right here in this chair. I might.', 'Wake me if the pass opens.', '*nods off, then jerks awake* I was listening. I was.'];
+/* A power cut (event 'outage'): partway through the night the iced line comes down and everything on the mains goes
+   dark (string lights, porch light, pantry lamp, booth lamp, the tree). The guests huddle and need warming up
+   (`needs.cold`, a quilt does it), so the fire is the light and the heat until the line crew fix it before dawn. */
+const powerOn = () => !(N && N.outage && N.outage.out);
+function powerCut(){
+  if (N.event !== 'outage') return;
+  const O = N.outage ||= { at:80 + R() * 90, out:false, done:false };
+  if (!O.out && !O.done && N.time >= O.at){
+    O.out = true; SFX.thud();
+    toast('A crack outside, and every light in the cabin dies. Ice has brought the power line down. Only the fire now.');
+    guests.forEach(g => { if (g.p && (g.state === 'sitting' || g.state === 'fed') && g.needs && !g.needs.cold){ g.needs.cold = { t:60, max:60, done:false, failed:false }; emote(g, 'cold', 4); } });
+    setTimeout(() => mode === 'play' && toast('The guests pull their coats tight. A quilt from the chest for anyone shivering, and keep that fire high.'), 3500);
+  }
+  if (O.out && skyHour() > 29.3){ O.out = false; O.done = true; toast('The lights flicker back on. Someone must have been out on the line all night.'); }
+}
+const smallHoursCold = () => { const h = skyHour(); return h < 23 ? 0 : h < 28 ? (h - 23) / 5 * 5 : Math.max(0, 5 - (h - 28) * 2.5); };
+function clockStrike(n){
+  if (!A.ctx) return;
+  const v = (isOutside() ? .25 : 1) * .045;
+  for (let i = 0; i < n; i++){ tone({ t:i * 1.1, freq:392, dur:2.2, type:'sine', vol:v, verb:.55 }); tone({ t:i * 1.1, freq:784, dur:1.2, type:'sine', vol:v * .3, verb:.55 }); }
+}
 // now and then: a gust, a beam settling, an owl (more of each when it's windy or cold; the owl keeps quiet in a blizzard)
 function ambientEvents(dt, s){
   if (!A.ctx || mode !== 'play') return;
@@ -12490,7 +12778,7 @@ function ambientEvents(dt, s){
   if (A.gustT <= 0){ A.gustT = 25 + Math.random() * 35; SFX.gust(.7 + s * .6, !heard); }
   A.beamT = (A.beamT ?? 30) - dt * (out ? 0 : 1 + (N.cabin < 40 ? .8 : 0) + s * .5);
   if (A.beamT <= 0){ A.beamT = 35 + Math.random() * 50; SFX.beam(); }
-  A.owlT = (A.owlT ?? 40) - dt * (s > .7 ? 0 : 1);
+  { const h = skyHour(); A.owlT = (A.owlT ?? 40) - dt * (s > .7 ? 0 : h < 26 ? 1 : h < 28.5 ? .4 : 0); }   // the owl is busiest before midnight and quiet by dawn
   if (A.owlT <= 0){ A.owlT = 50 + Math.random() * 60; SFX.owl(heard); }
 }
 function simulate(dt){
@@ -12499,6 +12787,7 @@ function simulate(dt){
   const easy = tutActive();   // the tutorial night: a slow clock, a fire that never quite dies, soup that stays hot
   if (N.open) N.time += dt * (easy ? .4 : 1);   // closed: it stays 8 PM while you get ready
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
+  nightHours(dt); powerCut();
   // fire
   N.fire = Math.max(0, N.fire - (.5 + s * .35) * .85 * (N.fireMagic ? .5 : 1) * (U('hearth') ? .75 : 1) * (N.event === 'blizzard' ? 1.45 : N.event === 'wind' ? 1.2 : N.event === 'calm' ? .8 : 1) * dt);
   if (easy) N.fire = Math.max(N.fire, Math.min(40, N.fire + dt * 1.1));   // creeps back up slowly (faster than it burns), so a low fire still looks low for a while
@@ -12511,7 +12800,7 @@ function simulate(dt){
   if (N.signLate && !N.lateDone && N.time > 215 && guests.length < seatCount()){ N.lateDone = true; addLateGuest(); setTimeout(() => mode === 'play' && toast('Someone on the road saw your lantern sign and is heading up to the gate.'), 1500); }
   if (N.fire > 0) N.chores.fire = N.chores.fire || N.time > 60;
   // cabin warmth
-  let target = 12 + N.fire * .8 + (G.gifts.lantern ? 6 : 0) + (U('stove') ? 10 : 0) - N.drafts.length * 7 - (N.doorOpen ? 28 : 0) - s * 10 - (N.event === 'coldsnap' ? 9 : N.event === 'clear' ? 5 : N.event === 'wind' ? 3 : 0);
+  let target = 12 + N.fire * .8 - smallHoursCold() + (G.gifts.lantern ? 6 : 0) + (U('stove') ? 10 : 0) - N.drafts.length * 7 - (N.doorOpen ? 28 : 0) - s * 10 - (N.event === 'coldsnap' ? 9 : N.event === 'clear' ? 5 : N.event === 'wind' ? 3 : 0);
   target = clamp(target, 0, 100);
   const rate = target < N.cabin ? (G.gifts.rug ? .025 : .045) * (U('windows') ? .75 : 1) * (U('insul') ? .85 : 1) : .06;
   const before = N.cabin; N.cabin += (target - N.cabin) * rate * dt * 2;
@@ -13042,7 +13331,7 @@ function nbBookPages(){
   const P = [{ tab:0, kind:'jobs' }, { tab:0, kind:'guests' }];
   const R = [...nbRecipeKeys().map(k => ({ tab:1, kind:'recipe', k })), { tab:1, kind:'cookies' }, { tab:1, kind:'cocoa' }];
   if (R.length % 2) R.push({ tab:1, kind:'pantry' });
-  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'controls' }, ...logPages(), ...questPages(), ...fishPages());
+  P.push(...R, { tab:2, kind:'notes' }, { tab:2, kind:'controls' }, ...starPages(), ...logPages(), ...questPages(), ...fishPages());
   return P;
 }
 const nbSpreads = () => nbBookPages().length / 2;
@@ -13315,6 +13604,7 @@ function nbPaint(p, page, side, now){
   else if (page.kind === 'log') nbDrawLog(x, page, side);
   else if (page.kind === 'quests') nbDrawQuests(x, page, side);
   else if (page.kind === 'fish') nbDrawFish(x, page, side);
+  else if (page.kind === 'stars') nbDrawStars(x, page, side);
   // the page number, at the outer bottom corner
   x.font = '24px ' + NB_FONT; x.fillStyle = 'rgba(74,66,60,.75)'; x.textAlign = side ? 'right' : 'left';
   x.fillText(String(page.n || ''), side ? nbMargins(1)[1] : nbMargins(0)[0], NB_H - 36); x.textAlign = 'left';
@@ -14074,12 +14364,15 @@ function frame(){
   const power = fire > .03 ? .3 + fire * .95 : 0;
   flameMats.forEach(m => { m.uniforms.uTime.value = t; m.uniforms.uPower.value = power; });
   tongues.forEach(T => { T.m.visible = power > 0; });
-  stringBulbs.forEach((b, i) => { b.material.emissiveIntensity = 1.6 + Math.sin(t * 1.2 + i * .7) * .6; });
+  const pw = powerOn() ? 1 : 0;   // a power cut puts out everything on the mains; the fire, candles and lanterns stay
+  porchLight.intensity = 7 * pw; pantryLight.intensity = 1.3 * pw; boothLamp.intensity = 1.6 * pw;
+  stringBulbs.forEach((b, i) => { b.material.emissiveIntensity = (1.6 + Math.sin(t * 1.2 + i * .7) * .6) * pw; });
   // the porch strand: each colour swells slowly in turn, never blinking off
-  cabinBulbs.forEach((b, i) => { b.material.emissiveIntensity = 2 + Math.sin(t * .9 - (i % 5) * 1.26) * .5 + Math.sin(t * .23 + i * .02) * .15; });
-  treeBulbs.forEach((b, i) => { b.material.emissiveIntensity = treeOn ? 1.3 + Math.sin(t * 2.4 + i * 1.7) * .9 : 0; });
-  treeStar.material.emissiveIntensity = treeOn ? 2 + Math.sin(t * 1.5) * .4 : .1;
-  treeLight.intensity = treeOn ? 1.4 + Math.sin(t * 2.1) * .2 : 0;
+  cabinBulbs.forEach((b, i) => { b.material.emissiveIntensity = (2 + Math.sin(t * .9 - (i % 5) * 1.26) * .5 + Math.sin(t * .23 + i * .02) * .15) * pw; });
+  const tOn = treeOn && pw;
+  treeBulbs.forEach((b, i) => { b.material.emissiveIntensity = tOn ? 1.3 + Math.sin(t * 2.4 + i * 1.7) * .9 : 0; });
+  treeStar.material.emissiveIntensity = tOn ? 2 + Math.sin(t * 1.5) * .4 : .1;
+  treeLight.intensity = tOn ? 1.4 + Math.sin(t * 2.1) * .2 : 0;
   if (G && G.gifts.lantern) lanternLight.intensity = 4.5 + Math.sin(t * 9) * .25;
 
   // particles
@@ -14197,8 +14490,7 @@ function frame(){
     }
     nearGeo.attributes.position.needsUpdate = true;
   }
-  const cloud = onTitle ? 1 + Math.sin(t * .083) * .09 + Math.sin(t * .21 + 2) * .04 : 1;
-  moon.intensity = .55 * cloud; hemi.intensity = .42 * (1 + (cloud - 1) * .6);
+  updateSky(dt, t);   // sky, moon, sun and the light they cast (the title's clouds over the moon too)
 
   // title camera: slow drift in front of the cabin
   if (mode === 'title'){
@@ -14206,7 +14498,7 @@ function frame(){
     const a = Math.sin(titleT) * .45, r = 12.5;
     camera.position.set(Math.sin(a) * r, 3.2 + Math.sin(titleT * .7) * .3, 3 + Math.cos(a) * r);
     camera.lookAt(-Math.cos(a) * 3.4, 2.0, Math.sin(a) * 3.4);   // aim left of the cabin so it sits to the right of the menu
-  } else updateCamera(t);
+  } else if (mode === 'cine' || (mode === 'morning' && cine)) updateCine(dt); else updateCamera(t);
   if (mode !== 'title') syncViewModel();   // the hands ride this frame's camera (shake included), not last frame's
   if (nearSnow.visible){ nearSnow.position.copy(camera.position); nearSnow.quaternion.copy(camera.quaternion); }
 
@@ -14326,6 +14618,8 @@ const GUIDE = () => [
   ['Staying warm', 'The You bar is how warm you are. It drops outside, faster in a storm, and fills back up by the fire, the bonfire or the brazier.', ['warm']],
   ['Quests', 'A "!" over the head of a resident means they have a favour to ask; a "?" means they are waiting for what you promised. Talk to them with ' + KEY('E') + '. The Quests tab of your notebook keeps track. Finish all three favours for someone and they become a friend of the inn.', ['quest']],
   ['Bedtime', 'Once every guest is fed and it is late enough, sleep in the bed by the record player to end the night. Reviews and tips come in the morning.', ['bed']],
+  ['The telescope', 'Buy the brass telescope in the shop and it stands in the yard. On a clear night press ' + KEY('E') + " at it and sweep the sky with the mouse. Hold a pattern in the middle of the eyepiece to find one of Ada's six constellations; your notebook keeps them under Notes, with Linnea's stories."],
+  ['A power cut', 'On a night of freezing rain the power line can come down. The string lights, porch light and lamps go out until just before dawn. The guests feel the cold: bring them quilts from the chest and keep the fire high.'],
   ['Tips and reviews', 'Guests tip in coins and review you in the morning. Warm, quick and their favourite dish earns more stars.'],
   ['Snow and supplies', 'Hold left click with the shovel to clear the porch and path. The snow you can dig is the bright, glittering fresh powder. Once clear, they stay clear until a blizzard. ' + KEY('B') + ' opens the shop for upgrades.', ['snow', 'shop']],
 ];
@@ -14620,5 +14914,5 @@ kcSplash({
   onDone:() => {},
   onInput:initAudio,
 });
-window.__CK = { openDecor, closeDecor, applyDecor, DECOR, decorTry, decorPick, decorTargets, decorTab, NB, makeFish, sellFish, sellAllFish, halvardSell, landFish, fishBag, fishPrice, fishPortrait, FISH_TYPES, nbClickAt, nbButtonAt, fishPages, renderer, npcPrintSets, npcPrint, dropHeld, placedLantern, lanternSpot, lanternStand, lanternFloor, takePlacedLantern, refreshHands, SNOWU, setKey:(k, v) => { keys[k] = v; }, CONVO, QUESTS, questTalk, questEvent, convoAdvance, convoChoose, emote, nbGo, buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
+window.__CK = { openDecor, closeDecor, applyDecor, DECOR, decorTry, decorPick, decorTargets, decorTab, NB, makeFish, sellFish, sellAllFish, halvardSell, landFish, fishBag, fishPrice, fishPortrait, FISH_TYPES, nbClickAt, nbButtonAt, fishPages, renderer, npcPrintSets, npcPrint, dropHeld, placedLantern, lanternSpot, lanternStand, lanternFloor, takePlacedLantern, refreshHands, SNOWU, setKey:(k, v) => { keys[k] = v; }, CONVO, QUESTS, questTalk, questEvent, convoAdvance, convoChoose, emote, nbGo, buyCrate, crates, get MAILX(){ return MAIL; }, PORCH, porchSpawn, porchFeed, makeAnimal, cheatSpawn, cheatFrost, POTTIES, startPotty, pottyFor, wantsPotty, chefJudge, playTune, SPECIALS, MAILMAN, MAIL, mailSpawn, mailTalk, mailArrive, mailLeave, mailFeed, updateMail, mailDue, specialGuest, giveSpecialGift, buildVisitorShelf, logRoster, logbookMeet, logPortrait, nbBookPages, nbTab, lieDown, wrapBlanket, poseSit, FROST, drawFrost, colliders, startAuroraWatch, axeRaise, axeChop, padTick:(dt) => { updateMinigames(dt, clockObj.elapsedTime); updateViewModel(dt, clockObj.elapsedTime); }, giftAction, toLoft, updateLoftClimb, SEATS, SNOWCELLS, snowClearFrac, snowUnderAim, ODDBALLS, ODD_FX, UNIQUES, makePerson, gait, standStill, HANDS, reheld:() => { held.key = '__'; }, pxImg, pxCanvas, PXS, landFind, recordGuests, kittens, updateKittens, MG, needDone, pending, canSleep, pxIcon, FISH, fishPress, setReel:(v) => { mouseHeld = v; }, get dlg(){ return dlg; }, skipDialog:() => { let n = 0; while (dlg && n++ < 60){ dlg.shown = dlg.full.length; advanceDialog(); } return n; }, say, toast, U, unlockedRecipes, rateGuest, showMorning, talkToGuest, guestAction, promptFor, scene, THREE, get G(){ return G; }, get N(){ return N; }, get mode(){ return mode; },guests, player, startNight, applyUpgrades, cat, CAT, catGoTo, catFollow, camera, get held(){ return held; }, forest, groundLogs, hitTree, FELL, get swing(){ return swing; }, set swing(v){ swing = v; }, updateForest, hand, vmRoot, vmScene, MODELS, endNight, lookTarget, interactNow, advance:(sec) => { for (let i = 0; i < sec * 20; i++){ if (mode === 'play' || mode === 'dialog') simulate(.05); updateGuests(.05, i * .05); updateMail(.05); updatePorch(.05, i * .05); } }, rayDebug:() => { ray.setFromCamera({ x:0, y:0 }, camera); return ray.intersectObjects(rayTargets, true).slice(0, 6).map(h => [h.object.userData.id, +h.distance.toFixed(2), h.object.geometry.type]); }, setTime:(s) => { N.time = s; }, SKY, skyHour, skyU, updateSky, moon, hemi, CONSTS, SCOPE_SEAT, sitDown, standUp, updateScope, innProps, sleep, get cine(){ return cine; }, look:(x, z, yaw, pitch) => { player.pos.set(x, 0, z); player.yaw = yaw; player.pitch = pitch; updateCamera(0); camera.updateMatrixWorld(); } };
 </script>
