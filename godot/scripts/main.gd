@@ -228,6 +228,10 @@ func _check_inn_use() -> void:
 	if use.lit or use._flames.emitting:
 		return _use_fail("the fire did not go out")
 	print("inn use check ok")
+	var rooms := InnRooms.check(inn, nav.get_navigation_map())
+	if rooms != "":
+		return _use_fail(rooms)
+	print("inn rooms check ok")
 	var bad: String = await load("res://scripts/check_player.gd").new().run(self, player, inn)
 	if bad != "":
 		return _use_fail(bad)
