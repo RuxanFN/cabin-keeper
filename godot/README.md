@@ -9,18 +9,38 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 3. Open `godot/project.godot` in Godot, or run it: `godot --path godot`
 
 ## Controls
-Click to look around, WASD walk, E use (the shop counter), Esc frees the mouse.
+Click to look around, WASD walk, E use (the shop counter, the car), Esc frees the mouse.
+
+**The mountain inn and road** (`godot --path godot -- --inn` starts at the inn, `-- --road` on the road): walk to the red wagon, E to
+get in. W throttle, S brake (from a stop, reverse), A/D steer, E to get out (when slower than 2 m/s). The chase camera
+sits behind and a little above; headlights come on while you drive. The mouse orbits the camera.
+At the foot of the inn's driveway F drives down to the road, and at the road's first bay F goes back up to the inn.
+In the far bay F drives on to town (fade, then the street scene with the wagon parked at the curb); at the west end of the
+street F drives back up (the road scene parks you at its far bay, facing up the mountain; `-- --road --from-town` jumps there).
 
 ## Checks
-- `godot_console --headless --path godot -- --check` exits 0 when the guest reaches the inside of the inn, the keeper
+- `godot_console --headless --path godot -- --check` exits 0 when two guests (arriving by car into different bays, up to three cars at once) reach the inside of the inn, a guest car has driven away again, the keeper can sit at a chair and light the hearth, the keeper
   can walk up the porch and through the door, and a purchase takes coins and saves (to a scratch file). Exit 1 otherwise.
+- `godot_console --headless --path godot -- --inn --check` runs the whole loop: down the inn's driveway, F to the road, the road check below, F to town (about 15 s). Exit 1 if any leg fails.
+- `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
+  presses W/S/A/D (pure pursuit on the centreline): the wagon must leave the start bay, stay within 3.4 m of the
+  centreline, never tip, stop in the far bay within 70 s, the keeper must be able to get out, and F must drive on to the town scene, where the wagon is
+  found parked in its bay (that scene prints the final CHECK OK). Exit 1 otherwise;
+  add `--no-steer` to see it fail (the car just holds W and stops on the first berm).
+- `godot_console --path godot -- --road --shots <dir>` drives the road with the autopilot and saves 8 screenshots
+  (`sheet.png` has them all). Last run: `screenshots/mountain_road_sheet.png`.
 - `godot_console --path godot -- --shots <dir>` saves four preview screenshots and `sheet.png` (all four), then quits.
 
 ## Where things are
-- `scenes/`: one small scene per thing (`main`, `street`, `lamp`, `inn`, `shop`, `car`, `person`, `player`, `hud`).
+- `scenes/`: one small scene per thing (`main`, `street`, `lamp`, `inn`, `shop`, `car`, `person`, `player`, `hud`, and
+  `mountain_inn`, `mountain_road` with the drivable `drive_car`). The inn scene is the street's `inn.tscn` (1.0 cabin shell, porch, door)
+  on the Blender-built yard (`inn_yard.glb` from `build_inn_yard.py`: drifts, plowed driveway with berms and tracks, bay, mailbox).
 - `scripts/`: `game_state.gd` (autoload: coins, purchases, key bindings, save in `user://save.json`), `npc.gd`
   (dresses `people.gltf` like `makePersonGLB` and walks it on the navmesh), `car.gd`, `inn.gd`, `shop.gd`,
   `door_swing.gd`, `player.gd`, `hud.gd` (1.0 look: Silkscreen, cream text, dark glow, no boxes), `static_collision.gd`.
+- `assets/models/mountain_road.glb`: built by `cabin-keeper/blender/build_road.py` (same command; road, berms, terrain, guardrail,
+  signposts, bays, plus empties: `RoadPt_*` centreline every 2 m, `ParkStart/ParkEnd`, `TreeAt_<kind>_<n>`). The pines are the
+  1.0 `Tree_pine1..4` from `trees.gltf` (copied by `sync_assets.mjs`), planted as one MultiMesh per kind.
 - `assets/models/town_*.glb`: built by `cabin-keeper/blender/build_town.py`
   (`blender.exe -b --factory-startup --python cabin-keeper/blender/build_town.py -- godot/assets/models`).
 - `assets/models/cabin.gltf`, `people.gltf`: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).
@@ -32,3 +52,22 @@ Click to look around, WASD walk, E use (the shop counter), Esc frees the mouse.
 - `CharacterBody3D` does not climb steps by itself; `player.gd` has a small step-up.
 - Not tried yet: audio, the sky/snow/ice shaders, car doors, several guests at once, a shopkeeper, colliders made at
   import time instead of at load (`static_collision.gd` is the shortcut).
+
+## The inn's interior
+`inn.gd` now keeps the 1.0 furniture from `cabin.gltf` and stands it where the 1.0 game does (`FURNITURE`: bed, dining table and two chairs, pantry hutch, rug, hearth cauldron and kettle, porch woodrack; table markers hidden). Usable now (`inn_use.gd`, `usable.gd`): E at a dining chair sits you down (low eye height, look around, E to stand up), E at the hearth lights or puts out the fire (flame particles, flickering light, no sound yet). Not yet: the candle, mugs, stove, cot and bench upgrades, the bed, cooking, guests sitting down. Screenshots: `screenshots/inn_interior_*.png`.
+
+## Guests in town
+A guest car arrives every 10-16 s into a free bay (never the one your wagon is in), the driver walks into the inn, the car leaves 20 s
+later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them. Not yet: no queueing when all bays are full beyond skipping the visit.
+
+## What the drive showed
+- `VehicleBody3D` works for this: wheels must be direct children of the body; a positive `engine_force` pushes toward
+  +Z, so the car (front = -Z) negates it. The model's wheel pivots copy each `VehicleWheel3D` transform, so they follow
+  suspension, steering and spin for free.
+- Trimesh colliders are one-sided by default: a wheel ray or a falling car went through the road until
+  `backface_collision` was turned on (`static_collision.gd`).
+- Headless runs in real time unless `Engine.time_scale` is raised; `--check` uses 4 (about 11 s for the road).
+- Camera: runs in `_process` off `get_global_transform_interpolated()` with project physics interpolation on (the old per-tick camera stuttered). Tuning so far (`drive_car.gd`): top speed 40 km/h, engine 1900 N/wheel, full pull until ~60% of top speed then fading, steering 0.5 rad
+  shrinking with speed, snow tyres `wheel_friction_slip` 4, low centre of mass, `wheel_roll_influence` 0.05. The autopilot
+  reaches ~37 km/h on this road. The mouse orbits the camera while driving and it swings back after 1.5 s. Kevin's first lap: physics decent, too slow and no look-around (both fixed here), the rest
+  keyboard still needs a human lap (what to tune: engine force, steering rate, camera lag `exp(-4 * dt)`).

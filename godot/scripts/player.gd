@@ -6,6 +6,8 @@ const LOOK := 0.0025
 const STEP := 0.35   ## tallest step walked up without jumping (porch and shop thresholds)
 
 var _target: Node = null
+var seated := false
+var _eye := 1.6
 @onready var cam: Camera3D = $Camera3D
 @onready var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
@@ -26,10 +28,31 @@ func _unhandled_input(e: InputEvent) -> void:
 		rotate_y(-e.relative.x * LOOK)
 		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * LOOK, -1.4, 1.4)
 	elif e.is_action_pressed("interact") and _target:
+		get_viewport().set_input_as_handled()   # so a car that takes you in doesn't see this same E and put you out
 		_target.interact(self)
 
 
+func sit(at: Vector3, yaw: float, eye: float) -> void:
+	seated = true
+	global_position = at
+	rotation.y = yaw
+	velocity = Vector3.ZERO
+	$Shape.set_deferred("disabled", true)
+	cam.position.y = eye
+
+
+func stand(at: Vector3) -> void:
+	seated = false
+	global_position = at
+	$Shape.set_deferred("disabled", false)
+	cam.position.y = _eye
+
+
 func _physics_process(dt: float) -> void:
+	if seated:
+		velocity = Vector3.ZERO
+		_pick_target()
+		return
 	if not is_on_floor():
 		velocity.y -= _gravity * dt
 	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
