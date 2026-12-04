@@ -5,6 +5,7 @@ var save_path := "user://save.json"   ## the --check run points this at a scratc
 
 var coins := 40
 var bought: Array = []
+var trip_from := ""   ## "road" or "town" while arriving by car in the other scene; the new scene clears it
 var ui_open := false   ## true while a panel is up: the player stops walking and looking
 
 
@@ -14,7 +15,7 @@ func _ready() -> void:
 
 
 func _bind_keys() -> void:
-	var keys := {"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "interact": KEY_E}
+	var keys := {"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "interact": KEY_E, "trip": KEY_F}
 	for action in keys:
 		if InputMap.has_action(action):
 			continue
@@ -41,3 +42,24 @@ func load_game() -> void:
 		bought = data.get("bought", [])
 	else:
 		push_warning("Save file unreadable, starting fresh")
+
+
+## Drive on to another scene: fade out, change, fade in. `from` says where we came from so the new scene can park the car.
+func travel(scene: String, from: String) -> void:
+	trip_from = from
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	var fade := ColorRect.new()
+	fade.color = Color(0.05, 0.06, 0.1, 0)
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(fade)
+	add_child(layer)
+	var t := create_tween()
+	t.tween_property(fade, "color:a", 1.0, 0.6)
+	await t.finished
+	get_tree().change_scene_to_file(scene)
+	t = create_tween()
+	t.tween_property(fade, "color:a", 0.0, 0.8)
+	await t.finished
+	layer.queue_free()

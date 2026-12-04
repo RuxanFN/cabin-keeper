@@ -13,14 +13,17 @@ Click to look around, WASD walk, E use (the shop counter, the car), Esc frees th
 
 **The mountain road** (`godot --path godot -- --road`, or open `scenes/mountain_road.tscn`): walk to the red wagon, E to
 get in. W throttle, S brake (from a stop, reverse), A/D steer, E to get out (when slower than 2 m/s). The chase camera
-sits behind and a little above; headlights come on while you drive.
+sits behind and a little above; headlights come on while you drive. The mouse orbits the camera.
+In the far bay F drives on to town (fade, then the street scene with the wagon parked at the curb); at the west end of the
+street F drives back up (the road scene parks you at its far bay, facing up the mountain; `-- --road --from-town` jumps there).
 
 ## Checks
 - `godot_console --headless --path godot -- --check` exits 0 when the guest reaches the inside of the inn, the keeper
   can walk up the porch and through the door, and a purchase takes coins and saves (to a scratch file). Exit 1 otherwise.
 - `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
   presses W/S/A/D (pure pursuit on the centreline): the wagon must leave the start bay, stay within 3.4 m of the
-  centreline, never tip, stop in the far bay within 70 s, and the keeper must be able to get out. Exit 1 otherwise;
+  centreline, never tip, stop in the far bay within 70 s, the keeper must be able to get out, and F must drive on to the town scene, where the wagon is
+  found parked in its bay (that scene prints the final CHECK OK). Exit 1 otherwise;
   add `--no-steer` to see it fail (the car just holds W and stops on the first berm).
 - `godot_console --path godot -- --road --shots <dir>` drives the road with the autopilot and saves 8 screenshots
   (`sheet.png` has them all). Last run: `screenshots/mountain_road_sheet.png`.

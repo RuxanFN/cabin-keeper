@@ -20,6 +20,7 @@ var _worst_lat := 0.0
 var _worst_up := 1.0
 var _top := 0.0
 var _wrote_leave := false
+var _tripped := false
 @onready var car: VehicleBody3D = $Car
 @onready var player: CharacterBody3D = $Player
 
@@ -38,11 +39,17 @@ func _ready() -> void:
 	park_start = $Ground/Road.find_child("ParkStart").global_position
 	park_end = $Ground/Road.find_child("ParkEnd").global_position
 	_plant_trees()
-	var ahead := _tangent(path_s[0] + 9.0)
-	car.global_transform = Transform3D(Basis.looking_at(ahead), park_start + Vector3.UP * 0.35)
+	var from_town := GameState.trip_from == "town" or "--from-town" in args
+	GameState.trip_from = ""
+	var spot := park_end if from_town else park_start
+	var ahead := _tangent(path_s[0] + 9.0) * (-1.0 if from_town else 1.0)   # coming back from town the car faces up the mountain
+	car.global_transform = Transform3D(Basis.looking_at(ahead), spot + Vector3.UP * 0.35)
 	var right := ahead.cross(Vector3.UP)
-	player.global_position = park_start - right * 2.6 + ahead * 2.5 + Vector3.UP * 0.1
+	player.global_position = spot - right * 2.6 + ahead * 2.5 + Vector3.UP * 0.1
 	player.look_at_from_position(player.global_position, Vector3(car.global_position.x, player.global_position.y, car.global_position.z), Vector3.UP)
+	car.trip_to = "town"
+	car.trip_at = park_end
+	car.trip.connect(func(_dest): GameState.travel("res://scenes/main.tscn", "road"))
 	if "--check" in args:
 		Engine.time_scale = 4.0   # headless runs real time otherwise; 4 physics ticks a frame, same steps
 	if "--check" in args or "--shots" in args:
@@ -169,15 +176,24 @@ func _judge(i: int, s: float, total: float) -> void:
 		_fail("the car tipped over at %.0f m along (up %.2f)" % [s, _worst_up])
 	elif _t > CHECK_SECONDS:
 		_fail("the car did not stop in the far bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, %.1f m/s)" % [CHECK_SECONDS, s, total, p.distance_to(park_end), car.linear_velocity.length()])
+	elif _tripped:
+		return
 	elif p.distance_to(park_end) < 3.5 and car.linear_velocity.length() < 1.0:
-		# parked: the keeper can get out
+		# parked: the keeper can get out, then back in and on to town (the town scene prints the final CHECK OK)
 		var out := Vector3.INF
 		car.get_out()
 		out = player.global_position
 		if out.distance_to(p) > 3.0 or car.driving:
 			_fail("getting out of the car put the keeper %.1f m away" % out.distance_to(p))
-		print("CHECK OK: reached the far spot in %.1f s, worst %.1f m off the centreline, top %.1f m/s (%.0f km/h), tilt %.2f" % [_t, _worst_lat, _top, _top * 3.6, _worst_up])
-		get_tree().quit(0)
+		print("road ok: reached the far spot in %.1f s, worst %.1f m off the centreline, top %.1f m/s (%.0f km/h), tilt %.2f" % [_t, _worst_lat, _top, _top * 3.6, _worst_up])
+		autopilot = false
+		_tripped = true
+		car.interact(player)
+		if not car.trip_ready():
+			_fail("F should drive on to town from the far bay")
+		else:
+			car.trip.emit(car.trip_to)
+			get_tree().create_timer(10.0).timeout.connect(_fail.bind("the drive on to town never happened"))
 
 
 func _fail(why: String) -> void:

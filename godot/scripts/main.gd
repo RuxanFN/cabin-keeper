@@ -3,6 +3,7 @@ extends Node3D
 ## Run with `-- --check` (see README.md) to quit with exit code 0 once the guest is inside, or 1 if they never get there.
 
 const CAR := preload("res://scenes/car.tscn")
+const DRIVE_CAR := preload("res://scenes/drive_car.tscn")
 const PERSON := preload("res://scenes/person.tscn")
 const CHECK_TIMEOUT := 90.0
 const OUTFITS := [
@@ -18,12 +19,17 @@ var _check := "--check" in OS.get_cmdline_user_args()
 
 
 func _ready() -> void:
-	if "--road" in OS.get_cmdline_user_args():   # `-- --road` starts on the mountain road instead
+	if "--road" in OS.get_cmdline_user_args() and GameState.trip_from == "":   # `-- --road` starts on the mountain road instead
 		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_road.tscn")
 		return
 	nav.bake_navigation_mesh(false)
 	if nav.navigation_mesh.get_polygon_count() == 0:
 		push_error("The navmesh baked empty: guests cannot walk")
+	var by_car := GameState.trip_from == "road"
+	GameState.trip_from = ""
+	if by_car:
+		_arrive_by_car()
+		return
 	if _check:
 		_check_shop()
 		_check_player_walks_in()
@@ -104,3 +110,25 @@ func _check_player_walks_in() -> void:
 		get_tree().quit(1)
 	else:
 		print("walk-in check ok, keeper at %s" % player.global_position)
+
+
+## Driven in from the mountain road: the wagon parks in the bay by the curb facing the way home, the keeper stands at its door.
+## F at the west end of the street drives back up (the road scene parks the car at its far bay).
+func _arrive_by_car() -> void:
+	var car: VehicleBody3D = DRIVE_CAR.instantiate()
+	add_child(car)
+	car.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0.45, 2.25))   # nose toward -X, the road home
+	car.trip_to = "road"
+	car.trip_at = Vector3(-17, 0, 2.0)
+	car.trip.connect(func(_dest): GameState.travel("res://scenes/mountain_road.tscn", "town"))
+	$Player.global_position = Vector3(0, 0.3, 4.4)
+	$Player.look_at_from_position($Player.global_position, Vector3(0, 0.3, 2.25), Vector3.UP)
+	if _check:
+		await get_tree().create_timer(2.5).timeout
+		var ok: bool = car.global_position.distance_to(Vector3(0, 0.1, 2.25)) < 1.5 and car.global_position.y > -0.2 and not car.driving
+		if ok:
+			print("CHECK OK: drove from the mountain road into town, the wagon is parked in the bay")
+			get_tree().quit(0)
+		else:
+			push_error("CHECK FAILED: the wagon is at %s after the drive into town" % car.global_position)
+			get_tree().quit(1)
