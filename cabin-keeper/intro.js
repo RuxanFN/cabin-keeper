@@ -1319,7 +1319,7 @@ class Typewriter {
     for (const [f, v, d] of [[1318, .03, 1.4], [2637, .006, .7], [1976, .01, 1]]){   // a soft, low ding, like the dialog's
       const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-      o.connect(g).connect(this.out); const vs = c.createGain(); vs.gain.value = .5; g.connect(vs).connect(this.ad.verb); o.start(t); o.stop(t + d + .05);
+      o.connect(g).connect(this.out); const vs = c.createGain(); vs.gain.value = .5; g.connect(vs).connect(this.ad.sfxVerb || this.ad.verb); o.start(t); o.stop(t + d + .05);
     }
   }
 }

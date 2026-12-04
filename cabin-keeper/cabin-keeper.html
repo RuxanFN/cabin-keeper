@@ -9995,6 +9995,7 @@ function freshNight(){
 }
 let N = null;
 const settings = { music:.55, amb:.8, sfx:.8, sens:1, fov:68, bob:1, snow:1 };
+const SETTINGS_DEF = { ...settings };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('cabin-keeper-settings')) || {}); } catch(e) {}
 function saveGame(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(G)); } catch(e) {} }
 function loadGame(){ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.night ? Object.assign(freshGame(), s) : null; } catch(e) { return null; } }
@@ -10068,6 +10069,9 @@ function initAudio(){
   for (let ch = 0; ch < 2; ch++){ const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
   A.verb = ctx.createConvolver(); A.verb.buffer = ir;
   A.verbOut = ctx.createGain(); A.verbOut.gain.value = .5; A.verb.connect(A.verbOut).connect(A.master);
+  // each bus sends its echo through its own volume, so a slider at 0 silences the echo too (applyVolumes)
+  A.vsend = {}; for (const k of ['music', 'amb', 'sfx']){ A.vsend[k] = ctx.createGain(); A.vsend[k].connect(A.verb); }
+  A.vsend.gen = A.vsend.music;
   // noise buffers
   const mk = (fn) => { const b = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = b.getChannelData(0); fn(d); return b; };
   A.white = mk(d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
@@ -10120,7 +10124,11 @@ function applyVolumes(){
   const quiet = mode === 'title' ? 0 : 1;   // on the title the music is the only sound: no wind, fire or clicks
   A.amb.gain.setTargetAtTime(settings.amb * quiet, t, .3);
   A.sfx.gain.setTargetAtTime(settings.sfx * quiet, t, .3);
-  A.verbOut.gain.setTargetAtTime(.5 * quiet, t, .3);   // effects send their echo straight to the reverb, so it hushes too
+  A.verbOut.gain.setTargetAtTime(.5 * quiet, t, .3);   // the title is quiet: no echoes either
+  // echo sends follow their slider, scaled so the default settings keep the echo as loud as before
+  A.vsend.music.gain.setTargetAtTime(settings.music / SETTINGS_DEF.music, t, .3);
+  A.vsend.amb.gain.setTargetAtTime(settings.amb / SETTINGS_DEF.amb * quiet, t, .3);
+  A.vsend.sfx.gain.setTargetAtTime(settings.sfx / SETTINGS_DEF.sfx * quiet, t, .3);
 }
 function env(g, t, peak, a, d){ g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); }
 function noiseHit({ t = 0, dur = .08, type = 'highpass', freq = 2000, q = .7, vol = .2, bus = 'sfx', verb = .1, buf = 'white' } = {}){
@@ -10130,7 +10138,7 @@ function noiseHit({ t = 0, dur = .08, type = 'highpass', freq = 2000, q = .7, vo
   const g = ctx.createGain(); const t0 = ctx.currentTime + t;
   env(g, t0, vol, .003, dur);
   s.connect(f).connect(g).connect(A[bus]);
-  if (verb){ const vs = ctx.createGain(); vs.gain.value = verb; g.connect(vs).connect(A.verb); }
+  if (verb){ const vs = ctx.createGain(); vs.gain.value = verb; g.connect(vs).connect(A.vsend[bus]); }
   s.start(t0, Math.random() * 3); s.stop(t0 + dur + .1);
 }
 function tone({ t = 0, freq = 440, to = null, dur = .2, type = 'sine', vol = .1, bus = 'sfx', verb = .15, a = .005 } = {}){
@@ -10140,7 +10148,7 @@ function tone({ t = 0, freq = 440, to = null, dur = .2, type = 'sine', vol = .1,
   if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
   env(g, t0, vol, a, dur);
   o.connect(g).connect(A[bus]);
-  if (verb){ const vs = ctx.createGain(); vs.gain.value = verb; g.connect(vs).connect(A.verb); }
+  if (verb){ const vs = ctx.createGain(); vs.gain.value = verb; g.connect(vs).connect(A.vsend[bus]); }
   o.start(t0); o.stop(t0 + a + dur + .05);
 }
 let stepSide = 1;
@@ -10163,7 +10171,7 @@ function woodTap(t, freq, vol, pan){
   g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .004); g.gain.exponentialRampToValueAtTime(.0001, t0 + .08);
   src.connect(fl).connect(lp).connect(g);
   let out = g; if (ctx.createStereoPanner){ const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
-  out.connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .12; g.connect(vs).connect(A.verb);
+  out.connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .12; g.connect(vs).connect(A.vsend.sfx);
   src.start(t0, Math.random() * 3); src.stop(t0 + .12);
   tone({ t, freq:freq * .55, to:freq * .38, dur:.05, type:'sine', vol:vol * .3, verb:.04 });
 }
@@ -10267,14 +10275,14 @@ const SFX = {
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 320 + Math.random() * 120; bp.Q.value = 5;
     const am = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(); am.gain.value = .55; lfo.frequency.value = 11 + Math.random() * 9; lg.gain.value = .45; lfo.connect(lg).connect(am.gain);
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.05, t0 + .12); g.gain.setValueAtTime(.05, t0 + D * .7); g.gain.linearRampToValueAtTime(0, t0 + D);
-    o.connect(bp).connect(am).connect(g).connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .3; g.connect(vs).connect(A.verb);
+    o.connect(bp).connect(am).connect(g).connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .3; g.connect(vs).connect(A.vsend.sfx);
     [o, lfo].forEach(x => { x.start(t0); x.stop(t0 + D + .05); }); },
   // an owl in the pines: "hoo ... hoo-hoo", soft and far off; through the walls, just a murmur
   owl(near = false){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime + .05, base = 330 + Math.random() * 40;
     const hoo = (at, len, f, v) => { const o = ctx.createOscillator(), g = ctx.createGain(), lp = ctx.createBiquadFilter(); o.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = near ? 1400 : 600;
       o.frequency.setValueAtTime(f * 1.04, at); o.frequency.exponentialRampToValueAtTime(f * .94, at + len);
       g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + len * .25); g.gain.linearRampToValueAtTime(0, at + len);
-      o.connect(lp).connect(g).connect(A.amb); const vs = ctx.createGain(); vs.gain.value = .5; g.connect(vs).connect(A.verb); o.start(at); o.stop(at + len + .05); };
+      o.connect(lp).connect(g).connect(A.amb); const vs = ctx.createGain(); vs.gain.value = .5; g.connect(vs).connect(A.vsend.amb); o.start(at); o.stop(at + len + .05); };
     const v = near ? .035 : .012; hoo(t0, .42, base, v); hoo(t0 + .75, .22, base * 1.02, v * .9); hoo(t0 + 1.0, .5, base * .98, v); },
   creakSmall(){ tone({ freq:240 + Math.random() * 70, to:300, dur:.22, type:'triangle', vol:.02, verb:.1, a:.03 }); },
   crackle(vol){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = A.white;
@@ -10287,7 +10295,7 @@ const SFX = {
   whistle(){ if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime, o = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(1500, t0); o.frequency.linearRampToValueAtTime(1720, t0 + .5); lfo.frequency.value = 6; lg.gain.value = 22; lfo.connect(lg).connect(o.frequency);
     g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.03, t0 + .35); g.gain.setValueAtTime(.03, t0 + 1.1); g.gain.linearRampToValueAtTime(0, t0 + 1.6);
-    o.connect(g).connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .3; g.connect(vs).connect(A.verb); o.start(t0); lfo.start(t0); o.stop(t0 + 1.7); lfo.stop(t0 + 1.7); },
+    o.connect(g).connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .3; g.connect(vs).connect(A.vsend.sfx); o.start(t0); lfo.start(t0); o.stop(t0 + 1.7); lfo.stop(t0 + 1.7); },
   chime(){ [880, 1175].forEach((fq, i) => tone({ t:i * .09, freq:fq, dur:.5, vol:.05, verb:.4 })); },
   purr(){ if (!A.ctx) return; const ctx = A.ctx, s = ctx.createBufferSource(); s.buffer = A.brown; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260;
     const am = ctx.createGain(); am.gain.value = 0; const lfo = ctx.createOscillator(); lfo.frequency.value = 23; const lg = ctx.createGain(); lg.gain.value = .5; lfo.connect(lg).connect(am.gain);
@@ -10313,7 +10321,7 @@ const SFX = {
     const amp = ctx.createGain(); amp.gain.setValueAtTime(0, t0); amp.gain.linearRampToValueAtTime(K.vol * .35, t0 + .05); amp.gain.linearRampToValueAtTime(K.vol, at(K.ee)); amp.gain.setValueAtTime(K.vol, at(.6)); amp.gain.exponentialRampToValueAtTime(.0005, at(1));
     if (K.trill){ const tr = ctx.createOscillator(), tg = ctx.createGain(), base = ctx.createGain(); tr.frequency.value = 26; tg.gain.value = .5; base.gain.value = .5; tr.connect(tg).connect(base.gain); out.connect(base).connect(amp); tr.start(t0); tr.stop(t0 + K.trill); setTimeout(() => { try { out.disconnect(base); out.connect(amp); } catch(e) {} }, K.trill * 1000); }   // the rolled "rr"
     else out.connect(amp);
-    amp.connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .18; amp.connect(vs).connect(A.verb);
+    amp.connect(A.sfx); const vs = ctx.createGain(); vs.gain.value = .18; amp.connect(vs).connect(A.vsend.sfx);
     [o, vib, n].forEach(x => { x.start(t0); x.stop(at(1) + .05); }); },
   voice(base){ tone({ freq:base * (1 + (Math.random() - .5) * .35), dur:.07, type:'triangle', vol:.035, verb:.05, a:.01 }); },
   ding(){ [1568, 2093].forEach((fq, i) => tone({ t:i * .12, freq:fq, dur:.9, vol:.07, verb:.4 })); tone({ freq:3136, dur:.4, vol:.02, verb:.3 }); },
@@ -10372,7 +10380,7 @@ function ep(freq, t, vel, dur){
   const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
   o1.type = 'sine'; o2.type = 'sine'; o1.frequency.value = freq; o2.frequency.value = freq * 2.003; g2.gain.value = .22;
   o1.connect(f); o2.connect(g2).connect(f); f.connect(g).connect(A.gen);
-  const vs = ctx.createGain(); vs.gain.value = .55; g.connect(vs).connect(A.verb);
+  const vs = ctx.createGain(); vs.gain.value = .55; g.connect(vs).connect(A.vsend.gen);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   o1.start(t); o2.start(t); o1.stop(t + dur + .05); o2.stop(t + dur + .05);
 }
@@ -10380,7 +10388,7 @@ function musicBox(freq, t, vel){
   const ctx = A.ctx, g = ctx.createGain(), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g2 = ctx.createGain();
   o.type = 'sine'; o.frequency.value = freq; o2.type = 'sine'; o2.frequency.value = freq * 4.02; g2.gain.value = .12;
   o.connect(g); o2.connect(g2).connect(g); g.connect(A.gen);
-  const vs = ctx.createGain(); vs.gain.value = .8; g.connect(vs).connect(A.verb);
+  const vs = ctx.createGain(); vs.gain.value = .8; g.connect(vs).connect(A.vsend.gen);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + 1.6);
   o.start(t); o2.start(t); o.stop(t + 1.7); o2.stop(t + 1.7);
 }
@@ -14933,7 +14941,7 @@ let intro = null;
 function introAudio(){
   if (!A.ctx) return null;
   return {
-    ctx:A.ctx, music:A.music, verb:A.verb, ambBus:A.amb,
+    ctx:A.ctx, music:A.music, verb:A.vsend.music, sfxVerb:A.vsend.sfx, ambBus:A.amb,
     sfxBus:A.sfx,
     pauseGameMusic(){ MUS.on = false; MUS.tok++; stopFile(); A.gen.gain.setTargetAtTime(0, A.ctx.currentTime, .2); },
     // let the intro's piano ring out before the game's own records start
