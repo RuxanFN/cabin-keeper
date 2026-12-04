@@ -590,7 +590,7 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
   background-clip:padding-box;
   filter:brightness(.92) drop-shadow(0 var(--px) 0 rgba(18,10,8,.55)) drop-shadow(0 0 calc(var(--px) * 4) rgba(255,160,80,.16))}
 #tMain .tbtn > *{grid-column:2}
-#tMain .tbtn.primary small{margin-top:calc(var(--px) * 1.5); color:#FFF1DC; opacity:.9; text-shadow:0 1px 0 #2E1E1A, 0 0 2px #2E1E1A}
+#tMain .tbtn.primary small{margin-top:calc(var(--px) * 1.5); white-space:nowrap; color:#FFF1DC; opacity:.9; text-shadow:0 1px 0 #2E1E1A, 0 0 2px #2E1E1A}
 /* the chains: two, a little in from each side, from the sign up to the one above (the first one goes up to the logo, between its icicles) */
 #tMain .tbtn::before{content:""; position:absolute; left:calc(var(--lp) * 10 - var(--px) * 2 - var(--px) * 1.5); right:calc(var(--lp) * 10 - var(--px) * 2 - var(--px) * 1.5);
   top:calc(var(--ch) * -1 - var(--px) * 2); height:calc(var(--ch) + var(--px)); width:auto; margin:0; opacity:1; transform:none; filter:none; animation:none; transition:none;
@@ -598,6 +598,13 @@ body.nb-open :is(#cross, #prompt, #tutCard, #tutArrow, #gcard, #lockHint){opacit
 /* the icon, left of the label */
 #tMain .tbtn::after{content:""; position:static; grid-column:1; grid-row:1 / span 2; width:calc(var(--icow) * var(--ip)); height:calc(var(--icoh) * var(--ip));
   background:var(--ico) center / 100% 100% no-repeat; border-radius:0; box-shadow:none; opacity:1; transform:none; transition:none; animation:none}
+/* a cap of snow, cut from the logo's KEEPER snow: a dark top edge with snow peeking through, then a full row where the plank's top outline was.
+   It sits over the chains, so they run down into it as the logo's do. */
+#tMain .snow{position:absolute; grid-area:auto; justify-self:stretch; z-index:1; pointer-events:none;
+  left:calc(var(--px) * -3); right:calc(var(--px) * -3); top:calc(var(--px) * -4); height:calc(var(--px) * 3);
+  background:linear-gradient(#2E1E1A, #2E1E1A) calc(var(--px) * 3) 0 / calc(100% - var(--px) * 6) var(--px) no-repeat,
+    linear-gradient(#2E1E1A, #2E1E1A) 0 100% / var(--px) calc(var(--px) * 2) no-repeat, linear-gradient(#2E1E1A, #2E1E1A) 100% 100% / var(--px) calc(var(--px) * 2) no-repeat,
+    var(--snow) calc(var(--i) * var(--px) * -11) 100% / calc(var(--px) * 32) calc(var(--px) * 2) repeat-x}
 #tMain .tbtn.sel{--sw:tswing 1.5s cubic-bezier(.3,.6,.4,1) both; color:#FFFBF2;
   text-shadow:0 1px 0 #2E1E1A, 1px 0 0 #2E1E1A, -1px 0 0 #2E1E1A, 0 -1px 0 #2E1E1A, 0 2px 0 #2E1E1A, 0 0 10px rgba(255,196,120,.55);
   filter:brightness(1.06) drop-shadow(0 var(--px) 0 rgba(18,10,8,.55)) drop-shadow(0 0 calc(var(--px) * 3) rgba(255,170,90,.42))}
@@ -14260,6 +14267,8 @@ function pxArt(el, name, rows, pal, ring){
     btnExit:['.www.', 'wwwww', 'wdwdw', 'wdwdw', 'wwwww', 'wdwbw', 'wdwdw', 'wwwww'],   // the door
   };
   for (const [id, rows] of Object.entries(ICONS)) pxArt($('#' + id), 'ico', rows, P, true);
+  pxArt(nav, 'snow', ['kksskkkksskkkskkskskkkkskkkksksk', 'ssssssssssssssssssssssssssssssss'], { k:'#2E1E1A', s:'#F7FBFF' });   // the logo's KEEPER snow
+  nav.querySelectorAll('.tbtn').forEach(b => { const sn = document.createElement('i'); sn.className = 'snow'; sn.setAttribute('aria-hidden', 'true'); b.append(sn); });
 }
 const titleEl = $('#titleScreen'), setEl = $('#tSettings');
 const TITLE_VIEWS = { main:$('#tMain'), confirm:$('#tConfirm'), keeper:$('#tKeeper'), settings:setEl };
