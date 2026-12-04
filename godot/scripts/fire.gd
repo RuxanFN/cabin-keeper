@@ -1,0 +1,307 @@
+class_name Fire
+extends Node3D
+## The hearth, the heat and the door (port PR 5; 1.0 `simulate()` fire / cabin warmth / body warmth, `case 'fire'`,
+## `case 'door'`, `toggleDoor`, `smallHoursCold`). A child of the inn, so every position is in the 1.0 cabin coordinates.
+## `GameState.n.fire` (0-100) burns down, `n.cabin` follows a target set by the fire, drafts, the door, the storm and the
+## small hours, and `n.body` is the keeper's own warmth (falls outside, rises inside). Feeding the fire takes `n.wood`
+## (made by splitting logs: chopping.gd). The flames and the hearth light follow `n.fire`.
+## Not here yet: drafts (1.0 switched them off), the fire pit and brazier (outside PR), the cat's fire warning, events.
+
+const FIRE_AT := Vector3(0.38, 0.12, -2.5)     ## under the cauldron
+const HEARTH_USE := Vector3(0.4, 0, -1.5)
+const DOOR_AT := Vector3(2.0, 0, 3.08)         ## centre of the front door (cabin.gltf DOOR)
+const DOOR_BLOCK := 32                         ## physics layer only the keeper collides with: a shut door stops them, not guests
+const COZY := 0.35                             ## the hearth light with the fire out
+const BLAZE := 1.8
+
+var _light: OmniLight3D
+var _flames: GPUParticles3D
+var _embers: GPUParticles3D
+var _door_block: StaticBody3D
+var _door_swing: DoorSwing
+var _t := 0.0
+var _last_hour := -1
+
+
+func _ready() -> void:
+	_light = get_parent().get_node("Hearth")
+	_light.light_energy = COZY
+	_build_flames()
+	_build_embers()
+	var h := Usable.new()
+	h.position = HEARTH_USE
+	h.radius = 1.9
+	h.label = _fire_label
+	h.used.connect(func(_p): feed())
+	add_child(h)
+	var d := Usable.new()
+	d.position = DOOR_AT + Vector3(0, 0, -0.35)
+	d.radius = 1.6
+	d.pick_height = 1.0
+	d.pick_radius = 0.8
+	d.label = func(): return "E: close the door" if GameState.n.get("doorOpen", false) else "E: open the door"
+	d.used.connect(func(_p): toggle_door())
+	add_child(d)
+	_door_block = StaticBody3D.new()
+	_door_block.collision_layer = DOOR_BLOCK
+	_door_block.collision_mask = 0
+	var sh := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.1, 2.1, 0.14)
+	sh.shape = box
+	_door_block.add_child(sh)
+	_door_block.position = DOOR_AT + Vector3(0, 1.05, 0)
+	add_child(_door_block)
+	for c in get_parent().get_children():
+		if c is DoorSwing:
+			_door_swing = c
+			c.manual = true
+	set_door(GameState.n.get("doorOpen", false))
+
+
+# ---------------------------------------------------------------- 1.0 helpers others read
+
+## 1.0 baseStorm() / storm(): how hard it blows tonight (0-1).
+static func storm() -> float:
+	var night: int = GameState.g.night
+	var b := 0.25 if night == 1 else clampf(0.3 + minf(night, GameState.FINAL_NIGHT) * 0.025 + sin(night * 1.7) * 0.14, 0.25, 0.95)
+	match GameState.n.get("event", ""):
+		"blizzard": return maxf(0.9, b)
+		"calm": return minf(0.3, b)
+		"clear": return minf(0.2, b)
+		"fog": return minf(0.45, b)
+		"wind": return maxf(0.65, b)
+	return b
+
+
+## 1.0 skyHour(): 20 (8 PM) to 30 (6 AM). The night clock port (PR 4) may define `GameState.sky_hour()`; it wins when there.
+static func sky_hour() -> float:
+	if GameState.has_method("sky_hour"):
+		return GameState.call("sky_hour")
+	var n: Dictionary = GameState.n
+	return n.day if n.day < 20.0 else 20.0 + n.time / GameState.NIGHT_LEN * 10.0
+
+
+## 1.0 smallHoursCold(): the cabin target drops up to 5 points from 11 PM, most at 4 AM, easing off by 6.
+static func small_hours_cold() -> float:
+	var h := sky_hour()
+	return 0.0 if h < 23.0 else ((h - 23.0) / 5.0 * 5.0 if h < 28.0 else maxf(0.0, 5.0 - (h - 28.0) * 2.5))
+
+
+## 1.0 outsideAt(): in the inn's own coordinates, off the cabin's floor.
+static func outside_at(x: float, z: float) -> bool:
+	return not (x > -4.15 and x < 4.15 and z > -3.3 and z < 3.15)
+
+
+func keeper_outside() -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	if p == null:
+		return false
+	var q := to_local(p.global_position)
+	return outside_at(q.x, q.z)
+
+
+# ---------------------------------------------------------------- the hearth
+
+func _fire_label() -> String:
+	var p := get_tree().get_first_node_in_group("player")
+	if p != null and p.seated:
+		return ""
+	var w: int = int(GameState.n.get("wood", 0))
+	return "E: add firewood (%d left)" % w if w > 0 else "The fire wants wood: split a log from the woodpile"
+
+
+## E at the hearth (1.0 `case 'fire'`): one piece of firewood, +22 (a birch piece +34).
+func feed() -> bool:
+	var n: Dictionary = GameState.n
+	if int(n.wood) <= 0:
+		return false
+	n["fedFire"] = true
+	n["wood"] = int(n.wood) - 1
+	var birch: bool = int(n.get("birchWood", 0)) > 0
+	if birch:
+		n["birchWood"] = int(n.birchWood) - 1
+		_note("The birch catches with a bright, clean flame.")
+	n["fire"] = minf(100.0, float(n.fire) + (34.0 if birch else 22.0))
+	_embers.restart()
+	_embers.emitting = true
+	_note("The fire roars up.")
+	return true
+
+
+## Set the fire directly (cheats, `--shots`, the checks).
+func set_fire(v: float) -> void:
+	GameState.n["fire"] = clampf(v, 0.0, 100.0)
+	_show()
+
+
+func _note(text: String) -> void:
+	get_tree().call_group("hud", "note", text)
+
+
+# ---------------------------------------------------------------- the door (1.0 toggleDoor)
+
+func toggle_door() -> void:
+	set_door(not GameState.n.get("doorOpen", false))
+
+
+func set_door(open: bool) -> void:
+	GameState.n["doorOpen"] = open
+	_door_block.collision_layer = 0 if open else DOOR_BLOCK
+	if _door_swing:
+		_door_swing.keeper_open = open
+
+
+# ---------------------------------------------------------------- the sim (1.0 simulate)
+
+func _physics_process(dt: float) -> void:
+	for p in get_tree().get_nodes_in_group("player"):
+		(p as CharacterBody3D).collision_mask |= DOOR_BLOCK   # the keeper, and only the keeper, is stopped by a shut door
+	simulate(dt)
+	_show(dt)
+
+
+## One step of the heat: the fire burns, the cabin follows the fire, the keeper follows the cabin (or the cold outside).
+## `n.time` is the night clock's (PR 4); until then the fire and the warmth run on real seconds all the same.
+func simulate(dt: float) -> void:
+	var n: Dictionary = GameState.n
+	var g: Dictionary = GameState.g
+	var s := storm()
+	var easy := GameState.tut_active()   # the tutorial night: a fire that never quite dies
+	var ev: String = n.get("event", "")
+	var burn := (0.5 + s * 0.35) * 0.85 * (0.5 if n.get("fireMagic", false) else 1.0) * (0.75 if GameState.has_up("hearth") else 1.0)
+	burn *= 1.45 if ev == "blizzard" else (1.2 if ev == "wind" else (0.8 if ev == "calm" else 1.0))
+	n["fire"] = maxf(0.0, float(n.fire) - burn * dt)
+	if easy:
+		n["fire"] = maxf(n.fire, minf(40.0, float(n.fire) + dt * 1.1))   # creeps back up slowly, so a low fire still looks low for a while
+	if float(n.time) > 20.0:
+		n["minFire"] = minf(n.minFire, n.fire)
+	if float(n.cabin) >= 55.0:
+		n["cozyT"] = float(n.cozyT) + dt
+	if float(n.fire) > 0.0:
+		n.chores["fire"] = n.chores.fire or float(n.time) > 60.0
+	# cabin warmth
+	var gifts: Dictionary = g.get("gifts", {})
+	var target := 12.0 + n.fire * 0.8 - small_hours_cold() + (6.0 if gifts.get("lantern") else 0.0) + (10.0 if GameState.has_up("stove") else 0.0)
+	target -= (n.drafts as Array).size() * 7.0 + (28.0 if n.doorOpen else 0.0) + s * 10.0
+	target -= 9.0 if ev == "coldsnap" else (5.0 if ev == "clear" else (3.0 if ev == "wind" else 0.0))
+	target = clampf(target, 0.0, 100.0)
+	var rate := 0.06
+	if target < n.cabin:
+		rate = (0.025 if gifts.get("rug") else 0.045) * (0.75 if GameState.has_up("windows") else 1.0) * (0.85 if GameState.has_up("insul") else 1.0)
+	n["cabin"] = float(n.cabin) + (target - float(n.cabin)) * rate * dt * 2.0
+	# the keeper's own warmth
+	var outside := keeper_outside()
+	if outside:
+		var lantern_in_hand: bool = n.get("lantern") and n.get("sel") == "lantern"
+		n["body"] = float(n.body) - (0.5 if easy else 1.0) * (0.55 + s * 0.9) * (0.85 if lantern_in_hand else 1.0) \
+			* (0.6 if gifts.get("mittens") else 1.0) * (0.5 if float(n.cozy) > 0.0 else 1.0) * (0.8 if GameState.has_up("path") else 1.0) * dt
+	if float(n.get("saunaHot", 0.0)) > 0.0:
+		n["saunaHot"] = float(n.saunaHot) - dt
+		if outside:
+			n["body"] = maxf(n.body, 85.0)
+	n["cozy"] = maxf(0.0, float(n.cozy) - dt)
+	if not outside:
+		n["body"] = float(n.body) + (float(n.cabin) - float(n.body)) * 0.09 * dt   # warm up indoors
+	n["body"] = clampf(n.body, 0.0, 100.0)
+	if outside:   # gentle reminders on the way down: the cold never slows you or makes you pass out
+		if n.body < 30.0 and not n.get("warn30", false):
+			n["warn30"] = true
+			_note("Your hands are going numb. Time to head in by the fire.")
+		if n.body < 15.0 and not n.get("warn15", false):
+			n["warn15"] = true
+			_note("Brr! The fire would feel lovely right now.")
+	if n.body > 40.0:
+		n["warn30"] = false
+		n["warn15"] = false
+
+
+# ---------------------------------------------------------------- what it looks like
+
+func _show(dt := 0.0) -> void:
+	_t += dt
+	var f: float = clampf(float(GameState.n.fire) / 100.0, 0.0, 1.0)
+	var on: bool = f > 0.04
+	_flames.emitting = on
+	_flames.amount_ratio = clampf(0.25 + f * 0.75, 0.1, 1.0)
+	if on:
+		var base := COZY + (BLAZE - COZY) * pow(f, 0.7)
+		_light.light_energy = base + (0.25 * sin(_t * 9.0) + 0.15 * sin(_t * 23.0)) * f
+	else:
+		_light.light_energy = COZY
+
+
+## 1.0's `embers` burst when the fire takes a piece: 25 sparks up from the logs.
+func _build_embers() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.7, 0.25)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.025, 0.025)
+	quad.material = mat
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.25, 0.02, 0.1)
+	pm.direction = Vector3.UP
+	pm.spread = 35.0
+	pm.initial_velocity_min = 0.8
+	pm.initial_velocity_max = 2.0
+	pm.gravity = Vector3(0, -0.4, 0)
+	_embers = GPUParticles3D.new()
+	_embers.position = FIRE_AT + Vector3(0, 0.2, 0)
+	_embers.amount = 25
+	_embers.lifetime = 1.6
+	_embers.one_shot = true
+	_embers.explosiveness = 1.0
+	_embers.process_material = pm
+	_embers.draw_pass_1 = quad
+	_embers.emitting = false
+	add_child(_embers)
+
+
+func _build_flames() -> void:
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(1, 0.85, 0.5, 1), Color(1, 0.45, 0.1, 0.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = fade
+	tex.width = 32
+	tex.height = 32
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = tex
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.3, 0.3)
+	quad.material = mat
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.28, 0.02, 0.12)
+	pm.direction = Vector3.UP
+	pm.spread = 12.0
+	pm.initial_velocity_min = 0.35
+	pm.initial_velocity_max = 0.8
+	pm.gravity = Vector3(0, 0.2, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.1
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 1))
+	shrink.add_point(Vector2(1, 0))
+	var ct := CurveTexture.new()
+	ct.curve = shrink
+	pm.scale_curve = ct
+	_flames = GPUParticles3D.new()
+	_flames.position = FIRE_AT
+	_flames.amount = 40
+	_flames.lifetime = 0.9
+	_flames.process_material = pm
+	_flames.draw_pass_1 = quad
+	_flames.emitting = false
+	_flames.local_coords = true
+	add_child(_flames)

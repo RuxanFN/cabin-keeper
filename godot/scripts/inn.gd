@@ -28,6 +28,9 @@ func _ready() -> void:
 	var use := preload("res://scripts/inn_use.gd").new()
 	use.name = "Use"
 	add_child(use)
+	var fire := Fire.new()   # port PR 5: hearth, heat, door
+	fire.name = "Fire"
+	add_child(fire)
 
 
 func inside() -> Vector3:
