@@ -79,46 +79,6 @@ def hit_any(objs, origin, direction):
             if best is None or dist < best[0]: best = (dist, w, n)
     return best
 
-# ---------------------------------------------------------------- armchair
-x = 0
-ac = item('Item_armchair', x)
-put(soft_box('ACBase', (.82, .76, .3), (x, 0, .25), M['Fabric'], bevel=.05), ac)
-put(soft_box('ACCushion', (.6, .58, .13), (x, -.04, .465), M['Cushion'], bevel=.05), ac)
-put(soft_box('ACBack', (.8, .2, .66), (x, .29, .72), M['Fabric'], rot=(-.12, 0, 0), bevel=.07), ac)
-put(soft_box('ACBackPillow', (.56, .14, .36), (x, .17, .68), M['Fabric'], rot=(-.2, 0, 0), bevel=.06), ac)
-for s in (1, -1):
-    put(soft_box('ACArm%d' % s, (.15, .74, .3), (x + s * .4, 0, .5), M['Fabric'], bevel=.05), ac)
-    put(rod('ACArmRoll%d' % s, (x + s * .41, -.37, .66), (x + s * .41, .34, .66), .09, M['Fabric'], verts=10), ac)
-    for t in (-.3, .3): put(cone('ACLeg%d%d' % (s, t * 10), .035, .025, .12, (x + s * .34, t, .06), M['Wood'], verts=8), ac)
-for i in range(3): put(ico('ACButton%d' % i, .018, (x - .18 + i * .18, .17, .76), M['Button'], sub=1), ac)
-
-# ---------------------------------------------------------------- rocking chair with a knitted throw
-x = 1.3
-rk = item('Item_rocker', x)
-R0 = 1.4
-for s in (1, -1):
-    pts = [(-.48 + i * .12) for i in range(9)]
-    for a, b in zip(pts, pts[1:]):
-        za = R0 - math.sqrt(R0 * R0 - a * a) + .03; zb = R0 - math.sqrt(R0 * R0 - b * b) + .03
-        put(rod('Runner%d_%.2f' % (s, a), (x + s * .28, a, za), (x + s * .28, b, zb), .028, M['Wood'], verts=6), rk)
-    for t in (-.24, .24): put(rod('RLeg%d%d' % (s, t * 10), (x + s * .27, t, .06), (x + s * .27, t, .42), .028, M['Wood'], verts=8), rk)
-    put(rod('RPost%d' % s, (x + s * .27, .25, .4), (x + s * .27, .36, 1.16), .03, M['Wood'], verts=8), rk)
-    put(soft_box('RArm%d' % s, (.07, .5, .045), (x + s * .3, .02, .68), M['Wood'], bevel=.015), rk)
-    put(rod('RArmPost%d' % s, (x + s * .3, -.2, .42), (x + s * .3, -.2, .67), .022, M['Wood'], verts=8), rk)
-put(soft_box('RSeat', (.62, .56, .05), (x, 0, .43), M['Wood'], bevel=.015), rk)
-put(soft_box('RCushion', (.54, .5, .08), (x, -.02, .49), M['Fabric'], bevel=.035), rk)
-put(soft_box('RTopRail', (.62, .06, .11), (x, .36, 1.12), M['Wood'], rot=(-.15, 0, 0), bevel=.02), rk)
-for i in range(5): put(rod('RSpindle%d' % i, (x - .2 + i * .1, .27, .47), (x - .2 + i * .1, .35, 1.08), .014, M['WoodLight'], verts=6), rk)
-throw_back = soft_box('ThrowBack', (.46, .03, .46), (x, .335, .87), M['Throw'], rot=(-.15, 0, 0), bevel=.012, segs=2)
-throw_fold = soft_box('ThrowFold', (.46, .03, .18), (x, .42, 1.12), M['Throw'], rot=(-1.25, 0, 0), bevel=.012, segs=2)
-for o in (throw_back, throw_fold):
-    paint(o, [(M['ThrowStripe'], lambda c, n: int((c.z + c.y) / .06) % 3 == 0)])
-    put(o, rk)
-
-# ---------------------------------------------------------------- Christmas tree (fits the cabin corner)
-for k, c, r in [('Wicker', 0xB4895A, .85), ('WickerD', 0x8E6A42, .85), ('Skirt', 0xB9483B, .95), ('SkirtCream', 0xF4E8D4, .95), ('Wire', 0x1E2A1E, .6),
-                ('Thread', 0xE8D8B8, .8), ('Cranberry', 0xA8282E, .35), ('Popcorn', 0xF6EBD0, .9), ('OrnCap', 0xC9A04A, .3)]:
-    M[k] = mat(k, c, r)
 def tube(name, pts, r, m, seg=8):
     vs, fs = [], []
     n = len(pts)
@@ -141,6 +101,138 @@ def smooth(o):
 def aligned(o, normal):
     o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector(normal).normalized()); return o
 
+# helpers for the chairs: a turned leg profile, a box with a crowned (plump) top, a cloth strip laid along a path
+LEG = [(0, .8), (.03, .95), (.08, 1.0), (.12, .82), (.16, 1.08), (.2, 1.08), (.24, .8), (.5, .9), (.66, .84), (.7, 1.1), (.74, 1.1), (.78, .84), (.94, .92), (1, .92)]
+def leg(name, a, b, r, m, prof=LEG, seg=10): return turned(name, a, b, [(t, k * r) for t, k in prof], m, seg=seg)
+# ---------------------------------------------------------------- armchair: a plump wingback by the fire
+# Rolled arms with scrolled front panels and a row of brass nailheads, low wings either side of a tufted back, a crowned
+# seat cushion with piping, a deep back cushion, short turned feet. Same footprint and seat height as before
+# (cushion top ~.53): the game seats guests on it.
+M['Nail'] = mat('Nail', 0xC9A04A, .3)
+x = 0
+ac = item('Item_armchair', x)
+for sx in (-1, 1):
+    for sy in (-1, 1): put(leg('ACFoot', (x + sx * .33, sy * .29, 0), (x + sx * .33, sy * .29, .1), .032, M['Wood'],
+                               prof=[(0, .7), (.15, .75), (.3, 1.0), (.55, 1.05), (.8, .85), (1, 1.0)]), ac)
+put(soft_box('ACBase', (.8, .74, .27), (x, 0, .235), M['Fabric'], bevel=.05), ac)
+put(plump('ACCushion', (.56, .6, .13), (x, -.05, .435), M['Cushion'], crown=.028, bevel=.035), ac)
+# piping round the cushion's top edge
+put(tube('ACPipe', [(x - .28, -.355, .49), (x - .14, -.358, .493), (x, -.36, .494), (x + .14, -.358, .493), (x + .28, -.355, .49)], .009, M['Cushion'], seg=6), ac)
+# the back: an upholstered frame leaning back, a rolled top, and a deep tufted cushion in front of it
+put(soft_box('ACBack', (.78, .18, .66), (x, .29, .7), M['Fabric'], rot=(-.12, 0, 0), bevel=.07), ac)
+put(rod('ACBackRoll', (x - .38, .33, 1.03), (x + .38, .33, 1.03), .085, M['Fabric'], verts=12), ac)
+bk = plump('ACBackPillow', (.54, .4, .13), (x, .17, .73), M['Fabric'], crown=.03, bevel=.04, rot=(math.pi / 2 - .2, 0, 0)); put(bk, ac)
+for (bxo, bz) in ((-.15, .83), (0, .83), (.15, .83), (-.075, .65), (.075, .65)):
+    h_ = hit_any([bk], (x + bxo, -1, bz), (0, 1, 0))
+    if h_: put(aligned(ico('ACButton', .016, tuple(h_[1] - h_[2] * .002), M['Button'], scale=(1, 1, .55), sub=1), h_[2]), ac)
+# wings: shaped side panels that wrap forward from the back at head height
+for sx in (-1, 1):
+    put(soft_box('ACWing', (.12, .3, .46), (x + sx * .37, .17, .86), M['Fabric'], rot=(-.12, 0, sx * .2), bevel=.05), ac)
+# rolled arms: a padded side, a roll along the top, a scrolled front panel trimmed with nailheads
+for sx in (-1, 1):
+    ax_ = x + sx * .36
+    put(soft_box('ACArm', (.13, .7, .24), (ax_, 0, .47), M['Fabric'], bevel=.045), ac)
+    put(rod('ACArmRoll', (ax_ + sx * .015, -.355, .61), (ax_ + sx * .015, .33, .61), .078, M['Fabric'], verts=14), ac)
+    put(cone('ACScroll', .088, .088, .03, (ax_ + sx * .015, -.37, .6), M['Fabric'], verts=16, rot=(math.pi / 2, 0, 0)), ac)
+    put(soft_box('ACArmFront', (.15, .03, .27), (ax_ + sx * .01, -.37, .43), M['Fabric'], bevel=.012), ac)
+    for k in range(13):
+        a_ = k / 12 * math.pi * 1.25 - math.pi * .12
+        put(ico('ACNail', .0085, (ax_ + sx * .015 + math.cos(a_) * .075 * sx, -.389, .6 + math.sin(a_) * .075), M['Nail'], scale=(1, .5, 1), sub=1), ac)
+    for k in range(4): put(ico('ACNail', .0085, (ax_ + sx * .015, -.389, .5 - k * .065), M['Nail'], scale=(1, .5, 1), sub=1), ac)
+# a knitted throw folded over the left arm, hanging down the outside
+TH_ = M['Throw']
+vs, fs = [], []
+for i, (px, py, pz) in enumerate([(x - .27, 0, .66), (x - .32, 0, .695), (x - .38, 0, .7), (x - .44, 0, .675), (x - .465, 0, .6), (x - .47, 0, .5), (x - .468, 0, .4), (x - .462, 0, .3)]):
+    for j in range(7):
+        yy = -.2 + j * .067; wob = .006 * math.sin(i * 1.7 + j * 2.1)
+        vs.append((px - (wob if i > 3 else 0), py + yy, pz + (wob if i <= 3 else 0)))
+for i in range(7):
+    for j in range(6): fs.append((i * 7 + j, i * 7 + j + 1, (i + 1) * 7 + j + 1, (i + 1) * 7 + j))
+me = bpy.data.meshes.new('ACThrow'); me.from_pydata(vs, [], fs); me.update()
+th_ = bpy.data.objects.new('ACThrow', me); coll().objects.link(th_); th_.data.materials.append(TH_)
+sol = th_.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = .014; sol.offset = 1
+select_only(th_); bpy.ops.object.modifier_apply(modifier=sol.name); bpy.ops.object.shade_smooth()
+paint(th_, [(M['ThrowStripe'], lambda c, n: int((c.y + .2) / .045) % 3 == 0)])
+put(th_, ac)
+for k in range(8):   # a fringe at the hanging end
+    fy = -.19 + k * .054
+    put(tube('ACFringe', [(x - .465, fy, .3), (x - .466, fy + .004, .27), (x - .462, fy - .003, .245)], .004, TH_, seg=4), ac)
+
+# ---------------------------------------------------------------- rocking chair by the fire
+# Bowed runners that curl up at the front, turned legs, a saddle seat on rails, spindle back between turned posts with
+# finials and a curved crest rail, arms that sweep out to a rounded paw over turned supports, a tie-on cushion
+# ("Fabric": the game recolours it), and a knitted throw folded over the crest and hanging down the back.
+x = 1.3
+rk = item('Item_rocker', x)
+R0 = 1.4
+for s in (1, -1):
+    pts = []
+    for i in range(15):
+        yy = -.5 + i * .075
+        zz = R0 - math.sqrt(R0 * R0 - yy * yy) + .03
+        pts.append((x + s * .28, yy, zz))
+    pts.insert(0, (x + s * .28, -.585, .175)); pts.insert(1, (x + s * .28, -.545, .145))   # the bow runs on and lifts gently at the front
+    rn = tube('Runner', pts, .024, M['Wood'], seg=8)
+    for v in rn.data.vertices: v.co.x = x + s * .28 + (v.co.x - x - s * .28) * .7   # flatter than tall, like a sawn rocker
+    put(rn, rk)
+    for t in (-.22, .22):
+        zr = R0 - math.sqrt(R0 * R0 - t * t) + .03
+        put(leg('RLeg', (x + s * .27, t, zr), (x + s * .27, t, .43), .026, M['Wood']), rk)
+    put(rod('RStretch', (x + s * .27, -.22, .2), (x + s * .27, .22, .2), .013, M['Wood'], verts=6), rk)
+    # back posts: turned, leaning back, a finial on top
+    put(leg('RPost', (x + s * .26, .22, .43), (x + s * .27, .36, 1.12), .03, M['Wood'],
+            prof=[(0, .9), (.1, 1.0), (.14, .8), (.5, .85), (.8, .8), (.88, 1.0), (.92, .8), (1, .85)]), rk)
+    put(ico('RFinial', .034, (x + s * .27, .365, 1.15), M['Wood'], scale=(1, 1, 1.25), sub=2), rk)
+    # arm: a board sweeping out a little, a rounded paw at the front, on a turned support
+    arm = soft_box('RArm', (.075, .52, .035), (x + s * .315, .0, .675), M['Wood'], bevel=.012)
+    bend(arm, lambda c, s=s: Vector((c.x + s * .035 * max(0, -c.y) ** 2 * 6, c.y, c.z + .02 * math.cos(c.y * 4))))
+    put(arm, rk)
+    put(ico('RArmPaw', .045, (x + s * .335, -.26, .68), M['Wood'], scale=(1.0, 1.0, .5), sub=2), rk)
+    put(leg('RArmPost', (x + s * .29, -.22, .43), (x + s * .325, -.23, .665), .02, M['Wood'],
+            prof=[(0, 1), (.15, .8), (.45, 1.15), (.6, 1.15), (.85, .8), (1, .9)]), rk)
+# the seat: a saddle board with a rounded front edge, on rails
+seat = soft_box('RSeat', (.6, .52, .045), (x, 0, .44), M['Wood'], bevel=.016)
+bend(seat, lambda c: Vector((c.x, c.y, c.z - .012 * max(0, 1 - (c.x / .3) ** 2) * max(0, 1 - (c.y / .26) ** 2) * (c.z > 0))))
+put(seat, rk)
+for yy in (-.22, .22): put(rod('RSeatRail', (x - .26, yy, .41), (x + .26, yy, .41), .016, M['Wood'], verts=6), rk)
+put(plump('RCushion', (.5, .46, .06), (x, -.02, .49), M['Fabric'], crown=.02, bevel=.025), rk)
+for s in (-1, 1):   # the cushion's ties, knotted round the back posts
+    px_, py_ = x + s * .26, .225
+    put(tube('RTie', [(px_ - s * .03, py_ - .01, .5), (px_ - s * .01, py_ + .012, .505), (px_ + s * .02, py_ + .008, .49), (px_ + s * .03, py_ - .02, .46), (px_ + s * .04, py_ - .03, .43)], .007, M['Fabric'], seg=5), rk)
+# the crest rail: curved to the back, a little arched in the middle
+crest = soft_box('RTopRail', (.6, .045, .1), (x, .37, 1.075), M['Wood'], rot=(-.15, 0, 0), bevel=.018)
+bend(crest, lambda c: Vector((c.x, c.y + .12 * c.x ** 2, c.z + .03 * max(0, 1 - (c.x / .3) ** 2))))   # local coords: soft_box keeps its origin at loc
+put(crest, rk)
+mid = soft_box('RMidRail', (.56, .035, .045), (x, .272, .62), M['Wood'], rot=(-.15, 0, 0), bevel=.01)
+bend(mid, lambda c: Vector((c.x, c.y + .12 * c.x ** 2, c.z))); put(mid, rk)
+for i in range(7):   # spindles: from the seat to the crest, following its curve, turned with a bead
+    sx_ = -.21 + i * .07
+    yb = .25 + .12 * sx_ * sx_; yt = .355 + .12 * sx_ * sx_
+    put(leg('RSpindle', (x + sx_, yb, .45), (x + sx_, yt, 1.03), .012, M['WoodLight'],
+            prof=[(0, 1.0), (.2, .85), (.32, 1.25), (.36, .85), (.7, .95), (1, .9)], seg=6), rk)
+# the knitted throw: folded over the crest and hanging down the back, stripes and a fringe
+vs, fs = [], []
+prof_ = [(.33, .985), (.345, 1.07), (.37, 1.15), (.4, 1.18), (.428, 1.14), (.43, 1.05), (.425, .95), (.42, .85), (.415, .75)]
+for i, (py, pz) in enumerate(prof_):
+    for j in range(9):
+        xx = -.24 + j * .06; wob = .007 * math.sin(i * 1.9 + j * 1.3) * (i > 3)
+        vs.append((x + xx, py + .12 * xx * xx + wob, pz))
+for i in range(len(prof_) - 1):
+    for j in range(8): fs.append((i * 9 + j, i * 9 + j + 1, (i + 1) * 9 + j + 1, (i + 1) * 9 + j))
+me = bpy.data.meshes.new('Throw'); me.from_pydata(vs, [], fs); me.update()
+tw = bpy.data.objects.new('Throw', me); coll().objects.link(tw); tw.data.materials.append(M['Throw'])
+sol = tw.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = .014; sol.offset = 0
+select_only(tw); bpy.ops.object.modifier_apply(modifier=sol.name); bpy.ops.object.shade_smooth()
+paint(tw, [(M['ThrowStripe'], lambda c, n: int((c.z - .6) / .05) % 3 == 0)])
+put(tw, rk)
+for j in range(10):
+    fx = -.23 + j * .051; fy = .415 + .12 * fx * fx
+    put(tube('ThrowFringe', [(x + fx, fy, .755), (x + fx + .003, fy + .004, .72), (x + fx - .002, fy + .002, .695)], .004, M['Throw'], seg=4), rk)
+
+# ---------------------------------------------------------------- Christmas tree (fits the cabin corner)
+for k, c, r in [('Wicker', 0xB4895A, .85), ('WickerD', 0x8E6A42, .85), ('Skirt', 0xB9483B, .95), ('SkirtCream', 0xF4E8D4, .95), ('Wire', 0x1E2A1E, .6),
+                ('Thread', 0xE8D8B8, .8), ('Cranberry', 0xA8282E, .35), ('Popcorn', 0xF6EBD0, .9), ('OrnCap', 0xC9A04A, .3)]:
+    M[k] = mat(k, c, r)
 x = 2.8
 xt = item('Item_xmastree', x)
 # woven basket planter
@@ -353,7 +445,7 @@ for i, (r, h, z) in enumerate([(1.35, 1.25, .75), (1.12, 1.1, 1.4), (.9, .98, 2.
     put(t, pn)
 
 # ---------------------------------------------------------------- snowman (yard): faces -Y (the game's +Z)
-# Three hand-packed balls, a little lumpy and settled into each other, on a trodden mound. Coal eyes, smile and
+# Three hand-packed balls, a little lumpy and settled into each other, Coal eyes, smile and
 # buttons sit on the surface (ray cast), a carrot nose that droops a touch, a knitted beanie with a turned-up cuff
 # and a pompom, a striped scarf with a tail and fringe, and twig arms with little forks.
 from mathutils import noise as _sn
@@ -371,7 +463,6 @@ def lumpy(name, r, loc, m, squash=1.0, amp=.045, freq=2.2, seed=0.0, sub=3):
     return o
 x = 6.6
 sn = item('Item_snowman', x)
-mound = lumpy('SnowMound', .62, (x, 0, -.02), M['SnowShade'], squash=.2, amp=.08, freq=1.7, seed=4.2); put(mound, sn)
 b1 = lumpy('SnowBall1', .43, (x, 0, .38), M['Snow'], squash=.9, amp=.05, seed=1.1); put(b1, sn)
 b2 = lumpy('SnowBall2', .31, (x + .01, -.01, .9), M['Snow'], squash=.94, amp=.045, seed=2.3); put(b2, sn)
 b3 = lumpy('SnowHead', .215, (x, -.015, 1.3), M['Snow'], squash=.97, amp=.035, seed=3.7); put(b3, sn)
@@ -460,6 +551,29 @@ endp, endn = path[-1]
 for k in range(6):
     f0 = endp + Vector((-W / 2 + .007 + k * (W - .014) / 5, 0, 0)) + endn * (TH / 2)
     put(tube('Fringe%d' % k, [tuple(f0), tuple(f0 + Vector(((k % 2 - .5) * .006, -.004, -.03))), tuple(f0 + Vector(((k % 3 - 1) * .006, -.002, -.058)))], .0042, M['ScarfRed'], seg=4), sn)
+# little touches: red knitted mittens on the twig hands, rosy cheeks, a sprig of pine and berries tucked in the beanie
+# cuff
+for k, c, r in [('Blush', 0xE8A0A0, .9), ('SprigGreen', 0x2F5D3A, .9), ('Berry', 0xB3262E, .35)]: M[k] = mat(k, c, r)
+for s_ in (-1, 1):
+    root = Vector((x + s_ * .2, 0, .98)); tip = Vector((x + s_ * .74, .04, 1.2 + (.08 if s_ > 0 else -.02))); d = (tip - root).normalized()
+    c0 = tip - d * .015
+    palm = ico('Mitten', .05, tuple(c0 + d * .035), M['ScarfRed'], scale=(1.35, .75, 1.0), sub=2)
+    palm.rotation_mode = 'QUATERNION'; palm.rotation_quaternion = Vector((1, 0, 0)).rotation_difference(d); smooth(palm); put(palm, sn)
+    put(smooth(ico('MittenThumb', .022, tuple(c0 + d * .03 + Vector((0, -.035, .03))), M['ScarfRed'], scale=(1, 1, 1.4), sub=2)), sn)
+    cuff_ = torus('MittenCuff', .034, .014, tuple(c0 - d * .012), M['ScarfCream'], seg=12, ring=6)
+    cuff_.rotation_mode = 'QUATERNION'; cuff_.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d); smooth(cuff_); put(cuff_, sn)
+for s_ in (-1, 1):
+    p, nrm = on_surface(b3, (x + s_ * .125, -1, 1.285), (x + s_ * .125, 0, 1.285))
+    put(aligned(ico('Cheek', .03, tuple(p + nrm * .002), M['Blush'], scale=(1.15, .85, .18), sub=2), nrm), sn)
+h_ = hit_any([cuff], (x - .55, -.55, 1.47), (.55, .535, -.02))
+if h_:
+    sp, spn = h_[1], h_[2]
+    for k, (dx, dz, ang) in enumerate(((-.0, .03, .6), (.025, .045, .1), (-.03, .01, 1.2))):
+        nd = (Vector((math.cos(ang), 0, math.sin(ang))) * .9 + spn * .4).normalized()
+        put(turned('Sprig', tuple(sp + Vector((dx, 0, dz * .3))), tuple(sp + Vector((dx, 0, dz * .3)) + nd * .09), [(0, .012), (.5, .016), (1, .002)], M['SprigGreen'], seg=5), sn)
+    for k, off in enumerate(((.0, -.01, .0), (.018, -.008, .012), (-.012, -.012, .018))):
+        put(smooth(ico('Berry', .013, tuple(sp + spn * .012 + Vector(off)), M['Berry'], sub=2)), sn)
+
 # ---- a coat tree by the front window, for the guests' coats: a turned pole on three curved feet, a knob on top and
 #      four iron hooks. Children "Hook0".."Hook3" mark where a coat hangs (origin of the coat = the hook point).
 x = 6.2

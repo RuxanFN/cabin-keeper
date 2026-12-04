@@ -998,8 +998,8 @@ for y in (0, .3, .6, .9):
 for gx in (-.475, -.155, .155, .475):
     put(box('ShelfSide', (.03, .19, .9), A(gx, .45, .1), SHELFW, bevel=.006), sh)
 put(box('ShelfCrown', (1.04, .21, .05), A(0, .955, .1), SHELFD, bevel=.012), sh)
-for gx in (-.4, -.2, 0, .2, .4):   # a carved scalloped apron under the bottom board
-    put(cone('ShelfScallop', .05, .05, .02, A(gx, -.005, .185), SHELFD, verts=12, rot=(math.pi / 2, 0, 0)), sh)
+put(box('ShelfApron', (.9, .02, .05), A(0, -.025, .17), SHELFD, bevel=.006), sh)   # a plain apron under the bottom board (the scallop discs poked up through it)
+for gx in (-.3, 0, .3): put(ico('ShelfApronPeg', .009, A(gx, -.025, .182), SHELFW, sub=1), sh)
 put(box('ShelfPlaque', (.24, .012, .05), A(0, .955, .21), mat2('PlaqueBrass', 0xC9A04A, .3, .7), bevel=.006), sh)
 for gx in (-.1, .1): put(ico('ShelfPlaqueNail', .006, A(gx, .955, .218), M['Iron'], sub=1), sh)
 
