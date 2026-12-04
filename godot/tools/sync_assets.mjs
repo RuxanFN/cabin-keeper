@@ -10,3 +10,11 @@ for (const name of ['cabin', 'people', 'trees']) {
   fs.copyFileSync(path.join(from, name + '.json'), path.join(to, name + '.gltf'));
   console.log('copied', name + '.gltf');
 }
+// Music tracks and the fireplace loop (title, splash crackle) go to godot/assets/music and godot/assets/sfx.
+for (const [dir, files] of [['music', ['cozy-winter.mp3', 'lofi-winter.mp3', 'winter-morning.mp3']], ['sfx', ['fireplace.mp3']]]) {
+  fs.mkdirSync(path.join(here, '..', 'assets', dir), { recursive: true });
+  for (const f of files) {
+    fs.copyFileSync(path.join(from, dir, f), path.join(here, '..', 'assets', dir, f));
+    console.log('copied', dir + '/' + f);
+  }
+}

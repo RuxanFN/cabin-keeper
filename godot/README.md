@@ -8,6 +8,20 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 2. Copy the 1.0 models in (they are gitignored here): `node godot/tools/sync_assets.mjs`
 3. Open `godot/project.godot` in Godot, or run it: `godot --path godot`
 
+## Title, splash, intro, cheats (PORT.md item 21)
+`godot --path godot` opens on the KC Studios splash (`scenes/splash.tscn`, the main scene; a left click skips to the fade), then the title
+(`scenes/title.tscn`: the inn with the 1.0 drifting camera, the inn-sign logo `assets/cabin-logo.svg`, `lofi-winter.mp3`). New game asks
+Granddaughter or Grandson, plays the pixel opening (`scenes/intro.tscn`, Space next, Esc skip), then writes a fresh save and goes to the
+mountain inn; Continue loads the save; "New game" over a save asks first. F9 anywhere opens the cheats (`scripts/cheats.gd`, installed
+under the root by the splash/title): coins and jump to night work; frost and spawn visitor are greyed stubs for later PRs.
+- `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
+- `-- --title --check` runs splash, title, New game (opening skipped after 1 s) into the mountain inn, exit 0.
+- `-- --title --shot <png>` saves a title screenshot and quits (`screenshots/title.png`).
+- The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
+  (serves intro.js and saves what a browser page renders; open the URL it prints). Re-run it only if 1.0's opening changes.
+- Music and the fire crackle are copied by `sync_assets.mjs` (gitignored); the menu track is `lofi-winter.mp3` and the opening plays
+  `winter-morning.mp3` for now (1.0 synthesises both pieces in code, the audio pass can bake them).
+
 ## Controls
 Click to look around, WASD walk, E use (the shop counter, the car), Esc frees the mouse.
 
