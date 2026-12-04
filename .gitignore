@@ -32,3 +32,9 @@ desktop.ini
 
 # Each person's own Google Drive folder for auto-sharing builds (see cabin-keeper/desktop/tools/drive-drop.mjs)
 cabin-keeper/desktop/tools/drive-drop.local.json
+
+# Godot 2.0 spike: the editor cache, and the models copied from cabin-keeper/assets by godot/tools/sync_assets.mjs
+godot/.godot/
+godot/assets/models/cabin.gltf*
+godot/assets/models/people.gltf*
+godot/assets/models/trees.gltf*
