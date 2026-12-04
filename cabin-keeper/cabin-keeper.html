@@ -1621,9 +1621,9 @@ tag(fireTarget, 'fire');
 const pot = new THREE.Group(); pot.position.set(.38, .55, -2.5); scene.add(pot);
 {
   const pts = []; for (let i = 0; i <= 5; i++){ const t = i / 5; pts.push(new THREE.Vector2(.05 + Math.sin(t * Math.PI * .5) * .19 - t * t * .02, -.18 + t * .3)); }
-  mesh(new THREE.LatheGeometry(pts, 8), std(0x2a2725, { roughness:.5, metalness:.5, side:THREE.DoubleSide }), 0, 0, 0, pot);
-  mesh(new THREE.TorusGeometry(.2, .018, 4, 8), MAT.iron, 0, .12, 0, pot).rotation.x = Math.PI / 2;
-  mesh(new THREE.TorusGeometry(.2, .012, 4, 8, Math.PI), MAT.iron, 0, .12, 0, pot);
+  pot.userData.shell = [mesh(new THREE.LatheGeometry(pts, 8), std(0x2a2725, { roughness:.5, metalness:.5, side:THREE.DoubleSide }), 0, 0, 0, pot),
+    mesh(new THREE.TorusGeometry(.2, .018, 4, 8), MAT.iron, 0, .12, 0, pot), mesh(new THREE.TorusGeometry(.2, .012, 4, 8, Math.PI), MAT.iron, 0, .12, 0, pot)];
+  pot.userData.shell[1].rotation.x = Math.PI / 2;
   pot.userData.soup = mesh(new THREE.RingGeometry(.0005, .18, 24, 6), std(0xC9792E, { emissive:0x3a1a05, roughness:.35 }), 0, .02, 0, pot);
   pot.userData.soupBase = pot.userData.soup.geometry.attributes.position.array.slice();
   pot.userData.bubbles = Array.from({ length:7 }, () => { const b = mesh(new THREE.SphereGeometry(.012, 8, 6), std(0xE8A860, { roughness:.2, transparent:true, opacity:.85 }), 0, 0, 0, pot.userData.soup, { cast:false }); b.visible = false; b.userData.t = -Math.random(); return b; });
@@ -1642,7 +1642,7 @@ const pot = new THREE.Group(); pot.position.set(.38, .55, -2.5); scene.add(pot);
   const ripple = new THREE.Mesh(new THREE.RingGeometry(.82, 1, 14), new THREE.MeshBasicMaterial({ color:0xFFE2B0, transparent:true, opacity:0, depthWrite:false })); ripple.rotation.x = -Math.PI / 2; ripple.visible = false; pot.add(ripple);
   pot.userData.ripple = ripple;
 }
-mesh(new THREE.CylinderGeometry(.015, .015, .5, 4), MAT.iron, .38, .93, -2.5);
+pot.userData.shell.push(mesh(new THREE.CylinderGeometry(.015, .015, .5, 4), MAT.iron, .38, .93, -2.5));
 tag(pot, 'pot');
 
 // Kettle on the hearth, for hot cocoa
@@ -7595,6 +7595,9 @@ function dressCabin(){
     cm.traverse(o => { if (o.isMesh && o.material.name === 'Pillow') o.visible = false; });
     const pl = new THREE.Mesh(pillowGeo(.5, .14, .3), pillowMat); pl.position.set(0, .47, -.75); pl.castShadow = pl.receiveShadow = true; innProps.cot.add(pl); }
   hideMeshes(innProps.bench); into(innProps.bench, 'Item_bench');
+  // the hearth: cauldron on its crane (soup, ladle and bubbles stay the game's own) and the enamel kettle
+  if (into(pot, 'Item_cauldron', 'pot')) pot.userData.shell.forEach(m => { m.visible = false; });
+  if (cabinClone('Item_kettle')){ kettle.traverse(o => { if (o.isMesh && o.material !== MAT.invisible) o.visible = false; }); into(kettle, 'Item_kettle', 'kettle'); }
   hideMeshes(innProps.stove); glow(into(innProps.stove, 'Item_stove'), 'StoveGlow', 0xFF7A20, 2.4);
   hideMeshes(rug); const rm = into(rug, 'Item_rug'); if (rm) rm.scale.y = .45;
   if (woodpile.userData.slab) woodpile.userData.slab.visible = false;

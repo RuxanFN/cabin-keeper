@@ -12,7 +12,7 @@ Nodes:
   Item_door     plank door with iron strap hinges and a wreath (hinge at x=0, opens toward +x).
   Item_bed, Item_table, Item_chair, Item_shelf, Item_cot (blanket node: CotBlanket), Item_bench,
   Item_stove (window material: StoveGlow), Item_rug, Item_woodrack,
-  Item_dutchoven, Item_bakeset, Item_tray_raw, Item_cookies.
+  Item_dutchoven, Item_cauldron (soup pot on its fireplace crane), Item_kettle, Item_bakeset, Item_tray_raw, Item_cookies.
 Furniture is built around its own origin, facing +z in the game (chair backs toward -z).
 """
 import bpy, bmesh, math, os, sys, random
@@ -40,7 +40,7 @@ M = {k: mat(k, c, r) for k, c, r in [
     ('Runner', 0xC9473A, .9), ('Wax', 0xF3E6C8, .6), ('Flame', 0xFFD28A, .2), ('Brass', 0xC9A04F, .35), ('MugA', 0x557A8C, .5), ('MugB', 0xE2C28A, .5),
     ('Canvas', 0xD9CBB0, .95), ('CotBlanket', 0x557A8C, .9), ('Stripe', 0xE2C28A, .9), ('Cushion', 0xB86A3C, .9),
     ('StoveIron', 0x2B2826, .5), ('StoveGlow', 0xFF8A3D, .3), ('RugA', 0xA0594C, .95), ('RugB', 0xC9A160, .95), ('RugC', 0x6F8466, .95), ('RugD', 0xE6D8BE, .95), ('RugE', 0x7E6A84, .95),
-    ('CastIron', 0x1F1C1B, .45), ('Dough', 0xF2DDB4, .8), ('Flour', 0xF8F4EC, 1), ('Bowl', 0xC98582, .45), ('Tray', 0x9AA0A6, .35), ('Plate', 0xF1E3CF, .4),
+    ('CastIron', 0x1F1C1B, .45), ('IronHi', 0x3A3431, .35), ('Enamel', 0xB5503C, .4), ('EnamelCream', 0xF3E6C8, .45), ('Dough', 0xF2DDB4, .8), ('Flour', 0xF8F4EC, 1), ('Bowl', 0xC98582, .45), ('Tray', 0x9AA0A6, .35), ('Plate', 0xF1E3CF, .4),
     ('Cookie', 0xD9A35E, .8), ('CookieEdge', 0xB57A3A, .8), ('Icing', 0xFFF6EC, .6), ('IcingPink', 0xF2A7A2, .6), ('Choc', 0x4A2A18, .6)]}
 random_pick = lambda *keys: M[random.choice(keys)]
 
@@ -497,12 +497,83 @@ def woodrack(p):
     while x < .95:
         l = .06 + random.random() * .14
         p.append(cone('RackIcicle', .018, .002, l, g(x, 1.2 - l / 2, .58), M['Ice'], verts=5)); x += .15 + random.random() * .2
+def lathe(name, pts, m, seg=24, at=(0, 0, 0), smooth=True):
+    """A vessel from a profile [(y, r)] round a vertical axis through `at` (game frame); the profile may turn back down for the inside."""
+    x, y, z = at; lo = min(p[0] for p in pts) - .01; hi = max(p[0] for p in pts) + .01
+    return turned(name, g(x, y + lo, z), g(x, y + hi, z), [((py - lo) / (hi - lo), r) for py, r in pts], m, seg=seg, smooth=smooth)
+def bar(name, pts, r, m, sides=1):
+    """Round wrought-iron bar along game-frame points."""
+    cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = r; cu.bevel_resolution = sides; cu.use_fill_caps = True
+    sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
+    for p, c in zip(sp.points, pts): p.co = (*g(*c), 1)
+    o = bpy.data.objects.new(name, cu); coll().objects.link(o); o.data.materials.append(m)
+    select_only(o); bpy.ops.object.convert(target='MESH'); bpy.ops.object.shade_smooth(); return o
+def link(name, at, vertical_plane_x, m, h=.034, w=.022, r=.0055):
+    """One oval chain link standing upright, in the x-y plane or turned a quarter."""
+    x, y, z = at; pts = []
+    for k in range(17):
+        a = k / 16 * 2 * math.pi; u, v = math.cos(a) * w / 2, math.sin(a) * h / 2
+        pts.append((x + u, y + v, z) if vertical_plane_x else (x, y + v, z + u))
+    return bar(name, pts, r, m)
+def ears(p, r, y, m, major=.018, minor=.006):
+    for s in (1, -1): p.append(torus('Ear', major, minor, g(s * r, y, 0), m, rot=(0, math.pi / 2, 0), seg=10, ring=4))
+def cauldron(p):
+    """Soup pot hanging from a fireplace crane. Origin = pot centre; the soup disc sits at y -.05..+.04, ladle inside."""
+    I, H = M['CastIron'], M['IronHi']
+    p.append(lathe('Cauldron', [(-.196, .03), (-.194, .08), (-.182, .135), (-.155, .175), (-.105, .205), (-.04, .219), (.02, .218), (.07, .206), (.1, .193),
+                                (.116, .188), (.128, .196), (.138, .205), (.145, .206),
+                                (.145, .194), (.133, .184), (.116, .177), (.09, .184), (.04, .204), (-.04, .207), (-.1, .194), (-.15, .165), (-.176, .125), (-.184, .07), (-.186, .02)], I, seg=24))
+    p.append(torus('Lip', .2, .007, g(0, .145, 0), H, seg=24, ring=5))
+    p.append(torus('Band', .218, .006, g(0, -.02, 0), H, seg=24, ring=4))        # the casting seam round the belly
+    for a in range(3):
+        c, s = math.cos(a * 2.094 + .5), math.sin(a * 2.094 + .5)
+        p.append(turned_g('Foot', (c * .12, -.17, s * .12), (c * .135, -.232, s * .135), .022, I, [(0, 1), (.6, .8), (1, .55)], seg=7))
+    ears(p, .205, .1, H)
+    # bail handle: ends hook through the ears, arches up to the S-hook
+    arc = [(.19, .1, 0), (.235, .1, 0)] + [(.235 * math.cos(a), .1 + .24 * math.sin(a), 0) for a in [k / 14 * math.pi for k in range(1, 14)]] + [(-.235, .1, 0), (-.19, .1, 0)]
+    p.append(bar('Bail', arc, .0065, I))
+    # S-hook and two links up to the crane arm
+    p.append(bar('SHook', [(.012 * math.cos(a), .352 + .012 * math.sin(a), 0) for a in [-math.pi / 2 + k / 8 * 1.6 * math.pi for k in range(9)]] +
+                         [(-.012 * math.cos(a), .382 + .012 * math.sin(a), 0) for a in [-math.pi / 2 - k / 8 * 1.6 * math.pi for k in range(9)][::-1]], .0045, I))
+    p.append(link('Link', (0, .414, 0), False, I)); p.append(link('Link', (0, .444, 0), True, I)); p.append(link('Link', (0, .474, 0), False, I))
+    # the crane: a post pinned to the firebox's right wall, an arm out over the fire and a diagonal brace
+    p.append(bar('CranePost', [(.295, -.37, 0), (.295, .56, 0)], .016, I))
+    for y in (-.25, .46): p.append(gsoft('Pintle', .295, .325, y - .02, y + .02, -.018, .018, I, bevel=.004, segs=1))
+    p.append(bar('CraneArm', [(.295, .5, 0), (.05, .5, 0), (-.02, .5, 0), (-.04, .485, 0), (-.04, .47, 0)], .012, I))
+    p.append(bar('CraneBrace', [(.295, .18, 0), (.17, .34, 0), (.07, .5, 0)], .01, I))
+    p.append(ico('CraneKnob', .02, g(.295, .565, 0), H, sub=1))
+    p.append(bar('Scroll', [(.295, .3, 0)] + [(.23 + .04 * math.cos(a), .38 + .04 * math.sin(a), 0) for a in [k / 10 * 1.6 * math.pi for k in range(11)]], .006, I))
+def kettle(p):
+    """Red enamel kettle with a cream knob, lid rim and spout lip; spout toward +x. Origin = its foot."""
+    E, C, I = M['Enamel'], M['EnamelCream'], M['CastIron']
+    prof = [(0, .092), (.004, .112), (.013, .123), (.045, .13), (.09, .128), (.13, .115), (.158, .093), (.176, .07), (.184, .062), (.188, .058), (.188, .053), (.176, .05)]
+    p.append(lathe('KettleBody', prof, E, seg=20))
+    p.append(torus('Foot', .113, .006, g(0, .006, 0), I, seg=20, ring=4))
+    p.append(lathe('KettleLid', [(.178, .066), (.186, .068), (.194, .063), (.208, .047), (.219, .028), (.223, .015), (.224, .001)], E, seg=20))
+    p.append(lathe('Knob', [(.222, .012), (.226, .02), (.236, .022), (.245, .016), (.248, .002)], C, seg=10))
+    p.append(torus('LidRim', .066, .004, g(0, .184, 0), C, seg=20, ring=4))
+    p.append(turned_g('Spout', (.1, .06, 0), (.215, .2, 0), .03, E, [(0, 1.15), (.25, .85), (.6, .62), (.9, .55), (1, .6)], seg=10))
+    p.append(turned_g('SpoutLip', (.213, .198, 0), (.224, .211, 0), .019, C, [(0, 1), (1, 1)], seg=10))
+    ears(p, .085, .172, I, .014, .005)
+    arc = [(.075, .172, 0), (.1, .172, 0)] + [(.1 * math.cos(a), .172 + .14 * math.sin(a), 0) for a in [k / 12 * math.pi for k in range(1, 12)]] + [(-.1, .172, 0), (-.075, .172, 0)]
+    p.append(bar('KettleBail', arc, .0045, I))
+    p.append(turned_g('Grip', (-.04, .31, 0), (.04, .31, 0), .016, M['WoodDark'],   # dark, so the copper-kettle upgrade (reddish = enamel) leaves it alone
+                       [(0, .7), (.15, 1), (.85, 1), (1, .7)], seg=8))
 def dutchoven(p):
-    p.append(rod('OvenPot', g(0, .03, 0), g(0, .2, 0), .15, M['CastIron'], verts=14, r2=.16))
-    p.append(cone('OvenLid', .17, .14, .04, g(0, .22, 0), M['CastIron'], verts=14))
-    p.append(torus('LidHandle', .035, .01, g(0, .26, 0), M['CastIron'], rot=(math.pi / 2, 0, 0), seg=8, ring=3))
-    for s in (1, -1): p.append(torus('Ear', .03, .01, g(s * .165, .17, 0), M['CastIron'], rot=(math.pi / 2, 0, math.pi / 2), seg=8, ring=3))
-    for a in range(3): p.append(cone('OvenFoot', .02, .015, .04, g(math.cos(a * 2.1) * .1, .015, math.sin(a * 2.1) * .1), M['CastIron'], verts=5))
+    """Cast-iron camp oven: three legs, lug ears, a flanged lid with a loop handle, the bail folded back. Origin = its feet."""
+    I, H = M['CastIron'], M['IronHi']
+    p.append(lathe('OvenPot', [(.03, .1), (.032, .135), (.04, .152), (.1, .158), (.17, .157), (.186, .162), (.192, .164),
+                               (.192, .152), (.18, .146), (.05, .144)], I, seg=24))
+    for a in range(3):
+        c, s = math.cos(a * 2.094 + .3), math.sin(a * 2.094 + .3)
+        p.append(turned_g('OvenFoot', (c * .105, .034, s * .105), (c * .11, 0, s * .11), .02, I, [(0, 1), (.7, .85), (1, .75)], seg=7))
+    p.append(lathe('OvenLid', [(.188, .171), (.196, .172), (.203, .164), (.212, .12), (.216, .06), (.217, .001)], I, seg=24))
+    fl = torus('LidFlange', .158, .009, g(0, .222, 0), H, seg=24, ring=5); fl.scale = (1, 1, 1.7); p.append(fl)
+    p.append(torus('LidLoop', .028, .0075, g(0, .236, 0), H, rot=(math.pi / 2, 0, 0), seg=12, ring=4))
+    ears(p, .17, .165, H, .016, .006)
+    t = math.radians(78)   # the bail lies folded back against the pot
+    arc = [(.158, .165, 0), (.188, .165, 0)] + [(.188 * math.cos(a), .165 + .188 * math.sin(a) * math.cos(t), -.188 * math.sin(a) * math.sin(t)) for a in [k / 14 * math.pi for k in range(1, 14)]] + [(-.188, .165, 0), (-.158, .165, 0)]
+    p.append(bar('OvenBail', arc, .005, I))
 def bakeset(p):
     p.append(cone('MixBowl', .13, .08, .09, g(0, .045, 0), M['Bowl'], verts=14))
     p.append(blob('DoughBall', [{'co': g(0, .1, 0), 'r': .07, 'size': (1.2, .8, 1.2)}], M['Dough'], res=.012, ratio=.45))
@@ -528,7 +599,7 @@ def cookies(p):
         else:
             p.append(cone('Icing', .032, .03, .004, g(x, y + .009, z), M['IcingPink' if i == 3 else 'Icing'], verts=10))
 for name, fn in [('Item_bed', bed), ('Item_table', table), ('Item_chair', chair), ('Item_shelf', shelf), ('Item_cot', cot), ('Item_bench', bench),
-                 ('Item_stove', stove), ('Item_rug', rug), ('Item_woodrack', woodrack), ('Item_dutchoven', dutchoven), ('Item_bakeset', bakeset),
+                 ('Item_stove', stove), ('Item_rug', rug), ('Item_woodrack', woodrack), ('Item_dutchoven', dutchoven), ('Item_cauldron', cauldron), ('Item_kettle', kettle), ('Item_bakeset', bakeset),
                  ('Item_tray_raw', tray_raw), ('Item_cookies', cookies)]:
     furniture(name, fn)
 
