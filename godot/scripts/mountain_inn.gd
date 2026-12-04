@@ -29,6 +29,9 @@ func _ready() -> void:
 			["inn_front.png", Vector3(9, 2.2, 17), Vector3(1, 1.5, 4), 1.0],
 			["inn_car.png", BAY + Vector3(-4.5, 1.4, 4), BAY + Vector3(0, 0.7, 0), 1.5],
 			["inn_porch.png", Vector3(-2.5, 1.7, 9.5), Vector3(2, 1.4, 3.5), 2.0],
+			["in_hearth.png", Vector3(1.5, 1.6, 2.6), Vector3(-0.5, 0.9, -2.4), 2.2],
+			["in_bed.png", Vector3(-1.2, 1.7, 0.4), Vector3(3.2, 0.7, 0.8), 2.4],
+			["in_table.png", Vector3(0.3, 1.7, 3.0), Vector3(-2.8, 0.7, 1.5), 2.6],
 			["inn_drive.png", Vector3(10, 4, 4), Vector3(3, 0.5, 30), 2.5],
 		]
 		add_child(shots)

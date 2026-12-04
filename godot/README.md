@@ -53,6 +53,9 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 - Not tried yet: audio, the sky/snow/ice shaders, car doors, several guests at once, a shopkeeper, colliders made at
   import time instead of at load (`static_collision.gd` is the shortcut).
 
+## The inn's interior
+`inn.gd` now keeps the 1.0 furniture from `cabin.gltf` and stands it where the 1.0 game does (`FURNITURE`: bed, dining table and two chairs, pantry hutch, rug, hearth cauldron and kettle, porch woodrack; table markers hidden). Not yet: the candle, mugs, stove, cot and bench upgrades, anything you can use, guests sitting down. Screenshots: `screenshots/inn_interior_*.png`.
+
 ## Guests in town
 A guest car arrives every 10-16 s into a free bay (never the one your wagon is in), the driver walks into the inn, the car leaves 20 s
 later. Not yet: guest cars have no colliders (your wagon drives through them), no queueing when all bays are full beyond skipping the visit.
