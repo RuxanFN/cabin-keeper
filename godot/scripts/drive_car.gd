@@ -16,6 +16,7 @@ var steer_in := 0.0
 var _heading := 0.0
 var _look := Vector2.ZERO   ## mouse look while driving: yaw, pitch around the car
 var _look_idle := 0.0
+var _base_y := 0.0
 @onready var cam: Camera3D = $ChaseCam
 @onready var _wheels: Array = [$FL, $FR, $BL, $BR]
 @onready var _pivots: Array = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(n): return $Model.find_child(n))
@@ -47,6 +48,7 @@ func interact(p: Node3D) -> void:
 	p.get_node("Shape").set_deferred("disabled", true)
 	_heading = global_rotation.y
 	cam.global_position = global_position + _cam_offset()
+	_base_y = global_position.y
 	cam.reset_physics_interpolation()
 	cam.make_current()
 	_set_lights(true)
@@ -126,7 +128,7 @@ func _process(dt: float) -> void:
 	if _look_idle > 1.5:
 		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
 	_heading = lerp_angle(_heading, xf.basis.get_euler().y, 1.0 - exp(-2.5 * dt))
-	var want := xf.origin + _cam_offset()
-	want.y = lerpf(cam.global_position.y, want.y, 1.0 - exp(-3.0 * dt))   # bumps and slopes are eased; the sideways swing is not
-	cam.global_position = want
-	cam.look_at(xf.origin + Vector3(0, 1.2, 0))
+	_base_y = lerpf(_base_y, xf.origin.y, 1.0 - exp(-6.0 * dt))   # only the car's own bumps and slopes are eased; mouse look is instant
+	var focus := Vector3(xf.origin.x, _base_y, xf.origin.z)
+	cam.global_position = focus + _cam_offset()
+	cam.look_at(focus + Vector3(0, 1.2, 0))
