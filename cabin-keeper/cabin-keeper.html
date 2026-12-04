@@ -2567,12 +2567,14 @@ for (let i = 0; i < 4; i++){
   OUT.birds.push(B);
   const p = [PERCHES[0], PERCHES[1], PERCHES[3], PERCHES[5]][i]; B.spot = p; g.position.set(p[0], p[1], p[2]); g.rotation.y = R() * 6.28;   // (player isn't set up yet: no picking here)
 }
+const birdsRoost = () => { const h = skyHour(); return h > 25 && h < 28; };   // chickadees sleep in the trees from 1 to 4 AM, and are back singing before dawn
 function updateBirds(dt, t, s){
+  if (skyHour() > 28.3 && R() < dt * .5){ const B = OUT.birds.find(b => b.st !== 'away' && b.st !== 'fly'); if (B) birdCall(B, 'song'); }   // the dawn chorus
   OUT.birds.forEach(B => {
     const pos = B.g.position;
     if (B.st === 'away'){   // off in the trees: back when the weather allows
       B.g.visible = false; B.wait -= dt;
-      if (B.wait <= 0 && s < .55){ const p = birdPickPerch(B, 4); if (p){ pos.set(B.awayAt[0], B.awayAt[1], B.awayAt[2]); birdFly(B, p, 'perch', false); } else B.wait = 5; }
+      if (B.wait <= 0 && s < .55 && !birdsRoost()){ const p = birdPickPerch(B, 4); if (p){ pos.set(B.awayAt[0], B.awayAt[1], B.awayAt[2]); birdFly(B, p, 'perch', false); } else B.wait = 5; }
       return;
     }
     if (B.st === 'fly'){
@@ -2599,8 +2601,9 @@ function updateBirds(dt, t, s){
     }
     // perched or on the snow
     B.g.visible = true;
-    if (s > .7){ if (B.alarm == null) B.alarm = R() * 1.5; }   // a blizzard coming in: off to the trees, one after another
-    if (B.alarm != null){ B.alarm -= dt; if (B.alarm <= 0){ if (s > .7){ B.alarm = null; birdGoAway(B, false); } else birdFlush(B); return; } }
+    const roost = s > .7 || birdsRoost();
+    if (roost){ if (B.alarm == null) B.alarm = R() * 1.5; }   // a blizzard coming in, or the small hours: off to the trees to roost, one after another
+    if (B.alarm != null){ B.alarm -= dt; if (B.alarm <= 0){ if (roost){ B.alarm = null; birdGoAway(B, false); } else birdFlush(B); return; } }
     const fear = (B.st === 'ground' ? 2.8 : 2.1) * (player.seat ? .35 : player.crouch > .5 ? .55 : 1);
     if (Math.hypot(player.pos.x - pos.x, player.pos.z - pos.z) < fear || (B.spot === ROCKER_PERCH && player.seat && player.seat.porch)){ birdFlush(B); return; }
     if (B.open > .01 || Math.abs(B.flap) > .01) birdWings(B, lerp(B.open, 0, Math.min(1, dt * 12)), lerp(B.flap, 0, Math.min(1, dt * 12)));   // fold up
@@ -2689,7 +2692,8 @@ function updateOutside(dt, t){
   }
   updateBirds(dt, t, s); updateHare(dt, t, s); updateCurtains(dt);
   OUT.nextCall -= dt;   // far off: an owl, now and then a wolf
-  if (OUT.nextCall <= 0){ OUT.nextCall = 50 + Math.random() * 110; if (s < .85) (Math.random() < .7 ? owlHoot : wolfHowl)(isOutside() ? 1.6 : .6); }
+  if (OUT.nextCall <= 0){ OUT.nextCall = 50 + Math.random() * 110; const h = skyHour(), wolves = h > 25 && h < 29;   // owls in the evening, wolves only in the small hours
+    if (s < .85 && h < 29.5) (wolves && Math.random() < .6 ? wolfHowl : owlHoot)(isOutside() ? 1.6 : .6); }
   // the fire pit's fire and warmth, the ice hut's stovepipe smoke
   const P = OUT.pit; if (P){
     const lit = !!(N && N.pit); P.light.intensity = lit ? 3.2 + Math.sin(t * 9) * .4 + Math.sin(t * 23) * .3 : 0;
@@ -6894,11 +6898,12 @@ function porchClear(){
 function porchReset(){
   porchClear(); PORCH.due = null;
   if (!N || !G) return;
-  const n = G.night; if (n < 3 || n === FINAL_NIGHT || mailOrdered() || N.event === 'reunion' || R() > .3) return;
+  const witch = R() < .25;   // or, now and then, three in the morning: something comes up the road
+  const n = G.night; if (n < 3 || n === FINAL_NIGHT || mailOrdered() || N.event === 'reunion' || (R() > .3 && !witch)) return;
   const met = G.visitMet || {}, pool = ['polarbear', 'reindeer', 'yeti'].filter(k => n >= PORCH_KINDS[k].from && (k !== 'yeti' || !met.yeti || n - met.yeti >= 6));
   if (!pool.length) return;
   let kind = pool[(R() * pool.length) | 0]; if (kind === 'reindeer' && R() < .12) kind = 'rudolph';   // Rudolph: rare
-  PORCH.due = { kind, at:60 + R() * 90 };
+  PORCH.due = witch ? { kind, at:NIGHT_LEN * .7, witch } : { kind, at:60 + R() * 90 };
 }
 function porchSpawn(kind){
   porchClear();
@@ -6967,7 +6972,7 @@ function porchLeave(fed){
 }
 function updatePorch(dt, t){
   if (!N) return;
-  if (PORCH.due && !PORCH.v){ if (N.open && N.time > PORCH.due.at && mode === 'play'){ const k = PORCH.due.kind; PORCH.due = null; porchSpawn(k); } return; }
+  if (PORCH.due && !PORCH.v){ if (N.open && N.time > PORCH.due.at && mode === 'play'){ const k = PORCH.due.kind, w = PORCH.due.witch; PORCH.due = null; porchSpawn(k); if (w) toast('Three in the morning. Something is coming up the road, slow and heavy in the snow.'); } return; }
   const V = PORCH.v; if (!V) return;
   const p = V.p, u = p.userData; V.t += dt;
   if (V.ph === 'in' || V.ph === 'out'){
@@ -12628,6 +12633,26 @@ function updateCine(dt){
   if (!C.morning && T > TP + 2.2){ C.morning = true; mode = 'morning'; showMorning(); }
 }
 /* ---------- Simulation ---------- */
+/* The night by the hour: the wall clock strikes each hour (the count, softly; outside you barely hear it), the small
+   hours get colder (`smallHoursCold`, deepest about 4 AM), and after midnight the guests start to nod: a yawn, heavy
+   eyelids, now and then a word about bed. */
+function nightHours(dt){
+  const h = skyHour(), hr = Math.floor(h + 1e-4);
+  if (N.lastHour == null) N.lastHour = hr;
+  if (hr !== N.lastHour){ N.lastHour = hr; clockStrike(((hr + 11) % 12) + 1); }
+  if (h > 24 && (N.nodT = (N.nodT ?? 14) - dt) <= 0){
+    N.nodT = 16 + R() * 22 - Math.min(10, (h - 24) * 2.5);
+    const g = pickLine(guests.filter(g => g.p && (g.state === 'sitting' || g.state === 'fed') && !g.speech && !g.aurora && !g.lying && !g.hearth && !(g.emote && g.emote.until > N.time)).concat([null]));   // sometimes nobody
+    if (g){ emote(g, 'sleepy', 7); if (R() < .35) speak(g, [pickLine(LATE_LINES)]); }
+  }
+}
+const LATE_LINES = ['*yawns* Sorry. It must be the fire.', 'Is it really past midnight? It feels like five minutes ago it was supper.', 'My eyes keep closing on their own.', 'I could sleep right here in this chair. I might.', 'Wake me if the pass opens.', '*nods off, then jerks awake* I was listening. I was.'];
+const smallHoursCold = () => { const h = skyHour(); return h < 23 ? 0 : h < 28 ? (h - 23) / 5 * 5 : Math.max(0, 5 - (h - 28) * 2.5); };
+function clockStrike(n){
+  if (!A.ctx) return;
+  const v = (isOutside() ? .25 : 1) * .045;
+  for (let i = 0; i < n; i++){ tone({ t:i * 1.1, freq:392, dur:2.2, type:'sine', vol:v, verb:.55 }); tone({ t:i * 1.1, freq:784, dur:1.2, type:'sine', vol:v * .3, verb:.55 }); }
+}
 // now and then: a gust, a beam settling, an owl (more of each when it's windy or cold; the owl keeps quiet in a blizzard)
 function ambientEvents(dt, s){
   if (!A.ctx || mode !== 'play') return;
@@ -12636,7 +12661,7 @@ function ambientEvents(dt, s){
   if (A.gustT <= 0){ A.gustT = 25 + Math.random() * 35; SFX.gust(.7 + s * .6, !heard); }
   A.beamT = (A.beamT ?? 30) - dt * (out ? 0 : 1 + (N.cabin < 40 ? .8 : 0) + s * .5);
   if (A.beamT <= 0){ A.beamT = 35 + Math.random() * 50; SFX.beam(); }
-  A.owlT = (A.owlT ?? 40) - dt * (s > .7 ? 0 : 1);
+  { const h = skyHour(); A.owlT = (A.owlT ?? 40) - dt * (s > .7 ? 0 : h < 26 ? 1 : h < 28.5 ? .4 : 0); }   // the owl is busiest before midnight and quiet by dawn
   if (A.owlT <= 0){ A.owlT = 50 + Math.random() * 60; SFX.owl(heard); }
 }
 function simulate(dt){
@@ -12645,6 +12670,7 @@ function simulate(dt){
   const easy = tutActive();   // the tutorial night: a slow clock, a fire that never quite dies, soup that stays hot
   if (N.open) N.time += dt * (easy ? .4 : 1);   // closed: it stays 8 PM while you get ready
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
+  nightHours(dt);
   // fire
   N.fire = Math.max(0, N.fire - (.5 + s * .35) * .85 * (N.fireMagic ? .5 : 1) * (U('hearth') ? .75 : 1) * (N.event === 'blizzard' ? 1.45 : N.event === 'wind' ? 1.2 : N.event === 'calm' ? .8 : 1) * dt);
   if (easy) N.fire = Math.max(N.fire, Math.min(40, N.fire + dt * 1.1));   // creeps back up slowly (faster than it burns), so a low fire still looks low for a while
@@ -12657,7 +12683,7 @@ function simulate(dt){
   if (N.signLate && !N.lateDone && N.time > 215 && guests.length < seatCount()){ N.lateDone = true; addLateGuest(); setTimeout(() => mode === 'play' && toast('Someone on the road saw your lantern sign and is heading up to the gate.'), 1500); }
   if (N.fire > 0) N.chores.fire = N.chores.fire || N.time > 60;
   // cabin warmth
-  let target = 12 + N.fire * .8 + (G.gifts.lantern ? 6 : 0) + (U('stove') ? 10 : 0) - N.drafts.length * 7 - (N.doorOpen ? 28 : 0) - s * 10 - (N.event === 'coldsnap' ? 9 : N.event === 'clear' ? 5 : N.event === 'wind' ? 3 : 0);
+  let target = 12 + N.fire * .8 - smallHoursCold() + (G.gifts.lantern ? 6 : 0) + (U('stove') ? 10 : 0) - N.drafts.length * 7 - (N.doorOpen ? 28 : 0) - s * 10 - (N.event === 'coldsnap' ? 9 : N.event === 'clear' ? 5 : N.event === 'wind' ? 3 : 0);
   target = clamp(target, 0, 100);
   const rate = target < N.cabin ? (G.gifts.rug ? .025 : .045) * (U('windows') ? .75 : 1) * (U('insul') ? .85 : 1) : .06;
   const before = N.cabin; N.cabin += (target - N.cabin) * rate * dt * 2;
