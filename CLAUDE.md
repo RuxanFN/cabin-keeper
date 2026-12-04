@@ -51,6 +51,7 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - NPC footsteps: `npcStep(x, z, k)` from `gait`, `quadGait` and the snowman's hop as each foot lands; `SFX.step(outside, soft, at)` takes a source. Loft-ladder feet use `legIK` onto rungs (`loftFoot`). The keeper's sit/stand eases the view (`camBlendStart`).
 - Yard detail: `Prop_grassA/B` (dry grass tufts) and `Prop_branch` in build_props.py, placed after the shrubs; their snow uses `pileMat`.
 - `build_cabin.py` runs fine on Christian's machine too.
+- Godot 2.0 spike: `godot/` (Godot 4.7.2 exactly; setup, checks and layout in `godot/README.md`). Its town models come from `blender/build_town.py`; the cabin and people are copied in from `assets/*.json` by `godot/tools/sync_assets.mjs` (gitignored copies). Run `godot_console --headless --path godot -- --check` after changing it.
 
 ## Build and run
 - Rebuild models: `blender.exe -b --factory-startup --python blender/build_items.py -- assets`, then `node blender/glb_to_json.js`.
@@ -73,7 +74,7 @@ Two people build this game, each with their own Claude. The shared copy is the p
 ## Roadmap
 - **1.0 (now): the cabin.** Finish and polish the current game in Three.js + Electron. No engine change and no Godot work during 1.0 unless asked. Don't do big refactors of `cabin-keeper.html` (such as splitting it into modules), since 2.0 replaces it.
 - **2.0 (later): in Godot**, aimed at Steam. A big inn, NPCs who arrive by car and walk in, and a town with shops (record store, food store, upgrade store).
-- Godot plan: start with a 1–2 week test (a street, a car that parks, an NPC walking into the inn, one shop) before the full move. Put it in a `godot/` folder in this repo, merged in small PRs, not a long-lived branch. Both people use the exact same Godot version. One owner per scene at a time, and keep scenes small (each shop, the inn, the street, each NPC its own scene). Ignore `.godot/`, commit `.import` files. Blender `.glb` models, mp3 audio and the pixel font carry over; game logic is rewritten in GDScript.
+- Godot plan (the test started 2026-12-04 in `godot/`): start with a 1–2 week test (a street, a car that parks, an NPC walking into the inn, one shop) before the full move. Put it in a `godot/` folder in this repo, merged in small PRs, not a long-lived branch. Both people use the exact same Godot version. One owner per scene at a time, and keep scenes small (each shop, the inn, the street, each NPC its own scene). Ignore `.godot/`, commit `.import` files. Blender `.glb` models, mp3 audio and the pixel font carry over; game logic is rewritten in GDScript.
 
 ## Habits the player cares about
 - Back up and restore the localStorage save `cabin-keeper-save-v1` around every test, then reload the page. Otherwise the running game autosaves test state.
