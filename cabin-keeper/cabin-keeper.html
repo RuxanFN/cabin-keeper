@@ -7499,7 +7499,7 @@ POTTY_AT.forEach((A, i) => {
   const flies = [0, 1, 2].map(() => { const f = mesh(new THREE.SphereGeometry(.009, 6, 4), std(0x141010), 0, 0, 0, scene, { cast:false }); f.visible = false; return f; });
   POTTIES.push({ i, A, m, door:m.getObjectByName('PottyDoor'), free:m.getObjectByName('PottySignFree'), busy:m.getObjectByName('PottySignBusy'), open:0, want:0, who:null, flies });
 });
-{ const lamp = new THREE.PointLight(0xFFB46A, 1.6, 4.5, 2); lamp.position.set(-5.9, 2.2, 2.2); scene.add(lamp); }   // a warm glow over the booths, so they can be found in the dark
+const boothLamp = new THREE.PointLight(0xFFB46A, 1.6, 4.5, 2); boothLamp.position.set(-5.9, 2.2, 2.2); scene.add(boothLamp);   // a warm glow over the booths, so they can be found in the dark
 function pottyReset(){ POTTIES.forEach(P => { P.who = null; P.want = P.open = 0; P.door.rotation.y = 0; }); }
 function updatePotties(dt, t){
   POTTIES.forEach(P => {
@@ -9919,6 +9919,7 @@ const EVENTS = {
   calm:    { name:'A calm night', fore:'Clear skies tomorrow. A quiet, easy night.', start:'A calm night. The stars are out.' },
   fog:     { name:'Freezing fog', fore:'Freezing fog tomorrow. Travelers will be slow to find the door, and lost ones need company.', start:'Fog has rolled up the pass. You can barely see the woodpile.' },
   wind:    { name:'A howling wind', fore:'A howling wind tomorrow. The fire will pull hard, and drafts will find every crack.', start:'The wind is howling round the cabin. Watch for drafts.' },
+  outage:  { name:'A power cut', fore:'Freezing rain tomorrow. Ice on the lines: the power may go out.', start:'Freezing rain is ticking on the windows. The lights keep flickering.' },
   clear:   { name:'A clear, bitter night', fore:'Clear skies and a sharp cold tomorrow. A good night for the stars, if you can keep the cabin warm.', start:'Not a cloud. Every star is out, and the cold has teeth.' },
   reunion: { name:'A reunion', fore:'Word is, some old friends are walking up the pass tomorrow.', start:'Lanterns on the road below. Old friends are coming back to the cabin tonight.' },
   solstice:{ name:'The winter solstice', fore:'Tomorrow is the winter solstice, the longest night. Old friends are coming back for the festival.', start:'The winter solstice. Old friends are coming up the mountain to celebrate. Tips are generous tonight.' },
@@ -9937,7 +9938,7 @@ function makePlan(night){
   if (night > FINAL_NIGHT && (night - FINAL_NIGHT) % 7 === 0) event = 'reunion';   // in the endless winter, old friends come back every week
   else if (night >= 3 && night !== FINAL_NIGHT && R() < (night > FINAL_NIGHT ? .7 : .6)){
     const pool = ['blizzard', 'drift', 'late', 'coldsnap', 'calm', 'clear', 'blizzard'];
-    if (night >= 4) pool.push('fog', 'fog'); if (night >= 5) pool.push('wind', 'wind'); if (night >= 9) pool.push('clear', 'coldsnap');
+    if (night >= 4) pool.push('fog', 'fog'); if (night >= 5) pool.push('wind', 'wind', 'outage'); if (night >= 9) pool.push('clear', 'coldsnap');
     do { event = pool[(R() * pool.length) | 0]; } while (G && G.plan && G.plan.event === event && R() < .7);   // rarely the same weather twice running
   }
   let challenge = null;
@@ -12647,6 +12648,21 @@ function nightHours(dt){
   }
 }
 const LATE_LINES = ['*yawns* Sorry. It must be the fire.', 'Is it really past midnight? It feels like five minutes ago it was supper.', 'My eyes keep closing on their own.', 'I could sleep right here in this chair. I might.', 'Wake me if the pass opens.', '*nods off, then jerks awake* I was listening. I was.'];
+/* A power cut (event 'outage'): partway through the night the iced line comes down and everything on the mains goes
+   dark (string lights, porch light, pantry lamp, booth lamp, the tree). The guests huddle and need warming up
+   (`needs.cold`, a quilt does it), so the fire is the light and the heat until the line crew fix it before dawn. */
+const powerOn = () => !(N && N.outage && N.outage.out);
+function powerCut(){
+  if (N.event !== 'outage') return;
+  const O = N.outage ||= { at:80 + R() * 90, out:false, done:false };
+  if (!O.out && !O.done && N.time >= O.at){
+    O.out = true; SFX.thud();
+    toast('A crack outside, and every light in the cabin dies. Ice has brought the power line down. Only the fire now.');
+    guests.forEach(g => { if (g.p && (g.state === 'sitting' || g.state === 'fed') && g.needs && !g.needs.cold){ g.needs.cold = { t:60, max:60, done:false, failed:false }; emote(g, 'cold', 4); } });
+    setTimeout(() => mode === 'play' && toast('The guests pull their coats tight. A quilt from the chest for anyone shivering, and keep that fire high.'), 3500);
+  }
+  if (O.out && skyHour() > 29.3){ O.out = false; O.done = true; toast('The lights flicker back on. Someone must have been out on the line all night.'); }
+}
 const smallHoursCold = () => { const h = skyHour(); return h < 23 ? 0 : h < 28 ? (h - 23) / 5 * 5 : Math.max(0, 5 - (h - 28) * 2.5); };
 function clockStrike(n){
   if (!A.ctx) return;
@@ -12670,7 +12686,7 @@ function simulate(dt){
   const easy = tutActive();   // the tutorial night: a slow clock, a fire that never quite dies, soup that stays hot
   if (N.open) N.time += dt * (easy ? .4 : 1);   // closed: it stays 8 PM while you get ready
   if (N.time >= NIGHT_LEN && mode === 'play'){ endNight(); return; }
-  nightHours(dt);
+  nightHours(dt); powerCut();
   // fire
   N.fire = Math.max(0, N.fire - (.5 + s * .35) * .85 * (N.fireMagic ? .5 : 1) * (U('hearth') ? .75 : 1) * (N.event === 'blizzard' ? 1.45 : N.event === 'wind' ? 1.2 : N.event === 'calm' ? .8 : 1) * dt);
   if (easy) N.fire = Math.max(N.fire, Math.min(40, N.fire + dt * 1.1));   // creeps back up slowly (faster than it burns), so a low fire still looks low for a while
@@ -14246,12 +14262,15 @@ function frame(){
   const power = fire > .03 ? .3 + fire * .95 : 0;
   flameMats.forEach(m => { m.uniforms.uTime.value = t; m.uniforms.uPower.value = power; });
   tongues.forEach(T => { T.m.visible = power > 0; });
-  stringBulbs.forEach((b, i) => { b.material.emissiveIntensity = 1.6 + Math.sin(t * 1.2 + i * .7) * .6; });
+  const pw = powerOn() ? 1 : 0;   // a power cut puts out everything on the mains; the fire, candles and lanterns stay
+  porchLight.intensity = 7 * pw; pantryLight.intensity = 1.3 * pw; boothLamp.intensity = 1.6 * pw;
+  stringBulbs.forEach((b, i) => { b.material.emissiveIntensity = (1.6 + Math.sin(t * 1.2 + i * .7) * .6) * pw; });
   // the porch strand: each colour swells slowly in turn, never blinking off
-  cabinBulbs.forEach((b, i) => { b.material.emissiveIntensity = 2 + Math.sin(t * .9 - (i % 5) * 1.26) * .5 + Math.sin(t * .23 + i * .02) * .15; });
-  treeBulbs.forEach((b, i) => { b.material.emissiveIntensity = treeOn ? 1.3 + Math.sin(t * 2.4 + i * 1.7) * .9 : 0; });
-  treeStar.material.emissiveIntensity = treeOn ? 2 + Math.sin(t * 1.5) * .4 : .1;
-  treeLight.intensity = treeOn ? 1.4 + Math.sin(t * 2.1) * .2 : 0;
+  cabinBulbs.forEach((b, i) => { b.material.emissiveIntensity = (2 + Math.sin(t * .9 - (i % 5) * 1.26) * .5 + Math.sin(t * .23 + i * .02) * .15) * pw; });
+  const tOn = treeOn && pw;
+  treeBulbs.forEach((b, i) => { b.material.emissiveIntensity = tOn ? 1.3 + Math.sin(t * 2.4 + i * 1.7) * .9 : 0; });
+  treeStar.material.emissiveIntensity = tOn ? 2 + Math.sin(t * 1.5) * .4 : .1;
+  treeLight.intensity = tOn ? 1.4 + Math.sin(t * 2.1) * .2 : 0;
   if (G && G.gifts.lantern) lanternLight.intensity = 4.5 + Math.sin(t * 9) * .25;
 
   // particles
