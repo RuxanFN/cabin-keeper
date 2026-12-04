@@ -41,7 +41,7 @@ func _ready() -> void:
 	if _check:
 		_check_shop()
 		_check_player_walks_in()
-		get_tree().create_timer(CHECK_TIMEOUT).timeout.connect(func():
+		get_tree().create_timer(CHECK_TIMEOUT, true, false, true).timeout.connect(func():   # real seconds: the sky check runs at time_scale 120
 			push_error("CHECK FAILED: the guest never got inside the inn")
 			get_tree().quit(1))
 	var args := OS.get_cmdline_user_args()
