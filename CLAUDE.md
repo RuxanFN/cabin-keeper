@@ -53,6 +53,14 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - `build_cabin.py` runs fine on Christian's machine too.
 - Godot 2.0 spike: `godot/` (Godot 4.7.2 exactly; setup, checks and layout in `godot/README.md`). Its town models come from `blender/build_town.py`; the cabin and people are copied in from `assets/*.json` by `godot/tools/sync_assets.mjs` (gitignored copies). Run `godot_console --headless --path godot -- --check` after changing it.
 
+## Godot 2.0: go (Kevin and Christian agreed, 2026-12-04)
+The spike passed (PRs #82 and #83: street, drivable wagon, road, inn yard, scene links, guests, usable inn interior). 2.0 is now being built in Godot. 1.0 stays Three.js until it ships.
+- **Installing Godot (do this first, on Christian's machine):** `winget install GodotEngine.GodotEngine --version 4.7.2` (exactly 4.7.2, never newer). Then `node godot/tools/sync_assets.mjs` to copy the 1.0 models in, and `godot_console --path godot --headless --import` once. Verify: `godot_console --headless --path godot -- --check` must exit 0 and `-- --inn --check` too. Details in `godot/README.md`.
+- **After Godot changes**, run the checks in the README and launch the game (`godot --path godot --debug -- --road`, `-- --inn`, or no flags) so the player can test it.
+- **Phases:** (0) merge #82 then #83. (1) design doc (Opus, one session): `GameState` autoload with coins/day/inventory/unlocks, versioned JSON save, scene contract `arrive(from)` plus `GameState.travel`, the `Usable`/interactables pattern, NPC guest flow (car, bay, door, seat), economy and the price of the town inn, and what happens to the cabin. Output: a doc in `godot/` plus a task list, one PR each. (2) core loop, one PR per session: GameState and save, HUD and clock, mountain inn guest loop (seat, serve, earn), cooking, then port notebook/quests/fish/decorating one at a time. (3) town: food, upgrade and record stores, buying the town inn. (4) polish: audio, tutorial, Steam export.
+- **Models:** Sonnet for routine work; Opus for the design doc, cross-scene bugs, Steam and performance. One model per session. Start a fresh session after each PR.
+- **Rules:** small PRs, one owner per scene at a time, extend the `--check` harness for every feature, never touch `cabin-keeper.html` for 2.0 work.
+
 ## Build and run
 - Rebuild models: `blender.exe -b --factory-startup --python blender/build_items.py -- assets`, then `node blender/glb_to_json.js`.
   Scriptable Blender 5.3. Kevin's copy: `C:\Users\Kevin\AppData\Local\Programs\Blender\blender-5.3.0-windows-x64\blender.exe`. On another machine, find the local `blender.exe` and use that.
