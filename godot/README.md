@@ -5,7 +5,7 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 
 ## Setup
 1. Install **Godot 4.7.2** exactly (both of us on the same build): `winget install GodotEngine.GodotEngine --version 4.7.2`
-2. Copy the 1.0 models in (they are gitignored here): `node godot/tools/sync_assets.mjs`
+2. Copy the 1.0 models in (they are gitignored here): `node godot/tools/sync_assets.mjs`, then `godot_console --path godot --headless --import` once (it also registers the `class_name` scripts such as `Hands`; run it again after pulling new scripts)
 3. Open `godot/project.godot` in Godot, or run it: `godot --path godot`
 
 ## Title, splash, intro, cheats (PORT.md item 21)
@@ -34,7 +34,7 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 
 ## Checks
 - `godot_console --headless --path godot -- --check` exits 0 when two guests (arriving by car into different bays, up to three cars at once) reach the inside of the inn, a guest car has driven away again, the keeper can sit at a chair and light the hearth, the keeper
-  can walk up the porch and through the door, the save round-trips (every key back, ints stay ints, unknown keys kept), the save's version is written and an older one runs `MIGRATIONS`, the settings file round-trips, and a purchase takes coins and saves. Under `--check` the game only uses `user://check-save.json` and `check-settings.cfg`, never your real save. Exit 1 otherwise.
+  can walk up the porch and through the door, the player check below passes, the save round-trips (every key back, ints stay ints, unknown keys kept), the save's version is written and an older one runs `MIGRATIONS`, the settings file round-trips, and a purchase takes coins and saves. Under `--check` the game only uses `user://check-save.json` and `check-settings.cfg`, never your real save. Exit 1 otherwise.
 - `godot_console --headless --path godot -- --inn --check` runs the whole loop: down the inn's driveway, F to the road, the road check below, F to town (about 15 s). Exit 1 if any leg fails.
 - `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
   presses W/S/A/D (pure pursuit on the centreline): the wagon must leave the start bay, stay within 3.4 m of the
@@ -100,3 +100,23 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   shrinking with speed, snow tyres `wheel_friction_slip` 4, low centre of mass, `wheel_roll_influence` 0.05. The autopilot
   reaches ~37 km/h on this road. The mouse orbits the camera while driving and it swings back after 1.5 s. Kevin's first lap: physics decent, too slow and no look-around (both fixed here), the rest
   keyboard still needs a human lap (what to tune: engine force, steering rate, camera lag `exp(-4 * dt)`).
+
+## The keeper, hands and menu (port PR 3)
+- `player.gd`: WASD walk, Shift run (x1.125), C toggles crouch (eye 1.62 m down 0.55, the body shrinks, half speed), head bob, field of view and mouse
+  sensitivity read live from `GameState.settings` (`bob`, `fov`, `sens`). Sitting and standing ease the view over 0.55 s (1.0 `camBlendStart`; `blending()`).
+  `eye_now` is where the eye rests (the checks read it, not `cam.position.y`, which the ease moves). The player makes its own camera current, because the
+  wagon's chase camera used to win on scene load. Esc no longer frees the mouse: it opens the pause menu.
+- Look-ray pick: `Usable.pick_point()` is its node plus `pick_height`; the Usable whose point the crosshair passes within `pick_radius` wins, otherwise the nearest in range (as before).
+- `hands.gd` (`Hands`, child of the player): a transparent SubViewport over the world with its own camera and lights, so a held axe never enters a wall (1.0 `vmScene`).
+  Hotbar from `g.hasAxe/hasShovel/hasRod` and `n.lantern`; `n.sel` is the held one, `n.handsFree` the empty slot. Wheel or Q cycles, X puts away, 1-9 pick. Mitten arms
+  from `items.gltf` (`Item_arm_{f,m}_grip`): `SEATS_FP` holds are worked out from the model (`_seat_spec`, `_seat_contact`), the axe uses `_grip_frame`/`_follow_grip`, the
+  shovel's two hands come from its ferrule, yoke and grip bar. Not yet: the swing, scoop and cast animations (chopping, shovelling and fishing PRs), the other `HANDS` holds
+  (bowl, mug, crate...), `Item_arm_*_flat/_book`. `sync_assets.mjs` now also copies `items` and `extras` (gitignored).
+- `tool_spots.gd` (`ToolSpots`, a child of the inn): the axe in the chopping block and the shovel by the door, E takes them (`g.hasAxe/hasShovel`), E puts the held one back.
+  It draws a plain block only if the inn has none yet.
+- UI: `ui/theme.tres` (Silkscreen from the project font, cream text, dark outline and shadow, no boxes, amber hover). `hud.gd` has the clock (1.0 `skyHour`, from `n.day`/`n.time`), coins, prompt,
+  hotbar, `note(text)` and the pause menu. `pause_menu.gd`: Esc pauses and shows sliders for sens, fov, bob, music, amb and sfx, which write `GameState.settings` and save it to
+  `settings.cfg` when you let go or resume. The volume sliders do nothing until the audio PR.
+- Check (`check_player.gd`, called at the end of the street scene's `--check`): the sit/stand ease starts and ends, the look ray beats the nearest prompt, crouch, picking up and putting back
+  the axe and the shovel (prompts, `hasAxe`, mittens on the tool), the hotbar keys, and a settings change through the pause menu reaching `settings.cfg` and the camera's fov.
+- Dev: `godot --path godot -- --inn --hands-shots <existing dir>` saves each held tool, the tool spots and the pause menu. Last run: `screenshots/port3_*.png`.

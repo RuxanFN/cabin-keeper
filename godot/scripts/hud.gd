@@ -1,28 +1,45 @@
 extends CanvasLayer
 ## The on-screen text, in the 1.0 look: cream pixel font with a soft dark glow, floating over the scene (no boxes).
-## Shows the E prompt, the coin purse and the shop panel.
+## Shows the E prompt, the clock, the coin purse, what is in your hands (hotbar), short notes, the shop panel and the
+## pause menu. The look (cream pixel font, soft dark glow, no boxes) is `ui/theme.tres`.
 
-const CREAM := Color("#FFF6E8")
 const AMBER := Color("#F2C14E")
-const INK := Color(0.18, 0.12, 0.1, 0.95)
 
 var _prompt: Label
 var _coins: Label
+var _clock: Label
+var _note: Label
+var _note_t := 0.0
+var _hotbar: HBoxContainer
+var _hotbar_key := ""
+var pause_menu: PauseMenu
 var _shop: VBoxContainer
 var _items: Array = []
 
 
 func _ready() -> void:
 	add_to_group("hud")
+	layer = 2   # over the hands (layer 1)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = _theme()
+	root.theme = load("res://ui/theme.tres")
 	add_child(root)
 	_coins = _label(root, Control.PRESET_TOP_RIGHT, Vector2(-24, 20), HORIZONTAL_ALIGNMENT_RIGHT)
 	_label(root, Control.PRESET_TOP_LEFT, Vector2(24, 20), HORIZONTAL_ALIGNMENT_LEFT).text = \
-		"Click to look around   WASD walk   E use   Esc frees the mouse"
+		"Click to look   WASD walk   Shift run   C crouch   E use   X hands   Esc menu"
 	_prompt = _label(root, Control.PRESET_CENTER_BOTTOM, Vector2(0, -90), HORIZONTAL_ALIGNMENT_CENTER)
+	_clock = _label(root, Control.PRESET_TOP_RIGHT, Vector2(-24, 48), HORIZONTAL_ALIGNMENT_RIGHT)
+	_note = _label(root, Control.PRESET_CENTER_TOP, Vector2(0, 60), HORIZONTAL_ALIGNMENT_CENTER)
+	_hotbar = HBoxContainer.new()
+	_hotbar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_hotbar.position += Vector2(24, -50)
+	_hotbar.add_theme_constant_override("separation", 22)
+	_hotbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_hotbar)
+	pause_menu = PauseMenu.new()
+	pause_menu.theme = root.theme
+	root.add_child(pause_menu)
 	_shop = VBoxContainer.new()
 	_shop.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_shop.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -32,22 +49,6 @@ func _ready() -> void:
 	_shop.visible = false
 	root.add_child(_shop)
 	_refresh_coins()
-
-
-func _theme() -> Theme:
-	var t := Theme.new()
-	t.default_font_size = 16
-	for type in ["Label", "Button"]:
-		t.set_color("font_color", type, CREAM)
-		t.set_color("font_outline_color", type, INK)
-		t.set_constant("outline_size", type, 6)
-	t.set_color("font_shadow_color", "Label", Color(0.08, 0.04, 0.02, 0.65))
-	t.set_constant("shadow_offset_y", "Label", 2)
-	for state in ["hover", "focus", "pressed", "hover_pressed"]:
-		t.set_color("font_%s_color" % state, "Button", AMBER)
-	for box in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		t.set_stylebox(box, "Button", StyleBoxEmpty.new())
-	return t
 
 
 func _label(parent: Control, preset: int, offset: Vector2, align: int) -> Label:
@@ -63,6 +64,50 @@ func _label(parent: Control, preset: int, offset: Vector2, align: int) -> Label:
 
 func show_prompt(text: String) -> void:
 	_prompt.text = text
+
+
+## A short line at the top (1.0's toast, until the notebook takes them).
+func note(text: String) -> void:
+	_note.text = text
+	_note_t = 4.0
+
+
+func _process(dt: float) -> void:
+	_note_t -= dt
+	if _note_t <= 0.0:
+		_note.text = ""
+	_clock.text = _clock_text()
+	_refresh_hotbar()
+
+
+## 1.0 skyHour(): the afternoon's hour until dusk (20), then 8 PM to 6 AM over the night.
+func _clock_text() -> String:
+	var n: Dictionary = GameState.n
+	var day := float(n.get("day", 20.0))
+	var h := day if day < 20.0 else 20.0 + float(n.get("time", 0.0)) / GameState.NIGHT_LEN * 10.0
+	var h24 := int(floor(h)) % 24
+	return "%d:%02d %s" % [(h24 + 11) % 12 + 1, int((h - floor(h)) * 60.0), "AM" if h24 < 12 else "PM"]
+
+
+## The slots you carry, the held one lit: "1 Axe   2 Shovel".
+func _refresh_hotbar() -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	var hands: Hands = player.hands if player and "hands" in player else null
+	if hands == null:
+		return
+	var items: Array = hands.inv_items()
+	var key: String = ",".join(items) + "|" + hands.held_key
+	if key == _hotbar_key:
+		return
+	_hotbar_key = key
+	for c in _hotbar.get_children():
+		c.queue_free()
+	for i in items.size():
+		var l := Label.new()
+		l.text = "%d %s" % [i + 1, Hands.NAMES.get(items[i], items[i])]
+		if items[i] == hands.held_key:
+			l.add_theme_color_override("font_color", AMBER)
+		_hotbar.add_child(l)
 
 
 func open_shop(title: String, items: Array) -> void:
