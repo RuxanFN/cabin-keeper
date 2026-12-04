@@ -28,6 +28,7 @@ func _ready() -> void:
 	var use := preload("res://scripts/inn_use.gd").new()
 	use.name = "Use"
 	add_child(use)
+	add_child(Cooking.new())   # pantry, pot and soup (port PR 7)
 
 
 func inside() -> Vector3:

@@ -194,7 +194,15 @@ func cycle_item(d: int) -> void:
 
 
 func held_name() -> String:
-	return NAMES.get(held_key, carried.get(held_key, {}).get("name", ""))
+	return item_name(held_key)
+
+
+## The hotbar name of a slot: a tool's, or a carried thing's (a String, or a Callable when the name changes with the item).
+static func item_name(k: String) -> String:
+	if NAMES.has(k):
+		return NAMES[k]
+	var nm = carried.get(k, {}).get("name", k)
+	return nm.call() if nm is Callable else nm
 
 
 func _unhandled_input(e: InputEvent) -> void:
