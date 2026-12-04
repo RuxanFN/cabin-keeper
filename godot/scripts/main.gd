@@ -19,8 +19,8 @@ var _check := "--check" in OS.get_cmdline_user_args()
 
 
 func _ready() -> void:
-	if "--road" in OS.get_cmdline_user_args() and GameState.trip_from == "":   # `-- --road` starts on the mountain road instead
-		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_road.tscn")
+	if GameState.trip_from == "" and ("--road" in OS.get_cmdline_user_args() or "--inn" in OS.get_cmdline_user_args()):   # `-- --road` / `-- --inn` start there instead
+		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_road.tscn" if "--road" in OS.get_cmdline_user_args() else "res://scenes/mountain_inn.tscn")
 		return
 	nav.bake_navigation_mesh(false)
 	if nav.navigation_mesh.get_polygon_count() == 0:
@@ -118,8 +118,7 @@ func _arrive_by_car() -> void:
 	var car: VehicleBody3D = DRIVE_CAR.instantiate()
 	add_child(car)
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0.45, 2.25))   # nose toward -X, the road home
-	car.trip_to = "road"
-	car.trip_at = Vector3(-17, 0, 2.0)
+	car.trips = [{"to": "road", "at": Vector3(-17, 0, 2.0)}]
 	car.trip.connect(func(_dest): GameState.travel("res://scenes/mountain_road.tscn", "town"))
 	$Player.global_position = Vector3(0, 0.3, 4.4)
 	$Player.look_at_from_position($Player.global_position, Vector3(0, 0.3, 2.25), Vector3.UP)

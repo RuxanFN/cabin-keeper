@@ -3,7 +3,6 @@ extends Node3D
 ## puts the keeper beside it. Flags after `--`: `--check` (drive it end to end headless, exit 0/1), `--no-steer`
 ## (with --check: don't steer, so the check must fail), `--shots <dir>` (screenshots while an autopilot drives).
 
-const TREES := preload("res://assets/models/trees.gltf")
 const CHECK_SECONDS := 70.0     ## the whole road at ~9 m/s takes about 35 s; this is the time limit
 const ROAD_HALF := 3.4          ## the car's centre must stay this close to the centreline
 const LOOK_AHEAD := 7.0
@@ -39,7 +38,7 @@ func _ready() -> void:
 	park_start = $Ground/Road.find_child("ParkStart").global_position
 	park_end = $Ground/Road.find_child("ParkEnd").global_position
 	_plant_trees()
-	var from_town := GameState.trip_from == "town" or "--from-town" in args
+	var from_town := GameState.trip_from == "town" or "--from-town" in args   # from the inn the car starts at the first bay as usual
 	GameState.trip_from = ""
 	var spot := park_end if from_town else park_start
 	var ahead := _tangent(path_s[0] + 9.0) * (-1.0 if from_town else 1.0)   # coming back from town the car faces up the mountain
@@ -47,9 +46,8 @@ func _ready() -> void:
 	var right := ahead.cross(Vector3.UP)
 	player.global_position = spot - right * 2.6 + ahead * 2.5 + Vector3.UP * 0.1
 	player.look_at_from_position(player.global_position, Vector3(car.global_position.x, player.global_position.y, car.global_position.z), Vector3.UP)
-	car.trip_to = "town"
-	car.trip_at = park_end
-	car.trip.connect(func(_dest): GameState.travel("res://scenes/main.tscn", "road"))
+	car.trips = [{"to": "town", "at": park_end}, {"to": "inn", "at": park_start}]
+	car.trip.connect(func(dest): GameState.travel("res://scenes/main.tscn" if dest == "town" else "res://scenes/mountain_inn.tscn", "road"))
 	if "--check" in args:
 		Engine.time_scale = 4.0   # headless runs real time otherwise; 4 physics ticks a frame, same steps
 	if "--check" in args or "--shots" in args:
@@ -71,35 +69,12 @@ func _tangent(s: float) -> Vector3:
 	return t.normalized()
 
 
-## Plant Tree_pine1..4 (the 1.0 models) at the TreeAt_<kind>_<n> empties: one MultiMesh per kind, a trunk collider near the road.
+## Plant Tree_pine1..4 at the TreeAt_<kind>_<n> empties, with a trunk collider near the road.
 func _plant_trees() -> void:
-	var src := TREES.instantiate()
 	var spots := {1: [], 2: [], 3: [], 4: []}
 	for n in $Ground/Road.find_children("TreeAt_*", "Node3D", true, false):
 		spots[int(String(n.name).split("_")[1])].append(n.global_transform)
-	for kind in spots:
-		var mesh: Mesh = src.find_child("Tree_pine%dMesh" % kind).mesh
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = spots[kind].size()
-		for i in spots[kind].size():
-			mm.set_instance_transform(i, spots[kind][i])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		$Trees.add_child(mi)
-		for xf in spots[kind]:
-			if _dist_to_path(xf.origin) < 14.0:
-				var body := StaticBody3D.new()
-				var shape := CollisionShape3D.new()
-				var cyl := CylinderShape3D.new()
-				cyl.radius = 0.4
-				cyl.height = 4.0
-				shape.shape = cyl
-				body.add_child(shape)
-				body.position = xf.origin + Vector3.UP * 2.0
-				$Trees.add_child(body)
-	src.free()
+	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 14.0)
 
 
 func _dist_to_path(p: Vector3) -> float:
@@ -189,10 +164,10 @@ func _judge(i: int, s: float, total: float) -> void:
 		autopilot = false
 		_tripped = true
 		car.interact(player)
-		if not car.trip_ready():
+		if car.trip_dest() != "town":
 			_fail("F should drive on to town from the far bay")
 		else:
-			car.trip.emit(car.trip_to)
+			car.trip.emit("town")
 			get_tree().create_timer(10.0).timeout.connect(_fail.bind("the drive on to town never happened"))
 
 

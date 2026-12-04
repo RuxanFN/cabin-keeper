@@ -11,15 +11,17 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 ## Controls
 Click to look around, WASD walk, E use (the shop counter, the car), Esc frees the mouse.
 
-**The mountain road** (`godot --path godot -- --road`, or open `scenes/mountain_road.tscn`): walk to the red wagon, E to
+**The mountain inn and road** (`godot --path godot -- --inn` starts at the inn, `-- --road` on the road): walk to the red wagon, E to
 get in. W throttle, S brake (from a stop, reverse), A/D steer, E to get out (when slower than 2 m/s). The chase camera
 sits behind and a little above; headlights come on while you drive. The mouse orbits the camera.
+At the foot of the inn's driveway F drives down to the road, and at the road's first bay F goes back up to the inn.
 In the far bay F drives on to town (fade, then the street scene with the wagon parked at the curb); at the west end of the
 street F drives back up (the road scene parks you at its far bay, facing up the mountain; `-- --road --from-town` jumps there).
 
 ## Checks
 - `godot_console --headless --path godot -- --check` exits 0 when the guest reaches the inside of the inn, the keeper
   can walk up the porch and through the door, and a purchase takes coins and saves (to a scratch file). Exit 1 otherwise.
+- `godot_console --headless --path godot -- --inn --check` runs the whole loop: down the inn's driveway, F to the road, the road check below, F to town (about 15 s). Exit 1 if any leg fails.
 - `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
   presses W/S/A/D (pure pursuit on the centreline): the wagon must leave the start bay, stay within 3.4 m of the
   centreline, never tip, stop in the far bay within 70 s, the keeper must be able to get out, and F must drive on to the town scene, where the wagon is
@@ -31,7 +33,8 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 
 ## Where things are
 - `scenes/`: one small scene per thing (`main`, `street`, `lamp`, `inn`, `shop`, `car`, `person`, `player`, `hud`, and
-  `mountain_road` with the drivable `drive_car`).
+  `mountain_inn`, `mountain_road` with the drivable `drive_car`). The inn scene is the street's `inn.tscn` (1.0 cabin shell, porch, door)
+  on a plain snow plane with a plowed driveway: ground and driveway are still flat planes, not Blender models.
 - `scripts/`: `game_state.gd` (autoload: coins, purchases, key bindings, save in `user://save.json`), `npc.gd`
   (dresses `people.gltf` like `makePersonGLB` and walks it on the navmesh), `car.gd`, `inn.gd`, `shop.gd`,
   `door_swing.gd`, `player.gd`, `hud.gd` (1.0 look: Silkscreen, cream text, dark glow, no boxes), `static_collision.gd`.

@@ -13,8 +13,7 @@ const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
 signal trip(dest: String)
 
 var driving := false
-var trip_to := ""           ## set by a scene: where F drives on to ("town", "road"), if the car is within 7 m of trip_at
-var trip_at := Vector3.ZERO
+var trips: Array = []       ## set by a scene: [{"to": "town", "at": Vector3}, ...]: F within 7 m of "at" drives on to "to"
 var player: Node3D = null
 var steer_in := 0.0
 var _heading := 0.0
@@ -74,14 +73,19 @@ func get_out() -> void:
 	get_tree().call_group("hud", "show_prompt", "")
 
 
-func trip_ready() -> bool:
-	return driving and trip_to != "" and absf(forward_speed()) < EXIT_SPEED and global_position.distance_to(trip_at) < 7.0
+## where F would take you from here ("" if nowhere, or still moving)
+func trip_dest() -> String:
+	if driving and absf(forward_speed()) < EXIT_SPEED:
+		for t in trips:
+			if global_position.distance_to(t.at) < 7.0:
+				return t.to
+	return ""
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("trip") and trip_ready():
+	if e.is_action_pressed("trip") and trip_dest() != "":
 		get_viewport().set_input_as_handled()
-		trip.emit(trip_to)
+		trip.emit(trip_dest())
 		return
 	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_look.x = wrapf(_look.x - e.relative.x * 0.003, -PI, PI)
@@ -122,7 +126,7 @@ func _physics_process(dt: float) -> void:
 		var target := Input.get_axis("right", "left") * STEER_MAX / (1.0 + absf(v) / 7.0)
 		steering = move_toward(steering, target, STEER_RATE * dt)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
-		get_tree().call_group("hud", "show_prompt", ("E: get out" + ("     F: drive on to " + trip_to if trip_ready() else "")) if absf(v) < EXIT_SPEED else "")
+		get_tree().call_group("hud", "show_prompt", ("E: get out" + ("     F: drive to " + trip_dest() if trip_dest() != "" else "")) if absf(v) < EXIT_SPEED else "")
 	else:
 		engine_force = 0.0
 		brake = BRAKE   # parked
