@@ -7,7 +7,7 @@ Town pieces for the Godot 2.0 spike (godot/): a street, a car that parks, a stre
 town_shop.glb), so each Godot scene instances only its own model. Godot imports the .glb directly (no glb_to_json step). Metres, Blender Z up; the glTF export turns
 +Z into Godot's up and -Y into Godot's +Z.
 
-  Town_street  40 m of snowy road along X: asphalt, lane dashes, parking bays on the -Y side (Godot +Z is the other
+  Town_street  40 m of snowy road along X: asphalt, lane dashes, parking bays on the -Y side (Godot +Z, the building
                side), curbs, sidewalks (top at .15), plowed snow banks and the snowy ground beyond.
   Town_car     a little station wagon, front toward Blender +Y (Godot -Z, Godot's forward). "WheelFL/FR/BL/BR" are
                pivots at each axle so the game can spin them; "DriverOut" marks where the driver steps out (right side, by the curb).

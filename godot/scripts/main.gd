@@ -74,11 +74,13 @@ func _check_shop() -> void:
 	hud.open_shop("General Store", items)
 	hud._buy("General Store", items[0])    # 5 coins: bought
 	hud._buy("General Store", items[2])    # 15 coins: too dear
+	await get_tree().process_frame
+	var focus_ok: bool = get_viewport().gui_get_focus_owner() == hud._shop.get_child(1)   # the rebuilt list keeps keyboard focus
 	hud.close_shop()
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
-	if GameState.coins != 5 or GameState.bought != ["firewood"] or saved == null or int(saved.coins) != 5:
-		push_error("CHECK FAILED: shop purchase came out as %d coins, %s" % [GameState.coins, GameState.bought])
+	if GameState.coins != 5 or GameState.bought != ["firewood"] or saved == null or int(saved.coins) != 5 or not focus_ok:
+		push_error("CHECK FAILED: shop purchase came out as %d coins, %s, focus kept: %s" % [GameState.coins, GameState.bought, focus_ok])
 		get_tree().quit(1)
 	else:
 		print("shop check ok")

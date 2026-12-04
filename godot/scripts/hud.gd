@@ -74,6 +74,7 @@ func open_shop(title: String, items: Array) -> void:
 
 func _build_shop(title: String, note: String) -> void:
 	for c in _shop.get_children():
+		_shop.remove_child(c)   # out now, so get_child(1) below is the new first item, not a button about to go
 		c.queue_free()
 	var head := Label.new()
 	head.text = title

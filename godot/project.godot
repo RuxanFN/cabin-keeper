@@ -20,7 +20,6 @@ window/size/viewport_height=720
 [gui]
 
 theme/custom_font="res://assets/fonts/silkscreen-latin-400-normal.woff2"
-theme/default_font_antialiasing=0
 
 [navigation]
 
