@@ -1,0 +1,679 @@
+class_name InnDress
+extends RefCounted
+## Everything 1.0's dressCabin() and its neighbours put inside (and just outside) the cabin, at the 1.0 positions:
+## the Blender furniture and decor from the synced glTFs, the three windows (frame, glass, frost, double sash), curtains,
+## string lights, the tree, the peg rail, the woodpile with its shelter, the chopping block with the axe, the shovel.
+## Pieces tied to a shop upgrade (or a gift, or the inn's reputation) are placed too and shown when `refresh()` finds
+## their gate open; run with `-- --all-up` to see them all. Mechanics (sleeping, cooking, the candle flame, wiping frost)
+## come in later PRs: this only places things. Built by inn.gd in two passes: pieces with `col` first (so the
+## trimesh colliders from static_collision.gd see them), the rest after.
+## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
+
+const LIBS := ["cabin", "furniture", "decor", "extras", "items", "props"]
+const MARKERS := ["Flame", "Wax", "Brass", "MugA", "MugB"]   ## hidden table pieces the 1.0 game swaps for a real candle and mugs
+const U := Vector3.ONE
+
+## [lib:model, position, yaw, scale, gate ("" = always), solid]
+const PLACES := [
+	["cabin:Item_bed", Vector3(3.35, 0, 0.55), 0.0, U, "", true],
+	["cabin:Item_table", Vector3(-2.75, 0, 1.7), 0.0, U, "", true],
+	["cabin:Item_chair", Vector3(-2.75, 0, 0.95), 0.0, U, "", true],
+	["cabin:Item_chair", Vector3(-2.75, 0, 2.45), PI, U, "", true],
+	["cabin:Item_shelf", Vector3(-3.72, 0, -2.15), 0.0, U, "", true],
+	["cabin:Item_rug", Vector3(0.05, 0, -1.15), 0.0, Vector3(1.3, 0.45, 0.78), "", false],
+	["cabin:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
+	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 0.5, U, "", false],
+	["cabin:Item_woodrack", Vector3(-3.1, 0, 4.55), 0.0, Vector3(1.06, 1, 1.18), "", true],
+	["cabin:Item_cot", Vector3(-3.55, 0, -0.15), 0.0, U, "cot", true],
+	["cabin:Item_bench", Vector3(-1.3, 0, 2.62), 0.0, U, "bench", true],
+	["cabin:Item_stove", Vector3(2.6, 0, -2.55), 0.0, U, "stove", true],
+	["cabin:Item_dutchoven", Vector3(1.02, 0.14, -2.18), -0.4, U, "cookies", false],
+	["cabin:Item_bakeset", Vector3(-2.65, 0.8, 1.5), 0.3, U, "cookies", false],
+	["furniture:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
+	["furniture:Item_rocker", Vector3(-1.75, 0, -1.15), 2.2305, U, "", true],
+	["furniture:Item_xmastree", Vector3(3.3, 0, 2.35), 0.0, U, "", true],
+	["furniture:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
+	["items:Item_chest", Vector3(0.38, 0, 2.68), PI, U, "", true],
+	["items:Item_coat", Vector3(-0.08, 1.8, 2.875), 0.0, U, "", false],
+	["items:Item_stump", Vector3(0.9, 0, 6.6), 0.0, U, "", true],
+	["props:Prop_loft", Vector3.ZERO, 0.0, U, "loft", true],
+	["decor:Decor_clock", Vector3(-2.3, 2.1, -2.94), 0.0, U, "", false],
+	["decor:Decor_catbed", Vector3(-2.55, 0, -2.5), 0.5, U, "catbed", false],
+	["decor:Decor_spices", Vector3(-3.0, 1.4, -2.94), 0.0, U, "spices", false],
+	["decor:Decor_books", Vector3(-3.955, 0.885, -0.95), PI / 2, U, "nookquiet", false],
+	["decor:Decor_plantTall", Vector3(0.95, 0, 2.55), 0.6, U, "plants", false],
+	["decor:Decor_plantSmall", Vector3(-3.89, 1.01, -0.15), 1.2, U, "plants", false],
+	["decor:Decor_frame", Vector3(3.95, 1.75, -0.75), -PI / 2, U, "paintings", false],
+	["decor:Decor_frame", Vector3(-3.95, 1.6, -0.95), PI / 2, U, "paintings", false],
+	["decor:Decor_gramophone", Vector3(3.55, 0, -2.35), -PI / 4, U, "gift_record", false],
+	["extras:Item_slowpot", Vector3(-0.44, 0.3, -2.58), 0.0, U, "pot2", false],
+	["extras:Up_window", Vector3(-1.7, 1.525, 2.97), PI, U, "windows", false],
+	["extras:Up_window", Vector3(-3.97, 1.525, 0.3), PI / 2, U, "windows", false],
+	["extras:Up_window", Vector3(3.97, 1.525, -1.9), -PI / 2, Vector3(1 / 1.3, 0.85 / 1.05, 1), "windows", false],
+	["extras:Up_firedogs", Vector3(0, 0.15, -2.52), 0.0, U, "hearth", false],
+	["extras:Up_quiltstack", Vector3(-0.3, 0, 2.7), 0.0, U, "quilts", false],
+	["extras:Deco_sign", Vector3(0, 2.4, 5.1), 0.0, U, "tier1", false],
+	["extras:Deco_corkboard", Vector3(-0.63, 1.58, 2.97), PI, U, "cork", false],
+	["extras:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
+	["extras:Deco_plaque", Vector3(2.9, 1.45, 3.22), 0.0, U, "tier3", false],
+	["extras:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
+]
+## the three windows: [axis, wall coordinate, o = {c, w, y0, y1}] as WIN_FRONT/LEFT/RIGHT; curtain rod position and yaw
+const WINDOWS := [
+	["x", 3.1, -1.7, 1.3, 1.0, 2.05, Vector3(-1.7, 2.15, 2.74), PI],
+	["z", -4.1, 0.3, 1.3, 1.0, 2.05, Vector3(-3.74, 2.15, 0.3), PI / 2],
+	["z", 4.1, -1.9, 1.0, 1.1, 1.95, Vector3(3.74, 2.05, -1.9), -PI / 2],
+]
+const WOODPILE_AT := Vector3(-3.1, 0, 4.55)
+const WOODPILE_LOGS := 25   ## 5 rows of 7 - row; N.pile * 4 of them show
+const STRING_COLS := [0xFFB347, 0xFF7B5C, 0xF7E27C, 0x9FD9A0, 0x8EC5FF]
+const CABIN_COLS := [0xFF5A4E, 0x6BD66B, 0xFFD15C, 0x5FA8FF, 0xFF8AD0]
+
+var inn: Node3D
+var model: Node3D
+var frost: Array[ShaderMaterial] = []
+var _libs := {}
+var _gated: Array = []                 ## [{node, gate}]
+var _pile: Array[Node3D] = []
+var _beam: Material                    ## the shell's own Beam and Snow materials, so frames match the logs
+var _snow: Material
+var _args := OS.get_cmdline_user_args()
+var _rng := RandomNumberGenerator.new()
+
+
+func _init(p_inn: Node3D, p_model: Node3D) -> void:
+	inn = p_inn
+	model = p_model
+	_rng.seed = 31
+	for l in LIBS:
+		_libs[l] = (load("res://assets/models/%s.gltf" % l) as PackedScene).instantiate()
+	for m in meshes(model.get_node("Cabin_shell")):
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i)
+			if mat and mat.resource_name == "Beam":
+				_beam = mat
+			elif mat and mat.resource_name == "Snow":
+				_snow = mat
+
+
+## Pass 1 places the pieces that get colliders, pass 2 everything else.
+func build(solid: bool) -> void:
+	for p in PLACES:
+		if p[5] == solid:
+			_place(p)
+	if solid:
+		_pile_logs()
+		return
+	_table_things()
+	_chair_fabric()
+	_windows()
+	_curtains()
+	_string_lights()
+	_peg_rail()
+	_woodpile_shelter()
+	_chopping_block_axe()
+	_shovel()
+	_porch_skirt()
+	_small_lamps()
+	refresh()
+
+
+func free_libs() -> void:
+	for l in _libs.values():
+		l.free()
+	_libs.clear()
+
+
+static func meshes(n: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if n is MeshInstance3D:
+		out.append(n)
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		out.append(m)
+	return out
+
+
+static func mat_name(m: MeshInstance3D, surf: int) -> String:
+	var mat := m.mesh.surface_get_material(surf) if m.mesh else null
+	return mat.resource_name if mat else ""
+
+
+func clone(spec: String) -> Node3D:
+	var p := spec.split(":")
+	var src: Node = _libs[p[0]].get_node_or_null(p[1])
+	if src == null:
+		push_error("InnDress: no model " + spec)
+		return null
+	return src.duplicate()
+
+
+func _place(p: Array) -> Node3D:
+	var piece := clone(p[0])
+	if piece == null:
+		return null
+	piece.name = String(p[0]).split(":")[1]
+	piece.transform = Transform3D(Basis(Vector3.UP, p[2]).scaled(p[3]), p[1])
+	model.add_child(piece, true)
+	_dress(piece, p[0])
+	if p[4] != "":
+		_gated.append({"node": piece, "gate": p[4]})
+	return piece
+
+
+## The little per-model fixes dressCabin makes.
+func _dress(piece: Node3D, spec: String) -> void:
+	for m in meshes(piece):
+		for i in m.mesh.get_surface_count():
+			var n := mat_name(m, i)
+			if spec == "cabin:Item_woodrack" and n == "Ice":
+				m.visible = false                       # no icicles at eye level
+			elif spec == "cabin:Item_table" and n in MARKERS:
+				m.visible = false
+			elif spec == "cabin:Item_stove" and n == "StoveGlow":
+				m.set_surface_override_material(i, _glow(m.mesh.surface_get_material(i), Color("FF7A20"), 2.4))
+			elif spec == "extras:Up_window" and (n == "Pane" or n.begins_with("Curtain")):
+				if n == "Pane":
+					m.set_surface_override_material(i, _pane())
+				else:
+					m.visible = false                   # the curtains on every window replace its tied-back pair
+
+
+func _glow(src: Material, col: Color, k: float) -> Material:
+	var m := src.duplicate() as StandardMaterial3D
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = k
+	return m
+
+
+func _pane() -> Material:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.62, 0.72, 0.84, 0.14)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+func _std(col: Color, rough := 0.9) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	return m
+
+
+func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	mi.mesh = b
+	mi.material_override = mat
+	mi.position = at
+	parent.add_child(mi)
+	return mi
+
+
+## The armchair and the rocker: 1.0 recolours their Fabric (red, green); a knitted throw over the rocker.
+func _chair_fabric() -> void:
+	for pair in [["Item_armchair", Color("8E3B35")], ["Item_rocker", Color("3F6B55")]]:
+		var c: Node3D = model.get_node(pair[0])
+		for m in meshes(c):
+			for i in m.mesh.get_surface_count():
+				if mat_name(m, i) == "Fabric":
+					var mat := m.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
+					mat.albedo_color = pair[1]
+					m.set_surface_override_material(i, mat)
+	var throw := _box(model.get_node("Item_rocker"), Vector3(0.5, 0.04, 0.5), Vector3(0, 0.76, -0.18), _std(Color("E2C28A")))
+	throw.rotation.x = -0.5
+
+
+## The candle and two mugs stand where the table model's hidden markers are, on the tabletop.
+func _table_things() -> void:
+	var table: Node3D = model.get_node("Item_table")
+	var top_y := 0.8
+	var spots := []
+	var candle_at = null
+	for m in meshes(table):
+		for i in m.mesh.get_surface_count():
+			var n := mat_name(m, i)
+			var bb := _aabb_in(m, model)
+			if n == "Top" or (n == "Wood" and "Top" in String(m.name)):
+				top_y = bb.end.y
+			if n == "Wax":
+				candle_at = bb.get_center()
+			if n in ["MugA", "MugB"] and "Handle" not in String(m.name):
+				var col := (m.mesh.surface_get_material(i) as StandardMaterial3D).albedo_color
+				spots.append([bb.get_center(), col])
+	if candle_at != null:
+		var c := clone("items:Item_candle")
+		c.name = "TableCandle"
+		c.position = Vector3(candle_at.x, top_y, candle_at.z)
+		c.scale = Vector3.ONE * 1.15
+		model.add_child(c)
+	for i in spots.size():
+		var mg := clone("items:Item_mug")
+		mg.name = "TableMug%d" % i
+		mg.position = Vector3(spots[i][0].x, top_y, spots[i][0].z)
+		mg.rotation.y = i * 2.1 + 0.5
+		mg.scale = Vector3.ONE * 1.25
+		model.add_child(mg)
+		for m in meshes(mg):
+			for s in m.mesh.get_surface_count():
+				if mat_name(m, s) == "MugRed":
+					var mat := m.mesh.surface_get_material(s).duplicate() as StandardMaterial3D
+					mat.albedo_color = spots[i][1]
+					m.set_surface_override_material(s, mat)
+			if m.name == "CocoaTop" and i > 0:
+				m.visible = false
+
+
+func _aabb_in(m: MeshInstance3D, space: Node3D) -> AABB:
+	return space.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+
+
+func _windows() -> void:
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.62, 0.72, 0.84, 0.2)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.roughness = 0.1
+	var shader := load("res://shaders/frost.gdshader") as Shader
+	for w in WINDOWS:
+		var x_axis: bool = w[0] == "x"
+		var wall: float = w[1]
+		var c: float = w[2]
+		var ww: float = w[3]
+		var y0: float = w[4]
+		var y1: float = w[5]
+		var h := y1 - y0
+		var cy := (y0 + y1) / 2
+		var s := signf(wall)
+		var root := Node3D.new()
+		root.name = "Window_" + ("front" if x_axis else ("left" if wall < 0 else "right"))
+		model.add_child(root)
+		# pos(a, y, off): a runs along the wall, off goes out through it
+		var at := func(a: float, y: float, off: float) -> Vector3:
+			return Vector3(a, y, wall + off) if x_axis else Vector3(wall + off, y, a)
+		var sz := func(len: float, th: float, dep: float) -> Vector3:
+			return Vector3(len, th, dep) if x_axis else Vector3(dep, th, len)
+		_box(root, sz.call(ww + 0.2, 0.1, 0.28), at.call(c, y0 - 0.02, 0.0), _beam)
+		_box(root, sz.call(ww + 0.2, 0.09, 0.28), at.call(c, y1 + 0.02, 0.0), _beam)
+		_box(root, sz.call(ww, 0.06, 0.28), at.call(c, cy, 0.0), _beam)
+		for a in [c - ww / 2 - 0.02, c + ww / 2 + 0.02, c]:
+			var len := h if a == c else h + 0.1
+			_box(root, Vector3(0.08, len, 0.26) if x_axis else Vector3(0.26, len, 0.08), at.call(a, cy, 0.0), _beam)
+		_box(root, sz.call(ww + 0.24, 0.07, 0.22), at.call(c, y0 + 0.02, s * 0.2), _snow)
+		_box(root, sz.call(ww + 0.3, 0.04, 0.2), at.call(c, y0 - 0.01, -s * 0.21), _beam)   # the deep sill board inside
+		var quad := QuadMesh.new()
+		quad.size = Vector2(ww, h)
+		var g := MeshInstance3D.new()
+		g.name = "Glass"
+		g.mesh = quad
+		g.material_override = glass
+		g.position = at.call(c, cy, 0.0)
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var f := MeshInstance3D.new()
+		f.name = "Frost"
+		f.mesh = quad
+		var fm := ShaderMaterial.new()
+		fm.shader = shader
+		fm.set_shader_parameter("level", 0.5)
+		frost.append(fm)
+		f.material_override = fm
+		f.position = at.call(c, cy, -s * 0.02)
+		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if not x_axis:
+			g.rotation.y = PI / 2
+			f.rotation.y = PI / 2
+		root.add_child(g)
+		root.add_child(f)
+
+
+func set_frost(level: float) -> void:
+	for m in frost:
+		m.set_shader_parameter("level", level)
+
+
+## Curtains (Decor_curtains) fitted to each window like curtainAt: the model is for a 1.3 m window, panels 1.22 m long.
+func _curtains() -> void:
+	for i in WINDOWS.size():
+		var w: Array = WINDOWS[i]
+		var drop: float = (w[5] + 0.1) - (w[4] - 0.06)
+		var g := Node3D.new()
+		g.name = "Curtains%d" % i
+		g.position = w[6]
+		g.rotation.y = w[7]
+		model.add_child(g)
+		var m := clone("decor:Decor_curtains")
+		m.scale = Vector3(w[3] / 1.3, drop / 1.22, 1)
+		g.add_child(m)
+
+
+## 1.0's lathe-turned bulb (bulbGeo), the little socket, and a thin wire between bulbs.
+func _bulb_mesh(sc: float) -> ArrayMesh:
+	var pts := [[0, 0], [0.0115, -0.002], [0.0125, -0.016], [0.019, -0.024], [0.025, -0.036], [0.026, -0.05], [0.022, -0.064], [0.014, -0.077], [0.005, -0.085], [0, -0.087]]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := 10
+	for i in pts.size() - 1:
+		for k in seg:
+			var a0 := TAU * k / seg
+			var a1 := TAU * (k + 1) / seg
+			var p00 := Vector3(cos(a0) * pts[i][0], pts[i][1], sin(a0) * pts[i][0]) * sc
+			var p01 := Vector3(cos(a1) * pts[i][0], pts[i][1], sin(a1) * pts[i][0]) * sc
+			var p10 := Vector3(cos(a0) * pts[i + 1][0], pts[i + 1][1], sin(a0) * pts[i + 1][0]) * sc
+			var p11 := Vector3(cos(a1) * pts[i + 1][0], pts[i + 1][1], sin(a1) * pts[i + 1][0]) * sc
+			for v in [p00, p10, p11, p00, p11, p01]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+
+func _emissive(c: int) -> StandardMaterial3D:
+	var m := _std(Color.hex((c << 8) | 0xFF), 0.35)
+	m.emission_enabled = true
+	m.emission = m.albedo_color
+	m.emission_energy_multiplier = 2.2
+	return m
+
+
+func _string_lights() -> void:
+	var root := Node3D.new()
+	root.name = "StringLights"
+	model.add_child(root)
+	var wire := _std(Color("1E2A1E"))
+	var sock := _std(Color("1E2A1E"))
+	var bulb_in := _bulb_mesh(0.75)
+	var bulb_out := _bulb_mesh(1.0)
+	var mats_in := STRING_COLS.map(func(c): return _emissive(c))
+	var mats_out := CABIN_COLS.map(func(c): return _emissive(c))
+	# across the room under the ceiling, front and back
+	for z in [-2.85, 2.85]:
+		var pts: Array[Vector3] = []
+		for i in 27:
+			var t := i / 26.0
+			pts.append(Vector3(-3.85 + t * 7.7, 2.65 - sin(t * PI) * 0.32, z))
+		_strand(root, pts, bulb_in, mats_in, 0.75, wire, sock, false)
+	# porch roof edge: scallops between hooks
+	var porch: Array[Vector3] = []
+	for i in 49:
+		var t := i / 48.0
+		porch.append(Vector3(-4.4 + t * 8.8, 2.36 - sin(fmod(t * 12.0, 1.0) * PI) * 0.13, 5.32))
+	_strand(root, porch, bulb_out, mats_out, 1.0, wire, sock, true)
+	# gable rakes up to the ridge and back down
+	var rise := 1.55 * 3.75 / 3.3
+	for sx in [-1, 1]:
+		var rake: Array[Vector3] = []
+		for i in 29:
+			var z := -3.75 + i / 28.0 * 3.75 * 2.0
+			rake.append(Vector3(sx * 4.62, 4.35 + 0.02 - absf(z) * rise / 3.75 - 0.06, z))
+		_strand(root, rake, bulb_out, mats_out, 1.0, wire, sock, true)
+
+
+func _strand(root: Node3D, pts: Array[Vector3], bulb: Mesh, mats: Array, sc: float, wire: Material, sock: Material, with_wire: bool) -> void:
+	for i in pts.size():
+		var p := pts[i] + Vector3(0, 0.03 - (0.05 if with_wire else 0.0), 0)
+		var s := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.009 * sc
+		cyl.bottom_radius = 0.011 * sc
+		cyl.height = 0.018 * sc
+		cyl.radial_segments = 8
+		s.mesh = cyl
+		s.material_override = sock
+		s.position = p - Vector3(0, 0.009 * sc, 0)
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(s)
+		var b := MeshInstance3D.new()
+		b.mesh = bulb
+		b.material_override = mats[i % mats.size()]
+		b.position = p - Vector3(0, 0.016 * sc, 0)
+		b.rotation.z = (_rng.randf() - 0.5) * 0.25
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(b)
+		if i > 0:
+			var a := pts[i - 1] + Vector3(0, 0.03 - (0.05 if with_wire else 0.0), 0)
+			var d := p - a
+			var w := MeshInstance3D.new()
+			var wc := CylinderMesh.new()
+			wc.top_radius = 0.0055
+			wc.bottom_radius = 0.0055
+			wc.height = d.length()
+			wc.radial_segments = 6
+			w.mesh = wc
+			w.material_override = wire
+			w.position = (a + p) / 2
+			w.basis = Basis(Quaternion(Vector3.UP, d.normalized()))
+			w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(w)
+
+
+## Peg rail by the door with a striped scarf and a wool hat (1.0 builds it from primitives).
+func _peg_rail() -> void:
+	var rail := Node3D.new()
+	rail.name = "PegRail"
+	rail.position = Vector3(0.7, 1.75, 2.95)
+	model.add_child(rail)
+	var wood := _std(Color("6A4128"), 0.8)
+	var board := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.035
+	cap.height = 0.84 + 0.07
+	board.mesh = cap
+	board.material_override = wood
+	board.rotation.z = PI / 2
+	board.scale = Vector3(1, 1, 0.6)
+	rail.add_child(board)
+	for x in [-0.36, -0.12, 0.12, 0.36]:
+		var peg := MeshInstance3D.new()
+		var pc := CylinderMesh.new()
+		pc.top_radius = 0.014
+		pc.bottom_radius = 0.02
+		pc.height = 0.1
+		pc.radial_segments = 8
+		peg.mesh = pc
+		peg.material_override = wood
+		peg.rotation.x = PI / 2 - 0.35
+		peg.position = Vector3(x, -0.005, 0.06)
+		rail.add_child(peg)
+		var knob := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.022
+		sp.height = 0.044
+		sp.radial_segments = 8
+		sp.rings = 4
+		knob.mesh = sp
+		knob.material_override = wood
+		knob.position = Vector3(x, 0.012, 0.11)
+		rail.add_child(knob)
+	for k in 4:                                       # scarf over the left peg, hanging both sides
+		var col := Color("E8DCC7") if k % 2 else Color("3F6B55")
+		_box(rail, Vector3(0.07, 0.11, 0.03), Vector3(-0.36, -0.1 - k * 0.11, 0.13), _std(col, 1.0))
+	var hat := MeshInstance3D.new()                   # wool hat with a pompom over the right peg
+	var hs := SphereMesh.new()
+	hs.radius = 0.1
+	hs.height = 0.16
+	hat.mesh = hs
+	hat.material_override = _std(Color("8E3B35"), 1.0)
+	hat.position = Vector3(0.36, -0.12, 0.14)
+	rail.add_child(hat)
+	var pom := MeshInstance3D.new()
+	var ps := SphereMesh.new()
+	ps.radius = 0.03
+	ps.height = 0.06
+	pom.mesh = ps
+	pom.material_override = _std(Color("E8DCC7"), 1.0)
+	pom.position = Vector3(0.36, -0.04, 0.14)
+	rail.add_child(pom)
+
+
+## Real bark logs in the pile: 5 rows of 7 - row, N.pile * 4 of them show (the rest are hidden by refresh()).
+func _pile_logs() -> void:
+	var i := 0
+	for row in 5:
+		for k in 7 - row:
+			var l := clone("items:Item_log")
+			l.name = "PileLog%d" % i
+			var yaw := PI / 2 + (i % 3 - 1) * 0.06
+			l.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.78, 0.95, 0.95)),
+				WOODPILE_AT + Vector3(-0.66 + k * 0.22 + row * 0.11, 0.12 + row * 0.19, 0))
+			model.add_child(l)
+			_pile.append(l)
+			i += 1
+
+
+func _woodpile_shelter() -> void:
+	var slat := _std(Color("6E4428"))
+	var slat2 := _std(Color("5E3A22"))
+	for k in 4:
+		var y := 0.22 + k * 0.27
+		_box(model, Vector3(1.86, 0.13, 0.035), WOODPILE_AT + Vector3(0, y, -0.5), slat if k % 2 else slat2).name = "Slat%d" % k
+		for sx in [-1, 1]:
+			_box(model, Vector3(0.035, 0.13, 0.95), WOODPILE_AT + Vector3(sx * 0.94, y, -0.02), slat2 if k % 2 else slat)
+
+
+func _chopping_block_axe() -> void:
+	var block := Vector3(0.9, 0, 6.6)
+	var axe := Node3D.new()
+	axe.name = "AxeOnBlock"
+	# 1.0: axe group at (.58,.99,-.3) in the block's frame, rotation XYZ (0, .5, 2.18), the model turned by PI inside
+	axe.transform = Transform3D(Basis.from_euler(Vector3(0, 0.5, 2.18), EULER_ORDER_XYZ), block + Vector3(0.58, 0.99, -0.3))
+	model.add_child(axe)
+	var m := clone("items:Item_axe")
+	m.rotation.y = PI
+	axe.add_child(m)
+
+
+func _shovel() -> void:
+	var s := Node3D.new()
+	s.name = "ShovelByDoor"
+	s.transform = Transform3D(Basis.from_euler(Vector3(-0.2, 0.15, 0), EULER_ORDER_XYZ), Vector3(2.95, 0.075, 3.66))
+	model.add_child(s)
+	s.add_child(clone("items:Item_shovel"))
+
+
+func _porch_skirt() -> void:
+	var skirt := _std(Color("4A2E1B"), 0.95)
+	_box(model, Vector3(8.9, 0.26, 0.1), Vector3(0, -0.06, 5.2), skirt)
+	for sx in [-1, 1]:
+		_box(model, Vector3(0.1, 0.26, 2.05), Vector3(sx * 4.42, -0.06, 4.2), skirt)
+
+
+## prop('candles'), prop('garland'), the reading lamp of prop('nookfire'): small and procedural in 1.0.
+func _small_lamps() -> void:
+	var candles := Node3D.new()
+	candles.name = "Candles"
+	model.add_child(candles)
+	var wax := _std(Color("F3E6C8"))
+	var flame := _std(Color("FFD28A"))
+	flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for c in [[-1.15, 1.6, -2.35, 0.18], [-0.97, 1.6, -2.3, 0.12], [1.1, 1.6, -2.35, 0.15], [-2.1, 1.01, 2.89, 0.12], [-1.3, 1.01, 2.89, 0.16]]:
+		var cm := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.03
+		cyl.bottom_radius = 0.03
+		cyl.height = c[3]
+		cyl.radial_segments = 6
+		cm.mesh = cyl
+		cm.material_override = wax
+		cm.position = Vector3(c[0], c[1] + c[3] / 2, c[2])
+		candles.add_child(cm)
+		var fl := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.02
+		sp.height = 0.07
+		sp.radial_segments = 6
+		sp.rings = 3
+		fl.mesh = sp
+		fl.material_override = flame
+		fl.position = Vector3(c[0], c[1] + c[3] + 0.03, c[2])
+		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		candles.add_child(fl)
+	_gated.append({"node": candles, "gate": "candles"})
+	var garland := Node3D.new()
+	garland.name = "Garland"
+	model.add_child(garland)
+	var green := _std(Color("2F5D3A"))
+	var green2 := _std(Color("3A6B45"))
+	var berry := _std(Color("C0392B"))
+	for i in 17:
+		var t := i / 16.0
+		var x := -1.35 + t * 2.7
+		var y := 1.47 - absf(sin(t * PI * 4)) * 0.06
+		var ball := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.07
+		sp.height = 0.14
+		sp.radial_segments = 6
+		sp.rings = 3
+		ball.mesh = sp
+		ball.material_override = green2 if i % 2 == 0 else green
+		ball.position = Vector3(x, y, -2.2)
+		garland.add_child(ball)
+		if i % 3 == 0:
+			var bb := MeshInstance3D.new()
+			var bs := SphereMesh.new()
+			bs.radius = 0.025
+			bs.height = 0.05
+			bs.radial_segments = 6
+			bs.rings = 3
+			bb.mesh = bs
+			bb.material_override = berry
+			bb.position = Vector3(x, y - 0.04, -2.14)
+			garland.add_child(bb)
+	_gated.append({"node": garland, "gate": "garland"})
+	var lamp := Node3D.new()                          # the reading lamp at the armchair's elbow
+	lamp.name = "ReadingLamp"
+	lamp.position = Vector3(1.42 + 0.63, 0, -0.58 - 0.37)
+	model.add_child(lamp)
+	var dark := _std(Color("2A211C"))
+	for part in [[0.13, 0.15, 0.03, 0.015], [0.03, 0.05, 1.25, 0.62]]:
+		var pm := MeshInstance3D.new()
+		var pc := CylinderMesh.new()
+		pc.top_radius = part[0]
+		pc.bottom_radius = part[1]
+		pc.height = part[2]
+		pc.radial_segments = 10
+		pm.mesh = pc
+		pm.material_override = dark
+		pm.position = Vector3(0, part[3], 0)
+		lamp.add_child(pm)
+	var shade := MeshInstance3D.new()
+	var sc := CylinderMesh.new()
+	sc.top_radius = 0.11
+	sc.bottom_radius = 0.17
+	sc.height = 0.2
+	sc.radial_segments = 8
+	shade.mesh = sc
+	var sm := _std(Color("F2D49A"))
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sm.emission_enabled = true
+	sm.emission = Color("F2B45C")
+	sm.emission_energy_multiplier = 0.8
+	shade.material_override = sm
+	shade.position = Vector3(0, 1.3, 0)
+	lamp.add_child(shade)
+	_gated.append({"node": lamp, "gate": "nookfire"})
+
+
+## Is this gate open? Upgrade ids come from GameState; gifts and reputation tiers are later PRs.
+func gate_open(gate: String) -> bool:
+	if gate == "" or "--all-up" in _args:
+		return true
+	match gate:
+		"gift_record":
+			return bool(GameState.g.get("gifts", {}).get("record", false))
+		"tier1", "tier3", "cork", "herbs":
+			return false
+	return GameState.has_up(gate)
+
+
+## Show what the save has bought and the pile its night count; solid pieces that are hidden stop blocking the keeper.
+func refresh() -> void:
+	for g in _gated:
+		var on := gate_open(g.gate)
+		g.node.visible = on
+		for b in g.node.find_children("*", "StaticBody3D", true, false):
+			(b as StaticBody3D).collision_layer = 1 if on else 0
+	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)) * 4)
+	for i in _pile.size():
+		_pile[i].visible = i < show
