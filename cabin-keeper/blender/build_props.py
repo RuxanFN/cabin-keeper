@@ -564,7 +564,7 @@ for i_ in range(3): put(tube('ScopeChain', [mids[i_], (mids[i_] + mids[(i_ + 1) 
 put(blob('ScopeSnow', [{'co': (x, 0, 1.1), 'r': .03, 'size': (1.6, 2.2, .4)}], SNOWW, res=.008, ratio=.5), ts)   # a pinch of snow on the mount
 
 # ---- a little log sauna for out back (upgrade 'sauna'): round logs notched at the corners, a plank door on a hinge
-#      ("SaunaDoor", hinge at its left edge), a small warm window, a gable roof of boards under a cap of snow, an iron
+#      ("SaunaDoor", hinge at its right edge, away from the bench, so it swings wide open), a small warm window, a gable roof of boards under a cap of snow, an iron
 #      stovepipe ("SaunaSmoke" at its top), a bench by the door with a bucket and ladle, split wood stacked along the
 #      side, and a carved SAUNA board over the door. Faces -Y (the game's +Z). "SaunaSteam" marks the doorway (steam
 #      puffs out when the door opens), "SaunaLamp" the lantern hook beside it.
@@ -608,12 +608,12 @@ for sx in (-1, 1):
     roof.append(box('SaunaRoofSnow', (L_ - .06, SD + .62, .09), (cx - sx * .055 * math.sin(PITCH), 0, cz + .075 / math.cos(PITCH)), SNOWW, rot=(0, sx * PITCH, 0), bevel=.035))
 roof.append(turned('SaunaRidgeSnow', (x, -SD / 2 - .34, RIDGE + .13), (x, SD / 2 + .34, RIDGE + .13), [(0, .05), (.05, .075), (.95, .075), (1, .05)], SNOWW, seg=8))
 # the door: planks with two braces and a Z, a wooden pull; on a pivot at its hinge (left) edge
-dr = put(empty('SaunaDoor', (x + DX0 + .02, -SD / 2 + .01, 0)), sa)
+dr = put(empty('SaunaDoor', (x + DX1 - .02, -SD / 2 + .01, 0)), sa)
 DW = DX1 - DX0 - .04
 for j in range(4): put(box('SaunaDoorPlank', (DW / 4 - .006, .045, DTOP - .06), (x + DX0 + .02 + DW / 8 + j * DW / 4, -SD / 2 + .01, (DTOP - .06) / 2 + .02), SPLK, bevel=.006), dr)
 for zz in (.35, 1.3): put(box('SaunaDoorBrace', (DW - .04, .03, .09), (x + DX0 + .02 + DW / 2, -SD / 2 - .03, zz), WDD, bevel=.006), dr)
 put(box('SaunaDoorZ', (.07, .03, 1.1), (x + DX0 + .02 + DW / 2, -SD / 2 - .03, .82), WDD, rot=(0, math.atan2(DW - .12, .95), 0)), dr)
-put(turned('SaunaDoorPull', (x + DX1 - .1, -SD / 2 - .05, .78), (x + DX1 - .1, -SD / 2 - .05, 1.02), [(0, .014), (.5, .02), (1, .014)], WDL, seg=6), dr)
+put(turned('SaunaDoorPull', (x + DX0 + .1, -SD / 2 - .05, .78), (x + DX0 + .1, -SD / 2 - .05, 1.02), [(0, .014), (.5, .02), (1, .014)], WDL, seg=6), dr)
 put(empty('SaunaSteam', (x + (DX0 + DX1) / 2, -SD / 2 - .15, DTOP - .1)), sa)
 # door frame posts and lintel
 for xx in (DX0 - .01, DX1 + .01): logs.append(box('SaunaFrame', (.06, .2, DTOP + .02), (x + xx, -SD / 2, DTOP / 2), WDD))

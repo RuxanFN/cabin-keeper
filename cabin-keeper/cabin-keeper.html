@@ -7725,7 +7725,7 @@ propCollider('telescope', TELE_AT[0] - .36, TELE_AT[0] + .36, TELE_AT[1] - .36, 
 const SAUNA_AT = [-6.5, -6.0], SAUNA_RY = Math.PI / 2;   // the model faces +z; turned, its door faces the pond (+x)
 const saunaW = (x, z) => [SAUNA_AT[0] + z, SAUNA_AT[1] - x];   // model (x, z) to the yard, for SAUNA_RY = pi/2
 const SAUNA = { i:-1, sauna:true, open:0, want:0, who:null, door:null, glass:[], light:null, smoke:null, steam:null,
-  A:{ front:saunaW(-.12, 1.6), inside:saunaW(-.12, .35), via:[[-6.6, 2.2], [-6.6, -4.2], [-4.9, -4.3]] } };
+  A:{ front:saunaW(-.3, 1.6), inside:saunaW(-.3, .35), via:[[-6.6, 2.2], [-6.6, -4.2], [-4.9, -4.3]] } };
 prop('sauna', g => {
   g.position.set(SAUNA_AT[0], 0, SAUNA_AT[1]); g.rotation.y = SAUNA_RY;
   const m = propClone('Prop_sauna'); if (!m) return; g.add(m); tag(g, 'sauna');
@@ -7742,7 +7742,7 @@ function updateSauna(dt, s){
   SAUNA.clutter ??= scene.children.filter(o => o.children[0] && /^Prop_(branch|grass)/.test(o.children[0].name) && Math.abs(o.position.x - SAUNA_AT[0]) < 1.6 && Math.abs(o.position.z - SAUNA_AT[1]) < 2.2);   // yard scraps under its floor
   SAUNA.clutter.forEach(o => { o.visible = !U('sauna'); });
   const lit = !!(N && N.sauna && U('sauna'));
-  SAUNA.open += clamp(SAUNA.want - SAUNA.open, -dt * 1.6, dt * 1.6); SAUNA.door.rotation.y = -.85 * smooth01(SAUNA.open);   // swings out towards the pond, short of the bench by the hinge
+  SAUNA.open += clamp(SAUNA.want - SAUNA.open, -dt * 1.6, dt * 1.6); SAUNA.door.rotation.y = 1.5 * smooth01(SAUNA.open);   // hinged on the window side: swings out towards the pond, clear of the bench and short of the lantern
   SAUNA.glass.forEach(m => { m.emissiveIntensity = lit ? 1.1 : 0; });
   if (SAUNA.light) SAUNA.light.intensity = lit ? 1.8 : 0;
   if (SAUNA.lamp) SAUNA.lamp.visible = lit;
@@ -11565,7 +11565,7 @@ function iceMaterial(){
   // Ada's rod rack at the head of the dock
   { const rk = extraClone('Pond_rack'); if (rk){ rk.traverse(o => { if (o.isMesh && /RackRod/.test(o.name)) rackRod.push(o); }); { const hb = mesh(new THREE.BoxGeometry(.25, 1.3, .25), MAT.invisible, 0, .7, 0, rk, { cast:false }); rackRod.push(hb); } rackRod.forEach(o => tag(o, 'rodrack')); rk.position.set(P.dockX + .95, 0, P.dock0 + .35); rk.rotation.y = -Math.PI / 2 + .2; pondGroup.add(rk); collider(P.dockX + .8, P.dockX + 1.1, P.dock0 + .05, P.dock0 + .65); } }
   // pines round the back of the garden
-  [[-6.6, -11.8, 1.2], [-4.4, -12.4, 1.0], [3.6, -12.3, 1.25], [6.4, -11.2, 1.05], [6.8, -7.6, .9], [-6.9, -8.4, .95], [1.2, -12.6, .8]].forEach(([x, z, sc], i) => { pine(x, z, sc, TREE_KINDS[(i * 3 + 1) % 4]); collider(x - .3 * sc, x + .3 * sc, z - .3 * sc, z + .3 * sc); });
+  [[-6.6, -11.8, 1.2], [-4.4, -12.4, 1.0], [3.6, -12.3, 1.25], [6.4, -11.2, 1.05], [6.8, -7.6, .9], [-7.1, -9.3, .95], [1.2, -12.6, .8]].forEach(([x, z, sc], i) => { pine(x, z, sc, TREE_KINDS[(i * 3 + 1) % 4]); collider(x - .3 * sc, x + .3 * sc, z - .3 * sc, z + .3 * sc); });
   // a pond collider for the ice that isn't by the dock: you fish from the planks, not the ice
   collider(P.c[0] - P.rx * .78, P.dockX - .55, P.c[1] - P.rz * .7, P.c[1] + P.rz * .55); collider(P.dockX + .55, P.c[0] + P.rx * .78, P.c[1] - P.rz * .7, P.c[1] + P.rz * .55);
 }
@@ -12011,7 +12011,7 @@ function updateScope(dt){
     C.lines3.material.opacity = dark * (found ? (on ? .55 : .22) : near * near * .5);
     if (on && dark && up && !found && ang < .06){ C.hold += dt; if (C.hold > 1.1) findConst(C); } else C.hold = Math.max(0, C.hold - dt);
   });
-  if (on && !dark && !N.scopeCloudHint){ N.scopeCloudHint = true; toast(skyHour() > 29.5 ? 'The sky is too bright now. The stars will be back tonight.' : 'Nothing but cloud in the eyepiece tonight.'); }
+  if (on && !dark && !N.scopeCloudHint){ N.scopeCloudHint = true; toast(skyHour() > 29.5 ? 'The sky is too bright now. The stars will be back tonight.' : skyHour() < 20.5 ? 'Still too light for stars. Come back after dark.' : 'Nothing but cloud in the eyepiece tonight.'); }
 }
 function findConst(C){
   G.consts = G.consts || {}; G.consts[C.key] = G.night; saveGame();
