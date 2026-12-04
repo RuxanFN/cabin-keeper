@@ -15,7 +15,7 @@ Blender Z up; glTF export turns +Z into the game's up and -Y into the game's +Z 
   Prop_firepit ("PitFlame", "PitSeat0..2"), Prop_boulder1..3, Prop_shrub, Prop_signpost, Prop_icehut ("HutSmoke"),
   Prop_icicles (4.4 m strip), Prop_chimes ("Chime0..4"), Prop_sled, Prop_bird ("WingL/R", "Head", "Tail"), Prop_hare ("Head").
 """
-import bpy, math, os, sys
+import bpy, math, os, sys, random
 from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(HERE, 'build_models.py'), encoding='utf8').read()
@@ -237,9 +237,9 @@ for k in range(4):   # back slats, leaning back with the posts
     z = .56 + k * .12
     put(box('RockerSlat', (.5, .025, .075), (x, .24 + (z - .45) * .14, z), WDL, bevel=.006, rot=(math.radians(-8), 0, 0)), rk)
 put(box('RockerTopRail', (.58, .04, .09), (x, .24 + .52 * .14 + .02, 1.08), WD, bevel=.01, rot=(math.radians(-8), 0, 0)), rk)
-for k, (bw, bd_, bz) in enumerate(((.46, .36, .485), (.42, .33, .515), (.4, .3, .545))):   # a folded wool blanket: three layers, stripes on the front edge
-    put(box('RockerBlanket', (bw, bd_, .03), (x - .02 + k * .01, -.02 + k * .015, bz), WOOL, bevel=.01), rk)
-    put(box('RockerBlanketStripe', (bw + .004, .012, .012), (x - .02 + k * .01, -.02 + k * .015 - bd_ / 2 - .002, bz + .004), WOOLS), rk)
+put(box('RockerCushion', (.5, .44, .06), (x, -.01, .495), WOOL, bevel=.025), rk)   # one plump wool seat cushion, a cream stripe across its front
+put(box('RockerCushionStripe', (.46, .012, .014), (x, -.01 - .225, .5), WOOLS, bevel=.004), rk)
+for sx in (-1, 1): put(box('RockerCushionTie', (.012, .05, .012), (x + sx * .22, .2, .52), WOOLS), rk)   # ties round the back posts
 
 # ---- coir boot mat at the front door
 x = 9
@@ -370,15 +370,25 @@ for i in range(30):
 x = 3
 wc = item('Prop_chimes', x)
 BRASS = mat('ChimeBrass', 0xC9A24A, .3)
-put(tube('ChimeHook', [(x, 0, 0), (x, 0, -.1)], .007, IRN, seg=5), wc)
-put(cone('ChimeTop', .12, .1, .03, (x, 0, -.115), WDD, verts=10), wc)
+put(cone('ChimeEye', .022, .022, .012, (x, 0, -.006), IRN, verts=8), wc)   # a screw plate flush under the porch roof: origin = the roof's underside
+put(torus('ChimeEyeRing', .014, .004, (x, 0, -.026), IRN, rot=(math.pi / 2, 0, 0), seg=8, ring=4), wc)
+put(tube('ChimeHook', [(x, 0, -.038), (x, 0, -.1)], .004, IRN, seg=4), wc)
+for k in range(3):   # three cords from the hook down to the rim of the top
+    a = k / 3 * 2 * math.pi + .5
+    put(tube('ChimeHang', [(x, 0, -.1), (x + math.cos(a) * .08, math.sin(a) * .08, -.115)], .002, IRN, seg=3), wc)
+put(cone('ChimeTop', .12, .1, .03, (x, 0, -.13), WDD, verts=12), wc)
+put(torus('ChimeTopRim', .1, .006, (x, 0, -.145), BRASS, seg=16, ring=4), wc)
 for k in range(5):
     a = k / 5 * 2 * math.pi; cx, cy = x + math.cos(a) * .07, math.sin(a) * .07; L = .26 + .09 * ((k * 3) % 5) / 4
-    pv = empty('Chime%d' % k, (cx, cy, -.13)); put(pv, wc)
-    put(cone('ChimeTube', .012, .012, L, (cx, cy, -.13 - L / 2 - .02), BRASS, verts=8), pv)
-put(tube('ChimeClapper', [(x, 0, -.13), (x, 0, -.3)], .004, IRN, seg=4), wc)
-put(cone('ChimeBob', .022, .022, .02, (x, 0, -.31), WDD, verts=8), wc)
-put(box('ChimeSail', (.07, .008, .12), (x, 0, -.42), WDL, bevel=.002), wc)
+    pv = empty('Chime%d' % k, (cx, cy, -.145)); put(pv, wc)
+    put(tube('ChimeCord', [(cx, cy, -.145), (cx, cy, -.17)], .0018, IRN, seg=4), pv)
+    put(cone('ChimeTube', .012, .012, L, (cx, cy, -.17 - L / 2), BRASS, verts=8), pv)
+    put(cone('ChimeTubeCap', .013, .013, .006, (cx, cy, -.17 - L), BRASS, verts=8), pv)
+put(tube('ChimeClapper', [(x, 0, -.145), (x, 0, -.32)], .003, IRN, seg=4), wc)
+put(cone('ChimeBob', .03, .03, .018, (x, 0, -.33), WDD, verts=12), wc)
+put(tube('ChimeSailCord', [(x, 0, -.34), (x, 0, -.4)], .002, IRN, seg=4), wc)
+put(box('ChimeSail', (.08, .008, .13), (x, 0, -.465), WDL, bevel=.003), wc)
+put(box('ChimeSailStar', (.03, .01, .03), (x, 0, -.45), BRASS, rot=(0, math.radians(45), 0)), wc)   # a little brass diamond on the sail
 
 # ---- sled propped against the cabin wall, lying flat around its own origin: two runners curled at the front,
 #      slats, a rope loop
@@ -427,6 +437,34 @@ for sx in (-1, 1):
     put(ico('HareEar', .035, (x + sx * .04, -.1, .38), HW, scale=(.5, .45, 2.4), sub=1, rot=(math.radians(10), math.radians(sx * 9), 0)), hd)
     put(ico('HareEarTip', .02, (x + sx * .048, -.095, .455), HEAR, scale=(.6, .45, 1.2), sub=1), hd)
     put(ico('HareEye', .012, (x + sx * .052, -.195, .285), BC, sub=1), hd)
+
+# ---- natural detail for the yard: dry grass tufts poking up through the snow, and a fallen branch half buried.
+#      Each blade is a thin three-sided spike leaning out from the clump's middle; a low snow mound hides the base.
+GRASS, GRASSD, GRASSH = mat('GrassDry', 0xC2A564, .95), mat('GrassDryDark', 0x8C7442, .95), mat('GrassSeed', 0xD9C590, .9)
+def grass_tuft(name, x, n, h0, seed):
+    gt = item(name, x); rnd = random.Random(seed)
+    put(blob(name + 'Mound', [{'co': (x, 0, .0), 'r': .14, 'size': (1.3, 1.1, .35)}], SNOWW, res=.02, ratio=.45), gt)
+    for i in range(n):
+        a = i / n * 2 * math.pi + rnd.uniform(-.3, .3); t = rnd.uniform(.15, .55); h = h0 * rnd.uniform(.6, 1.15)
+        d = Vector((math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t))); base = Vector((x + math.cos(a) * .05, math.sin(a) * .05, .02))
+        put(cone('GrassBlade', .019, 0, h, base + d * (h / 2), GRASS if i % 3 else GRASSD, verts=3, rot=(0, t, a)), gt)
+        if i % 4 == 0: put(ico('GrassSeedHead', .012, base + d * (h + .01), GRASSH, scale=(1, 1, 2.2), sub=1, rot=(0, t, a)), gt)
+    return gt
+grass_tuft('Prop_grassA', 43, 14, .32, 3)
+grass_tuft('Prop_grassB', 45, 9, .22, 7)
+x = 47
+br = item('Prop_branch', x)   # a fallen pine branch half in the snow, two side twigs and a few needle tufts
+BRK, NEED = mat('BranchBark', 0x4A3626, .95), mat('BranchNeedle', 0x2E4A34, .95)
+put(tube('BranchLimb', [(x - .55, 0, .02), (x - .15, .03, .05), (x + .25, -.02, .04), (x + .6, .02, .02)], .028, BRK, seg=6), br)
+for (bx, by, ex, ey) in ((-.2, .02, -.05, .28), (.2, -.01, .42, -.24)):
+    put(tube('BranchTwig', [(x + bx, by, .04), (x + ex, ey, .06)], .012, BRK, seg=5), br)
+    for k in range(3):   # a splayed spray of needle tufts at the twig's end
+        a = math.atan2(ey - by, ex - bx) + (k - 1) * .6
+        put(cone('BranchNeedles', .035, .005, .12, (x + ex + math.cos(a) * .05, ey + math.sin(a) * .05, .07), NEED, verts=5, rot=(0, math.radians(75), a)), br)
+for k in range(3):
+    a = (k - 1) * .6
+    put(cone('BranchNeedles', .04, .005, .13, (x + .64 + math.cos(a) * .05, .03 + math.sin(a) * .05, .05), NEED, verts=5, rot=(0, math.radians(78), a)), br)
+put(blob('BranchSnow', [{'co': (x - .1, .01, .07), 'r': .07, 'size': (3.6, .9, .4)}, {'co': (x + .35, 0, .06), 'r': .05, 'size': (2.5, .9, .4)}], SNOWW, res=.015, ratio=.5), br)
 
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
