@@ -182,7 +182,7 @@ func simulate(dt: float) -> void:
 		n.chores["fire"] = n.chores.fire or float(n.time) > 60.0
 	# cabin warmth
 	var gifts: Dictionary = g.get("gifts", {})
-	var target := 12.0 + n.fire * 0.8 - small_hours_cold() + (6.0 if gifts.get("lantern") else 0.0) + (10.0 if GameState.has_up("stove") else 0.0)
+	var target: float = 12.0 + n.fire * 0.8 - small_hours_cold() + (6.0 if gifts.get("lantern") else 0.0) + (10.0 if GameState.has_up("stove") else 0.0)
 	target -= (n.drafts as Array).size() * 7.0 + (28.0 if n.doorOpen else 0.0) + s * 10.0
 	target -= 9.0 if ev == "coldsnap" else (5.0 if ev == "clear" else (3.0 if ev == "wind" else 0.0))
 	target = clampf(target, 0.0, 100.0)
