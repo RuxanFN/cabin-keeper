@@ -18,6 +18,7 @@ const OUTFITS := [
 var _taken := {}            ## bay x -> the guest car parked (or arriving) there
 var _arrivals: Array = []   ## bays where a guest got inside, for --check
 var _departed := 0
+var _sky_busy := false
 var _check := "--check" in OS.get_cmdline_user_args()
 @onready var nav: NavigationRegion3D = $Nav
 @onready var inn: Node3D = $Nav/Inn
@@ -116,7 +117,7 @@ func _on_arrived(p: Node3D, car: Node3D, x: float) -> void:
 
 ## --check passes once two guests have got inside from different bays and a car has driven away again.
 func _try_finish() -> void:
-	if _check and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
+	if _check and not _sky_busy and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
 		print("CHECK OK")
 		get_tree().quit(0)
 
@@ -236,6 +237,12 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("player check ok")
+	_sky_busy = true   # the sky check outlasts the guest check: hold the quit until it is done (port PR 4)
+	bad = await load("res://scripts/check_sky.gd").new().run(self)
+	if bad != "":
+		return _use_fail(bad)
+	_sky_busy = false
+	_try_finish()
 
 
 func _use_fail(why: String) -> void:

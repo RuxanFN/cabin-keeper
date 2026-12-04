@@ -19,6 +19,8 @@ var n := {}          ## this night only, rebuilt by fresh_night()
 var settings := {}
 var trip_from := ""   ## "road" or "town" while arriving by car in the other scene; the new scene clears it
 var ui_open := false   ## true while a panel is up: the player stops walking and looking
+signal hour_struck(count: int)   ## the wall clock strikes (port PR 4, night_clock.gd)
+signal dawn   ## the night ran out (1.0 endNight)
 
 
 func _ready() -> void:
@@ -29,6 +31,10 @@ func _ready() -> void:
 	if not load_game():
 		g = fresh_game()
 	n = fresh_night()
+
+
+func _process(dt: float) -> void:
+	NightClock.tick(dt)   # the night clock keeps running between scenes (port PR 4)
 
 
 func _bind_keys() -> void:

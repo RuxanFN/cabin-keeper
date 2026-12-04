@@ -25,6 +25,7 @@ var _tripped := false
 
 
 func _ready() -> void:
+	add_child(NightSky.new())   # the hour's sky and light (port PR 4)
 	var pts := []
 	for n in $Ground/Road.find_children("RoadPt_*", "Node3D", true, false):
 		pts.append(n)
