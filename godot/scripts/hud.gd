@@ -76,17 +76,8 @@ func _process(dt: float) -> void:
 	_note_t -= dt
 	if _note_t <= 0.0:
 		_note.text = ""
-	_clock.text = _clock_text()
+	_clock.text = NightClock.clock_text()
 	_refresh_hotbar()
-
-
-## 1.0 skyHour(): the afternoon's hour until dusk (20), then 8 PM to 6 AM over the night.
-func _clock_text() -> String:
-	var n: Dictionary = GameState.n
-	var day := float(n.get("day", 20.0))
-	var h := day if day < 20.0 else 20.0 + float(n.get("time", 0.0)) / GameState.NIGHT_LEN * 10.0
-	var h24 := int(floor(h)) % 24
-	return "%d:%02d %s" % [(h24 + 11) % 12 + 1, int((h - floor(h)) * 60.0), "AM" if h24 < 12 else "PM"]
 
 
 ## The slots you carry, the held one lit: "1 Axe   2 Shovel".
