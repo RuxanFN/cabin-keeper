@@ -390,7 +390,7 @@ def chair(p):
     # a ladder-back chair: dished seat, turned front legs, back posts that run up from the floor with finials, three
     # curved slats, turned stretchers, and a tie-on cushion. Seat top .48, pad to ~.52 (the game sits people on it).
     seat = gsoft('Seat', -.24, .24, .44, .48, -.225, .225, M['WoodLight'], bevel=.016)
-    bend(seat, lambda c: Vector((c.x, c.y, c.z - .01 * max(0, 1 - (c.x / .22) ** 2) * max(0, 1 - (c.y / .21) ** 2) * (c.z > .47))))
+    bend(seat, lambda c: Vector((c.x, c.y, c.z - .01 * max(0, 1 - (c.x / .22) ** 2) * max(0, 1 - (c.y / .21) ** 2) * (c.z > 0))))
     p.append(seat)
     LP = [(0, .75), (.05, .9), (.1, .8), (.3, .95), (.5, .85), (.56, 1.15), (.62, 1.15), (.68, .85), (.92, .95), (1, 1.0)]
     for sx in (-1, 1):

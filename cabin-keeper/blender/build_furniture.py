@@ -171,7 +171,7 @@ for s in (1, -1):
         yy = -.5 + i * .075
         zz = R0 - math.sqrt(R0 * R0 - yy * yy) + .03
         pts.append((x + s * .28, yy, zz))
-    pts.insert(0, (x + s * .28, -.56, .17)); pts.insert(1, (x + s * .28, -.545, .13))   # the curl at the front
+    pts.insert(0, (x + s * .28, -.585, .175)); pts.insert(1, (x + s * .28, -.545, .145))   # the bow runs on and lifts gently at the front
     rn = tube('Runner', pts, .024, M['Wood'], seg=8)
     for v in rn.data.vertices: v.co.x = x + s * .28 + (v.co.x - x - s * .28) * .7   # flatter than tall, like a sawn rocker
     put(rn, rk)
@@ -192,7 +192,7 @@ for s in (1, -1):
             prof=[(0, 1), (.15, .8), (.45, 1.15), (.6, 1.15), (.85, .8), (1, .9)]), rk)
 # the seat: a saddle board with a rounded front edge, on rails
 seat = soft_box('RSeat', (.6, .52, .045), (x, 0, .44), M['Wood'], bevel=.016)
-bend(seat, lambda c: Vector((c.x, c.y, c.z - .012 * max(0, 1 - ((c.x - x) / .3) ** 2) * max(0, 1 - (c.y / .26) ** 2) * (c.z > .44))))
+bend(seat, lambda c: Vector((c.x, c.y, c.z - .012 * max(0, 1 - (c.x / .3) ** 2) * max(0, 1 - (c.y / .26) ** 2) * (c.z > 0))))
 put(seat, rk)
 for yy in (-.22, .22): put(rod('RSeatRail', (x - .26, yy, .41), (x + .26, yy, .41), .016, M['Wood'], verts=6), rk)
 put(plump('RCushion', (.5, .46, .06), (x, -.02, .49), M['Fabric'], crown=.02, bevel=.025), rk)
@@ -201,10 +201,10 @@ for s in (-1, 1):   # the cushion's ties, knotted round the back posts
     put(tube('RTie', [(px_ - s * .03, py_ - .01, .5), (px_ - s * .01, py_ + .012, .505), (px_ + s * .02, py_ + .008, .49), (px_ + s * .03, py_ - .02, .46), (px_ + s * .04, py_ - .03, .43)], .007, M['Fabric'], seg=5), rk)
 # the crest rail: curved to the back, a little arched in the middle
 crest = soft_box('RTopRail', (.6, .045, .1), (x, .37, 1.075), M['Wood'], rot=(-.15, 0, 0), bevel=.018)
-bend(crest, lambda c: Vector((c.x, c.y + .12 * (c.x - x) ** 2, c.z + .03 * max(0, 1 - ((c.x - x) / .3) ** 2))))
+bend(crest, lambda c: Vector((c.x, c.y + .12 * c.x ** 2, c.z + .03 * max(0, 1 - (c.x / .3) ** 2))))   # local coords: soft_box keeps its origin at loc
 put(crest, rk)
-mid = soft_box('RMidRail', (.56, .035, .045), (x, .3, .62), M['Wood'], rot=(-.15, 0, 0), bevel=.01)
-bend(mid, lambda c: Vector((c.x, c.y + .12 * ((c.x - x) ** 2), c.z))); put(mid, rk)
+mid = soft_box('RMidRail', (.56, .035, .045), (x, .272, .62), M['Wood'], rot=(-.15, 0, 0), bevel=.01)
+bend(mid, lambda c: Vector((c.x, c.y + .12 * c.x ** 2, c.z))); put(mid, rk)
 for i in range(7):   # spindles: from the seat to the crest, following its curve, turned with a bead
     sx_ = -.21 + i * .07
     yb = .25 + .12 * sx_ * sx_; yt = .355 + .12 * sx_ * sx_

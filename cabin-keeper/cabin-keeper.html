@@ -10505,7 +10505,7 @@ function promptFor(id){
     const st = PSEATS.find(x => x.id === id); if (!st || (st.need && !U(st.need))) return null;
     if (player.seat) return player.seat === st ? ['Get up', ''] : null;
     if (seatTaken(st)) return ['Someone is sitting there', '', true];
-    return ['Sit in ' + st.name, st.porch ? 'rock and watch the yard' : st.rock ? 'rock by the fire' : ''];
+    return [st.rock ? 'Rock' : 'Sit', ''];   // one short word: the crosshair is already on the chair
   }
   if (id === 'lanternhook' && N.lanternDown) return ['The lantern is set down', 'pick it up and bring it back here', true];
   if (id === 'lanternhook') return N.lantern ? ['Hang up the lantern', ''] : ['Take the lantern', 'light the way outside'];
