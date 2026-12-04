@@ -1,17 +1,32 @@
 extends Node
-## Autoload: what the spike saves (coins and what was bought), the key bindings, and whether a menu has the mouse.
+## Autoload: the run (`g`, saved) and the night (`n`, never saved), as 1.0's `G` and `N` ("Game state" in
+## cabin-keeper.html). Also the settings, the key bindings, travel between scenes and whether a menu has the mouse.
 
-var save_path := "user://save.json"   ## the --check run points this at a scratch file
+## One entry per save format change: MIGRATIONS[i] takes a version i+1 `g` to version i+2, in place.
+## The save's version is MIGRATIONS.size() + 1, so adding one bumps it.
+var MIGRATIONS: Array[Callable] = []
 
-var coins := 40
-var bought: Array = []
+const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false}
+const NIGHT_LEN := 360.0   ## seconds from 8 PM to 6 AM
+const FINAL_NIGHT := 21
+
+var _check := "--check" in OS.get_cmdline_user_args()
+var save_path := "user://check-save.json" if _check else "user://save.json"   ## --check never touches a real save
+var settings_path := "user://check-settings.cfg" if _check else "user://settings.cfg"
+
+var g := {}          ## the whole run, saved: same keys as 1.0's G
+var n := {}          ## this night only, rebuilt by fresh_night()
+var settings := {}
 var trip_from := ""   ## "road" or "town" while arriving by car in the other scene; the new scene clears it
 var ui_open := false   ## true while a panel is up: the player stops walking and looking
 
 
 func _ready() -> void:
 	_bind_keys()
-	load_game()
+	load_settings()
+	if not load_game():
+		g = fresh_game()
+	n = fresh_night()
 
 
 func _bind_keys() -> void:
@@ -25,23 +40,170 @@ func _bind_keys() -> void:
 		InputMap.action_add_event(action, ev)
 
 
-func save_game() -> void:
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
+## 1.0 freshGame(), plus every key 1.0 adds later with `G.x = G.x || ...`, at that default (null where 1.0 starts it unset).
+func fresh_game() -> Dictionary:
+	return {
+		"keepsakes": [], "journal": {}, "regulars": [], "stock": 10, "trust": 0.2, "kittens": 0, "night": 1, "gifts": {},
+		"catName": "Biscuit", "ended": false, "served": 0, "petted": 0, "keys": 0, "coins": 0, "up": {}, "recipe": "soup",
+		"earned": 0, "guestsServed": 0, "starSum": 0, "ratings": 0,
+		# set lazily in 1.0
+		"arcs": {}, "consts": {}, "crateOrder": 0, "crates": 0, "critics": 0, "curtains": [], "decoAt": {},
+		"decor": {"own": {}, "sel": {}}, "fish": {"total": 0, "caught": {}, "golden": 0, "sold": 0}, "fishBag": [],
+		"fishTold": false, "friends": {}, "hasAxe": false, "hasRod": false, "hasShovel": false, "hints": {}, "keeper": "f",
+		"kittenNames": [], "learnTries": {}, "learned": {}, "logbook": {}, "mail": [], "mailVisits": 0, "met": {},
+		"metNight": {}, "milestones": [], "morningPick": null, "needsMet": 0, "oddMet": {}, "painting": null, "plan": null,
+		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "sale": null, "snow": null,
+		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {},
+		"wishTaught": {}, "wishTutDone": false,
+	}
+
+
+## 1.0 freshNight().
+func fresh_night() -> Dictionary:
+	var tut: bool = g.night == 1 and not g.tutDone
+	return {
+		"time": 0.0, "day": day_start(), "fire": 70.0, "cabin": 62.0, "body": 75.0, "wood": 8 if has_up("shed") else 4,
+		"pile": 3 if g.night == 1 else 2, "bowlDish": null, "potDish": null, "turnedAway": 0, "log": false, "veg": null,
+		"vegIdx": 0, "potCount": 0, "pot": "empty", "cook": 0.0, "bowls": 0, "bowl": false,
+		"blockLog": false, "chops": 0, "drafts": [], "nextDraft": 99999.0 if tut else (110.0 if g.night == 1 else 55.0 + randf() * 30.0),
+		"doorOpen": false, "chores": {"fire": false, "soup": false, "cocoa": false, "cookies": false, "door": false, "guest": false},
+		"faint": 0.0, "slept": false, "kettle": "empty", "kheat": 0.0, "cup": false, "blanket": false, "lantern": false,
+		"dough": false, "oven": "empty", "ovenT": 0.0, "cookies": 0, "cozy": 0.0, "whistleT": 0.0,
+		"pot2": {"state": "empty", "dish": null, "ings": [], "cook": 0.0, "bowls": 0, "readyT": 0.0},
+		"readNote": false, "fedFire": false, "chopped": false, "drankCocoa": false, "petted": false, "minFire": 100.0,
+		"cozyT": 0.0, "petCount": 0, "drift": 0.0, "driftAt": 0.0, "lateDone": false,
+	}
+
+
+## 1.0 U(id): has this upgrade been bought.
+func has_up(id: String) -> bool:
+	return bool(g.get("up", {}).get(id, 0))
+
+
+func tut_active() -> bool:
+	return not g.tutDone and (g.night == 1 or g.tutReplay)
+
+
+## 1.0 dayStart(): the hour the afternoon starts (20 = 8 PM, no afternoon).
+func day_start() -> float:
+	return 20.0 if tut_active() else 20.0 - minf(5.0, 2.5 + (g.night - 2) * 0.15)
+
+
+func save_version() -> int:
+	return MIGRATIONS.size() + 1
+
+
+## Written through a temp file and a rename, so a crash mid-write leaves the old save whole.
+func save_game() -> bool:
+	var tmp := save_path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		push_error("Could not save: %s" % error_string(FileAccess.get_open_error()))
-		return
-	f.store_string(JSON.stringify({"coins": coins, "bought": bought}))
+		return false
+	f.store_string(JSON.stringify({"version": save_version(), "g": g}, "\t"))
+	var err := f.get_error()
+	f.close()
+	if err == OK:
+		err = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(save_path))
+	if err != OK:
+		push_error("Could not save: %s" % error_string(err))
+	return err == OK
 
 
-func load_game() -> void:
+## Like 1.0's `Object.assign(freshGame(), s)`: saved keys win, keys added since come in at their defaults.
+## False (and `g` untouched) when there is no usable save.
+func load_game() -> bool:
 	if not FileAccess.file_exists(save_path):
-		return
+		return false
 	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-	if data is Dictionary:
-		coins = int(data.get("coins", coins))
-		bought = data.get("bought", [])
-	else:
+	if not (data is Dictionary and data.get("g") is Dictionary and data.g.get("night")):
 		push_warning("Save file unreadable, starting fresh")
+		return false
+	var v := int(data.get("version", 1))
+	if v > save_version():
+		push_warning("Save is from a newer version (%d), loading what this one knows" % v)
+	var saved: Dictionary = data.g
+	for i in range(v - 1, MIGRATIONS.size()):
+		MIGRATIONS[i].call(saved)
+	var fresh := fresh_game()
+	for k in saved:   # JSON reads every number back as a float: whole numbers go back to int where 1.0 starts an int
+		if fresh.get(k) is int and saved[k] is float:
+			saved[k] = int(saved[k])
+	fresh.merge(saved, true)
+	g = fresh
+	return true
+
+
+func load_settings() -> void:
+	settings = SETTINGS_DEF.duplicate()
+	var cf := ConfigFile.new()
+	if cf.load(settings_path) != OK:
+		return
+	for k in SETTINGS_DEF:
+		settings[k] = cf.get_value("settings", k, SETTINGS_DEF[k])
+
+
+func save_settings() -> void:
+	var cf := ConfigFile.new()
+	for k in settings:
+		cf.set_value("settings", k, settings[k])
+	var err := cf.save(settings_path)
+	if err != OK:
+		push_error("Could not save settings: %s" % error_string(err))
+
+
+## --check: save round-trip, the version and its migrations, and the settings file. Uses the scratch paths.
+## Returns "" when all is well, otherwise what failed. Leaves g, settings and the scratch files as it found them.
+func self_check() -> String:
+	var keep_g := g
+	var keep_s := settings
+	var fail := ""
+	# round-trip: every key survives, ints stay ints, unknown keys are kept
+	g = fresh_game()
+	g.coins = 37
+	g.night = 4
+	g.trust = 0.45
+	g.up = {"shed": 1}
+	g.quests = {"sven": {"s": 1, "st": "active"}}
+	g.futureKey = "kept"
+	save_game()
+	g = {}
+	if not load_game():
+		fail = "save did not load back"
+	elif not (g.coins is int and g.coins == 37 and g.night == 4 and is_equal_approx(g.trust, 0.45) and has_up("shed")
+			and g.quests.sven.st == "active" and g.futureKey == "kept" and g.catName == "Biscuit"
+			and g.size() == fresh_game().size() + 1):
+		fail = "save round-trip came back as %s" % g
+	elif FileAccess.file_exists(save_path + ".tmp"):
+		fail = "the temp save file was left behind"
+	# version: the file says which; an old save runs the migrations and a missing key is filled in
+	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	if fail == "" and int(data.version) != save_version():
+		fail = "save version is %s, expected %d" % [data.version, save_version()]
+	if fail == "":
+		data.g.erase("catName")
+		var f := FileAccess.open(save_path, FileAccess.WRITE)
+		f.store_string(JSON.stringify(data))
+		f.close()
+		MIGRATIONS.append(func(s: Dictionary): s.migrated = true)
+		var loaded := load_game()
+		MIGRATIONS.pop_back()
+		if not (loaded and g.get("migrated") and g.catName == "Biscuit"):
+			fail = "a version 1 save was not migrated (%s)" % g
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	# settings: a changed value comes back, the rest stay at 1.0's defaults
+	if fail == "":
+		settings = SETTINGS_DEF.duplicate()
+		settings.fov = 80.0
+		save_settings()
+		settings = {}
+		load_settings()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
+		if settings.fov != 80.0 or settings.music != 0.55 or settings.keys() != SETTINGS_DEF.keys():
+			fail = "settings came back as %s" % settings
+	g = keep_g
+	settings = keep_s
+	return fail
 
 
 ## Drive on to another scene: fade out, change, fade in. `from` says where we came from so the new scene can park the car.

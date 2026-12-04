@@ -83,7 +83,7 @@ func _build_shop(title: String, note: String) -> void:
 	_shop.add_child(head)
 	for it in _items:
 		var b := Button.new()
-		var owned := GameState.bought.count(it.id)
+		var owned := int(GameState.g.up.get(it.id, 0))
 		b.text = "%s   %d coins%s" % [it.name, it.price, ("   (have %d)" % owned) if owned else ""]
 		b.pressed.connect(_buy.bind(title, it))
 		_shop.add_child(b)
@@ -101,11 +101,11 @@ func _build_shop(title: String, note: String) -> void:
 
 
 func _buy(title: String, it: Dictionary) -> void:
-	if GameState.coins < it.price:
+	if GameState.g.coins < it.price:
 		_build_shop(title, "Not enough coins")
 		return
-	GameState.coins -= it.price
-	GameState.bought.append(it.id)
+	GameState.g.coins -= it.price
+	GameState.g.up[it.id] = int(GameState.g.up.get(it.id, 0)) + 1   # 1.0 keeps upgrades as `up[id] = 1`; a count still reads as owned
 	GameState.save_game()
 	_refresh_coins()
 	_build_shop(title, "Bought: %s" % it.name)
@@ -124,4 +124,4 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _refresh_coins() -> void:
-	_coins.text = "%d coins" % GameState.coins
+	_coins.text = "%d coins" % GameState.g.coins

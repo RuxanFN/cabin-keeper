@@ -20,7 +20,7 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 
 ## Checks
 - `godot_console --headless --path godot -- --check` exits 0 when two guests (arriving by car into different bays, up to three cars at once) reach the inside of the inn, a guest car has driven away again, the keeper can sit at a chair and light the hearth, the keeper
-  can walk up the porch and through the door, and a purchase takes coins and saves (to a scratch file). Exit 1 otherwise.
+  can walk up the porch and through the door, the save round-trips (every key back, ints stay ints, unknown keys kept), the save's version is written and an older one runs `MIGRATIONS`, the settings file round-trips, and a purchase takes coins and saves. Under `--check` the game only uses `user://check-save.json` and `check-settings.cfg`, never your real save. Exit 1 otherwise.
 - `godot_console --headless --path godot -- --inn --check` runs the whole loop: down the inn's driveway, F to the road, the road check below, F to town (about 15 s). Exit 1 if any leg fails.
 - `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
   presses W/S/A/D (pure pursuit on the centreline): the wagon must leave the start bay, stay within 3.4 m of the
@@ -35,7 +35,7 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 - `scenes/`: one small scene per thing (`main`, `street`, `lamp`, `inn`, `shop`, `car`, `person`, `player`, `hud`, and
   `mountain_inn`, `mountain_road` with the drivable `drive_car`). The inn scene is the street's `inn.tscn` (1.0 cabin shell, porch, door)
   on the Blender-built yard (`inn_yard.glb` from `build_inn_yard.py`: drifts, plowed driveway with berms and tracks, bay, mailbox).
-- `scripts/`: `game_state.gd` (autoload: coins, purchases, key bindings, save in `user://save.json`), `npc.gd`
+- `scripts/`: `game_state.gd` (autoload, see below), `npc.gd`
   (dresses `people.gltf` like `makePersonGLB` and walks it on the navmesh), `car.gd`, `inn.gd`, `shop.gd`,
   `door_swing.gd`, `player.gd`, `hud.gd` (1.0 look: Silkscreen, cream text, dark glow, no boxes), `static_collision.gd`.
 - `assets/models/mountain_road.glb`: built by `cabin-keeper/blender/build_road.py` (same command; road, berms, terrain, guardrail,
@@ -52,6 +52,21 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 - `CharacterBody3D` does not climb steps by itself; `player.gd` has a small step-up.
 - Not tried yet: audio, the sky/snow/ice shaders, car doors, several guests at once, a shopkeeper, colliders made at
   import time instead of at load (`static_collision.gd` is the shortcut).
+
+## GameState and the save (port PR 1)
+`GameState` (`scripts/game_state.gd`) keeps 1.0's split: `GameState.g` is 1.0's `G` (the run, saved), `GameState.n` is `N`
+(this night, from `fresh_night()`, never saved). Both are plain Dictionaries with 1.0's key names, so ported code reads
+like the original (`GameState.g.coins`, `GameState.n.fire`). `fresh_game()` has `freshGame()`'s defaults plus every key 1.0
+adds lazily (`G.x = G.x || ...`). `has_up(id)` is 1.0's `U(id)`, `day_start()` is `dayStart()`.
+- Save: `user://save.json` = `{"version": 1, "g": {...}}`, written through `save.json.tmp` and a rename. Loading merges it onto
+  `fresh_game()` like 1.0's `Object.assign(freshGame(), s)`, so a new key needs no migration; top-level whole numbers come back
+  as ints. A format change appends to `MIGRATIONS` (entry i takes version i+1 to i+2; the version is `MIGRATIONS.size() + 1`).
+  Saved on purchases for now; morning and quitting come with the PRs that add them. 1.0 saves are not imported, and the
+  spike's old `{coins, bought}` save is ignored (warning, fresh start).
+- Settings: `user://settings.cfg` (`ConfigFile`, section `settings`), 1.0's keys and defaults (`SETTINGS_DEF`: music, amb,
+  sfx, sens, fov, bob, snow, hudOff). `load_settings()` / `save_settings()`; nothing reads them yet.
+- The spike's coins and purchases are now `g.coins` and `g.up` (`up[id]` counts how many; 1.0 sets 1). The keeper starts
+  with 1.0's 0 coins, so the town shop says "Not enough coins" until serving guests is ported.
 
 ## The inn's interior
 `inn.gd` now keeps the 1.0 furniture from `cabin.gltf` and stands it where the 1.0 game does (`FURNITURE`: bed, dining table and two chairs, pantry hutch, rug, hearth cauldron and kettle, porch woodrack; table markers hidden). Usable now (`inn_use.gd`, `usable.gd`): E at a dining chair sits you down (low eye height, look around, E to stand up), E at the hearth lights or puts out the fire (flame particles, flickering light, no sound yet). Not yet: the candle, mugs, stove, cot and bench upgrades, the bed, cooking, guests sitting down. Screenshots: `screenshots/inn_interior_*.png`.

@@ -120,11 +120,17 @@ func _try_finish() -> void:
 		get_tree().quit(0)
 
 
-## --check: buying in the shop takes the coins and is saved (to a scratch file, so a real save is never touched).
+## --check: the save and settings files (GameState.self_check), then buying in the shop takes the coins and is saved
+## (to a scratch file: under --check GameState never touches a real save).
 func _check_shop() -> void:
-	GameState.save_path = "user://check-save.json"
-	GameState.coins = 10
-	GameState.bought = []
+	var fail := GameState.self_check()
+	if fail != "":
+		push_error("CHECK FAILED: " + fail)
+		get_tree().quit(1)
+		return
+	print("save, version and settings check ok")
+	GameState.g = GameState.fresh_game()
+	GameState.g.coins = 10
 	var hud := get_tree().get_first_node_in_group("hud")
 	var items: Array = $Nav/Shop.ITEMS
 	hud.open_shop("General Store", items)
@@ -135,8 +141,8 @@ func _check_shop() -> void:
 	hud.close_shop()
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
-	if GameState.coins != 5 or GameState.bought != ["firewood"] or saved == null or int(saved.coins) != 5 or not focus_ok:
-		push_error("CHECK FAILED: shop purchase came out as %d coins, %s, focus kept: %s" % [GameState.coins, GameState.bought, focus_ok])
+	if GameState.g.coins != 5 or GameState.g.up != {"firewood": 1} or saved == null or int(saved.g.coins) != 5 or not focus_ok:
+		push_error("CHECK FAILED: shop purchase came out as %d coins, %s, focus kept: %s" % [GameState.g.coins, GameState.g.up, focus_ok])
 		get_tree().quit(1)
 	else:
 		print("shop check ok")
