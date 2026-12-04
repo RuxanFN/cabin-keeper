@@ -1,20 +1,36 @@
 extends CharacterBody3D
-## The keeper in first person: WASD, mouse look (click to capture, Esc to free), E on whatever offers a prompt.
+## The keeper in first person (1.0 "Player & input"): WASD walk, Shift run, C crouch, mouse look (click to capture; Esc opens
+## the pause menu), E on whatever the crosshair is on. Settings (sens, fov, bob) are read live from GameState.settings.
+## Sitting and standing ease the view over half a second (1.0 camBlendStart). Held things live in `hands`.
 
-const SPEED := 3.2
+const SPEED := 3.2     ## the spike's walking speed, kept (1.0 walks at 2.4)
+const RUN := 1.125     ## Shift: 3.6 m/s, as 1.0
 const LOOK := 0.0025
-const STEP := 0.35   ## tallest step walked up without jumping (porch and shop thresholds)
+const STEP := 0.35     ## tallest step walked up without jumping (porch and shop thresholds)
+const EYE := 1.62
+const CROUCH_DROP := 0.55
+const BLEND := 0.55    ## seconds the view eases when sitting down or getting up
 
 var _target: Node = null
 var seated := false
-var _eye := 1.6
+var crouch := 0.0      ## 0 standing .. 1 crouched
+var crouching := false ## wants to crouch (C held); the check sets it too
+var bob := 0.0         ## walking phase, read by the hands
+var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
+var hands: Hands
+var _blend := {}       ## {from: Transform3D, t: float} while the view eases
 @onready var cam: Camera3D = $Camera3D
+@onready var _shape: CollisionShape3D = $Shape
 @onready var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 
 func _ready() -> void:
 	add_to_group("player")
 	add_to_group("walkers")
+	eye_now = cam.position.y if cam.position.y > 0.0 else EYE
+	cam.make_current()   # the keeper sees through their own eyes, not the wagon's chase camera that loaded first
+	hands = Hands.new()
+	add_child(hands)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -22,46 +38,90 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif e.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-e.relative.x * LOOK)
-		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * LOOK, -1.4, 1.4)
+		var k: float = LOOK * float(GameState.settings.get("sens", 1.0))
+		rotate_y(-e.relative.x * k)
+		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k, -1.4, 1.4)
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and not seated:
+		crouching = not crouching   # shortcut: a toggle, so it works with one hand on the mouse; 1.0 holds C
 	elif e.is_action_pressed("interact") and _target:
 		get_viewport().set_input_as_handled()   # so a car that takes you in doesn't see this same E and put you out
 		_target.interact(self)
 
 
 func sit(at: Vector3, yaw: float, eye: float) -> void:
+	_blend_start()
 	seated = true
 	global_position = at
 	rotation.y = yaw
 	velocity = Vector3.ZERO
-	$Shape.set_deferred("disabled", true)
+	_shape.set_deferred("disabled", true)
+	eye_now = eye
 	cam.position.y = eye
 
 
 func stand(at: Vector3) -> void:
+	_blend_start()
 	seated = false
 	global_position = at
-	$Shape.set_deferred("disabled", false)
-	cam.position.y = _eye
+	_shape.set_deferred("disabled", false)
+	eye_now = EYE - crouch * CROUCH_DROP
+	cam.position.y = eye_now
+
+
+func blending() -> bool:
+	return not _blend.is_empty()
+
+
+func _blend_start() -> void:
+	_blend = {"from": cam.global_transform, "t": 0.0}
 
 
 func _physics_process(dt: float) -> void:
 	if seated:
 		velocity = Vector3.ZERO
 		_pick_target()
+		_camera(dt, false)
 		return
 	if not is_on_floor():
 		velocity.y -= _gravity * dt
+	crouch = lerpf(crouch, 1.0 if crouching else 0.0, 1.0 - pow(0.0004, dt))
+	_shape.shape.height = 1.7 - crouch * 0.5   # shortcut: standing up isn't blocked by a low ceiling
+	_shape.position.y = _shape.shape.height * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
-	var v := transform.basis * Vector3(dir.x, 0, dir.y) * SPEED
+	var speed := SPEED * (RUN if Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4 else 1.0) * (1.0 - crouch * 0.5)
+	var v := transform.basis * Vector3(dir.x, 0, dir.y) * speed
 	velocity.x = v.x
 	velocity.z = v.z
 	_step_up(Vector3(v.x, 0, v.z) * dt)
 	move_and_slide()
+	if dir != Vector2.ZERO:
+		bob += dt * speed * 3.2
+	else:
+		bob *= pow(0.02, dt)
 	_pick_target()
+	_camera(dt, true)
+
+
+## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
+func _camera(dt: float, walking: bool) -> void:
+	var s: Dictionary = GameState.settings
+	cam.fov = float(s.get("fov", 68.0))
+	var b := float(s.get("bob", 1.0)) if walking else 0.0
+	if walking:
+		eye_now = EYE - crouch * CROUCH_DROP
+	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + sin(bob) * 0.035 * b, 0)
+	if _blend.is_empty():
+		return
+	_blend.t += dt
+	var k := clampf(_blend.t / BLEND, 0.0, 1.0)
+	var e := k * k * (3.0 - 2.0 * k)
+	var now := cam.global_transform
+	var from: Transform3D = _blend.from
+	var rot := Quaternion(from.basis).slerp(Quaternion(now.basis), e)
+	cam.global_transform = Transform3D(Basis(rot), from.origin.lerp(now.origin, e) - Vector3.UP * sin(k * PI) * 0.04)   # a little settle in the middle
+	if k >= 1.0:
+		_blend = {}
 
 
 ## CharacterBody3D won't climb steps on its own: if a low edge blocks the way but the path is clear a step higher, hop up.
@@ -73,12 +133,30 @@ func _step_up(motion: Vector3) -> void:
 		global_position.y += STEP
 
 
+## The Usable the crosshair is on (within its pick_radius of the look ray), else the nearest one in range.
 func _pick_target() -> void:
 	_target = null
 	var text := ""
+	var from := cam.global_position
+	var fwd := -cam.global_basis.z
+	var aimed := INF
+	var near := INF
 	for n in get_tree().get_nodes_in_group("interactables"):
-		text = n.prompt_for(self)
-		if text != "":
+		var t: String = n.prompt_for(self)
+		if t == "":
+			continue
+		var off := INF
+		if n is Usable:
+			var rel: Vector3 = n.pick_point() - from
+			var along := rel.dot(fwd)
+			if along > 0.0:
+				off = (rel - fwd * along).length()
+			if off > n.pick_radius:
+				off = INF
+		var dist: float = n.global_position.distance_to(global_position)
+		if off < aimed or (aimed == INF and off == INF and dist < near):
+			aimed = off
+			near = dist
 			_target = n
-			break
+			text = t
 	get_tree().call_group("hud", "show_prompt", "" if GameState.ui_open else text)

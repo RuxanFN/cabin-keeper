@@ -27,6 +27,7 @@ func _ready() -> void:
 	if GameState.trip_from == "" and ("--road" in OS.get_cmdline_user_args() or "--inn" in OS.get_cmdline_user_args()):   # `-- --road` / `-- --inn` start there instead
 		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_road.tscn" if "--road" in OS.get_cmdline_user_args() else "res://scenes/mountain_inn.tscn")
 		return
+	inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
 	nav.bake_navigation_mesh(false)
 	if nav.navigation_mesh.get_polygon_count() == 0:
 		push_error("The navmesh baked empty: guests cannot walk")
@@ -207,12 +208,12 @@ func _check_inn_use() -> void:
 		return _use_fail("no sit prompt at the chair (got '%s')" % o[0])
 	o[1].interact(player)
 	await get_tree().physics_frame
-	if not player.seated or player.cam.position.y > 1.3 or player.global_position.distance_to(chair) > 0.3:
-		return _use_fail("sitting put the keeper at %s, eye %.2f" % [player.global_position, player.cam.position.y])
+	if not player.seated or player.eye_now > 1.3 or player.global_position.distance_to(chair) > 0.3:
+		return _use_fail("sitting put the keeper at %s, eye %.2f" % [player.global_position, player.eye_now])
 	if _offer(player, player.global_position)[0] != "E: stand up":
 		return _use_fail("no stand-up prompt while seated")
 	o[1].interact(player)
-	if player.seated or player.global_position.distance_to(chair + Vector3(0, 0.1, -0.4)) > 0.1 or player.cam.position.y < 1.5:
+	if player.seated or player.global_position.distance_to(chair + Vector3(0, 0.1, -0.4)) > 0.1 or player.eye_now < 1.5:
 		return _use_fail("standing up left the keeper at %s" % player.global_position)
 	o = _offer(player, inn.to_global(Vector3(0.4, 0.1, -1.3)))
 	if o[0] != "E: light the fire":
@@ -227,6 +228,10 @@ func _check_inn_use() -> void:
 	if use.lit or use._flames.emitting:
 		return _use_fail("the fire did not go out")
 	print("inn use check ok")
+	var bad: String = await load("res://scripts/check_player.gd").new().run(self, player, inn)
+	if bad != "":
+		return _use_fail(bad)
+	print("player check ok")
 
 
 func _use_fail(why: String) -> void:
