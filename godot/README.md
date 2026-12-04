@@ -58,7 +58,7 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 
 ## Guests in town
 A guest car arrives every 10-16 s into a free bay (never the one your wagon is in), the driver walks into the inn, the car leaves 20 s
-later. Not yet: guest cars have no colliders (your wagon drives through them), no queueing when all bays are full beyond skipping the visit.
+later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them. Not yet: no queueing when all bays are full beyond skipping the visit.
 
 ## What the drive showed
 - `VehicleBody3D` works for this: wheels must be direct children of the body; a positive `engine_force` pushes toward

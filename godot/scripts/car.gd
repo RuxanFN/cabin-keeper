@@ -1,4 +1,4 @@
-extends Node3D
+extends AnimatableBody3D
 ## A guest's car: drives in along the street, slows into a parking bay by the curb and lets its driver out.
 
 signal parked(car: Node3D)

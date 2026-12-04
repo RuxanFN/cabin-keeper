@@ -83,6 +83,13 @@ func send_guest() -> void:
 
 func _on_parked(car: Node3D, x: float) -> void:
 	print("car parked in bay %.1f at %.1f s" % [x, Time.get_ticks_msec() / 1000.0])
+	if _check:   # a guest car is solid: a ray from above must hit it
+		await get_tree().physics_frame
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(car.global_position + Vector3(0, 5, 0), car.global_position + Vector3(0, 0.3, 0)))
+		if hit.is_empty() or hit.collider != car:
+			push_error("CHECK FAILED: the parked guest car has no collider (hit %s, car at %s)" % [hit, car.global_position])
+			get_tree().quit(1)
+			return
 	var p := PERSON.instantiate()
 	add_child(p)
 	p.global_position = car.driver_out()
