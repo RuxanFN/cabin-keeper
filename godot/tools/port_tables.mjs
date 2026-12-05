@@ -40,3 +40,11 @@ write('guests_data.gd', 'Guests (port PR 6): travelers, their traits and needs, 
   'COMPANY_LINES', 'AVOID', 'REP_TIERS', 'PREF', 'DISH_PX', 'EXPR', 'TRAIT_MOOD', 'SEAT_HANDS',
   'CARRY_MODEL', 'CARRY_TINTS', 'CARRY_BY_ROLE', 'CARRY_SPOT', 'PERSON_HATS', 'HAIR_UNDER_HATS', 'LOFT',
 ], { DISHES: Object.fromEntries(Object.entries(R).map(([k, r]) => [k, { name: r.name, short: r.short, color: r.color, up: r.up ?? null }])) });
+
+// Conversations and quests (port PR 12). UNIQUES gets the rare residents 1.0 pushes on after the table.
+const pushAt = lines.findIndex(l => l.startsWith('UNIQUES.push('));
+const pushEnd = lines.findIndex((l, i) => i > pushAt && l === ');');
+const uniquePush = lines.slice(pushAt, pushEnd + 1).join('\n');
+const quests = { UNIQUES: table('UNIQUES', [uniquePush]) };
+for (const n of ['PARTNERS', 'REGULAR_CHARS', 'QUEST_EV', 'QUESTS', 'SMALL_TALK']) quests[n] = table(n);
+write('quests_data.gd', 'Conversations and quests (port PR 12): the recurring residents, their questlines and small talk.', [], quests);
