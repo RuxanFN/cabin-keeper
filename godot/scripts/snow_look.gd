@@ -61,12 +61,25 @@ func _process(dt: float) -> void:
 	_feed()
 
 
+## all_materials() walks every mesh in the scene (thousands): it cost ~20 ms a frame when run each frame, so the list is
+## rebuilt every few seconds (drifts and snow cells come and go) and reused in between.
+var _mats: Array = []
+var _mats_at := -100.0
+
+
+func _cached_materials() -> Array:
+	if _t - _mats_at > 3.0 or _mats.any(func(m): return not is_instance_valid(m)):
+		_mats = all_materials()
+		_mats_at = _t
+	return _mats
+
+
 func _feed() -> void:
 	var fire := clampf(float(GameState.n.get("fire", 0.0)) / 100.0, 0.0, 1.0)
 	var soft := 0.86 + sin(_t * 2.3) * 0.05 + sin(_t * 5.1 + 1.3) * 0.035 + sin(_t * 0.63) * 0.05
 	var door := 1.0 if GameState.n.get("doorOpen", false) else 0.0
 	var spill := Vector4((0.05 + fire * 0.26) * soft * 3.2 + 0.15, door * (0.3 + fire * 0.7), 0, 0)
 	var inv := Transform3D.IDENTITY if inn == null else inn.global_transform.affine_inverse()
-	for m in all_materials():
+	for m in _cached_materials():
 		m.set_shader_parameter("spill", spill)
 		m.set_shader_parameter("inn_inv", inv)
