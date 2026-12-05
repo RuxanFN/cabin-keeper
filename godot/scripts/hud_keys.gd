@@ -1,6 +1,6 @@
 class_name HudKeys
 extends HBoxContainer
-## 1.0's `.ui-hint`, top right: three small key buttons, "J notebook", "B shop", "H hide UI". CSS: right/top 16/14, Silkscreen 10, cream,
+## 1.0's `.ui-hint`, top right: three small key buttons, "J notebook", "B shop", "H hide UI". CSS: right/top 16/14, Silkscreen 8 here (the font is drawn on an 8px grid, so 10 blurs), cream,
 ## gap 6, opacity .75 (.45 once the HUD is hidden); `kbd` paper face, 1.5px #6E5D55 border (3px at the bottom), radius 5, padding 3 5 2, ink text.
 
 var _h_text: Label
@@ -39,12 +39,15 @@ func _pair(key: String, text: String) -> Label:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var k := Label.new()
 	k.text = key
-	k.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 10))
-	k.add_theme_font_size_override("font_size", 10)
+	k.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 8))
+	k.add_theme_font_size_override("font_size", 8)
 	k.add_theme_color_override("font_color", Color("#33241F"))
+	k.add_theme_constant_override("outline_size", 0)   # the theme's cream glow would smear dark ink on the paper face
+	k.add_theme_constant_override("shadow_outline_size", 0)
+	k.add_theme_constant_override("shadow_offset_y", 0)
 	p.add_child(k)
 	add_child(p)
-	var l := UiStyle.label(UiStyle.PIXEL, 10, Color("#FFF6E8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var l := UiStyle.label(UiStyle.PIXEL, 8, Color("#FFF6E8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	l.text = text
 	add_child(l)
 	return l
