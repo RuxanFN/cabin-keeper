@@ -38,7 +38,8 @@ transform = Transform3D(0.77, -0.17, 0.62, 0, 0.96, 0.25, -0.64, -0.19, 0.74, 0,
 light_color = Color(1, 0.72, 0.5, 1)
 light_energy = 0.9
 shadow_enabled = true
-directional_shadow_max_distance = 120.0
+directional_shadow_mode = 1
+directional_shadow_max_distance = 45.0
 
 [node name="Inn" parent="." instance=ExtResource("2")]
 
