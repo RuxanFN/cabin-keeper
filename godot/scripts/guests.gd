@@ -39,6 +39,7 @@ var _t := 0.0
 var _used := {}
 var _helped := 0
 var convo: Conversations   ## the unique residents' subtitle conversations (port PR 12)
+var story: Story           ## story beats, specials, keepsakes, guests' own chats (port PR 13)
 var _marks := {}           ## guest -> Label3D "!" / "?" over their head
 
 
@@ -48,6 +49,8 @@ func _init(the_inn: Node3D = null, auto := true) -> void:
 	name = "Guests"
 	convo = Conversations.new()
 	add_child(convo)
+	story = Story.new(self)
+	add_child(story)
 
 
 func _ready() -> void:
@@ -75,6 +78,7 @@ func _process(dt: float) -> void:
 	frozen = bool(GameState.n.get("convoOn", false)) or bool(GameState.n.get("tutRunning", false))
 	for g in guests:
 		g.tick(dt, _t)
+	story.tick(dt)
 	_update_marks()
 
 
@@ -300,11 +304,11 @@ func reset_guests() -> void:
 	_helped = 0
 	var seats := available_seats().size()
 	var n: int = GameState.g.night
-	var story = null
+	var story_t = null
 	if D.STORY_NIGHTS.has(str(n)) and n != FINAL_NIGHT:
-		story = traveler(D.STORY_NIGHTS[str(n)])
+		story_t = traveler(D.STORY_NIGHTS[str(n)])
 	var want: int
-	if n == FINAL_NIGHT:
+	if story.reunion():
 		want = seats
 	elif n == 1:
 		want = 1
@@ -316,9 +320,10 @@ func reset_guests() -> void:
 		want = 2 + (1 if randf() < 0.7 else 0)
 	if seats > 3 and n >= 4 and want == 3 and randf() < 0.5:
 		want = 4   # with the loft, some nights a fourth traveler
-	var list: Array = [story] if story else []
+	var list: Array = [story_t] if story_t else []
+	story.start_list(list, seats)   # the traveler's partner; on the solstice or a reunion, friends come back
 	# a familiar face: one of the mountain's residents drops in, never the same one two nights running (1.0 resetGuests)
-	if n >= 3 and n != FINAL_NIGHT and list.size() < want and randf() < (0.55 if n >= 8 else 0.4):
+	if n >= 3 and not story.reunion() and list.size() < want and randf() < (0.55 if n >= 8 else 0.4):
 		var seen: Dictionary = GameState.g.get("metNight", {})
 		var tier := rep_tier()
 		var pool: Array = QD.UNIQUES.filter(func(u): return n >= int(u.from) and tier >= int(u.get("minTier", 0)) 			and not list.any(func(x): return x.key == u.key) 			and n - int(seen.get(u.key, -9)) >= (7 if u.get("rare", false) else (2 if Quests.pull(u.key) else 3)) 			and (not u.has("partner") or seats - list.size() >= 2) and (not u.get("rare", false) or randf() < 0.5))
@@ -328,6 +333,7 @@ func reset_guests() -> void:
 			list.append(unique_guest(u))
 			if u.has("partner") and QD.PARTNERS.has(u.partner):
 				list.append(unique_guest(QD.PARTNERS[u.partner]))
+	story.extras(list, want)   # Dot or Inge, an oddball, a special visitor
 	while list.size() < want:
 		var regs: Array = GameState.g.regulars.filter(func(r): return not list.any(func(x): return x.key == r.key))
 		if not regs.is_empty() and n >= 4 and randf() < 0.28:
@@ -339,7 +345,10 @@ func reset_guests() -> void:
 		else:   # now and then a regular with a look of their own instead of a made-up traveler
 			var rc: Array = QD.REGULAR_CHARS.filter(func(o): return not list.any(func(x): return x.key == o.key))
 			list.append(regular_char(rc.pick_random()) if n >= 2 and randf() < 0.2 and not rc.is_empty() else generic_guest())
+	story.make_group(list.slice(0, seats))
 	GameState.n.turnedAway = maxi(0, list.size() - seats)
+	for d in list.slice(seats):
+		story.forget_unmet(d)   # no seat for them: still new next time
 	list = list.slice(0, seats)
 	# seat guests where they would like to be: by the fire (armchair), somewhere quiet (cot), or by the window (bench)
 	for d in list:
@@ -364,6 +373,7 @@ func reset_guests() -> void:
 		tk += 45.0 + randf() * 40.0 + (15.0 if GameState.n.get("event", "") == "fog" else 0.0)
 		if GameState.n.get("event", "") == "fog" and not g.needs.has("company") and randf() < 0.5:
 			g.needs.company = {"t": D.NEEDS.company.patience, "max": D.NEEDS.company.patience, "done": false, "failed": false}
+	story.seat_groups()
 
 
 ## 1.0 uniqueGuest(): a resident, with the hello for how many times you've met.
@@ -403,6 +413,7 @@ func add_guest(data: Dictionary, seat_i: int) -> Guest:
 	g.visible = false
 	add_child(g)
 	g.build()
+	story.dress(g)   # a costume: the snowman, the nutcracker...
 	g.bubble = GuestBubble.new(g)
 	add_child(g.bubble)
 	var u := Usable.new()
@@ -418,6 +429,8 @@ func add_guest(data: Dictionary, seat_i: int) -> Guest:
 
 func clear_guests() -> void:
 	convo.end()
+	story.chat = null
+	story.argue = null
 	for l in _marks.values():
 		l.queue_free()
 	_marks.clear()
@@ -474,6 +487,9 @@ func pref_met(g: Guest) -> bool:
 
 ## 1.0 talkToGuest() without the quest, fish and special branches (their PRs add them here).
 func talk(g: Guest) -> void:
+	story.logbook_meet(g.data.key, g.data.name, true)
+	if story.mediate(g):
+		return
 	if Quests.talk(g):
 		return
 	var d: Dictionary = g.data
@@ -481,7 +497,8 @@ func talk(g: Guest) -> void:
 	if not g.talked:
 		g.talked = true
 		var wish := need_lines(g).slice(0, 1)
-		g.say(" ".join((d.hello.slice(0, 1) as Array) + wish))
+		story.say_to(g, story.hello_lines(g, wish))
+		story.greeted(g)
 	elif g.pending().any(func(k): return k != "food"):
 		var lines := need_lines(g).slice(0, 1)
 		if g.pending().has("food"):
@@ -564,7 +581,20 @@ func rate_guest(g: Guest) -> void:
 		+ ((0.25 + (0.5 if (pm and is_u(D.PREF[g.data.pref].nook)) else 0.0)) if pm else 0.0) - (0.5 if g.lukewarm else 0.0) \
 		+ (0.25 if (g.data.get("catLover", false) and int(G_.kittens) > 0) else 0.0) + (0.5 if (g.cocoa and not nd.has("cocoa")) else 0.0) \
 		+ (0.5 if (g.cookie and not nd.has("sweet")) else 0.0) + decor \
-		+ (0.5 if (g.data.get("catLover", false) and not nd.has("cat") and (is_u("catbed") or g.pet_near)) else 0.0)
+		+ (0.5 if (g.data.get("catLover", false) and not nd.has("cat") and (is_u("catbed") or g.pet_near)) else 0.0) \n		+ (0.5 if g.has_meta("mediated") else 0.0) - (0.3 if g.has_meta("argued") else 0.0)
+	var gr = g.data.get("group")
+	var mate := story.group_mate(g)
+	var mate_fed := mate != null and (mate.state == "fed" or mate.state == "asleep")
+	var group_tip := 0
+	var group_note := ""
+	if gr and gr.kind == "couple" and mate_fed:
+		st += 0.25
+		group_tip = 2
+		group_note = "a cozy evening for two"
+	if gr and gr.kind == "family" and not g.data.get("kid", false) and mate and mate.data.get("kid", false) and mate_fed and mate.pending().is_empty():
+		st += 0.5
+		group_tip = 3
+		group_note = "a very happy kid"
 	if g.data.get("critic", false):
 		st -= 0.75
 	if G_.gifts.get("starter", false):
@@ -582,6 +612,8 @@ func rate_guest(g: Guest) -> void:
 	g.stars = clampf(roundf(st * 2.0) / 2.0, 1.0, 5.0)
 	g.good = []
 	g.bad = []
+	if group_note != "":
+		g.good.append(group_note)
 	if warm >= 62.0:
 		g.good.append("lovely and warm")
 	elif warm < 40.0:
@@ -625,7 +657,7 @@ func rate_guest(g: Guest) -> void:
 			G_.critics = float(G_.get("critics", 0)) + 0.5   # kids tell everyone: good for your reputation
 	if N_.get("event", "") == "solstice":
 		tip = roundf(tip * 1.3)
-	g.tip = int(tip)
+	g.tip = int(tip) + group_tip   # a couple's evening, a happy kid
 
 
 ## The morning's money: rates everyone, pays the tips, counts the guests fed and the ratings (1.0 showMorning's guest half),
@@ -647,11 +679,13 @@ func settle() -> Dictionary:
 	return {"earned": earned, "served": served.size()}
 
 
-## 1.0 recordGuests(), the journal and the regulars (keepsakes, arcs and the logbook come with their PRs).
+## 1.0 recordGuests(): the journal and the regulars; Story adds the gifts, arcs, keepsakes and the logbook.
 func _record(served: Array) -> void:
 	var G_: Dictionary = GameState.g
+	story.record_start()
 	for g in guests:
 		if g.state == "none":
+			story.forget_unmet(g.data)
 			continue
 		var d: Dictionary = g.data
 		if d.get("unique", false) or d.get("companion", false) or d.get("character", false):
@@ -669,11 +703,13 @@ func _record(served: Array) -> void:
 			j.pref = D.PREF[d.pref].word
 		if d.has("trait") and D.TRAITS.has(d.trait):
 			j.trait = D.TRAITS[d.trait].word
+		story.record_guest(g, int(j.visits))
 		if not d.get("isStory", false) and g.stars >= 4.0 and not G_.regulars.any(func(r): return r.key == d.key) and randf() < 0.5:
 			G_.regulars.append({"key": d.key, "name": d.name, "role": d.role, "vo": d.get("vo", "gm1"), "voice": d.get("voice", 180), "likes": d.likes,
 				"catLover": d.get("catLover", false), "look": d.look, "pref": d.get("pref"), "carry": d.get("carry"), "trait": d.get("trait")})
 			if G_.regulars.size() > 8:
 				G_.regulars.pop_front()
+	story.record_end()   # the best guest may leave a keepsake on the mantel
 
 
 # ---------------------------------------------------------------- little effects
