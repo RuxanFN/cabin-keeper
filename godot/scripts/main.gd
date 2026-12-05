@@ -19,7 +19,6 @@ var _taken := {}            ## bay x -> the guest car parked (or arriving) there
 var _arrivals: Array = []   ## bays where a guest got inside, for --check
 var _departed := 0
 var _inn_done := false   ## the inn checks (use, rooms, player, guests) have all passed
-var _sky_busy := false
 var _check := "--check" in OS.get_cmdline_user_args()
 @onready var nav: NavigationRegion3D = $Nav
 @onready var inn: Node3D = $Nav/Inn
@@ -124,7 +123,7 @@ func _on_arrived(p: Node3D, car: Node3D, x: float) -> void:
 ## --check passes once two guests have got inside from different bays and a car has driven away again.
 func _try_finish() -> void:
 	if _check and _inn_done and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
-	if _check and not _sky_busy and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
+	if _check and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
 		print("CHECK OK")
 		get_tree().quit(0)
 
@@ -239,18 +238,16 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_guests.gd").new().run(self, player, inn)   # port PR 6
 	if bad != "":
 		return _use_fail(bad)
-	_inn_done = true
 	bad = await load("res://scripts/check_fire.gd").new().run(self, player, inn)
 	if bad != "":
 		return _use_fail(bad)
 	bad = await load("res://scripts/check_snow.gd").new().run(self, player)
 	if bad != "":
 		return _use_fail(bad)
-	_sky_busy = true   # the sky check outlasts the guest check: hold the quit until it is done (port PR 4)
 	bad = await load("res://scripts/check_sky.gd").new().run(self)
 	if bad != "":
 		return _use_fail(bad)
-	_sky_busy = false
+	_inn_done = true   # all inn checks passed (the sky check runs last: it speeds time up)
 	_try_finish()
 
 

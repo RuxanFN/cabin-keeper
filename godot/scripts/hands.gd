@@ -490,16 +490,14 @@ func _build_shovel(g: Node3D) -> bool:
 
 ## Mittens for what was just built (1.0 addArms).
 func _dress(g: Node3D, key: String) -> void:
+	if carried.has(key):
+		return
 	if key == "log":   # carried in the right fist (1.0 HANDS.log)
 		var la := _make_arm({"at": Vector3(0.07, -0.04, 0.06), "dir": Vector3(0.5, -0.45, 0.8), "roll": 1.5, "pose": "grip"}, false)
 		if la:
 			g.add_child(la)
 		return
 	if g.has_meta("arms"):   # on the held group, not the shovel: the forearms keep reaching back to the shoulders (_shovel_pose)
-	if carried.has(key):
-		return
-	if g.has_meta("arms"):
-		var host := g.get_node("spivot")
 		for spec in g.get_meta("arms"):
 			var a := _make_arm(spec, spec.left)
 			if a:

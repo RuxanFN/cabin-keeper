@@ -17,14 +17,10 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 2 | The cabin and its furniture | `claude/port-cabin` | #87 | in review |
 | 3 | Player, hands, interaction, HUD | `claude/port-player` | #88 | in review |
 | 21 | Title, splash, intro, cheats | `claude/port-title-318a53` | #86 | in review |
-| 4 | Night clock, sky, lights | `claude/port-sky-d2c3c0` | #90 | in review (finished by Christian's Claude) |
-| 5 | Fire, wood, warmth | `claude/port-fire-*` | draft | in progress |
-| 4 | Night clock, sky, lights | `claude/port-sky-*` | draft | in progress |
+| 4 | Night clock, sky, lights | `claude/port-sky-d2c3c0` | #90 | in review |
 | 5 | Fire, wood, warmth | `claude/port-fire-7f37ef` | #89 | in review |
-| 6 | Guests: arrive, sit, needs, leave | `claude/port-guests-*` | draft | in progress |
-| 6 | Guests: arrive, sit, needs, leave | `claude/port-guests` | #91 (draft) | in progress |
-| 7 | Cooking | `claude/port-cooking-*` | draft | in progress |
-| 7 | Cooking | `claude/port-cooking-67c1be` | draft (see below) | in progress |
+| 6 | Guests: arrive, sit, needs, leave | `claude/port-guests` | #91 | in review |
+| 7 | Cooking | `claude/port-cooking-67c1be` | #92 | in review |
 | 8-20, 22, 23 | | | | not started |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.
