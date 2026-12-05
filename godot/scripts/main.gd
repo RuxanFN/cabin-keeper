@@ -123,7 +123,6 @@ func _on_arrived(p: Node3D, car: Node3D, x: float) -> void:
 ## --check passes once two guests have got inside from different bays and a car has driven away again.
 func _try_finish() -> void:
 	if _check and _inn_done and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
-	if _check and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
 		print("CHECK OK")
 		get_tree().quit(0)
 
