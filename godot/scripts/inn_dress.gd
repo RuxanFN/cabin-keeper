@@ -166,7 +166,7 @@ func _place(p: Array) -> Node3D:
 	if piece == null:
 		return null
 	piece.name = String(p[0]).split(":")[1]
-	piece.transform = Transform3D(Basis(Vector3.UP, p[2]).scaled(p[3]), p[1])
+	piece.transform = Transform3D(Basis(Vector3.UP, p[2]) * Basis.from_scale(p[3]), p[1])
 	model.add_child(piece, true)
 	_dress(piece, p[0])
 	if p[4] != "":
@@ -526,7 +526,7 @@ func _pile_logs() -> void:
 			var l := clone("items:Item_log")
 			l.name = "PileLog%d" % i
 			var yaw := PI / 2 + (i % 3 - 1) * 0.06
-			l.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.78, 0.95, 0.95)),
+			l.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(1.78, 0.95, 0.95)),
 				WOODPILE_AT + Vector3(-0.66 + k * 0.22 + row * 0.11, 0.12 + row * 0.19, 0))
 			model.add_child(l)
 			_pile.append(l)
@@ -685,7 +685,7 @@ func _sled_logs() -> void:
 	for i in 3:
 		var l := clone("items:Item_log")
 		var d: Array = [[-0.11, 0.25, 0.4], [0.11, 0.25, 1.9], [0.0, 0.44, 3.1]][i]
-		l.basis = Basis.from_euler(Vector3(d[2], PI / 2 + (i - 1) * 0.04, 0.0), EULER_ORDER_YXZ).scaled(Vector3(1.5, 0.95, 0.95))
+		l.basis = Basis.from_euler(Vector3(d[2], PI / 2 + (i - 1) * 0.04, 0.0), EULER_ORDER_YXZ) * Basis.from_scale(Vector3(1.5, 0.95, 0.95))
 		l.position = Vector3(d[0], d[1], 0.12 + (i - 1) * 0.03)
 		sled.add_child(l)
 

@@ -10,7 +10,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Bed texture messed up (scripts/bed_quilt.gd: 1.0 draped quilt and puffed pillows)
 - [ ] Snow spawns inside the cabin
 - [ ] Curtain way too far out (parity shots of the three windows match 1.0 with curtains drawn back; may only show when drawn shut, not reproduced)
-- [ ] The logs in the holder (log rack / hands) are stretched
+- [x] The logs in the holder (scale was applied in world axes; now local like 1.0, scripts/inn_dress.gd)
 - [x] Weird block coming out of the indoor rocking chair (the spike's extra throw slab removed; the model has its own)
 - [ ] Blankets don't cover customers when they are sleeping
 - [ ] Hot cocoa mug holding model is backwards
