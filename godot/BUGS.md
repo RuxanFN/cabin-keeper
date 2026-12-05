@@ -40,3 +40,13 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Knocking animation a bit weird (the new axe and NPC face animations are better than 1.0, keep them)
 - [x] A lot of sound effects missing, mostly for minigames and actions (every 1.0 sound with a Godot counterpart is hooked; drafts, boarding up and fainting are not ported so nail and faint stay unused)
 - [x] Biscuit's meow never heard
+
+## D. Models and characters (parity session; before/after shots in `screenshots/parity/d_before` and `d_after`)
+- [ ] 1. The road clips through the house
+- [ ] 2. Sauna roof has holes
+- [ ] 3. Doghouse roof is detached
+- [ ] 4. Logs against the sauna use outdated models (use the newer ones as in 1.0)
+- [ ] 5. Move the car parking station outside the gated fence so it does not clip the fence
+- [x] 6. Every other footstep print is black (mirrored prints have reversed winding, so the engine flipped their normal; `npc_prints.gd` undoes that, and prints get the snow's night floor; `prints_zoom.png` before/after, `tools/print_shots.gd`)
+- [ ] 7. The delivery man's legs detach from his body
+- [ ] 8. Hand lighting is broken on several models, especially holding the shovel and firewood
