@@ -93,7 +93,9 @@ func _physics_process(dt: float) -> void:
 		_shape.position.y = h * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
 	var speed := SPEED * (RUN if Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4 else 1.0) * (1.0 - crouch * 0.5)
-	var v := transform.basis * Vector3(dir.x, 0, dir.y) * speed
+	rotation.x = 0.0   # the body only ever turns about the vertical: a stray pitch or roll (look_at, a car's tilt) made W walk at an angle
+	rotation.z = 0.0
+	var v := Basis(Vector3.UP, rotation.y) * Vector3(dir.x, 0, dir.y).limit_length(1.0) * speed
 	velocity.x = v.x
 	velocity.z = v.z
 	_step_up(Vector3(v.x, 0, v.z) * dt)
