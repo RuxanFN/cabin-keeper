@@ -31,6 +31,7 @@ func _ready() -> void:
 	_prompt = _label(root, Control.PRESET_CENTER_BOTTOM, Vector2(0, -90), HORIZONTAL_ALIGNMENT_CENTER)
 	_clock = _label(root, Control.PRESET_TOP_RIGHT, Vector2(-24, 48), HORIZONTAL_ALIGNMENT_RIGHT)
 	_note = _label(root, Control.PRESET_CENTER_TOP, Vector2(0, 60), HORIZONTAL_ALIGNMENT_CENTER)
+	root.add_child(ChoreIcons.new())   # the survival warnings, one row of pixel icons (port PR 18)
 	_hotbar = HBoxContainer.new()
 	_hotbar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_hotbar.position += Vector2(24, -50)

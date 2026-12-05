@@ -448,7 +448,7 @@ func _tick_and_repaint(now: float) -> void:
 	if pl.kind == "jobs":
 		lists = [NbContent.jobs(), NbContent.guest_rows()]
 		var ticks: Dictionary = GameState.n.get_or_add("nbTicks", {})
-		var all := lists[0] + lists[1]
+		var all: Array = lists[0] + lists[1]
 		if open and k > 0.9 and now - _last_tick > 320.0:
 			for e in all:
 				if e.get("state", "") == "done" and not ticks.has(e.key):

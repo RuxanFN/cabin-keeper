@@ -78,9 +78,9 @@ func _draw_list(x: NbInk, list: Array, now: float) -> void:
 	# how many rules each entry takes; on a busy night the pencilled hints go first, then the writing shrinks a little
 	var rows := func(e: Dictionary, subs: bool, fs: float) -> int:
 		var ind := 84 if e.kind == "need" else 50 if e.kind == "task" else 34 if e.kind == "next" else 0
-		var n: int = 1 if e.kind == "head" or e.kind == "guest" else x.wrap(e.text, right - left - ind, fs, true).size()
+		var n: int = 1 if e.kind == "head" or e.kind == "guest" else x.wraps(e.text, right - left - ind, fs, true).size()
 		if subs and e.get("sub", "") != "" and e.kind != "guest":
-			n += mini(3, x.wrap(e.sub, right - left - ind, F.small).size())
+			n += mini(3, x.wraps(e.sub, right - left - ind, F.small).size())
 		return n
 	var subs := true
 	var fs: float = F.body
@@ -106,7 +106,7 @@ func _draw_list(x: NbInk, list: Array, now: float) -> void:
 				var bx := left + ind + 16
 				var tx := bx + 34
 				var by := -fs * 0.32
-				var lines := x.wrap(e.text, right - tx, fs, true)
+				var lines: Array = x.wraps(e.text, right - tx, fs, true)
 				x.box(bx, by, 11, e.key)
 				var ticked: bool = ticks.has(e.key)
 				var an: float = float(nb.anim.get(e.key, 0.0)) if nb else 0.0
@@ -136,7 +136,7 @@ func _draw_list(x: NbInk, list: Array, now: float) -> void:
 							x.line(Vector2(tx - 4, i * lh - fs * 0.32 + w * 3), Vector2(tx + lw + 4, i * lh - fs * 0.3 - w * 2), Color(31 / 255.0, 38 / 255.0, 66 / 255.0, 0.7), 2.5)
 				var n := lines.size()
 				if subs and e.get("sub", "") != "":   # what it takes, pencilled underneath
-					var sub := x.wrap(e.sub, right - tx, F.small).slice(0, 3)
+					var sub := x.wraps(e.sub, right - tx, F.small).slice(0, 3)
 					for i in sub.size():
 						x.text(sub[i], tx, (n + i) * lh, F.small, Color(56 / 255.0, 50 / 255.0, 46 / 255.0, 0.5) if dim else NbInk.PENCIL)
 					n += sub.size()
@@ -148,13 +148,13 @@ func _draw_list(x: NbInk, list: Array, now: float) -> void:
 					x.text("· " + e.sub, left + 16 + NbInk.tw(e.text, gs, true), 0, F.small, NbInk.PENCIL)
 				y += lh
 			"next":
-				var lines := x.wrap(e.text, right - left - 34, fs)
+				var lines: Array = x.wraps(e.text, right - left - 34, fs)
 				x.arrow(left + 10, -fs * 0.3)
 				for i in lines.size():
 					x.text(lines[i], left + 34, i * lh, fs, Color("6E3F22"))
 				y += lh * lines.size()
 			"note":
-				var lines := x.wrap(e.text, right - left - 8, fs).slice(0, 3)
+				var lines: Array = x.wraps(e.text, right - left - 8, fs).slice(0, 3)
 				for i in lines.size():
 					x.text(lines[i], left + 4, i * lh, fs, NbInk.PENCIL)
 				y += lh * lines.size()
@@ -327,7 +327,7 @@ func _notes(x: NbInk) -> void:   # what has happened tonight, newest first: the 
 	var row := 0
 	var tx := left + 96
 	for nt in notes:
-		var L := x.wrap(nt.text, right - tx, NbInk.FS.small).slice(0, 3)
+		var L := x.wraps(nt.text, right - tx, NbInk.FS.small).slice(0, 3)
 		if row + L.size() > NbInk.ROWS:
 			break
 		if row:
@@ -350,7 +350,7 @@ func _controls(x: NbInk) -> void:
 	var fs: float = NbInk.FS.body * 0.86
 	for r in rows:
 		x.text(r[0], left, NbInk.rule(row), fs, NbInk.BROWN, true)
-		for ln in x.wrap(r[1], right - left - 190, fs):
+		for ln in x.wraps(r[1], right - left - 190, fs):
 			x.text(ln, left + 190, NbInk.rule(row), fs, NbInk.INK)
 			row += 1
 	x.pine(NbInk.W - 86, NbInk.H - 66, 34)
@@ -420,7 +420,7 @@ func _log(x: NbInk) -> void:
 			name = name.substr(0, name.length() - 2) + "."
 		x.text(name, tx, NbInk.rule(row), NbInk.FS.head, NbInk.BROWN if known else Color(0.29, 0.17, 0.11, 0.6), true)
 		if known:
-			var role := x.wrap(r.role, right - tx, NbInk.FS.small).slice(0, 2)
+			var role := x.wraps(r.role, right - tx, NbInk.FS.small).slice(0, 2)
 			for k in role.size():
 				x.text(role[k], tx, NbInk.rule(row + 1 + k), NbInk.FS.small, NbInk.PENCIL)
 			var night = GameState.g.get("logbook", {}).get(r.key)
@@ -469,7 +469,7 @@ func _quests(x: NbInk) -> void:
 		var what: String = ("%s: done! Tell them." % S.t) if e.Q.st == "ready" else \
 			(S.goal + ((" (%d/%d)" % [int(e.Q.get("prog", 0)), int(S.n)]) if int(S.n) > 1 else "")) if e.Q.st == "active" else "Waiting for their next visit."
 		var fs: float = NbInk.FS.body * 0.82
-		var lines := x.wrap(what, right - left, fs, true).slice(0, 2)
+		var lines: Array = x.wraps(what, right - left, fs, true).slice(0, 2)
 		for k in lines.size():
 			x.text(lines[k], left, NbInk.rule(row + 2 + k), fs, NbInk.RED if e.Q.st == "ready" else NbInk.INK, true)
 	for i in list.size() - 1:
@@ -536,7 +536,7 @@ func _fish(x: NbInk) -> void:
 			x.text(" · ×%d" % n if NbInk.tw(cw, NbInk.FS.small) > right - tx - lw else cw, tx + lw, NbInk.rule(row + 1), NbInk.FS.small, NbInk.PENCIL)
 		var note: String = F.desc if known else "They say something golden lives down there." if k == "golden" else \
 			"Ada wrote about something old and whiskered, deep down." if k == "sturgeon" else "Not caught yet."
-		var nl := x.wrap(note, right - left, NbInk.FS.small).slice(0, 3)
+		var nl := x.wraps(note, right - left, NbInk.FS.small).slice(0, 3)
 		for j in nl.size():
 			x.text(nl[j], left, NbInk.rule(row + 2 + j), NbInk.FS.small, NbInk.INK if known else NbInk.PENCIL)
 		if have:

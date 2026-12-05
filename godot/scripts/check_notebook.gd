@@ -42,8 +42,10 @@ func _until(cond: Callable, max := 240) -> bool:
 
 func _run(inn: Node3D) -> String:
 	var nb := inn.get_node_or_null("Notebook") as Notebook
-	if nb == null:
-		return "no Notebook under the inn"
+	if nb == null:   # the street scene the checks run in has no notebook of its own
+		nb = Notebook.new()
+		nb.name = "Notebook"
+		inn.add_child(nb)
 	var hands: Hands = (get_tree().get_first_node_in_group("player") as Node).hands
 	if nb.busy():
 		return "the notebook says it is busy before anything is going on"
@@ -105,8 +107,9 @@ func _run(inn: Node3D) -> String:
 	var notes: Array = GameState.n.get("nbNotes", [])
 	if notes.is_empty() or notes[0].text != tag or String(notes[0].clock).is_empty():
 		return "the toast did not land in the notes (%s)" % [notes]
+	var count := notes.size()
 	nb.add_note(tag)
-	if GameState.n.nbNotes.size() != 1:
+	if GameState.n.nbNotes.size() != count:
 		return "the same note twice in a row was written twice"
 	# a job the game marked done ticks itself off while the book is in view
 	GameState.n.chores.fire = true

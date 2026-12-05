@@ -71,7 +71,7 @@ func text(s: String, x: float, y: float, size: float, k: Color, bold := false, a
 
 
 ## nbWrap: break `s` into lines no wider than `w` at `size`.
-func wrap(s: String, w: float, size: float, bold := false) -> Array:
+func wraps(s: String, w: float, size: float, bold := false) -> Array:
 	var out := []
 	var line := ""
 	for wd in s.split(" "):
@@ -183,10 +183,10 @@ func sprite(name: String, cx: float, cy: float, size: float, faded := false) -> 
 ## nbSteps: numbered steps, one ruled line each (a long one runs on); smaller writing if they would run off the page.
 func steps(list: Array, left: float, right: float, row: int) -> int:
 	var fs: float = FS.body * 0.86
-	while fs > 22 and row + list.reduce(func(n, st): return n + wrap(st, right - left - 44, fs, true).size(), 0) > ROWS:
+	while fs > 22 and row + list.reduce(func(n, st): return n + wraps(st, right - left - 44, fs, true).size(), 0) > ROWS:
 		fs -= 1
 	for i in list.size():
-		var lines := wrap(list[i], right - left - 44, fs, true)
+		var lines: Array = wraps(list[i], right - left - 44, fs, true)
 		text("%d." % (i + 1), left, rule(row), fs, BROWN, true)
 		for j in lines.size():
 			text(lines[j], left + 40, rule(row + j), fs, INK, true)
@@ -195,23 +195,23 @@ func steps(list: Array, left: float, right: float, row: int) -> int:
 
 
 func red_note(s: String, left: float, right: float, row: int) -> int:   ## nbRedNote
-	var l := wrap(s, right - left, FS.small)
+	var l: Array = wraps(s, right - left, FS.small)
 	for i in l.size():
 		text(l[i], left, rule(row + i), FS.small, RED)
 	return row + l.size()
 
 
 func pencil(s: String, left: float, right: float, row: int, maxl := 3) -> int:   ## nbPencil
-	var l := wrap(s, right - left, FS.small).slice(0, maxl)
+	var l: Array = wraps(s, right - left, FS.small).slice(0, maxl)
 	for i in l.size():
 		text(l[i], left, rule(row + i), FS.small, PENCIL)
 	return row + l.size()
 
 
 func locked(s: String, left: float, right: float, row: int) -> int:   ## nbLocked: "not learned yet" in a dashed box
-	var l := wrap(s, right - left - 30, FS.small)
+	var l: Array = wraps(s, right - left - 30, FS.small)
 	var top := rule(row) - 34
-	var h := l.size() * LH - 4.0
+	var h: float = l.size() * LH - 4.0
 	var r := Rect2(left - 6, top, right - left + 6, h)
 	var k := Color(0.29, 0.17, 0.11, 0.55)
 	c.draw_dashed_line(r.position, Vector2(r.end.x, r.position.y), col(k), 2.5, 9.0)
