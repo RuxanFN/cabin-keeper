@@ -286,6 +286,7 @@ func toggle_curtain(i: int) -> void:
 	while a.size() <= i:
 		a.append(false)
 	a[i] = not bool(a[i])
+	Sfx.play("page_up")   # 1.0 SFX.page: the curtain rustles
 	GameState.g.curtains = a
 	GameState.save_game()
 
@@ -348,6 +349,7 @@ func pick_up(key: String) -> void:
 		return
 	var cam: Camera3D = get_tree().get_first_node_in_group("player").cam
 	_carry = key
+	Sfx.play("pickup")
 	var p: Node3D = _plants[key]
 	p.reparent(cam, false)
 	p.transform = Transform3D(Basis(Vector3.UP, 0.4).scaled(Vector3.ONE * 0.7), CARRY_AT)   # low in front of you, clear of the crosshair
@@ -399,6 +401,7 @@ func set_down_at(at: Vector3, yaw: float) -> bool:
 	var a: Array = [snappedf(l.x, 0.001), snappedf(l.y, 0.001), snappedf(l.z, 0.001), snappedf(yaw, 0.01)]
 	GameState.g.decoAt[_carry] = a
 	GameState.g.learned["decoMoved"] = true
+	Sfx.play("thud")
 	_carry = ""
 	_place_plants()
 	GameState.save_game()

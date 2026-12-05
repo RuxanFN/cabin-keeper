@@ -321,6 +321,8 @@ func open_for_the_night() -> void:
 	if GameState.n.get("open", false):
 		return
 	GameState.n.open = true
+	Sfx.play("wood")
+	get_tree().create_timer(0.12).timeout.connect(func(): Sfx.play("ding"))
 	_toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")
 
 

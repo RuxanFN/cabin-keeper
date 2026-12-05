@@ -70,6 +70,7 @@ var toss_t := -1.0
 var z_t := 0.5
 var eyes_shut := false
 var knock_anim := 0.0
+var _knock_sounded := false
 var shawl := false
 var hearth = null              ## the hearth walk belongs to a later PR; Faces and the check read these
 var arguing := false
@@ -643,17 +644,31 @@ func tick(dt: float, t: float) -> void:
 			head.rotation.y = lerpf(head.rotation.y, clampf(ang, -0.9, 0.9), dt * 3.0)
 
 
+const KNOCK_LEN := 1.3   ## the arm comes up, three raps on the door (the sound's own 0.3, 0.5, 0.7 s), and goes down again
+
+
 func _knocking(dt: float) -> void:
 	next_knock -= dt
 	if next_knock <= 0.0:
 		next_knock = 11.0
-		knock_anim = 0.9
+		knock_anim = KNOCK_LEN
+		_knock_sounded = false
 		mgr.toast("Someone is knocking at the door.")
 	if knock_anim > 0.0:
 		knock_anim -= dt
-		arms[1].rotation.x = -1.3 + sin(knock_anim * 22.0) * 0.25
+		var t := KNOCK_LEN - knock_anim
+		var raise := _smooth01(t / 0.28) * (1.0 - _smooth01((t - 1.0) / 0.28))
+		var rap := 0.0
+		for i in 3:
+			rap = maxf(rap, 1.0 - absf(t - (0.3 + 0.2 * i)) / 0.07)
+		if t >= 0.3 and not _knock_sounded:
+			_knock_sounded = true
+			Sfx.play("knock", global_position)
+		arms[1].rotation = Vector3(-0.95 * raise, 0.0, -0.07 + 0.12 * raise)
+		elbows[1].rotation.x = lerpf(-0.15, -1.3, raise) + rap * 0.45 * raise   # the forearm snaps at the door
 		if knock_anim <= 0.0:
-			arms[1].rotation.x = 0.0
+			arms[1].rotation = Vector3(0, 0, -0.07)
+			elbows[1].rotation.x = -0.15
 
 
 func _arriving(dt: float) -> void:

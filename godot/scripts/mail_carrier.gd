@@ -352,6 +352,7 @@ func arrive() -> void:
 	i = 0
 	GameState.g["crateOrder"] = maxi(0, ordered() - crates.size())
 	GameState.save_game()
+	Sfx.play("ding")
 	host.note("Hob the mail carrier brought your supplies up to the porch steps.")
 
 

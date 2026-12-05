@@ -46,6 +46,12 @@ func _ready() -> void:
 		var d = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			index = d
+	# Load every baked variant on worker threads now, so the first chop or knock does not hitch on a disk read.
+	for name in index:
+		for i in int(index[name]):
+			var path := "%s%s_%d.wav" % [BAKED, name, i]
+			if ResourceLoader.exists(path):
+				ResourceLoader.load_threaded_request(path)
 	for k in POOL:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
@@ -138,6 +144,9 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX") -> 
 ## 1.0's crouch (.45), run (1.2) and NPC scale. Someone else's foot plays from where it lands.
 ## shortcut: no snow-depth test (the porch is always boards, the yard always the shallow crunch), no stereo pan.
 func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) -> void:
+	for c in get_tree().get_nodes_in_group("player_car"):   # the keeper's own boots stay quiet while the wagon drives
+		if c.driving and not npc and vol == 1.0:
+			return
 	var inn := _inn()
 	var q := inn.to_local(at) if inn else at
 	var out := Fire.outside_at(q.x, q.z)
@@ -150,6 +159,14 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 			kind = "step_boards"
 	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0)
 	play(kind, at if npc or vol != 1.0 else null, v)
+	if (kind == "step_dock" and randf() < 0.2) or (kind == "step_in" and not npc and vol == 1.0 and randf() < 0.08):
+		play("creak_small")   # 1.0: the dock complains now and then, and so do the cabin's own boards under the keeper
+
+
+func land(at: Vector3) -> void:
+	var inn := _inn()
+	var q := inn.to_local(at) if inn else at
+	play("land_out" if Fire.outside_at(q.x, q.z) else "land_in")
 
 
 func voice(base := 440.0) -> void:   ## 1.0 SFX.voice(base): a talking blip on the Voice bus at the speaker's pitch

@@ -140,6 +140,7 @@ func full_why() -> String:
 
 
 func take_bowl(b: Dictionary) -> void:
+	Sfx.play("ladle")
 	var n := _n()
 	if n.get("bowl"):
 		if not n.has("spareBowls"):
@@ -487,6 +488,7 @@ func _tick(dt: float) -> void:
 			if n.has("chores"):
 				n.chores["soup"] = true
 			_note("The %s is ready. It smells like Ada's." % Recipes.RECIPES[n.potDish].name.to_lower())
+			Sfx.play("gift")
 	var P: Dictionary = n.get("pot2", {})
 	if GameState.has_up("pot2") and not P.is_empty():
 		if P.state == "cooking" and fire >= 25.0:
@@ -496,6 +498,7 @@ func _tick(dt: float) -> void:
 				P.readyT = 0.0
 				P.bowls = 3 if GameState.has_up("bigpot") else 2
 				_note("The slow pot of %s is ready." % Recipes.RECIPES[P.dish].name.to_lower())
+				Sfx.play("ding")
 		if P.state == "ready":
 			var was2 := float(P.readyT)
 			P.readyT = was2 + dt * (0.5 if fire > 50.0 else 1.0)

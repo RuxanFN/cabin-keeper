@@ -11,7 +11,7 @@ const ARM_SCALE := 1.7                           ## held things are drawn a bit 
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
 const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
-const NAMES := {"log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
+const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
 ## 1.0 SEATS_FP: holds worked out from the model itself, so the mitten closes round the real handle. `part`/`toward` are
 ## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
 const SEATS_FP := {
@@ -45,6 +45,8 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	clone_item("", false)   # load both model files now, not on the first pick-up
+	clone_item("", true)
 	var layer := CanvasLayer.new()
 	layer.layer = 1   # over the 3D world, under the HUD (layer 2)
 	add_child(layer)
@@ -146,6 +148,8 @@ func inv_items() -> Array:
 		a.append("shovel")
 	if g.get("hasRod"):
 		a.append("rod")
+	if int(GameState.n.get("wood", 0)) > 0:
+		a.append("wood")   # split firewood you hold (1.0 invItems): the hearth, the brazier and the fire pit take it
 	if GameState.n.get("log"):
 		a.append("log")   # a log carried from the woodpile (1.0 invItems)
 	if GameState.n.get("lantern"):
@@ -433,6 +437,14 @@ func _build(key: String) -> Node3D:
 			o.rotation = Vector3(0.3, 0.9, 0.25)
 			o.position = Vector3(0.02, -0.05, 0.02)
 			g.add_child(o)
+		"wood":
+			var fw := clone_item("Item_firewood")
+			if fw == null:
+				return null
+			fw.scale = Vector3.ONE * 0.6
+			fw.rotation = Vector3(0.35, 0.95, 0.3)
+			fw.position = Vector3(0.02, -0.04, 0.05)
+			g.add_child(fw)
 		"lantern":
 			var l := clone_item("Item_lantern")
 			if l == null:
@@ -503,8 +515,8 @@ func _build_shovel(g: Node3D) -> bool:
 func _dress(g: Node3D, key: String) -> void:
 	if carried.has(key):
 		return
-	if key == "log":   # carried in the right fist (1.0 HANDS.log)
-		var la := _make_arm({"at": Vector3(0.07, -0.04, 0.06), "dir": Vector3(0.5, -0.45, 0.8), "roll": 1.5, "pose": "grip"}, false)
+	if key == "log" or key == "wood":   # carried in the right fist (1.0 HANDS.log / HANDS.firewood)
+		var la := _make_arm({"at": Vector3(0.07, -0.04, 0.06) if key == "log" else Vector3(0.06, -0.04, 0.07), "dir": Vector3(0.5, -0.45, 0.8), "roll": 1.5, "pose": "grip"}, false)
 		if la:
 			g.add_child(la)
 		return

@@ -108,6 +108,8 @@ func _ready() -> void:
 		var ps: Node = load("res://tools/pond_shots.gd").new()
 		ps.dir = args[args.find("--pond-shots") + 1]
 		add_child(ps)
+	if "--perf-walk" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
+		add_child(load("res://tools/perf_walk.gd").new())
 	if "--check" in args and not by_car:
 		Engine.time_scale = 4.0
 		car.interact(player)

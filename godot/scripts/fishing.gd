@@ -171,6 +171,7 @@ func press() -> void:
 		phase = "wait"
 		t = 0.0
 		bite_at = bite_delay() + 2.5
+		Sfx.play("wood")
 		_note("TOO EARLY. It was only a nibble. It swam off.")
 	elif phase == "bite":
 		phase = "reel"
@@ -187,6 +188,7 @@ func press() -> void:
 		ty = 36.0
 		ft = 0.0
 		vx = 1.0
+		Sfx.play("thud")
 		_note("HOOKED! Follow it with the mouse, hold E to reel.")
 
 
@@ -250,6 +252,7 @@ func _process(dt: float) -> void:
 			if t > bite_at:
 				phase = "bite"
 				Sfx.play("plop")
+				Sfx.play("thud")
 				t = 0.0
 				fish = pick_fish()
 				_note("BITE! Press E now!")
@@ -367,6 +370,7 @@ func land() -> void:
 	var first: bool = g.fish.caught[k] == 1
 	_show_catch(pond.make_fish(k))
 	pond.ring(at.x, at.z, 1.4)
+	Sfx.play("serve")   # 1.0 jackpotSound
 	var rl: String = FishData.RARITY[F.rarity].label
 	if k == "golden":
 		_note("GOLDEN TROUT! " + ("Legendary. A new page in your notebook. Hollis will never believe you." if first else "Another one! The pond likes you."))
