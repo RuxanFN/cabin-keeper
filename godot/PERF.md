@@ -32,3 +32,12 @@ Not compared with 1.0 in the browser: not measured.
   guests: merging static meshes by material (or MultiMesh for repeats) would cut draw calls again, but decor recolouring and the
   game's by-name lookups depend on the individual meshes, so it needs its own careful pass.
 - The film/tonemap pass was not profiled.
+
+## QA pass, 2026-12-05 (port-stack-10 plus fixes)
+Same tool (`-- --inn --perf-spots`, 1280x720 windowed, RX 6800 XT). Mean frame ms, before/after the `sky.gd` fix:
+hearth 13.7/7.4, table 15.8/10.2, porch 20.0/13.5, yard 16.8/11.3, yard looking at the woods 22.6/20.8, night snow indoors 14.2/11.4,
+night snow yard 17.3/16.8. The cause was `_frost_step` walking the whole inn tree with `find_children` every frame (4 ms, found with
+`--perf-bisect`); it is cached for 3 s now. Draw calls did not change. The title screen went from 8,044 to 3,747 draw calls (2 shadow
+cascades to 45 m and `PerfTune`). After the fix `--perf-bisect --perf-all` shows no single script above about 1.5 ms: `hud.gd` (1.5),
+`porch_snow.gd` (1.3), `keeper_prints.gd` (1.1) are the largest, within about 1 ms of the run-to-run noise.
+`tools/qa_soak.gd` (`-- --inn --qa-soak N`, or `0` to idle) prints node, orphan, memory and draw counts per Main menu/Continue trip.
