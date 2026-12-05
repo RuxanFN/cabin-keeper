@@ -14,6 +14,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	$Inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
+	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
 	_ground()
 	_pines()
 	var by_car := GameState.trip_from == "road"

@@ -301,6 +301,17 @@ const TRAVELERS = [
 	}
 ]
 
+const LIKES = {
+	"hollis": "stew",
+	"wren": "soup",
+	"opal": "porridge",
+	"teodor": "chowder",
+	"pip": "soup",
+	"barty": "stew",
+	"linnea": "porridge",
+	"mags": "soup"
+}
+
 const STORY_NIGHTS = {
 	"1": 0,
 	"3": 1,

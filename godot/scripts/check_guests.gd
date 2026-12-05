@@ -1,0 +1,130 @@
+extends Node
+## `--check` for port PR 6: two guests (cot and loft) walk up the path, knock, are let in, walk to their seats and sit, lose
+## patience, take a meal and a cocoa through `receive`, finish eating, go to sleep (one on the cot, one up the loft ladder),
+## and `settle()` pays their tips. Called by main.gd after the player check; run() returns "" or why it failed.
+
+var _fail := ""
+
+
+func run(host: Node, player: Node3D, inn: Node3D) -> String:
+	host.add_child(self)
+	var keep_g: Dictionary = GameState.g
+	var keep_n: Dictionary = GameState.n
+	GameState.g = GameState.fresh_game()
+	GameState.g.night = 2
+	GameState.g.up = {"cot": 1, "loft": 1}
+	GameState.n = GameState.fresh_night()
+	inn.dress.refresh()
+	Engine.time_scale = 4.0
+	var gs := Guests.new(inn, false)
+	inn.get_parent().add_child(gs)
+	var why := await _run(gs, player)
+	Engine.time_scale = 1.0
+	gs.clear_guests()
+	gs.queue_free()
+	GameState.g = keep_g
+	GameState.n = keep_n
+	inn.dress.refresh()
+	queue_free()
+	return why
+
+
+func _guest(gs: Guests, seat: int, carry) -> Guest:
+	var d := gs.generic_guest()
+	d.carry = carry
+	d.look.scale = 1.0   # the loft is too low for a tall guest
+	d.look.h = 1.0
+	d.look.w = 1.0
+	d.look.backpack = false
+	var g := gs.add_guest(d, seat)
+	g.avoid = null
+	g.needs = {"food": g.needs.food, "cocoa": {"t": 150.0, "max": 150.0, "done": false, "failed": false}}
+	g.knock_at = 0.0
+	return g
+
+
+## Wait (in game seconds) until cond is true.
+func _until(gs: Guests, cond: Callable, secs: float) -> bool:
+	var t0 := gs.now
+	while not cond.call():
+		if gs.now - t0 > secs:
+			return false
+		await get_tree().process_frame
+	return true
+
+
+func _run(gs: Guests, player: Node3D) -> String:
+	if gs.available_seats() != [0, 1, 3]:
+		return "seats %s, wanted [0, 1, 3] with the cot and loft bought" % [gs.available_seats()]
+	var a := _guest(gs, 1, "suitcase")
+	var b := _guest(gs, 3, null)
+	b.knock_at = 6.0
+	var ua: Usable = a.find_children("*", "Usable", false, false)[0]
+	if a.receive("soup", {"dish": "soup"}):
+		return "a guest still on the road took a bowl"
+	# they come up the path and knock
+	if not await _until(gs, func(): return a.state == "knocking" and b.state == "knocking", 60.0):
+		return "the guests never reached the door (%s, %s)" % [a.state, b.state]
+	if a.position.z > 5.0 or a.position.z < 3.5 or absf(a.position.y - 0.07) > 0.01:
+		return "the knocking guest stands at %s, not on the porch by the door" % a.position
+	if a.carry == null or not a.carry_held or a.carry.get_parent() != a.elbows[0]:
+		return "the suitcase is not in the guest's hand"
+	if ua.label.call() != "E: let %s in" % a.data.name:
+		return "the door prompt was '%s'" % ua.label.call()
+	ua.interact(player)
+	if a.state != "arriving" or b.state != "arriving":
+		return "letting them in left %s and %s" % [a.state, b.state]
+	if not await _until(gs, func(): return a.state == "sitting" and b.state == "sitting", 60.0):
+		return "the guests never sat down (%s, %s)" % [a.state, b.state]
+	for g: Guest in [a, b]:
+		var s: Dictionary = gs.seat(g.seat)
+		if g.position.distance_to(Vector3(s.p.x, 0.02, s.p.z)) > 0.05:
+			return "%s sits at %s, not the seat %s" % [g.data.name, g.position, s.p]
+		if g.legs[0].rotation.x > -1.4 or g.knees[0].rotation.x < 1.4:
+			return "%s is not sat (thigh %.2f, knee %.2f)" % [g.data.name, g.legs[0].rotation.x, g.knees[0].rotation.x]
+		if absf(angle_difference(g.rotation.y, s.ry)) > 0.05:
+			return "%s faces %.2f, the seat faces %.2f" % [g.data.name, g.rotation.y, s.ry]
+	if a.carry.get_parent() != gs or a.carry.position.distance_to(Vector3(gs.seat(1).p.x, 0, gs.seat(1).p.z)) > 1.2:
+		return "the suitcase was not set down by the seat (at %s)" % a.carry.position
+	if a.mouth == null or a.face.rig == null:
+		return "the guest has no face to move"
+	# patience runs down; the wish bubble is up
+	var t0: float = a.needs.food.t
+	await get_tree().create_timer(1.0).timeout
+	if a.needs.food.t >= t0:
+		return "patience did not run down (%.2f)" % a.needs.food.t
+	if not a.bubble._sp.visible:
+		return "no wish bubble over a seated guest"
+	if ua.label.call() != "E: talk to %s" % a.data.name:
+		return "the talk prompt was '%s'" % ua.label.call()
+	# serving: a bowl, a bad second bowl, the cocoa
+	if not a.receive("soup", {"dish": "soup", "tier": "good", "ings": []}):
+		return "a seated guest refused a bowl"
+	if a.receive("soup", {"dish": "soup", "tier": "good", "ings": []}):
+		return "a fed guest took a second bowl"
+	if a.state != "fed" or not a.needs.food.done or a.lap == null:
+		return "after a bowl: state %s, food done %s, bowl in lap %s" % [a.state, a.needs.food.done, a.lap]
+	if not a.receive("cocoa") or not a.needs.cocoa.done:
+		return "the cocoa was not taken"
+	b.avoid = {"key": "onion", "word": "onions", "dishes": ["soup"]}
+	if not b.receive("stew", {"dish": "stew", "tier": "plain", "ings": ["onion", "turnip"]}) or not b.allergic or b.liked:
+		return "the allergic guest: allergic %s liked %s" % [b.allergic, b.liked]
+	b.receive("cocoa")
+	# they finish, and go to sleep: the first on the cot, the second up the ladder
+	if not await _until(gs, func(): return a.state == "asleep" and a.lying and b.state == "asleep" and b.in_loft, 120.0):
+		return "sleep: a %s lying %s anim '%s', b %s loft %s anim '%s' phase %s" % [a.state, a.lying, a.anim, b.state, b.in_loft, b.anim, b.loft.ph if b.loft else "-"]
+	if a.position.distance_to(Vector3(-3.55, 0.43 + 0.16, 0.72)) > 0.1 or absf(a.rotation.x + PI / 2.0) > 0.01:
+		return "the cot sleeper is at %s turned %s" % [a.position, a.rotation]
+	if b.position.y < 2.4 or absf(b.position.x - 3.52) > 0.1:
+		return "the loft sleeper is at %s" % b.position
+	if a.blanket == null or not a.blanket.visible or b.blanket == null:
+		return "no quilt over the sleepers"
+	# the morning: stars and tips
+	var coins: int = GameState.g.coins
+	var r := gs.settle()
+	if r.served != 2 or r.earned <= 0 or GameState.g.coins != coins + r.earned or GameState.g.ratings != 2:
+		return "settle gave %s, coins %d -> %d, ratings %d" % [r, coins, GameState.g.coins, GameState.g.ratings]
+	if a.stars < 3.0 or b.stars >= a.stars or not GameState.g.journal.has(a.data.key):
+		return "ratings: a %.1f (served well), b %.1f (allergic), journal %s" % [a.stars, b.stars, GameState.g.journal.keys()]
+	print("guests check ok: tips %d, stars %.1f and %.1f" % [r.earned, a.stars, b.stars])
+	return ""

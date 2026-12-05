@@ -1,0 +1,1275 @@
+class_name Guest
+extends Node3D
+## One guest (1.0 `guests[i]` plus its `g.p` person), in group `guests`. The node is the person: the 1.0 cabin's coordinates
+## are the Guests node's local space, so every number from cabin-keeper.html (SEATS, LOFT, door, path) is used as is.
+## `people.gltf` is dressed like `makePersonGLB`, walked with `gait`/`pathWalk`, sat with `poseSit`, hands placed with
+## `reachArm` and feet with `legIK`; all joints use XYZ euler order like three.js, so the 1.0 angles carry over.
+##
+## API for the cooking and cocoa PRs: `receive(kind, dish)` (see below). Everything else is driven by Guests.
+
+const D := preload("res://data/guests_data.gd")
+const HAND_OFF := Vector3(0, -0.255, 0.05)
+const APPROACH_S := 14.0                      ## guests set off this early so they knock on time
+const VARIANTS := ["Hair_short", "Hair_long", "Hair_bun", "Hair_pony", "Hair_curly", "Hair_braid", "Beard", "Beard_big",
+	"Mustache", "Glasses", "Earmuffs", "Antlers", "Goggles", "Coat_parka", "Coat_sweater", "Coat_cape", "Backpack",
+	"Pack_peddler"]
+const ING_AVOID := {"onion": "onion", "mushroom": "mushroom", "milk": "dairy", "cream": "dairy"}   ## 1.0 ING[i].avoid
+
+var mgr: Guests                 ## the manager
+var data: Dictionary           ## the traveler: key, name, role, likes, look, hello, trait, carry...
+var state := "none"            ## none, knocking, arriving, sitting, fed, asleep
+var seat := 0
+var needs := {}                ## need -> {t, max, done, failed}
+var avoid = null               ## {key, word, dishes} or null
+var knock_at := 0.0
+var next_knock := 0.0
+var approach := false
+var waited := false
+var t_arrive := 0.0            ## 1.0 g.t: counts up from a negative stagger once let in
+var path: Array = []
+var walk = null
+var walk_done := false
+var rise := false
+var rise_h := 0.5
+var sit_a = null
+var seated_at := 0.0
+var fed_at := 0.0
+var warm_sum := 0.0
+var warm_n := 0.0
+var liked := false
+var allergic := false
+var tier := "plain"
+var dish_key := ""
+var well_made := false
+var chef := false
+var lukewarm := false
+var full_recipe := false
+var cocoa := false
+var cocoa_perfect := false
+var cookie := false
+var cookie_tip := 0
+var pet_near := false
+var stars := 0.0
+var tip := 0
+var good: Array = []
+var bad: Array = []
+var talked := false
+var talked_pref := false
+var arrive_snow := 0.0
+var comp_t := 0.0
+var cat_t := 0.0
+var wait_needs := false
+var anim := ""                 ## "", tobed, toloft
+var lying := false
+var in_loft := false
+var climb = null
+var loft = null
+var pose := 0.0
+var pose_now := 0.0
+var toss_t := -1.0
+var z_t := 0.5
+var eyes_shut := false
+var knock_anim := 0.0
+var shawl := false
+var hearth = null              ## the hearth walk belongs to a later PR; Faces and the check read these
+var arguing := false
+var convo_mood := ""
+var lap: Node3D = null         ## the bowl in the lap while eating
+var lap_soup: MeshInstance3D = null
+var eat = null
+var eat_total := 0.0
+var carry: Node3D = null
+var carry_held := false
+var carry_at := "hand"
+var carrying := false
+var blanket: MeshInstance3D = null
+var bed_at := [-3.55, 0.0, 0.03]
+var speech = null              ## {text, shown, until}
+var talk_until := 0.0
+var face: Faces
+var bubble: GuestBubble
+
+var person: Node3D
+var torso: Node3D
+var head: Node3D
+var arms: Array = []
+var elbows: Array = []
+var legs: Array = []
+var knees: Array = []
+var mouth: MeshInstance3D = null
+var smile: Array = []
+var _mats := {}
+
+
+func _ready() -> void:
+	rotation_order = EULER_ORDER_XYZ
+	add_to_group("guests")
+
+
+## Build the person from `look` (1.0 makePersonGLB). Colours are 1.0's hex ints.
+func build() -> void:
+	var root: Node3D = load("res://assets/models/people.gltf").instantiate()
+	person = root.get_node("Person")
+	root.remove_child(person)
+	root.free()
+	add_child(person)
+	_dress(data.look)
+	var sc: float = data.look.get("scale", 1.0)
+	var w: float = data.look.get("w", 1.0)
+	var h: float = data.look.get("h", 1.0)
+	scale = Vector3(sc * w, sc * h, sc * w)
+	torso = _n("Torso")
+	head = _n("Head")
+	arms = [_n("ArmL"), _n("ArmR")]
+	elbows = [_n("ElbowL"), _n("ElbowR")]
+	legs = [_n("LegL"), _n("LegR")]
+	knees = [_n("KneeL"), _n("KneeR")]
+	for j in [torso, head] + arms + elbows + legs + knees:
+		j.rotation_order = EULER_ORDER_XYZ
+	arms[0].rotation.z = 0.07
+	arms[1].rotation.z = -0.07
+	var mid := _n("SmileMid")
+	if mid and shown(mid):
+		smile = [_n("SmileEndL"), _n("SmileEndR"), mid]
+		var sm := SphereMesh.new()
+		sm.radius = 0.03
+		sm.height = 0.06
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color.hex(0x4A1F1CFF)
+		mat.roughness = 0.6
+		sm.material = mat
+		mouth = MeshInstance3D.new()
+		mouth.mesh = sm
+		mouth.position = mid.position + Vector3(0, 0, 0.002)
+		mouth.scale = Vector3(1, 0.2, 0.4)
+		mouth.visible = false
+		mid.get_parent().add_child(mouth)
+	face = Faces.new(self)
+
+
+func _n(name: String) -> Node3D:
+	return person.find_child(name, true, false) as Node3D
+
+
+static func c(v) -> Color:
+	return v if v is Color else Color.hex((int(v) << 8) | 0xFF)
+
+
+func _dress(o: Dictionary) -> void:
+	var coat := c(o.coat)
+	var col := {"Skin": c(o.get("skin", 0xE0AC85)), "Coat": coat, "CoatDark": coat.darkened(0.28), "Trim": c(o.get("trim", 0xE2C28A)),
+		"Scarf": c(o.get("scarf", 0xC0392B)), "Hair": c(o.get("hair", 0x5A3720)), "Hat": c(o.get("hatColor", 0x8E3B35)),
+		"HatTrim": c(o.get("hatTrim", 0xF4E8D4)), "Mitt": c(o.get("mitt", 0x6B4A35)), "Pants": c(o.get("pants", 0x3B3A4A)),
+		"Boots": c(o.get("boots", 0x5A3A26)), "Cape": c(o.get("capeColor", 0x3A2E5A))}
+	for mi in person.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m == null:
+				continue
+			var k := m.resource_name
+			if not _mats.has(k):
+				var cl := m.duplicate() as BaseMaterial3D
+				if col.has(k):
+					cl.albedo_color = col[k]
+				_mats[k] = cl
+			mi.set_surface_override_material(i, _mats[k])
+	for n in VARIANTS + D.PERSON_HATS.values():
+		_show(n, false)
+	for n in person.find_children("Armor_*", "Node3D", true, false):
+		n.visible = bool(o.get("armor", false))
+	for n in person.find_children("Costume_*", "Node3D", true, false):
+		n.visible = false   # costumes are the special visitors' (a later PR)
+	if o.get("armor", false):
+		for k in ["Scarf", "ScarfTail", "Button0", "Button1", "Button2", "CoatDetail", "BootCuffL", "BootCuffR"]:
+			_show(k, false)
+	var hat = o.get("hat")
+	if hat != null and D.PERSON_HATS.has(hat):
+		_show(D.PERSON_HATS[hat], true)
+	var style: String = o.get("hairStyle", "short")
+	var hair_free: bool = hat == null or hat == "crown"
+	if style != "bald" and hat != "helmet" and (hair_free or D.HAIR_UNDER_HATS.has(style)):
+		_show("Hair_" + style, true)
+	if o.get("bigBeard", false):
+		_show("Beard_big", true)
+	elif o.get("beard", false):
+		_show("Beard", true)
+	for k in ["Antlers", "Goggles"]:
+		if o.get(k.to_lower(), false) and (hat == null or hat == "crown"):
+			_show(k, true)
+	if o.get("cape", false):
+		_show("Coat_cape", true)
+	if o.get("peddlerPack", false):
+		_show("Pack_peddler", true)
+	elif o.get("mustache", false):
+		_show("Mustache", true)
+	if o.get("glasses", false):
+		_show("Glasses", true)
+	if o.get("earmuffs", false) and hat == null:
+		_show("Earmuffs", true)
+	var alt = o.get("coatStyle")
+	if alt != null and _n("Coat_" + alt):
+		_show("Coat_" + alt, true)
+		for k in ["CoatBody", "Button0", "Button1", "Button2"]:
+			_show(k, false)
+		if alt == "sweater":
+			_show("Scarf", false)
+			_show("ScarfTail", false)
+	if o.get("backpack", false) and style != "long":
+		_show("Backpack", true)
+
+
+func _show(n: String, on: bool) -> void:
+	var x := _n(n)
+	if x:
+		x.visible = on
+
+
+func par(v: Vector3) -> Vector3:
+	return get_parent().to_global(v)
+
+
+func pending() -> Array:
+	var out := []
+	for k in needs:
+		if not needs[k].done and not needs[k].failed:
+			out.append(k)
+	return out
+
+
+func _smooth01(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+
+func _ang_diff(a: float, b: float) -> float:
+	return atan2(sin(a - b), cos(a - b))
+
+
+# ---------------------------------------------------------------- poses (1.0 gait, standStill, poseSit, reachArm, legIK)
+
+## 1.0 gait(): a stride worked out from the walking speed and leg length so the planted foot stays put; W.ph counts the cycle.
+func gait(W: Dictionary, dt: float, v: float) -> void:
+	var amp := _smooth01(v / 0.85)
+	var rate := 2.2 + v * 3.8
+	var L := 0.64 * scale.y
+	var step_len := v * PI / rate
+	var hip_a := asin(clampf(step_len / (2.0 * L), 0.0, 0.6))
+	W.ph += dt * rate
+	for i in 2:
+		var ph: float = W.ph + PI * i
+		var s := sin(ph)
+		var swing := maxf(0.0, -cos(ph - 0.2))
+		var w := atan2(sin(ph), cos(ph))
+		var hip: float
+		if absf(w) <= PI / 2.0:
+			hip = asin(clampf(w / (PI / 2.0) * sin(hip_a), -1.0, 1.0))
+		else:
+			hip = hip_a * cos(w - signf(w) * PI / 2.0) * signf(w)
+		legs[i].rotation.x = lerpf(s * hip_a, hip, amp)
+		knees[i].rotation.x = (0.05 + swing * swing + maxf(0.0, -s) * maxf(0.0, cos(ph)) * 0.22) * amp + 0.03
+	var s0 := sin(W.ph)
+	var c0 := cos(W.ph)
+	var c2 := cos(W.ph * 2.0)
+	var a := sin(W.ph - 0.35)
+	var k := 1.0 - exp(-dt * 14.0)
+	var bag := 1.0 if carrying else 0.0
+	for i in 2:
+		var sd := 1.0 if i else -1.0
+		var sw := a * sd * (0.12 if (i == 0 and bag > 0.0) else 0.48) * amp
+		var tx := sw
+		var ty := -sd * maxf(0.0, sw) * 0.22
+		var tz := -sd * (0.07 + 0.03 * amp + (bag * 0.12 if i == 0 else 0.0)) + s0 * 0.015 * amp
+		var r: Vector3 = arms[i].rotation
+		arms[i].rotation = Vector3(r.x + (tx - r.x) * k, r.y + (ty - r.y) * k, r.z + (tz - r.z) * k)
+	var ke := 1.0 - exp(-dt * 12.0)
+	for i in 2:
+		var fwd := maxf(0.0, (1.0 if i else -1.0) * sin(W.ph - 0.35))
+		var held: bool = i == 0 and carrying
+		var bx := -0.1 if held else -0.18 - fwd * 0.5 * amp - 0.08 * amp
+		var by := 0.0 if held else (-1.0 if i else 1.0) * fwd * 0.25 * amp
+		elbows[i].rotation.x += (bx - elbows[i].rotation.x) * ke
+		elbows[i].rotation.y += (by - elbows[i].rotation.y) * ke
+	torso.position.y = (c2 * 0.5 - 0.5) * 0.028 * amp
+	torso.position.x = signf(legs[0].position.x if legs[0].position.x != 0.0 else 1.0) * c0 * 0.014 * amp
+	torso.rotation = Vector3(0.05 * amp, -s0 * 0.07 * amp, -s0 * 0.02 * amp)
+	head.rotation.y = s0 * 0.06 * amp
+	head.rotation.z = s0 * 0.015 * amp
+
+
+## Back to a relaxed stand: nothing left frozen mid-stride.
+func stand_still() -> void:
+	torso.rotation = Vector3.ZERO
+	torso.position = Vector3.ZERO
+	torso.scale = Vector3.ONE
+	head.rotation.z = 0.0
+	head.rotation.y = 0.0
+	for l in legs:
+		l.rotation.x = 0.0
+	for k in knees:
+		k.rotation.x = 0.03
+	arms[0].rotation = Vector3(0, 0, 0.07)
+	arms[1].rotation = Vector3(0, 0, -0.07)
+	for e in elbows:
+		e.rotation.x = -0.15
+		e.rotation.y = 0.0
+
+
+## 1.0 pathWalk(): along `path` at a steady pace, easing in and out, turning smoothly round corners. True when there.
+func path_walk(dt: float, speed := 0.9) -> bool:
+	var W = walk
+	if W == null:
+		var cum := [0.0]
+		for i in range(1, path.size()):
+			cum.append(cum[i - 1] + Vector2(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z).length())
+		W = {"s": 0.0, "cum": cum, "total": cum[cum.size() - 1], "ph": 0.0, "v": 0.0, "rise": 0.0 if rise else 1.0}
+		walk = W
+	if W.rise < 1.0:
+		W.rise = minf(1.0, W.rise + dt / 0.9)
+		pose_sit_blend(1.0 - W.rise * W.rise * (3.0 - 2.0 * W.rise), rise_h)
+		if W.rise < 0.6:
+			return false
+	var remain: float = W.total - W.s
+	var want: float = 0.0 if remain < 0.01 else speed * minf(1.0, remain / 0.55 + 0.2) * (0.55 + W.s * 1.5 if W.s < 0.3 else 1.0)
+	W.v = lerpf(W.v, want, 1.0 - exp(-dt * 5.0))
+	W.s = minf(W.total, W.s + W.v * dt)
+	var pos := _along(W, W.s)
+	var ahead := _along(W, minf(W.total, W.s + 0.5))
+	position.x = pos.x
+	position.z = pos.z
+	position.y = 0.0
+	var dx := ahead.x - pos.x
+	var dz := ahead.z - pos.z
+	if Vector2(dx, dz).length() > 0.03:
+		rotation.y += _ang_diff(atan2(dx, dz), rotation.y) * minf(1.0, dt * 6.0)
+	if W.rise >= 1.0:
+		gait(W, dt, W.v)
+	var done: bool = W.total - W.s < 0.005 and W.v < 0.08
+	if done:
+		stand_still()
+	return done
+
+
+func _along(W: Dictionary, sv: float) -> Vector3:
+	var i := 1
+	while i < W.cum.size() - 1 and W.cum[i] < sv:
+		i += 1
+	var a: Vector3 = path[i - 1]
+	var b: Vector3 = path[i]
+	var L: float = (W.cum[i] - W.cum[i - 1])
+	if L == 0.0:
+		L = 1.0
+	return a.lerp(b, clampf((sv - W.cum[i - 1]) / L, 0.0, 1.0))
+
+
+func pose_sit_blend(k: float, h: float) -> void:
+	var hips_on := (h + 0.08) / scale.y
+	var hips := lerpf(0.64, hips_on, k)
+	torso.position.y = hips - 0.64
+	for l in legs:
+		l.rotation.x = -PI / 2.0 * k
+		l.position.y = hips
+	for q in knees:
+		q.rotation.x = PI / 2.0 * k
+	for a in arms:
+		a.rotation = Vector3(-0.4 * k, 0, 0)
+	for e in elbows:
+		e.rotation.x = -0.8 * k
+
+
+func pose_sit(on: bool, h := 0.5) -> void:
+	pose_sit_blend(1.0 if on else 0.0, h)
+
+
+## 1.0 reachArm(): the arm's two joints put the hand on a world-space target (binary search for the elbow bend, then the
+## shoulder turn). `i` is 0 for the left arm.
+func reach_arm(i: int, target: Vector3, h := HAND_OFF) -> void:
+	var arm: Node3D = arms[i]
+	var elbow: Node3D = elbows[i]
+	var T: Vector3 = arm.get_parent().to_local(target) - arm.position
+	var E0: Vector3 = elbow.position
+	var d := minf(T.length(), _hand_at(0.0, h, E0).length() - 0.002)
+	var lo := -2.6
+	var hi := 0.0
+	for k in 16:
+		var m := (lo + hi) / 2.0
+		if _hand_at(m, h, E0).length() > d:
+			hi = m
+		else:
+			lo = m
+	var b := (lo + hi) / 2.0
+	var H := _hand_at(b, h, E0)
+	T = T.normalized() * H.length() if T.length() > 0.0001 else Vector3(0, -H.length(), 0)
+	var rho := Vector2(H.x, H.y).length()
+	var phi := atan2(H.y, H.x)
+	var ac := acos(clampf(T.x / rho, -1.0, 1.0))
+	var c1 := wrapf(ac - phi, -PI, PI)
+	var c2 := wrapf(-ac - phi, -PI, PI)
+	var cc := c1 if absf(c1) < absf(c2) else c2
+	var a := atan2(T.z, T.y) - atan2(H.z, rho * sin(phi + cc))
+	arm.rotation = Vector3(wrapf(a, -PI, PI), 0, cc)
+	elbow.rotation.x = b
+
+
+func _hand_at(b: float, h: Vector3, E0: Vector3) -> Vector3:
+	return Vector3(h.x, h.y * cos(b) - h.z * sin(b), h.y * sin(b) + h.z * cos(b)) + E0
+
+
+## 1.0 legIK(): thigh and shin bend in the leg's own plane to put the sole on a target (Guests space).
+func leg_ik(j: int, target: Vector3) -> void:
+	var L: Node3D = legs[j]
+	var t: Vector3 = L.get_parent().to_local(par(target)) - L.position
+	var T := 0.3
+	var S := 0.33
+	var d := clampf(Vector2(t.y, t.z).length(), 0.08, T + S - 0.002)
+	var phi := atan2(t.z, -t.y)
+	var a := acos(clampf((T * T + d * d - S * S) / (2.0 * T * d), -1.0, 1.0))
+	var g := acos(clampf((T * T + S * S - d * d) / (2.0 * T * S), -1.0, 1.0))
+	L.rotation.x = -(phi + a)
+	knees[j].rotation.x = PI - g
+
+
+## Lean the upper body about the hips, not the feet, so the waist stays on the legs.
+func hip_lean(x: float, z: float) -> void:
+	torso.rotation = Vector3(x, 0, z)
+	var hl := Basis.from_euler(Vector3(x, 0, z), EULER_ORDER_XYZ) * Vector3(0, 0.64, 0)
+	torso.position = Vector3(-hl.x, 0.64 - hl.y, -hl.z)
+
+
+# ---------------------------------------------------------------- carried bags (1.0 buildCarry, attachCarry, setDownCarry)
+
+func attach_carry() -> void:
+	if carry != null or data.get("carry") == null:
+		return
+	var kind: String = data.carry
+	var item: Node3D = null
+	if kind == "lantern":
+		item = Hands.clone_item("Item_lantern")
+		if item:
+			item.position.y = -0.29
+	elif D.CARRY_MODEL.has(kind):
+		item = Hands.clone_item(D.CARRY_MODEL[kind], true)
+	else:
+		item = Hands.clone_item("Item_carry_" + kind)
+	if item == null:
+		return
+	var holder := Node3D.new()
+	holder.name = "Carry_" + kind
+	holder.add_child(item)
+	if D.CARRY_TINTS.has(kind):
+		var tints: Array = D.CARRY_TINTS[kind]
+		var tint := c(tints[randi() % tints.size()])
+		for mi in item.find_children("*", "MeshInstance3D", true, false):
+			for i in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(i) as BaseMaterial3D
+				if m and m.resource_name == "CarryTint":
+					var cl := m.duplicate() as BaseMaterial3D
+					cl.albedo_color = tint
+					mi.set_surface_override_material(i, cl)
+	var box := _aabb(holder)
+	holder.set_meta("drop", -box.position.y)
+	holder.set_meta("width", box.size.x)
+	holder.set_meta("long", kind == "skis")
+	if kind == "lantern":
+		var hh := Hands.new()
+		hh.glow_lantern(item, 0.9)
+		hh.free()
+		var l := OmniLight3D.new()
+		l.light_color = Color.hex(0xFFB15AFF)
+		l.light_energy = 1.6
+		l.omni_range = 3.0
+		l.position.y = -0.12
+		holder.add_child(l)
+		holder.set_meta("light", l)
+	holder.position = Vector3(0, -0.255, 0.05)
+	holder.rotation.y = PI / 2.0
+	elbows[0].add_child(holder)   # left hand: the right one knocks on the door
+	carry = holder
+	carry_held = true
+	carrying = true
+
+
+func _aabb(n: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var rel := Hands._rel(mi as Node3D, n)
+		var bb: AABB = rel * (mi as MeshInstance3D).get_aabb()
+		out = bb if first else out.merge(bb)
+		first = false
+	return out
+
+
+func set_down_carry() -> void:
+	if carry == null or not carry_held:
+		return
+	carry_held = false
+	carrying = false
+	carry.get_parent().remove_child(carry)
+	mgr.add_child(carry)
+	var s: Dictionary = mgr.seat(seat)
+	var ry: float = s.ry
+	var spot: Array = D.CARRY_SPOT[seat] if seat < D.CARRY_SPOT.size() else [0.45, 0.3]
+	var sc := scale.x
+	carry.scale = Vector3.ONE * sc
+	carry.position = Vector3(s.p.x + cos(ry) * spot[0] + sin(ry) * spot[1], float(carry.get_meta("drop", 0.2)) * sc,
+		s.p.z - sin(ry) * spot[0] + cos(ry) * spot[1])
+	carry.rotation = Vector3(0, ry + (randf() - 0.5) * 0.3 + (PI / 2.0 if float(carry.get_meta("width", 0.0)) > 0.45 else 0.0), 0)
+	if carry.get_meta("long"):
+		carry.rotation = Vector3(0, ry, 0.13)   # poles stand on their tips, leaning on the seat beside their owner
+	if carry.has_meta("light"):
+		carry.get_meta("light").light_energy = 0.9
+
+
+# ---------------------------------------------------------------- the night: arriving, knocking, sitting, needs
+
+## 1.0 approachDoor(): up the road, in through the gate and along the path to the porch, then knock.
+func approach_door(dt: float) -> void:
+	if not is_inside_tree():
+		return
+	if not approach:
+		var k: int = mgr.guests.filter(func(x): return x != self and (x.state == "knocking" or x.approach)).size()
+		var door := Vector3(2.0 + k * 0.75, 0, 4.35 + k * 0.35)
+		path = [Vector3(2.6 + k * 0.3, 0, 15.5 + k * 1.2), Vector3(2.46, 0, 12.0), Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), door]
+		position = path[0]
+		rotation.y = PI
+		walk = null
+		rise = false
+		approach = true
+		visible = true
+		attach_carry()
+	var slow := 1.0 - mgr.snowed_in() * 0.45
+	var done := path_walk(dt, 0.95 * slow)
+	if position.z < 5.25:
+		position.y = 0.07   # up on the porch boards
+	if not done and mgr.now < knock_at + 40.0:
+		return   # never left waiting on the road for long
+	if not done:
+		position = path[path.size() - 1]
+		stand_still()
+	position.y = 0.07
+	rotation.y = PI
+	approach = false
+	walk = null
+	waited = true
+	state = "knocking"
+	next_knock = 0.0
+
+
+## Let in: the way to the seat (1.0 arriveKnocking, for one guest).
+func arrive_knocking(k: int) -> void:
+	var from := position
+	rotation.y = PI
+	for a in arms:
+		a.rotation.x = 0.0
+	var s: Dictionary = mgr.seat(seat)
+	state = "arriving"
+	t_arrive = -k * 1.2
+	arrive_snow = mgr.snowed_in()
+	if arrive_snow > 0.55 and not needs.has("cold"):
+		needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
+		mgr.toast(data.name + " stamps snow off their boots. The path was knee deep. They need warming up.")
+	talked = talked
+	var front: Vector3 = mgr.seat_front(s)
+	path = [from]
+	for v in s.via:
+		path.append(v)
+	path.append(front)
+	sit_a = null
+	walk = null
+	walk_done = false
+	rise = false
+	add_to_group("walkers")   # the door swings open for them
+	mgr.toast(data.name + " stamps the snow off their boots.")
+
+
+func tick(dt: float, t: float) -> void:
+	var now: float = mgr.now
+	match state:
+		"none":
+			if approach or (mgr.open and now >= knock_at - APPROACH_S):
+				approach_door(dt)
+			return
+		"knocking":
+			_knocking(dt)
+			return
+		"arriving":
+			_arriving(dt)
+			return
+	warm_sum += mgr.cabin() * dt
+	warm_n += dt
+	if state == "sitting" or state == "fed":
+		update_needs(dt, t)
+	var br := 1.0 + sin(t * 1.6 + seat) * 0.012
+	if anim != "toloft":
+		torso.scale = Vector3(1, br, 1)
+	if anim == "toloft":
+		_loft_climb(dt, t)
+		return
+	if state == "fed" and lap != null:
+		_eating(dt, t)
+	var talking: bool = speech != null and speech.shown < speech.text.length() and state != "asleep"
+	if mouth and not (state == "fed" and lap != null):
+		mouth.visible = talking
+		for m in smile:
+			m.visible = not talking
+		if talking:
+			mouth.scale = Vector3(0.85, 0.3 + 0.8 * absf(sin(t * 16.0 + sin(t * 4.3) * 2.0)), 0.4)
+	if state != "asleep":
+		face.live_face(dt, talking, state == "fed" and lap != null)
+		face.body_language(dt, t, talking)
+	if state == "asleep" and anim == "tobed":
+		_to_bed(dt)
+		return
+	if state == "asleep":
+		_sleeping(dt, t)
+	else:
+		# watch the keeper
+		var pl: Vector3 = mgr.player_local()
+		var want := atan2(pl.x - position.x, pl.z - position.z) - rotation.y
+		var ang := atan2(sin(want), cos(want))
+		if not (state == "fed" and lap != null):
+			head.rotation.y = lerpf(head.rotation.y, clampf(ang, -0.9, 0.9), dt * 3.0)
+
+
+func _knocking(dt: float) -> void:
+	next_knock -= dt
+	if next_knock <= 0.0:
+		next_knock = 11.0
+		knock_anim = 0.9
+		mgr.toast("Someone is knocking at the door.")
+	if knock_anim > 0.0:
+		knock_anim -= dt
+		arms[1].rotation.x = -1.3 + sin(knock_anim * 22.0) * 0.25
+		if knock_anim <= 0.0:
+			arms[1].rotation.x = 0.0
+
+
+func _arriving(dt: float) -> void:
+	t_arrive += dt * 0.7
+	if t_arrive < 0.0:
+		visible = waited
+		return
+	visible = true
+	if not walk_done:
+		walk_done = path_walk(dt, 0.9)
+		if not walk_done:
+			return
+	var s: Dictionary = mgr.seat(seat)
+	if sit_a == null:
+		sit_a = {"k": 0.0, "from": position, "ry0": rotation.y, "ph": 0.0}
+	var A: Dictionary = sit_a
+	A.k = minf(1.0, A.k + dt / 1.5)
+	var k1 := _smooth01(A.k / 0.5)
+	var k2 := _smooth01((A.k - 0.42) / 0.58)
+	rotation.y = A.ry0 + _ang_diff(s.ry, A.ry0) * k1
+	position = Vector3(lerpf(A.from.x, s.p.x, k2), 0.02 * k2, lerpf(A.from.z, s.p.z, k2))
+	pose_sit_blend(k2, s.h)
+	if k2 <= 0.0 and k1 < 1.0:
+		gait(A, dt, 0.3 * (1.0 - k1) + 0.12)   # little steps while turning round
+	if k2 > 0.0 and k2 < 1.0:
+		torso.rotation.x = sin(k2 * PI) * 0.18   # lean forward as they lower themselves
+	if A.k < 1.0:
+		return
+	sit_a = null
+	torso.rotation = Vector3.ZERO
+	state = "sitting"
+	seated_at = mgr.now
+	position = s.p
+	position.y = 0.02
+	set_down_carry()
+	rotation.y = s.ry
+	pose_sit(true, s.h)
+	remove_from_group("walkers")
+	if s.get("noPack", false):
+		_show("Backpack", false)   # a backpack comes off for a chair with a slatted back
+	mgr.guest_seated(self)
+
+
+## 1.0 updateNeeds(): patience runs down at a rate that depends on the room; each wish can fail.
+func update_needs(dt: float, t: float) -> void:
+	var cat_near: bool = mgr.cat_near(self, 1.25)
+	for k in pending():
+		if k == "food" and state != "sitting":
+			continue
+		var rate := 1.0
+		if k == "cold":
+			var cab: float = mgr.cabin()
+			rate = 1.6 if cab < 40.0 else (0.7 if cab > 65.0 else 1.0)
+		if cat_near and (k == "cold" or k == "company" or k == "cat"):
+			rate *= 0.5
+		if mgr.frozen:
+			rate = 0.0   # nobody runs out of patience while you talk to someone or learn
+		needs[k].t -= dt * rate
+		if needs[k].t <= 0.0:
+			needs[k].failed = true
+			face.emote("sad", 5.0)
+			mgr.toast(data.name + " " + D.NEED_FAIL[k])
+	_keep_company(dt)
+	if pending().has("cat") and cat_near:
+		cat_t += dt
+		if cat_t > 3.0:
+			need_done("cat")
+	# frozen guests shiver until they are warm
+	if pending().has("cold") and state == "sitting":
+		torso.rotation.z = sin(t * 38.0) * 0.02
+	elif state == "sitting" and torso.rotation.z != 0.0:
+		torso.rotation.z = 0.0
+	if state == "fed" and wait_needs and pending().is_empty():
+		wait_needs = false
+		go_to_sleep()
+
+
+## Company: sit nearby (or stand close) for a while.
+func _keep_company(dt: float) -> void:
+	if not pending().has("company"):
+		return
+	var pl: Vector3 = mgr.player_local()
+	var d := Vector2(pl.x - position.x, pl.z - position.z).length()
+	var seated: bool = mgr.player_seated()
+	if mgr.player_inside() and d < (2.9 if seated else 1.5):
+		if comp_t == 0.0:
+			mgr.toast("You keep " + data.name + " company." + ("" if seated else " Sitting down nearby is cozier."))
+		comp_t += dt * (1.4 if seated else 1.0)
+		if comp_t >= 12.0 and need_done("company", true):
+			mgr.toast(data.name + ": \"" + D.COMPANY_LINES.pick_random() + "\"")
+
+
+## 1.0 needDone(): true if that wish was open and is now met.
+func need_done(k: String, quiet := false) -> bool:
+	var v = needs.get(k)
+	if v == null or v.done or v.failed:
+		return false
+	v.done = true
+	GameState.g.needsMet = int(GameState.g.get("needsMet", 0)) + 1
+	if k != "food":
+		face.emote("happy", 3.0)
+	mgr.hearts(self, 6)
+	if not quiet and D.NEED_DONE.has(k):
+		mgr.toast(data.name + " " + D.NEED_DONE[k])
+	return true
+
+
+## What the cooking and cocoa PRs call. `kind` is a dish key (soup, stew, porridge, chowder, fishstew) or "food" for a bowl;
+## cocoa, cookie, blanket, cat, music for the other wishes. `dish` (bowls): {dish, tier, ings, cold}. False when the guest
+## cannot take it (not seated, asleep, already fed).
+func receive(kind: String, dish = null) -> bool:
+	if state != "sitting" and state != "fed":
+		return false
+	match kind:
+		"cocoa":
+			if cocoa:
+				return false
+			cocoa = true
+			cocoa_perfect = dish is Dictionary and dish.get("tier", "") in ["perfect", "deluxe"]
+			face.emote("happy", 3.5)
+			need_done("cocoa", true)
+			return true
+		"cookie":
+			if cookie:
+				return false
+			cookie = true
+			cookie_tip = int(dish.get("tip", 0)) if dish is Dictionary else 0
+			need_done("sweet", true)
+			face.emote("excited" if cookie_tip > 1 else "happy", 3.5)
+			return true
+		"blanket":
+			if not pending().has("cold"):
+				return false
+			shawl = true
+			need_done("cold")
+			face.emote("content", 4.0)
+			return true
+		"cat", "music":
+			return need_done(kind)
+	if state != "sitting":
+		return false
+	var d: Dictionary = dish if dish is Dictionary else {}
+	dish_key = String(d.get("dish", kind if D.DISHES.has(kind) else data.likes))
+	liked = data.likes == dish_key
+	tier = String(d.get("tier", "plain"))
+	var ings: Array = d.get("ings", [])
+	allergic = avoid != null and ings.any(func(i): return ING_AVOID.get(i, "") == avoid.key)
+	if allergic:
+		liked = false
+	full_recipe = bool(d.get("full", false))
+	well_made = tier != "plain"
+	chef = tier == "perfect"
+	lukewarm = bool(d.get("cold", false))
+	state = "fed"
+	fed_at = mgr.now
+	GameState.g.served = int(GameState.g.get("served", 0)) + 1
+	need_done("food", true)
+	face.emote("disgust" if allergic else ("excited" if liked or tier == "perfect" else ("content" if tier == "plain" else "happy")), 4.0)
+	_bowl_in_lap()
+	if liked:
+		mgr.hearts(self, 8)
+	var line: String
+	if allergic:
+		line = "Oh. Oh no. There are " + avoid.word + " in this."
+	elif tier == "perfect":
+		line = D.TIER_LINES.perfect.pick_random()
+	elif tier == "plain" and not liked:
+		line = D.TIER_LINES.plain.pick_random()
+	else:
+		line = (D.THANKS.liked if liked else D.THANKS.ok).pick_random()
+	say(line)
+	eat_total = 10.0 if allergic else 18.0 + randf() * 8.0
+	mgr.guest_fed(self)
+	return true
+
+
+func _bowl_in_lap() -> void:
+	lap = Hands.clone_item("Item_bowl")
+	if lap == null:
+		return
+	var s: Dictionary = mgr.seat(seat)
+	var sy := scale.y
+	var sz := scale.z
+	person.add_child(lap)
+	lap.scale = Vector3(1.0 / scale.x, 1.0 / sy, 1.0 / sz)
+	lap.position = Vector3(0, (s.h + 0.2) / sy, 0.3 / sz)
+	var col: int = D.DISHES.get(dish_key, D.DISHES.soup).color
+	for mi in lap.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m and m.resource_name == "Soup":
+				var cl := m.duplicate() as BaseMaterial3D
+				cl.albedo_color = c(col)
+				mi.set_surface_override_material(i, cl)
+				lap_soup = mi
+	arms[0].rotation = Vector3(-0.6, 0, -0.5)
+	arms[1].rotation = Vector3(-0.55, 0, 0.46)
+	for e in elbows:
+		e.rotation.x = -1.1
+	var sp := lap.find_child("Spoon", true, false) as Node3D
+	if sp:
+		sp.visible = false
+
+
+## A meal, simplified from 1.0: scoop and lift (head dips, hand to mouth), pauses to look round, tips the bowl for the last.
+func _eating(dt: float, t: float) -> void:
+	if eat == null:
+		eat = {"ph": 0.0, "bite": 0, "bites": maxi(5, roundi(eat_total / 3.4)), "pause": 0.0, "look": 0.0, "look_y": 0.0, "drink": 0.0, "hold": 0.0}
+	var E: Dictionary = eat
+	var last: bool = E.bite >= E.bites
+	var up := 0.0
+	var dip := 0.0
+	var mouth_open := 0.0
+	if not last:
+		if E.pause > 0.0:
+			E.pause -= dt
+		else:
+			E.ph += dt / 3.4
+		var seg_ := func(a0: float, b0: float) -> float: return clampf((E.ph - a0) / (b0 - a0), 0.0, 1.0)
+		dip = sin(seg_.call(0.0, 0.22) * PI)
+		up = _smooth01(seg_.call(0.22, 0.44)) * (1.0 - _smooth01(seg_.call(0.62, 0.84)))
+		if E.ph > 0.5 and E.ph < 0.58:
+			mouth_open = 1.0
+		elif E.ph >= 0.58 and E.ph < 0.86:
+			mouth_open = 0.12 + 0.4 * absf(sin(t * 8.5))
+		if E.ph >= 1.0:
+			E.ph = 0.0
+			E.bite += 1
+			_soup_level(float(E.bite) / E.bites)
+			if E.bite % 3 == 0 and E.bite < E.bites:
+				E.pause = 1.8 + randf() * 2.0
+				E.look = (-1.0 if randf() < 0.5 else 1.0) * (0.35 + randf() * 0.4)
+		arms[0].rotation = Vector3(-0.6 + up * 0.05, 0, -0.5)
+		elbows[0].rotation.x = -1.1 - up * 0.1
+		arms[1].rotation = Vector3(-0.55 + dip * 0.12 - up * 0.7, 0, 0.46 - dip * 0.1 + up * 0.3)
+		elbows[1].rotation.x = -1.1 + dip * 0.3 - up * 0.75
+	else:
+		E.drink = minf(1.0, E.drink + dt / 1.6)
+		if E.drink >= 1.0:
+			E.hold += dt
+		if E.hold > 0.2 and E.hold < 1.5:
+			mouth_open = 0.32
+		var k := _smooth01(E.drink) * (maxf(0.0, 1.0 - (E.hold - 1.5) / 0.8) if E.hold > 1.5 else 1.0)
+		lap.rotation.x = -1.05 * k   # both hands tip the bowl to the lips for the last of it
+		lap.position.y = lerpf((mgr.seat(seat).h + 0.2) / scale.y, (mgr.seat(seat).h + 0.5) / scale.y, minf(1.0, k * 1.6))
+		lap.position.z = lerpf(0.3 / scale.z, 0.2 / scale.z, minf(1.0, k * 1.6))
+	E.look_y = lerpf(E.look_y, E.look if E.pause > 0.0 else 0.0, minf(1.0, dt * 3.0))
+	head.rotation.x = lerpf(head.rotation.x, lerpf(0.18, 0.0, up) - (E.drink * 0.3 if last else 0.0) + (-0.08 if E.pause > 0.0 else 0.0), minf(1.0, dt * 10.0))
+	head.rotation.y = E.look_y
+	if mouth:
+		mouth.visible = mouth_open > 0.05
+		for m in smile:
+			m.visible = mouth_open <= 0.05
+		mouth.scale = Vector3(0.85 + mouth_open * 0.3, 0.3 + mouth_open * 1.25, 0.4)
+	if last and E.hold > 2.4:
+		eat = null
+		head.rotation = Vector3.ZERO
+		if mouth:
+			mouth.scale.x = 1.0
+		if lap:
+			lap.queue_free()
+			lap = null
+		for a in arms:
+			a.rotation = Vector3.ZERO
+		pose_sit(true, mgr.seat(seat).h)
+		if not pending().is_empty():
+			wait_needs = true
+			var what := []
+			for k in pending():
+				what.append(D.NEEDS[k].what)
+			mgr.toast(data.name + " finishes eating, but is still hoping for " + " and ".join(what) + ".")
+		else:
+			go_to_sleep()
+
+
+func _soup_level(prog: float) -> void:
+	if lap_soup == null:
+		return
+	var k := 1.0 - minf(1.0, prog) * 0.24
+	lap_soup.scale = Vector3(k, 1, k)
+
+
+func say(text: String, dur := 3.4) -> void:
+	speech = {"text": text, "shown": 0.0, "until": mgr.now + dur}
+	talk_until = mgr.now + dur
+	if bubble:
+		bubble.speak(text)
+
+
+# ---------------------------------------------------------------- sleep: the chair, the cot and the loft
+
+## 1.0 goToSleep(): fed and every wish seen to is a paying guest; then to the cot, the loft or doze in the chair.
+func go_to_sleep() -> void:
+	if state == "fed":
+		mgr.guest_helps(self)
+	state = "asleep"
+	if lap:
+		lap.queue_free()
+		lap = null
+	var s: Dictionary = mgr.seat(seat)
+	if not lying and anim != "tobed":
+		pose_sit(true, s.h)
+	if seat == 3 and GameState.has_up("loft") and not lying:
+		if scale.y > 1.05:
+			mgr.toast(data.name + " eyes the loft ladder, then the low roof, and dozes off in the chair instead.")
+			return   # too tall for the headroom up there
+		_to_loft()
+		return
+	if not GameState.has_up("cot") or lying:
+		return
+	if seat == 1:
+		if mgr.guests.any(func(x): return x != self and ((x.lying and not x.in_loft) or x.anim == "tobed")):
+			return
+		lie_down()
+		return
+	# one sleeper per cot: anyone booked on it (seat 1), already lying there or walking over counts
+	var cot_busy: bool = mgr.guests.any(func(x): return x != self and ((x.lying and not x.in_loft) or x.anim == "tobed" or x.seat == 1))
+	if cot_busy or randf() > 0.6:
+		return
+	var from := position
+	from.y = 0
+	var sry: float = s.ry
+	var front := Vector3(from.x + sin(sry) * 0.6, 0, from.z + cos(sry) * 0.6)
+	var mid := Vector3(-1.0, 0, 0.7) if seat == 2 else Vector3(0.9, 0, -0.3)
+	path = [from, front, mid, Vector3(-2.55, 0, 0.05), Vector3(-2.72, 0, 0.2)]
+	climb = null
+	walk = null
+	walk_done = false
+	rise = true
+	rise_h = s.h
+	anim = "tobed"
+	t_arrive = 0.0
+	add_to_group("walkers")
+	mgr.toast(data.name + " yawns and heads for the guest cot.")
+
+
+func _to_bed(dt: float) -> void:
+	if not walk_done:
+		walk_done = path_walk(dt, 0.75)
+		if not walk_done:
+			return
+	if climb == null:
+		climb = {"k": 0.0, "from": position, "q0": basis.get_rotation_quaternion(), "ph": 0.0}
+	var C: Dictionary = climb
+	C.k = minf(1.0, C.k + dt / 2.2)
+	var k_turn := _smooth01(C.k / 0.22)
+	var k_sit := _smooth01((C.k - 0.18) / 0.3)
+	var k_lie := _smooth01((C.k - 0.52) / 0.48)
+	var sit_pos := Vector3(-3.26, 0.02, 0.25)
+	var lie_pos := Vector3(-3.55, 0.43 + 0.16 * scale.z, 0.72)
+	var q_sit := Quaternion.from_euler(Vector3(0, PI / 2.0, 0))
+	var q_lie := Quaternion.from_euler(Vector3(-PI / 2.0, 0, 0))
+	if k_lie <= 0.0:
+		basis = Basis(C.q0.slerp(q_sit, k_turn)).scaled(scale)
+		position = C.from.lerp(sit_pos, k_sit)
+		pose_sit_blend(k_sit, 0.41)
+		if k_sit <= 0.0 and k_turn < 1.0:
+			gait(C, dt, 0.25)
+	else:
+		basis = Basis(q_sit.slerp(q_lie, k_lie)).scaled(scale)
+		position = sit_pos.lerp(lie_pos, k_lie)
+		pose_sit_blend(1.0 - k_lie, 0.41)
+	if C.k >= 1.0:
+		climb = null
+		remove_from_group("walkers")
+		lie_down()
+
+
+func _lie_common() -> void:
+	anim = ""
+	lying = true
+	for a in arms:
+		a.visible = false
+	var st := _n("ScarfTail")
+	if st:
+		st.visible = false
+	pose_sit(false)
+	for l in legs:
+		l.rotation.x = 0.0
+	rotation = Vector3(-PI / 2.0, 0, 0)
+	if bubble:
+		bubble.hide_all()
+
+
+func lie_down() -> void:
+	_lie_common()
+	position = Vector3(-3.55, 0.43 + 0.16 * scale.z, 0.72)
+	bed_at = [-3.55, 0.0, 0.03]
+	_quilt(true)
+
+
+func lie_in_loft() -> void:
+	_lie_common()
+	in_loft = true
+	var L: Dictionary = D.LOFT
+	position = Vector3(L.bed[0], L.deckY + L.frame + 0.19 + 0.16 * scale.z, L.bed[1] + 0.87)
+	bed_at = [L.bed[0], L.deckY + L.frame + 0.17 - 0.41, L.bed[1] + 0.18]   # the drape is shaped for a mattress top at .41
+	_quilt(false)
+
+
+func _quilt(wall_neg_x: bool) -> void:
+	if blanket == null:
+		blanket = SleeperQuilt.make(mgr.guests.find(self) * 3 + 2, wall_neg_x)
+		mgr.add_child(blanket)
+	blanket.position = Vector3(bed_at[0], bed_at[1], bed_at[2])
+	blanket.scale = Vector3(1, 1, 1.12)
+	blanket.visible = true
+
+
+## The loft: the fourth guest walks to the ladder by the bed, climbs it hand over hand on the real rungs, knees up over the
+## tie beam, sits on the edge of the bed up there and lies down under their quilt.
+func _to_loft() -> void:
+	var from := position
+	from.y = 0
+	path = [from, mgr.seat_front(mgr.seat(seat)), Vector3(-1.2, 0, 0.45), Vector3(0.9, 0, 0.2), Vector3(D.LOFT.foot[0], 0, D.LOFT.foot[1])]
+	walk = null
+	walk_done = false
+	rise = true
+	rise_h = mgr.seat(seat).h
+	anim = "toloft"
+	loft = {"ph": "walk", "k": 0.0, "gw": {"ph": 0.0}}
+	for n in D.PERSON_HATS.values() + ["Antlers"]:
+		_show(n, false)   # hat off for bed (and the loft roof is low)
+	add_to_group("walkers")
+	mgr.toast(data.name + " says goodnight and climbs the ladder to the loft.")
+
+
+func _ladder_x(y: float) -> float:
+	return D.LOFT.x0 + (D.LOFT.x1 - D.LOFT.x0) * y / D.LOFT.top
+
+
+## Where a hand grips the ladder: on rung i (or the rail tops above the last rung), on the climber's left (0) or right (1).
+func _loft_grip(i: int, side: int) -> Vector3:
+	var y := minf(D.LOFT.top - 0.06, D.LOFT.rung0 + i * D.LOFT.rungStep)
+	return Vector3(_ladder_x(y) - 0.035, y + 0.01, D.LOFT.foot[1] + (0.15 if side else -0.15))
+
+
+## A rung for a foot (i < 0: the floor at its foot), the ball of the boot on its middle.
+func _loft_foot(i: int) -> Vector3:
+	if i < 0:
+		return Vector3(position.x + 0.04, 0, D.LOFT.foot[1])
+	var y: float = D.LOFT.rung0 + i * D.LOFT.rungStep + 0.02
+	return Vector3(_ladder_x(y) - 0.045, y, D.LOFT.foot[1])
+
+
+func _loft_climb(dt: float, t: float) -> void:
+	var L: Dictionary = loft
+	var LF: Dictionary = D.LOFT
+	var steps := roundi(LF.climbTo / LF.rungStep)
+	var bump := func(k: float, a: float, b: float) -> float: return sin(clampf((k - a) / (b - a), 0.0, 1.0) * PI)
+	var hand_world := func(j: int) -> Vector3: return elbows[j].to_global(HAND_OFF)
+	if L.ph == "walk":
+		if not path_walk(dt, 0.75):
+			return
+		L.ph = "turn"
+		L.k = 0.0
+		L.ry0 = rotation.y
+		return
+	if L.ph == "turn":   # face the ladder, reach up to take hold of two rungs
+		L.k = minf(1.0, L.k + dt / 0.7)
+		rotation.y = L.ry0 + _ang_diff(PI / 2.0, L.ry0) * _smooth01(L.k)
+		L.h0 = roundi((1.38 * scale.y - LF.rung0) / LF.rungStep)
+		if L.k > 0.4:
+			var r := _smooth01((L.k - 0.4) / 0.6)
+			for j in 2:
+				var tg := par(_loft_grip(L.h0 + j, j))
+				reach_arm(j, hand_world.call(j).lerp(tg, r))
+		if L.k >= 1.0:
+			L.ph = "climb"
+			L.k = 0.0
+		return
+	if L.ph == "climb":
+		# one rung per step: a hand lets go and reaches two rungs up while the opposite foot lifts to the next rung
+		L.k = minf(float(steps), L.k + dt / 0.72)
+		var s := mini(steps - 1, int(floor(L.k)))
+		var f: float = 1.0 if L.k >= steps else L.k - s
+		var side := s % 2
+		var reach := _smooth01(f / 0.42)
+		var lift := _smooth01((f - 0.3) / 0.7)
+		var y: float = (s + lift) * LF.rungStep
+		position = Vector3(_ladder_x(y + 0.55) - 0.3, y, LF.foot[1])
+		rotation = Vector3(0, PI / 2.0, 0)
+		hip_lean(0.08, (1.0 if side else -1.0) * 0.06 * sin(f * PI))   # a slight lean in to the ladder
+		for j in 2:
+			var moves := ceili((s - j) / 2.0) if s > j else 0
+			var i0: int = L.h0 + j + 2 * moves
+			var tg := _loft_grip(i0, j)
+			if side == j:
+				tg = tg.lerp(_loft_grip(i0 + 2, j), reach)
+				tg.x -= 0.09 * sin(reach * PI)   # off the rung, up, back on
+			reach_arm(j, par(tg))
+		# the feet stand on real rungs: the foot opposite the moving hand comes off its rung, clear of the ladder and up two
+		var up := 1 - side
+		var sw := _smooth01(f / 0.62)
+		leg_ik(1 - up, _loft_foot(s - 1))
+		var ft := _loft_foot(s - 2).lerp(_loft_foot(s), sw)
+		ft.x -= 0.12 * sin(sw * PI)
+		ft.y += 0.04 * sin(sw * PI)
+		leg_ik(up, ft)
+		head.rotation.x = -0.25 + 0.1 * sin(f * PI)
+		if L.k >= steps:
+			L.ph = "over"
+			L.k = 0.0
+			L.from = position
+		return
+	if L.ph == "over":   # up off the top of the ladder, a knee onto the beam, the other leg after it, down onto the rug
+		L.k = minf(1.0, L.k + dt / 2.6)
+		var k: float = L.k
+		var top: float = LF.beamTop - 0.14
+		var x := lerpf(L.from.x, LF.stand, _smooth01(k / 0.85))
+		var y: float
+		if k < 0.4:
+			y = lerpf(L.from.y, top, _smooth01(k / 0.4))
+		elif k < 0.68:
+			y = top
+		else:
+			y = lerpf(top, LF.deckY, _smooth01((k - 0.68) / 0.32))
+		position = Vector3(x, y, LF.foot[1])
+		rotation = Vector3(0, PI / 2.0, 0)
+		hip_lean(0.1 + 0.45 * bump.call(k, 0.1, 1.0), 0.0)   # ducking forward under the roof
+		var b0: float = bump.call(k, 0.12, 0.74)
+		var b1: float = bump.call(k, 0.36, 0.92)
+		legs[0].rotation.x = -1.55 * b0
+		knees[0].rotation.x = 0.2 + 1.75 * b0
+		legs[1].rotation.x = (0.25 if k < 0.36 else 0.0) - 1.4 * b1
+		knees[1].rotation.x = 0.2 + 1.85 * b1
+		head.rotation.x = lerpf(-0.25, -0.1, k)
+		if k < 0.7:   # hands from the rail tops onto the beam
+			var r := _smooth01(k / 0.25)
+			for j in 2:
+				var from_h := _loft_grip(L.h0 + j + steps, j)
+				var to_h := Vector3(LF.beamX + 0.02, LF.beamTop + 0.03, LF.foot[1] + (0.17 if j else -0.17))
+				reach_arm(j, par(from_h.lerp(to_h, r)))
+		else:
+			var r := minf(1.0, dt * 6.0)
+			for a in arms:
+				a.rotation = a.rotation.lerp(Vector3.ZERO, r)
+			for e in elbows:
+				e.rotation.x = lerpf(e.rotation.x, -0.25, r)
+		if L.k >= 1.0:
+			L.ph = "bed"
+			L.k = 0.0
+			L.from = position
+			hip_lean(0.0, 0.0)
+			for l in legs:
+				l.rotation.x = 0.0
+			for q in knees:
+				q.rotation.x = 0.0
+			head.rotation.x = 0.0
+		return
+	if L.ph == "bed":   # turn round on the rug, back up to the bed and sit on its edge, swing the legs up and lie back
+		L.k = minf(1.0, L.k + dt / 3.2)
+		var k_turn := _smooth01(L.k / 0.3)
+		var k_sit := _smooth01((L.k - 0.22) / 0.3)
+		var k_lie := _smooth01((L.k - 0.58) / 0.42)
+		var h: float = LF.frame + 0.16
+		var sit_pos := Vector3(LF.sit[0], LF.deckY + 0.02, LF.sit[1])
+		var lie_pos := Vector3(LF.bed[0], LF.deckY + LF.frame + 0.19 + 0.16 * scale.z, LF.bed[1] + 0.87)
+		var q_sit := Quaternion.from_euler(Vector3(0, -PI / 2.0, 0))
+		var q_lie := Quaternion.from_euler(Vector3(-PI / 2.0, 0, 0))
+		if k_lie <= 0.0:
+			rotation = Vector3(0, PI / 2.0 + PI * k_turn, 0)   # turning round on the spot, then backing up to the bed
+			position = L.from.lerp(sit_pos, k_sit)
+			pose_sit_blend(k_sit, h)
+			if k_sit <= 0.0:
+				gait(L.gw, dt, 0.22)
+		else:
+			basis = Basis(q_sit.slerp(q_lie, k_lie)).scaled(scale)
+			position = sit_pos.lerp(lie_pos, k_lie)
+			pose_sit_blend(1.0 - k_lie, h)
+		if L.k >= 1.0:
+			loft = null
+			remove_from_group("walkers")
+			lie_in_loft()
+
+
+func _sleeping(dt: float, t: float) -> void:
+	toss_t = (4.0 + randf() * 6.0 if toss_t < 0.0 else toss_t) - dt
+	if toss_t <= 0.0:
+		toss_t = 7.0 + randf() * 12.0
+		var opts := [0.0, 0.24, -0.24, 0.12, -0.12] if lying else [-0.22, 0.22, 0.0]
+		var n: float = pose
+		while is_equal_approx(n, pose):
+			n = opts[randi() % opts.size()]
+		pose = n
+	pose_now = lerpf(pose_now, pose, 1.0 - pow(0.25, dt))
+	var k := pose_now
+	var side := absf(k)
+	if lying:
+		rotation = Vector3(-PI / 2.0, k, 0)   # roll onto a side and back
+		head.rotation = Vector3(sin(t * 0.3 + seat) * 0.05, 0.45 * signf(k if k != 0.0 else 1.0) * (0.4 + side), 0)
+		legs[0].rotation.x = -side * 0.18
+		legs[1].rotation.x = -side * 0.12
+		knees[0].rotation.x = side * 0.3
+		knees[1].rotation.x = side * 0.22
+		arms[0].rotation = Vector3(0.08, 0, 0.04)
+		arms[1].rotation = Vector3(0.08, 0, -0.04)
+		if blanket:   # the blanket rides with the sleeper
+			blanket.rotation.z = -k * 0.12
+			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04, bed_at[2])
+			blanket.scale = Vector3(1 + side * 0.2, 1 + side * 0.45, 1.12)
+	else:
+		head.rotation.x = 0.35 + sin(t * 0.5 + seat) * 0.04   # nod and slump to one side
+		head.rotation.z = 0.15 + k
+		torso.rotation.z = k * 0.25
+	if not eyes_shut:
+		eyes_shut = true
+		for n in ["EyeWL", "EyeWR", "IrisL", "IrisR", "GlintL", "GlintR"]:
+			_show(n, false)
+	z_t -= dt
+	if z_t <= 0.0:
+		z_t = 1.5 + randf() * 0.9
+		mgr.zzz(head.global_position + Vector3(0.05, 0.2, 0))
+
+
+func free_extras() -> void:
+	if carry and is_instance_valid(carry):
+		carry.queue_free()
+	if blanket and is_instance_valid(blanket):
+		blanket.queue_free()
+	if bubble and is_instance_valid(bubble):
+		bubble.queue_free()
+
+
+## Visible within the person (the guest node itself may be hidden while it is still on the road).
+func shown(n: Node3D) -> bool:
+	while n != null and n != self:
+		if not n.visible:
+			return false
+		n = n.get_parent() as Node3D
+	return true

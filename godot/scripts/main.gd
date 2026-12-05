@@ -5,7 +5,7 @@ extends Node3D
 const CAR := preload("res://scenes/car.tscn")
 const DRIVE_CAR := preload("res://scenes/drive_car.tscn")
 const PERSON := preload("res://scenes/person.tscn")
-const CHECK_TIMEOUT := 90.0
+const CHECK_TIMEOUT := 150.0
 const BAYS := [-11.0, -5.5, 0.0, 5.5, 11.0]   ## bay centres along the street (x)
 const MAX_GUEST_CARS := 3
 const OUTFITS := [
@@ -18,6 +18,7 @@ const OUTFITS := [
 var _taken := {}            ## bay x -> the guest car parked (or arriving) there
 var _arrivals: Array = []   ## bays where a guest got inside, for --check
 var _departed := 0
+var _inn_done := false   ## the inn checks (use, rooms, player, guests) have all passed
 var _check := "--check" in OS.get_cmdline_user_args()
 @onready var nav: NavigationRegion3D = $Nav
 @onready var inn: Node3D = $Nav/Inn
@@ -116,7 +117,7 @@ func _on_arrived(p: Node3D, car: Node3D, x: float) -> void:
 
 ## --check passes once two guests have got inside from different bays and a car has driven away again.
 func _try_finish() -> void:
-	if _check and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
+	if _check and _inn_done and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
 		print("CHECK OK")
 		get_tree().quit(0)
 
@@ -236,6 +237,11 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("player check ok")
+	bad = await load("res://scripts/check_guests.gd").new().run(self, player, inn)   # port PR 6
+	if bad != "":
+		return _use_fail(bad)
+	_inn_done = true
+	_try_finish()
 
 
 func _use_fail(why: String) -> void:
