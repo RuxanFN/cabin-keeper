@@ -32,6 +32,7 @@ const PLACES := [
 	["furniture:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
 	["furniture:Item_rocker", Vector3(-1.75, 0, -1.15), 2.2305, U, "", true],
 	["furniture:Item_xmastree", Vector3(3.3, 0, 2.35), 0.0, U, "", true],
+	["furniture:Item_snowman", Vector3(3.85, 0, 7.5), -2.75, U, "", true],   # the yard snowman (1.0 collider 3.4-4.3 x 7.05-7.95)
 	["furniture:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
 	["items:Item_chest", Vector3(0.38, 0, 2.68), PI, U, "", true],
 	["items:Item_coat", Vector3(-0.08, 1.8, 2.875), 0.0, U, "", false],
