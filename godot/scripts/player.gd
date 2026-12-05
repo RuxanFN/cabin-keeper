@@ -15,6 +15,7 @@ var _target: Node = null
 var seated := false
 var crouch := 0.0      ## 0 standing .. 1 crouched
 var crouching := false ## wants to crouch (C held); the check sets it too
+var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
 var hands: Hands
@@ -97,6 +98,9 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	if dir != Vector2.ZERO:
 		bob += dt * speed * 3.2
+		if int(bob / PI) != _step_i:
+			_step_i = int(bob / PI)
+			Sfx.step(global_position, crouch > 0.5, speed > SPEED * 1.1)
 	else:
 		bob *= pow(0.02, dt)
 	_pick_target()

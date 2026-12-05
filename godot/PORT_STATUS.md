@@ -37,6 +37,8 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 18 | The notebook | | | not started |
 | 20 | Tutorial, lessons, guide | `claude/port-tutorial-ce9c0f` | #107 | in review |
 | 22, 23 | Audio, parity playtest | | | not started |
+| 20, 23 | Tutorial, parity playtest | | | not started |
+| 22 | Audio pass | claude/port-audio-d75ddd | draft | buses, music, beds, baked SFX, main hooks; see README "Audio" for what is left |
 | - | Restyle panels ported before the UI-parity rule | | | not started |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.

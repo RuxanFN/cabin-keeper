@@ -166,6 +166,7 @@ func drink() -> bool:
 	if not n.get("bowl"):
 		return false
 	n["bowl"] = false
+	Sfx.play("sip")
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + 35.0)
 	_note("Warm all the way down.")
 	return true
@@ -183,6 +184,7 @@ func serve(g: Node) -> bool:
 		return false
 	var took = g.receive("food", dish_now())
 	if took:
+		Sfx.play("serve")
 		_n()["bowl"] = false
 		_n()["served"] = int(_n().get("served", 0)) + 1
 	return bool(took)
@@ -504,6 +506,7 @@ func _tick(dt: float) -> void:
 func _on_stir_result(grade: String, why: String) -> void:
 	var n := _n()
 	n["stirHit"] = true
+	Sfx.play("bubble")
 	if grade == "miss":
 		n["stirCombo"] = 0
 		n["stirPts"] = maxi(0, int(n.get("stirPts", 0)) - 1)

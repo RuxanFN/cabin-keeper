@@ -679,6 +679,8 @@ func settle() -> Dictionary:
 	var served: Array = guests.filter(func(g): return g.state == "fed" or g.state == "asleep")
 	G_.coins += earned
 	G_.earned += earned
+	if earned > 0:
+		Sfx.play("coins")
 	for g in served:
 		G_.starSum += g.stars
 		G_.ratings += 1

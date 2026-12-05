@@ -258,6 +258,7 @@ func step(at: Vector3, k: float) -> void:
 		return
 	steps += 1
 	stepped.emit(at, vol)
+	Sfx.step(at, false, false, vol)
 
 
 ## Shovelled: the snow, and any prints in it, are gone (world x0..x1, z0..z1).

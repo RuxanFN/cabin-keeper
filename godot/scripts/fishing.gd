@@ -115,6 +115,7 @@ func start() -> void:
 	if on:
 		return
 	on = true
+	Sfx.play("whoosh")
 	phase = "cast"
 	t = 0.0
 	nib = 0.0
@@ -248,6 +249,7 @@ func _process(dt: float) -> void:
 		"wait":
 			if t > bite_at:
 				phase = "bite"
+				Sfx.play("plop")
 				t = 0.0
 				fish = pick_fish()
 				_note("BITE! Press E now!")
