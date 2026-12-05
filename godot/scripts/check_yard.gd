@@ -7,6 +7,25 @@ extends Node
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	host.add_child(self)
 	await get_tree().process_frame
+	# the keeper's footprints: walk a few strides over the open yard (the real inn: the NpcPrints node already stands)
+	var kp := KeeperPrints.new()
+	var np: NpcPrints = host.find_child("NpcPrints", true, false)
+	if np == null:
+		np = NpcPrints.new()
+		host.add_child(np)
+	kp.prints = np
+	kp.player = player
+	host.add_child(kp)
+	var start := player.global_position
+	var before_prints := np.count_of("boot")
+	player.global_position = Vector3(-2.0, 0.3, 8.0)
+	await get_tree().physics_frame
+	for i in 14:
+		player.global_position += Vector3(0.9, 0, 0)
+		await get_tree().physics_frame
+	player.global_position = start
+	var placed_n := kp.placed
+	kp.queue_free()
 	var far := Node3D.new()   # the yard parts in a spot of their own, like check_snow
 	far.position = Vector3(500, 0, 500)
 	host.add_child(far)
@@ -21,6 +40,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	await get_tree().process_frame
 	if props.placed.size() < 40 or props.rocker == null or props.chimes == null:
 		return "outside props: %d placed" % props.placed.size()
+	if placed_n < 3 and np.count_of("boot") <= before_prints:
+		return "no footprints after walking the yard (placed %d)" % placed_n
 	# the woods: 1.0's seed and rules give the same counts every time, and nothing stands in the yard
 	var woods := Forest.new()
 	far.add_child(woods)
