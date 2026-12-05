@@ -581,7 +581,8 @@ func rate_guest(g: Guest) -> void:
 		+ ((0.25 + (0.5 if (pm and is_u(D.PREF[g.data.pref].nook)) else 0.0)) if pm else 0.0) - (0.5 if g.lukewarm else 0.0) \
 		+ (0.25 if (g.data.get("catLover", false) and int(G_.kittens) > 0) else 0.0) + (0.5 if (g.cocoa and not nd.has("cocoa")) else 0.0) \
 		+ (0.5 if (g.cookie and not nd.has("sweet")) else 0.0) + decor \
-		+ (0.5 if (g.data.get("catLover", false) and not nd.has("cat") and (is_u("catbed") or g.pet_near)) else 0.0) \n		+ (0.5 if g.has_meta("mediated") else 0.0) - (0.3 if g.has_meta("argued") else 0.0)
+		+ (0.5 if (g.data.get("catLover", false) and not nd.has("cat") and (is_u("catbed") or g.pet_near)) else 0.0) \
+		+ (0.5 if g.has_meta("mediated") else 0.0) - (0.3 if g.has_meta("argued") else 0.0)
 	var gr = g.data.get("group")
 	var mate := story.group_mate(g)
 	var mate_fed := mate != null and (mate.state == "fed" or mate.state == "asleep")

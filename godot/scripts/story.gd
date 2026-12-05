@@ -23,7 +23,18 @@ func _init(m: Guests = null) -> void:
 	name = "Story"
 
 
+## Hob's first visit and the Yeti's first bowl: their gifts go on the shelf (called by group "story" from the visitors).
+func visitor_gift(key: String) -> void:
+	if key == "mailman":
+		props.build_shelf()
+		return
+	for o in SD.SPECIALS:
+		if o.key == key and not _g().visitGifts.has(key):
+			get_tree().create_timer(1.4).timeout.connect(func(): give_special_gift(o, true))
+
+
 func _ready() -> void:
+	add_to_group("story")
 	props = StoryProps.new(mgr)
 	add_child(props)
 
@@ -154,6 +165,7 @@ func odd_guest(o: Dictionary) -> Dictionary:
 	d.isStory = false
 	d.unique = true
 	d.visits = 0
+	d.look.coat = d.look.get("coat", 0x3F5E4A)   # Guest._dress wants one; a costume hides it
 	return d
 
 
@@ -165,6 +177,7 @@ func special_guest(o: Dictionary) -> Dictionary:
 	d.special = true
 	d.visits = visits
 	d.vo = "gm1"
+	d.look.coat = d.look.get("coat", 0x3F5E4A)
 	d.hello = (o.hello[visits] as Array).duplicate()
 	d.hello.append(D.LIKE_LINES[o.likes])
 	return d

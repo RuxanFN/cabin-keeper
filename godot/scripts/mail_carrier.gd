@@ -364,7 +364,8 @@ func delivered_all() -> void:
 	wait = 0.0
 	g["mailVisits"] = visits + 1
 	if first:
-		g.visitGifts["mailman"] = g.night   # TODO(PR 13): buildVisitorShelf, the post box on the visitors' shelf
+		g.visitGifts["mailman"] = g.night
+		host.get_tree().call_group("story", "visitor_gift", "mailman")   # the post box goes on the visitors' shelf (port PR 13)
 	host.logbook_meet("mailman", NAME, true)
 	var lines: Array = (DROP[visits % DROP.size()] as Array).duplicate()
 	if first:

@@ -346,7 +346,7 @@ static func paint_cabin_scene() -> ImageTexture:
 		img.fill_rect(Rect2i(int(rnd.call() * W), int(rnd.call() * H * 0.45), s, s), Color(1.0, 0.97, 0.88, 1.0))
 	for ridge in [[0.52, 70.0, Color("#5B6F8C")], [0.6, 40.0, Color("#3E5470")]]:
 		for x in W:
-			var y := ridge[0] * H - ridge[1] * (0.5 + 0.5 * sin(x * 0.013 + ridge[0] * H)) - rnd.call() * 2.0
+			var y: float = ridge[0] * H - ridge[1] * (0.5 + 0.5 * sin(x * 0.013 + ridge[0] * H)) - rnd.call() * 2.0
 			img.fill_rect(Rect2i(x, int(y), 1, int(H * 0.64 - y)), ridge[2])
 	var cx := 256
 	var cy := int(H * 0.78)
