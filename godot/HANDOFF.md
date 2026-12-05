@@ -29,3 +29,5 @@ You are taking over the Godot 2.0 port. Read the root `CLAUDE.md`, `godot/PORT.m
 - How faithful the look is: the sky matches 1.0 well by eye, but snow, ice and water shaders come with PRs 15 and 16, and nobody has compared 2.0 next to 1.0 yet (PR 23).
 - Several upgrade effects in PR 10 are not wired until their systems exist (see its Status).
 - Nothing here was played by hand for a full night. PR 23 is the parity playtest.
+
+Stack-7 (claude/port-stack-7) = stack-6 + PRs 108 (parity), 109 (HUD), 110 (gameplay bugs). Open: see godot/BUGS.md unticked items (journal icons, resident/car glitches, pixel art, tutorial overlap). Next stack is stack-8.
