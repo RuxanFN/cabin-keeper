@@ -32,7 +32,7 @@ func _ready() -> void:
 	h.position = HEARTH_USE
 	h.radius = 1.9
 	h.label = _fire_label
-	h.used.connect(func(_p): feed())
+	h.used.connect(func(_p): if _holding_wood(): feed())
 	add_child(h)
 	var d := Usable.new()
 	d.position = DOOR_AT + Vector3(0, 0, -0.35)
@@ -108,7 +108,15 @@ func _fire_label() -> String:
 	if p != null and p.seated:
 		return ""
 	var w: int = int(GameState.n.get("wood", 0))
+	if w > 0 and not _holding_wood():
+		return "Hold firewood to feed the fire (%d left)" % w
 	return "E: add firewood (%d left)" % w if w > 0 else "The fire wants wood: split a log from the woodpile"
+
+
+## The firewood has to be in your mittens, not just in the stack (hotbar: number keys or Q).
+func _holding_wood() -> bool:
+	var p := get_tree().get_first_node_in_group("player")
+	return p != null and "hands" in p and p.hands.held_key_now() == "wood"
 
 
 ## E at the hearth (1.0 `case 'fire'`): one piece of firewood, +22 (a birch piece +34).

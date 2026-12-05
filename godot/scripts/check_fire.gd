@@ -74,8 +74,17 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	n["wood"] = 4
 	# the chopped wood feeds the fire
 	o = _offer(player, hearth)
+	if o[0] != "Hold firewood to feed the fire (4 left)":
+		return "hearth prompt with wood in the pile but not in hand was '%s'" % o[0]
+	o[1].interact(player)
+	if int(n.wood) != 4:
+		return "the hearth took firewood that was not in the mittens"
+	n["sel"] = "wood"
+	n["handsFree"] = false
+	await get_tree().process_frame
+	o = _offer(player, hearth)
 	if o[0] != "E: add firewood (4 left)":
-		return "hearth prompt with wood was '%s'" % o[0]
+		return "hearth prompt holding wood was '%s'" % o[0]
 	o[1].interact(player)
 	if int(n.wood) != 3 or absf(float(n.fire) - 22.0) > 0.01:
 		return "feeding left wood %s, fire %.1f" % [n.wood, n.fire]

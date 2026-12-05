@@ -13,7 +13,138 @@ const RUNS := [
 ]
 
 
+## Fixed viewpoints for `--perf-spots`: [name, position, yaw, pitch, night hour override or -1, storm cloud or -1]
+const SPOTS := [
+	["indoors hearth", Vector3(1.5, 0.2, 2.2), PI, 0.0, -1.0, -1.0],
+	["indoors table", Vector3(-1.0, 0.2, 1.0), PI * 0.5, 0.0, -1.0, -1.0],
+	["porch", Vector3(0.9, 0.2, 5.0), 0.0, 0.0, -1.0, -1.0],
+	["yard", Vector3(-4.0, 0.2, 11.0), 0.6, 0.0, -1.0, -1.0],
+	["yard looking at woods", Vector3(0.0, 0.2, 12.0), 0.0, 0.0, -1.0, -1.0],
+	["night snow indoors", Vector3(1.5, 0.2, 2.2), PI, 0.0, 24.0, 1.0],
+	["night snow yard", Vector3(-4.0, 0.2, 11.0), 0.6, 0.0, 24.0, 1.0],
+]
+
+
+## Windowed only (headless draws nothing): vsync off, 240 frames per spot after a settle, prints mean/p95/worst frame ms,
+## draw calls, objects and primitives, one `PERF spot` line each.
+func _spots() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
+	_census()
+	for sp in SPOTS:
+		NightClock.hold = sp[4]
+		NightSky.cloud_hold = sp[5]
+		p.global_position = sp[1]
+		p.rotation.y = sp[2]
+		p.velocity = Vector3.ZERO
+		await get_tree().create_timer(2.0).timeout
+		var ts: Array = []
+		var calls := 0
+		var last := Time.get_ticks_usec()
+		for i in 240:
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			ts.append((now - last) / 1000.0)
+			last = now
+			calls += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		ts.sort()
+		var sum := 0.0
+		for t in ts:
+			sum += t
+		print("PERF spot %-24s mean %.2f ms p95 %.2f worst %.2f | draw calls %d objects %d primitives %d | physics %.2f ms process %.2f ms" % [
+			sp[0], sum / ts.size(), ts[int(ts.size() * 0.95)], ts[-1], calls / ts.size(),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+	NightClock.hold = -1.0
+	NightSky.cloud_hold = -1.0
+	get_tree().quit(0)
+
+
+## Who owns the meshes: MeshInstance3D / MultiMesh / light counts per top-level child of the inn, so the biggest owner shows.
+func _census() -> void:
+	var by := {}
+	var lights := []
+	for n in get_tree().root.find_children("*", "VisualInstance3D", true, false):
+		var top: Node = n
+		while top.get_parent() and top.get_parent() != get_tree().current_scene:
+			top = top.get_parent()
+		var k := String(top.name)
+		if k == "Inn":   # the inn is most of the scene: split it by its own children
+			var sub: Node = n
+			while sub.get_parent() and sub.get_parent() != top:
+				sub = sub.get_parent()
+			k = "Inn/" + String(sub.name)
+		var e: Dictionary = by.get_or_add(k, {"mesh": 0, "multi": 0, "shadow": 0, "inst": 0, "tris": 0})
+		if n is MeshInstance3D and n.mesh:
+			e.mesh += 1
+			if n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				e.shadow += 1
+			e.tris += n.mesh.get_faces().size() / 3
+		elif n is MultiMeshInstance3D and n.multimesh:
+			e.multi += 1
+			e.inst += n.multimesh.instance_count
+		elif n is Light3D:
+			lights.append("%s shadow=%s" % [n.get_path(), n.shadow_enabled])
+	var rows: Array = by.keys()
+	rows.sort_custom(func(a, b): return by[a].mesh + by[a].multi > by[b].mesh + by[b].multi)
+	for k in rows.slice(0, 14):
+		print("PERF census %-22s meshes %5d (shadow %5d) tris~%8d multimeshes %3d instances %6d" % [k, by[k].mesh, by[k].shadow, by[k].tris, by[k].multi, by[k].inst])
+	print("PERF lights ", lights.size(), " shadowed ", lights.filter(func(l): return l.ends_with("true")).size())
+	for l in lights.filter(func(l): return l.ends_with("true")):
+		print("PERF   shadow light ", l)
+
+
+## Which node's per-frame scripts cost the most: switch each child of the scene and of the inn off (process_mode disabled)
+## for 90 frames and print the mean frame time against the baseline. Look at the biggest drop.
+func _bisect() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
+	p.global_position = SPOTS[0][1]
+	p.rotation.y = SPOTS[0][2]
+	await get_tree().create_timer(2.0).timeout
+	var base := await _mean(90)
+	print("PERF bisect baseline %.2f ms" % base)
+	var cs := get_tree().current_scene
+	var kids: Array = []
+	for c in cs.get_children():
+		if c != self and c != p:
+			kids.append(c)
+	if "--perf-all" in OS.get_cmdline_user_args():
+		for c in cs.get_node("Inn").get_children():
+			kids.append(c)
+	for c in kids:
+		var old: int = c.process_mode
+		c.process_mode = Node.PROCESS_MODE_DISABLED
+		var m := await _mean(90)
+		c.process_mode = old
+		var sc: Script = c.get_script()
+		print("PERF bisect %-34s %.2f ms (%+.2f) %s" % [c.get_path(), m, m - base, sc.resource_path if sc else c.get_class()])
+	get_tree().quit(0)
+
+
+func _mean(n: int) -> float:
+	var sum := 0.0
+	var last := Time.get_ticks_usec()
+	for i in n:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		sum += (now - last) / 1000.0
+		last = now
+	return sum / n
+
+
 func _ready() -> void:
+	if "--perf-bisect" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(3.0).timeout
+		_bisect()
+		return
+	if "--perf-spots" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(3.0).timeout
+		_spots()
+		return
 	await get_tree().create_timer(3.0).timeout
 	var cols := get_tree().root.find_children("*", "CollisionShape3D", true, false)
 	var tris := 0

@@ -52,10 +52,11 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		return "crouch: standing back up left the eye at %.2f" % player.eye_now
 	# pick tolerance (BUGS C1): a default Usable is usable from 2 m, half a metre off the crosshair
 	var pu := Usable.new()
-	if pu.radius * Usable.REACH < 2.0 or pu.pick_reach(2.0) < 0.9:
-		pu.free()
-		return "pick tolerance too tight: range %.2f, reach %.2f" % [pu.radius * Usable.REACH, pu.pick_reach(2.0)]
+	var rng := pu.radius * Usable.REACH
+	var rch := pu.pick_reach(2.0)
 	pu.free()
+	if rng < 2.0 or rch < 0.7 or rch > 1.0:   # aimed at, not merely near: the cone is about 0.8 m wide at 2 m
+		return "pick tolerance off: range %.2f, reach %.2f" % [rng, rch]
 	# the axe and the shovel
 	var spots: Node = null
 	for c in inn.get_children():

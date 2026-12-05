@@ -333,15 +333,22 @@ func _aabb(n: Node3D) -> AABB:
 	return out
 
 
-## 1.0 tintLog: dark and gnarled for a knot, pale for birch.
+## 1.0 tintLog: from each surface's own colour, darker and gnarled for a knot, pale for birch (bark paler than the wood).
 func _tint_log(kind) -> void:
 	for mi in _log_mats:
 		for i in mi.mesh.get_surface_count():
-			var base := mi.get_active_material(i)
-			if base is BaseMaterial3D:
-				var c := base.duplicate() as BaseMaterial3D
-				c.albedo_color = Color(0.55, 0.5, 0.46) if kind == "knot" else (Color(0.95, 0.94, 0.9) if kind == "birch" else Color.WHITE)
-				mi.set_surface_override_material(i, c)
+			var base := mi.mesh.surface_get_material(i)
+			if not base is BaseMaterial3D:
+				continue
+			var c := base.duplicate() as BaseMaterial3D
+			var col: Color = base.albedo_color   # the log's real colour, kept from the model: never reset to white
+			if kind == "knot":
+				col = (col * 0.72).lerp(Color("4a3020"), 0.25)
+			elif kind == "birch":
+				var bark: bool = String(base.resource_name) == "Bark"
+				col = col.lerp(Color("e8e2d6") if bark else Color("f0ddb8"), 0.85 if bark else 0.4)
+			c.albedo_color = col
+			mi.set_surface_override_material(i, c)
 
 
 # ---------------------------------------------------------------- chips and sparks

@@ -15,6 +15,9 @@ var _target: Node = null
 var seated := false
 var crouch := 0.0      ## 0 standing .. 1 crouched
 var crouching := false ## wants to crouch (C held); the check sets it too
+var _stuck_t := 0.0
+var _free_t := 0.0
+var _last_free := Vector3.INF
 var _fall := 0.0     ## fastest downward speed since leaving the floor
 var _space_held := false
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
@@ -111,7 +114,9 @@ func _physics_process(dt: float) -> void:
 	velocity.x = v.x
 	velocity.z = v.z
 	_step_up(Vector3(v.x, 0, v.z) * dt)
+	var before := global_position
 	move_and_slide()
+	_unstick(dt, dir != Vector2.ZERO and not GameState.ui_open, before)
 	if dir != Vector2.ZERO:
 		bob += dt * speed * 3.2
 		if int(bob / PI) != _step_i:
@@ -122,6 +127,33 @@ func _physics_process(dt: float) -> void:
 		bob *= pow(0.02, dt)
 	_pick_target()
 	_camera(dt, true)
+
+
+## Stuck inside something (a prop spawned on top of you, a crate put down at your feet): pressing a direction for a second
+## and going nowhere while overlapping a body moves you to the nearest free spot, or back to the last one you stood on.
+func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
+	_free_t -= dt
+	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length()
+	if pushing and moved < 0.2 * dt:
+		_stuck_t += dt
+	else:
+		_stuck_t = 0.0
+		if _free_t <= 0.0:
+			_free_t = 0.4
+			if not test_move(global_transform, Vector3.ZERO):
+				_last_free = global_position
+	if _stuck_t < 1.0 or not test_move(global_transform, Vector3.ZERO):
+		return
+	_stuck_t = 0.0
+	for r in [0.35, 0.7, 1.1, 1.6, 2.2]:
+		for k in 12:
+			var a: float = TAU * k / 12.0
+			var p: Vector3 = global_position + Vector3(cos(a), 0.05, sin(a)) * r
+			if not test_move(Transform3D(global_basis, p), Vector3.ZERO):
+				global_position = p
+				return
+	if _last_free != Vector3.INF:
+		global_position = _last_free
 
 
 ## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
@@ -173,7 +205,7 @@ func _pick_target() -> void:
 			if along > 0.0:
 				off = (rel - fwd * along).length()
 			if off > n.pick_reach(along):
-				off = INF
+				continue   # a Usable is only offered while the crosshair is on it (1.0 look ray), never just for standing near
 		var dist: float = n.global_position.distance_to(global_position)
 		if off < aimed or (aimed == INF and off == INF and dist < near):
 			aimed = off

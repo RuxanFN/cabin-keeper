@@ -75,7 +75,7 @@ func _plant_trees() -> void:
 	var spots := {1: [], 2: [], 3: [], 4: []}
 	for n in $Ground/Road.find_children("TreeAt_*", "Node3D", true, false):
 		spots[int(String(n.name).split("_")[1])].append(n.global_transform)
-	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 14.0)
+	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 60.0)
 
 
 func _dist_to_path(p: Vector3) -> float:

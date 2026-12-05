@@ -30,6 +30,7 @@ var drop := 0.0      ## notebook.gd: what you hold drops out of view while both 
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
 var held: Node3D = null
+var _layer: CanvasLayer
 var _hand: Node3D
 var _cam: Camera3D
 var _light: DirectionalLight3D
@@ -45,10 +46,17 @@ var _last_yaw := 0.0
 var _t := 0.0
 
 
+## The mitten arms are drawn in their own layer, so a disabled player (driving) has to hide them explicitly.
+func set_shown(on: bool) -> void:
+	if _layer:
+		_layer.visible = on
+
+
 func _ready() -> void:
 	clone_item("", false)   # load both model files now, not on the first pick-up
 	clone_item("", true)
 	var layer := CanvasLayer.new()
+	_layer = layer
 	layer.layer = 1   # over the 3D world, under the HUD (layer 2)
 	add_child(layer)
 	var cont := SubViewportContainer.new()
@@ -138,14 +146,23 @@ func _shots(dir: String) -> void:
 	get_tree().quit()
 
 
+static func _free_roots() -> void:
+	for r in _roots.values():
+		if r:
+			r.free()
+	_roots = {}
+
+
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var file := "extras" if extras else "items"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/%s.gltf" % file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
+		if _roots[file] and _roots.size() == 1:   # never in the tree, so free them at quit or each one leaks its render instances
+			(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(_free_roots)
 	var root: Node = _roots[file]
-	var src: Node3D = root.find_child(name, true, false) if root else null
+	var src: Node3D = root.find_child(name, true, false) if root and name != "" else null
 	if src == null:
 		return null
 	var o := src.duplicate() as Node3D
