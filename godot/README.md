@@ -183,3 +183,22 @@ against what they wear, plaid, black binding) and a lap corner over the knees. L
 sounds, quest events, the cat and a spill.
 Check: `scripts/check_cocoa.gd` (after the cooking check): kettle, perfect pour, deluxe cocoa to a stub guest, F sip, six perfect
 scoops, bake, golden cookies to a guest, the chest quilt on a real guest. Screenshots: `godot --path godot -- --inn --cocoa-shots <dir>`.
+
+## Biscuit the cat (port PR 11)
+- `scripts/cat.gd` (`Cat`, a child of the inn, 1.0 cabin coordinates): the brain from 1.0's `catBrain`/`catDecide`/`catHelper`.
+  She naps, wakes and stretches, picks a spot by need and the night (rug, bed, window sill, rocker, cat bed, pot, door mat),
+  hops up and down, follows you, rubs your legs, climbs in your lap, does the zoomies, notices a knock, a freezing guest, a
+  dying fire and a ready pot, and brings finds (`FIND_LINES`). The floor she can walk is a 0.1 m grid built once from the
+  physics world (`is_free`, rebuilt when the upgrades change), so any furniture the inn places is avoided; routes use the 1.0 waypoints.
+- `scripts/cat_rig.gd` (`CatRig`): `cat.gltf` driven from the pose blend (`POSES`, gait, hops, head look, blinks, ears, tail wag).
+- `scripts/kittens.gd`: `g.kittens` of them (the model at .48) trail, nap beside her or potter; E names the nearest. The night
+  flow sets `g.kittens` and calls `Cat.sync_kittens()`.
+- E taps pet her (`pet()`: counters, hearts, guests near her get `pet_near` and the "cat" wish; six pets in 15 s and she huffs
+  off, trust drops). Hold E for 0.75 s (the bar after 0.22 s) to pick her up; she rides in front of your camera with your
+  hands empty. E on a seated guest sets her down beside them (the "cat" wish), E elsewhere puts her down. A guest who wants to meet
+  her makes E an immediate pick-up.
+- Writes `GameState.n.cat_pos` (world) every frame for `Guests`. `Quests.event("pet")` is a TODO in `Cat.petted()` until PR 12;
+  sounds wait for the audio PR.
+- **Check:** `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
+  pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.
+- **Dev:** `godot --path godot -- --inn --cat-shots <existing dir>` poses her for close-ups (`screenshots/cat_*.png`).

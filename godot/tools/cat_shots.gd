@@ -1,0 +1,78 @@
+extends Node
+## Dev helper: `godot --path godot -- --inn --cat-shots <existing dir>` poses Biscuit (and two kittens) for close-ups and saves
+## `screenshots/cat_*.png`-style files, then quits. Added by Cat._ready. Each shot: [file, spot, pose, act, camera offset, look offset].
+
+var dir := ""
+var cat: Cat
+
+const SHOTS := [
+	["cat_sleep_rug.png", Vector3(-.2, 0, -1.25), "sleep", "", Vector3(.9, .7, .8), Vector3(0, .15, 0)],
+	["cat_sit.png", Vector3(.6, 0, .5), "sit", "", Vector3(.9, .45, .7), Vector3(0, .25, 0)],
+	["cat_loaf.png", Vector3(.6, 0, .5), "loaf", "", Vector3(.8, .4, .6), Vector3(0, .15, 0)],
+	["cat_groom.png", Vector3(.6, 0, .5), "sit", "groom", Vector3(.9, .45, .7), Vector3(0, .25, 0)],
+	["cat_stalk.png", Vector3(.6, 0, .5), "crouch", "stalk", Vector3(.9, .35, .6), Vector3(0, .15, 0)],
+	["cat_window.png", Vector3(-3.87, 1.01, .35), "sit", "", Vector3(1.2, .35, .6), Vector3(0, .25, 0)],
+	["cat_bed.png", Vector3(3.25, .62, .55), "sleep", "", Vector3(-.9, .5, .8), Vector3(0, .12, 0)],
+	["cat_rocker.png", Vector3(-1.75, .5, -1.15), "sleep", "", Vector3(.8, .5, .8), Vector3(0, .12, 0)],
+	["cat_kittens.png", Vector3(-.2, 0, -1.25), "sleep", "kittens", Vector3(.9, 1.0, 1.4), Vector3(0, .05, 0)],
+	["cat_petted.png", Vector3(.6, 0, .5), "sit", "pet", Vector3(.9, .5, .7), Vector3(0, .25, 0)],
+	["cat_carried.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3.ZERO, Vector3.ZERO],
+]
+
+
+func _ready() -> void:
+	cat = get_parent()
+	var cam := Camera3D.new()
+	cam.fov = 60
+	cam.near = .03
+	get_tree().root.add_child.call_deferred(cam)
+	await get_tree().create_timer(4.0).timeout
+	var inn: Node3D = cat.get_parent()
+	for s in SHOTS:
+		cat.carried = false
+		cat.top_level = false
+		cat.path = []
+		cat.hop = {}
+		cat.act = ""
+		cat.following = false
+		cat.timer = 999.0
+		cat.dyn = {}
+		cat.position = s[1]
+		cat.face = .6
+		cat.rotation.y = .6
+		cat.pose = s[2]
+		cat.rig.p = CatRig.POSES[s[2]].duplicate()
+		var player: Node3D = get_tree().get_first_node_in_group("player")
+		player.global_position = inn.to_global(Vector3(-1.2, 0.05, 1.8))
+		if s[3] == "groom" or s[3] == "stalk":
+			cat.do_act(s[3], 30.0)
+			cat.act_t = 1.0 if s[3] == "groom" else 0.2
+		if s[3] == "pet":
+			cat.pet_t = 3.0
+			cat.mood = "happy"
+			for i in 4:
+				cat.hearts(cat.position + Vector3(0, .5 + i * .08, 0))
+		if s[3] == "kittens":
+			GameState.g.kittens = 2
+			cat.sync_kittens()
+		if s[3] == "carry":
+			cat.carried = true
+		if s[3] == "kittens":
+			await get_tree().create_timer(5.0).timeout
+		else:
+			await get_tree().create_timer(1.3).timeout
+		if s[3] == "carry":
+			player.global_position = inn.to_global(Vector3(.6, 0.05, 1.2))
+			player.rotation.y = 0.0
+			player.cam.rotation.x = -.7   # look down at her in your arms
+			player.cam.make_current()
+			await get_tree().create_timer(.4).timeout
+		else:
+			cam.make_current()
+			cam.look_at_from_position(inn.to_global(cat.position + s[4]), inn.to_global(cat.position + s[5]))
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join(s[0]))
+		print("saved ", s[0])
+	get_tree().quit()

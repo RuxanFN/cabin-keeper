@@ -69,6 +69,7 @@ var rubbing := false
 var follow_route := false
 var wag_boost := 0.0
 var carried := false
+var _hands_were_free := false
 var pet_count := 0
 var last_trust := -99.0
 var chat_t := 0.0
@@ -141,6 +142,12 @@ func _ready() -> void:
 	add_child(kittens)
 	place_cat()
 	add_to_group("cat")
+	var args := OS.get_cmdline_user_args()
+	if "--cat-shots" in args:   # dev: close-ups of her poses, see README
+		var shots: Node = load("res://tools/cat_shots.gd").new()
+		shots.dir = args[args.find("--cat-shots") + 1]
+		add_child(shots)
+
 
 
 static func _blob_tex() -> GradientTexture2D:
@@ -711,7 +718,7 @@ func look_point() -> Variant:
 		return _player().cam.global_position
 	if look_to is Vector3:
 		return get_parent().to_global(look_to)
-	if look_to is Node3D and is_instance_valid(look_to):
+	if typeof(look_to) == TYPE_OBJECT and is_instance_valid(look_to):
 		return look_to.global_position + Vector3(0, 1.2, 0)
 	return null
 
@@ -1030,6 +1037,8 @@ func press() -> void:
 
 func pick_up() -> void:
 	carried = true
+	_hands_were_free = bool(n.get("handsFree", false))
+	n.handsFree = true   # both hands are full of cat
 	path = []
 	hop = {}
 	act = ""
@@ -1047,6 +1056,7 @@ func put_down(near = null) -> void:
 	if p == null:
 		p = Vector3(player_local().x, 0, player_local().z)
 	carried = false
+	n.handsFree = _hands_were_free
 	top_level = false
 	position = Vector3(p.x, 0, p.z)
 	pose = "sit"

@@ -140,6 +140,8 @@ func _run(host: Node) -> String:
 		return "holding E did not pick her up"
 	Input.action_release("interact")
 	await _frames(3)
+	if _cat.global_position.distance_to(_player.cam.global_position) > 1.0:
+		return "carried, she is %.2f m from your eyes" % _cat.global_position.distance_to(_player.cam.global_position)
 	if _cat._bar.visible or not _cat.carried:
 		return "the bar stayed up or she dropped when E was let go"
 	_cat.put_down()
