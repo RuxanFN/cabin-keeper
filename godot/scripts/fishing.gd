@@ -87,6 +87,31 @@ func _ready() -> void:
 	pond.add_child(_bobber)
 	_pad = FishPad.new(self)
 	add_child(_pad)
+	var args := OS.get_cmdline_user_args()
+	if "--fish-shots" in args:
+		_shots(args[args.find("--fish-shots") + 1])
+
+
+## Dev: `godot --path godot -- --inn --fish-shots <existing dir>` saves the reel pad (a trout, a golden one bolting, a snapping line).
+func _shots(dir: String) -> void:
+	await get_tree().create_timer(3.0).timeout
+	phase = "reel"
+	vx = 1.0
+	cx = 64.0
+	cy = 36.0
+	for v in [["trout", 0.0, 0.5, 0.4, 72.0, 30.0], ["golden", 0.9, 0.9, 0.7, 40.0, 46.0]]:
+		fish = v[0]
+		run = v[1]
+		tension = v[2]
+		prog = v[3]
+		fx = v[4]
+		fy = v[5]
+		_pad.refresh(true)
+		for i in 10:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join("fish_%s.png" % v[0]))
+	_pad.refresh(false)
 
 
 func _label() -> String:
@@ -494,6 +519,7 @@ class FishPad extends CanvasLayer:
 	var _c: Control
 	var _show := false
 	var _lab: RichTextLabel
+	var _px := PadPx.new()
 
 	func _init(fishing: Fishing) -> void:
 		f = fishing
@@ -545,56 +571,61 @@ class FishPad extends CanvasLayer:
 		var o := Vector2(vp.x * 0.5 + 64.0, top)
 		_lab.position = o + Vector2(0.0, cw * PAD_H / PAD_W + 6.0)
 		_lab.size = Vector2(cw, lh)
-		var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * k
 		var bnd := f.band()
 		var is_over := f.tension > bnd.y
-		var card := Color(26.0 / 255.0, 17.0 / 255.0, 13.0 / 255.0, 0.8)   # padOpen's card: nipped corners, a faint cream pixel border
-		_c.draw_rect(Rect2(o + Vector2(1, 0) * k, Vector2(PAD_W - 2, PAD_H) * k), card)
-		_c.draw_rect(Rect2(o + Vector2(0, 1) * k, Vector2(PAD_W, PAD_H - 2) * k), card)
-		var edge := Color(1.0, 240.0 / 255.0, 216.0 / 255.0, 0.3)
-		for r in [Rect2(2, 0, PAD_W - 4, 1), Rect2(2, PAD_H - 1, PAD_W - 4, 1), Rect2(0, 2, 1, PAD_H - 4), Rect2(PAD_W - 1, 2, 1, PAD_H - 4), Rect2(1, 1, 1, 1), Rect2(PAD_W - 2, 1, 1, 1), Rect2(1, PAD_H - 2, 1, 1), Rect2(PAD_W - 2, PAD_H - 2, 1, 1)]:
-			_c.draw_rect(Rect2(o + r.position * k, r.size * k), edge)
-		_ell(o, k, 56, 41, 52, 37, Color("7FA3B8"))
-		_ell(o, k, 56, 40, 52, 37, Color("D7E8F1"))
-		_ell(o, k, 56, 40, 47, 33, Color("9CC2D4"))
-		_ell(o, k, 56, 40, 45, 31, Color("2C5A6C"))
-		_ell(o, k, 56, 41, 38, 26, Color("1D4252"))
-		_ell(o, k, 56, 42, 28, 19, Color("143241"))
-		_ell(o, k, 56, 43, 16, 11, Color("0E2633"))
-		var ph := fmod(float(Time.get_ticks_msec()) / 2850.0, 1.0)
+		var in_band := f.tension >= bnd.x and f.tension <= bnd.y
+		var reeling := Input.is_physical_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		var t := float(Time.get_ticks_msec()) / 1000.0
+		var X := _px
+		X.clear()
+		X.card()
+		# the hole from above: snowy ice, a lip of slush, deep water darkening to the middle
+		X.ell(56, 41, 52, 37, Color("7FA3B8"))
+		X.ell(56, 40, 52, 37, Color("D7E8F1"))
+		X.ell(56, 40, 47, 33, Color("9CC2D4"))
+		X.ell(56, 40, 45, 31, Color("2C5A6C"))
+		X.ell(56, 41, 38, 26, Color("1D4252"))
+		X.ell(56, 42, 28, 19, Color("143241"))
+		X.ell(56, 43, 16, 11, Color("0E2633"))
+		for i in 14:
+			var a := -2.8 + i * 0.09
+			X.rect(56 + cos(a) * 50, 40 + sin(a) * 35, 1, 1, Color.WHITE)
 		for i in 4:
-			var q := fmod(ph + i * 0.25, 1.0)
+			var q := fmod(t * 0.35 + i * 0.25, 1.0)
 			var a := i * 1.7
-			_c.draw_arc(P.call(56.0 + cos(a) * 22.0, 40.0 + sin(a) * 14.0), (q * 7.0 + 0.5) * k, 0, TAU, 24, Color(0.63, 0.82, 0.9, 0.35 - q * 0.35), 1.5)
-		if f.run > 0.0:   # a wake when it bolts
+			X.ring(56 + cos(a) * 22, 40 + sin(a) * 14, q * 7, q * 7 + 1, Color(0.63, 0.82, 0.9, 0.35 - q * 0.35))
+		# the fish, with a wake when it bolts
+		if f.run > 0.0:
 			for i in range(1, 5):
-				_c.draw_rect(Rect2(P.call(f.fx - f.vx * i * 3.0, f.fy + (i % 2)), Vector2(2, 1) * k), Color(0.86, 0.94, 0.98, 0.5 - i * 0.1))
-		var fp: Vector2 = P.call(f.fx, f.fy)
+				X.rect(f.fx - f.vx * i * 3, f.fy + (i % 2), 2, 1, Color(0.86, 0.94, 0.98, 0.5 - i * 0.1))
 		var gold := f.fish == "golden"
 		if gold:
-			_ell(o, k, f.fx, f.fy, 9, 6, Color(1.0, 0.85, 0.42, 0.35))
-		var body := Color("FFD86B") if gold else Color("9CB0A0")
-		var s := f.vx
-		_ell(o, k, f.fx, f.fy, 6, 3, body)
-		_c.draw_colored_polygon(PackedVector2Array([fp + Vector2(-s * 5, 0) * k, fp + Vector2(-s * 9, -3) * k, fp + Vector2(-s * 9, 3) * k]), body)
-		_c.draw_circle(fp + Vector2(s * 3.5, -0.8) * k, 0.7 * k, Color("2B1D1A"))
-		var lc := Color("FF8A7A") if is_over else (Color("FFF6E8") if (f.tension >= bnd.x and f.tension <= bnd.y) else Color("A8C4D2"))
-		_c.draw_line(P.call(56.0, PAD_H - 3.0), P.call(f.cx, f.cy), Color(1, 0.96, 0.91, 0.3), 1.5)
-		_c.draw_line(P.call(f.cx, f.cy), fp, lc, 2.0)
-		_c.draw_arc(P.call(f.cx, f.cy), 4.2 * k, 0, TAU, 20, Color("2B1D1A"), 3.0)
-		_c.draw_arc(P.call(f.cx, f.cy), 4.2 * k, 0, TAU, 20, Color("FF8A7A") if is_over else Color("FFD86B"), 1.8)
+			X.ell(f.fx, f.fy, 9, 6, Color(1.0, 0.85, 0.42, 0.35))
+		var ph := fmod(t * 1.5, 1.0)
+		X.ring(f.fx, f.fy, 4 + ph * 6, 5 + ph * 6, Color(0.86, 0.94, 0.98, 0.4 - ph * 0.4))
+		X.sprite("fishgold" if gold else "fish", roundi(f.fx) - 8, roundi(f.fy) - 8, 16, 16, f.vx > 0)
+		# the line: from your hands at the dock to the rod tip, then down to the fish; it reddens as it tightens
+		X.line(56, PAD_H - 3, f.cx, f.cy, Color(1, 0.96, 0.91, 0.3))
+		X.line(f.cx, f.cy, f.fx, f.fy, Color("FF8A7A") if is_over else (Color("FFF6E8") if in_band else Color("A8C4D2")))
+		X.ring(f.cx, f.cy, 3.2, 5.2, Color("2B1D1A"))
+		X.ring(f.cx, f.cy, 3.6, 4.6, Color("FF8A7A") if is_over else Color("FFD86B"))
 		# line tension: green is safe to reel, red snaps
 		var gx := 103.0
 		var gy0 := 9.0
 		var gh := 56.0
 		var to_y := func(v: float) -> float: return gy0 + gh - clampf(v, 0.0, 1.0) * gh
-		_c.draw_rect(Rect2(P.call(gx - 1, gy0 - 1), Vector2(7, gh + 2) * k), Color("2B1D1A"))
-		_c.draw_rect(Rect2(P.call(gx, gy0), Vector2(5, gh) * k), Color("3A302C"))
-		_c.draw_rect(Rect2(P.call(gx, to_y.call(1.0)), Vector2(5, to_y.call(bnd.y) - to_y.call(1.0)) * k), Color("B8453A"))
-		_c.draw_rect(Rect2(P.call(gx, to_y.call(bnd.y)), Vector2(5, to_y.call(bnd.x) - to_y.call(bnd.y)) * k), Color(0.59, 0.78, 0.51, 0.8))
+		X.rect(gx - 1, gy0 - 1, 7, gh + 2, Color("2B1D1A"))
+		X.rect(gx, gy0, 5, gh, Color("3A302C"))
+		X.rect(gx, to_y.call(1.0), 5, to_y.call(bnd.y) - to_y.call(1.0), Color("B8453A"))
+		X.rect(gx, to_y.call(bnd.y), 5, to_y.call(bnd.x) - to_y.call(bnd.y), Color(0.59, 0.78, 0.51, 0.8))
 		var ny: float = to_y.call(f.tension)
-		_c.draw_rect(Rect2(P.call(gx - 2, ny - 1), Vector2(9, 3) * k), Color("2B1D1A"))
-		_c.draw_rect(Rect2(P.call(gx - 1, ny), Vector2(7, 1) * k), Color("FFF9EE"))
+		X.rect(gx - 2, ny - 1, 9, 3, Color("2B1D1A"))
+		X.rect(gx - 1, ny, 7, 1, Color("FFF9EE"))
 		# how close it is: the reel fills along the bottom
-		_c.draw_rect(Rect2(P.call(8, PAD_H - 7), Vector2(86, 4) * k), Color("2B1D1A"))
-		_c.draw_rect(Rect2(P.call(9, PAD_H - 6), Vector2(84.0 * clampf(f.prog, 0.0, 1.0), 2) * k), Color("FFD86B"))
+		var prog := clampf(f.prog, 0.0, 1.0)
+		X.rect(8, PAD_H - 7, 86, 4, Color("2B1D1A"))
+		X.rect(9, PAD_H - 6, 84, 2, Color("3A302C"))
+		X.rect(9, PAD_H - 6, roundi(84 * prog), 2, Color("FFD86B"))
+		if reeling:
+			X.rect(9 + roundi(84 * prog) - 1, PAD_H - 8, 2, 6, Color("FFF9EE"))
+		X.draw(_c, o, k)

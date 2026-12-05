@@ -21,7 +21,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Entire HUD messed up (1.0: Night/clock/weather/coins, Fire/Cabin/You bars, hotbar tile, J/B/H buttons)
 - [x] Entire main menu missing (title screen with the inn sign, New game, Continue, Settings, etc.)
 - [x] All menus look terrible, including minigames' UI
-- [ ] Journal (notebook) loads slowly and is missing icons
+- [x] Journal (notebook) loads slowly and is missing icons (the model and pages are built 2 s after the inn loads, first J 0 ms; the carrot, turnip and barley sprites were blank white squares in the page viewports, now drawn from code-made textures)
 - [ ] Lots of text overlapping in the tutorial; tutorial completely broken
 - [ ] Cheats missing in the cheats menu (1.0 list: coins, jump to night, frost the windows, spawn visitors...)
 
@@ -50,3 +50,11 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] 6. Every other footstep print is black (mirrored prints have reversed winding, so the engine flipped their normal; `npc_prints.gd` undoes that, and prints get the snow's night floor; `prints_zoom.png` before/after, `tools/print_shots.gd`)
 - [x] 7. The delivery man's legs detach from his body (standing and walking close-ups look joined; the crouch to lift and set down crates folded his knees and lifted the boots off the snow with the hips left at standing height, so the legs hung from the coat. `mail_carrier._plant_feet` lowers the body so the soles stay planted; `d_before/hob`, `d_after/hob`. If it still shows in another pose, say which)
 - [ ] 8. Hand lighting is broken on several models, especially holding the shovel and firewood (not reproduced: `d_before/hands/hands_{out,in}_{axe,shovel,rod,lantern,wood}.png` show every hold lit warm indoors and cool outdoors like 1.0 `vmHemi`/`vmKey`; the hand light is uniform ambient plus one directional key, no ground term, key energy 1.1 where 1.0 uses 1.5. Needs a 1.0 side-by-side of the broken pose)
+## D. UI and minigame presentation (HUD session, from Christian's second list)
+- [x] Minigames zoomed out too far (1.0 draws every pad at clamp(240px, 25vw, 380px) wide, right of centre, with a nipped dark card and a Nunito label; stir, seasoning, cocoa pour, marshmallows, dough and the axe pad were a fixed 2x with no card, now `PadFrame`; the 1.0 camera does not move for minigames)
+- [x] Cookie selection screen does not match 1.0, no selection sound (cookies not picked are dimmed as in 1.0; tick on choosing, pickup on confirming)
+- [x] Hot cocoa: presentation and sounds (ladle at the start of the pour, tick and plop for marshmallows, plop for each cookie, as in 1.0)
+- [x] Fishing minigame pixel art very poor (the pad is now a 112x80 pixel canvas, `PadPx`, with 1.0's `fish.png` and `fishgold.png` sprites and whole-pixel rings, lines and ellipses; `--fish-shots`)
+- [x] Top-right text, especially the key buttons, extremely blurry (PR 113 fixes the clotting dark key letters; not done here: Silkscreen is drawn on an 8px grid, so 10px text is soft, an 8px size would be crisper)
+- [ ] Overall UI still low quality vs 1.0 (done: title buttons, pause and settings views, cheats list, shop, ledger, pads, HUD hints. Open: the title's Settings tabs and key list, the axe pad is still vector shapes instead of 1.0's pixel stump, log and axe sprite, Silkscreen text elsewhere at sizes off the 8px grid)
+- [x] Journal flickers and shows the previous page when switching pages (the landed sheet now stays over the page meshes for 3 frames until their viewports have re-rendered), and loads slowly (prebuilt)

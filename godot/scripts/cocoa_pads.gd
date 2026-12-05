@@ -7,7 +7,7 @@ extends Control
 ## shortcut: no pad burst sparks, hearts, coin flies or camera punch on a perfect pour; the cat does not lick up a spill (cat PR).
 
 const PAD := Vector2(112, 80)
-const PX := 2.0
+var _lh := 38.0   ## the label under the pad, as last drawn (`PadFrame.layout` centres the pair)
 const CREAM := Color("fff4dc")
 const DOUGH_SPOTS := [[30, 34], [56, 34], [82, 34], [30, 56], [56, 56], [82, 56]]
 
@@ -193,6 +193,7 @@ func _input(e: InputEvent) -> void:
 			if absf(dough.sel_x) > 1.0:
 				dough.sel = clampi(dough.sel + int(signf(dough.sel_x)), 0, dough.kinds.size() - 1)
 				dough.sel_x = 0.0
+				Sfx.play("tick")   # 1.0 stirs the cookie choice with a tick
 		get_viewport().set_input_as_handled()   # the view does not turn while a pad is up
 	elif click:
 		if not pour.is_empty():
@@ -225,8 +226,9 @@ func _draw() -> void:
 	var kind := _wanted()
 	if kind == "":
 		return
-	var origin := size * 0.5 + Vector2(70, -90)
-	draw_set_transform(origin, 0.0, Vector2(PX, PX))
+	var lay := PadFrame.layout(size, _lh)
+	draw_set_transform(lay.o, 0.0, Vector2(lay.k, lay.k))
+	PadFrame.card(self)
 	var text := ""
 	match kind:
 		"pour":
@@ -239,10 +241,7 @@ func _draw() -> void:
 			text = _oven_pad()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if text != "":
-		var f := get_theme_default_font()
-		var at := origin + Vector2(0, PAD.y * PX + 18)
-		draw_multiline_string(f, at + Vector2(1, 2), text, HORIZONTAL_ALIGNMENT_LEFT, PAD.x * PX, 16, -1, Color(0, 0, 0, 0.6))
-		draw_multiline_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, PAD.x * PX, 16, -1, CREAM)
+		_lh = PadFrame.label(self, lay, text)
 
 
 func _r(x: float, y: float, w: float, h: float, c: Color) -> void:
@@ -462,7 +461,9 @@ func _dough_pad() -> String:
 			if on:
 				_e(cx, 40, 14, 13, Color(1, 0.85, 0.42, 0.25))
 				_ring(cx, 40, 12.6, 13.8, Color("ffd86b"))
-			_cookie(cx, 40 + bob, 10, D.kinds[i], 0.5, false)   # shortcut: 1.0 dims the ones not picked; here only the ring marks the pick
+			_cookie(cx, 40 + bob, 10, D.kinds[i], 0.5, false)
+			if not on:
+				_e(cx, 40, 10.5, 10.5, Color(0.102, 0.067, 0.051, 0.45))   # 1.0 draws the others at alpha .55; a pad has no per-draw alpha, so the card colour goes over them
 		return "%s · mouse left or right to choose · click or E to pick" % Cocoa.COOKIE[D.kinds[D.sel]].name
 	var kind: String = D.kinds[D.sel]
 	var placed: Array = D.placed

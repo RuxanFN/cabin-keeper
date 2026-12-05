@@ -10,7 +10,7 @@ signal stir_result(grade: String, why: String)
 signal season_done(grade: String, kind: String)
 
 const PAD := Vector2(112, 80)
-const PX := 2.0                     ## screen pixels per pad pixel
+var _lh := 38.0   ## the label under the pad, as last drawn (`PadFrame.layout` centres the pair)
 const CREAM := Color("fff4dc")
 const POT_RANGE := 2.8              ## 1.0: seasoning and stirring stop when you walk this far from the pot
 
@@ -200,18 +200,15 @@ func _wanted() -> bool:
 func _draw() -> void:
 	if not _wanted():
 		return
-	var origin := size * 0.5 + Vector2(70, -90)
-	draw_set_transform(origin, 0.0, Vector2(PX, PX))
+	var lay := PadFrame.layout(size, _lh)
+	draw_set_transform(lay.o, 0.0, Vector2(lay.k, lay.k))
+	PadFrame.card(self)
 	if not stir.is_empty() or season.is_empty():
 		_stir_pad()
 	else:
 		_season_pad()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var f := get_theme_default_font()
-	var text := _pad_text()
-	var at := origin + Vector2(0, PAD.y * PX + 18)
-	draw_multiline_string(f, at + Vector2(1, 2), text, HORIZONTAL_ALIGNMENT_LEFT, PAD.x * PX, 16, -1, Color(0, 0, 0, 0.6))
-	draw_multiline_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, PAD.x * PX, 16, -1, CREAM)
+	_lh = PadFrame.label(self, lay, _pad_text())
 
 
 func _r(x: float, y: float, w: float, h: float, c: Color) -> void:

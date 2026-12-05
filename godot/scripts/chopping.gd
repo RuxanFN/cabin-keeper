@@ -724,6 +724,7 @@ class AxePad extends CanvasLayer:
 	var _raised := false
 	var _r := {}
 	var _tgt := {}
+	var _lh := 19.0   ## the label under the pad, as last drawn
 
 	func _init(c: Chopping) -> void:
 		ch = c
@@ -746,11 +747,13 @@ class AxePad extends CanvasLayer:
 	func _draw_pad() -> void:
 		if not _raised or _tgt.is_empty():
 			return
-		var vp := _c.get_viewport_rect().size
-		var k := 3.2
-		var o := Vector2(vp.x * 0.5, vp.y - 190.0) - Vector2(56, 40) * k
+		var lay := PadFrame.layout(_c.get_viewport_rect().size, _lh)   # `.mgpad`
+		var k: float = lay.k
+		var o: Vector2 = lay.o
 		var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * k
-		_c.draw_rect(Rect2(P.call(24.0, 14.0), Vector2(64, 52) * k), Color(0.07, 0.05, 0.04, 0.72), true)
+		_c.draw_set_transform(o, 0.0, Vector2(k, k))
+		PadFrame.card(_c)
+		_c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		_c.draw_circle(P.call(56.0, 40.0), 25.0 * k, Color("8a6340"))
 		_c.draw_circle(P.call(56.0, 40.0), 23.0 * k, Color("c79a64"))
 		var a: float = _tgt.a
@@ -758,7 +761,7 @@ class AxePad extends CanvasLayer:
 			var d := Vector2(cos(a), sin(a)) * 20.0
 			var c := Vector2(0, gy)
 			_c.draw_line(P.call(56.0 + c.x - d.x, 40.0 + c.y - d.y), P.call(56.0 + c.x + d.x, 40.0 + c.y + d.y), Color(0.45, 0.3, 0.17, 0.5), 2.0)
-		var rr := Chopping.axe_radii()
+		var rr: Array = Chopping.axe_radii()
 		var t: Vector2 = P.call(_tgt.x, _tgt.y)
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
 		_c.draw_arc(t, rr[1] * k, 0, TAU, 40, Color(0.45, 0.85, 0.5, 0.5 + 0.3 * pulse), 2.0)
@@ -770,5 +773,4 @@ class AxePad extends CanvasLayer:
 		_c.draw_line(b - Vector2(9, 0), b + Vector2(9, 0), Color("f2e6cf"), 2.0)
 		_c.draw_line(b - Vector2(0, 9), b + Vector2(0, 9), Color("f2e6cf"), 2.0)
 		_c.draw_arc(b, 5.0, 0, TAU, 16, Color("f2e6cf"), 2.0)
-		var font := _c.get_theme_default_font()
-		_c.draw_string(font, o + Vector2(24, 12) * k, "Move the mouse onto the gold ring, then let go of E", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f2e6cf"))
+		_lh = PadFrame.label(_c, lay, "Move the mouse onto the gold ring, then let go of E")
