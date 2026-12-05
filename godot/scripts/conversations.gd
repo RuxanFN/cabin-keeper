@@ -19,6 +19,7 @@ const YOU_LINE := Color("#E8F0F8")
 
 var on := false
 var g: Guest = null
+var voice := {}         ## {name, role}: a speaker who is not a guest (Ada's note), 1.0 say(who, lines)
 var q: Array = []
 var cur = null          ## {who, text, mood} being typed
 var shown := 0.0
@@ -113,11 +114,32 @@ func _gap(h: float) -> Control:
 	return c
 
 
+## A modal line or two from someone who is not in the room (1.0 `say(ADA, lines)`).
+func start_voice(name: String, role: String, script: Array, done := Callable()) -> bool:
+	if on:
+		return false
+	on = true
+	g = null
+	voice = {"name": name, "role": role}
+	q = script.duplicate()
+	opts = null
+	_done = done
+	ease = 0.0
+	_start_frame = Engine.get_process_frames()
+	GameState.ui_open = true
+	GameState.n["convoOn"] = true
+	visible = true
+	_slide(10.0, 0.0, 0.0, 1.0, 0.3)
+	_next()
+	return true
+
+
 func start(guest: Guest, script: Array, done := Callable()) -> bool:
 	if on or guest == null:
 		return false
 	on = true
 	g = guest
+	voice = {}
 	q = script.duplicate()
 	opts = null
 	_done = done
@@ -162,11 +184,11 @@ func _next() -> void:
 		return
 	cur = st
 	shown = 0.0
-	if st.who == "them" and st.mood != "":
+	if st.who == "them" and st.mood != "" and g != null:
 		g.convo_mood = st.mood
 	var you: bool = st.who == "you"
-	_who.text = "You" if you else String(g.data.name)
-	_role.text = "" if you else String(g.data.get("role", "")).to_upper()
+	_who.text = "You" if you else String(g.data.name if g != null else voice.name)
+	_role.text = "" if you else String(g.data.get("role", "") if g != null else voice.role).to_upper()
 	_role.visible = not you
 	_who.add_theme_color_override("font_color", YOU_WHO if you else UiStyle.GOLD)
 	_line.add_theme_font_override("font", UiStyle.font(UiStyle.UI_800_I if you else UiStyle.UI_800, 21))
@@ -268,6 +290,7 @@ func end() -> void:
 	if is_instance_valid(g):
 		g.convo_mood = ""
 	g = null
+	voice = {}
 	var done := _done
 	_done = Callable()
 	if done.is_valid():
@@ -322,7 +345,7 @@ func _process(dt: float) -> void:
 	_back.size = _panel.size + Vector2(160, 50)
 	if not on:
 		return
-	if not is_instance_valid(g) or g.state == "none":   # they left mid-sentence
+	if voice.is_empty() and (not is_instance_valid(g) or g.state == "none"):   # they left mid-sentence
 		q.clear()
 		end()
 		return
@@ -330,7 +353,7 @@ func _process(dt: float) -> void:
 		shown = minf(cur.text.length(), shown + dt * (CPS_YOU if cur.who == "you" else CPS_THEM))
 	_line.text = "" if cur == null else (cur.text if opts != null else cur.text.substr(0, int(shown)))
 	_more.modulate.a = 1.0 if opts == null and cur != null and shown >= cur.text.length() else 0.0   # CSS visibility: keeps its room
-	if ease > 0.0:   # the view eases round to their face for the first moment
+	if ease > 0.0 and g != null:   # the view eases round to their face for the first moment
 		ease -= dt
 		var p = g.mgr.player()
 		if p and g.head:
