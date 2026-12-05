@@ -98,6 +98,11 @@ func _n() -> Dictionary:
 	return GameState.n
 
 
+func _coins(k: int) -> void:
+	GameState.g["coins"] = int(GameState.g.coins) + k
+	GameState.g["earned"] = int(GameState.g.get("earned", 0)) + k
+
+
 func note(text: String) -> void:
 	get_tree().call_group("hud", "note", text)
 
@@ -196,6 +201,7 @@ func on_pour_done(P: Dictionary) -> void:
 		n["cupQ"] = "perfect"
 		n["pourStreak"] = int(n.get("pourStreak", 0)) + 1
 		var s := int(n.pourStreak)
+		_coins(mini(3, s))
 		note(("FILLED TO THE BRIM!" if P.brim else "PERFECT POUR!") + (" x%d" % s if s > 1 else "") + " Now drop the marshmallows!")
 		pads.start_drop(randf() < 0.14)
 	elif f >= pg.x and f <= pg.y:
@@ -216,9 +222,13 @@ func on_drop_done(D: Dictionary) -> void:
 	if D.in_mug.any(func(m): return m.gold):
 		n["cupQ"] = "deluxe"
 		n["goldMallow"] = true
+		_coins(3)
+		Sfx.play("serve")
 		note("GOLDEN MARSHMALLOW! Whoever drinks this will talk about it all winter")
 	elif c >= 3:
 		n["cupQ"] = "deluxe"
+		_coins(3)
+		Sfx.play("serve")
 		note("DELUXE COCOA! All three, right in the mug")
 	elif c == 2:
 		note("MARSHMALLOWS! Two in the mug")
@@ -264,6 +274,9 @@ func on_dough_done(D: Dictionary) -> void:
 	n["doughType"] = D.kinds[D.sel]
 	n["doughMade"] = maxi(2, perf + good + miss / 2)
 	n["doughPerf"] = perf
+	Sfx.play("thud")
+	if perf >= 5:
+		Sfx.play("serve")   # 1.0 jackpotSound
 	var nm: String = COOKIE[n.doughType].pl
 	if perf >= 5:
 		note("PERFECT SCOOPS! %s even %s · bake them on the hearth" % ["Six" if n.doughMade == 6 else str(n.doughMade), nm])
