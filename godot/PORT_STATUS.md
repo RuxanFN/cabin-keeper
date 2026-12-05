@@ -24,6 +24,7 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 6 | Guests: arrive, sit, needs, leave | `claude/port-guests-*` | draft | in progress |
 | 6 | Guests: arrive, sit, needs, leave | `claude/port-guests` | #91 (draft) | in progress |
 | 7 | Cooking | `claude/port-cooking-*` | draft | in progress |
+| 7 | Cooking | `claude/port-cooking-67c1be` | draft (see below) | in progress |
 | 8-20, 22, 23 | | | | not started |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.

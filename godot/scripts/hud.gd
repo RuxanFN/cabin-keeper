@@ -95,7 +95,7 @@ func _refresh_hotbar() -> void:
 		c.queue_free()
 	for i in items.size():
 		var l := Label.new()
-		l.text = "%d %s" % [i + 1, Hands.NAMES.get(items[i], items[i])]
+		l.text = "%d %s" % [i + 1, Hands.item_name(items[i])]
 		if items[i] == hands.held_key:
 			l.add_theme_color_override("font_color", AMBER)
 		_hotbar.add_child(l)

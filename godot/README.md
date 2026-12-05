@@ -146,3 +146,15 @@ local space is the 1.0 cabin's, so every 1.0 number (`SEATS`, `LOFT`, the door, 
 - **Not ported yet:** warming hands at the hearth, the porta-potty and sauna walks, the aurora, coats on the pegs, pairs and arguments, uniques, specials and arcs (PRs 12-14 and 17); the hanging-bag lap carry for Chef Auguste. The tutorial gate on night 1's first knock waits for PR 20 (the first guest knocks on a timer).
 - **Check** (`check_guests.gd`, last in the street scene's chain): a guest on the road refuses a bowl; two guests (cot and loft seats) reach the porch and knock, the prompt reads "let ... in", they take the seats (position, thigh and knee angles, facing), the suitcase is set down, patience runs down, a bowl is taken once (not twice), an onion in the bowl of a guest who cannot eat onions is an allergy, cocoa is taken, they finish and sleep (cot: lying at the 1.0 spot, quilt over; loft: up at the bed), and `settle()` pays tips and ratings. `main.gd` now waits for it before printing CHECK OK.
 - **Dev:** `godot --path godot -- --inn --guest-shots <existing dir>` plays four guests through knocking, sitting, eating, the ladder and sleep, saving close-ups (`screenshots/guests_*.png`).
+## Cooking (port PR 7)
+`scripts/cooking.gd` (`Cooking`, child of the inn, 1.0 coordinates) stocks the pantry shelves with the Blender ingredients and a Usable per
+ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), E at the cauldron tips it in (`n.pot`,
+`n.cook`, the 35 s timer, boil, `readyT` 110 s to lukewarm), ladles bowls (`n.bowl`, `spareBowls` for packs, "bowl" in
+`Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The soup is a rippling disc shader with bubbles
+and bits; the ladle is `Kitchen_ladle` from `kitchen.glb` (`blender/build_kitchen.py`). `scripts/stir_game.gd`: hold E at the pot,
+circle the mouse, keep the needle in the gold; let go after a good stir to season (salt, then herbs: E or click in the gold). Bowls
+are served through a Usable on every node in group `guests` that calls `guest.receive("food", {dish, ings, q, sp, cold, tier})`.
+`Hands.item_name(k)` gives hotbar names (a String or Callable per carried thing).
+Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
+stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
+Run it: `godot --path godot --debug -- --inn`.

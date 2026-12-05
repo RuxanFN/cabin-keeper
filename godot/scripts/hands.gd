@@ -21,6 +21,9 @@ const SEATS_FP := {
 }
 
 static var _roots := {}   ## items / extras glTF scenes, instanced once and cloned from
+## Carried things other systems add (1.0 CARRIED): key -> {has: Callable() -> bool, build: Callable(hands) -> Node3D,
+## name: String}. `build` returns the held model with its mitten arms already placed (use hands._make_arm etc.).
+static var carried := {}
 
 var held_key := ""
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
@@ -146,6 +149,7 @@ func inv_items() -> Array:
 		a.append("log")   # a log carried from the woodpile (1.0 invItems)
 	if GameState.n.get("lantern"):
 		a.append("lantern")
+	a.append_array(carried.keys().filter(func(k): return carried[k].has.call()))
 	return a
 
 
@@ -194,7 +198,15 @@ func cycle_item(d: int) -> void:
 
 
 func held_name() -> String:
-	return NAMES.get(held_key, "")
+	return item_name(held_key)
+
+
+## The hotbar name of a slot: a tool's, or a carried thing's (a String, or a Callable when the name changes with the item).
+static func item_name(k: String) -> String:
+	if NAMES.has(k):
+		return NAMES[k]
+	var nm = carried.get(k, {}).get("name", k)
+	return nm.call() if nm is Callable else nm
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -426,7 +438,7 @@ func _build(key: String) -> Node3D:
 			_lantern_light.position = Vector3(-0.02, -0.06, 0.03)
 			g.add_child(_lantern_light)
 		_:
-			return null
+			return carried[key].build.call(self) if carried.has(key) else null
 	return g
 
 
@@ -484,6 +496,10 @@ func _dress(g: Node3D, key: String) -> void:
 			g.add_child(la)
 		return
 	if g.has_meta("arms"):   # on the held group, not the shovel: the forearms keep reaching back to the shoulders (_shovel_pose)
+	if carried.has(key):
+		return
+	if g.has_meta("arms"):
+		var host := g.get_node("spivot")
 		for spec in g.get_meta("arms"):
 			var a := _make_arm(spec, spec.left)
 			if a:
