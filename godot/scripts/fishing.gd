@@ -567,4 +567,4 @@ class FishPad extends CanvasLayer:
 		_c.draw_rect(Rect2(P.call(8, PAD_H - 7), Vector2(86, 4) * k), Color("2B1D1A"))
 		_c.draw_rect(Rect2(P.call(9, PAD_H - 6), Vector2(84.0 * clampf(f.prog, 0.0, 1.0), 2) * k), Color("FFD86B"))
 		var font := _c.get_theme_default_font()
-		_c.draw_string(font, o + Vector2(0, -8), "Too tight! Ease off and get over the fish" if is_over else "Keep the ring over the fish with the mouse. Hold E to reel", HORIZONTAL_ALIGNMENT_CENTER, PAD_W * k, 16, Color("f2e6cf"))
+		_c.draw_string(font, Vector2(0, o.y - 8.0), "Too tight! Ease off and get over the fish" if is_over else "Keep the ring over the fish with the mouse. Hold E to reel", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 16, Color("f2e6cf"))

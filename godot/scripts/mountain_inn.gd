@@ -80,6 +80,10 @@ func _ready() -> void:
 			get_tree().create_timer(9.8).timeout.connect(board.open)
 			shots.shots += [["up_board.png", Vector3(0.4, 1.6, 0.6), Vector3(3.3, 1.0, -1.0), 10.4]]
 		add_child(shots)
+	if "--pond-shots" in args:   # close-ups of the pond (port PR 16)
+		var ps: Node = load("res://tools/pond_shots.gd").new()
+		ps.dir = args[args.find("--pond-shots") + 1]
+		add_child(ps)
 	if "--check" in args and not by_car:
 		Engine.time_scale = 4.0
 		car.interact(player)
