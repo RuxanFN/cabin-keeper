@@ -86,7 +86,7 @@ func _init() -> void:
 		fb.border_color = Color(1, 1, 1, 0.35)
 		fill.add_theme_stylebox_override("panel", fb)
 		track.add_child(fill)
-		_rows[r[0]] = {"icon": icon, "word": word, "track": track, "fill": fill, "fb": fb, "low": false}
+		_rows[r[0]] = {"icon": icon, "word": word, "track": track, "fill": fill, "fb": fb}
 
 
 func _process(dt: float) -> void:

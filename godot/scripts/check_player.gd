@@ -126,7 +126,6 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.settings["bob"] = 1.0
 	GameState.settings["music"] = 0.55
 	GameState.save_settings()
-	queue_free()
 	# the HUD (port: HUD parity): the bars follow n.fire / cabin / body, and H hides everything but the prompt
 	var bars: HudBars
 	for c in hud._parts.get_children():
@@ -134,13 +133,13 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 			bars = c
 	var keep := [GameState.n.get("fire"), GameState.n.get("cabin"), GameState.n.get("body")]
 	GameState.n["fire"] = 15.0
-	GameState.n["cabin"] = 80.0
+	GameState.n["cabin"] = 99.0
 	GameState.n["body"] = 50.0
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var fire_row: Dictionary = bars._rows.fire
 	var body_row: Dictionary = bars._rows.body
-	if fire_row.word.text != "Out" or not fire_row.low or not bars._rows.cabin.word.text.begins_with("Toasty") or body_row.word.text != "Cold" or body_row.low:
+	if fire_row.word.text != "Out" or fire_row.fb.bg_color != HudBars.FROST or not bars._rows.cabin.word.text.begins_with("Toasty") or body_row.word.text != "Cold" or body_row.fb.bg_color == HudBars.FROST:
 		return "HUD bars did not follow n.fire/cabin/body (%s, %s, %s)" % [fire_row.word.text, bars._rows.cabin.word.text, body_row.word.text]
 	hud.toggle_ui(true)
 	hud._process(1.0)   # the fade, without letting the night run on
@@ -150,6 +149,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.n["fire"] = keep[0]
 	GameState.n["cabin"] = keep[1]
 	GameState.n["body"] = keep[2]
+	queue_free()
 	return ""
 
 
