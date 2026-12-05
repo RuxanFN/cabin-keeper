@@ -36,6 +36,8 @@ func _ready() -> void:
 		put("Prop_icicles", x, 5.4, 0.0, 1.0, 2.34)
 	chimes = put("Prop_chimes", 3.5, 4.55, 0.0, 1.0, 2.507)
 	for s in SPOTS:
+		if Vector2(s[1] - 7.5, s[2] - 10.0).length() < 3.6:
+			continue   # 2.0 only: the wagon's bay at the front
 		put(s[0], s[1], s[2], s[3], s[4])
 		if s[5] > 0:
 			_box(s[1] - s[5], s[1] + s[5], s[2] - s[5], s[2] + s[5])

@@ -46,6 +46,9 @@ func _swap_all() -> void:
 
 func all_materials() -> Array:
 	var out: Array = mat_by_name.values()
+	for d in get_parent().find_children("Drifts", "Node3D", true, false):
+		if d.get_child_count() > 0:
+			out.append((d.get_child(0) as MeshInstance3D).material_override)
 	for n in get_tree().root.find_children("*", "MeshInstance3D", true, false):
 		var m := (n as MeshInstance3D).material_override
 		if m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path.ends_with("snow.gdshader"):
