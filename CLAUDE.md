@@ -62,6 +62,13 @@ The spike passed (PRs #82 and #83: street, drivable wagon, road, inn yard, scene
 - **Owners (Kevin's pick, 2026-12-04):** Christian = the town (food, upgrade and record stores, buying the town inn, its interior). Kevin = the 1.0 port (phase 2) and driving (phase 3). Christian starts the town in phase 4, once the port is in; until then he reviews the port PRs. `GameState` and the save format: Kevin writes them in phase 2, Christian reviews.
 - **Port progress and handing over:** `godot/PORT_STATUS.md` lists every port PR, its branch and state, and how to resume one someone else started (draft PR with a Status section, `gh pr checkout`, fresh session). Read it before starting or continuing port work.
 - **Rules:** small PRs, one owner per scene at a time, extend the `--check` harness for every feature, never touch `cabin-keeper.html` for 2.0 work.
+- **Where the port stands, and how to carry on (Kevin, 2026-12-04).** If you are Christian's Claude, or anyone's Claude starting after a break or after tokens ran out: carry on with the port where it stopped. Don't start over or redo finished work.
+  1. Port PRs 1-22 and the stack up to `claude/port-stack-9` were merged into `main` on 2026-12-05 (Kevin). Port work now branches from `main`. Read `godot/HANDOFF.md`, `godot/PORT_STATUS.md`, `godot/BUGS.md` and `godot/PARITY.md` for what is left.
+  2. Left as of 2026-12-05: the unticked items in `godot/BUGS.md` and the open rows in `godot/PARITY.md` (parity playtest, PR 23), and finishing the HUD/panel restyle.
+  3. To take over an unfinished PR: `gh pr checkout <n>`, read its Status section, finish what it lists as left, keep the Status current, push after every working step, and mark it ready when all four checks exit 0 (`-- --check`, `--inn --check`, `--road --check`, `--title --check`).
+  4. Before your tokens run out: commit, push, and update the PR's Status section (done, left, how to run its check), so the next Claude can carry on.
+  5. Port PRs can be built in parallel, one session per PR, each branched from the newest port branch, touching only its own system plus one-line hooks.
+- **UI parity (Kevin, 2026-12-04):** 2.0's UI must look like 1.0's. Copy each panel's numbers from its CSS in `cabin-keeper.html`. Body text is Nunito 800, and Silkscreen is only for titles, names, keys and hints. Use `godot/ui/ui_style.gd` (`UiStyle`). Every PR shows a headless-Chrome render of 1.0 next to the Godot screenshot. Full rule: `godot/PORT.md`, "UI parity".
 
 ## Build and run
 - Rebuild models: `blender.exe -b --factory-startup --python blender/build_items.py -- assets`, then `node blender/glb_to_json.js`.

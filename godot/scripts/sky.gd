@@ -19,9 +19,9 @@ const SUN_LOW := Color(0xffb784ff)
 const SUN_HIGH := Color(0xfff1dcff)
 const HEMI_NIGHT := Color(0x34446aff)
 const HEMI_DAY := Color(0xa8c0deff)
-const MOON_K := 0.5     ## Godot light energy per 1.0 intensity (tuned by eye)
+const MOON_K := 0.36    ## Godot light energy per 1.0 intensity (tuned by eye)
 const SUN_K := 0.8
-const AMBIENT_K := 0.6
+const AMBIENT_K := 0.45
 const SPILL_AT := Vector3(-0.1, 1.35, 3.75)   ## 1.0 windowSpill, in the inn's space
 const FILL_AT := Vector3(0.0, 2.2, 0.5)       ## 1.0 roomFill
 
@@ -229,7 +229,7 @@ func _update_inn(t: float) -> void:
 	var soft := 0.86 + sin(t * 2.3) * 0.05 + sin(t * 5.1 + 1.3) * 0.035 + sin(t * 0.63) * 0.05   # from outside the windows breathe slowly
 	_glow.albedo_color = Color(1.0, 0.64, 0.34, (0.05 + fire * 0.26) * soft)
 	_spill.light_energy = (0.25 + fire * 1.7) * soft * 0.6
-	_fill.light_energy = (0.45 + fire * 1.5) * 0.35
+	_fill.light_energy = (0.45 + fire * 1.5) * 0.2
 	var hours := NightClock.sky_hour() - 12.0
 	if _min_hand:
 		_min_hand.rotation.z = -fmod(hours, 1.0) * TAU

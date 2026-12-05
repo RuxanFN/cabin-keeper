@@ -81,8 +81,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		return "feeding left wood %s, fire %.1f" % [n.wood, n.fire]
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if not fire._flames.emitting or fire._light.light_energy <= Fire.COZY + 0.2:
-		return "the flames did not light (emitting %s, energy %.2f)" % [fire._flames.emitting, fire._light.light_energy]
+	if not fire._flames.visible or fire._light.light_energy <= Fire.COZY + 0.2:
+		return "the flames did not light (emitting %s, energy %.2f)" % [fire._flames.visible, fire._light.light_energy]
 	# the door lets the warmth out
 	fire.set_door(false)
 	n["cabin"] = 62.0

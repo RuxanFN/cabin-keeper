@@ -42,7 +42,7 @@ func start_pour(by_key: bool, brim: bool) -> void:
 	var c := 0.93 if brim else 0.7 + randf() * 0.2
 	pour = {"fill": 0.0, "tilt": 0.3, "by_key": by_key, "stop": false, "c": c, "brim": brim,
 		"g": Vector2(0.86, 0.99) if brim else Vector2(c - 0.1, c + 0.1), "p": Vector2(0.915, 0.95) if brim else Vector2(c - 0.03, c + 0.03)}
-	Sfx.play("ladle")   # 1.0 startPour
+	Sfx.play("ladle")
 
 
 func _pouring() -> bool:
@@ -129,10 +129,10 @@ func dough_click() -> void:
 	if D.is_empty():
 		return
 	if D.phase == "pick":
-		Sfx.play("pickup")
 		D.phase = "scoop"
 		D.t = 0.0
 		GameState.n["lastDough"] = D.kinds[D.sel]
+		Sfx.play("pickup")
 		return
 	if D.placed.size() >= 6 or D.done:
 		return
