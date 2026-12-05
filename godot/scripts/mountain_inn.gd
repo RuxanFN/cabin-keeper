@@ -100,6 +100,12 @@ func _ready() -> void:
 		var os_: Node = load("res://tools/outbuilding_shots.gd").new()
 		os_.dir = args[args.find("--outbuilding-shots") + 1]
 		add_child(os_)
+	if "--parity" in args:   # side-by-side with 1.0 (port PR 23)
+		var par: Node = load("res://tools/parity_shots.gd").new()
+		var pi_: int = args.find("--parity")
+		par.dir = args[pi_ + 1]
+		par.only = args.slice(pi_ + 2)
+		add_child(par)
 	if "--nb-shots" in args:   # the notebook's tabs (port PR 18)
 		var ns: Node = load("res://tools/notebook_shots.gd").new()
 		ns.dir = args[args.find("--nb-shots") + 1]

@@ -60,6 +60,7 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.fog_enabled = true
 	GameState.n["live"] = true
+	add_child(Film.new())   # 1.0 film pass: grain, vignette, warm shadows (port PR 23)
 	if inn:
 		_build_inn_lights()
 	update_sky(0.0)
