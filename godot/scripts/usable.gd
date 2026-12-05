@@ -11,7 +11,7 @@ signal used(player: Node3D)
 ## E works from further than `radius` and a wider cone than `pick_radius`, like 1.0's 2.7 m ray against whole meshes.
 const REACH := 1.5
 const PICK_MIN := 0.3
-const PICK_GROW := 0.1   ## the cone widens by this much per metre of distance
+const PICK_GROW := 0.07 ## the cone widens by this much per metre of distance
 var radius := 1.4
 var label := Callable()
 var pick_radius := 0.5
@@ -39,4 +39,4 @@ func interact(p: Node3D) -> void:
 
 ## How far off the look ray the point may be and still count, at `along` metres from the eye.
 func pick_reach(along: float) -> float:
-	return maxf(pick_radius, PICK_MIN) * 1.6 + along * PICK_GROW
+	return maxf(pick_radius, PICK_MIN) * 1.3 + along * PICK_GROW
