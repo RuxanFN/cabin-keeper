@@ -36,6 +36,7 @@ var _fade: ColorRect
 var _cam: Camera3D
 var _bulbs: Array = []               ## [material, emission energy] of the string lights, for the power cut
 var _fade_to := 0.0
+var _force := -1.0
 
 
 func _ready() -> void:
@@ -68,6 +69,9 @@ func _ready() -> void:
 	elif GameState.n.get("over", false) and not GameState.n.get("morningDone", false):
 		end_night.call_deferred(false)     # the night ran out while we were on the road
 	_find_bulbs.call_deferred()
+	var args := OS.get_cmdline_user_args()
+	if "--night-shots" in args:
+		_shots.call_deferred(args[args.find("--night-shots") + 1])
 
 
 func _exit_tree() -> void:
@@ -325,6 +329,9 @@ func _update_sign(dt: float) -> void:
 	if _sign == null:
 		return
 	var want := 1.0 if GameState.n.get("open", false) else 0.0
+	if _force >= 0.0:
+		want = _force
+		_flip = _force
 	_flip += (want - _flip) * minf(1.0, dt * 6.0)
 	var mid := sin(_flip * PI)
 	_sign.rotation = Vector3(0, (1.0 - _flip) * PI, mid * 0.12)
@@ -519,3 +526,68 @@ func next_night() -> void:
 	GameState.g.night += 1
 	GameState.save_game()
 	start_night(true)
+
+
+## `-- --inn --night-shots <existing dir>`: the door sign closed and open, a blizzard night over the yard, dawn from the porch,
+## the morning ledger, then quits.
+func _shots(dir: String) -> void:
+	for i in 20:
+		await get_tree().process_frame
+	var cam := Camera3D.new()
+	cam.fov = 70
+	get_parent().add_child(cam)
+	cam.make_current()
+	_hands_visible(false)
+	for h in get_tree().get_nodes_in_group("hud"):
+		h.visible = false
+	var n := GameState.n
+	var shot := func(file: String, at: Vector3, look: Vector3) -> void:
+		cam.look_at_from_position(inn.to_global(at), inn.to_global(look), Vector3.UP)
+		for i in 8:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join(file))
+		print("saved ", file)
+	NightClock.hold = 24.0
+	GameState.n.open = false
+	n.open = false   # night 1 starts open (the tutorial night)
+	await get_tree().create_timer(1.0).timeout
+	_force = 0.0
+	await get_tree().create_timer(0.3).timeout
+	await shot.call("night_sign_closed.png", Vector3(2.35, 1.5, 4.4), Vector3(2.0, 1.25, 3.1))
+	_force = 1.0
+	await get_tree().create_timer(0.3).timeout
+	await shot.call("night_sign_open.png", Vector3(2.35, 1.5, 4.4), Vector3(2.0, 1.25, 3.1))
+	_force = -1.0
+	n.event = "blizzard"
+	n.storm = Fire.storm()
+	NightClock.hold = 25.0
+	await shot.call("night_blizzard.png", Vector3(9, 2.2, 17), Vector3(1, 3.0, 4))
+	n.event = "drift"
+	n.drift = 4.0
+	NightClock.hold = 23.0
+	await shot.call("night_drift.png", Vector3(2.6, 1.6, 5.4), Vector3(2.0, 0.6, 3.3))
+	n.drift = 0.0
+	n.event = ""
+	NightClock.hold = 30.4
+	await shot.call("night_dawn_porch.png", CINE_PORCH, Vector3(-2.4, 1.8, 14.0))
+	NightClock.hold = -1.0
+	if guests:
+		guests.reset_guests()
+		for g in guests.guests:
+			g.state = "asleep"
+			g.liked = true
+			g.dish_key = g.data.likes
+			g.seated_at = 10.0
+			g.fed_at = 40.0
+			g.warm_sum = 80.0
+			g.warm_n = 1.0
+	NightClock.hold = 30.4
+	skip_cine = true
+	n.event = ""
+	end_night(false)
+	await get_tree().create_timer(0.5).timeout
+	for i in 6:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join("night_morning.png"))
+	print("saved night_morning.png")
+	get_tree().quit()
