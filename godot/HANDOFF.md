@@ -3,13 +3,13 @@
 You are taking over the Godot 2.0 port. Read the root `CLAUDE.md`, `godot/PORT.md`, `godot/PORT_STATUS.md` and this file, in that order.
 
 ## Where things stand (updated after building stack-4)
-- Finished and in review, all four checks passing: port PRs 1-12, 14, 16, 19, 21 (GitHub #85-#100 except #84 which is the plan, and #101 which is Kevin's CLAUDE.md note).
-- Not started: 13 (story beats, needs 12 first), 15 (snow and the yard: most of the graphics match with 1.0), 17 (outbuildings), 18 (notebook), 20 (tutorial), 22 (audio), 23 (parity playtest). Check `gh pr list --search "Port PR"` and Kevin's branches first, he may have started some.
+- Finished and in review, all four checks passing: port PRs 1-22 (GitHub #85-#100 except #84 which is the plan, and #101 which is Kevin's CLAUDE.md note).
+- Not started: 23 (parity playtest: play 1.0 and 2.0 side by side for three nights, list the differences, fix them in small PRs) and the restyle of panels ported before the UI-parity rule (see PORT.md). Everything else in PORT.md 1-22 is written and in review. Check `gh pr list --search "Port PR"` and Kevin's branches first, he may have started some.
 - Lesson: six parallel sessions at once hit the usage limit before writing code. Run two or three at a time.
 
 ## Branches (the stack)
 - `claude/port-stack` = PRs 1, 2, 3, 21. `claude/port-stack-2` = that + PRs 4, 5, 6, 7 (#90, #89, #91, #92). `claude/port-stack-3` = stack-2 + PRs 8, 10 (#95, #94). `claude/port-stack-4` = stack-3 + PRs 9, 12, 16, 11, 14, 19 (#93, #96, #97, #98, #99, #100); all four checks exit 0. All four checks exit 0 on each.
-- PR 9 (#93) and PRs 11-17 branch from `claude/port-stack-2` / `-3`. When a new batch is ready, make `claude/port-stack-6` the same way: `git checkout -b claude/port-stack-6 origin/claude/port-stack-5`, merge each finished PR branch, fix conflicts, run all four checks, push. Start new sessions from it.
+- PR 9 (#93) and PRs 11-17 branch from `claude/port-stack-2` / `-3`. When a new batch is ready, make `claude/port-stack-7` the same way: `git checkout -b claude/port-stack-7 origin/claude/port-stack-6`, merge each finished PR branch, fix conflicts, run all four checks, push. Start new sessions from it.
 - Nothing is merged into `main` yet. Merge order in the end: #84, then the stack branches (merging the top `claude/port-stack-N` once is easier than the PRs one by one), then retarget the rest to `main`. The owner (RuxanFN) decides; do not merge without him.
 
 ## How to resume one PR
