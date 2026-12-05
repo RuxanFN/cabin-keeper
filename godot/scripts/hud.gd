@@ -68,6 +68,9 @@ func show_prompt(text: String) -> void:
 
 ## A short line at the top (1.0's toast, until the notebook takes them).
 func note(text: String) -> void:
+	if get_tree().has_group("notebook"):   # port PR 18: the little messages are written into the notebook's Notes pages
+		get_tree().call_group("notebook", "add_note", text)
+		return
 	_note.text = text
 	_note_t = 4.0
 

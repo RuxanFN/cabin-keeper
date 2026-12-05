@@ -26,6 +26,7 @@ static var _roots := {}   ## items / extras glTF scenes, instanced once and clon
 static var carried := {}
 
 var held_key := ""
+var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
 var held: Node3D = null
@@ -201,6 +202,15 @@ func held_name() -> String:
 	return item_name(held_key)
 
 
+## The hands' own 3D world (notebook.gd puts the book and its mittens straight under it, in view space).
+func view_root() -> Node:
+	return _cam.get_parent()
+
+
+func view_camera() -> Camera3D:
+	return _cam
+
+
 ## The hotbar name of a slot: a tool's, or a carried thing's (a String, or a Callable when the name changes with the item).
 static func item_name(k: String) -> String:
 	if NAMES.has(k):
@@ -274,6 +284,7 @@ func _process(dt: float) -> void:
 		HAND_REST.x + _sway.x + sin(bob * 0.5) * 0.012 * bob_amt,
 		HAND_REST.y - (1.0 - ease) * 0.35 + absf(cos(bob * 0.5)) * 0.01 * bob_amt - crouch * 0.02,
 		HAND_REST.z)
+	_hand.position.y -= drop
 	_hand.rotation = Vector3(0, _sway.x * 1.5, _sway.x * -2.0)
 	_hand.visible = not GameState.ui_open or held != null
 	if held:
