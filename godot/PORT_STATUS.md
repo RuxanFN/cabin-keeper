@@ -41,6 +41,8 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 11-15, 17-20, 22, 23 | | | | not started |
 | 11 | Biscuit the cat | `claude/port-cat-0d5bed` | #98 | in review |
 | 12-20, 22, 23 | | | | not started |
+| 14 | Visitors outside | `claude/port-visitors-fcbac6` | #99 | in review |
+| 11-13, 15-20, 22, 23 | | | | not started (11, 12, 16, 19 may be in progress, see `gh pr list`) |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.
 

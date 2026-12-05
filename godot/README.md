@@ -246,3 +246,21 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
 - **Check:** `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
   pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.
 - **Dev:** `godot --path godot -- --inn --cat-shots <existing dir>` poses her for close-ups (`screenshots/cat_*.png`).
+
+## Visitors outside (port PR 14)
+`scripts/visitors.gd` (`Visitors`, added by `mountain_inn.gd` in one line, in the inn's frame like `Guests`) hosts four things.
+**Crates** (1.0 "Supply crates"): `G.crates` lie by the porch steps (`CRATE_SPOTS`), E picks one up (`n.crate`, held through
+`Hands.carried["crate"]`, palms flat on its sides), E at the pantry unpacks it (+4 `G.stock`, `quest_event("crate")`);
+`buy_crate()` is the shop's 12-coin order (a Supplies row on the B board via `Visitors.supply_row`, three crates at most).
+**Hob Larkin** (`mail_carrier.gd`): on order he walks up the road pulling the `Prop_mailSled` on its rope, unloads every crate by
+carrying it (bend, lift, carry, set down; his mittens stay on the crate through `Guest.reach_arm`), says his line, takes a bowl
+(a 5-coin tip) and goes home. **Porch visitors** (`porch_visitors.gd`): the polar bear (fish), reindeer or rare Rudolph (carrot)
+and the Yeti (a bowl) wait at the foot of the steps (`KINDS`); hold the food, look at them, E; the animals stoop to eat in the
+snow (`quad_stoop`, `stoop_for` from the model), the Yeti drinks the bowl with both hands, they pay and leave
+(`quest_event("porch")`). Animals walk with `quad_gait`; Hob and the Yeti are `Guest` bodies (`make_person`, costumes via
+`apply_costume`). **Footprints** (`npc_prints.gd`, `NpcPrints`): boot, paw, hoof, bare-foot and the snowman's round dent
+(`Visitors.hop_gait`, called from `Guest.gait` for the `snowman` costume), one MultiMesh per kind; each foot landing prints in
+porch/path snow (`PorchSnow` cells, none on bare boards) or on the yard ground, fades as snow falls, and emits
+`NpcPrints.stepped(pos, volume)` for the audio PR. Cooking's pantry prompts step aside while you carry a crate.
+Check: `scripts/check_visitors.gd` (after the guests check): two orders, Hob unloads, a crate is carried and unpacked, soup tip,
+all four porch visitors fed, the snowman hops, prints counted. Screenshots: `godot --path godot -- --inn --visitor-shots <dir>`.

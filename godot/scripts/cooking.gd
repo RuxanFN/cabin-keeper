@@ -124,7 +124,7 @@ func carrying() -> int:
 	var c := 0
 	if n.get("bowl"):
 		c += 1 + (n.get("spareBowls", []) as Array).size()
-	for k in ["cup", "log", "dough", "blanket"]:
+	for k in ["cup", "log", "dough", "blanket", "crate"]:
 		c += 1 if n.get(k) else 0
 	c += 1 if not _basket().is_empty() else 0
 	c += 1 if int(n.get("cookies", 0)) > 0 else 0
@@ -287,6 +287,8 @@ func ing_prompt(k: String) -> Array:
 		if not GameState.has_up("fishstew"):
 			return ["%d fish in the bucket" % fish_n, "You'll need the fisherman's stew recipe to cook them. Or sell them to Old Halvard.", true]
 	var b := _basket()
+	if _n().get("crate"):
+		return []   # a crate in your arms: the pantry offers to unpack it (port PR 14, visitors.gd)
 	if int(GameState.g.get("stock", 10)) <= 0 and b.is_empty():
 		return ["The pantry is bare", "Order a supply crate from the store (B)", true]
 	if b.is_empty() and hands_full():
@@ -315,7 +317,7 @@ func ing_prompt(k: String) -> Array:
 
 func _use_ing(k: String) -> void:
 	var p := ing_prompt(k)
-	if p[2]:
+	if p.is_empty() or p[2]:
 		return
 	var n := _n()
 	var b := _basket()
