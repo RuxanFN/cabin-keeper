@@ -43,12 +43,12 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 
 ## D. Second round from play (gameplay session)
 - [x] D1 Shovelling still broken: right shovel sounds, a progress bar that updates while shovelling, the correct completion sound (1.0's `.sprog` bar as `shovel_bar.gd`, chime per bite rising with the clear share, cumulative quarter notes, section-clear chime, jackpot only on ALL CLEAR; the coin jingle no longer plays)
-- [ ] D2 Interactions imprecise: the player must look at the object (crosshair ray), not just be near it; accidental picks around the pot
-- [ ] D3 Firewood can be added to the fire without holding it
-- [ ] D4 Fishing only works with the rod equipped
-- [ ] D5 Ada's note cannot be read
-- [ ] D6 Pantry broken: nothing inside, nothing can be grabbed
-- [ ] D7 Log minigame does not match 1.0; a log on the stump turns grey instead of keeping its colours
-- [ ] D8 Player freezes when stuck inside an object: add an unstuck / push-out
-- [ ] D9 Driving: footprints still left, hand still visible, trees and scenery have no collision for the car
-- [ ] D10 Quit crash (exit code -1073740771) after leaked RIDs at exit, and nodes piling up on Main menu then New game
+- [x] D2 Interactions imprecise: the player must look at the object (crosshair ray), not just be near it; accidental picks around the pot (a Usable is offered only while the crosshair is on it, tighter cone; non-Usable prompts such as the car still go by distance)
+- [x] D3 Firewood can be added to the fire without holding it (hearth needs firewood selected in the hotbar; brazier and fire pit not changed)
+- [x] D4 Fishing only works with the rod equipped (the rod and rack path already matched 1.0; casting now also clears hands-free so the rod is in hand)
+- [x] D5 Ada's note cannot be read (opens the conversation dialog, one line per click)
+- [ ] D6 Pantry broken: nothing inside, nothing can be grabbed (NOT reproduced: the dev screenshots show every shelf stocked with prompts, and the cooking check grabs from it; needs the exact steps that fail)
+- [x] D7 Log minigame does not match 1.0; a log on the stump turns grey instead of keeping its colours (colour bug fixed: tint now starts from the log's own colours; the axe flow itself was already compared in C)
+- [x] D8 Player freezes when stuck inside an object: add an unstuck / push-out (jam for 1 s while pushing: moves to the nearest free spot, else the last free one; untested in play)
+- [x] D9 Driving: footprints still left, hand still visible, trees and scenery have no collision for the car (prints and mittens hidden while driving; every pine within 60 m of the road is solid; rocks and other props not checked)
+- [ ] D10 Quit crash (exit code -1073740771) after leaked RIDs at exit, and nodes piling up on Main menu then New game (partly: orphan model libraries in Hands and Cooking are now freed, leaked meshes at exit 4000 -> 116; crash not re-tested, remaining orphans and the node-count check still to do)

@@ -13,7 +13,59 @@ const RUNS := [
 ]
 
 
+## Fixed viewpoints for `--perf-spots`: [name, position, yaw, pitch, night hour override or -1, storm cloud or -1]
+const SPOTS := [
+	["indoors hearth", Vector3(1.5, 0.2, 2.2), PI, 0.0, -1.0, -1.0],
+	["indoors table", Vector3(-1.0, 0.2, 1.0), PI * 0.5, 0.0, -1.0, -1.0],
+	["porch", Vector3(0.9, 0.2, 5.0), 0.0, 0.0, -1.0, -1.0],
+	["yard", Vector3(-4.0, 0.2, 11.0), 0.6, 0.0, -1.0, -1.0],
+	["yard looking at woods", Vector3(0.0, 0.2, 12.0), 0.0, 0.0, -1.0, -1.0],
+	["night snow indoors", Vector3(1.5, 0.2, 2.2), PI, 0.0, 24.0, 1.0],
+	["night snow yard", Vector3(-4.0, 0.2, 11.0), 0.6, 0.0, 24.0, 1.0],
+]
+
+
+## Windowed only (headless draws nothing): vsync off, 240 frames per spot after a settle, prints mean/p95/worst frame ms,
+## draw calls, objects and primitives, one `PERF spot` line each.
+func _spots() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
+	for sp in SPOTS:
+		NightClock.hold = sp[4]
+		NightSky.cloud_hold = sp[5]
+		p.global_position = sp[1]
+		p.rotation.y = sp[2]
+		p.velocity = Vector3.ZERO
+		await get_tree().create_timer(2.0).timeout
+		var ts: Array = []
+		var calls := 0
+		var last := Time.get_ticks_usec()
+		for i in 240:
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			ts.append((now - last) / 1000.0)
+			last = now
+			calls += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		ts.sort()
+		var sum := 0.0
+		for t in ts:
+			sum += t
+		print("PERF spot %-24s mean %.2f ms p95 %.2f worst %.2f | draw calls %d objects %d primitives %d | physics %.2f ms process %.2f ms" % [
+			sp[0], sum / ts.size(), ts[int(ts.size() * 0.95)], ts[-1], calls / ts.size(),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+	NightClock.hold = -1.0
+	NightSky.cloud_hold = -1.0
+	get_tree().quit(0)
+
+
 func _ready() -> void:
+	if "--perf-spots" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(3.0).timeout
+		_spots()
+		return
 	await get_tree().create_timer(3.0).timeout
 	var cols := get_tree().root.find_children("*", "CollisionShape3D", true, false)
 	var tris := 0
