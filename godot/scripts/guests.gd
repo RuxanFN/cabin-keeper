@@ -61,6 +61,11 @@ func _ready() -> void:
 		qs.dir = args[args.find("--quest-shots") + 1]
 		add_child(qs)
 		return
+	if "--story-shots" in args:
+		var ss: Node = load("res://tools/story_shots.gd").new()
+		ss.dir = args[args.find("--story-shots") + 1]
+		add_child(ss)
+		return
 	if "--guest-shots" in args:
 		var shots: Node = load("res://tools/guest_shots.gd").new()
 		shots.dir = args[args.find("--guest-shots") + 1]

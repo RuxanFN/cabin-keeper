@@ -76,7 +76,7 @@ func news(tag: String, text: String) -> void:
 
 ## 1.0 speak(): a guest says each line in turn over their head (clamp(1.6 + len * .052, 2.6, 7.5) seconds), then `done` runs.
 ## A guest who has gone just does not say it, but `done` still runs so a gift always lands.
-func say_to(g: Guest, lines: Array, done := Callable(), i := 0) -> void:
+func say_to(g, lines: Array, done := Callable(), i := 0) -> void:
 	lines = lines.filter(func(l): return l != null and l != "")
 	if g == null or not is_instance_valid(g) or not mgr.guests.has(g) or g.state == "none" or i >= lines.size():
 		if done.is_valid():
@@ -368,7 +368,8 @@ func fed(g: Guest) -> bool:
 		say_to(g, lines, func():
 			_g().gifts[d.gift.id] = true
 			toast(d.gift.name + ": " + d.gift.effect)
-			g.eat_total = 18.0 + randf() * 8.0
+			if is_instance_valid(g):
+				g.eat_total = 18.0 + randf() * 8.0
 			if d.key == "pip":
 				_g().catName = "Marmalade"
 			GameState.save_game()))

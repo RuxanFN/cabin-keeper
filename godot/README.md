@@ -278,7 +278,7 @@ Between guests: remarks (`remark_for`), chats, quarrels you can settle by talkin
 winter goes on (`chatty`). `scripts/story_props.gd` builds the shelf cubbies, mantel keepsakes, Ada's note (E reads the night's
 letter as notes, not a letter box), Dot's parcel, Inge's painting (a block-colour version of 1.0's canvas) and Rowan's sword.
 `check_story.gd` covers a story traveler's gift, a special's shelf gift, an arc, an oddball, a keepsake, a chat and quarrel,
-groups and the solstice friends. Voice clips are not used yet (audio PR).
+groups and the solstice friends. Voice clips are not used yet (audio PR). Shots: `godot --path godot -- --inn --story-shots <absolute dir>` (`screenshots/port13_*.png`).
 
 ## Decorating and movable decor (port PR 19)
 B (upgrade board) -> Decorate opens `ui/decor_screen.gd`: eight tabs (walls, floor, furniture, fabrics, cabinets, shelf and table wood, rugs, curtains),
