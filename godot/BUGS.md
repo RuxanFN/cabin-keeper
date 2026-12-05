@@ -42,7 +42,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Biscuit's meow never heard
 
 ## D. Models and characters (parity session; before/after shots in `screenshots/parity/d_before` and `d_after`)
-- [ ] 1. The road clips through the house
+- [x] 1. The road clips through the house (the yard's plowed driveway and wheel tracks started at z=2, under the cabin and porch; `build_inn_yard.py` now starts them at the gate, z=11, `inn_yard.glb` rebuilt; `d_before/top_road.png` / `d_before/top_yard.png` vs `d_after/top_yard.png`. The street and mountain-road scenes show no clipping, `d_before/town`)
 - [ ] 2. Sauna roof has holes (not reproduced: roof close-ups from above, the gable, the eave and the back in `d_before/sauna_*.png` show a closed roof; the slabs cross over the ridge in `build_props.py`. Needs the angle or hour where it shows)
 - [x] 3. Doghouse roof is detached (the "doghouse" is the ice-fishing hut `Prop_icehut`; its roof tilts back, which lifted the front edge about 14 cm over the walls. `build_props.py` adds two side fillers and a front board under the roof, `props.glb`/`props.json` rebuilt, so 1.0 gets the same fix; `d_before/ob/out_icehut.png` vs `d_after/ob/out_icehut.png`)
 - [ ] 4. Logs against the sauna use outdated models (use the newer ones as in 1.0) (the split wood on the sauna's south end is `Prop_sauna`'s `SaunaWood` from props.glb, the same data 1.0 draws; `assets/models/props.gltf` is a gitignored copy, so re-run `node godot/tools/sync_assets.mjs` if yours is older. If 1.0 now uses `Item_log` there, say where)
