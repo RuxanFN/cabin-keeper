@@ -31,14 +31,13 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 14 | Visitors outside | `claude/port-visitors-fcbac6` | #99 | in review |
 | 16 | The pond and fishing | `claude/port-pond-1a5973` | #97 | in review |
 | 19 | Decorating and movable decor | `claude/port-decor-7c5c09` | #100 | in review |
-| 13 | Story beats and specials | `claude/port-story-89e53d` | #104 | draft |
+| 13 | Story beats and specials | `claude/port-story-89e53d` | #104 | in review |
 | 15 | Snow and the yard | `claude/port-yard-e2cbb8` | #103 | in review |
 | 17 | Outbuildings | `claude/port-outbuildings-3b6950` | #102 | in review |
-| 18 | The notebook | | | not started |
+| 18 | The notebook | `claude/port-notebook-19ef2d` | #106 | in review |
 | 20 | Tutorial, lessons, guide | `claude/port-tutorial-ce9c0f` | #107 | in review |
-| 22, 23 | Audio, parity playtest | | | not started |
-| 20, 23 | Tutorial, parity playtest | | | not started |
-| 22 | Audio pass | claude/port-audio-d75ddd | draft | buses, music, beds, baked SFX, main hooks; see README "Audio" for what is left |
+| 22 | Audio pass | `claude/port-audio-d75ddd` | #105 | in review |
+| 23 | Parity playtest | | | not started |
 | - | Restyle panels ported before the UI-parity rule | | | not started |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.
