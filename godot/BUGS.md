@@ -46,6 +46,6 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Cookie selection screen does not match 1.0, no selection sound (cookies not picked are dimmed as in 1.0; tick on choosing, pickup on confirming)
 - [x] Hot cocoa: presentation and sounds (ladle at the start of the pour, tick and plop for marshmallows, plop for each cookie, as in 1.0)
 - [x] Fishing minigame pixel art very poor (the pad is now a 112x80 pixel canvas, `PadPx`, with 1.0's `fish.png` and `fishgold.png` sprites and whole-pixel rings, lines and ellipses; `--fish-shots`)
-- [x] Top-right text, especially the key buttons, extremely blurry (Silkscreen is drawn on an 8px grid: the 10px size smeared, so the hints are 8px; the dark key letters also no longer pick up the theme's glow)
+- [x] Top-right text, especially the key buttons, extremely blurry (PR 113 fixes the clotting dark key letters; not done here: Silkscreen is drawn on an 8px grid, so 10px text is soft, an 8px size would be crisper)
 - [ ] Overall UI still low quality vs 1.0 (done: title buttons, pause and settings views, cheats list, shop, ledger, pads, HUD hints. Open: the title's Settings tabs and key list, the axe pad is still vector shapes instead of 1.0's pixel stump, log and axe sprite, Silkscreen text elsewhere at sizes off the 8px grid)
 - [x] Journal flickers and shows the previous page when switching pages (the landed sheet now stays over the page meshes for 3 frames until their viewports have re-rendered), and loads slowly (prebuilt)
