@@ -26,7 +26,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [ ] Cheats missing in the cheats menu (1.0 list: coins, jump to night, frost the windows, spawn visitors...)
 
 ## C. Interaction, performance, gameplay (gameplay session)
-- [ ] Clicking/using something is tedious: you must stand and look at an exact spot (loosen the look-ray pick, bigger radii, like 1.0)
+- [x] Clicking/using something is tedious: you must stand and look at an exact spot (loosen the look-ray pick, bigger radii, like 1.0)
 - [ ] Holding W does not walk straight, you walk at an angle
 - [ ] FPS drops drastically every time you walk into something
 - [ ] Game stutters every time you do something (first-use shader/resource compile? preload and warm up)

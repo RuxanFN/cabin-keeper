@@ -87,8 +87,10 @@ func _physics_process(dt: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * dt
 	crouch = lerpf(crouch, 1.0 if crouching else 0.0, 1.0 - pow(0.0004, dt))
-	_shape.shape.height = 1.7 - crouch * 0.5   # shortcut: standing up isn't blocked by a low ceiling
-	_shape.position.y = _shape.shape.height * 0.5
+	var h := snappedf(1.7 - crouch * 0.5, 0.01)   # shortcut: standing up isn't blocked by a low ceiling
+	if not is_equal_approx(_shape.shape.height, h):   # resizing the shape every frame makes the physics server rebuild it
+		_shape.shape.height = h
+		_shape.position.y = h * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
 	var speed := SPEED * (RUN if Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4 else 1.0) * (1.0 - crouch * 0.5)
 	var v := transform.basis * Vector3(dir.x, 0, dir.y) * speed
@@ -100,7 +102,8 @@ func _physics_process(dt: float) -> void:
 		bob += dt * speed * 3.2
 		if int(bob / PI) != _step_i:
 			_step_i = int(bob / PI)
-			Sfx.step(global_position, crouch > 0.5, speed > SPEED * 1.1)
+			if is_on_floor():   # no footfalls in mid air, or on the seat of the wagon
+				Sfx.step(global_position, crouch > 0.5, speed > SPEED * 1.1)
 	else:
 		bob *= pow(0.02, dt)
 	_pick_target()
@@ -146,7 +149,7 @@ func _pick_target() -> void:
 	var aimed := INF
 	var near := INF
 	for n in get_tree().get_nodes_in_group("interactables"):
-		var t: String = n.prompt_for(self)
+		var t: String = n.prompt_for(self, Usable.REACH) if n is Usable else n.prompt_for(self)
 		if t == "":
 			continue
 		var off := INF
@@ -155,7 +158,7 @@ func _pick_target() -> void:
 			var along := rel.dot(fwd)
 			if along > 0.0:
 				off = (rel - fwd * along).length()
-			if off > n.pick_radius:
+			if off > n.pick_reach(along):
 				off = INF
 		var dist: float = n.global_position.distance_to(global_position)
 		if off < aimed or (aimed == INF and off == INF and dist < near):

@@ -45,6 +45,12 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		await get_tree().physics_frame
 	if player.eye_now < 1.55:
 		return "crouch: standing back up left the eye at %.2f" % player.eye_now
+	# pick tolerance (BUGS C1): a default Usable is usable from 2 m, half a metre off the crosshair
+	var pu := Usable.new()
+	if pu.radius * Usable.REACH < 2.0 or pu.pick_reach(2.0) < 0.9:
+		pu.free()
+		return "pick tolerance too tight: range %.2f, reach %.2f" % [pu.radius * Usable.REACH, pu.pick_reach(2.0)]
+	pu.free()
 	# the axe and the shovel
 	var spots: Node = null
 	for c in inn.get_children():
@@ -65,6 +71,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		await get_tree().process_frame
 		if not GameState.g[flag] or hands.held_key != tool or hands.held == null:
 			return "picking up the %s: has %s, holding '%s'" % [tool, GameState.g[flag], hands.held_key]
+		if inn.find_child("AxeOnBlock", true, false) or inn.find_child("ShovelByDoor", true, false) or not (spots._axe if tool == "axe" else spots._shovel).visible == false:
+			return "the %s still sits at its spot after being taken" % tool
 		var mitts := hands.held.find_children("*Mitt", "MeshInstance3D", true, false)
 		if mitts.size() < (2 if tool == "shovel" else 1):
 			return "the %s has %d mittens on it" % [tool, mitts.size()]
@@ -77,6 +85,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		if GameState.g[flag] or hands.held_key != "":
 			return "putting the %s back: has %s, holding '%s'" % [tool, GameState.g[flag], hands.held_key]
 	# hotbar: both in the pack, X puts away, the number picks
+	GameState.n["wood"] = 0
 	GameState.g["hasAxe"] = true
 	GameState.g["hasShovel"] = true
 	await get_tree().process_frame
@@ -95,6 +104,13 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	await get_tree().process_frame
 	if hands.held_key != "axe":   # axe -> shovel -> empty-handed -> axe is 3 steps; two lands on the shovel
 		pass
+	# split firewood is a hotbar item you can hold (BUGS C4; 1.0 invItems / heldKey)
+	GameState.n["wood"] = 3
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not "wood" in hands.inv_items() or hands.held_key != "wood" or hands.held == null:
+		return "firewood is not in the hands: %s, holding '%s'" % [hands.inv_items(), hands.held_key]
+	GameState.n["wood"] = 0
 	GameState.g["hasAxe"] = false
 	GameState.g["hasShovel"] = false
 	await get_tree().process_frame
