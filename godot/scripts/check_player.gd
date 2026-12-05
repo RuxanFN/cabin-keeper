@@ -114,6 +114,29 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.g["hasAxe"] = false
 	GameState.g["hasShovel"] = false
 	await get_tree().process_frame
+	# frost on the windows and wiping it clear (BUGS C7)
+	var frost: Frost = null
+	if frost == null:
+		for c in inn.get_children():
+			if c is Frost:
+				frost = c
+	if frost == null or frost.panes.size() != 3:
+		return "no frost on the three windows"
+	frost.cheat()
+	await get_tree().process_frame
+	var full: float = frost.panes[0].level
+	if full < 0.9:
+		return "frost cheat left the front pane at %.2f" % full
+	frost.start_wipe({"wi": 0, "u": 0.5, "v": 0.5, "mirror": false})
+	for row in 6:   # a boustrophedon over the pane, as a hand would
+		for i in 6:
+			frost._move(Vector2(200 * (1 if row % 2 == 0 else -1), 0))
+		frost._move(Vector2(0, 90))
+	frost._end_wipe()
+	var after: float = frost.panes[0].level
+	if after > full - 0.1 or frost.panes[1].level < 0.9:
+		return "wiping the front pane: %.2f -> %.2f (side pane %.2f)" % [full, after, frost.panes[1].level]
+	frost.reset()
 	# settings through the pause menu
 	var menu: PauseMenu = hud.pause_menu
 	var before: float = GameState.settings.sens
