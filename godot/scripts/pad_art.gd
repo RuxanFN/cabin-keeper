@@ -20,6 +20,15 @@ var opacity := 1.0     ## el.style.opacity (the split eases away)
 var _shake := 9.0      ## seconds since the last miss shake
 var _in := 9.0         ## seconds since the pad appeared (padin)
 var _cols := {}
+var _dst := img        ## the image the brushes paint into (the split paints its layers into mid and top)
+var gpu: PadSplitGpu   ## set by an owner in the scene tree: the split log is drawn on the GPU (otherwise in GDScript, as the shot tool does)
+var mid := Image.create(W, H, false, Image.FORMAT_RGBA8)   ## between the two half-logs: the axe
+var top := Image.create(W, H, false, Image.FORMAT_RGBA8)   ## over the front half: chips, spark, bursts
+var _gpu_on := false
+var _bg: Image
+var _bg_key := ""
+var _mid_tex: ImageTexture
+var _top_tex: ImageTexture
 
 
 # ---------------------------------------------------------------- canvas
@@ -61,11 +70,11 @@ func fill(x: int, y: int, w: int, h: int, col: Color) -> void:
 	if a <= 0.0:
 		return
 	if a >= 1.0:
-		img.fill_rect(Rect2i(x0, y0, x1 - x0, y1 - y0), Color(col.r, col.g, col.b, 1.0))
+		_dst.fill_rect(Rect2i(x0, y0, x1 - x0, y1 - y0), Color(col.r, col.g, col.b, 1.0))
 		return
 	var r := Rect2i(0, 0, x1 - x0, y1 - y0)
 	_scr.fill_rect(r, Color(col.r, col.g, col.b, a))
-	img.blend_rect(_scr, r, Vector2i(x0, y0))
+	_dst.blend_rect(_scr, r, Vector2i(x0, y0))
 
 
 func rect(a: float, b: float, w: float, h: float, s) -> void:   # pRect
@@ -151,6 +160,8 @@ func open(k: String) -> void:
 		opacity = 1.0
 	ga = 1.0
 	ty = 0
+	_dst = img
+	_gpu_on = false
 	img.fill(Color(0, 0, 0, 0))
 	var dark := "rgba(26,17,13,.8)"
 	rect(1, 0, W - 2, H, dark)
@@ -212,9 +223,23 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	var sz := Vector2(W, H) * float(lay.k)
 	ci.draw_texture_rect(_tex, Rect2(o + Vector2(0, 4), sz), false, Color(0, 0, 0, 0.25 * a))   # drop-shadow(0 4px 14px), roughly
 	ci.draw_texture_rect(_tex, Rect2(o, sz), false, Color(1, 1, 1, a))
+	if _gpu_on:   # the split: back half, the axe, front half, then chips and bursts
+		_mid_tex = _layer(_mid_tex, mid)
+		_top_tex = _layer(_top_tex, top)
+		ci.draw_texture_rect(gpu.tex(false), Rect2(o, sz), false, Color(1, 1, 1, a))
+		ci.draw_texture_rect(_mid_tex, Rect2(o, sz), false, Color(1, 1, 1, a))
+		ci.draw_texture_rect(gpu.tex(true), Rect2(o, sz), false, Color(1, 1, 1, a))
+		ci.draw_texture_rect(_top_tex, Rect2(o, sz), false, Color(1, 1, 1, a))
 	if label == "":
 		return lh
 	return PadFrame.label(ci, {"o": o, "k": lay.k, "cw": lay.cw}, label)
+
+
+static func _layer(t: ImageTexture, im: Image) -> ImageTexture:
+	if t == null:
+		return ImageTexture.create_from_image(im)
+	t.update(im)
+	return t
 
 
 # ---------------------------------------------------------------- chopping (1.0 "Chopping: read the grain")
@@ -460,14 +485,23 @@ func draw_axe(dt: float, S: Dictionary, A: Dictionary, T: Dictionary, sway: Vect
 	open("axe")
 	opacity = clampf(S.hold / 0.22, 0.0, 1.0) if SP != null else 1.0   # the split eases away at the end
 	ty = AX_DROP   # the scene sits a little low, so a raised axe over the far rim stays in the picture
-	ax_stump()
+	if SP != null:
+		ax_stump()
 	if SP != null:
 		draw_split(dt, SP, Wd)
 		draw_fx_shifted(dt)
 		ty = 0
+		_dst = img
 		return
 	var hit_t = Wd.hitT if Wd != null else null
-	ax_log(birch, T.knot, T)
+	var bg_key := "%s|%s|%s|%s|%s" % [T.a, T.x, T.y, T.knot, birch]
+	if bg_key == _bg_key:   # the block and the log only change with a new log: drawn once, then copied
+		img.blit_rect(_bg, Rect2i(0, 0, W, H), Vector2i.ZERO)
+	else:
+		ax_stump()
+		ax_log(birch, T.knot, T)
+		_bg = img.duplicate()
+		_bg_key = bg_key
 	var ca := cos(T.a)
 	var sa := sin(T.a)
 	var rp: float = radii[0]
@@ -546,14 +580,25 @@ const HALF_STEP := 0.45   ## as 1.0 (coarser sampling leaves ~250 px different);
 
 ## 1.0 readies the halves in an idle callback before the blow lands; this builds them on a worker thread at log setup.
 static func half_model_soon(T: Dictionary, birch: bool) -> void:
-	if not _halves.has(str(T.a) + ("b" if birch else "")):
-		WorkerThreadPool.add_task(half_model.bind(T, birch))
+	var key := str(T.a) + ("b" if birch else "")
+	if not _halves.has(key) and not _pending.has(key):
+		_pending[key] = WorkerThreadPool.add_task(_build_model.bind(T, birch, key))
+
+
+static var _pending := {}
 
 
 static func half_model(T: Dictionary, birch: bool) -> Dictionary:
 	var key := str(T.a) + ("b" if birch else "")
+	if _pending.has(key):   # still building on the worker: wait for the rest of it rather than build it twice
+		WorkerThreadPool.wait_for_task_completion(_pending[key])
+		_pending.erase(key)
 	if _halves.has(key):
 		return _halves[key]
+	return _build_model(T, birch, key)
+
+
+static func _build_model(T: Dictionary, birch: bool, key: String) -> Dictionary:
 	var R := AX_RX
 	var Hh := (AX_BOT - AX_TOP) / AXV_C
 	var st := HALF_STEP
@@ -585,6 +630,7 @@ static func half_model(T: Dictionary, birch: bool) -> Dictionary:
 			pal.append(s)
 		return pi[s]
 	var halves := []
+	var gpu_arrays := []
 	for sgv in [1.0, -1.0]:
 		var sg: float = sgv
 		var pts := []   # an Array, so the lambda below appends to this one (built once per grain)
@@ -647,13 +693,39 @@ static func half_model(T: Dictionary, birch: bool) -> Dictionary:
 				z += st
 			a += st
 		halves.append(PackedFloat32Array(pts))
+		gpu_arrays.append(pts)
 	var rgb := PackedByteArray()
 	for s in pal:
 		var cc := Color(s)
 		rgb.append(cc.r8)
 		rgb.append(cc.g8)
 		rgb.append(cc.b8)
-	var M := {"key": key, "R": R, "H": Hh, "gx": gx, "gy": gy, "nx": nx, "ny": ny, "rgb": rgb, "seam": pi["#2A160C"], "front": halves[0], "back": halves[1]}
+	var gp := []   # the same points as a point mesh for PadSplitGpu: (a, s - R, z), colour, the parted colour in UV/UV2.x, seam flag UV2.y
+	var pc: Array = []
+	for s in pal:
+		pc.append(Color(s))
+	for pts in gpu_arrays:
+		var n: int = pts.size() / 5
+		var v := PackedVector3Array()
+		var co := PackedColorArray()
+		var u1 := PackedVector2Array()
+		var u2 := PackedVector2Array()
+		v.resize(n)
+		co.resize(n)
+		u1.resize(n)
+		u2.resize(n)
+		var seam: int = pi["#2A160C"]
+		for k in n:
+			var o := k * 5
+			v[k] = Vector3(pts[o], pts[o + 1] - R, pts[o + 2])
+			var c0: Color = pc[int(pts[o + 3])]
+			var c1: Color = pc[int(pts[o + 4])]
+			co[k] = c0
+			u1[k] = Vector2(c1.r, c1.g)
+			u2[k] = Vector2(c1.b, 1.0 if int(pts[o + 3]) == seam else 0.0)
+		gp.append([v, co, u1, u2])
+	var M := {"key": key, "R": R, "H": Hh, "gx": gx, "gy": gy, "nx": nx, "ny": ny, "rgb": rgb, "seam": pi["#2A160C"], "front": halves[0], "back": halves[1],
+		"gpu_front": gp[0], "gpu_back": gp[1]}
 	_halves[key] = M
 	return M
 
@@ -757,10 +829,22 @@ func draw_split(dt: float, SP: Dictionary, Wd) -> void:
 	var lean := (1.0 if sa < -0.06 else -1.0) * 2.0 * e
 	var parted := p > 0.12
 	var crack := Vector2(ca * along * 31.0 / 33.0 * M.gx + sa * along * 31.0 / 29.0 * M.gy, 3.0 + 60.0 * clampf(t / 0.06, 0.0, 1.0))
-	half_draw(M, false, {"phi": 0.38 * e2, "d": 3 * e, "dz": 0.0, "dx": lean}, parted, squash, crack)
+	var back := {"phi": 0.38 * e2, "d": 3 * e, "dz": 0.0, "dx": lean}
+	var front := {"phi": 0.45 * e2, "d": 5 * e, "dz": F.y, "dx": -lean}
 	var ey := bp.y + 9 * e + (jr(sin(t * 95) * (1 - t / 0.08)) if t < 0.08 else 0)
-	ax_axe(bp.x, ey + squash, ca, sa, -3, 1)
-	half_draw(M, true, {"phi": 0.45 * e2, "d": 5 * e, "dz": F.y, "dx": -lean}, parted, squash, crack)
+	if gpu != null:
+		_gpu_on = true
+		mid.fill(Color(0, 0, 0, 0))
+		top.fill(Color(0, 0, 0, 0))
+		gpu.half(M, false, back, parted, squash + ty, crack)
+		gpu.half(M, true, front, parted, squash + ty, crack)
+		_dst = mid
+		ax_axe(bp.x, ey + squash, ca, sa, -3, 1)
+		_dst = top
+	else:
+		half_draw(M, false, back, parted, squash, crack)
+		ax_axe(bp.x, ey + squash, ca, sa, -3, 1)
+		half_draw(M, true, front, parted, squash, crack)
 	if SP.chips == null:
 		SP.chips = []
 		ax_chips_add(SP.chips, bp.x, bp.y, 9, birch, 40)

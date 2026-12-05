@@ -46,6 +46,11 @@ var _t := 0.0
 var _pad: AxePad
 var _chips: GPUParticles3D
 var _rng := RandomNumberGenerator.new()
+var _log_r := 0.06                       ## the block log's radius, from its model
+var _pieces: Array = []                  ## the split log's three wedges in flight (1.0 MG.split.pcs)
+var _piece_root: Node3D
+var _crack: MeshInstance3D               ## the crack that opens in the log's top with each blow that does not split it (1.0 logCrack)
+var _kick := 0.0                         ## camera shake left from the last blow (1.0 player.shake)
 
 
 func _ready() -> void:
@@ -66,6 +71,9 @@ func _ready() -> void:
 		_build_trees()
 	_pad = AxePad.new(self)
 	add_child(_pad)
+	_pad.gpu = PadSplitGpu.new()
+	_pad.add_child(_pad.gpu)
+	_pad.art.gpu = _pad.gpu
 	_sync_trees()
 
 
@@ -246,6 +254,7 @@ func do_chop(grade: String) -> void:
 	n["chops"] = int(n.get("chops", 0)) + 1
 	var clean := grade == "perfect" or grade == "good"
 	Sfx.play("chop")   # every blow; the split sound comes when the log gives way (1.0 doChop)
+	_kick = maxf(_kick, 2.6 if grade == "perfect" else (1.5 if grade == "good" else 1.3))
 	if clean:
 		n["chops"] = chops_needed()
 		n["cleanSplits"] = int(n.get("cleanSplits", 0)) + 1
@@ -273,7 +282,11 @@ func do_chop(grade: String) -> void:
 	_chip_burst(9)
 	_log.rotation.y += (_rng.randf() - 0.5) * 0.25
 	if int(n.chops) < chops_needed():
+		var f := float(n.chops) / chops_needed()
+		_crack.visible = true
+		_crack.scale = Vector3(0.5 + 0.5 * f, 0.4 + 0.8 * f, 1.0)
 		return
+	_crack.visible = false
 	n["chops"] = 0
 	n["blockLog"] = false
 	n["chopped"] = true
@@ -288,6 +301,7 @@ func do_chop(grade: String) -> void:
 		n["birchWood"] = mini(int(n.wood), int(n.get("birchWood", 0)) + add)
 	_chip_burst(20 if clean else 12)
 	Sfx.play("split")
+	_start_split()
 	if not last_t.is_empty():
 		_pad.S.split = {"t": 0.0, "T": last_t, "birch": kind == "birch", "model": null, "fall": null, "chips": null}
 		_pad.S.hold = 1.15
@@ -297,6 +311,174 @@ func do_chop(grade: String) -> void:
 	else:
 		_note("Your arms are full. Feed the fire first.")
 	_refresh_dress()
+
+
+# ---------------------------------------------------------------- the log splits (1.0 startSplit / updateSplit)
+
+## One third of the log, cut along two radii: bark round the outside, the log's own end grain on the caps and the fresh
+## split faces, centred on its centroid so it tumbles about its middle. Local +X points out of the log.
+func _wedge(bark: Material, wood: Material) -> ArrayMesh:
+	var r := _log_r
+	var h := 0.45
+	var cx := 0.551 * r   # the centroid of a 120 degree sector
+	var am := ArrayMesh.new()
+	var seg := 8
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in seg:   # bark
+		var a0 := -PI / 3.0 + i * (TAU / 3.0) / seg
+		var a1 := a0 + (TAU / 3.0) / seg
+		var p0 := Vector3(r * cos(a0) - cx, 0, r * sin(a0))
+		var p1 := Vector3(r * cos(a1) - cx, 0, r * sin(a1))
+		var n0 := Vector3(cos(a0), 0, sin(a0))
+		var n1 := Vector3(cos(a1), 0, sin(a1))
+		for v in [[p0, n0, -1], [p1, n1, -1], [p1, n1, 1], [p0, n0, -1], [p1, n1, 1], [p0, n0, 1]]:
+			st.set_normal(v[1])
+			st.set_uv(Vector2(float(i) / seg, 0.5 + v[2] * 0.5))
+			st.add_vertex(v[0] + Vector3(0, v[2] * h * 0.5, 0))
+	st.set_material(bark)
+	st.commit(am)
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c := Vector3(-cx, 0, 0)
+	for side in [-1.0, 1.0]:   # end grain caps
+		for i in seg:
+			var a0 := -PI / 3.0 + i * (TAU / 3.0) / seg
+			var a1 := a0 + (TAU / 3.0) / seg
+			for v in [c, Vector3(r * cos(a0) - cx, 0, r * sin(a0)), Vector3(r * cos(a1) - cx, 0, r * sin(a1))]:
+				st.set_normal(Vector3(0, side, 0))
+				st.set_uv(Vector2(0.5 + (v.x + cx) / (2 * r), 0.5 + v.z / (2 * r)))
+				st.add_vertex(v + Vector3(0, side * h * 0.5, 0))
+	for a in [-PI / 3.0, PI / 3.0]:   # the two fresh split faces
+		var rim := Vector3(r * cos(a) - cx, 0, r * sin(a))
+		var nn := Vector3(-sin(a), 0, cos(a)) * signf(a)
+		for v in [[c, -1], [rim, -1], [rim, 1], [c, -1], [rim, 1], [c, 1]]:
+			st.set_normal(nn)
+			st.set_uv(Vector2((v[0] - c).length() / r, 0.5 + v[1] * 0.5))
+			st.add_vertex(v[0] + Vector3(0, v[1] * h * 0.5, 0))
+	st.set_material(wood)
+	st.commit(am)
+	return am
+
+
+func _log_materials() -> Array:
+	var bark: Material
+	var wood: Material
+	for mi in _log_mats:
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_surface_override_material(i)
+			if m == null:
+				m = mi.mesh.surface_get_material(i)
+			if m == null:
+				continue
+			if String(mi.mesh.surface_get_material(i).resource_name) == "Bark":
+				bark = m
+			elif wood == null:
+				wood = m
+	var out := []
+	for m in [bark if bark else wood, wood if wood else bark]:
+		var d: BaseMaterial3D = m.duplicate() if m is BaseMaterial3D else StandardMaterial3D.new()
+		d.cull_mode = BaseMaterial3D.CULL_DISABLED
+		out.append(d)
+	return out
+
+
+func _start_split() -> void:
+	for P in _pieces:
+		P.node.queue_free()
+	_pieces.clear()
+	var mats := _log_materials()
+	var mesh := _wedge(mats[0], mats[1])
+	var base := _log.rotation.y
+	for i in 3:
+		var a := base + i / 3.0 * TAU + (_rng.randf() - 0.5) * 0.3
+		var sp := 1.0 + _rng.randf() * 0.5
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.position = Vector3(cos(a) * 0.04, LOG_Y, sin(a) * 0.04)
+		mi.rotation = Vector3(0, -a, 0)
+		_piece_root.add_child(mi)
+		_pieces.append({"node": mi, "a": a, "v": Vector3(cos(a) * sp, 1.7 + _rng.randf() * 0.8, sin(a) * sp), "tilt": 0.0, "tv": -(6.0 + _rng.randf() * 4.0),
+			"spin": (_rng.randf() - 0.5) * 9.0, "rest": 0.0, "done": false, "fly": -1.0, "bounces": 0, "hold": 0.07, "from": Vector3.ZERO})
+	_kick = maxf(_kick, 2.0)
+	_chip_burst(22, BLOCK + Vector3(0, 0.9, 0))
+
+
+func _update_split(dt: float) -> void:
+	if _pieces.is_empty():
+		return
+	var all_done := true
+	for i in _pieces.size():
+		var P: Dictionary = _pieces[i]
+		var p: MeshInstance3D = P.node
+		if P.done:
+			continue
+		all_done = false
+		if P.fly >= 0.0:   # a little hop and a pop: collected
+			P.fly += dt / 0.3
+			var k: float = minf(1.0, P.fly)
+			p.position.y = P.from.y + sin(k * PI) * 0.18
+			p.scale = Vector3.ONE * (1.0 + k * 0.6 if k < 0.35 else maxf(0.0, 1.21 * (1.0 - (k - 0.35) / 0.65)))
+			p.rotation.y += dt * 10.0
+			if k >= 1.0:
+				P.done = true
+				p.visible = false
+				Sfx.play("tick")
+			continue
+		if P.hold > 0.0:   # the pieces ease apart before they fly
+			P.hold -= dt
+			var k: float = 1.0 - P.hold / 0.07
+			p.position.x = cos(P.a) * (0.04 + k * 0.03)
+			p.position.z = sin(P.a) * (0.04 + k * 0.03)
+			p.rotation.z = -k * 0.12
+			continue
+		var r: float = Vector2(p.position.x, p.position.z).length()
+		var ext: float = absf(cos(P.tilt)) * 0.225 + absf(sin(P.tilt)) * 0.449 * _log_r   # how far its lowest point hangs below its middle
+		var floor_y: float = (LOG_Y - 0.225 if r < 0.36 else 0.03) + ext
+		if P.rest <= 0.0 or p.position.y > floor_y + 0.001:
+			if P.v.length_squared() > 0.01:
+				p.rotation.y += P.spin * dt
+			P.v.y -= 9.8 * dt
+			p.position += P.v * dt
+			P.tilt = maxf(-PI / 2.0, P.tilt + P.tv * dt)
+			p.rotation.z = P.tilt
+			if p.position.y <= floor_y:
+				p.position.y = floor_y
+				if P.bounces < 2 and absf(P.v.y) > 0.7:
+					P.bounces += 1
+					P.v.y = absf(P.v.y) * (0.34 if P.bounces == 1 else 0.2)
+					P.spin *= 0.4
+					P.tv *= -0.5
+					P.v.x *= 0.45
+					P.v.z *= 0.45
+					Sfx.play("thud")
+				else:
+					P.v = Vector3.ZERO
+					P.tilt = -PI / 2.0
+					p.rotation.z = P.tilt
+					P.rest += dt
+		else:
+			P.rest += dt
+		if P.rest > 0.55 + i * 0.12:
+			P.fly = 0.0
+			P.from = p.position
+	if all_done:
+		for P in _pieces:
+			P.node.queue_free()
+		_pieces.clear()
+
+
+## The camera judders on a blow (1.0 player.shake), through the camera's own offsets so the view itself never turns.
+func _shake(dt: float) -> void:
+	if _kick <= 0.0:
+		return
+	var cam := get_viewport().get_camera_3d()
+	_kick *= exp(-dt * 10.0)
+	if _kick < 0.03:
+		_kick = 0.0
+	if cam:
+		cam.h_offset = _rng.randf_range(-1.0, 1.0) * _kick * 0.004
+		cam.v_offset = _rng.randf_range(-1.0, 1.0) * _kick * 0.004
 
 
 func _coins(k: int) -> void:
@@ -324,11 +506,28 @@ func _build_block_log() -> void:
 		elif ax == 2:
 			up = Basis(Vector3.RIGHT, PI / 2.0)
 		m.basis = up * Basis.from_scale(Vector3.ONE * s)
+		var dims := [box.size.x, box.size.y, box.size.z]
+		dims.remove_at(ax)
+		_log_r = minf(dims[0], dims[1]) * s * 0.5
 		m.position = -(up * box.get_center()) * s
 		holder.add_child(m)
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			_log_mats.append(mi)
 	_log = holder
+	_crack = MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(_log_r * 1.7, 0.1, 0.014)
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color("2e1c12")
+	cmat.roughness = 1.0
+	cm.material = cmat
+	_crack.mesh = cm
+	_crack.position.y = 0.2
+	_crack.visible = false
+	_log.add_child(_crack)
+	_piece_root = Node3D.new()
+	_piece_root.position = BLOCK
+	add_child(_piece_root)
 
 
 func _aabb(n: Node3D) -> AABB:
@@ -618,6 +817,10 @@ func _process(dt: float) -> void:
 	_log.visible = n.get("blockLog", false)
 	if yard:
 		_update_trees(dt)
+	_update_split(dt)
+	_shake(dt)
+	if not n.get("blockLog", false):
+		_crack.visible = false
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if not _raise.is_empty():
 		_raise.t += dt
@@ -739,6 +942,7 @@ func _near_block() -> bool:
 class AxePad extends CanvasLayer:
 	var ch: Chopping
 	var art := PadArt.new()
+	var gpu: PadSplitGpu
 	var S := {"split": null, "hold": 0.0, "sw": null, "draw": null}   ## MG.padSplit, MG.padHold, MG.axeSw, MG.axeDraw
 	var _c: Control
 	var _lh := 19.0   ## the label under the pad, as last drawn

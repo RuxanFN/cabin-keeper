@@ -97,6 +97,10 @@ func _ready() -> void:
 		if "--decorated" in args:   # port PR 19: the decorated cabin
 			shots.shots = Decor.shots()
 		add_child(shots)
+	if "--chop-shots" in args:   # the axe, the pad and the log splitting (tools/chop_shots.gd)
+		var cs: Node = load("res://tools/chop_shots.gd").new()
+		cs.dir = args[args.find("--chop-shots") + 1]
+		add_child(cs)
 	if "--outbuilding-shots" in args:   # close-ups of the outbuildings (port PR 17)
 		var os_: Node = load("res://tools/outbuilding_shots.gd").new()
 		os_.dir = args[args.find("--outbuilding-shots") + 1]
