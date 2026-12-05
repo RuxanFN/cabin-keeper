@@ -6,7 +6,7 @@ extends Node3D
 ## What you carry is registered in `Hands.carried` ("veg" = the basket, "bowl"). The stir and seasoning minigame is
 ## stir_game.gd. Guests: any node in group `guests` gets a Usable that calls `guest.receive("food", dish)` while a bowl is held
 ## (`dish` = {dish, ings, q, sp, cold, tier}; receive returns true when the guest took it).
-## shortcut: no fish ingredient (the pond bucket belongs to the fish PR), no steam or splash droplets (particles PR), no
+## shortcut: the fish ingredient (`ing_prompt("fish")`, the pond's bucket) shows no fish in the basket model, no steam or splash droplets (particles PR), no
 ## pop-up text or sounds (notes go to the HUD line, audio PR).
 
 const POT_AT := Vector3(0.38, 0.55, -2.5)
@@ -280,6 +280,12 @@ func _stock_pantry() -> void:
 ## 1.0 promptFor 'ing_*': [title, sub line, blocked].
 func ing_prompt(k: String) -> Array:
 	var I: Dictionary = Recipes.ING[k]
+	if k == "fish":   # the pond's pail (port PR 16, pond.gd)
+		var fish_n: int = (GameState.g.get("fishBag", []) as Array).size()
+		if fish_n == 0:
+			return ["The fish bucket is empty", "Catch something at the pond behind the cabin", true]
+		if not GameState.has_up("fishstew"):
+			return ["%d fish in the bucket" % fish_n, "You'll need the fisherman's stew recipe to cook them. Or sell them to Old Halvard.", true]
 	var b := _basket()
 	if int(GameState.g.get("stock", 10)) <= 0 and b.is_empty():
 		return ["The pantry is bare", "Order a supply crate from the store (B)", true]
@@ -318,6 +324,11 @@ func _use_ing(k: String) -> void:
 		if GameState.g.stock == 2:
 			_note("The pantry is running low. Only 2 baskets left. Order a supply crate from the store (B).")
 	var was = n.get("veg")
+	if k == "fish":   # the cheapest fish leaves the pail (1.0 fishTake)
+		var pond := get_parent().get_node_or_null("Pond") as Pond
+		if pond:
+			pond.take_fish()
+		n["fishUsed"] = int(n.get("fishUsed", 0)) + 1
 	b.append(k)
 	n["veg"] = Recipes.basket_dish(b)
 	if n.veg and not was:

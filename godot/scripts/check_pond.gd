@@ -1,0 +1,176 @@
+extends Node
+## `--check` for port PR 16: build the pond under the inn (the town scene has none), take Ada's rod from the rack, cast from the
+## dock with E, set the hook on the bite and reel a fish in with an autopilot cursor (it lands in the pail, the collection and
+## the bucket model), watch a cursor left in the corner snap the line, land a "find" instead of a fish, sell and take from the
+## pail, put a fish in the cooking basket from the bucket, and light the brazier with a log so it warms the keeper.
+## Called by main.gd after the guests check; run() returns "" or why it failed.
+
+var _player: Node3D
+var _inn: Node3D
+var _p: Pond
+var _f: Fishing
+
+
+func run(host: Node, player: Node3D, inn: Node3D) -> String:
+	host.add_child(self)
+	_player = player
+	_inn = inn
+	var keep_g: Dictionary = GameState.g
+	var keep_n: Dictionary = GameState.n
+	GameState.g = GameState.fresh_game()
+	GameState.g.up = {"fishstew": 1}
+	GameState.n = GameState.fresh_night()
+	_p = Pond.new()
+	inn.add_child(_p)
+	_f = _p.fishing
+	var why := await _run()
+	_p.queue_free()
+	GameState.g = keep_g
+	GameState.n = keep_n
+	queue_free()
+	return why
+
+
+func _frames(k: int) -> void:
+	for i in k:
+		await get_tree().process_frame
+
+
+func _stand(at: Vector3) -> void:
+	_player.global_position = _inn.to_global(at)
+	_player.rotation.y = 0.0
+
+
+## The prompt on offer at `at` and who offers it, as the player's E would pick it.
+func _offer(at: Vector3) -> Array:
+	_stand(at)
+	for n in get_tree().get_nodes_in_group("interactables"):
+		var t: String = n.prompt_for(_player)
+		if t != "" and _p.is_ancestor_of(n):
+			return [t, n]
+	return ["", null]
+
+
+func _until(cond: Callable, secs: float) -> bool:
+	var t := 0.0
+	while t < secs and not cond.call():
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	return cond.call()
+
+
+func _run() -> String:
+	await _frames(3)
+	if _p.water_mat == null or _p.ice_mat == null or _p.lamp == null or _p.flames == null or _p.rack_rod.is_empty():
+		return "the pond is missing its water, ice, dock lantern, brazier or rod rack"
+	# the rack: E takes Ada's rod, and the rod on the rack goes
+	var rack := Vector3(Pond.DOCK_X + 0.95, 0.1, Pond.DOCK0 + 1.2)
+	var o := _offer(rack)
+	if o[0] != "E: take Ada's fishing rod":
+		return "no rod prompt at the rack (got '%s')" % o[0]
+	o[1].interact(_player)
+	await _frames(3)
+	if not GameState.g.hasRod or _p.rack_rod[0].visible or _player.hands.held_key != "rod":
+		return "taking the rod: hasRod %s, rack rod shown %s, held %s" % [GameState.g.hasRod, _p.rack_rod[0].visible, _player.hands.held_key]
+	# the dock: E at the water casts
+	var dock := Vector3(Pond.DOCK_X, 0.1, Pond.DOCK1 + 0.4)
+	o = _offer(dock)
+	if o[0] != "E: cast your line":
+		return "no cast prompt on the dock (got '%s')" % o[0]
+	_f.find_chance = 0.0
+	_f.autopilot = true
+	o[1].interact(_player)
+	if not _f.on or _f.phase != "cast":
+		return "E at the water did not cast (on %s, phase '%s')" % [_f.on, _f.phase]
+	if not await _until(func(): return _f.phase == "wait", 2.0):
+		return "the cast never landed (phase '%s')" % _f.phase
+	_f.bite_at = 0.2   # the bite comes now
+	var landed := []
+	_f.landed.connect(func(k): landed.append(k))
+	if not await _until(func(): return not landed.is_empty(), 40.0):
+		return "the autopilot reel never landed the fish (phase '%s', prog %.2f, tension %.2f)" % [_f.phase, _f.prog, _f.tension]
+	var k: String = landed[0]
+	var g := GameState.g
+	if not FishData.TYPES.has(k) or Pond.bag() != [k] or int(g.fish.total) != 1 or int(g.fish.caught.get(k, 0)) != 1 or GameState.n.fishStock != 1:
+		return "the catch %s came out as bag %s, fish %s, stock %s" % [k, Pond.bag(), g.fish, GameState.n.fishStock]
+	if _f.on or not _p.bucket.visible or _p.bucket_in.get_child_count() != 1:
+		return "after the catch: fishing on %s, bucket shown %s, fish in it %d" % [_f.on, _p.bucket.visible, _p.bucket_in.get_child_count()]
+	print("pond check: caught %s with the autopilot reel" % k)
+	# a cursor left in the corner while you hold the reel: the line snaps and nothing is caught
+	_f.autopilot = false
+	_f.force_reel = 1
+	o = _offer(dock)
+	o[1].interact(_player)
+	await _until(func(): return _f.phase == "wait", 2.0)
+	_f.bite_at = 0.2
+	await _until(func(): return _f.phase == "bite", 3.0)
+	var fails := []
+	_f.failed.connect(func(w): fails.append(w))
+	_f.press()
+	_f.cx = 6.0
+	_f.cy = 74.0
+	if _f.phase != "reel":
+		return "pressing E on the bite did not start the reel (phase '%s')" % _f.phase
+	if not await _until(func(): return not fails.is_empty(), 6.0) or fails[0] != "snap" or Pond.bag().size() != 1:
+		return "a cursor far from the fish did not snap the line (%s, bag %s)" % [fails, Pond.bag()]
+	_f.force_reel = -1
+	# pressing E early on a nibble only scares it off
+	o = _offer(dock)
+	o[1].interact(_player)
+	await _until(func(): return _f.phase == "wait", 2.0)
+	_f.phase = "nibble"
+	_f.press()
+	if _f.phase != "wait":
+		return "E on a nibble should send the fish off, phase '%s'" % _f.phase
+	_f.stop()
+	# something that is not a fish comes up on the line
+	_f.find_chance = 1.0
+	_f.autopilot = true
+	o = _offer(dock)
+	o[1].interact(_player)
+	await _until(func(): return _f.phase == "wait", 2.0)
+	_f.bite_at = 0.2
+	landed.clear()
+	if not await _until(func(): return not landed.is_empty(), 40.0) or not String(landed[0]).begins_with("find:") or Pond.bag().size() != 1:
+		return "the find was not landed (%s, bag %s)" % [landed, Pond.bag()]
+	_f.find_chance = 0.0
+	_f.autopilot = false
+	# the pail: sell one in person, the cheapest leaves first, sell the rest, the collection stays
+	g.fishBag = ["pike", "perch", "trout"]
+	_p.sync_pail()
+	g.coins = 0
+	if _p.take_fish() != "perch" or Pond.bag() != ["pike", "trout"]:
+		return "take_fish should give the cheapest first, bag now %s" % [Pond.bag()]
+	g.fishBag = ["pike", "perch", "trout"]
+	if _p.sell_fish("perch", true) != 3 or g.coins != 3 or _p.sell_fish("perch", true) != 0:
+		return "selling one perch in person came out as %d coins" % g.coins
+	if _p.sell_all(true) != 15 + 4 or g.coins != 3 + 19 or not Pond.bag().is_empty() or int(g.fish.sold) != 3:   # pike 12 * 1.25 = 15, trout 3 * 1.25 = 4
+		return "selling the pail came out as %d coins, sold %s" % [g.coins, g.fish.sold]
+	if int(g.fish.caught.get(k, 0)) != 1:
+		return "selling a fish removed it from the collection"
+	# the bucket feeds the cooking basket
+	g.fishBag = ["perch", "trout"]
+	_p.sync_pail()
+	g.stock = 5
+	o = _offer(Pond.BUCKET_AT + Vector3(0.6, 0.1, 0.4))
+	if not String(o[0]).contains("Add fish"):
+		return "no fish prompt at the bucket (got '%s')" % o[0]
+	o[1].interact(_player)
+	if GameState.n.get("veg") == null and not (_inn.get_node("Cooking")._basket() as Array).has("fish"):
+		return "the fish did not go in the basket"
+	if Pond.bag() != ["trout"]:
+		return "the pot took the wrong fish, pail now %s" % [Pond.bag()]
+	(_inn.get_node("Cooking")._basket() as Array).clear()
+	GameState.n["veg"] = null
+	# the brazier: a log lights it, and standing by it warms you
+	GameState.n["wood"] = 2
+	o = _offer(Vector3(Pond.BRAZIER_AT.x, 0.1, Pond.BRAZIER_AT.y + 1.2))
+	if o[0] != "E: light the brazier (a log)":
+		return "no brazier prompt (got '%s')" % o[0]
+	o[1].interact(_player)
+	GameState.n["body"] = 40.0
+	await _frames(40)
+	if not GameState.n.brazier or GameState.n.wood != 1 or not _p.flames.visible or _p.brazier_light.light_energy < 0.5 or float(GameState.n.body) <= 41.0:
+		return "the brazier: lit %s, wood %s, flames %s, light %.2f, body %.1f" % [GameState.n.brazier, GameState.n.wood, _p.flames.visible, _p.brazier_light.light_energy, GameState.n.body]
+	print("pond check ok")
+	return ""

@@ -17,7 +17,7 @@ func _ready() -> void:
 	add_child(NightSky.new())   # sky, moon, window light, the clock (port PR 4)
 	var chopping := Chopping.new()    # port PR 5: woodpile, block, yard pines (none in the wagon's bay); the porch and path snow
 	chopping.clear_of = [$Inn.to_local(BAY)]
-	for node in [chopping, PorchSnow.new()]:
+	for node in [chopping, PorchSnow.new(), Pond.new()]:   # + the pond and fishing (port PR 16)
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
