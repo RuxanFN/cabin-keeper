@@ -80,8 +80,7 @@ var _blk := PackedByteArray()   ## 0.1 m grid of floor she cannot stand on, buil
 var _grid_key := ""
 var _rng := RandomNumberGenerator.new()
 var _shadow: MeshInstance3D
-var _bar: Control
-var _fill: ColorRect
+var _bar: CatMeter
 var _fx: Array = []             ## hearts and z's drifting up: [{n: Node3D, v: Vector3, life: float}]
 var _zt := 2.0
 var _clock := 0.0
@@ -120,24 +119,8 @@ func _ready() -> void:
 	var cl := CanvasLayer.new()
 	cl.layer = 3
 	add_child(cl)
-	_bar = Control.new()
-	_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_bar.position += Vector2(-80, -150)
-	_bar.visible = false
+	_bar = CatMeter.new()   # 1.0 #mgMeter
 	cl.add_child(_bar)
-	var back := ColorRect.new()
-	back.color = Color(0, 0, 0, .45)
-	back.size = Vector2(160, 10)
-	_bar.add_child(back)
-	_fill = ColorRect.new()
-	_fill.color = Color("#F2C14E")
-	_fill.size = Vector2(0, 10)
-	_bar.add_child(_fill)
-	var lab := Label.new()
-	lab.text = "Keep holding E to pick her up"
-	lab.theme = load("res://ui/theme.tres")
-	lab.position = Vector2(-40, -26)
-	_bar.add_child(lab)
 	kittens = Kittens.new(self)
 	add_child(kittens)
 	place_cat()
@@ -1216,7 +1199,7 @@ func _hold_step(dt: float) -> void:
 			pick_up()
 		elif _hold >= GRACE:
 			_bar.visible = true
-			_fill.size.x = 160.0 * (_hold - GRACE) / (HOLD - GRACE)
+			_bar.set_fill((_hold - GRACE) / (HOLD - GRACE))
 	else:
 		_hold = -1.0
 		_bar.visible = false

@@ -16,6 +16,7 @@ const SHOTS := [
 	["cat_rocker.png", Vector3(-1.75, .5, -1.15), "sleep", "", Vector3(.8, .5, .8), Vector3(0, .12, 0)],
 	["cat_kittens.png", Vector3(-.2, 0, -1.25), "sleep", "kittens", Vector3(.9, 1.0, 1.4), Vector3(0, .05, 0)],
 	["cat_petted.png", Vector3(.6, 0, .5), "sit", "pet", Vector3(.9, .5, .7), Vector3(0, .25, 0)],
+	["cat_meter.png", Vector3(.6, 0, .5), "sit", "meter", Vector3(.9, .5, .7), Vector3(0, .25, 0)],
 	["cat_carried.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3.ZERO, Vector3.ZERO],
 ]
 
@@ -55,6 +56,11 @@ func _ready() -> void:
 		if s[3] == "kittens":
 			GameState.g.kittens = 2
 			cat.sync_kittens()
+		if s[3] == "meter":
+			cat._bar.visible = true
+			cat._bar.set_fill(.5)
+		else:
+			cat._bar.visible = false
 		if s[3] == "carry":
 			cat.carried = true
 		if s[3] == "kittens":
