@@ -3,9 +3,9 @@ extends CharacterBody3D
 ## the pause menu), E on whatever the crosshair is on. Settings (sens, fov, bob) are read live from GameState.settings.
 ## Sitting and standing ease the view over half a second (1.0 camBlendStart). Held things live in `hands`.
 
-const SPEED := 3.2     ## the spike's walking speed, kept (1.0 walks at 2.4)
-const RUN := 1.125     ## Shift: 3.6 m/s, as 1.0
-const LOOK := 0.0025
+const SPEED := 2.4     ## 1.0 walks at 2.4 m/s (the spike walked at 3.2)
+const RUN := 1.5       ## Shift: 3.6 m/s, as 1.0
+const LOOK := 0.0021    ## 1.0: .0021 rad per mouse pixel
 const STEP := 0.35     ## tallest step walked up without jumping (porch and shop thresholds)
 const EYE := 1.62
 const CROUCH_DROP := 0.55
@@ -47,7 +47,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k: float = LOOK * float(GameState.settings.get("sens", 1.0)) * Scope.sens()
 		rotate_y(-e.relative.x * k)
-		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k, -1.4, 1.4)
+		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k, -1.3, 1.3)
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and not seated:
 		crouching = not crouching   # shortcut: a toggle, so it works with one hand on the mouse; 1.0 holds C
 	elif e.is_action_pressed("interact") and _target:
@@ -107,7 +107,8 @@ func _physics_process(dt: float) -> void:
 		_shape.shape.height = h
 		_shape.position.y = h * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
-	var speed := SPEED * (RUN if Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4 else 1.0) * (1.0 - crouch * 0.5)
+	var running := Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4
+	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
 	rotation.x = 0.0   # the body only ever turns about the vertical: a stray pitch or roll (look_at, a car's tilt) made W walk at an angle
 	rotation.z = 0.0
 	var v := Basis(Vector3.UP, rotation.y) * Vector3(dir.x, 0, dir.y).limit_length(1.0) * speed
@@ -122,11 +123,23 @@ func _physics_process(dt: float) -> void:
 		if int(bob / PI) != _step_i:
 			_step_i = int(bob / PI)
 			if is_on_floor():   # no footfalls in mid air, or on the seat of the wagon
-				Sfx.step(global_position, crouch > 0.5, speed > SPEED * 1.1)
+				Sfx.step(global_position, crouch > 0.5, running)
 	else:
 		bob *= pow(0.02, dt)
 	_pick_target()
 	_camera(dt, true)
+
+
+var _snow: Node = null
+## 1.0 `sink`: wading through deep snow on the porch and path slows you by up to 42%.
+func _wade() -> float:
+	if _snow == null or not is_instance_valid(_snow):
+		_snow = get_parent().get_node_or_null("Inn/PorchSnow")
+		if _snow == null:
+			return 1.0
+	var at: Vector3 = _snow.to_local(global_position)
+	var lv: float = _snow.lvl_at(at.x, at.z)
+	return 1.0 - 0.42 * lv if lv > 0.25 else 1.0
 
 
 ## Stuck inside something (a prop spawned on top of you, a crate put down at your feet): pressing a direction for a second

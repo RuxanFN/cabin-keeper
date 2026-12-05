@@ -128,6 +128,8 @@ func _ready() -> void:
 	add_child(PerfTune.new())
 	if "--perf-walk" in args or "--perf-spots" in args or "--perf-bisect" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
 		add_child(load("res://tools/perf_walk.gd").new())
+	if "--qa-input" in args and not by_car:
+		add_child(load("res://tools/qa_input.gd").new())
 	if "--qa-soak" in args and not by_car:
 		add_child(load("res://tools/qa_soak.gd").new())
 	if "--check" in args and not by_car:
