@@ -1,0 +1,233 @@
+extends Node
+## Autoload `Sfx`: the audio pass (port PR 22), 1.0's "Audio" section.
+## Buses Master, Music, Ambience, SFX, Voice (volumes from `GameState.settings`, 0 is silent), the night's music tracks,
+## the fireplace and wind beds, the ambient gusts, beams and owls, the wall clock's strike, and every 1.0 `SFX.*` sound,
+## baked by tools/bake_sfx.mjs to assets/sfx/baked/ (index.json lists the variants of each name).
+## Other scripts call `Sfx.play("chop")` or `Sfx.play("step_out", pos)` (a Vector3 plays it from that spot) and nothing else.
+## Gains are 1.0's numbers: music bus = slider * .55, tracks +1.1x, fire loop clamp(fireVol * 1.6, 0, 1.2), wind as in the
+## frame loop. Silent under the dummy audio driver; nothing here fails when a file is missing.
+## shortcuts: 1.0's generated songs are not ported (the three mp3 tracks play in turn and loop); the draft whistle bed,
+## the hiss and the room tone are left out; wind has no muffle filter (volume only); no master compressor.
+
+const BAKED := "res://assets/sfx/baked/"
+const TRACKS := ["cozy-winter", "lofi-winter", "winter-morning"]
+const BUSES := ["Music", "Ambience", "SFX", "Voice"]
+const POOL := 12
+
+var index := {}                       ## name -> variants
+var _cache := {}                      ## "name_i" -> AudioStream
+var _pool: Array[AudioStreamPlayer] = []
+var _pool3: Array[AudioStreamPlayer3D] = []
+var _music: AudioStreamPlayer
+var _track := -1
+var _fire: AudioStreamPlayer
+var _wind: AudioStreamPlayer
+var _gust_t := 20.0
+var _beam_t := 30.0
+var _owl_t := 40.0
+var _call_t := 50.0
+var _fire_vol := 0.0
+var _wind_vol := 0.0
+var played := {}                      ## name -> count, for the checks
+var last := ""
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for b in BUSES:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, b)
+			AudioServer.set_bus_send(i, "Master")
+	AudioServer.set_bus_volume_db(0, linear_to_db(0.9))   # 1.0's master gain
+	var f := FileAccess.open(BAKED + "index.json", FileAccess.READ)
+	if f:
+		var d = JSON.parse_string(f.get_as_text())
+		if d is Dictionary:
+			index = d
+	for k in POOL:
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		add_child(p)
+		_pool.append(p)
+		var p3 := AudioStreamPlayer3D.new()
+		p3.bus = "SFX"
+		p3.unit_size = 4.0
+		p3.max_distance = 40.0
+		add_child(p3)
+		_pool3.append(p3)
+	_music = AudioStreamPlayer.new()
+	_music.bus = "Music"
+	_music.finished.connect(func(): _play_track(_track + 1))
+	add_child(_music)
+	_fire = _loop_player("res://assets/sfx/fireplace.mp3", "Ambience")
+	_wind = _loop_player(BAKED + "wind_loop.wav", "Ambience")
+	GameState.hour_struck.connect(clock_strike)
+	apply_volumes()
+
+
+func _loop_player(path: String, bus: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.bus = bus
+	p.volume_db = -80.0
+	if ResourceLoader.exists(path):
+		var s = load(path)
+		if s is AudioStreamMP3:
+			s.loop = true
+		elif s is AudioStreamWAV:
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			s.loop_end = s.data.size() / 2
+		p.stream = s
+	add_child(p)
+	return p
+
+
+static func _db(v: float) -> float:
+	return -80.0 if v <= 0.001 else linear_to_db(v)
+
+
+## 1.0 applyVolumes: a bus at slider 0 is muted outright. The music bus carries .55 as 1.0's music gain does.
+func apply_volumes() -> void:
+	var s: Dictionary = GameState.settings
+	var vols := {"Music": float(s.get("music", 0.55)) * 0.55, "Ambience": float(s.get("amb", 0.8)),
+		"SFX": float(s.get("sfx", 0.8)), "Voice": float(s.get("sfx", 0.8))}
+	for b in BUSES:
+		var i := AudioServer.get_bus_index(b)
+		AudioServer.set_bus_mute(i, vols[b] <= 0.001)
+		AudioServer.set_bus_volume_db(i, _db(vols[b]))
+
+
+## `Sfx.play("chop")`, `Sfx.play("step_out", pos, 0.6)`. vol is a linear gain on top of the baked 1.0 level, pitch the
+## +/- random pitch (1.0 varied a few sounds this way; the bake already has several variants each).
+func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX") -> void:
+	played[sound] = int(played.get(sound, 0)) + 1
+	last = sound
+	var n: int = int(index.get(sound, 0))
+	if n == 0:
+		return
+	var key := "%s_%d" % [sound, randi() % n]
+	if not _cache.has(key):
+		_cache[key] = load(BAKED + key + ".wav") if ResourceLoader.exists(BAKED + key + ".wav") else null
+	var st = _cache[key]
+	if st == null:
+		return
+	var p = null
+	if pos is Vector3:
+		for q in _pool3:
+			if not q.playing:
+				p = q
+				break
+		if p:
+			p.global_position = pos
+	else:
+		for q in _pool:
+			if not q.playing:
+				p = q
+				break
+	if p == null:
+		return
+	p.stream = st
+	p.bus = bus
+	p.volume_db = _db(vol)
+	p.pitch_scale = pitch * randf_range(0.97, 1.03)
+	p.play()
+
+
+func voice(base := 440.0) -> void:   ## 1.0 SFX.voice(base): a talking blip on the Voice bus at the speaker's pitch
+	play("blip", null, 1.0, clampf(base / 440.0 * randf_range(0.82, 1.18), 0.4, 2.5), "Voice")
+
+
+## The wall clock: 1.0 clockStrike, a G note and its octave, once a second and a bit, `count` times.
+func clock_strike(count: int) -> void:
+	var v := (0.25 if _outside() else 1.0)
+	for i in count:
+		get_tree().create_timer(i * 1.1).timeout.connect(func(): play("strike", null, v))
+
+
+func _inn() -> Node3D:
+	return get_tree().current_scene.get_node_or_null("Inn") if get_tree().current_scene else null
+
+
+func _outside() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	var inn := _inn()
+	if cam == null or inn == null:
+		return false
+	var q := inn.to_local(cam.global_position)
+	return Fire.outside_at(q.x, q.z)
+
+
+func start_music() -> void:
+	if not _music.playing:
+		_play_track(randi() % TRACKS.size())
+
+
+func _play_track(i: int) -> void:
+	_track = posmod(i, TRACKS.size())
+	var path := "res://assets/music/%s.mp3" % TRACKS[_track]
+	if not ResourceLoader.exists(path):
+		return
+	_music.stream = load(path)
+	_music.volume_db = linear_to_db(1.1)   # 1.0's fileGain
+	_music.play()
+
+
+func _process(dt: float) -> void:
+	apply_volumes()
+	var n: Dictionary = GameState.n
+	if not n.get("live", false):
+		return
+	start_music()
+	var out := _outside()
+	var open: bool = out or n.get("doorOpen", false)
+	var s := Fire.storm()
+	var ev: String = n.get("event", "")
+	# the wind bed: 1.0's windGain target
+	var wt := (0.08 + s * 0.2) * (1.5 if open else 0.5) * (1.35 if ev == "wind" else (0.55 if ev == "fog" else (0.7 if ev == "clear" else 1.0)))
+	_wind_vol = lerpf(_wind_vol, wt, 1.0 - exp(-dt / 0.4))
+	# the fire bed: fire * 1/(1 + distance * .45), muffled to .3 outdoors
+	var fv := 0.0
+	var inn := _inn()
+	var cam := get_viewport().get_camera_3d()
+	if inn and cam:
+		var q := inn.to_local(cam.global_position)
+		fv = float(n.get("fire", 0)) / 100.0 * (1.0 / (1.0 + Vector2(q.x, q.z + 2.6).length() * 0.45)) * (0.3 if out else 1.0)
+	_fire_vol = lerpf(_fire_vol, clampf(fv * 1.6, 0.0, 1.2), 1.0 - exp(-dt / 0.3))
+	_set_loop(_wind, _wind_vol)
+	_set_loop(_fire, _fire_vol)
+	if GameState.ui_open:
+		return
+	# now and then: a gust, a beam settling, an owl (1.0 ambientEvents)
+	_gust_t -= dt * (0.6 + s * 1.4 + (1.0 if ev == "wind" else 0.0))
+	if _gust_t <= 0.0:
+		_gust_t = 25.0 + randf() * 35.0
+		play("gust_out" if open else "gust_in", null, 0.7 + s * 0.6, 1.0, "Ambience")
+	_beam_t -= dt * (0.0 if out else 1.0 + (0.8 if float(n.get("cabin", 100)) < 40.0 else 0.0) + s * 0.5)
+	if _beam_t <= 0.0:
+		_beam_t = 35.0 + randf() * 50.0
+		play("beam")
+	var h := NightClock.sky_hour()
+	_owl_t -= dt * (0.0 if (s > 0.7 or h < 19.5) else (1.0 if h < 26.0 else (0.4 if h < 28.5 else 0.0)))
+	if _owl_t <= 0.0:
+		_owl_t = 50.0 + randf() * 60.0
+		play("owl_near" if open else "owl_far", null, 1.0, 1.0, "Ambience")
+	_call_t -= dt   # far off: an owl, now and then a wolf, only in the small hours
+	if _call_t <= 0.0:
+		_call_t = 50.0 + randf() * 110.0
+		if s < 0.85 and h > 19.5 and h < 29.5:
+			var wolves := h > 25.0 and h < 29.0
+			play("wolf" if (wolves and randf() < 0.6) else "owl_hoot", null, 1.6 if out else 0.6, 1.0, "Ambience")
+	if n.get("kettle", "") == "ready":
+		n["whistleT"] = float(n.get("whistleT", 0.0)) - dt
+		if n.whistleT <= 0.0:
+			n["whistleT"] = 6.0
+			play("whistle")
+
+
+func _set_loop(p: AudioStreamPlayer, v: float) -> void:
+	p.volume_db = _db(v)
+	if v > 0.001 and not p.playing and p.stream:
+		p.play(randf() * 3.0)
+	elif v <= 0.001 and p.playing and p.volume_db <= -79.0:
+		p.stop()
