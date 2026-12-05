@@ -20,7 +20,7 @@
 | 8 | porch | Snowman by the path missing (1.0 `Item_snowman`, (3.85, 7.5)) | open |
 | 9 | porch | Warm light pool from windows/porch lamp on the snow weaker than 1.0 | open |
 | 10 | yard | Stars a bit larger and more numerous than 1.0; dusk sky more purple | open, small |
-| 11 | loft | Bed quilt colours/texture differ (BUGS.md A "bed texture") | open |
+| 11 | loft, bed | Bed quilt was stiff separate blocks; 1.0 hides them and drapes a flat-shaded quilt with puffed pillows | fixed: `bed_quilt.gd` |
 | 12 | table | Curtain on the left window sticks far out (BUGS.md A) | open |
 | 13 | yard | 2.0 has a driveway and the car in the yard (the 2.0 story), 1.0 has neither | by design |
 | 14 | hearth | Fire/pot/kettle/basket match; 2.0 shows extra decor (candles, garland) only on a save that bought it | by design |
@@ -30,3 +30,6 @@
 ## Rule differences for the owner
 - Candle on the dining table starts unlit in 2.0.
 - Gate leaf does not swing and the fence has no colliders (1.0 blocks the keeper at the fence).
+
+## More differences found later
+- Bed view: Christmas tree lights do not glow like 1.0's (emissive bulbs and light pool on the floor); a pale slab lies on the floor by the tree (not in 1.0). Open.

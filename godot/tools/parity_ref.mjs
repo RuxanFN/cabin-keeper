@@ -18,6 +18,8 @@ if ((await ev('__CK.mode')).result.value === 'title') {   // title -> keeper -> 
   await ev("document.querySelector('#btnKeeperF').click()"); await sleep(3000);
   await ev("document.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}))"); await sleep(4000);
 }
+if ((await ev('__CK.mode')).result.value !== 'play') await ev("document.querySelector('#morningScreen').hidden = true; __CK.startNight(); 1");   // a left-over morning ledger: start a fresh night
+await ev('__CK.N.time = 0; 1');
 fs.mkdirSync(out, { recursive: true });
 await ev("__CK.G.tutDone = true; __CK.SKY.cloud = 0.3; window.__camOverride = true; __CK.vmRoot.visible = false; if (__CK.hand) __CK.hand.visible = false; document.head.insertAdjacentHTML('beforeend', '<style>#tutCard,#tutArrow,#lockHint{display:none!important}</style>'); 1");
 for (const v of views) {

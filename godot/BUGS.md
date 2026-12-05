@@ -7,7 +7,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Lighting is terrible (ACES at 0.9, film pass, moon and ambient turned down, window frost starts clear; parity PR 23, still a little brighter outdoors than 1.0)
 - [x] No film grain (scripts/film.gd)
 - [x] Fence removed (scripts/yard_fence.gd, no colliders, gate leaf stands open)
-- [ ] Bed texture messed up
+- [x] Bed texture messed up (scripts/bed_quilt.gd: 1.0 draped quilt and puffed pillows)
 - [ ] Snow spawns inside the cabin
 - [ ] Curtain way too far out
 - [ ] The logs in the holder (log rack / hands) are stretched

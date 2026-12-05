@@ -116,6 +116,9 @@ func build(solid: bool) -> void:
 	_chair_fabric()
 	_windows()
 	_curtains()
+	var bed := model.find_child("Item_bed", true, false)
+	if bed:
+		BedQuilt.dress(bed)   # 1.0's draped quilt and puffed pillows (port PR 23)
 	_string_lights()
 	_peg_rail()
 	_woodpile_shelter()
