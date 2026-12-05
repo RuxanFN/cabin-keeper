@@ -81,6 +81,8 @@ func _ready() -> void:
 			]
 			get_tree().create_timer(9.8).timeout.connect(board.open)
 			shots.shots += [["up_board.png", Vector3(0.4, 1.6, 0.6), Vector3(3.3, 1.0, -1.0), 10.4]]
+		if "--decorated" in args:   # port PR 19: the decorated cabin
+			shots.shots = Decor.shots()
 		add_child(shots)
 	if "--pond-shots" in args:   # close-ups of the pond (port PR 16)
 		var ps: Node = load("res://tools/pond_shots.gd").new()

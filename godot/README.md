@@ -264,3 +264,18 @@ porch/path snow (`PorchSnow` cells, none on bare boards) or on the yard ground, 
 `NpcPrints.stepped(pos, volume)` for the audio PR. Cooking's pantry prompts step aside while you carry a crate.
 Check: `scripts/check_visitors.gd` (after the guests check): two orders, Hob unloads, a crate is carried and unpacked, soup tip,
 all four porch visitors fed, the snowman hops, prints counted. Screenshots: `godot --path godot -- --inn --visitor-shots <dir>`.
+
+## Decorating and movable decor (port PR 19)
+B (upgrade board) -> Decorate opens `ui/decor_screen.gd`: eight tabs (walls, floor, furniture, fabrics, cabinets, shelf and table wood, rugs, curtains),
+one finish per row with a paint chip, the cabin framed on the left (the camera glides to each category's `view`, shifted left of the panel).
+Pointing at a row or focusing its button puts the finish on the cabin, leaving the list takes it off, the button buys or uses it; the first finish
+of each category is the original look and free. `data/decor_data.gd` is 1.0's `DECOR` table (`node godot/tools/port_decor.mjs` regenerates it).
+`scripts/decor.gd` (a child of the inn) keeps a copy of every material a category repaints (`targets`, `apply`): a plain finish tints the copy, a
+patterned one swaps in `shaders/decor.gdshader` (1.0's `decorShader`: grain, wash, paint, check, tile, stone, marble, plaid, tweed, cord, brick,
+carpet, slab, drawn in the inn's space so models need no UVs). Saved in `g.decor = {own, sel}`. The same script holds `DECO_MOVE`: E on a potted plant
+picks it up (it rides on the camera), G sets it on a level spot inside the cabin (`spot()`), saved in `g.decoAt`, and dawn puts a carried one back;
+the two paintings (`paint_landscape`, the lake and the dusk ridge, drawn into an `Image`); and the curtains (E draws or opens one, `g.curtains[i]`,
+colour is the `curt` category). Curtains and plants are only offered while the crosshair is on them.
+Check: `scripts/check_decor.gd` (after the upgrades check): table sizes, a too-dear finish refused, preview then clear, buy (coins and save), a patterned
+and a plain finish on the right materials with the porch untouched, the panel opens, previews and closes, a plant is picked up, set down and
+saved, a curtain draws shut, both paintings have pictures. Screenshots: `godot --path godot -- --inn --shots <dir> --decorated --all-up`.
