@@ -28,6 +28,7 @@ const AXE_POSE := {                      ## 1.0 AXE_POSE; hands.gd turns these i
 }
 const REACH := 2.8                       ## the raised axe drops when you walk this far from the block
 
+var clear_of: Array[Vector3] = []        ## inn-space points to keep pines off (the mountain inn gives its wagon bay)
 var yard := true                         ## the yard pines (the mountain inn; the town spike has its street there)
 var _pile_use: Usable
 var _block_use: Usable
@@ -383,6 +384,9 @@ func _build_trees() -> void:
 	for i in CHOP_SPOTS.size():
 		var spot: Array = CHOP_SPOTS[i]
 		var s: float = spot[2]
+		if clear_of.any(func(p: Vector3): return Vector2(p.x - spot[0], p.z - spot[1]).length() < 3.0):
+			_trees.append({"skip": true})   # a pine in the wagon's bay: not planted, and never counted standing
+			continue
 		var tpl := src.find_child(YARD_KINDS[i], true, false) as Node3D
 		var g := Node3D.new()
 		g.name = "Pine%d" % i
@@ -428,7 +432,7 @@ func _build_trees() -> void:
 
 func _tree_label(i: int) -> String:
 	var hp: Array = GameState.n.get("treeHp", [])
-	if not holding_axe() or i >= hp.size() or int(hp[i]) <= 0 or _trees[i].state != "up":
+	if _trees[i].has("skip") or not holding_axe() or i >= hp.size() or int(hp[i]) <= 0 or _trees[i].state != "up":
 		return ""
 	return "E: fell the pine"
 
@@ -445,8 +449,10 @@ func _sync_trees() -> void:
 	n["treeHp"] = []
 	n["gLogs"] = []
 	for i in CHOP_SPOTS.size():
-		(n.treeHp as Array).append(tree_hp())
+		(n.treeHp as Array).append(0 if _trees[i].has("skip") else tree_hp())
 	for T in _trees:
+		if T.has("skip"):
+			continue
 		T.state = "up"
 		T.wobble = 0.0
 		T.g.visible = true
@@ -460,7 +466,7 @@ func _sync_trees() -> void:
 
 ## E at a pine with the axe in hand: start the felling swing (1.0 startSwing('pine')).
 func start_swing(i: int) -> void:
-	if not holding_axe() or not _swing.is_empty() or not _raise.is_empty():
+	if not holding_axe() or not _swing.is_empty() or not _raise.is_empty() or _trees[i].has("skip"):
 		return
 	if _trees[i].state != "up" or int(GameState.n.treeHp[i]) <= 0:
 		return
@@ -471,7 +477,7 @@ func start_swing(i: int) -> void:
 func hit_tree(i: int) -> void:
 	var T: Dictionary = _trees[i]
 	var hp: Array = GameState.n.treeHp
-	if T.state != "up" or int(hp[i]) <= 0:
+	if T.has("skip") or T.state != "up" or int(hp[i]) <= 0:
 		return
 	hp[i] = int(hp[i]) - 1
 	T.wobble = 1.0
@@ -499,6 +505,8 @@ func _tilt(T: Dictionary, ang: float) -> void:
 func _update_trees(dt: float) -> void:
 	for i in _trees.size():
 		var T: Dictionary = _trees[i]
+		if T.has("skip"):
+			continue
 		match T.state:
 			"up":
 				if T.wobble > 0.0:

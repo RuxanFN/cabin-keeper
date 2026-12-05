@@ -14,7 +14,11 @@ var _t := 0.0
 
 func _ready() -> void:
 	$Inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
-	$Inn.add_child(Chopping.new())    # woodpile, chopping block, the yard pines (port PR 5)
+	var chopping := Chopping.new()    # port PR 5: woodpile, block, yard pines (none in the wagon's bay); the porch and path snow
+	chopping.clear_of = [$Inn.to_local(BAY)]
+	for node in [chopping, PorchSnow.new()]:
+		node.name = node.get_script().get_global_name()
+		$Inn.add_child(node)
 	_ground()
 	_pines()
 	var by_car := GameState.trip_from == "road"
@@ -26,6 +30,16 @@ func _ready() -> void:
 	player.look_at_from_position(player.global_position, BAY + Vector3(0, 0.3, 0), Vector3.UP)
 	if "--shots" in args:
 		$Inn/Fire.set_fire(70.0)
+		GameState.n["blockLog"] = true                  # a log on the block and a pine coming down, for the shots
+		for i in 5:
+			$Inn/Chopping.hit_tree(0)
+		GameState.g["hasAxe"] = true
+		GameState.n["sel"] = "axe"
+		get_tree().create_timer(7.0).timeout.connect(func():   # the axe raised over the log, for the pad shot
+			player.global_position = Vector3(0.9, 0.1, 8.3)
+			player.rotation.y = 0.0
+			player.cam.rotation.x = -0.45
+			$Inn/Chopping.raise_axe(false))
 		var shots: Node = load("res://tools/shots.gd").new()
 		shots.dir = args[args.find("--shots") + 1]
 		shots.shots = [
@@ -44,6 +58,11 @@ func _ready() -> void:
 			["out_block.png", Vector3(-0.5, 1.7, 9.5), Vector3(0.9, 0.5, 6.6), 4.9],
 			["out_woodpile.png", Vector3(-0.5, 1.6, 7.5), Vector3(-3.1, 0.8, 4.55), 5.2],
 			["inn_drive.png", Vector3(10, 4, 4), Vector3(3, 0.5, 30), 5.5],
+			["out_pines.png", Vector3(-0.5, 2.0, 13.0), Vector3(-5.5, 1.2, 7.5), 6.0],
+			["out_block_log.png", Vector3(-0.5, 1.7, 9.0), Vector3(0.9, 0.8, 6.6), 6.3],
+			["out_snow_porch.png", Vector3(-2.5, 1.7, 9.5), Vector3(1.0, 0.1, 4.4), 6.6],
+			["out_snow_path.png", Vector3(1.0, 1.7, 12.5), Vector3(2.35, 0.1, 8.0), 6.9],
+			["out_axe_pad.png", Vector3(0.9, 1.7, 8.3), Vector3(0.9, 0.8, 6.6), 7.6],
 		]
 		add_child(shots)
 	if "--check" in args and not by_car:

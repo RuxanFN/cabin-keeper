@@ -232,6 +232,9 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_fire.gd").new().run(self, player, inn)
 	if bad != "":
 		return _use_fail(bad)
+	bad = await load("res://scripts/check_snow.gd").new().run(self, player)
+	if bad != "":
+		return _use_fail(bad)
 
 
 func _use_fail(why: String) -> void:

@@ -23,6 +23,7 @@ const SEATS_FP := {
 static var _roots := {}   ## items / extras glTF scenes, instanced once and cloned from
 
 var held_key := ""
+var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
 var held: Node3D = null
 var _hand: Node3D
@@ -297,7 +298,75 @@ func _animate(key: String) -> void:
 			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z)
 			if not _grip.is_empty():
 				_grip["wrist"] = float(axe_pose.w)
+	elif key == "shovel":
+		_animate_shovel()
 	_follow_grip()
+
+
+## 1.0 updateViewModel's shovel: carried it bobs a little; digging it goes in along the ground, levers up, swings right and
+## turns over to tip the snow off, and comes back (`scoop.t`, run at SCOOP_PACE by porch_snow.gd).
+func _animate_shovel() -> void:
+	var push := 0.0
+	var dip := 0.0
+	var lift := sin(_t * 2.0) * 0.015
+	var sw := 0.0
+	var twist := 0.0
+	if not scoop.is_empty():
+		var s: float = scoop.t
+		if s < 0.14:
+			var k := 1.0 - pow(1.0 - s / 0.14, 3.0)
+			push = 0.15 * k
+			dip = 0.07 * k
+			lift = -0.1 * k
+		elif s < 0.3:
+			var k := _eio((s - 0.14) / 0.16)
+			push = 0.15 - 0.09 * k
+			dip = 0.07 - 0.1 * k
+			lift = -0.1 + 0.26 * k
+		elif s < 0.46:
+			var k := _eio((s - 0.3) / 0.16)
+			push = 0.06
+			dip = -0.03 - 0.02 * k
+			lift = 0.16 + 0.06 * k
+			sw = 0.32 * k
+			twist = 0.75 * k
+		else:
+			var k := _eio(minf(1.0, (s - 0.46) / 0.34))
+			var j := 1.0 - k
+			push = 0.06 * j
+			dip = -0.05 * j
+			lift = 0.22 * j
+			sw = 0.32 * j
+			twist = 0.75 * j
+	_shovel_pose(push, dip, lift, sw, twist)
+
+
+static func _eio(x: float) -> float:
+	return 2.0 * x * x if x < 0.5 else 1.0 - pow(-2.0 * x + 2.0, 2.0) / 2.0
+
+
+## 1.0 shovelPose: push is straight ahead, lift raises the blade end, swing takes it right, twist turns the scoop over.
+## Each mitten rides its spot on the shovel, but its forearm still runs back to its own shoulder.
+func _shovel_pose(push: float, dip: float, lift: float, sw: float, twist: float) -> void:
+	if not held.has_meta("sgrip"):
+		return
+	var sp := held.get_node("spivot") as Node3D
+	var grip: Vector3 = held.get_meta("sgrip")
+	var d: Vector3 = held.get_meta("shaft")
+	var q := Quaternion(Vector3.UP, -sw) * Quaternion(d.cross(Vector3.UP).normalized(), -lift) * Quaternion(d, -twist)
+	sp.quaternion = q
+	sp.position = grip - q * grip
+	sp.position.z -= push
+	sp.position.y -= dip
+	var specs: Array = held.get_meta("arms")
+	var shoulders: Array = held.get_meta("shoulders")
+	for i in specs.size():
+		var spec: Dictionary = specs[i]
+		var arm := held.get_node_or_null("armL" if spec.left else "armR") as Node3D
+		if arm == null:
+			continue
+		var p: Vector3 = q * (spec.at as Vector3) + sp.position
+		_aim_arm(arm, p, (shoulders[i] as Vector3) - p, q * (spec.along as Vector3), false, ARM_SCALE, null)
 
 
 # ---------------------------------------------------------------- building what you hold (1.0 buildHeld)
@@ -398,6 +467,9 @@ func _build_shovel(g: Node3D) -> bool:
 	# each forearm runs back toward its own shoulder, just below and behind the eye; the left elbow out to the side
 	var sh_r := ARM_SHOULDER - HAND_REST
 	var sh_l := Vector3(-0.55, -0.36, -0.12) - HAND_REST
+	g.set_meta("sgrip", grip)
+	g.set_meta("shaft", d)
+	g.set_meta("shoulders", [sh_r, sh_l])
 	g.set_meta("arms", [
 		{"at": grip_at, "dir": sh_r - grip_at, "along": bar, "pose": "grip", "left": false},
 		{"at": low, "dir": sh_l - low, "along": d, "pose": "grip", "left": true}])
@@ -411,12 +483,11 @@ func _dress(g: Node3D, key: String) -> void:
 		if la:
 			g.add_child(la)
 		return
-	if g.has_meta("arms"):
-		var host := g.get_node("spivot")
+	if g.has_meta("arms"):   # on the held group, not the shovel: the forearms keep reaching back to the shoulders (_shovel_pose)
 		for spec in g.get_meta("arms"):
 			var a := _make_arm(spec, spec.left)
 			if a:
-				host.add_child(a)
+				g.add_child(a)
 		return
 	var host := (g.get_node("pivot") if g.has_node("pivot") else g.get_node("rpivot") if g.has_node("rpivot") else g) as Node3D
 	var S: Dictionary = SEATS_FP[key]

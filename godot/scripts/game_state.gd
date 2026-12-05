@@ -97,6 +97,7 @@ func save_version() -> int:
 
 ## Written through a temp file and a rename, so a crash mid-write leaves the old save whole.
 func save_game() -> bool:
+	get_tree().call_group("snow", "save_snow")   # port PR 5: G.snow is written with every save
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
