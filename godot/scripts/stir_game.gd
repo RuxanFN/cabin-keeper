@@ -41,6 +41,7 @@ func grab(by_key: bool) -> void:
 	if not stir.is_empty():
 		return
 	stir = {"by_key": by_key, "cx": 20.0, "cy": 0.0, "w": 0.0, "acc": 0.0, "last_a": 0.0, "spin": 0.0, "good": 0}
+	Sfx.play("bubble")   # 1.0 stirGrab
 
 
 ## Mouse motion while the ladle is in hand: moves the point you are circling with, kept within 26 pad pixels.
