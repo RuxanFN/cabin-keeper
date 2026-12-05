@@ -56,7 +56,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Hot cocoa: presentation and sounds (ladle at the start of the pour, tick and plop for marshmallows, plop for each cookie, as in 1.0)
 - [x] Fishing minigame pixel art very poor (the pad is now a 112x80 pixel canvas, `PadPx`, with 1.0's `fish.png` and `fishgold.png` sprites and whole-pixel rings, lines and ellipses; `--fish-shots`)
 - [x] Top-right text, especially the key buttons, extremely blurry (PR 113 fixes the clotting dark key letters; not done here: Silkscreen is drawn on an 8px grid, so 10px text is soft, an 8px size would be crisper)
-- [ ] Overall UI still low quality vs 1.0 (done: title buttons, pause and settings views, cheats list, shop, ledger, pads, HUD hints. Open: the title's Settings tabs and key list, the axe pad is still vector shapes instead of 1.0's pixel stump, log and axe sprite, Silkscreen text elsewhere at sizes off the 8px grid)
+- [ ] Overall UI still low quality vs 1.0 (done: title buttons, pause and settings views, cheats list, shop, ledger, pads, HUD hints. Open: the title's Settings tabs and key list, Silkscreen text elsewhere at sizes off the 8px grid)
 - [x] Journal flickers and shows the previous page when switching pages (the landed sheet now stays over the page meshes for 3 frames until their viewports have re-rendered), and loads slowly (prebuilt)
 ## D. Second round from play (gameplay session)
 - [x] D1 Shovelling still broken: right shovel sounds, a progress bar that updates while shovelling, the correct completion sound (1.0's `.sprog` bar as `shovel_bar.gd`, chime per bite rising with the clear share, cumulative quarter notes, section-clear chime, jackpot only on ALL CLEAR; the coin jingle no longer plays)
@@ -102,3 +102,9 @@ Run with `godot_console` on Windows, RX 6800 XT. "Verified" means I ran it and l
 - [ ] Sauna and ice hut roofs from inside and every angle, the curtain (A), the blanket (A), clock (A), hand light (D8): not re-examined beyond the shots in `outbuilding-shots`, which show closed roofs.
 - [ ] `PERF.md` "still expensive": the yard looking at the woods is still 20.8 ms, 3,681 draw calls (the forest and the cabin's 2,700 meshes).
 - [ ] The wagon start: `--inn` and Continue both put the keeper beside the parked wagon looking at its side, in the dark at dusk. By design of the 2.0 story, but it is a poor first frame; 1.0 starts on the porch.
+
+## F. Minigame pads 1:1 with 1.0 (Kevin, 2026-12-05)
+- [x] F1 Every pad is now 1.0's own drawing code ported line by line (`scripts/pad_art.gd`, `PadArt`): the axe (stump, log, end grain, sweet spot, the pixel axe sprite, sway, swing down, glance and spark on a miss, the split into two tipping half-logs with chips), stir, seasoning, pour, marshmallows, dough pick and scoop, and the Dutch oven. Bursts (`padBurst`), the miss shake, the `padin` slide, the axe pad while you only look at the block, the seasoning and dough pads lingering (`padHold`), and the arms giving out after 4.5 s are back. `node godot/tools/pad_ref.mjs` renders 1.0's real pad code in headless Chrome; `godot_console --headless --path godot --script tools/pad_shots.gd` draws the same 17 scenes with PadArt and diffs them: 0 px differ on 16, 9 px on one split frame (its wood chips are random). Side-by-sides in `screenshots/pads/cmp_*.png`.
+- [ ] F2 The split's first half-second costs about 25 ms a frame (1.0's point-sampled half-logs in GDScript); the halves are built on a worker thread at log setup and cached once they rest. Profile on a slow machine.
+- [ ] F3 Labels under the pads show "E" as plain text, not 1.0's `<kbd>` cap; the label does not fade with the split.
+

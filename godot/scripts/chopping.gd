@@ -187,6 +187,8 @@ func raise_axe(by_key: bool) -> void:
 	if _target.is_empty():
 		_log_setup()
 	_raise = {"t": 0.0, "x": AXE_START.x, "y": AXE_START.y, "by_key": by_key}
+	_pad.S.split = null
+	_pad.S.sw = null
 
 
 ## 1.0 axeLogSetup: where the sweet spot is on this log's end. The next log never repeats the last layout.
@@ -208,6 +210,7 @@ func _log_setup() -> void:
 	_target = {"a": a, "x": 56.0 + ca * off, "y": 40.0 + sa * off * 0.85, "knot": null}
 	if n.get("logKind") == "knot":
 		_target["knot"] = Vector2(56.0 + ca * 11.0 * side - sa * 6.0, 40.0 + (sa * 11.0 * side + ca * 6.0) * 0.85)
+	PadArt.half_model_soon(_target, n.get("logKind") == "birch")   # ready the split halves before the blow lands
 
 
 ## 1.0 axeSway: the blade never sits still, more as the arms tire, a lot more on a knot.
@@ -231,6 +234,8 @@ func chop_now(force := "") -> void:
 		grade = force
 	_raise = {}
 	_swing = {"t": 0.0, "hit": false, "target": "block", "grade": grade, "blade": Vector2(bx, by)}
+	_pad.S.hold = 0.55   # the pad plays the swing down; the burst comes when the blade lands
+	_pad.S.sw = {"t": 0.0, "hitT": null, "x": bx, "y": by, "grade": grade, "T": _target}
 
 
 ## 1.0 doChop: the blow lands.
@@ -263,6 +268,7 @@ func do_chop(grade: String) -> void:
 		if int(n.get("axeStreak", 0)) > 0:
 			_note("MISSED. Streak lost at x%d" % int(n.axeStreak))
 		n["axeStreak"] = 0
+	var last_t := _target
 	_target = {}
 	_chip_burst(9)
 	_log.rotation.y += (_rng.randf() - 0.5) * 0.25
@@ -282,6 +288,10 @@ func do_chop(grade: String) -> void:
 		n["birchWood"] = mini(int(n.wood), int(n.get("birchWood", 0)) + add)
 	_chip_burst(20 if clean else 12)
 	Sfx.play("split")
+	if not last_t.is_empty():
+		_pad.S.split = {"t": 0.0, "T": last_t, "birch": kind == "birch", "model": null, "fall": null, "chips": null}
+		_pad.S.hold = 1.15
+		_pad.art.kind = "axe"
 	if add > 0:
 		_note(("Clean split! %d pieces of firewood in one swing." if clean else "Split into %d pieces of firewood.") % add)
 	else:
@@ -614,7 +624,7 @@ func _process(dt: float) -> void:
 		var far := p == null or Vector2(to_local(p.global_position).x - BLOCK.x, to_local(p.global_position).z - BLOCK.z).length() > REACH
 		if not n.get("blockLog", false) or far or not holding_axe():
 			_raise = {}
-		elif _raise.by_key and not Input.is_physical_key_pressed(KEY_E):
+		elif (_raise.by_key and not Input.is_physical_key_pressed(KEY_E)) or _raise.t > 4.5:   # hold it too long and your arms give out
 			chop_now()
 	var up := not _raise.is_empty()
 	_lift = lerpf(_lift, 1.0 if up else 0.0, 1.0 - exp(-dt * (7.0 if up else 5.0)))
@@ -644,7 +654,7 @@ func _process(dt: float) -> void:
 			hands.axe_pose = P
 		else:
 			hands.axe_pose = {}
-	_pad.refresh(up, _raise, _target)
+	_pad.tick(dt)
 
 
 func _hands() -> Hands:
@@ -724,14 +734,15 @@ func _near_block() -> bool:
 
 # ---------------------------------------------------------------- the pad
 
-## The log's end seen from above while the axe is up: the grain, the sweet spot's two rings and the blade (1.0 pad).
+## 1.0's axe pad (drawAxePad): the log standing on the block, the sweet spot on its end grain, the axe hovering (faint while you
+## only look at the block), swaying while raised, the swing down, a glance on a miss, and the split into two half-logs.
 class AxePad extends CanvasLayer:
 	var ch: Chopping
+	var art := PadArt.new()
+	var S := {"split": null, "hold": 0.0, "sw": null, "draw": null}   ## MG.padSplit, MG.padHold, MG.axeSw, MG.axeDraw
 	var _c: Control
-	var _raised := false
-	var _r := {}
-	var _tgt := {}
 	var _lh := 19.0   ## the label under the pad, as last drawn
+	var _dt := 0.0
 
 	func _init(c: Chopping) -> void:
 		ch = c
@@ -743,41 +754,30 @@ class AxePad extends CanvasLayer:
 		_c.draw.connect(_draw_pad)
 		add_child(_c)
 
-	func refresh(raised: bool, r: Dictionary, tgt: Dictionary) -> void:
-		_raised = raised
-		_r = r
-		_tgt = tgt
-		_c.visible = raised
-		if raised:
-			_c.queue_redraw()
+	func tick(dt: float) -> void:
+		_dt = dt
+		S.hold = maxf(0.0, S.hold - dt)
+		_c.queue_redraw()
+
+	func _wanted() -> bool:
+		if GameState.ui_open:
+			return false
+		if not ch._raise.is_empty() or (S.hold > 0.0 and art.kind == "axe"):
+			return true
+		var p := ch.get_tree().get_first_node_in_group("player")
+		return p != null and p._target != null and p._target == ch._block_use and GameState.n.get("blockLog", false) and ch.holding_axe() and ch._swing.is_empty()
 
 	func _draw_pad() -> void:
-		if not _raised or _tgt.is_empty():
+		if not _wanted():
+			art.hide()
 			return
-		var lay := PadFrame.layout(_c.get_viewport_rect().size, _lh)   # `.mgpad`
-		var k: float = lay.k
-		var o: Vector2 = lay.o
-		var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * k
-		_c.draw_set_transform(o, 0.0, Vector2(k, k))
-		PadFrame.card(_c)
-		_c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		_c.draw_circle(P.call(56.0, 40.0), 25.0 * k, Color("8a6340"))
-		_c.draw_circle(P.call(56.0, 40.0), 23.0 * k, Color("c79a64"))
-		var a: float = _tgt.a
-		for gy in [-12.0, -6.0, 0.0, 6.0, 12.0]:
-			var d := Vector2(cos(a), sin(a)) * 20.0
-			var c := Vector2(0, gy)
-			_c.draw_line(P.call(56.0 + c.x - d.x, 40.0 + c.y - d.y), P.call(56.0 + c.x + d.x, 40.0 + c.y + d.y), Color(0.45, 0.3, 0.17, 0.5), 2.0)
-		var rr: Array = Chopping.axe_radii()
-		var t: Vector2 = P.call(_tgt.x, _tgt.y)
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
-		_c.draw_arc(t, rr[1] * k, 0, TAU, 40, Color(0.45, 0.85, 0.5, 0.5 + 0.3 * pulse), 2.0)
-		_c.draw_arc(t, rr[0] * k, 0, TAU, 40, Color(1.0, 0.82, 0.3, 0.9), 3.0)
-		if _tgt.knot != null:
-			_c.draw_circle(P.call(_tgt.knot.x, _tgt.knot.y), 4.0 * k, Color(0.15, 0.1, 0.07, 0.8))
-		var sw: Vector2 = ch.axe_sway(float(_r.t))
-		var b: Vector2 = P.call(float(_r.x) + sw.x, float(_r.y) + sw.y)
-		_c.draw_line(b - Vector2(9, 0), b + Vector2(9, 0), Color("f2e6cf"), 2.0)
-		_c.draw_line(b - Vector2(0, 9), b + Vector2(0, 9), Color("f2e6cf"), 2.0)
-		_c.draw_arc(b, 5.0, 0, TAU, 16, Color("f2e6cf"), 2.0)
-		_lh = PadFrame.label(_c, lay, "Move the mouse onto the gold ring, then let go of E")
+		var n: Dictionary = GameState.n
+		var A: Dictionary = ch._raise
+		if ch._target.is_empty():
+			ch._log_setup()
+		var sway := ch.axe_sway(float(A.t)) if not A.is_empty() else Vector2.ZERO
+		art.draw_axe(_dt, S, A, ch._target, sway, ch._swing, n.get("logKind"), int(n.get("axeStreak", 0)), Chopping.axe_radii(), float(n.get("time", 0.0)))
+		var lk = n.get("logKind")
+		var text := "Split!" if S.split != null else ("Steady the blade on the gold · %s to swing down" % ("let go of E" if A.by_key else "let go of the mouse") if not A.is_empty()
+			else ("A knotty log: the blade will buck · " if lk == "knot" else ("Birch: a big sweet spot · " if lk == "birch" else "")) + "Hold E to raise the axe over the log")
+		_lh = art.present(_c, _dt, text, _lh)
