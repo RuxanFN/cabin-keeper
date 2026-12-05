@@ -289,6 +289,8 @@ func ing_prompt(k: String) -> Array:
 		return ["Already in your basket", Recipes.ings_word(b), true]
 	if b.size() >= 3:
 		return ["Your basket is full", "Tip it into the pot", true]
+	if b.is_empty() and not Recipes.can_add_ing(b, k):
+		return ["You have no recipe for " + I.word + " yet", "Recipes unlock in the store (B)", true]
 	if not Recipes.can_add_ing(b, k):
 		return ["That doesn't go with " + Recipes.ings_word(b), "Check the Recipes page in your notebook (J)", true]
 	var next = Recipes.basket_dish(b + [k])
@@ -790,6 +792,7 @@ func _shots(dir: String) -> void:
 		get_viewport().get_texture().get_image().save_png(dir.path_join(file))
 	n["handsFree"] = true
 	await snap.call("cook_pantry.png", Vector3(-2.4, 0.1, -1.7), PI / 2 + 0.25, 0.0)
+	await snap.call("cook_crates.png", Vector3(-2.75, 0.1, -1.65), PI / 2 + 0.3, -0.85)
 	n["basket"] = ["potato", "carrot", "onion"]
 	n["veg"] = "soup"
 	await snap.call("cook_basket.png", Vector3(-0.6, 0.1, -0.2), 0.0, -0.1)

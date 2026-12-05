@@ -122,3 +122,16 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
 - Check (`check_player.gd`, called at the end of the street scene's `--check`): the sit/stand ease starts and ends, the look ray beats the nearest prompt, crouch, picking up and putting back
   the axe and the shovel (prompts, `hasAxe`, mittens on the tool), the hotbar keys, and a settings change through the pause menu reaching `settings.cfg` and the camera's fov.
 - Dev: `godot --path godot -- --inn --hands-shots <existing dir>` saves each held tool, the tool spots and the pause menu. Last run: `screenshots/port3_*.png`.
+
+## Cooking (port PR 7)
+`scripts/cooking.gd` (`Cooking`, child of the inn, 1.0 coordinates) stocks the pantry shelves with the Blender ingredients and a Usable per
+ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), E at the cauldron tips it in (`n.pot`,
+`n.cook`, the 35 s timer, boil, `readyT` 110 s to lukewarm), ladles bowls (`n.bowl`, `spareBowls` for packs, "bowl" in
+`Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The soup is a rippling disc shader with bubbles
+and bits; the ladle is `Kitchen_ladle` from `kitchen.glb` (`blender/build_kitchen.py`). `scripts/stir_game.gd`: hold E at the pot,
+circle the mouse, keep the needle in the gold; let go after a good stir to season (salt, then herbs: E or click in the gold). Bowls
+are served through a Usable on every node in group `guests` that calls `guest.receive("food", {dish, ings, q, sp, cold, tier})`.
+`Hands.item_name(k)` gives hotbar names (a String or Callable per carried thing).
+Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
+stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
+Run it: `godot --path godot --debug -- --inn`.

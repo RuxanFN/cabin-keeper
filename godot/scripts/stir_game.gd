@@ -22,7 +22,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = load("res://ui/theme.tres")
 
@@ -208,8 +208,8 @@ func _draw() -> void:
 	var f := get_theme_default_font()
 	var text := _pad_text()
 	var at := origin + Vector2(0, PAD.y * PX + 18)
-	draw_string(f, at + Vector2(1, 2), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0, 0, 0, 0.6))
-	draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, CREAM)
+	draw_multiline_string(f, at + Vector2(1, 2), text, HORIZONTAL_ALIGNMENT_LEFT, PAD.x * PX, 16, -1, Color(0, 0, 0, 0.6))
+	draw_multiline_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, PAD.x * PX, 16, -1, CREAM)
 
 
 func _r(x: float, y: float, w: float, h: float, c: Color) -> void:
