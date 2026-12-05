@@ -21,7 +21,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Entire HUD messed up (1.0: Night/clock/weather/coins, Fire/Cabin/You bars, hotbar tile, J/B/H buttons)
 - [x] Entire main menu missing (title screen with the inn sign, New game, Continue, Settings, etc.)
 - [x] All menus look terrible, including minigames' UI
-- [ ] Journal (notebook) loads slowly and is missing icons
+- [x] Journal (notebook) loads slowly and is missing icons (the model and pages are built 2 s after the inn loads, first J 0 ms; the carrot, turnip and barley sprites were blank white squares in the page viewports, now drawn from code-made textures)
 - [ ] Lots of text overlapping in the tutorial; tutorial completely broken
 - [ ] Cheats missing in the cheats menu (1.0 list: coins, jump to night, frost the windows, spawn visitors...)
 
@@ -40,3 +40,12 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Knocking animation a bit weird (the new axe and NPC face animations are better than 1.0, keep them)
 - [x] A lot of sound effects missing, mostly for minigames and actions (every 1.0 sound with a Godot counterpart is hooked; drafts, boarding up and fainting are not ported so nail and faint stay unused)
 - [x] Biscuit's meow never heard
+
+## D. UI and minigame presentation (HUD session, from Christian's second list)
+- [x] Minigames zoomed out too far (1.0 draws every pad at clamp(240px, 25vw, 380px) wide, right of centre, with a nipped dark card and a Nunito label; stir, seasoning, cocoa pour, marshmallows, dough and the axe pad were a fixed 2x with no card, now `PadFrame`; the 1.0 camera does not move for minigames)
+- [x] Cookie selection screen does not match 1.0, no selection sound (cookies not picked are dimmed as in 1.0; tick on choosing, pickup on confirming)
+- [x] Hot cocoa: presentation and sounds (ladle at the start of the pour, tick and plop for marshmallows, plop for each cookie, as in 1.0)
+- [x] Fishing minigame pixel art very poor (the pad is now a 112x80 pixel canvas, `PadPx`, with 1.0's `fish.png` and `fishgold.png` sprites and whole-pixel rings, lines and ellipses; `--fish-shots`)
+- [x] Top-right text, especially the key buttons, extremely blurry (Silkscreen is drawn on an 8px grid: the 10px size smeared, so the hints are 8px; the dark key letters also no longer pick up the theme's glow)
+- [ ] Overall UI still low quality vs 1.0 (done: title buttons, pause and settings views, cheats list, shop, ledger, pads, HUD hints. Open: the title's Settings tabs and key list, the axe pad is still vector shapes instead of 1.0's pixel stump, log and axe sprite, Silkscreen text elsewhere at sizes off the 8px grid)
+- [x] Journal flickers and shows the previous page when switching pages (the landed sheet now stays over the page meshes for 3 frames until their viewports have re-rendered), and loads slowly (prebuilt)
