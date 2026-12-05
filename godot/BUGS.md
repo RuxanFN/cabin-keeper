@@ -13,7 +13,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] The logs in the holder (scale was applied in world axes; now local like 1.0, scripts/inn_dress.gd)
 - [x] Weird block coming out of the indoor rocking chair (the spike's extra throw slab removed; the model has its own)
 - [ ] Blankets don't cover customers when they are sleeping
-- [ ] Hot cocoa mug holding model is backwards
+- [x] Hot cocoa mug holding model (the hold is now worked out from the handle like 1.0 SEATS_FP.mug, hands._seat_spec upright)
 - [ ] A lot of pixel art removed and replaced with really low quality art (`assets/px`, icons, bubbles, dishes)
 - [ ] Clock doesn't actually tell the time any more (wall clock hands)
 

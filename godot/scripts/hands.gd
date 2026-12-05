@@ -649,14 +649,28 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 	var sz := B.size
 	var at: Vector3
 	var along: Vector3
-	if S.has("toward"):
+	var back = null
+	if S.get("upright", false):   # a mug: round the handle's outer bar, its top and bottom showing above and below the fingers
+		at = c
+		along = Vector3.UP
+		if S.has("backDir"):
+			back = (S.backDir as Vector3).normalized()
+		if S.has("body"):
+			var out := c - _box(host, S.body).get_center()
+			out.y = 0.0
+			at += out.normalized() * sz.x * 0.32
+	elif S.has("toward"):
 		along = (_box(host, S.toward).get_center() - c).normalized()
 		at = c + along * (-(S.at - 0.5) * sz.length() * 0.5)
 	else:   # shortcut: the top of the part's box, not a ray onto the mesh
 		at = Vector3(c.x, B.end.y, c.z)
 		along = Vector3.RIGHT if sz.x >= sz.z else Vector3.BACK
 	var sh_pt: Vector3 = _rel(host, null).affine_inverse() * (S.get("shoulder", ARM_SHOULDER) - HAND_REST)
-	var spec := {"at": at, "dir": sh_pt - at, "along": along, "pose": "grip", "palm_up": false}
+	var spec := {"at": at, "dir": S.armDir if S.has("armDir") else sh_pt - at, "along": along, "pose": "grip", "palm_up": false}
+	if back != null:
+		spec["back"] = back
+	if S.has("scale"):
+		spec["scale"] = S.scale
 	if S.has("toward"):
 		spec["to_head"] = true
 	return spec
