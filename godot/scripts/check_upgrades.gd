@@ -110,10 +110,8 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	board.open()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var rows := board._list.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("id"))   # the Supplies row (PR 14) has none
-	if not GameState.ui_open or rows.size() != COUNT:
-	var rows := board._list.find_children("*", "Button", true, false)   # the upgrades and the Decorate row (port PR 19)
-	if not GameState.ui_open or rows.size() != COUNT + 1:
+	var rows := board._list.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("id"))
+	if not GameState.ui_open or rows.size() != COUNT:   # the Supplies (PR 14) and Decorate (PR 19) rows have no id
 		return "the board showed %d buy buttons (ui_open %s)" % [rows.size(), GameState.ui_open]
 	var affordable := rows.filter(func(b): return not b.disabled and b.has_meta("id")).size()   # not the Decorate row
 	var expect := UpgradesData.UPGRADES.filter(func(u): return not UpgradesData.locked(u) and u.cost <= 100).size()
