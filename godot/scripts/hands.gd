@@ -122,14 +122,23 @@ func _shots(dir: String) -> void:
 	get_tree().quit()
 
 
+static func _free_roots() -> void:
+	for r in _roots.values():
+		if r:
+			r.free()
+	_roots = {}
+
+
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var file := "extras" if extras else "items"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/%s.gltf" % file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
+		if _roots[file] and _roots.size() == 1:   # never in the tree, so free them at quit or each one leaks its render instances
+			(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(_free_roots)
 	var root: Node = _roots[file]
-	var src: Node3D = root.find_child(name, true, false) if root else null
+	var src: Node3D = root.find_child(name, true, false) if root and name != "" else null
 	if src == null:
 		return null
 	var o := src.duplicate() as Node3D

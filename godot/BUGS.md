@@ -42,7 +42,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Biscuit's meow never heard
 
 ## D. Second round from play (gameplay session)
-- [ ] D1 Shovelling still broken: right shovel sounds, a progress bar that updates while shovelling, the correct completion sound
+- [x] D1 Shovelling still broken: right shovel sounds, a progress bar that updates while shovelling, the correct completion sound (1.0's `.sprog` bar as `shovel_bar.gd`, chime per bite rising with the clear share, cumulative quarter notes, section-clear chime, jackpot only on ALL CLEAR; the coin jingle no longer plays)
 - [ ] D2 Interactions imprecise: the player must look at the object (crosshair ray), not just be near it; accidental picks around the pot
 - [ ] D3 Firewood can be added to the fire without holding it
 - [ ] D4 Fishing only works with the rod equipped

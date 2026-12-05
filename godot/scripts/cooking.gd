@@ -63,6 +63,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(_kitchen) and not _kitchen.is_inside_tree():   # the model library was never added: free it with the scene
+		_kitchen.free()
 	Hands.carried.erase("veg")   # the registrations point at this node
 	Hands.carried.erase("bowl")
 

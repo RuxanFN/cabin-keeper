@@ -28,6 +28,9 @@ var _fall_acc := 0.0
 var _mat: StandardMaterial3D
 var _scoop := {}
 var _puff: GPUParticles3D
+var bar: ShovelBar
+var _last_area := "porch"
+var _bite_t := -10.0         ## when the last bite cleared ground (the bar stays up 1.6 s after)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -48,6 +51,11 @@ func _ready() -> void:
 		_make_cell(2.35, z, 1.1, 0.95, 0.0, "path")
 		z += 0.95
 	_build_puff()
+	var layer := CanvasLayer.new()   # over the 3D world, with the HUD's prompt
+	layer.layer = 2
+	add_child(layer)
+	bar = ShovelBar.new()
+	layer.add_child(bar)
 	reset_snow()
 
 
@@ -278,6 +286,7 @@ func _exit_tree() -> void:
 func _process(dt: float) -> void:
 	_fall(dt)
 	_update_scoop(dt)
+	_update_bar()
 	var moved_any := false
 	for c in cells:
 		moved_any = _draw_cell(c, dt) or moved_any
@@ -423,8 +432,13 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 	var area: String = c.area if c != null else "path"
 	var f0: float = clear_area[area]
 	var moved := carve(at.x, at.z, yaw)
+	_last_area = area
 	measure_clear()
 	var f: float = clear_area[area]
+	if f - f0 > 0.001:   # each bite that clears ground rings a little higher as the section comes clear (1.0 comboNote)
+		Sfx.play("chime", null, 0.5, pow(2.0, minf(roundi(f * 8.0), 14) * 2.0 / 12.0 * 0.5))
+		bar.bump(f - f0)
+		_bite_t = Time.get_ticks_msec() / 1000.0
 	var ms := _milestones()
 	var n: Dictionary = GameState.n
 	if moved > 0.001:
@@ -433,12 +447,16 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 	if q > int(ms[area]) and q < 4:
 		ms[area] = q   # a quarter, half, three quarters of this section
 		_note("%s (%s %d%% clear)" % [["", "A quarter clear", "Halfway there", "Nearly done"][q], area.capitalize(), roundi(f * 100.0)])
-		Sfx.play("chime", null, 0.6, [1.0, 1.0, 1.19, 1.5][q])   # 1.0 rings 659/784/988 Hz, one note more per quarter
+		bar.bump(0.0, ["", "A quarter clear", "Halfway there", "Nearly done"][q])
+		for i in q:   # 1.0 rings 659, 784, 988 Hz, one note more per quarter
+			get_tree().create_timer(i * 0.07).timeout.connect(Sfx.play.bind("chime", null, 0.6, [1.0, 1.19, 1.5][i]))
 	if q == 4 and int(ms[area]) < 4:
 		ms[area] = 4   # this section is done
 		_coins(2)
 		_note("The %s is clear. (100%%)" % area)
-		Sfx.play("coins")
+		bar.bump(0.0, area.capitalize() + " clear!")
+		Sfx.play("chime", null, 0.8, 2.2)   # 1.0 comboNote(8, perfect), and the two coins fly up
+		Sfx.play("chime", null, 0.5, 4.4)
 		for k in cells:
 			if k.area == area:
 				_fill(k, "lv", SNOW_BARE)   # the last specks go with it
@@ -452,6 +470,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		n["clearPaid"] = true
 		_coins(5 if first else 2)
 		Sfx.play("serve")   # 1.0 jackpotSound
+		bar.bump(0.0, "All clear")
 		_note("ALL CLEAR! The porch and path are shovelled" + (": guests will rate the inn higher" if first else ". Spotless again"))
 		Quests.event("clear")
 	return moved + f - f0
@@ -538,7 +557,7 @@ func _update_scoop(dt: float) -> void:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if not _scoop.dug and _scoop.t > 0.14:
 		_scoop.dug = true
-		Sfx.play("plop", null, 0.7, 0.8)   # the blade biting in
+		Sfx.play("step_deep", null, 0.9, 0.8)   # the blade scraping into the snow
 		if _scoop.at != null:
 			_snow_puff(Vector3(_scoop.at.x, 0.1, _scoop.at.z), 6 + roundi(lvl_at(_scoop.at.x, _scoop.at.z) * 10.0))
 	if not _scoop.tossed and _scoop.t > 0.42:
@@ -554,6 +573,18 @@ func _update_scoop(dt: float) -> void:
 	if _scoop.t > 0.8:
 		_scoop = {}
 		_hold_shovel()
+
+
+## 1.0's prompt: the bar shows while the shovel is in hand outside and the blade is over snow, or just after a bite.
+func _update_bar() -> void:
+	var h := _hands()
+	var on := false
+	if h and h.held_key == "shovel":
+		var c: Variant = snow_under_aim()
+		if c != null:
+			_last_area = c.area
+		on = not _scoop.is_empty() or c != null or Time.get_ticks_msec() / 1000.0 - _bite_t < 1.6
+	bar.show_for(_last_area, clear_area[_last_area], on)
 
 
 func _hands() -> Hands:
