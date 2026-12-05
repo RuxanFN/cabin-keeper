@@ -38,3 +38,14 @@ godot/.godot/
 godot/assets/models/cabin.gltf*
 godot/assets/models/people.gltf*
 godot/assets/models/trees.gltf*
+godot/assets/music/
+godot/assets/sfx/*.mp3
+godot/assets/models/items.gltf*
+godot/assets/models/items_*
+godot/assets/models/extras.gltf*
+godot/assets/models/props.gltf*
+godot/assets/models/cat.gltf*
+godot/assets/models/decor.gltf*
+godot/assets/models/furniture.gltf*
+godot/assets/models/pond.gltf*
+godot/assets/models/notebook.gltf*

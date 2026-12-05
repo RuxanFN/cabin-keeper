@@ -5,7 +5,7 @@ extends Node3D
 const CAR := preload("res://scenes/car.tscn")
 const DRIVE_CAR := preload("res://scenes/drive_car.tscn")
 const PERSON := preload("res://scenes/person.tscn")
-const CHECK_TIMEOUT := 90.0
+const CHECK_TIMEOUT := 260.0   # the whole inn chain, one more check each port PR
 const BAYS := [-11.0, -5.5, 0.0, 5.5, 11.0]   ## bay centres along the street (x)
 const MAX_GUEST_CARS := 3
 const OUTFITS := [
@@ -18,6 +18,7 @@ const OUTFITS := [
 var _taken := {}            ## bay x -> the guest car parked (or arriving) there
 var _arrivals: Array = []   ## bays where a guest got inside, for --check
 var _departed := 0
+var _inn_done := false   ## the inn checks (use, rooms, player, guests) have all passed
 var _check := "--check" in OS.get_cmdline_user_args()
 @onready var nav: NavigationRegion3D = $Nav
 @onready var inn: Node3D = $Nav/Inn
@@ -27,6 +28,12 @@ func _ready() -> void:
 	if GameState.trip_from == "" and ("--road" in OS.get_cmdline_user_args() or "--inn" in OS.get_cmdline_user_args()):   # `-- --road` / `-- --inn` start there instead
 		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_road.tscn" if "--road" in OS.get_cmdline_user_args() else "res://scenes/mountain_inn.tscn")
 		return
+	inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
+	var chopping := Chopping.new()   # woodpile and block (port PR 5); the yard pines stand on the street here, so none
+	chopping.yard = false
+	chopping.name = "Chopping"
+	inn.add_child(chopping)
+	nav.navigation_mesh.geometry_collision_mask = 0xFFFFFFFF & ~Fire.DOOR_BLOCK   # the shut front door stops the keeper only, never the paths guests plan
 	nav.bake_navigation_mesh(false)
 	if nav.navigation_mesh.get_polygon_count() == 0:
 		push_error("The navmesh baked empty: guests cannot walk")
@@ -39,7 +46,7 @@ func _ready() -> void:
 	if _check:
 		_check_shop()
 		_check_player_walks_in()
-		get_tree().create_timer(CHECK_TIMEOUT).timeout.connect(func():
+		get_tree().create_timer(CHECK_TIMEOUT, true, false, true).timeout.connect(func():   # real seconds: the sky check runs at time_scale 120
 			push_error("CHECK FAILED: the guest never got inside the inn")
 			get_tree().quit(1))
 	var args := OS.get_cmdline_user_args()
@@ -115,16 +122,22 @@ func _on_arrived(p: Node3D, car: Node3D, x: float) -> void:
 
 ## --check passes once two guests have got inside from different bays and a car has driven away again.
 func _try_finish() -> void:
-	if _check and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
+	if _check and _inn_done and _arrivals.size() >= 2 and _arrivals[0] != _arrivals[1] and _departed >= 1:
 		print("CHECK OK")
 		get_tree().quit(0)
 
 
-## --check: buying in the shop takes the coins and is saved (to a scratch file, so a real save is never touched).
+## --check: the save and settings files (GameState.self_check), then buying in the shop takes the coins and is saved
+## (to a scratch file: under --check GameState never touches a real save).
 func _check_shop() -> void:
-	GameState.save_path = "user://check-save.json"
-	GameState.coins = 10
-	GameState.bought = []
+	var fail := GameState.self_check()
+	if fail != "":
+		push_error("CHECK FAILED: " + fail)
+		get_tree().quit(1)
+		return
+	print("save, version and settings check ok")
+	GameState.g = GameState.fresh_game()
+	GameState.g.coins = 10
 	var hud := get_tree().get_first_node_in_group("hud")
 	var items: Array = $Nav/Shop.ITEMS
 	hud.open_shop("General Store", items)
@@ -135,8 +148,8 @@ func _check_shop() -> void:
 	hud.close_shop()
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
-	if GameState.coins != 5 or GameState.bought != ["firewood"] or saved == null or int(saved.coins) != 5 or not focus_ok:
-		push_error("CHECK FAILED: shop purchase came out as %d coins, %s, focus kept: %s" % [GameState.coins, GameState.bought, focus_ok])
+	if GameState.g.coins != 5 or GameState.g.up != {"firewood": 1} or saved == null or int(saved.g.coins) != 5 or not focus_ok:
+		push_error("CHECK FAILED: shop purchase came out as %d coins, %s, focus kept: %s" % [GameState.g.coins, GameState.g.up, focus_ok])
 		get_tree().quit(1)
 	else:
 		print("shop check ok")
@@ -146,6 +159,7 @@ func _check_shop() -> void:
 ## --check: the keeper can walk from the sidewalk up the porch and through the inn's door (step-up, door swing, colliders).
 func _check_player_walks_in() -> void:
 	var player: Node3D = $Player
+	inn.get_node("Fire").set_door(true)   # the door is shut by default now (port PR 5): open it for the walk
 	player.global_position = Vector3(-11, 0.4, 4.6)
 	player.rotation.y = PI   # facing +Z, at the inn's front door
 	Input.action_press("forward")
@@ -191,36 +205,98 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 	return ["", null]
 
 
-## --check: E at a dining chair sits the keeper down and again stands them up; E at the hearth lights and puts out the fire.
+## --check: E at a dining chair sits the keeper down and again stands them up; the hearth is check_fire.gd.
 func _check_inn_use() -> void:
 	var player: Node = $Player
-	var use: Node = inn.get_node("Use")
 	var chair := inn.to_global(Vector3(-2.75, 0.0, 0.95))
 	var o := _offer(player, chair + Vector3(0, 0.1, -0.4))
 	if o[0] != "E: sit down":
 		return _use_fail("no sit prompt at the chair (got '%s')" % o[0])
 	o[1].interact(player)
 	await get_tree().physics_frame
-	if not player.seated or player.cam.position.y > 1.3 or player.global_position.distance_to(chair) > 0.3:
-		return _use_fail("sitting put the keeper at %s, eye %.2f" % [player.global_position, player.cam.position.y])
+	if not player.seated or player.eye_now > 1.3 or player.global_position.distance_to(chair) > 0.3:
+		return _use_fail("sitting put the keeper at %s, eye %.2f" % [player.global_position, player.eye_now])
 	if _offer(player, player.global_position)[0] != "E: stand up":
 		return _use_fail("no stand-up prompt while seated")
 	o[1].interact(player)
-	if player.seated or player.global_position.distance_to(chair + Vector3(0, 0.1, -0.4)) > 0.1 or player.cam.position.y < 1.5:
+	if player.seated or player.global_position.distance_to(chair + Vector3(0, 0.1, -0.4)) > 0.1 or player.eye_now < 1.5:
 		return _use_fail("standing up left the keeper at %s" % player.global_position)
-	o = _offer(player, inn.to_global(Vector3(0.4, 0.1, -1.3)))
-	if o[0] != "E: light the fire":
-		return _use_fail("no light prompt at the hearth (got '%s')" % o[0])
-	o[1].interact(player)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not use.lit or use._light.light_energy < 1.0 or not use._flames.emitting:
-		return _use_fail("the fire did not light (lit %s, energy %.2f, emitting %s)" % [use.lit, use._light.light_energy, use._flames.emitting])
-	o = _offer(player, inn.to_global(Vector3(0.4, 0.1, -1.3)))
-	o[1].interact(player)
-	if use.lit or use._flames.emitting:
-		return _use_fail("the fire did not go out")
 	print("inn use check ok")
+	var rooms := InnRooms.check(inn, nav.get_navigation_map())
+	if rooms != "":
+		return _use_fail(rooms)
+	print("inn rooms check ok")
+	var bad: String = await load("res://scripts/check_player.gd").new().run(self, player, inn)
+	if bad != "":
+		return _use_fail(bad)
+	print("player check ok")
+	bad = await load("res://scripts/check_cooking.gd").new().run(self, player, inn)
+	if bad != "":
+		return _use_fail(bad)
+	print("cooking check ok")
+	bad = await load("res://scripts/check_cocoa.gd").new().run(self, player, inn)   # port PR 8
+	if bad != "":
+		return _use_fail(bad)
+	print("cocoa check ok")
+	bad = await load("res://scripts/check_upgrades.gd").new().run(self, player, inn)   # port PR 10
+	if bad != "":
+		return _use_fail(bad)
+	print("upgrades check ok")
+	bad = await load("res://scripts/check_outbuildings.gd").new().run(self, player, inn)   # port PR 17
+	if bad != "":
+		return _use_fail(bad)
+	print("outbuildings check ok")
+	bad = await load("res://scripts/check_decor.gd").new().run(self, player, inn)   # port PR 19
+	if bad != "":
+		return _use_fail(bad)
+	print("decor check ok")
+	bad = await load("res://scripts/check_cat.gd").new().run(self, player, inn)   # port PR 11
+	if bad != "":
+		return _use_fail(bad)
+	print("cat check ok")
+	bad = await load("res://scripts/check_guests.gd").new().run(self, player, inn)   # port PR 6
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_visitors.gd").new().run(self, player, inn)   # port PR 14
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_quests.gd").new().run(self, player, inn)   # port PR 12
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_story.gd").new().run(self, player, inn)   # port PR 13
+	if bad != "":
+		return _use_fail(bad)
+	print("story check ok")
+	bad = await load("res://scripts/check_notebook.gd").new().run(self, player, inn)   # port PR 18
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_fire.gd").new().run(self, player, inn)
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_pond.gd").new().run(self, player, inn)   # port PR 16
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_yard.gd").new().run(self, player, inn)   # port PR 15
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_snow.gd").new().run(self, player)
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_tutorial.gd").new().run(self, player, inn)   # port PR 20
+	if bad != "":
+		return _use_fail(bad)
+	print("tutorial check ok")
+	bad = await load("res://scripts/check_nightflow.gd").new().run(self, player, inn)   # port PR 9
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_audio.gd").new().run(self, player)   # port PR 22
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_sky.gd").new().run(self)
+	if bad != "":
+		return _use_fail(bad)
+	_inn_done = true   # all inn checks passed (the sky check runs last: it speeds time up)
+	_try_finish()
 
 
 func _use_fail(why: String) -> void:

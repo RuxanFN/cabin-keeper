@@ -1,0 +1,103 @@
+extends Node
+## `--check` for port PR 15 (snow and the yard): snowfall density follows the storm and the event, the outside props and the
+## bonfire are placed, the chimney smokes with the fire going, birds perch and flush when the keeper walks up, the bonfire
+## lights with firewood. Returns "" or why it failed.
+
+
+func run(host: Node, player: Node3D, inn: Node3D) -> String:
+	host.add_child(self)
+	await get_tree().process_frame
+	# the keeper's footprints: walk a few strides over the open yard (the real inn: the NpcPrints node already stands)
+	var kp := KeeperPrints.new()
+	var np: NpcPrints = host.find_child("NpcPrints", true, false)
+	if np == null:
+		np = NpcPrints.new()
+		host.add_child(np)
+	kp.prints = np
+	kp.player = player
+	host.add_child(kp)
+	var start := player.global_position
+	var before_prints := np.count_of("boot")
+	player.global_position = Vector3(-2.0, 0.3, 8.0)
+	await get_tree().physics_frame
+	for i in 14:
+		player.global_position += Vector3(0.9, 0, 0)
+		await get_tree().physics_frame
+	player.global_position = start
+	var placed_n := kp.placed
+	kp.queue_free()
+	var far := Node3D.new()   # the yard parts in a spot of their own, like check_snow
+	far.position = Vector3(500, 0, 500)
+	host.add_child(far)
+	var snow := Snowfall.new()
+	var props := OutsideProps.new()
+	var fire := Bonfire.new()
+	var birds := Birds.new()
+	for n in [snow, props, fire, birds]:
+		far.add_child(n)
+	ChimneySmoke.chimney(far)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if props.placed.size() < 40 or props.rocker == null or props.chimes == null:
+		return "outside props: %d placed" % props.placed.size()
+	if placed_n < 3 and np.count_of("boot") <= before_prints:
+		return "no footprints after walking the yard (placed %d)" % placed_n
+	# the woods: 1.0's seed and rules give the same counts every time, and nothing stands in the yard
+	var woods := Forest.new()
+	far.add_child(woods)
+	if woods.decor.size() < 250 or woods.decor.any(func(t): return absf(t.x) < 8.0 and t.z > -13.0 and t.z < 11.0):
+		return "forest: %d trees (want ~313), some inside the yard" % woods.decor.size()
+	var drifts := Drifts.new()
+	far.add_child(drifts)
+	if drifts.heaps.size() < 8:
+		return "drift heaps: only %d placed" % drifts.heaps.size()
+	# snow follows the weather
+	var was_event = GameState.n.get("event", "")
+	GameState.n["event"] = "blizzard"
+	for i in 150:
+		snow._process(0.1)
+	var storm_amt := Snowfall.amt
+	var storm_wind := Snowfall.speed
+	GameState.n["event"] = "clear"
+	for i in 150:
+		snow._process(0.1)
+	var clear_amt := Snowfall.amt
+	var clear_wind := Snowfall.speed
+	GameState.n["event"] = was_event
+	if storm_amt < clear_amt * 2.0 or storm_wind < clear_wind * 2.0 or snow.dens.y > 0.5:
+		return "snowfall: blizzard %.2f/%.2f vs clear %.2f/%.2f, mid layer %.2f" % [storm_amt, storm_wind, clear_amt, clear_wind, snow.dens.y]
+	var smoke := far.get_node_or_null("ChimneySmoke") as GPUParticles3D
+	GameState.n["fire"] = 60.0
+	if smoke == null:
+		return "no chimney smoke"
+	smoke._process(0.1)
+	if not smoke.emitting:
+		return "the chimney does not smoke with the fire going"
+	# the bonfire lights with a log
+	GameState.n["pit"] = false
+	GameState.n["wood"] = 0
+	if fire.light_it():
+		return "the bonfire lit without firewood"
+	GameState.n["wood"] = 2
+	if not fire.light_it() or GameState.n.wood != 1 or not GameState.n.pit or not fire.near(fire.global_position + Vector3(2, 0, 0)):
+		return "the bonfire did not light with a log"
+	GameState.n["pit"] = false
+	# a bird flushes when the keeper walks up, and calms down when far
+	var saved := player.global_position
+	var b: Birds.Bird = null
+	for c in birds.birds:
+		if c.st == "perch" or c.st == "ground":
+			b = c
+	if b == null:
+		return "no bird sat anywhere"
+	var before := birds.flushes
+	player.global_position = far.to_global(b.g.position + Vector3(0.6, -0.5, 0.0))
+	birds._process(0.05)
+	if birds.flushes <= before or b.st != "fly":
+		player.global_position = saved
+		return "a bird did not flush when the keeper came to 0.6 m (flushes %d, state %s)" % [birds.flushes, b.st]
+	for i in 200:   # let it land
+		birds._process(0.1)
+	player.global_position = saved
+	far.queue_free()
+	return ""

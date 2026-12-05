@@ -1,0 +1,327 @@
+class_name NpcPrints
+extends Node3D
+## NPC footprints and footsteps (1.0 NPC_PRINT_PADS, buildPrintGeo, npcPrint, npcFoot, plantedNow, npcStep, npcPrintsClear,
+## updateNpcPrints). Everyone who walks outside leaves a print where each foot lands: boots for people, a five-toed bare foot
+## for the Yeti, a broad paw for the polar bear, a cloven hoof for a reindeer, a round dent where the snowman lands. One
+## MultiMesh per kind; a print holds for a while, then falling snow fills it in. Porch and path snow comes from PorchSnow's
+## cells (no print on bare boards or stones, it rides up as the snow deepens), the rest from the yard's ground collision.
+## Footsteps: `stepped(world_pos, volume)` is emitted as each foot lands near the keeper; the audio PR plays it.
+
+signal stepped(at: Vector3, vol: float)
+
+const N := 110
+const PADS := {   ## [centre x, centre z, half-width, half-length, sides, depth scale], toe toward -z
+	"boot": [[0, -.055, .058, .095, 8], [0, .115, .05, .052, 7]],
+	"paw": [[0, .04, .085, .07, 9], [-.085, -.06, .024, .028, 6], [-.045, -.088, .025, .03, 6], [0, -.098, .026, .031, 6],
+		[.045, -.088, .025, .03, 6], [.085, -.06, .024, .028, 6], [-.05, -.135, .008, .014, 5, .7], [0, -.148, .008, .014, 5, .7],
+		[.05, -.135, .008, .014, 5, .7]],
+	"yeti": [[0, .02, .085, .16, 10], [0, .15, .07, .06, 8], [-.075, -.185, .028, .032, 6], [-.035, -.205, .03, .036, 6],
+		[.008, -.21, .036, .042, 7], [.052, -.198, .03, .034, 6], [.088, -.17, .025, .028, 6]],
+	"hoof": [[-.024, -.01, .02, .05, 7], [.024, -.01, .02, .05, 7], [-.034, .07, .009, .011, 5, .6], [.034, .07, .009, .011, 5, .6]],
+	"hop": [[0, 0, .17, .16, 12, 1.4]],
+}
+const HOLD := 18.0          ## seconds a print stays crisp
+const MIN_SNOW := 0.12      ## 1.0: thinner porch/path snow than this keeps no print
+const SHADER := """
+shader_type spatial;
+render_mode cull_disabled, depth_draw_never, shadows_disabled;
+varying float fade;
+void vertex() { fade = INSTANCE_CUSTOM.x; VERTEX.y *= 1.0 - fade * 0.85; }
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 1.0;
+	ALPHA = COLOR.a * (1.0 - smoothstep(0.3, 1.0, fade));
+}
+"""
+
+static var _inst: NpcPrints = null
+
+var inn: Node3D
+var kinds := {}   ## kind -> {mm, fade, age, at, cell, idx, node}
+var steps := 0    ## footsteps counted, for --check
+var _recent: Array = []
+var _lift := 0.0
+var _mat: ShaderMaterial
+var _wind := 0.4
+
+
+func _init(the_inn: Node3D = null) -> void:
+	inn = the_inn
+	name = "NpcPrints"
+
+
+func _ready() -> void:
+	_inst = self
+	top_level = true
+	global_transform = Transform3D.IDENTITY
+	var sh := Shader.new()
+	sh.code = SHADER
+	_mat = ShaderMaterial.new()
+	_mat.shader = sh
+	var i := 0
+	for k in PADS:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = _geo(PADS[k], 11 + i * 17)
+		mm.instance_count = N
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = _mat
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.extra_cull_margin = 200.0
+		add_child(node)
+		var d := {"mm": mm, "fade": PackedFloat32Array(), "age": PackedFloat32Array(), "at": PackedVector2Array(), "cell": [], "y": PackedFloat32Array(), "idx": 0}
+		d.fade.resize(N)
+		d.fade.fill(1.0)
+		d.age.resize(N)
+		d.at.resize(N)
+		d.y.resize(N)
+		d.cell.resize(N)
+		for j in N:
+			_hide(d, j)
+		kinds[k] = d
+		i += 1
+
+
+func _exit_tree() -> void:
+	if _inst == self:
+		_inst = null
+
+
+## 1.0 buildPrintGeo(): each pad is a hand-cut faceted hollow (floor, wall, a chunky rim of pushed-up snow, a foot that
+## fades into the ground), flat-shaded so the facets read like the rest of the low-poly scene.
+static func _geo(pads: Array, seed_: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var snow := Color("EEF2F8")
+	var rim := Color.WHITE
+	var wall := Color("D6DEF0")
+	var floor_c := Color("BAC6E4")
+	var s := seed_
+	for p in pads:
+		var cx: float = p[0]
+		var cz: float = p[1]
+		var a: float = p[2]
+		var b: float = p[3]
+		var n: int = p[4]
+		var dk: float = p[5] if p.size() > 5 else 1.0
+		var rings := [[0.0, 0.003 * dk, floor_c, 1.0], [0.62, 0.005 * dk, floor_c, 1.0], [1.0, 0.02 * dk, rim, 1.0], [1.5, 0.002, snow, 0.0]]
+		var pts := []
+		for r in rings:
+			var out := []
+			for i in n:
+				var t := float(i) / n * TAU + 0.3
+				var j := 1.0
+				var rd := 0.0
+				if r[0] != 0.0:
+					s = (s * 16807) % 2147483647
+					j = 0.9 + float(s) / 2147483647.0 * 0.2
+				if r[0] == 1.0:
+					s = (s * 16807) % 2147483647
+					rd = (float(s) / 2147483647.0 - 0.5) * 0.008
+				out.append([Vector3(cx + cos(t) * a * r[0] * j, r[1] + rd, cz + sin(t) * b * r[0] * j), r[2], r[3]])
+			pts.append(out)
+		for i in n:
+			var k := (i + 1) % n
+			_tri(st, pts[0][0], pts[1][k], pts[1][i], floor_c)
+		for r in range(1, 3):
+			for i in n:
+				var k := (i + 1) % n
+				var col = wall if r == 1 else null
+				_tri(st, pts[r][i], pts[r][k], pts[r + 1][i], col)
+				_tri(st, pts[r][k], pts[r + 1][k], pts[r + 1][i], col)
+	return st.commit()
+
+
+static func _tri(st: SurfaceTool, p: Array, q: Array, w: Array, col) -> void:
+	var v := [p, q, w]
+	if ((q[0] - p[0]).cross(w[0] - p[0])).y > 0.0:   # Godot's front face is clockwise: wind it so the normal points up
+		v = [p, w, q]
+	var nrm: Vector3 = ((v[2][0] - v[0][0]).cross(v[1][0] - v[0][0])).normalized()
+	for e in v:
+		var c: Color = col if col != null else e[1]
+		st.set_color(Color(c.r, c.g, c.b, e[2]))
+		st.set_normal(nrm)
+		st.add_vertex(e[0])
+
+
+func _hide(d: Dictionary, i: int) -> void:
+	d.mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
+# ---------------------------------------------------------------- feet
+
+## 1.0 plantedNow(): true the moment foot `i` crosses into the planted half of its cycle (phase `w`, -pi..pi).
+static func planted(W: Dictionary, i: int, w: float) -> bool:
+	var down := absf(w) <= PI / 2.0
+	if not W.has("plant"):
+		W["plant"] = [null, null, null, null]
+	var was = W.plant[i]
+	W.plant[i] = down
+	return down and was == false
+
+
+## A foot came down under `leg` (pivot of `owner`, which faces +Z); `fwd` reaches a little ahead of the pivot.
+static func foot_down(owner: Node3D, leg: Node3D, fwd: float, i: int, amp: float, kind := "") -> void:
+	if _inst == null or not is_instance_valid(_inst):
+		return
+	var f := owner.global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var at := leg.global_position + f * fwd
+	if kind == "":
+		kind = "boot"
+		if owner is Guest and owner.data.get("look", {}).get("costume", "") == "yeti":
+			kind = "yeti"
+	_inst.print_at(kind, at.x, at.z, atan2(-f.x, -f.z), -1.0 if i % 2 else 1.0, owner.scale.x)
+	if owner.is_visible_in_tree():
+		_inst.step(at, amp * maxf(owner.scale.y, 0.5))
+
+
+func _outside(x: float, z: float) -> bool:
+	return not (absf(x) < 4.0 and z > -3.1 and z < 3.1)
+
+
+func _snow() -> Node:
+	return inn.get_node_or_null("PorchSnow") if inn else null
+
+
+## A print at world (x, z): none inside, on bare boards or stones, or where the snow is too thin to hold one.
+func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1.0) -> bool:
+	var d: Variant = kinds.get(kind)
+	if d == null:
+		return false
+	var loc: Vector3 = inn.to_local(Vector3(x, 0, z)) if inn else Vector3(x, 0, z)
+	if not _outside(loc.x, loc.z):
+		return false
+	var y := 0.0
+	var cell: Variant = null
+	var ps := _snow()
+	if ps:
+		cell = ps.cell_at(loc.x, loc.z)
+	if cell != null:
+		if cell.lvl < MIN_SNOW or not ps.vis_at(cell, loc.x, loc.z):
+			return false
+		y = _cell_y(ps, cell, loc.x, loc.z)
+	elif loc.x > -4.6 and loc.x < 4.6 and loc.z > 3.1 and loc.z < 5.35:
+		return false   # bare deck boards
+	else:
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, z), Vector3(x, -1.0, z)))
+		if hit.is_empty():
+			return false
+		y = hit.position.y
+	var i: int = d.idx % N
+	d.idx += 1
+	var basis := Basis(Vector3.UP, yaw + randf_range(-0.05, 0.05)) * Basis.from_scale(Vector3(side * sc, sc * randf_range(0.85, 1.0), sc * randf_range(0.96, 1.04)))
+	d.mm.set_instance_transform(i, Transform3D(basis, Vector3(x, y + 0.004, z)))
+	d.mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	d.fade[i] = 0.0
+	d.age[i] = 0.0
+	d.at[i] = Vector2(x, z)
+	d.cell[i] = cell
+	d.y[i] = y + 0.004
+	return true
+
+
+## The snow's top surface at world (x, z): the porch/path snow cell, else the yard's ground (0 when nothing is hit).
+func top_at(x: float, z: float) -> float:
+	var loc: Vector3 = inn.to_local(Vector3(x, 0, z)) if inn else Vector3(x, 0, z)
+	var ps := _snow()
+	var cell: Variant = ps.cell_at(loc.x, loc.z) if ps else null
+	if cell != null:
+		return _cell_y(ps, cell, loc.x, loc.z)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, z), Vector3(x, -1.0, z)))
+	return 0.0 if hit.is_empty() else hit.position.y
+
+
+func _cell_y(ps: Node, c: Dictionary, lx: float, lz: float) -> float:
+	var top: float = c.mi.position.y + PorchSnow.vis_h(c, ps._index(c, lx, lz))
+	return inn.to_global(Vector3(lx, top, lz)).y if inn else top
+
+
+## 1.0 npcStep(): someone else's footstep, as loud as the distance allows (quieter the more feet land in the same moment,
+## so a crowd patters rather than thunders). Counted in `steps`; `stepped` carries the volume for the audio.
+func step(at: Vector3, k: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var d := cam.global_position.distance_to(at)
+	if d > 13.0:
+		return
+	var now := Time.get_ticks_msec()
+	while not _recent.is_empty() and now - _recent[0] > 300:
+		_recent.pop_front()
+	_recent.append(now)
+	var vol := k * 0.75 / (1.0 + d * d * 0.18) / sqrt(_recent.size())
+	if vol < 0.015:
+		return
+	steps += 1
+	stepped.emit(at, vol)
+	Sfx.step(at, false, false, vol)
+
+
+## Shovelled: the snow, and any prints in it, are gone (world x0..x1, z0..z1).
+func clear_rect(x0: float, x1: float, z0: float, z1: float) -> void:
+	for k in kinds:
+		var d: Dictionary = kinds[k]
+		for i in N:
+			if d.fade[i] >= 1.0:
+				continue
+			var p: Vector2 = d.at[i]
+			if p.x > x0 and p.x < x1 and p.y > z0 and p.y < z1:
+				d.fade[i] = 1.0
+				_hide(d, i)
+
+
+func live() -> int:
+	var n := 0
+	for k in kinds:
+		for i in N:
+			if kinds[k].fade[i] < 1.0:
+				n += 1
+	return n
+
+
+func count_of(kind: String) -> int:
+	var n := 0
+	for i in N:
+		if kinds[kind].fade[i] < 1.0:
+			n += 1
+	return n
+
+
+func _process(dt: float) -> void:
+	_wind = lerpf(_wind, 0.4 + float(GameState.n.get("storm", 0.0)), 1.0 - exp(-dt))
+	var rate := (0.35 + _wind) / 75.0
+	_lift += dt
+	var lift := _lift > 0.5
+	if lift:
+		_lift = 0.0
+	var ps := _snow()
+	for k in kinds:
+		var d: Dictionary = kinds[k]
+		for i in N:
+			if d.fade[i] >= 1.0:
+				continue
+			if lift and d.cell[i] != null and ps:   # porch and path snow: prints ride up as it deepens, vanish when swept
+				var c: Dictionary = d.cell[i]
+				var p: Vector2 = d.at[i]
+				var loc: Vector3 = inn.to_local(Vector3(p.x, 0, p.y)) if inn else Vector3(p.x, 0, p.y)
+				if c.lvl < MIN_SNOW or not ps.vis_at(c, loc.x, loc.z):
+					d.fade[i] = 1.0
+					_hide(d, i)
+					continue
+				var y := _cell_y(ps, c, loc.x, loc.z) + 0.004
+				if absf(y - d.y[i]) > 0.0005:
+					var t: Transform3D = d.mm.get_instance_transform(i)
+					t.origin.y = y
+					d.mm.set_instance_transform(i, t)
+					d.y[i] = y
+			d.age[i] += dt
+			if d.age[i] < HOLD:
+				continue
+			d.fade[i] = minf(1.0, d.fade[i] + rate * dt)
+			d.mm.set_instance_custom_data(i, Color(d.fade[i], 0, 0, 0))
+			if d.fade[i] >= 1.0:
+				_hide(d, i)

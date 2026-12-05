@@ -1,0 +1,595 @@
+class_name NightFlow
+extends Node
+## 1.0's "Night flow" (startNight, sleep, endNight, startCine/updateCine, nextNight), the night's events (power cut, snow
+## drifting against the door, the late traveler) and the door sign. Add one to a scene that has the inn (`Inn`), the
+## `Player` and a `Guests` node (mountain_inn); `NightSky` and the clock run on their own.
+##
+## The night's plan is `GameState.g.plan` ({night, event, challenge}); `apply_plan()` copies it into `GameState.n` once per
+## night (`n.planned`), so travelling to the road and back does not roll it again. The clock's `GameState.dawn` (or the
+## bed) calls `end_night()`: the cinematic plays over `NightClock.hold` / `NightSky.cloud_hold`, then the morning tally
+## (morning_tally.gd) opens on `MorningScreen`, and its button starts the next night.
+## shortcut: no hot mug in the keeper's hands at dawn (the cocoa PR adds the mug to `Hands.carried`), no stove-pipe or
+## porch lamps in the power cut (only the string lights), no aurora and no solstice tree yet (outside and decor PRs).
+
+const SLEEP_AFTER := 90.0                              ## night seconds before the keeper may turn in
+const SIGN_AT := Vector3(0.55, 1.24, 0.062)            ## in the door hinge's space, under the wreath
+const BED_AT := Vector3(3.35, 0.5, 0.55)
+const DRIFT_AT := Vector3(2.0, 0.0, 3.45)
+const START_AT := Vector3(0.6, 0.0, 1.3)               ## where the keeper wakes each night
+const CINE_BED := Vector3(3.35, 0.82, -0.18)
+const CINE_YARD := Vector3(2.6, 1.6, 11.2)
+const CINE_PORCH := Vector3(-0.85, 1.15, 4.25)
+const H_END := 30.75                                   ## the hour the time-lapse ends on
+const FADE_RATE := 1.7
+
+var inn: Node3D
+var guests: Guests
+var player: Node3D
+var morning: MorningScreen
+var cine := {}                       ## empty when no cinematic; see _cine_update
+var tally := {}                      ## what the morning shows, for tests
+var skip_cine := false               ## tests: go straight from end_night() to the morning
+var _sign: Node3D
+var _flip := 0.0
+var _drift: MeshInstance3D
+var _fade: ColorRect
+var _cam: Camera3D
+var _bulbs: Array = []               ## [material, emission energy] of the string lights, for the power cut
+var _fade_to := 0.0
+var _force := -1.0
+
+
+func _ready() -> void:
+	add_to_group("night_flow")
+	if inn == null:
+		inn = get_parent().find_child("Inn", true, false)
+	if player == null:
+		player = get_parent().get_node_or_null("Player")
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	_fade = ColorRect.new()
+	_fade.color = Color(0.03, 0.03, 0.06, 0.0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_fade)
+	add_child(layer)
+	morning = MorningScreen.new()
+	morning.next_night.connect(next_night)
+	morning.restart.connect(func():   # 1.0: a new winter from the ending
+		GameState.g = GameState.fresh_game()
+		morning.close()
+		start_night(true))
+	add_child(morning)
+	_build_sign()
+	_build_bed()
+	_build_drift()
+	GameState.dawn.connect(_on_dawn)
+	if not GameState.n.get("planned", false):
+		start_night.call_deferred(false)   # after the guests node is up
+	elif GameState.n.get("over", false) and not GameState.n.get("morningDone", false):
+		end_night.call_deferred(false)     # the night ran out while we were on the road
+	_find_bulbs.call_deferred()
+	var args := OS.get_cmdline_user_args()
+	if "--night-shots" in args:
+		_shots.call_deferred(args[args.find("--night-shots") + 1])
+
+
+func _exit_tree() -> void:
+	if GameState.dawn.is_connected(_on_dawn):
+		GameState.dawn.disconnect(_on_dawn)
+	NightClock.hold = -1.0
+	NightSky.cloud_hold = -1.0
+
+
+func _toast(text: String) -> void:
+	get_tree().call_group("hud", "note", text)
+
+
+## Say `text` after `secs`, if it is still the same night and nothing has ended it.
+func _later(secs: float, text: String) -> void:
+	var n := GameState.n
+	await get_tree().create_timer(secs).timeout
+	if is_same(GameState.n, n) and not n.get("over", false) and not cine:
+		_toast(text)
+
+
+# ---------------------------------------------------------------- the plan and the start of a night
+
+## 1.0 startNight(). `fresh` rebuilds `n` (every night after the first load); the first call after loading only applies the plan.
+func start_night(fresh: bool) -> void:
+	end_cine()
+	if fresh:
+		if player and player.seated:
+			player.stand(inn.to_global(START_AT))
+		GameState.n = GameState.fresh_night()
+	apply_plan()
+	guests = guests if guests else get_parent().get_node_or_null("Guests") as Guests
+	if fresh:
+		if guests:
+			guests.reset_guests()
+		if player:
+			player.global_position = inn.to_global(START_AT)
+			player.rotation.y = 0.0
+			player.cam.rotation.x = -0.05
+		var fire := inn.get_node_or_null("Fire")
+		if fire:
+			fire.set_door(false)
+	get_tree().call_group("snow", "reset_snow")   # after the weather is known: only a blizzard brings the snow back
+	GameState.save_game()
+	var n: Dictionary = GameState.n
+	var night: int = GameState.g.night
+	var fin := GameState.FINAL_NIGHT
+	var st := Fire.storm()
+	var intro := "Night 1. The snow is just starting." if night == 1 else "Night %d%s. %s tonight.%s" % [night, " of %d" % fin if night <= fin else "",
+		NightEvents.word(st * 100.0, NightEvents.SNOW_WORDS), (" %d travelers are on the road." % guests.guests.size()) if guests and guests.guests.size() > 1 else ""]
+	_toast(intro)
+	if n.event != "" and NightEvents.EVENTS[n.event].start != "":
+		_later(2.2, NightEvents.EVENTS[n.event].start)
+	if n.challenge != "":
+		var ch: Dictionary = NightEvents.CHALLENGES[n.challenge]
+		_later(6.5, "Bonus tonight: %s (+%d coins)." % [String(ch.text).replace("the cat", GameState.g.catName), ch.bonus])
+	if not n.open:
+		_later(2.6, "Afternoon, and the sign on the door says Closed. Chop, fish, get the fire going while it is light. Travelers come once you flip it to Open."
+			if float(n.day) < 19.5 else "The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.")
+
+
+## The plan for tonight into `n`: event, challenge, the weather number the sky and the guests read, the sign.
+func apply_plan() -> void:
+	var g: Dictionary = GameState.g
+	var n: Dictionary = GameState.n
+	if not (g.plan is Dictionary and int(g.plan.night) == g.night):
+		g.plan = NightEvents.make_plan(g.night, g.plan)
+	n.planned = true
+	n.event = g.plan.event if g.plan.event else ""
+	n.challenge = g.plan.challenge if g.plan.challenge else ""
+	n.storm = Fire.storm()
+	n.open = GameState.tut_active()   # the first night's lesson opens up for you; every other night starts closed
+	n.signLate = GameState.has_up("innsign") and randf() < 0.45   # the lantern sign draws a late traveler about every other night
+	if n.event == "drift":
+		n.driftAt = 70.0 + randf() * 90.0
+	_flip = 1.0 if n.open else 0.0
+
+
+# ---------------------------------------------------------------- the night
+
+func _process(dt: float) -> void:
+	if guests == null:
+		guests = get_parent().get_node_or_null("Guests") as Guests
+	_fade.color.a = move_toward(_fade.color.a, _fade_to, dt * FADE_RATE)
+	_update_sign(dt)
+	if cine:
+		_cine_update(dt)
+	var n: Dictionary = GameState.n
+	if not n.get("planned", false) or n.get("over", false) or not n.get("live", false):
+		_update_drift(dt)
+		return
+	_power_cut()
+	_update_drift(dt)
+	if GameState.ui_open:
+		return
+	var t := float(n.time)
+	if n.event == "late" and not n.lateDone and t > 170.0:
+		n.lateDone = true
+		_add_late_guest()
+	if n.get("signLate", false) and not n.lateDone and t > 215.0 and guests and guests.guests.size() < guests.available_seats().size():
+		n.lateDone = true
+		_add_late_guest()
+		_later(1.5, "Someone on the road saw your lantern sign and is heading up to the gate.")
+
+
+## 1.0 addLateGuest(): a freezing traveler for a free seat, knocking in 14 seconds.
+func _add_late_guest() -> void:
+	if guests == null:
+		return
+	var free: Array = guests.available_seats().filter(func(s): return not guests.guests.any(func(g): return g.seat == s))
+	if free.is_empty():
+		_toast("A lantern bobs past on the road below. They must have found shelter somewhere else.")
+		return
+	var g := guests.add_guest(guests.generic_guest(), free[0])
+	g.needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
+	g.knock_at = guests.now + 14.0
+	g.set_meta("late", true)
+
+
+## 1.0 powerCut() (event 'outage'): partway through the night the line comes down and the mains lights go dark; the
+## guests get `needs.cold`. The lights come back before dawn.
+func _power_cut() -> void:
+	var n: Dictionary = GameState.n
+	if n.event != "outage":
+		return
+	if not n.has("outage"):
+		n.outage = {"at": 80.0 + randf() * 90.0, "out": false, "done": false}
+	var o: Dictionary = n.outage
+	if not o.out and not o.done and float(n.time) >= o.at:
+		o.out = true
+		_toast("A crack outside, and every light in the cabin dies. Ice has brought the power line down. Only the fire now.")
+		if guests:
+			for g in guests.guests:
+				if (g.state == "sitting" or g.state == "fed") and not g.needs.has("cold"):
+					g.needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
+					g.face.emote("cold", 4.0)
+		_later(3.5, "The guests pull their coats tight. A quilt from the chest for anyone shivering, and keep that fire high.")
+		_apply_power()
+	if o.out and NightClock.sky_hour() > 29.3:
+		o.out = false
+		o.done = true
+		_toast("The lights flicker back on. Someone must have been out on the line all night.")
+		_apply_power()
+
+
+func _find_bulbs() -> void:
+	var root := inn.find_child("StringLights", true, false)
+	if root == null:
+		return
+	var seen := {}
+	for m in root.find_children("*", "MeshInstance3D", true, false):
+		var mat := (m as MeshInstance3D).material_override as StandardMaterial3D
+		if mat and mat.emission_enabled and not seen.has(mat):
+			seen[mat] = true
+			_bulbs.append([mat, mat.emission_energy_multiplier])
+	_apply_power()
+
+
+func _apply_power() -> void:
+	var on := NightEvents.power_on()
+	for b in _bulbs:
+		b[0].emission_energy_multiplier = b[1] if on else 0.0
+
+
+# ---------------------------------------------------------------- the drift against the door
+
+func _build_drift() -> void:
+	_drift = MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 1.0
+	s.height = 1.0
+	s.is_hemisphere = true
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("EEF3FA")
+	m.roughness = 1.0
+	s.material = m
+	_drift.mesh = s
+	_drift.position = DRIFT_AT
+	_drift.scale = Vector3(0.9, 0.75, 0.5)
+	_drift.visible = false
+	inn.add_child(_drift)
+	var u := Usable.new()
+	u.position = DRIFT_AT + Vector3(0, 0.4, 0.3)
+	u.radius = 2.0
+	u.pick_radius = 0.9
+	u.label = func(): return "E: dig out the drift (%d more)" % int(GameState.n.get("drift", 0)) if float(GameState.n.get("drift", 0)) > 0.0 else ""
+	u.used.connect(func(_p): dig_drift(1))
+	inn.add_child(u)
+
+
+## 1.0 digDrift(): one scoop. (The shovel's hold-to-dig comes with the snow-clearing polish; E is one scoop each.)
+func dig_drift(scoops: int) -> void:
+	var n := GameState.n
+	if float(n.get("drift", 0)) <= 0.0:
+		return
+	n.drift = maxf(0.0, float(n.drift) - scoops)
+	if n.drift == 0.0:
+		_toast("The door is clear.")
+
+
+func _update_drift(dt: float) -> void:
+	var n: Dictionary = GameState.n
+	if n.get("event", "") == "drift" and float(n.get("driftAt", 0)) > 0.0 and float(n.time) >= float(n.driftAt) and not GameState.ui_open:
+		n.driftAt = 0.0
+		n.drift = 4.0
+		var fire := inn.get_node_or_null("Fire")
+		if n.doorOpen and fire:
+			fire.set_door(false)
+		_toast("Snow has drifted against the door. You will have to dig it out.")
+	var d := float(n.get("drift", 0))
+	_drift.visible = d > 0.0
+	if d > 0.0:
+		_drift.scale.y = lerpf(_drift.scale.y, 0.12 + d * 0.16, minf(1.0, dt * 8.0))
+
+
+# ---------------------------------------------------------------- the door sign and the bed
+
+func _build_sign() -> void:
+	var hinge := inn.find_child("DoorHinge", true, false)
+	var lib := (load("res://assets/models/items.gltf") as PackedScene).instantiate()
+	var src := lib.get_node_or_null("Item_opensign")
+	if hinge == null or src == null:
+		push_error("NightFlow: no door hinge or Item_opensign model")
+		lib.free()
+		return
+	_sign = Node3D.new()
+	_sign.name = "OpenSign"
+	_sign.position = SIGN_AT
+	hinge.add_child(_sign)
+	var m := src.duplicate()
+	m.transform = Transform3D.IDENTITY
+	_sign.add_child(m)
+	lib.free()
+	_update_sign(1.0)
+	var u := Usable.new()
+	u.position = Vector3(2.0, 1.1, 3.45)
+	u.radius = 1.7
+	u.pick_radius = 0.35
+	u.pick_height = 0.0
+	u.label = func(): return "" if GameState.n.get("open", false) else "E: flip the sign to Open"
+	u.used.connect(func(_p): open_for_the_night())
+	inn.add_child(u)
+
+
+## 1.0 openForTheNight().
+func open_for_the_night() -> void:
+	if GameState.n.get("open", false):
+		return
+	GameState.n.open = true
+	Sfx.play("wood")
+	get_tree().create_timer(0.12).timeout.connect(func(): Sfx.play("ding"))
+	_toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")
+
+
+## 1.0 updateOpenSign(): CLOSED faces the porch when shut, OPEN once flipped; it lifts off the door as it turns.
+func _update_sign(dt: float) -> void:
+	if _sign == null:
+		return
+	var want := 1.0 if GameState.n.get("open", false) else 0.0
+	if _force >= 0.0:
+		want = _force
+		_flip = _force
+	_flip += (want - _flip) * minf(1.0, dt * 6.0)
+	var mid := sin(_flip * PI)
+	_sign.rotation = Vector3(0, (1.0 - _flip) * PI, mid * 0.12)
+	_sign.position = SIGN_AT + Vector3(0, 0, mid * 0.19)
+
+
+func _build_bed() -> void:
+	var u := Usable.new()
+	u.position = BED_AT
+	u.radius = 1.7
+	u.pick_radius = 0.9
+	u.label = _bed_label
+	u.used.connect(func(_p): sleep())
+	inn.add_child(u)
+
+
+## 1.0 canSleep(): everyone has been fed and it is past 9:30 PM.
+func can_sleep() -> bool:
+	var n := GameState.n
+	return guests != null and guests.guests.all(func(g): return g.state == "fed" or g.state == "asleep") and float(n.time) > SLEEP_AFTER and not cine
+
+
+func _bed_label() -> String:
+	if cine or GameState.n.get("over", false):
+		return ""
+	if can_sleep():
+		return "E: sleep until morning"
+	var gs: Array = guests.guests if guests else []
+	if gs.any(func(g): return g.state == "none" or g.state == "knocking"):
+		return "Not yet: someone is still on the way"
+	if gs.any(func(g): return g.state == "arriving"):
+		return "Not yet: someone is just coming in"
+	if gs.any(func(g): return g.state != "fed" and g.state != "asleep"):
+		return "Not yet: a guest is still hungry"
+	return "Not yet: too early to turn in, after 9:30 PM"
+
+
+## 1.0 sleep().
+func sleep() -> void:
+	if not can_sleep():
+		return
+	var g := GameState.g
+	if GameState.tut_active():
+		g.tutDone = true
+		g.tutReplay = false
+	g.learned.bed = true
+	GameState.n.slept = true
+	end_night(true)
+
+
+# ---------------------------------------------------------------- the end of the night, the cinematic, the morning
+
+func _on_dawn() -> void:
+	end_night(false)
+
+
+## 1.0 endNight(): stop the night and play the cinematic. The `over` flag stops the clock, `convoOn` freezes the guests.
+func end_night(bed: bool) -> void:
+	var n: Dictionary = GameState.n
+	if cine or n.get("morningDone", false) or not n.get("planned", false):
+		return
+	n.over = true
+	n.convoOn = true
+	n.ending = true
+	GameState.ui_open = true
+	if skip_cine:
+		_morning()
+		return
+	for h in get_tree().get_nodes_in_group("hud"):
+		h.visible = false
+	_hands_visible(false)
+	if player and player.seated:
+		player.stand(player.global_position)
+	_cam = Camera3D.new()
+	_cam.fov = float(GameState.settings.get("fov", 68.0))
+	add_child(_cam)
+	_cam.global_transform = player.cam.global_transform if player else Transform3D.IDENTITY
+	_cam.make_current()
+	var cl := clampf(NightSky.cloud(), 0.0, 1.0)
+	cine = {"t": 0.0, "bed": bed, "h0": NightClock.sky_hour(), "fire0": float(n.fire), "cl0": cl, "p0": _cam.global_position, "q0": _cam.global_basis.get_rotation_quaternion(), "cut": 0}
+	NightClock.hold = cine.h0
+	NightSky.cloud_hold = cl
+	if not bed:
+		_fade_to = 1.0
+
+
+func _hands_visible(on: bool) -> void:
+	if player and player.hands:
+		for c in player.hands.get_children():
+			if c is CanvasLayer:
+				c.visible = on
+
+
+func end_cine() -> void:
+	if _cam:
+		_cam.queue_free()
+		_cam = null
+		if player:
+			player.cam.make_current()
+	cine = {}
+	_fade_to = 0.0
+	_fade.color.a = 0.0
+	NightClock.hold = -1.0
+	NightSky.cloud_hold = -1.0
+	_hands_visible(true)
+	for h in get_tree().get_nodes_in_group("hud"):
+		h.visible = true
+
+
+static func _ease(k: float) -> float:
+	return k * k * (3.0 - 2.0 * k)
+
+
+func _look(target: Vector3) -> void:
+	_cam.look_at(inn.to_global(target), Vector3.UP)
+
+
+## 1.0 updateCine(): lie back and look at the ceiling, fade, the night goes by from the yard (the camera tilts over the roof,
+## the stars wheel, the moon sets, the snow eases, the fire burns down), then dawn from the porch rocker.
+func _cine_update(dt: float) -> void:
+	var c := cine
+	c.t += dt
+	var t: float = c.t
+	var tl0 := 2.6
+	var tl1: float = tl0 + (11.0 if c.bed else 4.0)
+	var tp := tl1 + 0.9
+	var n := GameState.n
+	if t < 2.2:   # lying back: eyes to the ceiling, then sleep
+		if not c.bed:
+			return
+		var k := _ease(minf(1.0, t / 1.6))
+		_cam.global_position = c.p0.lerp(inn.to_global(CINE_BED), k)
+		_cam.global_basis = Basis(Quaternion(c.q0).slerp(Quaternion(Basis.from_euler(Vector3(1.45, PI, 0.0), EULER_ORDER_YXZ)), k))
+		if t > 1.0 and not c.get("dark", false):
+			c.dark = true
+			_fade_to = 1.0
+		return
+	if t < tl1:   # the night from the yard
+		if c.cut < 1:
+			c.cut = 1
+			c.dark = false
+			_fade_to = 0.0
+		var k := clampf((t - tl0) / (tl1 - tl0), 0.0, 1.0)
+		var hk := _ease(k)
+		NightClock.hold = lerpf(c.h0, H_END - 0.35, hk)
+		NightSky.cloud_hold = lerpf(c.cl0, minf(c.cl0, 0.12), _ease(minf(1.0, k * 1.6)))   # the snow eases off towards morning
+		n.fire = lerpf(c.fire0, minf(c.fire0, 6.0), k)   # the windows go from firelight to embers
+		_cam.global_position = inn.to_global(CINE_YARD + Vector3(-k * 0.8, k * 0.5, -k * 1.2))
+		var up := _ease(clampf(k / 0.3, 0.0, 1.0))
+		var down := _ease(clampf((k - 0.68) / 0.32, 0.0, 1.0))
+		var look := Vector3(0.4, 2.2, 0.0).lerp(Vector3(-1.5 + k * 3.0, 60.0, -14.0), up)   # over the roof and up into the sky ...
+		look = look.lerp(Vector3(-40.0, 6.0, -4.0), down)                                     # ... then down to where the sun comes up
+		_look(look)
+		return
+	if t < tp:
+		if c.cut < 2:
+			c.cut = 2
+			_fade_to = 1.0
+		NightClock.hold = lerpf(H_END - 0.35, H_END, (t - tl1) / (tp - tl1))
+		return
+	if c.cut < 3:   # dawn on the porch: the rocker, the yard going gold
+		c.cut = 3
+		_fade_to = 0.0
+		_hands_visible(true)
+	NightClock.hold = minf(H_END + (t - tp) * 0.02, H_END + 0.4)
+	NightSky.cloud_hold = minf(c.cl0, 0.12)
+	var k := _ease(minf(1.0, (t - tp) / 6.0))
+	var rk := sin((t - tp) * 1.3) * 0.05   # a slow rock in the chair
+	_cam.global_position = inn.to_global(CINE_PORCH + Vector3(0, -absf(rk) * 0.3, rk * 0.5))
+	_look(Vector3(-3.6 + k * 1.2, 1.5 + k * 0.3 + rk * 2.0, 14.0))   # past the porch post, out over the yard
+	if not c.get("morning", false) and t > tp + 2.2:
+		c.morning = true
+		_morning()
+
+
+## 1.0 showMorning(): the tally, then the ledger (or the ending after the solstice).
+func _morning() -> void:
+	var n := GameState.n
+	n.morningDone = true
+	tally = MorningTally.run(guests)
+	if tally.final:
+		GameState.g.ended = true
+		GameState.save_game()
+		morning.show_ending()
+	else:
+		morning.show_tally(tally)
+
+
+## 1.0 nextNight(): the next night starts from the morning screen.
+func next_night() -> void:
+	morning.close()
+	GameState.g.night += 1
+	GameState.save_game()
+	start_night(true)
+
+
+## `-- --inn --night-shots <existing dir>`: the door sign closed and open, a blizzard night over the yard, dawn from the porch,
+## the morning ledger, then quits.
+func _shots(dir: String) -> void:
+	for i in 20:
+		await get_tree().process_frame
+	var cam := Camera3D.new()
+	cam.fov = 70
+	get_parent().add_child(cam)
+	cam.make_current()
+	_hands_visible(false)
+	for h in get_tree().get_nodes_in_group("hud"):
+		h.visible = false
+	var n := GameState.n
+	var shot := func(file: String, at: Vector3, look: Vector3) -> void:
+		cam.look_at_from_position(inn.to_global(at), inn.to_global(look), Vector3.UP)
+		for i in 8:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join(file))
+		print("saved ", file)
+	NightClock.hold = 24.0
+	GameState.n.open = false
+	n.open = false   # night 1 starts open (the tutorial night)
+	await get_tree().create_timer(1.0).timeout
+	_force = 0.0
+	await get_tree().create_timer(0.3).timeout
+	await shot.call("night_sign_closed.png", Vector3(2.35, 1.5, 4.4), Vector3(2.0, 1.25, 3.1))
+	_force = 1.0
+	await get_tree().create_timer(0.3).timeout
+	await shot.call("night_sign_open.png", Vector3(2.35, 1.5, 4.4), Vector3(2.0, 1.25, 3.1))
+	_force = -1.0
+	n.event = "blizzard"
+	n.storm = Fire.storm()
+	NightClock.hold = 25.0
+	await shot.call("night_blizzard.png", Vector3(9, 2.2, 17), Vector3(1, 3.0, 4))
+	n.event = "drift"
+	n.drift = 4.0
+	NightClock.hold = 23.0
+	await shot.call("night_drift.png", Vector3(2.6, 1.6, 5.4), Vector3(2.0, 0.6, 3.3))
+	n.drift = 0.0
+	n.event = ""
+	NightClock.hold = 30.4
+	await shot.call("night_dawn_porch.png", CINE_PORCH, Vector3(-2.4, 1.8, 14.0))
+	NightClock.hold = -1.0
+	if guests:
+		guests.reset_guests()
+		for g in guests.guests:
+			g.state = "asleep"
+			g.liked = true
+			g.dish_key = g.data.likes
+			g.seated_at = 10.0
+			g.fed_at = 40.0
+			g.warm_sum = 80.0
+			g.warm_n = 1.0
+	NightClock.hold = 30.4
+	skip_cine = true
+	n.event = ""
+	end_night(false)
+	await get_tree().create_timer(0.5).timeout
+	for i in 6:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join("night_morning.png"))
+	print("saved night_morning.png")
+	get_tree().quit()

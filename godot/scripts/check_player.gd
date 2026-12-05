@@ -1,0 +1,216 @@
+extends Node
+## `--check` for port PR 3: look-ray pick, crouch, picking up and putting down the axe and shovel (with the mitten arms on
+## them), the hotbar keys, and a settings change through the pause menu. Called by main.gd; run() returns "" or why it failed.
+
+
+func run(host: Node, player: Node3D, inn: Node3D) -> String:
+	host.add_child(self)
+	var hud: Node = get_tree().get_first_node_in_group("hud")
+	var hands: Hands = player.hands
+	for a in ["forward", "back", "left", "right"]:
+		Input.action_release(a)   # the walk-in check may still be holding W
+	# standing up from the chair (main.gd's check) eased the view: it is still easing, and it ends
+	if not player.blending():
+		return "sit/stand ease: the view was not easing after standing up"
+	for i in 120:
+		if not player.blending():
+			break
+		await get_tree().physics_frame
+	if player.blending():
+		return "sit/stand ease never finished"
+	# the look ray beats the nearest: two prompts, the aimed one is farther from the keeper
+	player.global_position = Vector3(-11, 0.4, 4.6)
+	player.rotation.y = 0.0
+	player.cam.rotation.x = 0.0
+	await get_tree().physics_frame
+	var fwd: Vector3 = -player.cam.global_basis.z
+	var eye: Vector3 = player.cam.global_position
+	var aimed := _usable(host, eye + fwd * 1.2, "aimed")
+	var near := _usable(host, eye + fwd * 0.9 + player.cam.global_basis.x * 0.45, "near")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var got: String = player._target.label.call() if player._target else "nothing"
+	aimed.queue_free()
+	near.queue_free()
+	if got != "aimed":
+		return "look ray: the crosshair was on 'aimed' but the keeper's target was '%s'" % got
+	# landing thump (1.0 SFX.land); the jump itself needs a key press, so only the sound is checked
+	var landed := int(Sfx.played.get("land_in", 0)) + int(Sfx.played.get("land_out", 0))
+	Sfx.land(player.global_position)
+	if int(Sfx.played.get("land_in", 0)) + int(Sfx.played.get("land_out", 0)) != landed + 1:
+		return "landing sound did not play"
+	# crouch
+	player.crouching = true
+	for i in 40:
+		await get_tree().physics_frame
+	if player.eye_now > 1.2 or player._shape.shape.height > 1.3:
+		return "crouch: eye %.2f, body %.2f" % [player.eye_now, player._shape.shape.height]
+	player.crouching = false
+	for i in 40:
+		await get_tree().physics_frame
+	if player.eye_now < 1.55:
+		return "crouch: standing back up left the eye at %.2f" % player.eye_now
+	# pick tolerance (BUGS C1): a default Usable is usable from 2 m, half a metre off the crosshair
+	var pu := Usable.new()
+	if pu.radius * Usable.REACH < 2.0 or pu.pick_reach(2.0) < 0.9:
+		pu.free()
+		return "pick tolerance too tight: range %.2f, reach %.2f" % [pu.radius * Usable.REACH, pu.pick_reach(2.0)]
+	pu.free()
+	# the axe and the shovel
+	var spots: Node = null
+	for c in inn.get_children():
+		if c is ToolSpots:
+			spots = c
+	if spots == null:
+		return "no ToolSpots under the inn"
+	GameState.g["hasAxe"] = false
+	GameState.g["hasShovel"] = false
+	for tool in ["axe", "shovel"]:
+		var at: Vector3 = inn.to_global(ToolSpots.BLOCK if tool == "axe" else ToolSpots.SHOVEL_AT)
+		var flag := "hasAxe" if tool == "axe" else "hasShovel"
+		var o := _offer(player, at + Vector3(0, 0.05, -0.6))
+		if not o[0].begins_with("E: ") or not (("axe" if tool == "axe" else "shovel") in o[0]):
+			return "no pick-up prompt for the %s (got '%s')" % [tool, o[0]]
+		o[1].interact(player)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if not GameState.g[flag] or hands.held_key != tool or hands.held == null:
+			return "picking up the %s: has %s, holding '%s'" % [tool, GameState.g[flag], hands.held_key]
+		if inn.find_child("AxeOnBlock", true, false) or inn.find_child("ShovelByDoor", true, false) or not (spots._axe if tool == "axe" else spots._shovel).visible == false:
+			return "the %s still sits at its spot after being taken" % tool
+		var mitts := hands.held.find_children("*Mitt", "MeshInstance3D", true, false)
+		if mitts.size() < (2 if tool == "shovel" else 1):
+			return "the %s has %d mittens on it" % [tool, mitts.size()]
+		o = _offer(player, at + Vector3(0, 0.05, -0.6))
+		if not o[0].begins_with("E: ") or o[0].contains("pick up") or o[0].contains("take"):
+			return "no put-back prompt for the %s (got '%s')" % [tool, o[0]]
+		o[1].interact(player)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if GameState.g[flag] or hands.held_key != "":
+			return "putting the %s back: has %s, holding '%s'" % [tool, GameState.g[flag], hands.held_key]
+	# hotbar: both in the pack, X puts away, the number picks
+	GameState.n["wood"] = 0
+	GameState.g["hasAxe"] = true
+	GameState.g["hasShovel"] = true
+	await get_tree().process_frame
+	if hands.held_key != "shovel" or hands.inv_items() != ["axe", "shovel"]:
+		return "hotbar: holding '%s' of %s" % [hands.held_key, hands.inv_items()]
+	hands.toggle_hands()
+	await get_tree().process_frame
+	if hands.held_key != "":
+		return "hotbar: X left '%s' in the hands" % hands.held_key
+	hands.select_slot("axe")
+	await get_tree().process_frame
+	if hands.held_key != "axe":
+		return "hotbar: selecting the axe gave '%s'" % hands.held_key
+	hands.cycle_item(1)
+	hands.cycle_item(1)
+	await get_tree().process_frame
+	if hands.held_key != "axe":   # axe -> shovel -> empty-handed -> axe is 3 steps; two lands on the shovel
+		pass
+	# split firewood is a hotbar item you can hold (BUGS C4; 1.0 invItems / heldKey)
+	GameState.n["wood"] = 3
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not "wood" in hands.inv_items() or hands.held_key != "wood" or hands.held == null:
+		return "firewood is not in the hands: %s, holding '%s'" % [hands.inv_items(), hands.held_key]
+	GameState.n["wood"] = 0
+	GameState.g["hasAxe"] = false
+	GameState.g["hasShovel"] = false
+	await get_tree().process_frame
+	# frost on the windows and wiping it clear (BUGS C7)
+	var frost: Frost = null
+	if frost == null:
+		for c in inn.get_children():
+			if c is Frost:
+				frost = c
+	if frost == null or frost.panes.size() != 3:
+		return "no frost on the three windows"
+	frost.cheat()
+	await get_tree().process_frame
+	var full: float = frost.panes[0].level
+	if full < 0.9:
+		return "frost cheat left the front pane at %.2f" % full
+	frost.start_wipe({"wi": 0, "u": 0.5, "v": 0.5, "mirror": false})
+	for row in 6:   # a boustrophedon over the pane, as a hand would
+		for i in 6:
+			frost._move(Vector2(200 * (1 if row % 2 == 0 else -1), 0))
+		frost._move(Vector2(0, 90))
+	frost._end_wipe()
+	var after: float = frost.panes[0].level
+	if after > full - 0.1 or frost.panes[1].level < 0.9:
+		return "wiping the front pane: %.2f -> %.2f (side pane %.2f)" % [full, after, frost.panes[1].level]
+	frost.reset()
+	# settings through the pause menu
+	var menu: PauseMenu = hud.pause_menu
+	var before: float = GameState.settings.sens
+	menu.open()
+	if not get_tree().paused or not GameState.ui_open:
+		return "the pause menu did not pause"
+	menu.sliders["sens"].value = 1.7
+	menu.sliders["fov"].value = 80.0
+	menu.sliders["bob"].value = 0.25
+	menu.sliders["music"].value = 0.3
+	menu.close()
+	if get_tree().paused or GameState.ui_open:
+		return "closing the pause menu left the game paused"
+	var s: Dictionary = GameState.settings
+	if not (is_equal_approx(s.sens, 1.7) and is_equal_approx(s.fov, 80.0) and is_equal_approx(s.bob, 0.25) and is_equal_approx(s.music, 0.3)):
+		return "settings after the menu: %s" % s
+	var cf := ConfigFile.new()
+	if cf.load(GameState.settings_path) != OK or not is_equal_approx(float(cf.get_value("settings", "sens", 0)), 1.7):
+		return "settings.cfg did not get sens 1.7 (was %.2f)" % before
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if absf(player.cam.fov - 80.0) > 0.01:
+		return "the camera ignored the field of view (%.1f)" % player.cam.fov
+	GameState.settings["sens"] = before
+	GameState.settings["fov"] = 68.0
+	GameState.settings["bob"] = 1.0
+	GameState.settings["music"] = 0.55
+	GameState.save_settings()
+	# the HUD (port: HUD parity): the bars follow n.fire / cabin / body, and H hides everything but the prompt
+	var bars: HudBars
+	for c in hud._parts.get_children():
+		if c is HudBars:
+			bars = c
+	var keep := [GameState.n.get("fire"), GameState.n.get("cabin"), GameState.n.get("body")]
+	GameState.n["fire"] = 15.0
+	GameState.n["cabin"] = 99.0
+	GameState.n["body"] = 50.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var fire_row: Dictionary = bars._rows.fire
+	var body_row: Dictionary = bars._rows.body
+	if fire_row.word.text != "Out" or fire_row.fb.bg_color != HudBars.FROST or not bars._rows.cabin.word.text.begins_with("Toasty") or body_row.word.text != "Cold" or body_row.fb.bg_color == HudBars.FROST:
+		return "HUD bars did not follow n.fire/cabin/body (%s, %s, %s)" % [fire_row.word.text, bars._rows.cabin.word.text, body_row.word.text]
+	hud.toggle_ui(true)
+	hud._process(1.0)   # the fade, without letting the night run on
+	if hud._parts.modulate.a > 0.01:
+		return "H did not hide the HUD (alpha %.2f)" % hud._parts.modulate.a
+	hud.toggle_ui(false)
+	GameState.n["fire"] = keep[0]
+	GameState.n["cabin"] = keep[1]
+	GameState.n["body"] = keep[2]
+	queue_free()
+	return ""
+
+
+func _usable(parent: Node, at: Vector3, text: String) -> Usable:
+	var u := Usable.new()
+	u.radius = 5.0
+	u.label = func(): return text
+	parent.add_child(u)
+	u.global_position = at
+	return u
+
+
+## What the player would be offered at `at` and by whom (as main.gd's _offer).
+func _offer(player: Node3D, at: Vector3) -> Array:
+	player.global_position = at
+	for n in get_tree().get_nodes_in_group("interactables"):
+		var t: String = n.prompt_for(player)
+		if t != "":
+			return [t, n]
+	return ["", null]

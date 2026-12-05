@@ -5,8 +5,22 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 
 ## Setup
 1. Install **Godot 4.7.2** exactly (both of us on the same build): `winget install GodotEngine.GodotEngine --version 4.7.2`
-2. Copy the 1.0 models in (they are gitignored here): `node godot/tools/sync_assets.mjs`
+2. Copy the 1.0 models in (they are gitignored here): `node godot/tools/sync_assets.mjs`, then `godot_console --path godot --headless --import` once (it also registers the `class_name` scripts such as `Hands`; run it again after pulling new scripts)
 3. Open `godot/project.godot` in Godot, or run it: `godot --path godot`
+
+## Title, splash, intro, cheats (PORT.md item 21)
+`godot --path godot` opens on the KC Studios splash (`scenes/splash.tscn`, the main scene; a left click skips to the fade), then the title
+(`scenes/title.tscn`: the inn with the 1.0 drifting camera, the inn-sign logo `assets/cabin-logo.svg`, `lofi-winter.mp3`). New game asks
+Granddaughter or Grandson, plays the pixel opening (`scenes/intro.tscn`, Space next, Esc skip), then writes a fresh save and goes to the
+mountain inn; Continue loads the save; "New game" over a save asks first. F9 anywhere opens the cheats (`scripts/cheats.gd`, installed
+under the root by the splash/title): coins and jump to night work; frost and spawn visitor are greyed stubs for later PRs.
+- `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
+- `-- --title --check` runs splash, title, New game (opening skipped after 1 s) into the mountain inn, exit 0.
+- `-- --title --shot <png>` saves a title screenshot and quits (`screenshots/title.png`).
+- The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
+  (serves intro.js and saves what a browser page renders; open the URL it prints). Re-run it only if 1.0's opening changes.
+- Music and the fire crackle are copied by `sync_assets.mjs` (gitignored); the menu track is `lofi-winter.mp3` and the opening plays
+  `winter-morning.mp3` for now (1.0 synthesises both pieces in code, the audio pass can bake them).
 
 ## Controls
 Click to look around, WASD walk, E use (the shop counter, the car), Esc frees the mouse.
@@ -20,7 +34,7 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 
 ## Checks
 - `godot_console --headless --path godot -- --check` exits 0 when two guests (arriving by car into different bays, up to three cars at once) reach the inside of the inn, a guest car has driven away again, the keeper can sit at a chair and light the hearth, the keeper
-  can walk up the porch and through the door, and a purchase takes coins and saves (to a scratch file). Exit 1 otherwise.
+  can walk up the porch and through the door, the player check below passes, the save round-trips (every key back, ints stay ints, unknown keys kept), the save's version is written and an older one runs `MIGRATIONS`, the settings file round-trips, and a purchase takes coins and saves. Under `--check` the game only uses `user://check-save.json` and `check-settings.cfg`, never your real save. Exit 1 otherwise.
 - `godot_console --headless --path godot -- --inn --check` runs the whole loop: down the inn's driveway, F to the road, the road check below, F to town (about 15 s). Exit 1 if any leg fails.
 - `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
   presses W/S/A/D (pure pursuit on the centreline): the wagon must leave the start bay, stay within 3.4 m of the
@@ -35,7 +49,7 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 - `scenes/`: one small scene per thing (`main`, `street`, `lamp`, `inn`, `shop`, `car`, `person`, `player`, `hud`, and
   `mountain_inn`, `mountain_road` with the drivable `drive_car`). The inn scene is the street's `inn.tscn` (1.0 cabin shell, porch, door)
   on the Blender-built yard (`inn_yard.glb` from `build_inn_yard.py`: drifts, plowed driveway with berms and tracks, bay, mailbox).
-- `scripts/`: `game_state.gd` (autoload: coins, purchases, key bindings, save in `user://save.json`), `npc.gd`
+- `scripts/`: `game_state.gd` (autoload, see below), `npc.gd`
   (dresses `people.gltf` like `makePersonGLB` and walks it on the navmesh), `car.gd`, `inn.gd`, `shop.gd`,
   `door_swing.gd`, `player.gd`, `hud.gd` (1.0 look: Silkscreen, cream text, dark glow, no boxes), `static_collision.gd`.
 - `assets/models/mountain_road.glb`: built by `cabin-keeper/blender/build_road.py` (same command; road, berms, terrain, guardrail,
@@ -53,8 +67,25 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 - Not tried yet: audio, the sky/snow/ice shaders, car doors, several guests at once, a shopkeeper, colliders made at
   import time instead of at load (`static_collision.gd` is the shortcut).
 
-## The inn's interior
-`inn.gd` now keeps the 1.0 furniture from `cabin.gltf` and stands it where the 1.0 game does (`FURNITURE`: bed, dining table and two chairs, pantry hutch, rug, hearth cauldron and kettle, porch woodrack; table markers hidden). Usable now (`inn_use.gd`, `usable.gd`): E at a dining chair sits you down (low eye height, look around, E to stand up), E at the hearth lights or puts out the fire (flame particles, flickering light, no sound yet). Not yet: the candle, mugs, stove, cot and bench upgrades, the bed, cooking, guests sitting down. Screenshots: `screenshots/inn_interior_*.png`.
+## GameState and the save (port PR 1)
+`GameState` (`scripts/game_state.gd`) keeps 1.0's split: `GameState.g` is 1.0's `G` (the run, saved), `GameState.n` is `N`
+(this night, from `fresh_night()`, never saved). Both are plain Dictionaries with 1.0's key names, so ported code reads
+like the original (`GameState.g.coins`, `GameState.n.fire`). `fresh_game()` has `freshGame()`'s defaults plus every key 1.0
+adds lazily (`G.x = G.x || ...`). `has_up(id)` is 1.0's `U(id)`, `day_start()` is `dayStart()`.
+- Save: `user://save.json` = `{"version": 1, "g": {...}}`, written through `save.json.tmp` and a rename. Loading merges it onto
+  `fresh_game()` like 1.0's `Object.assign(freshGame(), s)`, so a new key needs no migration; top-level whole numbers come back
+  as ints. A format change appends to `MIGRATIONS` (entry i takes version i+1 to i+2; the version is `MIGRATIONS.size() + 1`).
+  Saved on purchases for now; morning and quitting come with the PRs that add them. 1.0 saves are not imported, and the
+  spike's old `{coins, bought}` save is ignored (warning, fresh start).
+- Settings: `user://settings.cfg` (`ConfigFile`, section `settings`), 1.0's keys and defaults (`SETTINGS_DEF`: music, amb,
+  sfx, sens, fov, bob, snow, hudOff). `load_settings()` / `save_settings()`; nothing reads them yet.
+- The spike's coins and purchases are now `g.coins` and `g.up` (`up[id]` counts how many; 1.0 sets 1). The keeper starts
+  with 1.0's 0 coins, so the town shop says "Not enough coins" until serving guests is ported.
+
+## The inn's interior (port PR 2)
+`inn.gd` frees the model's loose furniture and `inn_dress.gd` (`InnDress`) places everything 1.0's `dressCabin` and its neighbours place, at the 1.0 positions: bed, dining table with candle and two mugs (at the model's hidden markers), chairs, pantry, rug, cauldron, kettle, armchair and rocker (fabric recoloured), woodpile with real bark logs and its slatted shelter, supply chest, coat on its hook, coat tree, tree, wall clock, peg rail with scarf and hat, visitors' shelf, the three windows (frame, glass, frost shader `shaders/frost.gdshader`, `set_frost(level)`), curtains on each, string lights (room, porch edge, gable rakes), chopping block with the axe (`AxeOnBlock`), shovel (`ShovelByDoor`), porch skirt. Data is the `PLACES` table in `inn_dress.gd` (`lib:Model`, position, yaw, scale, gate, solid). Solid pieces get trimesh colliders (placed before `static_collision.gd` runs); decor does not block.
+Upgrade pieces (cot, bench, stove, loft, plants, paintings, candles, garland, reading lamp, book nook, cat bed, spice rack, slow pot, firedogs, quilts, double windows, oven and bake set, gramophone) are placed and shown when `GameState.has_up(gate)` (`InnDress.refresh()`; a hidden solid piece stops blocking). `-- --all-up` shows them all (use it with `--shots`). Reputation pieces (sign, corkboard, herbs, plaque) wait for the reputation PR. The pile shows `n.pile * 4` logs. `sync_assets.mjs` now also copies furniture, decor, extras, items and props.
+Left for later PRs: lights (pantry lamp, window glow, candle flame), pantry stock, painted picture canvases, drifts against the porch, curtains that draw, wiping frost, the quilt/pillow drape on the bed (the model's own quilt is kept). Usable now (`inn_use.gd`): E at a dining chair sits you down, E at the hearth feeds the fire (port PR 5, `fire.gd`). `--check` also walks every room (`inn_rooms.gd`: a navmesh path from the porch to twelve spots, and floor within reach of every `Usable`). Screenshots: `screenshots/inn_in_*.png`, `inn_out_*.png`, `inn_interior_sheet.png` (`-- --inn --all-up --shots <dir>`).
 
 ## Guests in town
 A guest car arrives every 10-16 s into a free bay (never the one your wagon is in), the driver walks into the inn, the car leaves 20 s
@@ -71,3 +102,253 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   shrinking with speed, snow tyres `wheel_friction_slip` 4, low centre of mass, `wheel_roll_influence` 0.05. The autopilot
   reaches ~37 km/h on this road. The mouse orbits the camera while driving and it swings back after 1.5 s. Kevin's first lap: physics decent, too slow and no look-around (both fixed here), the rest
   keyboard still needs a human lap (what to tune: engine force, steering rate, camera lag `exp(-4 * dt)`).
+
+## The keeper, hands and menu (port PR 3)
+- `player.gd`: WASD walk, Shift run (x1.125), C toggles crouch (eye 1.62 m down 0.55, the body shrinks, half speed), head bob, field of view and mouse
+  sensitivity read live from `GameState.settings` (`bob`, `fov`, `sens`). Sitting and standing ease the view over 0.55 s (1.0 `camBlendStart`; `blending()`).
+  `eye_now` is where the eye rests (the checks read it, not `cam.position.y`, which the ease moves). The player makes its own camera current, because the
+  wagon's chase camera used to win on scene load. Esc no longer frees the mouse: it opens the pause menu.
+- Look-ray pick: `Usable.pick_point()` is its node plus `pick_height`; the Usable whose point the crosshair passes within `pick_radius` wins, otherwise the nearest in range (as before).
+- `hands.gd` (`Hands`, child of the player): a transparent SubViewport over the world with its own camera and lights, so a held axe never enters a wall (1.0 `vmScene`).
+  Hotbar from `g.hasAxe/hasShovel/hasRod` and `n.lantern`; `n.sel` is the held one, `n.handsFree` the empty slot. Wheel or Q cycles, X puts away, 1-9 pick. Mitten arms
+  from `items.gltf` (`Item_arm_{f,m}_grip`): `SEATS_FP` holds are worked out from the model (`_seat_spec`, `_seat_contact`), the axe uses `_grip_frame`/`_follow_grip`, the
+  shovel's two hands come from its ferrule, yoke and grip bar. Not yet: the swing, scoop and cast animations (chopping, shovelling and fishing PRs), the other `HANDS` holds
+  (bowl, mug, crate...), `Item_arm_*_flat/_book`. `sync_assets.mjs` now also copies `items` and `extras` (gitignored).
+- `tool_spots.gd` (`ToolSpots`, a child of the inn): the axe in the chopping block and the shovel by the door, E takes them (`g.hasAxe/hasShovel`), E puts the held one back.
+  It draws a plain block only if the inn has none yet.
+- UI: `ui/theme.tres` (Silkscreen from the project font, cream text, dark outline and shadow, no boxes, amber hover). `hud.gd` has the clock (`NightClock.clock_text()`, port PR 4), coins, prompt,
+  hotbar, `note(text)` and the pause menu. `pause_menu.gd`: Esc pauses and shows sliders for sens, fov, bob, music, amb and sfx, which write `GameState.settings` and save it to
+  `settings.cfg` when you let go or resume. The volume sliders do nothing until the audio PR.
+- Check (`check_player.gd`, called at the end of the street scene's `--check`): the sit/stand ease starts and ends, the look ray beats the nearest prompt, crouch, picking up and putting back
+  the axe and the shovel (prompts, `hasAxe`, mittens on the tool), the hotbar keys, and a settings change through the pause menu reaching `settings.cfg` and the camera's fov.
+- Dev: `godot --path godot -- --inn --hands-shots <existing dir>` saves each held tool, the tool spots and the pause menu. Last run: `screenshots/port3_*.png`.
+
+## Night clock, sky, lights (port PR 4)
+- `night_clock.gd` (`NightClock`): 1.0's `N.day`/`N.time`/`skyHour()`. The afternoon runs at `DAY_HOUR` (40 s an hour) while closed and `DUSK_HOUR` (2.5 s) once the sign says Open; then the night runs 8 PM to 6 AM over `GameState.NIGHT_LEN`. `GameState._process` ticks it, so it keeps going on the road and in town. It runs only once a scene sets `n.live` (NightSky does) and pauses while a panel is open. The wall clock strikes through `GameState.hour_struck(count)`; the end of the night is `GameState.dawn` (the night-flow PR listens). `NightClock.hold` freezes the hour (screenshots, later the sleep cinematic). Also `moon_phase()`, `small_hours_cold()`, `clock_text()` (the HUD uses it).
+- `sky.gd` (`NightSky`), added by `mountain_inn.gd` and `mountain_road.gd`: `shaders/sky.gdshader` (1.0 `SKY_KEYS` colours by the hour, stars, moon with its phase, sun glow, cloud), moon or sun as the key light, ambient and fog. With the inn: the wall clock's hands and pendulum, window glow and the light it throws on the snow (both follow `n.fire`), and a placeholder E "flip the sign to Open" by the door until the night-flow PR models the sign. `fire_flicker(t)` is for the fire PR's hearth light. Not yet: weather (`cloud` reads `n.storm`, default .35), the clock's strike sound (audio PR).
+- Check (`check_sky.gd`, after the player check in the street scene's `--check`): night 2 starts in the afternoon, closed and open afternoon rates, sky colours and moon/sun position by the hour, then a night at `time_scale` 120 strikes 9 to 6 once each, dawn stops the clock at 30, dawn is brighter and warmer than 8 PM, moonlight at midnight, the wall clock reads 6, and the clock never runs before a scene starts it. The check's fail-safe timer counts real seconds.
+- Dev: `godot_console --path godot -- --inn --sky-shots <existing dir>` saves dusk, midnight, dawn, the stars and the hearth room at midnight. Last run: `screenshots/port4_sky_*.png`.
+## Fire, wood, warmth (port PR 5)
+- `fire.gd` (`Fire`, child of the inn): 1.0's `simulate()` fire, cabin and body warmth (`n.fire`, `n.cabin`, `n.body`), `smallHoursCold`, `storm()`, the hearth `Usable` (E adds a piece of `n.wood`, +22, a birch piece +34; with no wood it says so), flames and light that follow `n.fire`, an ember burst per piece, and the front door (E opens or shuts it; `n.doorOpen` cools the cabin; a shut door blocks the keeper only, on physics layer 32, and is kept out of the guests' navmesh). `Fire.set_fire(v)` and `set_door(open)` are for cheats and checks. `Fire.sky_hour()` uses `GameState.sky_hour()` once the night clock port has one.
+- `chopping.gd` (`Chopping`, child of the inn; `yard = false` in the town spike, where the street is): E at the woodpile takes or stacks a log (`n.pile`, `n.log`, the pile of logs follows through `InnDress.refresh()`), E at the block sets the log on it (rolls `n.logKind`: knot 18%/30% in the cold, birch 7%), then hold E (or left click) to raise the axe, move the mouse to put the blade on the gold ring, let go to swing (`axe_radii`, `axe_sway`, the pad is drawn by `Chopping.AxePad`). Perfect or good splits in one blow, a miss takes `chops_needed()`; wood, streak rewards and `wood_cap()` as 1.0. Yard pines (`CHOP_SPOTS`, `Tree_yard1/2`): E with the axe in hand, `tree_hp()` swings, creak, fall, three logs lie in the yard (`n.gLogs`) and E picks one up (`n.log`). The wagon bay at the mountain inn keeps a pine off it (`clear_of`). Hands: `Hands.axe_pose` (1.0 `AXE_POSE`, hands.gd poses the pivot and offsets the hand), the carried `log` (a held key with the right mitten), the shovel's scoop pose (`Hands.scoop`).
+- `porch_snow.gd` (`PorchSnow`, child of the inn): 1.0's `SNOWCELLS`: thirteen lumpy heightfield cells over the porch and path, a level per vertex, falling at the 1.0 rate (blizzard x2.6), `carve()` for one shovelful, hold left click with the shovel and look down to dig (`SCOOP_PACE` 1.75), per-area progress callouts, ALL CLEAR pays once (5 coins, then 2), `G.snow` is saved with every save and a new night starts from it unless it blizzards. Not yet: the snow shader and powder grain, footprints, the yard's drift heaps, the door drift, the notebook progress bar, sounds, quest events.
+- Checks: `check_fire.gd` (fire dies with no wood, the hearth prompt, pile to block to a perfect and a missed swing, chopped wood feeds the fire, an open door cools the cabin, a felled pine drops three logs) and `check_snow.gd` (levels, fall, a bite, the keeper's own scoop, ALL CLEAR once, `G.snow` round trip, a blizzard). Both are called from `main.gd`'s chain after the player check. Screenshots: `screenshots/port5_*.png` (`-- --inn --shots <dir>`).
+## Guests: arrive, sit, needs, leave (port PR 6)
+`guests.gd` (`Guests`, a sibling of the Inn node that takes its transform, added by `mountain_inn.gd` in one line) runs the night's guests; each is a `Guest` (`guest.gd`, group `guests`) whose
+local space is the 1.0 cabin's, so every 1.0 number (`SEATS`, `LOFT`, the door, the path) is used as is. Data tables are `data/guests_data.gd` (made by `tools/port_tables.mjs`).
+- **Build:** `people.gltf` dressed like `makePersonGLB` (`Guest._dress`: coat, hat, hair, beard, glasses, parka or sweater, pants, boots, mittens; costumes and armour wait for the specials PR). Every joint uses XYZ euler order like three.js, so the 1.0 angles carry over. `Faces` (`faces.gd`) is `EXPR`, `emote`, `moodOf`, `liveFace` (blink, brows, eyes, smile, blush, open mouth) and `bodyLanguage` (hands to the knees, chest, chin, clapping, rubbing for the cold, by IK).
+- **Moves:** `gait` (planted-foot stride), `path_walk`, `pose_sit_blend`, `reach_arm` (the 1.0 elbow search), `leg_ik` (rungs), `hip_lean`. Bags (`CARRY_*`): in the left hand on the way in, set down beside the seat.
+- **The night:** `reset_guests()` picks the story traveler (`STORY_NIGHTS`) or made-up travelers (`generic_guest`), regulars from night 4, seats them by preference (`PREF`), and staggers their knock times. They walk up the path (`approach_door`), knock (E on them lets everyone at the door in, the door swings by itself), walk the `SEATS` route and sit. `make_needs` gives a meal plus one or two wishes (`NEEDS`), sometimes a food they cannot eat (`AVOID`); patience runs at 1.0's rates (cold depends on `n.cabin`); company counts when you stand or sit near.
+- **Bubble:** `guest_bubble.gd`: a SubViewport on a billboard Sprite3D, one pixel icon per wish ringed green/amber/red by patience, a crossed-out ingredient for an allergy, and a speech bubble that types the words in. (Icons are preloaded: a texture first loaded inside `_draw` renders white.)
+- **Serving (the API the cooking PR uses):** `guest.receive(kind, dish = null) -> bool`. `kind` is a dish key or `"food"` for a bowl (`dish` = `{dish, tier, ings, cold, full}`), or `cocoa`, `cookie`, `blanket`, `cat`, `music`. A bowl puts a bowl in their lap and a meal animation runs (scoop, lift, look round, tip the bowl for the last), then `go_to_sleep()`.
+- **Sleep:** the cot (`lie_down`, quilt `SleeperQuilt`), the loft (hat off, walk to the ladder, climb rung by rung with `reach_arm` and `leg_ik`, over the beam, sit on the bed, lie back; too tall for the low roof and they doze in the chair), or the chair. Zs rise; the morning's `settle()` rates everyone (`rate_guest`: stars from warmth, wait, meal, wishes, room, path) and pays the tips into `g.coins` (also `starSum`, `ratings`, `guestsServed`, the journal and regulars); `rep_tier()` is `repTier`.
+- **Hooks:** guests read `n.time` (PR 4; until it runs they count real seconds), `n.open` (door sign, default open), `n.cabin` (default 62), `n.storm`, `n.snowedIn`, `n.cat_pos` (Biscuit), `n.convoOn` / `n.tutRunning` (freeze patience), `n.frontFrosted`. Speech is a plain bubble; conversations (PR 12) replace it.
+- **Not ported yet:** warming hands at the hearth, the porta-potty and sauna walks, the aurora, coats on the pegs, pairs and arguments, uniques, specials and arcs (PRs 12-14 and 17); the hanging-bag lap carry for Chef Auguste. The tutorial gate on night 1's first knock waits for PR 20 (the first guest knocks on a timer).
+- **Check** (`check_guests.gd`, last in the street scene's chain): a guest on the road refuses a bowl; two guests (cot and loft seats) reach the porch and knock, the prompt reads "let ... in", they take the seats (position, thigh and knee angles, facing), the suitcase is set down, patience runs down, a bowl is taken once (not twice), an onion in the bowl of a guest who cannot eat onions is an allergy, cocoa is taken, they finish and sleep (cot: lying at the 1.0 spot, quilt over; loft: up at the bed), and `settle()` pays tips and ratings. `main.gd` now waits for it before printing CHECK OK.
+- **Dev:** `godot --path godot -- --inn --guest-shots <existing dir>` plays four guests through knocking, sitting, eating, the ladder and sleep, saving close-ups (`screenshots/guests_*.png`).
+## Cooking (port PR 7)
+`scripts/cooking.gd` (`Cooking`, child of the inn, 1.0 coordinates) stocks the pantry shelves with the Blender ingredients and a Usable per
+ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), E at the cauldron tips it in (`n.pot`,
+`n.cook`, the 35 s timer, boil, `readyT` 110 s to lukewarm), ladles bowls (`n.bowl`, `spareBowls` for packs, "bowl" in
+`Hands.carried`), F drinks one (+35 body). `pot2` is the slow pot (upgrade `pot2`). The soup is a rippling disc shader with bubbles
+and bits; the ladle is `Kitchen_ladle` from `kitchen.glb` (`blender/build_kitchen.py`). `scripts/stir_game.gd`: hold E at the pot,
+circle the mouse, keep the needle in the gold; let go after a good stir to season (salt, then herbs: E or click in the gold). Bowls
+are served through a Usable on every node in group `guests` that calls `guest.receive("food", {dish, ings, q, sp, cold, tier})`.
+`Hands.item_name(k)` gives hotbar names (a String or Callable per carried thing).
+Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
+stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
+Run it: `godot --path godot --debug -- --inn`.
+
+## The shop and upgrades (port PR 10)
+`data/upgrades_data.gd` (`UpgradesData`) is 1.0's `UPGRADES` (41 upgrades, five categories) with the 1.0 ids, names, prices, wording
+and `need`; `cost()` applies the peddler's 40% off (`g.sale`). `ui/upgrade_board.gd` (`UpgradeBoard`, added by `mountain_inn.gd`
+in one line): **B** opens "Fix up the inn" in the cream pixel font with the soft glow and no boxes; Esc or B closes. `buy(id)` takes the
+coins, sets `g.up[id] = 1`, makes a recipe upgrade the current recipe, saves and calls `InnDress.refresh()`. The props appear
+through `InnDress.PLACES` gates (the yard ones are the Blender `Prop_feeder`, `Prop_icehut`, `Prop_telescope`, `Prop_innsign` with its
+lit lantern, `Prop_sauna` and `Decor_woodsled` with its three logs); `_lived()` makes the stockpot 20% bigger and the copper kettle
+copper. Effects live where each system reads `GameState.has_up(id)`; the ids not read yet are listed in the PR's Status.
+Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys all 41 by cheat. Screenshots:
+`godot --path godot --debug -- --inn --all-up --shots <existing dir>` (the `up_*.png` ones). Play: `godot --path godot --debug -- --inn`, F9 for coins.
+### Cocoa, cookies, mugs and quilts (port PR 8)
+`scripts/cocoa.gd` (`Cocoa`, child of the inn, after `Cooking`) is the sweet side of the kitchen, with 1.0's numbers and lines:
+the kettle on the hearth (`n.kettle` empty, heating, ready; `n.kheat`; boils on a fire of 20+, twice as fast with `kettle2`), E held
+at a whistling kettle pours (`cocoa_pads.gd` pour pad: mouse up tips it, let go on the gold line; a guest who wants cocoa may
+want it to the brim), a perfect pour starts the marshmallow drop (three, one maybe golden: deluxe cocoa), cookie dough on the
+kitchen table (`n.dough`, six scoops on a swinging scoop, kinds from the cookie upgrades), the Dutch oven (`n.oven`, needs a fire
+of 25 to bake, 15 to brown; golden window with a ding; crisp if left), and the quilt from the chest by the door (`n.blanket`).
+Held: `Hands.carried` "cup", "dough", "cookies", "blanket" (mittens as in 1.0 `HANDS`). F sips cocoa (+22/40/50/60 body) or eats a
+cookie (+15). Guests get a gift Usable that calls `receive("cocoa" | "cookie" | "blanket")` and says 1.0's lines; a cookie's
+tip is +2 for their favourite (`cookie_fav`), +1 perfect, -1 crisp. `scripts/guest_quilt.gd` drapes the quilt on a guest (rays
+against what they wear, plaid, black binding) and a lap corner over the knees. Left for other PRs: steam, whistle, hearts, coin flies,
+sounds, quest events, the cat and a spill.
+Check: `scripts/check_cocoa.gd` (after the cooking check): kettle, perfect pour, deluxe cocoa to a stub guest, F sip, six perfect
+scoops, bake, golden cookies to a guest, the chest quilt on a real guest. Screenshots: `godot --path godot -- --inn --cocoa-shots <dir>`.
+## Night flow and the morning (port PR 9)
+`scripts/night_flow.gd` (`NightFlow`, a child of the scene that has the `Inn`, `Player` and `Guests`; `mountain_inn.gd` adds it in one line) is 1.0's "Night flow".
+- **The plan:** `night_events.gd` (`NightEvents`) holds `EVENTS`, `CHALLENGES`, `make_plan(night, prev)` and `challenge_done(guests)` with 1.0's numbers and lines. `GameState.g.plan` is `{night, event, challenge}` (null when none); `apply_plan()` copies it into `n.event`, `n.challenge`, `n.storm` (= `Fire.storm()`, which reads the event), `n.open` (only the tutorial night starts open) once per night (`n.planned`), so a trip to the road and back does not roll it again. `NightSky.cloud()` is 1.0's `skyCloud()` (storm number, fog is all cloud).
+- **Events:** power cut (`outage`: the string lights go dark and seated guests get `needs.cold` partway through, back before dawn; `NightEvents.power_on()`), drifting snow (a heap at the door, E digs one scoop of four, `n.drift`), the late traveler (`late`, and the lantern sign upgrade `innsign`: a cold guest for a free seat). Blizzard, wind, calm, clear and fog act through `Fire.storm()`, the porch snow rate and the fog arrival delays that already read `n.event`.
+- **The door sign:** `Item_opensign` (Blender, `build_items.py`) hangs on the door's hinge; E flips it (`open_for_the_night()`: sets `n.open`, which starts the clock). Every night starts closed, as in 1.0. The bed is a Usable too: "Sleep until morning" needs every guest fed and 9:30 PM (`SLEEP_AFTER`).
+- **Turning in:** `end_night(bed)` runs from the bed or from `GameState.dawn` (if you were on the road when the night ran out, the inn does it on arrival). It sets `n.over` (stops the clock), `n.convoOn` (freezes the guests) and plays 1.0's cinematic with its own camera: lie back and look at the ceiling, fade, the night from the yard (the camera tilts over the roof, `NightClock.hold` carries the hour, `NightSky.cloud_hold` the cloud, the fire burns down), dawn from the porch rocker. A night that runs out skips the bed and has a short time-lapse.
+- **The morning:** `morning_tally.gd` (`MorningTally.run(guests)`) is `showMorning` without the screen: `Guests.settle()` pays the tips, then the bonus challenge, trust, the cat's news, guest-book milestones, the next plan (the forecast), a letter from an old guest (`g.mail`), each guest's memory and review (`g.reviews`). Other systems add `[tag, text]` lines to `n.news` before the morning. `ui/morning_screen.gd` (`MorningScreen`) shows the ledger and its buttons; "Light the fire for night N" is `next_night()` (night + 1, save, `fresh_night`, new guests, snow reset, door shut). The shop PR sets `morning.has_shop = true` and connects `morning.shop`. After the solstice (night 21) it shows 1.0's ending with "Keep the inn open" and "Start a new winter".
+- **Saving:** `start_night` and the tally call `GameState.save_game()`. A save written in the morning has the next night's plan and the new night number comes with the button.
+- **Not ported yet:** favours and the peddler's sale (shop PR), the fish pail's news, arcs and keepsakes (story PRs), the aurora, the solstice tree, the mug in your mittens at dawn, porch and pantry lamps going dark in the power cut, sounds (audio PR), hold-to-dig with the shovel.
+- **Check** (`check_nightflow.gd`, in the street scene's chain before the sky check): the plan tables, storm and cloud per event, then nights 3, 4 and 5 back to back: a power cut ending in bed, a drift ending when the clock runs out (`dawn`), a late traveler ending in the real cinematic, each with the ledger and the next button; then a save round trip.
+Run it: `godot --path godot --debug -- --inn`, flip the sign by the front door, light the fire; the bed on the right turns in once everyone is fed.
+Screenshots: `godot --path godot -- --inn --night-shots <absolute dir>` saves `night_sign_closed/open`, `night_blizzard`, `night_drift`, `night_dawn_porch` and `night_morning`.
+
+## Conversations and quests (port PR 12)
+- `scripts/conversations.gd` (`Conversations`, under Guests as `convo`): 1.0's subtitle conversations. Steps: `"(mood) text"`,
+  `{you}`, `{ask: [[reply, [steps]]]}`, `{do: Callable}`. E, Space, Enter or a click advances; 1-3 or W/S then E picks a reply.
+  While on, `GameState.ui_open` stops the keeper, `n.convoOn` freezes patience, the view eases to the speaker's head.
+- `scripts/quests.gd` (`Quests`, static): `event(type, info)`, `talk(g)`, `pull(key)`, `mark(g)`, `key_of(d)` (Saga uses Sven's
+  line). State in `g.quests[key] = {s, st, prog, night}`; a finished line sets `g.friends[key]` (+.5 stars).
+- Data: `data/quests_data.gd`, generated by `tools/port_tables.mjs` (UNIQUES, PARTNERS, REGULAR_CHARS, QUESTS, SMALL_TALK).
+- `Guests.reset_guests` brings a resident (more often with a step pending) and now and then a regular character; `_record`
+  counts `g.met` / `g.metNight`. A "!" or "?" Label3D floats over a resident's head (above the wish bubble when it shows).
+- Hooked: bowl, cocoa, cookie, blanket, need (`Guest.receive` / `need_done`), chop (`chopping.gd`), clear (`porch_snow.gd`).
+  Waiting for their PRs: wipe, fish, pet, crate, porch; the notebook's Quests tab (PR 18); costumes for regular characters.
+- Check: `check_quests.gd` runs Bram's line end to end by events. Shots: `godot --path godot -- --inn --quest-shots <dir>`.
+
+## The pond and fishing (port PR 16)
+`scripts/pond.gd` (`Pond`, a child of the inn like `Chopping`, 1.0 cabin coordinates): the ice sheet with its hole
+(`shaders/pond_ice.gdshader`: powder streaks, clear black ice, cracks, shore frost, slush round the hole, the hole cut by `discard`),
+the open water (`shaders/pond_water.gdshader`: layered noise, Fresnel mirror of the sky, spruce line and moon, lantern and brazier
+glints, rings at the dock posts and stones, `Pond.ring(x, z, amp)` for rises, bites and the bobber), the shore stones, reeds and stump
+from `pond.gltf` (synced by `sync_assets.mjs`), the dock with its lantern (`OmniLight3D` on `DockLamp`), Ada's rod rack (E takes the
+rod: `g.hasRod`), the brazier (E lights it with a log: `n.brazier`, warms the keeper near it) and the fish pail by the pantry
+(`g.fishBag`, `take_fish`, `sell_fish`, `sell_all`). `scripts/fishing.gd` (`Fishing`): E at the water casts, a nibble is only a
+nibble (E then scares it off), E on the bite sets the hook, then the reel: move the mouse to keep the ring over the fish, hold E (or
+the left button) to wind in, too far or too hard and the line snaps, the green zone fills the bar (`need` seconds); the rod and bait
+upgrades widen the green and speed up bites. A catch goes in the pail and `g.fish`; 6% of the time it is a find (boot, bottle,
+Emil's watch). `data/fish_data.gd` is `FISH_TYPES` and the bite weights (storm, hour, event, bait). The pail feeds the cooking
+basket (`ing_prompt("fish")` in `cooking.gd`).
+Left for other PRs: `Quests.event("fish")` and Old Halvard's `halvardSell` conversation (PR 12, TODO lines in `fishing.gd` and
+`pond.gd`), fish portraits and the Fish notebook tab (PR 18), steam, splashes and sounds (particles and audio PRs), shore snow
+drifts and the pond-garden pines (PR 15).
+Check: `scripts/check_pond.gd` (after the fire check): rack, cast, autopilot reel lands a fish, a far cursor snaps the line, a find,
+selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -- --inn --pond-shots <dir>`.
+
+## Biscuit the cat (port PR 11)
+- `scripts/cat.gd` (`Cat`, a child of the inn, 1.0 cabin coordinates): the brain from 1.0's `catBrain`/`catDecide`/`catHelper`.
+  She naps, wakes and stretches, picks a spot by need and the night (rug, bed, window sill, rocker, cat bed, pot, door mat),
+  hops up and down, follows you, rubs your legs, climbs in your lap, does the zoomies, notices a knock, a freezing guest, a
+  dying fire and a ready pot, and brings finds (`FIND_LINES`). The floor she can walk is a 0.1 m grid built once from the
+  physics world (`is_free`, rebuilt when the upgrades change), so any furniture the inn places is avoided; routes use the 1.0 waypoints.
+- `scripts/cat_rig.gd` (`CatRig`): `cat.gltf` driven from the pose blend (`POSES`, gait, hops, head look, blinks, ears, tail wag).
+- `scripts/kittens.gd`: `g.kittens` of them (the model at .48) trail, nap beside her or potter; E names the nearest. The night
+  flow sets `g.kittens` and calls `Cat.sync_kittens()`.
+- E taps pet her (`pet()`: counters, hearts, guests near her get `pet_near` and the "cat" wish; six pets in 15 s and she huffs
+  off, trust drops). Hold E for 0.75 s (the bar after 0.22 s) to pick her up; she rides in front of your camera with your
+  hands empty. E on a seated guest sets her down beside them (the "cat" wish), E elsewhere puts her down. A guest who wants to meet
+  her makes E an immediate pick-up.
+- Writes `GameState.n.cat_pos` (world) every frame for `Guests`. `Quests.event("pet")` is a TODO in `Cat.petted()` until PR 12;
+  sounds wait for the audio PR.
+- **Check:** `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
+  pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.
+- **Dev:** `godot --path godot -- --inn --cat-shots <existing dir>` poses her for close-ups (`screenshots/cat_*.png`).
+
+## Visitors outside (port PR 14)
+`scripts/visitors.gd` (`Visitors`, added by `mountain_inn.gd` in one line, in the inn's frame like `Guests`) hosts four things.
+**Crates** (1.0 "Supply crates"): `G.crates` lie by the porch steps (`CRATE_SPOTS`), E picks one up (`n.crate`, held through
+`Hands.carried["crate"]`, palms flat on its sides), E at the pantry unpacks it (+4 `G.stock`, `quest_event("crate")`);
+`buy_crate()` is the shop's 12-coin order (a Supplies row on the B board via `Visitors.supply_row`, three crates at most).
+**Hob Larkin** (`mail_carrier.gd`): on order he walks up the road pulling the `Prop_mailSled` on its rope, unloads every crate by
+carrying it (bend, lift, carry, set down; his mittens stay on the crate through `Guest.reach_arm`), says his line, takes a bowl
+(a 5-coin tip) and goes home. **Porch visitors** (`porch_visitors.gd`): the polar bear (fish), reindeer or rare Rudolph (carrot)
+and the Yeti (a bowl) wait at the foot of the steps (`KINDS`); hold the food, look at them, E; the animals stoop to eat in the
+snow (`quad_stoop`, `stoop_for` from the model), the Yeti drinks the bowl with both hands, they pay and leave
+(`quest_event("porch")`). Animals walk with `quad_gait`; Hob and the Yeti are `Guest` bodies (`make_person`, costumes via
+`apply_costume`). **Footprints** (`npc_prints.gd`, `NpcPrints`): boot, paw, hoof, bare-foot and the snowman's round dent
+(`Visitors.hop_gait`, called from `Guest.gait` for the `snowman` costume), one MultiMesh per kind; each foot landing prints in
+porch/path snow (`PorchSnow` cells, none on bare boards) or on the yard ground, fades as snow falls, and emits
+`NpcPrints.stepped(pos, volume)` for the audio PR. Cooking's pantry prompts step aside while you carry a crate.
+Check: `scripts/check_visitors.gd` (after the guests check): two orders, Hob unloads, a crate is carried and unpacked, soup tip,
+all four porch visitors fed, the snowman hops, prints counted. Screenshots: `godot --path godot -- --inn --visitor-shots <dir>`.
+
+## Story beats and specials (port PR 13)
+`scripts/story.gd` (`Story`, a child of `Guests`: `guests.story`) holds what 1.0 adds around the guests; its tables are
+`data/story_data.gd`, generated by `tools/port_story.mjs` (ODDBALLS, SPECIALS, ARCS, KEEPSAKES, ADA_NOTES, COMPANIONS,
+GROUP_LINES, REMARKS and the chat tables; `STORY_NIGHTS`/`TRAVELERS` are PR 6's). `reset_guests` calls `start_list` (the
+traveler's partner; on the solstice or a reunion, friends whose gifts you have come back), `extras` (Dot or Inge, an oddball,
+a special visitor), `make_group` (couples, parent and kid, rivals) and `seat_groups`. A story traveler's bowl gets their thanks
+and gift (`Story.fed`, from `Guest.receive`); oddballs run `odd_fx` after it; specials hand over their gift on the first hello
+(`greeted`) or in the morning, onto the visitors' shelf (Hob's post box and the Yeti's cast call `visitor_gift`). `advance_arcs`
+and `record_*` run from `Guests._record` (arc stages, Ada's globe, Marit's photograph, a keepsake from the best guest).
+Between guests: remarks (`remark_for`), chats, quarrels you can settle by talking to one of them (`mediate`), all slower as the
+winter goes on (`chatty`). `scripts/story_props.gd` builds the shelf cubbies, mantel keepsakes, Ada's note (E reads the night's
+letter as notes, not a letter box), Dot's parcel, Inge's painting (a block-colour version of 1.0's canvas) and Rowan's sword.
+`check_story.gd` covers a story traveler's gift, a special's shelf gift, an arc, an oddball, a keepsake, a chat and quarrel,
+groups and the solstice friends. Voice clips are not used yet (audio PR). Shots: `godot --path godot -- --inn --story-shots <absolute dir>` (`screenshots/port13_*.png`).
+
+## Decorating and movable decor (port PR 19)
+B (upgrade board) -> Decorate opens `ui/decor_screen.gd`: eight tabs (walls, floor, furniture, fabrics, cabinets, shelf and table wood, rugs, curtains),
+one finish per row with a paint chip, the cabin framed on the left (the camera glides to each category's `view`, shifted left of the panel).
+Pointing at a row or focusing its button puts the finish on the cabin, leaving the list takes it off, the button buys or uses it; the first finish
+of each category is the original look and free. `data/decor_data.gd` is 1.0's `DECOR` table (`node godot/tools/port_decor.mjs` regenerates it).
+`scripts/decor.gd` (a child of the inn) keeps a copy of every material a category repaints (`targets`, `apply`): a plain finish tints the copy, a
+patterned one swaps in `shaders/decor.gdshader` (1.0's `decorShader`: grain, wash, paint, check, tile, stone, marble, plaid, tweed, cord, brick,
+carpet, slab, drawn in the inn's space so models need no UVs). Saved in `g.decor = {own, sel}`. The same script holds `DECO_MOVE`: E on a potted plant
+picks it up (it rides on the camera), G sets it on a level spot inside the cabin (`spot()`), saved in `g.decoAt`, and dawn puts a carried one back;
+the two paintings (`paint_landscape`, the lake and the dusk ridge, drawn into an `Image`); and the curtains (E draws or opens one, `g.curtains[i]`,
+colour is the `curt` category). Curtains and plants are only offered while the crosshair is on them.
+Check: `scripts/check_decor.gd` (after the upgrades check): table sizes, a too-dear finish refused, preview then clear, buy (coins and save), a patterned
+and a plain finish on the right materials with the porch untouched, the panel opens, previews and closes, a plant is picked up, set down and
+saved, a curtain draws shut, both paintings have pictures. Screenshots: `godot --path godot -- --inn --shots <dir> --decorated --all-up`.
+
+## Outbuildings (port PR 17)
+Each is its own script, a child of the inn (so 1.0's cabin coordinates apply), added in `mountain_inn.gd`; their models are placed by `inn_dress.gd`.
+- `scripts/potties.gd` (`Potties`): two booths on the porch's left (the second is upgrade `potty2`). `Potties.tick_guest(g, dt)` is the one hook in
+  `Guest.tick`: a seated guest who has sat 12 s and wanted it (`loo_want`, 50 %) sets off at 2.5 % a second, picks the clean nearest booth, and walks
+  out of the front door (`Fire.set_door` opens it as they reach it and shuts it behind them, only a door they opened), round the porch and the
+  corner; the booth door swings, the sign goes red, they come back and sit. Visits are counted in `g.potty`; after 3 a booth gets flies and wants a
+  scrub (look at it, E); a guest who finds it grubby says so, `loo_yuck` takes half a star in `rate_guest`. A warm lamp over the booths.
+- `scripts/sauna.gd` (`Sauna`): E at the door lights the stove with a log (`n.sauna`, smoke from the pipe, warm window, lantern and light), then E
+  takes a sauna: fade, `n.body` 100, `n.saunaHot` 75 (`fire.gd` keeps you warm outside while it runs down). While steaming, E at the pond's hole is the
+  cold plunge (`g.plunges`, `n.cozy` 150, rings on the water). A guest may go for a steam while it is lit, the same walk with the sauna as the booth
+  (`g.sauna`, +half a star).
+- `scripts/scope.gd` (`Scope`): E at the telescope sits you at the eyepiece (`Scope.fov` narrows the camera to 16 degrees, `Scope.sens` slows the
+  mouse, `shaders/scope_ring.gdshader` is 1.0's dark ring; E or walking stands you up). Ada's six constellations (`CONSTS`) turn with the sky dome's
+  stars (same pole, `-uRot`); swing one close and it shows, hold it in the middle 1.1 s and it is found (`g.consts`, saved). Cloud and daylight hide them.
+- `scripts/icehut.gd` and `scripts/puffs.gd`: the hut's stovepipe smoke; `Puffs.make` is the small particle emitter the sauna also uses until the
+  snow and yard PR (15) brings the 1.0 smoke sheet.
+Check: `scripts/check_outbuildings.gd` (after the upgrades check): a guest takes the clean booth while the first is dirty (door opens and shuts, sign goes
+red, visit counted, back in the seat), another goes for a steam, a scrub, the keeper's sauna and plunge, the hut smokes, the telescope narrows the
+view and finds a constellation, daylight hides them.
+Not here: the notebook's star pages (PR 18), the sounds (PR 22), the tutorial lesson cards (PR 20), the sauna's yard-scrap hiding (PR 15).
+## Snow and the yard (port PR 15)
+- `snowfall.gd` (`Snowfall`, under the inn) + `shaders/snowfall.gdshader`: 1.0's three snow layers (`SNOW_L` 140 near, 6500 mid, 3200 far) in ONE quad mesh animated on the GPU; the CPU only eases the weather (`Fire.storm()`, tonight's event, the Snowfall setting) and integrates the wind (`SNOWWIND` is `Snowfall.wind`/`amt`/`speed`). Four flake shapes in a procedural 2x2 sheet (`Snowfall.flake_sheet()`), tumbling, spin, porch-lamp warmth, near flakes fade at the lens and only show outdoors or with the door open.
+- `shaders/snow.gdshader` + `snow_look.gd` (`SnowLook`): 1.0's `snowShader`: world-space colour drifts, grain, window light pooling on the snow (`snowSpill`, fed from `n.fire` and the open door), cool sky bounce. Applied to the yard's `YardSnow`/`DriveSnow`, the porch and path cells and the drift heaps. The crust texture is a procedural grain, not 1.0's canvas texture.
+- `drifts.gd` (`Drifts`): 1.0's 26 drift heaps (`pileGeo`), same rules (never on the porch, path, driveway or bay). Not yet: digging them with the shovel and the overnight refill.
+- `keeper_prints.gd` (`KeeperPrints`): the keeper's boot prints, one per stride, through NpcPrints' "boot" kind (so they fade, ride the porch snow and clear where you shovel).
+- `forest.gd` (`Forest`): `FOREST_DECOR` with 1.0's seed (`rng(2412)` mulberry32) and placement rules, one MultiMesh per kind and shadow setting, trunk colliders for the nearest ring; the driveway and the wagon's bay are kept clear (2.0 only). Replaces the spike's random pines in `mountain_inn.gd`.
+- `outside_props.gd` (`OutsideProps`): rocker, boot mat, icicles, chimes (sway with the wind), shrubs, boulders, signpost, grass tufts and branches at the 1.0 spots (the boulder in the wagon's bay is skipped). Rocker is not yet a seat (porch seats come with the notebook/sitting PRs).
+- `chimney_smoke.gd` (`ChimneySmoke`): the storybook cloud puffs (`SMOKE_TEX` redrawn in code, 2x2 sheet of lumpy clouds with a lit crown), warm leaving the chimney, cooling to grey-blue, leaning with the wind; `make_puffs()` is for the ice hut and sauna stovepipes.
+- `birds.gd` (`Birds`): four chickadees (perch, forage on the snow, Catmull-Rom flights with bounding wingbeats, flush when you walk up, crouch or sit to get closer, roost in a blizzard or 1-4 AM) and the snowshoe hare. No sounds (audio PR).
+- `bonfire.gd` (`Bonfire`): the fire pit at `PIT_AT`; E with firewood lights it (`n.pit`), light, flames and embers, `near(pos)` for the 3.2 m warmth. The body temperature hook is the fire PR's to read.
+- Check: `check_yard.gd` (footprints appear, the woods have 1.0's trees and none in the yard, drift heaps are placed, snowfall density and wind follow a blizzard versus a clear night, the chimney smokes, the bonfire lights with a log, a bird flushes when the keeper comes near). Screenshots: `screenshots/port15_*.png`.
+## The keeper's notebook (port PR 18)
+J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it). It lives in the hands' own world (`Hands.view_root()`), so it never enters a wall, and the held tool drops out of view (`Hands.drop`). Tabs: Jobs (tonight's chores, challenge and the next job on the left, guests and their wishes on the right), Recipes (one page per dish, then cookies, cocoa, pantry), Notes (what just happened, newest first, then the controls), Logbook (every character, a "?" until met, portraits rendered from their own models by `nb_portraits.gd`), Quests and Fish (sell one or the whole pail to Old Halvard: two clicks, the first arms the button). The Stars tab joins with PR 17 (`CONSTS`).
+- Turning: A/D, the wheel, E, dragging the page sideways, 1-6 or Tab for tabs, or click a tab. The turning sheet is a 24-segment strip bent in `shaders/nb_sheet.gdshader` (1.0 `nbBend`).
+- Pages are SubViewports (`NbPaper` under `NbPage`, drawn in 1.0's 768 x 1076 page pixels at 2x); `NbInk` has the pen helpers (`rule`, `wraps`, `box`, `tick`...), `NbContent` the lists (1.0 `nbJobs`, `nbGuests`, `needInfo`, `nextJob`).
+- `HUD.note(text)` writes into the Notes while a notebook exists (the top-of-screen pop-ups are gone). Jobs the game marked done tick themselves off while you look (`n.nbTicks`); the notebook never decides one is done.
+- `chore_icons.gd`: the top-right survival warnings (fire out, door, knocking, drift, cold pot, path), 20px pixel icons, no text.
+- `-- --check` runs `check_notebook.gd`: open, every tab draws, a page turns, a toast lands in Notes, a job ticks, a ray finds each tab, selling takes two clicks, Esc closes.
+- `-- --inn --nb-shots <dir>` saves a screenshot of every tab and the page turn (`screenshots/notebook/`).
+- Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
+
+## Tutorial, lessons and the guide (port PR 20)
+- `scripts/tutorial.gd` is 1.0's `updateTeaching`: the first night's ten steps (`TutorialSteps.tut`), a walk-through the first time a guest has each kind of wish (`wish`, `g.wishTaught`), and later lessons (`lessons`) that wait until they matter. A lesson that times out comes back four minutes later and is dropped after three tries (`g.learnTries`). T taps skip a step, holding T (0.7 s) skips everything. Steps read real game state (`n.fedFire`, `n.petted`, `n.splits`, guest states...), so a step ticks off when the real action happens.
+- The card and the edge arrow are `scripts/tutorial_card.gd` (1.0 `.tutcard`, `.tutarrow` numbers in its header comment); the amber marker is `Item_marker` with an amber light riding it. `scripts/tutorial_steps.gd` holds the tables with the same wording as 1.0. Lessons for systems not ported yet (notebook, frost, mail, porch visitor, potty, sauna, lantern set-down) stay in the table and are skipped (`TutorialSteps.NEED`, `Tutorial.have`); add the system's script name to `Tutorial.FEATURES` and its flag hook when it lands.
+- Ada's note on the mantel (`n.readNote`) is a `Usable` here until the story PR gives her a voice.
+- The Guide page is `ui/guide_screen.gd` (a child of the pause menu: Guide button), with `data/tutorial_data.gd` (`tools/port_tutorial.mjs` copies GUIDE and ADA_NOTES from 1.0). "Show me again" calls `Tutorial.remind`, "Replay the tutorial" calls `Tutorial.replay`.
+- Hooks in other scripts: `guests.gd` (first guest of night 1 waits for the lesson, patience frozen while the tutorial runs).
+- Check: `check_tutorial.gd` (runs in `-- --check`). Screenshots: `godot --path godot -- --inn --tutorial-shots <absolute dir>` (card, edge arrow, guide).
+## Audio (port PR 22)
+- `scripts/audio.gd` is the `Sfx` autoload. Buses Master (x.9 like 1.0), Music, Ambience, SFX, Voice; the pause menu and title sliders write `GameState.settings` and `Sfx.apply_volumes()` (every frame) maps them: music bus = slider x .55 (tracks play at 1.1x, 1.0's numbers), ambience and effects = slider, and a slider at 0 mutes its bus.
+- Entry point: `Sfx.play("chop")`, `Sfx.play("step_out", pos, vol)` (a Vector3 plays it positionally), `Sfx.step(pos, soft, run, vol)`, `Sfx.voice(base)` (talking blip on the Voice bus), `Sfx.clock_strike(n)`. Other scripts make only these one-line calls.
+- Beds and events once `n.live`: the night's music (the three mp3 tracks, random start, in turn), the fireplace loop (volume follows `n.fire`, distance and indoors/outdoors as in 1.0), the wind loop (1.0's windGain), gusts, beams, owls, wolves and the kettle whistle with 1.0's timers, and the wall clock striking on `GameState.hour_struck`.
+- `tools/bake_sfx.mjs` (`node godot/tools/bake_sfx.mjs`, needs Edge or Chrome) cuts 1.0's `env/noiseHit/tone/grain/woodTap` and `SFX` out of `cabin-keeper.html` and renders each sound several times through an `OfflineAudioContext` to `assets/sfx/baked/<name>_<i>.wav` plus `index.json`. These files ARE committed (the rest of `assets/sfx/` is not). WAV, not ogg: there is no ogg encoder on the dev machines; swap the extension in the bake and in `audio.gd` if one turns up.
+- Hooked so far: footsteps (keeper by surface, NPCs from `NpcPrints.stepped`), chop/split, the door, soup and cocoa sips, cookie munch, serving, stirring bubbles, coins at the morning tally, casting and the bite, the cat's meow and purr, the clock strike.
+- Not ported: 1.0's generated songs (the tracks loop instead), the draft whistle, hiss and room-tone beds, wind muffle filtering, the master compressor, snow-depth steps and stereo pan. Voice clips: 1.0 retired its voice lines (`VOICES` is empty), so `assets/voice/` is not copied and nothing plays them; the Voice bus is ready for them. The title, splash and intro still play their own mp3s with their own `volume_db`.
+- Not hooked yet (sound exists in the bake, call `Sfx.play(name)` where the system lives): shovel, sauna, the notebook and shop sounds (`page_up`, `page_down`, `flip`, `scribble`, `ding`, `gift`, `chime`), pond lapping (`lap`), wind chimes (`windchime0-4`), `knock`, `nail`, `pickup`, `wood`, `plop`, `jump`/`land_*`.
+- `check_audio.gd`: buses exist, 0 mutes each of the three sliders' buses, every baked sound loads, `hour_struck(2)` plays two strikes, a step and a voice blip reach `Sfx.play`.
