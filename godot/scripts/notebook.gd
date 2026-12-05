@@ -100,6 +100,7 @@ func toggle() -> void:
 func open_book() -> void:
 	if open or busy() or ResourceLoader.exists("res://assets/models/notebook.gltf") == false:
 		return
+	Sfx.play("page_up")
 	if rig == null:
 		_build()
 	if rig == null:
@@ -117,6 +118,7 @@ func open_book() -> void:
 func close() -> void:
 	if not open:
 		return
+	Sfx.play("page_down")
 	open = false
 	hover_tab = -1
 	GameState.ui_open = false
@@ -309,6 +311,7 @@ func go(to: int) -> void:
 		return
 	var pages := NbContent.book_pages()
 	var dir := 1 if to > spread else -1
+	Sfx.play("flip")
 	var from := spread
 	var pg := func(i: int) -> Dictionary: return pages[i]
 	# forward: the right page lifts and lands on the left; backward: the left page lifts back over to the right

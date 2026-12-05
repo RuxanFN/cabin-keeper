@@ -39,4 +39,4 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [ ] Glitches and bugs for residents and cars
 - [x] Knocking animation a bit weird (the new axe and NPC face animations are better than 1.0, keep them)
 - [ ] A lot of sound effects missing, mostly for minigames and actions
-- [ ] Biscuit's meow never heard
+- [x] Biscuit's meow never heard

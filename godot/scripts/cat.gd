@@ -414,7 +414,7 @@ func meow(kind := "") -> void:
 	if k == "":
 		k = "mrrp" if _rng.randf() < .25 else ("long" if _rng.randf() < .2 else "meow")
 	mouth_t = 1.0 if k == "long" else (.3 if k == "mrrp" else .6)
-	Sfx.play("meow_long" if k == "long" else k, global_position)
+	Sfx.play("meow_long" if k == "long" else k, null, 1.5)   # 1.0 plays her voice flat, not from a spot in the room: the 3D player left it too faint to hear
 
 
 func hint(key: String, text: String) -> void:
@@ -556,7 +556,7 @@ func decide() -> void:
 
 ## E on her. Returns "huff" when she has had enough (six pets in 15 s), else "ok".
 func petted() -> String:
-	Sfx.play("purr", global_position)
+	Sfx.play("purr", null, 1.3)
 	# TODO(PR 12): Quests.event("pet") once scripts/quests.gd lands
 	var now := _clock
 	pets = pets.filter(func(x): return now - x < 15.0)

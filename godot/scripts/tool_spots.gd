@@ -72,9 +72,11 @@ func _spot(at: Vector3, flag: String, tool: String, take: String, put: String, t
 			if GameState.n.get("sel") == tool:
 				GameState.n["sel"] = null
 				GameState.n["handsFree"] = true
+			Sfx.play("thud")
 			get_tree().call_group("hud", "note", back)
 		else:
 			GameState.g[flag] = true
+			Sfx.play("pickup")
 			get_tree().call_group("hud", "note", took)
 		GameState.save_game())
 	add_child(u)

@@ -165,6 +165,7 @@ func _use_kettle() -> void:
 	if n.get("kettle", "empty") == "empty":
 		n["kettle"] = "heating"
 		n["kheat"] = 0.0
+		Sfx.play("thud")
 		note("The kettle is on. It boils while the fire is going.")
 	elif n.kettle == "ready":
 		var wants = null
@@ -313,6 +314,7 @@ func _use_oven() -> void:
 		n["ovenType"] = n.get("doughType", "choc")
 		n["ovenMade"] = n.get("doughMade", 6)
 		n["ovenPerf"] = n.get("doughPerf", 0)
+		Sfx.play("thud")
 		note("Into the Dutch oven they go. Keep the fire hot, and pull them out when they are golden.")
 	elif n.get("oven") == "ready":
 		_take_cookies()
@@ -326,6 +328,7 @@ func _take_cookies() -> void:
 	var d := absf(b - 0.5)
 	var nm: String = COOKIE[k].pl
 	n["oven"] = "empty"
+	Sfx.play("pickup")
 	_chore("cookies")
 	n["cookieType"] = k
 	if b > 1.0:
@@ -388,6 +391,7 @@ func _tick(dt: float) -> void:
 		var was := float(n.get("ovenB", 0.0))
 		n["ovenB"] = minf(1.4, was + dt / 11.0)   # about four golden seconds in an eleven-second bake
 		if was < 0.37 and n.ovenB >= 0.37:
+			Sfx.play("ding")
 			note("Ding! The %s are golden. Take them out!" % COOKIE[n.get("ovenType", "choc")].pl)
 	if n.get("kettle") == "heating" and fire >= 20.0:
 		n["kheat"] = float(n.get("kheat", 0.0)) + dt / (8.0 if GameState.has_up("kettle2") else 16.0)

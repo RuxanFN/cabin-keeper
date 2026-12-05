@@ -367,6 +367,7 @@ func fed(g: Guest) -> bool:
 	get_tree().create_timer(0.7).timeout.connect(func():
 		say_to(g, lines, func():
 			_g().gifts[d.gift.id] = true
+			Sfx.play("gift")
 			toast(d.gift.name + ": " + d.gift.effect)
 			if is_instance_valid(g):
 				g.eat_total = 18.0 + randf() * 8.0
@@ -433,6 +434,7 @@ func give_special_gift(d: Dictionary, live: bool) -> void:
 	G_.visitGifts[d.key] = night()
 	props.build_shelf()
 	if live:
+		Sfx.play("gift")
 		var g := _guest_of(d)
 		if g:
 			say_to(g, d.gift.line)

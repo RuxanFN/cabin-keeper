@@ -113,6 +113,7 @@ func pinch() -> void:
 	var d: float = v - season.c
 	var grade := "perfect" if absf(d) <= 0.045 else ("good" if absf(d) <= 0.13 else ("salty" if d > 0.0 else "bland"))
 	season.fall = {"t": 0.0, "v": v, "grade": grade}
+	Sfx.play("tick")
 
 
 func _finish_season() -> void:
