@@ -56,6 +56,12 @@ const PLACES := [
 	["extras:Deco_corkboard", Vector3(-0.63, 1.58, 2.97), PI, U, "cork", false],
 	["extras:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
 	["extras:Deco_plaque", Vector3(2.9, 1.45, 3.22), 0.0, U, "tier3", false],
+	["props:Prop_feeder", Vector3(-1.6, 0, 6.8), 0.0, U, "feeder", true],
+	["props:Prop_icehut", Vector3(-1.5, 0, -12.35), 0.0, U, "icehut", true],
+	["props:Prop_telescope", Vector3(-3.1, 0, 7.9), 0.0, U, "telescope", true],
+	["props:Prop_innsign", Vector3(3.62, 0, 10.92), 0.0, U, "innsign", true],
+	["props:Prop_sauna", Vector3(-6.5, 0, -6.0), PI / 2, U, "sauna", true],
+	["decor:Decor_woodsled", Vector3(1.9, 0, 7.0), 0.6, U, "sled", true],
 	["extras:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
 ]
 ## the three windows: [axis, wall coordinate, o = {c, w, y0, y1}] as WIN_FRONT/LEFT/RIGHT; curtain rod position and yaw
@@ -115,6 +121,8 @@ func build(solid: bool) -> void:
 	_shovel()
 	_porch_skirt()
 	_small_lamps()
+	_sled_logs()
+	_sign_lantern()
 	refresh()
 
 
@@ -667,8 +675,71 @@ func gate_open(gate: String) -> bool:
 	return GameState.has_up(gate)
 
 
+## 1.0 prop('sled'): the freight sled carries three bark logs, two on the deck and one nested on top.
+func _sled_logs() -> void:
+	var sled := _gate_node("sled")
+	for i in 3:
+		var l := clone("items:Item_log")
+		var d: Array = [[-0.11, 0.25, 0.4], [0.11, 0.25, 1.9], [0.0, 0.44, 3.1]][i]
+		l.basis = Basis.from_euler(Vector3(d[2], PI / 2 + (i - 1) * 0.04, 0.0), EULER_ORDER_YXZ).scaled(Vector3(1.5, 0.95, 0.95))
+		l.position = Vector3(d[0], d[1], 0.12 + (i - 1) * 0.03)
+		sled.add_child(l)
+
+
+## 1.0 prop('innsign'): one lantern at the tip of the sign's arm, lit.
+func _sign_lantern() -> void:
+	var hook := _gate_node("innsign").find_child("LanternR", true, false)
+	if hook == null:
+		return
+	var l := clone("items:Item_lantern")
+	l.scale = Vector3.ONE * 1.15
+	l.position.y = -0.29 * 1.15
+	hook.add_child(l)
+	var light := OmniLight3D.new()
+	light.light_color = Color("FFB15A")
+	light.omni_range = 7.0
+	light.light_energy = 1.6
+	light.position.y = -0.18
+	hook.add_child(light)
+
+
+func _gate_node(gate: String) -> Node3D:
+	for g in _gated:
+		if g.gate == gate:
+			return g.node
+	return null
+
+
+## 1.0 applyLived/applyUpgrades: the big stockpot is 20% bigger, a copper kettle really is copper.
+func _lived() -> void:
+	var pot := model.get_node_or_null("Item_cauldron") as Node3D
+	if pot:
+		pot.scale = Vector3.ONE * (1.2 if GameState.has_up("bigpot") else 1.0)
+	var kettle := model.get_node_or_null("Item_kettle") as Node3D
+	if kettle == null:
+		return
+	for m in meshes(kettle):
+		for i in m.mesh.get_surface_count():
+			var base := m.mesh.surface_get_material(i) as StandardMaterial3D
+			if base == null:
+				continue
+			if not m.has_meta("kettle_base"):
+				m.set_meta("kettle_base", base)
+			base = m.get_meta("kettle_base")
+			var c := base.albedo_color
+			if GameState.has_up("kettle2") and c.r > c.g * 1.4 and c.r > 0.25:
+				var cu := base.duplicate() as StandardMaterial3D
+				cu.albedo_color = Color.hex(0xC27A4AFF)
+				cu.metallic = 0.6
+				cu.roughness = 0.35
+				m.set_surface_override_material(i, cu)
+			else:
+				m.set_surface_override_material(i, null)
+
+
 ## Show what the save has bought and the pile its night count; solid pieces that are hidden stop blocking the keeper.
 func refresh() -> void:
+	_lived()
 	for g in _gated:
 		var on := gate_open(g.gate)
 		g.node.visible = on

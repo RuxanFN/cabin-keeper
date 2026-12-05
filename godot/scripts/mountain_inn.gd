@@ -21,6 +21,7 @@ func _ready() -> void:
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
+	add_child(UpgradeBoard.new($Inn))   # B: the upgrade board (port PR 10)
 	_ground()
 	_pines()
 	var by_car := GameState.trip_from == "road"
