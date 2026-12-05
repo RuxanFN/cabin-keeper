@@ -43,6 +43,14 @@ func _init(the_inn: Node3D = null) -> void:
 	name = "Tutorial"
 
 
+## What the tutorial put in the inn goes with it: Ada's note answers through a lambda on this node, and a Usable left behind with a freed owner
+## makes every prompt scan error ("slot >= slot_max") and leaks the marker.
+func _exit_tree() -> void:
+	for x in [note_use, marker]:
+		if is_instance_valid(x):
+			x.queue_free()
+
+
 func _ready() -> void:
 	guests = get_parent().get_node("Guests")
 	steps = TutorialSteps.tut(self)
