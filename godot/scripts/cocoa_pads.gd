@@ -42,6 +42,7 @@ func start_pour(by_key: bool, brim: bool) -> void:
 	var c := 0.93 if brim else 0.7 + randf() * 0.2
 	pour = {"fill": 0.0, "tilt": 0.3, "by_key": by_key, "stop": false, "c": c, "brim": brim,
 		"g": Vector2(0.86, 0.99) if brim else Vector2(c - 0.1, c + 0.1), "p": Vector2(0.915, 0.95) if brim else Vector2(c - 0.03, c + 0.03)}
+	Sfx.play("ladle")
 
 
 func _pouring() -> bool:
@@ -74,6 +75,7 @@ func drop_one() -> void:
 		return
 	drop.left -= 1
 	drop.fall.append({"x": drop.hx, "y": 12.0, "vy": 0.0, "vx": 0.0, "gold": drop.gold and drop.left == 0, "done": false, "in": false, "off": 0.0})
+	Sfx.play("tick")
 
 
 func update_drop(dt: float) -> void:
@@ -94,9 +96,11 @@ func update_drop(dt: float) -> void:
 				m["in"] = true
 				m.off = clampf(m.x - mx, -6.0, 6.0)
 				D.in_mug.append(m)
+				Sfx.play("plop")
 			elif d <= 13.0:
 				m.vx = (-1.0 if m.x < mx else 1.0) * 45.0   # clips the rim and bounces off
 				m.vy = -75.0
+				Sfx.play("tick")
 		if not m.done and m.y >= 68.0:
 			m.done = true
 			m.y = 68.0
@@ -128,6 +132,7 @@ func dough_click() -> void:
 		D.phase = "scoop"
 		D.t = 0.0
 		GameState.n["lastDough"] = D.kinds[D.sel]
+		Sfx.play("pickup")
 		return
 	if D.placed.size() >= 6 or D.done:
 		return
@@ -136,6 +141,7 @@ func dough_click() -> void:
 	var d := absf(hx - spot[0])
 	var grade := "perfect" if d <= 4.0 else ("good" if d <= 8.0 else "miss")
 	D.placed.append({"x": hx, "y": spot[1], "grade": grade})
+	Sfx.play("plop")
 	if D.placed.size() >= 6:
 		D.done = true
 		get_tree().create_timer(0.45).timeout.connect(_finish_dough.bind(D))
