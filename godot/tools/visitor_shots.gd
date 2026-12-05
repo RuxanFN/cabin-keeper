@@ -66,6 +66,16 @@ func run() -> void:
 	Engine.time_scale = 1.0
 	var m := vs.mail
 	await _snap("mail_road", Vector3(-1.5, 1.7, 7.5), Vector3(2.5, 0.9, 12.5))
+	if "--hob-legs" in OS.get_cmdline_user_args():   # his legs and hips close up, walking then bending (D7)
+		for k in 3:
+			await _snap("hob_walk%d" % k, Vector3(m.p.position.x - 1.3, 0.7, m.p.position.z + 0.2 * k), m.p.position + Vector3(0, 0.6, 0))
+			await get_tree().create_timer(0.17).timeout
+		Engine.time_scale = 3.0
+		await _wait(func(): return m.ph == "unload" and m.U.get("ph") == "lift" and float(m.U.t) > 0.45)
+		Engine.time_scale = 1.0
+		await _snap("hob_bend", Vector3(m.p.position.x - 1.3, 0.8, m.p.position.z), m.p.position + Vector3(0, 0.6, 0))
+		get_tree().quit()
+		return
 	Engine.time_scale = 3.0
 	await _wait(func(): return m.ph == "unload" and m.U.get("ph") == "lift" and float(m.U.t) > 0.45)
 	Engine.time_scale = 1.0

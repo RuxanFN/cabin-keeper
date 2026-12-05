@@ -4,7 +4,9 @@ extends Node
 ## main.gd adds it when the flag is given. Each shot: [file, camera position, point to look at, seconds into the run].
 
 const SHOTS := [
-	["street.png", Vector3(-1, 3.2, -3.5), Vector3(-6, 1, 5), 4.0],
+	["top.png", Vector3(0.5, 30, 6.0), Vector3(0, 0, 3.0), 2.0],
+	["top_far.png", Vector3(-25, 28, 16), Vector3(0, 0, 0), 3.0],
+	["street.png", Vector3(-1, 3.2, -3.5), Vector3(-6, 1, 5), 5.0],
 	["parked.png", Vector3(4, 1.7, 0.2), Vector3(-2, 0.8, 3), 11.0],
 	["walk.png", Vector3(-2, 1.7, 1.5), Vector3(-8, 0.9, 6.5), 15.0],
 	["bays.png", Vector3(0, 7, -9), Vector3(0, 0.3, 3.0), 16.0],

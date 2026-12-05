@@ -3,7 +3,7 @@ extends Node3D
 ## F at the foot of the driveway drives down to the mountain road. `-- --inn` starts here; with `--check` it drives the
 ## whole loop (inn, road, town) and the last scene prints CHECK OK.
 
-const BAY := Vector3(7.5, 0, 10.0)        ## the wagon parks here facing the driveway (+Z)
+const BAY := Vector3(9.8, 0, 17.0)        ## the wagon parks here facing the driveway (+Z)
 const EXIT := Vector3(3.0, 0, 34.0)       ## F here goes down to the road
 const DRIVE_X := 3.0
 var args := OS.get_cmdline_user_args()
@@ -107,6 +107,10 @@ func _ready() -> void:
 		us.dir = args[ui_i + 1]
 		us.only = args.slice(ui_i + 2)
 		add_child(us)
+	if "--print-shots" in args:   # boot and paw prints close-up (port PR 23)
+		var ps_: Node = load("res://tools/print_shots.gd").new()
+		ps_.dir = args[args.find("--print-shots") + 1]
+		add_child(ps_)
 	if "--parity" in args:   # side-by-side with 1.0 (port PR 23)
 		var par: Node = load("res://tools/parity_shots.gd").new()
 		var pi_: int = args.find("--parity")

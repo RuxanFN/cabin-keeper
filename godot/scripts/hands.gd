@@ -111,17 +111,24 @@ func _shots(dir: String) -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join(v[0] + ".png"))
-	for tool in ["axe", "shovel", "rod", "lantern", ""]:
-		GameState.g["hasAxe"] = tool == "axe"
-		GameState.g["hasShovel"] = tool == "shovel"
-		GameState.g["hasRod"] = tool == "rod"
-		GameState.n["lantern"] = tool == "lantern"
-		GameState.n["handsFree"] = tool == ""
-		for i in 40:
-			await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(dir.path_join("hands_%s.png" % (tool if tool != "" else "free")))
-		print("saved hands_", tool)
+	for where in [["out", Vector3(1.2, 0.1, 5.2), PI], ["in", Vector3(0.6, 0.1, 1.0), 0.0]]:   # in the yard and by the hearth (D8)
+		if inn:
+			player.global_position = inn.to_global(where[1])
+			player.rotation.y = where[2]
+		for tool in ["axe", "shovel", "rod", "lantern", "wood", ""]:
+			GameState.g["hasAxe"] = tool == "axe"
+			GameState.g["hasShovel"] = tool == "shovel"
+			GameState.g["hasRod"] = tool == "rod"
+			GameState.n["lantern"] = tool == "lantern"
+			GameState.n["wood"] = 3 if tool == "wood" else 0
+			GameState.n["handsFree"] = tool == ""
+			if tool == "wood":
+				GameState.n["sel"] = "wood"
+			for i in 40:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join("hands_%s_%s.png" % [where[0], tool if tool != "" else "free"]))
+			print("saved hands_", where[0], tool)
 	var menu: PauseMenu = get_tree().get_first_node_in_group("hud").pause_menu
 	menu.open()
 	await get_tree().process_frame

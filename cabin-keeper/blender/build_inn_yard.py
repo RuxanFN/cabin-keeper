@@ -25,8 +25,8 @@ PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 DX, DW = 3.0, 5.5              # driveway centre x and width
-Z0, Z1 = 2.0, 52.0             # driveway Godot z range
-BAY = (7.5, 10.0)              # bay centre (x, z), Godot
+Z0, Z1 = 11.0, 52.0            # driveway Godot z range
+BAY = (9.8, 17.0)              # bay centre (x, z), Godot
 def sm(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def B(x, z, h): return (float(x), float(-z), float(h))
 
@@ -82,7 +82,7 @@ for sd in (-1, 1):
     px = [edge + sd * o for o, _ in PROF]; ph = dict(zip(px, [h for _, h in PROF]))
     pairs = sorted(zip(px, [h for _, h in PROF]))
     xs2 = [p for p, _ in pairs]; hs = {p: h for p, h in pairs}
-    spans = [(Z0 + 2, Z1)] if sd < 0 else [(Z0 + 2, BAY[1] - 6), (BAY[1] + 10, Z1)]   # the east berm opens for the bay
+    spans = [(Z0 + 2, Z1)] if sd < 0 else [(BAY[1] + 10, Z1)]   # the east berm opens for the bay
     for a, b in spans:
         objs.append(grid('Yard_berm', xs2, list(np.arange(a, b + .01, 2.0)), lambda x, z, hs=hs: hs[x], SNOW))
 # mailbox and a signpost at the foot of the drive

@@ -352,6 +352,10 @@ for k, (w, h, dx, dz) in enumerate(((.42, .04, 0, .18), (.42, .04, 0, -.18), (.0
 for s in (-1, 1):   # a single-pitch tin roof, tilted back
     pass
 put(box('HutRoof', (1.8, 1.55, .06), (x, .02, 1.4), TIN, bevel=.01, rot=(math.radians(-9), 0, 0)), ih)
+# the roof tilts back, which lifts its front edge ~.14 m above the wall tops: fill under it so it sits on the shack
+put(box('HutRoofSide', (.06, 1.5, .16), (x - .72, 0, 1.29), HUTR, rot=(math.radians(-9), 0, 0)), ih)
+put(box('HutRoofSide', (.06, 1.5, .16), (x + .72, 0, 1.29), HUTR, rot=(math.radians(-9), 0, 0)), ih)
+put(box('HutRoofFront', (1.5, .04, .16), (x, -.74, 1.42), HUTR), ih)
 put(blob('HutRoofSnow', [{'co': (x + k * .3, .02 + (k % 2) * .05, 1.46), 'r': .18, 'size': (1.9, 2.2, .3)} for k in range(-2, 3)], SNOWW, res=.015, ratio=.4), ih)
 put(cone('HutPipe', .05, .05, .55, (x + .45, .3, 1.75), IRN, verts=8), ih)
 put(cone('HutPipeCap', .08, .02, .06, (x + .45, .3, 2.04), IRN, verts=8), ih)
