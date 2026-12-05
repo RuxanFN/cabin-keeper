@@ -44,6 +44,7 @@ var _last_tick := 0.0
 var _acc_x := 0.0
 var _sell_arm := {}
 var _t := 0.0
+var _settle := 0
 var _tab_check := 0.0
 
 
@@ -395,6 +396,8 @@ func _process(dt: float) -> void:
 	rig.visible = k > 0.0
 	if k <= 0.0:
 		flip = {}
+		_settle = 0
+		_sheet.visible = false
 		return
 	var e := 1.0 - pow(1.0 - k, 3.0) if open else k * k * (3.0 - 2.0 * k)
 	var sway: float = hands._sway.x
@@ -405,6 +408,10 @@ func _process(dt: float) -> void:
 		left.rotation.y = (1.0 - _smoother(clampf((k - 0.25) / 0.75, 0.0, 1.0))) * 0.5 * (1.0 if open else 0.6)   # the front half settles open
 	var now := float(Time.get_ticks_msec())
 	_update_tabs(dt)
+	if _settle > 0 and flip.is_empty():
+		_settle -= 1
+		if _settle == 0:
+			_sheet.visible = false
 	if not flip.is_empty():
 		flip.t = minf(1.0, flip.t + minf(dt, 1.0 / 30.0) / SHEET_SECS)   # capped steps, so a slow frame cannot make it jump
 		_sheet.visible = true
@@ -415,7 +422,7 @@ func _process(dt: float) -> void:
 			_paint(0, pages[spread * 2], 0)
 			_paint(1, pages[spread * 2 + 1], 1)
 			flip = {}
-			_sheet.visible = false
+			_settle = 3   # the page meshes show the new spread only once their viewports have re-rendered: keep the landed sheet over them till then, or the old page flashes
 			_sig = 0
 		return
 	_tick_and_repaint(now)
