@@ -35,7 +35,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Shovelling has no sound and no percentage on completion
 - [ ] All minigames changed or messed up, especially wood cutting (axe); most don't function correctly
 - [ ] Window cleaning (wiping frost) removed
-- [ ] Footsteps in mid air when driving the car
+- [x] Footsteps in mid air when driving the car
 - [ ] Glitches and bugs for residents and cars
 - [ ] Knocking animation a bit weird (the new axe and NPC face animations are better than 1.0, keep them)
 - [ ] A lot of sound effects missing, mostly for minigames and actions

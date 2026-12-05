@@ -138,6 +138,9 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX") -> 
 ## 1.0's crouch (.45), run (1.2) and NPC scale. Someone else's foot plays from where it lands.
 ## shortcut: no snow-depth test (the porch is always boards, the yard always the shallow crunch), no stereo pan.
 func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) -> void:
+	for c in get_tree().get_nodes_in_group("player_car"):   # the keeper's own boots stay quiet while the wagon drives
+		if c.driving and not npc and vol == 1.0:
+			return
 	var inn := _inn()
 	var q := inn.to_local(at) if inn else at
 	var out := Fire.outside_at(q.x, q.z)
