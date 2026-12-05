@@ -1,0 +1,64 @@
+shader_type spatial;
+// 1.0's snowShader(): the shared look of every snow surface outdoors, so the yard, the porch and the path read as one
+// blanket. World-space colour drifts (cool blue, a little lavender, grey in places) far larger than any texture tile,
+// a fine grain, warm window light pooling on the snow (snowSpill: follow the ray from this point to the light in the
+// room; if it crosses the wall inside the glass and misses the glazing bars the point is lit, blurring with distance),
+// and a cool sky bounce in the shade so a hollow is moonlit blue, never black. Matte, with a faint cold glow of its own.
+
+uniform vec4 base_color : source_color = vec4(1.0);
+uniform vec4 spill = vec4(1.0, 0.0, 0.0, 0.0);   // x: the windows' glow, y: the open door
+uniform mat4 inn_inv;                              // world -> the inn's own coordinates (the windows are in them)
+uniform bool use_vertex_color = true;
+
+varying vec3 v_sw;
+
+float s_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float s_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(s_hash(i), s_hash(i + vec2(1.0, 0.0)), u.x), mix(s_hash(i + vec2(0.0, 1.0)), s_hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+float win_lit(vec3 p, vec3 L, float wall, float c, float hw, float y0, float y1, float along_x, float bars) {
+	float pa = along_x > 0.5 ? p.z : p.x;
+	float la = along_x > 0.5 ? L.z : L.x;
+	float s = (pa - wall) / (pa - la);
+	if (s <= 0.0 || s >= 1.0) return 0.0;
+	vec3 q = p + (L - p) * s;
+	float u = (along_x > 0.5 ? q.x : q.z) - c;
+	float d = distance(p, q);
+	float soft = 0.08 + d * 0.11;
+	float m = smoothstep(hw + soft, hw - soft, abs(u)) * smoothstep(y0 - soft, y0 + soft, q.y) * smoothstep(y1 + soft, y1 - soft, q.y);
+	float bw = 0.03 + soft * 0.5;
+	m *= mix(1.0, mix(0.3, 1.0, smoothstep(bw * 0.35, bw, abs(u))) * mix(0.3, 1.0, smoothstep(bw * 0.35, bw, abs(q.y - (y0 + y1) * 0.5))), bars);
+	vec3 to_l = normalize(L - p);
+	return m * to_l.y / (1.0 + d * d * 0.16);
+}
+
+vec3 snow_spill(vec3 p) {
+	float w = win_lit(p, vec3(-1.7, 2.3, 1.6), 3.1, -1.7, 0.65, 1.0, 2.05, 1.0, 1.0)
+		+ win_lit(p, vec3(-2.6, 2.3, 0.3), -4.1, 0.3, 0.65, 1.0, 2.05, 0.0, 1.0)
+		+ win_lit(p, vec3(2.6, 2.2, -1.9), 4.1, -1.9, 0.5, 1.1, 1.95, 0.0, 1.0);
+	float dr = win_lit(p, vec3(2.0, 1.8, 1.55), 3.08, 2.0, 0.55, 0.0, 2.15, 1.0, 0.0);
+	return vec3(1.0, 0.5, 0.2) * (w * spill.x + dr * spill.y * 1.3) * 1.9;
+}
+
+void vertex() {
+	v_sw = (inn_inv * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 xz = v_sw.xz;
+	float n1 = s_noise(xz * 0.06 + 11.0);
+	float n2 = s_noise(xz * 0.15 - 4.0);
+	float n3 = s_noise(xz * 0.42 + 2.0);
+	float grain = s_noise(xz * 3.1 + 7.0) * 0.5 + s_noise(xz * 7.3 - 2.0) * 0.5;   // stands in for 1.0's crust texture
+	vec3 tint = mix(vec3(0.95, 0.97, 1.0), vec3(0.99, 0.955, 1.0), smoothstep(0.4, 0.8, n1));   // cool blue into a little lavender
+	tint = mix(tint, vec3(0.955, 0.96, 0.965), smoothstep(0.55, 0.85, n2) * 0.55);              // and grey in places
+	vec3 alb = base_color.rgb * (use_vertex_color ? COLOR.rgb : vec3(1.0)) * tint * (0.985 + n3 * 0.03) * (0.96 + grain * 0.07);
+	ALBEDO = alb;
+	ROUGHNESS = 1.0;
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	EMISSION = alb * (vec3(0.0043, 0.0071, 0.0178) * 3.5 + snow_spill(v_sw) + vec3(0.012, 0.017, 0.034) * (0.55 + 0.45 * up));
+}
