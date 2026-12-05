@@ -487,6 +487,7 @@ class FishPad extends CanvasLayer:
 	var f: Fishing
 	var _c: Control
 	var _show := false
+	var _lab: RichTextLabel
 
 	func _init(fishing: Fishing) -> void:
 		f = fishing
@@ -498,6 +499,16 @@ class FishPad extends CanvasLayer:
 		_c.draw.connect(_draw_pad)
 		_c.visible = false
 		add_child(_c)
+		_lab = RichTextLabel.new()   # the hint under the pad: Nunito 800 13.5px, cream, glow
+		_lab.bbcode_enabled = true
+		_lab.scroll_active = false
+		_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_lab.add_theme_font_override("normal_font", UiStyle.font(UiStyle.UI_800, 14))
+		_lab.add_theme_font_size_override("normal_font_size", 14)   # 13.5px rounds to 14: Godot font sizes are whole pixels
+		_lab.add_theme_color_override("default_color", UiStyle.CREAM)
+		_lab.add_theme_constant_override("line_separation", 3)
+		UiStyle.glow(_lab)
+		_c.add_child(_lab)
 
 	func refresh(on: bool) -> void:
 		_show = on
@@ -515,13 +526,28 @@ class FishPad extends CanvasLayer:
 	func _draw_pad() -> void:
 		if not _show:
 			return
+		# .mgpad: the canvas is clamp(240px, 25vw, 380px) wide, 112:80, left 50% + 64px, the pair centred on the screen's middle
+		# with a 6px gap to the label (.plabel: Nunito 800 13.5px, cream, glow, centred, line-height 1.4, same max width)
 		var vp := _c.get_viewport_rect().size
-		var k := 3.4
-		var o := Vector2(vp.x * 0.5 - PAD_W * 0.5 * k, vp.y - 40.0 - PAD_H * k)
+		var cw := clampf(vp.x * 0.25, 240.0, 380.0)
+		var k := cw / PAD_W
+		var lab_text := "Too tight! Ease off and get over the fish" if f.tension > f.band().y else "Keep the ring over the fish with the mouse · hold [bgcolor=#f6f0e4][color=#33241f] E [/color][/bgcolor] to reel"
+		_lab.text = "[center]" + lab_text + "[/center]"
+		_lab.size = Vector2(cw, 10.0)
+		var lh := _lab.get_content_height() + 2.0
+		var top := vp.y * 0.5 - (cw * PAD_H / PAD_W + 6.0 + lh) * 0.5
+		var o := Vector2(vp.x * 0.5 + 64.0, top)
+		_lab.position = o + Vector2(0.0, cw * PAD_H / PAD_W + 6.0)
+		_lab.size = Vector2(cw, lh)
 		var P := func(x: float, y: float) -> Vector2: return o + Vector2(x, y) * k
 		var bnd := f.band()
 		var is_over := f.tension > bnd.y
-		_c.draw_rect(Rect2(o, Vector2(PAD_W, PAD_H) * k), Color(0.07, 0.05, 0.04, 0.72), true)
+		var card := Color(26.0 / 255.0, 17.0 / 255.0, 13.0 / 255.0, 0.8)   # padOpen's card: nipped corners, a faint cream pixel border
+		_c.draw_rect(Rect2(o + Vector2(1, 0) * k, Vector2(PAD_W - 2, PAD_H) * k), card)
+		_c.draw_rect(Rect2(o + Vector2(0, 1) * k, Vector2(PAD_W, PAD_H - 2) * k), card)
+		var edge := Color(1.0, 240.0 / 255.0, 216.0 / 255.0, 0.3)
+		for r in [Rect2(2, 0, PAD_W - 4, 1), Rect2(2, PAD_H - 1, PAD_W - 4, 1), Rect2(0, 2, 1, PAD_H - 4), Rect2(PAD_W - 1, 2, 1, PAD_H - 4), Rect2(1, 1, 1, 1), Rect2(PAD_W - 2, 1, 1, 1), Rect2(1, PAD_H - 2, 1, 1), Rect2(PAD_W - 2, PAD_H - 2, 1, 1)]:
+			_c.draw_rect(Rect2(o + r.position * k, r.size * k), edge)
 		_ell(o, k, 56, 41, 52, 37, Color("7FA3B8"))
 		_ell(o, k, 56, 40, 52, 37, Color("D7E8F1"))
 		_ell(o, k, 56, 40, 47, 33, Color("9CC2D4"))
@@ -566,5 +592,3 @@ class FishPad extends CanvasLayer:
 		# how close it is: the reel fills along the bottom
 		_c.draw_rect(Rect2(P.call(8, PAD_H - 7), Vector2(86, 4) * k), Color("2B1D1A"))
 		_c.draw_rect(Rect2(P.call(9, PAD_H - 6), Vector2(84.0 * clampf(f.prog, 0.0, 1.0), 2) * k), Color("FFD86B"))
-		var font := _c.get_theme_default_font()
-		_c.draw_string(font, Vector2(0, o.y - 8.0), "Too tight! Ease off and get over the fish" if is_over else "Keep the ring over the fish with the mouse. Hold E to reel", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 16, Color("f2e6cf"))
