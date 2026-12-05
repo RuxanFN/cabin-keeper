@@ -1,6 +1,7 @@
 shader_type sky;
 // The 1.0 skyDome (cabin-keeper.html, "The sky by the hour"): hour colours, stars wheeling round SKY_POLE, a moon with a phase
-// and a dusk/dawn sun. Colours are linear and come from sky.gd (SKY_KEYS); the radiance pass (ambient, reflections) only gets the gradient.
+// and a dusk/dawn sun. Colours are linear and come from sky.gd (SKY_KEYS). The radiance pass is only the ambient: 1.0's
+// HemisphereLight, sky colour above and ground colour below (Godot convolves that to three's (1 + n.y) / 2 mix; tools/render_calib.gd).
 uniform vec3 uTop = vec3(0.01, 0.02, 0.05);
 uniform vec3 uHor = vec3(0.02, 0.03, 0.08);
 uniform vec3 uSun = vec3(0.0, -1.0, 0.0);
@@ -12,6 +13,8 @@ uniform float uCloud = 0.0;
 uniform float uTimeS = 0.0;
 uniform float uRot = 0.0;
 uniform float uMoonK = 1.0;
+uniform vec3 uHemiTop = vec3(0.0);
+uniform vec3 uHemiGround = vec3(0.0);
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -24,7 +27,7 @@ void sky() {
 	float hz = pow(1.0 - clamp(v.y, 0.0, 1.0), 3.2);
 	vec3 col = mix(uTop, uHor, hz);
 	if (AT_CUBEMAP_PASS) {
-		COLOR = col;
+		COLOR = v.y >= 0.0 ? uHemiTop : uHemiGround;
 	} else {
 		float sd = max(dot(v, uSun), 0.0);
 		col += uGlow * (pow(sd, 5.0) * 0.8 + pow(sd, 1.6) * 0.18) * (hz * 0.75 + 0.25);   // the bright side of the sky round the sun

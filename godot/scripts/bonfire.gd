@@ -33,6 +33,7 @@ func _ready() -> void:
 	light = OmniLight3D.new()
 	light.light_color = Color("FF9A4A")
 	light.omni_range = 11.0
+	light.omni_attenuation = 1.6
 	light.position.y = 0.75
 	light.light_energy = 0.0
 	add_child(light)
@@ -117,6 +118,6 @@ func _particles(amount: int, life: float, size: Vector2, is_flame: bool) -> GPUP
 func _process(dt: float) -> void:
 	_t += dt
 	var lit: bool = GameState.n.get("pit", false)
-	light.light_energy = (3.2 + sin(_t * 9.0) * 0.4 + sin(_t * 23.0) * 0.3) * 0.5 if lit else 0.0
+	light.light_energy = (3.2 + sin(_t * 9.0) * 0.4 + sin(_t * 23.0) * 0.3) * NightSky.I2E if lit else 0.0
 	flames.emitting = lit
 	embers.emitting = lit

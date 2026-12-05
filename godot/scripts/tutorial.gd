@@ -33,7 +33,6 @@ var lesson_next := 0.0
 var reading_until := 0.0        ## Ada's note is up
 var note_use: Usable
 var marker: Node3D
-var _light: OmniLight3D
 var _t := 0.0
 var _hold := -1.0
 var _card: TutorialCard
@@ -239,11 +238,6 @@ func _build_marker() -> void:
 	glow.render_priority = 20
 	glow.position.y = .07
 	marker.add_child(glow)
-	_light = OmniLight3D.new()
-	_light.light_color = Color(1, .72, .4)
-	_light.omni_range = 1.8
-	_light.position.y = -.35
-	marker.add_child(_light)
 
 
 ## 1.0 tutPoint: the marker bobs over `at` and turns; nothing to point at hides it.
@@ -257,7 +251,6 @@ func _point(at) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(marker.global_position) if cam else 3.0
 	marker.scale = Vector3.ONE * clampf(d * .55, 1.2, 4.0)
-	_light.light_energy = .8 + sin(_t * 3.0) * .25
 
 
 func _clear() -> void:

@@ -9,6 +9,7 @@ uniform vec4 base_color : source_color = vec4(1.0);
 uniform vec4 spill = vec4(1.0, 0.0, 0.0, 0.0);   // x: the windows' glow, y: the open door
 uniform mat4 inn_inv;                              // world -> the inn's own coordinates (the windows are in them)
 uniform bool use_vertex_color = true;
+uniform bool powder = false;                       // the porch and path: 1.0 POWDER_MAP, finer and brighter than the yard's CRUST_MAP
 
 varying vec3 v_sw;
 
@@ -53,12 +54,15 @@ void fragment() {
 	float n1 = s_noise(xz * 0.06 + 11.0);
 	float n2 = s_noise(xz * 0.15 - 4.0);
 	float n3 = s_noise(xz * 0.42 + 2.0);
-	float grain = s_noise(xz * 3.1 + 7.0) * 0.5 + s_noise(xz * 7.3 - 2.0) * 0.5;   // stands in for 1.0's crust texture
+	float grain = s_noise(xz * 3.1 + 7.0) * 0.5 + s_noise(xz * 7.3 - 2.0) * 0.5;
+	// 1.0's snow textures (snowTextures): sRGB .9-1 crust tinted (.97, .985, 1), or .93-1 powder; in linear light about .85
+	vec3 tex = powder ? vec3(0.93 + grain * 0.07) : (0.9 + grain * 0.1) * vec3(0.97, 0.985, 1.0);
+	tex = pow((tex + 0.055) / 1.055, vec3(2.4));
 	vec3 tint = mix(vec3(0.95, 0.97, 1.0), vec3(0.99, 0.955, 1.0), smoothstep(0.4, 0.8, n1));   // cool blue into a little lavender
 	tint = mix(tint, vec3(0.955, 0.96, 0.965), smoothstep(0.55, 0.85, n2) * 0.55);              // and grey in places
-	vec3 alb = base_color.rgb * (use_vertex_color ? COLOR.rgb : vec3(1.0)) * tint * (0.985 + n3 * 0.03) * (0.96 + grain * 0.07);
+	vec3 alb = base_color.rgb * (use_vertex_color ? COLOR.rgb : vec3(1.0)) * tint * (0.985 + n3 * 0.03) * tex;
 	ALBEDO = alb;
 	ROUGHNESS = 1.0;
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
-	EMISSION = alb * (vec3(0.0043, 0.0071, 0.0178) * 3.5 + snow_spill(v_sw) + vec3(0.012, 0.017, 0.034) * (0.55 + 0.45 * up));
+	EMISSION = vec3(0.00334, 0.00605, 0.016) + alb * (snow_spill(v_sw) + vec3(0.012, 0.017, 0.034) * (0.55 + 0.45 * up));   // emissive 0x0B1222, then the spill and sky bounce 1.0 adds to indirectDiffuse
 }

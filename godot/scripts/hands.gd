@@ -34,7 +34,8 @@ var _hand: Node3D
 var _cam: Camera3D
 var _light: DirectionalLight3D
 var _env: Environment
-var _lantern_light: OmniLight3D
+var _carry_light: OmniLight3D   ## 1.0 carryLight: the held lantern lights the world round the keeper, not the mittens
+var _hemi_mat: ShaderMaterial    ## 1.0 vmHemi, as the hands' sky ambient
 var _last_inv: Array = []
 var _last_keeper := ""
 var _swap := 1.0
@@ -62,8 +63,16 @@ func _ready() -> void:
 	vp.handle_input_locally = false
 	cont.add_child(vp)
 	_env = Environment.new()
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	NightSky.three_look(_env)
+	_env.glow_enabled = false   # the world's glow pass already blooms what is behind; the mittens are never that bright
+	_hemi_mat = ShaderMaterial.new()
+	_hemi_mat.shader = load("res://shaders/sky.gdshader")   # only its radiance pass (uHemiTop / uHemiGround) is used here
+	var hs := Sky.new()
+	hs.sky_material = _hemi_mat
+	hs.radiance_size = Sky.RADIANCE_SIZE_32
+	_env.sky = hs
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_sky_contribution = 1.0
 	_cam = Camera3D.new()
 	_cam.environment = _env
 	_cam.near = 0.02
@@ -309,10 +318,27 @@ func _light_it() -> void:
 		var q := p.global_position
 		out = not (q.x > -4.15 and q.x < 4.15 and q.z > -3.3 and q.z < 3.15)   # the cabin's walls, in 1.0 coordinates
 	var fire: float = float(GameState.n.get("fire", 50.0)) / 100.0
-	_env.ambient_light_color = Color("bcd0ff") if out else Color("ffe2c4")
-	_env.ambient_light_energy = 0.9 if out else 0.7 + fire * 0.7
+	var hemi := (0.9 if out else 0.7 + fire * 0.7) * NightSky.I2E
+	var top := (Color("bcd0ff") if out else Color("ffe2c4")).srgb_to_linear() * hemi
+	var ground := Color("2a1d16").srgb_to_linear() * hemi
+	_hemi_mat.set_shader_parameter("uHemiTop", Vector3(top.r, top.g, top.b))
+	_hemi_mat.set_shader_parameter("uHemiGround", Vector3(ground.r, ground.g, ground.b))
 	_light.light_color = Color("cfe0ff") if out else Color("ffc890")
-	_light.light_energy = 1.1
+	_light.light_energy = 1.5 * NightSky.I2E
+	var cam := get_viewport().get_camera_3d()
+	if held_key == "lantern" and cam:
+		if _carry_light == null:
+			_carry_light = OmniLight3D.new()
+			_carry_light.light_color = Color("FFB15A")
+			_carry_light.omni_range = 9.0
+			_carry_light.omni_attenuation = 1.6
+			_carry_light.top_level = true
+			add_child(_carry_light)
+		_carry_light.visible = true
+		_carry_light.global_position = cam.global_position - Vector3(0, 0.3, 0)
+		_carry_light.light_energy = (6.0 if out else 2.5) * (0.92 + sin(Time.get_ticks_msec() / 1000.0 * 9.0) * 0.05) * NightSky.I2E
+	elif _carry_light:
+		_carry_light.visible = false
 
 
 func _animate(key: String) -> void:
@@ -454,12 +480,6 @@ func _build(key: String) -> Node3D:
 			l.position = Vector3(-0.02, -0.14, 0.03)
 			l.rotation.y = 0.4
 			g.add_child(l)
-			_lantern_light = OmniLight3D.new()
-			_lantern_light.light_color = Color("ffb45a")
-			_lantern_light.light_energy = 0.8
-			_lantern_light.omni_range = 2.0
-			_lantern_light.position = Vector3(-0.02, -0.06, 0.03)
-			g.add_child(_lantern_light)
 		_:
 			return carried[key].build.call(self) if carried.has(key) else null
 	return g

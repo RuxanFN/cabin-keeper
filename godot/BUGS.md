@@ -4,7 +4,7 @@ Every issue found by playing the Godot port. Fix them, tick them off here, keep 
 Groups say which session owns it. Rule: no game numbers or rules change, only looks, feel and bugs. 1.0 (`cabin-keeper.html`) is the reference.
 
 ## A. Look and lighting (parity session: sky.gd, film, scenes, shaders, models)
-- [x] Lighting is terrible (ACES at 0.9, film pass, moon and ambient turned down, window frost starts clear, hearth light moved into the firebox with 1.0's falloff so the room is lit from the fire like 1.0; parity PR 23, still a little brighter outdoors and near the chimney than 1.0)
+- [x] Lighting is terrible (ACES at 0.9, film pass, moon and ambient turned down, window frost starts clear, hearth light moved into the firebox with 1.0's falloff so the room is lit from the fire like 1.0; parity PR 23, still a little brighter outdoors and near the chimney than 1.0; pass 3 made the renderer do 1.0's maths: PARITY.md "Pass 3")
 - [x] No film grain (scripts/film.gd)
 - [x] Fence removed (scripts/yard_fence.gd, no colliders, gate leaf stands open)
 - [x] Bed texture messed up (scripts/bed_quilt.gd: 1.0 draped quilt and puffed pillows)

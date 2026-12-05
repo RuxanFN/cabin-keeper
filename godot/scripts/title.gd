@@ -62,32 +62,13 @@ func _ready() -> void:
 
 ## The inn from the yard model, the cabin, pines, dusk sky, a drifting camera and a little snow.
 func _build_world() -> void:
-	var env := Environment.new()
-	var sky := Sky.new()
-	var mat := ProceduralSkyMaterial.new()
-	mat.sky_top_color = Color(0.13, 0.17, 0.32)
-	mat.sky_horizon_color = Color(0.78, 0.55, 0.5)
-	mat.ground_bottom_color = Color(0.12, 0.12, 0.16)
-	mat.ground_horizon_color = Color(0.6, 0.5, 0.52)
-	sky.sky_material = mat
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.6
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.5, 0.52, 0.66)
-	env.fog_density = 0.012
-	var we := WorldEnvironment.new()
-	we.environment = env
+	var we := WorldEnvironment.new()   # NightSky (added below) gives it 1.0's sky, light, tonemap and fog
+	we.name = "WorldEnvironment"
+	we.environment = Environment.new()
 	add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.transform = Transform3D(Basis(Vector3(0.77, -0.17, 0.62), Vector3(0, 0.96, 0.25), Vector3(-0.64, -0.19, 0.74)), Vector3.ZERO)
-	sun.light_color = Color(1, 0.72, 0.5)
-	sun.light_energy = 0.9
+	sun.name = "Sun"
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
 	add_child(YARD.instantiate())
 	var inn := INN.instantiate()
@@ -95,23 +76,17 @@ func _build_world() -> void:
 	var use := inn.get_node_or_null("Use")
 	if use and use.has_method("set_lit"):
 		use.set_lit(true)   # a lit hearth: the windows glow
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	var spots := {1: [], 2: [], 3: [], 4: []}
-	var placed: Array[Vector2] = []
-	for i in 600:
-		if placed.size() >= 110:
-			break
-		var p := Vector2(rng.randf_range(-45, 45), rng.randf_range(-35, 40))
-		if absf(p.x) < 15 and p.y > -12 and p.y < 22 or absf(p.x - 3.0) < 6.5 and p.y > 4 or placed.any(func(q): return q.distance_to(p) < 4.0):
-			continue
-		placed.append(p)
-		spots[rng.randi_range(1, 4)].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)), Vector3(p.x, -0.05, p.y)))
-	var trees := Node3D.new()
-	add_child(trees)
-	Pines.plant(trees, spots)
+	inn.name = "Inn"
+	for node in [Chopping.new(), YardFence.new(), Forest.new(), OutsideProps.new(), Drifts.new(), PorchSnow.new(), Snowfall.new()]:   # the yard as the inn scene builds it
+		inn.add_child(node)
+	ChimneySmoke.chimney(inn)
+	NightClock.hold = 21.5   # 1.0 skyHour() on the title
+	var ns := NightSky.new()
+	ns.on_title = true
+	add_child(ns)
+	add_child(SnowLook.new())
 	_cam = Camera3D.new()
-	_cam.fov = 60.0
+	_cam.fov = 68.0
 	add_child(_cam)
 	_cam.make_current()
 	_drift(0.0)
@@ -146,6 +121,10 @@ func _drift(t: float) -> void:
 	var r := 12.5
 	_cam.global_position = Vector3(sin(a) * r, 3.2 + sin(t * 0.7) * 0.3, 3.0 + cos(a) * r)
 	_cam.look_at(Vector3(-cos(a) * 3.4, 2.0, sin(a) * 3.4), Vector3.UP)
+
+
+func _exit_tree() -> void:
+	NightClock.hold = -1.0
 
 
 func _process(dt: float) -> void:

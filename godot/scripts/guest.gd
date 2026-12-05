@@ -487,8 +487,9 @@ func attach_carry() -> void:
 		hh.free()
 		var l := OmniLight3D.new()
 		l.light_color = Color.hex(0xFFB15AFF)
-		l.light_energy = 1.6
+		l.light_energy = 1.6 * NightSky.I2E
 		l.omni_range = 3.0
+		l.omni_attenuation = 2.0
 		l.position.y = -0.12
 		holder.add_child(l)
 		holder.set_meta("light", l)
@@ -529,7 +530,7 @@ func set_down_carry() -> void:
 	if carry.get_meta("long"):
 		carry.rotation = Vector3(0, ry, 0.13)   # poles stand on their tips, leaning on the seat beside their owner
 	if carry.has_meta("light"):
-		carry.get_meta("light").light_energy = 0.9
+		carry.get_meta("light").light_energy = 0.9 * NightSky.I2E
 
 
 # ---------------------------------------------------------------- the night: arriving, knocking, sitting, needs

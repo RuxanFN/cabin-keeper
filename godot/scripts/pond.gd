@@ -313,8 +313,9 @@ func _build_dock() -> void:
 	if l:
 		lamp = OmniLight3D.new()
 		lamp.light_color = Color("FFB566")
-		lamp.light_energy = 1.6
+		lamp.light_energy = 3.2 * NightSky.I2E
 		lamp.omni_range = 7.0
+		lamp.omni_attenuation = 1.5
 		lamp.shadow_enabled = false
 		l.add_child(lamp)
 
@@ -365,6 +366,7 @@ func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock:
 	brazier_light = OmniLight3D.new()
 	brazier_light.light_color = Color("FF9A4A")
 	brazier_light.omni_range = 9.0
+	brazier_light.omni_attenuation = 1.6
 	brazier_light.light_energy = 0.0
 	brazier_light.position = Vector3(0, 1.0, 0)
 	b.add_child(brazier_light)
@@ -556,7 +558,7 @@ func _process(dt: float) -> void:
 		water_mat.set_shader_parameter("uBob", fi.at)
 	water_mat.set_shader_parameter("uGlowAmt", (0.45 + sin(_t * 9.0) * 0.05) if lit else 0.0)
 	if lamp:
-		lamp.light_energy = 1.6 + sin(_t * 5.3) * 0.05 + sin(_t * 13.1) * 0.03   # a lantern flame, barely flickering
+		lamp.light_energy = (3.2 + sin(_t * 5.3) * 0.1 + sin(_t * 13.1) * 0.06) * NightSky.I2E   # a lantern flame, barely flickering
 		water_mat.set_shader_parameter("uLamp", to_local(lamp.global_position))
 	water_mat.set_shader_parameter("uBrz", Vector3(BRAZIER_AT.x, 1.0, BRAZIER_AT.y))
 	_sky_uniforms()
@@ -584,7 +586,7 @@ func _process(dt: float) -> void:
 		if lit:
 			flames.scale = Vector3(1.0 + sin(_t * 11.0) * 0.05, flames_y * (1.0 + sin(_t * 7.0) * 0.12 + sin(_t * 17.0) * 0.06), 1.0 + cos(_t * 9.0) * 0.05)
 	if brazier_light:
-		brazier_light.light_energy = (1.3 + sin(_t * 9.0) * 0.15 + sin(_t * 23.0) * 0.1) if lit else 0.0
+		brazier_light.light_energy = (2.4 + sin(_t * 9.0) * 0.3 + sin(_t * 23.0) * 0.2) * NightSky.I2E if lit else 0.0
 	if near_brazier():   # the brazier more than cancels the cold (1.0 simulate)
 		n["body"] = minf(100.0, float(n.body) + (78.0 - float(n.body)) * 0.07 * dt + (0.55 + Fire.storm() * 0.9) * dt * 0.9)
 

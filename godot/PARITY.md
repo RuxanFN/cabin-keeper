@@ -41,3 +41,19 @@
 4. Table candle is not lit in 2.0 (1.0 lights `tableFlame` when the table is set): rule difference, owner's call. Candle light pool on the table goes with it.
 5. Still open: porch and window light pooling on the snow is weaker; porch string lights do not pulse like 1.0's (`cabinBulbs`, `treeBulbs`); tree lights do not pulse; the chimney bricks are a little pinker than 1.0.
 6. Parity-view only, not a game bug: "E: drive" prompt and the wagon and rug/cat appear in 2.0 frames because the 2.0 scene has them (the road car, the default rug) and 1.0 does not at those spots.
+
+## Pass 3: the renderer made to do 1.0's maths (sheets: `pair_gfx_before` = main, `pair_gfx` = after)
+The light values are no longer tuned by eye. `tools/render_calib.gd` renders known inputs and measures what Godot outputs, and these rules came out of it:
+- **Tonemap.** three r160 ACESFilmic at exposure 0.9 equals Godot ACES at exposure 1.5/1.8 with white 16 (`NightSky.three_look`). The old Godot setting (0.9, white 1) was about 25% brighter, which was the root cause of the washed-out look.
+- **Light units.** Godot energy = three intensity / pi (`NightSky.I2E`) for directional, omni and ambient light. Omni falloff matches three when `omni_range` = distance and `omni_attenuation` = decay. Every light in the port now uses 1.0's intensity, distance and decay with that conversion.
+- **Ambient.** three's HemisphereLight is the sky shader's radiance pass (sky colour above, ground colour below, `uHemiTop`/`uHemiGround`), measured within 3%. Lambert diffuse is forced (`force_lambert_over_burley`), reflected light is off (1.0 has no envMap), and lights give the full specular (three's GGX).
+- **Fire colour** is 1.0's `setHSL` taken in linear space, as r160 does it.
+- **Fog** is 1.0's FogExp2, drawn by `shaders/fog.gdshader` on a full-screen quad (global `ck_fog`); the water shader fogs itself the same way. The sky stays clear like 1.0's dome.
+- **Snow** gets 1.0's crust texture (mean about 0.85) and its own emissive, so it is no longer brighter than 1.0's.
+- **Bloom** is UnrealBloomPass(.34, .55, .9), approximated with glow levels 2-6, intensity .34*.6, threshold .9.
+- The rug is a story gift in 1.0 (`G.gifts.rug`), shown only once given; 2.0 now gates it the same way.
+- The title screen now shows the real yard (chopping block, fence, forest, props, drifts, porch snow, snowfall, chimney smoke) at 9:30 PM.
+
+Mean colour over the frame (1.0 / before / after): porch 46,34,43 / 58,50,67 / 47,36,46; pines 14,19,34 / 19,27,50 / 14,18,33; yard dusk 37,37,61 / 67,57,91 / 41,35,65; midnight 17,19,33 / 23,29,52 / 19,19,33; pond 43,40,54 / 69,66,90 / 43,43,58; hearth 86,46,16 / 146,70,36 / 100,54,18; loft 58,23,9 / 96,30,14 / 68,27,9; bed 74,35,14 / 85,32,16 / 79,36,13. The fire flickers, so indoor frames vary by up to 20% from shot to shot.
+
+Still open: the candle flame has no halo like 1.0's; string and tree bulbs do not pulse; chimney smoke is a little whiter; the dock lantern's glint on the ice is a little weaker. Layout differences (the road car in the yard, the big foreground pine in the yard views) are scene content, not lighting.

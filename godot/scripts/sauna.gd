@@ -92,6 +92,7 @@ func _dress() -> void:
 		_light = OmniLight3D.new()
 		_light.light_color = Color("FFB15A")
 		_light.omni_range = 6.0
+		_light.omni_attenuation = 2.0
 		_light.light_energy = 0.0
 		_light.position.y = -0.2
 		hook.add_child(_light)
@@ -119,7 +120,7 @@ func _process(dt: float) -> void:
 	for w in _glass:
 		w.emission_energy_multiplier = 1.1 if on else 0.0
 	if _light:
-		_light.light_energy = 1.8 if on else 0.0
+		_light.light_energy = 1.8 * NightSky.I2E if on else 0.0
 	if _lamp:
 		_lamp.visible = on
 	if _smoke:

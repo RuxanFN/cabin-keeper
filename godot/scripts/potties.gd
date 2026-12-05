@@ -66,8 +66,9 @@ func _ready() -> void:
 		add_child(u)
 	_lamp = OmniLight3D.new()   # a warm glow over the booths, so they can be found in the dark
 	_lamp.light_color = Color("FFB46A")
-	_lamp.light_energy = 1.6
+	_lamp.light_energy = 1.6 * NightSky.I2E
 	_lamp.omni_range = 4.5
+	_lamp.omni_attenuation = 2.0
 	_lamp.position = Vector3(-5.9, 2.2, 2.2)
 	add_child(_lamp)
 	reset()
@@ -118,6 +119,7 @@ func _process(dt: float) -> void:
 				var c: Vector3 = P.A.pos
 				f.position = Vector3(c.x + cos(a) * (0.25 + k * 0.06), 2.28 + sin(_t * 3.0 + k) * 0.08, c.z + sin(a * 1.3) * (0.22 + k * 0.05))
 	_lamp.visible = GameState.has_up("potty2") or true
+	_lamp.light_energy = 1.6 * (1.0 if NightEvents.power_on() else 0.0) * NightSky.I2E   # 1.0 boothLamp is on the mains
 
 
 ## The door eases open and shut as `want` says.
