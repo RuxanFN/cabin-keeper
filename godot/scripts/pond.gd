@@ -335,6 +335,7 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 			return
 		GameState.g["hasRod"] = true
 		GameState.n["sel"] = "rod"
+		GameState.n["handsFree"] = false
 		GameState.save_game()
 		_note("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water."))
 

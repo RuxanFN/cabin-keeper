@@ -108,6 +108,7 @@ func press_or_cast() -> void:
 		_note("You'll need a rod. Ada's rests on the rack at the head of the dock.")
 		return
 	GameState.n["sel"] = "rod"
+	GameState.n["handsFree"] = false   # casting puts the rod in your mittens whatever you held (or if your hands were free)
 	start()
 
 
