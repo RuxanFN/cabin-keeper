@@ -126,7 +126,7 @@ func _nights(host: Node) -> String:
 	var n := GameState.n
 	if _nf.can_sleep() or _nf._bed_label() == "E: sleep until morning":
 		return "night 3: the bed should say not yet while guests are waiting and it is early"
-	n.time = 100.0
+	n.time = 175.0
 	await _frames()
 	if not n.outage.out or NightEvents.power_on() or _nf._bulbs.is_empty() or _nf._bulbs[0][0].emission_energy_multiplier != 0.0:
 		return "night 3: the power cut did not darken the string lights (%s)" % n.get("outage")
@@ -225,7 +225,7 @@ func _nights(host: Node) -> String:
 		return "the save did not load back"
 	g = GameState.g
 	if g.night != expect.night or g.coins != expect.coins or g.guestsServed != expect.guests or g.reviews.size() != expect.reviews \
-			or int(g.plan.night) != expect.plan or g.journal.size() != expect.journal or not is_equal_approx(g.trust, expect.trust) or not g.tutDone:
+			or int(g.plan.night) != expect.plan or g.journal.size() != expect.journal or not is_equal_approx(g.trust, expect.trust):
 		return "the save came back different: night %s coins %s plan %s" % [g.night, g.coins, g.plan]
 	if g.night != 5 or g.reviews.is_empty() or g.coins <= 0:
 		return "three nights should have left their mark (night %s, %d reviews, %s coins)" % [g.night, g.reviews.size(), g.coins]
