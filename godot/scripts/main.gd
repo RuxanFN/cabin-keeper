@@ -243,6 +243,9 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_snow.gd").new().run(self, player)
 	if bad != "":
 		return _use_fail(bad)
+	bad = await load("res://scripts/check_nightflow.gd").new().run(self, player, inn)   # port PR 9
+	if bad != "":
+		return _use_fail(bad)
 	bad = await load("res://scripts/check_sky.gd").new().run(self)
 	if bad != "":
 		return _use_fail(bad)

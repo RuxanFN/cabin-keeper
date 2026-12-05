@@ -6,7 +6,7 @@ extends Node
 ## `NightClock.sky_hour()`. If the scene has the inn (`Inn`), it also drives the wall clock's hands, the glow in the windows
 ## and the light they throw on the snow, from `GameState.n.fire`. The hearth's own light stays with the fire (port PR 5):
 ## it can use `fire_flicker(t)`.
-## shortcut: the weather (`storm()`, events) is not ported yet: `cloud` comes from `GameState.n.storm` (default .35) until it is.
+## The weather is `Fire.storm()` (it reads the night's event); the door sign is night_flow.gd's.
 
 ## 1.0 SKY_KEYS: hour, zenith, horizon.
 const SKY_KEYS := [
@@ -24,7 +24,6 @@ const SUN_K := 0.8
 const AMBIENT_K := 0.9
 const SPILL_AT := Vector3(-0.1, 1.35, 3.75)   ## 1.0 windowSpill, in the inn's space
 const FILL_AT := Vector3(0.0, 2.2, 0.5)       ## 1.0 roomFill
-const OPEN_SIGN_AT := Vector3(2.0, 1.3, 3.55) ## placeholder for the door sign (see _sign)
 
 static var cloud_hold := -1.0   ## 1.0 SKY.cloud: >= 0 overrides the weather (tests, the title)
 
@@ -128,11 +127,12 @@ static func sky_colors(h: float) -> Array:
 	return [lin.call(a[1]).lerp(lin.call(b[1]), e), lin.call(a[2]).lerp(lin.call(b[2]), e)]
 
 
+## 1.0 skyCloud(): the storm's number, and freezing fog is all cloud.
 static func cloud() -> float:
 	if cloud_hold >= 0.0:
 		return cloud_hold
-	var s := float(GameState.n.get("storm", 0.35))
-	return clampf((s - 0.28) / 0.5, 0.0, 1.0) * 0.92
+	var fog: bool = GameState.n.get("event", "") == "fog"
+	return clampf((Fire.storm() - 0.28) / 0.5, 0.0, 1.0) * (1.0 if fog else 0.92) + (0.3 if fog else 0.0)
 
 
 func update_sky(t: float) -> void:
@@ -220,18 +220,6 @@ func _build_inn_lights() -> void:
 	_fill.omni_range = 9.0
 	_fill.position = FILL_AT
 	inn.add_child(_fill)
-	_sign()
-
-
-## shortcut: placeholder for the 1.0 door sign (flips N.open, which starts the night). The night-flow PR replaces it with the
-## modelled sign on the door; until then E by the door flips the clock on.
-func _sign() -> void:
-	var u := Usable.new()
-	u.position = OPEN_SIGN_AT
-	u.radius = 1.3
-	u.label = func(): return "" if GameState.n.get("open", false) else "E: flip the sign to Open"
-	u.used.connect(func(_p): GameState.n["open"] = true)
-	inn.add_child(u)
 
 
 func _update_inn(t: float) -> void:

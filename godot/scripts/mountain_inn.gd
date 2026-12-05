@@ -15,6 +15,7 @@ var _t := 0.0
 func _ready() -> void:
 	$Inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
 	add_child(NightSky.new())   # sky, moon, window light, the clock (port PR 4)
+	add_child(NightFlow.new())   # the night's plan and events, the door sign, bed, morning (port PR 9)
 	var chopping := Chopping.new()    # port PR 5: woodpile, block, yard pines (none in the wagon's bay); the porch and path snow
 	chopping.clear_of = [$Inn.to_local(BAY)]
 	for node in [chopping, PorchSnow.new()]:

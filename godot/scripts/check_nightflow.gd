@@ -1,0 +1,258 @@
+extends Node
+## `--check` for port PR 9: the plan tables, then three nights back to back with events forced: a power cut (night 3, the
+## bed), snow drifting against the door (night 4, the clock running out), a late traveler (night 5, the bed with the real
+## cinematic), each ending in the morning tally and the ledger, the next night starting from its button. Then a save round
+## trip. Called by main.gd after the sky-free checks; run() returns "" or why it failed.
+
+var _inn: Node3D
+var _player: Node3D
+var _nf: NightFlow
+var _gs: Guests
+
+
+func run(host: Node, player: Node3D, inn: Node3D) -> String:
+	host.add_child(self)
+	_inn = inn
+	_player = player
+	var keep_g: Dictionary = GameState.g
+	var keep_n: Dictionary = GameState.n
+	GameState.g = GameState.fresh_game()
+	GameState.g.up = {"cot": 1, "loft": 1}
+	GameState.n = GameState.fresh_night()
+	inn.dress.refresh()
+	var why := _tables()
+	if why == "":
+		why = await _nights(host)
+	if _gs:
+		_gs.clear_guests()
+		_gs.queue_free()
+	if _nf:
+		_nf.end_cine()
+		_nf.queue_free()
+	Engine.time_scale = 1.0
+	GameState.ui_open = false
+	GameState.g = keep_g
+	GameState.n = keep_n
+	inn.dress.refresh()
+	queue_free()
+	return why
+
+
+func _tables() -> String:
+	var p1 := NightEvents.make_plan(1)
+	var p2 := NightEvents.make_plan(2)
+	if p1.event != null or p1.challenge != null or p2.event != null or p2.challenge == null:
+		return "nights 1 and 2 have no event; night 2 has a challenge (%s, %s)" % [p1, p2]
+	var sol := NightEvents.make_plan(GameState.FINAL_NIGHT)
+	if sol.event != "solstice" or sol.challenge != "needs" or NightEvents.make_plan(28).event != "reunion":
+		return "the solstice and the weekly reunion are wrong"
+	for i in 60:
+		var p := NightEvents.make_plan(9)
+		if p.event != null and not NightEvents.EVENTS.has(p.event) or not NightEvents.CHALLENGES.has(p.challenge):
+			return "plan names an unknown event or challenge: %s" % p
+	GameState.n.event = "blizzard"
+	if Fire.storm() < 0.9 or NightSky.cloud() < 0.7:
+		return "a blizzard should blow hard and cloud over (%s, %s)" % [Fire.storm(), NightSky.cloud()]
+	GameState.n.event = "fog"
+	if NightSky.cloud() < 0.3 or Fire.storm() > 0.45:
+		return "fog should cloud the sky and keep the wind down"
+	GameState.n.event = "clear"
+	if NightSky.cloud() > 0.05:
+		return "a clear night should have no cloud (%s)" % NightSky.cloud()
+	GameState.n.event = ""
+	if NightEvents.word(0.0, NightEvents.SNOW_WORDS) != "Light snow" or NightEvents.word(100.0, NightEvents.SNOW_WORDS) != "A real blizzard":
+		return "snow words"
+	return ""
+
+
+func _frames(n := 3) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+## Everyone fed and asleep, wishes met, so the tally has something to pay.
+func _serve_all() -> void:
+	for g in _gs.guests:
+		g.state = "asleep"
+		g.liked = true
+		g.dish_key = g.data.likes
+		g.seated_at = 10.0
+		g.fed_at = 40.0
+		g.warm_sum = 80.0
+		g.warm_n = 1.0
+		for k in g.needs:
+			g.needs[k].done = true
+
+
+func _start(night: int, event, challenge) -> String:
+	GameState.g.night = night
+	GameState.g.plan = {"night": night, "event": event, "challenge": challenge}
+	_nf.start_night(true)
+	await _frames()
+	var n := GameState.n
+	if not n.planned or n.event != (event if event else "") or n.challenge != (challenge if challenge else ""):
+		return "night %d: the plan did not reach the night (%s / %s)" % [night, n.event, n.challenge]
+	if n.open or _gs.guests.is_empty():
+		return "night %d: should start closed with guests on the road" % night
+	var t0: float = n.time
+	NightClock.tick(5.0)
+	if n.time != t0:
+		return "night %d: the clock ran while the sign said Closed" % night
+	_nf.open_for_the_night()
+	n.day = 20.0
+	n.live = true
+	GameState.ui_open = false
+	await _frames()
+	return "" if n.open else "night %d: flipping the sign did not open the night" % night
+
+
+func _nights(host: Node) -> String:
+	_gs = Guests.new(_inn, false)
+	host.add_child(_gs)
+	_nf = NightFlow.new()
+	_nf.inn = _inn
+	_nf.player = _player
+	_nf.guests = _gs
+	host.add_child(_nf)
+	await _frames()
+	if _nf._sign == null or _inn.find_child("OpenSign", true, false) == null:
+		return "the door sign is not on the door"
+	Engine.time_scale = 4.0
+	var coins0: int = GameState.g.coins
+	# ---- night 3: a power cut, the challenge "warm" (the fire never dropped), ending in bed
+	var why := await _start(3, "outage", "warm")
+	if why != "":
+		return why
+	var n := GameState.n
+	if _nf.can_sleep() or _nf._bed_label() == "E: sleep until morning":
+		return "night 3: the bed should say not yet while guests are waiting and it is early"
+	n.time = 100.0
+	await _frames()
+	if not n.outage.out or NightEvents.power_on() or _nf._bulbs.is_empty() or _nf._bulbs[0][0].emission_energy_multiplier != 0.0:
+		return "night 3: the power cut did not darken the string lights (%s)" % n.get("outage")
+	var cold := 0
+	for g in _gs.guests:
+		if g.state == "sitting" or g.state == "fed":
+			cold += 1 if g.needs.has("cold") else 0
+	n.time = 355.0
+	await _frames()
+	if n.outage.out or not NightEvents.power_on() or _nf._bulbs[0][0].emission_energy_multiplier == 0.0:
+		return "night 3: the lights should come back before dawn"
+	_serve_all()
+	_nf.skip_cine = true
+	var served := _gs.guests.size()
+	var guests_before: int = GameState.g.guestsServed
+	_nf.sleep()
+	await _frames()
+	why = _morning_ok(3, served, guests_before)
+	if why != "" or int(_nf.tally.earned) <= 10 or GameState.n.bonusWon != 10:
+		return why if why != "" else "night 3: the warm challenge should pay its 10 coin bonus (earned %s, bonus %s)" % [_nf.tally.earned, GameState.n.bonusWon]
+	if GameState.g.coins <= coins0:
+		return "night 3: the tips were not paid"
+	# ---- night 4: snow drifts against the door, the clock runs out (no bed), the challenge "pets" is missed
+	_nf.next_night()
+	await _frames()
+	if GameState.g.night != 4:
+		return "the next night did not start (%s)" % GameState.g.night
+	why = await _start(4, "drift", "pets")
+	if why != "":
+		return why
+	n = GameState.n
+	n.driftAt = 5.0
+	n.time = 6.0
+	await _frames()
+	if float(n.drift) != 4.0 or not _nf._drift.visible:
+		return "night 4: the drift did not pile against the door (%s)" % n.drift
+	for i in 4:
+		_nf.dig_drift(1)
+	await _frames()
+	if float(n.drift) != 0.0:
+		return "night 4: four scoops should clear the drift"
+	n.time = GameState.NIGHT_LEN - 0.3
+	n.open = true
+	_serve_all()
+	served = _gs.guests.size()
+	guests_before = GameState.g.guestsServed
+	await get_tree().create_timer(0.6).timeout   # the clock runs out by itself and `dawn` ends the night
+	if not n.over or not _nf.morning.visible:
+		return "night 4: the clock ran out but the morning did not open (over %s)" % n.over
+	why = _morning_ok(4, served, guests_before)
+	if why != "" or GameState.n.bonusWon != 0:
+		return why if why != "" else "night 4: nobody petted the cat, so no bonus"
+	# ---- night 5: a late traveler, ending in bed with the real cinematic
+	_nf.next_night()
+	await _frames()
+	_nf.skip_cine = false
+	why = await _start(5, "late", "needs")
+	if why != "":
+		return why
+	n = GameState.n
+	var count := _gs.guests.size()
+	var free := _gs.available_seats().size() > count
+	n.time = 175.0
+	await _frames()
+	if free and _gs.guests.size() != count + 1:
+		return "night 5: the late traveler did not come (%d guests, was %d)" % [_gs.guests.size(), count]
+	n.time = 200.0
+	_serve_all()
+	served = _gs.guests.size()
+	guests_before = GameState.g.guestsServed
+	_nf.sleep()
+	await _frames()
+	if _nf.cine.is_empty() or not _nf._cam.current:
+		return "night 5: the bed did not start the cinematic"
+	var t := 0.0
+	while not _nf.morning.visible and t < 60.0:
+		await get_tree().process_frame
+		t += 0.016
+		if _nf.cine.get("cut", 0) == 1 and NightClock.hold < 20.0:
+			return "night 5: the sky hour did not move during the time-lapse"
+	if not _nf.morning.visible:
+		return "night 5: the cinematic never reached the morning"
+	if NightClock.hold < 30.3:
+		return "night 5: the morning should be at dawn (%s)" % NightClock.hold
+	why = _morning_ok(5, served, guests_before)
+	if why != "":
+		return why
+	if GameState.n.bonusWon != 12:
+		return "night 5: every wish was granted, so the needs bonus should pay (%s)" % GameState.n.bonusWon
+	# ---- the save round trip with all three nights in it
+	var g := GameState.g
+	var expect := {"night": g.night, "coins": g.coins, "guests": g.guestsServed, "reviews": g.reviews.size(), "plan": g.plan.night, "journal": g.journal.size(), "trust": g.trust}
+	GameState.save_game()
+	GameState.g = {}
+	if not GameState.load_game():
+		return "the save did not load back"
+	g = GameState.g
+	if g.night != expect.night or g.coins != expect.coins or g.guestsServed != expect.guests or g.reviews.size() != expect.reviews \
+			or int(g.plan.night) != expect.plan or g.journal.size() != expect.journal or not is_equal_approx(g.trust, expect.trust) or not g.tutDone:
+		return "the save came back different: night %s coins %s plan %s" % [g.night, g.coins, g.plan]
+	if g.night != 5 or g.reviews.is_empty() or g.coins <= 0:
+		return "three nights should have left their mark (night %s, %d reviews, %s coins)" % [g.night, g.reviews.size(), g.coins]
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
+	# ---- the next night from the button
+	_nf.morning.buttons[0].pressed.emit()
+	await _frames()
+	if GameState.g.night != 6 or GameState.n.get("morningDone", false) or NightClock.hold >= 0.0 or not _player.cam.current or _nf.morning.visible:
+		return "the morning's button did not start night 6 cleanly (hold %s, current %s)" % [NightClock.hold, _player.cam.current]
+	print("night flow check ok: 3 nights, %d coins, %d reviews, plan for night %d is %s" % [GameState.g.coins, GameState.g.reviews.size(), GameState.g.plan.night, GameState.g.plan.event])
+	return ""
+
+
+## The morning screen is up with the ledger for `night`: a row per guest, the tips paid, the forecast for the next night.
+func _morning_ok(night: int, served: int, guests_before: int) -> String:
+	var t: Dictionary = _nf.tally
+	if not _nf.morning.visible or t.is_empty() or t.night != night:
+		return "night %d: the morning screen is not up" % night
+	if t.rows.size() != _gs.guests.size() or t.served != served or GameState.g.guestsServed != guests_before + served:
+		return "night %d: the ledger has %d rows for %d guests, served %s" % [night, t.rows.size(), _gs.guests.size(), t.served]
+	var sum := 0
+	for r in t.rows:
+		sum += r.tip
+	if t.earned != sum + int(GameState.n.bonusWon) or t.coins != GameState.g.coins:
+		return "night %d: earned %s is not the tips %d plus the bonus %s" % [night, t.earned, sum, GameState.n.bonusWon]
+	if GameState.g.plan.night != night + 1 or t.forecast == "":
+		return "night %d: the next night's plan was not made (%s)" % [night, GameState.g.plan]
+	if _nf.morning.buttons.is_empty() or _nf.morning.buttons[0].text != "Light the fire for night %d" % (night + 1):
+		return "night %d: the morning's button is missing" % night
+	return ""
