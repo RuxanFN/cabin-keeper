@@ -22,6 +22,9 @@ func _ready() -> void:
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
+	var notebook := Notebook.new()
+	notebook.name = "Notebook"
+	$Inn.add_child(notebook)   # J: the keeper's notebook (port PR 18)
 	add_child(Visitors.new($Inn))   # the mail carrier and crates, porch animals and the Yeti, NPC footprints (port PR 14)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
 	var board := UpgradeBoard.new($Inn)   # B: the upgrade board (port PR 10)
@@ -96,6 +99,10 @@ func _ready() -> void:
 		var os_: Node = load("res://tools/outbuilding_shots.gd").new()
 		os_.dir = args[args.find("--outbuilding-shots") + 1]
 		add_child(os_)
+	if "--nb-shots" in args:   # the notebook's tabs (port PR 18)
+		var ns: Node = load("res://tools/notebook_shots.gd").new()
+		ns.dir = args[args.find("--nb-shots") + 1]
+		add_child(ns)
 	if "--pond-shots" in args:   # close-ups of the pond (port PR 16)
 		var ps: Node = load("res://tools/pond_shots.gd").new()
 		ps.dir = args[args.find("--pond-shots") + 1]

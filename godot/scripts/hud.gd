@@ -31,6 +31,7 @@ func _ready() -> void:
 	_prompt = _label(root, Control.PRESET_CENTER_BOTTOM, Vector2(0, -90), HORIZONTAL_ALIGNMENT_CENTER)
 	_clock = _label(root, Control.PRESET_TOP_RIGHT, Vector2(-24, 48), HORIZONTAL_ALIGNMENT_RIGHT)
 	_note = _label(root, Control.PRESET_CENTER_TOP, Vector2(0, 60), HORIZONTAL_ALIGNMENT_CENTER)
+	root.add_child(ChoreIcons.new())   # the survival warnings, one row of pixel icons (port PR 18)
 	_hotbar = HBoxContainer.new()
 	_hotbar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_hotbar.position += Vector2(24, -50)
@@ -68,6 +69,9 @@ func show_prompt(text: String) -> void:
 
 ## A short line at the top (1.0's toast, until the notebook takes them).
 func note(text: String) -> void:
+	if get_tree().has_group("notebook"):   # port PR 18: the little messages are written into the notebook's Notes pages
+		get_tree().call_group("notebook", "add_note", text)
+		return
 	_note.text = text
 	_note_t = 4.0
 
