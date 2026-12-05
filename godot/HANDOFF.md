@@ -31,3 +31,5 @@ You are taking over the Godot 2.0 port. Read the root `CLAUDE.md`, `godot/PORT.m
 - Nothing here was played by hand for a full night. PR 23 is the parity playtest.
 
 Stack-7 (claude/port-stack-7) = stack-6 + PRs 108 (parity), 109 (HUD), 110 (gameplay bugs). Open: see godot/BUGS.md unticked items (journal icons, resident/car glitches, pixel art, tutorial overlap). Next stack is stack-8.
+
+Stack-8 (claude/port-stack-8) = stack-7 + latest of PRs 108, 109, 110 (parity-first work, see godot/PARITY.md). Next stack is stack-9.
