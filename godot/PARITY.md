@@ -1,0 +1,32 @@
+# Parity playtest: 1.0 next to 2.0 (port PR 23)
+
+## How the shots are made
+- 1.0: a scratch Electron build that keeps `window.__CK` (`build-app.js` strips it; copy the desktop folder, delete the `__CK` strip lines, run it,
+  launch `electron <desktop> --remote-debugging-port=9333 --user-data-dir=<fresh dir> ` so the real save is never touched), then
+  `node godot/tools/parity_ref.mjs <dir>` renders `tools/parity_views.json` at 1280x720 (free camera, fov 68, night 1, fire 70, hour held, tutorial off).
+- 2.0: `tools/parity.sh <tag> [views]` renders the same views (`-- --inn --parity`, scratch save, mittens hidden) and builds side-by-side sheets
+  (1.0 left, 2.0 right) in `screenshots/parity/pair_<tag>/`. `pair10` = first run, `pair_b` = after the film pass, `pair_d` = after the lighting pass.
+
+## Views and differences (most visible first)
+| # | View | Difference | State |
+|---|------|-----------|-------|
+| 1 | every view | No film pass: 2.0 flat, bright, clean. 1.0 has grain, vignette, amber shadows, cold tint, black lift | fixed: `film.gd` + `film.gdshader` |
+| 2 | every view | Tonemap: 2.0 was Filmic at exposure 1; 1.0 is ACES at 0.9 | fixed: both scenes ACES 0.9 |
+| 3 | yard, porch, pines (night) | Moonlit snow far brighter than 1.0, hard blue shadows | mostly fixed: `MOON_K` 1.5 to 0.5, `AMBIENT_K` .9 to .6. 2.0 is still a touch brighter on the open yard |
+| 4 | table, loft, door | Windows frozen white at 10 PM (1.0 starts clear, frosts only on cold nights) | fixed: `sky.gd` `_frost_step` follows 1.0's `frostTarget`/`updateFrost` |
+| 5 | yard dusk and midnight | Fence round the yard missing | fixed: `yard_fence.gd` (no colliders; gate leaf stands open) |
+| 6 | all | HUD is the spike HUD (key hints, coins). 1.0: Night/clock/weather/coins, Fire/Cabin/You bars, hotbar tile, J/B/H keys | open, HUD session (BUGS.md B) |
+| 7 | table | Candle on the table is not lit (1.0 has a lit candle with a light pool) | open, log for owner (candle mechanic) |
+| 8 | porch | Snowman by the path missing (1.0 `Item_snowman`, (3.85, 7.5)) | open |
+| 9 | porch | Warm light pool from windows/porch lamp on the snow weaker than 1.0 | open |
+| 10 | yard | Stars a bit larger and more numerous than 1.0; dusk sky more purple | open, small |
+| 11 | loft | Bed quilt colours/texture differ (BUGS.md A "bed texture") | open |
+| 12 | table | Curtain on the left window sticks far out (BUGS.md A) | open |
+| 13 | yard | 2.0 has a driveway and the car in the yard (the 2.0 story), 1.0 has neither | by design |
+| 14 | hearth | Fire/pot/kettle/basket match; 2.0 shows extra decor (candles, garland) only on a save that bought it | by design |
+| - | snow indoors | `snowfall.gdshader` uses 1.0's cabin box exactly (x +-4.5, z -3.7..3.5, y<4.6); no flakes seen indoors in any view | could not reproduce; recheck with the door open |
+| - | wall clock | Hands use 1.0's formula; the clock reads right at 10 PM and midnight in the shots | could not reproduce; verify at other hours |
+
+## Rule differences for the owner
+- Candle on the dining table starts unlit in 2.0.
+- Gate leaf does not swing and the fence has no colliders (1.0 blocks the keeper at the fence).
