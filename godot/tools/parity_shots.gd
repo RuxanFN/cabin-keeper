@@ -18,7 +18,9 @@ func _ready() -> void:
 	cam.make_current()
 	var pl := get_tree().get_first_node_in_group("player")
 	if pl and pl.get("hands"):
-		pl.hands.visible = false   # 1.0 shots hide the mittens too
+		for c in pl.hands.get_children():   # 1.0 shots hide the mittens too
+			if c is CanvasLayer:
+				c.visible = false
 	for v in views:
 		if not only.is_empty() and not only.has(v.name):
 			continue
