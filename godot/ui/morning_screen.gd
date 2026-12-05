@@ -10,7 +10,7 @@ signal restart
 
 const AMBER := Color("#F2C14E")
 const DIM := Color("#B9AE9A")
-const WIDTH := 640.0
+const WIDTH := 600.0   # `.gcol`
 
 var has_shop := false
 var _col: VBoxContainer
@@ -25,10 +25,7 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.theme = load("res://ui/theme.tres")
 	add_child(root)
-	var wash := ColorRect.new()
-	wash.color = Color(0.055, 0.035, 0.028, 0.78)   # `.gm` wash
-	wash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(wash)
+	root.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))   # `.gm`
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -40,8 +37,93 @@ func _ready() -> void:
 	scroll.add_child(center)
 	_col = VBoxContainer.new()
 	_col.custom_minimum_size = Vector2(WIDTH, 0)
-	_col.add_theme_constant_override("separation", 10)
+	_col.add_theme_constant_override("separation", 0)
 	center.add_child(_col)
+
+
+## Fixed-height spacer (CSS margins).
+func _gap(h: float) -> void:
+	var g := Control.new()
+	g.custom_minimum_size = Vector2(0, h)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_col.add_child(g)
+
+
+## `.gm .ledger li`: name over a small line, stars, tip; a 1px rule under each row.
+func _ledger_row(r: Dictionary) -> void:
+	var u := UiStyle.u()
+	var row := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.border_width_bottom = 1
+	sb.border_color = Color(1, 0.965, 0.91, 0.12)
+	sb.content_margin_top = u * 0.7
+	sb.content_margin_bottom = u * 0.7
+	row.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 18)
+	var who := VBoxContainer.new()
+	who.add_theme_constant_override("separation", 0)
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var a := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 1.05, 14, 18)), UiStyle.CREAM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	a.text = r.who
+	var b := UiStyle.label(UiStyle.UI_700, roundi(clampf(u * 0.88, 12, 15)), Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	b.text = r.sub
+	b.modulate.a = 0.9
+	who.add_child(a)
+	who.add_child(b)
+	var st := UiStyle.label(UiStyle.UI_800, 15, Color("#F2C46B"), 0.05, HORIZONTAL_ALIGNMENT_RIGHT)
+	st.text = r.stars
+	var tip := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.9, 12, 15)), Color("#BFE3A8"), 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	tip.text = "0" if r.stars == "" and r.tip == 0 and r.sub == "never made it to the door" else "+%d" % r.tip
+	tip.custom_minimum_size = Vector2(34, 0)
+	tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(who)
+	h.add_child(st)
+	h.add_child(tip)
+	row.add_child(h)
+	_col.add_child(row)
+
+
+## `.gm .forecast`: a blue-edged note with the weather icon.
+func _forecast(text: String) -> void:
+	var u := UiStyle.u()
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(143 / 255.0, 176 / 255.0, 203 / 255.0, 0.08)
+	sb.border_width_left = 3
+	sb.border_color = Color("#8FB0CB")
+	sb.corner_radius_top_right = 8
+	sb.corner_radius_bottom_right = 8
+	sb.content_margin_left = 14 + 3
+	sb.content_margin_right = 14
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	box.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/px/w_snow.png")
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.custom_minimum_size = Vector2(44, 44)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var b := UiStyle.label(UiStyle.UI_800, 12, Color("#BFD6EA"), 0.06, HORIZONTAL_ALIGNMENT_LEFT)
+	b.text = "TOMORROW NIGHT"
+	var t := UiStyle.label(UiStyle.UI_800, 14, Color("#F3E3CC"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	t.text = text
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(b)
+	v.add_child(t)
+	h.add_child(v)
+	box.add_child(h)
+	_col.add_child(box)
 
 
 func _label(text: String, size := 18, color := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -57,34 +139,49 @@ func _label(text: String, size := 18, color := Color.WHITE, align := HORIZONTAL_
 
 
 func _button(text: String, handler: Callable) -> Button:
-	var b: MenuBtn = MenuBtn.main(text) if buttons.is_empty() else MenuBtn.quiet(text, 17)   # `.tbtn.primary` then `.tbtn`
+	var b: MenuBtn = MenuBtn.main(text) if buttons.is_empty() else MenuBtn.quiet(text)   # `.tbtn.primary` then `.tbtn`
+	b.gm = true
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(handler)
+	if not buttons.is_empty():
+		_col.add_child(Control.new())
+		_col.get_child(-1).custom_minimum_size = Vector2(0, UiStyle.u() * 0.35)
 	_col.add_child(b)
+	if buttons.is_empty():
+		_gap(UiStyle.u() * 0.9)
 	buttons.append(b)
 	return b
 
 
+## `.gm .purse`: a hairline over two lines, label left and a pixel number right (`b` #FFE3A3, margin-left 8).
 func _purse(items: Array) -> void:
+	var u := UiStyle.u()
+	_gap(u * 1.2)
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.border_width_top = 1
+	sb.border_color = Color(1, 0.965, 0.91, 0.14)
+	sb.content_margin_top = u * 0.9
+	box.add_theme_stylebox_override("panel", sb)
 	var h := HBoxContainer.new()
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", 48)
-	for it in items:
-		var v := VBoxContainer.new()
-		var a := Label.new()
+	for i in items.size():
+		var it: Array = items[i]
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 8)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var a := UiStyle.label(UiStyle.UI_700, 14, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		a.text = it[0]
-		a.add_theme_font_size_override("font_size", 14)
-		a.add_theme_color_override("font_color", DIM)
-		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var b := Label.new()
+		var b := UiStyle.label(UiStyle.PIXEL, 13, Color("#FFE3A3"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		b.text = it[1]
-		b.add_theme_font_size_override("font_size", 28)
-		b.add_theme_color_override("font_color", AMBER)
-		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(a)
-		v.add_child(b)
-		h.add_child(v)
-	_col.add_child(h)
+		cell.add_child(a)
+		cell.add_child(b)
+		if i == items.size() - 1 and i > 0:
+			cell.alignment = BoxContainer.ALIGNMENT_END
+		h.add_child(cell)
+	box.add_child(h)
+	_col.add_child(box)
 
 
 func _open() -> void:
@@ -106,54 +203,65 @@ func close() -> void:
 func show_tally(t: Dictionary) -> void:
 	_open()
 	var g: Dictionary = GameState.g
-	_label("Morning after night %d%s · %s" % [t.night, "" if t.night > GameState.FINAL_NIGHT else " of %d" % GameState.FINAL_NIGHT, t.tier], 14, AMBER, HORIZONTAL_ALIGNMENT_CENTER)
-	_label("A quiet night" if t.empty else "The inn ledger", 36, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var u := UiStyle.u()
+	_col.add_child(UiStyle.gkick("Morning after night %d%s · %s" % [t.night, "" if t.night > GameState.FINAL_NIGHT else " of %d" % GameState.FINAL_NIGHT, t.tier]))
+	_gap(u * 1.1)
+	_col.add_child(UiStyle.gtitle("A quiet night" if t.empty else "The inn ledger"))
+	_gap(u * 2.2)
 	if t.empty:
-		_label("Just you, %s, and the fire." % g.catName, 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		var p := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 1.02, 14, 18)), Color("#F3E3CC"), 0.0)
+		p.text = "Just you, %s, and the fire." % g.catName
+		_col.add_child(p)
+		_gap(u * 1.1)
 	for r in t.rows:
-		var h := HBoxContainer.new()
-		h.custom_minimum_size = Vector2(WIDTH, 0)
-		var who := VBoxContainer.new()
-		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var a := Label.new()
-		a.text = r.who
-		a.add_theme_font_size_override("font_size", 20)
-		var b := Label.new()
-		b.text = r.sub
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size = Vector2(420, 0)
-		b.add_theme_font_size_override("font_size", 13)
-		b.add_theme_color_override("font_color", DIM)
-		who.add_child(a)
-		who.add_child(b)
-		var s := Label.new()
-		s.text = r.stars
-		s.add_theme_color_override("font_color", AMBER)
-		var tip := Label.new()
-		tip.text = "+%d" % r.tip
-		tip.add_theme_color_override("font_color", AMBER)
-		tip.custom_minimum_size = Vector2(60, 0)
-		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		h.add_child(who)
-		h.add_child(s)
-		h.add_child(tip)
-		_col.add_child(h)
+		_ledger_row(r)
+	if t.rows.size() > 0:
+		_gap(u * 1.4)
 	if not t.story.is_empty():
-		_label(t.story.note, 16, DIM)
+		_note(t.story.note)
 		if t.story.gift != "":
-			_label("%s: %s" % [t.story.gift, t.story.effect], 16, AMBER)
+			_note("%s: %s" % [t.story.gift, t.story.effect])
 	if t.letter != "":
-		_label("The mailbox flag is up. A letter from %s is waiting by the road." % t.letter, 16, AMBER)
+		_note("A letter from %s is waiting by the road." % t.letter)
 	for n in t.news:
-		_label("%s: %s" % [n[0], n[1]], 14, DIM)
+		var l := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 0.92, 12.5, 15)), Color("#F3E3CC"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		l.text = "%s  %s" % [n[0], n[1]]
+		_col.add_child(l)
+		_gap(6)
 	if t.forecast != "":
-		_label("Tomorrow night", 14, AMBER)
-		_label(t.forecast, 16)
+		_gap(10)
+		_forecast(t.forecast)
+		_gap(6)
 	_purse([["Earned last night", "+%d" % t.earned], ["Coins", str(t.coins)]])
+	_gap(u * 2.2)
 	_button("Light the fire for night %d" % (t.night + 1), func(): next_night.emit())
 	if has_shop:
 		_button("Visit the shop", func(): shop.emit())
 	buttons[0].call_deferred("grab_focus")
+
+
+## `.gm .note`: an italic quote with an amber edge.
+func _note(text: String) -> void:
+	var u := UiStyle.u()
+	_gap(u * 0.6)
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 0.965, 0.91, 0.06)
+	sb.border_width_left = 3
+	sb.border_color = Color("#FFC98A")
+	sb.corner_radius_top_right = 8
+	sb.corner_radius_bottom_right = 8
+	sb.content_margin_left = 16 + 3
+	sb.content_margin_right = 16
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	box.add_theme_stylebox_override("panel", sb)
+	var l := UiStyle.label(UiStyle.UI_700, 15, Color("#FFF1DC"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(l)
+	_col.add_child(box)
+	_gap(u * 1.2)
 
 
 func show_ending() -> void:

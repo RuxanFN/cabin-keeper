@@ -101,6 +101,12 @@ func _ready() -> void:
 		var os_: Node = load("res://tools/outbuilding_shots.gd").new()
 		os_.dir = args[args.find("--outbuilding-shots") + 1]
 		add_child(os_)
+	if "--ui-shots" in args:   # UI parity pass: every screen next to 1.0 (tools/ui_shots.gd)
+		var us: Node = load("res://tools/ui_shots.gd").new()
+		var ui_i: int = args.find("--ui-shots")
+		us.dir = args[ui_i + 1]
+		us.only = args.slice(ui_i + 2)
+		add_child(us)
 	if "--parity" in args:   # side-by-side with 1.0 (port PR 23)
 		var par: Node = load("res://tools/parity_shots.gd").new()
 		var pi_: int = args.find("--parity")

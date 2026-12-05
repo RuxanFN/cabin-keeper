@@ -3,7 +3,8 @@ extends CanvasLayer
 ## Shows the E prompt, the clock, the coin purse, what is in your hands (hotbar), short notes, the shop panel and the
 ## pause menu. The look (cream pixel font, soft dark glow, no boxes) is `ui/theme.tres`.
 
-var _prompt: Label
+var _prompt: HBoxContainer
+var _prompt_text := ""
 var _note: Label
 var _note_t := 0.0
 var _parts: Control   ## everything H hides: 1.0 `body.hud-off .hud > :not(.cross):not(.prompt)`
@@ -37,10 +38,14 @@ func _ready() -> void:
 		var shots: Node = load("res://tools/hud_shots.gd").new()
 		shots.dir = args[args.find("--hud-shots") + 1]
 		add_child(shots)
-	_prompt = _label(root, Control.PRESET_CENTER, Vector2(0, 24), HORIZONTAL_ALIGNMENT_CENTER)   # `.prompt`: just under the crosshair, clear of the tutorial card
-	_prompt.add_theme_font_override("font", UiStyle.font(UiStyle.UI_800, 14))
-	_prompt.add_theme_font_size_override("font_size", 14)
-	UiStyle.glow(_prompt)
+	_prompt = HBoxContainer.new()   # `.hud .prompt`: just under the crosshair (24px; 20 with the mouse icon), centred
+	_prompt.anchor_left = 0.5
+	_prompt.anchor_right = 0.5
+	_prompt.anchor_top = 0.5
+	_prompt.anchor_bottom = 0.5
+	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_prompt)
 	_note = _label(root, Control.PRESET_CENTER_TOP, Vector2(0, 60), HORIZONTAL_ALIGNMENT_CENTER)
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme
@@ -66,8 +71,51 @@ func _label(parent: Control, preset: int, offset: Vector2, align: int) -> Label:
 	return l
 
 
+## 1.0 `#prompt`: something you can use shows a little mouse with the left button lit, the action in pixel caps and a small line
+## under it; something you cannot use yet is one dim line saying why. Usables hand over "E: verb (detail)" or a plain reason.
 func show_prompt(text: String) -> void:
-	_prompt.text = text
+	if text == _prompt_text:
+		return
+	_prompt_text = text
+	for c in _prompt.get_children():
+		_prompt.remove_child(c)
+		c.queue_free()
+	if text == "":
+		return
+	if not text.begins_with("E: "):   # `.prompt.dim`: Nunito 800 13.5, #E6D6C2
+		_prompt.offset_top = 24
+		var l := UiStyle.label(UiStyle.UI_800, 14, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		l.text = text
+		_prompt.add_child(l)
+		return
+	var verb := text.substr(3)
+	var sub := ""
+	var i := verb.find("  (")
+	if i < 0:
+		i = verb.find(" (")
+	if i >= 0 and verb.ends_with(")"):
+		sub = verb.substr(i).strip_edges().trim_prefix("(").trim_suffix(")")
+		verb = verb.substr(0, i)
+	_prompt.offset_top = 20
+	_prompt.add_theme_constant_override("separation", 9)
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/ui/mouse.svg")
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.custom_minimum_size = Vector2(18, 25)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_prompt.add_child(ic)
+	var act := VBoxContainer.new()
+	act.add_theme_constant_override("separation", 2)
+	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var b := UiStyle.label(UiStyle.PIXEL, 12, UiStyle.CREAM, 0.06, HORIZONTAL_ALIGNMENT_LEFT)
+	b.text = verb.to_upper()
+	act.add_child(b)
+	if sub != "":
+		var sm := UiStyle.label(UiStyle.UI_700, 12, Color("#F3D9B8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		sm.text = sub
+		sm.modulate.a = 0.85
+		act.add_child(sm)
+	_prompt.add_child(act)
 
 
 ## A short line at the top (1.0's toast, until the notebook takes them).

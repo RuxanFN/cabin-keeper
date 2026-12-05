@@ -82,11 +82,13 @@ func _init() -> void:
 		var fb := StyleBoxFlat.new()
 		fb.bg_color = r[3]
 		fb.set_corner_radius_all(99)
-		fb.border_width_top = 2   # `inset 0 2px 0 rgba(255,255,255,.35)`
-		fb.border_color = Color(1, 1, 1, 0.35)
 		fill.add_theme_stylebox_override("panel", fb)
+		var hl := ColorRect.new()   # `inset 0 2px 0 rgba(255,255,255,.35)`: a light 2px edge along the top of the pill
+		hl.color = Color(1, 1, 1, 0.35)
+		hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fill.add_child(hl)
 		track.add_child(fill)
-		_rows[r[0]] = {"icon": icon, "word": word, "track": track, "fill": fill, "fb": fb}
+		_rows[r[0]] = {"icon": icon, "word": word, "track": track, "fill": fill, "fb": fb, "hl": hl}
 
 
 func _process(dt: float) -> void:
@@ -115,6 +117,9 @@ func _process(dt: float) -> void:
 		var fill: Panel = row.fill
 		fill.size = Vector2(maxf(0.0, (track.size.x - 4.0) * _shown[k] / 100.0), maxf(0.0, track.size.y - 4.0))
 		fill.visible = fill.size.x > 1.0
+		var hl: ColorRect = row.hl
+		hl.position = Vector2(minf(4.0, fill.size.x * 0.5), 0)
+		hl.size = Vector2(maxf(0.0, fill.size.x - 2.0 * hl.position.x), 2)
 		var icon: TextureRect = row.icon
 		icon.rotation = deg_to_rad(sin(_t * TAU / 0.5) * 4.0) if low else 0.0   # `shiver`
 		icon.position.x = -3.0 + (sin(_t * TAU / 0.5) if low else 0.0)
