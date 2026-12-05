@@ -256,6 +256,8 @@ func _build_shore() -> void:
 		var p := edge(spec[0], spec[1])
 		var st := clone("pond", "Pond_stone%d" % spec[2])
 		if st == null or not _clear_shore(p.x, p.y):
+			if st:
+				st.free()   # a clone that is never added to the tree leaks its meshes at exit
 			continue
 		st.position = Vector3(p.x, -0.02, p.y)
 		st.rotation.y = _rng.randf() * 6.0
@@ -266,6 +268,8 @@ func _build_shore() -> void:
 			var p := edge(stand[0] + (_rng.randf() - 0.5) * stand[2] * 4.0, 0.95 + _rng.randf() * 0.1)
 			var rd := clone("pond", "Pond_reedsB" if i % 3 == 2 else "Pond_reedsA")
 			if rd == null or not _clear_shore(p.x, p.y):
+				if rd:
+					rd.free()
 				continue
 			rd.position = Vector3(p.x, -0.02, p.y)
 			rd.rotation.y = _rng.randf() * 6.0
@@ -274,7 +278,10 @@ func _build_shore() -> void:
 	for i in 9:   # frozen grass poking through
 		var p := edge(_rng.randf() * TAU, 1.12 + _rng.randf() * 0.12)
 		var g := clone("pond", "Pond_reedsB")
-		if g and _clear_shore(p.x, p.y):
+		if g and not _clear_shore(p.x, p.y):
+			g.free()
+			g = null
+		if g:
 			g.position = Vector3(p.x, -0.03, p.y)
 			g.rotation.y = _rng.randf() * 6.0
 			g.scale = Vector3(0.7, 0.5 + _rng.randf() * 0.3, 0.7)
