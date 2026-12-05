@@ -1,5 +1,7 @@
 # Port status: who is doing what
 
+**Taking over mid-port? Read `HANDOFF.md` first.**
+
 The live list of the phase 2 port PRs (`PORT.md` has what each one is). Anyone, Kevin, Christian or either Claude, can
 pick up from here. Update this file when a PR opens, merges or changes hands.
 
