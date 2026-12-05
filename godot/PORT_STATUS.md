@@ -31,11 +31,9 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 14 | Visitors outside | `claude/port-visitors-fcbac6` | #99 | in review |
 | 16 | The pond and fishing | `claude/port-pond-1a5973` | #97 | in review |
 | 19 | Decorating and movable decor | `claude/port-decor-7c5c09` | #100 | in review |
-| 13 | Story beats and specials | | | not started (needs 12) |
-| 15 | Snow and the yard | | | not started |
+| 13 | Story beats and specials | `claude/port-story-89e53d` | #104 | draft |
+| 15 | Snow and the yard | `claude/port-yard-e2cbb8` | #103 | in review |
 | 17 | Outbuildings | `claude/port-outbuildings-3b6950` | #102 | in review |
-| 15 | Snow and the yard | `claude/port-yard-e2cbb8` | #103 | in review (draft) |
-| 17 | Outbuildings | | | not started |
 | 18 | The notebook | | | not started |
 | 20, 22, 23 | Tutorial, audio, parity playtest | | | not started |
 | - | Restyle panels ported before the UI-parity rule | | | not started |
