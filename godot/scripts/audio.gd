@@ -46,6 +46,12 @@ func _ready() -> void:
 		var d = JSON.parse_string(f.get_as_text())
 		if d is Dictionary:
 			index = d
+	# Load every baked variant on worker threads now, so the first chop or knock does not hitch on a disk read.
+	for name in index:
+		for i in int(index[name]):
+			var path := "%s%s_%d.wav" % [BAKED, name, i]
+			if ResourceLoader.exists(path):
+				ResourceLoader.load_threaded_request(path)
 	for k in POOL:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"

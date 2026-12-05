@@ -45,6 +45,8 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	clone_item("", false)   # load both model files now, not on the first pick-up
+	clone_item("", true)
 	var layer := CanvasLayer.new()
 	layer.layer = 1   # over the 3D world, under the HUD (layer 2)
 	add_child(layer)
