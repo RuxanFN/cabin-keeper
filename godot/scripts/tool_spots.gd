@@ -63,6 +63,8 @@ func _spot(at: Vector3, flag: String, tool: String, take: String, put: String, t
 	u.label = func():
 		if not GameState.g.get(flag, false):
 			return take
+		if tool == "axe" and (GameState.n.get("log", false) or GameState.n.get("blockLog", false)):
+			return ""   # a log is waiting: the block is for chopping (chopping.gd)
 		return put if GameState.n.get("sel") == tool and not GameState.n.get("handsFree", false) else ""   # only the one in your hands goes back
 	u.used.connect(func(_p):
 		if GameState.g.get(flag, false):

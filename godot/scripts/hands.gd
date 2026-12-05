@@ -11,7 +11,7 @@ const ARM_SCALE := 1.7                           ## held things are drawn a bit 
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
 const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
-const NAMES := {"axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
+const NAMES := {"log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
 ## 1.0 SEATS_FP: holds worked out from the model itself, so the mitten closes round the real handle. `part`/`toward` are
 ## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
 const SEATS_FP := {
@@ -23,6 +23,7 @@ const SEATS_FP := {
 static var _roots := {}   ## items / extras glTF scenes, instanced once and cloned from
 
 var held_key := ""
+var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
 var held: Node3D = null
 var _hand: Node3D
 var _cam: Camera3D
@@ -140,6 +141,8 @@ func inv_items() -> Array:
 		a.append("shovel")
 	if g.get("hasRod"):
 		a.append("rod")
+	if GameState.n.get("log"):
+		a.append("log")   # a log carried from the woodpile (1.0 invItems)
 	if GameState.n.get("lantern"):
 		a.append("lantern")
 	return a
@@ -285,9 +288,15 @@ func _light_it() -> void:
 
 
 func _animate(key: String) -> void:
-	if key == "axe":   # at rest the axe breathes a little (the swing is the chopping PR's)
+	if key == "axe":   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
 		var pivot := held.get_node("pivot") as Node3D
-		_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
+		if axe_pose.is_empty():
+			_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
+		else:
+			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz))
+			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z)
+			if not _grip.is_empty():
+				_grip["wrist"] = float(axe_pose.w)
 	_follow_grip()
 
 
@@ -324,6 +333,14 @@ func _build(key: String) -> Node3D:
 			r.basis = Basis.from_euler(Vector3(-0.5, 0.1, 0.12), EULER_ORDER_XYZ) * Basis.from_scale(Vector3.ONE * 0.55)
 			r.position = Vector3(0, -0.1, 0.02)
 			pivot.add_child(r)
+		"log":
+			var o := clone_item("Item_log")
+			if o == null:
+				return null
+			o.scale = Vector3.ONE * 0.62
+			o.rotation = Vector3(0.3, 0.9, 0.25)
+			o.position = Vector3(0.02, -0.05, 0.02)
+			g.add_child(o)
 		"lantern":
 			var l := clone_item("Item_lantern")
 			if l == null:
@@ -389,6 +406,11 @@ func _build_shovel(g: Node3D) -> bool:
 
 ## Mittens for what was just built (1.0 addArms).
 func _dress(g: Node3D, key: String) -> void:
+	if key == "log":   # carried in the right fist (1.0 HANDS.log)
+		var la := _make_arm({"at": Vector3(0.07, -0.04, 0.06), "dir": Vector3(0.5, -0.45, 0.8), "roll": 1.5, "pose": "grip"}, false)
+		if la:
+			g.add_child(la)
+		return
 	if g.has_meta("arms"):
 		var host := g.get_node("spivot")
 		for spec in g.get_meta("arms"):
@@ -605,8 +627,8 @@ static func _closest_on_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> V
 # ---------------------------------------------------------------- poses (1.0 applyAxePose, turnAboutGrip, followGrip)
 
 ## Tip the axe about the hand's grip, so the fist stays put while the tool turns in it.
-func _pose_axe(pivot: Node3D, rx: float) -> void:
-	pivot.quaternion = Quaternion(Vector3.RIGHT, rx)
+func _pose_axe(pivot: Node3D, rx: float, rz := 0.0) -> void:
+	pivot.quaternion = Quaternion(Basis.from_euler(Vector3(rx, 0, rz), EULER_ORDER_XYZ))
 	if _grip.is_empty():
 		return
 	if not _grip.has("base"):
