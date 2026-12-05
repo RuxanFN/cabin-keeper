@@ -39,6 +39,8 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | - | Restyle panels ported before the UI-parity rule | | | not started |
 | 16 | The pond and fishing | `claude/port-pond-1a5973` | #97 | in review |
 | 11-15, 17-20, 22, 23 | | | | not started |
+| 11 | Biscuit the cat | `claude/port-cat-0d5bed` | #98 | in review |
+| 12-20, 22, 23 | | | | not started |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.
 

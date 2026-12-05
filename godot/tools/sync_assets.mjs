@@ -7,6 +7,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const from = path.join(here, '..', '..', 'cabin-keeper', 'assets');
 const to = path.join(here, '..', 'assets', 'models');
 for (const name of ['cabin', 'people', 'trees', 'furniture', 'decor', 'extras', 'items', 'props', 'pond']) {
+for (const name of ['cabin', 'people', 'trees', 'furniture', 'decor', 'extras', 'items', 'props', 'cat']) {
   fs.copyFileSync(path.join(from, name + '.json'), path.join(to, name + '.gltf'));
   console.log('copied', name + '.gltf');
 }

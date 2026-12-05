@@ -1,0 +1,166 @@
+extends Node
+## `--check` for port PR 11: Biscuit is in the inn and publishes `n.cat_pos`; the floor grid sees furniture; E pets her three
+## times (counters, hearts, no huff); she is sent to the window sill (hops up) and back to the rug; hold E lifts her, E on a
+## seated guest who wants to meet her sets her down beside them and ticks the "cat" wish; a kitten is petted and named.
+## Called by main.gd before the guests check; run() returns "" or why it failed.
+
+const GUEST_SRC := "extends Node3D\nvar state := \"sitting\"\nvar lying := false\nvar pet_near := false\nvar data := {\"name\": \"Stub\"}\nvar done := []\nvar knock_at := INF\nfunc pending() -> Array:\n\treturn [] if done.has(\"cat\") else [\"cat\"]\nfunc need_done(k, _q := false) -> bool:\n\tdone.append(k)\n\treturn true\n"
+
+var _player: Node3D
+var _inn: Node3D
+var _cat: Cat
+
+
+func run(host: Node, player: Node3D, inn: Node3D) -> String:
+	host.add_child(self)
+	_player = player
+	_inn = inn
+	_cat = inn.get_node_or_null("Cat")
+	if _cat == null:
+		return "no Cat under the inn"
+	var keep_g: Dictionary = GameState.g
+	var keep_n: Dictionary = GameState.n
+	GameState.g = GameState.fresh_game()
+	GameState.n = GameState.fresh_night()
+	GameState.n.fire = 70.0
+	_cat.place_cat()
+	Engine.time_scale = 4.0
+	var why := await _run(host)
+	Engine.time_scale = 1.0
+	GameState.g = keep_g
+	GameState.n = keep_n
+	_cat.carried = false
+	_cat.place_cat()
+	queue_free()
+	return why
+
+
+func _frames(k: int) -> void:
+	for i in k:
+		await get_tree().process_frame
+
+
+## Waits (real time) until cond is true; false after `secs`.
+func _until(cond: Callable, secs: float) -> bool:
+	var end := Time.get_ticks_msec() + int(secs * 1000.0)
+	while Time.get_ticks_msec() < end:
+		if cond.call():
+			return true
+		await get_tree().process_frame
+	return cond.call()
+
+
+func _stand_by(offset: Vector3) -> void:
+	_player.global_position = _inn.to_global(Vector3(_cat.position.x, 0.05, _cat.position.z) + offset)
+
+
+func _run(host: Node) -> String:
+	await _frames(8)
+	if not (GameState.n.get("cat_pos") is Vector3) or GameState.n.cat_pos.distance_to(_cat.global_position) > 0.01:
+		return "n.cat_pos is %s, she is at %s" % [GameState.n.get("cat_pos"), _cat.global_position]
+	if _cat._blk.is_empty():
+		_cat.is_free(0.0, 0.0)
+	var blocked := 0
+	for c in _cat._blk:
+		blocked += c
+	if blocked < 40 or blocked > _cat._blk.size() / 2:
+		return "the floor grid has %d of %d cells blocked" % [blocked, _cat._blk.size()]
+	if not _cat.is_free(Cat.HUB.x, Cat.HUB.z, .2):
+		return "the hub is not free floor"
+	# ---- petting: three E presses, each a tap
+	_cat.pose = "sit"
+	_cat.timer = 99.0
+	_stand_by(Vector3(1.0, 0, 0.4))
+	await _frames(3)
+	var p := _cat.usable.prompt_for(_player)
+	if not p.begins_with("E: Pet"):
+		return "pet prompt was '%s'" % p
+	for i in 3:
+		_cat.usable.interact(_player)
+		await _frames(4)
+		if int(GameState.g.petted) != i + 1:
+			return "pet %d did not count (g.petted %s)" % [i + 1, GameState.g.petted]
+	if int(GameState.n.petCount) != 3 or not GameState.n.petted:
+		return "n.petCount %s after three pets" % GameState.n.petCount
+	if _cat.mood != "happy" or float(GameState.g.trust) <= .2:
+		return "petting left her %s with trust %s" % [_cat.mood, GameState.g.trust]
+	# ---- getting around: up to the window sill, then down to the rug
+	_cat.pet_t = 0.0
+	_cat.timer = 99.0
+	_player.global_position = _inn.to_global(Vector3(1.5, 0.05, 1.8))
+	_cat.go_to("window")
+	if not await _until(func(): return _cat.path.is_empty() and _cat.hop.is_empty() and _cat.position.y > .9, 30.0):
+		return "she never reached the window sill (at %s, path %d)" % [_cat.position, _cat.path.size()]
+	_cat.go_to("rug")
+	if not await _until(func(): return _cat.path.is_empty() and _cat.hop.is_empty() and _cat.position.y < .05 and _cat.position.distance_to(Vector3(-.2, 0, -1.25)) < .2, 30.0):
+		return "she never got back to the rug (at %s)" % _cat.position
+	# ---- picking her up: hold E, then introduce her to a guest who wants to meet her
+	var gs := GDScript.new()
+	gs.source_code = GUEST_SRC
+	gs.reload()
+	var guest := Node3D.new()
+	guest.set_script(gs)
+	guest.add_to_group("guests")
+	host.add_child(guest)
+	guest.global_position = _inn.to_global(Vector3(-1.3, 0, 1.9))
+	_cat.pet_t = 0.0
+	_cat.timer = 99.0
+	_cat.act = ""
+	_stand_by(Vector3(0.8, 0, 0.3))
+	await _frames(3)
+	_cat.usable.interact(_player)   # a guest wants to meet her: E picks her up at once
+	await _frames(3)
+	if not _cat.carried:
+		return "E did not pick her up for a guest who wants the cat"
+	_player.global_position = _inn.to_global(Vector3(-1.3, 0.05, 1.3))
+	await _frames(3)
+	var ev := InputEventAction.new()
+	ev.action = "interact"
+	ev.pressed = true
+	_cat._input(ev)
+	await _frames(3)
+	if _cat.carried or not guest.done.has("cat") or not guest.pet_near:
+		return "introducing her to the guest did not work (carried %s, wishes %s)" % [_cat.carried, guest.done]
+	if _cat.position.distance_to(Vector3(-1.3, 0, 1.9)) > 1.2:
+		return "she was set down %.2f m from the guest" % _cat.position.distance_to(Vector3(-1.3, 0, 1.9))
+	guest.remove_from_group("guests")
+	guest.queue_free()
+	# ---- the timing bar: hold E on her until she lifts
+	_cat.timer = 99.0
+	_stand_by(Vector3(0.8, 0, 0.3))
+	await _frames(3)
+	_cat.usable.interact(_player)
+	Input.action_press("interact")
+	var bar := await _until(func(): return _cat._bar.visible, 3.0)
+	if not bar:
+		Input.action_release("interact")
+		return "the pick-up bar never showed while E was held"
+	if not await _until(func(): return _cat.carried, 3.0):
+		Input.action_release("interact")
+		return "holding E did not pick her up"
+	Input.action_release("interact")
+	await _frames(3)
+	if _cat.global_position.distance_to(_player.cam.global_position) > 1.0:
+		return "carried, she is %.2f m from your eyes" % _cat.global_position.distance_to(_player.cam.global_position)
+	if _cat._bar.visible or not _cat.carried:
+		return "the bar stayed up or she dropped when E was let go"
+	_cat.put_down()
+	if _cat.carried:
+		return "put_down left her carried"
+	# ---- a kitten
+	GameState.g.kittens = 1
+	_cat.sync_kittens()
+	await _frames(5)
+	if _cat.kittens.list.size() != 1:
+		return "no kitten after g.kittens = 1"
+	var k: Dictionary = _cat.kittens.list[0]
+	_player.global_position = _inn.to_global(k.o.position + Vector3(.7, 0.05, 0))
+	await _frames(3)
+	var kp := _cat.kittens.usable.prompt_for(_player)
+	if not kp.begins_with("E: Pet"):
+		return "kitten prompt was '%s'" % kp
+	_cat.kittens.usable.interact(_player)
+	if k.name == "" or GameState.g.kittenNames[0] != k.name:
+		return "petting the kitten did not name it"
+	print("cat ok: petted x3, window and back, lifted, introduced, kitten %s" % k.name)
+	return ""
