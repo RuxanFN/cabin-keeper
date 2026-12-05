@@ -21,6 +21,7 @@ func _ready() -> void:
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
+	add_child(Visitors.new($Inn))   # the mail carrier and crates, porch animals and the Yeti, NPC footprints (port PR 14)
 	var board := UpgradeBoard.new($Inn)   # B: the upgrade board (port PR 10)
 	add_child(board)
 	_ground()

@@ -249,6 +249,9 @@ func _ang_diff(a: float, b: float) -> float:
 
 ## 1.0 gait(): a stride worked out from the walking speed and leg length so the planted foot stays put; W.ph counts the cycle.
 func gait(W: Dictionary, dt: float, v: float) -> void:
+	if data.get("look", {}).get("costume", "") == "snowman":
+		Visitors.hop_gait(self, W, dt, v)   # port PR 14: no legs, so he hops
+		return
 	var amp := _smooth01(v / 0.85)
 	var rate := 2.2 + v * 3.8
 	var L := 0.64 * scale.y
@@ -260,6 +263,8 @@ func gait(W: Dictionary, dt: float, v: float) -> void:
 		var s := sin(ph)
 		var swing := maxf(0.0, -cos(ph - 0.2))
 		var w := atan2(sin(ph), cos(ph))
+		if NpcPrints.planted(W, i, w) and amp > 0.3:
+			NpcPrints.foot_down(self, legs[i], step_len * 0.5, i, amp)   # a print and a footstep as the foot lands (port PR 14)
 		var hip: float
 		if absf(w) <= PI / 2.0:
 			hip = asin(clampf(w / (PI / 2.0) * sin(hip_a), -1.0, 1.0))

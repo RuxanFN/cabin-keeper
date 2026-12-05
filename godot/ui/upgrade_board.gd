@@ -160,6 +160,7 @@ func _build() -> void:
 				first = b
 			if u.id == focus_id:
 				focus_btn = b
+	_list.add_child(Visitors.supply_row(self))   # the Supplies row: a crate of pantry baskets, Hob brings it (port PR 14)
 	# 1.0 keeps the cursor on the next buyable row after a purchase
 	var target := focus_btn if focus_btn and not focus_btn.disabled else first
 	if target:

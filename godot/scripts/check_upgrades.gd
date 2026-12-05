@@ -110,7 +110,7 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	board.open()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var rows := board._list.find_children("*", "Button", true, false)
+	var rows := board._list.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("id"))   # the Supplies row (PR 14) has none
 	if not GameState.ui_open or rows.size() != COUNT:
 		return "the board showed %d buy buttons (ui_open %s)" % [rows.size(), GameState.ui_open]
 	var affordable := rows.filter(func(b): return not b.disabled).size()
