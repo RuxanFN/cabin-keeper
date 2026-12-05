@@ -34,6 +34,7 @@ var bucket_in: Node3D
 var fishing: Fishing
 var sky: NightSky
 var _t := 0.0
+var _bob_amp := 0.0
 var _rings := 0
 var _ring_data: PackedVector4Array
 var _shadows: Array[MeshInstance3D] = []
@@ -367,7 +368,7 @@ func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock:
 	brazier_light.light_energy = 0.0
 	brazier_light.position = Vector3(0, 1.0, 0)
 	b.add_child(brazier_light)
-	var u := _usable(b.position + Vector3(0, 0.5, 0), 2.0, 0.6)
+	var u := _usable(b.position + Vector3(0, 0.5, 0), 1.4, 0.6)
 	u.label = func():
 		if GameState.n.get("brazier"):
 			return "Brazier: stay close and keep warm"
@@ -544,12 +545,13 @@ func _process(dt: float) -> void:
 		r.visible = not GameState.g.get("hasRod")
 	var fi := fishing
 	var bobbing: bool = fi != null and fi.on and fi.phase != "cast"
-	var amp: float = float(water_mat.get_shader_parameter("uBobAmp"))
+	var amp := _bob_amp
 	var goal := 0.0
 	if bobbing:
 		goal = 0.9 if fi.phase == "reel" else (1.0 if fi.phase == "bite" else 0.35)
 	water_mat.set_shader_parameter("uTime", _t)
-	water_mat.set_shader_parameter("uBobAmp", lerpf(amp, goal, minf(1.0, dt * 3.0)))
+	_bob_amp = lerpf(amp, goal, minf(1.0, dt * 3.0))
+	water_mat.set_shader_parameter("uBobAmp", _bob_amp)
 	if bobbing:
 		water_mat.set_shader_parameter("uBob", fi.at)
 	water_mat.set_shader_parameter("uGlowAmt", (0.45 + sin(_t * 9.0) * 0.05) if lit else 0.0)

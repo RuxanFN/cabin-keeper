@@ -21,6 +21,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.g.up = {"fishstew": 1}
 	GameState.n = GameState.fresh_night()
 	_p = Pond.new()
+	_p.name = "Pond"
 	inn.add_child(_p)
 	_f = _p.fishing
 	var why := await _run()
@@ -169,7 +170,7 @@ func _run() -> String:
 		return "no brazier prompt (got '%s')" % o[0]
 	o[1].interact(_player)
 	GameState.n["body"] = 40.0
-	await _frames(40)
+	await get_tree().create_timer(1.0).timeout
 	if not GameState.n.brazier or GameState.n.wood != 1 or not _p.flames.visible or _p.brazier_light.light_energy < 0.5 or float(GameState.n.body) <= 41.0:
 		return "the brazier: lit %s, wood %s, flames %s, light %.2f, body %.1f" % [GameState.n.brazier, GameState.n.wood, _p.flames.visible, _p.brazier_light.light_energy, GameState.n.body]
 	print("pond check ok")
