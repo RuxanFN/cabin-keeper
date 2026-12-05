@@ -96,29 +96,7 @@ func _build_world() -> void:
 	add_child(_cam)
 	_cam.make_current()
 	_drift(0.0)
-	var snow := CPUParticles3D.new()
-	snow.amount = 700
-	snow.lifetime = 9.0
-	snow.preprocess = 9.0
-	snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	snow.emission_box_extents = Vector3(18, 0.5, 18)
-	snow.direction = Vector3.DOWN
-	snow.spread = 8.0
-	snow.gravity = Vector3(0.3, -0.6, 0.1)
-	snow.initial_velocity_min = 0.2
-	snow.initial_velocity_max = 0.6
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.05, 0.05)
-	var qm := StandardMaterial3D.new()
-	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	qm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	qm.albedo_color = Color(1, 0.97, 0.93, 0.85)
-	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	quad.material = qm
-	snow.mesh = quad
-	snow.position = Vector3(0, 9, 0)
-	_cam.add_child(snow)
-	snow.position = Vector3(0, 7, -6)
+	# the Snowfall node added to the inn above is 1.0's snow; the spike's square billboard flakes drew screen-sized squares when one drifted past the camera
 
 
 ## 1.0's title camera: a slow drift in front of the cabin, aimed left of it so the cabin sits right of the menu.
