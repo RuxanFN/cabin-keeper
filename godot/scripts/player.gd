@@ -15,6 +15,8 @@ var _target: Node = null
 var seated := false
 var crouch := 0.0      ## 0 standing .. 1 crouched
 var crouching := false ## wants to crouch (C held); the check sets it too
+var _fall := 0.0     ## fastest downward speed since leaving the floor
+var _space_held := false
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
@@ -86,6 +88,16 @@ func _physics_process(dt: float) -> void:
 		return
 	if not is_on_floor():
 		velocity.y -= _gravity * dt
+		_fall = minf(_fall, velocity.y)
+	elif _fall < -2.0:   # 1.0: a landing harder than 2 m/s thumps
+		Sfx.land(global_position)
+		_fall = 0.0
+	else:
+		_fall = 0.0
+	if is_on_floor() and crouch < 0.4 and not GameState.ui_open and Input.is_physical_key_pressed(KEY_SPACE) and not _space_held:
+		velocity.y = 3.3   # 1.0 Space
+		Sfx.play("jump")
+	_space_held = Input.is_physical_key_pressed(KEY_SPACE)
 	crouch = lerpf(crouch, 1.0 if crouching else 0.0, 1.0 - pow(0.0004, dt))
 	var h := snappedf(1.7 - crouch * 0.5, 0.01)   # shortcut: standing up isn't blocked by a low ceiling
 	if not is_equal_approx(_shape.shape.height, h):   # resizing the shape every frame makes the physics server rebuild it

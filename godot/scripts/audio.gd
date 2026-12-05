@@ -159,6 +159,14 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 			kind = "step_boards"
 	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0)
 	play(kind, at if npc or vol != 1.0 else null, v)
+	if (kind == "step_dock" and randf() < 0.2) or (kind == "step_in" and not npc and vol == 1.0 and randf() < 0.08):
+		play("creak_small")   # 1.0: the dock complains now and then, and so do the cabin's own boards under the keeper
+
+
+func land(at: Vector3) -> void:
+	var inn := _inn()
+	var q := inn.to_local(at) if inn else at
+	play("land_out" if Fire.outside_at(q.x, q.z) else "land_in")
 
 
 func voice(base := 440.0) -> void:   ## 1.0 SFX.voice(base): a talking blip on the Voice bus at the speaker's pitch
