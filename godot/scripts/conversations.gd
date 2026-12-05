@@ -9,8 +9,13 @@ extends CanvasLayer
 
 const CPS_THEM := 38.0
 const CPS_YOU := 60.0
-const CREAM := Color("#FFF6E8")
-const GOLD := Color("#F2C14E")
+## 1.0's `.convo` CSS, in px at the 1280x720 base size: width 820 (content-box, so 900 with the padding), padding 26 40 14,
+## bottom max(7vh, 40px).
+const WIDTH := 900.0
+const PAD := [26.0, 40.0, 14.0]
+const BOTTOM := 50.0
+const YOU_WHO := Color("#BFD8EC")
+const YOU_LINE := Color("#E8F0F8")
 
 var on := false
 var g: Guest = null
@@ -22,11 +27,16 @@ var sel := 0
 var ease := 0.0
 var _done := Callable()
 var _start_frame := -1
+var _panel: MarginContainer
+var _back: TextureRect
 var _who: Label
+var _role: Label
 var _line: Label
 var _more: Label
 var _opts: VBoxContainer
 var _hint: Label
+var _tw: Tween
+var _opts_gap: Control
 
 
 func _ready() -> void:
@@ -36,44 +46,71 @@ func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = load("res://ui/theme.tres")
 	add_child(root)
+	_back = UiStyle.backdrop()   # 1.0 .convo::before, inset -30 -80 -20 round the panel (kept there in _process)
+	root.add_child(_back)
+	_panel = MarginContainer.new()   # as tall as its text, growing up from 50px over the bottom edge
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.anchor_left = 0.5
+	_panel.anchor_right = 0.5
+	_panel.anchor_top = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = -WIDTH / 2.0
+	_panel.offset_right = WIDTH / 2.0
+	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_panel.offset_top = -BOTTOM
+	_panel.offset_bottom = -BOTTOM
+	_panel.add_theme_constant_override("margin_top", PAD[0])
+	_panel.add_theme_constant_override("margin_left", PAD[1])
+	_panel.add_theme_constant_override("margin_right", PAD[1])
+	_panel.add_theme_constant_override("margin_bottom", PAD[2])
+	root.add_child(_panel)
 	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	col.custom_minimum_size = Vector2(900, 0)
-	col.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	col.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	col.offset_left = -450
-	col.offset_right = 450
-	col.offset_bottom = -48
-	col.alignment = BoxContainer.ALIGNMENT_END
-	col.add_theme_constant_override("separation", 6)
-	root.add_child(col)
-	_who = _label(16, GOLD)
-	_line = _label(22, CREAM)
+	col.add_theme_constant_override("separation", 0)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(col)
+	# .cvwho: the name in Silkscreen 17px gold, the role beside it in Nunito 800 12px caps
+	var who := HBoxContainer.new()
+	who.alignment = BoxContainer.ALIGNMENT_CENTER
+	who.add_theme_constant_override("separation", 12)
+	_who = UiStyle.label(UiStyle.PIXEL, 17, UiStyle.GOLD, 0.08)
+	_role = UiStyle.label(UiStyle.UI_800, 12, Color(UiStyle.CREAM_2, 0.8), 0.06)
+	who.add_child(_who)
+	who.add_child(_role)
+	col.add_child(who)
+	col.add_child(_gap(8))
+	# .cvline: Nunito 800 21px, line-height 1.5, at least 64px tall
+	_line = UiStyle.label(UiStyle.UI_800, 21, UiStyle.CREAM)
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_line.add_theme_constant_override("line_spacing", 3)
+	_line.custom_minimum_size.y = 64
+	_line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	col.add_child(_line)
+	# .cvopts: a column, 6px apart, 10px under the line
 	_opts = VBoxContainer.new()
-	_opts.add_theme_constant_override("separation", 4)
-	_more = _label(14, GOLD)
-	_more.text = "E"
-	_hint = _label(12, Color(CREAM, 0.7))
-	for c in [_who, _line, _opts, _more, _hint]:
-		col.add_child(c)
+	_opts.add_theme_constant_override("separation", 6)
+	_opts_gap = _gap(10)
+	col.add_child(_opts_gap)
+	col.add_child(_opts)
+	col.add_child(_gap(8))
+	# .cvfoot: Silkscreen 11px, .08em, at 60%, "Click or E" and the hint 18px apart
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 18)
+	foot.modulate.a = 0.6
+	_more = UiStyle.label(UiStyle.PIXEL, 11, UiStyle.CREAM, 0.08)
+	_more.text = "Click or E"
+	_hint = UiStyle.label(UiStyle.PIXEL, 11, UiStyle.CREAM, 0.08)
+	foot.add_child(_more)
+	foot.add_child(_hint)
+	col.add_child(foot)
 
 
-func _label(size: int, col: Color) -> Label:
-	var l := Label.new()
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", col)
-	_glow(l)
-	return l
-
-
-## The house look: cream pixel text with a soft dark glow.
-static func _glow(l: Label) -> void:
-	l.add_theme_color_override("font_outline_color", Color(0.12, 0.08, 0.07, 0.85))
-	l.add_theme_constant_override("outline_size", 8)
+func _gap(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = h
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
 
 
 func start(guest: Guest, script: Array, done := Callable()) -> bool:
@@ -90,6 +127,7 @@ func start(guest: Guest, script: Array, done := Callable()) -> bool:
 	GameState.n["convoOn"] = true
 	g.bubble.hide_all()
 	visible = true
+	_slide(10.0, 0.0, 0.0, 1.0, 0.3)   # 1.0 cvIn
 	_next()
 	return true
 
@@ -126,8 +164,13 @@ func _next() -> void:
 	shown = 0.0
 	if st.who == "them" and st.mood != "":
 		g.convo_mood = st.mood
-	_who.text = "You" if st.who == "you" else "%s  ·  %s" % [g.data.name, g.data.get("role", "")]
-	_who.add_theme_color_override("font_color", CREAM if st.who == "you" else GOLD)
+	var you: bool = st.who == "you"
+	_who.text = "You" if you else String(g.data.name)
+	_role.text = "" if you else String(g.data.get("role", "")).to_upper()
+	_role.visible = not you
+	_who.add_theme_color_override("font_color", YOU_WHO if you else UiStyle.GOLD)
+	_line.add_theme_font_override("font", UiStyle.font(UiStyle.UI_800_I if you else UiStyle.UI_800, 21))
+	_line.add_theme_color_override("font_color", YOU_LINE if you else UiStyle.CREAM)
 	_clear_opts()
 	_hint.text = ""
 
@@ -136,27 +179,53 @@ func _ask(o: Array) -> void:
 	opts = o
 	sel = 0
 	_clear_opts()
-	for i in o.size():
-		var b := Label.new()
-		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_font_size_override("font_size", 18)
-		_glow(b)
-		_opts.add_child(b)
+	for i in o.size():   # .cvopt: Nunito 800 17px, its number in Silkscreen 13px gold at 85%, 10px before the text
+		var box := PanelContainer.new()
+		box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		var arrow := UiStyle.label(UiStyle.UI_800, 17, UiStyle.GOLD)
+		arrow.text = "\u25B8  "
+		var num := UiStyle.label(UiStyle.PIXEL, 13, Color(UiStyle.GOLD, 0.85))
+		num.text = str(i + 1)
+		num.custom_minimum_size.x = num.get_minimum_size().x + 10
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var txt := UiStyle.label(UiStyle.UI_800, 17, UiStyle.CREAM_2)
+		txt.text = String(o[i][0])
+		for c in [arrow, num, txt]:
+			row.add_child(c)
+		box.add_child(row)
+		_opts.add_child(box)
+	_opts_gap.visible = true
 	_paint_opts()
 	_hint.text = "1-%d or W/S, then E" % o.size()
 
 
 func _clear_opts() -> void:
+	_opts_gap.visible = false
 	for c in _opts.get_children():
 		_opts.remove_child(c)
 		c.queue_free()
 
 
+## .cvopt.sel: cream text, a faint gold pill (rgba(255,210,122,.1), radius 8, padding 3 14), the arrow, scaled 1.04.
 func _paint_opts() -> void:
 	for i in _opts.get_child_count():
-		var b: Label = _opts.get_child(i)
-		b.text = ("> %d  %s <" if i == sel else "%d  %s") % [i + 1, opts[i][0]]
-		b.add_theme_color_override("font_color", GOLD if i == sel else CREAM)
+		var box: PanelContainer = _opts.get_child(i)
+		var on_it := i == sel
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1.0, 0.82, 0.48, 0.1 if on_it else 0.0)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 3
+		sb.content_margin_bottom = 3
+		box.add_theme_stylebox_override("panel", sb)
+		var row := box.get_child(0)
+		row.get_child(0).visible = on_it
+		(row.get_child(2) as Label).add_theme_color_override("font_color", UiStyle.CREAM if on_it else UiStyle.CREAM_2)
+		box.pivot_offset = box.size / 2.0
+		box.scale = Vector2.ONE * (1.04 if on_it else 1.0)
 
 
 func select(i: int) -> void:
@@ -193,7 +262,7 @@ func end() -> void:
 	on = false
 	opts = null
 	cur = null
-	visible = false
+	_slide(0.0, 8.0, 1.0, 0.0, 0.26, true)   # 1.0 cvOut
 	GameState.ui_open = false
 	GameState.n["convoOn"] = false
 	if is_instance_valid(g):
@@ -203,6 +272,26 @@ func end() -> void:
 	_done = Callable()
 	if done.is_valid():
 		done.call()
+
+
+## 1.0's cvIn / cvOut: a fade with a short slide.
+func _slide(from_y: float, to_y: float, from_a: float, to_a: float, secs: float, hide := false) -> void:
+	if _tw:
+		_tw.kill()
+	_panel.modulate.a = from_a
+	_back.modulate.a = from_a
+	_set_y(from_y)
+	_tw = create_tween().set_parallel()
+	_tw.tween_property(_panel, "modulate:a", to_a, secs)
+	_tw.tween_property(_back, "modulate:a", to_a, secs)
+	_tw.tween_method(_set_y, from_y, to_y, secs)
+	if hide:
+		_tw.chain().tween_callback(func(): if not on: visible = false)
+
+
+func _set_y(dy: float) -> void:
+	_panel.offset_bottom = -BOTTOM + dy
+	_panel.offset_top = _panel.offset_bottom
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -229,6 +318,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
+	_back.position = _panel.position + Vector2(-80, -30)
+	_back.size = _panel.size + Vector2(160, 50)
 	if not on:
 		return
 	if not is_instance_valid(g) or g.state == "none":   # they left mid-sentence
@@ -238,7 +329,7 @@ func _process(dt: float) -> void:
 	if cur != null and shown < cur.text.length():
 		shown = minf(cur.text.length(), shown + dt * (CPS_YOU if cur.who == "you" else CPS_THEM))
 	_line.text = "" if cur == null else (cur.text if opts != null else cur.text.substr(0, int(shown)))
-	_more.visible = opts == null and cur != null and shown >= cur.text.length()
+	_more.modulate.a = 1.0 if opts == null and cur != null and shown >= cur.text.length() else 0.0   # CSS visibility: keeps its room
 	if ease > 0.0:   # the view eases round to their face for the first moment
 		ease -= dt
 		var p = g.mgr.player()
