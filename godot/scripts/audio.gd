@@ -134,6 +134,24 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX") -> 
 	p.play()
 
 
+## 1.0 SFX.step: boots on the swept porch, the dock, snow or floorboards. `at` is a world position; `vol` carries
+## 1.0's crouch (.45), run (1.2) and NPC scale. Someone else's foot plays from where it lands.
+## shortcut: no snow-depth test (the porch is always boards, the yard always the shallow crunch), no stereo pan.
+func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) -> void:
+	var inn := _inn()
+	var q := inn.to_local(at) if inn else at
+	var out := Fire.outside_at(q.x, q.z)
+	var kind := "step_in"
+	if out:
+		kind = "step_out"
+		if absf(q.x - Pond.DOCK_X) < 0.7 and q.z < Pond.DOCK0 + 0.3 and q.z > Pond.DOCK1 - 0.3:
+			kind = "step_dock"
+		elif q.x > -4.6 and q.x < 4.6 and q.z > 3.1 and q.z < 5.35:
+			kind = "step_boards"
+	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0)
+	play(kind, at if npc or vol != 1.0 else null, v)
+
+
 func voice(base := 440.0) -> void:   ## 1.0 SFX.voice(base): a talking blip on the Voice bus at the speaker's pitch
 	play("blip", null, 1.0, clampf(base / 440.0 * randf_range(0.82, 1.18), 0.4, 2.5), "Voice")
 

@@ -499,6 +499,7 @@ func eat_cookie() -> bool:
 	if int(n.get("cookies", 0)) <= 0:
 		return false
 	n["cookies"] = int(n.cookies) - 1
+	Sfx.play("munch")
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + 15.0)
 	note(("Still warm. %d left." % n.cookies) if n.cookies > 0 else "The last cookie. Worth it.")
 	return true
@@ -509,6 +510,7 @@ func sip_cocoa() -> bool:
 	if not n.get("cup"):
 		return false
 	n["cup"] = false
+	Sfx.play("sip")
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + {"deluxe": 60.0, "perfect": 50.0, "half": 22.0}.get(n.get("cupQ", "ok"), 40.0))
 	n["cozy"] = 90.0
 	n["drankCocoa"] = true

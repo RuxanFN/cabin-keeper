@@ -238,6 +238,7 @@ func do_chop(grade: String) -> void:
 		return
 	n["chops"] = int(n.get("chops", 0)) + 1
 	var clean := grade == "perfect" or grade == "good"
+	Sfx.play("split" if clean else "chop")
 	if clean:
 		n["chops"] = chops_needed()
 		n["cleanSplits"] = int(n.get("cleanSplits", 0)) + 1

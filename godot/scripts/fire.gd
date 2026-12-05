@@ -146,6 +146,10 @@ func toggle_door() -> void:
 
 
 func set_door(open: bool) -> void:
+	if GameState.n.get("live", false) and bool(GameState.n.get("doorOpen", false)) != open:   # 1.0: a creak, and a thud as it shuts
+		Sfx.play("creak")
+		if not open:
+			get_tree().create_timer(0.25).timeout.connect(func(): Sfx.play("thud"))
 	GameState.n["doorOpen"] = open
 	_door_block.collision_layer = 0 if open else DOOR_BLOCK
 	if _door_swing:
