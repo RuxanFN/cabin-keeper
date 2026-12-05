@@ -1,0 +1,1272 @@
+class_name Cat
+extends Node3D
+## Biscuit (1.0 "Biscuit: a small low-poly cat with a mind of her own", CAT, catBrain, catDecide, catHelper, petCat, kittens).
+## A child of the inn, so every position is in the 1.0 cabin's coordinates. She sleeps, wakes, stretches, picks a spot by her
+## needs (energy, hunger, company) and the night (fire, soup, a knock), walks round furniture by free-floor checks and a few
+## waypoints, hops up to the bed, window and rocker, sits by guests, follows you, rubs your legs, climbs in your lap, does the
+## zoomies, and brings you finds. E pets her; hold E to pick her up (the timing bar), E on a guest introduces her. Her body
+## is cat_rig.gd, the kittens are kittens.gd. She writes `GameState.n.cat_pos` (world) every frame for Guests.
+## shortcut: no meow/purr sounds (audio PR), no arms under her when carried (she rides in front of the camera), no
+## "Quests.event("pet")` yet (quests.gd lands in PR 12: the TODO is in `petted()`), kittens come from `GameState.g.kittens`
+## (the night-flow PR sets it on night 13) and `sync_kittens()` makes them.
+
+const HUB := Vector3(.2, 0, .45)
+const BOUNDS := Rect2(-3.62, -2.45, 7.24, 5.3)
+const WP := [Vector3(.2, 0, .45), Vector3(1.25, 0, 1.55), Vector3(-.9, 0, 1.2), Vector3(2.25, 0, -.1), Vector3(-1.05, 0, -.35),
+	Vector3(2.45, 0, .55), Vector3(-2.6, 0, .35), Vector3(1.0, 0, -.75)]
+const DOOR_LOOK := Vector3(1.75, .9, 3.0)
+const GRACE := .22     ## hold E: nothing shows for this long (a tap pets her)
+const HOLD := .75      ## ... then the bar fills and she is lifted
+const FIND_LINES := [
+	["a coin she found under the bed", "coin"],
+	["a perfect pinecone, which she bats across the floor with great pride", ""],
+	["a lost mitten. You put it on. It's still warm from the hearth", "mitten"],
+	["a sprig of wild thyme from somewhere. Every bowl tonight will taste a little better", "thyme"],
+	["one of your own socks, very thoroughly hunted", ""],
+	["a dried flower from the window box. She seems to think it is for you", "flower"],
+	["a shiny fish scale from the bucket", ""],
+]
+const PET_LINES := [" purrs like a tiny engine.", " leans into your hand.", " does a slow blink at you.", " stretches one paw toward the fire."]
+
+var rig: CatRig
+var kittens: Kittens
+var usable: Usable
+var pose := "sleep"
+var path: Array = []            ## [{p: Vector3, hop: bool, small: bool}]
+var hop := {}                   ## {from, to, t, prep, air, arc} while she is in the air
+var timer := 20.0
+var spot := "rug"
+var face := .6
+var pet_t := 0.0
+var meow_t := 8.0
+var following := false
+var energy := .45
+var hunger := .3
+var social := .5
+var speed := 0.0
+var max_sp := .75
+var act := ""
+var act_t := 0.0
+var act_d := 1.0
+var next_ := ""
+var dyn := {}                   ## what she does on arriving at a free spot
+var idle_t := 4.0
+var look_to = null              ## null, "player", a Guest or a Vector3 (cabin space)
+var look_t := 2.0
+var mood := "calm"
+var mood_t := 0.0
+var mouth_t := 0.0
+var pets: Array = []
+var follow_t := 0.0
+var land := 0.0
+var was_outside := false
+var greet_t := 0.0
+var knock_seen := false
+var guest_last = null
+var rub_a := 0.0
+var rub_dir := 1.0
+var rubbing := false
+var follow_route := false
+var wag_boost := 0.0
+var carried := false
+var pet_count := 0
+var last_trust := -99.0
+var chat_t := 0.0
+var fire_warned := false
+var pot_warned := false
+var _hold := -1.0               ## seconds E has been held on her, or -1
+var _blk := PackedByteArray()   ## 0.1 m grid of floor she cannot stand on, built from the physics world
+var _grid_key := ""
+var _rng := RandomNumberGenerator.new()
+var _shadow: MeshInstance3D
+var _bar: Control
+var _fill: ColorRect
+var _fx: Array = []             ## hearts and z's drifting up: [{n: Node3D, v: Vector3, life: float}]
+var _zt := 2.0
+var _clock := 0.0
+static var _heart_tex: ImageTexture
+
+
+func _init() -> void:
+	name = "Cat"
+
+
+func _ready() -> void:
+	_rng.randomize()
+	rig = CatRig.new()
+	add_child(rig.root)
+	_shadow = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(.62, .38)
+	q.orientation = PlaneMesh.FACE_Y
+	_shadow.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = _blob_tex()
+	m.render_priority = 1
+	_shadow.material_override = m
+	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shadow)
+	_shadow.top_level = true
+	usable = Usable.new()
+	usable.position = Vector3(0, .25, 0)
+	usable.radius = 1.7
+	usable.pick_radius = .4
+	usable.label = _prompt
+	usable.used.connect(func(_p): press())
+	add_child(usable)
+	var cl := CanvasLayer.new()
+	cl.layer = 3
+	add_child(cl)
+	_bar = Control.new()
+	_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_bar.position += Vector2(-80, -150)
+	_bar.visible = false
+	cl.add_child(_bar)
+	var back := ColorRect.new()
+	back.color = Color(0, 0, 0, .45)
+	back.size = Vector2(160, 10)
+	_bar.add_child(back)
+	_fill = ColorRect.new()
+	_fill.color = Color("#F2C14E")
+	_fill.size = Vector2(0, 10)
+	_bar.add_child(_fill)
+	var lab := Label.new()
+	lab.text = "Keep holding E to pick her up"
+	lab.theme = load("res://ui/theme.tres")
+	lab.position = Vector2(-40, -26)
+	_bar.add_child(lab)
+	kittens = Kittens.new(self)
+	add_child(kittens)
+	place_cat()
+	add_to_group("cat")
+
+
+static func _blob_tex() -> GradientTexture2D:
+	var gr := Gradient.new()
+	gr.set_color(0, Color(0, 0, 0, .55))
+	gr.set_color(1, Color(0, 0, 0, 0))
+	var t := GradientTexture2D.new()
+	t.gradient = gr
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(.5, .5)
+	t.fill_to = Vector2(1, .5)
+	t.width = 64
+	t.height = 64
+	return t
+
+
+# ---------------------------------------------------------------- the world around her
+
+var n: Dictionary:
+	get: return GameState.n
+
+var g: Dictionary:
+	get: return GameState.g
+
+
+func _player() -> Node3D:
+	return get_tree().get_first_node_in_group("player")
+
+
+func player_local() -> Vector3:
+	var p := _player()
+	return get_parent().to_local(p.global_position) if p else Vector3(0, 0, 9)
+
+
+func inside() -> bool:
+	var v := player_local()
+	return v.x > -4.0 and v.x < 4.0 and v.z > -3.0 and v.z < 3.0
+
+
+func dist_player() -> float:
+	var v := player_local()
+	return Vector2(v.x - position.x, v.z - position.z).length()
+
+
+func busy() -> bool:
+	return not path.is_empty() or not hop.is_empty() or following or act != ""
+
+
+func awake() -> bool:
+	return pose != "sleep"
+
+
+func guests() -> Array:
+	return get_tree().get_nodes_in_group("guests").filter(func(x): return x.has_method("pending"))
+
+
+func gpos(x) -> Vector3:
+	return get_parent().to_local(x.global_position)
+
+
+## Guests who are seated and awake (1.0: sitting or fed, not lying down).
+func seated_guests() -> Array:
+	return guests().filter(func(x): return x.state in ["sitting", "fed"] and not x.get("lying") and x.is_inside_tree())
+
+
+func any_knocking() -> bool:
+	return guests().any(func(x): return x.state == "knocking")
+
+
+func wants_cat() -> bool:
+	return seated_guests().any(func(x): return x.pending().has("cat"))
+
+
+func toast(text: String) -> void:
+	get_tree().call_group("hud", "note", text)
+
+
+func cat_name() -> String:
+	return String(g.get("catName", "Biscuit"))
+
+
+func _grid_build() -> void:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := SphereShape3D.new()
+	s.radius = .12
+	q.shape = s
+	q.collision_mask = 0xFFFFFFFF
+	var pl := _player()
+	if pl:
+		q.exclude = [pl.get_rid()]
+	var w := int(ceil(BOUNDS.size.x / .1)) + 1
+	var h := int(ceil(BOUNDS.size.y / .1)) + 1
+	_blk.resize(w * h)
+	for iz in h:
+		for ix in w:
+			q.transform = Transform3D(Basis.IDENTITY, get_parent().to_global(Vector3(BOUNDS.position.x + ix * .1, .3, BOUNDS.position.y + iz * .1)))
+			_blk[iz * w + ix] = 1 if not space.intersect_shape(q, 1).is_empty() else 0
+	_grid_key = str(g.get("up", {}).keys())
+
+
+func _cell_blocked(x: float, z: float) -> bool:
+	var w := int(ceil(BOUNDS.size.x / .1)) + 1
+	var ix := roundi((x - BOUNDS.position.x) / .1)
+	var iz := roundi((z - BOUNDS.position.y) / .1)
+	return ix < 0 or iz < 0 or ix >= w or iz * w + ix >= _blk.size() or _blk[iz * w + ix] == 1
+
+
+## Floor she can stand on: inside the cabin and clear of furniture by `m` metres (1.0 catFree).
+func is_free(x: float, z: float, m := .15) -> bool:
+	if not BOUNDS.has_point(Vector2(x, z)):
+		return false
+	if _blk.is_empty() or _grid_key != str(g.get("up", {}).keys()):
+		_grid_build()
+	var r := maxf(0.0, m - .12)
+	var steps := int(ceil(r / .1))
+	for dz in range(-steps, steps + 1):
+		for dx in range(-steps, steps + 1):
+			if Vector2(dx, dz).length() * .1 <= r + .05 and _cell_blocked(x + dx * .1, z + dz * .1):
+				return false
+	return true
+
+
+## The ends may sit right against furniture (spots do); the stretch between must be clear.
+func line_clear(a: Vector3, b: Vector3) -> bool:
+	var d := Vector2(b.x - a.x, b.z - a.z).length()
+	var steps := int(ceil(d / .08))
+	for i in range(1, steps):
+		var s := float(i) / steps * d
+		if s < .18 or d - s < .18:
+			continue
+		var f := float(i) / steps
+		if not is_free(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f):
+			return false
+	return true
+
+
+func route(from: Vector3, to: Vector3) -> Array:
+	if line_clear(from, to):
+		return [to]
+	var wps: Array = WP.filter(func(w): return is_free(w.x, w.z))
+	var best: Array = []
+	var bl := 1e9
+	for w in wps:
+		if line_clear(from, w) and line_clear(w, to):
+			var l: float = from.distance_to(w) + w.distance_to(to)
+			if l < bl:
+				bl = l
+				best = [w, to]
+	if not best.is_empty():
+		return best
+	for a in wps:
+		for b in wps:
+			if a != b and line_clear(from, a) and line_clear(a, b) and line_clear(b, to):
+				var l: float = from.distance_to(a) + a.distance_to(b) + b.distance_to(to)
+				if l < bl:
+					bl = l
+					best = [a, b, to]
+	return best if not best.is_empty() else [HUB, to]
+
+
+## A free patch of floor beside someone, reachable, closest to her. Null when there is none.
+func spot_near(x: float, z: float, rs := [.6, .75, .9]) -> Variant:
+	var best = null
+	var bd := 1e9
+	var me := Vector3(position.x, 0, position.z)
+	for r in rs:
+		for i in 16:
+			var a := i / 16.0 * TAU
+			var p := Vector3(x + cos(a) * r, 0, z + sin(a) * r)
+			if not is_free(p.x, p.z, .18):
+				continue
+			var d := me.distance_to(p) + (0.0 if line_clear(me, p) else 1.5)
+			if d < bd:
+				bd = d
+				best = p
+	return best
+
+
+func plan(dest: Vector3, approach = null) -> Array:
+	var out: Array = []
+	var from := Vector3(position.x, 0, position.z)
+	if position.y > .2:   # down off the bed or the sill first
+		var here: Dictionary = spots().get(spot, {})
+		var a = here.approach if here.has("approach") else spot_near(position.x, position.z, [.5, .7])
+		if a == null:
+			a = HUB
+		out.append({"p": a, "hop": true})
+		from = a
+	for p in route(from, approach if approach != null else dest):
+		out.append({"p": p})
+	if approach != null:
+		out.append({"p": dest, "hop": true})
+	return out
+
+
+func fire_face(x: float, z: float) -> float:
+	return atan2(-(-2.3 - z), 0.0 - x)
+
+
+## 1.0 CAT_SPOTS: where she likes to be, and how much she wants to be there right now.
+func spots() -> Dictionary:
+	var fire := float(n.get("fire", 70.0))
+	return {
+		"rug": {"p": Vector3(-.2, 0, -1.25), "pose": "sleep", "face": .6, "w": 3.0 if fire > 30.0 else 0.0},
+		"bed": {"p": Vector3(3.25, .62, .55), "approach": Vector3(2.45, 0, .55), "pose": "sleep", "face": 2.3, "w": 4.0 if fire < 30.0 else 1.2},
+		"window": {"p": Vector3(-3.87, 1.01, .35), "approach": Vector3(-3.2, 0, .35), "pose": "sit", "face": PI / 2.0, "w": 1.3},
+		"tree": {"p": Vector3(2.4, 0, 1.9), "pose": "sit", "face": -.75, "w": 1.3},
+		"rocker": {"p": Vector3(-1.75, .5, -1.15), "approach": Vector3(-1.25, 0, -.45), "pose": "sleep", "face": fire_face(-1.75, -1.15), "w": .8},
+		"pot": {"p": Vector3(.62, 0, -1.72), "pose": "sit", "face": 1.86, "w": 4.0 if str(n.get("pot", "")) in ["cooking", "ready"] else 0.0},
+		"mat": {"p": Vector3(1.75, 0, 2.3), "pose": "sit", "face": -1.2, "w": 12.0 if any_knocking() else 0.0},
+		"catbed": {"p": Vector3(-2.55, .125, -2.5), "pose": "sleep", "face": 1.2, "w": 5.0 if GameState.has_up("catbed") else 0.0},
+	}
+
+
+## Where she wakes at the start of a night: the catbed when you own it, else the rug by a warm fire or the bed.
+func place_cat() -> void:
+	var sp := "catbed" if GameState.has_up("catbed") else ("rug" if float(n.get("fire", 70.0)) > 30.0 else "bed")
+	var s: Dictionary = spots()[sp]
+	position = s.p
+	face = s.face
+	rotation.y = face
+	carried = false
+	spot = sp
+	pose = "sleep"
+	path = []
+	hop = {}
+	timer = 25.0 + _rng.randf() * 20.0
+	following = false
+	act = ""
+	next_ = ""
+	dyn = {}
+	speed = 0.0
+	energy = .45
+	mood = "calm"
+	knock_seen = false
+	_publish()
+
+
+func go_to(spot_name: String) -> void:
+	var s: Dictionary = spots().get(spot_name, {})
+	if s.is_empty():
+		return
+	path = plan(s.p, s.get("approach"))
+	spot = spot_name
+	dyn = {}
+	following = false
+	pose = "stand"
+	act = ""
+	max_sp = 1.25 if spot_name in ["mat", "pot"] else .75
+
+
+func go_to_point(p: Vector3, d: Dictionary, sp := .75) -> void:
+	path = plan(p)
+	spot = "floor"
+	dyn = d
+	following = false
+	pose = "stand"
+	act = ""
+	max_sp = sp
+
+
+func follow() -> void:
+	path = plan(Vector3(position.x, 0, position.z)).slice(0, 1) if position.y > .2 else []
+	spot = "player"
+	dyn = {}
+	following = true
+	follow_t = 15.0 + _rng.randf() * 12.0
+	pose = "stand"
+	act = ""
+
+
+func do_act(nm: String, dur: float) -> void:
+	act = nm
+	act_t = 0.0
+	act_d = dur
+
+
+func meow(kind := "") -> void:
+	var k := kind
+	if k == "":
+		k = "mrrp" if _rng.randf() < .25 else ("long" if _rng.randf() < .2 else "meow")
+	mouth_t = 1.0 if k == "long" else (.3 if k == "mrrp" else .6)
+	# TODO(audio PR): SFX.meow(k)
+
+
+func hint(key: String, text: String) -> void:
+	var h: Dictionary = g.hints if g.get("hints") is Dictionary else {}
+	if h.has(key):
+		return
+	h[key] = 1
+	g.hints = h
+	get_tree().create_timer(1.4).timeout.connect(func(): toast(text))
+
+
+# ---------------------------------------------------------------- what she feels like doing
+
+func decide() -> void:
+	if pose == "sleep" and act == "":
+		next_ = "decide"
+		do_act("wake", 3.0)
+		return
+	if any_knocking() and spot != "mat":
+		go_to("mat")
+		return
+	var tired := energy < .25
+	var here := inside()
+	var opts: Array = []
+	var time := float(n.get("time", 0.0))
+	var st := float(n.get("storm", 0.0))
+	var sps := spots()
+	for k in sps:
+		if k == spot:
+			continue
+		var s: Dictionary = sps[k]
+		var w: float = s.w
+		if s.pose == "sleep":
+			w *= 3.0 if tired else (.12 if energy > .7 else .6)
+		elif tired:
+			w *= .4
+		if k == "pot":
+			w *= .4 + hunger * 2.2
+		var late := time > GameState.NIGHT_LEN * .55
+		var early := time < GameState.NIGHT_LEN * .2
+		if s.pose == "sleep":
+			w *= 2.2 if late else (.5 if early else 1.0)   # after midnight she mostly naps
+		else:
+			w *= 1.5 if early else 1.0                      # early on she is up and nosy
+		if k == "window":
+			var ev := str(n.get("event", ""))
+			w *= 2.5 if ev in ["clear", "calm"] else (.25 if st > .7 else 1.0)   # stargazing; storms make her hide
+		if k in ["rug", "catbed", "bed"] and st > .7:
+			w *= 1.6
+		if w > 0.0:
+			opts.append([k, w])
+	if here and dist_player() > 1.2:
+		opts.append(["player", (.5 + social * 2.6) * (.3 if tired else 1.0)])
+	var pl := _player()
+	if here and pl and pl.seated and spot != "lap":
+		opts.append(["lap", 1.2 + social * 3.0 + (2.0 if tired else 0.0)])
+	var gs := seated_guests().filter(func(x): return x != guest_last)
+	if not gs.is_empty():
+		var wants := gs.any(func(x): return x.pending().has("cat") or x.pending().has("company"))
+		opts.append(["guest", .7 + social * 1.6 + (2.5 if wants else 0.0)])
+	if not tired:
+		opts.append(["wander", 1.3])
+		opts.append(["zoom", 1.1 if energy > .6 else .2])
+	opts.append(["stay", 1.1])
+	var total := 0.0
+	for o in opts:
+		total += o[1]
+	var r := _rng.randf() * total
+	var pick := "stay"
+	for o in opts:
+		r -= o[1]
+		if r <= 0.0:
+			pick = o[0]
+			break
+	match pick:
+		"player":
+			follow()
+		"lap":
+			var ry := pl.rotation.y
+			var fwd := Vector3(-sin(ry), 0, -cos(ry))
+			var seat := player_local()
+			var lap := Vector3(seat.x + fwd.x * .3, seat.y + .5, seat.z + fwd.z * .3)
+			var ap = spot_near(seat.x + fwd.x * .85, seat.z + fwd.z * .85, [0, .2, .35])
+			if ap != null:
+				path = plan(lap, ap)
+				spot = "lap"
+				following = false
+				pose = "stand"
+				act = ""
+				max_sp = .8
+				dyn = {"pose": "sleep" if energy < .5 else "loaf", "face": atan2(-fwd.z, fwd.x), "timer": 35.0 + _rng.randf() * 35.0, "lap": true}
+			else:
+				timer = 5.0
+		"guest":
+			var needy := gs.filter(func(x): return x.pending().any(func(k): return k in ["cat", "company", "cold"]))
+			var who = needy[_rng.randi() % needy.size()] if (not needy.is_empty() and _rng.randf() < .75) else gs[_rng.randi() % gs.size()]
+			var gp: Vector3 = gpos(who)
+			var p = spot_near(gp.x, gp.z)
+			if p != null:
+				guest_last = who
+				go_to_point(p, {"pose": "sit" if _rng.randf() < .5 else "loaf", "face_at": gp, "timer": 14.0 + _rng.randf() * 12.0, "guest": who})
+			else:
+				timer = 6.0
+		"wander":
+			for i in 12:
+				var p := Vector3(BOUNDS.position.x + .3 + _rng.randf() * (BOUNDS.size.x - .6), 0, BOUNDS.position.y + .3 + _rng.randf() * (BOUNDS.size.y - .6))
+				if is_free(p.x, p.z, .25):
+					go_to_point(p, {"pose": "sit" if _rng.randf() < .6 else "loaf", "face": _rng.randf() * TAU, "timer": 7.0 + _rng.randf() * 8.0, "sniff": true})
+					return
+			timer = 5.0
+		"zoom":   # the zoomies: a dash out and back between a few open patches of floor, then a pounce
+			var stops: Array = WP.filter(func(w): return is_free(w.x, w.z))
+			stops.shuffle()
+			stops = stops.slice(0, 3)
+			if stops.is_empty():
+				timer = 5.0
+				return
+			path = plan(stops[0])
+			for i in range(1, stops.size()):
+				for p in route(stops[i - 1], stops[i]):
+					path.append({"p": p})
+			spot = "floor"
+			dyn = {"pose": "crouch", "pounce": true, "face": face, "timer": 1.6}
+			pose = "stand"
+			max_sp = 2.3
+			act = ""
+			mood = "play"
+			mood_t = 6.0
+		"stay":
+			timer = 8.0 + _rng.randf() * 8.0
+			var sp: Dictionary = spots().get(spot, {})
+			if tired and not sp.is_empty() and sp.pose == "sleep":
+				pose = "stand"
+				do_act("knead", 3.6)
+				timer = 40.0 + _rng.randf() * 40.0
+		_:
+			go_to(pick)
+
+
+## E on her. Returns "huff" when she has had enough (six pets in 15 s), else "ok".
+func petted() -> String:
+	# TODO(PR 12): Quests.event("pet") once scripts/quests.gd lands
+	var now := _clock
+	pets = pets.filter(func(x): return now - x < 15.0)
+	pets.append(now)
+	if pets.size() >= 6:   # too much of a good thing
+		pets = []
+		pet_t = 0.0
+		mood = "annoyed"
+		mood_t = 4.0
+		g.trust = maxf(0.0, float(g.get("trust", .2)) - .08)
+		path = []
+		following = false
+		if pose == "sleep":
+			pose = "sit"
+		do_act("huff", 1.3)
+		return "huff"
+	if now - last_trust > 20.0:
+		last_trust = now
+		g.trust = minf(1.0, float(g.get("trust", .2)) + .04)
+	pet_t = 3.0
+	social = maxf(0.0, social - .3)
+	mood = "happy"
+	mood_t = 6.0
+	timer = maxf(timer, 8.0)
+	if not path.is_empty() and hop.is_empty():
+		path = []
+		following = false
+		pose = "sit"
+		spot = "floor"
+		dyn = {}
+		act = ""
+	if act in ["groom", "rub"]:
+		act = ""
+	var pl := player_local()
+	face = _face_to(pl.x - position.x, pl.z - position.z) * .4 + face * .6
+	if pose == "sleep" and _rng.randf() < .5:
+		pose = "sit"
+	return "ok"
+
+
+## The whole of petting her (1.0 petCat): the notebook counters, guests near her who wanted to meet her, hearts.
+func pet() -> String:
+	n.petted = true
+	n.petCount = int(n.get("petCount", 0)) + 1
+	var r := petted()
+	if r == "huff":
+		toast(cat_name() + " flicks her tail and hops away. Enough pets for now.")
+		return r
+	for gu in guests():
+		if gu.state in ["sitting", "fed"] and gpos(gu).distance_to(position) < 2.4:
+			gu.pet_near = true
+			gu.need_done("cat")
+	if _rng.randf() < .35:
+		get_tree().create_timer(.4).timeout.connect(meow)
+	g.petted = int(g.get("petted", 0)) + 1
+	for i in 6:
+		hearts(position + Vector3((_rng.randf() - .5) * .3, .45, (_rng.randf() - .5) * .3))
+	toast(cat_name() + PET_LINES[int(g.petted) % PET_LINES.size()])
+	return "ok"
+
+
+func arrive() -> void:
+	var sp: Dictionary = spots().get(spot, {})
+	speed = 0.0
+	max_sp = .75
+	if not dyn.is_empty():
+		var d := dyn
+		pose = d.pose
+		if d.has("face_at"):
+			face = _face_to(d.face_at.x - position.x, d.face_at.z - position.z)
+		else:
+			face = d.get("face", face)
+		timer = d.timer
+		if d.has("guest") and is_instance_valid(d.guest):
+			d.guest.pet_near = true   # a cat lover notices who she picked
+		if d.get("lap", false):
+			var pl := _player()
+			if pl == null or not pl.seated:
+				timer = 0.0
+				spot = "floor"
+			else:
+				social = 0.0
+				mood = "happy"
+				mood_t = 6.0
+				toast(cat_name() + " climbs into your lap and settles in.")
+		if d.get("pounce", false):
+			do_act("stalk", 1.6)
+		elif d.has("after"):
+			mood = "happy"
+			mood_t = 3.0
+			do_act(d.after, 3.5)
+		elif d.get("sniff", false):
+			do_act("sniff", 1.4)
+		dyn = {}
+		return
+	if sp.is_empty():
+		return
+	face = sp.face
+	if sp.pose == "sleep":
+		pose = "stand"
+		do_act("knead", 3.6)
+		timer = 40.0 + _rng.randf() * 40.0
+	else:
+		pose = sp.pose
+		timer = 10.0 + _rng.randf() * 12.0
+	if spot in ["pot", "mat"]:
+		get_tree().create_timer(.6).timeout.connect(meow)
+
+
+## Little things she does while she stays put.
+func idle() -> void:
+	var near_p := inside() and dist_player() < 2.2
+	var r := _rng.randf()
+	if pose == "sleep":
+		return
+	if energy < .35 and r < .25:
+		do_act("yawn", 1.5)
+		return
+	if r < .32:
+		if pose == "stand":
+			pose = "sit"
+		do_act("groom", 3.5 + _rng.randf() * 2.5)
+		return
+	if r < .52:
+		wag_boost = 2.2   # a few big swishes
+		return
+	if r < .64 and pose == "sit" and timer > 6.0:
+		pose = "loaf"
+		return
+	if r < .78 and near_p:
+		look_to = "player"
+		look_t = 3.0
+		if _rng.randf() < .5:
+			do_act("slowblink", 1.4)
+		return
+	look_to = null
+	look_t = 0.0
+
+
+## Where she is looking, in the world (null: straight ahead).
+func look_point() -> Variant:
+	if pet_t > 0.0 or (typeof(look_to) == TYPE_STRING and look_to == "player"):
+		return _player().cam.global_position
+	if look_to is Vector3:
+		return get_parent().to_global(look_to)
+	if look_to is Node3D and is_instance_valid(look_to):
+		return look_to.global_position + Vector3(0, 1.2, 0)
+	return null
+
+
+static func _face_to(dx: float, dz: float) -> float:
+	return atan2(-dz, dx)
+
+
+## Moves her toward a point with a little acceleration; she slows to turn and eases into a stop. Returns what is left.
+func step_to(tx: float, tz: float, dt: float, last: bool) -> float:
+	var dx := tx - position.x
+	var dz := tz - position.z
+	var d := Vector2(dx, dz).length()
+	if d < .03:
+		return 0.0
+	face = _face_to(dx, dz)
+	var err := absf(angle_difference(rotation.y, face))
+	var want := .1 if err > 1.2 else max_sp * (.5 if err > .6 else 1.0)
+	if last:
+		want = minf(want, .2 + d * 1.6)
+	speed = lerpf(speed, want, 1.0 - exp(-dt * 4.0))
+	var st := minf(d, speed * dt)
+	position.x += dx / d * st
+	position.z += dz / d * st
+	# step around the player instead of through them
+	var pl := player_local()
+	var px := position.x - pl.x
+	var pz := position.z - pl.z
+	var pd := Vector2(px, pz).length()
+	if pd < .5 and pd > 1e-3 and inside():
+		var nx := position.x + px / pd * (.5 - pd)
+		var nz := position.z + pz / pd * (.5 - pd)
+		if is_free(nx, nz, .08):
+			position.x = nx
+			position.z = nz
+	return d - st
+
+
+# ---------------------------------------------------------------- the brain
+
+func brain(dt: float, t: float) -> void:
+	var sleeping := pose == "sleep"
+	var here := inside()
+	var d_p := dist_player()
+	var time := float(n.get("time", 0.0))
+	# needs drift slowly
+	energy = clampf(energy + (dt / 80.0 if sleeping else -dt / (60.0 if max_sp > 1.5 else 260.0)), 0.0, 1.0)
+	hunger = clampf(hunger + dt / 320.0 - (dt / 18.0 if (spot == "pot" and path.is_empty()) else 0.0), 0.0, 1.0)
+	social = clampf(social + dt / 160.0 - (dt / 35.0 if (here and d_p < 1.6 and not sleeping) else 0.0), 0.0, 1.0)
+	mood_t -= dt
+	if mood_t <= 0.0:
+		mood = "calm"
+	# a knock: ears swing to the door; she often goes to see
+	if any_knocking():
+		if not knock_seen:
+			knock_seen = true
+			look_to = DOOR_LOOK
+			look_t = 3.0
+			rig.ear_tw = [.25, .25]
+			if not busy() and (not sleeping or _rng.randf() < .5):
+				timer = .5 if sleeping else .2
+	else:
+		knock_seen = false
+	# the player comes in from the cold: she trots over to say hello
+	if was_outside and here and not sleeping and not busy() and t > greet_t:
+		greet_t = t + 50.0
+		follow()
+		max_sp = 1.2
+		mood = "happy"
+		mood_t = 6.0
+		get_tree().create_timer(.5).timeout.connect(meow.bind("mrrp"))
+		get_tree().create_timer(1.5).timeout.connect(meow.bind("meow"))
+	was_outside = not here
+	helper(here, time)
+	if not busy():
+		timer -= dt
+		if timer <= 0.0:
+			decide()
+		else:
+			idle_t -= dt
+			if idle_t <= 0.0:
+				idle_t = 3.0 + _rng.randf() * 5.0
+				idle()
+		if spot == "pot" and pose == "sit":
+			meow_t -= dt
+			if meow_t <= 0.0:
+				meow_t = 9.0 + _rng.randf() * 8.0
+				meow("long")
+				look_to = "player"
+				look_t = 2.5
+		# awake and you come close: now and then she looks up and says something
+		if not sleeping and here and d_p < 2.2 and t > chat_t:
+			chat_t = t + 35.0 + _rng.randf() * 45.0
+			if _rng.randf() < .6:
+				meow()
+				look_to = "player"
+				look_t = 2.0
+	# acts run on their own clock
+	if act != "":
+		act_t += dt
+		var a := act
+		if a == "rub" and here:
+			rub_a += dt * 1.15 * rub_dir
+			var pl := player_local()
+			var tx := pl.x + cos(rub_a) * .48
+			var tz := pl.z + sin(rub_a) * .48
+			if is_free(tx, tz, .1):
+				max_sp = .5
+				step_to(tx, tz, dt, false)
+				rubbing = true
+			else:
+				act_t = act_d
+		if a == "knead" and act_t > 2.3:
+			face += dt * 4.6   # turn a circle before lying down
+		if act_t >= act_d:
+			act = ""
+			rubbing = false
+			match a:
+				"knead":
+					pose = "sleep"
+				"wake":
+					pose = "sit"
+					if next_ == "decide":
+						next_ = ""
+						decide()
+					elif next_ != "" and spots().has(next_):
+						var k := next_
+						next_ = ""
+						go_to(k)
+						max_sp = 1.25
+				"stalk":   # pounce at an imaginary mouse just ahead
+					var to := Vector3(position.x + cos(rotation.y) * .6, 0, position.z - sin(rotation.y) * .6)
+					if is_free(to.x, to.z, .12) and line_clear(Vector3(position.x, 0, position.z), to):
+						path = [{"p": to, "hop": true, "small": true}]
+						dyn = {"pose": "sit", "face": rotation.y, "timer": 6.0 + _rng.randf() * 5.0, "after": "groom"}
+					else:
+						pose = "sit"
+						do_act("groom", 3.0)
+				"huff":
+					guest_last = null
+					var far: Array = spots().keys().filter(func(k): return spots()[k].w > 0.0 and k != spot)
+					go_to(far[_rng.randi() % far.size()] if not far.is_empty() else "rug")
+				"rub":
+					pose = "sit"
+					var pl := player_local()
+					face = _face_to(pl.x - position.x, pl.z - position.z)
+					look_to = "player"
+					look_t = 3.0
+	# following: trail the player round the room, sit when close, wind round their legs sometimes
+	if following and path.is_empty() and hop.is_empty():
+		follow_t -= dt
+		var pl := player_local()
+		var tx := clampf(pl.x, BOUNDS.position.x, BOUNDS.end.x)
+		var tz := clampf(pl.z, BOUNDS.position.y, BOUNDS.end.y)
+		var d := Vector2(tx - position.x, tz - position.z).length()
+		var me := Vector3(position.x, 0, position.z)
+		if not here or follow_t <= 0.0:
+			following = false
+			spot = "floor"
+			pose = "sit"
+			timer = 6.0 + _rng.randf() * 6.0
+		elif d > (.72 if pose == "stand" else 1.5):
+			pose = "stand"
+			act = ""
+			if not line_clear(me, Vector3(tx, 0, tz)):
+				var r := route(me, Vector3(tx, 0, tz))
+				if r.size() > 1:
+					path = r.slice(0, r.size() - 1).map(func(p): return {"p": p})
+					follow_route = true
+			else:
+				max_sp = 1.3 if d > 2.5 else .85
+				step_to(tx, tz, dt, true)
+		elif pose == "stand" and act == "":
+			speed = 0.0
+			face = _face_to(tx - position.x, tz - position.z)
+			if social > .35 and _rng.randf() < .5:
+				rub_a = atan2(position.z - pl.z, position.x - pl.x)
+				rub_dir = 1.0 if _rng.randf() < .5 else -1.0
+				do_act("rub", 3.0 + _rng.randf() * 2.0)
+				mood = "happy"
+				mood_t = 5.0
+			else:
+				pose = "sit"
+				look_to = "player"
+				look_t = 3.0
+				if _rng.randf() < .5:
+					get_tree().create_timer(.3).timeout.connect(meow)
+
+
+## She notices things before you do: a traveler on the path, a freezing guest, a dying fire, soup going spare.
+func helper(here: bool, time: float) -> void:
+	if not hop.is_empty():
+		return
+	if not n.has("catFindAt"):
+		n.catFindAt = 90.0 + _rng.randf() * 160.0
+	if not n.has("catFind") and time > float(n.catFindAt) and _rng.randf() < .4 and brings_find(time):
+		return
+	var go_spot := func(k: String, sp := 1.25):
+		if spot == k and path.is_empty():
+			return
+		if pose == "sleep":
+			next_ = k
+			do_act("wake", 1.6)
+		else:
+			act = ""
+			go_to(k)
+			max_sp = sp
+	# someone will knock soon
+	for x in guests():
+		if x.state == "none" and is_finite(x.knock_at) and x.knock_at - time > 0.0 and x.knock_at - time < 10.0 and not x.get_meta("cat_warned", false):
+			x.set_meta("cat_warned", true)
+			go_spot.call("mat")
+			look_to = DOOR_LOOK
+			look_t = 12.0
+			if here:
+				hint("door", cat_name() + " trots to the door and stares at it. Someone must be coming.")
+			return
+	# a guest is freezing: curl up beside them
+	if not following and not any_knocking():
+		for x in seated_guests():
+			if x.state == "sitting" and x.pending().has("cold") and not x.get_meta("cat_helped", false):
+				x.set_meta("cat_helped", true)
+				var gp := gpos(x)
+				var p = spot_near(gp.x, gp.z, [.55, .7, .85])
+				if p != null:
+					if pose == "sleep":
+						pose = "sit"
+					go_to_point(p, {"pose": "loaf", "face_at": gp, "timer": 45.0, "guest": x}, 1.1)
+					hint("cold", cat_name() + " curls up against " + x.data.name + " to warm them. They still need a quilt from the chest by the door.")
+				return
+	var fire := float(n.get("fire", 70.0))
+	if fire < 18.0 and fire > 0.0 and not fire_warned:   # the fire is dying
+		fire_warned = true
+		go_spot.call("rug", 1.1)
+		get_tree().create_timer(2.5).timeout.connect(meow.bind("long"))
+		if here:
+			hint("fire", cat_name() + " meows at the fire. It is getting low.")
+		return
+	if fire > 35.0:
+		fire_warned = false
+	var pot := str(n.get("pot", "empty"))
+	if pot == "ready" and not n.get("bowl", false) and seated_guests().any(func(x): return x.pending().has("food")) and not pot_warned:
+		pot_warned = true
+		go_spot.call("pot", 1.1)
+		hint("pot", cat_name() + " sits by the pot and meows. Somebody is hungry, and the food is ready.")
+		return
+	if pot != "ready":
+		pot_warned = false
+
+
+func brings_find(time: float) -> bool:
+	if n.has("catFind") or carried or time < 70.0 or not inside() or float(g.get("trust", .2)) < .3:
+		return false
+	var pl := player_local()
+	var p = spot_near(pl.x, pl.z, [.6, .8, 1.0])
+	if p == null:
+		return false
+	var opts: Array = FIND_LINES.filter(func(f): return f[0] != FIND_LINES[6][0] or int(g.get("fish", {}).get("total", 0)) > 0)
+	var f: Array = opts[_rng.randi() % opts.size()]
+	n.catFind = f
+	n.catFindT = time
+	if pose == "sleep":
+		pose = "sit"
+	go_to_point(p, {"pose": "sit", "face_at": pl, "timer": 10.0, "gift": f}, 1.1)
+	return true
+
+
+## She drops what she found at your feet; the find does its small good.
+func update_find() -> void:
+	var f = n.get("catFind")
+	if f == null or n.get("catFound", false):
+		return
+	var time := float(n.get("time", 0.0))
+	var near := Vector2(position.x - player_local().x, position.z - player_local().z).length() < 1.3 and path.is_empty() and not carried
+	if not near:
+		if time - float(n.get("catFindT", 0.0)) > 30.0:   # called away (a knock, a guest)? she will try again later
+			n.erase("catFind")
+			n.catFindAt = time + 40.0
+		return
+	meow()
+	match f[1]:
+		"coin":
+			g.coins = int(g.get("coins", 0)) + 3
+			g.earned = int(g.get("earned", 0)) + 3
+		"mitten":
+			n.body = minf(100.0, float(n.get("body", 75.0)) + 25.0)
+		"thyme":
+			n.herbs = true
+		"flower":
+			g.trust = minf(1.0, float(g.get("trust", .2)) + .03)
+	n.catFound = String(f[0]).split(".")[0]
+	for i in 6:
+		hearts(position + Vector3((_rng.randf() - .5) * .3, .5, (_rng.randf() - .5) * .3))
+	var parts := String(f[0]).split(". ")
+	toast(cat_name() + " trots over and drops " + parts[0] + " at your feet." + ((" " + ". ".join(parts.slice(1)) + ".") if parts.size() > 1 else ""))
+
+
+# ---------------------------------------------------------------- picking her up
+
+func _prompt() -> String:
+	if carried or GameState.ui_open:
+		return ""
+	var nm := cat_name()
+	return "E: Pet " + nm + "  (hold E to pick her up)" if not wants_cat() else "E: Pick up " + nm
+
+
+## E pressed on her: a guest who wants to meet her makes it a pick-up at once; else tap = pet, hold = pick up.
+func press() -> void:
+	if carried:
+		return
+	if wants_cat() or Input.is_key_pressed(KEY_SHIFT):
+		pick_up()
+		return
+	_hold = 0.0
+
+
+func pick_up() -> void:
+	carried = true
+	path = []
+	hop = {}
+	act = ""
+	following = false
+	pose = "loaf"
+	dyn = {}
+	_hold = -1.0
+	_bar.visible = false
+	get_tree().create_timer(.25).timeout.connect(meow.bind("mrrp"))
+	toast("You scoop up " + cat_name() + ". She tolerates it. Press E on a guest to introduce her, or anywhere else to set her down.")
+
+
+func put_down(near = null) -> void:
+	var p = spot_near(near.x, near.z, [.55, .7, .85]) if near != null else spot_near(player_local().x, player_local().z, [.45, .6])
+	if p == null:
+		p = Vector3(player_local().x, 0, player_local().z)
+	carried = false
+	top_level = false
+	position = Vector3(p.x, 0, p.z)
+	pose = "sit"
+	spot = "floor"
+	timer = 10.0 + _rng.randf() * 8.0
+	path = []
+	dyn = {}
+	speed = 0.0
+	if near != null:
+		face = _face_to(near.x - p.x, near.z - p.z)
+	rotation.y = face
+
+
+## While she is in your arms: E on a seated guest introduces her; anywhere else sets her down.
+func _input(e: InputEvent) -> void:
+	if not carried or GameState.ui_open or not e.is_action_pressed("interact"):
+		return
+	get_viewport().set_input_as_handled()
+	var pl := player_local()
+	var best = null
+	var bd := 2.2
+	for x in seated_guests():
+		var d := gpos(x).distance_to(pl)
+		if d < bd:
+			bd = d
+			best = x
+	if best != null:
+		var gp := gpos(best)
+		put_down(gp)
+		best.pet_near = true
+		if best.pending().has("cat"):
+			best.need_done("cat")
+		for i in 4:
+			hearts(position + Vector3((_rng.randf() - .5) * .3, .4, (_rng.randf() - .5) * .3))
+		toast(cat_name() + " settles beside " + best.data.name + " and lets them stroke her.")
+	else:
+		put_down()
+
+
+# ---------------------------------------------------------------- frame
+
+func _process(dt: float) -> void:
+	_clock += dt
+	var playing := not GameState.ui_open and Engine.get_physics_frames() > 3   # the floor grid needs the colliders in
+	_shadow.visible = not carried
+	if carried:   # in your arms, just below eye level
+		var pl := _player()
+		var cam: Camera3D = pl.cam
+		var fwd := -cam.global_basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized()
+		top_level = true
+		global_position = cam.global_position + fwd * .55 - Vector3.UP * .74
+		face = pl.global_rotation.y + PI   # across your arms, head to the left
+		rotation.y = face
+		pose = "loaf"
+		speed = 0.0
+	_hold_step(dt)
+	if playing:
+		brain(dt, _clock)
+	update_find()
+	var walking := false
+	var hop_k := -1.0
+	var land_k := 0.0
+	# hops: crouch to wind up, leap in an arc, squash on landing
+	if not hop.is_empty():
+		hop.t += dt
+		if hop.t < hop.prep:
+			pose = "crouch"
+			face = _face_to(hop.to.x - hop.from.x, hop.to.z - hop.from.z)
+		else:
+			var k := minf(1.0, (hop.t - hop.prep) / hop.air)
+			hop_k = k
+			position = hop.from.lerp(hop.to, k)
+			position.y += sin(k * PI) * hop.arc
+			pose = "stand"
+			if k >= 1.0:
+				position = hop.to
+				hop = {}
+				land = .22
+				if path.is_empty() and not following:
+					arrive()
+	elif playing and not path.is_empty():
+		var nx: Dictionary = path[0]
+		var to: Vector3 = nx.p
+		if nx.get("hop", false):
+			var dy := absf(to.y - position.y)
+			var dist := Vector2(to.x - position.x, to.z - position.z).length()
+			var small: bool = nx.get("small", false)
+			hop = {"from": position, "to": to, "t": 0.0, "prep": .1 if small else .26, "air": .32 if small else .42 + dy * .08,
+				"arc": .14 if small else .16 + dy * .22 + dist * .05}
+			path.pop_front()
+			speed = 0.0
+		else:
+			pose = "stand"
+			var left := step_to(to.x, to.z, dt, path.size() == 1)
+			walking = speed > .04
+			if left < .04:
+				path.pop_front()
+				if path.is_empty():
+					if follow_route:
+						follow_route = false
+					elif not following:
+						arrive()
+	elif rubbing or (following and pose == "stand" and speed > .04):
+		walking = speed > .04
+	if not walking and not rubbing:
+		speed = lerpf(speed, 0.0, 1.0 - exp(-dt * 8.0))
+	if land > 0.0:
+		land -= dt
+		land_k = maxf(0.0, land / .22)
+	rotation.y += angle_difference(rotation.y, face) * minf(1.0, dt * (10.0 if speed > 1.2 else 7.0)) if not carried else 0.0
+	# where she looks
+	if playing:
+		look_t -= dt
+		if look_t <= 0.0 and pose != "sleep":
+			var r := _rng.randf()
+			var near := inside() and dist_player() < 4.0
+			var gu = null
+			for x in guests():
+				if x.state != "none" and x.is_inside_tree() and gpos(x).distance_to(position) < 3.5:
+					gu = x
+					break
+			look_to = "player" if (near and r < .45) else (gu if (gu != null and r < .65) else (Vector3(0, .5, -2.5) if r < .8 else null))
+			look_t = 1.5 + _rng.randf() * 3.0
+	rig.animate(self, dt, _clock, walking, hop_k, land_k, playing)
+	mouth_t -= dt
+	pet_t -= dt
+	# the shadow follows her along the floor
+	var gy := position.y
+	if not hop.is_empty() and hop.t > hop.prep:
+		gy = hop.from.y + (hop.to.y - hop.from.y) * minf(1.0, (hop.t - hop.prep) / hop.air)
+	_shadow.global_position = get_parent().to_global(Vector3(position.x, gy + .012, position.z)) if not carried else global_position
+	_shadow.global_rotation = Vector3(0, global_rotation.y, 0)
+	# her z's while she sleeps
+	if pose == "sleep" and rig.p.eyes > .5 and playing:
+		_zt -= dt
+		if _zt <= 0.0:
+			_zt = 2.4 + _rng.randf() * 1.6
+			spawn_z(rig.head.global_position + Vector3(0, .12, 0))
+	_fx_step(dt)
+	kittens.update(dt, _clock)
+	_publish()
+
+
+func _publish() -> void:
+	n.cat_pos = global_position
+
+
+## While E is held on her: a tap pets her, a hold fills the bar and picks her up (1.0 MG.catHold).
+func _hold_step(dt: float) -> void:
+	if _hold < 0.0:
+		return
+	if Input.is_action_pressed("interact") and not GameState.ui_open:
+		_hold += dt
+		if _hold >= HOLD:
+			pick_up()
+		elif _hold >= GRACE:
+			_bar.visible = true
+			_fill.size.x = 160.0 * (_hold - GRACE) / (HOLD - GRACE)
+	else:
+		_hold = -1.0
+		_bar.visible = false
+		pet()
+
+
+# ---------------------------------------------------------------- hearts and z's
+
+static func _heart() -> ImageTexture:
+	if _heart_tex == null:
+		var rows := ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"]
+		var img := Image.create(7, 6, false, Image.FORMAT_RGBA8)
+		for y in 6:
+			for x in 7:
+				img.set_pixel(x, y, Color("#F27F8C") if rows[y][x] == "1" else Color(0, 0, 0, 0))
+		_heart_tex = ImageTexture.create_from_image(img)
+	return _heart_tex
+
+
+func hearts(at: Vector3) -> void:
+	var s := Sprite3D.new()
+	s.texture = _heart()
+	s.pixel_size = .012
+	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.shaded = false
+	s.top_level = true
+	add_child(s)
+	s.global_position = get_parent().to_global(at)
+	_fx.append({"n": s, "v": Vector3((_rng.randf() - .5) * .2, .5 + _rng.randf() * .3, (_rng.randf() - .5) * .2), "life": 1.6, "max": 1.6})
+
+
+func spawn_z(at: Vector3) -> void:
+	var l := Label3D.new()
+	l.text = "z"
+	l.font_size = 48
+	l.pixel_size = .004
+	l.modulate = Color("#F7E6CF")
+	l.outline_size = 8
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.top_level = true
+	add_child(l)
+	l.global_position = at
+	_fx.append({"n": l, "v": Vector3(.04, .12, 0), "life": 2.4, "max": 2.4})
+
+
+func _fx_step(dt: float) -> void:
+	for f in _fx:
+		f.life -= dt
+		f.n.global_position += f.v * dt
+		var a: float = clampf(f.life / f.max * 2.0, 0.0, 1.0)
+		if f.n is Sprite3D:
+			f.n.modulate.a = a
+		else:
+			f.n.modulate.a = a
+		if f.life <= 0.0:
+			f.n.queue_free()
+	_fx = _fx.filter(func(f): return f.life > 0.0)
+
+
+## Kittens (G.kittens) appear the night after they are born; call again whenever the count changes.
+func sync_kittens() -> void:
+	kittens.sync()
