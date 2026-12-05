@@ -33,3 +33,11 @@
 
 ## More differences found later
 - Bed view: Christmas tree lights now glow (static, 1.0 pulses them); a pale slab lies on the floor by the tree (not in 1.0). Interior firelight and lamp pooling is weaker than 1.0 (flatter). Open.
+
+## Pass 2 (after the stack-7 merge, sheets in `screenshots/parity/pair_r`), worst first
+1. Hearth fire drawn as soft blobs, no logs or coals: **fixed** (`flame.gdshader`, nine teardrop shells like 1.0's `tongues`; three charred logs and the coal bed; `pair_t/hearth.png`).
+2. Night outdoors and indoors too bright and flat next to 1.0: **fixed** (moon 0.36, ambient 0.45, room fill 0.2; `pair_u`, `pair_v`). The dusk sky is still lighter and more purple than 1.0, and 1.0 has a denser fog haze at dusk.
+3. Yard snowman missing: **fixed** (`Item_snowman` at 3.85, 7.5, yaw -2.75; `pair_w/porch.png`).
+4. Table candle is not lit in 2.0 (1.0 lights `tableFlame` when the table is set): rule difference, owner's call. Candle light pool on the table goes with it.
+5. Still open: porch and window light pooling on the snow is weaker; porch string lights do not pulse like 1.0's (`cabinBulbs`, `treeBulbs`); tree lights do not pulse; the chimney bricks are a little pinker than 1.0.
+6. Parity-view only, not a game bug: "E: drive" prompt and the wagon and rug/cat appear in 2.0 frames because the 2.0 scene has them (the road car, the default rug) and 1.0 does not at those spots.
