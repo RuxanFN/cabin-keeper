@@ -38,6 +38,19 @@ func _at(p: Node3D, off: Vector3, aim := Vector3(0, 1.0, 0)) -> Array:
 
 func run() -> void:
 	await get_tree().create_timer(1.5).timeout
+	if "--supply-shot" in OS.get_cmdline_user_args():   # the Supplies row on the B board, for the 1.0 side-by-side
+		GameState.g.coins = 100
+		GameState.g.crates = 1
+		GameState.g.crateOrder = 1
+		var board: UpgradeBoard = get_tree().root.find_children("*", "UpgradeBoard", true, false)[0]
+		board.open()
+		await get_tree().process_frame
+		board._scroll.scroll_vertical = 100000
+		await get_tree().create_timer(0.5).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join("supply_row.png"))
+		get_tree().quit()
+		return
 	GameState.g.night = 6
 	GameState.g.coins = 100
 	GameState.n = GameState.fresh_night()
