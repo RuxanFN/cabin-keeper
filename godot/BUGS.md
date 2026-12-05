@@ -46,7 +46,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [ ] 2. Sauna roof has holes
 - [ ] 3. Doghouse roof is detached
 - [ ] 4. Logs against the sauna use outdated models (use the newer ones as in 1.0)
-- [ ] 5. Move the car parking station outside the gated fence so it does not clip the fence
+- [x] 5. Move the car parking station outside the gated fence so it does not clip the fence (bay moved from (7.5, 10) to (9.8, 17): `build_inn_yard.py` BAY, `inn_yard.glb` rebuilt, `mountain_inn.BAY`, drifts and forest keep-outs; `top_yard.png` in `d_before` and `d_after`)
 - [x] 6. Every other footstep print is black (mirrored prints have reversed winding, so the engine flipped their normal; `npc_prints.gd` undoes that, and prints get the snow's night floor; `prints_zoom.png` before/after, `tools/print_shots.gd`)
 - [x] 7. The delivery man's legs detach from his body (standing and walking close-ups look joined; the crouch to lift and set down crates folded his knees and lifted the boots off the snow with the hips left at standing height, so the legs hung from the coat. `mail_carrier._plant_feet` lowers the body so the soles stay planted; `d_before/hob`, `d_after/hob`. If it still shows in another pose, say which)
 - [ ] 8. Hand lighting is broken on several models, especially holding the shovel and firewood

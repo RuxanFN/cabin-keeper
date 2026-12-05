@@ -26,7 +26,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 
 DX, DW = 3.0, 5.5              # driveway centre x and width
 Z0, Z1 = 2.0, 52.0             # driveway Godot z range
-BAY = (7.5, 10.0)              # bay centre (x, z), Godot
+BAY = (9.8, 17.0)              # bay centre (x, z), Godot
 def sm(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def B(x, z, h): return (float(x), float(-z), float(h))
 

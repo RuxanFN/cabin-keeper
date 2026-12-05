@@ -3,7 +3,7 @@ extends Node3D
 ## F at the foot of the driveway drives down to the mountain road. `-- --inn` starts here; with `--check` it drives the
 ## whole loop (inn, road, town) and the last scene prints CHECK OK.
 
-const BAY := Vector3(7.5, 0, 10.0)        ## the wagon parks here facing the driveway (+Z)
+const BAY := Vector3(9.8, 0, 17.0)        ## the wagon parks here facing the driveway (+Z)
 const EXIT := Vector3(3.0, 0, 34.0)       ## F here goes down to the road
 const DRIVE_X := 3.0
 var args := OS.get_cmdline_user_args()
