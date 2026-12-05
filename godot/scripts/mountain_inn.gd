@@ -26,6 +26,7 @@ func _ready() -> void:
 	var board := UpgradeBoard.new($Inn)   # B: the upgrade board (port PR 10)
 	add_child(board)
 	$Inn.add_child(Snowfall.new())   # falling snow in three layers (port PR 15)
+	$Inn.add_child(OutsideProps.new())   # rocker, boot mat, icicles, chimes, shrubs, boulders, signpost, grass (port PR 15)
 	_ground()
 	_pines()
 	var by_car := GameState.trip_from == "road"
