@@ -242,6 +242,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("upgrades check ok")
+	bad = await load("res://scripts/check_decor.gd").new().run(self, player, inn)   # port PR 19
+	if bad != "":
+		return _use_fail(bad)
+	print("decor check ok")
 	bad = await load("res://scripts/check_guests.gd").new().run(self, player, inn)   # port PR 6
 	if bad != "":
 		return _use_fail(bad)

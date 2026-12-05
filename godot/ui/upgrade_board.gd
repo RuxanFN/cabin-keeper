@@ -4,7 +4,7 @@ extends CanvasLayer
 ## name, wording and price, "Owned" once bought, "Needs ..." while its `need` is missing, the peddler's marked-down price
 ## struck through. Cream pixel font with the soft dark glow, no boxes (ui/theme.tres). Buying takes the coins, sets
 ## `g.up[id] = 1` (1.0's `G.up`), makes a recipe upgrade the current recipe, saves and re-dresses the inn (`InnDress.refresh`).
-## Not here yet: the supply crate (mail PR) and the Decorate button (decorating PR).
+## The Decorate row opens ui/decor_screen.gd (port PR 19). Not here yet: the supply crate (mail PR).
 
 signal bought(id: String)
 
@@ -124,6 +124,7 @@ func _build() -> void:
 	_coins.text = "Upgrades stay for good.   Coins %d" % int(GameState.g.coins)
 	var first: Button
 	var focus_btn: Button
+	DecorScreen.add_button(_list, self)   # port PR 19: the Decorate row
 	for cat in UpgradesData.cats():
 		_list.add_child(_label(cat, 22, Color("#F2C14E"), HORIZONTAL_ALIGNMENT_LEFT))
 		for u in UpgradesData.UPGRADES:
