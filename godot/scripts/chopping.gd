@@ -269,6 +269,7 @@ func do_chop(grade: String) -> void:
 	n["blockLog"] = false
 	n["chopped"] = true
 	n["splits"] = int(n.get("splits", 0)) + 1
+	Quests.event("chop")
 	var kind = n.get("logKind")
 	n["logKind"] = null
 	var add := mini((5 if GameState.has_up("sled") else 3) + (1 if clean else 0) + (2 if kind == "knot" else 0), wood_cap() - int(n.wood))

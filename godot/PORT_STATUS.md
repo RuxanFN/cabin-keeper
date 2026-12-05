@@ -24,7 +24,12 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 8 | Cocoa, cookies, mugs | `claude/port-cocoa-f253f7` | #95 | in review |
 | 9 | Night flow and the morning | `claude/port-nightflow-533c8d` | #93 | in progress |
 | 10 | The shop and upgrades | `claude/port-shop-6d5648` | #94 | in review |
-| 11-20, 22, 23 | | | | not started |
+| 12 | Conversations and quests | `claude/port-quests-bc1951` | #96 | in review |
+| 11 | Biscuit the cat | `claude/port-cat` (session) | | in progress |
+| 14 | Visitors outside | `claude/port-visitors` (session) | | in progress |
+| 16 | The pond and fishing | `claude/port-pond` (session) | | in progress |
+| 19 | Decorating and movable decor | `claude/port-decor` (session) | | in progress |
+| 13, 15, 17, 18, 20, 22, 23 | | | | not started |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.
 
