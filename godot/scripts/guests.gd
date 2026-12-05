@@ -47,7 +47,13 @@ func _init(the_inn: Node3D = null, auto := true) -> void:
 
 func _ready() -> void:
 	global_transform = inn.global_transform
-	if auto_start and "--check" not in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if "--guest-shots" in args:
+		var shots: Node = load("res://tools/guest_shots.gd").new()
+		shots.dir = args[args.find("--guest-shots") + 1]
+		add_child(shots)
+		return
+	if auto_start and "--check" not in args:
 		reset_guests.call_deferred()
 
 

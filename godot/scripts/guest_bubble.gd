@@ -20,6 +20,7 @@ var _pen: Control
 var _sp: Sprite3D
 var _sig := ""
 var _font: Font
+static var _icons := {}   ## loaded before any draw: a texture first loaded inside _draw shows white
 
 
 func _init(g: Guest = null) -> void:
@@ -28,6 +29,9 @@ func _init(g: Guest = null) -> void:
 
 func _ready() -> void:
 	_font = load("res://assets/fonts/silkscreen-latin-400-normal.woff2") as Font
+	if _icons.is_empty():
+		for n in D.NEED_PX.values() + D.DISH_PX.values() + ["bowl", "onion", "mushroom", "milk", "potato"]:
+			_icons[n] = load("res://assets/px/%s.png" % n)
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(512, 192)
 	_vp.transparent_bg = true
@@ -157,8 +161,8 @@ func _paint_needs() -> void:
 		_pen.draw_line(Vector2(cx - 18, cy + 18), Vector2(cx + 18, cy - 18), Color("C9473A"), 6.0, true)
 
 
-func _icon(name: String, at: Vector2) -> void:
-	var tex := load("res://assets/px/%s.png" % name) as Texture2D
+func _icon(icon: String, at: Vector2) -> void:
+	var tex: Texture2D = _icons.get(icon)
 	if tex:
 		_pen.draw_texture_rect(tex, Rect2(at - Vector2(24, 24), Vector2(48, 48)), false)
 

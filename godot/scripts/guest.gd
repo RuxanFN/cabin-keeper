@@ -568,7 +568,6 @@ func arrive_knocking(k: int) -> void:
 	if arrive_snow > 0.55 and not needs.has("cold"):
 		needs.cold = {"t": 60.0, "max": 60.0, "done": false, "failed": false}
 		mgr.toast(data.name + " stamps snow off their boots. The path was knee deep. They need warming up.")
-	talked = talked
 	var front: Vector3 = mgr.seat_front(s)
 	path = [from]
 	for v in s.via:
