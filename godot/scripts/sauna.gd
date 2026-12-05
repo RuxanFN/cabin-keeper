@@ -240,3 +240,8 @@ func wants(g) -> bool:
 	if g.sauna_want < 0:
 		g.sauna_want = 1 if randf() < 0.45 else 0
 	return g.sauna_want == 1 and not g.sauna and g.loo == null and g.state == "sitting" and not Potties.inst.busy(g) and g.mgr.now - g.seated_at > 20.0
+
+
+func _exit_tree() -> void:
+	if inst == self:
+		inst = null

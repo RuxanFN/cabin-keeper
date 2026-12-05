@@ -33,7 +33,7 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 19 | Decorating and movable decor | `claude/port-decor-7c5c09` | #100 | in review |
 | 13 | Story beats and specials | | | not started (needs 12) |
 | 15 | Snow and the yard | | | not started |
-| 17 | Outbuildings | | | not started |
+| 17 | Outbuildings | `claude/port-outbuildings-3b6950` | #102 | in review |
 | 18 | The notebook | | | not started |
 | 20, 22, 23 | Tutorial, audio, parity playtest | | | not started |
 | - | Restyle panels ported before the UI-parity rule | | | not started |

@@ -251,3 +251,8 @@ func find(C: Dictionary) -> void:
 	get_tree().call_group("hud", "note", "You found %s! (%d of %d) It is in your notebook, under Notes." % [C.name, n, CONSTS.size()])
 	if n == CONSTS.size():
 		get_tree().create_timer(1.8).timeout.connect(func(): get_tree().call_group("hud", "note", "THE WHOLE SKY: every one of Ada's constellations"))
+
+
+func _exit_tree() -> void:
+	if inst == self:
+		inst = null

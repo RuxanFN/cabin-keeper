@@ -218,7 +218,7 @@ func start(g, P: Dictionary) -> void:
 	g.walk = null
 	g.rise = true
 	g.rise_h = seat.h
-	var lq = g.get_meta("lap_quilt", null)
+	var lq = g.get_meta("lap_quilt") if g.has_meta("lap_quilt") else null
 	if lq:
 		lq.visible = false
 	if randf() < 0.5 and g.mgr.player_local().distance_to(g.position) < 6.0:
@@ -339,6 +339,11 @@ func _walk(g, dt: float) -> void:
 				g.pose_sit(true, seat.h)
 				g.loo = null
 				g.loo_done = true
-				var lq = g.get_meta("lap_quilt", null)
+				var lq = g.get_meta("lap_quilt") if g.has_meta("lap_quilt") else null
 				if lq:
 					lq.visible = true
+
+
+func _exit_tree() -> void:
+	if inst == self:
+		inst = null

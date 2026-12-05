@@ -279,3 +279,24 @@ colour is the `curt` category). Curtains and plants are only offered while the c
 Check: `scripts/check_decor.gd` (after the upgrades check): table sizes, a too-dear finish refused, preview then clear, buy (coins and save), a patterned
 and a plain finish on the right materials with the porch untouched, the panel opens, previews and closes, a plant is picked up, set down and
 saved, a curtain draws shut, both paintings have pictures. Screenshots: `godot --path godot -- --inn --shots <dir> --decorated --all-up`.
+
+## Outbuildings (port PR 17)
+Each is its own script, a child of the inn (so 1.0's cabin coordinates apply), added in `mountain_inn.gd`; their models are placed by `inn_dress.gd`.
+- `scripts/potties.gd` (`Potties`): two booths on the porch's left (the second is upgrade `potty2`). `Potties.tick_guest(g, dt)` is the one hook in
+  `Guest.tick`: a seated guest who has sat 12 s and wanted it (`loo_want`, 50 %) sets off at 2.5 % a second, picks the clean nearest booth, and walks
+  out of the front door (`Fire.set_door` opens it as they reach it and shuts it behind them, only a door they opened), round the porch and the
+  corner; the booth door swings, the sign goes red, they come back and sit. Visits are counted in `g.potty`; after 3 a booth gets flies and wants a
+  scrub (look at it, E); a guest who finds it grubby says so, `loo_yuck` takes half a star in `rate_guest`. A warm lamp over the booths.
+- `scripts/sauna.gd` (`Sauna`): E at the door lights the stove with a log (`n.sauna`, smoke from the pipe, warm window, lantern and light), then E
+  takes a sauna: fade, `n.body` 100, `n.saunaHot` 75 (`fire.gd` keeps you warm outside while it runs down). While steaming, E at the pond's hole is the
+  cold plunge (`g.plunges`, `n.cozy` 150, rings on the water). A guest may go for a steam while it is lit, the same walk with the sauna as the booth
+  (`g.sauna`, +half a star).
+- `scripts/scope.gd` (`Scope`): E at the telescope sits you at the eyepiece (`Scope.fov` narrows the camera to 16 degrees, `Scope.sens` slows the
+  mouse, `shaders/scope_ring.gdshader` is 1.0's dark ring; E or walking stands you up). Ada's six constellations (`CONSTS`) turn with the sky dome's
+  stars (same pole, `-uRot`); swing one close and it shows, hold it in the middle 1.1 s and it is found (`g.consts`, saved). Cloud and daylight hide them.
+- `scripts/icehut.gd` and `scripts/puffs.gd`: the hut's stovepipe smoke; `Puffs.make` is the small particle emitter the sauna also uses until the
+  snow and yard PR (15) brings the 1.0 smoke sheet.
+Check: `scripts/check_outbuildings.gd` (after the upgrades check): a guest takes the clean booth while the first is dirty (door opens and shuts, sign goes
+red, visit counted, back in the seat), another goes for a steam, a scrub, the keeper's sauna and plunge, the hut smokes, the telescope narrows the
+view and finds a constellation, daylight hides them.
+Not here: the notebook's star pages (PR 18), the sounds (PR 22), the tutorial lesson cards (PR 20), the sauna's yard-scrap hiding (PR 15).
