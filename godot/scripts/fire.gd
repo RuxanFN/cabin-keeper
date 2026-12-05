@@ -11,8 +11,8 @@ const FIRE_AT := Vector3(0.38, 0.12, -2.5)     ## under the cauldron
 const HEARTH_USE := Vector3(0.4, 0, -1.5)
 const DOOR_AT := Vector3(2.0, 0, 3.08)         ## centre of the front door (cabin.gltf DOOR)
 const DOOR_BLOCK := 32                         ## physics layer only the keeper collides with: a shut door stops them, not guests
-const COZY := 0.35                             ## the hearth light with the fire out
-const BLAZE := 1.8
+const COZY := 0.7                             ## the hearth light with the fire out
+const BLAZE := 3.5
 
 var _light: OmniLight3D
 var _flames: GPUParticles3D
@@ -230,7 +230,7 @@ func _show(dt := 0.0) -> void:
 	_flames.amount_ratio = clampf(0.25 + f * 0.75, 0.1, 1.0)
 	if on:
 		var base := COZY + (BLAZE - COZY) * pow(f, 0.7)
-		_light.light_energy = base + (0.25 * sin(_t * 9.0) + 0.15 * sin(_t * 23.0)) * f
+		_light.light_energy = base + (0.75 * sin(_t * 9.0) + 0.45 * sin(_t * 23.0)) * f
 	else:
 		_light.light_energy = COZY
 
