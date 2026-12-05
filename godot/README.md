@@ -279,3 +279,11 @@ colour is the `curt` category). Curtains and plants are only offered while the c
 Check: `scripts/check_decor.gd` (after the upgrades check): table sizes, a too-dear finish refused, preview then clear, buy (coins and save), a patterned
 and a plain finish on the right materials with the porch untouched, the panel opens, previews and closes, a plant is picked up, set down and
 saved, a curtain draws shut, both paintings have pictures. Screenshots: `godot --path godot -- --inn --shots <dir> --decorated --all-up`.
+
+## Tutorial, lessons and the guide (port PR 20)
+- `scripts/tutorial.gd` is 1.0's `updateTeaching`: the first night's ten steps (`TutorialSteps.tut`), a walk-through the first time a guest has each kind of wish (`wish`, `g.wishTaught`), and later lessons (`lessons`) that wait until they matter. A lesson that times out comes back four minutes later and is dropped after three tries (`g.learnTries`). T taps skip a step, holding T (0.7 s) skips everything. Steps read real game state (`n.fedFire`, `n.petted`, `n.splits`, guest states...), so a step ticks off when the real action happens.
+- The card and the edge arrow are `scripts/tutorial_card.gd` (1.0 `.tutcard`, `.tutarrow` numbers in its header comment); the amber marker is `Item_marker` with an amber light riding it. `scripts/tutorial_steps.gd` holds the tables with the same wording as 1.0. Lessons for systems not ported yet (notebook, frost, mail, porch visitor, potty, sauna, lantern set-down) stay in the table and are skipped (`TutorialSteps.NEED`, `Tutorial.have`); add the system's script name to `Tutorial.FEATURES` and its flag hook when it lands.
+- Ada's note on the mantel (`n.readNote`) is a `Usable` here until the story PR gives her a voice.
+- The Guide page is `ui/guide_screen.gd` (a child of the pause menu: Guide button), with `data/tutorial_data.gd` (`tools/port_tutorial.mjs` copies GUIDE and ADA_NOTES from 1.0). "Show me again" calls `Tutorial.remind`, "Replay the tutorial" calls `Tutorial.replay`.
+- Hooks in other scripts: `guests.gd` (first guest of night 1 waits for the lesson, patience frozen while the tutorial runs).
+- Check: `check_tutorial.gd` (runs in `-- --check`). Screenshots: `godot --path godot -- --inn --tutorial-shots <absolute dir>` (card, edge arrow, guide).

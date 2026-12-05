@@ -53,6 +53,11 @@ func _ready() -> void:
 	_build_marker()
 	_build_note()
 	add_to_group("tutorial")
+	var args := OS.get_cmdline_user_args()
+	if "--tutorial-shots" in args:   # dev helper: close-ups of the card, the arrow and the guide
+		var shots: Node = load("res://tools/tutorial_shots.gd").new()
+		shots.dir = args[args.find("--tutorial-shots") + 1]
+		add_child(shots)
 	if not GameState.tut_active():
 		get_tree().create_timer(4.5).timeout.connect(func(): _toast("There's a note from Ada on the mantel."))
 

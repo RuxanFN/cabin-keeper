@@ -11,7 +11,7 @@ const W := 1280.0
 const H := 720.0
 
 var _root: Control
-var _card: Control
+var _card: PanelContainer
 var _head: Label
 var _dots: Control
 var _goal: Label
@@ -31,7 +31,9 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
-	_card = Control.new()
+	_card = PanelContainer.new()   # sized by its text; the backdrop and the padded column both fill it
+	_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_card.custom_minimum_size = Vector2(640, 0)
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -41,10 +43,8 @@ func _ready() -> void:
 	_card.visible = false
 	_root.add_child(_card)
 	var back := UiStyle.backdrop()
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_card.add_child(back)
 	var m := MarginContainer.new()
-	m.set_anchors_preset(Control.PRESET_FULL_RECT)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_theme_constant_override("margin_left", 26)
 	m.add_theme_constant_override("margin_right", 26)
@@ -172,7 +172,7 @@ func _apply(v: Dictionary) -> void:
 	_hint.add_theme_color_override("default_color", Color("#E2F0D6") if ok else Color("#F6E9D6"))
 	_lost.visible = v.get("lost", false)
 	_skip.visible = v.get("skip", false)
-	_skip.text = "[center]" + Tutorial.rich("{T} skip step · hold {T} skip tutorial", 9).to_upper() + "[/center]"
+	_skip.text = "[center]" + Tutorial.rich("{T} SKIP STEP · HOLD {T} SKIP TUTORIAL", 9) + "[/center]"
 
 
 ## When the thing to use is off screen (or behind you), an arrow at the edge of the screen points the way.

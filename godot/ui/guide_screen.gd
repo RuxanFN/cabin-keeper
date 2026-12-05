@@ -14,6 +14,7 @@ const BODY := Color("#F3E3CC")
 var _grid: GridContainer
 var _scroll: ScrollContainer
 var is_open := false
+var _covered: Array = []
 
 
 func _ready() -> void:
@@ -21,7 +22,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	var dim := ColorRect.new()
-	dim.color = Color(0.055, 0.035, 0.028, 0.86)
+	dim.color = Color(0.055, 0.035, 0.028, 0.94)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var col := VBoxContainer.new()
@@ -190,11 +191,19 @@ func open() -> void:
 	_scroll.scroll_vertical = 0
 	is_open = true
 	visible = true
+	_covered = []
+	for c in get_parent().get_children():   # the page replaces the pause menu's own (1.0 swaps `#journalView` in)
+		if c != self and c is Control and c.visible:
+			c.visible = false
+			_covered.append(c)
 
 
 func close() -> void:
 	is_open = false
 	visible = false
+	for c in _covered:
+		c.visible = true
+	_covered = []
 
 
 func _unhandled_input(e: InputEvent) -> void:
