@@ -169,11 +169,22 @@ func pine(cx: float, cy: float, h: float) -> void:   ## nbPine
 
 
 ## nbSprite: a pixel sprite from the game's own set (assets/px), a whole number of paper pixels per sprite pixel so it stays crisp.
+## A sprite as a texture made in code: the page canvases are drawn once inside a SubViewport, where an imported texture that has
+## not been on screen yet can draw as a blank white square (the carrot, turnip and barley on the Recipes page).
+static var _sprites := {}
+
+
+static func _sprite_tex(path: String) -> Texture2D:
+	if not _sprites.has(path):
+		_sprites[path] = ImageTexture.create_from_image((load(path) as Texture2D).get_image())
+	return _sprites[path]
+
+
 func sprite(name: String, cx: float, cy: float, size: float, faded := false) -> void:
 	var path := "res://assets/px/%s.png" % name
 	if not ResourceLoader.exists(path):
 		return
-	var t: Texture2D = load(path)
+	var t := _sprite_tex(path)
 	var s: float = maxf(1.0, roundf(size / t.get_width())) * t.get_width()
 	var tint := Color(0.78, 0.74, 0.7, 0.5) if faded else Color.WHITE   # 1.0: .5 alpha, grayscale + sepia
 	tint.a *= alpha
