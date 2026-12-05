@@ -169,6 +169,8 @@ func _open() -> void:
 func _close() -> void:
 	_panel.visible = false
 	GameState.ui_open = _prev_ui
+	if not _prev_ui and get_tree().get_first_node_in_group("player") != null:   # back in the game: take the mouse again (1.0 lock()); on the title there is no player
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _refresh() -> void:

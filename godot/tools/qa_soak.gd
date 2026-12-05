@@ -39,6 +39,14 @@ func _wait_scene(name_part: String, secs := 40.0) -> bool:
 func run() -> void:
 	await get_tree().create_timer(4.0).timeout
 	_row("start")
+	if cycles == 0:   # `--qa-soak 0`: stay in the inn at 4x speed for 150 s, guests and cars coming, counts every 15 s
+		Engine.time_scale = 4.0
+		for i in 10:
+			await get_tree().create_timer(15.0, true, false, true).timeout
+			_row("idle%d" % i)
+		print("SOAK DONE")
+		get_tree().quit()
+		return
 	for i in cycles:
 		GameState.save_game()
 		get_tree().change_scene_to_file("res://scenes/title.tscn")

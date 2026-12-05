@@ -117,5 +117,15 @@ func run() -> void:
 	await _tap(KEY_C)
 	await _tap(KEY_C)
 	await _snap("4_after")
+	var seen := {}
+	for n in get_tree().root.find_children("*", "", true, false):
+		if (n is AudioStreamPlayer or n is AudioStreamPlayer3D) and n.playing and n.stream != null:
+			var key := "%s %s" % [n.stream.resource_path.get_file(), "loop" if (n.stream.get("loop") == true or n.stream.get("loop_mode") not in [null, 0]) else ""]
+			seen[key] = seen.get(key, 0) + 1
+			print("QA audio playing: %s on %s bus=%s vol=%.1f" % [key, n.get_path(), n.bus, n.volume_db])
+	for k in seen:
+		if seen[k] > 1 and k.ends_with("loop"):
+			print("QA audio DOUBLED loop: ", k, " x", seen[k])
+			bad += 1
 	print("QA done, %d unexpected" % bad)
 	get_tree().quit(1 if bad else 0)

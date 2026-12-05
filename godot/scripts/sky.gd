@@ -343,6 +343,7 @@ func _update_inn(t: float) -> void:
 ## 1.0 frostTarget() and updateFrost(): windows start clear at dusk; only a cold night frosts them over, slowly in, a bit quicker out.
 var _frost := 0.0
 var _frost_nodes: Array = []
+var _frost_scan := 0.0
 
 
 func _frost_step(dt: float) -> void:
@@ -356,5 +357,10 @@ func _frost_step(dt: float) -> void:
 		var cold: bool = n.get("event", "") in ["coldsnap", "clear"] or Fire.storm() > 0.75
 		tgt = clampf((0.55 if cold else 0.12) + ((60.0 - float(n.get("cabin", 62.0))) / 70.0 if cold else 0.0), 0.0, 0.95 if cold else 0.15)
 	_frost = _frost + clampf(tgt - _frost, -dt / 30.0, dt / 55.0)
-	for f in inn.find_children("Frost", "MeshInstance3D", true, false):
-		(f.material_override as ShaderMaterial).set_shader_parameter("level", _frost)
+	_frost_scan -= dt
+	if _frost_scan <= 0.0:   # walking the inn's ~10,000 nodes every frame cost ~4 ms: look again every 3 s (windows are added when upgrades are bought)
+		_frost_scan = 3.0
+		_frost_nodes = inn.find_children("Frost", "MeshInstance3D", true, false)
+	for f in _frost_nodes:
+		if is_instance_valid(f):
+			(f.material_override as ShaderMaterial).set_shader_parameter("level", _frost)
