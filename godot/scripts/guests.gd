@@ -559,7 +559,7 @@ func rate_guest(g: Guest) -> void:
 	var pm := pref_met(g)
 	var st := 1.0 + (0.75 if warm >= 40.0 else 0.0) + (0.75 if (warm >= 62.0 or (is_u("quilts") and warm >= 45.0)) else 0.0) \
 		+ (1.0 if wait < 70.0 else (0.5 if wait < 140.0 else 0.0)) + (1.0 if g.liked else 0.0) + met * 0.75 - failed * 0.5 \
-		- (2.0 if g.allergic else 0.0) + (0.5 if N_.get("herbs", false) else 0.0) + (0.25 if g.data.get("regular", false) else 0.0) \
+		- (2.0 if g.allergic else 0.0) - (0.5 if g.loo_yuck else 0.0) + (0.5 if g.sauna else 0.0) + (0.5 if N_.get("herbs", false) else 0.0) + (0.25 if g.data.get("regular", false) else 0.0) \
 		+ (0.25 if g.well_made else 0.0) + (0.25 if g.chef else 0.0) + (0.5 if g.cocoa_perfect else 0.0) \
 		+ ((0.25 + (0.5 if (pm and is_u(D.PREF[g.data.pref].nook)) else 0.0)) if pm else 0.0) - (0.5 if g.lukewarm else 0.0) \
 		+ (0.25 if (g.data.get("catLover", false) and int(G_.kittens) > 0) else 0.0) + (0.5 if (g.cocoa and not nd.has("cocoa")) else 0.0) \
@@ -594,6 +594,8 @@ func rate_guest(g: Guest) -> void:
 		g.good.append("their favourite, " + D.DISHES[g.dish_key].name.to_lower())
 	if g.allergic:
 		g.bad.append("served something they can't eat")
+	if g.loo_yuck:
+		g.bad.append("a grubby porta-potty")
 	if g.chef:
 		g.good.append("a three-star pot")
 	if met > 0:

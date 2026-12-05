@@ -73,6 +73,12 @@ var knock_anim := 0.0
 var shawl := false
 var hearth = null              ## the hearth walk belongs to a later PR; Faces and the check read these
 var arguing := false
+var loo = null                 ## the walk out to a porta-potty or the sauna (potties.gd, port PR 17): a Dictionary while it lasts
+var loo_want := -1
+var loo_done := false
+var loo_yuck := false
+var sauna := false
+var sauna_want := -1
 var convo_mood := ""
 var lap: Node3D = null         ## the bowl in the lap while eating
 var lap_soup: MeshInstance3D = null
@@ -603,6 +609,8 @@ func tick(dt: float, t: float) -> void:
 	warm_n += dt
 	if state == "sitting" or state == "fed":
 		update_needs(dt, t)
+	if Potties.tick_guest(self, dt):   # out to the porta-potty or the sauna and back (port PR 17)
+		return
 	var br := 1.0 + sin(t * 1.6 + seat) * 0.012
 	if anim != "toloft":
 		torso.scale = Vector3(1, br, 1)

@@ -60,6 +60,8 @@ const PLACES := [
 	["props:Prop_icehut", Vector3(-1.5, 0, -12.35), 0.0, U, "icehut", true],
 	["props:Prop_telescope", Vector3(-3.1, 0, 7.9), 0.0, U, "telescope", true],
 	["props:Prop_innsign", Vector3(3.62, 0, 10.92), 0.0, U, "innsign", true],
+	["extras:Prop_portapotty", Vector3(-5.12, 0, 2.7), -PI / 2, U, "", true],
+	["extras:Prop_portapotty", Vector3(-5.12, 0, 1.72), -PI / 2, U, "potty2", true],
 	["props:Prop_sauna", Vector3(-6.5, 0, -6.0), PI / 2, U, "sauna", true],
 	["decor:Decor_woodsled", Vector3(1.9, 0, 7.0), 0.6, U, "sled", true],
 	["extras:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],

@@ -39,7 +39,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var k: float = LOOK * float(GameState.settings.get("sens", 1.0))
+		var k: float = LOOK * float(GameState.settings.get("sens", 1.0)) * Scope.sens()
 		rotate_y(-e.relative.x * k)
 		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k, -1.4, 1.4)
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and not seated:
@@ -106,7 +106,7 @@ func _physics_process(dt: float) -> void:
 ## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
 func _camera(dt: float, walking: bool) -> void:
 	var s: Dictionary = GameState.settings
-	cam.fov = float(s.get("fov", 68.0))
+	cam.fov = Scope.fov(float(s.get("fov", 68.0)))   # narrower in the telescope (port PR 17)
 	var b := float(s.get("bob", 1.0)) if walking else 0.0
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP
