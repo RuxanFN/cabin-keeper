@@ -136,7 +136,36 @@ func _mean(n: int) -> float:
 	return sum / n
 
 
+## Main menu <-> inn, three rounds: prints nodes, objects, resources and orphans after each, so growth shows as a trend.
+static var _cycling := false
+
+
+func _cycle() -> void:
+	if _cycling:   # every new inn adds a runner: only the first one drives
+		queue_free()
+		return
+	_cycling = true
+	var tr := get_tree()
+	get_parent().remove_child(self)   # outlive the scene we were added to
+	tr.root.add_child.call_deferred(self)
+	await tr.process_frame
+	await tr.process_frame
+	for round in 4:
+		get_tree().change_scene_to_file("res://scenes/title.tscn")
+		await get_tree().create_timer(4.0).timeout
+		print("PERF cycle %d at title: nodes %d objects %d orphans %d memory %.0f MB" % [round, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+			Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
+		get_tree().change_scene_to_file("res://scenes/mountain_inn.tscn")
+		await get_tree().create_timer(4.0).timeout
+		print("PERF cycle %d in inn:   nodes %d objects %d orphans %d memory %.0f MB" % [round, Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+			Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
+	get_tree().quit(0)
+
+
 func _ready() -> void:
+	if "--perf-cycle" in OS.get_cmdline_user_args():
+		_cycle()
+		return
 	if "--perf-bisect" in OS.get_cmdline_user_args():
 		await get_tree().create_timer(3.0).timeout
 		_bisect()
