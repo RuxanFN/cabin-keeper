@@ -32,4 +32,4 @@
 - Gate leaf does not swing and the fence has no colliders (1.0 blocks the keeper at the fence).
 
 ## More differences found later
-- Bed view: Christmas tree lights do not glow like 1.0's (emissive bulbs and light pool on the floor); a pale slab lies on the floor by the tree (not in 1.0). Open.
+- Bed view: Christmas tree lights now glow (static, 1.0 pulses them); a pale slab lies on the floor by the tree (not in 1.0). Interior firelight and lamp pooling is weaker than 1.0 (flatter). Open.

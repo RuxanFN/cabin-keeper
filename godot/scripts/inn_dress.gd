@@ -119,6 +119,7 @@ func build(solid: bool) -> void:
 	var bed := model.find_child("Item_bed", true, false)
 	if bed:
 		BedQuilt.dress(bed)   # 1.0's draped quilt and puffed pillows (port PR 23)
+	_tree_glow()
 	_string_lights()
 	_peg_rail()
 	_woodpile_shelter()
@@ -225,7 +226,7 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInst
 	return mi
 
 
-## The armchair and the rocker: 1.0 recolours their Fabric (red, green); a knitted throw over the rocker.
+## The armchair and the rocker: 1.0 recolours their Fabric (red, green); (the model has its own throw; the spike's extra slab stuck out of the seat).
 func _chair_fabric() -> void:
 	for pair in [["Item_armchair", Color("8E3B35")], ["Item_rocker", Color("3F6B55")]]:
 		var c: Node3D = model.get_node(pair[0])
@@ -235,8 +236,6 @@ func _chair_fabric() -> void:
 					var mat := m.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
 					mat.albedo_color = pair[1]
 					m.set_surface_override_material(i, mat)
-	var throw := _box(model.get_node("Item_rocker"), Vector3(0.5, 0.04, 0.5), Vector3(0, 0.76, -0.18), _std(Color("E2C28A")))
-	throw.rotation.x = -0.5
 
 
 ## The candle and two mugs stand where the table model's hidden markers are, on the tabletop.
@@ -753,3 +752,29 @@ func refresh() -> void:
 	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)) * 4)
 	for i in _pile.size():
 		_pile[i].visible = i < show
+
+
+## 1.0 lights the tree: Bulb* and Star materials emit their own colour, ornaments and garland a faint .18 of it.
+func _tree_glow() -> void:
+	var tree := model.find_child("Item_xmastree", true, false)
+	if tree == null:
+		return
+	for m in meshes(tree):
+		for i in m.mesh.get_surface_count():
+			var n := mat_name(m, i)
+			var src := m.mesh.surface_get_material(i) as StandardMaterial3D
+			if src == null:
+				continue
+			var k := 0.0
+			if n.begins_with("Bulb"):
+				k = 1.8
+			elif n == "Star":
+				k = 2.0
+			elif n.begins_with("Orn") or n == "Garland":
+				k = 0.18
+			if k > 0.0:
+				var mat := src.duplicate() as StandardMaterial3D
+				mat.emission_enabled = true
+				mat.emission = Color("FFB830") if n == "Star" else mat.albedo_color
+				mat.emission_energy_multiplier = k
+				m.set_surface_override_material(i, mat)
