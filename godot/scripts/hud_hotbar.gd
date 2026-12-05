@@ -85,8 +85,12 @@ func _process(dt: float) -> void:
 		it.box.position.y = lift
 		if it.has("icon"):
 			it.icon.position.y = (it.base_y - 1.5 - 1.5 * cos(_t * TAU / 2.6))   # `float`: up 3px at the midpoint
-	hint.visible = visible and GameState.g.get("night", 1) == 1 and items.size() > 0
-	hint.text = "Scroll · Q · 1-%d · X hands" % items.size()
+	var show_hint: bool = visible and GameState.g.get("night", 1) == 1 and items.size() > 0
+	if hint.visible != show_hint:
+		hint.visible = show_hint
+	var ht := "Scroll · Q · 1-%d · X hands" % items.size()
+	if hint.text != ht:
+		hint.text = ht
 
 
 func _rebuild(items: Array, hands: Hands, free: bool) -> void:
