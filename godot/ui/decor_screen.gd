@@ -28,20 +28,8 @@ static func add_button(list: VBoxContainer, board: UpgradeBoard) -> void:
 	var d: Decor = board.inn.get_node_or_null("Decor")
 	if d == null:
 		return
-	list.add_child(board._label("Make it yours", 22, Color("#F2C14E"), HORIZONTAL_ALIGNMENT_LEFT))
-	var row := HBoxContainer.new()
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_child(board._label("Decorate the cabin", 18, Color("#FFF6E8"), HORIZONTAL_ALIGNMENT_LEFT))
-	var ds := board._label("Walls, floors, furniture, fabrics, cabinets, shelf and table wood, rugs and curtains. Try any finish on the cabin before you buy it.", 13, Color("#D9CDB8"), HORIZONTAL_ALIGNMENT_LEFT)
-	ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_child(ds)
-	row.add_child(text)
-	var b := Button.new()
-	b.flat = true
-	b.text = "Decorate"
-	b.custom_minimum_size.x = 200
-	b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	list.add_child(UpgradeBoard.h4("Make it yours", true))
+	var b := BuyBtn.new("Decorate")
 	b.pressed.connect(func():
 		var s := DecorScreen.new(board.inn)
 		board.get_parent().add_child(s)
@@ -51,8 +39,7 @@ static func add_button(list: VBoxContainer, board: UpgradeBoard) -> void:
 			board.set_process_unhandled_input(true)
 			board.visible = true
 			board._build()))
-	row.add_child(b)
-	list.add_child(row)
+	list.add_child(UpgradeBoard.item("Decorate the cabin", "Walls, floors, furniture, fabrics, cabinets, shelf and table wood, and rugs. Try any finish on the cabin before you buy it.", b))
 
 
 func _init(p_inn: Node3D = null) -> void:
@@ -117,6 +104,7 @@ func open(back: Callable) -> void:
 	_look = _cam.global_position - _cam.global_basis.z * 2.0
 	_cam.make_current()
 	visible = true
+	get_tree().call_group("hud", "hide")   # a `.gm` screen: no HUD under it
 	_build()
 
 
@@ -124,6 +112,7 @@ func close() -> void:
 	if not is_open:
 		return
 	is_open = false
+	get_tree().call_group("hud", "show")
 	decor.apply()
 	if _prev_cam and is_instance_valid(_prev_cam):
 		_prev_cam.make_current()
@@ -261,6 +250,7 @@ func _build() -> void:
 	# `.shop.dshop`: max-height min(48vh, 500), padding-right 12
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	UiStyle.amber_scroll(_scroll)
 	_panel.add_child(_scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -275,15 +265,10 @@ func _build() -> void:
 	_fit_scroll.call_deferred(minf(get_viewport().get_visible_rect().size.y * 0.48, 500.0))
 	# `.gbtns` margin-top u*2.2, then `.tbtn.primary`: Silkscreen clamp(15, u*1.12, 21), .08em, an orange lozenge
 	_gap(u * 2.2)
-	var done := Button.new()
-	done.text = "DONE"
+	var done := MenuBtn.main("Done")   # `.tbtn.primary`
+	done.gm = true
+	done.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_orange(done, 10, 15, int(clampf(u * 1.12, 15.0, 21.0)), 0.08)
-	var sb := done.get_theme_stylebox("normal") as StyleBoxFlat
-	sb.content_margin_left = clampf(u * 3.5, 50.0, 68.0)
-	sb.content_margin_right = clampf(u * 2.1, 28.0, 42.0)
-	sb.content_margin_top = clampf(u * 1.15, 15.0, 22.0)
-	sb.content_margin_bottom = clampf(u * 1.1, 14.0, 21.0)
 	done.pressed.connect(close)
 	_panel.add_child(done)
 	var target: Control = focus_btn if focus_btn and not focus_btn.disabled else _tabs[cat]   # the tab, so nothing is previewed until you point at it
@@ -385,7 +370,7 @@ func _row(o: Dictionary, sel: String, u: float) -> Button:
 	ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(ds)
 	row.add_child(text)
-	var b := Button.new()
+	var b: Button = Button.new() if used else BuyBtn.new()
 	b.set_meta("id", o.id)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.disabled = used
@@ -396,7 +381,6 @@ func _row(o: Dictionary, sel: String, u: float) -> Button:
 		b.add_theme_color_override("font_disabled_color", GREEN)
 	else:
 		b.text = "USE" if own else "%d COINS" % int(o.cost)
-		_orange(b, 9, 8, 11, 0.06)
 		if not own and int(GameState.g.coins) < int(o.cost):   # `.dshop .buy[aria-disabled]`
 			b.modulate = Color(0.8, 0.8, 0.8, 0.9)
 	b.custom_minimum_size.x = 104

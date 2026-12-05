@@ -28,33 +28,128 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.theme = load("res://ui/theme.tres")
 	add_child(_root)
-	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.03, 0.05, 0.6)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(dim)
+	_root.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))   # `.gm`
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(cc)
+	var u := UiStyle.u()
 	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_CENTER)
-	col.custom_minimum_size = Vector2(760, 620)
-	col.position = -col.custom_minimum_size / 2.0
-	col.add_theme_constant_override("separation", 8)
-	_root.add_child(col)
-	col.add_child(_label("The general store   B to close", 14, Color("#F2C14E"), HORIZONTAL_ALIGNMENT_CENTER))
-	col.add_child(_label("Fix up the inn", 34, Color("#FFF6E8"), HORIZONTAL_ALIGNMENT_CENTER))
-	_coins = _label("", 16, Color("#FFF6E8"), HORIZONTAL_ALIGNMENT_CENTER)
-	col.add_child(_coins)
-	_scroll = ScrollContainer.new()
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.custom_minimum_size = Vector2(720, 0)   # `.gcol.wide`
+	col.add_theme_constant_override("separation", 0)
+	cc.add_child(col)
+	col.add_child(UiStyle.gkick("The general store · B to close"))
+	col.add_child(_gap(u * 1.1))
+	col.add_child(UiStyle.gtitle("Fix up the inn"))
+	col.add_child(_gap(u * 2.2))
+	var purse := HBoxContainer.new()   # `.gm .gtitle + .purse`
+	var l1 := UiStyle.label(UiStyle.UI_700, 14, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	l1.text = "Upgrades stay for good."
+	l1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	purse.add_child(l1)
+	var l2 := UiStyle.label(UiStyle.UI_700, 14, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	l2.text = "Coins"
+	purse.add_child(l2)
+	purse.add_child(_gap(8, true))
+	_coins = UiStyle.label(UiStyle.PIXEL, 13, Color("#FFE3A3"), 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	purse.add_child(_coins)
+	col.add_child(purse)
+	col.add_child(_gap(u * 1.4))
+	_scroll = ScrollContainer.new()   # `.gm .shop`: max-height min(46vh, 520), padding-right 12, a thin amber scrollbar
+	_scroll.custom_minimum_size = Vector2(0, minf(get_viewport().get_visible_rect().size.y * 0.46, 520.0))
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var bar := _scroll.get_v_scroll_bar()
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color(1, 0.788, 0.541, 0.35)
+	grab.set_corner_radius_all(3)
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(k, grab)
+	bar.add_theme_stylebox_override("scroll", StyleBoxEmpty.new())
+	bar.custom_minimum_size.x = 8
 	col.add_child(_scroll)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_right", 12)
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(pad)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 6)
-	_scroll.add_child(_list)
-	var back := Button.new()
-	back.text = "Back to the cabin"
-	back.flat = true
+	_list.add_theme_constant_override("separation", 0)
+	pad.add_child(_list)
+	col.add_child(_gap(u * 2.2))
+	var back := MenuBtn.main("Back to the cabin")   # `.gbtns`
+	back.gm = true
+	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(close)
 	col.add_child(back)
+
+
+static func _gap(h: float, wide := false) -> Control:
+	var g := Control.new()
+	g.custom_minimum_size = Vector2(h if wide else 0, 0 if wide else h)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return g
+
+
+## `.gm .shop h4`: a centred amber pixel heading with a hairline fading out each side.
+static func h4(text: String, first := false) -> Control:
+	var u := UiStyle.u()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	if not first:
+		box.add_child(_gap(u * 1.4))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	for side in 3:
+		if side == 1:
+			var l := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.82, 10.5, 14)), Color("#FFC98A"), 0.16)
+			l.text = text.to_upper()
+			h.add_child(l)
+			continue
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(1, 0.788, 0.541, 0.0), Color(1, 0.788, 0.541, 0.35)] if side == 0 else [Color(1, 0.788, 0.541, 0.35), Color(1, 0.788, 0.541, 0.0)])
+		var t := GradientTexture1D.new()
+		t.gradient = g
+		var r := TextureRect.new()
+		r.texture = t
+		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		r.custom_minimum_size = Vector2(0, 1)
+		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(r)
+	box.add_child(h)
+	box.add_child(_gap(u * 0.4))
+	return box
+
+
+## `.gm .shop-item`: name over a small description, the button on the right, a hairline under it.
+static func item(nm: String, desc: String, btn: Button, owned := false) -> Control:
+	var item := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.border_width_bottom = 1
+	sb.border_color = Color(1, 0.965, 0.91, 0.1)
+	sb.content_margin_top = UiStyle.u() * 0.65
+	sb.content_margin_bottom = UiStyle.u() * 0.65
+	item.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text.add_theme_constant_override("separation", 0)
+	var n := UiStyle.label(UiStyle.UI_800, 14, Color("#BFE3A8") if owned else UiStyle.CREAM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	n.text = nm
+	var d := UiStyle.label(UiStyle.UI_700, 12, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	d.text = desc
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.add_theme_constant_override("line_spacing", 2)
+	text.add_child(n)
+	text.add_child(d)
+	row.add_child(text)
+	row.add_child(btn)
+	item.add_child(row)
+	return item
 
 
 func toggle() -> void:
@@ -121,29 +216,17 @@ func _build() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
-	_coins.text = "Upgrades stay for good.   Coins %d" % int(GameState.g.coins)
+	_coins.text = str(int(GameState.g.coins))
 	var first: Button
 	var focus_btn: Button
 	DecorScreen.add_button(_list, self)   # port PR 19: the Decorate row
+	_list.add_child(Visitors.supply_row(self))   # the Supplies row: a crate of pantry baskets, Hob brings it (port PR 14)
 	for cat in UpgradesData.cats():
-		_list.add_child(_label(cat, 22, Color("#F2C14E"), HORIZONTAL_ALIGNMENT_LEFT))
+		_list.add_child(h4(cat))
 		for u in UpgradesData.UPGRADES:
 			if u.cat != cat:
 				continue
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 16)
-			var text := VBoxContainer.new()
-			text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var nm := _label(u.name, 18, Color("#FFF6E8"), HORIZONTAL_ALIGNMENT_LEFT)
-			var ds := _label(u.desc, 13, Color("#D9CDB8"), HORIZONTAL_ALIGNMENT_LEFT)
-			ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			text.add_child(nm)
-			text.add_child(ds)
-			row.add_child(text)
-			var b := Button.new()
-			b.flat = true
-			b.custom_minimum_size.x = 200
-			b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			var b := BuyBtn.new()
 			b.set_meta("id", u.id)
 			var own := GameState.has_up(u.id)
 			var cost := UpgradesData.cost(u)
@@ -155,13 +238,11 @@ func _build() -> void:
 				b.text = ("%d  now %d coins" % [u.cost, cost]) if cost != u.cost else "%d coins" % cost
 			b.disabled = own or UpgradesData.locked(u) or int(GameState.g.coins) < cost
 			b.pressed.connect(buy.bind(u.id))
-			row.add_child(b)
-			_list.add_child(row)
+			_list.add_child(item(u.name, u.desc, b, own))
 			if not b.disabled and first == null:
 				first = b
 			if u.id == focus_id:
 				focus_btn = b
-	_list.add_child(Visitors.supply_row(self))   # the Supplies row: a crate of pantry baskets, Hob brings it (port PR 14)
 	# 1.0 keeps the cursor on the next buyable row after a purchase
 	var target := focus_btn if focus_btn and not focus_btn.disabled else first
 	if target:
@@ -169,7 +250,7 @@ func _build() -> void:
 	_scroll.set_deferred("scroll_vertical", at)
 
 
-func _label(text: String, size: int, color: Color, align: int) -> Label:
+func _label(text: String, size: int, color: Color, align: int) -> Label:   # kept for older callers
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = align

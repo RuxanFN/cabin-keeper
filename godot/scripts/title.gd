@@ -28,6 +28,7 @@ var _saved := false
 var _busy := false
 var _intro: Node
 var _fade: ColorRect
+var settings_panel: SettingsPanel
 var _start_btn: Button
 var _new_btn: Button
 
@@ -56,6 +57,8 @@ func _ready() -> void:
 	if _check:
 		Engine.time_scale = 4.0
 		_run_check.call_deferred()
+	elif "--ui-shots" in _args:   # UI parity pass: tools/ui_ref.mjs's title shots
+		_ui_shots.call_deferred(_args[_args.find("--ui-shots") + 1])
 	elif "--shot" in _args:
 		_shoot.call_deferred(_args[_args.find("--shot") + 1])
 
@@ -160,33 +163,33 @@ func _build_ui() -> void:
 	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui.theme = _theme()
 	layer.add_child(_ui)
-	var shade := TextureRect.new()   # a soft dark band behind the menu keeps the cream text readable
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	g.colors = PackedColorArray([Color(0.03, 0.04, 0.08, 0.7), Color(0.03, 0.04, 0.08, 0.35), Color(0.03, 0.04, 0.08, 0.0)])
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill_from = Vector2(0, 0)
-	gt.fill_to = Vector2(1, 0)
-	shade.texture = gt
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var u := UiStyle.u()
+	var vp := DisplayServer.window_get_size()
+	# `.title` background: radial-gradient(ellipse 70% 90% at 0% 60%, rgba(14,9,7,.74), rgba(14,9,7,.26) 55%, transparent 75%), then a
+	# linear-gradient(180deg, transparent 55%, rgba(11,8,10,.55))
+	var shade := UiStyle.wash(Vector2(0.0, 0.6), Vector2(0.7, 0.9), Color(0.055, 0.035, 0.027, 0.74), Color(0.055, 0.035, 0.027, 0.26), Color(0.055, 0.035, 0.027, 0.0), 0.55, 0.75 / 0.55 * 0.55)
+	var sm := shade.material as ShaderMaterial
+	sm.set_shader_parameter("s2", 0.75 / 1.0)   # the last stop is at 75% of the radius, then clear
+	sm.set_shader_parameter("lin_from", 0.55)
 	_ui.add_child(shade)
-	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
-	col.offset_left = 90
-	col.offset_right = 560
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 14)
+	var col := VBoxContainer.new()   # `.tcol`: padding-left max(7vw, 32), top max(24, 50vh - 20u)
+	col.position = Vector2(maxf(vp.x * 0.07, 32.0), maxf(24.0, vp.y * 0.5 - u * 20.0))
+	col.add_theme_constant_override("separation", 0)
+	col.custom_minimum_size.x = minf(640.0, vp.x * 0.52)
 	_ui.add_child(col)
-	var logo := TextureRect.new()
+	var logo := TextureRect.new()   # `.tname img`: clamp(240, 29u, 540) wide, brightness .85 saturate .92, margin-bottom 3u
 	logo.texture = LOGO
-	logo.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_SCALE
 	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	logo.custom_minimum_size = Vector2(420, 330)
+	var lw := clampf(u * 29.0, 240.0, 540.0)
+	logo.custom_minimum_size = Vector2(lw, lw * float(LOGO.get_height()) / float(LOGO.get_width()))
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	logo.modulate = Color(0.85, 0.85, 0.85)
 	col.add_child(logo)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = u * 3.0
+	col.add_child(gap)
 	# main
 	var main := _view_box(col, "main")
 	_start_btn = _primary(main, _start_text(), _start_sub(), _on_start)
@@ -199,28 +202,38 @@ func _build_ui() -> void:
 	var confirm := _view_box(col, "confirm")
 	_label(confirm, "Start a new game?", 22)
 	_label(confirm, "", 14).name = "ConfirmText"
-	_button(confirm, "Keep my save", func(): _show("main", "start"))
-	_button(confirm, "Start over", _ask_keeper)
+	var pair := _pair(confirm)
+	_button(pair, "Keep my save", func(): _show("main", "start"))
+	_button(pair, "Start over", _ask_keeper)
 	# keeper
 	var keeper := _view_box(col, "keeper")
 	_label(keeper, "Who keeps the inn?", 22)
 	_label(keeper, "Grandma Ada left her cabin to her grandchild. That's you.", 14)
-	_button(keeper, "Granddaughter", _begin_new.bind("f"))
-	_button(keeper, "Grandson", _begin_new.bind("m"))
+	var kp := _pair(keeper)
+	_button(kp, "Granddaughter", _begin_new.bind("f"))
+	_button(kp, "Grandson", _begin_new.bind("m"))
 	# settings
 	var set := _view_box(col, "settings")
-	_label(set, "Settings", 22)
-	for pair in [["music", "Music"], ["amb", "Ambience"], ["sfx", "Effects"]]:
-		_slider(set, pair[0], pair[1])
-	_button(set, "Back", func():
+	settings_panel = SettingsPanel.new(false)
+	settings_panel.back.connect(func():
 		GameState.save_settings()
-		_show("main", "start"))
+		_show("main", "settings"))
+	settings_panel.settings_changed.connect(func(_k): _apply_volume())
+	set.add_child(settings_panel)
 	_show("main", "start")
 
 
+## `.tpair`: two buttons side by side, gap 4px 2.4u.
+func _pair(parent: Control) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", roundi(UiStyle.u() * 2.4))
+	parent.add_child(h)
+	return h
+
+
 func _view_box(parent: Control, name: String) -> VBoxContainer:
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	var v := VBoxContainer.new()   # `.tview`: gap .35u
+	v.add_theme_constant_override("separation", roundi(UiStyle.u() * 0.35))
 	v.visible = false
 	parent.add_child(v)
 	_views[name] = v
@@ -228,7 +241,8 @@ func _view_box(parent: Control, name: String) -> VBoxContainer:
 
 
 func _button(parent: Control, text: String, on_press: Callable) -> Button:
-	var b := MenuBtn.quiet(text)   # `.tbtn`
+	var b := MenuBtn.quiet(text)   # `.tbtn` (margin-left -30px, so its text lines up with the column)
+	b.flush = true
 	b.pressed.connect(func():
 		if not _busy:
 			on_press.call())
@@ -245,35 +259,29 @@ func _primary(parent: Control, text: String, sub: String, on_press: Callable) ->
 	var row := HBoxContainer.new()   # keeps it from stretching to the column's width
 	row.add_child(b)
 	parent.add_child(row)
+	var gap := Control.new()   # margin-bottom 1.3u
+	gap.custom_minimum_size.y = UiStyle.u() * 1.3 - UiStyle.u() * 0.35
+	parent.add_child(gap)
 	return b
 
 
+## `.tconfirm h2` (Silkscreen clamp(14, 1.3u, 22), ls .1em, caps, #FFE7C4, margin-bottom .9u) and `.tconfirm p` (Nunito 700
+## clamp(14, 1.06u, 18), lh 1.6, #F3E3CC, max 31em, margin-bottom 1.6u).
 func _label(parent: Control, text: String, size: int) -> Label:
-	var head := size >= 20   # `.tconfirm h2` is Silkscreen caps; its `p` is Nunito 700
-	var l := UiStyle.label(UiStyle.PIXEL if head else UiStyle.UI_700, 20 if head else size, Color("#FFE7C4") if head else UiStyle.CREAM_2, 0.1 if head else 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var head := size >= 20
+	var u := UiStyle.u()
+	var px := roundi(clampf(u * 1.3, 14, 22)) if head else roundi(clampf(u * 1.06, 14, 18))
+	var l := UiStyle.label(UiStyle.PIXEL if head else UiStyle.UI_700, px, Color("#FFE7C4") if head else UiStyle.CREAM_2, 0.1 if head else 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	l.text = text.to_upper() if head else text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not head:
+		l.custom_minimum_size.x = 31.0 * px
+		l.add_theme_constant_override("line_spacing", roundi(px * 0.6))
 	parent.add_child(l)
+	var gp := Control.new()
+	gp.custom_minimum_size.y = u * (0.9 if head else 1.6) - u * 0.35
+	parent.add_child(gp)
 	return l
-
-
-func _slider(parent: Control, key: String, text: String) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	var l := _label(row, text, 16)
-	l.custom_minimum_size.x = 130
-	var s := HSlider.new()
-	s.min_value = 0.0
-	s.max_value = 1.0
-	s.step = 0.05
-	s.value = GameState.settings.get(key, 0.5)
-	s.custom_minimum_size = Vector2(240, 24)
-	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.value_changed.connect(func(v):
-		GameState.settings[key] = v
-		_apply_volume())
-	row.add_child(s)
-	parent.add_child(row)
 
 
 func _theme() -> Theme:
@@ -281,12 +289,8 @@ func _theme() -> Theme:
 	t.default_font_size = 16
 	for type in ["Label", "Button"]:
 		t.set_color("font_color", type, CREAM)
-		t.set_color("font_outline_color", type, INK)
-		t.set_constant("outline_size", type, 6)
-	t.set_color("font_shadow_color", "Label", Color(0.08, 0.04, 0.02, 0.65))
-	t.set_constant("shadow_offset_y", "Label", 2)
 	for state in ["hover", "focus", "pressed", "hover_pressed"]:
-		t.set_color("font_%s_color" % state, "Button", AMBER)
+		t.set_color("font_%s_color" % state, "Button", CREAM)
 	for box in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		t.set_stylebox(box, "Button", StyleBoxEmpty.new())
 	return t
@@ -304,7 +308,11 @@ func _show(view: String, focus: String) -> void:
 		"new":
 			target = _new_btn
 		"settings":
-			target = _views.settings.get_child(1).get_child(1)
+			if view == "settings":
+				settings_panel.show_tab(settings_panel.tab)
+				settings_panel.focus_first()
+				return
+			target = _views.main.get_child(_views.main.get_child_count() - 2)
 	if target == null:
 		target = _first_button(_views[view])
 	if target:
@@ -343,6 +351,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	match _view:
 		"confirm":
 			_show("main", "start")
+		"keeper":
+			_show("main", "start")
+		"settings":
+			GameState.save_settings()
+			_show("main", "settings")
 		"keeper":
 			_show("main", "start")
 		"settings":
@@ -440,4 +453,25 @@ func _shoot(path: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
 	print("title screenshot saved to ", path)
+	get_tree().quit()
+
+
+func _snap_to(dir: String, n: String) -> void:
+	await get_tree().create_timer(0.6).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join(n + ".png"))
+	print("saved ", n)
+
+
+## `godot --path godot res://scenes/title.tscn -- --ui-shots <dir>`: the title and its settings and keeper views, then quits.
+func _ui_shots(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	await get_tree().create_timer(3.0).timeout
+	await _snap_to(dir, "title")
+	_show("settings", "settings")
+	for t in ["audio", "graphics", "controls"]:
+		settings_panel.show_tab(t)
+		await _snap_to(dir, "title_settings_" + t)
+	_show("keeper", "")
+	await _snap_to(dir, "title_keeper")
 	get_tree().quit()

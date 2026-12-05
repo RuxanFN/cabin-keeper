@@ -41,3 +41,25 @@
 4. Table candle is not lit in 2.0 (1.0 lights `tableFlame` when the table is set): rule difference, owner's call. Candle light pool on the table goes with it.
 5. Still open: porch and window light pooling on the snow is weaker; porch string lights do not pulse like 1.0's (`cabinBulbs`, `treeBulbs`); tree lights do not pulse; the chimney bricks are a little pinker than 1.0.
 6. Parity-view only, not a game bug: "E: drive" prompt and the wagon and rug/cat appear in 2.0 frames because the 2.0 scene has them (the road car, the default rug) and 1.0 does not at those spots.
+
+## UI pass (`claude/godot-ui-parity-33aed4`): every 2.0 screen next to 1.0
+Pairs are in `screenshots/parity/ui/pairs/` (JPEGs; `ref/` and `new/` are not committed, make them with the commands below) (1.0 on the left, 2.0 on the right, 1280x720). Make them again with `node tools/ui_ref.mjs screenshots/parity/ui/ref` (1.0 in headless Chrome, scratch profile, muted), `godot_console --path . --resolution 1280x720 --audio-driver Dummy -- --inn --ui-shots screenshots/parity/ui/new` (and `res://scenes/title.tscn -- --ui-shots ...new` for the title), then `python tools/ui_pair.py screenshots/parity/ui --all`. `ui_ref.mjs` also writes the 1.0 DOM metrics (`ref/*.json`) that the numbers were copied from.
+
+Changed to match 1.0 (numbers from its CSS, shared ones in `UiStyle`):
+- Title: the wash, column position, logo size, `MenuBtn` sizes and flame/underline, the primary button's halo and lip, and a real Settings view.
+- Pause menu: `.gm` wash, kicker, title, primary Resume and quiet buttons; settings is now the tabbed `SettingsPanel` (Audio, Graphics, Controls with the key list and "Replay the tutorial") shared with the title.
+- Morning ledger: rows with hairlines, stars and tips, the blue-edged forecast, the purse, "Visit the shop" (opens the store over the ledger).
+- Shop: `.gm .shop` layout, centred amber headings with fading rules, item rows, `BuyBtn` (the `.gm .buy` lozenge), thin scrollbar. The decorate row and the supply crate use the same pieces. Decorate hides the HUD behind it and uses the primary Done button.
+- Cheats: kicker, title, the two-column grid, Visitor and Night rows.
+- HUD: bar fill highlight, hotbar ring and glow drawn outside the tile, hotbar spacing, key-cap letters; the E prompt is now 1.0's mouse icon with the action in pixel caps and a small line (dim line when you cannot use it).
+- Tutorial card: the key caps (`KbdLine`) have the cream hairline and thick bottom edge instead of a flat fill.
+- Fonts: Silkscreen gets a small embolden and no hinting so it weighs like Chrome's; button and `.gkick`/`.gtitle` heights use the CSS line height, not Godot's taller font box.
+
+Still different (open):
+- Pause menu has no Journal or Reviews buttons: those screens do not exist in 2.0.
+- Notebook (J): the 1.0 reference shot could not be captured (the store stayed open over it in the headless run) and the Godot book did not open in the shot harness, so it is not compared here. Compare it by hand in game.
+- Godot cannot blur text shadows or draw fractional letter-spacing or borders (it rounds them), so the glow round text is an outline plus a soft shadow and a 1.5px border is 2px. Text reads a hair lighter than Chrome's.
+- Buy buttons and the primary button's halo are close, not exact (a StyleBox shadow is denser than a CSS blur, so the halo alpha is scaled down).
+- The scene behind the panels is not UI: the 2.0 room is lit a little differently, the title backdrop is PR #112's, the title has a Quit button the browser build has not.
+- Tutorial: the first card in 2.0 appears with the car prompt behind it because the keeper starts beside the wagon.
+- Mouse-icon bob and the `promptIn` pop of the E prompt are not animated.

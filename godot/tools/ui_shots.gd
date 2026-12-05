@@ -1,0 +1,160 @@
+extends Node
+## Dev helper for the UI parity pass: `godot_console --path godot --resolution 1280x720 -- --inn --ui-shots <dir> [names...]`.
+## Saves one PNG per screen, named like tools/ui_ref.mjs (1.0), from the same hearth view, then quits. Compare with tools/ui_pair.py.
+
+var dir := ""
+var only: Array = []
+var _hud: Node
+var _cam: Camera3D
+
+
+func _want(n: String) -> bool:
+	return only.is_empty() or only.has(n)
+
+
+func _snap(n: String, wait := 0.5) -> void:
+	if not _want(n):
+		return
+	await get_tree().create_timer(wait, true, false, true).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join(n + ".png"))
+	print("saved ", n)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	DirAccess.make_dir_recursive_absolute(dir)
+	run.call_deferred()
+
+
+func run() -> void:
+	_cam = Camera3D.new()
+	_cam.fov = 68.0
+	get_parent().add_child(_cam)
+	NightSky.cloud_hold = 0.3
+	await get_tree().create_timer(1.5).timeout
+	await _snap("tutorial", 3.0)   # the fresh game's first card, before the free camera
+	GameState.g["tutDone"] = true
+	GameState.g["coins"] = 120
+	GameState.g["night"] = 1
+	_cam.make_current()
+	_cam.look_at_from_position(Vector3(0.4, 1.6, 0.6), Vector3(0.4, 1.0, -2.5))
+	var pl := get_tree().get_first_node_in_group("player")
+	if pl and pl.get("hands"):
+		for c in pl.hands.get_children():
+			if c is CanvasLayer:
+				c.visible = false
+	NightClock.hold = 22.0
+	GameState.n["handsFree"] = true
+	for t in get_tree().get_nodes_in_group("tutorial"):
+		t.set_process(false)
+		if t.get("_card"):
+			t._card.visible = false
+	if pl:
+		pl.set_physics_process(false)
+		pl.set_process(false)
+	_hud = get_tree().get_first_node_in_group("hud")
+	_hud.show_prompt("")
+	GameState.n["fire"] = 70.0
+	GameState.n["cabin"] = 70.0
+	GameState.n["body"] = 80.0
+	await _snap("hud_normal", 1.5)
+	GameState.n["fire"] = 12.0
+	GameState.n["cabin"] = 20.0
+	GameState.n["body"] = 15.0
+	await _snap("hud_low", 1.2)
+	GameState.n["fire"] = 70.0
+	GameState.n["cabin"] = 70.0
+	GameState.n["body"] = 80.0
+	var pm = _hud.pause_menu
+	pm.open()
+	await _snap("pause", 0.9)
+	pm.call("show_tab", "audio")
+	get_viewport().gui_release_focus()   # 1.0's shot has no row focused
+	await _snap("pause_settings_audio", 0.9)
+	for t in ["graphics", "controls"]:
+		pm.call("show_tab", t)
+		get_viewport().gui_release_focus()
+		await _snap("pause_settings_" + t, 0.4)
+	pm.call("show_main")
+	pm.guide.open()
+	await _snap("guide", 0.9)
+	pm.close()
+	var inn := get_tree().get_first_node_in_group("night_flow")
+	var nf = inn
+	# the E prompt
+	_hud.show_prompt("E  Add firewood")
+	await _snap("prompt", 0.4)
+	_hud.show_prompt("")
+	# morning ledger
+	if _want("morning") and nf:
+		nf.morning.show_tally(MorningTally.run(nf.guests))
+		await _snap("morning", 1.0)
+		nf.morning.close()
+	# shop
+	for b in get_tree().root.find_children("*", "UpgradeBoard", true, false):
+		if _want("shop"):
+			b.open()
+			await _snap("shop", 1.0)
+			b.close()
+	# admin / cheats
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if c.get_script() and str(c.get_script().resource_path).ends_with("cheats.gd") and _want("admin"):
+			c.call("_open")
+			await _snap("admin", 1.0)
+			c.call("_close")
+	# decorate
+	if _want("decor"):
+		var d := DecorScreen.new(get_parent().get_node("Inn") if get_parent().has_node("Inn") else get_parent())
+		get_parent().add_child(d)
+		d.open(Callable())
+		await _snap("decor", 1.5)
+		d.close()
+	# notebook (needs the player camera)
+	if _want("notebook"):
+		GameState.ui_open = false
+		get_tree().call_group("hud", "show")
+		if pl:
+			pl.look_at_from_position(Vector3(0.4, 0.3, 0.6), Vector3(0.4, 0.3, -2.5), Vector3.UP)
+			pl.cam.make_current()
+		get_tree().call_group("notebook", "open_book")
+		await _snap("notebook", 2.0)
+		get_tree().call_group("notebook", "close")
+	if _want("convo") or _want("convo_ask"):
+		await _convo()
+	get_tree().quit()
+
+
+func _wait_for(cond: Callable, limit := 40.0) -> void:
+	var t := 0.0
+	while not cond.call() and t < limit:
+		await get_tree().create_timer(0.2).timeout
+		t += 0.2
+
+
+## A real guest (the first unique resident) seated by the fire, then his greeting conversation: the line, then the reply choice.
+func _convo() -> void:
+	GameState.g = GameState.fresh_game()
+	GameState.g.night = 5
+	GameState.g["tutDone"] = true
+	GameState.n = GameState.fresh_night()
+	var gs: Guests = get_tree().root.find_children("*", "Guests", true, false)[0]
+	_hud.show_prompt("")
+	var g := gs.add_guest(gs.unique_guest(gs.QD.UNIQUES[0]), 0)
+	g.avoid = null
+	g.knock_at = 0.0
+	Engine.time_scale = 3.0
+	await _wait_for(func(): return g.state == "knocking")
+	gs.act(g)
+	await _wait_for(func(): return g.state == "sitting")
+	Engine.time_scale = 1.0
+	await get_tree().create_timer(1.0).timeout
+	gs.talk(g)
+	await get_tree().create_timer(4.0).timeout
+	await _snap("convo", 0.2)
+	var guard := 0
+	while gs.convo.opts == null and gs.convo.on and guard < 30:
+		gs.convo.advance()
+		guard += 1
+		await get_tree().create_timer(0.3).timeout
+	await _snap("convo_ask", 0.5)

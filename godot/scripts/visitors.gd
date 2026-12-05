@@ -195,79 +195,24 @@ func buy_crate(live := true) -> bool:
 ## wording, a `.buy` button) in the general store panel (`.gm .shop`, --u 12.38px at 1280x720).
 static func supply_row(board: Node) -> Control:
 	var host := board.get_tree().get_first_node_in_group("visitors") as Visitors
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
-	var gap := Control.new()   # .gm .shop h4 {margin: 1.4u 0 .4u}
-	gap.custom_minimum_size.y = 17
-	box.add_child(gap)
-	var h4 := UiStyle.label(UiStyle.PIXEL, 11, Color("#6E5D55"), 0.06, HORIZONTAL_ALIGNMENT_LEFT)   # .shop h4: Silkscreen 11px, ink-2, uppercase
-	h4.text = "SUPPLIES"
-	box.add_child(h4)
-	var pad := Control.new()
-	pad.custom_minimum_size.y = 5
-	box.add_child(pad)
-	var item := PanelContainer.new()   # .gm .shop-item {padding .65u 0; border-bottom 1px rgba(255,246,232,.1)}
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 0)
-	sb.border_width_bottom = 1
-	sb.border_color = Color(1, 0.965, 0.91, 0.1)
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	item.add_theme_stylebox_override("panel", sb)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)   # .shop-item {gap:12px}
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 0)
-	var nm := UiStyle.label(UiStyle.UI_800, 14, Color("#FFF6E8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)   # .shop-item b
-	nm.text = "Supply crate"
-	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
-	var coming := int(GameState.g.get("crateOrder", 0))
-	var live := not GameState.n.is_empty()
-	var ds := UiStyle.label(UiStyle.UI_700, 13, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)   # .shop-item small: 12.5px (Nunito 600 is not bundled: 700)
-	ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ds.add_theme_constant_override("line_spacing", 1)
-	ds.text = "%d baskets of food for the pantry. Hob the mail carrier brings it up to the porch steps%s. You have %d in the pantry%s%s." % [
-		CRATE_BASKETS, " in a minute or so" if live else " early tonight", int(GameState.g.get("stock", 0)),
-		(", %d crate%s by the steps" % [waiting, "s" if waiting > 1 else ""]) if waiting else "",
-		(", %d on the way" % coming) if coming else ""]
-	text.add_child(nm)
-	text.add_child(ds)
-	row.add_child(text)
-	var b := Button.new()   # .gm .buy
-	b.custom_minimum_size = Vector2(104, 0)
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var b := BuyBtn.new()   # .gm .buy
 	var full := host != null and host.crates_owed() >= CRATE_MAX
 	b.text = "Porch is full" if full else "%d coins" % CRATE_COST
 	b.disabled = host == null or full or int(GameState.g.coins) < CRATE_COST
-	b.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 11, 0.06))
-	b.add_theme_font_size_override("font_size", 11)
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, Color("#FFF6E8"))
-	b.add_theme_color_override("font_disabled_color", Color(1, 0.965, 0.91, 0.45))
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var st := StyleBoxFlat.new()
-		st.set_corner_radius_all(7)
-		st.content_margin_left = 12
-		st.content_margin_right = 12
-		st.content_margin_top = 9
-		st.content_margin_bottom = 8
-		if state == "disabled":
-			st.bg_color = Color(1, 0.965, 0.91, 0.07)
-			st.set_border_width_all(2)
-			st.border_color = Color(1, 0.965, 0.91, 0.18)
-		else:   # the gradient #E59658 > #C9693A is a flat mid colour here, the 3px lip is #8E4424
-			st.bg_color = Color("#D88048").lightened(0.06 if state == "hover" else 0.0)
-			st.border_width_bottom = 3
-			st.border_color = Color("#8E4424")
-			st.content_margin_bottom = 5
-		b.add_theme_stylebox_override(state, st)
+	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
+	var coming := int(GameState.g.get("crateOrder", 0))
+	var live := not GameState.n.is_empty()
+	var desc := "%d baskets of food for the pantry. Hob the mail carrier brings it up to the porch steps%s. You have %d in the pantry%s%s." % [
+		CRATE_BASKETS, " in a minute or so" if live else " early tonight", int(GameState.g.get("stock", 0)),
+		(", %d crate%s by the steps" % [waiting, "s" if waiting > 1 else ""]) if waiting else "",
+		(", %d on the way" % coming) if coming else ""]
 	b.pressed.connect(func():
 		if host.buy_crate():
 			board.call("_build"))
-	row.add_child(b)
-	item.add_child(row)
-	box.add_child(item)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	box.add_child(UpgradeBoard.h4("Supplies"))
+	box.add_child(UpgradeBoard.item("Supply crate", desc, b))
 	return box
 
 

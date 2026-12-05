@@ -39,7 +39,7 @@ func _init() -> void:
 	hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hint.offset_right = -16
-	hint.offset_bottom = -2
+	hint.offset_bottom = 0
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -122,10 +122,17 @@ func _add(key: String, icon: String, count: String, label: String, sel: bool, ba
 	sb.bg_color = Color(0, 0, 0, 0)
 	if sel:
 		sb.set_border_width_all(2)
+		sb.set_expand_margin_all(2.0)   # box-shadow 0 0 0 2px sits outside the tile
 		sb.border_color = Color("#FFD9A6")
 		sb.set_corner_radius_all(10)
-		sb.shadow_color = Color(1, 0.745, 0.47, 0.45)
-		sb.shadow_size = 14
+		tile.draw.connect(func():   # glow 0 0 14px, outside the ring only (a StyleBox shadow would tint the inside)
+			for i in range(1, 15):
+				var g := StyleBoxFlat.new()
+				g.draw_center = false
+				g.set_border_width_all(1)
+				g.set_corner_radius_all(10 + i)
+				g.border_color = Color(1, 0.745, 0.47, 0.45 * pow(1.0 - i / 15.0, 2.0) * 0.55)
+				g.draw(tile.get_canvas_item(), Rect2(-2 - i, -2 - i, 52 + 2 * i, 52 + 2 * i)))
 	tile.add_theme_stylebox_override("panel", sb)
 	box.add_child(tile)
 	var r := TextureRect.new()
@@ -150,7 +157,7 @@ func _add(key: String, icon: String, count: String, label: String, sel: bool, ba
 	var s := UiStyle.label(UiStyle.UI_800, 11, UiStyle.CREAM_2, 0.0)
 	s.text = label
 	box.add_child(s)
-	wrap.custom_minimum_size = Vector2(46 if bare else maxf(64.0, s.get_minimum_size().x), 0)
+	wrap.custom_minimum_size = Vector2(maxf(46.0 if bare else 64.0, s.get_minimum_size().x + (8.0 if bare else 0.0)), 0)
 	wrap.custom_minimum_size.y = box.get_combined_minimum_size().y
 	box.size = wrap.custom_minimum_size
 	var d := {"box": box, "sel": sel}

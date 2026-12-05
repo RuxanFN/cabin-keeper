@@ -55,6 +55,8 @@ func _ready() -> void:
 	add_child(layer)
 	morning = MorningScreen.new()
 	morning.next_night.connect(next_night)
+	morning.has_shop = true
+	morning.shop.connect(_morning_shop)   # 1.0 "Visit the shop": the general store over the ledger
 	morning.restart.connect(func():   # 1.0: a new winter from the ending
 		GameState.g = GameState.fresh_game()
 		morning.close()
@@ -520,6 +522,20 @@ func _morning() -> void:
 		morning.show_ending()
 	else:
 		morning.show_tally(tally)
+
+
+func _morning_shop() -> void:
+	var boards := get_tree().root.find_children("*", "UpgradeBoard", true, false)
+	if boards.is_empty():
+		return
+	var b: UpgradeBoard = boards[0]
+	b.layer = morning.layer + 1   # over the ledger, back to the ledger when it closes
+	b.open()
+	b.visibility_changed.connect(func():
+		if not b.visible:
+			b.layer = 3
+			GameState.ui_open = true
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE, CONNECT_ONE_SHOT)
 
 
 ## 1.0 nextNight(): the next night starts from the morning screen.
