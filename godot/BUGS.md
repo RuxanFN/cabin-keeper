@@ -40,3 +40,15 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] Knocking animation a bit weird (the new axe and NPC face animations are better than 1.0, keep them)
 - [x] A lot of sound effects missing, mostly for minigames and actions (every 1.0 sound with a Godot counterpart is hooked; drafts, boarding up and fainting are not ported so nail and faint stay unused)
 - [x] Biscuit's meow never heard
+
+## D. Second round from play (gameplay session)
+- [ ] D1 Shovelling still broken: right shovel sounds, a progress bar that updates while shovelling, the correct completion sound
+- [ ] D2 Interactions imprecise: the player must look at the object (crosshair ray), not just be near it; accidental picks around the pot
+- [ ] D3 Firewood can be added to the fire without holding it
+- [ ] D4 Fishing only works with the rod equipped
+- [ ] D5 Ada's note cannot be read
+- [ ] D6 Pantry broken: nothing inside, nothing can be grabbed
+- [ ] D7 Log minigame does not match 1.0; a log on the stump turns grey instead of keeping its colours
+- [ ] D8 Player freezes when stuck inside an object: add an unstuck / push-out
+- [ ] D9 Driving: footprints still left, hand still visible, trees and scenery have no collision for the car
+- [ ] D10 Quit crash (exit code -1073740771) after leaked RIDs at exit, and nodes piling up on Main menu then New game
