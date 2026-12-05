@@ -22,6 +22,7 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 4 | Night clock, sky, lights | `claude/port-sky-*` | draft | in progress |
 | 5 | Fire, wood, warmth | `claude/port-fire-7f37ef` | #89 | in review |
 | 6 | Guests: arrive, sit, needs, leave | `claude/port-guests-*` | draft | in progress |
+| 6 | Guests: arrive, sit, needs, leave | `claude/port-guests` | #91 (draft) | in progress |
 | 7 | Cooking | `claude/port-cooking-*` | draft | in progress |
 | 8-20, 22, 23 | | | | not started |
 
