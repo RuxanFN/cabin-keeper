@@ -450,6 +450,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		n["clearPaid"] = true
 		_coins(5 if first else 2)
 		_note("ALL CLEAR! The porch and path are shovelled" + (": guests will rate the inn higher" if first else ". Spotless again"))
+		Quests.event("clear")
 	return moved + f - f0
 
 

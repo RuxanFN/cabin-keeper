@@ -12,6 +12,7 @@ extends Node3D
 ## Nothing here saves; `settle()` pays the tips into GameState.g like 1.0's showMorning and returns the tally.
 
 const D := preload("res://data/guests_data.gd")
+const QD := preload("res://data/quests_data.gd")
 const FINAL_NIGHT := 21
 
 ## 1.0 SEATS. p: where they sit, h: seat height, ry: facing, via: the way in from the door, front: where they stand before
@@ -37,17 +38,26 @@ var _own := 0.0
 var _t := 0.0
 var _used := {}
 var _helped := 0
+var convo: Conversations   ## the unique residents' subtitle conversations (port PR 12)
+var _marks := {}           ## guest -> Label3D "!" / "?" over their head
 
 
 func _init(the_inn: Node3D = null, auto := true) -> void:
 	inn = the_inn
 	auto_start = auto
 	name = "Guests"
+	convo = Conversations.new()
+	add_child(convo)
 
 
 func _ready() -> void:
 	global_transform = inn.global_transform
 	var args := OS.get_cmdline_user_args()
+	if "--quest-shots" in args:
+		var qs: Node = load("res://tools/quest_shots.gd").new()
+		qs.dir = args[args.find("--quest-shots") + 1]
+		add_child(qs)
+		return
 	if "--guest-shots" in args:
 		var shots: Node = load("res://tools/guest_shots.gd").new()
 		shots.dir = args[args.find("--guest-shots") + 1]
@@ -65,6 +75,35 @@ func _process(dt: float) -> void:
 	frozen = bool(GameState.n.get("convoOn", false)) or bool(GameState.n.get("tutRunning", false))
 	for g in guests:
 		g.tick(dt, _t)
+	_update_marks()
+
+
+## 1.0 updateQuestMarks(): a bobbing "!" (a step to hand out) or "?" (one to hand back) over a resident's head.
+func _update_marks() -> void:
+	for g in guests:
+		var m := "" if (convo.on and convo.g == g) else Quests.mark(g)
+		var l: Label3D = _marks.get(g)
+		if m == "":
+			if l:
+				l.visible = false
+			continue
+		if l == null:
+			l = Label3D.new()
+			l.font = load("res://assets/fonts/silkscreen-latin-400-normal.woff2")
+			l.font_size = 64
+			l.pixel_size = 0.004
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.shaded = false
+			l.no_depth_test = true
+			l.outline_size = 14
+			l.outline_modulate = Color(0.18, 0.12, 0.1, 0.95)
+			add_child(l)
+			_marks[g] = l
+		l.text = m
+		l.modulate = Color("FFE3A0") if m == "?" else Color("FFD27A")
+		l.visible = true
+		if g.head:
+			l.global_position = g.head.global_position + Vector3(0, (0.86 if g.bubble and g.bubble._sp and g.bubble._sp.visible else 0.42) * g.scale.y + sin(_t * 3.0 + g.seat) * 0.03, 0)
 
 
 # ---------------------------------------------------------------- the world the guests read
@@ -278,6 +317,17 @@ func reset_guests() -> void:
 	if seats > 3 and n >= 4 and want == 3 and randf() < 0.5:
 		want = 4   # with the loft, some nights a fourth traveler
 	var list: Array = [story] if story else []
+	# a familiar face: one of the mountain's residents drops in, never the same one two nights running (1.0 resetGuests)
+	if n >= 3 and n != FINAL_NIGHT and list.size() < want and randf() < (0.55 if n >= 8 else 0.4):
+		var seen: Dictionary = GameState.g.get("metNight", {})
+		var tier := rep_tier()
+		var pool: Array = QD.UNIQUES.filter(func(u): return n >= int(u.from) and tier >= int(u.get("minTier", 0)) 			and not list.any(func(x): return x.key == u.key) 			and n - int(seen.get(u.key, -9)) >= (7 if u.get("rare", false) else (2 if Quests.pull(u.key) else 3)) 			and (not u.has("partner") or seats - list.size() >= 2) and (not u.get("rare", false) or randf() < 0.5))
+		pool.append_array(pool.filter(func(u): return Quests.pull(u.key)))   # a step to hear about: they come round more often
+		if not pool.is_empty():
+			var u: Dictionary = pool.pick_random()
+			list.append(unique_guest(u))
+			if u.has("partner") and QD.PARTNERS.has(u.partner):
+				list.append(unique_guest(QD.PARTNERS[u.partner]))
 	while list.size() < want:
 		var regs: Array = GameState.g.regulars.filter(func(r): return not list.any(func(x): return x.key == r.key))
 		if not regs.is_empty() and n >= 4 and randf() < 0.28:
@@ -286,8 +336,9 @@ func reset_guests() -> void:
 			r.isStory = false
 			r.hello = [_pick_line(["Remember me? I told everyone in the valley about this place.", "Back again! I hoped you'd still be here.", "I could have stopped at the lodge. I came here instead. Do not tell the lodge."]), D.LIKE_LINES[r.likes]]
 			list.append(r)
-		else:
-			list.append(generic_guest())
+		else:   # now and then a regular with a look of their own instead of a made-up traveler
+			var rc: Array = QD.REGULAR_CHARS.filter(func(o): return not list.any(func(x): return x.key == o.key))
+			list.append(regular_char(rc.pick_random()) if n >= 2 and randf() < 0.2 and not rc.is_empty() else generic_guest())
 	GameState.n.turnedAway = maxi(0, list.size() - seats)
 	list = list.slice(0, seats)
 	# seat guests where they would like to be: by the fire (armchair), somewhere quiet (cot), or by the window (bench)
@@ -313,6 +364,31 @@ func reset_guests() -> void:
 		tk += 45.0 + randf() * 40.0 + (15.0 if GameState.n.get("event", "") == "fog" else 0.0)
 		if GameState.n.get("event", "") == "fog" and not g.needs.has("company") and randf() < 0.5:
 			g.needs.company = {"t": D.NEEDS.company.patience, "max": D.NEEDS.company.patience, "done": false, "failed": false}
+
+
+## 1.0 uniqueGuest(): a resident, with the hello for how many times you've met.
+func unique_guest(u: Dictionary) -> Dictionary:
+	var visits: int = GameState.g.get("met", {}).get(u.key, 0)
+	var d: Dictionary = u.duplicate(true)
+	d.isStory = false
+	d.unique = true
+	d.visits = visits
+	d.vo = "gm1"
+	d.voice = 180
+	var hello: Array = (u.hello[mini(visits, u.hello.size() - 1)] as Array).duplicate()
+	hello.append((_pick_line(["The usual, if you have it.", "You know what I like by now."]) + " " + D.DISHES[u.likes].name + ".") if visits and randf() < 0.5 else D.LIKE_LINES[u.likes])
+	d.hello = hello
+	return d
+
+
+## 1.0 regularChar(): a regular with a costume (detective, hockey, farmer).
+func regular_char(o: Dictionary) -> Dictionary:
+	var d: Dictionary = o.duplicate(true)
+	d.isStory = false
+	d.unique = false
+	d.character = true
+	d.visits = GameState.g.get("met", {}).get(o.key, 0)
+	return d
 
 
 ## One guest for a seat: built, with a bubble over its head and a Usable to let in or talk to.
@@ -341,6 +417,10 @@ func add_guest(data: Dictionary, seat_i: int) -> Guest:
 
 
 func clear_guests() -> void:
+	convo.end()
+	for l in _marks.values():
+		l.queue_free()
+	_marks.clear()
 	for g in guests:
 		g.free_extras()
 		g.queue_free()
@@ -394,6 +474,8 @@ func pref_met(g: Guest) -> bool:
 
 ## 1.0 talkToGuest() without the quest, fish and special branches (their PRs add them here).
 func talk(g: Guest) -> void:
+	if Quests.talk(g):
+		return
 	var d: Dictionary = g.data
 	var dish: String = D.DISHES[d.likes].name.to_lower()
 	if not g.talked:
@@ -487,7 +569,7 @@ func rate_guest(g: Guest) -> void:
 		st -= 0.75
 	if G_.gifts.get("starter", false):
 		st += 0.25
-	if G_.friends.get(g.data.key, false):
+	if G_.friends.get(Quests.key_of(g.data), false):
 		st += 0.5   # a friend, after their whole questline
 	st += minf(0.5, float(N_.get("stars", 0)) * 0.2)
 	if N_.get("event", "") == "solstice":
@@ -572,6 +654,9 @@ func _record(served: Array) -> void:
 		if g.state == "none":
 			continue
 		var d: Dictionary = g.data
+		if d.get("unique", false) or d.get("companion", false) or d.get("character", false):
+			G_.met[d.key] = int(G_.met.get(d.key, 0)) + 1
+			G_.metNight[d.key] = G_.night
 		if not G_.journal.has(d.key):
 			G_.journal[d.key] = {"name": d.name, "role": d.role, "likes": d.likes, "first": G_.night, "visits": 0, "best": 0, "story": bool(d.get("isStory", false))}
 		var j: Dictionary = G_.journal[d.key]

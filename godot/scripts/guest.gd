@@ -742,6 +742,7 @@ func need_done(k: String, quiet := false) -> bool:
 	GameState.g.needsMet = int(GameState.g.get("needsMet", 0)) + 1
 	if k != "food":
 		face.emote("happy", 3.0)
+		Quests.event("need", {"g": self, "k": k})
 	mgr.hearts(self, 6)
 	if not quiet and D.NEED_DONE.has(k):
 		mgr.toast(data.name + " " + D.NEED_DONE[k])
@@ -762,6 +763,7 @@ func receive(kind: String, dish = null) -> bool:
 			cocoa_perfect = dish is Dictionary and dish.get("tier", "") in ["perfect", "deluxe"]
 			face.emote("happy", 3.5)
 			need_done("cocoa", true)
+			Quests.event("cocoa", {"g": self})
 			return true
 		"cookie":
 			if cookie:
@@ -770,6 +772,7 @@ func receive(kind: String, dish = null) -> bool:
 			cookie_tip = int(dish.get("tip", 0)) if dish is Dictionary else 0
 			need_done("sweet", true)
 			face.emote("excited" if cookie_tip > 1 else "happy", 3.5)
+			Quests.event("cookie", {"g": self})
 			return true
 		"blanket":
 			if not pending().has("cold"):
@@ -777,6 +780,7 @@ func receive(kind: String, dish = null) -> bool:
 			shawl = true
 			need_done("cold")
 			face.emote("content", 4.0)
+			Quests.event("blanket", {"g": self})
 			return true
 		"cat", "music":
 			return need_done(kind)
@@ -798,6 +802,7 @@ func receive(kind: String, dish = null) -> bool:
 	fed_at = mgr.now
 	GameState.g.served = int(GameState.g.get("served", 0)) + 1
 	need_done("food", true)
+	Quests.event("bowl", {"g": self, "dish": dish_key, "tier": tier})
 	face.emote("disgust" if allergic else ("excited" if liked or tier == "perfect" else ("content" if tier == "plain" else "happy")), 4.0)
 	_bowl_in_lap()
 	if liked:
