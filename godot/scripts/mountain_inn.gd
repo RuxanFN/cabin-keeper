@@ -25,6 +25,7 @@ func _ready() -> void:
 	add_child(Visitors.new($Inn))   # the mail carrier and crates, porch animals and the Yeti, NPC footprints (port PR 14)
 	var board := UpgradeBoard.new($Inn)   # B: the upgrade board (port PR 10)
 	add_child(board)
+	$Inn.add_child(Snowfall.new())   # falling snow in three layers (port PR 15)
 	_ground()
 	_pines()
 	var by_car := GameState.trip_from == "road"
