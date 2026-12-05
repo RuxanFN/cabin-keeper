@@ -158,3 +158,14 @@ are served through a Usable on every node in group `guests` that calls `guest.re
 Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
 stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
 Run it: `godot --path godot --debug -- --inn`.
+
+## The shop and upgrades (port PR 10)
+`data/upgrades_data.gd` (`UpgradesData`) is 1.0's `UPGRADES` (41 upgrades, five categories) with the 1.0 ids, names, prices, wording
+and `need`; `cost()` applies the peddler's 40% off (`g.sale`). `ui/upgrade_board.gd` (`UpgradeBoard`, added by `mountain_inn.gd`
+in one line): **B** opens "Fix up the inn" in the cream pixel font with the soft glow and no boxes; Esc or B closes. `buy(id)` takes the
+coins, sets `g.up[id] = 1`, makes a recipe upgrade the current recipe, saves and calls `InnDress.refresh()`. The props appear
+through `InnDress.PLACES` gates (the yard ones are the Blender `Prop_feeder`, `Prop_icehut`, `Prop_telescope`, `Prop_innsign` with its
+lit lantern, `Prop_sauna` and `Decor_woodsled` with its three logs); `_lived()` makes the stockpot 20% bigger and the copper kettle
+copper. Effects live where each system reads `GameState.has_up(id)`; the ids not read yet are listed in the PR's Status.
+Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys all 41 by cheat. Screenshots:
+`godot --path godot --debug -- --inn --all-up --shots <existing dir>` (the `up_*.png` ones). Play: `godot --path godot --debug -- --inn`, F9 for coins.

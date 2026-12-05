@@ -21,7 +21,8 @@ func _ready() -> void:
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
-	add_child(UpgradeBoard.new($Inn))   # B: the upgrade board (port PR 10)
+	var board := UpgradeBoard.new($Inn)   # B: the upgrade board (port PR 10)
+	add_child(board)
 	_ground()
 	_pines()
 	var by_car := GameState.trip_from == "road"
@@ -67,6 +68,17 @@ func _ready() -> void:
 			["out_snow_path.png", Vector3(1.0, 1.7, 12.5), Vector3(2.35, 0.1, 8.0), 6.9],
 			["out_axe_pad.png", Vector3(0.9, 1.7, 8.3), Vector3(0.9, 0.8, 6.6), 7.6],
 		]
+		if "--all-up" in args:   # the bought upgrades' props out in the yard (port PR 10), then the board itself
+			shots.shots += [
+				["up_feeder.png", Vector3(-0.2, 1.6, 8.8), Vector3(-1.6, 1.2, 6.8), 8.0],
+				["up_telescope.png", Vector3(-1.2, 1.6, 9.6), Vector3(-3.1, 1.1, 7.9), 8.3],
+				["up_sled.png", Vector3(0.3, 1.5, 9.0), Vector3(1.9, 0.5, 7.0), 8.6],
+				["up_innsign.png", Vector3(1.0, 1.7, 13.2), Vector3(3.6, 1.5, 10.9), 8.9],
+				["up_icehut.png", Vector3(-1.5, 1.8, -8.6), Vector3(-1.5, 1.0, -12.3), 9.2],
+				["up_sauna.png", Vector3(-2.5, 1.8, -3.6), Vector3(-6.5, 1.0, -6.0), 9.5],
+			]
+			get_tree().create_timer(9.8).timeout.connect(board.open)
+			shots.shots += [["up_board.png", Vector3(0.4, 1.6, 0.6), Vector3(3.3, 1.0, -1.0), 10.4]]
 		add_child(shots)
 	if "--check" in args and not by_car:
 		Engine.time_scale = 4.0
