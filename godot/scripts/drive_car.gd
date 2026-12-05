@@ -49,6 +49,8 @@ func interact(p: Node3D) -> void:
 	player = p
 	driving = true
 	p.process_mode = Node.PROCESS_MODE_DISABLED
+	if "hands" in p and p.hands:
+		p.hands.set_shown(false)   # the mittens would hang in the windscreen
 	p.get_node("Shape").set_deferred("disabled", true)
 	_heading = global_rotation.y
 	cam.global_position = global_position + _cam_offset()
@@ -69,6 +71,8 @@ func get_out() -> void:
 	p.velocity = Vector3.ZERO
 	p.get_node("Shape").set_deferred("disabled", false)
 	p.process_mode = Node.PROCESS_MODE_INHERIT
+	if "hands" in p and p.hands:
+		p.hands.set_shown(true)
 	p.cam.make_current()
 	player = null
 	get_tree().call_group("hud", "show_prompt", "")

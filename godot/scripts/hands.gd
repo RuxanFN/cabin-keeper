@@ -30,6 +30,7 @@ var drop := 0.0      ## notebook.gd: what you hold drops out of view while both 
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
 var held: Node3D = null
+var _layer: CanvasLayer
 var _hand: Node3D
 var _cam: Camera3D
 var _light: DirectionalLight3D
@@ -44,10 +45,17 @@ var _last_yaw := 0.0
 var _t := 0.0
 
 
+## The mitten arms are drawn in their own layer, so a disabled player (driving) has to hide them explicitly.
+func set_shown(on: bool) -> void:
+	if _layer:
+		_layer.visible = on
+
+
 func _ready() -> void:
 	clone_item("", false)   # load both model files now, not on the first pick-up
 	clone_item("", true)
 	var layer := CanvasLayer.new()
+	_layer = layer
 	layer.layer = 1   # over the 3D world, under the HUD (layer 2)
 	add_child(layer)
 	var cont := SubViewportContainer.new()

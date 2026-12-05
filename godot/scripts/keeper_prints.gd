@@ -22,6 +22,10 @@ func _physics_process(_dt: float) -> void:
 		prints = get_tree().root.find_child("NpcPrints", true, false) as NpcPrints
 	if player == null or prints == null:
 		return
+	for c in get_tree().get_nodes_in_group("player_car"):
+		if c.driving:   # the keeper rides along with the wagon: no boots in the snow
+			_last = Vector3.INF
+			return
 	var p := player.global_position
 	if _last == Vector3.INF:
 		_last = p
