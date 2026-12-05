@@ -19,6 +19,8 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 21 | Title, splash, intro, cheats | `claude/port-title-318a53` | #86 | in review |
 | 4 | Night clock, sky, lights | `claude/port-sky-d2c3c0` | #90 | in review (finished by Christian's Claude) |
 | 5 | Fire, wood, warmth | `claude/port-fire-*` | draft | in progress |
+| 4 | Night clock, sky, lights | `claude/port-sky-*` | draft | in progress |
+| 5 | Fire, wood, warmth | `claude/port-fire-7f37ef` | #89 | in review |
 | 6 | Guests: arrive, sit, needs, leave | `claude/port-guests-*` | draft | in progress |
 | 7 | Cooking | `claude/port-cooking-*` | draft | in progress |
 | 8-20, 22, 23 | | | | not started |

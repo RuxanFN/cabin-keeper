@@ -29,6 +29,11 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_road.tscn" if "--road" in OS.get_cmdline_user_args() else "res://scenes/mountain_inn.tscn")
 		return
 	inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
+	var chopping := Chopping.new()   # woodpile and block (port PR 5); the yard pines stand on the street here, so none
+	chopping.yard = false
+	chopping.name = "Chopping"
+	inn.add_child(chopping)
+	nav.navigation_mesh.geometry_collision_mask = 0xFFFFFFFF & ~Fire.DOOR_BLOCK   # the shut front door stops the keeper only, never the paths guests plan
 	nav.bake_navigation_mesh(false)
 	if nav.navigation_mesh.get_polygon_count() == 0:
 		push_error("The navmesh baked empty: guests cannot walk")
@@ -154,6 +159,7 @@ func _check_shop() -> void:
 ## --check: the keeper can walk from the sidewalk up the porch and through the inn's door (step-up, door swing, colliders).
 func _check_player_walks_in() -> void:
 	var player: Node3D = $Player
+	inn.get_node("Fire").set_door(true)   # the door is shut by default now (port PR 5): open it for the walk
 	player.global_position = Vector3(-11, 0.4, 4.6)
 	player.rotation.y = PI   # facing +Z, at the inn's front door
 	Input.action_press("forward")
@@ -199,10 +205,9 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 	return ["", null]
 
 
-## --check: E at a dining chair sits the keeper down and again stands them up; E at the hearth lights and puts out the fire.
+## --check: E at a dining chair sits the keeper down and again stands them up; the hearth is check_fire.gd.
 func _check_inn_use() -> void:
 	var player: Node = $Player
-	var use: Node = inn.get_node("Use")
 	var chair := inn.to_global(Vector3(-2.75, 0.0, 0.95))
 	var o := _offer(player, chair + Vector3(0, 0.1, -0.4))
 	if o[0] != "E: sit down":
@@ -216,18 +221,6 @@ func _check_inn_use() -> void:
 	o[1].interact(player)
 	if player.seated or player.global_position.distance_to(chair + Vector3(0, 0.1, -0.4)) > 0.1 or player.eye_now < 1.5:
 		return _use_fail("standing up left the keeper at %s" % player.global_position)
-	o = _offer(player, inn.to_global(Vector3(0.4, 0.1, -1.3)))
-	if o[0] != "E: light the fire":
-		return _use_fail("no light prompt at the hearth (got '%s')" % o[0])
-	o[1].interact(player)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not use.lit or use._light.light_energy < 1.0 or not use._flames.emitting:
-		return _use_fail("the fire did not light (lit %s, energy %.2f, emitting %s)" % [use.lit, use._light.light_energy, use._flames.emitting])
-	o = _offer(player, inn.to_global(Vector3(0.4, 0.1, -1.3)))
-	o[1].interact(player)
-	if use.lit or use._flames.emitting:
-		return _use_fail("the fire did not go out")
 	print("inn use check ok")
 	var rooms := InnRooms.check(inn, nav.get_navigation_map())
 	if rooms != "":
@@ -237,6 +230,12 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("player check ok")
+	bad = await load("res://scripts/check_fire.gd").new().run(self, player, inn)
+	if bad != "":
+		return _use_fail(bad)
+	bad = await load("res://scripts/check_snow.gd").new().run(self, player)
+	if bad != "":
+		return _use_fail(bad)
 	_sky_busy = true   # the sky check outlasts the guest check: hold the quit until it is done (port PR 4)
 	bad = await load("res://scripts/check_sky.gd").new().run(self)
 	if bad != "":

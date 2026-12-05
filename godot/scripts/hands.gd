@@ -11,7 +11,7 @@ const ARM_SCALE := 1.7                           ## held things are drawn a bit 
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
 const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
-const NAMES := {"axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
+const NAMES := {"log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
 ## 1.0 SEATS_FP: holds worked out from the model itself, so the mitten closes round the real handle. `part`/`toward` are
 ## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
 const SEATS_FP := {
@@ -23,6 +23,8 @@ const SEATS_FP := {
 static var _roots := {}   ## items / extras glTF scenes, instanced once and cloned from
 
 var held_key := ""
+var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
+var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
 var held: Node3D = null
 var _hand: Node3D
 var _cam: Camera3D
@@ -140,6 +142,8 @@ func inv_items() -> Array:
 		a.append("shovel")
 	if g.get("hasRod"):
 		a.append("rod")
+	if GameState.n.get("log"):
+		a.append("log")   # a log carried from the woodpile (1.0 invItems)
 	if GameState.n.get("lantern"):
 		a.append("lantern")
 	return a
@@ -285,10 +289,84 @@ func _light_it() -> void:
 
 
 func _animate(key: String) -> void:
-	if key == "axe":   # at rest the axe breathes a little (the swing is the chopping PR's)
+	if key == "axe":   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
 		var pivot := held.get_node("pivot") as Node3D
-		_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
+		if axe_pose.is_empty():
+			_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
+		else:
+			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz))
+			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z)
+			if not _grip.is_empty():
+				_grip["wrist"] = float(axe_pose.w)
+	elif key == "shovel":
+		_animate_shovel()
 	_follow_grip()
+
+
+## 1.0 updateViewModel's shovel: carried it bobs a little; digging it goes in along the ground, levers up, swings right and
+## turns over to tip the snow off, and comes back (`scoop.t`, run at SCOOP_PACE by porch_snow.gd).
+func _animate_shovel() -> void:
+	var push := 0.0
+	var dip := 0.0
+	var lift := sin(_t * 2.0) * 0.015
+	var sw := 0.0
+	var twist := 0.0
+	if not scoop.is_empty():
+		var s: float = scoop.t
+		if s < 0.14:
+			var k := 1.0 - pow(1.0 - s / 0.14, 3.0)
+			push = 0.15 * k
+			dip = 0.07 * k
+			lift = -0.1 * k
+		elif s < 0.3:
+			var k := _eio((s - 0.14) / 0.16)
+			push = 0.15 - 0.09 * k
+			dip = 0.07 - 0.1 * k
+			lift = -0.1 + 0.26 * k
+		elif s < 0.46:
+			var k := _eio((s - 0.3) / 0.16)
+			push = 0.06
+			dip = -0.03 - 0.02 * k
+			lift = 0.16 + 0.06 * k
+			sw = 0.32 * k
+			twist = 0.75 * k
+		else:
+			var k := _eio(minf(1.0, (s - 0.46) / 0.34))
+			var j := 1.0 - k
+			push = 0.06 * j
+			dip = -0.05 * j
+			lift = 0.22 * j
+			sw = 0.32 * j
+			twist = 0.75 * j
+	_shovel_pose(push, dip, lift, sw, twist)
+
+
+static func _eio(x: float) -> float:
+	return 2.0 * x * x if x < 0.5 else 1.0 - pow(-2.0 * x + 2.0, 2.0) / 2.0
+
+
+## 1.0 shovelPose: push is straight ahead, lift raises the blade end, swing takes it right, twist turns the scoop over.
+## Each mitten rides its spot on the shovel, but its forearm still runs back to its own shoulder.
+func _shovel_pose(push: float, dip: float, lift: float, sw: float, twist: float) -> void:
+	if not held.has_meta("sgrip"):
+		return
+	var sp := held.get_node("spivot") as Node3D
+	var grip: Vector3 = held.get_meta("sgrip")
+	var d: Vector3 = held.get_meta("shaft")
+	var q := Quaternion(Vector3.UP, -sw) * Quaternion(d.cross(Vector3.UP).normalized(), -lift) * Quaternion(d, -twist)
+	sp.quaternion = q
+	sp.position = grip - q * grip
+	sp.position.z -= push
+	sp.position.y -= dip
+	var specs: Array = held.get_meta("arms")
+	var shoulders: Array = held.get_meta("shoulders")
+	for i in specs.size():
+		var spec: Dictionary = specs[i]
+		var arm := held.get_node_or_null("armL" if spec.left else "armR") as Node3D
+		if arm == null:
+			continue
+		var p: Vector3 = q * (spec.at as Vector3) + sp.position
+		_aim_arm(arm, p, (shoulders[i] as Vector3) - p, q * (spec.along as Vector3), false, ARM_SCALE, null)
 
 
 # ---------------------------------------------------------------- building what you hold (1.0 buildHeld)
@@ -324,6 +402,14 @@ func _build(key: String) -> Node3D:
 			r.basis = Basis.from_euler(Vector3(-0.5, 0.1, 0.12), EULER_ORDER_XYZ) * Basis.from_scale(Vector3.ONE * 0.55)
 			r.position = Vector3(0, -0.1, 0.02)
 			pivot.add_child(r)
+		"log":
+			var o := clone_item("Item_log")
+			if o == null:
+				return null
+			o.scale = Vector3.ONE * 0.62
+			o.rotation = Vector3(0.3, 0.9, 0.25)
+			o.position = Vector3(0.02, -0.05, 0.02)
+			g.add_child(o)
 		"lantern":
 			var l := clone_item("Item_lantern")
 			if l == null:
@@ -381,6 +467,9 @@ func _build_shovel(g: Node3D) -> bool:
 	# each forearm runs back toward its own shoulder, just below and behind the eye; the left elbow out to the side
 	var sh_r := ARM_SHOULDER - HAND_REST
 	var sh_l := Vector3(-0.55, -0.36, -0.12) - HAND_REST
+	g.set_meta("sgrip", grip)
+	g.set_meta("shaft", d)
+	g.set_meta("shoulders", [sh_r, sh_l])
 	g.set_meta("arms", [
 		{"at": grip_at, "dir": sh_r - grip_at, "along": bar, "pose": "grip", "left": false},
 		{"at": low, "dir": sh_l - low, "along": d, "pose": "grip", "left": true}])
@@ -389,12 +478,16 @@ func _build_shovel(g: Node3D) -> bool:
 
 ## Mittens for what was just built (1.0 addArms).
 func _dress(g: Node3D, key: String) -> void:
-	if g.has_meta("arms"):
-		var host := g.get_node("spivot")
+	if key == "log":   # carried in the right fist (1.0 HANDS.log)
+		var la := _make_arm({"at": Vector3(0.07, -0.04, 0.06), "dir": Vector3(0.5, -0.45, 0.8), "roll": 1.5, "pose": "grip"}, false)
+		if la:
+			g.add_child(la)
+		return
+	if g.has_meta("arms"):   # on the held group, not the shovel: the forearms keep reaching back to the shoulders (_shovel_pose)
 		for spec in g.get_meta("arms"):
 			var a := _make_arm(spec, spec.left)
 			if a:
-				host.add_child(a)
+				g.add_child(a)
 		return
 	var host := (g.get_node("pivot") if g.has_node("pivot") else g.get_node("rpivot") if g.has_node("rpivot") else g) as Node3D
 	var S: Dictionary = SEATS_FP[key]
@@ -605,8 +698,8 @@ static func _closest_on_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> V
 # ---------------------------------------------------------------- poses (1.0 applyAxePose, turnAboutGrip, followGrip)
 
 ## Tip the axe about the hand's grip, so the fist stays put while the tool turns in it.
-func _pose_axe(pivot: Node3D, rx: float) -> void:
-	pivot.quaternion = Quaternion(Vector3.RIGHT, rx)
+func _pose_axe(pivot: Node3D, rx: float, rz := 0.0) -> void:
+	pivot.quaternion = Quaternion(Basis.from_euler(Vector3(rx, 0, rz), EULER_ORDER_XYZ))
 	if _grip.is_empty():
 		return
 	if not _grip.has("base"):
