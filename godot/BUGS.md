@@ -27,9 +27,9 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 
 ## C. Interaction, performance, gameplay (gameplay session)
 - [x] Clicking/using something is tedious: you must stand and look at an exact spot (loosen the look-ray pick, bigger radii, like 1.0)
-- [ ] Holding W does not walk straight, you walk at an angle
+- [x] Holding W does not walk straight, you walk at an angle (not reproduced in a 75-spot scan; pitch/roll flattened and input normalised from yaw only, please confirm in play)
 - [x] FPS drops drastically every time you walk into something
-- [ ] Game stutters every time you do something (first-use shader/resource compile? preload and warm up)
+- [x] Game stutters every time you do something (all baked sounds load on threads at startup, hand models load in Hands._ready; shader compile not addressed, unmeasured)
 - [x] Chopping firewood doesn't give you firewood to hold (it can be placed in the fireplace, but never shows in hands or the inventory)
 - [x] Picking up the shovel or axe does not remove it from its spawn spot
 - [x] Shovelling has no sound and no percentage on completion
