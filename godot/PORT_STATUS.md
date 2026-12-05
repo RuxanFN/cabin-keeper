@@ -25,11 +25,16 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 9 | Night flow and the morning | `claude/port-nightflow-533c8d` | #93 | in progress |
 | 10 | The shop and upgrades | `claude/port-shop-6d5648` | #94 | in review |
 | 12 | Conversations and quests | `claude/port-quests-bc1951` | #96 | in review |
-| 11 | Biscuit the cat | `claude/port-cat` (session) | | in progress |
-| 14 | Visitors outside | `claude/port-visitors` (session) | | in progress |
-| 16 | The pond and fishing | `claude/port-pond` (session) | | in progress |
-| 19 | Decorating and movable decor | `claude/port-decor` (session) | | in progress |
-| 13, 15, 17, 18, 20, 22, 23 | | | | not started |
+| 11 | Biscuit the cat | `claude/port-cat-0d5bed` | #98 | in review |
+| 14 | Visitors outside | `claude/port-visitors-fcbac6` | #99 | in review |
+| 16 | The pond and fishing | `claude/port-pond-1a5973` | #97 | in review |
+| 19 | Decorating and movable decor | `claude/port-decor-7c5c09` | #100 | in review |
+| 13 | Story beats and specials | `claude/port-story-*` (from #96) | | in progress |
+| 15 | Snow and the yard | `claude/port-yard-*` (from #96) | | in progress |
+| 17 | Outbuildings | `claude/port-outbuildings-*` (from #96) | | in progress |
+| 18 | The notebook | `claude/port-notebook-*` (from #96) | | in progress |
+| 20, 22, 23 | Tutorial, audio, parity playtest | | | not started (start after 13-18) |
+| - | Restyle panels ported before the UI-parity rule | | | not started |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.
 
