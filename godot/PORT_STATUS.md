@@ -37,6 +37,8 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 18 | The notebook | `claude/port-notebook-*` (from #96) | | in progress |
 | 20, 22, 23 | Tutorial, audio, parity playtest | | | not started (start after 13-18) |
 | - | Restyle panels ported before the UI-parity rule | | | not started |
+| 16 | The pond and fishing | `claude/port-pond-1a5973` | #97 | in review |
+| 11-15, 17-20, 22, 23 | | | | not started |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.
 

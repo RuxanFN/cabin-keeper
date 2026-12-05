@@ -18,7 +18,7 @@ func _ready() -> void:
 	add_child(NightFlow.new())   # the night's plan and events, the door sign, bed, morning (port PR 9)
 	var chopping := Chopping.new()    # port PR 5: woodpile, block, yard pines (none in the wagon's bay); the porch and path snow
 	chopping.clear_of = [$Inn.to_local(BAY)]
-	for node in [chopping, PorchSnow.new()]:
+	for node in [chopping, PorchSnow.new(), Pond.new()]:   # + the pond and fishing (port PR 16)
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
@@ -81,6 +81,10 @@ func _ready() -> void:
 			get_tree().create_timer(9.8).timeout.connect(board.open)
 			shots.shots += [["up_board.png", Vector3(0.4, 1.6, 0.6), Vector3(3.3, 1.0, -1.0), 10.4]]
 		add_child(shots)
+	if "--pond-shots" in args:   # close-ups of the pond (port PR 16)
+		var ps: Node = load("res://tools/pond_shots.gd").new()
+		ps.dir = args[args.find("--pond-shots") + 1]
+		add_child(ps)
 	if "--check" in args and not by_car:
 		Engine.time_scale = 4.0
 		car.interact(player)

@@ -208,3 +208,22 @@ Screenshots: `godot --path godot -- --inn --night-shots <absolute dir>` saves `n
 - Hooked: bowl, cocoa, cookie, blanket, need (`Guest.receive` / `need_done`), chop (`chopping.gd`), clear (`porch_snow.gd`).
   Waiting for their PRs: wipe, fish, pet, crate, porch; the notebook's Quests tab (PR 18); costumes for regular characters.
 - Check: `check_quests.gd` runs Bram's line end to end by events. Shots: `godot --path godot -- --inn --quest-shots <dir>`.
+
+## The pond and fishing (port PR 16)
+`scripts/pond.gd` (`Pond`, a child of the inn like `Chopping`, 1.0 cabin coordinates): the ice sheet with its hole
+(`shaders/pond_ice.gdshader`: powder streaks, clear black ice, cracks, shore frost, slush round the hole, the hole cut by `discard`),
+the open water (`shaders/pond_water.gdshader`: layered noise, Fresnel mirror of the sky, spruce line and moon, lantern and brazier
+glints, rings at the dock posts and stones, `Pond.ring(x, z, amp)` for rises, bites and the bobber), the shore stones, reeds and stump
+from `pond.gltf` (synced by `sync_assets.mjs`), the dock with its lantern (`OmniLight3D` on `DockLamp`), Ada's rod rack (E takes the
+rod: `g.hasRod`), the brazier (E lights it with a log: `n.brazier`, warms the keeper near it) and the fish pail by the pantry
+(`g.fishBag`, `take_fish`, `sell_fish`, `sell_all`). `scripts/fishing.gd` (`Fishing`): E at the water casts, a nibble is only a
+nibble (E then scares it off), E on the bite sets the hook, then the reel: move the mouse to keep the ring over the fish, hold E (or
+the left button) to wind in, too far or too hard and the line snaps, the green zone fills the bar (`need` seconds); the rod and bait
+upgrades widen the green and speed up bites. A catch goes in the pail and `g.fish`; 6% of the time it is a find (boot, bottle,
+Emil's watch). `data/fish_data.gd` is `FISH_TYPES` and the bite weights (storm, hour, event, bait). The pail feeds the cooking
+basket (`ing_prompt("fish")` in `cooking.gd`).
+Left for other PRs: `Quests.event("fish")` and Old Halvard's `halvardSell` conversation (PR 12, TODO lines in `fishing.gd` and
+`pond.gd`), fish portraits and the Fish notebook tab (PR 18), steam, splashes and sounds (particles and audio PRs), shore snow
+drifts and the pond-garden pines (PR 15).
+Check: `scripts/check_pond.gd` (after the fire check): rack, cast, autopilot reel lands a fish, a far cursor snaps the line, a find,
+selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -- --inn --pond-shots <dir>`.
