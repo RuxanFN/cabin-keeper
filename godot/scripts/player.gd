@@ -50,6 +50,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			_lmb_down = false
 			if _target and GameState.n.get("sel", "") not in ["shovel", "axe"]:   # those dig and swing on the press
 				get_viewport().set_input_as_handled()
+				qa_clicks += 1
 				_target.interact(self)
 		return
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -141,6 +142,7 @@ func _physics_process(dt: float) -> void:
 
 
 var _lmb_down := false
+var qa_clicks := 0   ## left-click interactions done, for tools/qa_click.gd
 var _snow: Node = null
 ## 1.0 `sink`: wading through deep snow on the porch and path slows you by up to 42%.
 func _wade() -> float:

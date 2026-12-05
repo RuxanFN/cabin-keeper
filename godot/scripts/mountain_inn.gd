@@ -130,6 +130,8 @@ func _ready() -> void:
 		add_child(load("res://tools/perf_walk.gd").new())
 	if "--qa-bump" in args and not by_car:
 		add_child(load("res://tools/qa_bump.gd").new())
+	if "--qa-click" in args and not by_car:
+		add_child(load("res://tools/qa_click.gd").new())
 	if "--qa-pick" in args and not by_car:
 		add_child(load("res://tools/qa_pick.gd").new())
 	if "--qa-input" in args and not by_car:
