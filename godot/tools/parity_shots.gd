@@ -26,6 +26,9 @@ func _ready() -> void:
 			continue
 		NightClock.hold = v.hour
 		GameState.n["fire"] = 70.0
+		GameState.n["doorOpen"] = bool(v.get("door", false))
+		if v.has("event"):
+			GameState.n["event"] = v.event
 		var e: Array = v.eye
 		var a: Array = v.at
 		cam.look_at_from_position(Vector3(e[0], e[1], e[2]), Vector3(a[0], a[1], a[2]))
