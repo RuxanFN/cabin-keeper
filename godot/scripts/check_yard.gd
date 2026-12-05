@@ -21,6 +21,11 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	await get_tree().process_frame
 	if props.placed.size() < 40 or props.rocker == null or props.chimes == null:
 		return "outside props: %d placed" % props.placed.size()
+	# the woods: 1.0's seed and rules give the same counts every time, and nothing stands in the yard
+	var woods := Forest.new()
+	far.add_child(woods)
+	if woods.decor.size() < 250 or woods.decor.any(func(t): return absf(t.x) < 8.0 and t.z > -13.0 and t.z < 11.0):
+		return "forest: %d trees (want ~313), some inside the yard" % woods.decor.size()
 	# snow follows the weather
 	var was_event = GameState.n.get("event", "")
 	GameState.n["event"] = "blizzard"

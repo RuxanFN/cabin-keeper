@@ -31,7 +31,7 @@ func _ready() -> void:
 	$Inn.add_child(Birds.new())   # chickadees and the hare (port PR 15)
 	ChimneySmoke.chimney($Inn)   # storybook smoke puffs from the chimney (port PR 15)
 	_ground()
-	_pines()
+	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
 	var by_car := GameState.trip_from == "road"
 	GameState.trip_from = ""
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
