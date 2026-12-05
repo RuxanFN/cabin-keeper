@@ -88,8 +88,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	o[1].interact(player)
 	if int(n.wood) != 3 or absf(float(n.fire) - 22.0) > 0.01:
 		return "feeding left wood %s, fire %.1f" % [n.wood, n.fire]
-	await get_tree().process_frame
-	await get_tree().process_frame
+	await get_tree().physics_frame   # _show runs in _physics_process
+	await get_tree().physics_frame
 	if not fire._flames.visible or fire._light.light_energy <= Fire.OUT_MAX * 0.6:
 		return "the flames did not light (emitting %s, energy %.2f)" % [fire._flames.visible, fire._light.light_energy]
 	# the door lets the warmth out
