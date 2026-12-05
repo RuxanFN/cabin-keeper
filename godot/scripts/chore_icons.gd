@@ -1,7 +1,7 @@
 class_name ChoreIcons
 extends HBoxContainer
-## The top-right survival warnings (1.0 checklist() and `.hud #chores`): the jobs, guests and wishes live in the notebook now, so
-## only what cannot wait stays on screen, each a 20px pixel picture in one row under the clock, no text (the word is a tooltip).
+## The top-left survival warnings (a row under the coins, laid out by `HudTop`) (1.0 checklist() and `.hud #chores`): the jobs, guests and wishes live in the notebook now, so
+## only what cannot wait stays on screen, each a 20px pixel picture in one row, no text (the word is a tooltip).
 ## Pulsing with a red glow when urgent, steady when it can wait a moment. Four at most; none during the tutorial.
 ## CSS: `.hud #chores` gap 8px; `li.warn` 20x20; `.hot img` drop-shadow 0 0 4px rgba(255,90,60,.95), `pulse` 1.1s to scale 1.25.
 
@@ -12,9 +12,6 @@ var _hot: Array = []
 
 
 func _init() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	position += Vector2(-24, 80)
 	add_theme_constant_override("separation", GAP)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

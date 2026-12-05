@@ -3,15 +3,12 @@ extends CanvasLayer
 ## Shows the E prompt, the clock, the coin purse, what is in your hands (hotbar), short notes, the shop panel and the
 ## pause menu. The look (cream pixel font, soft dark glow, no boxes) is `ui/theme.tres`.
 
-const AMBER := Color("#F2C14E")
-
 var _prompt: Label
-var _coins: Label
-var _clock: Label
 var _note: Label
 var _note_t := 0.0
-var _hotbar: HBoxContainer
-var _hotbar_key := ""
+var _parts: Control   ## everything H hides: 1.0 `body.hud-off .hud > :not(.cross):not(.prompt)`
+var _keys: HudKeys
+var ui_off := false
 var pause_menu: PauseMenu
 var _shop: VBoxContainer
 var _items: Array = []
@@ -25,19 +22,23 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = load("res://ui/theme.tres")
 	add_child(root)
-	_coins = _label(root, Control.PRESET_TOP_RIGHT, Vector2(-24, 20), HORIZONTAL_ALIGNMENT_RIGHT)
-	_label(root, Control.PRESET_TOP_LEFT, Vector2(24, 20), HORIZONTAL_ALIGNMENT_LEFT).text = \
-		"Click to look   WASD walk   Shift run   C crouch   E use   X hands   Esc menu"
+	_parts = Control.new()
+	_parts.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_parts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_parts)
+	_parts.add_child(HudTop.new())   # night, weather, coins, survival warnings (`.hud .clock`)
+	_parts.add_child(HudBars.new())   # Fire / Cabin / You (`.hud .meters`)
+	var hotbar := HudHotbar.new()   # what is in your hands (`.hands`)
+	_parts.add_child(hotbar)
+	_keys = HudKeys.new()
+	root.add_child(_keys)
+	var args := OS.get_cmdline_user_args()
+	if "--hud-shots" in args:   # dev helper: normal, low and hidden
+		var shots: Node = load("res://tools/hud_shots.gd").new()
+		shots.dir = args[args.find("--hud-shots") + 1]
+		add_child(shots)
 	_prompt = _label(root, Control.PRESET_CENTER_BOTTOM, Vector2(0, -90), HORIZONTAL_ALIGNMENT_CENTER)
-	_clock = _label(root, Control.PRESET_TOP_RIGHT, Vector2(-24, 48), HORIZONTAL_ALIGNMENT_RIGHT)
 	_note = _label(root, Control.PRESET_CENTER_TOP, Vector2(0, 60), HORIZONTAL_ALIGNMENT_CENTER)
-	root.add_child(ChoreIcons.new())   # the survival warnings, one row of pixel icons (port PR 18)
-	_hotbar = HBoxContainer.new()
-	_hotbar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_hotbar.position += Vector2(24, -50)
-	_hotbar.add_theme_constant_override("separation", 22)
-	_hotbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_hotbar)
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme
 	root.add_child(pause_menu)
@@ -49,7 +50,6 @@ func _ready() -> void:
 	_shop.add_theme_constant_override("separation", 14)
 	_shop.visible = false
 	root.add_child(_shop)
-	_refresh_coins()
 
 
 func _label(parent: Control, preset: int, offset: Vector2, align: int) -> Label:
@@ -80,29 +80,13 @@ func _process(dt: float) -> void:
 	_note_t -= dt
 	if _note_t <= 0.0:
 		_note.text = ""
-	_clock.text = NightClock.clock_text()
-	_refresh_hotbar()
+	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off else 1.0, dt / 0.35)   # `.hud` fades over .35s
 
 
-## The slots you carry, the held one lit: "1 Axe   2 Shovel".
-func _refresh_hotbar() -> void:
-	var player := get_tree().get_first_node_in_group("player")
-	var hands: Hands = player.hands if player and "hands" in player else null
-	if hands == null:
-		return
-	var items: Array = hands.inv_items()
-	var key: String = ",".join(items) + "|" + hands.held_key
-	if key == _hotbar_key:
-		return
-	_hotbar_key = key
-	for c in _hotbar.get_children():
-		c.queue_free()
-	for i in items.size():
-		var l := Label.new()
-		l.text = "%d %s" % [i + 1, Hands.item_name(items[i])]
-		if items[i] == hands.held_key:
-			l.add_theme_color_override("font_color", AMBER)
-		_hotbar.add_child(l)
+## H (1.0 `toggleHud`): hide or show the whole HUD but the prompt and the key buttons.
+func toggle_ui(force = null) -> void:
+	ui_off = (not ui_off) if force == null else bool(force)
+	_keys.set_hidden_ui(ui_off)
 
 
 func open_shop(title: String, items: Array) -> void:
@@ -147,7 +131,6 @@ func _buy(title: String, it: Dictionary) -> void:
 	GameState.g.coins -= it.price
 	GameState.g.up[it.id] = int(GameState.g.up.get(it.id, 0)) + 1   # 1.0 keeps upgrades as `up[id] = 1`; a count still reads as owned
 	GameState.save_game()
-	_refresh_coins()
 	_build_shop(title, "Bought: %s" % it.name)
 
 
@@ -158,10 +141,9 @@ func close_shop() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_H and not GameState.ui_open:
+		toggle_ui()
+		return
 	if _shop.visible and e.is_action_pressed("ui_cancel"):
 		close_shop()
 		get_viewport().set_input_as_handled()
-
-
-func _refresh_coins() -> void:
-	_coins.text = "%d coins" % GameState.g.coins
