@@ -35,7 +35,8 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 15 | Snow and the yard | `claude/port-yard-e2cbb8` | #103 | in review |
 | 17 | Outbuildings | `claude/port-outbuildings-3b6950` | #102 | in review |
 | 18 | The notebook | | | not started |
-| 20, 22, 23 | Tutorial, audio, parity playtest | | | not started |
+| 20 | Tutorial, lessons, guide | `claude/port-tutorial-ce9c0f` | #107 | in review |
+| 22, 23 | Audio, parity playtest | | | not started |
 | - | Restyle panels ported before the UI-parity rule | | | not started |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.

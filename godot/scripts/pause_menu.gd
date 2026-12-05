@@ -66,6 +66,12 @@ func _ready() -> void:
 	resume.text = "Resume"
 	resume.pressed.connect(close)
 	col.add_child(resume)
+	var guide := GuideScreen.new()   # the Guide page (port PR 20)
+	var guide_btn := Button.new()
+	guide_btn.text = "Guide"
+	guide_btn.pressed.connect(guide.open)
+	col.add_child(guide_btn)
+	add_child(guide)
 	var quit := Button.new()
 	quit.text = "Quit game"
 	quit.pressed.connect(func(): get_tree().quit())
@@ -94,6 +100,9 @@ func open() -> void:
 func close() -> void:
 	if not is_open:
 		return
+	for c in get_children():   # the Guide page goes with the menu
+		if c is GuideScreen:
+			c.close()
 	is_open = false
 	visible = false
 	GameState.save_settings()

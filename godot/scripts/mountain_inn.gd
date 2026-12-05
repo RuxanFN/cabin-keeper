@@ -27,6 +27,7 @@ func _ready() -> void:
 	$Inn.add_child(notebook)   # J: the keeper's notebook (port PR 18)
 	add_child(Visitors.new($Inn))   # the mail carrier and crates, porch animals and the Yeti, NPC footprints (port PR 14)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
+	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
 	var board := UpgradeBoard.new($Inn)   # B: the upgrade board (port PR 10)
 	add_child(board)
 	$Inn.add_child(Snowfall.new())   # falling snow in three layers (port PR 15)
