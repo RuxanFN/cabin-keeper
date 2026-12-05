@@ -63,7 +63,8 @@ The mitten arms (`Item_arm_{f,m}_{grip,flat,book}`) import as is. `HANDS`/`SEATS
 `hands.gd`. Keep the arm frame from `CLAUDE.md`.
 
 ### UI
-- One `Theme` (`ui/theme.tres`): Silkscreen, cream text, the soft dark glow as a font outline + shadow, no boxes. The
+- One `Theme` (`ui/theme.tres`) plus `ui/ui_style.gd`: Silkscreen and Nunito, cream text, the soft dark glow as a font
+  outline + shadow, no boxes (see "UI parity" below). The
   spike's `hud.gd` already has the look; move it into the theme.
 - 2D UI is `Control` scenes in `ui/`: HUD (`#chores` warning icons, clock, coins, prompt), tutorial card + edge arrow,
   conversation subtitles (`#convo`), speech/wish bubbles over heads (`Sprite3D` with a `SubViewport` per guest, or one
@@ -72,6 +73,22 @@ The mitten arms (`Item_arm_{f,m}_{grip,flat,book}`) import as is. `HANDS`/`SEATS
   once to PNGs with a small headless-browser script (`tools/bake_px.mjs`, run against 1.0) instead of porting the drawing.
 - The notebook stays a 3D book in the hands. Its pages are `SubViewport`s rendering `Control` pages onto `NbPageL/R`
   (1.0 drew canvases); the bent-sheet turn (`nbBend`) becomes a vertex shader on the page mesh.
+
+#### UI parity (Kevin, 2026-12-04: the UI must look like 1.0's)
+Every PR that ports a panel matches 1.0's CSS, not a description of it:
+- Read that panel's CSS and markup in `cabin-keeper.html` (search its class or id, e.g. `.convo`, `#cvWho`) and copy the
+  numbers: font, px size, weight, colour, letter-spacing, line-height, padding, gaps, position, width (CSS widths are
+  content-box: add the padding), animations. Name the CSS rule in a comment next to the Godot code.
+- Fonts: 1.0 uses TWO. `--f-pixel` Silkscreen (titles, names, keys, hints) and `--f-ui` Nunito, mostly weight 800 (body
+  text, lines, replies, notes). Both are in `assets/fonts/` (Nunito 700/800, normal and italic). Never set body text in
+  Silkscreen.
+- Use `ui/ui_style.gd` (`UiStyle`): `label(font, size, colour, letter_spacing_em)`, `glow()` for `text-shadow: var(--glow)`,
+  `backdrop()` for the soft dark pool behind floating text, the palette constants. Add to it rather than restyling per panel.
+- Side-by-side check before the PR is ready: render the 1.0 panel's CSS and markup at 1280x720 in headless Chrome
+  (`chrome --headless=new --screenshot --window-size=1280,720 ref.html`, fonts from
+  `cabin-keeper/desktop/node_modules/@fontsource`) and take the same Godot screenshot; fix every difference in size,
+  position, wrap and colour. Put both images in the PR. Known, accepted gaps: Godot has no blurred text shadow, so the
+  glow is a little crisper.
 
 ### Shaders
 1.0's look depends on hand-written shaders: snow (`snowShader`, window light on snow), the sky dome (`SKY_KEYS`, stars,
