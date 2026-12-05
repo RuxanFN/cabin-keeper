@@ -119,8 +119,6 @@ func build(solid: bool) -> void:
 	_string_lights()
 	_peg_rail()
 	_woodpile_shelter()
-	_chopping_block_axe()
-	_shovel()
 	_porch_skirt()
 	_small_lamps()
 	_sled_logs()
@@ -539,26 +537,6 @@ func _woodpile_shelter() -> void:
 		_box(model, Vector3(1.86, 0.13, 0.035), WOODPILE_AT + Vector3(0, y, -0.5), slat if k % 2 else slat2).name = "Slat%d" % k
 		for sx in [-1, 1]:
 			_box(model, Vector3(0.035, 0.13, 0.95), WOODPILE_AT + Vector3(sx * 0.94, y, -0.02), slat2 if k % 2 else slat)
-
-
-func _chopping_block_axe() -> void:
-	var block := Vector3(0.9, 0, 6.6)
-	var axe := Node3D.new()
-	axe.name = "AxeOnBlock"
-	# 1.0: axe group at (.58,.99,-.3) in the block's frame, rotation XYZ (0, .5, 2.18), the model turned by PI inside
-	axe.transform = Transform3D(Basis.from_euler(Vector3(0, 0.5, 2.18), EULER_ORDER_XYZ), block + Vector3(0.58, 0.99, -0.3))
-	model.add_child(axe)
-	var m := clone("items:Item_axe")
-	m.rotation.y = PI
-	axe.add_child(m)
-
-
-func _shovel() -> void:
-	var s := Node3D.new()
-	s.name = "ShovelByDoor"
-	s.transform = Transform3D(Basis.from_euler(Vector3(-0.2, 0.15, 0), EULER_ORDER_XYZ), Vector3(2.95, 0.075, 3.66))
-	model.add_child(s)
-	s.add_child(clone("items:Item_shovel"))
 
 
 func _porch_skirt() -> void:
