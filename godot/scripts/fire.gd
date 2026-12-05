@@ -15,7 +15,8 @@ const COZY := 0.7                             ## the hearth light with the fire 
 const BLAZE := 3.5
 
 var _light: OmniLight3D
-var _flames: GPUParticles3D
+var _flames: Node3D
+var _flame_mats: Array[ShaderMaterial] = []
 var _embers: GPUParticles3D
 var _door_block: StaticBody3D
 var _door_swing: DoorSwing
@@ -226,8 +227,9 @@ func _show(dt := 0.0) -> void:
 	_t += dt
 	var f: float = clampf(float(GameState.n.fire) / 100.0, 0.0, 1.0)
 	var on: bool = f > 0.04
-	_flames.emitting = on
-	_flames.amount_ratio = clampf(0.25 + f * 0.75, 0.1, 1.0)
+	_flames.visible = on
+	for m in _flame_mats:
+		m.set_shader_parameter("uPower", 0.3 + f * 0.95)
 	if on:
 		var base := COZY + (BLAZE - COZY) * pow(f, 0.7)
 		_light.light_energy = base + (0.75 * sin(_t * 9.0) + 0.45 * sin(_t * 23.0)) * f
@@ -264,48 +266,48 @@ func _build_embers() -> void:
 	add_child(_embers)
 
 
+## 1.0's nine flame tongues (`tongues`, flameGeo): teardrop shells bent by flame.gdshader, parented at the fire logs (0, .2, -2.68).
 func _build_flames() -> void:
-	var fade := Gradient.new()
-	fade.colors = PackedColorArray([Color(1, 0.85, 0.5, 1), Color(1, 0.45, 0.1, 0.0)])
-	var tex := GradientTexture2D.new()
-	tex.gradient = fade
-	tex.width = 32
-	tex.height = 32
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = tex
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.3, 0.3)
-	quad.material = mat
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(0.28, 0.02, 0.12)
-	pm.direction = Vector3.UP
-	pm.spread = 12.0
-	pm.initial_velocity_min = 0.35
-	pm.initial_velocity_max = 0.8
-	pm.gravity = Vector3(0, 0.2, 0)
-	pm.scale_min = 0.5
-	pm.scale_max = 1.1
-	var shrink := Curve.new()
-	shrink.add_point(Vector2(0, 1))
-	shrink.add_point(Vector2(1, 0))
-	var ct := CurveTexture.new()
-	ct.curve = shrink
-	pm.scale_curve = ct
-	_flames = GPUParticles3D.new()
-	_flames.position = FIRE_AT
-	_flames.amount = 40
-	_flames.lifetime = 0.9
-	_flames.process_material = pm
-	_flames.draw_pass_1 = quad
-	_flames.emitting = false
-	_flames.local_coords = true
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows := 15
+	var segs := 14
+	var ring: Array = []
+	for i in rows:
+		var y := float(i) / (rows - 1)
+		var r := 0.5 * pow(sin(minf(1.0, y * 1.7) * PI / 2.0), 0.8) * pow(1.0 - y, 0.85) + 0.001
+		ring.append(Vector2(r, y))
+	for i in rows - 1:
+		for j in segs:
+			var a0 := TAU * j / segs
+			var a1 := TAU * (j + 1) / segs
+			var p00 := Vector3(ring[i].x * cos(a0), ring[i].y, ring[i].x * sin(a0))
+			var p01 := Vector3(ring[i].x * cos(a1), ring[i].y, ring[i].x * sin(a1))
+			var p10 := Vector3(ring[i + 1].x * cos(a0), ring[i + 1].y, ring[i + 1].x * sin(a0))
+			var p11 := Vector3(ring[i + 1].x * cos(a1), ring[i + 1].y, ring[i + 1].x * sin(a1))
+			for p in [p00, p10, p01, p01, p10, p11]:
+				st.add_vertex(p)
+	st.generate_normals()
+	var mesh := st.commit()
+	_flames = Node3D.new()
+	_flames.position = Vector3(0, 0.2, -2.68)
+	_flames.visible = false
 	add_child(_flames)
+	var tongues := [
+		[-0.25, 0.2, 0.42, 0.08, 0], [-0.12, 0.24, 0.58, 0, 0], [0.02, 0.27, 0.66, 0.04, 0], [0.16, 0.24, 0.55, -0.02, 0], [0.28, 0.19, 0.4, 0.07, 0],
+		[-0.07, 0.14, 0.4, 0.07, 1], [0.09, 0.14, 0.44, 0.05, 1], [0.22, 0.1, 0.3, 0.1, 1], [-0.2, 0.1, 0.3, 0.12, 1]]
+	var shader := load("res://shaders/flame.gdshader") as Shader
+	for i in tongues.size():
+		var t: Array = tongues[i]
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("uSeed", i * 1.37 + 0.3)
+		mat.set_shader_parameter("uCore", float(t[4]))
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.position = Vector3(t[0] * 0.6, 0.02, t[3])
+		mi.scale = Vector3(t[1] * 1.05, t[2], t[1] * 1.05)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_flames.add_child(mi)
+		_flame_mats.append(mat)
