@@ -72,7 +72,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	now = maxf(_own, float(GameState.n.get("time", 0.0)))
 	open = bool(GameState.n.get("open", true))
-	frozen = bool(GameState.n.get("convoOn", false)) or bool(GameState.n.get("tutRunning", false))
+	frozen = bool(GameState.n.get("convoOn", false)) or bool(GameState.n.get("tutRunning", false)) or GameState.tut_active()   # nobody runs out of patience while you are learning (port PR 20)
 	for g in guests:
 		g.tick(dt, _t)
 	_update_marks()
@@ -360,7 +360,7 @@ func reset_guests() -> void:
 	var tk := 40.0 + randf() * 25.0 + (25.0 if GameState.n.get("event", "") == "fog" else 0.0)
 	for o in order:
 		var g := add_guest(o[0], o[1])
-		g.knock_at = tk
+		g.knock_at = INF if GameState.g.night == 1 and not GameState.g.tutDone and o == order[0] else tk   # the first traveler waits for the tutorial (1.0 resetGuests)
 		tk += 45.0 + randf() * 40.0 + (15.0 if GameState.n.get("event", "") == "fog" else 0.0)
 		if GameState.n.get("event", "") == "fog" and not g.needs.has("company") and randf() < 0.5:
 			g.needs.company = {"t": D.NEEDS.company.patience, "max": D.NEEDS.company.patience, "done": false, "failed": false}
