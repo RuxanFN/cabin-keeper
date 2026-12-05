@@ -189,7 +189,7 @@ func _build_ui() -> void:
 	col.add_child(logo)
 	# main
 	var main := _view_box(col, "main")
-	_start_btn = _button(main, "", _on_start)
+	_start_btn = _primary(main, _start_text(), _start_sub(), _on_start)
 	_new_btn = _button(main, "New game", _on_new)
 	_button(main, "Watch the intro", _on_intro)
 	_button(main, "Settings", func(): _show("settings", "settings"))
@@ -228,11 +228,7 @@ func _view_box(parent: Control, name: String) -> VBoxContainer:
 
 
 func _button(parent: Control, text: String, on_press: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.flat = true
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_font_size_override("font_size", 22)
+	var b := MenuBtn.quiet(text)   # `.tbtn`
 	b.pressed.connect(func():
 		if not _busy:
 			on_press.call())
@@ -240,10 +236,22 @@ func _button(parent: Control, text: String, on_press: Callable) -> Button:
 	return b
 
 
+## `.tbtn.primary`: the one big orange button.
+func _primary(parent: Control, text: String, sub: String, on_press: Callable) -> Button:
+	var b := MenuBtn.main(text, sub)
+	b.pressed.connect(func():
+		if not _busy:
+			on_press.call())
+	var row := HBoxContainer.new()   # keeps it from stretching to the column's width
+	row.add_child(b)
+	parent.add_child(row)
+	return b
+
+
 func _label(parent: Control, text: String, size: int) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	var head := size >= 20   # `.tconfirm h2` is Silkscreen caps; its `p` is Nunito 700
+	var l := UiStyle.label(UiStyle.PIXEL if head else UiStyle.UI_700, 20 if head else size, Color("#FFE7C4") if head else UiStyle.CREAM_2, 0.1 if head else 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	l.text = text.to_upper() if head else text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
 	return l
@@ -314,13 +322,19 @@ func _first_button(n: Node) -> Control:
 
 
 func _refresh_main() -> void:
-	if _saved:
-		var night := int(GameState.g.night)
-		var coins := int(GameState.g.coins)
-		_start_btn.text = "Continue\nNight %d%s%s" % [night, " of %d" % GameState.FINAL_NIGHT if night <= GameState.FINAL_NIGHT else "", " · %d coins" % coins if coins > 0 else ""]
-	else:
-		_start_btn.text = "New game"
 	_new_btn.visible = _saved
+
+
+func _start_text() -> String:
+	return "Continue" if _saved else "New game"
+
+
+func _start_sub() -> String:
+	if not _saved:
+		return ""
+	var night := int(GameState.g.night)
+	var coins := int(GameState.g.coins)
+	return "Night %d%s%s" % [night, " of %d" % GameState.FINAL_NIGHT if night <= GameState.FINAL_NIGHT else "", " · %d coins" % coins if coins > 0 else ""]
 
 
 func _unhandled_input(e: InputEvent) -> void:

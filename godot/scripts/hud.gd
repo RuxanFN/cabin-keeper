@@ -37,7 +37,10 @@ func _ready() -> void:
 		var shots: Node = load("res://tools/hud_shots.gd").new()
 		shots.dir = args[args.find("--hud-shots") + 1]
 		add_child(shots)
-	_prompt = _label(root, Control.PRESET_CENTER_BOTTOM, Vector2(0, -90), HORIZONTAL_ALIGNMENT_CENTER)
+	_prompt = _label(root, Control.PRESET_CENTER, Vector2(0, 24), HORIZONTAL_ALIGNMENT_CENTER)   # `.prompt`: just under the crosshair, clear of the tutorial card
+	_prompt.add_theme_font_override("font", UiStyle.font(UiStyle.UI_800, 14))
+	_prompt.add_theme_font_size_override("font_size", 14)
+	UiStyle.glow(_prompt)
 	_note = _label(root, Control.PRESET_CENTER_TOP, Vector2(0, 60), HORIZONTAL_ALIGNMENT_CENTER)
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme

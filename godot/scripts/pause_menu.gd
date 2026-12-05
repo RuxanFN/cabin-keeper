@@ -22,7 +22,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.03, 0.05, 0.55)
+	dim.color = Color(0.055, 0.035, 0.028, 0.74)   # `.gm` wash
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var col := VBoxContainer.new()
@@ -32,15 +32,16 @@ func _ready() -> void:
 	col.custom_minimum_size = Vector2(460, 0)
 	col.add_theme_constant_override("separation", 12)
 	add_child(col)
-	var head := Label.new()
-	head.text = "Paused"
-	head.add_theme_font_size_override("font_size", 32)
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var kick := UiStyle.label(UiStyle.PIXEL, 13, Color("#FFC98A"), 0.2)   # `.gkick`
+	kick.text = "CABIN KEEPER"
+	col.add_child(kick)
+	var head := UiStyle.label(UiStyle.PIXEL, 36, UiStyle.CREAM, 0.06)   # `.gtitle`
+	head.text = "PAUSED"
 	col.add_child(head)
 	for r in ROWS:
 		var row := HBoxContainer.new()
-		var name_l := Label.new()
-		name_l.text = r[1]
+		var name_l := UiStyle.label(UiStyle.PIXEL, 12, Color("#E9DAC6"), 0.1, HORIZONTAL_ALIGNMENT_LEFT)   # `.trow`
+		name_l.text = r[1].to_upper()
 		name_l.custom_minimum_size = Vector2(210, 0)
 		row.add_child(name_l)
 		var s := HSlider.new()
@@ -51,9 +52,8 @@ func _ready() -> void:
 		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		s.custom_minimum_size = Vector2(150, 16)
 		s.value = float(GameState.settings.get(r[0], GameState.SETTINGS_DEF[r[0]]))
-		var v := Label.new()
+		var v := UiStyle.label(UiStyle.PIXEL, 12, Color("#FFC98A"), 0.06, HORIZONTAL_ALIGNMENT_RIGHT)
 		v.custom_minimum_size = Vector2(60, 0)
-		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(s)
 		row.add_child(v)
 		col.add_child(row)
@@ -62,20 +62,20 @@ func _ready() -> void:
 		s.value_changed.connect(_changed.bind(r[0]))
 		s.drag_ended.connect(func(_c): GameState.save_settings())
 		_changed(s.value, r[0])
-	var resume := Button.new()
-	resume.text = "Resume"
+	var resume := MenuBtn.main("Resume")   # `.tbtn.primary`
 	resume.pressed.connect(close)
 	col.add_child(resume)
 	var guide := GuideScreen.new()   # the Guide page (port PR 20)
-	var guide_btn := Button.new()
-	guide_btn.text = "Guide"
+	var guide_btn := MenuBtn.quiet("Guide")
 	guide_btn.pressed.connect(guide.open)
 	col.add_child(guide_btn)
 	add_child(guide)
-	var quit := Button.new()
-	quit.text = "Quit game"
+	var quit := MenuBtn.quiet("Quit game")
 	quit.pressed.connect(func(): get_tree().quit())
 	col.add_child(quit)
+	for c in col.get_children():   # `.gm .tbtn` centres
+		if c is MenuBtn:
+			c.alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _changed(v: float, key: String) -> void:

@@ -18,8 +18,8 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [ ] Clock doesn't actually tell the time any more (wall clock hands)
 
 ## B. HUD, menus and UI (HUD session: hud.gd, title, pause, journal, tutorial UI, cheats)
-- [ ] Entire HUD messed up (1.0: Night/clock/weather/coins, Fire/Cabin/You bars, hotbar tile, J/B/H buttons)
-- [ ] Entire main menu missing (title screen with the inn sign, New game, Continue, Settings, etc.)
+- [x] Entire HUD messed up (1.0: Night/clock/weather/coins, Fire/Cabin/You bars, hotbar tile, J/B/H buttons)
+- [x] Entire main menu missing (title screen with the inn sign, New game, Continue, Settings, etc.)
 - [ ] All menus look terrible, including minigames' UI
 - [ ] Journal (notebook) loads slowly and is missing icons
 - [ ] Lots of text overlapping in the tutorial; tutorial completely broken

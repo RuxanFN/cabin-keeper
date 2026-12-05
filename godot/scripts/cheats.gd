@@ -4,14 +4,23 @@ extends CanvasLayer
 ## jump to night); the rest are listed greyed out and later PRs switch them on (set `ENABLED[...]`/add a handler).
 ## Installed once under the root by `Cheats.install()` (the splash does it), so it survives scene changes.
 
-## id -> [label, enabled]. Later PRs: wire a handler in `_press` and flip the flag.
+## id -> [label, enabled], in 1.0's #adminScreen order. A disabled one waits for its system (guests and porch visitors).
 const LIST := [
 	["max", "Max coins", true],
 	["add", "+500 coins", true],
-	["frost", "Frost the windows", false],   # PR 2 (windows with frost)
-	["spawn", "Spawn a visitor", false],     # PR 5 (guests) and PR 18 (porch visitors)
+	["all", "Unlock every upgrade", true],
+	["none", "Remove upgrades", true],
+	["gifts", "Get every gift", true],
+	["wood", "Fill firewood", true],
+	["warm", "Warm everything", true],
+	["soup", "Pot of food, ready", true],
+	["guests", "Guests knock now", false],   # needs the guests' knock time
+	["frost", "Frost the windows", true],
+	["spawn", "Spawn a visitor", false],     # porch visitors and the logbook roster
+	["morning", "Skip to morning", true],
 	["night", "Jump to night", true],
 ]
+const GIFTS := ["bell", "lantern", "mittens", "record", "rug", "starter"]
 
 var _panel: Control
 var _coins: Label
@@ -32,25 +41,32 @@ func _ready() -> void:
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panel.visible = false
 	add_child(_panel)
-	var dim := ColorRect.new()
+	var dim := ColorRect.new()   # `.gm` wash
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.04, 0.05, 0.09, 0.78)
+	dim.color = Color(0.055, 0.035, 0.028, 0.86)
 	_panel.add_child(dim)
 	var col := VBoxContainer.new()
 	col.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	col.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	col.grow_vertical = Control.GROW_DIRECTION_BOTH
-	col.add_theme_constant_override("separation", 10)
+	col.custom_minimum_size.x = 420
+	col.add_theme_constant_override("separation", 2)
 	_panel.add_child(col)
-	col.add_child(_label("Admin panel · F9 to close", Color("#F2C14E"), 12))
-	col.add_child(_label("Cheats", Color("#FFF6E8"), 28))
-	_coins = _label("", Color("#FFF6E8"), 14)
+	var kick := UiStyle.label(UiStyle.PIXEL, 12, Color("#FFC98A"), 0.2)   # `.gkick`
+	kick.text = "ADMIN PANEL · F9 TO CLOSE"
+	col.add_child(kick)
+	var title := UiStyle.label(UiStyle.PIXEL, 34, UiStyle.CREAM, 0.06)   # `.gtitle`
+	title.text = "CHEATS"
+	col.add_child(title)
+	_coins = UiStyle.label(UiStyle.UI_700, 15, UiStyle.CREAM_2)
 	col.add_child(_coins)
 	for item in LIST:
 		if item[0] == "night":
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 10)
-			row.add_child(_label("Night", Color("#FFF6E8"), 14))
+			var row := HBoxContainer.new()   # `.admin-row`
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+			var l := UiStyle.label(UiStyle.PIXEL, 12, Color("#E9DAC6"), 0.1)
+			l.text = "NIGHT"
+			row.add_child(l)
 			_night = SpinBox.new()
 			_night.min_value = 1
 			_night.max_value = 99
@@ -60,12 +76,9 @@ func _ready() -> void:
 			col.add_child(row)
 		else:
 			col.add_child(_button(item))
-	var back := Button.new()
-	back.text = "Back"
-	back.flat = true
+	var back := MenuBtn.main("Back to the cabin")
 	back.pressed.connect(_close)
 	col.add_child(back)
-	_panel.theme = _theme()
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -96,14 +109,45 @@ func _refresh() -> void:
 
 
 func _press(id: String) -> void:
+	var g: Dictionary = GameState.g
+	var n: Dictionary = GameState.n
 	match id:
 		"max":
-			GameState.g.coins = 999999
+			g.coins = 999999
 		"add":
-			GameState.g.coins = int(GameState.g.coins) + 500
+			g.coins = int(g.coins) + 500
+		"all":
+			for u in UpgradesData.UPGRADES:
+				g.up[u.id] = 1
+		"none":
+			g.up = {}
+		"gifts":
+			for k in GIFTS:
+				g.gifts[k] = true
+		"wood":
+			n.wood = Chopping.wood_cap()
+		"warm":
+			n.fire = 100.0
+			n.cabin = 90.0
+			n.body = 100.0
+		"soup":
+			n.potDish = g.recipe
+			n.potCount = 3
+			n.pot = "ready"
+			n.cook = 1.0
+			n.bowls = 4 if GameState.has_up("bigpot") else 2
+		"frost":
+			var d := _dress(get_tree().current_scene)
+			if d:
+				d.set_frost(1.0)
+		"morning":
+			GameState.save_game()
+			_close()
+			get_tree().call_group("night_flow", "end_night", true)
+			return
 		"night":
-			GameState.g.night = clampi(int(_night.value), 1, 99)
-			GameState.g.tutDone = true
+			g.night = clampi(int(_night.value), 1, 99)
+			g.tutDone = true
 			GameState.n = GameState.fresh_night()
 			GameState.save_game()
 			_close()
@@ -113,34 +157,23 @@ func _press(id: String) -> void:
 	_refresh()
 
 
+## The inn's InnDress, wherever the scene keeps it (a node with a `dress` field).
+func _dress(n: Node) -> InnDress:
+	if n == null:
+		return null
+	var d = n.get("dress")
+	if d is InnDress:
+		return d
+	for c in n.get_children():
+		var r := _dress(c)
+		if r:
+			return r
+	return null
+
+
 func _button(item: Array) -> Button:
-	var b := Button.new()
-	b.text = item[1]
+	var b := MenuBtn.quiet(item[1], 17)
 	b.disabled = not item[2]
-	b.flat = true
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.pressed.connect(_press.bind(item[0]))
 	return b
-
-
-func _label(text: String, color: Color, size: int) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_font_size_override("font_size", size)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return l
-
-
-func _theme() -> Theme:
-	var t := Theme.new()
-	t.default_font_size = 16
-	for type in ["Label", "Button"]:
-		t.set_color("font_color", type, Color("#FFF6E8"))
-		t.set_color("font_outline_color", type, Color(0.18, 0.12, 0.1, 0.95))
-		t.set_constant("outline_size", type, 6)
-	for state in ["hover", "focus", "pressed", "hover_pressed"]:
-		t.set_color("font_%s_color" % state, "Button", Color("#F2C14E"))
-	t.set_color("font_disabled_color", "Button", Color(1, 0.96, 0.9, 0.35))
-	for box in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		t.set_stylebox(box, "Button", StyleBoxEmpty.new())
-	return t
