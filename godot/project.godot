@@ -29,6 +29,7 @@ theme/custom_font="res://assets/fonts/silkscreen-latin-400-normal.woff2"
 
 [physics]
 
+3d/physics_engine="Jolt Physics"
 common/physics_interpolation=true
 
 [rendering]

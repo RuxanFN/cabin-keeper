@@ -24,6 +24,7 @@ var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
 var hands: Hands
+var _step_ease := 0.0  ## eye offset left from the last step up, eased back to 0
 var _blend := {}       ## {from: Transform3D, t: float} while the view eases
 @onready var cam: Camera3D = $Camera3D
 @onready var _shape: CollisionShape3D = $Shape
@@ -176,7 +177,8 @@ func _camera(dt: float, walking: bool) -> void:
 	var b := float(s.get("bob", 1.0)) if walking else 0.0
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP
-	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + sin(bob) * 0.035 * b, 0)
+	_step_ease *= pow(0.0005, dt)
+	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b, 0)
 	if _blend.is_empty():
 		return
 	_blend.t += dt
@@ -191,12 +193,28 @@ func _camera(dt: float, walking: bool) -> void:
 
 
 ## CharacterBody3D won't climb steps on its own: if a low edge blocks the way but the path is clear a step higher, hop up.
+## Walk up a low ledge: only when something blocks the way, there is head room, the way is clear one step higher, and a
+## sweep down from there lands on walkable ground. Rises by the ledge's real height (it used to pop a full STEP on any bump,
+## even a wall or a floor seam, then fall back: the walk hopped), and the eye eases over it (_step_ease).
 func _step_up(motion: Vector3) -> void:
-	if not is_on_floor() or motion.length() < 0.001:
-		return
+	if not is_on_floor() or not is_on_wall() or motion.length() < 0.001:
+		return   # only after the last slide met something: casts into the cabin shell cost ~1 ms each
+	var ahead := motion.normalized() * maxf(motion.length(), 0.08)
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, ahead, hit) or hit.get_normal().y > 0.7:
+		return   # nothing ahead, or only a slope the floor code walks up anyway
 	var up := global_transform.translated(Vector3.UP * STEP)
-	if test_move(global_transform, motion) and not test_move(global_transform, Vector3.UP * STEP) and not test_move(up, motion):
-		global_position.y += STEP
+	if test_move(global_transform, Vector3.UP * STEP) or test_move(up, ahead):
+		return   # no head room, or too tall: a wall
+	var land := KinematicCollision3D.new()
+	var over := up.translated(ahead)
+	if not test_move(over, Vector3.DOWN * STEP, land) or land.get_normal().y < 0.3:   # the capsule lands on a corner: oblique normal
+		return
+	var rise := STEP - land.get_travel().length()
+	if rise < 0.03:
+		return   # a seam or a lip the capsule already slides over
+	global_position.y += rise
+	_step_ease -= rise
 
 
 ## The Usable the crosshair is on (within its pick_radius of the look ray), else the nearest one in range.

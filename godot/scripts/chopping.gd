@@ -44,7 +44,6 @@ var _target := {}                        ## the sweet spot on this log's end: {a
 var _seed := randf() * 6.0
 var _t := 0.0
 var _pad: AxePad
-var _chips: GPUParticles3D
 var _rng := RandomNumberGenerator.new()
 var _log_r := 0.06                       ## the block log's radius, from its model
 var _pieces: Array = []                  ## the split log's three wedges in flight (1.0 MG.split.pcs)
@@ -66,7 +65,6 @@ func _ready() -> void:
 	_block_use.label = _block_label
 	_block_use.used.connect(func(_p): block_use())
 	_build_block_log()
-	_build_chips()
 	if yard:
 		_build_trees()
 	_pad = AxePad.new(self)
@@ -261,7 +259,6 @@ func do_chop(grade: String) -> void:
 		n["axeStreak"] = int(n.get("axeStreak", 0)) + (1 if grade == "perfect" else 0)
 		var st: int = n.axeStreak
 		if grade == "perfect":
-			_chip_burst(20)
 			var milestone: int = {3: 2, 5: 3, 8: 5, 12: 8}.get(st, 0)
 			if _rng.randf() < 0.1:
 				_coins(4)
@@ -279,7 +276,6 @@ func do_chop(grade: String) -> void:
 		n["axeStreak"] = 0
 	var last_t := _target
 	_target = {}
-	_chip_burst(9)
 	_log.rotation.y += (_rng.randf() - 0.5) * 0.25
 	if int(n.chops) < chops_needed():
 		var f := float(n.chops) / chops_needed()
@@ -299,7 +295,6 @@ func do_chop(grade: String) -> void:
 	n["wood"] = int(n.wood) + add
 	if kind == "birch":
 		n["birchWood"] = mini(int(n.wood), int(n.get("birchWood", 0)) + add)
-	_chip_burst(20 if clean else 12)
 	Sfx.play("split")
 	_start_split()
 	if not last_t.is_empty():
@@ -401,7 +396,6 @@ func _start_split() -> void:
 		_pieces.append({"node": mi, "a": a, "v": Vector3(cos(a) * sp, 1.7 + _rng.randf() * 0.8, sin(a) * sp), "tilt": 0.0, "tv": -(6.0 + _rng.randf() * 4.0),
 			"spin": (_rng.randf() - 0.5) * 9.0, "rest": 0.0, "done": false, "fly": -1.0, "bounces": 0, "hold": 0.07, "from": Vector3.ZERO})
 	_kick = maxf(_kick, 2.0)
-	_chip_burst(22, BLOCK + Vector3(0, 0.9, 0))
 
 
 func _update_split(dt: float) -> void:
@@ -560,42 +554,6 @@ func _tint_log(kind) -> void:
 			mi.set_surface_override_material(i, c)
 
 
-# ---------------------------------------------------------------- chips and sparks
-
-func _build_chips() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("d9b27c")
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var quad := BoxMesh.new()
-	quad.size = Vector3(0.045, 0.014, 0.03)
-	quad.material = mat
-	var pm := ParticleProcessMaterial.new()
-	pm.direction = Vector3.UP
-	pm.spread = 70.0
-	pm.initial_velocity_min = 1.3
-	pm.initial_velocity_max = 3.0
-	pm.gravity = Vector3(0, -9.0, 0)
-	pm.angular_velocity_min = -400.0
-	pm.angular_velocity_max = 400.0
-	_chips = GPUParticles3D.new()
-	_chips.amount = 28
-	_chips.lifetime = 1.4
-	_chips.one_shot = true
-	_chips.explosiveness = 1.0
-	_chips.process_material = pm
-	_chips.draw_pass_1 = quad
-	_chips.emitting = false
-	_chips.position = BLOCK + Vector3(0, 0.95, 0)
-	add_child(_chips)
-
-
-func _chip_burst(n: int, at := Vector3.INF) -> void:
-	_chips.position = BLOCK + Vector3(0, 0.95, 0) if at == Vector3.INF else at
-	_chips.amount = maxi(n, 4)
-	_chips.restart()
-	_chips.emitting = true
-
-
 # ---------------------------------------------------------------- the yard pines
 
 func _build_trees() -> void:
@@ -707,7 +665,6 @@ func hit_tree(i: int) -> void:
 	var from := to_local(p.global_position) if p else Vector3(T.x, 0, T.z + 3)
 	var d := Vector2(T.x - from.x, T.z - from.z)
 	d = d.normalized() if d.length() > 0.001 else Vector2(1, 0)
-	_chip_burst(10 + done * 3, Vector3(T.x - d.x * 0.22, 0.45 * T.s, T.z - d.y * 0.22))
 	if int(hp[i]) <= 0:
 		T.state = "creak"
 		T.t = 0.0
@@ -743,7 +700,6 @@ func _update_trees(dt: float) -> void:
 					T.state = "falling"
 					T.t = 0.0
 					T.stump.visible = true
-					_chip_burst(10, Vector3(T.x, 0.3, T.z))
 			"falling":
 				T.t += dt
 				var k := minf(1.0, pow(T.t / 1.15, 2.2))
