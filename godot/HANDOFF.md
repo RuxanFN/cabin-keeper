@@ -9,7 +9,7 @@ You are taking over the Godot 2.0 port. Read the root `CLAUDE.md`, `godot/PORT.m
 
 ## Branches (the stack)
 - `claude/port-stack` = PRs 1, 2, 3, 21. `claude/port-stack-2` = that + PRs 4, 5, 6, 7 (#90, #89, #91, #92). `claude/port-stack-3` = stack-2 + PRs 8, 10 (#95, #94). `claude/port-stack-4` = stack-3 + PRs 9, 12, 16, 11, 14, 19 (#93, #96, #97, #98, #99, #100); all four checks exit 0. All four checks exit 0 on each.
-- PR 9 (#93) and PRs 11-17 branch from `claude/port-stack-2` / `-3`. When a new batch is ready, make `claude/port-stack-5` the same way: `git checkout -b claude/port-stack-5 origin/claude/port-stack-4`, merge each finished PR branch, fix conflicts, run all four checks, push. Start new sessions from it.
+- PR 9 (#93) and PRs 11-17 branch from `claude/port-stack-2` / `-3`. When a new batch is ready, make `claude/port-stack-6` the same way: `git checkout -b claude/port-stack-6 origin/claude/port-stack-5`, merge each finished PR branch, fix conflicts, run all four checks, push. Start new sessions from it.
 - Nothing is merged into `main` yet. Merge order in the end: #84, then the stack branches (merging the top `claude/port-stack-N` once is easier than the PRs one by one), then retarget the rest to `main`. The owner (RuxanFN) decides; do not merge without him.
 
 ## How to resume one PR
