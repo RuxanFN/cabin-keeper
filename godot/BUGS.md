@@ -102,3 +102,9 @@ Run with `godot_console` on Windows, RX 6800 XT. "Verified" means I ran it and l
 - [ ] Sauna and ice hut roofs from inside and every angle, the curtain (A), the blanket (A), clock (A), hand light (D8): not re-examined beyond the shots in `outbuilding-shots`, which show closed roofs.
 - [ ] `PERF.md` "still expensive": the yard looking at the woods is still 20.8 ms, 3,681 draw calls (the forest and the cabin's 2,700 meshes).
 - [ ] The wagon start: `--inn` and Continue both put the keeper beside the parked wagon looking at its side, in the dark at dusk. By design of the 2.0 story, but it is a poor first frame; 1.0 starts on the porch.
+
+## QA pass 2 (user report: stuck on bump, FPS single digits, shovel sounds, left click)
+- [x] Bump stalls: `tools/qa_bump.gd` (wall-clock timing around test_move + move_and_slide) found the sauna's 7000-triangle trimesh colliders costing 15-38 ms per bump; dense mid-size meshes are now simplified convex hulls (`static_collision.gd`). After: sauna spots gone from the list; remaining spots are terrain 2-10 ms. Swept x -7..-3 only; the rest of the yard is not swept.
+- [ ] Left click interact (`player.gd`, interact on release) written, NOT tested with a real click.
+- [ ] Shovel/minigame sounds re-baked from 1.0's synth code (`Sfx.combo`, `Sfx.jackpot`), NOT listened to; runs are muted (`audio.gd` `_silent_run`).
+- [ ] Not ported: yard snow heap digging, door drift, 1.0 `popStyled` pop-ups, `hitStop`.

@@ -42,6 +42,16 @@ func _ready() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if GameState.ui_open:
 		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		# 1.0: a left click uses what the crosshair is on, like E. Only a click whose press nobody else took (a minigame, the shovel) counts.
+		if e.pressed:
+			_lmb_down = true
+		elif _lmb_down:
+			_lmb_down = false
+			if _target and GameState.n.get("sel", "") not in ["shovel", "axe"]:   # those dig and swing on the press
+				get_viewport().set_input_as_handled()
+				_target.interact(self)
+		return
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -130,6 +140,7 @@ func _physics_process(dt: float) -> void:
 	_camera(dt, true)
 
 
+var _lmb_down := false
 var _snow: Node = null
 ## 1.0 `sink`: wading through deep snow on the porch and path slows you by up to 42%.
 func _wade() -> float:

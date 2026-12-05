@@ -142,6 +142,8 @@ func dough_click() -> void:
 	var grade := "perfect" if d <= 4.0 else ("good" if d <= 8.0 else "miss")
 	D.placed.append({"x": hx, "y": spot[1], "grade": grade})
 	Sfx.play("plop")
+	if grade != "miss":
+		Sfx.combo(D.placed.filter(func(q): return q.grade != "miss").size(), grade == "perfect")   # 1.0 comboNote
 	if D.placed.size() >= 6:
 		D.done = true
 		get_tree().create_timer(0.45).timeout.connect(_finish_dough.bind(D))
