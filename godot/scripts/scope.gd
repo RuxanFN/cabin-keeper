@@ -68,6 +68,7 @@ static func found_count() -> int:
 func _ready() -> void:
 	inst = self
 	name = "Scope"
+	process_priority = 100
 	inn = get_parent()
 	node = inn.get_node("Model").get_node_or_null("Prop_telescope")
 	var u := Usable.new()
@@ -213,6 +214,9 @@ func _process(dt: float) -> void:
 	_ring.material.set_shader_parameter("uSize", Vector2(get_viewport().get_visible_rect().size))
 	_sky.global_position = cam.global_position
 	_sky.global_basis = Basis(POLE.normalized(), -(NightClock.sky_hour() / 24.0 * TAU))   # turns with the sky dome's stars
+	var hand = player.hands.get("_hand") if player.hands else null
+	if hand and on:
+		hand.visible = false   # the mittens stay out of the eyepiece (this runs after Hands, which sets it every frame)
 	if node:
 		for c in node.get_children():
 			(c as Node3D).visible = not on   # you are bent to the eyepiece: the tube isn't in your eye

@@ -45,6 +45,7 @@ func _ready() -> void:
 		cam.look_at_from_position(inn.to_global(v[1]), inn.to_global(v[2]))
 		await get_tree().create_timer(0.6).timeout
 		await _snap(v[0])
+	NightClock.hold = 23.0   # (the night flow resets it at the start of a night)
 	sco._use(player)   # the eyepiece
 	await get_tree().create_timer(1.5).timeout
 	var best: Dictionary = {}
