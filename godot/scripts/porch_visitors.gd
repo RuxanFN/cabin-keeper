@@ -372,7 +372,7 @@ func finish() -> void:
 	host.note(V.K.thanks)
 	if V.kind == "yeti":
 		(V.p as Guest).stand_still()
-		# TODO(PR 13): giveSpecialGift(yeti): the plaster footprint cast for the visitors' shelf, on his first bowl
+		host.get_tree().call_group("story", "visitor_gift", "yeti")   # the plaster footprint cast, on his first bowl (port PR 13)
 	else:
 		quad_still(V.p)
 	GameState.g["porchFed"] = int(GameState.g.get("porchFed", 0)) + 1

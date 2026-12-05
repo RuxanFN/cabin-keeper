@@ -829,7 +829,8 @@ func receive(kind: String, dish = null) -> bool:
 		line = D.TIER_LINES.plain.pick_random()
 	else:
 		line = (D.THANKS.liked if liked else D.THANKS.ok).pick_random()
-	say(line)
+	if not mgr.story.fed(self):   # port PR 13: a story traveler's thanks and gift, an oddball's trick
+		say(line)
 	eat_total = 10.0 if allergic else 18.0 + randf() * 8.0
 	mgr.guest_fed(self)
 	return true

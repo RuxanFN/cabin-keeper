@@ -263,6 +263,10 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_quests.gd").new().run(self, player, inn)   # port PR 12
 	if bad != "":
 		return _use_fail(bad)
+	bad = await load("res://scripts/check_story.gd").new().run(self, player, inn)   # port PR 13
+	if bad != "":
+		return _use_fail(bad)
+	print("story check ok")
 	bad = await load("res://scripts/check_notebook.gd").new().run(self, player, inn)   # port PR 18
 	if bad != "":
 		return _use_fail(bad)
