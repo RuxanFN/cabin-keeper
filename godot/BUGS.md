@@ -30,7 +30,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [ ] Holding W does not walk straight, you walk at an angle
 - [x] FPS drops drastically every time you walk into something
 - [ ] Game stutters every time you do something (first-use shader/resource compile? preload and warm up)
-- [ ] Chopping firewood doesn't give you firewood to hold (it can be placed in the fireplace, but never shows in hands or the inventory)
+- [x] Chopping firewood doesn't give you firewood to hold (it can be placed in the fireplace, but never shows in hands or the inventory)
 - [x] Picking up the shovel or axe does not remove it from its spawn spot
 - [ ] Shovelling has no sound and no percentage on completion
 - [ ] All minigames changed or messed up, especially wood cutting (axe); most don't function correctly

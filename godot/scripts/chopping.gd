@@ -138,6 +138,7 @@ func pile_use() -> void:
 		n["log"] = true
 	else:
 		return
+	Sfx.play("wood")
 	_refresh_dress()
 
 
@@ -168,6 +169,7 @@ func block_use() -> void:
 		var cold: bool = n.get("event", "") in ["coldsnap", "clear"]
 		n["logKind"] = "birch" if _rng.randf() < 0.07 else ("knot" if _rng.randf() < (0.3 if cold else 0.18) else null)
 		_tint_log(n.logKind)
+		Sfx.play("thud")
 		if n.logKind == "knot":
 			_note("A knotty one. The swing will buck: one more good hit, but it splits into extra firewood.")
 		elif n.logKind == "birch":
@@ -238,7 +240,7 @@ func do_chop(grade: String) -> void:
 		return
 	n["chops"] = int(n.get("chops", 0)) + 1
 	var clean := grade == "perfect" or grade == "good"
-	Sfx.play("split" if clean else "chop")
+	Sfx.play("chop")   # every blow; the split sound comes when the log gives way (1.0 doChop)
 	if clean:
 		n["chops"] = chops_needed()
 		n["cleanSplits"] = int(n.get("cleanSplits", 0)) + 1
@@ -279,6 +281,7 @@ func do_chop(grade: String) -> void:
 	if kind == "birch":
 		n["birchWood"] = mini(int(n.wood), int(n.get("birchWood", 0)) + add)
 	_chip_burst(20 if clean else 12)
+	Sfx.play("split")
 	if add > 0:
 		_note(("Clean split! %d pieces of firewood in one swing." if clean else "Split into %d pieces of firewood.") % add)
 	else:
