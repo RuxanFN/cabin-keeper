@@ -72,6 +72,8 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # as the inn scene (PERF.md): 2 cascades to 45 m, the title drew 8,000 calls at 40 fps
+	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
 	add_child(YARD.instantiate())
 	var inn := INN.instantiate()
@@ -88,6 +90,7 @@ func _build_world() -> void:
 	ns.on_title = true
 	add_child(ns)
 	add_child(SnowLook.new())
+	add_child(PerfTune.new())
 	_cam = Camera3D.new()
 	_cam.fov = 68.0
 	add_child(_cam)
