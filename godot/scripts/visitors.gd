@@ -195,23 +195,17 @@ func buy_crate(live := true) -> bool:
 static func supply_row(board: Node) -> Control:
 	var host := board.get_tree().get_first_node_in_group("visitors") as Visitors
 	var box := VBoxContainer.new()
-	var head := Label.new()
-	head.text = "Supplies"
-	head.add_theme_font_size_override("font_size", 22)
-	head.add_theme_color_override("font_color", Color("#F2C14E"))
-	box.add_child(head)
+	var L := func(t: String, size: int, col: Color) -> Label:   # the board's own labels, so the row matches its neighbours
+		return board.call("_label", t, size, col, HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(L.call("Supplies", 22, Color("#F2C14E")))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var nm := Label.new()
-	nm.text = "Supply crate"
-	nm.add_theme_font_size_override("font_size", 18)
 	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
 	var coming := int(GameState.g.get("crateOrder", 0))
-	var ds := Label.new()
-	ds.text = "Four baskets of potatoes, onions, carrots and oats. Hob brings it up the road on his sled.  %d waiting by the steps, %d on the way." % [waiting, coming]
-	ds.add_theme_font_size_override("font_size", 13)
+	var nm: Label = L.call("Supply crate", 18, Color("#FFF6E8"))
+	var ds: Label = L.call("Four baskets of potatoes, onions, carrots and oats. Hob brings it up the road on his sled.  %d waiting by the steps, %d on the way." % [waiting, coming], 13, Color("#D9CDB8"))
 	ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(nm)
 	text.add_child(ds)
