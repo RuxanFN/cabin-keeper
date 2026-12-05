@@ -20,7 +20,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 ## B. HUD, menus and UI (HUD session: hud.gd, title, pause, journal, tutorial UI, cheats)
 - [x] Entire HUD messed up (1.0: Night/clock/weather/coins, Fire/Cabin/You bars, hotbar tile, J/B/H buttons)
 - [x] Entire main menu missing (title screen with the inn sign, New game, Continue, Settings, etc.)
-- [ ] All menus look terrible, including minigames' UI
+- [x] All menus look terrible, including minigames' UI
 - [ ] Journal (notebook) loads slowly and is missing icons
 - [ ] Lots of text overlapping in the tutorial; tutorial completely broken
 - [ ] Cheats missing in the cheats menu (1.0 list: coins, jump to night, frost the windows, spawn visitors...)

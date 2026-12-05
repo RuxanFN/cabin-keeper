@@ -26,7 +26,7 @@ func _ready() -> void:
 	root.theme = load("res://ui/theme.tres")
 	add_child(root)
 	var wash := ColorRect.new()
-	wash.color = Color(0.04, 0.03, 0.06, 0.62)
+	wash.color = Color(0.055, 0.035, 0.028, 0.78)   # `.gm` wash
 	wash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(wash)
 	var scroll := ScrollContainer.new()
@@ -45,21 +45,20 @@ func _ready() -> void:
 
 
 func _label(text: String, size := 18, color := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
-	var l := Label.new()
-	l.text = text
+	var title := size >= 30   # `.gtitle`; the small amber line is `.gkick`; the rest is Nunito, glowing
+	var kick := color == AMBER and size <= 14
+	var l := UiStyle.label(UiStyle.PIXEL if (title or kick) else UiStyle.UI_800, 36 if title else (12 if kick else size),
+			UiStyle.CREAM if color == Color.WHITE else (Color("#FFC98A") if kick else color), 0.06 if title else (0.2 if kick else 0.0), align)
+	l.text = text.to_upper() if (title or kick) else text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.horizontal_alignment = align
-	l.add_theme_font_size_override("font_size", size)
-	if color != Color.WHITE:
-		l.add_theme_color_override("font_color", color)
 	l.custom_minimum_size = Vector2(WIDTH, 0)
 	_col.add_child(l)
 	return l
 
 
 func _button(text: String, handler: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
+	var b: MenuBtn = MenuBtn.main(text) if buttons.is_empty() else MenuBtn.quiet(text, 17)   # `.tbtn.primary` then `.tbtn`
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.pressed.connect(handler)
 	_col.add_child(b)
 	buttons.append(b)

@@ -53,6 +53,10 @@ func _ready() -> void:
 	portraits = NbPortraits.new()
 	add_child(portraits)
 	portraits.ready_one.connect(func(): _sig = 0)
+	# the model and the page viewports cost a hitch on the first J: build them while the night is still settling in
+	get_tree().create_timer(2.0).timeout.connect(func():
+		if rig == null and _player() != null:
+			_build())
 
 
 func _find_guests() -> Guests:

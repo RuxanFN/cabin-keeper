@@ -81,6 +81,7 @@ func note(text: String) -> void:
 
 func _process(dt: float) -> void:
 	_note_t -= dt
+	_prompt.visible = not GameState.ui_open   # the E prompt does not show through a menu's wash
 	if _note_t <= 0.0:
 		_note.text = ""
 	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off else 1.0, dt / 0.35)   # `.hud` fades over .35s
@@ -103,19 +104,18 @@ func _build_shop(title: String, note: String) -> void:
 	for c in _shop.get_children():
 		_shop.remove_child(c)   # out now, so get_child(1) below is the new first item, not a button about to go
 		c.queue_free()
-	var head := Label.new()
-	head.text = title
-	head.add_theme_font_size_override("font_size", 32)
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var head := UiStyle.label(UiStyle.PIXEL, 34, UiStyle.CREAM, 0.06)   # `.gtitle`
+	head.text = title.to_upper()
 	_shop.add_child(head)
 	for it in _items:
-		var b := Button.new()
+		var b := MenuBtn.quiet("", 15)
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var owned := int(GameState.g.up.get(it.id, 0))
 		b.text = "%s   %d coins%s" % [it.name, it.price, ("   (have %d)" % owned) if owned else ""]
 		b.pressed.connect(_buy.bind(title, it))
 		_shop.add_child(b)
-	var bye := Button.new()
-	bye.text = "Leave"
+	var bye := MenuBtn.main("Leave")
+	bye.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bye.pressed.connect(close_shop)
 	_shop.add_child(bye)
 	if note != "":
