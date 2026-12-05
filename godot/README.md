@@ -169,3 +169,17 @@ lit lantern, `Prop_sauna` and `Decor_woodsled` with its three logs); `_lived()` 
 copper. Effects live where each system reads `GameState.has_up(id)`; the ids not read yet are listed in the PR's Status.
 Check: `check_upgrades.gd` (in the `--check` chain after the cooking check) buys all 41 by cheat. Screenshots:
 `godot --path godot --debug -- --inn --all-up --shots <existing dir>` (the `up_*.png` ones). Play: `godot --path godot --debug -- --inn`, F9 for coins.
+### Cocoa, cookies, mugs and quilts (port PR 8)
+`scripts/cocoa.gd` (`Cocoa`, child of the inn, after `Cooking`) is the sweet side of the kitchen, with 1.0's numbers and lines:
+the kettle on the hearth (`n.kettle` empty, heating, ready; `n.kheat`; boils on a fire of 20+, twice as fast with `kettle2`), E held
+at a whistling kettle pours (`cocoa_pads.gd` pour pad: mouse up tips it, let go on the gold line; a guest who wants cocoa may
+want it to the brim), a perfect pour starts the marshmallow drop (three, one maybe golden: deluxe cocoa), cookie dough on the
+kitchen table (`n.dough`, six scoops on a swinging scoop, kinds from the cookie upgrades), the Dutch oven (`n.oven`, needs a fire
+of 25 to bake, 15 to brown; golden window with a ding; crisp if left), and the quilt from the chest by the door (`n.blanket`).
+Held: `Hands.carried` "cup", "dough", "cookies", "blanket" (mittens as in 1.0 `HANDS`). F sips cocoa (+22/40/50/60 body) or eats a
+cookie (+15). Guests get a gift Usable that calls `receive("cocoa" | "cookie" | "blanket")` and says 1.0's lines; a cookie's
+tip is +2 for their favourite (`cookie_fav`), +1 perfect, -1 crisp. `scripts/guest_quilt.gd` drapes the quilt on a guest (rays
+against what they wear, plaid, black binding) and a lap corner over the knees. Left for other PRs: steam, whistle, hearts, coin flies,
+sounds, quest events, the cat and a spill.
+Check: `scripts/check_cocoa.gd` (after the cooking check): kettle, perfect pour, deluxe cocoa to a stub guest, F sip, six perfect
+scoops, bake, golden cookies to a guest, the chest quilt on a real guest. Screenshots: `godot --path godot -- --inn --cocoa-shots <dir>`.

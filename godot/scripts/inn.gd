@@ -32,6 +32,7 @@ func _ready() -> void:
 	fire.name = "Fire"
 	add_child(fire)
 	add_child(Cooking.new())   # pantry, pot and soup (port PR 7)
+	add_child(Cocoa.new())   # kettle, cookies, quilt (port PR 8)
 
 
 func inside() -> Vector3:

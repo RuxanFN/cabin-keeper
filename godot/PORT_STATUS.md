@@ -21,8 +21,11 @@ pick up from here. Update this file when a PR opens, merges or changes hands.
 | 5 | Fire, wood, warmth | `claude/port-fire-7f37ef` | #89 | in review |
 | 6 | Guests: arrive, sit, needs, leave | `claude/port-guests` | #91 | in review |
 | 7 | Cooking | `claude/port-cooking-67c1be` | #92 | in review |
-| 10 | The shop and upgrades | `claude/port-shop-6d5648` | #94 | in review (draft) |
-| 8-9, 11-20, 22, 23 | | | | not started |
+| 8 | Cocoa, cookies, mugs | `claude/port-cocoa-f253f7` | #95 | in review |
+| 9 | Night flow and the morning | `claude/port-nightflow-533c8d` | #93 | in progress |
+| 10 | The shop and upgrades | `claude/port-shop-6d5648` | #94 | in review |
+| 11-20, 22, 23 | | | | not started |
+| 8 | Cocoa, cookies, mugs | `claude/port-cocoa-f253f7` | #95 | in review |
 
 `gh pr list --search "Port PR"` shows the real numbers and branches.
 
