@@ -279,3 +279,14 @@ colour is the `curt` category). Curtains and plants are only offered while the c
 Check: `scripts/check_decor.gd` (after the upgrades check): table sizes, a too-dear finish refused, preview then clear, buy (coins and save), a patterned
 and a plain finish on the right materials with the porch untouched, the panel opens, previews and closes, a plant is picked up, set down and
 saved, a curtain draws shut, both paintings have pictures. Screenshots: `godot --path godot -- --inn --shots <dir> --decorated --all-up`.
+
+## The keeper's notebook (port PR 18)
+J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it). It lives in the hands' own world (`Hands.view_root()`), so it never enters a wall, and the held tool drops out of view (`Hands.drop`). Tabs: Jobs (tonight's chores, challenge and the next job on the left, guests and their wishes on the right), Recipes (one page per dish, then cookies, cocoa, pantry), Notes (what just happened, newest first, then the controls), Logbook (every character, a "?" until met, portraits rendered from their own models by `nb_portraits.gd`), Quests and Fish (sell one or the whole pail to Old Halvard: two clicks, the first arms the button). The Stars tab joins with PR 17 (`CONSTS`).
+- Turning: A/D, the wheel, E, dragging the page sideways, 1-6 or Tab for tabs, or click a tab. The turning sheet is a 24-segment strip bent in `shaders/nb_sheet.gdshader` (1.0 `nbBend`).
+- Pages are SubViewports (`NbPaper` under `NbPage`, drawn in 1.0's 768 x 1076 page pixels at 2x); `NbInk` has the pen helpers (`rule`, `wraps`, `box`, `tick`...), `NbContent` the lists (1.0 `nbJobs`, `nbGuests`, `needInfo`, `nextJob`).
+- `HUD.note(text)` writes into the Notes while a notebook exists (the top-of-screen pop-ups are gone). Jobs the game marked done tick themselves off while you look (`n.nbTicks`); the notebook never decides one is done.
+- `chore_icons.gd`: the top-right survival warnings (fire out, door, knocking, drift, cold pot, path), 20px pixel icons, no text.
+- `-- --check` runs `check_notebook.gd`: open, every tab draws, a page turns, a toast lands in Notes, a job ticks, a ray finds each tab, selling takes two clicks, Esc closes.
+- `-- --inn --nb-shots <dir>` saves a screenshot of every tab and the page turn (`screenshots/notebook/`).
+- Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
+

@@ -9,11 +9,12 @@ render_mode cull_disabled;
 uniform sampler2D front_tex : source_color, filter_linear;
 uniform sampler2D back_tex : source_color, filter_linear;
 uniform bool is_sheet = false;
-uniform bool swap_faces = false;
+uniform bool swap_faces = true;
 uniform float k = 0.0;
 uniform float dir = 1.0;
 uniform float sheet = 1.0;   // NB_SHEET
-uniform float emit = 0.2;
+uniform float emit = 0.34;
+uniform float lit = 0.28;   // the hands' lights are brighter than 1.0's, so cream paper blows out to white at full albedo
 
 const int N = 24;
 const float G0 = 0.003;
@@ -81,7 +82,7 @@ void fragment() {
 	} else {
 		c = paper(front_tex, UV);
 	}
-	ALBEDO = c;
+	ALBEDO = c * lit;
 	EMISSION = c * emit;
 	ROUGHNESS = 0.95;
 }
