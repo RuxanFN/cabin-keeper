@@ -136,15 +136,14 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.n["fire"] = 15.0
 	GameState.n["cabin"] = 80.0
 	GameState.n["body"] = 50.0
-	for i in 8:
-		await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var fire_row: Dictionary = bars._rows.fire
 	var body_row: Dictionary = bars._rows.body
 	if fire_row.word.text != "Out" or not fire_row.low or not bars._rows.cabin.word.text.begins_with("Toasty") or body_row.word.text != "Cold" or body_row.low:
 		return "HUD bars did not follow n.fire/cabin/body (%s, %s, %s)" % [fire_row.word.text, bars._rows.cabin.word.text, body_row.word.text]
 	hud.toggle_ui(true)
-	for i in 40:
-		await get_tree().process_frame
+	hud._process(1.0)   # the fade, without letting the night run on
 	if hud._parts.modulate.a > 0.01:
 		return "H did not hide the HUD (alpha %.2f)" % hud._parts.modulate.a
 	hud.toggle_ui(false)
