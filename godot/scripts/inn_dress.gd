@@ -116,6 +116,10 @@ func build(solid: bool) -> void:
 	_chair_fabric()
 	_windows()
 	_curtains()
+	var bed := model.find_child("Item_bed", true, false)
+	if bed:
+		BedQuilt.dress(bed)   # 1.0's draped quilt and puffed pillows (port PR 23)
+	_tree_glow()
 	_string_lights()
 	_peg_rail()
 	_woodpile_shelter()
@@ -160,7 +164,7 @@ func _place(p: Array) -> Node3D:
 	if piece == null:
 		return null
 	piece.name = String(p[0]).split(":")[1]
-	piece.transform = Transform3D(Basis(Vector3.UP, p[2]).scaled(p[3]), p[1])
+	piece.transform = Transform3D(Basis(Vector3.UP, p[2]) * Basis.from_scale(p[3]), p[1])
 	model.add_child(piece, true)
 	_dress(piece, p[0])
 	if p[4] != "":
@@ -220,7 +224,7 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, mat: Material) -> MeshInst
 	return mi
 
 
-## The armchair and the rocker: 1.0 recolours their Fabric (red, green); a knitted throw over the rocker.
+## The armchair and the rocker: 1.0 recolours their Fabric (red, green); (the model has its own throw; the spike's extra slab stuck out of the seat).
 func _chair_fabric() -> void:
 	for pair in [["Item_armchair", Color("8E3B35")], ["Item_rocker", Color("3F6B55")]]:
 		var c: Node3D = model.get_node(pair[0])
@@ -230,8 +234,6 @@ func _chair_fabric() -> void:
 					var mat := m.mesh.surface_get_material(i).duplicate() as StandardMaterial3D
 					mat.albedo_color = pair[1]
 					m.set_surface_override_material(i, mat)
-	var throw := _box(model.get_node("Item_rocker"), Vector3(0.5, 0.04, 0.5), Vector3(0, 0.76, -0.18), _std(Color("E2C28A")))
-	throw.rotation.x = -0.5
 
 
 ## The candle and two mugs stand where the table model's hidden markers are, on the tabletop.
@@ -522,7 +524,7 @@ func _pile_logs() -> void:
 			var l := clone("items:Item_log")
 			l.name = "PileLog%d" % i
 			var yaw := PI / 2 + (i % 3 - 1) * 0.06
-			l.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.78, 0.95, 0.95)),
+			l.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(1.78, 0.95, 0.95)),
 				WOODPILE_AT + Vector3(-0.66 + k * 0.22 + row * 0.11, 0.12 + row * 0.19, 0))
 			model.add_child(l)
 			_pile.append(l)
@@ -661,7 +663,7 @@ func _sled_logs() -> void:
 	for i in 3:
 		var l := clone("items:Item_log")
 		var d: Array = [[-0.11, 0.25, 0.4], [0.11, 0.25, 1.9], [0.0, 0.44, 3.1]][i]
-		l.basis = Basis.from_euler(Vector3(d[2], PI / 2 + (i - 1) * 0.04, 0.0), EULER_ORDER_YXZ).scaled(Vector3(1.5, 0.95, 0.95))
+		l.basis = Basis.from_euler(Vector3(d[2], PI / 2 + (i - 1) * 0.04, 0.0), EULER_ORDER_YXZ) * Basis.from_scale(Vector3(1.5, 0.95, 0.95))
 		l.position = Vector3(d[0], d[1], 0.12 + (i - 1) * 0.03)
 		sled.add_child(l)
 
@@ -728,3 +730,29 @@ func refresh() -> void:
 	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)) * 4)
 	for i in _pile.size():
 		_pile[i].visible = i < show
+
+
+## 1.0 lights the tree: Bulb* and Star materials emit their own colour, ornaments and garland a faint .18 of it.
+func _tree_glow() -> void:
+	var tree := model.find_child("Item_xmastree", true, false)
+	if tree == null:
+		return
+	for m in meshes(tree):
+		for i in m.mesh.get_surface_count():
+			var n := mat_name(m, i)
+			var src := m.mesh.surface_get_material(i) as StandardMaterial3D
+			if src == null:
+				continue
+			var k := 0.0
+			if n.begins_with("Bulb"):
+				k = 1.8
+			elif n == "Star":
+				k = 2.0
+			elif n.begins_with("Orn") or n == "Garland":
+				k = 0.18
+			if k > 0.0:
+				var mat := src.duplicate() as StandardMaterial3D
+				mat.emission_enabled = true
+				mat.emission = Color("FFB830") if n == "Star" else mat.albedo_color
+				mat.emission_energy_multiplier = k
+				m.set_surface_override_material(i, mat)

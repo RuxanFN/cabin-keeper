@@ -11,8 +11,9 @@ const NIGHT_LEN := 360.0   ## seconds from 8 PM to 6 AM
 const FINAL_NIGHT := 21
 
 var _check := "--check" in OS.get_cmdline_user_args()
-var save_path := "user://check-save.json" if _check else "user://save.json"   ## --check never touches a real save
-var settings_path := "user://check-settings.cfg" if _check else "user://settings.cfg"
+var _scratch := _check or "--parity" in OS.get_cmdline_user_args()   ## the parity shots start from a fresh game too, and never write a real save
+var save_path := "user://check-save.json" if _scratch else "user://save.json"   ## --check never touches a real save
+var settings_path := "user://check-settings.cfg" if _scratch else "user://settings.cfg"
 
 var g := {}          ## the whole run, saved: same keys as 1.0's G
 var n := {}          ## this night only, rebuilt by fresh_night()
@@ -25,7 +26,7 @@ signal dawn   ## the night ran out (1.0 endNight)
 
 func _ready() -> void:
 	_bind_keys()
-	if _check:   # every --check starts from no save, whatever an earlier check left in the scratch file
+	if _scratch:   # every --check starts from no save, whatever an earlier check left in the scratch file
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	load_settings()
 	if not load_game():

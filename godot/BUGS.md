@@ -4,18 +4,18 @@ Every issue found by playing the Godot port. Fix them, tick them off here, keep 
 Groups say which session owns it. Rule: no game numbers or rules change, only looks, feel and bugs. 1.0 (`cabin-keeper.html`) is the reference.
 
 ## A. Look and lighting (parity session: sky.gd, film, scenes, shaders, models)
-- [ ] Lighting is terrible (1.0 is darker and moodier: firelight pooling, ACES tonemap)
-- [ ] No film grain
-- [ ] Fence removed
-- [ ] Bed texture messed up
-- [ ] Snow spawns inside the cabin
-- [ ] Curtain way too far out
-- [ ] The logs in the holder (log rack / hands) are stretched
-- [ ] Weird block coming out of the indoor rocking chair
-- [ ] Blankets don't cover customers when they are sleeping
-- [ ] Hot cocoa mug holding model is backwards
-- [ ] A lot of pixel art removed and replaced with really low quality art (`assets/px`, icons, bubbles, dishes)
-- [ ] Clock doesn't actually tell the time any more (wall clock hands)
+- [x] Lighting is terrible (ACES at 0.9, film pass, moon and ambient turned down, window frost starts clear, hearth light moved into the firebox with 1.0's falloff so the room is lit from the fire like 1.0; parity PR 23, still a little brighter outdoors and near the chimney than 1.0)
+- [x] No film grain (scripts/film.gd)
+- [x] Fence removed (scripts/yard_fence.gd, no colliders, gate leaf stands open)
+- [x] Bed texture messed up (scripts/bed_quilt.gd: 1.0 draped quilt and puffed pillows)
+- [ ] Snow spawns inside the cabin (not reproduced: the shader culls near, mid and far flakes in 1.0's cabin box; parity views with the door open, a blizzard and 4 AM show none. One soft blue flake appeared mid-room in a guest-shots frame (`--guest-shots`, sleep_chairs) and could not be traced; if you see it, note the hour, door and weather)
+- [ ] Curtain way too far out (parity shots of the three windows match 1.0 with curtains drawn back; may only show when drawn shut, not reproduced)
+- [x] The logs in the holder (scale was applied in world axes; now local like 1.0, scripts/inn_dress.gd)
+- [x] Weird block coming out of the indoor rocking chair (the spike's extra throw slab removed; the model has its own)
+- [ ] Blankets don't cover customers when they are sleeping (not reproduced: `--guest-shots` shows the plaid quilt over the cot and loft sleepers, and the shawl round seated guests; say which seat if it still happens)
+- [x] Hot cocoa mug holding model (the hold is now worked out from the handle like 1.0 SEATS_FP.mug, hands._seat_spec upright)
+- [ ] A lot of pixel art removed and replaced with really low quality art (the 56 sprites in `assets/px` are 1.0's own, baked from PXS with the same sizes, so the art itself matches; what is low quality is the UI that should draw them: hotbar, needs bars, weather, coin icons in `hud.gd`, owned by the HUD session. Needs checking there)
+- [ ] Clock doesn't actually tell the time any more (hands use 1.0's formula from `NightClock.sky_hour()`; identical to 1.0 in close-ups at 2:30 AM and 7:15 PM, `pair_l/clock_close*.png`; not reproduced)
 
 ## B. HUD, menus and UI (HUD session: hud.gd, title, pause, journal, tutorial UI, cheats)
 - [x] Entire HUD messed up (1.0: Night/clock/weather/coins, Fire/Cabin/You bars, hotbar tile, J/B/H buttons)

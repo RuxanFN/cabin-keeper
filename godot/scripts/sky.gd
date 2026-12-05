@@ -19,9 +19,9 @@ const SUN_LOW := Color(0xffb784ff)
 const SUN_HIGH := Color(0xfff1dcff)
 const HEMI_NIGHT := Color(0x34446aff)
 const HEMI_DAY := Color(0xa8c0deff)
-const MOON_K := 1.5     ## Godot light energy per 1.0 intensity (tuned by eye)
+const MOON_K := 0.5     ## Godot light energy per 1.0 intensity (tuned by eye)
 const SUN_K := 0.8
-const AMBIENT_K := 0.9
+const AMBIENT_K := 0.6
 const SPILL_AT := Vector3(-0.1, 1.35, 3.75)   ## 1.0 windowSpill, in the inn's space
 const FILL_AT := Vector3(0.0, 2.2, 0.5)       ## 1.0 roomFill
 
@@ -60,6 +60,7 @@ func _ready() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.fog_enabled = true
 	GameState.n["live"] = true
+	add_child(Film.new())   # 1.0 film pass: grain, vignette, warm shadows (port PR 23)
 	if inn:
 		_build_inn_lights()
 	update_sky(0.0)
@@ -98,6 +99,7 @@ func _process(dt: float) -> void:
 	update_sky(_t)
 	if inn:
 		_update_inn(_t)
+		_frost_step(dt)
 
 
 # ---------- the sky ----------
@@ -235,3 +237,23 @@ func _update_inn(t: float) -> void:
 		_hour_hand.rotation.z = -fmod(hours, 12.0) / 12.0 * TAU
 	if _pendulum:
 		_pendulum.rotation.z = sin(t * PI) * 0.12   # one tick a second
+
+
+## 1.0 frostTarget() and updateFrost(): windows start clear at dusk; only a cold night frosts them over, slowly in, a bit quicker out.
+var _frost := 0.0
+var _frost_nodes: Array = []
+
+
+func _frost_step(dt: float) -> void:
+	var n: Dictionary = GameState.n
+	if n.is_empty() or inn == null:
+		return
+	var tgt := 0.0
+	if n.has("frostCheat") and float(n.get("time", 0.0)) < float(n["frostCheat"]):
+		tgt = 0.95
+	else:
+		var cold: bool = n.get("event", "") in ["coldsnap", "clear"] or Fire.storm() > 0.75
+		tgt = clampf((0.55 if cold else 0.12) + ((60.0 - float(n.get("cabin", 62.0))) / 70.0 if cold else 0.0), 0.0, 0.95 if cold else 0.15)
+	_frost = _frost + clampf(tgt - _frost, -dt / 30.0, dt / 55.0)
+	for f in inn.find_children("Frost", "MeshInstance3D", true, false):
+		(f.material_override as ShaderMaterial).set_shader_parameter("level", _frost)

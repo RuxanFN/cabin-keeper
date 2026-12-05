@@ -1,0 +1,34 @@
+class_name Film
+extends CanvasLayer
+## 1.0's film pass over the whole 3D view (shaders/film.gdshader): grain, vignette, amber shadows, cold tint, a black lift.
+## Under the HUD (layer -1 draws above the 3D, below layer 0). uWarm and uCold follow 1.0's frame loop: warmer by the fire,
+## colder as the keeper's body temperature drops, a little cold and less amber outdoors. NightSky adds one (port PR 23).
+## The css `#vignette` over the canvas in 1.0 is the second, softer ring in the same shader's vignette amount.
+
+var _mat := ShaderMaterial.new()
+var _warm := 0.6
+var _cold := 0.0
+
+
+func _ready() -> void:
+	layer = -1
+	_mat.shader = load("res://shaders/film.gdshader")
+	var r := ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.material = _mat
+	add_child(r)
+
+
+func _process(dt: float) -> void:
+	var n: Dictionary = GameState.n
+	var cam := get_viewport().get_camera_3d()
+	var outside := cam != null and Fire.outside_at(cam.global_position.x, cam.global_position.z)
+	var cold := clampf((45.0 - float(n.get("body", 75.0))) / 45.0, 0.0, 1.0) if not n.is_empty() else 0.0
+	var k := 1.0 - pow(0.1, dt)
+	_cold = lerpf(_cold, cold * 0.8 + (0.22 if outside else 0.0), k)
+	_warm = lerpf(_warm, 0.25 if outside else 0.45 + float(n.get("fire", 70.0)) / 100.0 * 0.35, k)
+	_mat.set_shader_parameter("uCold", _cold)
+	_mat.set_shader_parameter("uWarm", _warm)
+	_mat.set_shader_parameter("uTime", Time.get_ticks_msec() / 1000.0)
+	_mat.set_shader_parameter("uRes", Vector2(get_viewport().get_visible_rect().size))
