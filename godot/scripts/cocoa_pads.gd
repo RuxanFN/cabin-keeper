@@ -42,6 +42,7 @@ func start_pour(by_key: bool, brim: bool) -> void:
 	var c := 0.93 if brim else 0.7 + randf() * 0.2
 	pour = {"fill": 0.0, "tilt": 0.3, "by_key": by_key, "stop": false, "c": c, "brim": brim,
 		"g": Vector2(0.86, 0.99) if brim else Vector2(c - 0.1, c + 0.1), "p": Vector2(0.915, 0.95) if brim else Vector2(c - 0.03, c + 0.03)}
+	Sfx.play("ladle")   # 1.0 startPour
 
 
 func _pouring() -> bool:
@@ -74,6 +75,7 @@ func drop_one() -> void:
 		return
 	drop.left -= 1
 	drop.fall.append({"x": drop.hx, "y": 12.0, "vy": 0.0, "vx": 0.0, "gold": drop.gold and drop.left == 0, "done": false, "in": false, "off": 0.0})
+	Sfx.play("tick")
 
 
 func update_drop(dt: float) -> void:
@@ -94,9 +96,11 @@ func update_drop(dt: float) -> void:
 				m["in"] = true
 				m.off = clampf(m.x - mx, -6.0, 6.0)
 				D.in_mug.append(m)
+				Sfx.play("plop")
 			elif d <= 13.0:
 				m.vx = (-1.0 if m.x < mx else 1.0) * 45.0   # clips the rim and bounces off
 				m.vy = -75.0
+				Sfx.play("tick")
 		if not m.done and m.y >= 68.0:
 			m.done = true
 			m.y = 68.0
@@ -125,6 +129,7 @@ func dough_click() -> void:
 	if D.is_empty():
 		return
 	if D.phase == "pick":
+		Sfx.play("pickup")
 		D.phase = "scoop"
 		D.t = 0.0
 		GameState.n["lastDough"] = D.kinds[D.sel]
@@ -136,6 +141,7 @@ func dough_click() -> void:
 	var d := absf(hx - spot[0])
 	var grade := "perfect" if d <= 4.0 else ("good" if d <= 8.0 else "miss")
 	D.placed.append({"x": hx, "y": spot[1], "grade": grade})
+	Sfx.play("plop")
 	if D.placed.size() >= 6:
 		D.done = true
 		get_tree().create_timer(0.45).timeout.connect(_finish_dough.bind(D))
@@ -187,6 +193,7 @@ func _input(e: InputEvent) -> void:
 			if absf(dough.sel_x) > 1.0:
 				dough.sel = clampi(dough.sel + int(signf(dough.sel_x)), 0, dough.kinds.size() - 1)
 				dough.sel_x = 0.0
+				Sfx.play("tick")   # 1.0 stirs the cookie choice with a tick
 		get_viewport().set_input_as_handled()   # the view does not turn while a pad is up
 	elif click:
 		if not pour.is_empty():
@@ -454,7 +461,9 @@ func _dough_pad() -> String:
 			if on:
 				_e(cx, 40, 14, 13, Color(1, 0.85, 0.42, 0.25))
 				_ring(cx, 40, 12.6, 13.8, Color("ffd86b"))
-			_cookie(cx, 40 + bob, 10, D.kinds[i], 0.5, false)   # shortcut: 1.0 dims the ones not picked; here only the ring marks the pick
+			_cookie(cx, 40 + bob, 10, D.kinds[i], 0.5, false)
+			if not on:
+				_e(cx, 40, 10.5, 10.5, Color(0.102, 0.067, 0.051, 0.45))   # 1.0 draws the others at alpha .55; a pad has no per-draw alpha, so the card colour goes over them
 		return "%s · mouse left or right to choose · click or E to pick" % Cocoa.COOKIE[D.kinds[D.sel]].name
 	var kind: String = D.kinds[D.sel]
 	var placed: Array = D.placed
