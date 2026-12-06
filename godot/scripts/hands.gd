@@ -746,7 +746,8 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 	else:
 		at = Vector3(c.x, B.position.y - 0.006, c.z)
 		along = Vector3.RIGHT if sz.x >= sz.z else Vector3.BACK
-	var sh_pt: Vector3 = _rel(host, null).affine_inverse() * (S.get("shoulder", ARM_SHOULDER) - HAND_REST)
+	# In the held group's frame, as 1.0 (it dressed the group before parenting it); the group is already under the camera here.
+	var sh_pt: Vector3 = _rel(host, g.get_parent() as Node3D).affine_inverse() * (S.get("shoulder", ARM_SHOULDER) - HAND_REST)
 	var spec := {"at": at, "dir": S.armDir if S.has("armDir") else sh_pt - at, "along": along, "pose": "grip", "palm_up": false}
 	if back != null:
 		spec["back"] = back

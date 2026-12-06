@@ -51,11 +51,26 @@ func _ready() -> void:
 				var p: Vector3 = c.global_position
 				var gy := _ground(p, [])
 				print("QA GROUND %-16s (%.1f, %.1f) base %.3f ground %.3f gap %+.3f" % [c.name, p.x, p.z, p.y, gy, p.y - gy])
+	for l in get_tree().root.find_children("*", "OmniLight3D", true, false):   # lights that reach the sauna
+		var ol := l as OmniLight3D
+		var d := ol.global_position.distance_to(inn.to_global(Sauna.AT + Vector3(0, 1, 0)))
+		if ol.is_visible_in_tree() and ol.light_energy > 0.0 and d < ol.omni_range:
+			print("QA LIGHT %s d %.1f range %.1f energy %.2f att %.2f col %s" % [ol.get_path(), d, ol.omni_range, ol.light_energy, ol.omni_attenuation, ol.light_color])
 	if dir == "":
 		get_tree().quit()
 		return
-	NightClock.hold = 17.0
-	GameState.n["day"] = 17.0
+	var hour := float(OS.get_environment("QA_HOUR")) if OS.get_environment("QA_HOUR") != "" else 17.0   # 17 dusk, 23 night
+	NightClock.hold = hour
+	GameState.n["day"] = minf(hour, 19.99)
+	if OS.get_environment("QA_DEER") != "":   # a real reindeer walks in, so its own hoof trail is in the views
+		var vs := get_parent().get_children().filter(func(c): return c is Visitors)
+		if not vs.is_empty():
+			vs[0].porch.spawn("reindeer")
+			for i in 600:
+				if vs[0].porch.v != null and vs[0].porch.v.ph == "wait":
+					break
+				await get_tree().create_timer(0.1).timeout
+			print("QA DEER hoof prints %d" % vs[0].prints.count_of("hoof"))
 	var cam := Camera3D.new()
 	cam.fov = 60   # same as the 1.0 render
 	get_parent().add_child(cam)
@@ -100,4 +115,8 @@ func _ready() -> void:
 				var cp: Vector3 = pl.cam.global_transform.affine_inverse() * (a as Node3D).global_position
 				var rel := _rel(a, pl.hands.held)
 				print("QA HAND %s %s pos %s quat %s held at %s" % [v[3], a.name, rel.origin, rel.basis.get_rotation_quaternion(), pl.hands.held.transform])
+			for n in pl.hands.held.find_children("*", "Node3D", true, false):
+				var r2 := _rel(n, pl.hands.held)
+				var mi := n as MeshInstance3D
+				print("QA NODE %s %s %s pos %s quat %s" % [v[3], n.name, mi.mesh.resource_name if mi and mi.mesh else "", r2.origin, r2.basis.get_rotation_quaternion()])
 	get_tree().quit()

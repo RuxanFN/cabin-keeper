@@ -105,6 +105,21 @@ Run with `godot_console` on Windows, RX 6800 XT. "Verified" means I ran it and l
 
 ## QA pass 2 (user report: stuck on bump, FPS single digits, shovel sounds, left click)
 - [x] Bump stalls: `tools/qa_bump.gd` (wall-clock timing around test_move + move_and_slide) found the sauna's 7000-triangle trimesh colliders costing 15-38 ms per bump; dense mid-size meshes are now simplified convex hulls (`static_collision.gd`). After: sauna spots gone from the list; remaining spots are terrain 2-10 ms. Swept x -7..-3 only; the rest of the yard is not swept.
-- [ ] Left click interact (`player.gd`, interact on release) written, NOT tested with a real click.
+- [x] Left click interact (`player.gd`, interact on release): `tools/qa_click.gd` sends real mouse presses, 23 of 25 usables answered, 0 in the no-click control.
 - [ ] Shovel/minigame sounds re-baked from 1.0's synth code (`Sfx.combo`, `Sfx.jackpot`), NOT listened to; runs are muted (`audio.gd` `_silent_run`).
 - [ ] Not ported: yard snow heap digging, door drift, 1.0 `popStyled` pop-ups, `hitStop`.
+
+## QA pass 3 (user report: prints, reindeer, hands, soup, floating props, sauna, hearth)
+Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `tools/qa_ground.gd` on 2.0, same views; `QA_HOUR`, `QA_DEER`, `GS_EAT=wide` env switches).
+- [x] Firewood mitten backwards: `_seat_spec` took the shoulder through the camera and world transform (the held group is already under the hand when 2.0 dresses it; 1.0 dressed it first). Now in the group's frame; armR equals 1.0's to 4 decimals. The same fix applies to every SEATS_FP hold (lantern, mug).
+- [x] Left mitten flipping off the shovel: setting `quaternion` on the mirrored arm reset its scale sign every frame (`_aim_arm` now sets the whole basis); numbers match 1.0.
+- [x] Guests eat soup with a spoon (1.0's hot/blow, dip, lift to an open mouth, tip the bowl at the end); the soup surface sinks as it is eaten and stays inside the bowl. 40-frame close-ups and wide shots checked.
+- [x] Footprints washed out and glowing: vertex colours were sRGB fed in as linear, and the prints took no shadows. Both fixed (`npc_prints.gd`, also the keeper's prints); now match 1.0's blue-grey dents.
+- [x] Reindeer prints: always laid (55 on one walk-in, 110 in the check) but nearly invisible white-on-white; visible after the colour fix (render of a real walk-in).
+- [x] Floating yard props (grass, branches, bonfire, sauna, potties, ice hut, telescope, feeder, sign, sled): settled onto the terrain (`OutsideProps.settle`), measured gap now -0.02. Grass and branches under the sauna hide once it is bought (1.0 `SAUNA.clutter`).
+- [x] Sauna logs and roof glowing orange at night: the hearth light (range 100, no shadows; 1.0's castShadow sits inside a comment) shone through the cabin walls. Now it casts shadows from an invisible box just outside the log walls only (`fire.gd _keep_light_in`), so the room is lit as before and nothing outside is. The sauna model itself matches 1.0 from 8 angles.
+- [x] Firewood into the fireplace needed a look at the floor: the hearth usable now picks at the firebox (`qa_pick`).
+- [x] Stuck on furniture and slopes: no stepping onto convex hulls or slopes, tiny decor has no collider, unstick when wedged. `--qa-walk-in` 0 stuck; outdoor `--qa-walk` 276 walks, 0 stuck, 6 frames over 60 ms (worst 87, measured while renders ran beside it).
+- [ ] Hearth shadow cost not measured with `--perf-spots`.
+- [ ] Hotbar: 2.0's Firewood slot shows a basket icon; 1.0 shows three logs.
+- [ ] Shovel progress bar not like 1.0: left to Kevin with the minigames.
