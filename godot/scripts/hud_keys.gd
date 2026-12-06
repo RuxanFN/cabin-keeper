@@ -39,7 +39,7 @@ func _pair(key: String, text: String) -> Label:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var k := Label.new()
 	k.text = key
-	k.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 10))
+	k.add_theme_font_override("font", load(UiStyle.PIXEL))   # dark on paper: no embolden, or it clots
 	k.add_theme_font_size_override("font_size", 10)
 	k.add_theme_color_override("font_color", Color("#33241F"))
 	p.add_child(k)

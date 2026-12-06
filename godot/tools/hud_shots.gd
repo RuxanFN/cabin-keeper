@@ -35,7 +35,7 @@ func run() -> void:
 	hud.toggle_ui(false)
 	hud.pause_menu.open()
 	await _snap("hud_pause")
-	hud.pause_menu._show_settings(true)
+	hud.pause_menu.show_tab("audio")
 	await _snap("hud_settings")
 	hud.pause_menu.close()
 	get_tree().quit()

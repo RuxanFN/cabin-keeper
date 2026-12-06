@@ -367,6 +367,9 @@ func fed(g: Guest) -> bool:
 	get_tree().create_timer(0.7).timeout.connect(func():
 		say_to(g, lines, func():
 			_g().gifts[d.gift.id] = true
+			var inn := get_tree().current_scene.get_node_or_null("Inn")
+			if inn and inn.get("dress"):
+				inn.dress.refresh()   # the rug and the record show once given (1.0 applyUpgrades)
 			Sfx.play("gift")
 			toast(d.gift.name + ": " + d.gift.effect)
 			if is_instance_valid(g):

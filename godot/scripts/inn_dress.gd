@@ -20,7 +20,7 @@ const PLACES := [
 	["cabin:Item_chair", Vector3(-2.75, 0, 0.95), 0.0, U, "", true],
 	["cabin:Item_chair", Vector3(-2.75, 0, 2.45), PI, U, "", true],
 	["cabin:Item_shelf", Vector3(-3.72, 0, -2.15), 0.0, U, "", true],
-	["cabin:Item_rug", Vector3(0.05, 0, -1.15), 0.0, Vector3(1.3, 0.45, 0.78), "", false],
+	["cabin:Item_rug", Vector3(0.05, 0, -1.15), 0.0, Vector3(1.3, 0.45, 0.78), "gift_rug", false],   # 1.0: only once a guest has given it (G.gifts.rug)
 	["cabin:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
 	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 0.5, U, "", false],
 	["cabin:Item_woodrack", Vector3(-3.1, 0, 4.55), 0.0, Vector3(1.06, 1, 1.18), "", true],
@@ -128,6 +128,7 @@ func build(solid: bool) -> void:
 	_small_lamps()
 	_sled_logs()
 	_sign_lantern()
+	_pantry_lamp()
 	_wood_grain()
 	refresh()
 
@@ -230,6 +231,14 @@ func _place(p: Array) -> Node3D:
 
 ## The little per-model fixes dressCabin makes.
 func _dress(piece: Node3D, spec: String) -> void:
+	if spec == "cabin:Item_stove":   # 1.0 prop('stove'): PointLight(0xff8a3d, 2.4, 5, 2) at the firebox door
+		var l := OmniLight3D.new()
+		l.light_color = Color("ff8a3d")
+		l.light_energy = 2.4 * NightSky.I2E
+		l.omni_range = 5.0
+		l.omni_attenuation = 2.0
+		l.position = Vector3(0, 0.6, 0.45)
+		piece.add_child(l)
 	for m in meshes(piece):
 		for i in m.mesh.get_surface_count():
 			var n := mat_name(m, i)
@@ -706,8 +715,8 @@ func gate_open(gate: String) -> bool:
 	if gate == "" or "--all-up" in _args:
 		return true
 	match gate:
-		"gift_record":
-			return bool(GameState.g.get("gifts", {}).get("record", false))
+		"gift_record", "gift_rug":
+			return bool(GameState.g.get("gifts", {}).get(gate.trim_prefix("gift_"), false))
 		"tier1", "tier3", "cork", "herbs":
 			return false
 	return GameState.has_up(gate)
@@ -733,12 +742,51 @@ func _sign_lantern() -> void:
 	l.scale = Vector3.ONE * 1.15
 	l.position.y = -0.29 * 1.15
 	hook.add_child(l)
+	_glow_lantern(l, 1.1)
 	var light := OmniLight3D.new()
 	light.light_color = Color("FFB15A")
 	light.omni_range = 7.0
-	light.light_energy = 1.6
+	light.omni_attenuation = 2.0
+	light.light_energy = 2.2 * NightSky.I2E
 	light.position.y = -0.18
 	hook.add_child(light)
+
+
+## 1.0 stockPantry: a lantern on a small iron bracket by the pantry (its light is NightSky's PantryLight).
+func _pantry_lamp() -> void:
+	var g := Node3D.new()
+	g.name = "PantryLamp"
+	g.position = Vector3(-3.39, 1.52, -2.89)
+	model.add_child(g)
+	var l := clone("items:Item_lantern")
+	if l == null:
+		return
+	_glow_lantern(l, 0.9)
+	l.scale = Vector3.ONE * 0.85
+	l.position.y = -0.26
+	g.add_child(l)
+	var iron := _std(Color("2B2826"), 0.5)
+	iron.metallic = 0.4
+	_box(g, Vector3(0.1, 0.014, 0.014), Vector3(-0.045, 0.04, 0.012), iron)
+	_box(g, Vector3(0.014, 0.06, 0.02), Vector3(-0.088, 0.03, 0.012), iron)
+	var ring := MeshInstance3D.new()   # the hook the lantern hangs from
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.016
+	tor.outer_radius = 0.024
+	tor.rings = 10
+	tor.ring_segments = 4
+	ring.mesh = tor
+	ring.material_override = iron
+	ring.position = Vector3(0, 0.02, 0)
+	ring.rotation = Vector3(PI / 2, PI / 2, 0)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(ring)
+
+
+func _glow_lantern(l: Node3D, k: float) -> void:
+	var hh := Hands.new()
+	hh.glow_lantern(l, k)
+	hh.free()
 
 
 func _gate_node(gate: String) -> Node3D:

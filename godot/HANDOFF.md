@@ -33,3 +33,5 @@ You are taking over the Godot 2.0 port. Read the root `CLAUDE.md`, `godot/PORT.m
 Stack-7 (claude/port-stack-7) = stack-6 + PRs 108 (parity), 109 (HUD), 110 (gameplay bugs). Open: see godot/BUGS.md unticked items (journal icons, resident/car glitches, pixel art, tutorial overlap). Next stack is stack-8.
 
 Stack-8 (claude/port-stack-8) = stack-7 + latest of PRs 108, 109, 110 (parity-first work, see godot/PARITY.md). Next stack is stack-9.
+
+Stack-10 QA pass (Christian's Claude, branch claude/port-qa-*): see BUGS.md section E for what was fixed, verified and left. New dev tools, all run on your save (copy it first): `tools/qa_input.gd` (`-- --inn --qa-input <dir>`, real key presses through every screen and an audio list), `tools/qa_pick.gd` (`-- --inn --qa-pick`, aims at every prompt), `tools/qa_soak.gd` (`-- --inn --qa-soak N`, leak and growth counts per menu trip). Next: play a full night by hand (minigames, residents, quests, decorating, shop), the key caps on the Guide page, the 20 orphan MarginContainers per trip, and the yard-looking-at-the-woods frame time.

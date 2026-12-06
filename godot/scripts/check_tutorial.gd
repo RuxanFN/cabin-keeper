@@ -139,7 +139,12 @@ func _run(host: Node, player: Node3D, inn: Node3D, gs: Guests, tut: Tutorial) ->
 		return "tutorial: wish was not ticked off (taught %s)" % [g.wishTaught]
 	# a lesson that times out comes back, and is dropped after three tries; unported systems are skipped
 	g.wishTaught = {"cold": true, "cocoa": true, "company": true, "cat": true, "sweet": true, "music": true}
-	g.learned = {"notebook": true, "fishpage": true, "logbook": true}   # the notebook is ported now (PR 18): its lessons run first, so mark them learned and keep the shop as the one under test
+	# keep the shop as the one lesson under test: every other lesson counts as learned, and one picked up during the waits above is dropped
+	g.learned = {}
+	for L in tut.lessons:
+		if L.key != "shop":
+			g.learned[L.key] = true
+	tut.lesson = null
 	g.coins = 5
 	n.time = 30.0
 	for tries in 3:

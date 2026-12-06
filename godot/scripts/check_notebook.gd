@@ -94,6 +94,7 @@ func _run(inn: Node3D) -> String:
 		return "the turning sheet is not showing"
 	if not await _until(func(): return nb.flip.is_empty()):
 		return "the page never landed"
+	await _frames(6)   # the landed sheet stays a few frames over the page meshes while their viewports re-render
 	if nb._sheet.visible or nb.spread != 1:
 		return "after the turn: sheet visible %s, spread %d" % [nb._sheet.visible, nb.spread]
 	nb.go(0)

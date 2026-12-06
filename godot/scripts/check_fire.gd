@@ -26,10 +26,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		fire.simulate(1.0)
 	if float(n.fire) > 0.0:
 		return "the fire did not die without wood (%.1f)" % n.fire
-	if fire._light.light_energy > Fire.COZY + 0.01:
+	if fire._light.light_energy > Fire.OUT_MAX:
 		await get_tree().process_frame
 		await get_tree().process_frame
-		if fire._light.light_energy > Fire.COZY + 0.01:
+		if fire._light.light_energy > Fire.OUT_MAX:
 			return "the hearth light stayed up with the fire out (%.2f)" % fire._light.light_energy
 	# the woodpile: take a log, carry it to the block, set it down
 	n["pile"] = 2
@@ -74,14 +74,23 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	n["wood"] = 4
 	# the chopped wood feeds the fire
 	o = _offer(player, hearth)
+	if o[0] != "Hold firewood to feed the fire (4 left)":
+		return "hearth prompt with wood in the pile but not in hand was '%s'" % o[0]
+	o[1].interact(player)
+	if int(n.wood) != 4:
+		return "the hearth took firewood that was not in the mittens"
+	n["sel"] = "wood"
+	n["handsFree"] = false
+	await get_tree().process_frame
+	o = _offer(player, hearth)
 	if o[0] != "E: add firewood (4 left)":
-		return "hearth prompt with wood was '%s'" % o[0]
+		return "hearth prompt holding wood was '%s'" % o[0]
 	o[1].interact(player)
 	if int(n.wood) != 3 or absf(float(n.fire) - 22.0) > 0.01:
 		return "feeding left wood %s, fire %.1f" % [n.wood, n.fire]
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if not fire._flames.visible or fire._light.light_energy <= Fire.COZY + 0.2:
+	await get_tree().physics_frame   # _show runs in _physics_process
+	await get_tree().physics_frame
+	if not fire._flames.visible or fire._light.light_energy <= Fire.OUT_MAX * 0.6:
 		return "the flames did not light (emitting %s, energy %.2f)" % [fire._flames.visible, fire._light.light_energy]
 	# the door lets the warmth out
 	fire.set_door(false)

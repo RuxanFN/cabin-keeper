@@ -33,7 +33,7 @@ func clear_of(x: float, z: float) -> bool:
 		return false   # the view out the front gate
 	if z > 11.0 and absf(x - 1.0) < 2.2 and z < 30.0:
 		return false   # and the lane past it
-	if (absf(x - 3.0) < 6.5 and z > 4.0) or Vector2(x - 7.5, z - 10.0).length() < 7.0:
+	if (absf(x - 3.0) < 6.5 and z > 4.0) or Vector2(x - 9.8, z - 17.0).length() < 7.0:
 		return false   # the driveway and the wagon's bay (2.0 only: 1.0 had no car)
 	for b in BOULDERS:
 		if Vector2(x - b[0], z - b[1]).length() < 1.7:

@@ -89,8 +89,9 @@ func make_animal(kind: String, red := false) -> Node3D:
 					m.set_surface_override_material(s, c)
 		var l := OmniLight3D.new()
 		l.light_color = Color("FF3A20")
-		l.light_energy = 1.4
+		l.light_energy = 1.4 * NightSky.I2E
 		l.omni_range = 2.4
+		l.omni_attenuation = 2.0
 		(nose if nose else a).add_child(l)
 		l.position = Vector3(0, 0, 0.06)
 		u["noseLight"] = l
@@ -449,7 +450,7 @@ func tick(dt: float) -> void:
 				u.legs[0].rotation.x = -pow(maxf(0.0, sin(wt * 0.7)), 10.0) * 0.35
 				u.body.position.y = sin(wt * 1.6) * 0.006
 				if u.has("noseLight"):
-					u.noseLight.light_energy = 1.2 + sin(_t * 3.0) * 0.3
+					u.noseLight.light_energy = (1.2 + sin(_t * 3.0) * 0.3) * NightSky.I2E
 			else:
 				var g := p as Guest
 				g.head.rotation.y = sin(v.wait * 0.5) * 0.3
@@ -492,7 +493,7 @@ func _eat(dt: float, p: Node3D, u: Dictionary) -> void:
 			food.scale = Vector3.ONE * float(food.get_meta("s0")) * maxf(0.25, left)
 			food.visible = v.t < t1
 		if u.has("noseLight"):
-			u.noseLight.light_energy = 2.0 + sin(_t * 7.0) * 0.6
+			u.noseLight.light_energy = (2.0 + sin(_t * 7.0) * 0.6) * NightSky.I2E
 	else:   # the Yeti cups the bowl in both hands, raises it to his mouth, tips it and drinks it down, then lowers it
 		var g := p as Guest
 		var lift := smooth01(k / 0.22)

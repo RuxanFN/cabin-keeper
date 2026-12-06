@@ -10,9 +10,8 @@ extends Node3D
 const FIRE_AT := Vector3(0.38, 0.12, -2.5)     ## under the cauldron
 const HEARTH_USE := Vector3(0.4, 0, -1.5)
 const DOOR_AT := Vector3(2.0, 0, 3.08)         ## centre of the front door (cabin.gltf DOOR)
+const OUT_MAX := 2.2 * 1.01 / PI              ## the most the hearth light gives with the fire out (1.0 fireLight, flicker <= 1.01)
 const DOOR_BLOCK := 32                         ## physics layer only the keeper collides with: a shut door stops them, not guests
-const COZY := 0.7                             ## the hearth light with the fire out
-const BLAZE := 3.5
 
 var _light: OmniLight3D
 var _flames: Node3D
@@ -28,7 +27,6 @@ var _last_hour := -1
 
 func _ready() -> void:
 	_light = get_parent().get_node("Hearth")
-	_light.light_energy = COZY
 	_build_flames()
 	_build_embers()
 	_build_sparks()
@@ -36,7 +34,7 @@ func _ready() -> void:
 	h.position = HEARTH_USE
 	h.radius = 1.9
 	h.label = _fire_label
-	h.used.connect(func(_p): feed())
+	h.used.connect(func(_p): if _holding_wood(): feed())
 	add_child(h)
 	var d := Usable.new()
 	d.position = DOOR_AT + Vector3(0, 0, -0.35)
@@ -112,7 +110,15 @@ func _fire_label() -> String:
 	if p != null and p.seated:
 		return ""
 	var w: int = int(GameState.n.get("wood", 0))
+	if w > 0 and not _holding_wood():
+		return "Hold firewood to feed the fire (%d left)" % w
 	return "E: add firewood (%d left)" % w if w > 0 else "The fire wants wood: split a log from the woodpile"
+
+
+## The firewood has to be in your mittens, not just in the stack (hotbar: number keys or Q).
+func _holding_wood() -> bool:
+	var p := get_tree().get_first_node_in_group("player")
+	return p != null and "hands" in p and p.hands.held_key_now() == "wood"
 
 
 ## E at the hearth (1.0 `case 'fire'`): one piece of firewood, +22 (a birch piece +34).
@@ -236,11 +242,22 @@ func _show(dt := 0.0) -> void:
 		m.set_shader_parameter("uPower", 0.3 + f * 0.95)
 	_sparks.emitting = on
 	_sparks.amount_ratio = 0.2 + f * 0.8
-	if on:
-		var base := COZY + (BLAZE - COZY) * pow(f, 0.7)
-		_light.light_energy = base + (0.75 * sin(_t * 9.0) + 0.45 * sin(_t * 23.0)) * f
-	else:
-		_light.light_energy = COZY
+	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
+	_light.light_energy = (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
+	_light.light_color = _hsl_full(0.07 + f * 0.02, 0.55).linear_to_srgb()
+
+
+## three.js Color.setHSL(h, 1, l) (r152+: the result is linear).
+static func _hsl_full(h: float, l: float) -> Color:
+	var q := 1.0   # l >= .5 with s = 1
+	var p := 2.0 * l - q
+	var ch := func(t: float) -> float:
+		t = fposmod(t, 1.0)
+		if t < 1.0 / 6.0: return p + (q - p) * 6.0 * t
+		if t < 0.5: return q
+		if t < 2.0 / 3.0: return p + (q - p) * 6.0 * (2.0 / 3.0 - t)
+		return p
+	return Color(ch.call(h + 1.0 / 3.0), ch.call(h), ch.call(h - 1.0 / 3.0))
 
 
 ## 1.0's `embers` burst when the fire takes a piece: 25 sparks up from the logs.

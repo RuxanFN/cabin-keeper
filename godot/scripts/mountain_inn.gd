@@ -104,10 +104,24 @@ func _ready() -> void:
 		if "--decorated" in args:   # port PR 19: the decorated cabin
 			shots.shots = Decor.shots()
 		add_child(shots)
+	if "--chop-shots" in args:   # the axe, the pad and the log splitting (tools/chop_shots.gd)
+		var cs: Node = load("res://tools/chop_shots.gd").new()
+		cs.dir = args[args.find("--chop-shots") + 1]
+		add_child(cs)
 	if "--outbuilding-shots" in args:   # close-ups of the outbuildings (port PR 17)
 		var os_: Node = load("res://tools/outbuilding_shots.gd").new()
 		os_.dir = args[args.find("--outbuilding-shots") + 1]
 		add_child(os_)
+	if "--ui-shots" in args:   # UI parity pass: every screen next to 1.0 (tools/ui_shots.gd)
+		var us: Node = load("res://tools/ui_shots.gd").new()
+		var ui_i: int = args.find("--ui-shots")
+		us.dir = args[ui_i + 1]
+		us.only = args.slice(ui_i + 2)
+		add_child(us)
+	if "--print-shots" in args:   # boot and paw prints close-up (port PR 23)
+		var ps_: Node = load("res://tools/print_shots.gd").new()
+		ps_.dir = args[args.find("--print-shots") + 1]
+		add_child(ps_)
 	if "--parity" in args:   # side-by-side with 1.0 (port PR 23)
 		var par: Node = load("res://tools/parity_shots.gd").new()
 		var pi_: int = args.find("--parity")
@@ -122,8 +136,15 @@ func _ready() -> void:
 		var ps: Node = load("res://tools/pond_shots.gd").new()
 		ps.dir = args[args.find("--pond-shots") + 1]
 		add_child(ps)
-	if "--perf-walk" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
+	add_child(PerfTune.new())
+	if "--perf-walk" in args or "--perf-spots" in args or "--perf-bisect" in args or "--perf-cycle" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
 		add_child(load("res://tools/perf_walk.gd").new())
+	if "--qa-pick" in args and not by_car:
+		add_child(load("res://tools/qa_pick.gd").new())
+	if "--qa-input" in args and not by_car:
+		add_child(load("res://tools/qa_input.gd").new())
+	if "--qa-soak" in args and not by_car:
+		add_child(load("res://tools/qa_soak.gd").new())
 	if "--check" in args and not by_car:
 		Engine.time_scale = 4.0
 		car.interact(player)

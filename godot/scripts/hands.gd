@@ -30,6 +30,7 @@ var drop := 0.0      ## notebook.gd: what you hold drops out of view while both 
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
 var held: Node3D = null
+var _layer: CanvasLayer
 var _hand: Node3D
 var _cam: Camera3D
 var _light: DirectionalLight3D
@@ -38,7 +39,8 @@ var _sky: NightSky
 var _hearth: OmniLight3D
 var _looked: Node = null
 var _env: Environment
-var _lantern_light: OmniLight3D
+var _carry_light: OmniLight3D   ## 1.0 carryLight: the held lantern lights the world round the keeper, not the mittens
+var _hemi_mat: ShaderMaterial    ## 1.0 vmHemi, as the hands' sky ambient
 var _last_inv: Array = []
 var _last_keeper := ""
 var _swap := 1.0
@@ -48,10 +50,17 @@ var _last_yaw := 0.0
 var _t := 0.0
 
 
+## The mitten arms are drawn in their own layer, so a disabled player (driving) has to hide them explicitly.
+func set_shown(on: bool) -> void:
+	if _layer:
+		_layer.visible = on
+
+
 func _ready() -> void:
 	clone_item("", false)   # load both model files now, not on the first pick-up
 	clone_item("", true)
 	var layer := CanvasLayer.new()
+	_layer = layer
 	layer.layer = -2   # over the 3D world, under the film pass (-1) so grain and grade lie over the mittens too, and the HUD
 	add_child(layer)
 	var cont := SubViewportContainer.new()
@@ -66,13 +75,17 @@ func _ready() -> void:
 	vp.handle_input_locally = false
 	cont.add_child(vp)
 	_env = Environment.new()
-	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES   # the world's curve (NightSky.grade), so the mittens sit in the same image
-	_env.tonemap_exposure = 0.9
-	_env.adjustment_enabled = true
-	_env.adjustment_contrast = 1.06
-	_env.adjustment_saturation = 0.94
-	_env.ssao_enabled = true   # contact shade where the mitten wraps the handle, and in the knit's folds
+	NightSky.three_look(_env)
+	_env.glow_enabled = false   # the world's glow pass already blooms what is behind; the mittens are never that bright
+	_hemi_mat = ShaderMaterial.new()
+	_hemi_mat.shader = load("res://shaders/sky.gdshader")   # only its radiance pass (uHemiTop / uHemiGround) is used here
+	var hs := Sky.new()
+	hs.sky_material = _hemi_mat
+	hs.radiance_size = Sky.RADIANCE_SIZE_32
+	_env.sky = hs
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_sky_contribution = 1.0
+	_env.ssao_enabled = true   # 2.0: contact shade where the mitten wraps the handle, and in the knit's folds
 	_env.ssao_radius = 0.06
 	_env.ssao_intensity = 2.2
 	_env.ssao_power = 1.3
@@ -124,17 +137,24 @@ func _shots(dir: String) -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join(v[0] + ".png"))
-	for tool in ["axe", "shovel", "rod", "lantern", ""]:
-		GameState.g["hasAxe"] = tool == "axe"
-		GameState.g["hasShovel"] = tool == "shovel"
-		GameState.g["hasRod"] = tool == "rod"
-		GameState.n["lantern"] = tool == "lantern"
-		GameState.n["handsFree"] = tool == ""
-		for i in 40:
-			await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(dir.path_join("hands_%s.png" % (tool if tool != "" else "free")))
-		print("saved hands_", tool)
+	for where in [["out", Vector3(1.2, 0.1, 5.2), PI], ["in", Vector3(0.6, 0.1, 1.0), 0.0]]:   # in the yard and by the hearth (D8)
+		if inn:
+			player.global_position = inn.to_global(where[1])
+			player.rotation.y = where[2]
+		for tool in ["axe", "shovel", "rod", "lantern", "wood", ""]:
+			GameState.g["hasAxe"] = tool == "axe"
+			GameState.g["hasShovel"] = tool == "shovel"
+			GameState.g["hasRod"] = tool == "rod"
+			GameState.n["lantern"] = tool == "lantern"
+			GameState.n["wood"] = 3 if tool == "wood" else 0
+			GameState.n["handsFree"] = tool == ""
+			if tool == "wood":
+				GameState.n["sel"] = "wood"
+			for i in 40:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join("hands_%s_%s.png" % [where[0], tool if tool != "" else "free"]))
+			print("saved hands_", where[0], tool)
 	var menu: PauseMenu = get_tree().get_first_node_in_group("hud").pause_menu
 	menu.open()
 	await get_tree().create_timer(0.4, true).timeout   # runs while paused
@@ -143,14 +163,23 @@ func _shots(dir: String) -> void:
 	get_tree().quit()
 
 
+static func _free_roots() -> void:
+	for r in _roots.values():
+		if r:
+			r.free()
+	_roots = {}
+
+
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
 	var file := "extras" if extras else "items"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/%s.gltf" % file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
+		if _roots[file] and _roots.size() == 1:   # never in the tree, so free them at quit or each one leaks its render instances
+			(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(_free_roots)
 	var root: Node = _roots[file]
-	var src: Node3D = root.find_child(name, true, false) if root else null
+	var src: Node3D = root.find_child(name, true, false) if root and name != "" else null
 	if src == null:
 		return null
 	var o := src.duplicate() as Node3D
@@ -330,17 +359,34 @@ func _light_it() -> void:
 		var q := p.global_position
 		out = not (q.x > -4.15 and q.x < 4.15 and q.z > -3.3 and q.z < 3.15)   # the cabin's walls, in 1.0 coordinates
 	var fire: float = float(GameState.n.get("fire", 50.0)) / 100.0
-	_env.ambient_light_color = Color("bcd0ff") if out else Color("ffe2c4")
-	_env.ambient_light_energy = 0.9 if out else 0.7 + fire * 0.7
+	var hemi := (0.9 if out else 0.7 + fire * 0.7) * NightSky.I2E
+	var top := (Color("bcd0ff") if out else Color("ffe2c4")).srgb_to_linear() * hemi
+	var ground := Color("2a1d16").srgb_to_linear() * hemi
+	_hemi_mat.set_shader_parameter("uHemiTop", Vector3(top.r, top.g, top.b))
+	_hemi_mat.set_shader_parameter("uHemiGround", Vector3(ground.r, ground.g, ground.b))
 	_light.light_color = Color("cfe0ff") if out else Color("ffc890")
-	_light.light_energy = 1.1
+	_light.light_energy = 1.5 * NightSky.I2E
 	_fill.light_color = Color("8fa6d8") if out else Color("d98a52")
-	_fill.light_energy = 0.25
+	_fill.light_energy = 0.25 * NightSky.I2E
 	_follow_world(p, out)
+	var cam := get_viewport().get_camera_3d()
+	if held_key == "lantern" and cam:
+		if _carry_light == null:
+			_carry_light = OmniLight3D.new()
+			_carry_light.light_color = Color("FFB15A")
+			_carry_light.omni_range = 9.0
+			_carry_light.omni_attenuation = 1.6
+			_carry_light.top_level = true
+			add_child(_carry_light)
+		_carry_light.visible = true
+		_carry_light.global_position = cam.global_position - Vector3(0, 0.3, 0)
+		_carry_light.light_energy = (6.0 if out else 2.5) * (0.92 + sin(Time.get_ticks_msec() / 1000.0 * 9.0) * 0.05) * NightSky.I2E
+	elif _carry_light:
+		_carry_light.visible = false
 
 
 ## 2.0: the key comes from where the light really is: the hearth inside (its flicker and falloff), the moon or sun outside,
-## turned into the hands camera's frame. Ambient keeps the 1.0 levels above, so the mittens never go black.
+## turned into the hands camera's frame, at 1.0's key strength (1.5, times I2E). The hemi ambient above keeps the mittens from going black.
 func _follow_world(p: Node3D, out: bool) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or p == null:
@@ -359,11 +405,11 @@ func _follow_world(p: Node3D, out: bool) -> void:
 		var d := cam.global_position - _hearth.global_position
 		dir = d.normalized()
 		var near := clampf(1.0 - d.length() / 9.0, 0.0, 1.0)
-		_light.light_energy = 0.35 + _hearth.light_energy * near * near * 1.1
+		var blaze := clampf(_hearth.light_energy / 1.9, 0.3, 1.3)   # fire.gd: (2.2 + fire * 7.2) * flicker * I2E, about 1.9 at full
+		_light.light_energy = 1.5 * NightSky.I2E * (0.45 + 0.85 * near * near) * blaze
 	elif _sky and _sky.sun:
 		dir = -_sky.sun.global_basis.z
 		_light.light_color = _sky.sun.light_color
-		_light.light_energy = 0.5 + _sky.sun.light_energy * 1.6
 	if dir.length() < 0.5:
 		return
 	var local := (to_cam * dir).normalized()
@@ -510,12 +556,6 @@ func _build(key: String) -> Node3D:
 			l.position = Vector3(-0.02, -0.14, 0.03)
 			l.rotation.y = 0.4
 			g.add_child(l)
-			_lantern_light = OmniLight3D.new()
-			_lantern_light.light_color = Color("ffb45a")
-			_lantern_light.light_energy = 0.8
-			_lantern_light.omni_range = 2.0
-			_lantern_light.position = Vector3(-0.02, -0.06, 0.03)
-			g.add_child(_lantern_light)
 		_:
 			return carried[key].build.call(self) if carried.has(key) else null
 	return g

@@ -82,7 +82,7 @@ func _ready() -> void:
 			continue   # nor on the path to the gate: that snow is the shovel's own
 		if absf(x - 3.0) < 4.0 + r and z > 4.0 and z < 40.0:
 			continue   # 2.0: the plowed driveway
-		if Vector2(x - 7.5, z - 10.0).length() < 4.0 + r:
+		if Vector2(x - 9.8, z - 17.0).length() < 4.0 + r:
 			continue   # and the wagon's bay
 		var mi := MeshInstance3D.new()
 		mi.mesh = _geo

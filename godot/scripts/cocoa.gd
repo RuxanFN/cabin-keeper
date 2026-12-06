@@ -347,18 +347,22 @@ func _take_cookies() -> void:
 	if b > 1.0:
 		n["cookies"] = maxi(2, ceili(made / 2.0))
 		n["cookieQ"] = "crisp"
+		pads.art.burst(103, 12, "miss")
 		note("A BIT CRISPY. The worst ones go to the birds · pull them sooner")
 	elif d <= 0.13:
 		n["cookies"] = made
 		n["cookieQ"] = "perfect" if int(n.get("ovenPerf", 0)) >= 4 else "good"
+		pads.art.burst(103, 40, "perfect")
 		note(("GOLDEN AND PERFECT! %d %s · guests will love these" if n.cookieQ == "perfect" else "GOLDEN! %d warm %s") % [made, nm])
 	elif d <= 0.3:
 		n["cookies"] = made
 		n["cookieQ"] = "good"
+		pads.art.burst(103, 40, "good")
 		note("NICELY BAKED. %d %s" % [made, nm])
 	else:
 		n["cookies"] = maxi(2, made - 1)
 		n["cookieQ"] = "good"
+		pads.art.burst(103, 40, "miss")
 		note("%s. One crumbled · %d left" % ["A LITTLE PALE" if b < 0.5 else "A LITTLE DARK", n.cookies])
 	n["ovenB"] = 0.0
 	note("Warm %s! Share them with guests, or press F to eat one." % nm)

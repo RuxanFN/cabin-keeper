@@ -15,9 +15,9 @@ var _card: PanelContainer
 var _head: Label
 var _dots: Control
 var _goal: Label
-var _hint: RichTextLabel
+var _hint: KbdLine
 var _lost: Label
-var _skip: RichTextLabel
+var _skip: KbdLine
 var _arrow: Control
 var _key := ""
 var _dot_state := [0, 0, false]
@@ -71,14 +71,14 @@ func _ready() -> void:
 	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_goal)
 	v.add_child(_gap(7))
-	_hint = _rich(UiStyle.UI_700, 17, Color("#F6E9D6"))
+	_hint = KbdLine.new(UiStyle.UI_700, 17, Color("#F6E9D6"), 0.0, 12, Vector4(7, 5, 7, 3))   # `.tc-hint`
 	v.add_child(_hint)
 	_lost = UiStyle.label(UiStyle.UI_800, 14, AMBER)
 	_lost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lost.text = "Lost? Follow the glowing marker, or the arrow at the edge of the screen"
 	v.add_child(_lost)
 	v.add_child(_gap(9))
-	_skip = _rich(UiStyle.PIXEL, 10, UiStyle.CREAM, 0.1)
+	_skip = KbdLine.new(UiStyle.PIXEL, 10, UiStyle.CREAM, 0.1, 9, Vector4(5, 3, 5, 2))   # `.tc-skip`
 	_skip.modulate.a = .62
 	v.add_child(_skip)
 	_arrow = Control.new()
@@ -168,11 +168,11 @@ func _apply(v: Dictionary) -> void:
 	_goal.add_theme_color_override("font_color", Color("#D8EBC6") if ok else UiStyle.CREAM)
 	var hint: String = v.get("hint", "")
 	_hint.visible = hint != ""
-	_hint.text = "[center]" + Tutorial.rich(hint, 12) + "[/center]"
-	_hint.add_theme_color_override("default_color", Color("#E2F0D6") if ok else Color("#F6E9D6"))
+	_hint.set_color(Color("#E2F0D6") if ok else Color("#F6E9D6"))
+	_hint.set_text(hint)
 	_lost.visible = v.get("lost", false)
 	_skip.visible = v.get("skip", false)
-	_skip.text = "[center]" + Tutorial.rich("{T} SKIP STEP · HOLD {T} SKIP TUTORIAL", 9) + "[/center]"
+	_skip.set_text("{T} SKIP STEP · HOLD {T} SKIP TUTORIAL")
 
 
 ## When the thing to use is off screen (or behind you), an arrow at the edge of the screen points the way.

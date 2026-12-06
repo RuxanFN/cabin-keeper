@@ -286,6 +286,7 @@ func _unload(dt: float) -> void:
 		l.rotation.x = -bend * 0.35
 	for k in p.knees:
 		k.rotation.x = bend * 0.7
+	_plant_feet()
 	if U.ph == "lift":
 		var gp := host.to_local(c.global_position)
 		_face(Vector2(gp.x, gp.z), dt)
@@ -421,3 +422,16 @@ func feed() -> void:
 	sip = 3.2
 	bubble.visible = false
 	say.say(SOUP)
+
+
+## Crouching swings the thighs forward and folds the knees, which lifts the boots off the snow and leaves the legs hanging from his
+## coat. Lower the whole body by however far the soles rose so he squats with his boots planted.
+func _plant_feet() -> void:
+	p.position.y = 0.0
+	var lowest := INF
+	for n in ["BootL", "BootR"]:
+		var m := p.find_child(n, true, false) as MeshInstance3D
+		if m:
+			lowest = minf(lowest, (m.global_transform * m.get_aabb()).position.y)
+	if lowest < INF:
+		p.position.y = -clampf(lowest - host.global_position.y, 0.0, 0.4)

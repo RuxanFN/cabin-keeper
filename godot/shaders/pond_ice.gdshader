@@ -46,5 +46,5 @@ void fragment() {
 	ALBEDO = ice;
 	ROUGHNESS = mix(mix(0.12, 0.05, clear), 0.95, max(max(powder, frost * 0.7), slush * 0.5));
 	METALLIC = 0.2 * (1.0 - max(powder, frost * 0.6));
-	EMISSION = vec3(0.07, 0.16, 0.23) * 0.35 * 0.15;
+	EMISSION = vec3(0.00605, 0.0212, 0.0423) * 0.35;   // 1.0 emissive 0x12283A (linear) at .35
 }

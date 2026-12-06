@@ -26,9 +26,12 @@ const SHADER := """
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, shadows_disabled;
 varying float fade;
-void vertex() { fade = INSTANCE_CUSTOM.x; VERTEX.y *= 1.0 - fade * 0.85; }
+varying flat float mirrored;
+void vertex() { fade = INSTANCE_CUSTOM.x; mirrored = dot(cross(MODEL_MATRIX[0].xyz, MODEL_MATRIX[1].xyz), MODEL_MATRIX[2].xyz) < 0.0 ? 1.0 : 0.0; VERTEX.y *= 1.0 - fade * 0.85; }
 void fragment() {
+	if (mirrored > 0.5) NORMAL = -NORMAL;   // a mirrored print (scale.x -1) has reversed winding, so the engine flips its normal and it shaded black
 	ALBEDO = COLOR.rgb;
+	EMISSION = COLOR.rgb * (vec3(0.0043, 0.0071, 0.0178) * 3.5 + vec3(0.012, 0.017, 0.034));   // the yard snow's own night floor (snow.gdshader), so a print is never black
 	ROUGHNESS = 1.0;
 	ALPHA = COLOR.a * (1.0 - smoothstep(0.3, 1.0, fade));
 }

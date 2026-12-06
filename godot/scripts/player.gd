@@ -3,9 +3,9 @@ extends CharacterBody3D
 ## the pause menu), E on whatever the crosshair is on. Settings (sens, fov, bob) are read live from GameState.settings.
 ## Sitting and standing ease the view over half a second (1.0 camBlendStart). Held things live in `hands`.
 
-const SPEED := 3.2     ## the spike's walking speed, kept (1.0 walks at 2.4)
-const RUN := 1.125     ## Shift: 3.6 m/s, as 1.0
-const LOOK := 0.0025
+const SPEED := 2.4     ## 1.0 walks at 2.4 m/s (the spike walked at 3.2)
+const RUN := 1.5       ## Shift: 3.6 m/s, as 1.0
+const LOOK := 0.0021    ## 1.0: .0021 rad per mouse pixel
 const STEP := 0.35     ## tallest step walked up without jumping (porch and shop thresholds)
 const EYE := 1.62
 const CROUCH_DROP := 0.55
@@ -15,12 +15,16 @@ var _target: Node = null
 var seated := false
 var crouch := 0.0      ## 0 standing .. 1 crouched
 var crouching := false ## wants to crouch (C held); the check sets it too
+var _stuck_t := 0.0
+var _free_t := 0.0
+var _last_free := Vector3.INF
 var _fall := 0.0     ## fastest downward speed since leaving the floor
 var _space_held := false
 var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
 var hands: Hands
+var _step_ease := 0.0  ## eye offset left from the last step up, eased back to 0
 var _blend := {}       ## {from: Transform3D, t: float} while the view eases
 @onready var cam: Camera3D = $Camera3D
 @onready var _shape: CollisionShape3D = $Shape
@@ -44,7 +48,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k: float = LOOK * float(GameState.settings.get("sens", 1.0)) * Scope.sens()
 		rotate_y(-e.relative.x * k)
-		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k, -1.4, 1.4)
+		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k, -1.3, 1.3)
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and not seated:
 		crouching = not crouching   # shortcut: a toggle, so it works with one hand on the mouse; 1.0 holds C
 	elif e.is_action_pressed("interact") and _target:
@@ -104,24 +108,66 @@ func _physics_process(dt: float) -> void:
 		_shape.shape.height = h
 		_shape.position.y = h * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
-	var speed := SPEED * (RUN if Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4 else 1.0) * (1.0 - crouch * 0.5)
+	var running := Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4
+	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
 	rotation.x = 0.0   # the body only ever turns about the vertical: a stray pitch or roll (look_at, a car's tilt) made W walk at an angle
 	rotation.z = 0.0
 	var v := Basis(Vector3.UP, rotation.y) * Vector3(dir.x, 0, dir.y).limit_length(1.0) * speed
 	velocity.x = v.x
 	velocity.z = v.z
 	_step_up(Vector3(v.x, 0, v.z) * dt)
+	var before := global_position
 	move_and_slide()
+	_unstick(dt, dir != Vector2.ZERO and not GameState.ui_open, before)
 	if dir != Vector2.ZERO:
 		bob += dt * speed * 3.2
 		if int(bob / PI) != _step_i:
 			_step_i = int(bob / PI)
 			if is_on_floor():   # no footfalls in mid air, or on the seat of the wagon
-				Sfx.step(global_position, crouch > 0.5, speed > SPEED * 1.1)
+				Sfx.step(global_position, crouch > 0.5, running)
 	else:
 		bob *= pow(0.02, dt)
 	_pick_target()
 	_camera(dt, true)
+
+
+var _snow: Node = null
+## 1.0 `sink`: wading through deep snow on the porch and path slows you by up to 42%.
+func _wade() -> float:
+	if _snow == null or not is_instance_valid(_snow):
+		_snow = get_parent().get_node_or_null("Inn/PorchSnow")
+		if _snow == null:
+			return 1.0
+	var at: Vector3 = _snow.to_local(global_position)
+	var lv: float = _snow.lvl_at(at.x, at.z)
+	return 1.0 - 0.42 * lv if lv > 0.25 else 1.0
+
+
+## Stuck inside something (a prop spawned on top of you, a crate put down at your feet): pressing a direction for a second
+## and going nowhere while overlapping a body moves you to the nearest free spot, or back to the last one you stood on.
+func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
+	_free_t -= dt
+	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length()
+	if pushing and moved < 0.2 * dt:
+		_stuck_t += dt
+	else:
+		_stuck_t = 0.0
+		if _free_t <= 0.0:
+			_free_t = 0.4
+			if not test_move(global_transform, Vector3.ZERO):
+				_last_free = global_position
+	if _stuck_t < 1.0 or not test_move(global_transform, Vector3.ZERO):
+		return
+	_stuck_t = 0.0
+	for r in [0.35, 0.7, 1.1, 1.6, 2.2]:
+		for k in 12:
+			var a: float = TAU * k / 12.0
+			var p: Vector3 = global_position + Vector3(cos(a), 0.05, sin(a)) * r
+			if not test_move(Transform3D(global_basis, p), Vector3.ZERO):
+				global_position = p
+				return
+	if _last_free != Vector3.INF:
+		global_position = _last_free
 
 
 ## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
@@ -131,7 +177,8 @@ func _camera(dt: float, walking: bool) -> void:
 	var b := float(s.get("bob", 1.0)) if walking else 0.0
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP
-	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + sin(bob) * 0.035 * b, 0)
+	_step_ease *= pow(0.0005, dt)
+	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b, 0)
 	if _blend.is_empty():
 		return
 	_blend.t += dt
@@ -146,12 +193,28 @@ func _camera(dt: float, walking: bool) -> void:
 
 
 ## CharacterBody3D won't climb steps on its own: if a low edge blocks the way but the path is clear a step higher, hop up.
+## Walk up a low ledge: only when something blocks the way, there is head room, the way is clear one step higher, and a
+## sweep down from there lands on walkable ground. Rises by the ledge's real height (it used to pop a full STEP on any bump,
+## even a wall or a floor seam, then fall back: the walk hopped), and the eye eases over it (_step_ease).
 func _step_up(motion: Vector3) -> void:
-	if not is_on_floor() or motion.length() < 0.001:
-		return
+	if not is_on_floor() or not is_on_wall() or motion.length() < 0.001:
+		return   # only after the last slide met something: casts into the cabin shell cost ~1 ms each
+	var ahead := motion.normalized() * maxf(motion.length(), 0.08)
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, ahead, hit) or hit.get_normal().y > 0.7:
+		return   # nothing ahead, or only a slope the floor code walks up anyway
 	var up := global_transform.translated(Vector3.UP * STEP)
-	if test_move(global_transform, motion) and not test_move(global_transform, Vector3.UP * STEP) and not test_move(up, motion):
-		global_position.y += STEP
+	if test_move(global_transform, Vector3.UP * STEP) or test_move(up, ahead):
+		return   # no head room, or too tall: a wall
+	var land := KinematicCollision3D.new()
+	var over := up.translated(ahead)
+	if not test_move(over, Vector3.DOWN * STEP, land) or land.get_normal().y < 0.3:   # the capsule lands on a corner: oblique normal
+		return
+	var rise := STEP - land.get_travel().length()
+	if rise < 0.03:
+		return   # a seam or a lip the capsule already slides over
+	global_position.y += rise
+	_step_ease -= rise
 
 
 ## The Usable the crosshair is on (within its pick_radius of the look ray), else the nearest one in range.
@@ -173,7 +236,7 @@ func _pick_target() -> void:
 			if along > 0.0:
 				off = (rel - fwd * along).length()
 			if off > n.pick_reach(along):
-				off = INF
+				continue   # a Usable is only offered while the crosshair is on it (1.0 look ray), never just for standing near
 		var dist: float = n.global_position.distance_to(global_position)
 		if off < aimed or (aimed == INF and off == INF and dist < near):
 			aimed = off

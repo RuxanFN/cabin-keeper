@@ -31,10 +31,10 @@ func run(host: Node) -> String:
 	var dawn := NightSky.sky_colors(30.0)
 	if mid[0].get_luminance() > 0.01 or dawn[1].r < dawn[1].b or dusk[1].get_luminance() < mid[1].get_luminance():
 		return "sky colours by the hour look wrong (dusk %s, midnight %s, dawn %s)" % [dusk, mid, dawn]
-	# 2.0 render look (graphics pass): contact shade, bounce, haze and split moon shadows are on; pines get the needle shader
+	# 2.0 render look on top of 1.0's light: contact shade, bounce, lamp haze and split moon shadows are on; pines get the needle shader
 	var e := sky.env
-	if not (e.ssao_enabled and e.sdfgi_enabled and e.volumetric_fog_enabled and e.glow_enabled) or sky.sun.directional_shadow_mode != DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS:
-		return "NightSky.grade did not set up SSAO, SDFGI, volumetric fog, glow and 4-split shadows"
+	if not (e.ssao_enabled and e.sdfgi_enabled and e.volumetric_fog_enabled and e.glow_enabled) or sky.sun.directional_shadow_mode != DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS:
+		return "NightSky.grade did not set up SSAO, SDFGI, volumetric fog, glow and 2-split shadows"
 	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree_src.free()

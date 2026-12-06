@@ -24,6 +24,10 @@ func _ready() -> void:
 	for v in views:
 		if not only.is_empty() and not only.has(v.name):
 			continue
+		if v.has("upgrades"):   # a view of an upgrade prop (D: the sauna)
+			for u in v.upgrades:
+				GameState.g.up[u] = 1
+			get_parent().get_node("Inn").dress.refresh()
 		NightClock.hold = v.hour
 		GameState.n["fire"] = 70.0
 		GameState.n["doorOpen"] = bool(v.get("door", false))
