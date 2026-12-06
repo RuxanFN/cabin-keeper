@@ -97,19 +97,21 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   `backface_collision` was turned on (`static_collision.gd`).
 - Headless runs in real time unless `Engine.time_scale` is raised; `--check` uses 4 (about 11 s for the road).
 - Camera: runs in `_process` off `get_global_transform_interpolated()` with project physics interpolation on (the old per-tick camera stuttered). Tuning so far (`drive_car.gd`): top speed 40 km/h, engine 1900 N/wheel, full pull until ~60% of top speed then fading, steering 0.5 rad
+  shrinking with speed, snow tyres `wheel_friction_slip` 4, low centre of mass, `wheel_roll_influence` 0.05. The autopilot
+  reaches ~37 km/h on this road. The mouse orbits the camera while driving and it swings back after 1.5 s. Kevin's first lap: physics decent, too slow and no look-around (both fixed here), the rest
+  keyboard still needs a human lap (what to tune: engine force, steering rate, camera lag `exp(-4 * dt)`).
 - The keeper's car (2026-12-06): its own model, `keeper_car.glb` from `cabin-keeper/blender/build_car.py` (mustard 4x4 wagon, cream roof,
   wood rails, snow tyres with tread blocks, spare on the back, roof rack with a crate of firewood and skis, snow on roof and hood,
   dark tinted glass with seats and a wheel behind it; `DoorL`/`DoorR` hinge pivots, `HeadL/R`, `TailL/R` markers). Guest cars keep
   `Town_car`. Physics (`drive_car.gd`): 1100 kg, convex hull from the body's profile, springs at about 1.2 Hz (stiffness 14, the
-  body sits on the wheels at the model's height), anti-roll bars (`ANTI_ROLL`), so it leans about 7 degrees in a hard turn and
-  dips about 3 under the brakes; rear tyres grip a little less (1.25 vs 1.6) so the tail slides up to ~14 degrees on full lock at
+  body sits on the wheels at the model's height), anti-roll bars (`ANTI_ROLL`), so on full lock at ~47 km/h it leans about 11 degrees and
+  dips about 1.5 under the brakes; rear tyres grip a little less (1.25 vs 1.6) so the tail slides about 12 degrees on full lock at
   speed, and `_catch_slide` stops it from spinning. Three gears with a torque curve and a short shift pause; `rpm` and `gear` are
   there for an engine sound (none yet). The driver's door swings open as the keeper gets in or out. The chase camera trails on a
   soft spring and stays level, so the lean shows. Close-ups: `godot --path godot -- --inn --car-shots <dir>`; with
-  `--road --shots <dir> --car-shots <dir>` it adds three side shots of the car on the move.
-  shrinking with speed, snow tyres `wheel_friction_slip` 4, low centre of mass, `wheel_roll_influence` 0.05. The autopilot
-  reaches ~37 km/h on this road. The mouse orbits the camera while driving and it swings back after 1.5 s. Kevin's first lap: physics decent, too slow and no look-around (both fixed here), the rest
-  keyboard still needs a human lap (what to tune: engine force, steering rate, camera lag `exp(-4 * dt)`).
+  `--road --shots <dir> --car-shots <dir>` it adds three side shots of the car on the move. Top speed 50 km/h (`TOP_SPEED` 14 m/s).
+  `check_car.gd` (end of `-- --check`) drives it on a flat pad below the world and checks pace, wheel spin against road speed,
+  lean, tail slip (2 to 35 degrees), brake dive and that it never tips.
 
 ## The keeper, hands and menu (port PR 3)
 - `player.gd`: WASD walk, Shift run (x1.125), C toggles crouch (eye 1.62 m down 0.55, the body shrinks, half speed), head bob, field of view and mouse
