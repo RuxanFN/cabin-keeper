@@ -129,6 +129,7 @@ func _find_terrain() -> void:
 	ring.name = "SnowRing"
 	ring.mesh = plane
 	ring.material_override = mat
+	ring.layers = Fire.SNOW_LAYER
 	ring.custom_aabb = AABB(Vector3(-HALF - 1.0, -20.0, -HALF - 1.0), Vector3(HALF * 2.0 + 2.0, 60.0, HALF * 2.0 + 2.0))   # the vertex shader lifts it onto the ground
 	ring.visible = false
 	add_child(ring)

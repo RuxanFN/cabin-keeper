@@ -20,8 +20,6 @@ var _last_time := 0.0
 var _wipe := {}                ## {wi, mirror, u, v, rub, from, done}
 var _cloth: Node3D
 var _rng := RandomNumberGenerator.new()
-var _rub: AudioStreamPlayer    ## the looping cloth-on-glass rub (assets/sfx/baked/wipe_loop.wav), only while wiping
-var _rub_amt := 0.0
 var _squeak_at := 0       ## msec of the last squeak: one stroke at a time, never a pile-up
 var qa_hold := false           ## tests: stands in for the held left button (scripted presses don't reach is_mouse_button_pressed)
 
@@ -177,11 +175,6 @@ func start_wipe(hit: Dictionary) -> void:
 	_wipe_under(F, _wipe.u, _wipe.v)
 	_place_cloth()
 	_squeak_soft()   # 1.0 squeak()
-	if _rub == null:
-		_rub = Sfx._loop_player(Sfx.BAKED + "wipe_loop.wav", "SFX")
-	_rub_amt = 0.0
-	_rub.volume_db = -80.0
-	_rub.play()
 
 
 func _input(e: InputEvent) -> void:
@@ -223,7 +216,6 @@ func _move(rel: Vector2) -> void:
 	if _wipe.rub > 0.45:   # a cloth stroke every ~half a metre of rubbing (the real recording's squeaks: bake_wipe.mjs)
 		_wipe.rub = 0.0
 		_squeak_soft()
-	_rub_amt = minf(1.0, _rub_amt + Vector2(du * float(F.w), dv * float(F.h)).length() * 25.0)   # the cloth's hush swells while it moves
 	_place_cloth()
 
 
@@ -272,9 +264,6 @@ func _update_wipe() -> void:
 		return
 	if F.dirty:
 		_draw(F)
-	_rub_amt = maxf(0.0, _rub_amt - get_process_delta_time() * 4.0)   # a still cloth goes quiet in a quarter second
-	if _rub:
-		_rub.volume_db = linear_to_db(maxf(_rub_amt, 0.0001))
 	if not _wipe.done and float(_wipe.from) > 0.1 and float(F.level) < 0.03:
 		_wipe.done = true
 		_learn()
@@ -296,8 +285,6 @@ func _update_wipe() -> void:
 func _end_wipe() -> void:
 	if _wipe.is_empty():
 		return
-	if _rub:
-		_rub.stop()   # silent the moment the cloth leaves the glass
 	var F: Dictionary = panes[_wipe.wi]
 	if float(F.level) < float(_wipe.from) - 0.05:
 		_learn()

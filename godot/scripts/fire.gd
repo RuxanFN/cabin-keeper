@@ -31,6 +31,7 @@ var _light_home := Vector3.ZERO   ## the hearth light's rest spot; it sways roun
 ## out back orange. The walls, mantel and chimney are one mesh, so instead of letting it all cast (the mantel then hid the
 ## chimney stones) the light's only shadow caster is an invisible box just outside the log walls: the room looks the same.
 const WALL_LAYER := 1 << 19
+const SNOW_LAYER := 1 << 18   ## the yard snow renders only on this layer, which the hearth light skips
 
 func _keep_light_in() -> void:
 	var box := MeshInstance3D.new()
@@ -47,6 +48,7 @@ func _keep_light_in() -> void:
 	get_parent().add_child.call_deferred(box)
 	_light.shadow_enabled = true
 	_light.shadow_caster_mask = WALL_LAYER
+	_light.light_cull_mask &= ~SNOW_LAYER   # the hearth hugs the back wall, so its light slipped past the box onto the yard snow
 	_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # two passes, not six: a box needs no precision
 	_light.omni_range = 12.0   # was 100: the shadow map needs a finite range; the room's far corners are about 6.5 m away
 	for d in get_tree().root.find_children("*", "DirectionalLight3D", true, false):   # the moon and sun don't see the box

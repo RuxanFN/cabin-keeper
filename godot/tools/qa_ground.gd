@@ -164,7 +164,7 @@ func _ready() -> void:
 		print("QA SCOPE worst %.1f deg" % worst)
 		get_tree().quit()
 		return
-	if OS.get_environment("QA_FROST") != "":   # freeze the panes, rub a band clear on the front one: the rub loops while the cloth moves, stops on release
+	if OS.get_environment("QA_FROST") != "":   # freeze the panes, rub a band clear on the front one: cloth strokes while it moves
 		var fr: Frost = inn.get_node("Frost") if inn.has_node("Frost") else inn.find_children("*", "", true, false).filter(func(c): return c is Frost)[0]
 		fr.cheat()
 		await get_tree().create_timer(0.5).timeout
@@ -181,16 +181,13 @@ func _ready() -> void:
 			for f in 40:
 				fr._move(Vector2(9 if (f / 10) % 2 == 0 else -9, 0))
 				await get_tree().process_frame
-				if f == 20:
-					print("QA FROST round %d rubbing: loop playing %s at %.1f dB" % [round_i, fr._rub.playing, fr._rub.volume_db])
 			await get_tree().create_timer(0.5).timeout
-			print("QA FROST round %d cloth still: loop playing %s at %.1f dB" % [round_i, fr._rub.playing, fr._rub.volume_db])
 			var up := InputEventMouseButton.new()
 			up.button_index = MOUSE_BUTTON_LEFT
 			Input.parse_input_event(up)   # frost._input ends the wipe on this release
 			fr.qa_hold = false
 			await get_tree().process_frame
-			print("QA FROST round %d released: loop playing %s, squeaks %d, scribbles %d, front level %.2f" % [round_i, fr._rub.playing, int(Sfx.played.get("squeak", 0)), int(Sfx.played.get("scribble", 0)), fr.panes[0].level])
+			print("QA FROST round %d released: squeaks %d, scribbles %d, front level %.2f" % [round_i, int(Sfx.played.get("squeak", 0)), int(Sfx.played.get("scribble", 0)), fr.panes[0].level])
 	if OS.get_environment("QA_SIGN") != "":   # look at the door sign from indoors (no prompt, E does nothing), then from the porch
 		var pl: Node3D = get_parent().get_node("Player")
 		GameState.n["open"] = false

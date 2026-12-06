@@ -1,8 +1,7 @@
 // Bakes the window-wipe sounds from a real glass-cleaning recording (assets/sfx/source/glass_wipe.mp3, Christian's pick):
 // - squeak_0..N: single cloth strokes cut out of it, softened to sit cosy in the cabin: pitched up a touch (cuter), the
 //   rumble and the harsh top filtered off, a soft fade at each end, and quiet (peak -11 dBFS).
-// - wipe_loop: a soft airy hush of cloth on glass under the strokes (filtered noise, seamless 1.2 s), its volume
-//   follows the cloth's speed in frost.gd.
+// No rub loop under them: the filtered-noise hush sounded grainy, like a waterfall (Christian), so frost.gd plays strokes only.
 // Run: node godot/tools/bake_wipe.mjs   (needs Microsoft Edge or Chrome; it runs headless and quits). Updates index.json.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,21 +68,6 @@ const PAGE = String.raw`(async () => {
     seg.copyToChannel(ch.slice(a * W, b * W), 0);
     files['squeak_' + k + '.wav'] = wav(await soften(seg, 1.12, 0.28));
   }
-  // the loop: pink-ish noise through a wide glassy band, crossfaded end into start so it never clicks
-  const L = Math.round(SR * 1.2), X = Math.round(SR * 0.3), oc = new OfflineAudioContext(1, L + X, SR);
-  const nb = oc.createBuffer(1, L + X, SR), nd = nb.getChannelData(0);
-  let p0 = 0, p1 = 0, p2 = 0;
-  for (let i = 0; i < nd.length; i++) { const w = Math.random() * 2 - 1; p0 = .99765 * p0 + w * .099; p1 = .963 * p1 + w * .2965; p2 = .57 * p2 + w * 1.0526; nd[i] = (p0 + p1 + p2 + w * .1848) * .2; }
-  const ns = oc.createBufferSource(); ns.buffer = nb;
-  const bp = oc.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = 0.55;
-  const lp2 = oc.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 3800;
-  ns.connect(bp).connect(lp2).connect(oc.destination); ns.start();
-  const r = (await oc.startRendering()).getChannelData(0);
-  const loop = new Float32Array(L);
-  for (let i = 0; i < L; i++) loop[i] = r[i + X] * (i < X ? Math.sqrt(i / X) : 1) + (i < X ? r[i] * Math.sqrt(1 - i / X) : 0);
-  let m = 0; for (const v of loop) m = Math.max(m, Math.abs(v));
-  for (let i = 0; i < L; i++) loop[i] *= 0.16 / m;
-  files['wipe_loop_0.wav'] = wav(loop);
   return { strokes: pick.map(([a, b, pk]) => [a / 100, (b - a) / 100, +pk.toFixed(2)]), files };
 })()`;
 
@@ -106,10 +90,9 @@ ws.close(); p.kill();
 if (res.result.exceptionDetails) throw new Error(JSON.stringify(res.result.exceptionDetails).slice(0, 600));
 const v = res.result.result.value;
 for (const f of fs.readdirSync(out)) if (/^squeak_\d+\.wav$/.test(f) && !v.files[f]) fs.rmSync(path.join(out, f));
-for (const [n, b64] of Object.entries(v.files)) fs.writeFileSync(path.join(out, n === 'wipe_loop_0.wav' ? 'wipe_loop.wav' : n), Buffer.from(b64, 'base64'));
+for (const [n, b64] of Object.entries(v.files)) fs.writeFileSync(path.join(out, n), Buffer.from(b64, 'base64'));
 const idx = JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8'));
 idx.squeak = Object.keys(v.files).filter(n => n.startsWith('squeak_')).length;
-idx.wipe_loop = 1;
 fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(idx, null, 1) + '\n');
 console.log('strokes [start s, length s, peak rms]:', JSON.stringify(v.strokes), 'squeaks', idx.squeak);
 try { fs.rmSync(prof, { recursive: true, force: true }); } catch { /* the browser may still hold its profile a moment */ }

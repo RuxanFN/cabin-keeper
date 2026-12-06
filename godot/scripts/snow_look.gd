@@ -43,6 +43,7 @@ func _swap_all() -> void:
 					mat_by_name[mat] = _make((mat as BaseMaterial3D).albedo_color, false)
 					mat_by_name[mat].set_shader_parameter("mode", 1)   # sinks under the dented ring, shades trails past it (SnowTrails)
 				mi.set_surface_override_material(i, mat_by_name[mat])
+				mi.layers = Fire.SNOW_LAYER
 				swapped += 1
 			elif mat != null and mat.resource_name == "OutSnow" and _tuft(mi):   # 1.0: the grass tufts' and branches' snow is the yard's (pileMat)
 				if not mat_by_name.has("pile"):
