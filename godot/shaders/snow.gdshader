@@ -145,6 +145,9 @@ void fragment() {
 	vec3 vc = use_vertex_color ? pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)) : vec3(1.0);
 	vec3 alb = bc * vc * tint * (0.985 + n3 * 0.03) * tex;
 	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no terrain here (yet)
+	// not under the cabin (it showed through the floorboards) or the porch deck (z to 5.2): cut here, under them, so the
+	// yard round them has no seam; a hole in the ground map left a raised strip and a dark trench along the deck
+	if (mode == 2 && abs(v_sw.x) < 4.3 && v_sw.z > -3.3 && v_sw.z < 5.1) discard;
 	// trails: pressed snow a little darker and bluer and smoother, the rim a touch brighter, the normal bent along the
 	// dent; two layers of noise shift the read so the edges look ragged, not like a stamp
 	float pressed = 0.0;

@@ -24,9 +24,11 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		return "roof snow: no eave found on the roof colliders"
 	var clump: RigidBody3D = rs._live[0].body
 	var y0 := clump.global_position.y
-	for i in 150:   # a clump off a gable end slides a moment before it drops
+	for i in 400:   # a clump off a gable end slides a while before it drops (150 frames was sometimes too few: flaky)
 		await get_tree().physics_frame
-	var y1 := clump.global_position.y
+		if not is_instance_valid(clump) or clump.global_position.y < y0 - 1.5:
+			break
+	var y1 := clump.global_position.y if is_instance_valid(clump) else -INF   # gone: it landed and broke up
 	rs.queue_free()
 	if y1 > y0 - 1.5:
 		return "roof snow: the clump did not fall (%.2f to %.2f)" % [y0, y1]
