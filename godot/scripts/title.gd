@@ -37,6 +37,7 @@ func _ready() -> void:
 	Cheats.install(get_tree())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	GameState.ui_open = true
+	Sfx.silence()   # back from a game: its music and ambience must not play under the menu
 	_saved = GameState.load_game()
 	_build_world()
 	_build_ui()
