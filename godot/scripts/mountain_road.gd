@@ -132,12 +132,15 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("emission_energy", src.emission_energy_multiplier * glow)
 				if src.resource_name == "HillSnow":   # the valley floor round the lake: soft light, so it reads as one pale snowfield
 					m.set_shader_parameter("facet", 0.7)
-				if src.resource_name.begins_with("Ridge"):   # toon facets: a lit flank and a shaded one on every peak; far rings never fade out
-					m.set_shader_parameter("haze_max", 0.7)
-					m.set_shader_parameter("facet", 0.12)
-				if src.resource_name.begins_with("RidgeSnow"):   # snow in shade stays bright and sky-blue, so the crest, not the snow line, is the silhouette
-					m.set_shader_parameter("facet", 0.55)
-					m.set_shader_parameter("sky_glow", 0.45)
+				if src.resource_name.begins_with("Massif"):   # 3D ranges: snow by slope, crisp (no night fog), haze only at the feet
+					var li := src.resource_name.trim_prefix("Massif")
+					var h: float = {"0": 150.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0}[li]
+					m.set_shader_parameter("massif", 1.0)
+					m.set_shader_parameter("snow_line", h * 0.32)
+					m.set_shader_parameter("snow_jag", h * 0.1)
+					m.set_shader_parameter("foot_lo", 10.0)
+					m.set_shader_parameter("foot_hi", h * 0.45)
+					m.set_shader_parameter("far_tint", {"1": 0.1, "2": 0.24, "3": 0.38}.get(li, 0.0))
 				m.set_shader_parameter("haze_k", haze_k)
 				cache[src] = m
 			mi.set_surface_override_material(i, cache[src])

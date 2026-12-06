@@ -19,7 +19,7 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
   Road_fence, Road_bridge*, Road_creekice   the lookout's log fence, the timber bridge, the frozen creek under it
   PropAt_<kind>_<n>     empties where mountain_road.gd plants roadside.glb (build_roadside.py) and 1.0 props, facing +Z (Godot);
                         pond<name> are 1.0 pond.gltf Pond_<name> (shore reeds, stones), cover<name> 1.0 Prop_<name> (verge grass, branches)
-Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (a ring of far ridgelines round the whole drive, rock and snow),
+Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (rings of 3D low-poly ranges round the whole drive; the shader snows them by slope),
 Vista_ridgeP (beat 4's closer postcard ridge), Vista_fog0..2 (fog bands between the layers); the game hazes these itself.
 """
 import bpy, math, os, sys, random
@@ -373,95 +373,66 @@ shore = face_up(mesh_of('Vista_shore', sv, sf, mat('ShoreIce', 0xB9D0E2, .3)))
 shore.data.materials.append(ground)
 for p_, m_ in zip(shore.data.polygons, sm_): p_.material_index = m_
 vista.append(shore)
-# Far mountains: a ring of layered ridgelines round the whole drive (road and town) plus the closer postcard ridge for beat 4.
-# Each crest is midpoint displacement (fractal: shoulders, sub-summits, cols, long ridges) plus 2-4 skewed massifs per layer
-# (one steep face, one long ridge). Each column is a face of seven rows from a buried foot to the crest; summits push spurs
-# out toward the viewer and cols cut back, so every peak has a lit and a shaded flank (vista.gdshader's toon facets). One row
-# sits on the jagged snow line (gullies dip it), snow above, rock below. Near layers darker and finer, far ones paler.
-def crest(n, rough, rr, closed):
-    L = max(1, math.ceil(math.log2(max(n - 1, 2)))); m = 2 ** L + 1
-    v = [0.0] * m; v[0] = rr.uniform(.3, .6); v[-1] = v[0] if closed else rr.uniform(.3, .6)
-    step, amp = m - 1, 1.0
-    while step > 1:
-        half = step // 2
-        for i in range(half, m - 1, step):
-            v[i] = (v[i - half] + v[i + half]) / 2 + rr.uniform(-1, 1) * amp * .5
-        step, amp = half, amp * rough
-    lo, hi = min(v), max(v)
-    return [float(np.interp(k / (n - 1) * (m - 1), range(m), [(x - lo) / (hi - lo + 1e-6) for x in v])) for k in range(n)]
-def ridge_layer(name, ctr, rad, a0, a1, step, H, seed, rock, snow, closed, rough=.55, massifs=3):
+# Far mountains: four rings of real 3D ranges round the whole drive (road and town) plus the closer postcard range for beat 4.
+def vnoise(x, y, seed):   # smooth value noise on a unit lattice (numpy arrays in, 0..1 out)
+    def h(i, j): return ((np.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453) % 1.0)
+    i, j = np.floor(x), np.floor(y); fx, fy = x - i, y - j
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b, c, d = h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1)
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+def ridged(x, y, seed, octaves=5):   # ridged fractal: sharp crests and arêtes, couloirs between them (0..1)
+    s, amp, tot, w = 0.0, 1.0, 0.0, 1.0
+    for o in range(octaves):
+        n = 1 - abs(2 * vnoise(x, y, seed + o * 13) - 1)
+        n = n * n * w; w = np.clip(n * 1.6, 0, 1)
+        s += n * amp; tot += amp; x, y, amp = x * 2.03, y * 2.03, amp * .5
+    return s / tot
+def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, cols):
+    # A range with real depth: a polar heightfield from foothills (buried in front) over ridged-fractal summits to a falling
+    # back side. Massifs along the ring lift some stretches into big peaks; buttresses and couloirs come from the noise.
+    # Flat-shaded, one material; vista.gdshader puts snow on the faces that look up and leaves steep rock bare.
     rr = random.Random(seed)
-    angs = np.arange(a0, a1 + .001, step)[:-1] if closed else np.arange(a0, a1 + .001, step)
-    n = len(angs); span = a1 - a0
-    fr = crest(n, rough, rr, closed)
-    sn = crest(n, .7, rr, closed)                                   # the snow line's own wander (correlated, no saw)
-    gl = [0.0] * n                                                  # gullies and couloirs: V-shaped dips 2-4 columns wide
-    for _ in range(max(3, n // 25)):
-        c, w, dep = rr.randrange(n), rr.randint(2, 4), rr.uniform(.5, 1.0)
-        for j in range(-w, w + 1):
-            if closed or 0 <= c + j < n: gl[(c + j) % n] = max(gl[(c + j) % n], dep * (1 - abs(j) / (w + 1)))
-    bumps = [(rr.uniform(a0, a1), rr.uniform(.6, 1.0), rr.uniform(5, 16) * span / 360 * (2 if not closed else 1) + 6, rr.uniform(14, 34))
-             for _ in range(massifs)]
-    hs, hns = [], []
-    for k, a in enumerate(angs):
-        hm = 0.0
-        for (c, hb, wsteep, wlong) in bumps:
-            d = (a - c + 180) % 360 - 180 if closed else a - c
-            w = wsteep if (d < 0) == (hb > .8) else wlong          # one steep face, one long ridge
-            hm = max(hm, hb * math.exp(-(d / w) ** 2))
-        hn = .14 + .3 * fr[k] + .8 * hm
-        taper = 1.0 if closed else float(sm(a0, a0 + 25, a)) * float(sm(a1, a1 - 25, a))
-        hs.append(H * hn * taper - 12 * (1 - taper)); hns.append(hn)
-    # spurs: a summit sends a ridge down toward the viewer, a col or couloir cuts back into the face. That splits every peak
-    # into a lit flank and a shaded one (the shader's toon facets), which is what makes it read as a mountain, not a cone.
-    W = 4
-    def at(i): return hs[i % n] if closed else hs[min(max(i, 0), n - 1)]
-    spur = []
-    for k in range(n):
-        avg = sum(at(k + j) for j in range(-W, W + 1)) / (2 * W + 1)
-        spur.append(max(-1.0, min(1.0, (hs[k] - avg) / (H * .12))) - .6 * gl[k])
-    # rows from the face's foot to the crest, one of them exactly on the snow line so its edge is one clean jagged line
-    TS = (0.0, .4, .75, 1.0, 1.5, 2.0)                              # under 1: rock rows (fractions of the snow line), over: snow
-    SL = TS.index(1.0)
+    span = a1 - a0
+    angs = np.linspace(a0, a1, cols, endpoint=not closed)
+    ROWS = 10
+    ts = np.linspace(0, 1, ROWS)
+    bumps = [(rr.uniform(a0, a1), rr.uniform(.55, 1.0), rr.uniform(6, 16) * max(span, 90) / 360 + 4) for _ in range(6 if closed else 3)]
     vs = []
     for k, a in enumerate(angs):
-        h, hn = hs[k], hns[k]
-        a_ = math.radians(a + rr.uniform(-.25, .25) * step)
-        dx, dz = math.sin(a_), math.cos(a_)
-        r_c = rad + H * .6 * hn                                    # higher crests sit further back, so slopes lean away
-        vs.append(B(ctr[0] + dx * (rad - H * .25), ctr[1] + dz * (rad - H * .25), -140))
-        ex = 1.5 - .8 * spur[k]                                    # spurs bulge toward the viewer, couloirs hollow back
-        ys = h - H * (.2 + .2 * sn[k] + .1 * gl[k]) * hn if h > H * .22 else h
-        ts = max(.05, min(.95, ((ys + 25) / (h + 25)) ** (1 / ex))) if h > -20 else .9
-        for j, f in enumerate(TS):
-            t = ts * f if f <= 1 else ts + (1 - ts) * (f - 1)
-            y = -25 + (h + 25) * t ** ex
-            if 0 < j < len(TS) - 1 and j != SL: y += rr.uniform(-.04, .04) * H * hn   # a little break-up so no two facets match
-            r_ = rad + (r_c - rad) * t
-            vs.append(B(ctr[0] + dx * r_, ctr[1] + dz * r_, y))
-    C = len(TS) + 1
-    faces, fm = [], []
-    cols = n if closed else n - 1
-    for k in range(cols):
+        hm = .45
+        for (c, hb, w) in bumps:
+            d = (a - c + 180) % 360 - 180 if closed else a - c
+            hm = max(hm, hb * math.exp(-(d / w) ** 2))
+        taper = 1.0 if closed else float(sm(a0, a0 + 18, a)) * float(sm(a1, a1 - 18, a))
+        ar = math.radians(a)
+        for j, t in enumerate(ts):
+            r_ = rad + (t - .35) * H * 2.4
+            u = ar * rad / (H * 1.1); v = r_ / (H * 1.1)       # noise space in units of about a mountain's width
+            env = math.sin(math.pi * min(1.0, t / .9) ** .75)  # foothills, summits about a third of the way back, then down
+            f = float(ridged(np.array(u), np.array(v), seed))
+            y = H * env * hm * (.25 + .9 * f) * taper
+            if j == 0: y = -60.0                               # the front edge is under the near hills and the haze
+            if j == ROWS - 1: y = min(y, -20.0)
+            vs.append(B(ctr[0] + math.sin(ar) * r_, ctr[1] + math.cos(ar) * r_, y))
+    faces = []
+    n = len(angs)
+    for k in range(n if closed else n - 1):
         k2 = (k + 1) % n
-        for row in range(C - 1):
-            q = (k * C + row, k * C + row + 1, k2 * C + row + 1, k2 * C + row)
-            snowy = row > SL                                        # (lone snowfields lower down read as stray flakes)
-            tris = ((q[0], q[1], q[2]), (q[0], q[2], q[3])) if (k + row) % 2 else ((q[0], q[1], q[3]), (q[1], q[2], q[3]))
-            for tri in tris:
-                faces.append(tri); fm.append(1 if snowy else 0)
+        for j in range(ROWS - 1):
+            q = (k * ROWS + j, k * ROWS + j + 1, k2 * ROWS + j + 1, k2 * ROWS + j)
+            faces += [(q[0], q[1], q[2]), (q[0], q[2], q[3])] if (k + j) % 2 else [(q[0], q[1], q[3]), (q[1], q[2], q[3])]
     me = bpy.data.meshes.new(name); me.from_pydata(vs, [], faces); me.update()
-    o = bpy.data.objects.new(name, me); coll().objects.link(o); me.materials.append(rock); me.materials.append(snow)
-    for p, m_ in zip(me.polygons, fm): p.material_index = m_; p.use_smooth = False
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); me.materials.append(rock)
+    for p in me.polygons: p.use_smooth = False
     return o
 RW = (50.0, 330.0)   # the ring's centre: between the inn, the road and the town
-RING = [(520, 170, .9, 11, 0x3F4B62, 0xEEF3FA, .6), (760, 280, 1.2, 12, 0x56637C, 0xE8EEF6, .56),
-        (1050, 400, 1.8, 13, 0x707E98, 0xE2E9F3, .52), (1450, 560, 2.5, 14, 0x8E9CB4, 0xDDE6F1, .48)]
-for li, (rad, H, step, seed, rc, sc, rough) in enumerate(RING):
-    vista.append(ridge_layer('Vista_ridge%d' % li, RW, rad, 0, 360, step, H, seed, mat('RidgeRock%d' % li, rc, .95), mat('RidgeSnow%d' % li, sc, .9), True, rough, 7))
-vista.append(ridge_layer('Vista_ridgeP', (90.0, 400.0), 430, 40, 140, .6, 230, 21, mat('RidgeRockP', 0x3A465C, .95), mat('RidgeSnowP', 0xF2F6FB, .9), False, .6, 3))
+# radius, height, columns, seed, rock colour: near ranges darker and higher in detail, far ones paler (aerial perspective)
+RING = [(560, 150, 300, 11, 0x55627A), (800, 290, 270, 12, 0x5E6C86), (1100, 450, 240, 13, 0x6B7A95), (1500, 680, 220, 14, 0x8492AC)]
+for li, (rad, H, cols, seed, rc) in enumerate(RING):
+    vista.append(massif('Vista_ridge%d' % li, RW, rad, 0, 360, H, seed, mat('Massif%d' % li, rc, .95), True, cols))
+vista.append(massif('Vista_ridgeP', (90.0, 400.0), 520, 40, 140, 200, 21, mat('MassifP', 0x4E5B73, .95), False, 90))
 FOGM = mat('FogBand', 0xD8E0EC, .9)
-for bi_, (rad, y0, y1) in enumerate(((640, -60, 60), (900, -40, 110), (1250, -20, 170))):
+for bi_, (rad, y0, y1) in enumerate(((680, -60, 25), (950, -40, 45), (1300, -20, 70))):   # low: haze at the ranges' feet only
     vs, fs = [], []
     angs = np.arange(0, 360, 4)
     for k, a in enumerate(angs):
