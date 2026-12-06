@@ -16,7 +16,7 @@ const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard
 const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond pieces: shore reeds and stones
 const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake, the far ridges, fog bands
 const PROPS_ROAD := preload("res://assets/models/road_props.glb")   ## build_road_props.py: clutter and birches
-const LAMP := preload("res://scenes/lamp.tscn")
+const LAMP := preload("res://scenes/streetlight.tscn")   ## full-size road streetlight (build_town.py Town_streetlight)
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
 const SOLID := preload("res://scripts/static_collision.gd")
 const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.py BASIN, FLOOR), for the shots
@@ -230,8 +230,11 @@ func _light_props() -> void:
 	var marks := find_children("*", "Node3D", true, false).filter(func(m): return m.get_class() == "Node3D")   # the model's empties
 	for m in marks:
 		var shrine: bool = String(m.name).begins_with("ShrineLamp")
-		if not shrine and (not String(m.name).begins_with("Lamp") or m.has_node("Light") or m.get_parent().get_parent() == $Vista):
-			continue   # lamp.tscn brings its own light; the far village's porch lamps glow without one
+		var lamp_scene: Node = m.get_parent()
+		while lamp_scene and not lamp_scene.has_method("lit"):
+			lamp_scene = lamp_scene.get_parent()
+		if not shrine and (not String(m.name).begins_with("Lamp") or lamp_scene or m.get_parent().get_parent() == $Vista):
+			continue   # streetlight.tscn brings its own light (lamp.gd lights it at dusk); the far village's porch lamps glow without one
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.72, 0.42)
 		l.light_energy = 1.4 if shrine else 1.0
@@ -407,7 +410,7 @@ func shot_list() -> Array:
 		["b3_shrine.png", shrine.origin + shrine.basis.z * 2.2 + up * 1.7, shrine.origin + up * 1.45, 4.5],
 		["b3_hare.png", hare.origin + hare.basis.z * 1.3 + hare.basis.x * 0.6 + up * 0.5, hare.origin + up * 0.2, 4.7],
 		["b3_creek.png", br + bt.cross(up) * 4.0 + bt * 9.0 + up * 1.2, br + bt.cross(up) * 9.0 - up * 1.5, 4.8],
-		["b5_lamp.png", lamp.origin + lamp.basis.z * 3.0 + up * 1.4, lamp.origin + up * 1.5, 4.9],
+		["b5_lamp.png", lamp.origin - lamp.basis.z * 7.0 + lamp.basis.x * 7.0 + up * 2.0, lamp.origin - lamp.basis.z * 1.5 + up * 4.2, 4.9],   # the whole streetlight from across the road
 		["mtn_close.png", Vector3(90, 40, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 290.0, Vector3(90, 55, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 440.0, 4.95],
 		["b4_ridge.png", ridge + up * 3.0, ridge + tangent(400.0) * 100.0 + up * 14.0, 5.0],
 		["b5_cabins.png", path[243] + up * 2.2, path[272] + up * 1.5, 5.5],

@@ -290,6 +290,31 @@ put(ico('LampBulb', .12, (x, .45, 3.05), LGLASS, sub=2), lp)
 put(blob('LampSnow', [{'co': (x, .45, 3.36), 'r': .14, 'size': (1.4, 1.4, .4)}], SNOW, res=.02, ratio=.5), lp)
 empty('LampLight', (x, .45, 3.0), lp)
 
+# ---------------------------------------------------------------- the road's streetlight: a full-size highway light
+# An 8 m galvanised pole on a concrete footing, a davit arm curving out 2.7 m over the lane (+Y, Godot -Z) and a cobra-head
+# luminaire with a flat glass lens underneath ("LampGlass", lit by lamp.gd) and a photocell on top. "LampLight" marks the lens.
+x = 80
+sl = item('Town_streetlight', x)
+STEEL, CONC = mat('PoleSteel', 0x8C9296, .45), mat('Footing', 0x8E8A84, .9)
+HEAD, SGLASS = mat('HeadGrey', 0x6E7378, .5), LGLASS   # one LampGlass: a second mat() of that name would become LampGlass.001
+put(box('PoleFooting', (.5, .5, .5), (x, 0, 0), CONC, bevel=.03), sl)
+put(turned('PoleBase', (x, 0, .24), (x, 0, .5), [(0, .17), (.35, .16), (.5, .13), (1, .12)], STEEL, seg=10), sl)
+put(turned('Pole', (x, 0, .45), (x, 0, 7.75), [(0, .12), (1, .07)], STEEL, seg=10), sl)
+put(ico('PoleCap', .075, (x, 0, 7.75), STEEL, sub=1), sl)
+arc = [(0, 7.5), (.18, 7.95), (.6, 8.25), (1.25, 8.4), (2.0, 8.45), (2.55, 8.45)]   # (out, up): leaves the pole, curves to level
+for k in range(len(arc) - 1):
+    (y0, z0), (y1, z1) = arc[k], arc[k + 1]
+    r0, r1 = .062 - k * .004, .058 - k * .004
+    put(turned('Arm%d' % k, (x, y0, z0), (x, y1, z1), [(-.03, r0), (1.03, r1)], STEEL, seg=8), sl)
+hy, hz = 2.95, 8.4
+put(ico('LampHead', 1, (x, hy, hz), HEAD, scale=(.21, .5, .1), sub=2), sl)
+put(ico('LampHeadNeck', 1, (x, hy - .48, hz + .02), HEAD, scale=(.09, .12, .07), sub=1), sl)
+put(ico('LampBulb', 1, (x, hy + .04, hz - .065), SGLASS, scale=(.16, .36, .045), sub=2), sl)
+put(cone('Photocell', .035, .03, .05, (x, hy - .25, hz + .11), HEAD, verts=8), sl)
+put(blob('LampSnow', [{'co': (x, hy, hz + .085), 'r': .14, 'size': (1.3, 3.0, .45)}], SNOW, res=.02, ratio=.5), sl)
+put(blob('ArmSnow', [{'co': (x, 1.6, 8.47), 'r': .07, 'size': (.9, 6.0, .5)}], SNOW, res=.02, ratio=.5), sl)
+empty('LampLight', (x, hy + .04, hz - .12), sl)
+
 # ---------------------------------------------------------------- the shop
 x = 70
 sh = item('Town_shop', x)
@@ -372,7 +397,7 @@ if PREVIEW:
     sc.world.color = (0.16, 0.13, 0.12)
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); coll().objects.link(cam); sc.camera = cam
     for rt in roots:
-        k, tz = {'Town_street': (6, 0), 'Town_car': (1.6, .7), 'Town_lamp': (1.3, 1.8), 'Town_shop': (3.2, 2)}[rt.name]
+        k, tz = {'Town_street': (6, 0), 'Town_car': (1.6, .7), 'Town_lamp': (1.3, 1.8), 'Town_streetlight': (3.2, 5.5), 'Town_shop': (3.2, 2)}[rt.name]
         cam.location = rt.location + Vector((1.6 * k, -2.6 * k, tz + .9 * k)); cam.rotation_euler = (rt.location + Vector((0, 0, tz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(PREVIEW, rt.name + '.png'); bpy.ops.render.render(write_still=True)
 
