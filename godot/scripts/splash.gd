@@ -2,10 +2,10 @@ extends Node
 ## The game's main scene: the KC Studios splash (port of cabin-keeper/kc-splash.js), then the title.
 ## A pixel cabin roof builds over the letters KC, the chimney smokes, the studio name types in, everything fades (about 5.5 s).
 ## A left click skips to the end. The fire crackle (fireplace.mp3) starts as the roof builds and dies away under the fade.
-## The title loads on a thread from the first frame (about 4 s) while the logo plays. Building it and drawing its first
-## frame then block the main thread for about 3 s (the inn dresses itself; the renderer sets up the scene), and anything
-## moving on screen would visibly freeze. So at T_OUT the smoke, snow and glow pulse ease out (SETTLE) and leave the logo
-## perfectly still; the title is built behind the still logo, and once its frames run smoothly the logo fades off it.
+## Building the title and drawing its first frame block the main thread for about 3 s (the inn dresses itself; the renderer
+## compiles its shaders), and anything moving on screen would freeze. So the title is built in _ready, while the window
+## shows only the plain dark boot screen (project.godot boot_splash), and its first frame renders under the logo's dark
+## backdrop: the logo then plays smoothly start to end and fades straight off the running title.
 ## Launch flags that mean "go straight to a scene" (`--check`, `--inn`, `--road`, `--world`, `--shots`) skip it, unless `--title` is given.
 
 const TITLE := "res://scenes/title.tscn"
@@ -36,7 +36,6 @@ var _args := OS.get_cmdline_user_args()
 var _fast := false         ## --check / --shot: skip the splash after a moment
 var _t := 0.0
 var _out_t := -1.0         ## seconds since the fade began, -1 before
-var _settle := -1.0        ## seconds since the logo began to settle, -1 before
 var _crackle: AudioStreamPlayer
 var _crackle_on := false
 var _flakes: Array = []
@@ -44,10 +43,8 @@ var _glow: GradientTexture2D
 var _canvas: Control
 var _title: Node
 var _bg: ColorRect        ## the dark behind the logo: it hides the title until the logo fades
-var _smooth := 0          ## smooth frames in a row since the title was built
-var _still := 0           ## frames drawn perfectly still, before building
+var _smooth := 0          ## smooth frames in a row; the logo starts after SMOOTH, past the title's slow first frames
 const SMOOTH := 3
-const SETTLE := 0.6       ## the smoke, snow and glow pulse ease out
 
 
 func _ready() -> void:
@@ -61,7 +58,10 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(to)
 		return
 	_fast = "--check" in _args or "--shot" in _args
-	ResourceLoader.load_threaded_request(TITLE, "PackedScene", true)
+	_title = load(TITLE).instantiate()   # the slow part, while the window still shows the dark boot screen
+	get_tree().root.add_child.call_deferred(_title)   # deferred: the root is busy setting up its children during _ready
+	get_tree().set_deferred("current_scene", _title)
+	(func(): _title._music.stream_paused = true).call_deferred()   # 1.0 splashOn: the menu music waits for the splash to go
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)
@@ -99,25 +99,13 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	if _canvas == null:
 		return
-	if _settle < 0.0:
-		_t += dt
-		if _t >= T_OUT or (_fast and _t > 0.3):
-			_settle = 0.0
-	elif _settle < SETTLE:
-		_settle += dt
-		_t += dt
-	elif _title == null:   # perfectly still: build the title behind the logo once it has loaded
-		_still += 1
-		if _still >= 2 and ResourceLoader.load_threaded_get_status(TITLE) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			var packed: PackedScene = ResourceLoader.load_threaded_get(TITLE)
-			_title = (packed if packed else load(TITLE)).instantiate()
-			get_tree().root.add_child(_title)
-			get_tree().current_scene = _title
-			_title._music.stream_paused = true   # 1.0 splashOn: the menu music waits for the splash to go
-	elif _smooth < SMOOTH:   # its first frames are slow; the logo waits them out
+	if _smooth < SMOOTH:   # the title's first frames (shaders, shadows) take seconds each: plain dark until they pass
 		_smooth = _smooth + 1 if dt < 0.05 else 0
-	else:
-		if _out_t < 0.0:
+		return
+	dt = minf(dt, 0.05)
+	_t += dt
+	if _t >= T_OUT or (_fast and _t > 0.3):
+		if _out_t < 0.0 and is_instance_valid(_title):
 			_title._music.stream_paused = false
 		_out_t = maxf(_out_t, 0.0) + dt
 		_bg.modulate.a = 1.0 - clampf(_out_t / T_FADE, 0.0, 1.0)
@@ -138,18 +126,13 @@ func _process(dt: float) -> void:
 	_canvas.queue_redraw()
 
 
-## 0 while the logo plays, rising to 1 as it settles still.
-func _calm() -> float:
-	return 0.0 if _settle < 0.0 else clampf(_settle / SETTLE, 0.0, 1.0)
-
-
 func _input(e: InputEvent) -> void:
 	if _canvas == null:
 		return
 	if e is InputEventKey or e is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _settle < 0.0:
-			_settle = 0.0
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _smooth >= SMOOTH:
+			_t = maxf(_t, T_OUT)
 
 
 func _px() -> float:
@@ -163,17 +146,18 @@ func _draw_splash() -> void:
 	var master := 1.0 if _out_t < 0.0 else 1.0 - clampf(_out_t / T_FADE, 0.0, 1.0)
 	_canvas.modulate.a = master
 	_canvas.draw_rect(Rect2(Vector2.ZERO, s), NIGHT)
+	if _smooth < SMOOTH:
+		return
 	# snow
 	var size := maxf(2.0, roundf(px * 0.28))
-	var calm := _calm()
 	for f in _flakes:
-		f.y += f.v * get_process_delta_time() * (1.0 - calm)
-		f.s += get_process_delta_time() * 0.7 * (1.0 - calm)
+		f.y += f.v * minf(get_process_delta_time(), 0.05)
+		f.s += minf(get_process_delta_time(), 0.05) * 0.7
 		if f.y > 1.02:
 			f.y = -0.02
 		var x := roundf((f.x + sin(f.s) * 0.006) * s.x / size) * size
 		var y := roundf(f.y * s.y / size) * size
-		_canvas.draw_rect(Rect2(x, y, size, size), Color(1.0, 0.965, 0.91, f.a * (1.0 - calm)))
+		_canvas.draw_rect(Rect2(x, y, size, size), Color(1.0, 0.965, 0.91, f.a))
 	# layout: mark, gap, word, centred as a column
 	var gap := px * 1.6
 	var fs := int(px * 1.9)
@@ -184,7 +168,7 @@ func _draw_splash() -> void:
 	var gw := px * 34.0
 	var ga := clampf((_t - T_GLOW) / 1.4, 0.0, 1.0)
 	if _t > T_GLOW + 1.4:
-		ga *= 0.9 + 0.1 * sin(_t * 2.4) * (1.0 - calm)
+		ga *= 0.9 + 0.1 * sin(_t * 2.4)
 	_canvas.draw_texture_rect(_glow, Rect2(s.x * 0.5 - gw * 0.5, s.y * 0.46 - gw * 0.5, gw, gw), false, Color(1, 1, 1, ga))
 	# smoke puffs leave the chimney one after another, forever
 	for i in 3:
@@ -192,7 +176,7 @@ func _draw_splash() -> void:
 		if _t >= d:
 			var k := fposmod(_t - d, 2.4) / 2.4
 			var a := lerpf(0.0, 0.6, k / 0.12) if k < 0.12 else (lerpf(0.6, 0.35, (k - 0.12) / 0.48) if k < 0.6 else lerpf(0.35, 0.0, (k - 0.6) / 0.4))
-			_cell(origin, px, 9 + (i % 2) + k, 1.0 + TOP - k * 4.0, Color(LETTERS, a * (1.0 - calm)))
+			_cell(origin, px, 9 + (i % 2) + k, 1.0 + TOP - k * 4.0, Color(LETTERS, a))
 	# chimney, then the roof builds from the eave up to the peak, each row from the middle outwards
 	for r in range(4, 1, -1):
 		for c in [9, 10]:

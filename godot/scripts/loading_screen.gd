@@ -2,22 +2,24 @@ class_name LoadingScreen
 extends CanvasLayer
 ## The loading screen `GameState.travel` puts up between scenes (the title into the game). It loads the next scene on a worker
 ## thread (`ResourceLoader.load_threaded_request`) and shows its real progress.
-## The picture: the inn late at night from out by the yard fence, front left: the gable's string lights, warm windows and
+## The picture: the inn late at night from out front, square on to the porch: the gable's string lights, warm windows and
 ## the porch glow, chimney smoke, stars and light snow, the camera creeping in very slowly. It is the scene we are leaving,
 ## seen through a camera of our own: the title already has the inn, yard, woods and sky up, so the screen costs no building
 ## (building its own copy froze for 2 s). A scene without an `Inn` gets a plain night backdrop.
-## At the end a freeze-frame of the screen stays up while the new scene builds and settles, then fades off it: no black gaps.
+## At the end the screen dips to dark, the new scene builds under the dark (about 3.5 s on the main thread: anything left
+## on screen, even a freeze-frame, looked frozen), and the dark fades off once the new scene runs smoothly.
 ## The progress is a string of lights hung across the bottom right: a bulb lights for every tenth of the load. A keeper's
 ## tip sits bottom left, a new one every TIP_SECS.
 ## `--loading-shot <png>` saves a screenshot a moment after the screen comes up (`-- --title --check --loading-shot x.png`).
 
-const CAM_FROM := Vector3(-12.2, 5.6, 14.2)   ## high by the yard fence, front left, over the yard pines: the fence leads in
-const CAM_TO := Vector3(-11.8, 5.35, 13.7)
-const LOOK_AT := Vector3(-2.0, 2.0, 0.5)        ## the cabin sits right of centre, the sky and woods on the left
+const CAM_FROM := Vector3(1.0, 3.0, 17.0)   ## out front on the path, inside the fence, a little above eye height
+const CAM_TO := Vector3(1.0, 2.9, 16.3)
+const LOOK_AT := Vector3(1.0, 2.3, 0.0)       ## the cabin square in the middle
 const HOUR := 23.5            ## NightClock.hold: deep night, the moon up and the stars out
 const DIP_OUT := 0.3          ## a quick dip from the old view...
 const DIP_IN := 0.5           ## ...up into the loading screen
-const ARRIVE := 0.8           ## the freeze-frame fades off the new scene
+const DIP_END := 0.5          ## the screen dips to dark before the new scene builds...
+const ARRIVE := 0.8           ## ...and the dark fades off it
 const SETTLE_MAX := 2.0       ## seconds to wait at most for the new scene's frames to come smoothly
 const MIN_SHOW := 2.4         ## seconds the screen stays up at least, so it never flashes past
 const FILL_RATE := 0.85       ## how fast the lights catch up with the real progress (per second)
@@ -137,23 +139,15 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()   # nothing reaches the old or new scene while this is up
 
 
-## Freeze the screen as it is, swap the new scene in under it, wait for it to run smoothly, then fade the freeze-frame off.
+## Dip to dark, swap the new scene in under it, wait for it to run smoothly, then fade the dark off.
 func _leave(packed: PackedScene) -> void:
 	if _loading or _ui:
 		await get_tree().create_timer(0.35, true, false, true).timeout   # let the last bulb be seen lit
-	var still: TextureRect = null
-	if DisplayServer.get_name() != "headless":   # --headless (the checks) never draws, so frame_post_draw never comes
-		await RenderingServer.frame_post_draw
-		still = TextureRect.new()
-		still.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
-		still.set_anchors_preset(Control.PRESET_FULL_RECT)
-		still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		still.stretch_mode = TextureRect.STRETCH_SCALE
-		still.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(still)
+	move_child(_fade, -1)
+	await _tween(_fade, "color:a", 1.0, DIP_END)
 	for c in get_children():
-		if c != still:
-			c.queue_free()   # the live words, lights and fade: the freeze-frame has them all
+		if c != _fade:
+			c.queue_free()   # the words, lights and backdrop
 	NightClock.hold = -1.0
 	get_tree().unload_current_scene()   # first: two NightSky nodes at once fight over the tree's node_added signal
 	var next: Node = packed.instantiate() if packed else load(target).instantiate()
@@ -167,8 +161,7 @@ func _leave(packed: PackedScene) -> void:
 		var dt := (Time.get_ticks_usec() - t0) / 1000000.0
 		waited += dt
 		smooth = smooth + 1 if dt < 0.05 else 0
-	if still:
-		await _tween(still, "modulate:a", 0.0, ARRIVE)
+	await _tween(_fade, "color:a", 0.0, ARRIVE)
 	queue_free()
 
 
