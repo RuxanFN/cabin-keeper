@@ -31,6 +31,8 @@ func _ready() -> void:
 		else:
 			cam.current = true
 			cam.look_at_from_position(s[1], s[2])
+			if s.size() > 4:
+				s[4].call()   # a staged shot (road wildlife)
 		await RenderingServer.frame_post_draw
 		for k in 3:
 			if s[1] != null:
