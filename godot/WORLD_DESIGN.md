@@ -1,0 +1,43 @@
+# Seamless world: inn, road and town with no loading screens (design, 2026-12-05)
+
+Decided with Kevin. Owner: Kevin (driving, phase 3). The town (Christian, phase 4) builds on this.
+
+## Goal
+Drive the car from the mountain inn to the town in about one minute, with no fade and no loading screen. The drive must look
+perfect: cozy, cute, low-poly, indie, with a daytime-sunset variant as well as the night one.
+
+## Not goals
+No open world, no second car, no floating origin unless the world passes about 2-3 km.
+
+## Architecture (my call)
+- One persistent world root: car, player, HUD, `NightSky`, `NightClock`, `GameState`. The sky moves out of `mountain_inn.gd`
+  and `mountain_road.gd` into the root.
+- `mountain_inn`, `mountain_road` and the town street stay scenes and become zones, loaded additively by distance from the car
+  with `ResourceLoader.load_threaded_request`. Instancing is spread over frames (the inn has about 5,000 meshes).
+- Preload the town about 60% along the road. Past the first bend the inn drops its interior and keeps a cheap shell; the interior returns on approach.
+- `GameState.travel` stays for the title and sleeping only. The car keeps its position, so `trip_from` and `arrive(from)` parking go away.
+- New check `-- --world --check`: an autopilot drives inn to town, asserts no scene change or fade, and that the worst frame hitch stays under a budget.
+- The existing four checks (`--check`, `--inn --check`, `--road --check`, `--title --check`) must keep exiting 0.
+
+## The road
+About 600 m (now about 320 m, 35 s at 9 m/s, top speed 14 m/s). `build_road.py` makes the road and the `RoadPt_*` centreline
+empties; new props are placed with empties like `TreeAt_<kind>_<n>`. One thing to look at every 10-15 s:
+1. 0-10 s: pine woods, the inn's chimney smoke behind.
+2. 10-20 s: lookout over a snowy valley, frozen lake, tiny far-off village.
+3. 20-35 s: snowman by the guardrail, a hare crossing, a wooden bridge over a frozen creek, a roadside shrine or lantern.
+4. 35-50 s: ridge with stacked layered peaks, low sun or moon, cloud banks below (the postcard shot).
+5. 50-60 s: trees thin, first lit cabins and smoke, town lights.
+
+Distant mountains: a few layered low-poly ridge silhouettes with fog bands between them, fog tinted by `NightSky`.
+
+## Sunset version
+A second look for the same drive (golden-hour sky, long warm light, pink-blue peaks). `NightSky` already drives colours by
+`skyHour()`, so this is hour keys, fog tints and emissive windows, not a second road. Decide later whether the time of day changes the drive by itself.
+
+## Models
+Every new prop is modelled properly in Blender (real effort, no placeholder shapes): snowman, wooden bridge, shrine/lantern,
+lookout rail, hare, ridge silhouettes, cabins for the town edge. Low-poly, cozy, readable at 10 m/s.
+
+## Open
+- How time of day is chosen for the drive.
+- Whether the town street can be driven through or is park-and-walk (the street scene exists; Christian decides).

@@ -383,7 +383,7 @@ func _go() -> void:
 	GameState.n = GameState.fresh_night()
 	var t := create_tween()
 	t.tween_property(_music, "volume_db", -60.0, 0.6)
-	GameState.travel(INN_SCENE, "title")
+	GameState.travel(INN_SCENE)
 
 
 # --- checks and screenshots ---------------------------------------------------------------------

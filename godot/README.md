@@ -28,19 +28,17 @@ Click to look around, WASD walk, E use (the shop counter, the car), Esc frees th
 **The mountain inn and road** (`godot --path godot -- --inn` starts at the inn, `-- --road` on the road): walk to the red wagon, E to
 get in. W throttle, S brake (from a stop, reverse), A/D steer, E to get out (when slower than 2 m/s). The chase camera
 sits behind and a little above; headlights come on while you drive. The mouse orbits the camera.
-At the foot of the inn's driveway F drives down to the road, and at the road's first bay F goes back up to the inn.
-In the far bay F drives on to town (fade, then the street scene with the wagon parked at the curb); at the west end of the
-street F drives back up (the road scene parks you at its far bay, facing up the mountain; `-- --road --from-town` jumps there).
+The inn, the road and the town are one seamless world (`scripts/world.gd`, `WORLD_DESIGN.md`): drive down the driveway and on
+along the mountain road into the town street, with no fade or loading screen. The inn scene is the root and stays loaded; the
+road and the street stream in as zones on a worker thread (the street from about halfway along the road, and it is dropped
+again back by the inn). `-- --road` starts in the world at the road's first bay.
 
 ## Checks
 - `godot_console --headless --path godot -- --check` exits 0 when two guests (arriving by car into different bays, up to three cars at once) reach the inside of the inn, a guest car has driven away again, the keeper can sit at a chair and light the hearth, the keeper
   can walk up the porch and through the door, the player check below passes, the save round-trips (every key back, ints stay ints, unknown keys kept), the save's version is written and an older one runs `MIGRATIONS`, the settings file round-trips, and a purchase takes coins and saves. Under `--check` the game only uses `user://check-save.json` and `check-settings.cfg`, never your real save. Exit 1 otherwise.
-- `godot_console --headless --path godot -- --inn --check` runs the whole loop: down the inn's driveway, F to the road, the road check below, F to town (about 15 s). Exit 1 if any leg fails.
-- `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
-  presses W/S/A/D (pure pursuit on the centreline): the wagon must leave the start bay, stay within 3.4 m of the
-  centreline, never tip, stop in the far bay within 70 s, the keeper must be able to get out, and F must drive on to the town scene, where the wagon is
-  found parked in its bay (that scene prints the final CHECK OK). Exit 1 otherwise;
-  add `--no-steer` to see it fail (the car just holds W and stops on the first berm).
+- `godot_console --headless --path godot -- --inn --check` drives the whole way with the autopilot (only W/S/A/D, pure pursuit): out of the inn's bay, down the driveway, along the road, into the town street's bay (about 35 s). The car must stay on its line, never tip, reach the bay within 120 s, and the keeper must be able to get out. Exit 1 otherwise; add `--no-steer` to see it fail.
+- `godot_console --headless --path godot -- --world --check`: the same drive, and it also fails if the scene changes, a fade comes up, or any frame while driving takes over 60 ms (`HITCH_BUDGET_MS`; headless frames are about 30 ms at the check's 4x speed).
+- `godot_console --headless --path godot -- --road --check`: the same drive from the road's first bay to the town.
 - `godot_console --path godot -- --road --shots <dir>` drives the road with the autopilot and saves 8 screenshots
   (`sheet.png` has them all). Last run: `screenshots/mountain_road_sheet.png`.
 - `godot_console --path godot -- --shots <dir>` saves four preview screenshots and `sheet.png` (all four), then quits.
@@ -125,7 +123,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
 
 ## Night clock, sky, lights (port PR 4)
 - `night_clock.gd` (`NightClock`): 1.0's `N.day`/`N.time`/`skyHour()`. The afternoon runs at `DAY_HOUR` (40 s an hour) while closed and `DUSK_HOUR` (2.5 s) once the sign says Open; then the night runs 8 PM to 6 AM over `GameState.NIGHT_LEN`. `GameState._process` ticks it, so it keeps going on the road and in town. It runs only once a scene sets `n.live` (NightSky does) and pauses while a panel is open. The wall clock strikes through `GameState.hour_struck(count)`; the end of the night is `GameState.dawn` (the night-flow PR listens). `NightClock.hold` freezes the hour (screenshots, later the sleep cinematic). Also `moon_phase()`, `small_hours_cold()`, `clock_text()` (the HUD uses it).
-- `sky.gd` (`NightSky`), added by `mountain_inn.gd` and `mountain_road.gd`: `shaders/sky.gdshader` (1.0 `SKY_KEYS` colours by the hour, stars, moon with its phase, sun glow, cloud), moon or sun as the key light, ambient and fog. With the inn: the wall clock's hands and pendulum, window glow and the light it throws on the snow (both follow `n.fire`), and a placeholder E "flip the sign to Open" by the door until the night-flow PR models the sign. `fire_flicker(t)` is for the fire PR's hearth light. Not yet: weather (`cloud` reads `n.storm`, default .35), the clock's strike sound (audio PR).
+- `sky.gd` (`NightSky`), added by `mountain_inn.gd` (the world root): `shaders/sky.gdshader` (1.0 `SKY_KEYS` colours by the hour, stars, moon with its phase, sun glow, cloud), moon or sun as the key light, ambient and fog. With the inn: the wall clock's hands and pendulum, window glow and the light it throws on the snow (both follow `n.fire`), and a placeholder E "flip the sign to Open" by the door until the night-flow PR models the sign. `fire_flicker(t)` is for the fire PR's hearth light. Not yet: weather (`cloud` reads `n.storm`, default .35), the clock's strike sound (audio PR).
 - Check (`check_sky.gd`, after the player check in the street scene's `--check`): night 2 starts in the afternoon, closed and open afternoon rates, sky colours and moon/sun position by the hour, then a night at `time_scale` 120 strikes 9 to 6 once each, dawn stops the clock at 30, dawn is brighter and warmer than 8 PM, moonlight at midnight, the wall clock reads 6, and the clock never runs before a scene starts it. The check's fail-safe timer counts real seconds.
 - Dev: `godot_console --path godot -- --inn --sky-shots <existing dir>` saves dusk, midnight, dawn, the stars and the hearth room at midnight. Last run: `screenshots/port4_sky_*.png`.
 ## Fire, wood, warmth (port PR 5)

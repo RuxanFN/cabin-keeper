@@ -32,8 +32,11 @@ PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # ------------------------------------------------------------ the centreline (Godot x, z, height), start at the origin heading -Z
-CTRL = [(0, 8, 0), (0, 0, 0), (0, -20, .4), (-2, -40, 1.2), (-12, -60, 2.2), (-30, -74, 3.4), (-52, -80, 4.4), (-72, -92, 5.0),
-        (-84, -112, 5.6), (-84, -134, 6.6), (-72, -154, 7.4), (-56, -166, 7.6), (-50, -186, 7.4), (-50, -206, 7.0), (-50, -214, 7.0)]
+# In the mountain inn's own space (the cabin at the origin facing +Z): the road carries straight on from the end of the inn's
+# driveway (build_inn_yard.py: x 3, z 52), so the inn, the road and the town are one world with no seams (godot/WORLD_DESIGN.md).
+CTRL = [(3, 52, 0), (3, 60, 0), (3, 80, .4), (5, 100, 1.2), (15, 120, 2.2), (33, 134, 3.4), (55, 140, 4.4), (75, 152, 5.0),
+        (87, 172, 5.6), (87, 194, 6.6), (75, 214, 7.4), (59, 226, 7.6), (53, 246, 7.4), (53, 266, 7.0), (53, 274, 7.0)]
+SEAM = 56.0   # the inn yard's terrain ends here (build_inn_yard.py ZT1); this terrain starts here with the same heights
 def catmull(p, n):
     out = []
     P = [p[0]] + p + [p[-1]]
@@ -60,6 +63,26 @@ RAIL = [(62, 112), (146, 196)]   # stretches with the guardrail and the drop
 def railw(s): return max(float(sm(a - 4, a + 3, s) * sm(b + 4, b - 3, s)) for a, b in RAIL)
 
 def B(gx, gz, h): return (float(gx), float(-gz), float(h))   # Godot point -> Blender
+
+# the town street (build_town.py Town_street: 40 m along its X, ground out to +-15.8) carries on from the road's end
+TE = C[-1, :2] + T[-1] * 20.0          # the street's centre: its west end (local x -20) meets the end of the road
+TH = float(C[-1, 2])                   # the street's asphalt top is at its local y 0
+TROT = math.atan2(-T[-1, 1], T[-1, 0])  # Godot rotation about Y that turns the street's +X into the road's heading
+def town_local(x, z):
+    d = np.array([x, z]) - TE
+    return float(d @ T[-1]), float(d @ np.array([-T[-1, 1], T[-1, 0]]))   # street x along the road, street z across
+def town_dist(x, z):
+    lx, lz = town_local(x, z)
+    return math.hypot(max(abs(lx) - 20.0, 0), max(abs(lz) - 15.8, 0))
+
+# the inn yard's ground (build_inn_yard.py ground_h, same numbers): this terrain blends into it at the seam
+YDX, YDW, YZ0, YZ1, YBAY = 3.0, 5.5, 12.5, 52.0, (7.5, 17.5)
+def _rd(x, z, x0, x1, z0, z1): return math.hypot(max(x0 - x, 0, x - x1), max(z0 - z, 0, z - z1))
+def yard_h(x, z):
+    d = min(_rd(x, z, -16, 16, -14, 14), _rd(x, z, YDX - YDW / 2 - 2.6, YDX + YDW / 2 + 2.6, YZ0 - 3, YZ1 + 20),
+            _rd(x, z, YBAY[0] - 3, YBAY[0] + 3, YBAY[1] - 4.5, YBAY[1] + 4.5))
+    wob = .5 * math.sin(x * .17 + z * .09) + .35 * math.sin(z * .21 - x * .13) + .25 * math.sin(x * .41 + z * .37)
+    return -.06 + float(sm(0, 7, d)) * (.45 + wob * float(sm(1, 9, d))) + .05 * d
 
 def sweep(name, prof, m, s0=0, s1=None, skip=None):
     """prof(i) -> list of (lateral, dz) left to right at sample i. Returns a mesh object of the strip."""
@@ -130,9 +153,14 @@ def height_at(x, z):
     w = np.exp(-(((FC[:, 0] - x) ** 2 + (FC[:, 1] - z) ** 2) / (2 * 16 ** 2)))
     field = float((w * FC[:, 2]).sum() / w.sum()) + .35 + .09 * out + wob
     k = float(sm(6, 18, out))
-    return (h + hill) * (1 - k) + field * k, lat, i
-xs0, xs1 = C[:, 0].min() - 70, C[:, 0].max() + 70
-zs0, zs1 = C[:, 1].min() - 70, C[:, 1].max() + 70
+    out_h = (h + hill) * (1 - k) + field * k
+    td = town_dist(x, z)
+    if td < 10:   # level with the street's snowy ground (its top at y .12) round the town
+        out_h = out_h * sm(0, 10, td) + (TH + .1) * (1 - sm(0, 10, td))
+    ys = float(sm(SEAM, SEAM + 24, z))
+    return yard_h(x, z) * (1 - ys) + out_h * ys, lat, i
+xs0, xs1 = -70.0, math.ceil((C[:, 0].max() + 70) / 2) * 2
+zs0, zs1 = SEAM, C[:, 1].max() + 70
 GR = 2.0
 nx, nz = int((xs1 - xs0) / GR) + 1, int((zs1 - zs0) / GR) + 1
 hv = np.zeros((nx, nz)); verts = []
@@ -144,6 +172,7 @@ for i in range(nx):
 faces = []
 for i in range(nx - 1):
     for j in range(nz - 1):
+        if town_dist(xs0 + (i + .5) * GR, zs0 + (j + .5) * GR) <= 0: continue   # the street has its own ground
         a, b, c, d = i * nz + j, (i + 1) * nz + j, (i + 1) * nz + j + 1, i * nz + j + 1
         # blender y = -gz, so +j runs toward -y: wind (a, d, c, b) to face up
         faces.append((a, d, c, b))
@@ -196,6 +225,7 @@ def park(name, s):
     i = int(s); g = C[i, :2] + R[i] * (2.8 + PAD / 2 + .55); e = empty(name, B(g[0], g[1], C[i, 2]))
     return e
 park('ParkStart', 9); park('ParkEnd', LEN - 9)
+te = empty('TownAt', B(TE[0], TE[1], TH)); te.rotation_euler = (0, 0, TROT)   # where the town street goes (world.gd)
 # bay lines round each spot
 mv, mf = [], []
 for s in (9, LEN - 9):
@@ -213,6 +243,7 @@ for _ in range(2600):
     h, lat, i = height_at(x, z)
     d = math.hypot(x - C[i, 0], z - C[i, 1])
     if d < 6.5: continue
+    if z < SEAM + 10 or town_dist(x, z) < 6: continue   # the inn's own woods (forest.gd) and the town
     if lat < 0 and railw(S[i]) > .01 and d < 10: continue
     # keep the trees thinner right at the road and not on top of one another
     if any(math.hypot(x - tx, z - tz) < 4.0 for tx, tz in treespots): continue

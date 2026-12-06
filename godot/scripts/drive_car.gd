@@ -10,10 +10,7 @@ const STEER_MAX := 0.5         ## rad at a crawl
 const STEER_RATE := 2.2        ## rad/s the wheel turns
 const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
 
-signal trip(dest: String)
-
 var driving := false
-var trips: Array = []       ## set by a scene: [{"to": "town", "at": Vector3}, ...]: F within 7 m of "at" drives on to "to"
 var player: Node3D = null
 var steer_in := 0.0
 var _heading := 0.0
@@ -78,20 +75,7 @@ func get_out() -> void:
 	get_tree().call_group("hud", "show_prompt", "")
 
 
-## where F would take you from here ("" if nowhere, or still moving)
-func trip_dest() -> String:
-	if driving and absf(forward_speed()) < EXIT_SPEED:
-		for t in trips:
-			if global_position.distance_to(t.at) < 7.0:
-				return t.to
-	return ""
-
-
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("trip") and trip_dest() != "":
-		get_viewport().set_input_as_handled()
-		trip.emit(trip_dest())
-		return
 	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_look.x = wrapf(_look.x - e.relative.x * 0.003, -PI, PI)
 		_look.y = clampf(_look.y + e.relative.y * 0.003, -0.3, 0.9)
@@ -131,7 +115,7 @@ func _physics_process(dt: float) -> void:
 		var target := Input.get_axis("right", "left") * STEER_MAX / (1.0 + absf(v) / 7.0)
 		steering = move_toward(steering, target, STEER_RATE * dt)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
-		get_tree().call_group("hud", "show_prompt", ("E: get out" + ("     F: drive to " + trip_dest() if trip_dest() != "" else "")) if absf(v) < EXIT_SPEED else "")
+		get_tree().call_group("hud", "show_prompt", "E: get out" if absf(v) < EXIT_SPEED else "")
 	else:
 		engine_force = 0.0
 		brake = BRAKE   # parked

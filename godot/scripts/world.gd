@@ -1,0 +1,314 @@
+class_name World
+extends Node
+## The seamless world (godot/WORLD_DESIGN.md): the mountain inn scene is the root and never leaves; the car, the keeper, the
+## HUD and the sky are its own. The mountain road and the town street are zones streamed in beside it, in the inn's own space:
+## the road model is built there (build_road.py), and the street goes where the road's `TownAt` empty says. Zones load on a
+## worker thread (`ResourceLoader.load_threaded_request`, then the scene is instanced off the main thread too), so driving
+## from the inn to town never fades or stops. `GameState.travel` is only for the title and sleeping now.
+## Flags after `--`: `--road` starts in the car at the road's first bay; `--check` with `--inn`, `--road` or `--world` drives
+## the autopilot to the town's bay (see README.md, "Checks").
+
+const ROAD := "res://scenes/mountain_road.tscn"
+const TOWN := "res://scenes/main.tscn"
+const TOWN_LOAD := 0.55        ## the town starts loading when the car is this far along the road...
+const TOWN_DROP := 0.25        ## ...and is dropped again when it is back before this (by the inn)
+const SOLID := preload("res://scripts/static_collision.gd")
+const STRIP := ["Car", "Player", "HUD", "WorldEnvironment", "Sun"]   ## a zone's own copies of what the world root has
+const PIECE := 6               ## a zone is added back in branches of about this many nodes...
+const FEED_US := 4000          ## ...for up to this long each frame
+const HITCH_BUDGET_MS := 60.0  ## --world --check: no frame while driving may take longer than this
+const CHECK_SECONDS := 120.0
+const ROAD_HALF := 3.4         ## the car's centre stays this close to the road's centreline
+const LOOK_AHEAD := 7.0
+const DRIVE_X := 3.0           ## the inn's driveway centre (mountain_inn.gd, build_inn_yard.py DX)
+
+var args := OS.get_cmdline_user_args()
+var road: Node3D = null        ## mountain_road.gd once streamed in
+var town: Node3D = null        ## main.gd (the street) once streamed in
+var car: VehicleBody3D
+var player: CharacterBody3D
+var _pending := {}             ## path -> "loading" | "instancing" while a zone streams in
+var _built := {}               ## path -> the instanced zone, waiting to be added on the main thread
+var _tasks := {}               ## path -> WorkerThreadPool task instancing it
+var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
+var _town_in: Node3D = null    ## the town while its pieces go in; `town` once all are
+
+# autopilot (checks and road shots): the whole way from where the car starts to the town's bay
+var path: Array[Vector3] = []
+var path_s: Array[float] = []
+var autopilot := false
+var _lat0 := 0.0
+var _lat1 := 0.0
+var _near := 0
+var _t := 0.0
+var _worst_lat := 0.0
+var _worst_lat_at := 0.0
+var _worst_up := 1.0
+var _worst_ms := 0.0
+var _worst_at := ""
+var _top := 0.0
+var _last_us := 0
+var _scene: Node
+var _done := false
+var _drive_from := 0.0
+
+
+func _init(car_: VehicleBody3D, player_: CharacterBody3D) -> void:
+	name = "World"
+	car = car_
+	player = player_
+
+
+func _ready() -> void:
+	_scene = get_tree().current_scene
+	if "--road" in args:   # the road is needed right away: the car starts on it
+		_add_zone(ROAD, (load(ROAD) as PackedScene).instantiate())
+		var a: Vector3 = road.tangent(road.path_s[0] + 9.0)
+		car.global_transform = Transform3D(Basis.looking_at(a), road.park_start + Vector3.UP * 0.35)
+		player.global_position = road.park_start - a.cross(Vector3.UP) * 2.6 + a * 2.5 + Vector3.UP * 0.1
+		player.look_at_from_position(player.global_position, Vector3(car.global_position.x, player.global_position.y, car.global_position.z), Vector3.UP)
+	else:
+		_stream(ROAD)
+	if "--check" in args or "--shots" in args and "--road" in args:
+		_start_autopilot.call_deferred()
+
+
+## Ask for a zone on a worker thread; _process adds it when it is ready.
+func _stream(p: String) -> void:
+	if _pending.has(p) or (p == ROAD and road) or (p == TOWN and town):
+		return
+	_pending[p] = "loading"
+	ResourceLoader.load_threaded_request(p, "PackedScene", true)
+
+
+func _instance_on_thread(p: String, packed: PackedScene) -> void:
+	var z := packed.instantiate()   # not in the tree yet, so this is safe off the main thread
+	for n in STRIP:
+		var c := z.get_node_or_null(n)
+		if c:
+			z.remove_child(c)
+			c.free()
+	if z.has_method("prepare_zone"):
+		z.prepare_zone()
+	for n in z.find_children("*", "Node3D", true, false):   # the colliders too, the slow part of a zone's _ready
+		if n.get_script() == SOLID:
+			SOLID.build(n)
+			n.prebuilt = true
+	if p == TOWN:   # added a few pieces a frame (_feed): the whole street at once was a 140 ms hitch
+		var pieces: Array = []
+		_split(z, pieces)
+		z.set_meta("pieces", pieces)
+	_built[p] = z
+
+
+## Detach `node`'s branch into pieces of about PIECE nodes, parents before children, so _feed can add them back over frames.
+## Only plain nodes (and prebuilt colliders) are taken apart: a scripted node may read its children in _ready.
+func _split(node: Node, out: Array) -> void:
+	for c in node.get_children():
+		out.append([node, c, c.owner])
+		c.owner = null   # back in _feed: owners must be ancestors when a node is added
+		node.remove_child(c)
+		var plain: bool = c.get_script() == null or c.get_script() == SOLID
+		if plain and c.find_children("*", "", true, false).size() > PIECE:
+			_split(c, out)
+
+
+## Add detached pieces back until this frame's budget is spent.
+func _feed() -> void:
+	var t0 := Time.get_ticks_usec()
+	while not _pieces.is_empty() and Time.get_ticks_usec() - t0 < FEED_US:
+		var pc: Array = _pieces.pop_front()
+		pc[0].add_child(pc[1])
+		pc[1].owner = pc[2]
+	if _pieces.is_empty():
+		town = _town_in
+		print("world: the town is all in at %.1f s" % (Time.get_ticks_msec() / 1000.0))
+
+
+func _add_zone(p: String, z: Node3D) -> void:
+	z.set("zone", true)   # mountain_road.gd / main.gd: no sky, car, keeper or checks of their own
+	if p == TOWN:
+		z.transform = road.town_at
+		_town_in = z
+		_pieces = z.get_meta("pieces")
+	else:
+		road = z
+	var t0 := Time.get_ticks_usec()
+	add_child(z)
+	_pending.erase(p)
+	print("world: %s streamed in at %.1f s (%.0f ms on the main thread)" % [z.name, Time.get_ticks_msec() / 1000.0, (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+func _drop_zone(p: String) -> void:
+	if p == TOWN and town:
+		town.queue_free()
+		town = null
+		_town_in = null
+		print("world: the town dropped")
+
+
+func _process(_dt: float) -> void:
+	var now := Time.get_ticks_usec()
+	if _last_us and autopilot:
+		var ms := (now - _last_us) / 1000.0
+		if ms > _worst_ms:
+			_worst_ms = ms
+			_worst_at = "%.0f m along" % (path_s[_near] if path_s.size() else 0.0)
+	_last_us = now
+	if not _pieces.is_empty():
+		_feed()
+	for p in _pending.keys():
+		if _pending[p] == "loading" and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
+			_pending[p] = "instancing"
+			_tasks[p] = WorkerThreadPool.add_task(_instance_on_thread.bind(p, ResourceLoader.load_threaded_get(p)))
+		elif _pending[p] == "instancing" and WorkerThreadPool.is_task_completed(_tasks[p]):
+			WorkerThreadPool.wait_for_task_completion(_tasks.get(p))
+			_tasks.erase(p)
+			_add_zone(p, _built[p])
+			_built.erase(p)
+			break   # one zone a frame
+	if road:   # the town streams in past about half the road and goes again back by the inn
+		var f: float = road.progress(car.global_position)
+		if f > TOWN_LOAD and not _town_in:
+			_stream(TOWN)
+		elif f < TOWN_DROP and town:
+			_drop_zone(TOWN)
+
+
+# ------------------------------------------------------------ the autopilot (checks, road shots): pure pursuit, only W/S/A/D
+
+func _start_autopilot() -> void:
+	while road == null:
+		await get_tree().process_frame
+	var from_inn := "--road" not in args
+	if from_inn:   # the inn's driveway, from the wagon's bay to where the road starts
+		for z in range(14, 52, 2):
+			path.append(Vector3(DRIVE_X, 0, z))
+	for q in road.path:
+		path.append(q)
+	if not from_inn:
+		path = path.slice(3)
+	var t: Vector3 = road.tangent(road.path_s[-1])
+	for x in range(1, 10):   # on into the street, to the bay at its middle (main.gd BAYS, x 0)
+		path.append(road.path[-1] + t * x * 2.0)
+	var s := 0.0
+	for i in path.size():
+		if i > 0:
+			s += Vector2(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z).length()
+		path_s.append(s)
+	_lat0 = _lateral(car.global_position, 0)
+	var bay: Vector3 = road.town_at * Vector3(0, 0, 2.25)
+	_lat1 = _lateral(bay, path.size() - 1)
+	autopilot = true
+	if "--check" in args:
+		Engine.time_scale = 4.0   # headless runs real time otherwise; 4 physics ticks a frame, same steps
+	_t = 0.0
+	_drive_from = 2.5 if "--shots" in args else 0.0
+	car.interact(player)   # in the real game this is E near the car
+	if "--shots" in args:
+		var shots: Node = load("res://tools/shots.gd").new()
+		shots.dir = args[args.find("--shots") + 1]
+		shots.shots = road.shot_list()
+		add_child(shots)
+
+
+
+func _lateral(p: Vector3, i: int) -> float:
+	var j := clampi(i, 1, path.size() - 2)
+	var t := path[j + 1] - path[j - 1]
+	t.y = 0
+	return (p - path[i]).dot(t.normalized().cross(Vector3.UP))
+
+
+func _tangent_at(i: int) -> Vector3:
+	var j := clampi(i, 1, path.size() - 2)
+	var t := path[j + 1] - path[j - 1]
+	t.y = 0
+	return t.normalized()
+
+
+## index of the path point nearest the car (searched from a hint, so a hairpin never snaps to the wrong stretch)
+func _nearest(p: Vector3) -> int:
+	var best := INF
+	for i in range(maxi(0, _near - 6), mini(path.size(), _near + 25)):
+		var d := Vector2(p.x - path[i].x, p.z - path[i].z).length()
+		if d < best:
+			best = d
+			_near = i
+	return _near
+
+
+func _physics_process(dt: float) -> void:
+	if not autopilot:
+		return
+	_t += dt
+	for a in ["forward", "back", "left", "right"]:
+		Input.action_release(a)
+	if _t < _drive_from:
+		Input.action_press("back")
+		return
+	var i := _nearest(car.global_position)
+	var s := path_s[i]
+	var total: float = path_s[-1]
+	var end := path[-1] + _tangent_at(path.size() - 1).cross(Vector3.UP) * _lat1
+	var to_end := Vector2(car.global_position.x - end.x, car.global_position.z - end.z).length()
+	var v: float = car.forward_speed()
+	if to_end < 4.0 or i == path.size() - 1:
+		if v > 0.6:
+			Input.action_press("back")   # stop in the bay
+	elif total - s < 45.0 and v > 3.5:
+		Input.action_press("back")      # roll in slowly
+	elif total - s >= 45.0 or v < 3.0:
+		Input.action_press("forward")
+	var lat := _lat0 * (1.0 - smoothstep(2.0, 14.0, s)) + _lat1 * smoothstep(total - 30.0, total - 8.0, s)
+	var j := mini(path.size() - 1, i + int(LOOK_AHEAD / 2.0))
+	var aim := path[j] + _tangent_at(j).cross(Vector3.UP) * lat
+	var local := car.global_transform.affine_inverse() * aim
+	var ang := atan2(local.x, -local.z)
+	if not "--no-steer" in args:
+		Input.action_press("right" if ang > 0.0 else "left", clampf(absf(ang) / 0.5, 0.0, 1.0))
+	if "--check" in args:
+		_judge(i, s, total, to_end, lat)
+
+
+func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> void:
+	var p := car.global_position
+	var lat := absf(_lateral(p, i) - lat_aim)
+	if lat > _worst_lat:
+		_worst_lat = lat
+		_worst_lat_at = s
+	_worst_up = minf(_worst_up, car.global_basis.y.dot(Vector3.UP))
+	_top = maxf(_top, car.linear_velocity.length())
+	if get_tree().current_scene != _scene:
+		_fail("the scene changed while driving (%s)" % get_tree().current_scene)
+	elif GameState.get_children().any(func(c): return c is CanvasLayer):
+		_fail("a fade came up while driving")
+	elif lat > (ROAD_HALF if s > 36.0 and s < total - 36.0 else ROAD_HALF + 3.0):   # pulling out of and into the bays is wider
+		_fail("the car left the road (%.1f m off its line at %.0f m along, %.1f s)" % [lat, s, _t])
+	elif _worst_up < 0.5:
+		_fail("the car tipped over at %.0f m along (up %.2f)" % [s, _worst_up])
+	elif _t > CHECK_SECONDS:
+		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay)" % [CHECK_SECONDS, s, total, to_end])
+	elif to_end < 3.0 and car.linear_velocity.length() < 0.6 and not _done:
+		_done = true
+		autopilot = false
+		for a in ["forward", "back", "left", "right"]:
+			Input.action_release(a)
+		car.get_out()
+		var out := player.global_position.distance_to(p)
+		if out > 3.0 or car.driving:
+			_fail("getting out of the car put the keeper %.1f m away" % out)
+		elif town == null:
+			_fail("parked in town, but the town never streamed in")
+		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
+			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
+		else:
+			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f km/h), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 3.6, _worst_up, _worst_ms, _worst_at])
+			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
+			get_tree().quit(0)
+
+
+func _fail(why: String) -> void:
+	push_error("CHECK FAILED: " + why)
+	autopilot = false
+	get_tree().quit(1)

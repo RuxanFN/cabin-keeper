@@ -8,13 +8,30 @@ extends Node3D
 
 const SMALL := 2.2   ## longest side, in metres, under which a mesh is collided as a convex hull
 
+var prebuilt := false   ## world.gd built the colliders on its worker thread before this entered the tree
+
 
 func _ready() -> void:
-	for m in find_children("*", "MeshInstance3D", true, false):
+	if not prebuilt:
+		build(self)
+
+
+## Colliders for every mesh under `root`. Works off the tree too (world.gd streams zones in on a worker thread), so the
+## scale comes from the transforms up the branch, not the global one.
+static func build(root: Node) -> void:
+	for m in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		if mi.mesh == null:
 			continue
-		var size := mi.mesh.get_aabb().size * mi.global_transform.basis.get_scale()
+		var sc := Vector3.ONE
+		var n: Node = mi
+		while n is Node3D:
+			sc *= (n as Node3D).transform.basis.get_scale()
+			n = n.get_parent()
+		var size := mi.mesh.get_aabb().size * sc
+		if mi.has_meta("solid_box"):   # a stand-in building nobody enters (main.gd prepare_zone)
+			_box(mi)
+			continue
 		if maxf(size.x, maxf(size.y, size.z)) < SMALL:
 			# Raw hulls: simplifying took ~24 ms each (over 30 s for the inn's 1,412 small meshes). Flat ones (planks, the stump
 			# top) fail in Jolt as raw hulls ("Hull building failed"), so they get a thin box of their bounds instead.
