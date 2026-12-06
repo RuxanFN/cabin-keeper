@@ -42,7 +42,20 @@ func _swap_all() -> void:
 					mat_by_name[mat] = _make((mat as BaseMaterial3D).albedo_color, false)
 				mi.set_surface_override_material(i, mat_by_name[mat])
 				swapped += 1
+			elif mat != null and mat.resource_name == "OutSnow" and _tuft(mi):   # 1.0: the grass tufts' and branches' snow is the yard's (pileMat)
+				if not mat_by_name.has("pile"):
+					mat_by_name["pile"] = _make(Color("EFF3FA"), false)
+				mi.set_surface_override_material(i, mat_by_name["pile"])
+				swapped += 1
 	_feed()
+
+
+static func _tuft(n: Node) -> bool:
+	while n != null:
+		if String(n.name).begins_with("Prop_grass") or String(n.name).begins_with("Prop_branch"):
+			return true
+		n = n.get_parent()
+	return false
 
 
 func all_materials() -> Array:

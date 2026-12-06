@@ -53,9 +53,10 @@ func _keep_light_in() -> void:
 
 
 func _ready() -> void:
+	add_to_group("fire")
 	_light = get_parent().get_node("Hearth")
-	_light_home = _light.position
 	_keep_light_in()
+	_light_home = _light.position
 	_build_flames()
 	_build_embers()
 	_build_sparks()
@@ -142,8 +143,8 @@ func _fire_label() -> String:
 		return ""
 	var w: int = int(GameState.n.get("wood", 0))
 	if w > 0 and not _holding_wood():
-		return "Hold firewood to feed the fire (%d left)" % w
-	return "E: add firewood (%d left)" % w if w > 0 else "The fire wants wood: split a log from the woodpile"
+		return "Hold firewood to feed the fire"
+	return "E: add firewood" if w > 0 else "The fire needs firewood"
 
 
 ## The firewood has to be in your mittens, not just in the stack (hotbar: number keys or Q).
@@ -195,6 +196,8 @@ func set_door(open: bool) -> void:
 	_door_block.collision_layer = 0 if open else DOOR_BLOCK
 	if _door_swing:
 		_door_swing.keeper_open = open
+	if open:   # 1.0 toggleDoor: whoever is knocking walks in through the open door
+		get_tree().call_group("guests_mgr", "let_in")
 
 
 # ---------------------------------------------------------------- the sim (1.0 simulate)

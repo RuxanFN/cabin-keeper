@@ -96,8 +96,8 @@ func _prompt() -> String:
 	if not GameState.has_up("telescope"):
 		return ""
 	if seated:
-		return "E: stand up from the eyepiece"
-	return "E: look through the telescope (%s)" % ("%d of %d constellations found" % [found_count(), CONSTS.size()] if dark() else "cloudy or light: try another night")
+		return "E: stand up"
+	return "E: use the telescope"
 
 
 func _use(p: Node3D) -> void:

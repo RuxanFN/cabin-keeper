@@ -270,6 +270,16 @@ func _find_curtains() -> void:
 		u.label = func(): return ("E: open the curtains" if _shut(i) else "E: draw the curtains") if _aimed(u) else ""
 		u.used.connect(func(_p): toggle_curtain(i))
 		g.add_child(u)
+		for side in [_curtains[-1].l, _curtains[-1].r]:   # and on each panel itself: looking at the cloth works, not only the glass
+			if side == null:
+				continue
+			var su := Usable.new()
+			su.position = _local_box(side).get_center()   # a child of the panel, so it follows it as it gathers and spreads
+			su.radius = 2.6
+			su.pick_radius = 0.5
+			su.label = func(): return ("E: open the curtains" if _shut(i) else "E: draw the curtains") if _ray_on(side) else ""
+			su.used.connect(func(_p): toggle_curtain(i))
+			side.add_child(su)
 
 
 ## Like 1.0's look ray: only offered while the crosshair is on it, so a curtain never outbids the chair beside you.
@@ -279,6 +289,37 @@ func _aimed(u: Node3D) -> bool:
 		return false
 	var rel: Vector3 = u.global_position - cam.global_position
 	return rel.normalized().dot(-cam.global_basis.z) > 0.975
+
+
+## The panel's mesh bounds in its own space.
+static func _local_box(n: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	var meshes: Array = n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D:
+		meshes.append(n)
+	for mi in meshes:
+		var rel := Transform3D.IDENTITY if mi == n else Hands._rel(mi as Node3D, n)
+		var bb: AABB = rel * (mi as MeshInstance3D).get_aabb()
+		out = bb if first else out.merge(bb)
+		first = false
+	return out
+
+
+## Is the crosshair on this panel (the look ray through its bounds)?
+func _ray_on(n: Node3D) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or GameState.ui_open or not n.is_visible_in_tree():
+		return false
+	var inv := n.global_transform.affine_inverse()
+	var from: Vector3 = inv * cam.global_position
+	var to: Vector3 = inv * (cam.global_position - cam.global_basis.z * 3.0)
+	if not _boxes.has(n):
+		_boxes[n] = _local_box(n).grow(0.03)
+	return (_boxes[n] as AABB).intersects_segment(from, to) != null
+
+
+var _boxes := {}   ## panel -> its bounds, measured once
 
 
 func toggle_curtain(i: int) -> void:
@@ -321,7 +362,7 @@ func _plant_label(key: String) -> String:
 		return ""
 	if GameState.n.get("log", false) or GameState.n.get("crate", false):
 		return "Your arms are full"
-	return "E: pick up %s   G sets it down" % PLANTS[key]
+	return "E: pick up %s" % PLANTS[key]
 
 
 ## Every plant at its saved spot (or its 1.0 home); the one in your arms stays there.
@@ -345,7 +386,7 @@ func carrying() -> String:
 
 
 func pick_up(key: String) -> void:
-	if _carry != "" or not _plants.has(key) or _plant_label(key) != "E: pick up %s   G sets it down" % PLANTS[key]:
+	if _carry != "" or not _plants.has(key) or _plant_label(key) != "E: pick up %s" % PLANTS[key]:
 		return
 	var cam: Camera3D = get_tree().get_first_node_in_group("player").cam
 	_carry = key

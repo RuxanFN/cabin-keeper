@@ -53,6 +53,22 @@ func _ready() -> void:
 	settings_panel.settings_changed.connect(func(_k): pass)
 	_settings_btn.pressed.connect(func(): show_tab("audio"))
 	show_main()
+	for b in find_children("*", "BaseButton", true, false):   # every button in the menu, Settings and Guide clicks
+		_clicky(b)
+	get_tree().node_added.connect(func(n): if n is BaseButton and is_ancestor_of(n): _clicky(n))   # Guide rows built later
+
+
+var clicks := 0   ## counted for the check
+
+
+func _clicky(b: BaseButton) -> void:
+	if not b.pressed.is_connected(_click):
+		b.pressed.connect(_click)
+
+
+func _click() -> void:
+	clicks += 1
+	Sfx.play("tick", null, 0.9)
 
 
 func _gap(h: float) -> Control:

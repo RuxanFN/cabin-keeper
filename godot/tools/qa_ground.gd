@@ -20,6 +20,10 @@ func _ground(at: Vector3, skip: Array) -> float:
 	return INF
 
 
+func ps_open_door(fire: Node) -> void:   # as the keeper's E on the door does
+	fire.toggle_door()
+
+
 static func _rel(n: Node3D, top: Node3D) -> Transform3D:
 	var t := Transform3D.IDENTITY
 	while n != null and n != top:
@@ -42,6 +46,25 @@ func _ready() -> void:
 		if e is Node3D:
 			var gp: Vector3 = e.global_position
 			print("QA GROUND %-16s (%.1f, %.1f) base %.3f ground %.3f gap %+.3f" % [extra, gp.x, gp.z, gp.y, _ground(gp, []), gp.y - _ground(gp, [])])
+	var vis_l := get_parent().get_children().filter(func(c): return c is Visitors)
+	if not vis_l.is_empty():   # the snowman and the supply crates: their lowest point against the ground under it
+		GameState.g["crates"] = 3
+		vis_l[0].place_crates()
+		await get_tree().physics_frame
+		var low_list: Array = vis_l[0].crates.duplicate()
+		var sm := inn.find_child("Item_snowman", true, false)
+		if sm:
+			low_list.append(sm)
+		for n in low_list:
+			var lo := INF
+			for m in (n as Node3D).find_children("*", "MeshInstance3D", true, false):
+				var mi := m as MeshInstance3D
+				var bb := mi.global_transform * mi.get_aabb()
+				for k in 8:
+					lo = minf(lo, bb.get_endpoint(k).y)
+			var gp: Vector3 = n.global_position
+			var gy := _ground(gp, [])
+			print("QA LOW %-16s (%.2f, %.2f) lowest %.3f ground %.3f gap %+.3f" % [n.name, gp.x, gp.z, lo, gy, lo - gy])
 	for parent_name in ["OutsideProps"]:
 		var par := inn.get_node_or_null(parent_name)
 		if par == null:
@@ -85,6 +108,215 @@ func _ready() -> void:
 		for t in [6, 25]:
 			await get_tree().create_timer(t - (6 if t == 25 else 0)).timeout
 			print("QA CHEAT after %d s: states %s at %s" % [t, gm.guests.map(func(x): return x.state), gm.guests.map(func(x): return Vector2(x.position.x, x.position.z).snapped(Vector2.ONE * .1))])
+	if OS.get_environment("QA_CLOCK") != "":   # the clock runs with the notebook open (1.0 stays in 'play'), stops in the pause menu
+		var n: Dictionary = GameState.n
+		n["day"] = 20.0
+		n["open"] = true
+		n["time"] = 60.0
+		NightClock.hold = -1.0
+		var nb := get_tree().get_first_node_in_group("notebook")
+		var t0: float = n.time
+		if nb:
+			nb.open_book()
+		await get_tree().create_timer(3.0, true, false, true).timeout
+		print("QA CLOCK notebook open %s: %.2f s of night in 3 real s, reads %s" % [nb != null and nb.open, float(n.time) - t0, NightClock.clock_text()])
+		if nb:
+			nb.close()
+		GameState.ui_open = true   # as the pause menu does
+		var t1: float = n.time
+		await get_tree().create_timer(2.0, true, false, true).timeout
+		print("QA CLOCK paused: %.2f s of night in 2 real s" % (float(n.time) - t1))
+		GameState.ui_open = false
+		NightClock.hold = hour
+	if OS.get_environment("QA_SCOPE") != "":   # sit at the telescope and stand, again and again, turning during the blends; then W must walk where you look
+		var sc: Node = get_parent().find_children("*", "", true, false).filter(func(c): return c is Scope)[0]
+		var pl: Node3D = get_parent().get_node("Player")
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		pl.cam.make_current()
+		var worst := 0.0
+		for round_i in 5:
+			pl.global_position = inn.to_global(Scope.SEAT + Vector3(0.6 * (round_i % 2), 0.1, 1.0))
+			pl.rotation.y = round_i * 1.3
+			await get_tree().physics_frame
+			sc._use(pl)
+			for f in 20:   # look about while the view eases down to the eyepiece
+				var mm := InputEventMouseMotion.new()
+				mm.relative = Vector2(14, -3)
+				Input.parse_input_event(mm)
+				await get_tree().physics_frame
+			await get_tree().create_timer(0.8).timeout
+			sc._use(pl)   # stand
+			for f in 20:
+				var mm := InputEventMouseMotion.new()
+				mm.relative = Vector2(-9, 2)
+				Input.parse_input_event(mm)
+				await get_tree().physics_frame
+			await get_tree().create_timer(0.8).timeout
+			var p0: Vector3 = pl.global_position
+			Input.action_press("forward")
+			await get_tree().create_timer(0.5).timeout
+			Input.action_release("forward")
+			var moved: Vector3 = pl.global_position - p0
+			var look: Vector3 = -pl.cam.global_basis.z
+			var ang := rad_to_deg(Vector2(moved.x, moved.z).angle_to(Vector2(look.x, look.z)))
+			worst = maxf(worst, absf(ang))
+			print("QA SCOPE round %d: moved %.2f m, %.1f deg off the view, cam local yaw %.3f" % [round_i, Vector2(moved.x, moved.z).length(), ang, pl.cam.rotation.y])
+		print("QA SCOPE worst %.1f deg" % worst)
+		get_tree().quit()
+		return
+	if OS.get_environment("QA_FROST") != "":   # freeze the panes, rub a band clear on the front one: the rub loops while the cloth moves, stops on release
+		var fr: Frost = inn.get_node("Frost") if inn.has_node("Frost") else inn.find_children("*", "", true, false).filter(func(c): return c is Frost)[0]
+		fr.cheat()
+		await get_tree().create_timer(0.5).timeout
+		Sfx.played.clear()
+		var keeper: Node3D = get_parent().get_node("Player")
+		keeper.global_position = inn.to_global(Vector3(-1.7, 0.1, 2.2))
+		for round_i in 2:
+			var press := InputEventMouseButton.new()
+			press.button_index = MOUSE_BUTTON_LEFT
+			press.pressed = true
+			Input.parse_input_event(press)
+			fr.qa_hold = true   # _update_wipe ends the wipe when the button is up
+			fr.start_wipe({"wi": 0, "u": 0.3, "v": 0.5 - round_i * 0.2, "mirror": false})
+			for f in 40:
+				fr._move(Vector2(9 if (f / 10) % 2 == 0 else -9, 0))
+				await get_tree().process_frame
+				if f == 20:
+					print("QA FROST round %d rubbing: loop playing %s at %.1f dB" % [round_i, fr._rub.playing, fr._rub.volume_db])
+			await get_tree().create_timer(0.5).timeout
+			print("QA FROST round %d cloth still: loop playing %s at %.1f dB" % [round_i, fr._rub.playing, fr._rub.volume_db])
+			var up := InputEventMouseButton.new()
+			up.button_index = MOUSE_BUTTON_LEFT
+			Input.parse_input_event(up)   # frost._input ends the wipe on this release
+			fr.qa_hold = false
+			await get_tree().process_frame
+			print("QA FROST round %d released: loop playing %s, squeaks %d, scribbles %d, front level %.2f" % [round_i, fr._rub.playing, int(Sfx.played.get("squeak", 0)), int(Sfx.played.get("scribble", 0)), fr.panes[0].level])
+	if OS.get_environment("QA_SIGN") != "":   # look at the door sign from indoors (no prompt, E does nothing), then from the porch
+		var pl: Node3D = get_parent().get_node("Player")
+		GameState.n["open"] = false
+		for side in [["inside", Vector3(2.0, 0.1, 2.2), 0.0], ["porch", Vector3(2.0, 0.1, 4.6), PI]]:
+			pl.global_position = inn.to_global(side[1])
+			pl.rotation = Vector3(0, side[2], 0)   # rotation 0 looks along -z; PI along +z... aim at the sign
+			var to: Vector3 = inn.to_global(Vector3(2.0, 1.1, 3.45)) - pl.cam.global_position
+			pl.rotation.y = atan2(-to.x, -to.z)
+			pl.cam.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			pl._pick_target()
+			var tgt: Node = pl._target
+			var lab: String = tgt.label.call() if tgt else ""
+			if tgt:
+				tgt.interact(pl)
+			print("QA SIGN %s: prompt '%s', open after E %s" % [side[0], lab, GameState.n.get("open")])
+		get_tree().quit()
+		return
+	if OS.get_environment("QA_GATE") != "":   # walk out through the gate and back twice: it opens as the keeper comes, shuts behind
+		var fence: YardFence = inn.get_node("YardFence")
+		var pl: Node3D = get_parent().get_node("Player")
+		Sfx.played.clear()
+		for trip in 2:
+			for k in 24:   # 6 m in 6 s, along the gate's middle
+				var z := lerpf(8.2, 14.2, k / 23.0) if trip == 0 else lerpf(14.2, 8.2, k / 23.0)
+				pl.global_position = inn.to_global(Vector3(2.46, 0.3, z))
+				await get_tree().create_timer(0.25).timeout
+				if k % 4 == 0:
+					print("QA GATE trip %d z %.1f open %.2f" % [trip, z, fence.open])
+			await get_tree().create_timer(2.5).timeout
+			print("QA GATE trip %d after: open %.2f, clacks %d" % [trip, fence.open, int(Sfx.played.get("thock", 0))])
+		get_tree().quit()
+		return
+	if OS.get_environment("QA_DOOR") != "":   # a guest knocks, the keeper opens the door, the guest walks in through the doorway
+		var gm: Guests = get_parent().find_children("*", "", true, false).filter(func(c): return c is Guests)[0]
+		var fire: Node = get_tree().get_first_node_in_group("fire")
+		fire.set_door(false)
+		GameState.n["open"] = true
+		NightClock.hold = 21.0
+		var ch: Cheats = Cheats.new()
+		get_tree().root.add_child(ch)
+		await get_tree().process_frame
+		ch._who.select(0)
+		ch._press("spawn")
+		var g: Guest = gm.guests[gm.guests.size() - 1]
+		for i in 900:
+			if g.state == "knocking":
+				break
+			await get_tree().create_timer(0.1).timeout
+		print("QA DOOR knocking %s at %s door open %s" % [g.state == "knocking", g.position, GameState.n.doorOpen])
+		var hinge: Node3D = fire._door_swing.hinge
+		print("QA DOOR hinge at %s (inn %s)" % [hinge.global_position, inn.to_local(hinge.global_position)])
+		var cam := Camera3D.new()
+		cam.fov = 60
+		get_parent().add_child(cam)
+		cam.look_at_from_position(inn.to_global(Vector3(3.6, 1.6, 6.2)), inn.to_global(Vector3(2.0, 1.0, 3.2)))
+		cam.make_current()
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud is CanvasItem:
+			hud.visible = false
+		await _snap("door_0_knock.png")
+		ps_open_door(fire)
+		print("QA DOOR after open: %s" % g.state)
+		var last := g.position
+		var maxjump := 0.0
+		var shot := 0
+		var t := 0.0
+		while g.state == "arriving" and t < 40.0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			var d := Vector2(g.position.x - last.x, g.position.z - last.z).length()
+			if d > maxjump:
+				maxjump = d
+				print("QA DOOR step %.3f at %s t %.2f vis %s sit_a %s" % [d, g.position, t, g.visible, g.sit_a != null])
+			if (shot == 0 and absf(g.position.z - 3.3) < 0.25) or (shot == 1 and g.position.z < 2.6):
+				print("QA DOOR pass z %.2f x %.2f y %.3f hinge rot %.2f" % [g.position.z, g.position.x, g.position.y, hinge.rotation.y])
+				await _snap("door_%d.png" % (shot + 1))
+				shot += 1
+			last = g.position
+		print("QA DOOR end state %s after %.1f s, largest step per frame %.3f m" % [g.state, t, maxjump])
+		await _snap("door_3_seated.png")
+		g.say("Oh, it's lovely and warm in here. Thank you for letting me in!")   # the speech bubble in 1.0's Nunito
+		var say := Visitors.Say.new()
+		inn.add_child(say)
+		say.position = g.position + Vector3(-0.9, 1.6, 0.6)
+		say.say(["A polar bear huffs at the steps."])
+		cam.look_at_from_position(inn.to_global(g.position + Vector3(0.4, 1.9, 2.4)), inn.to_global(g.position + Vector3(-0.3, 1.7, 0)))
+		cam.make_current()
+		await get_tree().create_timer(3.0).timeout
+		await _snap("say_bubble.png")
+		get_tree().quit()
+		return
+	if OS.get_environment("QA_SHOVEL") != "":   # the keeper digs the path with the real scoop: snow on the blade, the HOLD bar, the finish
+		var ps: PorchSnow = inn.get_node("PorchSnow")
+		var pl: Node3D = get_parent().get_node("Player")
+		GameState.g["hasShovel"] = true
+		GameState.n["sel"] = "shovel"
+		GameState.n["handsFree"] = false
+		pl.global_position = inn.to_global(Vector3(2.35, 0.05, 9.4))
+		pl.rotation = Vector3(0, 0, 0)
+		pl.cam.rotation.x = -0.75
+		pl.cam.make_current()
+		for f in 6:
+			await get_tree().process_frame
+		ps.start_scoop()
+		var shots := {0.2: "shovel_load", 0.3: "shovel_lift", 0.5: "shovel_bar"}
+		while not ps._scoop.is_empty():
+			for k in shots.keys():
+				if ps._scoop.t >= k:
+					var lump := pl.hands.held.find_child("lump", true, false) as Node3D if pl.hands.held else null
+					print("QA SHOVEL t %.2f lump %s scale %.2f bar want %s frac %.2f" % [ps._scoop.t, lump != null and lump.visible, lump.scale.x if lump else 0.0, ps.bar.want, ps.bar.frac])
+					await _snap(shots[k] + ".png")
+					shots.erase(k)
+			await get_tree().process_frame
+		var played0: int = Sfx.played.get("combop8", 0)
+		var z := 5.5   # then clear the rest of the path through shovel_at (the scoop's own bite)
+		while z < 11.2:
+			for x in [2.0, 2.35, 2.7]:
+				ps.shovel_at(Vector3(x, 0, z), 0.0)
+			z += 0.45
+		print("QA SHOVEL path %.2f clear, milestone %s, finish chime played %d, bar word '%s'" % [ps.clear_area.path, GameState.n.snowMs.path, Sfx.played.get("combop8", 0) - played0, ps.bar.word])
+		await get_tree().create_timer(0.3).timeout
+		await _snap("shovel_done.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("QA_DEER") != "":   # a real reindeer walks in, so its own hoof trail is in the views
 		var vs := get_parent().get_children().filter(func(c): return c is Visitors)
 		if not vs.is_empty():

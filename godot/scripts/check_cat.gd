@@ -73,7 +73,7 @@ func _run(host: Node) -> String:
 	_stand_by(Vector3(1.0, 0, 0.4))
 	await _frames(3)
 	var p := _cat.usable.prompt_for(_player)
-	if not p.begins_with("E: Pet"):
+	if not p.begins_with("E: pet"):
 		return "pet prompt was '%s'" % p
 	for i in 3:
 		_cat.usable.interact(_player)
@@ -157,7 +157,7 @@ func _run(host: Node) -> String:
 	_player.global_position = _inn.to_global(k.o.position + Vector3(.7, 0.05, 0))
 	await _frames(3)
 	var kp := _cat.kittens.usable.prompt_for(_player)
-	if not kp.begins_with("E: Pet"):
+	if not kp.begins_with("E: pet"):
 		return "kitten prompt was '%s'" % kp
 	_cat.kittens.usable.interact(_player)
 	if k.name == "" or GameState.g.kittenNames[0] != k.name:

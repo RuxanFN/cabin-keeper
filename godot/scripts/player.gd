@@ -49,7 +49,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			_lmb_down = true
 		elif _lmb_down:
 			_lmb_down = false
-			if _target and GameState.n.get("sel", "") not in ["shovel", "axe"]:   # those dig and swing on the press
+			var used: bool = GameState.n.get("clickUsed", false)   # the shovel dug or the axe rose on this press (1.0 shovelPress/chopPress)
+			GameState.n["clickUsed"] = false
+			if _target and not used:
 				get_viewport().set_input_as_handled()
 				qa_clicks += 1
 				_target.interact(self)
@@ -205,16 +207,28 @@ func _camera(dt: float, walking: bool) -> void:
 	_step_ease *= pow(0.0005, dt)
 	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b, 0)
 	if _blend.is_empty():
+		if cam.rotation.y != 0.0 or cam.rotation.z != 0.0:
+			cam.rotation = Vector3(cam.rotation.x, 0.0, 0.0)   # the camera only ever pitches on the body; a yaw left on it turned WASD round
 		return
+	# The blend draws the camera between where it was and where it now belongs. The target is the camera's own pitch-only
+	# pose on the body, rebuilt every frame: blending toward cam.global_transform itself fed last frame's in-between yaw back
+	# in, so it never left, and after the telescope (sat facing PI) W walked backwards.
+	var pitch := cam.rotation.x
+	if _blend.has("wrote_x"):
+		pitch = float(_blend.pitch) + (cam.rotation.x - float(_blend.wrote_x))   # keep any mouse pitch made since the last frame
+	cam.basis = Basis.from_euler(Vector3(pitch, 0.0, 0.0))
 	_blend.t += dt
 	var k := clampf(_blend.t / BLEND, 0.0, 1.0)
 	var e := k * k * (3.0 - 2.0 * k)
 	var now := cam.global_transform
 	var from: Transform3D = _blend.from
-	var rot := Quaternion(from.basis).slerp(Quaternion(now.basis), e)
-	cam.global_transform = Transform3D(Basis(rot), from.origin.lerp(now.origin, e) - Vector3.UP * sin(k * PI) * 0.04)   # a little settle in the middle
 	if k >= 1.0:
 		_blend = {}
+		return
+	var rot := Quaternion(from.basis).slerp(Quaternion(now.basis), e)
+	cam.global_transform = Transform3D(Basis(rot), from.origin.lerp(now.origin, e) - Vector3.UP * sin(k * PI) * 0.04)   # a little settle in the middle
+	_blend.pitch = pitch
+	_blend.wrote_x = cam.rotation.x
 
 
 ## CharacterBody3D won't climb steps on its own: if a low edge blocks the way but the path is clear a step higher, hop up.
@@ -233,8 +247,8 @@ func _step_up(motion: Vector3) -> void:
 		return   # no head room, or too tall: a wall
 	var land := KinematicCollision3D.new()
 	var over := up.translated(ahead)
-	if not test_move(over, Vector3.DOWN * STEP, land) or land.get_normal().y < 0.8:
-		return   # a corner or a slope (the Christmas tree's cone, a rock), not a step: stepping onto it wedged the keeper there
+	if not test_move(over, Vector3.DOWN * STEP, land) or land.get_normal().y < 0.3:   # the capsule lands on a corner: oblique normal
+		return
 	var owner_ := land.get_collider_shape() as CollisionShape3D
 	if owner_ and owner_.shape is ConvexPolygonShape3D:
 		return   # furniture and props (static_collision.gd hulls): 1.0 never let you climb them, and a run of steps put you on the bookshelf under the roof

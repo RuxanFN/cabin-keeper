@@ -75,7 +75,7 @@ func _run(vs: Visitors, player: Node3D, inn: Node3D) -> String:
 	if int(g.crates) != 2 or vs.crates.size() != 2 or int(g.crateOrder) != 0:
 		return "after unloading: %d crates by the steps (%d nodes), %d still on order; wanted 2, 2, 0" % [g.crates, vs.crates.size(), g.crateOrder]
 	for i in 2:
-		var spot: Array = Visitors.CRATE_SPOTS[i]
+		var spot: Array = vs.crate_spot(i)
 		var c: Node3D = vs.crates[i]
 		if absf(c.position.x - spot[0]) > 0.01 or absf(c.position.y - spot[1]) > 0.01:
 			return "crate %d lies at %s, not its spot %s" % [i, c.position, spot]
@@ -150,7 +150,7 @@ func _porch(vs: Visitors, kind: String) -> String:
 			n["bowl"] = true
 			n["sel"] = "bowl"
 			n["bowlDish"] = "stew"
-	if vs.porch._label().find("E: Give") != 0:
+	if vs.porch._label().find("E: give") != 0:
 		return "%s shows '%s' with its food in your hands" % [kind, vs.porch._label()]
 	var coins := int(g.coins)
 	var fed := vs.porch.fed_count

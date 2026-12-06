@@ -91,7 +91,8 @@ func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
 func _fmt(p: Array) -> String:
 	if p.is_empty():
 		return ""
-	return ("" if p[2] else "E: ") + p[0] + (" · " + p[1] if p[1] != "" else "")
+	var head: String = p[0] if p[2] else "E: " + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
+	return head + (" · " + p[1] if p[1] != "" and String(p[1]).length() <= 14 else "")   # only a short status (42%, golden: now!) rides along; the how-to lives in the notebook
 
 
 func _n() -> Dictionary:
@@ -355,10 +356,10 @@ func _take_cookies() -> void:
 	elif d <= 0.13:
 		n["cookies"] = made
 		n["cookieQ"] = "perfect" if int(n.get("ovenPerf", 0)) >= 4 else "good"
-		pads.art.burst(103, 40, "perfect")
 		Sfx.combo(4, true)
 		if n.cookieQ == "perfect":
 			Sfx.jackpot()
+		pads.art.burst(103, 40, "perfect")
 		note(("GOLDEN AND PERFECT! %d %s · guests will love these" if n.cookieQ == "perfect" else "GOLDEN! %d warm %s") % [made, nm])
 	elif d <= 0.3:
 		n["cookies"] = made

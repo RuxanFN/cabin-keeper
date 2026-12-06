@@ -43,9 +43,9 @@ func _ready() -> void:
 	if sm:
 		_shovel.add_child(sm)
 	add_child(_shovel)
-	_spot(BLOCK, "hasAxe", "axe", "E: pick up the axe", "E: sink the axe back into the block",
+	_spot(BLOCK, "hasAxe", "axe", "E: pick up the axe", "E: put the axe back",
 		"You take the axe. Scroll, press Q or a number key to switch what you hold.", "You sink the axe back into the block.")
-	_spot(SHOVEL_AT, "hasShovel", "shovel", "E: take the snow shovel", "E: lean the shovel back here",
+	_spot(SHOVEL_AT, "hasShovel", "shovel", "E: take the shovel", "E: put the shovel back",
 		"You take the snow shovel. Look down at the snow and hold left click to dig.", "You lean the shovel back against the wall.")
 
 

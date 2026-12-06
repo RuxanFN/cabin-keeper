@@ -148,8 +148,8 @@ func _label() -> String:
 	if p == null or ph == "out" or ph == "off" or ph == "due":
 		return ""
 	if ph == "linger" and GameState.n.get("bowl") and not fed and GameState.n.get("sel") == "bowl":
-		return "E: Give Hob the bowl · he will tip"
-	return "E: Talk to Hob"
+		return "E: give Hob the bowl"
+	return "E: talk to Hob"
 
 
 func _flat(o: Node3D) -> Vector2:
@@ -252,7 +252,7 @@ func carry_at() -> Vector3:
 
 
 func spot() -> Array:
-	return Visitors.CRATE_SPOTS[mini(int(GameState.g.get("crates", 0)), Visitors.CRATE_SPOTS.size() - 1)]
+	return host.crate_spot(mini(int(GameState.g.get("crates", 0)), Visitors.CRATE_SPOTS.size() - 1))
 
 
 func _face(to: Vector2, dt: float) -> void:

@@ -116,6 +116,7 @@ func open_book() -> void:
 	_sig = 0
 	_last_tick = float(Time.get_ticks_msec()) + 250.0   # let it come up before the first tick
 	GameState.ui_open = true
+	GameState.n["nbOpen"] = true   # the night clock keeps running while you read (1.0 stays in 'play')
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # a cursor to click the tabs with
 	GameState.g.get_or_add("learned", {})["notebook"] = true
 
@@ -127,6 +128,7 @@ func close() -> void:
 	open = false
 	hover_tab = -1
 	GameState.ui_open = false
+	GameState.n["nbOpen"] = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 

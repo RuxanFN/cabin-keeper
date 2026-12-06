@@ -10,6 +10,7 @@ extends RefCounted
 ## shortcut: reputation gates (tier1, tier3, cork, herbs) stay closed until the reputation PR; they show under --all-up.
 
 const LIBS := ["cabin", "furniture", "decor", "extras", "items", "props"]
+const FERNS := preload("res://assets/frost_ferns.png")   ## 1.0's three frost-fern patterns (tools/frost_ferns.html)
 const MARKERS := ["Flame", "Wax", "Brass", "MugA", "MugB"]   ## hidden table pieces the 1.0 game swaps for a real candle and mugs
 const U := Vector3.ONE
 
@@ -32,7 +33,7 @@ const PLACES := [
 	["furniture:Item_armchair", Vector3(1.45, 0, -0.85), -2.4203, U, "", true],   # chair() turned toward the fire: atan2(-x, -2.5 - z)
 	["furniture:Item_rocker", Vector3(-1.75, 0, -1.15), 2.2305, U, "", true],
 	["furniture:Item_xmastree", Vector3(3.3, 0, 2.35), 0.0, U, "", true],
-	["furniture:Item_snowman", Vector3(3.85, 0, 7.5), -2.75, U, "", true],   # the yard snowman (1.0 collider 3.4-4.3 x 7.05-7.95)
+	["furniture:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "", true],   # the yard snowman (1.0 collider 3.4-4.3 x 7.05-7.95); the yard is at -.06 here and his bottom ball sits ~9 cm into it, packed, not perched
 	["furniture:Item_coattree", Vector3(1.12, 0, 2.48), 0.3, U, "", true],
 	["items:Item_chest", Vector3(0.38, 0, 2.68), PI, U, "", true],
 	["items:Item_coat", Vector3(-0.08, 1.8, 2.875), 0.0, U, "", false],
@@ -64,7 +65,7 @@ const PLACES := [
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 2.7), -PI / 2, U, "", true],
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 1.72), -PI / 2, U, "potty2", true],
 	["props:Prop_sauna", Vector3(-6.5, 0, -6.0), PI / 2, U, "sauna", true],
-	["decor:Decor_woodsled", Vector3(1.9, 0, 7.0), 0.6, U, "sled", true],
+	["decor:Decor_woodsled", Vector3(-0.35, 0, 6.55), 0.15, U, "sled", true],   # 2.0: right of the chopping stump (seen from the porch), off the path where 1.0 had it (1.9, 7.0)
 	["extras:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
 ]
 ## the three windows: [axis, wall coordinate, o = {c, w, y0, y1}] as WIN_FRONT/LEFT/RIGHT; curtain rod position and yaw
@@ -120,6 +121,12 @@ func build(solid: bool) -> void:
 	var bed := model.find_child("Item_bed", true, false)
 	if bed:
 		BedQuilt.dress(bed)   # 1.0's draped quilt and puffed pillows (port PR 23)
+	var cot := model.find_child("Item_cot", true, false)
+	if cot:   # 1.0 dressCabin: the cot's blob pillow swapped for the same puffed pillow as the bed's
+		BedQuilt.swap_pillows(cot, "Pillow", [[Vector3(0, 0.47, -0.75), 0.0, Vector3(0.5, 0.14, 0.3)]])
+	var loft := model.find_child("Prop_loft", true, false)
+	if loft:   # 2.0: the loft's pillow too, so every pillow in the cabin is the one shape
+		BedQuilt.swap_pillows(loft, "LoftPillow", [])
 	_tree_glow()
 	_string_lights()
 	_peg_rail()
@@ -396,6 +403,8 @@ func _windows() -> void:
 		var fm := ShaderMaterial.new()
 		fm.shader = shader
 		fm.set_shader_parameter("level", 0.5)
+		fm.set_shader_parameter("ferns", FERNS)
+		fm.set_shader_parameter("pat", frost.size())   # each pane its own pattern, as 1.0 seeds them
 		frost.append(fm)
 		f.material_override = fm
 		f.position = at.call(c, cy, -s * 0.02)
@@ -680,37 +689,23 @@ func _small_lamps() -> void:
 			bb.position = Vector3(x, y - 0.04, -2.14)
 			garland.add_child(bb)
 	_gated.append({"node": garland, "gate": "garland"})
-	var lamp := Node3D.new()                          # the reading lamp at the armchair's elbow
+	var lamp := clone("decor:Decor_lamp")              # the reading lamp at the armchair's elbow (build_decor.py)
+	if lamp == null:
+		return
 	lamp.name = "ReadingLamp"
 	lamp.position = Vector3(1.42 + 0.63, 0, -0.58 - 0.37)
 	model.add_child(lamp)
-	var dark := _std(Color("2A211C"))
-	for part in [[0.13, 0.15, 0.03, 0.015], [0.03, 0.05, 1.25, 0.62]]:
-		var pm := MeshInstance3D.new()
-		var pc := CylinderMesh.new()
-		pc.top_radius = part[0]
-		pc.bottom_radius = part[1]
-		pc.height = part[2]
-		pc.radial_segments = 10
-		pm.mesh = pc
-		pm.material_override = dark
-		pm.position = Vector3(0, part[3], 0)
-		lamp.add_child(pm)
-	var shade := MeshInstance3D.new()
-	var sc := CylinderMesh.new()
-	sc.top_radius = 0.11
-	sc.bottom_radius = 0.17
-	sc.height = 0.2
-	sc.radial_segments = 8
-	shade.mesh = sc
-	var sm := _std(Color("F2D49A"))
-	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	sm.emission_enabled = true
-	sm.emission = Color("F2B45C")
-	sm.emission_energy_multiplier = 0.8
-	shade.material_override = sm
-	shade.position = Vector3(0, 1.3, 0)
-	lamp.add_child(shade)
+	for m in lamp.find_children("*", "MeshInstance3D", true, false):   # the shade and bulb glow warm, as 1.0's shade did
+		var mi := m as MeshInstance3D
+		for k in mi.mesh.get_surface_count():
+			var n := mat_name(mi, k)
+			if n == "LampShade" or n == "LampBulb":
+				var gm := (mi.mesh.surface_get_material(k) as StandardMaterial3D).duplicate() as StandardMaterial3D
+				gm.emission_enabled = true
+				gm.emission = Color("F2B45C") if n == "LampShade" else Color("FFD89A")
+				gm.emission_energy_multiplier = 0.8 if n == "LampShade" else 2.0
+				gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+				mi.set_surface_override_material(k, gm)
 	_gated.append({"node": lamp, "gate": "nookfire"})
 
 

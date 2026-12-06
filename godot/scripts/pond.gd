@@ -330,7 +330,7 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 	rk.rotation.y = -PI / 2.0 + 0.2
 	add_child(rk)
 	var u := _usable(rk.position + Vector3(0, 0.7, 0), 2.0, 0.6)
-	u.label = func(): return "" if GameState.g.get("hasRod") else "E: take Ada's fishing rod"
+	u.label = func(): return "" if GameState.g.get("hasRod") else "E: take the fishing rod"
 	u.used.connect(func(_p):
 		if GameState.g.get("hasRod"):
 			return
@@ -374,8 +374,8 @@ func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock:
 	var u := _usable(b.position + Vector3(0, 0.5, 0), 1.4, 0.6)
 	u.label = func():
 		if GameState.n.get("brazier"):
-			return "Brazier: stay close and keep warm"
-		return "E: light the brazier (a log)"
+			return "The brazier is lit"
+		return "E: light the brazier"
 	u.used.connect(func(_p): light_brazier())
 
 
