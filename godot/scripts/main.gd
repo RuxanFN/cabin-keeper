@@ -3,7 +3,6 @@ extends Node3D
 ## Run with `-- --check` (see README.md) to quit with exit code 0 once the guest is inside, or 1 if they never get there.
 
 const CAR := preload("res://scenes/car.tscn")
-const DRIVE_CAR := preload("res://scenes/drive_car.tscn")
 const PERSON := preload("res://scenes/person.tscn")
 const CHECK_TIMEOUT := 260.0   # the whole inn chain, one more check each port PR
 const BAYS := [-11.0, -5.5, 0.0, 5.5, 11.0]   ## bay centres along the street (x)
@@ -20,13 +19,30 @@ var _arrivals: Array = []   ## bays where a guest got inside, for --check
 var _departed := 0
 var _inn_done := false   ## the inn checks (use, rooms, player, guests) have all passed
 var _check := "--check" in OS.get_cmdline_user_args()
-@onready var nav: NavigationRegion3D = $Nav
-@onready var inn: Node3D = $Nav/Inn
+var zone := false   ## set by world.gd when the street is streamed in at the end of the mountain road: just the town, no checks or guests yet
+@onready var nav: NavigationRegion3D = get_node_or_null("Nav")   ## (streamed in as a zone, the street's pieces come after this)
+@onready var inn: Node3D = get_node_or_null("Nav/Inn")
+
+
+## world.gd calls this on its worker thread, before the town enters the tree: the street's inn becomes the cabin's shell
+## only (porch, walls, door, with colliders), not a second playable inn with its own fire, cat and kitchen.
+## shortcut: the town's inn is the spike's stand-in; Christian's town inn (phase 4) replaces it.
+func prepare_zone() -> void:
+	var stand_in := $Nav/Inn
+	stand_in.set_script(preload("res://scripts/static_collision.gd"))
+	for c in stand_in.get_node("Model").get_children():
+		if String(c.name) not in ["Cabin_shell", "Cabin_porch", "Item_door"]:
+			stand_in.get_node("Model").remove_child(c)
+			c.free()
+	(stand_in.get_node("Model/Cabin_shell") as Node).set_meta("solid_box", true)   # its trimesh took Jolt 63 ms to build; nobody goes in yet
 
 
 func _ready() -> void:
-	if GameState.trip_from == "" and ("--road" in OS.get_cmdline_user_args() or "--inn" in OS.get_cmdline_user_args()):   # `-- --road` / `-- --inn` start there instead
-		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_road.tscn" if "--road" in OS.get_cmdline_user_args() else "res://scenes/mountain_inn.tscn")
+	if zone:
+		return   # shortcut: the streamed-in town has no guest cars yet (car.gd and the bays assume the street at the origin); the town PRs add them
+	var a := OS.get_cmdline_user_args()
+	if "--road" in a or "--inn" in a or "--world" in a:   # these start in the seamless world, whose root is the mountain inn
+		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_inn.tscn")
 		return
 	inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
 	var chopping := Chopping.new()   # woodpile and block (port PR 5); the yard pines stand on the street here, so none
@@ -37,12 +53,6 @@ func _ready() -> void:
 	nav.bake_navigation_mesh(false)
 	if nav.navigation_mesh.get_polygon_count() == 0:
 		push_error("The navmesh baked empty: guests cannot walk")
-	var by_car := GameState.trip_from == "road"
-	GameState.trip_from = ""
-	if by_car:
-		_arrive_by_car()
-		_guest_loop()
-		return
 	if _check:
 		_check_shop()
 		_check_player_walks_in()
@@ -174,27 +184,6 @@ func _check_player_walks_in() -> void:
 		await _check_inn_use()
 
 
-## Driven in from the mountain road: the wagon parks in the bay by the curb facing the way home, the keeper stands at its door.
-## F at the west end of the street drives back up (the road scene parks the car at its far bay).
-func _arrive_by_car() -> void:
-	var car: VehicleBody3D = DRIVE_CAR.instantiate()
-	add_child(car)
-	car.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0.45, 2.25))   # nose toward -X, the road home
-	car.trips = [{"to": "road", "at": Vector3(-17, 0, 2.0)}]
-	car.trip.connect(func(_dest): GameState.travel("res://scenes/mountain_road.tscn", "town"))
-	$Player.global_position = Vector3(0, 0.3, 4.4)
-	$Player.look_at_from_position($Player.global_position, Vector3(0, 0.3, 2.25), Vector3.UP)
-	if _check:
-		await get_tree().create_timer(2.5).timeout
-		var ok: bool = car.global_position.distance_to(Vector3(0, 0.1, 2.25)) < 1.5 and car.global_position.y > -0.2 and not car.driving
-		if ok:
-			print("CHECK OK: drove from the mountain road into town, the wagon is parked in the bay")
-			get_tree().quit(0)
-		else:
-			push_error("CHECK FAILED: the wagon is at %s after the drive into town" % car.global_position)
-			get_tree().quit(1)
-
-
 ## The prompt the player would see at `at` (what _pick_target would offer), and the node offering it.
 func _offer(player: Node3D, at: Vector3) -> Array:
 	player.global_position = at
@@ -293,6 +282,11 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	bad = await load("res://scripts/check_sky.gd").new().run(self)
+	if bad != "":
+		return _use_fail(bad)
+	player.process_mode = Node.PROCESS_MODE_DISABLED   # the car check presses W/A/S
+	bad = await load("res://scripts/check_car.gd").new().run(self)
+	player.process_mode = Node.PROCESS_MODE_INHERIT
 	if bad != "":
 		return _use_fail(bad)
 	_inn_done = true   # all inn checks passed (the sky check runs last: it speeds time up)

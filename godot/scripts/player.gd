@@ -43,6 +43,19 @@ func _ready() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if GameState.ui_open:
 		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		# 1.0: a left click uses what the crosshair is on, like E. Only a click whose press nobody else took (a minigame, the shovel) counts.
+		if e.pressed:
+			_lmb_down = true
+		elif _lmb_down:
+			_lmb_down = false
+			var used: bool = GameState.n.get("clickUsed", false)   # the shovel dug or the axe rose on this press (1.0 shovelPress/chopPress)
+			GameState.n["clickUsed"] = false
+			if _target and not used:
+				get_viewport().set_input_as_handled()
+				qa_clicks += 1
+				_target.interact(self)
+		return
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -132,6 +145,8 @@ func _physics_process(dt: float) -> void:
 	_camera(dt, true)
 
 
+var _lmb_down := false
+var qa_clicks := 0   ## left-click interactions done, for tools/qa_click.gd
 var _snow: Node = null
 ## 1.0 `sink`: wading through deep snow on the porch and path slows you by up to 42%.
 func _wade() -> float:
@@ -157,7 +172,7 @@ func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
 			_free_t = 0.4
 			if not test_move(global_transform, Vector3.ZERO):
 				_last_free = global_position
-	if _stuck_t < 1.0 or not test_move(global_transform, Vector3.ZERO):
+	if _stuck_t < 1.0 or not _wedged():
 		return
 	_stuck_t = 0.0
 	for r in [0.35, 0.7, 1.1, 1.6, 2.2]:
@@ -171,6 +186,17 @@ func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
 		global_position = _last_free
 
 
+## Sunk into something, or touching on every side (a capsule caught between small hulls reports no overlap but cannot
+## move any way): only then is the keeper moved, never for simply walking into a wall.
+func _wedged() -> bool:
+	if test_move(global_transform, Vector3.ZERO):
+		return true
+	for v in [Vector3(0.06, 0, 0), Vector3(-0.06, 0, 0), Vector3(0, 0, 0.06), Vector3(0, 0, -0.06)]:
+		if not test_move(global_transform, v):
+			return false
+	return true
+
+
 ## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
 func _camera(dt: float, walking: bool) -> void:
 	var s: Dictionary = GameState.settings
@@ -181,16 +207,28 @@ func _camera(dt: float, walking: bool) -> void:
 	_step_ease *= pow(0.0005, dt)
 	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b, 0)
 	if _blend.is_empty():
+		if cam.rotation.y != 0.0 or cam.rotation.z != 0.0:
+			cam.rotation = Vector3(cam.rotation.x, 0.0, 0.0)   # the camera only ever pitches on the body; a yaw left on it turned WASD round
 		return
+	# The blend draws the camera between where it was and where it now belongs. The target is the camera's own pitch-only
+	# pose on the body, rebuilt every frame: blending toward cam.global_transform itself fed last frame's in-between yaw back
+	# in, so it never left, and after the telescope (sat facing PI) W walked backwards.
+	var pitch := cam.rotation.x
+	if _blend.has("wrote_x"):
+		pitch = float(_blend.pitch) + (cam.rotation.x - float(_blend.wrote_x))   # keep any mouse pitch made since the last frame
+	cam.basis = Basis.from_euler(Vector3(pitch, 0.0, 0.0))
 	_blend.t += dt
 	var k := clampf(_blend.t / BLEND, 0.0, 1.0)
 	var e := k * k * (3.0 - 2.0 * k)
 	var now := cam.global_transform
 	var from: Transform3D = _blend.from
-	var rot := Quaternion(from.basis).slerp(Quaternion(now.basis), e)
-	cam.global_transform = Transform3D(Basis(rot), from.origin.lerp(now.origin, e) - Vector3.UP * sin(k * PI) * 0.04)   # a little settle in the middle
 	if k >= 1.0:
 		_blend = {}
+		return
+	var rot := Quaternion(from.basis).slerp(Quaternion(now.basis), e)
+	cam.global_transform = Transform3D(Basis(rot), from.origin.lerp(now.origin, e) - Vector3.UP * sin(k * PI) * 0.04)   # a little settle in the middle
+	_blend.pitch = pitch
+	_blend.wrote_x = cam.rotation.x
 
 
 ## CharacterBody3D won't climb steps on its own: if a low edge blocks the way but the path is clear a step higher, hop up.
@@ -211,6 +249,9 @@ func _step_up(motion: Vector3) -> void:
 	var over := up.translated(ahead)
 	if not test_move(over, Vector3.DOWN * STEP, land) or land.get_normal().y < 0.3:   # the capsule lands on a corner: oblique normal
 		return
+	var owner_ := land.get_collider_shape() as CollisionShape3D
+	if owner_ and owner_.shape is ConvexPolygonShape3D:
+		return   # furniture and props (static_collision.gd hulls): 1.0 never let you climb them, and a run of steps put you on the bookshelf under the roof
 	var rise := STEP - land.get_travel().length()
 	if rise < 0.03:
 		return   # a seam or a lip the capsule already slides over

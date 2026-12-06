@@ -74,9 +74,14 @@ func _label(parent: Control, preset: int, offset: Vector2, align: int) -> Label:
 ## 1.0 `#prompt`: something you can use shows a little mouse with the left button lit, the action in pixel caps and a small line
 ## under it; something you cannot use yet is one dim line saying why. Usables hand over "E: verb (detail)" or a plain reason.
 func show_prompt(text: String) -> void:
+	var bar := get_tree().get_first_node_in_group("shovel_bar") as ShovelBar
+	if text == "" and bar and bar.want and not GameState.ui_open:
+		text = "E: Hold"   # 1.0: shovelling shows HOLD with the clearing bar when nothing usable is under the crosshair
 	if text == _prompt_text:
 		return
 	_prompt_text = text
+	if bar and _prompt.is_ancestor_of(bar):   # the bar goes home before the prompt is torn down
+		bar.reparent(bar.get_meta("home"), false)
 	for c in _prompt.get_children():
 		_prompt.remove_child(c)
 		c.queue_free()
@@ -115,7 +120,57 @@ func show_prompt(text: String) -> void:
 		sm.text = sub
 		sm.modulate.a = 0.85
 		act.add_child(sm)
+	if text == "E: Hold" and bar:   # `.sprog`, margin-top 3 under the HOLD line
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 1
+		act.add_child(gap)
+		bar.reparent(act, false)
 	_prompt.add_child(act)
+
+
+## 1.0 coinFly's picture: "+n" and a coin at 46% down the screen, popping up and floating away (`.coinfly`: Silkscreen 18
+## #FFD98A, shadow 0 2px 0 #2E1E1A and a warm 10px glow; 1.1s: in at .6 scale, 1.15 and up 14px at 20%, gone 70px up).
+## Only the picture: the caller pays the coins.
+func coin_fly(n: int) -> void:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 5)
+	var l := Label.new()
+	l.text = "+%d" % n
+	l.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 18))
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", Color("#FFD98A"))
+	l.add_theme_color_override("font_shadow_color", Color("#2E1E1A"))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	l.add_theme_color_override("font_outline_color", Color(1, 0.745, 0.35, 0.35))
+	l.add_theme_constant_override("outline_size", 6)
+	row.add_child(l)
+	var ic := TextureRect.new()
+	ic.texture = load("res://assets/px/coin.png")
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.custom_minimum_size = Vector2(20, 20)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ic)
+	_parts.get_parent().add_child(row)
+	row.reset_size()
+	var vp := row.get_viewport_rect().size
+	var base := Vector2((vp.x - row.size.x) / 2.0, vp.y * 0.46)
+	row.pivot_offset = row.size / 2.0
+	row.position = base
+	row.scale = Vector2.ONE * 0.6
+	row.modulate.a = 0.0
+	var tw := row.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(row, "modulate:a", 1.0, 0.22).set_ease(Tween.EASE_OUT)
+	tw.tween_property(row, "scale", Vector2.ONE * 1.15, 0.22).set_ease(Tween.EASE_OUT)
+	tw.tween_property(row, "position:y", base.y - 14.0, 0.22).set_ease(Tween.EASE_OUT)
+	tw.chain().set_parallel(true)
+	tw.tween_property(row, "modulate:a", 0.0, 0.88).set_ease(Tween.EASE_OUT)
+	tw.tween_property(row, "scale", Vector2.ONE, 0.88).set_ease(Tween.EASE_OUT)
+	tw.tween_property(row, "position:y", base.y - 70.0, 0.88).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_callback(row.queue_free)
 
 
 ## A short line at the top (1.0's toast, until the notebook takes them).

@@ -51,8 +51,8 @@ func _ready() -> void:
 		if s[3] == "pet":
 			cat.pet_t = 3.0
 			cat.mood = "happy"
-			for i in 4:
-				cat.hearts(cat.position + Vector3(0, .5 + i * .08, 0))
+			for i in 6:   # as pet() does
+				cat.hearts(cat.position + Vector3((randf() - .5) * .3, .45, (randf() - .5) * .3))
 		if s[3] == "kittens":
 			GameState.g.kittens = 2
 			cat.sync_kittens()
@@ -63,8 +63,16 @@ func _ready() -> void:
 			cat._bar.visible = false
 		if s[3] == "carry":
 			cat.carried = true
+		if s[2] == "sleep" and s[3] == "":   # her z's (1.0 spawnZ), three at different ages
+			for i in 3:
+				SleepZ.spawn(cat, cat.rig.head.global_position + Vector3(0, .12, 0), float(OS.get_environment("QA_ZS")) if OS.get_environment("QA_ZS") != "" else .65)
+				await get_tree().create_timer(0.6).timeout
 		if s[3] == "kittens":
 			await get_tree().create_timer(5.0).timeout
+		elif s[2] == "sleep" and s[3] == "":
+			pass
+		elif s[3] == "pet":
+			await get_tree().create_timer(0.45).timeout   # the glows halfway up
 		else:
 			await get_tree().create_timer(1.3).timeout
 		if s[3] == "carry":

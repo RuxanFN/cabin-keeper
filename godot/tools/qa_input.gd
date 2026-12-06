@@ -68,7 +68,7 @@ func _state(step: String, want_ui: bool) -> void:
 
 func run() -> void:
 	await get_tree().create_timer(2.0).timeout
-	GameState.travel("res://scenes/mountain_inn.tscn", "title")   # arrive the way Continue does, not in the wagon seat --inn starts in
+	GameState.travel("res://scenes/mountain_inn.tscn")   # arrive the way Continue does, not in the wagon seat --inn starts in
 	await get_tree().create_timer(8.0).timeout
 	player = get_tree().get_first_node_in_group("player")
 	get_tree().call_group("hud", "show")

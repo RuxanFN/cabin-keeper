@@ -1,0 +1,321 @@
+class_name RoadScatter
+## The road's seeded scenery (DriveSeed): trees by rules, roadside clutter and drifts. Runs on the zone's worker thread (mountain_road.gd
+## prepare_zone), reading the ground from the model's triangles (TerrainProbe). Every spot is checked against the same rules:
+## never on the road, its bays, the rails and fences, the bridge, the creek, a prop or another tree; keep a margin from the road;
+## the ground must exist and be gentle; each prop's footprint is sampled and the lowest point wins, so nothing floats.
+##   Trees: density follows the slope (steep ground thins out), a seeded noise field makes clearings that differ from day to day,
+##   young pines stand at the clearings' edges, birches by the creek. The model's TreeAt_* empties are the pool of old-growth spots.
+##   Clutter: fallen branches, woodpiles, a mailbox, sleds, runs of buried fence posts. Drifts bank up with the day's weather.
+
+const PROPS := preload("res://assets/models/road_props.glb")
+const MARGIN := 6.2            ## clutter keeps this far from the road's centreline (the banks and rails sit inside it)
+const BAY_CLEAR := 10.0        ## and this far from the parking bays
+const TREE_CAP := 1250
+const BLOCKERS := ["Road_rail", "Road_railsnow", "Road_fence", "Road_fencesnow", "Road_posts", "Road_bridge", "Road_bridgesnow",
+		"Road_bridgestone", "Road_signboard", "Road_signpost", "Road_berm"]   ## meshes whose vertices mark ground that is taken
+
+var road: Node3D                ## mountain_road.gd
+var probe := TerrainProbe.new()
+var weather := DriveSeed.weather()
+var placed: Array[Vector3] = []   ## trees and clutter put down so far (x, z, radius), for spacing
+var _blocked := {}              ## 2 m cells holding a rail, fence, bank or bridge vertex
+var _hard := {}                 ## 2 m cells holding a rail, fence or bridge vertex (the bank does not count)
+var _creek := {}                ## 3 m cells holding the creek ice
+var _creek_pts: Array[Vector2] = []
+var _taken := {}                ## 2 m cells holding a tree or a prop
+var _prop_marks: Array = []     ## [Vector2, radius] from the model's PropAt empties
+var _ground_mat: Material       ## the terrain's snow, for the drifts
+
+
+func _init(road_: Node3D) -> void:
+	road = road_
+	var model: Node3D = road.get_node("Ground/Road")
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var n := String(mi.name)
+		var xf: Transform3D = road._local_xf(mi)
+		var base := n.get_slice(".", 0)
+		if base in ["Road_terrain", "Road_terrainfar", "Road_surface", "Road_berm"]:
+			probe.add(mi.mesh, xf)
+			if base == "Road_terrain" and _ground_mat == null:
+				_ground_mat = mi.mesh.surface_get_material(0)
+		if base in BLOCKERS or base == "Road_creekice":
+			for si in mi.mesh.get_surface_count():
+				for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+					var p := xf * v
+					if base == "Road_creekice":
+						var c := Vector2i(floori(p.x / 3.0), floori(p.z / 3.0))
+						if not _creek.has(c):
+							_creek[c] = true
+							_creek_pts.append(Vector2(p.x, p.z))
+					else:
+						_blocked[Vector2i(floori(p.x / 2.0), floori(p.z / 2.0))] = true
+						if base != "Road_berm":
+							_hard[Vector2i(floori(p.x / 2.0), floori(p.z / 2.0))] = true
+	for kind in road.props_at:
+		if kind.begins_with("pond"):
+			continue
+		for xf: Transform3D in road.props_at[kind]:
+			var r := 1.5 if kind.begins_with("cover") else (8.0 if kind.contains("cabin") else 3.2 * maxf(xf.basis.get_scale().x, 1.0))
+			_prop_marks.append([Vector2(xf.origin.x, xf.origin.z), r])
+
+
+func _cell_has(grid: Dictionary, x: float, z: float, size: float, r: float) -> bool:
+	var k := ceili(r / size)
+	var cx := floori(x / size)
+	var cz := floori(z / size)
+	for i in range(-k, k + 1):
+		for j in range(-k, k + 1):
+			if grid.has(Vector2i(cx + i, cz + j)):
+				return true
+	return false
+
+
+func near_creek(x: float, z: float, r: float) -> bool:
+	return _cell_has(_creek, x, z, 3.0, r)
+
+
+func _near_placed(x: float, z: float, r: float) -> bool:
+	for a in range(-1, 2):
+		for b in range(-1, 2):
+			var cell: Vector2i = Vector2i(floori(x / 4.0) + a, floori(z / 4.0) + b)
+			if _taken.has(cell):
+				for q: Vector3 in _taken[cell]:
+					if Vector2(x - q.x, z - q.y).length() < r + q.z:
+						return true
+	return false
+
+
+func _take(x: float, z: float, r: float) -> void:
+	_taken.get_or_add(Vector2i(floori(x / 4.0), floori(z / 4.0)), []).append(Vector3(x, z, r))
+
+
+## Nearest road sample to (x, z): [index, distance].
+func _nearest(x: float, z: float) -> Array:
+	var best := INF
+	var bi := 0
+	for i in road.path.size():
+		var d := Vector2(x - road.path[i].x, z - road.path[i].z).length_squared()
+		if d < best:
+			best = d
+			bi = i
+	return [bi, sqrt(best)]
+
+
+## The rules every spot must pass (trees and clutter alike). `lat` is the least distance from the road's centreline.
+func ground_ok(x: float, z: float, lat: float, r: float, slope_max := 0.45) -> bool:
+	var ni := _nearest(x, z)
+	var i: int = ni[0]
+	if Vector2(x, z).length() < 45.0:
+		return false   # the inn's own yard and woods (forest.gd)
+	if ni[1] < lat or road.path_s[i] < 20.0 or road.path_s[i] > road.path_s[-1] - 45.0:
+		return false
+	if Vector2(x - road.park_start.x, z - road.park_start.z).length() < BAY_CLEAR or Vector2(x - road.park_end.x, z - road.park_end.z).length() < BAY_CLEAR:
+		return false
+	if _cell_has(_blocked, x, z, 2.0, r + 1.5) or near_creek(x, z, r + 3.0):
+		return false
+	for m in _prop_marks:
+		if Vector2(x, z).distance_to(m[0]) < m[1] + r:
+			return false
+	var h := probe.height(x, z)
+	if is_nan(h) or h < road.path[i].y - 1.4 or h > road.path[i].y + 4.0 or h < -4.0:
+		return false   # off the model, a drop below the road, a cliff above it, or down in the valley
+	return probe.slope(x, z) < slope_max
+
+
+## Ground an animal can stand on beside the road: it exists, is within a few metres of the road's height, not steep, and is clear of rails,
+## fences, the bridge and the creek.
+func walkable(x: float, z: float) -> bool:
+	var i: int = _nearest(x, z)[0]
+	var h := probe.height(x, z)
+	return not is_nan(h) and h - road.path[i].y > -5.0 and h - road.path[i].y < 3.5 and probe.slope(x, z) < 1.3 and not _cell_has(_hard, x, z, 2.0, 1.0) and not near_creek(x, z, 3.0)
+
+
+func fenced(x: float, z: float) -> bool:
+	return _cell_has(_hard, x, z, 2.0, 1.5)
+
+
+# ----------------------------------------------------------------------------------------------------------- trees
+
+## Replaces the hand-placed spread. Returns {kind: [Transform3D]} for Pines.plant (kinds 1..4 and "Tree_young") and `birches`.
+func trees() -> Dictionary:
+	var rng := DriveSeed.rng("trees")
+	var noise := FastNoiseLite.new()
+	noise.seed = rng.randi()
+	noise.frequency = 0.011
+	noise.fractal_octaves = 2
+	var spots := {1: [], 2: [], 3: [], 4: [], "Tree_young": [], "birch": []}
+	var count := [0]   # (a lambda copies plain ints)
+	var add := func(kind, xf: Transform3D, r: float):
+		spots[kind].append(xf)
+		_take(xf.origin.x, xf.origin.z, r)
+		count[0] += 1
+	var cands: Array = []
+	for n in road.get_node("Ground/Road").find_children("TreeAt_*", "Node3D", true, false):
+		cands.append([road._local_xf(n), int(String(n.name).split("_")[1])])
+	for c in cands:
+		var xf: Transform3D = c[0]
+		var o := xf.origin
+		var s_i: int = _nearest(o.x, o.z)[0]
+		var woods: bool = road.path_s[s_i] < 100.0
+		var f := 0.5 + 0.5 * noise.get_noise_2d(o.x, o.z)
+		var clear := 0.2 if woods else 0.36
+		var p := 1.0 - smoothstep(0.5, 1.1, probe.slope(o.x, o.z)) * 0.9
+		if f < clear:
+			p *= 0.06          # a clearing
+		elif f < clear + 0.1:
+			p *= 0.9           # its edge
+		if rng.randf() >= p or _cell_has(_blocked, o.x, o.z, 2.0, 1.2):
+			continue
+		if f >= clear and f < clear + 0.1 and rng.randf() < 0.75:   # young pines at the clearing's edge
+			add.call("Tree_young", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.3)), o), 1.2)
+		elif near_creek(o.x, o.z, 14.0) and rng.randf() < 0.55:
+			add.call("birch", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.25)), o), 1.0)
+		else:
+			add.call(c[1], xf, 1.3)
+	# infill: more old growth where the field is dense, birches round the creek
+	for _k in 700:
+		if count[0] >= TREE_CAP:
+			break
+		var i := rng.randi_range(0, road.path.size() - 1)
+		var side := 1.0 if rng.randf() < 0.5 else -1.0
+		var tg: Vector3 = road.tangent(road.path_s[i])
+		var g: Vector3 = road.path[i] + tg.cross(Vector3.UP) * side * rng.randf_range(8.0, 45.0)
+		if 0.5 + 0.5 * noise.get_noise_2d(g.x, g.z) < 0.5 or _near_placed(g.x, g.z, 3.2) or not ground_ok(g.x, g.z, 8.0, 1.0, 0.7):
+			continue
+		if Vector2(g.x, g.z).distance_to(Vector2(road.VALLEY.x, road.VALLEY.z)) < 34.0 or Vector2(g.x - road.town_at.origin.x, g.z - road.town_at.origin.z).length() < 34.0:
+			continue
+		var y := probe.height(g.x, g.z) - 0.05
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.4))
+		add.call(rng.randi_range(1, 4), Transform3D(b, Vector3(g.x, y, g.z)), 1.3)
+	if not _creek_pts.is_empty():
+		for _k in 260:
+			var c: Vector2 = _creek_pts[rng.randi_range(0, _creek_pts.size() - 1)]
+			var a := rng.randf() * TAU
+			var d := rng.randf_range(4.5, 13.0)
+			var q := c + Vector2(cos(a), sin(a)) * d
+			if _near_placed(q.x, q.y, 2.4) or not ground_ok(q.x, q.y, 7.5, 0.6, 0.7) or near_creek(q.x, q.y, 4.0):
+				continue
+			var y := probe.height(q.x, q.y) - 0.05
+			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.25))
+			add.call("birch", Transform3D(b, Vector3(q.x, y, q.y)), 1.0)
+			if spots["birch"].size() >= 90:
+				break
+	return spots
+
+
+# --------------------------------------------------------------------------------------------------------- clutter
+
+## {kind: [Transform3D]} for the roadside props. `sink` buries each prop in the day's snow; a footprint's lowest ground point is used.
+func clutter() -> Dictionary:
+	var rng := DriveSeed.rng("clutter")
+	var depth: float = weather.depth
+	var out := {}
+	var plant := func(kind: String, x: float, z: float, yaw: float, foot: float, sink: float, sc := 1.0) -> void:
+		var y := INF
+		for o in [Vector2.ZERO, Vector2(foot, 0), Vector2(-foot, 0), Vector2(0, foot), Vector2(0, -foot)]:
+			y = minf(y, probe.height(x + o.x, z + o.y))
+		out.get_or_add(kind, []).append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * sc), Vector3(x, y - sink, z)))
+		_take(x, z, foot + 0.4)
+	var spot := func(lat_lo: float, lat_hi: float, s_lo: float, s_hi: float, r: float, side := 0.0) -> Variant:
+		for _k in 60:
+			var i := rng.randi_range(0, road.path.size() - 1)
+			if road.path_s[i] < s_lo or road.path_s[i] > s_hi:
+				continue
+			var sd := side if side != 0.0 else (1.0 if rng.randf() < 0.5 else -1.0)
+			var tg: Vector3 = road.tangent(road.path_s[i])
+			var right := tg.cross(Vector3.UP)
+			var g: Vector3 = road.path[i] + right * sd * rng.randf_range(lat_lo, lat_hi)
+			if _near_placed(g.x, g.z, r) or not ground_ok(g.x, g.z, MARGIN, r):
+				continue
+			return [g, (road.path[i] - g).normalized(), tg, i]
+		return null
+	var last: float = road.path_s[-1]
+	for _k in roundi(lerpf(18.0, 8.0, depth)):   # fewer show once the snow is deep
+		var sp = spot.call(MARGIN, 16.0, 20.0, last - 45.0, 1.0)
+		if sp:
+			plant.call("Prop_branch%d" % rng.randi_range(1, 2), sp[0].x, sp[0].z, rng.randf() * TAU, 0.7, 0.03 + depth * 0.08, rng.randf_range(0.85, 1.3))
+	for _k in rng.randi_range(2, 3):
+		var sp = spot.call(7.0, 10.0, 40.0, last - 60.0, 1.2)
+		if sp:
+			plant.call("Prop_woodpile", sp[0].x, sp[0].z, atan2(sp[1].x, sp[1].z), 0.6, 0.02 + depth * 0.06)
+	var mb = spot.call(MARGIN, 7.2, 50.0, last * 0.7, 0.8, 1.0)   # the mailbox stands on the right, box turned to the road
+	if mb:
+		plant.call("Prop_mailbox", mb[0].x, mb[0].z, atan2(mb[1].x, mb[1].z), 0.25, 0.04 + depth * 0.1)
+	for kind in ["Prop_sledhay", "Prop_sledwood"]:
+		var sp = spot.call(8.0, 15.0, 30.0, last - 60.0, 1.4)
+		if sp:
+			plant.call(kind, sp[0].x, sp[0].z, atan2(sp[2].x, sp[2].z) + rng.randf_range(-0.5, 0.5), 0.55, 0.03 + depth * 0.08)
+	for _line in 2:   # a dead fence line: posts along the road, most of each one drowned
+		var sp = spot.call(9.0, 12.0, 30.0, last - 80.0, 1.0)
+		if sp == null:
+			continue
+		var i: int = sp[3]
+		var side := signf((sp[0] - road.path[i]).dot(sp[2].cross(Vector3.UP)))
+		var lat: float = (sp[0] - road.path[i]).length()
+		var s: float = road.path_s[i]
+		for k in rng.randi_range(4, 6):
+			s += rng.randf_range(3.0, 3.8)
+			var j := clampi(road.path_s.bsearch(s), 1, road.path.size() - 2)
+			var g: Vector3 = road.path[j] + road.tangent(s).cross(Vector3.UP) * side * (lat + rng.randf_range(-0.3, 0.3))
+			if _near_placed(g.x, g.z, 0.6) or not ground_ok(g.x, g.z, MARGIN, 0.5, 0.6):
+				continue
+			plant.call("Prop_fencepost%d" % rng.randi_range(1, 2), g.x, g.z, rng.randf() * TAU, 0.3, 0.05 + depth * 0.2)
+	return out
+
+
+# ---------------------------------------------------------------------------------------------------------- drifts
+
+## One mesh of low snow drifts banked along the verges: bigger and thicker the deeper and windier the day. Every vertex sits on the
+## ground (the rim a little under it), so none floats.
+func drifts() -> ArrayMesh:
+	var rng := DriveSeed.rng("drifts")
+	var w: float = weather.drift
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var made := 0
+	for _k in roundi(lerpf(8.0, 34.0, w)):
+		var i := rng.randi_range(0, road.path.size() - 1)
+		var tg: Vector3 = road.tangent(road.path_s[i])
+		var sd := 1.0 if rng.randf() < 0.5 else -1.0
+		var a := rng.randf_range(2.0, 4.5) * (0.6 + 0.8 * w)   # half-length along the road
+		var b := a * rng.randf_range(0.35, 0.55)
+		var top := lerpf(0.18, 0.8, w) * rng.randf_range(0.7, 1.2)
+		var g: Vector3 = road.path[i] + tg.cross(Vector3.UP) * sd * (MARGIN - 0.6 + b + rng.randf_range(0.0, 3.0))
+		if _near_placed(g.x, g.z, a * 0.7) or not ground_ok(g.x, g.z, MARGIN - 0.4 + b, a * 0.5, 0.5):
+			continue
+		var rings := [1.0, 0.7, 0.4, 0.0]
+		var segs := 10
+		var grid: Array = []
+		for ri in rings.size():
+			var row: PackedVector3Array = []
+			for si in (1 if rings[ri] == 0.0 else segs):
+				var ang := TAU * si / segs
+				var f: float = rings[ri]
+				var lx := cos(ang) * a * f
+				var lz := sin(ang) * b * f
+				var px := g.x + tg.x * lx + tg.z * lz * -1.0
+				var pz := g.z + tg.z * lx + tg.x * lz
+				var h := probe.height(px, pz)
+				if is_nan(h):
+					h = g.y
+				row.append(Vector3(px, h + top * pow(1.0 - f * f, 0.8) - (0.12 if ri == 0 else 0.0), pz))
+			grid.append(row)
+		for ri in 3:
+			var n0: PackedVector3Array = grid[ri]
+			var n1: PackedVector3Array = grid[ri + 1]
+			for si in segs:
+				var sj := (si + 1) % segs
+				if ri == 2:
+					for v: Vector3 in [n0[si], n1[0], n0[sj]]:
+						st.add_vertex(v)
+				else:
+					for v: Vector3 in [n0[si], n1[si], n0[sj], n0[sj], n1[si], n1[sj]]:
+						st.add_vertex(v)
+		_take(g.x, g.z, a * 0.7)
+		made += 1
+	if made == 0:
+		return null
+	st.generate_normals()
+	var mesh := st.commit()
+	mesh.surface_set_material(0, _ground_mat)
+	return mesh

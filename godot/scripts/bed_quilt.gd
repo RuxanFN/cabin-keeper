@@ -45,6 +45,36 @@ static func dress(bed: Node3D) -> void:
 		bed.add_child(pl)
 
 
+## Hide the meshes painted `mat_name` under `root` and put 1.0's puffed pillow (pillowGeo) in their place: at the given
+## [position, yaw, size] spots, or (none given) where each hidden pillow was, sized to it.
+static func swap_pillows(root: Node3D, mat_name: String, spots: Array) -> void:
+	var found := []
+	for m in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(i)
+			if mat and mat.resource_name == mat_name:
+				mi.visible = false
+				found.append(mi)
+				break
+	if spots.is_empty():
+		for mi in found:
+			var bb: AABB = Hands._rel(mi, root) * (mi as MeshInstance3D).get_aabb()
+			var wide := bb.size.x >= bb.size.z
+			spots.append([bb.get_center() - Vector3(0, bb.size.y * 0.1, 0), 0.0 if wide else PI / 2.0, Vector3(0.5, 0.14, 0.3)])
+	var pm := StandardMaterial3D.new()
+	pm.albedo_color = Color("#F7F1E6")
+	pm.roughness = 1.0
+	for s in spots:
+		var pl := MeshInstance3D.new()
+		pl.name = "PuffedPillow"
+		pl.mesh = _pillow(s[2].x, s[2].y, s[2].z)
+		pl.material_override = pm
+		pl.position = s[0]
+		pl.rotation.y = s[1]
+		root.add_child(pl)
+
+
 static func _bump(x: float, z: float) -> float:
 	return 0.018 * sin(x * 7.0) * sin(z * 5.0) + 0.02
 

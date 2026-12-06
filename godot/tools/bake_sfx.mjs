@@ -19,8 +19,10 @@ const c = html.indexOf('function owlHoot(k)'), d = html.indexOf('function update
 if (a < 0 || b < 0 || c < 0 || d < 0) throw new Error('1.0 audio section not found');
 const CODE = html.slice(a, b) + '\n' + html.slice(c, d);
 
+const ONLY = process.argv.slice(2);   // `node bake_sfx.mjs shovel_bite pinch`: bake just these and merge them into index.json
 const PAGE = `<!doctype html><pre id="log">baking...</pre><script>
 const CODE = ${JSON.stringify(CODE)};
+const ONLY = ${JSON.stringify(ONLY)};
 const SR = 32000;
 // [name, variants, seconds, call(S, i), setup]. S = {SFX, tone, noiseHit, owlHoot, wolfHowl}
 const PX = { x: 0, z: 0 };
@@ -44,7 +46,8 @@ const LIST = [
   ['whistle', 1, 3.5, S => S.SFX.whistle()], ['chime', 1, 2.5, S => S.SFX.chime()], ['purr', 1, 5, S => S.SFX.purr()],
   ['mrrp', 2, 1.5, S => S.SFX.meow('mrrp')], ['meow', 2, 1.8, S => S.SFX.meow('meow')], ['meow_long', 2, 2.4, S => S.SFX.meow('long')],
   ['blip', 3, .4, S => S.SFX.voice(440)], ['ding', 1, 2.5, S => S.SFX.ding()], ['munch', 3, 1, S => S.SFX.munch()],
-  ['scribble', 2, .8, S => S.SFX.scribble()], ['flip', 2, .8, S => S.SFX.flip()],
+  ['scribble', 2, .8, S => S.SFX.scribble()], ['squeak', 3, .5, S => S.noiseHit({ dur: .22, type: 'bandpass', freq: 2400 + Math.random() * 900, q: 1.6, vol: .045, buf: 'white', verb: .03 })],
+['flip', 2, .8, S => S.SFX.flip()],
   ['page_up', 2, 1, S => S.SFX.page(false)], ['page_down', 2, 1, S => S.SFX.page(true)], ['faint', 1, 6, S => S.SFX.faint()],
   ['owl_hoot', 2, 3.5, S => S.owlHoot(1)], ['wolf', 2, 8.5, S => S.wolfHowl(1)],
   ['strike', 1, 5, S => S.tone({ freq: 392, dur: 2.2, type: 'sine', vol: .045, verb: .55 }) || S.tone({ freq: 784, dur: 1.2, type: 'sine', vol: .045 * .3, verb: .55 })],
@@ -52,6 +55,23 @@ const LIST = [
 ];
 for (const [i, f] of [1568, 1760, 2093, 2349, 2637].entries())
   LIST.push(['windchime' + i, 1, 3.5, S => S.tone({ freq: f, dur: 1.5, vol: .03, verb: .45, a: .002 })]);
+
+// 1.0 game-feel notes shared by every minigame: comboNote(n, perfect), jackpotSound, the shovel's toss and the clear-section quarters
+for (let n = 0; n <= 14; n++) for (const perfect of [false, true])
+  LIST.push([(perfect ? 'combop' : 'combo') + n, 1, 1, S => { const f0 = 392 * Math.pow(2, n * 2 / 12);
+    S.tone({ freq: f0, dur: .22, type: 'triangle', vol: .09, verb: .25 }); S.tone({ t: .05, freq: f0 * (perfect ? 2 : 1.5), dur: .3, vol: .05, verb: .35 });
+    if (perfect) S.tone({ t: .1, freq: f0 * 3, dur: .35, vol: .025, verb: .5 }); }]);
+LIST.push(['jackpot', 1, 1.2, S => [784, 988, 1175, 1568, 1976].forEach((fq, i) => S.tone({ t: i * .06, freq: fq, dur: .5, type: 'triangle', vol: .07, verb: .5 }))]);
+for (let q = 1; q <= 3; q++)
+  LIST.push(['quarter' + q, 1, 1, S => [659, 784, 988].slice(0, q).forEach((fq, i) => S.tone({ t: i * .07, freq: fq, dur: .35, type: 'triangle', vol: .05, verb: .4 }))]);
+LIST.push(['thock', 1, .4, S => S.tone({ freq: 150, to: 90, dur: .14, type: 'triangle', vol: .09 })]);
+LIST.push(['shovel_toss', 1, .5, S => S.noiseHit({ dur: .22, type: 'bandpass', freq: 1200, q: .8, vol: .08, buf: 'white' })]);
+// 1.0 startScoop: the blade biting in (heavier in deep snow) and the steel edge scraping; deep = the snow level under the blade
+for (const [nm, deep] of [['shovel_bite', .3], ['shovel_bite_deep', .9]])
+  LIST.push([nm, 3, .5, S => { S.noiseHit({ t: .04, dur: .12 + deep * .08, type: 'lowpass', freq: 560 + Math.random() * 260, vol: .1 + deep * .06, buf: 'brown' });
+    S.noiseHit({ t: .06, dur: .09, type: 'bandpass', freq: 2400 + Math.random() * 900, q: 1.2, vol: .035, buf: 'white' }); }]);
+// 1.0 pinchSeason: the pinch hitting the broth, after the tick
+LIST.push(['pinch', 2, .5, S => S.noiseHit({ t: .15, dur: .12, type: 'bandpass', freq: 3200, q: 1, vol: .04, buf: 'white' })]);
 
 function makeCtx(sec) {
   const ctx = new OfflineAudioContext(1, Math.ceil(SR * sec), SR), A = { ctx };
@@ -82,6 +102,7 @@ const send = (name, blob) => fetch('/save?name=' + name, { method: 'POST', body:
 const index = {};
 (async () => {
   for (const [name, n, sec, call, setup] of LIST) {
+    if (ONLY.length && !ONLY.includes(name)) continue;
     index[name] = n;
     for (let i = 0; i < n; i++) {
       const A = makeCtx(sec); PX.x = 0; PX.z = 0; state.snow = 0; if (setup) setup();
@@ -94,7 +115,7 @@ const index = {};
     }
   }
   // the wind bed: 1.0 loops brown noise through a 500 Hz band and a 700 Hz low pass; 10 s with the end crossfaded into the start
-  { const ctx = new OfflineAudioContext(1, SR * 10, SR), A = makeCtx(1), bf = ctx.createBuffer(1, SR * 10, SR), dd = bf.getChannelData(0);
+  if (!ONLY.length) { const ctx = new OfflineAudioContext(1, SR * 10, SR), A = makeCtx(1), bf = ctx.createBuffer(1, SR * 10, SR), dd = bf.getChannelData(0);
     let l = 0; for (let i = 0; i < dd.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; dd[i] = l * 3.5; }
     const s = ctx.createBufferSource(); s.buffer = bf; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .7; bp.frequency.value = 500;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; s.connect(bp).connect(lp).connect(ctx.destination); s.start();
@@ -102,6 +123,19 @@ const index = {};
     for (let i = 0; i < L; i++) o[i] = r[i];
     for (let i = 0; i < fade; i++) { const k = i / fade; o[i] = r[i] * k + r[L + i] * (1 - k); }
     await send('wind_loop.wav', wav(o)); index.wind_loop = 1; }
+  // the cloth rubbing the glass while you wipe (2.0; 1.0 only had its squeak): white noise through 1.0's squeak band (bandpass
+  // ~2.6 kHz) plus a soft low hush, swelling with each back-and-forth stroke; 1.2 s, four strokes, loops seamlessly
+  if (!ONLY.length || ONLY.includes('wipe_loop')) { const L = 1.2, ctx = new OfflineAudioContext(1, Math.ceil(SR * L * 2), SR), dd = ctx.createBuffer(1, ctx.length, SR);
+    const w = dd.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
+    const env = new Float32Array(SR * L * 2 / 64 | 0);
+    for (let i = 0; i < env.length; i++) { const p = (i / env.length) * 8; env[i] = .25 + .75 * Math.pow(Math.sin(Math.PI * (p % 1)), 2); }   // eight strokes over 2L: periodic in L
+    const mkb = (type, f, q, vol) => { const s = ctx.createBufferSource(); s.buffer = dd; const bp = ctx.createBiquadFilter(); bp.type = type; bp.frequency.value = f; bp.Q.value = q;
+      const g = ctx.createGain(); g.gain.setValueCurveAtTime(env.map(e => e * vol), 0, L * 2); s.connect(bp).connect(g).connect(ctx.destination); s.start(0, Math.random()); };
+    mkb('bandpass', 2600, 1.2, .07); mkb('lowpass', 700, .7, .05);
+    const r = (await ctx.startRendering()).getChannelData(0), n = Math.round(SR * L), fade = SR * .15 | 0, o = new Float32Array(n);
+    for (let i = 0; i < n; i++) o[i] = r[n + i];
+    for (let i = 0; i < fade; i++) { const k = i / fade; o[n - fade + i] = r[2 * n - fade + i] * (1 - k) + r[n - fade + i] * k; }   // the end fades into what came just before the start
+    await send('wipe_loop.wav', wav(o)); index.wipe_loop = 1; }
   await send('index.json', new Blob([JSON.stringify(index, null, 1)]));
   document.title = 'DONE'; document.getElementById('log').textContent = 'DONE';
 })().catch(e => { document.getElementById('log').textContent = 'ERR ' + e + e.stack; document.title = 'ERR'; fetch('/err?m=' + encodeURIComponent(String(e) + e.stack)); });
@@ -113,7 +147,10 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && u.pathname === '/save') {
     const name = path.basename(u.searchParams.get('name'));
     const chunks = []; req.on('data', x => chunks.push(x)).on('end', () => {
-      fs.writeFileSync(path.join(out, name), Buffer.concat(chunks)); res.end('ok');
+      let body = Buffer.concat(chunks);
+      if (name === 'index.json' && ONLY.length && fs.existsSync(path.join(out, name)))   // a partial bake keeps every other sound
+        body = Buffer.from(JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(out, name), 'utf8')), JSON.parse(body)), null, 1));
+      fs.writeFileSync(path.join(out, name), body); res.end('ok');
       if (name === 'index.json') { done = true; console.log('baked into ' + out); setTimeout(() => { browser.kill(); server.close(); process.exit(0); }, 300); }
     });
   } else if (u.pathname === '/err') { console.error('page error: ' + u.searchParams.get('m')); res.end('ok'); process.exit(1); }

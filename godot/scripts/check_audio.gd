@@ -1,6 +1,6 @@
 extends Node
 ## `--check` for port PR 22's audio: the five buses exist, a slider at 0 mutes its bus, every baked sound loads, the wall clock
-## strikes on `GameState.hour_struck`, and the hooks (a step by kind, the meow) reach `Sfx.play`. Returns "" or why it failed.
+## stays silent on `GameState.hour_struck` (its sine strike was removed), the record player cycles the music, and the hooks (a step by kind, the meow) reach `Sfx.play`. Returns "" or why it failed.
 
 
 func run(host: Node, _player: Node3D) -> String:
@@ -32,18 +32,29 @@ func run(host: Node, _player: Node3D) -> String:
 		return "audio: baked index has %d sounds" % Sfx.index.size()
 	for name in Sfx.index:
 		for i in int(Sfx.index[name]):
-			if not load(Sfx.BAKED + "%s_%d.wav" % [name, i] if name != "wind_loop" else Sfx.BAKED + "wind_loop.wav") is AudioStream:
+			if not load(Sfx.BAKED + "%s_%d.wav" % [name, i] if not String(name).ends_with("_loop") else Sfx.BAKED + name + ".wav") is AudioStream:
 				return "audio: %s_%d does not load" % [name, i]
 	Sfx.played.clear()
 	GameState.hour_struck.emit(2)
 	await get_tree().create_timer(1.6).timeout
-	if int(Sfx.played.get("strike", 0)) != 2:
-		return "audio: two strikes expected, %d played" % int(Sfx.played.get("strike", 0))
+	if int(Sfx.played.get("strike", 0)) != 0:   # the lone sine strike is gone (it sounded creepy); the hour still passes
+		return "audio: the clock still strikes, %d played" % int(Sfx.played.get("strike", 0))
 	Sfx.step(Vector3(0, 0, 1.0))
 	if not Sfx.played.has("step_in") and not Sfx.played.has("step_out") and not Sfx.played.has("step_boards"):
 		return "audio: a step made no sound call"
 	Sfx.voice(300.0)
 	if not Sfx.played.has("blip"):
 		return "audio: voice blip missing"
+	# the record player: each press puts on the next track (1.0 nextRecord), round all three and back
+	var seen := []
+	for i in 4:
+		var want: String = Sfx.next_record_name()
+		var got: String = Sfx.next_record()
+		var path: String = Sfx._music.stream.resource_path if Sfx._music.stream else ""
+		if got != want or not Sfx._music.playing or not path.ends_with(Sfx.TRACKS[Sfx.TRACK_NAMES.find(got)] + ".mp3"):
+			return "audio: next record said '%s', played '%s' (%s, playing %s)" % [want, got, path, Sfx._music.playing]
+		seen.append(got)
+	if seen[0] == seen[1] or seen[0] != seen[3]:
+		return "audio: records did not cycle: %s" % [seen]
 	queue_free()
 	return ""

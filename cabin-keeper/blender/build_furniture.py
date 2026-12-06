@@ -589,8 +589,9 @@ for k in range(3):   # feet curving down to the floor
     put(ico('CoatToe%d' % k, .02, (x + math.cos(a) * .27, math.sin(a) * .27, .016), CT_D, sub=1, scale=(1, 1, .6)), ct)
 for k in range(4):   # hooks: out, then curling up, at the four sides of the pole
     a = k / 4 * 2 * math.pi + math.pi / 4; ca, sa = math.cos(a), math.sin(a)
-    put(tube('CoatHookArm%d' % k, [(x + ca * .02, sa * .02, 1.6), (x + ca * .08, sa * .08, 1.58), (x + ca * .12, sa * .12, 1.6), (x + ca * .125, sa * .125, 1.64)], .007, IRON, seg=6), ct)
-    put(ico('CoatHookTip%d' % k, .01, (x + ca * .125, sa * .125, 1.645), IRON, sub=1), ct)
+    # long enough to reach into the hung coat's collar (the coat hangs .075 past Hook%d), the tip curling up behind it
+    put(tube('CoatHookArm%d' % k, [(x + ca * .02, sa * .02, 1.6), (x + ca * .09, sa * .09, 1.58), (x + ca * .16, sa * .16, 1.575), (x + ca * .178, sa * .178, 1.6), (x + ca * .18, sa * .18, 1.64)], .007, IRON, seg=6), ct)
+    put(ico('CoatHookTip%d' % k, .01, (x + ca * .18, sa * .18, 1.645), IRON, sub=1), ct)
     h = empty('Hook%d' % k, (x + ca * .1, sa * .1, 1.59)); h.rotation_euler = (0, 0, a - math.pi / 2); put(h, ct)
 
 if PREVIEW:

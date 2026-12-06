@@ -75,6 +75,13 @@ func run() -> void:
 	await get_tree().create_timer(2.5).timeout
 	await _snap("eat_armchair", Vector3(0.3, 1.45, -1.7), Vector3(1.37, 0.85, -0.91))
 	await _snap("eat_room", Vector3(1.6, 1.9, 2.4), Vector3(-1.2, 0.9, 0.0))
+	if OS.get_environment("GS_EAT") != "":   # close-ups through a meal: spoon in the bowl, at the lips, the last tipped up
+		var wide := OS.get_environment("GS_EAT") == "wide"   # far enough back to see the bowl tipped up at the lips
+		for i in 40:
+			await _snap("eatc_%02d" % i, Vector3(0.2, 1.5, -1.9) if wide else Vector3(0.75, 1.3, -1.45), Vector3(1.35, 1.05, -0.93))
+			await get_tree().create_timer(0.55).timeout
+		get_tree().quit()
+		return
 	for g in guests:
 		g.receive("cocoa")
 		for k in g.needs:

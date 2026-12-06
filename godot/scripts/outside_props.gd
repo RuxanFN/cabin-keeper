@@ -25,6 +25,7 @@ const TUFTS := [
 var rocker: Node3D
 var chimes: Node3D
 var placed := {}   ## every prop by name for the check
+var _under_sauna: Array[Node3D] = []   ## 1.0 SAUNA.clutter: grass and branches under its floor, hidden once it is built
 
 
 func _ready() -> void:
@@ -35,6 +36,7 @@ func _ready() -> void:
 	for x in [-2.2, 2.2]:
 		put("Prop_icicles", x, 5.4, 0.0, 1.0, 2.34)
 	chimes = put("Prop_chimes", 3.5, 4.55, 0.0, 1.0, 2.507)
+	put("Prop_pathstones", 2.35, 8.225)   # 1.0 placeProp: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
 	for s in SPOTS:
 		if Vector2(s[1] - 7.5, s[2] - 10.0).length() < 3.6:
 			continue   # 2.0 only: the wagon's bay at the front
@@ -57,6 +59,11 @@ func put(prop: String, x: float, z: float, ry := 0.0, sc := 1.0, y := 0.0) -> No
 	n.transform = Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * sc), Vector3(x, y, z))
 	add_child(n)
 	placed[prop + "@%.2f,%.2f" % [x, z]] = n
+	if y == 0.0:
+		settle(n)
+	if prop.begins_with("Prop_grass") or prop.begins_with("Prop_branch"):
+		if absf(x - Sauna.AT.x) < 1.6 and absf(z - Sauna.AT.z) < 2.2:
+			_under_sauna.append(n)
 	return n
 
 
@@ -72,7 +79,30 @@ func _box(x0: float, x1: float, z0: float, z1: float) -> void:
 
 
 ## The chimes ring in wind: sway the whole piece a little with the gusts.
+## The yard is Blender terrain (inn_yard.glb) a few cm under y 0, where 1.0's snow blanket rose a few cm over it, so a prop
+## set at 0 hovered over the snow. Sink a ground prop onto the terrain under it, `sink` deep, as 1.0's sat in its blanket.
+static func settle(n: Node3D, sink := 0.02) -> void:
+	await n.get_tree().physics_frame
+	if not n.is_inside_tree():
+		return
+	var p := n.global_position
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 3.0, p + Vector3.DOWN * 3.0)
+	var space := n.get_world_3d().direct_space_state
+	for i in 8:
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			return
+		if String(hit.collider.name).begins_with("Yard_terrain"):
+			n.global_position.y = hit.position.y - sink
+			return
+		q.exclude = q.exclude + [hit.rid]
+
+
 func _process(_dt: float) -> void:
+	if not _under_sauna.is_empty():
+		var hide := GameState.has_up("sauna")
+		for n in _under_sauna:
+			n.visible = not hide
 	if chimes:
 		var t := Time.get_ticks_msec() / 1000.0
 		var w := Snowfall.wind.length()

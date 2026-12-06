@@ -2,7 +2,7 @@ extends Node
 ## The game's main scene: the KC Studios splash (port of cabin-keeper/kc-splash.js), then the title.
 ## A pixel cabin roof builds over the letters KC, the chimney smokes, the studio name types in, everything fades (about 5.5 s).
 ## A left click skips to the fade. The fire crackle (fireplace.mp3) starts as the roof builds and dies away under the fade.
-## Launch flags that mean "go straight to a scene" (`--check`, `--inn`, `--road`, `--shots`, `--from-town`) skip it, unless `--title` is given.
+## Launch flags that mean "go straight to a scene" (`--check`, `--inn`, `--road`, `--world`, `--shots`) skip it, unless `--title` is given.
 
 const TITLE := "res://scenes/title.tscn"
 const MAIN := "res://scenes/main.tscn"
@@ -43,11 +43,11 @@ var _title: Node
 func _ready() -> void:
 	Cheats.install(get_tree())
 	var direct := false
-	for flag in ["--check", "--inn", "--road", "--shots", "--from-town"]:
+	for flag in ["--check", "--inn", "--road", "--world", "--shots"]:
 		direct = direct or flag in _args
 	if direct and "--title" not in _args:
-		# --road / --inn go straight there: through main.tscn they built the street's inn (and its colliders) for nothing
-		var to := "res://scenes/mountain_road.tscn" if "--road" in _args else ("res://scenes/mountain_inn.tscn" if "--inn" in _args else MAIN)
+		# --road / --inn / --world start in the seamless world, whose root is the mountain inn (world.gd)
+		var to := "res://scenes/mountain_inn.tscn" if ("--road" in _args or "--inn" in _args or "--world" in _args) else MAIN
 		get_tree().change_scene_to_file.call_deferred(to)
 		return
 	_fast = "--check" in _args or "--shot" in _args

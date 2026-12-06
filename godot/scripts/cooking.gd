@@ -83,7 +83,8 @@ func _usable(at: Vector3, radius: float, pick_r: float, pick_h: float) -> Usable
 func _fmt(p: Array) -> String:
 	if p.is_empty():
 		return ""
-	return ("" if p[2] else "E: ") + p[0] + (" · " + p[1] if p[1] != "" else "")
+	var head: String = p[0] if p[2] else "E: " + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
+	return head + (" · " + p[1] if p[1] != "" and String(p[1]).length() <= 14 else "")   # only a short status (42%, golden: now!) rides along; the how-to lives in the notebook
 
 
 func _n() -> Dictionary:
@@ -511,7 +512,8 @@ func _tick(dt: float) -> void:
 func _on_stir_result(grade: String, why: String) -> void:
 	var n := _n()
 	n["stirHit"] = true
-	Sfx.play("bubble")
+	Sfx.play("bubble")   # 1.0 stirResult: SFX.bubble(), and again 110 ms later
+	get_tree().create_timer(0.11).timeout.connect(Sfx.play.bind("bubble"))
 	if grade == "miss":
 		n["stirCombo"] = 0
 		n["stirPts"] = maxi(0, int(n.get("stirPts", 0)) - 1)
@@ -526,6 +528,7 @@ func _on_stir_result(grade: String, why: String) -> void:
 	if boil:
 		n["boilTamed"] = int(n.get("boilTamed", 0)) + 1
 	n["cook"] = minf(0.99, float(n.cook) + (0.07 if perfect else 0.04))
+	Sfx.combo(n.stirCombo, perfect)   # 1.0 comboNote: Good rings a fifth, Great an octave with a high shimmer, rising with the combo
 	var before := int(n.get("potQ", 0))
 	n["potQ"] = mini(3, int(n.stirPts) / 3)
 	if n.potQ > before:
@@ -538,6 +541,7 @@ func _on_season_done(grade: String, kind: String) -> void:
 	var what := "salt" if kind == "salt" else "herbs"
 	match grade:
 		"perfect":
+			Sfx.combo(3 + int(_n().get("seasonN", 0)), true)   # 1.0 finishSeason: comboNote(3 + seasonN, true)
 			_note("JUST ENOUGH SALT. Now a pinch of herbs" if what == "salt" else "PERFECT HERBS. This pot is going to sing")
 		"good":
 			_note("A PINCH OF SALT. Nice, gold is even better" if what == "salt" else "A PINCH OF HERBS. Nice, gold is even better")
@@ -560,7 +564,8 @@ func _guest_usables() -> void:
 				var h := _hands()
 				if not _n().get("bowl") or h == null or h.held_key_now() != "bowl":
 					return ""
-				return "E: Give %s bowl of %s" % ["the cold" if _n().get("bowlCold") else "this", Recipes.RECIPES[_n().bowlDish].short.to_lower()]
+				var who = g.get("data")
+				return "E: give %s the %s" % [who.name if who else "them", Recipes.RECIPES[_n().bowlDish].short.to_lower()]
 			u.used.connect(func(_p): serve(g))
 			g.add_child(u)
 			g.set_meta("cook_use", u)

@@ -25,24 +25,24 @@ under the root by the splash/title): coins and jump to night work; frost and spa
 ## Controls
 Click to look around, WASD walk, E use (the shop counter, the car), Esc frees the mouse.
 
-**The mountain inn and road** (`godot --path godot -- --inn` starts at the inn, `-- --road` on the road): walk to the red wagon, E to
+**The mountain inn and road** (`godot --path godot -- --inn` starts at the inn, `-- --road` on the road): walk to the mustard 4x4 wagon, E to
 get in. W throttle, S brake (from a stop, reverse), A/D steer, E to get out (when slower than 2 m/s). The chase camera
 sits behind and a little above; headlights come on while you drive. The mouse orbits the camera.
-At the foot of the inn's driveway F drives down to the road, and at the road's first bay F goes back up to the inn.
-In the far bay F drives on to town (fade, then the street scene with the wagon parked at the curb); at the west end of the
-street F drives back up (the road scene parks you at its far bay, facing up the mountain; `-- --road --from-town` jumps there).
+The inn, the road and the town are one seamless world (`scripts/world.gd`, `WORLD_DESIGN.md`): drive down the driveway and on
+along the mountain road into the town street, with no fade or loading screen. The inn scene is the root and stays loaded; the
+road and the street stream in as zones on a worker thread (the street from about halfway along the road, and it is dropped
+again back by the inn). `-- --road` starts in the world at the road's first bay.
 
 ## Checks
 - `godot_console --headless --path godot -- --check` exits 0 when two guests (arriving by car into different bays, up to three cars at once) reach the inside of the inn, a guest car has driven away again, the keeper can sit at a chair and light the hearth, the keeper
   can walk up the porch and through the door, the player check below passes, the save round-trips (every key back, ints stay ints, unknown keys kept), the save's version is written and an older one runs `MIGRATIONS`, the settings file round-trips, and a purchase takes coins and saves. Under `--check` the game only uses `user://check-save.json` and `check-settings.cfg`, never your real save. Exit 1 otherwise.
-- `godot_console --headless --path godot -- --inn --check` runs the whole loop: down the inn's driveway, F to the road, the road check below, F to town (about 15 s). Exit 1 if any leg fails.
-- `godot_console --headless --path godot -- --road --check` drives the road end to end with an autopilot that only
-  presses W/S/A/D (pure pursuit on the centreline): the wagon must leave the start bay, stay within 3.4 m of the
-  centreline, never tip, stop in the far bay within 70 s, the keeper must be able to get out, and F must drive on to the town scene, where the wagon is
-  found parked in its bay (that scene prints the final CHECK OK). Exit 1 otherwise;
-  add `--no-steer` to see it fail (the car just holds W and stops on the first berm).
-- `godot_console --path godot -- --road --shots <dir>` drives the road with the autopilot and saves 8 screenshots
-  (`sheet.png` has them all). Last run: `screenshots/mountain_road_sheet.png`.
+- `godot_console --headless --path godot -- --inn --check` drives the whole way with the autopilot (only W/S/A/D, pure pursuit): out of the inn's bay, down the driveway, along the road, into the town street's bay (about 35 s). The car must stay on its line, never tip, reach the bay within 120 s, and the keeper must be able to get out. Exit 1 otherwise; add `--no-steer` to see it fail.
+- `godot_console --headless --path godot -- --world --check`: the same drive, and it also fails if the scene changes, a fade comes up, or any frame while driving takes over 60 ms (`HITCH_BUDGET_MS`; headless frames are about 30 ms at the check's 4x speed).
+- `godot_console --headless --path godot -- --road --check`: the same drive from the road's first bay to the town.
+- `godot_console --path godot -- --road --shots <dir>` frames each beat of the drive from its props, then drives the road with
+  the autopilot, and saves about 25 screenshots (`sheet.png` has them all; `mountain_road.gd shot_list()`). Add `--hour 15` to hold
+  the sky at 3 PM (any `NightClock.sky_hour` value, 20 is 8 PM). Last run: `screenshots/mountain_road_sheet.png` (day) and
+  `screenshots/mountain_road_sheet_night.png`.
 - `godot_console --path godot -- --shots <dir>` saves four preview screenshots and `sheet.png` (all four), then quits.
 
 ## Where things are
@@ -52,9 +52,22 @@ street F drives back up (the road scene parks you at its far bay, facing up the 
 - `scripts/`: `game_state.gd` (autoload, see below), `npc.gd`
   (dresses `people.gltf` like `makePersonGLB` and walks it on the navmesh), `car.gd`, `inn.gd`, `shop.gd`,
   `door_swing.gd`, `player.gd`, `hud.gd` (1.0 look: Silkscreen, cream text, dark glow, no boxes), `static_collision.gd`.
-- `assets/models/mountain_road.glb`: built by `cabin-keeper/blender/build_road.py` (same command; road, berms, terrain, guardrail,
-  signposts, bays, plus empties: `RoadPt_*` centreline every 2 m, `ParkStart/ParkEnd`, `TreeAt_<kind>_<n>`). The pines are the
+- `assets/models/mountain_road.glb`: built by `cabin-keeper/blender/build_road.py` (same command; about 580 m in the inn's own space:
+  road, berms, terrain (`Road_terrain` within 26 m of the road has a collider, `Road_terrainfar` is looks only), guardrail, the
+  lookout's log fence, the timber bridge over the frozen creek, signposts, bays, plus empties: `RoadPt_*` centreline every 2 m,
+  `ParkStart/ParkEnd`, `TownAt`, `TreeAt_<kind>_<n>`, `PropAt_<kind>_<n>`). It also writes `road_vista.glb` (the valley's frozen
+  lake; `Vista_ridge0..3`, four fractal mountain rings at 520-1450 m round the whole drive; `Vista_ridgeP`, beat 4's postcard
+  ridge; three fog bands), which `mountain_road.gd` puts on `shaders/vista.gdshader`: drawn after
+  the fog quad with its own lighter haze toward `ck_fog`, so the night fog does not swallow the view. The pines are the
   1.0 `Tree_pine1..4` from `trees.gltf` (copied by `sync_assets.mjs`), planted as one MultiMesh per kind.
+- `assets/models/roadside.glb`: built by `cabin-keeper/blender/build_roadside.py` (same command): `Road_snowman`, `Road_shrine`
+  (`ShrineLamp`), `Road_bench`, `Road_cabinA/B` (`Smoke`, `Lamp`, lit windows), `Road_outcropA/B/C` (granite outcrops, snow on the
+  faces that look up). `mountain_road.gd prepare_zone()` plants them at
+  the `PropAt_*` empties (on world.gd's worker thread, colliders too), with 1.0's `Prop_hare` (hops across in front of the car) and
+  boulders, and the town's lamps; `v` kinds (`vcabinA`) are the far village, on the vista shader. `cover*` kinds are 1.0
+  `Prop_*` verge grass and shrubs, `pond*` the 1.0 `Pond_*` reeds and stones (creek banks, lake shore); they, and outcrops more
+  than 14 m from the road, get no collider. The beats along the drive
+  (`godot/WORLD_DESIGN.md`): pine woods, the valley lookout, snowman / hare / bridge / shrine, the ridge, the first cabins.
 - `assets/models/town_*.glb`: built by `cabin-keeper/blender/build_town.py`
   (`blender.exe -b --factory-startup --python cabin-keeper/blender/build_town.py -- godot/assets/models`).
 - `assets/models/cabin.gltf`, `people.gltf`: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).
@@ -102,6 +115,18 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   shrinking with speed, snow tyres `wheel_friction_slip` 4, low centre of mass, `wheel_roll_influence` 0.05. The autopilot
   reaches ~37 km/h on this road. The mouse orbits the camera while driving and it swings back after 1.5 s. Kevin's first lap: physics decent, too slow and no look-around (both fixed here), the rest
   keyboard still needs a human lap (what to tune: engine force, steering rate, camera lag `exp(-4 * dt)`).
+- The keeper's car (2026-12-06): its own model, `keeper_car.glb` from `cabin-keeper/blender/build_car.py` (mustard 4x4 wagon, cream roof,
+  wood rails, snow tyres with tread blocks, spare on the back, roof rack with a crate of firewood and skis, snow on roof and hood,
+  dark tinted glass with seats and a wheel behind it; `DoorL`/`DoorR` hinge pivots, `HeadL/R`, `TailL/R` markers). Guest cars keep
+  `Town_car`. Physics (`drive_car.gd`): 1100 kg, convex hull from the body's profile, springs at about 1.2 Hz (stiffness 14, the
+  body sits on the wheels at the model's height), anti-roll bars (`ANTI_ROLL`), so on full lock at ~47 km/h it leans about 11 degrees and
+  dips about 1.5 under the brakes; rear tyres grip a little less (1.25 vs 1.6) so the tail slides about 12 degrees on full lock at
+  speed, and `_catch_slide` stops it from spinning. Three gears with a torque curve and a short shift pause; `rpm` and `gear` are
+  there for an engine sound (none yet). The driver's door swings open as the keeper gets in or out. The chase camera trails on a
+  soft spring and stays level, so the lean shows. Close-ups: `godot --path godot -- --inn --car-shots <dir>`; with
+  `--road --shots <dir> --car-shots <dir>` it adds three side shots of the car on the move. Top speed 50 km/h (`TOP_SPEED` 14 m/s).
+  `check_car.gd` (end of `-- --check`) drives it on a flat pad below the world and checks pace, wheel spin against road speed,
+  lean, tail slip (2 to 35 degrees), brake dive and that it never tips.
 
 ## The keeper, hands and menu (port PR 3)
 - `player.gd`: WASD walk, Shift run (x1.125), C toggles crouch (eye 1.62 m down 0.55, the body shrinks, half speed), head bob, field of view and mouse
@@ -125,7 +150,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
 
 ## Night clock, sky, lights (port PR 4)
 - `night_clock.gd` (`NightClock`): 1.0's `N.day`/`N.time`/`skyHour()`. The afternoon runs at `DAY_HOUR` (40 s an hour) while closed and `DUSK_HOUR` (2.5 s) once the sign says Open; then the night runs 8 PM to 6 AM over `GameState.NIGHT_LEN`. `GameState._process` ticks it, so it keeps going on the road and in town. It runs only once a scene sets `n.live` (NightSky does) and pauses while a panel is open. The wall clock strikes through `GameState.hour_struck(count)`; the end of the night is `GameState.dawn` (the night-flow PR listens). `NightClock.hold` freezes the hour (screenshots, later the sleep cinematic). Also `moon_phase()`, `small_hours_cold()`, `clock_text()` (the HUD uses it).
-- `sky.gd` (`NightSky`), added by `mountain_inn.gd` and `mountain_road.gd`: `shaders/sky.gdshader` (1.0 `SKY_KEYS` colours by the hour, stars, moon with its phase, sun glow, cloud), moon or sun as the key light, ambient and fog. With the inn: the wall clock's hands and pendulum, window glow and the light it throws on the snow (both follow `n.fire`), and a placeholder E "flip the sign to Open" by the door until the night-flow PR models the sign. `fire_flicker(t)` is for the fire PR's hearth light. Not yet: weather (`cloud` reads `n.storm`, default .35), the clock's strike sound (audio PR).
+- `sky.gd` (`NightSky`), added by `mountain_inn.gd` (the world root): `shaders/sky.gdshader` (1.0 `SKY_KEYS` colours by the hour, stars, moon with its phase, sun glow, cloud), moon or sun as the key light, ambient and fog. With the inn: the wall clock's hands and pendulum, window glow and the light it throws on the snow (both follow `n.fire`), and a placeholder E "flip the sign to Open" by the door until the night-flow PR models the sign. `fire_flicker(t)` is for the fire PR's hearth light. Not yet: weather (`cloud` reads `n.storm`, default .35), the clock's strike sound (audio PR).
 - Check (`check_sky.gd`, after the player check in the street scene's `--check`): night 2 starts in the afternoon, closed and open afternoon rates, sky colours and moon/sun position by the hour, then a night at `time_scale` 120 strikes 9 to 6 once each, dawn stops the clock at 30, dawn is brighter and warmer than 8 PM, moonlight at midnight, the wall clock reads 6, and the clock never runs before a scene starts it. The check's fail-safe timer counts real seconds.
 - Dev: `godot_console --path godot -- --inn --sky-shots <existing dir>` saves dusk, midnight, dawn, the stars and the hearth room at midnight. Last run: `screenshots/port4_sky_*.png`.
 ## Fire, wood, warmth (port PR 5)

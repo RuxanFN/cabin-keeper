@@ -130,8 +130,8 @@ func _refresh_dress() -> void:
 func _pile_label() -> String:
 	var n: Dictionary = GameState.n
 	if n.get("log", false):
-		return "E: stack the log (%d in the pile)" % int(n.pile)
-	return "E: take a log (%d left in the pile)" % int(n.pile) if int(n.pile) > 0 else "The woodpile is empty: fell a pine in the yard with the axe"
+		return "E: stack the log"
+	return "E: take a log" if int(n.pile) > 0 else "The woodpile is empty"
 
 
 func pile_use() -> void:
@@ -153,7 +153,7 @@ func pile_use() -> void:
 func _block_label() -> String:
 	var n: Dictionary = GameState.n
 	if n.get("blockLog", false):
-		return "Hold E over the log, aim, let go to swing" if holding_axe() else ""
+		return "Hold E: chop" if holding_axe() else ""
 	if n.get("log", false):
 		return "E: set the log on the block"
 	return ""   # the axe going back into the block is tool_spots.gd's prompt
@@ -252,19 +252,23 @@ func do_chop(grade: String) -> void:
 	n["chops"] = int(n.get("chops", 0)) + 1
 	var clean := grade == "perfect" or grade == "good"
 	Sfx.play("chop")   # every blow; the split sound comes when the log gives way (1.0 doChop)
+	Sfx.play("thock", null, 1.0, (150.0 + float(n.get("axeStreak", 0)) * 14.0) / 150.0)   # a woody thock under the chop
 	_kick = maxf(_kick, 2.6 if grade == "perfect" else (1.5 if grade == "good" else 1.3))
 	if clean:
 		n["chops"] = chops_needed()
 		n["cleanSplits"] = int(n.get("cleanSplits", 0)) + 1
 		n["axeStreak"] = int(n.get("axeStreak", 0)) + (1 if grade == "perfect" else 0)
 		var st: int = n.axeStreak
+		Sfx.combo(st, grade == "perfect")
 		if grade == "perfect":
 			var milestone: int = {3: 2, 5: 3, 8: 5, 12: 8}.get(st, 0)
 			if _rng.randf() < 0.1:
 				_coins(4)
+				Sfx.jackpot()
 				_note("HEARTWOOD! A perfect golden grain. +4 coins")
 			elif milestone > 0:
 				_coins(milestone)
+				Sfx.jackpot()
 				_note("%s %d perfect splits in a row. +%d coins" % ["LUMBERJACK!" if st >= 8 else ("ON FIRE!" if st >= 5 else "HOT STREAK!"), st, milestone])
 			else:
 				_note("PERFECT!" + (" x%d" % st if st > 1 else ""))
@@ -293,6 +297,8 @@ func do_chop(grade: String) -> void:
 	var add := mini((5 if GameState.has_up("sled") else 3) + (1 if clean else 0) + (2 if kind == "knot" else 0), wood_cap() - int(n.wood))
 	add = maxi(add, 0)
 	n["wood"] = int(n.wood) + add
+	if kind == "knot" and add > 0:
+		Sfx.jackpot()
 	if kind == "birch":
 		n["birchWood"] = mini(int(n.wood), int(n.get("birchWood", 0)) + add)
 	Sfx.play("split")
@@ -866,6 +872,7 @@ func _input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not GameState.ui_open \
 				and n.get("blockLog", false) and holding_axe() and _swing.is_empty() and _near_block():
 			raise_axe(false)
+			n["clickUsed"] = true   # 1.0 chopPress: the press raised the axe, so letting go chops instead of using something
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k := 0.07 * float(GameState.settings.get("sens", 1.0)) * 2.0

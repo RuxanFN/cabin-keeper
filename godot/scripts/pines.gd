@@ -31,18 +31,41 @@ static func dress_node(n: Node) -> void:
 		mi.mesh = dress(mi.mesh)
 
 
-static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable()) -> void:
+## `lod` > 0 (the drive): trees are grouped in CELL-metre clusters. Each cluster draws Tree_far (285 tris) past `lod` m,
+## and its detailed pines are visibility children of that far cluster, so the two crossfade (FADE) instead of popping.
+const CELL := 40.0
+const FADE := 12.0
+
+
+static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(), lod: float = 0.0) -> void:
 	var src := TREES.instantiate()
+	var far_mesh: Mesh = dress(src.find_child("Tree_farMesh").mesh) if lod > 0.0 else null
+	var far_h: float = far_mesh.get_aabb().end.y if far_mesh else 1.0
+	var cells := {}   ## Vector2i -> {kind: [xf]}
 	for kind in spots:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = dress(src.find_child("Tree_pine%dMesh" % kind).mesh)
-		mm.instance_count = spots[kind].size()
-		for i in spots[kind].size():
-			mm.set_instance_transform(i, spots[kind][i])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		parent.add_child(mi)
+		for xf in spots[kind]:   # a kind with no spots adds nothing
+			var c := Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL)) if lod > 0.0 else Vector2i.ZERO
+			cells.get_or_add(c, {}).get_or_add(kind, []).append(xf)
+	for c in cells:
+		var far: MultiMeshInstance3D = null
+		if far_mesh:
+			var fx := []
+			for kind in cells[c]:
+				var k: float = _kind_mesh(src, kind).get_aabb().end.y / far_h   # same height as the pine it stands for
+				for xf in cells[c][kind]:
+					fx.append(xf * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO))
+			far = _mmi(far_mesh, fx)
+			far.name = "FarPines_%d_%d" % [c.x, c.y]
+			far.visibility_range_begin = lod
+			far.visibility_range_begin_margin = FADE
+			far.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DEPENDENCIES   # fades its near pines in as it fades out
+			parent.add_child(far)
+		for kind in cells[c]:
+			var mi := _mmi(dress(_kind_mesh(src, kind)), cells[c][kind])
+			parent.add_child(mi)
+			if far:
+				mi.visibility_parent = mi.get_path_to(far)
+	for kind in spots:
 		for xf in spots[kind]:
 			if solid.is_valid() and solid.call(xf):
 				var body := StaticBody3D.new()
@@ -55,3 +78,20 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 				body.position = xf.origin + Vector3.UP * 2.0
 				parent.add_child(body)
 	src.free()
+
+
+static func _mmi(mesh: Mesh, xfs: Array) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	return mi
+
+
+## `kind` is 1..4 (Tree_pine<kind>) or a node name such as "Tree_young" (PR #127, drive-variety).
+static func _kind_mesh(src: Node, kind) -> Mesh:
+	return (src.find_child(("Tree_pine%dMesh" % kind) if kind is int else (kind + "Mesh")) as MeshInstance3D).mesh

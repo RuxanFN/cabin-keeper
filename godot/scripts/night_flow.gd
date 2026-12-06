@@ -259,7 +259,7 @@ func _build_drift() -> void:
 	u.position = DRIFT_AT + Vector3(0, 0.4, 0.3)
 	u.radius = 2.0
 	u.pick_radius = 0.9
-	u.label = func(): return "E: dig out the drift (%d more)" % int(GameState.n.get("drift", 0)) if float(GameState.n.get("drift", 0)) > 0.0 else ""
+	u.label = func(): return "E: dig out the drift" if float(GameState.n.get("drift", 0)) > 0.0 else ""
 	u.used.connect(func(_p): dig_drift(1))
 	inn.add_child(u)
 
@@ -313,9 +313,15 @@ func _build_sign() -> void:
 	u.radius = 1.7
 	u.pick_radius = 0.35
 	u.pick_height = 0.0
-	u.label = func(): return "" if GameState.n.get("open", false) else "E: flip the sign to Open"
-	u.used.connect(func(_p): open_for_the_night())
+	u.label = func(): return "" if GameState.n.get("open", false) or not _on_porch() else "E: flip the sign to Open"
+	u.used.connect(func(_p): if _on_porch(): open_for_the_night())
 	inn.add_child(u)
+
+
+## The sign hangs on the outside of the door: only the porch side can reach it, never through the door from indoors.
+func _on_porch() -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	return p != null and inn.to_local(p.global_position).z > 3.2   # the front wall's outer face is z 3.1
 
 
 ## 1.0 openForTheNight().

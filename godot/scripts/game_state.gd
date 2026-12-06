@@ -11,14 +11,13 @@ const NIGHT_LEN := 360.0   ## seconds from 8 PM to 6 AM
 const FINAL_NIGHT := 21
 
 var _check := "--check" in OS.get_cmdline_user_args()
-var _scratch := _check or ["--parity", "--ui-shots", "--hands-shots", "--shots", "--polish-shots"].any(func(a): return a in OS.get_cmdline_user_args())   ## the parity, UI, hands and preview shots start from a fresh game too, and never write a real save
+var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.contains("shots"))   ## parity, QA and screenshot runs start from a fresh game and never write a real save
 var save_path := "user://check-save.json" if _scratch else "user://save.json"   ## --check never touches a real save
 var settings_path := "user://check-settings.cfg" if _scratch else "user://settings.cfg"
 
 var g := {}          ## the whole run, saved: same keys as 1.0's G
 var n := {}          ## this night only, rebuilt by fresh_night()
 var settings := {}
-var trip_from := ""   ## "road" or "town" while arriving by car in the other scene; the new scene clears it
 var ui_open := false   ## true while a panel is up: the player stops walking and looking
 signal hour_struck(count: int)   ## the wall clock strikes (port PR 4, night_clock.gd)
 signal dawn   ## the night ran out (1.0 endNight)
@@ -216,9 +215,8 @@ func self_check() -> String:
 	return fail
 
 
-## Drive on to another scene: fade out, change, fade in. `from` says where we came from so the new scene can park the car.
-func travel(scene: String, from: String) -> void:
-	trip_from = from
+## Fade out, change scene, fade in: the title into the game, and sleeping. Driving never uses it (world.gd streams the road and town).
+func travel(scene: String) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	var fade := ColorRect.new()

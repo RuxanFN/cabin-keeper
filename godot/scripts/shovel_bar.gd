@@ -1,67 +1,154 @@
 class_name ShovelBar
-extends Control
-## 1.0's `.sprog`: while the shovel is held outside and the blade is over snow, a bar under the crosshair shows how clear
-## the section (porch or path) is. It slides as you dig, kicks with the percentage each bite gained, and shows the
-## quarter word for a moment. Fed by porch_snow.gd (`area`, `frac`, `bump`).
+extends HBoxContainer
+## 1.0's `.hud .prompt .sprog`: the row under "HOLD" in the shovel prompt (the HUD puts it there, `hud.gd show_prompt`).
+## porch_snow.gd sets `want`, `area` and `frac` every frame and calls `bump` when a bite clears ground or a quarter falls.
+## CSS: gap 6, margin-top 3; `.track` 62x4, radius 3, rgba(30,20,16,.55), ring 1px rgba(255,236,210,.18); `i` gradient
+## #F3D9B8 -> #FFF6E8 with a soft glow, width eased .45s cubic-bezier(.2,.8,.3,1); `.full` (95%+) #FFD27A -> #FFE9A8;
+## `em` Silkscreen 9, #F3D9B8 at .8; `.gain` Silkscreen 9 #FFE3A0, min-width 2.5em. A bump: the track jumps to 1.9x tall
+## with a glow (sbump .42s ease-out) and the gain rises in and fades (sgain .9s).
 
+const NAME := {"porch": "Porch", "path": "Path"}   ## 1.0 AREA_NAME
+
+var want := false         ## porch_snow: the prompt should show (shovel, outside, over snow or just dug)
 var area := "porch"
 var frac := 0.0
-var shown := 0.0            ## the bar's eased width
 var gain := 0.0
 var word := ""
+var _from := 0.0          ## the width transition: from, to, start time
+var _to := 0.0
+var _w0 := -10.0
 var _bump_t := -10.0
 var _t := 0.0
-var _font: Font
+var _track: Control
+var _em: Label
+var _gain: Label
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = UiStyle.font(UiStyle.UI_800, 14)
-	visible = false
+	add_theme_constant_override("separation", 6)
+	_track = Control.new()
+	_track.custom_minimum_size = Vector2(62, 4)
+	_track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_track.draw.connect(_draw_track)
+	add_child(_track)
+	_em = UiStyle.label(UiStyle.PIXEL, 9, Color("#F3D9B8"), 0.06, HORIZONTAL_ALIGNMENT_LEFT)
+	_em.modulate.a = 0.8
+	add_child(_em)
+	_gain = UiStyle.label(UiStyle.PIXEL, 9, Color("#FFE3A0"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	_gain.custom_minimum_size.x = 23   # min-width 2.5em
+	_gain.modulate.a = 0.0
+	add_child(_gain)
 
 
-## A bite that cleared `g` of the section (0 for a milestone word only); `w` lingers for 1.4 s like 1.0 snowBarBump.
+## 1.0 snowBarBump: this bite's gain (0 for a milestone word only); a word lingers 1.4 s.
 func bump(g: float, w := "") -> void:
 	var recent := _t - _bump_t < 1.4
 	gain = g if g > 0.0 else (gain if recent and _t - _bump_t < 0.2 else 0.0)
 	word = w if w != "" else (word if recent else "")
 	_bump_t = _t
+	var pct := roundi(gain * 100.0)
+	_gain.text = "+%d%%" % pct if pct >= 1 else ""
 
 
-func show_for(a: String, f: float, on: bool) -> void:
+## porch_snow, every frame.
+func set_state(a: String, f: float, on: bool) -> void:
 	area = a
+	if not is_equal_approx(f, _to):
+		_from = _width()
+		_to = f
+		_w0 = _t
+	want = on
 	frac = f
-	visible = on
-	if not on:
-		shown = f
+
+
+## `transition: width .45s cubic-bezier(.2,.8,.3,1)`.
+func _width() -> float:
+	var k := clampf((_t - _w0) / 0.45, 0.0, 1.0)
+	return lerpf(_from, _to, _bezier(k))
+
+
+static func _bezier(x: float) -> float:   # cubic-bezier(.2,.8,.3,1): solve for t on x, return y
+	var lo := 0.0
+	var hi := 1.0
+	var t := x
+	for i in 14:
+		t = (lo + hi) / 2.0
+		var bx := 3.0 * (1.0 - t) * (1.0 - t) * t * 0.2 + 3.0 * (1.0 - t) * t * t * 0.3 + t * t * t
+		if bx < x:
+			lo = t
+		else:
+			hi = t
+	return 3.0 * (1.0 - t) * (1.0 - t) * t * 0.8 + 3.0 * (1.0 - t) * t * t * 1.0 + t * t * t
 
 
 func _process(dt: float) -> void:
 	_t += dt
-	shown = lerpf(shown, frac, 1.0 - pow(0.001, dt))
-	if visible:
-		queue_redraw()
-
-
-func _draw() -> void:
-	var c := size / 2.0 + Vector2(0, 74)
-	var w := 150.0
 	var age := _t - _bump_t
-	var kick := 1.0 + 0.12 * maxf(0.0, 1.0 - age * 4.0)
-	var r := Rect2(c.x - w / 2.0, c.y, w, 8.0)
-	draw_rect(r.grow(2.0), Color(0.17, 0.11, 0.1, 0.85))
-	draw_rect(r, Color(0.23, 0.19, 0.17, 0.9))
-	var v := clampf(shown, 0.0, 1.0)
-	draw_rect(Rect2(r.position, Vector2(r.size.x * v, r.size.y * kick)), Color("ffd86b") if v >= 0.95 else Color("9ac882"))
 	var pct := roundi(clampf(frac, 0.0, 1.0) * 100.0)
-	var label := word if word != "" and age < 1.4 else "%s %d%% clear" % [area.capitalize(), pct]
-	var f := _font
-	var sz := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
-	var p := Vector2(c.x - sz.x / 2.0, c.y + 26.0)
-	draw_string_outline(f, p, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0.1, 0.06, 0.05, 0.9))
-	draw_string(f, p, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("fff4dc"))
-	if gain >= 0.01 and age < 1.4:
-		var g := "+%d%%" % roundi(gain * 100.0)
-		draw_string_outline(f, Vector2(r.end.x + 8.0, c.y + 8.0), g, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0.1, 0.06, 0.05, 0.9))
-		draw_string(f, Vector2(r.end.x + 8.0, c.y + 8.0), g, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffd86b"))
+	_em.text = word if word != "" and age < 1.4 else "%s %d%% clear" % [NAME.get(area, area.capitalize()), pct]
+	# sgain .9s: in over the first 20% (up from 3px), held to 70%, out and up 5px
+	var k := age / 0.9
+	var a := 0.0
+	var y := 0.0
+	if k < 0.2:
+		a = k / 0.2
+		y = 3.0 * (1.0 - a)
+	elif k < 0.7:
+		a = 1.0
+	elif k < 1.0:
+		a = 1.0 - (k - 0.7) / 0.3
+		y = -5.0 * (k - 0.7) / 0.3
+	_gain.modulate.a = a
+	_gain.position.y = y + (size.y - _gain.size.y) / 2.0
+	if is_visible_in_tree():
+		_track.queue_redraw()
+
+
+func _draw_track() -> void:
+	var sz := _track.size
+	var age := _t - _bump_t
+	var b := clampf(age / 0.42, 0.0, 1.0)
+	var e := 1.0 - (1.0 - b) * (1.0 - b)          # ease-out
+	var sy := lerpf(1.9, 1.0, e)                    # sbump: scaleY 1.9 -> 1
+	var h := sz.y * sy
+	var r := Rect2(0, (sz.y - h) / 2.0, sz.x, h)
+	var glow := 1.0 - e                             # the bump's ring brightens and glows, then settles
+	for i in range(4, 0, -1):                       # box-shadow 0 1px 4px rgba(20,10,6,.5), and the bump's 0 0 10px warm glow
+		var sh := StyleBoxFlat.new()
+		sh.bg_color = Color(0.08, 0.04, 0.02, 0.5 * 0.18 * (5 - i) / 4.0)
+		sh.set_corner_radius_all(3 + i)
+		sh.draw(_track.get_canvas_item(), r.grow(i).grow_side(SIDE_BOTTOM, 1))
+		if glow > 0.0:
+			var gl := StyleBoxFlat.new()
+			gl.bg_color = Color(1, 0.88, 0.67, 0.75 * glow * 0.22 * (5 - i) / 4.0)
+			gl.set_corner_radius_all(3 + i * 2)
+			gl.draw(_track.get_canvas_item(), r.grow(i * 2.5))
+	var ring := StyleBoxFlat.new()                  # 0 0 0 1px rgba(255,236,210,.18), .5 at the bump
+	ring.bg_color = Color(1, 0.925, 0.82, lerpf(0.18, 0.5, glow))
+	ring.set_corner_radius_all(4)
+	ring.draw(_track.get_canvas_item(), r.grow(1))
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.118, 0.078, 0.063, 0.55)
+	bg.set_corner_radius_all(3)
+	bg.draw(_track.get_canvas_item(), r)
+	var w := clampf(_width(), 0.0, 1.0) * r.size.x
+	if w < 0.5:
+		return
+	var full := roundi(clampf(frac, 0.0, 1.0) * 100.0) >= 95
+	var c0 := Color("#FFD27A") if full else Color("#F3D9B8")
+	var c1 := Color("#FFE9A8") if full else Color("#FFF6E8")
+	var fr := Rect2(r.position, Vector2(w, r.size.y))
+	for i in range(3, 0, -1):                       # box-shadow 0 0 6px rgba(255,230,190,.6)
+		var gs := StyleBoxFlat.new()
+		gs.bg_color = Color(1, 0.9, 0.745, 0.6 * 0.2 * (4 - i) / 3.0)
+		gs.set_corner_radius_all(3 + i)
+		gs.draw(_track.get_canvas_item(), fr.grow(i * 2))
+	var rad := minf(2.0, fr.size.y / 2.0)           # radius 3 on a 4px bar: round ends
+	var steps := maxi(1, int(w))                    # linear-gradient(90deg, c0, c1) across the bar's own width, a pixel at a time
+	for i in steps:
+		var x0 := fr.position.x + w * i / steps
+		var x1 := fr.position.x + w * (i + 1) / steps
+		var inset := rad * (1.0 - clampf(minf(x0 - fr.position.x, fr.end.x - x1) / rad, 0.0, 1.0))   # taper toward the ends
+		_track.draw_rect(Rect2(x0, fr.position.y + inset * 0.5, x1 - x0 + 0.3, fr.size.y - inset), c0.lerp(c1, (i + 0.5) / steps))

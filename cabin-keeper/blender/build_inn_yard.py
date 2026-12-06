@@ -54,7 +54,7 @@ def grid(name, xs, zs, hf, m):
 SNOW, PACK, SLUSH = mat('YardSnow', 0xE6EBF3, .95), mat('DriveSnow', 0xDCE1E8, .92), mat('DriveSlush', 0xC4CDDD, .95)
 objs = []
 G = 2.0
-xs = list(np.arange(-70, 70.1, G)); zs = list(np.arange(-50, 100.1, G))
+xs = list(np.arange(-70, 70.1, G)); zs = list(np.arange(-50, 56.1, G))   # past z 56 the road's terrain carries on (build_road.py SEAM)
 objs.append(grid('Yard_terrain', xs, zs, ground_h, SNOW))
 objs.append(grid('Yard_drive', [DX - DW / 2, DX + DW / 2], [Z0, Z1], lambda x, z: 0.0, PACK))
 for sd in (-1, 1):
