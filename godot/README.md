@@ -39,8 +39,10 @@ again back by the inn). `-- --road` starts in the world at the road's first bay.
 - `godot_console --headless --path godot -- --inn --check` drives the whole way with the autopilot (only W/S/A/D, pure pursuit): out of the inn's bay, down the driveway, along the road, into the town street's bay (about 35 s). The car must stay on its line, never tip, reach the bay within 120 s, and the keeper must be able to get out. Exit 1 otherwise; add `--no-steer` to see it fail.
 - `godot_console --headless --path godot -- --world --check`: the same drive, and it also fails if the scene changes, a fade comes up, or any frame while driving takes over 60 ms (`HITCH_BUDGET_MS`; headless frames are about 30 ms at the check's 4x speed).
 - `godot_console --headless --path godot -- --road --check`: the same drive from the road's first bay to the town.
-- `godot_console --path godot -- --road --shots <dir>` drives the road with the autopilot and saves 8 screenshots
-  (`sheet.png` has them all). Last run: `screenshots/mountain_road_sheet.png`.
+- `godot_console --path godot -- --road --shots <dir>` frames each beat of the drive from its props, then drives the road with
+  the autopilot, and saves about 25 screenshots (`sheet.png` has them all; `mountain_road.gd shot_list()`). Add `--hour 15` to hold
+  the sky at 3 PM (any `NightClock.sky_hour` value, 20 is 8 PM). Last run: `screenshots/mountain_road_sheet.png` (day) and
+  `screenshots/mountain_road_sheet_night.png`.
 - `godot_console --path godot -- --shots <dir>` saves four preview screenshots and `sheet.png` (all four), then quits.
 
 ## Where things are
@@ -50,9 +52,18 @@ again back by the inn). `-- --road` starts in the world at the road's first bay.
 - `scripts/`: `game_state.gd` (autoload, see below), `npc.gd`
   (dresses `people.gltf` like `makePersonGLB` and walks it on the navmesh), `car.gd`, `inn.gd`, `shop.gd`,
   `door_swing.gd`, `player.gd`, `hud.gd` (1.0 look: Silkscreen, cream text, dark glow, no boxes), `static_collision.gd`.
-- `assets/models/mountain_road.glb`: built by `cabin-keeper/blender/build_road.py` (same command; road, berms, terrain, guardrail,
-  signposts, bays, plus empties: `RoadPt_*` centreline every 2 m, `ParkStart/ParkEnd`, `TreeAt_<kind>_<n>`). The pines are the
+- `assets/models/mountain_road.glb`: built by `cabin-keeper/blender/build_road.py` (same command; about 580 m in the inn's own space:
+  road, berms, terrain (`Road_terrain` within 26 m of the road has a collider, `Road_terrainfar` is looks only), guardrail, the
+  lookout's log fence, the timber bridge over the frozen creek, signposts, bays, plus empties: `RoadPt_*` centreline every 2 m,
+  `ParkStart/ParkEnd`, `TownAt`, `TreeAt_<kind>_<n>`, `PropAt_<kind>_<n>`). It also writes `road_vista.glb` (the valley's frozen
+  lake, four layered ridge silhouettes, three fog bands), which `mountain_road.gd` puts on `shaders/vista.gdshader`: drawn after
+  the fog quad with its own lighter haze toward `ck_fog`, so the night fog does not swallow the view. The pines are the
   1.0 `Tree_pine1..4` from `trees.gltf` (copied by `sync_assets.mjs`), planted as one MultiMesh per kind.
+- `assets/models/roadside.glb`: built by `cabin-keeper/blender/build_roadside.py` (same command): `Road_snowman`, `Road_shrine`
+  (`ShrineLamp`), `Road_bench`, `Road_cabinA/B` (`Smoke`, `Lamp`, lit windows). `mountain_road.gd prepare_zone()` plants them at
+  the `PropAt_*` empties (on world.gd's worker thread, colliders too), with 1.0's `Prop_hare` (hops across in front of the car) and
+  boulders, and the town's lamps; `v` kinds (`vcabinA`) are the far village, on the vista shader. The beats along the drive
+  (`godot/WORLD_DESIGN.md`): pine woods, the valley lookout, snowman / hare / bridge / shrine, the ridge, the first cabins.
 - `assets/models/town_*.glb`: built by `cabin-keeper/blender/build_town.py`
   (`blender.exe -b --factory-startup --python cabin-keeper/blender/build_town.py -- godot/assets/models`).
 - `assets/models/cabin.gltf`, `people.gltf`: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).

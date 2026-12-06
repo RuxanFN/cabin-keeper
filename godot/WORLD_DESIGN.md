@@ -30,6 +30,11 @@ empties; new props are placed with empties like `TreeAt_<kind>_<n>`. One thing t
 
 Distant mountains: a few layered low-poly ridge silhouettes with fog bands between them, fog tinted by `NightSky`.
 
+Built (step 2): the road is about 580 m (`build_road.py` CTRL; with the driveway and the street the autopilot takes about 58 s).
+Beats in metres along the road: woods 0-100, lookout 112-160 (pull-out, log fence, benches, the valley with its frozen lake and a
+village of nine cabins), guardrail and snowman 194-234, hare at 232, bridge at 260, shrine at 300, ridge 340-450, cabins 488-556
+and two town lamps. Far scenery (lake, village, ridges, fog bands) uses `shaders/vista.gdshader`, its own haze over the night fog.
+
 ## Sunset version
 A second look for the same drive (golden-hour sky, long warm light, pink-blue peaks). `NightSky` already drives colours by
 `skyHour()`, so this is hour keys, fog tints and emissive windows, not a second road. Decide later whether the time of day changes the drive by itself.

@@ -9,24 +9,196 @@ var path_s: Array[float] = []   ## distance along it
 var park_start: Vector3
 var park_end: Vector3
 var town_at: Transform3D        ## the town street's transform (main.tscn), at the road's end
+var props_at := {}              ## kind -> [Transform3D] from the model's PropAt_<kind>_<n> empties (zone space)
+
+const ROADSIDE := preload("res://assets/models/roadside.glb")    ## build_roadside.py: snowman, shrine, bench, cabins
+const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the hare, the boulders
+const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake, the far ridges, fog bands
+const LAMP := preload("res://scenes/lamp.tscn")
+const VISTA_SHADER := preload("res://shaders/vista.gdshader")
+const SOLID := preload("res://scripts/static_collision.gd")
+const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.py BASIN, FLOOR), for the shots
+const HARE_RUN := 13.0          ## the hare hops this far across the road when the car comes...
+const HARE_NEAR := 38.0         ## ...this close
+var _prepared := false
+var _hare: Node3D
+var _hare_from: Transform3D
+var _hare_t := -1.0             ## < 0 waiting, 0..1 hopping across, > 1 sat on the far side
+var _flames: Array[OmniLight3D] = []
+
+
+## Plant the roadside props and the vista. world.gd calls this on its worker thread before the zone enters the tree (then
+## builds the Props colliders there too); --road adds the zone directly, so _ready calls it.
+func prepare_zone() -> void:
+	if _prepared:
+		return
+	_prepared = true
+	_read_path()
+	_plant_trees()
+	var road_model: Node = $Ground/Road
+	for n in road_model.find_children("PropAt_*", "Node3D", true, false):
+		var parts := String(n.name).split("_")
+		props_at.get_or_add(parts[1], []).append(_local_xf(n))
+	var solid := Node3D.new()
+	solid.name = "Props"
+	solid.set_script(SOLID)
+	add_child(solid)
+	var far := Node3D.new()
+	far.name = "Vista"
+	add_child(far)
+	var far_ground: Node3D = road_model.find_child("Road_terrainfar", false, false)
+	if far_ground:   # looks only: out of the Ground's colliders (a trimesh that size cost the main thread ~40 ms going in)
+		road_model.remove_child(far_ground)
+		far_ground.owner = null
+		far.add_child(far_ground)
+	var side := ROADSIDE.instantiate()
+	var yard := PROPS.instantiate()
+	for kind in props_at:
+		for xf in props_at[kind]:
+			var village: bool = kind.begins_with("v")
+			var p: Node3D
+			if kind == "lamp":
+				p = LAMP.instantiate()
+			elif kind == "hare" or kind.begins_with("boulder"):
+				p = yard.find_child("Prop_" + kind, false, false).duplicate()
+			else:
+				p = side.find_child("Road_" + kind.trim_prefix("v"), false, false).duplicate()
+			p.transform = xf
+			(far if village or kind == "hare" else solid).add_child(p)   # the hare moves, the village is too far to bump into
+			if village:
+				_vista(p, 0.3, 2.5)   # hazier than the lake, but the windows glow through
+			elif kind.begins_with("cabin"):   # nobody goes in: a box, not a trimesh of every log
+				for mi in p.find_children("*", "MeshInstance3D", true, false):
+					mi.set_meta("solid_box", true)
+			if kind == "hare":
+				_hare = p
+				_hare_from = xf
+	side.free()
+	yard.free()
+	var v := VISTA.instantiate()
+	far.add_child(v)
+	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
+		if mi.name.begins_with("Vista_fog"):
+			var ab: AABB = mi.mesh.get_aabb()
+			var m := ShaderMaterial.new()
+			m.shader = VISTA_SHADER
+			m.set_shader_parameter("band", 0.55)
+			m.set_shader_parameter("band_lo", ab.position.y)
+			m.set_shader_parameter("band_hi", ab.end.y)
+			mi.material_override = m
+		else:
+			_vista(mi, 0.15 if mi.name.begins_with("Vista_lake") else 0.03)
+
+
+## A node's transform relative to this zone, walking up the parents (works off the tree, where global_transform does not).
+func _local_xf(n: Node3D) -> Transform3D:
+	var xf := n.transform
+	var p := n.get_parent()
+	while p != self and p is Node3D:
+		xf = (p as Node3D).transform * xf
+		p = p.get_parent()
+	return xf
+
+
+## Every surface under `root` on the vista shader (its own light haze, drawn after the night fog), keeping colour and glow.
+func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
+	var cache := {}
+	var mis: Array = root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		mis.append(root)
+	for mi in mis:
+		for i in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if src == null:
+				continue
+			if not cache.has(src):
+				var m := ShaderMaterial.new()
+				m.shader = VISTA_SHADER
+				m.set_shader_parameter("albedo", src.albedo_color)
+				if src.emission_enabled:
+					m.set_shader_parameter("emission", src.emission)
+					m.set_shader_parameter("emission_energy", src.emission_energy_multiplier * glow)
+				m.set_shader_parameter("haze_k", haze_k)
+				cache[src] = m
+			mi.set_surface_override_material(i, cache[src])
 
 
 func _ready() -> void:
+	prepare_zone()
+	_light_props()
+
+
+## The centreline, the bays and where the town goes, from the model's empties (zone space: the zone sits at the origin).
+func _read_path() -> void:
 	var pts := []
 	for n in $Ground/Road.find_children("RoadPt_*", "Node3D", true, false):
 		pts.append(n)
 	pts.sort_custom(func(a, b): return a.name.naturalnocasecmp_to(b.name) < 0)
 	var s := 0.0
 	for i in pts.size():
-		path.append(pts[i].global_position)
+		path.append(_local_xf(pts[i]).origin)
 		if i > 0:
-			s += pts[i].global_position.distance_to(pts[i - 1].global_position)
+			s += path[i].distance_to(path[i - 1])
 		path_s.append(s)
-	park_start = $Ground/Road.find_child("ParkStart").global_position
-	park_end = $Ground/Road.find_child("ParkEnd").global_position
-	var t: Node3D = $Ground/Road.find_child("TownAt")
-	town_at = Transform3D(Basis(Vector3.UP, t.global_rotation.y), t.global_position)
-	_plant_trees()
+	park_start = _local_xf($Ground/Road.find_child("ParkStart")).origin
+	park_end = _local_xf($Ground/Road.find_child("ParkEnd")).origin
+	var t := _local_xf($Ground/Road.find_child("TownAt"))
+	town_at = Transform3D(Basis(Vector3.UP, t.basis.get_euler().y), t.origin)
+
+
+## Lights and smoke for the props (on the main thread: the smoke's cloud sheet is a texture).
+func _light_props() -> void:
+	var marks := find_children("*", "Node3D", true, false).filter(func(m): return m.get_class() == "Node3D")   # the model's empties
+	for m in marks:
+		var shrine: bool = String(m.name).begins_with("ShrineLamp")
+		if not shrine and (not String(m.name).begins_with("Lamp") or m.has_node("Light") or m.get_parent().get_parent() == $Vista):
+			continue   # lamp.tscn brings its own light; the far village's porch lamps glow without one
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.72, 0.42)
+		l.light_energy = 1.4 if shrine else 1.0
+		l.omni_range = 4.5 if shrine else 6.0
+		l.shadow_enabled = false
+		m.add_child(l)
+		if shrine:
+			_flames.append(l)
+	for m in marks:
+		if not String(m.name).begins_with("Smoke"):
+			continue
+		var village: bool = m.get_parent().get_parent() == $Vista
+		var puffs := ChimneySmoke.make_puffs(7.5, 4.0, 0.7, 2.2 if village else 1.0)
+		m.add_child(puffs)
+
+
+func _process(_dt: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for l in _flames:
+		l.light_energy = 1.3 + 0.15 * sin(t * 7.3) + 0.1 * sin(t * 13.1)
+	_hop_hare()
+
+
+## The snowshoe hare (1.0's Prop_hare) waits by the road and hops across in front of the car, then sits up on the far side; it is back in its
+## spot by the time anyone comes again.
+func _hop_hare() -> void:
+	var cam := get_tree().get_first_node_in_group("chase_cam") as Node3D   # the car coming, not the keeper on foot
+	if _hare == null or cam == null:
+		return
+	var d := cam.global_position.distance_to(_hare_from.origin)
+	if _hare_t < 0.0:
+		if d < HARE_NEAR:
+			_hare_t = 0.0
+		return
+	if _hare_t > 1.0:
+		if d > 90.0:
+			_hare_t = -1.0
+			_hare.transform = _hare_from
+		return
+	_hare_t = minf(_hare_t + get_process_delta_time() / 2.4, 1.01)
+	var hops := 9.0
+	var f := _hare_t * hops
+	var along := (floorf(f) + smoothstep(0.0, 1.0, fmod(f, 1.0))) / hops   # each hop is a quick bound, then a pause
+	var xf := _hare_from
+	xf.origin += _hare_from.basis.z.normalized() * HARE_RUN * minf(along, 1.0) + Vector3.UP * absf(sin(f * PI)) * 0.22
+	_hare.transform = xf
 
 
 func tangent(s: float) -> Vector3:
@@ -52,34 +224,57 @@ func progress(p: Vector3) -> float:
 func _plant_trees() -> void:
 	var spots := {1: [], 2: [], 3: [], 4: []}
 	for n in $Ground/Road.find_children("TreeAt_*", "Node3D", true, false):
-		spots[int(String(n.name).split("_")[1])].append(n.global_transform)
-	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 60.0)
+		spots[int(String(n.name).split("_")[1])].append(_local_xf(n))
+	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 16.0)   # trunks the car can reach: each body costs the main thread when the zone goes in
 
 
 func _dist_to_path(p: Vector3) -> float:
 	var best := INF
-	for q in path:
-		best = minf(best, Vector2(p.x - q.x, p.z - q.z).length())
-	return best
+	for i in range(0, path.size(), 3):   # every 6 m is close enough for "near the road"
+		best = minf(best, Vector2(p.x - path[i].x, p.z - path[i].z).length_squared())
+	return sqrt(best)
 
 
-## Shots while the autopilot drives (`-- --road --shots <dir>`). Static ones first (the car is parked until 2.5 s), then the chase ones.
+## Shots while the autopilot drives (`-- --road --shots <dir>`; add `--hour 15` for daylight). Static ones first (the car
+## is parked until 2.5 s; the beats are framed from their props), then the chase ones along the drive.
 func shot_list() -> Array:
 	var a := tangent(9.0)
 	var r := a.cross(Vector3.UP)
-	var rail_i := 100   # about 200 m along: the second guardrail stretch
-	var mid := path[rail_i]
-	var rt := tangent(path_s[rail_i])
-	var rr := rt.cross(Vector3.UP)
+	var up := Vector3.UP
+	var bench: Transform3D = props_at["bench"][0]
+	var snow: Transform3D = props_at["snowman"][0]
+	var shrine: Transform3D = props_at["shrine"][0]
+	var cabin: Transform3D = props_at["cabinA"][0]
+	var hare: Transform3D = props_at["hare"][0]
+	var lamp: Transform3D = props_at["lamp"][0]
+	var village := Vector3.ZERO
+	for k in ["vcabinA", "vcabinB"]:
+		for xf in props_at[k]:
+			village += xf.origin / 7.0
+	var br := path[130]   # the bridge, 260 m along (build_road.py BRIDGE_S)
+	var bt := tangent(260.0)
+	var ridge := path[200]
 	return [
-		["parked.png", park_start + r * 1.5 + a * 7 + Vector3.UP * 1.5, park_start + Vector3.UP * 0.8, 0.5],
-		["bay.png", park_start - r * 4 - a * 6 + Vector3.UP * 2.4, park_start + a * 4 + Vector3.UP * 0.5, 1.0],
-		["wheels.png", park_start - r * 3.6 - a * 0.5 + Vector3.UP * 0.7, park_start + a * 0.8 + Vector3.UP * 0.45, 1.2],
-		["rail.png", mid - rr * 2.0 - rt * 7 + Vector3.UP * 1.8, mid + rt * 5 - rr * 3.4, 1.5],
-		["road.png", path[40] + Vector3(10, 22, 10), path[56], 2.0],
-		["chase_early.png", null, null, 6.0],
-		["chase_bend.png", null, null, 18.0],
-		["chase_far.png", null, null, 30.0],
-		["chase_town.png", null, null, 34.0],
-		["town_from_road.png", path[-8] + Vector3.UP * 6.0 - tangent(path_s[-1]) * 6.0, town_at.origin + Vector3.UP, 36.0],
+		["parked.png", park_start + r * 1.5 + a * 7 + up * 1.5, park_start + up * 0.8, 0.5],
+		["b1_woods.png", path[35] + up * 2.2 - tangent(70.0).cross(up) * 1.5, Vector3(0, 4.5, -3.45), 1.0],
+		["b2_lookout.png", bench.origin + up * 1.6 - bench.basis.z * 1.2, VALLEY + up * 6.0, 1.5],
+		["b2_village.png", bench.origin + up * 1.6 + bench.basis.z * 2.0, village + up * 2.0, 2.0],
+		["b2_bench.png", bench.origin + bench.basis.z * 1.8 + bench.basis.x * 1.0 + up * 1.1, bench.origin + up * 0.4, 2.5],
+		["b3_snowman.png", snow.origin + snow.basis.z * 2.4 + up * 1.3, snow.origin + up * 0.9, 3.0],
+		["b3_bridge.png", br + bt.cross(up) * 11.0 - up * 0.6 - bt * 2.0, br - up * 0.6, 3.5],
+		["b3_deck.png", path[126] + up * 1.7 + bt.cross(up) * 1.5, path[133] + up * 0.6, 4.0],
+		["b3_shrine.png", shrine.origin + shrine.basis.z * 2.2 + up * 1.7, shrine.origin + up * 1.45, 4.5],
+		["b3_hare.png", hare.origin + hare.basis.z * 1.3 + hare.basis.x * 0.6 + up * 0.5, hare.origin + up * 0.2, 4.7],
+		["b3_creek.png", br + bt.cross(up) * 4.0 + bt * 9.0 + up * 1.2, br + bt.cross(up) * 9.0 - up * 1.5, 4.8],
+		["b5_lamp.png", lamp.origin + lamp.basis.z * 3.0 + up * 1.4, lamp.origin + up * 1.5, 4.9],
+		["b4_ridge.png", ridge + up * 3.0, ridge + tangent(400.0) * 100.0 + up * 14.0, 5.0],
+		["b5_cabins.png", path[243] + up * 2.2, path[272] + up * 1.5, 5.5],
+		["b5_cabin.png", cabin.origin + cabin.basis.z * 8.0 + cabin.basis.x * 3.0 + up * 2.2, cabin.origin + up * 1.6, 6.0],
+		["chase_woods.png", null, null, 10.0],
+		["chase_lookout.png", null, null, 17.0],
+		["chase_hare.png", null, null, 21.8],
+		["chase_bridge.png", null, null, 28.0],
+		["chase_ridge.png", null, null, 40.0],
+		["chase_cabins.png", null, null, 50.0],
+		["town_from_road.png", path[-8] + up * 6.0 - tangent(path_s[-1]) * 6.0, town_at.origin + up, 60.0],
 	]

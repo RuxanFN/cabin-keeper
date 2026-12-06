@@ -73,6 +73,16 @@ func _ready() -> void:
 		_start_autopilot.call_deferred()
 
 
+func _exit_tree() -> void:
+	for t in _tasks.values():   # quitting while a zone is still being built on a worker thread crashed on exit
+		while not WorkerThreadPool.is_task_completed(t):
+			RenderingServer.force_sync()   # the task's mesh reads wait on the main thread's rendering queue
+			OS.delay_msec(2)
+		WorkerThreadPool.wait_for_task_completion(t)
+	for z in _built.values():
+		z.free()
+
+
 ## Ask for a zone on a worker thread; _process adds it when it is ready.
 func _stream(p: String) -> void:
 	if _pending.has(p) or (p == ROAD and road) or (p == TOWN and town):
@@ -155,6 +165,8 @@ func _process(_dt: float) -> void:
 			_worst_ms = ms
 			_worst_at = "%.0f m along" % (path_s[_near] if path_s.size() else 0.0)
 	_last_us = now
+	if "--hour" in args:   # e.g. `-- --road --shots <dir> --hour 15`: the sky held at that hour (NightClock.sky_hour, 20 is 8 PM)
+		NightClock.hold = float(args[args.find("--hour") + 1])
 	if not _pieces.is_empty():
 		_feed()
 	for p in _pending.keys():
