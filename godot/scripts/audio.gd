@@ -368,6 +368,17 @@ func _process(dt: float) -> void:
 			play("whistle", inn.to_global(Vector3(-1.02, 0.4, -2.18)) if inn else null, 1.0, 1.0, "SFX", 8.0)   # from the kettle on the hob
 
 
+## Leaving the game for the title: stop the game's music, wind, fire and any sound still ringing, and stop the night's
+## ambience (sky.gd sets live again when a scene with sky comes up). Without this the title's music played over them.
+func silence() -> void:
+	GameState.n["live"] = false
+	_music.stop()
+	_fire_vol = 0.0
+	_wind_vol = 0.0
+	for p in [_wind, _fire] + _pool + _pool3:
+		p.stop()
+
+
 func _set_loop(p, v: float) -> void:
 	p.volume_db = _db(v)
 	if v > 0.001 and not p.playing and p.stream:
