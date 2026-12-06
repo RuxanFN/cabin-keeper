@@ -224,7 +224,7 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, z), Vector3(x, -1.0, z)))
 		if hit.is_empty():
 			return false
-		if SnowTrails.inst and String(hit.collider.name).begins_with("Yard_terrain"):   # the yard's own snow: a real dent in the trail map
+		if SnowTrails.inst and String(hit.collider.name).begins_with("Yard_"):   # the yard's snow, the drive, bay and tracks: a real dent
 			SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc)
 			return true
 		y = hit.position.y

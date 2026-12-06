@@ -352,6 +352,14 @@ func _ready() -> void:
 				np.print_at("boot", w.x, w.z, yaw, side, 1.0)
 				var b := inn.to_global(c + Vector3(0.3, 0, 1.1 + 0.14 * side))
 				np.print_at("paw", b.x, b.z, yaw, side, 1.0)
+			var pv := get_parent().get_node("Inn/PorchSnow")   # a walk up the shovelable path, its snow deep enough to hold prints
+			for c in pv.cells:
+				pv.set_cell_level(c, 1.0)
+			for j in 10:
+				var side := -1.0 if j % 2 else 1.0
+				var w := inn.to_global(Vector3(2.35 + 0.1 * side, 0, 10.4 - j * 0.45))
+				np.print_at("boot", w.x, w.z, inn.global_rotation.y, side, 1.0)
+			pv.carve(2.6, 8.4, PI / 2.0)   # one shovel bite across the trail: it takes the part of each print it lifts
 	for v in views:
 		var eye := inn.to_global(Vector3(v[1][0], v[1][1], v[1][2]))
 		var tgt := inn.to_global(Vector3(v[2][0], v[2][1], v[2][2]))

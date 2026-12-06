@@ -17,14 +17,17 @@ uniform bool powder = false;                       // the porch and path: 1.0 PO
 // out to 40 m), 2 the fine ring round the keeper (sits on the ground map and really dents), 3 the porch and path snow (the
 // shovelable cells: dents as deep as the snow, never through to the boards).
 uniform int mode = 0;
+uniform vec4 drive_color : source_color = vec4(1.0);   // the ring over the drive and over the slushy bay and tracks
+uniform vec4 slush_color : source_color = vec4(1.0);
 global uniform sampler2DArray snow_trail;   // 16 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
 global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill seconds, texels per tile side
-global uniform sampler2D snow_ground;       // r = ground height * mask, g = mask (cells of the terrain filled in so far)
+global uniform sampler2D snow_ground;       // r = height * mask, g = mask (cells filled in so far), b = drive snow, a = slush
 global uniform vec4 snow_ground_info;       // origin x, z, 1 / width, 1 / depth in metres
 global uniform vec4 snow_ring;              // centre x, z, half size, 1 while the ring is out
 
 varying vec3 v_sw;
 varying vec3 v_w;
+varying vec2 v_mat;   // the ring: how much drive snow and slush is under it
 varying float v_glint;   // fragment -> light: this spot's crystal and how it faces
 
 float s_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -84,14 +87,14 @@ float trail_at(vec2 xz, inout float any) {
 	return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
 }
 
-vec2 ground_raw(vec2 xz) {
+vec4 ground_raw(vec2 xz) {
 	vec2 uv = (xz - snow_ground_info.xy) * snow_ground_info.zw;
-	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec2(0.0);
-	return texture(snow_ground, uv).rg;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+	return texture(snow_ground, uv);
 }
 
 float ground_h(vec2 xz) {
-	vec2 g = ground_raw(xz);
+	vec4 g = ground_raw(xz);
 	return g.x / max(g.y, 0.001);
 }
 
@@ -108,13 +111,14 @@ void vertex() {
 		wp.y -= sink;
 	} else if (mode == 2) {   // the ring: ground height, the trail's dents, and an edge that dips under the terrain
 		float any = 0.0;
+		vec4 gr = ground_raw(wp.xz);
+		v_mat = gr.zw / max(gr.y, 0.001);
 		float y = ground_h(wp.xz) + trail_at(wp.xz, any) - 0.3 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
 		VERTEX.y = y - MODEL_MATRIX[3].y;
 		wp.y = y;
 		float e = 0.25;
 		NORMAL = normalize(vec3(ground_h(wp.xz - vec2(e, 0.0)) - ground_h(wp.xz + vec2(e, 0.0)), 2.0 * e,
 			ground_h(wp.xz - vec2(0.0, e)) - ground_h(wp.xz + vec2(0.0, e))));
-	}
 	} else if (mode == 3 && VERTEX.y > 0.0) {   // VERTEX.y is how deep the snow is on this cell (thin bits are tucked under)
 		float any = 0.0;
 		float d = max(trail_at(wp.xz, any), -VERTEX.y * 0.85);
@@ -136,7 +140,8 @@ void fragment() {
 	tex = pow((tex + 0.055) / 1.055, vec3(2.4));
 	vec3 tint = mix(vec3(0.95, 0.97, 1.0), vec3(0.99, 0.955, 1.0), smoothstep(0.4, 0.8, n1));   // cool blue into a little lavender
 	tint = mix(tint, vec3(0.955, 0.96, 0.965), smoothstep(0.55, 0.85, n2) * 0.55);              // and grey in places
-	vec3 alb = base_color.rgb * (use_vertex_color ? COLOR.rgb : vec3(1.0)) * tint * (0.985 + n3 * 0.03) * tex;
+	vec3 bc = mode == 2 ? mix(mix(base_color.rgb, drive_color.rgb, v_mat.x), slush_color.rgb, v_mat.y) : base_color.rgb;
+	vec3 alb = bc * (use_vertex_color ? COLOR.rgb : vec3(1.0)) * tint * (0.985 + n3 * 0.03) * tex;
 	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no terrain here (yet)
 	// trails: pressed snow a little darker and bluer and smoother, the rim a touch brighter, the normal bent along the
 	// dent; two layers of noise shift the read so the edges look ragged, not like a stamp

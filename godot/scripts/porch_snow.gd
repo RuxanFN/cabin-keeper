@@ -426,9 +426,9 @@ func carve(x: float, z: float, yaw: float) -> float:
 		if hit:
 			c.dirty = true
 			_cell_level(c)
-	if moved > 0.0 and SnowTrails.inst:   # the scooped snow takes its footprints with it
-		var w: Vector3 = (get_parent() as Node3D).to_global(Vector3(x, 0, z))   # x, z are inn coordinates
-		SnowTrails.inst.clear_rect(w.x - 0.45, w.x + 0.45, w.z - 0.45, w.z + 0.45)
+	if moved > 0.0 and SnowTrails.inst:   # the snow the blade lifted takes its part of any footprint with it; the rest of a print stays
+		var inn3 := get_parent() as Node3D   # x, z, yaw are inn coordinates
+		SnowTrails.inst.clear_bite(inn3.to_global(Vector3(x, 0, z)), inn3.global_basis * Vector3(fx, 0, fz), L, W)
 	return moved
 
 
