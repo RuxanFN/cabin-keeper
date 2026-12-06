@@ -51,6 +51,7 @@ func _ready() -> void:
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame in _process already
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # the low moon stretched its shadow into a black trail behind the car; SSAO still sets it on the road
+		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED   # imported meshes default to static GI: SDFGI baked the moving car in as a dark blot that trailed it at night
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
 			if m and m.resource_name in ["Headlight", "Taillight"]:
