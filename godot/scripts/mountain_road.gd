@@ -314,6 +314,10 @@ func _multi(parent: Node3D, props: Node, kind: String, xfs: Array, shadows: bool
 	inst.multimesh = mm
 	if not shadows:
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	else:   # birches: fade out (not pop) past the distance the fog hides them
+		inst.visibility_range_end = 170.0
+		inst.visibility_range_end_margin = 25.0
+		inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	parent.add_child(inst)
 
 
