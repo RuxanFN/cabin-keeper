@@ -194,7 +194,7 @@ func _pad_text() -> String:
 		if not season.is_empty() and season.fall == null:
 			return "A pinch of %s when the needle is in the gold · click or E" % season.kind
 		return "Seasoning"
-	return ("It's boiling over! " if boil else "") + "Hold E to take the ladle and stir"
+	return ("It's boiling over! " if boil else "") + "Hold E: stir"
 
 
 func _season_held() -> bool:

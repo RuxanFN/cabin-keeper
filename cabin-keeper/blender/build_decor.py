@@ -23,6 +23,8 @@ the game's y and +z.
   Decor_curtains    curtains for a 1.3 m window: a rod with finials and rings, a pleated valance, and two panels "CurtL"
                     and "CurtR" whose origins sit at the rod's outer ends, so scaling them in x opens and closes them.
                     Origin at the middle of the rod. Materials "Curtain", "CurtainD" and "Valance" (the decorating screen).
+  Decor_lamp        the fireside nook's reading lamp: turned base and pole, brass collars, pleated drum shade with trim.
+                    Origin on the floor under the pole; "LampShade" and "LampBulb" are lit by the game.
   Decor_woodsled    the wood sled for the yard: curled runners, slatted deck, bunks with stakes and a pull rope. Logs are
                     the game's own Item_log, laid on top. Origin on the ground under the middle.
 """
@@ -426,6 +428,34 @@ for z in (-.32, .3):   # bunks across the deck with stakes, so a load of logs ca
         put(cone('SledStakeCap', .028, .018, .02, A(sx * .28, .49, z), DECKL, verts=6), ws)
 for sx in (-1, 1): put(torus('SledEye', .02, .005, A(sx * .2, .19, .45), IRON, rot=(math.pi / 2, 0, 0), seg=10, ring=4), ws)
 put(tube('SledRope', [A(-.2, .19, .45), A(-.14, .1, .6), A(-.02, .025, .74), A(.14, .02, .8), A(.26, .02, .72), A(.24, .08, .58), A(.2, .19, .45)], .009, ROPE, seg=5), ws)
+
+# ======================================================================================================== reading lamp
+# The fireside nook's floor lamp at the armchair's elbow (1.0 built it from three cylinders): a weighted, turned walnut
+# base with a brass ring, a turned pole with brass collars, a brass fitter and bulb, a pleated cream drum shade with
+# red trim, a pull chain with a bead, and an acorn finial. "LampShade" and "LampBulb" glow in the game.
+x0 = 21.0; A = GA(x0); lp = item('Decor_lamp', x0)
+SHADE, TRIM, BULB = mat('LampShade', 0xF2D49A, .9), mat('LampTrim', 0x8E2A26, .8), mat('LampBulb', 0xFFE2A8, .3)
+put(lathe('LampBase', [(.0, 0), (.15, 0), (.152, .012), (.145, .026), (.12, .04), (.08, .052), (.05, .07), (.04, .085), (.0, .09)], WOODD, seg=24, at=A(0, 0, 0), smooth=True), lp)
+put(lathe('LampBaseRing', [(.151, .013), (.155, .018), (.151, .023)], BRASS, seg=24, at=A(0, 0, 0)), lp)
+pole = [(.026, .085), (.03, .1), (.02, .13), (.018, .3), (.022, .5), (.017, .7), (.016, .95), (.02, 1.08), (.016, 1.15)]
+put(lathe('LampPole', pole, WOOD, seg=12, at=A(0, 0, 0), smooth=True), lp)
+for y in (.115, .52, 1.085):   # brass collars along the pole
+    put(lathe('LampCollar', [(.021, y - .008), (.027, y), (.021, y + .008)], BRASS, seg=12, at=A(0, 0, 0)), lp)
+put(lathe('LampFitter', [(.016, 1.15), (.02, 1.16), (.02, 1.2), (.014, 1.215)], BRASS, seg=12, at=A(0, 0, 0)), lp)
+put(lathe('LampBulb', [(.0, 1.212), (.018, 1.22), (.03, 1.245), (.028, 1.27), (.016, 1.29), (.0, 1.296)], BULB, seg=12, at=A(0, 0, 0), smooth=True), lp)
+for k in range(3):   # the harp's spider arms holding the shade
+    a = k / 3 * 2 * math.pi
+    put(tube('LampSpider', [A(math.cos(a) * .012, 1.37, math.sin(a) * .012), A(math.cos(a) * .1, 1.385, math.sin(a) * .1)], .003, BRASS, seg=5), lp)
+ST, SB_, SH_ = 1.395, 1.2, .195   # shade top, bottom and height
+pleat = lambda a, i: 1 + .03 * abs(math.cos(a * 12))   # 24 soft pleats
+shade = [(.17 - .06 * t, SB_ + SH_ * t) for t in (0, .25, .5, .75, 1)]
+put(lathe('LampShadeOut', shade, SHADE, seg=48, at=A(0, 0, 0), wobble=pleat), lp)
+put(lathe('LampShadeIn', [(r - .004, z) for r, z in shade][::-1], SHADE, seg=48, at=A(0, 0, 0), wobble=pleat), lp)
+for r, z in ((.172, SB_), (.112, ST)):   # trim bands at both rims
+    put(lathe('LampTrimBand', [(r * 1.03, z - .006), (r * 1.05, z), (r * 1.03, z + .006)], TRIM, seg=48, at=A(0, 0, 0), wobble=pleat), lp)
+put(lathe('LampFinial', [(.0, 1.385), (.01, 1.39), (.016, 1.41), (.012, 1.43), (.004, 1.445), (.0, 1.45)], BRASS, seg=10, at=A(0, 0, 0), smooth=True), lp)
+put(tube('LampChain', [A(.02, 1.21, 0), A(.024, 1.15, .004), A(.026, 1.09, .004)], .0016, BRASS, seg=4), lp)
+put(lathe('LampChainBead', [(.0, -.012), (.007, -.006), (.007, .0), (.0, .006)], BRASS, seg=8, at=A(.026, 1.085, .004)), lp)
 
 # ======================================================================================================== export
 VIEW = {'Decor_gramophone': (1.0, -.55, .25)}

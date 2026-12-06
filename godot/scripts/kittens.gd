@@ -30,7 +30,7 @@ func _ready() -> void:
 		var k = nearest()
 		if k == null or GameState.ui_open or cat.carried:
 			return ""
-		return "E: Pet " + (k.name if k.name != "" else "the kitten")
+		return "E: pet " + (k.name if k.name != "" else "the kitten")
 	usable.used.connect(func(_p): pet())
 	add_child(usable)
 	sync()

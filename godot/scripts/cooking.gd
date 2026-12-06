@@ -83,7 +83,8 @@ func _usable(at: Vector3, radius: float, pick_r: float, pick_h: float) -> Usable
 func _fmt(p: Array) -> String:
 	if p.is_empty():
 		return ""
-	return ("" if p[2] else "E: ") + p[0] + (" · " + p[1] if p[1] != "" else "")
+	var head: String = p[0] if p[2] else "E: " + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
+	return head + (" · " + p[1] if p[1] != "" and String(p[1]).length() <= 14 else "")   # only a short status (42%, golden: now!) rides along; the how-to lives in the notebook
 
 
 func _n() -> Dictionary:
@@ -563,7 +564,8 @@ func _guest_usables() -> void:
 				var h := _hands()
 				if not _n().get("bowl") or h == null or h.held_key_now() != "bowl":
 					return ""
-				return "E: Give %s bowl of %s" % ["the cold" if _n().get("bowlCold") else "this", Recipes.RECIPES[_n().bowlDish].short.to_lower()]
+				var who = g.get("data")
+				return "E: give %s the %s" % [who.name if who else "them", Recipes.RECIPES[_n().bowlDish].short.to_lower()]
 			u.used.connect(func(_p): serve(g))
 			g.add_child(u)
 			g.set_meta("cook_use", u)

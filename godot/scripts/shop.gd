@@ -16,7 +16,7 @@ func _ready() -> void:
 
 
 func prompt_for(player: Node3D) -> String:
-	return "E  Browse the shelves" if player.global_position.distance_to(to_global(COUNTER_FRONT)) < 1.4 else ""
+	return "E: browse the shelves" if player.global_position.distance_to(to_global(COUNTER_FRONT)) < 1.4 else ""
 
 
 func interact(_player: Node3D) -> void:

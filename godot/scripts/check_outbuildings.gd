@@ -180,7 +180,7 @@ func _run(gs: Guests) -> String:
 	NightSky.cloud_hold = 0.0
 	Engine.time_scale = 1.0
 	_player.global_position = _inn.to_global(Scope.AT + Vector3(0, 0, -1.4))
-	if not sco._prompt().begins_with("E: look through"):
+	if not sco._prompt().begins_with("E: use the telescope"):
 		return "telescope prompt was '%s'" % sco._prompt()
 	sco._use(_player)
 	if not _player.seated or not sco.seated:

@@ -58,10 +58,11 @@ func _ready() -> void:
 	pantry.radius = 1.7
 	pantry.pick_radius = 0.9
 	pantry.pick_height = 1.0
-	pantry.label = func(): return "E: Unpack the crate · into the pantry" if GameState.n.get("crate") else ""
+	pantry.label = func(): return "E: unpack the crate" if GameState.n.get("crate") else ""
 	pantry.used.connect(func(_p): unpack_crate())
 	add_child(pantry)
 	place_crates()
+	_find_floor.call_deferred()
 	var args := OS.get_cmdline_user_args()
 	if "--visitor-shots" in args:
 		var shots: Node = load("res://tools/visitor_shots.gd").new()
@@ -115,6 +116,37 @@ func quest_event(type: String, info := {}) -> void:
 
 # ---------------------------------------------------------------- crates (1.0 placeCrates, takeCrate, unpackCrate, buyCrate)
 
+## The yard under each crate spot (the terrain dips below 0 by the steps): found once the colliders are in, so the
+## crates sit in the snow instead of hovering over it. The spots' own y is their height above that ground.
+var _floor := [0.0, 0.0, 0.0]
+
+func _find_floor() -> void:
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	for i in CRATE_SPOTS.size():
+		var at := to_global(Vector3(CRATE_SPOTS[i][0], 0, CRATE_SPOTS[i][2]))
+		var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.0, at + Vector3.DOWN * 2.0)
+		for k in 8:
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				break
+			if String(hit.collider.name).begins_with("Yard_terrain"):
+				_floor[i] = to_local(hit.position).y - 0.02   # a touch down into the snow
+				break
+			q.exclude = q.exclude + [hit.rid]
+	_floor[2] = _floor[0]   # the third sits on the first
+	place_crates()
+
+
+## CRATE_SPOTS[i] with its y on the ground: [x, y, z, yaw].
+func crate_spot(i: int) -> Array:
+	var s: Array = CRATE_SPOTS[i].duplicate()
+	s[1] = float(s[1]) + float(_floor[i])
+	return s
+
+
 func place_crates() -> void:
 	for c in crates:
 		c.queue_free()
@@ -124,7 +156,7 @@ func place_crates() -> void:
 		var m := Hands.clone_item("Item_shipcrate")
 		if m == null:
 			break
-		var s: Array = CRATE_SPOTS[i]
+		var s: Array = crate_spot(i)
 		m.position = Vector3(s[0], s[1], s[2])
 		m.rotation.y = s[3]
 		add_child(m)
@@ -136,7 +168,7 @@ func _crate_label(i: int) -> String:
 		return ""
 	if carrying_anything():
 		return "A supply crate · your hands are full"
-	return "E: Pick up the supply crate · carry it to the pantry"
+	return "E: pick up the crate"
 
 
 func carrying_anything() -> bool:

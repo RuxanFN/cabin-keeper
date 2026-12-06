@@ -46,7 +46,8 @@ const LIST = [
   ['whistle', 1, 3.5, S => S.SFX.whistle()], ['chime', 1, 2.5, S => S.SFX.chime()], ['purr', 1, 5, S => S.SFX.purr()],
   ['mrrp', 2, 1.5, S => S.SFX.meow('mrrp')], ['meow', 2, 1.8, S => S.SFX.meow('meow')], ['meow_long', 2, 2.4, S => S.SFX.meow('long')],
   ['blip', 3, .4, S => S.SFX.voice(440)], ['ding', 1, 2.5, S => S.SFX.ding()], ['munch', 3, 1, S => S.SFX.munch()],
-  ['scribble', 2, .8, S => S.SFX.scribble()], ['flip', 2, .8, S => S.SFX.flip()],
+  ['scribble', 2, .8, S => S.SFX.scribble()], ['squeak', 3, .5, S => S.noiseHit({ dur: .22, type: 'bandpass', freq: 2400 + Math.random() * 900, q: 1.6, vol: .045, buf: 'white', verb: .03 })],
+['flip', 2, .8, S => S.SFX.flip()],
   ['page_up', 2, 1, S => S.SFX.page(false)], ['page_down', 2, 1, S => S.SFX.page(true)], ['faint', 1, 6, S => S.SFX.faint()],
   ['owl_hoot', 2, 3.5, S => S.owlHoot(1)], ['wolf', 2, 8.5, S => S.wolfHowl(1)],
   ['strike', 1, 5, S => S.tone({ freq: 392, dur: 2.2, type: 'sine', vol: .045, verb: .55 }) || S.tone({ freq: 784, dur: 1.2, type: 'sine', vol: .045 * .3, verb: .55 })],
@@ -122,6 +123,19 @@ const index = {};
     for (let i = 0; i < L; i++) o[i] = r[i];
     for (let i = 0; i < fade; i++) { const k = i / fade; o[i] = r[i] * k + r[L + i] * (1 - k); }
     await send('wind_loop.wav', wav(o)); index.wind_loop = 1; }
+  // the cloth rubbing the glass while you wipe (2.0; 1.0 only had its squeak): white noise through 1.0's squeak band (bandpass
+  // ~2.6 kHz) plus a soft low hush, swelling with each back-and-forth stroke; 1.2 s, four strokes, loops seamlessly
+  if (!ONLY.length || ONLY.includes('wipe_loop')) { const L = 1.2, ctx = new OfflineAudioContext(1, Math.ceil(SR * L * 2), SR), dd = ctx.createBuffer(1, ctx.length, SR);
+    const w = dd.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
+    const env = new Float32Array(SR * L * 2 / 64 | 0);
+    for (let i = 0; i < env.length; i++) { const p = (i / env.length) * 8; env[i] = .25 + .75 * Math.pow(Math.sin(Math.PI * (p % 1)), 2); }   // eight strokes over 2L: periodic in L
+    const mkb = (type, f, q, vol) => { const s = ctx.createBufferSource(); s.buffer = dd; const bp = ctx.createBiquadFilter(); bp.type = type; bp.frequency.value = f; bp.Q.value = q;
+      const g = ctx.createGain(); g.gain.setValueCurveAtTime(env.map(e => e * vol), 0, L * 2); s.connect(bp).connect(g).connect(ctx.destination); s.start(0, Math.random()); };
+    mkb('bandpass', 2600, 1.2, .07); mkb('lowpass', 700, .7, .05);
+    const r = (await ctx.startRendering()).getChannelData(0), n = Math.round(SR * L), fade = SR * .15 | 0, o = new Float32Array(n);
+    for (let i = 0; i < n; i++) o[i] = r[n + i];
+    for (let i = 0; i < fade; i++) { const k = i / fade; o[n - fade + i] = r[2 * n - fade + i] * (1 - k) + r[n - fade + i] * k; }   // the end fades into what came just before the start
+    await send('wipe_loop.wav', wav(o)); index.wipe_loop = 1; }
   await send('index.json', new Blob([JSON.stringify(index, null, 1)]));
   document.title = 'DONE'; document.getElementById('log').textContent = 'DONE';
 })().catch(e => { document.getElementById('log').textContent = 'ERR ' + e + e.stack; document.title = 'ERR'; fetch('/err?m=' + encodeURIComponent(String(e) + e.stack)); });

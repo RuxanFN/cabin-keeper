@@ -117,7 +117,7 @@ func _shots(dir: String) -> void:
 func _label() -> String:
 	if on:
 		return ""
-	return "E: cast your line" if GameState.g.get("hasRod") else "Open water (you'll need a rod)"
+	return "E: cast your line" if GameState.g.get("hasRod") else "Open water"
 
 
 func _note(text: String) -> void:

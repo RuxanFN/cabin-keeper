@@ -32,7 +32,7 @@ func run(host: Node, _player: Node3D) -> String:
 		return "audio: baked index has %d sounds" % Sfx.index.size()
 	for name in Sfx.index:
 		for i in int(Sfx.index[name]):
-			if not load(Sfx.BAKED + "%s_%d.wav" % [name, i] if name != "wind_loop" else Sfx.BAKED + "wind_loop.wav") is AudioStream:
+			if not load(Sfx.BAKED + "%s_%d.wav" % [name, i] if not String(name).ends_with("_loop") else Sfx.BAKED + name + ".wav") is AudioStream:
 				return "audio: %s_%d does not load" % [name, i]
 	Sfx.played.clear()
 	GameState.hour_struck.emit(2)

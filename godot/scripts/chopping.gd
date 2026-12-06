@@ -130,8 +130,8 @@ func _refresh_dress() -> void:
 func _pile_label() -> String:
 	var n: Dictionary = GameState.n
 	if n.get("log", false):
-		return "E: stack the log (%d in the pile)" % int(n.pile)
-	return "E: take a log (%d left in the pile)" % int(n.pile) if int(n.pile) > 0 else "The woodpile is empty: fell a pine in the yard with the axe"
+		return "E: stack the log"
+	return "E: take a log" if int(n.pile) > 0 else "The woodpile is empty"
 
 
 func pile_use() -> void:
@@ -153,7 +153,7 @@ func pile_use() -> void:
 func _block_label() -> String:
 	var n: Dictionary = GameState.n
 	if n.get("blockLog", false):
-		return "Hold E over the log, aim, let go to swing" if holding_axe() else ""
+		return "Hold E: chop" if holding_axe() else ""
 	if n.get("log", false):
 		return "E: set the log on the block"
 	return ""   # the axe going back into the block is tool_spots.gd's prompt

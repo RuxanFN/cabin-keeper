@@ -139,7 +139,7 @@ func prompt(i: int) -> String:
 	if P.who != null:
 		return "Occupied (the little sign says so)"
 	if dirty(P):
-		return "E: scrub the porta-potty (it has seen some use)"
+		return "E: scrub the porta-potty"
 	return "The porta-potty (%s)" % ("clean enough for now" if uses(i) > 0 else "spotless, and it smells of pine")
 
 

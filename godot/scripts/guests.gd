@@ -734,19 +734,19 @@ func _record(served: Array) -> void:
 # ---------------------------------------------------------------- little effects
 
 func hearts(g: Guest, count: int) -> void:
-	var tex := load("res://assets/px/heart.png") as Texture2D
-	for i in count:
+	for i in count:   # 1.0 emit(hearts, ...): the same soft pink glows Biscuit gives off (Cat._heart)
 		var s := Sprite3D.new()
-		s.texture = tex
-		s.pixel_size = 0.004
-		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		s.shaded = false
-		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		s.material_override = Cat._heart()
+		s.texture = Cat._heart_tex
+		s.pixel_size = 0.0011
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.modulate = Color(1, .45, .55)
 		add_child(s)
 		s.position = g.position + Vector3((randf() - 0.5) * 0.4, 1.35, (randf() - 0.5) * 0.4)
+		var drift := Vector3((randf() - 0.5) * 0.2, 0.6, (randf() - 0.5) * 0.2) * 1.6
 		var tw := create_tween().set_parallel()
-		tw.tween_property(s, "position:y", s.position.y + 0.6, 1.6)
-		tw.tween_property(s, "modulate:a", 0.0, 1.6)
+		tw.tween_property(s, "position", s.position + drift, 1.6)
+		tw.tween_property(s, "modulate", Color(0, 0, 0, 0), 1.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		tw.chain().tween_callback(s.queue_free)
 
 

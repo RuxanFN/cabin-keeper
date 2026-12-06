@@ -362,7 +362,7 @@ func _plant_label(key: String) -> String:
 		return ""
 	if GameState.n.get("log", false) or GameState.n.get("crate", false):
 		return "Your arms are full"
-	return "E: pick up %s   G sets it down" % PLANTS[key]
+	return "E: pick up %s" % PLANTS[key]
 
 
 ## Every plant at its saved spot (or its 1.0 home); the one in your arms stays there.
@@ -386,7 +386,7 @@ func carrying() -> String:
 
 
 func pick_up(key: String) -> void:
-	if _carry != "" or not _plants.has(key) or _plant_label(key) != "E: pick up %s   G sets it down" % PLANTS[key]:
+	if _carry != "" or not _plants.has(key) or _plant_label(key) != "E: pick up %s" % PLANTS[key]:
 		return
 	var cam: Camera3D = get_tree().get_first_node_in_group("player").cam
 	_carry = key

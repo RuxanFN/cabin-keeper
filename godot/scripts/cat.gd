@@ -1006,7 +1006,7 @@ func _prompt() -> String:
 	if carried or GameState.ui_open:
 		return ""
 	var nm := cat_name()
-	return "E: Pet " + nm + "  (hold E to pick her up)" if not wants_cat() else "E: Pick up " + nm
+	return "E: pet " + nm if not wants_cat() else "E: pick up " + nm
 
 
 ## E pressed on her: a guest who wants to meet her makes it a pick-up at once; else tap = pet, hold = pick up.
@@ -1209,28 +1209,44 @@ func _hold_step(dt: float) -> void:
 
 # ---------------------------------------------------------------- hearts and z's
 
-static func _heart() -> ImageTexture:
-	if _heart_tex == null:
-		var rows := ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"]
-		var img := Image.create(7, 6, false, Image.FORMAT_RGBA8)
-		for y in 6:
-			for x in 7:
-				img.set_pixel(x, y, Color("#F27F8C") if rows[y][x] == "1" else Color(0, 0, 0, 0))
+static var _heart_mat: StandardMaterial3D
+
+## 1.0's `hearts` particles: tex.flake (a 64 px soft round glow, white 1 -> .75 at 35% -> 0 at the rim), drawn additive
+## and tinted pink, so each "heart" is a small warm glowing bead rising off her, not a pixel picture.
+static func _heart() -> StandardMaterial3D:
+	if _heart_mat == null:
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var d := Vector2(x + 0.5 - 32.0, y + 0.5 - 32.0).length() / 32.0
+				var a := lerpf(1.0, 0.75, d / 0.35) if d < 0.35 else lerpf(0.75, 0.0, clampf((d - 0.35) / 0.65, 0.0, 1.0))
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+		img.generate_mipmaps()
 		_heart_tex = ImageTexture.create_from_image(img)
-	return _heart_tex
+		_heart_mat = StandardMaterial3D.new()
+		_heart_mat.albedo_texture = _heart_tex
+		_heart_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_heart_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_heart_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_heart_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		_heart_mat.vertex_color_use_as_albedo = true   # Sprite3D.modulate carries the pink and the fade
+		_heart_mat.no_depth_test = false
+		_heart_mat.disable_receive_shadows = true
+	return _heart_mat
 
 
-func hearts(at: Vector3) -> void:
+## 1.0 emit(hearts, ...): up at .5 m/s with a little drift, 1.4 s, pink [1, .45 -> .65, .55] (stepParticles colour).
+func hearts(at: Vector3, life := 1.4) -> void:
 	var s := Sprite3D.new()
-	s.texture = _heart()
-	s.pixel_size = .012
-	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	s.shaded = false
+	s.material_override = _heart()
+	s.texture = _heart_tex
+	s.pixel_size = 0.0011   # 64 px -> ~.07 m, what 1.0's .12 point size draws at fov 60
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	s.top_level = true
+	s.modulate = Color(1, .45, .55)
 	add_child(s)
 	s.global_position = get_parent().to_global(at)
-	_fx.append({"n": s, "v": Vector3((_rng.randf() - .5) * .2, .5 + _rng.randf() * .3, (_rng.randf() - .5) * .2), "life": 1.6, "max": 1.6})
+	_fx.append({"n": s, "v": Vector3((_rng.randf() - .5) * .2, .5, (_rng.randf() - .5) * .2), "life": life, "max": life, "heart": true})
 
 
 func spawn_z(at: Vector3) -> void:
@@ -1242,8 +1258,9 @@ func _fx_step(dt: float) -> void:
 		f.life -= dt
 		f.n.global_position += f.v * dt
 		var a: float = clampf(f.life / f.max * 2.0, 0.0, 1.0)
-		if f.n is Sprite3D:
-			f.n.modulate.a = a
+		if f.has("heart"):   # additive: dim the colour itself, and warm it from pink to rose as it rises (1.0 [1, .45 + k * .2, .55])
+			var k: float = 1.0 - f.life / f.max
+			f.n.modulate = Color(1, .45 + k * .2, .55) * a
 		else:
 			f.n.modulate.a = a
 		if f.life <= 0.0:

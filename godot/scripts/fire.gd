@@ -143,8 +143,8 @@ func _fire_label() -> String:
 		return ""
 	var w: int = int(GameState.n.get("wood", 0))
 	if w > 0 and not _holding_wood():
-		return "Hold firewood to feed the fire (%d left)" % w
-	return "E: add firewood (%d left)" % w if w > 0 else "The fire wants wood: split a log from the woodpile"
+		return "Hold firewood to feed the fire"
+	return "E: add firewood" if w > 0 else "The fire needs firewood"
 
 
 ## The firewood has to be in your mittens, not just in the stack (hotbar: number keys or Q).

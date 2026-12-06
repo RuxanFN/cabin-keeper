@@ -93,5 +93,7 @@
  "wind_loop": 1,
  "shovel_bite": 3,
  "shovel_bite_deep": 3,
- "pinch": 2
+ "pinch": 2,
+ "squeak": 3,
+ "wipe_loop": 1
 }
