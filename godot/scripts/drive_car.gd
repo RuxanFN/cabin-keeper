@@ -32,6 +32,7 @@ var _heading := 0.0
 var _look := Vector2.ZERO   ## mouse look while driving: yaw, pitch around the car
 var _look_idle := 0.0
 var _cam_pos := Vector3.ZERO
+var _vel_s := Vector3.ZERO   ## the car's ground velocity, smoothed per frame for the camera
 @onready var cam: Camera3D = $ChaseCam
 @onready var _wheels: Array = [$FL, $FR, $BL, $BR]
 @onready var _pivots: Array = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(n): return $Model.find_child(n))
@@ -80,6 +81,7 @@ func interact(p: Node3D) -> void:
 	p.get_node("Shape").set_deferred("disabled", true)
 	_heading = global_rotation.y
 	_cam_pos = global_position + _cam_offset() + Vector3.UP * 1.2
+	_vel_s = Vector3.ZERO
 	cam.global_position = _cam_pos
 	cam.make_current()
 	gear = 1
@@ -264,9 +266,16 @@ func _process(dt: float) -> void:
 	if _look_idle > 1.5:
 		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
 	var fwd := -xf.basis.z
-	_heading = lerp_angle(_heading, atan2(-fwd.x, -fwd.z), 1.0 - exp(-2.5 * dt))
-	_cam_pos = _cam_pos.lerp(xf.origin + _cam_offset(), 1.0 - exp(-6.0 * dt))
+	# linear_velocity only changes on physics ticks: used raw in the aim it stepped the view every tick (jitter)
+	_vel_s = _vel_s.lerp(Vector3(linear_velocity.x, 0, linear_velocity.z), 1.0 - exp(-5.0 * dt))
+	var spd := _vel_s.length()
+	# the heading follows tighter as the speed rises, so in a bend the car stays framed instead of sliding to the side
+	_heading = lerp_angle(_heading, atan2(-fwd.x, -fwd.z), 1.0 - exp(-(3.0 + spd * 0.3) * dt))
+	var want := xf.origin + _cam_offset()
+	# only a short lag across the ground (a long one on top of the heading's made it swing wide); a softer one up and
+	# down, so bumps and the suspension don't shake the view
+	var flat := Vector2(_cam_pos.x, _cam_pos.z).lerp(Vector2(want.x, want.z), 1.0 - exp(-12.0 * dt))
+	_cam_pos = Vector3(flat.x, lerpf(_cam_pos.y, want.y, 1.0 - exp(-5.0 * dt)), flat.y)
 	cam.global_position = _cam_pos
-	var vel := Vector3(linear_velocity.x, 0, linear_velocity.z)
-	cam.look_at(xf.origin + Vector3(0, 1.1, 0) + vel * 0.12)
-	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * clampf(vel.length() / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-2.0 * dt))
+	cam.look_at(xf.origin + Vector3(0, 1.1, 0) + _vel_s * 0.12)
+	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * clampf(spd / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-2.0 * dt))
