@@ -615,6 +615,13 @@ for s, lat, kind in CABINS:
     prop_at(kind, g[0], g[1], f)
 for s in (LEN - 22, LEN - 6):
     road_prop('lamp', s, -4.3, lambda i: R[i], dz=-.04)
+# street lamps along the whole road on the left shoulder, every 44 m (lamp.gd lights them at dusk); none at the lookout,
+# on a guardrail stretch, in a rock cut, on the bridge or by the snowman
+for s in np.arange(40.0, LEN - 40, 44.0):
+    s = float(s)
+    if wL(s) > 2.85 or railw(s) > 0 or cutk(s) > 0 or abs(s - BRIDGE_S) < 14 or abs(s - SNOWMAN_S) < 8:
+        continue
+    road_prop('lamp', s, -4.3, lambda i: R[i], dz=-.04)
 # the far village on the valley's east shore, facing the lake
 for k, (a, r, kind) in enumerate(((48, 31, 'vcabinA'), (62, 35, 'vcabinB'), (76, 30, 'vcabinA'), (90, 34, 'vcabinB'), (104, 30, 'vcabinA'),
                                    (118, 34, 'vcabinB'), (68, 44, 'vcabinA'), (97, 45, 'vcabinA'), (83, 52, 'vcabinB'))):
