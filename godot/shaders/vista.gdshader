@@ -9,6 +9,7 @@ global uniform vec4 ck_fog;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
+uniform float sky_glow = 0.0;   // snow: a glow that follows the sky's brightness (reads backlit by day, dark at night)
 uniform float haze_k = 0.3;
 uniform float haze_max = 0.85;
 uniform float band = 0.0;
@@ -30,7 +31,7 @@ void fragment() {
 		ALPHA = band * smoothstep(0.0, 0.4, t) * smoothstep(1.0, 0.5, t);
 	} else {
 		ALBEDO = albedo.rgb;
-		EMISSION = emission * emission_energy;
+		EMISSION = emission * emission_energy + albedo.rgb * sky_glow * dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11));
 		ALPHA = 1.0;
 		FOG = vec4(ck_fog.rgb, haze);
 	}

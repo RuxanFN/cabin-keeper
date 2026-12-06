@@ -131,8 +131,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("emission", src.emission)
 					m.set_shader_parameter("emission_energy", src.emission_energy_multiplier * glow)
 				if src.resource_name.begins_with("RidgeSnow"):   # backlit snow still reads pale from afar
-					m.set_shader_parameter("emission", src.albedo_color)
-					m.set_shader_parameter("emission_energy", 0.12)
+					m.set_shader_parameter("sky_glow", 0.16)
 				m.set_shader_parameter("haze_k", haze_k)
 				cache[src] = m
 			mi.set_surface_override_material(i, cache[src])
