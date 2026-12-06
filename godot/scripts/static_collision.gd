@@ -16,7 +16,9 @@ func _ready() -> void:
 			continue
 		var size := mi.mesh.get_aabb().size * mi.global_transform.basis.get_scale()
 		if maxf(size.x, maxf(size.y, size.z)) < SMALL:
-			mi.create_convex_collision(true, true)   # simplified: Jolt rejects some raw hulls (the stump top: "Hull building failed")
+			# Raw hulls: simplifying took ~24 ms each (34 s for the inn's 1,412 small meshes). Only flat ones (the stump top) fail
+			# in Jolt as raw hulls ("Hull building failed"), so those alone keep the simplified hull.
+			mi.create_convex_collision(true, minf(size.x, minf(size.y, size.z)) < 0.03)
 			continue
 		mi.create_trimesh_collision()
 		((mi.get_child(mi.get_child_count() - 1).get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).backface_collision = true   # a wheel or a fall from below never sees a hole
