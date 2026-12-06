@@ -17,6 +17,14 @@ const SKY_KEYS := [
 const MOON_LIGHT := Color(0x9db5e6ff)
 const SUN_LOW := Color(0xffb784ff)
 const SUN_HIGH := Color(0xfff1dcff)
+## Out on the road (seamless world step 3): the inn keeps 1.0's look, and by ~110 m from it the fog thins and the light lifts so
+## far views read. Golden hour (sun low in the east) turns the sky, fog and peaks warm pink over blue.
+const ROAD_NEAR := 40.0       ## metres from the inn where the road look starts...
+const ROAD_FAR := 110.0       ## ...and where it is full
+const ROAD_FOG := 0.16        ## fog density factor out on the road
+const GOLD_LIGHT := Color(0xff8f4cff)
+const GOLD_SKY := Color(0xf58a78ff)    ## the horizon at golden hour
+const GOLD_TOP := Color(0x6a62b4ff)    ## pink-blue high up
 const HEMI_NIGHT := Color(0x34446aff)
 const HEMI_DAY := Color(0xa8c0deff)
 const HEMI_GROUND := Color(0x1b120cff)
@@ -49,6 +57,8 @@ var _candle: OmniLight3D
 var _tree: OmniLight3D
 var _pantry: OmniLight3D
 var _fog_density := 0.03
+var road_k := 0.0   ## 0 at the inn, 1 well out on the road (by the camera's distance from the inn)
+var gold := 0.0     ## golden-hour amount (the sun low), 0 to 1
 var _hour_hand: Node3D
 var _min_hand: Node3D
 var _pendulum: Node3D
@@ -222,7 +232,7 @@ func _fog_step(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var out: bool = on_title or n.is_empty() or n.get("doorOpen", false) or (cam != null and Fire.outside_at(cam.global_position.x, cam.global_position.z))
 	var foggy: bool = n.get("event", "") == "fog"
-	var tgt := (0.025 + Fire.storm() * 0.055 + (0.1 if foggy else 0.0)) if out else (0.02 if foggy else 0.008)
+	var tgt := (0.025 * lerpf(1.0, ROAD_FOG, road_k) + Fire.storm() * 0.055 * lerpf(1.0, 0.5, road_k) + (0.1 if foggy else 0.0)) if out else (0.02 if foggy else 0.008)
 	_fog_density = lerpf(_fog_density, tgt, 1.0 - pow(0.05, dt))
 	RenderingServer.global_shader_parameter_set("ck_fog", Vector4(hor.r, hor.g, hor.b, _fog_density))
 
@@ -273,12 +283,26 @@ static func cloud() -> float:
 	return clampf((Fire.storm() - 0.28) / 0.5, 0.0, 1.0) * (1.0 if fog else 0.92) + (0.3 if fog else 0.0)
 
 
+func host_node() -> Node3D:
+	return get_parent() as Node3D
+
+
 func update_sky(t: float) -> void:
 	var h := NightClock.sky_hour()
 	var cl := clampf(cloud(), 0.0, 1.0)
 	var c := sky_colors(h)
 	top = c[0]
 	hor = c[1]
+	var cam := get_viewport().get_camera_3d()
+	if cam != null and not on_title:
+		road_k = smoothstep(ROAD_NEAR, ROAD_FAR, cam.global_position.distance_to((inn if inn else host_node()).global_position))
+	var sy := sun_direction(h).y
+	gold = clampf(1.0 - absf(sy - 0.06) / 0.4, 0.0, 1.0) * (1.0 - cl * 0.8) * road_k
+	if gold > 0.0:   # warm horizon, pink-blue overhead (fog and far peaks take the horizon colour)
+		hor = hor.lerp(GOLD_SKY.srgb_to_linear() * 1.15, gold * 0.7)
+		top = top.lerp(GOLD_TOP.srgb_to_linear(), gold * 0.45)
+	if road_k > 0.0:   # night: the horizon lifts a little so ridges read against it
+		hor = hor.lerp(hor * 1.9 + Color(0.02, 0.03, 0.06, 0.0), road_k * (1.0 - gold) * (1.0 - smoothstep(0.0, 0.3, sy)))
 	# overcast: the sky goes to a flat grey of the same brightness
 	var gt := top.r * 0.3 + top.g * 0.55 + top.b * 0.15
 	var gh := hor.r * 0.3 + hor.g * 0.55 + hor.b * 0.15
@@ -301,24 +325,24 @@ func update_sky(t: float) -> void:
 	var day := smoothstep(-0.12, 0.3, sun_dir.y)
 	var m_up := smoothstep(-0.04, 0.12, moon_dir.y)
 	var m_i := 0.55 * (0.6 + 0.4 * NightClock.moon_illum()) * (0.35 + 0.65 * m_up) * (1.0 - cl * 0.35)
-	var s_i := 1.7 * day * (1.0 - cl * 0.55)
+	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.35)
 	var use_sun := s_i > m_i
 	var dir := sun_dir if use_sun else moon_dir
 	if dir.y < 0.08:
 		dir = Vector3(dir.x, 0.08, dir.z).normalized()   # never quite along the ground: the shadows stay sane
 	sun.look_at_from_position(dir * 30.0, Vector3.ZERO, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 	# three.js lerps its colours in linear light
-	sun.light_color = SUN_LOW.srgb_to_linear().lerp(SUN_HIGH.srgb_to_linear(), smoothstep(0.05, 0.5, sun_dir.y)).linear_to_srgb() if use_sun else MOON_LIGHT
+	sun.light_color = SUN_LOW.srgb_to_linear().lerp(SUN_HIGH.srgb_to_linear(), smoothstep(0.05, 0.5, sun_dir.y)).lerp(GOLD_LIGHT.srgb_to_linear(), gold).linear_to_srgb() if use_sun else MOON_LIGHT
 	var title_cloud := 1.0 + sin(t * 0.083) * 0.09 + sin(t * 0.21 + 2.0) * 0.04 if on_title else 1.0
-	sun.light_energy = maxf(m_i, s_i) * title_cloud * I2E
+	sun.light_energy = maxf(m_i, s_i) * title_cloud * I2E * (1.0 if use_sun else 1.0 + road_k * 0.7)   # the moon is brighter out on the road
 	# a low sun through the windows draws shafts in the room's dust; high sun and the moon draw none
 	var low := (1.0 - smoothstep(0.1, 0.45, sun_dir.y)) * smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - cl) if use_sun else 0.0
 	sun.light_volumetric_fog_energy = low * 4.0
 	if _room_air:
 		_room_air.density = 0.05 * low
 		_room_fv.visible = low > 0.01   # no fog volume to render at night
-	var hemi := (0.42 + day * 0.75) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E
-	var ht := HEMI_NIGHT.srgb_to_linear().lerp(HEMI_DAY.srgb_to_linear(), day) * hemi
+	var hemi := (0.42 + day * 0.75) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9)
+	var ht := HEMI_NIGHT.srgb_to_linear().lerp(HEMI_DAY.srgb_to_linear(), day).lerp(GOLD_TOP.srgb_to_linear(), gold * 0.5) * hemi
 	var hg := HEMI_GROUND.srgb_to_linear() * hemi
 	_mat.set_shader_parameter("uHemiTop", Vector3(ht.r, ht.g, ht.b))
 	_mat.set_shader_parameter("uHemiGround", Vector3(hg.r, hg.g, hg.b))
