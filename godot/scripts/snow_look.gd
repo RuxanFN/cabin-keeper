@@ -33,6 +33,7 @@ func _swap_all() -> void:
 		if porch and mi.material_override is StandardMaterial3D and (mi.material_override as StandardMaterial3D).vertex_color_use_as_albedo:
 			mi.material_override = _make(Color.WHITE, true)
 			mi.material_override.set_shader_parameter("powder", true)
+			mi.material_override.set_shader_parameter("mode", 3)   # footprints dent it like the yard (SnowTrails)
 			swapped += 1
 			continue
 		for i in mi.mesh.get_surface_count():
@@ -40,9 +41,9 @@ func _swap_all() -> void:
 			if mat != null and mat.resource_name in ["YardSnow", "DriveSnow", "DriveSlush"]:   # the tracks and bay are packed snow too
 				if not mat_by_name.has(mat):
 					mat_by_name[mat] = _make((mat as BaseMaterial3D).albedo_color, false)
-					if mat.resource_name == "YardSnow":   # the terrain: sinks under the dented ring, shades trails past it (SnowTrails)
-						mat_by_name[mat].set_shader_parameter("mode", 1)
+					mat_by_name[mat].set_shader_parameter("mode", 1)   # sinks under the dented ring, shades trails past it (SnowTrails)
 				mi.set_surface_override_material(i, mat_by_name[mat])
+				mi.layers = Fire.SNOW_LAYER
 				swapped += 1
 			elif mat != null and mat.resource_name == "OutSnow" and _tuft(mi):   # 1.0: the grass tufts' and branches' snow is the yard's (pileMat)
 				if not mat_by_name.has("pile"):

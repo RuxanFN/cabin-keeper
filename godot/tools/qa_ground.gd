@@ -164,7 +164,7 @@ func _ready() -> void:
 		print("QA SCOPE worst %.1f deg" % worst)
 		get_tree().quit()
 		return
-	if OS.get_environment("QA_FROST") != "":   # freeze the panes, rub a band clear on the front one: the rub loops while the cloth moves, stops on release
+	if OS.get_environment("QA_FROST") != "":   # freeze the panes, rub a band clear on the front one: cloth strokes while it moves
 		var fr: Frost = inn.get_node("Frost") if inn.has_node("Frost") else inn.find_children("*", "", true, false).filter(func(c): return c is Frost)[0]
 		fr.cheat()
 		await get_tree().create_timer(0.5).timeout
@@ -181,16 +181,13 @@ func _ready() -> void:
 			for f in 40:
 				fr._move(Vector2(9 if (f / 10) % 2 == 0 else -9, 0))
 				await get_tree().process_frame
-				if f == 20:
-					print("QA FROST round %d rubbing: loop playing %s at %.1f dB" % [round_i, fr._rub.playing, fr._rub.volume_db])
 			await get_tree().create_timer(0.5).timeout
-			print("QA FROST round %d cloth still: loop playing %s at %.1f dB" % [round_i, fr._rub.playing, fr._rub.volume_db])
 			var up := InputEventMouseButton.new()
 			up.button_index = MOUSE_BUTTON_LEFT
 			Input.parse_input_event(up)   # frost._input ends the wipe on this release
 			fr.qa_hold = false
 			await get_tree().process_frame
-			print("QA FROST round %d released: loop playing %s, squeaks %d, scribbles %d, front level %.2f" % [round_i, fr._rub.playing, int(Sfx.played.get("squeak", 0)), int(Sfx.played.get("scribble", 0)), fr.panes[0].level])
+			print("QA FROST round %d released: squeaks %d, scribbles %d, front level %.2f" % [round_i, int(Sfx.played.get("squeak", 0)), int(Sfx.played.get("scribble", 0)), fr.panes[0].level])
 	if OS.get_environment("QA_SIGN") != "":   # look at the door sign from indoors (no prompt, E does nothing), then from the porch
 		var pl: Node3D = get_parent().get_node("Player")
 		GameState.n["open"] = false
@@ -225,6 +222,14 @@ func _ready() -> void:
 			print("QA GATE trip %d after: open %.2f, clacks %d" % [trip, fence.open, int(Sfx.played.get("thock", 0))])
 		get_tree().quit()
 		return
+	if OS.get_environment("QA_NORING") != "" and SnowTrails.inst:   # the yard without the dented ring, to compare its shading
+		SnowTrails.inst.set_process(false)
+		SnowTrails.inst.ring.visible = false
+		RenderingServer.global_shader_parameter_set("snow_ring", Vector4.ZERO)
+	if OS.get_environment("QA_FIRE") != "":   # the hearth at this level (0: out), to see what its light reaches
+		get_tree().get_first_node_in_group("fire").set_fire(float(OS.get_environment("QA_FIRE")))
+	if OS.get_environment("QA_OPEN") != "":   # the front door open for the views (the floor seen from the porch)
+		get_tree().get_first_node_in_group("fire").set_door(true)
 	if OS.get_environment("QA_DOOR") != "":   # a guest knocks, the keeper opens the door, the guest walks in through the doorway
 		var gm: Guests = get_parent().find_children("*", "", true, false).filter(func(c): return c is Guests)[0]
 		var fire: Node = get_tree().get_first_node_in_group("fire")
@@ -352,6 +357,14 @@ func _ready() -> void:
 				np.print_at("boot", w.x, w.z, yaw, side, 1.0)
 				var b := inn.to_global(c + Vector3(0.3, 0, 1.1 + 0.14 * side))
 				np.print_at("paw", b.x, b.z, yaw, side, 1.0)
+			var pv := get_parent().get_node("Inn/PorchSnow")   # a walk up the shovelable path, its snow deep enough to hold prints
+			for c in pv.cells:
+				pv.set_cell_level(c, 1.0)
+			for j in 10:
+				var side := -1.0 if j % 2 else 1.0
+				var w := inn.to_global(Vector3(2.35 + 0.1 * side, 0, 10.4 - j * 0.45))
+				np.print_at("boot", w.x, w.z, inn.global_rotation.y, side, 1.0)
+			pv.carve(2.6, 8.4, PI / 2.0)   # one shovel bite across the trail: it takes the part of each print it lifts
 	for v in views:
 		var eye := inn.to_global(Vector3(v[1][0], v[1][1], v[1][2]))
 		var tgt := inn.to_global(Vector3(v[2][0], v[2][1], v[2][2]))

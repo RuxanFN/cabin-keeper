@@ -27,6 +27,7 @@ const AHEAD := 3.0
 const TRIS_PER_FRAME := 800
 const DEPTH := {"boot": 0.05, "paw": 0.06, "yeti": 0.07, "hoof": 0.05, "hop": 0.06}
 const RIM := 0.012
+const SNOW_MATS := {"YardSnow": 0, "DriveSnow": 1, "DriveSlush": 2}   ## inn_yard.glb's snow surfaces the ring lies on
 const EMPTY := Color(-1.5, 0, 0)   ## floor(-1.5) is no tile id
 
 static var inst: SnowTrails = null
@@ -70,11 +71,11 @@ func _exit_tree() -> void:
 
 func _find_terrain() -> void:
 	inn = get_parent().get_node_or_null("Inn") as Node3D
-	var meshes := get_tree().root.find_children("Yard_terrain*", "MeshInstance3D", true, false)
+	var meshes := get_tree().root.find_children("Yard_*", "MeshInstance3D", true, false)   # the terrain, berms, drive, bay and tracks
 	if meshes.is_empty():
 		return
 	var box := AABB()
-	var albedo := Color("EEF2F8")
+	var albedo := [Color("EEF2F8"), Color("EEF2F8"), Color("EEF2F8")]   # per kind of snow (SNOW_MATS)
 	var buckets := []   # 4 m rings out from the camera: the snow nearest the keeper fills in first
 	buckets.resize(64)
 	for b in buckets.size():
@@ -87,8 +88,11 @@ func _find_terrain() -> void:
 		box = b if k == 0 else box.merge(b)
 		for s in mi.mesh.get_surface_count():
 			var mat := mi.mesh.surface_get_material(s)
+			if mat == null or not SNOW_MATS.has(mat.resource_name):
+				continue
+			var kind: int = SNOW_MATS[mat.resource_name]
 			if mat is BaseMaterial3D:
-				albedo = (mat as BaseMaterial3D).albedo_color
+				albedo[kind] = (mat as BaseMaterial3D).albedo_color
 			var arr := mi.mesh.surface_get_arrays(s)
 			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
@@ -101,11 +105,12 @@ func _find_terrain() -> void:
 				buckets[bi].append(a)
 				buckets[bi].append(c)
 				buckets[bi].append(d)
+				buckets[bi].append(Vector3(kind, 0, 0))
 	for b in buckets:
 		_tris.append_array(b)
 	g_origin = Vector2(box.position.x, box.position.z)
 	g_n = Vector2i(ceili(box.size.x / CELL) + 1, ceili(box.size.z / CELL) + 1)
-	ground = Image.create_empty(g_n.x, g_n.y, false, Image.FORMAT_RGF)
+	ground = Image.create_empty(g_n.x, g_n.y, false, Image.FORMAT_RGBAF)
 	ground_tex = ImageTexture.create_from_image(ground)
 	RenderingServer.global_shader_parameter_set("snow_ground", ground_tex)
 	RenderingServer.global_shader_parameter_set("snow_ground_info", Vector4(g_origin.x, g_origin.y, 1.0 / (g_n.x * CELL), 1.0 / (g_n.y * CELL)))
@@ -113,7 +118,9 @@ func _find_terrain() -> void:
 	mat.shader = load("res://shaders/snow.gdshader")
 	mat.set_shader_parameter("mode", 2)
 	mat.set_shader_parameter("use_vertex_color", false)
-	mat.set_shader_parameter("base_color", albedo)
+	mat.set_shader_parameter("base_color", albedo[0])
+	mat.set_shader_parameter("drive_color", albedo[1])
+	mat.set_shader_parameter("slush_color", albedo[2])
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(HALF * 2.0, HALF * 2.0)
 	plane.subdivide_width = int(HALF * 2.0 / 0.08) - 1
@@ -122,6 +129,7 @@ func _find_terrain() -> void:
 	ring.name = "SnowRing"
 	ring.mesh = plane
 	ring.material_override = mat
+	ring.layers = Fire.SNOW_LAYER
 	ring.custom_aabb = AABB(Vector3(-HALF - 1.0, -20.0, -HALF - 1.0), Vector3(HALF * 2.0 + 2.0, 60.0, HALF * 2.0 + 2.0))   # the vertex shader lifts it onto the ground
 	ring.visible = false
 	add_child(ring)
@@ -132,14 +140,17 @@ func _eye() -> Vector3:
 	return cam.global_position if cam else Vector3.ZERO
 
 
-## Height of the yard terrain at the centre of every ground cell its triangles cover (2D barycentric per cell).
+## Height of the top snow at the centre of every ground cell the triangles cover (2D barycentric per cell; the highest wins,
+## so the tracks lie on the drive), and which snow it is (b: the drive, a: slush; premultiplied by the mask like the height).
 func _raster(budget: int) -> void:
-	var end := mini(_tri_at + budget * 3, _tris.size())
+	var end := mini(_tri_at + budget * 4, _tris.size())
+	var to_inn := inn.global_transform.affine_inverse() if inn else Transform3D.IDENTITY
 	while _tri_at < end:
 		var a := _tris[_tri_at]
 		var b := _tris[_tri_at + 1]
 		var c := _tris[_tri_at + 2]
-		_tri_at += 3
+		var kind := int(_tris[_tri_at + 3].x)
+		_tri_at += 4
 		var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
 		if absf(den) < 1e-9:
 			continue
@@ -156,7 +167,17 @@ func _raster(budget: int) -> void:
 				var w3 := 1.0 - w1 - w2
 				if w1 < -1e-4 or w2 < -1e-4 or w3 < -1e-4:
 					continue
-				ground.set_pixel(i, j, Color(w1 * a.y + w2 * b.y + w3 * c.y, 1.0, 0.0))
+				if inn and _under_cabin(to_inn * Vector3(px, 0, pz)):
+					continue   # the yard ground runs on under the cabin and porch: the ring there showed through the floorboards
+				var h := w1 * a.y + w2 * b.y + w3 * c.y
+				var was := ground.get_pixel(i, j)
+				if was.g < 0.5 or h > was.r:
+					ground.set_pixel(i, j, Color(h, 1.0, 1.0 if kind == 1 else 0.0, 1.0 if kind == 2 else 0.0))
+
+
+## The cabin and its porch, in inn coordinates (Cabin_shell and Cabin_porch, a little padded).
+static func _under_cabin(l: Vector3) -> bool:
+	return absf(l.x) < 4.75 and l.z > -4.0 and l.z < 5.6
 
 
 func _globals(centre: Vector2, live: bool) -> void:
@@ -284,6 +305,24 @@ func clear_rect(x0: float, x1: float, z0: float, z1: float) -> void:
 				_dirty[t[0]] = true
 
 
+## One shovel bite (PorchSnow.carve): the trails go where the blade took all the snow (the inner 70% of its ellipse,
+## half-length `l` along `fwd`, half-width `w` across). Where it only thinned the snow, the dent shrinks with it (mode 3).
+func clear_bite(at: Vector3, fwd: Vector3, l: float, w: float) -> void:
+	var tpm := RES / TILE
+	var f := Vector2(fwd.x, fwd.z).normalized()
+	for gz in range(floori((at.z - w) * tpm), floori((at.z + w) * tpm) + 1):
+		for gx in range(floori((at.x - w) * tpm), floori((at.x + w) * tpm) + 1):
+			var d := Vector2((gx + 0.5) / tpm - at.x, (gz + 0.5) / tpm - at.z)
+			var a := d.dot(f) / l
+			var b := (d.x * -f.y + d.y * f.x) / w
+			if a * a + b * b >= 0.7:
+				continue
+			var t := _texel(gx, gz)
+			if _now(t) != 0.0:
+				chunks[t[0]].set_pixel(t[1], t[2], EMPTY)
+				_dirty[t[0]] = true
+
+
 ## Prints of `kind` not yet filled in.
 func live_count(kind: String) -> int:
 	var times: Array = _stamps.get(kind, [])
@@ -306,7 +345,7 @@ func ground_at(x: float, z: float) -> float:
 ## with the snow clock, and a shovel clears it. "" or why it failed.
 func check(at: Vector3) -> String:
 	if ground == null:
-		return "no Yard_terrain found for the ground map"
+		return "no yard snow found for the ground map"
 	while _tri_at < _tris.size():
 		_raster(100000)
 	ground_tex.update(ground)
@@ -333,6 +372,11 @@ func check(at: Vector3) -> String:
 	clock = saved
 	if absf(half + 0.025) > 0.004 or gone != 0.0:
 		return "a print did not fill in with the snow clock (%.3f at half, %.3f after)" % [half, gone]
+	stamp("boot", NpcPrints.PADS.boot, at.x, at.z, 0.0)   # a shovel bite over the heel takes the heel, not the toe
+	clear_bite(Vector3(at.x, 0, at.z + 0.115), Vector3.RIGHT, 0.12, 0.12)
+	if depth_at(at.x, at.z + 0.115) != 0.0 or depth_at(at.x, at.z - 0.055) > -0.04:
+		return "a shovel bite over the heel left %.3f there and %.3f at the toe" % [depth_at(at.x, at.z + 0.115), depth_at(at.x, at.z - 0.055)]
+	_stamps["boot"].pop_back()
 	clear_rect(at.x - 0.3, at.x + 0.3, at.z - 0.3, at.z + 0.3)
 	if depth_at(at.x, at.z + 0.115) != 0.0:
 		return "the shovel left the print"

@@ -217,5 +217,7 @@ func _run(gs: Guests) -> String:
 	await _secs(1.5)
 	if _player.seated or absf(cam.fov - float(GameState.settings.get("fov", 68.0))) > 1.0:
 		return "standing up did not give the view back (seated %s, fov %.1f)" % [_player.seated, cam.fov]
+	if sco._sky.visible:
+		return "the constellations still show by eye, out of the telescope"
 	print("outbuildings ok: potty trip, sauna steam, plunge, ice hut smoke, constellation %s found" % key)
 	return ""

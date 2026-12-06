@@ -14,20 +14,6 @@ var _shovel: Node3D
 
 
 func _ready() -> void:
-	if get_parent().find_child("*block*", true, false) == null:   # the cabin PR may bring its own block; then this isn't drawn
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.34
-		cyl.bottom_radius = 0.38
-		cyl.height = 0.55
-		cyl.radial_segments = 7
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color("5a4030")
-		cyl.material = mat
-		var b := MeshInstance3D.new()
-		b.name = "ToolBlock"
-		b.mesh = cyl
-		b.position = BLOCK + Vector3(0, 0.275, 0)
-		add_child(b)
 	_axe = Node3D.new()
 	_axe.position = AXE_AT
 	_axe.basis = Basis.from_euler(Vector3(0, 0.5, 2.18), EULER_ORDER_XYZ)

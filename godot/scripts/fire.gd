@@ -17,6 +17,7 @@ var _light: OmniLight3D
 var _flames: Node3D
 var _flame_mats: Array[ShaderMaterial] = []
 var _char: StandardMaterial3D
+var _bark: StandardMaterial3D   ## the fire logs' own bark, darkened by the fire, with a faint ember glow
 var _embers: GPUParticles3D
 var _sparks: GPUParticles3D   ## 2.0: a steady trickle of glowing sparks while it burns
 var _door_block: StaticBody3D
@@ -30,6 +31,7 @@ var _light_home := Vector3.ZERO   ## the hearth light's rest spot; it sways roun
 ## out back orange. The walls, mantel and chimney are one mesh, so instead of letting it all cast (the mantel then hid the
 ## chimney stones) the light's only shadow caster is an invisible box just outside the log walls: the room looks the same.
 const WALL_LAYER := 1 << 19
+const SNOW_LAYER := 1 << 18   ## the yard snow renders only on this layer, which the hearth light skips
 
 func _keep_light_in() -> void:
 	var box := MeshInstance3D.new()
@@ -46,6 +48,7 @@ func _keep_light_in() -> void:
 	get_parent().add_child.call_deferred(box)
 	_light.shadow_enabled = true
 	_light.shadow_caster_mask = WALL_LAYER
+	_light.light_cull_mask &= ~SNOW_LAYER   # the hearth hugs the back wall, so its light slipped past the box onto the yard snow
 	_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # two passes, not six: a box needs no precision
 	_light.omni_range = 12.0   # was 100: the shadow map needs a finite range; the room's far corners are about 6.5 m away
 	for d in get_tree().root.find_children("*", "DirectionalLight3D", true, false):   # the moon and sun don't see the box
@@ -272,6 +275,8 @@ func _show(dt := 0.0) -> void:
 	var on: bool = f > 0.04
 	_flames.visible = on
 	_char.emission_energy_multiplier = 0.04 + f * 0.22
+	if _bark:
+		_bark.emission_energy_multiplier = 0.01 + f * 0.05
 	for m in _flame_mats:
 		m.set_shader_parameter("uPower", 0.3 + f * 0.95)
 	_sparks.emitting = on
@@ -436,19 +441,22 @@ func _build_logs() -> void:
 	_char.roughness = 1.0
 	_char.emission_enabled = true
 	_char.emission = Color8(0xff, 0x4a, 0x12)
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.07
-	cyl.bottom_radius = 0.08
-	cyl.height = 0.48
-	cyl.radial_segments = 9
-	cyl.rings = 1
-	for l in [[-0.16, 0.35, 0.0], [0.16, -0.35, 0.0], [0.0, 0.05, 0.11]]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = cyl
-		mi.material_override = _char
-		mi.position = Vector3(l[0] * 0.7, l[2], 0)
-		mi.basis = Basis.from_euler(Vector3(0, l[1], PI / 2), EULER_ORDER_XYZ)
-		root.add_child(mi)
+	for l in [[-0.16, 0.35, 0.0], [0.16, -0.35, 0.0], [0.0, 0.05, 0.11]]:   # the woodpile's bark log (Item_log, 0.45 long, r .108), charred
+		var lg := Hands.clone_item("Item_log")
+		if lg == null:
+			continue
+		lg.position = Vector3(l[0] * 0.7, l[2], 0)
+		lg.basis = Basis(Vector3.UP, l[1]) * Basis(Vector3.RIGHT, l[0] * 9.0) * Basis.from_scale(Vector3(1.07, 0.72, 0.72))   # turned a little each, so the bark ridges differ
+		for mi in InnDress.meshes(lg):
+			if String(mi.name).contains("Bark"):
+				if _bark == null:   # the bark's own colours and texture, sooty, so its ridges still read in the firelight
+					_bark = (mi.mesh.surface_get_material(0) as StandardMaterial3D).duplicate()
+					_bark.albedo_color = _bark.albedo_color * Color(0.42, 0.36, 0.32)
+					_bark.emission_enabled = true
+					_bark.emission = Color8(0xff, 0x4a, 0x12)
+				mi.material_override = _bark   # the glow breathes with the fire (flicker below)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(lg)
 	var coal := StandardMaterial3D.new()
 	coal.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	coal.albedo_color = Color8(0xff, 0x6a, 0x20)
