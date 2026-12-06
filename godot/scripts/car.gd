@@ -18,6 +18,8 @@ var _departing := false
 
 
 func _ready() -> void:
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED   # a moving car baked into SDFGI leaves a dark blot trailing it at night
 	# straight along the lane, then a gentle S into the bay
 	var turn_in := Vector3(bay.x - 7, 0, from.z)
 	_curve.add_point(from, Vector3.ZERO, Vector3(8, 0, 0))

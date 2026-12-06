@@ -614,14 +614,18 @@ for s, lat, kind in CABINS:
     i = int(s); g = C[i, :2] + R[i] * lat; f = -R[i] * np.sign(lat)
     prop_at(kind, g[0], g[1], f)
 for s in (LEN - 22, LEN - 6):
-    road_prop('lamp', s, -4.3, lambda i: R[i], dz=-.04)
-# street lamps along the whole road on the left shoulder, every 44 m (lamp.gd lights them at dusk); none at the lookout,
-# on a guardrail stretch, in a rock cut, on the bridge or by the snowman
-for s in np.arange(40.0, LEN - 40, 44.0):
+    road_prop('lamp', s, -4.3, lambda i: -R[i], dz=-.04)
+# street lamps along the whole road, every 24 m (lamp.gd lights them at dusk), 1.5 m past the asphalt's edge with the arm
+# reaching over the lane (the model's arm runs along its -face). Left shoulder, except where the left has the lookout's
+# pull-out, a guardrail or the snowman: there they stand on the right. None in a rock cut or on the bridge.
+for s in np.arange(30.0, LEN - 30, 24.0):
     s = float(s)
-    if wL(s) > 2.85 or railw(s) > 0 or cutk(s) > 0 or abs(s - BRIDGE_S) < 14 or abs(s - SNOWMAN_S) < 8:
+    if cutk(s) > 0 or abs(s - BRIDGE_S) < 12:
         continue
-    road_prop('lamp', s, -4.3, lambda i: R[i], dz=-.04)
+    if wL(s) > 2.85 or railw(s) > 0 or abs(s - SNOWMAN_S) < 8:
+        road_prop('lamp', s, wR(s) + 1.5, lambda i: R[i], dz=-.04)
+    else:
+        road_prop('lamp', s, -(wL(s) + 1.5), lambda i: -R[i], dz=-.04)
 # the far village on the valley's east shore, facing the lake
 for k, (a, r, kind) in enumerate(((48, 31, 'vcabinA'), (62, 35, 'vcabinB'), (76, 30, 'vcabinA'), (90, 34, 'vcabinB'), (104, 30, 'vcabinA'),
                                    (118, 34, 'vcabinB'), (68, 44, 'vcabinA'), (97, 45, 'vcabinA'), (83, 52, 'vcabinB'))):
