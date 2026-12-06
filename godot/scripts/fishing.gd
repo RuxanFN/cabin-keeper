@@ -396,7 +396,7 @@ func land() -> void:
 	var first: bool = g.fish.caught[k] == 1
 	_show_catch(pond.make_fish(k))
 	pond.ring(at.x, at.z, 1.4)
-	Sfx.play("serve")   # 1.0 jackpotSound
+	Sfx.jackpot()
 	var rl: String = FishData.RARITY[F.rarity].label
 	if k == "golden":
 		_note("GOLDEN TROUT! " + ("Legendary. A new page in your notebook. Hollis will never believe you." if first else "Another one! The pond likes you."))

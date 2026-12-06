@@ -14,9 +14,9 @@ const LIST := [
 	["wood", "Fill firewood", true],
 	["warm", "Warm everything", true],
 	["soup", "Pot of food, ready", true],
-	["guests", "Guests knock now", false],   # needs the guests' knock time
+	["guests", "Guests knock now", true],
 	["frost", "Frost the windows", true],
-	["spawn", "Spawn a visitor", false],     # porch visitors and the logbook roster
+	["spawn", "Spawn a visitor", true],      # a regular traveler or a porch visitor (the named residents are not in the list yet)
 	["morning", "Skip to morning", true],
 	["night", "Jump to night", true],
 ]
@@ -72,12 +72,15 @@ func _ready() -> void:
 			grid.add_child(_button(item))
 	col.add_child(_gap(u))   # `.admin-row` margin-top 1u
 	var vrow := _row("Visitor")
-	var who := OptionButton.new()   # the browser's own select
-	who.add_item("A regular traveler (random)")
-	who.add_theme_font_size_override("font_size", 12)
-	who.custom_minimum_size = Vector2(348, 0)
-	vrow.add_child(who)
-	vrow.add_child(_button(["spawn", "Spawn", false]))
+	_who = OptionButton.new()   # the browser's own select
+	_who.add_item("A regular traveler (random)")
+	for k in PorchVisitors.KINDS:
+		_who.add_item(String(PorchVisitors.KINDS[k].name) + " (porch)")
+		_who.set_item_metadata(_who.item_count - 1, k)
+	_who.add_theme_font_size_override("font_size", 12)
+	_who.custom_minimum_size = Vector2(348, 0)
+	vrow.add_child(_who)
+	vrow.add_child(_button(["spawn", "Spawn", true]))
 	col.add_child(vrow)
 	var mrow := HBoxContainer.new()   # "Skip to morning" sits in the left column
 	mrow.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -121,6 +124,7 @@ func _ready() -> void:
 
 
 var _grid: GridContainer
+var _who: OptionButton
 var _morning_spacer: Control
 var _morning_btn: Control
 
@@ -209,6 +213,15 @@ func _press(id: String) -> void:
 			var d := _dress(get_tree().current_scene)
 			if d:
 				d.set_frost(1.0)
+		"guests":   # 1.0: everyone still on the road knocks now
+			var gm := _find(get_tree().current_scene, func(x): return x is Guests) as Guests
+			if gm:
+				for x in gm.guests:
+					if x.state == "none":
+						x.knock_at = gm.now
+		"spawn":
+			_coins.text = _spawn()
+			return
 		"morning":
 			GameState.save_game()
 			_close()
@@ -224,6 +237,59 @@ func _press(id: String) -> void:
 			return
 	GameState.save_game()
 	_refresh()
+
+
+## 1.0 cheatSpawn(): a porch visitor walks up, or a made-up traveler takes a free seat and comes to the door now (open sign or not).
+## Returns the line shown under the title.
+func _spawn() -> String:
+	var scene := get_tree().current_scene
+	var key = _who.get_item_metadata(_who.selected)
+	if key is String:
+		var vs := _find(scene, func(x): return x is Visitors) as Visitors
+		if vs == null:
+			return "No night is running."
+		vs.porch.spawn(key)
+		return "%s is on the way to the porch." % PorchVisitors.KINDS[key].name
+	var gm := _find(scene, func(x): return x is Guests) as Guests
+	if gm == null:
+		return "No night is running."
+	var free: Array = gm.available_seats().filter(func(s): return not gm.guests.any(func(x): return x.seat == s))
+	var swap := -1
+	if free.is_empty():   # 1.0: someone still on their way (not yet on the road) gives up their seat, swapped in place
+		for i in gm.guests.size():
+			var x: Guest = gm.guests[i]
+			if x.state == "none" and not x.visible and not x.approach:
+				swap = i
+				break
+		if swap < 0:
+			return "Every seat is taken by someone already here. Buy another room, or try a porch visitor."
+		var old: Guest = gm.guests[swap]
+		free = [old.seat]
+		if gm._marks.has(old):
+			gm._marks[old].queue_free()
+			gm._marks.erase(old)
+		old.free_extras()
+		old.queue_free()
+		gm.guests.remove_at(swap)
+	var g := gm.add_guest(gm.generic_guest(), free[0])
+	if swap >= 0:
+		gm.guests.erase(g)
+		gm.guests.insert(swap, g)
+	g.knock_at = gm.now
+	g.approach_door(0.0)   # sets up the road-to-door path and starts walking; `approach` then keeps it going with the sign closed
+	return "%s is walking up to the door." % g.data.get("name", "A traveler")
+
+
+func _find(n: Node, ok: Callable) -> Node:
+	if n == null:
+		return null
+	if ok.call(n):
+		return n
+	for c in n.get_children():
+		var r := _find(c, ok)
+		if r:
+			return r
+	return null
 
 
 ## The inn's InnDress, wherever the scene keeps it (a node with a `dress` field).

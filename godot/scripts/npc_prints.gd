@@ -24,7 +24,7 @@ const HOLD := 18.0          ## seconds a print stays crisp
 const MIN_SNOW := 0.12      ## 1.0: thinner porch/path snow than this keeps no print
 const SHADER := """
 shader_type spatial;
-render_mode cull_disabled, depth_draw_never, shadows_disabled;
+render_mode cull_disabled, depth_draw_never;   // 1.0 prints receive shadows: unshadowed they glowed in the shade of trees and the cabin
 varying float fade;
 varying flat float mirrored;
 void vertex() { fade = INSTANCE_CUSTOM.x; mirrored = dot(cross(MODEL_MATRIX[0].xyz, MODEL_MATRIX[1].xyz), MODEL_MATRIX[2].xyz) < 0.0 ? 1.0 : 0.0; VERTEX.y *= 1.0 - fade * 0.85; }
@@ -148,7 +148,7 @@ static func _tri(st: SurfaceTool, p: Array, q: Array, w: Array, col) -> void:
 		v = [p, w, q]
 	var nrm: Vector3 = ((v[2][0] - v[0][0]).cross(v[1][0] - v[0][0])).normalized()
 	for e in v:
-		var c: Color = col if col != null else e[1]
+		var c: Color = (col if col != null else e[1]).srgb_to_linear()   # Three converts hex colours to linear; raw sRGB washed every print out nearly white
 		st.set_color(Color(c.r, c.g, c.b, e[2]))
 		st.set_normal(nrm)
 		st.add_vertex(e[0])

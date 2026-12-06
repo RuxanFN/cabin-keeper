@@ -224,6 +224,8 @@ func _place(p: Array) -> Node3D:
 	piece.transform = Transform3D(Basis(Vector3.UP, p[2]) * Basis.from_scale(p[3]), p[1])
 	model.add_child(piece, true)
 	_dress(piece, p[0])
+	if p[1].y == 0.0 and Fire.outside_at(p[1].x, p[1].z):
+		OutsideProps.settle(piece)   # the yard terrain is under y 0: down onto it, not hovering
 	if p[4] != "":
 		_gated.append({"node": piece, "gate": p[4]})
 	return piece

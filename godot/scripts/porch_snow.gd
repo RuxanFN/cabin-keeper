@@ -436,7 +436,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 	measure_clear()
 	var f: float = clear_area[area]
 	if f - f0 > 0.001:   # each bite that clears ground rings a little higher as the section comes clear (1.0 comboNote)
-		Sfx.play("chime", null, 0.5, pow(2.0, minf(roundi(f * 8.0), 14) * 2.0 / 12.0 * 0.5))
+		Sfx.combo(roundi(f * 8.0))
 		bar.bump(f - f0)
 		_bite_t = Time.get_ticks_msec() / 1000.0
 	var ms := _milestones()
@@ -448,15 +448,13 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		ms[area] = q   # a quarter, half, three quarters of this section
 		_note("%s (%s %d%% clear)" % [["", "A quarter clear", "Halfway there", "Nearly done"][q], area.capitalize(), roundi(f * 100.0)])
 		bar.bump(0.0, ["", "A quarter clear", "Halfway there", "Nearly done"][q])
-		for i in q:   # 1.0 rings 659, 784, 988 Hz, one note more per quarter
-			get_tree().create_timer(i * 0.07).timeout.connect(Sfx.play.bind("chime", null, 0.6, [1.0, 1.19, 1.5][i]))
+		Sfx.play("quarter%d" % q)   # 1.0 rings 659, 784, 988 Hz, one note more per quarter
 	if q == 4 and int(ms[area]) < 4:
 		ms[area] = 4   # this section is done
 		_coins(2)
 		_note("The %s is clear. (100%%)" % area)
 		bar.bump(0.0, area.capitalize() + " clear!")
-		Sfx.play("chime", null, 0.8, 2.2)   # 1.0 comboNote(8, perfect), and the two coins fly up
-		Sfx.play("chime", null, 0.5, 4.4)
+		Sfx.combo(8, true)   # 1.0 comboNote(8, perfect), and the two coins fly up
 		for k in cells:
 			if k.area == area:
 				_fill(k, "lv", SNOW_BARE)   # the last specks go with it
@@ -469,7 +467,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		var first: bool = not n.get("clearPaid", false)
 		n["clearPaid"] = true
 		_coins(5 if first else 2)
-		Sfx.play("serve")   # 1.0 jackpotSound
+		Sfx.jackpot()
 		bar.bump(0.0, "All clear")
 		_note("ALL CLEAR! The porch and path are shovelled" + (": guests will rate the inn higher" if first else ". Spotless again"))
 		Quests.event("clear")
@@ -557,12 +555,11 @@ func _update_scoop(dt: float) -> void:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if not _scoop.dug and _scoop.t > 0.14:
 		_scoop.dug = true
-		Sfx.play("step_deep", null, 0.9, 0.8)   # the blade scraping into the snow
 		if _scoop.at != null:
 			_snow_puff(Vector3(_scoop.at.x, 0.1, _scoop.at.z), 6 + roundi(lvl_at(_scoop.at.x, _scoop.at.z) * 10.0))
 	if not _scoop.tossed and _scoop.t > 0.42:
 		_scoop.tossed = true
-		Sfx.play("whoosh", null, 0.5, 1.5)   # 1.0: a short band of white noise as the snow leaves the blade
+		Sfx.play("shovel_toss")   # 1.0: a short band of white noise as the snow leaves the blade
 		if p and _scoop.at != null:
 			shovel_at(_scoop.at, p.rotation.y)
 		elif p:   # no aim point: an even scoop of the cell the keeper stands in

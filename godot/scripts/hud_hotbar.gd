@@ -5,7 +5,7 @@ extends HBoxContainer
 ## unpicked .55 opacity; picked lifts 7px with a #FFD9A6 ring and warm glow; `.key` Silkscreen 10 #FFE3A3 at top -4 left 2; the empty-hands
 ## slot is smaller (46 wide, 30px hand) and only labelled when picked; `.inv-hint` Silkscreen 9, .7 opacity, 14px below, first night only.
 
-const ICON := {"axe": "axe", "shovel": "shovel", "rod": "rod", "lantern": "lantern", "log": "log", "cup": "cocoa", "blanket": "quilt",
+const ICON := {"wood": "wood", "axe": "axe", "shovel": "shovel", "rod": "rod", "lantern": "lantern", "log": "log", "cup": "cocoa", "blanket": "quilt",
 	"dough": "dough", "cookies": "cookie", "veg": "basket", "crate": "basket"}
 const DISH := {"soup": "d_soup", "stew": "d_stew", "porridge": "porridge", "chowder": "d_chowder", "fishstew": "d_fishstew"}
 
@@ -56,6 +56,8 @@ static func describe(k: String) -> Array:
 	match k:
 		"log", "cup", "blanket", "dough", "lantern", "crate":
 			count = "1x" if k not in ["lantern"] else "1x"
+		"wood":
+			count = "%dx" % int(n.get("wood", 0))   # 1.0 INV.wood: the three-log icon and how many you carry
 		"cookies":
 			count = "%dx" % int(n.get("cookies", 0))
 		"veg":
