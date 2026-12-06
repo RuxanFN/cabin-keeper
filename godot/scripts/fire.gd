@@ -19,6 +19,7 @@ var _flames: Node3D
 var _flame_mats: Array[ShaderMaterial] = []
 var _char: StandardMaterial3D
 var _embers: GPUParticles3D
+var _sparks: GPUParticles3D   ## 2.0: a steady trickle of glowing sparks while it burns
 var _door_block: StaticBody3D
 var _door_swing: DoorSwing
 var _t := 0.0
@@ -30,6 +31,7 @@ func _ready() -> void:
 	_light.light_energy = COZY
 	_build_flames()
 	_build_embers()
+	_build_sparks()
 	var h := Usable.new()
 	h.position = HEARTH_USE
 	h.radius = 1.9
@@ -232,6 +234,8 @@ func _show(dt := 0.0) -> void:
 	_char.emission_energy_multiplier = 0.04 + f * 0.22
 	for m in _flame_mats:
 		m.set_shader_parameter("uPower", 0.3 + f * 0.95)
+	_sparks.emitting = on
+	_sparks.amount_ratio = 0.2 + f * 0.8
 	if on:
 		var base := COZY + (BLAZE - COZY) * pow(f, 0.7)
 		_light.light_energy = base + (0.75 * sin(_t * 9.0) + 0.45 * sin(_t * 23.0)) * f
@@ -266,6 +270,54 @@ func _build_embers() -> void:
 	_embers.draw_pass_1 = quad
 	_embers.emitting = false
 	add_child(_embers)
+
+
+## 2.0: sparks drift up off the logs all the time, hot white-orange cooling to red, swirling in the draught. Colours
+## above 1 so the glow pass blooms them; they die before the firebox's top so none float into the room.
+func _build_sparks() -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(4.0, 2.2, 0.7, 1.0))
+	g.add_point(0.45, Color(2.4, 0.8, 0.15, 1.0))
+	g.set_color(g.get_point_count() - 1, Color(0.6, 0.08, 0.0, 0.0))
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = g
+	ramp.use_hdr = true
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.02, 0.02)
+	quad.material = mat
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.22, 0.03, 0.08)
+	pm.direction = Vector3.UP
+	pm.spread = 20.0
+	pm.initial_velocity_min = 0.25
+	pm.initial_velocity_max = 0.7
+	pm.gravity = Vector3(0, 0.15, 0)   # the draught pulls them up
+	pm.damping_min = 0.3
+	pm.damping_max = 0.6
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 1.2
+	pm.turbulence_noise_scale = 1.6
+	pm.turbulence_influence_min = 0.05
+	pm.turbulence_influence_max = 0.15
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	pm.color_ramp = ramp
+	_sparks = GPUParticles3D.new()
+	_sparks.position = FIRE_AT + Vector3(-0.38, 0.15, -0.15)
+	_sparks.amount = 18
+	_sparks.lifetime = 1.3
+	_sparks.randomness = 0.5
+	_sparks.process_material = pm
+	_sparks.draw_pass_1 = quad
+	_sparks.visibility_aabb = AABB(Vector3(-0.6, -0.2, -0.4), Vector3(1.2, 1.4, 0.8))
+	_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_sparks)
 
 
 ## 1.0's nine flame tongues (`tongues`, flameGeo): teardrop shells bent by flame.gdshader, parented at the fire logs (0, .2, -2.68).

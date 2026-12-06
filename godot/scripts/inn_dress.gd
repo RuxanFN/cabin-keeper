@@ -128,7 +128,62 @@ func build(solid: bool) -> void:
 	_small_lamps()
 	_sled_logs()
 	_sign_lantern()
+	_wood_grain()
 	refresh()
+
+
+## 2.0: the flat 1.0 wood colours get a grain. One stretched noise, projected in world space (triplanar) so models need
+## no UVs: long along x and z, so the log walls, beams and planks all run with it, plus a faint bumped relief and a
+## little roughness play. The colours stay the models' (the texture only darkens by a few percent), and Decor copies
+## these materials, so a bought paint keeps the grain under it.
+const WOOD_RX := "^(Log[ABC]|Floor[123]|Plank2?|Beam|Wood|WoodLight|WoodDark|DoorWood2?)$"
+static var _grain_tex: NoiseTexture2D
+static var _grain_nrm: NoiseTexture2D
+
+
+func _wood_grain() -> void:
+	if _grain_tex == null:
+		var nz := FastNoiseLite.new()
+		nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		nz.frequency = 0.02
+		nz.fractal_octaves = 4
+		nz.fractal_gain = 0.6
+		nz.domain_warp_enabled = true      # the grain wanders round knots instead of running dead straight
+		nz.domain_warp_amplitude = 14.0
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(0.88, 0.86, 0.84))
+		ramp.set_color(1, Color(1.0, 1.0, 1.0))
+		_grain_tex = NoiseTexture2D.new()
+		_grain_tex.width = 512
+		_grain_tex.height = 512
+		_grain_tex.seamless = true
+		_grain_tex.noise = nz
+		_grain_tex.color_ramp = ramp
+		_grain_nrm = NoiseTexture2D.new()
+		_grain_nrm.width = 512
+		_grain_nrm.height = 512
+		_grain_nrm.seamless = true
+		_grain_nrm.noise = nz
+		_grain_nrm.as_normal_map = true
+		_grain_nrm.bump_strength = 3.0
+	var rx := RegEx.create_from_string(WOOD_RX)
+	var done := {}
+	for m in meshes(inn):
+		for i in m.mesh.get_surface_count():
+			var mat := m.get_active_material(i) as StandardMaterial3D
+			if mat == null or done.has(mat) or mat.albedo_texture != null or not rx.search(mat.resource_name):
+				continue
+			done[mat] = true
+			mat.albedo_texture = _grain_tex
+			mat.normal_enabled = true
+			mat.normal_texture = _grain_nrm
+			mat.normal_scale = 0.35
+			mat.uv1_triplanar = true
+			mat.uv1_world_triplanar = true
+			mat.uv1_scale = Vector3(0.35, 4.0, 0.35)   # metres: long grain along x and z, fine across it
+			mat.uv1_triplanar_sharpness = 4.0
+			mat.roughness = clampf(mat.roughness, 0.65, 0.85)
+			mat.metallic_specular = 0.35
 
 
 func free_libs() -> void:

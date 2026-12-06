@@ -31,6 +31,24 @@ func run(host: Node) -> String:
 	var dawn := NightSky.sky_colors(30.0)
 	if mid[0].get_luminance() > 0.01 or dawn[1].r < dawn[1].b or dusk[1].get_luminance() < mid[1].get_luminance():
 		return "sky colours by the hour look wrong (dusk %s, midnight %s, dawn %s)" % [dusk, mid, dawn]
+	# 2.0 render look (graphics pass): contact shade, bounce, haze and split moon shadows are on; pines get the needle shader
+	var e := sky.env
+	if not (e.ssao_enabled and e.sdfgi_enabled and e.volumetric_fog_enabled and e.glow_enabled) or sky.sun.directional_shadow_mode != DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS:
+		return "NightSky.grade did not set up SSAO, SDFGI, volumetric fog, glow and 4-split shadows"
+	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
+	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
+	tree_src.free()
+	var shaded := false
+	for i in pine.get_surface_count():
+		var m := pine.surface_get_material(i)
+		shaded = shaded or (m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path.ends_with("pine.gdshader"))
+	if not shaded:
+		return "Pines.dress left the needles on their flat material"
+	var mitt := StandardMaterial3D.new()
+	mitt.resource_name = "MittKnitRed"
+	Hands.cloth(mitt)
+	if not mitt.rim_enabled or mitt.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC:
+		return "Hands.cloth did not give the knit its sheen and sharp filtering"
 	if NightSky.moon_direction(24.0).y < 0.5 or NightSky.moon_direction(19.0).y > 0.1 or NightSky.sun_direction(30.0).y < 0.0:
 		return "moon and sun are not where the hour says"
 	# the night, at a raised time_scale
