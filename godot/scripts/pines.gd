@@ -43,7 +43,7 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 	var far_h: float = far_mesh.get_aabb().end.y if far_mesh else 1.0
 	var cells := {}   ## Vector2i -> {kind: [xf]}
 	for kind in spots:
-		for xf in spots[kind]:
+		for xf in spots[kind]:   # a kind with no spots adds nothing
 			var c := Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL)) if lod > 0.0 else Vector2i.ZERO
 			cells.get_or_add(c, {}).get_or_add(kind, []).append(xf)
 	for c in cells:
@@ -51,7 +51,7 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 		if far_mesh:
 			var fx := []
 			for kind in cells[c]:
-				var k: float = (src.find_child("Tree_pine%dMesh" % kind).mesh as Mesh).get_aabb().end.y / far_h   # same height as the pine it stands for
+				var k: float = _kind_mesh(src, kind).get_aabb().end.y / far_h   # same height as the pine it stands for
 				for xf in cells[c][kind]:
 					fx.append(xf * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO))
 			far = _mmi(far_mesh, fx)
@@ -61,7 +61,7 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 			far.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DEPENDENCIES   # fades its near pines in as it fades out
 			parent.add_child(far)
 		for kind in cells[c]:
-			var mi := _mmi(dress(src.find_child("Tree_pine%dMesh" % kind).mesh), cells[c][kind])
+			var mi := _mmi(dress(_kind_mesh(src, kind)), cells[c][kind])
 			parent.add_child(mi)
 			if far:
 				mi.visibility_parent = mi.get_path_to(far)
@@ -90,3 +90,8 @@ static func _mmi(mesh: Mesh, xfs: Array) -> MultiMeshInstance3D:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	return mi
+
+
+## `kind` is 1..4 (Tree_pine<kind>) or a node name such as "Tree_young" (PR #127, drive-variety).
+static func _kind_mesh(src: Node, kind) -> Mesh:
+	return (src.find_child(("Tree_pine%dMesh" % kind) if kind is int else (kind + "Mesh")) as MeshInstance3D).mesh
