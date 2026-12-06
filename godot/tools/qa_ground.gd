@@ -188,6 +188,82 @@ func _ready() -> void:
 			fr.qa_hold = false
 			await get_tree().process_frame
 			print("QA FROST round %d released: squeaks %d, scribbles %d, front level %.2f" % [round_i, int(Sfx.played.get("squeak", 0)), int(Sfx.played.get("scribble", 0)), fr.panes[0].level])
+	if OS.get_environment("QA_FACES") != "":   # "who:seat:act,...": seat people (a special's or resident's key, else a traveler), set
+		# each going (sleep, talk, convo, sit), wait QA_WAIT s, then photograph each face close and the body from further back
+		var gm: Guests = get_parent().find_children("*", "", true, false).filter(func(c): return c is Guests)[0]
+		if not GameState.g.has("up"):
+			GameState.g["up"] = {}
+		GameState.g.up["cot"] = 1
+		gm.clear_guests()
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud is CanvasItem:
+			hud.visible = false
+		var people := []
+		for spec in OS.get_environment("QA_FACES").split(","):
+			var p := spec.split(":")
+			var sp: Array = (load("res://data/story_data.gd") as GDScript).get("SPECIALS").filter(func(o): return o.key == p[0])
+			var un: Array = (load("res://data/quests_data.gd") as GDScript).get("UNIQUES").filter(func(o): return o.key == p[0])
+			var d: Dictionary = gm.story.special_guest(sp[0]) if not sp.is_empty() else (gm.unique_guest(un[0]) if not un.is_empty() else gm.generic_guest())
+			var g := gm.add_guest(d, int(p[1]))
+			var s: Dictionary = gm.seat(g.seat)
+			g.visible = true
+			g.position = Vector3(s.p.x, 0.02, s.p.z)
+			g.rotation.y = s.ry
+			g.pose_sit(true, s.h)
+			g.state = "sitting"
+			people.append([g, p[0], p[2]])
+		await get_tree().create_timer(0.5).timeout
+		for e in people:
+			var g: Guest = e[0]
+			if e[2] == "sleep":
+				g.state = "fed"
+				g.go_to_sleep()
+			elif e[2] == "talk":
+				g.say("Oh, the snow tonight! I walked all the way up from the valley and my boots are full of it.", 30.0)
+			elif e[2] == "convo":
+				gm.convo.start(g, ["(happy) I can't knit blankets for everyone. But you can. Would you keep an eye out for me?", "(curious) It would mean a great deal to the valley, truly it would."])
+		var wait := float(OS.get_environment("QA_WAIT")) if OS.get_environment("QA_WAIT") != "" else 4.0
+		var cam := Camera3D.new()
+		cam.fov = 40
+		get_parent().add_child(cam)
+		cam.make_current()
+		var shots := 0
+		var tw := 0.0
+		while tw < wait:   # early frames too, for how a doze begins
+			await get_tree().create_timer(0.5).timeout
+			tw += 0.5
+			if OS.get_environment("QA_EARLY") != "" and tw <= 2.0:
+				for e in people:
+					var g: Guest = e[0]
+					if g.lying:
+						cam.look_at_from_position(g.head.global_position + g.global_basis.z.normalized() * 1.6 + Vector3(0, 0.4, 0), g.head.global_position - Vector3(0, 0.3, 0))
+					else:
+						cam.look_at_from_position(g.head.global_position + g.global_basis.z.normalized() * 1.1 + g.global_basis.x.normalized() * 0.5 - Vector3(0, 0.2, 0), g.head.global_position - Vector3(0, 0.5, 0))
+					await _snap("%s_%s_t%.1f.png" % [e[1], e[2], tw])
+		for e in people:
+			var g: Guest = e[0]
+			var hp: Vector3 = g.head.global_position
+			var tag := "%s_%s_%d" % [e[1], e[2], shots]
+			shots += 1
+			print("QA FACES %s state %s anim '%s' lap %s shawl %s hearth %s knock %.2f hands %s" % [tag, g.state, g.anim, g.lap, g.shawl, g.hearth, g.knock_anim, g.face.hands])
+			if g.lying:
+				cam.look_at_from_position(hp + Vector3(0.35, 0.75, 0.15), hp)
+				await _snap(tag + "_face.png")
+				cam.look_at_from_position(hp + Vector3(1.1, 1.3, 0.9), hp + Vector3(0, -0.2, 0.7))
+				await _snap(tag + "_body.png")
+			else:
+				var fwd: Vector3 = g.global_basis.z.normalized()
+				cam.look_at_from_position(hp + fwd * 0.75 + Vector3(0, 0.05, 0), hp)
+				await _snap(tag + "_face.png")
+				cam.look_at_from_position(hp + fwd * 2.0 + Vector3(0, 0.3, 0), hp - Vector3(0, 0.55, 0))
+				await _snap(tag + "_body.png")
+				if not g.lying:
+					cam.look_at_from_position(hp + g.global_basis.z.normalized() * 1.1 + g.global_basis.x.normalized() * 0.5 - Vector3(0, 0.2, 0), hp - Vector3(0, 0.5, 0))
+					await _snap(tag + "_arms.png")
+					cam.look_at_from_position(hp + g.global_basis.x.normalized() * 1.3 + g.global_basis.z.normalized() * 0.3 - Vector3(0, 0.4, 0), hp - Vector3(0, 0.5, 0))
+					await _snap(tag + "_side.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("QA_SIGN") != "":   # look at the door sign from indoors (no prompt, E does nothing), then from the porch
 		var pl: Node3D = get_parent().get_node("Player")
 		GameState.n["open"] = false
@@ -222,6 +298,13 @@ func _ready() -> void:
 			print("QA GATE trip %d after: open %.2f, clacks %d" % [trip, fence.open, int(Sfx.played.get("thock", 0))])
 		get_tree().quit()
 		return
+	if OS.get_environment("QA_LIGHTS") != "":   # every light within 3 m of an inn point "x,y,z": what lights a spot
+		var p := OS.get_environment("QA_LIGHTS").split(",")
+		var at: Vector3 = inn.to_global(Vector3(float(p[0]), float(p[1]), float(p[2])))
+		for l in get_tree().root.find_children("*", "Light3D", true, false):
+			if l is DirectionalLight3D or (l as Node3D).global_position.distance_to(at) > 3.0:
+				continue
+			print("QA LIGHT %s %s at %s energy %.2f range %.1f shadow %s visible %s" % [l.get_path(), l.get_class(), inn.to_local(l.global_position), l.light_energy, l.get("omni_range") if l is OmniLight3D else l.get("spot_range"), l.shadow_enabled, l.is_visible_in_tree()])
 	if OS.get_environment("QA_NORING") != "" and SnowTrails.inst:   # the yard without the dented ring, to compare its shading
 		SnowTrails.inst.set_process(false)
 		SnowTrails.inst.ring.visible = false

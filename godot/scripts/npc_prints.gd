@@ -227,6 +227,10 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 		if SnowTrails.inst and String(hit.collider.name).begins_with("Yard_"):   # the yard's snow, the drive, bay and tracks: a real dent
 			SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc)
 			return true
+		if SnowTrails.inst:   # a fence rail, log seat or rock caught the ray: no print floating on it
+			var gy := SnowTrails.inst.ground_at(x, z)
+			if is_nan(gy) or hit.position.y > gy + 0.12:
+				return false
 		y = hit.position.y
 	var i: int = d.idx % N
 	d.idx += 1

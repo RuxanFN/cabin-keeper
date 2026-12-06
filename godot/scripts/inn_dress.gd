@@ -250,6 +250,10 @@ func _dress(piece: Node3D, spec: String) -> void:
 		l.set_meta("flicker", l.light_energy)   # LightFlicker sways it like a flame
 		l.add_to_group("flicker_light")
 		piece.add_child(l)
+	if spec == "decor:Decor_catbed":   # the folded blanket on the rim read as a stray box (Christian): the bed goes without it
+		for m in meshes(piece):
+			if String(m.name).begins_with("CatBedBlanket"):
+				m.visible = false
 	for m in meshes(piece):
 		for i in m.mesh.get_surface_count():
 			var n := mat_name(m, i)
@@ -362,6 +366,7 @@ func _windows() -> void:
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	glass.roughness = 0.1
+	glass.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # the hearth light showed as a glowing orb on every pane from inside
 	var shader := load("res://shaders/frost.gdshader") as Shader
 	for w in WINDOWS:
 		var x_axis: bool = w[0] == "x"

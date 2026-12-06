@@ -36,9 +36,38 @@ func _find_rig():
 	for n in ["EyeWL", "EyeWR", "IrisL", "IrisR", "GlintL", "GlintR"]:
 		eyes.append(_part(n))
 	var smile := [_part("SmileEndL"), _part("SmileEndR"), _part("SmileMid")]
-	if eyes[0] == null or smile[2] == null:
+	var coal := []   # a costume's own eyes (the snowman's coal, the Yeti's): they close in sleep too
+	for o in g.person.find_children("*", "MeshInstance3D", true, false):
+		var s := String(o.name)
+		if (s.begins_with("SnowEye") or s.begins_with("YetiEye")) and g.shown(o):
+			coal.append({"o": o, "p": o.position, "s": o.scale, "r": o.rotation.z})
+	if eyes[0] == null and coal.is_empty():
 		return null
-	return {"brows": [_part("BrowL"), _part("BrowR")], "eyes": eyes, "smile": smile, "cheeks": [_part("CheekL"), _part("CheekR")]}
+	return {"brows": [_part("BrowL"), _part("BrowR")], "eyes": eyes, "smile": smile, "cheeks": [_part("CheekL"), _part("CheekR")], "coal": coal}
+
+
+## Rebuild the rig once a costume has hidden what it replaces (it was found before the costume went on).
+func refresh() -> void:
+	rig = _find_rig()
+
+
+## Sleep: the eyes close slowly (k 0 open .. 1 shut) to a thin line, the glints go, and the face eases to calm.
+func doze(dt: float, k: float) -> void:
+	if rig == null:
+		return
+	var calm := 1.0 - exp(-dt * 2.0)
+	for key in ["brow", "tilt", "smile", "open", "blush"]:
+		cur[key] = lerpf(cur[key], float(D.EXPR.neutral[key]), calm)
+	var sy := lerpf(maxf(0.06, cur.eye), 0.07, k)
+	for i in rig.eyes.size():
+		var e = rig.eyes[i]
+		if e == null:
+			continue
+		e.o.scale.y = e.s.y * sy
+		if i >= 4:
+			e.o.visible = sy > 0.35
+	for e in rig.coal:
+		e.o.scale.y = e.s.y * lerpf(1.0, 0.18, k)
 
 
 func emote(kind: String, dur := 3.5) -> void:
@@ -105,6 +134,8 @@ func live_face(dt: float, talking: bool, busy_mouth: bool) -> void:
 		e.o.scale.y = e.s.y * sy
 		if i >= 4:
 			e.o.visible = sy > 0.35
+	for e in rig.coal:
+		e.o.scale.y = e.s.y * lerpf(1.0, 0.18, shut)
 	# the eyes follow you a little when you are close
 	var pl := g.mgr.player_local()
 	var dx: float = pl.x - g.position.x
@@ -184,7 +215,7 @@ func body_language(dt: float, t: float, talking: bool) -> void:
 
 func _want(spec, t: float) -> Vector3:
 	if spec is Array:
-		return Vector3(spec[0], spec[1], spec[2])
+		return Vector3(spec[0], spec[1], spec[2] + (g.lap_fwd if spec[1] < 0.8 else 0.0))
 	match String(spec):
 		"chin":   # a hand under the chin
 			return g.torso.to_local(g.head.to_global(Vector3(0, -0.17, 0.13)))

@@ -187,3 +187,14 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [x] Brown octagon on the chopping stump: `tool_spots.gd` drew a placeholder 7-sided block unless it found a node named `*block*`; the real stump is `Item_stump`, so the placeholder covered its ringed top. Placeholder removed. Rendered: the rings and cracks show.
 - [x] Pond's open water pink-yellow at dawn: it mirrored the warm dawn fog colour (`uSky`) 4-6x. When the sky is warmer than blue it now mirrors a cool grey no brighter than the night's navy (`pond_water.gdshader`). Rendered at 5:36 AM.
 - [x] Hard strip and dark band along the porch front and at the path's end (Christian circled them): the ground map left a hole 0.4 m past the porch deck (`_under_cabin` padded to z 5.6, x 4.75; the deck ends at 5.2, 4.4), so the yard there stayed up while the snow round it sank under the dented ring: a raised lit strip with a trench and its shadow beside it. The ground map now has no hole; `snow.gdshader` hides the ring only under the cabin and deck (inn |x| < 4.3, z -3.3 to 5.1), so its edge is under the boards. Rendered at 11 PM: porch front and path end continuous, cabin floor clean.
+
+## Sleeping guests, faces, stray lights (2026-12-06, Christian's screenshots)
+- [x] Sleeping guests lost their eyes and dropped asleep at once: the eyes now close slowly to a thin line (`Faces.doze`), the face eases to calm, and the head nods off over about 3.5 s (`doze_k` in `guest.gd`); z's start once they are nearly asleep. A guest on the cot eases down instead of snapping flat. Rendered (`QA_FACES=traveler:1:sleep`).
+- [x] Quilt did not cover the sleeper: higher and wider over the legs (`sleeper_quilt.gd`). Rendered: no legs or hands through it.
+- [x] Snowman: his coal eyes close in sleep and blink; the plain smile is gone (costume hides now free the guest's own mouth). Rendered.
+- [x] Nutcracker: one pair of brows (all 1.0 costumes ported to `Visitors.COSTUMES`); he talks and eats with his wooden jaw (`NutJaw`), not a mouth behind it. Talking rendered; eating NOT rendered.
+- [x] Footprints on the fence rail by the bonfire: a print whose ray hits something 12 cm above the snow (rail, log seat, rock) is skipped (`npc_prints.gd`). NOT rendered.
+- [x] Hot stripes on the logs by the door: the porch light hung 4 cm off the wall; moved out to z 4.4. Rendered.
+- [x] Glowing orb in every window from inside: the glass's specular highlight of the hearth light; glass specular off (`inn_dress.gd`). My render did not show the orb before either: NOT confirmed.
+- [x] Box on Biscuit's bed: the folded blanket slabs (`CatBedBlanket*`) are hidden. NOT rendered (the cat bed needs the upgrade).
+- [ ] Doctor's arm glitch while talking: renders of Ilse in a conversation show nothing broken beyond her mittens hiding behind the lab coat's straight skirt; her lap hands now sit 10 cm further forward (`COSTUMES.doctor.lap`). Needs a video or a description of what moves.

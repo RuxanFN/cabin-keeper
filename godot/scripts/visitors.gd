@@ -11,10 +11,22 @@ const CRATE_MAX := 3
 const CRATE_SPOTS := [[3.5, 0.0, 5.95, 0.2], [4.12, 0.0, 6.05, -0.15], [3.55, 0.38, 5.97, 0.35]]   ## beside the porch steps; the third sits on the first
 const PANTRY_FRONT := Vector3(-3.1, 0.0, -2.15)
 const COSTUMES := {   ## 1.0 COSTUMES: `keep` shows only those base parts, `hide` takes away what the costume replaces
-	"yeti": {"keep": "^$"},
 	"snowman": {"keep": "^(Scarf|ScarfTail)$"},
+	"yeti": {"keep": "^$"},
+	"nutcracker": {"hide": "^(Hair_|Beard|Scarf|Button\\d|CoatDetail|BootCuff|Brow|Cheek|Smile)"},   # 2.0: + Smile, his jaw talks (NutJaw)
+	"elf": {"hide": "^(Ear[LR]$|CoatHemBand|CoatBelt|CoatBuckle|Scarf|Button\\d|Boot[LR]$|Sole[LR]|BootCuff|BootLace)"},
+	"jackfrost": {"hide": "^(Hair_|Scarf|Button\\d|CoatDetail|BootCuff|Brow)"},
+	"toymaker": {"hide": "^(Scarf|Button\\d|CoatDetail)"},
+	"hiker": {"hide": "^(Scarf|Backpack)"},
 	"mailman": {"hide": "^(Button\\d|CoatPlacket)"},
-}
+	"fisherman": {"hide": "^(Hair_|Scarf|Button\\d|BootCuff)"},
+	"musician": {"hide": "^(Hair_)"},
+	"doctor": {"hide": "^(Scarf|Button\\d)", "lap": 0.1},   # lap: her lab coat's skirt hangs straight when she sits, so her mittens rest in front of it
+	"chef": {"hide": "^(Hair_|Scarf|Button\\d|CoatDetail)"},
+	"detective": {"hide": "^(Scarf|Button\\d|CoatDetail|Hair_)"},
+	"hockey": {"hide": "^(Scarf|Button\\d|CoatDetail|Hair_)"},
+	"farmer": {"hide": "^(Scarf|Button\\d|CoatDetail|BootCuff|BootLace)"},
+}   # 1.0 COSTUMES (all of them; only three had been ported)
 const SAY_FONT := preload("res://assets/fonts/nunito-latin-700-normal.woff2")
 
 var inn: Node3D
@@ -312,6 +324,20 @@ static func apply_costume(g: Guest, costume: String) -> void:
 			continue
 		if (not keep) if keep_re else drop:
 			(mi as MeshInstance3D).visible = false
+	# the talking/eating mouth and the face rig were made before the costume: a costume that took the plain mouth away (the
+	# snowman's coal smile, the nutcracker's jaw) must not get it back when they talk or eat
+	var mid := g.person.find_child("SmileMid", true, false) as Node3D
+	if mid and not mid.visible:
+		if g.mouth:
+			g.mouth.queue_free()
+			g.mouth = null
+		g.smile = []
+	g.lap_fwd = float(C.get("lap", 0.0))
+	g.jaw = g.person.find_child("NutJaw", true, false) as Node3D if costume == "nutcracker" else null
+	if g.jaw:
+		g.jaw_y = g.jaw.position.y
+	if g.face:
+		g.face.refresh()
 
 
 ## Where a character's hand really is (the Yeti's paws hang lower and wider than a mitten): found once, from the hand's mesh.

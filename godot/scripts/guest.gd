@@ -68,7 +68,7 @@ var pose := 0.0
 var pose_now := 0.0
 var toss_t := -1.0
 var z_t := 0.5
-var eyes_shut := false
+var doze_k := 0.0         ## 0 awake .. 1 fast asleep: falling asleep eases in
 var knock_anim := 0.0
 var _knock_sounded := false
 var shawl := false
@@ -112,6 +112,9 @@ var legs: Array = []
 var knees: Array = []
 var mouth: MeshInstance3D = null
 var smile: Array = []
+var jaw: Node3D = null     ## the nutcracker's wooden jaw (NutJaw): it talks and eats instead of the plain mouth
+var jaw_y := 0.0
+var lap_fwd := 0.0          ## how far a costume's long skirt pushes the hands resting in the lap forward (visitors.gd COSTUMES "lap")
 var _mats := {}
 
 
@@ -637,6 +640,8 @@ func tick(dt: float, t: float) -> void:
 			m.visible = not talking
 		if talking:
 			mouth.scale = Vector3(0.85, 0.3 + 0.8 * absf(sin(t * 16.0 + sin(t * 4.3) * 2.0)), 0.4)
+	if jaw and not (state == "fed" and lap != null):
+		jaw.position.y = jaw_y - (absf(sin(t * 16.0 + sin(t * 4.3) * 2.0)) * 0.025 if talking else 0.0)
 	if state != "asleep":
 		face.live_face(dt, talking, state == "fed" and lap != null)
 		face.body_language(dt, t, talking)
@@ -1066,6 +1071,8 @@ func _eating(dt: float, t: float) -> void:
 		for m in smile:
 			m.visible = o <= 0.05
 		mouth.scale = Vector3(0.55 if blow else 0.85 + o * 0.3, 0.3 + o * 1.25, 0.4)
+	if jaw:
+		jaw.position.y = jaw_y - (0.2 if blow else mouth_open) * 0.035   # the nutcracker's jaw drops for the spoon
 	if last and E.hold > 2.4:
 		eat = null
 		head.rotation = Vector3.ZERO
@@ -1134,7 +1141,12 @@ func go_to_sleep() -> void:
 	if seat == 1:
 		if mgr.guests.any(func(x): return x != self and ((x.lying and not x.in_loft) or x.anim == "tobed")):
 			return
-		lie_down()
+		path = []   # already at the cot: shuffle along its edge and lie back the way a walker does, not snap flat
+		climb = {"k": 0.18, "from": position, "q0": basis.get_rotation_quaternion(), "ph": 0.0, "seated": true}
+		walk = null
+		walk_done = true
+		anim = "tobed"
+		add_to_group("walkers")
 		return
 	# one sleeper per cot: anyone booked on it (seat 1), already lying there or walking over counts
 	var cot_busy: bool = mgr.guests.any(func(x): return x != self and ((x.lying and not x.in_loft) or x.anim == "tobed" or x.seat == 1))
@@ -1176,8 +1188,8 @@ func _to_bed(dt: float) -> void:
 	if k_lie <= 0.0:
 		basis = Basis(C.q0.slerp(q_sit, k_turn)).scaled(scale)
 		position = C.from.lerp(sit_pos, k_sit)
-		pose_sit_blend(k_sit, 0.41)
-		if k_sit <= 0.0 and k_turn < 1.0:
+		pose_sit_blend(1.0 if C.get("seated", false) else k_sit, 0.41)
+		if k_sit <= 0.0 and k_turn < 1.0 and not C.get("seated", false):
 			gait(C, dt, 0.25)
 	else:
 		basis = Basis(q_sit.slerp(q_lie, k_lie)).scaled(scale)
@@ -1407,7 +1419,11 @@ func _sleeping(dt: float, t: float) -> void:
 			n = opts[randi() % opts.size()]
 		pose = n
 	pose_now = lerpf(pose_now, pose, 1.0 - pow(0.25, dt))
-	var k := pose_now
+	# drifting off takes a few seconds: the eyes droop and close, the head sinks, not all at once (it looked like fainting)
+	doze_k = minf(1.0, doze_k + dt / 3.5)
+	var dk := _smooth01(doze_k)
+	face.doze(dt, _smooth01(doze_k * 1.4))
+	var k := pose_now * dk
 	var side := absf(k)
 	if lying:
 		rotation = Vector3(-PI / 2.0, k, 0)   # roll onto a side and back
@@ -1423,13 +1439,11 @@ func _sleeping(dt: float, t: float) -> void:
 			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04, bed_at[2])
 			blanket.scale = Vector3(1 + side * 0.2, 1 + side * 0.45, 1.12)
 	else:
-		head.rotation.x = 0.35 + sin(t * 0.5 + seat) * 0.04   # nod and slump to one side
-		head.rotation.z = 0.15 + k
+		head.rotation.x = lerpf(head.rotation.x, (0.35 + sin(t * 0.5 + seat) * 0.04) * dk, 1.0 - pow(0.1, dt))   # nod and slump to one side
+		head.rotation.z = lerpf(head.rotation.z, (0.15 + k) * dk, 1.0 - pow(0.1, dt))
 		torso.rotation.z = k * 0.25
-	if not eyes_shut:
-		eyes_shut = true
-		for n in ["EyeWL", "EyeWR", "IrisL", "IrisR", "GlintL", "GlintR"]:
-			_show(n, false)
+	if doze_k < 0.6:
+		return   # the z's start once they are really asleep
 	z_t -= dt
 	if z_t <= 0.0:
 		z_t = 1.5 + randf() * 0.9
