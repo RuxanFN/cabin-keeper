@@ -10609,9 +10609,11 @@ function standUp(){
     toast(G.catName + ' hops down with a little huff.');
   }
 }
+// stopping eases the bob to the nearest rest phase (4π: sin(bob), cos(bob/2) both repeat); decaying to 0 replayed every step of a long walk in a blur
+function bobSettle(dt){ const r = Math.round(player.bob / (4 * Math.PI)) * 4 * Math.PI; player.bob = r + (player.bob - r) * Math.pow(.02, dt); }
 function seatUpdate(dt){
   const st = player.seat;
-  player.y = 0; player.vy = 0; player.bob *= Math.pow(.02, dt);
+  player.y = 0; player.vy = 0; bobSettle(dt);
   if (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.Space){ standUp(); return; }
   if (seatTaken(st)){ standUp(); toast('You get up so your guest can have the seat.'); return; }
   if (st.rock){ player.rockT += dt; st.rk().rotation.x = Math.sin(player.rockT * 1.5) * .07; }
@@ -10619,7 +10621,7 @@ function seatUpdate(dt){
 function updatePlayer(dt){
   if (mode !== 'play') return;
   if (player.seat){ if (!NB.open) seatUpdate(dt); return; }
-  if (NB.open){ player.bob *= Math.pow(.02, dt); return; }   // reading: you stand still
+  if (NB.open){ bobSettle(dt); return; }   // reading: you stand still
   const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   const str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   if (FISH.on){ if ((fwd || str) && (FISH.phase === 'wait' || FISH.phase === 'cast' || FISH.phase === 'nibble')) stopFishing('You reel the line in.'); else return; }
@@ -10642,7 +10644,7 @@ function updatePlayer(dt){
     player.bob += dt * speed * 3.2;
     player.stepT -= dt * speed;
     if (player.stepT <= 0 && player.y <= 0){ player.stepT = 1.25; SFX.step(isOutside(), player.crouch > .5); if (isOutside()) footprint(); if (isOutside()){ pressSide = -pressSide; pressSnow(player.pos.x + Math.cos(player.yaw) * .1 * pressSide, player.pos.z - Math.sin(player.yaw) * .1 * pressSide, player.yaw); } }
-  } else player.bob *= Math.pow(.02, dt);
+  } else bobSettle(dt);
 }
 function updateCamera(t){
   if (mode === 'title' || window.__camOverride) return;

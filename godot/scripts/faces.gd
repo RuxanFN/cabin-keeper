@@ -171,7 +171,7 @@ func body_language(dt: float, t: float, talking: bool) -> void:
 		"curious": hz = 0.14
 		"shy": hz = -0.08
 		"happy": hz = sin(t * 1.3) * 0.05
-	g.head.rotation.x = lerpf(g.head.rotation.x, hx + (sin(t * 6.5) * 0.035 if talking else 0.0), 1.0 - exp(-dt * 4.0))
+	g.head.rotation.x = lerpf(g.head.rotation.x, hx + g.gaze_tilt + (sin(t * 6.5) * 0.035 if talking else 0.0), 1.0 - exp(-dt * 4.0))
 	g.head.rotation.z = lerpf(g.head.rotation.z, hz, 1.0 - exp(-dt * 4.0))
 	var lean := 0.0
 	match mood:

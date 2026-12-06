@@ -46,7 +46,9 @@ func _ready() -> void:
 	for flag in ["--check", "--inn", "--road", "--shots", "--from-town"]:
 		direct = direct or flag in _args
 	if direct and "--title" not in _args:
-		get_tree().change_scene_to_file.call_deferred(MAIN)
+		# --road / --inn go straight there: through main.tscn they built the street's inn (and its colliders) for nothing
+		var to := "res://scenes/mountain_road.tscn" if "--road" in _args else ("res://scenes/mountain_inn.tscn" if "--inn" in _args else MAIN)
+		get_tree().change_scene_to_file.call_deferred(to)
 		return
 	_fast = "--check" in _args or "--shot" in _args
 	var layer := CanvasLayer.new()

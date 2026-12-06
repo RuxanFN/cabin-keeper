@@ -14,6 +14,26 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		np = NpcPrints.new()
 		host.add_child(np)
 	kp.prints = np
+	var rs := RoofSnow.new()   # 2.0: a clump finds an eave, falls under physics and lands
+	inn.add_child(rs)
+	var ok := false
+	for i in 8:
+		ok = ok or rs.drop()
+	if not ok:
+		rs.queue_free()
+		return "roof snow: no eave found on the roof colliders"
+	var clump: RigidBody3D = rs._live[0].body
+	var y0 := clump.global_position.y
+	for i in 150:   # a clump off a gable end slides a moment before it drops
+		await get_tree().physics_frame
+	var y1 := clump.global_position.y
+	rs.queue_free()
+	if y1 > y0 - 1.5:
+		return "roof snow: the clump did not fall (%.2f to %.2f)" % [y0, y1]
+	if np.wet:   # 2.0: wet boot marks indoors, near the door only
+		var wbad := np.wet.check()
+		if wbad != "":
+			return wbad
 	kp.player = player
 	host.add_child(kp)
 	var start := player.global_position
