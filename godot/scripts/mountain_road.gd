@@ -195,6 +195,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 ## Kevin: the inn's fog (sky.gd, 1.0's FogExp2) made the drive bland. On the road it is thinned so pines and rocks within
 ## about 80 m keep their colour, and capped so the far ranges keep only a light haze (fog.gdshader, vista.gdshader).
 const DRIVE_FOG := Vector2(0.16, 0.7)
+const VALLEY_LOD := 150.0   ## the valley's tree clusters (seen only from the lookout, 75-115 m off)
 const TREE_LOD := 90.0   ## Pines.plant: detailed pines inside this, Tree_far clusters past it, crossfaded
 
 
@@ -360,7 +361,10 @@ func _scatter_scenery() -> void:
 	var spots := sc.trees()
 	var birches: Array = spots["birch"]
 	spots.erase("birch")
-	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 16.0, TREE_LOD)   # trunks the car can reach: each body costs the main thread when the zone goes in
+	# trunks the car can reach (each body costs the main thread when the zone goes in); the valley's clusters stay detailed
+	# from the whole lookout (75-115 m off): at TREE_LOD they sat in the crossfade and shimmered as the head moved
+	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 16.0, TREE_LOD,
+		func(c: Vector3): return VALLEY_LOD if Vector2(c.x - VALLEY.x, c.z - VALLEY.z).length() < 90.0 else TREE_LOD)
 	var props := PROPS_ROAD.instantiate()
 	var look := Node3D.new()
 	look.name = "Clutter"
