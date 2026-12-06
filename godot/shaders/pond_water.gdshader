@@ -74,7 +74,12 @@ void fragment() {
 	vec3 Rv = reflect(-v, n);
 	float el = Rv.y;
 	float az = atan(Rv.z, Rv.x);
-	vec3 sky = mix(uSky * 4.0 + vec3(0.012, 0.014, 0.016), uSky * 1.5, smoothstep(0.3, 1.2, el));
+	// a warm dawn fog mirrored 4-6x turned the open water pink-yellow ("like urine"): when the sky is warmer than blue,
+	// mirror a cool grey of its brightness instead, no brighter than the night's navy
+	float warm = smoothstep(0.0, 0.04, uSky.r - uSky.b);
+	float lum = min(dot(uSky, vec3(0.3, 0.5, 0.2)), 0.11);
+	vec3 sk = mix(uSky, lum * vec3(0.75, 0.95, 1.35), warm);
+	vec3 sky = mix(sk * 4.0 + vec3(0.012, 0.014, 0.016), sk * 1.5, smoothstep(0.3, 1.2, el));
 	float tl = 0.36 + wN(vec2(az * 7.0, 1.0)) * 0.3 + wN(vec2(az * 26.0, 4.0)) * 0.07;
 	vec3 trees = vec3(0.004, 0.008, 0.01) + vec3(0.035, 0.042, 0.055) * smoothstep(0.6, 0.78, wN(vec2(az * 40.0, el * 30.0)));
 	vec2 sg = vec2(az * 70.0, el * 70.0);
