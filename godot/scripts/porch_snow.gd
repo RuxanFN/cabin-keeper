@@ -51,11 +51,14 @@ func _ready() -> void:
 		_make_cell(2.35, z, 1.1, 0.95, 0.0, "path")
 		z += 0.95
 	_build_puff()
-	var layer := CanvasLayer.new()   # over the 3D world, with the HUD's prompt
-	layer.layer = 2
-	add_child(layer)
+	var home := Control.new()   # the bar's resting place; the HUD borrows it into the HOLD prompt (hud.gd show_prompt)
+	home.visible = false
+	home.name = "ShovelBarHome"
+	add_child(home)
 	bar = ShovelBar.new()
-	layer.add_child(bar)
+	bar.add_to_group("shovel_bar")
+	bar.set_meta("home", home)
+	home.add_child(bar)
 	reset_snow()
 
 
@@ -436,7 +439,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 	measure_clear()
 	var f: float = clear_area[area]
 	if f - f0 > 0.001:   # each bite that clears ground rings a little higher as the section comes clear (1.0 comboNote)
-		Sfx.play("chime", null, 0.5, pow(2.0, minf(roundi(f * 8.0), 14) * 2.0 / 12.0 * 0.5))
+		Sfx.combo(roundi(f * 8.0))
 		bar.bump(f - f0)
 		_bite_t = Time.get_ticks_msec() / 1000.0
 	var ms := _milestones()
@@ -448,15 +451,13 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		ms[area] = q   # a quarter, half, three quarters of this section
 		_note("%s (%s %d%% clear)" % [["", "A quarter clear", "Halfway there", "Nearly done"][q], area.capitalize(), roundi(f * 100.0)])
 		bar.bump(0.0, ["", "A quarter clear", "Halfway there", "Nearly done"][q])
-		for i in q:   # 1.0 rings 659, 784, 988 Hz, one note more per quarter
-			get_tree().create_timer(i * 0.07).timeout.connect(Sfx.play.bind("chime", null, 0.6, [1.0, 1.19, 1.5][i]))
+		Sfx.play("quarter%d" % q)   # 1.0 rings 659, 784, 988 Hz, one note more per quarter
 	if q == 4 and int(ms[area]) < 4:
 		ms[area] = 4   # this section is done
 		_coins(2)
 		_note("The %s is clear. (100%%)" % area)
 		bar.bump(0.0, area.capitalize() + " clear!")
-		Sfx.play("chime", null, 0.8, 2.2)   # 1.0 comboNote(8, perfect), and the two coins fly up
-		Sfx.play("chime", null, 0.5, 4.4)
+		Sfx.combo(8, true)   # 1.0 comboNote(8, perfect), and the two coins fly up
 		for k in cells:
 			if k.area == area:
 				_fill(k, "lv", SNOW_BARE)   # the last specks go with it
@@ -469,7 +470,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		var first: bool = not n.get("clearPaid", false)
 		n["clearPaid"] = true
 		_coins(5 if first else 2)
-		Sfx.play("serve")   # 1.0 jackpotSound
+		Sfx.jackpot()
 		bar.bump(0.0, "All clear")
 		_note("ALL CLEAR! The porch and path are shovelled" + (": guests will rate the inn higher" if first else ". Spotless again"))
 		Quests.event("clear")
@@ -479,6 +480,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 func _coins(k: int) -> void:
 	GameState.g["coins"] = int(GameState.g.coins) + k
 	GameState.g["earned"] = int(GameState.g.get("earned", 0)) + k
+	get_tree().call_group("hud", "coin_fly", k)   # 1.0 coinFly
 
 
 func _note(text: String) -> void:
@@ -534,6 +536,8 @@ func _hold_shovel() -> void:
 	if n.get("sel") != "shovel" or n.get("handsFree", false):
 		n["sel"] = "shovel"
 		n["handsFree"] = false
+	if _scoop.is_empty():
+		n["clickUsed"] = true   # this click dug, so letting go does not also use what you look at (1.0 shovelPress)
 	start_scoop()
 
 
@@ -541,6 +545,8 @@ func start_scoop() -> void:
 	if not _scoop.is_empty():
 		return
 	_scoop = {"t": 0.0, "at": scoop_aim(), "dug": false, "tossed": false}
+	var deep := lvl_at(_scoop.at.x, _scoop.at.z) if _scoop.at != null else 1.0
+	Sfx.play("shovel_bite_deep" if deep > 0.6 else "shovel_bite")   # 1.0 startScoop: the blade biting in, the steel edge scraping
 
 
 ## 1.0 updateScoop: dig at .14, toss at .42, done at .8 (scaled by SCOOP_PACE).
@@ -557,12 +563,11 @@ func _update_scoop(dt: float) -> void:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if not _scoop.dug and _scoop.t > 0.14:
 		_scoop.dug = true
-		Sfx.play("step_deep", null, 0.9, 0.8)   # the blade scraping into the snow
 		if _scoop.at != null:
 			_snow_puff(Vector3(_scoop.at.x, 0.1, _scoop.at.z), 6 + roundi(lvl_at(_scoop.at.x, _scoop.at.z) * 10.0))
 	if not _scoop.tossed and _scoop.t > 0.42:
 		_scoop.tossed = true
-		Sfx.play("whoosh", null, 0.5, 1.5)   # 1.0: a short band of white noise as the snow leaves the blade
+		Sfx.play("shovel_toss")   # 1.0: a short band of white noise as the snow leaves the blade
 		if p and _scoop.at != null:
 			shovel_at(_scoop.at, p.rotation.y)
 		elif p:   # no aim point: an even scoop of the cell the keeper stands in
@@ -575,16 +580,16 @@ func _update_scoop(dt: float) -> void:
 		_hold_shovel()
 
 
-## 1.0's prompt: the bar shows while the shovel is in hand outside and the blade is over snow, or just after a bite.
+## 1.0's prompt: with the shovel owned, outside, mid-dig, over snow, or within 1.6 s of a bite (`G.hasShovel && isOutside() &&
+## (MG.scoop || snowUnderAim() || snowBarFx...)`), the HUD shows HOLD with this bar when nothing usable is under the crosshair.
 func _update_bar() -> void:
-	var h := _hands()
 	var on := false
-	if h and h.held_key == "shovel":
-		var c: Variant = snow_under_aim()
+	if GameState.g.get("hasShovel", false):
+		var c: Variant = snow_under_aim()   # null indoors
 		if c != null:
 			_last_area = c.area
 		on = not _scoop.is_empty() or c != null or Time.get_ticks_msec() / 1000.0 - _bite_t < 1.6
-	bar.show_for(_last_area, clear_area[_last_area], on)
+	bar.set_state(_last_area, clear_area[_last_area], on)
 
 
 func _hands() -> Hands:

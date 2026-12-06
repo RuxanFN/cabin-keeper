@@ -149,6 +149,8 @@ func dough_click() -> void:
 	D.placed.append({"x": hx, "y": spot[1], "grade": grade})
 	art.burst(hx, spot[1], grade)
 	Sfx.play("plop")
+	if grade != "miss":
+		Sfx.combo(D.placed.filter(func(q): return q.grade != "miss").size(), grade == "perfect")   # 1.0 comboNote
 	if D.placed.size() >= 6:
 		D.done = true
 		pad_hold = 0.7

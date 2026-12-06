@@ -67,7 +67,7 @@ func _run() -> String:
 	# the rack: E takes Ada's rod, and the rod on the rack goes
 	var rack := Vector3(Pond.DOCK_X + 0.95, 0.1, Pond.DOCK0 + 1.2)
 	var o := _offer(rack)
-	if o[0] != "E: take Ada's fishing rod":
+	if o[0] != "E: take the fishing rod":
 		return "no rod prompt at the rack (got '%s')" % o[0]
 	o[1].interact(_player)
 	await _frames(3)
@@ -154,7 +154,7 @@ func _run() -> String:
 	_p.sync_pail()
 	g.stock = 5
 	o = _offer(Pond.BUCKET_AT + Vector3(0.6, 0.1, 0.4))
-	if not String(o[0]).contains("Add fish"):
+	if not String(o[0]).contains("add fish"):
 		return "no fish prompt at the bucket (got '%s')" % o[0]
 	o[1].interact(_player)
 	if GameState.n.get("veg") == null and not (_inn.get_node("Cooking")._basket() as Array).has("fish"):
@@ -166,7 +166,7 @@ func _run() -> String:
 	# the brazier: a log lights it, and standing by it warms you
 	GameState.n["wood"] = 2
 	o = _offer(Vector3(Pond.BRAZIER_AT.x, 0.1, Pond.BRAZIER_AT.y + 1.2))
-	if o[0] != "E: light the brazier (a log)":
+	if o[0] != "E: light the brazier":
 		return "no brazier prompt (got '%s')" % o[0]
 	o[1].interact(_player)
 	GameState.n["body"] = 40.0

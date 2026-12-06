@@ -269,37 +269,128 @@ put(blob('FeederSeed', [{'co': (x - .09 + k * .09, (k % 2) * .05 - .025, 1.46), 
 put(tube('FeederHook', [(x, 0, 1.9), (x, 0, 1.96), (x + .05, 0, 2.0)], .006, IRN, seg=5), fd)
 put(box('FeederPerch', (.36, .02, .02), (x, -.2, 1.4), WD), fd)
 
-# ---- fire pit in the yard: a ring of stones round a bed of ash and crossed charred logs ("PitFlame" marks the fire),
-#      with three log seats. Seats are "PitSeat0..2", each topped by snow.
+# ---- fire pit in the yard: two courses of rounded stones (some snow-capped) round a bed of pale ash, charred logs and
+#      coals, a teepee of round bark logs with birch-bark curls and kindling at its foot ("PitFlame" marks the fire), a
+#      little stack of spare logs, and three log-round seats ("PitSeat0..2"): bark ridges, end grain with rings and a
+#      crack, two with a cushion of snow, one with a folded wool blanket.
 x = 15
 fp = item('Prop_firepit', x)
-STONE, STONED, ASH, CHAR, LOGEND = mat('PitStone', 0x7D8791, .95), mat('PitStoneDark', 0x5C6671, .95), mat('PitAsh', 0x2A2523, 1.0), mat('PitChar', 0x1D1816, .95), mat('PitLogEnd', 0xC59C68, .8)
-for i in range(11):
-    a = i / 11 * 2 * math.pi
-    st = ico('PitStone', .1, (x + math.cos(a) * .58, math.sin(a) * .58, .055 + (i % 3) * .008), STONE if i % 2 else STONED, scale=(1.1 + (i % 3) * .12, .9, .62), sub=1, rot=(0, 0, a * 3))
-    put(st, fp)
-    if i % 3 == 0: put(blob('PitStoneSnow', [{'co': (x + math.cos(a) * .58, math.sin(a) * .58, .1), 'r': .04, 'size': (1.5, 1.2, .4)}], SNOWW, res=.01, ratio=.5), fp)
-put(cone('PitAsh', .5, .5, .03, (x, 0, .03), ASH, verts=14), fp)
-for k, ang in enumerate((20, 80, 140)):
-    put(cone('PitLog', .045, .045, .62, (x, 0, .1 + k * .02), CHAR, verts=6, rot=(0, math.radians(90), math.radians(ang))), fp)
-# the bonfire: split logs stood up in a teepee over the charred ones, bases on a ring, tops leaning together
-BARK = mat('PitBark', 0x4A3322, .9)
-L, TIP = .82, math.asin(.3 / .82)
-for k in range(7):
-    a = k / 7 * 2 * math.pi + .2
-    mx, my = x + math.cos(a) * .15, math.sin(a) * .15
-    put(cone('PitTeepee', .05 - (k % 2) * .008, .036, L, (mx, my, .05 + L * math.cos(TIP) / 2), BARK if k % 3 else LOGEND, verts=6, rot=(TIP, 0, a - math.pi / 2)), fp)
-for k in range(5):   # kindling sticks poking out at the foot
-    a = k / 5 * 2 * math.pi + .7
-    put(cone('PitKindling', .012, .008, .3, (x + math.cos(a) * .2, math.sin(a) * .2, .1), LOGEND, verts=4, rot=(math.radians(62), 0, a - math.pi / 2)), fp)
-put(empty('PitFlame', (x, 0, .3)), fp)
+STONE, STONED, STONEL = mat('PitStone', 0x7D8791, .95), mat('PitStoneDark', 0x5C6671, .95), mat('PitStoneLight', 0x99A2AB, .95)
+ASH, ASHL, CHAR, CHARE, EMBER = mat('PitAsh', 0x2A2523, 1.0), mat('PitAshLight', 0x6F6863, 1.0), mat('PitChar', 0x1D1816, .95), mat('PitCharEnd', 0x3B2A21, .9), mat('PitEmber', 0x8A3218, .8)
+LOGEND, LRING2, BARK, BARK2, BIRCH = mat('PitLogEnd', 0xC59C68, .8), mat('PitLogRing', 0xA57C4C, .85), mat('PitBark', 0x6A4A31, .9), mat('PitBark2', 0x7A5638, .9), mat('PitBirch', 0xE6DCCB, .8)
+def rnd(i, k=1.0): return ((i * 7919 + k * 104729) % 1000) / 1000.0   # a steady scatter, the same every build
+for course, (n, rad, z0, sc) in enumerate(((16, .6, .05, 1.0), (11, .55, .12, .78))):   # the bottom course, then a smaller one sitting in its gaps
+    for i in range(n):
+        a = (i + course * .5) / n * 2 * math.pi
+        r_ = rad + (rnd(i, course) - .5) * .05
+        m = (STONE, STONED, STONEL)[(i * 2 + course) % 3]
+        put(ico('PitStone', .1 * sc * (.85 + rnd(i, 3 + course) * .35), (x + math.cos(a) * r_, math.sin(a) * r_, z0 + rnd(i, 5) * .015), m,
+                scale=(1.15 + rnd(i, 7) * .2, .85 + rnd(i, 9) * .15, .62 + rnd(i, 11) * .12), sub=1, rot=(rnd(i, 13) * .4, rnd(i, 15) * .3, a + rnd(i, 17))), fp)
+        if course == 0 and i % 2 == 0:   # snow lies on the outer, cooler side of every other stone
+            put(blob('PitStoneSnow', [{'co': (x + math.cos(a) * (r_ + .03), math.sin(a) * (r_ + .03), z0 + .06), 'r': .045, 'size': (1.5, 1.1, .4)}], SNOWW, res=.016, ratio=.5), fp)
+put(cone('PitAsh', .5, .52, .03, (x, 0, .025), ASH, verts=16), fp)
+put(ico('PitAshMound', .3, (x + .02, -.01, .02), ASHL, scale=(1.15, 1.0, .13), sub=1, rot=(0, 0, .4)), fp)   # a low faceted heap of pale ash
+for k, ang in enumerate((20, 80, 140)):   # charred logs across the bed, burnt dark at the ends
+    rr = .05 - k * .004
+    put(cone('PitLog', rr, rr * .9, .6, (x, 0, .07 + k * .03), CHAR, verts=8, rot=(0, math.radians(90), math.radians(ang))), fp)
+    for sd in (1, -1):
+        ex, ey = math.cos(math.radians(ang)) * .3 * sd, math.sin(math.radians(ang)) * .3 * sd
+        put(cone('PitLogEnd', rr * .92, rr * .92, .01, (x + ex, ey, .07 + k * .03), CHARE, verts=8, rot=(0, math.radians(90), math.radians(ang))), fp)
+for i in range(6):   # coals and a few dull embers in the ash
+    a = i * 2.4; r_ = .12 + rnd(i, 21) * .26
+    put(ico('PitCoal', .028 + rnd(i, 23) * .02, (x + math.cos(a) * r_, math.sin(a) * r_, .045), EMBER if i % 3 == 0 else CHAR, scale=(1.3, 1.0, .6), sub=1, rot=(0, 0, a)), fp)
+L, TIP = .84, math.asin(.3 / .84)   # the bonfire: round logs stood up in a teepee, bases on a ring, tops leaning together
+for k in range(6):
+    a = k / 6 * 2 * math.pi + .2
+    rr = .045 + rnd(k, 31) * .012
+    mx, my = x + math.cos(a) * .16, math.sin(a) * .16
+    put(cone('PitTeepee', rr, rr * .72, L, (mx, my, .05 + L * math.cos(TIP) / 2), BARK if k % 2 else BARK2, verts=7, rot=(TIP, 0, a - math.pi / 2)), fp)
+for k in range(7):   # kindling and curls of birch bark tucked in at the foot
+    a = k / 7 * 2 * math.pi + .7
+    put(cone('PitKindling', .012, .007, .3, (x + math.cos(a) * .21, math.sin(a) * .21, .1), LOGEND if k % 2 else BARK2, verts=4, rot=(math.radians(60), 0, a - math.pi / 2)), fp)
 for k in range(3):
-    a = math.radians(200 + k * 70) if False else math.radians(90 + k * 120 + 30)
+    a = k / 3 * 2 * math.pi + 1.1
+    put(torus('PitBirchCurl', .035, .009, (x + math.cos(a) * .12, math.sin(a) * .12, .07), BIRCH, rot=(math.radians(90), 0, a), seg=7, ring=3), fp)
+put(empty('PitFlame', (x, 0, .3)), fp)
+sa = math.radians(60)   # spare logs stacked against the ring, between two seats: bark, end grain and a ring at each end
+for k, (u, h) in enumerate(((-.075, 0), (.075, 0), (0, .12))):
+    rr = .065 + rnd(k, 41) * .01; L2 = .5
+    cx, cy = x + math.cos(sa) * .92 + math.cos(sa + math.pi / 2) * 0, math.sin(sa) * .92
+    ox, oy = math.cos(sa) * u, math.sin(sa) * u   # side by side, across the radius
+    rot = (0, math.radians(90), sa + math.pi / 2)
+    put(cone('PitSpareLog', rr, rr * .97, L2, (cx + ox, cy + oy, rr + h), BARK if k % 2 else BARK2, verts=9, rot=rot), fp)
+    tx, ty = math.cos(sa + math.pi / 2), math.sin(sa + math.pi / 2)
+    for sd in (1, -1):
+        e = sd * (L2 / 2 + .001)
+        put(cone('PitSpareEnd', rr * .9, rr * .9, .012, (cx + ox + tx * e, cy + oy + ty * e, rr + h), LOGEND, verts=9, rot=rot), fp)
+        put(torus('PitSpareRing', rr * .5, .006, (cx + ox + tx * (e + sd * .007), cy + oy + ty * (e + sd * .007), rr + h), LRING2, rot=rot, seg=7, ring=3), fp)
+put(blob('PitSpareSnow', [{'co': (x + math.cos(sa) * .92, math.sin(sa) * .92, .26), 'r': .07, 'size': (2.0, 1.2, .3)}], SNOWW, res=.018, ratio=.5), fp)
+# the seats: little log rounds cut from the same old pine as the chopping stump (Item_stump in build_items.py), in its
+# materials (ridged bark with dark furrows, a sawn top with growth rings and a darker heart, drying cracks), but sat on:
+# shorter and slimmer, a straight round with only small root nubs, the sawn top worn into a shallow dish.
+SB, SBD = mat('StumpBark', 0x5A3B27, .95), mat('StumpBarkDark', 0x3F2A1C, .95)
+SR, SRD, SH = mat('StumpRing', 0xC99A62, .8), mat('StumpRingDark', 0xAE7E4C, .8), mat('StumpHeart', 0x8E5E36, .8)
+SC = mat('StumpCrack', 0x2A1A10, 1.0)
+def obj_from(name, verts, faces, mats, face_mat=None):
+    me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    for m_ in mats: o.data.materials.append(m_)
+    if face_mat:
+        for i_, p_ in enumerate(o.data.polygons): p_.material_index = face_mat(i_)
+    return o
+def seat_round(seat, cx, cy, k):
+    rs = random.Random(30 + k)
+    TOP, SEG, NZ, R0 = .43, 22, 7, .205
+    ridge = [rs.uniform(-.009, .009) for _ in range(SEG)]
+    def rr(z, j):
+        r = R0 + ridge[j] + .004 * math.sin(j * 2.3 + z * 9)
+        if z < .07: r += .025 * (1 - z / .07) ** 2      # a little flare where it was cut near the ground
+        if z > TOP - .025: r -= .007 * (z - (TOP - .025)) / .025   # the sawn edge is worn round
+        return r
+    bv, bf, bm = [], [], []
+    for i_ in range(NZ + 1):
+        z = TOP * i_ / NZ
+        for j in range(SEG):
+            a_ = j / SEG * 2 * math.pi; r = rr(z, j); bv.append((cx + math.cos(a_) * r, cy + math.sin(a_) * r, z))
+    for i_ in range(NZ):
+        for j in range(SEG):
+            j1 = (j + 1) % SEG; bf.append((i_ * SEG + j, i_ * SEG + j1, (i_ + 1) * SEG + j1, (i_ + 1) * SEG + j)); bm.append(1 if ridge[j] < -.003 else 0)
+    put(obj_from('PitSeatBark', bv, bf, [SB, SBD], face_mat=lambda i_: bm[i_]), seat)
+    RINGS = 7; tv, tf, tm = [(cx + .008, cy - .005, TOP - .012)], [], []   # dished: the middle sits 12 mm low
+    for ri in range(1, RINGS + 1):
+        f = ri / RINGS
+        for j in range(SEG):
+            a_ = j / SEG * 2 * math.pi; r = rr(TOP, j) * f * (1 + .03 * math.sin(a_ * 3 + ri)) * (1 if ri < RINGS else .985)
+            tv.append((cx + math.cos(a_) * r + .008 * (1 - f), cy + math.sin(a_) * r - .005 * (1 - f), TOP - .012 * (1 - f * f) + .0008 * (ri % 2)))
+    for j in range(SEG): tf.append((0, 1 + j, 1 + (j + 1) % SEG)); tm.append(2)
+    for ri in range(RINGS - 1):
+        b0, b1 = 1 + ri * SEG, 1 + (ri + 1) * SEG
+        for j in range(SEG): tf.append((b0 + j, b1 + j, b1 + (j + 1) % SEG, b0 + (j + 1) % SEG)); tm.append(2 if ri < 2 else (ri % 2))
+    put(obj_from('PitSeatTop', tv, tf, [SR, SRD, SH], face_mat=lambda i_: tm[i_]), seat)
+    for c_, (a_, L0, L1) in enumerate(((.4 + k, .04, .19), (2.9 + k, .06, .15))):   # drying cracks out from the heart
+        cv = []
+        for t, wd in ((0, .001), (.5, .005), (1, .0015)):
+            r = L0 + (L1 - L0) * t; ca, sa = math.cos(a_ + t * .12), math.sin(a_ + t * .12)
+            z = TOP - .012 * (1 - (r / R0) ** 2) + .0025
+            cv += [(cx + ca * r - sa * wd, cy + sa * r + ca * wd, z), (cx + ca * r + sa * wd, cy + sa * r - ca * wd, z)]
+        put(obj_from('PitSeatCrack', cv, [(0, 1, 3, 2), (2, 3, 5, 4)], [SC]), seat)
+    for c_, a_ in enumerate((.5 + k, 2.6 + k, 4.4 + k)):   # small root nubs going into the snow
+        ca, sa = math.cos(a_), math.sin(a_)
+        els = [{'co': (cx + ca * r, cy + sa * r, z), 'r': r2, 'size': (1, 1, .75)} for r, z, r2 in ((.19, .05, .045), (.24, .02, .036), (.28, .0, .026))]
+        put(blob('PitSeatRoot', els, SBD if c_ % 2 else SB, res=.012, ratio=.55), seat)
+for k in range(3):
+    a = math.radians(90 + k * 120 + 30)
     sx_, sy_ = x + math.cos(a) * 1.5, math.sin(a) * 1.5
     seat = empty('PitSeat%d' % k, (sx_, sy_, 0)); put(seat, fp)
-    put(cone('PitSeatLog', .21, .24, .4, (sx_, sy_, .2), WDD, verts=9), seat)
-    put(cone('PitSeatTop', .205, .205, .02, (sx_, sy_, .405), LOGEND, verts=9), seat)
-    put(blob('PitSeatSnow', [{'co': (sx_ + .02, sy_, .42), 'r': .09, 'size': (1.4, 1.4, .3)}], SNOWW, res=.01, ratio=.5), seat)
+    seat_round(seat, sx_, sy_, k)
+    if k == 1:   # a folded wool blanket left on this one
+        put(box('PitSeatBlanket', (.3, .26, .05), (sx_, sy_, .447), WOOL, bevel=.02, rot=(0, 0, a + .3)), seat)
+        put(box('PitSeatBlanketStripe', (.302, .03, .052), (sx_, sy_, .447), WOOLS, rot=(0, 0, a + .3)), seat)
+        put(box('PitSeatBlanketFold', (.28, .035, .16), (sx_ + math.cos(a + .3 + math.pi / 2) * .232, sy_ + math.sin(a + .3 + math.pi / 2) * .232, .37), WOOL, bevel=.012, rot=(math.radians(8), 0, a + .3)), seat)   # the end hanging over the edge
+    else:   # a little snow on the far edge, the seat itself brushed clear
+        put(blob('PitSeatSnow', [{'co': (sx_ + math.cos(a) * .13, sy_ + math.sin(a) * .13, .43), 'r': .055, 'size': (1.6, 1.1, .3)}], SNOWW, res=.016, ratio=.5), seat)
+    for c_, b_ in enumerate((a + 2.4, a + 3.1)):   # snow banked against the foot, like the stump's
+        put(blob('PitSeatFootSnow', [{'co': (sx_ + math.cos(b_) * .24, sy_ + math.sin(b_) * .24, .0), 'r': .06 * (1 - c_ * .25), 'size': (1.5, 1.0, .55)}], SNOWW, res=.016, ratio=.6), seat)
 
 # ---- boulders and a berry shrub, half-buried in snow: three boulder shapes and a shrub, each with a cap of snow
 ROCK, ROCKD, BUSH, BUSHD, BERRY = mat('BoulderGrey', 0x6F7C8C, .95), mat('BoulderDark', 0x56626F, .95), mat('ShrubGreen', 0x335A3F, .95), mat('ShrubDark', 0x264630, .95), mat('ShrubBerry', 0xC0392B, .6)
@@ -649,12 +740,21 @@ for zz in (.04, .16): yard.append(turned('SaunaBucketHoop', bk + Vector((0, 0, z
 yard.append(turned('SaunaWater', bk + Vector((0, 0, .17)), bk + Vector((0, 0, .175)), [(0, .115), (1, .115)], mat('SaunaWaterTop', 0x3E5F78, .2), seg=12))
 yard.append(tube('SaunaLadle', [tuple(bk + Vector((-.02, 0, .16))), tuple(bk + Vector((.1, -.02, .32))), tuple(bk + Vector((.2, -.03, .42)))], .012, WDL, seg=5))
 yard.append(turned('SaunaLadleCup', bk + Vector((-.04, 0, .1)), bk + Vector((-.04, 0, .17)), [(0, .02), (.5, .04), (1, .045)], WDL, seg=8))
-for r_ in range(4):   # split firewood stacked against the right wall, half-round pieces end-on
-    for c_ in range(5 - (r_ > 1)):
-        yy = -SD / 2 + .25 + c_ * .26 + (r_ % 2) * .13; zz = .09 + r_ * .15
-        yard.append(turned('SaunaWood', (x + SW / 2 + LR + .02, yy, zz), (x + SW / 2 + LR + .42, yy, zz), [(0, .075), (1, .075)], BARK if (c_ + r_) % 3 else WD, seg=5, smooth=False))
-        yard.append(turned('SaunaWoodEnd', (x + SW / 2 + LR + .418, yy, zz), (x + SW / 2 + LR + .425, yy, zz), [(0, .068), (1, .068)], LOGE, seg=5, smooth=False))
-yard.append(blob('SaunaWoodSnow', [{'co': (x + SW / 2 + .32, -SD / 2 + .25 + k * .3, .62), 'r': .07, 'size': (2.2, 1.6, .35)} for k in range(4)], SNOWW, res=.012, ratio=.5))
+# round logs stacked against the right wall, like the woodpile by the porch: build_items.py Item_log's bark cylinder,
+# end grain and ring, in a pyramid of nestled rows (6, 5, 4), each log a touch different
+LBARK, LEND, LRING = mat('Bark', 0x5E3F28), mat('WoodEnd', 0xD9B27C), mat('Ring', 0xB48A58)
+LX = x + SW / 2 + LR + .24   # the logs' middle, out from the wall
+k_ = 0
+for r_, n_ in enumerate((6, 5, 4)):
+    for c_ in range(n_):
+        rr = .09 + ((k_ * 7) % 5 - 2) * .003; L = .45 + (k_ % 3 - 1) * .02; dx = ((k_ * 5) % 3 - 1) * .015
+        yy = -SD / 2 + .24 + c_ * .19 + r_ * .095; zz = .09 + r_ * .165
+        yard.append(cone('SaunaLog', rr * 1.04, rr, L, (LX + dx, yy, zz), LBARK, verts=9, rot=(0, math.pi / 2, 0)))
+        for sd in (1, -1):
+            yard.append(cone('SaunaLogEnd', rr * .91, rr * .91, .012, (LX + dx + sd * (L / 2 + .001), yy, zz), LEND, verts=9, rot=(0, math.pi / 2, 0)))
+            yard.append(torus('SaunaLogRing', rr * .5, .007, (LX + dx + sd * (L / 2 + .008), yy, zz), LRING, rot=(0, math.pi / 2, 0), seg=9, ring=3))
+        k_ += 1
+yard.append(blob('SaunaWoodSnow', [{'co': (LX, -SD / 2 + .43 + k * .19, .52), 'r': .07, 'size': (2.2, 1.6, .35)} for k in range(4)], SNOWW, res=.012, ratio=.5))   # on the top row
 # drifts banked against the walls
 yard.append(blob('SaunaDrift', [{'co': (x + a_, b_, 0), 'r': r_, 'size': (2.4, 1.6, .55)} for (a_, b_, r_) in ((-.9, SD / 2 + .1, .25), (.2, SD / 2 + .12, .3), (-SW / 2 - .1, .1, .26), (-SW / 2 - .12, .6, .22), (.8, SD / 2 + .1, .2))], SNOWW, res=.02, ratio=.4))
 def join(objs, name):
@@ -662,6 +762,54 @@ def join(objs, name):
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); j = bpy.context.active_object; j.name = name; return j
 put(join(logs, 'SaunaWalls'), sa); put(join(roof, 'SaunaRoofAll'), sa); put(join(yard, 'SaunaYard'), sa)
+
+# ---- the yard fence, in parts the game lays round the yard (1.0 built it from plain cylinders): a hand-hewn post with a
+#      sawn, chamfered top, a knot or two and a soft snow cap; a split rail one metre long (the game stretches it along x)
+#      with a snow ridge along the top; and the gate leaf, hinged at its origin and reaching 1.5 m along +x: five boards
+#      with rounded tops, two crossbars and a brace on the road side (-y in Blender, +z in the game), a little evergreen
+#      wreath with a red bow, an iron latch ring, and snow on the bars and the board tops.
+FW, FWD, FEND, FSNOW, FIRON = mat('FenceWood', 0x6B4A33, .95), mat('FenceWoodDark', 0x55392A, .95), mat('FenceEnd', 0x9A6A42, .85), mat('FenceSnow', 0xEEF2F8, .95), mat('FenceIron', 0x2A2522, .6)
+WRG, WRG2, WRB = mat('WreathGreen', 0x2F5D3A, .9), mat('WreathGreenLight', 0x3F7046, .9), mat('WreathBow', 0xB8322A, .6)
+x = 62
+fpost = item('Prop_fencepost', x)
+put(turned('FencePost', (x, 0, -.06), (x, 0, .97), [(0, .075), (.08, .072), (.3, .069), (.55, .07), (.8, .066), (1, .064)], FW, seg=9, smooth=False), fpost)
+put(cone('FencePostTop', .064, .042, .035, (x, 0, .985), FEND, verts=9), fpost)                     # the chamfered, sawn top
+for k, (a_, z_) in enumerate(((.6, .32), (3.4, .66))):                                                # knots in the grain
+    put(ico('FenceKnot', .016, (x + math.cos(a_) * .066, math.sin(a_) * .066, z_), FWD, scale=(1, 1, 1.6), sub=1), fpost)
+put(blob('FencePostSnow', [{'co': (x, 0, 1.0), 'r': .07, 'size': (1.25, 1.25, .5)}, {'co': (x + .03, -.02, .985), 'r': .035, 'size': (1.2, 1.0, .9)}], FSNOW, res=.012, ratio=.55), fpost)
+x = 64
+frail = item('Prop_fencerail', x)
+put(turned('FenceRail', (x - .52, 0, 0), (x + .52, 0, 0), [(0, .04), (.02, .043), (.5, .045), (.98, .043), (1, .04)], FW, seg=8, smooth=False), frail)
+for sd in (-1, 1):
+    put(cone('FenceRailEnd', .041, .041, .004, (x + sd * .521, 0, 0), FEND, verts=8, rot=(0, math.pi / 2, 0)), frail)
+put(blob('FenceRailSnow', [{'co': (x - .45 + k * .1, 0, .038), 'r': .03, 'size': (2.2, 1.15, .55)} for k in range(10)], FSNOW, res=.012, ratio=.5), frail)
+x = 66
+gl = item('Prop_gateleaf', x)
+for b_ in range(5):   # the boards, rounded at the top
+    bx = x + .17 + b_ * .29
+    m_ = FW if b_ % 2 else FWD
+    put(box('GateBoard', (.25, .04, .7), (bx, 0, .06 + .35), m_, bevel=.008), gl)
+    put(cone('GateBoardTop', .125, .125, .04, (bx, 0, .76), m_, verts=12, rot=(math.pi / 2, 0, 0)), gl)
+    put(blob('GateBoardSnow', [{'co': (bx, 0, .87), 'r': .04, 'size': (1.9, .7, .45)}], FSNOW, res=.012, ratio=.5), gl)
+for z_ in (.25, .66):   # crossbars on the road side
+    put(box('GateBar', (1.46, .05, .08), (x + .75, -.045, z_), FWD, bevel=.01), gl)
+    put(blob('GateBarSnow', [{'co': (x + .08 + k * .14, -.045, z_ + .045), 'r': .028, 'size': (2.6, 1.1, .5)} for k in range(10)], FSNOW, res=.012, ratio=.5), gl)
+put(box('GateBrace', (1.36, .045, .07), (x + .75, -.04, .455), FWD, bevel=.008, rot=(0, math.atan2(.41, 1.3), 0)), gl)
+put(torus('GateHinge', .045, .008, (x + .02, -.03, .25), FIRON, rot=(0, math.pi / 2, 0), seg=10, ring=4), gl)
+put(torus('GateHinge', .045, .008, (x + .02, -.03, .66), FIRON, rot=(0, math.pi / 2, 0), seg=10, ring=4), gl)
+put(torus('GateLatch', .035, .007, (x + 1.42, -.08, .5), FIRON, rot=(math.pi / 2, 0, 0), seg=10, ring=4), gl)
+wc = (x + .75, -.085, .46)   # the wreath, hung on the road side between the bars
+put(torus('GateWreath', .11, .035, wc, WRG, rot=(math.pi / 2, 0, 0), seg=16, ring=6), gl)
+for k in range(12):
+    a_ = k / 12 * 2 * math.pi
+    put(ico('GateWreathTuft', .03, (wc[0] + math.cos(a_) * .11, wc[1] - .015, wc[2] + math.sin(a_) * .11), WRG2 if k % 2 else WRG, scale=(1.3, .7, 1.0), sub=1), gl)
+for k in range(3):   # berries
+    a_ = 1.9 + k * 1.7
+    put(ico('GateWreathBerry', .014, (wc[0] + math.cos(a_) * .12, wc[1] - .04, wc[2] + math.sin(a_) * .12), WRB, sub=1), gl)
+for sd in (-1, 1):   # the bow at the bottom: two loops and two tails
+    put(torus('GateBowLoop', .03, .011, (wc[0] + sd * .035, wc[1] - .045, wc[2] - .11), WRB, rot=(math.pi / 2, 0, sd * .5), seg=10, ring=4), gl)
+    put(box('GateBowTail', (.022, .008, .07), (wc[0] + sd * .025, wc[1] - .045, wc[2] - .165), WRB, rot=(0, sd * .35, 0)), gl)
+put(ico('GateBowKnot', .016, (wc[0], wc[1] - .05, wc[2] - .11), WRB, sub=1), gl)
 
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'

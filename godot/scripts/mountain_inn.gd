@@ -95,7 +95,7 @@ func _ready() -> void:
 			shots.shots += [
 				["up_feeder.png", Vector3(-0.2, 1.6, 8.8), Vector3(-1.6, 1.2, 6.8), 8.0],
 				["up_telescope.png", Vector3(-1.2, 1.6, 9.6), Vector3(-3.1, 1.1, 7.9), 8.3],
-				["up_sled.png", Vector3(0.3, 1.5, 9.0), Vector3(1.9, 0.5, 7.0), 8.6],
+				["up_sled.png", Vector3(0.3, 1.5, 9.0), Vector3(-0.35, 0.5, 6.55), 8.6],
 				["up_innsign.png", Vector3(1.0, 1.7, 13.2), Vector3(3.6, 1.5, 10.9), 8.9],
 				["up_icehut.png", Vector3(-1.5, 1.8, -8.6), Vector3(-1.5, 1.0, -12.3), 9.2],
 				["up_sauna.png", Vector3(-2.5, 1.8, -3.6), Vector3(-6.5, 1.0, -6.0), 9.5],
@@ -144,6 +144,17 @@ func _ready() -> void:
 	add_child(PerfTune.new())
 	if "--perf-walk" in args or "--perf-spots" in args or "--perf-bisect" in args or "--perf-cycle" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
 		add_child(load("res://tools/perf_walk.gd").new())
+	if "--qa-bump" in args and not by_car:
+		add_child(load("res://tools/qa_bump.gd").new())
+	if "--qa-ground" in args and not by_car:
+		var qg: Node = load("res://tools/qa_ground.gd").new()
+		var gi := args.find("--qa-ground") + 1
+		qg.dir = args[gi] if gi < args.size() and not args[gi].begins_with("--") else ""
+		add_child(qg)
+	if ("--qa-walk" in args or "--qa-walk-in" in args) and not by_car:
+		add_child(load("res://tools/qa_walk.gd").new())
+	if "--qa-click" in args and not by_car:
+		add_child(load("res://tools/qa_click.gd").new())
 	if "--qa-pick" in args and not by_car:
 		add_child(load("res://tools/qa_pick.gd").new())
 	if "--qa-input" in args and not by_car:

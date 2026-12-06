@@ -145,6 +145,31 @@ func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 	if not g.curtains[0] or d.curtain_scale(0) < 0.9:
 		return "the curtain did not draw shut (%.2f)" % d.curtain_scale(0)
 	d.toggle_curtain(0)
+	await get_tree().create_timer(2.0).timeout
+	# looking at a curtain panel itself (not the glass between) offers it, and E draws it, then opens it again
+	var panel: Node3D = d._curtains[0].l
+	var aim: Vector3 = panel.to_global(Decor._local_box(panel).get_center())
+	var mid: Vector3 = d._curtains[0].g.global_position
+	var room: Vector3 = inn.global_position - mid
+	room.y = 0.0
+	var eye: Vector3 = aim + room.normalized() * 1.3
+	var pc: Camera3D = player.cam
+	player.global_position = eye - Vector3(0, pc.position.y, 0)
+	player.rotation = Vector3(0, atan2(-(aim.x - eye.x), -(aim.z - eye.z)), 0)
+	pc.rotation.x = 0.0
+	pc.make_current()
+	await get_tree().physics_frame
+	player.global_position = eye - Vector3(0, pc.position.y, 0)
+	for k in 2:
+		player._pick_target()
+		var tgt: Node = player._target
+		var want := "E: open the curtains" if k == 1 else "E: draw the curtains"
+		if tgt == null or tgt.get_parent() != panel or tgt.label.call() != want:
+			return "looking at the curtain panel offered %s ('%s'), not the panel's '%s'" % [tgt.get_path() if tgt else "nothing", tgt.label.call() if tgt else "", want]
+		tgt.interact(player)
+		if bool(g.curtains[0]) != (k == 0):
+			return "E on the curtain panel left it %s" % g.curtains[0]
+		await get_tree().create_timer(1.5).timeout
 	# the paintings
 	var painted := 0
 	for n in inn.get_node("Model").get_children():

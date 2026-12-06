@@ -20,6 +20,9 @@ var _last_time := 0.0
 var _wipe := {}                ## {wi, mirror, u, v, rub, from, done}
 var _cloth: Node3D
 var _rng := RandomNumberGenerator.new()
+var _rub: AudioStreamPlayer    ## the looping cloth-on-glass rub (assets/sfx/baked/wipe_loop.wav), only while wiping
+var _rub_amt := 0.0
+var qa_hold := false           ## tests: stands in for the held left button (scripted presses don't reach is_mouse_button_pressed)
 
 
 func _ready() -> void:
@@ -56,7 +59,7 @@ func _add_hint(F: Dictionary, wi: int) -> void:
 	u.label = func():
 		if not _wipe.is_empty() or float(F.level) <= 0.03:
 			return ""
-		return "Hold and drag to wipe the frost" + (" (the window seat gets its view)" if wi == 0 else "")
+		return "Hold click: wipe the frost"
 	F.m.add_child(u)
 
 
@@ -172,7 +175,12 @@ func start_wipe(hit: Dictionary) -> void:
 	F.m.add_child(_cloth)
 	_wipe_under(F, _wipe.u, _wipe.v)
 	_place_cloth()
-	Sfx.play("scribble", null, 0.5, 1.7)
+	Sfx.play("squeak")   # 1.0 squeak()
+	if _rub == null:
+		_rub = Sfx._loop_player(Sfx.BAKED + "wipe_loop.wav", "SFX")
+	_rub_amt = 0.0
+	_rub.volume_db = -80.0
+	_rub.play()
 
 
 func _input(e: InputEvent) -> void:
@@ -213,7 +221,8 @@ func _move(rel: Vector2) -> void:
 	_wipe.v = nv
 	if _wipe.rub > 0.3:
 		_wipe.rub = 0.0
-		Sfx.play("scribble", null, 0.4, 1.5 + _rng.randf() * 0.4)
+		Sfx.play("squeak")
+	_rub_amt = minf(1.0, _rub_amt + Vector2(du * float(F.w), dv * float(F.h)).length() * 25.0)   # the cloth's hush swells while it moves
 	_place_cloth()
 
 
@@ -248,12 +257,15 @@ func _update_wipe() -> void:
 	var F: Dictionary = panes[_wipe.wi]
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	var wp: Vector3 = F.m.global_position
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or GameState.ui_open or p == null \
+	if not (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or qa_hold) or GameState.ui_open or p == null \
 			or Vector2(p.global_position.x - wp.x, p.global_position.z - wp.z).length() > 2.6:
 		_end_wipe()
 		return
 	if F.dirty:
 		_draw(F)
+	_rub_amt = maxf(0.0, _rub_amt - get_process_delta_time() * 4.0)   # a still cloth goes quiet in a quarter second
+	if _rub:
+		_rub.volume_db = linear_to_db(maxf(_rub_amt, 0.0001))
 	if not _wipe.done and float(_wipe.from) > 0.1 and float(F.level) < 0.03:
 		_wipe.done = true
 		_learn()
@@ -264,7 +276,7 @@ func _update_wipe() -> void:
 		var first: bool = not n.wiped.has(int(_wipe.wi))
 		n.wiped[int(_wipe.wi)] = true
 		get_tree().call_group("hud", "note", "CRYSTAL CLEAR! Not a speck of frost left" + (" (+2 coins)" if first else ""))
-		Sfx.play("serve")
+		Sfx.jackpot()
 		if first:
 			GameState.g["coins"] = int(GameState.g.coins) + 2
 			GameState.g["earned"] = int(GameState.g.get("earned", 0)) + 2
@@ -275,6 +287,8 @@ func _update_wipe() -> void:
 func _end_wipe() -> void:
 	if _wipe.is_empty():
 		return
+	if _rub:
+		_rub.stop()   # silent the moment the cloth leaves the glass
 	var F: Dictionary = panes[_wipe.wi]
 	if float(F.level) < float(_wipe.from) - 0.05:
 		_learn()

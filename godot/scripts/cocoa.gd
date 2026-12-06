@@ -91,7 +91,8 @@ func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
 func _fmt(p: Array) -> String:
 	if p.is_empty():
 		return ""
-	return ("" if p[2] else "E: ") + p[0] + (" · " + p[1] if p[1] != "" else "")
+	var head: String = p[0] if p[2] else "E: " + String(p[0]).left(1).to_lower() + String(p[0]).substr(1)
+	return head + (" · " + p[1] if p[1] != "" and String(p[1]).length() <= 14 else "")   # only a short status (42%, golden: now!) rides along; the how-to lives in the notebook
 
 
 func _n() -> Dictionary:
@@ -202,10 +203,12 @@ func on_pour_done(P: Dictionary) -> void:
 		n["pourStreak"] = int(n.get("pourStreak", 0)) + 1
 		var s := int(n.pourStreak)
 		_coins(mini(3, s))
+		Sfx.combo(s, true)
 		note(("FILLED TO THE BRIM!" if P.brim else "PERFECT POUR!") + (" x%d" % s if s > 1 else "") + " Now drop the marshmallows!")
 		pads.start_drop(randf() < 0.14)
 	elif f >= pg.x and f <= pg.y:
 		n["cupQ"] = "ok"
+		Sfx.combo(0)
 		note("NICE POUR. Hit the gold for marshmallows")
 	elif f < 0.5:
 		n["cupQ"] = "half"
@@ -223,14 +226,15 @@ func on_drop_done(D: Dictionary) -> void:
 		n["cupQ"] = "deluxe"
 		n["goldMallow"] = true
 		_coins(3)
-		Sfx.play("serve")
+		Sfx.jackpot()
 		note("GOLDEN MARSHMALLOW! Whoever drinks this will talk about it all winter")
 	elif c >= 3:
 		n["cupQ"] = "deluxe"
 		_coins(3)
-		Sfx.play("serve")
+		Sfx.jackpot()
 		note("DELUXE COCOA! All three, right in the mug")
 	elif c == 2:
+		Sfx.combo(2)
 		note("MARSHMALLOWS! Two in the mug")
 	else:
 		note("PLIP. Only one made it in" if c else "PLOP. They all bounced off the rim")
@@ -276,7 +280,7 @@ func on_dough_done(D: Dictionary) -> void:
 	n["doughPerf"] = perf
 	Sfx.play("thud")
 	if perf >= 5:
-		Sfx.play("serve")   # 1.0 jackpotSound
+		Sfx.jackpot()
 	var nm: String = COOKIE[n.doughType].pl
 	if perf >= 5:
 		note("PERFECT SCOOPS! %s even %s · bake them on the hearth" % ["Six" if n.doughMade == 6 else str(n.doughMade), nm])
@@ -352,6 +356,9 @@ func _take_cookies() -> void:
 	elif d <= 0.13:
 		n["cookies"] = made
 		n["cookieQ"] = "perfect" if int(n.get("ovenPerf", 0)) >= 4 else "good"
+		Sfx.combo(4, true)
+		if n.cookieQ == "perfect":
+			Sfx.jackpot()
 		pads.art.burst(103, 40, "perfect")
 		note(("GOLDEN AND PERFECT! %d %s · guests will love these" if n.cookieQ == "perfect" else "GOLDEN! %d warm %s") % [made, nm])
 	elif d <= 0.3:

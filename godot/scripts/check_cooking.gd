@@ -115,7 +115,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	n["bowls"] = 1
 	_fill_basket(["potato", "carrot"])
 	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
-	if not _c.pot_use.prompt_for(_player).contains("Tip out the cold soup"):
+	if not _c.pot_use.prompt_for(_player).contains("tip out the cold soup"):
 		return "no tip-out prompt for a cold pot ('%s')" % _c.pot_use.prompt_for(_player)
 	_c.pot_use.interact(_player)
 	if n.pot != "cooking" or n.potCount != 3:
@@ -127,7 +127,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	n["pot2"] = {"state": "empty", "dish": null, "ings": [], "cook": 0.0, "bowls": 0, "readyT": 0.0}
 	_fill_basket(["potato", "carrot"])
 	_stand(Cooking.POT2_AT + Vector3(0.0, -0.2, 1.0))
-	if not _c.pot2_use.prompt_for(_player).begins_with("E: Tip the basket into the slow pot"):
+	if not _c.pot2_use.prompt_for(_player).begins_with("E: tip the basket into the slow pot"):
 		return "no slow pot prompt ('%s')" % _c.pot2_use.prompt_for(_player)
 	_c.pot2_use.interact(_player)
 	if n.pot2.state != "cooking" or not _basket_empty():
@@ -172,7 +172,7 @@ func _fill_basket(list: Array) -> void:
 func _add(k: String) -> String:
 	var u: Usable = _c.ing_use[k][0]
 	var p := u.prompt_for(_player)
-	if not p.begins_with("E: Add "):
+	if not p.begins_with("E: add "):
 		return "no add prompt for %s (got '%s')" % [k, p]
 	u.interact(_player)
 	if not (k in GameState.n.basket):
@@ -183,13 +183,13 @@ func _add(k: String) -> String:
 func _start_pot() -> String:
 	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
 	var p := _c.pot_use.prompt_for(_player)
-	if not p.begins_with("E: Tip the basket into the pot"):
+	if not p.begins_with("E: tip the basket into the pot"):
 		return "no tip-in prompt at the pot (got '%s')" % p
 	_c.pot_use.interact(_player)
 	var n: Dictionary = GameState.n
 	if n.pot != "cooking" or n.potCount != 3 or not _basket_empty():
 		return "the pot did not start (pot '%s', count %s)" % [n.pot, n.potCount]
-	if not _c.pot_use.prompt_for(_player).begins_with("E: Stir the pot"):
+	if not _c.pot_use.prompt_for(_player).begins_with("E: stir the pot"):
 		return "no stir prompt while cooking"
 	return ""
 
@@ -258,7 +258,7 @@ func _ready_pot() -> String:
 func _ladle() -> String:
 	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
 	var p := _c.pot_use.prompt_for(_player)
-	if not p.begins_with("E: Ladle a bowl of"):
+	if not p.begins_with("E: ladle a bowl of"):
 		return "no ladle prompt (got '%s')" % p
 	_c.pot_use.interact(_player)
 	return ""
@@ -285,7 +285,7 @@ func _ladle_and_serve(tier: String) -> String:
 	var gu: Usable = _guest.get_meta("cook_use", null)
 	if gu == null:
 		return "the stub guest got no serve Usable"
-	if not gu.prompt_for(_player).begins_with("E: Give "):
+	if not gu.prompt_for(_player).begins_with("E: give "):
 		return "no serve prompt at the guest ('%s')" % gu.prompt_for(_player)
 	_guest.got.clear()
 	gu.interact(_player)

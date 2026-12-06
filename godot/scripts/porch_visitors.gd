@@ -297,8 +297,8 @@ func _label() -> String:
 	if v.ph != "wait":
 		return ""
 	if has_food(v.K.wants):
-		return "E: Give %s %s · %s" % [nm, WANT[v.K.wants][0], "its favourite!" if v.kind == "yeti" and GameState.n.get("bowlDish") == "stew" else "waiting by the steps"]
-	return "%s wants %s · %s" % [cap, WANT[v.K.wants][0], where(v.K.wants)]
+		return "E: give %s %s" % [nm, WANT[v.K.wants][0]]
+	return "%s wants %s" % [cap, WANT[v.K.wants][0]]
 
 
 func arrive() -> void:

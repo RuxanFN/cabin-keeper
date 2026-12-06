@@ -1,94 +1,137 @@
 class_name YardFence
 extends Node3D
-## 1.0's yard fence (cabin-keeper.html, the block after `updateGate`): posts every ~1.7 m with snow caps, two rails between them,
-## a rectangle x +-8.2, z -13..11.2 with the gap for the gate at x 1.64..3.28 and two tall gate posts. Built from cylinders merged
-## into three meshes (wood, dark wood, snow). The gate leaf stands open for now (1.0 swings it as you come near); no colliders,
-## so guests' paths and the navmesh are untouched. Port PR 23.
+## 1.0's yard fence (cabin-keeper.html, the block after `updateGate`): posts every ~1.7 m, two rails between them, a rectangle
+## x +-8.2, z -13..11.2 with the gate at x 1.64..3.28 between two tall gate posts. The parts are Blender models in props.glb
+## (`Prop_fencepost`, `Prop_fencerail`, `Prop_gateleaf`, build_props.py): every post and rail is merged into one mesh per
+## material, each post standing on the yard terrain under it. The gate leaf swings open as the keeper, a guest, the mail
+## carrier or a porch visitor comes near and shuts behind them with a soft wooden clack (1.0 updateGate). No colliders, so
+## guests' paths and the navmesh are untouched.
 
 const FX := 8.2
 const FZ0 := -13.0
 const FZ1 := 11.2
-var _wood := SurfaceTool.new()
-var _dark := SurfaceTool.new()
-var _snow := SurfaceTool.new()
+const HINGE := Vector3(1.71, 0, FZ1)
+const LIB := preload("res://assets/models/props.gltf")
+
+var gate: Node3D                ## the leaf; rotation.y = open * 1.45
+var open := 0.0
+var _sts := {}                  ## material -> SurfaceTool
+var _parts := {}                ## prop name -> [[mesh, transform], ...]
 
 
 func _ready() -> void:
-	for st in [_wood, _dark, _snow]:
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	name = "YardFence"
+	var src := LIB.instantiate()
+	for prop in ["Prop_fencepost", "Prop_fencerail"]:
+		var root := src.get_node(prop) as Node3D
+		var list := []
+		for m in root.find_children("*", "MeshInstance3D", true, false):
+			list.append([(m as MeshInstance3D).mesh, Hands._rel(m, root)])
+		_parts[prop] = list
+	gate = src.get_node("Prop_gateleaf") as Node3D
+	src.remove_child(gate)
+	src.free()
+	gate.name = "GateLeaf"
+	add_child(gate)
+	await get_tree().physics_frame   # the terrain's collider is in by now: posts stand on the ground under them
+	if not is_inside_tree():
+		return
 	_line(Vector2(-FX, FZ1), Vector2(FX, FZ1), true)
 	_line(Vector2(-FX, FZ0), Vector2(FX, FZ0), false)
 	_line(Vector2(-FX, FZ0), Vector2(-FX, FZ1), false)
 	_line(Vector2(FX, FZ0), Vector2(FX, FZ1), false)
 	for gx in [1.64, 3.28]:   # the tall gate posts
-		_cyl(_wood, 0.08, 0.09, 1.25, Vector3(gx, 0.62, FZ1))
-		_cap(Vector3(gx, 1.25, FZ1), 0.11)
-	for b in 5:   # the leaf, standing open against the yard side
-		_box(_wood if b % 2 else _dark, Vector3(0.25, 0.78, 0.04), Transform3D(Basis(Vector3.UP, -1.45), Vector3(1.71 + 0.0, 0.45, FZ1) + Vector3(0.0, 0.0, 0.0) + Vector3(0.18 + b * 0.29, 0.0, 0.0).rotated(Vector3.UP, -1.45)))
-	var mats := [[_wood, Color("#6B4A33")], [_dark, Color("#55392A")], [_snow, Color("#EEF2F8")]]
-	for m in mats:
+		_add("Prop_fencepost", Transform3D(Basis.from_scale(Vector3(1.2, 1.25, 1.2)), Vector3(gx, _ground(gx, FZ1), FZ1)))
+	gate.position = HINGE + Vector3(0, _ground(HINGE.x + 0.75, FZ1), 0)
+	for mat in _sts:
 		var mi := MeshInstance3D.new()
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = m[1]
-		mat.roughness = 0.95
-		(m[0] as SurfaceTool).generate_normals()
-		mi.mesh = (m[0] as SurfaceTool).commit()
+		mi.mesh = (_sts[mat] as SurfaceTool).commit()
 		mi.material_override = mat
 		add_child(mi)
+	_sts.clear()
 
 
 func _gate_gap(p: Vector2) -> bool:
 	return absf(p.x - 2.46) < 0.5 and absf(p.y - FZ1) < 0.1
 
 
-func _line(a: Vector2, b: Vector2, gate: bool) -> void:
+func _line(a: Vector2, b: Vector2, gate_side: bool) -> void:
 	var n := maxi(1, roundi(a.distance_to(b) / 1.7))
+	var tops := []
 	for k in n + 1:
 		var p := a.lerp(b, float(k) / n)
-		if gate and _gate_gap(p):
+		var gy := _ground(p.x, p.y)
+		tops.append(gy)
+		if gate_side and _gate_gap(p):
 			continue
-		var h := 0.95 + sin(p.x * 3.1 + p.y * 1.7) * 0.05
-		_cyl(_wood, 0.065, 0.075, h, Vector3(p.x, h / 2.0, p.y))
-		_cap(Vector3(p.x, h, p.y), 0.09)
+		var h := 0.95 + sin(p.x * 3.1 + p.y * 1.7) * 0.05   # 1.0: each post a little taller or shorter, leaning a touch
+		var lean := Basis(Vector3.BACK, sin(p.x * 5.0 + p.y) * 0.03) * Basis(Vector3.UP, p.x * 1.7 + p.y)
+		_add("Prop_fencepost", Transform3D(lean * Basis.from_scale(Vector3(1, h, 1)), Vector3(p.x, gy, p.y)))
 	for k in n:
 		var pa := a.lerp(b, float(k) / n)
 		var pb := a.lerp(b, float(k + 1) / n)
-		if gate and _gate_gap((pa + pb) / 2.0):
+		if gate_side and _gate_gap((pa + pb) / 2.0):
 			continue
+		var d := pb - pa
+		var ya: float = tops[k]
+		var yb: float = tops[k + 1]
+		var yaw := atan2(-d.y, d.x)   # the rail model runs along +x
+		var slope := atan2(yb - ya, d.length())
 		for r in [[0.38, k], [0.74, k + 7]]:
 			var y: float = r[0] + sin(r[1] * 2.3) * 0.02
-			var d := pb - pa
-			var yaw := atan2(d.x, d.y)
-			var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI / 2.0)
-			_cyl_b(_dark if r[1] % 2 else _wood, 0.04, 0.045, d.length() + 0.1, Transform3D(basis, Vector3((pa.x + pb.x) / 2.0, y, (pa.y + pb.y) / 2.0)))
-			_cyl_b(_snow, 0.036, 0.036, d.length() - 0.02, Transform3D(basis, Vector3((pa.x + pb.x) / 2.0, y + 0.03, (pa.y + pb.y) / 2.0)))
+			var mid := Vector3((pa.x + pb.x) / 2.0, (ya + yb) / 2.0 + y, (pa.y + pb.y) / 2.0)
+			var bas := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, slope) * Basis(Vector3.RIGHT, sin(r[1] * 1.7) * 0.6) * Basis.from_scale(Vector3(d.length() + 0.1, 1, 1))
+			_add("Prop_fencerail", Transform3D(bas, mid))
 
 
-func _cyl(st: SurfaceTool, r0: float, r1: float, h: float, at: Vector3) -> void:
-	_cyl_b(st, r0, r1, h, Transform3D(Basis.IDENTITY, at))
+func _add(prop: String, t: Transform3D) -> void:
+	for part in _parts[prop]:
+		var mesh: Mesh = part[0]
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i)
+			if not _sts.has(mat):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				_sts[mat] = st
+			(_sts[mat] as SurfaceTool).append_from(mesh, i, t * (part[1] as Transform3D))
 
 
-func _cyl_b(st: SurfaceTool, r0: float, r1: float, h: float, t: Transform3D) -> void:
-	var m := CylinderMesh.new()
-	m.top_radius = r0
-	m.bottom_radius = r1
-	m.height = h
-	m.radial_segments = 8
-	m.rings = 1
-	st.append_from(m, 0, t)
+## The yard terrain's height under (x, z) in the inn's space; 0 where there is none.
+func _ground(x: float, z: float) -> float:
+	var at := to_global(Vector3(x, 0, z))
+	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 3.0, at + Vector3.DOWN * 3.0)
+	var space := get_world_3d().direct_space_state
+	for i in 8:
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			return 0.0
+		if String(hit.collider.name).begins_with("Yard_terrain"):
+			return to_local(hit.position).y - 0.02
+		q.exclude = q.exclude + [hit.rid]
+	return 0.0
 
 
-func _cap(at: Vector3, r: float) -> void:
-	var m := SphereMesh.new()
-	m.radius = r
-	m.height = r * 2.0
-	m.is_hemisphere = true
-	m.radial_segments = 8
-	m.rings = 4
-	_snow.append_from(m, 0, Transform3D(Basis.IDENTITY.scaled(Vector3(1, 0.55, 1)), at))
+## 1.0 updateGate: open while anyone is within ~1.1 m across and 1.7 m along the way through, shut behind them.
+static func near_gate(p: Vector3) -> bool:
+	return absf(p.x - 2.46) < 1.1 and absf(p.z - FZ1) < 1.7
 
 
-func _box(st: SurfaceTool, size: Vector3, t: Transform3D) -> void:
-	var m := BoxMesh.new()
-	m.size = size
-	st.append_from(m, 0, t)
+func _process(dt: float) -> void:
+	if gate == null:
+		return
+	var want := 0.0
+	var who: Array = get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("guests")
+	for v in get_tree().get_nodes_in_group("visitors"):
+		var pv = v.get("porch")
+		if pv and pv.v and pv.v.p is Node3D:
+			who.append(pv.v.p)
+	for n in who:
+		var nd := n as Node3D
+		if nd and nd.is_visible_in_tree() and near_gate(to_local(nd.global_position)):
+			want = 1.0
+			break
+	var was := open
+	open += (want - open) * minf(1.0, dt * (4.0 if want > 0.0 else 2.2))
+	gate.rotation.y = open * 1.45
+	if was > 0.06 and open <= 0.06 and want == 0.0:
+		Sfx.play("thock", to_global(HINGE), 0.6)   # a soft wooden clack as it swings shut

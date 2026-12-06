@@ -117,7 +117,7 @@ func _shots(dir: String) -> void:
 func _label() -> String:
 	if on:
 		return ""
-	return "E: cast your line" if GameState.g.get("hasRod") else "Open water (you'll need a rod)"
+	return "E: cast your line" if GameState.g.get("hasRod") else "Open water"
 
 
 func _note(text: String) -> void:
@@ -396,7 +396,7 @@ func land() -> void:
 	var first: bool = g.fish.caught[k] == 1
 	_show_catch(pond.make_fish(k))
 	pond.ring(at.x, at.z, 1.4)
-	Sfx.play("serve")   # 1.0 jackpotSound
+	Sfx.jackpot()
 	var rl: String = FishData.RARITY[F.rarity].label
 	if k == "golden":
 		_note("GOLDEN TROUT! " + ("Legendary. A new page in your notebook. Hollis will never believe you." if first else "Another one! The pond likes you."))

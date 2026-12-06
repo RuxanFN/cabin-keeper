@@ -25,7 +25,9 @@ static func sky_hour() -> float:
 
 static func tick(dt: float) -> void:
 	var n: Dictionary = GameState.n
-	if not n.get("live", false) or GameState.ui_open or dt <= 0.0:
+	# 1.0 simulate() runs in 'play' and 'dialog': the notebook and conversations don't stop the clock; the pause menu, shop and tally do
+	var stopped: bool = GameState.ui_open and not n.get("convoOn", false) and not n.get("nbOpen", false)
+	if not n.get("live", false) or stopped or dt <= 0.0:
 		return
 	var open: bool = n.get("open", false)
 	if float(n.day) < 20.0:

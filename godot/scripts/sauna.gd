@@ -54,7 +54,7 @@ func _ready() -> void:
 	c.position = Vector3(Pond.HOLE.x, 0, Pond.HOLE.y)
 	c.radius = 3.4
 	c.pick_radius = 1.4
-	c.label = func(): return "E: cold plunge (straight from the sauna into the hole)" if float(GameState.n.get("saunaHot", 0.0)) > 0.0 and not _in else ""
+	c.label = func(): return "E: cold plunge" if float(GameState.n.get("saunaHot", 0.0)) > 0.0 and not _in else ""
 	c.used.connect(func(_p): cold_plunge())
 	add_child(c)
 	_fade = ColorRect.new()
@@ -143,10 +143,10 @@ func reset() -> void:
 func _info() -> Array:
 	var n: Dictionary = GameState.n
 	if not n.get("sauna", false):
-		return ["E: light the sauna stove (%s)" % ("uses 1 firewood · steams all night" if int(n.get("wood", 0)) > 0 else "needs a piece of firewood"), false]
+		return ["E: light the sauna stove", false]   # E without firewood says why
 	if booth.who != null or _in:
-		return ["Someone is having a steam (steam curls out round the door)", true]
-	return ["E: take a sauna (%s)" % ("you are still steaming from the last one" if float(n.get("saunaHot", 0.0)) > 0.0 else "warm to the bone · then dare the ice hole?"), false]
+		return ["Someone is in the sauna", true]
+	return ["E: take a sauna", false]
 
 
 func _prompt() -> String:

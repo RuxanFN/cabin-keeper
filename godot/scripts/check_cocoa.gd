@@ -77,7 +77,7 @@ func _run(host: Node) -> String:
 	await _frames(3)
 	# ---- the kettle: on, heats on the fire, pours, marshmallows
 	_stand(Cocoa.KETTLE_AT + Vector3(0, -0.04, 1.0))
-	var bad := _use(_c.kettle_use, "E: Put the kettle on")
+	var bad := _use(_c.kettle_use, "E: put the kettle on")
 	if bad != "":
 		return bad
 	n["fire"] = 10.0
@@ -88,7 +88,7 @@ func _run(host: Node) -> String:
 	_c._tick(20.0)
 	if n.kettle != "ready":
 		return "the kettle is '%s' after 20 s on a fire" % n.kettle
-	bad = _use(_c.kettle_use, "E: Pour a mug")
+	bad = _use(_c.kettle_use, "E: pour a mug")
 	if bad != "":
 		return bad
 	var P: Dictionary = _c.pads.pour
@@ -125,7 +125,7 @@ func _run(host: Node) -> String:
 		return "the guest has no gift Usable"
 	var gu: Usable = _guest.get_meta("cocoa_use")
 	_stand(Vector3(-0.4, 0, -0.2))
-	bad = _use(gu, "E: Give Stub your cocoa")
+	bad = _use(gu, "E: give Stub your cocoa")
 	if bad != "":
 		return bad
 	if _guest.got.is_empty() or _guest.got[0][0] != "cocoa" or _guest.got[0][1].tier != "deluxe" or n.cup:
@@ -145,7 +145,7 @@ func _run(host: Node) -> String:
 	n["body"] = b0
 	# ---- the cookies: scoop six perfect ones, bake, take them out golden
 	_stand(Cocoa.KIT_AT + Vector3(0.2, -0.7, 1.0))
-	bad = _use(_c.dough_use, "E: Make cookie dough")
+	bad = _use(_c.dough_use, "E: make cookie dough")
 	if bad != "":
 		return bad
 	var dd: Dictionary = _c.pads.dough
@@ -166,7 +166,7 @@ func _run(host: Node) -> String:
 	if bad != "":
 		return bad
 	_stand(Cocoa.OVEN_AT + Vector3(0, -0.04, 1.0))
-	bad = _use(_c.oven_use, "E: Slide the tray")
+	bad = _use(_c.oven_use, "E: slide the tray")
 	if bad != "":
 		return bad
 	if n.oven != "baking" or n.dough:
@@ -180,7 +180,7 @@ func _run(host: Node) -> String:
 	if n.oven != "ready":
 		return "the oven is '%s' after the bake" % n.oven
 	n["ovenB"] = 0.5
-	bad = _use(_c.oven_use, "E: Take out the cookies")
+	bad = _use(_c.oven_use, "E: take out the cookies")
 	if bad != "":
 		return bad
 	if n.cookies != 6 or n.cookieQ != "perfect" or n.oven != "empty" or not n.chores.cookies:
@@ -193,7 +193,7 @@ func _run(host: Node) -> String:
 	_guest.cookie = false
 	_stand(Vector3(-0.4, 0, -0.2))
 	_guest.got.clear()
-	bad = _use(gu, "E: Give Stub ")
+	bad = _use(gu, "E: give Stub ")
 	if bad != "":
 		return bad
 	if _guest.got.is_empty() or _guest.got[0][0] != "cookie" or _guest.got[0][1].tip < 1 or n.cookies != 5:
@@ -207,7 +207,7 @@ func _run(host: Node) -> String:
 	g.state = "sitting"
 	g.needs = {"cold": {"t": 150.0, "max": 150.0, "done": false, "failed": false}}
 	_stand(Cocoa.CHEST_AT + Vector3(0, 0, -1.0))
-	bad = _use(_c.chest_use, "E: Take a quilt and scarf")
+	bad = _use(_c.chest_use, "E: take a quilt and scarf")
 	if bad != "":
 		return bad
 	if not n.blanket:
@@ -225,7 +225,7 @@ func _run(host: Node) -> String:
 	var qu: Usable = g.get_meta("cocoa_use")
 	g.global_position = _inn.to_global(Vector3(-0.4, 0, -0.2))
 	_stand(Vector3(-0.4, 0, 0.8))
-	bad = _use(qu, "E: Tuck the quilt around")
+	bad = _use(qu, "E: tuck the quilt around")
 	if bad != "":
 		return bad
 	var sh = g.get_meta("shawl_mesh") if g.has_meta("shawl_mesh") else null

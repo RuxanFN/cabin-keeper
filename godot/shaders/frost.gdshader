@@ -1,44 +1,27 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
-// Frost on a window pane (1.0's makeFrost/frostPattern/drawFrost, as a shader). `cells` is the 40x40 coverage map frost.gd
-// keeps per window (grown from the frame, wiped under the cloth); the shader adds milky haze, crystals and sparkle on top.
+// Frost on a window pane, as 1.0 draws it (makeFrost/frostPattern/drawFrost): each pane has its own fern pattern
+// (assets/frost_ferns.png, three 128 px patterns side by side, baked from 1.0's own canvas code by tools/frost_ferns.html:
+// fine branching ferns grown in from the frame over a faint .35 haze), shown where `cells` says there is frost.
+// `cells` is the 40x40 coverage map frost.gd keeps per window (grown from the frame, wiped under the cloth).
 // `level` is only for a pane with no map: 0 = clear glass, 1 = frozen over.
 
+uniform sampler2D ferns : filter_linear_mipmap, repeat_disable;   // grey = 1.0's canvas alpha, read raw
 uniform sampler2D cells : filter_linear, repeat_disable;
 uniform bool use_cells = false;
+uniform int pat = 0;
 uniform float level : hint_range(0.0, 1.0) = 0.5;
-uniform vec3 tint : source_color = vec3(0.93, 0.96, 1.0);
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float fbm(vec2 p) {
-	float a = 0.5;
-	float s = 0.0;
-	for (int i = 0; i < 4; i++) {
-		s += a * vnoise(p);
-		p *= 2.1;
-		a *= 0.5;
-	}
-	return s;
-}
+uniform vec3 tint : source_color = vec3(0.62, 0.75, 1.0);   // 1.0 0xEEF5FF, as it ends up on screen there (cool blue-white) after 2.0's warm grading
 
 void fragment() {
 	float cover;
 	if (use_cells) {
-		cover = clamp(texture(cells, UV).r * 1.4, 0.0, 1.0);
-	} else {
+		cover = texture(cells, UV).r;
+	} else {   // the same ragged rim-in as frost.gd's cells, for panes with no map
 		float edge = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y)) * 2.0;
-		float e = edge + (fbm(UV * 9.0) - 0.5) * 0.5;
-		cover = (1.0 - smoothstep(level * 1.15 - 0.1, level * 1.15, e)) * step(0.001, level);
+		cover = clamp((level - edge * 0.9) * 3.0, 0.0, 1.0);
 	}
-	float ridge = 1.0 - abs(2.0 * fbm(UV * 16.0) - 1.0);   // thin bright veins: the ferns
-	float body = 0.4 + 0.6 * smoothstep(0.72, 0.95, ridge);
-	body *= 0.55 + 0.45 * vnoise(UV * 70.0);
+	vec2 uv = vec2((clamp(UV.x, 0.002, 0.998) + float(pat % 3)) / 3.0, UV.y);
 	ALBEDO = tint;
-	ALPHA = cover * body * 0.9;
+	ALPHA = texture(ferns, uv).r * min(1.0, cover * 1.4);
 }
