@@ -143,6 +143,7 @@ func _eye() -> Vector3:
 ## so the tracks lie on the drive), and which snow it is (b: the drive, a: slush; premultiplied by the mask like the height).
 func _raster(budget: int) -> void:
 	var end := mini(_tri_at + budget * 4, _tris.size())
+	var to_inn := inn.global_transform.affine_inverse() if inn else Transform3D.IDENTITY
 	while _tri_at < end:
 		var a := _tris[_tri_at]
 		var b := _tris[_tri_at + 1]
@@ -165,10 +166,17 @@ func _raster(budget: int) -> void:
 				var w3 := 1.0 - w1 - w2
 				if w1 < -1e-4 or w2 < -1e-4 or w3 < -1e-4:
 					continue
+				if inn and _under_cabin(to_inn * Vector3(px, 0, pz)):
+					continue   # the yard ground runs on under the cabin and porch: the ring there showed through the floorboards
 				var h := w1 * a.y + w2 * b.y + w3 * c.y
 				var was := ground.get_pixel(i, j)
 				if was.g < 0.5 or h > was.r:
 					ground.set_pixel(i, j, Color(h, 1.0, 1.0 if kind == 1 else 0.0, 1.0 if kind == 2 else 0.0))
+
+
+## The cabin and its porch, in inn coordinates (Cabin_shell and Cabin_porch, a little padded).
+static func _under_cabin(l: Vector3) -> bool:
+	return absf(l.x) < 4.75 and l.z > -4.0 and l.z < 5.6
 
 
 func _globals(centre: Vector2, live: bool) -> void:

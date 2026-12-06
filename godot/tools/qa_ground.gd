@@ -225,6 +225,8 @@ func _ready() -> void:
 			print("QA GATE trip %d after: open %.2f, clacks %d" % [trip, fence.open, int(Sfx.played.get("thock", 0))])
 		get_tree().quit()
 		return
+	if OS.get_environment("QA_OPEN") != "":   # the front door open for the views (the floor seen from the porch)
+		get_tree().get_first_node_in_group("fire").set_door(true)
 	if OS.get_environment("QA_DOOR") != "":   # a guest knocks, the keeper opens the door, the guest walks in through the doorway
 		var gm: Guests = get_parent().find_children("*", "", true, false).filter(func(c): return c is Guests)[0]
 		var fire: Node = get_tree().get_first_node_in_group("fire")
