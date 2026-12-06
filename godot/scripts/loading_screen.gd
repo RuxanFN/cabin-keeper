@@ -6,8 +6,9 @@ extends CanvasLayer
 ## the porch glow, chimney smoke, stars and light snow, the camera creeping in very slowly. It is the scene we are leaving,
 ## seen through a camera of our own: the title already has the inn, yard, woods and sky up, so the screen costs no building
 ## (building its own copy froze for 2 s). A scene without an `Inn` gets a plain night backdrop.
-## At the end the screen dips to dark, the new scene builds under the dark (about 3.5 s on the main thread: anything left
-## on screen, even a freeze-frame, looked frozen), and the dark fades off once the new scene runs smoothly.
+## At the end the picture is kept as a still (slowly creeping in) and stays up, lights and tips still going, while the new
+## scene builds behind it with the tree paused. A scene that has a `built` signal spreads its build over frames
+## (`LoadingScreen.step`), so the lights keep filling; the still fades off once the new scene runs smoothly.
 ## The progress is a string of lights hung across the bottom right: a bulb lights for every tenth of the load. A keeper's
 ## tip sits bottom left, a new one every TIP_SECS.
 ## `--loading-shot <png>` saves a screenshot a moment after the screen comes up (`-- --title --check --loading-shot x.png`).
@@ -18,8 +19,8 @@ const LOOK_AT := Vector3(1.0, 2.3, 0.0)       ## the cabin square in the middle
 const HOUR := 23.5            ## NightClock.hold: deep night, the moon up and the stars out
 const DIP_OUT := 0.3          ## a quick dip from the old view...
 const DIP_IN := 0.5           ## ...up into the loading screen
-const DIP_END := 0.5          ## the screen dips to dark before the new scene builds...
-const ARRIVE := 0.8           ## ...and the dark fades off it
+const ARRIVE := 0.8           ## the loading screen fades off the new scene
+const LOAD_PART := 0.6        ## the lights' share for the threaded load; the rest fills as the new scene builds
 const SETTLE_MAX := 2.0       ## seconds to wait at most for the new scene's frames to come smoothly
 const MIN_SHOW := 2.4         ## seconds the screen stays up at least, so it never flashes past
 const FILL_RATE := 0.85       ## how fast the lights catch up with the real progress (per second)
@@ -46,6 +47,9 @@ const TIPS := [
 	"Tap T to skip a tutorial step, hold it to skip them all.",
 ]
 
+static var active := false     ## a loading screen is covering the new scene's build: builds may spread over frames
+static var build_progress := 0.0
+
 var target := ""
 var _args := OS.get_cmdline_user_args()
 var _cam: Camera3D
@@ -56,6 +60,8 @@ var _tip_i := 0
 var _fade: ColorRect
 var _glow: GradientTexture2D
 var _loading := false
+var _building := false
+var _still: TextureRect      ## the loading view frozen as a picture, over the new scene while it builds
 var _shown := 0.0             ## progress the lights show, 0..1; never ahead of the real load
 var _up := 0.0                ## real seconds the screen has been up
 var _tip_t := 0.0
@@ -101,11 +107,15 @@ func _ready() -> void:
 
 
 func _process(dt: float) -> void:
-	if not _loading:
+	if not _loading and not _building:
 		return
 	var real_dt := dt / maxf(Engine.time_scale, 0.001)   # --check runs the title at time_scale 4
 	_up += real_dt
 	_t += real_dt
+	if _building:
+		_shown = move_toward(_shown, LOAD_PART + (1.0 - LOAD_PART) * build_progress, real_dt * FILL_RATE)
+		_tick_ui(real_dt)
+		return
 	if _cam:
 		NightClock.hold = HOUR
 		_cam.position = CAM_FROM.lerp(CAM_TO, smoothstep(0.0, 40.0, _t))   # a slow creep in, never quite still
@@ -118,18 +128,14 @@ func _process(dt: float) -> void:
 		_leave(null)
 		return
 	var real: float = 1.0 if st == ResourceLoader.THREAD_LOAD_LOADED else float(p[0]) if p.size() > 0 else 0.0
-	_shown = move_toward(_shown, real, real_dt * FILL_RATE)
-	_tip_t += real_dt
-	if _tip_t >= TIP_SECS:
-		_tip_t = 0.0
-		_next_tip()
-	_lights.queue_redraw()
+	_shown = move_toward(_shown, real * LOAD_PART, real_dt * FILL_RATE)
+	_tick_ui(real_dt)
 	if "--loading-shot" in _args and not _shot_done and _up > 1.6:
 		_shot_done = true
 		var path := _args[_args.find("--loading-shot") + 1]
 		get_viewport().get_texture().get_image().save_png(path)
 		print("loading screen shot saved to %s" % path)
-	if st == ResourceLoader.THREAD_LOAD_LOADED and _shown >= 1.0 and _up >= MIN_SHOW:
+	if st == ResourceLoader.THREAD_LOAD_LOADED and _shown >= LOAD_PART and _up >= MIN_SHOW:
 		_loading = false
 		_leave(ResourceLoader.load_threaded_get(target))
 
@@ -139,29 +145,68 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()   # nothing reaches the old or new scene while this is up
 
 
-## Dip to dark, swap the new scene in under it, wait for it to run smoothly, then fade the dark off.
+func _tick_ui(real_dt: float) -> void:
+	_tip_t += real_dt
+	if _tip_t >= TIP_SECS:
+		_tip_t = 0.0
+		_next_tip()
+	_lights.queue_redraw()
+
+
+## Spread a build over frames under the loading screen: `await LoadingScreen.step(0.4)` sets the lights' build share and
+## waits a frame. Without a loading screen it returns at once, so a direct launch (`-- --inn`) builds in one go.
+static func step(progress: float) -> void:
+	if not active:
+		return
+	build_progress = progress
+	await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+## Freeze the loading view into a still, swap the new scene in behind it (tree paused), let it build over frames, wait
+## for it to run smoothly, then fade the still off. The screen never goes blank.
 func _leave(packed: PackedScene) -> void:
-	if _loading or _ui:
-		await get_tree().create_timer(0.35, true, false, true).timeout   # let the last bulb be seen lit
-	move_child(_fade, -1)
-	await _tween(_fade, "color:a", 1.0, DIP_END)
-	for c in get_children():
-		if c != _fade:
-			c.queue_free()   # the words, lights and backdrop
+	if _ui and DisplayServer.get_name() != "headless":   # headless has no picture to read back
+		_still = TextureRect.new()
+		_still.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+		_still.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_still.stretch_mode = TextureRect.STRETCH_SCALE
+		_still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_still)
+		move_child(_still, 0)
+		_still.pivot_offset = _still.get_viewport_rect().size * 0.5
+		create_tween().set_ignore_time_scale(true).tween_property(_still, "scale", Vector2.ONE * 1.05, 30.0)   # the creep goes on
+	else:   # nothing to show (load failed before the view was up): a plain dark cover
+		await _tween(_fade, "color:a", 1.0, DIP_OUT)
+	_cam = null
 	NightClock.hold = -1.0
+	_building = true
+	active = true
+	build_progress = 0.0
+	get_tree().paused = true   # nothing moves or falls while the colliders are still coming
 	get_tree().unload_current_scene()   # first: two NightSky nodes at once fight over the tree's node_added signal
 	var next: Node = packed.instantiate() if packed else load(target).instantiate()
 	get_tree().root.add_child(next)
 	get_tree().current_scene = next
+	if next.has_signal("built") and not next.get("is_built"):
+		await next.built
+	active = false
+	build_progress = 1.0
+	get_tree().paused = false
 	var waited := 0.0
 	var smooth := 0
-	while smooth < 3 and waited < SETTLE_MAX:   # shaders compile and the inn dresses itself over its first frames
+	while (smooth < 3 or _shown < 1.0) and waited < SETTLE_MAX:   # shaders compile over the first frames
 		var t0 := Time.get_ticks_usec()
 		await get_tree().process_frame
 		var dt := (Time.get_ticks_usec() - t0) / 1000000.0
 		waited += dt
 		smooth = smooth + 1 if dt < 0.05 else 0
-	await _tween(_fade, "color:a", 0.0, ARRIVE)
+	_building = false
+	var t := create_tween().set_ignore_time_scale(true).set_parallel()
+	for c in get_children():
+		t.tween_property(c, "modulate:a", 0.0, ARRIVE)
+	t.tween_property(_fade, "color:a", 0.0, ARRIVE)
+	await t.finished
 	queue_free()
 
 

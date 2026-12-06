@@ -7,37 +7,59 @@ extends Node3D
 const BAY := Vector3(7.5, 0, 17.5)        ## the wagon parks here facing the driveway (+Z), outside the yard fence (build_inn_yard.py BAY)
 const DRIVE_X := 3.0
 var args := OS.get_cmdline_user_args()
+var is_built := false
+signal built   ## the loading screen waits for it: under one, the build spreads over frames (LoadingScreen.step)
 @onready var car: VehicleBody3D = $Car
 @onready var player: CharacterBody3D = $Player
 
 
 func _ready() -> void:
+	if not $Inn.is_built:
+		await $Inn.built
 	$Inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
+	await LoadingScreen.step(0.52)
 	add_child(NightSky.new())   # sky, moon, window light, the clock (port PR 4)
+	await LoadingScreen.step(0.55)
 	add_child(NightFlow.new())   # the night's plan and events, the door sign, bed, morning (port PR 9)
+	await LoadingScreen.step(0.57)
 	var chopping := Chopping.new()    # port PR 5: woodpile, block, yard pines (none in the wagon's bay); the porch and path snow
 	chopping.clear_of = [$Inn.to_local(BAY)]
 	for node in [chopping, PorchSnow.new(), Pond.new(), Potties.new(), Sauna.new(), Scope.new(), IceHut.new()]:   # + the pond and fishing (port PR 16)
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
+	await LoadingScreen.step(0.59)
 	var notebook := Notebook.new()
 	notebook.name = "Notebook"
 	$Inn.add_child(notebook)   # J: the keeper's notebook (port PR 18)
+	await LoadingScreen.step(0.62)
 	add_child(Visitors.new($Inn))   # the mail carrier and crates, porch animals and the Yeti, NPC footprints (port PR 14)
+	await LoadingScreen.step(0.64)
 	add_child(KeeperPrints.new())   # the keeper's own boot prints in the yard snow (port PR 15)
+	await LoadingScreen.step(0.66)
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
+	await LoadingScreen.step(0.69)
 	var board := UpgradeBoard.new($Inn)   # B: the upgrade board (port PR 10)
 	add_child(board)
+	await LoadingScreen.step(0.71)
 	$Inn.add_child(Snowfall.new())   # falling snow in three layers (port PR 15)
+	await LoadingScreen.step(0.74)
 	$Inn.add_child(Drifts.new())   # the wind-banked drift heaps (port PR 15)
+	await LoadingScreen.step(0.76)
 	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15)
+	await LoadingScreen.step(0.78)
 	$Inn.add_child(OutsideProps.new())   # rocker, boot mat, icicles, chimes, shrubs, boulders, signpost, grass (port PR 15)
+	await LoadingScreen.step(0.81)
 	$Inn.add_child(Bonfire.new())   # the stone-ring bonfire out back (port PR 15)
+	await LoadingScreen.step(0.83)
 	$Inn.add_child(Birds.new())   # chickadees and the hare (port PR 15)
+	await LoadingScreen.step(0.85)
 	$Inn.add_child(RoofSnow.new())   # 2.0: clumps of snow slide off the roof now and then (rigid bodies)
+	await LoadingScreen.step(0.88)
 	ChimneySmoke.chimney($Inn)   # storybook smoke puffs from the chimney (port PR 15)
+	await LoadingScreen.step(0.90)
 	_ground()
+	await LoadingScreen.step(0.95)
 	var trails := SnowTrails.new()   # 2.0: the yard snow dents under every foot and fills back in (80.lv Frost Kin snow)
 	add_child(trails)
 	if "--check" in args:
@@ -166,6 +188,8 @@ func _ready() -> void:
 	if "--qa-soak" in args and not by_car:
 		add_child(load("res://tools/qa_soak.gd").new())
 	add_child(World.new(car, player))   # the road and the town, streamed in (world.gd)
+	is_built = true
+	built.emit()
 
 
 ## The yard from Blender (build_inn_yard.py): terrain with drifts; past the fence the plowed driveway, bay and berms.
