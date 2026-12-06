@@ -284,6 +284,11 @@ func _check_inn_use() -> void:
 	bad = await load("res://scripts/check_sky.gd").new().run(self)
 	if bad != "":
 		return _use_fail(bad)
+	player.process_mode = Node.PROCESS_MODE_DISABLED   # the car check presses W/A/S
+	bad = await load("res://scripts/check_car.gd").new().run(self)
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	if bad != "":
+		return _use_fail(bad)
 	_inn_done = true   # all inn checks passed (the sky check runs last: it speeds time up)
 	_try_finish()
 
