@@ -220,6 +220,12 @@ func _ready() -> void:
 				g.go_to_sleep()
 			elif e[2] == "talk":
 				g.say("Oh, the snow tonight! I walked all the way up from the valley and my boots are full of it.", 30.0)
+			elif (load("res://data/guests_data.gd") as GDScript).get("EXPR").has(e[2]):   # a mood held for the shot (curious puts a hand under the chin)
+				g.face.emote(e[2], 60.0)
+			elif e[2] == "arrive":   # the real way in: from the door with their bag, sit, then the conversation after QA_WAIT
+				g.position = Vector3(2.0, 0, 2.2)
+				g.attach_carry()
+				g.arrive_knocking(0)
 			elif e[2] == "convo":
 				gm.convo.start(g, ["(happy) I can't knit blankets for everyone. But you can. Would you keep an eye out for me?", "(curious) It would mean a great deal to the valley, truly it would."])
 		var wait := float(OS.get_environment("QA_WAIT")) if OS.get_environment("QA_WAIT") != "" else 4.0
@@ -241,6 +247,10 @@ func _ready() -> void:
 						cam.look_at_from_position(g.head.global_position + g.global_basis.z.normalized() * 1.1 + g.global_basis.x.normalized() * 0.5 - Vector3(0, 0.2, 0), g.head.global_position - Vector3(0, 0.5, 0))
 					await _snap("%s_%s_t%.1f.png" % [e[1], e[2], tw])
 		for e in people:
+			if e[2] == "arrive":
+				gm.convo.start(e[0], ["(happy) I can't knit blankets for everyone. But you can.", "(curious) It would mean a great deal."])
+				await get_tree().create_timer(1.5).timeout
+		for e in people:
 			var g: Guest = e[0]
 			var hp: Vector3 = g.head.global_position
 			var tag := "%s_%s_%d" % [e[1], e[2], shots]
@@ -260,7 +270,7 @@ func _ready() -> void:
 				if not g.lying:
 					cam.look_at_from_position(hp + g.global_basis.z.normalized() * 1.1 + g.global_basis.x.normalized() * 0.5 - Vector3(0, 0.2, 0), hp - Vector3(0, 0.5, 0))
 					await _snap(tag + "_arms.png")
-					cam.look_at_from_position(hp + g.global_basis.x.normalized() * 1.3 + g.global_basis.z.normalized() * 0.3 - Vector3(0, 0.4, 0), hp - Vector3(0, 0.5, 0))
+					cam.look_at_from_position(hp - g.global_basis.x.normalized() * 1.3 + g.global_basis.z.normalized() * 0.3 - Vector3(0, 0.4, 0), hp - Vector3(0, 0.5, 0))
 					await _snap(tag + "_side.png")
 		get_tree().quit()
 		return

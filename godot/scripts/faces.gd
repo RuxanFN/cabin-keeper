@@ -217,8 +217,10 @@ func _want(spec, t: float) -> Vector3:
 	if spec is Array:
 		return Vector3(spec[0], spec[1], spec[2] + (g.lap_fwd if spec[1] < 0.8 else 0.0))
 	match String(spec):
-		"chin":   # a hand under the chin
-			return g.torso.to_local(g.head.to_global(Vector3(0, -0.17, 0.13)))
+		"chin":   # the right hand raised thoughtfully in front of the chest. 1.0's point under the chin sat inside the neck, and the
+			# arm IK (no elbow pole) can only reach that high by swinging the elbow back through the chest: here the elbow stays in front
+			var s := g.torso.to_local(g.arms[1].global_position)
+			return s + Vector3(0.02, -0.08, 0.31)
 		"basket":   # the left hand rests on the basket's outer rim
 			return g.torso.to_local(g.carry.to_global(Vector3(0.03, -0.08, 0.1)))
 		"clapL", "clapR":
