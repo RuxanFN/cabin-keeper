@@ -50,15 +50,20 @@ denser, verge grass and shrubs, reeds on the creek banks, a shelf-ice rim and re
 the town street's edge, so there is no seam.
 
 The far village (build_road.py, "the far village"): laid out by hand, not in a ring. The east shore has its own gentle shelf in
-`height_at` (the bowl's wall had the back row on a 50 degree slope). Nine cabins in four kinds (`Road_cabinA..D`), each turned a
-little off the lake, with its yard (woodpiles and sleds from road_props.glb as `vx<name>`, barrels, a woodshed, outhouses, a
-fenced plot). A lane runs behind the shore row to a fire ring, and a path from there goes down to the fishing dock. A rowboat
-lies upturned on the shore, a bench faces the ice-fishing hut, and sled runners lead out to the hut. More reeds and stones grow
-where the shore bends, and drift logs lie on it. Vista meshes: `Vista_paths` (packed snow from every door), `Vista_drifts` (lee
-mounds, some lapping over the ice), `Vista_icesnow` (wind-packed patches on the ice). Groves are `TreeAt_<kind>_g<n>` empties,
-planted every day without the clearing noise (road_scatter.gd). `vprop` warns `VILLAGE OVERLAP` when two things collide. One
-more fog band (`Vista_fog3`, radius 470) hazes the gap between the treeline and the first range. The village is looks only,
-with no colliders: nobody can reach it from the road. `-- --road --shots` adds `v_village/dock/fire/icehut/yard.png`.
+`height_at` (the bowl's wall had the back row on a 50 degree slope); the shelf fades out at the shore so it never covers the
+water. Nine cabins in six kinds (`Road_cabinA..F`), each turned a little off the lake, with its yard (woodpiles and sleds from
+road_props.glb as `vx<name>`, barrels, a woodshed, outhouses, a fenced plot, a sawhorse, a washing line). A lane runs behind
+the shore row to a fire ring, and a path from there goes down to the fishing dock, whose shore end rests on the bank and whose
+posts stand in the water. A well, a food cache on stilts, a smokehouse and a fish-drying rack are shared; a sauna stands at the
+south end with a path down to the water. A rowboat lies upturned on the shore, a bench looks over the lake, more reeds and
+stones grow where the shore bends, and drift logs lie on it. The lake is open water (`lake_water.gdshader`): slow ripples and
+catspaw gusts, dark deep water and greyer shallows, a slush lip at the shelf ice, rings round the dock posts. It is lit, so
+screen-space reflections (sky.gd) and the valley's `LakeProbe` (mountain_road.gd, re-captured when the hour moves) mirror the
+shore, the sky and the moon. Vista meshes: `Vista_paths` (packed snow from every door), `Vista_drifts` (lee mounds). Groves
+are `TreeAt_<kind>_g<n>` empties, planted every day without the clearing noise (road_scatter.gd). `vprop` warns
+`VILLAGE OVERLAP` when two things collide. One more fog band (`Vista_fog3`, radius 470) hazes the gap between the treeline
+and the first range. The village is looks only, with no colliders: nobody can reach it from the road. `-- --road --shots`
+adds `v_village/dock/fire/lake/yard.png` and close-ups of the sauna, well, fish rack and cache.
 
 ## Sunset version
 A second look for the same drive (golden-hour sky, long warm light, pink-blue peaks). `NightSky` already drives colours by
