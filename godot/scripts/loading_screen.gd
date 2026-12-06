@@ -141,14 +141,16 @@ func _input(e: InputEvent) -> void:
 func _leave(packed: PackedScene) -> void:
 	if _loading or _ui:
 		await get_tree().create_timer(0.35, true, false, true).timeout   # let the last bulb be seen lit
-	await RenderingServer.frame_post_draw
-	var still := TextureRect.new()
-	still.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
-	still.set_anchors_preset(Control.PRESET_FULL_RECT)
-	still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	still.stretch_mode = TextureRect.STRETCH_SCALE
-	still.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(still)
+	var still: TextureRect = null
+	if DisplayServer.get_name() != "headless":   # --headless (the checks) never draws, so frame_post_draw never comes
+		await RenderingServer.frame_post_draw
+		still = TextureRect.new()
+		still.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+		still.set_anchors_preset(Control.PRESET_FULL_RECT)
+		still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		still.stretch_mode = TextureRect.STRETCH_SCALE
+		still.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(still)
 	for c in get_children():
 		if c != still:
 			c.queue_free()   # the live words, lights and fade: the freeze-frame has them all
@@ -165,7 +167,8 @@ func _leave(packed: PackedScene) -> void:
 		var dt := (Time.get_ticks_usec() - t0) / 1000000.0
 		waited += dt
 		smooth = smooth + 1 if dt < 0.05 else 0
-	await _tween(still, "modulate:a", 0.0, ARRIVE)
+	if still:
+		await _tween(still, "modulate:a", 0.0, ARRIVE)
 	queue_free()
 
 
