@@ -238,6 +238,8 @@ func _dress(piece: Node3D, spec: String) -> void:
 		l.omni_range = 5.0
 		l.omni_attenuation = 2.0
 		l.position = Vector3(0, 0.6, 0.45)
+		l.set_meta("flicker", l.light_energy)   # LightFlicker sways it like a flame
+		l.add_to_group("flicker_light")
 		piece.add_child(l)
 	for m in meshes(piece):
 		for i in m.mesh.get_surface_count():
@@ -749,6 +751,8 @@ func _sign_lantern() -> void:
 	light.omni_attenuation = 2.0
 	light.light_energy = 2.2 * NightSky.I2E
 	light.position.y = -0.18
+	light.set_meta("flicker", light.light_energy)
+	light.add_to_group("flicker_light")
 	hook.add_child(light)
 
 

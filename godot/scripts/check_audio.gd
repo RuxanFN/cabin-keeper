@@ -8,6 +8,14 @@ func run(host: Node, _player: Node3D) -> String:
 	for b in ["Master", "Music", "Ambience", "SFX", "Voice"]:
 		if AudioServer.get_bus_index(b) < 0:
 			return "audio: bus %s is missing" % b
+	# 2.0 room sound: reverb on SFX, a low-pass on Ambience, and the Muffled bus feeding SFX
+	if not AudioServer.get_bus_effect(AudioServer.get_bus_index("SFX"), 0) is AudioEffectReverb:
+		return "audio: SFX has no room reverb"
+	if not AudioServer.get_bus_effect(AudioServer.get_bus_index("Ambience"), 0) is AudioEffectLowPassFilter:
+		return "audio: Ambience has no low-pass"
+	var mb := AudioServer.get_bus_index("Muffled")
+	if mb < 0 or AudioServer.get_bus_send(mb) != "SFX":
+		return "audio: the Muffled bus is missing or does not feed SFX"
 	var keep: Dictionary = GameState.settings.duplicate()
 	for pair in [["music", "Music"], ["amb", "Ambience"], ["sfx", "SFX"]]:
 		GameState.settings[pair[0]] = 0.0

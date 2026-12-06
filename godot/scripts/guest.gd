@@ -99,6 +99,10 @@ var bubble: GuestBubble
 var person: Node3D
 var torso: Node3D
 var head: Node3D
+const GAZE_FIRE := Vector3(0, 0.7, -2.6)   ## inn-local: the hearth's flames
+var _gaze := Vector3.ZERO
+var _gaze_t := 0.0
+var gaze_tilt := 0.0
 var arms: Array = []
 var elbows: Array = []
 var legs: Array = []
@@ -637,12 +641,24 @@ func tick(dt: float, t: float) -> void:
 	if state == "asleep":
 		_sleeping(dt, t)
 	else:
-		# watch the keeper
+		# 2.0 gaze: the keeper when close or talking, else now and then the fire or a neighbour, with a pitch to match
+		_gaze_t -= dt
 		var pl: Vector3 = mgr.player_local()
-		var want := atan2(pl.x - position.x, pl.z - position.z) - rotation.y
+		var near := Vector2(pl.x - position.x, pl.z - position.z).length() < 3.5
+		if near or talking:
+			_gaze = pl + Vector3(0, 1.55, 0)
+		elif _gaze_t <= 0.0:
+			_gaze_t = 3.0 + randf() * 5.0
+			var others: Array = mgr.guests.filter(func(o): return o != self and is_instance_valid(o) and o.position.distance_to(position) < 4.0)
+			var r := randf()
+			_gaze = (others.pick_random().position + Vector3(0, 1.4, 0)) if (r < 0.4 and not others.is_empty()) 				else (GAZE_FIRE if r < 0.75 else pl + Vector3(0, 1.55, 0))
+		var to := _gaze - position
+		var want := atan2(to.x, to.z) - rotation.y
 		var ang := atan2(sin(want), cos(want))
 		if not (state == "fed" and lap != null):
-			head.rotation.y = lerpf(head.rotation.y, clampf(ang, -0.9, 0.9), dt * 3.0)
+			head.rotation.y = lerp_angle(head.rotation.y, clampf(ang, -0.9, 0.9), 1.0 - exp(-dt * 4.0))
+			var tilt := clampf(-atan2(to.y - 1.45 * scale.y, Vector2(to.x, to.z).length()), -0.3, 0.35)
+			gaze_tilt = lerpf(gaze_tilt, tilt if absf(ang) < 1.2 else 0.0, 1.0 - exp(-dt * 3.0))   # faces.gd adds it to the mood's nod
 
 
 const KNOCK_LEN := 1.3   ## the arm comes up, three raps on the door (the sound's own 0.3, 0.5, 0.7 s), and goes down again

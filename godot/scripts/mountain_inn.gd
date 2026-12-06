@@ -36,6 +36,7 @@ func _ready() -> void:
 	$Inn.add_child(OutsideProps.new())   # rocker, boot mat, icicles, chimes, shrubs, boulders, signpost, grass (port PR 15)
 	$Inn.add_child(Bonfire.new())   # the stone-ring bonfire out back (port PR 15)
 	$Inn.add_child(Birds.new())   # chickadees and the hare (port PR 15)
+	$Inn.add_child(RoofSnow.new())   # 2.0: clumps of snow slide off the roof now and then (rigid bodies)
 	ChimneySmoke.chimney($Inn)   # storybook smoke puffs from the chimney (port PR 15)
 	_ground()
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
