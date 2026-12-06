@@ -36,6 +36,7 @@ func _ready() -> void:
 	for x in [-2.2, 2.2]:
 		put("Prop_icicles", x, 5.4, 0.0, 1.0, 2.34)
 	chimes = put("Prop_chimes", 3.5, 4.55, 0.0, 1.0, 2.507)
+	put("Prop_pathstones", 2.35, 8.225)   # 1.0 placeProp: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
 	for s in SPOTS:
 		if Vector2(s[1] - 7.5, s[2] - 10.0).length() < 3.6:
 			continue   # 2.0 only: the wagon's bay at the front

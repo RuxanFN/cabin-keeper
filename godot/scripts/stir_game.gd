@@ -119,6 +119,7 @@ func pinch() -> void:
 	var grade := "perfect" if absf(d) <= 0.045 else ("good" if absf(d) <= 0.13 else ("salty" if d > 0.0 else "bland"))
 	season.fall = {"t": 0.0, "v": v, "grade": grade}
 	Sfx.play("tick")
+	Sfx.play("pinch")   # 1.0: and the pinch hitting the broth (baked with its .15 s delay)
 
 
 func _finish_season() -> void:

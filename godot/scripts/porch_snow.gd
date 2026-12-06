@@ -51,11 +51,14 @@ func _ready() -> void:
 		_make_cell(2.35, z, 1.1, 0.95, 0.0, "path")
 		z += 0.95
 	_build_puff()
-	var layer := CanvasLayer.new()   # over the 3D world, with the HUD's prompt
-	layer.layer = 2
-	add_child(layer)
+	var home := Control.new()   # the bar's resting place; the HUD borrows it into the HOLD prompt (hud.gd show_prompt)
+	home.visible = false
+	home.name = "ShovelBarHome"
+	add_child(home)
 	bar = ShovelBar.new()
-	layer.add_child(bar)
+	bar.add_to_group("shovel_bar")
+	bar.set_meta("home", home)
+	home.add_child(bar)
 	reset_snow()
 
 
@@ -477,6 +480,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 func _coins(k: int) -> void:
 	GameState.g["coins"] = int(GameState.g.coins) + k
 	GameState.g["earned"] = int(GameState.g.get("earned", 0)) + k
+	get_tree().call_group("hud", "coin_fly", k)   # 1.0 coinFly
 
 
 func _note(text: String) -> void:
@@ -539,6 +543,8 @@ func start_scoop() -> void:
 	if not _scoop.is_empty():
 		return
 	_scoop = {"t": 0.0, "at": scoop_aim(), "dug": false, "tossed": false}
+	var deep := lvl_at(_scoop.at.x, _scoop.at.z) if _scoop.at != null else 1.0
+	Sfx.play("shovel_bite_deep" if deep > 0.6 else "shovel_bite")   # 1.0 startScoop: the blade biting in, the steel edge scraping
 
 
 ## 1.0 updateScoop: dig at .14, toss at .42, done at .8 (scaled by SCOOP_PACE).
@@ -572,16 +578,16 @@ func _update_scoop(dt: float) -> void:
 		_hold_shovel()
 
 
-## 1.0's prompt: the bar shows while the shovel is in hand outside and the blade is over snow, or just after a bite.
+## 1.0's prompt: with the shovel owned, outside, mid-dig, over snow, or within 1.6 s of a bite (`G.hasShovel && isOutside() &&
+## (MG.scoop || snowUnderAim() || snowBarFx...)`), the HUD shows HOLD with this bar when nothing usable is under the crosshair.
 func _update_bar() -> void:
-	var h := _hands()
 	var on := false
-	if h and h.held_key == "shovel":
-		var c: Variant = snow_under_aim()
+	if GameState.g.get("hasShovel", false):
+		var c: Variant = snow_under_aim()   # null indoors
 		if c != null:
 			_last_area = c.area
 		on = not _scoop.is_empty() or c != null or Time.get_ticks_msec() / 1000.0 - _bite_t < 1.6
-	bar.show_for(_last_area, clear_area[_last_area], on)
+	bar.set_state(_last_area, clear_area[_last_area], on)
 
 
 func _hands() -> Hands:

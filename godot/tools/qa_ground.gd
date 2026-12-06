@@ -85,6 +85,59 @@ func _ready() -> void:
 		for t in [6, 25]:
 			await get_tree().create_timer(t - (6 if t == 25 else 0)).timeout
 			print("QA CHEAT after %d s: states %s at %s" % [t, gm.guests.map(func(x): return x.state), gm.guests.map(func(x): return Vector2(x.position.x, x.position.z).snapped(Vector2.ONE * .1))])
+	if OS.get_environment("QA_CLOCK") != "":   # the clock runs with the notebook open (1.0 stays in 'play'), stops in the pause menu
+		var n: Dictionary = GameState.n
+		n["day"] = 20.0
+		n["open"] = true
+		n["time"] = 60.0
+		NightClock.hold = -1.0
+		var nb := get_tree().get_first_node_in_group("notebook")
+		var t0: float = n.time
+		if nb:
+			nb.open_book()
+		await get_tree().create_timer(3.0, true, false, true).timeout
+		print("QA CLOCK notebook open %s: %.2f s of night in 3 real s, reads %s" % [nb != null and nb.open, float(n.time) - t0, NightClock.clock_text()])
+		if nb:
+			nb.close()
+		GameState.ui_open = true   # as the pause menu does
+		var t1: float = n.time
+		await get_tree().create_timer(2.0, true, false, true).timeout
+		print("QA CLOCK paused: %.2f s of night in 2 real s" % (float(n.time) - t1))
+		GameState.ui_open = false
+		NightClock.hold = hour
+	if OS.get_environment("QA_SHOVEL") != "":   # the keeper digs the path with the real scoop: snow on the blade, the HOLD bar, the finish
+		var ps: PorchSnow = inn.get_node("PorchSnow")
+		var pl: Node3D = get_parent().get_node("Player")
+		GameState.g["hasShovel"] = true
+		GameState.n["sel"] = "shovel"
+		GameState.n["handsFree"] = false
+		pl.global_position = inn.to_global(Vector3(2.35, 0.05, 9.4))
+		pl.rotation = Vector3(0, 0, 0)
+		pl.cam.rotation.x = -0.75
+		pl.cam.make_current()
+		for f in 6:
+			await get_tree().process_frame
+		ps.start_scoop()
+		var shots := {0.2: "shovel_load", 0.3: "shovel_lift", 0.5: "shovel_bar"}
+		while not ps._scoop.is_empty():
+			for k in shots.keys():
+				if ps._scoop.t >= k:
+					var lump := pl.hands.held.find_child("lump", true, false) as Node3D if pl.hands.held else null
+					print("QA SHOVEL t %.2f lump %s scale %.2f bar want %s frac %.2f" % [ps._scoop.t, lump != null and lump.visible, lump.scale.x if lump else 0.0, ps.bar.want, ps.bar.frac])
+					await _snap(shots[k] + ".png")
+					shots.erase(k)
+			await get_tree().process_frame
+		var played0: int = Sfx.played.get("combop8", 0)
+		var z := 5.5   # then clear the rest of the path through shovel_at (the scoop's own bite)
+		while z < 11.2:
+			for x in [2.0, 2.35, 2.7]:
+				ps.shovel_at(Vector3(x, 0, z), 0.0)
+			z += 0.45
+		print("QA SHOVEL path %.2f clear, milestone %s, finish chime played %d, bar word '%s'" % [ps.clear_area.path, GameState.n.snowMs.path, Sfx.played.get("combop8", 0) - played0, ps.bar.word])
+		await get_tree().create_timer(0.3).timeout
+		await _snap("shovel_done.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("QA_DEER") != "":   # a real reindeer walks in, so its own hoof trail is in the views
 		var vs := get_parent().get_children().filter(func(c): return c is Visitors)
 		if not vs.is_empty():

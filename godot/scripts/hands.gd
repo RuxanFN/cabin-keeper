@@ -469,6 +469,12 @@ func _animate_shovel() -> void:
 			lift = 0.22 * j
 			sw = 0.32 * j
 			twist = 0.75 * j
+	var lump := held.find_child("lump", true, false) as Node3D if held else null
+	if lump:   # 1.0: scooped up as the blade bites (.13), carried, flicked off (.43)
+		var s2: float = scoop.get("t", 0.0)
+		lump.visible = not scoop.is_empty() and s2 > 0.13 and s2 < 0.43
+		var f := clampf((s2 - 0.13) / 0.05, 0.0, 1.0) * clampf((0.43 - s2) / 0.04, 0.0, 1.0)
+		lump.scale = Vector3.ONE * (0.35 + 0.65 * f)
 	_shovel_pose(push, dip, lift, sw, twist)
 
 
@@ -595,6 +601,11 @@ func _build_shovel(g: Node3D) -> bool:
 	var P := func(v: Vector3) -> Vector3: return q * (v * s)
 	sh.position = grip - (P.call(bar_c) as Vector3)
 	pivot.add_child(sh)
+	var load_ := clone_item("Item_snowload")   # 1.0 makeShovel: a shovelful of snow, built in Blender in the shovel's own frame
+	if load_:
+		load_.name = "lump"
+		load_.visible = false
+		sh.add_child(load_)
 	var at := func(v: Vector3) -> Vector3: return (P.call(v) as Vector3) + sh.position
 	var bar := q * Vector3.RIGHT
 	var low: Vector3 = at.call(A.lerp(B, 0.58))

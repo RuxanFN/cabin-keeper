@@ -95,7 +95,7 @@ func _ready() -> void:
 			shots.shots += [
 				["up_feeder.png", Vector3(-0.2, 1.6, 8.8), Vector3(-1.6, 1.2, 6.8), 8.0],
 				["up_telescope.png", Vector3(-1.2, 1.6, 9.6), Vector3(-3.1, 1.1, 7.9), 8.3],
-				["up_sled.png", Vector3(0.3, 1.5, 9.0), Vector3(1.9, 0.5, 7.0), 8.6],
+				["up_sled.png", Vector3(0.3, 1.5, 9.0), Vector3(-0.35, 0.5, 6.55), 8.6],
 				["up_innsign.png", Vector3(1.0, 1.7, 13.2), Vector3(3.6, 1.5, 10.9), 8.9],
 				["up_icehut.png", Vector3(-1.5, 1.8, -8.6), Vector3(-1.5, 1.0, -12.3), 9.2],
 				["up_sauna.png", Vector3(-2.5, 1.8, -3.6), Vector3(-6.5, 1.0, -6.0), 9.5],

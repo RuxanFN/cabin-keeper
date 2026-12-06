@@ -64,7 +64,7 @@ const PLACES := [
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 2.7), -PI / 2, U, "", true],
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 1.72), -PI / 2, U, "potty2", true],
 	["props:Prop_sauna", Vector3(-6.5, 0, -6.0), PI / 2, U, "sauna", true],
-	["decor:Decor_woodsled", Vector3(1.9, 0, 7.0), 0.6, U, "sled", true],
+	["decor:Decor_woodsled", Vector3(-0.35, 0, 6.55), 0.15, U, "sled", true],   # 2.0: right of the chopping stump (seen from the porch), off the path where 1.0 had it (1.9, 7.0)
 	["extras:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
 ]
 ## the three windows: [axis, wall coordinate, o = {c, w, y0, y1}] as WIN_FRONT/LEFT/RIGHT; curtain rod position and yaw

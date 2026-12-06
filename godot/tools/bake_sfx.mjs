@@ -19,8 +19,10 @@ const c = html.indexOf('function owlHoot(k)'), d = html.indexOf('function update
 if (a < 0 || b < 0 || c < 0 || d < 0) throw new Error('1.0 audio section not found');
 const CODE = html.slice(a, b) + '\n' + html.slice(c, d);
 
+const ONLY = process.argv.slice(2);   // `node bake_sfx.mjs shovel_bite pinch`: bake just these and merge them into index.json
 const PAGE = `<!doctype html><pre id="log">baking...</pre><script>
 const CODE = ${JSON.stringify(CODE)};
+const ONLY = ${JSON.stringify(ONLY)};
 const SR = 32000;
 // [name, variants, seconds, call(S, i), setup]. S = {SFX, tone, noiseHit, owlHoot, wolfHowl}
 const PX = { x: 0, z: 0 };
@@ -63,6 +65,12 @@ for (let q = 1; q <= 3; q++)
   LIST.push(['quarter' + q, 1, 1, S => [659, 784, 988].slice(0, q).forEach((fq, i) => S.tone({ t: i * .07, freq: fq, dur: .35, type: 'triangle', vol: .05, verb: .4 }))]);
 LIST.push(['thock', 1, .4, S => S.tone({ freq: 150, to: 90, dur: .14, type: 'triangle', vol: .09 })]);
 LIST.push(['shovel_toss', 1, .5, S => S.noiseHit({ dur: .22, type: 'bandpass', freq: 1200, q: .8, vol: .08, buf: 'white' })]);
+// 1.0 startScoop: the blade biting in (heavier in deep snow) and the steel edge scraping; deep = the snow level under the blade
+for (const [nm, deep] of [['shovel_bite', .3], ['shovel_bite_deep', .9]])
+  LIST.push([nm, 3, .5, S => { S.noiseHit({ t: .04, dur: .12 + deep * .08, type: 'lowpass', freq: 560 + Math.random() * 260, vol: .1 + deep * .06, buf: 'brown' });
+    S.noiseHit({ t: .06, dur: .09, type: 'bandpass', freq: 2400 + Math.random() * 900, q: 1.2, vol: .035, buf: 'white' }); }]);
+// 1.0 pinchSeason: the pinch hitting the broth, after the tick
+LIST.push(['pinch', 2, .5, S => S.noiseHit({ t: .15, dur: .12, type: 'bandpass', freq: 3200, q: 1, vol: .04, buf: 'white' })]);
 
 function makeCtx(sec) {
   const ctx = new OfflineAudioContext(1, Math.ceil(SR * sec), SR), A = { ctx };
@@ -93,6 +101,7 @@ const send = (name, blob) => fetch('/save?name=' + name, { method: 'POST', body:
 const index = {};
 (async () => {
   for (const [name, n, sec, call, setup] of LIST) {
+    if (ONLY.length && !ONLY.includes(name)) continue;
     index[name] = n;
     for (let i = 0; i < n; i++) {
       const A = makeCtx(sec); PX.x = 0; PX.z = 0; state.snow = 0; if (setup) setup();
@@ -105,7 +114,7 @@ const index = {};
     }
   }
   // the wind bed: 1.0 loops brown noise through a 500 Hz band and a 700 Hz low pass; 10 s with the end crossfaded into the start
-  { const ctx = new OfflineAudioContext(1, SR * 10, SR), A = makeCtx(1), bf = ctx.createBuffer(1, SR * 10, SR), dd = bf.getChannelData(0);
+  if (!ONLY.length) { const ctx = new OfflineAudioContext(1, SR * 10, SR), A = makeCtx(1), bf = ctx.createBuffer(1, SR * 10, SR), dd = bf.getChannelData(0);
     let l = 0; for (let i = 0; i < dd.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; dd[i] = l * 3.5; }
     const s = ctx.createBufferSource(); s.buffer = bf; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = .7; bp.frequency.value = 500;
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; s.connect(bp).connect(lp).connect(ctx.destination); s.start();
@@ -124,7 +133,10 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && u.pathname === '/save') {
     const name = path.basename(u.searchParams.get('name'));
     const chunks = []; req.on('data', x => chunks.push(x)).on('end', () => {
-      fs.writeFileSync(path.join(out, name), Buffer.concat(chunks)); res.end('ok');
+      let body = Buffer.concat(chunks);
+      if (name === 'index.json' && ONLY.length && fs.existsSync(path.join(out, name)))   // a partial bake keeps every other sound
+        body = Buffer.from(JSON.stringify(Object.assign(JSON.parse(fs.readFileSync(path.join(out, name), 'utf8')), JSON.parse(body)), null, 1));
+      fs.writeFileSync(path.join(out, name), body); res.end('ok');
       if (name === 'index.json') { done = true; console.log('baked into ' + out); setTimeout(() => { browser.kill(); server.close(); process.exit(0); }, 300); }
     });
   } else if (u.pathname === '/err') { console.error('page error: ' + u.searchParams.get('m')); res.end('ok'); process.exit(1); }

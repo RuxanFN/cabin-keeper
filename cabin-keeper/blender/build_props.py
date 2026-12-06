@@ -269,37 +269,81 @@ put(blob('FeederSeed', [{'co': (x - .09 + k * .09, (k % 2) * .05 - .025, 1.46), 
 put(tube('FeederHook', [(x, 0, 1.9), (x, 0, 1.96), (x + .05, 0, 2.0)], .006, IRN, seg=5), fd)
 put(box('FeederPerch', (.36, .02, .02), (x, -.2, 1.4), WD), fd)
 
-# ---- fire pit in the yard: a ring of stones round a bed of ash and crossed charred logs ("PitFlame" marks the fire),
-#      with three log seats. Seats are "PitSeat0..2", each topped by snow.
+# ---- fire pit in the yard: two courses of rounded stones (some snow-capped) round a bed of pale ash, charred logs and
+#      coals, a teepee of round bark logs with birch-bark curls and kindling at its foot ("PitFlame" marks the fire), a
+#      little stack of spare logs, and three log-round seats ("PitSeat0..2"): bark ridges, end grain with rings and a
+#      crack, two with a cushion of snow, one with a folded wool blanket.
 x = 15
 fp = item('Prop_firepit', x)
-STONE, STONED, ASH, CHAR, LOGEND = mat('PitStone', 0x7D8791, .95), mat('PitStoneDark', 0x5C6671, .95), mat('PitAsh', 0x2A2523, 1.0), mat('PitChar', 0x1D1816, .95), mat('PitLogEnd', 0xC59C68, .8)
-for i in range(11):
-    a = i / 11 * 2 * math.pi
-    st = ico('PitStone', .1, (x + math.cos(a) * .58, math.sin(a) * .58, .055 + (i % 3) * .008), STONE if i % 2 else STONED, scale=(1.1 + (i % 3) * .12, .9, .62), sub=1, rot=(0, 0, a * 3))
-    put(st, fp)
-    if i % 3 == 0: put(blob('PitStoneSnow', [{'co': (x + math.cos(a) * .58, math.sin(a) * .58, .1), 'r': .04, 'size': (1.5, 1.2, .4)}], SNOWW, res=.01, ratio=.5), fp)
-put(cone('PitAsh', .5, .5, .03, (x, 0, .03), ASH, verts=14), fp)
-for k, ang in enumerate((20, 80, 140)):
-    put(cone('PitLog', .045, .045, .62, (x, 0, .1 + k * .02), CHAR, verts=6, rot=(0, math.radians(90), math.radians(ang))), fp)
-# the bonfire: split logs stood up in a teepee over the charred ones, bases on a ring, tops leaning together
-BARK = mat('PitBark', 0x4A3322, .9)
-L, TIP = .82, math.asin(.3 / .82)
-for k in range(7):
-    a = k / 7 * 2 * math.pi + .2
-    mx, my = x + math.cos(a) * .15, math.sin(a) * .15
-    put(cone('PitTeepee', .05 - (k % 2) * .008, .036, L, (mx, my, .05 + L * math.cos(TIP) / 2), BARK if k % 3 else LOGEND, verts=6, rot=(TIP, 0, a - math.pi / 2)), fp)
-for k in range(5):   # kindling sticks poking out at the foot
-    a = k / 5 * 2 * math.pi + .7
-    put(cone('PitKindling', .012, .008, .3, (x + math.cos(a) * .2, math.sin(a) * .2, .1), LOGEND, verts=4, rot=(math.radians(62), 0, a - math.pi / 2)), fp)
-put(empty('PitFlame', (x, 0, .3)), fp)
+STONE, STONED, STONEL = mat('PitStone', 0x7D8791, .95), mat('PitStoneDark', 0x5C6671, .95), mat('PitStoneLight', 0x99A2AB, .95)
+ASH, ASHL, CHAR, CHARE, EMBER = mat('PitAsh', 0x2A2523, 1.0), mat('PitAshLight', 0x6F6863, 1.0), mat('PitChar', 0x1D1816, .95), mat('PitCharEnd', 0x3B2A21, .9), mat('PitEmber', 0x8A3218, .8)
+LOGEND, LRING2, BARK, BARK2, BIRCH = mat('PitLogEnd', 0xC59C68, .8), mat('PitLogRing', 0xA57C4C, .85), mat('PitBark', 0x6A4A31, .9), mat('PitBark2', 0x7A5638, .9), mat('PitBirch', 0xE6DCCB, .8)
+def rnd(i, k=1.0): return ((i * 7919 + k * 104729) % 1000) / 1000.0   # a steady scatter, the same every build
+for course, (n, rad, z0, sc) in enumerate(((16, .6, .05, 1.0), (11, .55, .12, .78))):   # the bottom course, then a smaller one sitting in its gaps
+    for i in range(n):
+        a = (i + course * .5) / n * 2 * math.pi
+        r_ = rad + (rnd(i, course) - .5) * .05
+        m = (STONE, STONED, STONEL)[(i * 2 + course) % 3]
+        put(ico('PitStone', .1 * sc * (.85 + rnd(i, 3 + course) * .35), (x + math.cos(a) * r_, math.sin(a) * r_, z0 + rnd(i, 5) * .015), m,
+                scale=(1.15 + rnd(i, 7) * .2, .85 + rnd(i, 9) * .15, .62 + rnd(i, 11) * .12), sub=1, rot=(rnd(i, 13) * .4, rnd(i, 15) * .3, a + rnd(i, 17))), fp)
+        if course == 0 and i % 2 == 0:   # snow lies on the outer, cooler side of every other stone
+            put(blob('PitStoneSnow', [{'co': (x + math.cos(a) * (r_ + .03), math.sin(a) * (r_ + .03), z0 + .06), 'r': .045, 'size': (1.5, 1.1, .4)}], SNOWW, res=.016, ratio=.5), fp)
+put(cone('PitAsh', .5, .52, .03, (x, 0, .025), ASH, verts=16), fp)
+put(ico('PitAshMound', .3, (x + .02, -.01, .02), ASHL, scale=(1.15, 1.0, .13), sub=1, rot=(0, 0, .4)), fp)   # a low faceted heap of pale ash
+for k, ang in enumerate((20, 80, 140)):   # charred logs across the bed, burnt dark at the ends
+    rr = .05 - k * .004
+    put(cone('PitLog', rr, rr * .9, .6, (x, 0, .07 + k * .03), CHAR, verts=8, rot=(0, math.radians(90), math.radians(ang))), fp)
+    for sd in (1, -1):
+        ex, ey = math.cos(math.radians(ang)) * .3 * sd, math.sin(math.radians(ang)) * .3 * sd
+        put(cone('PitLogEnd', rr * .92, rr * .92, .01, (x + ex, ey, .07 + k * .03), CHARE, verts=8, rot=(0, math.radians(90), math.radians(ang))), fp)
+for i in range(6):   # coals and a few dull embers in the ash
+    a = i * 2.4; r_ = .12 + rnd(i, 21) * .26
+    put(ico('PitCoal', .028 + rnd(i, 23) * .02, (x + math.cos(a) * r_, math.sin(a) * r_, .045), EMBER if i % 3 == 0 else CHAR, scale=(1.3, 1.0, .6), sub=1, rot=(0, 0, a)), fp)
+L, TIP = .84, math.asin(.3 / .84)   # the bonfire: round logs stood up in a teepee, bases on a ring, tops leaning together
+for k in range(6):
+    a = k / 6 * 2 * math.pi + .2
+    rr = .045 + rnd(k, 31) * .012
+    mx, my = x + math.cos(a) * .16, math.sin(a) * .16
+    put(cone('PitTeepee', rr, rr * .72, L, (mx, my, .05 + L * math.cos(TIP) / 2), BARK if k % 2 else BARK2, verts=7, rot=(TIP, 0, a - math.pi / 2)), fp)
+for k in range(7):   # kindling and curls of birch bark tucked in at the foot
+    a = k / 7 * 2 * math.pi + .7
+    put(cone('PitKindling', .012, .007, .3, (x + math.cos(a) * .21, math.sin(a) * .21, .1), LOGEND if k % 2 else BARK2, verts=4, rot=(math.radians(60), 0, a - math.pi / 2)), fp)
 for k in range(3):
-    a = math.radians(200 + k * 70) if False else math.radians(90 + k * 120 + 30)
+    a = k / 3 * 2 * math.pi + 1.1
+    put(torus('PitBirchCurl', .035, .009, (x + math.cos(a) * .12, math.sin(a) * .12, .07), BIRCH, rot=(math.radians(90), 0, a), seg=7, ring=3), fp)
+put(empty('PitFlame', (x, 0, .3)), fp)
+sa = math.radians(60)   # spare logs stacked against the ring, between two seats: bark, end grain and a ring at each end
+for k, (u, h) in enumerate(((-.075, 0), (.075, 0), (0, .12))):
+    rr = .065 + rnd(k, 41) * .01; L2 = .5
+    cx, cy = x + math.cos(sa) * .92 + math.cos(sa + math.pi / 2) * 0, math.sin(sa) * .92
+    ox, oy = math.cos(sa) * u, math.sin(sa) * u   # side by side, across the radius
+    rot = (0, math.radians(90), sa + math.pi / 2)
+    put(cone('PitSpareLog', rr, rr * .97, L2, (cx + ox, cy + oy, rr + h), BARK if k % 2 else BARK2, verts=9, rot=rot), fp)
+    tx, ty = math.cos(sa + math.pi / 2), math.sin(sa + math.pi / 2)
+    for sd in (1, -1):
+        e = sd * (L2 / 2 + .001)
+        put(cone('PitSpareEnd', rr * .9, rr * .9, .012, (cx + ox + tx * e, cy + oy + ty * e, rr + h), LOGEND, verts=9, rot=rot), fp)
+        put(torus('PitSpareRing', rr * .5, .006, (cx + ox + tx * (e + sd * .007), cy + oy + ty * (e + sd * .007), rr + h), LRING2, rot=rot, seg=7, ring=3), fp)
+put(blob('PitSpareSnow', [{'co': (x + math.cos(sa) * .92, math.sin(sa) * .92, .26), 'r': .07, 'size': (2.0, 1.2, .3)}], SNOWW, res=.018, ratio=.5), fp)
+SEATB, RIDGE = mat('PitSeatBark', 0x74513A, .9), mat('PitSeatRidge', 0x4F3726, .95)
+for k in range(3):
+    a = math.radians(90 + k * 120 + 30)
     sx_, sy_ = x + math.cos(a) * 1.5, math.sin(a) * 1.5
     seat = empty('PitSeat%d' % k, (sx_, sy_, 0)); put(seat, fp)
-    put(cone('PitSeatLog', .21, .24, .4, (sx_, sy_, .2), WDD, verts=9), seat)
-    put(cone('PitSeatTop', .205, .205, .02, (sx_, sy_, .405), LOGEND, verts=9), seat)
-    put(blob('PitSeatSnow', [{'co': (sx_ + .02, sy_, .42), 'r': .09, 'size': (1.4, 1.4, .3)}], SNOWW, res=.01, ratio=.5), seat)
+    put(cone('PitSeatLog', .215, .245, .4, (sx_, sy_, .2), SEATB, verts=12), seat)
+    for j in range(7):   # rough bark ridges running up the round
+        b_ = j / 7 * 2 * math.pi + k
+        put(box('PitSeatRidge', (.028, .02, .36 - (j % 3) * .04), (sx_ + math.cos(b_) * .232, sy_ + math.sin(b_) * .232, .19), RIDGE, rot=(0, math.radians(3), b_)), seat)
+    put(cone('PitSeatTop', .21, .21, .02, (sx_, sy_, .405), LOGEND, verts=12), seat)
+    for rr in (.08, .15):   # the end grain's growth rings
+        put(torus('PitSeatRing', rr, .005, (sx_, sy_, .416), LRING2, seg=10, ring=3), seat)
+    put(box('PitSeatCrack', (.15, .008, .006), (sx_ + .05, sy_, .417), RIDGE, rot=(0, 0, a + .6)), seat)
+    if k == 1:   # a folded wool blanket left on this one
+        put(box('PitSeatBlanket', (.3, .26, .05), (sx_, sy_, .44), WOOL, bevel=.02, rot=(0, 0, a + .3)), seat)
+        put(box('PitSeatBlanketStripe', (.302, .03, .052), (sx_, sy_, .44), WOOLS, rot=(0, 0, a + .3)), seat)
+        put(box('PitSeatBlanketFold', (.28, .035, .16), (sx_ + math.cos(a + .3 + math.pi / 2) * .262, sy_ + math.sin(a + .3 + math.pi / 2) * .262, .36), WOOL, bevel=.012, rot=(math.radians(8), 0, a + .3)), seat)   # the end hanging over the edge
+    else:
+        put(blob('PitSeatSnow', [{'co': (sx_ + .03, sy_ - .02, .425), 'r': .08, 'size': (1.5, 1.3, .3)}, {'co': (sx_ - .08, sy_ + .06, .42), 'r': .05, 'size': (1.3, 1.2, .3)}], SNOWW, res=.016, ratio=.5), seat)
 
 # ---- boulders and a berry shrub, half-buried in snow: three boulder shapes and a shrub, each with a cap of snow
 ROCK, ROCKD, BUSH, BUSHD, BERRY = mat('BoulderGrey', 0x6F7C8C, .95), mat('BoulderDark', 0x56626F, .95), mat('ShrubGreen', 0x335A3F, .95), mat('ShrubDark', 0x264630, .95), mat('ShrubBerry', 0xC0392B, .6)
