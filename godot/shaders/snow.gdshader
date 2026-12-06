@@ -141,7 +141,9 @@ void fragment() {
 	vec3 tint = mix(vec3(0.95, 0.97, 1.0), vec3(0.99, 0.955, 1.0), smoothstep(0.4, 0.8, n1));   // cool blue into a little lavender
 	tint = mix(tint, vec3(0.955, 0.96, 0.965), smoothstep(0.55, 0.85, n2) * 0.55);              // and grey in places
 	vec3 bc = mode == 2 ? mix(mix(base_color.rgb, drive_color.rgb, v_mat.x), slush_color.rgb, v_mat.y) : base_color.rgb;
-	vec3 alb = bc * (use_vertex_color ? COLOR.rgb : vec3(1.0)) * tint * (0.985 + n3 * 0.03) * tex;
+	// the porch/path cells' vertex colours are sRGB like base_color; raw, they came out far whiter than the yard beside them
+	vec3 vc = use_vertex_color ? pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)) : vec3(1.0);
+	vec3 alb = bc * vc * tint * (0.985 + n3 * 0.03) * tex;
 	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no terrain here (yet)
 	// trails: pressed snow a little darker and bluer and smoother, the rim a touch brighter, the normal bent along the
 	// dent; two layers of noise shift the read so the edges look ragged, not like a stamp
