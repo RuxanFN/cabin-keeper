@@ -252,8 +252,9 @@ for sz in (1, -1):                 # +1 = front (toward the porch)
     sn.rotation_euler = (th, 0, 0); select_only(sn); bpy.ops.object.transform_apply(rotation=True)
     sn.location = g(0, cy + .18, sz * (run / 2 + .02)); shell.append(sn)
     eave_y, eave_z = PEAK - rise - .02, sz * (run + .03)
-    shell.append(eave_lip('EaveSnow', -4.55, 4.55, eave_y + .1, eave_z, .1, seed=sz * 2.0))
-    icicle_run('Icicle', -4.45, 4.45, eave_y + .03, eave_z, .26, shell)
+    if sz < 0:   # the front eave sits under the porch roof: a snow lip and icicles there read as a second row over the door
+        shell.append(eave_lip('EaveSnow', -4.55, 4.55, eave_y + .1, eave_z, .1, seed=sz * 2.0))
+        icicle_run('Icicle', -4.45, 4.45, eave_y + .03, eave_z, .26, shell)
     for i in range(6):     # rafter tails under the eaves
         x = -3.9 + i * 1.56
         shell.append(gsoft('Rafter', x - .06, x + .06, eave_y - .05, eave_y + .07, sz * 3.25 - .2, sz * 3.25 + .2, M['Beam'], bevel=.01, segs=1))

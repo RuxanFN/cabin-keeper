@@ -33,9 +33,9 @@ func _ready() -> void:
 	rocker = put("Prop_rocker", -.85, 4.15, .1, 1.0, .07)
 	_box(-1.2, -.5, 3.85, 4.5)   # the rocker is a seat the porch seats use (port PR for sitting); for now it blocks
 	put("Prop_bootmat", 2.0, 3.55, 0.0, 1.0, .07)
-	for x in [-2.2, 2.2]:
-		put("Prop_icicles", x, 5.4, 0.0, 1.0, 2.34)
 	chimes = put("Prop_chimes", 3.5, 4.55, 0.0, 1.0, 2.507)
+	put("Prop_doghouse", 6.3, 0.6, -0.35)   # 2.0 only: a doghouse by the east wall, its door turned toward the front yard
+	_box(5.8, 6.8, 0.1, 1.1)
 	put("Prop_pathstones", 2.35, 8.225)   # 1.0 placeProp: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
 	for s in SPOTS:
 		if Vector2(s[1] - 7.5, s[2] - 10.0).length() < 3.6:

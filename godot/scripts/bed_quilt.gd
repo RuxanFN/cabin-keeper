@@ -132,30 +132,34 @@ static func _quilt() -> ArrayMesh:
 
 
 static func _pillow(w: float, h: float, d: float) -> ArrayMesh:
+	# a stuffed pillow: two cloth faces sewn at a seam all round, fullest in the middle and thinning to the seam, the
+	# edges drawn in a little between the corners, which pinch out; a soft dent on top where a head has lain.
+	# (1.0's pillowGeo with its dished middle read as a tray with a rim.)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 14
-	var cols := 24
-	var pts: Array = []
-	for r in rows + 1:
-		var th := PI * r / rows
-		for c in cols + 1:
-			var ph := TAU * c / cols
-			var x := -cos(ph) * sin(th)
-			var y := cos(th)
-			var z := sin(ph) * sin(th)
-			var bx := signf(x) * pow(absf(x), 0.55)
-			var bz := signf(z) * pow(absf(z), 0.55)
-			var puff := 1.0 - 0.45 * pow(maxf(absf(bx), absf(bz)), 4.0)
-			var dip := 1.0 - 0.18 * exp(-(bx * bx + bz * bz) * 3.0)
-			pts.append(Vector3(bx * w / 2.0, y * h / 2.0 * puff * (dip if y > 0.0 else 1.0), bz * d / 2.0))
-	for r in rows:
-		for c in cols:
-			var a: Vector3 = pts[r * (cols + 1) + c]
-			var b: Vector3 = pts[r * (cols + 1) + c + 1]
-			var e: Vector3 = pts[(r + 1) * (cols + 1) + c]
-			var f: Vector3 = pts[(r + 1) * (cols + 1) + c + 1]
-			for v in [a, e, b, b, e, f]:
-				st.add_vertex(v)
+	st.set_smooth_group(0)
+	var n := 22
+	for side: float in [1.0, -1.0]:
+		var pts: Array = []
+		for j in n + 1:
+			for i in n + 1:
+				var u := -1.0 + 2.0 * i / n
+				var v := -1.0 + 2.0 * j / n
+				var x := u * w / 2.0 * (1.0 - 0.07 * (1.0 - v * v))   # the edges drawn in between the corners
+				var z := v * d / 2.0 * (1.0 - 0.09 * (1.0 - u * u))
+				var full := pow(maxf(0.0, 1.0 - u * u), 0.42) * pow(maxf(0.0, 1.0 - v * v), 0.42)
+				var y: float = side * h / 2.0 * full
+				if side > 0.0:
+					y *= 1.0 - 0.07 * exp(-((u + 0.1) * (u + 0.1) * 1.6 + v * v * 2.2))   # the head's dent, soft and off-centre
+					y += 0.004 * sin(u * 9.0 + v * 4.0) * full   # a crumple or two
+				pts.append(Vector3(x, y, z))
+		for j in n:
+			for i in n:
+				var a: Vector3 = pts[j * (n + 1) + i]
+				var b: Vector3 = pts[j * (n + 1) + i + 1]
+				var c: Vector3 = pts[(j + 1) * (n + 1) + i]
+				var e: Vector3 = pts[(j + 1) * (n + 1) + i + 1]
+				for q in ([a, c, b, b, c, e] if side > 0.0 else [a, b, c, b, e, c]):
+					st.add_vertex(q)
 	st.generate_normals()
 	return st.commit()

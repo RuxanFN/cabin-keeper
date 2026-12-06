@@ -246,6 +246,23 @@ func _ready() -> void:
 					else:
 						cam.look_at_from_position(g.head.global_position + g.global_basis.z.normalized() * 1.1 + g.global_basis.x.normalized() * 0.5 - Vector3(0, 0.2, 0), g.head.global_position - Vector3(0, 0.5, 0))
 					await _snap("%s_%s_t%.1f.png" % [e[1], e[2], tw])
+		if OS.get_environment("QA_CARD") != "":   # stand the keeper in front of the first guest with the HUD on: their wish card
+			var g0: Guest = people[0][0]
+			if g0.needs.is_empty():
+				g0.needs = {"food": {"t": 50.0, "max": 60.0, "done": false, "failed": false}, "cold": {"t": 12.0, "max": 60.0, "done": false, "failed": false}, "cocoa": {"t": 0.0, "max": 60.0, "done": true, "failed": false}}
+			print("QA CARD needs %s" % [g0.needs])
+			if hud is CanvasItem:
+				hud.visible = true
+			var pl: Node3D = get_parent().get_node("Player")
+			var hp: Vector3 = g0.head.global_position - Vector3(0, 0.2, 0)
+			var eye := hp + g0.global_basis.z.normalized() * 1.4 + Vector3(0, 0.45, 0)
+			pl.global_position = eye - Vector3(0, pl.cam.position.y, 0)
+			pl.rotation = Vector3(0, atan2(-(hp.x - eye.x), -(hp.z - eye.z)), 0)
+			pl.cam.rotation.x = atan2(hp.y - eye.y, Vector2(hp.x - eye.x, hp.z - eye.z).length())
+			pl.cam.make_current()
+			await get_tree().create_timer(1.0).timeout
+			print("QA CARD target %s" % [pl.get("_target")])
+			await _snap("card.png")
 		for e in people:
 			if e[2] == "arrive":
 				gm.convo.start(e[0], ["(happy) I can't knit blankets for everyone. But you can.", "(curious) It would mean a great deal."])
@@ -312,6 +329,31 @@ func _ready() -> void:
 			print("QA GATE trip %d after: open %.2f, clacks %d" % [trip, fence.open, int(Sfx.played.get("thock", 0))])
 		get_tree().quit()
 		return
+	if OS.get_environment("QA_DECOR") != "":   # decorate for the views, "cat=id,...", e.g. curt=plaid
+		var kv := OS.get_environment("QA_DECOR").split("=")
+		for dn in get_tree().root.find_children("*", "", true, false):
+			if dn is Decor:
+				dn.apply({"cat": kv[0], "id": kv[1]})
+	if OS.get_environment("QA_INBOX") != "":   # every shown mesh whose bounds reach into an inn box "x0,y0,z0,x1,y1,z1": what could cast a shadow there
+		var b := OS.get_environment("QA_INBOX").split(",")
+		var box := AABB(Vector3(float(b[0]), float(b[1]), float(b[2])), Vector3(float(b[3]) - float(b[0]), float(b[4]) - float(b[1]), float(b[5]) - float(b[2])))
+		for mi in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+			var m := mi as GeometryInstance3D
+			if not m.is_visible_in_tree() or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				continue
+			var wb: AABB = inn.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+			if wb.intersects(box):
+				print("QA INBOX %s %s" % [m.get_path(), wb])
+	if OS.get_environment("QA_NOSHADOW") != "":   # that light's shadows off, to tell a shadow from a dark material
+		(inn.find_child(OS.get_environment("QA_NOSHADOW"), true, false) as Light3D).shadow_enabled = false
+	if OS.get_environment("QA_MESHES") != "":   # each mesh under a node: its layers, mirroring and mean world normal (which way it faces)
+		for mi in inn.find_child(OS.get_environment("QA_MESHES"), true, false).find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			var nsum := Vector3.ZERO
+			var arr: Array = m.mesh.surface_get_arrays(0)
+			for nv in (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array):
+				nsum += nv
+			print("QA MESH %s layers %d det %.2f normal %s mat %s" % [m.name, m.layers, m.global_basis.determinant(), (m.global_basis * nsum).normalized(), m.get_active_material(0).resource_name if m.get_active_material(0) else "-"])
 	if OS.get_environment("QA_LIGHTS") != "":   # every light within 3 m of an inn point "x,y,z": what lights a spot
 		var p := OS.get_environment("QA_LIGHTS").split(",")
 		var at: Vector3 = inn.to_global(Vector3(float(p[0]), float(p[1]), float(p[2])))

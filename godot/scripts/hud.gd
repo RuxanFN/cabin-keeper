@@ -29,6 +29,7 @@ func _ready() -> void:
 	root.add_child(_parts)
 	_parts.add_child(HudTop.new())   # night, weather, coins, survival warnings (`.hud .clock`)
 	_parts.add_child(HudBars.new())   # Fire / Cabin / You (`.hud .meters`)
+	_parts.add_child(HudGuestCard.new())   # the looked-at guest's wishes (`#gcard`)
 	var hotbar := HudHotbar.new()   # what is in your hands (`.hands`)
 	_parts.add_child(hotbar)
 	_keys = HudKeys.new()

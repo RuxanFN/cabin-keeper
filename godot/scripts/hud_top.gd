@@ -16,6 +16,8 @@ var _weather_icon: TextureRect
 var _weather: Label
 var _dots: Dots
 var _coins: Label
+var _guests_row: Control
+var _guests: Label
 var _kind := ""
 
 
@@ -91,6 +93,14 @@ func _init() -> void:
 	c.add_child(coin)
 	_coins = UiStyle.label(UiStyle.UI_700, 12, COIN_TEXT, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	c.add_child(_coins)
+	# 2.0 (Christian): how many of tonight's guests are still to come, under the coins, same style
+	var gr := _row()
+	var gi := _icon(20)
+	gi.texture = load("res://assets/px/house.png")
+	gr.add_child(gi)
+	_guests = UiStyle.label(UiStyle.UI_700, 12, Color("F3E3CC"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	gr.add_child(_guests)
+	_guests_row = gr.get_parent()
 	# #chores
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 14)
@@ -141,3 +151,9 @@ func _process(_dt: float) -> void:
 		_dots.on = on
 		_dots.queue_redraw()
 	_coins.text = "%d coins" % int(GameState.g.get("coins", 0))
+	var gm := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	_guests_row.visible = gm != null and not gm.guests.is_empty()
+	if _guests_row.visible:
+		var all: int = gm.guests.size()
+		var left: int = gm.guests.filter(func(g): return is_instance_valid(g) and (g.state == "none" or g.state == "knocking")).size()
+		_guests.text = ("%d of %d guests still to come" % [left, all]) if left > 0 else ("Your guest is in" if all == 1 else "All %d guests are in" % all)
