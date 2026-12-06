@@ -7,8 +7,9 @@ Town pieces for the Godot 2.0 spike (godot/): a street, a car that parks, a stre
 town_shop.glb), so each Godot scene instances only its own model. Godot imports the .glb directly (no glb_to_json step). Metres, Blender Z up; the glTF export turns
 +Z into Godot's up and -Y into Godot's +Z.
 
-  Town_street  40 m of snowy road along X: asphalt, lane dashes, parking bays on the -Y side (Godot +Z, the building
-               side), curbs, sidewalks (top at .15), plowed snow banks and the snowy ground beyond.
+  Town_street  40 m of plowed winter street along X: crowned asphalt with its own texture set (albedo, roughness, normal),
+               gutters, bevelled kerbs, manholes and drains, wet ruts, faded lane paint, parking bays on the -Y side (Godot +Z,
+               the building side), sidewalks (top at .15), snow in the gutters, plowed banks and the snowy ground beyond.
   Town_car     a little station wagon, front toward Blender +Y (Godot -Z, Godot's forward). "WheelFL/FR/BL/BR" are
                pivots at each axle so the game can spin them; "DriverOut" marks where the driver steps out (right side, by the curb).
   Town_lamp    a street lamp; "LampLight" marks the bulb.
@@ -43,24 +44,201 @@ def wheel(name, at, r, w, m, verts=12):
 SNOW, SNOWD = mat('Snow', 0xEEF2F8, .9), mat('SnowDirty', 0xC9CCD2, .95)
 
 # ---------------------------------------------------------------- the street
+# A plowed winter street. The asphalt has a texture set made here (asphalt_tex: albedo, roughness and normal, 2048 px
+# for 4 m, tileable along the street, the whole 6.4 m across): aggregate grain, darker fresh patches, tar-sealed cracks. The mesh is crowned (5 cm at the
+# centre), with a gutter channel at each kerb. The tile spans the whole width, so it carries the lighter worn tyre lanes and
+# the frosty edges too, and reads mid-grey, not black. On top: wet ruts that catch the lamps, faded and chipped lane paint, snow in the
+# gutters and against the kerbs, bevelled stone kerbs, two manhole covers and four storm drains, all modelled (no decals).
+# Its west end meets the mountain road (build_road.py), whose last 40 m wear from packed snow to slush over this asphalt.
+import numpy as np
 x = 0
 st = item('Town_street', x)
-ASPH, DASH, CURB, WALK = mat('Asphalt', 0x3A3B42, .92), mat('LaneDash', 0xE9D9A6, .7), mat('Curb', 0x8B8A88, .85), mat('Sidewalk', 0x9C9792, .9)
+DASH, CURB, WALK = mat('LaneDash', 0xC9B470, .75), mat('Curb', 0x8B8A88, .85), mat('Sidewalk', 0x9C9792, .9)
+IRON = mat('Iron', 0x4E5056, .45)
+EDGE = mat('EdgeLine', 0xD8D5CC, .75)   # the centre dash is LaneDash, faded yellow
 L = 40.0
-put(box('Road', (L, 6.4, .1), (x, 0, -.05), ASPH), st)
+TEX = 2048
+def asphalt_tex(n=TEX, seed=3):
+    # The tile is 4 m along the street (u, 2048 px) by the whole 6.4 m width (v, 3276 px, same texel size): it repeats along
+    # the street only, so the worn tyre lanes, the frosty edges and the cracks across can sit where they belong.
+    nv = int(n * 6.4 / 4.0)
+    rng = np.random.default_rng(seed)
+    fy = np.fft.fftfreq(nv)[:, None] * nv; fx = np.fft.fftfreq(n)[None, :] * n; k = np.sqrt(fx * fx + fy * fy)
+    def fnoise(scale):   # periodic (tileable) noise, features about n / scale px, -1..1
+        f = np.fft.ifft2(np.fft.fft2(rng.standard_normal((nv, n))) * np.exp(-(k / scale) ** 2)).real
+        return f / (np.abs(f).max() + 1e-9)
+    grain = fnoise(900) * .6 + fnoise(1400) * .4           # aggregate: a few px
+    stones = fnoise(500)
+    patch = np.clip((fnoise(4) * 1.0 + fnoise(10) * .5 - .3) * 5, 0, 1)   # fresh patches, a metre or so across
+    macro = fnoise(2.5) * .06                               # big soft blotches, so the 4 m repeat does not show
+    y = (np.arange(nv)[:, None] + .5) / nv * 6.4 - 3.2       # metres across the street (v runs -Y to +Y)
+    lane = np.minimum(np.abs(np.abs(y) - .85), np.abs(np.abs(y) - 2.35))
+    worn = np.exp(-(lane / .42) ** 2)                       # the tyre-polished band, soft at its edges
+    wet = np.exp(-(lane / .2) ** 2) * np.clip(.75 + fnoise(3) * .4 + fnoise(40) * .15, 0, 1)   # wet wheel tracks: blurred, broken up along the street
+    edge = np.clip((np.abs(y) - 2.45) / .6, 0, 1)            # frost toward the gutters
+    alb = .5 + grain * .06                                  # sRGB: frosted winter asphalt reads mid-grey
+    alb = np.where(stones > .45, .64 + stones * .1, alb)    # pale stones
+    alb = np.where(stones < -.5, .34, alb)                  # dark stones
+    alb = alb * (1 - .08 * patch) * (1 + macro) * (1 + .08 * worn) * (1 - .17 * wet) + .22 * edge * (1 - alb)
+    rough = .86 + grain * .04 - .1 * patch - .08 * worn - .42 * wet
+    height = (grain * .35 + np.clip(stones, .3, 1) * .6 - patch * .25) * (1 - .6 * wet)   # wet tracks are smoother
+    tar = np.zeros((nv, n))
+    yy, xx = np.mgrid[-4:5, -4:5]; dist = np.sqrt(yy * yy + xx * xx)
+    for c in range(5):   # tar-sealed cracks: a few wandering lines, thickest in the middle and tapering to nothing
+        p = rng.uniform(0, (nv, n), 2); a = rng.uniform(0, math.tau); steps = int(rng.uniform(150, 520)); wid = rng.uniform(1.6, 3.4)
+        for step in range(steps):
+            a += rng.normal(0, .05); p += (math.cos(a) * 2.0, math.sin(a) * 2.0)
+            r = wid * math.sin(math.pi * step / steps) ** .6 * (.75 + .25 * math.sin(step * .07))   # 3 mm px: up to ~2 cm
+            ix = (np.arange(-4, 5) + int(p[0])) % nv; iy = (np.arange(-4, 5) + int(p[1])) % n
+            tar[np.ix_(ix, iy)] = np.maximum(tar[np.ix_(ix, iy)], np.clip(r + .5 - dist, 0, 1))   # anti-aliased disc
+    alb = alb + (.36 - alb) * tar; rough = rough + (.45 - rough) * tar; height = height + tar * .12   # dark grey tar, not black
+    gx = np.roll(height, -1, 0) - np.roll(height, 1, 0); gy = np.roll(height, -1, 1) - np.roll(height, 1, 1)
+    nrm = np.stack([-gx * 1.6, -gy * 1.6, np.ones_like(gx)], -1); nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+    def image(name, rgb, data):
+        im = bpy.data.images.new(name, n, nv, alpha=False, is_data=data)   # Blender rows run bottom up: row 0 is v 0 (-Y)
+        if data: im.colorspace_settings.name = 'Non-Color'   # before the pixels, or the exporter reads the data maps back as black
+        px = np.ones((nv, n, 4), np.float32); px[..., :3] = rgb
+        im.pixels.foreach_set(px.ravel()); im.update()
+        im.file_format = 'WEBP'; im.pack(); return im
+    srgb = np.clip(alb, 0, 1)[..., None].repeat(3, -1) * np.array([.98, 1.0, 1.04])
+    return (image('AsphaltAlbedo', srgb, False), image('AsphaltRough', np.clip(rough, 0, 1)[..., None].repeat(3, -1), True),
+            image('AsphaltNormal', nrm * .5 + .5, True))
+def asphalt_mat():
+    alb, rough, nrm = asphalt_tex()
+    m = bpy.data.materials.new('Asphalt'); m.use_nodes = True
+    nt = m.node_tree; bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = alb
+    tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = rough
+    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = nrm
+    sep = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap')
+    nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color'])
+    nt.links.new(tr.outputs['Color'], sep.inputs['Color']); nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
+    nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
+    return m
+ASPH = asphalt_mat()
+DRAINS = ((-12.0, -1), (4.0, -1), (-2.0, 1), (14.0, 1))
+def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
+def crown(px, py):   # the road's top at street (x, Blender y): 5 cm crown, a gutter channel at each kerb, flat where it meets the road
+    e = float(np.clip((px + L / 2) / 5.0, 0, 1)); e = e * e * (3 - 2 * e)
+    ay = abs(py)
+    z = .05 * max(0.0, 1 - (ay / 2.9) ** 2)
+    if ay > 2.9: z = -.035 * min(1.0, (ay - 2.9) / .15)
+    return z * e
+def vnz(a, b): return math.sin(a * 1.7 + b * .9) * .5 + math.sin(a * .37 - b * 1.3) * .5
+YS = [-3.2, -3.05, -2.9, -2.7, -2.35, -2.0, -1.6, -1.2, -.85, -.5, 0, .5, .85, 1.2, 1.6, 2.0, 2.35, 2.7, 2.9, 3.05, 3.2]
+DW, DY0 = .31, 2.9   # a drain's hole in the road: x +-DW round its centre, from |y| DY0 to the kerb
+XS = np.array(sorted(set(np.arange(-L / 2, L / 2 + .01, 1.0)) | {d + e for d, _ in DRAINS for e in (-DW, DW)}))
+rv, rf = [], []
+for px in XS:
+    for py in YS: rv.append((x + px, py, crown(px, py)))
+NY = len(YS)
+for i in range(len(XS) - 1):
+    for j in range(NY - 1):
+        xm, ym = (XS[i] + XS[i + 1]) / 2, (YS[j] + YS[j + 1]) / 2
+        if any(abs(xm - d) < DW and sd * ym > DY0 for d, sd in DRAINS): continue   # the drain's grate sits in this hole
+        a = i * NY + j; rf.append((a, a + NY, a + NY + 1, a + 1))
+road = poly('Road', rv, rf, ASPH)
+me = road.data
+uv = me.uv_layers.new(name='UVMap')
+for li, lp in enumerate(me.loops):   # 4 m a repeat along the street, the whole width across
+    v = me.vertices[lp.vertex_index].co
+    uv.data[li].uv = (v.x / 4.0, (v.y + 3.2) / 6.4)
+for p_ in me.polygons: p_.use_smooth = False
+put(road, st)
+# lane paint: faded, chipped dashes on the crown, two of them under snow
+pv, pf = [], []
+def flat_quad(v, f, x0, x1, y0, y1, dz):
+    n = len(v); v += [(x0, y0, crown(x0 - x, y0) + dz), (x1, y0, crown(x1 - x, y0) + dz), (x1, y1, crown(x1 - x, y1) + dz), (x0, y1, crown(x0 - x, y1) + dz)]
+    f.append((n, n + 1, n + 2, n + 3))
+import random as _r
+rr = _r.Random(9)
 for k in range(14):
-    put(box('Dash', (1.4, .12, .01), (x - L / 2 + 1.5 + k * 2.9, 0, .004), DASH), st)
-for k in range(6):   # parallel-parking ticks along the shop-side curb, 5.5 m apart
-    put(box('BayLine', (.1, 1.9, .01), (x - 13.75 + k * 5.5, -2.25, .004), DASH), st)
+    if k in (4, 10): continue
+    x0 = x - L / 2 + 1.5 + k * 2.9 - .7; t = x0
+    while t < x0 + 1.4:   # chips: short pieces with gaps
+        seg = rr.uniform(.15, .5); 
+        if rr.random() > .2: flat_quad(pv, pf, t, min(t + seg, x0 + 1.4), -.06 + rr.uniform(0, .015), .06 - rr.uniform(0, .015), .003)
+        t += seg + rr.uniform(.02, .08)
+put(poly('Dash', pv, pf, DASH), st)
+ev, ef = [], []
+for sy in (-1, 1):   # white edge lines, chipped, and lost under the plowed snow in places
+    t = x - L / 2
+    while t < x + L / 2 - .1:
+        seg = rr.uniform(.3, 1.6)
+        if rr.random() > .3 and not near_drain(t - x, sy, .9): flat_quad(ev, ef, t, min(t + seg, x + L / 2), sy * 2.72 - .05, sy * 2.72 + .05, .003)
+        t += seg + (rr.uniform(.6, 2.2) if rr.random() < .25 else rr.uniform(.02, .1))
+put(poly('EdgeLine', ev, ef, EDGE), st)
+# bevelled stone kerbs, a block a metre long, joined into one mesh a side
+def joined(parts, name):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in parts: o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join()
+    o = bpy.context.active_object; o.name = name; return o
 for s in (-1, 1):
-    put(box('Curb', (L, .2, .16), (x, s * 3.3, .07), CURB, bevel=.02), st)
+    kv, kf = [], []
+    for k in range(int(L)):   # bevelled stone kerb blocks (a chamfer on the street-side top edge), small joints between them
+        x0, x1 = x - L / 2 + k + .008, x - L / 2 + k + .992; dz = rr.uniform(-.004, .004)
+        prof = [(3.2, -.04), (3.2, .135), (3.235, .17), (3.4, .17), (3.4, -.04)]
+        n = len(kv)
+        for xx in (x0, x1):
+            kv += [(xx, s * py, pz + dz) for py, pz in prof]
+        m_ = len(prof)
+        for q in range(m_ - 1):
+            f_ = (n + q, n + q + 1, n + m_ + q + 1, n + m_ + q); kf.append(f_ if s > 0 else f_[::-1])
+        e0, e1 = tuple(range(n, n + m_)), tuple(range(n + m_, n + 2 * m_))
+        kf += [e0[::-1] if s > 0 else e0, e1 if s > 0 else e1[::-1]]
+    put(poly('Curb', kv, kf, CURB), st)
     put(box('Sidewalk', (L, 2.4, .15), (x, s * 4.6, .075), WALK), st)
     put(box('Ground', (L, 10, .12), (x, s * 10.8, .06), SNOW), st)
-    put(box('Slush', (L, .45, .012), (x, s * 2.98, .006), SNOWD), st)
+    # snow in the gutter, packed against the kerb (thin on the parking side, deeper on the far side)
+    sv2, sf2 = [], []
+    cols_ = [c for c in np.arange(-L / 2, L / 2 + .01, .5)]
+    for c in cols_:   # snow packed into the gutter against the kerb: a lumpy wedge, open over the drains
+        dd = min([abs(c - d) for d, sd in DRAINS if sd == s] + [9.0])
+        f = float(np.clip((dd - .45) / 1.2, 0, 1)); f = f * f * (3 - 2 * f)   # the wedge thins to nothing at a drain: no hard slab end
+        h = f * ((.07 if s < 0 else .12) + .06 * vnz(c * 1.9, s) + .03 * rr.random())
+        w = f * (.18 + .12 * max(0.0, vnz(c * .7, s + 2)))
+        sv2 += [(x + c, s * (3.2 - w - .06), crown(c, 3.2 - w - .06) + .002), (x + c, s * (3.2 - w * .45), -.03 + h * .8), (x + c, s * 3.2, -.035 + h)]
+    for c in range(len(cols_) - 1):
+        if near_drain((cols_[c] + cols_[c + 1]) / 2, s, .6): continue   # clear over the drains
+        for r_ in range(2):
+            a_ = c * 3 + r_; f_ = (a_, a_ + 3, a_ + 4, a_ + 1); sf2.append(f_ if s < 0 else f_[::-1])
+    put(poly('GutterSnow', sv2, sf2, SNOW), st)
     # plowed banks along the far curb only, so the parking bays stay clear on the shop side
     if s > 0:
-        put(blob('Bank', [{'co': (x - L / 2 + .8 + k * 1.3, s * 3.0, .05), 'r': .32 + .08 * ((k * 7) % 3), 'size': (2.2, 1.0, .5)} for k in range(30)], SNOW, res=.06, ratio=.5), st)
+        put(blob('Bank', [{'co': (x - L / 2 + .8 + k * 1.3, s * 2.98, .0), 'r': .3 + .06 * ((k * 7) % 3), 'size': (2.2, .7, .55)} for k in range(30)
+                          if not near_drain(-L / 2 + .8 + k * 1.3, s, 1.1)], SNOW, res=.06, ratio=.5), st)   # inside the kerb face (y 3.2): nothing pokes out over it
+    else:
+        put(blob('Bank', [{'co': (x + sx * (L / 2 - .8 - k * 1.2), s * 2.98, .0), 'r': .26 + .05 * (k % 2), 'size': (2.0, .7, .55)}
+                          for sx in (-1, 1) for k in range(3)], SNOW, res=.06, ratio=.5), st)
     if s > 0: put(blob('WalkDrift', [{'co': (x - L / 2 + 1 + k * 2.6, s * 5.85, .15), 'r': .22 + .06 * ((k * 5) % 3), 'size': (2.6, 1.0, .45)} for k in range(15)], SNOW, res=.05, ratio=.5), st)
+# manhole covers, flush with the crown (tilted to its slope): a cast ring, cross bars and a lifting slot
+BARS = mat('IronWorn', 0x6E7076, .35)   # the raised pattern is polished by tyres
+for (mx, my) in ((-6.0, 1.6), (9.0, -1.6)):
+    z0 = crown(mx, my); tilt = math.atan2(crown(mx, my + .1) - crown(mx, my - .1), .2)
+    parts = [cone('Manhole', .33, .33, .03, (x + mx, my, z0 - .013), IRON, verts=20), cone('ManholeRing', .29, .29, .004, (x + mx, my, z0 + .003), IRON, verts=20)]
+    parts += [box('ManholeBar', (.5, .05, .004), (x + mx, my + d, z0 + .003), BARS) for d in (-.09, .09)]
+    parts += [box('ManholeBar', (.05, .5, .004), (x + mx + d, my, z0 + .003), BARS) for d in (-.09, .09)]
+    for o in parts: o.rotation_euler.x += tilt
+    put(joined(parts, 'Manhole'), st)
+# storm drains in the gutters: a hole in the road (above), a cast frame round it, a dark well under it and a grate of
+# bars with real gaps, the bars' tops flush with the gutter
+DARK = mat('DrainDark', 0x111214, .9)
+for (dx_, s) in DRAINS:
+    y0, y1 = s * DY0, s * 3.2; yc = (y0 + y1) / 2; ztop = crown(dx_, 3.05 * s)
+    wv, wf = [], []   # the well: four walls and a floor, open at the top
+    c = [(x + dx_ - DW, min(y0, y1)), (x + dx_ + DW, min(y0, y1)), (x + dx_ + DW, max(y0, y1)), (x + dx_ - DW, max(y0, y1))]
+    for (cx, cy) in c: wv += [(cx, cy, crown(cx - x, abs(cy) * .999) - .002), (cx, cy, ztop - .22)]   # walls meet the road's own edge: no slit
+    for k in range(4):
+        a_, b_ = 2 * k, 2 * ((k + 1) % 4); wf.append((a_, b_, b_ + 1, a_ + 1))
+    wf.append((7, 5, 3, 1))
+    parts = [poly('DrainWell', wv, wf, DARK)]
+    for ex in (-1, 1):   # the frame: a cast rim round the hole, its top just proud of the asphalt
+        parts.append(box('DrainFrame', (.05, abs(y1 - y0), .05), (x + dx_ + ex * (DW - .025), yc, ztop - .02), IRON, bevel=.006))
+    for ey in (y0, y1):
+        parts.append(box('DrainFrame', (DW * 2, .05, .05), (x + dx_, ey - s * .025 * (1 if ey == y1 else -1), ztop - .02), IRON, bevel=.006))
+    parts += [box('DrainBar', (.03, abs(y1 - y0) - .08, .04), (x + dx_ - DW + .07 + k * .068, yc, ztop - .02), IRON) for k in range(8)]
+    put(joined(parts, 'Drain'), st)
 
 # ---------------------------------------------------------------- the car
 x = 50
@@ -203,5 +381,6 @@ for rt in roots:
     bpy.ops.object.select_all(action='DESELECT')
     rt.select_set(True)
     for c in rt.children_recursive: c.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, rt.name.lower() + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, rt.name.lower() + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
+                              export_image_format='WEBP')   # Godot's JPEG decoder refused Blender's albedo/roughness
 print('TOWN_OK', len(roots))

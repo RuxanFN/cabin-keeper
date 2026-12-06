@@ -32,7 +32,14 @@ func _ready() -> void:
 			cam.current = true
 			cam.look_at_from_position(s[1], s[2])
 		await RenderingServer.frame_post_draw
-		await RenderingServer.frame_post_draw
+		for k in 3:
+			if s[1] != null:
+				cam.make_current()   # the car's chase cam takes the view when the keeper gets in (any frame): take it back
+			await RenderingServer.frame_post_draw
+		if "--nohud" in OS.get_cmdline_user_args():   # the scene alone: HUD, tutorial card and hints hidden
+			for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+				c.visible = false
+			await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(dir.path_join(s[0]))
 		img.convert(Image.FORMAT_RGBA8)

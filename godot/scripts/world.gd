@@ -16,6 +16,7 @@ const SOLID := preload("res://scripts/static_collision.gd")
 const STRIP := ["Car", "Player", "HUD", "WorldEnvironment", "Sun"]   ## a zone's own copies of what the world root has
 const PIECE := 6               ## a zone is added back in branches of about this many nodes...
 const FEED_US := 4000          ## ...for up to this long each frame
+const FADE_IN := 0.5          ## a zone (and each town piece) fades in over this many seconds, never pops in
 const HITCH_BUDGET_MS := 60.0  ## --world --check: no frame while driving may take longer than this
 const CHECK_SECONDS := 120.0
 const ROAD_HALF := 3.4         ## the car's centre stays this close to the road's centreline
@@ -32,6 +33,7 @@ var _built := {}               ## path -> the instanced zone, waiting to be adde
 var _tasks := {}               ## path -> WorkerThreadPool task instancing it
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
 var _town_in: Node3D = null    ## the town while its pieces go in; `town` once all are
+var _fading: Array = []        ## [geometry instances, start ms] fading in
 
 # autopilot (checks and road shots): the whole way from where the car starts to the town's bay
 var path: Array[Vector3] = []
@@ -71,6 +73,16 @@ func _ready() -> void:
 		_stream(ROAD)
 	if "--check" in args or "--shots" in args and "--road" in args:
 		_start_autopilot.call_deferred()
+
+
+func _exit_tree() -> void:
+	for t in _tasks.values():   # quitting while a zone is still being built on a worker thread crashed on exit
+		while not WorkerThreadPool.is_task_completed(t):
+			RenderingServer.force_sync()   # the task's mesh reads wait on the main thread's rendering queue
+			OS.delay_msec(2)
+		WorkerThreadPool.wait_for_task_completion(t)
+	for z in _built.values():
+		z.free()
 
 
 ## Ask for a zone on a worker thread; _process adds it when it is ready.
@@ -120,6 +132,7 @@ func _feed() -> void:
 		var pc: Array = _pieces.pop_front()
 		pc[0].add_child(pc[1])
 		pc[1].owner = pc[2]
+		_fade_in(pc[1])
 	if _pieces.is_empty():
 		town = _town_in
 		print("world: the town is all in at %.1f s" % (Time.get_ticks_msec() / 1000.0))
@@ -135,8 +148,31 @@ func _add_zone(p: String, z: Node3D) -> void:
 		road = z
 	var t0 := Time.get_ticks_usec()
 	add_child(z)
+	if p == ROAD and "--road" not in args:   # --road starts on it: nothing to fade
+		_fade_in(z)
 	_pending.erase(p)
 	print("world: %s streamed in at %.1f s (%.0f ms on the main thread)" % [z.name, Time.get_ticks_msec() / 1000.0, (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+## Kevin: no pop-in. Everything under `n` starts see-through and turns solid over FADE_IN (_process).
+func _fade_in(n: Node) -> void:
+	var g: Array = n.find_children("*", "GeometryInstance3D", true, false)
+	if n is GeometryInstance3D:
+		g.append(n)
+	for m in g:
+		m.transparency = 1.0
+	_fading.append([g, Time.get_ticks_msec()])
+
+
+func _fade_step() -> void:
+	var now := Time.get_ticks_msec()
+	for i in range(_fading.size() - 1, -1, -1):
+		var a := clampf((now - _fading[i][1]) / (FADE_IN * 1000.0), 0.0, 1.0)
+		for m in _fading[i][0]:
+			if is_instance_valid(m):
+				m.transparency = 1.0 - a
+		if a >= 1.0:
+			_fading.remove_at(i)
 
 
 func _drop_zone(p: String) -> void:
@@ -155,8 +191,11 @@ func _process(_dt: float) -> void:
 			_worst_ms = ms
 			_worst_at = "%.0f m along" % (path_s[_near] if path_s.size() else 0.0)
 	_last_us = now
+	if "--hour" in args:   # e.g. `-- --road --shots <dir> --hour 15`: the sky held at that hour (NightClock.sky_hour, 20 is 8 PM)
+		NightClock.hold = float(args[args.find("--hour") + 1])
 	if not _pieces.is_empty():
 		_feed()
+	_fade_step()
 	for p in _pending.keys():
 		if _pending[p] == "loading" and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
 			_pending[p] = "instancing"
@@ -288,7 +327,7 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 	elif _worst_up < 0.5:
 		_fail("the car tipped over at %.0f m along (up %.2f)" % [s, _worst_up])
 	elif _t > CHECK_SECONDS:
-		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay)" % [CHECK_SECONDS, s, total, to_end])
+		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, car at %s)" % [CHECK_SECONDS, s, total, to_end, car.global_position])
 	elif to_end < 3.0 and car.linear_velocity.length() < 0.6 and not _done:
 		_done = true
 		autopilot = false
