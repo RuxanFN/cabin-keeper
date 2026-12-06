@@ -215,21 +215,9 @@ func self_check() -> String:
 	return fail
 
 
-## Fade out, change scene, fade in: the title into the game, and sleeping. Driving never uses it (world.gd streams the road and town).
+## Fade out, the loading screen while the scene loads on a thread, fade in: the title into the game (loading_screen.gd).
+## Driving never uses it (world.gd streams the road and town).
 func travel(scene: String) -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 100
-	var fade := ColorRect.new()
-	fade.color = Color(0.05, 0.06, 0.1, 0)
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(fade)
-	add_child(layer)
-	var t := create_tween()
-	t.tween_property(fade, "color:a", 1.0, 0.6)
-	await t.finished
-	get_tree().change_scene_to_file(scene)
-	t = create_tween()
-	t.tween_property(fade, "color:a", 0.0, 0.8)
-	await t.finished
-	layer.queue_free()
+	var ls := LoadingScreen.new()
+	ls.target = scene
+	add_child(ls)
