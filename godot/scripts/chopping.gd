@@ -402,6 +402,7 @@ func _build_trees() -> void:
 		if tpl:
 			var m := tpl.duplicate() as Node3D
 			m.transform = Transform3D.IDENTITY
+			Pines.dress_node(m)
 			g.add_child(m)
 		add_child(g)
 		var body := StaticBody3D.new()   # the trunk (1.0 collider ±.38 s)

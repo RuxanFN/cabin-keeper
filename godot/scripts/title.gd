@@ -89,6 +89,7 @@ func _build_world() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
+	NightSky.grade(env, sun)   # the same render look as the game
 	add_child(YARD.instantiate())
 	var inn := INN.instantiate()
 	add_child(inn)

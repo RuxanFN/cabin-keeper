@@ -59,6 +59,7 @@ func _ready() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.fog_enabled = true
+	grade(env, sun)
 	GameState.n["live"] = true
 	add_child(Film.new())   # 1.0 film pass: grain, vignette, warm shadows (port PR 23)
 	if inn:
@@ -67,6 +68,66 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--sky-shots" in args:
 		_shots.call_deferred(args[args.find("--sky-shots") + 1])
+
+
+## The Godot render look shared by every outdoor scene (and the title): contact shade, firelight bounce, glow on the hot
+## things only, a thin volumetric haze the lamps and windows glow through, and tight moon shadows near the keeper.
+static func grade(e: Environment, key: DirectionalLight3D) -> void:
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 0.9
+	e.ssao_enabled = true            # grounds furniture, logs, boots and pines in the snow
+	e.ssao_radius = 0.9
+	e.ssao_intensity = 1.8
+	e.ssao_power = 1.4
+	e.ssao_detail = 0.6
+	e.ssao_light_affect = 0.15
+	e.ssil_enabled = true            # the fire's light bounces off the floor and log walls
+	e.ssil_radius = 3.0
+	e.ssil_intensity = 0.9
+	e.ssil_normal_rejection = 0.8
+	e.sdfgi_enabled = true           # real bounce: the hearth warms the whole room, the lit snow lifts the porch's underside
+	e.sdfgi_use_occlusion = true     # the log walls are thick, but keep the night sky out of the room
+	e.sdfgi_cascades = 4
+	e.sdfgi_min_cell_size = 0.15
+	e.sdfgi_bounce_feedback = 0.6
+	e.sdfgi_energy = 1.35
+	e.sdfgi_normal_bias = 1.1
+	e.glow_enabled = true            # only what is brighter than lit snow blooms: flames, bulbs, lit windows, lanterns
+	e.glow_normalized = true
+	e.glow_intensity = 0.9
+	e.glow_strength = 1.0
+	e.glow_bloom = 0.0
+	e.glow_hdr_threshold = 0.85
+	e.glow_hdr_scale = 1.6
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	for i in 7:
+		e.set_glow_level(i, [0.0, 0.6, 1.0, 0.8, 0.5, 0.0, 0.0][i])
+	e.volumetric_fog_enabled = true  # a faint cold haze: light shafts round the porch lamp, depth between the tree rows
+	e.volumetric_fog_density = 0.006
+	e.volumetric_fog_albedo = Color(0.82, 0.86, 1.0)
+	e.volumetric_fog_anisotropy = 0.55
+	e.volumetric_fog_length = 48.0
+	e.volumetric_fog_detail_spread = 1.6
+	e.volumetric_fog_ambient_inject = 0.25
+	e.volumetric_fog_sky_affect = 0.0
+	e.volumetric_fog_temporal_reprojection_amount = 0.92
+	e.adjustment_enabled = true
+	e.adjustment_contrast = 1.06
+	e.adjustment_saturation = 0.94   # the warm room ran hot and orange; a touch less keeps the reds as wood, not paint
+	if key:
+		key.shadow_enabled = true
+		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		key.directional_shadow_max_distance = 60.0
+		key.directional_shadow_split_1 = 0.06
+		key.directional_shadow_split_2 = 0.16
+		key.directional_shadow_split_3 = 0.4
+		key.directional_shadow_blend_splits = true
+		key.directional_shadow_fade_start = 0.85
+		key.shadow_bias = 0.04
+		key.shadow_normal_bias = 1.2
+		key.shadow_blur = 1.4
+		key.light_angular_distance = 0.6   # soft penumbra under the eaves and the pines
+		key.light_volumetric_fog_energy = 0.6
 
 
 ## `-- --inn --sky-shots <dir>`: the yard at dusk, midnight and dawn, and the hearth room at midnight, then quits.
@@ -218,7 +279,7 @@ func _build_inn_lights() -> void:
 	inn.add_child(_spill)
 	_fill = OmniLight3D.new()
 	_fill.name = "RoomFill"
-	_fill.light_color = Color(1.0, 0.7, 0.48)
+	_fill.light_color = Color(1.0, 0.76, 0.56)
 	_fill.omni_range = 9.0
 	_fill.position = FILL_AT
 	inn.add_child(_fill)
@@ -229,7 +290,7 @@ func _update_inn(t: float) -> void:
 	var soft := 0.86 + sin(t * 2.3) * 0.05 + sin(t * 5.1 + 1.3) * 0.035 + sin(t * 0.63) * 0.05   # from outside the windows breathe slowly
 	_glow.albedo_color = Color(1.0, 0.64, 0.34, (0.05 + fire * 0.26) * soft)
 	_spill.light_energy = (0.25 + fire * 1.7) * soft * 0.6
-	_fill.light_energy = (0.45 + fire * 1.5) * 0.2
+	_fill.light_energy = (0.45 + fire * 1.5) * 0.28   # 2.0: SDFGI carries the rest of the bounce
 	var hours := NightClock.sky_hour() - 12.0
 	if _min_hand:
 		_min_hand.rotation.z = -fmod(hours, 1.0) * TAU
