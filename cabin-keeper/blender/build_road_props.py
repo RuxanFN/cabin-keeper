@@ -179,6 +179,11 @@ def birch(name, h, lean, forked, seed):
 for n, h, lean, forked, seed in (('Tree_birch1', 4.4, (.03, .02), False, 3), ('Tree_birch2', 3.5, (-.08, .03), True, 9)):
     root = item(n); put(birch(n + 'Mesh', h, lean, forked, seed), root)
 
+# one mesh per prop (several materials): the game plants each kind as a MultiMesh, so a woodpile costs 5 draw calls, not 40
+for rt in roots:
+    if rt.name.startswith('Prop_'):
+        j = join([o for o in rt.children if o.type == 'MESH'], rt.name + 'Mesh'); j.parent = rt
+
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'

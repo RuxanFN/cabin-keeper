@@ -110,6 +110,14 @@ static func flake_sheet() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## The day's snowfall multiplier, faded in over the first stretch of road (the inn's own night stays as it was).
+func _day_k() -> float:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return 1.0
+	return lerpf(1.0, DriveSeed.snow_mult(), clampf((to_local(cam.global_position).z - 25.0) / 35.0, 0.0, 1.0))
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	_t += dt
@@ -121,7 +129,7 @@ func _process(dt: float) -> void:
 		"calm": a *= 0.5
 		"fog": a *= 0.7
 		"blizzard": a *= 1.15
-	a *= float(GameState.settings.get("snow", 1.0))
+	a *= float(GameState.settings.get("snow", 1.0)) * _day_k()   # the day's weather on the road (drive_seed.gd)   # the day's weather (drive_seed.gd)
 	var wsp := maxf(0.15, 0.35 + s * 2.4 + (1.4 if ev == "wind" or ev == "drift" else (2.2 if ev == "blizzard" else 0.0)) - (0.3 if ev == "calm" or ev == "clear" else 0.0))
 	var k := 1.0 - pow(0.6, dt)
 	amt += (a - amt) * k

@@ -34,9 +34,11 @@ static func dress_node(n: Node) -> void:
 static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable()) -> void:
 	var src := TREES.instantiate()
 	for kind in spots:
+		if spots[kind].is_empty():
+			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = dress(src.find_child("Tree_pine%dMesh" % kind).mesh)
+		mm.mesh = dress(src.find_child(("Tree_pine%dMesh" % kind) if kind is int else (kind + "Mesh")).mesh)   # kind: 1..4, or a node name such as "Tree_young"
 		mm.instance_count = spots[kind].size()
 		for i in spots[kind].size():
 			mm.set_instance_transform(i, spots[kind][i])

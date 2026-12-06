@@ -15,12 +15,15 @@ const ROADSIDE := preload("res://assets/models/roadside.glb")    ## build_roadsi
 const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the hare, the boulders
 const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond pieces: shore reeds and stones
 const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake, the far ridges, fog bands
+const PROPS_ROAD := preload("res://assets/models/road_props.glb")   ## build_road_props.py: clutter and birches
 const LAMP := preload("res://scenes/lamp.tscn")
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
 const SOLID := preload("res://scripts/static_collision.gd")
 const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.py BASIN, FLOOR), for the shots
 const HARE_RUN := 13.0          ## the hare hops this far across the road when the car comes...
 const HARE_NEAR := 38.0         ## ...this close
+var wildlife: RoadWildlife
+var scatter: RoadScatter       ## the day's rules and ground probe, for the wildlife too
 var _prepared := false
 var _hare: Node3D
 var _hare_from: Transform3D
@@ -35,11 +38,11 @@ func prepare_zone() -> void:
 		return
 	_prepared = true
 	_read_path()
-	_plant_trees()
 	var road_model: Node = $Ground/Road
 	for n in road_model.find_children("PropAt_*", "Node3D", true, false):
 		var parts := String(n.name).split("_")
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
+	_scatter_scenery()
 	var solid := Node3D.new()
 	solid.name = "Props"
 	solid.set_script(SOLID)
@@ -145,6 +148,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 
 func _ready() -> void:
 	prepare_zone()
+	_apply_weather()
 	_light_props()
 
 
@@ -164,6 +168,24 @@ func _read_path() -> void:
 	park_end = _local_xf($Ground/Road.find_child("ParkEnd")).origin
 	var t := _local_xf($Ground/Road.find_child("TownAt"))
 	town_at = Transform3D(Basis(Vector3.UP, t.basis.get_euler().y), t.origin)
+
+
+## The day's weather on the road (DriveSeed.weather): deep snow lightens the packed road, and fresh snow covers the old tyre tracks.
+## Falling snow follows the same seed (snowfall.gd); the drifts and how far the clutter sinks come from it in road_scatter.gd.
+func _apply_weather() -> void:
+	var w := DriveSeed.weather()
+	var road_model: Node = $Ground/Road
+	var snow := Color(0.93, 0.95, 0.98)
+	for mi in road_model.find_children("Road_surface*", "MeshInstance3D", true, false) + road_model.find_children("Road_tracks*", "MeshInstance3D", true, false):
+		var src := (mi as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
+		if src == null:
+			continue
+		var m := src.duplicate() as BaseMaterial3D
+		if String(mi.name).begins_with("Road_tracks"):
+			m.albedo_color = src.albedo_color.lerp(snow, (1.0 - w.fresh) * 0.85)   # an old track fills in with snow
+		else:
+			m.albedo_color = src.albedo_color.lerp(snow, w.depth * 0.3)
+		(mi as MeshInstance3D).material_override = m
 
 
 ## Lights and smoke for the props (on the main thread: the smoke's cloud sheet is a texture).
@@ -240,12 +262,59 @@ func progress(p: Vector3) -> float:
 	return path_s[bi] / path_s[-1]
 
 
-## Plant Tree_pine1..4 at the TreeAt_<kind>_<n> empties, with a trunk collider near the road.
-func _plant_trees() -> void:
-	var spots := {1: [], 2: [], 3: [], 4: []}
-	for n in $Ground/Road.find_children("TreeAt_*", "Node3D", true, false):
-		spots[int(String(n.name).split("_")[1])].append(_local_xf(n))
+## The seeded scenery (road_scatter.gd): trees by rules (pines through Pines.plant, with a trunk collider near the road), birches,
+## roadside clutter and drifts. Runs on the worker thread, after the props are read.
+func _scatter_scenery() -> void:
+	var sc := RoadScatter.new(self)
+	scatter = sc
+	var spots := sc.trees()
+	var birches: Array = spots["birch"]
+	spots.erase("birch")
 	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 16.0)   # trunks the car can reach: each body costs the main thread when the zone goes in
+	var props := PROPS_ROAD.instantiate()
+	var look := Node3D.new()
+	look.name = "Clutter"
+	add_child(look)
+	var bk := [[], []]
+	for i in birches.size():
+		bk[i % 2].append(birches[i])
+	for k in 2:
+		_multi(look, props, "Tree_birch%d" % (k + 1), bk[k], true)
+	var clutter := sc.clutter()
+	for kind in clutter:
+		_multi(look, props, kind, clutter[kind], false)
+	props.free()
+	wildlife = RoadWildlife.new()
+	wildlife.name = "Wildlife"
+	add_child(wildlife)
+	wildlife.setup(self)
+	var d := sc.drifts()
+	print_verbose("road scenery: day %d, %d trees, %d birches, clutter %s" % [DriveSeed.day(), spots[1].size() + spots[2].size() + spots[3].size() + spots[4].size() + spots["Tree_young"].size(), birches.size(), clutter.keys().map(func(k): return "%s %d" % [k, clutter[k].size()])])
+	if d:
+		var mi := MeshInstance3D.new()
+		mi.name = "Drifts"
+		mi.mesh = d
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		look.add_child(mi)
+
+
+## One MultiMesh of a road_props.glb prop (its mesh node's own offset applied), at each transform.
+func _multi(parent: Node3D, props: Node, kind: String, xfs: Array, shadows: bool) -> void:
+	if xfs.is_empty():
+		return
+	var mi: MeshInstance3D = props.find_child(kind + "Mesh", true, false)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mi.mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i] * mi.transform)
+	var inst := MultiMeshInstance3D.new()
+	inst.name = kind
+	inst.multimesh = mm
+	if not shadows:
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(inst)
 
 
 func _dist_to_path(p: Vector3) -> float:
@@ -298,6 +367,7 @@ func shot_list() -> Array:
 		["t_outcrop.png", rock.origin + rock.basis.z * 7.0 + up * 1.8, rock.origin + up * 1.0, 6.2],
 		["t_shore.png", VALLEY + Vector3(-27, 2.5, -6), VALLEY + Vector3(0, -1, 0), 6.4],
 		["t_junction.png", path[5] + up * 2.2 + r * 1.5, path[0] - a * 12.0 + up * 1.0, 6.6],   # back up the road to the inn's driveway
+		] + _wildlife_shots() + [
 		["chase_woods.png", null, null, 10.0],
 		["chase_lookout.png", null, null, 17.0],
 		["chase_hare.png", null, null, 21.8],
@@ -307,3 +377,14 @@ func shot_list() -> Array:
 		["town_from_road.png", path[-8] + up * 6.0 - tangent(path_s[-1]) * 6.0, town_at.origin + up, 60.0],
 		["t_edge.png", path[-14] + up * 3.0 - tangent(path_s[-1]).cross(up) * 12.0, town_at.origin + up * 1.0, 61.0],
 	]
+
+
+## Close-ups of the first animals the day's seed sends across, staged mid-road (a shot's fifth entry runs before it is taken).
+func _wildlife_shots() -> Array:
+	var out := []
+	for i in mini(3, wildlife.events.size()):
+		var e: Dictionary = wildlife.events[i]
+		var cam: Vector3 = wildlife._at(e.s - 6.0, -e.side * 0.8) + Vector3.UP * 1.1
+		var look: Vector3 = wildlife._at(e.s, 1.2 * e.side) + Vector3.UP * (1.2 if e.kind == "moose" else 0.5)
+		out.append(["w%d_%s.png" % [i, e.kind], cam, look, 6.7 + i * 0.1, func(): wildlife.stage(i, cam)])
+	return out
