@@ -184,6 +184,8 @@ func _drop_zone(p: String) -> void:
 
 
 func _process(_dt: float) -> void:
+	if "--hour" in args:   # dev: drive at a chosen sky hour (17.5 = golden hour, 20 = 8 PM, 24 = midnight); held every frame, a scene's exit resets it
+		NightClock.hold = float(args[args.find("--hour") + 1])
 	var now := Time.get_ticks_usec()
 	if _last_us and autopilot:
 		var ms := (now - _last_us) / 1000.0
