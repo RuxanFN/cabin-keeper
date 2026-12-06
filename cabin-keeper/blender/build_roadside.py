@@ -12,9 +12,12 @@ Writes <out_dir>/roadside.glb. Each prop is an empty at the origin with its part
   Road_bench     a log bench for the lookout, snow on the seat
   Road_cabinA/B  small log cabins for the town's edge and the far village: lit windows ("WindowGlow"), a porch lamp
                  ("Lamp"), a stone chimney ("Smoke" at its top); B has a steeper roof, a lean-to woodshed and its door on the side
+  Road_outcropA/B/C  granite outcrops for the hillsides: A a broad stepped shelf, B a tall crag, C a low scatter for banks
+                 and shores. Faceted slabs (convex hulls) tilted like bedding planes, sunk 0.5 m so they rise out of any
+                 slope; the faces that look up carry the snow, so it never floats
 Reuses the helpers in build_models.py (above the Biscuit marker).
 """
-import bpy, math, os, sys, random
+import bpy, bmesh, math, os, sys, random
 from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(HERE, 'build_models.py'), encoding='utf8').read()
@@ -272,6 +275,39 @@ def cabin(name, x, W, D, WH, pitch, door_side=False, shed=False, seed=1):
     for parts, nm in ((logs, 'CabinLogs'), (roof, 'CabinRoof'), (snow, 'CabinSnow'), (stone, 'CabinStone'), (trim, 'CabinTrim'), (glass, 'CabinGlow')):
         put(join(parts, nm), cb)
     return cb
+# ---- granite outcrops: each slab is the convex hull of points in a tilted, squashed ellipsoid; up-facing faces are snow
+def slab(name, ctr, size, tilt, yaw, rnd, pts=13):
+    bm = bmesh.new()
+    from mathutils import Euler
+    e = Euler((tilt[0], tilt[1], yaw))
+    cs = [(a, b, c) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]   # a jittered, chamfered block: granite, not shards
+    cs += [tuple(rnd.choice((-1, 1)) if i == ax else rnd.uniform(-.7, .7) for i in range(3)) for ax in (0, 1, 2) for _ in range(pts // 6)]
+    for c in cs:
+        k = .72 if all(abs(t) == 1 for t in c) else 1.0   # pull the corners in
+        kt = k * (.7 if c[2] > 0 else 1.0)                 # and narrow the top, so a slab tapers like weathered granite
+        v = Vector((c[0] * size[0] * kt * rnd.uniform(.85, 1.1), c[1] * size[1] * kt * rnd.uniform(.85, 1.1), c[2] * size[2] * k * rnd.uniform(.9, 1.05)))
+        v.rotate(e); bm.verts.new(Vector(ctr) + v)
+    bmesh.ops.convex_hull(bm, input=bm.verts)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o)
+    for m in (STONE, STONED, SNOW): me.materials.append(m)
+    for p in me.polygons:
+        p.use_smooth = False
+        p.material_index = 2 if p.normal.z > .6 else (1 if p.normal.z < -.2 or rnd.random() < .35 else 0)
+    return o
+def outcrop(name, x, slabs, seed):
+    rnd = random.Random(seed); oc = item(name, x)
+    for k, (dx, dy, z, sx, sy, sz) in enumerate(slabs):
+        bed = (rnd.uniform(-.25, -.12), rnd.uniform(-.1, .1))   # bedding planes dip the same way across the outcrop
+        put(slab('Rock', (x + dx, dy, z), (sx, sy, sz), bed, rnd.uniform(-.3, .3), rnd), oc)
+    # a drift banked against the uphill (back, +Y) side, sunk so its edge meets the ground
+    put(ico('RockDrift', 1, (x, max(s[1] + s[4] for s in slabs) * .6, -.25), SNOW,
+            scale=(max(abs(s[0]) + s[3] for s in slabs) * .9, 1.1, .55), sub=1), oc)
+    return oc
+outcrop('Road_outcropA', 28, [(0, 0, .2, 2.4, 1.5, .9), (-1.6, .9, .9, 1.4, 1.1, .8), (1.4, .7, .7, 1.3, 1.0, .7), (.3, -1.3, -.1, 1.0, .8, .5)], 11)
+outcrop('Road_outcropB', 36, [(0, .3, .9, 1.2, 1.0, 1.9), (.9, -.4, .4, .9, .8, 1.1), (-.9, .6, .3, .8, .9, .9), (.2, 1.1, 2.1, .7, .6, .8)], 12)
+outcrop('Road_outcropC', 42, [(-1.1, 0, .05, .7, .55, .55), (.4, .5, .1, .9, .7, .6), (1.4, -.4, -.05, .5, .45, .45), (-.2, -.9, -.1, .45, .4, .4), (.9, 1.2, -.05, .4, .4, .35)], 13)
+
 cabin('Road_cabinA', 12, 4.4, 3.6, 2.2, math.radians(32), seed=1)
 cabin('Road_cabinB', 20, 3.8, 4.4, 2.0, math.radians(42), door_side=True, shed=True, seed=2)
 
@@ -283,7 +319,7 @@ if PREVIEW:
     sc.world.color = (0.16, 0.13, 0.12)
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); coll().objects.link(cam); sc.camera = cam
     for rt in roots:
-        k, tz = {'Road_snowman': (.9, .8), 'Road_shrine': (.9, 1.1), 'Road_bench': (.8, .4)}.get(rt.name, (3.2, 1.8))
+        k, tz = {'Road_snowman': (.9, .8), 'Road_shrine': (.9, 1.1), 'Road_bench': (.8, .4), 'Road_outcropA': (2.2, .8), 'Road_outcropB': (2.2, 1.4), 'Road_outcropC': (1.6, .3)}.get(rt.name, (3.2, 1.8))
         for tag, off in (('', Vector((1.4 * k, -2.6 * k, tz + .6 * k))), ('_back', Vector((-1.8 * k, 2.4 * k, tz + .9 * k)))):
             cam.location = rt.location + off; cam.rotation_euler = (rt.location + Vector((0, 0, tz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
             sc.render.filepath = os.path.join(PREVIEW, rt.name + tag + '.png'); bpy.ops.render.render(write_still=True)

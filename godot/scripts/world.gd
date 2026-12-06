@@ -300,7 +300,7 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 	elif _worst_up < 0.5:
 		_fail("the car tipped over at %.0f m along (up %.2f)" % [s, _worst_up])
 	elif _t > CHECK_SECONDS:
-		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay)" % [CHECK_SECONDS, s, total, to_end])
+		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, car at %s)" % [CHECK_SECONDS, s, total, to_end, car.global_position])
 	elif to_end < 3.0 and car.linear_velocity.length() < 0.6 and not _done:
 		_done = true
 		autopilot = false

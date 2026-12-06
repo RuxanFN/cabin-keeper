@@ -17,7 +17,8 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
   TreeAt_<kind>_<n>     empties where the pines go (kind 1..4); the game plants Tree_pine<kind> there
   Road_terrainfar  terrain more than 26 m from the road (no collider in the game)
   Road_fence, Road_bridge*, Road_creekice   the lookout's log fence, the timber bridge, the frozen creek under it
-  PropAt_<kind>_<n>     empties where mountain_road.gd plants roadside.glb (build_roadside.py) and 1.0 props, facing +Z (Godot)
+  PropAt_<kind>_<n>     empties where mountain_road.gd plants roadside.glb (build_roadside.py) and 1.0 props, facing +Z (Godot);
+                        pond<name> are 1.0 pond.gltf Pond_<name> (shore reeds, stones), cover<name> 1.0 Prop_<name> (verge grass, shrubs)
 Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (a ring of far ridgelines round the whole drive, rock and snow),
 Vista_ridgeP (beat 4's closer postcard ridge), Vista_fog0..2 (fog bands between the layers); the game hazes these itself.
 """
@@ -157,6 +158,16 @@ BI = int(BRIDGE_S)
 def creek_z(x): return C[BI, 1] + 2.5 * math.sin((x - C[BI, 0]) * .07) + 1.5 * math.sin((x - C[BI, 0]) * .19)
 CREEK_D = 2.3   # the creek's frozen bed this far below the banks, about 3 m wide at the bottom
 def creek_cut(x, z): return CREEK_D * float(sm(5.0, 1.5, abs(z - creek_z(x))))
+# wind drifts: long low mounds, gentle on the windward side and steep in the lee, laid along the wind (from the west-southwest)
+drng = random.Random(31)
+WD = (.8, .6)
+DR = np.array([(drng.uniform(C[:, 0].min() - 60, C[:, 0].max() + 60), drng.uniform(SEAM + 8, C[:, 1].max() + 60),
+                drng.uniform(6, 14), drng.uniform(2.5, 5), drng.uniform(.45, 1.25)) for _ in range(190)])
+def drift(x, z):
+    dx, dz = x - DR[:, 0], z - DR[:, 1]
+    u = dx * WD[0] + dz * WD[1]; v = -dx * WD[1] + dz * WD[0]
+    wu = np.where(u < 0, DR[:, 2], DR[:, 2] * .35)
+    return float((DR[:, 4] * np.exp(-(u / wu) ** 2 - (v / DR[:, 3]) ** 2)).max())
 def height_at(x, z):
     d2 = (C[:, 0] - x) ** 2 + (C[:, 1] - z) ** 2
     i = int(np.argmin(d2)); d = math.sqrt(d2[i])
@@ -177,11 +188,12 @@ def height_at(x, z):
     field = float((w * FC[:, 2]).sum() / w.sum()) + .35 + .09 * out + wob
     k = float(sm(6, 18, out))
     out_h = (h + hill) * (1 - k) + field * k
+    out_h += drift(x, z) * float(sm(3, 9, out)) * float(sm(5, 9, abs(z - creek_z(x)))) * float(sm(10, 20, town_dist(x, z)))
     bw = float(sm(BASIN_R, 30, math.hypot(x - BASIN[0], z - BASIN[1]))) * float(sm(0, 3, out))
     out_h = out_h * (1 - bw) + FLOOR * bw   # the valley: a bowl down to the frozen lake, flat inside 30 m
     td = town_dist(x, z)
     if td < 10:   # level with the street's snowy ground (its top at y .12) round the town
-        out_h = out_h * sm(0, 10, td) + (TH + .1) * (1 - sm(0, 10, td))
+        out_h = out_h * sm(0, 10, td) + (TH + (.105 if td > 0 else .06)) * (1 - sm(0, 10, td))   # under the street's edge: low enough not to z-fight
     ys = float(sm(SEAM, SEAM + 24, z))
     return yard_h(x, z) * (1 - ys) + out_h * ys - creek_cut(x, z), lat, i
 xs0, xs1 = -70.0, math.ceil(max(C[:, 0].max() + 70, BASIN[0] + BASIN_R + 14) / 2) * 2
@@ -198,7 +210,8 @@ faces, far = [], []
 NEAR = 26.0   # terrain this close to the road gets a collider (Road_terrain); the rest is Road_terrainfar, looks only
 for i in range(nx - 1):
     for j in range(nz - 1):
-        if town_dist(xs0 + (i + .5) * GR, zs0 + (j + .5) * GR) <= 0: continue   # the street has its own ground
+        lx, lz = town_local(xs0 + (i + .5) * GR, zs0 + (j + .5) * GR)
+        if abs(lx) < 20 - 2.5 and abs(lz) < 15.8 - 2.5: continue   # the street has its own ground; ours runs on under its edge (no seam)
         a, b, c, d = i * nz + j, (i + 1) * nz + j, (i + 1) * nz + j + 1, i * nz + j + 1
         # blender y = -gz, so +j runs toward -y: wind (a, d, c, b) to face up
         (faces if min(dv[i, j], dv[i + 1, j], dv[i, j + 1], dv[i + 1, j + 1]) < NEAR else far).append((a, d, c, b))
@@ -341,6 +354,21 @@ for k in range(28):
     lv.append(B(BASIN[0] + math.sin(a) * r, BASIN[1] + math.cos(a) * r, FLOOR + .07))
 for k in range(28): lf.append((0, 1 + (k + 1) % 28, 1 + k))
 vista.append(face_up(mesh_of('Vista_lake', lv, lf, mat('LakeIce', 0x6F98B8, .2))))
+# the shore: a pale rim of shelf ice, then a low bank of snow lapping over the lake's edge
+sv, sf = [], []
+for k in range(28):
+    a = k / 28 * math.tau; r = 23 + 2.5 * math.sin(a * 3 + 1) + 1.5 * math.sin(a * 5)
+    for (dr, dy) in ((-1.6, .085), (-.2, .1), (.9, .32), (2.6, .2), (4.5, .02)):
+        sv.append(B(BASIN[0] + math.sin(a) * (r + dr), BASIN[1] + math.cos(a) * (r + dr), FLOOR + dy))
+sm_ = []
+for k in range(28):
+    k2 = (k + 1) % 28
+    for row in range(4):
+        sf.append((k * 5 + row, k2 * 5 + row, k2 * 5 + row + 1, k * 5 + row + 1)); sm_.append(0 if row == 0 else 1)
+shore = face_up(mesh_of('Vista_shore', sv, sf, mat('ShoreIce', 0xB9D0E2, .3)))
+shore.data.materials.append(ground)
+for p_, m_ in zip(shore.data.polygons, sm_): p_.material_index = m_
+vista.append(shore)
 # Far mountains: a ring of layered ridgelines round the whole drive (road and town) plus the closer postcard ridge for beat 4.
 # Each crest is midpoint displacement (fractal: shoulders, sub-summits, cols, long ridges) plus 2-4 skewed massifs per layer
 # (one steep face, one long ridge). Four rows per column: foot, a rock row with the odd couloir notch, a jagged snow line
@@ -404,7 +432,7 @@ RING = [(520, 170, .9, 11, 0x3F4B62, 0xEEF3FA, .6), (760, 280, 1.2, 12, 0x56637C
         (1050, 400, 1.8, 13, 0x707E98, 0xE2E9F3, .52), (1450, 560, 2.5, 14, 0x8E9CB4, 0xDDE6F1, .48)]
 for li, (rad, H, step, seed, rc, sc, rough) in enumerate(RING):
     vista.append(ridge_layer('Vista_ridge%d' % li, RW, rad, 0, 360, step, H, seed, mat('RidgeRock%d' % li, rc, .95), mat('RidgeSnow%d' % li, sc, .9), True, rough, 7))
-vista.append(ridge_layer('Vista_ridgeP', (90.0, 400.0), 330, 25, 140, .7, 190, 21, mat('RidgeRockP', 0x3A465C, .95), mat('RidgeSnowP', 0xF2F6FB, .9), False, .6, 3))
+vista.append(ridge_layer('Vista_ridgeP', (90.0, 400.0), 430, 40, 140, .6, 230, 21, mat('RidgeRockP', 0x3A465C, .95), mat('RidgeSnowP', 0xF2F6FB, .9), False, .6, 3))
 FOGM = mat('FogBand', 0xD8E0EC, .9)
 for bi_, (rad, y0, y1) in enumerate(((640, -60, 60), (900, -40, 110), (1250, -20, 170))):
     vs, fs = [], []
@@ -446,6 +474,48 @@ for k, (a, r, kind) in enumerate(((48, 31, 'vcabinA'), (62, 35, 'vcabinB'), (76,
     a_ = math.radians(a); x, z = BASIN[0] + math.sin(a_) * r, BASIN[1] + math.cos(a_) * r
     prop_at(kind, x, z, (-math.sin(a_), -math.cos(a_)))
 
+# granite outcrops on the hillsides (roadside.glb Road_outcropA/B/C): crags (B) where the road runs along a drop, scatters
+# (C) on the banks; a few on the valley's far slope. Never on the road's shoulder, the creek or the lake.
+orng = random.Random(23)
+spots = [(e.location.x, -e.location.y) for e in bpy.data.objects if e.name.startswith('PropAt_')]
+def clear_at(x, z, r): return all(math.hypot(x - a, z - b) > r for a, b in spots)
+placed = 0
+for _ in range(3000):
+    if placed >= 46: break
+    s_ = orng.uniform(14, LEN - 45); i = int(s_); side = orng.choice((-1, 1)); lat = side * (wR(s_) if side > 0 else wL(s_)) + side * orng.uniform(9, 48)
+    g = C[i, :2] + R[i] * lat; x, z = float(g[0]), float(g[1])
+    h, lat2, j = height_at(x, z)
+    sc = orng.uniform(.8, 1.5)
+    if math.hypot(x - C[j, 0], z - C[j, 1]) < max(wL(S[j]), wR(S[j])) + 8 + 3 * sc or z < SEAM + 12 or town_dist(x, z) < 22: continue
+    bd = math.hypot(x - BASIN[0], z - BASIN[1])
+    if bd < 34 or abs(z - creek_z(x)) < 7 or not clear_at(x, z, 10): continue
+    if lat2 < 0 and LOOK[0] - 20 < S[j] < LOOK[1] + 20: continue   # keep the lookout's view open
+    kind = 'outcropB' if (lat2 < 0 and railw(S[j]) > .3) or orng.random() < .25 else orng.choice(('outcropA', 'outcropA', 'outcropC'))
+    y = min(height_at(x + dx * sc, z + dz * sc)[0] for dx, dz in ((0, 0), (-2, -1.5), (2, -1.5), (-2, 1.5), (2, 1.5))) - .05
+    prop_at(kind, x, z, (orng.uniform(-1, 1), orng.uniform(-1, 1)), y, sc); spots.append((x, z)); placed += 1
+for a in (130, 155, 180, 205, 230):   # the valley's far slope, round from the village (the road runs past its west side)
+    a_ = math.radians(a + orng.uniform(-8, 8)); r = orng.uniform(36, 52); x, z = BASIN[0] + math.sin(a_) * r, BASIN[1] + math.cos(a_) * r
+    j = height_at(x, z)[2]
+    if math.hypot(x - C[j, 0], z - C[j, 1]) < 25: continue
+    prop_at(orng.choice(('outcropA', 'outcropB')), x, z, (-math.sin(a_), -math.cos(a_)), None, orng.uniform(1.2, 2.0))
+# reeds and stones on the lake shore and the creek banks (1.0 pond.gltf), dry grass and shrubs poking through the road's verges
+for k in range(14):
+    a_ = math.radians(k * 360 / 14 + orng.uniform(-9, 9)); r = orng.uniform(22.5, 25.5)
+    x, z = BASIN[0] + math.sin(a_) * r, BASIN[1] + math.cos(a_) * r
+    prop_at('pond' + orng.choice(('reedsA', 'reedsB', 'reedsA', 'stone1', 'stone2')), x, z, (orng.uniform(-1, 1), orng.uniform(-1, 1)), FLOOR + .02, orng.uniform(1.0, 1.6))
+for dx in (-16, -11, -7, 7, 12, 17, 23):
+    x = C[bi, 0] + dx + orng.uniform(-1, 1); zc = creek_z(x); z = zc + orng.choice((-1, 1)) * orng.uniform(2.6, 3.4)
+    if not clear_at(x, z, 2.5): continue
+    prop_at('pond' + orng.choice(('reedsA', 'reedsB')), x, z, (orng.uniform(-1, 1), orng.uniform(-1, 1)), height_at(x, z)[0] - .05, orng.uniform(.9, 1.3))
+for _ in range(600):
+    if sum(1 for e in bpy.data.objects if e.name.startswith('PropAt_cover')) >= 70: break
+    s_ = orng.uniform(8, LEN - 12); i = int(s_); side = orng.choice((-1, 1))
+    if side < 0 and railw(s_) > .01: continue
+    lat = side * ((wR(s_) if side > 0 else wL(s_)) + orng.uniform(3.2, 9)); g = C[i, :2] + R[i] * lat; x, z = float(g[0]), float(g[1])
+    if abs(z - creek_z(x)) < 4 or town_dist(x, z) < 4 or z < SEAM + 6 or not clear_at(x, z, 3): continue
+    prop_at('cover' + orng.choice(('grassA', 'grassA', 'grassB', 'grassB', 'shrub', 'branch')), x, z, (orng.uniform(-1, 1), orng.uniform(-1, 1)),
+            height_at(x, z)[0] - .06, orng.uniform(.8, 1.3))
+
 # ------------------------------------------------------------ empties: path, parking, trees
 for i in range(0, len(S), 2):
     empty('RoadPt_%03d' % i, B(C[i, 0], C[i, 1], C[i, 2]))
@@ -465,22 +535,33 @@ objs.append(mesh_of('Road_bays', mv, mf, mat('BayLine', 0xEFE3C8, .7)))
 rng = random.Random(7)
 treespots = []
 count = 0
-CAB = [tuple(C[int(s_), :2] + R[int(s_)] * l_) for s_, l_, _k in CABINS] + [(e.location.x, -e.location.y) for e in bpy.data.objects if e.name.startswith('PropAt_')]
-for _ in range(9000):
-    if count >= 560: break
-    x, z = rng.uniform(xs0 + 6, xs1 - 6), rng.uniform(zs0 + 6, zs1 - 6)
+CAB = [tuple(C[int(s_), :2] + R[int(s_)] * l_) + (8,) for s_, l_, _k in CABINS] + [
+    (e.location.x, -e.location.y, 3.5 * e.scale.x if '_outcrop' in e.name else 8) for e in bpy.data.objects
+    if e.name.startswith('PropAt_') and not e.name.startswith(('PropAt_cover', 'PropAt_pond'))]
+def grove(x, z): return math.sin(x * .045 + 1.3) * math.sin(z * .05 + .4) + .5 * math.sin(x * .11 - z * .07 + 2.0)
+for _ in range(20000):
+    if count >= 1100: break
+    if rng.random() < .7:   # most within sight of the road (the fog hides the rest)
+        s_ = rng.uniform(0, LEN); i_ = int(s_); g = C[i_, :2] + R[i_] * rng.choice((-1, 1)) * rng.uniform(6.5, 55)
+        x, z = float(g[0]), float(g[1])
+        if not (xs0 + 6 < x < xs1 - 6 and zs0 + 6 < z < zs1 - 6): continue
+    else:
+        x, z = rng.uniform(xs0 + 6, xs1 - 6), rng.uniform(zs0 + 6, zs1 - 6)
     h, lat, i = height_at(x, z)
     d = math.hypot(x - C[i, 0], z - C[i, 1])
     if d < 6.5: continue
     if z < SEAM + 10 or town_dist(x, z) < 6: continue   # the inn's own woods (forest.gd) and the town
     if lat < 0 and railw(S[i]) > .01 and d < 10: continue
-    if math.hypot(x - BASIN[0], z - BASIN[1]) < 31 or abs(z - creek_z(x)) < 5 or any(math.hypot(x - cx, z - cz) < 8 for cx, cz in CAB): continue
+    if math.hypot(x - BASIN[0], z - BASIN[1]) < 31 or abs(z - creek_z(x)) < 5 or any(math.hypot(x - cx, z - cz) < cr for cx, cz, cr in CAB): continue
     if rng.random() < .85 * float(sm(450, 540, S[i])): continue   # the woods thin out toward the town
+    woods = S[i] < 100   # beat 1 is deep woods; past it, groves and clearings
+    if not woods and rng.random() > .2 + .8 * float(sm(-.5, .5, grove(x, z))): continue
     # keep the trees thinner right at the road and not on top of one another
-    if any(math.hypot(x - tx, z - tz) < 4.0 for tx, tz in treespots): continue
+    if any(math.hypot(x - tx, z - tz) < (3.2 if woods else 3.8) for tx, tz in treespots): continue
     treespots.append((x, z))
     e = empty('TreeAt_%d_%03d' % (rng.randint(1, 4), count), B(x, z, h - .05))
-    e.rotation_euler = (0, 0, rng.uniform(0, 6.28)); sc = rng.uniform(.8, 1.3); e.scale = (sc, sc, sc)
+    sc = rng.uniform(.4, .7) if rng.random() < .2 else rng.uniform(.8, 1.45)   # a fifth are young trees
+    e.rotation_euler = (0, 0, rng.uniform(0, 6.28)); e.scale = (sc, sc, sc * rng.uniform(.92, 1.1))
     count += 1
 print('trees', count, 'len', LEN)
 

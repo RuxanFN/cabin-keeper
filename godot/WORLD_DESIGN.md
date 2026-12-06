@@ -37,6 +37,10 @@ and two town lamps. Far scenery (lake, village, ridges, fog bands) uses `shaders
 Mountains: four full rings (`Vista_ridge0..3`, radius 520-1450 m round (50, 330)) plus the postcard ridge for beat 4
 (`Vista_ridgeP`). Crests are midpoint displacement plus skewed massifs; dark rock under a jagged snow line with gullies;
 near rings darker and finer, far ones paler and smoother. Snow gets a faint glow (`mountain_road.gd _vista`) so it reads backlit.
+Terrain detail (build_road.py): wind drifts in the heightfield (`drift`, long mounds steep in the lee), granite outcrops on the
+hillsides (crags along the drops, none on the lookout's view), groves and clearings (`grove`) with a fifth young trees and beat 1
+denser, verge grass and shrubs, reeds on the creek banks, a shelf-ice rim and reeds round the lake. The terrain runs on under
+the town street's edge, so there is no seam.
 
 ## Sunset version
 A second look for the same drive (golden-hour sky, long warm light, pink-blue peaks). `NightSky` already drives colours by

@@ -13,6 +13,7 @@ var props_at := {}              ## kind -> [Transform3D] from the model's PropAt
 
 const ROADSIDE := preload("res://assets/models/roadside.glb")    ## build_roadside.py: snowman, shrine, bench, cabins
 const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the hare, the boulders
+const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond pieces: shore reeds and stones
 const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake, the far ridges, fog bands
 const LAMP := preload("res://scenes/lamp.tscn")
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
@@ -53,20 +54,30 @@ func prepare_zone() -> void:
 		far.add_child(far_ground)
 	var side := ROADSIDE.instantiate()
 	var yard := PROPS.instantiate()
+	var pond := POND.instantiate()
 	for kind in props_at:
 		for xf in props_at[kind]:
-			var village: bool = kind.begins_with("v")
+			var village: bool = kind.begins_with("v") or xf.origin.y < VALLEY.y + 9.0   # down in the valley, under the fog
 			var p: Node3D
 			if kind == "lamp":
 				p = LAMP.instantiate()
 			elif kind == "hare" or kind.begins_with("boulder"):
 				p = yard.find_child("Prop_" + kind, false, false).duplicate()
+			elif kind.begins_with("cover"):
+				p = yard.find_child("Prop_" + kind.trim_prefix("cover"), false, false).duplicate()
+			elif kind.begins_with("pond"):
+				p = pond.find_child("Pond_" + kind.trim_prefix("pond"), false, false).duplicate()
 			else:
 				p = side.find_child("Road_" + kind.trim_prefix("v"), false, false).duplicate()
 			p.transform = xf
-			(far if village or kind == "hare" else solid).add_child(p)   # the hare moves, the village is too far to bump into
+			# only what the car can reach gets a collider: grass, reeds and far rocks are looks only
+			var looks: bool = village or kind == "hare" or kind.begins_with("cover") or kind.begins_with("pond") 				or (kind.begins_with("outcrop") and _dist_to_path(xf.origin) > 14.0)
+			(far if looks else solid).add_child(p)
 			if village:
 				_vista(p, 0.3, 2.5)   # hazier than the lake, but the windows glow through
+			elif kind.begins_with("outcrop"):
+				for mi in p.find_children("*", "MeshInstance3D", true, false):
+					mi.set_meta("solid_box", true)
 			elif kind.begins_with("cabin"):   # nobody goes in: a box, not a trimesh of every log
 				for mi in p.find_children("*", "MeshInstance3D", true, false):
 					mi.set_meta("solid_box", true)
@@ -75,6 +86,7 @@ func prepare_zone() -> void:
 				_hare_from = xf
 	side.free()
 	yard.free()
+	pond.free()
 	var v := VISTA.instantiate()
 	far.add_child(v)
 	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
@@ -87,7 +99,7 @@ func prepare_zone() -> void:
 			m.set_shader_parameter("band_hi", ab.end.y)
 			mi.material_override = m
 		else:
-			_vista(mi, 0.15 if mi.name.begins_with("Vista_lake") else 0.03)
+			_vista(mi, 0.15 if mi.name.begins_with("Vista_lake") else 0.05)
 
 
 ## A node's transform relative to this zone, walking up the parents (works off the tree, where global_transform does not).
@@ -250,6 +262,10 @@ func shot_list() -> Array:
 	var cabin: Transform3D = props_at["cabinA"][0]
 	var hare: Transform3D = props_at["hare"][0]
 	var lamp: Transform3D = props_at["lamp"][0]
+	var rock: Transform3D = props_at["outcropA"][0]
+	for xf in props_at["outcropA"] + props_at["outcropB"]:   # the one nearest the road
+		if _dist_to_path(xf.origin) < _dist_to_path(rock.origin):
+			rock = xf
 	var village := Vector3.ZERO
 	for k in ["vcabinA", "vcabinB"]:
 		for xf in props_at[k]:
@@ -270,10 +286,12 @@ func shot_list() -> Array:
 		["b3_hare.png", hare.origin + hare.basis.z * 1.3 + hare.basis.x * 0.6 + up * 0.5, hare.origin + up * 0.2, 4.7],
 		["b3_creek.png", br + bt.cross(up) * 4.0 + bt * 9.0 + up * 1.2, br + bt.cross(up) * 9.0 - up * 1.5, 4.8],
 		["b5_lamp.png", lamp.origin + lamp.basis.z * 3.0 + up * 1.4, lamp.origin + up * 1.5, 4.9],
-		["mtn_close.png", Vector3(90, 40, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 190.0, Vector3(90, 55, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 340.0, 4.95],
+		["mtn_close.png", Vector3(90, 40, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 290.0, Vector3(90, 55, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 440.0, 4.95],
 		["b4_ridge.png", ridge + up * 3.0, ridge + tangent(400.0) * 100.0 + up * 14.0, 5.0],
 		["b5_cabins.png", path[243] + up * 2.2, path[272] + up * 1.5, 5.5],
 		["b5_cabin.png", cabin.origin + cabin.basis.z * 8.0 + cabin.basis.x * 3.0 + up * 2.2, cabin.origin + up * 1.6, 6.0],
+		["t_outcrop.png", rock.origin + rock.basis.z * 7.0 + up * 1.8, rock.origin + up * 1.0, 6.2],
+		["t_shore.png", VALLEY + Vector3(-27, 2.5, -6), VALLEY + Vector3(0, -1, 0), 6.4],
 		["chase_woods.png", null, null, 10.0],
 		["chase_lookout.png", null, null, 17.0],
 		["chase_hare.png", null, null, 21.8],
@@ -281,4 +299,5 @@ func shot_list() -> Array:
 		["chase_ridge.png", null, null, 40.0],
 		["chase_cabins.png", null, null, 50.0],
 		["town_from_road.png", path[-8] + up * 6.0 - tangent(path_s[-1]) * 6.0, town_at.origin + up, 60.0],
+		["t_edge.png", path[-14] + up * 3.0 - tangent(path_s[-1]).cross(up) * 12.0, town_at.origin + up * 1.0, 61.0],
 	]

@@ -61,9 +61,12 @@ again back by the inn). `-- --road` starts in the world at the road's first bay.
   the fog quad with its own lighter haze toward `ck_fog`, so the night fog does not swallow the view. The pines are the
   1.0 `Tree_pine1..4` from `trees.gltf` (copied by `sync_assets.mjs`), planted as one MultiMesh per kind.
 - `assets/models/roadside.glb`: built by `cabin-keeper/blender/build_roadside.py` (same command): `Road_snowman`, `Road_shrine`
-  (`ShrineLamp`), `Road_bench`, `Road_cabinA/B` (`Smoke`, `Lamp`, lit windows). `mountain_road.gd prepare_zone()` plants them at
+  (`ShrineLamp`), `Road_bench`, `Road_cabinA/B` (`Smoke`, `Lamp`, lit windows), `Road_outcropA/B/C` (granite outcrops, snow on the
+  faces that look up). `mountain_road.gd prepare_zone()` plants them at
   the `PropAt_*` empties (on world.gd's worker thread, colliders too), with 1.0's `Prop_hare` (hops across in front of the car) and
-  boulders, and the town's lamps; `v` kinds (`vcabinA`) are the far village, on the vista shader. The beats along the drive
+  boulders, and the town's lamps; `v` kinds (`vcabinA`) are the far village, on the vista shader. `cover*` kinds are 1.0
+  `Prop_*` verge grass and shrubs, `pond*` the 1.0 `Pond_*` reeds and stones (creek banks, lake shore); they, and outcrops more
+  than 14 m from the road, get no collider. The beats along the drive
   (`godot/WORLD_DESIGN.md`): pine woods, the valley lookout, snowman / hare / bridge / shrine, the ridge, the first cabins.
 - `assets/models/town_*.glb`: built by `cabin-keeper/blender/build_town.py`
   (`blender.exe -b --factory-startup --python cabin-keeper/blender/build_town.py -- godot/assets/models`).
