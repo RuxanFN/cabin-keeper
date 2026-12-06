@@ -57,7 +57,7 @@ func prepare_zone() -> void:
 	var pond := POND.instantiate()
 	for kind in props_at:
 		for xf in props_at[kind]:
-			var village: bool = kind.begins_with("v") or xf.origin.y < VALLEY.y + 9.0   # down in the valley, under the fog
+			var village: bool = kind.begins_with("v") or (xf.origin.y < VALLEY.y + 9.0 and not kind.begins_with("outcrop"))   # a crag on the fogged slope would float   # down in the valley, under the fog
 			var p: Node3D
 			if kind == "lamp":
 				p = LAMP.instantiate()
@@ -130,8 +130,14 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 				if src.emission_enabled:
 					m.set_shader_parameter("emission", src.emission)
 					m.set_shader_parameter("emission_energy", src.emission_energy_multiplier * glow)
-				if src.resource_name.begins_with("RidgeSnow"):   # backlit snow still reads pale from afar
-					m.set_shader_parameter("sky_glow", 0.16)
+				if src.resource_name == "HillSnow":   # the valley floor round the lake: soft light, so it reads as one pale snowfield
+					m.set_shader_parameter("facet", 0.7)
+				if src.resource_name.begins_with("Ridge"):   # toon facets: a lit flank and a shaded one on every peak; far rings never fade out
+					m.set_shader_parameter("haze_max", 0.7)
+					m.set_shader_parameter("facet", 0.12)
+				if src.resource_name.begins_with("RidgeSnow"):   # snow in shade stays bright and sky-blue, so the crest, not the snow line, is the silhouette
+					m.set_shader_parameter("facet", 0.55)
+					m.set_shader_parameter("sky_glow", 0.45)
 				m.set_shader_parameter("haze_k", haze_k)
 				cache[src] = m
 			mi.set_surface_override_material(i, cache[src])
@@ -291,6 +297,7 @@ func shot_list() -> Array:
 		["b5_cabin.png", cabin.origin + cabin.basis.z * 8.0 + cabin.basis.x * 3.0 + up * 2.2, cabin.origin + up * 1.6, 6.0],
 		["t_outcrop.png", rock.origin + rock.basis.z * 7.0 + up * 1.8, rock.origin + up * 1.0, 6.2],
 		["t_shore.png", VALLEY + Vector3(-27, 2.5, -6), VALLEY + Vector3(0, -1, 0), 6.4],
+		["t_junction.png", path[5] + up * 2.2 + r * 1.5, path[0] - a * 12.0 + up * 1.0, 6.6],   # back up the road to the inn's driveway
 		["chase_woods.png", null, null, 10.0],
 		["chase_lookout.png", null, null, 17.0],
 		["chase_hare.png", null, null, 21.8],

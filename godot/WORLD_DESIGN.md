@@ -35,8 +35,15 @@ Beats in metres along the road: woods 0-100, lookout 112-160 (pull-out, log fenc
 village of nine cabins), guardrail and snowman 194-234, hare at 232, bridge at 260, shrine at 300, ridge 340-450, cabins 488-556
 and two town lamps. Far scenery (lake, village, ridges, fog bands) uses `shaders/vista.gdshader`, its own haze over the night fog.
 Mountains: four full rings (`Vista_ridge0..3`, radius 520-1450 m round (50, 330)) plus the postcard ridge for beat 4
-(`Vista_ridgeP`). Crests are midpoint displacement plus skewed massifs; dark rock under a jagged snow line with gullies;
-near rings darker and finer, far ones paler and smoother. Snow gets a faint glow (`mountain_road.gd _vista`) so it reads backlit.
+(`Vista_ridgeP`). Crests are midpoint displacement plus skewed massifs; each column is a seven-row face where summits push spurs out toward
+the viewer and cols cut back, so every peak has a lit and a shaded flank. One row sits on the jagged snow line: snow above,
+rock below. `vista.gdshader` lights ridges as toon facets (`facet` = how much light a face turned away keeps: rock .12,
+snow .55), and shaded snow gets a sky-tinted glow (`sky_glow`), so the crest, not the snow line, is the silhouette even when
+the range is backlit (before, grey snow melted into the haze and the jagged snow line read as rows of pyramids). Ridges
+haze to at most .7, so the far rings never fade out. Near rings darker and finer, far ones paler and smoother.
+The valley floor round the lake and the village is vista snow too (`Vista_shore` runs 38 m out, sunk under the walls), so
+the cabins stand on snow instead of floating in the fog; valley crags stay in the fog. The road verges have grass and
+branches only (1.0's holly shrub read as bare green boxes).
 Terrain detail (build_road.py): wind drifts in the heightfield (`drift`, long mounds steep in the lee), granite outcrops on the
 hillsides (crags along the drops, none on the lookout's view), groves and clearings (`grove`) with a fifth young trees and beat 1
 denser, verge grass and shrubs, reeds on the creek banks, a shelf-ice rim and reeds round the lake. The terrain runs on under
