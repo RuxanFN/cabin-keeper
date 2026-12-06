@@ -18,7 +18,6 @@ var settings_path := "user://check-settings.cfg" if _scratch else "user://settin
 var g := {}          ## the whole run, saved: same keys as 1.0's G
 var n := {}          ## this night only, rebuilt by fresh_night()
 var settings := {}
-var trip_from := ""   ## "road" or "town" while arriving by car in the other scene; the new scene clears it
 var ui_open := false   ## true while a panel is up: the player stops walking and looking
 signal hour_struck(count: int)   ## the wall clock strikes (port PR 4, night_clock.gd)
 signal dawn   ## the night ran out (1.0 endNight)
@@ -216,9 +215,8 @@ func self_check() -> String:
 	return fail
 
 
-## Drive on to another scene: fade out, change, fade in. `from` says where we came from so the new scene can park the car.
-func travel(scene: String, from: String) -> void:
-	trip_from = from
+## Fade out, change scene, fade in: the title into the game, and sleeping. Driving never uses it (world.gd streams the road and town).
+func travel(scene: String) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	var fade := ColorRect.new()

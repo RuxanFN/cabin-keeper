@@ -1,15 +1,14 @@
 extends Node3D
-## The mountain inn: the 1.0 cabin on a snowy yard with a plowed driveway, a parking bay and pines all round.
-## F at the foot of the driveway drives down to the mountain road. `-- --inn` starts here; with `--check` it drives the
-## whole loop (inn, road, town) and the last scene prints CHECK OK.
+## The mountain inn: the 1.0 cabin on a snowy yard with a plowed driveway, a parking bay and pines all round. It is also the
+## root of the seamless world (world.gd): the driveway runs on into the mountain road and the town, streamed in as zones.
+## `-- --inn` starts here, `-- --road` in the car at the road's first bay; with `--check` (or `--world --check`) the autopilot
+## drives on to the town's bay and prints CHECK OK.
 
 const BAY := Vector3(7.5, 0, 17.5)        ## the wagon parks here facing the driveway (+Z), outside the yard fence (build_inn_yard.py BAY)
-const EXIT := Vector3(3.0, 0, 34.0)       ## F here goes down to the road
 const DRIVE_X := 3.0
 var args := OS.get_cmdline_user_args()
 @onready var car: VehicleBody3D = $Car
 @onready var player: CharacterBody3D = $Player
-var _t := 0.0
 
 
 func _ready() -> void:
@@ -41,12 +40,9 @@ func _ready() -> void:
 	_ground()
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
-	var by_car := GameState.trip_from == "road"
-	GameState.trip_from = ""
+	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
-	car.trips = [{"to": "road", "at": EXIT}]
-	car.trip.connect(func(_dest): GameState.travel("res://scenes/mountain_road.tscn", "inn"))
-	if by_car or "--check" in args:   # back from the road: beside the wagon
+	if by_car or "--check" in args:   # beside the wagon
 		player.global_position = BAY + Vector3(-2.4, 0.3, 0)
 		player.look_at_from_position(player.global_position, BAY + Vector3(0, 0.3, 0), Vector3.UP)
 	elif GameState.tut_active():   # 1.0 arriveAtCabin: the first night you arrive on the porch, facing Ada's door
@@ -55,7 +51,7 @@ func _ready() -> void:
 	else:   # 1.0 startNight: inside by the hearth (night_flow.gd START_AT)
 		player.global_position = $Inn.to_global(NightFlow.START_AT)
 		player.rotation.y = 0.0
-	if "--shots" in args:
+	if "--shots" in args and "--road" not in args:   # --road --shots: world.gd drives and shoots the road
 		$Inn/Fire.set_fire(70.0)
 		GameState.n["blockLog"] = true                  # a log on the block and a pine coming down, for the shots
 		for i in 5:
@@ -161,10 +157,7 @@ func _ready() -> void:
 		add_child(load("res://tools/qa_input.gd").new())
 	if "--qa-soak" in args and not by_car:
 		add_child(load("res://tools/qa_soak.gd").new())
-	if "--check" in args and not by_car:
-		Engine.time_scale = 4.0
-		car.interact(player)
-		Input.action_press("forward")
+	add_child(World.new(car, player))   # the road and the town, streamed in (world.gd)
 
 
 ## The yard from Blender (build_inn_yard.py): terrain with drifts; past the fence the plowed driveway, bay and berms.
@@ -206,33 +199,3 @@ func _pines() -> void:
 		spots[rng.randi_range(1, 4)].append(xf)
 	Pines.plant($Trees, spots, func(xf): return xf.origin.distance_to(Vector3(DRIVE_X, 0, 20)) < 22.0)
 
-
-func _physics_process(dt: float) -> void:
-	if "--check" not in args or not car.driving:
-		return
-	_t += dt
-	# straight down the driveway: aim at a point ahead on its centreline
-	var aim := Vector3(DRIVE_X, 0, minf(EXIT.z, car.global_position.z + 8.0))
-	var local := car.global_transform.affine_inverse() * aim
-	var ang := atan2(local.x, -local.z)
-	Input.action_release("left")
-	Input.action_release("right")
-	Input.action_press("right" if ang > 0.0 else "left", clampf(absf(ang) / 0.5, 0.0, 1.0))
-	var v: float = car.forward_speed()
-	var to_exit := car.global_position.distance_to(EXIT)
-	Input.action_release("forward")
-	Input.action_release("back")
-	if to_exit < 6.0:
-		if v > 0.6:
-			Input.action_press("back")
-		elif car.trip_dest() == "road":
-			print("inn ok: drove down the driveway in %.1f s" % _t)
-			car.driving = false   # hand over: the trip itself
-			car.trip.emit("road")
-	elif to_exit < 25.0 and v > 3.0:
-		Input.action_press("back")
-	elif v < 6.0:
-		Input.action_press("forward")
-	if _t > 40.0:
-		push_error("CHECK FAILED: the wagon did not get down the driveway in 40 s (at %s)" % car.global_position)
-		get_tree().quit(1)
