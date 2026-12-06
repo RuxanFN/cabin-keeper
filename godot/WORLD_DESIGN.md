@@ -56,6 +56,23 @@ A second look for the same drive (golden-hour sky, long warm light, pink-blue pe
 ## Models
 Every new prop is modelled properly in Blender (real effort, no placeholder shapes): snowman, wooden bridge, shrine/lantern,
 lookout rail, hare, ridge silhouettes, cabins for the town edge. Low-poly, cozy, readable at 10 m/s.
+- Far mountains: `massif()` in build_road.py, ridged-fractal polar heightfields in four rings plus a near range
+  (`RING`, `Vista_ridgeP`). `vista.gdshader` snows them by slope above a snow line, lit by the sun or moon, with only
+  a thin haze at the feet and an aerial tint on the far rings (`far_tint`); no fog over the peaks.
+- Roadside dressing (build_road.py, after the signposts): plowed snowbanks with loose chunks (`BERM`, `Look_chunks`),
+  red-tipped marker poles every 15 m, wooden guardrails on the ridge and tight bends (`rail_runs`), rock cuts with
+  icicles (`CUTS`), telephone poles with sagging wires (`POLES`). Everything named `Look_*` is moved out of Ground,
+  so it has no collider and never narrows the road.
+- Road to town: the last 40 m wears to slush with asphalt showing through (`wear(s)`).
+- Town street (build_town.py): plowed winter street with a baked asphalt texture set (albedo, roughness, normal,
+  2048 px, 4 m repeat), 5 cm crown, gutters, chamfered kerbs, manholes and drains, wet ruts, faded paint. Data maps
+  must be Non-Color *before* their pixels are set, or the glTF exporter writes them black.
+- Drive fog (Kevin: the inn's fog made the drive bland): `ck_fog_drive` (project.godot shader global, x density scale,
+  y most fog) thins sky.gd's fog on the road only; mountain_road.gd sets it to `DRIVE_FOG` and back to 1, 1 on exit.
+- No pop-in: `Pines.plant(..., lod)` groups the road's pines in 40 m clusters, Tree_far past `TREE_LOD`, the detailed
+  pines are its visibility children (fade mode Dependencies, so they crossfade). world.gd fades each streamed zone and each
+  town piece in over `FADE_IN` (`_fade_in`, `GeometryInstance3D.transparency`). `-- --road --shots <dir> --seq` saves
+  chase frames through a wood and the town reveal.
 
 ## Open
 - How time of day is chosen for the drive.

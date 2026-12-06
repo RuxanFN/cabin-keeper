@@ -47,11 +47,13 @@ func prepare_zone() -> void:
 	var far := Node3D.new()
 	far.name = "Vista"
 	add_child(far)
-	var far_ground: Node3D = road_model.find_child("Road_terrainfar", false, false)
-	if far_ground:   # looks only: out of the Ground's colliders (a trimesh that size cost the main thread ~40 ms going in)
-		road_model.remove_child(far_ground)
-		far_ground.owner = null
-		far.add_child(far_ground)
+	# looks only, out of the Ground's colliders: the far terrain (a trimesh that size cost the main thread ~40 ms going in) and
+	# the Look_* dressing (snow chunks, marker poles, icicles, telephone poles and wires)
+	for n in road_model.get_children():
+		if n.name == &"Road_terrainfar" or String(n.name).begins_with("Look_"):
+			road_model.remove_child(n)
+			n.owner = null
+			far.add_child(n)
 	var side := ROADSIDE.instantiate()
 	var yard := PROPS.instantiate()
 	var pond := POND.instantiate()
@@ -102,6 +104,13 @@ func prepare_zone() -> void:
 			_vista(mi, 0.15 if mi.name.begins_with("Vista_lake") else 0.05)
 
 
+## Right of travel at path point k (flat).
+func path_r(k: int) -> Vector3:
+	var t := path[mini(k + 1, path.size() - 1)] - path[maxi(k - 1, 0)]
+	t.y = 0
+	return t.normalized().cross(Vector3.UP)
+
+
 ## A node's transform relative to this zone, walking up the parents (works off the tree, where global_transform does not).
 func _local_xf(n: Node3D) -> Transform3D:
 	var xf := n.transform
@@ -146,9 +155,20 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 			mi.set_surface_override_material(i, cache[src])
 
 
+## Kevin: the inn's fog (sky.gd, 1.0's FogExp2) made the drive bland. On the road it is thinned so pines and rocks within
+## about 80 m keep their colour, and capped so the far ranges keep only a light haze (fog.gdshader, vista.gdshader).
+const DRIVE_FOG := Vector2(0.16, 0.7)
+const TREE_LOD := 90.0   ## Pines.plant: detailed pines inside this, Tree_far clusters past it, crossfaded
+
+
 func _ready() -> void:
 	prepare_zone()
 	_light_props()
+	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
+
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("ck_fog_drive", Vector2.ONE)
 
 
 ## The centreline, the bays and where the town goes, from the model's empties (zone space: the zone sits at the origin).
@@ -248,7 +268,7 @@ func _plant_trees() -> void:
 	var spots := {1: [], 2: [], 3: [], 4: []}
 	for n in $Ground/Road.find_children("TreeAt_*", "Node3D", true, false):
 		spots[int(String(n.name).split("_")[1])].append(_local_xf(n))
-	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 16.0)   # trunks the car can reach: each body costs the main thread when the zone goes in
+	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 16.0, TREE_LOD)   # trunks the car can reach: each body costs the main thread when the zone goes in
 
 
 func _dist_to_path(p: Vector3) -> float:
@@ -281,6 +301,13 @@ func shot_list() -> Array:
 	var br := path[130]   # the bridge, 260 m along (build_road.py BRIDGE_S)
 	var bt := tangent(260.0)
 	var ridge := path[200]
+	if "--seq" in OS.get_cmdline_user_args():   # pop-in proof: chase frames through a dense wood and while the town streams in
+		var seq := []
+		for i in 10:
+			seq.append(["seq_wood_%02d.png" % i, null, null, 8.0 + i * 0.5])
+		for i in 16:   # the town streams in at about 38-41 s
+			seq.append(["seq_town_%02d.png" % i, null, null, 36.0 + i * 0.4])
+		return seq
 	return [
 		["parked.png", park_start + r * 1.5 + a * 7 + up * 1.5, park_start + up * 0.8, 0.5],
 		["b1_woods.png", path[35] + up * 2.2 - tangent(70.0).cross(up) * 1.5, Vector3(0, 4.5, -3.45), 1.0],
@@ -301,6 +328,10 @@ func shot_list() -> Array:
 		["t_outcrop.png", rock.origin + rock.basis.z * 7.0 + up * 1.8, rock.origin + up * 1.0, 6.2],
 		["t_shore.png", VALLEY + Vector3(-27, 2.5, -6), VALLEY + Vector3(0, -1, 0), 6.4],
 		["t_junction.png", path[5] + up * 2.2 + r * 1.5, path[0] - a * 12.0 + up * 1.0, 6.6],   # back up the road to the inn's driveway
+		["p_cut.png", path[33] + up * 1.6 - path_r(33) * 1.0, path[40] + path_r(40) * 4.5 + up * 1.5, 6.7],
+		["p_rail.png", path[190] + up * 1.4 + path_r(190) * 0.5, path[197] - path_r(197) * 3.5 + up * 0.6, 6.8],
+		["p_poles.png", path[48] + up * 1.8 - path_r(48) * 2.0, path[62] + path_r(62) * 8.0 + up * 4.0, 6.9],
+		["p_bank.png", path[110] + up * 1.2 + path_r(110) * 1.2, path[114] - path_r(114) * 3.2 + up * 0.4, 7.0],
 		["chase_woods.png", null, null, 10.0],
 		["chase_lookout.png", null, null, 17.0],
 		["chase_hare.png", null, null, 21.8],
@@ -309,4 +340,8 @@ func shot_list() -> Array:
 		["chase_cabins.png", null, null, 50.0],
 		["town_from_road.png", path[-8] + up * 6.0 - tangent(path_s[-1]) * 6.0, town_at.origin + up, 60.0],
 		["t_edge.png", path[-14] + up * 3.0 - tangent(path_s[-1]).cross(up) * 12.0, town_at.origin + up * 1.0, 61.0],
+		["s_kerb.png", town_at * Vector3(-4.0, 0.35, -2.5), town_at * Vector3(4.0, 0.05, -3.15), 62.0],
+		["s_street.png", town_at * Vector3(-14.0, 2.2, 0.0), town_at * Vector3(2.0, 0.4, 0.0), 63.0],
+		["s_manhole.png", town_at * Vector3(-7.3, 1.0, -1.0), town_at * Vector3(-6.0, 0.0, -1.6), 64.0],
+		["s_drain.png", town_at * Vector3(3.0, 0.8, 2.3), town_at * Vector3(4.0, 0.0, 3.07), 65.0],
 	]

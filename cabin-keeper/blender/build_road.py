@@ -102,6 +102,23 @@ def yard_h(x, z):
     wob = .5 * math.sin(x * .17 + z * .09) + .35 * math.sin(z * .21 - x * .13) + .25 * math.sin(x * .41 + z * .37)
     return -.06 + float(sm(0, 7, d)) * (.45 + wob * float(sm(1, 9, d))) + .05 * d
 
+def mesh_of(name, v, f, m):
+    me = bpy.data.meshes.new(name); me.from_pydata(v, [], f); me.update()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); me.materials.append(m)
+    for p in me.polygons: p.use_smooth = False
+    return o
+def vnoise(x, y, seed):   # smooth value noise on a unit lattice (numpy arrays in, 0..1 out)
+    def h(i, j): return ((np.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453) % 1.0)
+    i, j = np.floor(x), np.floor(y); fx, fy = x - i, y - j
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b, c, d = h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1)
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+def lump(v, f, c, r, rng, flat=.6):   # a faceted snow chunk / rock: a jittered octahedron
+    c = Vector(c); b = len(v)
+    for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, flat), (0, 0, -flat * .5)):
+        v.append(tuple(c + Vector(d) * r * rng.uniform(.75, 1.25)))
+    for a_, b_ in ((0, 2), (2, 1), (1, 3), (3, 0)):
+        f.append((b + a_, b + b_, b + 4)); f.append((b + b_, b + a_, b + 5))
 def sweep(name, prof, m, s0=0, s1=None, skip=None):
     """prof(i) -> list of (lateral, dz) left to right at sample i. Returns a mesh object of the strip."""
     s1 = len(S) if s1 is None else s1
@@ -122,15 +139,23 @@ def sweep(name, prof, m, s0=0, s1=None, skip=None):
     for p in me.polygons: p.use_smooth = False
     return o
 
-SNOW, PACK, SLUSH, DASH = mat('Snow', 0xEEF2F8, .9), mat('RoadSnow', 0xDCE1E8, .92), mat('RoadSlush', 0x9A9CA4, .95), mat('RoadDash', 0xE2B15A, .7)
+SNOW, PACK, SLUSH, DASH = mat('Snow', 0xEEF2F8, .9), mat('RoadSnow', 0xC8CFDA, .92), mat('RoadSlush', 0x878B96, .95), mat('RoadDash', 0xE2B15A, .7)
 ground = mat('HillSnow', 0xE6EBF3, .95)
 objs = []
 # surface: packed snow, edge to edge
 def on_bridge(s): return abs(s - BRIDGE_S) < BRIDGE_HALF   # the bridge's deck replaces the road there
 objs.append(sweep('Road_surface', lambda i: [(-wL(S[i]), 0), (wR(S[i]), 0)], PACK, skip=on_bridge))
 # wheel tracks (dark slush where cars have been)
+# Toward the town (the last 40 m) the packed snow wears to slush, the ruts widen, and the town's asphalt shows through them in
+# patches, so the road runs into the street (build_town.py) without a jump from white to black.
+def wear(s): return float(sm(LEN - 40, LEN - 2, s))
 for sd in (-1, 1):
-    objs.append(sweep('Road_tracks', lambda i, sd=sd: [(sd * .95 - .27, .012), (sd * .95 + .27, .012)], SLUSH, 0, len(S) - 12, skip=on_bridge))
+    objs.append(sweep('Road_tracks', lambda i, sd=sd: [(sd * .95 - .27 - .4 * wear(S[i]), .012), (sd * .95 + .27 + .4 * wear(S[i]), .012)], SLUSH, skip=on_bridge))
+objs.append(sweep('Road_slushwear', lambda i: [(-wL(S[i]) + .3, .006), (wR(S[i]) - .3, .006)], mat('RoadSlushWorn', 0xA4A9B3, .9), len(S) - 42))
+TAR = mat('RoadTarWet', 0x3F4149, .45)
+for sd in (-1, 1):
+    objs.append(sweep('Road_asphaltpeek', lambda i, sd=sd: [(sd * .95 - .45 * wear(S[i]) ** 1.5, .016), (sd * .95 + .45 * wear(S[i]) ** 1.5, .016)],
+                      TAR, len(S) - 30, skip=lambda s, sd=sd: s < LEN - 4 and math.sin(s * 1.3 + sd * 2.0) + math.sin(s * .47) < .2 - 1.6 * wear(s)))
 # centre dashes and parking lines
 def dashes():
     v, f = [], []
@@ -143,14 +168,32 @@ def dashes():
     me = bpy.data.meshes.new('Road_marks'); me.from_pydata(v, [], f); me.update()
     o = bpy.data.objects.new('Road_marks', me); coll().objects.link(o); o.data.materials.append(DASH); return o
 objs.append(dashes())
-# berms: a rounded plowed ridge along each edge
-BERM = [(0, -.05), (.3, .22), (.8, .5), (1.3, .36), (1.8, .0)]
+# plowed snowbanks along each edge: lumpy, uneven (.4-.9 m), with loose chunks thrown off them; the inner foot stays at w + .15
+def bank_h(s, sd): return .42 + .48 * float(vnoise(np.array(s / 7.0), np.array(sd * 3.1), 5)) + .1 * math.sin(s * 1.7 + sd)
+BERM = [(0, -.05), (.3, .3), (.65, .78), (1.0, 1.0), (1.4, .7), (1.85, .22), (2.2, -.02)]
 for sd in (-1, 1):
     def bprof(i, sd=sd):
         w = (wR(S[i]) if sd > 0 else wL(S[i])) + .15
         k = 1 - (railw(S[i]) if sd < 0 else 0)
-        return [(sd * (w + o), dz * k - .05 * (1 - k)) for o, dz in (BERM if sd > 0 else BERM[::-1])]
+        bh = bank_h(S[i], sd)
+        out = []
+        for j, (o, dz) in enumerate(BERM if sd > 0 else BERM[::-1]):
+            jit = .08 * math.sin(S[i] * 2.3 + j * 1.9 + sd) if 0 < j < len(BERM) - 1 else 0
+            out.append((sd * (w + o), (dz * bh + jit) * k - .05 * (1 - k)))
+        return out
     objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s: abs(s - BRIDGE_S) < BRIDGE_HALF + 1))
+cv_, cf_ = [], []
+crng = random.Random(17)
+for s in np.arange(4, LEN - 4, 1.3):
+    i = int(s)
+    for sd in (-1, 1):
+        if on_bridge(s) or crng.random() < .45 or (sd < 0 and railw(s) > .3): continue
+        w = (wR(s) if sd > 0 else wL(s)) + .15
+        o = crng.choice((crng.uniform(.25, .45), crng.uniform(1.6, 2.4)))   # tumbled down the inside foot, or off the back
+        g = C[i, :2] + R[i] * sd * (w + o); bh = bank_h(s, sd)
+        y = C[i, 2] + (.02 if o < .5 else .1 * bh)
+        lump(cv_, cf_, B(g[0], g[1], y + .05), crng.uniform(.08, .2), crng, .7)
+objs.append(mesh_of('Look_chunks', cv_, cf_, SNOW))
 
 # ------------------------------------------------------------ terrain
 FC = C[::4]
@@ -168,6 +211,10 @@ def drift(x, z):
     u = dx * WD[0] + dz * WD[1]; v = -dx * WD[1] + dz * WD[0]
     wu = np.where(u < 0, DR[:, 2], DR[:, 2] * .35)
     return float((DR[:, 4] * np.exp(-(u / wu) ** 2 - (v / DR[:, 3]) ** 2)).max())
+# rock cuts: where the road is cut into the hillside on the right, a dark stacked-rock face with icicles off its lip
+CUTS = [(60.0, 92.0), (170.0, 188.0), (318.0, 338.0), (462.0, 478.0)]
+def cutk(s): return max(float(sm(a - 3, a + 4, s) * sm(b + 3, b - 4, s)) for a, b in CUTS)
+CUT_H = 3.2
 def height_at(x, z):
     d2 = (C[:, 0] - x) ** 2 + (C[:, 1] - z) ** 2
     i = int(np.argmin(d2)); d = math.sqrt(d2[i])
@@ -179,6 +226,7 @@ def height_at(x, z):
     out = abs(lat) - edge
     wob = .55 * math.sin(x * .09 + z * .05) * sm(2, 12, out) + .35 * math.sin(z * .13 - x * .07) * sm(2, 12, out)
     hill = .35 * sm(0, 3, out) + .09 * out + wob
+    if lat > 0: hill += cutk(s) * CUT_H * float(sm(-.3, 2.6, out))   # a rock cut: the bank stands up behind its face
     if lat < 0:
         w = railw(s)
         drop = -min(out, 6) * .55 + .03 * max(out - 6, 0)
@@ -229,25 +277,8 @@ def obox(v, f, c, fwd, size, up=(0, 0, 1)):
         pts.append(Vector(c) + right * (a * sx / 2) + fwd * (b * sy / 2) + up2 * (cc * sz / 2))
     n = len(v); v.extend(tuple(p) for p in pts)
     f.extend([(n, n + 3, n + 2, n + 1), (n + 4, n + 5, n + 6, n + 7), (n, n + 1, n + 5, n + 4), (n + 1, n + 2, n + 6, n + 5), (n + 2, n + 3, n + 7, n + 6), (n + 3, n, n + 4, n + 7)])
-def mesh_of(name, v, f, m):
-    me = bpy.data.meshes.new(name); me.from_pydata(v, [], f); me.update()
-    o = bpy.data.objects.new(name, me); coll().objects.link(o); me.materials.append(m)
-    for p in me.polygons: p.use_smooth = False
-    return o
-STEELM, POSTW, SIGNW, CAP = mat('GuardSteel', 0xB5B9BF, .45), mat('GuardPost', 0x6E5238, .8), mat('SignBoard', 0xEFE3C8, .7), SNOW
-rv, rf, pv, pf, cv, cf = [], [], [], [], [], []
+POSTW, SIGNW = mat('GuardPost', 0x6E5238, .8), mat('SignBoard', 0xEFE3C8, .7)
 LAT = 3.45
-for a, b in [STEEL]:
-    for i in range(int(a), int(b)):
-        p0 = C[i, :2] - R[i] * LAT; p1 = C[i + 1, :2] - R[i + 1] * LAT
-        c = Vector(B((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (C[i, 2] + C[i + 1, 2]) / 2 + .62))
-        d = Vector(B(p1[0], p1[1], C[i + 1, 2])) - Vector(B(p0[0], p0[1], C[i, 2]))
-        obox(rv, rf, c, d, (.05, d.length + .02, .26))                           # W-beam
-        obox(cv, cf, c + Vector((0, 0, .15)), d, (.12, d.length, .04))              # snow along the top
-        if i % 3 == 0:
-            ph = C[i, 2] + .35
-            obox(pv, pf, B(p0[0] + R[i, 0] * -.07, p0[1] + R[i, 1] * -.07, ph), d, (.12, .12, 1.0))
-objs += [mesh_of('Road_rail', rv, rf, STEELM), mesh_of('Road_posts', pv, pf, POSTW), mesh_of('Road_railsnow', cv, cf, SNOW)]
 # signposts at each end: a post and two boards
 sv, sf, bv, bf = [], [], [], []
 for s, lab in ((10, 'in'), (LEN - 10, 'out')):
@@ -257,6 +288,135 @@ for s, lab in ((10, 'in'), (LEN - 10, 'out')):
     for k, y in enumerate((1.9, 1.45)):
         obox(bv, bf, B(g[0], g[1], h + y), d, (.04, .9, .3))
 objs += [mesh_of('Road_signpost', sv, sf, POSTW), mesh_of('Road_signboard', bv, bf, SIGNW)]
+
+# ------------------------------------------------------------ roadside dressing: wooden guardrails, marker poles, rock cuts,
+# telephone poles. Low-poly pieces merged into one mesh per material. Road_* meshes get colliders (the rails, the rock faces);
+# Look_* ones are looks only (mountain_road.gd moves them out of the Ground). Nothing sits inside the berms' inner foot (w + .15).
+def rod(v, f, p0, p1, r0, r1, n=6, rot=0.0):   # a tapered n-sided log between two Blender points, capped
+    p0, p1 = Vector(p0), Vector(p1); ax = (p1 - p0).normalized()
+    u = ax.cross(Vector((0, 0, 1)) if abs(ax.z) < .9 else Vector((1, 0, 0))).normalized(); w = ax.cross(u)
+    b = len(v)
+    for p, r in ((p0, r0), (p1, r1)):
+        for k in range(n):
+            a = rot + k / n * math.tau; v.append(tuple(p + (u * math.cos(a) + w * math.sin(a)) * r))
+    for k in range(n):
+        k2 = (k + 1) % n; f.append((b + k, b + k2, b + n + k2, b + n + k))
+    f.append(tuple(b + k for k in range(n))[::-1]); f.append(tuple(b + n + k for k in range(n)))
+heading = np.unwrap(np.arctan2(T[:, 1], T[:, 0]))
+KAP = np.convolve(np.gradient(heading), np.ones(9) / 9, mode='same')   # curvature (1/m), smoothed
+def bend_side(i):   # the outside of the bend at sample i: -1 left, +1 right (turning toward R puts the outside on the left)
+    dt = T[min(i + 3, len(T) - 1)] - T[max(i - 3, 0)]
+    return -1 if dt @ R[i] > 0 else 1
+RIDGE = (345.0, 445.0)
+def rail_runs():   # (s0, s1, side): the steel stretch, the ridge's valley side, and the outside of every tight bend
+    runs = [(STEEL[0], STEEL[1], -1), (RIDGE[0], RIDGE[1], -1)]
+    on, s0 = False, 0
+    for i in range(len(S)):
+        tight = abs(KAP[i]) > 1 / 38 and 24 < S[i] < LEN - 45 and abs(S[i] - BRIDGE_S) > BRIDGE_HALF + 4 \
+            and not (LOOK[0] - 8 < S[i] < LOOK[1] + 8)
+        if tight and not on: on, s0 = True, S[i]
+        if on and (not tight or i == len(S) - 1):
+            on = False
+            if S[i] - s0 > 8:
+                sd = bend_side(int((s0 + S[i]) / 2))
+                if not any(a - 6 < (s0 + S[i]) / 2 < b + 6 and sd == x for a, b, x in runs): runs.append((s0 - 5, S[i] + 5, sd))
+    return runs
+RAILS = rail_runs()
+def has_rail(s, sd): return any(a <= s <= b and x == sd for a, b, x in RAILS)
+LOGW, LOGWD, RED = mat('RailLog', 0x6B4E33, .85), mat('RailLogDark', 0x50392A, .9), mat('PoleRed', 0xC23B2E, .6)
+ROCKC, ROCKCD, ICICLE = mat('CutRock', 0x4A5260, .95), mat('CutRockDark', 0x353B46, .95), mat('Icicle', 0xD4E6F4, .25)
+WIRE, INSUL = mat('Wire', 0x2A2A2E, .6), mat('Insulator', 0x5E9C86, .3)
+prng = random.Random(41)
+# wooden guardrails: log posts every 2.5 m on the berm, a rough adzed plank rail, snow along the top and on each post
+pv, pf, qv, qf, sv_, sf_ = [], [], [], [], [], []
+for a, b, sd in RAILS:
+    i0, i1 = max(int(a), 1), min(int(b), len(S) - 2)
+    for i in range(i0, i1):
+        if on_bridge(S[i]): continue
+        w = (wR(S[i]) if sd > 0 else wL(S[i]))
+        lat = sd * (LAT - 2.8 + w if railw(S[i]) > .5 and sd < 0 else w + .95)
+        p0 = C[i, :2] + R[i] * lat; p1 = C[i + 1, :2] + R[i + 1] * lat
+        h0, h1 = C[i, 2] + .66 + prng.uniform(-.02, .02), C[i + 1, 2] + .66
+        d = Vector(B(p1[0], p1[1], h1)) - Vector(B(p0[0], p0[1], h0))
+        c = (Vector(B(p0[0], p0[1], h0)) + Vector(B(p1[0], p1[1], h1))) / 2
+        obox(qv, qf, c, d, (.07, d.length + .03, .2), up=(prng.uniform(-.04, .04), 0, 1))   # plank: a little crooked
+        obox(sv_, sf_, c + Vector((0, 0, .125)), d, (.13, d.length + .02, .055))            # its snow
+        if (i - i0) % 3 == 0 or i == i1 - 1:   # a post every ~3 m and at the end
+            base = Vector(B(p0[0], p0[1], C[i, 2] - .35)); top = Vector(B(p0[0], p0[1], C[i, 2] + .86))
+            top += Vector((prng.uniform(-.03, .03), prng.uniform(-.03, .03), 0))
+            rod(pv, pf, base, top, .1, .085, 7, prng.uniform(0, 1))
+            lump(sv_, sf_, top + Vector((0, 0, .03)), .1, prng, .45)
+objs += [mesh_of('Road_rail', qv, qf, LOGW), mesh_of('Road_posts', pv, pf, LOGWD), mesh_of('Road_railsnow', sv_, sf_, SNOW)]
+# snow marker poles every 15 m on both sides, on the bank's crest: thin poles, red tips, leaning a little (looks only)
+mv_, mf_, rv_, rf_ = [], [], [], []
+for s in np.arange(18, LEN - 30, 15.0):
+    i = int(s)
+    for sd in (-1, 1):
+        if on_bridge(s) or has_rail(s, sd) or (sd < 0 and LOOK[0] - 6 < s < LOOK[1] + 6) or (sd > 0 and cutk(s) > .1): continue
+        w = wR(s) if sd > 0 else wL(s)
+        g = C[i, :2] + R[i] * sd * (w + .55)
+        lean = Vector((prng.uniform(-.09, .09), prng.uniform(-.09, .09), 1)).normalized()
+        base = Vector(B(g[0], g[1], C[i, 2] - .25)); top = base + lean * 1.75; mid = base + lean * 1.48
+        rod(mv_, mf_, base, mid, .022, .02, 5); rod(rv_, rf_, mid, top, .02, .018, 5)
+objs += [mesh_of('Look_markers', mv_, mf_, LOGW), mesh_of('Look_markertips', rv_, rf_, RED)]
+# rock cuts: the hill is cut back on the right (height_at raises it behind); a faceted face of stacked blocks in two greys,
+# a snow cornice on its lip and icicles hanging off it
+fv, ff, gv, gf, nv, nf, iv, if_ = [], [], [], [], [], [], [], []
+for a, b in CUTS:
+    grid = []
+    for s in np.arange(a - 2, b + 2.01, 1.5):
+        i = min(int(s), len(S) - 1); hc = cutk(s) * CUT_H
+        col = []
+        for r in range(5):
+            t = r / 4; lat = wR(s) + 2.3 + t * 2.3 - (prng.uniform(0, .35) if 0 < r < 4 else 0)
+            g = C[i, :2] + R[i] * lat
+            col.append(Vector(B(g[0], g[1], C[i, 2] - .15 + t * (hc + .25) + (prng.uniform(-.15, .15) if 0 < r < 4 else 0))))
+        grid.append(col)
+        if hc > .8:   # the lip: a lumpy cornice, icicles under it
+            g = C[i, :2] + R[i] * (wR(s) + 4.5)
+            lump(nv, nf, B(g[0], g[1], C[i, 2] + hc + .12), .5, prng, .4)
+            for k in range(3):
+                if prng.random() < .35: continue
+                gi = C[i, :2] + R[i] * (wR(s) + 4.4) + T[i] * ((k - 1) * .45 + prng.uniform(-.1, .1))
+                top = Vector(B(gi[0], gi[1], C[i, 2] + hc + .05))
+                rod(iv, if_, top, top - Vector((0, 0, prng.uniform(.25, .8))), .045, .004, 4)
+    for c in range(len(grid) - 1):
+        for r in range(4):
+            vv, ffl = (gv, gf) if prng.random() < .45 else (fv, ff)
+            for tri in ((grid[c][r], grid[c][r + 1], grid[c + 1][r + 1]), (grid[c][r], grid[c + 1][r + 1], grid[c + 1][r])):
+                n = len(vv); vv.extend(tuple(p) for p in tri); ffl.append((n, n + 1, n + 2))
+objs += [mesh_of('Road_rockcut', fv, ff, ROCKC), mesh_of('Road_rockcutdark', gv, gf, ROCKCD), mesh_of('Road_cutsnow', nv, nf, SNOW),
+         mesh_of('Look_icicles', iv, if_, ICICLE)]
+# telephone poles with sagging wires along the right side, up on the bank (looks only)
+POLES = []
+for s in np.arange(30, LEN - 26, 34.0):
+    s = float(s); i = int(s)
+    if abs(s - BRIDGE_S) < 12 or abs(s - SHRINE_S) < 7 or abs(s - HARE_S) < 6: s += 9; i = int(s)
+    g = C[i, :2] + R[i] * (wR(s) + 5.6); h = height_at(float(g[0]), float(g[1]))[0]
+    POLES.append((float(g[0]), float(g[1]), h, i))
+tv, tf, xv, xf_, wv, wf, nv2, nf2 = [], [], [], [], [], [], [], []
+tops = []
+for (x, z, h, i) in POLES:
+    lean = Vector((prng.uniform(-.04, .04), prng.uniform(-.04, .04), 1)).normalized()
+    base = Vector(B(x, z, h - .3)); top = base + lean * 7.3
+    rod(tv, tf, base, top, .14, .1, 7, prng.uniform(0, 1))
+    ax = Vector((R[i, 0], -R[i, 1], 0)).normalized()
+    arm = top - lean * .45
+    obox(xv, xf_, arm, Vector((T[i, 0], -T[i, 1], 0)), (1.7, .1, .1), up=(0, 0, 1))
+    ends = []
+    for sd in (-1, 1):
+        p = arm + ax * sd * .7 + Vector((0, 0, .05))
+        rod(nv2, nf2, p, p + Vector((0, 0, .14)), .035, .025, 6)
+        ends.append(p + Vector((0, 0, .14)))
+    tops.append(ends)
+for e0, e1 in zip(tops[:-1], tops[1:]):
+    for k in range(2):
+        a_, b_ = e0[k], e1[k]; L = (b_ - a_).length; sag = .012 * L + .2
+        pts = [a_.lerp(b_, t) - Vector((0, 0, sag * 4 * t * (1 - t))) for t in np.linspace(0, 1, 9)]
+        for p0, p1 in zip(pts[:-1], pts[1:]):
+            obox(wv, wf, (p0 + p1) / 2, p1 - p0, (.025, (p1 - p0).length + .01, .025))
+objs += [mesh_of('Look_tpoles', tv, tf, LOGWD), mesh_of('Look_tarms', xv, xf_, LOGW), mesh_of('Look_insulators', nv2, nf2, INSUL),
+         mesh_of('Look_wires', wv, wf, WIRE)]
 
 # ------------------------------------------------------------ the beats: lookout fence, the bridge and its creek, the valley's lake, far ridges
 def join_all(parts, name):
@@ -374,12 +534,6 @@ shore.data.materials.append(ground)
 for p_, m_ in zip(shore.data.polygons, sm_): p_.material_index = m_
 vista.append(shore)
 # Far mountains: four rings of real 3D ranges round the whole drive (road and town) plus the closer postcard range for beat 4.
-def vnoise(x, y, seed):   # smooth value noise on a unit lattice (numpy arrays in, 0..1 out)
-    def h(i, j): return ((np.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453) % 1.0)
-    i, j = np.floor(x), np.floor(y); fx, fy = x - i, y - j
-    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
-    a, b, c, d = h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1)
-    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
 def ridged(x, y, seed, octaves=5):   # ridged fractal: sharp crests and arêtes, couloirs between them (0..1)
     s, amp, tot, w = 0.0, 1.0, 0.0, 1.0
     for o in range(octaves):
@@ -476,6 +630,7 @@ for k, (a, r, kind) in enumerate(((48, 31, 'vcabinA'), (62, 35, 'vcabinB'), (76,
 # (C) on the banks; a few on the valley's far slope. Never on the road's shoulder, the creek or the lake.
 orng = random.Random(23)
 spots = [(e.location.x, -e.location.y) for e in bpy.data.objects if e.name.startswith('PropAt_')]
+spots += [(x, z) for (x, z, h, i) in POLES]
 def clear_at(x, z, r): return all(math.hypot(x - a, z - b) > r for a, b in spots)
 placed = 0
 for _ in range(3000):
@@ -537,6 +692,7 @@ count = 0
 CAB = [tuple(C[int(s_), :2] + R[int(s_)] * l_) + (8,) for s_, l_, _k in CABINS] + [
     (e.location.x, -e.location.y, 3.5 * e.scale.x if '_outcrop' in e.name else 8) for e in bpy.data.objects
     if e.name.startswith('PropAt_') and not e.name.startswith(('PropAt_cover', 'PropAt_pond'))]
+CAB += [(x, z, 2.6) for (x, z, h, i) in POLES]
 def grove(x, z): return math.sin(x * .045 + 1.3) * math.sin(z * .05 + .4) + .5 * math.sin(x * .11 - z * .07 + 2.0)
 for _ in range(20000):
     if count >= 1100: break
@@ -551,6 +707,7 @@ for _ in range(20000):
     if d < 6.5: continue
     if z < SEAM + 10 or town_dist(x, z) < 6: continue   # the inn's own woods (forest.gd) and the town
     if lat < 0 and railw(S[i]) > .01 and d < 10: continue
+    if lat > 0 and d < max(wR(S[i]) + 8.5, 0) and (cutk(S[i]) > .05 or abs(d - wR(S[i]) - 5.6) < 2.4): continue   # rock cuts, the wires
     if math.hypot(x - BASIN[0], z - BASIN[1]) < 31 or abs(z - creek_z(x)) < 5 or any(math.hypot(x - cx, z - cz) < cr for cx, cz, cr in CAB): continue
     if rng.random() < .85 * float(sm(450, 540, S[i])): continue   # the woods thin out toward the town
     woods = S[i] < 100   # beat 1 is deep woods; past it, groves and clearings

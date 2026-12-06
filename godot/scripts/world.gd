@@ -16,6 +16,7 @@ const SOLID := preload("res://scripts/static_collision.gd")
 const STRIP := ["Car", "Player", "HUD", "WorldEnvironment", "Sun"]   ## a zone's own copies of what the world root has
 const PIECE := 6               ## a zone is added back in branches of about this many nodes...
 const FEED_US := 4000          ## ...for up to this long each frame
+const FADE_IN := 0.5          ## a zone (and each town piece) fades in over this many seconds, never pops in
 const HITCH_BUDGET_MS := 60.0  ## --world --check: no frame while driving may take longer than this
 const CHECK_SECONDS := 120.0
 const ROAD_HALF := 3.4         ## the car's centre stays this close to the road's centreline
@@ -32,6 +33,7 @@ var _built := {}               ## path -> the instanced zone, waiting to be adde
 var _tasks := {}               ## path -> WorkerThreadPool task instancing it
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
 var _town_in: Node3D = null    ## the town while its pieces go in; `town` once all are
+var _fading: Array = []        ## [geometry instances, start ms] fading in
 
 # autopilot (checks and road shots): the whole way from where the car starts to the town's bay
 var path: Array[Vector3] = []
@@ -130,6 +132,7 @@ func _feed() -> void:
 		var pc: Array = _pieces.pop_front()
 		pc[0].add_child(pc[1])
 		pc[1].owner = pc[2]
+		_fade_in(pc[1])
 	if _pieces.is_empty():
 		town = _town_in
 		print("world: the town is all in at %.1f s" % (Time.get_ticks_msec() / 1000.0))
@@ -145,8 +148,31 @@ func _add_zone(p: String, z: Node3D) -> void:
 		road = z
 	var t0 := Time.get_ticks_usec()
 	add_child(z)
+	if p == ROAD and "--road" not in args:   # --road starts on it: nothing to fade
+		_fade_in(z)
 	_pending.erase(p)
 	print("world: %s streamed in at %.1f s (%.0f ms on the main thread)" % [z.name, Time.get_ticks_msec() / 1000.0, (Time.get_ticks_usec() - t0) / 1000.0])
+
+
+## Kevin: no pop-in. Everything under `n` starts see-through and turns solid over FADE_IN (_process).
+func _fade_in(n: Node) -> void:
+	var g: Array = n.find_children("*", "GeometryInstance3D", true, false)
+	if n is GeometryInstance3D:
+		g.append(n)
+	for m in g:
+		m.transparency = 1.0
+	_fading.append([g, Time.get_ticks_msec()])
+
+
+func _fade_step() -> void:
+	var now := Time.get_ticks_msec()
+	for i in range(_fading.size() - 1, -1, -1):
+		var a := clampf((now - _fading[i][1]) / (FADE_IN * 1000.0), 0.0, 1.0)
+		for m in _fading[i][0]:
+			if is_instance_valid(m):
+				m.transparency = 1.0 - a
+		if a >= 1.0:
+			_fading.remove_at(i)
 
 
 func _drop_zone(p: String) -> void:
@@ -169,6 +195,7 @@ func _process(_dt: float) -> void:
 		NightClock.hold = float(args[args.find("--hour") + 1])
 	if not _pieces.is_empty():
 		_feed()
+	_fade_step()
 	for p in _pending.keys():
 		if _pending[p] == "loading" and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
 			_pending[p] = "instancing"

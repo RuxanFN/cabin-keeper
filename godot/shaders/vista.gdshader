@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode cull_disabled, depth_draw_always, shadows_disabled;
 
 global uniform vec4 ck_fog;
+global uniform vec2 ck_fog_drive;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
@@ -40,7 +41,7 @@ float vnoise(vec2 p) {
 }
 
 void fragment() {
-	float k = ck_fog.a * haze_k * length(VERTEX);
+	float k = ck_fog.a * ck_fog_drive.x * haze_k * length(VERTEX);
 	float haze = min(1.0 - exp(-k * k), haze_max);
 	if (band > 0.0) {
 		float t = clamp((wp.y - band_lo) / (band_hi - band_lo), 0.0, 1.0);
