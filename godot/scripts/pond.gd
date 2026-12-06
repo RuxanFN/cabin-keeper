@@ -500,10 +500,37 @@ func sell_all(in_person: bool) -> int:
 	return c
 
 
-## TODO(PR 12 conversations): 1.0 halvardSell(g). When Old Halvard sits and has said hello with fish in the pail, offer
-## `convoStart(g, ["(neutral) Anything in that pail? In person I pay a quarter more.", {ask: [["Not tonight", ...],
-## ["Sell all", [{do: sell_all(true)}]], ["Sell one <kind>", [{do: sell_fish(k, true)}]]]}])`: keeping comes first so
-## clicking through never sells. The sell functions above are what it calls.
+## 1.0 halvardSell(g), without conversations (PR 12 swaps this for convoStart): a Usable on Old Halvard once he has said hello,
+## sitting with fish in the pail. The first E makes the offer and sells nothing; a second E within 8 s sells the lot in person.
+## shortcut: sell all only, no per-fish choice, until `convoStart` exists.
+var _offer_t := -99.0
+
+
+func _halvard_usables() -> void:
+	for g in get_tree().get_nodes_in_group("guests"):
+		if g is Node3D and "data" in g and g.data.get("key") == "fisherman" and not g.has_meta("sell_use"):
+			var u := Usable.new()
+			u.radius = 2.4
+			u.pick_height = 1.1
+			u.label = func():
+				if bag().is_empty() or not g.get("talked") or not (g.get("state") == "sitting" or g.get("state") == "fed"):
+					return ""
+				var c := pail_value(true)
+				if _t - _offer_t < 8.0:
+					return "Sell all %d fish to Old Halvard
+%d coins, press E again" % [bag().size(), c]
+				return "Anything in that pail?
+In person he pays a quarter more (%d coins)" % c
+			u.used.connect(func(_p):
+				if u.label.call() == "":
+					return
+				if _t - _offer_t < 8.0:
+					_offer_t = -99.0
+					sell_all(true)
+				else:
+					_offer_t = _t)
+			g.add_child(u)
+			g.set_meta("sell_use", u)
 
 
 func _colliders() -> void:
@@ -539,6 +566,7 @@ func ring(x: float, z: float, amp := 1.0) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_halvard_usables()
 	var n := GameState.n
 	var lit: bool = n.get("brazier", false)
 	for r in rack_rod:
