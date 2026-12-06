@@ -7,11 +7,15 @@ extends Node
 ## Gains are 1.0's numbers: music bus = slider * .55, tracks +1.1x, fire loop clamp(fireVol * 1.6, 0, 1.2), wind as in the
 ## frame loop. Silent under the dummy audio driver; nothing here fails when a file is missing.
 ## shortcuts: 1.0's generated songs are not ported (the three mp3 tracks play in turn and loop); the draft whistle bed,
-## the hiss and the room tone are left out; wind has no muffle filter (volume only); no master compressor.
+## the hiss and the room tone are left out; no master compressor.
+## 2.0 room sound: the SFX and Voice buses carry a small-room reverb that is wet only indoors; the Ambience bus (wind, gusts,
+## owls) is low-passed while the keeper is inside with the door shut; a positioned sound on the other side of the cabin wall
+## plays on the Muffled bus (low-passed, then into SFX). The fire bed plays from the hearth so it pans as you turn.
 
 const BAKED := "res://assets/sfx/baked/"
 const TRACKS := ["cozy-winter", "lofi-winter", "winter-morning"]
 const BUSES := ["Music", "Ambience", "SFX", "Voice"]
+const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
 
 var index := {}                       ## name -> variants
@@ -20,7 +24,10 @@ var _pool: Array[AudioStreamPlayer] = []
 var _pool3: Array[AudioStreamPlayer3D] = []
 var _music: AudioStreamPlayer
 var _track := -1
-var _fire: AudioStreamPlayer
+var _fire: AudioStreamPlayer3D
+var _verb: Array[AudioEffectReverb] = []
+var _amb_lp: AudioEffectLowPassFilter
+var _shut := 0.0                      ## 0 outdoors or door open, 1 inside with the door shut (eased)
 var _wind: AudioStreamPlayer
 var _gust_t := 20.0
 var _beam_t := 30.0
@@ -41,6 +48,7 @@ func _ready() -> void:
 			AudioServer.set_bus_name(i, b)
 			AudioServer.set_bus_send(i, "Master")
 	AudioServer.set_bus_volume_db(0, linear_to_db(0.9))   # 1.0's master gain
+	_room_buses()
 	var f := FileAccess.open(BAKED + "index.json", FileAccess.READ)
 	if f:
 		var d = JSON.parse_string(f.get_as_text())
@@ -67,7 +75,15 @@ func _ready() -> void:
 	_music.bus = "Music"
 	_music.finished.connect(func(): _play_track(_track + 1))
 	add_child(_music)
-	_fire = _loop_player("res://assets/sfx/fireplace.mp3", "Ambience")
+	_fire = AudioStreamPlayer3D.new()   # 1.0's distance gain stays in _process; the 3D player only pans it
+	_fire.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	_fire.panning_strength = 0.6
+	var fp := _loop_player("res://assets/sfx/fireplace.mp3", "Ambience")
+	_fire.stream = fp.stream
+	_fire.bus = "Ambience"
+	_fire.volume_db = -80.0
+	fp.queue_free()
+	add_child(_fire)
 	_wind = _loop_player(BAKED + "wind_loop.wav", "Ambience")
 	GameState.hour_struck.connect(clock_strike)
 	apply_volumes()
@@ -89,6 +105,37 @@ func _loop_player(path: String, bus: String) -> AudioStreamPlayer:
 	return p
 
 
+## Reverb on SFX and Voice, a low-pass on Ambience, and the Muffled bus (low-pass into SFX). Effects are added once.
+func _room_buses() -> void:
+	for b in ["SFX", "Voice"]:
+		var i := AudioServer.get_bus_index(b)
+		if AudioServer.get_bus_effect_count(i) == 0:
+			var r := AudioEffectReverb.new()
+			r.room_size = 0.22   # a small log room: short, warm, no echo
+			r.damping = 0.75
+			r.spread = 0.6
+			r.hipass = 0.25
+			r.dry = 1.0
+			r.wet = 0.0
+			AudioServer.add_bus_effect(i, r)
+		_verb.append(AudioServer.get_bus_effect(i, 0) as AudioEffectReverb)
+	var a := AudioServer.get_bus_index("Ambience")
+	if AudioServer.get_bus_effect_count(a) == 0:
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = 20000.0
+		AudioServer.add_bus_effect(a, lp)
+	_amb_lp = AudioServer.get_bus_effect(a, 0) as AudioEffectLowPassFilter
+	if AudioServer.get_bus_index("Muffled") < 0:   # after SFX: a bus only sends to buses before it
+		AudioServer.add_bus()
+		var m := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(m, "Muffled")
+		AudioServer.set_bus_send(m, "SFX")
+		var lp2 := AudioEffectLowPassFilter.new()
+		lp2.cutoff_hz = 700.0
+		AudioServer.add_bus_effect(m, lp2)
+		AudioServer.set_bus_volume_db(m, -4.0)
+
+
 static func _db(v: float) -> float:
 	return -80.0 if v <= 0.001 else linear_to_db(v)
 
@@ -106,7 +153,8 @@ func apply_volumes() -> void:
 
 ## `Sfx.play("chop")`, `Sfx.play("step_out", pos, 0.6)`. vol is a linear gain on top of the baked 1.0 level, pitch the
 ## +/- random pitch (1.0 varied a few sounds this way; the bake already has several variants each).
-func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX") -> void:
+## `size` is the 3D player's unit size (how far the sound carries before it fades).
+func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", size := 4.0) -> void:
 	played[sound] = int(played.get(sound, 0)) + 1
 	last = sound
 	var n: int = int(index.get(sound, 0))
@@ -126,6 +174,9 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX") -> 
 				break
 		if p:
 			p.global_position = pos
+			p.unit_size = size
+			if bus == "SFX" and _through_wall(pos):
+				bus = "Muffled"
 	else:
 		for q in _pool:
 			if not q.playing:
@@ -184,6 +235,17 @@ func _inn() -> Node3D:
 	return get_tree().current_scene.get_node_or_null("Inn") if get_tree().current_scene else null
 
 
+## A sound on the other side of the cabin wall from the listener while the door is shut.
+func _through_wall(at: Vector3) -> bool:
+	var inn := _inn()
+	var cam := get_viewport().get_camera_3d()
+	if inn == null or cam == null or GameState.n.get("doorOpen", false):
+		return false
+	var a := inn.to_local(at)
+	var b := inn.to_local(cam.global_position)
+	return Fire.outside_at(a.x, a.z) != Fire.outside_at(b.x, b.z)
+
+
 func _outside() -> bool:
 	var cam := get_viewport().get_camera_3d()
 	var inn := _inn()
@@ -216,6 +278,10 @@ func _process(dt: float) -> void:
 	start_music()
 	var out := _outside()
 	var open: bool = out or n.get("doorOpen", false)
+	_shut = lerpf(_shut, 0.0 if open else 1.0, 1.0 - exp(-dt / 0.25))
+	_amb_lp.cutoff_hz = lerpf(20000.0, 900.0, pow(_shut, 0.5))   # the door swinging open sweeps the wind in
+	for r in _verb:
+		r.wet = lerpf(0.02, 0.14, _shut if not out else 0.0)
 	var s := Fire.storm()
 	var ev: String = n.get("event", "")
 	# the wind bed: 1.0's windGain target
@@ -226,6 +292,7 @@ func _process(dt: float) -> void:
 	var inn := _inn()
 	var cam := get_viewport().get_camera_3d()
 	if inn and cam:
+		_fire.global_position = inn.to_global(HEARTH)
 		var q := inn.to_local(cam.global_position)
 		fv = float(n.get("fire", 0)) / 100.0 * (1.0 / (1.0 + Vector2(q.x, q.z + 2.6).length() * 0.45)) * (0.3 if out else 1.0)
 	_fire_vol = lerpf(_fire_vol, clampf(fv * 1.6, 0.0, 1.2), 1.0 - exp(-dt / 0.3))
@@ -257,10 +324,10 @@ func _process(dt: float) -> void:
 		n["whistleT"] = float(n.get("whistleT", 0.0)) - dt
 		if n.whistleT <= 0.0:
 			n["whistleT"] = 6.0
-			play("whistle")
+			play("whistle", inn.to_global(Vector3(-1.02, 0.4, -2.18)) if inn else null, 1.0, 1.0, "SFX", 8.0)   # from the kettle on the hob
 
 
-func _set_loop(p: AudioStreamPlayer, v: float) -> void:
+func _set_loop(p, v: float) -> void:
 	p.volume_db = _db(v)
 	if v > 0.001 and not p.playing and p.stream:
 		p.play(randf() * 3.0)

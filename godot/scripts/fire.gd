@@ -23,10 +23,12 @@ var _door_block: StaticBody3D
 var _door_swing: DoorSwing
 var _t := 0.0
 var _last_hour := -1
+var _light_home := Vector3.ZERO   ## the hearth light's rest spot; it sways round it so the room's shadows dance
 
 
 func _ready() -> void:
 	_light = get_parent().get_node("Hearth")
+	_light_home = _light.position
 	_build_flames()
 	_build_embers()
 	_build_sparks()
@@ -245,6 +247,13 @@ func _show(dt := 0.0) -> void:
 	# 1.0 fireLight: intensity (2.2 + fire * 7.2) * flicker, colour HSL(.07 + fire * .02, 1, .55) in linear light
 	_light.light_energy = (2.2 + f * 7.2) * NightSky.fire_flicker(_t) * NightSky.I2E
 	_light.light_color = _hsl_full(0.07 + f * 0.02, 0.55).linear_to_srgb()
+	# the flames lick sideways and up: move the shadow-casting light a few cm, more the bigger the fire (no extra cost)
+	var k := 0
+	for l in get_tree().get_nodes_in_group("flicker_light"):   # the stove and the sign lantern: each its own phase
+		k += 1
+		(l as Light3D).light_energy = float(l.get_meta("flicker")) * NightSky.fire_flicker(_t + k * 3.7) / 0.82
+	var sway := 0.02 + f * 0.07
+	_light.position = _light_home + Vector3(sin(_t * 5.3) * 0.6 + sin(_t * 13.1 + 2.0) * 0.4, (sin(_t * 9.7) * 0.5 + 0.5) * 0.8, sin(_t * 4.1 + 1.0) * 0.3) * sway
 
 
 ## three.js Color.setHSL(h, 1, l) (r152+: the result is linear).

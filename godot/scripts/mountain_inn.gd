@@ -36,6 +36,7 @@ func _ready() -> void:
 	$Inn.add_child(OutsideProps.new())   # rocker, boot mat, icicles, chimes, shrubs, boulders, signpost, grass (port PR 15)
 	$Inn.add_child(Bonfire.new())   # the stone-ring bonfire out back (port PR 15)
 	$Inn.add_child(Birds.new())   # chickadees and the hare (port PR 15)
+	$Inn.add_child(RoofSnow.new())   # 2.0: clumps of snow slide off the roof now and then (rigid bodies)
 	ChimneySmoke.chimney($Inn)   # storybook smoke puffs from the chimney (port PR 15)
 	_ground()
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
@@ -122,6 +123,10 @@ func _ready() -> void:
 		var ps_: Node = load("res://tools/print_shots.gd").new()
 		ps_.dir = args[args.find("--print-shots") + 1]
 		add_child(ps_)
+	if "--polish-shots" in args:   # 2.0 polish close-ups: wet prints, light shafts, roof snow
+		var pol: Node = load("res://tools/polish_shots.gd").new()
+		pol.dir = args[args.find("--polish-shots") + 1]
+		add_child(pol)
 	if "--parity" in args:   # side-by-side with 1.0 (port PR 23)
 		var par: Node = load("res://tools/parity_shots.gd").new()
 		var pi_: int = args.find("--parity")

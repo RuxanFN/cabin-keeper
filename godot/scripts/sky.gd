@@ -81,6 +81,7 @@ func _ready() -> void:
 	add_child(Film.new())   # 1.0 film pass: grain, vignette, warm shadows (port PR 23)
 	if inn:
 		_build_inn_lights()
+		_build_room_air()
 	update_sky(0.0)
 	var args := OS.get_cmdline_user_args()
 	if "--sky-shots" in args:
@@ -118,6 +119,11 @@ static func grade(e: Environment, key: DirectionalLight3D) -> void:
 	e.volumetric_fog_ambient_inject = 0.0   # lit only by lights: halos, not a second fog
 	e.volumetric_fog_sky_affect = 0.0
 	e.volumetric_fog_temporal_reprojection_amount = 0.92
+	e.ssr_enabled = true   # wet boot marks, the window glass and the varnished boards pick up the fire and lamps
+	e.ssr_max_steps = 48
+	e.ssr_fade_in = 0.15
+	e.ssr_fade_out = 2.0
+	e.ssr_depth_tolerance = 0.3
 	if key:
 		key.shadow_enabled = true
 		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # PERF.md: 2 cascades to 45 m (5,000 meshes)
@@ -305,6 +311,12 @@ func update_sky(t: float) -> void:
 	sun.light_color = SUN_LOW.srgb_to_linear().lerp(SUN_HIGH.srgb_to_linear(), smoothstep(0.05, 0.5, sun_dir.y)).linear_to_srgb() if use_sun else MOON_LIGHT
 	var title_cloud := 1.0 + sin(t * 0.083) * 0.09 + sin(t * 0.21 + 2.0) * 0.04 if on_title else 1.0
 	sun.light_energy = maxf(m_i, s_i) * title_cloud * I2E
+	# a low sun through the windows draws shafts in the room's dust; high sun and the moon draw none
+	var low := (1.0 - smoothstep(0.1, 0.45, sun_dir.y)) * smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - cl) if use_sun else 0.0
+	sun.light_volumetric_fog_energy = low * 4.0
+	if _room_air:
+		_room_air.density = 0.05 * low
+		_room_fv.visible = low > 0.01   # no fog volume to render at night
 	var hemi := (0.42 + day * 0.75) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E
 	var ht := HEMI_NIGHT.srgb_to_linear().lerp(HEMI_DAY.srgb_to_linear(), day) * hemi
 	var hg := HEMI_GROUND.srgb_to_linear() * hemi
@@ -318,6 +330,40 @@ static func fire_flicker(t: float) -> float:
 
 
 # ---------- the inn: clock hands, window light ----------
+
+var _room_air: FogMaterial
+var _room_fv: FogVolume
+
+
+## Dust in the cabin's air (only dense when the low sun shines in, see update_sky), and one reflection probe for the room,
+## captured once: it is static, so it costs nothing per frame.
+func _build_room_air() -> void:
+	var fv := FogVolume.new()
+	fv.name = "RoomAir"
+	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	fv.size = Vector3(8.2, 3.6, 6.4)
+	fv.position = Vector3(0, 1.8, -0.08)
+	_room_air = FogMaterial.new()
+	_room_air.density = 0.0
+	_room_air.albedo = Color(1.0, 0.92, 0.8)
+	_room_air.height_falloff = 0.2
+	fv.material = _room_air
+	fv.visible = false
+	inn.add_child(fv)
+	_room_fv = fv
+	var rp := ReflectionProbe.new()
+	rp.name = "RoomProbe"
+	rp.update_mode = ReflectionProbe.UPDATE_ONCE
+	rp.interior = true
+	rp.box_projection = true
+	rp.size = Vector3(8.3, 4.0, 6.5)
+	rp.position = Vector3(0, 1.4, -0.08)
+	rp.origin_offset = Vector3(0, 0.2, 0)
+	rp.intensity = 0.6
+	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # SDFGI does the room's ambient
+	rp.cull_mask = 1
+	inn.add_child(rp)
+
 
 func _build_inn_lights() -> void:
 	_hour_hand = inn.find_child("ClockHour", true, false)
