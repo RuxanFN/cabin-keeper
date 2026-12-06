@@ -280,7 +280,7 @@ func _ready() -> void:
 		for side in [["inside", Vector3(2.0, 0.1, 2.2), 0.0], ["porch", Vector3(2.0, 0.1, 4.6), PI]]:
 			pl.global_position = inn.to_global(side[1])
 			pl.rotation = Vector3(0, side[2], 0)   # rotation 0 looks along -z; PI along +z... aim at the sign
-			var to: Vector3 = inn.to_global(Vector3(2.0, 1.1, 3.45)) - pl.cam.global_position
+			var to: Vector3 = (inn.find_child("OpenSign", true, false) as Node3D).global_position - pl.cam.global_position   # aim at the board, not the doorway
 			pl.rotation.y = atan2(-to.x, -to.z)
 			pl.cam.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
 			await get_tree().physics_frame
@@ -288,8 +288,12 @@ func _ready() -> void:
 			pl._pick_target()
 			var tgt: Node = pl._target
 			var lab: String = tgt.label.call() if tgt else ""
-			if tgt:
+			if tgt and side[0] == "porch":   # E indoors would open the door and swing the sign away
 				tgt.interact(pl)
+			for n in get_tree().get_nodes_in_group("interactables").filter(func(n): return n is Usable and n.global_position.distance_to(pl.global_position) < 3.0 and n.label.is_valid() and n.label.call() != ""):
+				var rel: Vector3 = n.pick_point() - pl.cam.global_position
+				var fw: Vector3 = -pl.cam.global_basis.z
+				print("QA SIGN cand %s at %s off %.3f reach %.3f dist %.2f" % [n.label.call(), inn.to_local(n.pick_point()), (rel - fw * rel.dot(fw)).length(), n.pick_reach(rel.dot(fw)), n.global_position.distance_to(pl.global_position)])
 			print("QA SIGN %s: prompt '%s', open after E %s" % [side[0], lab, GameState.n.get("open")])
 		get_tree().quit()
 		return

@@ -560,6 +560,7 @@ func approach_door(dt: float) -> void:
 		approach = true
 		visible = true
 		attach_carry()
+		knock_at = maxf(knock_at, mgr.now + APPROACH_S)   # set off late (the sign stayed Closed): the road timeout below counts from now, or they popped up at the door
 	var slow := 1.0 - mgr.snowed_in() * 0.45
 	var done := path_walk(dt, 0.95 * slow)
 	if position.z < 5.25:
@@ -1434,6 +1435,8 @@ func _sleeping(dt: float, t: float) -> void:
 		knees[1].rotation.x = side * 0.22
 		arms[0].rotation = Vector3(0.08, 0, 0.04)
 		arms[1].rotation = Vector3(0.08, 0, -0.04)
+		for e in elbows:   # straight and slack at their sides, not still bent from the last gesture
+			e.rotation.x = lerpf(e.rotation.x, -0.15, 1.0 - exp(-dt * 2.0))
 		if blanket:   # the blanket rides with the sleeper
 			blanket.rotation.z = -k * 0.12
 			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04, bed_at[2])
@@ -1442,6 +1445,14 @@ func _sleeping(dt: float, t: float) -> void:
 		head.rotation.x = lerpf(head.rotation.x, (0.35 + sin(t * 0.5 + seat) * 0.04) * dk, 1.0 - pow(0.1, dt))   # nod and slump to one side
 		head.rotation.z = lerpf(head.rotation.z, (0.15 + k) * dk, 1.0 - pow(0.1, dt))
 		torso.rotation.z = k * 0.25
+		# the hands sink slowly into the lap as they drift off (they stayed where the last gesture left them)
+		if face.hands == null:
+			face.hands = {"L": Vector3(0.13, 0.72, 0.24), "R": Vector3(-0.13, 0.72, 0.24), "ty0": torso.position.y}
+		var hk := 1.0 - exp(-dt * 1.2)
+		face.hands.L = face.hands.L.lerp(Vector3(0.11, 0.69, 0.23 + lap_fwd), hk)
+		face.hands.R = face.hands.R.lerp(Vector3(-0.11, 0.69, 0.23 + lap_fwd), hk)
+		reach_arm(0, torso.to_global(face.hands.L))
+		reach_arm(1, torso.to_global(face.hands.R))
 	if doze_k < 0.6:
 		return   # the z's start once they are really asleep
 	z_t -= dt

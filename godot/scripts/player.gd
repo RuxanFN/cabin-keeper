@@ -267,6 +267,7 @@ func _pick_target() -> void:
 	var fwd := -cam.global_basis.z
 	var aimed := INF
 	var near := INF
+	var prio := -1
 	for n in get_tree().get_nodes_in_group("interactables"):
 		var t: String = n.prompt_for(self, Usable.REACH) if n is Usable else n.prompt_for(self)
 		if t == "":
@@ -280,7 +281,9 @@ func _pick_target() -> void:
 			if off > n.pick_reach(along):
 				continue   # a Usable is only offered while the crosshair is on it (1.0 look ray), never just for standing near
 		var dist: float = n.global_position.distance_to(global_position)
-		if off < aimed or (aimed == INF and off == INF and dist < near):
+		var pr: int = n.priority if n is Usable and off <= n.pick_radius else 0   # priority only right on it, so the door under the sign still opens
+		if pr > prio or (pr == prio and (off < aimed or (aimed == INF and off == INF and dist < near))):
+			prio = pr
 			aimed = off
 			near = dist
 			_target = n

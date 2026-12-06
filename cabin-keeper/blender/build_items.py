@@ -1172,8 +1172,8 @@ RINGS = 9; tv, tf, tm = [(x + .012, -.008, TOP)], [], []
 for ri in range(1, RINGS + 1):
     f = ri / RINGS
     for k in range(SEG):
-        a = k / SEG * 2 * math.pi; r = stump_r(TOP, k) * f * (1 + .03 * math.sin(a * 3 + ri)) * (1 if ri < RINGS else .985)
-        tv.append((x + math.cos(a) * r + .012 * (1 - f), math.sin(a) * r - .008 * (1 - f), TOP + .0008 * (ri % 2)))
+        a = k / SEG * 2 * math.pi; r = stump_r(TOP, k) * f * (1 + .03 * math.sin(a * 3 + ri)) if ri < RINGS else stump_r(TOP, k)   # the outer ring IS the bark's top edge: a gap there showed into the hollow trunk
+        tv.append((x + math.cos(a) * r + .012 * (1 - f), math.sin(a) * r - .008 * (1 - f), TOP + (.0008 * (ri % 2) if ri < RINGS else 0)))
 for k in range(SEG): tf.append((0, 1 + k, 1 + (k + 1) % SEG)); tm.append(2)
 for ri in range(RINGS - 1):
     b0, b1 = 1 + ri * SEG, 1 + (ri + 1) * SEG

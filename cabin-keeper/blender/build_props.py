@@ -360,8 +360,8 @@ def seat_round(seat, cx, cy, k):
     for ri in range(1, RINGS + 1):
         f = ri / RINGS
         for j in range(SEG):
-            a_ = j / SEG * 2 * math.pi; r = rr(TOP, j) * f * (1 + .03 * math.sin(a_ * 3 + ri)) * (1 if ri < RINGS else .985)
-            tv.append((cx + math.cos(a_) * r + .008 * (1 - f), cy + math.sin(a_) * r - .005 * (1 - f), TOP - .012 * (1 - f * f) + .0008 * (ri % 2)))
+            a_ = j / SEG * 2 * math.pi; r = rr(TOP, j) * f * (1 + .03 * math.sin(a_ * 3 + ri)) if ri < RINGS else rr(TOP, j)   # the outer ring IS the bark's top edge: a gap there showed into the hollow round
+            tv.append((cx + math.cos(a_) * r + .008 * (1 - f), cy + math.sin(a_) * r - .005 * (1 - f), TOP - .012 * (1 - f * f) + (.0008 * (ri % 2) if ri < RINGS else 0)))
     for j in range(SEG): tf.append((0, 1 + j, 1 + (j + 1) % SEG)); tm.append(2)
     for ri in range(RINGS - 1):
         b0, b1 = 1 + ri * SEG, 1 + (ri + 1) * SEG
