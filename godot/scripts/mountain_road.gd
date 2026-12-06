@@ -118,6 +118,9 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 				if src.emission_enabled:
 					m.set_shader_parameter("emission", src.emission)
 					m.set_shader_parameter("emission_energy", src.emission_energy_multiplier * glow)
+				if src.resource_name.begins_with("RidgeSnow"):   # backlit snow still reads pale from afar
+					m.set_shader_parameter("emission", src.albedo_color)
+					m.set_shader_parameter("emission_energy", 0.12)
 				m.set_shader_parameter("haze_k", haze_k)
 				cache[src] = m
 			mi.set_surface_override_material(i, cache[src])
@@ -267,6 +270,7 @@ func shot_list() -> Array:
 		["b3_hare.png", hare.origin + hare.basis.z * 1.3 + hare.basis.x * 0.6 + up * 0.5, hare.origin + up * 0.2, 4.7],
 		["b3_creek.png", br + bt.cross(up) * 4.0 + bt * 9.0 + up * 1.2, br + bt.cross(up) * 9.0 - up * 1.5, 4.8],
 		["b5_lamp.png", lamp.origin + lamp.basis.z * 3.0 + up * 1.4, lamp.origin + up * 1.5, 4.9],
+		["mtn_close.png", Vector3(90, 40, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 190.0, Vector3(90, 55, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 340.0, 4.95],
 		["b4_ridge.png", ridge + up * 3.0, ridge + tangent(400.0) * 100.0 + up * 14.0, 5.0],
 		["b5_cabins.png", path[243] + up * 2.2, path[272] + up * 1.5, 5.5],
 		["b5_cabin.png", cabin.origin + cabin.basis.z * 8.0 + cabin.basis.x * 3.0 + up * 2.2, cabin.origin + up * 1.6, 6.0],

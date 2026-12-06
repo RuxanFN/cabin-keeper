@@ -18,7 +18,8 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
   Road_terrainfar  terrain more than 26 m from the road (no collider in the game)
   Road_fence, Road_bridge*, Road_creekice   the lookout's log fence, the timber bridge, the frozen creek under it
   PropAt_<kind>_<n>     empties where mountain_road.gd plants roadside.glb (build_roadside.py) and 1.0 props, facing +Z (Godot)
-Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (rock and snow), Vista_fog0..2 (the game hazes these itself).
+Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (a ring of far ridgelines round the whole drive, rock and snow),
+Vista_ridgeP (beat 4's closer postcard ridge), Vista_fog0..2 (fog bands between the layers); the game hazes these itself.
 """
 import bpy, math, os, sys, random
 import numpy as np
@@ -340,41 +341,78 @@ for k in range(28):
     lv.append(B(BASIN[0] + math.sin(a) * r, BASIN[1] + math.cos(a) * r, FLOOR + .07))
 for k in range(28): lf.append((0, 1 + (k + 1) % 28, 1 + k))
 vista.append(face_up(mesh_of('Vista_lake', lv, lf, mat('LakeIce', 0x6F98B8, .2))))
-RC = (60.0, 330.0)
-RIDGES = [(430, 75, 3.2, 11), (580, 120, 3.6, 12), (780, 170, 4.0, 13), (1020, 235, 4.6, 14)]   # radius, height, degrees per vertex, seed
-ROCKM, CAPM = mat('RidgeRock', 0x4C5A72, .95), mat('RidgeSnow', 0xE8EEF6, .9)
-for li, (rad, H, step, seed) in enumerate(RIDGES):
-    rr = random.Random(seed); vs, fs = [], []; mids = []
-    angs = np.arange(-115, 155.01, step)
+# Far mountains: a ring of layered ridgelines round the whole drive (road and town) plus the closer postcard ridge for beat 4.
+# Each crest is midpoint displacement (fractal: shoulders, sub-summits, cols, long ridges) plus 2-4 skewed massifs per layer
+# (one steep face, one long ridge). Four rows per column: foot, a rock row with the odd couloir notch, a jagged snow line
+# (lower on the shaded faces, gullies dipping down), the crest. Near layers darker and finer, far ones paler and smoother.
+def crest(n, rough, rr, closed):
+    L = max(1, math.ceil(math.log2(max(n - 1, 2)))); m = 2 ** L + 1
+    v = [0.0] * m; v[0] = rr.uniform(.3, .6); v[-1] = v[0] if closed else rr.uniform(.3, .6)
+    step, amp = m - 1, 1.0
+    while step > 1:
+        half = step // 2
+        for i in range(half, m - 1, step):
+            v[i] = (v[i - half] + v[i + half]) / 2 + rr.uniform(-1, 1) * amp * .5
+        step, amp = half, amp * rough
+    lo, hi = min(v), max(v)
+    return [float(np.interp(k / (n - 1) * (m - 1), range(m), [(x - lo) / (hi - lo + 1e-6) for x in v])) for k in range(n)]
+def ridge_layer(name, ctr, rad, a0, a1, step, H, seed, rock, snow, closed, rough=.55, massifs=3):
+    rr = random.Random(seed)
+    angs = np.arange(a0, a1 + .001, step)[:-1] if closed else np.arange(a0, a1 + .001, step)
+    n = len(angs); span = a1 - a0
+    fr = crest(n, rough, rr, closed)
+    sn = crest(n, .7, rr, closed); rk = crest(n, .6, rr, closed)    # the snow line's and rock row's own wander (correlated, no saw)
+    gl = [0.0] * n                                                  # gullies and couloirs: V-shaped dips 2-4 columns wide
+    for _ in range(max(3, n // 25)):
+        c, w, dep = rr.randrange(n), rr.randint(2, 4), rr.uniform(.5, 1.0)
+        for j in range(-w, w + 1):
+            if closed or 0 <= c + j < n: gl[(c + j) % n] = max(gl[(c + j) % n], dep * (1 - abs(j) / (w + 1)))
+    bumps = [(rr.uniform(a0, a1), rr.uniform(.6, 1.0), rr.uniform(5, 16) * span / 360 * (2 if not closed else 1) + 6, rr.uniform(14, 34))
+             for _ in range(massifs)]
+    vs, mats = [], []
     for k, a in enumerate(angs):
-        a_ = math.radians(a)
-        taper = float(sm(-115, -80, a)) * float(sm(155, 120, a))
-        peak = k % 2 == 0
-        big = peak and rr.random() < .22
-        h = H * (rr.uniform(1.15, 1.45) if big else rr.uniform(.55, .95) if peak else rr.uniform(.3, .58)) * taper - 10 * (1 - taper)
-        a_ += math.radians(rr.uniform(-.35, .35) * step)
-        r_top = rad - (0 if peak else rr.uniform(4, 20))
-        for (rr_, y) in ((rad + 40, -90), (r_top + 6, h * rr.uniform(.5, .68) if h > H * .3 else h - 4), (r_top, h)):
-            vs.append(B(RC[0] + math.sin(a_) * rr_, RC[1] + math.cos(a_) * rr_, y))
-    me = bpy.data.meshes.new('Vista_ridge%d' % li)
-    nrow = 3
-    faces, mats = [], []
-    for k in range(len(angs) - 1):
-        for row in range(nrow - 1):
-            a0, b0 = k * nrow + row, (k + 1) * nrow + row
-            faces.append((a0, a0 + 1, b0 + 1, b0)); mats.append(1 if row == 1 else 0)
-    me.from_pydata(vs, [], faces); me.update()
-    o = bpy.data.objects.new('Vista_ridge%d' % li, me); coll().objects.link(o); me.materials.append(ROCKM); me.materials.append(CAPM)
-    for p, m_ in zip(me.polygons, mats): p.material_index = m_; p.use_smooth = False
-    vista.append(o)
+        hm = 0.0
+        for (c, hb, wsteep, wlong) in bumps:
+            d = (a - c + 180) % 360 - 180 if closed else a - c
+            w = wsteep if (d < 0) == (hb > .8) else wlong          # one steep face, one long ridge
+            hm = max(hm, hb * math.exp(-(d / w) ** 2))
+        hn = .14 + .3 * fr[k] + .8 * hm
+        taper = 1.0 if closed else float(sm(a0, a0 + 25, a)) * float(sm(a1, a1 - 25, a))
+        h = H * hn * taper - 12 * (1 - taper)
+        a_ = math.radians(a + rr.uniform(-.25, .25) * step)
+        dx, dz = math.sin(a_), math.cos(a_)
+        shade = max(0.0, dz)   # faces looking back toward +Z (ring points round the south) stay in shade: more snow
+        r_c = rad + H * .6 * hn                                    # higher crests sit further back, so slopes lean away
+        snow_d = H * (.2 + .2 * sn[k] + .14 * shade + .22 * gl[k]) * hn
+        ys = h - snow_d if h > H * .22 else h
+        ym = -25 + (ys + 25) * (.42 + .2 * rk[k] - .2 * gl[k])           # couloirs pull the rock row down too
+        rows = ((rad - H * .25, -140), (rad + (r_c - rad) * .4, ym), (rad + (r_c - rad) * .8, ys), (r_c, h))
+        for (rr_, y) in rows:
+            vs.append(B(ctr[0] + dx * rr_, ctr[1] + dz * rr_, y))
+    faces, fm = [], []
+    cols = n if closed else n - 1
+    for k in range(cols):
+        k2 = (k + 1) % n
+        for row in range(3):
+            faces.append((k * 4 + row, k * 4 + row + 1, k2 * 4 + row + 1, k2 * 4 + row)); fm.append(1 if row == 2 else 0)
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], faces); me.update()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); me.materials.append(rock); me.materials.append(snow)
+    for p, m_ in zip(me.polygons, fm): p.material_index = m_; p.use_smooth = False
+    return o
+RW = (50.0, 330.0)   # the ring's centre: between the inn, the road and the town
+RING = [(520, 170, .9, 11, 0x3F4B62, 0xEEF3FA, .6), (760, 280, 1.2, 12, 0x56637C, 0xE8EEF6, .56),
+        (1050, 400, 1.8, 13, 0x707E98, 0xE2E9F3, .52), (1450, 560, 2.5, 14, 0x8E9CB4, 0xDDE6F1, .48)]
+for li, (rad, H, step, seed, rc, sc, rough) in enumerate(RING):
+    vista.append(ridge_layer('Vista_ridge%d' % li, RW, rad, 0, 360, step, H, seed, mat('RidgeRock%d' % li, rc, .95), mat('RidgeSnow%d' % li, sc, .9), True, rough, 7))
+vista.append(ridge_layer('Vista_ridgeP', (90.0, 400.0), 330, 25, 140, .7, 190, 21, mat('RidgeRockP', 0x3A465C, .95), mat('RidgeSnowP', 0xF2F6FB, .9), False, .6, 3))
 FOGM = mat('FogBand', 0xD8E0EC, .9)
-for bi_, (rad, y0, y1) in enumerate(((505, -40, 30), (680, -30, 55), (900, -10, 85))):
+for bi_, (rad, y0, y1) in enumerate(((640, -60, 60), (900, -40, 110), (1250, -20, 170))):
     vs, fs = [], []
-    angs = np.arange(-120, 160.01, 5)
+    angs = np.arange(0, 360, 4)
     for k, a in enumerate(angs):
         a_ = math.radians(a)
-        for y in (y0, y1): vs.append(B(RC[0] + math.sin(a_) * rad, RC[1] + math.cos(a_) * rad, y))
-        if k: fs.append((2 * k - 2, 2 * k, 2 * k + 1, 2 * k - 1))
+        for y in (y0, y1): vs.append(B(RW[0] + math.sin(a_) * rad, RW[1] + math.cos(a_) * rad, y))
+        k2 = (k + 1) % len(angs); fs.append((2 * k, 2 * k2, 2 * k2 + 1, 2 * k + 1))
     vista.append(mesh_of('Vista_fog%d' % bi_, vs, fs, FOGM))
 
 # props beside the road (mountain_road.gd plants them): PropAt_<kind>_<n>, facing the empty's +Z in Godot

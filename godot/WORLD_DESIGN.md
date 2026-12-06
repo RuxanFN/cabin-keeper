@@ -34,6 +34,9 @@ Built (step 2): the road is about 580 m (`build_road.py` CTRL; with the driveway
 Beats in metres along the road: woods 0-100, lookout 112-160 (pull-out, log fence, benches, the valley with its frozen lake and a
 village of nine cabins), guardrail and snowman 194-234, hare at 232, bridge at 260, shrine at 300, ridge 340-450, cabins 488-556
 and two town lamps. Far scenery (lake, village, ridges, fog bands) uses `shaders/vista.gdshader`, its own haze over the night fog.
+Mountains: four full rings (`Vista_ridge0..3`, radius 520-1450 m round (50, 330)) plus the postcard ridge for beat 4
+(`Vista_ridgeP`). Crests are midpoint displacement plus skewed massifs; dark rock under a jagged snow line with gullies;
+near rings darker and finer, far ones paler and smoother. Snow gets a faint glow (`mountain_road.gd _vista`) so it reads backlit.
 
 ## Sunset version
 A second look for the same drive (golden-hour sky, long warm light, pink-blue peaks). `NightSky` already drives colours by
