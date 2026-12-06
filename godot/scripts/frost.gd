@@ -22,6 +22,7 @@ var _cloth: Node3D
 var _rng := RandomNumberGenerator.new()
 var _rub: AudioStreamPlayer    ## the looping cloth-on-glass rub (assets/sfx/baked/wipe_loop.wav), only while wiping
 var _rub_amt := 0.0
+var _squeak_at := 0       ## msec of the last squeak: one stroke at a time, never a pile-up
 var qa_hold := false           ## tests: stands in for the held left button (scripted presses don't reach is_mouse_button_pressed)
 
 
@@ -175,7 +176,7 @@ func start_wipe(hit: Dictionary) -> void:
 	F.m.add_child(_cloth)
 	_wipe_under(F, _wipe.u, _wipe.v)
 	_place_cloth()
-	Sfx.play("squeak")   # 1.0 squeak()
+	_squeak_soft()   # 1.0 squeak()
 	if _rub == null:
 		_rub = Sfx._loop_player(Sfx.BAKED + "wipe_loop.wav", "SFX")
 	_rub_amt = 0.0
@@ -219,11 +220,19 @@ func _move(rel: Vector2) -> void:
 	_wipe.rub += Vector2((nu - _wipe.u) * float(F.w), (nv - _wipe.v) * float(F.h)).length()
 	_wipe.u = nu
 	_wipe.v = nv
-	if _wipe.rub > 0.3:
+	if _wipe.rub > 0.45:   # a cloth stroke every ~half a metre of rubbing (the real recording's squeaks: bake_wipe.mjs)
 		_wipe.rub = 0.0
-		Sfx.play("squeak")
+		_squeak_soft()
 	_rub_amt = minf(1.0, _rub_amt + Vector2(du * float(F.w), dv * float(F.h)).length() * 25.0)   # the cloth's hush swells while it moves
 	_place_cloth()
+
+
+func _squeak_soft() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _squeak_at < 260:
+		return
+	_squeak_at = now
+	Sfx.play("squeak", null, 0.8, randf_range(0.96, 1.06))
 
 
 ## The frost under the cloth comes away: clean in the middle, feathered at its edge; it stays away a good while.

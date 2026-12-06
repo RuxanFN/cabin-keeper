@@ -225,6 +225,12 @@ func _ready() -> void:
 			print("QA GATE trip %d after: open %.2f, clacks %d" % [trip, fence.open, int(Sfx.played.get("thock", 0))])
 		get_tree().quit()
 		return
+	if OS.get_environment("QA_NORING") != "" and SnowTrails.inst:   # the yard without the dented ring, to compare its shading
+		SnowTrails.inst.set_process(false)
+		SnowTrails.inst.ring.visible = false
+		RenderingServer.global_shader_parameter_set("snow_ring", Vector4.ZERO)
+	if OS.get_environment("QA_FIRE") != "":   # the hearth at this level (0: out), to see what its light reaches
+		get_tree().get_first_node_in_group("fire").set_fire(float(OS.get_environment("QA_FIRE")))
 	if OS.get_environment("QA_OPEN") != "":   # the front door open for the views (the floor seen from the porch)
 		get_tree().get_first_node_in_group("fire").set_door(true)
 	if OS.get_environment("QA_DOOR") != "":   # a guest knocks, the keeper opens the door, the guest walks in through the doorway

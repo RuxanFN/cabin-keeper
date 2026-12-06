@@ -59,7 +59,7 @@ vec3 snow_spill(vec3 p) {
 		+ win_lit(p, vec3(-2.6, 2.3, 0.3), -4.1, 0.3, 0.65, 1.0, 2.05, 0.0, 1.0)
 		+ win_lit(p, vec3(2.6, 2.2, -1.9), 4.1, -1.9, 0.5, 1.1, 1.95, 0.0, 1.0);
 	float dr = win_lit(p, vec3(2.0, 1.8, 1.55), 3.08, 2.0, 0.55, 0.0, 2.15, 1.0, 0.0);
-	return vec3(1.0, 0.5, 0.2) * (w * spill.x + dr * spill.y * 1.3) * 1.9;
+	return vec3(1.0, 0.5, 0.2) * (w * spill.x + dr * spill.y * 1.3) * 0.55;   // was 1.9: in Godot's light the pools read as pale patches on the snow
 }
 
 // one texel of the trail map, faded by its age: 0 if it was written for another tile (the map wraps over the world)

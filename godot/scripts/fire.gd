@@ -17,6 +17,7 @@ var _light: OmniLight3D
 var _flames: Node3D
 var _flame_mats: Array[ShaderMaterial] = []
 var _char: StandardMaterial3D
+var _bark: StandardMaterial3D   ## the fire logs' own bark, darkened by the fire, with a faint ember glow
 var _embers: GPUParticles3D
 var _sparks: GPUParticles3D   ## 2.0: a steady trickle of glowing sparks while it burns
 var _door_block: StaticBody3D
@@ -272,6 +273,8 @@ func _show(dt := 0.0) -> void:
 	var on: bool = f > 0.04
 	_flames.visible = on
 	_char.emission_energy_multiplier = 0.04 + f * 0.22
+	if _bark:
+		_bark.emission_energy_multiplier = 0.01 + f * 0.05
 	for m in _flame_mats:
 		m.set_shader_parameter("uPower", 0.3 + f * 0.95)
 	_sparks.emitting = on
@@ -436,19 +439,22 @@ func _build_logs() -> void:
 	_char.roughness = 1.0
 	_char.emission_enabled = true
 	_char.emission = Color8(0xff, 0x4a, 0x12)
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.07
-	cyl.bottom_radius = 0.08
-	cyl.height = 0.48
-	cyl.radial_segments = 9
-	cyl.rings = 1
-	for l in [[-0.16, 0.35, 0.0], [0.16, -0.35, 0.0], [0.0, 0.05, 0.11]]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = cyl
-		mi.material_override = _char
-		mi.position = Vector3(l[0] * 0.7, l[2], 0)
-		mi.basis = Basis.from_euler(Vector3(0, l[1], PI / 2), EULER_ORDER_XYZ)
-		root.add_child(mi)
+	for l in [[-0.16, 0.35, 0.0], [0.16, -0.35, 0.0], [0.0, 0.05, 0.11]]:   # the woodpile's bark log (Item_log, 0.45 long, r .108), charred
+		var lg := Hands.clone_item("Item_log")
+		if lg == null:
+			continue
+		lg.position = Vector3(l[0] * 0.7, l[2], 0)
+		lg.basis = Basis(Vector3.UP, l[1]) * Basis(Vector3.RIGHT, l[0] * 9.0) * Basis.from_scale(Vector3(1.07, 0.72, 0.72))   # turned a little each, so the bark ridges differ
+		for mi in InnDress.meshes(lg):
+			if String(mi.name).contains("Bark"):
+				if _bark == null:   # the bark's own colours and texture, sooty, so its ridges still read in the firelight
+					_bark = (mi.mesh.surface_get_material(0) as StandardMaterial3D).duplicate()
+					_bark.albedo_color = _bark.albedo_color * Color(0.42, 0.36, 0.32)
+					_bark.emission_enabled = true
+					_bark.emission = Color8(0xff, 0x4a, 0x12)
+				mi.material_override = _bark   # the glow breathes with the fire (flicker below)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(lg)
 	var coal := StandardMaterial3D.new()
 	coal.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	coal.albedo_color = Color8(0xff, 0x6a, 0x20)
