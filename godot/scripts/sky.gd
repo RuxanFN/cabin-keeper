@@ -75,6 +75,7 @@ func _ready() -> void:
 	env.fog_enabled = false   # 1.0's FogExp2 is the quad below
 	add_child(fog_quad())
 	sun.directional_shadow_max_distance = 40.0   # 1.0's moon shadow covers 32 m round the cabin
+	grade(env, sun)   # 2.0's own on top of 1.0's calibrated light: contact shade, bounce, split shadows, light halos
 	if not on_title:
 		GameState.n["live"] = true
 	add_child(Film.new())   # 1.0 film pass: grain, vignette, warm shadows (port PR 23)
@@ -84,6 +85,51 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--sky-shots" in args:
 		_shots.call_deferred(args[args.find("--sky-shots") + 1])
+
+
+## 2.0 on top of 1.0's calibrated light (three_look): what Godot adds that three.js could not do. Contact shade (SSAO) and
+## screen-space bounce (SSIL) ground every prop; SDFGI carries the hearth's light round the room and the moonlit snow's
+## onto the porch's underside; the moon or sun shadow is soft-edged and sharp near you (2 slices, PERF.md); and a faint volumetric
+## haze that only the lamps light (no extra fog: the fog quad is 1.0's), so lanterns and the porch lamp get a halo.
+static func grade(e: Environment, key: DirectionalLight3D) -> void:
+	e.ssao_enabled = true
+	e.ssao_radius = 0.9
+	e.ssao_intensity = 1.8
+	e.ssao_power = 1.4
+	e.ssao_detail = 0.6
+	e.ssao_light_affect = 0.15
+	e.ssil_enabled = true
+	e.ssil_radius = 3.0
+	e.ssil_intensity = 0.7
+	e.ssil_normal_rejection = 0.8
+	e.sdfgi_enabled = true
+	e.sdfgi_use_occlusion = true   # the log walls are thick, but keep the night sky out of the room
+	e.sdfgi_cascades = 4
+	e.sdfgi_min_cell_size = 0.15
+	e.sdfgi_bounce_feedback = 0.5
+	e.sdfgi_energy = 1.0
+	e.sdfgi_normal_bias = 1.1
+	e.volumetric_fog_enabled = true
+	e.volumetric_fog_density = 0.004
+	e.volumetric_fog_albedo = Color(0.82, 0.86, 1.0)
+	e.volumetric_fog_anisotropy = 0.55
+	e.volumetric_fog_length = 40.0
+	e.volumetric_fog_detail_spread = 1.6
+	e.volumetric_fog_ambient_inject = 0.0   # lit only by lights: halos, not a second fog
+	e.volumetric_fog_sky_affect = 0.0
+	e.volumetric_fog_temporal_reprojection_amount = 0.92
+	if key:
+		key.shadow_enabled = true
+		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # PERF.md: 2 cascades to 45 m (5,000 meshes)
+		key.directional_shadow_max_distance = 45.0
+		key.directional_shadow_split_1 = 0.18
+		key.directional_shadow_blend_splits = true
+		key.directional_shadow_fade_start = 0.85
+		key.shadow_bias = 0.04
+		key.shadow_normal_bias = 1.2
+		key.shadow_blur = 1.4
+		key.light_angular_distance = 0.6
+		key.light_volumetric_fog_energy = 0.0   # the moon lights no haze: only the warm lamps do
 
 
 ## `-- --inn --sky-shots <dir>`: the yard at dusk, midnight and dawn, and the hearth room at midnight, then quits.

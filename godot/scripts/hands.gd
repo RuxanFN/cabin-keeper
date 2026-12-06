@@ -34,6 +34,10 @@ var _layer: CanvasLayer
 var _hand: Node3D
 var _cam: Camera3D
 var _light: DirectionalLight3D
+var _fill: DirectionalLight3D
+var _sky: NightSky
+var _hearth: OmniLight3D
+var _looked: Node = null
 var _env: Environment
 var _carry_light: OmniLight3D   ## 1.0 carryLight: the held lantern lights the world round the keeper, not the mittens
 var _hemi_mat: ShaderMaterial    ## 1.0 vmHemi, as the hands' sky ambient
@@ -57,7 +61,7 @@ func _ready() -> void:
 	clone_item("", true)
 	var layer := CanvasLayer.new()
 	_layer = layer
-	layer.layer = 1   # over the 3D world, under the HUD (layer 2)
+	layer.layer = -2   # over the 3D world, under the film pass (-1) so grain and grade lie over the mittens too, and the HUD
 	add_child(layer)
 	var cont := SubViewportContainer.new()
 	cont.stretch = true
@@ -81,6 +85,11 @@ func _ready() -> void:
 	_env.sky = hs
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	_env.ambient_light_sky_contribution = 1.0
+	_env.ssao_enabled = true   # 2.0: contact shade where the mitten wraps the handle, and in the knit's folds
+	_env.ssao_radius = 0.06
+	_env.ssao_intensity = 2.2
+	_env.ssao_power = 1.3
+	_env.ssao_detail = 1.0
 	_cam = Camera3D.new()
 	_cam.environment = _env
 	_cam.near = 0.02
@@ -88,7 +97,16 @@ func _ready() -> void:
 	vp.add_child(_cam)
 	_light = DirectionalLight3D.new()   # 1.0 vmKey, from the upper left
 	_light.rotation = Vector3(-0.9, -0.5, 0)
+	_light.shadow_enabled = true   # the tool shades the mitten holding it
+	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_light.directional_shadow_max_distance = 2.0
+	_light.shadow_bias = 0.01
+	_light.shadow_normal_bias = 0.6
+	_light.shadow_blur = 1.5
 	vp.add_child(_light)
+	_fill = DirectionalLight3D.new()   # a faint cool (outdoors) or warm (in) bounce from below and the other side
+	_fill.rotation = Vector3(0.5, 2.4, 0)
+	vp.add_child(_fill)
 	_hand = Node3D.new()
 	vp.add_child(_hand)
 	_last_yaw = _player_yaw()
@@ -106,7 +124,7 @@ func _shots(dir: String) -> void:
 	var inn := get_tree().current_scene.get_node_or_null("Inn") as Node3D
 	var views := [   # [file, where in the cabin's coordinates, yaw, hold]
 		["spot_axe", Vector3(1.2, 0.1, 4.6), PI, ""], ["spot_shovel", Vector3(2.9, 0.1, 5.0), PI + 0.15, ""],
-		["wall_axe", Vector3(0.0, 0.1, 3.9), PI, "axe"]]
+		["wall_axe", Vector3(0.0, 0.1, 3.9), PI, "axe"], ["hearth_axe", Vector3(0.9, 0.1, -0.4), 0.35, "axe"]]
 	for v in views:
 		if inn == null:
 			break
@@ -139,8 +157,7 @@ func _shots(dir: String) -> void:
 			print("saved hands_", where[0], tool)
 	var menu: PauseMenu = get_tree().get_first_node_in_group("hud").pause_menu
 	menu.open()
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+	await get_tree().create_timer(0.4, true).timeout   # runs while paused
 	get_viewport().get_texture().get_image().save_png(dir.path_join("pause.png"))
 	menu.close()
 	get_tree().quit()
@@ -349,6 +366,9 @@ func _light_it() -> void:
 	_hemi_mat.set_shader_parameter("uHemiGround", Vector3(ground.r, ground.g, ground.b))
 	_light.light_color = Color("cfe0ff") if out else Color("ffc890")
 	_light.light_energy = 1.5 * NightSky.I2E
+	_fill.light_color = Color("8fa6d8") if out else Color("d98a52")
+	_fill.light_energy = 0.25 * NightSky.I2E
+	_follow_world(p, out)
 	var cam := get_viewport().get_camera_3d()
 	if held_key == "lantern" and cam:
 		if _carry_light == null:
@@ -363,6 +383,38 @@ func _light_it() -> void:
 		_carry_light.light_energy = (6.0 if out else 2.5) * (0.92 + sin(Time.get_ticks_msec() / 1000.0 * 9.0) * 0.05) * NightSky.I2E
 	elif _carry_light:
 		_carry_light.visible = false
+
+
+## 2.0: the key comes from where the light really is: the hearth inside (its flicker and falloff), the moon or sun outside,
+## turned into the hands camera's frame, at 1.0's key strength (1.5, times I2E). The hemi ambient above keeps the mittens from going black.
+func _follow_world(p: Node3D, out: bool) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or p == null:
+		return
+	var scene := get_tree().current_scene
+	if scene != _looked:   # look once per scene (the road has no hearth)
+		_looked = scene
+		_sky = null
+		for c in scene.get_children() if scene else []:
+			if c is NightSky:
+				_sky = c
+		_hearth = scene.find_child("Hearth", true, false) as OmniLight3D if scene else null
+	var to_cam := cam.global_basis.inverse()
+	var dir := Vector3.ZERO   # the way the light travels, in world space
+	if not out and _hearth:
+		var d := cam.global_position - _hearth.global_position
+		dir = d.normalized()
+		var near := clampf(1.0 - d.length() / 9.0, 0.0, 1.0)
+		var blaze := clampf(_hearth.light_energy / 1.9, 0.3, 1.3)   # fire.gd: (2.2 + fire * 7.2) * flicker * I2E, about 1.9 at full
+		_light.light_energy = 1.5 * NightSky.I2E * (0.45 + 0.85 * near * near) * blaze
+	elif _sky and _sky.sun:
+		dir = -_sky.sun.global_basis.z
+		_light.light_color = _sky.sun.light_color
+	if dir.length() < 0.5:
+		return
+	var local := (to_cam * dir).normalized()
+	var up := Vector3.UP if absf(local.y) < 0.98 else Vector3.RIGHT
+	_light.basis = Basis.looking_at(local, up)
 
 
 func _animate(key: String) -> void:
@@ -620,6 +672,28 @@ static func _rel(n: Node3D, top: Node3D) -> Transform3D:
 	return t
 
 
+## The mittens' and sleeves' cloth (keeper_arms.py's knit textures): a fabric sheen at grazing angles, the knit's
+## normal map at full strength so the stitches catch the key light, and anisotropic filtering so the knit stays sharp
+## along the forearm. Leather (no texture) gets a soft waxy highlight instead.
+const CLOTH := ["MittKnitRed", "SleeveKnitGreen", "MittRibRed", "MittRibDark", "CuffCream", "CuffStripeRed", "CuffDark", "SleeveWoolRed"]
+
+
+static func cloth(c: BaseMaterial3D) -> void:
+	c.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if c.resource_name in CLOTH:
+		c.rim_enabled = true
+		c.rim = 0.45
+		c.rim_tint = 0.65
+		if c.normal_enabled:
+			c.normal_scale = 1.1
+	elif c.resource_name == "MittLeather":
+		c.rim_enabled = true
+		c.rim = 0.15
+		c.rim_tint = 0.3
+		c.metallic_specular = 0.6
+		c.roughness = 0.45
+
+
 func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 	var keeper := "m" if GameState.g.get("keeper", "f") == "m" else "f"
 	var m := clone_item("Item_arm_%s_%s" % [keeper, spec.pose])
@@ -633,6 +707,7 @@ func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 			if mat is BaseMaterial3D:
 				var c := mat.duplicate() as BaseMaterial3D
 				c.cull_mode = BaseMaterial3D.CULL_DISABLED
+				cloth(c)
 				inst.set_surface_override_material(i, c)
 	var d := (spec.dir as Vector3).normalized()
 	var k: float = spec.get("scale", ARM_SCALE) if spec.get("scale") != null else ARM_SCALE

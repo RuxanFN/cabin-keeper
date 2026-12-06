@@ -3,7 +3,7 @@ extends Node3D
 ## F at the foot of the driveway drives down to the mountain road. `-- --inn` starts here; with `--check` it drives the
 ## whole loop (inn, road, town) and the last scene prints CHECK OK.
 
-const BAY := Vector3(9.8, 0, 17.0)        ## the wagon parks here facing the driveway (+Z)
+const BAY := Vector3(7.5, 0, 17.5)        ## the wagon parks here facing the driveway (+Z), outside the yard fence (build_inn_yard.py BAY)
 const EXIT := Vector3(3.0, 0, 34.0)       ## F here goes down to the road
 const DRIVE_X := 3.0
 var args := OS.get_cmdline_user_args()
@@ -45,8 +45,15 @@ func _ready() -> void:
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
 	car.trips = [{"to": "road", "at": EXIT}]
 	car.trip.connect(func(_dest): GameState.travel("res://scenes/mountain_road.tscn", "inn"))
-	player.global_position = BAY + Vector3(-2.4, 0.3, 0)
-	player.look_at_from_position(player.global_position, BAY + Vector3(0, 0.3, 0), Vector3.UP)
+	if by_car or "--check" in args:   # back from the road: beside the wagon
+		player.global_position = BAY + Vector3(-2.4, 0.3, 0)
+		player.look_at_from_position(player.global_position, BAY + Vector3(0, 0.3, 0), Vector3.UP)
+	elif GameState.tut_active():   # 1.0 arriveAtCabin: the first night you arrive on the porch, facing Ada's door
+		player.global_position = $Inn.to_global(Vector3(1.75, 0.0, 6.2))
+		player.rotation.y = 0.04
+	else:   # 1.0 startNight: inside by the hearth (night_flow.gd START_AT)
+		player.global_position = $Inn.to_global(NightFlow.START_AT)
+		player.rotation.y = 0.0
 	if "--shots" in args:
 		$Inn/Fire.set_fire(70.0)
 		GameState.n["blockLog"] = true                  # a log on the block and a pine coming down, for the shots
@@ -144,12 +151,20 @@ func _ready() -> void:
 		Input.action_press("forward")
 
 
-## The yard from Blender (build_inn_yard.py): terrain with drifts, the plowed driveway, bay, berms, mailbox.
+## The yard from Blender (build_inn_yard.py): terrain with drifts; past the fence the plowed driveway, bay and berms.
 func _ground() -> void:
 	var g := Node3D.new()
 	g.set_script(load("res://scripts/static_collision.gd"))
 	g.add_child(load("res://assets/models/inn_yard.glb").instantiate())   # children first: the script builds colliders when it enters the tree
 	add_child(g)
+	if "--check" in args:   # the yard inside the fence is 1.0's: the drive, tracks, bay and banks all start past it
+		for mi in g.find_children("Yard_*", "MeshInstance3D", true, false):
+			if String(mi.name).begins_with("Yard_terrain"):
+				continue
+			var box: AABB = mi.global_transform * mi.get_aabb()
+			if box.position.z < YardFence.FZ1 and box.position.x < YardFence.FX and box.end.x > -YardFence.FX:
+				push_error("CHECK FAILED: %s reaches into the fenced yard (%s)" % [mi.name, box])
+				get_tree().quit(1)
 
 
 func _pines() -> void:

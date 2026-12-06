@@ -37,7 +37,7 @@ func _swap_all() -> void:
 			continue
 		for i in mi.mesh.get_surface_count():
 			var mat := mi.mesh.surface_get_material(i)
-			if mat != null and mat.resource_name in ["YardSnow", "DriveSnow"]:
+			if mat != null and mat.resource_name in ["YardSnow", "DriveSnow", "DriveSlush"]:   # the tracks and bay are packed snow too
 				if not mat_by_name.has(mat):
 					mat_by_name[mat] = _make((mat as BaseMaterial3D).albedo_color, false)
 				mi.set_surface_override_material(i, mat_by_name[mat])

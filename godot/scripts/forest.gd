@@ -94,7 +94,7 @@ func _ready() -> void:
 		var list: Array = groups[key]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh_node.mesh
+		mm.mesh = Pines.dress(mesh_node.mesh)
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
