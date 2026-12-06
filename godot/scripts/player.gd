@@ -168,7 +168,7 @@ func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
 			_free_t = 0.4
 			if not test_move(global_transform, Vector3.ZERO):
 				_last_free = global_position
-	if _stuck_t < 1.0 or not test_move(global_transform, Vector3.ZERO):
+	if _stuck_t < 1.0 or not _wedged():
 		return
 	_stuck_t = 0.0
 	for r in [0.35, 0.7, 1.1, 1.6, 2.2]:
@@ -180,6 +180,17 @@ func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
 				return
 	if _last_free != Vector3.INF:
 		global_position = _last_free
+
+
+## Sunk into something, or touching on every side (a capsule caught between small hulls reports no overlap but cannot
+## move any way): only then is the keeper moved, never for simply walking into a wall.
+func _wedged() -> bool:
+	if test_move(global_transform, Vector3.ZERO):
+		return true
+	for v in [Vector3(0.06, 0, 0), Vector3(-0.06, 0, 0), Vector3(0, 0, 0.06), Vector3(0, 0, -0.06)]:
+		if not test_move(global_transform, v):
+			return false
+	return true
 
 
 ## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
@@ -209,6 +220,13 @@ func _step_up(motion: Vector3) -> void:
 		return
 	var up := global_transform.translated(Vector3.UP * STEP)
 	if test_move(global_transform, motion) and not test_move(global_transform, Vector3.UP * STEP) and not test_move(up, motion):
+		var land := KinematicCollision3D.new()
+		if test_move(up.translated(motion), Vector3.DOWN * STEP, land):
+			if land.get_normal().y < 0.8:
+				return   # a slope (the Christmas tree's cone, a rock), not a step: stepping onto it wedged the keeper there
+			var owner_ := land.get_collider_shape() as CollisionShape3D
+			if owner_ and owner_.shape is ConvexPolygonShape3D:
+				return   # furniture and props (static_collision.gd hulls): 1.0 never let you climb them, and a run of steps put you on the bookshelf under the roof
 		global_position.y += STEP
 
 

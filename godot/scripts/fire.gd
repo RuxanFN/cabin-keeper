@@ -8,7 +8,7 @@ extends Node3D
 ## Not here yet: drafts (1.0 switched them off), the fire pit and brazier (outside PR), the cat's fire warning, events.
 
 const FIRE_AT := Vector3(0.38, 0.12, -2.5)     ## under the cauldron
-const HEARTH_USE := Vector3(0.4, 0, -1.5)
+const HEARTH_USE := Vector3(0.2, 0, -2.45)   ## in the firebox: aim at the fire, not the floor by the rug
 const DOOR_AT := Vector3(2.0, 0, 3.08)         ## centre of the front door (cabin.gltf DOOR)
 const OUT_MAX := 2.2 * 1.01 / PI              ## the most the hearth light gives with the fire out (1.0 fireLight, flicker <= 1.01)
 const DOOR_BLOCK := 32                         ## physics layer only the keeper collides with: a shut door stops them, not guests
@@ -30,7 +30,9 @@ func _ready() -> void:
 	_build_embers()
 	var h := Usable.new()
 	h.position = HEARTH_USE
-	h.radius = 1.9
+	h.radius = 2.4
+	h.pick_height = 0.4
+	h.pick_radius = 0.75
 	h.label = _fire_label
 	h.used.connect(func(_p): if _holding_wood(): feed())
 	add_child(h)
