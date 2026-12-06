@@ -12,6 +12,13 @@ Writes <out_dir>/roadside.glb. Each prop is an empty at the origin with its part
   Road_bench     a log bench for the lookout, snow on the seat
   Road_cabinA/B  small log cabins for the town's edge and the far village: lit windows ("WindowGlow"), a porch lamp
                  ("Lamp"), a stone chimney ("Smoke" at its top); B has a steeper roof, a lean-to woodshed and its door on the side
+  Road_cabinC/D  the far village's other two: C wider with a covered front porch (deck, rails, step), D small and steep with a
+                 rust-red tin roof and its chimney on the left (`cabin(porch=, roofm=, chs=)`)
+  Road_dock, Road_rowboat, Road_icehut, Road_firepit, Road_lantern, Road_fence, Road_barrels, Road_signpost, Road_driftlog,
+  Road_shed, Road_outhouse   the far village's yards and shore (build_road.py lays them out): a fishing dock with a lantern,
+                 an upturned rowboat, a red ice-fishing hut ("Smoke" on its stovepipe) with a drilled hole and tip-up, a fire ring
+                 with log benches and a pot on a tripod, lantern posts, split-rail fence sections, barrels and crates, a fingerpost,
+                 a fallen trunk, an open woodshed with a chopping block, an outhouse
   Road_outcropA/B/C  granite outcrops for the hillsides: A a broad stepped shelf, B a tall crag, C a low scatter for banks
                  and shores. Faceted slabs (convex hulls) tilted like bedding planes, sunk 0.5 m so they rise out of any
                  slope; the faces that look up carry the snow, so it never floats
@@ -157,7 +164,8 @@ put(plump('BenchSnow', (1.3, .32, .07), (x - .05, -.03, .5), SNOW, crown=.03, be
 put(turned('BenchBackSnow', (x - .66, .26, .82), (x + .66, .26, .82), [(0, .035), (.5, .045), (1, .035)], SNOW, seg=5, smooth=False), bn)
 
 # ---- log cabins
-def cabin(name, x, W, D, WH, pitch, door_side=False, shed=False, seed=1):
+def cabin(name, x, W, D, WH, pitch, door_side=False, shed=False, seed=1, porch=False, roofm=None, chs=1):
+    roofm = roofm or ROOF
     rnd = random.Random(seed)
     cb = item(name, x)
     logs, roof, snow, stone, trim, glass = [], [], [], [], [], []
@@ -194,7 +202,7 @@ def cabin(name, x, W, D, WH, pitch, door_side=False, shed=False, seed=1):
     for sx in (-1, 1):
         ang = sx * pitch
         cx = x + sx * (W / 4 + .225); cz = top + (W / 4 - .225) * math.tan(pitch) + .1
-        roof.append(box('Roof', (L, D + .8, .1), (cx, 0, cz), ROOF, rot=(0, ang, 0), bevel=.02))
+        roof.append(box('Roof', (L, D + .8, .1), (cx, 0, cz), roofm, rot=(0, ang, 0), bevel=.02))
         nrm = Vector((sx * math.sin(pitch), 0, math.cos(pitch)))
         snow.append(box('RoofSnow', (L - .05, D + .7, .16), Vector((cx, 0, cz)) + nrm * .12, SNOW, rot=(0, ang, 0), bevel=.06))
         # a soft lip of snow hanging over the eave
@@ -207,7 +215,7 @@ def cabin(name, x, W, D, WH, pitch, door_side=False, shed=False, seed=1):
     roof.append(turned('Ridge', (x, -D / 2 - .42, ridge_z), (x, D / 2 + .42, ridge_z), [(0, .08), (1, .08)], LOGD, seg=6, smooth=False))
     snow.append(turned('RidgeSnow', (x, -D / 2 - .4, ridge_z + .08), (x, D / 2 + .4, ridge_z + .08), [(0, .09), (.5, .12), (1, .09)], SNOW, seg=6, smooth=False))
     # stone chimney on the right gable wall, above the ridge, snow on its cap
-    chx = x + W / 2 + .2; ch_top = ridge_z + .55
+    chx = x + chs * (W / 2 + .2); ch_top = ridge_z + .55
     zz = 0
     while zz < ch_top:
         for k in range(2):
@@ -257,6 +265,24 @@ def cabin(name, x, W, D, WH, pitch, door_side=False, shed=False, seed=1):
     glass.append(box('LampGlass', (.1, .1, .14), lp, GLASS))
     trim.append(cone('LampCap', .1, .02, .06, lp + Vector((0, 0, .1)), IRON, verts=4, rot=(0, 0, math.radians(45))))
     empty('Lamp', lp + (Vector((0, -.25, 0)) if along else Vector((-.25, 0, 0))), cb)
+    if porch:   # a deck along the front under a lean-to roof on two posts, a step at its edge, snow blown onto its ends
+        py0, py1, pz = -D / 2 - .05, -D / 2 - 1.5, .32
+        for k in range(int((W + .2) / .26)):
+            logs.append(box('PorchBoard', (.24, 1.45, .06), (x - W / 2 - .1 + .13 + k * .26, (py0 + py1) / 2, pz), LOG if k % 3 else LOGD))
+        logs.append(box('PorchBeam', (W + .3, .14, .2), (x, py1 + .07, pz - .14), LOGD))
+        for sx in (-1, 1):
+            px = x + sx * (W / 2 - .05)
+            logs.append(turned('PorchPost', (px, py1 + .1, -.2), (px, py1 + .1, 2.0), [(0, .08), (1, .07)], LOGD, seg=6, smooth=False))
+            snow.append(ico('PorchDrift', .5, (px - sx * .35, py1 + .45, pz + .02), SNOWS, scale=(1.3, 1.0, .3), sub=1))
+            logs.append(turned('Rail', (px, py1 + .1, .85), (px - sx * (W / 2 - .65), py1 + .1, .85), [(0, .045), (1, .045)], LOG, seg=5, smooth=False))
+            snow.append(turned('RailSnow', (px, py1 + .1, .9), (px - sx * (W / 2 - .65), py1 + .1, .9), [(0, .03), (.5, .04), (1, .03)], SNOW, seg=5, smooth=False))
+        roof.append(turned('PorchHeader', (x - W / 2 - .15, py1 + .1, 2.02), (x + W / 2 + .15, py1 + .1, 2.02), [(0, .08), (1, .08)], LOGD, seg=6, smooth=False))
+        tilt = math.atan2(top - .05 - 2.08, -(py1 - .25 - py0))
+        cy, cz2 = (py0 + py1 - .25) / 2, (top - .05 + 2.08) / 2
+        roof.append(box('PorchRoof', (W + .5, abs(py1 - .25 - py0) / math.cos(tilt), .08), (x, cy, cz2), roofm, rot=(tilt, 0, 0), bevel=.01))
+        snow.append(box('PorchRoofSnow', (W + .4, abs(py1 - .25 - py0) / math.cos(tilt) - .05, .12), (x, cy - .03, cz2 + .1), SNOW, rot=(tilt, 0, 0), bevel=.05))
+        stone.append(box('PorchStep', (1.0, .45, .18), (x - W / 4 + .05, py1 - .3, .08), STONE, bevel=.03))
+        snow.append(box('PorchStepSnow', (.9, .38, .05), (x - W / 4 + .05, py1 - .3, .19), SNOW, bevel=.02))
     # drifts against the walls
     for k in range(5):
         a = rnd.uniform(-W / 2, W / 2)
@@ -310,6 +336,251 @@ outcrop('Road_outcropC', 42, [(-1.1, 0, .05, .7, .55, .55), (.4, .5, .1, .9, .7,
 
 cabin('Road_cabinA', 12, 4.4, 3.6, 2.2, math.radians(32), seed=1)
 cabin('Road_cabinB', 20, 3.8, 4.4, 2.0, math.radians(42), door_side=True, shed=True, seed=2)
+cabin('Road_cabinC', 50, 5.2, 4.0, 2.4, math.radians(30), seed=3, porch=True)
+cabin('Road_cabinD', 58, 3.2, 3.0, 1.9, math.radians(46), seed=4, roofm=mat('RoofTin', 0x7C3D33, .7), chs=-1)
+
+# ---- the far village's yards and shore (build_road.py lays them out round the frozen lake). Seen from the lookout 60-110 m away,
+# so the shapes are chunky and the snow sits on every top; up close they still hold together.
+HUT, HUTD = mat('HutRed', 0x9A3B2E, .85), mat('HutRedDark', 0x7E3028, .88)
+BOAT, CHAR, PAIL = mat('BoatGreen', 0x3F6650, .8), mat('Char', 0x2E2622, .95), mat('Pail', 0x8A9198, .5)
+PACK, HOLE = mat('PackedSnow', 0xC6D0DE, .95), mat('HoleWater', 0x1B2733, .2)
+EMBER = glow('Ember', 0xFF6A2A, 4.0)
+def prism(name, pts, th, m, loc, rot=(0, 0, 0)):   # a flat outline (x, z) given a thickness along y
+    vs = [(px, -th / 2, pz) for px, pz in pts] + [(px, th / 2, pz) for px, pz in pts]; n = len(pts)
+    fs = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
+    o.location = loc; o.rotation_euler = rot; return o
+def capsnow(r, loc, rr=1.0):   # a soft cap of snow on a post top
+    return ico('Cap', r, loc, SNOW, scale=(rr, rr, .45), sub=1)
+
+# fishing dock: runs out from the shore (y 0) over the ice (to y -7); snow swept off a path down the middle
+x = 66
+dk = item('Road_dock', x); drng = random.Random(5)
+for y in (-.3, -2.6, -4.9, -7.0):
+    for sx in (-1, 1):
+        tall = y == -7.0 or (y == -.3 and sx > 0)
+        put(turned('Post', (x + sx * .78, y, -.9), (x + sx * .78, y, 1.05 if tall else .58), [(0, .1), (1, .09)], LOGD, seg=7, smooth=False), dk)
+        put(capsnow(.13, (x + sx * .78, y, 1.1 if tall else .63)), dk)
+        put(ico('PostDrift', .32, (x + sx * .78, y, -.12 if y < -2 else .0), SNOWS, scale=(1.3, 1.3, .35), sub=1), dk)
+for sx in (-1, 1):
+    put(turned('Stringer', (x + sx * .62, .1, .42), (x + sx * .62, -7.2, .42), [(0, .08), (1, .08)], LOG, seg=6, smooth=False), dk)
+for k in range(24):
+    if k == 19: continue   # one plank gone near the end
+    put(box('Plank', (1.75 + drng.uniform(-.06, .06), .27, .06), (x + drng.uniform(-.04, .04), -.05 - k * .3, .53), LOG if k % 4 else LOGD, rot=(0, 0, math.radians(drng.uniform(-2.5, 2.5))), bevel=.01), dk)
+for sx in (-1, 1):   # snow along both edges, the middle swept
+    put(plump('DeckSnow', (.5, 7.0, .1), (x + sx * .62, -3.6, .6), SNOW, crown=.04, bevel=.04), dk)
+lpx, lpy = x + .78, -7.0
+put(turned('LampArm', (lpx, lpy, 1.0), (lpx - .45, lpy - .05, 1.0), [(0, .03), (1, .03)], IRON, seg=5, smooth=False), dk)
+put(box('LampGlass', (.16, .16, .22), (lpx - .45, lpy - .05, .8), FLAME), dk)
+put(cone('LampCap', .14, .02, .09, (lpx - .45, lpy - .05, .95), IRON, verts=4, rot=(0, 0, math.radians(45))), dk)
+put(box('LampBase', (.18, .18, .03), (lpx - .45, lpy - .05, .68), IRON), dk)
+put(turned('Rod', (lpx - .3, lpy + .4, .58), (lpx - .1, lpy + .05, 2.3), [(0, .018), (1, .006)], mat('RodCane', 0xB08A55, .6), seg=4, smooth=False), dk)
+put(cone('Bucket', .15, .19, .3, (x - .45, -6.3, .72), PAIL, verts=10), dk)
+put(torus('BucketRim', .19, .015, (x - .45, -6.3, .87), IRON, seg=10, ring=4), dk)
+put(box('Crate', (.5, .4, .38), (x - .5, -5.5, .75), LOGE, rot=(0, 0, .2), bevel=.02), dk)
+put(plump('CrateSnow', (.46, .36, .06), (x - .5, -5.5, .96), SNOW, crown=.02, bevel=.02, rot=(0, 0, .2)), dk)
+put(ico('ShoreDrift', .9, (x, .6, .2), SNOWS, scale=(1.6, .9, .4), sub=1), dk)
+
+# an upturned rowboat, laid up on the shore for the winter: keel to the sky, snow along its back
+x = 76
+rb = item('Road_rowboat', x)
+vs, fs = [], []; NS, NP = 11, 7
+for i in range(NS):
+    t = i / (NS - 1); yy = (t - .5) * 3.4
+    w = .72 * math.sin(math.pi * (.08 + .84 * t)) ** .7; dd = .5 * (.55 + .45 * math.sin(math.pi * t))
+    for j in range(NP):   # the hull's cross-section, keel up: a U turned over
+        a = math.pi * j / (NP - 1); vs.append((x + math.cos(a) * w, yy, .08 + math.sin(a) * dd + .12 * abs(t - .5) ** 2 * 4))
+for i in range(NS - 1):
+    for j in range(NP - 1): fs.append((i * NP + j, i * NP + j + 1, (i + 1) * NP + j + 1, (i + 1) * NP + j))
+fs.append(tuple(j for j in range(NP))); fs.append(tuple((NS - 1) * NP + j for j in range(NP))[::-1])
+me = bpy.data.meshes.new('Hull'); me.from_pydata(vs, [], fs); me.update(); hull = bpy.data.objects.new('Hull', me); coll().objects.link(hull); hull.data.materials.append(BOAT)
+put(hull, rb)
+put(turned('Keel', (x, -1.75, .45), (x, 1.75, .45), [(0, .04), (.5, .06), (1, .04)], LOGD, seg=5, smooth=False), rb)
+put(turned('Gunwale', (x - .62, -1.5, .1), (x - .62, 1.5, .1), [(0, .04), (1, .04)], LOGD, seg=5, smooth=False), rb)
+put(turned('Gunwale', (x + .62, -1.5, .1), (x + .62, 1.5, .1), [(0, .04), (1, .04)], LOGD, seg=5, smooth=False), rb)
+put(turned('BoatSnow', (x, -1.5, .6), (x, 1.5, .6), [(0, .1), (.5, .2), (1, .1)], SNOW, seg=6, smooth=False), rb)
+put(ico('BoatDrift', .6, (x + .7, .4, .1), SNOWS, scale=(.8, 2.2, .45), sub=1), rb)
+put(turned('Oar', (x - .9, -1.2, .04), (x - .75, 1.0, .1), [(0, .025), (.85, .025), (.9, .07), (1, .06)], LOG, seg=4, smooth=False), rb)
+
+# ice-fishing hut out on the lake: red boards on skids, a stovepipe ("Smoke"), a lit window; outside, a drilled hole with a tip-up
+x = 86
+ih = item('Road_icehut', x); hr = random.Random(8)
+HW, HD, HF, HB = 1.8, 2.2, 1.95, 1.6   # width, depth, front and back wall height
+for sx in (-1, 1):
+    put(box('Skid', (.1, HD + .5, .1), (x + sx * .7, 0, .05), LOGD, bevel=.02), ih)
+for k in range(9):   # front and back boards
+    bx = x - HW / 2 + .1 + k * .2
+    for sy, hh in ((-1, HF), (1, HB)):
+        put(box('Board', (.19, .06, hh), (bx, sy * HD / 2, .1 + hh / 2), HUT if (k + (sy > 0)) % 3 else HUTD), ih)
+for k in range(11):   # side boards, the tops follow the roof's slope
+    by = -HD / 2 + .1 + k * .2; hh = HF + (HB - HF) * (by + HD / 2) / HD
+    for sx in (-1, 1):
+        put(box('Board', (.06, .19, hh), (x + sx * HW / 2, by, .1 + hh / 2), HUT if (k + (sx > 0)) % 3 else HUTD), ih)
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        put(box('Corner', (.09, .09, HF if sy < 0 else HB), (x + sx * (HW / 2 + .02), sy * (HD / 2 + .02), .1 + (HF if sy < 0 else HB) / 2), TRIM), ih)
+slope = math.atan2(HF - HB, HD)
+put(box('HutRoof', (HW + .35, HD / math.cos(slope) + .3, .08), (x, 0, .1 + (HF + HB) / 2 + .06), ROOF, rot=(slope, 0, 0), bevel=.01), ih)
+put(plump('HutRoofSnow', (HW + .25, HD / math.cos(slope) + .2, .14), (x, 0, .1 + (HF + HB) / 2 + .16), SNOW, crown=.05, bevel=.05, rot=(slope, 0, 0)), ih)
+put(box('HutDoor', (.62, .05, 1.5), (x - .35, -HD / 2 - .04, .9), DOOR, bevel=.01), ih)
+put(ico('HutKnob', .03, (x - .1, -HD / 2 - .08, .9), BRASS, sub=1), ih)
+put(box('HutPane', (.06, .45, .35), (x + HW / 2 + .03, -.2, 1.25), GLASS), ih)
+for dz in (-1, 1): put(box('HutFrame', (.07, .55, .05), (x + HW / 2 + .05, -.2, 1.25 + dz * .2), TRIM), ih)
+for dy in (-1, 1): put(box('HutFrame', (.07, .05, .45), (x + HW / 2 + .05, -.2 + dy * .27, 1.25), TRIM), ih)
+put(turned('Stovepipe', (x + .5, .6, 1.5), (x + .5, .6, 2.55), [(0, .06), (1, .06)], IRON, seg=8, smooth=False), ih)
+put(cone('PipeCap', .13, .03, .1, (x + .5, .6, 2.62), IRON, verts=8), ih)
+empty('Smoke', (x + .5, .6, 2.75), ih)
+for k in range(6):   # snow banked against the walls
+    sx, sy = ((-1, 0), (1, 0), (0, 1), (-1, .6), (1, .7), (.6, 1))[k]
+    put(ico('HutDrift', hr.uniform(.35, .5), (x + sx * (HW / 2 + .1), sy * (HD / 2 + .1), .02), SNOWS, scale=(1.2 if sy else .7, .7 if sy else 1.4, .5), sub=1), ih)
+hx, hy = x - 1.3, -2.0   # the hole, its slush ring and the chips round it
+put(cone('Hole', .26, .26, .02, (hx, hy, .015), HOLE, verts=10), ih)
+put(torus('Slush', .3, .07, (hx, hy, .02), SNOWS, seg=10, ring=4), ih)
+for k in range(5): put(ico('Chip', .1, (hx + math.cos(k * 1.3) * .5, hy + math.sin(k * 1.3) * .5, .02), SNOW, scale=(1, 1, .5), sub=1), ih)
+put(turned('TipUp', (hx - .25, hy, .03), (hx + .25, hy, .03), [(0, .015), (1, .015)], LOG, seg=4, smooth=False), ih)
+put(turned('TipUpMast', (hx + .2, hy, .03), (hx + .2, hy, .6), [(0, .012), (1, .01)], LOG, seg=4, smooth=False), ih)
+put(box('Flag', (.16, .01, .11), (hx + .29, hy, .54), CARROT), ih)
+put(cone('Stool', .17, .14, .32, (hx + .55, hy - .3, .16), PAIL, verts=10, rot=(math.pi, 0, 0)), ih)
+
+# a fire ring where the village sits out: cleared snow, stones, a log teepee with embers, a pot on a tripod, log benches round it
+x = 96
+fp = item('Road_firepit', x); frng = random.Random(9)
+put(cone('Cleared', 2.5, 2.4, .04, (x, 0, .01), PACK, verts=14), fp)
+for k in range(10):
+    a = k / 10 * math.tau + frng.uniform(-.1, .1)
+    put(ico('RingStone', .17, (x + math.cos(a) * .7, math.sin(a) * .7, .07), STONE if k % 3 else STONED, scale=(1.2, 1, .7), sub=1, rot=(0, 0, a)), fp)
+    if k % 3 == 1: put(capsnow(.11, (x + math.cos(a) * .72, math.sin(a) * .72, .16)), fp)
+put(ico('Embers', .38, (x, 0, .04), EMBER, scale=(1, 1, .25), sub=1), fp)
+for k in range(5):
+    a = k / 5 * math.tau + .3
+    put(turned('FireLog', (x + math.cos(a) * .45, math.sin(a) * .45, .03), (x + math.cos(a) * .05, math.sin(a) * .05, .65), [(0, .06), (1, .045)], CHAR if k % 2 else LOGD, seg=5, smooth=False), fp)
+put(cone('Flame', .22, .0, .55, (x, 0, .32), FLAME, verts=5), fp)
+put(cone('Flame', .14, .0, .4, (x + .1, .08, .26), EMBER, verts=5, rot=(0, 0, .6)), fp)
+for k in range(3):   # tripod and pot
+    a = k / 3 * math.tau + .5
+    put(turned('Tripod', (x + math.cos(a) * .85, math.sin(a) * .85, 0), (x, 0, 1.35), [(0, .025), (1, .02)], LOGD, seg=4, smooth=False), fp)
+put(turned('PotChain', (x, 0, 1.33), (x, 0, .95), [(0, .008), (1, .008)], IRON, seg=4, smooth=False), fp)
+put(turned('Pot', (x, 0, .7), (x, 0, .95), [(0, .12), (.4, .17), (1, .15)], IRON, seg=10, smooth=False), fp)
+for a in (math.radians(25), math.radians(155)):   # log benches on two stumps each, facing the fire
+    cxb, cyb = x + math.cos(a) * 1.85, math.sin(a) * 1.85; tx, ty = -math.sin(a), math.cos(a)
+    for sgn in (-1, 1):
+        put(turned('Stump', (cxb + tx * sgn * .55, cyb + ty * sgn * .55, -.05), (cxb + tx * sgn * .55, cyb + ty * sgn * .55, .3), [(0, .13), (1, .12)], LOGD, seg=7, smooth=False), fp)
+    put(turned('BenchLog', (cxb - tx * .85, cyb - ty * .85, .4), (cxb + tx * .85, cyb + ty * .85, .4), [(0, .14), (1, .13)], LOG, seg=7, smooth=False), fp)
+    put(turned('BenchSnow', (cxb - tx * .8, cyb - ty * .8, .52), (cxb - tx * .35, cyb - ty * .35, .52), [(0, .05), (.5, .07), (1, .04)], SNOW, seg=5, smooth=False), fp)
+put(turned('Stump', (x, -1.9, -.05), (x, -1.9, .42), [(0, .2), (1, .19)], LOGD, seg=8, smooth=False), fp)
+put(cone('StumpTop', .19, .19, .02, (x, -1.9, .43), LOGE, verts=8), fp)
+put(capsnow(.16, (x + .05, -1.85, .46)), fp)
+
+# a lantern post for the village lane and the dock path
+x = 104
+lt = item('Road_lantern', x)
+put(box('Post', (.12, .12, 1.95), (x, 0, .9), LOGD, bevel=.015), lt)
+put(box('PostCap', (.18, .18, .05), (x, 0, 1.9), LOGD), lt)
+put(capsnow(.13, (x, 0, 1.95)), lt)
+put(box('Arm', (.06, .5, .06), (x, -.22, 1.78), LOGD), lt)
+put(box('Brace', (.04, .3, .04), (x, -.12, 1.64), LOGD, rot=(math.radians(45), 0, 0)), lt)
+put(turned('ArmSnow', (x, -.05, 1.83), (x, -.45, 1.83), [(0, .02), (1, .025)], SNOW, seg=4, smooth=False), lt)
+put(box('LampGlass', (.16, .16, .22), (x, -.42, 1.5), FLAME), lt)
+put(cone('LampCap', .15, .02, .1, (x, -.42, 1.66), IRON, verts=4, rot=(0, 0, math.radians(45))), lt)
+put(box('LampBase', (.19, .19, .03), (x, -.42, 1.38), IRON), lt)
+put(ico('PostDrift', .3, (x, 0, 0), SNOWS, scale=(1.3, 1.1, .4), sub=1), lt)
+
+# a split-rail fence section, 4 m along x: three posts, two rails sagging a little, snow on the rails and caps, a drift on its foot
+x = 112
+fe = item('Road_fence', x); fer = random.Random(10)
+for k, px in enumerate((-2, 0, 2)):
+    h = 1.05 + fer.uniform(-.08, .08)
+    put(turned('FencePost', (x + px, 0, -.3), (x + px + fer.uniform(-.03, .03), fer.uniform(-.03, .03), h), [(0, .08), (1, .065)], LOGD, seg=6, smooth=False), fe)
+    put(capsnow(.09, (x + px, 0, h + .04)), fe)
+for z0 in (.45, .85):
+    for a, b in ((-2, 0), (0, 2)):
+        pts = [(x + a + (b - a) * t, .07, z0 - .05 * math.sin(math.pi * t)) for t in (0, .5, 1)]
+        put(tube('Rail', pts, .045, LOG, seg=5), fe)
+        if z0 > .5: put(tube('RailSnow', [(p[0], p[1], p[2] + .055) for p in pts], .035, SNOW, seg=4), fe)
+put(ico('FenceDrift', .55, (x - .3, .25, -.05), SNOWS, scale=(3.4, 1.0, .5), sub=1), fe)
+
+# barrels and crates stacked against a wall
+x = 120
+br = item('Road_barrels', x)
+for k, (bx, by) in enumerate(((-.35, 0), (.35, .1))):
+    put(turned('Barrel', (x + bx, by, 0), (x + bx, by, .85), [(0, .24), (.5, .29), (1, .24)], LOG if k else LOGD, seg=10, smooth=False), br)
+    for hz in (.12, .73): put(torus('Hoop', .265, .018, (x + bx, by, hz), IRON, seg=10, ring=4), br)
+    put(ico('BarrelSnow', .23, (x + bx, by, .87), SNOW, scale=(1, 1, .3), sub=1), br)
+put(box('Crate', (.6, .55, .5), (x + .1, -.65, .25), LOGE, rot=(0, 0, .15), bevel=.02), br)
+put(box('Crate', (.5, .45, .42), (x + .15, -.6, .71), LOG, rot=(0, 0, -.2), bevel=.02), br)
+put(plump('CrateSnow', (.46, .4, .07), (x + .15, -.6, .95), SNOW, crown=.03, bevel=.02, rot=(0, 0, -.2)), br)
+for k in range(4): put(box('Slat', (.62, .02, .03), (x + .1, -.93, .1 + k * .12), LOGD, rot=(0, 0, .15)), br)
+put(ico('BarrelDrift', .4, (x - .2, -.3, 0), SNOWS, scale=(2.0, 1.4, .35), sub=1), br)
+
+# a fingerpost where the lane forks: two arrow boards and a third pointing back, snow on their tops
+x = 128
+sp = item('Road_signpost', x)
+put(box('SignPost', (.11, .11, 2.1), (x, 0, .95), LOGD, bevel=.015), sp)
+put(capsnow(.11, (x, 0, 2.02)), sp)
+for k, (z0, yaw, ln) in enumerate(((1.7, .5, .9), (1.4, -2.3, .8), (1.12, 1.6, .7))):
+    arrow = [(0, -.1), (ln - .15, -.1), (ln, 0), (ln - .15, .1), (0, .1)]
+    put(prism('Board', arrow, .04, LOG if k != 1 else LOGE, (x, 0, z0), (0, 0, yaw)), sp)
+    put(turned('BoardSnow', (x + math.cos(yaw) * .05, math.sin(yaw) * .05, z0 + .12), (x + math.cos(yaw) * (ln - .2), math.sin(yaw) * (ln - .2), z0 + .12), [(0, .02), (.5, .03), (1, .02)], SNOW, seg=4, smooth=False), sp)
+put(ico('PostDrift', .35, (x, 0, 0), SNOWS, scale=(1.4, 1.2, .45), sub=1), sp)
+
+# a fallen spruce trunk on the shore: root flare at one end, broken branch stubs, a ridge of snow on top
+x = 136
+dl = item('Road_driftlog', x); dr_ = random.Random(11)
+put(turned('Trunk', (x - 2.4, 0, .22), (x + 2.2, .2, .14), [(0, .3), (.15, .22), (1, .13)], LOGD, seg=8, smooth=False), dl)
+for k in range(5):   # root stubs
+    a = k / 5 * math.tau
+    put(turned('Root', (x - 2.4, 0, .22), (x - 2.75, math.cos(a) * .45, .22 + math.sin(a) * .4), [(0, .1), (1, .03)], LOGD, seg=5, smooth=False), dl)
+for k in range(5):
+    t = .25 + k * .15; px = x - 2.4 + 4.6 * t; side = 1 if k % 2 else -1
+    put(turned('Stub', (px, .1 * t, .2), (px + .15, side * .45, .3 + dr_.uniform(0, .25)), [(0, .04), (1, .015)], TWIG, seg=4, smooth=False), dl)
+put(turned('LogSnow', (x - 2.2, .0, .45), (x + 2.0, .2, .28), [(0, .1), (.4, .16), (1, .08)], SNOW, seg=6, smooth=False), dl)
+put(ico('LogDrift', .5, (x - .4, -.3, .02), SNOWS, scale=(3.0, 1.0, .45), sub=1), dl)
+
+# a woodshed: open front, plank back and sides, a lean-to roof, full of split logs; a chopping block with the axe left in it
+x = 146
+ws = item('Road_shed', x)
+SW_, SD_, SF, SB = 2.4, 1.4, 1.9, 1.5
+for sx in (-1, 1):
+    for sy, hh in ((-1, SF), (1, SB)):
+        put(turned('ShedPost', (x + sx * SW_ / 2, sy * SD_ / 2, -.1), (x + sx * SW_ / 2, sy * SD_ / 2, hh), [(0, .07), (1, .065)], LOGD, seg=6, smooth=False), ws)
+for k in range(12):
+    put(box('BackBoard', (.2, .05, SB), (x - SW_ / 2 + .1 + k * .2, SD_ / 2 + .04, SB / 2), LOG if k % 3 else LOGD), ws)
+for k in range(7):
+    by = -SD_ / 2 + .1 + k * .2; hh = SF + (SB - SF) * (by + SD_ / 2) / SD_
+    for sx in (-1, 1): put(box('SideBoard', (.05, .19, hh), (x + sx * (SW_ / 2 + .04), by, hh / 2), LOG if (k + sx) % 3 else LOGD), ws)
+sl = math.atan2(SF - SB, SD_)
+put(box('ShedRoof', (SW_ + .4, SD_ / math.cos(sl) + .45, .07), (x, -.1, (SF + SB) / 2 + .05), ROOF, rot=(sl, 0, 0), bevel=.01), ws)
+put(plump('ShedRoofSnow', (SW_ + .3, SD_ / math.cos(sl) + .35, .13), (x, -.1, (SF + SB) / 2 + .15), SNOW, crown=.05, bevel=.05, rot=(sl, 0, 0)), ws)
+for row in range(7):
+    for k in range(11):
+        px = x - SW_ / 2 + .2 + k * .2 + (row % 2) * .09
+        if px > x + SW_ / 2 - .15: continue
+        put(turned('Split', (px, -SD_ / 2 + .2, .1 + row * .17), (px, SD_ / 2 - .05, .1 + row * .17), [(0, .08), (1, .08)], LOG if (k + row) % 3 else LOGD, seg=5, smooth=False), ws)
+        put(turned('SplitEnd', (px, -SD_ / 2 + .19, .1 + row * .17), (px, -SD_ / 2 + .2, .1 + row * .17), [(0, .072), (1, .072)], LOGE, seg=5, smooth=False), ws)
+put(turned('Block', (x - .9, -1.5, -.05), (x - .9, -1.5, .45), [(0, .24), (1, .22)], LOGD, seg=8, smooth=False), ws)
+put(cone('BlockTop', .22, .22, .02, (x - .9, -1.5, .46), LOGE, verts=8), ws)
+put(turned('AxeHandle', (x - .85, -1.5, .5), (x - .55, -1.7, .95), [(0, .025), (1, .022)], LOG, seg=4, smooth=False), ws)
+put(box('AxeHead', (.16, .04, .1), (x - .88, -1.48, .5), IRON, rot=(0, .5, -.6)), ws)
+for k in range(3): put(turned('Chunk', (x - .4 + k * .25, -1.8 - k * .1, .06), (x - .2 + k * .25, -1.95 - k * .1, .1), [(0, .07), (1, .07)], LOG, seg=5, smooth=False), ws)
+put(ico('ShedDrift', .5, (x + .9, -.9, .0), SNOWS, scale=(1.4, 1.0, .4), sub=1), ws)
+
+# an outhouse behind the cabins: plank box, a moon cut in the door, a snow cap, a path trodden to it (build_road.py)
+x = 154
+oh = item('Road_outhouse', x)
+OW, OD = 1.15, 1.15
+for k in range(6):
+    for sy, hh in ((-1, 2.1), (1, 1.9)):
+        put(box('Board', (.19, .05, hh), (x - OW / 2 + .1 + k * .19, sy * OD / 2, hh / 2), LOG if (k + (sy > 0)) % 3 else LOGD), oh)
+    for sx in (-1, 1):
+        by = -OD / 2 + .1 + k * .19; hh = 2.1 - .2 * (by + OD / 2) / OD
+        put(box('Board', (.05, .19, hh), (x + sx * OW / 2, by, hh / 2), LOG if (k + (sx > 0)) % 3 else LOGD), oh)
+put(box('Door', (.75, .04, 1.75), (x, -OD / 2 - .04, .92), DOOR, bevel=.01), oh)
+put(prism('Moon', [(math.cos(a) * .09, math.sin(a) * .09) for a in [k * .5 - 1.2 for k in range(7)]] + [(math.cos(a) * .06 + .03, math.sin(a) * .06) for a in [1.2 - k * .4 for k in range(7)]], .02, CHAR, (x, -OD / 2 - .065, 1.55)), oh)
+ol = math.atan2(.2, OD)
+put(box('OhRoof', (OW + .3, OD + .35, .06), (x, 0, 2.05), ROOF, rot=(ol, 0, 0), bevel=.01), oh)
+put(plump('OhSnow', (OW + .2, OD + .25, .14), (x, 0, 2.15), SNOW, crown=.05, bevel=.05, rot=(ol, 0, 0)), oh)
+put(ico('OhDrift', .45, (x + .5, .4, 0), SNOWS, scale=(1.2, 1.4, .45), sub=1), oh)
 
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'

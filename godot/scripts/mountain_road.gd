@@ -62,6 +62,7 @@ func prepare_zone() -> void:
 	var side := ROADSIDE.instantiate()
 	var yard := PROPS.instantiate()
 	var pond := POND.instantiate()
+	var clutter := PROPS_ROAD.instantiate()
 	for kind in props_at:
 		for xf in props_at[kind]:
 			var village: bool = kind.begins_with("v") or (xf.origin.y < VALLEY.y + 9.0 and not kind.begins_with("outcrop"))   # a crag on the fogged slope would float   # down in the valley, under the fog
@@ -72,6 +73,8 @@ func prepare_zone() -> void:
 				p = yard.find_child("Prop_" + kind, false, false).duplicate()
 			elif kind.begins_with("cover"):
 				p = yard.find_child("Prop_" + kind.trim_prefix("cover"), false, false).duplicate()
+			elif kind.begins_with("vx"):   # the village's woodpiles and sleds: road_props.glb Prop_<name>
+				p = clutter.find_child("Prop_" + kind.trim_prefix("vx"), false, false).duplicate()
 			elif kind.begins_with("pond"):
 				p = pond.find_child("Pond_" + kind.trim_prefix("pond"), false, false).duplicate()
 			else:
@@ -94,6 +97,7 @@ func prepare_zone() -> void:
 	side.free()
 	yard.free()
 	pond.free()
+	clutter.free()
 	var v := VISTA.instantiate()
 	far.add_child(v)
 	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
@@ -417,6 +421,7 @@ func shot_list() -> Array:
 		["b5_cabin.png", cabin.origin + cabin.basis.z * 8.0 + cabin.basis.x * 3.0 + up * 2.2, cabin.origin + up * 1.6, 6.0],
 		["t_outcrop.png", rock.origin + rock.basis.z * 7.0 + up * 1.8, rock.origin + up * 1.0, 6.2],
 		["t_shore.png", VALLEY + Vector3(-27, 2.5, -6), VALLEY + Vector3(0, -1, 0), 6.4],
+		] + _village_shots() + [
 		["t_junction.png", path[5] + up * 2.2 + r * 1.5, path[0] - a * 12.0 + up * 1.0, 6.6],   # back up the road to the inn's driveway
 		["p_cut.png", path[33] + up * 1.6 - path_r(33) * 1.0, path[40] + path_r(40) * 4.5 + up * 1.5, 6.7],
 		["p_rail.png", path[190] + up * 1.4 + path_r(190) * 0.5, path[197] - path_r(197) * 3.5 + up * 0.6, 6.8],
@@ -435,6 +440,23 @@ func shot_list() -> Array:
 		["s_street.png", town_at * Vector3(-14.0, 2.2, 0.0), town_at * Vector3(2.0, 0.4, 0.0), 63.0],
 		["s_manhole.png", town_at * Vector3(-7.3, 1.0, -1.0), town_at * Vector3(-6.0, 0.0, -1.6), 64.0],
 		["s_drain.png", town_at * Vector3(3.0, 0.8, 2.3), town_at * Vector3(4.0, 0.0, 3.07), 65.0],
+	]
+
+
+## The far village up close (it is only ever seen from the lookout, but floating or sunken props show here).
+func _village_shots() -> Array:
+	var up := Vector3.UP
+	var dock: Transform3D = props_at["vdock"][0]
+	var fire: Transform3D = props_at["vfirepit"][0]
+	var hut: Transform3D = props_at["vicehut"][0]
+	var shed: Transform3D = props_at["vshed"][0]
+	var to_lake := (VALLEY - fire.origin) * Vector3(1, 0, 1)
+	return [
+		["v_village.png", VALLEY + Vector3(6, 4.0, 3), fire.origin + up * 1.0, 6.42],
+		["v_dock.png", dock.origin + dock.basis.z * 10.0 + dock.basis.x * 5.0 + up * 2.0, dock.origin + dock.basis.z * 3.0, 6.44],
+		["v_fire.png", fire.origin + to_lake.normalized() * 6.0 + up * 2.2, fire.origin + up * 0.6, 6.46],
+		["v_icehut.png", hut.origin + Vector3(-6, 1.8, -4), hut.origin + up * 1.0, 6.48],
+		["v_yard.png", shed.origin + to_lake.normalized() * 8.0 + Vector3(2, 2.0, 0), shed.origin + up * 1.0, 6.5],
 	]
 
 

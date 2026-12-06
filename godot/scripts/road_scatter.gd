@@ -151,7 +151,11 @@ func trees() -> Dictionary:
 		count[0] += 1
 	var cands: Array = []
 	for n in road.get_node("Ground/Road").find_children("TreeAt_*", "Node3D", true, false):
-		cands.append([road._local_xf(n), int(String(n.name).split("_")[1])])
+		var parts := String(n.name).split("_")
+		if parts[2].begins_with("g"):   # the far village's groves (build_road.py): placed by hand, never thinned into a clearing
+			add.call(int(parts[1]), road._local_xf(n), 1.3)
+			continue
+		cands.append([road._local_xf(n), int(parts[1])])
 	for c in cands:
 		var xf: Transform3D = c[0]
 		var o := xf.origin
