@@ -23,7 +23,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] All menus look terrible, including minigames' UI
 - [x] Journal (notebook) loads slowly and is missing icons (the model and pages are built 2 s after the inn loads, first J 0 ms; the carrot, turnip and barley sprites were blank white squares in the page viewports, now drawn from code-made textures)
 - [ ] Lots of text overlapping in the tutorial; tutorial completely broken
-- [ ] Cheats missing in the cheats menu (1.0 list: coins, jump to night, frost the windows, spawn visitors...)
+- [x] Cheats missing in the cheats menu (1.0 list: coins, jump to night, frost the windows, spawn visitors...). "Guests knock now" and "Spawn a visitor" now work (QA pass 3, `QA_CHEATS=1 ... --qa-ground <dir>`): a spawned traveler walks up the path and knocks within 25 s with the sign closed, taking a free seat or the seat of someone not yet on the road (1.0 cheatSpawn); the porch kinds (reindeer, bear, Yeti...) walk to the porch. Not yet: the named residents and the mail carrier are not in the Visitor list.
 
 ## C. Interaction, performance, gameplay (gameplay session)
 - [x] Clicking/using something is tedious: you must stand and look at an exact spot (loosen the look-ray pick, bigger radii, like 1.0)
@@ -43,9 +43,9 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 
 ## D. Models and characters (parity session; before/after shots in `screenshots/parity/d_before` and `d_after`)
 - [x] 1. The road clips through the house (the yard's plowed driveway and wheel tracks started at z=2, under the cabin and porch; `build_inn_yard.py` now starts them at the gate, z=11, `inn_yard.glb` rebuilt; `d_before/top_road.png` / `d_before/top_yard.png` vs `d_after/top_yard.png`. The street and mountain-road scenes show no clipping, `d_before/town`)
-- [ ] 2. Sauna roof has holes (not reproduced: roof close-ups from above, the gable, the eave and the back in `d_before/sauna_*.png` show a closed roof; the slabs cross over the ridge in `build_props.py`. Needs the angle or hour where it shows)
+- [ ] 2. Sauna roof has holes (not reproduced: roof close-ups from above, the gable, the eave and the back in `d_before/sauna_*.png` show a closed roof; the slabs cross over the ridge in `build_props.py`. Needs the angle or hour where it shows) Pass 3: 1.0 and 2.0 side by side from 8 angles at dusk and at 11 PM, the roof edge close up and from under the eave: identical and closed. The orange glow on the logs and roof at night was the hearth light shining through the cabin walls, fixed in pass 3.
 - [x] 3. Doghouse roof is detached (the "doghouse" is the ice-fishing hut `Prop_icehut`; its roof tilts back, which lifted the front edge about 14 cm over the walls. `build_props.py` adds two side fillers and a front board under the roof, `props.glb`/`props.json` rebuilt, so 1.0 gets the same fix; `d_before/ob/out_icehut.png` vs `d_after/ob/out_icehut.png`)
-- [ ] 4. Logs against the sauna use outdated models (use the newer ones as in 1.0) (the split wood on the sauna's south end is `Prop_sauna`'s `SaunaWood` from props.glb, the same data 1.0 draws; `assets/models/props.gltf` is a gitignored copy, so re-run `node godot/tools/sync_assets.mjs` if yours is older. If 1.0 now uses `Item_log` there, say where)
+- [x] 4. Logs against the sauna use outdated models: the crude 5-sided pieces in `build_props.py` are now round bark logs built like `Item_log` (bark, end grain, ring) in a nestled 6/5/4 pyramid with snow on top; `props.glb`/`props.json` rebuilt, so 1.0 gets them too. Renders checked from three angles.
 - [x] 5. Move the car parking station outside the gated fence so it does not clip the fence (bay moved from (7.5, 10) to (9.8, 17): `build_inn_yard.py` BAY, `inn_yard.glb` rebuilt, `mountain_inn.BAY`, drifts and forest keep-outs; `top_yard.png` in `d_before` and `d_after`)
 - [x] 6. Every other footstep print is black (mirrored prints have reversed winding, so the engine flipped their normal; `npc_prints.gd` undoes that, and prints get the snow's night floor; `prints_zoom.png` before/after, `tools/print_shots.gd`)
 - [x] 7. The delivery man's legs detach from his body (standing and walking close-ups look joined; the crouch to lift and set down crates folded his knees and lifted the boots off the snow with the hips left at standing height, so the legs hung from the coat. `mail_carrier._plant_feet` lowers the body so the soles stay planted; `d_before/hob`, `d_after/hob`. If it still shows in another pose, say which)
@@ -120,6 +120,6 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [x] Sauna logs and roof glowing orange at night: the hearth light (range 100, no shadows; 1.0's castShadow sits inside a comment) shone through the cabin walls. Now it casts shadows from an invisible box just outside the log walls only (`fire.gd _keep_light_in`), so the room is lit as before and nothing outside is. The sauna model itself matches 1.0 from 8 angles.
 - [x] Firewood into the fireplace needed a look at the floor: the hearth usable now picks at the firebox (`qa_pick`).
 - [x] Stuck on furniture and slopes: no stepping onto convex hulls or slopes, tiny decor has no collider, unstick when wedged. `--qa-walk-in` 0 stuck; outdoor `--qa-walk` 276 walks, 0 stuck, 6 frames over 60 ms (worst 87, measured while renders ran beside it).
-- [ ] Hearth shadow cost not measured with `--perf-spots`.
-- [ ] Hotbar: 2.0's Firewood slot shows a basket icon; 1.0 shows three logs.
+- [x] Hearth shadow cost: `--perf-spots` 8.9 to about 10.6 ms by the fire with dual-paraboloid shadows (run-to-run noise is about 2 ms; outdoor spots unchanged within noise).
+- [x] Hotbar: the Firewood slot now shows 1.0's three-log sprite and "3x" (`hud_hotbar.gd` had no `wood` entry). Render matches 1.0.
 - [ ] Shovel progress bar not like 1.0: left to Kevin with the minigames.

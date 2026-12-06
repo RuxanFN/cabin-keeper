@@ -649,12 +649,21 @@ for zz in (.04, .16): yard.append(turned('SaunaBucketHoop', bk + Vector((0, 0, z
 yard.append(turned('SaunaWater', bk + Vector((0, 0, .17)), bk + Vector((0, 0, .175)), [(0, .115), (1, .115)], mat('SaunaWaterTop', 0x3E5F78, .2), seg=12))
 yard.append(tube('SaunaLadle', [tuple(bk + Vector((-.02, 0, .16))), tuple(bk + Vector((.1, -.02, .32))), tuple(bk + Vector((.2, -.03, .42)))], .012, WDL, seg=5))
 yard.append(turned('SaunaLadleCup', bk + Vector((-.04, 0, .1)), bk + Vector((-.04, 0, .17)), [(0, .02), (.5, .04), (1, .045)], WDL, seg=8))
-for r_ in range(4):   # split firewood stacked against the right wall, half-round pieces end-on
-    for c_ in range(5 - (r_ > 1)):
-        yy = -SD / 2 + .25 + c_ * .26 + (r_ % 2) * .13; zz = .09 + r_ * .15
-        yard.append(turned('SaunaWood', (x + SW / 2 + LR + .02, yy, zz), (x + SW / 2 + LR + .42, yy, zz), [(0, .075), (1, .075)], BARK if (c_ + r_) % 3 else WD, seg=5, smooth=False))
-        yard.append(turned('SaunaWoodEnd', (x + SW / 2 + LR + .418, yy, zz), (x + SW / 2 + LR + .425, yy, zz), [(0, .068), (1, .068)], LOGE, seg=5, smooth=False))
-yard.append(blob('SaunaWoodSnow', [{'co': (x + SW / 2 + .32, -SD / 2 + .25 + k * .3, .62), 'r': .07, 'size': (2.2, 1.6, .35)} for k in range(4)], SNOWW, res=.012, ratio=.5))
+# round logs stacked against the right wall, like the woodpile by the porch: build_items.py Item_log's bark cylinder,
+# end grain and ring, in a pyramid of nestled rows (6, 5, 4), each log a touch different
+LBARK, LEND, LRING = mat('Bark', 0x5E3F28), mat('WoodEnd', 0xD9B27C), mat('Ring', 0xB48A58)
+LX = x + SW / 2 + LR + .24   # the logs' middle, out from the wall
+k_ = 0
+for r_, n_ in enumerate((6, 5, 4)):
+    for c_ in range(n_):
+        rr = .09 + ((k_ * 7) % 5 - 2) * .003; L = .45 + (k_ % 3 - 1) * .02; dx = ((k_ * 5) % 3 - 1) * .015
+        yy = -SD / 2 + .24 + c_ * .19 + r_ * .095; zz = .09 + r_ * .165
+        yard.append(cone('SaunaLog', rr * 1.04, rr, L, (LX + dx, yy, zz), LBARK, verts=9, rot=(0, math.pi / 2, 0)))
+        for sd in (1, -1):
+            yard.append(cone('SaunaLogEnd', rr * .91, rr * .91, .012, (LX + dx + sd * (L / 2 + .001), yy, zz), LEND, verts=9, rot=(0, math.pi / 2, 0)))
+            yard.append(torus('SaunaLogRing', rr * .5, .007, (LX + dx + sd * (L / 2 + .008), yy, zz), LRING, rot=(0, math.pi / 2, 0), seg=9, ring=3))
+        k_ += 1
+yard.append(blob('SaunaWoodSnow', [{'co': (LX, -SD / 2 + .43 + k * .19, .52), 'r': .07, 'size': (2.2, 1.6, .35)} for k in range(4)], SNOWW, res=.012, ratio=.5))   # on the top row
 # drifts banked against the walls
 yard.append(blob('SaunaDrift', [{'co': (x + a_, b_, 0), 'r': r_, 'size': (2.4, 1.6, .55)} for (a_, b_, r_) in ((-.9, SD / 2 + .1, .25), (.2, SD / 2 + .12, .3), (-SW / 2 - .1, .1, .26), (-SW / 2 - .12, .6, .22), (.8, SD / 2 + .1, .2))], SNOWW, res=.02, ratio=.4))
 def join(objs, name):

@@ -62,6 +62,29 @@ func _ready() -> void:
 	var hour := float(OS.get_environment("QA_HOUR")) if OS.get_environment("QA_HOUR") != "" else 17.0   # 17 dusk, 23 night
 	NightClock.hold = hour
 	GameState.n["day"] = minf(hour, 19.99)
+	if OS.get_environment("QA_CHEATS") != "":   # press the two cheats that were greyed out, through the cheat screen itself
+		var ch: Cheats = get_tree().root.get_node_or_null("Cheats")
+		if ch == null:
+			ch = Cheats.new()
+			ch.name = "Cheats"
+			get_tree().root.add_child(ch)
+			await get_tree().process_frame
+		var gm: Guests = get_parent().find_children("*", "", true, false).filter(func(c): return c is Guests)[0]
+		var n0: int = gm.guests.size()
+		ch._who.select(0)
+		ch._press("spawn")
+		print("QA CHEAT spawn traveler: %s | guests %d -> %d" % [ch._coins.text, n0, gm.guests.size()])
+		ch._press("guests")
+		print("QA CHEAT knock now: waiting guests with knock_at <= now: %d of %d" % [gm.guests.filter(func(x): return x.state == "none" and x.knock_at <= gm.now).size(), gm.guests.filter(func(x): return x.state == "none").size()])
+		for i in ch._who.item_count:
+			if ch._who.get_item_metadata(i) == "reindeer":
+				ch._who.select(i)
+		ch._press("spawn")
+		var vs: Visitors = get_parent().get_children().filter(func(c): return c is Visitors)[0]
+		print("QA CHEAT spawn porch: %s | porch visitor %s" % [ch._coins.text, vs.porch.v.kind if vs.porch.v else "none"])
+		for t in [6, 25]:
+			await get_tree().create_timer(t - (6 if t == 25 else 0)).timeout
+			print("QA CHEAT after %d s: states %s at %s" % [t, gm.guests.map(func(x): return x.state), gm.guests.map(func(x): return Vector2(x.position.x, x.position.z).snapped(Vector2.ONE * .1))])
 	if OS.get_environment("QA_DEER") != "":   # a real reindeer walks in, so its own hoof trail is in the views
 		var vs := get_parent().get_children().filter(func(c): return c is Visitors)
 		if not vs.is_empty():

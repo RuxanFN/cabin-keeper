@@ -44,6 +44,7 @@ func _keep_light_in() -> void:
 	get_parent().add_child.call_deferred(box)
 	_light.shadow_enabled = true
 	_light.shadow_caster_mask = WALL_LAYER
+	_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # two passes, not six: a box needs no precision
 	_light.omni_range = 12.0   # was 100: the shadow map needs a finite range; the room's far corners are about 6.5 m away
 	for d in get_tree().root.find_children("*", "DirectionalLight3D", true, false):   # the moon and sun don't see the box
 		(d as Light3D).shadow_caster_mask &= ~WALL_LAYER
