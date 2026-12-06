@@ -51,6 +51,7 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - NPC footsteps: `npcStep(x, z, k)` from `gait`, `quadGait` and the snowman's hop as each foot lands; `SFX.step(outside, soft, at)` takes a source. Loft-ladder feet use `legIK` onto rungs (`loftFoot`). The keeper's sit/stand eases the view (`camBlendStart`).
 - Yard detail: `Prop_grassA/B` (dry grass tufts) and `Prop_branch` in build_props.py, placed after the shrubs; their snow uses `pileMat`.
 - `build_cabin.py` runs fine on Christian's machine too.
+- The keeper's car in 2.0: `blender/build_car.py` → `godot/assets/models/keeper_car.glb` (guest cars stay `Town_car` in `build_town.py`); physics and tuning notes in `godot/README.md` (What the drive showed).
 - Godot 2.0 spike: `godot/` (Godot 4.7.2 exactly; setup, checks and layout in `godot/README.md`). Its town models come from `blender/build_town.py`; the cabin and people are copied in from `assets/*.json` by `godot/tools/sync_assets.mjs` (gitignored copies). Run `godot_console --headless --path godot -- --check` after changing it.
 
 ## Godot 2.0: go (Kevin and Christian agreed, 2026-12-04)

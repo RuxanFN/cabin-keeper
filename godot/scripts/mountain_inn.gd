@@ -123,6 +123,10 @@ func _ready() -> void:
 		var pol: Node = load("res://tools/polish_shots.gd").new()
 		pol.dir = args[args.find("--polish-shots") + 1]
 		add_child(pol)
+	if "--car-shots" in args:   # the keeper's car parked at the inn: turnaround, wheels, door, headlights
+		var cs: Node = load("res://tools/car_shots.gd").new()
+		cs.dir = args[args.find("--car-shots") + 1]
+		add_child(cs)
 	if "--parity" in args:   # side-by-side with 1.0 (port PR 23)
 		var par: Node = load("res://tools/parity_shots.gd").new()
 		var pi_: int = args.find("--parity")
