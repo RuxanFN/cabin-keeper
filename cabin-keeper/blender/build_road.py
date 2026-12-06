@@ -119,7 +119,7 @@ def lump(v, f, c, r, rng, flat=.6):   # a faceted snow chunk / rock: a jittered 
         v.append(tuple(c + Vector(d) * r * rng.uniform(.75, 1.25)))
     for a_, b_ in ((0, 2), (2, 1), (1, 3), (3, 0)):
         f.append((b + a_, b + b_, b + 4)); f.append((b + b_, b + a_, b + 5))
-def sweep(name, prof, m, s0=0, s1=None, skip=None):
+def sweep(name, prof, m, s0=0, s1=None, skip=None, uv=False):
     """prof(i) -> list of (lateral, dz) left to right at sample i. Returns a mesh object of the strip."""
     s1 = len(S) if s1 is None else s1
     verts, faces = [], []
@@ -137,25 +137,20 @@ def sweep(name, prof, m, s0=0, s1=None, skip=None):
     me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
     o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
     for p in me.polygons: p.use_smooth = False
+    if uv:   # the town street's asphalt tile (build_town.py): 4 m a repeat along the road, its 6.4 m width across
+        lay = me.uv_layers.new(name='UVMap'); lats = [lat for i in range(s0, s1) for lat, _ in prof(i)]; ss = [S[i] for i in range(s0, s1) for _ in prof(i)]
+        for li, lp in enumerate(me.loops):
+            k = lp.vertex_index; lay.data[li].uv = (ss[k] / 4.0, min(1.0, max(0.0, (lats[k] + 3.2) / 6.4)))
     return o
 
 SNOW, PACK, SLUSH, DASH = mat('Snow', 0xEEF2F8, .9), mat('RoadSnow', 0xC8CFDA, .92), mat('RoadSlush', 0x878B96, .95), mat('RoadDash', 0xE2B15A, .7)
 ground = mat('HillSnow', 0xE6EBF3, .95)
 objs = []
-# surface: packed snow, edge to edge
+# surface: plowed asphalt edge to edge (Kevin: "an actual road"). mountain_road.gd puts the town street's asphalt texture
+# set on RoadAsphalt, so the road runs into the street without a seam; past 2.8 m (the pull-outs) the tile's frosty edge stretches.
 def on_bridge(s): return abs(s - BRIDGE_S) < BRIDGE_HALF   # the bridge's deck replaces the road there
-objs.append(sweep('Road_surface', lambda i: [(-wL(S[i]), 0), (wR(S[i]), 0)], PACK, skip=on_bridge))
-# wheel tracks (dark slush where cars have been)
-# Toward the town (the last 40 m) the packed snow wears to slush, the ruts widen, and the town's asphalt shows through them in
-# patches, so the road runs into the street (build_town.py) without a jump from white to black.
-def wear(s): return float(sm(LEN - 40, LEN - 2, s))
-for sd in (-1, 1):
-    objs.append(sweep('Road_tracks', lambda i, sd=sd: [(sd * .95 - .27 - .4 * wear(S[i]), .012), (sd * .95 + .27 + .4 * wear(S[i]), .012)], SLUSH, skip=on_bridge))
-objs.append(sweep('Road_slushwear', lambda i: [(-wL(S[i]) + .3, .006), (wR(S[i]) - .3, .006)], mat('RoadSlushWorn', 0xA4A9B3, .9), len(S) - 42))
-TAR = mat('RoadTarWet', 0x3F4149, .45)
-for sd in (-1, 1):
-    objs.append(sweep('Road_asphaltpeek', lambda i, sd=sd: [(sd * .95 - .45 * wear(S[i]) ** 1.5, .016), (sd * .95 + .45 * wear(S[i]) ** 1.5, .016)],
-                      TAR, len(S) - 30, skip=lambda s, sd=sd: s < LEN - 4 and math.sin(s * 1.3 + sd * 2.0) + math.sin(s * .47) < .2 - 1.6 * wear(s)))
+ASPH = mat('RoadAsphalt', 0x7A7E86, .85)
+objs.append(sweep('Road_surface', lambda i: [(-wL(S[i]), 0), (-2.8, 0), (2.8, 0), (wR(S[i]), 0)], ASPH, skip=on_bridge, uv=True))
 # centre dashes and parking lines
 def dashes():
     v, f = [], []

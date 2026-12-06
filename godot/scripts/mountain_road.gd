@@ -37,6 +37,8 @@ func prepare_zone() -> void:
 	_read_path()
 	_plant_trees()
 	var road_model: Node = $Ground/Road
+	for mi in road_model.find_children("Road_surface*", "MeshInstance3D", true, false):
+		mi.material_override = _asphalt()
 	for n in road_model.find_children("PropAt_*", "Node3D", true, false):
 		var parts := String(n.name).split("_")
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
@@ -165,6 +167,18 @@ func _ready() -> void:
 	prepare_zone()
 	_light_props()
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
+
+
+## The town street's baked asphalt (build_town.py) on the road surface (build_road.py gives it the same UVs).
+static func _asphalt() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/models/town_street_AsphaltAlbedo.webp")
+	m.roughness_texture = load("res://assets/models/town_street_AsphaltRough.webp")
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.normal_enabled = true
+	m.normal_texture = load("res://assets/models/town_street_AsphaltNormal.webp")
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
 
 
 func _exit_tree() -> void:
