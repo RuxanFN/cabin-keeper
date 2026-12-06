@@ -16,6 +16,10 @@ var _live: Array = []         ## [{body, age, hit}]
 var dropped := 0              ## for the check
 
 
+func _init() -> void:
+	name = "RoofSnow"
+
+
 func _ready() -> void:
 	var sm := SphereMesh.new()   # low-poly lump
 	sm.radius = 0.16

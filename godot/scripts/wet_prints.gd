@@ -23,7 +23,7 @@ func _ready() -> void:
 		d.texture_albedo = tex.boot
 		d.texture_orm = orm
 		d.albedo_mix = 1.0
-		d.modulate = Color(0.16, 0.12, 0.09, 0.0)   # dark wet wood
+		d.modulate = Color(0.06, 0.045, 0.035, 0.0)   # dark wet wood
 		d.size = Vector3(0.13, 0.3, 0.3)
 		d.upper_fade = 0.2
 		d.lower_fade = 0.2
@@ -53,7 +53,7 @@ func mark(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1.0) 
 	d.texture_albedo = d.get_meta("tex")["paw" if paw else "boot"]
 	d.size = Vector3(0.09, 0.3, 0.09) * sc if paw else Vector3(0.12 * sc, 0.3, 0.29 * sc)
 	d.transform = Transform3D(Basis(Vector3.UP, yaw + randf_range(-0.08, 0.08)) * Basis.from_scale(Vector3(side, 1, 1)), Vector3(x, 0.06, z))
-	d.modulate.a = clampf(1.0 - dist / REACH, 0.35, 0.85)
+	d.modulate.a = clampf(1.2 - dist / REACH, 0.45, 0.95)
 	d.set_meta("a", d.modulate.a)
 	d.visible = true
 	placed += 1

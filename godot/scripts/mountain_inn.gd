@@ -123,6 +123,10 @@ func _ready() -> void:
 		var ps_: Node = load("res://tools/print_shots.gd").new()
 		ps_.dir = args[args.find("--print-shots") + 1]
 		add_child(ps_)
+	if "--polish-shots" in args:   # 2.0 polish close-ups: wet prints, light shafts, roof snow
+		var pol: Node = load("res://tools/polish_shots.gd").new()
+		pol.dir = args[args.find("--polish-shots") + 1]
+		add_child(pol)
 	if "--parity" in args:   # side-by-side with 1.0 (port PR 23)
 		var par: Node = load("res://tools/parity_shots.gd").new()
 		var pi_: int = args.find("--parity")
