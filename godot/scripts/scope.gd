@@ -212,6 +212,7 @@ func _process(dt: float) -> void:
 	_k = clampf(_k + (1.0 if on else -1.0) * dt * 3.5, 0.0, 1.0)
 	_ring.material.set_shader_parameter("uOn", _k)
 	_ring.material.set_shader_parameter("uSize", Vector2(get_viewport().get_visible_rect().size))
+	_sky.visible = _k > 0.0   # only in the eyepiece: by eye they read as blobs in the sky
 	_sky.global_position = cam.global_position
 	_sky.global_basis = Basis(POLE.normalized(), -(NightClock.sky_hour() / 24.0 * TAU))   # turns with the sky dome's stars
 	var hand = player.hands.get("_hand") if player.hands else null
@@ -230,8 +231,8 @@ func _process(dt: float) -> void:
 		var hit := found(C.key)
 		var up := m.y > 0.12
 		var near := clampf(1.0 - ang / 0.2, 0.0, 1.0) if (on and up) else 0.0   # swing close in the eyepiece and the pattern starts to show
-		(R.pm as StandardMaterial3D).albedo_color.a = d * night_k * (0.9 if hit else 0.55 + near * 0.45) * (1.0 if on else 0.8)
-		(R.lm as StandardMaterial3D).albedo_color.a = d * ((0.55 if on else 0.22) if hit else near * near * 0.5)
+		(R.pm as StandardMaterial3D).albedo_color.a = d * night_k * (0.9 if hit else 0.55 + near * 0.45) * _k   # only in the eyepiece: by eye they read as blobs in the sky
+		(R.lm as StandardMaterial3D).albedo_color.a = d * (0.55 if hit else near * near * 0.5) * _k
 		if on and d > 0.0 and up and not hit and ang < 0.06:
 			R.hold += dt
 			if R.hold > 1.1:
