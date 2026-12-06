@@ -27,7 +27,10 @@ static func rng(salt: String, day_ := -1) -> RandomNumberGenerator:
 ## (how thick the drifts bank up).
 static func weather(day_ := -1) -> Dictionary:
 	var r := rng("weather", day_)
-	return {"depth": r.randf(), "fall": r.randf(), "fresh": r.randf(), "drift": r.randf()}
+	var d := float(day() if day_ < 0 else day_)
+	# a little noise on a golden-ratio walk: consecutive days differ clearly, and no run of days looks alike
+	return {"depth": fposmod(d * 0.618034 + r.randf() * 0.2, 1.0), "fall": fposmod(d * 0.754878 + r.randf() * 0.2, 1.0),
+			"fresh": fposmod(d * 0.569840 + r.randf() * 0.2, 1.0), "drift": fposmod(d * 0.414214 + r.randf() * 0.2, 1.0)}
 
 
 ## Falling snow's multiplier for the day (snowfall.gd): a quiet day to a heavy one.

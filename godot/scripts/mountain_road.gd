@@ -367,7 +367,7 @@ func shot_list() -> Array:
 		["t_outcrop.png", rock.origin + rock.basis.z * 7.0 + up * 1.8, rock.origin + up * 1.0, 6.2],
 		["t_shore.png", VALLEY + Vector3(-27, 2.5, -6), VALLEY + Vector3(0, -1, 0), 6.4],
 		["t_junction.png", path[5] + up * 2.2 + r * 1.5, path[0] - a * 12.0 + up * 1.0, 6.6],   # back up the road to the inn's driveway
-		] + _wildlife_shots() + [
+		] + _wildlife_shots() + _clutter_shots() + [
 		["chase_woods.png", null, null, 10.0],
 		["chase_lookout.png", null, null, 17.0],
 		["chase_hare.png", null, null, 21.8],
@@ -387,4 +387,24 @@ func _wildlife_shots() -> Array:
 		var cam: Vector3 = wildlife._at(e.s - 6.0, -e.side * 0.8) + Vector3.UP * 1.1
 		var look: Vector3 = wildlife._at(e.s, 1.2 * e.side) + Vector3.UP * (1.2 if e.kind == "moose" else 0.5)
 		out.append(["w%d_%s.png" % [i, e.kind], cam, look, 6.7 + i * 0.1, func(): wildlife.stage(i, cam)])
+	return out
+
+
+## Close-ups of the first of each kind of clutter and a birch, from the road's side (floating or sunken props show here).
+func _clutter_shots() -> Array:
+	var out := []
+	var i := 0
+	for n in ["Prop_branch1", "Prop_woodpile", "Prop_mailbox", "Prop_sledhay", "Prop_sledwood", "Prop_fencepost1", "Prop_fencepost2", "Tree_birch1", "Tree_birch2"]:
+		var mm := get_node_or_null("Clutter/" + n) as MultiMeshInstance3D
+		if mm == null:
+			continue
+		var p := mm.multimesh.get_instance_transform(0).origin
+		var near := path[0]
+		for q in path:
+			if Vector2(q.x - p.x, q.z - p.z).length() < Vector2(near.x - p.x, near.z - p.z).length():
+				near = q
+		var to_road := Vector3(near.x - p.x, 0, near.z - p.z).normalized()
+		var d := 3.5 if n.begins_with("Tree") else 2.2
+		out.append(["c_%s.png" % n.trim_prefix("Prop_"), p + to_road * d + Vector3.UP * (2.2 if n.begins_with("Tree") else 1.0), p + Vector3.UP * (2.0 if n.begins_with("Tree") else 0.3), 6.9 + i * 0.05])
+		i += 1
 	return out
