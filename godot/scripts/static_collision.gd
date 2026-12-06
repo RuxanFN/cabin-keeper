@@ -16,9 +16,26 @@ func _ready() -> void:
 			continue
 		var size := mi.mesh.get_aabb().size * mi.global_transform.basis.get_scale()
 		if maxf(size.x, maxf(size.y, size.z)) < SMALL:
-			# Raw hulls: simplifying took ~24 ms each (34 s for the inn's 1,412 small meshes). Only flat ones (the stump top) fail
-			# in Jolt as raw hulls ("Hull building failed"), so those alone keep the simplified hull.
-			mi.create_convex_collision(true, minf(size.x, minf(size.y, size.z)) < 0.03)
+			# Raw hulls: simplifying took ~24 ms each (over 30 s for the inn's 1,412 small meshes). Flat ones (planks, the stump
+			# top) fail in Jolt as raw hulls ("Hull building failed"), so they get a thin box of their bounds instead.
+			if minf(size.x, minf(size.y, size.z)) < 0.03:
+				_box(mi)
+			else:
+				mi.create_convex_collision(true, false)
 			continue
 		mi.create_trimesh_collision()
 		((mi.get_child(mi.get_child_count() - 1).get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).backface_collision = true   # a wheel or a fall from below never sees a hole
+
+
+## A box collider on the mesh's own bounds (at least 3 cm thick), laid out like create_convex_collision's (Name_col body).
+static func _box(mi: MeshInstance3D) -> void:
+	var ab := mi.mesh.get_aabb()
+	var body := StaticBody3D.new()
+	body.name = String(mi.name) + "_col"
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = ab.size.max(Vector3.ONE * 0.03)
+	cs.shape = bx
+	cs.position = ab.get_center()
+	body.add_child(cs)
+	mi.add_child(body)
