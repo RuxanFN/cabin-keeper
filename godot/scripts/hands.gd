@@ -1,0 +1,890 @@
+class_name Hands
+extends Node
+## What the keeper holds, drawn over the world with the mitten arms (1.0 "First-person hands"). Child of the player.
+## Own SubViewport and camera so a held axe never pokes into a wall, like 1.0's vmScene. The camera sits at the origin
+## looking down -Z, so everything under `_hand` is in view space (1.0's HAND_REST etc. copy over unchanged).
+## Hotbar: axe, shovel, rod and lantern, from `g.hasAxe/hasShovel/hasRod` and `n.lantern`; `n.sel` is the held one and
+## `n.handsFree` an empty-handed slot (1.0 invItems / syncSel / selectSlot). Wheel or Q cycles, X puts it away, 1-9 pick.
+
+const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
+const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
+const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
+const TOOLS := ["axe", "shovel", "rod", "lantern"]
+const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
+const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
+## 1.0 SEATS_FP: holds worked out from the model itself, so the mitten closes round the real handle. `part`/`toward` are
+## name prefixes, `at` where along the handle, `wrist` how far the forearm may bend off square.
+const SEATS_FP := {
+	"axe": {"part": "Wrap", "toward": "AxeHead", "at": 0.35},      # the leather-wrapped grip, low on the handle
+	"rod": {"part": "RodCork", "toward": "RodBlank", "at": 0.45, "wrist": 0.65},
+	"lantern": {"part": "LanternBail", "top": true, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
+}
+
+static var _roots := {}   ## items / extras glTF scenes, instanced once and cloned from
+## Carried things other systems add (1.0 CARRIED): key -> {has: Callable() -> bool, build: Callable(hands) -> Node3D,
+## name: String}. `build` returns the held model with its mitten arms already placed (use hands._make_arm etc.).
+static var carried := {}
+
+var held_key := ""
+var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)
+var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
+var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
+var held: Node3D = null
+var _layer: CanvasLayer
+var _hand: Node3D
+var _cam: Camera3D
+var _light: DirectionalLight3D
+var _fill: DirectionalLight3D
+var _sky: NightSky
+var _hearth: OmniLight3D
+var _looked: Node = null
+var _env: Environment
+var _carry_light: OmniLight3D   ## 1.0 carryLight: the held lantern lights the world round the keeper, not the mittens
+var _hemi_mat: ShaderMaterial    ## 1.0 vmHemi, as the hands' sky ambient
+var _last_inv: Array = []
+var _last_keeper := ""
+var _swap := 1.0
+var _grip := {}          ## the axe's arm: {arm, host, at, to_head, off, wrist, prev}
+var _sway := Vector2.ZERO
+var _last_yaw := 0.0
+var _t := 0.0
+
+
+## The mitten arms are drawn in their own layer, so a disabled player (driving) has to hide them explicitly.
+func set_shown(on: bool) -> void:
+	if _layer:
+		_layer.visible = on
+
+
+func _ready() -> void:
+	clone_item("", false)   # load both model files now, not on the first pick-up
+	clone_item("", true)
+	var layer := CanvasLayer.new()
+	_layer = layer
+	layer.layer = -2   # over the 3D world, under the film pass (-1) so grain and grade lie over the mittens too, and the HUD
+	add_child(layer)
+	var cont := SubViewportContainer.new()
+	cont.stretch = true
+	cont.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cont.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(cont)
+	var vp := SubViewport.new()
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.handle_input_locally = false
+	cont.add_child(vp)
+	_env = Environment.new()
+	NightSky.three_look(_env)
+	_env.glow_enabled = false   # the world's glow pass already blooms what is behind; the mittens are never that bright
+	_hemi_mat = ShaderMaterial.new()
+	_hemi_mat.shader = load("res://shaders/sky.gdshader")   # only its radiance pass (uHemiTop / uHemiGround) is used here
+	var hs := Sky.new()
+	hs.sky_material = _hemi_mat
+	hs.radiance_size = Sky.RADIANCE_SIZE_32
+	_env.sky = hs
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	_env.ambient_light_sky_contribution = 1.0
+	_env.ssao_enabled = true   # 2.0: contact shade where the mitten wraps the handle, and in the knit's folds
+	_env.ssao_radius = 0.06
+	_env.ssao_intensity = 2.2
+	_env.ssao_power = 1.3
+	_env.ssao_detail = 1.0
+	_cam = Camera3D.new()
+	_cam.environment = _env
+	_cam.near = 0.02
+	_cam.far = 6.0
+	vp.add_child(_cam)
+	_light = DirectionalLight3D.new()   # 1.0 vmKey, from the upper left
+	_light.rotation = Vector3(-0.9, -0.5, 0)
+	_light.shadow_enabled = true   # the tool shades the mitten holding it
+	_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_light.directional_shadow_max_distance = 2.0
+	_light.shadow_bias = 0.01
+	_light.shadow_normal_bias = 0.6
+	_light.shadow_blur = 1.5
+	vp.add_child(_light)
+	_fill = DirectionalLight3D.new()   # a faint cool (outdoors) or warm (in) bounce from below and the other side
+	_fill.rotation = Vector3(0.5, 2.4, 0)
+	vp.add_child(_fill)
+	_hand = Node3D.new()
+	vp.add_child(_hand)
+	_last_yaw = _player_yaw()
+	var args := OS.get_cmdline_user_args()
+	if "--hands-shots" in args:
+		_shots(args[args.find("--hands-shots") + 1])
+
+
+## Dev helper: `godot --path godot -- --inn --hands-shots <dir>` holds each tool in turn, saves a screenshot of each, quits.
+func _shots(dir: String) -> void:
+	await get_tree().create_timer(2.0).timeout
+	var player := get_parent() as Node3D
+
+	GameState.g["hasAxe"] = false
+	var inn := get_tree().current_scene.get_node_or_null("Inn") as Node3D
+	var views := [   # [file, where in the cabin's coordinates, yaw, hold]
+		["spot_axe", Vector3(1.2, 0.1, 4.6), PI, ""], ["spot_shovel", Vector3(2.9, 0.1, 5.0), PI + 0.15, ""],
+		["wall_axe", Vector3(0.0, 0.1, 3.9), PI, "axe"], ["hearth_axe", Vector3(0.9, 0.1, -0.4), 0.35, "axe"]]
+	for v in views:
+		if inn == null:
+			break
+		player.global_position = inn.to_global(v[1])
+		player.rotation.y = v[2]
+		GameState.g["hasAxe"] = v[3] == "axe"
+		GameState.g["hasShovel"] = false
+		GameState.n["handsFree"] = v[3] == ""
+		for i in 40:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join(v[0] + ".png"))
+	for where in [["out", Vector3(1.2, 0.1, 5.2), PI], ["in", Vector3(0.6, 0.1, 1.0), 0.0]]:   # in the yard and by the hearth (D8)
+		if inn:
+			player.global_position = inn.to_global(where[1])
+			player.rotation.y = where[2]
+		for tool in ["axe", "shovel", "rod", "lantern", "wood", ""]:
+			GameState.g["hasAxe"] = tool == "axe"
+			GameState.g["hasShovel"] = tool == "shovel"
+			GameState.g["hasRod"] = tool == "rod"
+			GameState.n["lantern"] = tool == "lantern"
+			GameState.n["wood"] = 3 if tool == "wood" else 0
+			GameState.n["handsFree"] = tool == ""
+			if tool == "wood":
+				GameState.n["sel"] = "wood"
+			for i in 40:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join("hands_%s_%s.png" % [where[0], tool if tool != "" else "free"]))
+			print("saved hands_", where[0], tool)
+	var menu: PauseMenu = get_tree().get_first_node_in_group("hud").pause_menu
+	menu.open()
+	await get_tree().create_timer(0.4, true).timeout   # runs while paused
+	get_viewport().get_texture().get_image().save_png(dir.path_join("pause.png"))
+	menu.close()
+	get_tree().quit()
+
+
+static func _free_roots() -> void:
+	for r in _roots.values():
+		if r:
+			r.free()
+	_roots = {}
+
+
+## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
+static func clone_item(name: String, extras := false) -> Node3D:
+	var file := "extras" if extras else "items"
+	if not _roots.has(file):
+		var ps := load("res://assets/models/%s.gltf" % file) as PackedScene
+		_roots[file] = ps.instantiate() if ps else null
+		if _roots[file] and _roots.size() == 1:   # never in the tree, so free them at quit or each one leaks its render instances
+			(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(_free_roots)
+	var root: Node = _roots[file]
+	var src: Node3D = root.find_child(name, true, false) if root and name != "" else null
+	if src == null:
+		return null
+	var o := src.duplicate() as Node3D
+	o.transform = Transform3D.IDENTITY
+	return o
+
+
+# ---------------------------------------------------------------- inventory and selection (1.0 invItems, syncSel, selectSlot)
+
+func inv_items() -> Array:
+	var g: Dictionary = GameState.g
+	var a := []
+	if g.get("hasAxe"):
+		a.append("axe")
+	if g.get("hasShovel"):
+		a.append("shovel")
+	if g.get("hasRod"):
+		a.append("rod")
+	if int(GameState.n.get("wood", 0)) > 0:
+		a.append("wood")   # split firewood you hold (1.0 invItems): the hearth, the brazier and the fire pit take it
+	if GameState.n.get("log"):
+		a.append("log")   # a log carried from the woodpile (1.0 invItems)
+	if GameState.n.get("lantern"):
+		a.append("lantern")
+	a.append_array(carried.keys().filter(func(k): return carried[k].has.call()))
+	return a
+
+
+## Something new in your hands: hold it. What you held is gone: hold the next carried thing, or nothing.
+func _sync_sel() -> void:
+	var n: Dictionary = GameState.n
+	var a := inv_items()
+	var added := a.filter(func(k): return k not in _last_inv)
+	if added.size() > 0:
+		n["sel"] = added[-1]
+		n["handsFree"] = false
+	var sel = n.get("sel")
+	if sel and sel not in a:
+		var next := a.filter(func(k): return k in CARRIED)
+		n["sel"] = next[0] if next.size() > 0 else null
+		n["handsFree"] = n.sel == null
+	_last_inv = a
+
+
+func select_slot(k) -> void:
+	var n: Dictionary = GameState.n
+	if k == n.get("sel") and not n.get("handsFree", false):
+		return
+	n["sel"] = k
+	n["handsFree"] = k == null
+
+
+## X (or the number of what you hold) puts it away; X again takes back what you last held.
+func toggle_hands() -> void:
+	var n: Dictionary = GameState.n
+	if not n.get("handsFree", false):
+		n["lastSel"] = n.get("sel")
+		select_slot(null)
+		return
+	var a := inv_items()
+	select_slot(n.get("lastSel") if n.get("lastSel") in a else (a[0] if a.size() > 0 else null))
+
+
+## Empty hands are a slot of their own, so scrolling passes through it.
+func cycle_item(d: int) -> void:
+	var slots := [null] + inv_items()
+	if slots.size() < 2:
+		return
+	var i := maxi(0, slots.find(null if GameState.n.get("handsFree", false) else GameState.n.get("sel")))
+	select_slot(slots[(i + d + slots.size()) % slots.size()])
+
+
+func held_name() -> String:
+	return item_name(held_key)
+
+
+## The hands' own 3D world (notebook.gd puts the book and its mittens straight under it, in view space).
+func view_root() -> Node:
+	return _cam.get_parent()
+
+
+func view_camera() -> Camera3D:
+	return _cam
+
+
+## The hotbar name of a slot: a tool's, or a carried thing's (a String, or a Callable when the name changes with the item).
+static func item_name(k: String) -> String:
+	if NAMES.has(k):
+		return NAMES[k]
+	var nm = carried.get(k, {}).get("name", k)
+	return nm.call() if nm is Callable else nm
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if GameState.ui_open:
+		return
+	if e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+			cycle_item(-1)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			cycle_item(1)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		match e.physical_keycode:
+			KEY_X:
+				toggle_hands()
+			KEY_Q:
+				cycle_item(1)
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+				var a := inv_items()
+				var i: int = e.physical_keycode - KEY_1
+				if i < a.size():
+					select_slot(a[i])
+
+
+## 1.0 heldKey(): what is in the hands right now ("" for nothing).
+func held_key_now() -> String:
+	var n: Dictionary = GameState.n
+	var sel = n.get("sel")
+	if n.get("handsFree", false) or sel == null or sel not in inv_items():
+		return ""
+	return sel
+
+
+# ---------------------------------------------------------------- the frame
+
+func _process(dt: float) -> void:
+	_t += dt
+	_sync_sel()
+	_cam.fov = float(GameState.settings.get("fov", 68.0))
+	var keeper := "m" if GameState.g.get("keeper", "f") == "m" else "f"
+	var key := held_key_now()
+	if key != held_key or keeper != _last_keeper:
+		if held:
+			held.queue_free()
+			held = null
+		_grip = {}
+		held_key = key
+		_swap = 0.0 if key != "" else 1.0
+		_last_keeper = keeper
+		if key != "":
+			held = _build(key)
+			if held:
+				_hand.add_child(held)
+				_dress(held, key)
+	_swap = minf(1.0, _swap + dt * 4.0)
+	var ease := 1.0 - pow(1.0 - _swap, 3.0)
+	var yaw := _player_yaw()
+	var dyaw := wrapf(yaw - _last_yaw, -PI, PI)
+	_last_yaw = yaw
+	_sway.x = lerpf(_sway.x, clampf(dyaw * 6.0, -0.08, 0.08), 1.0 - pow(0.001, dt))
+	var p := get_parent()
+	var bob_amt := float(GameState.settings.get("bob", 1.0))
+	var bob: float = p.bob if "bob" in p else 0.0
+	var crouch: float = p.crouch if "crouch" in p else 0.0
+	_hand.position = Vector3(
+		HAND_REST.x + _sway.x + sin(bob * 0.5) * 0.012 * bob_amt,
+		HAND_REST.y - (1.0 - ease) * 0.35 + absf(cos(bob * 0.5)) * 0.01 * bob_amt - crouch * 0.02,
+		HAND_REST.z)
+	_hand.position.y -= drop
+	_hand.rotation = Vector3(0, _sway.x * 1.5, _sway.x * -2.0)
+	_hand.visible = not GameState.ui_open or held != null
+	if held:
+		_animate(held_key)
+	_light_it()
+
+
+func _player_yaw() -> float:
+	var p := get_parent() as Node3D
+	return p.rotation.y if p else 0.0
+
+
+## Light the hands like the room they're in (1.0 vmHemi / vmKey).
+func _light_it() -> void:
+	var p := get_parent() as Node3D
+	var out := true
+	if p:
+		var q := p.global_position
+		out = not (q.x > -4.15 and q.x < 4.15 and q.z > -3.3 and q.z < 3.15)   # the cabin's walls, in 1.0 coordinates
+	var fire: float = float(GameState.n.get("fire", 50.0)) / 100.0
+	var hemi := (0.9 if out else 0.7 + fire * 0.7) * NightSky.I2E
+	var top := (Color("bcd0ff") if out else Color("ffe2c4")).srgb_to_linear() * hemi
+	var ground := Color("2a1d16").srgb_to_linear() * hemi
+	_hemi_mat.set_shader_parameter("uHemiTop", Vector3(top.r, top.g, top.b))
+	_hemi_mat.set_shader_parameter("uHemiGround", Vector3(ground.r, ground.g, ground.b))
+	_light.light_color = Color("cfe0ff") if out else Color("ffc890")
+	_light.light_energy = 1.5 * NightSky.I2E
+	_fill.light_color = Color("8fa6d8") if out else Color("d98a52")
+	_fill.light_energy = 0.25 * NightSky.I2E
+	_follow_world(p, out)
+	var cam := get_viewport().get_camera_3d()
+	if held_key == "lantern" and cam:
+		if _carry_light == null:
+			_carry_light = OmniLight3D.new()
+			_carry_light.light_color = Color("FFB15A")
+			_carry_light.omni_range = 9.0
+			_carry_light.omni_attenuation = 1.6
+			_carry_light.top_level = true
+			add_child(_carry_light)
+		_carry_light.visible = true
+		_carry_light.global_position = cam.global_position - Vector3(0, 0.3, 0)
+		_carry_light.light_energy = (6.0 if out else 2.5) * (0.92 + sin(Time.get_ticks_msec() / 1000.0 * 9.0) * 0.05) * NightSky.I2E
+	elif _carry_light:
+		_carry_light.visible = false
+
+
+## 2.0: the key comes from where the light really is: the hearth inside (its flicker and falloff), the moon or sun outside,
+## turned into the hands camera's frame, at 1.0's key strength (1.5, times I2E). The hemi ambient above keeps the mittens from going black.
+func _follow_world(p: Node3D, out: bool) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or p == null:
+		return
+	var scene := get_tree().current_scene
+	if scene != _looked:   # look once per scene (the road has no hearth)
+		_looked = scene
+		_sky = null
+		for c in scene.get_children() if scene else []:
+			if c is NightSky:
+				_sky = c
+		_hearth = scene.find_child("Hearth", true, false) as OmniLight3D if scene else null
+	var to_cam := cam.global_basis.inverse()
+	var dir := Vector3.ZERO   # the way the light travels, in world space
+	if not out and _hearth:
+		var d := cam.global_position - _hearth.global_position
+		dir = d.normalized()
+		var near := clampf(1.0 - d.length() / 9.0, 0.0, 1.0)
+		var blaze := clampf(_hearth.light_energy / 1.9, 0.3, 1.3)   # fire.gd: (2.2 + fire * 7.2) * flicker * I2E, about 1.9 at full
+		_light.light_energy = 1.5 * NightSky.I2E * (0.45 + 0.85 * near * near) * blaze
+	elif _sky and _sky.sun:
+		dir = -_sky.sun.global_basis.z
+		_light.light_color = _sky.sun.light_color
+	if dir.length() < 0.5:
+		return
+	var local := (to_cam * dir).normalized()
+	var up := Vector3.UP if absf(local.y) < 0.98 else Vector3.RIGHT
+	_light.basis = Basis.looking_at(local, up)
+
+
+func _animate(key: String) -> void:
+	if key == "axe":   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
+		var pivot := held.get_node("pivot") as Node3D
+		if axe_pose.is_empty():
+			_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
+		else:
+			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz))
+			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z)
+			if not _grip.is_empty():
+				_grip["wrist"] = float(axe_pose.w)
+	elif key == "shovel":
+		_animate_shovel()
+	_follow_grip()
+
+
+## 1.0 updateViewModel's shovel: carried it bobs a little; digging it goes in along the ground, levers up, swings right and
+## turns over to tip the snow off, and comes back (`scoop.t`, run at SCOOP_PACE by porch_snow.gd).
+func _animate_shovel() -> void:
+	var push := 0.0
+	var dip := 0.0
+	var lift := sin(_t * 2.0) * 0.015
+	var sw := 0.0
+	var twist := 0.0
+	if not scoop.is_empty():
+		var s: float = scoop.t
+		if s < 0.14:
+			var k := 1.0 - pow(1.0 - s / 0.14, 3.0)
+			push = 0.15 * k
+			dip = 0.07 * k
+			lift = -0.1 * k
+		elif s < 0.3:
+			var k := _eio((s - 0.14) / 0.16)
+			push = 0.15 - 0.09 * k
+			dip = 0.07 - 0.1 * k
+			lift = -0.1 + 0.26 * k
+		elif s < 0.46:
+			var k := _eio((s - 0.3) / 0.16)
+			push = 0.06
+			dip = -0.03 - 0.02 * k
+			lift = 0.16 + 0.06 * k
+			sw = 0.32 * k
+			twist = 0.75 * k
+		else:
+			var k := _eio(minf(1.0, (s - 0.46) / 0.34))
+			var j := 1.0 - k
+			push = 0.06 * j
+			dip = -0.05 * j
+			lift = 0.22 * j
+			sw = 0.32 * j
+			twist = 0.75 * j
+	_shovel_pose(push, dip, lift, sw, twist)
+
+
+static func _eio(x: float) -> float:
+	return 2.0 * x * x if x < 0.5 else 1.0 - pow(-2.0 * x + 2.0, 2.0) / 2.0
+
+
+## 1.0 shovelPose: push is straight ahead, lift raises the blade end, swing takes it right, twist turns the scoop over.
+## Each mitten rides its spot on the shovel, but its forearm still runs back to its own shoulder.
+func _shovel_pose(push: float, dip: float, lift: float, sw: float, twist: float) -> void:
+	if not held.has_meta("sgrip"):
+		return
+	var sp := held.get_node("spivot") as Node3D
+	var grip: Vector3 = held.get_meta("sgrip")
+	var d: Vector3 = held.get_meta("shaft")
+	var q := Quaternion(Vector3.UP, -sw) * Quaternion(d.cross(Vector3.UP).normalized(), -lift) * Quaternion(d, -twist)
+	sp.quaternion = q
+	sp.position = grip - q * grip
+	sp.position.z -= push
+	sp.position.y -= dip
+	var specs: Array = held.get_meta("arms")
+	var shoulders: Array = held.get_meta("shoulders")
+	for i in specs.size():
+		var spec: Dictionary = specs[i]
+		var arm := held.get_node_or_null("armL" if spec.left else "armR") as Node3D
+		if arm == null:
+			continue
+		var p: Vector3 = q * (spec.at as Vector3) + sp.position
+		_aim_arm(arm, p, (shoulders[i] as Vector3) - p, q * (spec.along as Vector3), false, ARM_SCALE, null)
+
+
+# ---------------------------------------------------------------- building what you hold (1.0 buildHeld)
+
+func _build(key: String) -> Node3D:
+	var g := Node3D.new()
+	g.name = "Held_" + key
+	match key:
+		"axe":
+			var pivot := Node3D.new()
+			pivot.name = "pivot"
+			g.add_child(pivot)
+			var a := clone_item("Item_axe")
+			if a == null:
+				return null
+			a.scale = Vector3.ONE * 0.68
+			a.rotation.y = PI / 2.0
+			a.position = Vector3(0, -0.1, 0)
+			pivot.add_child(a)
+			g.position = Vector3(0, -0.02, 0.02)
+			pivot.rotation.x = 0.35
+		"shovel":
+			if not _build_shovel(g):
+				return null
+		"rod":
+			var pivot := Node3D.new()
+			pivot.name = "rpivot"
+			g.add_child(pivot)
+			var r := clone_item("Item_rod", true)
+			if r == null:
+				return null
+			r.name = "heldRod"
+			r.basis = Basis.from_euler(Vector3(-0.5, 0.1, 0.12), EULER_ORDER_XYZ) * Basis.from_scale(Vector3.ONE * 0.55)
+			r.position = Vector3(0, -0.1, 0.02)
+			pivot.add_child(r)
+		"log":
+			var o := clone_item("Item_log")
+			if o == null:
+				return null
+			o.scale = Vector3.ONE * 0.62
+			o.rotation = Vector3(0.3, 0.9, 0.25)
+			o.position = Vector3(0.02, -0.05, 0.02)
+			g.add_child(o)
+		"wood":
+			var fw := clone_item("Item_firewood")
+			if fw == null:
+				return null
+			fw.scale = Vector3.ONE * 0.6
+			fw.rotation = Vector3(0.35, 0.95, 0.3)
+			fw.position = Vector3(0.02, -0.04, 0.05)
+			g.add_child(fw)
+		"lantern":
+			var l := clone_item("Item_lantern")
+			if l == null:
+				return null
+			glow_lantern(l, 1.2)
+			l.scale = Vector3.ONE * 0.85
+			l.position = Vector3(-0.02, -0.14, 0.03)
+			l.rotation.y = 0.4
+			g.add_child(l)
+		_:
+			return carried[key].build.call(self) if carried.has(key) else null
+	return g
+
+
+## The shovel held to dig: blade out in front and low, scoop up, the shaft rising from the bottom of the screen to the
+## D-grip. Points come off the model (ferrule, yoke, grip bar) so the mittens land on the wood.
+func _build_shovel(g: Node3D) -> bool:
+	var pivot := Node3D.new()
+	pivot.name = "spivot"
+	g.add_child(pivot)
+	var sh := clone_item("Item_shovel")
+	if sh == null:
+		return false
+	sh.name = "shovelModel"
+	var local := func(n: String, dflt: Vector3) -> Vector3:
+		var o := sh.find_child(n, true, false) as Node3D
+		return _rel(o, sh).origin if o else dflt
+	var A: Vector3 = local.call("ShovelFerrule", Vector3(0, 0.36, -0.05))
+	var B: Vector3 = local.call("ShovelYoke", Vector3(0, 1.02, -0.1))
+	var bar_c: Vector3 = local.call("ShovelGripBar", Vector3(0, 1.23, -0.1))
+	var s := 0.76
+	var grip := Vector3(-0.01, -0.11, 0.1)
+	var blade_dir := Vector3(-0.54, -0.13, -0.75).normalized()   # which way the shaft runs from the grip
+	var ms := (B - A).normalized()
+	var d := -blade_dir                                          # where the model's shaft should point (blade to grip)
+	var q0 := Quaternion(ms, d)
+	var nrm := q0 * Vector3.BACK
+	var up_p := (Vector3.UP - d * Vector3.UP.dot(d)).normalized()   # scoop face up
+	var q := Quaternion(d, atan2(nrm.cross(up_p).dot(d), nrm.dot(up_p))) * q0
+	sh.quaternion = q
+	sh.scale = Vector3.ONE * s
+	var P := func(v: Vector3) -> Vector3: return q * (v * s)
+	sh.position = grip - (P.call(bar_c) as Vector3)
+	pivot.add_child(sh)
+	var at := func(v: Vector3) -> Vector3: return (P.call(v) as Vector3) + sh.position
+	var bar := q * Vector3.RIGHT
+	var low: Vector3 = at.call(A.lerp(B, 0.58))
+	var grip_at: Vector3 = at.call(bar_c)
+	# each forearm runs back toward its own shoulder, just below and behind the eye; the left elbow out to the side
+	var sh_r := ARM_SHOULDER - HAND_REST
+	var sh_l := Vector3(-0.55, -0.36, -0.12) - HAND_REST
+	g.set_meta("sgrip", grip)
+	g.set_meta("shaft", d)
+	g.set_meta("shoulders", [sh_r, sh_l])
+	g.set_meta("arms", [
+		{"at": grip_at, "dir": sh_r - grip_at, "along": bar, "pose": "grip", "left": false},
+		{"at": low, "dir": sh_l - low, "along": d, "pose": "grip", "left": true}])
+	return true
+
+
+## Mittens for what was just built (1.0 addArms).
+func _dress(g: Node3D, key: String) -> void:
+	if carried.has(key):
+		return
+	if key == "log" or key == "wood":   # carried in the right fist (1.0 HANDS.log / HANDS.firewood)
+		var la := _make_arm({"at": Vector3(0.07, -0.04, 0.06) if key == "log" else Vector3(0.06, -0.04, 0.07), "dir": Vector3(0.5, -0.45, 0.8), "roll": 1.5, "pose": "grip"}, false)
+		if la:
+			g.add_child(la)
+		return
+	if g.has_meta("arms"):   # on the held group, not the shovel: the forearms keep reaching back to the shoulders (_shovel_pose)
+		for spec in g.get_meta("arms"):
+			var a := _make_arm(spec, spec.left)
+			if a:
+				g.add_child(a)
+		return
+	var host := (g.get_node("pivot") if g.has_node("pivot") else g.get_node("rpivot") if g.has_node("rpivot") else g) as Node3D
+	var S: Dictionary = SEATS_FP[key]
+	var spec := _seat_spec(g, host, S)
+	if spec.is_empty():
+		return
+	var arm := _make_arm(spec, false)
+	if arm == null:
+		return
+	host.add_child(arm)
+	_seat_contact(host, arm, S)
+	if spec.get("to_head", false):   # a tool that swings keeps its hand on the grip and its forearm toward the shoulder
+		var at: Vector3 = spec.at
+		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": S.get("wrist", 0.0),
+			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}}
+
+
+func glow_lantern(o: Node3D, k := 1.0) -> void:
+	for m in o.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(i)
+			if mat == null:
+				continue
+			if mat.resource_name == "LanternGlass":
+				var gm := mat.duplicate() as StandardMaterial3D
+				gm.emission_enabled = true
+				gm.emission = Color("ffb45a")
+				gm.emission_energy_multiplier = 1.3 * k
+				gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				gm.albedo_color.a = 0.82
+				mi.set_surface_override_material(i, gm)
+			elif mat.resource_name == "LanternFlame":
+				var fm := StandardMaterial3D.new()
+				fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				fm.albedo_color = Color("ffe6a0")
+				mi.set_surface_override_material(i, fm)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# ---------------------------------------------------------------- the arms (1.0 makeArm, aimArm, gripFrame, seatSpec)
+
+## Transform of `n` in the frame of `top` (null: all the way up). Works before the nodes are in the tree.
+static func _rel(n: Node3D, top: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	while n != null and n != top:
+		t = n.transform * t
+		n = n.get_parent() as Node3D
+	return t
+
+
+## The mittens' and sleeves' cloth (keeper_arms.py's knit textures): a fabric sheen at grazing angles, the knit's
+## normal map at full strength so the stitches catch the key light, and anisotropic filtering so the knit stays sharp
+## along the forearm. Leather (no texture) gets a soft waxy highlight instead.
+const CLOTH := ["MittKnitRed", "SleeveKnitGreen", "MittRibRed", "MittRibDark", "CuffCream", "CuffStripeRed", "CuffDark", "SleeveWoolRed"]
+
+
+static func cloth(c: BaseMaterial3D) -> void:
+	c.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if c.resource_name in CLOTH:
+		c.rim_enabled = true
+		c.rim = 0.45
+		c.rim_tint = 0.65
+		if c.normal_enabled:
+			c.normal_scale = 1.1
+	elif c.resource_name == "MittLeather":
+		c.rim_enabled = true
+		c.rim = 0.15
+		c.rim_tint = 0.3
+		c.metallic_specular = 0.6
+		c.roughness = 0.45
+
+
+func _make_arm(spec: Dictionary, left: bool) -> Node3D:
+	var keeper := "m" if GameState.g.get("keeper", "f") == "m" else "f"
+	var m := clone_item("Item_arm_%s_%s" % [keeper, spec.pose])
+	if m == null:
+		return null
+	for mi in m.find_children("*", "MeshInstance3D", true, false):   # both sides drawn: the left arm is a mirror
+		var inst := mi as MeshInstance3D
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in inst.mesh.get_surface_count():
+			var mat := inst.get_active_material(i)
+			if mat is BaseMaterial3D:
+				var c := mat.duplicate() as BaseMaterial3D
+				c.cull_mode = BaseMaterial3D.CULL_DISABLED
+				cloth(c)
+				inst.set_surface_override_material(i, c)
+	var d := (spec.dir as Vector3).normalized()
+	var k: float = spec.get("scale", ARM_SCALE) if spec.get("scale") != null else ARM_SCALE
+	var at: Vector3 = spec.at
+	if spec.get("to_head", false):
+		var q := Quaternion(_grip_frame(spec.along, d, 0.0))
+		m.quaternion = q
+		m.position = at + (q * Vector3.UP) * 0.015 * k
+	elif spec.has("along"):
+		_aim_arm(m, at, d, spec.along, bool(spec.get("palm_up", false)), k, spec.get("back"))
+	else:
+		m.quaternion = Quaternion(Vector3.BACK, d) * Quaternion(Vector3.BACK, float(spec.get("roll", 0.0)))
+		m.position = at
+	m.scale = Vector3(-k if left else k, k, k)
+	m.name = "armL" if left else "armR"
+	return m
+
+
+## A hand on a handle: the mitten at `at`, its forearm back along `dir`, the handle (`along`) across the palm.
+func _aim_arm(m: Node3D, at: Vector3, dir: Vector3, along: Vector3, palm_up: bool, k: float, back) -> void:
+	var d := dir.normalized()
+	var qq := Quaternion(Vector3.BACK, d)
+	var a := (along - d * along.dot(d)).normalized()
+	var x := qq * Vector3.RIGHT
+	var ang := atan2(x.cross(a).dot(d), x.dot(a))
+	var r := Quaternion(d, ang)
+	var up := r * (qq * Vector3.UP)
+	var flip := (up.dot(back) < 0.0) if back != null else ((up.y < 0.0) != palm_up)   # back of the hand up (palm up when carrying from below)
+	if flip:
+		r = Quaternion(d, ang + PI)
+	m.quaternion = r * qq
+	m.position = at + (m.quaternion * Vector3.UP) * (-0.01 if palm_up else 0.015) * k
+
+
+## A fist on a tool handle, thumb toward the working end, the handle straight through the curl, the forearm running back
+## toward the shoulder. `prev` ({z}) keeps the forearm's side through the narrow spot where the handle points at you.
+func _grip_frame(to_head: Vector3, to_shoulder: Vector3, wrist := 0.0, prev = null) -> Basis:
+	var A := to_head.normalized()
+	var Z := to_shoulder.normalized()
+	var hold := 0.0
+	if prev != null and prev.has("z"):
+		hold = 1.0 - clampf((Z.cross(A).length() - 0.12) / 0.4, 0.0, 1.0)
+	Z = (Z - A * ((1.0 - wrist) * Z.dot(A))).normalized()
+	if hold > 0.0:
+		Z = Z.lerp(prev.z, hold * hold * (3.0 - 2.0 * hold)).normalized()
+	if prev != null:
+		prev["z"] = Z
+	var X := -(A - Z * A.dot(Z)).normalized()   # thumb (-X) toward the head
+	return Basis(X, Z.cross(X), Z)
+
+
+func _box(host: Node3D, prefix: String) -> AABB:
+	var box := AABB()
+	var first := true
+	for m in host.find_children(prefix + "*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var b: AABB = _rel(mi, host) * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+## Where a mitten goes on `host` (the tool's pivot) for hold `S`: the part's centre, which way the handle runs, and the
+## forearm toward the right shoulder.
+func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
+	var B := _box(host, S.part)
+	if B.size == Vector3.ZERO:
+		return {}
+	var c := B.get_center()
+	var sz := B.size
+	var at: Vector3
+	var along: Vector3
+	var back = null
+	if S.get("upright", false):   # a mug: round the handle's outer bar, its top and bottom showing above and below the fingers
+		at = c
+		along = Vector3.UP
+		if S.has("backDir"):
+			back = (S.backDir as Vector3).normalized()
+		if S.has("body"):
+			var out := c - _box(host, S.body).get_center()
+			out.y = 0.0
+			at += out.normalized() * sz.x * 0.32
+	elif S.has("toward"):
+		along = (_box(host, S.toward).get_center() - c).normalized()
+		at = c + along * (-(S.at - 0.5) * sz.length() * 0.5)
+	else:   # shortcut: the top of the part's box, not a ray onto the mesh
+		at = Vector3(c.x, B.end.y, c.z)
+		along = Vector3.RIGHT if sz.x >= sz.z else Vector3.BACK
+	var sh_pt: Vector3 = _rel(host, null).affine_inverse() * (S.get("shoulder", ARM_SHOULDER) - HAND_REST)
+	var spec := {"at": at, "dir": S.armDir if S.has("armDir") else sh_pt - at, "along": along, "pose": "grip", "palm_up": false}
+	if back != null:
+		spec["back"] = back
+	if S.has("scale"):
+		spec["scale"] = S.scale
+	if S.has("toward"):
+		spec["to_head"] = true
+	return spec
+
+
+## Last step: push the mitten straight at the part until it's touching (no gap, not sunk in).
+func _seat_contact(host: Node3D, arm: Node3D, S: Dictionary) -> void:
+	var mitt: MeshInstance3D = null
+	for m in arm.find_children("*Mitt", "MeshInstance3D", true, false):
+		mitt = m
+	if mitt == null:
+		return
+	var mb: AABB = _rel(mitt, host) * mitt.get_aabb()
+	var mc := mb.get_center()
+	var best := Vector3.ZERO
+	var bd := INF
+	for m in host.find_children(S.part + "*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var xf := _rel(mi, host)
+		var f := mi.mesh.get_faces()
+		for i in range(0, f.size() - 2, 3):
+			var q := _closest_on_tri(mc, xf * f[i], xf * f[i + 1], xf * f[i + 2])
+			var dd := q.distance_to(mc)
+			if dd < bd:
+				bd = dd
+				best = q
+	if bd == INF:
+		return
+	var want := minf(mb.size.x, minf(mb.size.y, mb.size.z)) * 0.42
+	arm.position += (best - mc).normalized() * (bd - want)
+
+
+static func _closest_on_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+	var ab := b - a
+	var ac := c - a
+	var ap := p - a
+	var d1 := ab.dot(ap)
+	var d2 := ac.dot(ap)
+	if d1 <= 0.0 and d2 <= 0.0:
+		return a
+	var bp := p - b
+	var d3 := ab.dot(bp)
+	var d4 := ac.dot(bp)
+	if d3 >= 0.0 and d4 <= d3:
+		return b
+	var vc := d1 * d4 - d3 * d2
+	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
+		return a + ab * (d1 / (d1 - d3))
+	var cp := p - c
+	var d5 := ab.dot(cp)
+	var d6 := ac.dot(cp)
+	if d6 >= 0.0 and d5 <= d6:
+		return c
+	var vb := d5 * d2 - d1 * d6
+	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
+		return a + ac * (d2 / (d2 - d6))
+	var va := d3 * d6 - d5 * d4
+	if va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0:
+		return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)))
+	var den := 1.0 / (va + vb + vc)
+	return a + ab * (vb * den) + ac * (vc * den)
+
+
+# ---------------------------------------------------------------- poses (1.0 applyAxePose, turnAboutGrip, followGrip)
+
+## Tip the axe about the hand's grip, so the fist stays put while the tool turns in it.
+func _pose_axe(pivot: Node3D, rx: float, rz := 0.0) -> void:
+	pivot.quaternion = Quaternion(Basis.from_euler(Vector3(rx, 0, rz), EULER_ORDER_XYZ))
+	if _grip.is_empty():
+		return
+	if not _grip.has("base"):
+		_grip["base"] = Quaternion(Vector3.RIGHT, 0.35) * (_grip.at as Vector3)
+	pivot.position = (_grip.base as Vector3) - pivot.quaternion * (_grip.at as Vector3)
+
+
+## Same spot on the handle, forearm back to the shoulder, whatever the tool is doing.
+func _follow_grip() -> void:
+	if _grip.is_empty():
+		return
+	var host: Node3D = _grip.host
+	var sh: Vector3 = host.global_transform.affine_inverse() * ARM_SHOULDER   # the view camera is the world origin
+	sh -= _grip.at
+	var arm: Node3D = _grip.arm
+	var q := Quaternion(_grip_frame(_grip.to_head, sh, _grip.wrist, _grip.prev))
+	arm.quaternion = q
+	arm.position = q * (_grip.off as Vector3) + (_grip.at as Vector3)

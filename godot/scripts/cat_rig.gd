@@ -1,0 +1,293 @@
+class_name CatRig
+extends RefCounted
+## Biscuit's body (1.0 makeCatGLB and the pose blend in updateCat): `cat.gltf` (Body, Head, four legs, Tail0..6, ears, eyes,
+## pupils, mouth) driven every frame from the brain's state: a pose blended from POSES, a diagonal walk or gallop, hops,
+## head look, blinks, ears, breathing and tail wag. The same rig dresses a kitten (a smaller copy with a simpler pose).
+## Rotations are applied in Three.js's XYZ order, so the 1.0 numbers carry over unchanged.
+
+## rz body pitch (+ nose up) · hz/hy head pitch/yaw · fl/bl front/back leg swing · legS leg length · hdx/hdy/hdz head offset ·
+## tb/tz/tc tail pitch (base / middle / tip, - is up) · ty tail curl to the side
+const POSES := {
+	"stand": {"y": .27, "rz": 0.0, "hz": .08, "hy": 0.0, "fl": 0.0, "bl": 0.0, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": -.95, "tz": .12, "tc": -.38, "ty": 0.0, "eyes": 0.0},
+	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": 1.25, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "eyes": 0.0},
+	"loaf": {"y": .14, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": 1.45, "bl": -1.45, "legS": .32, "hdx": -.02, "hdy": -.06, "hdz": 0.0, "tb": 1.0, "tz": -.2, "tc": -.12, "ty": .42, "eyes": 0.0},
+	"sleep": {"y": .12, "rz": 0.0, "hz": -.32, "hy": .35, "fl": 1.3, "bl": -1.3, "legS": .3, "hdx": -.042, "hdy": -.07, "hdz": .07, "tb": .1, "tz": -.05, "tc": -.05, "ty": .42, "eyes": 1.0},
+	"crouch": {"y": .17, "rz": -.06, "hz": .16, "hy": 0.0, "fl": .55, "bl": -.45, "legS": .62, "hdx": .01, "hdy": -.02, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "eyes": 0.0},
+	"stretch": {"y": .2, "rz": -.42, "hz": .4, "hy": 0.0, "fl": 1.2, "bl": -.15, "legS": .85, "hdx": 0.0, "hdy": -.01, "hdz": 0.0, "tb": -1.15, "tz": .1, "tc": -.2, "ty": 0.0, "eyes": 0.0},
+}
+
+var root: Node3D
+var body: Node3D
+var head: Node3D
+var torso: MeshInstance3D
+var legs: Array = []
+var leg_y: Array = []
+var tail: Array = []
+var ears: Array = []
+var ear_base: Array = []
+var pupils: Array = []
+var eyes_open: Node3D
+var eyes_shut: Node3D
+var mouth_open: Node3D
+var p: Dictionary = POSES.sleep.duplicate()
+var look := Vector2.ZERO     ## yaw, pitch of the head
+var ear_s := [Vector2.ZERO, Vector2.ZERO]   ## per ear: x out, y back
+var ear_tw := [0.0, 0.0]
+var blink_t := 3.0
+var blink_d := 0.0
+var wag_a := .1
+var wag_f := 1.5
+var wag_ph := 0.0
+var walk_ph := 0.0
+var pupil := 1.0
+var mouth := 0.0
+var dream := 0.0
+var dream_t := 6.0
+var ear_t := 4.0
+var _rng := RandomNumberGenerator.new()
+
+
+func _init() -> void:
+	root = (load("res://assets/models/cat.gltf") as PackedScene).instantiate()
+	var n := func(nm: String) -> Node3D: return root.find_child(nm, true, false)
+	body = n.call("Body")
+	head = n.call("Head")
+	torso = n.call("CatTorso")
+	for nm in ["LegFL", "LegFR", "LegBL", "LegBR"]:
+		legs.append(n.call(nm))
+		leg_y.append(legs[-1].position.y)
+	for i in 7:
+		tail.append(n.call("Tail%d" % i))
+	for nm in ["EarL", "EarR"]:
+		ears.append(n.call(nm))
+		ear_base.append(ears[-1].rotation)
+	pupils = [n.call("PupilL"), n.call("PupilR")]
+	eyes_open = n.call("EyesOpen")
+	eyes_shut = n.call("EyesShut")
+	mouth_open = n.call("MouthOpen")
+	mouth_open.visible = false
+	for m in root.find_children("*", "MeshInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_rng.randomize()
+
+
+static func lerpf_(a: float, b: float, k: float) -> float:
+	return a + (b - a) * k
+
+
+static func xyz(x: float, y: float, z: float) -> Basis:
+	return Basis(Vector3.RIGHT, x) * Basis(Vector3.UP, y) * Basis(Vector3.BACK, z)
+
+
+## One frame of Biscuit. c: the Cat (reads its pose, act, mood, speed...). walking, hop_k (-1 off the ground path), land_k.
+func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: float, sleeping_ok: bool) -> void:
+	var act: String = c.act
+	var a_t: float = c.act_t
+	var a_k: float = a_t / c.act_d if act != "" else 0.0
+	var pose_name: String = c.pose
+	if act == "wake":
+		pose_name = "stretch" if a_t < 1.7 else "sit"
+	if act == "stalk":
+		pose_name = "crouch"
+	if act == "knead":
+		pose_name = "crouch" if a_t < 2.3 else "stand"
+	var target: Dictionary = POSES[pose_name]
+	var k := 1.0 - exp(-dt * (3.0 if act == "wake" else 6.0))
+	for key in target:
+		p[key] = lerpf_(p[key], target[key], k)
+	var sleeping: bool = p.eyes > .5 and c.pose == "sleep"
+	# gait: diagonal walk, bouncier trot, and a bounding gallop for the zoomies
+	var sp: float = c.speed
+	var gallop := sp > 1.5
+	walk_ph += dt * (5.0 + sp * 8.0) if walking else 0.0
+	var ph := walk_ph
+	var amp := minf(.75, .35 + sp * .25) if walking else 0.0
+	var by: float = p.y + ((absf(sin(ph)) * (.03 if gallop else .012)) if walking else 0.0) - land_k * .045
+	if act == "stalk":
+		by += sin(t * 15.0) * .006
+	body.position.y = by
+	var rz: float = p.rz + (sin(ph) * .14 if gallop else 0.0)
+	if hop_k >= 0.0:
+		rz += lerpf_(.38, -.3, hop_k)
+	var rx := 0.0
+	if walking:
+		rx = sin(ph) * (.015 if gallop else .035)
+	elif act == "stalk":
+		rx = sin(t * 15.0) * .07
+	elif act == "rub":
+		rx = -.12 * c.rub_dir
+	body.basis = xyz(rx, 0.0, rz)
+	for i in 4:
+		var front := i < 2
+		var diag := 1 if (i == 0 or i == 3) else -1
+		var off := ((0.0 if front else PI) + (i % 2) * .5) if gallop else (0.0 if diag > 0 else PI)
+		var rot: float = (p.fl if front else p.bl) + (sin(ph + off) * amp if walking else 0.0)
+		var ly: float = leg_y[i] + (maxf(0.0, cos(ph + off)) * (.03 if gallop else .022) if walking else 0.0)
+		var ls: float = p.legS
+		if hop_k >= 0.0:
+			rot += lerpf_(.9, -.2, hop_k) if front else lerpf_(-1.0, .4, hop_k)
+		if act == "knead" and front and a_t < 2.3:
+			var kk := maxf(0.0, sin(t * 7.0 + i * PI))
+			rot += kk * .35
+			ly += kk * .03
+		if act == "groom" and i == 0:
+			rot += 1.85 if a_k < .55 else 1.55 + sin(t * 9.0) * .3
+			ls = .72
+			ly += .03
+		if sleeping and front and dream > 0.0:
+			rot += sin(t * 22.0 + i) * .12 * dream
+		legs[i].rotation = Vector3(0, 0, rot)
+		legs[i].position.y = ly
+		legs[i].scale.y = ls
+	# where she looks
+	var lyaw := 0.0
+	var lpit := 0.0
+	var look_pt = c.look_point()
+	if look_pt != null and not sleeping and not walking and act not in ["groom", "knead", "wake"]:
+		var hp: Vector3 = head.global_position
+		var d: Vector3 = look_pt - hp
+		var yaw_to := atan2(-d.z, d.x)
+		lyaw = clampf(angle_difference(c.rotation.y, yaw_to), -1.15, 1.15)
+		lpit = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -.45, .75)
+		if absf(angle_difference(c.rotation.y, yaw_to)) > 1.6 and not c.busy() and c.pose != "loaf":
+			c.face = yaw_to   # turn the body round to see
+	var lk := 1.0 - exp(-dt * 5.0)
+	look.x = lerpf_(look.x, lyaw, lk)
+	look.y = lerpf_(look.y, lpit, lk)
+	# head
+	var hz: float = p.hz + look.y * .8
+	var hy: float = p.hy + look.x
+	var hx := 0.0
+	if walking:
+		hz += sin(ph * 2.0) * (.07 if gallop else .035)
+	if c.pet_t > 0.0:
+		hz += .18 + sin(t * 5.0) * .06
+		hx = sin(t * 2.5) * .18
+	if act == "groom":
+		var side := signf(legs[0].position.z)
+		if a_k < .55:
+			hz += -.32 + sin(t * 11.0) * .07
+			hy += .28 * side
+		else:
+			hx = .35 * side + sin(t * 9.0) * .1
+			hz += -.15
+	if act == "yawn" or (act == "wake" and a_t > 1.6):
+		hz += sin(minf(1.0, a_k if act == "yawn" else (a_t - 1.6) / 1.4) * PI) * .45
+	if act == "sniff" or (act == "knead" and a_t < 2.3):
+		hz += -.35 + sin(t * 13.0) * .03
+	if act == "stalk":
+		hz += -.08
+	if act == "huff":
+		hy += sin(t * 6.0) * .1
+	head.basis = xyz(hx, hy, hz)
+	head.position = Vector3(.27 + p.hdx, .11 + p.hdy, p.hdz)
+	# eyes: blinks at their own pace, slow blinks, closed when content
+	blink_t -= dt
+	if blink_t <= 0.0:
+		blink_t = 2.2 + _rng.randf() * 4.5
+		blink_d = .13
+	blink_d -= dt
+	var slow := act == "slowblink" and a_k > .2 and a_k < .8
+	var shut := sleeping or blink_d > 0.0 or c.pet_t > 0.0 or slow or (act == "groom" and a_k < .55) or act == "yawn" \
+		or (act == "wake" and a_t > 1.6) or act == "knead"
+	eyes_open.visible = not shut
+	eyes_shut.visible = shut
+	var dim := clampf(1.0 - float(GameState.n.get("fire", 50.0)) / 100.0, 0.0, 1.0)
+	var pt := 1.22 if (c.mood == "play" or act == "stalk" or sp > 1.5) else (.9 if c.mood == "happy" else (.8 if c.mood == "annoyed" else .95 + dim * .2))
+	pupil = lerpf_(pupil, pt, 1.0 - exp(-dt * 3.0))
+	for pp in pupils:
+		pp.scale = Vector3(1, pupil, pupil)
+	# mouth: meows and yawns
+	var mt := .9 if c.mouth_t > 0.0 else (sin(a_k * PI) if act == "yawn" else (sin(minf(1.0, (a_t - 1.6) / 1.4) * PI) if act == "wake" and a_t > 1.6 else 0.0))
+	mouth = lerpf_(mouth, mt, 1.0 - exp(-dt * 14.0))
+	mouth_open.visible = mouth > .05
+	mouth_open.scale = Vector3(1, .25 + mouth * .75, .8 + mouth * .2)
+	# ears: perked, relaxed, flattened, flicking
+	ear_t -= dt
+	if ear_t <= 0.0:
+		ear_t = (4.0 if sleeping else 2.5) + _rng.randf() * 6.0
+		ear_tw[_rng.randi() % 2] = .2
+	var ear_out := .8 if c.mood == "annoyed" else (.28 if sleeping else (.35 if act == "yawn" else (.18 if (c.mood == "happy" or c.pet_t > 0.0) else (-.05 if (act == "stalk" or c.mood == "play") else .08))))
+	var ear_back := .5 if c.mood == "annoyed" else (.25 if act == "yawn" else 0.0)
+	for i in 2:
+		ear_tw[i] -= dt
+		var flick: float = sin((.2 - ear_tw[i]) / .2 * PI) * .55 if ear_tw[i] > 0.0 else 0.0
+		ear_s[i].x = lerpf_(ear_s[i].x, ear_out + flick, 1.0 - exp(-dt * 12.0))
+		ear_s[i].y = lerpf_(ear_s[i].y, ear_back, 1.0 - exp(-dt * 8.0))
+		var sg: float = signf(ears[i].position.z) if ears[i].position.z != 0.0 else (-1.0 if i else 1.0)
+		var b: Vector3 = ear_base[i]
+		ears[i].rotation = Vector3(b.x + sg * ear_s[i].x, b.y + look.x * .25, b.z + ear_s[i].y)
+	# sleep: breathing, the odd dream
+	if sleeping and sleeping_ok:
+		dream_t -= dt
+		if dream_t <= 0.0:
+			dream_t = 8.0 + _rng.randf() * 14.0
+			dream = 1.0
+	dream = maxf(0.0, dream - dt * .7)
+	var breath := 1.0 + sin(t * (1.6 if sleeping else (4.0 if act == "stalk" else 2.6))) * (.035 if sleeping else .02)
+	torso.scale = Vector3(1, breath, breath)
+	# tail: carried high when she walks, wrapped round her paws when she sits, and it wags with her mood
+	var wa: float
+	var wf: float
+	if sleeping:
+		wa = .04 + dream * .15
+		wf = 1.2
+	elif c.mood == "annoyed" or act == "huff":
+		wa = .6
+		wf = 4.2
+	elif act == "stalk":
+		wa = .45
+		wf = 7.0
+	elif sp > 1.5:
+		wa = .22
+		wf = 4.5
+	elif c.pet_t > 0.0 or act == "rub" or (c.mood == "happy" and walking):
+		wa = .2
+		wf = 7.5
+	elif walking:
+		wa = .14
+		wf = 2.4
+	elif c.inside() and c.dist_player() < 1.8:
+		wa = .4
+		wf = 2.3
+	else:
+		wa = .28
+		wf = 1.3
+	if c.wag_boost > 0.0:
+		c.wag_boost -= dt
+		wa = maxf(wa, .55)
+		wf = maxf(wf, 2.6)
+	wag_a = lerpf_(wag_a, wa, 1.0 - exp(-dt * 3.0))
+	wag_f = lerpf_(wag_f, wf, 1.0 - exp(-dt * 3.0))
+	wag_ph += dt * wag_f
+	var tip_only := act == "stalk"
+	for i in tail.size():
+		var f := float(i) / (tail.size() - 1)
+		var a: float = wag_a * ((f * f * 1.6) if tip_only else (.25 + .75 * f))
+		var ry: float = p.ty * (1.0 if i else .6) + sin(wag_ph - i * .6) * a
+		var rzt: float = (p.tb + (.25 if hop_k >= 0.0 else 0.0)) if i == 0 else (p.tc if i >= tail.size() - 2 else p.tz)
+		tail[i].rotation = Vector3(0, ry, rzt)
+
+
+## A kitten: the same model at .48 with a short, simple pose (1.0 updateKittens). `walking`, `asleep`, `groom` from its brain.
+func animate_kitten(kp: Dictionary, phase: float, t: float, i: int, walking: bool, asleep: bool, groom: bool, side: float, dt: float) -> void:
+	var tgt: Dictionary = {"y": .27, "rz": 0.0, "fl": 0.0, "bl": 0.0, "ls": 1.0} if walking else ({"y": .12, "rz": 0.0, "fl": 1.3, "bl": -1.3, "ls": .3} if asleep else {"y": .21, "rz": .5, "fl": -.5, "bl": 1.25, "ls": 1.0})
+	var kk := 1.0 - exp(-dt * 6.0)
+	for key in tgt:
+		kp[key] = lerpf_(kp.get(key, tgt[key]), tgt[key], kk)
+	body.position.y = kp.y + (absf(sin(phase)) * .02 if walking else 0.0)
+	body.basis = xyz(0, 0, kp.rz)
+	for j in 4:
+		var front := j < 2
+		var swing := sin(phase + (0.0 if (j == 0 or j == 3) else PI)) * .6 if walking else 0.0
+		legs[j].rotation = Vector3(0, 0, (kp.fl if front else kp.bl) + swing + (1.7 if (groom and j == 0) else 0.0))
+		legs[j].scale.y = kp.ls * (.75 if (groom and j == 0) else 1.0)
+	for j in tail.size():
+		var rzt: float = (-1.0 if walking else (.1 if asleep else .5)) if j == 0 else (.1 if walking else -.08)
+		var ry: float = (.4 if asleep else (.35 if not walking else 0.0)) + sin(t * (7.0 if walking else 2.5) + i + j * .6) * (.03 if asleep else .22) * (j / 6.0)
+		tail[j].rotation = Vector3(0, ry, rzt)
+	var hy: float = .35 if asleep else (.3 * side if groom else sin(t * .6 + i * 2.0) * .35)
+	var hz: float = -.3 if asleep else (-.3 + sin(t * 10.0) * .06 if groom else .08)
+	head.basis = xyz(.3 * side if groom else 0.0, hy, hz)
+	eyes_open.visible = not (asleep or groom)
+	eyes_shut.visible = asleep or groom

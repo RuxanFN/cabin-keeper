@@ -1,0 +1,80 @@
+class_name OutsideProps
+extends Node3D
+## 1.0's "The outside of the cabin" (OUT, placeProp): free scenery from props.gltf (build_props.py). The porch rocker, boot mat,
+## porch icicles and wind chimes, shrubs hugging the cabin walls, boulders at the feet of trees, the signpost, dry grass tufts
+## and fallen branches. Spots are the 1.0 ones; `half` is the collider half size (0: out past the fence, nothing to bump).
+## Add under the Inn node. The chimes sway with `Snowfall.wind`.
+
+const LIB := preload("res://assets/models/props.gltf")
+## [prop, x, z, turn, scale, collider half-size]
+const SPOTS := [
+	["Prop_shrub", 5.15, 2.55, 2, .9, .4], ["Prop_shrub", 5.15, -2.55, .6, .95, .4], ["Prop_shrub", -5.15, -2.55, 1.3, .95, .4],
+	["Prop_shrub", -3.3, -4.7, 2.6, .8, .35], ["Prop_shrub", 3.3, -4.7, 4.1, .8, .35],
+	["Prop_boulder1", 6.0, 10.25, 4, 1, .5], ["Prop_boulder2", -2.1, 10.5, 1.2, 1.1, .4], ["Prop_boulder3", -6.5, -10.2, 2.1, .85, .65],
+	["Prop_boulder2", 7.6, -5.0, .4, .9, .35], ["Prop_boulder1", -11.5, 3.5, 2.2, 1.4, 0], ["Prop_boulder3", 11.8, -2.5, .4, 1.3, 0],
+	["Prop_boulder1", 10.2, 9.5, 5, 1.1, 0], ["Prop_boulder2", -10.5, -6.5, 1, 1.5, 0], ["Prop_boulder1", 9.8, -9, 3, 1.5, 0],
+	["Prop_shrub", -9.5, 6, 2.5, 1.2, 0], ["Prop_shrub", 9.4, 4.5, 4, 1.2, 0], ["Prop_signpost", -7.7, -3.4, .15, 1, .15]]
+## [prop, x, z, turn]: scaled .9 + a per-spot jitter, as 1.0 does
+const TUFTS := [
+	["Prop_grassA", 6.8, 9.8, .3], ["Prop_grassB", 6.6, 6.2, 1.1], ["Prop_grassA", -6.6, 5.8, 2.2], ["Prop_grassB", 7.2, 1.5, .7], ["Prop_grassA", -7.2, 1.0, 1.9],
+	["Prop_grassB", 6.7, -3.2, 2.8], ["Prop_grassA", -6.8, -4.6, .4], ["Prop_grassB", 5.6, -11.6, 1.5], ["Prop_grassA", 4.4, 9.9, 2.6], ["Prop_grassB", -4.2, 10.1, .2],
+	["Prop_grassB", .9, 9.1, 1.3], ["Prop_grassA", -1.0, 7.4, 3.0], ["Prop_grassB", -3.4, 8.6, 2.0], ["Prop_grassA", 5.8, 4.0, .9], ["Prop_grassB", -5.9, 3.2, 1.7], ["Prop_grassA", -7.3, -2.0, 2.4],
+	["Prop_grassA", -10.8, 3.0, 1], ["Prop_grassB", 11.2, -1.8, 2], ["Prop_grassA", 9.6, 8.8, .5], ["Prop_grassB", -9.9, -5.8, 2.9], ["Prop_grassA", 10.4, -8.4, 1.4],
+	["Prop_branch", 6.9, 7.8, 1.2], ["Prop_branch", -6.2, -6.2, 2.6], ["Prop_branch", -9.6, 6.8, .4], ["Prop_branch", 9.9, 3.2, 2.1]]
+
+var rocker: Node3D
+var chimes: Node3D
+var placed := {}   ## every prop by name for the check
+
+
+func _ready() -> void:
+	name = "OutsideProps"
+	rocker = put("Prop_rocker", -.85, 4.15, .1, 1.0, .07)
+	_box(-1.2, -.5, 3.85, 4.5)   # the rocker is a seat the porch seats use (port PR for sitting); for now it blocks
+	put("Prop_bootmat", 2.0, 3.55, 0.0, 1.0, .07)
+	for x in [-2.2, 2.2]:
+		put("Prop_icicles", x, 5.4, 0.0, 1.0, 2.34)
+	chimes = put("Prop_chimes", 3.5, 4.55, 0.0, 1.0, 2.507)
+	for s in SPOTS:
+		if Vector2(s[1] - 7.5, s[2] - 10.0).length() < 3.6:
+			continue   # 2.0 only: the wagon's bay at the front
+		put(s[0], s[1], s[2], s[3], s[4])
+		if s[5] > 0:
+			_box(s[1] - s[5], s[1] + s[5], s[2] - s[5], s[2] + s[5])
+	for s in TUFTS:
+		put(s[0], s[1], s[2], s[3], .9 + fposmod(fposmod(s[1] * 7 + s[2] * 3, 1.0) + 1.0, 1.0) * .3)
+
+
+func put(prop: String, x: float, z: float, ry := 0.0, sc := 1.0, y := 0.0) -> Node3D:
+	var src := LIB.instantiate()
+	var n := src.get_node_or_null(prop) as Node3D
+	if n == null:
+		push_error("OutsideProps: no model " + prop)
+		src.free()
+		return null
+	src.remove_child(n)
+	src.free()
+	n.transform = Transform3D(Basis(Vector3.UP, ry).scaled(Vector3.ONE * sc), Vector3(x, y, z))
+	add_child(n)
+	placed[prop + "@%.2f,%.2f" % [x, z]] = n
+	return n
+
+
+func _box(x0: float, x1: float, z0: float, z1: float) -> void:
+	var b := StaticBody3D.new()
+	var c := CollisionShape3D.new()
+	var s := BoxShape3D.new()
+	s.size = Vector3(x1 - x0, 1.2, z1 - z0)
+	c.shape = s
+	b.add_child(c)
+	b.position = Vector3((x0 + x1) / 2, 0.6, (z0 + z1) / 2)
+	add_child(b)
+
+
+## The chimes ring in wind: sway the whole piece a little with the gusts.
+func _process(_dt: float) -> void:
+	if chimes:
+		var t := Time.get_ticks_msec() / 1000.0
+		var w := Snowfall.wind.length()
+		chimes.rotation.z = sin(t * 3.1) * 0.03 * w
+		chimes.rotation.x = sin(t * 2.3 + 1.0) * 0.03 * w

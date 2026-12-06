@@ -1,0 +1,100 @@
+extends Node
+## `--check` for port PR 4: the afternoon runs into dusk, then a night runs from 20 to 30 at a raised time_scale through
+## GameState's own clock, the wall clock strikes each hour, the sky goes from dusk to dawn colours, and dawn comes.
+## Called by main.gd (the street scene has the same WorldEnvironment/Sun/Inn as the inn); run() returns "" or why it failed.
+
+const SCALE := 120.0
+
+
+func run(host: Node) -> String:
+	host.add_child(self)
+	var sky := NightSky.new()
+	host.add_child(sky)
+	GameState.g = GameState.fresh_game()
+	GameState.g.night = 2
+	# the afternoon: closed it takes DAY_HOUR s per hour, open dusk falls in DUSK_HOUR s per hour
+	GameState.n = GameState.fresh_night()
+	GameState.n.live = true
+	var start: float = GameState.n.day
+	if start > 18.0 or start < 15.0:
+		return "night 2 should start in the afternoon (got %.2f)" % start
+	NightClock.tick(NightClock.DAY_HOUR)
+	if absf(float(GameState.n.day) - (start + 1.0)) > 0.01:
+		return "closed: 40 s should be one hour of afternoon (%.2f -> %.2f)" % [start, GameState.n.day]
+	GameState.n.open = true
+	NightClock.tick(NightClock.DUSK_HOUR * 10.0)
+	if float(GameState.n.day) != 20.0 or float(GameState.n.time) != 0.0:
+		return "open: dusk should have fallen and the night not yet started (day %s, time %s)" % [GameState.n.day, GameState.n.time]
+	# sky colours and lights by the hour
+	var dusk := NightSky.sky_colors(18.6)
+	var mid := NightSky.sky_colors(25.5)
+	var dawn := NightSky.sky_colors(30.0)
+	if mid[0].get_luminance() > 0.01 or dawn[1].r < dawn[1].b or dusk[1].get_luminance() < mid[1].get_luminance():
+		return "sky colours by the hour look wrong (dusk %s, midnight %s, dawn %s)" % [dusk, mid, dawn]
+	# 2.0 render look on top of 1.0's light: contact shade, bounce, lamp haze and split moon shadows are on; pines get the needle shader
+	var e := sky.env
+	if not (e.ssao_enabled and e.sdfgi_enabled and e.volumetric_fog_enabled and e.glow_enabled) or sky.sun.directional_shadow_mode != DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS:
+		return "NightSky.grade did not set up SSAO, SDFGI, volumetric fog, glow and 2-split shadows"
+	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
+	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
+	tree_src.free()
+	var shaded := false
+	for i in pine.get_surface_count():
+		var m := pine.surface_get_material(i)
+		shaded = shaded or (m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path.ends_with("pine.gdshader"))
+	if not shaded:
+		return "Pines.dress left the needles on their flat material"
+	var mitt := StandardMaterial3D.new()
+	mitt.resource_name = "MittKnitRed"
+	Hands.cloth(mitt)
+	if not mitt.rim_enabled or mitt.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC:
+		return "Hands.cloth did not give the knit its sheen and sharp filtering"
+	if NightSky.moon_direction(24.0).y < 0.5 or NightSky.moon_direction(19.0).y > 0.1 or NightSky.sun_direction(30.0).y < 0.0:
+		return "moon and sun are not where the hour says"
+	# the night, at a raised time_scale
+	GameState.n = GameState.fresh_night()
+	GameState.n.day = 20.0
+	GameState.n.open = true
+	GameState.n.live = true
+	var strikes: Array = []
+	var on_strike := func(c: int): strikes.append(c)
+	GameState.hour_struck.connect(on_strike)
+	var dawned := [false]
+	GameState.dawn.connect(func(): dawned[0] = true)
+	var seen := {}
+	var t0 := Time.get_ticks_msec()
+	Engine.time_scale = SCALE
+	while not dawned[0] and Time.get_ticks_msec() - t0 < 30000:
+		await get_tree().process_frame
+		var h := NightClock.sky_hour()
+		if h > 24.0 and not seen.has("mid"):
+			seen.mid = [sky.sun.light_energy, sky.sun.light_color, sky.top]
+		if h > 20.2 and not seen.has("dusk"):
+			seen.dusk = sky.hor
+	Engine.time_scale = 1.0
+	GameState.hour_struck.disconnect(on_strike)
+	if not dawned[0]:
+		return "the night never ended (hour %.2f after 30 s)" % NightClock.sky_hour()
+	await get_tree().process_frame
+	if strikes != [9, 10, 11, 12, 1, 2, 3, 4, 5, 6]:
+		return "the clock struck %s (want 9 to 6, once an hour)" % [strikes]
+	if absf(NightClock.sky_hour() - 30.0) > 0.01 or float(GameState.n.time) != GameState.NIGHT_LEN:
+		return "dawn did not stop the clock at 30 (%.2f)" % NightClock.sky_hour()
+	if sky.hor.r < sky.hor.b or sky.hor.get_luminance() < 0.1 or sky.hor.get_luminance() < seen.dusk.get_luminance() * 2.0:
+		return "the horizon at dawn is %s (was %s at 8 PM): not dawn" % [sky.hor, seen.dusk]
+	if seen.mid[0] <= 0.1 or seen.mid[0] > 2.0:
+		return "no moonlight at midnight (energy %.2f)" % seen.mid[0]
+	if sky._min_hand and (absf(sky._hour_hand.rotation.z + PI) > 0.05 or absf(sky._min_hand.rotation.z) > 0.05):
+		return "the wall clock reads %s at 6 AM (hour hand %.2f, minute hand %.2f)" % [NightClock.clock_text(), sky._hour_hand.rotation.z, sky._min_hand.rotation.z]
+	# the clock only runs where a scene has set it going (not at the title)
+	GameState.n = GameState.fresh_night()
+	GameState.n.open = true
+	GameState.n.day = 20.0
+	NightClock.tick(50.0)
+	if float(GameState.n.time) != 0.0:
+		return "the clock ran before a scene started it"
+	sky.queue_free()
+	GameState.n = GameState.fresh_night()
+	print("sky check ok: afternoon, dusk, night to dawn with %d strikes in %.1f s" % [strikes.size(), (Time.get_ticks_msec() - t0) / 1000.0])
+	queue_free()
+	return ""

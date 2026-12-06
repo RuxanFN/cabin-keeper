@@ -13,7 +13,8 @@ Blender Z up; glTF export turns +Z into the game's up and -Y into the game's +Z 
                 ("LoftQuilt*", hidden while a guest sleeps under their own drape), and "LoftFlame" for the candle.
   Outside props (see the "outside of the cabin" block): Prop_rocker, Prop_bootmat, Prop_feeder ("FeederSeed"),
   Prop_firepit ("PitFlame", "PitSeat0..2"), Prop_boulder1..3, Prop_shrub, Prop_signpost, Prop_icehut ("HutSmoke"),
-  Prop_icicles (4.4 m strip), Prop_chimes ("Chime0..4"), Prop_sled, Prop_bird ("WingL/R", "Head", "Tail"), Prop_hare ("Head").
+  Prop_icicles (4.4 m strip), Prop_chimes ("Chime0..4"), Prop_sled, Prop_bird ("WingL/R", "Head", "Tail"), Prop_hare ("Head"),
+  Prop_telescope ("ScopeEye" at the eyepiece), Prop_sauna ("SaunaDoor" hinge pivot, "SaunaSmoke", "SaunaSteam", "SaunaLamp").
 """
 import bpy, math, os, sys, random
 from mathutils import Vector
@@ -351,6 +352,10 @@ for k, (w, h, dx, dz) in enumerate(((.42, .04, 0, .18), (.42, .04, 0, -.18), (.0
 for s in (-1, 1):   # a single-pitch tin roof, tilted back
     pass
 put(box('HutRoof', (1.8, 1.55, .06), (x, .02, 1.4), TIN, bevel=.01, rot=(math.radians(-9), 0, 0)), ih)
+# the roof tilts back, which lifts its front edge ~.14 m above the wall tops: fill under it so it sits on the shack
+put(box('HutRoofSide', (.06, 1.5, .16), (x - .72, 0, 1.29), HUTR, rot=(math.radians(-9), 0, 0)), ih)
+put(box('HutRoofSide', (.06, 1.5, .16), (x + .72, 0, 1.29), HUTR, rot=(math.radians(-9), 0, 0)), ih)
+put(box('HutRoofFront', (1.5, .04, .16), (x, -.74, 1.42), HUTR), ih)
 put(blob('HutRoofSnow', [{'co': (x + k * .3, .02 + (k % 2) * .05, 1.46), 'r': .18, 'size': (1.9, 2.2, .3)} for k in range(-2, 3)], SNOWW, res=.015, ratio=.4), ih)
 put(cone('HutPipe', .05, .05, .55, (x + .45, .3, 1.75), IRN, verts=8), ih)
 put(cone('HutPipeCap', .08, .02, .06, (x + .45, .3, 2.04), IRN, verts=8), ih)
@@ -531,6 +536,133 @@ for k in range(70):   # pebbles in the joints and along the edges
     r_ = _rnd.uniform(.012, .026)
     put(ico('PathPebble', r_, (px_, py_, r_ * .3), PEB, scale=(_rnd.uniform(1, 1.5), _rnd.uniform(.8, 1.2), .55), sub=1, rot=(0, 0, _rnd.uniform(0, 3))), ps)
 
+# ---- a brass telescope on a wooden tripod, for the yard (upgrade 'telescope'): a navy enamel tube with brass bands, a
+#      brass dew shield and eyepiece, a little finder scope on top. The objective points out over the yard (game +Z),
+#      tipped up 35 degrees; you look in at the eyepiece end. "ScopeEye" marks the eyepiece.
+x = 53
+ts = item('Prop_telescope', x)
+NAVY, BRASS, GLASS = mat('ScopeNavy', 0x2C3A56, .45), mat('ScopeBrass', 0xC9A052, .35), mat('ScopeGlass', 0x16222E, .1)
+H = Vector((x, 0, 1.12)); el = math.radians(35); d = Vector((0, -math.cos(el), math.sin(el))); up = Vector((0, math.sin(el), math.cos(el)))
+E, O = H - d * .36, H + d * .56
+put(turned('ScopeTube', E, O - d * .1, [(0, .036), (.04, .044), (1, .048)], NAVY, seg=14), ts)
+put(turned('ScopeShield', O - d * .12, O, [(0, .052), (.15, .056), (1, .056)], BRASS, seg=14), ts)
+put(turned('ScopeLens', O - d * .03, O - d * .025, [(0, .05), (1, .05)], GLASS, seg=14), ts)
+for t_ in (.18, .62):   # brass bands
+    c = E + (O - E) * t_
+    put(turned('ScopeBand', c - d * .012, c + d * .012, [(0, .051), (1, .051)], BRASS, seg=14), ts)
+put(turned('ScopeEyepiece', E - d * .1, E + d * .01, [(0, .016), (.25, .02), (.3, .026), (1, .03)], BRASS, seg=10), ts)
+put(empty('ScopeEye', tuple(E - d * .12)), ts)
+F0, F1 = H - d * .05 + up * .075, H + d * .2 + up * .075   # finder scope on two little brass posts
+put(turned('ScopeFinder', F0, F1, [(0, .012), (.8, .014), (1, .017)], BRASS, seg=8), ts)
+for t_ in (.25, .8): put(turned('ScopeFinderPost', F0 + (F1 - F0) * t_ - up * .05, F0 + (F1 - F0) * t_, [(0, .005), (1, .005)], BRASS, seg=6), ts)
+put(box('ScopeMount', (.07, .1, .07), (x, 0, 1.06), WDD, bevel=.008), ts)   # the fork that holds the tube, and its tilt knob
+for sx in (-1, 1): put(box('ScopeFork', (.016, .08, .11), (x + sx * .058, 0, 1.11), WDD, bevel=.004), ts)
+put(turned('ScopeKnob', (x + .066, 0, 1.12), (x + .1, 0, 1.12), [(0, .012), (.4, .02), (1, .02)], BRASS, seg=10), ts)
+top = Vector((x, 0, 1.02))
+feet = [Vector((x + math.cos(a_) * .42, math.sin(a_) * .42, 0)) for a_ in (math.radians(90), math.radians(210), math.radians(330))]
+for f_ in feet:   # the tripod: three turned wooden legs with iron tips, a brass spreader chain between them
+    put(turned('ScopeLeg', f_ + (top - f_) * .06, top, [(0, .014), (.5, .019), (1, .022)], WD, seg=8), ts)
+    put(turned('ScopeFoot', f_, f_ + (top - f_) * .06, [(0, .006), (1, .014)], IRN, seg=8), ts)
+mids = [f_ + (top - f_) * .45 for f_ in feet]
+for i_ in range(3): put(tube('ScopeChain', [mids[i_], (mids[i_] + mids[(i_ + 1) % 3]) / 2 - Vector((0, 0, .03)), mids[(i_ + 1) % 3]], .004, BRASS, seg=5), ts)
+put(blob('ScopeSnow', [{'co': (x, 0, 1.1), 'r': .03, 'size': (1.6, 2.2, .4)}], SNOWW, res=.008, ratio=.5), ts)   # a pinch of snow on the mount
+
+# ---- a little log sauna for out back (upgrade 'sauna'): round logs notched at the corners, a plank door on a hinge
+#      ("SaunaDoor", hinge at its right edge, away from the bench, so it swings wide open), a small warm window, a gable roof of boards under a cap of snow, an iron
+#      stovepipe ("SaunaSmoke" at its top), a bench by the door with a bucket and ladle, split wood stacked along the
+#      side, and a carved SAUNA board over the door. Faces -Y (the game's +Z). "SaunaSteam" marks the doorway (steam
+#      puffs out when the door opens), "SaunaLamp" the lantern hook beside it.
+x = 57
+sa = item('Prop_sauna', x)
+LOGW, LOGE, SPLK, PANE2, ROOFB = mat('SaunaLog', 0x8A5A36, .85), mat('SaunaLogEnd', 0xC59C68, .8), mat('SaunaPlank', 0x6A4128, .85), mat('SaunaWindow', 0xFFC878, .4), mat('SaunaRoof', 0x5A3A26, .9)
+SW, SD, LR, NC = 2.3, 1.9, .085, 11            # wall length (x), depth (y), log radius, courses
+DX0, DX1, DTOP = -.62, .02, 1.62               # the doorway in the front wall (left of centre)
+WX0, WX1, WZ0, WZ1 = .38, .86, .98, 1.32       # the window, right of the door
+def log(a, b, parts):
+    a, b = Vector(a), Vector(b); d = (b - a).normalized()
+    parts.append(turned('SaunaLog', a, b, [(0, LR * .9), (.03, LR), (.97, LR), (1, LR * .9)], LOGW, seg=8, smooth=False))
+    for e_ in (a, b): parts.append(turned('SaunaLogEnd', e_ - d * .004, e_ + d * .004, [(0, LR * .86), (1, LR * .86)], LOGE, seg=8, smooth=False))
+logs = []
+for c in range(NC):
+    z = LR + c * LR * 1.7; zs = z + LR * .85                    # side logs sit half a log higher: the notched corners
+    for sy in (-1, 1):                                          # front and back walls run along x, ends poking past the corners
+        y = sy * SD / 2; segs = [(-SW / 2 - .16, SW / 2 + .16)]
+        if sy < 0 and z < DTOP: segs = [(-SW / 2 - .16, DX0), (DX1, SW / 2 + .16)]
+        if sy < 0 and WZ0 < z < WZ1: segs = [(a_, b_) for (a_, b_) in segs for (a_, b_) in ([(a_, WX0), (WX1, b_)] if a_ < WX0 < b_ else [(a_, b_)])]
+        for a_, b_ in segs: log((x + a_, y, z), (x + b_, y, z), logs)
+    if zs < LR + (NC - 1) * LR * 1.7:
+        for sx in (-1, 1): log((x + sx * SW / 2, -SD / 2 - .16, zs), (x + sx * SW / 2, SD / 2 + .16, zs), logs)
+TOP = LR + (NC - 1) * LR * 1.7 + LR
+# gables: shorter and shorter logs up to the ridge, front and back
+PITCH = math.radians(32); RIDGE = TOP + SW / 2 * math.tan(PITCH)
+k = 0
+while True:
+    z = TOP + LR + k * LR * 1.8; half = SW / 2 - (z - TOP + LR) / math.tan(PITCH)
+    if half < .12: break
+    for sy in (-1, 1): log((x - half, sy * SD / 2, z), (x + half, sy * SD / 2, z), logs)
+    k += 1
+logs.append(box('SaunaPurlin', (.1, SD + .6, .1), (x, 0, RIDGE - .08), SPLK))   # the ridge beam, under the roof boards
+# the roof: two slabs of boards with a little overhang, a ridge board, and snow on both
+roof = []
+L_ = SW / 2 / math.cos(PITCH) + .32
+for sx in (-1, 1):
+    cx, cz = x + sx * (L_ / 2 - .2) * math.cos(PITCH), RIDGE + .07 - (L_ / 2 - .2) * math.sin(PITCH)
+    roof.append(box('SaunaRoof', (L_, SD + .7, .06), (cx, 0, cz), ROOFB, rot=(0, sx * PITCH, 0), bevel=.01))
+    for j in range(7): roof.append(box('SaunaRoofBatten', (L_ - .02, .035, .02), (cx - sx * .028 * math.sin(PITCH) * 0, -SD / 2 - .35 + j * (SD + .7) / 6, cz + .04 / math.cos(PITCH)), SPLK, rot=(0, sx * PITCH, 0)))
+    roof.append(box('SaunaRoofSnow', (L_ - .06, SD + .62, .09), (cx - sx * .055 * math.sin(PITCH), 0, cz + .075 / math.cos(PITCH)), SNOWW, rot=(0, sx * PITCH, 0), bevel=.035))
+roof.append(turned('SaunaRidgeSnow', (x, -SD / 2 - .34, RIDGE + .13), (x, SD / 2 + .34, RIDGE + .13), [(0, .05), (.05, .075), (.95, .075), (1, .05)], SNOWW, seg=8))
+# the door: planks with two braces and a Z, a wooden pull; on a pivot at its hinge (left) edge
+dr = put(empty('SaunaDoor', (x + DX1 - .02, -SD / 2 + .01, 0)), sa)
+DW = DX1 - DX0 - .04
+for j in range(4): put(box('SaunaDoorPlank', (DW / 4 - .006, .045, DTOP - .06), (x + DX0 + .02 + DW / 8 + j * DW / 4, -SD / 2 + .01, (DTOP - .06) / 2 + .02), SPLK, bevel=.006), dr)
+for zz in (.35, 1.3): put(box('SaunaDoorBrace', (DW - .04, .03, .09), (x + DX0 + .02 + DW / 2, -SD / 2 - .03, zz), WDD, bevel=.006), dr)
+put(box('SaunaDoorZ', (.07, .03, 1.1), (x + DX0 + .02 + DW / 2, -SD / 2 - .03, .82), WDD, rot=(0, math.atan2(DW - .12, .95), 0)), dr)
+put(turned('SaunaDoorPull', (x + DX0 + .1, -SD / 2 - .05, .78), (x + DX0 + .1, -SD / 2 - .05, 1.02), [(0, .014), (.5, .02), (1, .014)], WDL, seg=6), dr)
+put(empty('SaunaSteam', (x + (DX0 + DX1) / 2, -SD / 2 - .15, DTOP - .1)), sa)
+# door frame posts and lintel
+for xx in (DX0 - .01, DX1 + .01): logs.append(box('SaunaFrame', (.06, .2, DTOP + .02), (x + xx, -SD / 2, DTOP / 2), WDD))
+logs.append(box('SaunaFrame', (DX1 - DX0 + .14, .2, .07), (x + (DX0 + DX1) / 2, -SD / 2, DTOP + .03), WDD))
+# the window: a deep frame, a cross bar, warm glass set back in the wall
+logs.append(box('SaunaWindowPane', (WX1 - WX0, .03, WZ1 - WZ0 + .1), (x + (WX0 + WX1) / 2, -SD / 2 + .02, (WZ0 + WZ1) / 2), PANE2))
+for (w, h, dx, dz) in ((WX1 - WX0 + .08, .05, 0, (WZ1 - WZ0) / 2 + .07), (WX1 - WX0 + .08, .05, 0, -(WZ1 - WZ0) / 2 - .07), (.05, WZ1 - WZ0 + .19, (WX1 - WX0) / 2 + .02, 0), (.05, WZ1 - WZ0 + .19, -(WX1 - WX0) / 2 - .02, 0), (.025, WZ1 - WZ0 + .1, 0, 0), (WX1 - WX0, .025, 0, 0)):
+    logs.append(box('SaunaWindowFrame', (w, .2 if w > .1 and h < .06 else .05, h), (x + (WX0 + WX1) / 2 + dx, -SD / 2 - (.0 if w > .1 and h < .06 else .07), (WZ0 + WZ1) / 2 + dz), CREAM))
+# the SAUNA board over the door
+logs.append(box('SaunaSign', (.62, .035, .16), (x + (DX0 + DX1) / 2, -SD / 2 - LR - .02, DTOP + .2), WDL, bevel=.01))
+text_on('SAUNA', .11, (x + (DX0 + DX1) / 2, -SD / 2 - LR - .042, DTOP + .2), (math.pi / 2, 0, 0), WDD, sa, name='SaunaSignText')
+put(empty('SaunaLamp', (x + DX1 + .2, -SD / 2 - LR - .14, DTOP - .05)), sa)
+logs.append(box('SaunaLampHook', (.03, .2, .03), (x + DX1 + .2, -SD / 2 - LR - .06, DTOP + .02), IRN))
+# the stovepipe up through the back of the roof on the right, with a cap and a snow collar
+px_, py_ = x + .55, .45
+pz0 = RIDGE + .07 - (.55 / math.cos(PITCH)) * math.sin(PITCH) * math.cos(PITCH) - .1
+roof.append(cone('SaunaPipe', .065, .065, 1.0, (px_, py_, pz0 + .5), IRN, verts=10))
+roof.append(cone('SaunaPipeCap', .12, .03, .08, (px_, py_, pz0 + 1.08), IRN, verts=10))
+for zz in (.25, .7): roof.append(cone('SaunaPipeBand', .072, .072, .03, (px_, py_, pz0 + zz), IRN, verts=10))
+put(empty('SaunaSmoke', (px_, py_, pz0 + 1.16)), sa)
+# outside: a slab bench along the front wall left of the door, a wooden bucket with a ladle on it, split wood on the right side
+yard = []
+yard.append(box('SaunaBenchTop', (.8, .3, .05), (x - .85, -SD / 2 - .34, .42), WDL, bevel=.01))
+for xx in (-1.15, -.55): yard.append(box('SaunaBenchLeg', (.07, .24, .4), (x + xx, -SD / 2 - .34, .2), WD, bevel=.008))
+yard.append(blob('SaunaBenchSnow', [{'co': (x - .85 + k * .18, -SD / 2 - .36, .46), 'r': .05, 'size': (2.2, 1.6, .35)} for k in range(-1, 2)], SNOWW, res=.01, ratio=.5))
+bk = Vector((x - .62, -SD / 2 - .34, .45))
+yard.append(turned('SaunaBucket', bk, bk + Vector((0, 0, .2)), [(0, .1), (1, .125)], SPLK, seg=12))
+for zz in (.04, .16): yard.append(turned('SaunaBucketHoop', bk + Vector((0, 0, zz - .012)), bk + Vector((0, 0, zz + .012)), [(0, .108 + zz * .12), (1, .11 + zz * .12)], IRN, seg=12))
+yard.append(turned('SaunaWater', bk + Vector((0, 0, .17)), bk + Vector((0, 0, .175)), [(0, .115), (1, .115)], mat('SaunaWaterTop', 0x3E5F78, .2), seg=12))
+yard.append(tube('SaunaLadle', [tuple(bk + Vector((-.02, 0, .16))), tuple(bk + Vector((.1, -.02, .32))), tuple(bk + Vector((.2, -.03, .42)))], .012, WDL, seg=5))
+yard.append(turned('SaunaLadleCup', bk + Vector((-.04, 0, .1)), bk + Vector((-.04, 0, .17)), [(0, .02), (.5, .04), (1, .045)], WDL, seg=8))
+for r_ in range(4):   # split firewood stacked against the right wall, half-round pieces end-on
+    for c_ in range(5 - (r_ > 1)):
+        yy = -SD / 2 + .25 + c_ * .26 + (r_ % 2) * .13; zz = .09 + r_ * .15
+        yard.append(turned('SaunaWood', (x + SW / 2 + LR + .02, yy, zz), (x + SW / 2 + LR + .42, yy, zz), [(0, .075), (1, .075)], BARK if (c_ + r_) % 3 else WD, seg=5, smooth=False))
+        yard.append(turned('SaunaWoodEnd', (x + SW / 2 + LR + .418, yy, zz), (x + SW / 2 + LR + .425, yy, zz), [(0, .068), (1, .068)], LOGE, seg=5, smooth=False))
+yard.append(blob('SaunaWoodSnow', [{'co': (x + SW / 2 + .32, -SD / 2 + .25 + k * .3, .62), 'r': .07, 'size': (2.2, 1.6, .35)} for k in range(4)], SNOWW, res=.012, ratio=.5))
+# drifts banked against the walls
+yard.append(blob('SaunaDrift', [{'co': (x + a_, b_, 0), 'r': r_, 'size': (2.4, 1.6, .55)} for (a_, b_, r_) in ((-.9, SD / 2 + .1, .25), (.2, SD / 2 + .12, .3), (-SW / 2 - .1, .1, .26), (-SW / 2 - .12, .6, .22), (.8, SD / 2 + .1, .2))], SNOWW, res=.02, ratio=.4))
+def join(objs, name):
+    for o in bpy.context.selected_objects: o.select_set(False)
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); j = bpy.context.active_object; j.name = name; return j
+put(join(logs, 'SaunaWalls'), sa); put(join(roof, 'SaunaRoofAll'), sa); put(join(yard, 'SaunaYard'), sa)
+
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
     sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_shadows = True
@@ -540,7 +672,7 @@ if PREVIEW:
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); coll().objects.link(cam); sc.camera = cam
     for rt in roots:
         k, tz = {'Prop_bird': (.09, .07), 'Prop_hare': (.22, .2), 'Prop_chimes': (.3, -.25), 'Prop_bootmat': (.4, .1), 'Prop_boulder1': (.45, .3), 'Prop_boulder2': (.3, .15), 'Prop_boulder3': (.6, .3), 'Prop_shrub': (.4, .3),
-                'Prop_rocker': (.5, .5), 'Prop_sled': (.5, .1), 'Prop_firepit': (.8, .2), 'Prop_icicles': (1.6, 0), 'Prop_icehut': (.9, .8), 'Prop_feeder': (.8, 1.1), 'Prop_signpost': (1.0, 1.1)}.get(rt.name, (1, 1.4))
+                'Prop_rocker': (.5, .5), 'Prop_sled': (.5, .1), 'Prop_firepit': (.8, .2), 'Prop_icicles': (1.6, 0), 'Prop_icehut': (.9, .8), 'Prop_feeder': (.8, 1.1), 'Prop_signpost': (1.0, 1.1), 'Prop_telescope': (.7, 1.0), 'Prop_sauna': (1.5, 1.2)}.get(rt.name, (1, 1.4))
         cam.location = rt.location + Vector((1.6 * k * 2.1, -2.6 * k * 2.1, tz + .2 * k * 2)); cam.rotation_euler = (rt.location + Vector((.1 * k, 0, tz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(PREVIEW, rt.name + '.png'); bpy.ops.render.render(write_still=True)
 

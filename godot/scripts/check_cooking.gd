@@ -1,0 +1,312 @@
+extends Node
+## `--check` for port PR 7: fill the basket off the pantry shelves, cook a plain, a good and a perfect pot (the good and
+## perfect ones stirred and seasoned through StirGame), ladle bowls (the mittens hold them), serve each to a stub guest,
+## drink one with F, and cook a slow pot. Called by main.gd after the player check; run() returns "" or why it failed.
+
+const GUEST_SRC := "extends Node3D\nvar got := []\nfunc receive(kind, dish = null) -> bool:\n\tgot.append([kind, dish])\n\treturn true\n"
+
+var _player: Node3D
+var _inn: Node3D
+var _c: Cooking
+var _hands: Hands
+var _guest: Node3D
+
+
+func run(host: Node, player: Node3D, inn: Node3D) -> String:
+	host.add_child(self)
+	_player = player
+	_inn = inn
+	_hands = player.hands
+	_c = inn.get_node_or_null("Cooking")
+	if _c == null:
+		return "no Cooking under the inn"
+	var n: Dictionary = GameState.n
+	GameState.g["stock"] = 10
+	n["fire"] = 70.0
+	n["handsFree"] = true
+	var s := GDScript.new()
+	s.source_code = GUEST_SRC
+	s.reload()
+	_guest = Node3D.new()
+	_guest.set_script(s)
+	_guest.add_to_group("guests")
+	host.add_child(_guest)
+	_guest.global_position = inn.to_global(Vector3(-0.4, 0, -1.2))
+	await _frames(3)
+	# the shelves: every ingredient has a Usable, and a mix that is no recipe is turned down
+	for k in ["potato", "carrot", "onion", "turnip", "barley", "mushroom", "oats", "honey", "milk", "corn", "cream"]:
+		if not _c.ing_use.has(k) or _c.ing_use[k].is_empty():
+			return "the pantry has no %s on its shelves" % k
+	_stand(Cooking.PANTRY_AT + Vector3(1.0, 0.1, 0))
+	var bad := _add("potato")
+	if bad != "":
+		return bad
+	var o: String = _c.ing_use.milk[0].prompt_for(_player)
+	if o == "" or o.begins_with("E: "):
+		return "milk went in with the potato (prompt '%s')" % o
+	bad = _add("carrot")
+	if bad != "":
+		return bad
+	if n.veg != "soup":
+		return "potato and carrot made '%s', not soup" % n.veg
+	await _frames(2)
+	if _hands.held_key != "veg" or _hands.held == null or _hands.held.find_children("*Mitt", "MeshInstance3D", true, false).is_empty():
+		return "the basket is not in the mittens (holding '%s')" % _hands.held_key
+	if Hands.item_name("veg") != "Soup basket":
+		return "the hotbar calls the basket '%s'" % Hands.item_name("veg")
+	bad = _add("onion")
+	if bad != "":
+		return bad
+	if int(GameState.g.stock) != 9:
+		return "a basket should cost one pantry stock, stock is %d" % GameState.g.stock
+	# a plain pot
+	bad = await _start_pot()
+	if bad != "":
+		return bad
+	bad = await _ready_pot()
+	if bad != "":
+		return bad
+	bad = await _ladle_and_serve("plain")
+	if bad != "":
+		return bad
+	bad = await _ladle_and_drink()
+	if bad != "":
+		return bad
+	if n.pot != "empty" or n.potCount != 0:
+		return "the pot should be empty after two bowls (pot '%s', count %s)" % [n.pot, n.potCount]
+	# a good pot: three perfect turns of the ladle, then walk off before the seasoning
+	_fill_basket(["potato", "carrot"])
+	bad = await _start_pot()
+	if bad != "":
+		return bad
+	bad = await _stir(3, false)
+	if bad != "":
+		return bad
+	if n.potQ != 2:
+		return "three perfect turns gave %s stars, wanted 2" % n.potQ
+	bad = await _ready_pot()
+	if bad != "":
+		return bad
+	bad = await _ladle_and_serve("good")
+	if bad != "":
+		return bad
+	# a perfect pot: five turns, then salt and herbs in the gold
+	n["pot"] = "empty"
+	n["potCount"] = 0
+	n["bowls"] = 0
+	_fill_basket(["potato", "carrot", "onion"])
+	bad = await _start_pot()
+	if bad != "":
+		return bad
+	bad = await _stir(5, true)
+	if bad != "":
+		return bad
+	if n.potQ != 3 or n.seasonPts != 2.0:
+		return "perfect pot: %s stars, seasoning %s (wanted 3 and 2)" % [n.potQ, n.seasonPts]
+	bad = await _ready_pot()
+	if bad != "":
+		return bad
+	bad = await _ladle_and_serve("perfect")
+	if bad != "":
+		return bad
+	# a cold pot is tipped out for a fresh basket
+	n["pot"] = "ready"
+	n["readyT"] = Cooking.COOL + 1.0
+	n["bowls"] = 1
+	_fill_basket(["potato", "carrot"])
+	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
+	if not _c.pot_use.prompt_for(_player).contains("Tip out the cold soup"):
+		return "no tip-out prompt for a cold pot ('%s')" % _c.pot_use.prompt_for(_player)
+	_c.pot_use.interact(_player)
+	if n.pot != "cooking" or n.potCount != 3:
+		return "the cold pot was not tipped out and restarted (pot '%s')" % n.pot
+	n["pot"] = "empty"
+	n["potCount"] = 0
+	# the slow pot, with its upgrade
+	GameState.g.up["pot2"] = 1
+	n["pot2"] = {"state": "empty", "dish": null, "ings": [], "cook": 0.0, "bowls": 0, "readyT": 0.0}
+	_fill_basket(["potato", "carrot"])
+	_stand(Cooking.POT2_AT + Vector3(0.0, -0.2, 1.0))
+	if not _c.pot2_use.prompt_for(_player).begins_with("E: Tip the basket into the slow pot"):
+		return "no slow pot prompt ('%s')" % _c.pot2_use.prompt_for(_player)
+	_c.pot2_use.interact(_player)
+	if n.pot2.state != "cooking" or not _basket_empty():
+		return "the slow pot did not take the basket (%s)" % n.pot2
+	n.pot2["cook"] = 0.999
+	await _frames(20)
+	if n.pot2.state != "ready" or n.pot2.bowls != 2:
+		return "the slow pot did not finish (%s)" % n.pot2
+	_c.pot2_use.interact(_player)
+	await _frames(2)
+	if not n.bowl or n.bowlQ != 1 or n.pot2.bowls != 1:
+		return "the slow pot gave no bowl (bowl %s, q %s, left %s)" % [n.bowl, n.bowlQ, n.pot2.bowls]
+	n["bowl"] = false
+	GameState.g.up.erase("pot2")
+	n["pot2"] = {"state": "empty", "dish": null, "ings": [], "cook": 0.0, "bowls": 0, "readyT": 0.0}
+	await _frames(2)
+	n["handsFree"] = true
+	_guest.queue_free()
+	queue_free()
+	return ""
+
+
+func _frames(k: int) -> void:
+	for i in k:
+		await get_tree().process_frame
+
+
+func _stand(at: Vector3) -> void:
+	_player.global_position = _inn.to_global(at)
+	_player.rotation.y = 0.0
+
+
+func _basket_empty() -> bool:
+	return (GameState.n.get("basket", []) as Array).is_empty() and not GameState.n.get("veg")
+
+
+func _fill_basket(list: Array) -> void:
+	GameState.n["basket"] = list.duplicate()
+	GameState.n["veg"] = Recipes.basket_dish(list)
+
+
+func _add(k: String) -> String:
+	var u: Usable = _c.ing_use[k][0]
+	var p := u.prompt_for(_player)
+	if not p.begins_with("E: Add "):
+		return "no add prompt for %s (got '%s')" % [k, p]
+	u.interact(_player)
+	if not (k in GameState.n.basket):
+		return "%s did not go in the basket" % k
+	return ""
+
+
+func _start_pot() -> String:
+	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
+	var p := _c.pot_use.prompt_for(_player)
+	if not p.begins_with("E: Tip the basket into the pot"):
+		return "no tip-in prompt at the pot (got '%s')" % p
+	_c.pot_use.interact(_player)
+	var n: Dictionary = GameState.n
+	if n.pot != "cooking" or n.potCount != 3 or not _basket_empty():
+		return "the pot did not start (pot '%s', count %s)" % [n.pot, n.potCount]
+	if not _c.pot_use.prompt_for(_player).begins_with("E: Stir the pot"):
+		return "no stir prompt while cooking"
+	return ""
+
+
+## Stir with perfect turns (one a second is mid-band), optionally season in the gold, never let the real timer run.
+func _stir(turns: int, season: bool) -> String:
+	var st := _c.stir
+	var n: Dictionary = GameState.n
+	st.set_process(false)   # the check turns the ladle itself
+	_c.pot_use.interact(_player)
+	if st.stir.is_empty():
+		return "E at a cooking pot did not take the ladle"
+	var a := 0.0
+	var dt := 0.02
+	while int(n.goodStirs) < turns:
+		a += TAU * 1.0 * dt
+		st.stir.cx = 20.0 * cos(a)
+		st.stir.cy = 20.0 * sin(a)
+		st.update_stir(dt)
+		if a > TAU * (turns + 3):
+			return "the stir never scored (%d good of %d)" % [n.goodStirs, turns]
+	if int(n.goodStirs) != turns or n.stirPts != turns * 2:
+		return "%d perfect turns scored %s points" % [turns, n.stirPts]
+	if absf(_c.ladle.rotation.y - (st.stir_base - st.stir.spin)) > 0.01:
+		return "the ladle does not follow the stir"
+	if not season:
+		_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 4.0))   # out of reach: no seasoning follows
+	st.release()
+	st.set_process(true)
+	if season:
+		for round in 2:
+			for i in 150:
+				if not st.season.is_empty() and st.season.t > 0.4 and st.season.fall == null:
+					break
+				await get_tree().process_frame
+			if st.season.is_empty():
+				return "the %s did not start" % ["salt", "herbs"][round]
+			if st.season.kind != ["salt", "herbs"][round]:
+				return "wanted %s, got %s" % [["salt", "herbs"][round], st.season.kind]
+			st.season.c = StirGame.season_pos(st.season)   # the gold is where the needle is
+			st.pinch()
+			for i in 90:   # 0.55 s to fall, then 0.65 s to the herbs
+				if st.season.is_empty():
+					break
+				await get_tree().process_frame
+			if int(n.seasonN) != round + 1:
+				return "pinch %d was not counted (seasonN %s)" % [round + 1, n.seasonN]
+	elif not st.season.is_empty():
+		return "seasoning started with the keeper out of reach"
+	return ""
+
+
+func _ready_pot() -> String:
+	var n: Dictionary = GameState.n
+	n["cook"] = 0.998
+	n["fire"] = 70.0
+	for i in 120:
+		if n.pot == "ready":
+			break
+		await get_tree().process_frame
+	if n.pot != "ready" or n.bowls != 2:
+		return "the pot did not come ready with 2 bowls (pot '%s', bowls %s)" % [n.pot, n.bowls]
+	return ""
+
+
+func _ladle() -> String:
+	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 1.0))
+	var p := _c.pot_use.prompt_for(_player)
+	if not p.begins_with("E: Ladle a bowl of"):
+		return "no ladle prompt (got '%s')" % p
+	_c.pot_use.interact(_player)
+	return ""
+
+
+func _ladle_and_serve(tier: String) -> String:
+	var n: Dictionary = GameState.n
+	var bad := _ladle()
+	if bad != "":
+		return bad
+	await _frames(3)
+	if not n.bowl or _hands.held_key != "bowl" or _hands.held == null:
+		return "the bowl did not come to hand (holding '%s')" % _hands.held_key
+	if _hands.held.find_children("*Mitt", "MeshInstance3D", true, false).is_empty():
+		return "no mitten under the bowl"
+	var want: String = {"plain": "Plain", "good": "Good", "perfect": "Perfect"}[tier]
+	if not Hands.item_name("bowl").begins_with(want):
+		return "the hotbar calls a %s bowl '%s'" % [tier, Hands.item_name("bowl")]
+	# a full pair of hands: no second ladle, the pot says so
+	if not _c.pot_use.prompt_for(_player).begins_with("Your hands are full"):
+		return "a second bowl was offered to full hands ('%s')" % _c.pot_use.prompt_for(_player)
+	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 0.2))
+	_guest.global_position = _inn.to_global(Cooking.POT_AT + Vector3(0.0, -0.55, 0.9))
+	var gu: Usable = _guest.get_meta("cook_use", null)
+	if gu == null:
+		return "the stub guest got no serve Usable"
+	if not gu.prompt_for(_player).begins_with("E: Give "):
+		return "no serve prompt at the guest ('%s')" % gu.prompt_for(_player)
+	_guest.got.clear()
+	gu.interact(_player)
+	if _guest.got.size() != 1 or _guest.got[0][0] != "food" or _guest.got[0][1].tier != tier or _guest.got[0][1].dish != "soup":
+		return "serving a %s bowl gave the guest %s" % [tier, _guest.got]
+	if n.bowl:
+		return "the bowl was still in hand after serving"
+	await _frames(3)
+	if _hands.held_key == "bowl":
+		return "the hands still show a bowl after serving"
+	if gu.prompt_for(_player) != "":
+		return "the guest is offered a bowl you do not hold"
+	return ""
+
+
+func _ladle_and_drink() -> String:
+	var n: Dictionary = GameState.n
+	var bad := _ladle()
+	if bad != "":
+		return bad
+	n["body"] = 40.0
+	if not _c.drink() or absf(float(n.body) - 75.0) > 0.01 or n.bowl:
+		return "F did not warm the keeper (body %s)" % n.body
+	return ""

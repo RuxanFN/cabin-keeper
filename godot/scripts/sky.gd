@@ -1,0 +1,458 @@
+class_name NightSky
+extends Node
+## 1.0's "The sky by the hour" (`updateSky`) and the light the inn gives off at night. Add one to a scene that has a
+## `WorldEnvironment` and a `DirectionalLight3D` called "Sun" (mountain_inn, mountain_road): it swaps the environment's sky for
+## shaders/sky.gdshader and each frame sets the hour's sky colours, the moon or sun light, ambient and fog from
+## `NightClock.sky_hour()`. If the scene has the inn (`Inn`), it also drives the wall clock's hands, the glow in the windows
+## and the light they throw on the snow, from `GameState.n.fire`. The hearth's own light stays with the fire (port PR 5):
+## it can use `fire_flicker(t)`.
+## The weather is `Fire.storm()` (it reads the night's event); the door sign is night_flow.gd's.
+
+## 1.0 SKY_KEYS: hour, zenith, horizon.
+const SKY_KEYS := [
+	[14.0, 0x6f9fd3, 0xd8e4ee], [16.5, 0x5a84ba, 0xe9c9a4], [17.6, 0x34508a, 0xe59a72], [18.6, 0x1c2c5c, 0x6a5878],
+	[20.0, 0x0f1a3c, 0x26365c], [22.0, 0x0a1230, 0x17233f], [25.5, 0x05090f, 0x0c1427], [28.5, 0x0a1330, 0x1c2846],
+	[29.4, 0x1c2e58, 0x5c5878], [30.0, 0x34528a, 0xd98f74], [30.6, 0x5784bc, 0xf0b68a], [31.5, 0x6f9fd3, 0xe8d4b8],
+	[33.0, 0x7fb0e0, 0xdfe8ee]]
+const MOON_LIGHT := Color(0x9db5e6ff)
+const SUN_LOW := Color(0xffb784ff)
+const SUN_HIGH := Color(0xfff1dcff)
+const HEMI_NIGHT := Color(0x34446aff)
+const HEMI_DAY := Color(0xa8c0deff)
+const HEMI_GROUND := Color(0x1b120cff)
+## Godot light energy per three.js intensity: a Godot light gives energy * albedo, a three.js r160 light intensity * albedo / PI
+## (ambient the same). Omni falloff is three's exactly with range = distance and attenuation = decay. tools/render_calib.gd measures it.
+const I2E := 1.0 / PI
+const SPILL_AT := Vector3(-0.1, 1.35, 3.75)   ## 1.0 windowSpill, in the inn's space
+const FILL_AT := Vector3(0.0, 2.2, 0.5)       ## 1.0 roomFill
+const PORCH_AT := Vector3(2.85, 1.9, 3.7)     ## 1.0 porchLight
+const CANDLE_AT := Vector3(-2.6, 1.05, 1.75)  ## 1.0 candleLight, over the table
+const TREE_AT := Vector3(3.05, 1.3, 2.1)      ## 1.0 treeLight
+const PANTRY_AT := Vector3(-3.27, 1.4, -2.54) ## 1.0 pantryLight (pantryLamp + its offset)
+
+var on_title := false   ## the title screen: no night clock, the fire held at 1.0's .7, the moon dimmed by passing cloud (titleCloud)
+static var cloud_hold := -1.0   ## 1.0 SKY.cloud: >= 0 overrides the weather (tests, the title)
+
+var env: Environment
+var sun: DirectionalLight3D
+var inn: Node3D
+var top := Color.BLACK        ## the current zenith and horizon, linear, for tests
+var hor := Color.BLACK
+var sun_dir := Vector3.UP
+var moon_dir := Vector3.UP
+var _mat: ShaderMaterial
+var _glow: StandardMaterial3D
+var _spill: OmniLight3D
+var _fill: OmniLight3D
+var _porch: OmniLight3D
+var _candle: OmniLight3D
+var _tree: OmniLight3D
+var _pantry: OmniLight3D
+var _fog_density := 0.03
+var _hour_hand: Node3D
+var _min_hand: Node3D
+var _pendulum: Node3D
+var _t := 0.0
+
+
+func _ready() -> void:
+	var host := get_parent()
+	env = (host.get_node("WorldEnvironment") as WorldEnvironment).environment
+	sun = host.get_node("Sun")
+	inn = host.find_child("Inn", true, false)
+	_mat = ShaderMaterial.new()
+	_mat.shader = load("res://shaders/sky.gdshader")
+	var sky := Sky.new()
+	sky.sky_material = _mat
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	three_look(env)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY   # 1.0's hemisphere light, from the sky's radiance pass
+	env.ambient_light_energy = 1.0
+	env.ambient_light_sky_contribution = 1.0
+	env.fog_enabled = false   # 1.0's FogExp2 is the quad below
+	add_child(fog_quad())
+	sun.directional_shadow_max_distance = 40.0   # 1.0's moon shadow covers 32 m round the cabin
+	grade(env, sun)   # 2.0's own on top of 1.0's calibrated light: contact shade, bounce, split shadows, light halos
+	if not on_title:
+		GameState.n["live"] = true
+	add_child(Film.new())   # 1.0 film pass: grain, vignette, warm shadows (port PR 23)
+	if inn:
+		_build_inn_lights()
+		_build_room_air()
+	update_sky(0.0)
+	var args := OS.get_cmdline_user_args()
+	if "--sky-shots" in args:
+		_shots.call_deferred(args[args.find("--sky-shots") + 1])
+
+
+## 2.0 on top of 1.0's calibrated light (three_look): what Godot adds that three.js could not do. Contact shade (SSAO) and
+## screen-space bounce (SSIL) ground every prop; SDFGI carries the hearth's light round the room and the moonlit snow's
+## onto the porch's underside; the moon or sun shadow is soft-edged and sharp near you (2 slices, PERF.md); and a faint volumetric
+## haze that only the lamps light (no extra fog: the fog quad is 1.0's), so lanterns and the porch lamp get a halo.
+static func grade(e: Environment, key: DirectionalLight3D) -> void:
+	e.ssao_enabled = true
+	e.ssao_radius = 0.9
+	e.ssao_intensity = 1.8
+	e.ssao_power = 1.4
+	e.ssao_detail = 0.6
+	e.ssao_light_affect = 0.15
+	e.ssil_enabled = true
+	e.ssil_radius = 3.0
+	e.ssil_intensity = 0.7
+	e.ssil_normal_rejection = 0.8
+	e.sdfgi_enabled = true
+	e.sdfgi_use_occlusion = true   # the log walls are thick, but keep the night sky out of the room
+	e.sdfgi_cascades = 4
+	e.sdfgi_min_cell_size = 0.15
+	e.sdfgi_bounce_feedback = 0.5
+	e.sdfgi_energy = 1.0
+	e.sdfgi_normal_bias = 1.1
+	e.volumetric_fog_enabled = true
+	e.volumetric_fog_density = 0.004
+	e.volumetric_fog_albedo = Color(0.82, 0.86, 1.0)
+	e.volumetric_fog_anisotropy = 0.55
+	e.volumetric_fog_length = 40.0
+	e.volumetric_fog_detail_spread = 1.6
+	e.volumetric_fog_ambient_inject = 0.0   # lit only by lights: halos, not a second fog
+	e.volumetric_fog_sky_affect = 0.0
+	e.volumetric_fog_temporal_reprojection_amount = 0.92
+	e.ssr_enabled = true   # wet boot marks, the window glass and the varnished boards pick up the fire and lamps
+	e.ssr_max_steps = 48
+	e.ssr_fade_in = 0.15
+	e.ssr_fade_out = 2.0
+	e.ssr_depth_tolerance = 0.3
+	if key:
+		key.shadow_enabled = true
+		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # PERF.md: 2 cascades to 45 m (5,000 meshes)
+		key.directional_shadow_max_distance = 45.0
+		key.directional_shadow_split_1 = 0.18
+		key.directional_shadow_blend_splits = true
+		key.directional_shadow_fade_start = 0.85
+		key.shadow_bias = 0.04
+		key.shadow_normal_bias = 1.2
+		key.shadow_blur = 1.4
+		key.light_angular_distance = 0.6
+		key.light_volumetric_fog_energy = 0.0   # the moon lights no haze: only the warm lamps do
+
+
+## `-- --inn --sky-shots <dir>`: the yard at dusk, midnight and dawn, and the hearth room at midnight, then quits.
+func _shots(dir: String) -> void:
+	var cam := Camera3D.new()
+	cam.fov = 70
+	add_child(cam)
+	cam.make_current()
+	var views := [
+		["sky_dusk.png", 18.9, Vector3(9, 2.2, 17), Vector3(1, 2.5, 4)],
+		["sky_midnight.png", 24.0, Vector3(9, 2.2, 17), Vector3(1, 3.5, 4)],
+		["sky_dawn.png", 29.6, Vector3(9, 2.2, 17), Vector3(1, 2.5, 4)],
+		["sky_midnight_stars.png", 26.0, Vector3(3, 1.6, 12), Vector3(-6, 12, -10)],
+		["sky_inn_midnight.png", 24.0, Vector3(0.6, 1.6, 0.6), Vector3(-2.5, 1.9, -2.9)],
+	]
+	for v in views:
+		NightClock.hold = v[1]
+		cam.look_at_from_position(v[2], v[3])
+		for i in 6:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join(v[0]))
+		print("saved ", v[0])
+	NightClock.hold = -1.0
+	get_tree().quit()
+
+
+## 1.0's renderer: ACES at exposure .9, UnrealBloomPass (strength .34, radius .55, threshold .9), no environment reflections.
+## Godot's ACES scales by 1.8 where three's divides by .6, and divides by its white point, so exposure 1.5 / 1.8 with a far white
+## gives three's curve (tools/render_calib.gd). Every light's specular is three's full one, not Godot's default half.
+static func three_look(e: Environment) -> void:
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 1.5 / 1.8
+	e.tonemap_white = 16.0
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	e.ssao_enabled = false
+	e.ssil_enabled = false
+	e.sdfgi_enabled = false
+	e.glow_enabled = true
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	e.glow_hdr_threshold = 0.9
+	e.glow_hdr_scale = 0.01
+	e.glow_bloom = 0.0
+	e.glow_strength = 1.0
+	e.glow_normalized = false
+	for i in 7:   # three's five mips start at a quarter of the screen (bloom.setSize(w / 2) halves again)
+		e.set_glow_level(i, 1.0 if i >= 2 and i <= 6 else 0.0)
+	e.glow_intensity = 0.34 * 0.6
+
+
+## A full-screen quad that draws 1.0's exp2 fog (shaders/fog.gdshader), first in the transparent pass.
+static func fog_quad() -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/fog.gdshader")
+	m.render_priority = Material.RENDER_PRIORITY_MIN
+	var mi := MeshInstance3D.new()
+	mi.name = "Fog"
+	mi.mesh = q
+	mi.material_override = m
+	mi.extra_cull_margin = 16384.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+static func _full_specular(n: Node) -> void:
+	if n is Light3D:
+		(n as Light3D).light_specular = 1.0   # three.js lights give the full GGX specular; Godot defaults to half
+
+
+func _enter_tree() -> void:
+	get_tree().node_added.connect(_full_specular)
+	for l in get_tree().root.find_children("*", "Light3D", true, false):
+		_full_specular(l)
+
+
+func _exit_tree() -> void:
+	get_tree().node_added.disconnect(_full_specular)
+
+
+## 1.0: fog thin indoors (.008), thick out in the storm (.025 + storm * .055), more on a foggy night; eased like 1.0.
+func _fog_step(dt: float) -> void:
+	var n: Dictionary = GameState.n
+	var cam := get_viewport().get_camera_3d()
+	var out: bool = on_title or n.is_empty() or n.get("doorOpen", false) or (cam != null and Fire.outside_at(cam.global_position.x, cam.global_position.z))
+	var foggy: bool = n.get("event", "") == "fog"
+	var tgt := (0.025 + Fire.storm() * 0.055 + (0.1 if foggy else 0.0)) if out else (0.02 if foggy else 0.008)
+	_fog_density = lerpf(_fog_density, tgt, 1.0 - pow(0.05, dt))
+	RenderingServer.global_shader_parameter_set("ck_fog", Vector4(hor.r, hor.g, hor.b, _fog_density))
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	_fog_step(dt)
+	if not on_title:
+		GameState.n["live"] = true   # a fresh night (GameState.fresh_night) starts the clock again as long as a scene with sky is up
+	update_sky(_t)
+	if inn:
+		_update_inn(_t)
+		_frost_step(dt)
+
+
+# ---------- the sky ----------
+
+static func sun_direction(h: float) -> Vector3:   # up at 6 on the left (east) of the yard, down at 6 on the right
+	var a := (h - 12.0) / 24.0 * TAU
+	return Vector3(sin(a), cos(a) * 0.9 + 0.02, 0.15).normalized()
+
+
+static func moon_direction(h: float) -> Vector3:   # rises about 7 PM, highest about 1 AM, sets about 7 AM
+	var k := clampf((h - 19.0) / 12.0, -0.1, 1.1)
+	var a := (k - 0.5) * 3.2
+	var e := sin(k * PI) * 1.0 - 0.06
+	return Vector3(sin(a) * cos(e), sin(e), cos(a) * cos(e) * 0.8 + 0.25).normalized()
+
+
+## 1.0 skyColors(): lerped in linear space, like three.js did.
+static func sky_colors(h: float) -> Array:
+	var i := 0
+	while i < SKY_KEYS.size() - 2 and SKY_KEYS[i + 1][0] < h:
+		i += 1
+	var a: Array = SKY_KEYS[i]
+	var b: Array = SKY_KEYS[i + 1]
+	var k := clampf((h - a[0]) / (b[0] - a[0]), 0.0, 1.0)
+	var e := k * k * (3.0 - 2.0 * k)
+	var lin := func(hex: int) -> Color: return Color.hex((hex << 8) | 0xff).srgb_to_linear()
+	return [lin.call(a[1]).lerp(lin.call(b[1]), e), lin.call(a[2]).lerp(lin.call(b[2]), e)]
+
+
+## 1.0 skyCloud(): the storm's number, and freezing fog is all cloud.
+static func cloud() -> float:
+	if cloud_hold >= 0.0:
+		return cloud_hold
+	var fog: bool = GameState.n.get("event", "") == "fog"
+	return clampf((Fire.storm() - 0.28) / 0.5, 0.0, 1.0) * (1.0 if fog else 0.92) + (0.3 if fog else 0.0)
+
+
+func update_sky(t: float) -> void:
+	var h := NightClock.sky_hour()
+	var cl := clampf(cloud(), 0.0, 1.0)
+	var c := sky_colors(h)
+	top = c[0]
+	hor = c[1]
+	# overcast: the sky goes to a flat grey of the same brightness
+	var gt := top.r * 0.3 + top.g * 0.55 + top.b * 0.15
+	var gh := hor.r * 0.3 + hor.g * 0.55 + hor.b * 0.15
+	top = top.lerp(Color(gt * 1.05, gt * 1.1, gt * 1.25), cl * 0.8)
+	hor = hor.lerp(Color(gh * 1.15, gh * 1.18, gh * 1.3), cl * 0.85)
+	sun_dir = sun_direction(h)
+	moon_dir = moon_direction(h)
+	var glow := clampf(1.0 - absf(sun_dir.y + 0.02) * 5.0, 0.0, 1.0) * 0.85 * (1.0 - cl * 0.7)   # dusk and dawn colour round the sun
+	_mat.set_shader_parameter("uTop", Vector3(top.r, top.g, top.b))
+	_mat.set_shader_parameter("uHor", Vector3(hor.r, hor.g, hor.b))
+	_mat.set_shader_parameter("uSun", sun_dir)
+	_mat.set_shader_parameter("uMoon", moon_dir)
+	_mat.set_shader_parameter("uGlow", Vector3(1.0, 0.55, 0.32) * glow)
+	_mat.set_shader_parameter("uPhase", NightClock.moon_phase())
+	_mat.set_shader_parameter("uCloud", cl)
+	_mat.set_shader_parameter("uTimeS", t)
+	_mat.set_shader_parameter("uRot", h / 24.0 * TAU)
+	env.fog_light_color = hor.linear_to_srgb()   # still read by the pond water (uSky)
+	# the key light: the moon by night, the sun from first light
+	var day := smoothstep(-0.12, 0.3, sun_dir.y)
+	var m_up := smoothstep(-0.04, 0.12, moon_dir.y)
+	var m_i := 0.55 * (0.6 + 0.4 * NightClock.moon_illum()) * (0.35 + 0.65 * m_up) * (1.0 - cl * 0.35)
+	var s_i := 1.7 * day * (1.0 - cl * 0.55)
+	var use_sun := s_i > m_i
+	var dir := sun_dir if use_sun else moon_dir
+	if dir.y < 0.08:
+		dir = Vector3(dir.x, 0.08, dir.z).normalized()   # never quite along the ground: the shadows stay sane
+	sun.look_at_from_position(dir * 30.0, Vector3.ZERO, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
+	# three.js lerps its colours in linear light
+	sun.light_color = SUN_LOW.srgb_to_linear().lerp(SUN_HIGH.srgb_to_linear(), smoothstep(0.05, 0.5, sun_dir.y)).linear_to_srgb() if use_sun else MOON_LIGHT
+	var title_cloud := 1.0 + sin(t * 0.083) * 0.09 + sin(t * 0.21 + 2.0) * 0.04 if on_title else 1.0
+	sun.light_energy = maxf(m_i, s_i) * title_cloud * I2E
+	# a low sun through the windows draws shafts in the room's dust; high sun and the moon draw none
+	var low := (1.0 - smoothstep(0.1, 0.45, sun_dir.y)) * smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - cl) if use_sun else 0.0
+	sun.light_volumetric_fog_energy = low * 4.0
+	if _room_air:
+		_room_air.density = 0.05 * low
+		_room_fv.visible = low > 0.01   # no fog volume to render at night
+	var hemi := (0.42 + day * 0.75) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E
+	var ht := HEMI_NIGHT.srgb_to_linear().lerp(HEMI_DAY.srgb_to_linear(), day) * hemi
+	var hg := HEMI_GROUND.srgb_to_linear() * hemi
+	_mat.set_shader_parameter("uHemiTop", Vector3(ht.r, ht.g, ht.b))
+	_mat.set_shader_parameter("uHemiGround", Vector3(hg.r, hg.g, hg.b))
+
+
+## 1.0's firelight flicker factor (~0.82 +/- 0.15), for the fire's own light.
+static func fire_flicker(t: float) -> float:
+	return 0.82 + sin(t * 11.3) * 0.06 + sin(t * 7.1 + 1.0) * 0.07 + sin(t * 23.7) * 0.03 + (randf() - 0.5) * 0.06
+
+
+# ---------- the inn: clock hands, window light ----------
+
+var _room_air: FogMaterial
+var _room_fv: FogVolume
+
+
+## Dust in the cabin's air (only dense when the low sun shines in, see update_sky), and one reflection probe for the room,
+## captured once: it is static, so it costs nothing per frame.
+func _build_room_air() -> void:
+	var fv := FogVolume.new()
+	fv.name = "RoomAir"
+	fv.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	fv.size = Vector3(8.2, 3.6, 6.4)
+	fv.position = Vector3(0, 1.8, -0.08)
+	_room_air = FogMaterial.new()
+	_room_air.density = 0.0
+	_room_air.albedo = Color(1.0, 0.92, 0.8)
+	_room_air.height_falloff = 0.2
+	fv.material = _room_air
+	fv.visible = false
+	inn.add_child(fv)
+	_room_fv = fv
+	var rp := ReflectionProbe.new()
+	rp.name = "RoomProbe"
+	rp.update_mode = ReflectionProbe.UPDATE_ONCE
+	rp.interior = true
+	rp.box_projection = true
+	rp.size = Vector3(8.3, 4.0, 6.5)
+	rp.position = Vector3(0, 1.4, -0.08)
+	rp.origin_offset = Vector3(0, 0.2, 0)
+	rp.intensity = 0.6
+	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # SDFGI does the room's ambient
+	rp.cull_mask = 1
+	inn.add_child(rp)
+
+
+func _build_inn_lights() -> void:
+	_hour_hand = inn.find_child("ClockHour", true, false)
+	_min_hand = inn.find_child("ClockMin", true, false)
+	_pendulum = inn.find_child("ClockPendulum", true, false)
+	_glow = StandardMaterial3D.new()   # 1.0 windowGlowMat: additive orange over the glass, seen from outside
+	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_glow.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	for w in inn.find_children("Window_*", "Node3D", true, false):
+		var glass := w.get_node_or_null("Glass") as MeshInstance3D
+		if glass == null:
+			continue
+		var out := glass.global_basis.z.normalized()   # the quad faces +Z of its own frame: outwards for all three windows
+		var wall_out := (glass.global_position - inn.global_position)
+		if out.dot(Vector3(wall_out.x, 0, wall_out.z)) < 0.0:
+			out = -out
+		var gl := MeshInstance3D.new()
+		gl.name = "Glow"
+		gl.mesh = glass.mesh
+		gl.material_override = _glow
+		gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w.add_child(gl)
+		gl.global_position = glass.global_position + out * 0.15
+		gl.global_basis = glass.global_basis if out.dot(glass.global_basis.z) > 0.0 else glass.global_basis.rotated(Vector3.UP, PI)
+	_spill = _omni("WindowSpill", 0xff9a50, 6.5, 2.0, SPILL_AT)
+	_fill = _omni("RoomFill", 0xffb37a, 9.0, 2.0, FILL_AT)
+	_candle = _omni("CandleLight", 0xffc27a, 4.0, 2.0, CANDLE_AT)
+	_tree = _omni("TreeLight", 0xffc27a, 4.5, 2.0, TREE_AT)
+	_pantry = _omni("PantryLight", 0xffb86a, 3.2, 1.8, PANTRY_AT)
+	_porch = inn.get_node_or_null("PorchLight")
+	if _porch == null:
+		_porch = _omni("PorchLight", 0xffa860, 11.0, 2.0, PORCH_AT)
+
+
+## A 1.0 PointLight(color, intensity, distance, decay) in the inn; its energy is set each frame (times I2E).
+func _omni(nm: String, hex: int, dist: float, decay: float, at: Vector3) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.name = nm
+	l.light_color = Color.hex((hex << 8) | 0xff)
+	l.omni_range = dist
+	l.omni_attenuation = decay
+	l.position = at
+	inn.add_child(l)
+	return l
+
+
+func _update_inn(t: float) -> void:
+	var fire := 0.7 if on_title else clampf(float(GameState.n.get("fire", 0.0)) / 100.0, 0.0, 1.0)
+	var soft := 0.86 + sin(t * 2.3) * 0.05 + sin(t * 5.1 + 1.3) * 0.035 + sin(t * 0.63) * 0.05   # from outside the windows breathe slowly
+	_glow.albedo_color = Color(1.0, 0.64, 0.34, (0.05 + fire * 0.26) * soft)
+	var pw := 1.0 if NightEvents.power_on() else 0.0   # a power cut puts out the mains lights; the fire and candles stay
+	_spill.light_energy = (0.25 + fire * 1.7) * soft * I2E
+	_fill.light_energy = (0.45 + fire * 1.5) * I2E
+	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E
+	_tree.light_energy = (1.4 + sin(t * 2.1) * 0.2) * pw * I2E
+	_pantry.light_energy = 1.3 * pw * I2E
+	_porch.light_energy = 7.0 * pw * I2E
+	var hours := NightClock.sky_hour() - 12.0
+	if _min_hand:
+		_min_hand.rotation.z = -fmod(hours, 1.0) * TAU
+	if _hour_hand:
+		_hour_hand.rotation.z = -fmod(hours, 12.0) / 12.0 * TAU
+	if _pendulum:
+		_pendulum.rotation.z = sin(t * PI) * 0.12   # one tick a second
+
+
+## 1.0 frostTarget() and updateFrost(): windows start clear at dusk; only a cold night frosts them over, slowly in, a bit quicker out.
+var _frost := 0.0
+var _frost_nodes: Array = []
+var _frost_scan := 0.0
+
+
+func _frost_step(dt: float) -> void:
+	var n: Dictionary = GameState.n
+	if n.is_empty() or inn == null:
+		return
+	var tgt := 0.0
+	if n.has("frostCheat") and float(n.get("time", 0.0)) < float(n["frostCheat"]):
+		tgt = 0.95
+	else:
+		var cold: bool = n.get("event", "") in ["coldsnap", "clear"] or Fire.storm() > 0.75
+		tgt = clampf((0.55 if cold else 0.12) + ((60.0 - float(n.get("cabin", 62.0))) / 70.0 if cold else 0.0), 0.0, 0.95 if cold else 0.15)
+	_frost = _frost + clampf(tgt - _frost, -dt / 30.0, dt / 55.0)
+	_frost_scan -= dt
+	if _frost_scan <= 0.0:   # walking the inn's ~10,000 nodes every frame cost ~4 ms: look again every 3 s (windows are added when upgrades are bought)
+		_frost_scan = 3.0
+		_frost_nodes = inn.find_children("Frost", "MeshInstance3D", true, false)
+	for f in _frost_nodes:
+		if is_instance_valid(f):
+			(f.material_override as ShaderMaterial).set_shader_parameter("level", _frost)

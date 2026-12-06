@@ -1,0 +1,112 @@
+# Christian's playtest list (2026-12-05, build = claude/port-stack-6)
+
+Every issue found by playing the Godot port. Fix them, tick them off here, keep this file in step with the code.
+Groups say which session owns it. Rule: no game numbers or rules change, only looks, feel and bugs. 1.0 (`cabin-keeper.html`) is the reference.
+
+## A. Look and lighting (parity session: sky.gd, film, scenes, shaders, models)
+- [x] Lighting is terrible (ACES at 0.9, film pass, moon and ambient turned down, window frost starts clear, hearth light moved into the firebox with 1.0's falloff so the room is lit from the fire like 1.0; parity PR 23, still a little brighter outdoors and near the chimney than 1.0; pass 3 made the renderer do 1.0's maths: PARITY.md "Pass 3")
+- [x] No film grain (scripts/film.gd)
+- [x] Fence removed (scripts/yard_fence.gd, no colliders, gate leaf stands open)
+- [x] Bed texture messed up (scripts/bed_quilt.gd: 1.0 draped quilt and puffed pillows)
+- [ ] Snow spawns inside the cabin (not reproduced: the shader culls near, mid and far flakes in 1.0's cabin box; parity views with the door open, a blizzard and 4 AM show none. One soft blue flake appeared mid-room in a guest-shots frame (`--guest-shots`, sleep_chairs) and could not be traced; if you see it, note the hour, door and weather)
+- [ ] Curtain way too far out (parity shots of the three windows match 1.0 with curtains drawn back; may only show when drawn shut, not reproduced)
+- [x] The logs in the holder (scale was applied in world axes; now local like 1.0, scripts/inn_dress.gd)
+- [x] Weird block coming out of the indoor rocking chair (the spike's extra throw slab removed; the model has its own)
+- [ ] Blankets don't cover customers when they are sleeping (not reproduced: `--guest-shots` shows the plaid quilt over the cot and loft sleepers, and the shawl round seated guests; say which seat if it still happens)
+- [x] Hot cocoa mug holding model (the hold is now worked out from the handle like 1.0 SEATS_FP.mug, hands._seat_spec upright)
+- [ ] A lot of pixel art removed and replaced with really low quality art (the 56 sprites in `assets/px` are 1.0's own, baked from PXS with the same sizes, so the art itself matches; what is low quality is the UI that should draw them: hotbar, needs bars, weather, coin icons in `hud.gd`, owned by the HUD session. Needs checking there)
+- [ ] Clock doesn't actually tell the time any more (hands use 1.0's formula from `NightClock.sky_hour()`; identical to 1.0 in close-ups at 2:30 AM and 7:15 PM, `pair_l/clock_close*.png`; not reproduced)
+
+## B. HUD, menus and UI (HUD session: hud.gd, title, pause, journal, tutorial UI, cheats)
+- [x] Entire HUD messed up (1.0: Night/clock/weather/coins, Fire/Cabin/You bars, hotbar tile, J/B/H buttons)
+- [x] Entire main menu missing (title screen with the inn sign, New game, Continue, Settings, etc.)
+- [x] All menus look terrible, including minigames' UI
+- [x] Journal (notebook) loads slowly and is missing icons (the model and pages are built 2 s after the inn loads, first J 0 ms; the carrot, turnip and barley sprites were blank white squares in the page viewports, now drawn from code-made textures)
+- [ ] Lots of text overlapping in the tutorial; tutorial completely broken
+- [ ] Cheats missing in the cheats menu (1.0 list: coins, jump to night, frost the windows, spawn visitors...)
+
+## C. Interaction, performance, gameplay (gameplay session)
+- [x] Clicking/using something is tedious: you must stand and look at an exact spot (loosen the look-ray pick, bigger radii, like 1.0)
+- [x] Holding W does not walk straight, you walk at an angle (not reproduced in a 75-spot scan; pitch/roll flattened and input normalised from yaw only, please confirm in play)
+- [x] FPS drops drastically every time you walk into something
+- [x] Game stutters every time you do something (all baked sounds load on threads at startup, hand models load in Hands._ready; shader compile not addressed, unmeasured)
+- [x] Chopping firewood doesn't give you firewood to hold (it can be placed in the fireplace, but never shows in hands or the inventory)
+- [x] Picking up the shovel or axe does not remove it from its spawn spot
+- [x] Shovelling has no sound and no percentage on completion
+- [x] All minigames changed or messed up, especially wood cutting (axe); most don't function correctly (read against 1.0: axe, stir, season and fishing logic match; only sounds were missing. Scoop, dough and reel feel not re-read)
+- [x] Window cleaning (wiping frost) removed
+- [x] Footsteps in mid air when driving the car
+- [ ] Glitches and bugs for residents and cars
+- [x] Knocking animation a bit weird (the new axe and NPC face animations are better than 1.0, keep them)
+- [x] A lot of sound effects missing, mostly for minigames and actions (every 1.0 sound with a Godot counterpart is hooked; drafts, boarding up and fainting are not ported so nail and faint stay unused)
+- [x] Biscuit's meow never heard
+
+## D. Models and characters (parity session; before/after shots in `screenshots/parity/d_before` and `d_after`)
+- [x] 1. The road clips through the house (the yard's plowed driveway and wheel tracks started at z=2, under the cabin and porch; `build_inn_yard.py` now starts them at the gate, z=11, `inn_yard.glb` rebuilt; `d_before/top_road.png` / `d_before/top_yard.png` vs `d_after/top_yard.png`. The street and mountain-road scenes show no clipping, `d_before/town`)
+- [ ] 2. Sauna roof has holes (not reproduced: roof close-ups from above, the gable, the eave and the back in `d_before/sauna_*.png` show a closed roof; the slabs cross over the ridge in `build_props.py`. Needs the angle or hour where it shows)
+- [x] 3. Doghouse roof is detached (the "doghouse" is the ice-fishing hut `Prop_icehut`; its roof tilts back, which lifted the front edge about 14 cm over the walls. `build_props.py` adds two side fillers and a front board under the roof, `props.glb`/`props.json` rebuilt, so 1.0 gets the same fix; `d_before/ob/out_icehut.png` vs `d_after/ob/out_icehut.png`)
+- [ ] 4. Logs against the sauna use outdated models (use the newer ones as in 1.0) (the split wood on the sauna's south end is `Prop_sauna`'s `SaunaWood` from props.glb, the same data 1.0 draws; `assets/models/props.gltf` is a gitignored copy, so re-run `node godot/tools/sync_assets.mjs` if yours is older. If 1.0 now uses `Item_log` there, say where)
+- [x] 5. Move the car parking station outside the gated fence so it does not clip the fence (bay moved from (7.5, 10) to (9.8, 17): `build_inn_yard.py` BAY, `inn_yard.glb` rebuilt, `mountain_inn.BAY`, drifts and forest keep-outs; `top_yard.png` in `d_before` and `d_after`)
+- [x] 6. Every other footstep print is black (mirrored prints have reversed winding, so the engine flipped their normal; `npc_prints.gd` undoes that, and prints get the snow's night floor; `prints_zoom.png` before/after, `tools/print_shots.gd`)
+- [x] 7. The delivery man's legs detach from his body (standing and walking close-ups look joined; the crouch to lift and set down crates folded his knees and lifted the boots off the snow with the hips left at standing height, so the legs hung from the coat. `mail_carrier._plant_feet` lowers the body so the soles stay planted; `d_before/hob`, `d_after/hob`. If it still shows in another pose, say which)
+- [ ] 8. Hand lighting is broken on several models, especially holding the shovel and firewood (not reproduced: `d_before/hands/hands_{out,in}_{axe,shovel,rod,lantern,wood}.png` show every hold lit warm indoors and cool outdoors like 1.0 `vmHemi`/`vmKey`; the hand light is uniform ambient plus one directional key, no ground term, key energy 1.1 where 1.0 uses 1.5. Needs a 1.0 side-by-side of the broken pose)
+## D. UI and minigame presentation (HUD session, from Christian's second list)
+- [x] Minigames zoomed out too far (1.0 draws every pad at clamp(240px, 25vw, 380px) wide, right of centre, with a nipped dark card and a Nunito label; stir, seasoning, cocoa pour, marshmallows, dough and the axe pad were a fixed 2x with no card, now `PadFrame`; the 1.0 camera does not move for minigames)
+- [x] Cookie selection screen does not match 1.0, no selection sound (cookies not picked are dimmed as in 1.0; tick on choosing, pickup on confirming)
+- [x] Hot cocoa: presentation and sounds (ladle at the start of the pour, tick and plop for marshmallows, plop for each cookie, as in 1.0)
+- [x] Fishing minigame pixel art very poor (the pad is now a 112x80 pixel canvas, `PadPx`, with 1.0's `fish.png` and `fishgold.png` sprites and whole-pixel rings, lines and ellipses; `--fish-shots`)
+- [x] Top-right text, especially the key buttons, extremely blurry (PR 113 fixes the clotting dark key letters; not done here: Silkscreen is drawn on an 8px grid, so 10px text is soft, an 8px size would be crisper)
+- [ ] Overall UI still low quality vs 1.0 (done: title buttons, pause and settings views, cheats list, shop, ledger, pads, HUD hints. Open: the title's Settings tabs and key list, Silkscreen text elsewhere at sizes off the 8px grid)
+- [x] Journal flickers and shows the previous page when switching pages (the landed sheet now stays over the page meshes for 3 frames until their viewports have re-rendered), and loads slowly (prebuilt)
+## D. Second round from play (gameplay session)
+- [x] D1 Shovelling still broken: right shovel sounds, a progress bar that updates while shovelling, the correct completion sound (1.0's `.sprog` bar as `shovel_bar.gd`, chime per bite rising with the clear share, cumulative quarter notes, section-clear chime, jackpot only on ALL CLEAR; the coin jingle no longer plays)
+- [x] D2 Interactions imprecise: the player must look at the object (crosshair ray), not just be near it; accidental picks around the pot (a Usable is offered only while the crosshair is on it, tighter cone; non-Usable prompts such as the car still go by distance)
+- [x] D3 Firewood can be added to the fire without holding it (hearth needs firewood selected in the hotbar; brazier and fire pit not changed)
+- [x] D4 Fishing only works with the rod equipped (the rod and rack path already matched 1.0; casting now also clears hands-free so the rod is in hand)
+- [x] D5 Ada's note cannot be read (opens the conversation dialog, one line per click)
+- [ ] D6 Pantry broken: nothing inside, nothing can be grabbed (NOT reproduced: the dev screenshots show every shelf stocked with prompts, and the cooking check grabs from it; needs the exact steps that fail)
+- [x] D7 Log minigame does not match 1.0; a log on the stump turns grey instead of keeping its colours (colour bug fixed: tint now starts from the log's own colours; the axe flow itself was already compared in C)
+- [x] D8 Player freezes when stuck inside an object: add an unstuck / push-out (jam for 1 s while pushing: moves to the nearest free spot, else the last free one; untested in play)
+- [x] D9 Driving: footprints still left, hand still visible, trees and scenery have no collision for the car (prints and mittens hidden while driving; every pine within 60 m of the road is solid; rocks and other props not checked)
+- [x] D10 Quit crash (exit code -1073740771) after leaked RIDs at exit, and nodes piling up on Main menu then New game (cause found: model libraries and pond clones that were never added to the tree and never freed; quitting now leaks no meshes, shaders, textures or instances, only 121 harmless RefCounted objects. Menu <-> inn x4 holds at 6734 / 10673 nodes with no growth (`--inn --perf-cycle`). The crash itself was not reproduced, so it is unconfirmed that it is gone; 2,085 orphan nodes remain by design (static model libraries))
+
+## E. QA pass on claude/port-stack-10 (Christian's Claude, 2026-12-05)
+Run with `godot_console` on Windows, RX 6800 XT. "Verified" means I ran it and looked at the output or screenshots; everything not listed here was not tested.
+
+### Fixed and verified
+- [x] E1 `ERROR: Condition "slot >= slot_max"` 539x in `--check` (backtrace `usable.gd` `prompt_for`): `Tutorial` put Ada's note (a Usable whose label is a lambda on the Tutorial node) and the marker in the inn and never removed them, so `check_tutorial` freeing its Tutorial left a Usable with a dead lambda that errored on every prompt scan. `Tutorial._exit_tree` frees both. `--check` now has 0 of these (4 runs).
+- [x] E2 Flaky `tutorial: expected the shop lesson, got notebook`: `check_tutorial` marked only 3 lessons learned and did not drop a lesson already picked up during the waits, so any other eligible lesson (or a lesson still active) could win. It now marks every lesson but `shop` learned and clears `tut.lesson`. Base `--check` passed 6 of 6 runs after the change. The flake did not show in my one run before it, so this is fixed by construction, not by watching it fail.
+- [x] E3 The parse error `Expected indented block after if` does not reproduce: all four checks load every script they use with no parse errors, and a scan of every `.gd` for a block opener not followed by a deeper line found none. Most likely a merge artefact in an earlier branch.
+- [x] E4 Frame time: `sky.gd` `_frost_step` called `inn.find_children("Frost", ...)` every frame, walking about 10,000 nodes (4 ms; found with `--perf-bisect`). Cached for 3 s (`_frost_nodes` already existed unused). `--perf-spots` mean ms, before/after: hearth 13.7/7.4, table 15.8/10.2, porch 20.0/13.5, yard 16.8/11.3, night snow indoors 14.2/11.4 (PERF.md's older table was 8.5/11.5/13.3/14.2: the HUD, film and lighting work had added about 5 ms since).
+- [x] E5 Leak per Main menu/Continue trip: `Pond._build_shore` cloned a stone or reed and dropped it when the spot was not clear, 181 orphan nodes per trip. Now clones only when the spot is clear. `tools/qa_soak.gd` (`-- --inn --qa-soak 6`): orphans per trip 181 to 20, objects 201 to 40, node count steady at 10,885, memory flat (369 MB at every trip). The remaining 20 orphans per trip are `MarginContainer`s (key caps/HUD rows, see "Not fixed").
+- [x] E6 Title screen: 8,044 draw calls and about 40 fps (4 shadow cascades to 100 m over the whole yard). Now 2 cascades to 45 m and `PerfTune`: 3,747 calls, about 50 fps in `--qa-soak`.
+- [x] E7 Title screen at 1920x1080: a screen-sized pale square floated in the sky (the spike's `CPUParticles3D` billboard snow, 5 cm quads that grow to 100 px as they pass the camera). Removed; the inn's own `Snowfall` is 1.0's snow. Bright-pixel count in the sky region 10,840 before, about 600 in 3 runs after.
+- [x] E8 Walk speed: the port walked at 3.2 m/s, 1.0 walks at 2.4 (run 3.6 is unchanged). Also missing and added: wading in deep porch/path snow slows by up to 42%, carrying a crate slows by 22% (1.0 `sink`, `N.crate`). Mouse look 0.0025 to 1.0's 0.0021 rad per pixel, pitch clamp 1.4 to 1.3. All four checks pass at the new speed. Footstep sound for running now follows the Shift key, not the speed.
+- [x] E9 Closing the F9 cheats left the mouse uncaptured (needed a click to look again); it is captured again when a player exists (not on the title).
+
+### Verified working (no change)
+- Real key presses through `tools/qa_input.gd` (`-- --inn --qa-input <dir>`): J opens/closes the notebook (Esc and a second J), B opens/closes the upgrades board, Esc pauses (`get_tree().paused`) and resumes, H hides the HUD, F9 opens/closes the cheats, the hotbar keys run, W walks. `ui_open` and the mouse mode were right after every step (one exception, E9).
+- Cheats list matches 1.0's admin panel entry for entry (all 13 plus Visitor spawn and Night jump).
+- Interaction precision (`tools/qa_pick.gd`, `-- --inn --qa-pick`): aimed at each of 67 prompted Usables from 1.0-1.8 m, 60 picked exactly that one, 7 picked a neighbouring jar of the same ingredient in the pantry (harmless), none picked nothing. The pantry is stocked and every shelf prompts (D6 not reproduced).
+- Looping sounds in the inn after a keypress tour: one fire crackle, one wind, one music track, no doubled loop (`qa_input.gd` lists every playing player at the end).
+- No growth while idling in the inn for 150 s at 4x (`--qa-soak 0`): node, object and orphan counts flat, memory +2 MB.
+- Quit: `--quit-after 5/30/120/600` frames in the inn and 5/120 on the splash all exit 0. The `-1073740771` crash did not reproduce; it was seen on a window close or Quit button, which I could not drive headlessly. Leaks at exit are about 160 objects (20 `MarginContainer`s and the RIDs they hold) and no crash.
+- Window sizes 800x500, 1024x768, 1920x1080: the title and the inn HUD scale and stay readable.
+- Driving: no mittens or boot prints while driving in the road shots; the wagon and headlights look right.
+
+### Not fixed / could not verify
+- [ ] Guide page key caps (`Tutorial.rich`, `[bgcolor]` runs) are as tall as the whole text line, so they look heavy next to 1.0's small caps (the card at the bottom uses real bordered controls and is fine). A fix needs inline images or a `KbdLine`-style row per paragraph.
+- [ ] 20 orphan `MarginContainer`s per Main menu/Continue trip (HUD rows and key caps; not traced to one owner).
+- [ ] `ERROR: Parameter "material" is null` (`material_get_instance_shader_parameters`) appears about 10 times per headless `--check`; it is the dummy renderer, windowed runs show none.
+- [ ] Not played by hand for a full night: minigames (shovel, log, fishing, cookies, cocoa, soup), residents, quests, decorating and the shop were exercised only through the existing checks and shot tools. Nothing here proves they feel right.
+- [ ] Sauna and ice hut roofs from inside and every angle, the curtain (A), the blanket (A), clock (A), hand light (D8): not re-examined beyond the shots in `outbuilding-shots`, which show closed roofs.
+- [ ] `PERF.md` "still expensive": the yard looking at the woods is still 20.8 ms, 3,681 draw calls (the forest and the cabin's 2,700 meshes).
+- [ ] The wagon start: `--inn` and Continue both put the keeper beside the parked wagon looking at its side, in the dark at dusk. By design of the 2.0 story, but it is a poor first frame; 1.0 starts on the porch.
+
+## F. Minigame pads 1:1 with 1.0 (Kevin, 2026-12-05)
+- [x] F1 Every pad is now 1.0's own drawing code ported line by line (`scripts/pad_art.gd`, `PadArt`): the axe (stump, log, end grain, sweet spot, the pixel axe sprite, sway, swing down, glance and spark on a miss, the split into two tipping half-logs with chips), stir, seasoning, pour, marshmallows, dough pick and scoop, and the Dutch oven. Bursts (`padBurst`), the miss shake, the `padin` slide, the axe pad while you only look at the block, the seasoning and dough pads lingering (`padHold`), and the arms giving out after 4.5 s are back. `node godot/tools/pad_ref.mjs` renders 1.0's real pad code in headless Chrome; `godot_console --headless --path godot --script tools/pad_shots.gd` draws the same 17 scenes with PadArt and diffs them: 0 px differ on 16, 9 px on one split frame (its wood chips are random). Side-by-sides in `screenshots/pads/cmp_*.png`.
+- [x] F2 Axe swing lag and the missing 3D split. The pad's split half-logs now draw on the GPU (`scripts/pad_split_gpu.gd`: the same points and projection in a vertex shader, two 112x80 SubViewports layered under and over the axe; 7-8 px differ from 1.0, its random chips), the stump and log are drawn once per log and copied, and the half-log models build on a worker thread. In the yard the log splits into three bark-and-wood wedges that fly, tumble, bounce twice with a thud and rest, then hop and pop (1.0's updateSplit), with a crack on blows that don't split and a small camera shake (`chopping.gd`, `_start_split`/`_update_split`). Frames: `godot --path godot -- --inn --chop-shots <dir>`.
+- [ ] F3 Labels under the pads show "E" as plain text, not 1.0's `<kbd>` cap; the label does not fade with the split.
+
+- [x] F4 Wood chip particles at the block and the yard pines removed (Kevin).
+- [x] F5 Walking hopped and lagged. `_step_up` lifted the keeper a full 0.35 m whenever anything touched the capsule (a floor seam, a tree, a wall) and dropped him again: 2-10 hops per walk in `--perf-walk`, now 0. It now steps only after the last slide met a wall, rises by the ledge's real height from a sweep down, and the eye eases over it. Physics is Jolt now (`project.godot`): with Godot Physics, touching the cabin shell's 95,600-triangle trimesh cost ~5 ms per `move_and_slide` (24 ms per 5); with Jolt 0.6 ms, inside walking physics 8.5 ms per tick down to under 1. Small props' convex hulls are simplified, since Jolt rejected the stump top's raw hull. `godot --path godot -- --inn --perf-walk` prints hops, end height and wall costs.

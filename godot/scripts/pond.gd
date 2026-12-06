@@ -1,0 +1,603 @@
+class_name Pond
+extends Node3D
+## The pond behind the cabin (port PR 16; 1.0 "The pond behind the cabin": `POND`, `iceMaterial`, `WATER_MAT`, `pondRing`,
+## the dock, the brazier, the rod rack, the fish pail). A child of the inn, so every position is in the 1.0 cabin coordinates:
+## the ice sheet with its hole (shaders/pond_ice.gdshader), the open water (shaders/pond_water.gdshader), stones, reeds,
+## the dock with its lantern, Ada's rod rack, a brazier you light with a log, and the pail by the pantry. Fishing itself
+## (cast, bite, reel, the pad) is fishing.gd, which this node adds.
+## State: `g.fishBag` (the pail, saved), `g.fish` ({total, caught, golden, sold, finds}), `g.hasRod`, `n.brazier`.
+## shortcuts: no shore snow drifts or the pines round the garden (the snow and yard PR owns those), no steam puffs or
+## sounds (particles and audio PRs), the hole's rim has no thickness wall.
+
+const C := Vector2(-0.3, -9.6)          ## ice centre
+const RX := 3.8
+const RZ := 2.45
+const HOLE := Vector2(-1.05, -8.85)
+const HOLE_R := 1.0
+const DOCK_X := -1.05
+const DOCK0 := -6.4
+const DOCK1 := -8.05
+const BRAZIER_AT := Vector2(-2.25, -6.7)
+const HUT_AT := Vector2(-1.5, -12.35)   ## the ice-fishing hut upgrade (inn_dress.gd)
+const BUCKET_AT := Vector3(-2.95, 0.0, -1.95)
+
+var water: MeshInstance3D
+var water_mat: ShaderMaterial
+var ice_mat: ShaderMaterial
+var lamp: OmniLight3D
+var brazier_light: OmniLight3D
+var flames: Node3D
+var flames_y := 1.0
+var rack_rod: Array[Node3D] = []
+var bucket: Node3D
+var bucket_in: Node3D
+var fishing: Fishing
+var sky: NightSky
+var _t := 0.0
+var _bob_amp := 0.0
+var _rings := 0
+var _ring_data: PackedVector4Array
+var _shadows: Array[MeshInstance3D] = []
+var _shadow_ang: Array[float] = []
+var _libs := {}
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.seed = 77
+	add_to_group("pond")
+	_ring_data = PackedVector4Array([Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0), Vector4(0, -50, -99, 0)])
+	_build_ice()
+	_build_water()
+	_build_shore()
+	_build_dock()
+	_build_rack()
+	_build_brazier()
+	_build_bucket()
+	_colliders()
+	fishing = Fishing.new(self)
+	add_child(fishing)
+	sync_pail()
+
+
+func _exit_tree() -> void:
+	for l in _libs.values():
+		if is_instance_valid(l):
+			l.free()
+
+
+## A named node from a synced 1.0 model file (1.0 pondClone / extraClone), its own transform cleared.
+func clone(file: String, name: String) -> Node3D:
+	if not _libs.has(file):
+		_libs[file] = (load("res://assets/models/%s.gltf" % file) as PackedScene).instantiate()
+	var src: Node3D = _libs[file].find_child(name, true, false)
+	if src == null:
+		return null
+	var o := src.duplicate() as Node3D
+	o.transform = Transform3D.IDENTITY
+	return o
+
+
+## The pond's edge at angle `a` (a ragged ellipse), scaled by `k`.
+static func edge(a: float, k := 1.0) -> Vector2:
+	return Vector2(C.x + cos(a) * RX * k * (1.0 + sin(a * 3.0 + 0.7) * 0.07 + sin(a * 7.0) * 0.03), C.y + sin(a) * RZ * k * (1.0 + cos(a * 4.0) * 0.06))
+
+
+func _mesh(m: Mesh, mat: Material, at: Vector3, shadow := false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = mat
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+## A flat disc facing up at the node's own y, radius r.
+static func disc(r: float, seg := 40) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in seg:
+		var a0 := TAU * i / seg
+		var a1 := TAU * (i + 1) / seg
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(Vector3(sin(a1), 0, cos(a1)) * r)
+		st.add_vertex(Vector3(sin(a0), 0, cos(a0)) * r)
+	return st.commit()
+
+
+func _build_ice() -> void:
+	var outline := PackedVector2Array()
+	for i in 48:
+		outline.append(edge(float(i) / 48.0 * TAU))
+	var idx := Geometry2D.triangulate_polygon(outline)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in idx:
+		st.add_vertex(Vector3(outline[i].x, 0.02, outline[i].y))
+	for i in 48:   # the sheet's edge, down to the water
+		var a := outline[i]
+		var b := outline[(i + 1) % 48]
+		var o := Vector3(a.x - C.x, 0, a.y - C.y).normalized()
+		st.set_normal(o)
+		for v in [Vector3(a.x, 0.02, a.y), Vector3(a.x, -0.04, a.y), Vector3(b.x, -0.04, b.y), Vector3(a.x, 0.02, a.y), Vector3(b.x, -0.04, b.y), Vector3(b.x, 0.02, b.y)]:
+			st.add_vertex(v)
+	ice_mat = ShaderMaterial.new()
+	ice_mat.shader = load("res://shaders/pond_ice.gdshader")
+	ice_mat.set_shader_parameter("uPond", Vector4(C.x, C.y, RX, RZ))
+	ice_mat.set_shader_parameter("uHole", Vector3(HOLE.x, HOLE.y, HOLE_R))
+	var m := _mesh(st.commit(), ice_mat, Vector3.ZERO)
+	m.name = "Ice"
+	# the frozen shelf along the shore: a ragged ring, a touch proud of the ice
+	var N2 := 72
+	var sh := SurfaceTool.new()
+	sh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	sh.set_normal(Vector3.UP)
+	for i in N2:
+		var a0 := float(i) / N2 * TAU
+		var a1 := float(i + 1) / N2 * TAU
+		var ka := 0.9 + (0.03 if i % 2 else 0.0) + _gnoise(cos(a0) * 2.0 + 4.0, sin(a0) * 2.0) * 0.05
+		var kb := 0.9 + (0.03 if (i + 1) % 2 else 0.0) + _gnoise(cos(a1) * 2.0 + 4.0, sin(a1) * 2.0) * 0.05
+		var o0 := edge(a0, 1.02)
+		var o1 := edge(a1, 1.02)
+		var i0 := edge(a0, ka)
+		var i1 := edge(a1, kb)
+		for p in [o0, i0, i1, o0, i1, o1]:
+			sh.add_vertex(Vector3(p.x, 0.032, p.y))
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color("C8DAE6")
+	sm.roughness = 0.45
+	sm.emission_enabled = true
+	sm.emission = Color("1A2A3A")
+	sm.emission_energy_multiplier = 0.35
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mesh(sh.commit(), sm, Vector3.ZERO)
+
+
+static func _gnoise(x: float, y: float) -> float:   # a cheap smooth value noise in -1..1 (1.0 gNoise)
+	return sin(x * 1.7 + sin(y * 2.3)) * 0.5 + sin(y * 1.3 - x * 0.7) * 0.5
+
+
+func _build_water() -> void:
+	water_mat = ShaderMaterial.new()
+	water_mat.shader = load("res://shaders/pond_water.gdshader")
+	water_mat.set_shader_parameter("uHole", Vector3(HOLE.x, HOLE.y, HOLE_R))
+	water_mat.set_shader_parameter("uPosts", Vector4(DOCK_X - 0.5, DOCK0 - 1.75, DOCK_X + 0.5, DOCK0 - 1.75))
+	water_mat.set_shader_parameter("uRings", _ring_data)
+	# the vertices carry the cabin coordinates the shader reads, so the disc is shifted into place in its mesh
+	water = _mesh(_shifted(disc(HOLE_R * 1.04, 48), Vector3(HOLE.x, -0.015, HOLE.y)), water_mat, Vector3.ZERO)
+	water.name = "Water"
+	var bed := StandardMaterial3D.new()   # the deep water under the hole: black, so lit snow never shows through
+	bed.albedo_color = Color("01050B")
+	bed.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mesh(disc(HOLE_R * 1.1, 32), bed, Vector3(HOLE.x, -0.024, HOLE.y))
+	for i in 3:   # fish shadows turning slowly beneath
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(0.02, 0.07, 0.1, 0.55)
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var s := _mesh(disc(0.09, 10), sm, Vector3(HOLE.x, -0.019, HOLE.y))
+		s.scale = Vector3(2.4, 1, 1)
+		_shadows.append(s)
+		_shadow_ang.append(_rng.randf() * 6.0)
+	# the two stones breaking the water on the far side of the hole, half sunk
+	var rocks := [Vector4(0, -50, 0, -50), Vector2(0.1, 0.1)]
+	for i in 2:
+		var spec: Array = [[2.05, 0.8, 2, 0.85], [1.4, 0.86, 3, 0.7]][i]
+		var st := clone("pond", "Pond_stone%d" % spec[2])
+		if st == null:
+			continue
+		var x: float = HOLE.x + cos(spec[0]) * HOLE_R * spec[1]
+		var z: float = HOLE.y - sin(spec[0]) * HOLE_R * spec[1]
+		st.position = Vector3(x, -0.06, z)
+		st.rotation.y = i * 2.3 + 0.4
+		st.scale = Vector3.ONE * spec[3]
+		add_child(st)
+		var bb := _aabb(st)
+		var rr := minf(bb.size.x, bb.size.z) * 0.42
+		if i == 0:
+			rocks[0].x = x
+			rocks[0].y = z
+			rocks[1].x = rr
+		else:
+			rocks[0].z = x
+			rocks[0].w = z
+			rocks[1].y = rr
+	water_mat.set_shader_parameter("uRocks", rocks[0])
+	water_mat.set_shader_parameter("uRockR", rocks[1])
+	for i in 9:   # broken ice floating round the hole
+		var a := _rng.randf() * TAU
+		var r := HOLE_R * (0.75 + _rng.randf() * 0.25)
+		var cm := StandardMaterial3D.new()
+		cm.albedo_color = Color(0.85, 0.91, 0.94, 0.9)
+		cm.roughness = 0.2
+		cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var ch := _mesh(_chunk(0.06 + _rng.randf() * 0.07), cm, Vector3(HOLE.x + cos(a) * r, -0.012, HOLE.y + sin(a) * r))
+		ch.set_meta("float", _rng.randf() * 6.0)
+
+
+static func _chunk(r: float) -> Mesh:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = r * 0.7
+	m.radial_segments = 6
+	m.rings = 2
+	return m
+
+
+func _shifted(m: ArrayMesh, by: Vector3) -> ArrayMesh:
+	var mdt := MeshDataTool.new()
+	mdt.create_from_surface(m, 0)
+	for i in mdt.get_vertex_count():
+		mdt.set_vertex(i, mdt.get_vertex(i) + by)
+	var out := ArrayMesh.new()
+	mdt.commit_to_surface(out)
+	return out
+
+
+static func _aabb(n: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var bb: AABB = (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()
+		out = bb if first else out.merge(bb)
+		first = false
+	return out
+
+
+func _clear_shore(x: float, z: float) -> bool:
+	return not (absf(x - DOCK_X) < 0.9 and z > C.y) and not (absf(x - HUT_AT.x) < 1.3 and absf(z - HUT_AT.y) < 1.2) and Vector2(x, z).distance_to(BRAZIER_AT) > 0.7
+
+
+func _build_shore() -> void:
+	for spec in [[0.35, 1.1, 1, 1.1], [1.25, 1.12, 2, 0.8], [2.2, 1.1, 3, 1.25], [3.4, 1.12, 1, 0.9], [4.3, 1.08, 2, 1.0], [5.5, 1.12, 3, 0.85], [2.75, 1.16, 2, 0.7]]:   # stones half under the snow
+		var p := edge(spec[0], spec[1])
+		var st := clone("pond", "Pond_stone%d" % spec[2]) if _clear_shore(p.x, p.y) else null   # a clone that is not placed would leak
+		if st == null:
+			continue
+		st.position = Vector3(p.x, -0.02, p.y)
+		st.rotation.y = _rng.randf() * 6.0
+		st.scale = Vector3.ONE * spec[3]
+		add_child(st)
+	for stand in [[2.75, 6, 0.12], [0.55, 5, 0.1], [1.75, 3, 0.08], [5.05, 3, 0.1]]:   # reed stands: far left, far right, by the dock's foot
+		for i in int(stand[1]):
+			var p := edge(stand[0] + (_rng.randf() - 0.5) * stand[2] * 4.0, 0.95 + _rng.randf() * 0.1)
+			var rd := clone("pond", "Pond_reedsB" if i % 3 == 2 else "Pond_reedsA") if _clear_shore(p.x, p.y) else null
+			if rd == null:
+				continue
+			rd.position = Vector3(p.x, -0.02, p.y)
+			rd.rotation.y = _rng.randf() * 6.0
+			rd.scale = Vector3.ONE * (0.8 + _rng.randf() * 0.45)
+			add_child(rd)
+	for i in 9:   # frozen grass poking through
+		var p := edge(_rng.randf() * TAU, 1.12 + _rng.randf() * 0.12)
+		var g := clone("pond", "Pond_reedsB") if _clear_shore(p.x, p.y) else null
+		if g:
+			g.position = Vector3(p.x, -0.03, p.y)
+			g.rotation.y = _rng.randf() * 6.0
+			g.scale = Vector3(0.7, 0.5 + _rng.randf() * 0.3, 0.7)
+			add_child(g)
+	var sp := clone("pond", "Pond_stump")   # a sawn stump to sit on by the brazier
+	if sp:
+		sp.position = Vector3(BRAZIER_AT.x - 0.75, 0, BRAZIER_AT.y + 0.35)
+		sp.rotation.y = 2.4
+		add_child(sp)
+
+
+## Make glass and flame materials glow (1.0 glowLantern).
+static func glow(n: Node, energy: float) -> void:
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s)
+			if mat and (mat.resource_name.contains("LanternGlass") or mat.resource_name.contains("LanternFlame")) and mat is BaseMaterial3D:
+				var c := mat.duplicate() as BaseMaterial3D
+				c.emission_enabled = true
+				c.emission = Color("FFB566")
+				c.emission_energy_multiplier = energy
+				mi.set_surface_override_material(s, c)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _build_dock() -> void:
+	var d := clone("pond", "Pond_dock2")
+	if d == null:
+		return
+	d.position = Vector3(DOCK_X, 0, DOCK0)
+	d.name = "Dock"
+	add_child(d)
+	glow(d, 1.6)
+	var l := d.find_child("DockLamp", true, false)
+	if l:
+		lamp = OmniLight3D.new()
+		lamp.light_color = Color("FFB566")
+		lamp.light_energy = 3.2 * NightSky.I2E
+		lamp.omni_range = 7.0
+		lamp.omni_attenuation = 1.5
+		lamp.shadow_enabled = false
+		l.add_child(lamp)
+
+
+func _build_rack() -> void:   # Ada's rod rack at the head of the dock
+	var rk := clone("extras", "Pond_rack")
+	if rk == null:
+		return
+	for m in rk.find_children("RackRod*", "Node3D", true, false):
+		rack_rod.append(m)
+	rk.position = Vector3(DOCK_X + 0.95, 0, DOCK0 + 0.35)
+	rk.rotation.y = -PI / 2.0 + 0.2
+	add_child(rk)
+	var u := _usable(rk.position + Vector3(0, 0.7, 0), 2.0, 0.6)
+	u.label = func(): return "" if GameState.g.get("hasRod") else "E: take Ada's fishing rod"
+	u.used.connect(func(_p):
+		if GameState.g.get("hasRod"):
+			return
+		GameState.g["hasRod"] = true
+		GameState.n["sel"] = "rod"
+		GameState.n["handsFree"] = false
+		GameState.save_game()
+		_note("Ada's old rod, still strung. Walk to the end of the dock and cast into the open water."))
+
+
+func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
+	var u := Usable.new()
+	u.position = at
+	u.radius = radius
+	u.pick_radius = pick_r
+	add_child(u)
+	return u
+
+
+func _note(text: String) -> void:
+	get_tree().call_group("hud", "note", text)
+
+
+func _build_brazier() -> void:   # an iron bowl on legs at the head of the dock: light it with a log and it keeps you warm
+	var b := clone("extras", "Pond_brazier")
+	if b == null:
+		return
+	b.position = Vector3(BRAZIER_AT.x, 0, BRAZIER_AT.y)
+	add_child(b)
+	flames = b.find_child("BrazierFlames", true, false)
+	if flames:
+		flames_y = flames.scale.y
+		flames.visible = false
+	brazier_light = OmniLight3D.new()
+	brazier_light.light_color = Color("FF9A4A")
+	brazier_light.omni_range = 9.0
+	brazier_light.omni_attenuation = 1.6
+	brazier_light.light_energy = 0.0
+	brazier_light.position = Vector3(0, 1.0, 0)
+	b.add_child(brazier_light)
+	var u := _usable(b.position + Vector3(0, 0.5, 0), 1.4, 0.6)
+	u.label = func():
+		if GameState.n.get("brazier"):
+			return "Brazier: stay close and keep warm"
+		return "E: light the brazier (a log)"
+	u.used.connect(func(_p): light_brazier())
+
+
+func light_brazier() -> bool:
+	var n := GameState.n
+	if n.get("brazier"):
+		return false
+	if int(n.get("wood", 0)) <= 0:
+		_note("You need a piece of firewood to light the brazier.")
+		return false
+	n["wood"] = int(n.wood) - 1
+	n["brazier"] = true
+	_note("The brazier crackles to life. You can stand out here and stay warm all night.")
+	return true
+
+
+func near_brazier() -> bool:
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	return p != null and GameState.n.get("brazier", false) and Vector2(to_local(p.global_position).x, to_local(p.global_position).z).distance_to(BRAZIER_AT) < 3.4
+
+
+func _build_bucket() -> void:   # tonight's catch waits here for the pot
+	bucket = Node3D.new()
+	bucket.position = BUCKET_AT
+	add_child(bucket)
+	var m := clone("extras", "Item_fishbucket")
+	if m:
+		bucket.add_child(m)
+	bucket_in = Node3D.new()
+	bucket.add_child(bucket_in)
+	var u := _usable(BUCKET_AT + Vector3(0, 0.25, 0), 1.6, 0.45)
+	u.label = func():   # taking a fish for the pot is the cooking script's basket rules (1.0 'ing_fish')
+		var c := get_parent().get_node_or_null("Cooking") as Cooking
+		return "" if (c == null or not bucket.visible) else c._fmt(c.ing_prompt("fish"))
+	u.used.connect(func(_p):
+		var c := get_parent().get_node_or_null("Cooking") as Cooking
+		if c:
+			c._use_ing("fish"))
+
+
+## Rebuild what shows in the pail from `g.fishBag` (1.0 syncFish / updateFishBucket).
+func sync_pail() -> void:
+	var list: Array = GameState.g.get("fishBag", [])
+	GameState.n["fishStock"] = list.size()
+	for c in bucket_in.get_children():
+		c.queue_free()
+	var last := list.slice(maxi(0, list.size() - 3))
+	for i in last.size():
+		var f := make_fish(last[i])
+		if f == null:
+			continue
+		f.scale = Vector3.ONE * 0.8 * minf(1.0, 0.32 / float(FishData.TYPES[last[i]].len))   # the long ones go in smaller, tails up
+		f.position = Vector3((i - 1) * 0.04, 0.2 + i * 0.02, (i % 2) * 0.04 - 0.02)
+		f.rotation = Vector3(0, i * 1.9, PI / 2.0 - 0.35)
+		bucket_in.add_child(f)
+	bucket.visible = not list.is_empty()
+
+
+func make_fish(kind: String) -> Node3D:
+	var f := clone("extras", "Fish_" + kind)
+	if f == null:
+		f = clone("extras", "Fish_trout")
+	return f
+
+
+# ---------------------------------------------------------------- the pail (1.0 fishBag, fishTake, sellFish)
+
+static func bag() -> Array:
+	if not GameState.g.has("fishBag"):
+		GameState.g["fishBag"] = []
+	return GameState.g.fishBag
+
+
+## The cheapest fish leaves the pail for the pot or the bear, never your prize catch; null when it is empty.
+func take_fish() -> Variant:
+	var b := bag()
+	if b.is_empty():
+		return null
+	var bi := 0
+	for i in b.size():
+		if FishData.TYPES[b[i]].value < FishData.TYPES[b[bi]].value:
+			bi = i
+	var k: String = b[bi]
+	b.remove_at(bi)
+	sync_pail()
+	return k
+
+
+static func pail_value(in_person: bool) -> int:
+	var s := 0
+	for k in bag():
+		s += FishData.price(k, in_person)
+	return s
+
+
+func _sold(n: int, c: int) -> void:
+	var f: Dictionary = GameState.g.fish
+	f["sold"] = int(f.get("sold", 0)) + n
+	f["soldCoins"] = int(f.get("soldCoins", 0)) + c
+	GameState.g["coins"] = int(GameState.g.coins) + c
+	sync_pail()
+	GameState.save_game()
+
+
+func sell_fish(k: String, in_person: bool) -> int:
+	var i := bag().find(k)
+	if i < 0 or not FishData.TYPES.has(k):
+		return 0
+	var c := FishData.price(k, in_person)
+	bag().remove_at(i)
+	_sold(1, c)
+	return c
+
+
+## The whole pail at once; says what it came to. Selling never touches the collection: a fish caught stays caught.
+func sell_all(in_person: bool) -> int:
+	var n := bag().size()
+	if n == 0:
+		return 0
+	var c := pail_value(in_person)
+	var bonus := c - pail_value(false) if in_person else 0
+	bag().clear()
+	_sold(n, c)
+	_note("SOLD! %d fish to Old Halvard for %d coins%s" % [n, c, (", %d of it his in-person bonus" % bonus) if bonus else ""])
+	return c
+
+
+## TODO(PR 12 conversations): 1.0 halvardSell(g). When Old Halvard sits and has said hello with fish in the pail, offer
+## `convoStart(g, ["(neutral) Anything in that pail? In person I pay a quarter more.", {ask: [["Not tonight", ...],
+## ["Sell all", [{do: sell_all(true)}]], ["Sell one <kind>", [{do: sell_fish(k, true)}]]]}])`: keeping comes first so
+## clicking through never sells. The sell functions above are what it calls.
+
+
+func _colliders() -> void:
+	_box(DOCK_X - 0.6, DOCK_X + 0.6, -12.4, DOCK1 - 0.15)   # the hole and the ice past the dock: no walking on thin ice
+	_box(DOCK_X + 0.8, DOCK_X + 1.1, DOCK0 + 0.05, DOCK0 + 0.65)   # the rack
+	_box(BRAZIER_AT.x - 0.3, BRAZIER_AT.x + 0.3, BRAZIER_AT.y - 0.3, BRAZIER_AT.y + 0.3)
+	_box(BRAZIER_AT.x - 1.0, BRAZIER_AT.x - 0.5, BRAZIER_AT.y + 0.1, BRAZIER_AT.y + 0.6)   # the stump
+	# you fish from the planks, not the ice
+	_box(C.x - RX * 0.78, DOCK_X - 0.55, C.y - RZ * 0.7, C.y + RZ * 0.55)
+	_box(DOCK_X + 0.55, C.x + RX * 0.78, C.y - RZ * 0.7, C.y + RZ * 0.55)
+
+
+func _box(x0: float, x1: float, z0: float, z1: float) -> void:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var s := BoxShape3D.new()
+	s.size = Vector3(x1 - x0, 2.0, z1 - z0)
+	cs.shape = s
+	b.add_child(cs)
+	b.position = Vector3((x0 + x1) / 2.0, 1.0, (z0 + z1) / 2.0)
+	add_child(b)
+
+
+# ---------------------------------------------------------------- the water and the brazier, every frame
+
+## A ring on the water (a fish rising, a bite, a bubble): the oldest of the six slots is reused (1.0 pondRing).
+func ring(x: float, z: float, amp := 1.0) -> void:
+	_ring_data[_rings % 6] = Vector4(x, z, _t, amp)
+	_rings += 1
+	if water_mat:
+		water_mat.set_shader_parameter("uRings", _ring_data)
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	var n := GameState.n
+	var lit: bool = n.get("brazier", false)
+	for r in rack_rod:
+		r.visible = not GameState.g.get("hasRod")
+	var fi := fishing
+	var bobbing: bool = fi != null and fi.on and fi.phase != "cast"
+	var amp := _bob_amp
+	var goal := 0.0
+	if bobbing:
+		goal = 0.9 if fi.phase == "reel" else (1.0 if fi.phase == "bite" else 0.35)
+	water_mat.set_shader_parameter("uTime", _t)
+	_bob_amp = lerpf(amp, goal, minf(1.0, dt * 3.0))
+	water_mat.set_shader_parameter("uBobAmp", _bob_amp)
+	if bobbing:
+		water_mat.set_shader_parameter("uBob", fi.at)
+	water_mat.set_shader_parameter("uGlowAmt", (0.45 + sin(_t * 9.0) * 0.05) if lit else 0.0)
+	if lamp:
+		lamp.light_energy = (3.2 + sin(_t * 5.3) * 0.1 + sin(_t * 13.1) * 0.06) * NightSky.I2E   # a lantern flame, barely flickering
+		water_mat.set_shader_parameter("uLamp", to_local(lamp.global_position))
+	water_mat.set_shader_parameter("uBrz", Vector3(BRAZIER_AT.x, 1.0, BRAZIER_AT.y))
+	_sky_uniforms()
+	if randf() < dt * 0.25:   # a bubble rising now and then
+		var a := randf() * 6.0
+		var r := sqrt(randf()) * 0.75
+		ring(HOLE.x + cos(a) * r, HOLE.y + sin(a) * r, 0.18 + randf() * 0.12)
+	if not (fi and fi.on) and randf() < dt * 0.07:   # now and then a fish breaks the surface
+		var a := randf() * 6.0
+		var r := randf() * 0.7
+		ring(HOLE.x + cos(a) * r, HOLE.y + sin(a) * r, 1.0)
+	for i in _shadows.size():
+		var reeled: bool = fi != null and fi.phase == "reel" and i == 0
+		_shadow_ang[i] += dt * (0.25 + i * 0.2 + 0.05) * (4.0 if reeled else 1.0)
+		var s := _shadows[i]
+		var rr := 0.25 + i * 0.2
+		s.position = Vector3(HOLE.x + cos(_shadow_ang[i]) * rr, -0.019, HOLE.y + sin(_shadow_ang[i]) * rr)
+		s.rotation.y = -(-_shadow_ang[i] - PI / 2.0)
+		s.visible = not reeled
+	for c in get_children():
+		if c.has_meta("float"):
+			c.position.y = sin(_t * 1.4 + float(c.get_meta("float"))) * 0.006 - 0.0
+	if flames:
+		flames.visible = lit
+		if lit:
+			flames.scale = Vector3(1.0 + sin(_t * 11.0) * 0.05, flames_y * (1.0 + sin(_t * 7.0) * 0.12 + sin(_t * 17.0) * 0.06), 1.0 + cos(_t * 9.0) * 0.05)
+	if brazier_light:
+		brazier_light.light_energy = (2.4 + sin(_t * 9.0) * 0.3 + sin(_t * 23.0) * 0.2) * NightSky.I2E if lit else 0.0
+	if near_brazier():   # the brazier more than cancels the cold (1.0 simulate)
+		n["body"] = minf(100.0, float(n.body) + (78.0 - float(n.body)) * 0.07 * dt + (0.55 + Fire.storm() * 0.9) * dt * 0.9)
+
+
+func _sky_uniforms() -> void:
+	if sky == null or not is_instance_valid(sky):
+		for c in get_tree().current_scene.get_children():
+			if c is NightSky:
+				sky = c
+	if sky:
+		water_mat.set_shader_parameter("uMoon", sky.moon_dir)
+		if sky.env:
+			water_mat.set_shader_parameter("uSky", sky.env.fog_light_color.srgb_to_linear())

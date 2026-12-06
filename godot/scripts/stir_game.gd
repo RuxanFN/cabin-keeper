@@ -1,0 +1,223 @@
+class_name StirGame
+extends Control
+## The soup minigame in two halves (1.0 "stirGrab ... startSeason" in cabin-keeper.html). Hold E at the cooking pot to take the
+## ladle: mouse circles stir, the needle on the little gauge wants the gold band; let go of E after a good stir and the
+## seasoning follows, a pinch of salt then a pinch of herbs at the right moment (E or click). The pads are drawn as 112x80
+## pixel art to the right of the crosshair. Owned by cooking.gd, which reads `stir` (grab state) and `season` back.
+## shortcut: stirring is started with E only (1.0 also let you hold left click); no splash droplets.
+
+signal stir_result(grade: String, why: String)
+signal season_done(grade: String, kind: String)
+
+const PAD := Vector2(112, 80)
+var _lh := 38.0   ## the label under the pad, as last drawn (`PadFrame.layout` centres the pair)
+const CREAM := Color("fff4dc")
+const POT_RANGE := 2.8              ## 1.0: seasoning and stirring stop when you walk this far from the pot
+
+var cook: Cooking
+var stir := {}                      ## {by_key, cx, cy, w, acc, last_a, spin, good}; empty when not stirring
+var season := {}                    ## {t, kind, c, sd, fall}; empty when not seasoning
+var stir_base := 0.0                ## where the ladle rests between stirs (1.0 MG.stirBase)
+var _t := 0.0
+var _dt := 0.0
+var art := PadArt.new()             ## 1.0's pad, drawn pixel for pixel
+var pad_hold := 0.0                 ## the seasoning pad stays up this long after the pinch (1.0 MG.padHold)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme = load("res://ui/theme.tres")
+
+
+func stir_band() -> Vector2:
+	return Vector2(1.2, 2.6) if float(GameState.n.get("boilT", 0.0)) > 0.0 else Vector2(0.5, 1.55)   # turns a second
+
+
+func active() -> bool:
+	return not stir.is_empty() or not season.is_empty()
+
+
+# ---------------------------------------------------------------- stirring (1.0 stirGrab, stirRelease, updateStir)
+
+func grab(by_key: bool) -> void:
+	if not stir.is_empty():
+		return
+	stir = {"by_key": by_key, "cx": 20.0, "cy": 0.0, "w": 0.0, "acc": 0.0, "last_a": 0.0, "spin": 0.0, "good": 0}
+	Sfx.play("bubble")   # 1.0 stirGrab
+
+
+## Mouse motion while the ladle is in hand: moves the point you are circling with, kept within 26 pad pixels.
+func move(rel: Vector2) -> void:
+	if stir.is_empty():
+		return
+	var k := 0.1 * float(GameState.settings.get("sens", 1.0))
+	stir.cx += rel.x * k
+	stir.cy += rel.y * k
+	var r := Vector2(stir.cx, stir.cy).length()
+	if r > 26.0:
+		stir.cx *= 26.0 / r
+		stir.cy *= 26.0 / r
+
+
+## Let go. A good stir with you still at the pot goes straight on to the salt.
+func release() -> void:
+	if stir.is_empty():
+		return
+	var s := stir
+	stir = {}
+	stir_base = fmod(cook.ladle.rotation.y, TAU)
+	if int(s.good) > 0:
+		GameState.n["stirred"] = true
+		if cook.near_pot(POT_RANGE):
+			start_season()
+
+
+func update_stir(dt: float) -> void:
+	var s := stir
+	var r := Vector2(s.cx, s.cy).length()
+	var a := atan2(s.cy, s.cx)
+	var da := atan2(sin(a - s.last_a), cos(a - s.last_a))
+	s.last_a = a
+	if r < 8.0:
+		da = 0.0   # wiggling in the middle stirs nothing
+	s.acc += da
+	s.spin += da
+	s.w = lerpf(s.w, absf(da) / maxf(dt, 1e-3) / TAU, minf(1.0, dt * 3.5))
+	cook.ladle.rotation.y = stir_base - s.spin   # the real ladle goes round with you
+	cook.soup.rotation.y -= da * 0.6
+	var band := stir_band()
+	if absf(s.acc) >= TAU:
+		s.acc = 0.0
+		var m := (band.y - band.x) * 0.22
+		var grade := "perfect" if s.w >= band.x + m and s.w <= band.y - m else ("good" if s.w >= band.x and s.w <= band.y else "miss")
+		if grade != "miss":
+			s.good += 1
+		stir_result.emit(grade, "fast" if s.w > band.y else "slow")
+		art.burst(50 + cos(a) * 32, 44 + sin(a) * 21, grade)
+
+
+# ---------------------------------------------------------------- seasoning (1.0 startSeason, seasonPinch, finishSeason)
+
+func start_season() -> void:
+	var n: Dictionary = GameState.n
+	if n.get("pot") != "cooking" or int(n.get("seasonN", 0)) >= 2 or not season.is_empty():
+		return
+	season = {"t": 0.0, "kind": "salt" if int(n.get("seasonN", 0)) == 0 else "herbs", "c": 0.5 + randf() * 0.18,
+		"sd": randf() * 6.0, "fall": null}
+
+
+static func season_pos(s: Dictionary) -> float:
+	return clampf(0.5 + 0.36 * sin(s.t * 1.35 + s.sd) + 0.1 * sin(s.t * 3.7 + s.sd * 2.0), 0.02, 0.98)
+
+
+func pinch() -> void:
+	if season.is_empty() or season.fall != null or season.t < 0.35:   # a moment to see the needle before a pinch counts
+		return
+	var v := season_pos(season)
+	var d: float = v - season.c
+	var grade := "perfect" if absf(d) <= 0.045 else ("good" if absf(d) <= 0.13 else ("salty" if d > 0.0 else "bland"))
+	season.fall = {"t": 0.0, "v": v, "grade": grade}
+	Sfx.play("tick")
+
+
+func _finish_season() -> void:
+	var s := season
+	season = {}
+	var n: Dictionary = GameState.n
+	n["seasonN"] = int(n.get("seasonN", 0)) + 1
+	var g: String = s.fall.grade
+	var pts := 1.0 if g == "perfect" else (0.5 if g == "good" else (-1.0 if g == "salty" else 0.0))
+	n["seasonPts"] = clampf(float(n.get("seasonPts", 0.0)) + pts, -1.0, 2.0)
+	art.burst(8 + float(s.fall.v) * 96, 44, g if g == "perfect" or g == "good" else "miss")
+	pad_hold = 0.6
+	season_done.emit(g, s.kind)
+	if int(n.seasonN) < 2:
+		get_tree().create_timer(0.65).timeout.connect(start_season)   # the herbs follow the salt
+
+
+func update_season(dt: float) -> void:
+	season.t += dt
+	if season.fall != null:
+		season.fall.t += dt
+		if season.fall.t > 0.55:
+			_finish_season()
+		return
+	if GameState.n.get("pot") != "cooking" or not cook.near_pot(POT_RANGE):
+		season = {}
+
+
+# ---------------------------------------------------------------- frame and input
+
+func _process(dt: float) -> void:
+	_t += dt
+	_dt = dt
+	pad_hold = maxf(0.0, pad_hold - dt)
+	if not stir.is_empty():
+		if GameState.n.get("pot") != "cooking" or not cook.near_pot(3.6):
+			release()   # walked off or the pot is done
+		else:
+			update_stir(dt)
+	if not season.is_empty():
+		update_season(dt)
+	queue_redraw()
+
+
+func _input(e: InputEvent) -> void:
+	if GameState.ui_open:
+		return
+	if not stir.is_empty():
+		if e is InputEventMouseMotion:
+			move(e.relative)
+			get_viewport().set_input_as_handled()   # the view does not turn while you stir
+		elif e is InputEventKey and not e.pressed and e.physical_keycode == KEY_E and stir.by_key:
+			release()
+		elif e is InputEventMouseButton and e.pressed:
+			release()
+			get_viewport().set_input_as_handled()
+	elif not season.is_empty():
+		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E) \
+				or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
+			pinch()
+			get_viewport().set_input_as_handled()
+
+
+# ---------------------------------------------------------------- the pads (1.0 drawStirPad, drawSeasonPad)
+
+func _pad_text() -> String:
+	var n: Dictionary = GameState.n
+	var boil := float(n.get("boilT", 0.0)) > 0.0
+	if not stir.is_empty():
+		return ("Boiling! Faster · " if boil else "") + "Stir circles with the mouse · keep the needle in the gold · let go of E to stop"
+	if not season.is_empty() or _season_held():
+		if not season.is_empty() and season.fall == null:
+			return "A pinch of %s when the needle is in the gold · click or E" % season.kind
+		return "Seasoning"
+	return ("It's boiling over! " if boil else "") + "Hold E to take the ladle and stir"
+
+
+func _season_held() -> bool:
+	return pad_hold > 0.0 and art.kind == "season"
+
+
+func _wanted() -> bool:
+	if active() or _season_held():
+		return true
+	if GameState.ui_open or GameState.n.get("pot") != "cooking":
+		return false
+	var p := get_tree().get_first_node_in_group("player")
+	return p != null and p._target != null and p._target == cook.pot_use
+
+
+func _draw() -> void:
+	if not _wanted():
+		art.hide()
+		return
+	var n: Dictionary = GameState.n
+	var t := float(n.get("time", 0.0))
+	var col := Recipes.color(n.get("potDish"))
+	if not season.is_empty() or (stir.is_empty() and _season_held()):
+		art.draw_season(_dt, season, col, int(n.get("seasonN", 0)), season_pos(season) if not season.is_empty() else 0.0, t)
+	else:
+		art.draw_stir(_dt, stir, stir_band(), float(n.get("boilT", 0.0)) > 0.0, col, int(n.get("potQ", 0)), t)
+	_lh = art.present(self, _dt, _pad_text(), _lh)

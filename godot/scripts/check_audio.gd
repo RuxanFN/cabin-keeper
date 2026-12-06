@@ -1,0 +1,49 @@
+extends Node
+## `--check` for port PR 22's audio: the five buses exist, a slider at 0 mutes its bus, every baked sound loads, the wall clock
+## strikes on `GameState.hour_struck`, and the hooks (a step by kind, the meow) reach `Sfx.play`. Returns "" or why it failed.
+
+
+func run(host: Node, _player: Node3D) -> String:
+	host.add_child(self)
+	for b in ["Master", "Music", "Ambience", "SFX", "Voice"]:
+		if AudioServer.get_bus_index(b) < 0:
+			return "audio: bus %s is missing" % b
+	# 2.0 room sound: reverb on SFX, a low-pass on Ambience, and the Muffled bus feeding SFX
+	if not AudioServer.get_bus_effect(AudioServer.get_bus_index("SFX"), 0) is AudioEffectReverb:
+		return "audio: SFX has no room reverb"
+	if not AudioServer.get_bus_effect(AudioServer.get_bus_index("Ambience"), 0) is AudioEffectLowPassFilter:
+		return "audio: Ambience has no low-pass"
+	var mb := AudioServer.get_bus_index("Muffled")
+	if mb < 0 or AudioServer.get_bus_send(mb) != "SFX":
+		return "audio: the Muffled bus is missing or does not feed SFX"
+	var keep: Dictionary = GameState.settings.duplicate()
+	for pair in [["music", "Music"], ["amb", "Ambience"], ["sfx", "SFX"]]:
+		GameState.settings[pair[0]] = 0.0
+		Sfx.apply_volumes()
+		if not AudioServer.is_bus_mute(AudioServer.get_bus_index(pair[1])):
+			return "audio: %s at 0 does not mute its bus" % pair[0]
+		GameState.settings[pair[0]] = 0.5
+		Sfx.apply_volumes()
+		if AudioServer.is_bus_mute(AudioServer.get_bus_index(pair[1])):
+			return "audio: %s at .5 is muted" % pair[0]
+	GameState.settings = keep
+	Sfx.apply_volumes()
+	if Sfx.index.size() < 50:
+		return "audio: baked index has %d sounds" % Sfx.index.size()
+	for name in Sfx.index:
+		for i in int(Sfx.index[name]):
+			if not load(Sfx.BAKED + "%s_%d.wav" % [name, i] if name != "wind_loop" else Sfx.BAKED + "wind_loop.wav") is AudioStream:
+				return "audio: %s_%d does not load" % [name, i]
+	Sfx.played.clear()
+	GameState.hour_struck.emit(2)
+	await get_tree().create_timer(1.6).timeout
+	if int(Sfx.played.get("strike", 0)) != 2:
+		return "audio: two strikes expected, %d played" % int(Sfx.played.get("strike", 0))
+	Sfx.step(Vector3(0, 0, 1.0))
+	if not Sfx.played.has("step_in") and not Sfx.played.has("step_out") and not Sfx.played.has("step_boards"):
+		return "audio: a step made no sound call"
+	Sfx.voice(300.0)
+	if not Sfx.played.has("blip"):
+		return "audio: voice blip missing"
+	queue_free()
+	return ""
