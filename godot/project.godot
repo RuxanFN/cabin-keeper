@@ -57,3 +57,23 @@ ck_fog_drive={
 "type": "vec2",
 "value": Vector2(1, 1)
 }
+snow_trail={
+"type": "sampler2DArray",
+"value": ""
+}
+snow_trail_info={
+"type": "vec4",
+"value": Vector4(25.6, 0, 120, 1024)
+}
+snow_ground={
+"type": "sampler2D",
+"value": ""
+}
+snow_ground_info={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+snow_ring={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

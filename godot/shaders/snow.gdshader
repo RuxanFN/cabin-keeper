@@ -13,8 +13,17 @@ uniform vec4 spill = vec4(1.0, 0.0, 0.0, 0.0);   // x: the windows' glow, y: the
 uniform mat4 inn_inv;                              // world -> the inn's own coordinates (the windows are in them)
 uniform bool use_vertex_color = true;
 uniform bool powder = false;                       // the porch and path: 1.0 POWDER_MAP, finer and brighter than the yard's CRUST_MAP
+// Trails (SnowTrails, after the 80.lv Frost Kin snow): 0 plain snow, 1 the yard terrain (sinks under the ring, trails shaded
+// out to 40 m), 2 the fine ring round the keeper (sits on the ground map and really dents).
+uniform int mode = 0;
+global uniform sampler2DArray snow_trail;   // 16 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
+global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill seconds, texels per tile side
+global uniform sampler2D snow_ground;       // r = ground height * mask, g = mask (cells of the terrain filled in so far)
+global uniform vec4 snow_ground_info;       // origin x, z, 1 / width, 1 / depth in metres
+global uniform vec4 snow_ring;              // centre x, z, half size, 1 while the ring is out
 
 varying vec3 v_sw;
+varying vec3 v_w;
 varying float v_glint;   // fragment -> light: this spot's crystal and how it faces
 
 float s_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -49,8 +58,64 @@ vec3 snow_spill(vec3 p) {
 	return vec3(1.0, 0.5, 0.2) * (w * spill.x + dr * spill.y * 1.3) * 1.9;
 }
 
+// one texel of the trail map, faded by its age: 0 if it was written for another tile (the map wraps over the world)
+float trail_texel(vec2 cell, inout float any) {
+	float n = snow_trail_info.w;
+	vec2 tile = floor(cell / n);
+	float id = mod(tile.x, 32.0) + mod(tile.y, 32.0) * 32.0;
+	ivec2 c = ivec2(mod(cell, n));
+	vec2 v = texelFetch(snow_trail, ivec3(c.x % 256, c.y % 256, c.y / 256 * 4 + c.x / 256), 0).rg;
+	float sid = floor(v.r);
+	if (abs(sid - id) > 0.5) return 0.0;
+	any = 1.0;
+	return (v.r - sid - 0.5) * clamp(1.0 - (snow_trail_info.y - v.g) / snow_trail_info.z, 0.0, 1.0);
+}
+
+// the trail depth at world xz (negative: pressed, positive: the rim), bilinear by hand (the r channel also holds the tile)
+float trail_at(vec2 xz, inout float any) {
+	vec2 p = xz / snow_trail_info.x * snow_trail_info.w - 0.5;
+	vec2 b = floor(p);
+	vec2 f = p - b;
+	float a = trail_texel(b, any);
+	float c = trail_texel(b + vec2(1.0, 0.0), any);
+	float d = trail_texel(b + vec2(0.0, 1.0), any);
+	float e = trail_texel(b + vec2(1.0), any);
+	return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
+}
+
+vec2 ground_raw(vec2 xz) {
+	vec2 uv = (xz - snow_ground_info.xy) * snow_ground_info.zw;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec2(0.0);
+	return texture(snow_ground, uv).rg;
+}
+
+float ground_h(vec2 xz) {
+	vec2 g = ground_raw(xz);
+	return g.x / max(g.y, 0.001);
+}
+
+float ring_d(vec2 xz) {
+	vec2 d = abs(xz - snow_ring.xy);
+	return max(d.x, d.y);
+}
+
 void vertex() {
-	v_sw = (inn_inv * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (mode == 1 && snow_ring.w > 0.5) {   // under the ring the terrain steps down out of the way of the dents
+		float sink = 0.16 * ground_raw(wp.xz).y * (1.0 - smoothstep(snow_ring.z - 2.5, snow_ring.z - 0.7, ring_d(wp.xz)));
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, -sink, 0.0);
+		wp.y -= sink;
+	} else if (mode == 2) {   // the ring: ground height, the trail's dents, and an edge that dips under the terrain
+		float any = 0.0;
+		float y = ground_h(wp.xz) + trail_at(wp.xz, any) - 0.3 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
+		VERTEX.y = y - MODEL_MATRIX[3].y;
+		wp.y = y;
+		float e = 0.25;
+		NORMAL = normalize(vec3(ground_h(wp.xz - vec2(e, 0.0)) - ground_h(wp.xz + vec2(e, 0.0)), 2.0 * e,
+			ground_h(wp.xz - vec2(0.0, e)) - ground_h(wp.xz + vec2(0.0, e))));
+	}
+	v_w = wp;
+	v_sw = (inn_inv * vec4(wp, 1.0)).xyz;
 }
 
 void fragment() {
@@ -65,8 +130,30 @@ void fragment() {
 	vec3 tint = mix(vec3(0.95, 0.97, 1.0), vec3(0.99, 0.955, 1.0), smoothstep(0.4, 0.8, n1));   // cool blue into a little lavender
 	tint = mix(tint, vec3(0.955, 0.96, 0.965), smoothstep(0.55, 0.85, n2) * 0.55);              // and grey in places
 	vec3 alb = base_color.rgb * (use_vertex_color ? COLOR.rgb : vec3(1.0)) * tint * (0.985 + n3 * 0.03) * tex;
+	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no terrain here (yet)
+	// trails: pressed snow a little darker and bluer and smoother, the rim a touch brighter, the normal bent along the
+	// dent; two layers of noise shift the read so the edges look ragged, not like a stamp
+	float pressed = 0.0;
+	vec3 tg = vec3(0.0);
+	if (mode > 0) {
+		float far = 1.0 - smoothstep(30.0, 40.0, distance(v_w, CAMERA_POSITION_WORLD));
+		if (far > 0.0) {
+			vec2 rx = v_w.xz + (vec2(s_noise(v_w.xz * 7.0), s_noise(v_w.xz * 7.0 + 19.0)) - 0.5) * 0.035
+				+ (vec2(s_noise(v_w.xz * 23.0 + 3.0), s_noise(v_w.xz * 23.0 - 8.0)) - 0.5) * 0.012;
+			float any = 0.0;
+			float td = trail_at(rx, any);
+			if (any > 0.0) {
+				float e = 0.025;
+				float tx = trail_at(rx + vec2(e, 0.0), any) - td;
+				float tz = trail_at(rx + vec2(0.0, e), any) - td;
+				tg = vec3(-tx / e, 0.0, -tz / e) * far;
+				pressed = smoothstep(0.0, 0.03, -td) * far;
+				alb = mix(alb, alb * vec3(0.8, 0.87, 1.0), pressed * 0.75) * (1.0 + smoothstep(0.0, 0.01, td) * 0.04 * far);
+			}
+		}
+	}
 	ALBEDO = alb;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = mix(1.0, 0.5, pressed);
 	// soft wind ripples: a long low swell crossed by finer sastrugi, gentle enough that the blanket stays smooth
 	float e = 0.06;
 	vec2 rp = xz * vec2(0.9, 2.6);
@@ -74,11 +161,11 @@ void fragment() {
 	float hx = s_noise(rp + vec2(e * 0.9, 0.0)) + s_noise((xz + vec2(e, 0.0)) * 0.35) * 1.5;
 	float hz = s_noise(rp + vec2(0.0, e * 2.6)) + s_noise((xz + vec2(0.0, e)) * 0.35) * 1.5;
 	vec3 g = (VIEW_MATRIX * vec4(-(hx - h0) / e, 0.0, -(hz - h0) / e, 0.0)).xyz;
-	NORMAL = normalize(NORMAL + g * 0.05);
+	NORMAL = normalize(NORMAL + g * 0.05 + (VIEW_MATRIX * vec4(tg, 0.0)).xyz);
 	// glints: one crystal in a few hundred per 2.5 cm cell, each with its own facet tilt
 	vec2 cell = floor(xz * 40.0);
 	float pick = step(0.985, s_hash(cell + 3.7));
-	v_glint = pick * s_hash(cell * 1.31 - 9.2);
+	v_glint = pick * s_hash(cell * 1.31 - 9.2) * step(pressed, 0.5);   // fewer sparkles in trodden snow
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	EMISSION = vec3(0.00334, 0.00605, 0.016) + alb * (snow_spill(v_sw) + vec3(0.012, 0.017, 0.034) * (0.55 + 0.45 * up));   // emissive 0x0B1222, then the spill and sky bounce 1.0 adds to indirectDiffuse
 }
