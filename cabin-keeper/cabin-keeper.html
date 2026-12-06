@@ -1136,20 +1136,58 @@ const tex = {
     const gr = g.createRadialGradient(192, 64, 0, 192, 64, 56); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(.55, 'rgba(255,255,255,.5)'); gr.addColorStop(.8, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(128, 0, 128, 128);   // soft disc
   }),
-  drawing: canvasTex(512, 384, (g, w, h) => {
-    g.fillStyle = '#FBF6EA'; g.fillRect(0, 0, w, h);
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    const crayon = (c, wdt) => { g.strokeStyle = c; g.lineWidth = wdt; };
-    crayon('#3A6FC4', 6); g.beginPath(); for (let x = 0; x < w; x += 22){ g.moveTo(x, 40 + Math.sin(x) * 6); g.lineTo(x + 10, 52); } g.stroke();
-    crayon('#8B5A2B', 7); g.beginPath(); g.moveTo(150, 290); g.lineTo(150, 180); g.lineTo(250, 110); g.lineTo(350, 180); g.lineTo(350, 290); g.closePath(); g.stroke();
-    g.fillStyle = '#F2C14E'; g.fillRect(180, 200, 46, 40); g.fillRect(276, 200, 46, 40);
-    crayon('#5A3A26', 6); g.strokeRect(232, 228, 38, 62);
-    crayon('#9AA3AD', 6); g.beginPath(); g.moveTo(310, 130); g.lineTo(310, 85); g.moveTo(312, 70); g.bezierCurveTo(330, 50, 300, 35, 325, 15); g.stroke();
-    crayon('#2B2B2B', 5); g.beginPath(); g.arc(95, 245, 14, 0, 7); g.moveTo(95, 259); g.lineTo(95, 300); g.moveTo(95, 272); g.lineTo(75, 288); g.moveTo(95, 272); g.lineTo(115, 285); g.moveTo(95, 300); g.lineTo(82, 330); g.moveTo(95, 300); g.lineTo(108, 330); g.stroke();
-    crayon('#E58A2E', 6); g.beginPath(); g.ellipse(420, 312, 32, 18, 0, 0, 7); g.moveTo(448, 300); g.arc(455, 296, 12, 0, 7); g.moveTo(450, 286); g.lineTo(452, 276); g.lineTo(458, 285); g.moveTo(388, 312); g.quadraticCurveTo(370, 290, 380, 280); g.stroke();
-    crayon('#E0505A', 5); g.beginPath(); g.moveTo(440, 250); g.bezierCurveTo(430, 235, 452, 230, 450, 245); g.bezierCurveTo(452, 230, 472, 238, 458, 252); g.lineTo(450, 262); g.closePath(); g.stroke();
-    crayon('#2E7D4F', 6); g.beginPath(); g.moveTo(60, 200); g.lineTo(30, 260); g.lineTo(90, 260); g.closePath(); g.moveTo(60, 170); g.lineTo(38, 215); g.lineTo(82, 215); g.closePath(); g.stroke();
-    g.fillStyle = '#3A6FC4'; g.font = 'bold 30px "Comic Sans MS", "Chalkboard SE", cursive'; g.fillText('THE CABIN', 168, 360);
+  drawing: canvasTex(512, 384, (g, w, h) => {   // Pip's crayon drawing: waxy strokes, scribbled fills, wobbly lines
+    let sd = 7; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, j = a => (rn() - .5) * a;
+    g.fillStyle = '#F7F0DF'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1400; i++){ g.fillStyle = 'rgba(120,100,70,' + (rn() * .05) + ')'; g.fillRect(rn() * w, rn() * h, 2, 2); }   // paper grain
+    g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(0, h * .5 - 1, w, 2);   // where it was folded to fit in a pocket
+    g.lineCap = g.lineJoin = 'round';
+    // one crayon line: a few thin wobbly passes, so it looks waxy rather than drawn with a ruler
+    const line = (pts, c, wd) => { g.strokeStyle = c; for (let p = 0; p < 3; p++){ g.globalAlpha = .55; g.lineWidth = wd * (.6 + rn() * .5); g.beginPath();
+      pts.forEach(([x, y], i) => { const X = x + j(2.5), Y = y + j(2.5); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); } g.globalAlpha = 1; };
+    const poly = (pts, c, wd) => line([...pts, pts[0]], c, wd);
+    // scribbled fill: zigzags clipped to the shape, a little over the edges like a kid colours in
+    const fill = (pts, c, ang = .5, gap = 6) => { g.save(); g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x + j(4), y + j(4)) : g.moveTo(x, y)); g.closePath(); g.clip();
+      g.strokeStyle = c; g.globalAlpha = .7; g.lineWidth = 4; g.beginPath(); const ca = Math.cos(ang), sa = Math.sin(ang);
+      for (let k = -600, s = 1; k < 600; k += gap, s = -s){ const a = [256 + ca * -600 - sa * k, 192 + sa * -600 + ca * k], b = [256 + ca * 600 - sa * k, 192 + sa * 600 + ca * k];
+        g[k === -600 ? 'moveTo' : 'lineTo'](...(s > 0 ? a : b).map(v => v + j(3))); g.lineTo(...(s > 0 ? b : a)); }
+      g.stroke(); g.restore(); g.globalAlpha = 1; };
+    const circ = (cx, cy, r, n = 18) => Array.from({ length:n }, (_, i) => [cx + Math.cos(i / n * 6.283) * r, cy + Math.sin(i / n * 6.283) * r]);
+    // sky strip along the top and a sun in the corner
+    fill([[0, 0], [w, 0], [w, 46], [0, 52]], '#7FB3E6', .1, 7);
+    fill(circ(452, 52, 30), '#F5C93A', 1.1, 5); poly(circ(452, 52, 30), '#E8A21E', 4);
+    for (let k = 0; k < 9; k++){ const a = 1.6 + k * .5; line([[452 + Math.cos(a) * 40, 52 + Math.sin(a) * 40], [452 + Math.cos(a) * 58, 52 + Math.sin(a) * 58]], '#E8A21E', 4); }
+    // snowy ground
+    line([[0, 300], [90, 294], [200, 302], [330, 296], [512, 303]], '#8DB0D6', 4);
+    // the cabin: log walls, a big red roof with snow, chimney and curly smoke, lit windows, a door
+    const wall = [[150, 296], [150, 190], [350, 190], [350, 296]];
+    fill(wall, '#A8693A', .05, 5); for (let y = 205; y < 296; y += 18) line([[152, y], [348, y + j(4)]], '#6E4122', 3); poly(wall, '#5A3418', 5);
+    const roof = [[128, 196], [250, 112], [372, 196]]; fill(roof, '#C2423A', 2.2, 6); poly(roof, '#8A2420', 5);
+    line([[132, 192], [180, 160], [250, 116], [320, 160], [368, 192]], '#FFFFFF', 7);
+    fill([[300, 150], [300, 98], [326, 98], [326, 168]], '#7A6A62', 0, 5); poly([[300, 150], [300, 98], [326, 98], [326, 168]], '#4A3E38', 4);
+    line([[313, 90], [300, 74], [322, 62], [305, 46], [326, 32], [312, 18]], '#9AA3AD', 4);
+    for (const x of [172, 286]){ const wn = [[x, 214], [x + 42, 214], [x + 42, 252], [x, 252]]; fill(wn, '#F7D04A', 1, 5); poly(wn, '#5A3418', 4); line([[x + 21, 214], [x + 21, 252]], '#5A3418', 3); line([[x, 233], [x + 42, 233]], '#5A3418', 3); }
+    const dr = [[232, 296], [232, 236], [268, 236], [268, 296]]; fill(dr, '#6B3B1E', .4, 5); poly(dr, '#3E200E', 4); g.fillStyle = '#F2C14E'; g.beginPath(); g.arc(261, 268, 3.5, 0, 7); g.fill();
+    // pines either side
+    for (const [x, s] of [[62, 1], [430, .85]]){ const t = [[x, 180 - 40 * s], [x - 44 * s, 292], [x + 44 * s, 292]]; fill(t, '#2E7D4F', .7, 5); poly(t, '#1E5A36', 4);
+      fill([[x - 7, 292], [x + 7, 292], [x + 7, 306], [x - 7, 306]], '#6E4122', 0, 4); }
+    // Pip and the keeper holding hands, and the cat (big, because the cat matters most)
+    const person = (x, top, c, hair) => { fill(circ(x, top, 13, 12), '#F2C9A0', .3, 4); poly(circ(x, top, 13, 12), '#8A5A3A', 3);
+      line([[x - 12, top - 6], [x - 4, top - 14], [x + 8, top - 13], [x + 13, top - 5]], hair, 5);
+      g.fillStyle = '#2B2B2B'; g.fillRect(x - 6, top - 3, 3, 3); g.fillRect(x + 3, top - 3, 3, 3); line([[x - 5, top + 5], [x, top + 8], [x + 5, top + 5]], '#C0392B', 2);
+      const body = [[x - 13, top + 52], [x - 7, top + 13], [x + 7, top + 13], [x + 13, top + 52]]; fill(body, c, 1.3, 5); poly(body, c, 3);
+      line([[x - 5, top + 52], [x - 7, top + 76]], '#3A3A3A', 4); line([[x + 5, top + 52], [x + 7, top + 76]], '#3A3A3A', 4); };
+    person(390, 214, '#3A6FC4', '#7A4A22'); person(450, 228, '#D9763A', '#F2C14E');
+    line([[400, 238], [420, 250], [440, 250]], '#F2C9A0', 4); line([[380, 238], [368, 258]], '#F2C9A0', 4); line([[460, 252], [472, 268]], '#F2C9A0', 4);
+    const cat = circ(92, 312, 22, 14).map(([x, y]) => [x, 312 + (y - 312) * .6]); fill(cat, '#E58A2E', .9, 5); poly(cat, '#B8621A', 3);
+    fill(circ(116, 296, 12, 12), '#E58A2E', .3, 4); poly(circ(116, 296, 12, 12), '#B8621A', 3);
+    line([[108, 288], [110, 278], [116, 286]], '#B8621A', 3); line([[118, 286], [124, 278], [126, 290]], '#B8621A', 3);
+    line([[70, 312], [56, 300], [58, 288]], '#B8621A', 4); g.fillStyle = '#2B2B2B'; g.fillRect(112, 294, 3, 3); g.fillRect(120, 294, 3, 3);
+    // a heart, and the title in wobbly letters
+    const hrt = [[200, 74], [188, 60], [194, 50], [204, 54], [208, 62], [214, 52], [224, 52], [226, 62]]; fill(hrt, '#E0505A', .8, 4); poly(hrt, '#C0303A', 3);
+    g.fillStyle = '#3A6FC4'; g.font = 'bold 34px "Comic Sans MS", "Chalkboard SE", cursive';
+    [...'THE CABIN'].forEach((ch, i) => { g.save(); g.translate(150 + i * 25, 356 + j(6)); g.rotate(j(.25)); g.fillText(ch, 0, 0); g.restore(); });
+    g.fillStyle = '#8A5A3A'; g.font = '18px "Comic Sans MS", "Chalkboard SE", cursive'; g.fillText('by Pip', 420, 370);
   }),
 };
 
@@ -1858,13 +1896,14 @@ pictureFrame.visible = false;
 const mittens = new THREE.Group(); scene.add(mittens);
 {
   const red = new THREE.MeshStandardMaterial({ color:0xC0392B, roughness:1 }), cream = new THREE.MeshStandardMaterial({ color:0xF4E8D4, roughness:1 });
-  for (const [x, y, rz] of [[.76, 1.56, .12], [.94, 1.54, -.1]]){
+  // hung by the string between their cuffs, looped over the peg at x .82: cuffs up, fingers hanging down
+  for (const [x, y, rz] of [[.74, 1.53, Math.PI - .08], [.9, 1.52, Math.PI + .1]]){
     const m = new THREE.Group(); m.position.set(x, y, 2.9); m.rotation.z = rz; mittens.add(m);
     const hand = new THREE.Mesh(new THREE.CapsuleGeometry(.042, .07, 6, 16), red); hand.scale.z = .55; m.add(hand);
     const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(.016, .03, 4, 10), red); thumb.position.set(x < .85 ? .045 : -.045, .0, 0); thumb.rotation.z = x < .85 ? -.5 : .5; thumb.scale.z = .6; m.add(thumb);
     const cuffM = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .035, 18), cream); cuffM.position.y = -.075; cuffM.scale.z = .6; m.add(cuffM);
   }
-  const str = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.76, 1.48, 2.9), new THREE.Vector3(.82, 1.72, 2.88), new THREE.Vector3(.85, 1.745, 2.87), new THREE.Vector3(.88, 1.72, 2.88), new THREE.Vector3(.94, 1.46, 2.9)]), 20, .003, 5), cream); mittens.add(str);
+  const str = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.745, 1.62, 2.9), new THREE.Vector3(.79, 1.74, 2.87), new THREE.Vector3(.82, 1.778, 2.855), new THREE.Vector3(.85, 1.74, 2.87), new THREE.Vector3(.895, 1.61, 2.9)]), 20, .003, 5), cream); mittens.add(str);
 }
 mittens.visible = false;
 
@@ -3769,31 +3808,33 @@ function drawPadSplit(x, dt, SP, W){
 }
 
 /* ---- Stirring: real circles ---- */
-const stirBand = () => N.boilT > 0 ? [1.2, 2.6] : [.5, 1.55];   // turns a second; a hard boil wants quicker stirring
+const stirBand = () => N.boilT > 0 ? [1.0, 2.9] : [.4, 2.0];   // turns a second; a hard boil wants quicker stirring (wide: playtesters found it too touchy)
 function stirGrab(byKey){
   if (MG.stir) return;
-  MG.stir = { byKey, cx:20, cy:0, w:0, acc:0, lastA:0, spin:0 };
-  MG.grab = (dx, dy) => { const S = MG.stir; if (!S) return; const k = .1 * (settings.sens || 1); S.cx += dx * k; S.cy += dy * k; const r = Math.hypot(S.cx, S.cy); if (r > 26){ S.cx *= 26 / r; S.cy *= 26 / r; } };
+  MG.stir = { byKey, cx:20, cy:0, w:0, acc:0, lastA:0, spin:0, tt:0, n:0 };
+  MG.grab = (dx, dy) => { const S = MG.stir; if (!S) return; const k = .06 * (settings.sens || 1); S.cx += dx * k; S.cy += dy * k; const r = Math.hypot(S.cx, S.cy); if (r > 26){ S.cx *= 26 / r; S.cy *= 26 / r; } };
   SFX.bubble();
 }
 function stirRelease(){
   const S = MG.stir; MG.stir = null; MG.grab = null; const lp = pot.userData.ladle; if (lp) MG.stirBase = lp.rotation.y % (Math.PI * 2);
   // mixed well and still at the pot: seasoning follows straight on
   if (S && S.good) N.stirred = true;   // for the tutorial's stir step
-  if (S && S.good && Math.hypot(player.pos.x - POT_AT[0], player.pos.z - POT_AT[2]) <= 2.8) startSeason();
 }
 function updateStir(dt){
   const S = MG.stir, r = Math.hypot(S.cx, S.cy), a = Math.atan2(S.cy, S.cx);
   let da = Math.atan2(Math.sin(a - S.lastA), Math.cos(a - S.lastA)); S.lastA = a;
   if (r < 8) da = 0;   // wiggling in the middle stirs nothing
-  S.acc += da; S.spin += da; S.w = lerp(S.w, Math.abs(da) / Math.max(dt, 1e-3) / (Math.PI * 2), Math.min(1, dt * 3.5));
+  if (r >= 8) S.tt += dt;
+  S.acc += da; S.spin += da; S.w = lerp(S.w, Math.abs(da) / Math.max(dt, 1e-3) / (Math.PI * 2), Math.min(1, dt * 2));
   const lp = pot.userData.ladle; if (lp) lp.rotation.y = (MG.stirBase || 0) - S.spin;   // the real ladle goes round with you
   if (pot.userData.soup) pot.userData.soup.rotation.z -= da * .6;
   const [lo, hi] = stirBand();
   if (Math.abs(S.acc) >= Math.PI * 2){ S.acc = 0;
-    const m = (hi - lo) * .22, grade = S.w >= lo + m && S.w <= hi - m ? 'perfect' : S.w >= lo && S.w <= hi ? 'good' : 'miss';
+    // graded on how long the whole circle took, not the needle's instant reading, so one twitch doesn't spoil a turn
+    const w = 1 / Math.max(S.tt, .05), m = (hi - lo) * .15, grade = w >= lo + m && w <= hi - m ? 'perfect' : w >= lo && w <= hi ? 'good' : 'miss'; S.tt = 0;
+    if (S.n++ === 0 && grade === 'miss') return;   // the first circle includes getting going: never a miss
     if (grade !== 'miss') S.good = (S.good || 0) + 1;
-    stirResult(grade, S.w > hi ? 'fast' : 'slow'); padBurst(50 + Math.cos(a) * 32, 44 + Math.sin(a) * 21, grade); }
+    stirResult(grade, w > hi ? 'fast' : 'slow'); padBurst(50 + Math.cos(a) * 32, 44 + Math.sin(a) * 21, grade); }
   if (S.w > hi && Math.random() < dt * 8) soupSplash(2, false);   // too fast: it slops over
 }
 function drawStirPad(dt){
@@ -3815,7 +3856,7 @@ function drawStirPad(dt){
   pLine(x, lx, ly, 92, 4, '#2B1D1A', 3); pLine(x, lx, ly, 92, 4, '#B0834F'); pLine(x, lx - 1, ly, 91, 4, '#D9AD74');
   pEll(x, lx, ly + 1, 4.5, 3.2, '#2B1D1A'); pEll(x, lx, ly, 3.5, 2.4, '#8E8884'); pRect(x, lx - 2, ly - 1, 2, 1, '#E6E2DE');
   // how fast you're stirring: a little gauge, gold in the middle of the sweet range
-  const gx = 101, gy0 = 9, gh = 62, toY = v => gy0 + gh - clamp(v / 3, 0, 1) * gh, m = (hi - lo) * .22;
+  const gx = 101, gy0 = 9, gh = 62, toY = v => gy0 + gh - clamp(v / 3, 0, 1) * gh, m = (hi - lo) * .15;
   pRect(x, gx - 1, gy0 - 1, 7, gh + 2, '#2B1D1A'); pRect(x, gx, gy0, 5, gh, '#3A302C');
   pRect(x, gx, toY(hi), 5, toY(lo) - toY(hi), 'rgba(150,200,130,.75)'); pRect(x, gx, toY(hi - m), 5, toY(lo + m) - toY(hi - m), '#FFD86B');
   if (S){ const ny = toY(S.w); pRect(x, gx - 2, ny - 1, 9, 3, '#2B1D1A'); pRect(x, gx - 1, ny, 7, 1, '#FFF9EE'); }
@@ -3964,12 +4005,15 @@ function takeCookies(){
   toast('Warm ' + nm + '! Share them with guests, or press F to eat one.');
 }
 
-/* ---- Seasoning: the second half of the soup game. Let go of the ladle after a good stir and the salt comes out by
-   itself, then the herbs: a pinch of each at the right moment. The flavour needle drifts from bland to too salty; a
-   pinch in the gold is perfect, in the green it's fine, past it the pot turns salty. The bowl counts both: the stirring
-   stars and the seasoning (dishTier). ---- */
+/* ---- Seasoning: its own minigame at the salt and herb jars on the hearth (Prop_seasoning). E on the jars while the pot
+   simmers: a pinch of salt, then E again for the herbs. The flavour needle drifts from bland to too salty; a pinch in the
+   gold is perfect, in the green it's fine, past it the pot turns salty. The bowl counts both the stirring stars and the
+   seasoning (dishTier). ---- */
+const SEASON_AT = [.6, .132, -2.09];   // on the hearth stone, right of the pot
 function startSeason(){
-  if (N.pot !== 'cooking' || (N.seasonN || 0) >= 2 || MG.season) return;
+  if (MG.season) return;
+  if (N.pot !== 'cooking'){ SFX.wood(); toast(N.pot === 'ready' ? 'Too late to season this pot. Next time, while it simmers.' : 'Season the pot while it simmers.'); return; }
+  if ((N.seasonN || 0) >= 2){ SFX.wood(); toast('Salt and herbs are in. Any more would be too much.'); return; }
   const c = .5 + R() * .18;
   MG.season = { t:0, kind:(N.seasonN || 0) === 0 ? 'salt' : 'herbs', c, sd:R() * 6, fall:null };
 }
@@ -3991,12 +4035,11 @@ function finishSeason(){
   else if (g === 'salty') popStyled('TOO SALTY', 'Easy on the pinch next time', 'miss');
   else popStyled('A LITTLE BLAND', 'A touch more next time', 'miss');
   for (let i = 0; i < 6; i++) emit(steam, POT_AT[0] + (R() - .5) * .2, .8, POT_AT[2] + .05, (R() - .5) * .2, .3 + R() * .15, .3 + R() * .15, 1.1);
-  if (N.seasonN < 2) setTimeout(startSeason, 650);   // the herbs follow the salt
 }
 function updateSeason(dt){
   const S = MG.season; S.t += dt;
   if (S.fall){ S.fall.t += dt; if (S.fall.t > .55) finishSeason(); return; }
-  if (N.pot !== 'cooking' || Math.hypot(player.pos.x - POT_AT[0], player.pos.z - POT_AT[2]) > 2.8) MG.season = null;
+  if (N.pot !== 'cooking' || Math.hypot(player.pos.x - SEASON_AT[0], player.pos.z - SEASON_AT[2]) > 2.6) MG.season = null;
 }
 function drawSeasonPad(dt){
   const S = MG.season, x = padOpen('season', S && !S.fall ? 'A pinch of ' + (S.kind === 'salt' ? 'salt' : 'herbs') + ' when the needle is in the gold · click or <kbd>E</kbd>' : 'Seasoning');
@@ -4018,6 +4061,15 @@ function drawSeasonPad(dt){
 // A dish's tier: stirring stars plus seasoning. Plain, good or perfect, and guests can tell.
 function dishTier(q, sp){ const score = (q || 0) + Math.max(0, sp || 0) * 1.5 - ((sp || 0) < 0 ? 1 : 0); return score >= 4 ? 'perfect' : score >= 2 ? 'good' : 'plain'; }
 const TIER_WORD = { plain:'Plain', good:'Good', perfect:'Perfect' };
+let seasonProp = null;
+function placeSeasoning(){
+  if (seasonProp || !MODELS.extras) return;
+  const m = extraClone('Prop_seasoning'); if (!m) return;
+  seasonProp = new THREE.Group(); seasonProp.position.set(...SEASON_AT); seasonProp.rotation.y = -.25; seasonProp.add(m); scene.add(seasonProp);
+  m.traverse(o => { if (o.isMesh){ o.castShadow = o.receiveShadow = true; } });
+  mesh(new THREE.BoxGeometry(.34, .2, .22), MAT.invisible, 0, .08, 0, seasonProp, { cast:false });
+  tag(seasonProp, 'season');
+}
 const TIER_LINES = {
   plain:['Warm, at least. Thank you.', 'It is... soup. Thank you.', 'Hot food is hot food. I will not complain.'],
   perfect:['Oh. Oh, this is the best thing I have eaten all winter.', 'Whatever you did to this, never stop doing it.', 'I am going to tell everyone in the valley about this bowl.'],
@@ -4202,6 +4254,7 @@ function updateJuice(dt, t){
   updateScoop(dt); updateOpenSign(dt);
   if (typeof drift !== 'undefined' && drift.userData.ty != null){ drift.scale.y += (drift.userData.ty - drift.scale.y) * Math.min(1, dt * 10); }
   if (!coatTree) placeCoatTree();   // once the furniture models are in
+  if (!seasonProp) placeSeasoning();
   if (shovelProp) shovelProp.visible = !(G && G.hasShovel);
 }
 // put the axe back on its block, or the shovel back by the door: you can always take them again
@@ -7612,14 +7665,14 @@ prop('path', g => {
   mesh(new THREE.BoxGeometry(4.2, .02, .8), m, -1.0, 0, 5.55, g);   // (the row of snow lumps along its edge was taken out: Kevin found it odd)
 });
 prop('sled', g => {   // a freight sled with bunks and stakes (build_decor.py), loaded with the same bark logs as the woodpile
-  g.position.set(1.9, 0, 7.0); g.rotation.y = .6;
+  g.position.set(-3.2, 0, 6.5); g.rotation.y = Math.PI / 2;   // parked in front of the woodpile, off the path
   const m = decorClone('Decor_woodsled'); if (m) g.add(m);
   const log = itemClone('Item_log'); if (!log) return;
   [[-.11, .25, .4], [.11, .25, 1.9], [0, .44, 3.1]].forEach(([x, y, r], i) => {   // two on the deck, one nested on top, lying lengthwise between the stakes (Item_log is long in x)
     const l = log.clone(true); l.rotation.set(r, Math.PI / 2 + (i - 1) * .04, 0, 'YXZ'); l.scale.set(1.5, .95, .95); l.position.set(x, y, .12 + (i - 1) * .03); g.add(l); });
 });
 
-propCollider('sled', 1.55, 2.25, 6.6, 7.4);
+propCollider('sled', -3.7, -2.4, 6.2, 6.8);
 const OVEN_AT = [1.02, .14, -2.18];
 prop('cookies', g => {
   const oven = new THREE.Group(); oven.position.set(...OVEN_AT); oven.rotation.y = -.4; g.add(oven);
@@ -10645,6 +10698,8 @@ function promptFor(id){
     const next = basketDish([...b, k]);
     return ['Add ' + I.word, who.length ? '⚠ ' + who.join(' & ') + " can't eat this" : next ? 'makes ' + RECIPES[next].name.toLowerCase() + (b.length + 1 < 3 && RECIPE_PARTS[next].extra && ![...b, k].includes(RECIPE_PARTS[next].extra) ? ' · ' + RECIPE_PARTS[next].extra + ' optional' : '') : b.length ? 'with ' + ingsWord(b) : G.stock + ' baskets left'];
   }
+  if (id === 'season'){ if (MG.season) return null; const n = N.seasonN || 0;
+    return N.pot !== 'cooking' ? ['Salt and herbs', 'season a pot while it simmers', true] : n >= 2 ? ['Seasoned', 'salt and herbs are in', true] : ['Add a pinch of ' + (n ? 'herbs' : 'salt'), 'right as the flavour peaks']; }
   if (id && id.startsWith('pile')){ const P = PILES[+id.slice(4)]; if (!P || P.lvl <= 0) return null;
     const n = Math.ceil(P.lvl / .25 - .01); return G.hasShovel ? ['Hold', 'something might be buried'] : ['A big drift of snow', 'The shovel leans by the front door', true]; }
   if (id && id.startsWith('snow')){ const c = SNOWCELLS[+id.slice(4)]; if (!c || !snowUnderAim()) return null;   // bare boards under the crosshair: nothing to dig
@@ -10778,6 +10833,7 @@ function interactNow(byKey){
   if (CAT.carried && !(id && id.startsWith('guest'))){ putDownCat(); toast(G.catName + ' hops down and shakes herself off.'); return; }
   if (player.seat && (!id || id.startsWith('seat'))){ standUp(); return; }
   if (!id){ if (!byKey && holding('shovel') && isOutside() && player.pitch < -.15) startScoop(null); return; }
+  if (id === 'season'){ startSeason(); return; }
   if (id === 'bell'){ if (G.gifts.bell && !N.bellRung) ringBell(); else SFX.wood(); return; }
   if (id.startsWith('win')){ const F = FROST[+id.slice(3)]; if (F && F.level > .03) toast('Hold the left mouse button on the glass and drag the cloth across it.'); return; }
   if (id === 'pond'){ if (!G.hasRod){ toast("You'll need a rod. Ada's rests on the rack at the head of the dock."); SFX.wood(); return; } if (!FISH.on){ N.sel = 'rod'; refreshHands(); startFishing(); } return; }
@@ -12616,9 +12672,9 @@ const TUT = [
     at:() => N.veg ? POT_AT : PANTRY_AT, glow:() => N.veg ? 'pot' : 'ing_' + (SOUP_NEED()[0] || 'potato'),
     done:() => N.pot !== 'empty', praise:'It cooks while the fire is hot. Every recipe you know is on the board by the pantry.' },
   { goal:'Stir the soup',
-    hint:() => MG.stir ? 'Slow, even circles with the mouse · let go after a few good turns' : 'Look at the pot and hold ' + USE + ', then move the mouse round in circles',
+    hint:() => MG.stir ? 'Slow, even circles with the mouse · let go when you like' : 'Look at the pot and hold ' + USE + ', then move the mouse round in circles',
     at:() => POT_AT, glow:() => 'pot', done:() => N.stirred || N.pot !== 'cooking',
-    praise:() => N.stirred ? 'A good stir brings out the salt, then the herbs. Click for a pinch of each when the needle is in the gold.' : '' },
+    praise:() => N.stirred ? 'Now season it: the salt and herb jars sit beside the pot. A pinch of each when the needle is in the gold.' : '' },
   { goal:() => anyKnocking() || N.doorOpen ? 'Someone is knocking. Let them in' : 'Wait for your first traveler',
     start:() => { const g = guests.find(g => g.state === 'none'); if (g && g.knockAt === Infinity) g.knockAt = N.time + 4; },
     hint:() => N.doorOpen ? 'They will come in and find a seat' : anyKnocking() ? 'Open the front door · ' + USE : guests.some(g => g.approach) ? 'Someone is coming up the path' : 'Keep the fire going. Someone is on the way',
@@ -13226,7 +13282,7 @@ function nbDrawRecipe(x, k, side){
   P.core.forEach(i => nbIngredient(x, i, false, has, left, right, row++)); nbIngredient(x, P.extra, true, has, left, right, row++);
   if (!has) return;
   nbHead(x, 'How', left, nbRule(row), w + .3); row++;
-  const steps = [...(k === 'fishstew' ? ['Catch a fish off the dock.'] : []), 'E on each one at the pantry.', 'E on the pot to tip them in.', 'Hold E on the pot, circle the mouse.', 'Let go. Click on gold: salt, herbs.', 'E on the pot for a bowl.', 'E on a guest to serve it.'];
+  const steps = [...(k === 'fishstew' ? ['Catch a fish off the dock.'] : []), 'E on each one at the pantry.', 'E on the pot to tip them in.', 'Hold E on the pot, circle the mouse.', 'E on the jars by the pot: salt, herbs.', 'E on the pot for a bowl.', 'E on a guest to serve it.'];
   row = nbSteps(x, steps, left, right, row);
   const who = guests.filter(g => g.data.likes === k && pending(g).includes('food') && g.state !== 'none').map(g => g.data.name);
   const avoid = guests.filter(g => g.avoid && pending(g).includes('food') && ING[P.extra].avoid === g.avoid.key && g.state !== 'none').map(g => g.data.name);
@@ -14306,7 +14362,7 @@ const GUIDE = () => [
   ['Getting around', KEY('W A S D') + ' walk · ' + KEY('Mouse') + ' look · ' + KEY('E') + ' or click to use · ' + KEY('Q') + ' or scroll to switch what you hold · ' + KEY('X') + ' empty your hands · ' + KEY('G') + ' drop a crate or log, or set the lantern down'],
   ['The fire', 'Look at the fire and press ' + KEY('E') + ' to add firewood. The fire warms the cabin, and the cabin warms you and your guests.'],
   ['Firewood', 'Take a log from the porch woodpile and set it on the chopping block. Hold ' + KEY('E') + ' with the axe and let go on the gold.'],
-  ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. Stir it in circles with the ladle; when you let go after a good stir, the salt and then the herbs come out, a pinch of each when the needle is in the gold. A bowl is plain, good or perfect from both. Your notebook (J) lists every recipe you know.'],
+  ['Cooking', 'Take ingredients from the pantry shelves, then tip the basket into the pot. Soup is a potato and a carrot. Stir it in circles with the ladle. Then season it at the salt and herb jars beside the pot: a pinch of each when the needle is in the gold. A bowl is plain, good or perfect from both. Your notebook (J) lists every recipe you know.'],
   ['Guests', 'Open the door when someone knocks. Look at a guest to see what they want. Ladle a bowl and bring it to them.'],
   ['Wishes', 'Some guests also want a quilt, cocoa, company, a cookie or ' + G.catName + '. Look at them for how to help.', ['wishes']],
   ['Northern lights', 'On clear and calm nights the northern lights may come out over the pass. Step into the yard and look up. Guests who are sitting about put their coats on and go out to watch, and they rate the night higher for it.'],
