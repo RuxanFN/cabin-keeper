@@ -342,6 +342,16 @@ func _ready() -> void:
 			for j in 4:
 				var w := inn.to_global(Vector3(4.0 + ki * 0.45 + (0.08 if j % 2 else -0.08), 0, 7.2 + j * 0.35))
 				np.print_at(kinds[ki], w.x, w.z, inn.global_rotation.y, -1.0 if j % 2 else 1.0, 1.0)
+		if OS.get_environment("QA_TRAIL") != "":   # a keeper's walk curving over the open west yard, and a bear's beside it (SnowTrails)
+			for j in 9:
+				var t := j / 8.0
+				var c := Vector3(-6.0 + t * 4.5, 0, 10.5 - sin(t * PI) * 1.2)
+				var yaw := inn.global_rotation.y - PI / 2.0 + cos(t * PI) * 0.5
+				var side := -1.0 if j % 2 else 1.0
+				var w := inn.to_global(c + Vector3(0, 0, 0.1 * side))
+				np.print_at("boot", w.x, w.z, yaw, side, 1.0)
+				var b := inn.to_global(c + Vector3(0.3, 0, 1.1 + 0.14 * side))
+				np.print_at("paw", b.x, b.z, yaw, side, 1.0)
 	for v in views:
 		var eye := inn.to_global(Vector3(v[1][0], v[1][1], v[1][2]))
 		var tgt := inn.to_global(Vector3(v[2][0], v[2][1], v[2][2]))

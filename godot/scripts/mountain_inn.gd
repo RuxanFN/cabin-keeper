@@ -38,6 +38,10 @@ func _ready() -> void:
 	$Inn.add_child(RoofSnow.new())   # 2.0: clumps of snow slide off the roof now and then (rigid bodies)
 	ChimneySmoke.chimney($Inn)   # storybook smoke puffs from the chimney (port PR 15)
 	_ground()
+	var trails := SnowTrails.new()   # 2.0: the yard snow dents under every foot and fills back in (80.lv Frost Kin snow)
+	add_child(trails)
+	if "--check" in args:
+		_check_trails.call_deferred(trails)
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
 	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
@@ -178,6 +182,15 @@ func _ground() -> void:
 			if box.position.z < YardFence.FZ1 and box.position.x < YardFence.FX and box.end.x > -YardFence.FX:
 				push_error("CHECK FAILED: %s reaches into the fenced yard (%s)" % [mi.name, box])
 				get_tree().quit(1)
+
+
+func _check_trails(trails: SnowTrails) -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame   # the yard's colliders are in
+	var bad := trails.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
+	if bad != "":
+		push_error("CHECK FAILED: snow trails: " + bad)
+		get_tree().quit(1)
 
 
 func _pines() -> void:

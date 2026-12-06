@@ -221,6 +221,9 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, z), Vector3(x, -1.0, z)))
 		if hit.is_empty():
 			return false
+		if SnowTrails.inst and String(hit.collider.name).begins_with("Yard_terrain"):   # the yard's own snow: a real dent in the trail map
+			SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc)
+			return true
 		y = hit.position.y
 	var i: int = d.idx % N
 	d.idx += 1
@@ -274,6 +277,8 @@ func step(at: Vector3, k: float) -> void:
 
 ## Shovelled: the snow, and any prints in it, are gone (world x0..x1, z0..z1).
 func clear_rect(x0: float, x1: float, z0: float, z1: float) -> void:
+	if SnowTrails.inst:
+		SnowTrails.inst.clear_rect(x0, x1, z0, z1)
 	for k in kinds:
 		var d: Dictionary = kinds[k]
 		for i in N:
@@ -287,6 +292,9 @@ func clear_rect(x0: float, x1: float, z0: float, z1: float) -> void:
 
 func live() -> int:
 	var n := 0
+	if SnowTrails.inst:
+		for k in kinds:
+			n += SnowTrails.inst.live_count(k)
 	for k in kinds:
 		for i in N:
 			if kinds[k].fade[i] < 1.0:
@@ -295,7 +303,7 @@ func live() -> int:
 
 
 func count_of(kind: String) -> int:
-	var n := 0
+	var n: int = SnowTrails.inst.live_count(kind) if SnowTrails.inst else 0
 	for i in N:
 		if kinds[kind].fade[i] < 1.0:
 			n += 1
