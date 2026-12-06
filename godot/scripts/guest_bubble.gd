@@ -28,7 +28,7 @@ func _init(g: Guest = null) -> void:
 
 
 func _ready() -> void:
-	_font = load("res://assets/fonts/silkscreen-latin-400-normal.woff2") as Font
+	_font = load(UiStyle.UI_700) as Font   # 1.0 guestSays: 700 26px Nunito, not the pixel font
 	if _icons.is_empty():
 		for n in D.NEED_PX.values() + D.DISH_PX.values() + ["bowl", "onion", "mushroom", "milk", "potato"]:
 			_icons[n] = load("res://assets/px/%s.png" % n)
@@ -168,7 +168,7 @@ func _icon(icon: String, at: Vector2) -> void:
 
 
 func _paint_speech() -> void:
-	var size := 20
+	var size := 26
 	var lines := _wrap(speech_text, 440.0, size)
 	var w := 36.0
 	for l in lines:
@@ -184,7 +184,7 @@ func _paint_speech() -> void:
 		var part: String = lines[i].substr(0, left)
 		left -= lines[i].length() + 1
 		var lw := _font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		_pen.draw_string(_font, Vector2(256.0 - lw / 2.0, bot - h + 7.0 + i * 30.0 + size), part, HORIZONTAL_ALIGNMENT_LEFT, -1, size, INK)
+		_pen.draw_string(_font, Vector2(256.0 - lw / 2.0, bot - h + 7.0 + i * 30.0 + _font.get_ascent(size)), part, HORIZONTAL_ALIGNMENT_LEFT, -1, size, INK)
 
 
 func _wrap(text: String, width: float, size: int) -> Array:

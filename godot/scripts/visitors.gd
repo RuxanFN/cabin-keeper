@@ -15,7 +15,7 @@ const COSTUMES := {   ## 1.0 COSTUMES: `keep` shows only those base parts, `hide
 	"snowman": {"keep": "^(Scarf|ScarfTail)$"},
 	"mailman": {"hide": "^(Button\\d|CoatPlacket)"},
 }
-const FONT := preload("res://assets/fonts/silkscreen-latin-400-normal.woff2")
+const SAY_FONT := preload("res://assets/fonts/nunito-latin-700-normal.woff2")
 
 var inn: Node3D
 var auto_start := true
@@ -398,7 +398,7 @@ class Say extends Label3D:
 	var _left := 0.0
 
 	func _init() -> void:
-		font = FONT
+		font = SAY_FONT   # 1.0 speaks in 700 Nunito, like the guests' bubbles
 		font_size = 28
 		pixel_size = 0.0045
 		outline_size = 10

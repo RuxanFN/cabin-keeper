@@ -536,6 +536,8 @@ func _hold_shovel() -> void:
 	if n.get("sel") != "shovel" or n.get("handsFree", false):
 		n["sel"] = "shovel"
 		n["handsFree"] = false
+	if _scoop.is_empty():
+		n["clickUsed"] = true   # this click dug, so letting go does not also use what you look at (1.0 shovelPress)
 	start_scoop()
 
 

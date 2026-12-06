@@ -872,6 +872,7 @@ func _input(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not GameState.ui_open \
 				and n.get("blockLog", false) and holding_axe() and _swing.is_empty() and _near_block():
 			raise_axe(false)
+			n["clickUsed"] = true   # 1.0 chopPress: the press raised the axe, so letting go chops instead of using something
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k := 0.07 * float(GameState.settings.get("sens", 1.0)) * 2.0

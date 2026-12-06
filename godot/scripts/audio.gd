@@ -85,7 +85,6 @@ func _ready() -> void:
 	fp.queue_free()
 	add_child(_fire)
 	_wind = _loop_player(BAKED + "wind_loop.wav", "Ambience")
-	GameState.hour_struck.connect(clock_strike)
 	apply_volumes()
 
 
@@ -159,6 +158,9 @@ static func _silent_run() -> bool:
 	return false
 
 
+var _log := OS.get_environment("SFX_LOG") != ""   ## dev: print every sound as it plays
+
+
 ## 1.0 comboNote(n, perfect) and jackpotSound, baked by tools/bake_sfx.mjs; every minigame rings them.
 func combo(n: int, perfect := false) -> void:
 	play(("combop" if perfect else "combo") + str(clampi(n, 0, 14)))
@@ -174,6 +176,8 @@ func jackpot() -> void:
 func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", size := 4.0) -> void:
 	played[sound] = int(played.get(sound, 0)) + 1
 	last = sound
+	if _log:
+		print("SFX %.1f %s vol %.2f bus %s" % [Time.get_ticks_msec() / 1000.0, sound, vol, bus])
 	var n: int = int(index.get(sound, 0))
 	if n == 0:
 		return
@@ -242,6 +246,8 @@ func voice(base := 440.0) -> void:   ## 1.0 SFX.voice(base): a talking blip on t
 
 
 ## The wall clock: 1.0 clockStrike, a G note and its octave, once a second and a bit, `count` times.
+## Not heard in 2.0 (Christian, 2026-12-05): the bare sine G, repeated every hour and every ~40 s through the fast
+## afternoon, read as a lone creepy note. `GameState.hour_struck` still fires for everything else that listens.
 func clock_strike(count: int) -> void:
 	var v := (0.25 if _outside() else 1.0)
 	for i in count:
@@ -270,6 +276,24 @@ func _outside() -> bool:
 		return false
 	var q := inn.to_local(cam.global_position)
 	return Fire.outside_at(q.x, q.z)
+
+
+## 1.0 nextRecordName/nextRecord: E on the record player puts on the next track, saying which.
+## shortcut: cycles the three mp3 tracks only; 1.0 also has three generated songs between them, not ported to 2.0.
+const TRACK_NAMES := ["Cozy winter", "Lofi winter", "Winter morning"]
+
+
+func next_record_name() -> String:
+	return TRACK_NAMES[posmod(_track + 1, TRACKS.size())]
+
+
+func next_record() -> String:
+	_play_track(_track + 1)
+	return TRACK_NAMES[_track]
+
+
+func track_name() -> String:
+	return TRACK_NAMES[_track] if _track >= 0 else ""
 
 
 func start_music() -> void:

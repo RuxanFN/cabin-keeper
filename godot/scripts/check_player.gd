@@ -149,6 +149,16 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	menu.open()
 	if not get_tree().paused or not GameState.ui_open:
 		return "the pause menu did not pause"
+	var ticks0: int = Sfx.played.get("tick", 0)
+	var nbtn := 0
+	for b in menu.find_children("*", "BaseButton", true, false):   # every menu button clicks (1.0 has no menu sound; 2.0 asked for one)
+		if not (b as BaseButton).pressed.is_connected(menu._click):
+			return "pause menu button '%s' has no click sound" % b.name
+		nbtn += 1
+	menu._settings_btn.pressed.emit()
+	menu.settings_panel.back.emit()
+	if Sfx.played.get("tick", 0) - ticks0 < 1 or nbtn < 4:
+		return "pause menu click: %d ticks for Settings, %d buttons" % [Sfx.played.get("tick", 0) - ticks0, nbtn]
 	menu.sliders["sens"].value = 1.7
 	menu.sliders["fov"].value = 80.0
 	menu.sliders["bob"].value = 0.25

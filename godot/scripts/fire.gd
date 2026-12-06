@@ -53,6 +53,7 @@ func _keep_light_in() -> void:
 
 
 func _ready() -> void:
+	add_to_group("fire")
 	_light = get_parent().get_node("Hearth")
 	_keep_light_in()
 	_light_home = _light.position
@@ -195,6 +196,8 @@ func set_door(open: bool) -> void:
 	_door_block.collision_layer = 0 if open else DOOR_BLOCK
 	if _door_swing:
 		_door_swing.keeper_open = open
+	if open:   # 1.0 toggleDoor: whoever is knocking walks in through the open door
+		get_tree().call_group("guests_mgr", "let_in")
 
 
 # ---------------------------------------------------------------- the sim (1.0 simulate)

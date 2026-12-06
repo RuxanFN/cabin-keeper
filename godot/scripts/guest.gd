@@ -573,6 +573,8 @@ func approach_door(dt: float) -> void:
 	waited = true
 	state = "knocking"
 	next_knock = 0.0
+	if GameState.n.get("doorOpen", false):   # 1.0: the door's already open for them, so they come straight in
+		mgr.let_in()
 
 
 ## Let in: the way to the seat (1.0 arriveKnocking, for one guest).
@@ -699,6 +701,8 @@ func _arriving(dt: float) -> void:
 	visible = true
 	if not walk_done:
 		walk_done = path_walk(dt, 0.9)
+		if position.z > 3.12:
+			position.y = 0.07   # still on the porch boards (the door wall is at z 3.08)
 		if not walk_done:
 			return
 	var s: Dictionary = mgr.seat(seat)

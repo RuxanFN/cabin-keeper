@@ -49,7 +49,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			_lmb_down = true
 		elif _lmb_down:
 			_lmb_down = false
-			if _target and GameState.n.get("sel", "") not in ["shovel", "axe"]:   # those dig and swing on the press
+			var used: bool = GameState.n.get("clickUsed", false)   # the shovel dug or the axe rose on this press (1.0 shovelPress/chopPress)
+			GameState.n["clickUsed"] = false
+			if _target and not used:
 				get_viewport().set_input_as_handled()
 				qa_clicks += 1
 				_target.interact(self)

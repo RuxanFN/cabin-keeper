@@ -13,6 +13,28 @@ func _ready() -> void:
 		var u := _usable(s[0], 1.2)
 		u.label = func(): return "E: stand up" if _sitting() else "E: sit down"
 		u.used.connect(_seat.bind(s, u))
+	var rec := _usable(Vector3(3.55, 0, -2.35), 1.4)   # 1.0 'record': Teodor's record player by the bed switches the music
+	rec.pick_height = 1.0
+	rec.pick_radius = 0.4
+	rec.label = func(): return ("E: Play the next record (%s)" % Sfx.next_record_name()) if has_record() else ""
+	rec.used.connect(func(_p): play_next_record())
+
+
+static func has_record() -> bool:
+	return bool(GameState.g.get("gifts", {}).get("record", false)) or "--all-up" in OS.get_cmdline_user_args()
+
+
+## 1.0 case 'record': a wooden clunk, "Now playing", and every seated guest who wanted music has it.
+func play_next_record() -> String:
+	if not has_record():
+		return ""
+	Sfx.play("wood")
+	var name := Sfx.next_record()
+	get_tree().call_group("hud", "note", "Now playing: " + name)
+	for g in get_tree().get_nodes_in_group("guests"):
+		if g is Guest and (g.state == "sitting" or g.state == "fed"):
+			g.need_done("music")
+	return name
 
 
 func _usable(at: Vector3, radius: float) -> Usable:

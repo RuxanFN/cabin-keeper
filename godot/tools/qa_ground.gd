@@ -20,6 +20,10 @@ func _ground(at: Vector3, skip: Array) -> float:
 	return INF
 
 
+func ps_open_door(fire: Node) -> void:   # as the keeper's E on the door does
+	fire.toggle_door()
+
+
 static func _rel(n: Node3D, top: Node3D) -> Transform3D:
 	var t := Transform3D.IDENTITY
 	while n != null and n != top:
@@ -105,6 +109,65 @@ func _ready() -> void:
 		print("QA CLOCK paused: %.2f s of night in 2 real s" % (float(n.time) - t1))
 		GameState.ui_open = false
 		NightClock.hold = hour
+	if OS.get_environment("QA_DOOR") != "":   # a guest knocks, the keeper opens the door, the guest walks in through the doorway
+		var gm: Guests = get_parent().find_children("*", "", true, false).filter(func(c): return c is Guests)[0]
+		var fire: Node = get_tree().get_first_node_in_group("fire")
+		fire.set_door(false)
+		GameState.n["open"] = true
+		NightClock.hold = 21.0
+		var ch: Cheats = Cheats.new()
+		get_tree().root.add_child(ch)
+		await get_tree().process_frame
+		ch._who.select(0)
+		ch._press("spawn")
+		var g: Guest = gm.guests[gm.guests.size() - 1]
+		for i in 900:
+			if g.state == "knocking":
+				break
+			await get_tree().create_timer(0.1).timeout
+		print("QA DOOR knocking %s at %s door open %s" % [g.state == "knocking", g.position, GameState.n.doorOpen])
+		var hinge: Node3D = fire._door_swing.hinge
+		print("QA DOOR hinge at %s (inn %s)" % [hinge.global_position, inn.to_local(hinge.global_position)])
+		var cam := Camera3D.new()
+		cam.fov = 60
+		get_parent().add_child(cam)
+		cam.look_at_from_position(inn.to_global(Vector3(3.6, 1.6, 6.2)), inn.to_global(Vector3(2.0, 1.0, 3.2)))
+		cam.make_current()
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud is CanvasItem:
+			hud.visible = false
+		await _snap("door_0_knock.png")
+		ps_open_door(fire)
+		print("QA DOOR after open: %s" % g.state)
+		var last := g.position
+		var maxjump := 0.0
+		var shot := 0
+		var t := 0.0
+		while g.state == "arriving" and t < 40.0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			var d := Vector2(g.position.x - last.x, g.position.z - last.z).length()
+			if d > maxjump:
+				maxjump = d
+				print("QA DOOR step %.3f at %s t %.2f vis %s sit_a %s" % [d, g.position, t, g.visible, g.sit_a != null])
+			if (shot == 0 and absf(g.position.z - 3.3) < 0.25) or (shot == 1 and g.position.z < 2.6):
+				print("QA DOOR pass z %.2f x %.2f y %.3f hinge rot %.2f" % [g.position.z, g.position.x, g.position.y, hinge.rotation.y])
+				await _snap("door_%d.png" % (shot + 1))
+				shot += 1
+			last = g.position
+		print("QA DOOR end state %s after %.1f s, largest step per frame %.3f m" % [g.state, t, maxjump])
+		await _snap("door_3_seated.png")
+		g.say("Oh, it's lovely and warm in here. Thank you for letting me in!")   # the speech bubble in 1.0's Nunito
+		var say := Visitors.Say.new()
+		inn.add_child(say)
+		say.position = g.position + Vector3(-0.9, 1.6, 0.6)
+		say.say(["A polar bear huffs at the steps."])
+		cam.look_at_from_position(inn.to_global(g.position + Vector3(0.4, 1.9, 2.4)), inn.to_global(g.position + Vector3(-0.3, 1.7, 0)))
+		cam.make_current()
+		await get_tree().create_timer(3.0).timeout
+		await _snap("say_bubble.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("QA_SHOVEL") != "":   # the keeper digs the path with the real scoop: snow on the blade, the HOLD bar, the finish
 		var ps: PorchSnow = inn.get_node("PorchSnow")
 		var pl: Node3D = get_parent().get_node("Player")

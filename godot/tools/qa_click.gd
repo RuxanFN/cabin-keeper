@@ -23,6 +23,11 @@ func go() -> void:
 	player = get_tree().get_first_node_in_group("player")
 	GameState.ui_open = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if OS.get_environment("QA_SEL") != "":   # click while holding a tool (shovel, axe): 1.0 still uses what you look at
+		GameState.g["hasShovel"] = true
+		GameState.g["hasAxe"] = true
+		GameState.n["sel"] = OS.get_environment("QA_SEL")
+		GameState.n["handsFree"] = false
 	var tried := 0
 	var changed := 0
 	for n in get_tree().get_nodes_in_group("interactables"):

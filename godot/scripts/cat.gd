@@ -1234,17 +1234,7 @@ func hearts(at: Vector3) -> void:
 
 
 func spawn_z(at: Vector3) -> void:
-	var l := Label3D.new()
-	l.text = "z"
-	l.font_size = 48
-	l.pixel_size = .004
-	l.modulate = Color("#F7E6CF")
-	l.outline_size = 8
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.top_level = true
-	add_child(l)
-	l.global_position = at
-	_fx.append({"n": l, "v": Vector3(.04, .12, 0), "life": 2.4, "max": 2.4})
+	SleepZ.spawn(self, at, 0.65)   # 1.0 spawnZ(..., .65)
 
 
 func _fx_step(dt: float) -> void:
