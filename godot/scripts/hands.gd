@@ -18,6 +18,8 @@ const SEATS_FP := {
 	"axe": {"part": "Wrap", "toward": "AxeHead", "at": 0.35},      # the leather-wrapped grip, low on the handle
 	"rod": {"part": "RodCork", "toward": "RodBlank", "at": 0.45, "wrist": 0.65},
 	"lantern": {"part": "LanternBail", "top": true, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
+	"log": {"part": "LogBark", "side": true},          # a fist round the near side of the log
+	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood (the mesh is SplitWood, its nodes Split0-2)
 }
 
 static var _roots := {}   ## items / extras glTF scenes, instanced once and cloned from
@@ -484,6 +486,7 @@ func _build(key: String) -> Node3D:
 			if o == null:
 				return null
 			o.scale = Vector3.ONE * 0.62
+			o.rotation_order = EULER_ORDER_XYZ   # 1.0's rotation.set() is Three.js XYZ order; Godot's default YXZ turned it the wrong way
 			o.rotation = Vector3(0.3, 0.9, 0.25)
 			o.position = Vector3(0.02, -0.05, 0.02)
 			g.add_child(o)
@@ -492,6 +495,7 @@ func _build(key: String) -> Node3D:
 			if fw == null:
 				return null
 			fw.scale = Vector3.ONE * 0.6
+			fw.rotation_order = EULER_ORDER_XYZ   # 1.0's rotation.set() is Three.js XYZ order; Godot's default YXZ turned it the wrong way
 			fw.rotation = Vector3(0.35, 0.95, 0.3)
 			fw.position = Vector3(0.02, -0.04, 0.05)
 			g.add_child(fw)
@@ -558,11 +562,6 @@ func _build_shovel(g: Node3D) -> bool:
 ## Mittens for what was just built (1.0 addArms).
 func _dress(g: Node3D, key: String) -> void:
 	if carried.has(key):
-		return
-	if key == "log" or key == "wood":   # carried in the right fist (1.0 HANDS.log / HANDS.firewood)
-		var la := _make_arm({"at": Vector3(0.07, -0.04, 0.06) if key == "log" else Vector3(0.06, -0.04, 0.07), "dir": Vector3(0.5, -0.45, 0.8), "roll": 1.5, "pose": "grip"}, false)
-		if la:
-			g.add_child(la)
 		return
 	if g.has_meta("arms"):   # on the held group, not the shovel: the forearms keep reaching back to the shoulders (_shovel_pose)
 		for spec in g.get_meta("arms"):
@@ -663,8 +662,11 @@ func _aim_arm(m: Node3D, at: Vector3, dir: Vector3, along: Vector3, palm_up: boo
 	var flip := (up.dot(back) < 0.0) if back != null else ((up.y < 0.0) != palm_up)   # back of the hand up (palm up when carrying from below)
 	if flip:
 		r = Quaternion(d, ang + PI)
-	m.quaternion = r * qq
-	m.position = at + (m.quaternion * Vector3.UP) * (-0.01 if palm_up else 0.015) * k
+	var rot := r * qq
+	# The whole basis, scale included: on the mirrored left arm (scale.x < 0) setting `quaternion` made Godot re-read its
+	# scale as (-k, -k, -k), so every frame after the first the left mitten turned upside down off the shovel shaft.
+	m.basis = Basis(rot) * Basis.from_scale(Vector3(-k if m.basis.determinant() < 0.0 else k, k, k))
+	m.position = at + (rot * Vector3.UP) * (-0.01 if palm_up else 0.015) * k
 
 
 ## A fist on a tool handle, thumb toward the working end, the handle straight through the curl, the forearm running back
@@ -684,10 +686,21 @@ func _grip_frame(to_head: Vector3, to_shoulder: Vector3, wrist := 0.0, prev = nu
 	return Basis(X, Z.cross(X), Z)
 
 
+## The meshes of a held model's part: 1.0 matched the mesh's own name as well as its node's (Three names a mesh object
+## after its glTF mesh), so the firewood's Split0-2 nodes are found by their mesh, (items_)SplitWood.
+static func _parts(host: Node3D, prefix: String) -> Array:
+	var out := []
+	for m in host.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if String(mi.name).begins_with(prefix) or (mi.mesh and (mi.mesh.resource_name.begins_with(prefix) or mi.mesh.resource_name.contains("_" + prefix))):
+			out.append(mi)
+	return out
+
+
 func _box(host: Node3D, prefix: String) -> AABB:
 	var box := AABB()
 	var first := true
-	for m in host.find_children(prefix + "*", "MeshInstance3D", true, false):
+	for m in _parts(host, prefix):
 		var mi := m as MeshInstance3D
 		var b: AABB = _rel(mi, host) * mi.get_aabb()
 		box = b if first else box.merge(b)
@@ -718,10 +731,23 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 	elif S.has("toward"):
 		along = (_box(host, S.toward).get_center() - c).normalized()
 		at = c + along * (-(S.at - 0.5) * sz.length() * 0.5)
-	else:   # shortcut: the top of the part's box, not a ray onto the mesh
-		at = Vector3(c.x, B.end.y, c.z)
+	elif S.get("top", false) or S.get("side", false):
+		# a ray at the part (down onto a handle's top, or in from the right onto a log's side) finds the real surface
+		var side: bool = S.get("side", false)
+		var from := Vector3(B.end.x + 0.3, c.y - sz.y * 0.1, c.z + sz.z * 0.08) if side else Vector3(c.x, B.end.y + 0.3, c.z)
+		var dir_l := Vector3.LEFT if side else Vector3.DOWN
+		var hit = _ray_part(host, S.part, from, dir_l)
+		at = hit if hit != null else (Vector3(B.end.x, c.y, c.z) if side else Vector3(c.x, B.end.y, c.z))
+		if side:
+			at.x += 0.018   # the fist's middle just outside the bark, fingers round it
+			along = Vector3.UP if sz.y >= sz.z else Vector3.BACK
+		else:
+			along = Vector3.RIGHT if sz.x >= sz.z else Vector3.BACK
+	else:
+		at = Vector3(c.x, B.position.y - 0.006, c.z)
 		along = Vector3.RIGHT if sz.x >= sz.z else Vector3.BACK
-	var sh_pt: Vector3 = _rel(host, null).affine_inverse() * (S.get("shoulder", ARM_SHOULDER) - HAND_REST)
+	# In the held group's frame, as 1.0 (it dressed the group before parenting it); the group is already under the camera here.
+	var sh_pt: Vector3 = _rel(host, g.get_parent() as Node3D).affine_inverse() * (S.get("shoulder", ARM_SHOULDER) - HAND_REST)
 	var spec := {"at": at, "dir": S.armDir if S.has("armDir") else sh_pt - at, "along": along, "pose": "grip", "palm_up": false}
 	if back != null:
 		spec["back"] = back
@@ -730,6 +756,22 @@ func _seat_spec(g: Node3D, host: Node3D, S: Dictionary) -> Dictionary:
 	if S.has("toward"):
 		spec["to_head"] = true
 	return spec
+
+
+## The nearest hit of a ray (host frame) on the meshes named `prefix*` under `host`, or null.
+func _ray_part(host: Node3D, prefix: String, from: Vector3, dir: Vector3):
+	var best = null
+	var bd := INF
+	for m in _parts(host, prefix):
+		var mi := m as MeshInstance3D
+		var xf := _rel(mi, host)
+		var f := mi.mesh.get_faces()
+		for i in range(0, f.size() - 2, 3):
+			var h = Geometry3D.ray_intersects_triangle(from, dir, xf * f[i], xf * f[i + 1], xf * f[i + 2])
+			if h != null and from.distance_to(h) < bd:
+				bd = from.distance_to(h)
+				best = h
+	return best
 
 
 ## Last step: push the mitten straight at the part until it's touching (no gap, not sunk in).
@@ -743,7 +785,7 @@ func _seat_contact(host: Node3D, arm: Node3D, S: Dictionary) -> void:
 	var mc := mb.get_center()
 	var best := Vector3.ZERO
 	var bd := INF
-	for m in host.find_children(S.part + "*", "MeshInstance3D", true, false):
+	for m in _parts(host, S.part):
 		var mi := m as MeshInstance3D
 		var xf := _rel(mi, host)
 		var f := mi.mesh.get_faces()
@@ -755,7 +797,7 @@ func _seat_contact(host: Node3D, arm: Node3D, S: Dictionary) -> void:
 				best = q
 	if bd == INF:
 		return
-	var want := minf(mb.size.x, minf(mb.size.y, mb.size.z)) * 0.42
+	var want := minf(mb.size.x, minf(mb.size.y, mb.size.z)) * (0.12 if S.get("side", false) else 0.42)   # a handle meets the mitten's surface; a log sits deep in the fist
 	arm.position += (best - mc).normalized() * (bd - want)
 
 

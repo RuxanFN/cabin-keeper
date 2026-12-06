@@ -72,6 +72,8 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # as the inn scene (PERF.md): 2 cascades to 45 m, the title drew 8,000 calls at 40 fps
+	sun.directional_shadow_max_distance = 45.0
 	add_child(sun)
 	add_child(YARD.instantiate())
 	var inn := INN.instantiate()
@@ -88,34 +90,13 @@ func _build_world() -> void:
 	ns.on_title = true
 	add_child(ns)
 	add_child(SnowLook.new())
+	add_child(PerfTune.new())
 	_cam = Camera3D.new()
 	_cam.fov = 68.0
 	add_child(_cam)
 	_cam.make_current()
 	_drift(0.0)
-	var snow := CPUParticles3D.new()
-	snow.amount = 700
-	snow.lifetime = 9.0
-	snow.preprocess = 9.0
-	snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	snow.emission_box_extents = Vector3(18, 0.5, 18)
-	snow.direction = Vector3.DOWN
-	snow.spread = 8.0
-	snow.gravity = Vector3(0.3, -0.6, 0.1)
-	snow.initial_velocity_min = 0.2
-	snow.initial_velocity_max = 0.6
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.05, 0.05)
-	var qm := StandardMaterial3D.new()
-	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	qm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	qm.albedo_color = Color(1, 0.97, 0.93, 0.85)
-	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	quad.material = qm
-	snow.mesh = quad
-	snow.position = Vector3(0, 9, 0)
-	_cam.add_child(snow)
-	snow.position = Vector3(0, 7, -6)
+	# the Snowfall node added to the inn above is 1.0's snow; the spike's square billboard flakes drew screen-sized squares when one drifted past the camera
 
 
 ## 1.0's title camera: a slow drift in front of the cabin, aimed left of it so the cabin sits right of the menu.

@@ -8,7 +8,7 @@ extends Node3D
 ## Not here yet: drafts (1.0 switched them off), the fire pit and brazier (outside PR), the cat's fire warning, events.
 
 const FIRE_AT := Vector3(0.38, 0.12, -2.5)     ## under the cauldron
-const HEARTH_USE := Vector3(0.4, 0, -1.5)
+const HEARTH_USE := Vector3(0.2, 0, -2.45)   ## in the firebox: aim at the fire, not the floor by the rug
 const DOOR_AT := Vector3(2.0, 0, 3.08)         ## centre of the front door (cabin.gltf DOOR)
 const OUT_MAX := 2.2 * 1.01 / PI              ## the most the hearth light gives with the fire out (1.0 fireLight, flicker <= 1.01)
 const DOOR_BLOCK := 32                         ## physics layer only the keeper collides with: a shut door stops them, not guests
@@ -24,13 +24,42 @@ var _t := 0.0
 var _last_hour := -1
 
 
+## The fire's light stops at the cabin walls. Unshadowed (as in 1.0) it shone through them and lit the sauna, snow and pines
+## out back orange. The walls, mantel and chimney are one mesh, so instead of letting it all cast (the mantel then hid the
+## chimney stones) the light's only shadow caster is an invisible box just outside the log walls: the room looks the same.
+const WALL_LAYER := 1 << 19
+
+func _keep_light_in() -> void:
+	var box := MeshInstance3D.new()
+	box.name = "HearthWalls"
+	var bm := BoxMesh.new()
+	bm.size = Vector3(8.6, 4.8, 6.6)   # log walls' outer faces at x +-4.25, z +-3.25; the ridge snow tops out near 4.45
+	var m := StandardMaterial3D.new()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED   # the light is inside: the box's faces cast from their back sides
+	bm.material = m
+	box.mesh = bm
+	box.position = Vector3(0, 2.1, 0)
+	box.layers = WALL_LAYER
+	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	get_parent().add_child.call_deferred(box)
+	_light.shadow_enabled = true
+	_light.shadow_caster_mask = WALL_LAYER
+	_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # two passes, not six: a box needs no precision
+	_light.omni_range = 12.0   # was 100: the shadow map needs a finite range; the room's far corners are about 6.5 m away
+	for d in get_tree().root.find_children("*", "DirectionalLight3D", true, false):   # the moon and sun don't see the box
+		(d as Light3D).shadow_caster_mask &= ~WALL_LAYER
+
+
 func _ready() -> void:
 	_light = get_parent().get_node("Hearth")
+	_keep_light_in()
 	_build_flames()
 	_build_embers()
 	var h := Usable.new()
 	h.position = HEARTH_USE
-	h.radius = 1.9
+	h.radius = 2.4
+	h.pick_height = 0.4
+	h.pick_radius = 0.75
 	h.label = _fire_label
 	h.used.connect(func(_p): if _holding_wood(): feed())
 	add_child(h)

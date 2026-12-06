@@ -3,9 +3,9 @@ extends CharacterBody3D
 ## the pause menu), E on whatever the crosshair is on. Settings (sens, fov, bob) are read live from GameState.settings.
 ## Sitting and standing ease the view over half a second (1.0 camBlendStart). Held things live in `hands`.
 
-const SPEED := 3.2     ## the spike's walking speed, kept (1.0 walks at 2.4)
-const RUN := 1.125     ## Shift: 3.6 m/s, as 1.0
-const LOOK := 0.0025
+const SPEED := 2.4     ## 1.0 walks at 2.4 m/s (the spike walked at 3.2)
+const RUN := 1.5       ## Shift: 3.6 m/s, as 1.0
+const LOOK := 0.0021    ## 1.0: .0021 rad per mouse pixel
 const STEP := 0.35     ## tallest step walked up without jumping (porch and shop thresholds)
 const EYE := 1.62
 const CROUCH_DROP := 0.55
@@ -42,12 +42,23 @@ func _ready() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if GameState.ui_open:
 		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		# 1.0: a left click uses what the crosshair is on, like E. Only a click whose press nobody else took (a minigame, the shovel) counts.
+		if e.pressed:
+			_lmb_down = true
+		elif _lmb_down:
+			_lmb_down = false
+			if _target and GameState.n.get("sel", "") not in ["shovel", "axe"]:   # those dig and swing on the press
+				get_viewport().set_input_as_handled()
+				qa_clicks += 1
+				_target.interact(self)
+		return
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k: float = LOOK * float(GameState.settings.get("sens", 1.0)) * Scope.sens()
 		rotate_y(-e.relative.x * k)
-		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k, -1.4, 1.4)
+		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k, -1.3, 1.3)
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and not seated:
 		crouching = not crouching   # shortcut: a toggle, so it works with one hand on the mouse; 1.0 holds C
 	elif e.is_action_pressed("interact") and _target:
@@ -107,7 +118,8 @@ func _physics_process(dt: float) -> void:
 		_shape.shape.height = h
 		_shape.position.y = h * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
-	var speed := SPEED * (RUN if Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4 else 1.0) * (1.0 - crouch * 0.5)
+	var running := Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4
+	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
 	rotation.x = 0.0   # the body only ever turns about the vertical: a stray pitch or roll (look_at, a car's tilt) made W walk at an angle
 	rotation.z = 0.0
 	var v := Basis(Vector3.UP, rotation.y) * Vector3(dir.x, 0, dir.y).limit_length(1.0) * speed
@@ -122,11 +134,25 @@ func _physics_process(dt: float) -> void:
 		if int(bob / PI) != _step_i:
 			_step_i = int(bob / PI)
 			if is_on_floor():   # no footfalls in mid air, or on the seat of the wagon
-				Sfx.step(global_position, crouch > 0.5, speed > SPEED * 1.1)
+				Sfx.step(global_position, crouch > 0.5, running)
 	else:
 		bob *= pow(0.02, dt)
 	_pick_target()
 	_camera(dt, true)
+
+
+var _lmb_down := false
+var qa_clicks := 0   ## left-click interactions done, for tools/qa_click.gd
+var _snow: Node = null
+## 1.0 `sink`: wading through deep snow on the porch and path slows you by up to 42%.
+func _wade() -> float:
+	if _snow == null or not is_instance_valid(_snow):
+		_snow = get_parent().get_node_or_null("Inn/PorchSnow")
+		if _snow == null:
+			return 1.0
+	var at: Vector3 = _snow.to_local(global_position)
+	var lv: float = _snow.lvl_at(at.x, at.z)
+	return 1.0 - 0.42 * lv if lv > 0.25 else 1.0
 
 
 ## Stuck inside something (a prop spawned on top of you, a crate put down at your feet): pressing a direction for a second
@@ -142,7 +168,7 @@ func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
 			_free_t = 0.4
 			if not test_move(global_transform, Vector3.ZERO):
 				_last_free = global_position
-	if _stuck_t < 1.0 or not test_move(global_transform, Vector3.ZERO):
+	if _stuck_t < 1.0 or not _wedged():
 		return
 	_stuck_t = 0.0
 	for r in [0.35, 0.7, 1.1, 1.6, 2.2]:
@@ -154,6 +180,17 @@ func _unstick(dt: float, pushing: bool, before: Vector3) -> void:
 				return
 	if _last_free != Vector3.INF:
 		global_position = _last_free
+
+
+## Sunk into something, or touching on every side (a capsule caught between small hulls reports no overlap but cannot
+## move any way): only then is the keeper moved, never for simply walking into a wall.
+func _wedged() -> bool:
+	if test_move(global_transform, Vector3.ZERO):
+		return true
+	for v in [Vector3(0.06, 0, 0), Vector3(-0.06, 0, 0), Vector3(0, 0, 0.06), Vector3(0, 0, -0.06)]:
+		if not test_move(global_transform, v):
+			return false
+	return true
 
 
 ## Eye height, head bob, the sit/stand ease, and the field of view from the settings.
@@ -183,6 +220,13 @@ func _step_up(motion: Vector3) -> void:
 		return
 	var up := global_transform.translated(Vector3.UP * STEP)
 	if test_move(global_transform, motion) and not test_move(global_transform, Vector3.UP * STEP) and not test_move(up, motion):
+		var land := KinematicCollision3D.new()
+		if test_move(up.translated(motion), Vector3.DOWN * STEP, land):
+			if land.get_normal().y < 0.8:
+				return   # a slope (the Christmas tree's cone, a rock), not a step: stepping onto it wedged the keeper there
+			var owner_ := land.get_collider_shape() as CollisionShape3D
+			if owner_ and owner_.shape is ConvexPolygonShape3D:
+				return   # furniture and props (static_collision.gd hulls): 1.0 never let you climb them, and a run of steps put you on the bookshelf under the roof
 		global_position.y += STEP
 
 

@@ -102,6 +102,23 @@ func apply_volumes() -> void:
 		var i := AudioServer.get_bus_index(b)
 		AudioServer.set_bus_mute(i, vols[b] <= 0.001)
 		AudioServer.set_bus_volume_db(i, _db(vols[b]))
+	AudioServer.set_bus_mute(0, _silent_run())   # dev runs (-- --mute, --qa-*, --shots, --perf-*) make no noise
+
+
+static func _silent_run() -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a == "--mute" or a.begins_with("--qa") or a.contains("shot") or a.begins_with("--perf"):
+			return true
+	return false
+
+
+## 1.0 comboNote(n, perfect) and jackpotSound, baked by tools/bake_sfx.mjs; every minigame rings them.
+func combo(n: int, perfect := false) -> void:
+	play(("combop" if perfect else "combo") + str(clampi(n, 0, 14)))
+
+
+func jackpot() -> void:
+	play("jackpot")
 
 
 ## `Sfx.play("chop")`, `Sfx.play("step_out", pos, 0.6)`. vol is a linear gain on top of the baked 1.0 level, pitch the

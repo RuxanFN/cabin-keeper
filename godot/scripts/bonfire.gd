@@ -46,6 +46,7 @@ func _ready() -> void:
 	u.label = _label
 	u.used.connect(func(_p): light_it())
 	add_child(u)
+	OutsideProps.settle(self)   # onto the yard terrain, not hovering over it
 
 
 func _label() -> String:

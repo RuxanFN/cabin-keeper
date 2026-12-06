@@ -254,8 +254,8 @@ func _clear_shore(x: float, z: float) -> bool:
 func _build_shore() -> void:
 	for spec in [[0.35, 1.1, 1, 1.1], [1.25, 1.12, 2, 0.8], [2.2, 1.1, 3, 1.25], [3.4, 1.12, 1, 0.9], [4.3, 1.08, 2, 1.0], [5.5, 1.12, 3, 0.85], [2.75, 1.16, 2, 0.7]]:   # stones half under the snow
 		var p := edge(spec[0], spec[1])
-		var st := clone("pond", "Pond_stone%d" % spec[2])
-		if st == null or not _clear_shore(p.x, p.y):
+		var st := clone("pond", "Pond_stone%d" % spec[2]) if _clear_shore(p.x, p.y) else null   # a clone that is not placed would leak
+		if st == null:
 			continue
 		st.position = Vector3(p.x, -0.02, p.y)
 		st.rotation.y = _rng.randf() * 6.0
@@ -264,8 +264,8 @@ func _build_shore() -> void:
 	for stand in [[2.75, 6, 0.12], [0.55, 5, 0.1], [1.75, 3, 0.08], [5.05, 3, 0.1]]:   # reed stands: far left, far right, by the dock's foot
 		for i in int(stand[1]):
 			var p := edge(stand[0] + (_rng.randf() - 0.5) * stand[2] * 4.0, 0.95 + _rng.randf() * 0.1)
-			var rd := clone("pond", "Pond_reedsB" if i % 3 == 2 else "Pond_reedsA")
-			if rd == null or not _clear_shore(p.x, p.y):
+			var rd := clone("pond", "Pond_reedsB" if i % 3 == 2 else "Pond_reedsA") if _clear_shore(p.x, p.y) else null
+			if rd == null:
 				continue
 			rd.position = Vector3(p.x, -0.02, p.y)
 			rd.rotation.y = _rng.randf() * 6.0
@@ -273,8 +273,8 @@ func _build_shore() -> void:
 			add_child(rd)
 	for i in 9:   # frozen grass poking through
 		var p := edge(_rng.randf() * TAU, 1.12 + _rng.randf() * 0.12)
-		var g := clone("pond", "Pond_reedsB")
-		if g and _clear_shore(p.x, p.y):
+		var g := clone("pond", "Pond_reedsB") if _clear_shore(p.x, p.y) else null
+		if g:
 			g.position = Vector3(p.x, -0.03, p.y)
 			g.rotation.y = _rng.randf() * 6.0
 			g.scale = Vector3(0.7, 0.5 + _rng.randf() * 0.3, 0.7)

@@ -128,6 +128,23 @@ func _ready() -> void:
 	add_child(PerfTune.new())
 	if "--perf-walk" in args or "--perf-spots" in args or "--perf-bisect" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
 		add_child(load("res://tools/perf_walk.gd").new())
+	if "--qa-bump" in args and not by_car:
+		add_child(load("res://tools/qa_bump.gd").new())
+	if "--qa-ground" in args and not by_car:
+		var qg: Node = load("res://tools/qa_ground.gd").new()
+		var gi := args.find("--qa-ground") + 1
+		qg.dir = args[gi] if gi < args.size() and not args[gi].begins_with("--") else ""
+		add_child(qg)
+	if ("--qa-walk" in args or "--qa-walk-in" in args) and not by_car:
+		add_child(load("res://tools/qa_walk.gd").new())
+	if "--qa-click" in args and not by_car:
+		add_child(load("res://tools/qa_click.gd").new())
+	if "--qa-pick" in args and not by_car:
+		add_child(load("res://tools/qa_pick.gd").new())
+	if "--qa-input" in args and not by_car:
+		add_child(load("res://tools/qa_input.gd").new())
+	if "--qa-soak" in args and not by_car:
+		add_child(load("res://tools/qa_soak.gd").new())
 	if "--check" in args and not by_car:
 		Engine.time_scale = 4.0
 		car.interact(player)

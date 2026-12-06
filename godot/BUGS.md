@@ -23,7 +23,7 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] All menus look terrible, including minigames' UI
 - [x] Journal (notebook) loads slowly and is missing icons (the model and pages are built 2 s after the inn loads, first J 0 ms; the carrot, turnip and barley sprites were blank white squares in the page viewports, now drawn from code-made textures)
 - [ ] Lots of text overlapping in the tutorial; tutorial completely broken
-- [ ] Cheats missing in the cheats menu (1.0 list: coins, jump to night, frost the windows, spawn visitors...)
+- [x] Cheats missing in the cheats menu (1.0 list: coins, jump to night, frost the windows, spawn visitors...). "Guests knock now" and "Spawn a visitor" now work (QA pass 3, `QA_CHEATS=1 ... --qa-ground <dir>`): a spawned traveler walks up the path and knocks within 25 s with the sign closed, taking a free seat or the seat of someone not yet on the road (1.0 cheatSpawn); the porch kinds (reindeer, bear, Yeti...) walk to the porch. Not yet: the named residents and the mail carrier are not in the Visitor list.
 
 ## C. Interaction, performance, gameplay (gameplay session)
 - [x] Clicking/using something is tedious: you must stand and look at an exact spot (loosen the look-ray pick, bigger radii, like 1.0)
@@ -43,9 +43,9 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 
 ## D. Models and characters (parity session; before/after shots in `screenshots/parity/d_before` and `d_after`)
 - [x] 1. The road clips through the house (the yard's plowed driveway and wheel tracks started at z=2, under the cabin and porch; `build_inn_yard.py` now starts them at the gate, z=11, `inn_yard.glb` rebuilt; `d_before/top_road.png` / `d_before/top_yard.png` vs `d_after/top_yard.png`. The street and mountain-road scenes show no clipping, `d_before/town`)
-- [ ] 2. Sauna roof has holes (not reproduced: roof close-ups from above, the gable, the eave and the back in `d_before/sauna_*.png` show a closed roof; the slabs cross over the ridge in `build_props.py`. Needs the angle or hour where it shows)
+- [ ] 2. Sauna roof has holes (not reproduced: roof close-ups from above, the gable, the eave and the back in `d_before/sauna_*.png` show a closed roof; the slabs cross over the ridge in `build_props.py`. Needs the angle or hour where it shows) Pass 3: 1.0 and 2.0 side by side from 8 angles at dusk and at 11 PM, the roof edge close up and from under the eave: identical and closed. The orange glow on the logs and roof at night was the hearth light shining through the cabin walls, fixed in pass 3.
 - [x] 3. Doghouse roof is detached (the "doghouse" is the ice-fishing hut `Prop_icehut`; its roof tilts back, which lifted the front edge about 14 cm over the walls. `build_props.py` adds two side fillers and a front board under the roof, `props.glb`/`props.json` rebuilt, so 1.0 gets the same fix; `d_before/ob/out_icehut.png` vs `d_after/ob/out_icehut.png`)
-- [ ] 4. Logs against the sauna use outdated models (use the newer ones as in 1.0) (the split wood on the sauna's south end is `Prop_sauna`'s `SaunaWood` from props.glb, the same data 1.0 draws; `assets/models/props.gltf` is a gitignored copy, so re-run `node godot/tools/sync_assets.mjs` if yours is older. If 1.0 now uses `Item_log` there, say where)
+- [x] 4. Logs against the sauna use outdated models: the crude 5-sided pieces in `build_props.py` are now round bark logs built like `Item_log` (bark, end grain, ring) in a nestled 6/5/4 pyramid with snow on top; `props.glb`/`props.json` rebuilt, so 1.0 gets them too. Renders checked from three angles.
 - [x] 5. Move the car parking station outside the gated fence so it does not clip the fence (bay moved from (7.5, 10) to (9.8, 17): `build_inn_yard.py` BAY, `inn_yard.glb` rebuilt, `mountain_inn.BAY`, drifts and forest keep-outs; `top_yard.png` in `d_before` and `d_after`)
 - [x] 6. Every other footstep print is black (mirrored prints have reversed winding, so the engine flipped their normal; `npc_prints.gd` undoes that, and prints get the snow's night floor; `prints_zoom.png` before/after, `tools/print_shots.gd`)
 - [x] 7. The delivery man's legs detach from his body (standing and walking close-ups look joined; the crouch to lift and set down crates folded his knees and lifted the boots off the snow with the hips left at standing height, so the legs hung from the coat. `mail_carrier._plant_feet` lowers the body so the soles stay planted; `d_before/hob`, `d_after/hob`. If it still shows in another pose, say which)
@@ -69,3 +69,57 @@ Groups say which session owns it. Rule: no game numbers or rules change, only lo
 - [x] D8 Player freezes when stuck inside an object: add an unstuck / push-out (jam for 1 s while pushing: moves to the nearest free spot, else the last free one; untested in play)
 - [x] D9 Driving: footprints still left, hand still visible, trees and scenery have no collision for the car (prints and mittens hidden while driving; every pine within 60 m of the road is solid; rocks and other props not checked)
 - [ ] D10 Quit crash (exit code -1073740771) after leaked RIDs at exit, and nodes piling up on Main menu then New game (partly: orphan model libraries in Hands and Cooking are now freed, leaked meshes at exit 4000 -> 116; crash not re-tested, remaining orphans and the node-count check still to do)
+
+## E. QA pass on claude/port-stack-10 (Christian's Claude, 2026-12-05)
+Run with `godot_console` on Windows, RX 6800 XT. "Verified" means I ran it and looked at the output or screenshots; everything not listed here was not tested.
+
+### Fixed and verified
+- [x] E1 `ERROR: Condition "slot >= slot_max"` 539x in `--check` (backtrace `usable.gd` `prompt_for`): `Tutorial` put Ada's note (a Usable whose label is a lambda on the Tutorial node) and the marker in the inn and never removed them, so `check_tutorial` freeing its Tutorial left a Usable with a dead lambda that errored on every prompt scan. `Tutorial._exit_tree` frees both. `--check` now has 0 of these (4 runs).
+- [x] E2 Flaky `tutorial: expected the shop lesson, got notebook`: `check_tutorial` marked only 3 lessons learned and did not drop a lesson already picked up during the waits, so any other eligible lesson (or a lesson still active) could win. It now marks every lesson but `shop` learned and clears `tut.lesson`. Base `--check` passed 6 of 6 runs after the change. The flake did not show in my one run before it, so this is fixed by construction, not by watching it fail.
+- [x] E3 The parse error `Expected indented block after if` does not reproduce: all four checks load every script they use with no parse errors, and a scan of every `.gd` for a block opener not followed by a deeper line found none. Most likely a merge artefact in an earlier branch.
+- [x] E4 Frame time: `sky.gd` `_frost_step` called `inn.find_children("Frost", ...)` every frame, walking about 10,000 nodes (4 ms; found with `--perf-bisect`). Cached for 3 s (`_frost_nodes` already existed unused). `--perf-spots` mean ms, before/after: hearth 13.7/7.4, table 15.8/10.2, porch 20.0/13.5, yard 16.8/11.3, night snow indoors 14.2/11.4 (PERF.md's older table was 8.5/11.5/13.3/14.2: the HUD, film and lighting work had added about 5 ms since).
+- [x] E5 Leak per Main menu/Continue trip: `Pond._build_shore` cloned a stone or reed and dropped it when the spot was not clear, 181 orphan nodes per trip. Now clones only when the spot is clear. `tools/qa_soak.gd` (`-- --inn --qa-soak 6`): orphans per trip 181 to 20, objects 201 to 40, node count steady at 10,885, memory flat (369 MB at every trip). The remaining 20 orphans per trip are `MarginContainer`s (key caps/HUD rows, see "Not fixed").
+- [x] E6 Title screen: 8,044 draw calls and about 40 fps (4 shadow cascades to 100 m over the whole yard). Now 2 cascades to 45 m and `PerfTune`: 3,747 calls, about 50 fps in `--qa-soak`.
+- [x] E7 Title screen at 1920x1080: a screen-sized pale square floated in the sky (the spike's `CPUParticles3D` billboard snow, 5 cm quads that grow to 100 px as they pass the camera). Removed; the inn's own `Snowfall` is 1.0's snow. Bright-pixel count in the sky region 10,840 before, about 600 in 3 runs after.
+- [x] E8 Walk speed: the port walked at 3.2 m/s, 1.0 walks at 2.4 (run 3.6 is unchanged). Also missing and added: wading in deep porch/path snow slows by up to 42%, carrying a crate slows by 22% (1.0 `sink`, `N.crate`). Mouse look 0.0025 to 1.0's 0.0021 rad per pixel, pitch clamp 1.4 to 1.3. All four checks pass at the new speed. Footstep sound for running now follows the Shift key, not the speed.
+- [x] E9 Closing the F9 cheats left the mouse uncaptured (needed a click to look again); it is captured again when a player exists (not on the title).
+
+### Verified working (no change)
+- Real key presses through `tools/qa_input.gd` (`-- --inn --qa-input <dir>`): J opens/closes the notebook (Esc and a second J), B opens/closes the upgrades board, Esc pauses (`get_tree().paused`) and resumes, H hides the HUD, F9 opens/closes the cheats, the hotbar keys run, W walks. `ui_open` and the mouse mode were right after every step (one exception, E9).
+- Cheats list matches 1.0's admin panel entry for entry (all 13 plus Visitor spawn and Night jump).
+- Interaction precision (`tools/qa_pick.gd`, `-- --inn --qa-pick`): aimed at each of 67 prompted Usables from 1.0-1.8 m, 60 picked exactly that one, 7 picked a neighbouring jar of the same ingredient in the pantry (harmless), none picked nothing. The pantry is stocked and every shelf prompts (D6 not reproduced).
+- Looping sounds in the inn after a keypress tour: one fire crackle, one wind, one music track, no doubled loop (`qa_input.gd` lists every playing player at the end).
+- No growth while idling in the inn for 150 s at 4x (`--qa-soak 0`): node, object and orphan counts flat, memory +2 MB.
+- Quit: `--quit-after 5/30/120/600` frames in the inn and 5/120 on the splash all exit 0. The `-1073740771` crash did not reproduce; it was seen on a window close or Quit button, which I could not drive headlessly. Leaks at exit are about 160 objects (20 `MarginContainer`s and the RIDs they hold) and no crash.
+- Window sizes 800x500, 1024x768, 1920x1080: the title and the inn HUD scale and stay readable.
+- Driving: no mittens or boot prints while driving in the road shots; the wagon and headlights look right.
+
+### Not fixed / could not verify
+- [ ] Guide page key caps (`Tutorial.rich`, `[bgcolor]` runs) are as tall as the whole text line, so they look heavy next to 1.0's small caps (the card at the bottom uses real bordered controls and is fine). A fix needs inline images or a `KbdLine`-style row per paragraph.
+- [ ] 20 orphan `MarginContainer`s per Main menu/Continue trip (HUD rows and key caps; not traced to one owner).
+- [ ] `ERROR: Parameter "material" is null` (`material_get_instance_shader_parameters`) appears about 10 times per headless `--check`; it is the dummy renderer, windowed runs show none.
+- [ ] Not played by hand for a full night: minigames (shovel, log, fishing, cookies, cocoa, soup), residents, quests, decorating and the shop were exercised only through the existing checks and shot tools. Nothing here proves they feel right.
+- [ ] Sauna and ice hut roofs from inside and every angle, the curtain (A), the blanket (A), clock (A), hand light (D8): not re-examined beyond the shots in `outbuilding-shots`, which show closed roofs.
+- [ ] `PERF.md` "still expensive": the yard looking at the woods is still 20.8 ms, 3,681 draw calls (the forest and the cabin's 2,700 meshes).
+- [ ] The wagon start: `--inn` and Continue both put the keeper beside the parked wagon looking at its side, in the dark at dusk. By design of the 2.0 story, but it is a poor first frame; 1.0 starts on the porch.
+
+## QA pass 2 (user report: stuck on bump, FPS single digits, shovel sounds, left click)
+- [x] Bump stalls: `tools/qa_bump.gd` (wall-clock timing around test_move + move_and_slide) found the sauna's 7000-triangle trimesh colliders costing 15-38 ms per bump; dense mid-size meshes are now simplified convex hulls (`static_collision.gd`). After: sauna spots gone from the list; remaining spots are terrain 2-10 ms. Swept x -7..-3 only; the rest of the yard is not swept.
+- [x] Left click interact (`player.gd`, interact on release): `tools/qa_click.gd` sends real mouse presses, 23 of 25 usables answered, 0 in the no-click control.
+- [ ] Shovel/minigame sounds re-baked from 1.0's synth code (`Sfx.combo`, `Sfx.jackpot`), NOT listened to; runs are muted (`audio.gd` `_silent_run`).
+- [ ] Not ported: yard snow heap digging, door drift, 1.0 `popStyled` pop-ups, `hitStop`.
+
+## QA pass 3 (user report: prints, reindeer, hands, soup, floating props, sauna, hearth)
+Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `tools/qa_ground.gd` on 2.0, same views; `QA_HOUR`, `QA_DEER`, `GS_EAT=wide` env switches).
+- [x] Firewood mitten backwards: `_seat_spec` took the shoulder through the camera and world transform (the held group is already under the hand when 2.0 dresses it; 1.0 dressed it first). Now in the group's frame; armR equals 1.0's to 4 decimals. The same fix applies to every SEATS_FP hold (lantern, mug).
+- [x] Left mitten flipping off the shovel: setting `quaternion` on the mirrored arm reset its scale sign every frame (`_aim_arm` now sets the whole basis); numbers match 1.0.
+- [x] Guests eat soup with a spoon (1.0's hot/blow, dip, lift to an open mouth, tip the bowl at the end); the soup surface sinks as it is eaten and stays inside the bowl. 40-frame close-ups and wide shots checked.
+- [x] Footprints washed out and glowing: vertex colours were sRGB fed in as linear, and the prints took no shadows. Both fixed (`npc_prints.gd`, also the keeper's prints); now match 1.0's blue-grey dents.
+- [x] Reindeer prints: always laid (55 on one walk-in, 110 in the check) but nearly invisible white-on-white; visible after the colour fix (render of a real walk-in).
+- [x] Floating yard props (grass, branches, bonfire, sauna, potties, ice hut, telescope, feeder, sign, sled): settled onto the terrain (`OutsideProps.settle`), measured gap now -0.02. Grass and branches under the sauna hide once it is bought (1.0 `SAUNA.clutter`).
+- [x] Sauna logs and roof glowing orange at night: the hearth light (range 100, no shadows; 1.0's castShadow sits inside a comment) shone through the cabin walls. Now it casts shadows from an invisible box just outside the log walls only (`fire.gd _keep_light_in`), so the room is lit as before and nothing outside is. The sauna model itself matches 1.0 from 8 angles.
+- [x] Firewood into the fireplace needed a look at the floor: the hearth usable now picks at the firebox (`qa_pick`).
+- [x] Stuck on furniture and slopes: no stepping onto convex hulls or slopes, tiny decor has no collider, unstick when wedged. `--qa-walk-in` 0 stuck; outdoor `--qa-walk` 276 walks, 0 stuck, 6 frames over 60 ms (worst 87, measured while renders ran beside it).
+- [x] Hearth shadow cost: `--perf-spots` 8.9 to about 10.6 ms by the fire with dual-paraboloid shadows (run-to-run noise is about 2 ms; outdoor spots unchanged within noise).
+- [x] Hotbar: the Firewood slot now shows 1.0's three-log sprite and "3x" (`hud_hotbar.gd` had no `wood` entry). Render matches 1.0.
+- [ ] Shovel progress bar not like 1.0: left to Kevin with the minigames.
