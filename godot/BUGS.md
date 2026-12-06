@@ -168,5 +168,6 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 
 ## Deforming yard snow (2026-12-06, after the 80.lv Frost Kin article)
 - [x] Yard snow dents under every foot and fills back in: `SnowTrails` (trail map wrapped over the world at 2.5 cm a texel with a timestamp fade; ground map rasterised from `Yard_terrain`; a 16 m ring of 8 cm snow round the camera that dents for real, the terrain sinking under it; trails shaded on the terrain out to 40 m). Feet on the yard terrain stamp it instead of placing a print mesh; porch and path snow keep the old prints. `--inn --check` checks the ground map against the collider, dent, rim, fill-in and shovel. `QA_TRAIL=1 --qa-ground` stamps a walk for renders. Rendered at dusk: no seam at the ring edge, no holes.
+- [x] Porch and path (shovelable) snow dents the same way: footprints there stamp the trail map and the cells sink by it (snow.gdshader mode 3, never deeper than the snow); a shovel bite wipes the dents it scoops. Checks pass; not rendered yet.
 - [ ] Not done from the article: grooves along a swinging foot, fires melting snow, the middle and outer rings (past 8 m trails are shaded only), tyre tracks on the drive.
 - [ ] Flaky, not from this change: main `--check` failed once on "roof snow: the clump did not fall (3.31 to 3.02)" and passed on the next runs.

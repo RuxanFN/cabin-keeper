@@ -14,7 +14,8 @@ uniform mat4 inn_inv;                              // world -> the inn's own coo
 uniform bool use_vertex_color = true;
 uniform bool powder = false;                       // the porch and path: 1.0 POWDER_MAP, finer and brighter than the yard's CRUST_MAP
 // Trails (SnowTrails, after the 80.lv Frost Kin snow): 0 plain snow, 1 the yard terrain (sinks under the ring, trails shaded
-// out to 40 m), 2 the fine ring round the keeper (sits on the ground map and really dents).
+// out to 40 m), 2 the fine ring round the keeper (sits on the ground map and really dents), 3 the porch and path snow (the
+// shovelable cells: dents as deep as the snow, never through to the boards).
 uniform int mode = 0;
 global uniform sampler2DArray snow_trail;   // 16 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
 global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill seconds, texels per tile side
@@ -113,6 +114,12 @@ void vertex() {
 		float e = 0.25;
 		NORMAL = normalize(vec3(ground_h(wp.xz - vec2(e, 0.0)) - ground_h(wp.xz + vec2(e, 0.0)), 2.0 * e,
 			ground_h(wp.xz - vec2(0.0, e)) - ground_h(wp.xz + vec2(0.0, e))));
+	}
+	} else if (mode == 3 && VERTEX.y > 0.0) {   // VERTEX.y is how deep the snow is on this cell (thin bits are tucked under)
+		float any = 0.0;
+		float d = max(trail_at(wp.xz, any), -VERTEX.y * 0.85);
+		VERTEX.y += d;
+		wp.y += d;
 	}
 	v_w = wp;
 	v_sw = (inn_inv * vec4(wp, 1.0)).xyz;

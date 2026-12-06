@@ -214,6 +214,9 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 	if cell != null:
 		if cell.lvl < MIN_SNOW or not ps.vis_at(cell, loc.x, loc.z):
 			return false
+		if SnowTrails.inst:   # the shovelable snow dents like the yard's (snow.gdshader mode 3)
+			SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc)
+			return true
 		y = _cell_y(ps, cell, loc.x, loc.z)
 	elif loc.x > -4.6 and loc.x < 4.6 and loc.z > 3.1 and loc.z < 5.35:
 		return false   # bare deck boards

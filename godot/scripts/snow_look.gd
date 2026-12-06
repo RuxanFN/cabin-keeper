@@ -33,6 +33,7 @@ func _swap_all() -> void:
 		if porch and mi.material_override is StandardMaterial3D and (mi.material_override as StandardMaterial3D).vertex_color_use_as_albedo:
 			mi.material_override = _make(Color.WHITE, true)
 			mi.material_override.set_shader_parameter("powder", true)
+			mi.material_override.set_shader_parameter("mode", 3)   # footprints dent it like the yard (SnowTrails)
 			swapped += 1
 			continue
 		for i in mi.mesh.get_surface_count():
