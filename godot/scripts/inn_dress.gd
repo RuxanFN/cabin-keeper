@@ -183,7 +183,7 @@ func _wood_grain() -> void:
 			mat.uv1_scale = Vector3(0.35, 4.0, 0.35)   # metres: long grain along x and z, fine across it
 			mat.uv1_triplanar_sharpness = 4.0
 			mat.roughness = clampf(mat.roughness, 0.65, 0.85)
-			mat.specular = 0.35
+			mat.metallic_specular = 0.35
 
 
 func free_libs() -> void:
