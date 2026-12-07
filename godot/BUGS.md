@@ -225,3 +225,4 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [x] Mantel garland remodelled (`Decor_garland`): needle sprigs in three greens on a four-swag rope, cranberries, gold beads, pinecones and five velvet bows. Rendered.
 - [x] Clothes poking out of the supply chest: lid shut, quilts and scarf removed, two iron bands over the lid; the quilt stack beside it moved 15 cm clear. Rendered.
 - [x] Axe: red stripes and bolts removed (red band, dimples, stamps, collar rivet). Seen in a Blender preview only, not in game.
+- [x] Snow on props stood out from the yard (shrubs, stumps, the sauna's drifts, grass tufts, fences, roofs): only the grass tufts' snow used the yard's snow shader. `SnowLook` now gives every Blender snow material (`PROP_SNOW`: OutSnow, StumpSnow, FenceSnow, SignSnow, Snow, SnowLoad, ShovelSnow and the shaded sides) the same shader. Rendered the shrub, the back yard and the sauna.
