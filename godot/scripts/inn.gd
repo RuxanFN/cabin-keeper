@@ -11,7 +11,13 @@ var is_built := false
 signal built   ## under a loading screen the build spreads over frames (LoadingScreen.step); the mountain inn waits for it
 
 
-func _ready() -> void:
+var _pieces: Array = []   ## [node, owner] under Model, taken out by prepare(true) to come back a few a frame
+
+
+## The heavy half of the build: the furniture and the colliders. It touches only this branch, so the loading screen runs it
+## on a worker thread before the inn is in the tree; a direct launch runs it from _ready. `split`: take the pieces out again,
+## so entering the tree is not one long frame.
+func prepare(split := false) -> void:
 	var model := $Model
 	for c in model.get_children():
 		if String(c.name) not in KEEP:
@@ -24,11 +30,31 @@ func _ready() -> void:
 	model.add_child(hinge)
 	model.get_node("Item_door").reparent(hinge, false)
 	add_child(DoorSwing.new(hinge))
-	await LoadingScreen.step(0.1)
-	await super()
-	await LoadingScreen.step(0.25)
+	if not prebuilt:
+		build(self)
+		prebuilt = true
 	dress.build(false)
 	dress.free_libs()
+	if split:
+		for c in model.get_children():
+			_pieces.append([c, c.owner])
+			c.owner = null
+			model.remove_child(c)
+
+
+func _ready() -> void:
+	if dress == null:
+		prepare()
+	var t0 := Time.get_ticks_usec()
+	for pc in _pieces:
+		$Model.add_child(pc[0])
+		pc[0].owner = pc[1]
+		if Time.get_ticks_usec() - t0 > 6000:
+			await LoadingScreen.step(0.25)
+			t0 = Time.get_ticks_usec()
+	_pieces.clear()
+	for n in dress.settle:
+		OutsideProps.settle(n)
 	await LoadingScreen.step(0.4)
 	var use := preload("res://scripts/inn_use.gd").new()
 	use.name = "Use"

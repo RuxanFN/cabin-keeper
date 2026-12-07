@@ -3,7 +3,10 @@ extends Node3D
 ## from static colliders) sees it. Big meshes (walls, floors, the yard) get a trimesh; small ones (the stump, furniture,
 ## props) a convex hull: a capsule wedged against a small trimesh made the physics step take 60 ms, so every bump into
 ## the chopping block dropped the frame rate to a few fps.
-## shortcut: built at load; switch to import-time colliders once the scenes settle. A small mesh you must walk through
+## Shapes come ready-made from data/colliders.res: reading a mesh back to build one stalls the renderer, which made the
+## loading screen stutter. A mesh that is not in the file (new or changed) is built here as before. Bake it again with
+## `godot_console --headless --path godot -- --inn --bake-colliders`.
+## shortcut: baked by hand; switch to import-time colliders once the scenes settle. A small mesh you must walk through
 ## (an arch, a ladder) has to be bigger than SMALL or hollow-ness is lost.
 
 const TINY := 0.15   ## longest side under which a mesh gets no collider at all
@@ -11,25 +14,25 @@ const DENSE_SIZE := 4.5
 const DENSE_TRIS := 500
 const SMALL := 2.2   ## longest side, in metres, under which a mesh is collided as a convex hull
 
-var prebuilt := false   ## world.gd built the colliders on its worker thread before this entered the tree
+const BAKED := "res://data/colliders.res"
+
+static var _baked := {}   ## key (see _shape) -> Shape3D, from BAKED
+static var _used := {}    ## every shape this run asked for: what a bake saves
+static var _lock := Mutex.new()   # the loading screen and world.gd build on worker threads
+
+var prebuilt := false   ## the colliders were built before this entered the tree (world.gd, inn.gd prepare)
 
 
 func _ready() -> void:
 	if not prebuilt:
-		await build(self)
+		build(self)
 
 
-## Colliders for every mesh under `root`. Works off the tree too (world.gd streams zones in on a worker thread), so the
+## Colliders for every mesh under `root`. Works off the tree too (world.gd and the loading screen build on a worker
+## thread), so the
 ## scale comes from the transforms up the branch, not the global one.
 static func build(root: Node) -> void:
-	var slice := OS.get_thread_caller_id() == OS.get_main_thread_id()   # world.gd builds zones on a worker thread: never yield there
-	var t0 := Time.get_ticks_usec()
 	for m in root.find_children("*", "MeshInstance3D", true, false):
-		if slice and LoadingScreen.active and Time.get_ticks_usec() - t0 > 8000:   # under a loading screen: ~8 ms a frame, so its view keeps moving
-			await (Engine.get_main_loop() as SceneTree).process_frame
-			t0 = Time.get_ticks_usec()
-		if not is_instance_valid(m):
-			continue
 		var mi := m as MeshInstance3D
 		if mi.mesh == null:
 			continue
@@ -51,24 +54,68 @@ static func build(root: Node) -> void:
 			if minf(size.x, minf(size.y, size.z)) < 0.03:
 				_box(mi)
 			else:
-				mi.create_convex_collision(true, false)
+				_body(mi, _shape(mi.mesh, "hull"))
 			continue
-		if big < DENSE_SIZE and mi.mesh.get_faces().size() > DENSE_TRIS * 3:   # a dense mid-size mesh (the sauna: 7000 triangles) cost 15-20 ms per bump as a trimesh
-			mi.create_convex_collision(true, true)   # simplified: a 7000-point raw hull was as slow as the trimesh
+		if big < DENSE_SIZE and _indices(mi.mesh) > DENSE_TRIS * 3:   # a dense mid-size mesh (the sauna: 7000 triangles) cost 15-20 ms per bump as a trimesh
+			_body(mi, _shape(mi.mesh, "simple"))   # simplified: a 7000-point raw hull was as slow as the trimesh
 			continue
-		mi.create_trimesh_collision()
-		((mi.get_child(mi.get_child_count() - 1).get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D).backface_collision = true   # a wheel or a fall from below never sees a hole
+		_body(mi, _shape(mi.mesh, "tri"))
 
 
 ## A box collider on the mesh's own bounds (at least 3 cm thick), laid out like create_convex_collision's (Name_col body).
 static func _box(mi: MeshInstance3D) -> void:
 	var ab := mi.mesh.get_aabb()
+	var bx := BoxShape3D.new()
+	bx.size = ab.size.max(Vector3.ONE * 0.03)
+	_body(mi, bx, ab.get_center())
+
+
+static func _body(mi: MeshInstance3D, shape: Shape3D, at := Vector3.ZERO) -> void:
 	var body := StaticBody3D.new()
 	body.name = String(mi.name) + "_col"
 	var cs := CollisionShape3D.new()
-	var bx := BoxShape3D.new()
-	bx.size = ab.size.max(Vector3.ONE * 0.03)
-	cs.shape = bx
-	cs.position = ab.get_center()
+	cs.shape = shape
+	cs.position = at
 	body.add_child(cs)
 	mi.add_child(body)
+
+
+## How many indices the mesh draws (its vertices where it has none), without reading it back.
+static func _indices(m: Mesh) -> int:
+	var n := 0
+	for i in m.get_surface_count():
+		var am := m as ArrayMesh
+		if am == null:
+			return m.get_faces().size()
+		var ix := am.surface_get_array_index_len(i)
+		n += ix if ix > 0 else am.surface_get_array_len(i)
+	return n
+
+
+## The baked shape for this mesh, else a new one. The key is what a changed model changes: bounds and counts.
+static func _shape(m: Mesh, kind: String) -> Shape3D:
+	var key := "%s %s %d" % [kind, m.get_aabb(), _indices(m)]
+	if m is ArrayMesh:
+		for i in m.get_surface_count():
+			key += " %d" % (m as ArrayMesh).surface_get_array_len(i)
+	_lock.lock()
+	if _baked.is_empty() and ResourceLoader.exists(BAKED):
+		_baked = load(BAKED).get_meta("shapes")
+	var s: Shape3D = _baked.get(key)
+	_lock.unlock()
+	if s == null:
+		if kind == "tri":
+			s = m.create_trimesh_shape()
+			(s as ConcavePolygonShape3D).backface_collision = true   # a wheel or a fall from below never sees a hole
+		else:
+			s = m.create_convex_shape(true, kind == "simple")
+	_lock.lock()
+	_used[key] = s
+	_lock.unlock()
+	return s
+
+
+static func bake() -> Error:
+	var r := Resource.new()
+	r.set_meta("shapes", _used)
+	return ResourceSaver.save(r, BAKED, ResourceSaver.FLAG_COMPRESS)

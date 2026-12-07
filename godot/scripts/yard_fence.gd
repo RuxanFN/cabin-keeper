@@ -16,11 +16,13 @@ const LIB := preload("res://assets/models/props.gltf")
 var gate: Node3D                ## the leaf; rotation.y = open * 1.45
 var open := 0.0
 var _sts := {}                  ## material -> SurfaceTool
+var _todo: Array = []   ## [prop, transform] to merge
 var _parts := {}                ## prop name -> [[mesh, transform], ...]
 
 
 func _ready() -> void:
 	name = "YardFence"
+	var threaded := LoadingScreen.active
 	var src := LIB.instantiate()
 	for prop in ["Prop_fencepost", "Prop_fencerail"]:
 		var root := src.get_node(prop) as Node3D
@@ -43,6 +45,15 @@ func _ready() -> void:
 	for gx in [1.64, 3.28]:   # the tall gate posts
 		_add("Prop_fencepost", Transform3D(Basis.from_scale(Vector3(1.2, 1.25, 1.2)), Vector3(gx, _ground(gx, FZ1), FZ1)))
 	gate.position = HINGE + Vector3(0, _ground(HINGE.x + 0.75, FZ1), 0)
+	if threaded:   # reading the part meshes back is slow: off the main thread under a loading screen
+		var task := WorkerThreadPool.add_task(_merge)
+		while not WorkerThreadPool.is_task_completed(task):
+			await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(task)
+		if not is_inside_tree():
+			return
+	else:
+		_merge()
 	for mat in _sts:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (_sts[mat] as SurfaceTool).commit()
@@ -85,6 +96,15 @@ func _line(a: Vector2, b: Vector2, gate_side: bool) -> void:
 
 
 func _add(prop: String, t: Transform3D) -> void:
+	_todo.append([prop, t])
+
+
+func _merge() -> void:
+	for a in _todo:
+		_append(a[0], a[1])
+
+
+func _append(prop: String, t: Transform3D) -> void:
 	for part in _parts[prop]:
 		var mesh: Mesh = part[0]
 		for i in mesh.get_surface_count():

@@ -58,8 +58,7 @@ func _ready() -> void:
 	_inst = self
 	top_level = true
 	global_transform = Transform3D.IDENTITY
-	var sh := Shader.new()
-	sh.code = SHADER
+	var sh := shader()
 	_mat = ShaderMaterial.new()
 	_mat.shader = sh
 	if inn:
@@ -95,6 +94,16 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if _inst == self:
 		_inst = null
+
+
+static var _shader: Shader
+
+
+static func shader() -> Shader:   # one for all, so it compiles once (LoadingScreen.warm_shaders)
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = SHADER
+	return _shader
 
 
 ## 1.0 buildPrintGeo(): each pad is a hand-cut faceted hollow (floor, wall, a chunky rim of pushed-up snow, a foot that

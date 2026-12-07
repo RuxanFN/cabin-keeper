@@ -693,6 +693,16 @@ func _disc(r: float, seg: int, rings: int) -> ArrayMesh:
 	return st.commit()
 
 
+static var _soup_shader: Shader
+
+
+static func soup_shader() -> Shader:   # one for all, so it compiles once (LoadingScreen.warm_shaders)
+	if _soup_shader == null:
+		_soup_shader = Shader.new()
+		_soup_shader.code = SOUP_SHADER
+	return _soup_shader
+
+
 func _build_pot() -> void:
 	_pot = Node3D.new()
 	_pot.name = "PotSoup"
@@ -701,8 +711,7 @@ func _build_pot() -> void:
 	soup = MeshInstance3D.new()
 	soup.mesh = _disc(SOUP_R, 24, 6)
 	_mat = ShaderMaterial.new()
-	_mat.shader = Shader.new()
-	_mat.shader.code = SOUP_SHADER
+	_mat.shader = soup_shader()
 	soup.material_override = _mat
 	soup.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	soup.visible = false
