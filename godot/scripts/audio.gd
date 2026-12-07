@@ -234,10 +234,36 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 			kind = "step_dock"
 		elif q.x > -4.6 and q.x < 4.6 and q.z > 3.1 and q.z < 5.35:
 			kind = "step_boards"
+		else:
+			kind = _paved(at, kind)
 	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0)
 	play(kind, at if npc or vol != 1.0 else null, v)
 	if (kind == "step_dock" and randf() < 0.2) or (kind == "step_in" and not npc and vol == 1.0 and randf() < 0.08):
 		play("creak_small")   # 1.0: the dock complains now and then, and so do the cabin's own boards under the keeper
+
+
+## Mesh names (build_town.py, build_road.py) that are hard ground: a boot on them sounds like asphalt or stone, not snow.
+const ROAD_MESH := ["Road", "Park", "Dash", "StallLine", "EdgeLine", "Manhole", "Drain"]
+const WALK_MESH := ["Sidewalk", "Curb", "Plaza", "Bridge", "Steps"]
+
+
+## What the boot at `at` stands on outside the cabin: a short ray down finds the collider, and its mesh's name says
+## whether that is the road, the sidewalk, or (anything else) snow.
+func _paved(at: Vector3, kind: String) -> String:
+	var w := get_viewport().world_3d if get_viewport() else null
+	if w == null:
+		return kind
+	var hit := w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4))
+	if hit.is_empty() or not hit.collider is Node:
+		return kind
+	var n := String((hit.collider as Node).get_parent().name)
+	for k in ROAD_MESH:
+		if n.begins_with(k):
+			return "step_road"
+	for k in WALK_MESH:
+		if n.begins_with(k):
+			return "step_walk"
+	return kind
 
 
 func land(at: Vector3) -> void:

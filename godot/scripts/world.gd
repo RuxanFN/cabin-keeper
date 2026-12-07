@@ -342,12 +342,24 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail("getting out of the car put the keeper %.1f m away" % out)
 		elif town == null:
 			_fail("parked in town, but the town never streamed in")
+		elif _steps_wrong() != "":
+			_fail(_steps_wrong())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
 			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f km/h), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 3.6, _worst_up, _worst_ms, _worst_at])
 			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
 			get_tree().quit(0)
+
+
+## Footsteps in town: the boot on the street sounds like asphalt, on the sidewalk like stone, on the snowy ground like snow.
+func _steps_wrong() -> String:
+	var t: Transform3D = road.town_at
+	for want in [["step_road", Vector3(0, 0.0, 0)], ["step_walk", Vector3(3.0, 0.15, 4.6)], ["step_out", Vector3(3.0, 0.12, 10.8)]]:
+		var got: String = Sfx._paved(t * want[1], "step_out")
+		if got != want[0]:
+			return "a step in town at %s sounded %s, not %s" % [want[1], got, want[0]]
+	return ""
 
 
 func _fail(why: String) -> void:

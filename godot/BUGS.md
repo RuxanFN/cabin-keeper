@@ -267,5 +267,6 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [x] The Maplewood Falls sign at the town's entrance (maple leaf, stone footings, snow).
 - [x] The road's terrain is cleared and levelled for the bigger town (`TOWN_X`, `TOWN_Z` in `build_road.py`); colliders re-baked. `-- --inn --qa-town <dir>` saves views at 5 PM and 9 PM.
 - [x] Blender suffixes repeated names (`ShopDoor.001`), so the game finds `ShopDoor*` and `SignText*` by prefix.
+- [x] Footsteps on hard ground: on the road (asphalt, parking, the mountain road) a duller heel with road-salt grit (`step_road`), on sidewalks and kerbs a crisp stone click (`step_walk`); snow stays `step_out`. `Sfx._paved` reads the mesh under the boot with a short ray. Synthesised by `tools/bake_pave_steps.py` (no recording yet); not listened to here (no audio), so the levels may want a tweak. `--road --check` checks the street, the sidewalk and the snow.
 - [ ] No guests or cars in town yet; the general store and the spike's stand-in inn stay in `main.tscn` (the check harness) only.
 - [ ] `-- --road --check` passed every time but crashed with signal 11 while quitting in 2 of 4 runs (after `CHECK OK`, no symbols in the backtrace). Not yet known whether main does the same.
