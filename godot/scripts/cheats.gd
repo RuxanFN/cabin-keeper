@@ -1,7 +1,7 @@
 class_name Cheats
 extends CanvasLayer
-## The cheat screen (1.0's #adminScreen): F9 opens it anywhere. Only the cheats whose systems exist so far work (coins,
-## jump to night); the rest are listed greyed out and later PRs switch them on (set `ENABLED[...]`/add a handler).
+## The cheat screen (1.0's #adminScreen): F9 opens it anywhere. "Free camera" (2.0 only) flies a camera loose from the keeper:
+## WASD, Space/Ctrl up and down, Shift faster, the mouse looks; F9 or Esc lands back in the keeper's eyes.
 ## Installed once under the root by `Cheats.install()` (the splash does it), so it survives scene changes.
 
 ## id -> [label, enabled], in 1.0's #adminScreen order. A disabled one waits for its system (guests and porch visitors).
@@ -19,8 +19,10 @@ const LIST := [
 	["spawn", "Spawn a visitor", true],      # a regular traveler or a porch visitor (the named residents are not in the list yet)
 	["morning", "Skip to morning", true],
 	["night", "Jump to night", true],
+	["fly", "Free camera", true],
 ]
-const GIFTS := ["bell", "lantern", "mittens", "record", "rug", "starter"]
+const D := preload("res://data/guests_data.gd")
+const FLY_SPEED := 4.0   ## m/s; Shift is three times that
 
 var _panel: Control
 var _coins: Label
@@ -66,7 +68,7 @@ func _ready() -> void:
 	col.add_child(grid)
 	var rest := {}
 	for item in LIST:
-		if item[0] in ["spawn", "morning", "night"]:
+		if item[0] in ["spawn", "morning", "night", "fly"]:
 			rest[item[0]] = item
 		else:
 			grid.add_child(_button(item))
@@ -87,8 +89,11 @@ func _ready() -> void:
 	var mb := _button(rest["morning"])
 	_morning_btn = mb
 	mrow.add_child(mb)
+	mrow.add_theme_constant_override("separation", 0)
 	var spacer := Control.new()
 	mrow.add_child(spacer)
+	_fly_btn = _button(rest["fly"])   # the right column, beside "Skip to morning"
+	mrow.add_child(_fly_btn)
 	col.add_child(mrow)
 	col.add_child(_gap(u))
 	var nrow := _row("Night")
@@ -127,6 +132,9 @@ var _grid: GridContainer
 var _who: OptionButton
 var _morning_spacer: Control
 var _morning_btn: Control
+var _fly_btn: Control
+var _fly: Camera3D        ## the free camera while it flies, else null
+var _fly_prev: Camera3D   ## the camera it took over from
 
 
 func _gap(h: float) -> Control:
@@ -145,6 +153,77 @@ func _row(label: String) -> HBoxContainer:
 	l.text = label.to_upper()
 	r.add_child(l)
 	return r
+
+
+func _input(e: InputEvent) -> void:
+	if not is_instance_valid(_fly):
+		return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var k := 0.0021 * float(GameState.settings.get("sens", 1.0))   # player.gd LOOK
+		_fly.rotation.y -= e.relative.x * k
+		_fly.rotation.x = clampf(_fly.rotation.x - e.relative.y * k, -1.5, 1.5)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_F9, KEY_ESCAPE]:
+		_land()
+		get_viewport().set_input_as_handled()
+	elif e is InputEventMouseButton and e.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
+
+
+func _process(dt: float) -> void:
+	if _fly == null:
+		return
+	if not is_instance_valid(_fly):   # the scene changed under it
+		_land()
+		return
+	var d := Input.get_vector("left", "right", "forward", "back")
+	var up := float(Input.is_physical_key_pressed(KEY_SPACE)) - float(Input.is_physical_key_pressed(KEY_CTRL))
+	var v := _fly.global_basis * Vector3(d.x, 0, d.y) + Vector3.UP * up
+	_fly.global_position += v * FLY_SPEED * (3.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0) * dt
+
+
+## Free camera: a loose camera where the current one is; the keeper stands still (ui_open), the HUD and mittens hide.
+func _take_off() -> void:
+	_fly_prev = get_viewport().get_camera_3d()
+	var scene := get_tree().current_scene
+	if _fly_prev == null or scene == null:
+		_coins.text = "No camera to fly here."
+		return
+	_close()
+	GameState.ui_open = true
+	_fly = Camera3D.new()
+	_fly.name = "FreeCamera"
+	_fly.fov = _fly_prev.fov
+	_fly.far = _fly_prev.far
+	scene.add_child(_fly)
+	_fly.global_transform = _fly_prev.global_transform
+	_fly.rotation.z = 0.0
+	_fly.make_current()
+	_show_overlays(false)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _land() -> void:
+	if is_instance_valid(_fly):
+		_fly.queue_free()
+	_fly = null
+	if is_instance_valid(_fly_prev):
+		_fly_prev.make_current()
+	_show_overlays(true)
+	GameState.ui_open = false
+	if get_tree().get_first_node_in_group("player") != null:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _show_overlays(on: bool) -> void:
+	for h in get_tree().get_nodes_in_group("hud"):
+		h.visible = on
+	var p := get_tree().get_first_node_in_group("player")
+	if p and p.get("hands"):
+		for c in p.hands.get_children():
+			if c is CanvasLayer:
+				c.visible = on
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -166,8 +245,9 @@ func _open() -> void:
 	await get_tree().process_frame   # "Skip to morning" takes the left column's width, so it lines up with the grid
 	var cells := _grid.get_children()
 	if cells.size() >= 2 and _morning_spacer:
-		_morning_spacer.custom_minimum_size.x = cells[1].size.x + UiStyle.u() * 3
+		_morning_spacer.custom_minimum_size.x = UiStyle.u() * 3
 		_morning_btn.custom_minimum_size.x = cells[0].size.x
+		_fly_btn.custom_minimum_size.x = cells[1].size.x
 
 
 func _close() -> void:
@@ -192,11 +272,14 @@ func _press(id: String) -> void:
 		"all":
 			for u in UpgradesData.UPGRADES:
 				g.up[u.id] = 1
+			_redress()
 		"none":
 			g.up = {}
+			_redress()
 		"gifts":
-			for k in GIFTS:
-				g.gifts[k] = true
+			for t in D.TRAVELERS:
+				g.gifts[t.gift.id] = true
+			_redress()
 		"wood":
 			n.wood = Chopping.wood_cap()
 		"warm":
@@ -208,11 +291,10 @@ func _press(id: String) -> void:
 			n.potCount = 3
 			n.pot = "ready"
 			n.cook = 1.0
+			n.readyT = 0.0   # a fresh pot, not one gone lukewarm
 			n.bowls = 4 if GameState.has_up("bigpot") else 2
-		"frost":
-			var d := _dress(get_tree().current_scene)
-			if d:
-				d.set_frost(1.0)
+		"frost":   # frost.gd draws the panes (the dress's own shader level is overwritten by it)
+			get_tree().call_group("frost", "cheat")
 		"guests":   # 1.0: everyone still on the road knocks now
 			var gm := _find(get_tree().current_scene, func(x): return x is Guests) as Guests
 			if gm:
@@ -226,6 +308,9 @@ func _press(id: String) -> void:
 			GameState.save_game()
 			_close()
 			get_tree().call_group("night_flow", "end_night", true)
+			return
+		"fly":
+			_take_off()
 			return
 		"night":
 			g.night = clampi(int(_night.text), 1, 99)
@@ -290,6 +375,13 @@ func _find(n: Node, ok: Callable) -> Node:
 		if r:
 			return r
 	return null
+
+
+## Upgrades and gifts show their props (1.0 applyUpgrades/applyGifts; the upgrade board's buy() does the same).
+func _redress() -> void:
+	var d := _dress(get_tree().current_scene)
+	if d:
+		d.refresh()
 
 
 ## The inn's InnDress, wherever the scene keeps it (a node with a `dress` field).
