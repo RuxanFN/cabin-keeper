@@ -30,7 +30,14 @@ varying vec3 v_w;
 varying vec2 v_mat;   // the ring: how much drive snow and slush is under it
 varying float v_glint;   // fragment -> light: this spot's crystal and how it faces
 
-float s_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// No sin(): the usual sin hash gave a cell's corner a different value from its neighbour's side, so the noise broke into
+// hard rectangles that shimmered as the keeper walked.
+float s_hash(vec2 p) {
+	vec3 q = fract(p.xyx * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+float s_spark(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }   // one value a cell, nothing to seam: the sparkles stay as sparse as they were
 float s_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -178,8 +185,8 @@ void fragment() {
 	NORMAL = normalize(NORMAL + g * 0.05 + (VIEW_MATRIX * vec4(tg, 0.0)).xyz);
 	// glints: one crystal in a few hundred per 2.5 cm cell, each with its own facet tilt
 	vec2 cell = floor(xz * 40.0);
-	float pick = step(0.985, s_hash(cell + 3.7));
-	v_glint = pick * s_hash(cell * 1.31 - 9.2) * step(pressed, 0.5);   // fewer sparkles in trodden snow
+	float pick = step(0.985, s_spark(cell + 3.7));
+	v_glint = pick * s_spark(cell * 1.31 - 9.2) * step(pressed, 0.5);   // fewer sparkles in trodden snow
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	EMISSION = vec3(0.00334, 0.00605, 0.016) + alb * (snow_spill(v_sw) + vec3(0.012, 0.017, 0.034) * (0.55 + 0.45 * up));   // emissive 0x0B1222, then the spill and sky bounce 1.0 adds to indirectDiffuse
 }

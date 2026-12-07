@@ -20,6 +20,7 @@ var _yard: Node3D
 func prepare() -> void:
 	$Inn.prepare(true)
 	_make_yard()
+	add_child(_yard)   # in the scene from the start: under a loading screen the build takes many frames, and yard pieces settle onto this ground early
 
 
 func _make_yard() -> void:
@@ -64,8 +65,6 @@ func _ready() -> void:
 	await LoadingScreen.step(0.74)
 	$Inn.add_child(Drifts.new())   # the wind-banked drift heaps (port PR 15)
 	await LoadingScreen.step(0.76)
-	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15)
-	await LoadingScreen.step(0.78)
 	$Inn.add_child(OutsideProps.new())   # rocker, boot mat, icicles, chimes, shrubs, boulders, signpost, grass (port PR 15)
 	await LoadingScreen.step(0.81)
 	$Inn.add_child(Bonfire.new())   # the stone-ring bonfire out back (port PR 15)
@@ -84,6 +83,7 @@ func _ready() -> void:
 		_check_trails.call_deferred(trails)
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
+	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15); after every snow mesh exists, or the ones added later keep their plain material
 	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
 	if by_car or "--check" in args:   # beside the wagon
@@ -221,8 +221,8 @@ func _ready() -> void:
 func _ground() -> void:
 	if _yard == null:
 		_make_yard()
+		add_child(_yard)
 	var g := _yard
-	add_child(g)
 	if "--check" in args:   # the yard inside the fence is 1.0's: the drive, tracks, bay and banks all start past it
 		for mi in g.find_children("Yard_*", "MeshInstance3D", true, false):
 			if String(mi.name).begins_with("Yard_terrain"):
