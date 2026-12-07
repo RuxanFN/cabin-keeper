@@ -339,13 +339,15 @@ func _ready() -> void:
 		pl.cam.rotation.x = -0.45
 		await get_tree().create_timer(0.3).timeout
 		await _snap("self_ahead.png")
-		GameState.g["hasRod"] = true   # holding the rod: it stays out in front as you look down
+		GameState.g["hasRod"] = true   # holding a tool: it stays out in front looking a little down, tucks away looking steeply down
+		GameState.g["hasShovel"] = true
 		GameState.n["handsFree"] = false
-		GameState.n["sel"] = "rod"
-		for pt in [-0.2, -0.7, -1.25]:
-			pl.cam.rotation.x = pt
-			await get_tree().create_timer(0.8).timeout
-			await _snap("self_rod_%d.png" % roundi(-pt * 100))
+		for tool in ["rod", "shovel"]:
+			GameState.n["sel"] = tool
+			for pt in [-0.2, -0.6, -0.9, -1.25]:
+				pl.cam.rotation.x = pt
+				await get_tree().create_timer(0.8).timeout
+				await _snap("self_%s_%d.png" % [tool, roundi(-pt * 100)])
 		GameState.n["handsFree"] = true
 		pl.body.qa_whole = true
 		var cam := Camera3D.new()   # stop and look at the keeper from the side, with the prints behind

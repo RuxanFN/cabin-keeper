@@ -10,7 +10,10 @@ const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your h
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
-                         ## life, the arm doesn't follow your eyes down), so it rises up the screen and out of view
+                         ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
+const HOLD_MAX := 0.4
+const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) it is lowered out of view instead, as on a
+                                  ## swap: there your shoulders would be on screen, and the mitten arms became long tubes
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
 const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
 const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
@@ -53,6 +56,7 @@ var _sway := Vector2.ZERO
 var _last_yaw := 0.0
 var _t := 0.0
 var _hold := 0.0         ## how far what you hold has been left behind as you look down (rad, eased)
+var _tuck := 0.0         ## 0..1, how far it is lowered out of view looking steeply down (eased)
 var _look := Basis()     ## that turn: view space of the body's shoulder (ARM_SHOULDER) for the forearms
 
 
@@ -349,7 +353,9 @@ func _process(dt: float) -> void:
 	# Looking down, what you hold stays out in front of you; not while it is at work (chopping, digging, the notebook)
 	var pitch: float = p.cam.rotation.x if "cam" in p else 0.0
 	var at_work := not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0
-	_hold = lerpf(_hold, 0.0 if at_work else maxf(0.0, -pitch - HOLD_LOOK), 1.0 - pow(0.0005, dt))
+	_hold = lerpf(_hold, 0.0 if at_work else clampf(-pitch - HOLD_LOOK, 0.0, HOLD_MAX), 1.0 - pow(0.0005, dt))
+	_tuck = lerpf(_tuck, 0.0 if at_work else smoothstep(TUCK.x, TUCK.y, -pitch), 1.0 - pow(0.0005, dt))
+	_hand.position.y -= _tuck * 1.0
 	_look = Basis(Vector3.RIGHT, _hold)
 	_hand.transform = Transform3D(_look, Vector3.ZERO) * _hand.transform
 	_hand.visible = not GameState.ui_open or held != null
