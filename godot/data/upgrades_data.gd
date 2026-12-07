@@ -31,7 +31,6 @@ const UPGRADES := [
 	{"id": "nookview", "cat": "Rooms", "name": "Window seat", "cost": 25, "desc": "For guests who like to watch the snow."},
 	{"id": "innsign", "cat": "Outdoors", "name": "Lantern-lit inn sign", "cost": 60, "desc": "Late travelers see it. Some nights one more knocks."},
 	{"id": "feeder", "cat": "Outdoors", "name": "Bird feeder", "cost": 30, "desc": "The chickadees like it a lot."},
-	{"id": "icehut", "cat": "Outdoors", "name": "Ice-fishing hut", "cost": 90, "desc": "A red shack by the pond, smoke all night."},
 	{"id": "telescope", "cat": "Outdoors", "name": "Brass telescope", "cost": 75, "desc": "For the yard. Find Ada's six constellations on clear nights."},
 	{"id": "sauna", "cat": "Outdoors", "name": "Log sauna", "cost": 120, "desc": "Out back by the pond. Guests love a steam. Dare the ice hole after."},
 	{"id": "backpack", "cat": "Outdoors", "name": "Ada's old rucksack", "cost": 45, "desc": "Carry two things at once."},

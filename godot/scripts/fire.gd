@@ -51,8 +51,15 @@ func _keep_light_in() -> void:
 	_light.light_cull_mask &= ~SNOW_LAYER   # the hearth hugs the back wall, so its light slipped past the box onto the yard snow
 	_light.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID   # two passes, not six: a box needs no precision
 	_light.omni_range = 12.0   # was 100: the shadow map needs a finite range; the room's far corners are about 6.5 m away
-	for d in get_tree().root.find_children("*", "DirectionalLight3D", true, false):   # the moon and sun don't see the box
-		(d as Light3D).shadow_caster_mask &= ~WALL_LAYER
+	_box_unseen.call_deferred()
+
+
+## Only the hearth sees the box: the moon, the porch light and the rest don't (it stands 20 cm proud of the front wall, so the
+## porch light threw its shadow over the whole door and the wreath glowed against it).
+func _box_unseen() -> void:
+	for d in get_tree().root.find_children("*", "Light3D", true, false):
+		if d != _light:
+			(d as Light3D).shadow_caster_mask &= ~WALL_LAYER
 
 
 func _ready() -> void:

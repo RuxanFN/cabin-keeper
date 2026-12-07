@@ -117,6 +117,10 @@ def asphalt_mat():
     return m
 ASPH = asphalt_mat()
 DRAINS = ((-12.0, -1), (4.0, -1), (-2.0, 1), (14.0, 1))
+# Maplewood Falls (town_map.py): Maple Lane leaves the street's +Y side (Godot -Z) here, so that side's kerb, sidewalk,
+# ground, banks and gutter snow stop at this gap (street x, the lane's asphalt and kerbs).
+GAPS = ((0.9, 7.3),)
+def in_gap(px, m=0.0): return any(a - m < px < b + m for a, b in GAPS)
 def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
 def crown(px, py):   # the road's top at street (x, Blender y): 5 cm crown, a gutter channel at each kerb, flat where it meets the road
     e = float(np.clip((px + L / 2) / 5.0, 0, 1)); e = e * e * (3 - 2 * e)
@@ -165,7 +169,7 @@ for sy in (-1, 1):   # white edge lines, chipped, and lost under the plowed snow
     t = x - L / 2
     while t < x + L / 2 - .1:
         seg = rr.uniform(.3, 1.6)
-        if rr.random() > .3 and not near_drain(t - x, sy, .9): flat_quad(ev, ef, t, min(t + seg, x + L / 2), sy * 2.72 - .05, sy * 2.72 + .05, .003)
+        if rr.random() > .3 and not near_drain(t - x, sy, .9) and not (sy > 0 and (in_gap(t - x, .3) or in_gap(min(t + seg, x + L / 2) - x, .3))): flat_quad(ev, ef, t, min(t + seg, x + L / 2), sy * 2.72 - .05, sy * 2.72 + .05, .003)
         t += seg + (rr.uniform(.6, 2.2) if rr.random() < .25 else rr.uniform(.02, .1))
 put(poly('EdgeLine', ev, ef, EDGE), st)
 # bevelled stone kerbs, a block a metre long, joined into one mesh a side
@@ -178,6 +182,13 @@ for s in (-1, 1):
     kv, kf = [], []
     for k in range(int(L)):   # bevelled stone kerb blocks (a chamfer on the street-side top edge), small joints between them
         x0, x1 = x - L / 2 + k + .008, x - L / 2 + k + .992; dz = rr.uniform(-.004, .004)
+        if s > 0:   # cut back at the side roads: the block's end face is the kerb's end
+            for a_, b_ in GAPS:
+                if x1 - x > a_ and x0 - x < b_:
+                    if x0 - x >= a_ and x1 - x <= b_: x1 = x0
+                    elif x0 - x < a_: x1 = x + a_
+                    else: x0 = x + b_
+            if x1 - x0 < .05: continue
         prof = [(3.2, -.04), (3.2, .135), (3.235, .17), (3.4, .17), (3.4, -.04)]
         n = len(kv)
         for xx in (x0, x1):
@@ -188,30 +199,33 @@ for s in (-1, 1):
         e0, e1 = tuple(range(n, n + m_)), tuple(range(n + m_, n + 2 * m_))
         kf += [e0[::-1] if s > 0 else e0, e1 if s > 0 else e1[::-1]]
     put(poly('Curb', kv, kf, CURB), st)
-    put(box('Sidewalk', (L, 2.4, .15), (x, s * 4.6, .075), WALK), st)
-    put(box('Ground', (L, 10, .12), (x, s * 10.8, .06), SNOW), st)
+    spans = [(-L / 2, L / 2)] if s < 0 else [(-L / 2, GAPS[0][0]), (GAPS[0][1], L / 2)]
+    for a_, b_ in spans:
+        put(box('Sidewalk', (b_ - a_, 2.4, .15), (x + (a_ + b_) / 2, s * 4.6, .075), WALK), st)
+        put(box('Ground', (b_ - a_, 10, .12), (x + (a_ + b_) / 2, s * 10.8, .06), SNOW), st)
     # snow in the gutter, packed against the kerb (thin on the parking side, deeper on the far side)
     sv2, sf2 = [], []
     cols_ = [c for c in np.arange(-L / 2, L / 2 + .01, .5)]
     for c in cols_:   # snow packed into the gutter against the kerb: a lumpy wedge, open over the drains
         dd = min([abs(c - d) for d, sd in DRAINS if sd == s] + [9.0])
         f = float(np.clip((dd - .45) / 1.2, 0, 1)); f = f * f * (3 - 2 * f)   # the wedge thins to nothing at a drain: no hard slab end
+        if s > 0 and in_gap(c, .5): f = 0.0
         h = f * ((.07 if s < 0 else .12) + .06 * vnz(c * 1.9, s) + .03 * rr.random())
         w = f * (.18 + .12 * max(0.0, vnz(c * .7, s + 2)))
         sv2 += [(x + c, s * (3.2 - w - .06), crown(c, 3.2 - w - .06) + .002), (x + c, s * (3.2 - w * .45), -.03 + h * .8), (x + c, s * 3.2, -.035 + h)]
     for c in range(len(cols_) - 1):
-        if near_drain((cols_[c] + cols_[c + 1]) / 2, s, .6): continue   # clear over the drains
+        if near_drain((cols_[c] + cols_[c + 1]) / 2, s, .6) or (s > 0 and in_gap((cols_[c] + cols_[c + 1]) / 2, .3)): continue   # clear over the drains and the side roads
         for r_ in range(2):
             a_ = c * 3 + r_; f_ = (a_, a_ + 3, a_ + 4, a_ + 1); sf2.append(f_ if s < 0 else f_[::-1])
     put(poly('GutterSnow', sv2, sf2, SNOW), st)
     # plowed banks along the far curb only, so the parking bays stay clear on the shop side
     if s > 0:
         put(blob('Bank', [{'co': (x - L / 2 + .8 + k * 1.3, s * 2.98, .0), 'r': .3 + .06 * ((k * 7) % 3), 'size': (2.2, .7, .55)} for k in range(30)
-                          if not near_drain(-L / 2 + .8 + k * 1.3, s, 1.1)], SNOW, res=.06, ratio=.5), st)   # inside the kerb face (y 3.2): nothing pokes out over it
+                          if not near_drain(-L / 2 + .8 + k * 1.3, s, 1.1) and not in_gap(-L / 2 + .8 + k * 1.3, 1.4)], SNOW, res=.06, ratio=.5), st)   # inside the kerb face (y 3.2): nothing pokes out over it
     else:
         put(blob('Bank', [{'co': (x + sx * (L / 2 - .8 - k * 1.2), s * 2.98, .0), 'r': .26 + .05 * (k % 2), 'size': (2.0, .7, .55)}
                           for sx in (-1, 1) for k in range(3)], SNOW, res=.06, ratio=.5), st)
-    if s > 0: put(blob('WalkDrift', [{'co': (x - L / 2 + 1 + k * 2.6, s * 5.85, .15), 'r': .22 + .06 * ((k * 5) % 3), 'size': (2.6, 1.0, .45)} for k in range(15)], SNOW, res=.05, ratio=.5), st)
+    if s > 0: put(blob('WalkDrift', [{'co': (x - L / 2 + 1 + k * 2.6, s * 5.85, .15), 'r': .22 + .06 * ((k * 5) % 3), 'size': (2.6, 1.0, .45)} for k in range(15) if not in_gap(-L / 2 + 1 + k * 2.6, 1.6)], SNOW, res=.05, ratio=.5), st)
 # manhole covers, flush with the crown (tilted to its slope): a cast ring, cross bars and a lifting slot
 BARS = mat('IronWorn', 0x6E7076, .35)   # the raised pattern is polished by tyres
 for (mx, my) in ((-6.0, 1.6), (9.0, -1.6)):
@@ -316,78 +330,579 @@ put(blob('ArmSnow', [{'co': (x, 1.6, 8.47), 'r': .07, 'size': (.9, 6.0, .5)}], S
 empty('LampLight', (x, hy + .04, hz - .12), sl)
 
 # ---------------------------------------------------------------- the shop
-x = 70
-sh = item('Town_shop', x)
-SIDING, TRIM, FLOOR, ROOF, WOOD, AWN = mat('ShopSiding', 0x4F6B5A, .8), mat('ShopTrim', 0xEFE3C8, .7), mat('ShopFloor', 0x7A5234, .8), mat('ShopRoof', 0x3E2B23, .85), mat('ShopWood', 0x8A5A36, .75), mat('Awning', 0xB0413A, .8)
-WGLASS = mat('ShopGlass', 0x3A4A58, .08)
-SW, SD, H, T = 6.0, 5.0, 3.2, .2   # width, depth, wall height, wall thickness
-DW, DH = 1.2, 2.3                  # door
-WX0, WX1, WZ0, WZ1 = 1.2, 2.6, .8, 2.2   # each front window spans |x| WX0..WX1, z WZ0..WZ1
-def wall(name, x0, x1, z0, z1, y, d=T, m=SIDING): return put(box(name, (x1 - x0, d, z1 - z0), (x + (x0 + x1) / 2, y, (z0 + z1) / 2), m), sh)
-# front wall, built round the door and the two windows
+from mathutils import Euler
+def glow(name, hexcol, strength=1.0, rough=.4):
+    """A material that gives its own light (lanterns, lit windows, bulbs): glTF emissive, so Godot shows it at night."""
+    m = mat(name, hexcol, rough); b = m.node_tree.nodes.get('Principled BSDF')
+    b.inputs['Emission Color'].default_value = (*lin(hexcol), 1); b.inputs['Emission Strength'].default_value = strength
+    return m
+def darker(hexcol, k=.8): return sum(int(((hexcol >> s_) & 255) * k) << s_ for s_ in (16, 8, 0))
+class Mesher:
+    """Many small boxes as ONE mesh (siding boards, stones, slats): an object each made thousands of nodes and colliders
+    in Godot. box() takes an optional (rx, ry, rz) rotation about the box's centre."""
+    def __init__(self): self.v, self.f = [], []
+    def box(self, c, size, rot=None):
+        R = Euler(rot).to_matrix() if rot else None; n = len(self.v)
+        for (a, b, cc) in ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)):
+            o = Vector((a * size[0] / 2, b * size[1] / 2, cc * size[2] / 2))
+            if R: o = R @ o
+            self.v.append((c[0] + o.x, c[1] + o.y, c[2] + o.z))
+        self.f += [(n, n + 3, n + 2, n + 1), (n + 4, n + 5, n + 6, n + 7), (n, n + 1, n + 5, n + 4), (n + 1, n + 2, n + 6, n + 5), (n + 2, n + 3, n + 7, n + 6), (n + 3, n, n + 4, n + 7)]
+    def out(self, name, m, parent):
+        if self.v: put(poly(name, self.v, self.f, m), parent)
+TAU_ = math.tau
+STONE, STONE2, TIMBER = mat('Stone', 0x8E8A84, .9), mat('StoneDark', 0x6F6A64, .9), mat('Timber', 0x5A3A26, .8)
+EVER, BERRY, BOW = mat('Evergreen', 0x3E5A3C, .85), mat('Berry', 0xB8322E, .5), mat('Bow', 0xB0302A, .6)
+LANTERN, IRONK = glow('LanternGlow', 0xFFC978, 3.0), mat('LanternIron', 0x2A2826, .5)
+def stones(M, x0, x1, y, z0, z1, d=.06, axis='x', rows=2, seed=0):
+    """A band of fitted stones along a wall face (axis 'x': the face at y; axis 'y': the face at x = y)."""
+    r_ = _r.Random(seed); h = (z1 - z0) / rows
+    for k in range(rows):
+        t = x0 + (r_.uniform(0, .2) if k % 2 else 0)
+        while t < x1 - .05:
+            w = min(r_.uniform(.25, .45), x1 - t); hh = h * r_.uniform(.82, .95); zc = z0 + h * (k + .5) + r_.uniform(-.01, .01)
+            dd = d * r_.uniform(.7, 1.1)
+            M.box((t + w / 2, y, zc) if axis == 'x' else (y, t + w / 2, zc), (w - .03, dd, hh) if axis == 'x' else (dd, w - .03, hh))
+            t += w
+def lap(M, x0, x1, y, z0, z1, holes=(), axis='x', step=.24, width=None):
+    """Lap siding: a board edge every `step` up a wall, round the window and door `holes` (a, b, za, zb).
+    `width(z)` gives a gable's half width with height instead of x0..x1."""
+    z = z0 + step
+    while z < z1 - .03:
+        segs = [(x0, x1) if width is None else (-width(z), width(z))]
+        for a, b, za, zb in holes:
+            if za - .02 < z < zb + .02:
+                segs = [q for (p_, r2) in segs for q in ((p_, min(r2, a)), (max(p_, b), r2)) if q[1] - q[0] > .05]
+        for a, b in segs:
+            M.box(((a + b) / 2, y, z) if axis == 'x' else (y, (a + b) / 2, z), (b - a, .025, .03) if axis == 'x' else (.025, b - a, .03))
+        z += step
+def chimney(parent, cx, cy, z0, z1, w=.62, seed=1):
+    """A stone chimney from z0 (inside the roof) to z1: a core, fitted stones on all four faces, a cap and snow."""
+    put(box('ChimneyCore', (w - .04, w - .04, z1 - z0), (cx, cy, (z0 + z1) / 2), STONE2), parent)
+    M = Mesher(); rows = max(2, int((z1 - z0) / .17))
+    for sy in (-1, 1):
+        stones(M, cx - w / 2, cx + w / 2, cy + sy * (w / 2 - .02), z0, z1, d=.06, rows=rows, seed=seed + sy)
+        stones(M, cy - w / 2, cy + w / 2, cx + sy * (w / 2 - .02), z0, z1, d=.06, axis='y', rows=rows, seed=seed + 5 + sy)
+    M.out('ChimneyStone', STONE, parent)
+    put(box('ChimneyCap', (w + .14, w + .14, .1), (cx, cy, z1 + .05), STONE2, bevel=.02), parent)
+    put(blob('ChimneySnow', [{'co': (cx, cy, z1 + .12), 'r': .2, 'size': (1.7, 1.7, .55)}], SNOW, res=.025, ratio=.5), parent)
+def wreath(parent, cx, cy, cz, r=.2):
+    """An evergreen wreath on a front wall (facing -Y): berries round it, a red bow at the bottom."""
+    put(torus('Wreath', r, r * .32, (cx, cy, cz), EVER, rot=(math.pi / 2, 0, 0), seg=16, ring=6), parent)
+    M = Mesher()
+    for k in range(9):
+        a = k * TAU_ / 9 + .3
+        if not 4.2 < a % TAU_ < 5.2: M.box((cx + r * math.cos(a), cy - r * .3, cz + r * math.sin(a)), (.035, .035, .035))
+    M.out('WreathBerries', BERRY, parent)
+    B = Mesher()
+    for sx in (-1, 1):
+        B.box((cx + sx * .06, cy - r * .35, cz - r), (.1, .03, .06), rot=(0, sx * .5, 0))
+        B.box((cx + sx * .04, cy - r * .35, cz - r - .1), (.04, .02, .14), rot=(0, sx * .3, 0))
+    B.out('WreathBow', BOW, parent)
+def lantern(parent, cx, cy, cz, out=-1):
+    """A wall lantern on a bracket: out -1 sticks out toward -Y (a front wall), -2 toward -X, 2 toward +X."""
+    M = Mesher(); ax = abs(out) == 2; sg = 1 if out == 2 else -1
+    arm = (sg * .14, 0) if ax else (0, sg * .14)
+    M.box((cx + arm[0] * .7, cy + arm[1] * .7, cz + .2), (.2, .03, .03) if ax else (.03, .2, .03))
+    lx, ly = cx + arm[0] * 1.6, cy + arm[1] * 1.6
+    M.box((lx, ly, cz - .12), (.17, .17, .03)); M.box((lx, ly, cz + .12), (.19, .19, .03))
+    for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)): M.box((lx + a * .075, ly + b * .075, cz), (.02, .02, .24))
+    M.box((lx, ly, cz + .18), (.04, .04, .08))
+    M.out('LanternFrame', IRONK, parent)
+    put(box('LanternGlass', (.13, .13, .22), (lx, ly, cz), LANTERN), parent)
+    put(blob('LanternSnow', [{'co': (lx, ly, cz + .15), 'r': .07, 'size': (1.4, 1.4, .5)}], SNOW, res=.015, ratio=.5), parent)
+def barrel(parent, cx, cy, h=.7, r=.26, snow=True):
+    W_ = mat('BarrelWood', 0x8A5A36, .8)
+    put(cone('Barrel', r * .9, r * .9, h, (cx, cy, h / 2), W_, verts=12), parent)
+    put(cone('BarrelBulge', r, r, h * .5, (cx, cy, h / 2), W_, verts=12), parent)
+    for zz in (h * .18, h * .82): put(torus('BarrelHoop', r * .93, .018, (cx, cy, zz), IRONK, seg=14, ring=4), parent)
+    if snow: put(blob('BarrelSnow', [{'co': (cx, cy, h + .02), 'r': r * .75, 'size': (1.4, 1.4, .4)}], SNOW, res=.02, ratio=.5), parent)
+def shrub(parent, cx, cy, cz, r=.3, name='Shrub'):
+    put(blob(name, [{'co': (cx + a * r, cy + b * r, cz + c * r), 'r': r * .75} for a, b, c in ((0, 0, 0), (.5, .1, -.15), (-.5, -.1, -.1), (.1, .4, .2))], EVER, res=.04, ratio=.5), parent)
+    put(blob(name + 'Snow', [{'co': (cx + a * r * .3, cy, cz + r * .62), 'r': r * .45, 'size': (1.2, 1.2, .55)} for a in (-1, 1)], SNOW, res=.025, ratio=.5), parent)
+def bench(parent, cx, cy, w=1.3):
+    M = Mesher()
+    for k in range(3): M.box((cx, cy - .12 + k * .13, .45), (w, .11, .04))
+    for k in range(2): M.box((cx, cy + .2, .62 + k * .16), (w, .03, .1), rot=(-.15, 0, 0))
+    for sx in (-1, 1):
+        M.box((cx + sx * (w / 2 - .1), cy - .1, .22), (.06, .06, .45)); M.box((cx + sx * (w / 2 - .1), cy + .18, .4), (.06, .06, .8))
+    M.out('Bench', mat('BenchWood', 0x6E4A2E, .8), parent)
+    put(blob('BenchSnow', [{'co': (cx + a * w * .3, cy + .02, .47), 'r': .09, 'size': (2.6, 1.6, .4)} for a in (-1, 0, 1)], SNOW, res=.02, ratio=.5), parent)
+def aboard(parent, cx, cy, lines=3):
+    """A chalk sandwich board on the sidewalk, a few lines chalked on its front."""
+    M, C, L = Mesher(), Mesher(), Mesher()
+    for sy, a in ((-1, -.22), (1, .22)):
+        M.box((cx, cy + sy * .1, .42), (.56, .035, .84), rot=(a, 0, 0))
+        C.box((cx, cy + sy * .12, .47), (.46, .02, .6), rot=(a, 0, 0))
+    for k in range(lines):   # on the front face, which leans back: its y follows the lean with height
+        zz = .66 - k * .15
+        L.box((cx - .04 + (k % 2) * .05, cy - .1 - .028 + (zz - .42) * math.tan(.22), zz), (.28 - (k % 2) * .1, .012, .025), rot=(-.22, 0, 0))
+    M.out('BoardFrame', mat('BenchWood', 0x6E4A2E, .8), parent); C.out('Chalk', mat('Chalk', 0x2B2E2C, .9), parent)
+    L.out('ChalkWriting', mat('ChalkLines', 0xE8E2D4, .9), parent)
+def crate(M, cx, cy, cz, w=.55, d=.4, h=.3):
+    for sy in (-1, 1): M.box((cx, cy + sy * (d / 2 - .015), cz), (w, .03, h))
+    for sx in (-1, 1): M.box((cx + sx * (w / 2 - .015), cy, cz), (.03, d, h))
+    M.box((cx, cy, cz - h / 2 + .015), (w, d, .03))
+def hang_sign(parent, emblem, AWN, bx, by, bz, w=.6, h=.55, board=None):
+    """A sign hung from an iron arm out of a side wall (the wall at bx - .8, the arm along +X), carved with `emblem`
+    on both faces."""
+    M = Mesher()
+    M.box((bx - .38, by, bz + h / 2 + .14), (.85, .035, .035)); M.box((bx - .62, by, bz + h / 2 - .05), (.03, .03, .4), rot=(0, .9, 0))
+    for sy in (-1, 1): M.box((bx + sy * w * .3, by, bz + h / 2 + .07), (.015, .015, .14))
+    M.out('SignArm', IRONK, parent)
+    g = empty('HangSign', (bx, by, bz), parent)
+    put(box('HangBoard', (w, .05, h), (bx, by, bz), board or mat('ShopWood', 0x8A5A36, .75), bevel=.012), g)
+    put(box('HangEdge', (w + .06, .035, h + .06), (bx, by, bz), mat('ShopTrim', 0xEFE3C8, .7), bevel=.01), g)
+    for turn in (0, math.pi):
+        e = empty('HangFace', (bx, by, bz), g)
+        emblem(bx, by - .045, bz, e, AWN)
+        e.rotation_euler.z = turn
+    g.rotation_euler.z = math.pi / 2
+    put(blob('SignArmSnow', [{'co': (bx - .38, by, bz + h / 2 + .17), 'r': .03, 'size': (14.0, 1.4, .6)}], SNOW, res=.012, ratio=.5), parent)
+SHOP_COMMON = dict(TRIM=mat('ShopTrim', 0xEFE3C8, .7), FLOOR=mat('ShopFloor', 0x7A5234, .8), ROOF=mat('ShopRoof', 0x3E2B23, .85),
+                   WOOD=mat('ShopWood', 0x8A5A36, .75), WGLASS=glow('ShopGlass', 0x6E5A3E, 2.0, .08))   # lit from inside: warm at night
+def parcel(x, y, z, sh, AWN):   # the general store's lantern-and-parcel: a parcel tied with string
+    put(box('Emblem', (.34, .04, .26), (x, y, z), SHOP_COMMON['TRIM'], bevel=.01), sh)
+    put(box('EmblemTie', (.04, .045, .28), (x, y - .005, z), AWN), sh)
+    put(box('EmblemTie', (.36, .045, .04), (x, y - .005, z), AWN), sh)
+def build_shop(name, x, p, siding, awning, emblem, sign_w=2.0, ex=0.0, style=None, sz=.45):
+    """A small shop (see Town_shop above): `p` prefixes its own siding and awning materials, `emblem` draws the sign's
+    carving at the sign's x + ex; with ex the shop's name (SignText) sits beside it."""
+    sh = item(name, x)
+    TRIM, FLOOR, ROOF, WOOD, WGLASS = (SHOP_COMMON[k] for k in ('TRIM', 'FLOOR', 'ROOF', 'WOOD', 'WGLASS'))
+    SIDING, AWN = mat(p + 'Siding', siding, .8), mat(p + 'Awning', awning, .8)
+    SW, SD, H, T = 6.0, 5.0, 3.2, .2   # width, depth, wall height, wall thickness
+    DW, DH = 1.2, 2.3                  # door
+    WX0, WX1, WZ0, WZ1 = 1.2, 2.6, .8, 2.2   # each front window spans |x| WX0..WX1, z WZ0..WZ1
+    def wall(name, x0, x1, z0, z1, y, d=T, m=SIDING): return put(box(name, (x1 - x0, d, z1 - z0), (x + (x0 + x1) / 2, y, (z0 + z1) / 2), m), sh)
+    # front wall, built round the door and the two windows
+    for s in (-1, 1):
+        a, b = sorted((s * WX1, s * SW / 2)); wall('Front', a, b, 0, H, T / 2)
+        a, b = sorted((s * WX0, s * WX1)); wall('Front', a, b, 0, WZ0, T / 2); wall('Front', a, b, WZ1, H, T / 2)
+        a, b = sorted((s * DW / 2, s * WX0)); wall('Front', a, b, 0, H, T / 2)
+        a, b = sorted((s * WX0, s * WX1))
+        put(box('ShopGlass', (b - a, .03, WZ1 - WZ0), (x + (a + b) / 2, T / 2, (WZ0 + WZ1) / 2), WGLASS), sh)
+        put(box('Sill', (b - a + .16, .18, .06), (x + (a + b) / 2, -.04, WZ0 - .03), TRIM), sh)
+        put(box('Mullion', (.05, .06, WZ1 - WZ0), (x + (a + b) / 2, .03, (WZ0 + WZ1) / 2), TRIM), sh)
+        for zz in (WZ0, WZ1): put(box('Frame', (b - a + .08, .06, .06), (x + (a + b) / 2, .02, zz), TRIM), sh)
+        for xx in (a, b): put(box('Frame', (.06, .06, WZ1 - WZ0), (x + xx, .02, (WZ0 + WZ1) / 2), TRIM), sh)
+        # a striped awning over each window (the grocery has one across the whole front)
+        for k in range(0 if style == 'grocery' else 4):
+            put(box('Awning', ((b - a) / 4 + .01, .8, .03), (x + a + (k + .5) * (b - a) / 4, -.36, 2.42), AWN if k % 2 == 0 else TRIM, rot=(math.radians(35), 0, 0)), sh)
+        put(box('Corner', (.14, .14, H), (x + s * (SW / 2 - .02), 0, H / 2), TRIM), sh)
+        put(box('Corner', (.14, .14, H), (x + s * (SW / 2 - .02), SD, H / 2), TRIM), sh)
+    wall('Front', -DW / 2, DW / 2, DH, H, T / 2)
+    for xx in (-DW / 2, DW / 2): put(box('DoorFrame', (.08, .08, DH), (x + xx, 0, DH / 2), TRIM), sh)
+    put(box('DoorFrame', (DW + .16, .08, .08), (x, 0, DH + .04), TRIM), sh)
+    # side and back walls
+    for s in (-1, 1): put(box('Side', (T, SD, H), (x + s * (SW / 2 - T / 2), SD / 2, H / 2), SIDING), sh)
+    wall('Back', -SW / 2, SW / 2, 0, H, SD - T / 2)
+    put(box('ShopFloor', (SW - T * 2, SD - T * 2, .05), (x, SD / 2, .025), FLOOR), sh)
+    put(box('Ceiling', (SW - T * 2, SD - T * 2, .05), (x, SD / 2, H - .025), mat('ShopCeiling', 0xD9C9A8, .9)), sh)
+    # gabled roof, ridge running front to back, with snow on both slopes
+    RISE, OV = 1.3, .35
+    half = SW / 2 + OV; slope = math.atan2(RISE, SW / 2); span = half / math.cos(slope)
+    zc = H + RISE - math.tan(slope) * half / 2   # roof height above the middle of each slab
+    for s in (-1, 1):
+        nx, nz = -s * math.sin(slope), math.cos(slope)   # outward normal of this slope
+        fo = 0 if style == 'grocery' else OV   # the grocery's false front stands where the front overhang would be
+        put(box('Roof', (span, SD + OV + fo, .14), (x + s * half / 2 + nx * .07, (SD + OV - fo) / 2, zc + nz * .07), ROOF, rot=(0, s * slope, 0)), sh)
+        put(box('RoofSnow', (span - .1, SD + OV + fo - .1, .1), (x + s * half / 2 + nx * .18, (SD + OV - fo) / 2, zc + nz * .18), SNOW, rot=(0, s * slope, 0)), sh)
+    for yy, n in ((0, 'GableF'), (SD, 'GableB'))[1 if style == 'grocery' else 0:]:   # the grocery's false front hides its front gable
+        put(poly(n, [(x - SW / 2, yy - T / 2, H), (x + SW / 2, yy - T / 2, H), (x, yy - T / 2, H + RISE), (x - SW / 2, yy + T / 2, H), (x + SW / 2, yy + T / 2, H), (x, yy + T / 2, H + RISE)],
+                 [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], SIDING), sh)
+    put(box('Fascia', (SW + .1, .08, .12), (x, -.05, H), TRIM), sh)
+    # the sign: a carved board with a little lantern-and-parcel emblem
+    put(box('Sign', (sign_w, .08, .6), (x, -.12, H + sz), WOOD, bevel=.02), sh)
+    put(box('SignEdge', (sign_w + .1, .05, .68), (x, -.09, H + sz), TRIM, bevel=.01), sh)
+    emblem(x + ex, -.17, H + sz, sh, AWN)
+    empty('SignText', (x + (ex + sign_w / 2) / 2 if ex else x, -.17, H + sz), sh)   # where the game writes the shop's name
+    # the door: a hinged panel with a window, hinge on the left (x = -DW/2)
+    dp = empty('ShopDoor', (x - DW / 2, T / 2, 0), sh)
+    put(box('DoorPanel', (DW - .04, .06, DH - .02), (x, T / 2, DH / 2), WOOD, bevel=.01), dp)
+    put(box('DoorGlass', (.6, .07, .6), (x, T / 2, 1.6), WGLASS), dp)
+    put(box('DoorKnob', (.06, .12, .06), (x + DW / 2 - .15, T / 2, 1.05), mat('Brass', 0xC9A15A, .3)), dp)
+    # inside: a counter, shelves on the back wall with crates and jars
+    put(box('Counter', (2.2, .6, 1.0), (x + 1.4, 3.3, .5), WOOD, bevel=.02), sh)
+    put(box('CounterTop', (2.3, .7, .05), (x + 1.4, 3.3, 1.02), TRIM), sh)
+    for k, zz in enumerate((.6, 1.3, 2.0)):
+        put(box('Shelf', (4.6, .4, .04), (x, SD - T - .2, zz), WOOD), sh)
+        for j in range(6):
+            if (j + k) % 3 == 0:
+                put(box('Crate', (.36, .3, .26), (x - 2 + j * .8, SD - T - .2, zz + .15), mat('Crate', 0xA77A4E, .8), bevel=.01), sh)
+            else:
+                put(cone('Jar', .08, .08, .22, (x - 2.1 + j * .8, SD - T - .22, zz + .13), mat('Jar', 0xC8D6CF, .2), verts=8), sh)
+                put(cone('Jar', .08, .08, .22, (x - 1.9 + j * .8, SD - T - .2, zz + .13), mat('JarAmber', 0xC98A3A, .25), verts=8), sh)
+    empty('ShopLight', (x, SD / 2, H - .3), sh)
+    empty('Shopkeeper', (x + 1.4, 4.1, 0), sh)
+    # drifts banked against the outside walls, stretched along them and kept outside (a round drift poked into the room)
+    put(blob('ShopDrift', [{'co': (x + a, b, 0), 'r': r, 'size': sz} for (a, b, r, sz) in (
+        (-SW / 2 - .3, 1.2, .3, (1.2, 2.4, .5)), (-SW / 2 - .3, 3.4, .25, (1.2, 2.4, .5)), (SW / 2 + .3, 2.2, .3, (1.2, 2.4, .5)),
+        (-2.6, SD + .3, .25, (2.4, 1.2, .5)), (1.4, SD + .3, .3, (2.4, 1.2, .5)))], SNOW, res=.03, ratio=.45), sh)
+
+    if style: shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope, siding, AWN, WOOD, TRIM, emblem, sign_w, style)
+    return sh
+build_shop('Town_shop', 70, 'Shop', 0x4F6B5A, 0xB0413A, parcel)
+
+# ---------------------------------------------------------------- Maplewood Falls: the shops round the square
+# Three shops on the square's north side, each the general store's build in its own colours, with a carved emblem on the
+# sign and the shop's name written beside it by the game (SignText). Their interiors are the same shelves and counter.
+INK = mat('SignInk', 0x2A2220, .6)
+def apple(x, y, z, sh, AWN):
+    put(ico('EmblemApple', .15, (x, y, z - .02), mat('AppleRed', 0xB8322E, .5), scale=(1, .35, .92), sub=2), sh)
+    put(box('EmblemStem', (.025, .03, .09), (x + .01, y - .01, z + .14), INK), sh)
+    put(box('EmblemLeaf', (.11, .03, .05), (x + .07, y - .01, z + .15), mat('LeafGreen', 0x4E7A4F, .6), rot=(0, math.radians(-25), 0)), sh)
+def hammer(x, y, z, sh, AWN):
+    a = math.radians(-35)
+    put(box('EmblemHandle', (.045, .03, .42), (x, y, z), mat('HandleWood', 0xC89B62, .7), rot=(0, a, 0)), sh)
+    put(box('EmblemHead', (.28, .04, .08), (x + .17 * math.sin(a), y - .01, z + .17 * math.cos(a)), mat('HeadIron', 0x6E7378, .4), bevel=.01, rot=(0, a, 0)), sh)
+def record(x, y, z, sh, AWN):
+    put(cone('EmblemDisc', .21, .21, .03, (x, y, z), mat('Vinyl', 0x1C1A1C, .25), verts=20, rot=(math.pi / 2, 0, 0)), sh)
+    put(cone('EmblemGroove', .16, .16, .034, (x, y, z), mat('VinylGroove', 0x2C292C, .35), verts=20, rot=(math.pi / 2, 0, 0)), sh)
+    put(cone('EmblemLabel', .07, .07, .04, (x, y, z), AWN, verts=14, rot=(math.pi / 2, 0, 0)), sh)
+def shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope, siding, AWN, WOOD, TRIM, emblem, sign_w, style):
+    """What makes each Maplewood shop its own (Christian: more detail and personality, each recognizable): every one gets
+    lap siding, a stone foundation, a stone chimney, snow rolled over the eaves and ridge, a stone door step and corner
+    downpipes. Then by `style`:
+      grocery   a tall false front over the gable with a cornice and wreath, one green awning the width of the shop,
+                produce stands of apples, oranges and cabbages under it, a bushel basket, a side lantern
+      hardware  barge boards and eave brackets, a gable wreath, a door lantern, window boxes, a hanging hammer sign, an
+                open lumber lean-to on its west side, snow shovels on a wall rack, a barrel of handles, a bench, a chalk board
+      records   the same gable trim, a big vinyl record hung at the corner with a glowing label, a neon edge round the
+                sign, album covers in the windows, a dollar bin of records, a chalk board"""
+    if style is None: return
+    LAP = mat(p + 'Lap', darker(siding, .78), .85)
+    half = SW / 2
+    holes = [(x + a, x + b, za, zb) for a, b, za, zb in ((-WX1 - .08, -WX0 + .08, WZ0 - .1, WZ1 + .08), (WX0 - .08, WX1 + .08, WZ0 - .1, WZ1 + .08), (-DW / 2 - .1, DW / 2 + .1, 0, DH + .12))]
+    M = Mesher()
+    lap(M, x - half, x + half, -.012, .3, H + (1.7 if style == 'grocery' else 0), holes)
+    for sx in (-1, 1): lap(M, 0, SD, x + sx * (half + .012), .3, H, axis='y')
+    lap(M, x - half, x + half, SD + .012, .3, H)
+    if style != 'grocery':   # the front gable's boards narrow toward the ridge
+        G = Mesher()
+        lap(G, 0, 0, -.11, H, H + RISE - .15, width=lambda z: half * (1 - (z - H) / RISE) - .05)
+        n0 = len(M.v)
+        M.f += [tuple(i + n0 for i in f) for f in G.f]; M.v += [(vx + x, vy, vz) for vx, vy, vz in G.v]
+    M.out('LapSiding', LAP, sh)
+    # stone foundation (not across the door) and a stone step
+    S = Mesher()
+    for a, b in ((-half - .02, -DW / 2 - .08), (DW / 2 + .08, half + .02)): stones(S, x + a, x + b, -.03, 0, .3, seed=int(x) + int(a * 10))
+    for sx in (-1, 1): stones(S, 0, SD, x + sx * (half + .03), 0, .3, axis='y', seed=int(x) + 7 * sx)
+    stones(S, x - half, x + half, SD + .03, 0, .3, seed=int(x) + 3)
+    S.box((x, -.28, .05), (DW + .5, .5, .1))
+    S.out('Foundation', STONE, sh)
+    # timber: barge boards up each rake and brackets under the front eaves (not behind a false front), corner downpipes
+    W = Mesher()
+    if style != 'grocery':
+        rl = math.hypot(half, RISE) + .3
+        for sx in (-1, 1): W.box((x + sx * half / 2, -.2, H + RISE / 2 + .05), (rl, .06, .16), rot=(0, sx * slope, 0))
+        for sx in (-1, 1): W.box((x + sx * (half - .25), -.14, H - .25), (.08, .08, .5), rot=(0, -sx * .6, 0))
+    for sx in (-1, 1): W.box((x + sx * (half + .05), .25, H / 2), (.06, .06, H))
+    W.out('Timber', TIMBER, sh)
+    # snow rolled over both eaves and along the ridge; the chimney on the east slope
+    for sx in (-1, 1):
+        put(blob('EaveSnow', [{'co': (x + sx * (half + .32), (.15 if style == 'grocery' else -.3) + k * .45, H - .05 + .03 * math.sin(k * 1.7)), 'r': .11 + .02 * (k % 3), 'size': (1.0, 2.0, .9)} for k in range(12 if style == 'grocery' else 13)], SNOW, res=.035, ratio=.5), sh)
+    put(blob('RidgeSnow', [{'co': (x, (.15 if style == 'grocery' else -.3) + k * .5, H + RISE + .2), 'r': .13 + .02 * (k % 2), 'size': (1.6, 2.0, .7)} for k in range(12)], SNOW, res=.035, ratio=.5), sh)
+    cxr = 1.5
+    chimney(sh, x + cxr, SD * .65, H + RISE - math.tan(slope) * (cxr + .35), H + RISE + .75, seed=int(x))
+    if style == 'grocery':
+        # the false front: a square parapet over the gable, a cornice with snow, the wreath on it
+        put(box('FalseFront', (SW + .1, .22, 1.7), (x, .06, H + .85), mat(p + 'Siding', siding, .8)), sh)
+        put(box('Cornice', (SW + .4, .4, .14), (x, .02, H + 1.75), TRIM, bevel=.02), sh)
+        put(box('CorniceBase', (SW + .2, .3, .08), (x, .02, H + 1.64), TIMBER), sh)
+        for sx in (-1, 1): put(box('Pilaster', (.18, .1, 1.7 + H), (x + sx * (half - .02), -.05, (1.7 + H) / 2), TRIM), sh)
+        put(blob('CorniceSnow', [{'co': (x - half + .3 + k * .55, .02, H + 1.84), 'r': .1 + .02 * (k % 3), 'size': (2.0, 1.8, .6)} for k in range(11)], SNOW, res=.03, ratio=.5), sh)
+        wreath(sh, x, -.12, H + 1.2, r=.18)
+        # one awning the width of the shop: stripes, a valance, an iron rail and snow on top
+        A, B_ = Mesher(), Mesher(); n_ = 12; ang = math.radians(28)
+        for k in range(n_):
+            cx = x - half + (k + .5) * SW / n_
+            Q = A if k % 2 == 0 else B_
+            Q.box((cx, -.5, 2.55), (SW / n_ + .005, 1.05, .03), rot=(ang, 0, 0))
+            Q.box((cx, -.98, 2.22), (SW / n_ + .005, .02, .16))
+        A.out('Awning', AWN, sh); B_.out('AwningStripe', TRIM, sh)
+        put(box('AwningRail', (SW, .04, .04), (x, -.98, 2.31), IRONK), sh)
+        put(box('AwningSnow', (SW - .12, .95, .05), (x, -.5 - .045 * math.sin(ang), 2.55 + .045 * math.cos(ang)), SNOW, rot=(ang, 0, 0)), sh)   # a sheet on the slope
+        put(blob('AwningSnowEdge', [{'co': (x - half + .2 + k * .4, -.5 - .47 * math.cos(ang), 2.55 - .47 * math.sin(ang) + .05), 'r': .06 + .015 * (k % 3), 'size': (2.2, 1.2, .9)} for k in range(15)], SNOW, res=.025, ratio=.5), sh)
+        lantern(sh, x - half - .02, .6, 2.5, out=-2)
+        # produce stands under the awning: slanted crate tables of apples, oranges and cabbages, and a bushel basket
+        C, fruit = Mesher(), {'apple': [], 'orange': [], 'cabbage': []}
+        rr2 = _r.Random(int(x))
+        for sx in (-1, 1):
+            cx0 = x + sx * (WX0 + WX1) / 2
+            C.box((cx0, -.55, .4), (1.5, .6, .04), rot=(-.25, 0, 0))
+            for lx in (-.65, .65):
+                for ly in (-.25, .2): C.box((cx0 + lx, -.55 + ly, .2 + (ly > 0) * .06), (.05, .05, .4 + (ly > 0) * .12))
+            for j, kind in enumerate(('apple', 'orange' if sx < 0 else 'cabbage')):
+                ccx = cx0 + (j - .5) * .72; zb = .5 - (-.55 + .55) * .25
+                crate(C, ccx, -.56, zb + .08, w=.66, d=.5, h=.16)
+                for q in range(14):
+                    fy = rr2.uniform(-.17, .17)
+                    fruit[kind].append((ccx + rr2.uniform(-.25, .25), -.56 + fy, zb + .14 - fy * .25 + rr2.uniform(0, .03)))
+        C.out('ProduceStand', mat('CrateWood', 0xA77A4E, .8), sh)
+        for kind, m, r in (('apple', mat('AppleRed', 0xB8322E, .5), .045), ('orange', mat('Orange', 0xE08A2E, .55), .045), ('cabbage', mat('Cabbage', 0x7FA35A, .7), .07)):
+            if fruit[kind]: put(blob(kind.title() + 's', [{'co': q, 'r': r} for q in fruit[kind]], m, res=.012, ratio=.6), sh)
+        put(cone('Bushel', .2, .26, .32, (x + 2.75, -1.2, .16), mat('Basket', 0xC79A5C, .8), verts=12), sh)
+        put(blob('BushelApples', [{'co': (x + 2.75 + rr2.uniform(-.12, .12), -1.2 + rr2.uniform(-.12, .12), .33), 'r': .05} for _ in range(9)], mat('AppleRed', 0xB8322E, .5), res=.012, ratio=.6), sh)
+        return
+    wreath(sh, x, -.18, H + .88, r=.17)
+    lantern(sh, x, -.02, DH + .42)
+    P = Mesher()   # window boxes with snowy shrubs
+    for sx in (-1, 1): P.box((x + sx * (WX0 + WX1) / 2, -.33, .5), (WX1 - WX0 + .1, .36, .3))
+    P.out('WindowBox', mat('CrateWood', 0xA77A4E, .8), sh)
+    for sx in (-1, 1): shrub(sh, x + sx * (WX0 + WX1) / 2, -.33, .68, r=.22, name='WindowShrub')
+    if style == 'hardware':
+        hang_sign(sh, emblem, AWN, x + half + .62, .6, 2.15)
+        # the lumber lean-to on the west side: posts, a shed roof under snow, stacked boards on bearers
+        L, P2 = Mesher(), Mesher()
+        for yy in (.3, SD - .3): P2.box((x - half - 1.3, yy, 1.1), (.12, .12, 2.2))
+        P2.box((x - half - 1.3, SD / 2, 2.22), (.14, SD - .4, .12))
+        P2.out('ShedPosts', TIMBER, sh)
+        put(box('ShedRoof', (1.75, SD + .1, .1), (x - half - .78, SD / 2, 2.55), mat('ShopRoof', 0x3E2B23, .85), rot=(0, math.radians(-18), 0)), sh)
+        sl = math.radians(18)   # the roof rises toward the wall: lumps on its slope
+        put(box('ShedSnow', (1.65, SD, .06), (x - half - .78 - .06 * math.sin(sl), SD / 2, 2.55 + .06 * math.cos(sl) + .02), SNOW, rot=(0, -sl, 0)), sh)
+        put(blob('ShedSnowEdge', [{'co': (x - half - .78 - .82 * math.cos(sl), .1 + k * .45, 2.55 - .82 * math.sin(sl) + .07), 'r': .07 + .02 * (k % 2), 'size': (1.2, 2.0, .9)} for k in range(12)], SNOW, res=.025, ratio=.5), sh)
+        rr3 = _r.Random(5)
+        for k in range(7):
+            for j in range(3):
+                L.box((x - half - .3 - j * .32 + rr3.uniform(-.02, .02), SD / 2 + rr3.uniform(-.15, .15), .18 + k * .07), (.28, SD - 1.2, .05), rot=(0, 0, rr3.uniform(-.04, .04) * (k > 4)))
+        for yy in (.9, SD - .9): L.box((x - half - .62, yy, .07), (1.1, .12, .1))
+        L.out('Lumber', mat('Lumber', 0xD9B47E, .8), sh)
+        # snow shovels on a wall rack, a barrel of handles, a bench and a chalk board
+        R_, B2 = Mesher(), Mesher()
+        for px in (-half - 1.3, -half - .15): R_.box((x + px, -.35, .8), (.06, .06, 1.6))
+        R_.box((x - half - .72, -.35, 1.5), (1.25, .05, .06))
+        for k in range(3):   # snow shovels hung from the rack in front of the lean-to
+            sx = x - half - 1.1 + k * .38
+            R_.box((sx, -.4, .9), (.035, .035, 1.2))
+            B2.box((sx, -.42, .22), (.3, .03, .36), rot=(.1, 0, 0))
+        R_.out('ShovelRack', mat('HandleWood', 0xC89B62, .7), sh); B2.out('ShovelBlades', mat('ShovelRed', 0xB0413A, .5), sh)
+        barrel(sh, x - half + .45, -.85, snow=False)
+        H2 = Mesher()
+        for a, b in ((-.08, -.06), (.06, .05), (0, .1), (.1, -.08), (-.1, .07)):
+            H2.box((x - half + .45 + a, -.85 + b, 1.05), (.03, .03, 1.2), rot=(b * 1.5, a * 1.5, 0))
+        H2.out('BarrelHandles', mat('HandleWood', 0xC89B62, .7), sh)
+        bench(sh, x + 1.9, -1.0, w=1.2)
+        aboard(sh, x - 1.0, -1.55)
+        return
+    # records: the big record at the corner, a disc on an iron arm with its label glowing teal
+    rx, ry, rz = x + half + .75, .55, 2.3
+    for nm, rad, ln, m in (('BigRecord', .55, .05, mat('Vinyl', 0x1C1A1C, .25)), ('BigGroove', .46, .056, mat('VinylGroove', 0x2C292C, .35)),
+                           ('BigGroove', .34, .058, mat('Vinyl', 0x1C1A1C, .25)), ('BigLabel', .17, .062, glow('RecordLabel', 0x4FC2B8, 1.6)), ('BigHole', .025, .07, IRONK)):
+        put(cone(nm, rad, rad, ln, (rx, ry, rz), m, verts=28 if rad > .1 else 12, rot=(math.pi / 2, 0, 0)), sh)   # face the street: the disc sticks out from the wall
+    A2 = Mesher(); A2.box((x + half + .35, ry, rz + .62), (.8, .04, .04)); A2.box((rx, ry, rz + .58), (.02, .02, .06)); A2.out('RecordArm', IRONK, sh)
+    put(blob('RecordSnow', [{'co': (rx, ry, rz + .56), 'r': .05, 'size': (1.0, 1.4, .6)}], SNOW, res=.015, ratio=.5), sh)
+    N_ = Mesher(); zc = H + .33   # a neon edge round the sign
+    N_.box((x, -.15, zc - .37), (sign_w + .2, .03, .03))   # under it and up its sides (the top would cross the rakes)
+    for sx in (-1, 1): N_.box((x + sx * (sign_w / 2 + .1), -.15, zc - .1), (.03, .03, .57))
+    N_.out('NeonEdge', glow('Neon', 0x5FE0D2, 2.2, .3), sh)
+    # album covers on the windows' inside, each its own colours, a printed disc on each
+    covers = ((0xE0A23A, 0x2E4E6E), (0xD9534F, 0xF4E8D4), (0x4FA3A5, 0x1C1A1C), (0xF4E8D4, 0x6B4C6F), (0x7FA35A, 0xE0A23A), (0x2E4E6E, 0xD9534F))
+    for sx in (-1, 1):
+        for k in range(3):
+            bg, fg = covers[(k + (sx > 0) * 3) % 6]
+            cx = x + sx * (WX0 + .25 + k * .45); cz = WZ0 + .4 + (k % 2) * .5
+            put(box('Cover', (.36, .01, .36), (cx, .079, cz), mat('Cover%06X' % bg, bg, .7)), sh)
+            put(cone('CoverArt', .1, .1, .008, (cx, .072, cz + .02), mat('Cover%06X' % fg, fg, .7), verts=10, rot=(math.pi / 2, 0, 0)), sh)
+    # the dollar bin: a crate of records on a trestle, sleeves in many colours
+    D = Mesher(); bx, by = x - 2.2, -.8
+    for lx in (-.45, .45): D.box((bx + lx, by, .3), (.05, .5, .6))
+    D.box((bx, by, .62), (1.05, .55, .04))
+    crate(D, bx, by, .78, w=1.0, d=.45, h=.28)
+    D.out('DollarBin', mat('CrateWood', 0xA77A4E, .8), sh)
+    byc = {}
+    for k in range(14):
+        bg = covers[k % 6][k % 2]
+        byc.setdefault(bg, Mesher()).box((bx - .42 + k * .061, by, .86), (.012, .3, .3), rot=(0, .15 * math.sin(k), 0))
+    for bg, m_ in byc.items(): m_.out('Sleeves', mat('Cover%06X' % bg, bg, .7), sh)
+    aboard(sh, x + 2.2, -1.5)
+build_shop('Town_grocery', 120, 'Grocery', 0xD8B76A, 0x4E7A4F, apple, sign_w=3.0, ex=-1.15, style='grocery', sz=.33)
+build_shop('Town_hardware', 130, 'Hardware', 0x4C6577, 0xC8662F, hammer, sign_w=3.0, ex=-1.15, style='hardware', sz=.33)
+build_shop('Town_records', 140, 'Records', 0x6B4C6F, 0x3F8C86, record, sign_w=3.0, ex=-1.15, style='records', sz=.33)
+
+# ---------------------------------------------------------------- the town inn (for sale)
+# The bigger inn the keeper can buy one day: two storeys of barn-red siding with cream trim and green shutters, a
+# side-gabled roof under snow, a brick chimney and a deep front porch. Closed up for now (no inside): the windows are
+# dark and the door is shut. Origin at the middle of its front wall on the ground, front facing Blender -Y (Godot +Z).
+x = 160
+inn = item('Town_inn', x)
+IW, ID, IH, RISE, OV = 12.0, 9.0, 6.0, 2.6, .4
+ISID, ITRIM, IROOF, IWOOD = mat('InnSiding', 0x8E3B32, .85), mat('InnTrim', 0xEFE3C8, .7), mat('InnRoof', 0x3A2A24, .85), mat('InnWood', 0x7A5234, .8)
+IGLASS, SHUT, BRICK = glow('InnGlass', 0x6E5A3E, 2.0, .1), mat('Shutter', 0x3E5A44, .75), mat('Brick', 0x7A4436, .9)
+put(box('InnBody', (IW, ID, IH), (x, ID / 2, IH / 2), ISID), inn)
+for sx in (-1, 1):
+    for yy in (0, ID): put(box('InnCorner', (.18, .18, IH), (x + sx * (IW / 2 - .03), yy, IH / 2), ITRIM), inn)
+for yy in (-.02, ID + .02): put(box('InnBand', (IW + .06, .06, .14), (x, yy, IH / 2), ITRIM), inn)
+def window(wx, wz, w=1.0, h=1.4, y=-.02):
+    put(box('InnGlass', (w, .04, h), (x + wx, y, wz), IGLASS), inn)
+    for zz in (wz - h / 2, wz + h / 2): put(box('InnFrame', (w + .14, .08, .08), (x + wx, y - .02, zz), ITRIM), inn)
+    for xx in (wx - w / 2, wx + w / 2): put(box('InnFrame', (.08, .08, h), (x + xx, y - .02, wz), ITRIM), inn)
+    put(box('InnMullion', (.04, .06, h), (x + wx, y - .02, wz), ITRIM), inn)
+    put(box('InnMullion', (w, .06, .04), (x + wx, y - .02, wz + h * .12), ITRIM), inn)
+    put(box('InnSill', (w + .3, .16, .06), (x + wx, y - .08, wz - h / 2 - .05), ITRIM), inn)
+    for sx in (-1, 1): put(box('Shutter', (.42, .05, h + .05), (x + wx + sx * (w / 2 + .3), y - .03, wz), SHUT), inn)
+for wx in (-4.4, -2.3, 2.3, 4.4): window(wx, 1.55)
+for wx in (-4.4, -2.2, 0.0, 2.2, 4.4): window(wx, 4.55, h=1.2)
+for wy in (2.6, 6.4):   # the sides
+    for sx in (-1, 1):
+        for wz in (1.55, 4.55):
+            put(box('InnGlass', (.04, 1.0, 1.2), (x + sx * (IW / 2 + .02), wy, wz), IGLASS), inn)
+            put(box('InnFrame', (.06, 1.14, 1.34), (x + sx * (IW / 2 + .005), wy, wz), ITRIM), inn)
+# double front door with a transom
+put(box('InnDoorFrame', (1.9, .1, 2.65), (x, -.03, 1.33), ITRIM), inn)
+for sx in (-1, 1):
+    put(box('InnDoor', (.78, .08, 2.35), (x + sx * .41, -.07, 1.18), mat('InnDoorGreen', 0x34503D, .7), bevel=.01), inn)
+    put(box('InnDoorGlass', (.44, .09, .7), (x + sx * .41, -.07, 1.75), IGLASS), inn)
+    put(box('InnKnob', (.06, .1, .06), (x + sx * .12, -.12, 1.1), mat('InnBrass', 0xC9A15A, .3)), inn)
+put(box('InnTransom', (1.6, .09, .3), (x, -.05, 2.48), IGLASS), inn)
+# side-gabled roof, ridge along X, snow on both slopes
+slope = math.atan2(RISE, ID / 2); half = ID / 2 + OV; span = half / math.cos(slope)
+zc = IH + RISE - math.tan(slope) * half / 2
 for s in (-1, 1):
-    a, b = sorted((s * WX1, s * SW / 2)); wall('Front', a, b, 0, H, T / 2)
-    a, b = sorted((s * WX0, s * WX1)); wall('Front', a, b, 0, WZ0, T / 2); wall('Front', a, b, WZ1, H, T / 2)
-    a, b = sorted((s * DW / 2, s * WX0)); wall('Front', a, b, 0, H, T / 2)
-    a, b = sorted((s * WX0, s * WX1))
-    put(box('ShopGlass', (b - a, .03, WZ1 - WZ0), (x + (a + b) / 2, T / 2, (WZ0 + WZ1) / 2), WGLASS), sh)
-    put(box('Sill', (b - a + .16, .18, .06), (x + (a + b) / 2, -.04, WZ0 - .03), TRIM), sh)
-    put(box('Mullion', (.05, .06, WZ1 - WZ0), (x + (a + b) / 2, .03, (WZ0 + WZ1) / 2), TRIM), sh)
-    for zz in (WZ0, WZ1): put(box('Frame', (b - a + .08, .06, .06), (x + (a + b) / 2, .02, zz), TRIM), sh)
-    for xx in (a, b): put(box('Frame', (.06, .06, WZ1 - WZ0), (x + xx, .02, (WZ0 + WZ1) / 2), TRIM), sh)
-    # a striped awning over each window
-    for k in range(4):
-        put(box('Awning', ((b - a) / 4 + .01, .8, .03), (x + a + (k + .5) * (b - a) / 4, -.36, 2.42), AWN if k % 2 == 0 else TRIM, rot=(math.radians(35), 0, 0)), sh)
-    put(box('Corner', (.14, .14, H), (x + s * (SW / 2 - .02), 0, H / 2), TRIM), sh)
-    put(box('Corner', (.14, .14, H), (x + s * (SW / 2 - .02), SD, H / 2), TRIM), sh)
-wall('Front', -DW / 2, DW / 2, DH, H, T / 2)
-for xx in (-DW / 2, DW / 2): put(box('DoorFrame', (.08, .08, DH), (x + xx, 0, DH / 2), TRIM), sh)
-put(box('DoorFrame', (DW + .16, .08, .08), (x, 0, DH + .04), TRIM), sh)
-# side and back walls
-for s in (-1, 1): put(box('Side', (T, SD, H), (x + s * (SW / 2 - T / 2), SD / 2, H / 2), SIDING), sh)
-wall('Back', -SW / 2, SW / 2, 0, H, SD - T / 2)
-put(box('ShopFloor', (SW - T * 2, SD - T * 2, .05), (x, SD / 2, .025), FLOOR), sh)
-put(box('Ceiling', (SW - T * 2, SD - T * 2, .05), (x, SD / 2, H - .025), mat('ShopCeiling', 0xD9C9A8, .9)), sh)
-# gabled roof, ridge running front to back, with snow on both slopes
-RISE, OV = 1.3, .35
-half = SW / 2 + OV; slope = math.atan2(RISE, SW / 2); span = half / math.cos(slope)
-zc = H + RISE - math.tan(slope) * half / 2   # roof height above the middle of each slab
-for s in (-1, 1):
-    nx, nz = -s * math.sin(slope), math.cos(slope)   # outward normal of this slope
-    put(box('Roof', (span, SD + OV * 2, .14), (x + s * half / 2 + nx * .07, SD / 2, zc + nz * .07), ROOF, rot=(0, s * slope, 0)), sh)
-    put(box('RoofSnow', (span - .1, SD + OV * 2 - .1, .1), (x + s * half / 2 + nx * .18, SD / 2, zc + nz * .18), SNOW, rot=(0, s * slope, 0)), sh)
-for yy, n in ((0, 'GableF'), (SD, 'GableB')):
-    put(poly(n, [(x - SW / 2, yy - T / 2, H), (x + SW / 2, yy - T / 2, H), (x, yy - T / 2, H + RISE), (x - SW / 2, yy + T / 2, H), (x + SW / 2, yy + T / 2, H), (x, yy + T / 2, H + RISE)],
-             [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], SIDING), sh)
-put(box('Fascia', (SW + .1, .08, .12), (x, -.05, H), TRIM), sh)
-# the sign: a carved board with a little lantern-and-parcel emblem
-put(box('Sign', (2.0, .08, .6), (x, -.12, H + .45), WOOD, bevel=.02), sh)
-put(box('SignEdge', (2.1, .05, .68), (x, -.09, H + .45), TRIM, bevel=.01), sh)
-put(box('Emblem', (.34, .04, .26), (x, -.17, H + .45), TRIM, bevel=.01), sh)
-put(box('EmblemTie', (.04, .045, .28), (x, -.175, H + .45), AWN), sh)
-put(box('EmblemTie', (.36, .045, .04), (x, -.175, H + .45), AWN), sh)
-# the door: a hinged panel with a window, hinge on the left (x = -DW/2)
-dp = empty('ShopDoor', (x - DW / 2, T / 2, 0), sh)
-put(box('DoorPanel', (DW - .04, .06, DH - .02), (x, T / 2, DH / 2), WOOD, bevel=.01), dp)
-put(box('DoorGlass', (.6, .07, .6), (x, T / 2, 1.6), WGLASS), dp)
-put(box('DoorKnob', (.06, .12, .06), (x + DW / 2 - .15, T / 2, 1.05), mat('Brass', 0xC9A15A, .3)), dp)
-# inside: a counter, shelves on the back wall with crates and jars
-put(box('Counter', (2.2, .6, 1.0), (x + 1.4, 3.3, .5), WOOD, bevel=.02), sh)
-put(box('CounterTop', (2.3, .7, .05), (x + 1.4, 3.3, 1.02), TRIM), sh)
-for k, zz in enumerate((.6, 1.3, 2.0)):
-    put(box('Shelf', (4.6, .4, .04), (x, SD - T - .2, zz), WOOD), sh)
-    for j in range(6):
-        if (j + k) % 3 == 0:
-            put(box('Crate', (.36, .3, .26), (x - 2 + j * .8, SD - T - .2, zz + .15), mat('Crate', 0xA77A4E, .8), bevel=.01), sh)
-        else:
-            put(cone('Jar', .08, .08, .22, (x - 2.1 + j * .8, SD - T - .22, zz + .13), mat('Jar', 0xC8D6CF, .2), verts=8), sh)
-            put(cone('Jar', .08, .08, .22, (x - 1.9 + j * .8, SD - T - .2, zz + .13), mat('JarAmber', 0xC98A3A, .25), verts=8), sh)
-empty('ShopLight', (x, SD / 2, H - .3), sh)
-empty('Shopkeeper', (x + 1.4, 4.1, 0), sh)
-# drifts banked against the outside walls, stretched along them and kept outside (a round drift poked into the room)
-put(blob('ShopDrift', [{'co': (x + a, b, 0), 'r': r, 'size': sz} for (a, b, r, sz) in (
-    (-SW / 2 - .3, 1.2, .3, (1.2, 2.4, .5)), (-SW / 2 - .3, 3.4, .25, (1.2, 2.4, .5)), (SW / 2 + .3, 2.2, .3, (1.2, 2.4, .5)),
-    (-2.6, SD + .3, .25, (2.4, 1.2, .5)), (1.4, SD + .3, .3, (2.4, 1.2, .5)))], SNOW, res=.03, ratio=.45), sh)
+    ny, nz = s * math.sin(slope), math.cos(slope)
+    put(box('InnRoof', (IW + OV * 2, span, .16), (x, ID / 2 + s * half / 2 + ny * .08, zc + nz * .08), IROOF, rot=(-s * slope, 0, 0)), inn)
+    put(box('InnRoofSnow', (IW + OV * 2 - .1, span - .1, .12), (x, ID / 2 + s * half / 2 + ny * .2, zc + nz * .2), SNOW, rot=(-s * slope, 0, 0)), inn)
+for sx in (-1, 1):
+    xx = x + sx * IW / 2
+    put(poly('InnGable', [(xx - .1, 0, IH), (xx - .1, ID, IH), (xx - .1, ID / 2, IH + RISE), (xx + .1, 0, IH), (xx + .1, ID, IH), (xx + .1, ID / 2, IH + RISE)],
+             [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], ISID), inn)
+    put(box('InnRake', (.1, span + .05, .14), (xx + sx * .06, ID / 2 - half / 2 + .2, IH + RISE / 2 - .1), ITRIM, rot=(slope, 0, 0)), inn)
+    put(box('InnRake', (.1, span + .05, .14), (xx + sx * .06, ID / 2 + half / 2 - .2, IH + RISE / 2 - .1), ITRIM, rot=(-slope, 0, 0)), inn)
+# the porch: a deck the whole way along, posts, a rail and a shed roof with snow
+PD = 2.4
+put(box('PorchDeck', (IW - .6, PD, .32), (x, -PD / 2, .16), IWOOD), inn)
+for k in range(3): put(box('PorchStep', (2.6, .36, .32 - k * .1 - .1), (x, -PD - .18 - k * .34, (.32 - k * .1 - .1) / 2), IWOOD), inn)
+for px in (-(IW / 2 - .5), -1.7, 1.7, IW / 2 - .5):
+    put(box('PorchPost', (.16, .16, 2.56), (x + px, -PD + .15, .32 + 1.28), ITRIM), inn)   # under the sloping porch roof
+for a_, b_ in ((-(IW / 2 - .5), -1.7), (1.7, IW / 2 - .5)):
+    put(box('PorchRail', (b_ - a_, .08, .08), (x + (a_ + b_) / 2, -PD + .15, 1.2), ITRIM), inn)
+    put(box('PorchRail', (b_ - a_, .06, .06), (x + (a_ + b_) / 2, -PD + .15, .45), ITRIM), inn)
+    n_ = int((b_ - a_) / .35)
+    for k in range(1, n_): put(box('Baluster', (.04, .04, .72), (x + a_ + k * (b_ - a_) / n_, -PD + .15, .82), ITRIM), inn)
+pr = math.radians(14)
+put(box('PorchRoof', (IW - .2, PD + .6, .12), (x, -PD / 2 - .1, 3.2 - math.tan(pr) * 0), IROOF, rot=(pr, 0, 0)), inn)
+put(box('PorchRoofSnow', (IW - .3, PD + .45, .1), (x, -PD / 2 - .1, 3.31), SNOW, rot=(pr, 0, 0)), inn)
+put(box('PorchFascia', (IW - .2, .08, .16), (x, -PD - .37, 2.88), ITRIM), inn)
+empty('InnPorchLight', (x, -.6, 2.85), inn)
+put(blob('InnDrift', [{'co': (x + a, b, 0), 'r': r, 'size': sz} for (a, b, r, sz) in (
+    (-IW / 2 - .35, 2.0, .3, (1.2, 3.0, .55)), (-IW / 2 - .35, 6.5, .28, (1.2, 3.0, .5)), (IW / 2 + .35, 3.2, .3, (1.2, 3.0, .55)),
+    (IW / 2 + .35, 7.4, .25, (1.2, 2.6, .5)), (-3.5, ID + .35, .28, (3.0, 1.2, .5)), (2.5, ID + .35, .3, (3.0, 1.2, .55)),
+    (-4.2, -PD - .3, .2, (2.6, 1.0, .4)), (4.2, -PD - .3, .2, (2.6, 1.0, .4)))], SNOW, res=.035, ratio=.45), inn)
+# the inn's detail (Christian: like the concept sheet): lap siding, a stone foundation, lit windows with curtains, a
+# stone chimney, snow rolled over the eaves, a garland of lights along the porch, porch brackets and lanterns, a wreath
+# on the door, a hanging sign with a pine, a sled against the side and snowy shrubs
+M = Mesher()
+lap(M, x - IW / 2, x + IW / 2, -.012, .32, IH)
+lap(M, x - IW / 2, x + IW / 2, ID + .012, .32, IH)
+for sx in (-1, 1): lap(M, 0, ID, x + sx * (IW / 2 + .012), .32, IH, axis='y')
+M.out('InnLap', mat('InnLap', darker(0x8E3B32, .78), .85), inn)
+S = Mesher()
+for sx in (-1, 1): stones(S, 0, ID, x + sx * (IW / 2 + .03), 0, .32, axis='y', seed=40 + sx)
+stones(S, x - IW / 2, x + IW / 2, ID + .03, 0, .32, seed=44)
+S.out('InnFoundation', STONE, inn)
+C = Mesher()   # curtains tied back inside every front window
+for wx, wz, h in [(w, 1.55, 1.4) for w in (-4.4, -2.3, 2.3, 4.4)] + [(w, 4.55, 1.2) for w in (-4.4, -2.2, 0.0, 2.2, 4.4)]:
+    for sx in (-1, 1): C.box((x + wx + sx * .38, -.045, wz + .05), (.2, .015, h * .9))
+C.out('InnCurtains', mat('InnCurtain', 0xF2E2C4, .9), inn)
+for sy in (-1, 1):   # snow rolled over the front and back eaves, a ridge line of snow
+    put(blob('InnEaveSnow', [{'co': (x - IW / 2 - .2 + k * .55, ID / 2 + sy * (ID / 2 + OV - .05), IH - OV * math.tan(slope) + .12 + .03 * math.sin(k * 1.3)), 'r': .13 + .02 * (k % 3), 'size': (2.0, 1.0, .9)} for k in range(24)], SNOW, res=.04, ratio=.5), inn)
+put(blob('InnRidgeSnow', [{'co': (x - IW / 2 - .2 + k * .6, ID / 2, IH + RISE + .2), 'r': .15, 'size': (2.0, 1.6, .7)} for k in range(22)], SNOW, res=.04, ratio=.5), inn)
+chimney(inn, x + 3.6, ID * .68, IH + RISE * .3, IH + RISE + 1.6, w=.8, seed=9)
+# the porch: brackets from each post to the fascia, a garland with coloured lights swagged between the posts
+B = Mesher(); posts = (-(IW / 2 - .5), -1.7, 1.7, IW / 2 - .5)
+for px in posts:
+    for sx in (-1, 1):
+        if abs(px + sx * .3) < IW / 2 - .3: B.box((x + px + sx * .2, -PD + .15, 2.68), (.36, .08, .08), rot=(0, -sx * .7, 0))
+B.out('PorchBrackets', ITRIM, inn)
+gar, bulbs = [], {}
+BULBS = [glow('BulbWarm', 0xFFC978, 3.0), glow('BulbRed', 0xFF5A4A, 2.5), glow('BulbGreen', 0x6FE07A, 2.5), glow('BulbBlue', 0x6FA8FF, 2.5)]
+k_ = 0
+for a, b in zip(posts[:-1], posts[1:]):
+    n = int((b - a) / .16)
+    for i in range(n + 1):
+        t = i / n; gx = a + (b - a) * t; gz = 2.78 - .18 * math.sin(math.pi * t)
+        gar.append({'co': (x + gx, -PD - .44, gz), 'r': .07})
+        if i % 3 == 1:
+            bulbs.setdefault(k_ % 4, Mesher()).box((x + gx, -PD - .5, gz - .07), (.035, .035, .05)); k_ += 1
+put(blob('PorchGarland', gar, EVER, res=.035, ratio=.4), inn)
+for k, m_ in bulbs.items(): m_.out('PorchBulbs', BULBS[k], inn)
+for sx in (-1, 1): lantern(inn, x + sx * 1.12, -.02, 2.15)
+wreath(inn, x + .41, -.14, 1.75, r=.16)
+# the inn's sign hung from the west corner: a pine on a cream board
+def pine_emblem(cx, cy, cz, parent, _a):
+    v, f = [], []
+    for k, (w, z0, z1) in enumerate(((.36, -.16, .02), (.28, -.04, .13), (.18, .07, .22))):
+        n = len(v); v += [(cx - w / 2, cy, cz + z0), (cx + w / 2, cy, cz + z0), (cx, cy, cz + z1)]; f.append((n, n + 1, n + 2))
+    put(poly('PineEmblem', v, f, mat('PineGreen', 0x3E5A3C, .7)), parent)
+    put(box('PineTrunk', (.05, .01, .08), (cx, cy, cz - .2), TIMBER), parent)
+hang_sign(inn, pine_emblem, None, x + IW / 2 + .62, 1.0, 4.0, board=mat('InnSignBoard', 0xEFE3C8, .7))
+# a sled leaning on the east wall and snowy shrubs by the porch steps
+sled = empty('Sled', (x + IW / 2 + .28, 4.5, .55), inn)
+SL = Mesher()
+for sy in (-1, 1): SL.box((x + IW / 2 + .28, 4.5 + sy * .2, .55), (.04, .03, 1.1))
+for k in range(5): SL.box((x + IW / 2 + .32, 4.5, .2 + k * .19), (.025, .48, .1))
+SL.out('SledWood', mat('SledWood', 0xA8673C, .7), sled)
+sled.rotation_euler.y = -.25
+for sx in (-1, 1): shrub(inn, x + sx * 2.0, -PD - .5, .3, r=.35, name='InnShrub')
+
+
+# ---------------------------------------------------------------- the for-sale sign
+# An estate agent's sign in the inn's front yard: a post with an arm and a board hung from two rings (text by the game).
+x = 170
+fs = item('Town_forsale', x)
+FWOOD, FBOARD, FRED = mat('FsPost', 0xEFE3C8, .7), mat('FsBoard', 0xF4EFE4, .6), mat('FsRed', 0xB8322E, .6)
+put(box('FsPost', (.1, .1, 1.8), (x - .62, 0, .9), FWOOD), fs)
+put(box('FsArm', (1.3, .08, .08), (x - .05, 0, 1.72), FWOOD), fs)
+put(box('FsBoardEdge', (1.08, .05, .66), (x, 0, 1.22), FRED, bevel=.01), fs)
+put(box('FsBoard', (.98, .06, .56), (x, 0, 1.22), FBOARD), fs)
+for sx in (-.38, .38): put(box('FsRing', (.03, .03, .16), (x + sx, 0, 1.6), IRON), fs)
+put(blob('FsSnow', [{'co': (x - .05, 0, 1.77), 'r': .05, 'size': (12.0, 1.4, .6)}], SNOW, res=.015, ratio=.5), fs)
+put(blob('FsDrift', [{'co': (x - .62, 0, 0), 'r': .22, 'size': (1.6, 1.4, .5)}], SNOW, res=.03, ratio=.45), fs)
+S = Mesher()   # a little stone pillar at the post's foot
+for sy in (-1, 1):
+    stones(S, x - .62 - .17, x - .62 + .17, sy * .17, 0, .42, d=.07, rows=3, seed=70 + sy)
+    stones(S, -.17, .17, x - .62 + sy * .17, 0, .42, d=.07, axis='y', rows=3, seed=72 + sy)
+S.out('FsFooting', STONE, fs)
+put(blob('FsRock', [{'co': (x + .3, -.15, .06), 'r': .14, 'size': (1.3, 1.0, .8)}], STONE2, res=.025, ratio=.4), fs)
+empty('SignText', (x, -.04, 1.22), fs)
+
+# ---------------------------------------------------------------- the town sign
+# "Maplewood Falls" (written by the game) on a carved board between two log posts, a red maple leaf at its left, snow on top.
+x = 180
+wl = item('Town_welcome', x)
+LOG, BOARD, WTRIM, LEAF = mat('SignLog', 0x6B4530, .85), mat('SignBoard', 0x5A3A26, .8), mat('SignTrim', 0xEFE3C8, .7), mat('MapleRed', 0xC4572E, .6)
+for sx in (-1.75, 1.75):
+    put(cone('SignPost', .13, .11, 2.4, (x + sx, 0, 1.2), LOG, verts=8), wl)
+    put(ico('SignPostCap', .12, (x + sx, 0, 2.4), SNOW, scale=(1, 1, .5), sub=1), wl)
+put(box('SignTrimBoard', (3.5, .08, 1.15), (x, 0, 1.55), WTRIM, bevel=.03), wl)
+put(box('SignBoard', (3.36, .12, 1.01), (x, 0, 1.55), BOARD, bevel=.02), wl)
+pts = [(90, 1.0), (62, .42), (35, .9), (8, .45), (-20, .7), (-55, .35), (-90, .25), (-125, .35), (-160, .7), (172, .45), (145, .9), (118, .42)]
+lx_, lz_, R_ = x - 1.25, 1.58, .34
+lv = [(lx_, -.07, lz_)] + [(lx_ + R_ * r * math.cos(math.radians(a)), -.07, lz_ + R_ * r * math.sin(math.radians(a))) for a, r in pts]
+lv += [(vx, -.1, vz) for (vx, _, vz) in lv]
+n_ = len(pts); lf = []
+for k in range(n_):
+    a_, b_ = 1 + k, 1 + (k + 1) % n_
+    lf += [(0, b_, a_), (n_ + 1, n_ + 1 + a_, n_ + 1 + b_), (a_, b_, n_ + 1 + b_, n_ + 1 + a_)]
+put(poly('MapleLeaf', lv, lf, LEAF), wl)
+put(box('MapleStem', (.035, .03, .2), (lx_, -.085, lz_ - R_ * .3 - .08), LEAF), wl)
+put(blob('SignSnow', [{'co': (x + a, 0, 2.12), 'r': .1, 'size': (9.0, 1.6, .7)} for a in (-.8, .8)], SNOW, res=.02, ratio=.5), wl)
+put(blob('SignDrift', [{'co': (x + a, 0, 0), 'r': .25, 'size': (1.8, 1.4, .5)} for a in (-1.75, 1.75)], SNOW, res=.03, ratio=.45), wl)
+S = Mesher()   # stone footings round both posts, a header board between their tops, snowy rocks
+for sx in (-1.75, 1.75):
+    for sy in (-1, 1):
+        stones(S, x + sx - .25, x + sx + .25, sy * .25, 0, .5, d=.08, rows=3, seed=60 + int(sx) + sy)
+        stones(S, -.25, .25, x + sx + sy * .25, 0, .5, d=.08, axis='y', rows=3, seed=64 + int(sx) + sy)
+S.out('SignFooting', STONE, wl)
+put(box('SignHeader', (3.7, .14, .2), (x, 0, 2.26), LOG, bevel=.02), wl)
+put(blob('HeaderSnow', [{'co': (x + a, 0, 2.38), 'r': .09, 'size': (5.0, 1.8, .6)} for a in (-1.2, 0, 1.2)], SNOW, res=.02, ratio=.5), wl)
+for (a, b, r) in ((-.9, -.5, .2), (1.0, -.45, .16), (2.3, .1, .22)):
+    put(blob('SignRock', [{'co': (x + a, b, r * .3), 'r': r, 'size': (1.3, 1.0, .8)}], STONE2, res=.03, ratio=.4), wl)
+    put(blob('SignRockSnow', [{'co': (x + a, b, r * .75), 'r': r * .8, 'size': (1.3, 1.0, .45)}], SNOW, res=.025, ratio=.5), wl)
+empty('SignText', (x + .35, -.07, 1.55), wl)
+
+# ---------------------------------------------------------------- Maplewood Falls: the whole town (town_map.py)
+exec(compile(open(os.path.join(HERE, 'town_map.py'), encoding='utf8').read(), os.path.join(HERE, 'town_map.py'), 'exec'))
 
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
@@ -397,7 +912,7 @@ if PREVIEW:
     sc.world.color = (0.16, 0.13, 0.12)
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); coll().objects.link(cam); sc.camera = cam
     for rt in roots:
-        k, tz = {'Town_street': (6, 0), 'Town_car': (1.6, .7), 'Town_lamp': (1.3, 1.8), 'Town_streetlight': (3.2, 5.5), 'Town_shop': (3.2, 2)}[rt.name]
+        k, tz = {'Town_street': (6, 0), 'Town_car': (1.6, .7), 'Town_lamp': (1.3, 1.8), 'Town_streetlight': (3.2, 5.5), 'Town_shop': (3.2, 2)}.get(rt.name, (4, 2))
         cam.location = rt.location + Vector((1.6 * k, -2.6 * k, tz + .9 * k)); cam.rotation_euler = (rt.location + Vector((0, 0, tz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(PREVIEW, rt.name + '.png'); bpy.ops.render.render(write_still=True)
 

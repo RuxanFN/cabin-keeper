@@ -56,14 +56,18 @@ const LIST = [
 for (const [i, f] of [1568, 1760, 2093, 2349, 2637].entries())
   LIST.push(['windchime' + i, 1, 3.5, S => S.tone({ freq: f, dur: 1.5, vol: .03, verb: .45, a: .002 })]);
 
-// 1.0 game-feel notes shared by every minigame: comboNote(n, perfect), jackpotSound, the shovel's toss and the clear-section quarters
+// The game-feel notes shared by every minigame: comboNote(n, perfect), jackpotSound, the shovel's toss and the clear-section
+// quarters. 2.0 rings them as a soft music box: 1.0 climbed in whole tones on a triangle with a fifth over it, which
+// Christian heard as creepy. Each combo climbs the C major pentatonic from C5 (capped two octaves up) as a sine bell with
+// a faint octave; a perfect adds a sparkle an octave up; the quarters ring C E G.
+const PENT = [0, 2, 4, 7, 9];
 for (let n = 0; n <= 14; n++) for (const perfect of [false, true])
-  LIST.push([(perfect ? 'combop' : 'combo') + n, 1, 1, S => { const f0 = 392 * Math.pow(2, n * 2 / 12);
-    S.tone({ freq: f0, dur: .22, type: 'triangle', vol: .09, verb: .25 }); S.tone({ t: .05, freq: f0 * (perfect ? 2 : 1.5), dur: .3, vol: .05, verb: .35 });
-    if (perfect) S.tone({ t: .1, freq: f0 * 3, dur: .35, vol: .025, verb: .5 }); }]);
-LIST.push(['jackpot', 1, 1.2, S => [784, 988, 1175, 1568, 1976].forEach((fq, i) => S.tone({ t: i * .06, freq: fq, dur: .5, type: 'triangle', vol: .07, verb: .5 }))]);
+  LIST.push([(perfect ? 'combop' : 'combo') + n, 1, 1, S => { const k = Math.min(n, 10), f0 = 523.25 * Math.pow(2, (PENT[k % 5] + 12 * Math.floor(k / 5)) / 12);
+    S.tone({ freq: f0, dur: .42, type: 'sine', vol: .085, verb: .12, a: .003 }); S.tone({ freq: f0 * 2, dur: .2, type: 'sine', vol: .022, verb: .1, a: .002 });
+    if (perfect) S.tone({ t: .07, freq: f0 * 2, dur: .38, type: 'sine', vol: .04, verb: .2, a: .003 }); }]);
+LIST.push(['jackpot', 1, 1.2, S => [784, 988, 1175, 1568, 1976].forEach((fq, i) => S.tone({ t: i * .06, freq: fq, dur: .5, type: 'sine', vol: .07, verb: .3, a: .003 }))]);
 for (let q = 1; q <= 3; q++)
-  LIST.push(['quarter' + q, 1, 1, S => [659, 784, 988].slice(0, q).forEach((fq, i) => S.tone({ t: i * .07, freq: fq, dur: .35, type: 'triangle', vol: .05, verb: .4 }))]);
+  LIST.push(['quarter' + q, 1, 1, S => [523.25, 659.25, 784].slice(0, q).forEach((fq, i) => S.tone({ t: i * .07, freq: fq, dur: .4, type: 'sine', vol: .06, verb: .2, a: .003 }))]);
 LIST.push(['thock', 1, .4, S => S.tone({ freq: 150, to: 90, dur: .14, type: 'triangle', vol: .09 })]);
 LIST.push(['shovel_toss', 1, .5, S => S.noiseHit({ dur: .22, type: 'bandpass', freq: 1200, q: .8, vol: .08, buf: 'white' })]);
 // 1.0 startScoop: the blade biting in (heavier in deep snow) and the steel edge scraping; deep = the snow level under the blade

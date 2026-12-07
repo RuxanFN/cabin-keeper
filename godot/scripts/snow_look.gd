@@ -5,6 +5,9 @@ extends Node
 ## brightly the fire lights the windows (`n.fire`, with the same slow breathing as the glass) and the open door.
 ## Add under the Inn node's parent (it finds the yard model, the inn and PorchSnow itself).
 
+## Blender snow materials that get the shared look: true = the pile snow colour, false = keeps its own (the shaded sides)
+const PROP_SNOW := {"OutSnow": true, "StumpSnow": true, "FenceSnow": true, "SignSnow": true, "Snow": true, "SnowLoad": true,
+	"ShovelSnow": true, "SnowShade": false, "SnowLoadShade": false}
 var mat_by_name := {}      ## original material name -> its ShaderMaterial
 var inn: Node3D
 var swapped := 0
@@ -45,20 +48,15 @@ func _swap_all() -> void:
 				mi.set_surface_override_material(i, mat_by_name[mat])
 				mi.layers = Fire.SNOW_LAYER
 				swapped += 1
-			elif mat != null and mat.resource_name == "OutSnow" and _tuft(mi):   # 1.0: the grass tufts' and branches' snow is the yard's (pileMat)
-				if not mat_by_name.has("pile"):
-					mat_by_name["pile"] = _make(Color("EFF3FA"), false)
-				mi.set_surface_override_material(i, mat_by_name["pile"])
+			elif mat != null and mat.resource_name in PROP_SNOW:   # snow on props, roofs, fences and stumps: the yard's look (1.0 pileMat)
+				var key = "pile" if PROP_SNOW[mat.resource_name] else mat
+				if not mat_by_name.has(key):
+					mat_by_name[key] = _make(Color("EFF3FA") if key is String else (mat as BaseMaterial3D).albedo_color, false)
+				mi.set_surface_override_material(i, mat_by_name[key])
 				swapped += 1
 	_feed()
 
 
-static func _tuft(n: Node) -> bool:
-	while n != null:
-		if String(n.name).begins_with("Prop_grass") or String(n.name).begins_with("Prop_branch"):
-			return true
-		n = n.get_parent()
-	return false
 
 
 func all_materials() -> Array:

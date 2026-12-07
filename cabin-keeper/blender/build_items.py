@@ -76,13 +76,11 @@ for k in range(NZ):
         hf.append((a0, a1, a1 + NS, a0 + NS))
 hv.append((x + spine(0), 0, -.003)); hf += [(len(hv) - 1, (s_ + 1) % NS, s_) for s_ in range(NS)]
 hv.append((x + spine(L), 0, L + .002)); top = len(hv) - 1; hf += [(top, NZ * NS + s_, NZ * NS + (s_ + 1) % NS) for s_ in range(NS)]
-M['AxeRed'] = mat('AxePaint', 0xB8322A, .5)
-def handle_mat(i):   # the knob darker, a band of red paint under the head, long streaks of grain down the hickory
+def handle_mat(i):   # the knob darker, long streaks of grain down the hickory (no paint band: it read as stray red stripes)
     k, a = i // NS, i % NS
     if k < 3: return 1
-    if 33 <= k <= 37: return 2
     return 1 if (a * 7 + k // 8) % 6 == 0 else 0
-handle = obj_from('AxeHandle', hv, hf, [M['Hickory'], M['HickoryD'], M['AxeRed']], face_mat=handle_mat, smooth=True)
+handle = obj_from('AxeHandle', hv, hf, [M['Hickory'], M['HickoryD']], face_mat=handle_mat, smooth=True)
 put(handle, axe)
 # leather grip wrap: a spiral of slightly tilted bands
 for i in range(14):
@@ -124,19 +122,8 @@ edge_from = next(i for i, xx in enumerate(xs) if xx > .138)
 head = obj_from('AxeHead', hv, hf, [M['Forged'], M['Steel'], M['Edge']],
                 face_mat=lambda f: 2 if cols[f] >= edge_from else (0 if xs[cols[f]] < .03 else 1))
 put(head, axe)
-# an iron collar where the handle meets the head, hammer dimples on the cheeks, a maker's stamp, a honed bright edge
+# an iron collar where the handle meets the head (the hammer dimples, stamp and rivet read as stray bolts: gone)
 put(torus('AxeCollar', rad(.62) * 1.12, .0045, (x + spine(.62), 0, .622), M['Forged'], seg=16, ring=5), axe)
-put(torus('AxeCollarRivet', .004, .0025, (x + spine(.62) + rad(.62) * 1.2, 0, .622), M['Forged'], seg=8, ring=3), axe)
-import random as _ar
-M['Dimple'] = mat('AxeDimple', 0x6E757D, .45)
-_rr = _ar.Random(5)
-for side in (1, -1):
-    for k in range(7):   # shallow hammer marks, a shade darker than the cheek
-        dx, dz = .035 + _rr.random() * .06, -.028 + _rr.random() * .056
-        th = prof(dx)[2] / 2 * side
-        put(ico('AxeDimple', .007 + _rr.random() * .003, (x + dx, th, ZC + dz), M['Dimple'], scale=(1, .08, 1), sub=1), axe)
-    put(torus('AxeStamp', .011, .0018, (x + .075, side * (prof(.075)[2] / 2 + .0008), ZC + .005), M['Forged'], rot=(math.pi / 2, 0, 0), seg=14, ring=3), axe)
-    put(ico('AxeStampStar', .006, (x + .075, side * (prof(.075)[2] / 2 + .0008), ZC + .005), M['Forged'], scale=(1, .25, 1), sub=0), axe)
 # the wooden wedge and iron pin showing at the top of the eye
 put(box('AxeWedge', (.034, .006, .008), (x + spine(L) , 0, ZC + .038), M['Wedge'], bevel=.002), axe)
 put(cone('AxePin', .0045, .0045, .006, (x + spine(L), 0, ZC + .041), M['Iron'], verts=8), axe)
@@ -631,18 +618,52 @@ for s in (1, -1):
 hp = [(x + math.cos(a) * .07, 0, .2 + math.sin(a) * .09) for a in [k / 20 * math.pi for k in range(21)]]
 put(tube_c('LanternBail', hp, .0028, M['LanternBlack'], seg=8, up=(0, 1, 0)), ln)
 
-# ----- brass candlestick with a dripping beeswax candle
+def melt_collar(name, R, top, drips, m, place):
+    """Melted wax round a candle's rim: a thin shell hugging the side from the lip down, deeper where it runs, so each
+    drip is a flat tongue of wax flowing out of the rim with a rounded end, thickest just above its tip. drips:
+    [(angle, length, half-width in radians)]. place(angle, r, z) -> a vertex position."""
+    NA, NV = 96, 14
+    def depth(a):
+        d = .005
+        for (a0, L, w) in drips:
+            u = math.atan2(math.sin(a - a0), math.cos(a - a0)) / w
+            if abs(u) < 1: d += L * (1 - u * u) ** .6
+        return d
+    vs, fs = [], []
+    for i in range(NA):
+        a = i / NA * 2 * math.pi; D = depth(a)
+        vs.append(place(a, R * .86, top + .0015))                      # over the lip, toward the pool
+        for j in range(NV + 1):
+            v = j / NV; th = .0028 * (.55 + .7 * v ** 2) * math.sqrt(max(0, 1 - v ** 10))
+            vs.append(place(a, R + th, top + .001 - v * D))
+    C = NV + 2
+    for i in range(NA):
+        for j in range(C - 1):
+            a0, a1 = i * C + j, ((i + 1) % NA) * C + j
+            fs.append((a0, a0 + 1, a1 + 1, a1))
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
+    for p_ in o.data.polygons: p_.use_smooth = True
+    return o
+# ----- a brass chamberstick with a chubby beeswax candle: a wide dished saucer with a rolled rim, a ring handle with a
+#       thumb rest, a tulip socket, and a short fat candle with a soft melted lip, a little pool, wax runs down its side
+#       and a puddle on the socket, and a curled wick. The wick's tip stays at z .168 (1.0 sets its flame there).
 x = 9.5
 cs = item('Item_candle', x)
-dish = [(.0005, 0), (.06, 0), (.066, .004), (.068, .012), (.062, .013), (.054, .007), (.02, .008), (.018, .02), (.024, .028), (.022, .042), (.016, .046), (.0005, .046)]
+M['WaxDrip'] = mat('WaxDrip', 0xF6EAD0, .55)
+dish = [(.0005, 0), (.052, 0), (.066, .002), (.074, .007), (.077, .013), (.073, .017), (.066, .012), (.04, .009), (.026, .011),
+        (.021, .016), (.019, .022), (.022, .03), (.028, .038), (.029, .043), (.025, .045), (.0005, .045)]
 put(lathe('CandleDish', dish, [M['Brass']], x0=x, seg=40), cs)
-put(tube_c('CandleRing', [(x + .06 + math.cos(a) * .018, 0, .01 + math.sin(a) * .018) for a in [k / 16 * 2 * math.pi - math.pi / 2 for k in range(17)]], .0035, M['Brass'], seg=8, up=(0, 1, 0)), cs)
-wax = [(.0005, .044), (.017, .044), (.017, .16), (.015, .166), (.012, .163), (.008, .162), (.0005, .162)]
-put(lathe('CandleWax', wax, [M['Wax']], x0=x, seg=32), cs)
-for k, (a, L) in enumerate([(.3, .03), (2.1, .05), (3.9, .022), (5.0, .04)]):   # wax drips down the side
-    d = ico('CandleDrip%d' % k, .0045, (x + math.cos(a) * .0175, math.sin(a) * .0175, .162 - L / 2), M['Wax'], scale=(1, 1, L / .009), sub=2)
-    select_only(d); bpy.ops.object.shade_smooth(); put(d, cs)
-put(cone('CandleWick', .0012, .001, .012, (x, 0, .168), M['LanternBlack'], verts=6), cs)
+put(lathe('CandleDishRoll', [(.0745, .0125), (.078, .0145), (.0745, .0165)], [M['Brass']], x0=x, seg=40), cs)
+ring = [(x + .084 + math.cos(a) * .019, 0, .013 + math.sin(a) * .019) for a in [k / 18 * 2 * math.pi - math.pi / 2 for k in range(19)]]
+put(tube_c('CandleRing', ring, .0042, M['Brass'], seg=8, up=(0, 1, 0)), cs)
+put(ico('CandleThumb', .009, (x + .096, 0, .036), M['Brass'], scale=(1.3, 1.0, .45), sub=2), cs)
+wax = [(.0005, .043), (.0235, .043), (.0245, .06), (.0245, .14), (.024, .153), (.0225, .159), (.0195, .1615), (.016, .1595),
+       (.011, .1565), (.0005, .1555)]
+put(lathe('CandleWax', wax, [M['Wax']], x0=x, seg=36), cs)
+put(melt_collar('CandleMelt', .0245, .1595, [(.3, .045, .3), (1.4, .022, .22), (2.3, .07, .32), (3.6, .03, .24), (4.7, .055, .28), (5.6, .016, .2)], M['WaxDrip'],
+                lambda a, r, z: (x + math.cos(a) * r, math.sin(a) * r, z)), cs)
+put(tube_c('CandleWick', [(x, 0, .155), (x + .001, 0, .161), (x + .0035, 0, .1665), (x + .006, 0, .168)], .0012, M['LanternBlack'], seg=5), cs)
 
 # ----- snow shovel: an old, well-loved steel pusher shovel. A scooped blade painted barn red, with two pressed stiffening
 #       ribs, folded side walls, a rolled top edge and a bare-steel wear band along the front where the paint has scraped
@@ -1077,7 +1098,8 @@ col = torus('CoatCollar', .075, .025, (x, .04, -.065), M['CoatTrim'], seg=24, ri
 # hanging loop
 put(torus('CoatLoop', .016, .004, (x, .0, -.015), M['CoatDark'], rot=(math.pi / 2, 0, 0), seg=12, ring=6), ct)
 
-# ----- the supply chest at the bed: planked pine, iron bands, the lid propped a little open with a quilt and a scarf spilling out
+# ----- the supply chest at the bed: planked pine, iron bands, a domed lid shut (the quilts that bulged out under it
+#       poked through the lid)
 x = 11.4
 ch = item('Item_chest', x)
 M['ChestWood'] = mat('ChestWood', 0x8A5A36, .8); M['ChestWood2'] = mat('ChestWood2', 0x7A4E2E, .8); M['ChestIron'] = mat('ChestIron', 0x2E2A28, .45)
@@ -1105,16 +1127,9 @@ for k in range(n - 1): fs.append((k, k + 1, n + k + 1, n + k))
 fs.append(tuple(range(n))[::-1]); fs.append(tuple(range(n, 2 * n)))
 lid = obj_from('ChestLid', vs, fs, [M['ChestWood']], smooth=True)
 lid.location = (0, D / 2, H); lid.data.transform(__import__('mathutils').Matrix.Translation((0, -D / 2, 0)))
-lid.rotation_euler = (-math.radians(14), 0, 0); put(lid, ch)
-# quilt bulging out under the lid, and a striped scarf hanging over the front
-for k, (dx, m) in enumerate([(-.2, M['Quilt1']), (0, M['Quilt2']), (.2, M['Quilt3'])]):
-    q = ico('ChestQuilt', .14, (x + dx, -.02, H + .02), m, scale=(1.05, 1.2, .35), sub=2); select_only(q); bpy.ops.object.shade_smooth(); put(q, ch)
-sc = [(x + .1 + .01 * math.sin(t * 3), -D / 2 + .05 - t * .1 if t < .5 else -D / 2 - .012, H + .05 - t * .33) for t in [i / 10 for i in range(11)]]
-put(tube_c('ChestScarf', sc, .03, M['ScarfW'], seg=10), ch)
-for k in range(3):     # knitted stripes wrap round the scarf
-    t = (k + 5) / 10; p = sc[int(round(t * 10))]
-    put(torus('ChestScarfStripe', .03, .007, p, M['ScarfS'], seg=12, ring=6), ch)
-
+put(lid, ch)
+for sx in (-1, 1):   # the iron bands carry on over the domed lid
+    put(tube_c('ChestLidBand', [(x + sx * (W / 2 - .08), math.cos(a) * (D / 2 + .004), H + math.sin(a) * .094) for a in [k / 12 * math.pi for k in range(13)]], .006, M['ChestIron'], seg=6, up=(1, 0, 0)), ch)
 # ----- the "over here" marker for the tutorial: a little faceted ember, a crystal of firelight that hangs point-down
 #       over the thing to use. Six facets above the girdle in a pale gold, a long six-sided point below in ember orange,
 #       and a narrow bevelled girdle between them. Origin at the bottom tip, so it points exactly at its spot.
@@ -1172,8 +1187,8 @@ RINGS = 9; tv, tf, tm = [(x + .012, -.008, TOP)], [], []
 for ri in range(1, RINGS + 1):
     f = ri / RINGS
     for k in range(SEG):
-        a = k / SEG * 2 * math.pi; r = stump_r(TOP, k) * f * (1 + .03 * math.sin(a * 3 + ri)) * (1 if ri < RINGS else .985)
-        tv.append((x + math.cos(a) * r + .012 * (1 - f), math.sin(a) * r - .008 * (1 - f), TOP + .0008 * (ri % 2)))
+        a = k / SEG * 2 * math.pi; r = stump_r(TOP, k) * f * (1 + .03 * math.sin(a * 3 + ri)) if ri < RINGS else stump_r(TOP, k)   # the outer ring IS the bark's top edge: a gap there showed into the hollow trunk
+        tv.append((x + math.cos(a) * r + .012 * (1 - f), math.sin(a) * r - .008 * (1 - f), TOP + (.0008 * (ri % 2) if ri < RINGS else 0)))
 for k in range(SEG): tf.append((0, 1 + k, 1 + (k + 1) % SEG)); tm.append(2)
 for ri in range(RINGS - 1):
     b0, b1 = 1 + ri * SEG, 1 + (ri + 1) * SEG

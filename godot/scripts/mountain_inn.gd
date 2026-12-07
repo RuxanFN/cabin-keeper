@@ -42,7 +42,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.57)
 	var chopping := Chopping.new()    # port PR 5: woodpile, block, yard pines (none in the wagon's bay); the porch and path snow
 	chopping.clear_of = [$Inn.to_local(BAY)]
-	for node in [chopping, PorchSnow.new(), Pond.new(), Potties.new(), Sauna.new(), Scope.new(), IceHut.new()]:   # + the pond and fishing (port PR 16)
+	for node in [chopping, PorchSnow.new(), Pond.new(), Potties.new(), Sauna.new(), Scope.new()]:   # + the pond and fishing (port PR 16)
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 		await LoadingScreen.step(0.58)
@@ -137,7 +137,6 @@ func _ready() -> void:
 				["up_telescope.png", Vector3(-1.2, 1.6, 9.6), Vector3(-3.1, 1.1, 7.9), 8.3],
 				["up_sled.png", Vector3(0.3, 1.5, 9.0), Vector3(-0.35, 0.5, 6.55), 8.6],
 				["up_innsign.png", Vector3(1.0, 1.7, 13.2), Vector3(3.6, 1.5, 10.9), 8.9],
-				["up_icehut.png", Vector3(-1.5, 1.8, -8.6), Vector3(-1.5, 1.0, -12.3), 9.2],
 				["up_sauna.png", Vector3(-2.5, 1.8, -3.6), Vector3(-6.5, 1.0, -6.0), 9.5],
 			]
 			get_tree().create_timer(9.8).timeout.connect(board.open)
@@ -197,6 +196,10 @@ func _ready() -> void:
 		add_child(qg)
 	if ("--qa-walk" in args or "--qa-walk-in" in args) and not by_car:
 		add_child(load("res://tools/qa_walk.gd").new())
+	if "--qa-town" in args:   # views of Maplewood Falls (tools/qa_town.gd)
+		var qt: Node = load("res://tools/qa_town.gd").new()
+		qt.dir = args[args.find("--qa-town") + 1]
+		add_child(qt)
 	if "--qa-click" in args and not by_car:
 		add_child(load("res://tools/qa_click.gd").new())
 	if "--qa-pick" in args and not by_car:

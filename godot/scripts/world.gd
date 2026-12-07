@@ -9,7 +9,7 @@ extends Node
 ## the autopilot to the town's bay (with `--village`: down the lane from the lookout to the far village instead) (see README.md, "Checks").
 
 const ROAD := "res://scenes/mountain_road.tscn"
-const TOWN := "res://scenes/main.tscn"
+const TOWN := "res://scenes/town.tscn"   ## Maplewood Falls (town.gd)
 const TOWN_LOAD := 0.55        ## the town starts loading when the car is this far along the road...
 const TOWN_DROP := 0.25        ## ...and is dropped again when it is back before this (by the inn)
 const SOLID := preload("res://scripts/static_collision.gd")
@@ -25,7 +25,7 @@ const DRIVE_X := 3.0           ## the inn's driveway centre (mountain_inn.gd, bu
 
 var args := OS.get_cmdline_user_args()
 var road: Node3D = null        ## mountain_road.gd once streamed in
-var town: Node3D = null        ## main.gd (the street) once streamed in
+var town: Node3D = null        ## town.gd (Maplewood Falls) once streamed in
 var car: VehicleBody3D
 var player: CharacterBody3D
 var _pending := {}             ## path -> "loading" | "instancing" while a zone streams in
@@ -33,6 +33,7 @@ var _built := {}               ## path -> the instanced zone, waiting to be adde
 var _tasks := {}               ## path -> WorkerThreadPool task instancing it
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
 var _town_in: Node3D = null    ## the town while its pieces go in; `town` once all are
+var keep_town := false         ## tools/qa_town.gd: never dropped, though the car stays by the inn
 var _fading: Array = []        ## [geometry instances, start ms] fading in
 
 # autopilot (checks and road shots): the whole way from where the car starts to the town's bay
@@ -104,7 +105,7 @@ func _instance_on_thread(p: String, packed: PackedScene) -> void:
 	if z.has_method("prepare_zone"):
 		z.prepare_zone()
 	for n in z.find_children("*", "Node3D", true, false):   # the colliders too, the slow part of a zone's _ready
-		if n.get_script() == SOLID:
+		if n.get_script() == SOLID or (n.get_script() and n.get_script().get_base_script() == SOLID):   # shop.gd too
 			SOLID.build(n)
 			n.prebuilt = true
 	if p == TOWN:   # added a few pieces a frame (_feed): the whole street at once was a 140 ms hitch
@@ -213,7 +214,7 @@ func _process(_dt: float) -> void:
 		var f: float = road.progress(car.global_position)
 		if f > TOWN_LOAD and not _town_in:
 			_stream(TOWN)
-		elif f < TOWN_DROP and town:
+		elif f < TOWN_DROP and town and not keep_town:
 			_drop_zone(TOWN)
 
 
@@ -361,6 +362,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_village_walk.call_deferred(p)
 		elif town == null:
 			_fail("parked in town, but the town never streamed in")
+		elif _steps_wrong() != "":
+			_fail(_steps_wrong())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
@@ -384,6 +387,14 @@ func _village_walk(car_at: Vector3) -> void:
 		return
 	print("CHECK OK: drove down the lane to the far village and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -tracks.deepest * 1000.0])
 	get_tree().quit(0)
+## Footsteps in town: the boot on the street sounds like asphalt, on the sidewalk like stone, on the snowy ground like snow.
+func _steps_wrong() -> String:
+	var t: Transform3D = road.town_at
+	for want in [["step_road", Vector3(0, 0.0, 0)], ["step_walk", Vector3(3.0, 0.15, 4.6)], ["step_out", Vector3(3.0, 0.12, 10.8)]]:
+		var got: String = Sfx._paved(t * want[1], "step_out")
+		if got != want[0]:
+			return "a step in town at %s sounded %s, not %s" % [want[1], got, want[0]]
+	return ""
 
 
 func _fail(why: String) -> void:

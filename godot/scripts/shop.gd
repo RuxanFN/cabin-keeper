@@ -1,23 +1,55 @@
 extends "res://scripts/static_collision.gd"
-## The general store: its door swings for anyone close, and E at the counter opens the shop panel.
+## A shop: its door swings for anyone close, and E at the counter opens the shop panel. The general store is the street's
+## (main.tscn); Maplewood Falls has a grocery (pantry stock), a hardware store (the upgrade board) and a record shop.
 
 const ITEMS := [
 	{"id": "firewood", "name": "Firewood bundle", "price": 5},
 	{"id": "cocoa", "name": "Tin of cocoa", "price": 8},
 	{"id": "record", "name": "Record: Winter Lofi", "price": 15},
 ]
+## hud._buy: "stock" adds pantry baskets (g.stock), "gift" sets g.gifts[...] (the record player plays once you own records)
+const STOCK := {
+	"grocery": [
+		{"id": "basket", "name": "Pantry basket", "price": 6, "stock": 1},
+		{"id": "crate", "name": "Crate of groceries", "price": 25, "stock": 5},
+		{"id": "cocoa", "name": "Tin of cocoa", "price": 8},
+	],
+	"records": [
+		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
+	],
+}
 const COUNTER_FRONT := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
+
+@export var title := "General Store"
+@export var kind := ""   ## "" (ITEMS), "grocery" or "records" (STOCK), "hardware" (the upgrade board)
 
 
 func _ready() -> void:
 	add_to_group("interactables")
-	add_child(DoorSwing.new($Model.find_child("ShopDoor")))
+	add_child(DoorSwing.new($Model.find_children("ShopDoor*", "", true, false)[0]))   # Blender names the copies ShopDoor.001...
 	super()
 
 
 func prompt_for(player: Node3D) -> String:
-	return "E: browse the shelves" if player.global_position.distance_to(to_global(COUNTER_FRONT)) < 1.4 else ""
+	if player.global_position.distance_to(to_global(COUNTER_FRONT)) >= 1.4:
+		return ""
+	if kind == "hardware":
+		return "E: look at the upgrades" if _board() else ""
+	return "E: browse the shelves"
 
 
 func interact(_player: Node3D) -> void:
-	get_tree().call_group("hud", "open_shop", "General Store", ITEMS)
+	if kind == "hardware":
+		var b := _board()
+		if b:
+			b.open()
+		return
+	get_tree().call_group("hud", "open_shop", title, STOCK.get(kind, ITEMS))
+
+
+## The mountain inn's upgrade board (mountain_inn.gd); the town is a zone of that scene.
+func _board() -> UpgradeBoard:
+	for n in get_tree().current_scene.get_children():
+		if n is UpgradeBoard:
+			return n
+	return null

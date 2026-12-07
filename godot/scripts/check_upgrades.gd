@@ -3,8 +3,8 @@ extends Node
 ## peddler's 40% off), refuses a locked, owned or too dear one, shows its prop in the inn and moves its number. Called by
 ## main.gd; run() returns "" or why it failed. It puts the keeper's coins and upgrades back as it found them.
 
-const COUNT := 41
-const PRICE_SUM := 2130   ## every price in 1.0's UPGRADES added up
+const COUNT := 40   ## 1.0 has 41: the ice-fishing hut is not in 2.0
+const PRICE_SUM := 2040   ## 1.0's UPGRADES added up (2130) less the ice hut (90)
 
 
 func run(host: Node, _player: Node3D, inn: Node3D) -> String:

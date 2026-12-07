@@ -18,6 +18,16 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		await get_tree().physics_frame
 	if player.blending():
 		return "sit/stand ease never finished"
+	# FPS legs: your own eyes see only the legs, even when the body is built in a scene the loading screen still hides
+	var hidden_scene := Node3D.new()
+	hidden_scene.visible = false
+	host.add_child(hidden_scene)
+	var kb := KeeperBody.new(player)
+	hidden_scene.add_child(kb)
+	var shown: Array = kb.person.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.visible 		and m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and not kb.legs[0].is_ancestor_of(m) 		and not kb.legs[1].is_ancestor_of(m)).map(func(m): return m.name)
+	hidden_scene.free()
+	if shown.size():
+		return "keeper body: %d pieces above the legs are drawn for your own eyes (%s), built in a hidden scene" % [shown.size(), shown[0]]
 	# the look ray beats the nearest: two prompts, the aimed one is farther from the keeper
 	player.global_position = Vector3(-11, 0.4, 4.6)
 	player.rotation.y = 0.0

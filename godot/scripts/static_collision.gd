@@ -34,7 +34,7 @@ func _ready() -> void:
 static func build(root: Node) -> void:
 	for m in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
-		if mi.mesh == null:
+		if mi.mesh == null or String(mi.name).begins_with("NoCol"):   # water you wade through (town_map.py)
 			continue
 		var sc := Vector3.ONE
 		var n: Node = mi

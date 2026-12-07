@@ -1,7 +1,8 @@
 class_name KeeperPrints
 extends Node
 ## The keeper's own boot prints in the yard snow (1.0 `footprint()`): one print per stride, left and right foot alternating,
-## pointing the way you are walking (not where you look). They share NpcPrints' MultiMesh machinery (the "boot" kind: dent,
+## pointing the way you are walking (not where you look). Walking, each print lands under the boot that just came down
+## (KeeperBody.sole, on the player's footfall); moved any other way, one every STRIDE. They share NpcPrints' MultiMesh machinery (the "boot" kind: dent,
 ## chunky rim, fade as snow fills them in, none on bare boards or stones). Add anywhere; it finds the player and NpcPrints.
 
 const STRIDE := 0.78      ## metres between prints (1.0 steps every 1.25 s of walking at ~2.4 m/s about)
@@ -13,6 +14,7 @@ var _acc := 0.0
 var _side := 1.0
 var _yaw := 0.0
 var placed := 0           ## for the check
+var _step := -1           ## the player's footfall count last frame
 
 
 func _physics_process(_dt: float) -> void:
@@ -36,7 +38,19 @@ func _physics_process(_dt: float) -> void:
 		return   # a teleport or a jump
 	if d.length() > 0.001:
 		_yaw = atan2(-d.x, -d.y)
-	_acc += d.length()
+	var body = player.get("body")
+	var st := int(player.get("_step_i")) if player.get("_step_i") != null else -1
+	if body != null and st != _step:   # a footfall: the print goes under the boot that just came down (KeeperBody)
+		var first := _step == -1
+		_step = st
+		_acc = 0.0
+		if not first and (body as KeeperBody).visible and d.length() > 0.0005:
+			var i := posmod(st, 2)
+			var at: Vector3 = body.sole(i)
+			if prints.print_at("boot", at.x, at.z, _yaw, 1.0 if i == 1 else -1.0):
+				placed += 1
+		return
+	_acc += d.length()   # moved without walking (carried, or a check placing the keeper): the old stride count
 	if _acc < STRIDE:
 		return
 	_acc = 0.0

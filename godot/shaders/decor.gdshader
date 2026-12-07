@@ -15,6 +15,7 @@ uniform vec3 origin = vec3(0.0);   // the inn's own origin: the patterns are lai
 
 varying vec3 vDW;
 varying vec3 vDN;
+varying vec3 vAX;   // the object's own across direction, level: cloth patterns follow it over folds
 
 float dHash(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
 float dNoise(vec2 p) {
@@ -27,12 +28,17 @@ float dFbm(vec2 p) { return dNoise(p) * 0.55 + dNoise(p * 2.1 + 7.3) * 0.3 + dNo
 void vertex() {
 	vDW = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - origin;
 	vDN = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	vec3 ax = mat3(MODEL_MATRIX) * vec3(1.0, 0.0, 0.0);
+	vAX = normalize(vec3(ax.x, 0.0, ax.z) + vec3(1e-4, 0.0, 0.0));
 }
 
 void fragment() {
 	vec3 n = normalize(vDN);
 	bool fl = is_floor > 0.5 || abs(n.y) > 0.6;
 	vec3 tg = normalize(vec3(-n.z, 0.0, n.x) + vec3(1e-4, 0.0, 0.0));
+	// plaid, tweed and cord on folded cloth (curtains, cushions): each pleat faces its own way, so a tangent from the
+	// surface normal flipped from fold to fold and scrambled the checks into noise; the object's axis keeps them straight
+	if (pat >= 8 && pat <= 10) tg = vAX;
 	float u = fl ? vDW.x : dot(vDW, tg);
 	float v = fl ? vDW.z : vDW.y;
 	vec2 sp = fl ? vDW.xz : vec2(u, v);

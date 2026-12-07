@@ -186,7 +186,7 @@ func trees() -> Dictionary:
 		var g: Vector3 = road.path[i] + tg.cross(Vector3.UP) * side * rng.randf_range(8.0, 45.0)
 		if 0.5 + 0.5 * noise.get_noise_2d(g.x, g.z) < 0.5 or _near_placed(g.x, g.z, 3.2) or not ground_ok(g.x, g.z, 8.0, 1.0, 0.7):
 			continue
-		if Vector2(g.x, g.z).distance_to(Vector2(road.VALLEY.x, road.VALLEY.z)) < 34.0 or Vector2(g.x - road.town_at.origin.x, g.z - road.town_at.origin.z).length() < 34.0:
+		if Vector2(g.x, g.z).distance_to(Vector2(road.VALLEY.x, road.VALLEY.z)) < 34.0 or _in_town(road, g):
 			continue
 		var y := probe.height(g.x, g.z) - 0.05
 		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.4))
@@ -323,3 +323,9 @@ func drifts() -> ArrayMesh:
 	var mesh := st.commit()
 	mesh.surface_set_material(0, _ground_mat)
 	return mesh
+
+
+## Inside Maplewood Falls (town_map.py TB, the town's own woods) or within a few metres of its edge.
+static func _in_town(road, g: Vector3) -> bool:
+	var q: Vector3 = road.town_at.affine_inverse() * g
+	return q.x > -26.0 and q.x < 116.0 and q.z > -102.0 and q.z < 48.0

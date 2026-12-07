@@ -22,8 +22,9 @@ static func _sm(a: float, b: float, x: float) -> float:
 
 
 static func _shape(x: float, z: float) -> float:
-	var h := 0.36 - _sm(-0.05, 0.25, z) * 0.1 - _sm(0.3, 0.5, z) * 0.04
-	var hw := 0.3 - _sm(-0.05, 0.25, z) * 0.06
+	# high and wide enough to hold the whole sleeper (the legs and hands poked through the old .22 m over the legs)
+	var h := 0.42 - _sm(-0.05, 0.25, z) * 0.05 - _sm(0.3, 0.5, z) * 0.03
+	var hw := 0.31 - _sm(-0.05, 0.25, z) * 0.02   # no wider than the top (W / 2), or the edge steps where the cloth turns down
 	var u := maxf(0.0, 1.0 - pow(x / hw, 2.0))
 	var toes := _sm(0.36, 0.48, z) * (1.0 - _sm(0.5, 0.6, z)) * 0.05 * maxf(exp(-pow((x - 0.07) / 0.05, 2.0)), exp(-pow((x + 0.07) / 0.05, 2.0)))
 	return h * pow(u, 0.55) + toes

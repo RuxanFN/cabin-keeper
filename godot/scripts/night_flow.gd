@@ -309,13 +309,19 @@ func _build_sign() -> void:
 	lib.free()
 	_update_sign(1.0)
 	var u := Usable.new()
-	u.position = Vector3(2.0, 1.1, 3.45)
+	# on the board itself, riding the door (it was a fixed point mid-doorway, so the prompt only came when staring through the door)
+	var bb := AABB()
+	for mi in _sign.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = Hands._rel(mi as Node3D, _sign) * (mi as MeshInstance3D).get_aabb()
+		bb = b if bb.size == Vector3.ZERO else bb.merge(b)
+	u.position = bb.get_center()
 	u.radius = 1.7
-	u.pick_radius = 0.35
+	u.pick_radius = 0.2
+	u.priority = 1
 	u.pick_height = 0.0
 	u.label = func(): return "" if GameState.n.get("open", false) or not _on_porch() else "E: flip the sign to Open"
 	u.used.connect(func(_p): if _on_porch(): open_for_the_night())
-	inn.add_child(u)
+	_sign.add_child(u)
 
 
 ## The sign hangs on the outside of the door: only the porch side can reach it, never through the door from indoors.

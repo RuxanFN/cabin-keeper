@@ -85,7 +85,9 @@ def railw(s): return max(float(sm(a - 4, a + 3, s) * sm(b + 4, b - 3, s)) for a,
 
 def B(gx, gz, h): return (float(gx), float(-gz), float(h))   # Godot point -> Blender
 
-# the town street (build_town.py Town_street: 40 m along its X, ground out to +-15.8) carries on from the road's end
+# the town street (build_town.py Town_street: 40 m along its X, ground out to +-15.8) carries on from the road's end, and
+# Maplewood Falls (town_map.py Town_ground) spreads from it: its ground covers street x -20..110, z -96..42 (TOWN_X, TOWN_Z)
+TOWN_X, TOWN_Z = (-20.0, 110.0), (-96.0, 42.0)
 TE = C[-1, :2] + T[-1] * 20.0          # the street's centre: its west end (local x -20) meets the end of the road
 TH = float(C[-1, 2])                   # the street's asphalt top is at its local y 0
 TROT = math.atan2(-T[-1, 1], T[-1, 0])  # Godot rotation about Y that turns the street's +X into the road's heading
@@ -94,7 +96,7 @@ def town_local(x, z):
     return float(d @ T[-1]), float(d @ np.array([-T[-1, 1], T[-1, 0]]))   # street x along the road, street z across
 def town_dist(x, z):
     lx, lz = town_local(x, z)
-    return math.hypot(max(abs(lx) - 20.0, 0), max(abs(lz) - 15.8, 0))
+    return math.hypot(max(TOWN_X[0] - lx, lx - TOWN_X[1], 0), max(TOWN_Z[0] - lz, lz - TOWN_Z[1], 0))
 
 # the inn yard's ground (build_inn_yard.py ground_h, same numbers): this terrain blends into it at the seam
 YDX, YDW, YZ0, YZ1, YBAY = 3.0, 5.5, 12.5, 52.0, (7.5, 17.5)
@@ -316,8 +318,9 @@ def height_at(x, z):
     lh = lh * float(sm(LANE_W + .6, LANE_W + 4, d)) + LC[j, 2] * (1 - float(sm(LANE_W + .6, LANE_W + 4, d)))   # level across the lane itself
     k = float(sm(LANE_W + 14, LANE_W + .6, d))
     return h * (1 - k) + (lh - .08 - .07 * float(sm(LANE_W + .3, LANE_W - .2, d)) * (1 - float(sm(LS[-1] - 8, LS[-1] - 2, LS[j])))) * k, lat, i   # deeper under the lane: room for tyre tracks
-xs0, xs1 = -70.0, math.ceil(max(C[:, 0].max() + 70, BASIN[0] + BASIN_R + 14) / 2) * 2
-zs0, zs1 = SEAM, C[:, 1].max() + 70
+TOWN_W = [TE + lx * T[-1] + lz * np.array([-T[-1, 1], T[-1, 0]]) for lx in TOWN_X for lz in TOWN_Z]   # the town's corners, world
+xs0, xs1 = -70.0, math.ceil(max(C[:, 0].max() + 70, BASIN[0] + BASIN_R + 14, max(p[0] for p in TOWN_W) + 40) / 2) * 2
+zs0, zs1 = SEAM, max(C[:, 1].max() + 70, max(p[1] for p in TOWN_W) + 40)
 GR = 2.0
 nx, nz = int((xs1 - xs0) / GR) + 1, int((zs1 - zs0) / GR) + 1
 hv = np.zeros((nx, nz)); dv = np.zeros((nx, nz)); verts = []
@@ -331,7 +334,7 @@ NEAR = 26.0   # terrain this close to the road gets a collider (Road_terrain); t
 for i in range(nx - 1):
     for j in range(nz - 1):
         lx, lz = town_local(xs0 + (i + .5) * GR, zs0 + (j + .5) * GR)
-        if abs(lx) < 20 - 2.5 and abs(lz) < 15.8 - 2.5: continue   # the street has its own ground; ours runs on under its edge (no seam)
+        if TOWN_X[0] + 2.5 < lx < TOWN_X[1] - 2.5 and TOWN_Z[0] + 2.5 < lz < TOWN_Z[1] - 2.5: continue   # the town has its own ground; ours runs on under its edge (no seam)
         a, b, c, d = i * nz + j, (i + 1) * nz + j, (i + 1) * nz + j + 1, i * nz + j + 1
         # blender y = -gz, so +j runs toward -y: wind (a, d, c, b) to face up
         cx, cz = xs0 + (i + .5) * GR, zs0 + (j + .5) * GR
