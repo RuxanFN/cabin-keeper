@@ -13,7 +13,8 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 (`scenes/title.tscn`: the inn with the 1.0 drifting camera, the inn-sign logo `assets/cabin-logo.svg`, `lofi-winter.mp3`). New game asks
 Granddaughter or Grandson, plays the pixel opening (`scenes/intro.tscn`, Space next, Esc skip), then writes a fresh save and goes to the
 mountain inn; Continue loads the save; "New game" over a save asks first. F9 anywhere opens the cheats (`scripts/cheats.gd`, installed
-under the root by the splash/title): coins and jump to night work; frost and spawn visitor are greyed stubs for later PRs.
+under the root by the splash/title): every 1.0 cheat, plus "Free camera" (WASD, Space/Ctrl up and down, Shift faster, F9 or Esc
+to land back in the keeper). `check_cheats.gd` covers them in `--check`.
 - `-- --check`, `-- --inn`, `-- --road`, `-- --shots` skip the splash and go straight to their scene; add `--title` to see it.
 - `-- --title --check` runs splash, title, New game (opening skipped after 1 s) into the mountain inn, exit 0.
 - `-- --title --shot <png>` saves a title screenshot and quits (`screenshots/title.png`).
