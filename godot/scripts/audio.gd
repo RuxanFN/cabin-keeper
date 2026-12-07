@@ -17,7 +17,6 @@ const TRACKS := ["cozy-winter", "lofi-winter", "winter-morning"]
 const BUSES := ["Music", "Ambience", "SFX", "Voice"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
-const DING_PITCH := 1.5   ## the minigames' combo notes, a fifth up
 
 var index := {}                       ## name -> variants
 var _cache := {}                      ## "name_i" -> AudioStream
@@ -163,9 +162,8 @@ var _log := OS.get_environment("SFX_LOG") != ""   ## dev: print every sound as i
 
 
 ## 1.0 comboNote(n, perfect) and jackpotSound, baked by tools/bake_sfx.mjs; every minigame rings them.
-## Rung a fifth higher than 1.0's 392 Hz base (Christian: 1.0's ding sounded higher and lighter).
 func combo(n: int, perfect := false) -> void:
-	play(("combop" if perfect else "combo") + str(clampi(n, 0, 14)), null, 1.0, DING_PITCH)
+	play(("combop" if perfect else "combo") + str(clampi(n, 0, 14)))
 
 
 func jackpot() -> void:
@@ -210,8 +208,13 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 	p.stream = st
 	p.bus = bus
 	p.volume_db = _db(vol)
-	p.pitch_scale = pitch * randf_range(0.97, 1.03)
+	p.pitch_scale = pitch * (1.0 if _tuned(sound) else randf_range(0.97, 1.03))
 	p.play()
+
+
+## The music-box notes stay in tune: a random detune on each made a run of them sound sour.
+static func _tuned(sound: String) -> bool:
+	return sound.begins_with("combo") or sound.begins_with("quarter") or sound == "jackpot" or sound == "ding"
 
 
 ## 1.0 SFX.step: boots on the swept porch, the dock, snow or floorboards. `at` is a world position; `vol` carries

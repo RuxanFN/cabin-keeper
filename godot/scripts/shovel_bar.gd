@@ -125,30 +125,33 @@ func _draw_track() -> void:
 			gl.bg_color = Color(1, 0.88, 0.67, 0.75 * glow * 0.22 * (5 - i) / 4.0)
 			gl.set_corner_radius_all(3 + i * 2)
 			gl.draw(_track.get_canvas_item(), r.grow(i * 2.5))
+	var full := roundi(clampf(frac, 0.0, 1.0) * 100.0) >= 95
+	draw_bar(_track, r, clampf(_width(), 0.0, 1.0), Color("#FFD27A") if full else Color("#F3D9B8"), Color("#FFE9A8") if full else Color("#FFF6E8"), glow)
+
+
+## The track and its glowing gradient fill, shared with the guest card's patience bars (hud_guest_card.gd).
+static func draw_bar(ctl: Control, r: Rect2, f: float, c0: Color, c1: Color, glow := 0.0) -> void:
 	var ring := StyleBoxFlat.new()                  # 0 0 0 1px rgba(255,236,210,.18), .5 at the bump
 	ring.bg_color = Color(1, 0.925, 0.82, lerpf(0.18, 0.5, glow))
 	ring.set_corner_radius_all(4)
-	ring.draw(_track.get_canvas_item(), r.grow(1))
+	ring.draw(ctl.get_canvas_item(), r.grow(1))
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0.118, 0.078, 0.063, 0.55)
 	bg.set_corner_radius_all(3)
-	bg.draw(_track.get_canvas_item(), r)
-	var w := clampf(_width(), 0.0, 1.0) * r.size.x
+	bg.draw(ctl.get_canvas_item(), r)
+	var w := f * r.size.x
 	if w < 0.5:
 		return
-	var full := roundi(clampf(frac, 0.0, 1.0) * 100.0) >= 95
-	var c0 := Color("#FFD27A") if full else Color("#F3D9B8")
-	var c1 := Color("#FFE9A8") if full else Color("#FFF6E8")
 	var fr := Rect2(r.position, Vector2(w, r.size.y))
-	for i in range(3, 0, -1):                       # box-shadow 0 0 6px rgba(255,230,190,.6)
+	for i in range(3, 0, -1):                       # box-shadow 0 0 6px, in the fill's own colour
 		var gs := StyleBoxFlat.new()
-		gs.bg_color = Color(1, 0.9, 0.745, 0.6 * 0.2 * (4 - i) / 3.0)
+		gs.bg_color = Color(c1, 0.6 * 0.2 * (4 - i) / 3.0)
 		gs.set_corner_radius_all(3 + i)
-		gs.draw(_track.get_canvas_item(), fr.grow(i * 2))
+		gs.draw(ctl.get_canvas_item(), fr.grow(i * 2))
 	var rad := minf(2.0, fr.size.y / 2.0)           # radius 3 on a 4px bar: round ends
 	var steps := maxi(1, int(w))                    # linear-gradient(90deg, c0, c1) across the bar's own width, a pixel at a time
 	for i in steps:
 		var x0 := fr.position.x + w * i / steps
 		var x1 := fr.position.x + w * (i + 1) / steps
 		var inset := rad * (1.0 - clampf(minf(x0 - fr.position.x, fr.end.x - x1) / rad, 0.0, 1.0))   # taper toward the ends
-		_track.draw_rect(Rect2(x0, fr.position.y + inset * 0.5, x1 - x0 + 0.3, fr.size.y - inset), c0.lerp(c1, (i + 0.5) / steps))
+		ctl.draw_rect(Rect2(x0, fr.position.y + inset * 0.5, x1 - x0 + 0.3, fr.size.y - inset), c0.lerp(c1, (i + 0.5) / steps))

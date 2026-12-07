@@ -1,7 +1,7 @@
 class_name HudGuestCard
 extends VBoxContainer
 ## 1.0 `#gcard` (updateGuestCard): look at a seated guest and their card floats at the right edge, centred: name, role,
-## then each need with its picture, what it is, how to help and a patience bar (green, amber, red), crossed off when done.
+## then each need with its picture, what it is, how to help and a patience bar (cream, amber, red, drawn like the shovel bar), crossed off when done.
 ## CSS: `.gcard` right 18, top 50%, width 290, cream #FFF6E8; `h3` Silkscreen 15 uppercase ls .06em; `.role` Nunito 700 12
 ## #F3E3CC, margin 3 0 6; `.w` grid 26px + 1fr, gap 8, padding 5 0; `b` 800 13.5; `span` 700 12.5 #F3E3CC; `.bar` 8px tall,
 ## 2px cream border, rgba(46,30,26,.35) inside; `.w.ok` opacity .6; `.note` 800 12.5 #FFB8A0; `.seat` 700 12 #BFE3A8.
@@ -137,17 +137,20 @@ func _pad(c: Control, top: int, bottom: int) -> MarginContainer:
 	return m
 
 
-## `.bar`: 8px pill, 2px cream border, the fill green over half, amber over a quarter, red below.
+## The patience bar, drawn like the shovel's progress bar (ShovelBar.draw_bar): a thin dark track with a glowing gradient
+## fill, cream while there is time, amber under a half, a soft red under a quarter.
 class _Bar extends Control:
 	var f := 1.0
 	func _init(v: float) -> void:
 		f = v
-		custom_minimum_size = Vector2(0, 11)
+		custom_minimum_size = Vector2(0, 10)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		var r := Rect2(0, 3, size.x, 8)
-		draw_rect(Rect2(r.position + Vector2(0, 1), r.size), Color(0, 0, 0, 0.3))
-		draw_rect(r, Color(46.0 / 255.0, 30.0 / 255.0, 26.0 / 255.0, 0.35))
-		var c := Color("7FB86A") if f > 0.5 else (Color("E0A13C") if f > 0.25 else Color("E0574A"))
-		draw_rect(Rect2(r.position + Vector2(2, 2), Vector2(maxf(0.0, (r.size.x - 4) * f), r.size.y - 4)), c)
-		draw_rect(r, Color(1.0, 0.965, 0.91, 0.85), false, 2.0)
+		var r := Rect2(1, 4, size.x - 2, 4)
+		for i in range(4, 0, -1):   # the track's soft drop shadow, as on the shovel bar
+			var sh := StyleBoxFlat.new()
+			sh.bg_color = Color(0.08, 0.04, 0.02, 0.5 * 0.18 * (5 - i) / 4.0)
+			sh.set_corner_radius_all(3 + i)
+			sh.draw(get_canvas_item(), r.grow(i).grow_side(SIDE_BOTTOM, 1))
+		var c := [Color("#F3D9B8"), Color("#FFF6E8")] if f > 0.5 else ([Color("#FFC46A"), Color("#FFE3A0")] if f > 0.25 else [Color("#E8705E"), Color("#FFA88E")])
+		ShovelBar.draw_bar(self, r, f, c[0], c[1])

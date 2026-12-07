@@ -1,34 +1,55 @@
-# Bakes the keeper's car sounds to mono 16-bit 32 kHz WAVs in godot/assets/sfx/car/: a small, toy-like two-cylinder
-# putter (engine.wav, a seamless 1 s loop the game pitches with the revs), the starter and catch (ignition.wav), a soft
-# brake squeak (brake.wav), the door's latch and creak (door_open.wav) and its thunk (door_close.wav).
-# Run: python godot/tools/bake_car_sfx.py   (needs numpy). Synthesised here: no recorded samples.
-import os, wave
+# Bakes the keeper's car sounds to mono 16-bit 32 kHz WAVs in godot/assets/sfx/car/, cut from Christian's recordings in
+# godot/assets/sfx/source/:
+#   car_drive.mp3     -> engine.wav: a steady cruising stretch, crossfaded into a seamless loop the game pitches with the revs
+#   car_ignition.mp3  -> ignition.wav: the key, the starter and the catch, faded out as the engine loop fades in
+#   car_door.mp3      -> door_open.wav (handle and latch) and door_close.wav (the shut)
+#   car_brake.mp3     -> brake.wav: the soft stop, from where it swells in
+# Run: python godot/tools/bake_car_sfx.py   (needs numpy, node and Edge or Chrome for tools/decode_mp3.mjs).
+# The cut points come from each file's loudness (50 ms RMS); re-check them if a source recording is replaced.
+import os, subprocess, tempfile, wave
 import numpy as np
 
 SR = 32000
-OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'sfx', 'car')
-rng = np.random.default_rng(7)
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, '..', 'assets', 'sfx', 'source')
+OUT = os.path.join(HERE, '..', 'assets', 'sfx', 'car')
+TMP = tempfile.mkdtemp(prefix='car-sfx-')
+
+
+def load(name):
+    wav = os.path.join(TMP, name + '.wav')
+    subprocess.run(['node', os.path.join(HERE, 'decode_mp3.mjs'), os.path.join(SRC, name + '.mp3'), wav], check=True, stdout=subprocess.DEVNULL)
+    with wave.open(wav) as w:
+        assert w.getframerate() == SR
+        return np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(float) / 32768
 
 
 def lowpass(x, hz):
-    a = np.exp(-2 * np.pi * hz / SR); y = np.empty_like(x); s = 0.0
+    a = np.exp(-2 * np.pi * hz / SR); y = np.empty_like(x); s = x[0]
     for i, v in enumerate(x):
         s = (1 - a) * v + a * s; y[i] = s
     return y
 
 
-def highpass(x, hz):
-    return x - lowpass(x, hz)
+def cut(x, a, b, fade_in=.01, fade_out=.05):
+    y = x[int(a * SR):int(b * SR)].copy()
+    fi, fo = max(1, int(fade_in * SR)), max(1, int(fade_out * SR))
+    y[:fi] *= np.linspace(0, 1, fi)
+    y[-fo:] *= np.linspace(1, 0, fo) ** 1.5
+    return y
 
 
-def putt(t, amp=1.0, seed=None):
-    """One firing: a short pitched pop with a breath of noise, the cute part is the high-ish body (140 Hz)."""
-    e = np.exp(-t / .011) * (t >= 0)
-    nz = (rng if seed is None else np.random.default_rng(seed)).standard_normal(t.size)
-    return amp * e * (np.sin(2 * np.pi * 140 * t) + .45 * np.sin(2 * np.pi * 280 * t + 1)) + amp * .35 * e * nz
+def loop(x, a, b, xf=.4):
+    """x[a..b) as a seamless loop: its first xf seconds blend in what follows b, so the end runs straight into the start."""
+    s, L, X = int(a * SR), int((b - a) * SR), int(xf * SR)
+    y = x[s:s + L].copy()
+    k = np.linspace(0, 1, X)
+    y[:X] = x[s + L:s + L + X] * (1 - k) + x[s:s + X] * k
+    return y
 
 
-def save(name, x, peak=.7):
+def save(name, x, peak):
+    x = x - x.mean()
     x = x / (np.abs(x).max() + 1e-9) * peak
     os.makedirs(OUT, exist_ok=True)
     with wave.open(os.path.join(OUT, name), 'wb') as w:
@@ -36,73 +57,10 @@ def save(name, x, peak=.7):
         w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
 
 
-def engine():
-    # 36 firings a second, alternating strong and soft like a little twin, over a soft hum on the same harmonics, so the
-    # whole second repeats exactly. Built three seconds long and the middle one kept, so tails and filters wrap cleanly.
-    n = SR * 3; t = np.arange(n) / SR; x = np.zeros(n)
-    rate = 36
-    for k in range(rate * 3):
-        t0 = k / rate
-        i0 = int(t0 * SR); seg = t[i0:i0 + 900] - t0
-        x[i0:i0 + seg.size] += putt(seg, 1.0 if k % 2 == 0 else .62, k % rate)   # same noise each second: a clean loop
-    x += .18 * np.sin(2 * np.pi * 72 * t) + .08 * np.sin(2 * np.pi * 144 * t + .5)
-    x = lowpass(x, 1400)
-    return x[SR:2 * SR]
-
-
-def ignition():
-    d = 1.9; t = np.arange(int(SR * d)) / SR; x = np.zeros(t.size)
-    crank = t < .85   # the starter: a whirring, chugging rr-rr-rr a little faster each turn
-    ph = 2 * np.pi * (5.0 * t + 1.2 * t * t)
-    chug = np.clip(np.sin(ph), 0, 1) ** 2
-    whirr = .6 * np.sin(2 * np.pi * (210 * t + 40 * t * t)) + .5 * lowpass(rng.standard_normal(t.size), 900)
-    x += crank * chug * whirr * .55
-    k, tk = 0, .82   # it catches: putts speeding up from 14 to 36 a second, a happy little rev, then idle
-    while tk < d:
-        f = 14 + 22 * min(1, (tk - .82) / .45)
-        amp = 1.25 if tk < 1.25 else max(.6, 1.0 - (tk - 1.25) * .8)
-        i0 = int(tk * SR); seg = t[i0:i0 + 900] - tk
-        x[i0:i0 + seg.size] += putt(seg, amp * (1 if k % 2 == 0 else .62))
-        k += 1; tk += 1 / f
-    x[t > 1.6] *= np.linspace(1, .4, (t > 1.6).sum())
-    return lowpass(x, 1600)
-
-
-def brake():
-    d = .55; t = np.arange(int(SR * d)) / SR
-    env = np.minimum(1, t / .03) * np.clip((d - t) / .2, 0, 1)
-    f = 1850 - 120 * t / d + 35 * np.sin(2 * np.pi * 9 * t)   # a soft "eee" that sags a little, with a wobble
-    ph = 2 * np.pi * np.cumsum(f) / SR
-    x = env * (np.sin(ph) + .18 * np.sin(2 * ph))
-    x += env * .25 * lowpass(rng.standard_normal(t.size), 700)   # the tyres scrubbing the snow
-    return x
-
-
-def door_open():
-    d = .4; t = np.arange(int(SR * d)) / SR; x = np.zeros(t.size)
-    for t0, a in ((0, 1), (.035, .6)):   # the latch: two small clicks
-        i0 = int(t0 * SR); seg = t[:300]
-        x[i0:i0 + 300] += a * np.exp(-seg / .002) * highpass(rng.standard_normal(300), 2000)
-    m = (t > .08) & (t < .32)   # a tiny hinge creak
-    tc = t[m] - .08
-    ph = 2 * np.pi * np.cumsum(520 + 90 * np.sin(2 * np.pi * 3 * tc) + 40 * rng.standard_normal(tc.size)) / SR
-    x[m] += .22 * np.sin(np.pi * tc / .24) * np.sign(np.sin(ph)) * .5
-    return lowpass(x, 5000)
-
-
-def door_close():
-    d = .45; t = np.arange(int(SR * d)) / SR
-    e = np.exp(-t / .07)
-    x = e * (np.sin(2 * np.pi * 88 * t) + .5 * np.sin(2 * np.pi * 165 * t))   # the soft thunk of a small door
-    x += np.exp(-t / .006) * lowpass(rng.standard_normal(t.size), 2500) * .8
-    i0 = int(.03 * SR)   # the latch catching
-    x[i0:i0 + 300] += .45 * np.exp(-t[:300] / .002) * highpass(rng.standard_normal(300), 2500)
-    return x
-
-
-save('engine.wav', engine(), .6)
-save('ignition.wav', ignition())
-save('brake.wav', brake(), .45)
-save('door_open.wav', door_open(), .5)
-save('door_close.wav', door_close(), .7)
+save('engine.wav', lowpass(loop(load('car_drive'), 9.6, 12.6), 2400), .6)   # the steadiest cruise, the hiss softened
+save('ignition.wav', cut(load('car_ignition'), 0.0, 2.2, .005, .5), .7)
+door = load('car_door')
+save('door_open.wav', cut(door, .25, 1.4, .005, .25), .6)
+save('door_close.wav', cut(door, 4.7, 5.6, .005, .25), .75)
+save('brake.wav', cut(load('car_brake'), 1.2, 5.0, .06, .6), .6)
 print('baked into', os.path.abspath(OUT))

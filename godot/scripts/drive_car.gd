@@ -39,9 +39,10 @@ var _cam_pos := Vector3.ZERO
 @onready var _lights: Array = [$HeadlightL, $HeadlightR]
 @onready var _door: Node3D = $Model.find_child("DoorL")
 var _engine: AudioStreamPlayer3D   ## the putter, pitched with the revs
-var _one: AudioStreamPlayer3D      ## doors, ignition and brake squeaks
+var _one: AudioStreamPlayer3D      ## the doors
+var _key: AudioStreamPlayer3D      ## the ignition
+var _brk: AudioStreamPlayer3D      ## the brakes, faded out when you let go
 var _engine_on := 0.0              ## 0 off .. 1 running (fades in after the ignition)
-var _squeak_t := 0.0
 var _lens := {}
 var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local   ## material name -> the duplicated lens materials that glow
 
@@ -72,22 +73,32 @@ func _ready() -> void:
 		st.loop_end = roundi(st.get_length() * st.mix_rate)
 	_engine.stream = st
 	_one = AudioStreamPlayer3D.new()
-	for p in [_engine, _one]:
+	_key = AudioStreamPlayer3D.new()
+	_brk = AudioStreamPlayer3D.new()
+	_brk.stream = load(SND + "brake.wav")
+	for p in [_engine, _one, _key, _brk]:
 		p.bus = "SFX"
 		p.unit_size = 6.0
 		add_child(p)
 
 
-func _sound(n: String, db := 0.0) -> void:
-	_one.stream = load(SND + n + ".wav")
-	_one.volume_db = db
-	_one.play()
+func _sound(n: String, db := 0.0, p: AudioStreamPlayer3D = null) -> void:
+	p = p if p else _one
+	p.stream = load(SND + n + ".wav")
+	p.volume_db = db
+	p.play()
 
 
-## The engine bed: quiet at idle, louder and higher with the revs and the throttle, fading out when switched off.
+## The engine bed (a recorded cruise): low and quiet at a crawl, a little louder and higher with the revs and the throttle,
+## fading out when switched off. The brakes: the recorded soft stop plays while you brake from speed and fades when you let go.
 func _engine_sound(dt: float) -> void:
 	var want := 1.0 if driving and _engine_on > 0.0 else 0.0
 	_engine_on = move_toward(_engine_on, want, dt * (1.5 if want > 0.0 else 2.5)) if _engine_on > 0.0 or want > 0.0 else 0.0
+	if _brk.playing:
+		var bv := clampf(absf(forward_speed()) / 8.0, 0.0, 1.0) if braking else 0.0
+		_brk.volume_db = move_toward(_brk.volume_db, linear_to_db(maxf(bv * 0.8, 0.001)), dt * (60.0 if bv > 0.0 else 25.0))
+		if _brk.volume_db < -45.0:
+			_brk.stop()
 	if _engine_on <= 0.001:
 		if _engine.playing:
 			_engine.stop()
@@ -95,8 +106,8 @@ func _engine_sound(dt: float) -> void:
 	if not _engine.playing:
 		_engine.play()
 	var thr := Input.get_action_strength("forward") if driving else 0.0
-	_engine.pitch_scale = 0.85 + rpm * 0.95
-	_engine.volume_db = linear_to_db(_engine_on * (0.45 + 0.35 * rpm + 0.2 * thr))
+	_engine.pitch_scale = 0.78 + rpm * 0.42
+	_engine.volume_db = linear_to_db(_engine_on * (0.28 + 0.22 * rpm + 0.1 * thr))
 
 
 func forward_speed() -> float:
@@ -124,10 +135,10 @@ func interact(p: Node3D) -> void:
 	_set_lights(true)
 	_swing_door()
 	_engine_on = 0.0
-	get_tree().create_timer(0.9).timeout.connect(func():
+	get_tree().create_timer(1.2).timeout.connect(func():   # once the door has shut
 		if driving:
-			_sound("ignition")
-			get_tree().create_timer(0.85).timeout.connect(func(): if driving: _engine_on = 0.01))
+			_sound("ignition", -2.0, _key)
+			get_tree().create_timer(1.0).timeout.connect(func(): if driving: _engine_on = 0.01))   # it catches about here
 
 
 func get_out() -> void:
@@ -283,10 +294,9 @@ func _physics_process(dt: float) -> void:
 		braking = b > BRAKE * 0.6 and absf(v) > 0.3
 		if braking != was:
 			_tail_glow()
-		_squeak_t = maxf(0.0, _squeak_t - dt)
-		if braking and not was and absf(v) > 3.0 and _squeak_t <= 0.0:
-			_sound("brake", -6.0 + 4.0 * clampf(absf(v) / TOP_SPEED, 0.0, 1.0))   # a soft squeak, louder from speed
-			_squeak_t = 1.2
+		if braking and not was and absf(v) > 3.0 and not _brk.playing:
+			_brk.volume_db = linear_to_db(0.05)
+			_brk.play()
 		var target := Input.get_axis("right", "left") * STEER_MAX / (1.0 + absf(v) / 8.0)
 		steering = move_toward(steering, target, STEER_RATE * dt)
 		_catch_slide(v)
