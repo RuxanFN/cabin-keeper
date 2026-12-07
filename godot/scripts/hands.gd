@@ -12,8 +12,8 @@ const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the ey
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
 const HOLD_MAX := 0.4
-const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) it is lowered out of view instead, as on a
-                                  ## swap: there your shoulders would be on screen, and the mitten arms became long tubes
+const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) it sinks to the bottom of the view instead,
+                                  ## the mittens still in sight: rising further, the mitten arms became long tubes
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
 const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
 const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
@@ -355,9 +355,9 @@ func _process(dt: float) -> void:
 	var at_work := not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0
 	_hold = lerpf(_hold, 0.0 if at_work else clampf(-pitch - HOLD_LOOK, 0.0, HOLD_MAX), 1.0 - pow(0.0005, dt))
 	_tuck = lerpf(_tuck, 0.0 if at_work else smoothstep(TUCK.x, TUCK.y, -pitch), 1.0 - pow(0.0005, dt))
-	_hand.position.y -= _tuck * 1.0
 	_look = Basis(Vector3.RIGHT, _hold)
 	_hand.transform = Transform3D(_look, Vector3.ZERO) * _hand.transform
+	_hand.position.y -= _tuck * 0.16   # after the turn, straight down the screen: lowered first, the turn pushed it away and it shrank
 	_hand.visible = not GameState.ui_open or held != null
 	if held:
 		_animate(held_key)

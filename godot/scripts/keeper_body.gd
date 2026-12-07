@@ -12,7 +12,7 @@ extends Node3D
 const LOOK := {"coat": 0x3E6B4A, "coatStyle": "parka", "trim": 0xF4E8D4, "scarf": 0xC0392B, "mitt": 0xC0392B, "hatColor": 0xB8322E,
 	"hatTrim": 0xF4E8D4, "pants": 0x5C4636, "boots": 0x6B4530, "hair": 0x5A3720, "skin": 0xE0AC85}
 const HIP_X := 0.1         ## each hip's offset from the middle
-const TURN := 1.2          ## rad: the legs turn toward a sideways walk, at most this far from where you look
+const TURN := 0.8          ## rad: the legs turn toward a sideways walk, at most this far from where you look
 const BACK_MIN := -0.05    ## the legs come at most this far ahead of the eye (looking ahead or partly down)
 const THIGH_TOP := 0.08    ## how far the thigh's top reaches above the hip joint, and its width: kept out of view
 
@@ -160,4 +160,5 @@ func _back() -> float:
 		return BACK_MIN
 	var top := person.global_position.y + (0.64 + THIGH_TOP) * person.scale.y
 	var drop := cam.global_position.y - top
-	return maxf(BACK_MIN, drop * tan(edge - PI / 2.0) + THIGH_TOP)
+	# turned toward a sideways walk, one hip comes forward (and a thigh swings across): kept behind the edge too
+	return maxf(BACK_MIN, drop * tan(edge - PI / 2.0) + THIGH_TOP + (HIP_X + THIGH_TOP) * absf(sin(_yaw)))

@@ -336,6 +336,15 @@ func _ready() -> void:
 			pl.cam.rotation.x = [-0.7, -1.0, -1.3, -1.3][k]
 			await get_tree().create_timer(0.37).timeout
 			await _snap("self_down_%d.png" % k)
+		Input.action_release("forward")   # walking sideways, facing ahead: the legs turn with the walk, their tops still hidden
+		Input.action_press("left")
+		for pt in [-0.6, -0.9, -1.3]:
+			pl.cam.rotation.x = pt
+			for k in 3:
+				await get_tree().create_timer(0.13).timeout
+				await _snap("self_strafe_%d_%d.png" % [roundi(-pt * 100), k])
+		Input.action_release("left")
+		Input.action_press("forward")
 		pl.cam.rotation.x = -0.45
 		await get_tree().create_timer(0.3).timeout
 		await _snap("self_ahead.png")
