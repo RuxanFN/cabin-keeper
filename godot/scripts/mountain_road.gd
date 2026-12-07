@@ -6,6 +6,7 @@ extends Node3D
 var zone := false               ## set by world.gd; the road is never run on its own any more
 var path: Array[Vector3] = []   ## the centreline, every 2 m, from the model's RoadPt_* empties
 var path_s: Array[float] = []   ## distance along it
+var lane_path: Array[Vector3] = []   ## the lane down to the far village, every 2 m (LanePt_*), from the road's left side by the lookout
 var park_start: Vector3
 var park_end: Vector3
 var town_at: Transform3D        ## the town street's transform (main.tscn), at the road's end
@@ -45,6 +46,15 @@ func prepare_zone() -> void:
 	var road_model: Node = $Ground/Road
 	for mi in road_model.find_children("Road_surface*", "MeshInstance3D", true, false):
 		mi.material_override = _asphalt()
+	var lane_mat := ShaderMaterial.new()
+	lane_mat.shader = preload("res://shaders/snow_road.gdshader")
+	for mi in road_model.find_children("Look_lanesnow", "MeshInstance3D", true, false):   # the village lane's packed snow, tyres press into it
+		mi.material_override = lane_mat
+	for mi in road_model.find_children("Road_lane", "MeshInstance3D", true, false):   # its collider only: Look_lanesnow is what you see
+		mi.visible = false
+	if not lane_path.is_empty():
+		lane_mat.set_shader_parameter("lane_len", (lane_path.size() - 1) * 2.0)   # LanePt_* are every 2 m from the start
+		add_child(LaneTracks.new(lane_path, lane_mat))
 	for n in road_model.find_children("PropAt_*", "Node3D", true, false):
 		var parts := String(n.name).split("_")
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
@@ -89,6 +99,11 @@ func prepare_zone() -> void:
 			(far if looks else solid).add_child(p)
 			if village:
 				_vista(p, 0.3, 2.5)   # hazier than the lake, but the windows glow through
+				if kind.begins_with("v"):   # the village lane (build_road.py) drives down there: its cabins and props are solid
+					for mi in p.find_children("*", "MeshInstance3D", true, false):
+						if kind.begins_with("vcabin") or kind == "vshed" or kind == "vsauna":   # nobody goes in: a box
+							mi.set_meta("solid_box", true)
+					SOLID.build(p)
 			elif kind.begins_with("outcrop"):
 				for mi in p.find_children("*", "MeshInstance3D", true, false):
 					mi.set_meta("solid_box", true)
@@ -236,6 +251,10 @@ func _read_path() -> void:
 		if i > 0:
 			s += path[i].distance_to(path[i - 1])
 		path_s.append(s)
+	var lp := $Ground/Road.find_children("LanePt_*", "Node3D", true, false)
+	lp.sort_custom(func(a, b): return a.name.naturalnocasecmp_to(b.name) < 0)
+	for n in lp:
+		lane_path.append(_local_xf(n).origin)
 	park_start = _local_xf($Ground/Road.find_child("ParkStart")).origin
 	park_end = _local_xf($Ground/Road.find_child("ParkEnd")).origin
 	var t := _local_xf($Ground/Road.find_child("TownAt"))
@@ -459,6 +478,28 @@ func shot_list() -> Array:
 		for i in 16:   # the town streams in at about 38-41 s
 			seq.append(["seq_town_%02d.png" % i, null, null, 36.0 + i * 0.4])
 		return seq
+	if "--lane" in OS.get_cmdline_user_args():   # the lane down to the far village: from the lookout, the fork, both hairpins, the bottom
+		var L := lane_path
+		var n := L.size()
+		var h1 := L[n * 37 / 100]
+		var h2 := L[n * 66 / 100]
+		return [
+			["l_lookout.png", bench.origin + up * 1.6 - bench.basis.z * 1.2, h1 - up * 4.0, 1.5],
+			["l_fork.png", L[0] + (L[0] - L[5]) * 1.2 + up * 2.0, L[7] + up * 0.5, 2.0],
+			["l_fork_top.png", L[4] + up * 26.0 + Vector3(0, 0, -6), L[4], 2.2],
+			["l_rim.png", L[n / 6] + up * 1.7, L[n / 6 + 6] + up * 0.3, 2.5],
+			["l_hairpin1.png", h1 + (h1 - VALLEY) * Vector3(1, 0, 1).normalized() * 16.0 + up * 14.0, h1, 3.0],
+			["l_hairpin2.png", h2 + (h2 - VALLEY) * Vector3(1, 0, 1).normalized() * 16.0 + up * 14.0, h2, 3.5],
+			["l_bank.png", L[n / 2] + up * 1.2 + (L[n / 2 + 1] - L[n / 2 - 1]).cross(up).normalized() * 1.5, L[n / 2 + 4] - (L[n / 2 + 5] - L[n / 2 + 3]).cross(up).normalized() * 3.0, 4.0],
+			["l_down.png", L[n * 3 / 4] + up * 1.8, L[n - 1] + up * 0.5, 4.5],
+			["l_end.png", L[n - 1] + up * 2.0 + (L[n - 1] - L[n - 6]).normalized() * 6.0, L[n - 8] + up * 0.5, 5.0],
+			["l_end_in.png", L[n - 9] + up * 1.7, L[n - 1] + (L[n - 1] - L[n - 3]).normalized() * 6.0, 5.2],   # where the lane meets the village's snow
+			["l_join.png", L[0] + (L[0] - L[3]).normalized() * 9.0 + up * 5.0 + (L[3] - L[0]).cross(up).normalized() * 6.0, L[2], 5.4],   # the lookout fence runs on into the lane's
+			# with --village the autopilot has driven down by now: the tyre tracks close up (lane_tracks.gd)
+			["l_tracks.png", L[n / 5] + up * 1.1 + (L[n / 5 + 1] - L[n / 5 - 1]).cross(up).normalized() * 1.6, L[n / 5 + 3] + up * 0.0, 80.0],
+			["l_tracks_low.png", L[n / 2] + up * 0.45 - (L[n / 2 + 1] - L[n / 2]).normalized() * 1.5, L[n / 2 + 3], 81.0],
+			["l_tracks_down.png", L[n * 3 / 4] + up * 3.0, L[n * 3 / 4 + 5], 82.0],
+		]
 	if "--mtn" in OS.get_cmdline_user_args():   # the far ranges only: the lookout, the postcard ridge, and chase views on the drive
 		return [
 			["m_lookout.png", bench.origin + up * 1.6 - bench.basis.z * 1.2, VALLEY + up * 6.0, 1.5],

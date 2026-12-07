@@ -6,7 +6,7 @@ extends Node
 ## worker thread (`ResourceLoader.load_threaded_request`, then the scene is instanced off the main thread too), so driving
 ## from the inn to town never fades or stops. `GameState.travel` is only for the title and sleeping now.
 ## Flags after `--`: `--road` starts in the car at the road's first bay; `--check` with `--inn`, `--road` or `--world` drives
-## the autopilot to the town's bay (see README.md, "Checks").
+## the autopilot to the town's bay (with `--village`: down the lane from the lookout to the far village instead) (see README.md, "Checks").
 
 const ROAD := "res://scenes/mountain_road.tscn"
 const TOWN := "res://scenes/main.tscn"
@@ -53,6 +53,7 @@ var _last_us := 0
 var _scene: Node
 var _done := false
 var _drive_from := 0.0
+var _lane_s := INF            ## --village: where the lane starts along the autopilot's path (slow down the hairpins from there)
 
 
 func _init(car_: VehicleBody3D, player_: CharacterBody3D) -> void:
@@ -225,21 +226,36 @@ func _start_autopilot() -> void:
 	if from_inn:   # the inn's driveway, from the wagon's bay to where the road starts
 		for z in range(14, 52, 2):
 			path.append(Vector3(DRIVE_X, 0, z))
-	for q in road.path:
+	var village := "--village" in args   # down the lane from the lookout to the far village instead (build_road.py, the lane down)
+	var fork: int = road.path.size()
+	if village:
+		var best := INF
+		for k in road.path.size():
+			var d: float = road.path[k].distance_to(road.lane_path[0])
+			if d < best:
+				best = d
+				fork = k
+	for q in road.path.slice(0, fork):
 		path.append(q)
 	if not from_inn:
 		path = path.slice(3)
-	var t: Vector3 = road.tangent(road.path_s[-1])
-	for x in range(1, 10):   # on into the street, to the bay at its middle (main.gd BAYS, x 0)
-		path.append(road.path[-1] + t * x * 2.0)
+	if village:
+		_lane_s = path.size()   # an index until path_s is filled below
+		path.append_array(road.lane_path.slice(2))
+	else:
+		var t: Vector3 = road.tangent(road.path_s[-1])
+		for x in range(1, 10):   # on into the street, to the bay at its middle (main.gd BAYS, x 0)
+			path.append(road.path[-1] + t * x * 2.0)
 	var s := 0.0
 	for i in path.size():
 		if i > 0:
 			s += Vector2(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z).length()
 		path_s.append(s)
+	if village:
+		_lane_s = path_s[int(_lane_s)] - 25.0
 	_lat0 = _lateral(car.global_position, 0)
 	var bay: Vector3 = road.town_at * Vector3(0, 0, 2.25)
-	_lat1 = _lateral(bay, path.size() - 1)
+	_lat1 = 0.0 if village else _lateral(bay, path.size() - 1)
 	autopilot = true
 	if "--check" in args:
 		Engine.time_scale = 4.0   # headless runs real time otherwise; 4 physics ticks a frame, same steps
@@ -297,12 +313,14 @@ func _physics_process(dt: float) -> void:
 	if to_end < 4.0 or i == path.size() - 1:
 		if v > 0.6:
 			Input.action_press("back")   # stop in the bay
+	elif s > _lane_s and v > 2.8:
+		Input.action_press("back")      # the lane's hairpins: crawl down
 	elif total - s < 45.0 and v > 3.5:
 		Input.action_press("back")      # roll in slowly
 	elif total - s >= 45.0 or v < 3.0:
 		Input.action_press("forward")
 	var lat := _lat0 * (1.0 - smoothstep(2.0, 14.0, s)) + _lat1 * smoothstep(total - 30.0, total - 8.0, s)
-	var j := mini(path.size() - 1, i + int(LOOK_AHEAD / 2.0))
+	var j := mini(path.size() - 1, i + (2 if s > _lane_s + 25.0 else int(LOOK_AHEAD / 2.0)))   # the lane's hairpins: aim closer
 	var aim := path[j] + _tangent_at(j).cross(Vector3.UP) * lat
 	var local := car.global_transform.affine_inverse() * aim
 	var ang := atan2(local.x, -local.z)
@@ -325,7 +343,7 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 	elif GameState.get_children().any(func(c): return c is CanvasLayer):
 		_fail("a fade came up while driving")
 	elif lat > (ROAD_HALF if s > 36.0 and s < total - 36.0 else ROAD_HALF + 3.0):   # pulling out of and into the bays is wider
-		_fail("the car left the road (%.1f m off its line at %.0f m along, %.1f s)" % [lat, s, _t])
+		_fail("the car left the road (%.1f m off its line at %.0f m along, %.1f s, %.1f m/s)" % [lat, s, _t, car.linear_velocity.length()])
 	elif _worst_up < 0.5:
 		_fail("the car tipped over at %.0f m along (up %.2f)" % [s, _worst_up])
 	elif _t > CHECK_SECONDS:
@@ -339,6 +357,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		var out := player.global_position.distance_to(p)
 		if out > 3.0 or car.driving:
 			_fail("getting out of the car put the keeper %.1f m away" % out)
+		elif "--village" in args:
+			_village_walk.call_deferred(p)
 		elif town == null:
 			_fail("parked in town, but the town never streamed in")
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
@@ -347,6 +367,23 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f km/h), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 3.6, _worst_up, _worst_ms, _worst_at])
 			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
 			get_tree().quit(0)
+
+
+## --village --check: parked at the village's signpost, the keeper must stand on the ground there, not fall through it.
+func _village_walk(car_at: Vector3) -> void:
+	for _k in 120:
+		await get_tree().physics_frame
+	var y := player.global_position.y
+	if y < car_at.y - 1.5:
+		_fail("the keeper fell through the village's ground (y %.1f, the car stood at %.1f)" % [y, car_at.y])
+		return
+	print("world ok: %.0f m in %.1f s, worst %.1f m off the line, tilt %.2f" % [path_s[-1], _t, _worst_lat, _worst_up])
+	var tracks := road.get_node_or_null("LaneTracks")
+	if tracks == null or tracks.deepest > -0.05:
+		_fail("the tyres left no tracks in the lane's snow (deepest %.3f m)" % (tracks.deepest if tracks else 0.0))
+		return
+	print("CHECK OK: drove down the lane to the far village and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -tracks.deepest * 1000.0])
+	get_tree().quit(0)
 
 
 func _fail(why: String) -> void:

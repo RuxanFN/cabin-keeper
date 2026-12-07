@@ -12,7 +12,7 @@ const MARGIN := 6.2            ## clutter keeps this far from the road's centrel
 const BAY_CLEAR := 10.0        ## and this far from the parking bays
 const TREE_CAP := 1250
 const BLOCKERS := ["Road_rail", "Road_railsnow", "Road_fence", "Road_fencesnow", "Road_posts", "Road_bridge", "Road_bridgesnow",
-		"Road_bridgestone", "Road_signboard", "Road_signpost", "Road_berm"]   ## meshes whose vertices mark ground that is taken
+		"Road_bridgestone", "Road_signboard", "Road_signpost", "Road_berm", "Road_lane", "Road_laneberm", "Road_lanefence"]   ## meshes whose vertices mark ground that is taken
 
 var road: Node3D                ## mountain_road.gd
 var probe := TerrainProbe.new()
@@ -34,7 +34,7 @@ func _init(road_: Node3D) -> void:
 		var n := String(mi.name)
 		var xf: Transform3D = road._local_xf(mi)
 		var base := n.get_slice(".", 0)
-		if base in ["Road_terrain", "Road_terrainfar", "Road_surface", "Road_berm"]:
+		if base in ["Road_terrain", "Road_terrainvalley", "Road_terrainfar", "Road_surface", "Road_berm", "Road_lane"]:
 			probe.add(mi.mesh, xf)
 			if base == "Road_terrain" and _ground_mat == null:
 				_ground_mat = mi.mesh.surface_get_material(0)
