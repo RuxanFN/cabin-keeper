@@ -180,13 +180,15 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("facet", 0.7)
 				if src.resource_name.begins_with("Massif"):   # 3D ranges: snow by slope, crisp (no night fog), haze only at the feet
 					var li := src.resource_name.trim_prefix("Massif")
-					var h: float = {"0": 150.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0}[li]
+					var h: float = {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0}[li]
 					m.set_shader_parameter("massif", 1.0)
-					m.set_shader_parameter("snow_line", h * 0.32)
+					m.set_shader_parameter("massif_h", h)
+					m.set_shader_parameter("snow_bias", {"P": 0.2, "0": 0.08}.get(li, 0.0))   # the near ranges: well snowed
+					m.set_shader_parameter("snow_line", h * {"2": 0.46, "3": 0.54}.get(li, 0.32))   # tall far rings: rock below, or they read as flat white cutouts
 					m.set_shader_parameter("snow_jag", h * 0.1)
 					m.set_shader_parameter("foot_lo", 10.0)
 					m.set_shader_parameter("foot_hi", h * 0.45)
-					m.set_shader_parameter("far_tint", {"1": 0.1, "2": 0.24, "3": 0.38}.get(li, 0.0))
+					m.set_shader_parameter("far_tint", {"1": 0.14, "2": 0.3, "3": 0.46}.get(li, 0.0))   # each ring back paler, nearer the sky
 				m.set_shader_parameter("haze_k", haze_k)
 				cache[src] = m
 			mi.set_surface_override_material(i, cache[src])
@@ -457,6 +459,15 @@ func shot_list() -> Array:
 		for i in 16:   # the town streams in at about 38-41 s
 			seq.append(["seq_town_%02d.png" % i, null, null, 36.0 + i * 0.4])
 		return seq
+	if "--mtn" in OS.get_cmdline_user_args():   # the far ranges only: the lookout, the postcard ridge, and chase views on the drive
+		return [
+			["m_lookout.png", bench.origin + up * 1.6 - bench.basis.z * 1.2, VALLEY + up * 6.0, 1.5],
+			["m_close.png", Vector3(90, 40, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 290.0, Vector3(90, 55, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 440.0, 2.0],
+			["m_ridge.png", ridge + up * 3.0, ridge + tangent(400.0) * 100.0 + up * 14.0, 2.5],
+			["m_junction.png", path[5] + up * 2.2 + r * 1.5, path[0] - a * 12.0 + up * 1.0, 3.0],
+			["m_chase_lookout.png", null, null, 17.0],
+			["m_chase_ridge.png", null, null, 40.0],
+		]
 	return [
 		["parked.png", park_start + r * 1.5 + a * 7 + up * 1.5, park_start + up * 0.8, 0.5],
 		["b1_woods.png", path[35] + up * 2.2 - tangent(70.0).cross(up) * 1.5, Vector3(0, 4.5, -3.45), 1.0],

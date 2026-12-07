@@ -19,7 +19,7 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
   Road_fence, Road_bridge*, Road_creekice   the lookout's log fence, the timber bridge, the frozen creek under it
   PropAt_<kind>_<n>     empties where mountain_road.gd plants roadside.glb (build_roadside.py) and 1.0 props, facing +Z (Godot);
                         pond<name> are 1.0 pond.gltf Pond_<name> (shore reeds, stones), cover<name> 1.0 Prop_<name> (verge grass, branches)
-Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (rings of 3D low-poly ranges round the whole drive; the shader snows them by slope),
+Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (rings of 3D low-poly ranges round the whole drive, built from landforms; the shader snows them by slope and gullies),
 Vista_ridgeP (beat 4's closer postcard ridge), Vista_fog0..2 (fog bands between the layers); the game hazes these itself.
 """
 import bpy, math, os, sys, random
@@ -552,54 +552,80 @@ shore.data.materials.append(ground)
 for p_, m_ in zip(shore.data.polygons, sm_): p_.material_index = m_
 vista.append(shore)
 # Far mountains: four rings of real 3D ranges round the whole drive (road and town) plus the closer postcard range for beat 4.
-def ridged(x, y, seed, octaves=5):   # ridged fractal: sharp crests and arêtes, couloirs between them (0..1)
-    s, amp, tot, w = 0.0, 1.0, 0.0, 1.0
-    for o in range(octaves):
-        n = 1 - abs(2 * vnoise(x, y, seed + o * 13) - 1)
-        n = n * n * w; w = np.clip(n * 1.6, 0, 1)
-        s += n * amp; tot += amp; x, y, amp = x * 2.03, y * 2.03, amp * .5
-    return s / tot
-def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, cols):
-    # A range with real depth: a polar heightfield from foothills (buried in front) over ridged-fractal summits to a falling
-    # back side. Massifs along the ring lift some stretches into big peaks; buttresses and couloirs come from the noise.
-    # Flat-shaded, one material; vista.gdshader puts snow on the faces that look up and leaves steep rock bare.
+def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, cols, rows=18):
+    # A range made of landforms, not noise: peaks laid along the ring one by one (broad domes, sharp summits with arêtes,
+    # long sloping shoulders), each a faceted pyramid with spurs, joined at saddles. Noise only roughens them at about a
+    # mountain's scale, so no spikes alias out of the grid. Front and back roll down under the haze (no cliff slivers).
+    # Vertex colour: R = concavity (gullies and valleys darker, snow gathers there), G = height / H (vista.gdshader).
     rr = random.Random(seed)
-    span = a1 - a0
+    L = math.radians(a1 - a0) * rad                       # the ring's length along its crest line
+    peaks, s_ = [], rr.uniform(0, H * .6)
+    while s_ < L - (0 if closed else H * .4):
+        k = rr.random()
+        if k < .3:   # broad: a wide dome, two or three soft spurs
+            h, w, g, n, arm, el = H * rr.uniform(.45, .7), rr.uniform(1.7, 2.3), rr.uniform(1.0, 1.15), rr.choice((2, 3)), .22, rr.uniform(1.0, 1.4)
+        elif k < .68:   # sharp summit: steep concave faces, three or four arêtes
+            h, w, g, n, arm, el = H * rr.uniform(.74, 1.0), rr.uniform(1.0, 1.35), rr.uniform(1.45, 1.8), rr.choice((3, 4)), .34, 1.0
+        else:   # a long ridge that slopes away to one side
+            h, w, g, n, arm, el = H * rr.uniform(.5, .8), rr.uniform(1.4, 1.9), rr.uniform(1.15, 1.35), 2, .36, rr.uniform(1.5, 2.2)
+        if rr.random() < .22: h *= 1.2                     # now and then a dominant massif
+        w *= h
+        d = H * rr.uniform(.05, .6)                       # in front of or behind the crest line
+        th = rr.uniform(0, math.tau)
+        peaks.append((s_, d, h, w, g, n, arm, el, th))
+        if k >= .3 and rr.random() < .7:                   # a lower shoulder off a summit or a ridge
+            sa = th + rr.uniform(-.6, .6)
+            peaks.append((s_ + math.cos(sa) * w * .45, d + math.sin(sa) * w * .3, h * rr.uniform(.5, .68), w * .55, 1.1, 3, .25, 1.0, rr.uniform(0, math.tau)))
+        s_ += w * rr.uniform(.42, .8)
     angs = np.linspace(a0, a1, cols, endpoint=not closed)
-    ROWS = 10
-    ts = np.linspace(0, 1, ROWS)
-    bumps = [(rr.uniform(a0, a1), rr.uniform(.55, 1.0), rr.uniform(6, 16) * max(span, 90) / 360 + 4) for _ in range(6 if closed else 3)]
-    vs = []
+    X = np.radians(angs - a0)[:, None] * rad * np.ones((1, rows))           # along the crest line
+    Y = (np.linspace(-.9, 1.5, rows) * H)[None, :] * np.ones((cols, 1))     # across it: + is further away
+    Z = np.zeros_like(X)
+    for (ps, pd, h, w, g, n, arm, el, th) in peaks:
+        dx = X - ps
+        if closed: dx = (dx + L / 2) % L - L / 2
+        dy = Y - pd
+        u = dx * math.cos(th) + dy * math.sin(th); v = (-dx * math.sin(th) + dy * math.cos(th)) * el
+        r = np.hypot(u, v); phi = np.arctan2(v, u)
+        reff = r * (1 - arm * np.abs(np.cos(n * phi / 2)))               # spurs: the faces fold into arêtes
+        hp = h * np.clip(1 - reff / w, 0, 1) ** g
+        kk = H * .06                                                       # smooth max: saddles, not creases, between peaks
+        Z = np.maximum(Z, hp) + (hp > 0) * np.clip(kk - np.abs(Z - hp), 0, None) ** 2 / (4 * kk)
+    sc = H * 1.3
+    Z *= .86 + .28 * vnoise(X / sc, Y / sc, seed + 3)                      # uneven: some stretches higher, saddles deeper
+    Z += H * .11 * (vnoise(X / (H * .4), Y / (H * .4), seed + 5) - .5) * np.clip(Z / H, 0, 1)   # buttresses on the faces
+    Z += H * .08 * vnoise(X / (H * 1.1), Y / (H * 1.1), seed + 7)           # foothills between the peaks
+    env = sm(-.9 * H, -.3 * H, Y) * sm(1.5 * H, 1.15 * H, Y)
+    if not closed: env = env * sm(0, H * 1.2, X) * sm(L, L - H * 1.2, X)
+    Z = Z * env - (1 - env) * H * .3
+    lap = Z - (np.roll(Z, 1, 0) + np.roll(Z, -1, 0) + np.pad(Z, ((0, 0), (1, 1)), mode='edge')[:, :-2] + np.pad(Z, ((0, 0), (1, 1)), mode='edge')[:, 2:]) / 4
+    conc = np.clip(.5 + lap / (H * .05), 0, 1)                             # .5 flat, 0 in a gully, 1 on a crest
+    vs, cs = [], []
     for k, a in enumerate(angs):
-        hm = .45
-        for (c, hb, w) in bumps:
-            d = (a - c + 180) % 360 - 180 if closed else a - c
-            hm = max(hm, hb * math.exp(-(d / w) ** 2))
-        taper = 1.0 if closed else float(sm(a0, a0 + 18, a)) * float(sm(a1, a1 - 18, a))
         ar = math.radians(a)
-        for j, t in enumerate(ts):
-            r_ = rad + (t - .35) * H * 2.4
-            u = ar * rad / (H * 1.1); v = r_ / (H * 1.1)       # noise space in units of about a mountain's width
-            env = math.sin(math.pi * min(1.0, t / .9) ** .75)  # foothills, summits about a third of the way back, then down
-            f = float(ridged(np.array(u), np.array(v), seed))
-            y = H * env * hm * (.25 + .9 * f) * taper
-            if j == 0: y = -60.0                               # the front edge is under the near hills and the haze
-            if j == ROWS - 1: y = min(y, -20.0)
-            vs.append(B(ctr[0] + math.sin(ar) * r_, ctr[1] + math.cos(ar) * r_, y))
+        for j in range(rows):
+            r_ = rad + Y[k, j]
+            vs.append(B(ctr[0] + math.sin(ar) * r_, ctr[1] + math.cos(ar) * r_, Z[k, j]))
+            cs.append((float(conc[k, j]), float(np.clip(Z[k, j] / H, 0, 1)), 0.0, 1.0))
     faces = []
-    n = len(angs)
-    for k in range(n if closed else n - 1):
-        k2 = (k + 1) % n
-        for j in range(ROWS - 1):
-            q = (k * ROWS + j, k * ROWS + j + 1, k2 * ROWS + j + 1, k2 * ROWS + j)
-            faces += [(q[0], q[1], q[2]), (q[0], q[2], q[3])] if (k + j) % 2 else [(q[0], q[1], q[3]), (q[1], q[2], q[3])]
+    nn = len(angs)
+    for k in range(nn if closed else nn - 1):
+        k2 = (k + 1) % nn
+        for j in range(rows - 1):
+            q = (k * rows + j, k * rows + j + 1, k2 * rows + j + 1, k2 * rows + j)
+            # split along the higher diagonal: crests stay one clean fold instead of a zigzag of slivers
+            if Z[k, j] + Z[k2, j + 1] >= Z[k, j + 1] + Z[k2, j]: faces += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+            else: faces += [(q[0], q[1], q[3]), (q[1], q[2], q[3])]
     me = bpy.data.meshes.new(name); me.from_pydata(vs, [], faces); me.update()
     o = bpy.data.objects.new(name, me); coll().objects.link(o); me.materials.append(rock)
-    for p in me.polygons: p.use_smooth = False
+    for p in me.polygons: p.use_smooth = True                              # smooth normals carry the snow; the shader facets the light
+    ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    for i, c in enumerate(cs): ca.data[i].color = c
+    me.color_attributes.active_color = ca
     return o
 RW = (50.0, 330.0)   # the ring's centre: between the inn, the road and the town
 # radius, height, columns, seed, rock colour: near ranges darker and higher in detail, far ones paler (aerial perspective)
-RING = [(560, 150, 300, 11, 0x55627A), (800, 290, 270, 12, 0x5E6C86), (1100, 450, 240, 13, 0x6B7A95), (1500, 680, 220, 14, 0x8492AC)]
+RING = [(560, 125, 300, 11, 0x55627A), (800, 290, 270, 12, 0x5E6C86), (1100, 450, 240, 13, 0x6B7A95), (1500, 680, 220, 14, 0x8492AC)]
 for li, (rad, H, cols, seed, rc) in enumerate(RING):
     vista.append(massif('Vista_ridge%d' % li, RW, rad, 0, 360, H, seed, mat('Massif%d' % li, rc, .95), True, cols))
 vista.append(massif('Vista_ridgeP', (90.0, 400.0), 520, 40, 140, 200, 21, mat('MassifP', 0x4E5B73, .95), False, 90))
@@ -940,5 +966,6 @@ for o in bpy.data.objects:
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'mountain_road.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
 bpy.ops.object.select_all(action='DESELECT')
 for o in vista: o.select_set(True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'road_vista.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'road_vista.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False,
+                          export_vertex_color='ACTIVE')   # the ranges' concavity and height (massif)
 print('ROAD_OK')
