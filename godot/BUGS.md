@@ -246,7 +246,11 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 ## Keeper's arms and walk (2026-12-06)
 - [x] The first-person sleeves were red on the female keeper while the parka is green: every `Sleeve*` material of the mitten arms takes the parka colour (`hands.gd _make_arm`).
 - [x] Arms glued to the screen: looking down more than `HOLD_LOOK` (.3 rad), what you hold stays out in front of you, so it rises up the screen as you look down; not while chopping, digging or reading the notebook (`hands.gd _hold`, the forearms aim at the turned shoulder). Rendered holding the rod at three pitches.
-- [x] Empty-handed, the body's own arms hang at your sides and swing as you walk (`KeeperBody._show_arms`); holding something they only throw the shadow.
+- [x] ~~Empty-handed, the body's own arms hang at your sides~~ (replaced by FPS legs below: no body arms in your own view).
 - [x] The body hid the feet: the body stands .18 m behind the eye (was .12) and your own view is cut at the thighs (`CUT` .52). Rendered.
 - [x] The keeper walks the guests' walk: `Guest.gait` is now `Guest.stride(g, ...)`, shared by guests and `KeeperBody`; the player's step phase runs at its rate (2.2 + 3.8 v), and prints land half a step ahead of the hip, under the boot.
 - [x] The roof-snow check sometimes failed: it dropped one clump off a random eave, and some eaves lodge it on a ledge (which one depended on unrelated randf use, so the faster step rate tipped it). It now drops three and passes when any falls (`check_yard.gd`).
+
+## FPS legs (2026-12-06)
+- [x] Looking down, the cut-away coat showed as a dark green dome over the feet, and the hanging arms ended in open shoulders: your own eyes now see only the legs (thighs, shins, boots); everything else throws its shadow only, so the shadow is still the whole keeper. The body arms are never drawn (empty hands show nothing, as in 1.0); held things keep the first-person mitten arms.
+- [x] The legs never show their tops: they stand behind the eye by just enough that the thighs' tops stay under the view's bottom edge at any pitch (`KeeperBody._back`, from the camera's pitch and FOV), and lean forward up to .3 rad as you look down so the boots come into view (`_lean`, prints follow). Rendered at pitch -.7, -1.0 and -1.3 while walking.

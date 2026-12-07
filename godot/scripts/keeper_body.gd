@@ -2,9 +2,9 @@ class_name KeeperBody
 extends Node3D
 ## The keeper's own body, seen when you look down: the guests' person model (people.gltf) in a cozy winter outfit (a green
 ## parka with a cream fleece trim, the red scarf and mittens of the first-person hands, a red beanie, brown cord trousers
-## and fur-cuffed boots). The head only throws a shadow (the camera sits in it).
-## The arms hang at your sides and swing while the mittens are empty; holding something, Hands draws them on screen
-## (held out in front of you) and these only throw the shadow.
+## and fur-cuffed boots). FPS legs: your own eyes see only the legs (thighs, shins, boots); everything above throws its
+## shadow only, so the whole keeper is in the shadow. The legs stand behind the eye by just enough that the tops of the
+## thighs stay under the bottom edge of the view (`_back`), so you never see that they are only legs.
 ## The legs walk the guests' walk (Guest.stride) on the keeper's own step phase (`player.bob`, one footfall every PI): a
 ## foot comes down on every footfall, the step sound plays then, and KeeperPrints puts the print under that boot (`sole`).
 ## Hidden while seated and while driving (drive_car.gd).
@@ -12,24 +12,9 @@ extends Node3D
 const LOOK := {"coat": 0x3E6B4A, "coatStyle": "parka", "trim": 0xF4E8D4, "scarf": 0xC0392B, "mitt": 0xC0392B, "hatColor": 0xB8322E,
 	"hatTrim": 0xF4E8D4, "pants": 0x5C4636, "boots": 0x6B4530, "hair": 0x5A3720, "skin": 0xE0AC85}
 const HIP_X := 0.1         ## each hip's offset from the middle
-const BACK := 0.18         ## the body stands this far behind the eye, as your eyes are ahead of your hips: looking down
-                           ## the boots show past the knees instead of under the hips
 const TURN := 1.2          ## rad: the legs turn toward a sideways walk, at most this far from where you look
-const CUT := 0.52          ## person-local height above which nothing is drawn for your own eyes: the coat and the hips go (they
-                           ## hid the legs and boots looking down); a full copy of each cut piece still throws the whole shadow
-const CLIP := """shader_type spatial;
-render_mode cull_disabled;
-uniform vec4 albedo : source_color = vec4(1.0);
-uniform float roughness = 0.8;
-instance uniform float cut_y = 1000.0;
-varying float wy;
-void vertex() { wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
-void fragment() {
-	if (wy > cut_y) discard;
-	ALBEDO = albedo.rgb * (FRONT_FACING ? 1.0 : 0.8);   // past the cut the coat reads as solid, just a touch darker
-	ROUGHNESS = roughness;
-}
-"""
+const BACK_MIN := -0.05    ## the legs come at most this far ahead of the eye (looking ahead or partly down)
+const THIGH_TOP := 0.08    ## how far the thigh's top reaches above the hip joint, and its width: kept out of view
 
 var player: Node3D
 var person: Node3D
@@ -40,14 +25,13 @@ var elbows: Array = []
 var torso: Node3D
 var head: Node3D
 var carrying := false
-var _arm_meshes: Array[MeshInstance3D] = []
-var _arms_shown := false
+var _upper: Array[MeshInstance3D] = []   ## what your own eyes don't see (shadow only), all but the legs
 var _w := {"ph": 0.0}
 var _v := 0.0              ## walking speed, eased (Guest.stride's v)
 var _step := 0.0           ## the current step's length, for `sole`
+var _lean := 0.0           ## rad the legs lean forward from the hips as you look down, so the boots come into view
 var _yaw := 0.0            ## the legs' heading, relative to the look
 var _dir := 1.0            ## 1 walking forward, -1 backing up
-var _clipped: Array[MeshInstance3D] = []
 var qa_whole := false      ## tools/qa_ground.gd QA_SELF: shown whole from another camera
 
 
@@ -74,9 +58,11 @@ func _ready() -> void:
 		j.rotation_order = EULER_ORDER_XYZ
 	arms[0].rotation.z = 0.07   # as a guest's: a little out from the coat
 	arms[1].rotation.z = -0.07
-	for a in arms:
-		_arm_meshes.append_array(a.find_children("*", "MeshInstance3D", true, false))
-	_cut_chest()
+	var leg_meshes: Array = legs[0].find_children("*", "MeshInstance3D", true, false) + legs[1].find_children("*", "MeshInstance3D", true, false)
+	for m in person.find_children("*", "MeshInstance3D", true, false):
+		if m.is_visible_in_tree() and not m in leg_meshes:
+			_upper.append(m)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 func _n(n: String) -> Node3D:
@@ -110,48 +96,6 @@ func _dress() -> void:
 	_show("Coat_parka", true)
 	for k in ["CoatBody", "Button0", "Button1", "Button2", "Backpack", "Pack_peddler", "Coat_cape", "Coat_sweater"]:
 		_show(k, false)
-	# shadow only: the head, hood and collar (the camera is inside them); the arms too until `_show_arms`
-	for part in ["Head", "Neck", "ArmL", "ArmR", "Scarf", "ScarfTail", "Hat_beanie", "ParkaHood", "ParkaRuff"]:
-		var p := _n(part)
-		if p == null:
-			continue
-		var ms: Array = p.find_children("*", "MeshInstance3D", true, false)
-		if p is MeshInstance3D:
-			ms.append(p)
-		for mi in ms:
-			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-
-
-## Every visible piece reaching above CUT draws through CLIP (cut at the chest) and leaves its shadow to a full copy.
-func _cut_chest() -> void:
-	var sh := Shader.new()
-	sh.code = CLIP
-	var inv := person.global_transform.affine_inverse()
-	var mats := {}
-	for mi in person.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		if m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or not m.is_visible_in_tree():
-			continue
-		if ((inv * m.global_transform) * m.get_aabb()).end.y < CUT:
-			continue
-		var shadow := m.duplicate(0) as MeshInstance3D
-		for c in shadow.get_children():
-			c.free()
-		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		m.add_sibling(shadow)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for i in m.mesh.get_surface_count():
-			var src := m.get_active_material(i) as BaseMaterial3D
-			if src == null:
-				continue
-			if not mats.has(src):
-				var cm := ShaderMaterial.new()
-				cm.shader = sh
-				cm.set_shader_parameter("albedo", src.albedo_color)
-				cm.set_shader_parameter("roughness", src.roughness)
-				mats[src] = cm
-			m.set_surface_override_material(i, mats[src])
-		_clipped.append(m)
 
 
 func _show(n: String, on: bool) -> void:
@@ -166,16 +110,9 @@ func sole(i: int) -> Vector3:
 	var hip := person.global_transform * Vector3(HIP_X if i == 0 else -HIP_X, 0, 0)
 	var fwd := -(global_basis * Basis(Vector3.UP, _yaw)).z * _dir
 	fwd.y = 0.0
-	return Vector3(hip.x, player.global_position.y, hip.z) + fwd.normalized() * _step * 0.5
-
-
-## The arms are drawn only while the mittens are empty: holding something, Hands draws them on screen.
-func _show_arms(on: bool) -> void:
-	if on == _arms_shown:
-		return
-	_arms_shown = on
-	for m in _arm_meshes:
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	var ahead := -global_basis.z
+	ahead.y = 0.0
+	return Vector3(hip.x, player.global_position.y, hip.z) + fwd.normalized() * _step * 0.5 + ahead.normalized() * 0.64 * sin(_lean)
 
 
 ## Called every physics frame by the player. `moving` is the walk input in the player's own frame (x right, y back),
@@ -185,9 +122,7 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	if not visible:
 		return
 	var crouch := float(player.crouch)
-	position = Vector3(0, -crouch * 0.18, BACK)
-	var hands = player.get("hands")
-	_show_arms(hands != null and hands.held == null and not GameState.ui_open)
+	position = Vector3(0, -crouch * 0.18, _back())
 	var walking: bool = moving.length() > 0.05 and player.is_on_floor()
 	_v = move_toward(_v, speed * minf(1.0, moving.length()) if walking else 0.0, dt * 8.0)
 	if moving.length() > 0.05:   # the legs face the way you walk; backing up they step backwards
@@ -204,10 +139,25 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	# foot 1 an odd one, with the step sound; backing up the walk runs in reverse
 	_w.ph = float(player.bob) - PI / 2.0 if _dir > 0.0 else PI / 2.0 - float(player.bob)
 	Guest.stride(self, _w, dt, _v, false)
-	for i in 2:   # crouching: thighs forward, knees bent, the body lowered above
-		legs[i].rotation.x -= crouch * 0.9
-		knees[i].rotation.x += crouch * 1.5
+	_lean = 0.3 * clampf((-float(player.cam.rotation.x) - 0.5) / 0.6, 0.0, 1.0) if not qa_whole else 0.0
+	for i in 2:   # crouching: thighs forward, knees bent, the body lowered above; looking down the legs lean forward
+		legs[i].rotation.x -= crouch * 0.9 + _lean
+		knees[i].rotation.x += crouch * 1.5 + _lean * 0.4
 	torso.rotation.x += crouch * 0.25   # +x leans the model forward
-	var cut_y := 1000.0 if qa_whole else (person.global_transform * Vector3(0, CUT, 0)).y
-	for m in _clipped:
-		m.set_instance_shader_parameter("cut_y", cut_y)
+	if qa_whole and _upper.size() and _upper[0].cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+		for m in _upper:
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## How far behind the eye the legs stand: the view's bottom edge reaches `edge` below the horizon, past straight down
+## once you look down far; the tops of the thighs (a drop below the eye) must stay behind that edge.
+func _back() -> float:
+	if qa_whole:
+		return BACK_MIN
+	var cam: Camera3D = player.cam
+	var edge := -cam.global_rotation.x + deg_to_rad(cam.fov) * 0.5
+	if edge < 0.6:
+		return BACK_MIN
+	var top := person.global_position.y + (0.64 + THIGH_TOP) * person.scale.y
+	var drop := cam.global_position.y - top
+	return maxf(BACK_MIN, drop * tan(edge - PI / 2.0) + THIGH_TOP)

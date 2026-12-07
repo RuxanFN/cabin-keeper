@@ -332,7 +332,8 @@ func _ready() -> void:
 				print("QA SELF high mesh %s parent %s y %.2f" % [mm.name, mm.get_parent().name, mm.global_position.y - pl.global_position.y])
 		print("QA SELF body visible %s in tree %s, %d meshes shown, at %s, player %s" % [bd.visible, bd.is_visible_in_tree(), vis_m.size(), bd.global_position, pl.global_position])
 		Input.action_press("forward")
-		for k in 4:
+		for k in 4:   # looking down further and further while walking: the boots show, the tops of the legs never do
+			pl.cam.rotation.x = [-0.7, -1.0, -1.3, -1.3][k]
 			await get_tree().create_timer(0.37).timeout
 			await _snap("self_down_%d.png" % k)
 		pl.cam.rotation.x = -0.45
