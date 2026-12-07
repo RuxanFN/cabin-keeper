@@ -16,13 +16,20 @@ var prebuilt := false   ## world.gd built the colliders on its worker thread bef
 
 func _ready() -> void:
 	if not prebuilt:
-		build(self)
+		await build(self)
 
 
 ## Colliders for every mesh under `root`. Works off the tree too (world.gd streams zones in on a worker thread), so the
 ## scale comes from the transforms up the branch, not the global one.
 static func build(root: Node) -> void:
+	var slice := OS.get_thread_caller_id() == OS.get_main_thread_id()   # world.gd builds zones on a worker thread: never yield there
+	var t0 := Time.get_ticks_usec()
 	for m in root.find_children("*", "MeshInstance3D", true, false):
+		if slice and LoadingScreen.active and Time.get_ticks_usec() - t0 > 8000:   # under a loading screen: ~8 ms a frame, so its view keeps moving
+			await (Engine.get_main_loop() as SceneTree).process_frame
+			t0 = Time.get_ticks_usec()
+		if not is_instance_valid(m):
+			continue
 		var mi := m as MeshInstance3D
 		if mi.mesh == null:
 			continue

@@ -7,6 +7,8 @@ const DOOR_HINGE := Vector3(1.45, 0, 3.08)   ## DOOR in cabin-keeper.html: centr
 const INSIDE := Vector3(2, 0, 1.0)           ## where a guest heads once through the door, in the inn's own space
 
 var dress: InnDress
+var is_built := false
+signal built   ## under a loading screen the build spreads over frames (LoadingScreen.step); the mountain inn waits for it
 
 
 func _ready() -> void:
@@ -22,9 +24,12 @@ func _ready() -> void:
 	model.add_child(hinge)
 	model.get_node("Item_door").reparent(hinge, false)
 	add_child(DoorSwing.new(hinge))
-	super()
+	await LoadingScreen.step(0.1)
+	await super()
+	await LoadingScreen.step(0.25)
 	dress.build(false)
 	dress.free_libs()
+	await LoadingScreen.step(0.4)
 	var use := preload("res://scripts/inn_use.gd").new()
 	use.name = "Use"
 	add_child(use)
@@ -33,9 +38,12 @@ func _ready() -> void:
 	add_child(fire)
 	add_child(Cooking.new())   # pantry, pot and soup (port PR 7)
 	add_child(Cocoa.new())   # kettle, cookies, quilt (port PR 8)
+	await LoadingScreen.step(0.45)
 	add_child(Cat.new())   # Biscuit and her kittens (port PR 11)
 	add_child(Frost.new())   # frost on the windows and wiping it clear (BUGS C7)
 	add_child(Decor.new(self))   # finishes, plants you can move, paintings, curtains (port PR 19)
+	is_built = true
+	built.emit()
 
 
 func inside() -> Vector3:
