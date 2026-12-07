@@ -6,9 +6,10 @@ extends CanvasLayer
 ## the porch glow, chimney smoke, stars and light snow, the camera creeping in very slowly. It is the scene we are leaving,
 ## seen through a camera of our own: the title already has the inn, yard, woods and sky up, so the screen costs no building
 ## (building its own copy froze for 2 s). A scene without an `Inn` gets a plain night backdrop.
-## At the end the picture is kept as a still (slowly creeping in) and stays up, lights and tips still going, while the new
-## scene builds behind it with the tree paused. A scene that has a `built` signal spreads its build over frames
-## (`LoadingScreen.step`), so the lights keep filling; the still fades off once the new scene runs smoothly.
+## The view stays live to the end: the new scene builds hidden, with its processing off, while the old one goes on (snow,
+## smoke, the creep). A scene that has a `built` signal spreads its build over frames (`LoadingScreen.step`), so the
+## view and the lights keep moving. Then the old scene goes, a still of the last frame covers the new scene's first
+## frames (shaders), and fades off once it runs smoothly.
 ## The progress is a string of lights hung across the bottom right: a bulb lights for every tenth of the load. A keeper's
 ## tip sits bottom left, a new one every TIP_SECS.
 ## `--loading-shot <png>` saves a screenshot a moment after the screen comes up (`-- --title --check --loading-shot x.png`).
@@ -61,7 +62,10 @@ var _fade: ColorRect
 var _glow: GradientTexture2D
 var _loading := false
 var _building := false
-var _still: TextureRect      ## the loading view frozen as a picture, over the new scene while it builds
+var _still: TextureRect      ## the last frame of the loading view, over the new scene's first frames
+var _next: Node              ## the new scene while it builds, hidden
+var _next_cam: Camera3D      ## the camera the new scene made current while building (the keeper's)
+var _hidden: Array[CanvasLayer] = []   ## the new scene's HUD layers, hidden until it is shown
 var _shown := 0.0             ## progress the lights show, 0..1; never ahead of the real load
 var _up := 0.0                ## real seconds the screen has been up
 var _tip_t := 0.0
@@ -115,11 +119,13 @@ func _process(dt: float) -> void:
 	if _building:
 		_shown = move_toward(_shown, LOAD_PART + (1.0 - LOAD_PART) * build_progress, real_dt * FILL_RATE)
 		_tick_ui(real_dt)
-		return
+		_keep_hidden()
 	if _cam:
 		NightClock.hold = HOUR
 		_cam.position = CAM_FROM.lerp(CAM_TO, smoothstep(0.0, 40.0, _t))   # a slow creep in, never quite still
 		_cam.look_at(LOOK_AT, Vector3.UP)
+	if _building:
+		return
 	var p := []
 	var st := ResourceLoader.load_threaded_get_status(target, p)
 	if st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -162,9 +168,27 @@ static func step(progress: float) -> void:
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
-## Freeze the loading view into a still, swap the new scene in behind it (tree paused), let it build over frames, wait
-## for it to run smoothly, then fade the still off. The screen never goes blank.
+## Build the new scene hidden behind the live loading view, then swap: the old scene goes, a still of the last frame covers
+## the new scene's first frames, and fades off once it runs smoothly. The screen never goes blank or stops moving.
 func _leave(packed: PackedScene) -> void:
+	var old := get_tree().current_scene
+	if _cam == null:   # no live view (no inn to look at, or the load failed): a plain dark cover
+		await _tween(_fade, "color:a", 1.0, DIP_OUT)
+	_building = true
+	active = true
+	build_progress = 0.0
+	_next = packed.instantiate() if packed else load(target).instantiate()
+	_next.process_mode = Node.PROCESS_MODE_DISABLED   # nothing moves, falls or thinks until it is shown; its bodies stay out of physics
+	if _next is Node3D:
+		(_next as Node3D).visible = false
+	get_tree().root.add_child(_next)
+	get_tree().current_scene = _next   # before the build goes on: world.gd reads it in _ready
+	_keep_hidden()
+	if _next.has_signal("built") and not _next.get("is_built"):
+		await _next.built
+	active = false
+	build_progress = 1.0
+	_keep_hidden()
 	if _ui and DisplayServer.get_name() != "headless":   # headless has no picture to read back
 		_still = TextureRect.new()
 		_still.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
@@ -174,25 +198,18 @@ func _leave(packed: PackedScene) -> void:
 		_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_still)
 		move_child(_still, 0)
-		_still.pivot_offset = _still.get_viewport_rect().size * 0.5
-		create_tween().set_ignore_time_scale(true).tween_property(_still, "scale", Vector2.ONE * 1.05, 30.0)   # the creep goes on
-	else:   # nothing to show (load failed before the view was up): a plain dark cover
-		await _tween(_fade, "color:a", 1.0, DIP_OUT)
 	_cam = null
 	NightClock.hold = -1.0
-	_building = true
-	active = true
-	build_progress = 0.0
-	get_tree().paused = true   # nothing moves or falls while the colliders are still coming
-	get_tree().unload_current_scene()   # first: two NightSky nodes at once fight over the tree's node_added signal
-	var next: Node = packed.instantiate() if packed else load(target).instantiate()
-	get_tree().root.add_child(next)
-	get_tree().current_scene = next
-	if next.has_signal("built") and not next.get("is_built"):
-		await next.built
-	active = false
-	build_progress = 1.0
-	get_tree().paused = false
+	if is_instance_valid(old) and old != _next:
+		old.free()   # its WorldEnvironment leaves, the new scene's takes over
+	if _next is Node3D:
+		(_next as Node3D).visible = true
+	_next.process_mode = Node.PROCESS_MODE_INHERIT
+	for l in _hidden:
+		if is_instance_valid(l):
+			l.visible = true
+	if is_instance_valid(_next_cam):
+		_next_cam.make_current()
 	var waited := 0.0
 	var smooth := 0
 	while (smooth < 3 or _shown < 1.0) and waited < SETTLE_MAX:   # shaders compile over the first frames
@@ -208,6 +225,20 @@ func _leave(packed: PackedScene) -> void:
 	t.tween_property(_fade, "color:a", 0.0, ARRIVE)
 	await t.finished
 	queue_free()
+
+
+## While the new scene builds: our camera stays the view (the keeper's is kept for later) and its HUD stays hidden.
+func _keep_hidden() -> void:
+	if _next == null or not _next.process_mode == Node.PROCESS_MODE_DISABLED:
+		return
+	var c := get_viewport().get_camera_3d()
+	if _cam and c != _cam:
+		_next_cam = c
+		_cam.make_current()
+	for l in _next.find_children("*", "CanvasLayer", true, false):
+		if l.visible:
+			l.visible = false
+			_hidden.append(l)
 
 
 func _tween(obj: Object, prop: String, to: float, secs: float) -> void:
@@ -326,7 +357,7 @@ func _draw_lights() -> void:
 		var bx := x0 + (ax - 1) * px
 		var by := y0 + (ay + 1.0) * px
 		var k := clampf(lit - b, 0.0, 1.0)
-		var breathe := 0.94 + 0.06 * sin(_t * 1.7 + b * 1.3)
+		var breathe := 1.0 if (int(_t * 7.0) + b) % 2 == 0 else 0.3   # marquee strobe: odd and even bulbs flash in turn
 		if k > 0.0:
 			var gw := px * 14.0
 			_lights.draw_texture_rect(_glow, Rect2(bx + px * 1.5 - gw * 0.5, by + px * 2.5 - gw * 0.5, gw, gw), false, Color(1, 1, 1, k * breathe))

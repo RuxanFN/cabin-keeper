@@ -8,7 +8,7 @@ var _t := 0.0
 func _process(dt: float) -> void:
 	_t += dt
 	var cur := get_tree().current_scene
-	if cur != null and cur.name == "MountainInn" and cur.is_built and not get_tree().paused:   # built and running, not mid-build under the loading screen
+	if cur != null and cur.name == "MountainInn" and cur.is_built and not GameState.get_children().any(func(c): return c is LoadingScreen):   # built, and the loading screen gone
 		var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
 		if int(GameState.g.night) != 1 or GameState.g.keeper != "m" or saved == null or saved.g.keeper != "m":
