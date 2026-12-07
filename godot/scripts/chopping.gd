@@ -251,7 +251,7 @@ func do_chop(grade: String) -> void:
 		return
 	n["chops"] = int(n.get("chops", 0)) + 1
 	var clean := grade == "perfect" or grade == "good"
-	Sfx.play("chop")   # every blow; the split sound comes when the log gives way (1.0 doChop)
+	Sfx.play("axe")   # every blow (Christian's recording); the split sound comes when the log gives way (1.0 doChop)
 	Sfx.play("thock", null, 1.0, (150.0 + float(n.get("axeStreak", 0)) * 14.0) / 150.0)   # a woody thock under the chop
 	_kick = maxf(_kick, 2.6 if grade == "perfect" else (1.5 if grade == "good" else 1.3))
 	if clean:
@@ -667,6 +667,8 @@ func hit_tree(i: int) -> void:
 		return
 	hp[i] = int(hp[i]) - 1
 	T.wobble = 1.0
+	var at: Vector3 = (T.g as Node3D).global_position + Vector3(0, 1.0, 0)
+	Sfx.play("axe", at, 1.0, 0.92, "SFX", 8.0)   # the blade biting the trunk, a touch deeper than on a log
 	var done := tree_hp() - int(hp[i])
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	var from := to_local(p.global_position) if p else Vector3(T.x, 0, T.z + 3)
@@ -679,6 +681,7 @@ func hit_tree(i: int) -> void:
 		T.axis = Vector3(d.y, 0, -d.x)
 		(T.body.get_child(0) as CollisionShape3D).disabled = true
 		_note("TIMBER! Stand clear")
+		Sfx.play("tree_fall", at, 1.0, 1.0, "SFX", 14.0)   # creaks and cracks, then the crash as it lands 1.65 s from now
 	elif int(hp[i]) == 1:
 		_note("One more! It is leaning")
 

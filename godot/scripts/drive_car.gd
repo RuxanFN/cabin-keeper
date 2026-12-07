@@ -21,7 +21,7 @@ const SLIP_SOFT := 0.12        ## rad of body slip before the slide catch starts
 const ANTI_ROLL := [9000.0, 11000.0]   ## N/m per axle (front, rear): keeps the lean to a few degrees; the stiffer rear lets the tail go first
 const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
 const DOOR_OPEN := -1.0        ## rad, DoorL swings out (rotation.y < 0)
-const SND := "res://assets/sfx/car/"   ## tools/bake_car_sfx.py: engine loop, ignition, brake, door open and close
+const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine loop, ignition, brake, door open and close
 
 var driving := false
 var player: Node3D = null

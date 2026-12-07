@@ -1,10 +1,10 @@
-// Decodes an mp3 (or any format the browser reads) to a mono 16-bit 32 kHz WAV, so tools/bake_car_sfx.py can cut and
-// shape recordings in Python. Run: node godot/tools/decode_mp3.mjs <in.mp3> <out.wav>   (needs Edge or Chrome, headless).
+// Decodes an mp3 (or any format the browser reads) to a mono 16-bit WAV (44.1 kHz, or the rate given), so tools/bake_recorded_sfx.py can cut and
+// shape recordings in Python. Run: node godot/tools/decode_mp3.mjs <in.mp3> <out.wav> [rate]   (needs Edge or Chrome, headless).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-const [inp, outp] = process.argv.slice(2);
+const [inp, outp, rate = "44100"] = process.argv.slice(2);
 if (!inp || !outp) throw new Error('usage: node decode_mp3.mjs <in> <out.wav>');
 const browser = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(f => fs.existsSync(f));
@@ -12,7 +12,7 @@ if (!browser) throw new Error('no Edge or Chrome found');
 const b64 = fs.readFileSync(inp).toString('base64');
 const PAGE = `(async () => {
   const bin = Uint8Array.from(atob(${JSON.stringify(b64)}), c => c.charCodeAt(0)).buffer;
-  const ab = await new OfflineAudioContext(1, 32000, 32000).decodeAudioData(bin);   // resampled to 32 kHz
+  const ab = await new OfflineAudioContext(1, ${+rate}, ${+rate}).decodeAudioData(bin);   // resampled to the rate asked for
   const n = ab.length, out = new Int16Array(n);
   for (let i = 0; i < n; i++) { let s = 0; for (let c = 0; c < ab.numberOfChannels; c++) s += ab.getChannelData(c)[i]; out[i] = Math.max(-1, Math.min(1, s / ab.numberOfChannels)) * 32767; }
   let str = ''; const u8 = new Uint8Array(out.buffer);

@@ -95,5 +95,8 @@
  "shovel_bite_deep": 3,
  "pinch": 2,
  "squeak": 6,
- "wipe_loop": 1
+ "wipe_loop": 1,
+ "axe": 1,
+ "shovel_rec": 3,
+ "tree_fall": 1
 }
