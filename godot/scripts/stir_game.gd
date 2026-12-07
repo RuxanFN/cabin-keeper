@@ -12,6 +12,7 @@ signal season_done(grade: String, kind: String)
 const PAD := Vector2(112, 80)
 var _lh := 38.0   ## the label under the pad, as last drawn (`PadFrame.layout` centres the pair)
 const CREAM := Color("fff4dc")
+const STIR_WINDOW := 0.5            ## seconds of stirring the needle averages
 const POT_RANGE := 2.8              ## 1.0: seasoning and stirring stop when you walk this far from the pot
 
 var cook: Cooking
@@ -43,7 +44,7 @@ func active() -> bool:
 func grab(by_key: bool) -> void:
 	if not stir.is_empty():
 		return
-	stir = {"by_key": by_key, "cx": 20.0, "cy": 0.0, "w": 0.0, "acc": 0.0, "last_a": 0.0, "spin": 0.0, "good": 0}
+	stir = {"by_key": by_key, "cx": 20.0, "cy": 0.0, "w": 0.0, "acc": 0.0, "last_a": 0.0, "spin": 0.0, "good": 0, "tt": 0.0, "n": 0, "hist": []}
 	Sfx.play("bubble")   # 1.0 stirGrab
 
 
@@ -81,19 +82,37 @@ func update_stir(dt: float) -> void:
 	s.last_a = a
 	if r < 8.0:
 		da = 0.0   # wiggling in the middle stirs nothing
+	else:
+		s.tt += dt
 	s.acc += da
 	s.spin += da
-	s.w = lerpf(s.w, absf(da) / maxf(dt, 1e-3) / TAU, minf(1.0, dt * 3.5))
+	# the needle reads turns a second over the last half second, eased: mouse events land unevenly between frames, so
+	# a one-frame reading (1.0's) jumps about
+	var hist: Array = s.hist
+	hist.append(Vector2(_t, absf(da)))
+	while hist.size() > 1 and _t - hist[0].x > STIR_WINDOW:
+		hist.pop_front()
+	var turned := 0.0
+	for h in hist:
+		turned += h.y
+	var span := maxf(STIR_WINDOW if _t - hist[0].x >= STIR_WINDOW * 0.9 else _t - hist[0].x + dt, 0.1)
+	s.w = lerpf(s.w, turned / span / TAU, 1.0 - exp(-dt * 6.0))
 	cook.ladle.rotation.y = stir_base - s.spin   # the real ladle goes round with you
 	cook.soup.rotation.y -= da * 0.6
 	var band := stir_band()
 	if absf(s.acc) >= TAU:
 		s.acc = 0.0
-		var m := (band.y - band.x) * 0.22
-		var grade := "perfect" if s.w >= band.x + m and s.w <= band.y - m else ("good" if s.w >= band.x and s.w <= band.y else "miss")
+		# 1.0: graded on how long the whole circle took, not the needle, so one twitch doesn't spoil a turn
+		var w := 1.0 / maxf(s.tt, 0.05)
+		s.tt = 0.0
+		var m := (band.y - band.x) * 0.15
+		var grade := "perfect" if w >= band.x + m and w <= band.y - m else ("good" if w >= band.x and w <= band.y else "miss")
+		s.n += 1
+		if s.n == 1 and grade == "miss":
+			return   # the first circle includes getting going: never a miss
 		if grade != "miss":
 			s.good += 1
-		stir_result.emit(grade, "fast" if s.w > band.y else "slow")
+		stir_result.emit(grade, "fast" if w > band.y else "slow")
 		art.burst(50 + cos(a) * 32, 44 + sin(a) * 21, grade)
 
 

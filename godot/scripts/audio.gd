@@ -17,6 +17,7 @@ const TRACKS := ["cozy-winter", "lofi-winter", "winter-morning"]
 const BUSES := ["Music", "Ambience", "SFX", "Voice"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
+const DING_PITCH := 1.5   ## the minigames' combo notes, a fifth up
 
 var index := {}                       ## name -> variants
 var _cache := {}                      ## "name_i" -> AudioStream
@@ -162,8 +163,9 @@ var _log := OS.get_environment("SFX_LOG") != ""   ## dev: print every sound as i
 
 
 ## 1.0 comboNote(n, perfect) and jackpotSound, baked by tools/bake_sfx.mjs; every minigame rings them.
+## Rung a fifth higher than 1.0's 392 Hz base (Christian: 1.0's ding sounded higher and lighter).
 func combo(n: int, perfect := false) -> void:
-	play(("combop" if perfect else "combo") + str(clampi(n, 0, 14)))
+	play(("combop" if perfect else "combo") + str(clampi(n, 0, 14)), null, 1.0, DING_PITCH)
 
 
 func jackpot() -> void:

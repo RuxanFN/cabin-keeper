@@ -21,6 +21,7 @@ const SLIP_SOFT := 0.12        ## rad of body slip before the slide catch starts
 const ANTI_ROLL := [9000.0, 11000.0]   ## N/m per axle (front, rear): keeps the lean to a few degrees; the stiffer rear lets the tail go first
 const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
 const DOOR_OPEN := -1.0        ## rad, DoorL swings out (rotation.y < 0)
+const SND := "res://assets/sfx/car/"   ## tools/bake_car_sfx.py: engine loop, ignition, brake, door open and close
 
 var driving := false
 var player: Node3D = null
@@ -37,6 +38,10 @@ var _cam_pos := Vector3.ZERO
 @onready var _pivots: Array = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(n): return $Model.find_child(n))
 @onready var _lights: Array = [$HeadlightL, $HeadlightR]
 @onready var _door: Node3D = $Model.find_child("DoorL")
+var _engine: AudioStreamPlayer3D   ## the putter, pitched with the revs
+var _one: AudioStreamPlayer3D      ## doors, ignition and brake squeaks
+var _engine_on := 0.0              ## 0 off .. 1 running (fades in after the ignition)
+var _squeak_t := 0.0
 var _lens := {}
 var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local   ## material name -> the duplicated lens materials that glow
 
@@ -59,6 +64,39 @@ func _ready() -> void:
 				mi.set_surface_override_material(s, m)
 				_lens.get_or_add(m.resource_name, []).append(m)
 	_set_lights(false)
+	_engine = AudioStreamPlayer3D.new()
+	var st := load(SND + "engine.wav") as AudioStreamWAV
+	if st:
+		st = st.duplicate()
+		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		st.loop_end = roundi(st.get_length() * st.mix_rate)
+	_engine.stream = st
+	_one = AudioStreamPlayer3D.new()
+	for p in [_engine, _one]:
+		p.bus = "SFX"
+		p.unit_size = 6.0
+		add_child(p)
+
+
+func _sound(n: String, db := 0.0) -> void:
+	_one.stream = load(SND + n + ".wav")
+	_one.volume_db = db
+	_one.play()
+
+
+## The engine bed: quiet at idle, louder and higher with the revs and the throttle, fading out when switched off.
+func _engine_sound(dt: float) -> void:
+	var want := 1.0 if driving and _engine_on > 0.0 else 0.0
+	_engine_on = move_toward(_engine_on, want, dt * (1.5 if want > 0.0 else 2.5)) if _engine_on > 0.0 or want > 0.0 else 0.0
+	if _engine_on <= 0.001:
+		if _engine.playing:
+			_engine.stop()
+		return
+	if not _engine.playing:
+		_engine.play()
+	var thr := Input.get_action_strength("forward") if driving else 0.0
+	_engine.pitch_scale = 0.85 + rpm * 0.95
+	_engine.volume_db = linear_to_db(_engine_on * (0.45 + 0.35 * rpm + 0.2 * thr))
 
 
 func forward_speed() -> float:
@@ -85,6 +123,11 @@ func interact(p: Node3D) -> void:
 	gear = 1
 	_set_lights(true)
 	_swing_door()
+	_engine_on = 0.0
+	get_tree().create_timer(0.9).timeout.connect(func():
+		if driving:
+			_sound("ignition")
+			get_tree().create_timer(0.85).timeout.connect(func(): if driving: _engine_on = 0.01))
 
 
 func get_out() -> void:
@@ -93,7 +136,7 @@ func get_out() -> void:
 	_set_engine(0.0)
 	_set_brake(BRAKE)
 	_set_lights(false)
-	_swing_door()
+	_swing_door()   # the engine fades out in _engine_sound
 	var p := player
 	p.global_position = to_global(Vector3(-1.6, 0.15, 0.55))   # beside the driver's door, behind its open edge
 	p.rotation.y = global_rotation.y
@@ -111,11 +154,12 @@ func get_out() -> void:
 func _swing_door() -> void:
 	if not _door:
 		return
+	_sound("door_open", -4.0)
 	var tw := create_tween()
 	tw.tween_property(_door, "rotation:y", DOOR_OPEN, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.45)
 	tw.tween_property(_door, "rotation:y", 0.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func(): Sfx.play("knock", _door.global_position, 0.5, 0.6))
+	tw.tween_callback(func(): _sound("door_close", -2.0))
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -239,6 +283,10 @@ func _physics_process(dt: float) -> void:
 		braking = b > BRAKE * 0.6 and absf(v) > 0.3
 		if braking != was:
 			_tail_glow()
+		_squeak_t = maxf(0.0, _squeak_t - dt)
+		if braking and not was and absf(v) > 3.0 and _squeak_t <= 0.0:
+			_sound("brake", -6.0 + 4.0 * clampf(absf(v) / TOP_SPEED, 0.0, 1.0))   # a soft squeak, louder from speed
+			_squeak_t = 1.2
 		var target := Input.get_axis("right", "left") * STEER_MAX / (1.0 + absf(v) / 8.0)
 		steering = move_toward(steering, target, STEER_RATE * dt)
 		_catch_slide(v)
@@ -250,6 +298,7 @@ func _physics_process(dt: float) -> void:
 		rpm = 0.0
 		steering = move_toward(steering, 0.0, STEER_RATE * dt)
 	_anti_roll()
+	_engine_sound(dt)
 	for i in 4:   # the model's wheel pivots follow each wheel's suspension, steering and spin
 		_pivots[i].transform = _wheels[i].transform
 
