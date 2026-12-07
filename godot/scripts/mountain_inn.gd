@@ -27,6 +27,7 @@ func _ready() -> void:
 	for node in [chopping, PorchSnow.new(), Pond.new(), Potties.new(), Sauna.new(), Scope.new(), IceHut.new()]:   # + the pond and fishing (port PR 16)
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
+		await LoadingScreen.step(0.58)
 	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
 	await LoadingScreen.step(0.59)
 	var notebook := Notebook.new()
@@ -58,7 +59,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.88)
 	ChimneySmoke.chimney($Inn)   # storybook smoke puffs from the chimney (port PR 15)
 	await LoadingScreen.step(0.90)
-	_ground()
+	await _ground()
 	await LoadingScreen.step(0.95)
 	var trails := SnowTrails.new()   # 2.0: the yard snow dents under every foot and fills back in (80.lv Frost Kin snow)
 	add_child(trails)
@@ -196,8 +197,10 @@ func _ready() -> void:
 func _ground() -> void:
 	var g := Node3D.new()
 	g.set_script(load("res://scripts/static_collision.gd"))
-	g.add_child(load("res://assets/models/inn_yard.glb").instantiate())   # children first: the script builds colliders when it enters the tree
+	g.add_child(load("res://assets/models/inn_yard.glb").instantiate())
+	g.set("prebuilt", true)   # built here instead, so the build can be waited for (it spreads over frames under a loading screen)
 	add_child(g)
+	await g.get_script().build(g)
 	if "--check" in args:   # the yard inside the fence is 1.0's: the drive, tracks, bay and banks all start past it
 		for mi in g.find_children("Yard_*", "MeshInstance3D", true, false):
 			if String(mi.name).begins_with("Yard_terrain"):

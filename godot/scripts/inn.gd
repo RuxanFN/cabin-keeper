@@ -25,7 +25,7 @@ func _ready() -> void:
 	model.get_node("Item_door").reparent(hinge, false)
 	add_child(DoorSwing.new(hinge))
 	await LoadingScreen.step(0.1)
-	super()
+	await super()
 	await LoadingScreen.step(0.25)
 	dress.build(false)
 	dress.free_libs()
