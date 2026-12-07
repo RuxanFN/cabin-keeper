@@ -1,4 +1,5 @@
 shader_type spatial;
+// Godot's glTF import puts UV.y = 0 at the top of the pane, so `vu` (1 - UV.y) runs up it.
 // The keeper's car glass (Windshield, RearGlass) with snow settling on it (car_parts.gd). UV: u across, v up the pane.
 // Each wiper (up to two) clears a fan round its pivot: inside it the snow is `fresh` (what has fallen since the last
 // stroke) where the blade has already passed this stroke (angle < `sweep`), `old` where it has not yet.
@@ -30,12 +31,13 @@ float wiped(vec2 m, vec2 pv) {   // -1 outside the fan, else the snow there
 }
 
 void fragment() {
-	vec2 m = vec2(UV.x, UV.y) * size;
+	float vu = 1.0 - UV.y;
+	vec2 m = vec2(UV.x, vu) * size;
 	float amt = snow;
 	float w = wiped(m, pivot0);
 	if (wipers > 1) { float w1 = wiped(m, pivot1); if (w1 >= 0.0) w = w < 0.0 ? w1 : min(w, w1); }
 	if (w >= 0.0) amt = w;
-	amt *= 1.0 + 0.6 * (1.0 - UV.y);             // it banks up at the foot of the pane
+	amt *= 1.0 + 0.6 * (1.0 - vu);             // it banks up at the foot of the pane
 	float n = noise(m * 9.0) * 0.6 + noise(m * 23.0) * 0.4;
 	float cover = smoothstep(n - 0.12, n + 0.12, amt * 1.1);
 	ALBEDO = mix(glass, vec3(0.93, 0.95, 0.98), cover);

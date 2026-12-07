@@ -365,9 +365,11 @@ for y, d in ((FRONT_Y + .06, 1), (REAR_Y - .06, -1)):
         parts.append(box('BumperBracket', (.08, .14, .06), (sx * .55, y - d * .08, .40), DARK))
         parts.append(ico('Overrider', .06, (sx * .34, y + d * .045, .42), DARK, scale=(.8, .9, 1.25), sub=2))
 parts.append(box('PlateF', (.42, .015, .12), (0, FRONT_Y + .135, .40), PLATE, bevel=.01))
-parts.append(box('PlateR', (.42, .015, .12), (0, REAR_Y - .135, .40), PLATE, bevel=.01))
+# the rear plate hangs under the bumper on a little bracket: at bumper height the spare wheel hid it
+parts.append(box('PlateR', (.42, .015, .12), (0, REAR_Y - .105, .27), PLATE, bevel=.01))
+parts.append(box('PlateBracket', (.06, .03, .05), (0, REAR_Y - .095, .345), DARK))
 empty('PlateTextF', (0, FRONT_Y + .145, .40), root)   # the game writes the car's name on the plates here
-empty('PlateTextR', (0, REAR_Y - .145, .40), root)
+empty('PlateTextR', (0, REAR_Y - .115, .27), root)
 
 # spare wheel on the tailgate with a cream cover and a wooden star
 SP = (0, REAR_Y - .13, .67)
