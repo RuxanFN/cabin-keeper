@@ -6,10 +6,10 @@ extends CanvasLayer
 ## the porch glow, chimney smoke, stars and light snow, the camera creeping in very slowly. It is the scene we are leaving,
 ## seen through a camera of our own: the title already has the inn, yard, woods and sky up, so the screen costs no building
 ## (building its own copy froze for 2 s). A scene without an `Inn` gets a plain night backdrop.
-## The view stays live to the end: the new scene builds hidden, with its processing off, while the old one goes on (snow,
-## smoke, the creep). A scene that has a `built` signal spreads its build over frames (`LoadingScreen.step`), so the
-## view and the lights keep moving. Then the old scene goes, the loading camera carries on in the new one through its
-## first frames, and a still of that view crossfades into the keeper's.
+## The view stays live while the new scene is made: it is instanced and prepared (`prepare()`) on a worker thread, then
+## built hidden, with its processing off, while the old one goes on (snow, smoke, the creep). A scene that has a `built`
+## signal spreads its build over frames (`LoadingScreen.step`), so the view and the lights keep moving. Then a still of
+## the view covers the swap and crossfades into the keeper's.
 ## The progress is a string of lights hung across the bottom right: a bulb lights for every tenth of the load. A keeper's
 ## tip sits bottom left, a new one every TIP_SECS.
 ## `--loading-shot <png>` saves a screenshot a moment after the screen comes up (`-- --title --check --loading-shot x.png`).
@@ -50,6 +50,24 @@ const TIPS := [
 
 static var active := false     ## a loading screen is covering the new scene's build: builds may spread over frames
 static var build_progress := 0.0
+
+static var _warm: Array[ShaderMaterial] = []
+
+
+## Compile every shader once and keep it: each compile held the frame for up to 100 ms as the inn's systems first used
+## theirs. splash.gd calls this while the window is still the plain dark boot screen.
+static func warm_shaders() -> void:
+	Hands.clone_item("")   # the keeper's hand models (kept in Hands): 100 ms when the player first asked
+	Hands.clone_item("", true)
+	var all: Array[Shader] = [Cooking.soup_shader(), NpcPrints.shader()]
+	for f in ResourceLoader.list_directory("res://shaders"):
+		if f.ends_with(".gdshader"):
+			all.append(load("res://shaders/" + f))
+	for s in all:
+		var m := ShaderMaterial.new()
+		m.shader = s
+		_warm.append(m)
+
 
 var target := ""
 var _args := OS.get_cmdline_user_args()
@@ -168,17 +186,28 @@ static func step(progress: float) -> void:
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
-## Build the new scene hidden behind the live loading view, then swap: the old scene goes and the loading camera carries on
-## in the new one (same cabin, same place) through its first frames; then a still of that view crossfades into the
-## keeper's. The screen never goes blank.
+## Make the new scene behind the live loading view, then swap. The screen never goes blank.
 func _leave(packed: PackedScene) -> void:
 	var old := get_tree().current_scene
 	if _cam == null:   # no live view (no inn to look at, or the load failed): a plain dark cover
 		await _tween(_fade, "color:a", 1.0, DIP_OUT)
+	_quiet_old(old)
 	_building = true
 	active = true
 	build_progress = 0.0
-	_next = packed.instantiate() if packed else load(target).instantiate()
+	if packed == null:
+		packed = load(target)
+	var made: Array[Node] = []   # instanced and prepared off the tree on a worker thread, so the view never waits for it
+	var task := WorkerThreadPool.add_task(func():
+		var n := packed.instantiate()
+		if n.has_method("prepare"):
+			n.prepare()
+		made.append(n))
+	while not WorkerThreadPool.is_task_completed(task):
+		build_progress = move_toward(build_progress, 0.25, get_process_delta_time() * 0.1)
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	_next = made[0]
 	_next.process_mode = Node.PROCESS_MODE_DISABLED   # nothing moves, falls or thinks until it is shown; its bodies stay out of physics
 	if _next is Node3D:
 		(_next as Node3D).visible = false
@@ -192,25 +221,11 @@ func _leave(packed: PackedScene) -> void:
 	build_progress = 1.0
 	get_tree().node_added.disconnect(_keep_static)
 	_keep_hidden()
-	if _cam:   # the new scene has the same cabin in the same place: the loading view carries on in it, live
-		_cam.reparent(_next)
-	NightClock.hold = HOUR if _cam else -1.0
-	if is_instance_valid(old) and old != _next:
-		old.free()   # its WorldEnvironment leaves, the new scene's takes over
-	if _next is Node3D:
-		(_next as Node3D).visible = true
-	_next.process_mode = Node.PROCESS_MODE_INHERIT
-	if _cam:
-		_cam.make_current()
-	var waited := 0.0
-	var smooth := 0
-	while (smooth < 3 or _shown < 1.0) and waited < SETTLE_MAX:   # shaders compile over the first frames
-		var t0 := Time.get_ticks_usec()
+	# The swap. The new inn's first frames are heavy (first draw, every system's first tick), so a still of the loading view
+	# covers them, the lights still moving on it. Running on live from this camera drew the whole inn at about 10 fps.
+	while _shown < 1.0:
 		await get_tree().process_frame
-		var dt := (Time.get_ticks_usec() - t0) / 1000000.0
-		waited += dt
-		smooth = smooth + 1 if dt < 0.05 else 0
-	if _ui and _cam and DisplayServer.get_name() != "headless":   # a still of the loading view crossfades into the keeper's (headless has no picture)
+	if _ui and _cam and DisplayServer.get_name() != "headless":   # (headless has no picture)
 		_still = TextureRect.new()
 		_still.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 		_still.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -219,15 +234,30 @@ func _leave(packed: PackedScene) -> void:
 		_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_still)
 		move_child(_still, 0)
+	var catch_up := Engine.max_physics_steps_per_frame
+	Engine.max_physics_steps_per_frame = 1   # a slow frame must not buy eight physics steps for the next one
 	if _cam:
 		_cam.queue_free()
 		_cam = null
 	NightClock.hold = -1.0
+	if is_instance_valid(old) and old != _next:
+		await _clear(old)   # its WorldEnvironment leaves, the new scene's takes over
+	if is_instance_valid(_next_cam):
+		_next_cam.make_current()
+	await _reveal()
+	_next.process_mode = Node.PROCESS_MODE_INHERIT
 	for l in _hidden:
 		if is_instance_valid(l):
 			l.visible = true
-	if is_instance_valid(_next_cam):
-		_next_cam.make_current()
+	var waited := 0.0
+	var smooth := 0
+	while smooth < 3 and waited < SETTLE_MAX:   # shaders compile over the first frames
+		var t0 := Time.get_ticks_usec()
+		await get_tree().process_frame
+		var dt := (Time.get_ticks_usec() - t0) / 1000000.0
+		waited += dt
+		smooth = smooth + 1 if dt < 0.05 else 0
+	Engine.max_physics_steps_per_frame = catch_up
 	_building = false
 	var t := create_tween().set_ignore_time_scale(true).set_parallel()
 	for c in get_children():
@@ -235,6 +265,57 @@ func _leave(packed: PackedScene) -> void:
 	t.tween_property(_fade, "color:a", 0.0, ARRIVE)
 	await t.finished
 	queue_free()
+
+
+## The old scene's inn goes on for the picture, but its insides stop: its Cooking and Cocoa hung their prompts on the new
+## scene's guests (found by group), and once it was freed those errored every physics frame.
+func _quiet_old(old: Node) -> void:
+	var inn := old.get_node_or_null("Inn") if old else null
+	for n in inn.get_children() if inn else []:
+		if n is Cooking or n is Cocoa or n is Cat or n is Frost or n is Decor or n.name == "Use":
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## The scene's visible parts, the inn's furniture one by one: what the swap takes down or puts up a few a frame.
+func _parts(scene: Node) -> Array:
+	var out: Array = []
+	for path in [".", "Inn", "Inn/Model"]:
+		var at := scene.get_node_or_null(path)
+		for c in at.get_children() if at else []:
+			if c is Node3D and not (path == "." and c.name == "Inn") and not (path == "Inn" and c.name == "Model"):
+				out.append(c)
+	return out
+
+
+## Free the old scene a little each frame. Freeing it whole, still visible, took up to 3 s in one frame.
+func _clear(old: Node) -> void:
+	old.process_mode = Node.PROCESS_MODE_DISABLED
+	if old is Node3D:
+		(old as Node3D).visible = false
+	await get_tree().process_frame
+	var t0 := Time.get_ticks_usec()
+	for c in _parts(old):
+		if is_instance_valid(c):
+			c.free()
+		if Time.get_ticks_usec() - t0 > 6000:
+			await get_tree().process_frame
+			t0 = Time.get_ticks_usec()
+	old.free()
+
+
+## Show the new scene a few parts a frame (under the still), so its first draw is not one long frame.
+func _reveal() -> void:
+	if not _next is Node3D:
+		return
+	var hidden := _parts(_next).filter(func(c): return c.visible)
+	for c in hidden:
+		c.visible = false
+	(_next as Node3D).visible = true
+	var per := maxi(1, ceili(hidden.size() / 40.0))
+	for i in hidden.size():
+		hidden[i].visible = true
+		if i % per == per - 1:
+			await get_tree().process_frame
 
 
 ## Static colliders join physics as the hidden scene makes them, not all at once when it is shown (that took 160 ms).

@@ -13,6 +13,23 @@ signal built   ## the loading screen waits for it: under one, the build spreads 
 @onready var player: CharacterBody3D = $Player
 
 
+var _yard: Node3D
+
+
+## Run by the loading screen on a worker thread, before this scene is in the tree (a direct launch never calls it).
+func prepare() -> void:
+	$Inn.prepare(true)
+	_make_yard()
+
+
+func _make_yard() -> void:
+	_yard = Node3D.new()
+	_yard.set_script(load("res://scripts/static_collision.gd"))
+	_yard.add_child(load("res://assets/models/inn_yard.glb").instantiate())
+	_yard.get_script().build(_yard)
+	_yard.set("prebuilt", true)
+
+
 func _ready() -> void:
 	if not $Inn.is_built:
 		await $Inn.built
@@ -59,7 +76,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.88)
 	ChimneySmoke.chimney($Inn)   # storybook smoke puffs from the chimney (port PR 15)
 	await LoadingScreen.step(0.90)
-	await _ground()
+	_ground()
 	await LoadingScreen.step(0.95)
 	var trails := SnowTrails.new()   # 2.0: the yard snow dents under every foot and fills back in (80.lv Frost Kin snow)
 	add_child(trails)
@@ -191,16 +208,21 @@ func _ready() -> void:
 	add_child(World.new(car, player))   # the road and the town, streamed in (world.gd)
 	is_built = true
 	built.emit()
+	if "--bake-colliders" in args:
+		var w := get_node("World") as World
+		for z in [World.ROAD, World.TOWN]:   # the zones streamed in later: their shapes go in the file too
+			w._instance_on_thread(z, load(z))
+		var err: Error = load("res://scripts/static_collision.gd").bake()
+		print("colliders baked: %s" % error_string(err))
+		get_tree().quit(1 if err else 0)
 
 
 ## The yard from Blender (build_inn_yard.py): terrain with drifts; past the fence the plowed driveway, bay and berms.
 func _ground() -> void:
-	var g := Node3D.new()
-	g.set_script(load("res://scripts/static_collision.gd"))
-	g.add_child(load("res://assets/models/inn_yard.glb").instantiate())
-	g.set("prebuilt", true)   # built here instead, so the build can be waited for (it spreads over frames under a loading screen)
+	if _yard == null:
+		_make_yard()
+	var g := _yard
 	add_child(g)
-	await g.get_script().build(g)
 	if "--check" in args:   # the yard inside the fence is 1.0's: the drive, tracks, bay and banks all start past it
 		for mi in g.find_children("Yard_*", "MeshInstance3D", true, false):
 			if String(mi.name).begins_with("Yard_terrain"):
