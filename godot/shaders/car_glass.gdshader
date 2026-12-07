@@ -42,4 +42,5 @@ void fragment() {
 	ROUGHNESS = mix(0.05, 0.85, cover);
 	SPECULAR = mix(0.6, 0.3, cover);
 	METALLIC = 0.0;
+	ALPHA = mix(0.62, 1.0, cover);   // the bare glass is as see-through as the model's CarGlass
 }

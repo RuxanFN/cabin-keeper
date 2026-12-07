@@ -296,8 +296,21 @@ func track_name() -> String:
 	return TRACK_NAMES[_track] if _track >= 0 else ""
 
 
+## The car radio switched off (car_trip.gd): the night's music stays quiet until a station is picked again.
+var radio_off := false
+
+
+## The car radio: -1 is off, otherwise play track i.
+func radio(i: int) -> void:
+	radio_off = i < 0
+	if radio_off:
+		_music.stop()
+	else:
+		_play_track(i)
+
+
 func start_music() -> void:
-	if not _music.playing:
+	if not _music.playing and not radio_off:
 		_play_track(randi() % TRACKS.size())
 
 

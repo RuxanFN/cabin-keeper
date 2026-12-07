@@ -179,4 +179,29 @@ func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 				painted += 1
 	if painted != 2:
 		return "%d of the two paintings have a picture" % painted
+	return _car_paint(inn.get_node("Decor"), g)
+
+
+## PR 147: the parked car's paint is a Decorate category; picking a colour repaints the body's own copy of its material.
+func _car_paint(d: Decor, g: Dictionary) -> String:
+	if d.car() == null:
+		return "no keeper's car for the car paint" if "--inn" in OS.get_cmdline_user_args() else ""   # the street's inn has none
+	if not d.car_near():
+		return "the keeper's car is parked %.0f m from the inn, too far for its Decorate tabs" % d.car().global_position.distance_to(d.inn.global_position)
+	g.coins = 500
+	var said := d.pick("car", "barn")
+	if said != "Barn red it is.":
+		return "picking the barn-red car paint said '%s'" % said
+	var want := Color.hex((0xA23B2C << 8) | 0xFF)
+	var hits := 0
+	for mi in InnDress.meshes(d.car().get_node("Model")):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_surface_override_material(i) as StandardMaterial3D
+			if m and mi.mesh.surface_get_material(i) and mi.mesh.surface_get_material(i).resource_name == "CarPaintMustard":
+				hits += 1 if m.albedo_color.is_equal_approx(want) else 0
+	if hits < 3:   # the body, the hood and both doors
+		return "barn-red paint reached only %d of the car's painted surfaces" % hits
+	if d.view_of("car")[0].distance_to(d.car().global_position) > 8.0:
+		return "the car paint's camera view is not by the car"
+	d.pick("car", "ada")
 	return ""

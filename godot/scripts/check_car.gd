@@ -1,7 +1,11 @@
 extends Node
 ## `--check` for the keeper's car (drive_car.gd) on a flat test pad far below the world: full throttle reaches a good pace
 ## with the wheels spinning at road speed; full lock at speed leans the body and lets the tail step out a little but never
-## spins or tips it; a hard stop dips the nose. Called by main.gd after the sky check; run() returns "" or why it failed.
+## spins or tips it; a hard stop dips the nose. Then the car's parts (PR 147): the hood opens and blocks driving, lights
+## follow the weather, the wipers clear snow off the glass, crates go up on the roof and come down, the name fits the
+## plate, the horn sends an animal off the road, a stall and a flat are each fixed with the timing bar, the radio
+## cycles to off, and a frozen door gives on the second try. Called by main.gd after the sky check; run() returns "" or
+## why it failed.
 
 const CAR := preload("res://scenes/drive_car.tscn")
 const PAD := Vector3(0, -600, 0)
@@ -31,6 +35,8 @@ func run(host: Node) -> String:
 	_car.driving = true
 	Engine.time_scale = 4.0
 	var why := await _drive()
+	if why == "":
+		why = await _parts(rider)
 	Engine.time_scale = 1.0
 	for a in ["forward", "back", "left", "right"]:
 		Input.action_release(a)
@@ -82,4 +88,132 @@ func _drive() -> String:
 	if _min_up < 0.85:
 		return "the car tipped (up %.2f)" % _min_up
 	print("car check ok: %.1f m/s, lean %.1f, tail slip %.1f, brake dive %.1f degrees" % [v, _max_roll, _max_slip, _max_dive])
+	return ""
+
+
+func _parts(rider: Node3D) -> String:
+	var g := GameState.g
+	var n := GameState.n
+	var was := {"carCargo": g.get("carCargo", 0), "carName": g.get("carName", ""), "crate": n.get("crate", false), "event": n.get("event", "")}
+	var why := await _parts_run(rider)
+	for k in ["carCargo", "carName"]:
+		g[k] = was[k]
+	n.crate = was.crate
+	n.event = was.event
+	n.erase("carDoor")
+	Sfx.radio_off = false
+	return why
+
+
+func _parts_run(rider: Node3D) -> String:
+	var parts: CarParts = _car.parts
+	var trip: CarTrip = _car.trip
+	await _secs(2.0)   # come to a stop
+	# lights: fog turns them on whatever the hour
+	GameState.n.event = "fog"
+	if not CarParts.want_lights():
+		return "fog did not ask for the headlights"
+	await _secs(1.2)
+	if not _car.lights_on:
+		return "the headlights stayed off in fog while driving"
+	GameState.n.event = ""
+	# wipers: snow on the glass, the blades sweep and the fans come clear
+	parts.glass_snow = 0.8
+	parts.fresh = 0.8
+	var s0 := parts.strokes
+	var wl: Node3D = _car.get_node("Model").find_child("WiperL")
+	var rest := wl.basis
+	var moved := false
+	for i in 20:
+		await _secs(0.1)
+		moved = moved or not wl.basis.is_equal_approx(rest)
+	if parts.strokes <= s0 or not moved:
+		return "the wipers did not run with snow on the glass (%d strokes)" % (parts.strokes - s0)
+	if parts.fresh > 0.2 or parts.glass_snow < 0.5:
+		return "after a stroke the wiped fan holds %.2f snow and the rest of the glass %.2f" % [parts.fresh, parts.glass_snow]
+	var mat := (_car.get_node("Model").find_child("Windshield") as MeshInstance3D).material_override as ShaderMaterial
+	if mat == null or float(mat.get_shader_parameter("snow")) < 0.5:
+		return "the windshield's glass shader does not show the snow"
+	# the hood: out of the car it opens, and an open hood keeps you from driving off
+	_car.driving = false
+	await _secs(0.5)
+	parts.toggle_hood()
+	await _secs(1.0)
+	var hood: Node3D = _car.get_node("Model").find_child("Hood")
+	if not parts.hood_open or absf(hood.rotation.x - CarParts.HOOD_OPEN) > 0.05:
+		return "the hood did not open (%.2f rad)" % hood.rotation.x
+	rider.global_position = _car.global_position + _car.global_basis.x * -1.5
+	if _car.prompt_for(rider) != "":
+		return "the car offered '%s' with the hood up" % _car.prompt_for(rider)
+	# a stall: no pull, then three good presses under the hood and it catches
+	trip.start_stall()
+	if _car.drive_k != 0.0:
+		return "a stalled engine still pulls (%.2f)" % _car.drive_k
+	if trip.hood_label() == "" or not trip.hood_use() or trip.bar == null:
+		return "the open hood offered no fix for the stall"
+	for i in CarTrip.STALL_HITS:
+		trip.bar.zone = Vector2(0, 1)
+		trip.bar.press()
+	await _secs(0.1)
+	if trip.stalled or trip.bar != null or GameState.ui_open:
+		return "three good cranks did not start the engine"
+	parts.toggle_hood()
+	await _secs(1.0)
+	if parts.hood_open:
+		return "the hood did not shut"
+	# a flat: smaller wheel, less pull, four lug nuts at the spare
+	trip.start_flat(2)
+	var w: VehicleWheel3D = _car.get_node("BL")
+	if absf(w.wheel_radius - CarTrip.FLAT_RADIUS) > 0.001 or _car.drive_k > 0.7:
+		return "a flat left the wheel at %.2f m and the pull at %.2f" % [w.wheel_radius, _car.drive_k]
+	trip.fix_flat()
+	if trip.bar == null:
+		return "the spare offered no fix for the flat"
+	for i in CarTrip.FLAT_HITS:
+		trip.bar.zone = Vector2(0, 1)
+		trip.bar.press()
+	await _secs(0.1)
+	if trip.flat >= 0 or absf(w.wheel_radius - 0.38) > 0.01 or _car.drive_k != 1.0:
+		return "four lug nuts did not put the spare on (wheel %.2f m, pull %.2f)" % [w.wheel_radius, _car.drive_k]
+	# the roof rack: a crate in your arms goes up, then comes back down
+	GameState.n.crate = true
+	GameState.g.carCargo = 0
+	if not parts.rack() or parts.cargo() != 1 or GameState.n.crate or parts._roof.size() != 1:
+		return "loading a crate on the roof left %d up there (in arms: %s)" % [parts.cargo(), GameState.n.crate]
+	if not parts.rack() or parts.cargo() != 0 or not GameState.n.crate:
+		return "a crate did not come down off the roof"
+	GameState.n.crate = false
+	# the name fits the plates
+	parts.name_car("Marmalade")
+	for l in parts._plates:
+		var wpx := l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.font_size).x * l.pixel_size
+		if l.text != "MARMALADE" or wpx > CarParts.PLATE_W + 0.001:
+			return "the plate reads '%s', %.2f m wide" % [l.text, wpx]
+	if parts._plates.size() != 2:
+		return "%d number plates carry the name" % parts._plates.size()
+	# the horn: one animal waiting at the verge stays and watches, one in the road trots off
+	var wild := RoadWildlife.new()
+	add_child(wild)
+	wild.add_to_group("road_wildlife")
+	for st in ["wait", "walk"]:
+		var a := Node3D.new()
+		wild.add_child(a)
+		a.global_position = _car.global_position + Vector3(0, 0, -15)
+		wild.events.append({"s": 0.0, "kind": "deer", "side": 1.0, "state": st, "node": a, "lat": 0.0, "ph": 0.0, "frozen": true})
+	trip.honk()
+	if wild.events[0].state != "watch" or wild.events[1].state != "away":
+		return "after the horn the animals were '%s' and '%s'" % [wild.events[0].state, wild.events[1].state]
+	wild.queue_free()
+	# the radio: three stations then off
+	for i in CarTrip.STATIONS:
+		trip.next_station()
+		if i < 3 and (Sfx.radio_off or trip.radio_i != i + 1):
+			return "the radio's station %d did not play" % (i + 1)
+	if trip.radio_i != 0 or not Sfx.radio_off:
+		return "the radio did not click off after the third station"
+	# a frozen door: the first try only rocks it
+	GameState.n.carDoor = "stuck"
+	if not trip.door_stuck() or trip.door_stuck():
+		return "the frozen door did not hold once and give on the second try"
+	print("car parts ok: hood, lights, wipers (%d strokes), stall and flat fixed, roof crates, plate, horn, radio, door" % parts.strokes)
 	return ""

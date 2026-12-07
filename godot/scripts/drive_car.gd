@@ -38,6 +38,10 @@ var _vel_s := Vector3.ZERO   ## the car's ground velocity, smoothed per frame fo
 @onready var _pivots: Array = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(n): return $Model.find_child(n))
 @onready var _lights: Array = [$HeadlightL, $HeadlightR]
 @onready var _door: Node3D = $Model.find_child("DoorL")
+var parts: CarParts            ## hood, glass and wipers, cargo, plates, lights at dusk (car_parts.gd)
+var trip: CarTrip              ## horn, radio, rattles, sticky door, breakdowns (car_trip.gd)
+var lights_on := false
+var drive_k := 1.0             ## a stall makes it 0, a flat tyre less than 1
 var _lens := {}
 var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local   ## material name -> the duplicated lens materials that glow
 
@@ -60,6 +64,10 @@ func _ready() -> void:
 				mi.set_surface_override_material(s, m)
 				_lens.get_or_add(m.resource_name, []).append(m)
 	_set_lights(false)
+	parts = CarParts.new()
+	add_child(parts)
+	trip = CarTrip.new()
+	add_child(trip)
 
 
 func forward_speed() -> float:
@@ -67,12 +75,14 @@ func forward_speed() -> float:
 
 
 func prompt_for(p: Node3D) -> String:
-	if driving or GameState.ui_open:
+	if driving or GameState.ui_open or parts.hood_open:   # you can't see the road past an open hood
 		return ""
 	return "E: drive" if p.global_position.distance_to(global_position) < 3.4 else ""
 
 
 func interact(p: Node3D) -> void:
+	if trip.door_stuck():
+		return
 	player = p
 	driving = true
 	p.process_mode = Node.PROCESS_MODE_DISABLED
@@ -85,8 +95,9 @@ func interact(p: Node3D) -> void:
 	cam.global_position = _cam_pos
 	cam.make_current()
 	gear = 1
-	_set_lights(true)
+	_set_lights(CarParts.want_lights())
 	_swing_door()
+	trip.on_get_in()
 
 
 func get_out() -> void:
@@ -131,6 +142,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _set_lights(on: bool) -> void:
+	lights_on = on
 	for l in _lights:
 		l.visible = on
 	for m in _lens.get("Headlight", []):
@@ -151,7 +163,7 @@ func _tail_glow() -> void:
 
 func _set_engine(f: float) -> void:
 	for i in 4:   # VehicleBody3D pushes toward +Z for a positive force; this car (like the model) faces -Z
-		_wheels[i].engine_force = -f * DRIVE_SPLIT[i] * 2.0
+		_wheels[i].engine_force = -f * drive_k * DRIVE_SPLIT[i] * 2.0
 
 
 func _set_brake(b: float) -> void:

@@ -247,7 +247,7 @@ func close_shop() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_H and not GameState.ui_open:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_H and not GameState.ui_open 			and not get_tree().get_nodes_in_group("player_car").any(func(c): return c.driving):   # in the car, H is the horn
 		toggle_ui()
 		return
 	if _shop.visible and e.is_action_pressed("ui_cancel"):
