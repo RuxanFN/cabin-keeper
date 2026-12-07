@@ -23,6 +23,7 @@ var _hare_src: Node3D
 
 
 func setup(road_: Node3D) -> void:
+	add_to_group("road_wildlife")
 	road = road_
 	var rng := DriveSeed.rng("wildlife")
 	var last := DriveSeed.last_kind
@@ -151,6 +152,17 @@ func _process(dt: float) -> void:
 		if vel > 0.0:
 			e.lat = move_toward(e.lat, want, vel * dt)
 		_pose(e, cam.global_position, vel, dt)
+
+
+## The car's horn at `at`: an animal still waiting at the verge stays there and watches; one on the road trots off it.
+func scare(at: Vector3) -> void:
+	for e in events:
+		if e.node == null or (e.node as Node3D).global_position.distance_to(at) > 70.0:
+			continue
+		if e.state == "wait":
+			e.state = "watch"
+		elif e.state in ["walk", "look"]:
+			e.state = "away"
 
 
 ## Place and animate one animal: feet on the ground, facing its way (or the car, with its head, when it stops to look).

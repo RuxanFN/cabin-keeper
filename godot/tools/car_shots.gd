@@ -59,7 +59,7 @@ func _ready() -> void:
 	if "--road" in OS.get_cmdline_user_args():
 		_drive_shots()
 		return
-	_sheet = Image.create(640 * SHEET_COLS, 360 * 4, false, Image.FORMAT_RGBA8)
+	_sheet = Image.create(640 * SHEET_COLS, 360 * 6, false, Image.FORMAT_RGBA8)
 	await get_tree().create_timer(3.0).timeout
 	var car: VehicleBody3D = get_tree().get_first_node_in_group("player_car")
 	var pl: Node3D = get_tree().get_first_node_in_group("player")
@@ -79,6 +79,35 @@ func _ready() -> void:
 	await _shot(cam, car, Vector3(2.2, 0.55, 2.3), Vector3(0.8, 0.45, 1.2), "car_wheel_rear.png")
 	await _shot(cam, car, Vector3(1.6, 2.5, 0.8), Vector3(0, 1.65, 0.6), "car_roof.png")
 	await _shot(cam, car, Vector3(-2.0, 1.35, 0.1), Vector3(0, 1.1, 0.1), "car_interior.png")
+	# PR 147: the engine under the open hood, snow on the glass mid-wipe, crates on the roof, the name on the plate
+	var parts: CarParts = car.parts
+	parts.set_hood(true, true)
+	await _shot(cam, car, Vector3(0.75, 1.75, -2.25), Vector3(0, 0.72, -1.12), "car_engine.png", 1.0)
+	await _shot(cam, car, Vector3(-1.1, 1.35, -1.6), Vector3(0, 0.7, -1.15), "car_engine_side.png")
+	await _shot(cam, car, Vector3(0.42, 1.2, -1.6), Vector3(0.05, 0.74, -1.05), "car_engine_close.png")
+	parts.set_hood(false, true)
+	parts.glass_snow = 0.75
+	parts.fresh = 0.15
+	parts.old = 0.75
+	for w in parts._wipers:
+		w.node.basis = w.rest * Basis(Vector3.UP, w.sign * w.span * 0.55)
+	for m in parts._mats:
+		m.set_shader_parameter("snow", 0.75)
+		m.set_shader_parameter("fresh", 0.15)
+		m.set_shader_parameter("old", 0.75)
+		m.set_shader_parameter("sweep", 0.55 * float(m.get_shader_parameter("span")))
+	set_process(false)
+	parts.set_process(false)
+	await _shot(cam, car, Vector3(0.7, 2.1, -3.4), Vector3(0, 1.2, -0.6), "car_wipers.png")
+	await _shot(cam, car, Vector3(-0.6, 1.9, 3.3), Vector3(0, 1.2, 1.5), "car_rearwiper.png")
+	parts.set_process(true)
+	set_process(true)
+	GameState.g.carCargo = 2
+	parts.place_roof()
+	await _shot(cam, car, Vector3(1.8, 2.7, 2.9), Vector3(0, 1.7, 1.0), "car_roof_crates.png")
+	parts.name_car("Biscuit")
+	await _shot(cam, car, Vector3(0.5, 0.75, 3.3), Vector3(0, 0.5, 1.9), "car_plate.png")
+	await _shot(cam, car, Vector3(-0.4, 0.75, -3.4), Vector3(0, 0.5, -1.9), "car_plate_front.png")
 	# getting out: the door swings open, the keeper steps out beside it
 	pl.process_mode = Node.PROCESS_MODE_INHERIT
 	car.interact(pl)

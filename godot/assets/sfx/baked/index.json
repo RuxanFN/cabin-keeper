@@ -95,5 +95,12 @@
  "shovel_bite_deep": 3,
  "pinch": 2,
  "squeak": 6,
- "wipe_loop": 1
+ "wipe_loop": 1,
+ "honk": 1,
+ "rattle": 3,
+ "static": 1,
+ "wiper": 2,
+ "crank": 1,
+ "wrench": 2,
+ "catch": 1
 }

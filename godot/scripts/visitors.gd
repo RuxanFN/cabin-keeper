@@ -207,7 +207,7 @@ func unpack_crate() -> bool:
 
 ## Crates by the steps, in your arms and on order: the porch only has room for so many.
 func crates_owed() -> int:
-	return int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0) + int(GameState.g.get("crateOrder", 0))
+	return int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0) + int(GameState.g.get("crateOrder", 0)) 		+ int(GameState.g.get("carCargo", 0))   # and those on the car's roof rack
 
 
 ## 1.0 buyCrate(): twelve coins, and Hob is on his way (straight away if it is night).

@@ -499,6 +499,10 @@ func pref_met(g: Guest) -> bool:
 	return g.data.has("pref") and D.PREF[g.data.pref].seat == g.seat and not (g.data.pref == "view" and bool(GameState.n.get("frontFrosted", false)))
 
 
+const CAR_LINES := ["Is that %s parked out front? What a dear old car.", "I saw %s by the steps. Does she start in this cold?",
+	"%s! I love a car with a name.", "Mustn't let %s get snowed in tonight."]
+
+
 ## 1.0 talkToGuest() without the quest, fish and special branches (their PRs add them here).
 func talk(g: Guest) -> void:
 	story.logbook_meet(g.data.key, g.data.name, true)
@@ -518,6 +522,8 @@ func talk(g: Guest) -> void:
 		if g.pending().has("food"):
 			lines.append("And if there were " + dish + ", I'd be very grateful.")
 		g.say(" ".join(lines))
+	elif String(GameState.g.get("carName", "")) != "" and randf() < 0.3:   # the name on the car's plates (PR 147)
+		g.say(CAR_LINES.pick_random() % String(GameState.g.carName))
 	else:
 		g.say("If there were " + dish + ", I'd be very grateful.")
 

@@ -12,6 +12,49 @@ const SHADER := preload("res://shaders/decor.gdshader")
 const CARRY_AT := Vector3(0.32, -0.62, -0.85)   ## where a carried plant rides on the camera, as 1.0
 const PLANTS := {"Decor_plantTall": "the rubber plant", "Decor_plantSmall": "the pothos"}
 const OPEN_K := 0.24   ## a curtain panel's width when drawn back
+const CAR_NEAR := 40.0  ## m: the car's tabs only show while it is parked this close to the inn
+## The keeper's car joins Decorate (PR 147): its paint and its cream trim (roof and wheels). Plain colours only, as the
+## pattern shader draws in the inn's space. `car: true` marks them; their `view` is car-local (the car faces -Z).
+const PAINT_CATS := [
+	{"key": "car", "name": "Car", "car": true, "view": [[-3.3, 1.9, -3.9], [0.0, 0.75, 0.0]], "mats": "^CarPaintMustard$", "opts": [
+		{"id": "ada", "name": "Mustard", "cost": 0, "desc": "The colour she came in."},
+		{"id": "barn", "name": "Barn red", "cost": 40, "desc": "Like the old barns down the valley.", "cols": {"CarPaintMustard": 0xA23B2C}},
+		{"id": "spruce", "name": "Spruce green", "cost": 40, "desc": "Deep green, at home under the pines.", "cols": {"CarPaintMustard": 0x3D5E46}},
+		{"id": "fjord", "name": "Fjord blue", "cost": 45, "desc": "A cold, clear blue.", "cols": {"CarPaintMustard": 0x5E87A8}},
+		{"id": "cream", "name": "Buttermilk", "cost": 35, "desc": "Soft cream all over.", "cols": {"CarPaintMustard": 0xE4D6B4}},
+		{"id": "plum", "name": "Sugarplum", "cost": 50, "desc": "A dusky purple for the brave.", "cols": {"CarPaintMustard": 0x6C3B54}},
+	]},
+	{"key": "cartrim", "name": "Car trim", "car": true, "view": [[-3.6, 1.3, 2.6], [0.0, 0.7, 0.2]], "mats": "^(CarRoofCream|CarWheelCream)$", "opts": [
+		{"id": "ada", "name": "Cream", "cost": 0, "desc": "Cream roof, cream wheels."},
+		{"id": "snow", "name": "Snow white", "cost": 20, "desc": "Bright as fresh snow.", "cols": {"CarRoofCream": 0xF7F6F0, "CarWheelCream": 0xF2F1EA}},
+		{"id": "coal", "name": "Coal black", "cost": 25, "desc": "Smart and dark.", "cols": {"CarRoofCream": 0x2C2A2A, "CarWheelCream": 0x34312F}},
+		{"id": "rust", "name": "Rust red", "cost": 25, "desc": "Warm red-brown.", "cols": {"CarRoofCream": 0x8E4B32, "CarWheelCream": 0x96513A}},
+		{"id": "sage", "name": "Sage", "cost": 25, "desc": "A quiet grey-green.", "cols": {"CarRoofCream": 0xA9B79A, "CarWheelCream": 0xA2B094}},
+	]},
+]
+
+
+## Every category: the inn's eight, then the car's.
+static func cats() -> Array:
+	return DecorData.DECOR + PAINT_CATS
+
+
+func car() -> VehicleBody3D:
+	return get_tree().get_first_node_in_group("player_car") as VehicleBody3D
+
+
+## The car is parked near enough to paint.
+func car_near() -> bool:
+	var c := car()
+	return c != null and c.global_position.distance_to(inn.global_position) < CAR_NEAR
+
+
+## A category's camera view [from, at] in the world: the inn's own, or the car's for the car's categories.
+func view_of(cat: String) -> Array:
+	var c := category(cat)
+	var v: Array = c.view
+	var frame: Node3D = car() if c.get("car", false) and car() else inn
+	return [frame.to_global(Vector3(v[0][0], v[0][1], v[0][2])), frame.to_global(Vector3(v[1][0], v[1][1], v[1][2]))]
 
 var inn: Node3D
 var model: Node3D
@@ -64,7 +107,7 @@ static func shots() -> Array:
 
 
 func _apply_all_owned() -> void:
-	for c in DecorData.DECOR:
+	for c in cats():
 		for o in c.opts:
 			GameState.g.decor.own[c.key + "." + o.id] = 1
 
@@ -86,7 +129,7 @@ func _process(dt: float) -> void:
 # --- finishes ---------------------------------------------------------------------------------------------------
 
 func category(key: String) -> Dictionary:
-	for c in DecorData.DECOR:
+	for c in cats():
 		if c.key == key:
 			return c
 	return {}
@@ -143,7 +186,7 @@ func pick(cat: String, id: String) -> String:
 ## Paint the cabin: the chosen finish of each category, or `preview` ({cat, id}) to look at one without keeping it.
 func apply(preview := {}) -> void:
 	var sel: Dictionary = state().sel
-	for c in DecorData.DECOR:
+	for c in cats():
 		var id: String = preview.id if preview.get("cat", "") == c.key else sel.get(c.key, "ada")
 		var o := option(c.key, id)
 		if o.is_empty():
@@ -186,8 +229,11 @@ func chip(cat: String, o: Dictionary) -> Array[Color]:
 
 ## 1.0 decorTargets: this category's own copies of the materials it repaints, found once.
 func targets(key: String) -> Array:
-	if _targets.has(key):
+	if _targets.has(key) and _targets[key].all(func(t): return t.users.all(func(u): return is_instance_valid(u[0]))):
 		return _targets[key]
+	_targets.erase(key)   # a car that drove off (or was freed) leaves its category to be found again
+	if category(key).get("car", false) and car() == null:
+		return []   # not cached: the car may come into its group after the inn (CarParts asks for apply() again)
 	var list: Array = []
 	_targets[key] = list
 	var rx := RegEx.create_from_string(category(key).mats)
@@ -234,6 +280,8 @@ func targets(key: String) -> Array:
 		"top":
 			grab.call(model.get_node("Item_shelf"))
 			grab.call(model.get_node("Item_table"))
+		"car", "cartrim":
+			grab.call(car().get_node("Model"))
 		"soft", "curt":
 			for n in model.get_children():
 				if n != shell:

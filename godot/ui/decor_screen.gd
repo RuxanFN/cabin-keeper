@@ -133,10 +133,10 @@ func _process(dt: float) -> void:
 	if not is_open:
 		return
 	# the camera glides to a view of what you are choosing, which sits left of the panel
-	var v: Array = decor.category(cat).view
+	var v: Array = decor.view_of(cat)
 	var k := 1.0 - pow(0.03, minf(dt, 0.05))
-	var to := inn.to_global(Vector3(v[0][0], v[0][1], v[0][2]))
-	var at := inn.to_global(Vector3(v[1][0], v[1][1], v[1][2]))
+	var to: Vector3 = v[0]
+	var at: Vector3 = v[1]
 	_cam.global_position = _cam.global_position.lerp(to, k)
 	_look = _look.lerp(at, k)
 	_cam.look_at(_look)
@@ -225,7 +225,9 @@ func _build() -> void:
 	tabs.alignment = FlowContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("h_separation", roundi(u * 1.3))
 	tabs.add_theme_constant_override("v_separation", roundi(u * 0.5))
-	for c in DecorData.DECOR:
+	for c in Decor.cats():
+		if c.get("car", false) and not decor.car_near():
+			continue
 		tabs.add_child(_tab(c, u))
 	_panel.add_child(tabs)
 	_gap(1.0)

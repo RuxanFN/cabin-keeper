@@ -128,6 +128,16 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   `--road --shots <dir> --car-shots <dir>` it adds three side shots of the car on the move. Top speed 50 km/h (`TOP_SPEED` 14 m/s).
   `check_car.gd` (end of `-- --check`) drives it on a flat pad below the world and checks pace, wheel spin against road speed,
   lean, tail slip (2 to 35 degrees), brake dive and that it never tips.
+- The keeper's car's parts (PR 147). Model nodes: `Hood` (hinge at the cowl, +X opens, ~1.05 rad) over a detailed inline four
+  built in `cabin-keeper/blender/car_engine.py` (every part checked inside the bay and under the shut hood); `WiperL/R/Rear` (local
+  Y is the glass normal, blade along +X; front sweep negative, rear positive); `Windshield`/`RearGlass` with UVs for
+  `shaders/car_glass.gdshader` (Godot's UV.y runs down the pane); `Cargo` and `CargoSlot`; `PlateTextF/R` (the rear plate hangs
+  under the bumper, clear of the spare). `car_parts.gd`: headlights at dusk or in fog/blizzard, glass snow and wipers, the hood
+  (no driving with it up), the crate rocking on a spring, supply crates on the roof (`g.carCargo`, max 2, counted in
+  `crates_owed`), the name on the plates (`g.carName`, E at the rear plate), paint and trim as Decorate categories (`Decor.PAINT_CATS`,
+  shown only while the car is within 40 m of the inn). `car_trip.gd`: H horn (`RoadWildlife.scare`), rattles, a door that freezes
+  once a night, R radio (`Sfx.radio`), a stall (fix under the hood) and a flat (fix at the spare) with a timing bar; never in check
+  or screenshot runs, `-- --car-trouble flat|stall|door` forces one. `check_car.gd` tests them all after the drive.
 
 ## The keeper, hands and menu (port PR 3)
 - `player.gd`: WASD walk, Shift run (x1.125), C toggles crouch (eye 1.62 m down 0.55, the body shrinks, half speed), head bob, field of view and mouse
