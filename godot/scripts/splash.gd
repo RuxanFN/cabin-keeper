@@ -58,6 +58,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(to)
 		return
 	_fast = "--check" in _args or "--shot" in _args
+	LoadingScreen.warm_shaders()
 	_title = load(TITLE).instantiate()   # the slow part, while the window still shows the dark boot screen
 	get_tree().root.add_child.call_deferred(_title)   # deferred: the root is busy setting up its children during _ready
 	get_tree().set_deferred("current_scene", _title)

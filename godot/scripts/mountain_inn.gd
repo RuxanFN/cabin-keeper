@@ -13,6 +13,24 @@ signal built   ## the loading screen waits for it: under one, the build spreads 
 @onready var player: CharacterBody3D = $Player
 
 
+var _yard: Node3D
+
+
+## Run by the loading screen on a worker thread, before this scene is in the tree (a direct launch never calls it).
+func prepare() -> void:
+	$Inn.prepare(true)
+	_make_yard()
+	add_child(_yard)   # in the scene from the start: under a loading screen the build takes many frames, and yard pieces settle onto this ground early
+
+
+func _make_yard() -> void:
+	_yard = Node3D.new()
+	_yard.set_script(load("res://scripts/static_collision.gd"))
+	_yard.add_child(load("res://assets/models/inn_yard.glb").instantiate())
+	_yard.get_script().build(_yard)
+	_yard.set("prebuilt", true)
+
+
 func _ready() -> void:
 	if not $Inn.is_built:
 		await $Inn.built
@@ -47,8 +65,6 @@ func _ready() -> void:
 	await LoadingScreen.step(0.74)
 	$Inn.add_child(Drifts.new())   # the wind-banked drift heaps (port PR 15)
 	await LoadingScreen.step(0.76)
-	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15)
-	await LoadingScreen.step(0.78)
 	$Inn.add_child(OutsideProps.new())   # rocker, boot mat, icicles, chimes, shrubs, boulders, signpost, grass (port PR 15)
 	await LoadingScreen.step(0.81)
 	$Inn.add_child(Bonfire.new())   # the stone-ring bonfire out back (port PR 15)
@@ -59,7 +75,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.88)
 	ChimneySmoke.chimney($Inn)   # storybook smoke puffs from the chimney (port PR 15)
 	await LoadingScreen.step(0.90)
-	await _ground()
+	_ground()
 	await LoadingScreen.step(0.95)
 	var trails := SnowTrails.new()   # 2.0: the yard snow dents under every foot and fills back in (80.lv Frost Kin snow)
 	add_child(trails)
@@ -67,6 +83,7 @@ func _ready() -> void:
 		_check_trails.call_deferred(trails)
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
+	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15); after every snow mesh exists, or the ones added later keep their plain material
 	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
 	if by_car or "--check" in args:   # beside the wagon
@@ -190,16 +207,21 @@ func _ready() -> void:
 	add_child(World.new(car, player))   # the road and the town, streamed in (world.gd)
 	is_built = true
 	built.emit()
+	if "--bake-colliders" in args:
+		var w := get_node("World") as World
+		for z in [World.ROAD, World.TOWN]:   # the zones streamed in later: their shapes go in the file too
+			w._instance_on_thread(z, load(z))
+		var err: Error = load("res://scripts/static_collision.gd").bake()
+		print("colliders baked: %s" % error_string(err))
+		get_tree().quit(1 if err else 0)
 
 
 ## The yard from Blender (build_inn_yard.py): terrain with drifts; past the fence the plowed driveway, bay and berms.
 func _ground() -> void:
-	var g := Node3D.new()
-	g.set_script(load("res://scripts/static_collision.gd"))
-	g.add_child(load("res://assets/models/inn_yard.glb").instantiate())
-	g.set("prebuilt", true)   # built here instead, so the build can be waited for (it spreads over frames under a loading screen)
-	add_child(g)
-	await g.get_script().build(g)
+	if _yard == null:
+		_make_yard()
+		add_child(_yard)
+	var g := _yard
 	if "--check" in args:   # the yard inside the fence is 1.0's: the drive, tracks, bay and banks all start past it
 		for mi in g.find_children("Yard_*", "MeshInstance3D", true, false):
 			if String(mi.name).begins_with("Yard_terrain"):

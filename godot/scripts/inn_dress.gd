@@ -80,6 +80,7 @@ const CABIN_COLS := [0xFF5A4E, 0x6BD66B, 0xFFD15C, 0x5FA8FF, 0xFF8AD0]
 
 var inn: Node3D
 var model: Node3D
+var settle: Array[Node3D] = []   ## yard pieces to drop onto the terrain once in the tree (inn.gd): this may build off it
 var frost: Array[ShaderMaterial] = []
 var _libs := {}
 var _gated: Array = []                 ## [{node, gate}]
@@ -231,7 +232,7 @@ func _place(p: Array) -> Node3D:
 	model.add_child(piece, true)
 	_dress(piece, p[0])
 	if p[1].y == 0.0 and Fire.outside_at(p[1].x, p[1].z):
-		OutsideProps.settle(piece)   # the yard terrain is under y 0: down onto it, not hovering
+		settle.append(piece)   # the yard terrain is under y 0: down onto it, not hovering
 	if p[4] != "":
 		_gated.append({"node": piece, "gate": p[4]})
 	return piece
@@ -360,7 +361,7 @@ func _table_things() -> void:
 
 
 func _aabb_in(m: MeshInstance3D, space: Node3D) -> AABB:
-	return space.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+	return Hands._rel(m, space) * m.get_aabb()   # not global transforms: this runs before the inn is in the tree
 
 
 func _windows() -> void:

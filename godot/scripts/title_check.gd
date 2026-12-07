@@ -11,7 +11,11 @@ func _process(dt: float) -> void:
 	if cur != null and cur.name == "MountainInn" and cur.is_built and not GameState.get_children().any(func(c): return c is LoadingScreen):   # built, and the loading screen gone
 		var saved = JSON.parse_string(FileAccess.get_file_as_string(GameState.save_path))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
-		if int(GameState.g.night) != 1 or GameState.g.keeper != "m" or saved == null or saved.g.keeper != "m":
+		var yard := cur.find_child("Yard_terrain*", true, false) as MeshInstance3D   # built over many frames under the loading screen: SnowLook once ran before the yard was in
+		if yard == null or not yard.get_surface_override_material(0) is ShaderMaterial:
+			push_error("CHECK FAILED: the yard came through the loading screen without its snow shader")
+			get_tree().quit(1)
+		elif int(GameState.g.night) != 1 or GameState.g.keeper != "m" or saved == null or saved.g.keeper != "m":
 			push_error("CHECK FAILED: the new game came out as night %s, keeper %s, saved %s" % [GameState.g.night, GameState.g.keeper, saved])
 			get_tree().quit(1)
 		else:
