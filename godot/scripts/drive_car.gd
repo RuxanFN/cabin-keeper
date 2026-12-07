@@ -14,7 +14,7 @@ const SHIFT_TIME := 0.28        ## s with no drive while the gear changes (the n
 const DRIVE_SPLIT := [0.44, 0.44, 0.56, 0.56]   ## per wheel FL FR BL BR: a rear-biased 4x4, x2 = the per-wheel share
 const BRAKE := 22.0
 const BRAKE_SPLIT := [1.2, 1.2, 0.8, 0.8]
-const STEER_MAX := 0.52        ## rad at a crawl
+const STEER_MAX := 0.64        ## rad at a crawl (Kevin: tighter than the old .52 for the village lane's hairpins, not as sharp as .72)
 const STEER_RATE := 2.0        ## rad/s the wheel turns
 const WHEELBASE := 2.4
 const SLIP_SOFT := 0.12        ## rad of body slip before the slide catch starts helping
@@ -32,6 +32,7 @@ var _heading := 0.0
 var _look := Vector2.ZERO   ## mouse look while driving: yaw, pitch around the car
 var _look_idle := 0.0
 var _cam_pos := Vector3.ZERO
+var _arm := 1.0               ## how far out along its arm the camera sits (pulled in by a bank between it and the car)
 var _vel_s := Vector3.ZERO   ## the car's ground velocity, smoothed per frame for the camera
 @onready var cam: Camera3D = $ChaseCam
 @onready var _wheels: Array = [$FL, $FR, $BL, $BR]
@@ -80,9 +81,10 @@ func interact(p: Node3D) -> void:
 		p.hands.set_shown(false)   # the mittens would hang in the windscreen
 	p.get_node("Shape").set_deferred("disabled", true)
 	_heading = global_rotation.y
-	_cam_pos = global_position + _cam_offset() + Vector3.UP * 1.2
+	_cam_pos = global_position   # the smoothed point the camera orbits (the car, a moment behind)
+	_look = Vector2.ZERO
 	_vel_s = Vector3.ZERO
-	cam.global_position = _cam_pos
+	cam.global_position = _cam_pos + _cam_offset()
 	cam.make_current()
 	gear = 1
 	_set_lights(true)
@@ -122,7 +124,7 @@ func _swing_door() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_look.x = wrapf(_look.x - e.relative.x * 0.003, -PI, PI)
+		_look.x -= e.relative.x * 0.003
 		_look.y = clampf(_look.y + e.relative.y * 0.003, -0.3, 0.9)
 		_look_idle = 0.0
 	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED:
@@ -241,7 +243,7 @@ func _physics_process(dt: float) -> void:
 		braking = b > BRAKE * 0.6 and absf(v) > 0.3
 		if braking != was:
 			_tail_glow()
-		var target := Input.get_axis("right", "left") * STEER_MAX / (1.0 + absf(v) / 8.0)
+		var target := Input.get_axis("right", "left") * STEER_MAX / (1.0 + absf(v) / 11.0)
 		steering = move_toward(steering, target, STEER_RATE * dt)
 		_catch_slide(v)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
@@ -257,25 +259,32 @@ func _physics_process(dt: float) -> void:
 
 
 ## The camera runs every rendered frame off the car's interpolated transform (the physics ticks alone made it stutter).
-## It trails on a soft spring and stays level, so the body's lean and dive show against the horizon.
+## Only the point it orbits is smoothed (a short lag across the ground, a softer one up and down so bumps don't shake it); the
+## mouse turns it round that point 1:1, with no lag. Let go of the mouse and it eases back behind the car the short way round.
+## It stays level, so the body's lean and dive show against the horizon, and it pulls in rather than go into a bank or a hill.
 func _process(dt: float) -> void:
 	if not driving:
 		return
 	var xf := get_global_transform_interpolated()
-	_look_idle += dt   # let go of the mouse for a moment and the view swings back behind the car
-	if _look_idle > 1.5:
-		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
+	_look_idle += dt
+	if _look_idle > 1.2:
+		_look.x = lerp_angle(_look.x, 0.0, 1.0 - exp(-4.0 * dt))
+		_look.y = lerpf(_look.y, 0.0, 1.0 - exp(-4.0 * dt))
 	var fwd := -xf.basis.z
 	# linear_velocity only changes on physics ticks: used raw in the aim it stepped the view every tick (jitter)
-	_vel_s = _vel_s.lerp(Vector3(linear_velocity.x, 0, linear_velocity.z), 1.0 - exp(-5.0 * dt))
+	_vel_s = _vel_s.lerp(Vector3(linear_velocity.x, 0, linear_velocity.z), 1.0 - exp(-9.0 * dt))
 	var spd := _vel_s.length()
 	# the heading follows tighter as the speed rises, so in a bend the car stays framed instead of sliding to the side
-	_heading = lerp_angle(_heading, atan2(-fwd.x, -fwd.z), 1.0 - exp(-(3.0 + spd * 0.3) * dt))
-	var want := xf.origin + _cam_offset()
-	# only a short lag across the ground (a long one on top of the heading's made it swing wide); a softer one up and
-	# down, so bumps and the suspension don't shake the view
-	var flat := Vector2(_cam_pos.x, _cam_pos.z).lerp(Vector2(want.x, want.z), 1.0 - exp(-12.0 * dt))
-	_cam_pos = Vector3(flat.x, lerpf(_cam_pos.y, want.y, 1.0 - exp(-5.0 * dt)), flat.y)
-	cam.global_position = _cam_pos
-	cam.look_at(xf.origin + Vector3(0, 1.1, 0) + _vel_s * 0.12)
-	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * clampf(spd / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-2.0 * dt))
+	_heading = lerp_angle(_heading, atan2(-fwd.x, -fwd.z), 1.0 - exp(-(7.0 + spd * 0.5) * dt))
+	var flat := Vector2(_cam_pos.x, _cam_pos.z).lerp(Vector2(xf.origin.x, xf.origin.z), 1.0 - exp(-25.0 * dt))
+	_cam_pos = Vector3(flat.x, lerpf(_cam_pos.y, xf.origin.y, 1.0 - exp(-10.0 * dt)), flat.y)
+	var aim := _cam_pos + Vector3(0, 1.1, 0)
+	var at := _cam_pos + _cam_offset()
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(aim, at, 1, [get_rid()]))
+	var want := 1.0
+	if hit:   # a bank, a cut or a fence between the car and the camera: come in in front of it at once, ease back out after
+		want = maxf(0.15, (aim.distance_to(hit.position) - 0.3) / aim.distance_to(at))
+	_arm = want if want < _arm else lerpf(_arm, want, 1.0 - exp(-3.0 * dt))
+	cam.global_position = aim + (at - aim) * _arm
+	cam.look_at(aim + _vel_s * 0.12)
+	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * clampf(spd / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))

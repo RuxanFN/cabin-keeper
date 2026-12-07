@@ -13,6 +13,8 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
   Road_terrain     snowy hillside: flat under the road, rising on the right, dropping away on the left by the guardrail
   Road_rail, Road_posts, Road_signs
   RoadPt_000...    empties along the centreline every 2 m (Godot reads the path from these: checks and autopilot)
+  Road_lane, Road_lanetracks*, Road_laneberm, LanePt_000...   the lane from the lookout down to the far village, its centreline every 2 m
+  Road_terrainvalley  terrain near that lane and round the valley floor (has a collider: you can drive and walk down there)
   ParkStart / ParkEnd   empties at the parking spots (right of the road)
   TreeAt_<kind>_<n>     empties where the pines go (kind 1..4); the game plants Tree_pine<kind> there
   Road_terrainfar  terrain more than 26 m from the road (no collider in the game)
@@ -48,6 +50,7 @@ CTRL = [(3, 52, 0), (3, 60, 0), (3, 80, .4), (5, 100, 1.2), (12, 122, 2.2), (24,
         (26, 358, 9.6), (50, 366, 10.4), (74, 372, 11.0), (96, 384, 11.4), (108, 404, 11.6), (110, 430, 11.4), (106, 456, 11.0),
         (100, 482, 10.6), (98, 508, 10.4), (98, 534, 10.4), (98, 546, 10.4)]
 # the beats, in metres along the road
+LANE_J = 166             # the village lane leaves the road's left side here, just past the lookout's fence (see 'the lane down')
 LOOK = (112.0, 160.0)    # the valley lookout: a pull-out on the left, a log fence, a bench, the frozen lake and a far village below
 STEEL = (194.0, 234.0)   # a guardrail on the left over a drop, a snowman beside it
 SNOWMAN_S, HARE_S, SHRINE_S = 206.0, 232.0, 300.0
@@ -119,8 +122,10 @@ def lump(v, f, c, r, rng, flat=.6):   # a faceted snow chunk / rock: a jittered 
         v.append(tuple(c + Vector(d) * r * rng.uniform(.75, 1.25)))
     for a_, b_ in ((0, 2), (2, 1), (1, 3), (3, 0)):
         f.append((b + a_, b + b_, b + 4)); f.append((b + b_, b + a_, b + 5))
-def sweep(name, prof, m, s0=0, s1=None, skip=None, uv=False):
-    """prof(i) -> list of (lateral, dz) left to right at sample i. Returns a mesh object of the strip."""
+def sweep(name, prof, m, s0=0, s1=None, skip=None, uv=False, cl=None):
+    """prof(i) -> list of (lateral, dz) left to right at sample i. Returns a mesh object of the strip.
+    cl = (C, R, S) of another centreline (the village lane); the road's own by default."""
+    C, R, S = cl or (globals()['C'], globals()['R'], globals()['S'])
     s1 = len(S) if s1 is None else s1
     verts, faces = [], []
     rows = []
@@ -177,7 +182,7 @@ def paint():
         t = 14.0
         while t < end:
             seg = rr.uniform(.3, 1.6); t1 = min(t + seg, end)
-            if rr.random() > .3 and w(t) < 2.95 and w(t1) < 2.95 and abs(t - BRIDGE_S) > BRIDGE_HALF:   # none across the pull-outs or the bridge
+            if rr.random() > .3 and w(t) < 2.95 and w(t1) < 2.95 and abs(t - BRIDGE_S) > BRIDGE_HALF and not (sy < 0 and LANE_J - 3 < t < LANE_J + 10):   # none across the pull-outs or the bridge
                 strip(ev, ef, t, t1, sy * 2.72 - .05, sy * 2.72 + .05)
             t += seg + (rr.uniform(.6, 2.2) if rr.random() < .25 else rr.uniform(.02, .1))
     return [mesh_of('Road_marks', dv, df, DASH), mesh_of('Road_edgelines', ev, ef, EDGE)]
@@ -195,13 +200,13 @@ for sd in (-1, 1):
             jit = .08 * math.sin(S[i] * 2.3 + j * 1.9 + sd) if 0 < j < len(BERM) - 1 else 0
             out.append((sd * (w + o), (dz * bh + jit) * k - .05 * (1 - k)))
         return out
-    objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s: abs(s - BRIDGE_S) < BRIDGE_HALF + 1))
+    objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13)))
 cv_, cf_ = [], []
 crng = random.Random(17)
 for s in np.arange(4, LEN - 4, 1.3):
     i = int(s)
     for sd in (-1, 1):
-        if on_bridge(s) or crng.random() < .45 or (sd < 0 and railw(s) > .3): continue
+        if on_bridge(s) or crng.random() < .45 or (sd < 0 and railw(s) > .3) or (sd < 0 and LANE_J - 8 < s < LANE_J + 14): continue
         w = (wR(s) if sd > 0 else wL(s)) + .15
         o = crng.choice((crng.uniform(.25, .45), crng.uniform(1.6, 2.4)))   # tumbled down the inside foot, or off the back
         g = C[i, :2] + R[i] * sd * (w + o); bh = bank_h(s, sd)
@@ -262,6 +267,55 @@ def height_at(x, z):
         out_h = out_h * sm(0, 10, td) + (TH + (.105 if td > 0 else .06)) * (1 - sm(0, 10, td))   # under the street's edge: low enough not to z-fight
     ys = float(sm(SEAM, SEAM + 24, z))
     return yard_h(x, z) * (1 - ys) + out_h * ys - creek_cut(x, z), lat, i
+# ------------------------------------------------------------ the lane down to the far village (Kevin: drive there from the lookout)
+# It leaves the road's left side just past the lookout's fence, runs out along the valley's north rim, zigzags down the wall in
+# two hairpins and meets the village lane at its signpost end (polar 32, 39). Heights follow the ground, smoothed, then capped to LANE_GRADE
+# both ways so the car climbs it; the ground near it is cut and filled to match (height_at below).
+LANE_W = 2.6                 # half its width
+LANE_GRADE = .15
+def bpolar(a, r): a = math.radians(a); return BASIN[0] + math.sin(a) * r, BASIN[1] + math.cos(a) * r
+_lj = [C[LANE_J - 4, :2] - R[LANE_J - 4] * 2.9, C[LANE_J + 3, :2] - R[LANE_J + 3] * 5.0, np.array((38.0, 220.5))]
+def bulb(a, r, rad, cw):   # a hairpin as a round bulb wider than the gap between its legs, so the car makes it in one sweep
+    c = np.array(bpolar(a, r)); ar = math.radians(a); u = np.array((math.sin(ar), math.cos(ar)))
+    t = np.array((math.cos(ar), -math.sin(ar))) if cw else np.array((-math.cos(ar), math.sin(ar)))
+    return [tuple(c + rad * (u * math.cos(math.radians(th)) + t * math.sin(math.radians(th)))) for th in (-25, 30, 90, 150, 205)]
+LCTRL = [tuple(p) for p in _lj] + [bpolar(-30, 63), bpolar(-18, 62), bpolar(-8, 61.5)] + bulb(4, 56.25, 9.5, True) + [   # out along the rim, the first hairpin
+         bpolar(-14, 51), bpolar(-26, 51.5)] + bulb(-42, 46.25, 9.5, False) + [                                         # back along the wall, the second
+         bpolar(-28, 41.5), bpolar(-10, 40), bpolar(8, 38.5), bpolar(22, 38.5), bpolar(32, 39.0)]                        # down onto the shelf to the signpost
+def _resample(P):
+    c = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); s_ = np.arange(0, c[-1], 1.0)
+    return s_, np.stack([np.interp(s_, c, P[:, k]) for k in range(2)], axis=1)
+LS, LC2 = _resample(np.array(catmull([(x, z, 0) for x, z in LCTRL], 24))[:, :2])
+for _ in range(300): LC2[1:-1] = LC2[1:-1] * .5 + (LC2[:-2] + LC2[2:]) * .25   # smoothed: hairpins about 8 m round (the car turns in 4.2 at a crawl, 7 at 5 m/s)
+LS, LC2 = _resample(LC2)
+LT = np.gradient(LC2, axis=0); LT /= np.linalg.norm(LT, axis=1)[:, None]
+LR = np.stack([-LT[:, 1], LT[:, 0]], axis=1)
+_height_at0 = height_at
+_lh = np.array([_height_at0(x, z)[0] for x, z in LC2])
+_lh = np.array([(_lh * np.exp(-((LS - s) / 7.0) ** 2)).sum() / np.exp(-((LS - s) / 7.0) ** 2).sum() for s in LS])   # smoothed
+_lt = _lh.copy()
+_lend = _height_at0(*LC2[-1])[0]   # level with the village lane where it ends
+_lh = np.maximum(np.minimum(_lh, C[LANE_J, 2] - (C[LANE_J, 2] - _lend) * LS / LS[-1]), _lend)   # an even fall from the start: cut through the rim, never climb it
+_lh[-6:] = _lend
+for _ in range(60):   # pin both ends (flush with the road's edge where it leaves), then cap the grade both ways until it settles
+    _lh[:3] = C[LANE_J, 2] - .02
+    for i in range(3, len(_lh)): _lh[i] = min(max(_lh[i], _lh[i - 1] - LANE_GRADE), _lh[i - 1] + LANE_GRADE)
+    for i in range(len(_lh) - 2, 2, -1): _lh[i] = min(max(_lh[i], _lh[i + 1] - LANE_GRADE), _lh[i + 1] + LANE_GRADE)
+print('lane profile (s, ground, lane):', ' '.join('%d:%.1f/%.1f' % (k, _lt[k], _lh[k]) for k in range(0, len(_lh), 10)))
+LC = np.column_stack([LC2, _lh])
+print('village lane %.0f m, %.1f to %.1f, steepest %.0f%%, deepest cut/fill %.1f m' % (LS[-1], _lh[0], _lh[-1],
+      100 * np.abs(np.diff(_lh)).max(), np.abs(_lh - np.array([_height_at0(x, z)[0] for x, z in LC2])).max()))
+def lane_near(x, z):   # (distance from the lane's centreline, its sample)
+    d2 = (LC[:, 0] - x) ** 2 + (LC[:, 1] - z) ** 2; i = int(np.argmin(d2)); return math.sqrt(d2[i]), i
+def height_at(x, z):
+    h, lat, i = _height_at0(x, z)
+    d2 = (LC[:, 0] - x) ** 2 + (LC[:, 1] - z) ** 2; j = int(np.argmin(d2)); d = math.sqrt(d2[j])
+    if j < 4 or d > LANE_W + 14: return h, lat, i   # where it leaves, the road's own ground
+    w = np.exp(-np.maximum(np.sqrt(d2) - d, 0) / 2.5) * np.exp(-d2 / 400)   # every leg near here, the nearest most: between two
+    lh = float((w * LC[:, 2]).sum() / w.sum())                              # legs the ground slopes from one to the other, no step
+    lh = lh * float(sm(LANE_W + .6, LANE_W + 4, d)) + LC[j, 2] * (1 - float(sm(LANE_W + .6, LANE_W + 4, d)))   # level across the lane itself
+    k = float(sm(LANE_W + 14, LANE_W + .6, d))
+    return h * (1 - k) + (lh - .08 - .07 * float(sm(LANE_W + .3, LANE_W - .2, d)) * (1 - float(sm(LS[-1] - 8, LS[-1] - 2, LS[j])))) * k, lat, i   # deeper under the lane: room for tyre tracks
 xs0, xs1 = -70.0, math.ceil(max(C[:, 0].max() + 70, BASIN[0] + BASIN_R + 14) / 2) * 2
 zs0, zs1 = SEAM, C[:, 1].max() + 70
 GR = 2.0
@@ -272,7 +326,7 @@ for i in range(nx):
         x, z = xs0 + i * GR, zs0 + j * GR
         h, _lat, k = height_at(x, z); hv[i, j] = h; dv[i, j] = math.hypot(x - C[k, 0], z - C[k, 1])
         verts.append(B(x, z, h))
-faces, far = [], []
+faces, far, valley = [], [], []
 NEAR = 26.0   # terrain this close to the road gets a collider (Road_terrain); the rest is Road_terrainfar, looks only
 for i in range(nx - 1):
     for j in range(nz - 1):
@@ -280,11 +334,36 @@ for i in range(nx - 1):
         if abs(lx) < 20 - 2.5 and abs(lz) < 15.8 - 2.5: continue   # the street has its own ground; ours runs on under its edge (no seam)
         a, b, c, d = i * nz + j, (i + 1) * nz + j, (i + 1) * nz + j + 1, i * nz + j + 1
         # blender y = -gz, so +j runs toward -y: wind (a, d, c, b) to face up
-        (faces if min(dv[i, j], dv[i + 1, j], dv[i, j + 1], dv[i + 1, j + 1]) < NEAR else far).append((a, d, c, b))
-for nm, fl in (('Road_terrain', faces), ('Road_terrainfar', far)):
+        cx, cz = xs0 + (i + .5) * GR, zs0 + (j + .5) * GR
+        if min(dv[i, j], dv[i + 1, j], dv[i, j + 1], dv[i + 1, j + 1]) < NEAR: faces.append((a, d, c, b))
+        elif lane_near(cx, cz)[0] < 24 or math.hypot(cx - BASIN[0], cz - BASIN[1]) < BASIN_R + 6: valley.append((a, d, c, b))   # you can drive down there
+        else: far.append((a, d, c, b))
+for nm, fl in (('Road_terrain', faces), ('Road_terrainvalley', valley), ('Road_terrainfar', far)):
     me = bpy.data.meshes.new(nm); me.from_pydata(verts, [], fl); me.update()
     terr = bpy.data.objects.new(nm, me); coll().objects.link(terr); me.materials.append(ground)
     objs.append(terr)
+# the village lane: packed snow (mountain_road.gd puts it on shaders/snow_road.gdshader: wheel-polished bands, powder at the
+# edges, sparkle; UV v is the lateral position), low plowed banks (none where it leaves the road), a log fence each side
+LCL = (LC, LR, LS)
+def _under_road(cl, i, lat):   # where it leaves, the part of the lane lying on the road's asphalt drops under it (no slab on the road)
+    if cl[2][i] > 30: return 0.0
+    g = cl[0][i, :2] + cl[1][i] * lat; d2 = ((C[:, :2] - g) ** 2).sum(1); j = int(np.argmin(d2))
+    lat_r = float((g - C[j, :2]) @ R[j]); w = wR(S[j]) if lat_r > 0 else wL(S[j])
+    return -.2 * float(sm(w + 1.2, w + .1, abs(lat_r)))   # tucked under well past the asphalt's edge, so no corner of it pokes through
+objs.append(sweep('Road_lane', lambda i: [(x, _under_road(LCL, i, x)) for x in (-LANE_W, -1.6, -.8, 0, .8, 1.6, LANE_W)], PACK, cl=LCL, uv=True))   # the collider (hidden)
+# what you see: the same strip, fine enough (25 cm along, 8.7 cm across) for snow_road.gdshader to press tyre tracks into it
+LSf = np.arange(0, LS[-1], .25)
+LCf = np.stack([np.interp(LSf, LS, LC[:, k]) for k in range(3)], axis=1)
+LRf = np.stack([np.interp(LSf, LS, LR[:, k]) for k in range(2)], axis=1); LRf /= np.linalg.norm(LRf, axis=1)[:, None]
+_lats = np.linspace(-LANE_W, LANE_W, 61)
+def _lane_end(s): return float(sm(LS[-1] - 8, LS[-1], s))   # the last metres: the lane sinks into the village's snow (no edge)
+objs.append(sweep('Look_lanesnow', lambda i: [(float(x), -.1 * _lane_end(LSf[i]) * (1 - .4 * (abs(x) / LANE_W) ** 2) + _under_road((LCf, LRf, LSf), i, float(x))) for x in _lats], PACK, cl=(LCf, LRf, LSf), uv=True))
+for sd in (-1, 1):
+    def lbprof(i, sd=sd):
+        bh = .55 * bank_h(LS[i] + 50, sd) * float(sm(6, 14, LS[i])) * float(sm(LS[-1], LS[-1] - 12, LS[i]))   # grows from nothing at the road, sinks into the village's snow at the end
+        prof = [(sd * (LANE_W + .1 + o), dz * bh - .06) for o, dz in BERM]
+        return prof if sd > 0 else prof[::-1]
+    objs.append(sweep('Road_laneberm', lbprof, SNOW, s0=5, cl=LCL))
 
 # ------------------------------------------------------------ guardrail, posts, signs: oriented boxes merged into one mesh each
 def obox(v, f, c, fwd, size, up=(0, 0, 1)):
@@ -340,7 +419,7 @@ def rail_runs():   # (s0, s1, side): the steel stretch, the ridge's valley side,
                 if not any(a - 6 < (s0 + S[i]) / 2 < b + 6 and sd == x for a, b, x in runs): runs.append((s0 - 5, S[i] + 5, sd))
     return runs
 RAILS = rail_runs()
-def has_rail(s, sd): return any(a <= s <= b and x == sd for a, b, x in RAILS)
+def has_rail(s, sd): return any(a <= s <= b and x == sd for a, b, x in RAILS) and not (sd < 0 and LANE_J - 8 < s < LANE_J + 16)   # the village lane's mouth stays open
 LOGW, LOGWD, RED = mat('RailLog', 0x6B4E33, .85), mat('RailLogDark', 0x50392A, .9), mat('PoleRed', 0xC23B2E, .6)
 ROCKC, ROCKCD, ICICLE = mat('CutRock', 0x4A5260, .95), mat('CutRockDark', 0x353B46, .95), mat('Icicle', 0xD4E6F4, .25)
 WIRE, INSUL = mat('Wire', 0x2A2A2E, .6), mat('Insulator', 0x5E9C86, .3)
@@ -453,7 +532,7 @@ PLANK, PLANKD = mat('BridgePlank', 0x8A6844, .85), mat('BridgePlankDark', 0x6F52
 # lookout: a split-log fence along the pull-out's edge, posts with snow caps
 fence, fsnow = [], []
 lo, hi = int(LOOK[0]) - 4, int(LOOK[1]) + 4
-posts = list(range(lo, hi + 1, 3))
+posts = list(range(lo, hi + 1, 3))[:-2]   # (its last stretch is the curve into the village lane's fence)
 def fl(s): return -(wL(s) + .55)
 for k, s in enumerate(posts):
     p = at(s, fl(s), -.1)
@@ -466,6 +545,39 @@ for k, s in enumerate(posts):
         a, b = q + Vector((0, 0, 1.07)), p + Vector((0, 0, 1.07))
         fsnow.append(turned('FenceRailSnow', a, b, [(0, .05), (.5, .065), (1, .05)], SNOW, seg=5, smooth=False))
 objs += [join_all(fence, 'Road_fence'), join_all(fsnow, 'Road_fencesnow')]
+# the village lane's fence: the lookout's split-log fence along both sides, just inside the banks, open where it leaves the road
+lfence, lfsnow = [], []
+def lpt(i, lat, dz): g = LC[i, :2] + LR[i] * lat; return Vector(B(g[0], g[1], LC[i, 2] + dz))
+_look_end = at(posts[-1], fl(posts[-1]), -.1)   # the lookout fence's last post: the lane's fence on that side carries on from it
+def _on_road(p):   # a post standing on the road's asphalt where the lane leaves it
+    g = np.array((p.x, -p.y)); d2 = ((C[:, :2] - g) ** 2).sum(1); i = int(np.argmin(d2))
+    return math.sqrt(d2[i]) < max(wL(S[i]), wR(S[i])) + .6
+def _fpts(sd): return [p for p in (lpt(i, sd * (LANE_W + .45), -.12) for i in range(2, len(LS) - 7, 3)) if not _on_road(p)]
+_join_sd = min((-1, 1), key=lambda sd: (_fpts(sd)[0] - _look_end).length)   # never the far side: its rail would cross the lane's mouth
+_look_dir = (_look_end - at(posts[-2], fl(posts[-2]), -.1)).normalized()
+for sd in (-1, 1):
+    pts = _fpts(sd)
+    prev = None
+    if sd == _join_sd:   # the lookout fence sweeps into the lane's as one fluid curve: a cubic leaving the lookout fence's line and
+        # arriving along the lane fence's (both directions matched, long arms), posts every ~2.6 m along it
+        q = pts[6]; qd = (pts[7] - pts[5]).normalized()
+        L = (q - _look_end).length
+        c0, c1 = _look_end + _look_dir * L * .55, q - qd * L * .55
+        def bez(t): return _look_end * (1 - t) ** 3 + c0 * 3 * t * (1 - t) ** 2 + c1 * 3 * t * t * (1 - t) + q * t ** 3
+        dense = [bez(k / 200) for k in range(201)]
+        cl_ = np.concatenate([[0], np.cumsum([(dense[k + 1] - dense[k]).length for k in range(200)])])
+        m = max(1, round(cl_[-1] / 2.6))
+        pts = [dense[int(np.searchsorted(cl_, cl_[-1] * k / m))] for k in range(1, m)] + pts[6:]
+        prev = _look_end
+    for k, p in enumerate(pts):
+        lfence.append(turned('LFencePost', p, p + Vector((0, 0, 1.2)), [(0, .085), (.92, .085), (1, .06)], LOG if k % 2 else LOGD, seg=7, smooth=False))
+        lfsnow.append(ico('LFenceCap', .1, p + Vector((0, 0, 1.19)), SNOW, scale=(1, 1, .45), sub=1))
+        if prev:
+            for y, r in ((.55, .06), (.98, .07)):
+                lfence.append(turned('LFenceRail', prev + Vector((0, 0, y)), p + Vector((0, 0, y)), [(0, r), (1, r * .9)], LOGD if k % 2 else LOG, seg=6, smooth=False))
+            lfsnow.append(turned('LFenceRailSnow', prev + Vector((0, 0, 1.07)), p + Vector((0, 0, 1.07)), [(0, .05), (.5, .065), (1, .05)], SNOW, seg=5, smooth=False))
+        prev = p
+objs += [join_all(lfence, 'Road_lanefence'), join_all(lfsnow, 'Road_lanefencesnow')]
 # the bridge: plank deck flush with the road, three stringers, a trestle in the creek, stone abutments, a post-and-rail parapet
 bridge, bsnow, bstone = [], [], []
 s0, s1 = BRIDGE_S - BRIDGE_HALF, BRIDGE_S + BRIDGE_HALF
@@ -546,7 +658,9 @@ sm_ = []
 for k in range(28):
     k2 = (k + 1) % 28
     for row in range(SR - 1):
-        sf.append((k * SR + row, k2 * SR + row, k2 * SR + row + 1, k * SR + row + 1)); sm_.append(0 if row == 0 else 1)
+        q_ = (k * SR + row, k2 * SR + row, k2 * SR + row + 1, k * SR + row + 1)
+        if row >= 5 and min(lane_near(sv[v_][0], -sv[v_][1])[0] for v_ in q_) < LANE_W + 4: continue   # the lane's cut ground shows there
+        sf.append(q_); sm_.append(0 if row == 0 else 1)
 shore = face_up(mesh_of('Vista_shore', sv, sf, mat('ShoreIce', 0xB9D0E2, .3)))
 shore.data.materials.append(ground)
 for p_, m_ in zip(shore.data.polygons, sm_): p_.material_index = m_
@@ -642,6 +756,7 @@ for bi_, (rad, y0, y1) in enumerate(((680, -60, 25), (950, -40, 45), (1300, -20,
 # props beside the road (mountain_road.gd plants them): PropAt_<kind>_<n>, facing the empty's +Z in Godot
 nprop = {}
 def prop_at(kind, x, z, face, y=None, sc=1.0):
+    if not kind.startswith('v') and kind != 'lamp' and lane_near(x, z)[0] < LANE_W + 4.5: return None   # nothing in the village lane or on its banks
     n = nprop.get(kind, 0); nprop[kind] = n + 1
     if y is None: y = min(height_at(x + dx, z + dz)[0] for dx, dz in ((0, 0), (-1, -1), (1, -1), (-1, 1), (1, 1))) - .04
     e = empty('PropAt_%s_%d' % (kind, n), B(x, z, y)); e.rotation_euler = (0, 0, math.atan2(face[0], face[1])); e.scale = (sc, sc, sc)
@@ -791,6 +906,7 @@ vista.append(face_up(mesh_of('Vista_paths', pv_, pf_, mat('TrailSnow', 0xC9D2E0,
 # wind drifts: long low mounds in the lee of the cabins and along the shore; ground snow so they blend
 dv_, df_ = [], []; drng = random.Random(43)
 def mound(cx, cz, L, Wd, H, ang):
+    if lane_near(cx, cz)[0] < L / 2 + LANE_W + 1: return   # never across the village lane
     ca, sa = math.cos(ang), math.sin(ang); b0 = len(dv_); RN, AN = 4, 12
     dv_.append(B(cx, cz, gy(cx, cz) + H))
     for ri in range(1, RN + 1):
@@ -859,6 +975,8 @@ for _ in range(600):
 # ------------------------------------------------------------ empties: path, parking, trees
 for i in range(0, len(S), 2):
     empty('RoadPt_%03d' % i, B(C[i, 0], C[i, 1], C[i, 2]))
+for i in range(0, len(LS), 2):   # the village lane's centreline (mountain_road.gd lane_path: the --village check drives it)
+    empty('LanePt_%03d' % i, B(LC[i, 0], LC[i, 1], LC[i, 2]))
 def park(name, s):
     i = int(s); g = C[i, :2] + R[i] * (2.8 + PAD / 2 + .55); e = empty(name, B(g[0], g[1], C[i, 2]))
     return e
@@ -901,6 +1019,7 @@ for _ in range(20000):
     # keep the trees thinner right at the road and not on top of one another
     if any(math.hypot(x - tx, z - tz) < (3.2 if woods else 3.8) for tx, tz in treespots): continue
     treespots.append((x, z))
+    if lane_near(x, z)[0] < 7.5: continue   # off the village lane
     e = empty('TreeAt_%d_%03d' % (rng.randint(1, 4), count), B(x, z, h - .05))
     sc = rng.uniform(.4, .7) if rng.random() < .2 else rng.uniform(.8, 1.45)   # a fifth are young trees
     e.rotation_euler = (0, 0, rng.uniform(0, 6.28)); e.scale = (sc, sc, sc * rng.uniform(.92, 1.1))
@@ -922,6 +1041,7 @@ for a0, r0, n, sp in ((58, 63, 6, 6), (84, 68, 8, 7), (108, 63, 6, 6), (131, 55,
         if r < lake_r(math.radians(a)) + 3.5 or any(math.hypot(x - ox, z - oz) < orr + 1.4 for ox, oz, orr in OCC): continue
         if path_d(x, z) < 1.6 or any(math.hypot(x - tx, z - tz) < 2.3 for tx, tz in treespots): continue
         sc = grng.uniform(1.25, 1.5) if lead else (grng.uniform(.45, .65) if grng.random() < .3 else grng.uniform(.75, 1.15))
+        if lane_near(x, z)[0] < 7.5: continue   # off the village lane
         e = empty('TreeAt_%d_g%03d' % (grng.randint(1, 4), ng), B(x, z, gy(x, z) - .05))
         e.rotation_euler = (0, 0, grng.uniform(0, 6.28)); e.scale = (sc, sc, sc * grng.uniform(.92, 1.1))
         treespots.append((x, z)); OCC.append((x, z, .9)); ng += 1; n -= 1; lead = False
@@ -942,6 +1062,7 @@ for _ in range(9000):
     if any(math.hypot(x - ox, z - oz) < orr + 1.6 for ox, oz, orr in OCC) or path_d(x, z) < 1.8: continue
     if any(math.hypot(x - tx, z - tz) < 2.9 for tx, tz in treespots): continue
     sc = vrng.uniform(.45, .7) if vrng.random() < .25 else vrng.uniform(.8, 1.5)
+    if lane_near(x, z)[0] < 7.5: continue   # off the village lane
     e = empty('TreeAt_%d_g%03d' % (vrng.randint(1, 4), ng), B(x, z, (gy(x, z) if r < 62 else h) - .05))
     e.rotation_euler = (0, 0, vrng.uniform(0, 6.28)); e.scale = (sc, sc, sc * vrng.uniform(.92, 1.1))
     treespots.append((x, z)); ng += 1
