@@ -1,7 +1,7 @@
 class_name Sauna
 extends Node3D
 ## The sauna out back and the cold plunge (port PR 17; 1.0 "The sauna out back": SAUNA, updateSauna, saunaPrompt, saunaUse,
-## takeSauna, coldPlunge, wantsSauna). Upgrade `sauna` (Prop_sauna, placed by inn_dress.gd at the pond's west shore). Light its
+## takeSauna, coldPlunge, wantsSauna). Upgrade `sauna` (Prop_barrelsauna, a cedar barrel sauna, placed by inn_dress.gd at the pond's west shore). Light its
 ## stove with a piece of firewood (`n.sauna`, for the night): smoke from the stovepipe, a warm window, the lantern by the door.
 ## E at the door takes a sauna: a fade, then `n.body` 100 and `n.saunaHot` 75 (fire.gd keeps you warm outside while it runs
 ## down). While you are steaming the pond's hole offers the cold plunge (`g.plunges`, `n.cozy` 150). Guests go out for a steam
@@ -36,9 +36,9 @@ func _ready() -> void:
 	inst = self
 	name = "Sauna"
 	inn = get_parent()
-	node = inn.get_node("Model").get_node_or_null("Prop_sauna")
+	node = inn.get_node("Model").get_node_or_null("Prop_barrelsauna")
 	booth = {"i": -1, "sauna": true, "open": 0.0, "want": 0.0, "who": null, "swing": 1.5, "flies": [], "door": null,
-		"A": {"front": world(-0.3, 1.6), "inside": world(-0.3, 0.35), "via": [Vector3(-6.6, 0, 2.2), Vector3(-6.6, 0, -4.2), Vector3(-4.9, 0, -4.3)]}}
+		"A": {"front": world(0.0, 2.0), "inside": world(0.0, 0.2), "via": [Vector3(-6.6, 0, 2.2), Vector3(-6.6, 0, -4.2), Vector3(-4.9, 0, -4.3)]}}
 	if node:
 		booth.door = node.find_child("SaunaDoor", true, false)
 		_dress()

@@ -25,6 +25,8 @@ the game's y and +z.
                     Origin at the middle of the rod. Materials "Curtain", "CurtainD" and "Valance" (the decorating screen).
   Decor_lamp        the fireside nook's reading lamp: turned base and pole, brass collars, pleated drum shade with trim.
                     Origin on the floor under the pole; "LampShade" and "LampBulb" are lit by the game.
+  Decor_candleS/M/L  church candles on brass saucers ("Wick" at the wick tip); Decor_flame the flame for any wick.
+  Decor_garland     the mantel's pine garland with bows, berries and pinecones, origin at the middle bow.
   Decor_woodsled    the wood sled for the yard: curled runners, slatted deck, bunks with stakes and a pull rope. Logs are
                     the game's own Item_log, laid on top. Origin on the ground under the middle.
 """
@@ -456,6 +458,114 @@ for r, z in ((.172, SB_), (.112, ST)):   # trim bands at both rims
 put(lathe('LampFinial', [(.0, 1.385), (.01, 1.39), (.016, 1.41), (.012, 1.43), (.004, 1.445), (.0, 1.45)], BRASS, seg=10, at=A(0, 0, 0), smooth=True), lp)
 put(tube('LampChain', [A(.02, 1.21, 0), A(.024, 1.15, .004), A(.026, 1.09, .004)], .0016, BRASS, seg=4), lp)
 put(lathe('LampChainBead', [(.0, -.012), (.007, -.006), (.007, .0), (.0, .006)], BRASS, seg=8, at=A(.026, 1.085, .004)), lp)
+
+def melt_collar(name, R, top, drips, m, place):
+    """Melted wax round a candle's rim: a thin shell hugging the side from the lip down, deeper where it runs, so each
+    drip is a flat tongue of wax flowing out of the rim with a rounded end, thickest just above its tip. drips:
+    [(angle, length, half-width in radians)]. place(angle, r, z) -> a vertex position."""
+    NA, NV = 96, 14
+    def depth(a):
+        d = .005
+        for (a0, L, w) in drips:
+            u = math.atan2(math.sin(a - a0), math.cos(a - a0)) / w
+            if abs(u) < 1: d += L * (1 - u * u) ** .6
+        return d
+    vs, fs = [], []
+    for i in range(NA):
+        a = i / NA * 2 * math.pi; D = depth(a)
+        vs.append(place(a, R * .86, top + .0015))                      # over the lip, toward the pool
+        for j in range(NV + 1):
+            v = j / NV; th = .0028 * (.55 + .7 * v ** 2) * math.sqrt(max(0, 1 - v ** 10))
+            vs.append(place(a, R + th, top + .001 - v * D))
+    C = NV + 2
+    for i in range(NA):
+        for j in range(C - 1):
+            a0, a1 = i * C + j, ((i + 1) % NA) * C + j
+            fs.append((a0, a0 + 1, a1 + 1, a1))
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
+    for p_ in o.data.polygons: p_.use_smooth = True
+    return o
+
+# ---- mantel and windowsill candles: chubby church candles in three heights on little brass saucers, each with a melted
+#      lip, a pool, a few wax runs and a curled wick (Decor_candleS/M/L, .12/.15/.18 m of wax). Decor_flame is the flame
+#      the game sets on any wick: a teardrop "Flame" round a brighter "FlameCore", origin at the wick tip.
+import random as _crnd
+WAXC, WAXD, WICK = mat('CandleWax', 0xF4E6C6, .6), mat('CandleDrip', 0xF8EDD6, .55), mat('CandleWick', 0x1F1A18, .8)
+def join_as(objs, name):
+    for o in bpy.context.selected_objects: o.select_set(False)
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); j = bpy.context.active_object; j.name = name; return j
+for k_, (nm, H) in enumerate((('Decor_candleS', .12), ('Decor_candleM', .15), ('Decor_candleL', .18))):
+    x0 = 24.0 + k_ * .4; A = GA(x0); cn = item(nm, x0); parts = []
+    parts.append(lathe('CandleSaucer', [(.0, 0), (.042, 0), (.05, .004), (.052, .01), (.047, .012), (.04, .007), (.0, .007)], BRASS, seg=28, at=A(0, 0, 0)))
+    R = .03 + H * .04
+    prof = [(.0, .007), (R, .007), (R * 1.02, .02), (R * 1.02, H - .012), (R * .98, H - .004), (R * .88, H + .002), (R * .74, H - .001), (R * .45, H - .006), (.0, H - .007)]
+    parts.append(lathe('CandleBody', prof, WAXC, seg=30, at=A(0, 0, 0), smooth=True))
+    rs = _crnd.Random(7 + k_)
+    drips = [(rs.uniform(0, 2 * math.pi), rs.uniform(.015, .03 + H * .25), rs.uniform(.2, .32)) for d in range(4 + k_)]
+    parts.append(melt_collar('CandleMelt', R * 1.02, H - .004, drips, WAXD, lambda a, r, z: A(math.cos(a) * r, z, math.sin(a) * r)))
+    parts.append(tube('CandleWick', [A(0, H - .007, 0), A(.001, H + .004, 0), A(.004, H + .011, 0)], .0013, WICK, seg=5))
+    for o in parts: select_only(o); bpy.ops.object.shade_smooth()
+    put(join_as(parts, nm + '_mesh'), cn)
+    put(empty('Wick', A(.004, H + .011, 0)), cn)
+x0 = 25.6; A = GA(x0); fl = item('Decor_flame', x0)
+FLAME, FCORE = mat('Flame', 0xFFB84A, .3), mat('FlameCore', 0xFFF2C8, .3)
+put(lathe('Flame', [(.0, -.002), (.007, .002), (.011, .01), (.01, .02), (.006, .03), (.002, .038), (.0, .042)], FLAME, seg=12, at=A(0, 0, 0), smooth=True), fl)
+put(lathe('FlameCore', [(.0, .0), (.004, .004), (.005, .01), (.003, .017), (.0, .021)], FCORE, seg=10, at=A(0, 0, 0), smooth=True), fl)
+
+# ---- the mantel garland: a full pine rope swagged in four drapes between five red velvet bows, thick with needle sprigs
+#      in three greens, cranberry clusters, little pinecones at the low points and a few gold beads. Origin at the middle
+#      bow's knot; it spans x -1.35..1.35 and hangs toward -y, lying against the mantel front (+z out).
+x0 = 27.0; A = GA(x0); ga = item('Decor_garland', x0)
+GN = [mat('GarlandNeedle%d' % i, c, .9) for i, c in enumerate((0x2F5D3A, 0x3B6E47, 0x24492E))]
+BOWR, BOWD, BERRYR, CONE, GOLD = mat('GarlandBow', 0xB0262A, .55), mat('GarlandBowDark', 0x861C20, .6), mat('GarlandBerry', 0xC8312B, .35), mat('GarlandCone', 0x6B4528, .85), mat('GarlandGold', 0xD9B04A, .3)
+ANCH = [-1.35, -.675, 0.0, .675, 1.35]; SAG = .11
+def rope(t):   # t 0..1 across the mantel -> a point on the swag
+    xx = -1.35 + t * 2.7; seg_ = min(3, int(t * 4)); f = t * 4 - seg_
+    return Vector((xx, -SAG * math.sin(math.pi * f), 0))
+gr = random.Random(11) if 'random' in globals() else __import__('random').Random(11)
+vs, fs, fm = [], [], []
+N = 260
+for i in range(N + 1):
+    c = rope(i / N)
+    for j in range(7):   # needle sprigs: thin four-sided spikes bristling round the rope, more of them toward the front
+        a = gr.uniform(-math.pi * .9, math.pi * .9); u = Vector((0, math.cos(a), math.sin(a)))
+        d = (u + Vector((gr.uniform(-.6, .6), gr.uniform(-.2, .2), 0))).normalized()
+        L = gr.uniform(.045, .075); w = .006
+        base = c + u * .012; tip = base + d * L
+        side = d.cross(Vector((1, 0, 0)) if abs(d.x) < .9 else Vector((0, 1, 0))).normalized(); up_ = d.cross(side).normalized()
+        b0 = len(vs)
+        for (s1, s2) in ((1, 0), (0, 1), (-1, 0), (0, -1)): vs.append(tuple(base + side * w * s1 + up_ * w * s2))
+        vs.append(tuple(tip))
+        for q in range(4): fs.append((b0 + q, b0 + (q + 1) % 4, b0 + 4)); fm.append(gr.randrange(3))
+me = bpy.data.meshes.new('GarlandNeedles'); me.from_pydata([A(*v) for v in vs], [], fs); me.update()
+needles = bpy.data.objects.new('GarlandNeedles', me); coll().objects.link(needles)
+for m_ in GN: needles.data.materials.append(m_)
+for pi_, p_ in enumerate(needles.data.polygons): p_.material_index = fm[pi_]
+parts = [needles, tube('GarlandRope', [A(*rope(i / 80)) for i in range(81)], .022, GN[2], seg=8)]
+for i in range(28):   # cranberry clusters, three berries each
+    c = rope(gr.uniform(.02, .98)); a = gr.uniform(-1.2, 1.2)
+    for b in range(3):
+        o = Vector((gr.uniform(-.015, .015), math.cos(a) * .04 + gr.uniform(-.01, .01), math.sin(a) * .03 + .035))
+        parts.append(ico('GarlandBerry', .011, A(*(c + o)), BERRYR, sub=1))
+for i in range(14):   # gold beads
+    c = rope(gr.uniform(.03, .97)); parts.append(ico('GarlandBead', .008, A(c.x, c.y + .02, .045), GOLD, sub=1))
+for f in (.125, .375, .625, .875):   # a pinecone pair at each low point
+    c = rope(f)
+    for sd in (-1, 1):
+        cp = c + Vector((sd * .03, -.045, .03))
+        for r_ in range(5):   # stacked scale rings, widest a third of the way down
+            rr = .018 * math.sin(math.pi * (r_ + .6) / 5.6) + .004
+            parts.append(lathe('GarlandCone', [(.0, -.006), (rr, -.002), (rr * .7, .006), (.0, .008)], CONE, seg=7, at=A(cp.x, cp.y - r_ * .011, cp.z)))
+for xx in ANCH:   # velvet bows: two loops, two forked tails and a knot
+    c = Vector((xx, .01, .03))
+    for sd in (-1, 1):
+        lp = torus('GarlandBowLoop', .03, .011, A(c.x + sd * .034, c.y + .004, c.z), BOWR, rot=(math.pi / 2, sd * .45, 0), seg=12, ring=6)
+        lp.scale = (1.0, 1.0, .65); parts.append(lp)
+        parts.append(box('GarlandBowTail', (.022, .006, .085), A(c.x + sd * .022, c.y - .055, c.z - .004), BOWD, rot=(math.radians(-8), 0, sd * .3), bevel=.002))
+    parts.append(ico('GarlandBowKnot', .016, A(c.x, c.y, c.z + .006), BOWR, scale=(1.1, 1.0, .9), sub=2))
+put(join_as(parts, 'GarlandAll'), ga)
 
 # ======================================================================================================== export
 VIEW = {'Decor_gramophone': (1.0, -.55, .25)}

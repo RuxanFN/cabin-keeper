@@ -17,11 +17,11 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var keep_n: Dictionary = GameState.n
 	GameState.g = GameState.fresh_game()
 	GameState.g.night = 2
-	GameState.g.up = {"potty2": 1, "sauna": 1, "telescope": 1, "icehut": 1}
+	GameState.g.up = {"potty2": 1, "sauna": 1, "telescope": 1}
 	GameState.n = GameState.fresh_night()
 	inn.dress.refresh()
 	var nodes: Array = []
-	for n in [Potties.new(), Sauna.new(), Scope.new(), IceHut.new()]:   # mountain_inn.gd adds these in the game; this scene has none
+	for n in [Potties.new(), Sauna.new(), Scope.new()]:   # mountain_inn.gd adds these in the game; this scene has none
 		inn.add_child(n)
 		nodes.append(n)
 	var gs := Guests.new(inn, false)
@@ -77,8 +77,8 @@ func _run(gs: Guests) -> String:
 	var pot: Potties = _inn.get_node_or_null("Potties")
 	var sau: Sauna = _inn.get_node_or_null("Sauna")
 	var sco: Scope = _inn.get_node_or_null("Scope")
-	if pot == null or sau == null or sco == null or _inn.get_node_or_null("IceHut") == null:
-		return "Potties, Sauna, Scope or IceHut is missing under the inn"
+	if pot == null or sau == null or sco == null:
+		return "Potties, Sauna or Scope is missing under the inn"
 	if pot.booths.size() != 2:
 		return "%d porta-potty booths found, wanted 2" % pot.booths.size()
 	var n: Dictionary = GameState.n
@@ -99,7 +99,7 @@ func _run(gs: Guests) -> String:
 	GameState.g.up["potty2"] = 1
 	# ---- the sauna: a log lights the stove (not without one), then a guest goes out for a steam
 	n["wood"] = 0
-	_player.global_position = _inn.to_global(Sauna.world(-0.3, 2.0))
+	_player.global_position = _inn.to_global(Sauna.world(0.0, 2.1))
 	if not sau._prompt().begins_with("E: light the sauna stove"):
 		return "sauna prompt without a stove was '%s'" % sau._prompt()
 	sau.use()
@@ -170,11 +170,6 @@ func _run(gs: Guests) -> String:
 		return "the plunge did not land (plunges %s, steam %s, cozy %s, body %s)" % [GameState.g.plunges, n.saunaHot, n.cozy, n.body]
 	if c.prompt_for(_player) != "":
 		return "the plunge is still offered after the steam is gone"
-	# ---- the ice hut puffs
-	var hut: IceHut = _inn.get_node("IceHut")
-	await get_tree().process_frame
-	if hut._smoke == null or not hut._smoke.emitting:
-		return "the ice hut's stovepipe is not smoking"
 	# ---- the telescope
 	NightClock.hold = 23.0
 	NightSky.cloud_hold = 0.0
@@ -219,5 +214,5 @@ func _run(gs: Guests) -> String:
 		return "standing up did not give the view back (seated %s, fov %.1f)" % [_player.seated, cam.fov]
 	if sco._sky.visible:
 		return "the constellations still show by eye, out of the telescope"
-	print("outbuildings ok: potty trip, sauna steam, plunge, ice hut smoke, constellation %s found" % key)
+	print("outbuildings ok: potty trip, sauna steam, plunge, constellation %s found" % key)
 	return ""

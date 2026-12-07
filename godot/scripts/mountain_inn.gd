@@ -17,7 +17,7 @@ func _ready() -> void:
 	add_child(NightFlow.new())   # the night's plan and events, the door sign, bed, morning (port PR 9)
 	var chopping := Chopping.new()    # port PR 5: woodpile, block, yard pines (none in the wagon's bay); the porch and path snow
 	chopping.clear_of = [$Inn.to_local(BAY)]
-	for node in [chopping, PorchSnow.new(), Pond.new(), Potties.new(), Sauna.new(), Scope.new(), IceHut.new()]:   # + the pond and fishing (port PR 16)
+	for node in [chopping, PorchSnow.new(), Pond.new(), Potties.new(), Sauna.new(), Scope.new()]:   # + the pond and fishing (port PR 16)
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 	add_child(Guests.new($Inn))   # tonight's guests (port PR 6)
@@ -97,7 +97,6 @@ func _ready() -> void:
 				["up_telescope.png", Vector3(-1.2, 1.6, 9.6), Vector3(-3.1, 1.1, 7.9), 8.3],
 				["up_sled.png", Vector3(0.3, 1.5, 9.0), Vector3(-0.35, 0.5, 6.55), 8.6],
 				["up_innsign.png", Vector3(1.0, 1.7, 13.2), Vector3(3.6, 1.5, 10.9), 8.9],
-				["up_icehut.png", Vector3(-1.5, 1.8, -8.6), Vector3(-1.5, 1.0, -12.3), 9.2],
 				["up_sauna.png", Vector3(-2.5, 1.8, -3.6), Vector3(-6.5, 1.0, -6.0), 9.5],
 			]
 			get_tree().create_timer(9.8).timeout.connect(board.open)

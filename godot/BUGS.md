@@ -215,3 +215,13 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [x] No count of guests still to come: a row under the coins in `HudTop` ("1 of 3 guests still to come", "All 3 guests are in"). Rendered.
 - [x] Ice-fishing hut remodelled (`build_props.py` Prop_icehut): board-and-batten shanty on sled runners, corrugated tin gable roof with snow and icicles, plank door, warm window, stovepipe, tip-up flag, bucket and auger. Rendered with smoke (`--outbuilding-shots`).
 - [x] New doghouse (`Prop_doghouse`): red clapboard, arched doorway with trim, shingled roof with snow, name board, straw and a blanket inside, bowl and bone; placed by the east wall (`outside_props.gd`). Rendered.
+
+## Sauna, ice hut gone, pillows, shrubs, candles, garland, chest, axe (2026-12-06)
+- [x] Sauna remodelled as a barrel sauna (`Prop_barrelsauna` in `build_props.py`; 1.0 keeps `Prop_sauna`): 30 staves with three bands on cradles, a round back window, a stoop with posts and a step, a sign and lamp by the door, a planked door with a Z brace and porthole, stovepipe with smoke, bench with bucket and ladle, log stack, drifts. The doorway is 1.9 m (the keeper is 1.7 m). `sauna.gd` uses it. Rendered with `--outbuilding-shots`; door swing not looked at in a render, `--check` (outbuildings) passes.
+- [x] Ice-fishing hut by the pond removed from 2.0 (`icehut.gd`, its upgrade, PLACES row and QA rows). 1.0 still has it. `check_upgrades.gd` now expects 40 upgrades and 2040 coins.
+- [x] Pillows looked like an optical illusion: the `bed_quilt.gd` pillow mesh was wound inside out, so the far side showed through. Winding fixed, plain domed shape with a darker seam. Rendered.
+- [x] Shrubs remodelled (`Prop_shrub`): noise-lumped leafy domes in three greens, snow pillows on top, red berry triples, twigs and a snow skirt. Rendered.
+- [x] Candles remodelled: mantel and windowsill candles are `Decor_candleS/M/L` (brass saucer, chubby wax body, wax that runs down from the rim in flat tongues, curled wick) with a `Decor_flame` set on each wick; the table candle (`Item_candle`) is a brass chamberstick with the same drips. The bead drips are gone. Rendered.
+- [x] Mantel garland remodelled (`Decor_garland`): needle sprigs in three greens on a four-swag rope, cranberries, gold beads, pinecones and five velvet bows. Rendered.
+- [x] Clothes poking out of the supply chest: lid shut, quilts and scarf removed, two iron bands over the lid; the quilt stack beside it moved 15 cm clear. Rendered.
+- [x] Axe: red stripes and bolts removed (red band, dimples, stamps, collar rivet). Seen in a Blender preview only, not in game.

@@ -16,7 +16,7 @@ func _snap(name: String) -> void:
 func _ready() -> void:
 	var inn: Node3D = get_parent().get_node("Inn")
 	var player: Node3D = get_parent().get_node("Player")
-	GameState.g.up = {"potty2": 1, "sauna": 1, "telescope": 1, "icehut": 1}
+	GameState.g.up = {"potty2": 1, "sauna": 1, "telescope": 1}
 	inn.dress.refresh()
 	GameState.n["day"] = 20.0
 	GameState.n["sauna"] = true
@@ -38,7 +38,6 @@ func _ready() -> void:
 		["out_potty_top.png", Vector3(-7.6, 3.0, 4.2), Vector3(-5.1, 2.0, 2.2)],
 		["out_sauna.png", Vector3(-2.5, 1.8, -3.6), Vector3(-6.5, 1.0, -6.0)],
 		["out_sauna_door.png", Vector3(-3.6, 1.6, -5.9), Vector3(-6.0, 1.0, -6.3)],
-		["out_icehut.png", Vector3(-1.5, 1.8, -8.6), Vector3(-1.5, 1.2, -12.3)],
 		["out_telescope.png", Vector3(-1.2, 1.6, 9.6), Vector3(-3.1, 1.1, 7.9)],
 	]
 	for v in views:

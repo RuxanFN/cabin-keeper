@@ -41,7 +41,7 @@ func _snap(name: String) -> void:
 func _ready() -> void:
 	await get_tree().create_timer(3.0).timeout
 	var inn: Node3D = get_parent().get_node("Inn")
-	for extra in ["Bonfire", "Sauna", "Potties", "Chopping", "IceHut", "Scope", "Model/Prop_sauna", "Model/Prop_portapotty"]:
+	for extra in ["Bonfire", "Sauna", "Potties", "Chopping", "Scope", "Model/Prop_barrelsauna", "Model/Prop_portapotty"]:
 		var e := inn.get_node_or_null(extra)
 		if e is Node3D:
 			var gp: Vector3 = e.global_position
@@ -344,6 +344,13 @@ func _ready() -> void:
 			var wb: AABB = inn.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
 			if wb.intersects(box):
 				print("QA INBOX %s %s" % [m.get_path(), wb])
+	if OS.get_environment("QA_FIND") != "":   # every node matching a name pattern: path, shown or not, where
+		for fnode in get_tree().root.find_children(OS.get_environment("QA_FIND"), "", true, false):
+			print("QA FIND %s shown %s at %s" % [fnode.get_path(), fnode.is_visible_in_tree() if fnode is Node3D else "-", inn.to_local(fnode.global_position) if fnode is Node3D else "-"])
+	for hn in OS.get_environment("QA_HIDE").split(",", false):   # hide named nodes, to see what is under them
+		var hnode := inn.find_child(hn, true, false) as Node3D
+		if hnode:
+			hnode.visible = false
 	if OS.get_environment("QA_NOSHADOW") != "":   # that light's shadows off, to tell a shadow from a dark material
 		(inn.find_child(OS.get_environment("QA_NOSHADOW"), true, false) as Light3D).shadow_enabled = false
 	if OS.get_environment("QA_MESHES") != "":   # each mesh under a node: its layers, mirroring and mean world normal (which way it faces)

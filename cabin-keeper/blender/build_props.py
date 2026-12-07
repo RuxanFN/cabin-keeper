@@ -14,7 +14,7 @@ Blender Z up; glTF export turns +Z into the game's up and -Y into the game's +Z 
   Outside props (see the "outside of the cabin" block): Prop_rocker, Prop_bootmat, Prop_feeder ("FeederSeed"),
   Prop_firepit ("PitFlame", "PitSeat0..2"), Prop_boulder1..3, Prop_shrub, Prop_signpost, Prop_icehut ("HutSmoke"),
   Prop_icicles (4.4 m strip), Prop_chimes ("Chime0..4"), Prop_sled, Prop_bird ("WingL/R", "Head", "Tail"), Prop_hare ("Head"),
-  Prop_telescope ("ScopeEye" at the eyepiece), Prop_sauna ("SaunaDoor" hinge pivot, "SaunaSmoke", "SaunaSteam", "SaunaLamp"), Prop_doghouse.
+  Prop_telescope ("ScopeEye" at the eyepiece), Prop_sauna ("SaunaDoor" hinge pivot, "SaunaSmoke", "SaunaSteam", "SaunaLamp"), Prop_doghouse, Prop_barrelsauna (2.0's sauna: the same named parts as Prop_sauna).
 """
 import bpy, math, os, sys, random
 from mathutils import Vector
@@ -401,14 +401,40 @@ x = 20
 b2 = item('Prop_boulder2', x); rocks(b2, x, ((0, 0, .28, 1.3, 1.0, .7, .5), (.3, .08, .17, 1.0, 1.0, .8, 1.4)), ROCKD)
 x = 22
 b3 = item('Prop_boulder3', x); rocks(b3, x, ((-.55, 0, .3, 1.1, 1.0, .85, .2), (.1, .1, .5, 1.2, 1.1, .9, 1.3), (.72, -.08, .24, 1.0, 1.0, .8, 2.5), (.05, -.42, .2, 1.0, 1.0, .7, .7)), ROCK)
+def join_as(objs, name):
+    for o in bpy.context.selected_objects: o.select_set(False)
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); j = bpy.context.active_object; j.name = name; return j
 x = 25
 sh = item('Prop_shrub', x)
-LUMPS = ((0, 0, .3, .36, 1.0, .85), (.36, .1, .22, .27, 1.0, .85), (-.34, -.08, .24, .29, 1.0, .85), (.1, .27, .26, .24, 1.0, .85), (-.12, -.26, .22, .22, 1.0, .85), (.04, -.02, .5, .24, 1.0, .85), (.3, -.24, .2, .2, 1.0, .85))
-for i, (dx, dy, dz, r, sx_, sz_) in enumerate(LUMPS):   # faceted clumps, like the game's pines: dark and mid greens, a cap of snow on the upper ones
-    put(ico('ShrubClump', r, (x + dx, dy, dz), BUSH if i % 2 else BUSHD, scale=(sx_, sx_, sz_), sub=1, rot=(0, 0, i * 1.7)), sh)
-    if dz > .2 and i != 6: put(ico('ShrubSnow', r * .62, (x + dx, dy, dz + r * .62), SNOWW, scale=(1.0, 1.0, .45), sub=1, rot=(0, 0, i)), sh)
-for k, (dx, dy, dz) in enumerate(((.18, -.3, .38), (-.2, -.28, .3), (.4, -.12, .26), (-.42, -.1, .22), (.0, -.34, .2), (.3, -.3, .2))):
-    put(ico('ShrubBerry', .028, (x + dx, dy, dz), BERRY, sub=1), sh)
+# a plump, rounded juniper bush: overlapping leafy domes (icospheres pushed in and out with noise, so the outline is
+# bumpy like foliage), three greens with lighter tips on the top lumps, clusters of red berries tucked in the front, soft
+# snow pillows sitting in the hollows on top, a couple of bare twigs and a little snow skirt round the foot
+from mathutils import noise as _sn
+BUSHL = mat('ShrubLight', 0x4F7D4E, .95)
+def leafy(name, r, c, m, scale, seed, amp=.13):
+    o = ico(name, r, c, m, scale=scale, sub=3)
+    for v in o.data.vertices:
+        d = v.co.copy(); n = d.normalized()   # local to the lump's centre (ico keeps its location)
+        v.co = d * (1 + amp * _sn.noise(n * 3.2 + Vector((seed, seed * .7, 0))) + amp * .5 * _sn.noise(n * 7 + Vector((0, seed, 0))))
+    o.data.update(); return o
+LUMPS = ((0, .02, .32, .38, BUSH), (.34, .06, .25, .29, BUSHD), (-.33, -.02, .26, .3, BUSHD), (.12, .22, .3, .27, BUSH),
+         (-.14, -.2, .24, .25, BUSHL), (.03, -.04, .52, .26, BUSHL), (.26, -.2, .2, .22, BUSH), (-.2, .2, .28, .24, BUSH))
+parts = []
+for i, (dx, dy, dz, r, m) in enumerate(LUMPS):
+    parts.append(leafy('ShrubClump', r, (x + dx, dy, dz), m, (1.0, 1.0, .88), i * 1.3))
+    if dz > .25:   # a soft pillow of snow on the upper lumps, sunk into the foliage
+        parts.append(leafy('ShrubSnow', r * .6, (x + dx * 1.02, dy, dz + r * .64), SNOWW, (1.0, 1.0, .42), i * 2.1 + 5, amp=.06))
+for k, (dx, dy, dz) in enumerate(((.16, -.31, .4), (-.22, -.28, .3), (.42, -.14, .27), (-.44, -.1, .22), (.02, -.34, .2), (.32, -.3, .18), (-.05, -.29, .52))):
+    for b in range(3):   # berries in threes
+        a = b * 2.1 + k
+        parts.append(ico('ShrubBerry', .024, (x + dx + math.cos(a) * .022, dy - .012, dz + math.sin(a) * .022), BERRY, sub=2))
+for (dx, dy, a) in ((.45, .05, .5), (-.47, .1, 2.6)):   # bare twigs poking out low
+    parts.append(tube('ShrubTwig', [(x + dx, dy, .12), (x + dx + math.cos(a) * .1, dy + math.sin(a) * .05, .2), (x + dx + math.cos(a) * .16, dy + math.sin(a) * .08, .3)], .008, WDD, seg=5))
+parts.append(blob('ShrubSkirt', [{'co': (x + a_, b_, 0), 'r': r_, 'size': (2.2, 1.8, .4)} for (a_, b_, r_) in ((0, -.3, .2), (.4, -.15, .16), (-.4, -.1, .17), (.2, .3, .15))], SNOWW, res=.02, ratio=.4))
+for o in parts:
+    if o.name.startswith('ShrubSnow') or o.name.startswith('ShrubBerry'): select_only(o); bpy.ops.object.shade_smooth()
+put(join_as(parts, 'ShrubAll'), sh)
 
 # ---- signpost out in the yard: a post with two carved arrow boards, snow on top and on the boards
 x = 28
@@ -977,6 +1003,123 @@ for sd in (-1, 1):
 out.append(blob('DogDrift', [{'co': (x + a_, b_, 0), 'r': r_, 'size': (2.6, 1.5, .45)} for (a_, b_, r_) in ((-.2, KD / 2 + .1, .2), (.25, KD / 2 + .08, .18), (KW / 2 + .08, .2, .17), (-KW / 2 - .08, -.15, .18))], SNOWW, res=.02, ratio=.4))
 put(join_as(body, 'DogBody'), dh); put(join_as(rf, 'DogRoof'), dh); put(join_as(out, 'DogYard'), dh)
 
+# ---- 2.0's sauna: a cedar barrel sauna on two cradles. Staves run front to back round the barrel, held by three
+#      black steel bands, and reach past the front wall into a little hood over a plank stoop. The front end is vertical
+#      boards with a full-height door (1.9 m, the keeper is 1.7) with a round warm porthole ("SaunaWindow"), a carved
+#      SAUNA board, a lantern hook left of the door ("SaunaLamp"); the door is on a pivot at its right edge ("SaunaDoor"),
+#      swinging out to the right. A stovepipe rises from the back of the barrel ("SaunaSmoke"), "SaunaSteam" marks the
+#      doorway. Outside: a bench with a bucket and ladle on the left, split logs stacked along the right, snow on top.
+#      Faces -Y (the game's +Z). 1.0 keeps its log Prop_sauna.
+x = 74
+bs = item('Prop_barrelsauna', x)
+CED, CED2, CEDE = mat('BarrelCedar', 0xC08A55, .8), mat('BarrelCedar2', 0xAD7746, .8), mat('BarrelEnd', 0xD7A873, .8)
+BAND, PANE3, INS = mat('BarrelBand', 0x26221F, .45), mat('SaunaWindow', 0xFFC878, .4), mat('BarrelInside', 0x3A2416, 1.0)
+BR, BZ = 1.15, 1.45                # barrel radius and the height of its axis
+YF, YB, YH = -1.1, 1.15, -1.48     # the front wall, the back wall, the front tip of the hood
+FL = .55                           # the floor inside
+DW, DTP = .72, FL + 1.9            # door width and top
+shell, ends, door, yard = [], [], [], []
+NS = 30
+for k in range(NS):   # staves, alternating tones, each a slightly bevelled board round the circle
+    a = (k + .5) / NS * 2 * math.pi; w = 2 * math.pi * BR / NS * .97
+    shell.append(box('BarrelStave', (w, YB - YH + .06, .06), (x + math.cos(a) * BR, (YB + YH) / 2, BZ + math.sin(a) * BR), CED if k % 2 else CED2, rot=(0, -a + math.pi / 2, 0), bevel=.01))
+for yy in (YH + .18, (YF + YB) / 2, YB - .14):   # steel bands
+    shell.append(torus('BarrelBand', BR + .035, .016, (x, yy, BZ), BAND, rot=(math.pi / 2, 0, 0), seg=40, ring=5))
+# the inside: a dark lining, a slatted floor and a bench along the back (seen through the open door)
+shell.append(turned('BarrelLining', (x, YF + .05, BZ), (x, YB - .05, BZ), [(0, BR - .04), (1, BR - .04)], INS, seg=30, smooth=False))
+for i in range(7): shell.append(box('BarrelFloor', (.24, YB - YF - .1, .03), (x - .78 + i * .26, (YF + YB) / 2, FL - .015), CED2))
+shell.append(box('BarrelBench', (1.6, .45, .05), (x, YB - .35, FL + .55), CED, bevel=.01))
+shell.append(box('BarrelBenchFront', (1.6, .03, .5), (x, YB - .57, FL + .3), CED2))
+# the cradles: two curved saddles under the barrel
+cr = [(-.95, 0), (.95, 0), (.95, .32)] + [(xx, BZ - math.sqrt(BR * BR - xx * xx) - .01) for xx in [.9 - i * .15 for i in range(13)]] + [(-.95, .32)]
+for yy in (YF + .25, YB - .25):
+    o = xz_wall('BarrelCradle', cr, yy, .12, WDD); o.location.x += x; shell.append(o)
+# the front wall: vertical boards inside the circle, round the doorway; the back wall the same, with a round window
+def disc(n, r):
+    return [(r * math.cos(t / n * 2 * math.pi), BZ + r * math.sin(t / n * 2 * math.pi)) for t in range(n)]
+DX0, DX1 = -DW / 2, DW / 2
+RW = BR - .02
+circ = disc(40, RW)
+# the front: round the circle from the door's right foot, over the top, to its left foot, then up and over the doorway
+a1 = math.atan2(-math.sqrt(RW * RW - DX1 * DX1), DX1); a0 = math.pi - a1   # a0 > a1 the long way round, through the top
+fo = [(RW * math.cos(a1 + t / 36 * ((a0 - a1) % (2 * math.pi))), BZ + RW * math.sin(a1 + t / 36 * ((a0 - a1) % (2 * math.pi)))) for t in range(37)]
+fw = xz_wall('BarrelFront', fo + [(DX0, DTP), (DX1, DTP)], YF, .06, CEDE)
+fw.location.x += x; ends.append(fw)
+zf = BZ - math.sqrt(RW * RW - DX1 * DX1)
+ends.append(box('BarrelSill', (DW + .02, .08, FL - zf + .02), (x, YF, (zf + FL) / 2), CEDE))   # under the door, down to the circle
+bw = xz_wall('BarrelBack', circ, YB, .06, CEDE); bw.location.x += x; ends.append(bw)
+for sy, yy in ((-1, YF - .035), (1, YB + .035)):   # board lines down both ends
+    for i in range(-8, 9):
+        px = i * .13; h = math.sqrt(max(0, (BR - .05) ** 2 - px * px))
+        if h < .1: continue
+        z0, z1 = BZ - h, BZ + h
+        segs = [(z0, z1)]
+        if sy < 0 and DX0 - .04 < px < DX1 + .04: segs = [(z0, FL - .02), (DTP + .08, z1)]
+        for (a_, b_) in segs:
+            if b_ - a_ > .05: ends.append(box('BarrelBoardLine', (.012, .012, b_ - a_), (x + px, yy, (a_ + b_) / 2), mat('BarrelBoardGap', 0x8C5E36, .9)))
+# the back's round window
+ends.append(cone('BarrelBackWin', .2, .2, .02, (x, YB + .04, BZ + .25), PANE3, verts=20, rot=(math.pi / 2, 0, 0)))
+ends.append(torus('BarrelBackWinRim', .21, .03, (x, YB + .05, BZ + .25), WDD, rot=(math.pi / 2, 0, 0), seg=20, ring=6))
+# door frame and the stoop
+for xx in (DX0 - .035, DX1 + .035): ends.append(box('BarrelDoorFrame', (.07, .1, DTP - FL + .04), (x + xx, YF - .03, (FL + DTP) / 2 + .02), WDD, bevel=.006))
+ends.append(box('BarrelDoorFrame', (DW + .2, .1, .08), (x, YF - .03, DTP + .04), WDD, bevel=.006))
+for i in range(5): ends.append(box('BarrelStoop', (1.5, .075, .05), (x, YF - .06 - i * .08, FL - .025), CED if i % 2 else CED2, bevel=.006))
+ends.append(box('BarrelStep', (.8, .26, .05), (x, YH - .12, FL / 2), CED, bevel=.008))
+for sx in (-1, 1): ends.append(box('BarrelStepLeg', (.06, .2, FL / 2), (x + sx * .34, YH - .12, FL / 4), WDD))
+for sx in (-1, 1): ends.append(box('BarrelStoopPost', (.08, .08, FL), (x + sx * .7, YH + .08, FL / 2), WDD))
+# the SAUNA board over the door, the lantern hook on the left
+ends.append(box('BarrelSign', (.5, .035, .14), (x + .74, YF - .05, 1.55), WDL, bevel=.01))
+text_on('SAUNA', .09, (x + .74, YF - .07, 1.55), (math.pi / 2, 0, 0), WDD, bs, name='SaunaSignText')
+put(empty('SaunaLamp', (x + DX0 - .26, YF - .16, 1.78)), bs)
+ends.append(box('SaunaLampHook', (.03, .16, .03), (x + DX0 - .26, YF - .09, 1.86), IRN))
+put(empty('SaunaSteam', (x, YF - .15, DTP - .15)), bs)
+# the door: four planks, rails and a Z brace on the outside, the porthole, a carved wooden pull; pivot at its right edge
+dr = put(empty('SaunaDoor', (x + DX1 - .01, YF - .01, 0)), bs)
+pw = (DW - .02) / 4
+for j in range(4): put(box('SaunaDoorPlank', (pw - .006, .045, DTP - FL - .03), (x + DX0 + .01 + pw / 2 + j * pw, YF - .01, (FL + DTP) / 2), CED if j % 2 else CED2, bevel=.006), dr)
+for zz in (FL + .3, DTP - .35): put(box('SaunaDoorRail', (DW - .06, .03, .09), (x, YF - .05, zz), WDL, bevel=.006), dr)
+put(box('SaunaDoorZ', (.07, .03, DTP - FL - .9), (x, YF - .05, (FL + DTP) / 2 - .05), WDL, rot=(0, math.atan2(DW - .16, DTP - FL - .9), 0)), dr)
+put(cone('SaunaPorthole', .11, .11, .05, (x, YF - .01, DTP - .55), PANE3, verts=18, rot=(math.pi / 2, 0, 0)), dr)
+put(torus('SaunaPortRim', .12, .025, (x, YF - .05, DTP - .55), WDD, rot=(math.pi / 2, 0, 0), seg=18, ring=6), dr)
+put(turned('SaunaDoorPull', (x + DX0 + .1, YF - .07, FL + .85), (x + DX0 + .1, YF - .07, FL + 1.15), [(0, .015), (.5, .022), (1, .015)], WDL, seg=8), dr)
+for zz in (FL + .85, FL + 1.15): put(box('SaunaDoorPullFoot', (.03, .05, .03), (x + DX0 + .1, YF - .04, zz), WDL), dr)
+# the stovepipe out of the back of the barrel, with a rain cap and a snow collar
+PX, PY = x + .45, YB - .55
+pz0 = BZ + math.sqrt(BR * BR - .45 * .45) - .05
+shell.append(cone('SaunaPipe', .07, .07, 1.0, (PX, PY, pz0 + .5), IRN, verts=12))
+shell.append(cone('SaunaPipeCap', .13, .03, .09, (PX, PY, pz0 + 1.1), IRN, verts=12))
+for zz in (.3, .75): shell.append(cone('SaunaPipeBand', .077, .077, .03, (PX, PY, pz0 + zz), IRN, verts=12))
+shell.append(cone('SaunaPipeCollar', .14, .09, .08, (PX, PY, pz0 + .05), BAND, verts=12))
+put(empty('SaunaSmoke', (PX, PY, pz0 + 1.18)), bs)
+# snow along the top of the barrel and on the hood
+snow_pts = []
+for i in range(9):
+    yy = YH + .1 + i * (YB - YH - .15) / 8
+    snow_pts.append({'co': (x + .05 * math.sin(i), yy, BZ + BR + .02), 'r': .12, 'size': (3.6, 1.6, .5)})
+yard.append(blob('BarrelSnow', snow_pts, SNOWW, res=.025, ratio=.4))
+# outside: a slab bench on the left with a bucket and ladle, split logs along the right side, drifts
+BX = x - BR - .35
+yard.append(box('SaunaBenchTop', (.32, .9, .05), (BX, -.2, .42), WDL, bevel=.01))
+for yy in (-.55, .15): yard.append(box('SaunaBenchLeg', (.26, .07, .4), (BX, yy, .2), WD, bevel=.008))
+bk = Vector((BX, -.45, .445))
+yard.append(turned('SaunaBucket', bk, bk + Vector((0, 0, .2)), [(0, .1), (1, .125)], CED2, seg=14))
+for zz in (.04, .16): yard.append(turned('SaunaBucketHoop', bk + Vector((0, 0, zz - .012)), bk + Vector((0, 0, zz + .012)), [(0, .108 + zz * .12), (1, .11 + zz * .12)], BAND, seg=14))
+yard.append(turned('SaunaWater', bk + Vector((0, 0, .17)), bk + Vector((0, 0, .175)), [(0, .115), (1, .115)], mat('SaunaWaterTop', 0x3E5F78, .2), seg=14))
+yard.append(tube('SaunaLadle', [tuple(bk + Vector((0, -.02, .16))), tuple(bk + Vector((0, .1, .32))), tuple(bk + Vector((0, .2, .42)))], .012, WDL, seg=5))
+yard.append(turned('SaunaLadleCup', bk + Vector((0, -.04, .1)), bk + Vector((0, -.04, .17)), [(0, .02), (.5, .04), (1, .045)], WDL, seg=8))
+LBARK, LEND = mat('Bark', 0x5E3F28), mat('WoodEnd', 0xD9B27C)
+LX = x + BR + .3; k_ = 0
+for r_, n_ in enumerate((6, 5, 4)):
+    for c_ in range(n_):
+        rr = .09 + ((k_ * 7) % 5 - 2) * .003; L = .45 + (k_ % 3 - 1) * .02
+        yy = YF + .3 + c_ * .19 + r_ * .095; zz = .09 + r_ * .165
+        yard.append(cone('SaunaLog', rr * 1.04, rr, L, (LX, yy, zz), LBARK, verts=9, rot=(0, math.pi / 2, 0)))
+        for sd in (1, -1): yard.append(cone('SaunaLogEnd', rr * .91, rr * .91, .012, (LX + sd * (L / 2 + .001), yy, zz), LEND, verts=9, rot=(0, math.pi / 2, 0)))
+        k_ += 1
+yard.append(blob('SaunaWoodSnow', [{'co': (LX, YF + .5 + k * .19, .52), 'r': .07, 'size': (2.2, 1.6, .35)} for k in range(4)], SNOWW, res=.012, ratio=.5))
+yard.append(blob('SaunaDrift', [{'co': (x + a_, b_, 0), 'r': r_, 'size': (2.4, 1.6, .55)} for (a_, b_, r_) in ((-.6, YB + .15, .25), (.4, YB + .15, .28), (-BR - .05, .5, .22), (BR - .1, YB - .2, .2))], SNOWW, res=.02, ratio=.4))
+put(join_as(shell, 'BarrelShell'), bs); put(join_as(ends, 'BarrelEnds'), bs); put(join_as(yard, 'BarrelYard'), bs)
+
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
     sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_shadows = True
@@ -986,7 +1129,7 @@ if PREVIEW:
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); coll().objects.link(cam); sc.camera = cam
     for rt in roots:
         k, tz = {'Prop_bird': (.09, .07), 'Prop_hare': (.22, .2), 'Prop_chimes': (.3, -.25), 'Prop_bootmat': (.4, .1), 'Prop_boulder1': (.45, .3), 'Prop_boulder2': (.3, .15), 'Prop_boulder3': (.6, .3), 'Prop_shrub': (.4, .3),
-                'Prop_rocker': (.5, .5), 'Prop_sled': (.5, .1), 'Prop_firepit': (.8, .2), 'Prop_icicles': (1.6, 0), 'Prop_icehut': (.9, .8), 'Prop_feeder': (.8, 1.1), 'Prop_signpost': (1.0, 1.1), 'Prop_telescope': (.7, 1.0), 'Prop_sauna': (1.5, 1.2), 'Prop_doghouse': (.6, .5)}.get(rt.name, (1, 1.4))
+                'Prop_rocker': (.5, .5), 'Prop_sled': (.5, .1), 'Prop_firepit': (.8, .2), 'Prop_icicles': (1.6, 0), 'Prop_icehut': (.9, .8), 'Prop_feeder': (.8, 1.1), 'Prop_signpost': (1.0, 1.1), 'Prop_telescope': (.7, 1.0), 'Prop_sauna': (1.5, 1.2), 'Prop_doghouse': (.6, .5), 'Prop_barrelsauna': (1.7, 1.3)}.get(rt.name, (1, 1.4))
         cam.location = rt.location + Vector((1.6 * k * 2.1, -2.6 * k * 2.1, tz + .2 * k * 2)); cam.rotation_euler = (rt.location + Vector((.1 * k, 0, tz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(PREVIEW, rt.name + '.png'); bpy.ops.render.render(write_still=True)
 
