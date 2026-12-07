@@ -70,6 +70,10 @@ again back by the inn). `-- --road` starts in the world at the road's first bay.
   (`godot/WORLD_DESIGN.md`): pine woods, the valley lookout, snowman / hare / bridge / shrine, the ridge, the first cabins.
 - `assets/models/town_*.glb`: built by `cabin-keeper/blender/build_town.py`
   (`blender.exe -b --factory-startup --python cabin-keeper/blender/build_town.py -- godot/assets/models`).
+- The town is Maplewood Falls (`scenes/town.tscn`, `scripts/town.gd`): layout B, a square with a road round it off the street
+  the road comes in on, angle parking, the grocery, hardware store and record shop (`shop_*.tscn`, `shop.gd` `kind`), the
+  town inn with its FOR SALE sign, and the town sign. `world.gd` streams it in (`TOWN`); `main.tscn` stays the check harness.
+  `godot --path godot -- --inn --qa-town <dir>` saves views of it.
 - `assets/models/cabin.gltf`, `people.gltf`: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).
 - `assets/fonts/`: Silkscreen (OFL, licence beside it).
 

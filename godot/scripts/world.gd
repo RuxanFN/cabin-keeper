@@ -9,7 +9,7 @@ extends Node
 ## the autopilot to the town's bay (see README.md, "Checks").
 
 const ROAD := "res://scenes/mountain_road.tscn"
-const TOWN := "res://scenes/main.tscn"
+const TOWN := "res://scenes/town.tscn"   ## Maplewood Falls (town.gd)
 const TOWN_LOAD := 0.55        ## the town starts loading when the car is this far along the road...
 const TOWN_DROP := 0.25        ## ...and is dropped again when it is back before this (by the inn)
 const SOLID := preload("res://scripts/static_collision.gd")
@@ -25,7 +25,7 @@ const DRIVE_X := 3.0           ## the inn's driveway centre (mountain_inn.gd, bu
 
 var args := OS.get_cmdline_user_args()
 var road: Node3D = null        ## mountain_road.gd once streamed in
-var town: Node3D = null        ## main.gd (the street) once streamed in
+var town: Node3D = null        ## town.gd (Maplewood Falls) once streamed in
 var car: VehicleBody3D
 var player: CharacterBody3D
 var _pending := {}             ## path -> "loading" | "instancing" while a zone streams in
@@ -33,6 +33,7 @@ var _built := {}               ## path -> the instanced zone, waiting to be adde
 var _tasks := {}               ## path -> WorkerThreadPool task instancing it
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
 var _town_in: Node3D = null    ## the town while its pieces go in; `town` once all are
+var keep_town := false         ## tools/qa_town.gd: never dropped, though the car stays by the inn
 var _fading: Array = []        ## [geometry instances, start ms] fading in
 
 # autopilot (checks and road shots): the whole way from where the car starts to the town's bay
@@ -103,7 +104,7 @@ func _instance_on_thread(p: String, packed: PackedScene) -> void:
 	if z.has_method("prepare_zone"):
 		z.prepare_zone()
 	for n in z.find_children("*", "Node3D", true, false):   # the colliders too, the slow part of a zone's _ready
-		if n.get_script() == SOLID:
+		if n.get_script() == SOLID or (n.get_script() and n.get_script().get_base_script() == SOLID):   # shop.gd too
 			SOLID.build(n)
 			n.prebuilt = true
 	if p == TOWN:   # added a few pieces a frame (_feed): the whole street at once was a 140 ms hitch
@@ -212,7 +213,7 @@ func _process(_dt: float) -> void:
 		var f: float = road.progress(car.global_position)
 		if f > TOWN_LOAD and not _town_in:
 			_stream(TOWN)
-		elif f < TOWN_DROP and town:
+		elif f < TOWN_DROP and town and not keep_town:
 			_drop_zone(TOWN)
 
 

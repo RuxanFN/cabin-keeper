@@ -235,8 +235,17 @@ func _buy(title: String, it: Dictionary) -> void:
 	if GameState.g.coins < it.price:
 		_build_shop(title, "Not enough coins")
 		return
-	GameState.g.coins -= it.price
-	GameState.g.up[it.id] = int(GameState.g.up.get(it.id, 0)) + 1   # 1.0 keeps upgrades as `up[id] = 1`; a count still reads as owned
+	var g := GameState.g
+	if it.has("gift") and g.gifts.get(it.gift, false):
+		_build_shop(title, "You have that already")
+		return
+	g.coins -= it.price
+	if it.has("stock"):   # the grocery: pantry baskets
+		g.stock = int(g.get("stock", 0)) + int(it.stock)
+	elif it.has("gift"):   # the record shop: records for Teodor's player (InnUse.has_record)
+		g.gifts[it.gift] = true
+	else:
+		g.up[it.id] = int(g.up.get(it.id, 0)) + 1   # 1.0 keeps upgrades as `up[id] = 1`; a count still reads as owned
 	GameState.save_game()
 	_build_shop(title, "Bought: %s" % it.name)
 

@@ -82,7 +82,9 @@ def railw(s): return max(float(sm(a - 4, a + 3, s) * sm(b + 4, b - 3, s)) for a,
 
 def B(gx, gz, h): return (float(gx), float(-gz), float(h))   # Godot point -> Blender
 
-# the town street (build_town.py Town_street: 40 m along its X, ground out to +-15.8) carries on from the road's end
+# the town street (build_town.py Town_street: 40 m along its X, ground out to +-15.8) carries on from the road's end, and
+# Maplewood Falls (Town_square) spreads from it: its ground covers street x -20..44, z -48..15.8 (TOWN_X, TOWN_Z)
+TOWN_X, TOWN_Z = (-20.0, 44.0), (-48.0, 15.8)
 TE = C[-1, :2] + T[-1] * 20.0          # the street's centre: its west end (local x -20) meets the end of the road
 TH = float(C[-1, 2])                   # the street's asphalt top is at its local y 0
 TROT = math.atan2(-T[-1, 1], T[-1, 0])  # Godot rotation about Y that turns the street's +X into the road's heading
@@ -91,7 +93,7 @@ def town_local(x, z):
     return float(d @ T[-1]), float(d @ np.array([-T[-1, 1], T[-1, 0]]))   # street x along the road, street z across
 def town_dist(x, z):
     lx, lz = town_local(x, z)
-    return math.hypot(max(abs(lx) - 20.0, 0), max(abs(lz) - 15.8, 0))
+    return math.hypot(max(TOWN_X[0] - lx, lx - TOWN_X[1], 0), max(TOWN_Z[0] - lz, lz - TOWN_Z[1], 0))
 
 # the inn yard's ground (build_inn_yard.py ground_h, same numbers): this terrain blends into it at the seam
 YDX, YDW, YZ0, YZ1, YBAY = 3.0, 5.5, 12.5, 52.0, (7.5, 17.5)
@@ -277,7 +279,7 @@ NEAR = 26.0   # terrain this close to the road gets a collider (Road_terrain); t
 for i in range(nx - 1):
     for j in range(nz - 1):
         lx, lz = town_local(xs0 + (i + .5) * GR, zs0 + (j + .5) * GR)
-        if abs(lx) < 20 - 2.5 and abs(lz) < 15.8 - 2.5: continue   # the street has its own ground; ours runs on under its edge (no seam)
+        if TOWN_X[0] + 2.5 < lx < TOWN_X[1] - 2.5 and TOWN_Z[0] + 2.5 < lz < TOWN_Z[1] - 2.5: continue   # the town has its own ground; ours runs on under its edge (no seam)
         a, b, c, d = i * nz + j, (i + 1) * nz + j, (i + 1) * nz + j + 1, i * nz + j + 1
         # blender y = -gz, so +j runs toward -y: wind (a, d, c, b) to face up
         (faces if min(dv[i, j], dv[i + 1, j], dv[i, j + 1], dv[i + 1, j + 1]) < NEAR else far).append((a, d, c, b))
