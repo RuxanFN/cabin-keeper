@@ -18,6 +18,7 @@ const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.p
 const PROPS_ROAD := preload("res://assets/models/road_props.glb")   ## build_road_props.py: clutter and birches
 const LAMP := preload("res://scenes/streetlight.tscn")   ## full-size road streetlight (build_town.py Town_streetlight)
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
+const LAKE_SHADER := preload("res://shaders/lake_water.gdshader")
 const SOLID := preload("res://scripts/static_collision.gd")
 const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.py BASIN, FLOOR), for the shots
 const HARE_RUN := 13.0          ## the hare hops this far across the road when the car comes...
@@ -29,6 +30,9 @@ var _hare: Node3D
 var _hare_from: Transform3D
 var _hare_t := -1.0             ## < 0 waiting, 0..1 hopping across, > 1 sat on the far side
 var _flames: Array[OmniLight3D] = []
+var _probe: ReflectionProbe
+var _probe_hour := -99.0       ## the sky hour the lake's reflection was last rendered at
+var _probe_frames := 0
 
 
 ## Plant the roadside props and the vista. world.gd calls this on its worker thread before the zone enters the tree (then
@@ -62,6 +66,7 @@ func prepare_zone() -> void:
 	var side := ROADSIDE.instantiate()
 	var yard := PROPS.instantiate()
 	var pond := POND.instantiate()
+	var clutter := PROPS_ROAD.instantiate()
 	for kind in props_at:
 		for xf in props_at[kind]:
 			var village: bool = kind.begins_with("v") or (xf.origin.y < VALLEY.y + 9.0 and not kind.begins_with("outcrop"))   # a crag on the fogged slope would float   # down in the valley, under the fog
@@ -72,6 +77,8 @@ func prepare_zone() -> void:
 				p = yard.find_child("Prop_" + kind, false, false).duplicate()
 			elif kind.begins_with("cover"):
 				p = yard.find_child("Prop_" + kind.trim_prefix("cover"), false, false).duplicate()
+			elif kind.begins_with("vx"):   # the village's woodpiles and sleds: road_props.glb Prop_<name>
+				p = clutter.find_child("Prop_" + kind.trim_prefix("vx"), false, false).duplicate()
 			elif kind.begins_with("pond"):
 				p = pond.find_child("Pond_" + kind.trim_prefix("pond"), false, false).duplicate()
 			else:
@@ -94,6 +101,7 @@ func prepare_zone() -> void:
 	side.free()
 	yard.free()
 	pond.free()
+	clutter.free()
 	var v := VISTA.instantiate()
 	far.add_child(v)
 	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
@@ -105,8 +113,32 @@ func prepare_zone() -> void:
 			m.set_shader_parameter("band_lo", ab.position.y)
 			m.set_shader_parameter("band_hi", ab.end.y)
 			mi.material_override = m
+		elif mi.name.begins_with("Vista_lake"):   # open water (lake_water.gdshader), mirroring the village, the groves and the probe below
+			var lm := ShaderMaterial.new()
+			lm.shader = LAKE_SHADER
+			var pp := PackedVector4Array()
+			if props_at.has("vdock"):   # the dock's posts that stand in the water (build_roadside.py Road_dock: z 2.6, 4.9, 7.0, x +-.78)
+				var dk: Transform3D = props_at["vdock"][0]
+				for z in [2.6, 4.9, 7.0]:
+					var a: Vector3 = dk * Vector3(-0.78, 0, z)
+					var b: Vector3 = dk * Vector3(0.78, 0, z)
+					pp.append(Vector4(a.x, a.z, b.x, b.z))
+			lm.set_shader_parameter("posts", pp)
+			mi.material_override = lm
 		else:
-			_vista(mi, 0.15 if mi.name.begins_with("Vista_lake") else 0.05)
+			_vista(mi, 0.05)
+	# the lake mirrors the valley: a box-projected probe over it (sky, ridges, groves, the village's lit windows), rendered once
+	# and again when the hour has moved on (_process), so it costs nothing between
+	_probe = ReflectionProbe.new()
+	_probe.name = "LakeProbe"
+	_probe.position = VALLEY + Vector3(0, 5, 0)
+	_probe.size = Vector3(124, 44, 124)
+	_probe.origin_offset = Vector3(0, -3.5, 0)
+	_probe.box_projection = true
+	_probe.max_distance = 1600.0
+	_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # reflections only: the village keeps its own light
+	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	far.add_child(_probe)
 
 
 ## Right of travel at path point k (flat).
@@ -163,6 +195,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 ## Kevin: the inn's fog (sky.gd, 1.0's FogExp2) made the drive bland. On the road it is thinned so pines and rocks within
 ## about 80 m keep their colour, and capped so the far ranges keep only a light haze (fog.gdshader, vista.gdshader).
 const DRIVE_FOG := Vector2(0.16, 0.7)
+const VALLEY_LOD := 150.0   ## the valley's tree clusters (seen only from the lookout, 75-115 m off)
 const TREE_LOD := 90.0   ## Pines.plant: detailed pines inside this, Tree_far clusters past it, crossfaded
 
 
@@ -213,7 +246,8 @@ func _apply_weather() -> void:
 	var w := DriveSeed.weather()
 	var road_model: Node = $Ground/Road
 	var snow := Color(0.93, 0.95, 0.98)
-	for mi in road_model.find_children("Road_surface*", "MeshInstance3D", true, false) + road_model.find_children("Road_tracks*", "MeshInstance3D", true, false):
+	# not Road_surface: it keeps the town street's textured asphalt (prepare_zone), untinted like the street, so they match
+	for mi in road_model.find_children("Road_tracks*", "MeshInstance3D", true, false):
 		var src := (mi as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
 		if src == null:
 			continue
@@ -253,9 +287,27 @@ func _light_props() -> void:
 
 func _process(_dt: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
+	_refresh_probe()
 	for l in _flames:
 		l.light_energy = 1.3 + 0.15 * sin(t * 7.3) + 0.1 * sin(t * 13.1)
 	_hop_hare()
+
+
+## The lake's reflection follows the sky: once the hour has moved a quarter on (dusk, the moon rising, the windows lighting), the
+## probe renders again for a couple of frames, then holds.
+func _refresh_probe() -> void:
+	if _probe == null:
+		return
+	if _probe_frames > 0:
+		_probe_frames -= 1
+		if _probe_frames == 0:
+			_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		return
+	var h := NightClock.sky_hour()
+	if absf(h - _probe_hour) > 0.25:
+		_probe_hour = h
+		_probe.update_mode = ReflectionProbe.UPDATE_ALWAYS
+		_probe_frames = 2
 
 
 ## The snowshoe hare (1.0's Prop_hare) waits by the road and hops across in front of the car, then sits up on the far side; it is back in its
@@ -310,7 +362,10 @@ func _scatter_scenery() -> void:
 	var spots := sc.trees()
 	var birches: Array = spots["birch"]
 	spots.erase("birch")
-	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 16.0, TREE_LOD)   # trunks the car can reach: each body costs the main thread when the zone goes in
+	# trunks the car can reach (each body costs the main thread when the zone goes in); the valley's clusters stay detailed
+	# from the whole lookout (75-115 m off): at TREE_LOD they sat in the crossfade and shimmered as the head moved
+	Pines.plant($Trees, spots, func(xf): return _dist_to_path(xf.origin) < 16.0, TREE_LOD,
+		func(c: Vector3): return VALLEY_LOD if Vector2(c.x - VALLEY.x, c.z - VALLEY.z).length() < 90.0 else TREE_LOD)
 	var props := PROPS_ROAD.instantiate()
 	var look := Node3D.new()
 	look.name = "Clutter"
@@ -385,9 +440,13 @@ func shot_list() -> Array:
 		if _dist_to_path(xf.origin) < _dist_to_path(rock.origin):
 			rock = xf
 	var village := Vector3.ZERO
-	for k in ["vcabinA", "vcabinB"]:
-		for xf in props_at[k]:
-			village += xf.origin / 7.0
+	var nv := 0
+	for k in props_at:
+		if String(k).begins_with("vcabin"):
+			for xf in props_at[k]:
+				village += xf.origin
+				nv += 1
+	village /= maxf(nv, 1)
 	var br := path[130]   # the bridge, 260 m along (build_road.py BRIDGE_S)
 	var bt := tangent(260.0)
 	var ridge := path[200]
@@ -417,6 +476,7 @@ func shot_list() -> Array:
 		["b5_cabin.png", cabin.origin + cabin.basis.z * 8.0 + cabin.basis.x * 3.0 + up * 2.2, cabin.origin + up * 1.6, 6.0],
 		["t_outcrop.png", rock.origin + rock.basis.z * 7.0 + up * 1.8, rock.origin + up * 1.0, 6.2],
 		["t_shore.png", VALLEY + Vector3(-27, 2.5, -6), VALLEY + Vector3(0, -1, 0), 6.4],
+		] + _village_shots() + [
 		["t_junction.png", path[5] + up * 2.2 + r * 1.5, path[0] - a * 12.0 + up * 1.0, 6.6],   # back up the road to the inn's driveway
 		["p_cut.png", path[33] + up * 1.6 - path_r(33) * 1.0, path[40] + path_r(40) * 4.5 + up * 1.5, 6.7],
 		["p_rail.png", path[190] + up * 1.4 + path_r(190) * 0.5, path[197] - path_r(197) * 3.5 + up * 0.6, 6.8],
@@ -436,6 +496,30 @@ func shot_list() -> Array:
 		["s_manhole.png", town_at * Vector3(-7.3, 1.0, -1.0), town_at * Vector3(-6.0, 0.0, -1.6), 64.0],
 		["s_drain.png", town_at * Vector3(3.0, 0.8, 2.3), town_at * Vector3(4.0, 0.0, 3.07), 65.0],
 	]
+
+
+## The far village up close (it is only ever seen from the lookout, but floating or sunken props show here).
+func _village_shots() -> Array:
+	var up := Vector3.UP
+	var dock: Transform3D = props_at["vdock"][0]
+	var fire: Transform3D = props_at["vfirepit"][0]
+	var shed: Transform3D = props_at["vshed"][0]
+	var to_lake := (VALLEY - fire.origin) * Vector3(1, 0, 1)
+	return [
+		["v_village.png", VALLEY + Vector3(6, 4.0, 3), fire.origin + up * 1.0, 6.42],
+		["v_dock.png", dock.origin + dock.basis.z * 10.0 + dock.basis.x * 5.0 + up * 2.0, dock.origin + dock.basis.z * 3.0, 6.44],
+		["v_fire.png", fire.origin + to_lake.normalized() * 6.0 + up * 2.2, fire.origin + up * 0.6, 6.46],
+		["v_lake.png", dock.origin + dock.basis.z * 6.5 + up * 1.7, VALLEY + (VALLEY - dock.origin) * Vector3(1, 0, 1) + up * 2.0, 6.48],
+		["v_yard.png", shed.origin + to_lake.normalized() * 8.0 + Vector3(2, 2.0, 0), shed.origin + up * 1.0, 6.5],
+		_close("vsauna", 9.0, 2.2, 6.52), _close("vwell", 6.0, 1.9, 6.56),
+		_close("vfishrack", -6.5, 1.8, 6.58), _close("vcache", 8.0, 2.5, 6.6),
+	]
+
+
+## A shot of the first `kind` from `d` metres in front of it (its +Z), a little to the side.
+func _close(kind: String, d: float, h: float, t: float) -> Array:
+	var xf: Transform3D = props_at[kind][0]
+	return ["v_%s.png" % kind.trim_prefix("v"), xf.origin + xf.basis.z.normalized() * d + xf.basis.x.normalized() * d * 0.35 + Vector3.UP * h, xf.origin + Vector3.UP * h * 0.4, t]
 
 
 ## Close-ups of the first animals the day's seed sends across, staged mid-road (a shot's fifth entry runs before it is taken).

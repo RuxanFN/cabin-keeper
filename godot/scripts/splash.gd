@@ -1,7 +1,11 @@
 extends Node
 ## The game's main scene: the KC Studios splash (port of cabin-keeper/kc-splash.js), then the title.
 ## A pixel cabin roof builds over the letters KC, the chimney smokes, the studio name types in, everything fades (about 5.5 s).
-## A left click skips to the fade. The fire crackle (fireplace.mp3) starts as the roof builds and dies away under the fade.
+## A left click skips to the end. The fire crackle (fireplace.mp3) starts as the roof builds and dies away under the fade.
+## Building the title and drawing its first frame block the main thread for about 3 s (the inn dresses itself; the renderer
+## compiles its shaders), and anything moving on screen would freeze. So the title is built in _ready, while the window
+## shows only the plain dark boot screen (project.godot boot_splash), and its first frame renders under the logo's dark
+## backdrop: the logo then plays smoothly start to end and fades straight off the running title.
 ## Launch flags that mean "go straight to a scene" (`--check`, `--inn`, `--road`, `--world`, `--shots`) skip it, unless `--title` is given.
 
 const TITLE := "res://scenes/title.tscn"
@@ -38,6 +42,9 @@ var _flakes: Array = []
 var _glow: GradientTexture2D
 var _canvas: Control
 var _title: Node
+var _bg: ColorRect        ## the dark behind the logo: it hides the title until the logo fades
+var _smooth := 0          ## smooth frames in a row; the logo starts after SMOOTH, past the title's slow first frames
+const SMOOTH := 3
 
 
 func _ready() -> void:
@@ -51,12 +58,21 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(to)
 		return
 	_fast = "--check" in _args or "--shot" in _args
+	_title = load(TITLE).instantiate()   # the slow part, while the window still shows the dark boot screen
+	get_tree().root.add_child.call_deferred(_title)   # deferred: the root is busy setting up its children during _ready
+	get_tree().set_deferred("current_scene", _title)
+	(func(): _title._music.stream_paused = true).call_deferred()   # 1.0 splashOn: the menu music waits for the splash to go
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)
 	_canvas = Control.new()
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.draw.connect(_draw_splash)
+	_bg = ColorRect.new()
+	_bg.color = NIGHT
+	_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_bg)
 	layer.add_child(_canvas)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -83,27 +99,30 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	if _canvas == null:
 		return
+	if _smooth < SMOOTH:   # the title's first frames (shaders, shadows) take seconds each: plain dark until they pass
+		_smooth = _smooth + 1 if dt < 0.05 else 0
+		return
+	dt = minf(dt, 0.05)
 	_t += dt
-	if _fast and _t > 0.3 and _out_t < 0.0:
-		_begin_out()
+	if _t >= T_OUT or (_fast and _t > 0.3):
+		if _out_t < 0.0 and is_instance_valid(_title):
+			_title._music.stream_paused = false
+		_out_t = maxf(_out_t, 0.0) + dt
+		_bg.modulate.a = 1.0 - clampf(_out_t / T_FADE, 0.0, 1.0)
+		if _out_t >= T_FADE:
+			queue_free()
+			return
 	if not _crackle_on and _t >= T_ROOF and _crackle.stream:
 		_crackle_on = true
 		_crackle.volume_db = -80.0
 		_crackle.play(3.0)
 	if _crackle_on and _crackle.playing:
 		var amb: float = GameState.settings.get("amb", 0.8)
-		var k := 1.0 if _out_t < 0.0 else clampf(1.0 - _out_t / 1.5, 0.0, 1.0)
+		var k := 1.0 if _out_t < 0.0 else clampf(1.0 - _out_t / T_FADE, 0.0, 1.0)
 		var fade_in := clampf((_t - T_ROOF) / 0.5, 0.0, 1.0)
 		_crackle.volume_db = -80.0 if amb <= 0.0 else linear_to_db(amb * 0.9 * k * fade_in)
 		if k <= 0.0:
 			_crackle.stop()
-	if _out_t >= 0.0:
-		_out_t += dt
-		if _out_t >= T_FADE:
-			queue_free()   # the title is the current scene by now
-			return
-	elif _t >= T_OUT:
-		_begin_out()
 	_canvas.queue_redraw()
 
 
@@ -112,18 +131,8 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventKey or e is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			_begin_out()
-
-
-## The title comes up under the fading splash.
-func _begin_out() -> void:
-	if _out_t >= 0.0:
-		return
-	_out_t = 0.0
-	_title = load(TITLE).instantiate()
-	get_tree().root.add_child(_title)
-	get_tree().current_scene = _title
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _smooth >= SMOOTH:
+			_t = maxf(_t, T_OUT)
 
 
 func _px() -> float:
@@ -137,11 +146,13 @@ func _draw_splash() -> void:
 	var master := 1.0 if _out_t < 0.0 else 1.0 - clampf(_out_t / T_FADE, 0.0, 1.0)
 	_canvas.modulate.a = master
 	_canvas.draw_rect(Rect2(Vector2.ZERO, s), NIGHT)
+	if _smooth < SMOOTH:
+		return
 	# snow
 	var size := maxf(2.0, roundf(px * 0.28))
 	for f in _flakes:
-		f.y += f.v * get_process_delta_time()
-		f.s += get_process_delta_time() * 0.7
+		f.y += f.v * minf(get_process_delta_time(), 0.05)
+		f.s += minf(get_process_delta_time(), 0.05) * 0.7
 		if f.y > 1.02:
 			f.y = -0.02
 		var x := roundf((f.x + sin(f.s) * 0.006) * s.x / size) * size

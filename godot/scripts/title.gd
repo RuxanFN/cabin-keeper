@@ -78,6 +78,7 @@ func _build_world() -> void:
 	add_child(sun)
 	add_child(YARD.instantiate())
 	var inn := INN.instantiate()
+	inn.prebuilt = true   # no colliders: nobody walks on the title, and building them held the splash up
 	add_child(inn)
 	var use := inn.get_node_or_null("Use")
 	if use and use.has_method("set_lit"):

@@ -33,11 +33,12 @@ static func dress_node(n: Node) -> void:
 
 ## `lod` > 0 (the drive): trees are grouped in CELL-metre clusters. Each cluster draws Tree_far (285 tris) past `lod` m,
 ## and its detailed pines are visibility children of that far cluster, so the two crossfade (FADE) instead of popping.
+## `lod_of(cell_centre) -> float`, if given, overrides `lod` per cluster (a cluster sitting in the fade band shimmers).
 const CELL := 40.0
 const FADE := 12.0
 
 
-static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(), lod: float = 0.0) -> void:
+static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(), lod: float = 0.0, lod_of: Callable = Callable()) -> void:
 	var src := TREES.instantiate()
 	var far_mesh: Mesh = dress(src.find_child("Tree_farMesh").mesh) if lod > 0.0 else null
 	var far_h: float = far_mesh.get_aabb().end.y if far_mesh else 1.0
@@ -56,7 +57,7 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 					fx.append(xf * Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO))
 			far = _mmi(far_mesh, fx)
 			far.name = "FarPines_%d_%d" % [c.x, c.y]
-			far.visibility_range_begin = lod
+			far.visibility_range_begin = lod_of.call(Vector3((c.x + 0.5) * CELL, 0, (c.y + 0.5) * CELL)) if lod_of.is_valid() else lod
 			far.visibility_range_begin_margin = FADE
 			far.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DEPENDENCIES   # fades its near pines in as it fades out
 			parent.add_child(far)

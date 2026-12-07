@@ -143,7 +143,7 @@ def sweep(name, prof, m, s0=0, s1=None, skip=None, uv=False):
             k = lp.vertex_index; lay.data[li].uv = (ss[k] / 4.0, min(1.0, max(0.0, (lats[k] + 3.2) / 6.4)))
     return o
 
-SNOW, PACK, SLUSH, DASH = mat('Snow', 0xEEF2F8, .9), mat('RoadSnow', 0xC8CFDA, .92), mat('RoadSlush', 0x878B96, .95), mat('RoadDash', 0xE2B15A, .7)
+SNOW, PACK, SLUSH, DASH = mat('Snow', 0xEEF2F8, .9), mat('RoadSnow', 0xC8CFDA, .92), mat('RoadSlush', 0x878B96, .95), mat('RoadDash', 0xC9B470, .75)
 ground = mat('HillSnow', 0xE6EBF3, .95)
 objs = []
 # surface: plowed asphalt edge to edge (Kevin: "an actual road"). mountain_road.gd puts the town street's asphalt texture
@@ -151,18 +151,37 @@ objs = []
 def on_bridge(s): return abs(s - BRIDGE_S) < BRIDGE_HALF   # the bridge's deck replaces the road there
 ASPH = mat('RoadAsphalt', 0x7A7E86, .85)
 objs.append(sweep('Road_surface', lambda i: [(-wL(S[i]), 0), (-2.8, 0), (2.8, 0), (wR(S[i]), 0)], ASPH, skip=on_bridge, uv=True))
-# centre dashes and parking lines
-def dashes():
-    v, f = [], []
-    def quad(a, b, c, d): v.extend([a, b, c, d]); n = len(v); f.append((n - 4, n - 3, n - 2, n - 1))
-    for i in range(0, len(S) - 3, 4):
-        if i < 14 or i > len(S) - 18 or abs(S[i] - BRIDGE_S) < BRIDGE_HALF + 2: continue
-        if True:
-            pa = [C[i, :2] + R[i] * (-.07), C[i, :2] + R[i] * .07, C[i + 2, :2] + R[i + 2] * .07, C[i + 2, :2] + R[i + 2] * (-.07)]
-            quad(*[B(p[0], p[1], C[i + k // 2 * 2, 2] + .018) for k, p in enumerate(pa)])
-    me = bpy.data.meshes.new('Road_marks'); me.from_pydata(v, [], f); me.update()
-    o = bpy.data.objects.new('Road_marks', me); coll().objects.link(o); o.data.materials.append(DASH); return o
-objs.append(dashes())
+# lane paint like the town street's (build_town.py): faded, chipped yellow dashes 1.4 m every 2.9 m, and chipped white edge
+# lines at +-2.72 m, lost in places; run right up to the street so the two meet without a change of style
+EDGE = mat('EdgeLine', 0xD8D5CC, .75)
+def at(s, lat):   # Godot point s m along the centreline (S is every 1 m), lat m to the right, 1.8 cm over the asphalt
+    i = min(int(s), len(S) - 2); f = s - i
+    c = C[i] * (1 - f) + C[i + 1] * f; r = R[i] * (1 - f) + R[i + 1] * f
+    return B(c[0] + r[0] * lat, c[1] + r[1] * lat, c[2] + .018)
+def strip(v, f, s0, s1, l0, l1):
+    n = len(v); v += [at(s0, l0), at(s0, l1), at(s1, l1), at(s1, l0)]; f.append((n, n + 1, n + 2, n + 3))
+def paint():
+    import random as _r
+    rr = _r.Random(9); dv, df, ev, ef = [], [], [], []
+    end = S[-1] - .05
+    s0 = 14.0
+    while s0 + 1.4 < end:
+        if abs(s0 - BRIDGE_S) > BRIDGE_HALF + 2 and rr.random() > .12:   # one dash in eight under snow
+            t = s0
+            while t < s0 + 1.4:   # chips: short pieces with gaps
+                seg = rr.uniform(.15, .5)
+                if rr.random() > .2: strip(dv, df, t, min(t + seg, s0 + 1.4), -.06 + rr.uniform(0, .015), .06 - rr.uniform(0, .015))
+                t += seg + rr.uniform(.02, .08)
+        s0 += 2.9
+    for sy, w in ((-1, wL), (1, wR)):
+        t = 14.0
+        while t < end:
+            seg = rr.uniform(.3, 1.6); t1 = min(t + seg, end)
+            if rr.random() > .3 and w(t) < 2.95 and w(t1) < 2.95 and abs(t - BRIDGE_S) > BRIDGE_HALF:   # none across the pull-outs or the bridge
+                strip(ev, ef, t, t1, sy * 2.72 - .05, sy * 2.72 + .05)
+            t += seg + (rr.uniform(.6, 2.2) if rr.random() < .25 else rr.uniform(.02, .1))
+    return [mesh_of('Road_marks', dv, df, DASH), mesh_of('Road_edgelines', ev, ef, EDGE)]
+objs += paint()
 # plowed snowbanks along each edge: lumpy, uneven (.4-.9 m), with loose chunks thrown off them; the inner foot stays at w + .15
 def bank_h(s, sd): return .42 + .48 * float(vnoise(np.array(s / 7.0), np.array(sd * 3.1), 5)) + .1 * math.sin(s * 1.7 + sd)
 BERM = [(0, -.05), (.3, .3), (.65, .78), (1.0, 1.0), (1.4, .7), (1.85, .22), (2.2, -.02)]
@@ -234,6 +253,10 @@ def height_at(x, z):
     out_h += drift(x, z) * float(sm(3, 9, out)) * float(sm(5, 9, abs(z - creek_z(x)))) * float(sm(10, 20, town_dist(x, z)))
     bw = float(sm(BASIN_R, 30, math.hypot(x - BASIN[0], z - BASIN[1]))) * float(sm(0, 3, out))
     out_h = out_h * (1 - bw) + FLOOR * bw   # the valley: a bowl down to the frozen lake, flat inside 30 m
+    bd_ = math.hypot(x - BASIN[0], z - BASIN[1]); ba_ = math.degrees(math.atan2(x - BASIN[0], z - BASIN[1]))
+    vw = float(sm(-30, 34, ba_) * sm(190, 132, ba_) * sm(92, 64, bd_)) * float(sm(0, 3, out))   # the far village's shelf: a gentle rise
+    vw *= float(sm(23 + 2.5 * math.sin(math.radians(ba_) * 3 + 1) + 1.5 * math.sin(math.radians(ba_) * 5) - 1.0, 23 + 2.5 * math.sin(math.radians(ba_) * 3 + 1) + 1.5 * math.sin(math.radians(ba_) * 5) + 1.5, bd_))   # never over the lake: the water lies under the shelf ice from lake_r - 1.6
+    out_h = out_h * (1 - vw) + (FLOOR + .2 + 3.0 * float(sm(27, 64, bd_))) * vw                  # behind the east shore, not the bowl's wall
     td = town_dist(x, z)
     if td < 10:   # level with the street's snowy ground (its top at y .12) round the town
         out_h = out_h * sm(0, 10, td) + (TH + (.105 if td > 0 else .06)) * (1 - sm(0, 10, td))   # under the street's edge: low enough not to z-fight
@@ -581,7 +604,7 @@ for li, (rad, H, cols, seed, rc) in enumerate(RING):
     vista.append(massif('Vista_ridge%d' % li, RW, rad, 0, 360, H, seed, mat('Massif%d' % li, rc, .95), True, cols))
 vista.append(massif('Vista_ridgeP', (90.0, 400.0), 520, 40, 140, 200, 21, mat('MassifP', 0x4E5B73, .95), False, 90))
 FOGM = mat('FogBand', 0xD8E0EC, .9)
-for bi_, (rad, y0, y1) in enumerate(((680, -60, 25), (950, -40, 45), (1300, -20, 70))):   # low: haze at the ranges' feet only
+for bi_, (rad, y0, y1) in enumerate(((680, -60, 25), (950, -40, 45), (1300, -20, 70), (470, -30, 16))):   # the last: thin haze past the treeline   # low: haze at the ranges' feet only
     vs, fs = [], []
     angs = np.arange(0, 360, 4)
     for k, a in enumerate(angs):
@@ -626,11 +649,142 @@ for s in np.arange(30.0, LEN - 30, 24.0):
         road_prop('lamp', s, wR(s) + 1.5, lambda i: R[i], dz=-.04)
     else:
         road_prop('lamp', s, -(wL(s) + 1.5), lambda i: -R[i], dz=-.04)
-# the far village on the valley's east shore, facing the lake
-for k, (a, r, kind) in enumerate(((48, 31, 'vcabinA'), (62, 35, 'vcabinB'), (76, 30, 'vcabinA'), (90, 34, 'vcabinB'), (104, 30, 'vcabinA'),
-                                   (118, 34, 'vcabinB'), (68, 44, 'vcabinA'), (97, 45, 'vcabinA'), (83, 52, 'vcabinB'))):
-    a_ = math.radians(a); x, z = BASIN[0] + math.sin(a_) * r, BASIN[1] + math.cos(a_) * r
-    prop_at(kind, x, z, (-math.sin(a_), -math.cos(a_)))
+# the far village on the valley's east shore, facing the lake: laid out by hand so it reads as a place people live in. A lane runs
+# behind the shore row (r 39), with a fire ring where it meets the path down to the fishing dock; every door has a trodden path;
+# woodpiles, sleds, barrels, an outhouse and a woodshed sit where they would be used; an ice-fishing hut stands out on the ice.
+# Seen from the lookout 60-110 m away, so the layout is checked here (OCCUPIED) and the paths and drifts are vista meshes.
+def lake_r(a): return 23 + 2.5 * math.sin(a * 3 + 1) + 1.5 * math.sin(a * 5)
+def polar(a_deg, r): a = math.radians(a_deg); return BASIN[0] + math.sin(a) * r, BASIN[1] + math.cos(a) * r
+def gy(x, z):   # the ground you see in the valley: the vista shore where it is, the terrain where that is higher
+    hit, loc, _n, _i = shore.ray_cast(Vector(B(x, z, 80)), Vector((0, 0, -1)))
+    d = math.hypot(x - BASIN[0], z - BASIN[1]); a = math.atan2(x - BASIN[0], z - BASIN[1])
+    base = loc.z if hit else (FLOOR + .07 if d < lake_r(a) else -1e9)
+    return max(base, height_at(x, z)[0])
+OCC = []   # (x, z, r) taken by the village, so nothing lands on anything else
+def vprop(kind, x, z, face, r, sink=.04, sc=1.0, y=None):
+    for ox, oz, orr in OCC:
+        if math.hypot(x - ox, z - oz) < r + orr - .15: print('VILLAGE OVERLAP', kind, round(x, 1), round(z, 1), 'with', round(ox, 1), round(oz, 1), orr, 'gap', round(math.hypot(x - ox, z - oz) - r - orr, 2))
+    OCC.append((x, z, r))
+    if y is None: y = min(gy(x + dx * r * .6, z + dz * r * .6) for dx, dz in ((0, 0), (-1, -1), (1, -1), (-1, 1), (1, 1))) - sink
+    return prop_at(kind, x, z, face, y, sc)
+def local(c, f, lx, lz): return c[0] + f[1] * lx + f[0] * lz, c[1] - f[0] * lx + f[1] * lz   # the prop's +X is (fz, -fx)
+def yaw(f, deg): a = math.atan2(f[0], f[1]) + math.radians(deg); return math.sin(a), math.cos(a)
+FOOT = {'vcabinA': 2.6, 'vcabinB': 2.5, 'vcabinC': 2.9, 'vcabinD': 2.0, 'vcabinE': 2.6, 'vcabinF': 2.5}   # half the width, logs and all
+DOOR = {'vcabinA': (-1.05, 2.6), 'vcabinB': (-2.9, 0), 'vcabinC': (-1.25, 4.1), 'vcabinD': (-.75, 2.3), 'vcabinE': (-1.05, 2.6), 'vcabinF': (-2.9, 0)}   # just outside each door
+# (angle, radius, kind, turn off the lake in degrees, [(yard prop, local x, local z, turn)]); +x is the cabin's right as you face it
+VILLAGE = [(48, 31, 'vcabinE', 6, [('vxwoodpile', 3.3, -.4, 90), ('vxsledwood', -1.6, -3.3, 70)]),
+           (62, 35, 'vcabinC', -4, [('vbarrels', 3.5, 1.4, -80)]),
+           (76, 30, 'vcabinA', 3, [('vxwoodpile', 3.3, -.6, 95), ('vsnowman', 2.7, 3.4, -20)]),
+           (90, 34, 'vcabinF', -5, [('vxsledhay', 3.2, 2.6, -25)]),
+           (104, 30, 'vcabinD', 4, [('vbarrels', -2.4, 1.6, 100), ('vxwoodpile', 2.8, -.2, -90)]),
+           (118, 34, 'vcabinE', -3, [('vxwoodpile', -3.6, .2, 90)]),
+           (68, 44, 'vcabinD', 12, [('vfence', -1.6, -4.4, 0), ('vfence', 2.4, -4.4, 0), ('vxwoodpile', 2.8, .3, -90)]),
+           (97, 45, 'vcabinA', -10, [('vshed', 4.6, -.4, -90), ('vouthouse', -2.2, -5.4, 10), ('vsawhorse', 4.4, 2.6, 15), ('vclothesline', -4.6, -1.2, 90)]),
+           (83, 52, 'vcabinB', 5, [('vbarrels', 2.9, 1.6, 0), ('vouthouse', 3.2, -4.6, -15)])]
+doors, lane_pts = [], [polar(a, 39.0 + .6 * math.sin(a * .21)) for a in range(32, 131, 3)]
+for a, r, kind, turn, yard in VILLAGE:
+    c = polar(a, r); f = yaw((-math.sin(math.radians(a)), -math.cos(math.radians(a))), turn)
+    vprop(kind, c[0], c[1], f, FOOT[kind], sink=.04)
+    doors.append((local(c, f, *DOOR[kind]), r < 40, c, f, kind))
+    for k_, lx, lz, t in yard:
+        p = local(c, f, lx, lz)
+        vprop(k_, p[0], p[1], yaw(f, t), {'vfence': 2.0, 'vshed': 1.7, 'vouthouse': 1.0, 'vclothesline': 1.3, 'vsawhorse': 1.0}.get(k_, .8), sink=.06 if k_.startswith('vx') else .04, sc=.72 if k_ == 'vsnowman' else 1.0)
+# the fishing dock between the third and fourth cabins, the path to it from the lane past the fire ring
+DA = 83.4; dr0 = lake_r(math.radians(DA)) + 1.2
+dock = polar(DA, dr0); toward = (-math.sin(math.radians(DA)), -math.cos(math.radians(DA)))
+OCC.append(polar(DA, dr0 - 3.5) + (1.0,)); OCC.append(polar(DA, dr0 - 6.5) + (1.0,))
+vprop('vdock', dock[0], dock[1], toward, 1.0, y=FLOOR - .14)
+print('dock shore end ground', round(gy(*dock) - FLOOR, 2), 'deck', .42)
+fire = polar(84.5, 43.3); vprop('vfirepit', fire[0], fire[1], (math.sin(1.0), math.cos(1.0)), 2.5, sink=.02)
+for a, r, k_, rr, sk in ((DA - 3.2, dr0 + .8, 'vlantern', .3, .04), (DA + 2.6, 36.0, 'vlantern', .3, .04), (88.5, 41.0, 'vlantern', .3, .04),
+                         (46, 41.2, 'vlantern', .3, .04), (121, 41.2, 'vlantern', .3, .04), (31, 40.8, 'vsignpost', .3, .04)):
+    p = polar(a, r); vprop(k_, p[0], p[1], (math.sin(a), math.cos(a)), rr, sink=sk)
+boat = polar(74.5, lake_r(math.radians(74.5)) + 3.4); vprop('vrowboat', boat[0], boat[1], yaw(toward, 78), 1.8)
+seat = polar(93, lake_r(math.radians(93)) + 3.6); vprop('vbench', seat[0], seat[1], (-math.sin(math.radians(93)), -math.cos(math.radians(93))), .8)
+# the village's shared places: the well where the lane bends, a food cache on stilts out back, the smokehouse and drying rack by the
+# shore near the dock, a sauna at the south end with its steps down to the water
+well = polar(57, 41.6); vprop('vwell', well[0], well[1], (math.sin(math.radians(57 + 180)), math.cos(math.radians(57 + 180))), 1.0)
+cache = polar(73, 58.5); vprop('vcache', cache[0], cache[1], (-math.sin(math.radians(73)), -math.cos(math.radians(73))), 1.4)
+smoke_h = polar(66.5, 28.3); vprop('vsmokehouse', smoke_h[0], smoke_h[1], yaw((-math.sin(math.radians(66.5)), -math.cos(math.radians(66.5))), -30), 1.0)
+rack = polar(57.5, 27.6); vprop('vfishrack', rack[0], rack[1], yaw((-math.sin(math.radians(57.5)), -math.cos(math.radians(57.5))), 90), 1.9)
+SA = 124.0; sauna = polar(SA, lake_r(math.radians(SA)) + 4.6); sface = (-math.sin(math.radians(SA)), -math.cos(math.radians(SA)))
+vprop('vsauna', sauna[0], sauna[1], yaw(sface, -8), 2.3)
+for a, k_, t in ((140, 'vdriftlog', 70), (34, 'vdriftlog', -80), (212, 'vdriftlog', 95), (160, 'vxsledhay', 140)):   # the shore round the lake
+    p = polar(a, lake_r(math.radians(a)) + (5.5 if k_ == 'vxsledhay' else 3.4)); f = (-math.sin(math.radians(a)), -math.cos(math.radians(a)))
+    vprop(k_, p[0], p[1], yaw(f, t), 2.4 if k_ == 'vdriftlog' else .9)
+# more reeds and half-buried stones in clumps where the shore bends, so the ice meets the land with something growing through it
+srng = random.Random(41)
+for a0, n in ((70, 3), (98, 3), (128, 4), (150, 3), (18, 4), (350, 3), (185, 3)):
+    for k in range(n):
+        a = a0 + srng.uniform(-4, 4); r = lake_r(math.radians(a)) + srng.uniform(-.6, 1.6); x, z = polar(a, r)
+        if any(math.hypot(x - ox, z - oz) < orr + .6 for ox, oz, orr in OCC): continue
+        kind = srng.choice(('reedsA', 'reedsB', 'reedsA', 'stone1', 'stone2', 'stone3'))
+        prop_at('pond' + kind, x, z, (srng.uniform(-1, 1), srng.uniform(-1, 1)), gy(x, z) - (.08 if kind.startswith('stone') else .03), srng.uniform(1.0, 1.7))
+
+# paths: the lane, the dock path and a path from every door, packed darker snow a hand's width over the ground
+def strip(v, f, pts, w, rng, lift=.05):
+    dense = []
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, z1 - z0) / .9))
+        dense += [(x0 + (x1 - x0) * t / n, z0 + (z1 - z0) * t / n) for t in range(n)]
+    dense.append(pts[-1])
+    for i, (x, z) in enumerate(dense):
+        a, b = dense[max(i - 1, 0)], dense[min(i + 1, len(dense) - 1)]
+        tx, tz = b[0] - a[0], b[1] - a[1]; L = math.hypot(tx, tz) or 1; nx, nz = -tz / L, tx / L
+        ww = w * (.82 + .3 * rng.random()) * min(1, (i + 1) / 2.5, (len(dense) - i) / 2.5) / 2
+        for s_ in (-1, 1): px, pz = x + nx * ww * s_, z + nz * ww * s_; v.append(B(px, pz, gy(px, pz) + lift))
+        if i: q = len(v) - 4; f.append((q, q + 2, q + 3, q + 1))
+pv_, pf_ = [], []; prng = random.Random(42)
+strip(pv_, pf_, lane_pts, 1.3, prng)
+strip(pv_, pf_, [polar(DA + 1, 39.2), polar(DA, 33.5), polar(DA - .3, dr0 + .6)], 1.1, prng)
+for (dp, inner, c, f, kind) in doors:
+    if inner:   # round the cabin's side to the lane behind it, and down to the shore in front
+        side = local(c, f, -FOOT[kind] - .9 if DOOR[kind][0] < 0 else FOOT[kind] + .9, 1.2)
+        back = local(c, f, -FOOT[kind] - .9 if DOOR[kind][0] < 0 else FOOT[kind] + .9, -FOOT[kind] - .4)
+        best = min(lane_pts, key=lambda q: math.hypot(q[0] - back[0], q[1] - back[1]))
+        strip(pv_, pf_, [dp, side, back, best], .9, prng)
+        shore_pt = polar(math.degrees(math.atan2(dp[0] - BASIN[0], dp[1] - BASIN[1])), lake_r(math.atan2(dp[0] - BASIN[0], dp[1] - BASIN[1])) + 1.0)
+        if prng.random() < .6: strip(pv_, pf_, [dp, shore_pt], .75, prng)
+    else:
+        best = min(lane_pts, key=lambda q: math.hypot(q[0] - dp[0], q[1] - dp[1]))
+        strip(pv_, pf_, [dp, ((dp[0] + best[0]) / 2 + .4, (dp[1] + best[1]) / 2), best], .9, prng)
+for a, r, kind, turn, yard in VILLAGE:   # out back to the outhouses
+    for k_, lx, lz, t in yard:
+        if k_ == 'vouthouse':
+            c = polar(a, r); f = yaw((-math.sin(math.radians(a)), -math.cos(math.radians(a))), turn); p = local(c, f, lx, lz + 1.2)
+            best = min(lane_pts + [local(c, f, DOOR[kind][0], DOOR[kind][1])], key=lambda q: math.hypot(q[0] - p[0], q[1] - p[1]))
+            strip(pv_, pf_, [p, local(c, f, FOOT[kind] + .9, -1.0), best] if r > 40 else [p, best], .7, prng)
+# to the sauna and its dip hole, the smokehouse and rack, and up to the cache
+sdoor = local(sauna, yaw(sface, -8), -.6, 2.6)
+strip(pv_, pf_, [polar(129, 39.2), polar(127, 33), sdoor], .9, prng)
+strip(pv_, pf_, [sdoor, polar(SA - 1, lake_r(math.radians(SA - 1)) + .4)], .8, prng)
+strip(pv_, pf_, [polar(DA - .4, dr0 + 1.2), polar(70, 27.0), polar(62, 26.4), rack], .8, prng)
+strip(pv_, pf_, [min(lane_pts, key=lambda q: math.hypot(q[0] - cache[0], q[1] - cache[1])), polar(72, 50), local(cache, (-math.sin(math.radians(73)), -math.cos(math.radians(73))), 0, 1.9)], .8, prng)
+vista.append(face_up(mesh_of('Vista_paths', pv_, pf_, mat('TrailSnow', 0xC9D2E0, .95))))
+
+# wind drifts: long low mounds in the lee of the cabins and along the shore; ground snow so they blend
+dv_, df_ = [], []; drng = random.Random(43)
+def mound(cx, cz, L, Wd, H, ang):
+    ca, sa = math.cos(ang), math.sin(ang); b0 = len(dv_); RN, AN = 4, 12
+    dv_.append(B(cx, cz, gy(cx, cz) + H))
+    for ri in range(1, RN + 1):
+        t = ri / RN
+        for k in range(AN):
+            a = k / AN * math.tau; lx, lz = math.cos(a) * L / 2 * t, math.sin(a) * Wd / 2 * t * (1.25 if math.sin(a) > 0 else .8)   # steeper in the lee
+            x, z = cx + lx * ca - lz * sa, cz + lx * sa + lz * ca
+            h = H * (1 - t * t) * (.85 + .3 * drng.random()) if ri < RN else -.25
+            dv_.append(B(x, z, gy(x, z) + h))
+    for k in range(AN): df_.append((b0, b0 + 1 + k, b0 + 1 + (k + 1) % AN))
+    for ri in range(RN - 1):
+        for k in range(AN):
+            p0 = b0 + 1 + ri * AN; df_.append((p0 + k, p0 + AN + k, p0 + AN + (k + 1) % AN, p0 + (k + 1) % AN))
+for a, r, L, Wd, H in ((58, 50, 9, 3.4, .7), (82, 64, 11, 4, .85), (104, 53, 8, 3, .6), (126, 47, 7, 3, .5), (40, 47, 8, 3, .6),
+                       (26, 37, 6, 2.6, .5), (170, 30, 8, 3, .5),
+                       (198, 30, 7, 2.6, .45), (332, 30, 8, 3, .5), (8, 30, 6, 2.4, .4), (142, 54, 9, 3.4, .7), (24, 52, 8, 3, .6)):
+    x, z = polar(a, r)
+    if any(math.hypot(x - ox, z - oz) < orr + L * .3 for ox, oz, orr in OCC): print('DRIFT SKIPPED', a, r); continue
+    mound(x, z, L, Wd, H, math.radians(90 - a) + drng.uniform(-.25, .25))
+vista.append(face_up(mesh_of('Vista_drifts', dv_, df_, ground)))
 
 # granite outcrops on the hillsides (roadside.glb Road_outcropA/B/C): crags (B) where the road runs along a drop, scatters
 # (C) on the banks; a few on the valley's far slope. Never on the road's shoulder, the creek or the lake.
@@ -725,6 +879,47 @@ for _ in range(20000):
     sc = rng.uniform(.4, .7) if rng.random() < .2 else rng.uniform(.8, 1.45)   # a fifth are young trees
     e.rotation_euler = (0, 0, rng.uniform(0, 6.28)); e.scale = (sc, sc, sc * rng.uniform(.92, 1.1))
     count += 1
+# groves round the far village, by hand: a big old pine leading each, younger ones round it, a few lone trees between the yards; the
+# lookout's line of sight over the lake stays open. Named TreeAt_<kind>_g<n>: road_scatter.gd plants these every day (no clearings).
+grng = random.Random(31); ng = 0
+def path_d(x, z):
+    best = 99.0
+    for k in range(0, len(pv_) - 2, 2):
+        best = min(best, math.hypot(x - (pv_[k][0] + pv_[k + 1][0]) / 2, z + (pv_[k][1] + pv_[k + 1][1]) / 2))
+    return best
+for a0, r0, n, sp in ((58, 63, 6, 6), (84, 68, 8, 7), (108, 63, 6, 6), (131, 55, 5, 5), (30, 47, 5, 5), (16, 37, 3, 3.5), (143, 42, 4, 4),
+                      (55, 41, 1, 0), (110, 45, 1, 0), (74, 57, 2, 2), (166, 34, 4, 4), (192, 37, 3, 4), (318, 35, 4, 5), (346, 37, 3, 4)):
+    lead = True
+    for _ in range(n * 6):
+        if n <= 0: break
+        a = a0 + math.degrees(grng.uniform(-sp, sp) / r0); r = r0 + grng.uniform(-sp, sp) * .7; x, z = polar(a, r)
+        if r < lake_r(math.radians(a)) + 3.5 or any(math.hypot(x - ox, z - oz) < orr + 1.4 for ox, oz, orr in OCC): continue
+        if path_d(x, z) < 1.6 or any(math.hypot(x - tx, z - tz) < 2.3 for tx, tz in treespots): continue
+        sc = grng.uniform(1.25, 1.5) if lead else (grng.uniform(.45, .65) if grng.random() < .3 else grng.uniform(.75, 1.15))
+        e = empty('TreeAt_%d_g%03d' % (grng.randint(1, 4), ng), B(x, z, gy(x, z) - .05))
+        e.rotation_euler = (0, 0, grng.uniform(0, 6.28)); e.scale = (sc, sc, sc * grng.uniform(.92, 1.1))
+        treespots.append((x, z)); OCC.append((x, z, .9)); ng += 1; n -= 1; lead = False
+# the valley's own woods: the slopes round the lake were bare snow. Stands of pine clumped by a slow noise (so there are glades
+# between them), thicker up the walls and along the rim, thinning toward the shore; never in the lookout's line of sight to the lake,
+# on the road, the creek or the village's paths
+vrng = random.Random(37)
+def stand(x, z): return math.sin(x * .06 + 2.1) * math.sin(z * .055 - .7) + .6 * math.sin(x * .13 + z * .09 + 1.3) + .35 * math.sin(z * .21 - x * .05)
+for _ in range(9000):
+    if ng >= 340: break
+    a = vrng.uniform(0, 360); r = vrng.uniform(28, 118); x, z = polar(a, r)
+    if not (xs0 + 4 < x < xs1 - 4 and zs0 + 4 < z < zs1 - 4): continue
+    if (205 < a < 300 and r < 80) or r < lake_r(math.radians(a)) + 4.5: continue   # the lookout looks down over this
+    h, lat_, j = height_at(x, z)
+    if math.hypot(x - C[j, 0], z - C[j, 1]) < 11 or abs(z - creek_z(x)) < 6 or z < SEAM + 10 or town_dist(x, z) < 10: continue
+    dens = float(sm(-.35, .7, stand(x, z))) * (.35 + .65 * float(sm(30, 55, r)))
+    if vrng.random() > dens: continue
+    if any(math.hypot(x - ox, z - oz) < orr + 1.6 for ox, oz, orr in OCC) or path_d(x, z) < 1.8: continue
+    if any(math.hypot(x - tx, z - tz) < 2.9 for tx, tz in treespots): continue
+    sc = vrng.uniform(.45, .7) if vrng.random() < .25 else vrng.uniform(.8, 1.5)
+    e = empty('TreeAt_%d_g%03d' % (vrng.randint(1, 4), ng), B(x, z, (gy(x, z) if r < 62 else h) - .05))
+    e.rotation_euler = (0, 0, vrng.uniform(0, 6.28)); e.scale = (sc, sc, sc * vrng.uniform(.92, 1.1))
+    treespots.append((x, z)); ng += 1
+print('village groves', ng)
 print('trees', count, 'len', LEN)
 
 if PREVIEW:

@@ -217,13 +217,16 @@ static func _full_specular(n: Node) -> void:
 
 
 func _enter_tree() -> void:
-	get_tree().node_added.connect(_full_specular)
+	add_to_group("night_sky")   # two at once while the loading screen swaps scenes: they share the one connection
+	if not get_tree().node_added.is_connected(_full_specular):
+		get_tree().node_added.connect(_full_specular)
 	for l in get_tree().root.find_children("*", "Light3D", true, false):
 		_full_specular(l)
 
 
 func _exit_tree() -> void:
-	get_tree().node_added.disconnect(_full_specular)
+	if get_tree().get_nodes_in_group("night_sky").size() <= 1:
+		get_tree().node_added.disconnect(_full_specular)
 
 
 ## 1.0: fog thin indoors (.008), thick out in the storm (.025 + storm * .055), more on a foggy night; eased like 1.0.
