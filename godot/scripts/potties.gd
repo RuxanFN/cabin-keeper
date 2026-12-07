@@ -187,7 +187,12 @@ func busy(g) -> bool:
 func wants(g) -> bool:
 	if g.loo_want < 0:
 		g.loo_want = 1 if randf() < 0.5 else 0
-	return g.loo_want == 1 and g.loo == null and not g.loo_done and g.state == "sitting" and not busy(g) and g.mgr.now - g.seated_at > 12.0
+	return g.loo_want == 1 and g.loo == null and not g.loo_done and g.state == "sitting" and not busy(g) and g.mgr.now - g.seated_at > 12.0 		and served(g)
+
+
+## Christian: a guest only heads out to the porta-potty once every wish of theirs is met (or given up on), not mid-order.
+static func served(g) -> bool:
+	return (g.needs as Dictionary).values().all(func(v): return v.done or v.failed)
 
 
 func booth_for(g) -> Variant:

@@ -24,6 +24,7 @@ var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
 var hands: Hands
+var body: KeeperBody     ## what you see of yourself looking down
 var _step_ease := 0.0  ## eye offset left from the last step up, eased back to 0
 var _blend := {}       ## {from: Transform3D, t: float} while the view eases
 @onready var cam: Camera3D = $Camera3D
@@ -38,6 +39,8 @@ func _ready() -> void:
 	cam.make_current()   # the keeper sees through their own eyes, not the wagon's chase camera that loaded first
 	hands = Hands.new()
 	add_child(hands)
+	body = KeeperBody.new(self)
+	add_child(body)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -100,6 +103,7 @@ func _blend_start() -> void:
 func _physics_process(dt: float) -> void:
 	if seated:
 		velocity = Vector3.ZERO
+		body.update(dt, Vector2.ZERO, true)
 		_pick_target()
 		_camera(dt, false)
 		return
@@ -133,7 +137,7 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	_unstick(dt, dir != Vector2.ZERO and not GameState.ui_open, before)
 	if dir != Vector2.ZERO:
-		bob += dt * speed * 3.2
+		bob += dt * speed * PI / KeeperBody.STRIDE   # one footfall per stride, so the body's boots land with each step
 		if int(bob / PI) != _step_i:
 			_step_i = int(bob / PI)
 			if is_on_floor():   # no footfalls in mid air, or on the seat of the wagon
@@ -141,6 +145,7 @@ func _physics_process(dt: float) -> void:
 	else:   # settle to the nearest rest phase (2 TAU, where sin(bob) and cos(bob / 2) repeat); decaying to 0 replayed every step of a long walk
 		var rest := snappedf(bob, TAU * 2.0)
 		bob = rest + (bob - rest) * pow(0.02, dt)
+	body.update(dt, dir, false)
 	_pick_target()
 	_camera(dt, true)
 

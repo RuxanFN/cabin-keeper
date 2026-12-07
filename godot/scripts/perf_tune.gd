@@ -17,7 +17,7 @@ func apply(root: Node) -> int:
 	cut = 0
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
-		if m.mesh == null or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		if m.mesh == null or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:   # shadow-only (the keeper's head): turning it off would show it
 			continue
 		var s := m.mesh.get_aabb().size * m.global_basis.get_scale().abs()
 		if maxf(s.x, maxf(s.y, s.z)) < SMALL:

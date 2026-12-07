@@ -314,6 +314,46 @@ func _ready() -> void:
 			print("QA SIGN %s: prompt '%s', open after E %s" % [side[0], lab, GameState.n.get("open")])
 		get_tree().quit()
 		return
+	if OS.get_environment("QA_SELF") != "":   # the keeper's own body: walk the open yard looking down, then a look from beside
+		var pl: Node3D = get_parent().get_node("Player")
+		var hud_n := get_tree().get_first_node_in_group("hud")
+		if hud_n is CanvasItem:
+			hud_n.visible = false
+		pl.hands.set_shown(false)
+		pl.global_position = inn.to_global(Vector3(-2.2, 0.3, 7.6))
+		pl.rotation.y = inn.global_rotation.y - PI / 2.0   # facing +x along the yard
+		pl.cam.rotation.x = -1.25
+		await get_tree().create_timer(0.6).timeout
+		var bd: Node3D = pl.body
+		var vis_m: Array = bd.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.is_visible_in_tree())
+		for m in vis_m:
+			var mm: MeshInstance3D = m
+			if mm.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and mm.global_position.y - pl.global_position.y > 1.0:
+				print("QA SELF high mesh %s parent %s y %.2f" % [mm.name, mm.get_parent().name, mm.global_position.y - pl.global_position.y])
+		print("QA SELF body visible %s in tree %s, %d meshes shown, at %s, player %s" % [bd.visible, bd.is_visible_in_tree(), vis_m.size(), bd.global_position, pl.global_position])
+		Input.action_press("forward")
+		for k in 4:
+			await get_tree().create_timer(0.37).timeout
+			await _snap("self_down_%d.png" % k)
+		pl.cam.rotation.x = -0.45
+		await get_tree().create_timer(0.3).timeout
+		await _snap("self_ahead.png")
+		pl.body.qa_whole = true
+		var cam := Camera3D.new()   # stop and look at the keeper from the side, with the prints behind
+		get_parent().add_child(cam)
+		await get_tree().create_timer(0.9).timeout
+		var at: Vector3 = pl.global_position + Vector3(0, 0.8, 0)
+		var side_v: Vector3 = pl.global_basis.x
+		cam.look_at_from_position(at + side_v * 2.6 + Vector3(0, 0.4, 0) - pl.global_basis.z * 0.6, at)
+		cam.make_current()
+		await _snap("self_side_walk.png")
+		Input.action_release("forward")
+		await get_tree().create_timer(0.8).timeout
+		cam.look_at_from_position(at + side_v * 2.4 + Vector3(0, 1.4, 0) + pl.global_basis.z * 1.8, at - Vector3(0, 0.6, 0) + pl.global_basis.z * 1.2)
+		await _snap("self_prints.png")
+		print("QA SELF prints placed %s at %s" % [str(get_parent().find_children("*", "KeeperPrints", true, false).map(func(k): return k.placed)), inn.to_local(pl.global_position)])
+		get_tree().quit()
+		return
 	if OS.get_environment("QA_GATE") != "":   # walk out through the gate and back twice: it opens as the keeper comes, shuts behind
 		var fence: YardFence = inn.get_node("YardFence")
 		var pl: Node3D = get_parent().get_node("Player")

@@ -29,6 +29,7 @@ func run(host: Node) -> String:
 	add_child(rider)
 	_car.player = rider
 	_car.driving = true
+	_car._engine_on = 1.0   # already started: the ignition wait is not what this checks
 	Engine.time_scale = 4.0
 	var why := await _drive()
 	Engine.time_scale = 1.0

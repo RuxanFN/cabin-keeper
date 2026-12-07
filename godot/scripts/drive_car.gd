@@ -127,6 +127,8 @@ func interact(p: Node3D) -> void:
 	p.process_mode = Node.PROCESS_MODE_DISABLED
 	if "hands" in p and p.hands:
 		p.hands.set_shown(false)   # the mittens would hang in the windscreen
+	if "body" in p and p.body:
+		p.body.visible = false   # the keeper's body stays out of the chase view (KeeperBody shows again on foot)
 	p.get_node("Shape").set_deferred("disabled", true)
 	_heading = global_rotation.y
 	_cam_pos = global_position + _cam_offset() + Vector3.UP * 1.2
@@ -273,8 +275,9 @@ func _catch_slide(v: float) -> void:
 func _physics_process(dt: float) -> void:
 	var v := forward_speed()
 	if driving:
-		var thr := Input.get_action_strength("forward")
-		var back := Input.get_action_strength("back")
+		var started := _engine_on > 0.0   # nothing moves until the ignition has caught (Christian)
+		var thr := Input.get_action_strength("forward") if started else 0.0
+		var back := Input.get_action_strength("back") if started else 0.0
 		var force := 0.0
 		var b := 0.0
 		if thr > 0.0 and v > -0.5:
