@@ -16,22 +16,28 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	kp.prints = np
 	var rs := RoofSnow.new()   # 2.0: a clump finds an eave, falls under physics and lands
 	inn.add_child(rs)
-	var ok := false
-	for i in 8:
-		ok = ok or rs.drop()
-	if not ok:
+	for i in 16:   # three clumps off random eaves: one can lodge on a ledge of the roof (which one depends on what used randf before)
+		if rs._live.size() < 3:
+			rs.drop()
+	if rs._live.is_empty():
 		rs.queue_free()
 		return "roof snow: no eave found on the roof colliders"
-	var clump: RigidBody3D = rs._live[0].body
-	var y0 := clump.global_position.y
+	var clumps: Array = rs._live.map(func(c): return c.body)
+	var y0: Array = clumps.map(func(b): return b.global_position.y)
+	var fell := func() -> bool:
+		for k in clumps.size():
+			if not is_instance_valid(clumps[k]) or clumps[k].global_position.y < y0[k] - 1.5:   # gone: it landed and broke up
+				return true
+		return false
 	for i in 400:   # a clump off a gable end slides a while before it drops (150 frames was sometimes too few: flaky)
 		await get_tree().physics_frame
-		if not is_instance_valid(clump) or clump.global_position.y < y0 - 1.5:
+		if fell.call():
 			break
-	var y1 := clump.global_position.y if is_instance_valid(clump) else -INF   # gone: it landed and broke up
+	var ok: bool = fell.call()
+	var ys: Array = clumps.map(func(b): return "%.2f" % b.global_position.y if is_instance_valid(b) else "gone")
 	rs.queue_free()
-	if y1 > y0 - 1.5:
-		return "roof snow: the clump did not fall (%.2f to %.2f)" % [y0, y1]
+	if not ok:
+		return "roof snow: no clump fell (%s to %s)" % [str(y0), str(ys)]
 	if np.wet:   # 2.0: wet boot marks indoors, near the door only
 		var wbad := np.wet.check()
 		if wbad != "":

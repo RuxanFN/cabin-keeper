@@ -137,7 +137,7 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	_unstick(dt, dir != Vector2.ZERO and not GameState.ui_open, before)
 	if dir != Vector2.ZERO:
-		bob += dt * speed * PI / KeeperBody.STRIDE   # one footfall per stride, so the body's boots land with each step
+		bob += dt * (2.2 + speed * 3.8)   # Guest.stride's step rate, so the body's boots land with each step
 		if int(bob / PI) != _step_i:
 			_step_i = int(bob / PI)
 			if is_on_floor():   # no footfalls in mid air, or on the seat of the wagon
@@ -145,7 +145,7 @@ func _physics_process(dt: float) -> void:
 	else:   # settle to the nearest rest phase (2 TAU, where sin(bob) and cos(bob / 2) repeat); decaying to 0 replayed every step of a long walk
 		var rest := snappedf(bob, TAU * 2.0)
 		bob = rest + (bob - rest) * pow(0.02, dt)
-	body.update(dt, dir, false)
+	body.update(dt, dir, false, speed)
 	_pick_target()
 	_camera(dt, true)
 

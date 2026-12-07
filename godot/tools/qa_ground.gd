@@ -319,7 +319,7 @@ func _ready() -> void:
 		var hud_n := get_tree().get_first_node_in_group("hud")
 		if hud_n is CanvasItem:
 			hud_n.visible = false
-		pl.hands.set_shown(false)
+		GameState.n["handsFree"] = true
 		pl.global_position = inn.to_global(Vector3(-2.2, 0.3, 7.6))
 		pl.rotation.y = inn.global_rotation.y - PI / 2.0   # facing +x along the yard
 		pl.cam.rotation.x = -1.25
@@ -338,6 +338,14 @@ func _ready() -> void:
 		pl.cam.rotation.x = -0.45
 		await get_tree().create_timer(0.3).timeout
 		await _snap("self_ahead.png")
+		GameState.g["hasRod"] = true   # holding the rod: it stays out in front as you look down
+		GameState.n["handsFree"] = false
+		GameState.n["sel"] = "rod"
+		for pt in [-0.2, -0.7, -1.25]:
+			pl.cam.rotation.x = pt
+			await get_tree().create_timer(0.8).timeout
+			await _snap("self_rod_%d.png" % roundi(-pt * 100))
+		GameState.n["handsFree"] = true
 		pl.body.qa_whole = true
 		var cam := Camera3D.new()   # stop and look at the keeper from the side, with the prints behind
 		get_parent().add_child(cam)

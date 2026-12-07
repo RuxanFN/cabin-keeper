@@ -269,19 +269,31 @@ func gait(W: Dictionary, dt: float, v: float) -> void:
 	if data.get("look", {}).get("costume", "") == "snowman":
 		Visitors.hop_gait(self, W, dt, v)   # port PR 14: no legs, so he hops
 		return
-	var amp := _smooth01(v / 0.85)
+	stride(self, W, dt, v)
+
+
+## The walk itself, on anything with the person rig's joints (`legs`, `knees`, `arms`, `elbows`, `torso`, `head`, `carrying`):
+## guests, and the keeper's own body (KeeperBody), which sets W.ph itself (`advance` false) and leaves its prints to KeeperPrints.
+static func stride(g: Node3D, W: Dictionary, dt: float, v: float, advance := true) -> void:
+	var u := clampf(v / 0.85, 0.0, 1.0)
+	var amp := u * u * (3.0 - 2.0 * u)
 	var rate := 2.2 + v * 3.8
-	var L := 0.64 * scale.y
+	var L := 0.64 * g.scale.y
 	var step_len := v * PI / rate
 	var hip_a := asin(clampf(step_len / (2.0 * L), 0.0, 0.6))
-	W.ph += dt * rate
+	if advance:
+		W.ph += dt * rate
+	var legs: Array = g.legs
+	var knees: Array = g.knees
+	var arms: Array = g.arms
+	var elbows: Array = g.elbows
 	for i in 2:
 		var ph: float = W.ph + PI * i
 		var s := sin(ph)
 		var swing := maxf(0.0, -cos(ph - 0.2))
 		var w := atan2(sin(ph), cos(ph))
-		if NpcPrints.planted(W, i, w) and amp > 0.3:
-			NpcPrints.foot_down(self, legs[i], step_len * 0.5, i, amp)   # a print and a footstep as the foot lands (port PR 14)
+		if advance and NpcPrints.planted(W, i, w) and amp > 0.3:
+			NpcPrints.foot_down(g, legs[i], step_len * 0.5, i, amp)   # a print and a footstep as the foot lands (port PR 14)
 		var hip: float
 		if absf(w) <= PI / 2.0:
 			hip = asin(clampf(w / (PI / 2.0) * sin(hip_a), -1.0, 1.0))
@@ -294,7 +306,7 @@ func gait(W: Dictionary, dt: float, v: float) -> void:
 	var c2 := cos(W.ph * 2.0)
 	var a := sin(W.ph - 0.35)
 	var k := 1.0 - exp(-dt * 14.0)
-	var bag := 1.0 if carrying else 0.0
+	var bag := 1.0 if g.carrying else 0.0
 	for i in 2:
 		var sd := 1.0 if i else -1.0
 		var sw := a * sd * (0.12 if (i == 0 and bag > 0.0) else 0.48) * amp
@@ -306,16 +318,16 @@ func gait(W: Dictionary, dt: float, v: float) -> void:
 	var ke := 1.0 - exp(-dt * 12.0)
 	for i in 2:
 		var fwd := maxf(0.0, (1.0 if i else -1.0) * sin(W.ph - 0.35))
-		var held: bool = i == 0 and carrying
+		var held: bool = i == 0 and g.carrying
 		var bx := -0.1 if held else -0.18 - fwd * 0.5 * amp - 0.08 * amp
 		var by := 0.0 if held else (-1.0 if i else 1.0) * fwd * 0.25 * amp
 		elbows[i].rotation.x += (bx - elbows[i].rotation.x) * ke
 		elbows[i].rotation.y += (by - elbows[i].rotation.y) * ke
-	torso.position.y = (c2 * 0.5 - 0.5) * 0.028 * amp
-	torso.position.x = signf(legs[0].position.x if legs[0].position.x != 0.0 else 1.0) * c0 * 0.014 * amp
-	torso.rotation = Vector3(0.05 * amp, -s0 * 0.07 * amp, -s0 * 0.02 * amp)
-	head.rotation.y = s0 * 0.06 * amp
-	head.rotation.z = s0 * 0.015 * amp
+	g.torso.position.y = (c2 * 0.5 - 0.5) * 0.028 * amp
+	g.torso.position.x = signf(legs[0].position.x if legs[0].position.x != 0.0 else 1.0) * c0 * 0.014 * amp
+	g.torso.rotation = Vector3(0.05 * amp, -s0 * 0.07 * amp, -s0 * 0.02 * amp)
+	g.head.rotation.y = s0 * 0.06 * amp
+	g.head.rotation.z = s0 * 0.015 * amp
 
 
 ## Back to a relaxed stand: nothing left frozen mid-stride.

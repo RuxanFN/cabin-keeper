@@ -242,3 +242,11 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [x] Steps match the prints: the player's step phase now runs one footfall per `KeeperBody.STRIDE` (.75 m); on each footfall the step sound plays and `KeeperPrints` puts the print under the boot that came down (`KeeperBody.sole`). Moved without walking, prints fall back to the old stride count. Rendered.
 - [x] Axe and tree-fall sounds too loud and harsh: rebaked at about half the level, low-passed (4.5 and 3.8 kHz) with a soft limiter (`bake_recorded_sfx.py soften`). Not listened to.
 - [ ] Snow flicker: left to Kevin.
+
+## Keeper's arms and walk (2026-12-06)
+- [x] The first-person sleeves were red on the female keeper while the parka is green: every `Sleeve*` material of the mitten arms takes the parka colour (`hands.gd _make_arm`).
+- [x] Arms glued to the screen: looking down more than `HOLD_LOOK` (.3 rad), what you hold stays out in front of you, so it rises up the screen as you look down; not while chopping, digging or reading the notebook (`hands.gd _hold`, the forearms aim at the turned shoulder). Rendered holding the rod at three pitches.
+- [x] Empty-handed, the body's own arms hang at your sides and swing as you walk (`KeeperBody._show_arms`); holding something they only throw the shadow.
+- [x] The body hid the feet: the body stands .18 m behind the eye (was .12) and your own view is cut at the thighs (`CUT` .52). Rendered.
+- [x] The keeper walks the guests' walk: `Guest.gait` is now `Guest.stride(g, ...)`, shared by guests and `KeeperBody`; the player's step phase runs at its rate (2.2 + 3.8 v), and prints land half a step ahead of the hip, under the boot.
+- [x] The roof-snow check sometimes failed: it dropped one clump off a random eave, and some eaves lodge it on a ledge (which one depended on unrelated randf use, so the faster step rate tipped it). It now drops three and passes when any falls (`check_yard.gd`).
