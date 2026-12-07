@@ -60,7 +60,7 @@ func _ready() -> void:
 	arms[1].rotation.z = -0.07
 	var leg_meshes: Array = legs[0].find_children("*", "MeshInstance3D", true, false) + legs[1].find_children("*", "MeshInstance3D", true, false)
 	for m in person.find_children("*", "MeshInstance3D", true, false):
-		if m.is_visible_in_tree() and not m in leg_meshes:
+		if not m in leg_meshes:   # not is_visible_in_tree(): a scene still behind the loading screen is hidden, so nothing was
 			_upper.append(m)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
