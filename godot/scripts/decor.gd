@@ -229,8 +229,9 @@ func chip(cat: String, o: Dictionary) -> Array[Color]:
 
 ## 1.0 decorTargets: this category's own copies of the materials it repaints, found once.
 func targets(key: String) -> Array:
-	if _targets.has(key):
+	if _targets.has(key) and _targets[key].all(func(t): return t.users.all(func(u): return is_instance_valid(u[0]))):
 		return _targets[key]
+	_targets.erase(key)   # a car that drove off (or was freed) leaves its category to be found again
 	if category(key).get("car", false) and car() == null:
 		return []   # not cached: the car may come into its group after the inn (CarParts asks for apply() again)
 	var list: Array = []

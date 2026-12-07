@@ -179,13 +179,24 @@ func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 				painted += 1
 	if painted != 2:
 		return "%d of the two paintings have a picture" % painted
-	return _car_paint(inn.get_node("Decor"), g)
+	return await _car_paint(inn.get_node("Decor"), g)
 
 
 ## PR 147: the parked car's paint is a Decorate category; picking a colour repaints the body's own copy of its material.
 func _car_paint(d: Decor, g: Dictionary) -> String:
-	if d.car() == null:
-		return "no keeper's car for the car paint" if "--inn" in OS.get_cmdline_user_args() else ""   # the street's inn has none
+	var parked: Node3D = null
+	if d.car() == null:   # the street's inn has no keeper's car: park one by it for this
+		parked = load("res://scenes/drive_car.tscn").instantiate()
+		d.inn.get_parent().add_child(parked)
+		parked.global_position = d.inn.global_position + Vector3(6, 0.5, 6)
+		await get_tree().process_frame
+	var why := _car_paint_on(d, g)
+	if parked:
+		parked.free()
+	return why
+
+
+func _car_paint_on(d: Decor, g: Dictionary) -> String:
 	if not d.car_near():
 		return "the keeper's car is parked %.0f m from the inn, too far for its Decorate tabs" % d.car().global_position.distance_to(d.inn.global_position)
 	g.coins = 500
