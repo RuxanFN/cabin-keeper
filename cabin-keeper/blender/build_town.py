@@ -117,9 +117,9 @@ def asphalt_mat():
     return m
 ASPH = asphalt_mat()
 DRAINS = ((-12.0, -1), (4.0, -1), (-2.0, 1), (14.0, 1))
-# Maplewood Falls (Town_square): the square's west and east roads leave the street's +Y side (Godot -Z) here, so that
-# side's kerb, sidewalk, ground, banks and gutter snow stop at these gaps (street x, the side roads' asphalt).
-GAPS = ((-17.2, -10.8), (6.8, 13.2))
+# Maplewood Falls (town_map.py): Maple Lane leaves the street's +Y side (Godot -Z) here, so that side's kerb, sidewalk,
+# ground, banks and gutter snow stop at this gap (street x, the lane's asphalt and kerbs).
+GAPS = ((0.9, 7.3),)
 def in_gap(px, m=0.0): return any(a - m < px < b + m for a, b in GAPS)
 def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
 def crown(px, py):   # the road's top at street (x, Blender y): 5 cm crown, a gutter channel at each kerb, flat where it meets the road
@@ -199,11 +199,10 @@ for s in (-1, 1):
         e0, e1 = tuple(range(n, n + m_)), tuple(range(n + m_, n + 2 * m_))
         kf += [e0[::-1] if s > 0 else e0, e1 if s > 0 else e1[::-1]]
     put(poly('Curb', kv, kf, CURB), st)
-    spans = [(-L / 2, L / 2)] if s < 0 else [(-L / 2, GAPS[0][0]), (GAPS[0][1], GAPS[1][0]), (GAPS[1][1], L / 2)]
+    spans = [(-L / 2, L / 2)] if s < 0 else [(-L / 2, GAPS[0][0]), (GAPS[0][1], L / 2)]
     for a_, b_ in spans:
         put(box('Sidewalk', (b_ - a_, 2.4, .15), (x + (a_ + b_) / 2, s * 4.6, .075), WALK), st)
-        if s < 0 or a_ != GAPS[1][1]:   # east of the east road the square's own ground and the inn's parking take over
-            put(box('Ground', (b_ - a_, 10, .12), (x + (a_ + b_) / 2, s * 10.8, .06), SNOW), st)
+        put(box('Ground', (b_ - a_, 10, .12), (x + (a_ + b_) / 2, s * 10.8, .06), SNOW), st)
     # snow in the gutter, packed against the kerb (thin on the parking side, deeper on the far side)
     sv2, sf2 = [], []
     cols_ = [c for c in np.arange(-L / 2, L / 2 + .01, .5)]
@@ -902,74 +901,8 @@ for (a, b, r) in ((-.9, -.5, .2), (1.0, -.45, .16), (2.3, .1, .22)):
     put(blob('SignRockSnow', [{'co': (x + a, b, r * .75), 'r': r * .8, 'size': (1.3, 1.0, .45)}], SNOW, res=.025, ratio=.5), wl)
 empty('SignText', (x + .35, -.07, 1.55), wl)
 
-# ---------------------------------------------------------------- the square (Maplewood Falls, layout B)
-# The town street (Town_street) is the square's south side. Two side roads leave it at the GAPS, run north (Blender +Y,
-# Godot -Z) and meet a road along the north side, so the square is a block with a road all round it. In front of the
-# shops (north of that road) and of the inn (east of the east road) the asphalt widens into angle parking: 45 degree
-# stalls with painted lines, the street's own asphalt texture. Raised sidewalks with kerbs, the square's snowy lawn, and
-# snowy ground out to the town's edge (build_road.py clears the terrain there). Coordinates are street-local.
-x = 200
-sq = item('Town_square', x)
-def asphalt(name, x0, x1, y0, y1, along, ref, ramp=False):
-    nx_ = max(1, int(math.ceil((x1 - x0) / 1.0))); ny_ = max(1, int(math.ceil((y1 - y0) / 1.0)))
-    xs_, ys_ = np.linspace(x0, x1, nx_ + 1), np.linspace(y0, y1, ny_ + 1)
-    v_, f_ = [], []
-    for px in xs_:
-        for py in ys_:   # meets the street's gutter (-.035 at its kerb line) and rises to level over 80 cm
-            v_.append((x + px, py, -.035 * max(0.0, 1 - (py - 3.2) / .8) if ramp else 0.0))
-    for i in range(nx_):
-        for j in range(ny_):
-            a = i * (ny_ + 1) + j; f_.append((a, a + ny_ + 1, a + ny_ + 2, a + 1))
-    o = poly(name, v_, f_, ASPH); me_ = o.data; uvl = me_.uv_layers.new(name='UVMap')
-    for li, lp in enumerate(me_.loops):   # the street's tiling: 4 m a repeat along the road, 6.4 m across
-        c = me_.vertices[lp.vertex_index].co; px, py = c.x - x, c.y
-        uvl.data[li].uv = (px / 4.0, (py - ref) / 6.4) if along == 'x' else (py / 4.0, (px - ref) / 6.4)
-    for p_ in me_.polygons: p_.use_smooth = False
-    return put(o, sq)
-asphalt('RoadWest', -17.2, -10.8, 3.2, 20.8, 'y', -17.2, ramp=True)
-asphalt('RoadEast', 6.8, 13.2, 3.2, 20.8, 'y', 6.8, ramp=True)
-asphalt('RoadNorth', -17.2, 13.2, 20.8, 27.2, 'x', 20.8)
-asphalt('ParkNorth', -17.2, 13.2, 27.2, 32.2, 'x', 27.2)
-asphalt('ParkEast', 13.2, 18.2, 7.2, 20.8, 'y', 13.2)
-def rects(name, rs, z0, z1, m, bevel=0.0):
-    parts = [box(name, (b - a, d - c, z1 - z0), (x + (a + b) / 2, (c + d) / 2, (z0 + z1) / 2), m, bevel=bevel) for a, b, c, d in rs]
-    return put(joined(parts, name), sq)
-rects('Curb', [(-10.8, -10.6, 3.2, 20.8), (-10.8, 6.8, 20.6, 20.8), (6.6, 6.8, 3.2, 20.8), (-17.4, -17.2, 3.2, 32.4), (-17.4, 13.4, 32.2, 32.4),
-               (13.2, 13.4, 20.8, 32.4), (13.2, 18.4, 20.8, 21.0), (18.2, 18.4, 7.0, 21.0), (13.2, 18.4, 7.0, 7.2), (13.2, 13.4, 3.2, 7.2)], -.04, .17, CURB, .02)
-rects('Sidewalk', [(-10.6, -8.2, 5.8, 20.6), (-8.2, 4.2, 18.2, 20.6), (4.2, 6.6, 5.8, 20.6), (-20, -17.4, 5.8, 34.6), (-20, 20.6, 32.4, 34.6),
-                   (13.4, 20.6, 21.0, 32.4), (18.4, 20.6, 5.8, 21.0), (13.4, 18.4, 5.8, 7.0), (20, 20.6, 3.4, 5.8)], 0, .15, WALK)
-rects('Ground', [(-20, 44, 34.6, 48), (20.6, 44, -15.8, 34.6), (20, 20.6, -15.8, 3.4), (-8.2, 4.2, 15.8, 18.2)], 0, .12, SNOW)
-# the stall lines: 45 degrees, chipped like the street's paint, each clipped to the parking strip
-sv_, sf_ = [], []
-def stripe(p0, p1, lo, hi, w=.1):
-    (x0, y0), (x1, y1) = p0, p1; t0, t1 = 0.0, 1.0
-    for k_ in (0, 1):   # clip the segment to the box lo..hi
-        a_, b_ = (x0, x1) if k_ == 0 else (y0, y1)
-        for edge, sgn in ((lo[k_], 1), (hi[k_], -1)):
-            if abs(b_ - a_) < 1e-9: continue
-            t = (edge - a_) / (b_ - a_)
-            if sgn * (b_ - a_) > 0: t0 = max(t0, t)
-            else: t1 = min(t1, t)
-    if t1 - t0 < .05: return
-    dx_, dy_ = x1 - x0, y1 - y0; ln = math.hypot(dx_, dy_); nxv, nyv = -dy_ / ln * w / 2, dx_ / ln * w / 2
-    t = t0
-    while t < t1:
-        seg = rr.uniform(.08, .3); e = min(t + seg, t1)
-        if rr.random() > .12:
-            ax, ay, bx, by = x0 + dx_ * t, y0 + dy_ * t, x0 + dx_ * e, y0 + dy_ * e; n = len(sv_)
-            sv_.extend([(x + ax - nxv, ay - nyv, .004), (x + bx - nxv, by - nyv, .004), (x + bx + nxv, by + nyv, .004), (x + ax + nxv, ay + nyv, .004)])
-            sf_.append((n, n + 1, n + 2, n + 3) if (dx_ * (2 * nyv) - dy_ * (2 * nxv)) > 0 else (n, n + 3, n + 2, n + 1))
-        t = e + rr.uniform(.003, .012)
-for xk in np.arange(-16.0, 8.5, 3.68):   # westbound cars pull in to the right: the kerb end lies 5 m west of the road end
-    stripe((xk + 5.0, 27.2), (xk, 32.15), (-17.1, 27.2), (13.1, 32.15))
-for yk in np.arange(9.0, 21.0, 3.68):   # northbound cars on the east road pull in to the right
-    stripe((13.2, yk - 4.95), (18.15, yk), (13.2, 7.3), (18.15, 20.7))
-put(poly('StallLine', sv_, sf_, EDGE), sq)
-# plowed snow: heaped at the street's dead end and in the parking corners, soft mounds on the lawn
-put(blob('PlowPile', [{'co': (x + a, b, 0), 'r': r, 'size': sz} for (a, b, r, sz) in (
-    (20.4, -2.0, .45, (1.4, 2.2, .45)), (20.4, 1.2, .5, (1.4, 2.6, .5)), (-16.6, 31.4, .45, (1.6, 1.6, .5)), (17.3, 8.1, .4, (1.7, 1.5, .45)))], SNOW, res=.05, ratio=.5), sq)
-put(blob('LawnDrift', [{'co': (x + a, b, .12), 'r': r, 'size': sz} for (a, b, r, sz) in (
-    (-6.6, 7.6, .3, (2.6, 1.8, .45)), (2.4, 8.4, .28, (2.2, 2.0, .4)), (-6.0, 16.4, .3, (2.8, 1.6, .45)), (2.8, 16.6, .25, (2.4, 1.6, .4)))], SNOW, res=.05, ratio=.5), sq)
+# ---------------------------------------------------------------- Maplewood Falls: the whole town (town_map.py)
+exec(compile(open(os.path.join(HERE, 'town_map.py'), encoding='utf8').read(), os.path.join(HERE, 'town_map.py'), 'exec'))
 
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'

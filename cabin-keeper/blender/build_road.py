@@ -83,8 +83,8 @@ def railw(s): return max(float(sm(a - 4, a + 3, s) * sm(b + 4, b - 3, s)) for a,
 def B(gx, gz, h): return (float(gx), float(-gz), float(h))   # Godot point -> Blender
 
 # the town street (build_town.py Town_street: 40 m along its X, ground out to +-15.8) carries on from the road's end, and
-# Maplewood Falls (Town_square) spreads from it: its ground covers street x -20..44, z -48..15.8 (TOWN_X, TOWN_Z)
-TOWN_X, TOWN_Z = (-20.0, 44.0), (-48.0, 15.8)
+# Maplewood Falls (town_map.py Town_ground) spreads from it: its ground covers street x -20..110, z -96..42 (TOWN_X, TOWN_Z)
+TOWN_X, TOWN_Z = (-20.0, 110.0), (-96.0, 42.0)
 TE = C[-1, :2] + T[-1] * 20.0          # the street's centre: its west end (local x -20) meets the end of the road
 TH = float(C[-1, 2])                   # the street's asphalt top is at its local y 0
 TROT = math.atan2(-T[-1, 1], T[-1, 0])  # Godot rotation about Y that turns the street's +X into the road's heading
@@ -264,8 +264,9 @@ def height_at(x, z):
         out_h = out_h * sm(0, 10, td) + (TH + (.105 if td > 0 else .06)) * (1 - sm(0, 10, td))   # under the street's edge: low enough not to z-fight
     ys = float(sm(SEAM, SEAM + 24, z))
     return yard_h(x, z) * (1 - ys) + out_h * ys - creek_cut(x, z), lat, i
-xs0, xs1 = -70.0, math.ceil(max(C[:, 0].max() + 70, BASIN[0] + BASIN_R + 14) / 2) * 2
-zs0, zs1 = SEAM, C[:, 1].max() + 70
+TOWN_W = [TE + lx * T[-1] + lz * np.array([-T[-1, 1], T[-1, 0]]) for lx in TOWN_X for lz in TOWN_Z]   # the town's corners, world
+xs0, xs1 = -70.0, math.ceil(max(C[:, 0].max() + 70, BASIN[0] + BASIN_R + 14, max(p[0] for p in TOWN_W) + 40) / 2) * 2
+zs0, zs1 = SEAM, max(C[:, 1].max() + 70, max(p[1] for p in TOWN_W) + 40)
 GR = 2.0
 nx, nz = int((xs1 - xs0) / GR) + 1, int((zs1 - zs0) / GR) + 1
 hv = np.zeros((nx, nz)); dv = np.zeros((nx, nz)); verts = []

@@ -244,7 +244,8 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 
 ## Mesh names (build_town.py, build_road.py) that are hard ground: a boot on them sounds like asphalt or stone, not snow.
 const ROAD_MESH := ["Road", "Park", "Dash", "StallLine", "EdgeLine", "Manhole", "Drain"]
-const WALK_MESH := ["Sidewalk", "Curb", "Plaza", "Bridge", "Steps"]
+const WALK_MESH := ["Sidewalk", "Curb", "Square", "Round", "Bridge", "LakeIce", "RiverIce", "Planter"]
+const BOARD_MESH := ["Dock", "CB", "Gazebo", "PorchDeck", "BoatDock"]   ## wood underfoot: the docks, the covered bridge, the gazebo
 
 
 ## What the boot at `at` stands on outside the cabin: a short ray down finds the collider, and its mesh's name says
@@ -263,6 +264,9 @@ func _paved(at: Vector3, kind: String) -> String:
 	for k in WALK_MESH:
 		if n.begins_with(k):
 			return "step_walk"
+	for k in BOARD_MESH:
+		if n.begins_with(k):
+			return "step_boards"
 	return kind
 
 

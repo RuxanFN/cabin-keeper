@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://3hmmp57mdm7r"
-path="res://.godot/imported/town_square.glb-bcf735c166ce6427be4fc90761d2ea83.scn"
+uid="uid://doiwbj5jrbhbv"
+path="res://.godot/imported/town_buildings.glb-d99e6a7626615ea559c2254798fd639f.scn"
 
 [deps]
 
-source_file="res://assets/models/town_square.glb"
-dest_files=["res://.godot/imported/town_square.glb-bcf735c166ce6427be4fc90761d2ea83.scn"]
+source_file="res://assets/models/town_buildings.glb"
+dest_files=["res://.godot/imported/town_buildings.glb-d99e6a7626615ea559c2254798fd639f.scn"]
 
 [params]
 

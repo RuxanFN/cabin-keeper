@@ -70,10 +70,14 @@ again back by the inn). `-- --road` starts in the world at the road's first bay.
   (`godot/WORLD_DESIGN.md`): pine woods, the valley lookout, snowman / hare / bridge / shrine, the ridge, the first cabins.
 - `assets/models/town_*.glb`: built by `cabin-keeper/blender/build_town.py`
   (`blender.exe -b --factory-startup --python cabin-keeper/blender/build_town.py -- godot/assets/models`).
-- The town is Maplewood Falls (`scenes/town.tscn`, `scripts/town.gd`): layout B, a square with a road round it off the street
-  the road comes in on, angle parking, the grocery, hardware store and record shop (`shop_*.tscn`, `shop.gd` `kind`), the
-  town inn with its FOR SALE sign, and the town sign. `world.gd` streams it in (`TOWN`); `main.tscn` stays the check harness.
-  `godot --path godot -- --inn --qa-town <dir>` saves views of it.
+- The town is Maplewood Falls (`scenes/town.tscn`, `scripts/town.gd`), built by `cabin-keeper/blender/town_map.py` (run by
+  `build_town.py`; `--map <png>` also renders the plan from above): falls off a ridge, a river through town into a frozen lake
+  with docks, Main Street over a stone bridge to the market square, curving lanes, a covered bridge, and the houses, cafe,
+  bakery, post office, diner, library, town hall, chapel, mill and boathouse (outsides only, box colliders). The grocery,
+  hardware store and record shop (`shop_*.tscn`, `shop.gd` `kind`) and the inn for sale keep their scenes; `town_map.py`
+  writes `data/town_layout.json` (where they stand, colliders, lamps, trees, the walls round the town), which `town.gd`
+  reads. Water meshes named `NoCol*` get no collider (`static_collision.gd`) and `shaders/town_water.gdshader`.
+  `world.gd` streams it in (`TOWN`); `main.tscn` stays the check harness. `godot --path godot -- --inn --qa-town <dir>` saves views of it.
 - `assets/models/cabin.gltf`, `people.gltf`: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).
 - `assets/fonts/`: Silkscreen (OFL, licence beside it).
 

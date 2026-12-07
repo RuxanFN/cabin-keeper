@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vqvgxj3a8vhc"
-path="res://.godot/imported/town_square_AsphaltNormal.webp-7b0009c31d02d0d20f48654e950b7917.ctex"
+uid="uid://jn83h3npq5si"
+path="res://.godot/imported/town_ground_AsphaltAlbedo.webp-c8237479cf2e233d5368e319e6caef31.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "65dc3dd1258e2d72fff27001cc76a626"
+"md5": "80900ba626f5db62862d04b40ea1b133"
 }
 
 [deps]
 
-source_file="res://assets/models/town_square_AsphaltNormal.webp"
-dest_files=["res://.godot/imported/town_square_AsphaltNormal.webp-7b0009c31d02d0d20f48654e950b7917.ctex"]
+source_file="res://assets/models/town_ground_AsphaltAlbedo.webp"
+dest_files=["res://.godot/imported/town_ground_AsphaltAlbedo.webp-c8237479cf2e233d5368e319e6caef31.ctex"]
 
 [params]
 

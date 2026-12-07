@@ -1,17 +1,22 @@
 extends Node
 ## Dev helper: `godot_console --path godot -- --inn --qa-town <dir>` streams Maplewood Falls in at once (no drive), then
-## saves views of it (entrance, square, shops, parking, inn, signs) at 5 PM and 9 PM as town_<view>_<hour>.png.
+## saves views of it (entrance, the square, the bridges, the falls, the lake...) at 5 PM and 9 PM as town_<view>_<hour>.png.
 
 var dir := ""
-const VIEWS := {   # name -> [eye, look-at], in the town's own space
-	"entrance": [Vector3(-27, 2.0, 1.6), Vector3(0, 1, -8)],
-	"square": [Vector3(-4, 12, 12), Vector3(0, 0, -20)],
-	"shops": [Vector3(-1, 1.7, -21), Vector3(-1, 2.2, -34)],
-	"parking": [Vector3(15, 4, -23), Vector3(-6, 0, -30)],
-	"inn": [Vector3(9, 2.4, -6), Vector3(24, 2.8, -14)],
-	"forsale": [Vector3(18.6, 1.5, -5.0), Vector3(21.6, 1.3, -6.6)],
-	"welcome": [Vector3(-23.5, 1.6, 6.4), Vector3(-18.4, 1.5, 9.2)],
-	"aerial": [Vector3(2, 48, 14), Vector3(6, 0, -16)],
+const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.py)
+	"entrance": [Vector3(-27, 2.0, 1.6), Vector3(10, 1.5, -6)],
+	"cafe": [Vector3(-11, 1.7, -1.5), Vector3(-5, 2.6, -10)],
+	"maple": [Vector3(5.5, 1.8, -12), Vector3(2, 2.2, -30)],
+	"bridge": [Vector3(22, 2.2, 5), Vector3(40, 1.0, -4)],
+	"square": [Vector3(50, 9, -1), Vector3(66, 0, -20)],
+	"gazebo": [Vector3(60, 1.7, -10), Vector3(66, 2.5, -24)],
+	"townhall": [Vector3(68, 1.8, -14), Vector3(70, 5, -38)],
+	"covered": [Vector3(27, 2.0, -33), Vector3(38, 2.0, -42)],
+	"falls": [Vector3(57, 2.6, -64), Vector3(50, 3.0, -81)],
+	"mill": [Vector3(48, 2.2, -55), Vector3(38, 2.0, -66)],
+	"lake": [Vector3(63, 3.0, 9), Vector3(58, 0.0, 30)],
+	"chapel": [Vector3(94, 2.0, -27), Vector3(101, 6.0, -50)],
+	"aerial": [Vector3(45, 70, 45), Vector3(45, 0, -25)],
 }
 
 

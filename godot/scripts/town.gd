@@ -1,9 +1,16 @@
 extends Node3D
-## Maplewood Falls, the town at the end of the mountain road (layout B, Christian's pick): the street the road comes in
-## on is the south side of a square, with a road all round it. The grocery, hardware store and record shop face the
-## square from the north behind angle parking; the town inn (for sale, buying comes later) faces it from the east, behind
-## its own angle parking. world.gd streams this in as a zone (`zone`), placed by the road's TownAt empty.
-## Models: build_town.py (Town_square, Town_grocery/hardware/records, Town_inn, Town_forsale, Town_welcome).
+## Maplewood Falls, the town at the end of the mountain road (Christian's map, 2026-12-06): a waterfall drops off a rocky
+## ridge in the north into a river that winds south through town into a frozen lake with docks. The street the road comes
+## in on carries on east as Main Street, over a stone bridge, to the market square (gazebo, cocoa stalls, the big pine)
+## with the town hall on its north side. Lanes curve off it to the houses, a covered bridge, the falls overlook and the
+## mill, the chapel, and the lake. world.gd streams this in as a zone (`zone`), placed by the road's TownAt empty.
+## Models: build_town.py + town_map.py (Town_ground, Town_buildings, the shops, Town_inn, Town_forsale, Town_welcome);
+## town_map.py also writes data/town_layout.json: where the shops, inn and sign stand, the buildings' box colliders, the
+## lamps, the trees and the invisible walls round the town. The buildings have outsides only.
+
+const LAYOUT := "res://data/town_layout.json"
+const LAMP := preload("res://scenes/lamp.tscn")
+const WATER := preload("res://shaders/town_water.gdshader")
 
 ## node -> [text, colour, font size]: written on the model's SignText empty in the cream pixel font
 const SIGNS := {
@@ -13,15 +20,24 @@ const SIGNS := {
 	"ForSale": ["FOR\nSALE", Color("#B8322E"), 20],
 	"Welcome": ["MAPLEWOOD\nFALLS", Color("#F4E8D4"), 30],
 }
-
-const YOUNG := [Vector3(-13.9, 0.12, -36.2), Vector3(-6.9, 0.12, -37.8), Vector3(11.4, 0.12, -38.5), Vector3(22.6, 0.12, -22.0),
-	Vector3(23.0, 0.12, -4.6), Vector3(-19.4, 0.12, 11.2), Vector3(-16.2, 0.12, 11.8)]
+## town_map.py SignText_<key> -> [text, colour, font size, lit]: the other buildings' and the stalls' boards
+const BOARDS := {
+	"cafe": ["COFFEE", Color("#F4E8D4"), 24, false],
+	"bakery": ["BAKERY", Color("#F4E8D4"), 24, false],
+	"post": ["POST OFFICE", Color("#F4E8D4"), 22, false],
+	"townhall": ["TOWN HALL", Color("#F4E8D4"), 22, false],
+	"library": ["LIBRARY", Color("#4A3A2E"), 30, false],
+	"diner": ["DINER", Color("#FF7A62"), 44, true],
+	"cocoa": ["COCOA", Color("#F4E8D4"), 20, false],
+	"nuts": ["ROAST NUTS", Color("#F4E8D4"), 16, false],
+}
 
 var zone := false   ## set by world.gd
+var layout := {}
 var _dressed := false
 
 
-## world.gd, on its worker thread before the town is split into pieces: the signs' writing and the square's pine.
+## world.gd, on its worker thread before the town is split into pieces: placements, signs, lamps, trees, colliders.
 func prepare_zone() -> void:
 	_dress()
 
@@ -33,30 +49,96 @@ func _ready() -> void:
 
 func _dress() -> void:
 	_dressed = true
+	var f := FileAccess.open(LAYOUT, FileAccess.READ)
+	layout = JSON.parse_string(f.get_as_text()) if f else {}
+	var place: Dictionary = layout.get("place", {})
+	for k in place:   # the shops, the inn, its sign and the square's pine
+		var n := get_node_or_null(String(k)) as Node3D
+		if n:
+			var p: Dictionary = place[k]
+			n.transform = Transform3D(Basis(Vector3.UP, float(p.yaw)), Vector3(float(p.x), float(p.y), float(p.z)))
 	for k in SIGNS:
 		var at := get_node(k).find_children("SignText*", "", true, false)[0] as Node3D   # Blender suffixes the copies
-		var l := Label3D.new()
-		l.text = SIGNS[k][0]
-		l.font = UiStyle.font(UiStyle.PIXEL, SIGNS[k][2])
-		l.font_size = SIGNS[k][2]
-		l.pixel_size = 0.01
-		l.modulate = SIGNS[k][1]
-		l.outline_size = 0
-		l.position.z = 0.012   # just proud of the board
-		l.shaded = true
-		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		at.add_child(l)
+		at.add_child(_label(SIGNS[k][0], SIGNS[k][1], SIGNS[k][2], false))
+	for at in find_children("SignText_*", "", true, false):
+		var key := String(at.name).trim_prefix("SignText_")
+		if BOARDS.has(key):
+			var b: Array = BOARDS[key]
+			at.add_child(_label(b[0], b[1], b[2], b[3]))
+	_water()
+	_trees()
+	_solids()
+	for l in layout.get("lamps", []):
+		var lamp := LAMP.instantiate()
+		lamp.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.15, float(l.z)))
+		add_child(lamp)
+
+
+func _label(text: String, col: Color, size: int, lit: bool) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font = UiStyle.font(UiStyle.PIXEL, size)
+	l.font_size = size
+	l.pixel_size = 0.01
+	l.modulate = col
+	l.outline_size = 0
+	l.position.z = 0.012   # just proud of the board
+	l.shaded = not lit     # the diner's neon glows
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	return l
+
+
+## The river, the pool, the lake's open patch, the stream over the lip and the falls themselves on town_water.gdshader.
+func _water() -> void:
+	for mi in $Ground.find_children("NoCol*", "MeshInstance3D", true, false):
+		var m := ShaderMaterial.new()
+		m.shader = WATER
+		var n := String(mi.name)
+		if n.begins_with("NoColFalls"):
+			m.set_shader_parameter("falls", 1.0)
+		elif n.begins_with("NoColFoam"):
+			continue
+		elif n.begins_with("NoColRiver") or n.begins_with("NoColStream"):
+			m.set_shader_parameter("flow", 0.18)
+		for s in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(s, m)
+
+
+## The woods round the town and on the ridge, and young pines in the yards (town_map.py picks the spots).
+func _trees() -> void:
+	var spots := {}
+	for t in layout.get("trees", []):
+		var kind = int(t.kind) if not (t.kind is String) else "Tree_young"
+		var b := Basis(Vector3.UP, float(t.r)).scaled(Vector3.ONE * float(t.s))
+		spots.get_or_add(kind, []).append(Transform3D(b, Vector3(float(t.x), float(t.y), float(t.z))))
+	var woods := Node3D.new()
+	woods.name = "Woods"
+	add_child(woods)
+	Pines.plant(woods, spots, func(_xf): return true)
 	var src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var tree := MeshInstance3D.new()   # the square's big pine
 	tree.mesh = Pines.dress((src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree.scale = Vector3.ONE * 1.6
 	$SquareTree.add_child(tree)
-	var young := Pines.dress((src.find_child("Tree_youngMesh", true, false) as MeshInstance3D).mesh)
-	for i in YOUNG.size():   # young pines by the buildings and the town sign, looks only
-		var t := MeshInstance3D.new()
-		t.mesh = young
-		t.position = YOUNG[i]
-		t.rotation.y = i * 2.4
-		t.scale = Vector3.ONE * (0.8 + 0.12 * (i % 3))
-		add_child(t)
 	src.free()
+
+
+## Box colliders for the buildings (their meshes have none: thousands of siding boards) and the walls round the town.
+func _solids() -> void:
+	var body := StaticBody3D.new()
+	body.name = "Solids"
+	add_child(body)
+	for b in layout.get("buildings", []):
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(float(b.w), float(b.h), float(b.d))
+		cs.shape = bx
+		cs.transform = Transform3D(Basis(Vector3.UP, float(b.yaw)), Vector3(float(b.x), 0.12 + float(b.h) / 2.0, float(b.z)))
+		body.add_child(cs)
+	for w in layout.get("walls", []):
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(float(w.sx), float(w.h), float(w.sz))
+		cs.shape = bx
+		cs.position = Vector3(float(w.x), float(w.h) / 2.0 - 4.0, float(w.z))
+		body.add_child(cs)
