@@ -213,7 +213,7 @@ paint_body(body)
 smooth_by_angle(body, 35)
 
 # hood: the top of the nose lifts on a hinge at the cowl (Hood pivot, opens with +X rotation). Under it a dark engine bay
-# with a little engine, so lifting it to check on things has something to look at.
+# with a little inline four (car_engine.py), so lifting it to check on things has something to look at.
 HOOD = (.775, .58, 1.80, .87)    # half width, rear (hinge) y, front y, cut height
 gap = .008
 hood_big = box('HoodCut', (2 * HOOD[0], HOOD[2] - HOOD[1], .5), (0, (HOOD[1] + HOOD[2]) / 2, HOOD[3] + .25), None)
@@ -227,22 +227,7 @@ paint(body, [(UNDER, lambda c, n: abs(c.x) < HOOD[0] + .01 and HOOD[1] - .01 < c
 paint(hood_skin, [(UNDER, lambda c, n: n.z < -.5)])
 hood = empty('Hood', (0, HOOD[1], 1.0), root)
 parent_keep(hood_skin, hood)
-eng = []
-eng.append(box('EngineBlock', (.46, .5, .2), (0, 1.12, BAY[3] + .1), mat('CarEngine', 0x4A4D52, .6), bevel=.02))
-eng.append(box('ValveCover', (.36, .46, .06), (0, 1.12, BAY[3] + .23), STRAP, bevel=.015))
-eng.append(cone('OilCap', .03, .03, .03, (.1, 1.0, BAY[3] + .275), AMBER, verts=10))
-eng.append(turned('AirFilter', (-.3, .86, BAY[3] + .2), (-.3, .86, BAY[3] + .27), [(0, .12), (.5, .13), (1, .12)], CHROME, seg=16))
-eng.append(box('Battery', (.2, .15, .16), (.42, .84, BAY[3] + .08), DARK, bevel=.01))
-for (bx, bm) in ((.37, STRAP), (.47, DARK)):
-    eng.append(cone('Terminal', .018, .015, .03, (bx, .84, BAY[3] + .175), bm, verts=8))
-eng.append(box('Radiator', (1.1, .05, .26), (0, 1.62, BAY[3] + .14), DARK))
-eng.append(cone('RadCap', .035, .03, .025, (.2, 1.56, BAY[3] + .27), CHROME, verts=10))
-eng.append(turned('Hose', (.2, 1.58, BAY[3] + .2), (.12, 1.37, BAY[3] + .17), [(0, .022), (1, .022)], DARK, seg=8))
-eng.append(torus('Dipstick', .025, .006, (-.2, 1.3, BAY[3] + .265), AMBER, rot=(0, math.pi / 2, 0), seg=10, ring=4))
-eng.append(turned('DipTube', (-.2, 1.3, BAY[3] + .24), (-.2, 1.3, BAY[3] + .12), [(0, .006), (1, .006)], DARK, seg=5))
-eng.append(box('Washer', (.12, .16, .14), (-.45, 1.4, BAY[3] + .08), mat('CarWasher', 0xA9C8D8, .4), bevel=.01))
-for e in eng:
-    if e.location.z > HOOD[3] - .015: print('ENGINE PART TOO TALL', e.name)
+exec(open(os.path.join(HERE, 'car_engine.py'), encoding='utf8').read())   # eng: the engine bay's parts
 parts += [body] + trims + eng
 
 # fender flares: chunky dark arcs round each wheel, standing proud of the side
@@ -528,14 +513,14 @@ if PREVIEW:
     ground = box('PreviewGround', (12, 12, .02), (0, 0, -.01), SNOW)
     views = {'front34': (4.6, 6.0, 2.4), 'side': (-7.4, 0, 1.3), 'rear34': (-4.6, -6.0, 2.6), 'top': (3.2, -2.4, 6.5),
              'wheel': (-2.4, 2.9, .8), 'door': (-3.2, .2, 2.0), 'hood': (1.8, 4.2, 2.4), 'wipers': (.6, 2.6, 2.1),
-             'rearwiper': (.9, -3.4, 1.6)}
-    targets = {'wheel': (-.8, 1.2, .45), 'door': (-.4, -.2, 1.0), 'hood': (0, 1.1, .7), 'wipers': (-.2, .3, 1.2), 'rearwiper': (0, -1.7, 1.2)}
+             'rearwiper': (.9, -3.4, 1.6), 'engine': (.75, 2.25, 1.75), 'engine2': (-1.1, 1.6, 1.35), 'engine3': (.2, 1.95, 1.35)}
+    targets = {'wheel': (-.8, 1.2, .45), 'door': (-.4, -.2, 1.0), 'hood': (0, 1.1, .7), 'wipers': (-.2, .3, 1.2), 'rearwiper': (0, -1.7, 1.2), 'engine': (0, 1.12, .72), 'engine2': (0, 1.15, .7), 'engine3': (0, 1.42, .72)}
     for k, loc in views.items():
         cam.location = loc
         tg = Vector(targets.get(k, (0, 0, .85)))
         cam.rotation_euler = (tg - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         if k == 'door': doors['DoorL'].rotation_euler = (0, 0, -1.0)
-        if k == 'hood': hood.rotation_euler = (1.0, 0, 0)
+        if k.startswith('engine') or k == 'hood': hood.rotation_euler = (1.0, 0, 0)
         sc.render.filepath = os.path.join(PREVIEW, 'car_' + k + '.png'); bpy.ops.render.render(write_still=True)
         doors['DoorL'].rotation_euler = (0, 0, 0); hood.rotation_euler = (0, 0, 0)
     kill(ground)
