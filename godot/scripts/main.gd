@@ -231,6 +231,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("upgrades check ok")
+	bad = await load("res://scripts/check_cheats.gd").new().run(self, player, inn)   # the F9 cheats and the free camera
+	if bad != "":
+		return _use_fail(bad)
+	print("cheats check ok")
 	bad = await load("res://scripts/check_outbuildings.gd").new().run(self, player, inn)   # port PR 17
 	if bad != "":
 		return _use_fail(bad)
