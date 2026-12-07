@@ -27,10 +27,16 @@ uniform float snow_jag = 40.0;
 uniform float foot_lo = -20.0;
 uniform float foot_hi = 40.0;
 uniform float far_tint = 0.0;
+uniform float massif_h = 150.0;
+uniform float snow_bias = 0.0;   // more snow on a range: lowers how flat a face must be to hold it   // the range's height: scales its rock bands and snow noise
 varying vec3 wp;
+varying vec3 wns;   // massif: the smooth (unfaceted) world normal, so snow follows the landform, not each triangle
+varying vec2 mc;    // massif: vertex colour R = concavity (0 gully, .5 flat, 1 crest), G = height / massif_h
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wns = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	mc = COLOR.rg;
 }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -49,20 +55,37 @@ void fragment() {
 		EMISSION = ck_fog.rgb * 1.08;
 		ALPHA = band * smoothstep(0.0, 0.4, t) * smoothstep(1.0, 0.5, t);
 	} else if (massif > 0.0) {
-		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-		float nz = vnoise(wp.xz * 0.011) * 0.65 + vnoise(wp.xz * 0.045) * 0.35;
+		// low-poly facets: light from the true face normal; snow from the smooth one, so it lies in fields and couloirs
+		vec3 fn = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+		fn = dot(fn, VERTEX) > 0.0 ? -fn : fn;
+		NORMAL = fn;
+		vec3 wf = normalize((INV_VIEW_MATRIX * vec4(fn, 0.0)).xyz);
+		vec3 sn = normalize(wns);
+		float sc = 1.0 / massif_h;
+		float nz = vnoise(wp.xz * sc * 1.6) * 0.65 + vnoise(wp.xz * sc * 6.0) * 0.35;
+		float fine = vnoise(wp.xz * sc * 14.0 + wp.y * sc * 3.0);
+		float gully = clamp(0.5 - mc.r, 0.0, 0.5) * 2.0;   // 1 deep in a gully
+		float crest = clamp(mc.r - 0.5, 0.0, 0.5) * 2.0;   // 1 on a sharp crest
 		float line = snow_line + (nz - 0.5) * snow_jag * 2.0;
-		// above the line most faces hold snow, below it only the near-flat ledges; a steep face stays rock either way
-		float need = mix(0.88, 0.5, smoothstep(line - 10.0, line + 10.0, wp.y)) + (nz - 0.5) * 0.12;
-		float snow = step(need, wn.y);
-		vec3 rock = albedo.rgb * (0.85 + 0.25 * vnoise(wp.xz * 0.03));
-		ALBEDO = mix(rock, snow_col, snow);
+		float high = smoothstep(line - snow_jag * 0.4, line + snow_jag * 0.4, wp.y);
+		// mostly the landform's slope, partly the facet's; gullies hold snow, wind strips the crests; noise breaks the edges
+		float slope = mix(sn.y, wf.y, 0.5) + gully * 0.22 - crest * 0.12 + (fine - 0.5) * 0.16;
+		float need = mix(0.93, 0.72, high) + (nz - 0.5) * 0.1 - snow_bias;
+		float snow = smoothstep(need - 0.025, need + 0.025, slope);
+		// rock: darker in the gullies, faint strata along the height, a little warmer low down and cooler up high
+		float strata = 0.94 + 0.08 * sin(wp.y * sc * 38.0 + nz * 7.0) * (1.0 - snow);
+		vec3 rock = albedo.rgb * (0.82 + 0.22 * vnoise(wp.xz * sc * 5.0)) * strata * (1.0 - gully * 0.32);
+		rock = mix(rock * vec3(1.06, 0.98, 0.96), rock * vec3(0.95, 0.99, 1.06), clamp(mc.g, 0.0, 1.0));
+		vec3 sc_ = snow_col * (1.0 - gully * 0.08);
+		ALBEDO = mix(rock, sc_, snow);
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
-		EMISSION = snow_col * snow * 0.035;   // moonlit snow glows softly; nothing by day next to the sun
+		EMISSION = sc_ * snow * 0.035;   // moonlit snow glows softly; nothing by day next to the sun
 		ALPHA = 1.0;
 		float feet = 1.0 - smoothstep(foot_lo, foot_hi, wp.y + (vnoise(wp.xz * 0.02) - 0.5) * (foot_hi - foot_lo) * 0.5);
-		FOG = vec4(ck_fog.rgb, clamp(feet + far_tint, 0.0, 1.0));   // feet melt into the near fog
+		float valley = gully * (1.0 - smoothstep(foot_hi * 0.6, foot_hi * 1.6, wp.y)) * 0.35;   // haze pools in the low gullies
+		float ht = clamp(mc.g * 1.4, 0.0, 1.0);   // the upper slopes never fog over fully, so far ranges keep their facets and snow
+		FOG = vec4(ck_fog.rgb, min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) + far_tint, 0.62 + 0.38 * (1.0 - ht)));   // feet melt into the near fog
 	} else {
 		ALBEDO = albedo.rgb;
 		if (facet > 0.0) {   // facets keep their shape in shade too: tops and one side a little paler
@@ -79,7 +102,8 @@ void fragment() {
 // peak reads as a lit flank and a shaded one even when the light is high or behind the range.
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float lo = massif > 0.0 ? (ALBEDO.b > 0.8 ? 0.5 : 0.3) : facet;   // shaded snow stays pale blue, shaded rock dark
+	float lo = massif > 0.0 ? (ALBEDO.b > 0.8 ? 0.42 : 0.38) : facet;   // shaded snow stays pale blue, shaded rock dark
 	float k = (facet > 0.0 || massif > 0.0) ? mix(lo, 1.0, smoothstep(-0.05, 0.3, nl)) : max(nl, 0.0);
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * k / PI;
+	vec3 tint = massif > 0.0 ? mix(vec3(0.72, 0.82, 1.12), vec3(1.0), smoothstep(-0.05, 0.3, nl)) : vec3(1.0);   // cool blue in the shade
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * k * tint / PI;
 }
