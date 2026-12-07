@@ -22,7 +22,7 @@ light_size = 0.25
 light_volumetric_fog_energy = 0.25
 
 [node name="PorchLight" type="OmniLight3D" parent="."]
-position = Vector3(2.85, 1.9, 3.7)
+position = Vector3(2.85, 1.9, 4.4)
 light_color = Color(1, 0.659, 0.376, 1)
 light_energy = 2.228
 omni_range = 11.0

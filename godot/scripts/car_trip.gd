@@ -135,6 +135,7 @@ func hood_use() -> bool:
 		stalled = false
 		_refresh()
 		Sfx.play("catch", car.global_position, 1.0)
+		car._engine_on = 0.01   # the engine bed starts with it
 		_note("It catches! The engine purrs again. Shut the hood and off you go."))
 	return true
 

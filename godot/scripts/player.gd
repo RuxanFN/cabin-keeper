@@ -24,6 +24,7 @@ var _step_i := 0     ## which footfall the walking phase is on (Sfx.step)
 var bob := 0.0         ## walking phase, read by the hands
 var eye_now := EYE     ## where the eye rests, local y, before bob and the blend
 var hands: Hands
+var body: KeeperBody     ## what you see of yourself looking down
 var _step_ease := 0.0  ## eye offset left from the last step up, eased back to 0
 var _blend := {}       ## {from: Transform3D, t: float} while the view eases
 @onready var cam: Camera3D = $Camera3D
@@ -38,6 +39,8 @@ func _ready() -> void:
 	cam.make_current()   # the keeper sees through their own eyes, not the wagon's chase camera that loaded first
 	hands = Hands.new()
 	add_child(hands)
+	body = KeeperBody.new(self)
+	add_child(body)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -100,6 +103,7 @@ func _blend_start() -> void:
 func _physics_process(dt: float) -> void:
 	if seated:
 		velocity = Vector3.ZERO
+		body.update(dt, Vector2.ZERO, true)
 		_pick_target()
 		_camera(dt, false)
 		return
@@ -133,7 +137,7 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	_unstick(dt, dir != Vector2.ZERO and not GameState.ui_open, before)
 	if dir != Vector2.ZERO:
-		bob += dt * speed * 3.2
+		bob += dt * (2.2 + speed * 3.8)   # Guest.stride's step rate, so the body's boots land with each step
 		if int(bob / PI) != _step_i:
 			_step_i = int(bob / PI)
 			if is_on_floor():   # no footfalls in mid air, or on the seat of the wagon
@@ -141,6 +145,7 @@ func _physics_process(dt: float) -> void:
 	else:   # settle to the nearest rest phase (2 TAU, where sin(bob) and cos(bob / 2) repeat); decaying to 0 replayed every step of a long walk
 		var rest := snappedf(bob, TAU * 2.0)
 		bob = rest + (bob - rest) * pow(0.02, dt)
+	body.update(dt, dir, false, speed)
 	_pick_target()
 	_camera(dt, true)
 
@@ -267,6 +272,7 @@ func _pick_target() -> void:
 	var fwd := -cam.global_basis.z
 	var aimed := INF
 	var near := INF
+	var prio := -1
 	for n in get_tree().get_nodes_in_group("interactables"):
 		var t: String = n.prompt_for(self, Usable.REACH) if n is Usable else n.prompt_for(self)
 		if t == "":
@@ -280,7 +286,9 @@ func _pick_target() -> void:
 			if off > n.pick_reach(along):
 				continue   # a Usable is only offered while the crosshair is on it (1.0 look ray), never just for standing near
 		var dist: float = n.global_position.distance_to(global_position)
-		if off < aimed or (aimed == INF and off == INF and dist < near):
+		var pr: int = n.priority if n is Usable and off <= n.pick_radius else 0   # priority only right on it, so the door under the sign still opens
+		if pr > prio or (pr == prio and (off < aimed or (aimed == INF and off == INF and dist < near))):
+			prio = pr
 			aimed = off
 			near = dist
 			_target = n

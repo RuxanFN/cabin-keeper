@@ -33,7 +33,8 @@ static func dress(bed: Node3D) -> void:
 	quilt.material_override = cloth
 	bed.add_child(quilt)
 	var pm := StandardMaterial3D.new()
-	pm.albedo_color = Color("#F7F1E6")
+	pm.vertex_color_use_as_albedo = true
+	pm.vertex_color_is_srgb = true
 	pm.roughness = 1.0
 	for sx in [-1, 1]:
 		var pl := MeshInstance3D.new()
@@ -63,7 +64,8 @@ static func swap_pillows(root: Node3D, mat_name: String, spots: Array) -> void:
 			var wide := bb.size.x >= bb.size.z
 			spots.append([bb.get_center() - Vector3(0, bb.size.y * 0.1, 0), 0.0 if wide else PI / 2.0, Vector3(0.5, 0.14, 0.3)])
 	var pm := StandardMaterial3D.new()
-	pm.albedo_color = Color("#F7F1E6")
+	pm.vertex_color_use_as_albedo = true
+	pm.vertex_color_is_srgb = true
 	pm.roughness = 1.0
 	for s in spots:
 		var pl := MeshInstance3D.new()
@@ -132,30 +134,33 @@ static func _quilt() -> ArrayMesh:
 
 
 static func _pillow(w: float, h: float, d: float) -> ArrayMesh:
+	# a stuffed pillow: two cloth faces sewn at a seam all round, fullest in the middle and thinning to the seam, the
+	# edges drawn in a little between the corners, which pinch out, a darker sewn seam. It was built inside out: the top
+	# was culled and you saw the inside of the bottom half, an optical illusion with the mattress showing through.
+	# (1.0's pillowGeo with its dished middle read as a tray with a rim.)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows := 14
-	var cols := 24
-	var pts: Array = []
-	for r in rows + 1:
-		var th := PI * r / rows
-		for c in cols + 1:
-			var ph := TAU * c / cols
-			var x := -cos(ph) * sin(th)
-			var y := cos(th)
-			var z := sin(ph) * sin(th)
-			var bx := signf(x) * pow(absf(x), 0.55)
-			var bz := signf(z) * pow(absf(z), 0.55)
-			var puff := 1.0 - 0.45 * pow(maxf(absf(bx), absf(bz)), 4.0)
-			var dip := 1.0 - 0.18 * exp(-(bx * bx + bz * bz) * 3.0)
-			pts.append(Vector3(bx * w / 2.0, y * h / 2.0 * puff * (dip if y > 0.0 else 1.0), bz * d / 2.0))
-	for r in rows:
-		for c in cols:
-			var a: Vector3 = pts[r * (cols + 1) + c]
-			var b: Vector3 = pts[r * (cols + 1) + c + 1]
-			var e: Vector3 = pts[(r + 1) * (cols + 1) + c]
-			var f: Vector3 = pts[(r + 1) * (cols + 1) + c + 1]
-			for v in [a, e, b, b, e, f]:
-				st.add_vertex(v)
+	st.set_smooth_group(0)
+	var n := 22
+	for side: float in [1.0, -1.0]:
+		var pts: Array = []
+		var cols: Array = []
+		for j in n + 1:
+			for i in n + 1:
+				var u := -1.0 + 2.0 * i / n
+				var v := -1.0 + 2.0 * j / n
+				var x := u * w / 2.0 * (1.0 - 0.07 * (1.0 - v * v))   # the edges drawn in between the corners
+				var z := v * d / 2.0 * (1.0 - 0.09 * (1.0 - u * u))
+				var full := pow(maxf(0.0, 1.0 - u * u), 0.7) * pow(maxf(0.0, 1.0 - v * v), 0.7)   # domed all the way to the seam
+				var y: float = side * h / 2.0 * full
+				pts.append(Vector3(x, y, z))
+				cols.append(Color("#F7F1E6").lerp(Color("#C9B89C"), clampf((maxf(absf(u), absf(v)) - 0.86) / 0.14, 0.0, 1.0)))   # the sewn seam
+		for j in n:
+			for i in n:
+				var ia := j * (n + 1) + i
+				var idx := [ia, ia + 1, ia + n + 1, ia + 1, ia + n + 2, ia + n + 1] if side > 0.0 else [ia, ia + n + 1, ia + 1, ia + 1, ia + n + 1, ia + n + 2]   # outward (it was inside out: the top culled, the bottom's inside showing)
+				for q in idx:
+					st.set_color(cols[q])
+					st.add_vertex(pts[q])
 	st.generate_normals()
 	return st.commit()

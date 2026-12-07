@@ -68,7 +68,7 @@ var pose := 0.0
 var pose_now := 0.0
 var toss_t := -1.0
 var z_t := 0.5
-var eyes_shut := false
+var doze_k := 0.0         ## 0 awake .. 1 fast asleep: falling asleep eases in
 var knock_anim := 0.0
 var _knock_sounded := false
 var shawl := false
@@ -112,6 +112,9 @@ var legs: Array = []
 var knees: Array = []
 var mouth: MeshInstance3D = null
 var smile: Array = []
+var jaw: Node3D = null     ## the nutcracker's wooden jaw (NutJaw): it talks and eats instead of the plain mouth
+var jaw_y := 0.0
+var lap_fwd := 0.0          ## how far a costume's long skirt pushes the hands resting in the lap forward (visitors.gd COSTUMES "lap")
 var _mats := {}
 
 
@@ -266,19 +269,31 @@ func gait(W: Dictionary, dt: float, v: float) -> void:
 	if data.get("look", {}).get("costume", "") == "snowman":
 		Visitors.hop_gait(self, W, dt, v)   # port PR 14: no legs, so he hops
 		return
-	var amp := _smooth01(v / 0.85)
+	stride(self, W, dt, v)
+
+
+## The walk itself, on anything with the person rig's joints (`legs`, `knees`, `arms`, `elbows`, `torso`, `head`, `carrying`):
+## guests, and the keeper's own body (KeeperBody), which sets W.ph itself (`advance` false) and leaves its prints to KeeperPrints.
+static func stride(g: Node3D, W: Dictionary, dt: float, v: float, advance := true) -> void:
+	var u := clampf(v / 0.85, 0.0, 1.0)
+	var amp := u * u * (3.0 - 2.0 * u)
 	var rate := 2.2 + v * 3.8
-	var L := 0.64 * scale.y
+	var L := 0.64 * g.scale.y
 	var step_len := v * PI / rate
 	var hip_a := asin(clampf(step_len / (2.0 * L), 0.0, 0.6))
-	W.ph += dt * rate
+	if advance:
+		W.ph += dt * rate
+	var legs: Array = g.legs
+	var knees: Array = g.knees
+	var arms: Array = g.arms
+	var elbows: Array = g.elbows
 	for i in 2:
 		var ph: float = W.ph + PI * i
 		var s := sin(ph)
 		var swing := maxf(0.0, -cos(ph - 0.2))
 		var w := atan2(sin(ph), cos(ph))
-		if NpcPrints.planted(W, i, w) and amp > 0.3:
-			NpcPrints.foot_down(self, legs[i], step_len * 0.5, i, amp)   # a print and a footstep as the foot lands (port PR 14)
+		if advance and NpcPrints.planted(W, i, w) and amp > 0.3:
+			NpcPrints.foot_down(g, legs[i], step_len * 0.5, i, amp)   # a print and a footstep as the foot lands (port PR 14)
 		var hip: float
 		if absf(w) <= PI / 2.0:
 			hip = asin(clampf(w / (PI / 2.0) * sin(hip_a), -1.0, 1.0))
@@ -291,7 +306,7 @@ func gait(W: Dictionary, dt: float, v: float) -> void:
 	var c2 := cos(W.ph * 2.0)
 	var a := sin(W.ph - 0.35)
 	var k := 1.0 - exp(-dt * 14.0)
-	var bag := 1.0 if carrying else 0.0
+	var bag := 1.0 if g.carrying else 0.0
 	for i in 2:
 		var sd := 1.0 if i else -1.0
 		var sw := a * sd * (0.12 if (i == 0 and bag > 0.0) else 0.48) * amp
@@ -303,16 +318,16 @@ func gait(W: Dictionary, dt: float, v: float) -> void:
 	var ke := 1.0 - exp(-dt * 12.0)
 	for i in 2:
 		var fwd := maxf(0.0, (1.0 if i else -1.0) * sin(W.ph - 0.35))
-		var held: bool = i == 0 and carrying
+		var held: bool = i == 0 and g.carrying
 		var bx := -0.1 if held else -0.18 - fwd * 0.5 * amp - 0.08 * amp
 		var by := 0.0 if held else (-1.0 if i else 1.0) * fwd * 0.25 * amp
 		elbows[i].rotation.x += (bx - elbows[i].rotation.x) * ke
 		elbows[i].rotation.y += (by - elbows[i].rotation.y) * ke
-	torso.position.y = (c2 * 0.5 - 0.5) * 0.028 * amp
-	torso.position.x = signf(legs[0].position.x if legs[0].position.x != 0.0 else 1.0) * c0 * 0.014 * amp
-	torso.rotation = Vector3(0.05 * amp, -s0 * 0.07 * amp, -s0 * 0.02 * amp)
-	head.rotation.y = s0 * 0.06 * amp
-	head.rotation.z = s0 * 0.015 * amp
+	g.torso.position.y = (c2 * 0.5 - 0.5) * 0.028 * amp
+	g.torso.position.x = signf(legs[0].position.x if legs[0].position.x != 0.0 else 1.0) * c0 * 0.014 * amp
+	g.torso.rotation = Vector3(0.05 * amp, -s0 * 0.07 * amp, -s0 * 0.02 * amp)
+	g.head.rotation.y = s0 * 0.06 * amp
+	g.head.rotation.z = s0 * 0.015 * amp
 
 
 ## Back to a relaxed stand: nothing left frozen mid-stride.
@@ -557,6 +572,7 @@ func approach_door(dt: float) -> void:
 		approach = true
 		visible = true
 		attach_carry()
+		knock_at = maxf(knock_at, mgr.now + APPROACH_S)   # set off late (the sign stayed Closed): the road timeout below counts from now, or they popped up at the door
 	var slow := 1.0 - mgr.snowed_in() * 0.45
 	var done := path_walk(dt, 0.95 * slow)
 	if position.z < 5.25:
@@ -637,6 +653,8 @@ func tick(dt: float, t: float) -> void:
 			m.visible = not talking
 		if talking:
 			mouth.scale = Vector3(0.85, 0.3 + 0.8 * absf(sin(t * 16.0 + sin(t * 4.3) * 2.0)), 0.4)
+	if jaw and not (state == "fed" and lap != null):
+		jaw.position.y = jaw_y - (absf(sin(t * 16.0 + sin(t * 4.3) * 2.0)) * 0.025 if talking else 0.0)
 	if state != "asleep":
 		face.live_face(dt, talking, state == "fed" and lap != null)
 		face.body_language(dt, t, talking)
@@ -1066,6 +1084,8 @@ func _eating(dt: float, t: float) -> void:
 		for m in smile:
 			m.visible = o <= 0.05
 		mouth.scale = Vector3(0.55 if blow else 0.85 + o * 0.3, 0.3 + o * 1.25, 0.4)
+	if jaw:
+		jaw.position.y = jaw_y - (0.2 if blow else mouth_open) * 0.035   # the nutcracker's jaw drops for the spoon
 	if last and E.hold > 2.4:
 		eat = null
 		head.rotation = Vector3.ZERO
@@ -1134,7 +1154,12 @@ func go_to_sleep() -> void:
 	if seat == 1:
 		if mgr.guests.any(func(x): return x != self and ((x.lying and not x.in_loft) or x.anim == "tobed")):
 			return
-		lie_down()
+		path = []   # already at the cot: shuffle along its edge and lie back the way a walker does, not snap flat
+		climb = {"k": 0.18, "from": position, "q0": basis.get_rotation_quaternion(), "ph": 0.0, "seated": true}
+		walk = null
+		walk_done = true
+		anim = "tobed"
+		add_to_group("walkers")
 		return
 	# one sleeper per cot: anyone booked on it (seat 1), already lying there or walking over counts
 	var cot_busy: bool = mgr.guests.any(func(x): return x != self and ((x.lying and not x.in_loft) or x.anim == "tobed" or x.seat == 1))
@@ -1176,8 +1201,8 @@ func _to_bed(dt: float) -> void:
 	if k_lie <= 0.0:
 		basis = Basis(C.q0.slerp(q_sit, k_turn)).scaled(scale)
 		position = C.from.lerp(sit_pos, k_sit)
-		pose_sit_blend(k_sit, 0.41)
-		if k_sit <= 0.0 and k_turn < 1.0:
+		pose_sit_blend(1.0 if C.get("seated", false) else k_sit, 0.41)
+		if k_sit <= 0.0 and k_turn < 1.0 and not C.get("seated", false):
 			gait(C, dt, 0.25)
 	else:
 		basis = Basis(q_sit.slerp(q_lie, k_lie)).scaled(scale)
@@ -1407,7 +1432,11 @@ func _sleeping(dt: float, t: float) -> void:
 			n = opts[randi() % opts.size()]
 		pose = n
 	pose_now = lerpf(pose_now, pose, 1.0 - pow(0.25, dt))
-	var k := pose_now
+	# drifting off takes a few seconds: the eyes droop and close, the head sinks, not all at once (it looked like fainting)
+	doze_k = minf(1.0, doze_k + dt / 3.5)
+	var dk := _smooth01(doze_k)
+	face.doze(dt, _smooth01(doze_k * 1.4))
+	var k := pose_now * dk
 	var side := absf(k)
 	if lying:
 		rotation = Vector3(-PI / 2.0, k, 0)   # roll onto a side and back
@@ -1418,18 +1447,26 @@ func _sleeping(dt: float, t: float) -> void:
 		knees[1].rotation.x = side * 0.22
 		arms[0].rotation = Vector3(0.08, 0, 0.04)
 		arms[1].rotation = Vector3(0.08, 0, -0.04)
+		for e in elbows:   # straight and slack at their sides, not still bent from the last gesture
+			e.rotation.x = lerpf(e.rotation.x, -0.15, 1.0 - exp(-dt * 2.0))
 		if blanket:   # the blanket rides with the sleeper
 			blanket.rotation.z = -k * 0.12
 			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04, bed_at[2])
 			blanket.scale = Vector3(1 + side * 0.2, 1 + side * 0.45, 1.12)
 	else:
-		head.rotation.x = 0.35 + sin(t * 0.5 + seat) * 0.04   # nod and slump to one side
-		head.rotation.z = 0.15 + k
+		head.rotation.x = lerpf(head.rotation.x, (0.35 + sin(t * 0.5 + seat) * 0.04) * dk, 1.0 - pow(0.1, dt))   # nod and slump to one side
+		head.rotation.z = lerpf(head.rotation.z, (0.15 + k) * dk, 1.0 - pow(0.1, dt))
 		torso.rotation.z = k * 0.25
-	if not eyes_shut:
-		eyes_shut = true
-		for n in ["EyeWL", "EyeWR", "IrisL", "IrisR", "GlintL", "GlintR"]:
-			_show(n, false)
+		# the hands sink slowly into the lap as they drift off (they stayed where the last gesture left them)
+		if face.hands == null:
+			face.hands = {"L": Vector3(0.13, 0.72, 0.24), "R": Vector3(-0.13, 0.72, 0.24), "ty0": torso.position.y}
+		var hk := 1.0 - exp(-dt * 1.2)
+		face.hands.L = face.hands.L.lerp(Vector3(0.11, 0.69, 0.23 + lap_fwd), hk)
+		face.hands.R = face.hands.R.lerp(Vector3(-0.11, 0.69, 0.23 + lap_fwd), hk)
+		reach_arm(0, torso.to_global(face.hands.L))
+		reach_arm(1, torso.to_global(face.hands.R))
+	if doze_k < 0.6:
+		return   # the z's start once they are really asleep
 	z_t -= dt
 	if z_t <= 0.0:
 		z_t = 1.5 + randf() * 0.9

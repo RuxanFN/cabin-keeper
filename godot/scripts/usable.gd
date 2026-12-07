@@ -16,6 +16,7 @@ var radius := 1.4
 var label := Callable()
 var pick_radius := 0.5
 var pick_height := 0.0
+var priority := 0   ## aimed at, a higher one wins over a lower one: what sits in front of another's point (the sign on the door)
 
 
 func _ready() -> void:

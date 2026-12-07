@@ -102,5 +102,10 @@
  "wiper": 2,
  "crank": 1,
  "wrench": 2,
- "catch": 1
+ "catch": 1,
+ "axe": 1,
+ "shovel_rec": 3,
+ "tree_fall": 1,
+ "step_walk": 4,
+ "step_road": 4
 }

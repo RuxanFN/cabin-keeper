@@ -41,7 +41,7 @@ func _snap(name: String) -> void:
 func _ready() -> void:
 	await get_tree().create_timer(3.0).timeout
 	var inn: Node3D = get_parent().get_node("Inn")
-	for extra in ["Bonfire", "Sauna", "Potties", "Chopping", "IceHut", "Scope", "Model/Prop_sauna", "Model/Prop_portapotty"]:
+	for extra in ["Bonfire", "Sauna", "Potties", "Chopping", "Scope", "Model/Prop_barrelsauna", "Model/Prop_portapotty"]:
 		var e := inn.get_node_or_null(extra)
 		if e is Node3D:
 			var gp: Vector3 = e.global_position
@@ -188,13 +188,116 @@ func _ready() -> void:
 			fr.qa_hold = false
 			await get_tree().process_frame
 			print("QA FROST round %d released: squeaks %d, scribbles %d, front level %.2f" % [round_i, int(Sfx.played.get("squeak", 0)), int(Sfx.played.get("scribble", 0)), fr.panes[0].level])
+	if OS.get_environment("QA_FACES") != "":   # "who:seat:act,...": seat people (a special's or resident's key, else a traveler), set
+		# each going (sleep, talk, convo, sit), wait QA_WAIT s, then photograph each face close and the body from further back
+		var gm: Guests = get_parent().find_children("*", "", true, false).filter(func(c): return c is Guests)[0]
+		if not GameState.g.has("up"):
+			GameState.g["up"] = {}
+		GameState.g.up["cot"] = 1
+		gm.clear_guests()
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud is CanvasItem:
+			hud.visible = false
+		var people := []
+		for spec in OS.get_environment("QA_FACES").split(","):
+			var p := spec.split(":")
+			var sp: Array = (load("res://data/story_data.gd") as GDScript).get("SPECIALS").filter(func(o): return o.key == p[0])
+			var un: Array = (load("res://data/quests_data.gd") as GDScript).get("UNIQUES").filter(func(o): return o.key == p[0])
+			var d: Dictionary = gm.story.special_guest(sp[0]) if not sp.is_empty() else (gm.unique_guest(un[0]) if not un.is_empty() else gm.generic_guest())
+			var g := gm.add_guest(d, int(p[1]))
+			var s: Dictionary = gm.seat(g.seat)
+			g.visible = true
+			g.position = Vector3(s.p.x, 0.02, s.p.z)
+			g.rotation.y = s.ry
+			g.pose_sit(true, s.h)
+			g.state = "sitting"
+			people.append([g, p[0], p[2]])
+		await get_tree().create_timer(0.5).timeout
+		for e in people:
+			var g: Guest = e[0]
+			if e[2] == "sleep":
+				g.state = "fed"
+				g.go_to_sleep()
+			elif e[2] == "talk":
+				g.say("Oh, the snow tonight! I walked all the way up from the valley and my boots are full of it.", 30.0)
+			elif (load("res://data/guests_data.gd") as GDScript).get("EXPR").has(e[2]):   # a mood held for the shot (curious puts a hand under the chin)
+				g.face.emote(e[2], 60.0)
+			elif e[2] == "arrive":   # the real way in: from the door with their bag, sit, then the conversation after QA_WAIT
+				g.position = Vector3(2.0, 0, 2.2)
+				g.attach_carry()
+				g.arrive_knocking(0)
+			elif e[2] == "convo":
+				gm.convo.start(g, ["(happy) I can't knit blankets for everyone. But you can. Would you keep an eye out for me?", "(curious) It would mean a great deal to the valley, truly it would."])
+		var wait := float(OS.get_environment("QA_WAIT")) if OS.get_environment("QA_WAIT") != "" else 4.0
+		var cam := Camera3D.new()
+		cam.fov = 40
+		get_parent().add_child(cam)
+		cam.make_current()
+		var shots := 0
+		var tw := 0.0
+		while tw < wait:   # early frames too, for how a doze begins
+			await get_tree().create_timer(0.5).timeout
+			tw += 0.5
+			if OS.get_environment("QA_EARLY") != "" and tw <= 2.0:
+				for e in people:
+					var g: Guest = e[0]
+					if g.lying:
+						cam.look_at_from_position(g.head.global_position + g.global_basis.z.normalized() * 1.6 + Vector3(0, 0.4, 0), g.head.global_position - Vector3(0, 0.3, 0))
+					else:
+						cam.look_at_from_position(g.head.global_position + g.global_basis.z.normalized() * 1.1 + g.global_basis.x.normalized() * 0.5 - Vector3(0, 0.2, 0), g.head.global_position - Vector3(0, 0.5, 0))
+					await _snap("%s_%s_t%.1f.png" % [e[1], e[2], tw])
+		if OS.get_environment("QA_CARD") != "":   # stand the keeper in front of the first guest with the HUD on: their wish card
+			var g0: Guest = people[0][0]
+			if g0.needs.is_empty():
+				g0.needs = {"food": {"t": 50.0, "max": 60.0, "done": false, "failed": false}, "cold": {"t": 12.0, "max": 60.0, "done": false, "failed": false}, "cocoa": {"t": 0.0, "max": 60.0, "done": true, "failed": false}}
+			print("QA CARD needs %s" % [g0.needs])
+			if hud is CanvasItem:
+				hud.visible = true
+			var pl: Node3D = get_parent().get_node("Player")
+			var hp: Vector3 = g0.head.global_position - Vector3(0, 0.2, 0)
+			var eye := hp + g0.global_basis.z.normalized() * 1.4 + Vector3(0, 0.45, 0)
+			pl.global_position = eye - Vector3(0, pl.cam.position.y, 0)
+			pl.rotation = Vector3(0, atan2(-(hp.x - eye.x), -(hp.z - eye.z)), 0)
+			pl.cam.rotation.x = atan2(hp.y - eye.y, Vector2(hp.x - eye.x, hp.z - eye.z).length())
+			pl.cam.make_current()
+			await get_tree().create_timer(1.0).timeout
+			print("QA CARD target %s" % [pl.get("_target")])
+			await _snap("card.png")
+		for e in people:
+			if e[2] == "arrive":
+				gm.convo.start(e[0], ["(happy) I can't knit blankets for everyone. But you can.", "(curious) It would mean a great deal."])
+				await get_tree().create_timer(1.5).timeout
+		for e in people:
+			var g: Guest = e[0]
+			var hp: Vector3 = g.head.global_position
+			var tag := "%s_%s_%d" % [e[1], e[2], shots]
+			shots += 1
+			print("QA FACES %s state %s anim '%s' lap %s shawl %s hearth %s knock %.2f hands %s" % [tag, g.state, g.anim, g.lap, g.shawl, g.hearth, g.knock_anim, g.face.hands])
+			if g.lying:
+				cam.look_at_from_position(hp + Vector3(0.35, 0.75, 0.15), hp)
+				await _snap(tag + "_face.png")
+				cam.look_at_from_position(hp + Vector3(1.1, 1.3, 0.9), hp + Vector3(0, -0.2, 0.7))
+				await _snap(tag + "_body.png")
+			else:
+				var fwd: Vector3 = g.global_basis.z.normalized()
+				cam.look_at_from_position(hp + fwd * 0.75 + Vector3(0, 0.05, 0), hp)
+				await _snap(tag + "_face.png")
+				cam.look_at_from_position(hp + fwd * 2.0 + Vector3(0, 0.3, 0), hp - Vector3(0, 0.55, 0))
+				await _snap(tag + "_body.png")
+				if not g.lying:
+					cam.look_at_from_position(hp + g.global_basis.z.normalized() * 1.1 + g.global_basis.x.normalized() * 0.5 - Vector3(0, 0.2, 0), hp - Vector3(0, 0.5, 0))
+					await _snap(tag + "_arms.png")
+					cam.look_at_from_position(hp - g.global_basis.x.normalized() * 1.3 + g.global_basis.z.normalized() * 0.3 - Vector3(0, 0.4, 0), hp - Vector3(0, 0.5, 0))
+					await _snap(tag + "_side.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("QA_SIGN") != "":   # look at the door sign from indoors (no prompt, E does nothing), then from the porch
 		var pl: Node3D = get_parent().get_node("Player")
 		GameState.n["open"] = false
 		for side in [["inside", Vector3(2.0, 0.1, 2.2), 0.0], ["porch", Vector3(2.0, 0.1, 4.6), PI]]:
 			pl.global_position = inn.to_global(side[1])
 			pl.rotation = Vector3(0, side[2], 0)   # rotation 0 looks along -z; PI along +z... aim at the sign
-			var to: Vector3 = inn.to_global(Vector3(2.0, 1.1, 3.45)) - pl.cam.global_position
+			var to: Vector3 = (inn.find_child("OpenSign", true, false) as Node3D).global_position - pl.cam.global_position   # aim at the board, not the doorway
 			pl.rotation.y = atan2(-to.x, -to.z)
 			pl.cam.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
 			await get_tree().physics_frame
@@ -202,9 +305,73 @@ func _ready() -> void:
 			pl._pick_target()
 			var tgt: Node = pl._target
 			var lab: String = tgt.label.call() if tgt else ""
-			if tgt:
+			if tgt and side[0] == "porch":   # E indoors would open the door and swing the sign away
 				tgt.interact(pl)
+			for n in get_tree().get_nodes_in_group("interactables").filter(func(n): return n is Usable and n.global_position.distance_to(pl.global_position) < 3.0 and n.label.is_valid() and n.label.call() != ""):
+				var rel: Vector3 = n.pick_point() - pl.cam.global_position
+				var fw: Vector3 = -pl.cam.global_basis.z
+				print("QA SIGN cand %s at %s off %.3f reach %.3f dist %.2f" % [n.label.call(), inn.to_local(n.pick_point()), (rel - fw * rel.dot(fw)).length(), n.pick_reach(rel.dot(fw)), n.global_position.distance_to(pl.global_position)])
 			print("QA SIGN %s: prompt '%s', open after E %s" % [side[0], lab, GameState.n.get("open")])
+		get_tree().quit()
+		return
+	if OS.get_environment("QA_SELF") != "":   # the keeper's own body: walk the open yard looking down, then a look from beside
+		var pl: Node3D = get_parent().get_node("Player")
+		var hud_n := get_tree().get_first_node_in_group("hud")
+		if hud_n is CanvasItem:
+			hud_n.visible = false
+		GameState.n["handsFree"] = true
+		pl.global_position = inn.to_global(Vector3(-2.2, 0.3, 7.6))
+		pl.rotation.y = inn.global_rotation.y - PI / 2.0   # facing +x along the yard
+		pl.cam.rotation.x = -1.25
+		await get_tree().create_timer(0.6).timeout
+		var bd: Node3D = pl.body
+		var vis_m: Array = bd.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.is_visible_in_tree())
+		for m in vis_m:
+			var mm: MeshInstance3D = m
+			if mm.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and mm.global_position.y - pl.global_position.y > 1.0:
+				print("QA SELF high mesh %s parent %s y %.2f" % [mm.name, mm.get_parent().name, mm.global_position.y - pl.global_position.y])
+		print("QA SELF body visible %s in tree %s, %d meshes shown, at %s, player %s" % [bd.visible, bd.is_visible_in_tree(), vis_m.size(), bd.global_position, pl.global_position])
+		Input.action_press("forward")
+		for k in 4:   # looking down further and further while walking: the boots show, the tops of the legs never do
+			pl.cam.rotation.x = [-0.7, -1.0, -1.3, -1.3][k]
+			await get_tree().create_timer(0.37).timeout
+			await _snap("self_down_%d.png" % k)
+		Input.action_release("forward")   # walking sideways, facing ahead: the legs turn with the walk, their tops still hidden
+		Input.action_press("left")
+		for pt in [-0.6, -0.9, -1.3]:
+			pl.cam.rotation.x = pt
+			for k in 3:
+				await get_tree().create_timer(0.13).timeout
+				await _snap("self_strafe_%d_%d.png" % [roundi(-pt * 100), k])
+		Input.action_release("left")
+		Input.action_press("forward")
+		pl.cam.rotation.x = -0.45
+		await get_tree().create_timer(0.3).timeout
+		await _snap("self_ahead.png")
+		GameState.g["hasRod"] = true   # holding a tool: it stays out in front looking a little down, tucks away looking steeply down
+		GameState.g["hasShovel"] = true
+		GameState.n["handsFree"] = false
+		for tool in ["rod", "shovel"]:
+			GameState.n["sel"] = tool
+			for pt in [-0.2, -0.6, -0.9, -1.25]:
+				pl.cam.rotation.x = pt
+				await get_tree().create_timer(0.8).timeout
+				await _snap("self_%s_%d.png" % [tool, roundi(-pt * 100)])
+		GameState.n["handsFree"] = true
+		pl.body.qa_whole = true
+		var cam := Camera3D.new()   # stop and look at the keeper from the side, with the prints behind
+		get_parent().add_child(cam)
+		await get_tree().create_timer(0.9).timeout
+		var at: Vector3 = pl.global_position + Vector3(0, 0.8, 0)
+		var side_v: Vector3 = pl.global_basis.x
+		cam.look_at_from_position(at + side_v * 2.6 + Vector3(0, 0.4, 0) - pl.global_basis.z * 0.6, at)
+		cam.make_current()
+		await _snap("self_side_walk.png")
+		Input.action_release("forward")
+		await get_tree().create_timer(0.8).timeout
+		cam.look_at_from_position(at + side_v * 2.4 + Vector3(0, 1.4, 0) + pl.global_basis.z * 1.8, at - Vector3(0, 0.6, 0) + pl.global_basis.z * 1.2)
+		await _snap("self_prints.png")
+		print("QA SELF prints placed %s at %s" % [str(get_parent().find_children("*", "KeeperPrints", true, false).map(func(k): return k.placed)), inn.to_local(pl.global_position)])
 		get_tree().quit()
 		return
 	if OS.get_environment("QA_GATE") != "":   # walk out through the gate and back twice: it opens as the keeper comes, shuts behind
@@ -222,6 +389,45 @@ func _ready() -> void:
 			print("QA GATE trip %d after: open %.2f, clacks %d" % [trip, fence.open, int(Sfx.played.get("thock", 0))])
 		get_tree().quit()
 		return
+	if OS.get_environment("QA_DECOR") != "":   # decorate for the views, "cat=id,...", e.g. curt=plaid
+		var kv := OS.get_environment("QA_DECOR").split("=")
+		for dn in get_tree().root.find_children("*", "", true, false):
+			if dn is Decor:
+				dn.apply({"cat": kv[0], "id": kv[1]})
+	if OS.get_environment("QA_INBOX") != "":   # every shown mesh whose bounds reach into an inn box "x0,y0,z0,x1,y1,z1": what could cast a shadow there
+		var b := OS.get_environment("QA_INBOX").split(",")
+		var box := AABB(Vector3(float(b[0]), float(b[1]), float(b[2])), Vector3(float(b[3]) - float(b[0]), float(b[4]) - float(b[1]), float(b[5]) - float(b[2])))
+		for mi in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+			var m := mi as GeometryInstance3D
+			if not m.is_visible_in_tree() or m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				continue
+			var wb: AABB = inn.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+			if wb.intersects(box):
+				print("QA INBOX %s %s" % [m.get_path(), wb])
+	if OS.get_environment("QA_FIND") != "":   # every node matching a name pattern: path, shown or not, where
+		for fnode in get_tree().root.find_children(OS.get_environment("QA_FIND"), "", true, false):
+			print("QA FIND %s shown %s at %s" % [fnode.get_path(), fnode.is_visible_in_tree() if fnode is Node3D else "-", inn.to_local(fnode.global_position) if fnode is Node3D else "-"])
+	for hn in OS.get_environment("QA_HIDE").split(",", false):   # hide named nodes, to see what is under them
+		var hnode := inn.find_child(hn, true, false) as Node3D
+		if hnode:
+			hnode.visible = false
+	if OS.get_environment("QA_NOSHADOW") != "":   # that light's shadows off, to tell a shadow from a dark material
+		(inn.find_child(OS.get_environment("QA_NOSHADOW"), true, false) as Light3D).shadow_enabled = false
+	if OS.get_environment("QA_MESHES") != "":   # each mesh under a node: its layers, mirroring and mean world normal (which way it faces)
+		for mi in inn.find_child(OS.get_environment("QA_MESHES"), true, false).find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			var nsum := Vector3.ZERO
+			var arr: Array = m.mesh.surface_get_arrays(0)
+			for nv in (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array):
+				nsum += nv
+			print("QA MESH %s layers %d det %.2f normal %s mat %s" % [m.name, m.layers, m.global_basis.determinant(), (m.global_basis * nsum).normalized(), m.get_active_material(0).resource_name if m.get_active_material(0) else "-"])
+	if OS.get_environment("QA_LIGHTS") != "":   # every light within 3 m of an inn point "x,y,z": what lights a spot
+		var p := OS.get_environment("QA_LIGHTS").split(",")
+		var at: Vector3 = inn.to_global(Vector3(float(p[0]), float(p[1]), float(p[2])))
+		for l in get_tree().root.find_children("*", "Light3D", true, false):
+			if l is DirectionalLight3D or (l as Node3D).global_position.distance_to(at) > 3.0:
+				continue
+			print("QA LIGHT %s %s at %s energy %.2f range %.1f shadow %s visible %s" % [l.get_path(), l.get_class(), inn.to_local(l.global_position), l.light_energy, l.get("omni_range") if l is OmniLight3D else l.get("spot_range"), l.shadow_enabled, l.is_visible_in_tree()])
 	if OS.get_environment("QA_NORING") != "" and SnowTrails.inst:   # the yard without the dented ring, to compare its shading
 		SnowTrails.inst.set_process(false)
 		SnowTrails.inst.ring.visible = false

@@ -37,7 +37,7 @@ func _hold(action: String, secs: float) -> float:
 
 
 func run() -> void:
-	GameState.g.up = {"potty2": 1, "sauna": 1, "telescope": 1, "icehut": 1, "feeder": 1, "innsign": 1, "sled": 1}   # every outbuilding up
+	GameState.g.up = {"potty2": 1, "sauna": 1, "telescope": 1, "feeder": 1, "innsign": 1, "sled": 1}   # every outbuilding up
 	get_parent().get_node("Inn").dress.refresh()
 	await get_tree().create_timer(5.0).timeout
 	player = get_tree().get_first_node_in_group("player")

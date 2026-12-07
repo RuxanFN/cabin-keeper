@@ -53,18 +53,17 @@ const PLACES := [
 	["extras:Up_window", Vector3(-3.97, 1.525, 0.3), PI / 2, U, "windows", false],
 	["extras:Up_window", Vector3(3.97, 1.525, -1.9), -PI / 2, Vector3(1 / 1.3, 0.85 / 1.05, 1), "windows", false],
 	["extras:Up_firedogs", Vector3(0, 0.15, -2.52), 0.0, U, "hearth", false],
-	["extras:Up_quiltstack", Vector3(-0.3, 0, 2.7), 0.0, U, "quilts", false],
+	["extras:Up_quiltstack", Vector3(-0.45, 0, 2.7), 0.0, U, "quilts", false],   # a hand clear of the supply chest
 	["extras:Deco_sign", Vector3(0, 2.4, 5.1), 0.0, U, "tier1", false],
 	["extras:Deco_corkboard", Vector3(-0.63, 1.58, 2.97), PI, U, "cork", false],
 	["extras:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
 	["extras:Deco_plaque", Vector3(2.9, 1.45, 3.22), 0.0, U, "tier3", false],
 	["props:Prop_feeder", Vector3(-1.6, 0, 6.8), 0.0, U, "feeder", true],
-	["props:Prop_icehut", Vector3(-1.5, 0, -12.35), 0.0, U, "icehut", true],
 	["props:Prop_telescope", Vector3(-3.1, 0, 7.9), 0.0, U, "telescope", true],
 	["props:Prop_innsign", Vector3(3.62, 0, 10.92), 0.0, U, "innsign", true],
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 2.7), -PI / 2, U, "", true],
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 1.72), -PI / 2, U, "potty2", true],
-	["props:Prop_sauna", Vector3(-6.5, 0, -6.0), PI / 2, U, "sauna", true],
+	["props:Prop_barrelsauna", Vector3(-6.5, 0, -6.0), PI / 2, U, "sauna", true],
 	["decor:Decor_woodsled", Vector3(-0.35, 0, 6.55), 0.15, U, "sled", true],   # 2.0: right of the chopping stump (seen from the porch), off the path where 1.0 had it (1.9, 7.0)
 	["extras:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
 ]
@@ -251,6 +250,10 @@ func _dress(piece: Node3D, spec: String) -> void:
 		l.set_meta("flicker", l.light_energy)   # LightFlicker sways it like a flame
 		l.add_to_group("flicker_light")
 		piece.add_child(l)
+	if spec == "decor:Decor_catbed":   # the folded blanket on the rim read as a stray box (Christian): the bed goes without it
+		for m in meshes(piece):
+			if String(m.name).begins_with("CatBedBlanket"):
+				m.visible = false
 	for m in meshes(piece):
 		for i in m.mesh.get_surface_count():
 			var n := mat_name(m, i)
@@ -336,6 +339,10 @@ func _table_things() -> void:
 		c.position = Vector3(candle_at.x, top_y, candle_at.z)
 		c.scale = Vector3.ONE * 1.15
 		model.add_child(c)
+		var wick := Node3D.new()   # Item_candle's wick tip (build_items.py), where 1.0 sets its flame
+		wick.position = Vector3(0.006, 0.168, 0)
+		c.add_child(wick)
+		_flame_on(wick)
 	for i in spots.size():
 		var mg := clone("items:Item_mug")
 		mg.name = "TableMug%d" % i
@@ -363,6 +370,7 @@ func _windows() -> void:
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	glass.roughness = 0.1
+	glass.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # the hearth light showed as a glowing orb on every pane from inside
 	var shader := load("res://shaders/frost.gdshader") as Shader
 	for w in WINDOWS:
 		var x_axis: bool = w[0] == "x"
@@ -632,64 +640,21 @@ func _small_lamps() -> void:
 	var candles := Node3D.new()
 	candles.name = "Candles"
 	model.add_child(candles)
-	var wax := _std(Color("F3E6C8"))
-	var flame := _std(Color("FFD28A"))
-	flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for c in [[-1.15, 1.6, -2.35, 0.18], [-0.97, 1.6, -2.3, 0.12], [1.1, 1.6, -2.35, 0.15], [-2.1, 1.01, 2.89, 0.12], [-1.3, 1.01, 2.89, 0.16]]:
-		var cm := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.03
-		cyl.bottom_radius = 0.03
-		cyl.height = c[3]
-		cyl.radial_segments = 6
-		cm.mesh = cyl
-		cm.material_override = wax
-		cm.position = Vector3(c[0], c[1] + c[3] / 2, c[2])
-		candles.add_child(cm)
-		var fl := MeshInstance3D.new()
-		var sp := SphereMesh.new()
-		sp.radius = 0.02
-		sp.height = 0.07
-		sp.radial_segments = 6
-		sp.rings = 3
-		fl.mesh = sp
-		fl.material_override = flame
-		fl.position = Vector3(c[0], c[1] + c[3] + 0.03, c[2])
-		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		candles.add_child(fl)
+		var cn := clone("decor:Decor_candle" + ("L" if c[3] > 0.165 else ("S" if c[3] < 0.135 else "M")))   # build_decor.py church candles
+		if cn == null:
+			continue
+		cn.position = Vector3(c[0], c[1], c[2])
+		cn.rotation.y = c[0] * 3.0
+		candles.add_child(cn)
+		_flame_on(cn.find_child("Wick*", true, false))   # Blender numbers the later ones Wick.001...
 	_gated.append({"node": candles, "gate": "candles"})
-	var garland := Node3D.new()
-	garland.name = "Garland"
-	model.add_child(garland)
-	var green := _std(Color("2F5D3A"))
-	var green2 := _std(Color("3A6B45"))
-	var berry := _std(Color("C0392B"))
-	for i in 17:
-		var t := i / 16.0
-		var x := -1.35 + t * 2.7
-		var y := 1.47 - absf(sin(t * PI * 4)) * 0.06
-		var ball := MeshInstance3D.new()
-		var sp := SphereMesh.new()
-		sp.radius = 0.07
-		sp.height = 0.14
-		sp.radial_segments = 6
-		sp.rings = 3
-		ball.mesh = sp
-		ball.material_override = green2 if i % 2 == 0 else green
-		ball.position = Vector3(x, y, -2.2)
-		garland.add_child(ball)
-		if i % 3 == 0:
-			var bb := MeshInstance3D.new()
-			var bs := SphereMesh.new()
-			bs.radius = 0.025
-			bs.height = 0.05
-			bs.radial_segments = 6
-			bs.rings = 3
-			bb.mesh = bs
-			bb.material_override = berry
-			bb.position = Vector3(x, y - 0.04, -2.14)
-			garland.add_child(bb)
-	_gated.append({"node": garland, "gate": "garland"})
+	var garland := clone("decor:Decor_garland")   # build_decor.py: pine rope, bows, berries and pinecones along the mantel front
+	if garland:
+		garland.name = "Garland"
+		garland.position = Vector3(0, 1.47, -2.2)
+		model.add_child(garland)
+		_gated.append({"node": garland, "gate": "garland"})
 	var lamp := clone("decor:Decor_lamp")              # the reading lamp at the armchair's elbow (build_decor.py)
 	if lamp == null:
 		return
@@ -708,6 +673,21 @@ func _small_lamps() -> void:
 				gm.cull_mode = BaseMaterial3D.CULL_DISABLED
 				mi.set_surface_override_material(k, gm)
 	_gated.append({"node": lamp, "gate": "nookfire"})
+
+
+## A candle flame (Decor_flame) on a wick marker: unlit by the scene, glowing, no shadow.
+func _flame_on(wick: Node3D) -> void:
+	var fl := clone("decor:Decor_flame")
+	if wick == null or fl == null:
+		return
+	wick.add_child(fl)
+	fl.position.y = -0.006   # its foot round the wick, not above it
+	for m in meshes(fl):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for k in m.mesh.get_surface_count():
+			var f := (m.mesh.surface_get_material(k) as StandardMaterial3D).duplicate() as StandardMaterial3D
+			f.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.set_surface_override_material(k, f)
 
 
 ## Is this gate open? Upgrade ids come from GameState; gifts and reputation tiers are later PRs.

@@ -23,5 +23,5 @@ position = Vector3(-8, 0.15, -4.4)
 rotation = Vector3(0, 3.14159, 0)
 
 [node name="LampFar2" parent="." instance=ExtResource("3")]
-position = Vector3(6, 0.15, -4.4)
+position = Vector3(13, 0.15, -4.4)
 rotation = Vector3(0, 3.14159, 0)

@@ -9,6 +9,11 @@ extends Node
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
+const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
+                         ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
+const HOLD_MAX := 0.4
+const TUCK := Vector2(0.7, 1.1)   ## rad: looking steeply down (from .7 to 1.1) it sinks to the bottom of the view instead,
+                                  ## the mittens still in sight: rising further, the mitten arms became long tubes
 const TOOLS := ["axe", "shovel", "rod", "lantern"]
 const CARRIED := ["bowl", "cup", "log", "veg", "dough", "cookies", "blanket"]   ## for the PRs that add them (1.0 CARRIED)
 const NAMES := {"wood": "Firewood", "log": "Log to split", "axe": "Axe", "shovel": "Shovel", "rod": "Fishing rod", "lantern": "Lantern"}
@@ -50,6 +55,9 @@ var _grip := {}          ## the axe's arm: {arm, host, at, to_head, off, wrist, 
 var _sway := Vector2.ZERO
 var _last_yaw := 0.0
 var _t := 0.0
+var _hold := 0.0         ## how far what you hold has been left behind as you look down (rad, eased)
+var _tuck := 0.0         ## 0..1, how far it is lowered out of view looking steeply down (eased)
+var _look := Basis()     ## that turn: view space of the body's shoulder (ARM_SHOULDER) for the forearms
 
 
 ## The mitten arms are drawn in their own layer, so a disabled player (driving) has to hide them explicitly.
@@ -342,6 +350,14 @@ func _process(dt: float) -> void:
 		HAND_REST.z)
 	_hand.position.y -= drop
 	_hand.rotation = Vector3(0, _sway.x * 1.5, _sway.x * -2.0)
+	# Looking down, what you hold stays out in front of you; not while it is at work (chopping, digging, the notebook)
+	var pitch: float = p.cam.rotation.x if "cam" in p else 0.0
+	var at_work := not axe_pose.is_empty() or not scoop.is_empty() or drop > 0.0
+	_hold = lerpf(_hold, 0.0 if at_work else clampf(-pitch - HOLD_LOOK, 0.0, HOLD_MAX), 1.0 - pow(0.0005, dt))
+	_tuck = lerpf(_tuck, 0.0 if at_work else smoothstep(TUCK.x, TUCK.y, -pitch), 1.0 - pow(0.0005, dt))
+	_look = Basis(Vector3.RIGHT, _hold)
+	_hand.transform = Transform3D(_look, Vector3.ZERO) * _hand.transform
+	_hand.position.y -= _tuck * 0.16   # after the turn, straight down the screen: lowered first, the turn pushed it away and it shrank
 	_hand.visible = not GameState.ui_open or held != null
 	if held:
 		_animate(held_key)
@@ -717,6 +733,8 @@ func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 			if mat is BaseMaterial3D:
 				var c := mat.duplicate() as BaseMaterial3D
 				c.cull_mode = BaseMaterial3D.CULL_DISABLED
+				if c.resource_name.begins_with("Sleeve"):   # the sleeves are the keeper's parka (KeeperBody), red wool or green knit
+					c.albedo_color = Guest.c(KeeperBody.LOOK.coat)
 				cloth(c)
 				inst.set_surface_override_material(i, c)
 	var d := (spec.dir as Vector3).normalized()
@@ -935,7 +953,7 @@ func _follow_grip() -> void:
 	if _grip.is_empty():
 		return
 	var host: Node3D = _grip.host
-	var sh: Vector3 = host.global_transform.affine_inverse() * ARM_SHOULDER   # the view camera is the world origin
+	var sh: Vector3 = host.global_transform.affine_inverse() * (_look * ARM_SHOULDER)   # the view camera is the world origin
 	sh -= _grip.at
 	var arm: Node3D = _grip.arm
 	var q := Quaternion(_grip_frame(_grip.to_head, sh, _grip.wrist, _grip.prev))

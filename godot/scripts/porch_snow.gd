@@ -549,7 +549,7 @@ func start_scoop() -> void:
 		return
 	_scoop = {"t": 0.0, "at": scoop_aim(), "dug": false, "tossed": false}
 	var deep := lvl_at(_scoop.at.x, _scoop.at.z) if _scoop.at != null else 1.0
-	Sfx.play("shovel_bite_deep" if deep > 0.6 else "shovel_bite")   # 1.0 startScoop: the blade biting in, the steel edge scraping
+	Sfx.play("shovel_rec", null, 1.0 if deep > 0.6 else 0.75)   # a scoop from Christian's recording: the bite, the scrape and the throw
 
 
 ## 1.0 updateScoop: dig at .14, toss at .42, done at .8 (scaled by SCOOP_PACE).
@@ -570,7 +570,6 @@ func _update_scoop(dt: float) -> void:
 			_snow_puff(Vector3(_scoop.at.x, 0.1, _scoop.at.z), 6 + roundi(lvl_at(_scoop.at.x, _scoop.at.z) * 10.0))
 	if not _scoop.tossed and _scoop.t > 0.42:
 		_scoop.tossed = true
-		Sfx.play("shovel_toss")   # 1.0: a short band of white noise as the snow leaves the blade
 		if p and _scoop.at != null:
 			shovel_at(_scoop.at, p.rotation.y)
 		elif p:   # no aim point: an even scoop of the cell the keeper stands in
