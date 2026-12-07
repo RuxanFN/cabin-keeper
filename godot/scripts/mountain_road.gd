@@ -246,7 +246,8 @@ func _apply_weather() -> void:
 	var w := DriveSeed.weather()
 	var road_model: Node = $Ground/Road
 	var snow := Color(0.93, 0.95, 0.98)
-	for mi in road_model.find_children("Road_surface*", "MeshInstance3D", true, false) + road_model.find_children("Road_tracks*", "MeshInstance3D", true, false):
+	# not Road_surface: it keeps the town street's textured asphalt (prepare_zone), untinted like the street, so they match
+	for mi in road_model.find_children("Road_tracks*", "MeshInstance3D", true, false):
 		var src := (mi as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
 		if src == null:
 			continue
