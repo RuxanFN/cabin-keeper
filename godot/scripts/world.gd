@@ -257,6 +257,11 @@ func _start_autopilot() -> void:
 	_lat0 = _lateral(car.global_position, 0)
 	var bay: Vector3 = road.town_at * Vector3(0, 0, 2.25)
 	_lat1 = 0.0 if village else _lateral(bay, path.size() - 1)
+	if "--check" in args and from_inn and not village:   # getting in and out never flings the car (before the autopilot takes the wheel)
+		var bad: String = await load("res://scripts/check_car_door.gd").new().run(self, player)
+		if bad != "":
+			_fail(bad)
+			return
 	autopilot = true
 	if "--check" in args:
 		Engine.time_scale = 4.0   # headless runs real time otherwise; 4 physics ticks a frame, same steps

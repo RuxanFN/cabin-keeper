@@ -155,6 +155,14 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   L in the car switches the cabin (dome) light, which stays on parked until switched off (`CarCockpit.dome_on`). The speedometer
   sits lower (z .885, r .056) so the dash pad no longer hides its top, and the dials have their numerals (the labels had no text).
   `-- --inn --cockpit-shots <dir>` now also saves `inn_dome.png`, `inn_tracks.png` and `inn_exhaust.png`.
+- Doors: the cream window frame over each front door is cut out of the greenhouse shell and parented to the door
+  (`DoorLFrame`/`DoorRFrame` in `build_car.py`, split like `door_slabs`: a cut with no gap, a frame piece with a 9 mm gap),
+  so it swings with the door; the cut stops under the rain gutter. `--car-shots` saves `car_door_shut.png` and
+  `car_door_frame.png` close-ups. Getting out used to fling the car (up to ~96 m/s): the keeper's capsule was switched back
+  on while the physics server still had it at the car's centre, inside the hull. Now the car and keeper ignore each other
+  from getting in until the keeper is clear of the car for 0.3 s (`drive_car._exempt_from`/`_check_exempt`), and
+  `get_out` moves the body on the server before the capsule comes back. `check_car_door.gd` (run by `--inn --check`
+  before the drive) gets in and out twice, once rolling, and fails if the car moves faster than it was rolling.
 
 ## The keeper, hands and menu (port PR 3)
 - `player.gd`: WASD walk, Shift run (x1.125), C toggles crouch (eye 1.62 m down 0.55, the body shrinks, half speed), head bob, field of view and mouse

@@ -100,6 +100,7 @@ func _ready() -> void:
 	parts.name_car("Biscuit")
 	await _shot(cam, car, Vector3(0.5, 0.75, 3.3), Vector3(0, 0.5, 1.9), "car_plate.png")
 	await _shot(cam, car, Vector3(-0.4, 0.75, -3.4), Vector3(0, 0.5, -1.9), "car_plate_front.png")
+	await _shot(cam, car, Vector3(-2.3, 1.6, -1.3), Vector3(-0.7, 1.25, -0.1), "car_door_shut.png")   # the door's window frame meets the A-pillar and gutter
 	# getting out: the door swings open, the keeper steps out beside it
 	pl.process_mode = Node.PROCESS_MODE_INHERIT
 	car.interact(pl)
@@ -112,6 +113,7 @@ func _ready() -> void:
 	var tip := door.global_transform * Vector3(0, 0, 0.84)
 	print("CAR exit: keeper %.2f m from the open door's edge, %.2f m from the car's centre" % [Vector2(pl.global_position.x - tip.x, pl.global_position.z - tip.z).length(), pl.global_position.distance_to(car.global_position)])
 	await _shot(cam, car, Vector3(-3.4, 1.7, -2.8), Vector3(-0.8, 0.9, 0.2), "car_door.png", 0.05)
+	await _shot(cam, car, Vector3(-2.3, 1.6, -1.3), Vector3(-0.7, 1.25, -0.1), "car_door_frame.png", 0.02)   # its frame swings with it
 	_hour(22.5)
 	pl.process_mode = Node.PROCESS_MODE_INHERIT
 	car.interact(pl)   # lights on

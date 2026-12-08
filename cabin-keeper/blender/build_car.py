@@ -268,7 +268,7 @@ inner = frustum('GHin', BELT - .3, TOP - t,
 boolean(outer, inner); kill(inner)
 Z0, Z1 = 1.075, 1.425
 side_windows = [
-    [(g_front(Z0) - .13, Z0), (g_front(Z1) - .13, Z1), (DOOR[1] + .03, Z1), (DOOR[1] + .03, Z0)],          # front door
+    [(g_front(Z0) - .13, Z0), (g_front(Z1) - .13, Z1), (DOOR[1] + .06, Z1), (DOOR[1] + .06, Z0)],          # front door (its frame swings with it)
     [(DOOR[1] - .07, Z0), (DOOR[1] - .07, Z1), (-1.08, Z1), (-1.08, Z0)],                                # rear door window
     [(-1.17, Z0), (-1.17, Z1), (g_rear(Z1) + .11, Z1), (g_rear(Z0) + .11, Z0)],                         # rear quarter
 ]
@@ -282,6 +282,21 @@ c = prism('RwCut', rw, -.58, .58, None); boolean(outer, c); kill(c)
 CC = Vector((0, -.6, 1.2))
 paint(outer, [(LINING, lambda c, n: n.dot(c - CC) < 0 and n.z > -.5), (INT, lambda c, n: n.z < -.9)])
 smooth_by_angle(outer, 35)
+# the front doors' window frames: the slice of the shell over each door (front edge along the A-pillar, top just under
+# the rain gutter) is cut off and hinged with the door, the same way door_slabs cuts the lower door from the body
+GH_ZT = TOP - .065
+def gh_front(z): return g_front(z) - .07
+for side, nm in ((-1, 'DoorL'), (1, 'DoorR')):
+    x0, x1 = (-1.2, -.56) if side < 0 else (.56, 1.2)
+    zb, gap = BELT - .03, .009
+    big = prism('FrameCut', [(DOOR[1], zb), (gh_front(zb), zb), (gh_front(GH_ZT), GH_ZT), (DOOR[1], GH_ZT)], x0, x1, None)
+    small = prism('FrameKeep', [(DOOR[1] + gap, zb), (gh_front(zb) - gap * 1.4, zb), (gh_front(GH_ZT - gap) - gap * 1.4, GH_ZT - gap),
+                                (DOOR[1] + gap, GH_ZT - gap)], x0, x1, None)
+    fr = dup(outer, nm + 'Frame'); boolean(fr, small, 'INTERSECT')
+    boolean(outer, big)
+    kill(big, small)
+    smooth_by_angle(fr, 35)
+    parent_keep(fr, doors[nm])
 parts.append(outer)
 
 # glass panes sit in the middle of the shell wall

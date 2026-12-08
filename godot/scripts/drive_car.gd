@@ -34,6 +34,8 @@ const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine loo
 
 var driving := false
 var player: Node3D = null
+var _exempt: PhysicsBody3D = null   ## the keeper, ignored by the car's physics from getting in until clear of it after getting out
+var _clear_t := 0.0                 ## s the keeper has stood clear of the car since getting out
 var gear := 1
 var rpm := 0.0                 ## 0 idle .. 1 redline, for an engine sound
 var braking := false
@@ -167,6 +169,7 @@ func interact(p: Node3D) -> void:
 		return
 	player = p
 	driving = true
+	_exempt_from(p)   # the keeper rides at the car's centre: their capsule must never meet the hull
 	p.process_mode = Node.PROCESS_MODE_DISABLED
 	if "hands" in p and p.hands:
 		p.hands.set_shown(false)   # the mittens would hang in the windscreen
@@ -206,6 +209,8 @@ func get_out() -> void:
 	p.global_position = to_global(Vector3(-1.6, 0.15, 0.55))   # beside the driver's door, behind its open edge
 	p.rotation.y = global_rotation.y
 	p.velocity = Vector3.ZERO
+	_clear_t = 0.0
+	PhysicsServer3D.body_set_state(p.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, p.global_transform)   # not where it rode, at the car's centre
 	p.get_node("Shape").set_deferred("disabled", false)
 	p.process_mode = Node.PROCESS_MODE_INHERIT
 	var c := cockpit.cam if view_fp else cam
@@ -215,6 +220,38 @@ func get_out() -> void:
 	parts.wipers_on = false
 	get_tree().call_group("hud", "show_prompt", "")
 	get_tree().call_group("hud", "set_drive_ui", false)
+
+
+## The car and the keeper ignore each other. Getting out, the keeper's capsule came back on while the physics server still
+## had it at the car's centre (where it rides along), and the solver flung the car out of it: an unmovable body inside the hull.
+func _exempt_from(p: Node3D) -> void:
+	if p is PhysicsBody3D and _exempt != p:
+		_end_exempt()
+		_exempt = p
+		_clear_t = 0.0
+		add_collision_exception_with(p)
+		p.add_collision_exception_with(self)
+
+
+func _end_exempt() -> void:
+	if _exempt and is_instance_valid(_exempt):
+		remove_collision_exception_with(_exempt)
+		_exempt.remove_collision_exception_with(self)
+	_exempt = null
+
+
+## Once the keeper is out and clear of the car's footprint, they collide again (you can't walk through it).
+func _check_exempt() -> void:
+	if _exempt == null or driving:
+		return
+	if not is_instance_valid(_exempt):
+		_exempt = null
+		return
+	var l := to_local(_exempt.global_position)
+	var clear := absf(l.x) > 1.3 or absf(l.z) > 2.5 or absf(l.y) > 2.5   # half width .96 and half length 2.0 with the mirrors and bumpers, plus the capsule
+	_clear_t = _clear_t + get_physics_process_delta_time() if clear else 0.0
+	if _clear_t > 0.3:   # a few ticks, so the physics server has the keeper where the node is
+		_end_exempt()
 
 
 ## The way out is done: the keeper's own eyes and mittens again.
@@ -391,6 +428,7 @@ func _physics_process(dt: float) -> void:
 		rpm = 0.0
 		steering = move_toward(steering, 0.0, STEER_RATE * dt)
 	_anti_roll()
+	_check_exempt()
 	_engine_sound(dt)
 	_tracks()
 	for i in 4:   # the model's wheel pivots follow each wheel's suspension, steering and spin
