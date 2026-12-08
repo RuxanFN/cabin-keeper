@@ -14,6 +14,7 @@ var _car: VehicleBody3D
 func _physics_process(_dt: float) -> void:
 	if _steer != null and _car != null:
 		_car.steering = _steer
+		_car.steer_prev = _steer
 
 
 func _snap(name: String) -> void:

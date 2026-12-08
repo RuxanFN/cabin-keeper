@@ -166,13 +166,15 @@ func _aim_mirror() -> void:
 	_mirror_cam.global_transform = Transform3D(Basis.looking_at(r, xf.basis.y), at)
 
 
-## Painted numerals round a dial, in the game's pixel font, and a small word under the hub. `r` is the dial's radius,
+## Painted numerals round a dial and a small word above the hub (the wheel's hub hides the lower half from the seat). `r` is the dial's radius,
 ## a0..a1 its sweep in degrees (anticlockwise from three o'clock, as car_cabin.py draws the ticks).
 func _numerals(dial: String, r: float, a0: float, a1: float, marks: Array, word: String) -> void:
 	var d: Node3D = model.find_child(dial)
 	if d == null:
 		return
-	var font := UiStyle.font(UiStyle.PIXEL, 32)
+	var font: FontFile = (load(UiStyle.UI_800) as FontFile).duplicate()   # Nunito 800: the pixel font was a blur at a few px
+	font.multichannel_signed_distance_field = true   # crisp at any distance; mipmapped bitmap glyphs smeared
+	font.msdf_pixel_range = 8
 	for i in marks.size() + 1:
 		var t: String = word if i == marks.size() else marks[i]
 		if t == "":
@@ -185,12 +187,12 @@ func _numerals(dial: String, r: float, a0: float, a1: float, marks: Array, word:
 		l.modulate = Color(0.16, 0.12, 0.1)
 		l.shaded = true
 		l.double_sided = false
-		l.pixel_size = r * (0.004 if i == marks.size() else 0.0068)   # about a fifth of the radius tall (32 px of font)
-		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		var at := Vector3(0, 0, r * 0.42)   # the word: under the hub
+		l.pixel_size = r * (0.0055 if i == marks.size() else 0.0095)   # numerals about a third of the radius tall (32 px of font)
+		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		var at := Vector3(0, 0, -r * 0.24)   # the word: just above the hub
 		if i < marks.size():
 			var a := deg_to_rad(lerpf(a0, a1, float(i) / (marks.size() - 1)))
-			at = Vector3(cos(a), 0, -sin(a)) * r * 0.6
+			at = Vector3(cos(a), 0, -sin(a)) * r * 0.5
 		l.basis = Basis(Vector3.RIGHT, -PI / 2)   # lying on the face (the dial's Godot +Y), upright along its -Z
 		l.position = at + Vector3.UP * 0.0006
 		d.add_child(l)
@@ -223,7 +225,7 @@ func head(xf: Transform3D, look: Vector2) -> Transform3D:
 	var b := level.slerp(xf.basis.orthonormalized(), STABLE)
 	var nod := clampf(-_acc.z * 0.004, -0.035, 0.035)      # a little forward under the brakes, back as she pulls away
 	var lean := clampf(_acc.x * 0.004, -0.03, 0.03)        # out of the turn
-	var yaw := clampf(look.x, -1.9, 1.9) + car.steering * 0.25   # a glance into the bend
+	var yaw := clampf(look.x, -1.9, 1.9) + _steer() * 0.25   # a glance into the bend
 	var pitch := clampf(-look.y, -0.85, 0.35) + nod
 	return Transform3D(b * Basis.from_euler(Vector3(pitch, yaw, lean)), xf * (eye + _head))
 
@@ -242,7 +244,7 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	if wheel:
-		wheel.basis = _wheel_rest * Basis(Vector3.UP, car.steering / car.STEER_MAX * WHEEL_TURN)   # +: left, anticlockwise as the driver sees it
+		wheel.basis = _wheel_rest * Basis(Vector3.UP, _steer() / car.STEER_MAX * WHEEL_TURN)   # +: left, anticlockwise as the driver sees it
 	_grip()
 	if _mirror_vp:
 		_aim_mirror()
@@ -274,6 +276,11 @@ func _process(dt: float) -> void:
 			m.set_shader_parameter("mist", mist)
 
 
+## The steering between the last two physics ticks: drawn from it every frame, the wheel and mittens no longer step.
+func _steer() -> float:
+	return lerpf(car.steer_prev, car.steering, Engine.get_physics_interpolation_fraction())
+
+
 func _needle(n: String, a: float) -> void:
 	if _needles.has(n):
 		_needles[n][0].basis = _needles[n][1] * Basis(Vector3.UP, a)
@@ -286,7 +293,7 @@ func _grip() -> void:
 	if arms.is_empty():
 		return
 	var to_wheel := (car.global_transform.affine_inverse() * wheel.global_transform).affine_inverse()
-	var turn: float = car.steering / car.STEER_MAX * WHEEL_TURN
+	var turn: float = _steer() / car.STEER_MAX * WHEEL_TURN
 	for i in arms.size():
 		var a := deg_to_rad(clampf(GRIPS[i] - rad_to_deg(turn) * (1.0 - FOLLOW), GRIP_ARC.x, GRIP_ARC.y))
 		var g := Vector3(cos(a), 0, -sin(a)) * RIM_R   # the pivot's local axes: Blender's (x, y, z) are Godot's (x, -z, y)

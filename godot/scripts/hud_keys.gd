@@ -4,6 +4,7 @@ extends HBoxContainer
 ## gap 6, opacity .75 (.45 once the HUD is hidden); `kbd` paper face, 1.5px #6E5D55 border (3px at the bottom), radius 5, padding 3 5 2, ink text.
 
 var _h_text: Label
+var _sz := 10   ## px; the car's set is 16, Silkscreen's crisp size: at 10 over a bright windscreen it was unreadable
 
 
 const CAR := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["H", "horn"], ["R", "radio"], ["L", "light"]]   ## in the car, first person: the only UI
@@ -20,6 +21,9 @@ func _init(pairs: Array = []) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modulate.a = 0.75
 	if not pairs.is_empty():
+		_sz = 16
+		modulate.a = 1.0
+		add_theme_constant_override("separation", 9)
 		for pr in pairs:
 			_pair(pr[0], pr[1])
 		return
@@ -38,20 +42,24 @@ func _pair(key: String, text: String) -> Label:
 	sb.border_width_top = 1
 	sb.border_width_bottom = 3
 	sb.set_corner_radius_all(5)
-	sb.content_margin_left = 5
-	sb.content_margin_right = 5
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 2
+	var m := _sz / 10.0
+	sb.content_margin_left = 5 * m
+	sb.content_margin_right = 5 * m
+	sb.content_margin_top = 3 * m
+	sb.content_margin_bottom = 2 * m
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var k := Label.new()
 	k.text = key
 	k.add_theme_font_override("font", load(UiStyle.PIXEL))   # dark on paper: no embolden, or it clots
-	k.add_theme_font_size_override("font_size", 10)
+	k.add_theme_font_size_override("font_size", _sz)
 	k.add_theme_color_override("font_color", Color("#33241F"))
+	k.add_theme_constant_override("outline_size", 0)   # the theme's dark outline filled the letters into blocks
+	k.add_theme_constant_override("shadow_outline_size", 0)
+	k.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	p.add_child(k)
 	add_child(p)
-	var l := UiStyle.label(UiStyle.PIXEL, 10, Color("#FFF6E8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var l := UiStyle.label(UiStyle.PIXEL, _sz, Color("#FFF6E8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	l.text = text
 	add_child(l)
 	return l
