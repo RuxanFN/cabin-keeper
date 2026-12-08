@@ -98,6 +98,10 @@ func _at_inn(car: VehicleBody3D) -> void:
 		await _mitts(car)
 		return
 	await _snap("inn_seated.png")
+	car.cockpit.dome_on = true   # the cabin light (L)
+	await get_tree().create_timer(0.6).timeout
+	await _snap("inn_dome.png")
+	car.cockpit.dome_on = false
 	Input.action_press("forward")
 	for i in 8:
 		await get_tree().create_timer(0.5).timeout

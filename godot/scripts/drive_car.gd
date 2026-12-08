@@ -425,7 +425,8 @@ func _tracks() -> void:
 ## mouse turns it round that point 1:1, with no lag. Let go of the mouse and it eases back behind the car the short way round.
 ## It stays level, so the body's lean and dive show against the horizon, and it pulls in rather than go into a bank or a hill.
 func _process(dt: float) -> void:
-	cockpit.dome = move_toward(cockpit.dome, 1.0 if _blend and CarParts.want_lights() else 0.0, dt * 3.0)   # on while you climb in or out after dark
+	var want_dome: bool = cockpit.dome_on or (_blend and CarParts.want_lights())   # switched on (L), or while you climb in or out after dark
+	cockpit.dome = move_toward(cockpit.dome, 1.0 if want_dome else 0.0, dt * 3.0)
 	if _blend and _blend.out:
 		_climb(dt, _blend.p.cam.global_transform)
 		return

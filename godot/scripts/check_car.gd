@@ -100,6 +100,14 @@ func _drive() -> String:
 	var off := ck.head(xf, Vector2.ZERO).origin.distance_to(xf * ck.eye)
 	if off > CarCockpit.HEAD_MAX + 0.001:
 		return "the driver's head sat %.3f m off the seat after the stop" % off
+	ck.dome_on = true   # L: the cabin light
+	await _secs(0.6)
+	var lit := ck.dome
+	ck.dome_on = false
+	if lit < 0.9:
+		return "the cabin light only came up to %.2f when switched on" % lit
+	if ck.model.find_child("DialSpeed").get_child_count() == 0 or (ck.model.find_child("DialSpeed").get_child(0) as Label3D).text == "":
+		return "the speedometer has no numerals"
 	print("car check ok: %.1f m/s, lean %.1f, tail slip %.1f, brake dive %.1f degrees, wheel %.2f rad at lock" % [v, _max_roll, _max_slip, _max_dive, turned])
 	return ""
 

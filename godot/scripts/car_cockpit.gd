@@ -46,6 +46,7 @@ var arms: Array[Node3D] = []
 var frost := 1.0                 ## edge frost on the glass, 0..1 (a night parked: full)
 var mist := 0.0                  ## breath on the inside of the windscreen, 0..1
 var dome := 0.0                  ## the dome light, 0..1 (drive_car lights it while you climb in or out after dark)
+var dome_on := false             ## L in the car: the cabin light switched on (stays on parked, until switched off)
 var _wheel_rest: Basis
 var _needles := {}               ## name -> [node, rest]
 var _speed_k := 0.0
@@ -94,7 +95,7 @@ func _ready() -> void:
 	cam.fov = FOV
 	cam.near = 0.03                # the mittens on the wheel are close
 	add_child(cam)
-	_numerals("DialSpeed", 0.064, 225.0, -45.0, ["0", "20", "40", "60", "80"], "KM/H")
+	_numerals("DialSpeed", 0.056, 225.0, -45.0, ["0", "20", "40", "60", "80"], "KM/H")
 	_numerals("DialFuel", 0.042, 150.0, 30.0, ["E", "", "F"], "FUEL")
 	_lamp = OmniLight3D.new()      # the dials' own glow on the dash, the wheel and the mittens
 	_lamp.light_color = AMBER
@@ -171,6 +172,7 @@ func _numerals(dial: String, r: float, a0: float, a1: float, marks: Array, word:
 		if t == "":
 			continue
 		var l := Label3D.new()
+		l.text = t   # never set before: the dials showed no numerals
 		l.font = font
 		l.font_size = 32
 		l.outline_size = 0
