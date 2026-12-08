@@ -7,6 +7,8 @@ extends Node3D
 ## The head rides the car on a soft spring (it lags a little on bumps, nods under the brakes, leans out of a turn) and keeps
 ## only part of the body's pitch and roll, so the road stays steady. The windscreen frosts at the edges while the car is
 ## parked and mists up inside when you get in; the heater clears both once the engine runs (car_glass.gdshader).
+## The rear-view mirror shows the road behind: a small SubViewport camera at `MirrorView` looks along the driver's eye line
+## bounced off the glass, rendered only while the driver's-seat camera is the current one.
 
 const RIM_R := 0.175             ## car_cabin.py RIM_R
 const WHEEL_TURN := 1.3          ## rad the wheel turns at full lock
@@ -30,6 +32,10 @@ const FOV := 72.0
 const VIA := Vector3(-1.2, 1.3, 0.2)   ## car-local: in through the side window, behind the open door, on the way to the seat
 const AMBER := Color(1.0, 0.62, 0.28)
 const FROST_RUN := 0.3           ## the heater keeps the edge frost down to this
+const MIRROR_SIZE := Vector2(0.198, 0.044)   ## m, just inside car_cabin.py's RearMirrorGlass (.205 x .048)
+const MIRROR_PX := Vector2i(360, 80)
+const MIRROR_FOV := 11.0         ## degrees tall: a little wider than a real mirror's, so the road reads
+const MIRROR_LAYER := 1 << 19    ## the mirror's own picture, kept out of its own camera
 
 var car: VehicleBody3D
 var model: Node3D
@@ -53,6 +59,9 @@ var _acc := Vector3.ZERO         ## the car's acceleration, car-local, smoothed
 var _head := Vector3.ZERO
 var _head_v := Vector3.ZERO
 var _t := 0.0
+var _mirror_view: Node3D         ## MirrorView: on the glass, local +Z toward the driver
+var _mirror_vp: SubViewport
+var _mirror_cam: Camera3D
 
 
 func _ready() -> void:
@@ -99,6 +108,55 @@ func _ready() -> void:
 	_dome_lamp.light_energy = 0.0
 	_dome_lamp.position = Vector3(0, 1.38, 0.62)
 	add_child(_dome_lamp)
+	_mirror_view = model.find_child("MirrorView")
+	if _mirror_view:
+		_mirror()
+
+
+func _mirror() -> void:
+	_mirror_vp = SubViewport.new()
+	_mirror_vp.size = MIRROR_PX
+	_mirror_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_mirror_vp)
+	_mirror_cam = Camera3D.new()
+	_mirror_cam.top_level = true
+	_mirror_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_mirror_cam.fov = MIRROR_FOV
+	_mirror_cam.near = 1.9   # starts past the rear glass: the dark back seats and the snowed-over pane would fill it
+	_mirror_cam.far = 160.0
+	_mirror_cam.cull_mask = 0xFFFFF & ~MIRROR_LAYER
+	_mirror_vp.add_child(_mirror_cam)
+	var q := QuadMesh.new()
+	q.size = MIRROR_SIZE
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = _mirror_vp.get_texture()
+	m.albedo_color = Color(0.86, 0.88, 0.9)   # a silvered glass, a touch darker than the world
+	m.uv1_scale = Vector3(-1, 1, 1)           # a mirror shows the world flipped left to right
+	m.uv1_offset = Vector3(1, 0, 0)
+	q.material = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.layers = MIRROR_LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0, 0, 0.0004)
+	_mirror_view.add_child(mi)
+
+
+## The mirror camera sits on the glass and looks where the driver's eye line bounces off it.
+func _aim_mirror() -> void:
+	var on := cam.current
+	_mirror_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if not on:
+		return
+	var at := _mirror_view.global_position
+	var n := _mirror_view.global_basis.z.normalized()
+	var d := (at - cam.global_position).normalized()
+	var r := car.global_basis.inverse() * (d - 2.0 * d.dot(n) * n)
+	r.x *= 0.35    # and the glass is turned too far toward the driver: look mostly straight back
+	r.y = -0.015   # the model's glass tilts up into the roof lining: aim it level, out of the rear window, as a driver would
+	r = car.global_basis * r.normalized()
+	_mirror_cam.global_transform = Transform3D(Basis.looking_at(r, car.global_basis.y), at)
 
 
 ## Painted numerals round a dial, in the game's pixel font, and a small word under the hub. `r` is the dial's radius,
@@ -178,6 +236,8 @@ func _process(dt: float) -> void:
 	if wheel:
 		wheel.basis = _wheel_rest * Basis(Vector3.UP, car.steering / car.STEER_MAX * WHEEL_TURN)   # +: left, anticlockwise as the driver sees it
 	_grip()
+	if _mirror_vp:
+		_aim_mirror()
 	var running: bool = car._engine_on > 0.0
 	var kmh := absf(car.forward_speed()) * 3.6
 	_speed_k = lerpf(_speed_k, clampf(kmh / DIAL_KMH, 0.0, 1.0), 1.0 - exp(-6.0 * dt))

@@ -78,6 +78,10 @@ func _drive() -> String:
 	if turned < 0.3 or ck._speed_k < 0.3:
 		return "from the driver's seat, full lock turned the wheel %.2f rad and the speedometer read %.2f" % [turned, ck._speed_k]
 	Input.action_release("left")
+	if _car._puffs.is_empty() or not _car._puffs.any(func(pf): return pf.emitting):
+		return "the tailpipe gave no exhaust puffs with the engine running"
+	if ck._mirror_vp == null or (ck.cam.current and ck._mirror_vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS):
+		return "the rear-view mirror is missing or not rendering from the driver's seat"
 	if _max_roll < 2.0:
 		return "the body leaned only %.1f degrees on full lock at speed" % _max_roll
 	if _max_slip < 2.0 or _max_slip > 35.0:

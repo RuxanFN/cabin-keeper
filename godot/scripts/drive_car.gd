@@ -5,7 +5,9 @@ extends VehicleBody3D
 ## tyres grip a little less than the front, so the tail steps out on a hard turn, and `_catch_slide` stops it short of a spin.
 ## The view: from the driver's seat (car_cockpit.gd, the default) or the chase camera behind; V swaps them (`g.carView`).
 ## Getting in, the camera goes from the keeper's eyes in past the open door to the seat; getting out, back again.
-## A three-speed box with a torque curve sets the pull; `rpm` (0 idle to 1 redline) and `gear` are there for an engine sound.
+## A three-speed box with a torque curve sets the pull; `rpm` (0 idle to 1 redline) and `gear` pitch the engine sound.
+## While the engine runs the tailpipe (`Exhaust`) breathes ChimneySmoke puffs in the cold; the tyres press tracks into
+## the yard snow (SnowTrails, where the wheel stands on a `Yard_` collider; the village lane has its own LaneTracks).
 
 const TOP_SPEED := 14.0        ## m/s, 50 km/h
 const REVERSE_SPEED := 4.0
@@ -25,6 +27,9 @@ const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
 const DOOR_OPEN := -1.0        ## rad, DoorL swings out (rotation.y < 0)
 const ENTER_T := 1.1             ## s for the camera to climb in (the door's open-and-shut takes 1.1)
 const LEAVE_T := 0.8
+const TRACK_STEP := 0.2         ## m a tyre rolls between dents in the yard snow
+const TYRE_W := 0.13             ## half a tyre's width
+const PUFF_TINT := [Color("C3C8D0"), Color("4A5368")]   ## exhaust puffs by day and after dusk (unshaded: white ones glowed like lamps at night)
 const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine loop, ignition, brake, door open and close
 
 var driving := false
@@ -57,6 +62,8 @@ var _key: AudioStreamPlayer3D      ## the ignition
 var _brk: AudioStreamPlayer3D      ## the brakes, faded out when you let go
 var _engine_on := 0.0              ## 0 off .. 1 running (fades in after the ignition)
 var _lens := {}
+var _puffs: Array[GPUParticles3D] = []   ## exhaust breath in the cold (ChimneySmoke's puffs), by day and after dusk
+var _track_at: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]   ## each tyre's last dent
 var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local   ## material name -> the duplicated lens materials that glow
 
 
@@ -84,6 +91,16 @@ func _ready() -> void:
 	add_child(trip)
 	cockpit = CarCockpit.new()
 	add_child(cockpit)
+	var ex: Node3D = $Model.find_child("Exhaust")
+	if ex:
+		for t in PUFF_TINT:
+			var pf := ChimneySmoke.make_puffs(1.6, 18.0, 0.35, 0.32, 0.5)
+			pf.name = "Exhaust"
+			(pf.process_material as ParticleProcessMaterial).direction = Vector3(0, 0.45, 1).normalized()   # Exhaust's +Z is out the back
+			((pf.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = t
+			pf.emitting = false
+			ex.add_child(pf)
+			_puffs.append(pf)
 	_engine = AudioStreamPlayer3D.new()
 	var st := load(SND + "engine.wav") as AudioStreamWAV
 	if st:
@@ -121,11 +138,17 @@ func _engine_sound(dt: float) -> void:
 	if _engine_on <= 0.001:
 		if _engine.playing:
 			_engine.stop()
+		for pf in _puffs:
+			pf.emitting = false
 		return
 	if not _engine.playing:
 		_engine.play()
 	var thr := Input.get_action_strength("forward") if driving else 0.0
 	_engine.pitch_scale = 0.78 + rpm * 0.42
+	for i in _puffs.size():
+		var on := _engine_on > 0.3 and (i == 1) == lights_on
+		if _puffs[i].emitting != on:
+			_puffs[i].emitting = on
 	_engine.volume_db = linear_to_db(_engine_on * (0.28 + 0.22 * rpm + 0.1 * thr))
 
 
@@ -369,8 +392,32 @@ func _physics_process(dt: float) -> void:
 		steering = move_toward(steering, 0.0, STEER_RATE * dt)
 	_anti_roll()
 	_engine_sound(dt)
+	_tracks()
 	for i in 4:   # the model's wheel pivots follow each wheel's suspension, steering and spin
 		_pivots[i].transform = _wheels[i].transform
+
+
+## Each tyre on the yard's snow presses a dent every TRACK_STEP it rolls (SnowTrails fills it back in with the snow).
+func _tracks() -> void:
+	if SnowTrails.inst == null:
+		return
+	for i in 4:
+		var w: VehicleWheel3D = _wheels[i]
+		var b := w.get_contact_body() if w.is_in_contact() else null
+		if b == null or not String(b.name).begins_with("Yard_"):
+			_track_at[i] = Vector2.INF
+			continue
+		var p := w.get_contact_point()
+		var q := Vector2(p.x, p.z)
+		if _track_at[i] == Vector2.INF:
+			_track_at[i] = q
+		var d := q - _track_at[i]
+		if d.length() < TRACK_STEP:
+			continue
+		if d.length() < 1.0:   # one dent stretched from the last to here, so the track is a groove, not a chain of ovals
+			var m := (q + _track_at[i]) * 0.5
+			SnowTrails.inst.stamp("tyre", [[0.0, 0.0, TYRE_W, d.length() * 0.5 + TYRE_W, 0]], m.x, m.y, atan2(d.x, d.y))
+		_track_at[i] = q
 
 
 ## The camera runs every rendered frame off the car's interpolated transform (the physics ticks alone made it stutter).

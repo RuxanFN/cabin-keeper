@@ -232,6 +232,8 @@ cabin.append(turned('MirrorStem', (0, -.05, ROOF_IN - .01), (0, -.06, ROOF_IN - 
 mr = plump('RearMirror', (.23, .035, .065), (0, -.068, ROOF_IN - .08), DASH_PAD, crown=.006, bevel=.012, rot=(math.radians(-6), 0, -.28), cuts=1)
 cabin.append(mr)
 cabin.append(box('RearMirrorGlass', (.205, .004, .048), (-.0055, -.087, ROOF_IN - .08), CHROME, rot=(math.radians(-6), 0, -.28)))
+mv = empty('MirrorView', (-.0055, -.0895, ROOF_IN - .08), root)   # the game's live mirror picture sits here, facing the driver (local -Y)
+mv.rotation_euler = (math.radians(-6), 0, -.28)
 for x in (DRV, -DRV):
     cabin.append(plump('Visor', (.40, .16, .022), (x, -.09, ROOF_IN - .016), VISOR, crown=.004, bevel=.008, cuts=1))
     cabin.append(turned('VisorRod', (x - .21, -.015, ROOF_IN - .016), (x + .2, -.015, ROOF_IN - .016), [(0, .005), (1, .005)], CHROME, seg=6))
