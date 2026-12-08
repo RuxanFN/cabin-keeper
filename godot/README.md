@@ -147,6 +147,14 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   shown only while the car is within 40 m of the inn). `car_trip.gd`: H horn (`RoadWildlife.scare`), rattles, a door that freezes
   once a night, R radio (`Sfx.radio`), a stall (fix under the hood) and a flat (fix at the spare) with a timing bar; never in check
   or screenshot runs, `-- --car-trouble flat|stall|door` forces one. `check_car.gd` tests them all after the drive.
+- Car polish: a tailpipe under the rear right (`Exhaust` marker) breathes `ChimneySmoke.make_puffs` puffs while the engine
+  runs (a grey set by day, a dim blue set after dusk; white unshaded puffs glowed like lamps). The tyres press grooves into the
+  yard snow (`drive_car._tracks`: one stretched SnowTrails dent per 20 cm a wheel rolls on a `Yard_` collider). The rear-view
+  mirror is live (`CarCockpit._mirror`: a SubViewport camera at `MirrorView`, near plane past the rear glass, rendered only
+  while the driver's-seat camera is current). The engine bay and hood underside are `CarBay` grey, not black.
+  L in the car switches the cabin (dome) light, which stays on parked until switched off (`CarCockpit.dome_on`). The speedometer
+  sits lower (z .885, r .056) so the dash pad no longer hides its top, and the dials have their numerals (the labels had no text).
+  `-- --inn --cockpit-shots <dir>` now also saves `inn_dome.png`, `inn_tracks.png` and `inn_exhaust.png`.
 
 ## The keeper, hands and menu (port PR 3)
 - `player.gd`: WASD walk, Shift run (x1.125), C toggles crouch (eye 1.62 m down 0.55, the body shrinks, half speed), head bob, field of view and mouse

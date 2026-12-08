@@ -98,12 +98,32 @@ func _at_inn(car: VehicleBody3D) -> void:
 		await _mitts(car)
 		return
 	await _snap("inn_seated.png")
+	car.cockpit.dome_on = true   # the cabin light (L)
+	await get_tree().create_timer(0.6).timeout
+	await _snap("inn_dome.png")
+	car.cockpit.dome_on = false
 	Input.action_press("forward")
 	for i in 8:
 		await get_tree().create_timer(0.5).timeout
 		_state(car, "W %.1f s" % ((i + 1) * 0.5))
 	await _snap("inn_pull_away.png")
 	Input.action_release("forward")
+	await get_tree().create_timer(2.0).timeout
+	var ec := Camera3D.new()   # stopped and idling, from the side: the tailpipe and its puffs in the cold
+	add_child(ec)
+	var ex: Node3D = car.get_node("Model").find_child("Exhaust")
+	ec.global_position = ex.global_position + car.global_basis * Vector3(2.4, 0.6, 1.4)
+	ec.look_at(ex.global_position + car.global_basis * Vector3(0, 0.35, 0.6))
+	ec.make_current()
+	await get_tree().create_timer(0.1).timeout
+	await _snap("inn_exhaust.png")
+	var tc := Camera3D.new()   # behind and above: the tyre tracks in the yard snow and the exhaust puffs
+	add_child(tc)
+	tc.global_position = car.to_global(Vector3(1.4, 2.6, 6.0))
+	tc.look_at(car.to_global(Vector3(0, 0, 2.0)))
+	tc.make_current()
+	await get_tree().create_timer(0.1).timeout
+	await _snap("inn_tracks.png")
 	_sheet.save_png(dir.path_join("cockpit_sheet.png"))
 	get_tree().quit()
 

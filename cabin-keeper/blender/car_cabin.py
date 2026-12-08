@@ -123,9 +123,10 @@ def gauge(name, c, r, a0, a1, majors, minors, red):
     nd = box(name + 'NeedleMesh', (r * .05, r * .92, .0015), (0, r * .36, 0), NEEDLE)
     tail = box(name + 'NeedleTail', (r * .08, r * .2, .0015), (0, -r * .08, 0), NEEDLE)
     hang(join(name + 'Needle', [nd, tail]), piv)
-SPEED_C = (DRV - .072, face_y(.905) - .010, .905)
-FUEL_C = (DRV + .088, face_y(.91) - .010, .91)
-gauge('Speed', SPEED_C, .064, SPEED_A0, SPEED_A1, 9, 1, 0)
+# low enough that the dash pad's front edge never hides the top of the bezel from the driver's eye (it cut across it at .905)
+SPEED_C = (DRV - .072, face_y(.885) - .010, .885)
+FUEL_C = (DRV + .084, face_y(.892) - .010, .892)
+gauge('Speed', SPEED_C, .056, SPEED_A0, SPEED_A1, 9, 1, 0)
 gauge('Fuel', FUEL_C, .042, FUEL_A0, FUEL_A1, 3, 1, 0)
 # the low-fuel band on the fuel dial: three red ticks by E
 M = frame_at(FUEL_C, EYE)
@@ -232,6 +233,8 @@ cabin.append(turned('MirrorStem', (0, -.05, ROOF_IN - .01), (0, -.06, ROOF_IN - 
 mr = plump('RearMirror', (.23, .035, .065), (0, -.068, ROOF_IN - .08), DASH_PAD, crown=.006, bevel=.012, rot=(math.radians(-6), 0, -.28), cuts=1)
 cabin.append(mr)
 cabin.append(box('RearMirrorGlass', (.205, .004, .048), (-.0055, -.087, ROOF_IN - .08), CHROME, rot=(math.radians(-6), 0, -.28)))
+mv = empty('MirrorView', (-.0055, -.0895, ROOF_IN - .08), root)   # the game's live mirror picture sits here, facing the driver (local -Y)
+mv.rotation_euler = (math.radians(-6), 0, -.28)
 for x in (DRV, -DRV):
     cabin.append(plump('Visor', (.40, .16, .022), (x, -.09, ROOF_IN - .016), VISOR, crown=.004, bevel=.008, cuts=1))
     cabin.append(turned('VisorRod', (x - .21, -.015, ROOF_IN - .016), (x + .2, -.015, ROOF_IN - .016), [(0, .005), (1, .005)], CHROME, seg=6))

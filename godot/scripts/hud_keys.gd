@@ -6,7 +6,7 @@ extends HBoxContainer
 var _h_text: Label
 
 
-const CAR := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["H", "horn"], ["R", "radio"]]   ## in the car, first person: the only UI
+const CAR := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["H", "horn"], ["R", "radio"], ["L", "light"]]   ## in the car, first person: the only UI
 
 
 func _init(pairs: Array = []) -> void:

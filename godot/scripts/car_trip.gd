@@ -328,6 +328,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.physical_keycode == KEY_R:
 		get_viewport().set_input_as_handled()
 		_note(next_station())
+	elif e.physical_keycode == KEY_L:   # the cabin light, as in a real car: stays on until switched off
+		get_viewport().set_input_as_handled()
+		car.cockpit.dome_on = not car.cockpit.dome_on
+		Sfx.play("tick", car.global_position, 0.5, 1.4)
 
 
 func _physics_process(dt: float) -> void:

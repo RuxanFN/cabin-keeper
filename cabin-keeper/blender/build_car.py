@@ -44,6 +44,7 @@ WOOD = mat('CarWood', 0x8A5A36, .7)
 WOODL = mat('CarWoodLight', 0xB07A4A, .75)
 DARK = mat('CarRubber', 0x2A2826, .85)
 UNDER = mat('CarUnder', 0x1C1B1C, .95)
+BAYM = mat('CarBay', 0x4A4541, .8)     # engine bay and hood underside: dark grey paint, not a black hole when the hood is up
 CHROME = mat('CarChrome', 0xC9CCD0, .28)
 CHROME.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .6
 TIRE = mat('Tire', 0x232226, .92)
@@ -224,8 +225,9 @@ boolean(body, hood_big); kill(hood_big, hood_small)
 BAY = (.62, .70, 1.66, .56)      # the engine bay well: half width, rear y, front y, floor z
 well = box('BayCut', (2 * BAY[0], BAY[2] - BAY[1], HOOD[3] - BAY[3] + .02), (0, (BAY[1] + BAY[2]) / 2, (HOOD[3] + BAY[3]) / 2 + .01), None)
 boolean(body, well); kill(well)
-paint(body, [(UNDER, lambda c, n: abs(c.x) < HOOD[0] + .01 and HOOD[1] - .01 < c.y < HOOD[2] + .01 and c.z < HOOD[3] + .01 and c.z > BAY[3] - .01)])
-paint(hood_skin, [(UNDER, lambda c, n: n.z < -.5)])
+def bay_paint(): paint(body, [(BAYM, lambda c, n: abs(c.x) < HOOD[0] + .01 and HOOD[1] - .01 < c.y < HOOD[2] + .01 and c.z < HOOD[3] + .01 and c.z > BAY[3] - .01)])
+bay_paint()
+paint(hood_skin, [(BAYM, lambda c, n: n.z < -.5)])
 hood = empty('Hood', (0, HOOD[1], 1.0), root)
 parent_keep(hood_skin, hood)
 exec(open(os.path.join(HERE, 'car_engine.py'), encoding='utf8').read())   # eng: the engine bay's parts
@@ -408,11 +410,19 @@ parts.append(turned('SpareHub', (0, REAR_Y - .24, SP[2]), (0, REAR_Y - .27, SP[2
 parts.append(box('SpareMount', (.12, .14, .12), (0, REAR_Y - .03, SP[2]), DARK))
 # tailgate seam and handle
 parts.append(box('GateHandle', (.16, .03, .025), (0, REAR_Y - .02, .9), CHROME, bevel=.008))
+# tailpipe under the rear right corner, a little down-turned, with a sooty open end; Exhaust is where the game's puffs leave
+TP = (.48, -1.58, .255)
+parts.append(turned('Tailpipe', TP, (TP[0], REAR_Y - .06, TP[2] - .015), [(0, .026), (1, .026)], DARK, seg=10))
+parts.append(turned('TailpipeTip', (TP[0], REAR_Y - .04, TP[2] - .014), (TP[0], REAR_Y - .10, TP[2] - .018), [(0, .03), (1, .033)], CHROME, seg=12))
+parts.append(turned('TailpipeSoot', (TP[0], REAR_Y - .095, TP[2] - .018), (TP[0], REAR_Y - .1015, TP[2] - .018), [(0, .025), (1, .025)], UNDER, seg=12))
+parts.append(box('TailpipeHanger', (.02, .02, .07), (TP[0], -1.70, TP[2] + .045), DARK))
+empty('Exhaust', (TP[0], REAR_Y - .11, TP[2] - .018), root)
 parts.append(box('FuelCap', (.012, .09, .09), (HW + .006, -1.45, .80), CHROME))
 
 # ---------------------------------------------------------------- inside: a cabin to sit in (car_cabin.py)
 DRV = -.36                        # the driver's seat centre (left-hand drive)
 exec(open(os.path.join(HERE, 'car_cabin.py'), encoding='utf8').read())
+bay_paint()   # again: car_cabin.py's tub cuts lose the slot added after the body's first ones
 
 # ---------------------------------------------------------------- roof rack with a crate of firewood and two skis
 RZ = TOP + .075

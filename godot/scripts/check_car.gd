@@ -78,6 +78,10 @@ func _drive() -> String:
 	if turned < 0.3 or ck._speed_k < 0.3:
 		return "from the driver's seat, full lock turned the wheel %.2f rad and the speedometer read %.2f" % [turned, ck._speed_k]
 	Input.action_release("left")
+	if _car._puffs.is_empty() or not _car._puffs.any(func(pf): return pf.emitting):
+		return "the tailpipe gave no exhaust puffs with the engine running"
+	if (ck._mirror_vp == null and DisplayServer.get_name() != "headless") or (ck._mirror_vp and ck.cam.current and ck._mirror_vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS):
+		return "the rear-view mirror is missing or not rendering from the driver's seat"
 	if _max_roll < 2.0:
 		return "the body leaned only %.1f degrees on full lock at speed" % _max_roll
 	if _max_slip < 2.0 or _max_slip > 35.0:
@@ -96,6 +100,14 @@ func _drive() -> String:
 	var off := ck.head(xf, Vector2.ZERO).origin.distance_to(xf * ck.eye)
 	if off > CarCockpit.HEAD_MAX + 0.001:
 		return "the driver's head sat %.3f m off the seat after the stop" % off
+	ck.dome_on = true   # L: the cabin light
+	await _secs(0.6)
+	var lit := ck.dome
+	ck.dome_on = false
+	if lit < 0.9:
+		return "the cabin light only came up to %.2f when switched on" % lit
+	if ck.model.find_child("DialSpeed").get_child_count() == 0 or (ck.model.find_child("DialSpeed").get_child(0) as Label3D).text == "":
+		return "the speedometer has no numerals"
 	print("car check ok: %.1f m/s, lean %.1f, tail slip %.1f, brake dive %.1f degrees, wheel %.2f rad at lock" % [v, _max_roll, _max_slip, _max_dive, turned])
 	return ""
 

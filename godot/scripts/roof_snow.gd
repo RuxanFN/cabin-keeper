@@ -12,7 +12,7 @@ const DIRS := [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]   ## back
 var _t := 60.0
 var _mesh: Mesh
 var _mat: StandardMaterial3D
-var _live: Array = []         ## [{body, age, hit}]
+var _live: Array = []         ## [{body, age, hit, mi, base, sq}]
 var dropped := 0              ## for the check
 
 
@@ -43,8 +43,10 @@ func _physics_process(dt: float) -> void:
 			Sfx.play("land_out", b.global_position, 0.8, 0.8)
 		if c.age > LIFE or (c.hit and b.sleeping):
 			b.freeze = true
-			b.scale = b.scale.lerp(Vector3(1.3, 0.05, 1.3), 1.0 - exp(-dt * 2.0))   # settles into the drift
-			if b.scale.y < 0.08:
+			b.collision_layer = 0   # Jolt can't scale a body unevenly: the mesh squashes, the body just stops colliding
+			c.sq = c.sq.lerp(Vector3(1.3, 0.05, 1.3), 1.0 - exp(-dt * 2.0))   # settles into the drift
+			c.mi.scale = c.base * c.sq
+			if c.sq.y < 0.08:
 				_live.erase(c)
 				b.queue_free()
 	if not GameState.n.get("live", false):
@@ -89,7 +91,7 @@ func drop() -> bool:
 	b.global_position = to_global(eave - dir * 0.5 + Vector3(0, 0.2, 0))
 	b.linear_velocity = global_basis * (dir * randf_range(1.2, 2.0))
 	b.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-1, 1), randf_range(-3, 3))
-	_live.append({"body": b, "age": 0.0, "hit": false})
+	_live.append({"body": b, "age": 0.0, "hit": false, "mi": mi, "base": mi.scale, "sq": Vector3.ONE})
 	dropped += 1
 	return true
 
