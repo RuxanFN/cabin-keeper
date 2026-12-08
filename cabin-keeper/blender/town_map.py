@@ -912,12 +912,12 @@ def metal(name, hexcol, rough=.25, metallic=.85):
 def diner_bld(key, front, f, w, d, seed=1):
     """A 1950s dining car: a rounded stainless body with horizontal fluting on a brick base, a window band all along the
     front and round the ends, a cream fascia with a red neon stripe under a lit canopy, a chrome vestibule with steps and
-    rails, newspaper boxes, roof floodlights and a big rooftop sign (DINER, and MAPLE in pink script beside it)."""
+    rails, newspaper boxes, roof floodlights and a big rooftop sign (a neon maple leaf, then DINER in red neon letter tiles)."""
     g = frame('Bld_' + key, bd); r_ = _r.Random(seed)
     STEEL, CHR = metal('DinerSteel', 0xB9BEC4, .3), metal('Chrome', 0xD8DCE0, .15, .95)
     CREAM, RED = mat('DinerCream', 0xEFE6D2, .55), mat('DinerRed', 0xB33A30, .55)
     BRICK, MORTAR = mat('Brick', 0x8A3E2E, .9), mat('Mortar', 0x6A625A, .95)
-    NEON, PINK, BLUE = glow('NeonRed', 0xFF4A3A, 3.0, .3), glow('NeonPink', 0xFF5FA8, 3.0, .3), glow('NeonBlue', 0x7FD8FF, 2.2, .3)
+    NEON, BLUE = glow('NeonRed', 0xFF4A3A, 3.0, .3), glow('NeonBlue', 0x7FD8FF, 2.2, .3)
     CANLIT = glow('CanopyLight', 0xFFE2B0, 2.4, .3)
     RC, BASE, WIN0, WIN1, FAS1, H = 1.4, .6, 1.3, 2.35, 2.9, 3.15
     def outline(off, n_arc=8):   # the rounded footprint, counter-clockwise seen from above, pushed out by `off`
@@ -1011,31 +1011,56 @@ def diner_bld(key, front, f, w, d, seed=1):
         put(box('NewsSnow', (.43, .38, .05), (x_, -.55, .83), SNOW), g)
     put(cone('Bin', .22, .2, .75, (w / 2 - 1.2, -.6, .37), mat('BinGreen', 0x2E4A3E, .7), verts=12), g)
     put(cone('BinSnow', .2, .16, .06, (w / 2 - 1.2, -.6, .77), SNOW, verts=12), g)
-    # the rooftop sign: a steel panel on legs, ringed in red neon (town.gd writes DINER), and MAPLE in pink beside it
-    sx0, SW_, SH_, sz0 = w * .12, 6.2, 1.55, H + .55
+    # the rooftop sign (the roadside stand in Christian's reference): a teal raceway on iron legs with DINER in big red
+    # neon Bungee letters, each on its own softly lit cream tile that bobs a little up or down, chaser bulbs under the
+    # raceway, and a maple leaf for MAPLE at its left end
+    sx0, RW, RY, RZ = w * .12, 6.3, d * .35, H + .6
+    TEAL, TILE = mat('DinerTeal', 0x2F8A86, .45), glow('DinerTile', 0xF4EBD8, .7, .6)
     L2 = Mesher()
-    for x_ in (sx0 - SW_ / 2 + .5, sx0 + SW_ / 2 - .5):
-        L2.box((x_, d * .35, H + .3), (.1, .1, .9)); L2.box((x_, d * .35 + .5, H + .3), (.08, .08, .9))
-        L2.box((x_, d * .35 + .25, sz0 + .05), (.08, .6, .08))
+    for x_ in (sx0 - RW / 2 + .5, sx0 + RW / 2 - .5):
+        L2.box((x_, RY, H + .3), (.1, .1, .62)); L2.box((x_, RY + .5, H + .3), (.08, .08, .62))
+        L2.box((x_, RY + .25, RZ - .03), (.08, .6, .08))
     L2.out('SignLegs', IRONK, g)
-    put(box('SignPanel', (SW_, .16, SH_), (sx0, d * .35, sz0 + SH_ / 2), STEEL, bevel=.02), g)
-    put(box('SignFace', (SW_ - .3, .02, SH_ - .3), (sx0, d * .35 - .085, sz0 + SH_ / 2), mat('SignDark', 0x2A2826, .6)), g)
-    N_ = Mesher()
-    for z_ in (sz0 + .08, sz0 + SH_ - .08): N_.box((sx0, d * .35 - .1, z_), (SW_ - .1, .05, .05))
-    for x_ in (sx0 - SW_ / 2 + .05, sx0 + SW_ / 2 - .05): N_.box((x_, d * .35 - .1, sz0 + SH_ / 2), (.05, .05, SH_ - .1))
-    N_.out('SignNeon', NEON, g)
-    put(box('SignSnow', (SW_ - .1, .2, .08), (sx0, d * .35, sz0 + SH_ + .04), SNOW), g)
-    empty('SignText_diner', (sx0, d * .35 - .1, sz0 + SH_ / 2), g)
-    mx_, MW, MH = sx0 - SW_ / 2 - .9, 2.4, .95   # MAPLE: a tilted panel overlapping the big sign's left end, ringed in pink
-    P2 = Mesher()
-    rot = (0, math.radians(-8), 0)
-    P2.box((mx_, d * .35 - .22, sz0 + .55), (MW, .12, MH), rot=rot)
-    P2.out('MaplePanel', mat('SignDark', 0x2A2826, .6), g)
-    P3 = Mesher(); ca, sa = math.cos(math.radians(8)), math.sin(math.radians(8))
-    for (ox, oz, lx, lz) in ((0, MH / 2 - .05, MW - .1, .045), (0, -MH / 2 + .05, MW - .1, .045), (-MW / 2 + .05, 0, .045, MH - .1), (MW / 2 - .05, 0, .045, MH - .1)):
-        P3.box((mx_ + ox * ca + oz * sa, d * .35 - .3, sz0 + .55 - ox * sa + oz * ca), (lx, .04, lz), rot=rot)
-    P3.out('MapleNeon', PINK, g)
-    e_ = empty('SignText_diner2', (mx_, d * .35 - .29, sz0 + .55), g); e_.rotation_euler = (0, math.radians(-8), 0)
+    put(box('SignRaceway', (RW, .5, .42), (sx0, RY + .15, RZ + .21), TEAL, bevel=.04), g)
+    put(box('SignRacewayCap', (RW + .06, .56, .05), (sx0, RY + .15, RZ + .44), CHR), g)
+    put(box('SignRacewayStripe', (RW + .01, .02, .06), (sx0, RY - .105, RZ + .12), CREAM), g)
+    BL_ = Mesher()   # chaser bulbs along the raceway's front
+    for x_ in np.linspace(sx0 - RW / 2 + .2, sx0 + RW / 2 - .2, 22): BL_.box((x_, RY - .11, RZ + .29), (.06, .04, .06), rot=(0, math.pi / 4, 0))
+    BL_.out('SignBulbs', glow('ChaserBulb', 0xFFD48A, 3.0, .3), g)
+    TW, TH, GAP = 1.06, 1.22, .1
+    for i, (ch, bob, tl) in enumerate(zip('DINER', (.08, -.02, .1, 0, .06), (2.5, -2, 1.5, -3, 2))):
+        cx, cz, a = sx0 + (i - 2) * (TW + GAP), RZ + .47 + TH / 2 + bob, math.radians(tl)
+        put(box('SignTileBack', (TW + .08, .1, TH + .08), (cx, RY + .06, cz), TEAL, rot=(0, -a, 0), bevel=.03), g)
+        put(box('SignTile', (TW, .12, TH), (cx, RY, cz), TILE, rot=(0, -a, 0), bevel=.04), g)
+        letters('SignLetter' + ch, ch, 'Bungee-Regular.ttf', 1.0, .07, (cx, RY - .095, cz - .02), NEON, g, width=TW * .72, height=TH * .7, tilt=a)
+        put(box('SignTileSnow', (TW - .06, .14, .05), (cx - math.sin(a) * TH / 2, RY + .01, cz + math.cos(a) * TH / 2 + .02), SNOW, rot=(0, -a, 0)), g)
+    # MAPLE is a maple leaf: a big red leaf on a pole at the raceway's left end, ringed by a warm neon rim (a larger leaf
+    # behind it), with glowing veins and a stem, so the roof reads "maple DINER"
+    import bmesh
+    HALF = [(0, 1.0), (.1, .82), (.2, .88), (.17, .6), (.27, .66), (.36, .73), (.42, .64), (.63, .73), (.56, .54), (.69, .5),
+            (.47, .33), (.53, .27), (.41, .2), (.3, .25), (.1, .12), (.035, .12)]
+    LEAF = HALF + [(-a, b) for a, b in HALF[:0:-1]]   # right half down to the stem, then the left half back up
+    LS, lt = 2.0, math.radians(10)
+    mx_, mz = sx0 - RW / 2 - .75, RZ + 1.55
+    def lp(a, b, s=1.0):   # leaf space (centred on its middle) -> the diner's x, z, turned by lt
+        a, b = a * LS * s, (b - .5) * LS * s; return (mx_ + a * math.cos(lt) - b * math.sin(lt), mz + a * math.sin(lt) + b * math.cos(lt))
+    def leaf_slab(name, s, y0, y1, m):
+        pts = [lp(a, b, s) for a, b in LEAF]; n = len(pts)
+        v = [(px, y0, pz) for px, pz in pts] + [(px, y1, pz) for px, pz in pts]
+        o = poly(name, v, [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)], m)
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
+        return put(o, g)
+    put(box('MaplePole', (.1, .1, mz - H - .3), (mx_ + .1, RY + .16, (mz - .3 + H) / 2), IRONK), g)
+    leaf_slab('MapleRim', 1.07, RY - .02, RY + .06, glow('NeonAmber', 0xFFB84A, 3.0, .3))
+    leaf_slab('MapleLeaf', 1.0, RY - .1, RY, glow('MapleLeafRed', 0xD2432C, .9, .5))
+    V = Mesher(); base = (0, .1)
+    for tip, wv in (((0, .9), .05), ((.56, .66), .04), ((-.56, .66), .04), ((.42, .25), .035), ((-.42, .25), .035), ((0, -.15), .06)):
+        (x0, z0), (x1, z1) = lp(*base), lp(*tip); L_ = math.hypot(x1 - x0, z1 - z0)
+        V.box(((x0 + x1) / 2, RY - .11, (z0 + z1) / 2), (wv, .025, L_), rot=(0, math.atan2(x1 - x0, z1 - z0), 0))
+    for a, b, tip in (((0, .5), (0, .5), (.26, .7)), ((0, .5), (0, .5), (-.26, .7)), ((0, .3), (0, .3), (.3, .42)), ((0, .3), (0, .3), (-.3, .42))):
+        (x0, z0), (x1, z1) = lp(*a), lp(*tip); L_ = math.hypot(x1 - x0, z1 - z0)   # side veins off the midrib
+        V.box(((x0 + x1) / 2, RY - .11, (z0 + z1) / 2), (.03, .02, L_), rot=(0, math.atan2(x1 - x0, z1 - z0), 0))
+    V.out('MapleVeins', glow('MapleVein', 0xFFE2A8, 2.2, .4), g)
     for x_ in (-w / 2 + 1.0, w / 2 - 1.0):   # floodlights on the roof's front corners, aimed at the sign
         put(box('FloodPost', (.06, .06, .5), (x_, .4, H + .55), IRONK), g)
         put(box('FloodHead', (.26, .22, .2), (x_, .38, H + .85), IRONK, rot=(math.radians(-25), 0, 0)), g)

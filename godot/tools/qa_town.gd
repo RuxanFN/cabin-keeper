@@ -22,6 +22,9 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"lakeloop": [Vector3(71, 7, 1), Vector3(62, 0, 15)],
 	"diner": [Vector3(3.5, 1.7, -3.6), Vector3(8.5, 3.0, 8.5)],
 	"sign": [Vector3(-22.6, 1.55, 6.4), Vector3(-18.4, 1.7, 9.2)],
+	"signclose": [Vector3(-21.0, 1.9, 7.4), Vector3(-18.4, 1.9, 9.2)],
+	"dinersign": [Vector3(5.0, 2.4, -2.0), Vector3(8.5, 4.4, 8.5)],
+	"dinerleaf": [Vector3(5.5, 4.6, 1.2), Vector3(8.3, 4.6, 8.5)],
 	"sidewalk": [Vector3(57.5, 1.5, 0.8), Vector3(61, 0, -3.5)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)

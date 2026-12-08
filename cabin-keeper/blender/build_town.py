@@ -927,85 +927,107 @@ S.out('FsFooting', STONE, fs)
 put(blob('FsRock', [{'co': (x + .3, -.15, .06), 'r': .14, 'size': (1.3, 1.0, .8)}], STONE2, res=.025, ratio=.4), fs)
 empty('SignText', (x, -.04, 1.22), fs)
 
+# ---------------------------------------------------------------- lettering
+# Signs carry real modelled letters cut from two display fonts in blender/fonts (Ultra: Apache 2.0, Bungee: OFL; their
+# licences sit beside them), not the game's pixel font.
+from mathutils import Matrix
+FONT_DIR, _fonts = os.path.join(HERE, 'fonts'), {}
+def letters(name, txt, fnt, size, depth, at, m, parent, width=None, height=None, tilt=0.0, res=3, space=1.0):
+    """`txt` as one mesh standing up and facing -Y, its box centred on `at`, scaled to fit `width` and `height` if given;
+    `tilt` turns it in its own plane (radians, anticlockwise as you read it)."""
+    if fnt not in _fonts: _fonts[fnt] = bpy.data.fonts.load(os.path.join(FONT_DIR, fnt))
+    cu = bpy.data.curves.new(name, 'FONT'); cu.body = txt; cu.font = _fonts[fnt]; cu.size = size; cu.extrude = depth / 2
+    cu.align_x = 'CENTER'; cu.resolution_u = res; cu.space_character = space
+    tmp = bpy.data.objects.new(name, cu); coll().objects.link(tmp); bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp); bpy.data.curves.remove(cu)
+    xs, ys = [v.co.x for v in me.vertices], [v.co.y for v in me.vertices]
+    fit = ([width / (max(xs) - min(xs))] if width else []) + ([height / (max(ys) - min(ys))] if height else [])
+    k = min(fit) if fit else 1.0
+    me.transform(Matrix.Translation(at) @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Rotation(tilt, 4, 'Z')
+                 @ Matrix.Diagonal((k, k, 1, 1)) @ Matrix.Translation((-(max(xs) + min(xs)) / 2, -(max(ys) + min(ys)) / 2, 0)))
+    me.materials.append(m)
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); return put(o, parent)
+def paint(M, pts, y):
+    """A flat painted shape (x, z outline) on a board face at y, facing -Y, added to the lists M = (verts, faces)."""
+    n = len(M[0]); M[0].extend((px, y, pz) for px, pz in pts)
+    area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
+    M[1].append(tuple(range(n, n + len(pts)))[::(1 if area > 0 else -1)])   # anticlockwise in x-z faces -Y
+
 # ---------------------------------------------------------------- the town sign
-# "Maplewood Falls" (written by the game) on an arched green board hanging by chains from a log beam between two posts:
-# a pine garland with berries and a red bow on the beam, cream trim, a maple leaf at each top corner, a little "EST."
-# plank hung under it, snowy shrubs at the posts' feet, and two ground uplights in front (Uplight empties: town.gd puts a
-# spotlight in each, in the street lamps' tint, aimed at the board).
+# The old roadside kind (Christian's reference): a painted plank board between two square posts. Twin snowy peaks with
+# shaded flanks over a row of pines on a pale winter sky, a dark forest band across the bottom, WELCOME TO and
+# MAPLEWOOD FALLS in cream Ultra and "Population 1,887" between two little red maple leaves. Snow along the top, stone
+# footings, shrubs, and two ground uplights (Uplight empties: town.gd puts a spotlight in each, in the street lamps'
+# tint, aimed at the SignAim empty).
 x = 180
 wl = item('Town_welcome', x)
-LOG, BOARD, WTRIM = mat('SignLog', 0x6B4530, .85), mat('SignGreen', 0x2F5442, .75), mat('SignTrim', 0xEFE3C8, .7)
-LEAF, LEAF2, CHAIN = mat('MapleRed', 0xC4572E, .6), mat('MapleOrange', 0xD9862E, .6), mat('LanternIron', 0x2A2826, .5)
-PX, BEAM_Z = 2.05, 2.85
+POSTW, SKY, TRIMW = mat('SignPost', 0x5E432F, .9), mat('SignSky', 0xB4C4D0, .85), mat('SignTrim', 0x46311F, .85)
+CHAIN = mat('LanternIron', 0x2A2826, .5)
+BW, BH, BZ = 4.6, 2.3, .8    # the board: width, height, bottom edge
+FY = -.045                   # its front face
+PX = BW / 2 + .12
 for sx in (-PX, PX):
-    put(cone('SignPost', .15, .12, 3.1, (x + sx, 0, 1.55 - .15), LOG, verts=10), wl)
-    put(ico('SignPostCap', .15, (x + sx, 0, 3.0), SNOW, scale=(1, 1, .55), sub=2), wl)
-    put(cone('SignPostRing', .17, .17, .06, (x + sx, 0, 2.55), CHAIN, verts=10), wl)
-put(cone('SignBeam', .13, .12, 2 * PX + .7, (x, 0, BEAM_Z), LOG, verts=10, rot=(0, math.pi / 2, 0)), wl)
-put(blob('BeamSnow', [{'co': (x + a, 0, BEAM_Z + .12), 'r': .1, 'size': (5.0, 1.4, .55)} for a in (-1.4, 0, 1.4)], SNOW, res=.02, ratio=.5), wl)
-# the garland: an evergreen rope swagged under the beam, berries in it, a bow in the middle
-G = []
-for k in range(41):
-    t = k / 40; gx = x - PX + .2 + t * (2 * PX - .4); sag = .16 * abs(math.sin(math.pi * t * 2))
-    G.append({'co': (gx, -.12, BEAM_Z - .05 - sag), 'r': .07, 'size': (1.0, 1.0, .8)})
-put(blob('SignGarland', G, EVER, res=.02, ratio=.5), wl)
-BM = Mesher()
-for k in range(0, 41, 3):
-    t = k / 40; gx = x - PX + .2 + t * (2 * PX - .4); sag = .16 * abs(math.sin(math.pi * t * 2))
-    BM.box((gx + .03, -.2, BEAM_Z - .05 - sag + .03), (.05, .05, .05))
-BM.out('SignBerries', BERRY, wl)
-for sx in (-1, 1): put(box('SignBowLoop', (.2, .05, .13), (x + sx * .11, -.21, BEAM_Z - .02), BOW, rot=(0, sx * .5, 0)), wl)
-for sx in (-1, 1): put(box('SignBowTail', (.06, .04, .26), (x + sx * .06, -.21, BEAM_Z - .2), BOW, rot=(0, sx * .25, 0)), wl)
-put(box('SignBowKnot', (.08, .06, .08), (x, -.23, BEAM_Z - .02), BOW), wl)
-# the board: an arched slab with a cream border, hung by two chains
-def arch(cx, half, zb, zs, zt, n=16):   # outline: straight sides up to zs, an arch up to zt, flat bottom at zb
-    pts = [(cx - half, zb), (cx + half, zb), (cx + half, zs)]
-    for k in range(1, n):
-        a = math.pi * k / n; pts.append((cx + half * math.cos(a), zs + (zt - zs) * math.sin(a)))
-    return pts + [(cx - half, zs)]
-def slab_xz(name, pts, y0, y1, m):
-    n = len(pts); v = [(px, y0, pz) for px, pz in pts] + [(px, y1, pz) for px, pz in pts]
-    f = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
-    o = poly(name, v, f, m); me_ = o.data
-    for p_ in me_.polygons:
-        cen = sum((me_.vertices[i].co for i in p_.vertices), Vector()) / len(p_.vertices); mid = Vector((sum(p[0] for p in pts) / n, (y0 + y1) / 2, sum(p[1] for p in pts) / n))
-        if p_.normal.dot(cen - mid) < 0: p_.flip()
-    return put(o, wl)
-BZ0, BZS, BZT, BH = 1.0, 2.05, 2.42, 1.72
-slab_xz('SignTrimBoard', arch(x, BH + .1, BZ0 - .1, BZS, BZT + .1), -.05, .05, WTRIM)
-slab_xz('SignBoard', arch(x, BH, BZ0, BZS, BZT), -.08, .08, BOARD)
-slab_xz('SignInlay', arch(x, BH - .12, BZ0 + .12, BZS, BZT - .1), -.085, -.079, mat('SignInlay', 0x3A6650, .75))
-put(blob('BoardSnow', [{'co': (x + BH * math.cos(a) * .9, 0, BZS + (BZT - BZS) * math.sin(a) + .08), 'r': .08, 'size': (2.2, 1.6, .7)}
-                       for a in np.linspace(.35, math.pi - .35, 7)], SNOW, res=.02, ratio=.5), wl)
-CH = Mesher()
-for sx in (-1, 1):
-    cx = x + sx * (BH - .35); top = BEAM_Z - .1; bot = BZS + (BZT - BZS) * math.sin(math.acos((BH - .35) / BH)) - .02
-    for k in range(int((top - bot) / .07)):
-        z_ = top - k * .07; CH.box((cx, 0, z_), (.035, .012, .06) if k % 2 == 0 else (.012, .035, .06))
-CH.out('SignChains', CHAIN, wl)
-def leaf(name, cx, cz, R, y, m, spin=0.0):
+    put(box('SignPost', (.22, .22, BZ + BH + .45), (x + sx, 0, (BZ + BH + .45) / 2 - .15), POSTW, bevel=.025), wl)
+    put(box('SignPostCap', (.28, .28, .05), (x + sx, 0, BZ + BH + .32), TRIMW, bevel=.01), wl)
+    put(ico('SignPostSnow', .15, (x + sx, 0, BZ + BH + .37), SNOW, scale=(1, 1, .45), sub=2), wl)
+P = Mesher()   # seven upright planks with hairline gaps, a little uneven top and bottom
+for k in range(7):
+    pw = BW / 7; cx = x - BW / 2 + pw * (k + .5); j = ((k * 37) % 5 - 2) * .006
+    P.box((cx, 0, BZ + BH / 2 + j), (pw - .012, .08, BH))
+P.out('SignPlanks', SKY, wl)
+T = Mesher()   # a dark frame round the face and two battens behind, bolted to the posts
+for z_ in (BZ - .03, BZ + BH + .03): T.box((x, FY + .01, z_), (BW + .12, .05, .08))
+for s_ in (-1, 1): T.box((x + s_ * (BW / 2 + .03), FY + .01, BZ + BH / 2), (.08, .05, BH + .14))
+for z_ in (BZ + .45, BZ + BH - .45): T.box((x, .07, z_), (BW + .4, .06, .16))
+for s_ in (-1, 1):
+    for z_ in (BZ + .45, BZ + BH - .45): T.box((x + s_ * PX, -.12, z_), (.06, .03, .06))
+T.out('SignFrame', TRIMW, wl)
+# the painting, layer by layer, each a hair in front of the last
+L0, R0, B0, T0 = x - BW / 2 + .02, x + BW / 2 - .02, BZ + .02, BZ + BH - .02
+def lerp(a, b, t): return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+PKL, PKR, SAD = (x - .95, BZ + 2.02), (x + .7, BZ + 2.14), (x - .18, BZ + 1.52)
+RIDGE = [(L0, BZ + 1.2), (x - 1.75, BZ + 1.5), PKL, SAD, PKR, (x + 1.45, BZ + 1.62), (R0, BZ + 1.3)]
+MT = ([], []); paint(MT, RIDGE + [(R0, BZ + .9), (L0, BZ + .9)], FY - .002)
+SH = ([], [])   # the shaded east flank of each peak
+paint(SH, [PKL, lerp(PKL, SAD, .55), (x - .75, BZ + 1.0), (x - .95, BZ + 1.0)], FY - .003)
+paint(SH, [PKR, (x + 1.45, BZ + 1.62), (R0, BZ + 1.3), (R0, BZ + 1.0), (x + .75, BZ + 1.0)], FY - .003)
+SC = ([], [])   # snow caps with ragged hems
+for pk, a, b in ((PKL, (x - 1.75, BZ + 1.5), SAD), (PKR, SAD, (x + 1.45, BZ + 1.62))):
+    l_, r_ = lerp(pk, a, .45), lerp(pk, b, .45); hem = []
+    for i, dz in enumerate((-.07, .04, -.09, .03, -.06)):   # a ragged hem between them, dipping into the rock
+        t = (i + 1) / 6; hem.append((l_[0] + (r_[0] - l_[0]) * t, l_[1] + (r_[1] - l_[1]) * t + dz))
+    paint(SC, [pk, l_] + hem + [r_], FY - .004)
+FB = ([], []); paint(FB, [(L0, B0), (R0, B0), (R0, BZ + 1.0), (L0, BZ + 1.0)], FY - .005)   # the forest band
+PN = ([], [])   # a row of pines along the band's top, three tiers each
+rp = _r.Random(11); px_ = L0 + .08
+while px_ < R0 - .1:
+    h = .32 + rp.random() * .28; hw = h * .32; base = BZ + .96
+    for tier in range(3):
+        zb = base + h * tier * .26; zt = base + h * (.55 + tier * .22); ww = hw * (1 - tier * .25)
+        paint(PN, [(px_ - ww, zb), (px_ + ww, zb), (px_, zt)], FY - .006 - tier * .0005)
+    px_ += .13 + rp.random() * .12
+for nm, M_, col in (('SignMountains', MT, 0x726F8C), ('SignMountainShade', SH, 0x5B5875), ('SignSnowcaps', SC, 0xF1F3F6),
+                    ('SignForest', FB, 0x24392D), ('SignPines', PN, 0x2B4434)):
+    put(poly(nm, M_[0], M_[1], mat(nm + 'Paint', col, .8)), wl)
+CREAMP = mat('SignLetters', 0xF3EAD6, .7)
+letters('SignWelcome', 'WELCOME TO', 'Ultra-Regular.ttf', .3, .006, (x, FY - .01, BZ + 1.33), CREAMP, wl, width=2.0, height=.2)
+letters('SignName', 'MAPLEWOOD FALLS', 'Ultra-Regular.ttf', .5, .008, (x, FY - .011, BZ + .66), CREAMP, wl, width=BW - .45, height=.36)
+letters('SignPopulation', 'Population 1,887', 'Ultra-Regular.ttf', .2, .006, (x, FY - .01, BZ + .25), CREAMP, wl, height=.1)
+def leaf(name, cx, cz, R, y, m, spin=0.0, th=.03):
     pts = [(90, 1.0), (62, .42), (35, .9), (8, .45), (-20, .7), (-55, .35), (-90, .25), (-125, .35), (-160, .7), (172, .45), (145, .9), (118, .42)]
     lv = [(cx, y, cz)] + [(cx + R * r * math.cos(math.radians(a + spin)), y, cz + R * r * math.sin(math.radians(a + spin))) for a, r in pts]
-    lv += [(vx, y - .03, vz) for (vx, _, vz) in lv]
+    lv += [(vx, y + th, vz) for (vx, _, vz) in lv]
     n_ = len(pts); lf = []
     for k in range(n_):
         a_, b_ = 1 + k, 1 + (k + 1) % n_
         lf += [(0, b_, a_), (n_ + 1, n_ + 1 + a_, n_ + 1 + b_), (a_, b_, n_ + 1 + b_, n_ + 1 + a_)]
     put(poly(name, lv, lf, m), wl)
-    put(box(name + 'Stem', (.03, .025, R * .55), (cx + R * .3 * math.sin(math.radians(spin)), y - .015, cz - R * .45), m, rot=(0, math.radians(spin), 0)), wl)
-leaf('MapleLeafL', x - BH + .32, BZS + .08, .3, -.1, LEAF, spin=12)
-leaf('MapleLeafL2', x - BH + .62, BZS - .12, .2, -.115, LEAF2, spin=-20)
-leaf('MapleLeafR', x + BH - .32, BZS + .08, .3, -.1, LEAF, spin=-12)
-leaf('MapleLeafR2', x + BH - .62, BZS - .12, .2, -.115, LEAF2, spin=20)
-empty('SignText', (x, -.09, 1.62), wl)
-# the "EST." plank under the board, on short chains
-put(box('EstPlank', (1.3, .07, .26), (x, 0, .62), WTRIM, bevel=.02), wl)
-CH2 = Mesher()
-for sx in (-1, 1):
-    for k in range(4): CH2.box((x + sx * .48, 0, .99 - k * .07 - .03), (.03, .012, .05) if k % 2 == 0 else (.012, .03, .05))
-CH2.out('EstChains', CHAIN, wl)
-empty('SignText_est', (x, -.04, .62), wl)
-put(blob('SignDrift', [{'co': (x + a, 0, 0), 'r': .25, 'size': (1.8, 1.4, .5)} for a in (-PX, PX)] + [{'co': (x, .1, 0), 'r': .3, 'size': (4.5, 1.6, .35)}], SNOW, res=.03, ratio=.45), wl)
+LEAF = mat('MapleRed', 0xC4572E, .6)
+for s_ in (-1, 1): leaf('SignLeaf', x + s_ * .78, BZ + .25, .085, FY - .012, LEAF, spin=-s_ * 15, th=.005)
+empty('SignAim', (x, FY, BZ + BH * .5), wl)
+put(blob('BoardSnow', [{'co': (x + a, -.01, BZ + BH + .07), 'r': .08, 'size': (3.2, 1.6, .7)} for a in np.linspace(-BW / 2 + .15, BW / 2 - .15, 11)], SNOW, res=.02, ratio=.5), wl)
+put(blob('SignDrift', [{'co': (x + a, 0, 0), 'r': .25, 'size': (1.8, 1.4, .5)} for a in (-PX, PX)] + [{'co': (x, .1, 0), 'r': .3, 'size': (5.0, 1.6, .4)}], SNOW, res=.03, ratio=.45), wl)
 S = Mesher()   # stone footings round both posts
 for sx in (-PX, PX):
     for sy in (-1, 1):
@@ -1016,11 +1038,11 @@ for sx in (-1, 1):   # little snowy shrubs outside each post
     cx = x + sx * (PX + .65)
     put(blob('SignShrub', [{'co': (cx + a, b, .2 + c), 'r': .2, 'size': (1, 1, .9)} for a, b, c in ((0, 0, 0), (.18, .1, .1), (-.15, -.08, .05), (0, .05, .3))], EVER, res=.03, ratio=.5), wl)
     put(blob('SignShrubSnow', [{'co': (cx + a, b, .42 + c), 'r': .14, 'size': (1.2, 1.2, .5)} for a, b, c in ((0, 0, 0), (.15, .05, -.05), (-.12, -.06, -.06))], SNOW, res=.025, ratio=.5), wl)
-for (a, b, r) in ((-.9, -.55, .17), (1.05, -.5, .14)):
+for (a, b, r) in ((-1.0, -.6, .17), (1.15, -.55, .14)):
     put(blob('SignRock', [{'co': (x + a, b, r * .3), 'r': r, 'size': (1.3, 1.0, .8)}], STONE2, res=.03, ratio=.4), wl)
     put(blob('SignRockSnow', [{'co': (x + a, b, r * .75), 'r': r * .8, 'size': (1.3, 1.0, .45)}], SNOW, res=.025, ratio=.5), wl)
 for sx in (-1, 1):   # the uplights: small iron cans on a stake, tilted up at the board
-    ux, uy = x + sx * 1.05, -1.35; tilt = math.radians(-35)
+    ux, uy = x + sx * 1.2, -1.35; tilt = math.radians(-35)
     put(box('UplightStake', (.04, .04, .18), (ux, uy, .09), CHAIN), wl)
     put(cone('UplightCan', .085, .075, .2, (ux, uy, .24), CHAIN, verts=10, rot=(tilt, 0, 0)), wl)
     ay, az = -math.sin(tilt), math.cos(tilt)   # the can's axis: up and back toward the board

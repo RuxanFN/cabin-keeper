@@ -12,7 +12,8 @@ const LAYOUT := "res://data/town_layout.json"
 const LAMP := preload("res://scenes/lamp.tscn")
 const WATER := preload("res://shaders/town_water.gdshader")
 
-## The town sign's uplights: the street lamps' tint (lamp.tscn), aimed at the board's middle
+## The town sign's uplights: the street lamps' tint (lamp.tscn), aimed at the board's middle (its SignAim empty).
+## The town sign and the diner carry modelled letters (build_town.py `letters`), so they get no labels here.
 const UPLIGHT := Color(1, 0.8, 0.55)
 
 ## node -> [text, colour, font size]: written on the model's SignText empty in the cream pixel font
@@ -21,7 +22,6 @@ const SIGNS := {
 	"Hardware": ["HARDWARE", Color("#F4E8D4"), 24],
 	"Records": ["RECORDS", Color("#F4E8D4"), 24],
 	"ForSale": ["FOR\nSALE", Color("#B8322E"), 20],
-	"Welcome": ["MAPLEWOOD\nFALLS", Color("#F4E8D4"), 30],
 }
 ## town_map.py SignText_<key> -> [text, colour, font size, lit]: the other buildings' and the stalls' boards
 const BOARDS := {
@@ -30,9 +30,6 @@ const BOARDS := {
 	"post": ["POST OFFICE", Color("#F4E8D4"), 22, false],
 	"townhall": ["TOWN HALL", Color("#F4E8D4"), 22, false],
 	"library": ["LIBRARY", Color("#4A3A2E"), 30, false],
-	"diner": ["DINER", Color("#FF7A62"), 56, true],
-	"diner2": ["MAPLE", Color("#FF8AC0"), 30, true],   # the pink script panel beside it
-	"est": ["EST. 1887", Color("#4A3A2E"), 14, false],   # the plank under the town sign
 	"cocoa": ["COCOA", Color("#F4E8D4"), 20, false],
 	"nuts": ["ROAST NUTS", Color("#F4E8D4"), 16, false],
 }
@@ -97,17 +94,17 @@ func _label(text: String, col: Color, size: int, lit: bool) -> Label3D:
 ## A spotlight in each Uplight empty, aimed at the sign's text (both are children of the model's root, so local maths
 ## works on the worker thread, before the town is in the tree).
 func _uplights(sign: Node) -> void:
-	var text := sign.find_children("SignText*", "", true, false).filter(func(n): return not BOARDS.has(String(n.name).trim_prefix("SignText_")))[0] as Node3D
+	var text := sign.find_child("SignAim", true, false) as Node3D
 	for e in sign.find_children("Uplight*", "", true, false):
 		var at := e as Node3D
 		var spot := SpotLight3D.new()
 		spot.light_color = UPLIGHT
-		spot.light_energy = 0.9
+		spot.light_energy = 0.45
 		spot.spot_range = 5.0
-		spot.spot_angle = 42.0
+		spot.spot_angle = 55.0
 		spot.spot_attenuation = 0.5
 		spot.shadow_enabled = false
-		var aim: Vector3 = text.position + Vector3(0, 0.25, 0) - at.position
+		var aim: Vector3 = text.position - at.position
 		spot.transform = Transform3D(Basis.looking_at(aim, Vector3.UP), at.position)
 		at.get_parent().add_child(spot)
 
