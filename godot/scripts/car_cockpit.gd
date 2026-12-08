@@ -110,7 +110,7 @@ func _ready() -> void:
 	_dome_lamp.position = Vector3(0, 1.38, 0.62)
 	add_child(_dome_lamp)
 	_mirror_view = model.find_child("MirrorView")
-	if _mirror_view:
+	if _mirror_view and DisplayServer.get_name() != "headless":   # nothing to see headless, and its renders there crashed the dummy renderer
 		_mirror()
 
 
@@ -123,7 +123,7 @@ func _mirror() -> void:
 	_mirror_cam.top_level = true
 	_mirror_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_mirror_cam.fov = MIRROR_FOV
-	_mirror_cam.near = 1.9   # starts past the rear glass: the dark back seats and the snowed-over pane would fill it
+	_mirror_cam.near = 2.4   # starts past the rear glass and the spare: the back seats and the snowy pane filled it, and at 1.9 the head bob clipped the pane in and out
 	_mirror_cam.far = 160.0
 	_mirror_cam.cull_mask = 0xFFFFF & ~MIRROR_LAYER
 	_mirror_vp.add_child(_mirror_cam)
@@ -147,17 +147,23 @@ func _mirror() -> void:
 ## The mirror camera sits on the glass and looks where the driver's eye line bounces off it.
 func _aim_mirror() -> void:
 	var on := cam.current
-	_mirror_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	var mode := SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if _mirror_vp.render_target_update_mode != mode:
+		_mirror_vp.render_target_update_mode = mode
 	if not on:
 		return
-	var at := _mirror_view.global_position
-	var n := _mirror_view.global_basis.z.normalized()
+	# from the car's interpolated transform, like the driver's head: the raw physics one put the mirror camera a tick
+	# off from the drawn car every frame, so the picture flickered
+	var xf := car.get_global_transform_interpolated()
+	var loc := car.global_transform.affine_inverse() * _mirror_view.global_transform
+	var at := xf * loc.origin
+	var n := (xf.basis * loc.basis.z).normalized()
 	var d := (at - cam.global_position).normalized()
-	var r := car.global_basis.inverse() * (d - 2.0 * d.dot(n) * n)
+	var r := xf.basis.inverse() * (d - 2.0 * d.dot(n) * n)
 	r.x *= 0.35    # and the glass is turned too far toward the driver: look mostly straight back
 	r.y = -0.015   # the model's glass tilts up into the roof lining: aim it level, out of the rear window, as a driver would
-	r = car.global_basis * r.normalized()
-	_mirror_cam.global_transform = Transform3D(Basis.looking_at(r, car.global_basis.y), at)
+	r = xf.basis * r.normalized()
+	_mirror_cam.global_transform = Transform3D(Basis.looking_at(r, xf.basis.y), at)
 
 
 ## Painted numerals round a dial, in the game's pixel font, and a small word under the hub. `r` is the dial's radius,
