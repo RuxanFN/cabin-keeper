@@ -2,7 +2,10 @@
 # is hollowed into a footwell tub with a floor, so the seats sit low and the eye lands at a real driver's height behind
 # a painted steel dash (the body's mustard, like old wagons), a dark padded top, a binnacle with a speedometer and a fuel
 # gauge, a cream bakelite steering wheel on its own pivot, a radio, vents, switches, a glovebox, pedals, a gear lever,
-# door cards, sun visors and a rear-view mirror. exec'd by build_car.py inside its globals (body, doors, root, cabin, mats,
+# door cards, sun visors and a rear-view mirror. The details: bucket seats with pleated wool channels, wings and cream
+# stitching, belts, a centre console (handbrake, cup holders with the keeper's cocoa, a stitched lid), ribbed pedals close
+# enough for the seated keeper's legs (car_cockpit.gd), padded and pleated door cards with speakers and lock buttons, the
+# wheel's horn ring and badge, grab handles, headliner seams and a pine air freshener. exec'd by build_car.py inside its globals (body, doors, root, cabin, mats,
 # BELT, TOP, HW, DRV, g_front, helpers). Front is +Y.
 #
 # Node contract (car_cockpit.gd):
@@ -13,8 +16,9 @@
 #   DialSpeed/DialFuel    the dial faces' frames (local Z, Godot Y, out of the face; +Y, Godot -Z, up the dial):
 #                         car_cockpit.gd writes the numerals there.
 #   DriverEye             where the driver's eyes are.
+#   Freshener             the air freshener's pivot at the top of its string (the game swings it).
 #   Materials GaugeFace (the dials), RadioDial (the tuning window) and DomeLens get their glow in the game.
-from mathutils import Matrix
+from mathutils import Matrix, Euler
 
 FLOOR = .42                      # top of the cabin floor
 FACE0, FACE1 = (.25, .74), (.30, .985)   # the dash face, bottom and top (y, z): it leans back toward the driver's eyes
@@ -48,6 +52,30 @@ def placed(objs, M):
 
 def face_y(z):
     return FACE0[0] + (z - FACE0[1]) / (FACE1[1] - FACE0[1]) * (FACE1[0] - FACE0[0])
+
+STITCH = mat('CarStitch', 0xEADBB8, .8)        # cream thread on the leather
+INSERT = mat('CarSeatWool', 0x9C4A36, .95)     # the seats' pleated wool inserts, a shade off the plaid bench
+RUBBER = mat('CarPedalRubber', 0x1A1817, .95)
+
+def stitch(name, pts, normal, m=None, step=.011, w=.0016, lift=.0012):
+    """A dashed seam along the polyline pts: one quad per stitch, facing `normal` (a vector, or fn(point) -> vector)."""
+    vs, fs = [], []
+    for a, b in zip(pts, pts[1:]):
+        a, b = Vector(a), Vector(b); L = (b - a).length
+        if L < 1e-6: continue
+        t = (b - a) / L
+        for k in range(max(1, int(L / step))):
+            c = a + t * (k + .5) * (L / max(1, int(L / step)))
+            n = Vector(normal(c) if callable(normal) else normal).normalized()
+            bb = n.cross(t).normalized() * w / 2; tt = t * step * .3; c = c + n * lift
+            i = len(vs); vs += [tuple(c - tt - bb), tuple(c + tt - bb), tuple(c + tt + bb), tuple(c - tt + bb)]
+            fs.append((i, i + 1, i + 2, i + 3))
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.update()
+    o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m or STITCH)
+    return o
+
+def rect(x0, x1, z0, z1):
+    return [(x0, z0), (x1, z0), (x1, z1), (x0, z1), (x0, z0)]
 
 def pivot(name, M, parent):
     e = empty(name, (0, 0, 0)); e.matrix_world = M; parent_keep(e, parent); return e
@@ -195,36 +223,169 @@ cabin.append(turned('Stalk', tuple(st0), tuple(st0 + Vector((-.13, .02, -.01))),
 cabin.append(ico('StalkKnob', .011, tuple(st0 + Vector((-.135, .02, -.01))), BAKELITE, sub=1))
 
 # ---------------------------------------------------------------- seats, gear lever, pedals
+def euler_m(c, rot):
+    return Matrix.Translation(c) @ Euler(rot).to_matrix().to_4x4()
+
+def dome_z(u, w, top, crown):
+    """Height of a plump() cushion's top at (u, w), each -1..1 across it: where to lay a seam so it sits on the dome."""
+    return top + crown * max(0.0, 1 - u * u) * max(0.0, 1 - w * w)
+
+def strap(name, a, b, w, t, m, n):
+    """A flat band (seat belt webbing) from a to b, `w` wide, `t` thick, its flat face toward n."""
+    a, b = Vector(a), Vector(b); Z = (b - a).normalized(); X = Vector(n).cross(Z).normalized(); Y = Z.cross(X)
+    o = box(name, (w, t, (b - a).length), (0, 0, 0), m)
+    o.matrix_world = Matrix.Translation((a + b) / 2) @ Matrix((X, Y, Z)).transposed().to_4x4()
+    return o
+
+# Bucket seats: leather bolsters with four pleated wool channels on the cushion and the back, side wings, cream
+# stitching round the pleats, a piped headrest, chrome runners and a recline lever on the door side.
+BASE_ROT, BACK_ROT = (math.radians(4), 0, 0), (math.radians(-14), 0, 0)
 for x in (DRV, -DRV):
+    out = -1 if x < 0 else 1                     # toward the door
     cabin.append(box('SeatFrame', (.40, .40, .08), (x, -.30, FLOOR + .04), DARK, bevel=.01))
-    cabin.append(plump('SeatBase', (.48, .48, .10), (x, -.30, FLOOR + .13), SEAT, crown=.025, bevel=.03, rot=(math.radians(4), 0, 0), cuts=2))
-    cabin.append(plump('SeatBack', (.48, .12, .56), (x, -.59, FLOOR + .45), SEAT, crown=.025, bevel=.035, rot=(math.radians(-14), 0, 0), cuts=2))
+    for rx in (-.16, .16):
+        cabin.append(box('SeatRunner', (.03, .56, .018), (x + rx, -.27, FLOOR + .009), CHROME, bevel=.004))
+    MB = euler_m((x, -.30, FLOOR + .13), BASE_ROT)
+    cabin.append(plump('SeatBase', (.48, .48, .10), (x, -.30, FLOOR + .13), SEAT, crown=.025, bevel=.03, rot=BASE_ROT, cuts=2))
+    ps = [box('SeatPleat', (.08, .40, .045), (cx, -.01, .062), INSERT, bevel=.014) for cx in (-.126, -.042, .042, .126)]
+    ring = [(xx, yy, dome_z(xx / .24, yy / .24, .05, .025) + .002) for (xx, yy) in
+            [(-.182, -.22), (.182, -.22), (.182, .2), (-.182, .2), (-.182, -.22)]]
+    seam = []
+    for p0, p1 in zip(ring, ring[1:]):           # follow the dome between the corners
+        for k in range(8):
+            t = k / 8; xx = p0[0] + (p1[0] - p0[0]) * t; yy = p0[1] + (p1[1] - p0[1]) * t
+            seam.append((xx, yy, dome_z(xx / .24, yy / .24, .05, .025) + .002))
+    seam.append(ring[-1])
+    ps.append(stitch('SeatStitch', seam, (0, 0, 1)))
+    cabin.extend(placed(ps, MB))
+    MK = euler_m((x, -.59, FLOOR + .45), BACK_ROT)
+    cabin.append(plump('SeatBack', (.48, .12, .56), (x, -.59, FLOOR + .45), SEAT, crown=.025, bevel=.035, rot=BACK_ROT, cuts=2))
+    ps = [box('BackPleat', (.08, .03, .40), (cx, .066, -.02), INSERT, bevel=.012) for cx in (-.126, -.042, .042, .126)]
+    ps += [box('BackWing', (.055, .07, .44), (sx * .215, .075, -.04), SEAT, bevel=.024) for sx in (-1, 1)]
+    ps.append(stitch('BackStitch', [(-.172, .066, -.23), (.172, .066, -.23), (.172, .066, .19), (-.172, .066, .19), (-.172, .066, -.23)], (0, 1, 0), lift=.003))
+    ps.append(stitch('BackStitchTop', [(-.2, .066, .235), (.2, .066, .235)], (0, 1, 0), lift=.003))
+    cabin.extend(placed(ps, MK))
     cabin.append(plump('Headrest', (.28, .09, .14), (x, -.71, 1.27), SEAT, crown=.015, bevel=.025, cuts=2))
+    cabin.append(stitch('HeadrestStitch', [(x - .11, -.664, 1.215), (x + .11, -.664, 1.215), (x + .11, -.664, 1.325), (x - .11, -.664, 1.325), (x - .11, -.664, 1.215)], (0, 1, 0), lift=.002))
     for sx in (-1, 1):
         cabin.append(turned('HeadrestPost', (x + sx * .07, -.70, 1.19), (x + sx * .07, -.69, 1.09), [(0, .006), (1, .006)], CHROME, seg=6))
+    lv0 = (x + out * .25, -.16, FLOOR + .11)
+    cabin.append(turned('ReclineLever', lv0, (x + out * .262, -.02, FLOOR + .09), [(0, .006), (1, .005)], CHROME, seg=6))
+    cabin.append(ico('ReclineKnob', .014, (x + out * .262, -.015, FLOOR + .09), BAKELITE, scale=(1, 1.4, 1), sub=1))
+    # the belt: webbing down the door pillar from a chrome D-ring, its buckle on a stalk by the console
+    top, low = (out * .70, -.50, 1.30), (out * .71, -.60, FLOOR + .14)
+    cabin.append(strap('Belt', top, low, .045, .004, DARK, (-out, 0, 0)))
+    cabin.append(torus('BeltRing', .022, .004, top, CHROME, rot=(0, math.pi / 2, 0), seg=10, ring=4))
+    cabin.append(box('BeltTongue', (.008, .035, .05), (out * .705, -.585, .74), CHROME, bevel=.003))
+    bk = (x - out * .265, -.47, FLOOR + .2)
+    cabin.append(turned('BuckleStalk', (bk[0], bk[1] - .03, FLOOR + .06), bk, [(0, .012), (1, .01)], DARK, seg=6))
+    cabin.append(box('Buckle', (.022, .03, .065), (bk[0], bk[1], bk[2] + .03), DARK, bevel=.006))
+    cabin.append(box('BuckleButton', (.024, .012, .016), (bk[0], bk[1] + .01, bk[2] + .05), STRAP, bevel=.003))
 cabin.append(box('RearSeatFrame', (1.18, .42, .08), (0, -1.14, FLOOR + .04), DARK, bevel=.01))
 cabin.append(plump('RearBase', (1.22, .46, .10), (0, -1.14, FLOOR + .13), SEAT2, crown=.025, bevel=.03, cuts=2))
 cabin.append(plump('RearBench', (1.22, .12, .52), (0, -1.45, FLOOR + .43), SEAT2, crown=.025, bevel=.03, rot=(math.radians(-10), 0, 0), cuts=2))
 cabin.append(plump('Blanket', (.5, .36, .05), (.28, -1.12, FLOOR + .2), mat('CarBlanket', 0x3E6B55, .9), crown=.03, bevel=.02, rot=(0, 0, .25), cuts=2))
+
+# ---------------------------------------------------------------- centre console: gear lever, handbrake, cups, armrest box
 GL0 = (0, .14, FLOOR + .1)
-cabin.append(cone('GearBoot', .05, .02, .07, (GL0[0], GL0[1], GL0[2] + .035), DARK, verts=10))
+cabin.append(box('GearBezel', (.13, .13, .012), (0, .14, FLOOR + .104), CHROME, bevel=.004))
+cabin.append(turned('GearBoot', GL0, (.004, .13, FLOOR + .2), [(0, .056), (.18, .046), (.32, .05), (.48, .036), (.62, .04), (.8, .024), (1, .011)], DASH_PAD, seg=10))
 cabin.append(turned('GearLever', GL0, (.015, .02, .86), [(0, .009), (1, .007)], CHROME, seg=8))
 cabin.append(ico('GearKnob', .028, (.016, .015, .875), WOODL, sub=2))
-for k, x in enumerate((DRV - .12, DRV + .01, DRV + .14)):
-    w = .07 if k < 2 else .05
-    cabin.append(box('Pedal', (w, .02, .08 if k < 2 else .11), (x, .40, FLOOR + .12), DARK, rot=(math.radians(-25), 0, 0), bevel=.004))
-    cabin.append(turned('PedalArm', (x, .42, FLOOR + .15), (x, .47, .72), [(0, .007), (1, .007)], DARK, seg=6))
+for k, (dx, dy) in enumerate(((-.012, .012), (0, .012), (.012, .012), (-.012, -.012), (0, -.012), (.012, -.012))):
+    cabin.append(box('ShiftMark', (.002 if k % 3 == 1 else .0025, .002, .001), (.016 + dx * .9, .015 + dy * .7, .9025), TICK))
+cabin.append(box('ShiftGate', (.026, .002, .001), (.016, .015, .9025), TICK))
+# the handbrake, between the seats: a ribbed leather grip with a chrome thumb button
+HB0, HB1 = Vector((0, .0, FLOOR + .11)), Vector((0, -.17, FLOOR + .22))
+cabin.append(turned('HandbrakeBoot', tuple(HB0), tuple(HB0 + Vector((0, -.04, .04))), [(0, .035), (.5, .028), (1, .018)], DASH_PAD, seg=8))
+cabin.append(strap('Handbrake', tuple(HB0), tuple(HB1), .022, .012, CHROME, (1, 0, 0)))
+gr = HB1 + (HB1 - HB0).normalized() * .1
+cabin.append(turned('HandbrakeGrip', tuple(HB1 - (HB1 - HB0).normalized() * .01), tuple(gr), [(0, .016), (.15, .018), (.3, .016), (.45, .018), (.6, .016), (.75, .018), (1, .015)], DASH_PAD, seg=8))
+cabin.append(turned('HandbrakeButton', tuple(gr), tuple(gr + (HB1 - HB0).normalized() * .012), [(0, .008), (1, .007)], CHROME, seg=8))
+cabin.append(box('Console', (.2, .44, .16), (0, -.44, FLOOR + .18), INT, bevel=.012))
+cabin.append(box('ConsoleTop', (.205, .445, .01), (0, -.44, FLOOR + .26), TICK, bevel=.003))
+cabin.append(box('ConsoleTrim', (.21, .45, .006), (0, -.44, FLOOR + .25), CHROME, bevel=.002))
+for cy in (-.27,):
+    for cx in (-.048, .048):
+        cabin.append(turned('CupWell', (cx, cy, FLOOR + .27), (cx, cy, FLOOR + .2), [(0, .037), (.1, .034), (1, .033)], TICK, seg=12))
+        cabin.append(torus('CupRing', .037, .004, (cx, cy, FLOOR + .268), CHROME, seg=12, ring=4))
+# a cream enamel camp mug of cocoa in the left holder (the keeper's own: red rim, red band)
+MUG = (-.048, -.27, FLOOR + .2)
+cabin.append(turned('Mug', MUG, (MUG[0], MUG[1], MUG[2] + .11), [(0, .03), (.05, .033), (1, .034)], BAKELITE, seg=12))
+cabin.append(turned('MugBand', (MUG[0], MUG[1], MUG[2] + .07), (MUG[0], MUG[1], MUG[2] + .085), [(0, .0345), (1, .0348)], STRAP, seg=12))
+cabin.append(torus('MugRim', .034, .0025, (MUG[0], MUG[1], MUG[2] + .11), STRAP, seg=12, ring=4))
+cabin.append(turned('Cocoa', (MUG[0], MUG[1], MUG[2] + .095), (MUG[0], MUG[1], MUG[2] + .1), [(0, .031), (1, .031)], mat('CarCocoa', 0x5A3322, .4), seg=12))
+cabin.append(torus('MugHandle', .022, .005, (MUG[0] - .047, MUG[1], MUG[2] + .075), BAKELITE, rot=(math.pi / 2, 0, 0), seg=10, ring=4))
+lid = plump('ConsoleLid', (.21, .28, .045), (0, -.5, FLOOR + .285), DASH_PAD, crown=.01, bevel=.015, cuts=2)
+cabin.append(lid)
+cabin.append(stitch('LidStitch', [(xx, yy, dome_z(xx / .105, (yy + .5) / .14, FLOOR + .3075, .01) + .001) for (xx, yy) in
+                                  [(-.085, -.62)] + [(-.085 + .17 * k / 6, -.62) for k in range(1, 7)] + [(.085, -.62 + .24 * k / 8) for k in range(1, 9)]
+                                  + [(.085 - .17 * k / 6, -.38) for k in range(1, 7)] + [(-.085, -.38 - .24 * k / 8) for k in range(1, 9)]], (0, 0, 1)))
+cabin.append(box('LidHinge', (.12, .012, .012), (0, -.643, FLOOR + .275), CHROME, bevel=.004))
+
+# ---------------------------------------------------------------- pedals: rubber pads with ribs on chrome arms, a dead pedal
+# Close enough under the dash that the keeper's legs (car_cockpit.gd) reach them with a bend at the knee.
+PED_Y = .24
+for k, x in enumerate((DRV - .12, DRV + .01, DRV + .15)):
+    gas = k == 2
+    w, h = (.05, .15) if gas else (.075, .075)
+    c = (x, PED_Y + (.04 if gas else 0), FLOOR + (.1 if gas else .14))
+    M = euler_m(c, (math.radians(-62 if gas else -22), 0, 0))
+    ps = [box('Pedal', (w, .018, h), (0, 0, 0), DARK, bevel=.005)]
+    for r in range(4 if not gas else 7):
+        ps.append(box('PedalRib', (w * .8, .006, .005), (0, -.011, -h / 2 + h * (r + .5) / (4 if not gas else 7)), RUBBER))
+    cabin.extend(placed(ps, M))
+    if gas:
+        cabin.append(turned('GasHinge', (x - .02, PED_Y + .1, FLOOR + .03), (x + .02, PED_Y + .1, FLOOR + .03), [(0, .008), (1, .008)], CHROME, seg=6))
+        cabin.append(turned('PedalArm', (x, PED_Y + .07, FLOOR + .16), (x, PED_Y + .12, .72), [(0, .006), (1, .006)], DARK, seg=6))
+    else:
+        cabin.append(turned('PedalArm', (x, PED_Y + .02, FLOOR + .17), (x, PED_Y + .09, .72), [(0, .007), (1, .007)], CHROME, seg=6))
+M = euler_m((DRV - .27, PED_Y - .02, FLOOR + .07), (math.radians(-50), 0, 0))
+cabin.extend(placed([box('DeadPedal', (.07, .015, .16), (0, 0, 0), DARK, bevel=.004)] +
+                    [box('PedalRib', (.056, .006, .005), (0, -.01, -.07 + .02 * r), RUBBER) for r in range(8)], M))
 
 # ---------------------------------------------------------------- doors: vinyl cards, armrest, pull, window crank
+DOORIN = mat('CarDoorInsert', 0x8C5A40, .8)
 for side, nm in ((-1, 'DoorL'), (1, 'DoorR')):
     x0 = side * .755
+    xi = lambda d: x0 - side * d                     # d metres in from the card's face
+    n_in = (-side, 0, 0)
     dp = [box('DoorCard', (.01, .74, .34), (x0 - side * .005, .02, .69), VINYL, bevel=.003),
-          plump('Armrest', (.05, .26, .045), (x0 - side * .03, -.10, .80), DASH_PAD, crown=.006, bevel=.012, cuts=1),
-          box('DoorPull', (.012, .1, .016), (x0 - side * .02, .27, .86), CHROME, bevel=.004),
-          turned('CrankHub', (x0 - side * .01, .05, .74), (x0 - side * .03, .05, .74), [(0, .016), (1, .012)], CHROME, seg=10),
-          box('CrankArm', (.008, .07, .012), (x0 - side * .03, .05, .715), CHROME, rot=(math.radians(-70), 0, 0)),
-          turned('CrankKnob', (x0 - side * .03, .05, .69), (x0 - side * .06, .05, .69), [(0, .009), (1, .008)], BAKELITE, seg=8)]
+          # a padded roll under the window, a pleated insert, an armrest with a pull cup, a speaker, the window crank
+          turned('DoorRoll', (xi(.012), -.34, .895), (xi(.012), .38, .895), [(0, .022), (.04, .03), (.96, .03), (1, .022)], DASH_PAD, seg=10),
+          plump('Armrest', (.05, .28, .045), (xi(.03), -.12, .80), DASH_PAD, crown=.006, bevel=.012, cuts=1),
+          box('PullCup', (.02, .1, .03), (xi(.012), -.02, .835), TICK, bevel=.005),
+          box('DoorPull', (.012, .085, .012), (xi(.026), -.02, .845), CHROME, bevel=.004),
+          turned('CrankHub', (xi(.01), .05, .74), (xi(.03), .05, .74), [(0, .016), (1, .012)], CHROME, seg=10),
+          box('CrankArm', (.008, .07, .012), (xi(.03), .05, .715), CHROME, rot=(math.radians(-70), 0, 0)),
+          turned('CrankKnob', (xi(.03), .05, .69), (xi(.06), .05, .69), [(0, .009), (1, .008)], BAKELITE, seg=8),
+          # the inside handle in a dark recess at the front, and the lock button on the sill
+          box('HandleCup', (.012, .12, .04), (xi(.006), .3, .86), TICK, bevel=.006),
+          box('HandleLever', (.014, .1, .014), (xi(.016), .29, .86), CHROME, bevel=.005),
+          turned('LockKnob', (side * .80, -.33, .985), (side * .80, -.33, 1.03), [(0, .007), (.8, .007), (1, .004)], CHROME, seg=8),
+          turned('Speaker', (xi(.004), .27, .6), (xi(.012), .27, .6), [(0, .058), (1, .055)], TICK, seg=16),
+          torus('SpeakerRing', .056, .005, (xi(.013), .27, .6), CHROME, rot=(0, math.pi / 2, 0), seg=16, ring=4)]
+    for r_ in (.018, .034):
+        dp.append(torus('SpeakerRib', r_, .002, (xi(.012), .27, .6), CHROME, rot=(0, math.pi / 2, 0), seg=12, ring=3))
+    for k in range(6):                                 # the pleats, vertical, in a lighter vinyl
+        dp.append(box('DoorPleat', (.014, .06, .17), (xi(.012), -.31 + .066 * k + .033, .64), DOORIN, bevel=.006))
+    dp.append(stitch('DoorStitch', [(xi(.019), y, z) for (y, z) in rect(-.322, .088, .548, .732)], n_in))
+    dp.append(stitch('DoorRollStitch', [(xi(.012), -.33, .865), (xi(.012), .37, .865)], n_in))
+    dp.append(box('KickPanel', (.012, .2, .09), (xi(.006), .3, .5), DARK, bevel=.004))
     parent_keep(join(nm + 'Card', dp), doors[nm])
+
+# the steering wheel's horn ring and the badge on its cap (on the wheel's own pivot), a wiper stalk right of the column
+wx = [torus('HornRing2', .115, .0035, (0, 0, .006), CHROME, seg=32, ring=5),
+      turned('Badge', (0, 0, .029), (0, 0, .033), [(0, .016), (1, .015)], STRAP, seg=16),
+      torus('BadgeRing', .016, .002, (0, 0, .032), CHROME, seg=16, ring=4)]
+for a in (0, math.pi, -math.pi / 2):
+    u = Vector((math.cos(a), math.sin(a), 0))
+    wx.append(turned('HornStay', tuple(u * .046 + Vector((0, 0, .004))), tuple(u * .115 + Vector((0, 0, .006))), [(0, .003), (1, .003)], CHROME, seg=5))
+hang(join('SteerWheelTrim', wx), SW)
+st1 = WC - N * .13 + Vector((.04, 0, 0))
+cabin.append(turned('WiperStalk', tuple(st1), tuple(st1 + Vector((.12, .02, -.01))), [(0, .006), (1, .005)], CHROME, seg=6))
+cabin.append(ico('WiperStalkKnob', .011, tuple(st1 + Vector((.125, .02, -.01))), BAKELITE, sub=1))
+cabin.append(stitch('PadStitch', [(xx, .262, .99) for xx in (-.74, .74)], (0, -1, .35), step=.013))
 
 # ---------------------------------------------------------------- roof: rear-view mirror, sun visors, dome light
 ROOF_IN = TOP - .045                   # the lining's underside
@@ -240,5 +401,21 @@ for x in (DRV, -DRV):
     cabin.append(turned('VisorRod', (x - .21, -.015, ROOF_IN - .016), (x + .2, -.015, ROOF_IN - .016), [(0, .005), (1, .005)], CHROME, seg=6))
 cabin.append(ico('DomeLight', .05, (0, -.62, ROOF_IN), DOME, scale=(1.2, 1, .35), sub=2))
 cabin.append(box('DomeRim', (.13, .11, .008), (0, -.62, ROOF_IN - .002), CHROME, bevel=.004))
+# headliner seams across the lining, leather grab handles over the doors
+for y in (.12, -.34, -.86, -1.3):
+    cabin.append(stitch('LiningSeam', [(-.6, y, ROOF_IN - .001), (.6, y, ROOF_IN - .001)], (0, 0, -1), m=mat('CarLiningSeam', 0xA89A80, .9), step=.016, w=.0025))
+for sx in (-1, 1):
+    gx = sx * .6
+    cabin.append(turned('GrabHandle', (gx, -.3, ROOF_IN - .05), (gx, -.12, ROOF_IN - .05), [(0, .011), (.1, .013), (.9, .013), (1, .011)], DASH_PAD, seg=8))
+    for gy in (-.31, -.11):
+        cabin.append(turned('GrabPost', (gx, gy, ROOF_IN - .05), (gx, gy, ROOF_IN), [(0, .009), (1, .012)], CHROME, seg=8))
+# a little pine-tree air freshener on a string from the mirror's stem; the game swings it on its pivot (Freshener)
+FR = pivot('Freshener', Matrix.Translation((.012, -.045, ROOF_IN - .055)), root)
+tree = [(0, 0), (.016, -.018), (.007, -.018), (.022, -.036), (.009, -.036), (.027, -.054), (.004, -.054), (.004, -.062),
+        (-.004, -.062), (-.004, -.054), (-.027, -.054), (-.009, -.036), (-.022, -.036), (-.007, -.018), (-.016, -.018)]
+fr = [prism('FreshTree', [(y, z - .07) for (y, z) in tree], -.001, .001, mat('CarFreshener', 0x3E7A4A, .8)),
+      turned('FreshString', (0, 0, 0), (0, 0, -.07), [(0, .0008), (1, .0008)], mat('CarString', 0xE0D2B0, .9), seg=4)]
+fr[0].matrix_world = Matrix.Rotation(math.pi / 2, 4, 'Z') @ fr[0].matrix_world   # the tree faces the driver
+hang(join('FreshenerMesh', fr), FR)
 
 empty('DriverEye', tuple(EYE), root)
