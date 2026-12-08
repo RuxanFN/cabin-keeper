@@ -225,7 +225,7 @@ func head(xf: Transform3D, look: Vector2) -> Transform3D:
 	var b := level.slerp(xf.basis.orthonormalized(), STABLE)
 	var nod := clampf(-_acc.z * 0.004, -0.035, 0.035)      # a little forward under the brakes, back as she pulls away
 	var lean := clampf(_acc.x * 0.004, -0.03, 0.03)        # out of the turn
-	var yaw := clampf(look.x, -1.9, 1.9) + car.steering * 0.25   # a glance into the bend
+	var yaw := clampf(look.x, -1.9, 1.9) + _steer() * 0.25   # a glance into the bend
 	var pitch := clampf(-look.y, -0.85, 0.35) + nod
 	return Transform3D(b * Basis.from_euler(Vector3(pitch, yaw, lean)), xf * (eye + _head))
 
@@ -244,7 +244,7 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	if wheel:
-		wheel.basis = _wheel_rest * Basis(Vector3.UP, car.steering / car.STEER_MAX * WHEEL_TURN)   # +: left, anticlockwise as the driver sees it
+		wheel.basis = _wheel_rest * Basis(Vector3.UP, _steer() / car.STEER_MAX * WHEEL_TURN)   # +: left, anticlockwise as the driver sees it
 	_grip()
 	if _mirror_vp:
 		_aim_mirror()
@@ -276,6 +276,11 @@ func _process(dt: float) -> void:
 			m.set_shader_parameter("mist", mist)
 
 
+## The steering between the last two physics ticks: drawn from it every frame, the wheel and mittens no longer step.
+func _steer() -> float:
+	return lerpf(car.steer_prev, car.steering, Engine.get_physics_interpolation_fraction())
+
+
 func _needle(n: String, a: float) -> void:
 	if _needles.has(n):
 		_needles[n][0].basis = _needles[n][1] * Basis(Vector3.UP, a)
@@ -288,7 +293,7 @@ func _grip() -> void:
 	if arms.is_empty():
 		return
 	var to_wheel := (car.global_transform.affine_inverse() * wheel.global_transform).affine_inverse()
-	var turn: float = car.steering / car.STEER_MAX * WHEEL_TURN
+	var turn: float = _steer() / car.STEER_MAX * WHEEL_TURN
 	for i in arms.size():
 		var a := deg_to_rad(clampf(GRIPS[i] - rad_to_deg(turn) * (1.0 - FOLLOW), GRIP_ARC.x, GRIP_ARC.y))
 		var g := Vector3(cos(a), 0, -sin(a)) * RIM_R   # the pivot's local axes: Blender's (x, y, z) are Godot's (x, -z, y)

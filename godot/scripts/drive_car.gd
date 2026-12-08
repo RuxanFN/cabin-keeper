@@ -19,7 +19,11 @@ const DRIVE_SPLIT := [0.44, 0.44, 0.56, 0.56]   ## per wheel FL FR BL BR: a rear
 const BRAKE := 22.0
 const BRAKE_SPLIT := [1.2, 1.2, 0.8, 0.8]
 const STEER_MAX := 0.64        ## rad at a crawl (Kevin: tighter than the old .52 for the village lane's hairpins, not as sharp as .72)
-const STEER_RATE := 2.0        ## rad/s the wheel turns
+const STEER_RATE := 2.0        ## rad/s the wheel turns, at most
+const STEER_IN := 4.0          ## 1/s: A/D ramps in over a quarter second, so the wheel eases into a turn instead of jumping
+const STEER_EASE := 7.0        ## 1/s: the wheel slows as it nears where it is going, instead of stopping dead
+var steer_prev := 0.0          ## steering at the last physics tick: the cabin draws the wheel between the two (car_cockpit._steer)
+var _steer_in := 0.0
 const WHEELBASE := 2.4
 const SLIP_SOFT := 0.12        ## rad of body slip before the slide catch starts helping
 const ANTI_ROLL := [9000.0, 11000.0]   ## N/m per axle (front, rear): keeps the lean to a few degrees; the stiffer rear lets the tail go first
@@ -224,6 +228,11 @@ func get_out() -> void:
 
 ## The car and the keeper ignore each other. Getting out, the keeper's capsule came back on while the physics server still
 ## had it at the car's centre (where it rides along), and the solver flung the car out of it: an unmovable body inside the hull.
+func _steer_to(target: float, dt: float) -> void:
+	steer_prev = steering
+	steering = move_toward(steering, lerpf(steering, target, 1.0 - exp(-STEER_EASE * dt)), STEER_RATE * dt)
+
+
 func _exempt_from(p: Node3D) -> void:
 	if p is PhysicsBody3D and _exempt != p:
 		_end_exempt()
@@ -413,8 +422,8 @@ func _physics_process(dt: float) -> void:
 		braking = b > BRAKE * 0.6 and absf(v) > 0.3
 		if braking != was:
 			_tail_glow()
-		var target := Input.get_axis("right", "left") * STEER_MAX / (1.0 + absf(v) / 11.0)
-		steering = move_toward(steering, target, STEER_RATE * dt)
+		_steer_in = move_toward(_steer_in, Input.get_axis("right", "left"), STEER_IN * dt)
+		_steer_to(_steer_in * STEER_MAX / (1.0 + absf(v) / 11.0), dt)
 		_catch_slide(v)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
 		var say := "E: get out" if absf(v) < EXIT_SPEED and not view_fp else ""   # first person shows no UI
@@ -426,7 +435,8 @@ func _physics_process(dt: float) -> void:
 		_set_engine(0.0)
 		_set_brake(BRAKE)   # parked
 		rpm = 0.0
-		steering = move_toward(steering, 0.0, STEER_RATE * dt)
+		_steer_in = 0.0
+		_steer_to(0.0, dt)
 	_anti_roll()
 	_check_exempt()
 	_engine_sound(dt)
