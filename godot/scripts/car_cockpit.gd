@@ -166,13 +166,15 @@ func _aim_mirror() -> void:
 	_mirror_cam.global_transform = Transform3D(Basis.looking_at(r, xf.basis.y), at)
 
 
-## Painted numerals round a dial, in the game's pixel font, and a small word under the hub. `r` is the dial's radius,
+## Painted numerals round a dial and a small word above the hub (the wheel's hub hides the lower half from the seat). `r` is the dial's radius,
 ## a0..a1 its sweep in degrees (anticlockwise from three o'clock, as car_cabin.py draws the ticks).
 func _numerals(dial: String, r: float, a0: float, a1: float, marks: Array, word: String) -> void:
 	var d: Node3D = model.find_child(dial)
 	if d == null:
 		return
-	var font := UiStyle.font(UiStyle.PIXEL, 32)
+	var font: FontFile = (load(UiStyle.UI_800) as FontFile).duplicate()   # Nunito 800: the pixel font was a blur at a few px
+	font.multichannel_signed_distance_field = true   # crisp at any distance; mipmapped bitmap glyphs smeared
+	font.msdf_pixel_range = 8
 	for i in marks.size() + 1:
 		var t: String = word if i == marks.size() else marks[i]
 		if t == "":
@@ -185,12 +187,12 @@ func _numerals(dial: String, r: float, a0: float, a1: float, marks: Array, word:
 		l.modulate = Color(0.16, 0.12, 0.1)
 		l.shaded = true
 		l.double_sided = false
-		l.pixel_size = r * (0.004 if i == marks.size() else 0.0068)   # about a fifth of the radius tall (32 px of font)
-		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		var at := Vector3(0, 0, r * 0.42)   # the word: under the hub
+		l.pixel_size = r * (0.0055 if i == marks.size() else 0.0095)   # numerals about a third of the radius tall (32 px of font)
+		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		var at := Vector3(0, 0, -r * 0.24)   # the word: just above the hub
 		if i < marks.size():
 			var a := deg_to_rad(lerpf(a0, a1, float(i) / (marks.size() - 1)))
-			at = Vector3(cos(a), 0, -sin(a)) * r * 0.6
+			at = Vector3(cos(a), 0, -sin(a)) * r * 0.5
 		l.basis = Basis(Vector3.RIGHT, -PI / 2)   # lying on the face (the dial's Godot +Y), upright along its -Z
 		l.position = at + Vector3.UP * 0.0006
 		d.add_child(l)
