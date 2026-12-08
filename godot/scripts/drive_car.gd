@@ -204,6 +204,7 @@ func interact(p: Node3D) -> void:
 
 func get_out() -> void:
 	driving = false
+	trip.on_get_out()
 	braking = false
 	_set_engine(0.0)
 	_set_brake(BRAKE)

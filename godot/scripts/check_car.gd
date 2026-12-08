@@ -246,13 +246,27 @@ func _parts_run(rider: Node3D) -> String:
 	if wild.events[0].state != "watch" or wild.events[1].state != "away":
 		return "after the horn the animals were '%s' and '%s'" % [wild.events[0].state, wild.events[1].state]
 	wild.queue_free()
-	# the radio: three stations then off
-	for i in CarTrip.STATIONS:
+	# the radio: every station plays its music from where it is on the air (car_radio.gd), then off; Shift+R goes back
+	var n_st := CarRadio.STATIONS.size()
+	for i in n_st + 1:
 		trip.next_station()
-		if i < 3 and (Sfx.radio_off or trip.radio_i != i + 1):
-			return "the radio's station %d did not play" % (i + 1)
-	if trip.radio_i != 0 or not Sfx.radio_off:
-		return "the radio did not click off after the third station"
+		if i < n_st and (not Sfx.radio_off or trip.radio_i != i + 1 or not trip.radio.playing):
+			return "the radio's station %d (%s) did not play" % [i + 1, CarRadio.STATIONS[i].name]
+		if i < n_st and trip.radio.stream.resource_path != trip.radio.on_air(CarRadio.STATIONS[i], Time.get_unix_time_from_system())[0]:
+			return "the radio's station %d did not tune in to the song on the air" % (i + 1)
+	if trip.radio_i != 0 or trip.radio.playing or not Sfx.radio_off:
+		return "the radio did not click off after the last station"
+	trip.next_station(-1)
+	if trip.radio_i != n_st:
+		return "Shift+R did not go back to the last station"
+	var st: Dictionary = CarRadio.STATIONS[1]   # the clock: a minute later the same station is a minute further on
+	var a0: Array = trip.radio.on_air(st, 1000000.0)
+	var a1: Array = trip.radio.on_air(st, 1000060.0)
+	if a0[0] == a1[0] and absf(a1[1] - a0[1] - 60.0) > 0.01:
+		return "the station did not keep time (%s then %s)" % [a0, a1]
+	trip.on_get_out()
+	if trip.radio.playing or Sfx.radio_off:
+		return "getting out did not hand the music back to the night"
 	# a frozen door: the first try only rocks it
 	GameState.n.carDoor = "stuck"
 	if not trip.door_stuck() or trip.door_stuck():

@@ -2,7 +2,7 @@ extends Node
 ## Dev helper: `godot --path godot -- --road --cockpit-shots <existing dir> [--hour 21]` lets the autopilot drive the road
 ## from the driver's seat and saves the first-person view: climbing in, sat at the bay, then on the move (bends, the
 ## straight), with snow on the glass mid-wipe, a look out of the side window, and the chase view (V). Writes
-## cockpit_sheet.png (all at half size) and prints what the wheel, the dials and the head are doing, then quits.
+## cockpit_sheet.png (all at half size); `--with-hud --radio` tunes the radio for the seated shot and prints what the wheel, the dials and the head are doing, then quits.
 
 var dir := ""
 var _sheet: Image
@@ -56,6 +56,9 @@ func _ready() -> void:
 	for s in [[0.55, "fp_climb_in.png"], [2.4, "fp_seated.png"], [9.0, "fp_drive_a.png"], [15.0, "fp_drive_b.png"], [21.0, "fp_drive_c.png"]]:
 		await get_tree().create_timer(s[0] - t0).timeout
 		t0 = s[0]
+		if s[1] == "fp_seated.png" and "--radio" in OS.get_cmdline_user_args():   # the station banner, Shift+R from off
+			car.trip.next_station(-1)
+			await get_tree().create_timer(0.3).timeout
 		await _snap(s[1])
 	# the glass starts clear: drive on until the snow in the fans builds up and the wipers come on by themselves
 	var waited := 0.0
