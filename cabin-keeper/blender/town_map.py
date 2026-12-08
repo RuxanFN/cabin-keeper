@@ -34,14 +34,27 @@ def catmull(pts, step=1.0):
     ss_ = np.arange(0, s[-1] + 1e-6, step)
     if s[-1] - ss_[-1] > .2: ss_ = np.append(ss_, s[-1])
     return np.stack([np.interp(ss_, s, out[:, 0]), np.interp(ss_, s, out[:, 1])], 1), ss_
+def resample_loop(pts, step=1.0):
+    """A closed polyline (dense points, not repeated at the end) resampled every `step` metres; the last point repeats
+    the first, so strips built along it close."""
+    P = np.vstack([np.array(pts, float), pts[:1]]); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+    n = max(8, int(round(s[-1] / step))); ss_ = np.linspace(0, s[-1], n + 1)
+    return np.stack([np.interp(ss_, s, P[:, 0]), np.interp(ss_, s, P[:, 1])], 1), ss_
 class Road:
-    def __init__(self, name, half, pts, draw=True):
-        self.name, self.half, self.draw = name, half, draw
-        self.P, self.S = catmull(pts, 1.0)
-        T = np.gradient(self.P, axis=0); self.T = T / np.linalg.norm(T, axis=1)[:, None]
+    def __init__(self, name, half, pts, draw=True, closed=False):
+        self.name, self.half, self.draw, self.closed = name, half, draw, closed
+        self.P, self.S = resample_loop(pts) if closed else catmull(pts, 1.0)
+        if closed:   # tangents wrap round the seam
+            Q = self.P[:-1]; T = np.roll(Q, -1, 0) - np.roll(Q, 1, 0); T = np.vstack([T, T[:1]])
+        else: T = np.gradient(self.P, axis=0)
+        self.T = T / np.linalg.norm(T, axis=1)[:, None]
         self.N = np.stack([-self.T[:, 1], self.T[:, 0]], 1)
         self.clip = {}      # s ranges where kerbs and sidewalks stop (bridges)
         self.hump = None    # (s centre, half length, height): the stone bridge's rise
+        self.inner = 0      # a loop's inside (-1 or 1 along N): no sidewalk there
+        if closed:
+            c = self.P[:-1].mean(0); self.inner = 1 if ((c - self.P[0]) @ self.N[0]) > 0 else -1
+        self.joins = {}     # 'start'/'end' -> the road this one runs into: its crown sinks under that road's asphalt
     def height(self, i, lat):
         h = self.half; a = abs(lat)
         z = .05 * max(0.0, 1 - (a / (h - .3)) ** 2) if a <= h - .3 else -.035 * min(1.0, (a - (h - .3)) / .15)
@@ -50,6 +63,9 @@ class Road:
         if self.hump:
             sc, hl, hh = self.hump; d = abs(self.S[i] - sc)
             if d < hl: z += hh * math.cos(math.pi * d / (2 * hl)) ** 2
+        for end, J in self.joins.items():   # a junction: flat under the other road, which is drawn on top
+            e = self.S[i] if end == 'start' else self.S[-1] - self.S[i]
+            k = float(ssf(J.half + 2.0, J.half, e)); z = z * (1 - k) - .02 * k
         return z + ROADS.index(self) * .002
 def pdist(Q, P):
     """Distance from each point of Q (M,2) to the polyline P (N,2), and the parameter index of the nearest segment."""
@@ -61,16 +77,35 @@ def pdist(Q, P):
     return best, bi
 
 STREET = Road('Street', 3.2, [(-20, 0), (-10, 0), (10, 0), (20, 0)], draw=False)   # build_town.py's Town_street
-MAIN = Road('Main', 3.2, [(20, 0), (26, 0), (32, -.6), (39, -2.6), (46, -6), (52, -10), (56, -13)])
-MAPLE = Road('Maple', 3.0, [(4.1, -3.2), (4.1, -9), (3.4, -17), (5, -26), (11, -33), (20, -38), (30, -40.5), (40, -41), (48, -39.5), (54, -35), (57, -30), (58.5, -25)])
+def rrect(x0, x1, z0, z1, r, n=6):
+    pts = []
+    for cx, cz, a0 in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)):
+        for k in range(n + 1):
+            a = math.radians(a0 + 90 * k / n); pts.append((cx + r * math.cos(a), cz + r * math.sin(a)))
+    return pts
+def circle(cx, cz, r, n=28): return [(cx + r * math.cos(k * math.tau / n), cz + r * math.sin(k * math.tau / n)) for k in range(n)]
+# The market square is a block of its own: a loop road runs round it (Square Street) with the sidewalk on the shops' side,
+# and the square's flagstones start at its inner kerb. Main Street and Maple Lane meet its two west corners, Church Lane
+# leaves the middle of its east side and Lake Lane the middle of its south side, as T junctions with kerbs round them.
+PLAZA = (54.0, 74.0, -24.5, -10.5, 3.6)    # the square's flagstones: x0, x1, z0, z1, corner radius
+RING_OFF = 3.2                             # the loop road's centreline, out from the flagstones (its half width + the kerb)
+RING_B = (PLAZA[0] - RING_OFF, PLAZA[1] + RING_OFF, PLAZA[2] - RING_OFF, PLAZA[3] + RING_OFF, PLAZA[4] + RING_OFF)
+def ring_corner(sx, sz):   # the loop's centreline at the 45 degree point of a corner (sx, sz: -1 west / north)
+    x0, x1, z0, z1, r = RING_B; cx = (x0 + r) if sx < 0 else (x1 - r); cz = (z0 + r) if sz < 0 else (z1 - r)
+    return (cx + sx * r * math.sqrt(.5), cz + sz * r * math.sqrt(.5))
+SW_, NW_ = ring_corner(-1, 1), ring_corner(-1, -1)
+LOOP_C, LOOP_R = (62.0, 13.0), 4.5        # Lake Lane's cul-de-sac by the docks: a loop round a little island
+MAIN = Road('Main', 3.2, [(20, 0), (26, 0), (32, -.6), (39, -2.6), (46.5, -4.2), SW_])
+MAPLE = Road('Maple', 3.0, [(4.1, -3.2), (4.1, -9), (3.4, -17), (5, -26), (11, -33), (20, -38), (30, -40.5), (40, -41), (46.5, -38.7), (48.6, -31), NW_])
 FALLS = Road('Falls', 3.0, [(48.5, -39.8), (51, -47), (54, -55), (56.5, -63), (58, -69)])
-CHURCH = Road('Church', 3.0, [(75, -17), (83, -18), (90, -21.5), (96, -27), (100, -33), (101, -37)])
-LAKE = Road('Lake', 3.0, [(66, -8), (67, -1), (68, 6), (66, 11.5), (62, 14.5)])
-ROADS = [MAIN, MAPLE, FALLS, CHURCH, LAKE]
+CHURCH = Road('Church', 3.0, [(RING_B[1], -17.5), (83, -18.5), (90, -21.5), (96, -27), (100, -33), (101, -37)])
+LAKE = Road('Lake', 3.0, [(64, RING_B[3]), (65, -1), (64.5, 4), (LOOP_C[0], LOOP_C[1] - LOOP_R)])
+RING = Road('Square', 3.0, rrect(*RING_B, n=12), closed=True)
+LOOP = Road('LakeLoop', 3.0, circle(*LOOP_C, LOOP_R, n=40), closed=True)
+ROADS = [MAIN, MAPLE, FALLS, CHURCH, LAKE, RING, LOOP]   # later ones are drawn a hair higher: the loops lie on top at junctions
 ALLR = ROADS + [STREET]
-PLAZA = (52.0, 76.0, -27.0, -7.0, 4.0)   # the market square: x0, x1, z0, z1, corner radius
+MAIN.joins = {'end': RING}; MAPLE.joins = {'end': RING}; CHURCH.joins = {'start': RING}; LAKE.joins = {'start': RING, 'end': LOOP}
 DISCS = {'Overlook': (59.0, -72.0, 5.5), 'Chapel': (101.0, -40.5, 4.5)}   # flagstone rounds at .15
-TURN = (61.0, 14.5, 4.5)                  # Lake Lane's asphalt turnaround by the docks
 RIVER, _ = catmull([(50, -80.5), (49, -74), (46, -66), (42, -57), (38.5, -48), (36.5, -41), (35, -32), (33.5, -20), (32.8, -9), (33, 0),
                     (34.5, 8), (39, 15), (45, 20), (51, 24.5), (54, 27)], 1.0)
 RW = 3.0                                   # the river's half width at the waterline
@@ -105,7 +140,6 @@ def ground_h(px, pz):
     for r in ROADS:
         d, _ = pdist(Q, r.P); y = np.minimum(y, -.08 + (b + .08) * ssf(r.half + .3, r.half + 2.4, d))
     y = np.minimum(y, -.1 + (b + .1) * ssf(.3, 1.8, paved_sd(Q[:, 0], Q[:, 1])))
-    td = np.hypot(Q[:, 0] - TURN[0], Q[:, 1] - TURN[1]) - TURN[2]; y = np.minimum(y, -.08 + (b + .08) * ssf(.3, 2.0, td))
     inst = (Q[:, 0] < 19.6) & (np.abs(Q[:, 1]) < 15.4)   # under the street's own ground boxes (build_town.py Town_street)
     y = np.where(inst, np.minimum(y, -.06), y)
     d, _ = pdist(Q, RIVER); y = np.minimum(y, -1.1 + (b + 1.1) * ssf(RW - .3, RW + 2.6, d))
@@ -150,15 +184,17 @@ def clipped(r, i, kind):
         lat = r.half + (.1 if kind == 'kerb' else 1.4); p = r.P[i] + r.N[i] * s * lat
         c = False
         if p[0] < 20.2 and abs(p[1]) < (3.45 if kind == 'kerb' else 5.9): c = True
-        if paved_sd(p[0], p[1]) < .25 or math.hypot(p[0] - TURN[0], p[1] - TURN[1]) < TURN[2] + .25: c = True
+        if kind == 'walk' and s == r.inner: c = True   # inside a loop: the square's paving or the island
+        if paved_sd(p[0], p[1]) < (-.05 if kind == 'kerb' else .25): c = True
+        if kind == 'walk' and lake_q(p[0], p[1]) < 1.32: c = True   # the shore drops away
         for a_, b_ in r.clip.values():
             if a_ - .01 <= r.S[i] <= b_ + .01: c = True
         for o_ in ROADS:
             if o_ is r: continue
-            if pdist(p, o_.P)[0][0] < o_.half + (.2 if kind == 'kerb' else 2.6): c = True
+            if pdist(p, o_.P)[0][0] < o_.half + (.2 if kind == 'kerb' else .3): c = True   # walks run on to the other road's kerb: corners paved
         out.append(c)
     return out
-WALKS = mat('Sidewalk', 0x9C9792, .9)
+WALKS = WALK   # build_town.py's concrete slabs, wet in patches (sidewalk_mat)
 for r in ROADS:
     lats = sorted(set([-r.half, -r.half + .15, -r.half + .3] + list(np.linspace(-r.half + .6, r.half - .6, 9)) + [r.half - .3, r.half - .15, r.half]))
     v, f = [], []; nl = len(lats)
@@ -176,7 +212,7 @@ for r in ROADS:
     put(o, gr)
     # kerbs and sidewalks, each side a strip of cross-sections, cut where clipped() says
     KP = [(0, -.04), (0, .135), (.035, .17), (.2, .17), (.2, -.04)]
-    WP = [(.2, .15), (2.6, .15), (2.6, -.06)]
+    WP = [(.2, .15 + ROADS.index(r) * .001), (2.6, .15 + ROADS.index(r) * .001), (2.6, -.06)]   # a hair apart where corners overlap
     for kind, prof, m_ in (('kerb', KP, CURB), ('walk', WP, WALKS)):
         cl = [clipped(r, i, kind) for i in range(len(r.P))]
         for si, s in enumerate((-1, 1)):
@@ -188,13 +224,19 @@ for r in ROADS:
                 if cl[i][si] or cl[i + 1][si]: continue
                 for q in range(npf - 1):
                     a = i * npf + q; fc = (a, a + npf, a + npf + 1, a + 1); f.append(fc if s > 0 else fc[::-1])
-            # end caps where a run starts or stops
-            for i in range(len(r.P)):
+            # end caps where a run starts or stops (a loop's seam is not an end)
+            nP = len(r.P)
+            for i in range(nP):
                 run = not cl[i][si]
-                prev = i > 0 and not cl[i - 1][si]; nxt = i < len(r.P) - 1 and not cl[i + 1][si]
+                if r.closed: prev = not cl[(i - 1) if i > 0 else nP - 2][si]; nxt = not cl[(i + 1) if i < nP - 1 else 1][si]
+                else: prev = i > 0 and not cl[i - 1][si]; nxt = i < nP - 1 and not cl[i + 1][si]
                 if run and (prev != nxt):
                     fc = tuple(i * npf + q for q in range(npf)); f.append(fc if (nxt == (s > 0)) else fc[::-1])
             o = poly(('Curb' if kind == 'kerb' else 'Sidewalk') + r.name, v, f, m_)
+            if kind == 'walk':   # u along the walk, v across it from the kerb out: build_town.py's slab texture is 2.4 m square
+                uvl = o.data.uv_layers.new(name='UVMap')
+                for li, lp in enumerate(o.data.loops):
+                    k = lp.vertex_index; uvl.data[li].uv = (r.S[k // npf] / 2.4, (prof[k % npf][0] - .2) / 2.4 + (prof[k % npf][1] < 0) * .02)
             bpy.context.view_layer.update(); put(o, gr)
 # Main Street's faded centre dashes
 pv, pf = [], []
@@ -235,7 +277,7 @@ def flag_tex(n=1024, seed=5):
     nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color']); bsdf.inputs['Roughness'].default_value = .85
     return m
 FLAG = flag_tex()
-def slab(name, outline, top, m, uv=4.0):
+def slab(name, outline, top, m, uv=4.0, edge=True):
     """A paved slab from a convex outline (Godot x, z points, in order): a top face fanned from the middle and a skirt
     down to -.12, with an edging of kerb stones round it."""
     c = np.mean(outline, 0); n = len(outline)
@@ -249,6 +291,7 @@ def slab(name, outline, top, m, uv=4.0):
     uvl = me_.uv_layers.new(name='UVMap')
     for li, lp in enumerate(me_.loops): co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / uv, co.y / uv)
     put(o, gr)
+    if not edge: return   # the square: Square Street's kerb is its edge
     M = Mesher()   # edging stones on the rim, a little proud
     for k in range(n):
         p, q = np.array(outline[k]), np.array(outline[(k + 1) % n]); L_ = np.linalg.norm(q - p)
@@ -256,23 +299,10 @@ def slab(name, outline, top, m, uv=4.0):
         m_ = (p + q) / 2; ang = math.atan2(-(q - p)[1], (q - p)[0])
         M.box(BL(m_[0], m_[1], top + .005), (L_ + .02, .22, .05), rot=(0, 0, ang))
     M.out(name + 'Edge', CURB, gr)
-def rrect(x0, x1, z0, z1, r, n=6):
-    pts = []
-    for cx, cz, a0 in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)):
-        for k in range(n + 1):
-            a = math.radians(a0 + 90 * k / n); pts.append((cx + r * math.cos(a), cz + r * math.sin(a)))
-    return pts
-def circle(cx, cz, r, n=28): return [(cx + r * math.cos(k * TAU_ / n), cz + r * math.sin(k * TAU_ / n)) for k in range(n)]
-slab('Square', rrect(*PLAZA), .15, FLAG)
+slab('Square', rrect(*PLAZA, n=12), .15, FLAG, edge=False)
 for k, (cx, cz, r) in DISCS.items(): slab('Round' + k, circle(cx, cz, r), .15, FLAG)
-tv = [BL(TURN[0], TURN[1], .006)] + [BL(*p, .006) for p in circle(*TURN)]
-tf = [(0, 1 + k, 1 + (k + 1) % 28) for k in range(28)]
-o = poly('RoadTurnaround', tv, tf, ASPH); me_ = o.data
-if me_.polygons[0].normal.z < 0:
-    for p_ in me_.polygons: p_.flip()
-uvl = me_.uv_layers.new(name='UVMap')
-for li, lp in enumerate(me_.loops): co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 4.0, co.y / 6.4)
-put(o, gr)
+# the cul-de-sac's island: a snowy mound inside its kerb (the young pine on it is in the layout's trees)
+put(cone('LoopIsland', LOOP_R - 3.15, LOOP_R - 3.6, .2, BL(*LOOP_C, .1), SNOW, verts=24), gr)
 
 # ---------------------------------------------------------------- water: the river, the falls, the pool, the lake
 WATER = mat('Water', 0x2E4A5A, .08); FALLW = mat('FallsWater', 0xDDEBF2, .2); ICE = mat('Ice', 0xCFE3EE, .25)
@@ -406,7 +436,8 @@ deck_b = lambda u: arch(u) if abs(u) < 5.0 else -1.3
 prism('BridgeDeck', US, -5.15, 5.15, deck_b, lambda u: hump(u) - .04, BRIDGE_STONE, g)   # under the asphalt
 for sy in (-1, 1):
     y0, y1 = sorted((sy * 3.2, sy * 4.7))
-    prism('BridgeWalk', US, y0, y1, lambda u: hump(u) - .05, lambda u: hump(u) + .15, WALKS, g)
+    o_ = prism('BridgeWalk', US, y0, y1, lambda u: hump(u) - .05, lambda u: hump(u) + .15, WALKS, g); uvl = o_.data.uv_layers.new(name='UVMap')
+    for li, lp in enumerate(o_.data.loops): co = o_.data.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 2.4, (abs(co.y) - 3.2) / 2.4)
     y0, y1 = sorted((sy * 4.7, sy * 5.15))
     prism('BridgeParapet', US, y0, y1, lambda u: hump(u) - .05, lambda u: hump(u) + 1.05, BRIDGE_STONE, g)
     y0, y1 = sorted((sy * 4.62, sy * 5.25))
@@ -456,7 +487,7 @@ for ux in (-CB_L, CB_L):   # the portals: gable boards above the opening, trim, 
 place(g, P_[0], P_[1], road_yaw(T_))
 
 # ---------------------------------------------------------------- the market square
-SQ = ((PLAZA[0] + PLAZA[1]) / 2, (PLAZA[2] + PLAZA[3]) / 2)   # (64, -17)
+SQ = ((PLAZA[0] + PLAZA[1]) / 2, (PLAZA[2] + PLAZA[3]) / 2)   # (64, -17.5)
 g = frame('Gazebo', gr)
 GW, GT = mat('GazeboWhite', 0xEFE8DA, .7), mat('GazeboRoof', 0x4C6656, .85)
 put(cone('GazeboFloor', 3.3, 3.3, .4, (0, 0, .35), mat('GazeboBase', 0x8E8A84, .9), verts=8), g)
@@ -481,14 +512,14 @@ for k in range(8):
         Bk.setdefault(int(t * 50 + k) % 4, Mesher()).box((px, py, 3.1 - .12 * math.sin(math.pi * t)), (.05, .05, .07))
 for k, m_ in Bk.items(): m_.out('GazeboBulbs', BULBS[k], g)
 place(g, SQ[0], SQ[1], 0, .15)
-TREE_AT = (71.0, -22.5)   # the square's big pine (town.tscn SquareTree), in a stone planter
+TREE_AT = (70.6, -21.6)   # the square's big pine (town.tscn SquareTree), in a stone planter
 g = frame('Planter', gr); M = Mesher()
 for k in range(14):
     a = k * TAU_ / 14; M.box((1.55 * math.cos(a), 1.55 * math.sin(a), .3), (.72, .3, .3), rot=(0, 0, a + math.pi / 2))
 M.out('PlanterStones', STONE, g)
 put(cone('PlanterSnow', 1.45, 1.45, .06, (0, 0, .42), SNOW, verts=14), g)
 place(g, TREE_AT[0], TREE_AT[1], 0, .15)
-for k, (bx, bz) in enumerate(((SQ[0] - 6.2, SQ[1]), (SQ[0] + 6.2, SQ[1] + 1.5), (SQ[0], SQ[1] - 6.0), (SQ[0] - 3.5, SQ[1] + 6.2))):
+for k, (bx, bz) in enumerate(((SQ[0] - 6.4, SQ[1]), (SQ[0] + 6.6, SQ[1] + 2.4), (SQ[0] - 2.0, SQ[1] - 5.6))):
     g = frame('SquareBench', gr); bench(g, 0, 0, 1.6); place(g, bx, bz, yaw_to(SQ[0] - bx, SQ[1] - bz), .15)
 def stall(label, gx, gz, canvas):
     """A market stall: a counter, four posts, a striped canvas roof with snow, a sign board and a string of bulbs."""
@@ -509,8 +540,8 @@ def stall(label, gx, gz, canvas):
     B.out('StallBulbs', BULBS[0], g)
     for k in range(3): put(cone('StallMug', .06, .055, .12, (-.6 + k * .3, -.25, 1.12), mat('MugRed', 0xB8322E, .5), verts=8), g)
     return g
-for label, gx, canvas in (('cocoa', 58.5, mat('CanvasRed', 0xB0413A, .85)), ('nuts', 73.0, mat('CanvasGreen', 0x4E7A4F, .85))):
-    place(stall(label, gx, -8.6, canvas), gx, -8.6, yaw_to(0, -1), .15)   # backs to the square's south edge, facing in
+for label, gx, canvas in (('cocoa', 58.0, mat('CanvasRed', 0xB0413A, .85)), ('nuts', 70.0, mat('CanvasGreen', 0x4E7A4F, .85))):
+    place(stall(label, gx, PLAZA[3] - 1.6, canvas), gx, PLAZA[3] - 1.6, yaw_to(0, -1), .15)   # backs to the square's south edge, facing in
 # the overlook: a log railing on the drop to the river and a bench facing the falls
 g = frame('Overlook', gr); M = Mesher(); cx, cz, r = DISCS['Overlook']
 for k in range(16):
@@ -531,7 +562,7 @@ def dock(name, gx, gz, length, yaw, w=2.2):
     put(blob('DockSnow', [{'co': (rt.uniform(-.5, .5), -.6 - k * 1.9, .13), 'r': .3, 'size': (2.2, 1.6, .18)} for k in range(int(length / 2.2))], SNOW, res=.05, ratio=.4), g)
     place(g, gx, gz, yaw, .12)
     return g
-g = dock('Dock', 58.0, 20.4, 9.0, 0.0)   # out from the north shore, south over the ice
+g = dock('Dock', 58.0, 19.9, 9.4, 0.0)   # out from the north shore, south over the ice
 L_ = empty('DockLamp', (0, 0, 0), g); lantern(g, .95, -8.6, 1.7, out=2)
 P = Mesher(); P.box((.95, -8.6, .9), (.12, .12, 1.8)); P.out('DockLampPost', mat('CBTimber', 0x5A3A26, .8), g)
 g2 = frame('DockBench', gr); bench(g2, 0, 0, 1.4); place(g2, 58.0, 28.0, 0.0, .2)
@@ -578,6 +609,7 @@ def join_children(g, name):
 FND, OV = .35, .35
 def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, roofc=0x3E2B23, door=0x8E2A26, porch=False,
         shutters=None, kind=None, sh=2.8, pitch=36, lap_on=True, dx=0.0, wins=None, side_wins=True, sign=None, seed=1, solid_h=None):
+    if kind == 'diner': return diner_bld(key, front, f, w, d, seed)
     r_ = _r.Random(seed)
     g = frame('Bld_' + key, bd)
     SID = mat('Sid%06X' % siding, siding, .8); TR = mat('Trim%06X' % trim, trim, .7); RF = mat('Roof%06X' % roofc, roofc, .85)
@@ -770,22 +802,6 @@ def k_post(g, w, d, H, rz, TR, SID, RF, r_):
     for sx in (-1, 1):
         for sy in (-1, 1): put(box('MailboxLeg', (.05, .05, .45), (bx + sx * .2, -1.7 + sy * .2, .22), IRONK), g)
     put(box('MailboxSnow', (.48, .45, .06), (bx, -1.7, 1.37), SNOW), g)
-def k_diner(g, w, d, H, rz, TR, SID, RF, r_):
-    CH = mat('Chrome', 0xC9CDD2, .22); RED = mat('DinerRed', 0xB33A30, .6)
-    for z_, h_ in ((FND + .55, .25), (FND + 2.25, .12)):
-        put(box('ChromeBand', (w + .06, .04, h_), (0, -.03, z_), CH), g)
-        for sx in (-1, 1): put(box('ChromeBand', (.04, d, h_), (sx * (w / 2 + .02), d / 2, z_), CH), g)
-    put(box('RedBand', (w + .04, .03, .3), (0, -.025, FND + .25), RED), g)
-    M = Mesher()   # the rooftop sign: two legs and a board, ringed in red neon
-    for sx in (-1, 1): M.box((sx * 1.6, d * .3, H + .9), (.12, .12, 1.8))
-    M.out('SignLegs', IRONK, g)
-    put(box('RoofSign', (4.2, .14, 1.15), (0, d * .3 - .1, H + 1.7), mat('SignDark', 0x2A2826, .6)), g)
-    NE = glow('NeonRed', 0xFF4A3A, 3.0, .3); N_ = Mesher()
-    for zz in (H + 1.12, H + 2.28): N_.box((0, d * .3 - .2, zz), (4.3, .05, .05))
-    for xx in (-2.15, 2.15): N_.box((xx, d * .3 - .2, H + 1.7), (.05, .05, 1.2))
-    N_.out('Neon', NE, g)
-    empty('SignText_diner', (0, d * .3 - .2, H + 1.7), g)
-    put(box('RoofSignSnow', (4.1, .12, .06), (0, d * .3 - .1, H + 2.31), SNOW), g)
 def k_library(g, w, d, H, rz, TR, SID, RF, r_):
     M = Mesher(); stones(M, -w / 2, w / 2, -.03, FND, H, d=.04, rows=int((H - FND) / .34), seed=91)
     for sx in (-1, 1): stones(M, 0, d, sx * (w / 2 + .03), FND, H, d=.04, axis='y', rows=int((H - FND) / .34), seed=95 + sx)
@@ -884,8 +900,155 @@ def k_boathouse(g, w, d, H, rz, TR, SID, RF, r_):
     for k in range(9): P.box((0, -.3 - k * .32, FND - .05), (3.0, .28, .08))
     for sx in (-1, 1): P.box((sx * 1.35, -1.7, -.3), (.16, .16, 1.2))
     P.out('BoatDock', mat('DockWood', 0x8A6A4E, .85), g)
-KINDS = {'cafe': k_cafe, 'bakery': k_bakery, 'post': k_post, 'diner': k_diner, 'library': k_library, 'townhall': k_townhall,
+KINDS = {'cafe': k_cafe, 'bakery': k_bakery, 'post': k_post, 'library': k_library, 'townhall': k_townhall,
          'chapel': k_chapel, 'mill': k_mill, 'boathouse': k_boathouse}
+
+
+# ---------------------------------------------------------------- the diner: a stainless streamliner (Christian's reference)
+def metal(name, hexcol, rough=.25, metallic=.85):
+    m = mat(name, hexcol, rough); b = m.node_tree.nodes.get('Principled BSDF')
+    if b: b.inputs['Metallic'].default_value = metallic
+    return m
+def diner_bld(key, front, f, w, d, seed=1):
+    """A 1950s dining car: a rounded stainless body with horizontal fluting on a brick base, a window band all along the
+    front and round the ends, a cream fascia with a red neon stripe under a lit canopy, a chrome vestibule with steps and
+    rails, newspaper boxes, roof floodlights and a big rooftop sign (DINER, and MAPLE in pink script beside it)."""
+    g = frame('Bld_' + key, bd); r_ = _r.Random(seed)
+    STEEL, CHR = metal('DinerSteel', 0xB9BEC4, .3), metal('Chrome', 0xD8DCE0, .15, .95)
+    CREAM, RED = mat('DinerCream', 0xEFE6D2, .55), mat('DinerRed', 0xB33A30, .55)
+    BRICK, MORTAR = mat('Brick', 0x8A3E2E, .9), mat('Mortar', 0x6A625A, .95)
+    NEON, PINK, BLUE = glow('NeonRed', 0xFF4A3A, 3.0, .3), glow('NeonPink', 0xFF5FA8, 3.0, .3), glow('NeonBlue', 0x7FD8FF, 2.2, .3)
+    CANLIT = glow('CanopyLight', 0xFFE2B0, 2.4, .3)
+    RC, BASE, WIN0, WIN1, FAS1, H = 1.4, .6, 1.3, 2.35, 2.9, 3.15
+    def outline(off, n_arc=8):   # the rounded footprint, counter-clockwise seen from above, pushed out by `off`
+        pts = []
+        for cx, cy, a0 in ((w / 2 - RC, d - RC, 0), (-w / 2 + RC, d - RC, 90), (-w / 2 + RC, RC, 180), (w / 2 - RC, RC, 270)):
+            for k in range(n_arc + 1):
+                a = math.radians(a0 + 90 * k / n_arc); pts.append((cx + (RC + off) * math.cos(a), cy + (RC + off) * math.sin(a)))
+        return pts
+    def band(name, off0, z0, off1, z1, m, keep=None, caps=False):
+        """The wall between two rings of the outline (faces kept where keep(x, y) of their middle is true)."""
+        A, B = outline(off0), outline(off1); n = len(A); v = [(x, y, z0) for x, y in A] + [(x, y, z1) for x, y in B]; fs = []
+        for k in range(n):
+            k2 = (k + 1) % n; mx, my = (A[k][0] + A[k2][0]) / 2, (A[k][1] + A[k2][1]) / 2
+            if keep is None or keep(mx, my): fs.append((k, k2, n + k2, n + k))
+        if caps: fs += [tuple(range(n))[::-1], tuple(range(n, 2 * n))]
+        if fs: put(poly(name, v, fs, m), g)
+    glassy = lambda x, y: y < d - RC + .3   # the window band runs along the front and round both ends, not the back
+    # the body: brick base, fluted steel, the window band, the fascia, the roof
+    band('DinerCore', -.02, -.4, -.02, H, STEEL, caps=True)
+    band('DinerBase', .04, -.4, .04, BASE, MORTAR)
+    B = Mesher()   # brick courses round the front and the ends, staggered
+    for row in range(8):
+        z_ = -.05 + row * .085; pts = outline(.08, n_arc=10); acc = (row % 2) * .12
+        for k in range(len(pts)):
+            p0, p1 = np.array(pts[k]), np.array(pts[(k + 1) % len(pts)]); L_ = np.linalg.norm(p1 - p0)
+            if L_ < .01 or not glassy(*((p0 + p1) / 2)): continue
+            ang = math.atan2(p1[1] - p0[1], p1[0] - p0[0]); t = -acc
+            while t < L_:
+                a_, b_ = max(t, 0), min(t + .24, L_)
+                if b_ - a_ > .06:
+                    c_ = p0 + (p1 - p0) * ((a_ + b_) / 2 / L_); B.box((c_[0], c_[1], z_), (b_ - a_ - .02, .05, .07), rot=(0, 0, ang))
+                t += .25
+    B.out('DinerBricks', BRICK, g)
+    band('DinerBaseCap', .1, BASE - .02, .1, BASE + .05, CHR)
+    for z_ in np.arange(BASE + .12, WIN0 - .02, .09):   # the fluting: proud stainless ribs
+        band('DinerFlute', .03, z_, .03, z_ + .035, CHR)
+    band('DinerSill', .09, WIN0 - .05, .09, WIN0 + .02, CHR)
+    band('DinerGlass', .005, WIN0, .005, WIN1, WLIT, keep=glassy)
+    M = Mesher()   # chrome mullions round the band
+    pts = outline(.03, n_arc=4)
+    for k in range(len(pts)):
+        p0, p1 = np.array(pts[k]), np.array(pts[(k + 1) % len(pts)]); L_ = np.linalg.norm(p1 - p0)
+        if not glassy(*p0): continue
+        for t in np.arange(0, L_, 1.05):
+            c_ = p0 + (p1 - p0) * t / max(L_, 1e-6); M.box((c_[0], c_[1], (WIN0 + WIN1) / 2), (.06, .06, WIN1 - WIN0))
+    M.box((0, -.03, WIN0 + (WIN1 - WIN0) * .62), (w - 2 * RC, .05, .04))   # the transom bar
+    M.out('DinerMullions', CHR, g)
+    band('DinerHead', .09, WIN1 - .02, .09, WIN1 + .06, CHR)
+    band('DinerFascia', .03, WIN1 + .06, .03, FAS1, CREAM)
+    band('DinerStripe', .045, WIN1 + .38, .045, WIN1 + .5, RED)
+    band('DinerNeon', .075, WIN1 + .2, .075, WIN1 + .24, NEON, keep=glassy)
+    band('DinerCanopy', .55, FAS1, .55, FAS1 + .16, CREAM, caps=True)
+    band('DinerCanopyEdge', .57, FAS1 + .02, .57, FAS1 + .14, CHR)
+    band('DinerCanopyLights', .42, FAS1 - .015, .5, FAS1 - .015, CANLIT, keep=glassy)
+    band('DinerParapet', -.05, H - .02, -.05, H + .28, STEEL)
+    band('DinerParapetCap', 0, H + .28, 0, H + .33, CHR)
+    put(box('RoofSnow', (w - 2.2, d - 1.0, .14), (0, d / 2, H + .1), SNOW), g)
+    put(blob('CanopySnow', [{'co': (x_, -.35, FAS1 + .2), 'r': .12, 'size': (3.0, 1.2, .5)} for x_ in np.linspace(-w / 2 + 1.5, w / 2 - 1.5, 5)], SNOW, res=.04, ratio=.5), g)
+    # the vestibule: a chrome box out from the front with a glass door, a little canopy, three steps and rails
+    vx, VW, VD = -w * .2, 2.1, 1.25
+    put(box('VestBody', (VW, VD, FAS1 + .1), (vx, -VD / 2, (FAS1 + .1) / 2 - .2), STEEL), g)
+    F2 = Mesher()
+    for z_ in np.arange(BASE + .12, WIN0 - .02, .09):
+        F2.box((vx, -VD - .015, z_ + .02), (VW + .02, .03, .035))
+        for sx in (-1, 1): F2.box((vx + sx * (VW / 2 + .015), -VD / 2, z_ + .02), (.03, VD, .035))
+    for sx in (-1, 1): F2.box((vx + sx * (VW / 2 + .015), -VD / 2, (WIN0 + WIN1) / 2), (.04, VD - .3, WIN1 - WIN0 - .1))
+    F2.out('VestFlute', CHR, g)
+    for sx in (-1, 1): put(box('VestSideGlass', (.02, VD - .4, WIN1 - WIN0 - .2), (vx + sx * (VW / 2 + .04), -VD / 2, (WIN0 + WIN1) / 2), WLIT), g)
+    put(box('VestDoorFrame', (1.15, .06, 2.25), (vx, -VD - .02, BASE + 1.1), RED), g)
+    put(box('VestDoorGlass', (.9, .03, 1.75), (vx, -VD - .05, BASE + 1.25), WLIT), g)
+    put(box('VestDoorBar', (.5, .05, .04), (vx, -VD - .08, BASE + 1.0), CHR), g)
+    put(box('VestCanopy', (VW + .8, VD + .6, .12), (vx, -VD / 2 - .25, FAS1 + .16), CREAM), g)
+    put(box('VestCanopyEdge', (VW + .84, .04, .14), (vx, -VD - .57, FAS1 + .16), CHR), g)
+    put(box('VestCanopySnow', (VW + .6, VD + .4, .1), (vx, -VD / 2 - .25, FAS1 + .27), SNOW), g)
+    ST = Mesher()
+    for k in range(3): ST.box((vx, -VD - .2 - k * .32, BASE * (1 - k / 3) / 2), (1.5 + k * .1, .32 + k * .32 * 0, BASE * (1 - k / 3)))
+    ST.out('VestSteps', STONE, g)
+    R_ = Mesher()   # chrome handrails down both sides of the steps
+    for sx in (-1, 1):
+        x_ = vx + sx * .78
+        for y_, z_ in ((-VD - .1, BASE + .9), (-VD - 1.0, BASE * .33 + .9)): R_.box((x_, y_, z_ - .45), (.04, .04, .9))
+        L_ = math.hypot(.9, BASE * .67); R_.box((x_, -VD - .55, BASE * .67 + .9 - .02), (.04, L_ + .05, .04), rot=(math.atan2(BASE * .67, .9), 0, 0))
+    R_.out('VestRails', CHR, g)
+    lantern(g, vx + VW / 2 + .3, -.03, FAS1 - .55)
+    # by the steps: two newspaper boxes and a bin
+    for k, (col, x_) in enumerate(((0xB33A30, vx - 1.45), (0x2E5A8E, vx - 2.05))):
+        NB = mat('Paper%06X' % col, col, .5)
+        put(box('NewsBox', (.45, .4, .7), (x_, -.55, .45), NB, bevel=.02), g)
+        put(box('NewsWindow', (.32, .02, .22), (x_, -.76, .62), WLIT), g)
+        put(box('NewsLeg', (.35, .3, .1), (x_, -.55, .05), IRONK), g)
+        put(box('NewsSnow', (.43, .38, .05), (x_, -.55, .83), SNOW), g)
+    put(cone('Bin', .22, .2, .75, (w / 2 - 1.2, -.6, .37), mat('BinGreen', 0x2E4A3E, .7), verts=12), g)
+    put(cone('BinSnow', .2, .16, .06, (w / 2 - 1.2, -.6, .77), SNOW, verts=12), g)
+    # the rooftop sign: a steel panel on legs, ringed in red neon (town.gd writes DINER), and MAPLE in pink beside it
+    sx0, SW_, SH_, sz0 = w * .12, 6.2, 1.55, H + .55
+    L2 = Mesher()
+    for x_ in (sx0 - SW_ / 2 + .5, sx0 + SW_ / 2 - .5):
+        L2.box((x_, d * .35, H + .3), (.1, .1, .9)); L2.box((x_, d * .35 + .5, H + .3), (.08, .08, .9))
+        L2.box((x_, d * .35 + .25, sz0 + .05), (.08, .6, .08))
+    L2.out('SignLegs', IRONK, g)
+    put(box('SignPanel', (SW_, .16, SH_), (sx0, d * .35, sz0 + SH_ / 2), STEEL, bevel=.02), g)
+    put(box('SignFace', (SW_ - .3, .02, SH_ - .3), (sx0, d * .35 - .085, sz0 + SH_ / 2), mat('SignDark', 0x2A2826, .6)), g)
+    N_ = Mesher()
+    for z_ in (sz0 + .08, sz0 + SH_ - .08): N_.box((sx0, d * .35 - .1, z_), (SW_ - .1, .05, .05))
+    for x_ in (sx0 - SW_ / 2 + .05, sx0 + SW_ / 2 - .05): N_.box((x_, d * .35 - .1, sz0 + SH_ / 2), (.05, .05, SH_ - .1))
+    N_.out('SignNeon', NEON, g)
+    put(box('SignSnow', (SW_ - .1, .2, .08), (sx0, d * .35, sz0 + SH_ + .04), SNOW), g)
+    empty('SignText_diner', (sx0, d * .35 - .1, sz0 + SH_ / 2), g)
+    mx_, MW, MH = sx0 - SW_ / 2 - .9, 2.4, .95   # MAPLE: a tilted panel overlapping the big sign's left end, ringed in pink
+    P2 = Mesher()
+    rot = (0, math.radians(-8), 0)
+    P2.box((mx_, d * .35 - .22, sz0 + .55), (MW, .12, MH), rot=rot)
+    P2.out('MaplePanel', mat('SignDark', 0x2A2826, .6), g)
+    P3 = Mesher(); ca, sa = math.cos(math.radians(8)), math.sin(math.radians(8))
+    for (ox, oz, lx, lz) in ((0, MH / 2 - .05, MW - .1, .045), (0, -MH / 2 + .05, MW - .1, .045), (-MW / 2 + .05, 0, .045, MH - .1), (MW / 2 - .05, 0, .045, MH - .1)):
+        P3.box((mx_ + ox * ca + oz * sa, d * .35 - .3, sz0 + .55 - ox * sa + oz * ca), (lx, .04, lz), rot=rot)
+    P3.out('MapleNeon', PINK, g)
+    e_ = empty('SignText_diner2', (mx_, d * .35 - .29, sz0 + .55), g); e_.rotation_euler = (0, math.radians(-8), 0)
+    for x_ in (-w / 2 + 1.0, w / 2 - 1.0):   # floodlights on the roof's front corners, aimed at the sign
+        put(box('FloodPost', (.06, .06, .5), (x_, .4, H + .55), IRONK), g)
+        put(box('FloodHead', (.26, .22, .2), (x_, .38, H + .85), IRONK, rot=(math.radians(-25), 0, 0)), g)
+        put(box('FloodLens', (.2, .02, .14), (x_, .27, H + .82), CANLIT, rot=(math.radians(-25), 0, 0)), g)
+    put(box('BlueTube', (w - 2 * RC - .4, .04, .04), (0, -.6, FAS1 - .06), BLUE), g)   # a cool tube under the canopy's lip
+    put(blob('Drift', [{'co': (sx * (w / 2 + .3), d * t, 0), 'r': .3, 'size': (1.2, 2.6, .55)} for sx in (-1, 1) for t in (.3, .75)]
+             + [{'co': (w * t, d + .3, 0), 'r': .3, 'size': (2.6, 1.2, .5)} for t in (-.25, .25)], SNOW, res=.07, ratio=.4), g)
+    join_children(g, 'Bld_' + key + 'Mesh')
+    place(g, front[0], front[1], yaw_to(*f), .12)
+    c = front - f * d / 2; LAYOUT['buildings'].append({'key': key, 'x': round(float(c[0]), 3), 'z': round(float(c[1]), 3), 'yaw': round(yaw_to(*f), 4),
+                                                       'w': w, 'd': d, 'h': H + .4})
+    FOOT.append((key, c, (w / 2, d / 2), (np.array([f[1], -f[0]]), np.array(f))))
+    return g
 
 # ---------------------------------------------------------------- where everything stands
 def unit(vx, vz): n = math.hypot(vx, vz); return np.array([vx / n, vz / n])
@@ -894,9 +1057,9 @@ SPEC = [   # key, kind, (front, facing), w, d, options
     ('cafe', 'cafe', at(-6, -9, 1.2), 7.0, 6.5, dict(st=1, sh=3.3, roof='front', siding=0x3F6E66, door=0x2E4A3E, wins=[(-2.1, .6, 1.9, 1.6), (2.1, .6, 1.9, 1.6)], sign=(3.2, FND + 3.12))),
     ('bakery', 'bakery', at(-14, -9, 1.2), 7.5, 7.0, dict(st=2, roof='side', siding=0xE9D9C0, trim=0xC77B8A, door=0xB86A7A, wins=[(2.2, .85, .9, 1.3)], dx=.4, sign=(3.4, FND + 2.95))),
     ('post', 'post', at(15.5, -9, 1.2), 8.0, 7.0, dict(st=1, sh=3.5, roof='side', pitch=28, siding=0x8E4A3A, lap_on=False, door=0x2E4A6E, wins=[(-2.6, .7, 1.1, 1.9), (2.6, .7, 1.1, 1.9)], sign=(3.8, FND + 3.05))),
-    ('diner', 'diner', at(8, 9, 1.6), 12.0, 7.0, dict(st=1, sh=3.0, roof='flat', siding=0xEDE4D0, lap_on=False, door=0xB33A30, wins=[(-3.6, .85, 3.8, 1.25), (3.6, .85, 3.8, 1.25)])),
+    ('diner', 'diner', at(8, 9, 2.5), 12.0, 7.0, dict(st=1, sh=3.0, roof='flat', siding=0xEDE4D0, lap_on=False, door=0xB33A30, wins=[(-3.6, .85, 3.8, 1.25), (3.6, .85, 3.8, 1.25)])),
     ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict(st=2, sh=3.2, roof='side', pitch=24, roofc=0x4A505A, siding=0x9E9A92, lap_on=False, door=0x3E2B23)),
-    ('townhall', 'townhall', (np.array([70.0, -31.0]), np.array([0.0, 1.0])), 12.0, 10.0, dict(st=2, sh=3.0, roof='side', pitch=30, roofc=0x4A505A, siding=0x9A4B3C, lap_on=False, door=0x2E4A3E, sign=(3.2, FND + 3.45))),
+    ('townhall', 'townhall', (np.array([67.0, -33.9]), np.array([0.0, 1.0])), 12.0, 10.0, dict(st=2, sh=3.0, roof='side', pitch=30, roofc=0x4A505A, siding=0x9A4B3C, lap_on=False, door=0x2E4A3E, sign=(3.2, FND + 3.45))),
     ('chapel', 'chapel', (np.array([101.0, -47.6]), np.array([0.0, 1.0])), 8.0, 13.0, dict(st=1, sh=4.4, roof='front', pitch=48, roofc=0x4A505A, siding=0xEDEAE2, door=0x8E2A26, wins=[], side_wins=False)),
     ('mill', 'mill', (np.array([40.4, -64.0]), unit(1, .15)), 7.0, 8.0, dict(st=2, roof='front', pitch=40, siding=0x6B4A32, door=0x5A3A26, dx=-1.8, wins=[(-1.8 + 1.6, .9, .1, .1)][:0])),
     ('boathouse', 'boathouse', (np.array([67.8, 28.0]), np.array([-1.0, 0.0])), 6.5, 8.0, dict(st=1, sh=3.2, roof='front', pitch=40, siding=0x9A3A2E, wins=[], side_wins=True)),
@@ -906,7 +1069,9 @@ HOUSES = [(-8, -22), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -21), (17, 
 SIDINGS = [0x6E8B74, 0x4F6E8C, 0xB8573E, 0xD8C49A, 0x7A5C8C, 0x8C4A44, 0xE6E0D2, 0x5E7F8F, 0xC98E4E, 0x6F8F5E]
 ROOFS = [0x3E2B23, 0x4A505A, 0x5A3A30, 0x3F4A3C]
 DOORS = [0x8E2A26, 0x2E5A3E, 0x2E4A6E, 0xC9A23A, 0x5A3A26]
+HOUSE_DROP = {7, 10, 11}   # their lots went to Square Street, the town hall's new spot and the inn (indices kept: the rest keep their looks)
 for k, (hx, hz) in enumerate(HOUSES):
+    if k in HOUSE_DROP: continue
     hr = _r.Random(200 + k); w_, d_ = hr.choice((6.5, 7.0, 7.5, 8.0)), hr.choice((6.0, 6.5, 7.0))
     sid = SIDINGS[k % len(SIDINGS)]
     SPEC.append(('house%02d' % k, None, at(hx, hz, hr.uniform(1.6, 2.6)), w_, d_, dict(
@@ -916,8 +1081,8 @@ for k, (hx, hz) in enumerate(HOUSES):
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
-SHOPS = {'Grocery': (at(44.5, -12, .8), 6.0, 5.0), 'Hardware': (at(25.5, -7, .8), 6.0, 5.0),
-         'Records': ((np.array([50.4, -20.0]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(84, -9, 3.8), 12.0, 9.0)}
+SHOPS = {'Grocery': (at(42.6, -11, 1.0), 6.0, 5.0), 'Hardware': (at(25.5, -7, .8), 6.0, 5.0),
+         'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0)}
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
     c = fr - fa * d_ / 2; FOOT.append((k, c, (w_ / 2 + (1.0 if k == 'Hardware' else 0), d_ / 2), (np.array([fa[1], -fa[0]]), np.array(fa))))
@@ -959,11 +1124,14 @@ for r in ROADS:
         if not cl:
             p = r.P[i] + r.N[i] * side * (r.half + .6); f = -r.N[i] * side; lamp(p[0], p[1], f[0], f[1])
         side = -side
-for (lx, lz) in ((64.0, -25.4), (53.6, -21.0), (74.4, -14.0), (62.0, -8.6)):
+for (lx, lz) in ((SQ[0] + 3.0, PLAZA[2] + .7), (PLAZA[0] + .7, SQ[1] - 3.0), (PLAZA[1] - .7, SQ[1] - 1.5), (SQ[0], PLAZA[3] - .7)):
     lamp(lx, lz, SQ[0] - lx, SQ[1] - lz)
+for ang in (35.0, 215.0):   # the cul-de-sac: two lamps on its outer walk, facing in
+    c_, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang)); rr_ = LOOP_R + LOOP.half + .6
+    lamp(LOOP_C[0] + rr_ * c_, LOOP_C[1] + rr_ * s_, -c_, -s_)
 def free_at(px, pz, clear=2.0):
     if pdist([(px, pz)], RIVER)[0][0] < RW + 3.2 or lake_q(px, pz) < 1.35 or math.hypot(px - POOL[0], pz - POOL[1]) < POOL[2] + 2.5: return False
-    if paved_sd(px, pz) < 2.0 or math.hypot(px - TURN[0], pz - TURN[1]) < TURN[2] + 2: return False
+    if paved_sd(px, pz) < 2.0: return False
     if px < 21 and abs(pz) < 6.5: return False
     for r in ALLR:
         if pdist([(px, pz)], r.P)[0][0] < r.half + 3.4: return False
@@ -984,6 +1152,7 @@ for k in range(5200):
     kind = 'young' if (edge > 14 and not on_ridge and tr_.random() < .7) else tr_.choice((1, 2, 3, 4))
     LAYOUT['trees'].append({'kind': kind, 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3),
                             's': round(tr_.uniform(.8, 1.25) if kind != 'young' else tr_.uniform(.75, 1.05), 2), 'r': round(tr_.uniform(0, TAU_), 2)})
+LAYOUT['trees'].append({'kind': 'young', 'x': LOOP_C[0], 'z': LOOP_C[1], 'y': .2, 's': .7, 'r': 1.3})   # on the cul-de-sac's island
 # invisible walls round the town (the terrain past its edge has no collider), open where the road comes in
 for (cx_, cz_, sx_, sz_) in ((TB[0] - .5, (TB[2] - 7) / 2, 1, (-7 - TB[2])), (TB[0] - .5, (TB[3] + 15) / 2, 1, TB[3] - 15),
                              (TB[1] + .5, (TB[2] + TB[3]) / 2, 1, TB[3] - TB[2]), ((TB[0] + TB[1]) / 2, TB[2] - .5, TB[1] - TB[0], 1),

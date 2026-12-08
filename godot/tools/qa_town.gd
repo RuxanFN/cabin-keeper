@@ -17,7 +17,14 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"lake": [Vector3(63, 3.0, 9), Vector3(58, 0.0, 30)],
 	"chapel": [Vector3(94, 2.0, -27), Vector3(101, 6.0, -50)],
 	"aerial": [Vector3(45, 70, 45), Vector3(45, 0, -25)],
+	"squaretop": [Vector3(64, 30, 6), Vector3(64, 0, -17)],
+	"mainjoin": [Vector3(38, 4.0, 4), Vector3(54, 0.5, -10)],
+	"lakeloop": [Vector3(71, 7, 1), Vector3(62, 0, 15)],
+	"diner": [Vector3(3.5, 1.7, -3.6), Vector3(8.5, 3.0, 8.5)],
+	"sign": [Vector3(-22.6, 1.55, 6.4), Vector3(-18.4, 1.7, 9.2)],
+	"sidewalk": [Vector3(57.5, 1.5, 0.8), Vector3(61, 0, -3.5)],
 }
+const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
 
 
 func _ready() -> void:
@@ -49,6 +56,8 @@ func run() -> void:
 	for h in [17.0, 21.0]:
 		NightClock.hold = h
 		for k in VIEWS:
+			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
+				continue
 			cam.look_at_from_position(w.town.to_global(VIEWS[k][0]), w.town.to_global(VIEWS[k][1]), Vector3.UP)
 			for i in 30:
 				await get_tree().process_frame

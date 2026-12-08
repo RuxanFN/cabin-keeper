@@ -53,7 +53,7 @@ SNOW, SNOWD = mat('Snow', 0xEEF2F8, .9), mat('SnowDirty', 0xC9CCD2, .95)
 import numpy as np
 x = 0
 st = item('Town_street', x)
-DASH, CURB, WALK = mat('LaneDash', 0xC9B470, .75), mat('Curb', 0x8B8A88, .85), mat('Sidewalk', 0x9C9792, .9)
+DASH, CURB = mat('LaneDash', 0xC9B470, .75), mat('Curb', 0x8B8A88, .85)
 IRON = mat('Iron', 0x4E5056, .45)
 EDGE = mat('EdgeLine', 0xD8D5CC, .75)   # the centre dash is LaneDash, faded yellow
 L = 40.0
@@ -116,6 +116,67 @@ def asphalt_mat():
     nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
     return m
 ASPH = asphalt_mat()
+def sidewalk_tex(n=1024, seed=9):
+    """Concrete sidewalk slabs, 2.4 m square (u along the walk, v across it from the kerb out): 1.2 m slabs with saw-cut
+    joints, broom lines, a little aggregate and staining, and the wet: damp patches (darker, glossier, more of them by the
+    kerb where the road splashes), shallow puddles that are almost mirrors, water in the joints, and frost on the far edge."""
+    rng = np.random.default_rng(seed)
+    f_ = np.fft.fftfreq(n) * n; k = np.sqrt(f_[:, None] ** 2 + f_[None, :] ** 2)
+    def fnoise(scale):   # tileable noise, features about n / scale px, -1..1
+        q = np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * np.exp(-(k / scale) ** 2)).real
+        return q / (np.abs(q).max() + 1e-9)
+    c = (np.arange(n) + .5) / n * 2.4
+    U, V = c[None, :], c[:, None]                       # rows are v (across), columns u (along)
+    ja = np.minimum(U % 1.2, 1.2 - U % 1.2); jc = np.abs(V - 1.2)
+    joint = np.exp(-(np.minimum(ja, jc) / .007) ** 2)   # saw cuts, about 1.5 cm
+    edge = np.exp(-(np.minimum(V, 2.4 - V) / .012) ** 2) * .6   # the arrises along both long edges
+    sid = (np.floor(U / 1.2) * 3 + np.floor(V / 1.2)).astype(int); tint = np.array([1.0, .96, 1.03, .98, 1.02, .97])[sid % 6]
+    grain = fnoise(420) * .6 + fnoise(260) * .4
+    broom = np.repeat((np.sin(c * 2600.0 + fnoise(60)[0] * 3) * .5 + fnoise(500)[0] * .5)[None, :], n, 0)   # lines across the walk
+    stain = fnoise(3) * .5 + fnoise(9) * .3
+    damp = np.clip((fnoise(2) + fnoise(6) * .45) * 1.4 + .3 - .45 * V / 2.4, 0, 1)
+    puddle = np.clip((fnoise(4) + fnoise(14) * .35 - .42) * 7, 0, 1) * np.clip(damp * 2 - .4, 0, 1)
+    frost = np.clip((V - 2.0) / .35, 0, 1) * np.clip(.55 + fnoise(10) * .7, 0, 1) * (1 - damp)
+    alb = (.6 + grain * .035 + broom * .012 + stain * .03) * tint
+    alb = alb * (1 - .3 * damp) * (1 - .18 * puddle) * (1 - .45 * joint) * (1 - .15 * edge)
+    alb = alb + frost * (.86 - alb) * .7
+    rough = np.clip(.9 + grain * .03 - .5 * damp - .34 * puddle - .2 * joint * damp + .05 * frost, .05, 1)
+    height = (grain * .25 + broom * .2) * (1 - puddle) - joint * 1.2 - edge * .5
+    gx = np.roll(height, -1, 0) - np.roll(height, 1, 0); gy = np.roll(height, -1, 1) - np.roll(height, 1, 1)
+    nrm = np.stack([-gy * 1.4, -gx * 1.4, np.ones_like(gx)], -1); nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+    def image(name, rgb, data):
+        im = bpy.data.images.new(name, n, n, alpha=False, is_data=data)
+        if data: im.colorspace_settings.name = 'Non-Color'
+        px = np.ones((n, n, 4), np.float32); px[..., :3] = rgb
+        im.pixels.foreach_set(px.ravel()); im.update(); im.file_format = 'WEBP'; im.pack(); return im
+    srgb = np.clip(alb, 0, 1)[..., None] * np.array([1.0, .99, .97])
+    return (image('SidewalkAlbedo', srgb, False), image('SidewalkRough', np.clip(rough, 0, 1)[..., None].repeat(3, -1), True),
+            image('SidewalkNormal', nrm * .5 + .5, True))
+def sidewalk_mat():
+    alb, rough, nrm = sidewalk_tex()
+    m = bpy.data.materials.new('Sidewalk'); m.use_nodes = True
+    nt = m.node_tree; bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = alb
+    tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = rough
+    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = nrm
+    sep = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap')
+    nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color'])
+    nt.links.new(tr.outputs['Color'], sep.inputs['Color']); nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
+    nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
+    return m
+WALK = sidewalk_mat()
+def walk_slab(name, x0, x1, y0, y1, z1, m, parent):
+    """A sidewalk block with UVs for the slab texture: u along x, v across from the kerb (|y| = 3.4) out."""
+    v = [(x, y, z) for z in (-.02, z1) for (x, y) in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    f = [(4, 5, 6, 7), (0, 3, 2, 1), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    o = poly(name, v, f, m); me_ = o.data
+    for p_ in me_.polygons:   # outward: the middle of the block is inside
+        cen = sum((me_.vertices[i].co for i in p_.vertices), Vector()) / len(p_.vertices); mid = Vector(((x0 + x1) / 2, (y0 + y1) / 2, z1 / 2))
+        if p_.normal.dot(cen - mid) < 0: p_.flip()
+    uvl = me_.uv_layers.new(name='UVMap')
+    for li, lp in enumerate(me_.loops):
+        co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 2.4, (abs(co.y) - 3.4) / 2.4)
+    return put(o, parent)
 DRAINS = ((-12.0, -1), (4.0, -1), (-2.0, 1), (14.0, 1))
 # Maplewood Falls (town_map.py): Maple Lane leaves the street's +Y side (Godot -Z) here, so that side's kerb, sidewalk,
 # ground, banks and gutter snow stop at this gap (street x, the lane's asphalt and kerbs).
@@ -201,7 +262,7 @@ for s in (-1, 1):
     put(poly('Curb', kv, kf, CURB), st)
     spans = [(-L / 2, L / 2)] if s < 0 else [(-L / 2, GAPS[0][0]), (GAPS[0][1], L / 2)]
     for a_, b_ in spans:
-        put(box('Sidewalk', (b_ - a_, 2.4, .15), (x + (a_ + b_) / 2, s * 4.6, .075), WALK), st)
+        walk_slab('Sidewalk', x + a_, x + b_, s * 3.4, s * 5.8, .15, WALK, st)
         put(box('Ground', (b_ - a_, 10, .12), (x + (a_ + b_) / 2, s * 10.8, .06), SNOW), st)
     # snow in the gutter, packed against the kerb (thin on the parking side, deeper on the far side)
     sv2, sf2 = [], []
@@ -867,39 +928,104 @@ put(blob('FsRock', [{'co': (x + .3, -.15, .06), 'r': .14, 'size': (1.3, 1.0, .8)
 empty('SignText', (x, -.04, 1.22), fs)
 
 # ---------------------------------------------------------------- the town sign
-# "Maplewood Falls" (written by the game) on a carved board between two log posts, a red maple leaf at its left, snow on top.
+# "Maplewood Falls" (written by the game) on an arched green board hanging by chains from a log beam between two posts:
+# a pine garland with berries and a red bow on the beam, cream trim, a maple leaf at each top corner, a little "EST."
+# plank hung under it, snowy shrubs at the posts' feet, and two ground uplights in front (Uplight empties: town.gd puts a
+# spotlight in each, in the street lamps' tint, aimed at the board).
 x = 180
 wl = item('Town_welcome', x)
-LOG, BOARD, WTRIM, LEAF = mat('SignLog', 0x6B4530, .85), mat('SignBoard', 0x5A3A26, .8), mat('SignTrim', 0xEFE3C8, .7), mat('MapleRed', 0xC4572E, .6)
-for sx in (-1.75, 1.75):
-    put(cone('SignPost', .13, .11, 2.4, (x + sx, 0, 1.2), LOG, verts=8), wl)
-    put(ico('SignPostCap', .12, (x + sx, 0, 2.4), SNOW, scale=(1, 1, .5), sub=1), wl)
-put(box('SignTrimBoard', (3.5, .08, 1.15), (x, 0, 1.55), WTRIM, bevel=.03), wl)
-put(box('SignBoard', (3.36, .12, 1.01), (x, 0, 1.55), BOARD, bevel=.02), wl)
-pts = [(90, 1.0), (62, .42), (35, .9), (8, .45), (-20, .7), (-55, .35), (-90, .25), (-125, .35), (-160, .7), (172, .45), (145, .9), (118, .42)]
-lx_, lz_, R_ = x - 1.25, 1.58, .34
-lv = [(lx_, -.07, lz_)] + [(lx_ + R_ * r * math.cos(math.radians(a)), -.07, lz_ + R_ * r * math.sin(math.radians(a))) for a, r in pts]
-lv += [(vx, -.1, vz) for (vx, _, vz) in lv]
-n_ = len(pts); lf = []
-for k in range(n_):
-    a_, b_ = 1 + k, 1 + (k + 1) % n_
-    lf += [(0, b_, a_), (n_ + 1, n_ + 1 + a_, n_ + 1 + b_), (a_, b_, n_ + 1 + b_, n_ + 1 + a_)]
-put(poly('MapleLeaf', lv, lf, LEAF), wl)
-put(box('MapleStem', (.035, .03, .2), (lx_, -.085, lz_ - R_ * .3 - .08), LEAF), wl)
-put(blob('SignSnow', [{'co': (x + a, 0, 2.12), 'r': .1, 'size': (9.0, 1.6, .7)} for a in (-.8, .8)], SNOW, res=.02, ratio=.5), wl)
-put(blob('SignDrift', [{'co': (x + a, 0, 0), 'r': .25, 'size': (1.8, 1.4, .5)} for a in (-1.75, 1.75)], SNOW, res=.03, ratio=.45), wl)
-S = Mesher()   # stone footings round both posts, a header board between their tops, snowy rocks
-for sx in (-1.75, 1.75):
+LOG, BOARD, WTRIM = mat('SignLog', 0x6B4530, .85), mat('SignGreen', 0x2F5442, .75), mat('SignTrim', 0xEFE3C8, .7)
+LEAF, LEAF2, CHAIN = mat('MapleRed', 0xC4572E, .6), mat('MapleOrange', 0xD9862E, .6), mat('LanternIron', 0x2A2826, .5)
+PX, BEAM_Z = 2.05, 2.85
+for sx in (-PX, PX):
+    put(cone('SignPost', .15, .12, 3.1, (x + sx, 0, 1.55 - .15), LOG, verts=10), wl)
+    put(ico('SignPostCap', .15, (x + sx, 0, 3.0), SNOW, scale=(1, 1, .55), sub=2), wl)
+    put(cone('SignPostRing', .17, .17, .06, (x + sx, 0, 2.55), CHAIN, verts=10), wl)
+put(cone('SignBeam', .13, .12, 2 * PX + .7, (x, 0, BEAM_Z), LOG, verts=10, rot=(0, math.pi / 2, 0)), wl)
+put(blob('BeamSnow', [{'co': (x + a, 0, BEAM_Z + .12), 'r': .1, 'size': (5.0, 1.4, .55)} for a in (-1.4, 0, 1.4)], SNOW, res=.02, ratio=.5), wl)
+# the garland: an evergreen rope swagged under the beam, berries in it, a bow in the middle
+G = []
+for k in range(41):
+    t = k / 40; gx = x - PX + .2 + t * (2 * PX - .4); sag = .16 * abs(math.sin(math.pi * t * 2))
+    G.append({'co': (gx, -.12, BEAM_Z - .05 - sag), 'r': .07, 'size': (1.0, 1.0, .8)})
+put(blob('SignGarland', G, EVER, res=.02, ratio=.5), wl)
+BM = Mesher()
+for k in range(0, 41, 3):
+    t = k / 40; gx = x - PX + .2 + t * (2 * PX - .4); sag = .16 * abs(math.sin(math.pi * t * 2))
+    BM.box((gx + .03, -.2, BEAM_Z - .05 - sag + .03), (.05, .05, .05))
+BM.out('SignBerries', BERRY, wl)
+for sx in (-1, 1): put(box('SignBowLoop', (.2, .05, .13), (x + sx * .11, -.21, BEAM_Z - .02), BOW, rot=(0, sx * .5, 0)), wl)
+for sx in (-1, 1): put(box('SignBowTail', (.06, .04, .26), (x + sx * .06, -.21, BEAM_Z - .2), BOW, rot=(0, sx * .25, 0)), wl)
+put(box('SignBowKnot', (.08, .06, .08), (x, -.23, BEAM_Z - .02), BOW), wl)
+# the board: an arched slab with a cream border, hung by two chains
+def arch(cx, half, zb, zs, zt, n=16):   # outline: straight sides up to zs, an arch up to zt, flat bottom at zb
+    pts = [(cx - half, zb), (cx + half, zb), (cx + half, zs)]
+    for k in range(1, n):
+        a = math.pi * k / n; pts.append((cx + half * math.cos(a), zs + (zt - zs) * math.sin(a)))
+    return pts + [(cx - half, zs)]
+def slab_xz(name, pts, y0, y1, m):
+    n = len(pts); v = [(px, y0, pz) for px, pz in pts] + [(px, y1, pz) for px, pz in pts]
+    f = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)]
+    o = poly(name, v, f, m); me_ = o.data
+    for p_ in me_.polygons:
+        cen = sum((me_.vertices[i].co for i in p_.vertices), Vector()) / len(p_.vertices); mid = Vector((sum(p[0] for p in pts) / n, (y0 + y1) / 2, sum(p[1] for p in pts) / n))
+        if p_.normal.dot(cen - mid) < 0: p_.flip()
+    return put(o, wl)
+BZ0, BZS, BZT, BH = 1.0, 2.05, 2.42, 1.72
+slab_xz('SignTrimBoard', arch(x, BH + .1, BZ0 - .1, BZS, BZT + .1), -.05, .05, WTRIM)
+slab_xz('SignBoard', arch(x, BH, BZ0, BZS, BZT), -.08, .08, BOARD)
+slab_xz('SignInlay', arch(x, BH - .12, BZ0 + .12, BZS, BZT - .1), -.085, -.079, mat('SignInlay', 0x3A6650, .75))
+put(blob('BoardSnow', [{'co': (x + BH * math.cos(a) * .9, 0, BZS + (BZT - BZS) * math.sin(a) + .08), 'r': .08, 'size': (2.2, 1.6, .7)}
+                       for a in np.linspace(.35, math.pi - .35, 7)], SNOW, res=.02, ratio=.5), wl)
+CH = Mesher()
+for sx in (-1, 1):
+    cx = x + sx * (BH - .35); top = BEAM_Z - .1; bot = BZS + (BZT - BZS) * math.sin(math.acos((BH - .35) / BH)) - .02
+    for k in range(int((top - bot) / .07)):
+        z_ = top - k * .07; CH.box((cx, 0, z_), (.035, .012, .06) if k % 2 == 0 else (.012, .035, .06))
+CH.out('SignChains', CHAIN, wl)
+def leaf(name, cx, cz, R, y, m, spin=0.0):
+    pts = [(90, 1.0), (62, .42), (35, .9), (8, .45), (-20, .7), (-55, .35), (-90, .25), (-125, .35), (-160, .7), (172, .45), (145, .9), (118, .42)]
+    lv = [(cx, y, cz)] + [(cx + R * r * math.cos(math.radians(a + spin)), y, cz + R * r * math.sin(math.radians(a + spin))) for a, r in pts]
+    lv += [(vx, y - .03, vz) for (vx, _, vz) in lv]
+    n_ = len(pts); lf = []
+    for k in range(n_):
+        a_, b_ = 1 + k, 1 + (k + 1) % n_
+        lf += [(0, b_, a_), (n_ + 1, n_ + 1 + a_, n_ + 1 + b_), (a_, b_, n_ + 1 + b_, n_ + 1 + a_)]
+    put(poly(name, lv, lf, m), wl)
+    put(box(name + 'Stem', (.03, .025, R * .55), (cx + R * .3 * math.sin(math.radians(spin)), y - .015, cz - R * .45), m, rot=(0, math.radians(spin), 0)), wl)
+leaf('MapleLeafL', x - BH + .32, BZS + .08, .3, -.1, LEAF, spin=12)
+leaf('MapleLeafL2', x - BH + .62, BZS - .12, .2, -.115, LEAF2, spin=-20)
+leaf('MapleLeafR', x + BH - .32, BZS + .08, .3, -.1, LEAF, spin=-12)
+leaf('MapleLeafR2', x + BH - .62, BZS - .12, .2, -.115, LEAF2, spin=20)
+empty('SignText', (x, -.09, 1.62), wl)
+# the "EST." plank under the board, on short chains
+put(box('EstPlank', (1.3, .07, .26), (x, 0, .62), WTRIM, bevel=.02), wl)
+CH2 = Mesher()
+for sx in (-1, 1):
+    for k in range(4): CH2.box((x + sx * .48, 0, .99 - k * .07 - .03), (.03, .012, .05) if k % 2 == 0 else (.012, .03, .05))
+CH2.out('EstChains', CHAIN, wl)
+empty('SignText_est', (x, -.04, .62), wl)
+put(blob('SignDrift', [{'co': (x + a, 0, 0), 'r': .25, 'size': (1.8, 1.4, .5)} for a in (-PX, PX)] + [{'co': (x, .1, 0), 'r': .3, 'size': (4.5, 1.6, .35)}], SNOW, res=.03, ratio=.45), wl)
+S = Mesher()   # stone footings round both posts
+for sx in (-PX, PX):
     for sy in (-1, 1):
-        stones(S, x + sx - .25, x + sx + .25, sy * .25, 0, .5, d=.08, rows=3, seed=60 + int(sx) + sy)
-        stones(S, -.25, .25, x + sx + sy * .25, 0, .5, d=.08, axis='y', rows=3, seed=64 + int(sx) + sy)
+        stones(S, x + sx - .27, x + sx + .27, sy * .27, 0, .45, d=.08, rows=3, seed=60 + int(sx) + sy)
+        stones(S, -.27, .27, x + sx + sy * .27, 0, .45, d=.08, axis='y', rows=3, seed=64 + int(sx) + sy)
 S.out('SignFooting', STONE, wl)
-put(box('SignHeader', (3.7, .14, .2), (x, 0, 2.26), LOG, bevel=.02), wl)
-put(blob('HeaderSnow', [{'co': (x + a, 0, 2.38), 'r': .09, 'size': (5.0, 1.8, .6)} for a in (-1.2, 0, 1.2)], SNOW, res=.02, ratio=.5), wl)
-for (a, b, r) in ((-.9, -.5, .2), (1.0, -.45, .16), (2.3, .1, .22)):
+for sx in (-1, 1):   # little snowy shrubs outside each post
+    cx = x + sx * (PX + .65)
+    put(blob('SignShrub', [{'co': (cx + a, b, .2 + c), 'r': .2, 'size': (1, 1, .9)} for a, b, c in ((0, 0, 0), (.18, .1, .1), (-.15, -.08, .05), (0, .05, .3))], EVER, res=.03, ratio=.5), wl)
+    put(blob('SignShrubSnow', [{'co': (cx + a, b, .42 + c), 'r': .14, 'size': (1.2, 1.2, .5)} for a, b, c in ((0, 0, 0), (.15, .05, -.05), (-.12, -.06, -.06))], SNOW, res=.025, ratio=.5), wl)
+for (a, b, r) in ((-.9, -.55, .17), (1.05, -.5, .14)):
     put(blob('SignRock', [{'co': (x + a, b, r * .3), 'r': r, 'size': (1.3, 1.0, .8)}], STONE2, res=.03, ratio=.4), wl)
     put(blob('SignRockSnow', [{'co': (x + a, b, r * .75), 'r': r * .8, 'size': (1.3, 1.0, .45)}], SNOW, res=.025, ratio=.5), wl)
-empty('SignText', (x + .35, -.07, 1.55), wl)
+for sx in (-1, 1):   # the uplights: small iron cans on a stake, tilted up at the board
+    ux, uy = x + sx * 1.05, -1.35; tilt = math.radians(-35)
+    put(box('UplightStake', (.04, .04, .18), (ux, uy, .09), CHAIN), wl)
+    put(cone('UplightCan', .085, .075, .2, (ux, uy, .24), CHAIN, verts=10, rot=(tilt, 0, 0)), wl)
+    ay, az = -math.sin(tilt), math.cos(tilt)   # the can's axis: up and back toward the board
+    put(cone('UplightLens', .07, .07, .015, (ux, uy + .1 * ay, .24 + .1 * az), glow('UplightGlow', 0xFFE2B0, 3.0, .3), verts=10, rot=(tilt, 0, 0)), wl)
+    empty('Uplight', (ux, uy + .13 * ay, .24 + .13 * az), wl)
 
 # ---------------------------------------------------------------- Maplewood Falls: the whole town (town_map.py)
 exec(compile(open(os.path.join(HERE, 'town_map.py'), encoding='utf8').read(), os.path.join(HERE, 'town_map.py'), 'exec'))
