@@ -12,13 +12,16 @@ const LAYOUT := "res://data/town_layout.json"
 const LAMP := preload("res://scenes/lamp.tscn")
 const WATER := preload("res://shaders/town_water.gdshader")
 
+## The town sign's uplights: the street lamps' tint (lamp.tscn), aimed at the board's middle (its SignAim empty).
+## The town sign and the diner carry modelled letters (build_town.py `letters`), so they get no labels here.
+const UPLIGHT := Color(1, 0.8, 0.55)
+
 ## node -> [text, colour, font size]: written on the model's SignText empty in the cream pixel font
 const SIGNS := {
 	"Grocery": ["GROCERY", Color("#F4E8D4"), 24],
 	"Hardware": ["HARDWARE", Color("#F4E8D4"), 24],
 	"Records": ["RECORDS", Color("#F4E8D4"), 24],
 	"ForSale": ["FOR\nSALE", Color("#B8322E"), 20],
-	"Welcome": ["MAPLEWOOD\nFALLS", Color("#F4E8D4"), 30],
 }
 ## town_map.py SignText_<key> -> [text, colour, font size, lit]: the other buildings' and the stalls' boards
 const BOARDS := {
@@ -27,7 +30,6 @@ const BOARDS := {
 	"post": ["POST OFFICE", Color("#F4E8D4"), 22, false],
 	"townhall": ["TOWN HALL", Color("#F4E8D4"), 22, false],
 	"library": ["LIBRARY", Color("#4A3A2E"), 30, false],
-	"diner": ["DINER", Color("#FF7A62"), 44, true],
 	"cocoa": ["COCOA", Color("#F4E8D4"), 20, false],
 	"nuts": ["ROAST NUTS", Color("#F4E8D4"), 16, false],
 }
@@ -57,9 +59,10 @@ func _dress() -> void:
 		if n:
 			var p: Dictionary = place[k]
 			n.transform = Transform3D(Basis(Vector3.UP, float(p.yaw)), Vector3(float(p.x), float(p.y), float(p.z)))
-	for k in SIGNS:
-		var at := get_node(k).find_children("SignText*", "", true, false)[0] as Node3D   # Blender suffixes the copies
+	for k in SIGNS:   # Blender suffixes the copies (SignText_001); a SignText_<board key> is a board's, not the shop's
+		var at := get_node(k).find_children("SignText*", "", true, false).filter(func(n): return not BOARDS.has(String(n.name).trim_prefix("SignText_")))[0] as Node3D
 		at.add_child(_label(SIGNS[k][0], SIGNS[k][1], SIGNS[k][2], false))
+	_uplights(get_node("Welcome"))
 	for at in find_children("SignText_*", "", true, false):
 		var key := String(at.name).trim_prefix("SignText_")
 		if BOARDS.has(key):
@@ -86,6 +89,24 @@ func _label(text: String, col: Color, size: int, lit: bool) -> Label3D:
 	l.shaded = not lit     # the diner's neon glows
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	return l
+
+
+## A spotlight in each Uplight empty, aimed at the sign's text (both are children of the model's root, so local maths
+## works on the worker thread, before the town is in the tree).
+func _uplights(sign: Node) -> void:
+	var text := sign.find_child("SignAim", true, false) as Node3D
+	for e in sign.find_children("Uplight*", "", true, false):
+		var at := e as Node3D
+		var spot := SpotLight3D.new()
+		spot.light_color = UPLIGHT
+		spot.light_energy = 0.45
+		spot.spot_range = 5.0
+		spot.spot_angle = 55.0
+		spot.spot_attenuation = 0.5
+		spot.shadow_enabled = false
+		var aim: Vector3 = text.position - at.position
+		spot.transform = Transform3D(Basis.looking_at(aim, Vector3.UP), at.position)
+		at.get_parent().add_child(spot)
 
 
 ## The river, the pool, the lake's open patch, the stream over the lip and the falls themselves on town_water.gdshader.
