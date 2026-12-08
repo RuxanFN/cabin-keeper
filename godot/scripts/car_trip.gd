@@ -2,7 +2,7 @@ class_name CarTrip
 extends Node
 ## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, which also stops the
 ## road's animals in their tracks), rattles over bumps and at speed, a door that freezes shut now and then at night, the
-## radio (R), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (fixed under the hood) and a flat (fixed at the spare on the back), each with a
+## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (fixed under the hood) and a flat (fixed at the spare on the back), each with a
 ## little timing bar. Breakdowns never happen in check, parity or screenshot runs; `-- --car-trouble flat|stall|door`
 ## forces one to try it out.
 
@@ -16,12 +16,13 @@ const FLAT_PULL := 0.65
 const STALL_HITS := 3
 const FLAT_HITS := 4
 const SPARE_AT := Vector3(0, 0.78, 2.02)   ## car-local, the spare on the back
-const STATIONS := 4             ## off, then the three tracks
 
 var car: VehicleBody3D
 var stalled := false
 var flat := -1                  ## the wheel that is flat, or -1
-var radio_i := 0                ## 0 off, 1..3 a track (Sfx.TRACKS)
+var radio: CarRadio             ## the stations (car_radio.gd)
+var radio_i: int:               ## 0 off, else the station on the dial
+	get: return radio.station if radio else 0
 var honks := 0
 var bar: Control                ## the timing bar while a fix is under way
 var _force := ""
@@ -37,6 +38,8 @@ var _bump_t := 0.0
 
 func _ready() -> void:
 	car = get_parent()
+	radio = CarRadio.new()
+	add_child(radio)
 	var a := OS.get_cmdline_user_args()
 	if "--car-trouble" in a and a.find("--car-trouble") + 1 < a.size():
 		_force = a[a.find("--car-trouble") + 1]
@@ -104,7 +107,16 @@ func on_get_in() -> void:
 			_flat_in = 4.0
 		elif _may(FLAT_CHANCE, "flat"):
 			_flat_in = randf_range(FLAT_AFTER.x, FLAT_AFTER.y)
+	if radio.station > 0:   # the station you left it on, live again
+		Sfx.radio(-1)
+		radio.tune(radio.station)
 	_refresh()
+
+
+## Out of the car: the radio goes quiet and the night's music comes back.
+func on_get_out() -> void:
+	radio.stop()
+	Sfx.radio_off = false
 
 
 func _refresh() -> void:
@@ -306,14 +318,13 @@ func honk() -> void:
 	get_tree().call_group("road_wildlife", "scare", car.global_position)
 
 
-## R in the car: off, the three tracks, off again, with a crackle of static between stations.
-## shortcut: only the night's three tracks; records bought at the record store join the dial when it lands (phase 4).
-func next_station() -> String:
-	radio_i = (radio_i + 1) % STATIONS
+## R in the car: the next station (Shift+R the one before), through off, with a crackle of static between them. Any
+## station, or off, takes over from the night's music until you get out.
+func next_station(step := 1) -> String:
 	Sfx.play("static", car.global_position, 0.6)
-	Sfx.radio(radio_i - 1)
-	var t := "Radio off" if radio_i == 0 else "Radio: " + Sfx.track_name()
-	return t
+	Sfx.radio(-1)
+	radio.tune(radio.station + step)
+	return "Radio off" if radio.station == 0 else "Radio: " + CarRadio.STATIONS[radio.station - 1].name
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -327,7 +338,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		car.parts.toggle_wipers()
 	elif e.physical_keycode == KEY_R:
 		get_viewport().set_input_as_handled()
-		_note(next_station())
+		next_station(-1 if e.shift_pressed else 1)
 	elif e.physical_keycode == KEY_L:   # the cabin light, as in a real car: stays on until switched off
 		get_viewport().set_input_as_handled()
 		car.cockpit.dome_on = not car.cockpit.dome_on

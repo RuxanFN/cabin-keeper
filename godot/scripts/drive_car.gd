@@ -204,6 +204,7 @@ func interact(p: Node3D) -> void:
 
 func get_out() -> void:
 	driving = false
+	trip.on_get_out()
 	braking = false
 	_set_engine(0.0)
 	_set_brake(BRAKE)
@@ -422,6 +423,9 @@ func _physics_process(dt: float) -> void:
 		braking = b > BRAKE * 0.6 and absf(v) > 0.3
 		if braking != was:
 			_tail_glow()
+		if braking and not was and absf(v) > 3.0 and not _brk.playing:   # Christian's brake recording (lost in the first-person rework)
+			_brk.volume_db = linear_to_db(0.05)
+			_brk.play()
 		_steer_in = move_toward(_steer_in, Input.get_axis("right", "left"), STEER_IN * dt)
 		_steer_to(_steer_in * STEER_MAX / (1.0 + absf(v) / 11.0), dt)
 		_catch_slide(v)
