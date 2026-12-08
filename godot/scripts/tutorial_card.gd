@@ -135,6 +135,9 @@ func _draw_arrow() -> void:
 
 ## `view` null hides the card. `marker` is the 3D marker (the arrow points at it when it is off screen).
 func show_view(view, marker: Node3D, cam: Camera3D, t: float) -> void:
+	var hud := get_tree().get_first_node_in_group("hud")
+	if hud and hud.drive_fp:   # driving in first person shows no UI but the car's keys (hud.gd)
+		view = null
 	if view == null:
 		_card.visible = false
 		_key = ""

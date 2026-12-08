@@ -775,7 +775,7 @@ func _aim_arm(m: Node3D, at: Vector3, dir: Vector3, along: Vector3, palm_up: boo
 
 ## A fist on a tool handle, thumb toward the working end, the handle straight through the curl, the forearm running back
 ## toward the shoulder. `prev` ({z}) keeps the forearm's side through the narrow spot where the handle points at you.
-func _grip_frame(to_head: Vector3, to_shoulder: Vector3, wrist := 0.0, prev = null) -> Basis:
+static func _grip_frame(to_head: Vector3, to_shoulder: Vector3, wrist := 0.0, prev = null) -> Basis:
 	var A := to_head.normalized()
 	var Z := to_shoulder.normalized()
 	var hold := 0.0

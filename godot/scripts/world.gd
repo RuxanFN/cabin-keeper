@@ -73,7 +73,7 @@ func _ready() -> void:
 		player.look_at_from_position(player.global_position, Vector3(car.global_position.x, player.global_position.y, car.global_position.z), Vector3.UP)
 	else:
 		_stream(ROAD)
-	if "--check" in args or "--shots" in args and "--road" in args:
+	if "--check" in args or ("--shots" in args or "--cockpit-shots" in args) and "--road" in args:
 		_start_autopilot.call_deferred()
 
 
@@ -263,6 +263,10 @@ func _start_autopilot() -> void:
 	_t = 0.0
 	_drive_from = 2.5 if "--shots" in args else 0.0
 	car.interact(player)   # in the real game this is E near the car
+	if "--cockpit-shots" in args:   # tools/cockpit_shots.gd: the driver's view on the drive
+		var cs: Node = load("res://tools/cockpit_shots.gd").new()
+		cs.dir = args[args.find("--cockpit-shots") + 1]
+		add_child(cs)
 	if "--shots" in args:
 		var shots: Node = load("res://tools/shots.gd").new()
 		shots.dir = args[args.find("--shots") + 1]

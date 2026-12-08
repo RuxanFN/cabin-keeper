@@ -6,7 +6,10 @@ extends HBoxContainer
 var _h_text: Label
 
 
-func _init() -> void:
+const CAR := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["H", "horn"], ["R", "radio"]]   ## in the car, first person: the only UI
+
+
+func _init(pairs: Array = []) -> void:
 	anchor_left = 1.0
 	anchor_right = 1.0
 	offset_right = -16
@@ -16,6 +19,10 @@ func _init() -> void:
 	add_theme_constant_override("separation", 6)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modulate.a = 0.75
+	if not pairs.is_empty():
+		for pr in pairs:
+			_pair(pr[0], pr[1])
+		return
 	_pair("J", "notebook")
 	_pair("B", "shop")
 	_h_text = _pair("H", "hide UI")

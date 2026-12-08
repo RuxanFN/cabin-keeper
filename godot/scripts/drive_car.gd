@@ -3,6 +3,8 @@ extends VehicleBody3D
 ## A/D steer, E gets in and out. Model: `keeper_car.glb` from `cabin-keeper/blender/build_car.py`.
 ## Soft springs (about 1.2 Hz) and a roll influence of .35 let the body lean in turns and dip under the brakes; the rear
 ## tyres grip a little less than the front, so the tail steps out on a hard turn, and `_catch_slide` stops it short of a spin.
+## The view: from the driver's seat (car_cockpit.gd, the default) or the chase camera behind; V swaps them (`g.carView`).
+## Getting in, the camera goes from the keeper's eyes in past the open door to the seat; getting out, back again.
 ## A three-speed box with a torque curve sets the pull; `rpm` (0 idle to 1 redline) and `gear` are there for an engine sound.
 
 const TOP_SPEED := 14.0        ## m/s, 50 km/h
@@ -21,6 +23,8 @@ const SLIP_SOFT := 0.12        ## rad of body slip before the slide catch starts
 const ANTI_ROLL := [9000.0, 11000.0]   ## N/m per axle (front, rear): keeps the lean to a few degrees; the stiffer rear lets the tail go first
 const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
 const DOOR_OPEN := -1.0        ## rad, DoorL swings out (rotation.y < 0)
+const ENTER_T := 1.1             ## s for the camera to climb in (the door's open-and-shut takes 1.1)
+const LEAVE_T := 0.8
 const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine loop, ignition, brake, door open and close
 
 var driving := false
@@ -42,6 +46,9 @@ var _vel_s := Vector3.ZERO   ## the car's ground velocity, smoothed per frame fo
 @onready var _door: Node3D = $Model.find_child("DoorL")
 var parts: CarParts            ## hood, glass and wipers, cargo, plates, lights at dusk (car_parts.gd)
 var trip: CarTrip              ## horn, radio, rattles, sticky door, breakdowns (car_trip.gd)
+var cockpit: CarCockpit        ## the driver's seat: wheel, mittens, dials, the first-person head (car_cockpit.gd)
+var view_fp := true            ## from the driver's seat (V swaps to the chase camera)
+var _blend := {}               ## the camera on its way in or out: {from, t, len, via (car-local or null), out}
 var lights_on := false
 var drive_k := 1.0             ## a stall makes it 0, a flat tyre less than 1
 var _engine: AudioStreamPlayer3D   ## the putter, pitched with the revs
@@ -75,6 +82,8 @@ func _ready() -> void:
 	add_child(parts)
 	trip = CarTrip.new()
 	add_child(trip)
+	cockpit = CarCockpit.new()
+	add_child(cockpit)
 	_engine = AudioStreamPlayer3D.new()
 	var st := load(SND + "engine.wav") as AudioStreamWAV
 	if st:
@@ -146,7 +155,12 @@ func interact(p: Node3D) -> void:
 	_look = Vector2.ZERO
 	_vel_s = Vector3.ZERO
 	cam.global_position = _cam_pos + _cam_offset()
-	cam.make_current()
+	view_fp = GameState.g.get("carView", "fp") != "chase"
+	cockpit.build_arms(p)
+	cockpit.set_shown(true)
+	cockpit.mist = maxf(cockpit.mist, 0.8)   # your breath on the cold glass
+	_set_view(view_fp)
+	_blend = {"from": p.cam.global_transform, "t": 0.0, "len": ENTER_T, "via": CarCockpit.VIA if view_fp else null, "out": false}
 	gear = 1
 	_set_lights(CarParts.want_lights())
 	_swing_door()
@@ -171,11 +185,34 @@ func get_out() -> void:
 	p.velocity = Vector3.ZERO
 	p.get_node("Shape").set_deferred("disabled", false)
 	p.process_mode = Node.PROCESS_MODE_INHERIT
+	var c := cockpit.cam if view_fp else cam
+	cockpit.set_shown(false)
+	_blend = {"from": c.global_transform, "t": 0.0, "len": LEAVE_T, "via": CarCockpit.VIA if view_fp else null, "out": true, "p": p}
+	player = null
+	parts.wipers_on = false
+	get_tree().call_group("hud", "show_prompt", "")
+	get_tree().call_group("hud", "set_drive_ui", false)
+
+
+## The way out is done: the keeper's own eyes and mittens again.
+func _landed(p: Node3D) -> void:
+	_blend = {}
 	if "hands" in p and p.hands:
 		p.hands.set_shown(true)
+	cockpit.set_shown(false)
 	p.cam.make_current()
-	player = null
-	get_tree().call_group("hud", "show_prompt", "")
+
+
+func _set_view(fp: bool) -> void:
+	view_fp = fp
+	GameState.g["carView"] = "fp" if fp else "chase"
+	if not fp:   # the chase camera picks up behind the car, wherever it was left
+		_heading = global_rotation.y
+		_cam_pos = global_position
+		_arm = 1.0
+	(cockpit.cam if fp else cam).make_current()
+	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # from inside, the roof and doors shade the cabin
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fp else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The driver's door swings open and shuts again behind the keeper.
@@ -195,7 +232,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		_look.x -= e.relative.x * 0.003
 		_look.y = clampf(_look.y + e.relative.y * 0.003, -0.3, 0.9)
 		_look_idle = 0.0
-	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED:
+	if driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V:
+		_blend = {}
+		_set_view(not view_fp)
+	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED and not _blend:
 		get_viewport().set_input_as_handled()
 		get_out()
 
@@ -317,7 +357,11 @@ func _physics_process(dt: float) -> void:
 		steering = move_toward(steering, target, STEER_RATE * dt)
 		_catch_slide(v)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
-		get_tree().call_group("hud", "show_prompt", "E: get out" if absf(v) < EXIT_SPEED else "")
+		var say := "E: get out" if absf(v) < EXIT_SPEED and not view_fp else ""   # first person shows no UI
+		if trip.stalled:   # from the seat nothing else shows the engine is dead (car_trip.gd: a night stall)
+			say = "Hold W to crank the engine" if trip._cranks < 3 else "E: get out and look under the hood"
+		get_tree().call_group("hud", "show_prompt", say)
+		get_tree().call_group("hud", "set_drive_ui", view_fp)
 	else:
 		_set_engine(0.0)
 		_set_brake(BRAKE)   # parked
@@ -334,9 +378,25 @@ func _physics_process(dt: float) -> void:
 ## mouse turns it round that point 1:1, with no lag. Let go of the mouse and it eases back behind the car the short way round.
 ## It stays level, so the body's lean and dive show against the horizon, and it pulls in rather than go into a bank or a hill.
 func _process(dt: float) -> void:
+	cockpit.dome = move_toward(cockpit.dome, 1.0 if _blend and CarParts.want_lights() else 0.0, dt * 3.0)   # on while you climb in or out after dark
+	if _blend and _blend.out:
+		_climb(dt, _blend.p.cam.global_transform)
+		return
 	if not driving:
 		return
 	var xf := get_global_transform_interpolated()
+	if view_fp:
+		_look_idle += dt
+		if _look_idle > 1.2:
+			_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * dt))
+		var hx := cockpit.head(xf, _look)
+		if _blend:
+			_climb(dt, hx)
+		else:
+			cockpit.cam.global_transform = hx
+		var spd0 := Vector2(linear_velocity.x, linear_velocity.z).length()
+		cockpit.cam.fov = lerpf(cockpit.cam.fov, CarCockpit.FOV + 3.0 * clampf(spd0 / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
+		return
 	_look_idle += dt
 	if _look_idle > 1.2:
 		_look.x = lerp_angle(_look.x, 0.0, 1.0 - exp(-4.0 * dt))
@@ -359,3 +419,25 @@ func _process(dt: float) -> void:
 	cam.global_position = aim + (at - aim) * _arm
 	cam.look_at(aim + _vel_s * 0.12)
 	cam.fov = lerpf(cam.fov, 65.0 + 6.0 * clampf(spd / TOP_SPEED, 0.0, 1.0), 1.0 - exp(-4.0 * dt))
+	if _blend:
+		_climb(dt, cam.global_transform)
+
+
+## The camera on its way between the keeper's eyes and the car's view: an arc in through the side window past the open
+## door (or straight, for the chase camera), turning as it goes. `to` is where it ends this frame (that view may move).
+func _climb(dt: float, to: Transform3D) -> void:
+	_blend.t = minf(1.0, _blend.t + dt / _blend.len)
+	var k := smoothstep(0.0, 1.0, _blend.t)
+	var c := cockpit.cam if view_fp else cam
+	var p0: Vector3 = (_blend.from as Transform3D).origin
+	var b0: Basis = (_blend.from as Transform3D).basis.orthonormalized()
+	var pos := p0.lerp(to.origin, k)
+	if _blend.via != null:
+		var v := get_global_transform_interpolated() * (_blend.via as Vector3)
+		pos = p0.lerp(v, k).lerp(v.lerp(to.origin, k), k)   # a quadratic arc through `via`
+	c.global_transform = Transform3D(b0.slerp(to.basis.orthonormalized(), k), pos)
+	if _blend.t >= 1.0:
+		if _blend.out:
+			_landed(_blend.p)
+		else:
+			_blend = {}

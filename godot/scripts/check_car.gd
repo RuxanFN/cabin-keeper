@@ -73,6 +73,10 @@ func _drive() -> String:
 		return "the rear wheel turns at %.1f m/s of road speed, the car goes %.1f" % [spin, v]
 	Input.action_press("left")
 	await _secs(3.5, true)
+	var ck: CarCockpit = _car.cockpit
+	var turned := ck.wheel.basis.get_rotation_quaternion().angle_to(ck._wheel_rest.get_rotation_quaternion())
+	if turned < 0.3 or ck._speed_k < 0.3:
+		return "from the driver's seat, full lock turned the wheel %.2f rad and the speedometer read %.2f" % [turned, ck._speed_k]
 	Input.action_release("left")
 	if _max_roll < 2.0:
 		return "the body leaned only %.1f degrees on full lock at speed" % _max_roll
@@ -88,7 +92,11 @@ func _drive() -> String:
 		return "the nose dipped only %.1f degrees under hard braking" % _max_dive
 	if _min_up < 0.85:
 		return "the car tipped (up %.2f)" % _min_up
-	print("car check ok: %.1f m/s, lean %.1f, tail slip %.1f, brake dive %.1f degrees" % [v, _max_roll, _max_slip, _max_dive])
+	var xf := _car.global_transform
+	var off := ck.head(xf, Vector2.ZERO).origin.distance_to(xf * ck.eye)
+	if off > CarCockpit.HEAD_MAX + 0.001:
+		return "the driver's head sat %.3f m off the seat after the stop" % off
+	print("car check ok: %.1f m/s, lean %.1f, tail slip %.1f, brake dive %.1f degrees, wheel %.2f rad at lock" % [v, _max_roll, _max_slip, _max_dive, turned])
 	return ""
 
 
@@ -119,8 +127,7 @@ func _parts_run(rider: Node3D) -> String:
 		return "the headlights stayed off in fog while driving"
 	GameState.n.event = ""
 	# wipers: snow on the glass, the blades sweep and the fans come clear
-	parts.glass_snow = 0.8
-	parts.fresh = 0.8
+	parts.dust(0.8)
 	var s0 := parts.strokes
 	var wl: Node3D = _car.get_node("Model").find_child("WiperL")
 	var rest := wl.basis
@@ -133,8 +140,30 @@ func _parts_run(rider: Node3D) -> String:
 	if parts.fresh > 0.2 or parts.glass_snow < 0.5:
 		return "after a stroke the wiped fan holds %.2f snow and the rest of the glass %.2f" % [parts.fresh, parts.glass_snow]
 	var mat := (_car.get_node("Model").find_child("Windshield") as MeshInstance3D).material_override as ShaderMaterial
-	if mat == null or float(mat.get_shader_parameter("snow")) < 0.5:
-		return "the windshield's glass shader does not show the snow"
+	if mat == null or mat.get_shader_parameter("snow_map") == null:
+		return "the windshield's glass shader has no snow map"
+	# once the fans are clear the wipers stop, and wait for the snow to build up again
+	for i in 30:
+		if not parts.wiping:
+			break
+		await _secs(0.1)
+	if parts.wiping:
+		return "the wipers kept running on clear glass (fan snow %.2f)" % parts.fresh
+	# Q: the wipers on by hand, on clear glass, and off again
+	var s1 := parts.strokes
+	parts.toggle_wipers()
+	await _secs(2.0)
+	if parts.strokes <= s1:
+		return "Q did not start the wipers"
+	parts.toggle_wipers()
+	await _secs(CarParts.STROKE + 0.3)
+	if parts.wiping:
+		return "the wipers ran on after Q turned them off"
+	# first person driving shows no HUD
+	if _car.view_fp:
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud and not hud.drive_fp:
+			return "the HUD still shows while driving in first person"
 	# the hood: out of the car it opens, and an open hood keeps you from driving off
 	_car.driving = false
 	await _secs(0.5)

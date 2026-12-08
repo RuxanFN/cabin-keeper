@@ -9,7 +9,9 @@ var _note: Label
 var _note_t := 0.0
 var _parts: Control   ## everything H hides: 1.0 `body.hud-off .hud > :not(.cross):not(.prompt)`
 var _keys: HudKeys
+var _car_keys: HudKeys   ## the car's keys, shown instead of everything else while driving in first person
 var ui_off := false
+var drive_fp := false   ## driving in first person: no HUD but the car's key buttons, and a prompt the keeper must act on
 var pause_menu: PauseMenu
 var _shop: VBoxContainer
 var _items: Array = []
@@ -34,6 +36,9 @@ func _ready() -> void:
 	_parts.add_child(hotbar)
 	_keys = HudKeys.new()
 	root.add_child(_keys)
+	_car_keys = HudKeys.new(HudKeys.CAR)
+	_car_keys.visible = false
+	root.add_child(_car_keys)
 	var args := OS.get_cmdline_user_args()
 	if "--hud-shots" in args:   # dev helper: normal, low and hidden
 		var shots: Node = load("res://tools/hud_shots.gd").new()
@@ -188,7 +193,13 @@ func _process(dt: float) -> void:
 	_prompt.visible = not GameState.ui_open   # the E prompt does not show through a menu's wash
 	if _note_t <= 0.0:
 		_note.text = ""
-	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off else 1.0, dt / 0.35)   # `.hud` fades over .35s
+	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off or drive_fp else 1.0, dt / 0.35)   # `.hud` fades over .35s
+	_keys.visible = not drive_fp
+	_car_keys.visible = drive_fp and not GameState.ui_open
+
+
+func set_drive_ui(fp: bool) -> void:
+	drive_fp = fp
 
 
 ## H (1.0 `toggleHud`): hide or show the whole HUD but the prompt and the key buttons.

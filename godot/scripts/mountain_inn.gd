@@ -166,6 +166,10 @@ func _ready() -> void:
 		var pol: Node = load("res://tools/polish_shots.gd").new()
 		pol.dir = args[args.find("--polish-shots") + 1]
 		add_child(pol)
+	if "--cockpit-shots" in args and not "--road" in args:   # getting in at the inn and pulling away, from the driver's seat
+		var ck: Node = load("res://tools/cockpit_shots.gd").new()
+		ck.dir = args[args.find("--cockpit-shots") + 1]
+		add_child(ck)
 	if "--car-shots" in args:   # the keeper's car parked at the inn: turnaround, wheels, door, headlights
 		var cs: Node = load("res://tools/car_shots.gd").new()
 		cs.dir = args[args.find("--car-shots") + 1]
