@@ -73,6 +73,10 @@ snow_ground={
 "type": "sampler2D",
 "value": ""
 }
+snow_ground_col={
+"type": "sampler2D",
+"value": ""
+}
 snow_ground_info={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
