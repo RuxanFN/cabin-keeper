@@ -13,21 +13,22 @@ uniform vec4 spill = vec4(1.0, 0.0, 0.0, 0.0);   // x: the windows' glow, y: the
 uniform mat4 inn_inv;                              // world -> the inn's own coordinates (the windows are in them)
 uniform bool use_vertex_color = true;
 uniform bool powder = false;                       // the porch and path: 1.0 POWDER_MAP, finer and brighter than the yard's CRUST_MAP
-// Trails (SnowTrails, after the 80.lv Frost Kin snow): 0 plain snow, 1 the yard terrain (sinks under the ring, trails shaded
-// out to 40 m), 2 the fine ring round the keeper (sits on the ground map and really dents), 3 the porch and path snow (the
-// shovelable cells: dents as deep as the snow, never through to the boards).
+// Trails (SnowTrails, after the 80.lv Frost Kin snow): 0 plain snow, 1 the ground snow anywhere in the world (the yard, the
+// road's hillside, banks and lane, the town's ground and drifts: sinks under the ring, trails shaded out to 40 m), 2 the fine
+// ring round the keeper (sits on the ground map and really dents), 3 the porch and path snow (the shovelable cells: dents as
+// deep as the snow, never through to the boards).
 uniform int mode = 0;
-uniform vec4 drive_color : source_color = vec4(1.0);   // the ring over the drive and over the slushy bay and tracks
-uniform vec4 slush_color : source_color = vec4(1.0);
+uniform bool dense = false;   // mode 1 on a fine mesh (the village lane's): its vertices follow the trails past the ring too
 global uniform sampler2DArray snow_trail;   // 16 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
 global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill seconds, texels per tile side
-global uniform sampler2D snow_ground;       // r = height * mask, g = mask (cells filled in so far), b = drive snow, a = slush
-global uniform vec4 snow_ground_info;       // origin x, z, 1 / width, 1 / depth in metres
+global uniform sampler2D snow_ground;       // the window round the camera: r = height * mask, g = mask (snow here, rasterised)
+global uniform sampler2D snow_ground_col;   // the same window: rgb = the snow's own colour (linear) * mask, a = mask
+global uniform vec4 snow_ground_info;       // the window's origin x, z, 1 / width, 1 / depth in metres
 global uniform vec4 snow_ring;              // centre x, z, half size, 1 while the ring is out
 
 varying vec3 v_sw;
 varying vec3 v_w;
-varying vec2 v_mat;   // the ring: how much drive snow and slush is under it
+varying vec3 v_col;   // the ring: the colour of the snow it lies on
 varying float v_glint;   // fragment -> light: this spot's crystal and how it faces
 
 // No sin(): the usual sin hash gave a cell's corner a different value from its neighbour's side, so the noise broke into
@@ -100,6 +101,12 @@ vec4 ground_raw(vec2 xz) {
 	return texture(snow_ground, uv);
 }
 
+vec4 ground_col(vec2 xz) {
+	vec2 uv = (xz - snow_ground_info.xy) * snow_ground_info.zw;
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
+	return texture(snow_ground_col, uv);
+}
+
 float ground_h(vec2 xz) {
 	vec4 g = ground_raw(xz);
 	return g.x / max(g.y, 0.001);
@@ -112,15 +119,24 @@ float ring_d(vec2 xz) {
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (mode == 1 && snow_ring.w > 0.5) {   // under the ring the terrain steps down out of the way of the dents
-		float sink = 0.16 * ground_raw(wp.xz).y * (1.0 - smoothstep(snow_ring.z - 2.5, snow_ring.z - 0.7, ring_d(wp.xz)));
-		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, -sink, 0.0);
-		wp.y -= sink;
+	if (mode == 1) {
+		float dy = 0.0;
+		if (dense) {   // fine enough to dent by itself, so the trails keep their shape past the ring
+			float any = 0.0;
+			dy = trail_at(wp.xz, any);
+		}
+		// under the ring the ground snow steps down out of the way of the dents; only where every cell round it is snow, so by
+		// a bare road, sidewalk or deck it stays put and the ring lies a hair over it instead of leaving a trench
+		if (snow_ring.w > 0.5)
+			dy -= 0.16 * smoothstep(0.75, 1.0, ground_raw(wp.xz).y) * (1.0 - smoothstep(snow_ring.z - 2.5, snow_ring.z - 0.7, ring_d(wp.xz)));
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, dy, 0.0);
+		wp.y += dy;
 	} else if (mode == 2) {   // the ring: ground height, the trail's dents, and an edge that dips under the terrain
 		float any = 0.0;
-		vec4 gr = ground_raw(wp.xz);
-		v_mat = gr.zw / max(gr.y, 0.001);
-		float y = ground_h(wp.xz) + trail_at(wp.xz, any) - 0.3 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
+		vec4 gc = ground_col(wp.xz);
+		v_col = gc.rgb / max(gc.a, 0.001);
+		float lift = 0.012 * (1.0 - smoothstep(0.75, 1.0, ground_raw(wp.xz).y));   // where the snow beside it did not sink
+		float y = ground_h(wp.xz) + trail_at(wp.xz, any) + lift - 0.3 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
 		VERTEX.y = y - MODEL_MATRIX[3].y;
 		wp.y = y;
 		float e = 0.25;
@@ -147,11 +163,11 @@ void fragment() {
 	tex = pow((tex + 0.055) / 1.055, vec3(2.4));
 	vec3 tint = mix(vec3(0.95, 0.97, 1.0), vec3(0.99, 0.955, 1.0), smoothstep(0.4, 0.8, n1));   // cool blue into a little lavender
 	tint = mix(tint, vec3(0.955, 0.96, 0.965), smoothstep(0.55, 0.85, n2) * 0.55);              // and grey in places
-	vec3 bc = mode == 2 ? mix(mix(base_color.rgb, drive_color.rgb, v_mat.x), slush_color.rgb, v_mat.y) : base_color.rgb;
+	vec3 bc = mode == 2 ? v_col : base_color.rgb;
 	// the porch/path cells' vertex colours are sRGB like base_color; raw, they came out far whiter than the yard beside them
 	vec3 vc = use_vertex_color ? pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)) : vec3(1.0);
 	vec3 alb = bc * vc * tint * (0.985 + n3 * 0.03) * tex;
-	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no terrain here (yet)
+	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no ground snow here (bare, or not rasterised yet)
 	// not under the cabin (it showed through the floorboards) or the porch deck (z to 5.2): cut here, under them, so the
 	// yard round them has no seam; a hole in the ground map left a raised strip and a dark trench along the deck
 	if (mode == 2 && abs(v_sw.x) < 4.3 && v_sw.z > -3.3 && v_sw.z < 5.1) discard;

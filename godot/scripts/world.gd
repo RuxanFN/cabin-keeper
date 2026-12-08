@@ -373,6 +373,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail("parked in town, but the town never streamed in")
 		elif _steps_wrong() != "":
 			_fail(_steps_wrong())
+		elif _snow_wrong() != "":
+			_fail(_snow_wrong())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
@@ -390,12 +392,57 @@ func _village_walk(car_at: Vector3) -> void:
 		_fail("the keeper fell through the village's ground (y %.1f, the car stood at %.1f)" % [y, car_at.y])
 		return
 	print("world ok: %.0f m in %.1f s, worst %.1f m off the line, tilt %.2f" % [path_s[-1], _t, _worst_lat, _worst_up])
-	var tracks := road.get_node_or_null("LaneTracks")
-	if tracks == null or tracks.deepest > -0.05:
-		_fail("the tyres left no tracks in the lane's snow (deepest %.3f m)" % (tracks.deepest if tracks else 0.0))
+	var deepest: float = SnowTrails.inst.deepest_tyre if SnowTrails.inst else 0.0
+	if deepest > -0.05:
+		_fail("the tyres left no tracks in the lane's snow (deepest %.3f m)" % deepest)
 		return
-	print("CHECK OK: drove down the lane to the far village and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -tracks.deepest * 1000.0])
+	var bad := _snow_wrong()
+	if bad != "":
+		_fail(bad)
+		return
+	print("CHECK OK: drove down the lane to the far village and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -deepest * 1000.0])
 	get_tree().quit(0)
+## The world's snow dents like the yard's (SnowTrails): the road's hillside and banks, the lane and the town's ground are in
+## the ground map, level with what the feet stand on; the asphalt, the town's street and its sidewalk are bare.
+func _snow_wrong() -> String:
+	var st := SnowTrails.inst
+	if st == null:
+		return "no SnowTrails in the world"
+	st.flush()
+	var space := car.get_world_3d().direct_space_state
+	var rp: Array = road.path
+	var k := rp.size() / 3
+	var r: Vector3 = (rp[k + 1] - rp[k - 1]).cross(Vector3.UP).normalized()
+	var spots := [["the road's asphalt", rp[k], false]]
+	for lat in [5.0, -5.0, 7.0, -7.0, 9.0, -9.0]:   # the first hillside or bank beside the road, either side
+		spots.append(["the hillside %.0f m off the road" % lat, rp[k] + r * lat, true])
+	var t: Transform3D = road.town_at
+	if town:
+		spots.append_array([["the town's street", t * Vector3(0, 0, 0), false], ["the town's sidewalk", t * Vector3(3.0, 0, 4.6), false],
+			["the town's snowy ground", t * Vector3(3.0, 0, 10.8), true]])
+	var lane: Array = road.lane_path
+	if not lane.is_empty():
+		spots.append(["the village lane", lane[lane.size() / 2], true])
+	var hill := false
+	for s in spots:
+		var p: Vector3 = s[1]
+		var up := 6.0 if String(s[0]).begins_with("the hillside") else 1.0   # the hillside climbs away from the road; the rest lies at p
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * up, p + Vector3.DOWN * up, 1))
+		if hit.is_empty():
+			if s[2] and not String(s[0]).begins_with("the hillside"):
+				return "nothing under %s at %s" % [s[0], p]
+			continue
+		var snow := st.is_snow(hit.position)
+		if String(s[0]).begins_with("the hillside"):
+			hill = hill or (snow and String(hit.collider.name).begins_with("Road_"))
+			continue
+		if snow != s[2]:
+			return "%s (%s at %s) %s, ground map %.3f" % [s[0], hit.collider.name, hit.position, "reads as snow" if snow else "is not in the ground map", st.ground_at(hit.position.x, hit.position.z)]
+	if not hill:
+		return "no hillside or bank beside the road %.0f m along is in the ground map" % road.path_s[k]
+	return ""
+
+
 ## Footsteps in town: the boot on the street sounds like asphalt, on the sidewalk like stone, on the snowy ground like snow.
 func _steps_wrong() -> String:
 	var t: Transform3D = road.town_at

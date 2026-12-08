@@ -40,7 +40,7 @@ again back by the inn). `-- --road` starts in the world at the road's first bay.
 - `godot_console --headless --path godot -- --inn --check` drives the whole way with the autopilot (only W/S/A/D, pure pursuit): out of the inn's bay, down the driveway, along the road, into the town street's bay (about 35 s). The car must stay on its line, never tip, reach the bay within 120 s, and the keeper must be able to get out. Exit 1 otherwise; add `--no-steer` to see it fail.
 - `godot_console --headless --path godot -- --world --check`: the same drive, and it also fails if the scene changes, a fade comes up, or any frame while driving takes over 60 ms (`HITCH_BUDGET_MS`; headless frames are about 30 ms at the check's 4x speed).
 - `godot_console --headless --path godot -- --road --check`: the same drive from the road's first bay to the town.
-- `godot_console --headless --path godot -- --road --village --check`: from the road's first bay down the lane past the lookout (`Road_lane`, fenced, `shaders/snow_road.gdshader`; `LanePt_*` empties) to the far village, then gets out: fails if the keeper falls through the valley's ground (`Road_terrainvalley`; the village's props are solid too). Tyres press 7 cm tracks into the lane's snow (`lane_tracks.gd`: a depth map the shader sinks `Look_lanesnow` into; the check fails if none are pressed). `-- --road --village --lane --shots <dir>` shoots the lane and, after the drive, the tracks.
+- `godot_console --headless --path godot -- --road --village --check`: from the road's first bay down the lane past the lookout (`Road_lane`, fenced; `LanePt_*` empties) to the far village, then gets out: fails if the keeper falls through the valley's ground (`Road_terrainvalley`; the village's props are solid too). Tyres press 7 cm treaded tracks into the lane's snow (`SnowTrails.press_tyre`, the same world snow as the yard; the check fails if none are pressed, or if the road's hillside, the lane and the town's ground are not in the ground map, or the asphalt, street or sidewalk are: `world.gd _snow_wrong`, also run at the end of `--inn`/`--road --check`). `-- --road --village --lane --shots <dir>` shoots the lane and, after the drive, the tracks.
 - `godot_console --path godot -- --road --shots <dir>` frames each beat of the drive from its props, then drives the road with
   the autopilot, and saves about 25 screenshots (`sheet.png` has them all; `mountain_road.gd shot_list()`). Add `--hour 15` to hold
   the sky at 3 PM (any `NightClock.sky_hour` value, 20 is 8 PM). Last run: `screenshots/mountain_road_sheet.png` (day) and
@@ -79,7 +79,7 @@ again back by the inn). `-- --road` starts in the world at the road's first bay.
   hardware store and record shop (`shop_*.tscn`, `shop.gd` `kind`) and the inn for sale keep their scenes; `town_map.py`
   writes `data/town_layout.json` (where they stand, colliders, lamps, trees, the walls round the town), which `town.gd`
   reads. Water meshes named `NoCol*` get no collider (`static_collision.gd`) and `shaders/town_water.gdshader`.
-  `world.gd` streams it in (`TOWN`); `main.tscn` stays the check harness. `godot --path godot -- --inn --qa-town <dir>` saves views of it.
+  `world.gd` streams it in (`TOWN`); `main.tscn` stays the check harness. `godot --path godot -- --inn --qa-town <dir>` saves views of it; add `--qa-snow` for close-ups of boot prints, paws and tyre grooves pressed into the town's and the road's snow, with and without the dented ring.
 - `assets/models/cabin.gltf`, `people.gltf`: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).
 - `assets/fonts/`: Silkscreen (OFL, licence beside it).
 
@@ -149,7 +149,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   or screenshot runs, `-- --car-trouble flat|stall|door` forces one. `check_car.gd` tests them all after the drive.
 - Car polish: a tailpipe under the rear right (`Exhaust` marker) breathes `ChimneySmoke.make_puffs` puffs while the engine
   runs (a grey set by day, a dim blue set after dusk; white unshaded puffs glowed like lamps). The tyres press grooves into the
-  yard snow (`drive_car._tracks`: one stretched SnowTrails dent per 20 cm a wheel rolls on a `Yard_` collider). The rear-view
+  snow anywhere in the world (`drive_car._tracks`: every 20 cm a wheel rolls on ground snow, `SnowTrails.is_snow`, it presses a treaded groove with a rim from where it pressed last, `SnowTrails.press_tyre`). The rear-view
   mirror is live (`CarCockpit._mirror`: a SubViewport camera at `MirrorView`, near plane past the rear glass, rendered only
   while the driver's-seat camera is current). The engine bay and hood underside are `CarBay` grey, not black.
   L in the car switches the cabin (dome) light, which stays on parked until switched off (`CarCockpit.dome_on`). The speedometer
@@ -378,7 +378,7 @@ view and finds a constellation, daylight hides them.
 Not here: the notebook's star pages (PR 18), the sounds (PR 22), the tutorial lesson cards (PR 20), the sauna's yard-scrap hiding (PR 15).
 ## Snow and the yard (port PR 15)
 - `snowfall.gd` (`Snowfall`, under the inn) + `shaders/snowfall.gdshader`: 1.0's three snow layers (`SNOW_L` 140 near, 6500 mid, 3200 far) in ONE quad mesh animated on the GPU; the CPU only eases the weather (`Fire.storm()`, tonight's event, the Snowfall setting) and integrates the wind (`SNOWWIND` is `Snowfall.wind`/`amt`/`speed`). Four flake shapes in a procedural 2x2 sheet (`Snowfall.flake_sheet()`), tumbling, spin, porch-lamp warmth, near flakes fade at the lens and only show outdoors or with the door open.
-- `shaders/snow.gdshader` + `snow_look.gd` (`SnowLook`): 1.0's `snowShader`: world-space colour drifts, grain, window light pooling on the snow (`snowSpill`, fed from `n.fire` and the open door), cool sky bounce. Applied to the yard's `YardSnow`/`DriveSnow`, the porch and path cells and the drift heaps. The crust texture is a procedural grain, not 1.0's canvas texture.
+- `shaders/snow.gdshader` + `snow_look.gd` (`SnowLook`): 1.0's `snowShader`: world-space colour drifts, grain, window light pooling on the snow (`snowSpill`, fed from `n.fire` and the open door), cool sky bounce. Applied to the yard's `YardSnow`/`DriveSnow`, the porch and path cells, the drift heaps, and, as world.gd streams them in, the road's and the town's snow (SnowLook watches every mesh entering the tree; ground snow per `SnowTrails.is_ground` gets mode 1). The crust texture is a procedural grain, not 1.0's canvas texture.
 - `drifts.gd` (`Drifts`): 1.0's 26 drift heaps (`pileGeo`), same rules (never on the porch, path, driveway or bay). Not yet: digging them with the shovel and the overnight refill.
 - `keeper_prints.gd` (`KeeperPrints`): the keeper's boot prints, one per stride, through NpcPrints' "boot" kind (so they fade, ride the porch snow and clear where you shovel).
 - `forest.gd` (`Forest`): `FOREST_DECOR` with 1.0's seed (`rng(2412)` mulberry32) and placement rules, one MultiMesh per kind and shadow setting, trunk colliders for the nearest ring; the driveway and the wagon's bay are kept clear (2.0 only). Replaces the spike's random pines in `mountain_inn.gd`.

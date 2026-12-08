@@ -1,33 +1,66 @@
 class_name SnowTrails
 extends Node3D
-## Snow that really dents, after the Frost Kin snow system (80.lv, "Creating a Snow Deformation System for Large Terrains
-## in Godot"). Three parts, all read by shaders/snow.gdshader through shader globals:
+## Snow that really dents, everywhere in the world: the inn's yard, the mountain road's hillside, banks and village lane, and
+## the town's ground, banks and drifts. After the Frost Kin snow system (80.lv, "Creating a Snow Deformation System for Large
+## Terrains in Godot"). Three parts, all read by shaders/snow.gdshader through shader globals:
 ## - The trail map: 1024x1024 at 2.5 cm a texel, wrapped over the world like a tiled floor (25.6 m tiles; each texel
 ##   remembers which tile it was written for, so a trail never shows up again one tile over). A texel holds how deep it
 ##   was pressed (or how high the rim was pushed) and when, on the snow clock. The shader fades it from that time, so
 ##   trails fill back in over FILL seconds of snow clock (which runs faster in a storm) without ever being rewritten.
-##   Feet stamp it on the CPU (NpcPrints.print_at on the yard terrain): a dent with a soft wall and a raised rim; a dent
-##   only ever deepens and a rim never fills a dent. It is 16 chunks of 256x256 (a Texture2DArray): only the chunks that
-##   changed are uploaded, at most 30 times a second.
-## - The ground map: the yard terrain's height every 25 cm, rasterised from its triangles nearest-first over the first
-##   frames, so the fine snow knows where the ground is without raycasts (and without hitting rocks or trees).
+##   Feet stamp it on the CPU (NpcPrints.print_at wherever `is_snow` says the foot is on snow): a dent with a soft wall and a
+##   raised rim; tyres press a groove with tread bars and a rim either side (`press_tyre`). A dent only ever deepens and a rim
+##   never fills a dent. It is 16 chunks of 256x256 (a Texture2DArray): only the chunks that changed are uploaded, at most
+##   30 times a second.
+## - The ground map: the top of the ground snow every 25 cm and its colour, in 16 m tiles over the whole world. SnowLook hands
+##   every ground snow surface over as it enters the tree (the yard first, then each zone as world.gd streams it in), and
+##   the surfaces that must stay bare (asphalt, sidewalks, kerbs, decks, ice: BLOCKERS). A worker thread rasterises them,
+##   one surface at a time, nearest tiles first; a cell where a blocker lies on the snow, or just above it, has no snow. The
+##   shaders read a window of WIN x WIN tiles round the camera (re-blitted from the finished tiles when the camera crosses
+##   into another tile), so the fine snow knows where the ground is without raycasts.
 ## - The ring: a 16 m square of snow at 8 cm a vertex round the camera, a little ahead of where it looks, moved in 40 cm
-##   steps so its vertices stay on fixed world points. It sits on the ground map and dents for real; under it the
-##   terrain sinks out of the way, and its edge dips under the terrain so the seam does not show. Past the ring the
-##   terrain only shades the trails (snow.gdshader mode 1, out to 40 m).
+##   steps so its vertices stay on fixed world points. It sits on the ground map, takes each cell's snow colour, and dents
+##   for real; under it the ground snow sinks out of the way, and its edge dips under the terrain so the seam does not show.
+##   Past the ring the ground snow only shades the trails (snow.gdshader mode 1, out to 40 m).
 
 const TILE := 25.6
 const RES := 1024
 const CHUNK := 256
 const FILL := 120.0             ## seconds of snow clock for a trail to fill back in (the article's two minutes)
 const CELL := 0.25              ## ground map spacing, metres
+const GT := 64                  ## ground tile side in cells (16 m)
+const WIN := 5                  ## the shaders' window: WIN x WIN tiles centred on the camera's tile (80 m)
 const HALF := 8.0               ## the ring reaches this far each way
 const STEP := 0.4
 const AHEAD := 3.0
-const TRIS_PER_FRAME := 800
+const ON_SNOW := 0.05           ## a foot or a tyre this close to the ground snow's top stands on it
+const BLOCK_BELOW := -0.02      ## a blocker from just under the snow's top...
+const BLOCK_ABOVE := 0.4        ## ...to this far over it takes the snow away (a bench or a roof higher up does not)
 const DEPTH := {"boot": 0.05, "paw": 0.06, "yeti": 0.07, "hoof": 0.05, "hop": 0.06, "tyre": 0.06}
 const RIM := 0.012
-const SNOW_MATS := {"YardSnow": 0, "DriveSnow": 1, "DriveSlush": 2}   ## inn_yard.glb's snow surfaces the ring lies on
+## a tyre's groove (was lane_tracks.gd, the village lane's own): a floor with tread bars across it, soft walls, a low rim
+const TYRE_DEPTH := 0.07
+const TYRE_RIM := 0.022
+const TYRE_HALF := 0.13         ## half a tyre's width (drive_car.tscn wheels)
+const TYRE_WALL := 0.05
+const TYRE_RIM_W := 0.08
+const TREAD := 0.11             ## tread bars this far apart along the track
+## Ground snow by material: always the ground's look (mode 1); rasterised only on meshes whose name starts with the value
+## (the yard's snow materials only on inn_yard.glb's Yard_ meshes, as before the road and town joined in).
+const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "Yard_", "HillSnow": "", "RoadSnow": ""}
+## "Snow" is ground only on these meshes (the road's banks, the town's ground, banks, gutters and drifts); elsewhere it is snow
+## lying on props and roofs (SnowLook's pile look). The dock's, the cliff's and the planters' snow stand above the ground: out.
+const GROUND_SNOW := ["Road_berm*", "Road_laneberm*", "Ground", "Ground_*", "Bank", "Bank_*", "GutterSnow*", "WalkDrift*",
+	"InnDrift*", "ShopDrift*", "SignDrift*", "FsDrift*", "LakeSnow*"]
+## Ground look, never in the ground map: the far hillside has no collider (nobody stands there), and the lane's collider,
+## Road_lane, is never seen: its fine look mesh, Look_lanesnow, is what the ring lies on (it sinks into the village's snow at
+## the end, where the collider does not).
+const NO_RASTER := ["Road_terrainfar", "Road_lane"]
+## Bare surfaces in the road and town zones: no snow on or just under them (the road, street, sidewalks, kerbs, squares,
+## bridge decks and walks, the dock, porch decks, shop floors and the ice).
+const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "BayLine": true, "BridgePlank": true,
+	"BridgePlankDark": true, "BridgeStone": true, "CreekIce": true, "Asphalt": true, "Sidewalk": true, "Curb": true,
+	"Flagstone": true, "LaneDash": true, "CBBoards": true, "DockWood": true, "InnWood": true, "ShopFloor": true,
+	"GazeboBase": true, "LakeIce": true}
 const EMPTY := Color(-1.5, 0, 0)   ## floor(-1.5) is no tile id
 
 static var inst: SnowTrails = null
@@ -35,17 +68,24 @@ static var inst: SnowTrails = null
 var clock := 0.0
 var chunks: Array[Image] = []
 var tex := Texture2DArray.new()
-var ground: Image
-var ground_tex: ImageTexture
-var g_origin := Vector2.ZERO
-var g_n := Vector2i.ZERO
 var ring: MeshInstance3D
 var inn: Node3D
-var _tris := PackedVector3Array()
-var _tri_at := 0
+var deepest_tyre := 0.0         ## the deepest groove a tyre pressed so far (the --village check reads it)
+var tiles := {}                 ## Vector2i -> [Image RGF (height x mask, mask), Image RGBA8 (linear colour x mask, mask)]
+var win_at := Vector2i(1 << 20, 1 << 20)   ## the window's first tile
+var _win_h: Image
+var _win_c: Image
+var _win_h_tex: ImageTexture
+var _win_c_tex: ImageTexture
+var _win_dirty := false
+var _raw := {}                  ## the worker's: Vector2i -> PackedFloat32Array, 5 a cell (snow top, r, g, b, blocker top)
+var _gather: Array = []         ## [MeshInstance3D, surface, linear colour, blocker] still to read (main thread, one a frame)
+var _jobs: Array = []           ## surfaces read, waiting for the worker
+var _seen := {}                 ## surfaces already handed over (a zone that streams in again is not done twice)
+var _task := -1
+var _out := {}                  ## the worker's finished tiles, taken on the main thread once its task is done
 var _dirty := {}
 var _up := 0.0
-var _frame := 0
 var _stamps := {}   ## kind -> [snow clock of each print], so NpcPrints.count_of still counts them
 
 
@@ -59,68 +99,31 @@ func _ready() -> void:
 		chunks.append(img)
 	tex.create_from_images(chunks)
 	RenderingServer.global_shader_parameter_set("snow_trail", tex)
+	_win_h = Image.create_empty(WIN * GT, WIN * GT, false, Image.FORMAT_RGF)
+	_win_c = Image.create_empty(WIN * GT, WIN * GT, false, Image.FORMAT_RGBA8)
+	_win_h_tex = ImageTexture.create_from_image(_win_h)
+	_win_c_tex = ImageTexture.create_from_image(_win_c)
+	RenderingServer.global_shader_parameter_set("snow_ground", _win_h_tex)
+	RenderingServer.global_shader_parameter_set("snow_ground_col", _win_c_tex)
 	_globals(Vector2.ZERO, false)
-	call_deferred("_find_terrain")
+	call_deferred("_make_ring")
 
 
 func _exit_tree() -> void:
+	if _task != -1:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 	if inst == self:
 		inst = null
 		RenderingServer.global_shader_parameter_set("snow_ring", Vector4.ZERO)
 
 
-func _find_terrain() -> void:
+func _make_ring() -> void:
 	inn = get_parent().get_node_or_null("Inn") as Node3D
-	var meshes := get_tree().root.find_children("Yard_*", "MeshInstance3D", true, false)   # the terrain, berms, drive, bay and tracks
-	if meshes.is_empty():
-		return
-	var box := AABB()
-	var albedo := [Color("EEF2F8"), Color("EEF2F8"), Color("EEF2F8")]   # per kind of snow (SNOW_MATS)
-	var buckets := []   # 4 m rings out from the camera: the snow nearest the keeper fills in first
-	buckets.resize(64)
-	for b in buckets.size():
-		buckets[b] = PackedVector3Array()
-	var from := _eye()
-	for k in meshes.size():
-		var mi := meshes[k] as MeshInstance3D
-		var xf := mi.global_transform
-		var b: AABB = xf * mi.get_aabb()
-		box = b if k == 0 else box.merge(b)
-		for s in mi.mesh.get_surface_count():
-			var mat := mi.mesh.surface_get_material(s)
-			if mat == null or not SNOW_MATS.has(mat.resource_name):
-				continue
-			var kind: int = SNOW_MATS[mat.resource_name]
-			if mat is BaseMaterial3D:
-				albedo[kind] = (mat as BaseMaterial3D).albedo_color
-			var arr := mi.mesh.surface_get_arrays(s)
-			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-			var n := idx.size() if idx.size() > 0 else v.size()
-			for t in range(0, n - 2, 3):
-				var a := xf * v[idx[t] if idx.size() > 0 else t]
-				var c := xf * v[idx[t + 1] if idx.size() > 0 else t + 1]
-				var d := xf * v[idx[t + 2] if idx.size() > 0 else t + 2]
-				var bi := mini(int(Vector2(a.x - from.x, a.z - from.z).length() / 4.0), buckets.size() - 1)
-				buckets[bi].append(a)
-				buckets[bi].append(c)
-				buckets[bi].append(d)
-				buckets[bi].append(Vector3(kind, 0, 0))
-	for b in buckets:
-		_tris.append_array(b)
-	g_origin = Vector2(box.position.x, box.position.z)
-	g_n = Vector2i(ceili(box.size.x / CELL) + 1, ceili(box.size.z / CELL) + 1)
-	ground = Image.create_empty(g_n.x, g_n.y, false, Image.FORMAT_RGBAF)
-	ground_tex = ImageTexture.create_from_image(ground)
-	RenderingServer.global_shader_parameter_set("snow_ground", ground_tex)
-	RenderingServer.global_shader_parameter_set("snow_ground_info", Vector4(g_origin.x, g_origin.y, 1.0 / (g_n.x * CELL), 1.0 / (g_n.y * CELL)))
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/snow.gdshader")
 	mat.set_shader_parameter("mode", 2)
 	mat.set_shader_parameter("use_vertex_color", false)
-	mat.set_shader_parameter("base_color", albedo[0])
-	mat.set_shader_parameter("drive_color", albedo[1])
-	mat.set_shader_parameter("slush_color", albedo[2])
 	if inn:   # snow.gdshader hides the ring under the cabin and porch (inn coordinates); SnowLook keeps it current
 		mat.set_shader_parameter("inn_inv", inn.global_transform.affine_inverse())
 	var plane := PlaneMesh.new()
@@ -132,9 +135,49 @@ func _find_terrain() -> void:
 	ring.mesh = plane
 	ring.material_override = mat
 	ring.layers = Fire.SNOW_LAYER
-	ring.custom_aabb = AABB(Vector3(-HALF - 1.0, -20.0, -HALF - 1.0), Vector3(HALF * 2.0 + 2.0, 60.0, HALF * 2.0 + 2.0))   # the vertex shader lifts it onto the ground
+	ring.custom_aabb = AABB(Vector3(-HALF - 1.0, -40.0, -HALF - 1.0), Vector3(HALF * 2.0 + 2.0, 80.0, HALF * 2.0 + 2.0))   # the vertex shader lifts it onto the ground
 	ring.visible = false
 	add_child(ring)
+
+
+# ---------------------------------------------------------------- what is ground snow
+
+## Does a surface of material `mat_name` on mesh `node_name` get the ground's look (snow.gdshader mode 1)?
+static func is_ground(node_name: String, mat_name: String) -> bool:
+	if GROUND_MATS.has(mat_name):
+		return true
+	if mat_name != "Snow":
+		return false
+	for p in GROUND_SNOW:
+		if node_name.match(p):
+			return true
+	return false
+
+
+## ...and does it go in the ground map, so the ring lies on it and feet and tyres dent it?
+static func rasterises(node_name: String, mat_name: String) -> bool:
+	if not is_ground(node_name, mat_name) or node_name in NO_RASTER:
+		return false
+	return not GROUND_MATS.has(mat_name) or node_name.begins_with(GROUND_MATS[mat_name])
+
+
+## Hand a ground snow surface (or, `blocker`, a bare one) to the ground map. `albedo` is the material's colour (sRGB).
+func add_ground(mi: MeshInstance3D, surface: int, albedo: Color, blocker: bool) -> void:
+	var key := "%d/%d/%s" % [mi.mesh.get_instance_id(), surface, mi.global_transform]
+	if _seen.has(key):
+		return
+	_seen[key] = true
+	_gather.append([mi, surface, albedo.srgb_to_linear(), blocker])
+
+
+func _gather_one() -> void:
+	var g: Array = _gather.pop_front()
+	var mi := g[0] as MeshInstance3D
+	if not is_instance_valid(mi) or not mi.is_inside_tree() or mi.mesh == null:
+		return
+	var arr := mi.mesh.surface_get_arrays(g[1])
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	_jobs.append({"v": arr[Mesh.ARRAY_VERTEX], "idx": idx, "xf": mi.global_transform, "col": g[2], "blk": g[3], "eye": _eye()})
 
 
 func _eye() -> Vector3:
@@ -142,37 +185,162 @@ func _eye() -> Vector3:
 	return cam.global_position if cam else Vector3.ZERO
 
 
-## Height of the top snow at the centre of every ground cell the triangles cover (2D barycentric per cell; the highest wins,
-## so the tracks lie on the drive), and which snow it is (b: the drive, a: slush; premultiplied by the mask like the height).
-func _raster(budget: int) -> void:
-	var end := mini(_tri_at + budget * 4, _tris.size())
-	while _tri_at < end:
-		var a := _tris[_tri_at]
-		var b := _tris[_tri_at + 1]
-		var c := _tris[_tri_at + 2]
-		var kind := int(_tris[_tri_at + 3].x)
-		_tri_at += 4
-		var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
-		if absf(den) < 1e-9:
-			continue
-		var i0 := maxi(floori((minf(a.x, minf(b.x, c.x)) - g_origin.x) / CELL - 0.5), 0)
-		var i1 := mini(ceili((maxf(a.x, maxf(b.x, c.x)) - g_origin.x) / CELL - 0.5), g_n.x - 1)
-		var j0 := maxi(floori((minf(a.z, minf(b.z, c.z)) - g_origin.y) / CELL - 0.5), 0)
-		var j1 := mini(ceili((maxf(a.z, maxf(b.z, c.z)) - g_origin.y) / CELL - 0.5), g_n.y - 1)
-		for j in range(j0, j1 + 1):
-			var pz := g_origin.y + (j + 0.5) * CELL
-			for i in range(i0, i1 + 1):
-				var px := g_origin.x + (i + 0.5) * CELL
-				var w1 := ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / den
-				var w2 := ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / den
-				var w3 := 1.0 - w1 - w2
-				if w1 < -1e-4 or w2 < -1e-4 or w3 < -1e-4:
-					continue
-				var h := w1 * a.y + w2 * b.y + w3 * c.y
-				var was := ground.get_pixel(i, j)
-				if was.g < 0.5 or h > was.r:
-					ground.set_pixel(i, j, Color(h, 1.0, 1.0 if kind == 1 else 0.0, 1.0 if kind == 2 else 0.0))
+func _start() -> void:
+	_task = WorkerThreadPool.add_task(_run.bind(_jobs.pop_front()), false, "snow ground map")
 
+
+## The worker: one surface into the raw tiles it touches (nearest the camera first), then those tiles finished as images.
+## Only this touches `_raw`, and only one runs at a time; the main thread takes `_out` once the task is done.
+func _run(job: Dictionary) -> void:
+	var v: PackedVector3Array = job.v
+	var idx: PackedInt32Array = job.idx
+	var xf: Transform3D = job.xf
+	var blk: bool = job.blk
+	var col: Color = job.col
+	var n := idx.size() if idx.size() > 0 else v.size()
+	var w := PackedVector3Array()
+	w.resize(n)
+	for k in n:
+		w[k] = xf * v[idx[k] if idx.size() > 0 else k]
+	var buckets := {}   # tile -> [first vertex of each triangle touching it]
+	var span := CELL * GT
+	for t in range(0, n - 2, 3):
+		var a := w[t]
+		var b := w[t + 1]
+		var c := w[t + 2]
+		for tz in range(floori(minf(a.z, minf(b.z, c.z)) / span), floori(maxf(a.z, maxf(b.z, c.z)) / span) + 1):
+			for tx in range(floori(minf(a.x, minf(b.x, c.x)) / span), floori(maxf(a.x, maxf(b.x, c.x)) / span) + 1):
+				var key := Vector2i(tx, tz)
+				if not buckets.has(key):
+					buckets[key] = []
+				buckets[key].append(t)
+	var eye := Vector2(job.eye.x, job.eye.z)
+	var keys := buckets.keys()
+	keys.sort_custom(func(p, q): return eye.distance_squared_to((Vector2(p) + Vector2(0.5, 0.5)) * span) < eye.distance_squared_to((Vector2(q) + Vector2(0.5, 0.5)) * span))
+	var out := {}
+	for key: Vector2i in keys:
+		var r: PackedFloat32Array = _raw.get(key, PackedFloat32Array())
+		_raw.erase(key)   # so `r` holds the only reference and is written in place, not copied
+		if r.is_empty():
+			r.resize(GT * GT * 5)
+			r.fill(-INF)
+		var ox := key.x * GT
+		var oz := key.y * GT
+		for t: int in buckets[key]:
+			_raster(r, ox, oz, w[t], w[t + 1], w[t + 2], blk, col)
+		_raw[key] = r
+		out[key] = _finish(r)
+	_out = out
+
+
+## One triangle into tile `r` (first cell ox, oz): the height at every cell centre it covers (2D barycentric); the highest
+## snow wins, with its colour, and the highest blocker is kept apart.
+func _raster(r: PackedFloat32Array, ox: int, oz: int, a: Vector3, b: Vector3, c: Vector3, blk: bool, col: Color) -> void:
+	var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+	if absf(den) < 1e-9:
+		return
+	var i0 := maxi(floori(minf(a.x, minf(b.x, c.x)) / CELL - 0.5), ox)
+	var i1 := mini(ceili(maxf(a.x, maxf(b.x, c.x)) / CELL - 0.5), ox + GT - 1)
+	var j0 := maxi(floori(minf(a.z, minf(b.z, c.z)) / CELL - 0.5), oz)
+	var j1 := mini(ceili(maxf(a.z, maxf(b.z, c.z)) / CELL - 0.5), oz + GT - 1)
+	for j in range(j0, j1 + 1):
+		var pz := (j + 0.5) * CELL
+		for i in range(i0, i1 + 1):
+			var px := (i + 0.5) * CELL
+			var w1 := ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / den
+			var w2 := ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / den
+			var w3 := 1.0 - w1 - w2
+			if w1 < -1e-4 or w2 < -1e-4 or w3 < -1e-4:
+				continue
+			var h := w1 * a.y + w2 * b.y + w3 * c.y
+			var o := ((j - oz) * GT + i - ox) * 5
+			if blk:
+				if h > r[o + 4]:
+					r[o + 4] = h
+			elif h > r[o]:
+				r[o] = h
+				r[o + 1] = col.r
+				r[o + 2] = col.g
+				r[o + 3] = col.b
+
+
+## A raw tile as the shaders' images: height and mask, colour and mask (no snow where a blocker lies on it).
+func _finish(r: PackedFloat32Array) -> Array:
+	var hm := PackedFloat32Array()
+	hm.resize(GT * GT * 2)
+	var cb := PackedByteArray()
+	cb.resize(GT * GT * 4)
+	for k in GT * GT:
+		var h := r[k * 5]
+		if h == -INF:
+			continue
+		var bt := r[k * 5 + 4]
+		if bt > h + BLOCK_BELOW and bt < h + BLOCK_ABOVE:
+			continue
+		hm[k * 2] = h
+		hm[k * 2 + 1] = 1.0
+		cb[k * 4] = clampi(roundi(r[k * 5 + 1] * 255.0), 0, 255)
+		cb[k * 4 + 1] = clampi(roundi(r[k * 5 + 2] * 255.0), 0, 255)
+		cb[k * 4 + 2] = clampi(roundi(r[k * 5 + 3] * 255.0), 0, 255)
+		cb[k * 4 + 3] = 255
+	return [Image.create_from_data(GT, GT, false, Image.FORMAT_RGF, hm.to_byte_array()),
+		Image.create_from_data(GT, GT, false, Image.FORMAT_RGBA8, cb)]
+
+
+func _take() -> void:
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	for key: Vector2i in _out:
+		tiles[key] = _out[key]
+		var d := key - win_at
+		if d.x >= 0 and d.y >= 0 and d.x < WIN and d.y < WIN:
+			_blit(key)
+			_win_dirty = true
+	_out = {}
+
+
+func _blit(key: Vector2i) -> void:
+	var t: Array = tiles[key]
+	var at := (key - win_at) * GT
+	_win_h.blit_rect(t[0], Rect2i(0, 0, GT, GT), at)
+	_win_c.blit_rect(t[1], Rect2i(0, 0, GT, GT), at)
+
+
+## The window round tile `first`, from the finished tiles.
+func _compose(first: Vector2i) -> void:
+	win_at = first
+	_win_h.fill(Color(0, 0, 0, 0))
+	_win_c.fill(Color(0, 0, 0, 0))
+	for dz in WIN:
+		for dx in WIN:
+			if tiles.has(first + Vector2i(dx, dz)):
+				_blit(first + Vector2i(dx, dz))
+	_win_dirty = true
+	var size := WIN * GT * CELL
+	RenderingServer.global_shader_parameter_set("snow_ground_info", Vector4(first.x * GT * CELL, first.y * GT * CELL, 1.0 / size, 1.0 / size))
+
+
+## Rasterise everything handed over so far, now (the checks).
+func flush() -> void:
+	while true:
+		if _task != -1:
+			_take()
+		while not _gather.is_empty():
+			_gather_one()
+		if _jobs.is_empty():
+			break
+		_start()
+	_upload()
+
+
+func _upload() -> void:
+	# shortcut: headless runs (the checks) never upload the window: nothing draws it there, and Godot 4.7.2's dummy renderer
+	# corrupts its texture RIDs on ImageTexture.update (pond.gd shows the errors too) until a later update crashed the drive
+	# check. Upload there too once the dummy renderer is fixed.
+	if _win_dirty and DisplayServer.get_name() != "headless":
+		_win_h_tex.update(_win_h)
+		_win_c_tex.update(_win_c)
+		_win_dirty = false
 
 
 func _globals(centre: Vector2, live: bool) -> void:
@@ -182,23 +350,29 @@ func _globals(centre: Vector2, live: bool) -> void:
 
 func _process(dt: float) -> void:
 	clock += dt * (1.0 + 5.0 * float(GameState.n.get("storm", 0.0)))   # a storm fills the trails in many times faster
-	_frame += 1
-	if ground != null and _tri_at < _tris.size():
-		_raster(TRIS_PER_FRAME)
-		if _frame % 4 == 0 or _tri_at >= _tris.size():
-			ground_tex.update(ground)
+	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
+		_take()
+	if not _gather.is_empty():
+		_gather_one()   # reading a mesh's arrays costs the main thread a little: one a frame
+	if _task == -1 and not _jobs.is_empty():
+		_start()
 	var live := false
 	var centre := Vector2.ZERO
 	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var p := cam.global_position
+		var first := Vector2i(floori(p.x / (GT * CELL)), floori(p.z / (GT * CELL))) - Vector2i(WIN / 2, WIN / 2)
+		if first != win_at:
+			_compose(first)
+	_upload()
 	if ring != null and cam != null:
 		var f := -cam.global_transform.basis.z
 		f.y = 0.0
 		var p := cam.global_position + (f.normalized() * AHEAD if f.length() > 0.01 else Vector3.ZERO)
 		centre = Vector2(snappedf(p.x, STEP), snappedf(p.z, STEP))
-		var g := (centre - g_origin) / CELL
-		live = g.x > 0 and g.y > 0 and g.x < g_n.x and g.y < g_n.y and not _indoors(cam.global_position)
+		live = not tiles.is_empty() and not _indoors(cam.global_position)
 		ring.visible = live
-		ring.global_position = Vector3(centre.x, 0.0, centre.y)
+		ring.global_position = Vector3(centre.x, roundf(cam.global_position.y), centre.y)
 	_globals(centre, live)
 	_up += dt
 	if not _dirty.is_empty() and _up >= 1.0 / 30.0:
@@ -215,6 +389,36 @@ func _indoors(p: Vector3) -> bool:
 	return absf(l.x) < 4.2 and l.z > -3.3 and l.z < 3.3
 
 
+# ---------------------------------------------------------------- the ground map, read back
+
+## (height x mask, mask) of ground cell (i, j), from the finished tiles.
+func _cell(i: int, j: int) -> Vector2:
+	var key := Vector2i(floori(float(i) / GT), floori(float(j) / GT))
+	var t: Variant = tiles.get(key)
+	if t == null:
+		return Vector2.ZERO
+	var c: Color = (t[0] as Image).get_pixel(i - key.x * GT, j - key.y * GT)
+	return Vector2(c.r, c.g)
+
+
+## The ground snow's top at world (x, z), bilinear like the shader's (NAN where there is none, or not yet rasterised).
+func ground_at(x: float, z: float) -> float:
+	var u := x / CELL - 0.5
+	var v := z / CELL - 0.5
+	var i := floori(u)
+	var j := floori(v)
+	var fu := u - i
+	var fv := v - j
+	var s := _cell(i, j) * (1.0 - fu) * (1.0 - fv) + _cell(i + 1, j) * fu * (1.0 - fv) + _cell(i, j + 1) * (1.0 - fu) * fv + _cell(i + 1, j + 1) * fu * fv
+	return s.x / s.y if s.y >= 0.5 else NAN
+
+
+## Is world point `p` (a foot's or a tyre's contact) on the ground snow?
+func is_snow(p: Vector3) -> bool:
+	var h := ground_at(p.x, p.z)
+	return not is_nan(h) and absf(p.y - h) < ON_SNOW
+
+
 # ---------------------------------------------------------------- stamping
 
 ## A footprint of `kind` (NpcPrints.PADS) at world (x, z), toe along `yaw`, mirrored by `side`, scaled by `sc`.
@@ -227,6 +431,10 @@ func stamp(kind: String, pads: Array, x: float, z: float, yaw: float, side := 1.
 		var lx: float = p[0] * side * sc
 		var lz: float = p[1] * sc
 		_dent(x + lx * c + lz * s, z - lx * s + lz * c, p[2] * sc, p[3] * sc, c, s, depth * dk)
+	_count(kind)
+
+
+func _count(kind: String) -> void:
 	if not _stamps.has(kind):
 		_stamps[kind] = []
 	_stamps[kind].append(clock)
@@ -256,6 +464,36 @@ func _dent(wx: float, wz: float, a: float, b: float, c: float, s: float, d: floa
 			_write(gx, gz, nd)
 
 
+## One tyre rolling from a to b (world x, z): a groove as wide as the tyre with tread bars pressed deeper across it, soft
+## walls and a low rim of pushed-up snow either side. `s0` is how far along its track a lies, so the bars run on unbroken.
+func press_tyre(a: Vector2, b: Vector2, s0: float) -> void:
+	var tpm := RES / TILE
+	var ab := b - a
+	var l2 := maxf(ab.length_squared(), 1e-8)
+	var seg := sqrt(l2)
+	var reach := TYRE_HALF + TYRE_WALL + TYRE_RIM_W
+	var lo := a.min(b) - Vector2(reach, reach)
+	var hi := a.max(b) + Vector2(reach, reach)
+	for gz in range(floori(lo.y * tpm), floori(hi.y * tpm) + 1):
+		var cz := (gz + 0.5) / tpm
+		for gx in range(floori(lo.x * tpm), floori(hi.x * tpm) + 1):
+			var c := Vector2((gx + 0.5) / tpm, cz)
+			var t := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
+			var l := c.distance_to(a + ab * t)
+			if l >= reach:
+				continue
+			var bar := smoothstep(0.18, 0.3, absf(fposmod((s0 + t * seg) / TREAD, 1.0) - 0.5))   # a lug pressed in deeper
+			var nd := 0.0
+			if l < TYRE_HALF + TYRE_WALL:
+				nd = -TYRE_DEPTH * (0.82 + 0.18 * bar) * (1.0 - smoothstep(TYRE_HALF - 0.02, TYRE_HALF + TYRE_WALL, l))
+			if l > TYRE_HALF + TYRE_WALL * 0.4:
+				nd += TYRE_RIM * sin(PI * clampf((l - TYRE_HALF - TYRE_WALL * 0.4) / (TYRE_RIM_W + TYRE_WALL * 0.6), 0.0, 1.0))
+			if nd != 0.0:
+				_write(gx, gz, nd)
+				deepest_tyre = minf(deepest_tyre, nd)
+	_count("tyre")
+
+
 ## The texel at global texel (gx, gz): [chunk, x, y, tile id].
 func _texel(gx: int, gz: int) -> Array:
 	var cx := posmod(gx, RES)
@@ -273,14 +511,20 @@ func _now(t: Array) -> float:
 
 
 func _write(gx: int, gz: int, nd: float) -> void:
-	var t := _texel(gx, gz)
-	var cur := _now(t)
+	var cx := posmod(gx, RES)
+	var cz := posmod(gz, RES)
+	var layer := (cz / CHUNK) * 4 + cx / CHUNK
+	var id := posmod(floori(float(gx) / RES), 32) + posmod(floori(float(gz) / RES), 32) * 32
+	var img := chunks[layer]
+	var col := img.get_pixel(cx % CHUNK, cz % CHUNK)
+	var sid := floorf(col.r)
+	var cur := 0.0 if absf(sid - id) > 0.5 else (col.r - sid - 0.5) * clampf(1.0 - (clock - col.g) / FILL, 0.0, 1.0)
 	if nd < 0.0 and nd >= cur:
 		return   # a dent only deepens
 	if nd >= 0.0 and (cur < -0.0005 or nd <= cur):
 		return   # a rim never fills a dent
-	chunks[t[0]].set_pixel(t[1], t[2], Color(t[3] + 0.5 + nd, clock, 0.0))
-	_dirty[t[0]] = true
+	img.set_pixel(cx % CHUNK, cz % CHUNK, Color(id + 0.5 + nd, clock, 0.0))
+	_dirty[layer] = true
 
 
 ## The trail depth at world (x, z), nearest texel.
@@ -326,30 +570,20 @@ func live_count(kind: String) -> int:
 	return times.size()
 
 
-## The ground height at world (x, z) from the ground map (NAN where the terrain has not been filled in).
-func ground_at(x: float, z: float) -> float:
-	var i := floori((x - g_origin.x) / CELL)
-	var j := floori((z - g_origin.y) / CELL)
-	if ground == null or i < 0 or j < 0 or i >= g_n.x or j >= g_n.y:
-		return NAN
-	var col := ground.get_pixel(i, j)
-	return col.r if col.g > 0.5 else NAN
-
-
-## --check: the ground map matches the terrain collider, a print dents with a rim, a rim does not fill it, it fills in
-## with the snow clock, and a shovel clears it. "" or why it failed.
+## --check: the ground map matches the terrain collider and knows snow from air, a print dents with a rim, a rim does not
+## fill it, it fills in with the snow clock, a shovel clears it, and a tyre presses a treaded groove with a rim. "" or why.
 func check(at: Vector3) -> String:
-	if ground == null:
-		return "no yard snow found for the ground map"
-	while _tri_at < _tris.size():
-		_raster(100000)
-	ground_tex.update(ground)
-	var x := g_origin.x + (floorf((at.x - g_origin.x) / CELL) + 0.5) * CELL   # a ground cell centre
-	var z := g_origin.y + (floorf((at.z - g_origin.y) / CELL) + 0.5) * CELL
+	flush()
+	if tiles.is_empty():
+		return "no ground snow reached the ground map"
+	var x := (floorf(at.x / CELL) + 0.5) * CELL   # a ground cell centre
+	var z := (floorf(at.z / CELL) + 0.5) * CELL
 	var h := ground_at(x, z)
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 10, z), Vector3(x, -5, z)))
 	if is_nan(h) or hit.is_empty() or not String(hit.collider.name).begins_with("Yard_terrain") or absf(hit.position.y - h) > 0.03:
 		return "ground map %.3f at (%.2f, %.2f), terrain collider %s" % [h, x, z, "none" if hit.is_empty() else "%s %.3f" % [hit.collider.name, hit.position.y]]
+	if not is_snow(hit.position) or is_snow(hit.position + Vector3(0, 0.2, 0)):
+		return "the yard's snow at %s read as %s, 20 cm over it as %s" % [hit.position, is_snow(hit.position), is_snow(hit.position + Vector3(0, 0.2, 0))]
 	var saved := clock
 	var before := live_count("boot")
 	stamp("boot", NpcPrints.PADS.boot, at.x, at.z, 0.0)
@@ -376,5 +610,20 @@ func check(at: Vector3) -> String:
 	if depth_at(at.x, at.z + 0.115) != 0.0:
 		return "the shovel left the print"
 	_stamps["boot"].pop_back()
-	print("snow trails ok: ground map %dx%d, ring %d verts, a print %.3f deep, rim %.3f" % [g_n.x, g_n.y, (ring.mesh as PlaneMesh).subdivide_width + 2, heel, rim])
+	var deep0 := deepest_tyre
+	var tx := at.x + 1.0
+	press_tyre(Vector2(tx, at.z - 0.5), Vector2(tx, at.z + 0.5), 0.0)
+	var floor_d := depth_at(tx, at.z)
+	var rim_t := depth_at(tx + TYRE_HALF + TYRE_WALL * 0.4 + (TYRE_RIM_W + TYRE_WALL * 0.6) * 0.5, at.z)
+	clear_rect(tx - 0.4, tx + 0.4, at.z - 0.8, at.z + 0.8)
+	_stamps["tyre"].pop_back()
+	deepest_tyre = deep0
+	if floor_d > -TYRE_DEPTH * 0.78 or rim_t < TYRE_RIM * 0.8:   # the floor between the tread bars is .82 of the depth
+		return "a tyre pressed a groove %.3f deep with a rim of %.3f" % [floor_d, rim_t]
+	var cells := 0
+	for key in tiles:
+		var fa := (tiles[key][0] as Image).get_data().to_float32_array()
+		for k in range(1, fa.size(), 2):
+			cells += 1 if fa[k] > 0.5 else 0
+	print("snow trails ok: ground map %d tiles (%d cells of snow), ring %d verts, a print %.3f deep, rim %.3f, a tyre %.3f" % [tiles.size(), cells, (ring.mesh as PlaneMesh).subdivide_width + 2, heel, rim, floor_d])
 	return ""

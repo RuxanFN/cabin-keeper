@@ -7,7 +7,7 @@ extends VehicleBody3D
 ## Getting in, the camera goes from the keeper's eyes in past the open door to the seat; getting out, back again.
 ## A three-speed box with a torque curve sets the pull; `rpm` (0 idle to 1 redline) and `gear` pitch the engine sound.
 ## While the engine runs the tailpipe (`Exhaust`) breathes ChimneySmoke puffs in the cold; the tyres press tracks into
-## the yard snow (SnowTrails, where the wheel stands on a `Yard_` collider; the village lane has its own LaneTracks).
+## any ground snow in the world: the yard, the road's banks and hillside, the village lane, the town (SnowTrails.is_snow).
 
 const TOP_SPEED := 14.0        ## m/s, 50 km/h
 const REVERSE_SPEED := 4.0
@@ -27,8 +27,7 @@ const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
 const DOOR_OPEN := -1.0        ## rad, DoorL swings out (rotation.y < 0)
 const ENTER_T := 1.1             ## s for the camera to climb in (the door's open-and-shut takes 1.1)
 const LEAVE_T := 0.8
-const TRACK_STEP := 0.2         ## m a tyre rolls between dents in the yard snow
-const TYRE_W := 0.13             ## half a tyre's width
+const TRACK_STEP := 0.2         ## m a tyre rolls between presses into the snow (each presses the whole way from the last)
 const PUFF_TINT := [Color("C3C8D0"), Color("4A5368")]   ## exhaust puffs by day and after dusk (unshaded: white ones glowed like lamps at night)
 const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine loop, ignition, brake, door open and close
 
@@ -65,7 +64,8 @@ var _brk: AudioStreamPlayer3D      ## the brakes, faded out when you let go
 var _engine_on := 0.0              ## 0 off .. 1 running (fades in after the ignition)
 var _lens := {}
 var _puffs: Array[GPUParticles3D] = []   ## exhaust breath in the cold (ChimneySmoke's puffs), by day and after dusk
-var _track_at: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]   ## each tyre's last dent
+var _track_at: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]   ## each tyre's last press
+var _track_s: Array[float] = [0.0, 0.0, 0.0, 0.0]   ## how far each tyre has rolled on snow (its tread bars run on from there)
 var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local   ## material name -> the duplicated lens materials that glow
 
 
@@ -435,26 +435,27 @@ func _physics_process(dt: float) -> void:
 		_pivots[i].transform = _wheels[i].transform
 
 
-## Each tyre on the yard's snow presses a dent every TRACK_STEP it rolls (SnowTrails fills it back in with the snow).
+## Each tyre on ground snow anywhere presses a treaded groove from where it pressed last, every TRACK_STEP it rolls
+## (SnowTrails.press_tyre; the snow fills it back in). On asphalt, boards or ice it presses nothing.
 func _tracks() -> void:
 	if SnowTrails.inst == null:
 		return
 	for i in 4:
 		var w: VehicleWheel3D = _wheels[i]
-		var b := w.get_contact_body() if w.is_in_contact() else null
-		if b == null or not String(b.name).begins_with("Yard_"):
+		if not w.is_in_contact() or not SnowTrails.inst.is_snow(w.get_contact_point()):
 			_track_at[i] = Vector2.INF
 			continue
 		var p := w.get_contact_point()
 		var q := Vector2(p.x, p.z)
 		if _track_at[i] == Vector2.INF:
 			_track_at[i] = q
-		var d := q - _track_at[i]
-		if d.length() < TRACK_STEP:
 			continue
-		if d.length() < 1.0:   # one dent stretched from the last to here, so the track is a groove, not a chain of ovals
-			var m := (q + _track_at[i]) * 0.5
-			SnowTrails.inst.stamp("tyre", [[0.0, 0.0, TYRE_W, d.length() * 0.5 + TYRE_W, 0]], m.x, m.y, atan2(d.x, d.y))
+		var d := q.distance_to(_track_at[i])
+		if d < TRACK_STEP:
+			continue
+		if d < 2.0:   # (a jump is a teleport, not a skid)
+			SnowTrails.inst.press_tyre(_track_at[i], q, _track_s[i])
+		_track_s[i] += d
 		_track_at[i] = q
 
 

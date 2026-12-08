@@ -46,15 +46,10 @@ func prepare_zone() -> void:
 	var road_model: Node = $Ground/Road
 	for mi in road_model.find_children("Road_surface*", "MeshInstance3D", true, false):
 		mi.material_override = _asphalt()
-	var lane_mat := ShaderMaterial.new()
-	lane_mat.shader = preload("res://shaders/snow_road.gdshader")
-	for mi in road_model.find_children("Look_lanesnow", "MeshInstance3D", true, false):   # the village lane's packed snow, tyres press into it
-		mi.material_override = lane_mat
-	for mi in road_model.find_children("Road_lane", "MeshInstance3D", true, false):   # its collider only: Look_lanesnow is what you see
+	# the village lane's packed snow (Look_lanesnow) is ground snow like the yard's drive: SnowLook gives it the snow look and
+	# SnowTrails dents it under boots and tyres, lying on Road_lane, its collider, which is never seen
+	for mi in road_model.find_children("Road_lane", "MeshInstance3D", true, false):
 		mi.visible = false
-	if not lane_path.is_empty():
-		lane_mat.set_shader_parameter("lane_len", (lane_path.size() - 1) * 2.0)   # LanePt_* are every 2 m from the start
-		add_child(LaneTracks.new(lane_path, lane_mat))
 	for n in road_model.find_children("PropAt_*", "Node3D", true, false):
 		var parts := String(n.name).split("_")
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
@@ -495,7 +490,7 @@ func shot_list() -> Array:
 			["l_end.png", L[n - 1] + up * 2.0 + (L[n - 1] - L[n - 6]).normalized() * 6.0, L[n - 8] + up * 0.5, 5.0],
 			["l_end_in.png", L[n - 9] + up * 1.7, L[n - 1] + (L[n - 1] - L[n - 3]).normalized() * 6.0, 5.2],   # where the lane meets the village's snow
 			["l_join.png", L[0] + (L[0] - L[3]).normalized() * 9.0 + up * 5.0 + (L[3] - L[0]).cross(up).normalized() * 6.0, L[2], 5.4],   # the lookout fence runs on into the lane's
-			# with --village the autopilot has driven down by now: the tyre tracks close up (lane_tracks.gd)
+			# with --village the autopilot has driven down by now: the tyre tracks close up (SnowTrails.press_tyre)
 			["l_tracks.png", L[n / 5] + up * 1.1 + (L[n / 5 + 1] - L[n / 5 - 1]).cross(up).normalized() * 1.6, L[n / 5 + 3] + up * 0.0, 80.0],
 			["l_tracks_low.png", L[n / 2] + up * 0.45 - (L[n / 2 + 1] - L[n / 2]).normalized() * 1.5, L[n / 2 + 3], 81.0],
 			["l_tracks_down.png", L[n * 3 / 4] + up * 3.0, L[n * 3 / 4 + 5], 82.0],

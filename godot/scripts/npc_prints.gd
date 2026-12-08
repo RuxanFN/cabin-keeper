@@ -230,10 +230,11 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 	elif loc.x > -4.6 and loc.x < 4.6 and loc.z > 3.1 and loc.z < 5.35:
 		return false   # bare deck boards
 	else:
-		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, z), Vector3(x, -1.0, z)))
+		var base := _base_y(x, z)
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, base + 1.2, z), Vector3(x, base - 1.0, z)))
 		if hit.is_empty():
 			return false
-		if SnowTrails.inst and String(hit.collider.name).begins_with("Yard_"):   # the yard's snow, the drive, bay and tracks: a real dent
+		if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # ground snow anywhere (the yard, the road, the town): a real dent
 			SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc)
 			return true
 		if SnowTrails.inst:   # a fence rail, log seat or rock caught the ray: no print floating on it
@@ -261,8 +262,16 @@ func top_at(x: float, z: float) -> float:
 	var cell: Variant = ps.cell_at(loc.x, loc.z) if ps else null
 	if cell != null:
 		return _cell_y(ps, cell, loc.x, loc.z)
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 1.2, z), Vector3(x, -1.0, z)))
+	var base := _base_y(x, z)
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, base + 1.2, z), Vector3(x, base - 1.0, z)))
 	return 0.0 if hit.is_empty() else hit.position.y
+
+
+## Where to look for the ground at (x, z): the ground snow's top where the ground map knows it (the road climbs and the
+## valley drops far from the yard's level), else the yard's level.
+func _base_y(x: float, z: float) -> float:
+	var g := SnowTrails.inst.ground_at(x, z) if SnowTrails.inst else NAN
+	return 0.0 if is_nan(g) else g
 
 
 func _cell_y(ps: Node, c: Dictionary, lx: float, lz: float) -> float:
