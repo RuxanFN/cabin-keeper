@@ -17,6 +17,7 @@ Node contract (drive_car.gd):
   Windshield, RearGlass    their own meshes with UVs (u across, v up) for the snow on the glass.
   Cargo             the firewood crate's pivot (so it can rock); CargoSlot where loaded supply crates sit.
   PlateTextF/PlateTextR    the faces of the number plates, where the car's name goes.
+  SteerWheel, NeedleSpeed, NeedleFuel, DriverEye, and the GaugeFace / RadioDial / DomeLens materials: car_cabin.py.
   Body, Glass, Cabin meshes; the collider in drive_car.tscn follows BODY_PROFILE and the greenhouse below.
 """
 import bpy, bmesh, math, os, sys
@@ -311,22 +312,49 @@ for sx, nm in ((-1, 'DoorL'), (1, 'DoorR')):
 # wipers: WiperL/WiperR at the windscreen's foot and WiperRear on the rear glass. Each pivot's local Z is the glass's
 # outward normal and the blade lies along local +X, so the game sweeps a wiper by turning its pivot about local Z
 # (Godot local Y): the front ones go negative (up the glass), the rear one positive.
-def wiper(name, at, tilt, length, rest):
+WIPER_BLACK = mat('WiperMetal', 0x1C1C1E, .38)
+WIPER_BLACK.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .45
+def wiper(name, at, tilt, length, d):
+    """A wiper on its pivot, built in the pivot's own frame (local Z out of the glass, the blade along +X), so turning the
+    pivot about local Z sweeps it flat over the pane and nothing ever dips into the glass. `d` is how far the pivot stands
+    off the glass: the rubber rests on it. Hub with a nut cap, a hinged spring head, a thin arm sloping down to a hook,
+    and a claw-yoke blade (main bridge, two secondary yokes, a steel backing strip, the rubber squeegee)."""
     piv = empty(name, at, root)
-    piv.rotation_euler = (tilt, 0, rest)   # rest stays 0: a Z euler turns about the world axis, not the glass's
-    for nm, size, loc, m in (('WiperArm', (length * .55, .014, .012), (length * .27, 0, .012), CHROME),
-                             ('WiperBlade', (length, .01, .016), (length * .5 + .01, -.012, .006), DARK),
-                             ('WiperHub', (.035, .035, .03), (0, 0, .01), CHROME)):
-        o = box(nm, size, (0, 0, 0), m)
-        o.parent = piv; o.location = loc
+    piv.rotation_euler = (tilt, 0, 0)
+    L = length
+    g = -d                                     # the glass, in the pivot's frame
+    xc = L * .5 + .012                         # the blade's middle, where the arm hooks on
+    ps = [turned('WiperHub', (0, 0, g + .004), (0, 0, .014), [(0, .019), (.6, .016), (1, .013)], WIPER_BLACK, seg=14),
+          turned('WiperNut', (0, 0, .013), (0, 0, .021), [(0, .008), (1, .006)], CHROME, seg=6, smooth=False),
+          box('WiperHead', (L * .2, .017, .011), (L * .1, 0, .011), WIPER_BLACK, bevel=.003),
+          turned('WiperHinge', (L * .2 - .006, -.011, .011), (L * .2 - .006, .011, .011), [(0, .0055), (1, .0055)], WIPER_BLACK, seg=8)]
+    a0, a1 = Vector((L * .2 - .004, 0, .01)), Vector((xc, 0, g + .027))
+    ps.append(turned('WiperArm', tuple(a0), tuple(a1), [(0, .0055), (.5, .0048), (1, .0042)], WIPER_BLACK, seg=6))
+    ps.append(box('WiperHook', (.022, .008, .01), (xc, 0, g + .023), WIPER_BLACK, bevel=.002))
+    z_back, z_main, z_sec = g + .0065, g + .019, g + .013
+    ps.append(box('WiperRubber', (L, .0035, .006), (xc, 0, g + .003), DARK))             # its lip touches the glass
+    ps.append(box('WiperSpine', (L - .006, .008, .0025), (xc, 0, z_back), WIPER_BLACK))
+    ps.append(box('WiperBridge', (L * .5, .009, .004), (xc, 0, z_main), WIPER_BLACK, bevel=.0012))
+    for sx in (-1, 1):
+        ps.append(box('WiperLeg', (.006, .009, z_main - z_sec), (xc + sx * L * .25, 0, (z_main + z_sec) / 2), WIPER_BLACK))
+        yc = xc + sx * L * .25
+        ps.append(box('WiperYoke', (L * .25, .008, .0035), (yc, 0, z_sec), WIPER_BLACK, bevel=.001))
+        for k in (-1, 1):   # each yoke's claws grip the spine at its ends
+            ps.append(box('WiperClaw', (.007, .010, z_sec - z_back), (yc + k * L * .12, 0, (z_sec + z_back) / 2), WIPER_BLACK))
+    for o in ps:
+        o.parent = piv
+    j = join(name + 'Mesh', ps)
     return piv
 FT = -math.atan2(TOP - BELT, GB[1] - GT[1])       # tilt about X that puts local Z on the windscreen's outward normal
 RT = math.atan2(TOP - BELT, GT[2] - GB[2])        # ...and on the rear glass's
+def off_glass(dy, slope):   # how far a point dy (along Y) off a pane that leans `slope` (dy/dz) stands from it
+    return abs(dy) / math.sqrt(1 + slope * slope)
+FS = (GT[1] - GB[1]) / (TOP - BELT)
 for nm, x in (('WiperL', -.56), ('WiperR', -.03)):
     zf = Z0 + .035
-    wiper(nm, (x, g_front(zf) + .012, zf), FT, .40, 0)
+    wiper(nm, (x, g_front(zf) + .012, zf), FT, .40, off_glass(.012 + .03, FS))   # the pane is .03 in from the frame
 zr = Z0 + .02
-wiper('WiperRear', (0, g_rear(zr) - .012, zr), RT, .36, 0.0)
+wiper('WiperRear', (0, g_rear(zr) - .012, zr), RT, .36, off_glass(.012 + .025, (GT[2] - GB[2]) / (TOP - BELT)))
 for sx in (-1, 1):
     parts.append(turned('MirrorStalk', (sx * .78, .56, 1.0), (sx * .93, .52, 1.08), [(0, .014), (1, .012)], CHROME, seg=6))
     m = ico('Mirror', .07, (sx * .95, .52, 1.10), PAINT, scale=(1.0, .45, .75), sub=2); parts.append(m)
@@ -382,21 +410,9 @@ parts.append(box('SpareMount', (.12, .14, .12), (0, REAR_Y - .03, SP[2]), DARK))
 parts.append(box('GateHandle', (.16, .03, .025), (0, REAR_Y - .02, .9), CHROME, bevel=.008))
 parts.append(box('FuelCap', (.012, .09, .09), (HW + .006, -1.45, .80), CHROME))
 
-# ---------------------------------------------------------------- inside: seats, wheel, dash (seen through the glass)
-DRV = -.36
-cabin.append(plump('Dash', (1.42, .26, .12), (0, g_front(BELT) - .12, BELT + .05), INT, crown=.01, bevel=.03, cuts=2))
-cabin.append(turned('Gauge', (DRV, g_front(BELT) - .23, 1.07), (DRV, g_front(BELT) - .25, 1.08), [(0, .05), (1, .05)], CREAM, seg=12))
-cabin.append(turned('Column', (DRV, g_front(BELT) - .18, 1.05), (DRV, .12, 1.14), [(0, .025), (1, .02)], DARK, seg=8))
-cabin.append(torus('SteeringWheel', .15, .017, (DRV, .10, 1.16), DARK, rot=(math.radians(-62), 0, 0), seg=18, ring=6))
-cabin.append(box('Spoke', (.28, .02, .015), (DRV, .10, 1.16), DARK, rot=(math.radians(-62), 0, 0)))
-for x in (DRV, -DRV):
-    cabin.append(plump('SeatBack', (.46, .12, .30), (x, -.42, 1.13), SEAT, crown=.025, bevel=.03, rot=(math.radians(-10), 0, 0), cuts=2))
-    cabin.append(plump('Headrest', (.26, .09, .11), (x, -.46, 1.35), SEAT, crown=.015, bevel=.025, cuts=2))
-    cabin.append(plump('SeatBase', (.46, .40, .06), (x, -.22, BELT + .025), SEAT, crown=.02, bevel=.025, cuts=2))
-cabin.append(plump('RearBench', (1.30, .13, .27), (0, -1.22, 1.12), SEAT2, crown=.025, bevel=.03, rot=(math.radians(-8), 0, 0), cuts=2))
-cabin.append(plump('RearBase', (1.30, .40, .06), (0, -1.0, BELT + .025), SEAT2, crown=.02, bevel=.025, cuts=2))
-cabin.append(plump('Blanket', (.5, .36, .05), (.28, -1.0, BELT + .07), mat('CarBlanket', 0x3E6B55, .9), crown=.03, bevel=.02, rot=(0, 0, .25), cuts=2))
-cabin.append(box('Mirror', (.2, .03, .05), (0, g_front(1.42) - .06, 1.40), DARK))
+# ---------------------------------------------------------------- inside: a cabin to sit in (car_cabin.py)
+DRV = -.36                        # the driver's seat centre (left-hand drive)
+exec(open(os.path.join(HERE, 'car_cabin.py'), encoding='utf8').read())
 
 # ---------------------------------------------------------------- roof rack with a crate of firewood and two skis
 RZ = TOP + .075
@@ -515,15 +531,26 @@ if PREVIEW:
     ground = box('PreviewGround', (12, 12, .02), (0, 0, -.01), SNOW)
     views = {'front34': (4.6, 6.0, 2.4), 'side': (-7.4, 0, 1.3), 'rear34': (-4.6, -6.0, 2.6), 'top': (3.2, -2.4, 6.5),
              'wheel': (-2.4, 2.9, .8), 'door': (-3.2, .2, 2.0), 'hood': (1.8, 4.2, 2.4), 'wipers': (.6, 2.6, 2.1),
-             'rearwiper': (.9, -3.4, 1.6), 'engine': (.75, 2.25, 1.75), 'engine2': (-1.1, 1.6, 1.35), 'engine3': (.2, 1.95, 1.35)}
-    targets = {'wheel': (-.8, 1.2, .45), 'door': (-.4, -.2, 1.0), 'hood': (0, 1.1, .7), 'wipers': (-.2, .3, 1.2), 'rearwiper': (0, -1.7, 1.2), 'engine': (0, 1.12, .72), 'engine2': (0, 1.15, .7), 'engine3': (0, 1.42, .72)}
+             'rearwiper': (.9, -3.4, 1.6), 'engine': (.75, 2.25, 1.75), 'engine2': (-1.1, 1.6, 1.35), 'engine3': (.2, 1.95, 1.35),
+             'cockpit': (-.36, -.36, 1.27), 'cockpit_wide': (.3, -1.3, 1.4), 'dash': (.1, -.25, 1.15), 'cabin_top': (0, -.5, 1.44), 'dials': (-.35, .08, 1.02), 'wipers_up': (.6, 2.6, 2.1), 'wipers_side': (-1.4, .9, 1.35), 'wipers_in': (-.36, -.36, 1.27)}
+    targets = {'wheel': (-.8, 1.2, .45), 'door': (-.4, -.2, 1.0), 'hood': (0, 1.1, .7), 'wipers': (-.2, .3, 1.2), 'rearwiper': (0, -1.7, 1.2), 'engine': (0, 1.12, .72), 'engine2': (0, 1.15, .7), 'engine3': (0, 1.42, .72),
+               'cockpit': (-.36, 1.0, 1.08), 'cockpit_wide': (-.3, .4, .95), 'dash': (-.2, .3, .9), 'cabin_top': (0, -.45, .4), 'dials': (-.35, .27, .905), 'wipers_up': (-.2, .3, 1.2), 'wipers_side': (-.4, .3, 1.15), 'wipers_in': (-.2, .6, 1.2)}
+    WIPER_REST = {wn: tuple(bpy.data.objects[wn].rotation_euler) for wn in ('WiperL', 'WiperR', 'WiperRear')}
     for k, loc in views.items():
         cam.location = loc
         tg = Vector(targets.get(k, (0, 0, .85)))
         cam.rotation_euler = (tg - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         if k == 'door': doors['DoorL'].rotation_euler = (0, 0, -1.0)
+        if k.startswith('wipers_'):
+            for wn, sg in (('WiperL', -1), ('WiperR', -1), ('WiperRear', 1)):
+                w = bpy.data.objects[wn]; w.rotation_euler = (w.rotation_euler.x, 0, 0)
+                bpy.context.view_layer.update()
+                w.matrix_world = w.matrix_world @ Matrix.Rotation(sg * (1.5 if k != 'wipers_side' else .7), 4, 'Z')
+        cam.data.lens = 24 if k == 'wipers_in' else 18 if k.startswith('cockpit') or k in ('dash', 'cabin_top') else 50
         if k.startswith('engine') or k == 'hood': hood.rotation_euler = (1.0, 0, 0)
         sc.render.filepath = os.path.join(PREVIEW, 'car_' + k + '.png'); bpy.ops.render.render(write_still=True)
+        for wn in ('WiperL', 'WiperR', 'WiperRear'):
+            w = bpy.data.objects[wn]; w.rotation_euler = WIPER_REST[wn]
         doors['DoorL'].rotation_euler = (0, 0, 0); hood.rotation_euler = (0, 0, 0)
     kill(ground)
 

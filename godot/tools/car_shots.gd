@@ -86,16 +86,8 @@ func _ready() -> void:
 	await _shot(cam, car, Vector3(-1.1, 1.35, -1.6), Vector3(0, 0.7, -1.15), "car_engine_side.png")
 	await _shot(cam, car, Vector3(0.42, 1.2, -1.6), Vector3(0.05, 0.74, -1.05), "car_engine_close.png")
 	parts.set_hood(false, true)
-	parts.glass_snow = 0.75
-	parts.fresh = 0.15
-	parts.old = 0.75
-	for w in parts._wipers:
-		w.node.basis = w.rest * Basis(Vector3.UP, w.sign * w.span * 0.55)
-	for m in parts._mats:
-		m.set_shader_parameter("snow", 0.75)
-		m.set_shader_parameter("fresh", 0.15)
-		m.set_shader_parameter("old", 0.75)
-		m.set_shader_parameter("sweep", 0.55 * float(m.get_shader_parameter("span")))
+	parts.dust(0.75)
+	parts.sweep_to(0.55)
 	set_process(false)
 	parts.set_process(false)
 	await _shot(cam, car, Vector3(0.7, 2.1, -3.4), Vector3(0, 1.2, -0.6), "car_wipers.png")

@@ -1,0 +1,138 @@
+extends Node
+## Dev helper: `godot --path godot -- --road --cockpit-shots <existing dir> [--hour 21]` lets the autopilot drive the road
+## from the driver's seat and saves the first-person view: climbing in, sat at the bay, then on the move (bends, the
+## straight), with snow on the glass mid-wipe, a look out of the side window, and the chase view (V). Writes
+## cockpit_sheet.png (all at half size) and prints what the wheel, the dials and the head are doing, then quits.
+
+var dir := ""
+var _sheet: Image
+var _n := 0
+var _steer = null   ## held each physics frame for the mitten close-ups (the car eases its own steering back)
+var _car: VehicleBody3D
+
+
+func _physics_process(_dt: float) -> void:
+	if _steer != null and _car != null:
+		_car.steering = _steer
+
+
+func _snap(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var car: VehicleBody3D = get_tree().get_first_node_in_group("player_car")
+	var ck: CarCockpit = car.cockpit
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(dir.path_join(name))
+	if OS.get_cmdline_user_args().has("--snow-map"):   # the windscreen's depth map beside the shot, white = 1.4 deep
+		var pn: CarParts.Pane = car.parts._panes[0]
+		var dm := Image.create(pn.res.x, pn.res.y, false, Image.FORMAT_L8)
+		for i in pn.depth.size():
+			dm.set_pixel(i % pn.res.x, i / pn.res.x, Color.from_hsv(0, 0, clampf(pn.depth[i] / 1.4, 0, 1)))
+		dm.save_png(dir.path_join(name.replace(".png", "_map.png")))
+	img.convert(Image.FORMAT_RGBA8)
+	img.resize(640, 360)
+	_sheet.blit_rect(img, Rect2i(0, 0, 640, 360), Vector2i((_n % 3) * 640, (_n / 3) * 360))
+	_n += 1
+	print("saved %s  v %.1f m/s  steer %.2f  wheel %.0f deg  speed dial %.2f  fuel %.2f  head %s  frost %.2f mist %.2f" % [name,
+		car.forward_speed(), car.steering, rad_to_deg(car.steering / car.STEER_MAX * CarCockpit.WHEEL_TURN), ck._speed_k, ck._fuel_k,
+		ck._head, ck.frost, ck.mist])
+	print("  fan snow %.2f  rest of glass %.2f  strokes %d  wiping %s" % [car.parts.fresh, car.parts.glass_snow, car.parts.strokes, car.parts.wiping])
+	for i in ck.arms.size():
+		var ar: Node3D = ck.arms[i]
+		print("  arm %d at %s  sleeve %s  to elbow %s  det %.2f" % [i, car.to_local(ar.global_position), (car.global_basis.inverse() * ar.global_basis.z).normalized(),
+			(CarCockpit.ELBOW[i] - car.to_local(ar.global_position)).normalized(), ar.global_basis.determinant()])
+
+
+func _ready() -> void:
+	_sheet = Image.create(640 * 3, 360 * 4 if not "--mitts" in OS.get_cmdline_user_args() else 360 * 4, false, Image.FORMAT_RGBA8)
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if c.get_parent() is not Hands and not "--with-hud" in OS.get_cmdline_user_args():
+			c.visible = false
+	var car: VehicleBody3D = get_tree().get_first_node_in_group("player_car")
+	if not "--road" in OS.get_cmdline_user_args():
+		await _at_inn(car)
+		return
+	var t0 := 0.0
+	for s in [[0.55, "fp_climb_in.png"], [2.4, "fp_seated.png"], [9.0, "fp_drive_a.png"], [15.0, "fp_drive_b.png"], [21.0, "fp_drive_c.png"]]:
+		await get_tree().create_timer(s[0] - t0).timeout
+		t0 = s[0]
+		await _snap(s[1])
+	# the glass starts clear: drive on until the snow in the fans builds up and the wipers come on by themselves
+	var waited := 0.0
+	var built := false
+	while not car.parts.wiping and waited < 90.0:
+		if not built and car.parts.fresh > CarParts.WIPE_AT * 0.85:
+			built = true
+			await _snap("fp_built_up.png")
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+	print("wipers came on after %.1f s more driving" % waited)
+	await get_tree().create_timer(0.6).timeout
+	await _snap("fp_wipe_mid.png")
+	await get_tree().create_timer(2.4).timeout
+	await _snap("fp_wipers.png")
+	car._look = Vector2(1.2, 0.15)   # a glance out of the passenger window
+	car._look_idle = 0.0
+	await get_tree().create_timer(0.05).timeout
+	await _snap("fp_look.png")
+	car._look = Vector2.ZERO
+	await get_tree().create_timer(3.0).timeout
+	await _snap("fp_drive_d.png")
+	car._set_view(false)
+	await get_tree().create_timer(1.0).timeout
+	await _snap("chase.png")
+	_sheet.save_png(dir.path_join("cockpit_sheet.png"))
+	get_tree().quit()
+
+
+## At the inn, as a player would: walk up, E, wait for the engine, hold W, steer a little. Prints what the car does.
+func _at_inn(car: VehicleBody3D) -> void:
+	await get_tree().create_timer(3.0).timeout
+	var pl: Node3D = get_tree().get_first_node_in_group("player")
+	pl.global_position = car.to_global(Vector3(-1.6, 0.15, 0.55))
+	await get_tree().physics_frame
+	car.interact(pl)
+	for i in 8:
+		await get_tree().create_timer(0.5).timeout
+		_state(car, "in %.1f s" % ((i + 1) * 0.5))
+	if "--mitts" in OS.get_cmdline_user_args():
+		await _mitts(car)
+		return
+	await _snap("inn_seated.png")
+	Input.action_press("forward")
+	for i in 8:
+		await get_tree().create_timer(0.5).timeout
+		_state(car, "W %.1f s" % ((i + 1) * 0.5))
+	await _snap("inn_pull_away.png")
+	Input.action_release("forward")
+	_sheet.save_png(dir.path_join("cockpit_sheet.png"))
+	get_tree().quit()
+
+
+func _state(car: VehicleBody3D, t: String) -> void:
+	print("%s: v %.2f engine_on %.2f stalled %s drive_k %.2f force %.0f brake %.1f gear %d driving %s blend %s" % [t, car.forward_speed(),
+		car._engine_on, car.trip.stalled, car.drive_k, car.get_node("BL").engine_force, car.get_node("BL").brake, car.gear, car.driving, car._blend.keys()])
+
+
+## `--inn --cockpit-shots <dir> --mitts`: the mittens on the rim up close, from the seat, from beside the wheel and from
+## the windscreen side, straight and at half lock either way.
+func _mitts(car: VehicleBody3D) -> void:
+	var ck: CarCockpit = car.cockpit
+	var cam := Camera3D.new()
+	cam.near = 0.01
+	cam.fov = 40
+	add_child(cam)
+	var w := ck.wheel.global_position
+	DirAccess.make_dir_recursive_absolute(dir)
+	_car = car
+	for st in [0.0, 0.32, -car.STEER_MAX]:
+		_steer = st
+		for f in 8:
+			await get_tree().physics_frame
+		for v in [["seat", car.to_global(ck.eye), 0], ["left", car.to_global(Vector3(-0.85, 1.15, 0.05)), 0], ["right", car.to_global(Vector3(0.15, 1.2, 0.05)), 0], ["front", car.to_global(Vector3(-0.36, 1.25, -0.42)), 0]]:
+			cam.look_at_from_position(v[1], w)
+			cam.current = true
+			for f in 3:   # let the new camera's frames reach the screen
+				await RenderingServer.frame_post_draw
+			await _snap("mitt_%s_%d.png" % [v[0], roundi(st * 100)])
+	_sheet.save_png(dir.path_join("cockpit_sheet.png"))
+	get_tree().quit()

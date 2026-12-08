@@ -1,0 +1,231 @@
+class_name CarCockpit
+extends Node3D
+## The driver's seat of the keeper's car (first-person drive), a child of drive_car made in its `_ready`. The cabin is
+## `blender/car_cabin.py`: `SteerWheel` turns with the steering and carries the keeper's mittens (the same arms as on foot,
+## `Hands._make_arm`, gripped at ten to two and re-aimed at the shoulders every frame), `NeedleSpeed`/`NeedleFuel` read
+## the speed and the tank, the dials and the radio window glow amber after dusk, and `DriverEye` is where the head sits.
+## The head rides the car on a soft spring (it lags a little on bumps, nods under the brakes, leans out of a turn) and keeps
+## only part of the body's pitch and roll, so the road stays steady. The windscreen frosts at the edges while the car is
+## parked and mists up inside when you get in; the heater clears both once the engine runs (car_glass.gdshader).
+
+const RIM_R := 0.175             ## car_cabin.py RIM_R
+const WHEEL_TURN := 1.3          ## rad the wheel turns at full lock
+const GRIPS := [150.0, 30.0]     ## degrees round the rim from three o'clock: the left mitten at ten, the right at two
+const ELBOW := [Vector3(-0.74, 0.72, 0.22), Vector3(0.02, 0.72, 0.22)]   ## car-local, low by the keeper's sides: the forearms come up from below the view
+const FOLLOW := 0.45             ## share of the wheel's turn the mittens go round with; the rest the rim slides through them (push-pull)
+const GRIP_ARC := Vector2(26.0, 154.0)   ## degrees: the mittens stay on the rim's top arc, clear of the spokes at three and nine
+const WRIST := 0.55              ## the rim runs straight along the fist's handle axis; the forearm points at the elbow as far as that allows
+const FIST := Vector3(0, -0.018, -0.004)   ## where the handle runs through the grip mitten (keeper_arms.mitt_grip C), arm-local at scale 1
+const ARM_K := 1.15              ## about life size (the arm models are drawn small; on foot they are 1.7 in the view layer)
+const SPEED_SWEEP := -4.712389   ## rad (270 degrees clockwise) from 0 to DIAL_KMH
+const DIAL_KMH := 80.0
+const FUEL_SWEEP := -2.094395    ## rad (120 degrees) from E to F
+const FUEL := 0.72               ## how full the tank reads
+const STABLE := 0.6              ## share of the car's pitch and roll the head keeps (the rest it holds level)
+const HEAD_K := 90.0             ## the head's spring (about 1.5 Hz) and damping
+const HEAD_C := 16.0
+const HEAD_G := Vector3(0.3, 0.22, 0.4)   ## how far the head lags each axis of acceleration
+const HEAD_MAX := 0.045          ## m
+const FOV := 72.0
+const VIA := Vector3(-1.2, 1.3, 0.2)   ## car-local: in through the side window, behind the open door, on the way to the seat
+const AMBER := Color(1.0, 0.62, 0.28)
+const FROST_RUN := 0.3           ## the heater keeps the edge frost down to this
+
+var car: VehicleBody3D
+var model: Node3D
+var wheel: Node3D
+var cam: Camera3D
+var eye := Vector3(-0.36, 1.27, 0.36)   ## car-local, from DriverEye
+var arms: Array[Node3D] = []
+var frost := 1.0                 ## edge frost on the glass, 0..1 (a night parked: full)
+var mist := 0.0                  ## breath on the inside of the windscreen, 0..1
+var dome := 0.0                  ## the dome light, 0..1 (drive_car lights it while you climb in or out after dark)
+var _wheel_rest: Basis
+var _needles := {}               ## name -> [node, rest]
+var _speed_k := 0.0
+var _fuel_k := 0.0
+var _glow := 0.0
+var _mats := {}                  ## GaugeFace / RadioDial / DomeLens -> [duplicated materials]
+var _lamp: OmniLight3D
+var _dome_lamp: OmniLight3D
+var _last_v := Vector3.ZERO
+var _acc := Vector3.ZERO         ## the car's acceleration, car-local, smoothed
+var _head := Vector3.ZERO
+var _head_v := Vector3.ZERO
+var _t := 0.0
+
+
+func _ready() -> void:
+	car = get_parent()
+	model = car.get_node("Model")
+	wheel = model.find_child("SteerWheel")
+	if wheel:
+		_wheel_rest = wheel.basis
+	for n in ["NeedleSpeed", "NeedleFuel"]:
+		var nd: Node3D = model.find_child(n)
+		if nd:
+			_needles[n] = [nd, nd.basis]
+	var e: Node3D = model.find_child("DriverEye")
+	if e:
+		eye = car.global_transform.affine_inverse() * e.global_position
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if m and m.resource_name in ["GaugeFace", "RadioDial", "DomeLens"]:
+				m = m.duplicate()
+				m.emission_enabled = true
+				m.emission = AMBER if m.resource_name != "DomeLens" else Color(1, 0.88, 0.66)
+				m.emission_energy_multiplier = 0.0
+				m.disable_receive_shadows = m.resource_name == "GaugeFace"   # the bezel's shadow made the dials scowl
+				mi.set_surface_override_material(s, m)
+				_mats.get_or_add(m.resource_name, []).append(m)
+	cam = Camera3D.new()
+	cam.top_level = true
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed every frame from the car's interpolated transform
+	cam.fov = FOV
+	cam.near = 0.03                # the mittens on the wheel are close
+	add_child(cam)
+	_numerals("DialSpeed", 0.064, 225.0, -45.0, ["0", "20", "40", "60", "80"], "KM/H")
+	_numerals("DialFuel", 0.042, 150.0, 30.0, ["E", "", "F"], "FUEL")
+	_lamp = OmniLight3D.new()      # the dials' own glow on the dash, the wheel and the mittens
+	_lamp.light_color = AMBER
+	_lamp.omni_range = 0.55
+	_lamp.light_energy = 0.0
+	_lamp.position = eye + Vector3(0, -0.3, -0.5)
+	add_child(_lamp)
+	_dome_lamp = OmniLight3D.new()
+	_dome_lamp.light_color = Color(1, 0.86, 0.62)
+	_dome_lamp.omni_range = 1.6
+	_dome_lamp.light_energy = 0.0
+	_dome_lamp.position = Vector3(0, 1.38, 0.62)
+	add_child(_dome_lamp)
+
+
+## Painted numerals round a dial, in the game's pixel font, and a small word under the hub. `r` is the dial's radius,
+## a0..a1 its sweep in degrees (anticlockwise from three o'clock, as car_cabin.py draws the ticks).
+func _numerals(dial: String, r: float, a0: float, a1: float, marks: Array, word: String) -> void:
+	var d: Node3D = model.find_child(dial)
+	if d == null:
+		return
+	var font := UiStyle.font(UiStyle.PIXEL, 32)
+	for i in marks.size() + 1:
+		var t: String = word if i == marks.size() else marks[i]
+		if t == "":
+			continue
+		var l := Label3D.new()
+		l.font = font
+		l.font_size = 32
+		l.outline_size = 0
+		l.modulate = Color(0.16, 0.12, 0.1)
+		l.shaded = true
+		l.double_sided = false
+		l.pixel_size = r * (0.004 if i == marks.size() else 0.0068)   # about a fifth of the radius tall (32 px of font)
+		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var at := Vector3(0, 0, r * 0.42)   # the word: under the hub
+		if i < marks.size():
+			var a := deg_to_rad(lerpf(a0, a1, float(i) / (marks.size() - 1)))
+			at = Vector3(cos(a), 0, -sin(a)) * r * 0.6
+		l.basis = Basis(Vector3.RIGHT, -PI / 2)   # lying on the face (the dial's Godot +Y), upright along its -Z
+		l.position = at + Vector3.UP * 0.0006
+		d.add_child(l)
+
+
+## The keeper's mittens, the same arms as on foot, made once the keeper first gets in (they need the player's Hands).
+func build_arms(p: Node3D) -> void:
+	if not arms.is_empty() or wheel == null or not ("hands" in p) or p.hands == null:
+		return
+	for i in 2:
+		var a: Node3D = p.hands._make_arm({"pose": "grip", "at": Vector3.ZERO, "dir": Vector3.BACK, "scale": ARM_K}, i == 0)
+		if a == null:
+			return
+		for mi in a.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		wheel.add_child(a)
+		arms.append(a)
+	_grip()
+
+
+func set_shown(on: bool) -> void:
+	for a in arms:
+		a.visible = on
+
+
+## Where the head is this frame, from the car's interpolated transform and the mouse look (yaw, pitch as drive_car keeps it).
+func head(xf: Transform3D, look: Vector2) -> Transform3D:
+	var fwd := -xf.basis.z
+	var level := Basis(Vector3.UP, atan2(-fwd.x, -fwd.z))
+	var b := level.slerp(xf.basis.orthonormalized(), STABLE)
+	var nod := clampf(-_acc.z * 0.004, -0.035, 0.035)      # a little forward under the brakes, back as she pulls away
+	var lean := clampf(_acc.x * 0.004, -0.03, 0.03)        # out of the turn
+	var yaw := clampf(look.x, -1.9, 1.9) + car.steering * 0.25   # a glance into the bend
+	var pitch := clampf(-look.y, -0.85, 0.35) + nod
+	return Transform3D(b * Basis.from_euler(Vector3(pitch, yaw, lean)), xf * (eye + _head))
+
+
+func _physics_process(dt: float) -> void:
+	var v := car.linear_velocity
+	var a := car.global_basis.inverse() * ((v - _last_v) / dt)
+	_last_v = v
+	_acc = _acc.lerp(a, 1.0 - exp(-8.0 * dt))
+	_head_v += (-_head * HEAD_K - _head_v * HEAD_C - _acc * HEAD_G) * dt
+	_head += _head_v * dt
+	if _head.length() > HEAD_MAX:
+		_head = _head.normalized() * HEAD_MAX
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	if wheel:
+		wheel.basis = _wheel_rest * Basis(Vector3.UP, car.steering / car.STEER_MAX * WHEEL_TURN)   # +: left, anticlockwise as the driver sees it
+	_grip()
+	var running: bool = car._engine_on > 0.0
+	var kmh := absf(car.forward_speed()) * 3.6
+	_speed_k = lerpf(_speed_k, clampf(kmh / DIAL_KMH, 0.0, 1.0), 1.0 - exp(-6.0 * dt))
+	var flutter := sin(_t * 37.0) * 0.004 * clampf(_speed_k * 4.0, 0.0, 1.0)   # a cable-driven needle never sits quite still
+	var slosh := clampf(-_acc.x * 0.01, -0.05, 0.05)
+	_fuel_k = move_toward(_fuel_k, (FUEL + slosh) if running else 0.0, dt * 0.5)   # rises with the ignition, drops at off
+	_needle("NeedleSpeed", SPEED_SWEEP * (_speed_k + flutter))
+	_needle("NeedleFuel", FUEL_SWEEP * _fuel_k)
+	_glow = move_toward(_glow, 1.0 if car.lights_on and running else 0.0, dt * 2.0)
+	for m in _mats.get("GaugeFace", []):
+		m.emission = Color(0.95, 0.9, 0.78).lerp(AMBER, _glow)   # by day a touch of light through the cream dial, so it reads in the cabin's shade
+		m.emission_energy_multiplier = 0.12 + 0.4 * _glow
+	var radio: bool = car.trip != null and car.trip.radio_i > 0
+	for m in _mats.get("RadioDial", []):
+		m.emission_energy_multiplier = (1.2 if radio else 0.0) * maxf(_glow, 0.35)
+	_lamp.light_energy = 0.12 * _glow
+	for m in _mats.get("DomeLens", []):
+		m.emission_energy_multiplier = 2.0 * dome
+	_dome_lamp.light_energy = 0.5 * dome
+	# the heater clears the frost and the mist; parked, the frost creeps back over a few minutes
+	frost = move_toward(frost, FROST_RUN if running else 1.0, dt / (40.0 if running else 300.0))
+	mist = move_toward(mist, 0.0, dt / (22.0 if running else 240.0))
+	if car.parts:
+		for m in car.parts._mats:
+			m.set_shader_parameter("frost", frost)
+			m.set_shader_parameter("mist", mist)
+
+
+func _needle(n: String, a: float) -> void:
+	if _needles.has(n):
+		_needles[n][0].basis = _needles[n][1] * Basis(Vector3.UP, a)
+
+
+## Each mitten balled round the rim (the rim runs along the fist's handle axis, FIST), thumb along the rim toward twelve,
+## the forearm re-aimed at its elbow (Hands._grip_frame, as the axe's arm does). The mittens go round with part of the
+## wheel's turn and the rim slides through them for the rest, so an arm never hangs across the dials.
+func _grip() -> void:
+	if arms.is_empty():
+		return
+	var to_wheel := (car.global_transform.affine_inverse() * wheel.global_transform).affine_inverse()
+	var turn: float = car.steering / car.STEER_MAX * WHEEL_TURN
+	for i in arms.size():
+		var a := deg_to_rad(clampf(GRIPS[i] - rad_to_deg(turn) * (1.0 - FOLLOW), GRIP_ARC.x, GRIP_ARC.y))
+		var g := Vector3(cos(a), 0, -sin(a)) * RIM_R   # the pivot's local axes: Blender's (x, y, z) are Godot's (x, -z, y)
+		var up := Vector3(sin(a), 0, cos(a)) if i == 0 else Vector3(-sin(a), 0, -cos(a))   # along the rim toward twelve
+		var el: Vector3 = to_wheel * (ELBOW[i] as Vector3)
+		var left := i == 0
+		var q := Quaternion(Hands._grip_frame(-up if left else up, el - g, WRIST))   # thumbs toward twelve (the left arm is a mirror)
+		var b := Basis(q) * Basis.from_scale(Vector3(-ARM_K if left else ARM_K, ARM_K, ARM_K))
+		arms[i].basis = b
+		arms[i].position = g - b * FIST
