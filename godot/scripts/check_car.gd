@@ -71,12 +71,19 @@ func _drive() -> String:
 	var spin := absf(w.get_rpm()) * TAU / 60.0 * w.wheel_radius
 	if absf(spin - v) > v * 0.2:
 		return "the rear wheel turns at %.1f m/s of road speed, the car goes %.1f" % [spin, v]
+	var ck: CarCockpit = _car.cockpit
+	var pl := get_tree().get_first_node_in_group("player")   # the bare rider has no mittens: sit the real keeper's at the wheel
+	if pl:
+		ck.build_arms(pl)
+		ck.set_shown(true)
 	Input.action_press("left")
 	await _secs(3.5, true)
-	var ck: CarCockpit = _car.cockpit
 	var turned := ck.wheel.basis.get_rotation_quaternion().angle_to(ck._wheel_rest.get_rotation_quaternion())
 	if turned < 0.3 or ck._speed_k < 0.3:
 		return "from the driver's seat, full lock turned the wheel %.2f rad and the speedometer read %.2f" % [turned, ck._speed_k]
+	var why := _driver_ok(ck)
+	if why != "":
+		return why
 	Input.action_release("left")
 	if _car._puffs.is_empty() or not _car._puffs.any(func(pf): return pf.emitting):
 		return "the tailpipe gave no exhaust puffs with the engine running"
@@ -109,6 +116,29 @@ func _drive() -> String:
 	if ck.model.find_child("DialSpeed").get_child_count() == 0 or (ck.model.find_child("DialSpeed").get_child(0) as Label3D).text == "":
 		return "the speedometer has no numerals"
 	print("car check ok: %.1f m/s, lean %.1f, tail slip %.1f, brake dive %.1f degrees, wheel %.2f rad at lock" % [v, _max_roll, _max_slip, _max_dive, turned])
+	return ""
+
+
+## The seated keeper at full lock: both mittens closed round the rim, each parka upper arm meeting its sleeve at the
+## elbow, the soles on the floor and the knees under the wheel.
+func _driver_ok(ck: CarCockpit) -> String:
+	if ck.driver == null or not ck.driver.visible or ck.arms.size() != 2:
+		return "no keeper sat at the wheel"
+	if ck.cam.current and ck.driver.head.visible:
+		return "the driver's own head shows in the first-person view"
+	for i in 2:
+		var a := ck.arms[i]
+		var g := a.position + a.basis * CarCockpit.FIST
+		if absf(Vector2(g.x, g.z).length() - CarCockpit.RIM_R) > 0.004 or absf(g.y) > 0.004:
+			return "mitten %d is off the rim (%.3f m from its centre line)" % [i, absf(Vector2(g.x, g.z).length() - CarCockpit.RIM_R) + absf(g.y)]
+		var sleeve := a.global_transform * Vector3(0, 0, CarCockpit.FORE)
+		var gap := sleeve.distance_to(ck.driver.elbows[i].global_position)
+		if gap > 0.02:
+			return "arm %d: the upper arm misses the sleeve by %.3f m at the elbow" % [i, gap]
+		var sole := _car.to_local(ck.driver.knees[i].global_transform * Vector3(0, -CarCockpit.SHIN, 0))
+		var knee := _car.to_local(ck.driver.knees[i].global_position)
+		if sole.y < 0.42 or sole.y > 0.5 or knee.y > 0.76:
+			return "leg %d: sole at %.2f m, knee at %.2f m (floor .42, the rim's bottom .85)" % [i, sole.y, knee.y]
 	return ""
 
 

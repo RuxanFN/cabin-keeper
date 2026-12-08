@@ -37,14 +37,18 @@ func _snap(name: String) -> void:
 		car.forward_speed(), car.steering, rad_to_deg(car.steering / car.STEER_MAX * CarCockpit.WHEEL_TURN), ck._speed_k, ck._fuel_k,
 		ck._head, ck.frost, ck.mist])
 	print("  fan snow %.2f  rest of glass %.2f  strokes %d  wiping %s" % [car.parts.fresh, car.parts.glass_snow, car.parts.strokes, car.parts.wiping])
+	if ck.driver:
+		print("  elbows %s %s  knees %s %s  soles %s %s" % [car.to_local(ck.driver.elbows[0].global_position), car.to_local(ck.driver.elbows[1].global_position),
+			car.to_local(ck.driver.knees[0].global_position), car.to_local(ck.driver.knees[1].global_position),
+			car.to_local(ck.driver.knees[0].global_transform * Vector3(0, -0.34, 0)), car.to_local(ck.driver.knees[1].global_transform * Vector3(0, -0.34, 0))])
 	for i in ck.arms.size():
 		var ar: Node3D = ck.arms[i]
 		print("  arm %d at %s  sleeve %s  to elbow %s  det %.2f" % [i, car.to_local(ar.global_position), (car.global_basis.inverse() * ar.global_basis.z).normalized(),
-			(CarCockpit.ELBOW[i] - car.to_local(ar.global_position)).normalized(), ar.global_basis.determinant()])
+			(ck._shoulder(i) - car.to_local(ar.global_position)).normalized(), ar.global_basis.determinant()])
 
 
 func _ready() -> void:
-	_sheet = Image.create(640 * 3, 360 * 4 if not "--mitts" in OS.get_cmdline_user_args() else 360 * 4, false, Image.FORMAT_RGBA8)
+	_sheet = Image.create(640 * 3, 360 * 5 if not "--mitts" in OS.get_cmdline_user_args() else 360 * 6, false, Image.FORMAT_RGBA8)
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		if c.get_parent() is not Hands and not "--with-hud" in OS.get_cmdline_user_args():
 			c.visible = false
@@ -78,6 +82,10 @@ func _ready() -> void:
 	car._look_idle = 0.0
 	await get_tree().create_timer(0.05).timeout
 	await _snap("fp_look.png")
+	car._look = Vector2(-0.35, 0.85)   # down at your own lap, the gear lever and the cocoa
+	car._look_idle = 0.0
+	await get_tree().create_timer(0.05).timeout
+	await _snap("fp_lap.png")
 	car._look = Vector2.ZERO
 	await get_tree().create_timer(3.0).timeout
 	await _snap("fp_drive_d.png")
@@ -152,8 +160,13 @@ func _mitts(car: VehicleBody3D) -> void:
 		_steer = st
 		for f in 8:
 			await get_tree().physics_frame
-		for v in [["seat", car.to_global(ck.eye), 0], ["left", car.to_global(Vector3(-0.85, 1.15, 0.05)), 0], ["right", car.to_global(Vector3(0.15, 1.2, 0.05)), 0], ["front", car.to_global(Vector3(-0.36, 1.25, -0.42)), 0]]:
-			cam.look_at_from_position(v[1], w)
+		var views := [["seat", car.to_global(ck.eye), w], ["left", car.to_global(Vector3(-0.85, 1.15, 0.05)), w], ["right", car.to_global(Vector3(0.15, 1.2, 0.05)), w], ["front", car.to_global(Vector3(-0.36, 1.25, -0.42)), w]]
+		if st == 0.0:   # the seated keeper: your lap, from the passenger seat, the feet at the pedals, the door side
+			views += [["lap", car.to_global(ck.eye), car.to_global(Vector3(-0.36, 0.55, -0.05))], ["passenger", car.to_global(Vector3(0.36, 1.2, 0.35)), car.to_global(Vector3(-0.36, 0.85, 0.15))],
+				["feet", car.to_global(Vector3(0.05, 0.78, 0.2)), car.to_global(Vector3(-0.36, 0.5, -0.12))], ["console", car.to_global(Vector3(0.2, 1.15, 0.2)), car.to_global(Vector3(0, 0.55, 0.3))],
+				["door", car.to_global(Vector3(-0.1, 1.2, 0.45)), car.to_global(Vector3(-0.75, 0.72, 0.05))], ["chase_side", car.to_global(Vector3(-2.2, 1.4, 0.3)), car.to_global(Vector3(-0.36, 1.0, 0.3))]]
+		for v in views:
+			cam.look_at_from_position(v[1], v[2])
 			cam.current = true
 			for f in 3:   # let the new camera's frames reach the screen
 				await RenderingServer.frame_post_draw

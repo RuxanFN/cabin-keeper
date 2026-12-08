@@ -154,7 +154,8 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   while the driver's-seat camera is current). The engine bay and hood underside are `CarBay` grey, not black.
   L in the car switches the cabin (dome) light, which stays on parked until switched off (`CarCockpit.dome_on`). The speedometer
   sits lower (z .885, r .056) so the dash pad no longer hides its top, and the dials have their numerals (the labels had no text).
-  `-- --inn --cockpit-shots <dir>` now also saves `inn_dome.png`, `inn_tracks.png` and `inn_exhaust.png`.
+  `-- --inn --cockpit-shots <dir>` now also saves `inn_dome.png`, `inn_tracks.png` and `inn_exhaust.png`; with `--mitts` it also shoots the seated
+  keeper (lap, passenger side, feet, console, door, from outside), and the road run adds `fp_lap.png` (looking down from the seat).
 - Doors: the cream window frame over each front door is cut out of the greenhouse shell and parented to the door
   (`DoorLFrame`/`DoorRFrame` in `build_car.py`, split like `door_slabs`: a cut with no gap, a frame piece with a 9 mm gap),
   so it swings with the door; the cut stops under the rain gutter. `--car-shots` saves `car_door_shut.png` and
