@@ -66,7 +66,7 @@ func _ready() -> void:
 			car.trip.next_station(-1)
 			await get_tree().create_timer(0.3).timeout
 		await _snap(s[1])
-	# the glass starts clear: drive on until the snow in the fans builds up and the wipers come on by themselves
+	# the glass starts snowy (fp_seated), so the wipers come on as you pull away; then the snow builds up again between strokes
 	var waited := 0.0
 	var built := false
 	while not car.parts.wiping and waited < 90.0:

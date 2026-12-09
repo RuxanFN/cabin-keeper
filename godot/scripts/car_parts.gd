@@ -10,13 +10,13 @@ extends Node3D
 const HOOD_OPEN := 1.05          ## rad, Hood opens with +X rotation
 const HOOD_TIME := 0.7
 const STROKE := 1.5              ## s for one wiper stroke, up and back
-const FRONT_SPAN := 1.5          ## rad the front blades sweep (their pivots turn the negative way)
+const FRONT_SPAN := 1.19         ## rad the front blades sweep (their pivots turn the negative way): at the top the tips stay on the glass
 const REAR_SPAN := 2.5
 const CELL := 0.005              ## m: one cell of the snow map on the glass
 const FLAKES := 700.0            ## flakes per m2 per second on parked glass at Snowfall.amt 1
 const FLAKE := 0.07              ## depth one flake adds at its cell (half that round it); 1 is a few mm of snow
 const PILE_MAX := 1.4            ## the ridge a blade pushes never gets deeper than this
-const START_SNOW := 0.0          ## the glass starts clear; snow builds up as you go
+const START_SNOW := 0.5          ## the glass starts snowy (it sat out in the snow): the wipers clear it as you pull away
 const MELT := 0.008              ## per second the glass outside the fans melts off (the heater), plus MELT_SPD per m/s the wind blows off:
 const MELT_SPD := 0.001          ## at 13 m/s the corners the blades never reach hold a lasting layer, so the fans show against it
 const FAN_MELT := 0.1            ## the share of that inside the fans, so snow there builds up (about 25 s to WIPE_AT at 13 m/s)
@@ -66,8 +66,8 @@ func _ready() -> void:
 		var n: Node3D = model.find_child(w[0])
 		if n:
 			_wipers.append({"node": n, "rest": n.basis, "sign": w[1], "span": w[2]})
-	_glass("Windshield", Vector2(1.28, 0.577), [Vector2(0.08, 0.079), Vector2(0.61, 0.079)], 0.41, FRONT_SPAN, 1.0)
-	_glass("RearGlass", Vector2(1.2, 0.354), [Vector2(0.6, 0.02)], 0.36, REAR_SPAN, 0.45)
+	_glass("Windshield", Vector2(1.28, 0.577), [Vector2(0.08, 0.079), Vector2(0.61, 0.079)], Vector2(0.09, 0.5), FRONT_SPAN, 1.0)   # build_car.py: rubber .09-.50 out
+	_glass("RearGlass", Vector2(1.2, 0.354), [Vector2(0.6, 0.02)], Vector2(0.02, 0.36), REAR_SPAN, 0.45)
 	_use(Vector3(0, 0.85, -2.05), 1.6, 0.3, _hood_label, func(_p): toggle_hood())
 	_use(Vector3(0, 1.75, 1.95), 1.8, 0.0, _rack_label, func(_p): rack())
 	_use(Vector3(0, 0.45, 2.0), 1.4, 0.0, func(): return "" if car.driving or GameState.ui_open else "E: name the car", func(_p): ask_name())
@@ -197,7 +197,7 @@ class Pane:
 		tex.update(img)
 
 
-func _glass(mesh: String, size: Vector2, pivots: Array, blade: float, span: float, hit: float) -> void:
+func _glass(mesh: String, size: Vector2, pivots: Array, blade: Vector2, span: float, hit: float) -> void:   ## blade: the rubber's reach (from, to), m
 	var mi := model.find_child(mesh) as MeshInstance3D
 	if mi == null:
 		return
@@ -210,13 +210,13 @@ func _glass(mesh: String, size: Vector2, pivots: Array, blade: float, span: floa
 	p.size = size
 	p.res = Vector2i(ceili(size.x / CELL), ceili(size.y / CELL))
 	p.pivots = pivots
-	p.blade = Vector2(0.02, blade)
+	p.blade = blade
 	p.span = span
 	p.hit = hit
 	p.depth.resize(p.res.x * p.res.y)
 	p.img = Image.create_empty(p.res.x, p.res.y, false, Image.FORMAT_RF)
 	p.tex = ImageTexture.create_from_image(p.img)
-	for k in int((blade - 0.02) / (CELL * 0.8)) + 2:
+	for k in int((blade.y - blade.x) / (CELL * 0.8)) + 2:
 		p.streak.append(1 if randf() < 0.07 else 0)
 	for y in p.res.y:   # which cells the blades reach
 		for x in p.res.x:
@@ -225,7 +225,7 @@ func _glass(mesh: String, size: Vector2, pivots: Array, blade: float, span: floa
 			for pv in pivots:
 				var d: Vector2 = c - pv
 				var a := atan2(d.y, d.x)
-				in_fan = in_fan or (d.length() <= blade and a >= 0.0 and a <= span)
+				in_fan = in_fan or (d.length() >= blade.x and d.length() <= blade.y and a >= 0.0 and a <= span)
 			if in_fan:
 				p.fan.append(y * p.res.x + x)
 			else:

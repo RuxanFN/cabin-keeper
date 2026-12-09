@@ -331,16 +331,17 @@ for sx, nm in ((-1, 'DoorL'), (1, 'DoorR')):
 # (Godot local Y): the front ones go negative (up the glass), the rear one positive.
 WIPER_BLACK = mat('WiperMetal', 0x1C1C1E, .38)
 WIPER_BLACK.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .45
-def wiper(name, at, tilt, length, d):
+def wiper(name, at, tilt, length, d, r0=.012):
     """A wiper on its pivot, built in the pivot's own frame (local Z out of the glass, the blade along +X), so turning the
     pivot about local Z sweeps it flat over the pane and nothing ever dips into the glass. `d` is how far the pivot stands
     off the glass: the rubber rests on it. Hub with a nut cap, a hinged spring head, a thin arm sloping down to a hook,
-    and a claw-yoke blade (main bridge, two secondary yokes, a steel backing strip, the rubber squeegee)."""
+    and a claw-yoke blade (main bridge, two secondary yokes, a steel backing strip, the rubber squeegee). The rubber runs
+    from `r0` out from the pivot to `r0 + length` (car_parts.gd's reach for that glass)."""
     piv = empty(name, at, root)
     piv.rotation_euler = (tilt, 0, 0)
     L = length
     g = -d                                     # the glass, in the pivot's frame
-    xc = L * .5 + .012                         # the blade's middle, where the arm hooks on
+    xc = r0 + L * .5                           # the blade's middle, where the arm hooks on
     ps = [turned('WiperHub', (0, 0, g + .004), (0, 0, .014), [(0, .019), (.6, .016), (1, .013)], WIPER_BLACK, seg=14),
           turned('WiperNut', (0, 0, .013), (0, 0, .021), [(0, .008), (1, .006)], CHROME, seg=6, smooth=False),
           box('WiperHead', (L * .2, .017, .011), (L * .1, 0, .011), WIPER_BLACK, bevel=.003),
@@ -369,7 +370,7 @@ def off_glass(dy, slope):   # how far a point dy (along Y) off a pane that leans
 FS = (GT[1] - GB[1]) / (TOP - BELT)
 for nm, x in (('WiperL', -.56), ('WiperR', -.03)):
     zf = Z0 + .035
-    wiper(nm, (x, g_front(zf) + .012, zf), FT, .40, off_glass(.012 + .03, FS))   # the pane is .03 in from the frame
+    wiper(nm, (x, g_front(zf) + .012, zf), FT, .41, off_glass(.012 + .03, FS), r0=.09)   # the pane is .03 in from the frame; reach .09-.50
 zr = Z0 + .02
 wiper('WiperRear', (0, g_rear(zr) - .012, zr), RT, .36, off_glass(.012 + .025, (GT[2] - GB[2]) / (TOP - BELT)))
 for sx in (-1, 1):
