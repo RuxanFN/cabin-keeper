@@ -6,11 +6,13 @@ render_mode cull_disabled;   // seen from the driver's seat too (car_cockpit.gd)
 // at its own centre), a slushy translucent layer once they touch, then packed snow, lumpy and lit from the map's slope.
 // `wipe_map` holds when a blade last passed each cell: a streaky wet film along the stroke that beads up and dries off.
 // Godot's glTF import puts UV.y = 0 at the top of the pane, as the maps' rows run.
-// Frost creeps in from the frame and breath mists the inside (car_cockpit.gd); both are cleared by the heater.
+// Frost creeps in from the frame and breath mists the inside (car_cockpit.gd); both are cleared by the heater, and a
+// mitten wipes the mist off in smeary swipes (`mist_map`), which mist over again while the air is damp.
 
 uniform vec3 glass : source_color = vec3(0.118, 0.165, 0.2);
 uniform sampler2D snow_map : filter_linear, repeat_disable;
 uniform sampler2D wipe_map : filter_linear, repeat_disable;
+uniform sampler2D mist_map : filter_linear, repeat_disable;   // 1 misted, 0 where a mitten wiped the inside (car_parts Pane.rub)
 uniform vec2 size = vec2(1.28, 0.58);   // the pane in metres (u, v)
 uniform vec2 pivot_a = vec2(0.17, 0.079); // the wiper pivots on the pane, metres
 uniform vec2 pivot_b = vec2(0.768, 0.079);
@@ -147,7 +149,12 @@ void fragment() {
 		// the cabin side: snow pressed flat on the glass with the night behind it. Flakes are bright lace, slush a grey-blue
 		// veil you half see through, packed snow glows dimly where thin and goes dark where it is heaped; breath mists the foot
 		float clear_r = (1.0 - mist) * 1.3;
-		float fog = mist * smoothstep(clear_r - 0.25, clear_r + 0.1, length(m - vec2(size.x * 0.5, -0.1))) * (0.75 + 0.25 * noise(m * 5.0));
+		float fog = mist * smoothstep(clear_r - 0.25, clear_r + 0.25, length(m - vec2(size.x * 0.5, -0.1))) * (0.75 + 0.25 * noise(m * 5.0));
+		// a mitten's swipe: clear in the middle, smeared at its edge in streaks along the rub, a few beads left behind
+		float mm = texture(mist_map, UV).r;
+		float smear = (noise(m * vec2(140.0, 28.0)) - 0.5) * 0.6 * mm * (1.0 - mm) * 4.0;
+		float bead = step(0.985, hash(floor(m * 400.0))) * (1.0 - mm) * mist;
+		fog = fog * clamp(mm + smear, 0.0, 1.0) + bead * 0.5;
 		vec3 flake_col = mix(vec3(0.72, 0.78, 0.86), vec3(0.93, 0.95, 0.99), fcore);
 		vec3 slush_col = mix(vec3(0.52, 0.59, 0.68), vec3(0.68, 0.73, 0.81), mottle);
 		// thick snow from inside: lighter where thin at its edges, greyer in the core where less light gets through, and
@@ -168,12 +175,12 @@ void fragment() {
 		ALBEDO = col * mix(1.0, 0.55, snowy);   // less of the warm dash light on it, more of its own cool glow
 		float lit = cover * (1.0 - packed * 0.45) + lip * 0.2;
 		BACKLIGHT = vec3(0.35) * max(max(lit, fog), fr);
-		EMISSION = col * (0.34 * max(max(max(cover * (1.0 - heap * 0.3), fr), bead_rim * 0.8), veil * 0.5) + 0.12 * film * streaks);
+		EMISSION = col * (0.34 * max(max(max(cover * (1.0 - heap * 0.3), fr), bead_rim * 0.8), veil * 0.5) + 0.12 * film * streaks) + vec3(0.62, 0.66, 0.72) * fog * 0.22;   // breath mist holds the dash's glow
 		ROUGHNESS = mix(mix(0.04, 0.02, wet), 0.9, max(max(cover, fog), fr));
 		SPECULAR = mix(0.35, 0.6, wet * (1.0 - cover));
 		float a_snow = flakes * mix(0.55, 0.92, fcore) * (1.0 - slush) + slush * mix(0.6, 0.86, mottle * 0.5 + slush * 0.5);
 		a_snow = mix(a_snow, mix(0.86, 0.96, heap), packed);
-		ALPHA = clamp(0.07 + veil * 0.26 * (1.0 - cover) + a_snow + lip * 0.1 + film * (0.05 + 0.28 * streaks) + beads * 0.14 + bead_rim * 0.35 + fog * 0.22 + fr * 0.3, 0.0, 1.0);
+		ALPHA = clamp(0.07 + veil * 0.26 * (1.0 - cover) + a_snow + lip * 0.1 + film * (0.05 + 0.28 * streaks) + beads * 0.14 + bead_rim * 0.35 + fog * 0.62 + fr * 0.3, 0.0, 1.0);
 	} else {
 		// outside: bright, lumpy and sparkling where it is heaped; thin and wet it looks grey-blue; the swept glass gleams
 		vec3 flake_col = mix(vec3(0.82, 0.86, 0.92), vec3(0.96, 0.97, 1.0), fcore);

@@ -57,6 +57,9 @@ var _vel_s := Vector3.ZERO   ## the car's ground velocity, smoothed per frame fo
 var parts: CarParts            ## hood, glass and wipers, cargo, plates, lights at dusk (car_parts.gd)
 var trip: CarTrip              ## horn, radio, rattles, sticky door, breakdowns (car_trip.gd)
 var cockpit: CarCockpit        ## the driver's seat: wheel, mittens, dials, the first-person head (car_cockpit.gd)
+var lamps: CarLamps            ## F headlights, Z/C indicators (car_lamps.gd)
+var trunk: CarTrunk            ## the tail door and what is in the bay (car_trunk.gd)
+var brush: CarBrush            ## the snow brush on the door, and the car's snow it sweeps (car_brush.gd)
 var view_fp := true            ## from the driver's seat (V swaps to the chase camera)
 var _blend := {}               ## the camera on its way in or out: {from, t, len, via (car-local or null), out}
 var lights_on := false
@@ -70,7 +73,13 @@ var _lens := {}
 var _puffs: Array[GPUParticles3D] = []   ## exhaust breath in the cold (ChimneySmoke's puffs), by day and after dusk
 var _track_at: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]   ## each tyre's last press
 var _track_s: Array[float] = [0.0, 0.0, 0.0, 0.0]   ## how far each tyre has rolled on snow (its tread bars run on from there)
-var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local   ## material name -> the duplicated lens materials that glow
+var _mounts: Array[Vector3] = []   ## each wheel's suspension mount, car-local
+var tug := 0.0                     ## rad the road pulls the steering this tick (slush, puddles, ice): the wheel and the mittens show it
+var surface: Array[String] = ["", "", "", ""]   ## the road patch under each wheel (road_patches.gd): "", ice, slush, puddle
+var _tug_want := 0.0
+var _slip0: Array[float] = []      ## each tyre's own grip (drive_car.tscn), before ice or a flat takes some off
+var _patches: Node                 ## RoadPatches on the road, while it is streamed in
+var _spray: Array[GPUParticles3D] = []   ## one per wheel: slush and water thrown up from the tyre   ## material name -> the duplicated lens materials that glow
 
 
 func _ready() -> void:
@@ -79,6 +88,7 @@ func _ready() -> void:
 	cam.add_to_group("chase_cam")
 	for w in _wheels:
 		_mounts.append(w.position)
+		_slip0.append(w.wheel_friction_slip)
 	cam.top_level = true
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame in _process already
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):
@@ -97,6 +107,12 @@ func _ready() -> void:
 	add_child(trip)
 	cockpit = CarCockpit.new()
 	add_child(cockpit)
+	lamps = CarLamps.new()
+	add_child(lamps)
+	trunk = CarTrunk.new()
+	add_child(trunk)
+	brush = CarBrush.new()
+	add_child(brush)
 	var ex: Node3D = $Model.find_child("Exhaust")
 	if ex:
 		for t in PUFF_TINT:
@@ -152,7 +168,7 @@ func _engine_sound(dt: float) -> void:
 	var thr := Input.get_action_strength("forward") if driving else 0.0
 	_engine.pitch_scale = 0.78 + rpm * 0.42
 	for i in _puffs.size():
-		var on := _engine_on > 0.3 and (i == 1) == lights_on
+		var on := _engine_on > 0.3 and (i == 1) == CarParts.want_lights()   # the night tint after dusk, lamps on or off
 		if _puffs[i].emitting != on:
 			_puffs[i].emitting = on
 	_engine.volume_db = linear_to_db(_engine_on * (0.28 + 0.22 * rpm + 0.1 * thr))
@@ -209,6 +225,7 @@ func get_out() -> void:
 	_set_engine(0.0)
 	_set_brake(BRAKE)
 	_set_lights(false)
+	lamps.off()
 	_swing_door()   # the engine fades out in _engine_sound
 	var p := player
 	p.global_position = to_global(Vector3(-1.6, 0.15, 0.55))   # beside the driver's door, behind its open edge
@@ -312,6 +329,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _set_lights(on: bool) -> void:
 	lights_on = on
+	if lamps:
+		lamps.beam(on)
 	for l in _lights:
 		l.visible = on
 	for m in _lens.get("Headlight", []):
@@ -427,7 +446,7 @@ func _physics_process(dt: float) -> void:
 			_brk.volume_db = linear_to_db(0.05)
 			_brk.play()
 		_steer_in = move_toward(_steer_in, Input.get_axis("right", "left"), STEER_IN * dt)
-		_steer_to(_steer_in * STEER_MAX / (1.0 + absf(v) / 11.0), dt)
+		_steer_to(_steer_in * STEER_MAX / (1.0 + absf(v) / 11.0) + tug, dt)
 		_catch_slide(v)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
 		var say := "E: get out" if absf(v) < EXIT_SPEED and not view_fp else ""   # first person shows no UI
@@ -441,12 +460,97 @@ func _physics_process(dt: float) -> void:
 		rpm = 0.0
 		_steer_in = 0.0
 		_steer_to(0.0, dt)
+	_surfaces(dt, v)
 	_anti_roll()
 	_check_exempt()
 	_engine_sound(dt)
 	_tracks()
 	for i in 4:   # the model's wheel pivots follow each wheel's suspension, steering and spin
 		_pivots[i].transform = _wheels[i].transform
+
+
+## Black ice, slush and puddles on the road (road_patches.gd), wheel by wheel: ice takes most of a tyre's grip, slush and
+## water drag at the wheels in them (so a car with one side in it is pulled that way), and the steering is tugged with it.
+## Going in, the tyre throws up spray and the mittens jolt on the rim (car_cockpit.jolt).
+const ICE_GRIP := 0.3              ## share of a tyre's grip left on black ice
+const DRAG := {"slush": 1.3, "puddle": 2.4}   ## m/s2 of drag per wheel in it, at speed
+const TUG := 0.07                  ## rad the steering is pulled at most
+
+func _surfaces(dt: float, v: float) -> void:
+	if _patches == null or not is_instance_valid(_patches):
+		_patches = get_tree().get_first_node_in_group("road_patches")
+	var pull := 0.0
+	var spd := absf(v)
+	for i in 4:
+		var w: VehicleWheel3D = _wheels[i]
+		var k := ""
+		if _patches and w.is_in_contact():
+			k = _patches.at(w.get_contact_point())
+		w.wheel_friction_slip = _slip0[i] * (ICE_GRIP if k == "ice" else 1.0) * (CarTrip.FLAT_SLIP if trip and trip.flat == i else 1.0)
+		var left := i % 2 == 0   # FL, BL
+		if k != surface[i] and k != "" and spd > 1.5:   # going in
+			_enter_patch(i, k, spd, left)
+		surface[i] = k
+		if DRAG.has(k) and spd > 0.8:
+			var f: float = DRAG[k] * clampf(spd / 8.0, 0.2, 1.4)
+			apply_force(-linear_velocity.normalized() * mass * f * 0.25, global_basis * _mounts[i])
+			pull += (1.0 if left else -1.0) * f / 2.6
+	_tug_want = clampf(pull, -1.0, 1.0) * TUG * clampf(spd / 6.0, 0.0, 1.0)
+	tug = lerpf(tug, _tug_want, 1.0 - exp(-10.0 * dt))
+
+
+func _enter_patch(i: int, k: String, spd: float, left: bool) -> void:
+	var w: VehicleWheel3D = _wheels[i]
+	var p := w.get_contact_point()
+	var side := -1.0 if left else 1.0
+	if k == "ice":
+		Sfx.play("creak_small", p, 0.25, randf_range(1.3, 1.6))
+		if driving and i < 2:
+			cockpit.jolt(Vector3(-side * 0.004, 0.004, 0.0))   # the wheel goes light in your mittens
+		return
+	if _patches:
+		_patches.splash(p)
+	Sfx.play("lap" if k == "puddle" else "step_deep", p, clampf(spd / 10.0, 0.3, 1.0), randf_range(0.7, 0.85) if k == "slush" else randf_range(0.9, 1.1))
+	if driving and i < 2:
+		cockpit.jolt(Vector3(side * 0.012, -0.004, 0.008) * clampf(spd / 8.0, 0.4, 1.3))   # a sharp tug toward that side
+	_throw(i, k, spd)
+
+
+func _throw(i: int, k: String, spd: float) -> void:
+	if _spray.is_empty():
+		for j in 4:
+			var pt := GPUParticles3D.new()
+			pt.one_shot = true
+			pt.emitting = false
+			pt.amount = 36
+			pt.lifetime = 0.7
+			pt.explosiveness = 0.85
+			pt.local_coords = false
+			var pm := ParticleProcessMaterial.new()
+			pm.direction = Vector3(0, 1, 0.6)
+			pm.spread = 35.0
+			pm.initial_velocity_min = 1.5
+			pm.initial_velocity_max = 4.0
+			pm.gravity = Vector3(0, -9.8, 0)
+			pm.scale_min = 0.5
+			pm.scale_max = 1.3
+			pt.process_material = pm
+			var q := QuadMesh.new()
+			q.size = Vector2(0.06, 0.06)
+			var m := StandardMaterial3D.new()
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			q.material = m
+			pt.draw_pass_1 = q
+			add_child(pt)   # on the car, not the wheel: the wheel's node spins
+			_spray.append(pt)
+	var p := _spray[i]
+	((p.draw_pass_1 as QuadMesh).material as StandardMaterial3D).albedo_color = Color(0.7, 0.76, 0.84, 0.8) if k == "puddle" else Color(0.8, 0.8, 0.82, 0.9)
+	(p.process_material as ParticleProcessMaterial).initial_velocity_max = 2.0 + spd * 0.35
+	p.position = _mounts[i] + Vector3(0, -0.32, 0.1)
+	p.restart()
+	p.emitting = true
 
 
 ## Each tyre on ground snow anywhere presses a treaded groove from where it pressed last, every TRACK_STEP it rolls

@@ -13,6 +13,7 @@ const STROKE := 1.5              ## s for one wiper stroke, up and back
 const FRONT_SPAN := deg_to_rad(105.0)   ## rad the front blades sweep (their pivots turn the negative way): flat, past upright to lean toward the driver's pillar
 const REAR_SPAN := 2.5
 const CELL := 0.005              ## m: one cell of the snow map on the glass
+const FOG_CELL := 0.012          ## m: one cell of the breath-mist map (where a mitten has wiped)
 const FLAKES := 700.0            ## flakes per m2 per second on parked glass at Snowfall.amt 1
 const FLAKE := 0.07              ## depth one flake adds at its cell (half that round it); 1 is a few mm of snow
 const PILE_MAX := 1.4            ## the ridge a blade pushes never gets deeper than this
@@ -105,6 +106,7 @@ static func want_lights() -> bool:
 
 ## One pane's snow: a depth map in cells of CELL metres (u across, v up the pane), uploaded as a float texture.
 class Pane:
+	var mi: MeshInstance3D
 	var mat: ShaderMaterial
 	var size: Vector2
 	var res: Vector2i
@@ -123,6 +125,43 @@ class Pane:
 	var wtex: ImageTexture
 	var dirty := true
 	var wdirty := true
+	var fog: PackedFloat32Array  ## the breath mist on the inside, per FOG_CELL: 1 misted, 0 wiped clean by a mitten
+	var fres: Vector2i
+	var fimg: Image
+	var ftex: ImageTexture
+	var fdirty := false
+
+	## The snow brush swept the outside round m (metres on the pane), r across.
+	func scrape(m: Vector2, r: float) -> void:
+		var cx := m.x / CELL
+		var cy := (1.0 - m.y / size.y) * res.y
+		var rc := r / CELL
+		for y in range(maxi(0, int(cy - rc)), mini(res.y, int(cy + rc) + 1)):
+			for x in range(maxi(0, int(cx - rc)), mini(res.x, int(cx + rc) + 1)):
+				if Vector2(x + 0.5 - cx, y + 0.5 - cy).length() < rc:
+					depth[y * res.x + x] = 0.0
+		dirty = true
+
+	## The keeper's mitten rubbed the inside of the glass round m (metres on the pane), r across.
+	func rub(m: Vector2, r: float, k: float) -> void:
+		var cx := m.x / FOG_CELL
+		var cy := (1.0 - m.y / size.y) * fres.y
+		var rc := r / FOG_CELL
+		for y in range(maxi(0, int(cy - rc)), mini(fres.y, int(cy + rc) + 1)):
+			for x in range(maxi(0, int(cx - rc)), mini(fres.x, int(cx + rc) + 1)):
+				var d := Vector2(x + 0.5 - cx, y + 0.5 - cy).length() / rc
+				if d < 1.0:
+					var i := y * fres.x + x
+					fog[i] = maxf(0.0, fog[i] - k * (1.0 - d * d))
+		fdirty = true
+
+	func refog(amt: float) -> void:
+		if amt <= 0.0:
+			return
+		for i in fog.size():
+			if fog[i] < 1.0:
+				fog[i] = minf(1.0, fog[i] + amt)
+				fdirty = true
 
 	func idx(m: Vector2) -> int:
 		var x := int(m.x / CELL)
@@ -205,6 +244,12 @@ class Pane:
 			wimg.set_data(res.x, res.y, false, Image.FORMAT_RF, wiped.to_byte_array())
 			wtex.update(wimg)
 
+	func upload_fog() -> void:
+		if fdirty and fimg:
+			fdirty = false
+			fimg.set_data(fres.x, fres.y, false, Image.FORMAT_RF, fog.to_byte_array())
+			ftex.update(fimg)
+
 
 func _glass(mesh: String, size: Vector2, pivots: Array, blade: Vector2, span: float, hit: float) -> void:   ## blade: the rubber's reach (from, to), m
 	var mi := model.find_child(mesh) as MeshInstance3D
@@ -215,6 +260,7 @@ func _glass(mesh: String, size: Vector2, pivots: Array, blade: Vector2, span: fl
 	mi.material_override = m
 	_mats.append(m)
 	var p := Pane.new()
+	p.mi = mi
 	p.mat = m
 	p.size = size
 	p.res = Vector2i(ceili(size.x / CELL), ceili(size.y / CELL))
@@ -241,6 +287,13 @@ func _glass(mesh: String, size: Vector2, pivots: Array, blade: Vector2, span: fl
 				p.fan.append(y * p.res.x + x)
 			else:
 				p.rest.append(y * p.res.x + x)
+	p.fres = Vector2i(ceili(size.x / FOG_CELL), ceili(size.y / FOG_CELL))
+	p.fog.resize(p.fres.x * p.fres.y)
+	p.fog.fill(1.0)
+	p.fimg = Image.create_empty(p.fres.x, p.fres.y, false, Image.FORMAT_RF)
+	p.fimg.set_data(p.fres.x, p.fres.y, false, Image.FORMAT_RF, p.fog.to_byte_array())
+	p.ftex = ImageTexture.create_from_image(p.fimg)
+	m.set_shader_parameter("mist_map", p.ftex)
 	m.set_shader_parameter("snow_map", p.tex)
 	m.set_shader_parameter("wipe_map", p.wtex)
 	m.set_shader_parameter("size", size)
@@ -251,6 +304,32 @@ func _glass(mesh: String, size: Vector2, pivots: Array, blade: Vector2, span: fl
 	m.set_shader_parameter("wet_for", WET_FOR)
 	_panes.append(p)
 	dust(START_SNOW, p)
+
+
+## The snow brush at a world point: sweeps the snow off any pane it is on (the UVs span each pane's box: build_car pane_uv).
+func brush_glass(at: Vector3, r: float) -> bool:
+	var hit := false
+	for p in _panes:
+		var l: Vector3 = p.mi.global_transform.affine_inverse() * at
+		var b: AABB = p.mi.get_aabb()
+		if not b.grow(0.12).has_point(l):
+			continue
+		var u := (l.x - b.position.x) / b.size.x
+		var v := (l.y - b.position.y) / b.size.y
+		p.scrape(Vector2(u * p.size.x, v * p.size.y), r)
+		p.upload()
+		hit = true
+	if hit:
+		_stats()
+	return hit
+
+
+## The keeper's mitten on the inside of the windscreen at uv (0..1 across, 0..1 up from the bottom): clears the mist there.
+func rub_inside(uv: Vector2, r: float, k: float) -> void:
+	if _panes.is_empty():
+		return
+	var p: Pane = _panes[0]
+	p.rub(Vector2(uv.x * p.size.x, uv.y * p.size.y), r, k)
 
 
 ## Snow over a whole pane (all of them if none is given): about `amt` deep, in drifts. The night parked, a check, a shot.
@@ -341,6 +420,8 @@ func _wipe(dt: float) -> void:
 		p.wipe(p.angle, a, _clock)
 		p.angle = a
 		p.upload()
+		p.refog(dt / 9.0 * car.cockpit.mist)   # a wiped streak mists over again while the air in the car is damp
+		p.upload_fog()
 
 
 func toggle_wipers() -> void:
@@ -592,7 +673,7 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	_wipe(dt)
 	_light_t -= dt
-	if car.driving and _light_t <= 0.0:   # dusk can fall on the drive
+	if car.driving and _light_t <= 0.0 and not car.lamps.manual:   # dusk can fall on the drive (until you switch them yourself, F)
 		_light_t = 1.0
 		if want_lights() != car.lights_on:
 			car._set_lights(want_lights())

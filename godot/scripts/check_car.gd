@@ -217,34 +217,41 @@ func _parts_run(rider: Node3D) -> String:
 	rider.global_position = _car.global_position + _car.global_basis.x * -1.5
 	if _car.prompt_for(rider) != "":
 		return "the car offered '%s' with the hood up" % _car.prompt_for(rider)
-	# a stall: no pull, then three good presses under the hood and it catches
+	# a stall: no pull, then the repair under the hood (stepping away keeps its progress), and it catches and the hood shuts
 	trip.start_stall()
 	if _car.drive_k != 0.0:
 		return "a stalled engine still pulls (%.2f)" % _car.drive_k
-	if trip.hood_label() == "" or not trip.hood_use() or trip.bar == null:
-		return "the open hood offered no fix for the stall"
-	for i in CarTrip.STALL_HITS:
-		trip.bar.zone = Vector2(0, 1)
-		trip.bar.press()
+	if trip.hood_label() == "" or not trip.hood_use():
+		return "the hood offered no fix for the stall"
+	await _secs(0.2)
+	if trip.repair == null or not GameState.ui_open:
+		return "the repair did not open under the hood"
+	var jobs: Array = trip.repair.state.jobs.duplicate()
+	trip.repair._fix(jobs[0])
+	trip.repair.closed.emit()
 	await _secs(0.1)
-	if trip.stalled or trip.bar != null or GameState.ui_open:
-		return "three good cranks did not start the engine"
-	parts.toggle_hood()
-	await _secs(1.0)
+	if trip.repair != null or GameState.ui_open or not trip.stalled:
+		return "Esc did not step away from the repair (open %s, ui_open %s)" % [trip.repair != null, GameState.ui_open]
+	trip.hood_use()
+	await _secs(0.2)
+	if trip.repair == null or jobs[0] not in trip.repair.state.fixed:
+		return "stepping away lost the repair's progress"
+	trip.repair.qa_solve()
+	await _secs(2.5)
+	if trip.stalled or trip.repair != null or GameState.ui_open:
+		return "finishing the repair did not start the engine"
 	if parts.hood_open:
-		return "the hood did not shut"
+		return "the hood did not shut after the repair"
 	# a flat: smaller wheel, less pull, four lug nuts at the spare
 	trip.start_flat(2)
 	var w: VehicleWheel3D = _car.get_node("BL")
 	if absf(w.wheel_radius - CarTrip.FLAT_RADIUS) > 0.001 or _car.drive_k > 0.7:
 		return "a flat left the wheel at %.2f m and the pull at %.2f" % [w.wheel_radius, _car.drive_k]
 	trip.fix_flat()
-	if trip.bar == null:
+	if trip.repair == null:
 		return "the spare offered no fix for the flat"
-	for i in CarTrip.FLAT_HITS:
-		trip.bar.zone = Vector2(0, 1)
-		trip.bar.press()
-	await _secs(0.1)
+	trip.repair.qa_solve()
+	await _secs(2.5)
 	if trip.flat >= 0 or absf(w.wheel_radius - 0.38) > 0.01 or _car.drive_k != 1.0:
 		return "four lug nuts did not put the spare on (wheel %.2f m, pull %.2f)" % [w.wheel_radius, _car.drive_k]
 	# the roof rack: a crate in your arms goes up, then comes back down
@@ -301,5 +308,39 @@ func _parts_run(rider: Node3D) -> String:
 	GameState.n.carDoor = "stuck"
 	if not trip.door_stuck() or trip.door_stuck():
 		return "the frozen door did not hold once and give on the second try"
-	print("car parts ok: hood, lights, wipers (%d strokes), stall and flat fixed, roof crates, plate, horn, radio, door" % parts.strokes)
+	# the indicators blink and cancel; F switches the headlights by hand
+	var lamps: CarLamps = _car.lamps
+	var lit0: bool = _car.lights_on
+	lamps.toggle_headlights()
+	if _car.lights_on == lit0 or not lamps.manual:
+		return "F did not switch the headlights"
+	lamps.indicate(-1)
+	await _secs(1.6)
+	if lamps.flashes < 3:
+		return "the left indicator did not blink (%d flashes)" % lamps.flashes
+	lamps.indicate(-1)
+	if lamps.signal_dir != 0:
+		return "pressing Z again did not cancel the indicator"
+	# the trunk takes the axe and gives it back; the brush sweeps the car's snow
+	var tk: CarTrunk = _car.trunk
+	tk.open = true
+	await _secs(1.0)
+	GameState.g["carTrunk"] = []
+	GameState.g["hasAxe"] = true
+	GameState.n["sel"] = "axe"
+	GameState.n["handsFree"] = false
+	tk.bay_use()
+	if not CarTrunk.away("axe") or GameState.g.hasAxe:
+		return "the axe did not go into the trunk"
+	tk.bay_use()
+	if CarTrunk.away("axe") or not GameState.g.hasAxe:
+		return "the axe did not come back out of the trunk"
+	tk.open = false
+	var br: CarBrush = _car.brush
+	var left0 := br.left()
+	for x in range(-6, 7):
+		br._paint(Vector3(x * 0.05, 1.6, 0.3))
+	if br.left() >= left0:
+		return "the snow brush swept nothing off the roof"
+	print("car parts ok: hood, lights, wipers (%d strokes), stall and flat fixed, roof crates, plate, horn, radio, door, F and Z/C lamps, trunk, brush" % parts.strokes)
 	return ""
