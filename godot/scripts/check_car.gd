@@ -179,7 +179,7 @@ func _parts_run(rider: Node3D) -> String:
 		moved = moved or not wl.basis.is_equal_approx(rest)
 	if parts.strokes <= s0 or not moved:
 		return "the wipers did not run with snow on the glass (%d strokes)" % (parts.strokes - s0)
-	if parts.fresh > 0.2 or parts.glass_snow < 0.5:
+	if parts.fresh > 0.05 or parts.glass_snow < 0.5:   # the rubber scrapes the fans clean
 		return "after a stroke the wiped fan holds %.2f snow and the rest of the glass %.2f" % [parts.fresh, parts.glass_snow]
 	var mat := (_car.get_node("Model").find_child("Windshield") as MeshInstance3D).material_override as ShaderMaterial
 	if mat == null or mat.get_shader_parameter("snow_map") == null:

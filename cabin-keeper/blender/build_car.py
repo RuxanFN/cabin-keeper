@@ -368,9 +368,14 @@ RT = math.atan2(TOP - BELT, GT[2] - GB[2])        # ...and on the rear glass's
 def off_glass(dy, slope):   # how far a point dy (along Y) off a pane that leans `slope` (dy/dz) stands from it
     return abs(dy) / math.sqrt(1 + slope * slope)
 FS = (GT[1] - GB[1]) / (TOP - BELT)
-for nm, x in (('WiperL', -.56), ('WiperR', -.03)):
+# tandem pair, both parked pointing to the passenger side and sweeping 115 degrees (car_parts.gd FRONT_SPAN): the
+# driver's blade (pivot .248 m in from the pane's left edge) clears straight ahead of the wheel and ends leaning over to
+# the pillar, the other (.52 m on) clears the middle and the passenger side; the first blade parks just short of the
+# second hub. Reach .08-.48: upright, the tip stays 1.8 cm under the top of the glass; parked, the other tip stops 1.2 cm
+# short of the right pillar's inner wall (x .62), and at the top of the stroke the driver's tip 2.5 cm short of the left one
+for nm, x in (('WiperL', -.392), ('WiperR', .128)):
     zf = Z0 + .035
-    wiper(nm, (x, g_front(zf) + .012, zf), FT, .39, off_glass(.012 + .03, FS), r0=.08)   # the pane is .03 in from the frame; reach .08-.47, so upright at 90 degrees the tip stays on the glass
+    wiper(nm, (x, g_front(zf) + .012, zf), FT, .40, off_glass(.012 + .03, FS), r0=.08)   # the pane is .03 in from the frame
 zr = Z0 + .02
 wiper('WiperRear', (0, g_rear(zr) - .012, zr), RT, .36, off_glass(.012 + .025, (GT[2] - GB[2]) / (TOP - BELT)))
 for sx in (-1, 1):
