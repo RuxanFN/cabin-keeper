@@ -375,6 +375,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail(_steps_wrong())
 		elif _snow_wrong() != "":
 			_fail(_snow_wrong())
+		elif _jukebox_wrong() != "":
+			_fail(_jukebox_wrong())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
@@ -402,6 +404,21 @@ func _village_walk(car_at: Vector3) -> void:
 		return
 	print("CHECK OK: drove down the lane to the far village and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -deepest * 1000.0])
 	get_tree().quit(0)
+## The diner's jukebox (jukebox.gd): it is there, knows the diner's inside from the street, and E turns its dial.
+func _jukebox_wrong() -> String:
+	var jb: Node3D = town.find_child("Jukebox", true, false)
+	if jb == null:
+		return "the diner has no jukebox"
+	var d := jb.get_parent() as Node3D
+	if not jb.is_inside(d.to_global(Vector3(0, 1.5, -3))) or jb.is_inside(d.to_global(Vector3(0, 1.5, 4))):
+		return "the jukebox can't tell the diner's inside (%s) from the street" % d.to_global(Vector3(0, 1.5, -3))
+	var was: int = jb.station
+	jb.interact(player)
+	if jb.station == was:
+		return "E on the jukebox didn't change its station"
+	return ""
+
+
 ## The world's snow dents like the yard's (SnowTrails): the road's hillside and banks, the lane and the town's ground are in
 ## the ground map, level with what the feet stand on; the asphalt, the town's street and its sidewalk are bare.
 func _snow_wrong() -> String:
@@ -419,7 +436,7 @@ func _snow_wrong() -> String:
 	var t: Transform3D = road.town_at
 	if town:
 		spots.append_array([["the town's street", t * Vector3(0, 0, 0), false], ["the town's sidewalk", t * Vector3(3.0, 0, 4.6), false],
-			["the town's snowy ground", t * Vector3(3.0, 0, 10.8), true]])
+			["the town's snowy ground", t * Vector3(3.0, 0, 7.4), true]])
 	var lane: Array = road.lane_path
 	if not lane.is_empty():
 		spots.append(["the village lane", lane[lane.size() / 2], true])
@@ -446,7 +463,7 @@ func _snow_wrong() -> String:
 ## Footsteps in town: the boot on the street sounds like asphalt, on the sidewalk like stone, on the snowy ground like snow.
 func _steps_wrong() -> String:
 	var t: Transform3D = road.town_at
-	for want in [["step_road", Vector3(0, 0.0, 0)], ["step_walk", Vector3(3.0, 0.15, 4.6)], ["step_out", Vector3(3.0, 0.12, 10.8)]]:
+	for want in [["step_road", Vector3(0, 0.0, 0)], ["step_walk", Vector3(3.0, 0.15, 4.6)], ["step_out", Vector3(3.0, 0.12, 7.4)]]:
 		var got: String = Sfx._paved(t * want[1], "step_out")
 		if got != want[0]:
 			return "a step in town at %s sounded %s, not %s" % [want[1], got, want[0]]

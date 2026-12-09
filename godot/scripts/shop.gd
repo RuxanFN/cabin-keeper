@@ -15,6 +15,11 @@ const STOCK := {
 		{"id": "crate", "name": "Crate of groceries", "price": 25, "stock": 5},
 		{"id": "cocoa", "name": "Tin of cocoa", "price": 8},
 	],
+	"diner": [   # a coffee you drink at the counter (hud._buy); pies to go fill the pantry like the grocery's baskets
+		{"id": "coffee", "name": "Cup of coffee", "price": 1, "drink": "coffee"},
+		{"id": "pie", "name": "A pie to go", "price": 7, "stock": 1},
+		{"id": "pies", "name": "Box of three pies", "price": 18, "stock": 3},
+	],
 	"records": [
 		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
 	],
@@ -49,6 +54,8 @@ func prompt_for(player: Node3D) -> String:
 		return "E: look at the upgrades" if _board() else ""
 	if kind == "post":
 		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
+	if kind == "diner":
+		return "E: order at the counter"
 	return "E: browse the shelves"
 
 

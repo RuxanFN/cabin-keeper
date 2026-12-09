@@ -617,7 +617,9 @@ for yy in (yb0 + .06, yb1 - .06):
     for xx in (IX - .36, IX - .05): B_(Bn, (xx, yy, .23), (.05, .05, .44))
 B_(Bn, (IX - .03, (yb0 + yb1) / 2, .75), (.04, yb1 - yb0, .1)); B_(Bn, (IX - .03, (yb0 + yb1) / 2, .62), (.04, yb1 - yb0, .08))
 Bn.out('PoBench', OAK, po)
-put(blob('PoCushion', [{'co': P(IX - .2, yb0 + .3 + k * .3, .5), 'r': .1, 'size': (1.8, 1.6, .45)} for k in range(4)], mat('PoCushion', 0x8E3B35, .9), res=.02, ratio=.5), po)
+for k in range(2):   # two plump seat cushions (a blob of spheres read as a lumpy worm)
+    put(box('PoCushion', (.36, .56, .07), P(IX - .2, yb0 + .31 + k * .58, .52), mat('PoCushion', 0x8E3B35, .9), bevel=.03), po)
+    put(box('PoCushionPipe', (.37, .57, .012), P(IX - .2, yb0 + .31 + k * .58, .52), mat('PoCushionPipe', 0x6E2A26, .9), bevel=.005), po)
 stx, sty = IX - .42, 2.7
 put(box('PoHearth', (.9, .9, .04), P(IX - .45, sty, FL + .02), STONE2), po)
 put(box('PoStove', (.5, .55, .5), P(stx, sty, .52), IRONP, bevel=.02), po)
@@ -665,40 +667,49 @@ for k, (r_, c_) in enumerate(((.62, 0x8E3B35), (.52, 0xE9DFC8), (.42, 0x3E6B4A),
 # (albedo, roughness, normal; WEBP like the asphalt), and those meshes get box-mapped UVs in metres / the recipe's tile:
 # faces looking along y take (x, z), along x take (y, z), up or down take (x, y). Other buildings keep their materials.
 sys.path.insert(0, HERE); import po_textures as _pt
-def _pbr(name):
+_tex_cache = {}
+def _pbr(name, prefix):
+    """A textured copy of material `name` (po_textures recipe): albedo, roughness and normal maps, metalness kept."""
     a, r, nrm, tile = _pt.make(name); n = a.shape[0]
     def img(nm, rgb, data):
         im = bpy.data.images.new(nm, n, n, alpha=False, is_data=data)
         if data: im.colorspace_settings.name = 'Non-Color'
         px = np.ones((n, n, 4), np.float32); px[..., :3] = rgb
         im.pixels.foreach_set(px.ravel()); im.update(); im.file_format = 'WEBP'; im.pack(); return im
-    src = bpy.data.materials[name]; m = bpy.data.materials.new('Po' + name + 'Tex' if not name.startswith('Po') else name + 'Tex')
+    src = bpy.data.materials[name]; nm_ = (name if name.startswith(prefix) else prefix + name) + 'Tex'
+    m = bpy.data.materials.new(nm_)
     m.use_nodes = True; nt = m.node_tree; bsdf = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
-    ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = img(m.name + 'Albedo', a, False)
-    tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = img(m.name + 'Rough', r[..., None].repeat(3, -1), True)
-    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img(m.name + 'Normal', nrm, True)
-    sep = nt.nodes.new('ShaderNodeSeparateColor'); nm_ = nt.nodes.new('ShaderNodeNormalMap')
+    sb = src.node_tree.nodes.get('Principled BSDF')
+    if sb: bsdf.inputs['Metallic'].default_value = sb.inputs['Metallic'].default_value
+    ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = img(nm_ + 'Albedo', a, False)
+    tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = img(nm_ + 'Rough', r[..., None].repeat(3, -1), True)
+    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img(nm_ + 'Normal', nrm, True)
+    sep = nt.nodes.new('ShaderNodeSeparateColor'); nmap = nt.nodes.new('ShaderNodeNormalMap')
     nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color'])
     nt.links.new(tr.outputs['Color'], sep.inputs['Color']); nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
-    nt.links.new(tn.outputs['Color'], nm_.inputs['Color']); nt.links.new(nm_.outputs['Normal'], bsdf.inputs['Normal'])
+    nt.links.new(tn.outputs['Color'], nmap.inputs['Color']); nt.links.new(nmap.outputs['Normal'], bsdf.inputs['Normal'])
     return m, tile
-def _box_uv(o, tile):
+def _box_uv(o, tile, x0):
     me = o.data; mw = o.matrix_world; r3 = mw.to_3x3()
     uv = me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name='UVMap')
     for p_ in me.polygons:
         n_ = r3 @ p_.normal; ax = max(range(3), key=lambda i: abs(n_[i]))
         for li in p_.loop_indices:
-            w = mw @ me.vertices[me.loops[li].vertex_index].co; x, y, z = w.x - X0, w.y, w.z
-            uv.data[li].uv = ((x, z) if ax == 1 else (y, z) if ax == 0 else (x, y))
-            uv.data[li].uv = (uv.data[li].uv[0] / tile, uv.data[li].uv[1] / tile)
-bpy.context.view_layer.update()
-_tex = {}
-for o in [c for c in po.children_recursive if c.type == 'MESH']:
-    hit = None
-    for slot in o.material_slots:
-        nm = slot.material.name if slot.material else ''
-        if nm in _pt.SPECS:
-            if nm not in _tex: _tex[nm] = _pbr(nm)
-            slot.material, hit = _tex[nm][0], _tex[nm][1]
-    if hit: _box_uv(o, hit)
-print('PO_TEXTURED', len(_tex), 'materials')
+            w = mw @ me.vertices[me.loops[li].vertex_index].co; x, y, z = w.x - x0, w.y, w.z
+            u, v = (x, z) if ax == 1 else (y, z) if ax == 0 else (x, y)
+            uv.data[li].uv = (u / tile, v / tile)
+def weather(root, x0=0.0, prefix='Po'):
+    """Swap every material under `root` that has a recipe in po_textures.SPECS for its textured copy (one per prefix and
+    material) and give those meshes box-mapped UVs. Other buildings keep their flat materials."""
+    bpy.context.view_layer.update(); n = 0
+    for o in [c for c in root.children_recursive if c.type == 'MESH']:
+        hit = None
+        for slot in o.material_slots:
+            nm = slot.material.name if slot.material else ''
+            if nm in _pt.SPECS:
+                key = (prefix, nm)
+                if key not in _tex_cache: _tex_cache[key] = _pbr(nm, prefix); n += 1
+                slot.material, hit = _tex_cache[key]
+        if hit: _box_uv(o, hit, x0)
+    return n
+print('PO_TEXTURED', weather(po, X0, 'Po'), 'materials')

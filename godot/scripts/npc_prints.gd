@@ -233,7 +233,13 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 		return false   # bare deck boards
 	else:
 		var base := _base_y(x, z)
-		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, base + 1.2, z), Vector3(x, base - 1.0, z)))
+		var q := PhysicsRayQueryParameters3D.create(Vector3(x, base + 1.2, z), Vector3(x, base - 1.0, z))
+		var skip: Array[RID] = []
+		for b in get_tree().get_nodes_in_group("player"):   # the keeper's own capsule stood over the sole and caught the ray: no yard prints
+			if b is CollisionObject3D:
+				skip.append((b as CollisionObject3D).get_rid())
+		q.exclude = skip
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if hit.is_empty():
 			return false
 		if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # ground snow anywhere (the yard, the road, the town): a real dent

@@ -251,6 +251,16 @@ func _buy(title: String, it: Dictionary) -> void:
 		_build_shop(title, "You have that already")
 		return
 	g.coins -= it.price
+	if it.has("drink"):   # the diner's coffee: drunk on the spot, and the keeper says so in the dialog box
+		GameState.save_game()
+		close_shop()
+		Sfx.play("pickup")
+		var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
+		var line := "This is a damn fine cup of coffee."
+		if mgr == null or mgr.convo == null or not mgr.convo.start_voice("You", "", [{"you": line}]):
+			if mgr:
+				mgr.toast(line)
+		return
 	if it.has("stock"):   # the grocery: pantry baskets
 		g.stock = int(g.get("stock", 0)) + int(it.stock)
 	elif it.has("gift"):   # the record shop: records for Teodor's player (InnUse.has_record)

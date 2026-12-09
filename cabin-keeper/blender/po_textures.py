@@ -160,6 +160,20 @@ def metal(col, seed=11, rust=0.12):
     return np.clip(a, 0, 1), r, h
 
 
+def steel(col, seed=15, polish=.3):
+    """Brushed stainless (the diner): fine streaks along u, soft smudges and water marks, a few scuffs and small dents."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    brush = nz(2, 320) * .6 + nz(4, 140) * .4
+    smudge = np.clip(nz(4) * .8 + .1, 0, 1)
+    spot = np.clip(nz(30) - .55, 0, 1) * 3
+    scuff = _cracks(rng, N, 25, 30, .6, wander=.02, along=0)
+    dent = nz(12) * .5
+    a = _hex(col)[None, None, :] * (1 + brush[..., None] * .06 - smudge[..., None] * .05 - spot[..., None] * .03 + scuff[..., None] * .08)
+    r = np.clip(polish + brush * .06 + smudge * .12 + spot * .1 - scuff * .1, 0, 1)
+    h = brush * .05 + dent * .12 - scuff * .2
+    return np.clip(a, 0, 1), r, h
+
+
 def terracotta(seed=13, col=0x9A5A3A):
     """An old clay pot: blotchy firing, white efflorescence crusting from the bottom up, and moss at the rim."""
     nz = Noise(seed)
@@ -196,6 +210,26 @@ SPECS = {
     'LanternIron': (metal, dict(col=0x2A2826, seed=35, rust=0.14), .4, 1.0),
     'Pole': (metal, dict(col=0xC9CDD2, seed=36, rust=0.06), .8, .8),
     'Terracotta': (terracotta, dict(seed=37), .6, 1.0),
+    # the diner (town_map.py diner_bld)
+    'DinerSteel': (steel, dict(col=0xB9BEC4, seed=41, polish=.3), 1.2, .8),
+    'Chrome': (steel, dict(col=0xD8DCE0, seed=42, polish=.14), .8, .5),
+    'DinerCream': (paint, dict(col=0xEFE6D2, under=0xB9BEC4, seed=43, chips=0.006, grime=.3, chalk=.25, rough=.55), 1.2, 1.0),
+    'DinerRed': (paint, dict(col=0xB33A30, under=0xB9BEC4, seed=44, chips=0.006, grime=.25, chalk=.3, rough=.5), 1.0, 1.0),
+    'DinerTeal': (paint, dict(col=0x2F8A86, under=0xB9BEC4, seed=45, chips=0.008, grime=.3, chalk=.35, rough=.45), 1.2, 1.0),
+    'Brick': (concrete, dict(seed=46, col=0x8A3E2E), .5, 1.4),
+    'Mortar': (concrete, dict(seed=47, col=0x6A625A), .8, 1.2),
+    'BinGreen': (metal, dict(col=0x2E4A3E, seed=48, rust=0.08), .6, 1.0),
+    # the hardware store (build_town.py build_shop style 'hardware'): its own navy, cream and orange, worn
+    'HardwareSiding': (paint, dict(col=0x4C6577, under=0x5E7482, seed=51, chips=0.006, grime=.5), 1.4, 1.4),
+    'HardwareLap': (paint, dict(col=0x3B4E5C, under=0xA8A296, seed=52, chips=0.012, grime=.55), 1.4, 1.4),
+    'HardwareAwning': (paint, dict(col=0xC8662F, under=0xEFE3C8, seed=53, chips=0.01, grime=.4), 1.0, 1.0),
+    'ShopTrim': (paint, dict(col=0xEFE3C8, under=0xA8A296, seed=54, chips=0.01, grime=.5), 1.2, 1.2),
+    'ShopFloor': (wood, dict(seed=55, col=0x7A5234, grey=.05), .9, 1.6),
+    'ShopWood': (wood, dict(seed=56, col=0x8A5A36, grey=.05), .9, 1.6),
+    'PorchWood': (wood, dict(seed=57, col=0x7A5638, grey=.3), .9, 1.6),
+    'Lumber': (wood, dict(seed=58, col=0xD9B47E, grey=.1), .9, 1.6),
+    'Timber': (wood, dict(seed=59, col=0x5A3A26, grey=.25), .9, 1.6),
+    'ShelfWood': (wood, dict(seed=60, col=0x9A6A40, grey=.05), .9, 1.6),
 }
 
 
