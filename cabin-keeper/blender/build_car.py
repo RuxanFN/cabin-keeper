@@ -12,6 +12,9 @@ Node contract (drive_car.gd):
                     VehicleWheel3D transform onto them, so they follow suspension, steering and spin.
   DoorL / DoorR     hinge pivots at each front door's front edge (swing outward: Godot rotation.y < 0 for DoorL).
   HeadL/HeadR, TailL/TailR  light markers at the lamp lenses. Lens materials are named Headlight and Taillight.
+  Gate              the tail door's hinge pivot (right-hand shut line); opens with +Z rotation (Godot rotation.y > 0).
+                    SnowBrush rides on it (clipped inside); TrunkSlot0..3 in the cargo bay; TurnStalk, TurnTellL/R, BeamTell,
+                    IndicatorL/R lens materials (car_cabin.py and the nose and tail).
   Hood              hinge pivot at the cowl (rear edge of the hood); opens with +X rotation (Godot rotation.x > 0).
   WiperL/WiperR/WiperRear  wiper pivots: local Z (Godot Y) is the glass's normal, the blade lies along local +X.
   Windshield, RearGlass    their own meshes with UVs (u across, v up) for the snow on the glass.
@@ -61,6 +64,8 @@ PLATE = mat('CarPlate', 0xF2E9D0, .6)
 HEAD = mat('Headlight', 0xFFF1C4, .15)
 TAIL = mat('Taillight', 0xB0221E, .3)
 AMBER = mat('Indicator', 0xE38B2C, .3)
+# the indicators blink one side at a time, so each side has its own lens material (the game lights IndicatorL / IndicatorR)
+AMBER_LR = {-1: mat('IndicatorL', 0xE38B2C, .3), 1: mat('IndicatorR', 0xE38B2C, .3)}
 GLASS = mat('CarGlass', 0x34495A, .03)
 b = GLASS.node_tree.nodes.get('Principled BSDF')
 b.inputs['Alpha'].default_value = .42   # see the lining and seats through it: glass, not a black panel
@@ -347,16 +352,18 @@ def paint_body(o):
 paint_body(body)
 # the tail door: a side-hinged panel between the tail lamps (the spare rides on it). Its shut lines are grooves cut into
 # the tail, following the real surface (rays find it), with dark walls
-GATE_X, GATE_Z0, GATE_Z1, SEAM = .52, .33, .93, .008
+GATE_X, GATE_Z0, GATE_Z1, SEAM = .52, .47, .93, .008   # the door's foot clears the bumper bar (top .452), so it can swing open over it
 for gx in (-GATE_X, GATE_X):
-    zs = [GATE_Z0 + (GATE_Z1 + .004 - GATE_Z0) * k / 14 for k in range(15)]
+    zs = [GATE_Z0 - .004 + (GATE_Z1 + .008 - GATE_Z0) * k / 14 for k in range(15)]
     prof = [(hit_y(body, gx, z) + SEAM, z) for z in zs] + [(-2.6, z) for z in reversed(zs)]
     c = prism('GateSeam', prof, gx - SEAM / 2, gx + SEAM / 2, UNDER); boolean(body, c); kill(c)
 gy = hit_y(body, 0, GATE_Z1)
 c = box('GateSeamTop', (2 * GATE_X + SEAM, 2.6 - abs(gy) + SEAM, SEAM), (0, (-2.6 + gy + SEAM) / 2, GATE_Z1), UNDER); boolean(body, c); kill(c)
+gy0 = hit_y(body, 0, GATE_Z0)
+c = box('GateSeamFoot', (2 * GATE_X + SEAM, 2.6 - abs(gy0) + SEAM, SEAM), (0, (-2.6 + gy0 + SEAM) / 2, GATE_Z0), UNDER); boolean(body, c); kill(c)
 smooth_by_angle(body, 35)
 # hinges on the right-hand shut line (barrel on the body, a strap leaf on the door) and a T-handle with a lock on the left
-for hz in (.50, .84):
+for hz in (.56, .84):
     yy = hit_y(body, GATE_X + .02, hz)
     parts.append(turned('GateHinge', (GATE_X + .012, yy - .016, hz - .045), (GATE_X + .012, yy - .016, hz + .045), [(0, .013), (.1, .015), (.9, .015), (1, .013)], IRON, seg=8))
     parts.append(box('GateHingeLeaf', (.13, .008, .038), (GATE_X - .06, hit_y(body, GATE_X - .06, hz) - .004, hz), IRON, bevel=.003))
@@ -571,13 +578,18 @@ for sx in (-1, 1):
     parts.append(torus('LampRing', .128, .016, (sx * .56, 1.93, .71), CHROME, rot=(math.pi / 2, 0, 0), seg=16, ring=5))
     lens = ico('HeadLens', .125, (sx * .56, 1.915, .71), HEAD, scale=(1, .35, 1), sub=2); parts.append(lens)
     empty('Head' + ('L' if sx < 0 else 'R'), (sx * .56, 1.96, .71), root)
-    parts.append(ico('Indicator', .045, (sx * .66, 1.87, .5), AMBER, scale=(1, .5, 1), sub=1))
+    parts.append(ico('Indicator', .045, (sx * .66, 1.87, .5), AMBER_LR[sx], scale=(1, .5, 1), sub=1))
     # round tail lamps: a paint pod, a chrome bezel, a silver reflector cup and a domed red lens set into it
     parts.append(turned('TailPod', (sx * .66, -1.80, .80), (sx * .66, -1.93, .80), [(0, .095), (1, .085)], PAINT, seg=16))
     parts.append(torus('TailBezel', .074, .012, (sx * .66, -1.932, .80), CHROME, rot=(math.pi / 2, 0, 0), seg=18, ring=6))
     parts.append(lathe('TailReflector', (sx * .66, -1.93, .80), (0, -1, 0), [(-.002, 0), (-.002, .07), (.004, .07), (-.004, .03), (-.006, 0)], CHROME, seg=16))
     parts.append(lathe('TailLens', (sx * .66, -1.93, .80), (0, -1, 0), [(-.001, 0), (-.001, .066), (.006, .063), (.013, .05), (.018, .03), (.02, 0)], TAIL, seg=16))
     empty('Tail' + ('L' if sx < 0 else 'R'), (sx * .66, -1.97, .80), root)
+    # a small amber indicator under each tail lamp, in its own chrome cup
+    iy = hit_y(body, sx * .66, .62)
+    parts.append(turned('TailIndPod', (sx * .66, iy + .02, .62), (sx * .66, iy - .035, .62), [(0, .05), (1, .046)], PAINT, seg=14))
+    parts.append(torus('TailIndBezel', .036, .007, (sx * .66, iy - .036, .62), CHROME, rot=(math.pi / 2, 0, 0), seg=14, ring=5))
+    parts.append(lathe('TailIndLens', (sx * .66, iy - .035, .62), (0, -1, 0), [(-.001, 0), (-.001, .032), (.005, .029), (.009, .018), (.011, 0)], AMBER_LR[sx], seg=14))
 # grille: an oval chrome frame with vertical slats
 gr = [(-.34, .50), (.34, .50), (.34, .80), (-.34, .80)]
 parts.append(prism('GrilleBack', [(1.80, .52), (1.91, .52), (1.91, .79), (1.80, .79)], -.33, .33, DARK))
@@ -751,6 +763,41 @@ for x in (.36, .47):
     rack.append(box('SkiBinding', (.08, .14, .04), (x, -.80, RZ + .075), DARK))
     rack.append(box('SkiStrap', (.13, .035, .012), (x, -.40, RZ + .065), STRAP))
 
+# ---------------------------------------------------------------- the tail door opens: its own panel on a hinge pivot (Gate)
+# The panel is the body's tail inside the shut lines, cut off at IN_Y (its inner face, lined with a vinyl card); the body
+# keeps a frame round an opening into the cargo bay (car_cabin.py). It swings out to the right on the hinge barrels:
+# Gate's +Z rotation (Godot rotation.y > 0) opens it. The spare, its carrier, the handle, the hinge leaves and the snow
+# brush (clipped to the card) go with it.
+IN_Y = -1.80
+hy_ = hit_y(body, GATE_X + .02, .70) - .016
+gk = box('GateKeep', (2 * GATE_X - SEAM, 1.0, GATE_Z1 - GATE_Z0 - SEAM), (0, IN_Y - .5, (GATE_Z0 + GATE_Z1) / 2), None)
+gate_panel = dup(body, 'GatePanel'); boolean(gate_panel, gk, 'INTERSECT')
+gc = box('GateOut', (2 * GATE_X + SEAM, 1.0, GATE_Z1 - GATE_Z0 + SEAM), (0, IN_Y - .5, (GATE_Z0 + GATE_Z1) / 2), None)
+boolean(body, gc); kill(gk, gc)
+OPEN_Z = (GATE_Z0 + .035, GATE_Z1 - .03)
+gc = box('GateHole', (2 * (GATE_X - .03), .2, OPEN_Z[1] - OPEN_Z[0]), (0, IN_Y + .03, sum(OPEN_Z) / 2), None)
+boolean(body, gc); kill(gc)
+paint(gate_panel, [(INT, lambda c, n: n.y > .7)])
+smooth_by_angle(gate_panel, 35)
+gp = [gate_panel]
+gp.append(plump('GateCard', (2 * GATE_X - .07, .014, GATE_Z1 - GATE_Z0 - .07), (0, IN_Y + .007, (GATE_Z0 + GATE_Z1) / 2), VINYL, crown=.003, bevel=.008, cuts=1))
+gp.append(stitch('GateCardStitch', [(-GATE_X + .06, IN_Y + .0145, GATE_Z0 + .06), (GATE_X - .06, IN_Y + .0145, GATE_Z0 + .06), (GATE_X - .06, IN_Y + .0145, GATE_Z1 - .06),
+                                    (-GATE_X + .06, IN_Y + .0145, GATE_Z1 - .06), (-GATE_X + .06, IN_Y + .0145, GATE_Z0 + .06)], (0, 1, 0), lift=.001))
+gp.append(turned('GatePull', (-GATE_X + .1, IN_Y + .03, .62), (-GATE_X + .1, IN_Y + .03, .78), [(0, .01), (.15, .012), (.85, .012), (1, .01)], DASH_PAD, seg=8))
+for pz in (.62, .78):
+    gp.append(turned('GatePullPost', (-GATE_X + .1, IN_Y + .014, pz), (-GATE_X + .1, IN_Y + .03, pz), [(0, .008), (1, .006)], CHROME, seg=8))
+gp.append(box('GateLatch', (.05, .02, .03), (-GATE_X + .035, IN_Y + .02, .70), CHROME, bevel=.004))
+for bx in (-.2, .2):   # two spring clips that hold the brush's handle to the card
+    gp.append(box('BrushClip', (.022, .05, .036), (bx + .02, IN_Y + .04, .69), CHROME, bevel=.004))
+moving = ('Spare', 'GateHingeLeaf', 'GateBolt', 'GateHandle', 'GateLock', 'GateKeyhole')
+gp += [o for o in parts if o.name.split('.')[0].startswith(moving)]
+parts[:] = [o for o in parts if o not in gp]
+gate = empty('Gate', (GATE_X + .012, hy_, (GATE_Z0 + GATE_Z1) / 2), root)
+GM = join('GateMesh', gp); smooth_by_angle(GM, 35); parent_keep(GM, gate)
+brush = bpy.data.objects['SnowBrush']
+brush.matrix_world = Matrix.Translation((.27, IN_Y + .07, .69)) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')   # bristles toward the card
+parent_keep(brush, gate)
+
 # ---------------------------------------------------------------- snow: roof (round the crate), hood, flares, bumper
 # Every patch lies on the real surface under it (snow_sheet): thin, with ragged edges that taper off, never a white puck.
 # roof: thicker toward the back where the crate breaks the wind, swept thin at the windscreen header and at the eaves,
@@ -830,10 +877,12 @@ if PREVIEW:
              'rearwiper': (.9, -3.4, 1.6), 'engine': (.75, 2.25, 1.75), 'engine2': (-1.1, 1.6, 1.35), 'engine3': (.2, 1.95, 1.35),
              'cockpit': (-.36, -.36, 1.27), 'cockpit_wide': (.3, -1.3, 1.4), 'dash': (.1, -.25, 1.15), 'cabin_top': (0, -.5, 1.44), 'dials': (-.35, .08, 1.02), 'wipers_up': (.6, 2.6, 2.1), 'wipers_side': (-1.4, .9, 1.35), 'wipers_in': (-.36, -.36, 1.27),
              'rear': (0, -6.8, 1.2), 'crate': (-1.9, .3, 2.5), 'mirror': (-1.5, 1.5, 1.35), 'fuel': (2.3, -2.4, 1.1), 'spare': (-1.7, -3.7, 1.2),
+             'gate': (1.6, -4.0, 1.5), 'bay': (-.2, -3.0, 1.35), 'tells': (-.36, -.2, 1.1), 'visor': (-.2, -.5, 1.05), 'bench': (0, .2, 1.1),
              'handle': (-1.6, .5, 1.1), 'hoodsnow': (-1.2, 3.0, 2.0), 'roofsnow': (-2.2, -2.8, 2.9)}
     targets = {'wheel': (-.8, 1.2, .45), 'door': (-.4, -.2, 1.0), 'hood': (0, 1.1, .7), 'wipers': (-.2, .3, 1.2), 'rearwiper': (0, -1.7, 1.2), 'engine': (0, 1.12, .72), 'engine2': (0, 1.15, .7), 'engine3': (0, 1.42, .72),
                'cockpit': (-.36, 1.0, 1.08), 'cockpit_wide': (-.3, .4, .95), 'dash': (-.2, .3, .9), 'cabin_top': (0, -.45, .4), 'dials': (-.35, .27, .905), 'wipers_up': (-.2, .3, 1.2), 'wipers_side': (-.4, .3, 1.15), 'wipers_in': (-.2, .6, 1.2),
                'rear': (0, 0, .8), 'crate': (-.12, -.53, 1.75), 'mirror': (-.95, .52, 1.08), 'fuel': (.87, -1.56, .88), 'spare': (0, -1.95, .75),
+               'gate': (0, -1.7, .7), 'bay': (0, -1.65, .5), 'tells': (-.36, .27, .9), 'visor': (-.2, -.1, 1.45), 'bench': (0, -1.3, .7),
                'handle': (-.86, -.25, .92), 'hoodsnow': (0, 1.15, .9), 'roofsnow': (0, -.8, 1.5)}
     WIPER_REST = {wn: tuple(bpy.data.objects[wn].rotation_euler) for wn in ('WiperL', 'WiperR', 'WiperRear')}
     for k, loc in views.items():
@@ -841,17 +890,18 @@ if PREVIEW:
         tg = Vector(targets.get(k, (0, 0, .85)))
         cam.rotation_euler = (tg - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         if k == 'door': doors['DoorL'].rotation_euler = (0, 0, -1.0)
+        if k in ('gate', 'bay'): gate.rotation_euler = (0, 0, 1.75)
         if k.startswith('wipers_'):
             for wn, sg in (('WiperL', -1), ('WiperR', -1), ('WiperRear', 1)):
                 w = bpy.data.objects[wn]; w.rotation_euler = (w.rotation_euler.x, 0, 0)
                 bpy.context.view_layer.update()
                 w.matrix_world = w.matrix_world @ Matrix.Rotation(sg * (1.5 if k != 'wipers_side' else .7), 4, 'Z')
-        cam.data.lens = 24 if k == 'wipers_in' else 18 if k.startswith('cockpit') or k in ('dash', 'cabin_top') else 50
+        cam.data.lens = 24 if k in ('wipers_in', 'bench', 'visor') else 18 if k.startswith('cockpit') or k in ('dash', 'cabin_top') else 50
         if k.startswith('engine') or k == 'hood': hood.rotation_euler = (1.0, 0, 0)
         sc.render.filepath = os.path.join(PREVIEW, 'car_' + k + '.png'); bpy.ops.render.render(write_still=True)
         for wn in ('WiperL', 'WiperR', 'WiperRear'):
             w = bpy.data.objects[wn]; w.rotation_euler = WIPER_REST[wn]
-        doors['DoorL'].rotation_euler = (0, 0, 0); hood.rotation_euler = (0, 0, 0)
+        doors['DoorL'].rotation_euler = (0, 0, 0); hood.rotation_euler = (0, 0, 0); gate.rotation_euler = (0, 0, 0)
     kill(ground)
 
 bpy.ops.object.select_all(action='DESELECT')

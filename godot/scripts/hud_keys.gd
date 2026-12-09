@@ -7,7 +7,7 @@ var _h_text: Label
 var _sz := 10   ## px; the car's set is 16, Silkscreen's crisp size: at 10 over a bright windscreen it was unreadable
 
 
-const CAR := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["H", "horn"], ["R", "radio"], ["L", "light"]]   ## in the car, first person: the only UI
+const CAR := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z C", "signal"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"]]   ## in the car, first person: the only UI
 
 
 func _init(pairs: Array = []) -> void:

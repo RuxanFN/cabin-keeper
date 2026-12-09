@@ -66,6 +66,29 @@ func _ready() -> void:
 			car.trip.next_station(-1)
 			await get_tree().create_timer(0.3).timeout
 		await _snap(s[1])
+		if s[1] == "fp_seated.png" and "--wipe" in OS.get_cmdline_user_args():   # breath mist, then the left mitten wipes a streak, then F and Z
+			car.cockpit.heat = 0.0
+			car.cockpit.mist = 0.8
+			car.parts.sweep_to(1.0)
+			await get_tree().create_timer(0.5).timeout
+			await _snap("fp_misted.png")
+			car.cockpit.wiping = true
+			await get_tree().create_timer(1.2).timeout
+			await _snap("fp_wiping.png")
+			car._look = Vector2(0.25, 0.0)
+			await get_tree().create_timer(1.5).timeout
+			car.cockpit.wiping = false
+			car._look = Vector2.ZERO
+			await get_tree().create_timer(0.8).timeout
+			await _snap("fp_wiped.png")
+			car.lamps.indicate(-1)
+			car.lamps.toggle_headlights()
+			while not car.lamps.blink_on:
+				await get_tree().process_frame
+			await _snap("fp_signal.png")
+			_sheet.save_png(dir.path_join("cockpit_sheet.png"))
+			get_tree().quit()
+			return
 	# the glass starts snowy (fp_seated), so the wipers come on as you pull away; then the snow builds up again between strokes
 	var waited := 0.0
 	var built := false
