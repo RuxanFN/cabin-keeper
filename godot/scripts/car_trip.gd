@@ -1,10 +1,11 @@
 class_name CarTrip
 extends Node
 ## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, which also stops the
-## road's animals in their tracks), rattles over bumps and at speed, a door that freezes shut now and then at night, the
-## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (fixed under the hood) and a flat (fixed at the spare on the back), each with a
-## little timing bar. Breakdowns never happen in check, parity or screenshot runs; `-- --car-trouble flat|stall|door`
-## forces one to try it out.
+## road's animals in their tracks), F headlights and Z/C indicators (car_lamps.gd), the cabin light (L), rattles over bumps and at speed, a door that freezes shut now and then at night, the
+## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (fixed under the hood) and a flat (fixed at the spare on the back), each with
+## a pixel repair minigame worked with the mouse (car_repair.gd). Esc steps away from one and keeps its progress, and
+## finishing shuts the hood for you, so a breakdown never leaves you stuck. A night has at most one stall. Breakdowns
+## never happen in check, parity or screenshot runs; `-- --car-trouble flat|stall|door` forces one to try it out.
 
 const STALL_CHANCE := 0.12      ## on getting in at night
 const FLAT_CHANCE := 0.10       ## per drive, after FLAT_AFTER seconds of driving
@@ -13,8 +14,6 @@ const DOOR_CHANCE := 0.35       ## once a night, at night
 const FLAT_RADIUS := 0.33
 const FLAT_SLIP := 0.6
 const FLAT_PULL := 0.65
-const STALL_HITS := 3
-const FLAT_HITS := 4
 const SPARE_AT := Vector3(0, 0.78, 2.02)   ## car-local, the spare on the back
 
 var car: VehicleBody3D
@@ -24,7 +23,8 @@ var radio: CarRadio             ## the stations (car_radio.gd)
 var radio_i: int:               ## 0 off, else the station on the dial
 	get: return radio.station if radio else 0
 var honks := 0
-var bar: Control                ## the timing bar while a fix is under way
+var repair: CarRepair           ## the pixel repair panel while one is open
+var _repair_state := {}         ## mode -> its progress, kept when you step away
 var _force := ""
 var _flat_in := -1.0            ## s of driving before a tyre goes, -1 for none this drive
 var _flat_keep := {}            ## the flat wheel's own radius and slip
@@ -47,7 +47,7 @@ func _ready() -> void:
 	spare.position = SPARE_AT
 	spare.radius = 1.5
 	spare.pick_radius = 0.4
-	spare.label = func(): return "E: change the flat" if flat >= 0 and not car.driving and bar == null and not GameState.ui_open else ""
+	spare.label = func(): return "E: change the flat" if flat >= 0 and not car.driving and repair == null and not GameState.ui_open else ""
 	spare.used.connect(func(_p): fix_flat())
 	car.add_child.call_deferred(spare)
 
@@ -99,7 +99,7 @@ func _jolt() -> void:
 
 ## Called as the keeper gets in: a stall at night, maybe, and maybe a flat somewhere down the road.
 func on_get_in() -> void:
-	if not stalled and (_night() or _force == "stall") and _may(STALL_CHANCE, "stall"):
+	if not stalled and not GameState.n.get("carStalled", false) and (_night() or _force == "stall") and _may(STALL_CHANCE, "stall"):
 		start_stall()
 	if flat < 0 and _flat_in < 0.0:
 		if _force == "flat":
@@ -127,6 +127,7 @@ func _refresh() -> void:
 
 func start_stall() -> void:
 	stalled = true
+	GameState.n["carStalled"] = true   # once a night
 	_cranks = 0
 	_refresh()
 	_note("The engine coughs and won't catch. Hold W to crank it.")
@@ -134,21 +135,25 @@ func start_stall() -> void:
 
 ## What the hood says while the engine needs help (CarParts asks before its own open and shut).
 func hood_label() -> String:
-	if stalled and car.parts.hood_open and bar == null:
-		return "E: coax the engine"
+	if stalled and repair == null:
+		return "E: look under the hood"
 	return ""
 
 
-## E on the hood: true when it started the fix instead of shutting the hood.
+## E on the hood while she's stalled: up it goes and the repair opens (true: CarParts does nothing else).
 func hood_use() -> bool:
-	if not (stalled and car.parts.hood_open) or bar != null:
+	if not stalled or repair != null:
 		return false
-	_open_bar("CRANK", STALL_HITS, "crank", func():
-		stalled = false
-		_refresh()
-		Sfx.play("catch", car.global_position, 1.0)
-		car._engine_on = 0.01   # the engine bed starts with it
-		_note("It catches! The engine purrs again. Shut the hood and off you go."))
+	var was: bool = car.parts.hood_open
+	car.parts.set_hood(true)
+	get_tree().create_timer(0.0 if was else CarParts.HOOD_TIME).timeout.connect(func():
+		if stalled and repair == null and not car.driving:
+			_open_repair("engine", func():
+				stalled = false
+				_refresh()
+				car._engine_on = 0.01   # the engine bed starts with it
+				car.parts.set_hood(false)
+				_note("She's running. The hood's down, hop in.")))
 	return true
 
 
@@ -171,21 +176,19 @@ func start_flat(i := -1) -> void:
 	flat = randi() % 4 if i < 0 else i
 	_flat_in = -1.0
 	var w: VehicleWheel3D = car._wheels[flat]
-	_flat_keep = {"r": w.wheel_radius, "slip": w.wheel_friction_slip}
-	w.wheel_radius = FLAT_RADIUS
-	w.wheel_friction_slip *= FLAT_SLIP
+	_flat_keep = {"r": w.wheel_radius}
+	w.wheel_radius = FLAT_RADIUS   # its grip: drive_car's _surfaces takes FLAT_SLIP off it while flat
 	_refresh()
 	Sfx.play("thud", w.global_position, 1.0, 0.7)
 	_note("Thump, thump, thump... a flat tyre. The spare's on the back.")
 
 
 func fix_flat() -> void:
-	if flat < 0 or bar != null or car.driving:
+	if flat < 0 or repair != null or car.driving:
 		return
-	_open_bar("LUG NUT", FLAT_HITS, "wrench", func():
+	_open_repair("flat", func():
 		var w: VehicleWheel3D = car._wheels[flat]
 		w.wheel_radius = _flat_keep.r
-		w.wheel_friction_slip = _flat_keep.slip
 		flat = -1
 		_refresh()
 		Sfx.play("thud", w.global_position, 0.6, 1.1)
@@ -200,114 +203,32 @@ func _thump(dt: float) -> void:
 		Sfx.play("thud", w.global_position, 0.35, randf_range(0.85, 1.0))
 
 
-# --- the timing bar -----------------------------------------------------------------------------------------------
+# --- the repair panel ----------------------------------------------------------------------------------------------
 
-func _open_bar(what: String, hits: int, sound: String, done: Callable) -> void:
+func _open_repair(m: String, fin: Callable) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 15
 	add_child(layer)
-	var b := FixBar.new()
-	b.what = what
-	b.hits = hits
-	b.sound = sound
-	b.at = car.global_position
-	b.done.connect(func():
+	var r := CarRepair.new()
+	r.mode = m
+	r.state = _repair_state.get(m, {})
+	r.at = car.global_position
+	var shut := func():
 		layer.queue_free()
-		bar = null
+		repair = null
 		GameState.ui_open = false
-		done.call())
-	b.cancelled.connect(func():
-		layer.queue_free()
-		bar = null
-		GameState.ui_open = false)
-	layer.add_child(b)
-	bar = b
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	r.done.connect(func():
+		_repair_state.erase(m)
+		shut.call()
+		fin.call())
+	r.closed.connect(func():
+		_repair_state[m] = r.state
+		shut.call()
+		_note("You step back. E to have another go."))
+	layer.add_child(r)
+	repair = r
 	GameState.ui_open = true
-
-
-## A small cream and gold bar at the bottom centre: a marker slides to and fro, E inside the gold notch counts.
-class FixBar extends Control:
-	signal done
-	signal cancelled
-	const W := 280.0
-	const H := 14.0
-	var what := ""
-	var hits := 3
-	var sound := ""
-	var at := Vector3.ZERO
-	var got := 0
-	var t := 0.0
-	var speed := 0.9
-	var zone := Vector2(0.4, 0.58)
-	var flash := 0.0
-	var _label: Label
-
-	func _ready() -> void:
-		set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		custom_minimum_size = Vector2(W, 60)
-		position = Vector2(-W / 2.0, -150)
-		_label = UiStyle.label(UiStyle.PIXEL, 13, UiStyle.CREAM, 0.1)
-		_label.position = Vector2(0, 0)
-		_label.size = Vector2(W, 18)
-		add_child(_label)
-		var k := UiStyle.kbd("E")
-		k.position = Vector2(W + 10, 22)
-		add_child(k)
-		_new_zone()
-
-	func _new_zone() -> void:
-		var c := randf_range(0.2, 0.8)
-		var hw := 0.09 - 0.008 * got
-		zone = Vector2(c - hw, c + hw)
-		_label.text = "%s  %d/%d" % [what, got, hits]
-
-	func pos() -> float:
-		return 1.0 - absf(1.0 - fposmod(t * speed, 2.0))   # ping-pong 0..1
-
-	func _process(dt: float) -> void:
-		t += dt
-		flash = maxf(0.0, flash - dt * 3.0)
-		queue_redraw()
-
-	func press() -> bool:
-		var p := pos()
-		var ok := p >= zone.x and p <= zone.y
-		if ok:
-			got += 1
-			flash = 1.0
-			Sfx.play(sound, at, 0.9, randf_range(0.95, 1.05))
-			speed += 0.12
-		else:
-			Sfx.play("knock", at, 0.5, 0.7)
-		if got >= hits:
-			done.emit()
-		else:
-			_new_zone()
-		return ok
-
-	func _input(e: InputEvent) -> void:
-		if e.is_action_pressed("interact"):
-			get_viewport().set_input_as_handled()
-			press()
-		elif e.is_action_pressed("ui_cancel"):
-			get_viewport().set_input_as_handled()
-			cancelled.emit()
-
-	func _draw() -> void:
-		var r := Rect2(0, 26, W, H)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(UiStyle.BAR, 0.82)
-		sb.border_color = Color(UiStyle.CREAM, 0.35)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(7)
-		sb.shadow_color = Color(0.08, 0.04, 0.02, 0.4)
-		sb.shadow_size = 6
-		draw_style_box(sb, r)
-		var z := Rect2(r.position.x + zone.x * W, r.position.y + 2, (zone.y - zone.x) * W, H - 4)
-		draw_rect(z, Color(UiStyle.GOLD, 0.75 + 0.25 * flash))
-		var x := r.position.x + pos() * W
-		draw_rect(Rect2(x - 2, r.position.y - 5, 4, H + 10), Color(UiStyle.BAR, 0.9))
-		draw_rect(Rect2(x - 1, r.position.y - 4, 2, H + 8), UiStyle.CREAM)
 
 
 # --- horn, radio, rattles -----------------------------------------------------------------------------------------
@@ -328,6 +249,11 @@ func next_station(step := 1) -> String:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:   # hold: a mitten off the wheel to wipe the mist
+		car.cockpit.wiping = e.pressed and car.driving and not GameState.ui_open
+		if car.cockpit.wiping:
+			Sfx.play("wipe_loop", car.global_position + Vector3.UP, 0.25, 1.4)
+		return
 	if not car.driving or GameState.ui_open or not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	if e.physical_keycode == KEY_H:
@@ -339,6 +265,12 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.physical_keycode == KEY_R:
 		get_viewport().set_input_as_handled()
 		next_station(-1 if e.shift_pressed else 1)
+	elif e.physical_keycode == KEY_F:
+		get_viewport().set_input_as_handled()
+		car.lamps.toggle_headlights()
+	elif e.physical_keycode == KEY_Z or e.physical_keycode == KEY_C:
+		get_viewport().set_input_as_handled()
+		car.lamps.indicate(-1 if e.physical_keycode == KEY_Z else 1)
 	elif e.physical_keycode == KEY_L:   # the cabin light, as in a real car: stays on until switched off
 		get_viewport().set_input_as_handled()
 		car.cockpit.dome_on = not car.cockpit.dome_on

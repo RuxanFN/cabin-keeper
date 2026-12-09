@@ -215,6 +215,7 @@ func _ready() -> void:
 	prepare_zone()
 	_apply_weather()
 	_light_props()
+	add_child(RoadPatches.new())   # black ice, slush and puddles, fresh each day (road_patches.gd)
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
 

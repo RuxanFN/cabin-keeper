@@ -44,10 +44,10 @@ def wheel(name, at, r, w, m, verts=12):
 SNOW, SNOWD = mat('Snow', 0xEEF2F8, .9), mat('SnowDirty', 0xC9CCD2, .95)
 
 # ---------------------------------------------------------------- the street
-# A plowed winter street. The asphalt has a texture set made here (asphalt_tex: albedo, roughness and normal, 2048 px
-# for 4 m, tileable along the street, the whole 6.4 m across): aggregate grain, darker fresh patches, tar-sealed cracks. The mesh is crowned (5 cm at the
-# centre), with a gutter channel at each kerb. The tile spans the whole width, so it carries the lighter worn tyre lanes and
-# the frosty edges too, and reads mid-grey, not black. On top: wet ruts that catch the lamps, faded and chipped lane paint, snow in the
+# A plowed winter street. The asphalt has a texture set made here (asphalt_tex: albedo, roughness and normal, a square
+# tile, ASPH_TILE m each way, mapped in world space like town_map.py's road network, so every road matches): aggregate grain, darker fresh patches, tar-sealed cracks. The mesh is crowned (5 cm at the
+# centre), with a gutter channel at each kerb. The tile has no lanes or edges of its own (they
+# showed as a repeating watermark), and reads mid-grey, not black. On top: wet ruts that catch the lamps, faded and chipped lane paint, snow in the
 # gutters and against the kerbs, bevelled stone kerbs, two manhole covers and four storm drains, all modelled (no decals).
 # Its west end meets the mountain road (build_road.py), whose last 40 m wear from packed snow to slush over this asphalt.
 import numpy as np
@@ -58,10 +58,13 @@ IRON = mat('Iron', 0x4E5056, .45)
 EDGE = mat('EdgeLine', 0xD8D5CC, .75)   # the centre dash is LaneDash, faded yellow
 L = 40.0
 TEX = 2048
+ASPH_TILE = 8.0   # metres a repeat of the asphalt texture, both ways: the street and every town road map it in world space
 def asphalt_tex(n=TEX, seed=3):
-    # The tile is 4 m along the street (u, 2048 px) by the whole 6.4 m width (v, 3276 px, same texel size): it repeats along
-    # the street only, so the worn tyre lanes, the frosty edges and the cracks across can sit where they belong.
-    nv = int(n * 6.4 / 4.0)
+    # Christian: the roads should read as one network. So the tile has no direction (no lanes or frosty edges, which
+    # crossed at odd angles where roads met) and repeats every ASPH_TILE m both ways; the street and the town's roads
+    # all take their UVs from world x and y, so the texture runs on across every join. Aggregate grain, a few pale and
+    # dark stones, soft blotches, tar-sealed cracks, and wet patches (dark and glossy, for the lamps to shine in).
+    nv = n
     rng = np.random.default_rng(seed)
     fy = np.fft.fftfreq(nv)[:, None] * nv; fx = np.fft.fftfreq(n)[None, :] * n; k = np.sqrt(fx * fx + fy * fy)
     def fnoise(scale):   # periodic (tileable) noise, features about n / scale px, -1..1
@@ -69,29 +72,25 @@ def asphalt_tex(n=TEX, seed=3):
         return f / (np.abs(f).max() + 1e-9)
     grain = fnoise(900) * .6 + fnoise(1400) * .4           # aggregate: a few px
     stones = fnoise(500)
-    patch = np.clip((fnoise(4) * 1.0 + fnoise(10) * .5 - .3) * 5, 0, 1)   # fresh patches, a metre or so across
-    macro = fnoise(2.5) * .06                               # big soft blotches, so the 4 m repeat does not show
-    y = (np.arange(nv)[:, None] + .5) / nv * 6.4 - 3.2       # metres across the street (v runs -Y to +Y)
-    lane = np.minimum(np.abs(np.abs(y) - .85), np.abs(np.abs(y) - 2.35))
-    worn = np.exp(-(lane / .42) ** 2)                       # the tyre-polished band, soft at its edges
-    wet = np.exp(-(lane / .2) ** 2) * np.clip(.75 + fnoise(3) * .4 + fnoise(40) * .15, 0, 1)   # wet wheel tracks: blurred, broken up along the street
-    edge = np.clip((np.abs(y) - 2.45) / .6, 0, 1)            # frost toward the gutters
+    macro = fnoise(3) * .05 + fnoise(7) * .03               # big soft variation, so the repeat does not show
+    wetn = fnoise(4) * .8 + fnoise(12) * .35 + fnoise(40) * .1
+    wet = np.clip((wetn - .3) * 2.5, 0, 1) ** 1.5           # a few puddled patches with soft, broken edges
     alb = .5 + grain * .06                                  # sRGB: frosted winter asphalt reads mid-grey
-    alb = np.where(stones > .45, .64 + stones * .1, alb)    # pale stones
-    alb = np.where(stones < -.5, .34, alb)                  # dark stones
-    alb = alb * (1 - .08 * patch) * (1 + macro) * (1 + .08 * worn) * (1 - .17 * wet) + .22 * edge * (1 - alb)
-    rough = .86 + grain * .04 - .1 * patch - .08 * worn - .42 * wet
-    height = (grain * .35 + np.clip(stones, .3, 1) * .6 - patch * .25) * (1 - .6 * wet)   # wet tracks are smoother
+    alb = np.where(stones > .45, .63 + stones * .08, alb)   # pale stones
+    alb = np.where(stones < -.5, .36, alb)                  # dark stones
+    alb = alb * (1 + macro) * (1 - .06 * wet)   # wet shows mostly as gloss: darkened, the patches read as camouflage
+    rough = .86 + grain * .04 - .44 * wet
+    height = (grain * .35 + np.clip(stones, .3, 1) * .6) * (1 - .6 * wet)   # water fills the texture
     tar = np.zeros((nv, n))
     yy, xx = np.mgrid[-4:5, -4:5]; dist = np.sqrt(yy * yy + xx * xx)
-    for c in range(5):   # tar-sealed cracks: a few wandering lines, thickest in the middle and tapering to nothing
-        p = rng.uniform(0, (nv, n), 2); a = rng.uniform(0, math.tau); steps = int(rng.uniform(150, 520)); wid = rng.uniform(1.6, 3.4)
+    for c in range(7):   # tar-sealed cracks: a few wandering lines, thickest in the middle and tapering to nothing
+        p = rng.uniform(0, (nv, n), 2); a = rng.uniform(0, math.tau); steps = int(rng.uniform(150, 520)); wid = rng.uniform(1.6, 3.2)
         for step in range(steps):
             a += rng.normal(0, .05); p += (math.cos(a) * 2.0, math.sin(a) * 2.0)
-            r = wid * math.sin(math.pi * step / steps) ** .6 * (.75 + .25 * math.sin(step * .07))   # 3 mm px: up to ~2 cm
+            r = wid * math.sin(math.pi * step / steps) ** .6 * (.75 + .25 * math.sin(step * .07))
             ix = (np.arange(-4, 5) + int(p[0])) % nv; iy = (np.arange(-4, 5) + int(p[1])) % n
             tar[np.ix_(ix, iy)] = np.maximum(tar[np.ix_(ix, iy)], np.clip(r + .5 - dist, 0, 1))   # anti-aliased disc
-    alb = alb + (.36 - alb) * tar; rough = rough + (.45 - rough) * tar; height = height + tar * .12   # dark grey tar, not black
+    alb = alb + (.38 - alb) * tar; rough = rough + (.45 - rough) * tar; height = height + tar * .12   # dark grey tar, not black
     gx = np.roll(height, -1, 0) - np.roll(height, 1, 0); gy = np.roll(height, -1, 1) - np.roll(height, 1, 1)
     nrm = np.stack([-gx * 1.6, -gy * 1.6, np.ones_like(gx)], -1); nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
     def image(name, rgb, data):
@@ -181,6 +180,7 @@ DRAINS = ((-12.0, -1), (4.0, -1), (-2.0, 1), (14.0, 1))
 # Maplewood Falls (town_map.py): Maple Lane leaves the street's +Y side (Godot -Z) here, so that side's kerb, sidewalk,
 # ground, banks and gutter snow stop at this gap (street x, the lane's asphalt and kerbs).
 GAPS = ((0.9, 7.3),)
+GROUND_GAP = (-2.4, 10.0)   # the snow boxes beyond the sidewalk leave room for the lane's own walks as it bends (town_map.py's ground fills it)
 def in_gap(px, m=0.0): return any(a - m < px < b + m for a, b in GAPS)
 def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
 def crown(px, py):   # the road's top at street (x, Blender y): 5 cm crown, a gutter channel at each kerb, flat where it meets the road
@@ -205,9 +205,9 @@ for i in range(len(XS) - 1):
 road = poly('Road', rv, rf, ASPH)
 me = road.data
 uv = me.uv_layers.new(name='UVMap')
-for li, lp in enumerate(me.loops):   # 4 m a repeat along the street, the whole width across
+for li, lp in enumerate(me.loops):   # world space, as the town's roads (asphalt_tex)
     v = me.vertices[lp.vertex_index].co
-    uv.data[li].uv = (v.x / 4.0, (v.y + 3.2) / 6.4)
+    uv.data[li].uv = (v.x / ASPH_TILE, v.y / ASPH_TILE)
 for p_ in me.polygons: p_.use_smooth = False
 put(road, st)
 # lane paint: faded, chipped dashes on the crown, two of them under snow
@@ -263,6 +263,7 @@ for s in (-1, 1):
     spans = [(-L / 2, L / 2)] if s < 0 else [(-L / 2, GAPS[0][0]), (GAPS[0][1], L / 2)]
     for a_, b_ in spans:
         walk_slab('Sidewalk', x + a_, x + b_, s * 3.4, s * 5.8, .15, WALK, st)
+    for a_, b_ in ([(-L / 2, L / 2)] if s < 0 else [(-L / 2, GROUND_GAP[0]), (GROUND_GAP[1], L / 2)]):
         put(box('Ground', (b_ - a_, 10, .12), (x + (a_ + b_) / 2, s * 10.8, .06), SNOW), st)
     # snow in the gutter, packed against the kerb (thin on the parking side, deeper on the far side)
     sv2, sf2 = [], []

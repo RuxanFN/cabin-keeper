@@ -330,9 +330,9 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 	rk.rotation.y = -PI / 2.0 + 0.2
 	add_child(rk)
 	var u := _usable(rk.position + Vector3(0, 0.7, 0), 2.0, 0.6)
-	u.label = func(): return "" if GameState.g.get("hasRod") else "E: take the fishing rod"
+	u.label = func(): return "" if GameState.g.get("hasRod") or CarTrunk.away("rod") else "E: take the fishing rod"
 	u.used.connect(func(_p):
-		if GameState.g.get("hasRod"):
+		if GameState.g.get("hasRod") or CarTrunk.away("rod"):
 			return
 		GameState.g["hasRod"] = true
 		GameState.n["sel"] = "rod"
@@ -545,7 +545,7 @@ func _process(dt: float) -> void:
 	var n := GameState.n
 	var lit: bool = n.get("brazier", false)
 	for r in rack_rod:
-		r.visible = not GameState.g.get("hasRod")
+		r.visible = not GameState.g.get("hasRod") and not CarTrunk.away("rod")
 	var fi := fishing
 	var bobbing: bool = fi != null and fi.on and fi.phase != "cast"
 	var amp := _bob_amp
