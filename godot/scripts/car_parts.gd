@@ -20,11 +20,10 @@ const START_SNOW := 0.0          ## the glass starts clear; snow builds up as yo
 const MELT := 0.008              ## per second the glass outside the fans melts off (the heater), plus MELT_SPD per m/s the wind blows off:
 const MELT_SPD := 0.001          ## at 13 m/s the corners the blades never reach hold a lasting layer, so the fans show against it
 const FAN_MELT := 0.1            ## the share of that inside the fans, so snow there builds up (about 25 s to WIPE_AT at 13 m/s)
-const WIPE_AT := 0.4             ## the wipers start when the wiped fans hold this much (a slushy layer), then stop once clear
+const WIPE_AT := 0.32            ## the wipers start when the wiped fans hold this much (patchy snow over about half the fan), then stop once clear
 const CARRY := 4.0               ## cells a blade pushes its bank of snow before half of it has slid off past the rubber
 const RIDGE := 0.45              ## pushed-up snow above this depth slumps and melts away fast (RIDGE_MELT per s) while driving,
 const RIDGE_MELT := 0.45         ## so a stroke's ridges last a few seconds and sink into the layer round them, never pile up
-const WET_FOR := 9.0             ## s a swept band stays wet (a streaky film, then beads drying off); the shader times it
 const CARGO_MAX := 2
 const PLATE_W := 0.36            ## m of plate the name may fill
 const PLATE_H := 0.07
@@ -41,7 +40,6 @@ var wiping := false
 var wipers_on := false           ## Q in the car: the wipers run on until Q again (else they come on by themselves at WIPE_AT)
 var strokes := 0                 ## for the check
 var _phase := 0.0                ## 0..1 through a stroke
-var _clock := 0.0                ## s, the wet map's clock (the shader's `now`)
 var _wipers: Array = []          ## {node, rest, sign, span}
 var _mats: Array[ShaderMaterial] = []
 var _panes: Array[Pane] = []
@@ -119,11 +117,7 @@ class Pane:
 	var fan: PackedInt32Array    ## cells the blades reach, and the rest
 	var rest: PackedInt32Array
 	var streak: PackedByteArray  ## per radius step: a worn spot on the rubber that leaves a line
-	var wiped: PackedFloat32Array   ## per cell: the clock when a blade last passed (the wet film)
-	var wimg: Image
-	var wtex: ImageTexture
 	var dirty := true
-	var wdirty := true
 
 	func idx(m: Vector2) -> int:
 		var x := int(m.x / CELL)
@@ -143,7 +137,7 @@ class Pane:
 				depth[j] = minf(depth[j] + v * o[1], PILE_MAX)
 
 	## The blades swept from angle a0 to a1: scrape what they pass and push it ahead, a ridge along the rubber.
-	func wipe(a0: float, a1: float, now: float) -> void:
+	func wipe(a0: float, a1: float) -> void:
 		if is_equal_approx(a0, a1):
 			return
 		var dir := signf(a1 - a0)
@@ -155,16 +149,14 @@ class Pane:
 			var r := blade.x
 			while r <= blade.y:
 				var got := 0.0
-				var keep := 0.22 if streak[k] else 0.03
+				var keep := 0.08 if streak[k] else 0.03
 				var a := lo
 				var da := step / r
 				while a <= hi + da * 0.5:
 					var i := idx(p + Vector2(cos(a), sin(a)) * r)
-					if i >= 0:
-						wiped[i] = now
-						if depth[i] > 0.0:
-							got += depth[i] * (1.0 - keep)
-							depth[i] *= keep
+					if i >= 0 and depth[i] > 0.0:
+						got += depth[i] * (1.0 - keep)
+						depth[i] *= keep
 					a += da
 				if got > 0.0:
 					# the blade pushes a bank ahead of it, a ridge five cells wide that it scrapes up again next frame, so the
@@ -173,17 +165,13 @@ class Pane:
 					# share as a rim just past the tip, the round outer edge of the fan
 					var carried := got * pow(0.5, (hi - lo) * r / CELL / CARRY)
 					if r < blade.y - CELL * 3.0:
-						# a ragged bank: where it starts and how wide it is change along the rubber, and now and then a
-						# clump drops off behind the blade onto the swept glass
+						# a ragged bank: where it starts and how wide it is change along the rubber
 						var ah := (hi if dir > 0.0 else lo) + dir * CELL * randf_range(0.5, 2.0) / r
 						var wide := randi_range(3, 6)
 						for c in wide:
 							var t := (c + 0.5) / wide
 							add(p + Vector2(cos(ah), sin(ah)) * r, carried * 0.5 * 1.5 * t * (1.0 - t) * 4.0 / wide)
 							ah += dir * CELL / r
-						if randf() < 0.002 * carried:
-							var ab := randf_range(lo, hi) - dir * randf_range(2.0, 12.0) * CELL / r
-							add(p + Vector2(cos(ab), sin(ab)) * r, minf(carried * 0.2, 0.9))
 					else:   # spread along the whole arc swept this frame, so the rim is a ridge, not a row of beads
 						var cells := maxi(1, ceili((hi - lo) * blade.y / CELL))
 						for c in cells:
@@ -192,7 +180,6 @@ class Pane:
 				r += step
 				k += 1
 		dirty = true
-		wdirty = true
 
 	func mean(cells: PackedInt32Array) -> float:
 		var t := 0.0
@@ -208,10 +195,6 @@ class Pane:
 		dirty = false
 		img.set_data(res.x, res.y, false, Image.FORMAT_RF, depth.to_byte_array())
 		tex.update(img)
-		if wdirty:
-			wdirty = false
-			wimg.set_data(res.x, res.y, false, Image.FORMAT_RF, wiped.to_byte_array())
-			wtex.update(wimg)
 
 
 func _glass(mesh: String, size: Vector2, pivots: Array, blade: float, span: float, hit: float) -> void:
@@ -233,10 +216,6 @@ func _glass(mesh: String, size: Vector2, pivots: Array, blade: float, span: floa
 	p.depth.resize(p.res.x * p.res.y)
 	p.img = Image.create_empty(p.res.x, p.res.y, false, Image.FORMAT_RF)
 	p.tex = ImageTexture.create_from_image(p.img)
-	p.wiped.resize(p.depth.size())
-	p.wiped.fill(-1000.0)
-	p.wimg = Image.create_empty(p.res.x, p.res.y, false, Image.FORMAT_RF)
-	p.wtex = ImageTexture.create_from_image(p.wimg)
 	for k in int((blade - 0.02) / (CELL * 0.8)) + 2:
 		p.streak.append(1 if randf() < 0.07 else 0)
 	for y in p.res.y:   # which cells the blades reach
@@ -252,13 +231,7 @@ func _glass(mesh: String, size: Vector2, pivots: Array, blade: float, span: floa
 			else:
 				p.rest.append(y * p.res.x + x)
 	m.set_shader_parameter("snow_map", p.tex)
-	m.set_shader_parameter("wipe_map", p.wtex)
 	m.set_shader_parameter("size", size)
-	m.set_shader_parameter("pivot_a", pivots[0])
-	m.set_shader_parameter("pivot_b", pivots[-1])
-	m.set_shader_parameter("reach", blade)
-	m.set_shader_parameter("span", span)
-	m.set_shader_parameter("wet_for", WET_FOR)
 	_panes.append(p)
 	dust(START_SNOW, p)
 
@@ -283,7 +256,7 @@ func dust(amt: float, only: Pane = null) -> void:
 ## Shots: the blades stopped part way up their sweep (0..1), the snow scraped to there.
 func sweep_to(k: float) -> void:
 	for p in _panes:
-		p.wipe(0.0, p.span * k, _clock)
+		p.wipe(0.0, p.span * k)
 		p.angle = 0.0
 		p.upload()
 	for w in _wipers:
@@ -302,9 +275,6 @@ func _stats() -> void:
 
 
 func _wipe(dt: float) -> void:
-	_clock += dt
-	for m in _mats:
-		m.set_shader_parameter("now", _clock)
 	var spd := absf(car.forward_speed()) if car.driving else 0.0
 	for p in _panes:   # flakes landing: more on the windscreen as you drive into the snow
 		var n := FLAKES * Snowfall.amt * p.size.x * p.size.y * p.hit * (1.0 + spd / 5.0) * dt
@@ -348,7 +318,7 @@ func _wipe(dt: float) -> void:
 		w.node.basis = w.rest * Basis(Vector3.UP, w.sign * w.span * up)
 	for p in _panes:
 		var a := p.span * up
-		p.wipe(p.angle, a, _clock)
+		p.wipe(p.angle, a)
 		p.angle = a
 		p.upload()
 

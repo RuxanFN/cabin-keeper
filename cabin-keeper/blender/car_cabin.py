@@ -390,11 +390,11 @@ cabin.append(stitch('PadStitch', [(xx, .262, .99) for xx in (-.74, .74)], (0, -1
 # ---------------------------------------------------------------- roof: rear-view mirror, sun visors, dome light
 ROOF_IN = TOP - .045                   # the lining's underside
 cabin.append(box('MirrorFoot', (.04, .03, .012), (0, -.05, ROOF_IN - .006), DASH_PAD, bevel=.004))
-cabin.append(turned('MirrorStem', (0, -.05, ROOF_IN - .01), (0, -.06, ROOF_IN - .06), [(0, .006), (1, .006)], CHROME, seg=6))
-mr = plump('RearMirror', (.23, .035, .065), (0, -.068, ROOF_IN - .08), DASH_PAD, crown=.006, bevel=.012, rot=(math.radians(-6), 0, -.28), cuts=1)
+cabin.append(turned('MirrorStem', (0, -.05, ROOF_IN - .01), (0, -.06, ROOF_IN - .035), [(0, .006), (1, .006)], CHROME, seg=6))
+mr = plump('RearMirror', (.23, .035, .065), (0, -.068, ROOF_IN - .055), DASH_PAD, crown=.006, bevel=.012, rot=(math.radians(-6), 0, -.28), cuts=1)
 cabin.append(mr)
-cabin.append(box('RearMirrorGlass', (.205, .004, .048), (-.0055, -.087, ROOF_IN - .08), CHROME, rot=(math.radians(-6), 0, -.28)))
-mv = empty('MirrorView', (-.0055, -.0895, ROOF_IN - .08), root)   # the game's live mirror picture sits here, facing the driver (local -Y)
+cabin.append(box('RearMirrorGlass', (.205, .004, .048), (-.0055, -.087, ROOF_IN - .055), CHROME, rot=(math.radians(-6), 0, -.28)))
+mv = empty('MirrorView', (-.0055, -.0895, ROOF_IN - .055), root)   # the game's live mirror picture sits here, facing the driver (local -Y)
 mv.rotation_euler = (math.radians(-6), 0, -.28)
 for x in (DRV, -DRV):
     cabin.append(plump('Visor', (.40, .16, .022), (x, -.09, ROOF_IN - .016), VISOR, crown=.004, bevel=.008, cuts=1))

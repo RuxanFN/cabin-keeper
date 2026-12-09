@@ -53,6 +53,8 @@ func _ready() -> void:
 		if c.get_parent() is not Hands and not "--with-hud" in OS.get_cmdline_user_args():
 			c.visible = false
 	var car: VehicleBody3D = get_tree().get_first_node_in_group("player_car")
+	if "--event" in OS.get_cmdline_user_args():   # tonight's weather, e.g. `--event blizzard` or `--event calm` (Snowfall reads it)
+		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
 	if not "--road" in OS.get_cmdline_user_args():
 		await _at_inn(car)
 		return
