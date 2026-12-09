@@ -12,10 +12,10 @@ uniform vec3 glass : source_color = vec3(0.118, 0.165, 0.2);
 uniform sampler2D snow_map : filter_linear, repeat_disable;
 uniform sampler2D wipe_map : filter_linear, repeat_disable;
 uniform vec2 size = vec2(1.28, 0.58);   // the pane in metres (u, v)
-uniform vec2 pivot_a = vec2(0.08, 0.08); // the wiper pivots on the pane, metres
-uniform vec2 pivot_b = vec2(0.61, 0.08);
-uniform vec2 reach = vec2(0.02, 0.41);   // the rubber, from and to, metres from the pivot
-uniform float span = 1.5;                // rad the blades sweep from +u toward +v
+uniform vec2 pivot_a = vec2(0.17, 0.079); // the wiper pivots on the pane, metres
+uniform vec2 pivot_b = vec2(0.768, 0.079);
+uniform vec2 reach = vec2(0.08, 0.48);   // the rubber, from and to, metres from the pivot
+uniform float span = 1.833;               // rad the blades sweep from +u toward +v
 uniform float now = 0.0;                 // car_parts.gd's clock, the one `wipe_map` is written in
 uniform float wet_for = 9.0;             // s a swept band stays wet
 uniform float frost = 0.0;          // feathery frost from the edges, 0..1
