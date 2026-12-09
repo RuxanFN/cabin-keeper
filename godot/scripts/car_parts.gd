@@ -10,7 +10,7 @@ extends Node3D
 const HOOD_OPEN := 1.05          ## rad, Hood opens with +X rotation
 const HOOD_TIME := 0.7
 const STROKE := 1.5              ## s for one wiper stroke, up and back
-const FRONT_SPAN := PI / 2       ## rad the front blades sweep (their pivots turn the negative way): flat to upright
+const FRONT_SPAN := deg_to_rad(105.0)   ## rad the front blades sweep (their pivots turn the negative way): flat, past upright to lean toward the driver's pillar
 const REAR_SPAN := 2.5
 const CELL := 0.005              ## m: one cell of the snow map on the glass
 const FLAKES := 700.0            ## flakes per m2 per second on parked glass at Snowfall.amt 1
@@ -19,8 +19,8 @@ const PILE_MAX := 1.4            ## the ridge a blade pushes never gets deeper t
 const START_SNOW := 0.3          ## the glass starts snowy (it sat out in the snow): the wipers clear it as you pull away
 const MELT := 0.012              ## per second the glass outside the fans melts off (the heater), plus MELT_SPD per m/s the wind blows off:
 const MELT_SPD := 0.002          ## at 13 m/s the corners the blades never reach hold a lasting layer, so the fans show against it
-const FAN_MELT := 0.1            ## the share of that inside the fans, so snow there builds up (about 25 s to WIPE_AT at 13 m/s)
-const WIPE_AT := 0.25            ## the wipers start when the wiped fans hold this much (a slushy layer), then stop once clear
+const FAN_MELT := 0.1            ## the share of that inside the fans, so snow there builds up (about 12 s to WIPE_AT at 13 m/s)
+const WIPE_AT := 0.12            ## the wipers start when the wiped fans hold this much (a light dusting, before it hides the road), then stop once clear
 const CARRY := 4.0               ## cells a blade pushes its bank of snow before half of it has slid off past the rubber
 const RIDGE := 0.45              ## pushed-up snow above this depth slumps and melts away fast (RIDGE_MELT per s) while driving,
 const RIDGE_MELT := 0.45         ## so a stroke's ridges last a few seconds and sink into the layer round them, never pile up
@@ -68,7 +68,7 @@ func _ready() -> void:
 		var n: Node3D = model.find_child(w[0])
 		if n:
 			_wipers.append({"node": n, "rest": n.basis, "sign": w[1], "span": w[2]})
-	_glass("Windshield", Vector2(1.28, 0.577), [Vector2(0.08, 0.079), Vector2(0.61, 0.079)], Vector2(0.08, 0.47), FRONT_SPAN, 1.0)   # build_car.py: rubber .08-.47 out
+	_glass("Windshield", Vector2(1.28, 0.577), [Vector2(0.17, 0.079), Vector2(0.768, 0.079)], Vector2(0.08, 0.48), FRONT_SPAN, 1.0)   # build_car.py: pivots at x -.47 and .128, rubber .08-.48 out
 	_glass("RearGlass", Vector2(1.2, 0.354), [Vector2(0.6, 0.02)], Vector2(0.02, 0.36), REAR_SPAN, 0.45)
 	_use(Vector3(0, 0.85, -2.05), 1.6, 0.3, _hood_label, func(_p): toggle_hood())
 	_use(Vector3(0, 1.75, 1.95), 1.8, 0.0, _rack_label, func(_p): rack())
@@ -118,7 +118,6 @@ class Pane:
 	var angle := 0.0             ## where the blades were last frame (rad from +u toward +v)
 	var fan: PackedInt32Array    ## cells the blades reach, and the rest
 	var rest: PackedInt32Array
-	var streak: PackedByteArray  ## per radius step: a worn spot on the rubber that leaves a line
 	var wiped: PackedFloat32Array   ## per cell: the clock when a blade last passed (the wet film)
 	var wimg: Image
 	var wtex: ImageTexture
@@ -151,20 +150,18 @@ class Pane:
 		var hi := maxf(a0, a1)
 		var step := CELL * 0.8
 		for p in pivots:
-			var k := 0
 			var r := blade.x
 			while r <= blade.y:
 				var got := 0.0
-				var keep := 0.22 if streak[k] else 0.03
 				var a := lo
 				var da := step / r
 				while a <= hi + da * 0.5:
 					var i := idx(p + Vector2(cos(a), sin(a)) * r)
 					if i >= 0:
 						wiped[i] = now
-						if depth[i] > 0.0:
-							got += depth[i] * (1.0 - keep)
-							depth[i] *= keep
+						if depth[i] > 0.0:   # the rubber takes it all: swept glass is clean, no specks or streaks left
+							got += depth[i]
+							depth[i] = 0.0
 					a += da
 				if got > 0.0:
 					# the blade pushes a bank ahead of it, a ridge five cells wide that it scrapes up again next frame, so the
@@ -173,24 +170,19 @@ class Pane:
 					# share as a rim just past the tip, the round outer edge of the fan
 					var carried := got * pow(0.5, (hi - lo) * r / CELL / CARRY)
 					if r < blade.y - CELL * 3.0:
-						# a ragged bank: where it starts and how wide it is change along the rubber, and now and then a
-						# clump drops off behind the blade onto the swept glass
+						# a ragged bank: where it starts and how wide it is change along the rubber
 						var ah := (hi if dir > 0.0 else lo) + dir * CELL * randf_range(0.5, 2.0) / r
 						var wide := randi_range(3, 6)
 						for c in wide:
 							var t := (c + 0.5) / wide
 							add(p + Vector2(cos(ah), sin(ah)) * r, carried * 0.5 * 1.5 * t * (1.0 - t) * 4.0 / wide)
 							ah += dir * CELL / r
-						if randf() < 0.002 * carried:
-							var ab := randf_range(lo, hi) - dir * randf_range(2.0, 12.0) * CELL / r
-							add(p + Vector2(cos(ab), sin(ab)) * r, minf(carried * 0.2, 0.9))
 					else:   # spread along the whole arc swept this frame, so the rim is a ridge, not a row of beads
 						var cells := maxi(1, ceili((hi - lo) * blade.y / CELL))
 						for c in cells:
 							var am := lerpf(lo, hi, (c + randf()) / cells)
 							add(p + Vector2(cos(am), sin(am)) * (blade.y + CELL * randf_range(0.8, 2.5)), carried * 0.2 / cells)
 				r += step
-				k += 1
 		dirty = true
 		wdirty = true
 
@@ -237,8 +229,6 @@ func _glass(mesh: String, size: Vector2, pivots: Array, blade: Vector2, span: fl
 	p.wiped.fill(-1000.0)
 	p.wimg = Image.create_empty(p.res.x, p.res.y, false, Image.FORMAT_RF)
 	p.wtex = ImageTexture.create_from_image(p.wimg)
-	for k in int((blade.y - blade.x) / (CELL * 0.8)) + 2:
-		p.streak.append(1 if randf() < 0.07 else 0)
 	for y in p.res.y:   # which cells the blades reach
 		for x in p.res.x:
 			var c := Vector2((x + 0.5) * CELL, (1.0 - (y + 0.5) / p.res.y) * size.y)
