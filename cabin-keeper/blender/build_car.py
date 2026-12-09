@@ -370,7 +370,7 @@ def off_glass(dy, slope):   # how far a point dy (along Y) off a pane that leans
 FS = (GT[1] - GB[1]) / (TOP - BELT)
 for nm, x in (('WiperL', -.56), ('WiperR', -.03)):
     zf = Z0 + .035
-    wiper(nm, (x, g_front(zf) + .012, zf), FT, .41, off_glass(.012 + .03, FS), r0=.09)   # the pane is .03 in from the frame; reach .09-.50
+    wiper(nm, (x, g_front(zf) + .012, zf), FT, .39, off_glass(.012 + .03, FS), r0=.08)   # the pane is .03 in from the frame; reach .08-.47, so upright at 90 degrees the tip stays on the glass
 zr = Z0 + .02
 wiper('WiperRear', (0, g_rear(zr) - .012, zr), RT, .36, off_glass(.012 + .025, (GT[2] - GB[2]) / (TOP - BELT)))
 for sx in (-1, 1):
