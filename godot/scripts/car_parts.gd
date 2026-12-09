@@ -10,7 +10,7 @@ extends Node3D
 const HOOD_OPEN := 1.05          ## rad, Hood opens with +X rotation
 const HOOD_TIME := 0.7
 const STROKE := 1.5              ## s for one wiper stroke, up and back
-const FRONT_SPAN := deg_to_rad(115.0)   ## rad the front blades sweep (their pivots turn the negative way): flat, past upright to lean toward the driver's pillar
+const FRONT_SPAN := deg_to_rad(105.0)   ## rad the front blades sweep (their pivots turn the negative way): flat, past upright to lean toward the driver's pillar
 const REAR_SPAN := 2.5
 const CELL := 0.005              ## m: one cell of the snow map on the glass
 const FLAKES := 700.0            ## flakes per m2 per second on parked glass at Snowfall.amt 1
@@ -68,7 +68,7 @@ func _ready() -> void:
 		var n: Node3D = model.find_child(w[0])
 		if n:
 			_wipers.append({"node": n, "rest": n.basis, "sign": w[1], "span": w[2]})
-	_glass("Windshield", Vector2(1.28, 0.577), [Vector2(0.248, 0.079), Vector2(0.768, 0.079)], Vector2(0.08, 0.48), FRONT_SPAN, 1.0)   # build_car.py: pivots at x -.392 and .128, rubber .08-.48 out
+	_glass("Windshield", Vector2(1.28, 0.577), [Vector2(0.17, 0.079), Vector2(0.768, 0.079)], Vector2(0.08, 0.48), FRONT_SPAN, 1.0)   # build_car.py: pivots at x -.47 and .128, rubber .08-.48 out
 	_glass("RearGlass", Vector2(1.2, 0.354), [Vector2(0.6, 0.02)], Vector2(0.02, 0.36), REAR_SPAN, 0.45)
 	_use(Vector3(0, 0.85, -2.05), 1.6, 0.3, _hood_label, func(_p): toggle_hood())
 	_use(Vector3(0, 1.75, 1.95), 1.8, 0.0, _rack_label, func(_p): rack())
