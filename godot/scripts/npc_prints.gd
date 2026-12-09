@@ -19,6 +19,8 @@ const PADS := {   ## [centre x, centre z, half-width, half-length, sides, depth 
 		[.008, -.21, .036, .042, 7], [.052, -.198, .03, .034, 6], [.088, -.17, .025, .028, 6]],
 	"hoof": [[-.024, -.01, .02, .05, 7], [.024, -.01, .02, .05, 7], [-.034, .07, .009, .011, 5, .6], [.034, .07, .009, .011, 5, .6]],
 	"hop": [[0, 0, .17, .16, 12, 1.4]],
+	"keeper": [[0, -.08, .058, .105, 9, .7], [0, .03, .04, .05, 7, .62], [0, .11, .048, .056, 8, .7],   ## the keeper's work boots: the sole's outline, shallow, with the lugs pressed deeper in rows
+		[-0.022, -0.165, .015, .011, 6], [0.022, -0.165, .015, .011, 6], [-0.038, -0.125, .015, .011, 6], [0, -0.125, .015, .011, 6], [0.038, -0.125, .015, .011, 6], [-0.041, -0.085, .015, .011, 6], [0, -0.085, .015, .011, 6], [0.041, -0.085, .015, .011, 6], [-0.037, -0.045, .015, .011, 6], [0, -0.045, .015, .011, 6], [0.037, -0.045, .015, .011, 6], [-0.03, 0.075, .015, .011, 6], [0.03, 0.075, .015, .011, 6], [-0.032, 0.115, .015, .011, 6], [0.032, 0.115, .015, .011, 6], [0, 0.152, .015, .011, 6]],
 }
 const HOLD := 18.0          ## seconds a print stays crisp
 const MIN_SNOW := 0.12      ## 1.0: thinner porch/path snow than this keeps no print
@@ -231,7 +233,13 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 		return false   # bare deck boards
 	else:
 		var base := _base_y(x, z)
-		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, base + 1.2, z), Vector3(x, base - 1.0, z)))
+		var q := PhysicsRayQueryParameters3D.create(Vector3(x, base + 1.2, z), Vector3(x, base - 1.0, z))
+		var skip: Array[RID] = []
+		for b in get_tree().get_nodes_in_group("player"):   # the keeper's own capsule stood over the sole and caught the ray: no yard prints
+			if b is CollisionObject3D:
+				skip.append((b as CollisionObject3D).get_rid())
+		q.exclude = skip
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if hit.is_empty():
 			return false
 		if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # ground snow anywhere (the yard, the road, the town): a real dent

@@ -410,6 +410,11 @@ class Mesher:
             if R: o = R @ o
             self.v.append((c[0] + o.x, c[1] + o.y, c[2] + o.z))
         self.f += [(n, n + 3, n + 2, n + 1), (n + 4, n + 5, n + 6, n + 7), (n, n + 1, n + 5, n + 4), (n + 1, n + 2, n + 6, n + 5), (n + 2, n + 3, n + 7, n + 6), (n + 3, n, n + 4, n + 7)]
+    def cyl(self, c, r, h, n=10):   # an upright n-sided cylinder centred on c
+        k = len(self.v)
+        for zz in (-h / 2, h / 2):
+            for i in range(n): a = i * math.tau / n; self.v.append((c[0] + r * math.cos(a), c[1] + r * math.sin(a), c[2] + zz))
+        self.f += [tuple(k + i for i in range(n))[::-1], tuple(k + n + i for i in range(n))] + [(k + i, k + (i + 1) % n, k + n + (i + 1) % n, k + n + i) for i in range(n)]
     def out(self, name, m, parent):
         if self.v: put(poly(name, self.v, self.f, m), parent)
 TAU_ = math.tau
@@ -527,6 +532,279 @@ def parcel(x, y, z, sh, AWN):   # the general store's lantern-and-parcel: a parc
     put(box('Emblem', (.34, .04, .26), (x, y, z), SHOP_COMMON['TRIM'], bevel=.01), sh)
     put(box('EmblemTie', (.04, .045, .28), (x, y - .005, z), AWN), sh)
     put(box('EmblemTie', (.36, .045, .04), (x, y - .005, z), AWN), sh)
+def cash_register(parent, cx, cy, cz, s=1.0):
+    """An old brass cash register on a wooden cash drawer, keys toward -Y: a sloped bed of round keys in rows, a crank on
+    its right side, and the tall back with the sale tabs showing in a little window."""
+    BR, BRD = mat('RegBrass', 0xC9A15A, .3), mat('RegBrassDark', 0x8A6A32, .4)
+    KEY, TAB = mat('RegKey', 0xF2EAD6, .4), mat('RegTab', 0xF4EBD8, .5)
+    put(box('RegisterDrawer', (.46 * s, .44 * s, .1 * s), (cx, cy, cz + .05 * s), mat('RegWood', 0x5A3A26, .6), bevel=.01 * s), parent)
+    put(box('RegisterPull', (.08 * s, .02 * s, .025 * s), (cx, cy - .225 * s, cz + .05 * s), BR), parent)
+    put(box('RegisterBody', (.42 * s, .3 * s, .2 * s), (cx, cy + .06 * s, cz + .2 * s), BR, bevel=.025 * s), parent)
+    a = math.radians(32)
+    put(box('RegisterBed', (.4 * s, .2 * s, .04 * s), (cx, cy - .13 * s, cz + .17 * s), BRD, rot=(a, 0, 0)), parent)
+    K = Mesher()
+    for r_ in range(3):
+        for c_ in range(7):
+            t = -.07 + r_ * .07
+            K.box((cx + (-.15 + c_ * .05) * s, cy + (-.13 + t * math.cos(a)) * s, cz + (.2 + t * math.sin(a)) * s), (.03 * s, .03 * s, .03 * s), rot=(a, 0, 0))
+    K.out('RegisterKeys', KEY, parent)
+    put(box('RegisterBack', (.34 * s, .12 * s, .22 * s), (cx, cy + .13 * s, cz + .4 * s), BR, bevel=.02 * s), parent)
+    put(box('RegisterCrest', (.24 * s, .1 * s, .06 * s), (cx, cy + .13 * s, cz + .54 * s), BR, bevel=.02 * s), parent)
+    put(box('RegisterWindow', (.24 * s, .01 * s, .08 * s), (cx, cy + .068 * s, cz + .43 * s), mat('RegGlass', 0x2A2420, .2)), parent)
+    T_ = Mesher()
+    for k in range(3): T_.box((cx + (-.07 + k * .07) * s, cy + .06 * s, cz + .43 * s), (.05 * s, .01 * s, .06 * s))
+    T_.out('RegisterTabs', TAB, parent)
+    put(cone('RegisterCrankHub', .035 * s, .035 * s, .03 * s, (cx + .225 * s, cy + .05 * s, cz + .22 * s), BRD, verts=10, rot=(0, math.pi / 2, 0)), parent)
+    put(box('RegisterCrank', (.02 * s, .02 * s, .14 * s), (cx + .245 * s, cy + .05 * s, cz + .16 * s), BRD), parent)
+    put(cone('RegisterCrankKnob', .02 * s, .02 * s, .05 * s, (cx + .27 * s, cy + .05 * s, cz + .1 * s), mat('RegWood', 0x5A3A26, .6), verts=8, rot=(0, math.pi / 2, 0)), parent)
+def hardware_porch(sh, x, SW, SD, H, T, DW, half, AWN, TRIM):
+    """The hardware store's front porch (Christian's country-store references, in the shop's own navy, cream and orange):
+    a plank deck with a step at the door, four posts under a shed roof with snow on it and an orange-and-cream valance,
+    side rails, and the goods set out: a barrel of axe handles, rock salt, snow shovels leaning on the rail, a bench, a
+    chalk board on the walk. The lumber lean-to stands on the east side, away from the post office."""
+    PW, PR, DK = mat('PorchWood', 0x7A5638, .8), mat('ShopRoof', 0x3E2B23, .85), .2
+    W0, PY = half + .15, -1.7
+    put(box('PorchDeck', (2 * W0, -PY, DK), (x, PY / 2, DK / 2), PW), sh)
+    PL = Mesher()   # plank seams across the deck
+    for k in range(1, 12): PL.box((x, PY * k / 12, DK + .001), (2 * W0 - .02, .008, .002))
+    PL.out('PorchSeams', mat('PorchGap', 0x2E2018, .9), sh)
+    put(box('PorchSkirt', (2 * W0, .04, DK + .5), (x, PY - .02, (DK - .5) / 2), TRIM), sh)   # down past the walk, which drops away here
+    put(box('PorchStep', (1.7, .36, DK / 2 + .6), (x, PY - .2, (DK / 2 - .6) / 2), PW), sh)   # sunk into the walk, so it never floats over it
+    PO = Mesher()
+    for px in (-W0 + .08, -.95, .95, W0 - .08):
+        PO.box((x + px, PY + .1, DK + 1.23), (.12, .12, 2.46)); PO.box((x + px, PY + .1, DK + .06), (.18, .18, .12)); PO.box((x + px, PY + .1, DK + 2.4), (.18, .18, .1))
+    PO.box((x, PY + .1, DK + 2.52), (2 * W0, .14, .16))
+    for sx in (-1, 1):   # side rails from the end posts to the wall, with balusters
+        PO.box((x + sx * (W0 - .08), PY / 2 + .05, DK + .9), (.07, -PY - .2, .07)); PO.box((x + sx * (W0 - .08), PY / 2 + .05, DK + .12), (.07, -PY - .2, .06))
+        for k in range(7): PO.box((x + sx * (W0 - .08), PY + .3 + k * .2, DK + .5), (.04, .04, .76))
+    PO.out('PorchPosts', TRIM, sh)
+    zw, zf = H - .18, DK + 2.62   # the shed roof: from under the fascia down to the beam
+    a = math.atan2(zw - zf, -PY + .25); L_ = math.hypot(zw - zf, -PY + .25)
+    put(box('PorchRoof', (2 * W0 + .3, L_, .08), (x, (PY - .25) / 2, (zw + zf) / 2 + .04), PR, rot=(a, 0, 0)), sh)
+    put(box('PorchRoofSnow', (2 * W0 + .2, L_ - .1, .07), (x, (PY - .25) / 2 - .05 * math.sin(a), (zw + zf) / 2 + .1), SNOW, rot=(a, 0, 0)), sh)
+    put(blob('PorchSnowEdge', [{'co': (x - W0 + .1 + k * .42, PY - .2, zf + .06), 'r': .07 + .015 * (k % 3), 'size': (2.2, 1.2, .8)} for k in range(int(2 * W0 / .42) + 1)], SNOW, res=.025, ratio=.5), sh)
+    VA, VB = Mesher(), Mesher(); n_ = 14
+    for k in range(n_):   # the valance under the roof's edge: orange and cream stripes with a scalloped hem
+        cx = x - W0 + (k + .5) * 2 * W0 / n_
+        Q = VA if k % 2 == 0 else VB
+        Q.box((cx, PY - .02, DK + 2.37), (2 * W0 / n_ + .003, .02, .18)); Q.box((cx, PY - .02, DK + 2.27), (2 * W0 / n_ * .6, .02, .05))
+    VA.out('Valance', AWN, sh); VB.out('ValanceStripe', TRIM, sh)
+    # the goods on the porch, on an empty raised to the deck
+    up = empty('PorchGoods', (x, 0, 0), sh)
+    barrel(up, x - half + .35, -1.15, snow=False)
+    H2 = Mesher()
+    for a_, b_ in ((-.08, -.06), (.06, .05), (0, .1), (.1, -.08), (-.1, .07), (.03, -.1)):
+        H2.box((x - half + .35 + a_, -1.15 + b_, 1.0), (.03, .03, 1.1), rot=(b_ * 1.5, a_ * 1.5, 0))
+    H2.out('BarrelHandles', mat('HandleWood', 0xC89B62, .7), up)
+    for k, (bx_, bz_, r_) in enumerate(((-.6, .07, .05), (-.15, .07, -.06), (-.38, .19, .03))):   # rock salt bags
+        put(box('SaltBag', (.42, .3, .14), (x - 1.75 + bx_ * .4, -1.25, bz_ + .01), mat('Burlap', 0xC2A878, .9), rot=(0, 0, r_), bevel=.05), up)
+        put(box('SaltBagBand', (.43, .31, .03), (x - 1.75 + bx_ * .4, -1.25, bz_ + .01), AWN, rot=(0, 0, r_)), up)
+    bench(up, x + 1.85, -.8, w=1.2)
+    up.location.z = DK
+    S_, B_ = Mesher(), Mesher()
+    for k in range(3):   # snow shovels leaning on the west rail, blades in the snow
+        yy = -1.35 + k * .4
+        S_.box((x - W0 - .28, yy, .62), (.035, .035, 1.2), rot=(0, math.radians(-12), 0))
+        B_.box((x - W0 - .4, yy, .2), (.03, .3, .36), rot=(0, math.radians(-12), 0))
+    S_.out('ShovelHandles', mat('HandleWood', 0xC89B62, .7), sh); B_.out('ShovelBlades', mat('ShovelRed', 0xB0413A, .5), sh)
+    aboard(sh, x + 1.2, -2.35)
+    # the lumber lean-to on the east side: posts, a shed roof under snow, stacked boards on bearers
+    L, P2 = Mesher(), Mesher()
+    for yy in (.3, SD - .3): P2.box((x + half + 1.3, yy, 1.1), (.12, .12, 2.2))
+    P2.box((x + half + 1.3, SD / 2, 2.22), (.14, SD - .4, .12))
+    P2.out('ShedPosts', TIMBER, sh)
+    sl = math.radians(18)
+    put(box('ShedRoof', (1.75, SD + .1, .1), (x + half + .78, SD / 2, 2.55), PR, rot=(0, sl, 0)), sh)
+    put(box('ShedSnow', (1.65, SD, .06), (x + half + .78 + .06 * math.sin(sl), SD / 2, 2.55 + .06 * math.cos(sl) + .02), SNOW, rot=(0, sl, 0)), sh)
+    put(blob('ShedSnowEdge', [{'co': (x + half + .78 + .82 * math.cos(sl), .1 + k * .45, 2.55 - .82 * math.sin(sl) + .07), 'r': .07 + .02 * (k % 2), 'size': (1.2, 2.0, .9)} for k in range(12)], SNOW, res=.025, ratio=.5), sh)
+    rr3 = _r.Random(5)
+    for k in range(7):
+        for j in range(3):
+            L.box((x + half + .3 + j * .32 + rr3.uniform(-.02, .02), SD / 2 + rr3.uniform(-.15, .15), .18 + k * .07), (.28, SD - 1.2, .05), rot=(0, 0, rr3.uniform(-.04, .04) * (k > 4)))
+    for yy in (.9, SD - .9): L.box((x + half + .62, yy, .07), (1.1, .12, .1))
+    L.out('Lumber', mat('Lumber', 0xD9B47E, .8), sh)
+def hardware_inside(sh, x, SW, SD, H, T, WOOD, TRIM, AWN):
+    """Inside the hardware store (Christian's 1970s references): worn plank floor, wooden shelving to the ceiling on the
+    left wall and the back, packed with paint and oil cans, boxes and jars; a pegboard of hand tools behind the counter
+    and on the right wall; a glass display counter of bolts with a brass register, a bell and a calendar; a table of
+    slanted nail bins with price cards; section signs hung from the ceiling; buckets, rope and a lantern on hooks;
+    toolboxes and a sled by the window; schoolhouse lamps overhead."""
+    SH, PEG, INK = mat('ShelfWood', 0x9A6A40, .75), mat('Pegboard', 0x8E6A44, .85), mat('SignInk', 0x2A2220, .6)
+    STEEL, IRN, RED = mat('ToolSteel', 0x9AA0A6, .35), mat('LanternIron', 0x2A2826, .5), mat('ToolRed', 0xB0302A, .45)
+    HW = mat('HandleWood', 0xC89B62, .7)
+    X0, X1, Y0, Y1, Z0 = x - SW / 2 + T, x + SW / 2 - T, T, SD - T, .05
+    rr = _r.Random(77)
+    CAN_C = [0xC0392B, 0x2E5A8C, 0xE0B23A, 0x3F7F4A, 0xEFE3C8, 0x6B4C6F, 0xD9772E, 0x4C6577]
+    cans, TIN = {}, Mesher()
+    def can(cx, cy, cz, r=.065, h=.15):   # a tin can with a paper label round its middle
+        TIN.cyl((cx, cy, cz + h / 2), r * .9, h, 10)
+        c = rr.choice(CAN_C); cans.setdefault(c, Mesher()).cyl((cx, cy, cz + h * .48), r * .92, h * .62, 10)
+    boxes = {}
+    def carton(cx, cy, cz, w, d, h):
+        c = rr.choice((0xC9A46A, 0xB88A52, 0xE0C890, 0xD8C8A8, 0xC0392B, 0xE0B23A))
+        boxes.setdefault(c, Mesher()).box((cx, cy, cz + h / 2), (w, d, h))
+    # ---- shelving: the left wall (y .5..4.6) and the back wall's left half, four shelves to near the ceiling
+    S = Mesher(); levels = (.12, .62, 1.12, 1.62, 2.12)
+    sx0 = X0 + .22
+    for z_ in levels: S.box((sx0, (.55 + Y1) / 2, z_), (.42, Y1 - .55, .03))
+    for yy in np.arange(.55, Y1 + .01, 1.03): S.box((sx0, yy, 1.3), (.42, .04, 2.6))
+    S.box((X0 + .01, (.55 + Y1) / 2, 1.3), (.02, Y1 - .55, 2.6))
+    bx1 = x + .1
+    for z_ in levels: S.box(((X0 + .44 + bx1) / 2, Y1 - .22, z_), (bx1 - X0 - .44, .42, .03))
+    for xx in np.arange(X0 + .44, bx1 + .01, (bx1 - X0 - .44) / 2): S.box((xx, Y1 - .22, 1.3), (.04, .42, 2.6))
+    S.box((x - .2, Y1 - .22, 2.62), (bx1 - X0, .46, .05))
+    S.out('Shelving', SH, sh)
+    for li, z_ in enumerate(levels):   # stock: rows of cans and cartons on every shelf
+        zt = z_ + .015
+        y = .7
+        while y < Y1 - .5:
+            if rr.random() < .55:
+                for k in range(rr.randint(2, 4)): can(sx0 + rr.uniform(-.1, .1), y, zt, r=rr.choice((.05, .065, .08)), h=rr.choice((.12, .16, .2)))
+                y += .26
+            else:
+                w_ = rr.uniform(.2, .34); carton(sx0, y + w_ / 2, zt, .3, w_, rr.uniform(.12, .3)); y += w_ + .05
+        xx = X0 + .55
+        while xx < bx1 - .15:
+            if rr.random() < .6:
+                can(xx, Y1 - .22 + rr.uniform(-.08, .08), zt, r=rr.choice((.06, .08)), h=rr.choice((.13, .18))); xx += .17
+            else:
+                w_ = rr.uniform(.2, .32); carton(xx + w_ / 2, Y1 - .22, zt, w_, .3, rr.uniform(.12, .28)); xx += w_ + .04
+    TIN.out('CanTins', mat('Galvanised', 0xA8AEB2, .35), sh)
+    for c, m_ in cans.items(): m_.out('CanLabels', mat('Can%06X' % c, c, .6), sh)
+    for c, m_ in boxes.items(): m_.out('Cartons', mat('Carton%06X' % c, c, .8), sh)
+    # ---- pegboard behind the counter (the back wall's right half) and on the right wall by the door, hung with tools
+    PB = Mesher(); HO = Mesher()
+    pegs = (((bx1 + .2 + X1) / 2, Y1 - .012, 1.6, X1 - bx1 - .3, 1.5, 'y'), (X1 - .012, 1.4, 1.55, 1.6, 1.4, 'x'))
+    for cx, cy, cz, w_, h_, ax in pegs:
+        PB.box((cx, cy, cz), (w_, .02, h_) if ax == 'y' else (.02, w_, h_))
+        for i in range(int(w_ / .1)):
+            for j in range(int(h_ / .1)):
+                u = -w_ / 2 + .05 + i * .1; v = cz - h_ / 2 + .05 + j * .1
+                HO.box((cx + u, cy - .011, v) if ax == 'y' else (cx - .011, cy + u, v), (.012, .003, .012) if ax == 'y' else (.003, .012, .012))
+    PB.out('Pegboard', PEG, sh); HO.out('PegHoles', mat('PegHole', 0x3A2A1C, .9), sh)
+    HM, ST, YL = Mesher(), Mesher(), Mesher()
+    def tool_wall(cx, cy, cz, w_, ax):   # hammers, wrenches in a fan, saws, screwdrivers, a level, pliers
+        def B(M, u, v, size, rot=0.0):
+            if ax == 'y': M.box((cx + u, cy - .04, v), (size[0], .02, size[1]), rot=(0, rot, 0))
+            else: M.box((cx - .04, cy + u, v), (.02, size[0], size[1]), rot=(rot, 0, 0))
+        u = -w_ / 2 + .15
+        for k in range(4):   # hammers: handle and head
+            B(HM, u + k * .14, cz + .35, (.03, .3)); B(ST, u + k * .14, cz + .52, (.12, .04))
+        u += .65
+        for k in range(7): B(ST, u + k * .05, cz + .32 + k * .015, (.022, .2 + k * .03))   # wrenches, smallest first
+        u += .45
+        if u < w_ / 2 - .3:
+            B(ST, u + .15, cz + .32, (.42, .16)); B(HM, u - .1, cz + .32, (.1, .12))   # a handsaw
+        u = -w_ / 2 + .15
+        for k in range(8): B(HM if k % 2 else RD, u + k * .06, cz - .12, (.025, .2))   # screwdrivers: handle colours alternate
+        for k in range(8): B(ST, u + k * .06, cz - .28, (.008, .12))
+        B(YL, u + .78, cz - .15, (.6, .06))   # a yellow level
+        for k in range(3): B(ST, u + .65 + k * .12, cz - .4, (.04, .18), rot=.12 * (k - 1))   # pliers
+    RD = Mesher()
+    tool_wall(pegs[0][0], pegs[0][1], pegs[0][2], pegs[0][3], 'y')
+    tool_wall(pegs[1][0], pegs[1][1], pegs[1][2], pegs[1][3], 'x')
+    HM.out('ToolHandles', HW, sh); ST.out('ToolSteel', STEEL, sh); YL.out('ToolLevel', mat('LevelYellow', 0xE0B23A, .5), sh); RD.out('ToolGrips', RED, sh)
+    # ---- the glass display counter, bolts in trays inside, a brass register, a bell, a calendar on the wall
+    cx_, cy_ = x + 1.4, 3.3
+    put(box('CaseBase', (2.2, .6, .5), (cx_, cy_, .3), WOOD, bevel=.015), sh)
+    put(box('CaseKick', (2.22, .62, .08), (cx_, cy_, .09), mat('Timber', 0x5A3A26, .8)), sh)
+    CF = Mesher()
+    for sx in (-1, 1):
+        for sy in (-1, 1): CF.box((cx_ + sx * 1.08, cy_ + sy * .28, .78), (.04, .04, .46))
+    CF.box((cx_, cy_ - .28, 1.0), (2.2, .05, .04)); CF.box((cx_, cy_ + .28, 1.0), (2.2, .05, .04))
+    for sx in (-1, 1): CF.box((cx_ + sx * 1.08, cy_, 1.0), (.05, .6, .04))
+    CF.out('CaseFrame', WOOD, sh)
+    GL = mat('ClearGlass', 0xCFE3EA, .05)
+    put(box('CaseFront', (2.12, .01, .42), (cx_, cy_ - .285, .78), GL), sh)
+    put(box('CaseTop', (2.12, .54, .01), (cx_, cy_, 1.01), GL), sh)
+    put(box('CaseShelf', (2.1, .5, .02), (cx_, cy_, .7), mat('CaseFelt', 0x2E4A3E, .9)), sh)
+    TR, BO = Mesher(), Mesher()
+    for k in range(8):
+        tx = cx_ - .9 + k * .26
+        TR.box((tx, cy_ - .05, .73), (.22, .3, .03))
+        for q in range(9): BO.box((tx + rr.uniform(-.08, .08), cy_ - .05 + rr.uniform(-.11, .11), .745), (.025, .025, .015), rot=(0, 0, rr.uniform(0, 3)))
+    TR.out('BoltTrays', mat('Carton%06X' % 0xC9A46A, 0xC9A46A, .8), sh); BO.out('Bolts', STEEL, sh)
+    cash_register(sh, cx_ + .55, cy_ + .05, 1.015)
+    put(cone('CounterBell', .05, .01, .05, (cx_ - .3, cy_ - .12, 1.04), mat('RegBrass', 0xC9A15A, .3), verts=12), sh)
+    put(box('CounterBellBase', (.08, .08, .015), (cx_ - .3, cy_ - .12, 1.017), mat('Timber', 0x5A3A26, .8)), sh)
+    put(cone('CandyJar', .06, .06, .16, (cx_ - .75, cy_ + .05, 1.095), GL, verts=12), sh)
+    CJ = Mesher()
+    for k in range(7): CJ.box((cx_ - .75 + rr.uniform(-.03, .03), cy_ + .05 + rr.uniform(-.03, .03), 1.12), (.012, .012, .16), rot=(rr.uniform(-.2, .2), rr.uniform(-.2, .2), 0))
+    CJ.out('CandySticks', mat('Candy', 0xD9534F, .4), sh)
+    put(box('Calendar', (.38, .01, .5), (x + .55, Y1 - .025, 1.55), mat('CalPaper', 0xF2EAD6, .8)), sh)
+    put(box('CalendarTop', (.38, .012, .17), (x + .55, Y1 - .028, 1.72), mat('CalPic', 0x4C6577, .6)), sh)
+    CG = Mesher()
+    for k in range(6): CG.box((x + .55, Y1 - .032, 1.35 + k * .045), (.32, .004, .006))
+    for k in range(7): CG.box((x + .4 + k * .05, Y1 - .032, 1.46), (.006, .004, .25))
+    CG.out('CalendarGrid', INK, sh)
+    # ---- the nail table in the middle: slanted bins of nails and screws, price cards
+    nx, ny = x - .85, 2.25
+    NT = Mesher()
+    for sx in (-1, 1):
+        for sy in (-1, 1): NT.box((nx + sx * .7, ny + sy * .36, .36), (.06, .06, .62))
+    NT.box((nx, ny, .66), (1.5, .82, .04))
+    a = math.radians(16)
+    for row in (-1, 1):
+        for k in range(4):
+            bx_, by_ = nx - .54 + k * .36, ny + row * .2
+            crate(NT, bx_, by_, .76 + (row > 0) * .05, w=.34, d=.36, h=.14)
+    NT.out('NailTable', SH, sh)
+    NL = {}
+    for row in (-1, 1):
+        for k in range(4):
+            bx_, by_, bz_ = nx - .54 + k * .36, ny + row * .2, .78 + (row > 0) * .05
+            c = (0x8A8E92, 0x6E7378, 0xA8A196, 0x5E5A54)[(k + row) % 4]
+            for q in range(26):
+                NL.setdefault(c, Mesher()).box((bx_ + rr.uniform(-.13, .13), by_ + rr.uniform(-.13, .13), bz_ + rr.uniform(0, .03)), (.06, .007, .007), rot=(0, rr.uniform(-.3, .3), rr.uniform(0, 3.1)))
+    for c, m_ in NL.items(): m_.out('Nails', mat('Nail%06X' % c, c, .4), sh)
+    CARD = mat('PriceCard', 0xF4EBD8, .7)
+    for k, (txt, px) in enumerate((('NAILS 25C LB', -.36), ('SCREWS 35C LB', .36))):
+        put(box('PriceCard', (.3, .01, .14), (nx + px, ny - .43, .86), CARD, rot=(-.25, 0, 0)), sh)
+        letters('PriceText', txt, 'Bungee-Regular.ttf', 1.0, .004, (nx + px, ny - .44, .86), INK, sh, width=.26, height=.05)
+    # ---- section signs hung from the ceiling on chains
+    SIGNB = mat('SectionBoard', 0xEFE3C8, .7)
+    CH = Mesher()
+    for txt, (sx_, sy_), turn, w_, m_ in (('PAINT', (X0 + .85, 3.3), -math.pi / 2, 1.0, mat('SignRedInk', 0xA8322A, .6)), ('HAND TOOLS', (x + 1.6, Y1 - .5), 0.0, 1.4, INK),
+                                      ('PLUMBING', (X0 + .85, 1.5), -math.pi / 2, 1.2, mat('SignNavyInk', 0x2E4064, .6)), ('NAILS', (nx, ny), 0.0, .8, AWN)):
+        zz = H - .55
+        if turn: put(box('SectionSign', (.04, w_, .26), (sx_, sy_, zz), SIGNB, bevel=.01), sh)
+        else: put(box('SectionSign', (w_, .04, .26), (sx_, sy_, zz), SIGNB, bevel=.01), sh)
+        for sd in (-1, 1):
+            o_ = (0, sd * (w_ / 2 - .08)) if turn else (sd * (w_ / 2 - .08), 0)
+            CH.box((sx_ + o_[0], sy_ + o_[1], (zz + .13 + H - .05) / 2), (.012, .012, H - .05 - zz - .13))
+        for face in (1, -1):   # both faces
+            if turn:
+                letters('SectionText', txt, 'Bungee-Regular.ttf', 1.0, .004, (sx_ + face * .023, sy_, zz), m_, sh, width=w_ - .16, height=.15, turn=-math.pi / 2 if face < 0 else math.pi / 2)
+            else:
+                letters('SectionText', txt, 'Bungee-Regular.ttf', 1.0, .004, (sx_, sy_ + face * .023, zz), m_, sh, width=w_ - .16, height=.15, turn=0.0 if face < 0 else math.pi)
+    CH.out('SignChains', IRN, sh)
+    letters('StoreName', 'MAPLEWOOD HARDWARE', 'Bungee-Regular.ttf', 1.0, .01, (x - 1.35, Y1 - .45, 2.85), mat('SignRedInk', 0xA8322A, .6), sh, width=2.3, height=.2)
+    put(box('StoreNameBoard', (2.5, .03, .34), (x - 1.35, Y1 - .43, 2.85), SIGNB, bevel=.01), sh)
+    # ---- hanging from a beam over the left aisle: galvanised buckets, a coil of rope, a lantern
+    GAL = mat('Galvanised', 0xA8AEB2, .35)
+    hx = x - .25
+    put(box('HangBeam', (.08, 1.6, .1), (hx, 2.05, H - .12), mat('Timber', 0x5A3A26, .8)), sh)
+    for k, yy in enumerate((1.4, 1.75, 2.1)):
+        put(box('BucketHook', (.01, .01, .3), (hx, yy, H - .32), IRN), sh)
+        put(cone('Bucket', .1, .13, .22, (hx, yy, H - .6), GAL, verts=12), sh)
+        put(torus('BucketBail', .12, .006, (hx, yy, H - .5), IRN, rot=(0, math.pi / 2, 0), seg=10, ring=3), sh)
+    put(torus('RopeCoil', .16, .035, (hx, 2.5, H - .65), mat('Rope', 0xC9B07A, .9), rot=(0, math.pi / 2, 0), seg=16, ring=6), sh)
+    put(box('RopeHook', (.01, .01, .35), (hx, 2.5, H - .33), IRN), sh)
+    # ---- by the window: toolboxes on the floor, a sled leaning on the right wall
+    for k, (tx, c) in enumerate(((x - 2.0, 0xB0302A), (x - 1.45, 0x3F7F4A))):
+        put(box('Toolbox', (.48, .24, .22), (tx, .55, Z0 + .11), mat('Toolbox%06X' % c, c, .45), bevel=.015), sh)
+        put(box('ToolboxLid', (.5, .26, .03), (tx, .55, Z0 + .235), mat('Toolbox%06X' % c, c, .45), bevel=.01), sh)
+        put(box('ToolboxHandle', (.2, .02, .04), (tx, .55, Z0 + .27), IRN), sh)
+    SL = Mesher(); a_ = math.radians(70)
+    for sy in (-1, 1): SL.box((X1 - .2, 2.85 + sy * .14, .62), (.03, .03, 1.2), rot=(0, -math.radians(20), 0))
+    for k in range(5): SL.box((X1 - .19 + (k - 2) * -.08 * .34, 2.85, .2 + k * .2), (.04, .34, .1), rot=(0, -math.radians(20), 0))
+    SL.out('ShopSled', mat('SledWood', 0xA0703E, .8), sh)
+    # ---- lamps: schoolhouse globes on short rods, and a runner mat inside the door
+    for lx, ly in ((x - 1.2, 1.4), (x + 1.2, 1.4), (x, 3.2)):
+        put(box('LampRod', (.015, .015, .25), (lx, ly, H - .17), IRN), sh)
+        put(cone('LampFitter', .05, .07, .06, (lx, ly, H - .32), mat('RegBrass', 0xC9A15A, .3), verts=12), sh)
+        put(ico('LampGlobe', .13, (lx, ly, H - .45), glow('SchoolGlobe', 0xFFE2B0, 1.6, .4), scale=(1, 1, 1.1), sub=2), sh)
+    put(box('DoorRunner', (1.0, 1.5, .012), (x, .95, Z0 + .006), mat('RunnerRed', 0x7A2A26, .95), bevel=.01), sh)
 def build_shop(name, x, p, siding, awning, emblem, sign_w=2.0, ex=0.0, style=None, sz=.45):
     """A small shop (see Town_shop above): `p` prefixes its own siding and awning materials, `emblem` draws the sign's
     carving at the sign's x + ex; with ex the shop's name (SignText) sits beside it."""
@@ -549,7 +827,7 @@ def build_shop(name, x, p, siding, awning, emblem, sign_w=2.0, ex=0.0, style=Non
         for zz in (WZ0, WZ1): put(box('Frame', (b - a + .08, .06, .06), (x + (a + b) / 2, .02, zz), TRIM), sh)
         for xx in (a, b): put(box('Frame', (.06, .06, WZ1 - WZ0), (x + xx, .02, (WZ0 + WZ1) / 2), TRIM), sh)
         # a striped awning over each window (the grocery has one across the whole front)
-        for k in range(0 if style == 'grocery' else 4):
+        for k in range(0 if style in ('grocery', 'hardware') else 4):
             put(box('Awning', ((b - a) / 4 + .01, .8, .03), (x + a + (k + .5) * (b - a) / 4, -.36, 2.42), AWN if k % 2 == 0 else TRIM, rot=(math.radians(35), 0, 0)), sh)
         put(box('Corner', (.14, .14, H), (x + s * (SW / 2 - .02), 0, H / 2), TRIM), sh)
         put(box('Corner', (.14, .14, H), (x + s * (SW / 2 - .02), SD, H / 2), TRIM), sh)
@@ -584,10 +862,11 @@ def build_shop(name, x, p, siding, awning, emblem, sign_w=2.0, ex=0.0, style=Non
     put(box('DoorPanel', (DW - .04, .06, DH - .02), (x, T / 2, DH / 2), WOOD, bevel=.01), dp)
     put(box('DoorGlass', (.6, .07, .6), (x, T / 2, 1.6), WGLASS), dp)
     put(box('DoorKnob', (.06, .12, .06), (x + DW / 2 - .15, T / 2, 1.05), mat('Brass', 0xC9A15A, .3)), dp)
-    # inside: a counter, shelves on the back wall with crates and jars
-    put(box('Counter', (2.2, .6, 1.0), (x + 1.4, 3.3, .5), WOOD, bevel=.02), sh)
-    put(box('CounterTop', (2.3, .7, .05), (x + 1.4, 3.3, 1.02), TRIM), sh)
-    for k, zz in enumerate((.6, 1.3, 2.0)):
+    # inside: a counter, shelves on the back wall with crates and jars (the hardware store has its own: hardware_inside)
+    if style == 'hardware': hardware_inside(sh, x, SW, SD, H, T, WOOD, TRIM, AWN)
+    else: put(box('Counter', (2.2, .6, 1.0), (x + 1.4, 3.3, .5), WOOD, bevel=.02), sh)
+    if style != 'hardware': put(box('CounterTop', (2.3, .7, .05), (x + 1.4, 3.3, 1.02), TRIM), sh)
+    for k, zz in enumerate((.6, 1.3, 2.0) if style != 'hardware' else ()):
         put(box('Shelf', (4.6, .4, .04), (x, SD - T - .2, zz), WOOD), sh)
         for j in range(6):
             if (j + k) % 3 == 0:
@@ -714,38 +993,7 @@ def shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope
     P.out('WindowBox', mat('CrateWood', 0xA77A4E, .8), sh)
     for sx in (-1, 1): shrub(sh, x + sx * (WX0 + WX1) / 2, -.33, .68, r=.22, name='WindowShrub')
     if style == 'hardware':
-        hang_sign(sh, emblem, AWN, x + half + .62, .6, 2.15)
-        # the lumber lean-to on the west side: posts, a shed roof under snow, stacked boards on bearers
-        L, P2 = Mesher(), Mesher()
-        for yy in (.3, SD - .3): P2.box((x - half - 1.3, yy, 1.1), (.12, .12, 2.2))
-        P2.box((x - half - 1.3, SD / 2, 2.22), (.14, SD - .4, .12))
-        P2.out('ShedPosts', TIMBER, sh)
-        put(box('ShedRoof', (1.75, SD + .1, .1), (x - half - .78, SD / 2, 2.55), mat('ShopRoof', 0x3E2B23, .85), rot=(0, math.radians(-18), 0)), sh)
-        sl = math.radians(18)   # the roof rises toward the wall: lumps on its slope
-        put(box('ShedSnow', (1.65, SD, .06), (x - half - .78 - .06 * math.sin(sl), SD / 2, 2.55 + .06 * math.cos(sl) + .02), SNOW, rot=(0, -sl, 0)), sh)
-        put(blob('ShedSnowEdge', [{'co': (x - half - .78 - .82 * math.cos(sl), .1 + k * .45, 2.55 - .82 * math.sin(sl) + .07), 'r': .07 + .02 * (k % 2), 'size': (1.2, 2.0, .9)} for k in range(12)], SNOW, res=.025, ratio=.5), sh)
-        rr3 = _r.Random(5)
-        for k in range(7):
-            for j in range(3):
-                L.box((x - half - .3 - j * .32 + rr3.uniform(-.02, .02), SD / 2 + rr3.uniform(-.15, .15), .18 + k * .07), (.28, SD - 1.2, .05), rot=(0, 0, rr3.uniform(-.04, .04) * (k > 4)))
-        for yy in (.9, SD - .9): L.box((x - half - .62, yy, .07), (1.1, .12, .1))
-        L.out('Lumber', mat('Lumber', 0xD9B47E, .8), sh)
-        # snow shovels on a wall rack, a barrel of handles, a bench and a chalk board
-        R_, B2 = Mesher(), Mesher()
-        for px in (-half - 1.3, -half - .15): R_.box((x + px, -.35, .8), (.06, .06, 1.6))
-        R_.box((x - half - .72, -.35, 1.5), (1.25, .05, .06))
-        for k in range(3):   # snow shovels hung from the rack in front of the lean-to
-            sx = x - half - 1.1 + k * .38
-            R_.box((sx, -.4, .9), (.035, .035, 1.2))
-            B2.box((sx, -.42, .22), (.3, .03, .36), rot=(.1, 0, 0))
-        R_.out('ShovelRack', mat('HandleWood', 0xC89B62, .7), sh); B2.out('ShovelBlades', mat('ShovelRed', 0xB0413A, .5), sh)
-        barrel(sh, x - half + .45, -.85, snow=False)
-        H2 = Mesher()
-        for a, b in ((-.08, -.06), (.06, .05), (0, .1), (.1, -.08), (-.1, .07)):
-            H2.box((x - half + .45 + a, -.85 + b, 1.05), (.03, .03, 1.2), rot=(b * 1.5, a * 1.5, 0))
-        H2.out('BarrelHandles', mat('HandleWood', 0xC89B62, .7), sh)
-        bench(sh, x + 1.9, -1.0, w=1.2)
-        aboard(sh, x - 1.0, -1.55)
+        hardware_porch(sh, x, SW, SD, H, T, DW, half, AWN, TRIM)
         return
     # records: the big record at the corner, a disc on an iron arm with its label glowing teal
     rx, ry, rz = x + half + .75, .55, 2.3
@@ -779,7 +1027,6 @@ def shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope
     for bg, m_ in byc.items(): m_.out('Sleeves', mat('Cover%06X' % bg, bg, .7), sh)
     aboard(sh, x + 2.2, -1.5)
 build_shop('Town_grocery', 120, 'Grocery', 0xD8B76A, 0x4E7A4F, apple, sign_w=3.0, ex=-1.15, style='grocery', sz=.33)
-build_shop('Town_hardware', 130, 'Hardware', 0x4C6577, 0xC8662F, hammer, sign_w=3.0, ex=-1.15, style='hardware', sz=.33)
 build_shop('Town_records', 140, 'Records', 0x6B4C6F, 0x3F8C86, record, sign_w=3.0, ex=-1.15, style='records', sz=.33)
 
 # ---------------------------------------------------------------- the town inn (for sale)
@@ -933,19 +1180,20 @@ empty('SignText', (x, -.04, 1.22), fs)
 # licences sit beside them), not the game's pixel font.
 from mathutils import Matrix
 FONT_DIR, _fonts = os.path.join(HERE, 'fonts'), {}
-def letters(name, txt, fnt, size, depth, at, m, parent, width=None, height=None, tilt=0.0, res=3, space=1.0):
+def letters(name, txt, fnt, size, depth, at, m, parent, width=None, height=None, tilt=0.0, res=3, space=1.0, grow=0.0, turn=0.0):
     """`txt` as one mesh standing up and facing -Y, its box centred on `at`, scaled to fit `width` and `height` if given;
-    `tilt` turns it in its own plane (radians, anticlockwise as you read it)."""
+    `tilt` turns it in its own plane (radians, anticlockwise as you read it). `grow` fattens every stroke by that much (font
+    units) but scales as the plain text would, so a grown copy behind the text is its outline."""
     if fnt not in _fonts: _fonts[fnt] = bpy.data.fonts.load(os.path.join(FONT_DIR, fnt))
     cu = bpy.data.curves.new(name, 'FONT'); cu.body = txt; cu.font = _fonts[fnt]; cu.size = size; cu.extrude = depth / 2
-    cu.align_x = 'CENTER'; cu.resolution_u = res; cu.space_character = space
+    cu.align_x = 'CENTER'; cu.resolution_u = res; cu.space_character = space; cu.offset = grow
     tmp = bpy.data.objects.new(name, cu); coll().objects.link(tmp); bpy.context.view_layer.update()
     me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bpy.data.objects.remove(tmp); bpy.data.curves.remove(cu)
     xs, ys = [v.co.x for v in me.vertices], [v.co.y for v in me.vertices]
-    fit = ([width / (max(xs) - min(xs))] if width else []) + ([height / (max(ys) - min(ys))] if height else [])
+    fit = ([width / (max(xs) - min(xs) - 2 * grow)] if width else []) + ([height / (max(ys) - min(ys) - 2 * grow)] if height else [])
     k = min(fit) if fit else 1.0
-    me.transform(Matrix.Translation(at) @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Rotation(tilt, 4, 'Z')
+    me.transform(Matrix.Translation(at) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Rotation(tilt, 4, 'Z')
                  @ Matrix.Diagonal((k, k, 1, 1)) @ Matrix.Translation((-(max(xs) + min(xs)) / 2, -(max(ys) + min(ys)) / 2, 0)))
     me.materials.append(m)
     o = bpy.data.objects.new(name, me); coll().objects.link(o); return put(o, parent)
@@ -1049,6 +1297,11 @@ for sx in (-1, 1):   # the uplights: small iron cans on a stake, tilted up at th
     ay, az = -math.sin(tilt), math.cos(tilt)   # the can's axis: up and back toward the board
     put(cone('UplightLens', .07, .07, .015, (ux, uy + .1 * ay, .24 + .1 * az), glow('UplightGlow', 0xFFE2B0, 3.0, .3), verts=10, rot=(tilt, 0, 0)), wl)
     empty('Uplight', (ux, uy + .13 * ay, .24 + .13 * az), wl)
+
+# built here, after letters(), which its section signs use
+HW_ROOT = build_shop('Town_hardware', 130, 'Hardware', 0x4C6577, 0xC8662F, hammer, sign_w=3.0, ex=-1.15, style='hardware', sz=.33)
+exec(compile(open(os.path.join(HERE, 'post_office.py'), encoding='utf8').read(), os.path.join(HERE, 'post_office.py'), 'exec'))
+print('HW_TEXTURED', weather(HW_ROOT, 130.0, 'Hw'), 'materials')
 
 # ---------------------------------------------------------------- Maplewood Falls: the whole town (town_map.py)
 exec(compile(open(os.path.join(HERE, 'town_map.py'), encoding='utf8').read(), os.path.join(HERE, 'town_map.py'), 'exec'))

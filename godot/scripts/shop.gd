@@ -1,6 +1,7 @@
 extends "res://scripts/static_collision.gd"
 ## A shop: its door swings for anyone close, and E at the counter opens the shop panel. The general store is the street's
-## (main.tscn); Maplewood Falls has a grocery (pantry stock), a hardware store (the upgrade board) and a record shop.
+## (main.tscn); Maplewood Falls has a grocery (pantry stock), a hardware store (the upgrade board), a record shop and the
+## post office (a supply crate by mail: Hob brings it up to the inn, as the upgrade board's Supplies row does).
 
 const ITEMS := [
 	{"id": "firewood", "name": "Firewood bundle", "price": 5},
@@ -14,27 +15,47 @@ const STOCK := {
 		{"id": "crate", "name": "Crate of groceries", "price": 25, "stock": 5},
 		{"id": "cocoa", "name": "Tin of cocoa", "price": 8},
 	],
+	"diner": [   # a coffee you drink at the counter (hud._buy); pies to go fill the pantry like the grocery's baskets
+		{"id": "coffee", "name": "Cup of coffee", "price": 1, "drink": "coffee"},
+		{"id": "pie", "name": "A pie to go", "price": 7, "stock": 1},
+		{"id": "pies", "name": "Box of three pies", "price": 18, "stock": 3},
+	],
 	"records": [
 		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
 	],
 }
-const COUNTER_FRONT := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery" or "records" (STOCK), "hardware" (the upgrade board)
+@export var kind := ""   ## "" (ITEMS), "grocery" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
+@export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
 
 func _ready() -> void:
 	add_to_group("interactables")
 	add_child(DoorSwing.new($Model.find_children("ShopDoor*", "", true, false)[0]))   # Blender names the copies ShopDoor.001...
+	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # real windows: you see the street from inside and in from out
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m and m.resource_name.begins_with("ClearGlass"):
+				var g := m.duplicate() as BaseMaterial3D
+				g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				g.albedo_color.a = 0.14
+				g.roughness = 0.05
+				g.metallic_specular = 0.9
+				mi.set_surface_override_material(i, g)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	super()
 
 
 func prompt_for(player: Node3D) -> String:
-	if player.global_position.distance_to(to_global(COUNTER_FRONT)) >= 1.4:
+	if player.global_position.distance_to(to_global(counter)) >= 1.4:
 		return ""
 	if kind == "hardware":
 		return "E: look at the upgrades" if _board() else ""
+	if kind == "post":
+		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
+	if kind == "diner":
+		return "E: order at the counter"
 	return "E: browse the shelves"
 
 
@@ -44,7 +65,16 @@ func interact(_player: Node3D) -> void:
 		if b:
 			b.open()
 		return
+	if kind == "post":
+		var v := _visitors()
+		if v and not v.buy_crate():
+			v.note("The porch can't take another crate yet." if v.crates_owed() >= Visitors.CRATE_MAX else "Not enough coins for a crate.")
+		return
 	get_tree().call_group("hud", "open_shop", title, STOCK.get(kind, ITEMS))
+
+
+func _visitors() -> Visitors:
+	return get_tree().get_first_node_in_group("visitors") as Visitors
 
 
 ## The mountain inn's upgrade board (mountain_inn.gd); the town is a zone of that scene.

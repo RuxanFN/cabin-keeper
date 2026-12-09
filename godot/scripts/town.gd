@@ -27,7 +27,6 @@ const SIGNS := {
 const BOARDS := {
 	"cafe": ["COFFEE", Color("#F4E8D4"), 24, false],
 	"bakery": ["BAKERY", Color("#F4E8D4"), 24, false],
-	"post": ["POST OFFICE", Color("#F4E8D4"), 22, false],
 	"townhall": ["TOWN HALL", Color("#F4E8D4"), 22, false],
 	"library": ["LIBRARY", Color("#4A3A2E"), 30, false],
 	"cocoa": ["COCOA", Color("#F4E8D4"), 20, false],

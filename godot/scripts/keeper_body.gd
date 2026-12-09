@@ -1,8 +1,8 @@
 class_name KeeperBody
 extends Node3D
 ## The keeper's own body, seen when you look down: the guests' person model (people.gltf) in a cozy winter outfit (a green
-## parka with a cream fleece trim, the red scarf and mittens of the first-person hands, a red beanie, brown cord trousers
-## and fur-cuffed boots). FPS legs: your own eyes see only the legs (thighs, shins, boots); everything above throws its
+## parka with a cream fleece trim, the red scarf and mittens of the first-person hands, a red beanie, denim jeans
+## and wheat work boots from keeper_legs.glb). FPS legs: your own eyes see only the legs (thighs, shins, boots); everything above throws its
 ## shadow only, so the whole keeper is in the shadow. The legs stand behind the eye by just enough that the tops of the
 ## thighs stay under the bottom edge of the view (`_back`), so you never see that they are only legs.
 ## The legs walk the guests' walk (Guest.stride) on the keeper's own step phase (`player.bob`, one footfall every PI): a
@@ -11,6 +11,7 @@ extends Node3D
 
 const LOOK := {"coat": 0x3E6B4A, "coatStyle": "parka", "trim": 0xF4E8D4, "scarf": 0xC0392B, "mitt": 0xC0392B, "hatColor": 0xB8322E,
 	"hatTrim": 0xF4E8D4, "pants": 0x5C4636, "boots": 0x6B4530, "hair": 0x5A3720, "skin": 0xE0AC85}
+const LEGS := "res://assets/models/keeper_legs.glb"
 const HIP_X := 0.1         ## each hip's offset from the middle
 const TURN := 0.8          ## rad: the legs turn toward a sideways walk, at most this far from where you look
 const BACK_MIN := -0.05    ## the legs come at most this far ahead of the eye (looking ahead or partly down)
@@ -52,6 +53,7 @@ func _ready() -> void:
 	head = _n("Head")
 	legs = [_n("LegL"), _n("LegR")]
 	knees = [_n("KneeL"), _n("KneeR")]
+	_wear_jeans()
 	arms = [_n("ArmL"), _n("ArmR")]
 	elbows = [_n("ElbowL"), _n("ElbowR")]
 	for j in [torso, head] + legs + knees + arms + elbows:
@@ -96,6 +98,24 @@ func _dress() -> void:
 	_show("Coat_parka", true)
 	for k in ["CoatBody", "Button0", "Button1", "Button2", "Backpack", "Pack_peddler", "Coat_cape", "Coat_sweater"]:
 		_show(k, false)
+
+
+## The keeper's own jeans and work boots (blender/build_keeper_legs.py) in place of the guests' plain legs. Its meshes are
+## in the Person's frame, so they go on at rest and keep where they are under the joint that moves them.
+func _wear_jeans() -> void:
+	var kit: Node3D = load(LEGS).instantiate()
+	person.add_child(kit)
+	for i in 2:
+		var sd := "L" if i == 0 else "R"
+		for j in [legs[i], knees[i]]:   # the guests' own legs, boots, cuffs and laces (the Knee joint is a plain Node3D)
+			for c in j.get_children():
+				if c is MeshInstance3D:
+					c.visible = false
+		for pair in [["Leg_" + sd, legs[i]], ["Knee_" + sd, knees[i]]]:
+			var grp := kit.find_child(pair[0], true, false)
+			for m in grp.get_children():
+				m.reparent(pair[1], true)
+	kit.queue_free()
 
 
 func _show(n: String, on: bool) -> void:
