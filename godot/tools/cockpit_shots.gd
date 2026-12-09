@@ -53,6 +53,8 @@ func _ready() -> void:
 		if c.get_parent() is not Hands and not "--with-hud" in OS.get_cmdline_user_args():
 			c.visible = false
 	var car: VehicleBody3D = get_tree().get_first_node_in_group("player_car")
+	if "--event" in OS.get_cmdline_user_args():   # tonight's weather, e.g. `--event blizzard` or `--event calm` (Snowfall reads it)
+		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
 	if not "--road" in OS.get_cmdline_user_args():
 		await _at_inn(car)
 		return
@@ -64,7 +66,7 @@ func _ready() -> void:
 			car.trip.next_station(-1)
 			await get_tree().create_timer(0.3).timeout
 		await _snap(s[1])
-	# the glass starts clear: drive on until the snow in the fans builds up and the wipers come on by themselves
+	# the glass starts snowy (fp_seated), so the wipers come on as you pull away; then the snow builds up again between strokes
 	var waited := 0.0
 	var built := false
 	while not car.parts.wiping and waited < 90.0:
@@ -78,6 +80,27 @@ func _ready() -> void:
 	await _snap("fp_wipe_mid.png")
 	await get_tree().create_timer(2.4).timeout
 	await _snap("fp_wipers.png")
+	if "--strokes" in OS.get_cmdline_user_args():   # the wipers on by hand (Q) for N strokes, then off: the glass after a while
+		var want: int = car.parts.strokes + int(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--strokes") + 1])
+		car.parts.wipers_on = true
+		var t := 0.0   # every wait has a cap: if the car stops at the road's end the wipers stop and the snow builds slowly
+		while car.parts.strokes < want and t < CarParts.STROKE * 12.0:
+			await get_tree().create_timer(0.1).timeout
+			t += 0.1
+		await _snap("fp_strokes_mid.png")   # the last stroke on its way up
+		car.parts.wipers_on = false
+		t = 0.0
+		while car.parts.wiping and t < CarParts.STROKE * 2.0:
+			await get_tree().create_timer(0.1).timeout
+			t += 0.1
+		await get_tree().create_timer(1.0).timeout
+		await _snap("fp_strokes_after.png")
+		t = 0.0
+		while car.parts.fresh < CarParts.WIPE_AT * 0.95 and t < 25.0:
+			await get_tree().create_timer(0.1).timeout
+			t += 0.1
+		await _snap("fp_strokes_before.png")   # built up again, just before the next wipe (or 25 s on)
+		print("snowfall amt %.2f" % Snowfall.amt)
 	car._look = Vector2(1.2, 0.15)   # a glance out of the passenger window
 	car._look_idle = 0.0
 	await get_tree().create_timer(0.05).timeout
