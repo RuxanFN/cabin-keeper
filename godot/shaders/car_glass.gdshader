@@ -48,6 +48,8 @@ float depth_smooth(vec2 uv) {
 		+ s1.y * (s0.x * texture(snow_map, vec2(p0.x, p1.y)).r + s1.x * texture(snow_map, p1).r);
 }
 
+float mottle_at(vec2 m) { return noise(m * 55.0) * 0.6 + noise(m * 150.0) * 0.4; }
+
 vec2 to_uv(vec2 m) { return vec2(m.x / size.x, 1.0 - m.y / size.y); }
 
 // 1 inside a blade's fan (with its rubber reach), for the wet streaks' arcs: the radius from the pivot that swept here
@@ -92,6 +94,9 @@ void fragment() {
 	float packed = smoothstep(0.55, 1.05, dn);          // a solid layer you can't see through
 	float heap = smoothstep(0.9, 1.4, dn);              // pushed up: the banks and ridges
 	float cover = max(slush, flakes * 0.9);
+	// the haze: melted and refrozen crystals between the flakes, so snowy glass goes milky as it builds and a swept fan
+	// shows as clear glass against it
+	float veil = smoothstep(0.04, 0.38, d + (n - 0.5) * 0.08) * (0.75 + 0.25 * mottle_at(m));
 
 	// lumps: the slope of the smoothed map, in the pane's tangent space (u right, v up); a scraped edge stands up as a lip
 	float dxs = depth_smooth(UV + vec2(px.x, 0.0)) - depth_smooth(UV - vec2(px.x, 0.0));
@@ -136,7 +141,7 @@ void fragment() {
 	float fr = smoothstep(reach_f, reach_f * 0.35, edge) * frost * (0.55 + 0.45 * fn) * (1.0 - cover);
 	vec3 frost_col = vec3(0.86, 0.91, 0.97);
 	float sparkle = step(0.988, hash(floor(m * 900.0))) * packed;
-	float mottle = noise(m * 55.0) * 0.6 + noise(m * 150.0) * 0.4;
+	float mottle = mottle_at(m);
 
 	if (!FRONT_FACING) {
 		// the cabin side: snow pressed flat on the glass with the night behind it. Flakes are bright lace, slush a grey-blue
@@ -145,26 +150,30 @@ void fragment() {
 		float fog = mist * smoothstep(clear_r - 0.25, clear_r + 0.1, length(m - vec2(size.x * 0.5, -0.1))) * (0.75 + 0.25 * noise(m * 5.0));
 		vec3 flake_col = mix(vec3(0.72, 0.78, 0.86), vec3(0.93, 0.95, 0.99), fcore);
 		vec3 slush_col = mix(vec3(0.52, 0.59, 0.68), vec3(0.68, 0.73, 0.81), mottle);
-		vec3 pack_col = mix(vec3(0.66, 0.71, 0.79), vec3(0.84, 0.87, 0.92), clump) * (1.0 - 0.16 * heap * mottle);
+		// thick snow from inside: lighter where thin at its edges, greyer in the core where less light gets through, and
+		// shaded a little by its own lumps so a ridge reads as a heap, not a painted band
+		float relief = clamp(0.85 + dot(bump.xy, vec2(-0.45, 0.8)) * 1.6, 0.6, 1.15);
+		vec3 pack_col = mix(vec3(0.62, 0.67, 0.76), vec3(0.86, 0.89, 0.94), clump) * (1.0 - 0.22 * heap) * relief;
 		vec3 col = mix(flake_col, slush_col, slush * (1.0 - flakes * 0.5));
 		col = mix(col, pack_col, packed);
 		col = mix(col, vec3(0.86, 0.89, 0.94), lip * 0.35);   // packed hard against the glass where the blade cut it
 		col = mix(glass, col, cover);
+		col = mix(col, vec3(0.74, 0.79, 0.86), veil * (1.0 - cover) * 0.55);
 		// the wet film: a faint sheen in streaks; the beads catch light on their rims
 		col = mix(col, vec3(0.6, 0.66, 0.75), film * (0.25 + 0.75 * streaks) * (1.0 - cover));
 		col = mix(col, vec3(0.8, 0.85, 0.92), bead_rim * 0.8);
 		col = mix(col, vec3(0.8, 0.83, 0.86), fog);
 		col = mix(col, frost_col, fr);
-		float snowy = max(cover, bead_rim);
+		float snowy = max(max(cover, veil * 0.6), bead_rim);
 		ALBEDO = col * mix(1.0, 0.55, snowy);   // less of the warm dash light on it, more of its own cool glow
 		float lit = cover * (1.0 - packed * 0.45) + lip * 0.2;
 		BACKLIGHT = vec3(0.35) * max(max(lit, fog), fr);
-		EMISSION = col * (0.34 * max(max(cover * (1.0 - heap * 0.3), fr), bead_rim * 0.8) + 0.12 * film * streaks);
+		EMISSION = col * (0.34 * max(max(max(cover * (1.0 - heap * 0.3), fr), bead_rim * 0.8), veil * 0.5) + 0.12 * film * streaks);
 		ROUGHNESS = mix(mix(0.04, 0.02, wet), 0.9, max(max(cover, fog), fr));
 		SPECULAR = mix(0.35, 0.6, wet * (1.0 - cover));
 		float a_snow = flakes * mix(0.55, 0.92, fcore) * (1.0 - slush) + slush * mix(0.6, 0.86, mottle * 0.5 + slush * 0.5);
-		a_snow = mix(a_snow, 0.97, packed);
-		ALPHA = clamp(0.07 + a_snow + lip * 0.1 + film * (0.05 + 0.28 * streaks) + beads * 0.14 + bead_rim * 0.35 + fog * 0.22 + fr * 0.3, 0.0, 1.0);
+		a_snow = mix(a_snow, mix(0.86, 0.96, heap), packed);
+		ALPHA = clamp(0.07 + veil * 0.26 * (1.0 - cover) + a_snow + lip * 0.1 + film * (0.05 + 0.28 * streaks) + beads * 0.14 + bead_rim * 0.35 + fog * 0.22 + fr * 0.3, 0.0, 1.0);
 	} else {
 		// outside: bright, lumpy and sparkling where it is heaped; thin and wet it looks grey-blue; the swept glass gleams
 		vec3 flake_col = mix(vec3(0.82, 0.86, 0.92), vec3(0.96, 0.97, 1.0), fcore);
@@ -172,11 +181,11 @@ void fragment() {
 		vec3 pack_col = mix(vec3(0.86, 0.89, 0.95), vec3(0.98, 0.99, 1.0), clump);
 		vec3 col = mix(flake_col, slush_col, slush * (1.0 - flakes * 0.5));
 		col = mix(col, pack_col, packed);
-		ALBEDO = mix(mix(glass, col, cover), frost_col, fr);
+		ALBEDO = mix(mix(mix(glass, slush_col, veil * 0.5), col, cover), frost_col, fr);
 		NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), bump * 0.5 + 0.5, cover);
 		ROUGHNESS = mix(mix(0.05, 0.015, wet), mix(0.6, 0.85, packed) - sparkle * 0.5, max(cover, fr));
 		SPECULAR = mix(mix(0.6, 0.8, film * streaks), 0.35 + sparkle, cover);
-		ALPHA = mix(0.62, 1.0, max(cover * (0.7 + 0.3 * packed), fr * 0.8));   // the bare glass is as see-through as the model's CarGlass
+		ALPHA = mix(0.62, 1.0, max(max(cover * (0.7 + 0.3 * packed), fr * 0.8), veil * 0.35));   // the bare glass is as see-through as the model's CarGlass
 	}
 	METALLIC = 0.0;
 }

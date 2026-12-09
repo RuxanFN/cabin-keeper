@@ -21,7 +21,9 @@ const MELT := 0.008              ## per second the glass outside the fans melts 
 const MELT_SPD := 0.001          ## at 13 m/s the corners the blades never reach hold a lasting layer, so the fans show against it
 const FAN_MELT := 0.1            ## the share of that inside the fans, so snow there builds up (about 25 s to WIPE_AT at 13 m/s)
 const WIPE_AT := 0.4             ## the wipers start when the wiped fans hold this much (a slushy layer), then stop once clear
-const CARRY := 12.0              ## cells a blade pushes its bank of snow before half of it has slid off past the rubber
+const CARRY := 4.0               ## cells a blade pushes its bank of snow before half of it has slid off past the rubber
+const RIDGE := 0.45              ## pushed-up snow above this depth slumps and melts away fast (RIDGE_MELT per s) while driving,
+const RIDGE_MELT := 0.45         ## so a stroke's ridges last a few seconds and sink into the layer round them, never pile up
 const WET_FOR := 9.0             ## s a swept band stays wet (a streaky film, then beads drying off); the shader times it
 const CARGO_MAX := 2
 const PLATE_W := 0.36            ## m of plate the name may fill
@@ -174,19 +176,19 @@ class Pane:
 						# a ragged bank: where it starts and how wide it is change along the rubber, and now and then a
 						# clump drops off behind the blade onto the swept glass
 						var ah := (hi if dir > 0.0 else lo) + dir * CELL * randf_range(0.5, 2.0) / r
-						var wide := randi_range(4, 8)
+						var wide := randi_range(3, 6)
 						for c in wide:
 							var t := (c + 0.5) / wide
-							add(p + Vector2(cos(ah), sin(ah)) * r, carried * 0.88 * 1.5 * t * (1.0 - t) * 4.0 / wide)
+							add(p + Vector2(cos(ah), sin(ah)) * r, carried * 0.5 * 1.5 * t * (1.0 - t) * 4.0 / wide)
 							ah += dir * CELL / r
-						if randf() < 0.004 * carried:
+						if randf() < 0.002 * carried:
 							var ab := randf_range(lo, hi) - dir * randf_range(2.0, 12.0) * CELL / r
 							add(p + Vector2(cos(ab), sin(ab)) * r, minf(carried * 0.2, 0.9))
 					else:   # spread along the whole arc swept this frame, so the rim is a ridge, not a row of beads
 						var cells := maxi(1, ceili((hi - lo) * blade.y / CELL))
 						for c in cells:
 							var am := lerpf(lo, hi, (c + randf()) / cells)
-							add(p + Vector2(cos(am), sin(am)) * (blade.y + CELL * randf_range(0.8, 2.5)), carried * 0.5 / cells)
+							add(p + Vector2(cos(am), sin(am)) * (blade.y + CELL * randf_range(0.8, 2.5)), carried * 0.2 / cells)
 				r += step
 				k += 1
 		dirty = true
@@ -318,11 +320,14 @@ func _wipe(dt: float) -> void:
 			var rate := 0.2 * (MELT + MELT_SPD * spd)
 			var keep := exp(-rate)
 			var keep_fan := exp(-rate * FAN_MELT)
+			var slump := exp(-0.2 * RIDGE_MELT)
 			for p in _panes:
 				for i in p.rest:
-					p.depth[i] *= keep
+					var v := p.depth[i] * keep
+					p.depth[i] = v if v <= RIDGE else RIDGE + (v - RIDGE) * slump
 				for i in p.fan:
-					p.depth[i] *= keep_fan
+					var v := p.depth[i] * keep_fan
+					p.depth[i] = v if v <= RIDGE else RIDGE + (v - RIDGE) * slump
 				p.dirty = true
 		_stats()
 	if not wiping and car.driving and (wipers_on or fresh > WIPE_AT):
