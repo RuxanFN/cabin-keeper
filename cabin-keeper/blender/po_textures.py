@@ -1,0 +1,216 @@
+"""
+Tileable surface textures for the post office's outside (post_office.py), plain numpy so they can be previewed without
+Blender: `python po_textures.py <dir>` writes every one as a PNG sheet. A small town in the 90s: the paint is decades
+old, chalky and chipped at the edges, with grey wood showing through and dirt run down from the sills; the asphalt
+shingles have lost granules and carry the black algae streaks every old roof had; the concrete is stained and cracked.
+
+Each maker returns (albedo sRGB 0..1 HxWx3, roughness HxW, height HxW), rows running v bottom-up as Blender stores them,
+columns u. Box-mapped UVs (post_office.py) put u along the wall and v up it, so grain and drips go the right way.
+"""
+import math
+import numpy as np
+
+N = 512
+
+
+def _hex(c):
+    return np.array([(c >> 16) & 255, (c >> 8) & 255, c & 255]) / 255.0
+
+
+class Noise:
+    """Tileable band-limited noise. su/sv: how fine the features run along u (columns) and v (rows); a small su makes
+    features long in u (wood grain), a small sv long in v (drips)."""
+    def __init__(self, seed, n=N):
+        self.rng = np.random.default_rng(seed); self.n = n
+        f = np.fft.fftfreq(n) * n; self.fv, self.fu = f[:, None], f[None, :]
+
+    def __call__(self, su, sv=None):
+        sv = su if sv is None else sv
+        q = np.fft.ifft2(np.fft.fft2(self.rng.standard_normal((self.n, self.n))) * np.exp(-(self.fu / su) ** 2 - (self.fv / sv) ** 2)).real
+        return q / (np.abs(q).max() + 1e-9)
+
+
+def _cracks(rng, n, count, length, width, wander=.08, along=None):
+    """Thin tileable random-walk lines (0..1): hairline cracks, scratches. along: a fixed heading in radians."""
+    m = np.zeros((n, n)); yy, xx = np.mgrid[-3:4, -3:4]; d = np.sqrt(yy * yy + xx * xx)
+    for _ in range(count):
+        p = rng.uniform(0, n, 2); a = rng.uniform(0, math.tau) if along is None else along + rng.normal(0, .15)
+        L = int(rng.uniform(.4, 1) * length * 2.5)   # half-pixel steps: a continuous line, not a dotted one
+        for s in range(L):
+            a += rng.normal(0, wander * .6); p += (math.sin(a) * .6, math.cos(a) * .6)
+            r = width * math.sin(math.pi * s / L) ** .5
+            iy = (np.arange(-3, 4) + int(p[0])) % n; ix = (np.arange(-3, 4) + int(p[1])) % n
+            m[np.ix_(iy, ix)] = np.maximum(m[np.ix_(iy, ix)], np.clip(r + .5 - d, 0, 1))
+    return m
+
+
+def paint(col, under, seed, chips=.25, grime=.5, chalk=.3, rough=.72, vertical=False):
+    """Old house paint on wood: brush marks and the grain telegraphing through, chalky fading in blotches, chips to the
+    grey wood (`under`) with lifted edges, fine cracking along the grain, and dirt streaks run down from above."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    g = (lambda a, b: nz(b, a)) if vertical else nz   # vertical boards: grain along v
+    grain = g(4, 110) * .5 + g(10, 200) * .3
+    brush = g(2, 60) * .6
+    mottle = nz(5) * .6 + nz(14) * .4
+    chalky = np.clip(nz(3) * .8 + nz(9) * .4 + .2, 0, 1) * chalk
+    worn = np.clip(nz(2.5) * 1.4 + .1, 0, 1)   # chips gather on the worn patches, leaving others sound
+    c = (nz(9) * .55 + nz(24) * .3 + nz(70) * .12 + grain * .12) * (.35 + worn)
+    t = np.quantile(c, 1 - chips)   # chips: the share of the surface bare to the wood
+    chip = np.clip((c - t) * 30, 0, 1)
+    ring = np.clip((c - t + .04) * 30, 0, 1) - chip   # the paint's lifted edge round each chip
+    crack = _cracks(rng, N, 14, 70, .8, wander=.03, along=(math.pi / 2 if vertical else 0)) * (1 - chip)
+    drip = np.clip(nz(160, 3) * .8 + .15, 0, 1) * np.clip(nz(4) + .5, 0, 1) * grime
+    dirt = np.clip(nz(2) * .5 + .4, 0, 1) * grime * .5
+    base = _hex(col); wood = _hex(under)
+    paint_c = base[None, None, :] * (1 + mottle[..., None] * .035 + brush[..., None] * .025 + grain[..., None] * .03)
+    paint_c = paint_c + (np.array([.93, .93, .9]) - paint_c) * chalky[..., None] * .35   # chalking pales the colour
+    wood_c = wood[None, None, :] * (1 + grain[..., None] * .22)
+    a = paint_c * (1 - chip[..., None]) + wood_c * chip[..., None]
+    a = a * (1 - ring[..., None] * .05) * (1 - crack[..., None] * .06)
+    a = a * (1 - drip[..., None] * .04) * (1 - dirt[..., None] * .03) * np.array([1, .99, .96])   # grime is a little brown
+    r = np.clip(rough + chalky * .15 + chip * .18 + drip * .05, 0, 1)
+    h = grain * .18 + brush * .08 - chip * .5 + ring * .3 - crack * .35
+    return np.clip(a, 0, 1), r, h
+
+
+def shingles(seed=3):
+    """Asphalt shingles, 1 m tile: granules in greys with a few blue and brown flecks, three tabs a course with a little
+    tone change tab to tab, bald patches where the granules washed off, and black algae streaks running down."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    gran = rng.random((N, N)); fleck = rng.random((N, N))
+    v = (np.arange(N) + .5) / N; u = v.copy()
+    course = np.floor(v * 7)[:, None] + 0 * u[None, :]
+    tab = np.floor(u[None, :] * 3 + (course % 2) * .5) % 3
+    tint = 1 + (np.sin(course * 12.9898 + tab * 78.233) * 43758.5453 % 1 - .5) * .12
+    base = .38 + (gran - .5) * .22
+    a = np.stack([base, base * 1.01, base * 1.05], -1) * tint[..., None]
+    a = np.where((fleck > .985)[..., None], np.array([.36, .4, .5]), a)
+    a = np.where((fleck < .012)[..., None], np.array([.42, .33, .26]), a)
+    bald = np.clip((nz(20) * .7 + nz(60) * .4 - .55) * 5, 0, 1)
+    a = a * (1 - bald[..., None] * .18)
+    algae = np.clip(nz(28, 2.2) * 1.2 - .1, 0, 1) * np.clip(nz(3) * .9 + .4, 0, 1)
+    a = a * (1 - algae[..., None] * .22)
+    edge = 0 * v[:, None]   # the courses are modelled; no lines painted on
+    r = np.clip(.88 + (gran - .5) * .1 - bald * .15, 0, 1)
+    h = (gran - .5) * .5 * (1 - bald) - edge * .8
+    return np.clip(a, 0, 1), r, h
+
+
+def concrete(seed=5, col=0xB4B0A8):
+    """Old poured concrete: fine aggregate, trowel swirls, water and rust stains, and a few hairline cracks."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    grain = nz(200) * .5 + nz(90) * .5
+    agg = rng.random((N, N)); dots = (agg > .975) * (rng.random((N, N)) - .3)
+    swirl = nz(12) * .5
+    stain = np.clip(nz(3) * .7 + nz(8) * .4, -1, 1)
+    rust = np.clip((nz(5) - .55) * 4, 0, 1) * np.clip(nz(60, 4) + .3, 0, 1)
+    crack = _cracks(rng, N, 3, 260, 1.0)
+    a = _hex(col)[None, None, :] * (1 + grain[..., None] * .05 + dots[..., None] * .25 + swirl[..., None] * .03 + stain[..., None] * .04)
+    a = a * (1 - rust[..., None] * np.array([.03, .08, .12])) * (1 - crack[..., None] * .15)
+    r = np.clip(.9 + grain * .04 - np.clip(stain, 0, 1) * .1, 0, 1)
+    h = grain * .3 + dots * .6 + swirl * .2 - crack * 1.2
+    return np.clip(a, 0, 1), r, h
+
+
+def stone(seed=7, col=0x8E8A84):
+    """Field stone: lumpy grain, darker pits, and grey-green lichen blooms."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    lump = nz(6) * .6 + nz(20) * .3 + nz(80) * .2
+    pits = (rng.random((N, N)) > .985) * .6
+    lichen = np.clip((nz(9) * .8 + nz(40) * .3 - .45) * 5, 0, 1)
+    a = _hex(col)[None, None, :] * (1 + lump[..., None] * .18 - pits[..., None] * .5)
+    a = a * (1 - lichen[..., None]) + np.array([.6, .64, .52]) * lichen[..., None] * (1 + lump[..., None] * .1)
+    r = np.clip(.88 + lump * .06 - lichen * .05, 0, 1)
+    h = lump * 1.0 - pits
+    return np.clip(a, 0, 1), r, h
+
+
+def wood(seed=9, col=0x7A5638, grey=.45):
+    """Bare outdoor wood gone silver-grey in the weather, deep grain, and splits along it."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    grain = nz(3, 140) * .6 + nz(8, 260) * .4
+    ring = np.sin(grain * 18) * .5 + .5
+    split = _cracks(rng, N, 14, 160, 1.0, wander=.02, along=0)
+    c = _hex(col); silver = np.array([.55, .53, .5])
+    w = np.clip(nz(3) * .4 + grey, 0, 1)
+    base = c * (1 - w[..., None]) + silver * w[..., None]
+    a = base * (1 + grain[..., None] * .15 - ring[..., None] * .12) * (1 - split[..., None] * .55)
+    r = np.clip(.85 + ring * .06, 0, 1)
+    h = grain * .4 - ring * .25 - split
+    return np.clip(a, 0, 1), r, h
+
+
+def metal(col, seed=11, rust=0.12):
+    """Painted sheet metal (the drop box, lantern iron, the pole): orange-peel paint, scratches through to grey steel,
+    and rust blooming from the chips and running down."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    peel = nz(120) * .5
+    scr = _cracks(rng, N, 60, 40, .7, wander=.01)
+    chip = np.clip((nz(25) * .7 + nz(60) * .3 - (1 - rust * .9)) * 10, 0, 1)
+    run = np.clip(nz(140, 3) - .2, 0, 1) * np.clip(nz(6) + .2, 0, 1) * rust
+    fade = np.clip(nz(3) * .6 + .3, 0, 1) * .25
+    p = _hex(col)[None, None, :] * (1 + peel[..., None] * .04)
+    p = p + (np.array([.75, .76, .78]) - p) * fade[..., None] * .3
+    a = p * (1 - scr[..., None]) + np.array([.55, .56, .58]) * scr[..., None]
+    rc = np.array([.45, .24, .12]) * (1 + nz(80)[..., None] * .3)
+    a = a * (1 - chip[..., None]) + rc * chip[..., None]
+    a = a * (1 - run[..., None] * np.array([.15, .35, .5]))
+    r = np.clip(.45 + fade * .3 + chip * .45 - scr * .2, 0, 1)
+    h = peel * .15 - scr * .5 - chip * .3
+    return np.clip(a, 0, 1), r, h
+
+
+def terracotta(seed=13, col=0x9A5A3A):
+    """An old clay pot: blotchy firing, white efflorescence crusting from the bottom up, and moss at the rim."""
+    nz = Noise(seed)
+    m = nz(5) * .6 + nz(30) * .4
+    v = (np.arange(N) + .5) / N
+    eff = np.clip((nz(10) * .6 + nz(40) * .3 + .5 - v[:, None] * 1.1) * 3, 0, 1)
+    a = _hex(col)[None, None, :] * (1 + m[..., None] * .1)
+    a = a * (1 - eff[..., None] * .25) + np.array([.82, .8, .76]) * eff[..., None] * .25
+    return np.clip(a, 0, 1), np.clip(.9 + m * .04, 0, 1), m * .4 + eff * .3
+
+
+def normal_map(h, k=1.6):
+    gv = np.roll(h, -1, 0) - np.roll(h, 1, 0); gu = np.roll(h, -1, 1) - np.roll(h, 1, 1)
+    n = np.stack([-gu * k, -gv * k, np.ones_like(h)], -1)
+    return n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5
+
+
+# name: (maker, args, tile metres, bump strength). post_office.py swaps each flat material for its textured copy.
+SPECS = {
+    'PoClapboard': (paint, dict(col=0xE9E4D6, under=0xC9C3B4, seed=21, chips=0.011, grime=.55), 1.4, 1.4),
+    'PoClapEdge': (paint, dict(col=0xC6C1B5, under=0xA8A296, seed=22, chips=0.011, grime=.6), 1.4, 1.4),
+    'PoNavy': (paint, dict(col=0x2E4064, under=0x8E93A0, seed=23, chips=0.013, grime=.35, chalk=.55, vertical=True), .9, 1.2),
+    'PoRed': (paint, dict(col=0x8A2F2A, under=0xD8CFBF, seed=24, chips=0.016, grime=.3, chalk=.4, rough=.6), .7, 1.2),
+    'PoCream': (paint, dict(col=0xEDE1C6, under=0xC9C3B4, seed=25, chips=0.010, grime=.4), 1.0, 1.2),
+    'PoParapet': (paint, dict(col=0x78402E, under=0x9A8E82, seed=26, chips=0.013, grime=.55, chalk=.5), 1.2, 1.3),
+    'PoConcrete': (concrete, dict(seed=27), 1.6, 1.0),
+    'PoShingle': (shingles, dict(seed=28), 1.0, 1.4),
+    'PoShingleDark': (shingles, dict(seed=29), 1.0, 1.4),
+    'Stone': (stone, dict(seed=30), .7, 1.6),
+    'StoneDark': (stone, dict(seed=31, col=0x6F6A64), .7, 1.6),
+    'BenchWood': (wood, dict(seed=32, col=0x6E4A2E, grey=.35), .9, 1.6),
+    'SledWood': (wood, dict(seed=33, col=0xA0703E, grey=.15), .9, 1.6),
+    'MailBlue': (metal, dict(col=0x2E4A7A, seed=34, rust=0.10), .6, 1.0),
+    'LanternIron': (metal, dict(col=0x2A2826, seed=35, rust=0.14), .4, 1.0),
+    'Pole': (metal, dict(col=0xC9CDD2, seed=36, rust=0.06), .8, .8),
+    'Terracotta': (terracotta, dict(seed=37), .6, 1.0),
+}
+
+
+def make(name):
+    f, kw, tile, k = SPECS[name]
+    a, r, h = f(**kw)
+    return a, r, normal_map(h, k), tile
+
+
+if __name__ == '__main__':   # preview sheets: python po_textures.py <dir>
+    import os, sys
+    from PIL import Image
+    out = sys.argv[1]
+    for nm in SPECS:
+        a, r, nrm, _ = make(nm)
+        sheet = np.concatenate([a, np.repeat(r[..., None], 3, -1), nrm], 1)[::-1]   # rows top-down for the PNG
+        Image.fromarray((np.clip(sheet, 0, 1) * 255).astype(np.uint8)).save(os.path.join(out, nm + '.png'))
+        print(nm)

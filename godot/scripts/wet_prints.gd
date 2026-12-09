@@ -41,6 +41,8 @@ func _ready() -> void:
 
 ## A footfall at inn-local (x, z). Returns true when it left a mark.
 func mark(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1.0) -> bool:
+	if kind == "keeper":   # the keeper's lugged boots leave the same wet mark as a boot
+		kind = "boot"
 	if kind != "boot" and kind != "paw":
 		return false
 	var dist := Vector2(x - DOOR.x, z - DOOR.z).length()

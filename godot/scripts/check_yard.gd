@@ -45,7 +45,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	kp.player = player
 	host.add_child(kp)
 	var start := player.global_position
-	var before_prints := np.count_of("boot")
+	var before_prints := np.count_of("keeper")
 	player.global_position = Vector3(-2.0, 0.3, 8.0)
 	await get_tree().physics_frame
 	for i in 14:
@@ -68,7 +68,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	await get_tree().process_frame
 	if props.placed.size() < 40 or props.rocker == null or props.chimes == null:
 		return "outside props: %d placed" % props.placed.size()
-	if placed_n < 3 and np.count_of("boot") <= before_prints:
+	if placed_n < 3 and np.count_of("keeper") <= before_prints:
 		return "no footprints after walking the yard (placed %d)" % placed_n
 	# the woods: 1.0's seed and rules give the same counts every time, and nothing stands in the yard
 	var woods := Forest.new()

@@ -4,9 +4,9 @@
 # a stone bridge to the market square (flagstones, gazebo, cocoa stalls, the big pine), with the town hall on its north
 # side. Lanes curve off it: Maple Lane loops west through the houses and over a covered bridge, Falls Lane climbs to the
 # overlook by the falls and the mill, Church Lane runs east to the chapel, Lake Lane south to the docks and boathouse.
-# Every building has an outside only (no rooms): houses, the cafe, bakery, post office, diner, library, town hall,
-# chapel, mill and boathouse. The grocery, hardware store, record shop and the inn for sale keep their own models and
-# scenes; this places them.
+# Every building has an outside only (no rooms): houses, the cafe, bakery, diner, library, town hall, chapel, mill and
+# boathouse. The post office (post_office.py), grocery, hardware store, record shop and the inn for sale keep their own
+# models and scenes; this places them.
 #
 # Coordinates: Godot street-local (x east along the street, z south; the street's centre is the origin), converted to
 # Blender with BL(). Writes the items Town_ground (ground, streets, water, bridges, square, park furniture) and
@@ -1081,7 +1081,6 @@ def at(rx, rz, setback): return snap(rx, rz, setback)
 SPEC = [   # key, kind, (front, facing), w, d, options
     ('cafe', 'cafe', at(-6, -9, 1.2), 7.0, 6.5, dict(st=1, sh=3.3, roof='front', siding=0x3F6E66, door=0x2E4A3E, wins=[(-2.1, .6, 1.9, 1.6), (2.1, .6, 1.9, 1.6)], sign=(3.2, FND + 3.12))),
     ('bakery', 'bakery', at(-14, -9, 1.2), 7.5, 7.0, dict(st=2, roof='side', siding=0xE9D9C0, trim=0xC77B8A, door=0xB86A7A, wins=[(2.2, .85, .9, 1.3)], dx=.4, sign=(3.4, FND + 2.95))),
-    ('post', 'post', at(15.5, -9, 1.2), 8.0, 7.0, dict(st=1, sh=3.5, roof='side', pitch=28, siding=0x8E4A3A, lap_on=False, door=0x2E4A6E, wins=[(-2.6, .7, 1.1, 1.9), (2.6, .7, 1.1, 1.9)], sign=(3.8, FND + 3.05))),
     ('diner', 'diner', at(8, 9, 2.5), 12.0, 7.0, dict(st=1, sh=3.0, roof='flat', siding=0xEDE4D0, lap_on=False, door=0xB33A30, wins=[(-3.6, .85, 3.8, 1.25), (3.6, .85, 3.8, 1.25)])),
     ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict(st=2, sh=3.2, roof='side', pitch=24, roofc=0x4A505A, siding=0x9E9A92, lap_on=False, door=0x3E2B23)),
     ('townhall', 'townhall', (np.array([67.0, -33.9]), np.array([0.0, 1.0])), 12.0, 10.0, dict(st=2, sh=3.0, roof='side', pitch=30, roofc=0x4A505A, siding=0x9A4B3C, lap_on=False, door=0x2E4A3E, sign=(3.2, FND + 3.45))),
@@ -1106,11 +1105,11 @@ for k, (hx, hz) in enumerate(HOUSES):
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
-SHOPS = {'Grocery': (at(42.6, -11, 1.0), 6.0, 5.0), 'Hardware': (at(25.5, -7, .8), 6.0, 5.0),
+SHOPS = {'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(42.6, -11, 1.0), 6.0, 5.0), 'Hardware': (at(25.5, -7, .8), 6.0, 5.0),
          'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0)}
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
-    c = fr - fa * d_ / 2; FOOT.append((k, c, (w_ / 2 + (1.0 if k == 'Hardware' else 0), d_ / 2), (np.array([fa[1], -fa[0]]), np.array(fa))))
+    c = fr - fa * d_ / 2; FOOT.append((k, c, (w_ / 2 + (1.0 if k in ('Hardware', 'Post') else 0), d_ / 2), (np.array([fa[1], -fa[0]]), np.array(fa))))
     if k == 'Inn':   # the for-sale sign in the inn's front yard, by the walk
         fs = fr + fa * 2.6 + np.array([fa[1], -fa[0]]) * 4.6
         LAYOUT['place']['ForSale'] = {'x': round(float(fs[0]), 3), 'z': round(float(fs[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
@@ -1162,7 +1161,7 @@ def free_at(px, pz, clear=2.0):
         if pdist([(px, pz)], r.P)[0][0] < r.half + 3.4: return False
     for (k, c, hs, ax) in FOOT:
         q = np.array([px, pz]) - c
-        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('cafe', 'post', 'townhall', 'library') else 0): return False
+        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('cafe', 'Post', 'townhall', 'library') else 0): return False
     if abs(px - FALL_X) < 12 and -86 < pz < -78: return False   # the cliff face and the falls
     return True
 tr_ = _r.Random(11)

@@ -1049,6 +1049,8 @@ for sx in (-1, 1):   # the uplights: small iron cans on a stake, tilted up at th
     put(cone('UplightLens', .07, .07, .015, (ux, uy + .1 * ay, .24 + .1 * az), glow('UplightGlow', 0xFFE2B0, 3.0, .3), verts=10, rot=(tilt, 0, 0)), wl)
     empty('Uplight', (ux, uy + .13 * ay, .24 + .13 * az), wl)
 
+exec(compile(open(os.path.join(HERE, 'post_office.py'), encoding='utf8').read(), os.path.join(HERE, 'post_office.py'), 'exec'))
+
 # ---------------------------------------------------------------- Maplewood Falls: the whole town (town_map.py)
 exec(compile(open(os.path.join(HERE, 'town_map.py'), encoding='utf8').read(), os.path.join(HERE, 'town_map.py'), 'exec'))
 

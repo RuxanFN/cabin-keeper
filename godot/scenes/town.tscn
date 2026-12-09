@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/town_forsale.glb" id="9"]
 [ext_resource type="PackedScene" path="res://assets/models/town_welcome.glb" id="10"]
 [ext_resource type="PackedScene" path="res://assets/models/town_buildings.glb" id="11"]
+[ext_resource type="PackedScene" path="res://scenes/shop_post.tscn" id="12"]
 
 [sub_resource type="CylinderShape3D" id="trunk"]
 height = 3.0
@@ -33,6 +34,8 @@ script = ExtResource("2")
 [node name="Hardware" parent="." instance=ExtResource("6")]
 
 [node name="Records" parent="." instance=ExtResource("7")]
+
+[node name="Post" parent="." instance=ExtResource("12")]
 
 [node name="Inn" type="Node3D" parent="."]
 script = ExtResource("2")

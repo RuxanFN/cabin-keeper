@@ -47,7 +47,7 @@ func _physics_process(_dt: float) -> void:
 		if not first and (body as KeeperBody).visible and d.length() > 0.0005:
 			var i := posmod(st, 2)
 			var at: Vector3 = body.sole(i)
-			if prints.print_at("boot", at.x, at.z, _yaw, 1.0 if i == 1 else -1.0):
+			if prints.print_at("keeper", at.x, at.z, _yaw, 1.0 if i == 1 else -1.0):
 				placed += 1
 		return
 	_acc += d.length()   # moved without walking (carried, or a check placing the keeper): the old stride count
@@ -57,5 +57,5 @@ func _physics_process(_dt: float) -> void:
 	_side = -_side
 	var x := p.x + cos(_yaw) * 0.1 * _side
 	var z := p.z - sin(_yaw) * 0.1 * _side
-	if prints.print_at("boot", x, z, _yaw, _side):
+	if prints.print_at("keeper", x, z, _yaw, _side):
 		placed += 1
