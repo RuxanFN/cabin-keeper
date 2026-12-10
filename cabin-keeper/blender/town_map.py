@@ -4,8 +4,8 @@
 # a stone bridge to the market square (flagstones, gazebo, cocoa stalls, the big pine), with the town hall on its north
 # side. Lanes curve off it: Maple Lane loops west through the houses and over a covered bridge, Falls Lane climbs to the
 # overlook by the falls and the mill, Church Lane runs east to the chapel, Lake Lane south to the docks and boathouse.
-# Every building has an outside only (no rooms): houses, the cafe, bakery, diner, library, town hall, chapel, mill and
-# boathouse. The post office (post_office.py), grocery, hardware store, record shop and the inn for sale keep their own
+# Every building has an outside only (no rooms): houses, bakery, diner, library, town hall, chapel, mill and
+# boathouse. The coffee shop and the diner are walk-in (cafe_bld, diner_bld). The post office (post_office.py), grocery, hardware store, record shop and the inn for sale keep their own
 # models and scenes; this places them.
 #
 # Coordinates: Godot street-local (x east along the street, z south; the street's centre is the origin), converted to
@@ -723,7 +723,8 @@ def icicles(v, f, pts, r_):
         if r_.random() < .35: continue
         icicle(v, f, x_, y_, z_, r_.uniform(.025, .05), r_.uniform(.12, .45))
 def join_children(g, name):
-    ms = [o for o in g.children_recursive if o.type == 'MESH']
+    # ceilings stay their own meshes: audio.gd and npc_prints.gd tell "indoors" by a collider named ...Ceiling overhead
+    ms = [o for o in g.children_recursive if o.type == 'MESH' and 'Ceiling' not in o.name]
     bpy.ops.object.select_all(action='DESELECT')
     for o in ms: o.select_set(True)
     bpy.context.view_layer.objects.active = ms[0]; bpy.ops.object.join()
@@ -734,6 +735,7 @@ FND, OV = .35, .35
 def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, roofc=0x3E2B23, door=0x8E2A26, porch=False,
         shutters=None, kind=None, sh=2.8, pitch=36, lap_on=True, dx=0.0, wins=None, side_wins=True, sign=None, seed=1, solid_h=None):
     if kind == 'diner': return diner_bld(key, front, f, w, d, seed)
+    if kind == 'cafe': return cafe_bld(key, front, f, w, d, seed)
     r_ = _r.Random(seed)
     g = frame('Bld_' + key, bd)
     SID = mat('Sid%06X' % siding, siding, .8); TR = mat('Trim%06X' % trim, trim, .7); RF = mat('Roof%06X' % roofc, roofc, .85)
@@ -882,21 +884,6 @@ def bulbs_along(g, x0, x1, y, z, sag=.15, n=12, cols=(0, 1, 2, 3)):
     for k in range(n):
         t = (k + .5) / n; Bk.setdefault(cols[k % len(cols)], Mesher()).box((x0 + (x1 - x0) * t, y, z - sag * math.sin(math.pi * t)), (.05, .05, .07))
     for k, m_ in Bk.items(): m_.out('Bulbs', BULBS[k], g)
-def k_cafe(g, w, d, H, rz, TR, SID, RF, r_):
-    awning(g, -w / 2 + .2, w / 2 - .2, FND + 2.55, 0x2F6B62)
-    bulbs_along(g, -w / 2 + .2, w / 2 - .2, -.9, FND + 2.2)
-    put(cone('CupSign', .2, .15, .3, (-.95, -.14, FND + 3.95), mat('ShopTrim', 0xEFE3C8, .7), verts=10), g)
-    put(torus('CupHandle', .09, .025, (-.73, -.14, FND + 3.97), mat('ShopTrim', 0xEFE3C8, .7), rot=(math.pi / 2, 0, 0), seg=10, ring=4), g)
-    for k in range(3): put(box('Steam', (.03, .02, .22), (-1.02 + k * .08, -.14, FND + 4.28 + .03 * (k % 2)), mat('Steam', 0xF4EEE4, .9), rot=(0, .3 * (k - 1), 0)), g)
-    for tx in (-2.0, 2.0):   # two bistro tables with chairs, snow on them
-        put(cone('TableLeg', .05, .05, .72, (tx, -2.1, .36), IRONK, verts=8), g)
-        put(cone('TableTop', .38, .38, .04, (tx, -2.1, .74), IRONK, verts=12), g)
-        put(cone('TableSnow', .34, .3, .05, (tx, -2.1, .78), SNOW, verts=12), g)
-        for sx in (-1, 1):
-            Cm = Mesher(); Cm.box((tx + sx * .6, -2.1, .45), (.38, .38, .04)); Cm.box((tx + sx * .78, -2.1, .7), (.04, .38, .5))
-            for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1)): Cm.box((tx + sx * .6 + a_ * .16, -2.1 + b_ * .16, .22), (.03, .03, .45))
-            Cm.out('Chair', IRONK, g)
-    aboard(g, w / 2 - .3, -1.5)
 def k_bakery(g, w, d, H, rz, TR, SID, RF, r_):
     bx = -1.9   # a bay window on the left, its own little roof under snow
     put(box('BayBase', (2.3, .7, .75), (bx, -.35, FND + .2), SID), g)
@@ -1024,7 +1011,7 @@ def k_boathouse(g, w, d, H, rz, TR, SID, RF, r_):
     for k in range(9): P.box((0, -.3 - k * .32, FND - .05), (3.0, .28, .08))
     for sx in (-1, 1): P.box((sx * 1.35, -1.7, -.3), (.16, .16, 1.2))
     P.out('BoatDock', mat('DockWood', 0x8A6A4E, .85), g)
-KINDS = {'cafe': k_cafe, 'bakery': k_bakery, 'post': k_post, 'library': k_library, 'townhall': k_townhall,
+KINDS = {'bakery': k_bakery, 'post': k_post, 'library': k_library, 'townhall': k_townhall,
          'chapel': k_chapel, 'mill': k_mill, 'boathouse': k_boathouse}
 
 
@@ -1641,6 +1628,368 @@ def diner_bld(key, front, f, w, d, seed=1):
     empty('ShopLight', (230, 3.0, H - .5), root); empty('Shopkeeper', (230, 5.6, BASE), root)
     return g
 
+# ---------------------------------------------------------------- the coffee shop: walk-in (Christian's references, 2026-12-09)
+CAFE_X = 260   # its model's spot in the blend (Town_cafe, shop_cafe.tscn)
+def cafe_bld(key, front, f, w, d, seed=1):
+    """A false-front clapboard coffee shop: butter yellow with slate-blue trim, fluted pilasters, raised panels and a
+    dentil cornice, a panelled door under a transom, tall sash windows of real glass with a red neon CAPPUCCINO ring in one
+    and OPEN in the other, a red neon COFFEE blade sign on the corner, gooseneck lamps over the name board, string lights,
+    a green bench and a chalk board. Inside: a dark plank floor, oak wainscot under butter plaster, a pressed-tin ceiling
+    with white globe pendants, a long oak counter with a tall copper and brass espresso machine, a grinder, a pastry case
+    and the register, a chalk menu over the back bar, bistro tables with bentwood chairs, a window bar with stools, and
+    newspapers and mugs left about."""
+    g = empty('CafeBody', (0, 0, 0)); r_ = _r.Random(seed)
+    SID, TRM, SASH = mat('CafeSiding', 0xE6CF84, .8), mat('CafeTrim', 0x5E7A8E, .7), mat('CafeSash', 0xF2EEE4, .6)
+    DOORW, FLOORW, OAK, TBL = mat('CafeDoor', 0xA2552C, .6), mat('CafeFloor', 0x5E3E26, .7), mat('CafeOak', 0x4A2E1C, .6), mat('CafeTable', 0x3E2618, .5)
+    WALL, TIN, CHALK = mat('CafeWall', 0xE9D9A8, .8), mat('CafeTin', 0xEFE6CF, .5), mat('CafeChalk', 0x2B2E2C, .9)
+    COPPER, BRASS = metal('CafeCopper', 0xB8693C, .3), metal('CafeBrass', 0xC9A052, .3)
+    IRON, ROOFM, SEAM = mat('CafeIron', 0x1E1D1C, .5), mat('CafeRoof', 0x3A3634, .85), mat('CafeFloorSeam', 0x24160E, .9)
+    GLASS = mat('ClearGlass', 0xCFE3EA, .05)   # shop.gd makes it see-through
+    NEON, NEONP, NEONY = glow('CafeNeonRed', 0xFF3A2E, 3.2, .3), glow('CafeNeonPink', 0xFFE2DA, 2.6, .3), glow('CafeNeonAmber', 0xFFC24A, 2.8, .3)
+    GLOBE, LAMPLIT = glow('CafeGlobe', 0xFFF2D8, 2.0, .3), glow('CafeLampLit', 0xFFE2B0, 2.6, .3)
+    CUPM, BREW, PAPER = mat('CafeCup', 0xF4F0E6, .3), mat('CafeCoffee', 0x2A160C, .15), mat('CafePaper', 0xE8E2D2, .9)
+    INK, CHALKL, CRUST = mat('CafeInk', 0x4A4A48, .9), mat('ChalkLines', 0xE8E2D4, .9), mat('CafePastry', 0xD49A4E, .7)
+    BENCHG = mat('CafeBenchGreen', 0x355E44, .7)
+    def cyl(name, r, h, at, m, verts=12, rot=(0, 0, 0), r2=None, parent=None):
+        return put(cone(name, r, r if r2 is None else r2, h, at, m, verts=verts, rot=rot), parent or g)
+    X2, T, FL = w / 2, .16, FND
+    CH, RF, FH = FL + 3.0, FL + 3.4, FL + 4.4   # ceiling, flat roof, the false front's top
+    IX, IY0, IY1 = X2 - T, T, d - T            # the room: x within +-IX, y from IY0 to IY1
+    LW = (-X2 + .45, -X2 + 1.55, FL + .8, FL + 2.45)       # the front's openings (x0, x1, z0, z1)
+    DR = (-1.55, -.55, FL, FL + 2.15); TRAN = (DR[0], DR[1], FL + 2.22, FL + 2.45)
+    RW = (-.15, X2 - .45, FL + .8, FL + 2.45)
+    HOLES = [LW, (DR[0], DR[1], FL, TRAN[3]), RW]
+    def holed(M, y0, y1, x0, x1, z0, z1, holes):
+        """A wall along x between y0 and y1, from x0 to x1 and z0 to z1, with rectangular holes (x0, x1, z0, z1)."""
+        hs = sorted(h for h in holes if h[1] > x0 and h[0] < x1 and h[3] > z0 and h[2] < z1)
+        xs = [x0] + [c for h in hs for c in (max(h[0], x0), min(h[1], x1))] + [x1]
+        for a_, b_ in zip(xs[0::2], xs[1::2]):
+            if b_ - a_ > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (b_ - a_, y1 - y0, z1 - z0))
+        for h in hs:
+            a_, b_ = max(h[0], x0), min(h[1], x1)
+            if h[2] - z0 > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (z0 + h[2]) / 2), (b_ - a_, y1 - y0, h[2] - z0))
+            if z1 - h[3] > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (h[3] + z1) / 2), (b_ - a_, y1 - y0, z1 - h[3]))
+    # ---- the shell: walls (open at the door and windows), a floor on a foundation, a flat roof behind the false front
+    W = Mesher()
+    holed(W, 0, T, -X2, X2, -.4, FH, HOLES)
+    for sx in (-1, 1): W.box((sx * (X2 - T / 2), d / 2, (RF - .4) / 2), (T, d, RF + .4))
+    W.box((0, d - T / 2, (RF - .4) / 2), (w - 2 * T, T, RF + .4))
+    for sx in (-1, 1): W.box((sx * (X2 - T / 2), .45, (RF + FH) / 2), (T, .9, FH - RF))   # the false front's returns
+    W.out('CafeWalls', SID, g)
+    put(box('CafeFoundation', (w - 2 * T, d - 2 * T, FL + .4), (0, d / 2, FL / 2 - .2), STONE), g)
+    put(box('CafeFloor', (2 * IX, IY1 - IY0, .03), (0, d / 2, FL - .015), FLOORW), g)
+    FS = Mesher()   # plank seams, the boards running front to back, butt joints staggered
+    for k, x_ in enumerate(np.arange(-IX + .14, IX, .14)):
+        FS.box((x_, d / 2, FL + .001), (.008, IY1 - IY0, .002))
+        for y_ in np.arange(IY0 + .4 + (k % 3) * .55, IY1, 1.65): FS.box((x_ + .07, y_, FL + .001), (.14, .008, .002))
+    FS.out('CafeFloorSeams', SEAM, g)
+    put(box('CafeThreshold', (DR[1] - DR[0] + .1, T + .04, .04), ((DR[0] + DR[1]) / 2, T / 2, FL - .01), STONE2), g)   # step to floor, no gap
+    ST = Mesher()
+    ST.box(((DR[0] + DR[1]) / 2, -.2, FL / 2), (DR[1] - DR[0] + .6, .4, FL))
+    ST.box(((DR[0] + DR[1]) / 2, -.55, FL / 4), (DR[1] - DR[0] + .9, .3, FL / 2))
+    ST.out('CafeSteps', STONE, g)
+    SB = Mesher()   # a fieldstone footing round the base
+    stones(SB, -X2, X2, -.03, -.4, FL, d=.06, rows=3, seed=seed)
+    stones(SB, -X2, X2, d + .03, -.4, FL, d=.06, rows=3, seed=seed + 1)
+    for sx in (-1, 1): stones(SB, 0, d, sx * (X2 + .03), -.4, FL, axis='y', rows=3, seed=seed + 3 + sx)
+    SB.out('CafeFooting', STONE, g)
+    put(box('CafeRoof', (w + .1, d - .3, .18), (0, d / 2 + .2, RF + .09), ROOFM), g)
+    put(box('CafeRoofSnow', (w - .2, d - .7, .14), (0, d / 2 + .3, RF + .23), SNOW), g)
+    cyl('CafeStovepipe', .09, 1.1, (X2 - 1.2, d - 1.0, RF + .55), IRON, verts=10)
+    cyl('CafeStovepipeCap', .17, .12, (X2 - 1.2, d - 1.0, RF + 1.18), IRON, verts=10, r2=.04)
+    # ---- clapboards: proud courses over the walls, cut round the openings; corner boards
+    CB = Mesher()
+    for z_ in np.arange(FL, FH - .1, .18):
+        band = [h for h in HOLES if h[3] > z_ and h[2] < z_ + .17]
+        holed(CB, -.025, 0, -X2, X2, z_, z_ + .16, [(h[0] - .1, h[1] + .1, z_ - 1, z_ + 1) for h in band])
+        if z_ < RF - .1:
+            for sx in (-1, 1): CB.box((sx * (X2 + .0125), d / 2, z_ + .08), (.025, d, .16))
+            CB.box((0, d + .0125, z_ + .08), (w, .025, .16))
+    CB.out('CafeClapboards', SID, g)
+    # ---- the slate-blue trim: fluted pilasters, a frieze, raised panels, a name board, a dentil cornice
+    TR, FLT = Mesher(), Mesher()
+    PIL = (-X2 + .14, (LW[1] + DR[0]) / 2, (DR[1] + RW[0]) / 2, X2 - .14)
+    for i, px in enumerate(PIL):
+        pw = .3 if i in (0, 3) else .32
+        TR.box((px, -.05, (FL + FL + 2.78) / 2), (pw, .1, 2.78))
+        TR.box((px, -.07, FL + .15), (pw + .08, .14, .3))     # its plinth
+        TR.box((px, -.07, FL + 2.72), (pw + .08, .14, .1))    # its capital
+        for sx in (-1, 1): FLT.box((px + sx * .065, -.102, FL + 1.45), (.025, .01, 1.9))
+    TR.box((0, -.06, FL + 2.88), (w + .06, .12, .2))          # the frieze over the storefront
+    TR.box((0, -.09, FL + 2.99), (w + .14, .12, .05))
+    for x0_, x1_ in ((-X2 + .35, -1.95), (1.95, X2 - .35)):   # raised panels either side of the name board
+        cx_ = (x0_ + x1_) / 2; pw_ = x1_ - x0_; z0_, z1_ = FL + 3.2, FL + 3.95
+        for (bx, bz, sw, sh) in ((cx_, z0_, pw_, .06), (cx_, z1_, pw_, .06), (x0_, (z0_ + z1_) / 2, .06, z1_ - z0_), (x1_, (z0_ + z1_) / 2, .06, z1_ - z0_)):
+            TR.box((bx, -.04, bz), (sw, .05, sh))
+    put(box('CafeNameBoard', (3.6, .08, .78), (0, -.05, FL + 3.58), TRM, bevel=.02), g)
+    put(box('CafeNameEdge', (3.74, .05, .9), (0, -.025, FL + 3.58), SASH, bevel=.01), g)
+    letters('CafeNameText', 'COFFEE HOUSE', 'Ultra-Regular.ttf', 1.0, .03, (0, -.105, FL + 3.58), SASH, g, width=3.1, height=.42)
+    TR.box((0, -.14, FH - .12), (w + .34, .3, .2))            # the cornice and its cap
+    TR.box((0, -.18, FH + .02), (w + .44, .38, .08))
+    for x_ in np.arange(-X2 - .05, X2 + .1, .22): TR.box((x_, -.24, FH - .27), (.09, .1, .1))   # dentils
+    TR.box((0, -.06, FH - .32), (w + .2, .12, .08))
+    for sx in (-1, 1): TR.box((sx * (X2 + .02), d / 2, (FL + RF) / 2), (.1, d + .04, .06))   # corner boards along the sides' foot
+    TR.out('CafeTrimWork', TRM, g); FLT.out('CafeFlutes', SASH, g)
+    put(box('CorniceSnow', (w + .36, .4, .08), (0, -.17, FH + .1), SNOW), g)
+    iv_, if_ = [], []
+    icicles(iv_, if_, [(x_, -.33, FH - .3) for x_ in np.arange(-X2 - .1, X2 + .1, .26)], r_)
+    put(poly('Icicles', iv_, if_, ICE), g)
+    # ---- the windows: white sashes in slate casings, real glass, sills with snow
+    SA, GL = Mesher(), Mesher()
+    def sash_window(x0, x1, z0, z1, panes, kick=True):
+        ww, wh = x1 - x0, z1 - z0; cx_ = (x0 + x1) / 2
+        GL.box((cx_, T / 2, (z0 + z1) / 2), (ww, .02, wh))
+        for x_ in (x0 + .035, x1 - .035): SA.box((x_, T / 2, (z0 + z1) / 2), (.07, T - .02, wh))
+        for z_ in (z0 + .04, z1 - .035): SA.box((cx_, T / 2, z_), (ww, T - .02, .07))
+        mz = z0 + wh * .58
+        SA.box((cx_, T / 2 - .02, mz), (ww, .07, .07))          # the meeting rail
+        for k in range(1, panes): SA.box((x0 + ww * k / panes, T / 2, (z0 + z1) / 2), (.07 if panes > 2 else .05, T - .03, wh))
+        if panes <= 2:
+            SA.box((cx_, T / 2 - .02, (mz + z1) / 2), (.03, .03, z1 - mz))   # muntins in the upper sash
+        TR.box((cx_, -.03, z1 + .08), (ww + .2, .06, .14))      # head casing
+        for x_ in (x0 - .05, x1 + .05): TR.box((x_, -.03, (z0 + z1) / 2), (.1, .06, wh))
+        if kick: TR.box((cx_, -.06, z0 - .03), (ww + .26, .16, .05))      # the sill
+        if kick: put(box('SillSnow', (ww + .16, .12, .04), (cx_, -.07, z0 - .005), SNOW), g)
+        if kick: TR.box((cx_, -.02, (FL + .1 + z0 - .06) / 2), (ww, .04, z0 - .06 - FL - .1))   # a slate kick panel under it
+    TR = Mesher()
+    sash_window(*LW, 2); sash_window(*RW, 3)
+    sash_window(TRAN[0], TRAN[1], TRAN[2], TRAN[3], 1, kick=False)
+    for x_ in (DR[0] - .05, DR[1] + .05): TR.box((x_, -.03, (FL + TRAN[3]) / 2), (.1, .06, TRAN[3] - FL))
+    TR.box(((DR[0] + DR[1]) / 2, -.03, TRAN[3] + .08), (DR[1] - DR[0] + .2, .06, .14))
+    TR.box(((DR[0] + DR[1]) / 2, T / 2, TRAN[2] - .035), (DR[1] - DR[0], T - .02, .07))   # the transom bar
+    TR.out('CafeCasings', TRM, g); SA.out('CafeSashes', SASH, g); GL.out('CafeGlass', GLASS, g)
+    # ---- neon: CAPPUCCINO in an oval ring with a cup in the big window, OPEN in the small one, COFFEE down the blade sign
+    ncx, ncz, ny = (RW[0] + RW[1]) / 2, FL + 1.75, T + .14
+    NR = Mesher(); n_ = 32; ra, rb = .78, .42
+    for k in range(n_):
+        a0, a1 = k * math.tau / n_, (k + 1) * math.tau / n_
+        p0 = (ncx + ra * math.cos(a0), ncz + rb * math.sin(a0)); p1 = (ncx + ra * math.cos(a1), ncz + rb * math.sin(a1))
+        L_ = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        NR.box(((p0[0] + p1[0]) / 2, ny, (p0[1] + p1[1]) / 2), (L_ + .01, .025, .025), rot=(0, -math.atan2(p1[1] - p0[1], p1[0] - p0[0]), 0))
+    NR.out('NeonRing', NEON, g)
+    letters('NeonCappuccino', 'CAPPUCCINO', 'Bungee-Regular.ttf', 1.0, .02, (ncx, ny, ncz + .14), NEONP, g, width=1.12, height=.17)
+    NC = Mesher(); cz_ = ncz - .16   # the cup: a bowl in three strokes, a handle, a saucer line, steam
+    NC.box((ncx, ny, cz_ - .1), (.22, .02, .02)); NC.box((ncx, ny, cz_ - .135), (.36, .02, .02))
+    for sx in (-1, 1): NC.box((ncx + sx * .13, ny, cz_), (.02, .02, .2), rot=(0, -sx * .25, 0))
+    NC.box((ncx + .2, ny, cz_ + .02), (.08, .02, .02)); NC.box((ncx + .23, ny, cz_ - .02), (.02, .02, .08))
+    NC.box((ncx - .04, ny, cz_ + .16), (.02, .02, .09), rot=(0, .3, 0)); NC.box((ncx + .05, ny, cz_ + .17), (.02, .02, .09), rot=(0, -.3, 0))
+    NC.out('NeonCup', NEONY, g)
+    for x_ in (ncx - .5, ncx + .5): put(box('NeonHanger', (.008, .008, RW[3] - ncz - .25), (x_, ny, (RW[3] + ncz + .25) / 2 - .05), IRON), g)
+    ox_, oz_ = (LW[0] + LW[1]) / 2, FL + 1.12
+    put(box('OpenBacker', (.66, .02, .26), (ox_, T + .12, oz_), mat('OpenBacker', 0x14161A, .6), bevel=.01), g)
+    letters('CafeOpenLetters', 'OPEN', 'Bungee-Regular.ttf', 1.0, .02, (ox_, T + .1, oz_), NEON, g, width=.52, height=.16)
+    bx, by0, by1, bz0, bz1 = -X2 + .14, -.25, -.95, FL + 2.0, FL + 4.15   # the blade sign, out from the left pilaster
+    put(box('BladeBoard', (.12, by0 - by1, bz1 - bz0), (bx, (by0 + by1) / 2, (bz0 + bz1) / 2), mat('CafeBlade', 0x3A1E1A, .6), bevel=.02), g)
+    BO = Mesher()
+    for sx in (-1, 1):
+        xx = bx + sx * .07
+        BO.box((xx, (by0 + by1) / 2, bz0 + .06), (.02, by0 - by1 - .1, .02)); BO.box((xx, (by0 + by1) / 2, bz1 - .06), (.02, by0 - by1 - .1, .02))
+        for yy in (by0 - .05, by1 + .05): BO.box((xx, yy, (bz0 + bz1) / 2), (.02, .02, bz1 - bz0 - .1))
+    BO.out('BladeOutline', NEONP, g)
+    for i, ch in enumerate('COFFEE'):
+        zz = bz1 - .25 - i * .335
+        for sx in (-1, 1): letters('Blade' + ch + str(i), ch, 'Bungee-Regular.ttf', 1.0, .02, (bx + sx * .075, (by0 + by1) / 2, zz), NEON, g, height=.26, turn=sx * math.pi / 2)
+    BA = Mesher()
+    for zz in (bz0 + .2, bz1 - .2): BA.box((bx, -.13, zz), (.04, .3, .04))
+    BA.box((bx, -.5, bz1 + .08), (.03, .9, .03), rot=(-.2, 0, 0))
+    BA.out('BladeArms', IRON, g)
+    put(box('BladeSnow', (.12, by0 - by1 - .04, .05), (bx, (by0 + by1) / 2, bz1 + .03), SNOW), g)
+    # ---- gooseneck lamps over the name board, string lights under the frieze
+    GN = Mesher()
+    for x_ in (-1.2, 1.2):
+        GN.box((x_, -.05, FH - .45), (.04, .06, .14)); GN.box((x_, -.22, FH - .38), (.03, .34, .03), rot=(-.5, 0, 0))
+        GN.box((x_, -.4, FH - .3), (.03, .03, .08))
+        put(cone('GooseShade', .05, .16, .14, (x_, -.42, FH - .4), IRON, verts=12), g)
+        put(cone('GooseBulb', .12, .12, .01, (x_, -.42, FH - .475), LAMPLIT, verts=12), g)
+    GN.out('GooseArms', IRON, g)
+    bulbs_along(g, -X2 + .2, X2 - .2, -.16, FL + 2.72, sag=.14, n=18, cols=(0,))
+    # ---- out front: a green bench under the big window, a chalk board, a planter, drifts
+    BM = Mesher(); bxc, byc, bw = 1.6, -.55, 1.5
+    for k in range(3): BM.box((bxc, byc - .12 + k * .13, .45), (bw, .11, .04))
+    for k in range(3): BM.box((bxc, byc + .2, .6 + k * .12), (bw, .03, .08), rot=(-.15, 0, 0))
+    for sx in (-1, 1):
+        BM.box((bxc + sx * (bw / 2 - .08), byc - .1, .22), (.06, .06, .45)); BM.box((bxc + sx * (bw / 2 - .08), byc + .2, .45), (.06, .06, .9))
+        BM.box((bxc + sx * (bw / 2 - .08), byc + .03, .62), (.05, .32, .04))
+    BM.out('CafeBench', BENCHG, g)
+    put(blob('BenchSnow', [{'co': (bxc + a * bw * .3, byc + .02, .47), 'r': .09, 'size': (2.6, 1.6, .4)} for a in (-1, 0, 1)], SNOW, res=.02, ratio=.5), g)
+    aboard(g, -2.55, -1.05)
+    put(cone('Planter', .2, .16, .38, (-X2 + .35, -.4, .19), mat('Terracotta', 0x9A5A3A, .9), verts=12), g)
+    shrub(g, -X2 + .35, -.4, .5, r=.2)
+    put(blob('Drift', [{'co': (sx * (X2 + .3), d * t, 0), 'r': .3, 'size': (1.2, 2.6, .55)} for sx in (-1, 1) for t in (.3, .75)]
+             + [{'co': (w * t, d + .3, 0), 'r': .3, 'size': (2.6, 1.2, .5)} for t in (-.25, .25)], SNOW, res=.07, ratio=.4), g)
+    # ---- inside: wainscot, plaster, a pressed-tin ceiling, crown moulding
+    IN, WS, WP = Mesher(), Mesher(), Mesher()
+    holed(IN, T, T + .015, -IX, IX, FL + .9, CH, HOLES)
+    holed(WS, T, T + .02, -IX, IX, FL, FL + .9, HOLES)
+    for sx in (-1, 1):
+        IN.box((sx * (IX - .0075), d / 2, (FL + .9 + CH) / 2), (.015, IY1 - IY0, CH - FL - .9))
+        WS.box((sx * (IX - .01), d / 2, FL + .45), (.02, IY1 - IY0, .9))
+    IN.box((0, IY1 - .0075, (FL + .9 + CH) / 2), (2 * IX, .015, CH - FL - .9))
+    WS.box((0, IY1 - .01, FL + .45), (2 * IX, .02, .9))
+    for sx in (-1, 1):   # raised panels and a chair rail
+        for y_ in np.arange(IY0 + .45, IY1 - .2, .62): WP.box((sx * (IX - .03), y_, FL + .48), (.02, .48, .52))
+        WP.box((sx * (IX - .03), d / 2, FL + .92), (.05, IY1 - IY0, .05)); WP.box((sx * (IX - .025), d / 2, FL + .05), (.04, IY1 - IY0, .1))
+    for x_ in np.arange(-IX + .35, IX - .2, .62): WP.box((x_, IY1 - .03, FL + .48), (.48, .02, .52))
+    WP.box((0, IY1 - .03, FL + .92), (2 * IX, .05, .05)); WP.box((0, IY1 - .025, FL + .05), (2 * IX, .04, .1))
+    IN.out('CafeWallIn', WALL, g); WS.out('CafeWainscot', OAK, g); WP.out('CafeWainscotRails', OAK, g)
+    put(box('CafeCeiling', (2 * IX, IY1 - IY0, .04), (0, d / 2, CH + .02), TIN), g)
+    CT = Mesher()
+    for x_ in np.arange(-IX + .32, IX - .2, .6):
+        for y_ in np.arange(IY0 + .32, IY1 - .2, .6):
+            CT.box((x_, y_, CH - .008), (.5, .5, .016)); CT.box((x_, y_, CH - .02), (.22, .22, .012))
+    CT.out('CafeCeilingTiles', TIN, g)
+    CR = Mesher()
+    for sx in (-1, 1): CR.box((sx * (IX - .05), d / 2, CH - .06), (.1, IY1 - IY0, .12))
+    for yy in (IY0 + .05, IY1 - .05): CR.box((0, yy, CH - .06), (2 * IX, .1, .12))
+    CR.out('CafeCrown', SASH, g)
+    # ---- the counter along the back, the back bar and its shelves, the chalk menu
+    CY0, CY1, CX0, CX1, CTOP = 4.9, 5.5, -2.7, 2.3, FL + 1.02
+    put(box('CounterBody', (CX1 - CX0, CY1 - CY0, CTOP - FL), ((CX0 + CX1) / 2, (CY0 + CY1) / 2, (FL + CTOP) / 2), OAK), g)
+    put(box('CounterTop', (CX1 - CX0 + .1, CY1 - CY0 + .1, .05), ((CX0 + CX1) / 2, (CY0 + CY1) / 2, CTOP + .025), TBL, bevel=.01), g)
+    CP = Mesher()
+    for x_ in np.arange(CX0 + .35, CX1 - .2, .62): CP.box((x_, CY0 - .012, FL + .55), (.48, .025, .6))
+    CP.box(((CX0 + CX1) / 2, CY0 - .015, FL + .06), (CX1 - CX0, .03, .12))
+    CP.out('CounterPanels', OAK, g)
+    cyl('FootRail', .025, CX1 - CX0 - .2, ((CX0 + CX1) / 2, CY0 - .18, FL + .22), BRASS, verts=8, rot=(0, math.pi / 2, 0))
+    FR_ = Mesher()
+    for x_ in np.linspace(CX0 + .2, CX1 - .2, 5): FR_.box((x_, CY0 - .09, FL + .22), (.03, .18, .03))
+    FR_.out('FootRailBrackets', BRASS, g)
+    BB0 = 6.0
+    put(box('BackBar', (2 * IX - .2, IY1 - BB0, .9), (0, (BB0 + IY1) / 2, FL + .45), OAK), g)
+    put(box('BackBarTop', (2 * IX - .16, IY1 - BB0 + .04, .04), (0, (BB0 + IY1) / 2, FL + .92), TBL), g)
+    SHV = Mesher()
+    for zz in (FL + 1.4, FL + 1.8): SHV.box((0, IY1 - .12, zz), (2 * IX - .3, .24, .035))
+    for x_ in (-IX + .2, IX - .2): SHV.box((x_, IY1 - .12, FL + 1.6), (.035, .24, .5))
+    SHV.out('BackShelves', OAK, g)
+    for x_ in np.arange(-IX + .35, IX - .3, .16):   # mugs along the lower shelf
+        if abs(x_) < .15: continue
+        cyl('ShelfMug', .04, .1, (x_, IY1 - .12, FL + 1.47), CUPM, verts=10)
+    for x_ in np.arange(-IX + .4, IX - .3, .3):   # glass jars of beans on the upper shelf, cork lids
+        cyl('BeanJar', .065, .22, (x_, IY1 - .15, FL + 1.93), GLASS, verts=12)
+        cyl('Beans', .058, .15, (x_, IY1 - .15, FL + 1.9), BREW, verts=12)
+        cyl('JarLid', .055, .03, (x_, IY1 - .15, FL + 2.055), mat('Cork', 0xB08A5A, .9), verts=12)
+    put(box('MenuBoard', (2.6, .03, .85), (0, IY1 - .02, FL + 2.45), CHALK), g)
+    MF = Mesher()
+    for zz in (FL + 2.03, FL + 2.87): MF.box((0, IY1 - .035, zz), (2.72, .05, .06))
+    for x_ in (-1.33, 1.33): MF.box((x_, IY1 - .035, FL + 2.45), (.06, .05, .9))
+    MF.out('MenuFrame', OAK, g)
+    letters('MenuTitle', 'TODAY', 'Bungee-Regular.ttf', 1.0, .004, (0, IY1 - .04, FL + 2.74), CHALKL, g, width=.7, height=.12)
+    for k, (item_, price) in enumerate((('COFFEE', '1.50'), ('CAPPUCCINO', '2.75'), ('LATTE', '2.75'), ('MOCHA', '3.00'))):
+        zz = FL + 2.55 - k * .14
+        letters('MenuItem%d' % k, item_, 'Bungee-Regular.ttf', 1.0, .004, (-.55, IY1 - .04, zz), CHALKL, g, height=.08)
+        letters('MenuPrice%d' % k, price, 'Bungee-Regular.ttf', 1.0, .004, (.85, IY1 - .04, zz), CHALKL, g, height=.08)
+    # ---- on the counter: the copper espresso machine, a grinder, a pastry case, the register (facing the staff), cups
+    ex, ey, ez = 1.25, 5.22, CTOP + .05
+    put(box('EspressoBase', (.62, .46, .14), (ex, ey, ez + .07), COPPER, bevel=.02), g)
+    put(box('EspressoTray', (.5, .22, .03), (ex, ey - .3, ez + .1), BRASS), g)
+    cyl('EspressoBoiler', .21, .62, (ex, ey, ez + .45), COPPER, verts=20)
+    for zz in (ez + .18, ez + .46, ez + .74): put(torus('EspressoBand', .215, .018, (ex, ey, zz), BRASS, seg=20, ring=5), g)
+    cyl('EspressoDome', .21, .18, (ex, ey, ez + .85), BRASS, verts=20, r2=.07)
+    put(ico('EspressoKnob', .07, (ex, ey, ez + .98), BRASS), g)
+    cyl('EspressoSpire', .02, .2, (ex, ey, ez + 1.13), BRASS, verts=8, r2=.005)
+    put(ico('EspressoFinial', .05, (ex, ey, ez + 1.06), COPPER, scale=(1.6, .6, .8)), g)   # a little eagle's spread
+    for sx in (-1, 1):   # two group heads with black portafilters
+        cyl('GroupHead', .055, .1, (ex + sx * .13, ey - .25, ez + .3), BRASS, verts=12)
+        cyl('Portafilter', .045, .05, (ex + sx * .13, ey - .25, ez + .23), BRASS, verts=12)
+        put(box('PortafilterHandle', (.03, .18, .03), (ex + sx * .13, ey - .38, ez + .23), IRON, rot=(.15, 0, 0)), g)
+        put(box('GroupLever', (.025, .025, .22), (ex + sx * .13, ey - .24, ez + .48), IRON, rot=(-.35, 0, 0)), g)
+    cyl('EspressoGauge', .055, .02, (ex, ey - .21, ez + .62), SASH, verts=14, rot=(math.pi / 2, 0, 0))
+    put(torus('EspressoGaugeRim', .057, .01, (ex, ey - .222, ez + .62), BRASS, rot=(math.pi / 2, 0, 0), seg=14, ring=4), g)
+    put(box('SteamWand', (.015, .015, .26), (ex + .27, ey - .18, ez + .25), BRASS, rot=(0, .25, 0)), g)
+    gx = .55
+    put(box('GrinderBody', (.16, .2, .3), (gx, ey, ez + .15), IRON, bevel=.01), g)
+    cyl('GrinderHopper', .09, .2, (gx, ey, ez + .42), GLASS, verts=12, r2=.05)
+    cyl('GrinderBeans', .07, .1, (gx, ey, ez + .37), BREW, verts=12, r2=.05)
+    px0, px1 = -1.75, -.55   # the pastry case
+    put(box('PastryBase', (px1 - px0, .46, .1), ((px0 + px1) / 2, ey, ez + .05), OAK), g)
+    put(box('PastryCase', (px1 - px0 - .04, .42, .4), ((px0 + px1) / 2, ey, ez + .3), GLASS), g)
+    put(box('PastryShelf', (px1 - px0 - .08, .38, .015), ((px0 + px1) / 2, ey, ez + .28), GLASS), g)
+    MUF = mat('CafeMuffin', 0x8A5A30, .7)
+    for k, x_ in enumerate(np.linspace(px0 + .15, px1 - .15, 5)):
+        a_ = .3 * (k % 2 - .5)   # croissants on the case's floor: a fat middle and two tapering horns
+        put(ico('Croissant', .045, (x_, ey - .06, ez + .13), CRUST, scale=(1.3, .8, .6), rot=(0, 0, a_)), g)
+        for sx in (-1, 1):
+            put(ico('CroissantHorn', .028, (x_ + sx * .065 * math.cos(a_), ey - .06 + sx * .065 * math.sin(a_) + .015, ez + .12), CRUST, scale=(1.4, .8, .7), rot=(0, 0, a_ - sx * .5)), g)
+        cyl('MuffinCup', .03, .04, (x_, ey + .07, ez + .31), MUF, verts=10, r2=.036)   # muffins on the shelf, domed tops
+        put(ico('MuffinTop', .042, (x_, ey + .07, ez + .345), CRUST, scale=(1, 1, .7)), g)
+    rx_ = -2.35   # the register: its keys and drawer toward the staff (+y), its back to the customers
+    put(box('RegisterBody', (.38, .34, .16), (rx_, ey, ez + .08), BRASS, bevel=.015), g)
+    put(box('RegisterKeys', (.34, .18, .05), (rx_, ey + .12, ez + .18), IRON, rot=(-.5, 0, 0)), g)
+    put(box('RegisterTop', (.3, .12, .14), (rx_, ey - .06, ez + .27), BRASS, bevel=.01), g)
+    for k in range(3): cyl('CounterMug', .04, .09, (-.2 + k * .14, ey - .1, ez + .045), CUPM, verts=12)
+    put(cone('TipJar', .06, .06, .14, (-2.0, ey - .12, ez + .07), GLASS, verts=12), g)
+    # ---- pendant globes on rods from the tin ceiling
+    for (gx_, gy_) in ((-2.55, 1.9), (-2.55, 3.6), (1.2, 2.5), (-1.0, 4.55), (1.2, 4.55)):
+        put(box('PendantRod', (.012, .012, .6), (gx_, gy_, CH - .3), IRON), g)
+        cyl('PendantCap', .06, .05, (gx_, gy_, CH - .62), BRASS, verts=12, r2=.03)
+        put(ico('PendantGlobe', .15, (gx_, gy_, CH - .78), GLOBE, sub=2), g)
+    # ---- bistro tables and bentwood chairs; a window bar with stools under the big window
+    def table(tx, ty, chairs):
+        put(box('CafeTableTop', (.66, .66, .04), (tx, ty, FL + .74), TBL, bevel=.01), g)
+        cyl('CafeTablePost', .03, .66, (tx, ty, FL + .38), IRON, verts=8)
+        cyl('CafeTableFoot', .22, .04, (tx, ty, FL + .02), IRON, verts=12, r2=.18)
+        for (cx_, cy_, face) in chairs:
+            put(cone('ChairSeat', .2, .2, .04, (cx_, cy_, FL + .46), TBL, verts=14), g)
+            CL = Mesher()
+            for a_ in (.6, 2.2, 3.8, 5.4): CL.box((cx_ + .15 * math.cos(a_), cy_ + .15 * math.sin(a_), FL + .22), (.025, .025, .45))
+            CL.out('ChairLegs', TBL, g)
+            put(torus('ChairRing', .14, .01, (cx_, cy_, FL + .18), TBL, seg=14, ring=4), g)
+            bx_, by_ = cx_ - .17 * math.cos(face), cy_ - .17 * math.sin(face)   # the hoop back, away from the table
+            put(torus('ChairBack', .17, .014, (bx_, by_, FL + .64), TBL, rot=(math.pi / 2, 0, face + math.pi / 2), seg=16, ring=4), g)
+    table(-2.55, 1.9, [(-2.55, 1.3, math.pi / 2), (-2.55, 2.5, -math.pi / 2)])
+    table(-2.55, 3.6, [(-2.55, 3.0, math.pi / 2), (-2.55, 4.2, -math.pi / 2)])
+    table(.85, 2.6, [(.25, 2.6, 0), (1.45, 2.6, math.pi)])
+    table(2.55, 2.6, [(1.95, 2.6, 0)])
+    table(1.65, 3.95, [(1.05, 3.95, 0), (2.25, 3.95, math.pi)])
+    put(box('WindowBar', (RW[1] - RW[0] + .1, .32, .05), ((RW[0] + RW[1]) / 2, T + .17, FL + 1.0), OAK, bevel=.01), g)
+    WBk = Mesher()
+    for x_ in (RW[0] + .15, (RW[0] + RW[1]) / 2, RW[1] - .15): WBk.box((x_, T + .1, FL + .9), (.04, .16, .16))
+    WBk.out('WindowBarBrackets', IRON, g)
+    for x_ in (.45, 1.45, 2.45):
+        put(cone('StoolSeat', .17, .17, .05, (x_, .72, FL + .76), OAK, verts=14), g)
+        cyl('StoolPost', .025, .72, (x_, .72, FL + .38), IRON, verts=8)
+        put(torus('StoolRing', .13, .012, (x_, .72, FL + .3), IRON, seg=14, ring=4), g)
+        cyl('StoolFoot', .18, .03, (x_, .72, FL + .015), IRON, verts=12)
+    # ---- life: mugs and a folded paper on the tables, a paper on the bar, pictures and a clock, a fern
+    def mug(x, y, z):
+        cyl('TableMug', .04, .09, (x, y, z + .045), CUPM, verts=12)
+        cyl('TableMugCoffee', .034, .004, (x, y, z + .085), BREW, verts=12)
+        put(torus('TableMugHandle', .025, .007, (x + .045, y, z + .045), CUPM, rot=(math.pi / 2, 0, 0), seg=8, ring=4), g)
+    for (mx, my) in ((-2.4, 1.7), (-2.7, 3.8), (.7, 2.45), (1.0, 2.75), (1.8, 4.1), (1.45, T + .2)):
+        mug(mx, my, FL + .76 if my > .5 else FL + 1.025)
+    NP, NL = Mesher(), Mesher()
+    for (nx, ny_, nz, rot_) in ((-2.6, 2.05, FL + .765, .3), (2.5, 2.5, FL + .765, -.2), (.95, T + .2, FL + 1.03, .1)):
+        NP.box((nx, ny_, nz), (.38, .28, .008), rot=(0, 0, rot_))
+        for k in range(4): NL.box((nx + (k - 1.5) * .07 * math.cos(rot_), ny_ + (k - 1.5) * .07 * math.sin(rot_), nz + .005), (.05, .2, .002), rot=(0, 0, rot_))
+    NP.out('Newspapers', PAPER, g); NL.out('NewsPrint', INK, g)
+    for (py_, pz_, pw_, ph_, col) in ((1.6, FL + 1.85, .7, .5, 0x6F8A7A), (3.2, FL + 1.85, .5, .65, 0xA0663A)):   # two pictures on the left wall
+        put(box('PictureFrame', (.03, pw_ + .08, ph_ + .08), (-IX + .03, py_, pz_), OAK), g)
+        put(box('PictureCanvas', (.01, pw_, ph_), (-IX + .05, py_, pz_), mat('Canvas%06X' % col, col, .9)), g)
+    cyl('ClockFace', .2, .03, (IX - .03, 3.4, FL + 2.1), SASH, verts=20, rot=(0, math.pi / 2, 0))
+    put(torus('ClockRim', .2, .02, (IX - .04, 3.4, FL + 2.1), BRASS, rot=(0, math.pi / 2, 0), seg=20, ring=4), g)
+    put(box('ClockHands', (.01, .02, .15), (IX - .05, 3.4, FL + 2.15), IRON, rot=(.6, 0, 0)), g)
+    put(cone('FernPot', .17, .13, .3, (-IX + .25, IY1 - .5, FL + .15), mat('Terracotta', 0x9A5A3A, .9), verts=12), g)
+    put(blob('Fern', [{'co': (-IX + .25 + a * .12, IY1 - .5 + b * .12, FL + .45 + c * .1), 'r': .16} for a, b, c in ((0, 0, 0), (1, 0, -.4), (-1, .5, -.3), (.4, -1, -.2))], EVER, res=.03, ratio=.5), g)
+    # ---- textures, then one mesh; the door on its hinge (shop.gd swings ShopDoor)
+    print('CAFE_TEXTURED', weather(g, 0.0, 'Cafe'), 'materials')
+    join_children(g, 'CafeMesh')
+    root = item('Town_cafe', CAFE_X); g.location = (CAFE_X, 0, 0); parent_keep(g, root)
+    L0, LW_, DH = CAFE_X + DR[0] + .02, DR[1] - DR[0] - .04, 2.11
+    dp = empty('ShopDoor', (L0, T / 2, FL), root)
+    DL = Mesher()   # a panelled leaf: stiles, rails, a tall glazed upper, a raised panel under it
+    for (a_, b_, z0, z1) in ((0, .12, 0, DH), (LW_ - .12, LW_, 0, DH), (0, LW_, DH - .12, DH), (0, LW_, 0, .2), (0, LW_, .78, .9)):
+        DL.box((L0 + (a_ + b_) / 2, T / 2, FL + (z0 + z1) / 2), (b_ - a_, .05, z1 - z0))
+    DL.box((L0 + LW_ / 2, T / 2 - .03, FL + .49), (LW_ - .34, .02, .44))
+    DL.out('DoorLeaf', DOORW, dp)
+    put(box('DoorGlass', (LW_ - .24, .02, DH - .12 - .9), (L0 + LW_ / 2, T / 2, FL + (DH - .12 + .9) / 2), GLASS), dp)
+    put(ico('DoorKnob', .03, (L0 + LW_ - .1, T / 2 - .05, FL + 1.0), BRASS), dp)
+    put(box('DoorPlate', (.05, .01, .2), (L0 + LW_ - .1, T / 2 - .03, FL + 1.02), BRASS), dp)
+    put(box('DoorSign', (.3, .01, .12), (L0 + LW_ / 2, T / 2 - .04, FL + 1.55), SASH), dp)
+    letters('DoorSignText', 'WELCOME', 'Bungee-Regular.ttf', 1.0, .003, (L0 + LW_ / 2, T / 2 - .047, FL + 1.55), TRM, dp, width=.24, height=.06)
+    print('CAFE_DOOR_TEXTURED', weather(dp, CAFE_X, 'Cafe'), 'materials')
+    empty('ShopLight', (CAFE_X, 3.0, CH - .5), root); empty('Shopkeeper', (CAFE_X, 5.75, FL), root)
+    return g
+
 # ---------------------------------------------------------------- where everything stands
 def unit(vx, vz): n = math.hypot(vx, vz); return np.array([vx / n, vz / n])
 def at(rx, rz, setback): return snap(rx, rz, setback)
@@ -1671,7 +2020,7 @@ for k, (hx, hz) in enumerate(HOUSES):
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
-SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(42.6, -11, 1.0), 6.0, 5.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
+SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 6.5), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(42.6, -11, 1.0), 6.0, 5.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
          'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0)}
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
@@ -1774,7 +2123,7 @@ def free_at(px, pz, clear=2.0):
         if pdist([(px, pz)], r.P)[0][0] < r.half + 3.4: return False
     for (k, c, hs, ax) in FOOT:
         q = np.array([px, pz]) - c
-        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('cafe', 'Post', 'townhall', 'library') else 0): return False
+        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Post', 'townhall', 'library') else 0): return False
     if abs(px - FALL_X) < 12 and -86 < pz < -78: return False   # the cliff face and the falls
     return True
 tr_ = _r.Random(11)

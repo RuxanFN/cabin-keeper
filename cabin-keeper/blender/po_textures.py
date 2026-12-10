@@ -277,6 +277,19 @@ SPECS = {
        for k, c in enumerate((0xC9A46A, 0xB88A52, 0xE0C890, 0xD8C8A8, 0xC0392B, 0xE0B23A))},
     **{'Can%06X' % c: (paint, dict(col=c, under=0xA8AEB2, seed=90 + k, chips=0.006, grime=.3, chalk=.2, rough=.55), .3, .8)
        for k, c in enumerate((0xC0392B, 0x2E5A8C, 0xE0B23A, 0x3F7F4A, 0xEFE3C8, 0x6B4C6F, 0xD9772E, 0x4C6577))},
+    # the coffee shop (town_map.py cafe_bld): butter clapboard, slate-blue trim, dark oak inside, copper and brass
+    'CafeSiding': (paint, dict(col=0xE6CF84, under=0xC9C3B4, seed=110, chips=0.009, grime=.45), 1.4, 1.4),
+    'CafeTrim': (paint, dict(col=0x5E7A8E, under=0xD8D2C4, seed=111, chips=0.012, grime=.4, chalk=.4, vertical=True), .9, 1.2),
+    'CafeSash': (paint, dict(col=0xF2EEE4, under=0xA8A296, seed=112, chips=0.008, grime=.35), .6, 1.0),
+    'CafeDoor': (wood, dict(seed=113, col=0xA2552C, grey=0.0), .5, 1.4),
+    'CafeFloor': (wood, dict(seed=114, col=0x5E3E26, grey=.05), .9, 1.6),
+    'CafeOak': (wood, dict(seed=115, col=0x4A2E1C, grey=0.0), .7, 1.4),
+    'CafeTable': (wood, dict(seed=116, col=0x3E2618, grey=0.0), .5, 1.2),
+    'CafeWall': (paint, dict(col=0xE9D9A8, under=0xC9C3B4, seed=117, chips=0.003, grime=.3, chalk=.2), 1.2, 1.0),
+    'CafeTin': (paint, dict(col=0xEFE6CF, under=0xB9B4A8, seed=118, chips=0.004, grime=.35, chalk=.2, rough=.5), .6, .6),
+    'CafeCopper': (steel, dict(col=0xB8693C, seed=119, polish=.22), .4, .8),
+    'CafeBrass': (steel, dict(col=0xC9A052, seed=120, polish=.2), .4, .8),
+    'CafeChalk': (hardboard, dict(col=0x2B2E2C, seed=121, fibre=.4, scuff=.8), .8, .8),
 }
 
 

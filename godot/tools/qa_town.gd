@@ -47,12 +47,19 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"curb_n": [Vector3(-8, 1.5, -1.2), Vector3(-5, 0.0, -3.4)],
 	"curb_s": [Vector3(-8, 1.5, 1.2), Vector3(-5, 0.0, 3.4)],
 	"bank_low": [Vector3(-12, 0.5, -2.2), Vector3(-6, 0.1, -3.2)],
+	"cafe_front": [Vector3(-4.0, 1.7, -4.0), Vector3(-7.0, 2.4, -10.4)],
+	"cafe_air": [Vector3(-7.0, 9.0, -2.0), Vector3(-7.0, 1.5, -10.0)],
 	"nwcorner": [Vector3(50.0, 2.4, -22), Vector3(49, 0, -33)],
 	"eastjoin": [Vector3(83, 2.2, -11), Vector3(77, 0, -18.5)],
 	"fallsjoin": [Vector3(42, 2.4, -33), Vector3(49, 0, -42)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
 const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own space (front wall at z 0, inside toward -z)
+	"cafe_in": ["Cafe", Vector3(2.8, 1.65, -0.9), Vector3(-1.2, 1.3, -5.2)],
+	"cafe_counter": ["Cafe", Vector3(-0.6, 1.75, -3.2), Vector3(0.9, 1.6, -5.4)],
+	"cafe_tables": ["Cafe", Vector3(2.9, 1.9, -5.5), Vector3(-2.2, 0.9, -1.8)],
+	"cafe_window": ["Cafe", Vector3(1.2, 1.6, -3.0), Vector3(1.4, 1.5, 0.5)],
+	"cafe_door": ["Cafe", Vector3(-1.05, 1.7, 2.8), Vector3(-1.05, 1.2, -0.5)],
 	"hw_window": ["Hardware", Vector3(0.6, 1.6, -4.2), Vector3(-1.9, 1.4, 0.0)],
 	"hw_signs": ["Hardware", Vector3(1.2, 1.5, -0.8), Vector3(-2.2, 2.6, -2.6)],
 	"hw_back": ["Hardware", Vector3(-0.2, 1.5, -1.0), Vector3(0.6, 2.0, -5.0)],
