@@ -6,6 +6,7 @@ extends Node
 var dir := ""
 ## name: [eye (car-local, Godot axes: +X right, +Y up, -Z forward), look-at (car-local), fov]
 const VIEWS := {
+	"out_snow": [Vector3(-2.2, 2.2, -3.2), Vector3(0, 0.9, -0.6), 45.0],   # the roof and hood snow from outside
 	"fwd": [Vector3(-0.36, 1.27, 0.36), Vector3(-0.36, 1.05, -1.0), 72.0],
 	"left_door": [Vector3(-0.36, 1.27, 0.36), Vector3(-1.0, 0.9, 0.25), 72.0],
 	"right": [Vector3(-0.36, 1.27, 0.36), Vector3(0.9, 0.9, 0.2), 72.0],
