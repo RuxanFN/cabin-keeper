@@ -1,14 +1,13 @@
 class_name RoadPatches
 extends Node3D
-## Black ice, slush and meltwater puddles on the mountain road (a child of mountain_road.gd), placed fresh each day
+## Black ice and slush on the mountain road (no puddles: Kevin took them out) (a child of mountain_road.gd), placed fresh each day
 ## (DriveSeed) between the bays. Each is a thin mesh draped on the asphalt by raycasts (road_patch.gdshader draws it), and
 ## `at(p)` says which kind lies under a point, for the car (drive_car.gd):
 ##   ice     the tyres on it lose most of their grip: the tail wants to step out and the wheel goes light
 ##   slush   it drags at the wheels in it, so a car with one side in slush is tugged that way; it sprays from the tyres
-##   puddle  a shorter, sharper tug and a splash
 ## The tug shows on the steering wheel and the keeper's mittens (drive_car `tug`, car_cockpit `_jolt`).
 
-const KINDS := ["ice", "slush", "puddle"]
+const KINDS := ["ice", "slush"]
 const SHADER := preload("res://shaders/road_patch.gdshader")
 const FROM_BAYS := 45.0          ## m kept clear at each end (the bays and pulling out of them)
 const GAP := Vector2(28.0, 70.0) ## m between patches
@@ -33,14 +32,11 @@ func _lay() -> void:
 	if path.size() < 4:
 		return
 	var rng := DriveSeed.rng("patches")
-	var w := DriveSeed.weather()
 	var total: float = path_s[-1]
 	var s := FROM_BAYS + rng.randf_range(0.0, GAP.x)
 	while s < total - FROM_BAYS:
 		var k := _index(path_s, s)
-		var kind: String = KINDS[rng.randi() % 3]
-		if w.fresh > 0.7 and kind == "puddle":   # a fresh fall: the puddles are under it, slush instead
-			kind = "slush"
+		var kind: String = KINDS[rng.randi() % KINDS.size()]
 		var fwd: Vector3 = (path[mini(k + 1, path.size() - 1)] - path[maxi(k - 1, 0)])
 		fwd.y = 0
 		fwd = fwd.normalized()

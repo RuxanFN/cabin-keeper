@@ -40,6 +40,7 @@ const PANTRY_AT := Vector3(-3.27, 1.4, -2.54) ## 1.0 pantryLight (pantryLamp + i
 
 var on_title := false   ## the title screen: no night clock, the fire held at 1.0's .7, the moon dimmed by passing cloud (titleCloud)
 static var cloud_hold := -1.0   ## 1.0 SKY.cloud: >= 0 overrides the weather (tests, the title)
+static var snow_light := Color(1, 1, 1)   ## the sky's light on falling snow (snowfall.gdshader `tint`): white by day, moonlit blue-grey at night
 
 var env: Environment
 var sun: DirectionalLight3D
@@ -352,6 +353,10 @@ func update_sky(t: float) -> void:
 	var hg := HEMI_GROUND.srgb_to_linear() * hemi
 	_mat.set_shader_parameter("uHemiTop", Vector3(ht.r, ht.g, ht.b))
 	_mat.set_shader_parameter("uHemiGround", Vector3(hg.r, hg.g, hg.b))
+	# falling snow is unshaded: give it the hour's light, squeezed (snow still reads at night), never darker than a moonless grey-blue
+	var key := sun.light_color.srgb_to_linear() * sun.light_energy * 0.55
+	var lit := Color(ht.r + key.r, ht.g + key.g, ht.b + key.b) * (1.0 / 0.8)
+	snow_light = Color(maxf(0.4, minf(1.0, pow(lit.r, 0.45))), maxf(0.46, minf(1.0, pow(lit.g, 0.45))), maxf(0.6, minf(1.0, pow(lit.b, 0.45))))
 
 
 ## 1.0's firelight flicker factor (~0.82 +/- 0.15), for the fire's own light.

@@ -2,7 +2,10 @@ extends VehicleBody3D
 ## The keeper's own car: a slow, forgiving drive that still feels physical. W/S throttle and brake (S reverses from a stop),
 ## A/D steer, E gets in and out. Model: `keeper_car.glb` from `cabin-keeper/blender/build_car.py`.
 ## Soft springs (about 1.2 Hz) and a roll influence of .35 let the body lean in turns and dip under the brakes; the rear
-## tyres grip a little less than the front, so the tail steps out on a hard turn, and `_catch_slide` stops it short of a spin.
+## tyres grip a little less than the front. The drive is eased for keys: the pedals ramp (`THR_UP`), the wheel eases in and
+## self-centres, the lock shrinks with speed to what snow tyres can carry (`steer_lock`, `A_LAT`), gear changes dip the pull
+## instead of cutting it, and a stability assist (`_catch_slide`) holds the turn to what the wheels ask: no overshoot, no
+## fishtail when the wheel comes back. `-- --drive-lab` prints the handling in numbers (tools/drive_lab.gd).
 ## The view: from the driver's seat (car_cockpit.gd, the default) or the chase camera behind; V swaps them (`g.carView`).
 ## Getting in, the camera goes from the keeper's eyes in past the open door to the seat; getting out, back again.
 ## A three-speed box with a torque curve sets the pull; `rpm` (0 idle to 1 redline) and `gear` pitch the engine sound.
@@ -14,19 +17,31 @@ const REVERSE_SPEED := 4.0
 const ENGINE := 2000.0          ## N per wheel at peak torque in first gear
 const GEAR_TOP := [5.2, 9.8, 14.6]   ## m/s at redline in each gear
 const GEAR_PULL := [1.0, 0.74, 0.56]
-const SHIFT_TIME := 0.28        ## s with no drive while the gear changes (the nose lifts and settles)
+const SHIFT_TIME := 0.45        ## s the drive eases off and back while the gear changes (a dip, not a lurch)
+const SHIFT_DIP := 0.55         ## share of the pull left at the bottom of a shift
 const DRIVE_SPLIT := [0.44, 0.44, 0.56, 0.56]   ## per wheel FL FR BL BR: a rear-biased 4x4, x2 = the per-wheel share
-const BRAKE := 22.0
+const BRAKE := 50.0
 const BRAKE_SPLIT := [1.2, 1.2, 0.8, 0.8]
 const STEER_MAX := 0.64        ## rad at a crawl (Kevin: tighter than the old .52 for the village lane's hairpins, not as sharp as .72)
-const STEER_RATE := 2.0        ## rad/s the wheel turns, at most
-const STEER_IN := 4.0          ## 1/s: A/D ramps in over a quarter second, so the wheel eases into a turn instead of jumping
+const STEER_RATE := 3.0        ## share of full lock per second the wheel turns, at most
+const STEER_IN := 3.5          ## 1/s: A/D ramps in, so the wheel eases into a turn instead of jumping
+const STEER_OUT := 5.0         ## 1/s: letting go, the wheel comes back a little quicker (self-centring)
 const STEER_EASE := 7.0        ## 1/s: the wheel slows as it nears where it is going, instead of stopping dead
-var steer_prev := 0.0          ## steering at the last physics tick: the cabin draws the wheel between the two (car_cockpit._steer)
+const A_LAT := 6.5             ## m/s2 the snow tyres hold in a bend: at speed the lock shrinks to what they can carry
+const YAW_K := 3.5             ## 1/s how firmly the stability assist pulls the turn to what the front wheels ask
+const I_YAW := 1550.0          ## kg m2, the body's turning inertia (1100 kg over 3.7 x 1.7 m)
+const THR_UP := 1.8            ## 1/s the throttle opens (a key is all or nothing; the foot is not)
+const THR_DOWN := 5.0
+const BRAKE_UP := 4.0          ## 1/s the brake bites in
+var steer_prev := 0.0          ## steering at the last physics tick
+var wheel := 0.0               ## the steering wheel, -1..1 of full lock: what the driver asks (the cabin draws it)
+var wheel_prev := 0.0          ## wheel at the last physics tick: the cabin draws the wheel between the two (car_cockpit._steer)
 var _steer_in := 0.0
+var _thr := 0.0                ## the pedals as the foot has them, eased from the keys
+var _back := 0.0
 const WHEELBASE := 2.4
 const SLIP_SOFT := 0.12        ## rad of body slip before the slide catch starts helping
-const ANTI_ROLL := [9000.0, 11000.0]   ## N/m per axle (front, rear): keeps the lean to a few degrees; the stiffer rear lets the tail go first
+const ANTI_ROLL := [14000.0, 16000.0]   ## N/m per axle (front, rear): keeps the lean to a few degrees; the stiffer rear lets the tail go first
 const EXIT_SPEED := 2.0        ## m/s: slower than this and E gets you out
 const DOOR_OPEN := -1.0        ## rad, DoorL swings out (rotation.y < 0)
 const ENTER_T := 1.1             ## s for the camera to climb in (the door's open-and-shut takes 1.1)
@@ -246,9 +261,18 @@ func get_out() -> void:
 
 ## The car and the keeper ignore each other. Getting out, the keeper's capsule came back on while the physics server still
 ## had it at the car's centre (where it rides along), and the solver flung the car out of it: an unmovable body inside the hull.
-func _steer_to(target: float, dt: float) -> void:
+func _steer_to(target: float, dt: float, v := 0.0) -> void:
 	steer_prev = steering
-	steering = move_toward(steering, lerpf(steering, target, 1.0 - exp(-STEER_EASE * dt)), STEER_RATE * dt)
+	wheel_prev = wheel
+	wheel = move_toward(wheel, lerpf(wheel, target, 1.0 - exp(-STEER_EASE * dt)), STEER_RATE * dt)
+	steering = wheel * steer_lock(v) + tug
+
+
+## The lock the front wheels get at this speed: all of STEER_MAX at a crawl, then only what the tyres can carry round
+## (A_LAT), so a full turn of the wheel at speed is a firm bend, not a skid. The wheel in the cabin still turns all the way.
+static func steer_lock(v: float) -> float:
+	var s := absf(v)
+	return minf(STEER_MAX / (1.0 + s / 14.0), atan(WHEELBASE * A_LAT * 1.6 / maxf(s * s, 0.01)))
 
 
 func _exempt_from(p: Node3D) -> void:
@@ -379,10 +403,13 @@ func _gearbox(v: float, thr: float, dt: float) -> float:
 		gear -= 1
 	r = clampf(v / GEAR_TOP[gear - 1], 0.0, 1.0)
 	rpm = lerpf(rpm, maxf(0.12, r if thr > 0.0 or v > 0.5 else 0.12), 1.0 - exp(-8.0 * dt))
-	if _shift > 0.0 or thr <= 0.0:
+	if thr <= 0.0:
 		return 0.0
 	var top := 1.0 - smoothstep(TOP_SPEED - 1.5, TOP_SPEED, v)
-	return thr * ENGINE * GEAR_PULL[gear - 1] * torque(r) * top
+	var dip := 1.0
+	if _shift > 0.0:   # the pull eases off and back through the change
+		dip = lerpf(1.0, SHIFT_DIP, sin(PI * (1.0 - _shift / SHIFT_TIME)))
+	return thr * ENGINE * GEAR_PULL[gear - 1] * torque(r) * top * dip
 
 
 ## Anti-roll bars: the more compressed wheel of an axle lifts its side and the other side is pulled down.
@@ -398,29 +425,37 @@ func _anti_roll() -> void:
 		apply_force(-up * f, global_basis * _mounts[a * 2 + 1])
 
 
-## Snow tyres let the tail step out on a hard turn; past SLIP_SOFT this eases the yaw back toward what the front wheels
-## ask for and pulls the travel toward the nose, so a slide is a little drift, never a spin.
+## The stability assist, always on above a walk: it pulls the turn rate toward what the front wheels ask (never more than the
+## tyres can carry), so a bend builds smoothly without overshoot and the car runs straight again when the wheel comes back,
+## instead of fishtailing. Snow tyres still let the tail step out a little; past SLIP_SOFT the sideways travel bleeds back
+## toward the nose, so a slide is a little drift, never a spin. On ice (less grip under the wheels) it helps less.
 func _catch_slide(v: float) -> void:
-	if absf(v) < 2.5:
+	var s := absf(v)
+	if s < 1.5 or not _wheels.any(func(w): return w.is_in_contact()):
 		return
+	var grip := 0.0
+	for i in 4:
+		grip += _wheels[i].wheel_friction_slip / _slip0[i] / 4.0
+	var cap := A_LAT * 1.35 / s
+	var want := clampf(v * tan(steering) / WHEELBASE, -cap, cap)
+	var k := clampf((s - 1.5) / 3.0, 0.0, 1.0) * grip
+	apply_torque(Vector3.UP * (want - angular_velocity.y) * I_YAW * YAW_K * k)
 	var lat := global_basis.x.dot(linear_velocity)
-	var slip := atan2(lat, absf(v))
-	var over := absf(slip) - SLIP_SOFT
-	if over <= 0.0:
-		return
-	var want := v * tan(steering) / WHEELBASE
-	var excess := angular_velocity.y - want
-	var k := clampf(over / 0.15, 0.0, 1.0)
-	apply_torque(Vector3.UP * -excess * 1600.0 * 5.0 * k)
-	apply_central_force(-global_basis.x * lat * mass * 0.9 * k)
+	var over := absf(atan2(lat, s)) - SLIP_SOFT
+	if over > 0.0:
+		apply_central_force(-global_basis.x * lat * mass * 0.9 * clampf(over / 0.15, 0.0, 1.0) * grip)
 
 
 func _physics_process(dt: float) -> void:
 	var v := forward_speed()
 	if driving:
 		var started := _engine_on > 0.0   # nothing moves until the ignition has caught (Christian)
-		var thr := Input.get_action_strength("forward") if started else 0.0
-		var back := Input.get_action_strength("back") if started else 0.0
+		var thr_in := Input.get_action_strength("forward") if started else 0.0
+		var back_in := Input.get_action_strength("back") if started else 0.0
+		_thr = move_toward(_thr, thr_in, (THR_UP if thr_in > _thr else THR_DOWN) * dt)
+		_back = move_toward(_back, back_in, (BRAKE_UP if back_in > _back else THR_DOWN) * dt)
+		var thr := _thr if thr_in > 0.0 or _thr > 0.02 else 0.0
+		var back := _back if back_in > 0.0 or _back > 0.02 else 0.0
 		var force := 0.0
 		var b := 0.0
 		if thr > 0.0 and v > -0.5:
@@ -432,10 +467,10 @@ func _physics_process(dt: float) -> void:
 		if back > 0.0:
 			if v > 0.6:
 				b = back * BRAKE
-			elif v > -REVERSE_SPEED:
+			elif back_in > 0.0 and v > -REVERSE_SPEED:   # only while S is held: easing off after a stop never backs her up
 				force = -back * ENGINE * 0.6
-		if thr == 0.0 and back == 0.0 and absf(v) < 0.8:
-			b = BRAKE * 0.5   # hold still on the slope
+		if thr == 0.0 and back == 0.0 and absf(v) < 0.9:
+			b = BRAKE * 0.5 * (1.0 - smoothstep(0.15, 0.9, absf(v)))   # hold still on the slope, caught gently as she rolls to a stop
 		_set_engine(force)
 		_set_brake(b)
 		var was := braking
@@ -445,8 +480,9 @@ func _physics_process(dt: float) -> void:
 		if braking and not was and absf(v) > 3.0 and not _brk.playing:   # Christian's brake recording (lost in the first-person rework)
 			_brk.volume_db = linear_to_db(0.05)
 			_brk.play()
-		_steer_in = move_toward(_steer_in, Input.get_axis("right", "left"), STEER_IN * dt)
-		_steer_to(_steer_in * STEER_MAX / (1.0 + absf(v) / 11.0) + tug, dt)
+		var ax := Input.get_axis("right", "left")
+		_steer_in = move_toward(_steer_in, ax, (STEER_IN if absf(ax) > absf(_steer_in) else STEER_OUT) * dt)
+		_steer_to(_steer_in, dt, v)
 		_catch_slide(v)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
 		var say := "E: get out" if absf(v) < EXIT_SPEED and not view_fp else ""   # first person shows no UI
@@ -459,7 +495,9 @@ func _physics_process(dt: float) -> void:
 		_set_brake(BRAKE)   # parked
 		rpm = 0.0
 		_steer_in = 0.0
-		_steer_to(0.0, dt)
+		_thr = 0.0
+		_back = 0.0
+		_steer_to(0.0, dt, v)
 	_surfaces(dt, v)
 	_anti_roll()
 	_check_exempt()

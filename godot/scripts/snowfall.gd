@@ -1,11 +1,13 @@
 class_name Snowfall
 extends Node3D
-## 1.0's falling snow (Particles section: SNOW_L, updateSnowfall, SNOWWIND, tex.flakes). Three layers of flakes (near,
-## mid, far) in ONE quad mesh, animated in shaders/snowfall.gdshader; this script builds the flake sheet and the mesh and
+## 1.0's falling snow (Particles section: SNOW_L, updateSnowfall, SNOWWIND, tex.flakes). Layers of flakes (near,
+## mid, far, ground wisps in the wind, flakes melting on the lens) in ONE quad mesh, animated in shaders/snowfall.gdshader;
+## the nearest lamps, windows, lantern and headlights light the flakes, the sky's hour tints them (NightSky.snow_light); this script builds the flake sheet and the mesh and
 ## eases the weather: `Fire.storm()` and tonight's event set how much falls and how hard it blows, the Snowfall setting
 ## scales it. Add it under the Inn node (the cabin's no-flake box is in the inn's own coordinates).
 
-const SNOW_L := [140, 6500, 3200]   ## flakes per layer: near, mid, far
+const SNOW_L := [140, 6500, 3200, 3000, 14]   ## flakes per layer: near, mid, far, wisps, lens
+const LIGHTS := 8   ## lamps handed to the shader (the nearest to the camera)
 
 ## SNOWWIND: the wind right now (x, z m/s) for anything else that wants it (smoke, birds).
 static var wind := Vector2(1, 0)
@@ -18,6 +20,15 @@ var wind_acc := Vector3.ZERO
 var fall_acc := 0.0
 var _t := 0.0
 var dens := Vector3(0.4, 0.4, 0.4)   ## near, mid, far: how much of each layer shows
+var wisp := 0.0   ## ground wisps in the wind
+var lens := 0.0   ## flakes on the lens
+var _lights: Array = []
+var _light_t := 0.0
+var _cam_prev := Vector3.INF
+var _cam_vel := Vector3.ZERO
+var _car: Node3D
+var _car_c := Vector3.ZERO
+var _car_half := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -32,7 +43,11 @@ func _ready() -> void:
 	var idx := PackedInt32Array()
 	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 	for i in n:
-		var layer := 0 if i < SNOW_L[0] else (1 if i < SNOW_L[0] + SNOW_L[1] else 2)
+		var layer := 0
+		var acc: int = SNOW_L[0]
+		while i >= acc:
+			layer += 1
+			acc += SNOW_L[layer]
 		var sc: float
 		var spd: float
 		if layer == 0:
@@ -41,9 +56,12 @@ func _ready() -> void:
 		elif layer == 1:
 			sc = 0.42 + pow(rng.randf(), 2.4) * 1.75   # mostly small flakes, a few big soft ones
 			spd = 0.5 + sc * 0.45 + rng.randf() * 0.35
-		else:
+		elif layer == 2:
 			sc = 0.4 + pow(rng.randf(), 1.6) * 0.75
 			spd = 0.7 + rng.randf() * 0.45
+		else:
+			sc = 0.35 + rng.randf() * 0.45
+			spd = 1.0
 		var pos := Vector3(rng.randf(), rng.randf(), rng.randf())
 		var seed := rng.randf()
 		for k in 4:
@@ -154,4 +172,100 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("wind_speed", speed)
 	mat.set_shader_parameter("size", 0.07 + s * 0.035)
 	mat.set_shader_parameter("inn_xf", global_transform.affine_inverse())
-	mat.set_shader_parameter("warm", Vector4(2.85, 1.9, 3.7, 1.0))
+	var inn_xf := global_transform.affine_inverse()
+	var cam_in := inn_xf * cam.global_position if cam else Vector3.ZERO
+	if cam:
+		if _cam_prev.is_finite() and dt > 0.0:
+			var v := (cam_in - _cam_prev) / dt
+			_cam_vel = _cam_vel.lerp(v if v.length() < 60.0 else Vector3.ZERO, 1.0 - pow(0.001, dt))   # a teleport is no speed
+		_cam_prev = cam_in
+	var yard_k := 1.0 - smoothstep(40.0, 60.0, Vector2(cam_in.x, cam_in.z).length())
+	var car := _player_car()
+	var in_car: bool = car != null and (car.get("driving") == true or _cam_in_car(car, cam))
+	wisp = smoothstep(1.6, 3.4, speed) * clampf(amt, 0.0, 1.0) * yard_k
+	lens = 0.0
+	if cam and outside and not in_car:
+		var fwd := -cam.global_basis.z
+		var into := clampf(-(fwd.x * wind.x + fwd.z * wind.y) / maxf(0.3, wind.length()), 0.0, 1.0)
+		lens = smoothstep(0.75, 1.15, amt) * (0.15 + 0.4 * into) * clampf(speed / 2.5, 0.3, 1.0)
+	mat.set_shader_parameter("wisp", wisp)
+	mat.set_shader_parameter("lens", lens)
+	mat.set_shader_parameter("yard_k", yard_k)
+	mat.set_shader_parameter("wind_now", Vector3(wind.x, 0, wind.y))
+	mat.set_shader_parameter("fall_now", fall)
+	mat.set_shader_parameter("cam_vel", _cam_vel)
+	mat.set_shader_parameter("tint", NightSky.snow_light)
+	if car:
+		mat.set_shader_parameter("car_xf", car.global_transform.affine_inverse())
+		mat.set_shader_parameter("car_c", _car_c)
+		mat.set_shader_parameter("car_half", _car_half)
+	else:
+		mat.set_shader_parameter("car_half", Vector3.ZERO)
+	_light_t -= dt
+	if _light_t <= 0.0:
+		_light_t = 0.5
+		_lights = get_tree().root.find_children("*", "Light3D", true, false).filter(func(l): return not l is DirectionalLight3D)
+	_feed_lights(cam_in, inn_xf)
+
+
+## The keeper's car, and once: the half-size of its cabin (its meshes' box, shrunk a little), where no flake may drift.
+func _player_car() -> Node3D:
+	if _car == null or not is_instance_valid(_car):
+		_car = get_tree().get_first_node_in_group("player_car") as Node3D
+		if _car:
+			var box := AABB()
+			var first := true
+			for m in _car.find_children("*", "MeshInstance3D", true, false):
+				var bb: AABB = (_car.global_transform.affine_inverse() * (m as MeshInstance3D).global_transform) * (m as MeshInstance3D).get_aabb()
+				box = bb if first else box.merge(bb)
+				first = false
+			_car_c = box.get_center()
+			_car_half = box.size * 0.5 * 0.92 if not first else Vector3.ZERO
+	return _car
+
+
+func _cam_in_car(car: Node3D, cam: Camera3D) -> bool:
+	if cam == null or _car_half == Vector3.ZERO:
+		return false
+	var q := (car.global_transform.affine_inverse() * cam.global_position - _car_c).abs()
+	return q.x < _car_half.x and q.y < _car_half.y and q.z < _car_half.z
+
+
+## The nearest lit lamps outdoors (in the inn's space): omni lights by range, spots with their cone. The cabin's indoor lights
+## stay out (the walls hide them from the flakes).
+func _feed_lights(cam_in: Vector3, inn_xf: Transform3D) -> void:
+	var cand := []
+	for l in _lights:
+		var lt := l as Light3D
+		if not is_instance_valid(lt) or not lt.is_visible_in_tree() or lt.light_energy < 0.01:
+			continue
+		var p := inn_xf * lt.global_position
+		if not Fire.outside_at(p.x, p.z):
+			continue
+		var rng: float = lt.omni_range if lt is OmniLight3D else lt.spot_range
+		var d := p.distance_to(cam_in) - rng
+		if d > 30.0:
+			continue
+		cand.append([d, lt, p, rng])
+	cand.sort_custom(func(a, b): return a[0] < b[0])
+	var pos := PackedVector4Array()
+	var col := PackedVector4Array()
+	var dir := PackedVector4Array()
+	pos.resize(LIGHTS)
+	col.resize(LIGHTS)
+	dir.resize(LIGHTS)
+	var n := mini(LIGHTS, cand.size())
+	for i in n:
+		var lt: Light3D = cand[i][1]
+		var c := lt.light_color.srgb_to_linear() * lt.light_energy * 0.35
+		pos[i] = Vector4(cand[i][2].x, cand[i][2].y, cand[i][2].z, cand[i][3])
+		col[i] = Vector4(c.r, c.g, c.b, 0.0)
+		if lt is SpotLight3D:
+			var f := (inn_xf.basis * -lt.global_basis.z).normalized()
+			dir[i] = Vector4(f.x, f.y, f.z, cos(deg_to_rad((lt as SpotLight3D).spot_angle)))
+		else:
+			dir[i] = Vector4(0, 0, 0, -2.0)
+	mat.set_shader_parameter("lcount", n)
+	mat.set_shader_parameter("lpos", pos)
+	mat.set_shader_parameter("lcol", col)
+	mat.set_shader_parameter("ldir", dir)

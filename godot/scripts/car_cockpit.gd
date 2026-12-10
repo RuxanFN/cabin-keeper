@@ -501,7 +501,7 @@ static func _smooth(k: float) -> float:
 
 ## The steering between the last two physics ticks: drawn from it every frame, the wheel and mittens no longer step.
 func _steer() -> float:
-	return lerpf(car.steer_prev, car.steering, Engine.get_physics_interpolation_fraction())
+	return lerpf(car.wheel_prev, car.wheel, Engine.get_physics_interpolation_fraction()) * car.STEER_MAX + car.tug   # the driver's turn of the wheel, not the speed-trimmed lock
 
 
 ## The air freshener swings on its string: a pendulum that leans away from the car's acceleration (out of a bend, back as

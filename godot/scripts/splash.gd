@@ -50,7 +50,7 @@ const SMOOTH := 3
 func _ready() -> void:
 	Cheats.install(get_tree())
 	var direct := false
-	for flag in ["--check", "--inn", "--road", "--world", "--shots"]:
+	for flag in ["--check", "--inn", "--road", "--world", "--shots", "--drive-lab"]:
 		direct = direct or flag in _args
 	if direct and "--title" not in _args:
 		# --road / --inn / --world start in the seamless world, whose root is the mountain inn (world.gd)
