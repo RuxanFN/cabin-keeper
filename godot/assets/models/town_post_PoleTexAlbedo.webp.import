@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2ivoq607cix"
-path="res://.godot/imported/town_post_PoleTexAlbedo.webp-a9f4c86c55f143f260ad508251ff8566.ctex"
+path.bptc="res://.godot/imported/town_post_PoleTexAlbedo.webp-a9f4c86c55f143f260ad508251ff8566.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e76cb184e42bc89a418ef65f383770c0"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_post_PoleTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_post_PoleTexAlbedo.webp-a9f4c86c55f143f260ad508251ff8566.ctex"]
+dest_files=["res://.godot/imported/town_post_PoleTexAlbedo.webp-a9f4c86c55f143f260ad508251ff8566.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

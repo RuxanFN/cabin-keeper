@@ -9,8 +9,8 @@ shader_type spatial;
 // twinkle as the keeper walks (each light makes its own: the moon, the porch lamp, a lantern).
 
 uniform vec4 base_color : source_color = vec4(1.0);
-uniform vec4 spill = vec4(1.0, 0.0, 0.0, 0.0);   // x: the windows' glow, y: the open door
-uniform mat4 inn_inv;                              // world -> the inn's own coordinates (the windows are in them)
+global uniform vec4 snow_lit;                      // x: the windows' glow, y: the open door (SnowLook sets it once a frame)
+global uniform mat4 snow_inn_inv;                  // world -> the inn's own coordinates (the windows are in them)
 uniform bool use_vertex_color = true;
 uniform bool powder = false;                       // the porch and path: 1.0 POWDER_MAP, finer and brighter than the yard's CRUST_MAP
 // Trails (SnowTrails, after the 80.lv Frost Kin snow): 0 plain snow, 1 the ground snow anywhere in the world (the yard, the
@@ -67,7 +67,7 @@ vec3 snow_spill(vec3 p) {
 		+ win_lit(p, vec3(-2.6, 2.3, 0.3), -4.1, 0.3, 0.65, 1.0, 2.05, 0.0, 1.0)
 		+ win_lit(p, vec3(2.6, 2.2, -1.9), 4.1, -1.9, 0.5, 1.1, 1.95, 0.0, 1.0);
 	float dr = win_lit(p, vec3(2.0, 1.8, 1.55), 3.08, 2.0, 0.55, 0.0, 2.15, 1.0, 0.0);
-	return vec3(1.0, 0.5, 0.2) * (w * spill.x + dr * spill.y * 1.3) * 0.55;   // was 1.9: in Godot's light the pools read as pale patches on the snow
+	return vec3(1.0, 0.5, 0.2) * (w * snow_lit.x + dr * snow_lit.y * 1.3) * 0.55;   // was 1.9: in Godot's light the pools read as pale patches on the snow
 }
 
 // one texel of the trail map, faded by its age: 0 if it was written for another tile (the map wraps over the world)
@@ -149,7 +149,7 @@ void vertex() {
 		wp.y += d;
 	}
 	v_w = wp;
-	v_sw = (inn_inv * vec4(wp, 1.0)).xyz;
+	v_sw = (snow_inn_inv * vec4(wp, 1.0)).xyz;
 }
 
 void fragment() {

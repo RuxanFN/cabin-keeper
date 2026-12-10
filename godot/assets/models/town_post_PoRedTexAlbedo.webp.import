@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgffk5iun48y2"
-path="res://.godot/imported/town_post_PoRedTexAlbedo.webp-026c34e0760da16b65e20b33b4d87e8f.ctex"
+path.bptc="res://.godot/imported/town_post_PoRedTexAlbedo.webp-026c34e0760da16b65e20b33b4d87e8f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "85c94d0bf84a9038e56ae22eb9ed90ac"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_post_PoRedTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_post_PoRedTexAlbedo.webp-026c34e0760da16b65e20b33b4d87e8f.ctex"]
+dest_files=["res://.godot/imported/town_post_PoRedTexAlbedo.webp-026c34e0760da16b65e20b33b4d87e8f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

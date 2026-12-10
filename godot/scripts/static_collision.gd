@@ -18,6 +18,7 @@ const BAKED := "res://data/colliders.res"
 
 static var _baked := {}   ## key (see _shape) -> Shape3D, from BAKED
 static var _used := {}    ## every shape this run asked for: what a bake saves
+static var misses := 0
 static var _lock := Mutex.new()   # the loading screen and world.gd build on worker threads
 
 var prebuilt := false   ## the colliders were built before this entered the tree (world.gd, inn.gd prepare)
@@ -104,6 +105,7 @@ static func _shape(m: Mesh, kind: String) -> Shape3D:
 	var s: Shape3D = _baked.get(key)
 	_lock.unlock()
 	if s == null:
+		misses += 1
 		if kind == "tri":
 			s = m.create_trimesh_shape()
 			(s as ConcavePolygonShape3D).backface_collision = true   # a wheel or a fall from below never sees a hole

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cg4qj4wbvcl3d"
-path="res://.godot/imported/keeper_legs_JeansDenim.webp-e72278e889ad43e30811bef0735d683f.ctex"
+path.bptc="res://.godot/imported/keeper_legs_JeansDenim.webp-e72278e889ad43e30811bef0735d683f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d77158eff83803777996d2f6245a07f3"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/keeper_legs_JeansDenim.webp"
-dest_files=["res://.godot/imported/keeper_legs_JeansDenim.webp-e72278e889ad43e30811bef0735d683f.ctex"]
+dest_files=["res://.godot/imported/keeper_legs_JeansDenim.webp-e72278e889ad43e30811bef0735d683f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

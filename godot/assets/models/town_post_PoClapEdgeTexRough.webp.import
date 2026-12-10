@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpj2yuf0hbrr3"
-path="res://.godot/imported/town_post_PoClapEdgeTexRough.webp-634ec099fe3727bbaa1c9a947c8e4bbf.ctex"
+path.bptc="res://.godot/imported/town_post_PoClapEdgeTexRough.webp-634ec099fe3727bbaa1c9a947c8e4bbf.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b08c7d6db6f9e39ec480e822bfd03088"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_post_PoClapEdgeTexRough.webp"
-dest_files=["res://.godot/imported/town_post_PoClapEdgeTexRough.webp-634ec099fe3727bbaa1c9a947c8e4bbf.ctex"]
+dest_files=["res://.godot/imported/town_post_PoClapEdgeTexRough.webp-634ec099fe3727bbaa1c9a947c8e4bbf.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

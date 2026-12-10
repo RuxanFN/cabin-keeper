@@ -50,3 +50,24 @@ On this GPU the effects cost about 1 ms in all: the frame is CPU-side (4,000-5,2
 objects). `--perf-bisect --perf-all`: no script above the 1 ms noise. `--print-fps`: road 146, inn 157, title 177 fps. The presets
 are for weaker GPUs. Still to do: the draw calls (mesh merge, see above), and a 135 ms hitch the drive check reports 460 m along the
 road from the inn to town.
+
+## Drive to town hitches, 2026-12-09 (same PC, windowed, `-- --world --check`)
+Before: 27 frames over 40 ms, worst 246 ms. After: about 7, worst 89-96 ms (headless `--inn --check`: 135 to 101 ms).
+1. The town loaded and dressed at 55% along the road: loading and the worker's RenderingServer work (pines' MultiMesh,
+   sign labels) stalled the main thread 100-290 ms. Now it is loaded and prepared off-tree right after the road, by the
+   inn, and only fed in past `TOWN_LOAD` (`world.gd`, state "ready").
+2. 391 town collider shapes were missing from `data/colliders.res` (stale since the town models changed), so each was read
+   back from the GPU: rebaked. `world.gd` now prints when shapes miss the file.
+3. Adding a shop cost 30-95 ms, nearly all Jolt adding its static bodies (a trimesh costs about 0.6 us a triangle). Plain
+   static bodies are now added switched off and switched on under the same per-frame budget (`_asleep`).
+4. `on_air()` loaded every song of a station on the main thread (diner jukebox, first radio tune): the cache is shared and
+   `CarRadio.warm()` loads all songs on the loader's threads at the start.
+5. Every 3 s `snow_look.gd` walked every mesh (~20 ms, more with the road and town in) and `sky.gd` walked the inn for frost
+   (~4 ms): the snow's window light is now two global shader uniforms (`snow_lit`, `snow_inn_inv`), frost meshes are found
+   once and then by `node_added`.
+6. Model textures were lossless (uncompressed in VRAM): now BC7 (high quality) and BC5 for normal maps.
+Left: the diner's `DinerMesh` collider is one 105k-triangle trimesh (68 ms on its own, the worst frame left); the post
+office's two garlands are 20k-triangle trimeshes. Simpler collision meshes in Blender (or `NoCol` on the garlands) would
+remove the last spikes. Spikes at 100-120 m and 260 m along the road (40-50 ms) are not explained yet.
+Tried and reverted: a separate render thread (`buffer_update` errors, no gain), physics on its own thread (scripts query the
+space in `_process`), warming shaders and shapes ahead (no gain).

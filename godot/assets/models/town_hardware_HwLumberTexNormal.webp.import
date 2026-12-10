@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnmie7ii01c57"
-path="res://.godot/imported/town_hardware_HwLumberTexNormal.webp-ff6ece2ed35efb26d5837c78d363b4bc.ctex"
+path.bptc="res://.godot/imported/town_hardware_HwLumberTexNormal.webp-ff6ece2ed35efb26d5837c78d363b4bc.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a4810dbec149253ad35b277dfe93b3c8"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_hardware_HwLumberTexNormal.webp"
-dest_files=["res://.godot/imported/town_hardware_HwLumberTexNormal.webp-ff6ece2ed35efb26d5837c78d363b4bc.ctex"]
+dest_files=["res://.godot/imported/town_hardware_HwLumberTexNormal.webp-ff6ece2ed35efb26d5837c78d363b4bc.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

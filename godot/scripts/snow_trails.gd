@@ -124,8 +124,6 @@ func _make_ring() -> void:
 	mat.shader = load("res://shaders/snow.gdshader")
 	mat.set_shader_parameter("mode", 2)
 	mat.set_shader_parameter("use_vertex_color", false)
-	if inn:   # snow.gdshader hides the ring under the cabin and porch (inn coordinates); SnowLook keeps it current
-		mat.set_shader_parameter("inn_inv", inn.global_transform.affine_inverse())
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(HALF * 2.0, HALF * 2.0)
 	plane.subdivide_width = int(HALF * 2.0 / 0.08) - 1

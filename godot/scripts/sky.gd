@@ -226,6 +226,8 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_frost_added):
+		get_tree().node_added.disconnect(_frost_added)
 	if get_tree().get_nodes_in_group("night_sky").size() <= 1:
 		get_tree().node_added.disconnect(_full_specular)
 
@@ -466,6 +468,11 @@ var _frost_nodes: Array = []
 var _frost_scan := 0.0
 
 
+func _frost_added(f: Node) -> void:
+	if f is MeshInstance3D and f.name == "Frost" and is_instance_valid(inn) and inn.is_ancestor_of(f):
+		_frost_nodes.append(f)
+
+
 func _frost_step(dt: float) -> void:
 	var n: Dictionary = GameState.n
 	if n.is_empty() or inn == null:
@@ -477,10 +484,10 @@ func _frost_step(dt: float) -> void:
 		var cold: bool = n.get("event", "") in ["coldsnap", "clear"] or Fire.storm() > 0.75
 		tgt = clampf((0.55 if cold else 0.12) + ((60.0 - float(n.get("cabin", 62.0))) / 70.0 if cold else 0.0), 0.0, 0.95 if cold else 0.15)
 	_frost = _frost + clampf(tgt - _frost, -dt / 30.0, dt / 55.0)
-	_frost_scan -= dt
-	if _frost_scan <= 0.0:   # walking the inn's ~10,000 nodes every frame cost ~4 ms: look again every 3 s (windows are added when upgrades are bought)
-		_frost_scan = 3.0
+	if _frost_scan <= 0.0:   # walking the inn's ~10,000 nodes cost ~4 ms: once, then windows bought later arrive by node_added
+		_frost_scan = 1.0
 		_frost_nodes = inn.find_children("Frost", "MeshInstance3D", true, false)
+		get_tree().node_added.connect(_frost_added)
 	for f in _frost_nodes:
-		if is_instance_valid(f):
+		if is_instance_valid(f) and f.material_override is ShaderMaterial:
 			(f.material_override as ShaderMaterial).set_shader_parameter("level", _frost)

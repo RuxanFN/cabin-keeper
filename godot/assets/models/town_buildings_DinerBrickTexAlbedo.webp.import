@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0u0ocrd8k2f6"
-path="res://.godot/imported/town_buildings_DinerBrickTexAlbedo.webp-b606ab6b0a4684e8edff841b2fc010aa.ctex"
+path.bptc="res://.godot/imported/town_buildings_DinerBrickTexAlbedo.webp-b606ab6b0a4684e8edff841b2fc010aa.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "70cb98d5af5a9032d4c5b7d48ec85831"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_buildings_DinerBrickTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_buildings_DinerBrickTexAlbedo.webp-b606ab6b0a4684e8edff841b2fc010aa.ctex"]
+dest_files=["res://.godot/imported/town_buildings_DinerBrickTexAlbedo.webp-b606ab6b0a4684e8edff841b2fc010aa.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

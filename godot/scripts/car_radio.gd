@@ -17,7 +17,8 @@ const SHOW_T := 2.6        ## s the station's name stays up
 const FADE_T := 0.6
 
 var station := 0           ## 0 off, else STATIONS[station - 1]
-var _streams := {}         ## path -> AudioStreamMP3, loaded on first tune
+static var _streams := {}  ## path -> AudioStreamMP3, shared by the car radio and the diner's jukebox
+static var _requested := {}   ## paths warm() asked the loader for, on its threads
 var _banner: Control
 var _kick: Label
 var _name: Label
@@ -88,8 +89,21 @@ func _play_live() -> void:
 
 func _stream(path: String) -> AudioStream:
 	if not _streams.has(path):
-		_streams[path] = load(path) if ResourceLoader.exists(path) else null
+		if _requested.has(path):   # waits only if warm()'s load is still running
+			_streams[path] = ResourceLoader.load_threaded_get(path)
+		else:
+			_streams[path] = load(path) if ResourceLoader.exists(path) else null
 	return _streams[path]
+
+
+## Start loading every station's songs on the loader's threads (World._ready). on_air() reads all of a station's lengths, so
+## the first tune, or the diner's jukebox going in on the road, loaded the whole station on the main thread: about 70 ms.
+static func warm() -> void:
+	for st in STATIONS:
+		for p in st.tracks:
+			if not _streams.has(p) and not _requested.has(p) and ResourceLoader.exists(p):
+				ResourceLoader.load_threaded_request(p)
+				_requested[p] = true
 
 
 func _process(dt: float) -> void:

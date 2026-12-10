@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bi3i6j05hpyr4"
-path="res://.godot/imported/town_post_PoTerracottaTexRough.webp-7ab52291ebcaf1b0256249c80ef3623b.ctex"
+path.bptc="res://.godot/imported/town_post_PoTerracottaTexRough.webp-7ab52291ebcaf1b0256249c80ef3623b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ff99101c3d7b45ffe71d66e30b3ad7d3"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_post_PoTerracottaTexRough.webp"
-dest_files=["res://.godot/imported/town_post_PoTerracottaTexRough.webp-7ab52291ebcaf1b0256249c80ef3623b.ctex"]
+dest_files=["res://.godot/imported/town_post_PoTerracottaTexRough.webp-7ab52291ebcaf1b0256249c80ef3623b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -95,34 +95,9 @@ func _swap(mi: MeshInstance3D) -> void:
 
 
 
-func all_materials() -> Array:
-	var out: Array = mat_by_name.values()
-	for d in get_parent().find_children("Drifts", "Node3D", true, false):
-		if d.get_child_count() > 0:
-			out.append((d.get_child(0) as MeshInstance3D).material_override)
-	for n in get_tree().root.find_children("*", "MeshInstance3D", true, false):
-		var m := (n as MeshInstance3D).material_override
-		if m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path.ends_with("snow.gdshader"):
-			out.append(m)
-	return out
-
-
 func _process(dt: float) -> void:
 	_t += dt
 	_feed()
-
-
-## all_materials() walks every mesh in the scene (thousands): it cost ~20 ms a frame when run each frame, so the list is
-## rebuilt every few seconds (drifts and snow cells come and go) and reused in between.
-var _mats: Array = []
-var _mats_at := -100.0
-
-
-func _cached_materials() -> Array:
-	if _t - _mats_at > 3.0 or _mats.any(func(m): return not is_instance_valid(m)):
-		_mats = all_materials()
-		_mats_at = _t
-	return _mats
 
 
 func _feed() -> void:
@@ -131,6 +106,5 @@ func _feed() -> void:
 	var door := 1.0 if GameState.n.get("doorOpen", false) else 0.0
 	var spill := Vector4((0.2 + fire * 0.9) * soft, door * (0.35 + fire * 0.65) * soft, 0, 0)   # 1.0 SNOWU.uSpill
 	var inv := Transform3D.IDENTITY if inn == null else inn.global_transform.affine_inverse()
-	for m in _cached_materials():
-		m.set_shader_parameter("spill", spill)
-		m.set_shader_parameter("inn_inv", inv)
+	RenderingServer.global_shader_parameter_set("snow_lit", spill)   # global uniforms: no walk over every snow material
+	RenderingServer.global_shader_parameter_set("snow_inn_inv", Projection(inv))

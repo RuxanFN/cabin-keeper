@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rf4evp30pyds"
-path="res://.godot/imported/town_post_PoClapboardTexRough.webp-71e3dc20decd4d6fc1452c250e286b9d.ctex"
+path.bptc="res://.godot/imported/town_post_PoClapboardTexRough.webp-71e3dc20decd4d6fc1452c250e286b9d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ab341d10e42c020e0b8e92221eea3e66"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_post_PoClapboardTexRough.webp"
-dest_files=["res://.godot/imported/town_post_PoClapboardTexRough.webp-71e3dc20decd4d6fc1452c250e286b9d.ctex"]
+dest_files=["res://.godot/imported/town_post_PoClapboardTexRough.webp-71e3dc20decd4d6fc1452c250e286b9d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

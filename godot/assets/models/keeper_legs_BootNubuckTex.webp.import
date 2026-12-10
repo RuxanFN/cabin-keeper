@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yel8al1ab7wr"
-path="res://.godot/imported/keeper_legs_BootNubuckTex.webp-fa0747099755e68f163416ca6378866a.ctex"
+path.bptc="res://.godot/imported/keeper_legs_BootNubuckTex.webp-fa0747099755e68f163416ca6378866a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ca55f8015228ab7cd271ce62f5cae67e"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/keeper_legs_BootNubuckTex.webp"
-dest_files=["res://.godot/imported/keeper_legs_BootNubuckTex.webp-fa0747099755e68f163416ca6378866a.ctex"]
+dest_files=["res://.godot/imported/keeper_legs_BootNubuckTex.webp-fa0747099755e68f163416ca6378866a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
