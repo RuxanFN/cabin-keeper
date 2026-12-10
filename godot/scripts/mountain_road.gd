@@ -149,6 +149,31 @@ func prepare_zone() -> void:
 	_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # reflections only: the village keeps its own light
 	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	far.add_child(_probe)
+	_draw_distances(far)
+
+
+## The far village, groves and roadside dressing are 1,900 meshes, all drawn wherever they were in view (through the inn's
+## door, 2,400 draw calls a pass). Each is now drawn only within DRAW_K times its size (a reed 60 m, a cabin 500 m), fading out
+## over the last 15% so nothing pops. Meshes with their own range (the LOD pines) and the huge far terrain keep theirs.
+const DRAW_K := 70.0
+
+static func _draw_distances(root: Node) -> void:
+	for n in root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if g.visibility_range_end > 0.0 or g.visibility_range_begin > 0.0:
+			continue
+		var size := g.get_aabb().size
+		var sc := Vector3.ONE
+		var p: Node = g
+		while p is Node3D:
+			sc *= (p as Node3D).transform.basis.get_scale()
+			p = p.get_parent()
+		var r := maxf(size.x * sc.x, maxf(size.y * sc.y, size.z * sc.z)) * DRAW_K
+		if r > 1500.0:
+			continue   # the ranges, the far terrain, the lake: always drawn
+		g.visibility_range_end = maxf(r, 40.0)
+		g.visibility_range_end_margin = g.visibility_range_end * 0.15
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 ## Right of travel at path point k (flat).

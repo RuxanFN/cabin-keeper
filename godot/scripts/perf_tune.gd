@@ -6,6 +6,7 @@ extends Node
 
 const SMALL := 0.3
 const FAR := 45.0
+const ROOM := AABB(Vector3(-3.95, -0.2, -2.95), Vector3(7.9, 4.5, 5.9))   ## inside the cabin's log walls (x +-4.1, z +-3.1), the inn's space
 var cut := 0
 
 
@@ -24,6 +25,16 @@ func apply(root: Node) -> int:
 		if maxf(s.x, maxf(s.y, s.z)) < SMALL:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			cut += 1
+	var inn := root.get_node_or_null("Inn") as Node3D
+	if inn:   # inside the log walls only the moon (through a window) and the porch light (through the door) would draw these
+		var to_inn := inn.global_transform.affine_inverse()   # shadows: the hearth casts from its wall box alone (fire.gd)
+		for mi in inn.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			if m.mesh == null or m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+				continue
+			if ROOM.encloses(to_inn * m.global_transform * m.get_aabb()):
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				cut += 1
 	for l in root.find_children("*", "Light3D", true, false):   # lamps past FAR m fade out: the clustered pass stops shading them
 		if l is DirectionalLight3D or (l as Light3D).distance_fade_enabled:
 			continue

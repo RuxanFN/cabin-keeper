@@ -117,6 +117,7 @@ func build(solid: bool) -> void:
 	_table_things()
 	_chair_fabric()
 	_windows()
+	_occluders()
 	_curtains()
 	var bed := model.find_child("Item_bed", true, false)
 	if bed:
@@ -362,6 +363,66 @@ func _table_things() -> void:
 
 func _aabb_in(m: MeshInstance3D, space: Node3D) -> AABB:
 	return Hands._rel(m, space) * m.get_aabb()   # not global transforms: this runs before the inn is in the tree
+
+
+## Occlusion culling (project setting): the log walls, the gables and the roof are occluders, the windows and the door left
+## open. Without them, from inside the road's ridges and trees were drawn behind the walls (2,600 of 5,000 draw calls at the
+## hearth), and from the yard the whole room was. Sizes from build_cabin.py: walls H 2.8 at x +-4.1 and z +-3.1, ridge PEAK
+## 4.35 over z 0, eaves at z +-3.75.
+const WALL_H := 2.8
+const PEAK := 4.35
+const EAVE := Vector2(3.75, 2.59)   ## the roof's eave: z, y
+const DOOR_GAP := [2.0, 1.1, 0.0, 2.15]   ## build_cabin.py DOOR: centre x, width, y0, y1
+
+func _occluders() -> void:
+	var occ := Node3D.new()
+	occ.name = "Occluders"
+	model.add_child(occ)
+	var holes := {"front": [DOOR_GAP], "back": [], "left": [], "right": []}
+	for w in WINDOWS:
+		holes["front" if w[0] == "x" else ("left" if w[1] < 0 else "right")].append([w[2], w[3], w[4], w[5]])
+	for side in [["front", 3.1], ["back", -3.1], ["left", -4.1], ["right", 4.1]]:
+		var x_axis: bool = side[0] in ["front", "back"]
+		var half := 4.1 if x_axis else 3.1
+		var rects: Array = []   # [a0, a1, y0, y1] along the wall, the openings 5 cm bigger all round
+		var cur := -half
+		var hs: Array = holes[side[0]]
+		hs.sort_custom(func(a, b): return a[0] < b[0])
+		for h in hs:
+			var a0: float = h[0] - h[1] / 2 - 0.05
+			var a1: float = h[0] + h[1] / 2 + 0.05
+			rects.append([cur, a0, 0.0, WALL_H])
+			rects.append([a0, a1, 0.0, maxf(h[2] - 0.05, 0.0)])
+			rects.append([a0, a1, h[3] + 0.05, WALL_H])
+			cur = a1
+		rects.append([cur, half, 0.0, WALL_H])
+		var turn := Basis.IDENTITY if x_axis else Basis(Vector3.UP, PI / 2)
+		for r in rects:
+			if r[1] - r[0] < 0.02 or r[3] - r[2] < 0.02:
+				continue
+			var q := QuadOccluder3D.new()
+			q.size = Vector2(r[1] - r[0], r[3] - r[2])
+			var a: float = (r[0] + r[1]) / 2
+			var y: float = (r[2] + r[3]) / 2
+			_occluder(occ, q, Transform3D(turn, Vector3(a, y, side[1]) if x_axis else Vector3(side[1], y, -a)))
+		if not x_axis:   # the gable over the side wall, up to the ridge
+			var g := PolygonOccluder3D.new()
+			g.polygon = PackedVector2Array([Vector2(-3.1, WALL_H), Vector2(3.1, WALL_H), Vector2(0, PEAK)])
+			_occluder(occ, g, Transform3D(turn, Vector3(side[1], 0, 0)))
+	for sz in [1.0, -1.0]:   # the two roof slopes, ridge to eave, the cabin's width and the overhang
+		var up := Vector3(0, PEAK - EAVE.y, -sz * EAVE.x)
+		var q := QuadOccluder3D.new()
+		q.size = Vector2(9.0, up.length())
+		var bx := Vector3.RIGHT
+		var by := up.normalized()
+		_occluder(occ, q, Transform3D(Basis(bx, by, bx.cross(by)), Vector3(0, (PEAK + EAVE.y) / 2, sz * EAVE.x / 2)))
+
+
+func _occluder(parent: Node3D, shape: Occluder3D, xf: Transform3D) -> void:
+	var o := OccluderInstance3D.new()
+	o.occluder = shape
+	o.transform = xf
+	parent.add_child(o)
 
 
 func _windows() -> void:
