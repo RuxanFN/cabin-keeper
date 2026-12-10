@@ -240,6 +240,7 @@ func _ready() -> void:
 	prepare_zone()
 	_apply_weather()
 	_light_props()
+	add_child(RoadLift.new(self))   # a resident hitching to town, some days (road_lift.gd)
 	# no RoadPatches (road_patches.gd): Kevin wants the road clear, no ice, slush or puddles (2026-12-10)
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
