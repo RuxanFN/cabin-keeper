@@ -10,18 +10,18 @@ script = ExtResource("1")
 [node name="Road" parent="." instance=ExtResource("2")]
 
 [node name="LampNear1" parent="." instance=ExtResource("3")]
-position = Vector3(-15, 0.15, 4.4)
+position = Vector3(-15, 0.15, 7.8)
 
 [node name="LampNear2" parent="." instance=ExtResource("3")]
-position = Vector3(-2.75, 0.15, 4.4)
+position = Vector3(-2.75, 0.15, 7.8)
 
 [node name="LampNear3" parent="." instance=ExtResource("3")]
-position = Vector3(10, 0.15, 4.4)
+position = Vector3(10, 0.15, 7.8)
 
 [node name="LampFar1" parent="." instance=ExtResource("3")]
-position = Vector3(-8, 0.15, -4.4)
+position = Vector3(-11, 0.15, -7.8)
 rotation = Vector3(0, 3.14159, 0)
 
 [node name="LampFar2" parent="." instance=ExtResource("3")]
-position = Vector3(13, 0.15, -4.4)
+position = Vector3(13, 0.15, -7.8)
 rotation = Vector3(0, 3.14159, 0)

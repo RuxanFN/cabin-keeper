@@ -12,6 +12,7 @@ extends Node3D
 const LOOK := {"coat": 0x3E6B4A, "coatStyle": "parka", "trim": 0xF4E8D4, "scarf": 0xC0392B, "mitt": 0xC0392B, "hatColor": 0xB8322E,
 	"hatTrim": 0xF4E8D4, "pants": 0x5C4636, "boots": 0x6B4530, "hair": 0x5A3720, "skin": 0xE0AC85}
 const LEGS := "res://assets/models/keeper_legs.glb"
+const LAYER := 1 << 17     ## the body's own render layer; every camera sees it, the wet-print decals (cull_mask 1) don't
 const HIP_X := 0.1         ## each hip's offset from the middle
 const TURN := 0.8          ## rad: the legs turn toward a sideways walk, at most this far from where you look
 const BACK_MIN := -0.05    ## the legs come at most this far ahead of the eye (looking ahead or partly down)
@@ -65,6 +66,8 @@ func _ready() -> void:
 		if not m in leg_meshes:   # not is_visible_in_tree(): a scene still behind the loading screen is hidden, so nothing was
 			_upper.append(m)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for m in person.find_children("*", "MeshInstance3D", true, false):
+		m.layers = LAYER   # off layer 1, so the floor's decals (WetPrints) don't paint over your own boots
 
 
 func _n(n: String) -> Node3D:

@@ -28,11 +28,56 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"dinersign": [Vector3(5.0, 2.4, -2.0), Vector3(8.5, 4.4, 8.5)],
 	"dinerleaf": [Vector3(5.5, 4.6, 1.2), Vector3(8.3, 4.6, 8.5)],
 	"sidewalk": [Vector3(57.5, 1.5, 0.8), Vector3(61, 0, -3.5)],
+	"st_north": [Vector3(-6, 1.7, 2.6), Vector3(-6, 0.4, -6)],
+	"st_south": [Vector3(8, 1.7, -2.4), Vector3(8, 0.4, 6)],
+	"st_air": [Vector3(0, 22, 14), Vector3(0, 0, -2)],
+	"main_park": [Vector3(26, 1.7, 3), Vector3(23, 0.3, -6)],
+	"main_air": [Vector3(30, 22, 12), Vector3(30, 0, -6)],
+	"walk_low": [Vector3(-10, 0.9, -4.6), Vector3(-2, 0.0, -4.6)],
+	"j_main": [Vector3(20, 14, 3), Vector3(20, 0, -0.5)],
+	"j_maple": [Vector3(4, 14, -3), Vector3(4, 0, -6.5)],
+	"j_sw": [Vector3(52, 14, -6), Vector3(52, 0, -9.5)],
+	"j_nw": [Vector3(52, 14, -22), Vector3(52, 0, -25.5)],
+	"j_church": [Vector3(78, 14, -14), Vector3(78, 0, -17.5)],
+	"j_lake": [Vector3(64, 14, -4), Vector3(64, 0, -7.5)],
+	"j_loop": [Vector3(63, 14, 5), Vector3(63, 0, 1.5)],
+	"b_main": [Vector3(33, 16, 4), Vector3(33, 0, -0.5)],
+	"b_maple": [Vector3(35, 16, -36), Vector3(35, 0, -40.5)],
+	"h05": [Vector3(6, 16, -12), Vector3(13, 0, -18)],
+	"curb_n": [Vector3(-8, 1.5, -1.2), Vector3(-5, 0.0, -3.4)],
+	"curb_s": [Vector3(-8, 1.5, 1.2), Vector3(-5, 0.0, 3.4)],
+	"bank_low": [Vector3(-12, 0.5, -2.2), Vector3(-6, 0.1, -3.2)],
+	"cafe_front": [Vector3(-4.0, 1.7, -4.0), Vector3(-7.0, 2.4, -10.4)],
+	"cafe_air": [Vector3(-7.0, 9.0, -2.0), Vector3(-7.0, 1.5, -10.0)],
 	"nwcorner": [Vector3(50.0, 2.4, -22), Vector3(49, 0, -33)],
 	"eastjoin": [Vector3(83, 2.2, -11), Vector3(77, 0, -18.5)],
 	"fallsjoin": [Vector3(42, 2.4, -33), Vector3(49, 0, -42)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
+const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own space (front wall at z 0, inside toward -z)
+	"cafe_in": ["Cafe", Vector3(2.8, 1.65, -0.9), Vector3(-1.2, 1.3, -5.2)],
+	"cafe_counter": ["Cafe", Vector3(-0.6, 1.75, -3.2), Vector3(0.9, 1.6, -5.4)],
+	"cafe_tables": ["Cafe", Vector3(2.9, 1.9, -5.5), Vector3(-2.2, 0.9, -1.8)],
+	"cafe_window": ["Cafe", Vector3(1.2, 1.6, -3.0), Vector3(1.4, 1.5, 0.5)],
+	"cafe_door": ["Cafe", Vector3(-1.05, 1.7, 2.8), Vector3(-1.05, 1.2, -0.5)],
+	"hw_window": ["Hardware", Vector3(0.6, 1.6, -4.2), Vector3(-1.9, 1.4, 0.0)],
+	"hw_signs": ["Hardware", Vector3(1.2, 1.5, -0.8), Vector3(-2.2, 2.6, -2.6)],
+	"hw_back": ["Hardware", Vector3(-0.2, 1.5, -1.0), Vector3(0.6, 2.0, -5.0)],
+	"hw_out": ["Hardware", Vector3(0.0, 1.7, 6.0), Vector3(0.0, 1.6, 0.0)],
+	"po_side": ["Post", Vector3(-1.2, 1.6, -1.6), Vector3(3.5, 1.6, -1.2)],
+	"po_side_out": ["Post", Vector3(7.5, 1.8, -1.2), Vector3(3.5, 1.6, -1.2)],
+	"po_parcels": ["Post", Vector3(1.6, 1.4, -3.6), Vector3(1.95, 1.0, -5.6)],
+	"hw_nails": ["Hardware", Vector3(-0.85, 1.6, -1.3), Vector3(-0.85, 0.75, -2.25)],
+	"hw_ladder": ["Hardware", Vector3(0.6, 1.5, -2.0), Vector3(2.6, 1.2, -2.62)],
+	"hw_register": ["Hardware", Vector3(1.9, 1.6, -4.3), Vector3(1.95, 1.05, -3.35)],
+	"hw_shelf": ["Hardware", Vector3(0.6, 1.7, -2.4), Vector3(-1.4, 1.6, -4.6)],
+	"diner_register": ["Diner", Vector3(-3.2, 1.9, -5.6), Vector3(-3.25, 1.2, -4.6)],
+	"rec_in": ["Records", Vector3(0.2, 1.65, -0.5), Vector3(0.4, 1.3, -4.6)],
+	"rec_left": ["Records", Vector3(0.6, 1.6, -1.2), Vector3(-2.8, 1.5, -2.8)],
+	"rec_counter": ["Records", Vector3(0.3, 1.6, -1.9), Vector3(1.6, 1.4, -4.4)],
+	"rec_door": ["Records", Vector3(0.0, 1.5, -1.5), Vector3(0.0, 0.0, 0.4)],
+	"rec_out": ["Records", Vector3(0.0, 1.7, 5.5), Vector3(0.0, 1.5, 0.0)],
+}
 
 
 func _ready() -> void:
@@ -71,6 +116,18 @@ func run() -> void:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
 			cam.look_at_from_position(w.town.to_global(VIEWS[k][0]), w.town.to_global(VIEWS[k][1]), Vector3.UP)
+			for i in 30:
+				await get_tree().process_frame
+			var path := "%s/town_%s_%d.png" % [dir, k, int(h)]
+			get_viewport().get_texture().get_image().save_png(path)
+			print("QA TOWN saved ", path)
+		for k in SHOP_VIEWS:
+			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
+				continue
+			var shop: Node3D = w.town.find_child(SHOP_VIEWS[k][0], true, false)
+			if shop == null:
+				continue
+			cam.look_at_from_position(shop.to_global(SHOP_VIEWS[k][1]), shop.to_global(SHOP_VIEWS[k][2]), Vector3.UP)
 			for i in 30:
 				await get_tree().process_frame
 			var path := "%s/town_%s_%d.png" % [dir, k, int(h)]

@@ -136,6 +136,10 @@ func _day_k() -> float:
 	return lerpf(1.0, DriveSeed.snow_mult(), clampf((to_local(cam.global_position).z - 25.0) / 35.0, 0.0, 1.0))
 
 
+var _roofed := false   ## the camera is under a town building's ceiling (a shop, the diner, the coffee shop)
+var _roof_t := 0.0
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	_t += dt
@@ -160,6 +164,11 @@ func _process(dt: float) -> void:
 	var outside := false
 	if cam != null:
 		outside = Fire.outside_at(to_local(cam.global_position).x, to_local(cam.global_position).z) or GameState.n.get("doorOpen", false)
+		_roof_t -= dt
+		if _roof_t <= 0.0:   # the near flakes ride with the camera: indoors in town they fell through the shop
+			_roof_t = 0.2
+			_roofed = NpcPrints.under_ceiling(cam.get_world_3d(), cam.global_position, [], false)
+		outside = outside and not _roofed
 	var near := clampf(amt * 0.9, 0.0, 1.0) if outside else 0.0
 	dens = Vector3(near, clampf(amt, 0.0, 1.0), clampf(amt * 1.1, 0.0, 1.0))
 	var fall := 1.0 + s * 0.55

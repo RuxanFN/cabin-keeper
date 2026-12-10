@@ -55,15 +55,15 @@ navigation_mesh = SubResource("navmesh")
 [node name="Street" parent="Nav" instance=ExtResource("2")]
 
 [node name="Inn" parent="Nav" instance=ExtResource("3")]
-position = Vector3(-9, 0.15, 11.3)
+position = Vector3(-9, 0.15, 14.7)
 rotation = Vector3(0, 3.14159, 0)
 
 [node name="Shop" parent="Nav" instance=ExtResource("4")]
-position = Vector3(5, 0.12, 5.8)
+position = Vector3(5, 0.12, 9.2)
 rotation = Vector3(0, 3.14159, 0)
 
 [node name="Player" parent="." instance=ExtResource("5")]
-position = Vector3(2, 0.3, 4.6)
+position = Vector3(2, 0.3, 8.0)
 rotation = Vector3(0, 0.8, 0)
 
 [node name="HUD" parent="." instance=ExtResource("6")]

@@ -206,6 +206,37 @@ func _snow() -> Node:
 	return inn.get_node_or_null("PorchSnow") if inn else null
 
 
+## True under a shop's ceiling mesh (any mesh named *Ceiling*). Hanging lamps and buckets on the way up are passed through.
+func _under_ceiling(x: float, z: float, base: float, skip: Array[RID]) -> bool:
+	return under_ceiling(get_world_3d(), Vector3(x, base + 0.3, z), skip)
+
+
+const SHOP_GD := preload("res://scripts/shop.gd")
+
+
+static func _on_shop(n: Node) -> bool:
+	while n:
+		if n.get_script() == SHOP_GD:
+			return true
+		n = n.get_parent()
+	return false
+
+
+## Is `from` under a building's ceiling (a shop, the post office, the diner)? `porch` false: a porch roof does not count.
+static func under_ceiling(w: World3D, from: Vector3, skip: Array[RID] = [], porch := true) -> bool:
+	for i in 4:
+		var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 7.7)
+		up.exclude = skip
+		var hit := w.direct_space_state.intersect_ray(up)
+		if hit.is_empty():
+			return false
+		var p: Node = (hit.collider as Node).get_parent()
+		if p and String(p.name).contains("Ceiling"):
+			return porch or not String(p.name).contains("Porch")
+		skip.append(hit.rid)
+	return false
+
+
 ## A print at world (x, z): none inside, on bare boards or stones, or where the snow is too thin to hold one.
 func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1.0) -> bool:
 	var d: Variant = kinds.get(kind)
@@ -239,9 +270,11 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 			if b is CollisionObject3D:
 				skip.append((b as CollisionObject3D).get_rid())
 		q.exclude = skip
+		if _under_ceiling(x, z, base, skip.duplicate()):
+			return false   # inside a shop (the hardware store, the post office, the diner): no snow indoors
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
-		if hit.is_empty():
-			return false
+		if hit.is_empty() or _on_shop(hit.collider):
+			return false   # a shop's step, front slab or floor is swept stone and tile, not snow
 		if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # ground snow anywhere (the yard, the road, the town): a real dent
 			SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc)
 			return true
