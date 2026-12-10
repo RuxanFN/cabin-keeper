@@ -414,6 +414,7 @@ func _scatter_scenery() -> void:
 	wildlife.name = "Wildlife"
 	add_child(wildlife)
 	wildlife.setup(self)
+	RoadPeople.add_to(self)   # skiers, dog walkers, the kids' sledding hill (road_people.gd)
 	var d := sc.drifts()
 	print_verbose("road scenery: day %d, %d trees, %d birches, clutter %s" % [DriveSeed.day(), spots[1].size() + spots[2].size() + spots[3].size() + spots[4].size() + spots["Tree_young"].size(), birches.size(), clutter.keys().map(func(k): return "%s %d" % [k, clutter[k].size()])])
 	if d:
@@ -544,7 +545,7 @@ func shot_list() -> Array:
 		["p_rail.png", path[190] + up * 1.4 + path_r(190) * 0.5, path[197] - path_r(197) * 3.5 + up * 0.6, 6.8],
 		["p_poles.png", path[48] + up * 1.8 - path_r(48) * 2.0, path[62] + path_r(62) * 8.0 + up * 4.0, 6.9],
 		["p_bank.png", path[110] + up * 1.2 + path_r(110) * 1.2, path[114] - path_r(114) * 3.2 + up * 0.4, 7.0],
-		] + _wildlife_shots() + _clutter_shots() + [
+		] + _wildlife_shots() + _clutter_shots() + $People.shots() + [
 		["chase_woods.png", null, null, 10.0],
 		["chase_lookout.png", null, null, 17.0],
 		["chase_hare.png", null, null, 21.8],
