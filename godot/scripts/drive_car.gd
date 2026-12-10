@@ -145,6 +145,7 @@ func _ready() -> void:
 	_key = AudioStreamPlayer3D.new()
 	_brk = AudioStreamPlayer3D.new()
 	_brk.stream = load(SND + "brake.wav")
+	_brk.max_db = 8.0   # room above the 3 dB default cap for the quiet recording
 	for p in [_engine, _idle, _one, _key, _brk]:
 		p.bus = "SFX"
 		p.unit_size = 6.0
@@ -175,8 +176,8 @@ func _engine_sound(dt: float) -> void:
 	var want := 1.0 if driving and _engine_on > 0.0 else 0.0
 	_engine_on = move_toward(_engine_on, want, dt * (1.5 if want > 0.0 else 2.5)) if _engine_on > 0.0 or want > 0.0 else 0.0
 	if _brk.playing:
-		var bv := clampf(absf(forward_speed()) / 8.0, 0.0, 1.0) if braking else 0.0
-		_brk.volume_db = move_toward(_brk.volume_db, linear_to_db(maxf(bv * 0.8, 0.001)), dt * (60.0 if bv > 0.0 else 25.0))
+		var bv := (0.6 + 0.4 * clampf(absf(forward_speed()) / 6.0, 0.0, 1.0)) if braking else 0.0   # the recording is quiet: keep it up to the stop
+		_brk.volume_db = move_toward(_brk.volume_db, linear_to_db(maxf(bv * 2.2, 0.001)), dt * (60.0 if bv > 0.0 else 25.0))
 		if _brk.volume_db < -45.0:
 			_brk.stop()
 	if _engine_on <= 0.001:
@@ -490,8 +491,8 @@ func _physics_process(dt: float) -> void:
 		braking = b > BRAKE * 0.6 and absf(v) > 0.3
 		if braking != was:
 			_tail_glow()
-		if braking and not was and absf(v) > 3.0 and not _brk.playing:   # Christian's brake recording (lost in the first-person rework)
-			_brk.volume_db = linear_to_db(0.05)
+		if braking and not was and absf(v) > 2.0 and not _brk.playing:   # Christian's brake recording (lost in the first-person rework)
+			_brk.volume_db = linear_to_db(0.5)
 			_brk.play()
 		var ax := Input.get_axis("right", "left")
 		_steer_in = move_toward(_steer_in, ax, (STEER_IN if absf(ax) > absf(_steer_in) else STEER_OUT) * dt)
