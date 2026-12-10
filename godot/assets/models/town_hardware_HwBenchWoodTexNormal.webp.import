@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://t8imao6jcb3k"
-path="res://.godot/imported/town_hardware_HwBenchWoodTexNormal.webp-4769f770e8e89d23632419e1211b7b4f.ctex"
+path.bptc="res://.godot/imported/town_hardware_HwBenchWoodTexNormal.webp-4769f770e8e89d23632419e1211b7b4f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ad583ee41e2325e0ffd8e26584f87e8f"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_hardware_HwBenchWoodTexNormal.webp"
-dest_files=["res://.godot/imported/town_hardware_HwBenchWoodTexNormal.webp-4769f770e8e89d23632419e1211b7b4f.ctex"]
+dest_files=["res://.godot/imported/town_hardware_HwBenchWoodTexNormal.webp-4769f770e8e89d23632419e1211b7b4f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

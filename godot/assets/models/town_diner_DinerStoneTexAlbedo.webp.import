@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dguh5gau3ptrg"
-path="res://.godot/imported/town_diner_DinerStoneTexAlbedo.webp-d1215e329b31b94811c6d16304b361c9.ctex"
+path.bptc="res://.godot/imported/town_diner_DinerStoneTexAlbedo.webp-d1215e329b31b94811c6d16304b361c9.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fb4c9406285137b0001179fe9cf5e157"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_diner_DinerStoneTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_diner_DinerStoneTexAlbedo.webp-d1215e329b31b94811c6d16304b361c9.ctex"]
+dest_files=["res://.godot/imported/town_diner_DinerStoneTexAlbedo.webp-d1215e329b31b94811c6d16304b361c9.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

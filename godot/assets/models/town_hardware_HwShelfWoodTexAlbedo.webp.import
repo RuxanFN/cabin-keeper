@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2wtcnx11dvoo"
-path="res://.godot/imported/town_hardware_HwShelfWoodTexAlbedo.webp-6f8255c61bb82b39fed7ad35cff09481.ctex"
+path.bptc="res://.godot/imported/town_hardware_HwShelfWoodTexAlbedo.webp-6f8255c61bb82b39fed7ad35cff09481.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "01172442907a70ee3cfef3b956591b57"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_hardware_HwShelfWoodTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_hardware_HwShelfWoodTexAlbedo.webp-6f8255c61bb82b39fed7ad35cff09481.ctex"]
+dest_files=["res://.godot/imported/town_hardware_HwShelfWoodTexAlbedo.webp-6f8255c61bb82b39fed7ad35cff09481.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

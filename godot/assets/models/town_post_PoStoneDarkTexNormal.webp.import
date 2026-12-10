@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://il2l6dpvwwy7"
-path="res://.godot/imported/town_post_PoStoneDarkTexNormal.webp-01ee6e2aeb28b6cb9ce165e7e0744f4b.ctex"
+path.bptc="res://.godot/imported/town_post_PoStoneDarkTexNormal.webp-01ee6e2aeb28b6cb9ce165e7e0744f4b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d844140b3afc624d74e2442aeefbee96"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_post_PoStoneDarkTexNormal.webp"
-dest_files=["res://.godot/imported/town_post_PoStoneDarkTexNormal.webp-01ee6e2aeb28b6cb9ce165e7e0744f4b.ctex"]
+dest_files=["res://.godot/imported/town_post_PoStoneDarkTexNormal.webp-01ee6e2aeb28b6cb9ce165e7e0744f4b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

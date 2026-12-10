@@ -3,28 +3,29 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2vmakak1p5vj"
-path="res://.godot/imported/town_street_AsphaltNormal.webp-7358c49e5b404e8c946b827f86a48005.ctex"
+path.bptc="res://.godot/imported/town_street_AsphaltNormal.webp-7358c49e5b404e8c946b827f86a48005.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "65dc3dd1258e2d72fff27001cc76a626"
+"md5": "e6f8f7e11d32a8127b26ccd0231f5545"
 }
 
 [deps]
 
 source_file="res://assets/models/town_street_AsphaltNormal.webp"
-dest_files=["res://.godot/imported/town_street_AsphaltNormal.webp-7358c49e5b404e8c946b827f86a48005.ctex"]
+dest_files=["res://.godot/imported/town_street_AsphaltNormal.webp-7358c49e5b404e8c946b827f86a48005.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

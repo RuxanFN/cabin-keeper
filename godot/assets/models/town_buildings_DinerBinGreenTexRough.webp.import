@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpwdrq6j5cd62"
-path="res://.godot/imported/town_buildings_DinerBinGreenTexRough.webp-e999c270e5a23cb708d03b7ee6b78b97.ctex"
+path.bptc="res://.godot/imported/town_buildings_DinerBinGreenTexRough.webp-e999c270e5a23cb708d03b7ee6b78b97.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dc1fe8a462ed9e563c134da2a2c83203"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_buildings_DinerBinGreenTexRough.webp"
-dest_files=["res://.godot/imported/town_buildings_DinerBinGreenTexRough.webp-e999c270e5a23cb708d03b7ee6b78b97.ctex"]
+dest_files=["res://.godot/imported/town_buildings_DinerBinGreenTexRough.webp-e999c270e5a23cb708d03b7ee6b78b97.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

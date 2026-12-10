@@ -34,6 +34,9 @@ var _tasks := {}               ## path -> WorkerThreadPool task instancing it
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
 var _town_in: Node3D = null    ## the town while its pieces go in; `town` once all are
 var keep_town := false         ## tools/qa_town.gd: never dropped, though the car stays by the inn
+var _town_res: PackedScene = null   ## kept loaded after the first trip: streaming it again only re-instances
+var _asleep: Array = []      ## the town's plain static bodies, added switched off, still to switch on (_feed)
+var _prefetched := false   ## the town was built off-tree while the car was still by the inn
 var _fading: Array = []        ## [geometry instances, start ms] fading in
 
 # autopilot (checks and road shots): the whole way from where the car starts to the town's bay
@@ -65,6 +68,7 @@ func _init(car_: VehicleBody3D, player_: CharacterBody3D) -> void:
 
 func _ready() -> void:
 	_scene = get_tree().current_scene
+	CarRadio.warm()
 	if "--road" in args:   # the road is needed right away: the car starts on it
 		_add_zone(ROAD, (load(ROAD) as PackedScene).instantiate())
 		var a: Vector3 = road.tangent(road.path_s[0] + 9.0)
@@ -108,6 +112,8 @@ func _instance_on_thread(p: String, packed: PackedScene) -> void:
 		if n.get_script() == SOLID or (n.get_script() and n.get_script().get_base_script() == SOLID):   # shop.gd too
 			SOLID.build(n)
 			n.prebuilt = true
+	if SOLID.misses:
+		print("world: %d collider shapes so far were not in data/colliders.res and were read back from the GPU (a stall): rebake it (static_collision.gd)" % SOLID.misses)
 	if p == TOWN:   # added a few pieces a frame (_feed): the whole street at once was a 140 ms hitch
 		var pieces: Array = []
 		_split(z, pieces)
@@ -132,10 +138,19 @@ func _feed() -> void:
 	var t0 := Time.get_ticks_usec()
 	while not _pieces.is_empty() and Time.get_ticks_usec() - t0 < FEED_US:
 		var pc: Array = _pieces.pop_front()
+		for b in pc[1].find_children("*", "StaticBody3D", true, false) + ([pc[1]] if pc[1] is StaticBody3D else []):
+			if b.get_script() == null:   # joining Jolt's world costs a trimesh about 0.6 us a triangle (the diner's 105k: 68 ms): switched on a few a frame below
+				b.process_mode = Node.PROCESS_MODE_DISABLED
+				_asleep.append(b)
 		pc[0].add_child(pc[1])
 		pc[1].owner = pc[2]
 		_fade_in(pc[1])
-	if _pieces.is_empty():
+	t0 = Time.get_ticks_usec()
+	while _pieces.is_empty() and not _asleep.is_empty() and Time.get_ticks_usec() - t0 < FEED_US:
+		var b: Node = _asleep.pop_front()
+		if is_instance_valid(b):
+			b.process_mode = Node.PROCESS_MODE_INHERIT
+	if _pieces.is_empty() and _asleep.is_empty():
 		town = _town_in
 		print("world: the town is all in at %.1f s" % (Time.get_ticks_msec() / 1000.0))
 
@@ -177,6 +192,11 @@ func _fade_step() -> void:
 			_fading.remove_at(i)
 
 
+## Past TOWN_LOAD, or a QA run that keeps it: the prepared town goes into the tree (fed in pieces, _feed).
+func _town_wanted() -> bool:
+	return keep_town or (road != null and road.progress(car.global_position) > TOWN_LOAD)
+
+
 func _drop_zone(p: String) -> void:
 	if p == TOWN and town:
 		town.queue_free()
@@ -197,22 +217,28 @@ func _process(_dt: float) -> void:
 	_last_us = now
 	if "--hour" in args:   # e.g. `-- --road --shots <dir> --hour 15`: the sky held at that hour (NightClock.sky_hour, 20 is 8 PM)
 		NightClock.hold = float(args[args.find("--hour") + 1])
-	if not _pieces.is_empty():
+	if not _pieces.is_empty() or not _asleep.is_empty():
 		_feed()
 	_fade_step()
 	for p in _pending.keys():
 		if _pending[p] == "loading" and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
 			_pending[p] = "instancing"
-			_tasks[p] = WorkerThreadPool.add_task(_instance_on_thread.bind(p, ResourceLoader.load_threaded_get(p)))
+			var packed := ResourceLoader.load_threaded_get(p) as PackedScene
+			if p == TOWN:
+				_town_res = packed
+			_tasks[p] = WorkerThreadPool.add_task(_instance_on_thread.bind(p, packed))
 		elif _pending[p] == "instancing" and WorkerThreadPool.is_task_completed(_tasks[p]):
 			WorkerThreadPool.wait_for_task_completion(_tasks.get(p))
 			_tasks.erase(p)
+			_pending[p] = "ready"
+		elif _pending[p] == "ready" and (p != TOWN or _town_wanted()):
 			_add_zone(p, _built[p])
 			_built.erase(p)
 			break   # one zone a frame
 	if road:   # the town streams in past about half the road and goes again back by the inn
 		var f: float = road.progress(car.global_position)
-		if f > TOWN_LOAD and not _town_in:
+		if not _town_in and (f > TOWN_LOAD or not _prefetched):
+			_prefetched = true   # the first time right away, by the inn: loading and dressing it stalls the main thread (RenderingServer syncs) for up to 300 ms, so that happens on the inn's first seconds, not on the road
 			_stream(TOWN)
 		elif f < TOWN_DROP and town and not keep_town:
 			_drop_zone(TOWN)
