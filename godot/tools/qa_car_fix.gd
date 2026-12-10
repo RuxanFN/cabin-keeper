@@ -102,14 +102,96 @@ func _run() -> void:
 		print("SOFTLOCK: the car does not drive after the fix")
 
 
-## Whatever fix is open: the timing bar (E in the notch) or the repair panel (its own solver).
+## The repair panel worked with real mouse events (motion and left button, through Input like a player's mouse), so
+## a job that only qa_solve could finish shows up as STUCK. `--qa-solve` keeps the old shortcut.
 func _solve() -> void:
-	for i in 600:
-		var r: CarRepair = car.trip.repair
-		if r == null:
-			return
-		r.qa_solve()
-		while car.trip.repair != null:
-			await get_tree().process_frame
+	var r: CarRepair = car.trip.repair
+	if r == null:
 		return
-	print("SOFTLOCK: the fix never finished")
+	if "--qa-solve" in OS.get_cmdline_user_args():
+		r.qa_solve()
+	else:
+		await _mouse_solve(r)
+	for i in 400:
+		if car.trip.repair == null:
+			return
+		await get_tree().process_frame
+	print("SOFTLOCK: the fix never finished (left: %s)" % [r._left()])
+
+
+func _scr(r: CarRepair, p: Vector2) -> Vector2:
+	return r._o + p * r._s
+
+
+func _move(r: CarRepair, p: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = _scr(r, p)
+	e.global_position = e.position
+	Input.warp_mouse(e.position)
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _btn(r: CarRepair, p: Vector2, down: bool) -> void:
+	await _move(r, p)
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = _scr(r, p)
+	e.global_position = e.position
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if "--qa-dbg" in OS.get_cmdline_user_args():
+		print("QA dbg want %s m %s down %s hover %s rect %s vp %s %s" % [p, r._m, r._down, r.get_viewport().gui_get_hovered_control(), r.get_global_rect(), r.get_viewport(), get_viewport()])
+
+
+func _mouse_solve(r: CarRepair) -> void:
+	for tries in 8:
+		var j := r._current()
+		if j == "":
+			return
+		print("QA mouse job ", j)
+		match j:
+			"leads":
+				for i in r.state.loose.keys():
+					await _btn(r, r.state.loose[i], true)
+					for k in 10:
+						await _move(r, r.state.loose[i].lerp(CarRepair.PLUGS[i] + Vector2(1, 0), (k + 1) / 10.0))
+					await _btn(r, CarRepair.PLUGS[i] + Vector2(1, 0), false)
+			"battery":
+				var t := r._term()
+				await _btn(r, t, true)
+				for k in 400:
+					if "battery" in r.state.fixed:
+						break
+					await _move(r, t + Vector2(4.0 * sin(k * 0.9), 2.0 * cos(k * 1.3)))
+				await _btn(r, t, false)
+			"fuel":
+				var f: Vector2 = CarRepair.FUEL[1]
+				await _btn(r, f, true)
+				for k in 600:
+					if "fuel" in r.state.fixed:
+						break
+					await get_tree().process_frame
+				await _btn(r, f, false)
+			"belt":
+				await _btn(r, r._alt(), true)
+				var a := CarRepair.ALT0 + Vector2(0.76 * CarRepair.ALT_RUN, 0)
+				for k in 10:
+					await _move(r, CarRepair.ALT0.lerp(a, (k + 1) / 10.0))
+				await _btn(r, a, false)
+			"key":
+				await _btn(r, r._key_at(), true)
+				for k in 600:
+					if r._crank >= 0.72:
+						break
+					await get_tree().process_frame
+				await _btn(r, r._key_at(), false)
+			_:
+				print("QA mouse: no solver for ", j)
+				return
+		if j not in r.state.fixed:
+			print("STUCK: job %s not fixed by the mouse" % j)
+		await get_tree().create_timer(0.2).timeout

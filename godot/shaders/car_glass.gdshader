@@ -142,7 +142,6 @@ void fragment() {
 	float reach_f = frost * (0.07 + 0.6 * corner) * (0.55 + 0.9 * fn);
 	float fr = smoothstep(reach_f, reach_f * 0.35, edge) * frost * (0.55 + 0.45 * fn) * (1.0 - cover);
 	vec3 frost_col = vec3(0.86, 0.91, 0.97);
-	float sparkle = step(0.988, hash(floor(m * 900.0))) * packed;
 	float mottle = mottle_at(m);
 
 	if (!FRONT_FACING) {
@@ -190,8 +189,8 @@ void fragment() {
 		col = mix(col, pack_col, packed);
 		ALBEDO = mix(mix(mix(glass, slush_col, veil * 0.5), col, cover), frost_col, fr);
 		NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), bump * 0.5 + 0.5, cover);
-		ROUGHNESS = mix(mix(0.05, 0.015, wet), mix(0.6, 0.85, packed) - sparkle * 0.5, max(cover, fr));
-		SPECULAR = mix(mix(0.6, 0.8, film * streaks), 0.35 + sparkle, cover);
+		ROUGHNESS = mix(mix(0.05, 0.015, wet), mix(0.6, 0.85, packed), max(cover, fr));
+		SPECULAR = mix(mix(0.6, 0.8, film * streaks), 0.25, cover);
 		ALPHA = mix(0.62, 1.0, max(max(cover * (0.7 + 0.3 * packed), fr * 0.8), veil * 0.35));   // the bare glass is as see-through as the model's CarGlass
 	}
 	METALLIC = 0.0;

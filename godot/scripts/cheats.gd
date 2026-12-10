@@ -16,6 +16,7 @@ const LIST := [
 	["soup", "Pot of food, ready", true],
 	["guests", "Guests knock now", true],
 	["frost", "Frost the windows", true],
+	["stall", "Break down the car", true],
 	["spawn", "Spawn a visitor", true],      # a regular traveler or a porch visitor (the named residents are not in the list yet)
 	["morning", "Skip to morning", true],
 	["night", "Jump to night", true],
@@ -301,6 +302,16 @@ func _press(id: String) -> void:
 				for x in gm.guests:
 					if x.state == "none":
 						x.knock_at = gm.now
+		"stall":   # the keeper's car stalls now (car_trip.gd), whatever the hour or the once-a-night rule
+			var car := get_tree().get_first_node_in_group("player_car")
+			if car == null:
+				_coins.text = "No car here."
+			elif car.trip.stalled:
+				_coins.text = "She's already stalled. E on the hood."
+			else:
+				car.trip.start_stall()
+				_coins.text = "The engine's dead. E on the hood to fix it."
+			return
 		"spawn":
 			_coins.text = _spawn()
 			return

@@ -130,7 +130,7 @@ func _ready() -> void:
 	for i in 46:
 		_flakes.append({"p": Vector2(randf() * BAY_W, randf() * H), "v": randf_range(9.0, 22.0), "d": randf() * TAU, "big": randf() < 0.2})
 	_layout()
-	resized.connect(_layout)
+	get_viewport().size_changed.connect(_layout)
 	Sfx.play("creak", at, 0.4, 1.2)
 
 
@@ -158,6 +158,8 @@ static func new_state(m: String) -> Dictionary:
 
 func _layout() -> void:
 	var vs := get_viewport_rect().size
+	position = Vector2.ZERO   # under a CanvasLayer the anchors gave a 0x0 rect, so no mouse event ever reached it
+	size = vs
 	_s = maxf(1.0, floorf(minf((vs.x - 40.0) / W, (vs.y - 110.0) / H)))
 	_o = ((vs - Vector2(W, H) * _s) / 2.0).floor() + Vector2(0, 10)
 

@@ -5,9 +5,10 @@ extends Node
 ## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (fixed under the hood) and a flat (fixed at the spare on the back), each with
 ## a pixel repair minigame worked with the mouse (car_repair.gd). Esc steps away from one and keeps its progress, and
 ## finishing shuts the hood for you, so a breakdown never leaves you stuck. A night has at most one stall. Breakdowns
-## never happen in check, parity or screenshot runs; `-- --car-trouble flat|stall|door` forces one to try it out.
+## never happen in check, parity or screenshot runs; `-- --car-trouble flat|stall|door` forces one to try it out, and
+## the F9 cheat "Break down the car" stalls her on the spot.
 
-const STALL_CHANCE := 0.12      ## on getting in at night
+const STALL_CHANCE := 0.04      ## on getting in at night (was .12: it came up too often)
 const FLAT_CHANCE := 0.10       ## per drive, after FLAT_AFTER seconds of driving
 const FLAT_AFTER := Vector2(25, 70)
 const DOOR_CHANCE := 0.35       ## once a night, at night

@@ -28,11 +28,11 @@ void fragment() {
 	vec2 uv = (cpos.xz - box.xy) / box.zw;
 	float k = texture(brushed, uv).r;
 	float n = noise(cpos.xz * 38.0) * 0.6 + noise(cpos.xz * 9.0) * 0.4;
-	float crumb = step(0.97, hash(floor(cpos.xz * 90.0))) * 0.6;
+	// crumbs only where it was swept, on 3 cm cells (finer cells and a per-texel sparkle shimmered like glitter)
+	float crumb = step(0.95, hash(floor(cpos.xz * 32.0))) * 0.6 * step(k, 0.6);
 	if (k + (n - 0.5) * 0.35 + crumb < 0.42) discard;
-	float sparkle = step(0.992, hash(floor(cpos.xz * 160.0 + cpos.y * 40.0)));
 	ALBEDO = albedo * (0.94 + 0.06 * n);
-	ROUGHNESS = roughness;
-	SPECULAR = 0.4 + sparkle * 0.6;
-	EMISSION = vec3(0.04, 0.05, 0.07) + albedo * sparkle * 0.25;
+	ROUGHNESS = max(roughness, 0.9);
+	SPECULAR = 0.25;
+	EMISSION = vec3(0.04, 0.05, 0.07);
 }
