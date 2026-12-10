@@ -174,6 +174,10 @@ func _ready() -> void:
 		await get_tree().create_timer(3.0).timeout
 		_spots()
 		return
+	if "--perf-draw" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(3.0).timeout
+		_draw_split()
+		return
 	await get_tree().create_timer(3.0).timeout
 	var cols := get_tree().root.find_children("*", "CollisionShape3D", true, false)
 	var tris := 0
@@ -260,3 +264,73 @@ func _wall_cost(p: CharacterBody3D, spot: Vector3, toward: Vector3) -> void:
 	for i in 5:
 		p.move_and_slide()
 	print("PERF move_and_slide x5: %.1f ms" % [(Time.get_ticks_usec() - t0) / 1000.0])
+
+
+## `--perf-draw`: at two spots, hide each part of the scene in turn (the scene's children, the inn's, the streamed zones', and
+## each shadowed light) and print how many draw calls it was costing. Biggest first.
+func _draw_split() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
+	var scene := get_tree().current_scene
+	var parts: Array = []
+	for c in scene.get_children():
+		if c.name == "Inn" or c.name == "World":
+			parts.append_array(c.get_children())
+			for z in c.get_children():
+				if z.name in ["MountainRoad", "Town"]:
+					parts.append_array(z.get_children())
+		else:
+			parts.append(c)
+	for l in scene.find_children("*", "Light3D", true, false):
+		if l.shadow_enabled:
+			parts.append(l)
+	for path in ["World/MountainRoad/Vista", "World/MountainRoad/Trees", "Inn/Model", "Inn/Forest"]:
+		var root := scene.get_node_or_null(path)
+		if root == null:
+			continue
+		var mis := 0
+		var mms := 0
+		var surf := 0
+		var shad := 0
+		var big := 0
+		for g in root.find_children("*", "GeometryInstance3D", true, false):
+			var mesh: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null)
+			if mesh == null or not g.is_visible_in_tree():
+				continue
+			if g is MeshInstance3D: mis += 1
+			else: mms += 1
+			surf += mesh.get_surface_count()
+			if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: shad += 1
+			if g.get_aabb().size.length() > 60.0: big += 1
+		print("PERF parts %s: meshes %d multimeshes %d surfaces %d shadow-casting %d over 60 m %d" % [path, mis, mms, surf, shad, big])
+	for sp in [SPOTS[0], SPOTS[3]]:
+		NightClock.hold = sp[4]
+		p.global_position = sp[1]
+		p.rotation.y = sp[2]
+		p.velocity = Vector3.ZERO
+		await get_tree().create_timer(2.0).timeout
+		var base := await _calls()
+		var rows: Array = []
+		for n in parts:
+			if not (n is Node3D) or not n.visible or not is_instance_valid(n):
+				continue
+			n.visible = false
+			var c := await _calls()
+			n.visible = true
+			if base - c > 30:
+				rows.append([base - c, str(scene.get_path_to(n))])
+		rows.sort_custom(func(a, b): return a[0] > b[0])
+		print("PERF draw at %s: %d calls" % [sp[0], base])
+		for r in rows.slice(0, 18):
+			print("PERF draw   -%5d %s" % r)
+	get_tree().quit(0)
+
+
+func _calls() -> int:
+	for i in 3:
+		await get_tree().process_frame
+	var sum := 0
+	for i in 8:
+		await get_tree().process_frame
+		sum += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	return sum / 8
