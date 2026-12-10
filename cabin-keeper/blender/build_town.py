@@ -284,28 +284,8 @@ for s in (-1, 1):
         walk_strip('Sidewalk', x, a_, b_, s, .15, WALK, st)
     for a_, b_ in ([(-L / 2, L / 2)] if s < 0 else [(-L / 2, GROUND_GAP[0]), (GROUND_GAP[1], L / 2)]):
         put(box('Ground', (b_ - a_, 10 + PK, .12), (x + (a_ + b_) / 2, s * (10.8 + PK / 2), .06), SNOW), st)   # from the kerb out: under the walk where it narrows
-    # snow in the gutter, packed against the kerb (thin on the parking side, deeper on the far side)
-    sv2, sf2 = [], []
-    cols_ = [c for c in np.arange(-L / 2, L / 2 + .01, .5)]
-    for c in cols_:   # snow packed into the gutter against the kerb: a lumpy wedge, open over the drains
-        dd = min([abs(c - d) for d, sd in DRAINS if sd == s] + [9.0])
-        f = float(np.clip((dd - .45) / 1.2, 0, 1)); f = f * f * (3 - 2 * f)   # the wedge thins to nothing at a drain: no hard slab end
-        if s > 0 and in_gap(c, .5): f = 0.0
-        h = f * ((.07 if s < 0 else .12) + .06 * vnz(c * 1.9, s) + .03 * rr.random())
-        w = f * (.18 + .12 * max(0.0, vnz(c * .7, s + 2)))
-        kk = ke(c); sv2 += [(x + c, s * (kk - w - .06), crown(c, kk - w - .06) + .002), (x + c, s * (kk - w * .45), -.03 + h * .8), (x + c, s * kk, -.035 + h)]
-    for c in range(len(cols_) - 1):
-        if near_drain((cols_[c] + cols_[c + 1]) / 2, s, .6) or (s > 0 and in_gap((cols_[c] + cols_[c + 1]) / 2, .3)): continue   # clear over the drains and the side roads
-        for r_ in range(2):
-            a_ = c * 3 + r_; f_ = (a_, a_ + 3, a_ + 4, a_ + 1); sf2.append(f_ if s < 0 else f_[::-1])
-    put(poly('GutterSnow', sv2, sf2, SNOW), st)
-    # plowed banks along the far curb only, so the parking bays stay clear on the shop side
-    if s > 0:
-        put(blob('Bank', [{'co': (x - L / 2 + .8 + k * 1.3, s * (ke(-L / 2 + .8 + k * 1.3) - .22), .0), 'r': .3 + .06 * ((k * 7) % 3), 'size': (2.2, .7, .55)} for k in range(30)
-                          if not near_drain(-L / 2 + .8 + k * 1.3, s, 1.1) and not in_gap(-L / 2 + .8 + k * 1.3, 1.4)], SNOW, res=.06, ratio=.5), st)   # inside the kerb face (y 3.2): nothing pokes out over it
-    else:
-        put(blob('Bank', [{'co': (x + sx * (L / 2 - .8 - k * 1.2), s * (ke(sx * (L / 2 - .8 - k * 1.2)) - .22), .0), 'r': .26 + .05 * (k % 2), 'size': (2.0, .7, .55)}
-                          for sx in (-1, 1) for k in range(3)], SNOW, res=.06, ratio=.5), st)
+    # no snow in the gutters or along the kerbs (Christian): the parking stalls run along both kerbs and the heaps blocked the car
+    for c in np.arange(-L / 2, L / 2 + .01, .5): rr.random()   # the draws the gutter snow made, so the shelves' stock below stays the same
     if s > 0: put(blob('WalkDrift', [{'co': (x - L / 2 + 1 + k * 2.6, s * (ke(-L / 2 + 1 + k * 2.6) + 2.65), .15), 'r': .22 + .06 * ((k * 5) % 3), 'size': (2.6, 1.0, .45)} for k in range(15) if not in_gap(-L / 2 + 1 + k * 2.6, 1.6)], SNOW, res=.05, ratio=.5), st)
 # manhole covers, flush with the crown (tilted to its slope): a cast ring, cross bars and a lifting slot
 BARS = mat('IronWorn', 0x6E7076, .35)   # the raised pattern is polished by tyres
