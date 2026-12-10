@@ -131,7 +131,7 @@ func _process(dt: float) -> void:
 		_t -= PERIOD * 0.5
 		_flash(not blink_on)
 	# the stalk cancels itself: the wheel went round the way you signalled, then came back
-	var s: float = car.steering / car.STEER_MAX * -signal_dir   # steering + is left
+	var s: float = car.wheel * -signal_dir   # the wheel, + is left
 	if s > ARM:
 		_armed = true
 	elif _armed and s < CANCEL:

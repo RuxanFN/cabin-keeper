@@ -1,7 +1,7 @@
 extends Node
 ## `--check` for the keeper's car (drive_car.gd) on a flat test pad far below the world: full throttle reaches a good pace
-## with the wheels spinning at road speed; full lock at speed leans the body and lets the tail step out a little but never
-## spins or tips it; a hard stop dips the nose. Then the car's parts (PR 147): the hood opens and blocks driving, lights
+## with the wheels spinning at road speed; full lock at speed leans the body, the tail slides a little at most and it never
+## spins or tips; a hard stop dips the nose. Then the car's parts (PR 147): the hood opens and blocks driving, lights
 ## follow the weather, the wipers clear snow off the glass, crates go up on the roof and come down, the name fits the
 ## plate, the horn sends an animal off the road, a stall and a flat are each fixed with the timing bar, the radio
 ## cycles to off, and a frozen door gives on the second try. Called by main.gd after the sky check; run() returns "" or
@@ -91,7 +91,7 @@ func _drive() -> String:
 		return "the rear-view mirror is missing or not rendering from the driver's seat"
 	if _max_roll < 2.0:
 		return "the body leaned only %.1f degrees on full lock at speed" % _max_roll
-	if _max_slip < 2.0 or _max_slip > 35.0:
+	if _max_slip < 0.4 or _max_slip > 35.0:   # the stability assist (drive_car._catch_slide) keeps it planted: a degree or so, never a spin
 		return "the tail slip on full lock was %.1f degrees (wanted a little, never a spin)" % _max_slip
 	await _secs(3.0)
 	Input.action_release("forward")

@@ -41,6 +41,10 @@ func _ready() -> void:
 	if zone:
 		return   # shortcut: the streamed-in town has no guest cars yet (car.gd and the bays assume the street at the origin); the town PRs add them
 	var a := OS.get_cmdline_user_args()
+	if "--drive-lab" in a:   # tools/drive_lab.gd: the car's handling in numbers
+		get_tree().get_first_node_in_group("player").process_mode = Node.PROCESS_MODE_DISABLED
+		load("res://tools/drive_lab.gd").new().run(self)
+		return
 	if "--road" in a or "--inn" in a or "--world" in a:   # these start in the seamless world, whose root is the mountain inn
 		get_tree().change_scene_to_file.call_deferred("res://scenes/mountain_inn.tscn")
 		return

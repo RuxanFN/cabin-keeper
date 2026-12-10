@@ -15,6 +15,8 @@ func _physics_process(_dt: float) -> void:
 	if _steer != null and _car != null:
 		_car.steering = _steer
 		_car.steer_prev = _steer
+		_car.wheel = _steer / _car.STEER_MAX   # the cabin draws the driver's wheel
+		_car.wheel_prev = _car.wheel
 
 
 func _snap(name: String) -> void:
@@ -34,7 +36,7 @@ func _snap(name: String) -> void:
 	_sheet.blit_rect(img, Rect2i(0, 0, 640, 360), Vector2i((_n % 3) * 640, (_n / 3) * 360))
 	_n += 1
 	print("saved %s  v %.1f m/s  steer %.2f  wheel %.0f deg  speed dial %.2f  fuel %.2f  head %s  frost %.2f mist %.2f" % [name,
-		car.forward_speed(), car.steering, rad_to_deg(car.steering / car.STEER_MAX * CarCockpit.WHEEL_TURN), ck._speed_k, ck._fuel_k,
+		car.forward_speed(), car.steering, rad_to_deg(car.wheel * CarCockpit.WHEEL_TURN), ck._speed_k, ck._fuel_k,
 		ck._head, ck.frost, ck.mist])
 	print("  fan snow %.2f  rest of glass %.2f  strokes %d  wiping %s" % [car.parts.fresh, car.parts.glass_snow, car.parts.strokes, car.parts.wiping])
 	if ck.driver:

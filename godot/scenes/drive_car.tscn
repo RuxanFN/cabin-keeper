@@ -49,8 +49,8 @@ wheel_friction_slip = 1.6
 suspension_travel = 0.26
 suspension_stiffness = 14.0
 suspension_max_force = 14000.0
-damping_compression = 1.0
-damping_relaxation = 1.5
+damping_compression = 1.7
+damping_relaxation = 2.3
 
 [node name="FR" type="VehicleWheel3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.41, -1.2)
@@ -63,8 +63,8 @@ wheel_friction_slip = 1.6
 suspension_travel = 0.26
 suspension_stiffness = 14.0
 suspension_max_force = 14000.0
-damping_compression = 1.0
-damping_relaxation = 1.5
+damping_compression = 1.7
+damping_relaxation = 2.3
 
 [node name="BL" type="VehicleWheel3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0.41, 1.2)
@@ -77,8 +77,8 @@ wheel_friction_slip = 1.25
 suspension_travel = 0.26
 suspension_stiffness = 14.0
 suspension_max_force = 14000.0
-damping_compression = 1.0
-damping_relaxation = 1.5
+damping_compression = 1.7
+damping_relaxation = 2.3
 
 [node name="BR" type="VehicleWheel3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 0.41, 1.2)
@@ -91,8 +91,8 @@ wheel_friction_slip = 1.25
 suspension_travel = 0.26
 suspension_stiffness = 14.0
 suspension_max_force = 14000.0
-damping_compression = 1.0
-damping_relaxation = 1.5
+damping_compression = 1.7
+damping_relaxation = 2.3
 
 [node name="HeadlightL" type="SpotLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.9962, 0.0872, 0, -0.0872, 0.9962, -0.56, 0.71, -1.98)

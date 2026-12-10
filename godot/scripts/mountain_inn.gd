@@ -144,6 +144,21 @@ func _ready() -> void:
 		if "--decorated" in args:   # port PR 19: the decorated cabin
 			shots.shots = Decor.shots()
 		add_child(shots)
+	if "--snow-shots" in args:   # the falling snow: lamplight, streaks, eddies, wisps (`--event blizzard` for the storm)
+		if "--event" in args:   # after the night has set up its own
+			var ev: String = args[args.find("--event") + 1]
+			get_tree().create_timer(0.5).timeout.connect(func(): GameState.n["event"] = ev)
+		var ss: Node = load("res://tools/shots.gd").new()
+		ss.dir = args[args.find("--snow-shots") + 1]
+		ss.shots = [
+			["snow_yard.png", Vector3(9, 1.7, 17), Vector3(1, 2.0, 4), 4.0],
+			["snow_lamp.png", Vector3(4.5, 1.7, 7.5), Vector3(2.85, 1.9, 4.4), 5.0],
+			["snow_porch.png", Vector3(-2.5, 1.7, 9.5), Vector3(2, 1.4, 3.5), 6.0],
+			["snow_corner.png", Vector3(8.5, 1.8, 7.0), Vector3(4.6, 2.5, 2.0), 7.0],
+			["snow_ground.png", Vector3(-6, 0.9, 12), Vector3(0, 0.2, 6), 8.0],
+			["snow_car.png", BAY + Vector3(-4.5, 1.4, 4), BAY + Vector3(0, 0.7, 0), 9.0],
+		]
+		add_child(ss)
 	if "--chop-shots" in args:   # the axe, the pad and the log splitting (tools/chop_shots.gd)
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
