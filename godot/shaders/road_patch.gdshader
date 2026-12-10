@@ -37,21 +37,21 @@ void fragment() {
 		METALLIC = 0.35;
 		SPECULAR = 0.9;
 		EMISSION = vec3(0.6, 0.75, 1.0) * spark * 0.35;
-		ALPHA = inside * mix(0.5, 0.8, max(crack * 0.5, frost));
+		ALPHA = inside * mix(0.3, 0.75, max(crack * 0.5, frost));   // faint: a dark glossy sheet reads as water
 	} else if (kind == 1) {
 		float lump = fbm(w * 3.2 + seed);
 		float rut = 1.0 - smoothstep(0.08, 0.28, abs(abs(q.x) - 0.5));   // two tyre ruts along the patch
 		float thick = clamp(lump * 1.2 - rut * 0.55, 0.0, 1.0) * inside;
-		vec3 wet = vec3(0.36, 0.34, 0.32);
+		vec3 wet = vec3(0.52, 0.52, 0.53);   // packed grey snow, never dark: dark and glossy read as a puddle
 		vec3 snow = vec3(0.78, 0.8, 0.83);
-		ALBEDO = mix(wet, snow, smoothstep(0.35, 0.8, thick)) * (0.9 + 0.1 * noise(w * 18.0));
-		ROUGHNESS = mix(0.15, 0.85, thick);
-		SPECULAR = 0.5;
+		ALBEDO = mix(wet, snow, smoothstep(0.15, 0.6, thick)) * (0.9 + 0.1 * noise(w * 18.0));
+		ROUGHNESS = mix(0.7, 0.95, thick);
+		SPECULAR = 0.25;
 		float e = 0.04;
 		float dx = fbm((w + vec2(e, 0)) * 3.2 + seed) - lump;
 		float dy = fbm((w + vec2(0, e)) * 3.2 + seed) - lump;
 		NORMAL_MAP = normalize(vec3(-dx * 6.0, -dy * 6.0, 1.0)) * 0.5 + 0.5;
-		ALPHA = inside * mix(0.7, 1.0, thick);
+		ALPHA = inside * mix(0.85, 1.0, thick);
 	} else {
 		float r = length(q - wake_at);
 		float rings = sin(r * 40.0 - TIME * 9.0) * exp(-r * 3.0) * wake;

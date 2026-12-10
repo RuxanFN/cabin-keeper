@@ -48,7 +48,7 @@ const ENTER_T := 1.1             ## s for the camera to climb in (the door's ope
 const LEAVE_T := 0.8
 const TRACK_STEP := 0.2         ## m a tyre rolls between presses into the snow (each presses the whole way from the last)
 const PUFF_TINT := [Color("C3C8D0"), Color("4A5368")]   ## exhaust puffs by day and after dusk (unshaded: white ones glowed like lamps at night)
-const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine loop, ignition, brake, door open and close
+const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine and idle loops, ignition, brake, door and hood
 
 var driving := false
 var player: Node3D = null
@@ -79,7 +79,8 @@ var view_fp := true            ## from the driver's seat (V swaps to the chase c
 var _blend := {}               ## the camera on its way in or out: {from, t, len, via (car-local or null), out}
 var lights_on := false
 var drive_k := 1.0             ## a stall makes it 0, a flat tyre less than 1
-var _engine: AudioStreamPlayer3D   ## the putter, pitched with the revs
+var _engine: AudioStreamPlayer3D   ## the cruise, pitched with the revs
+var _idle: AudioStreamPlayer3D     ## the idle, under the cruise at a standstill
 var _one: AudioStreamPlayer3D      ## the doors
 var _key: AudioStreamPlayer3D      ## the ignition
 var _brk: AudioStreamPlayer3D      ## the brakes, faded out when you let go
@@ -138,21 +139,27 @@ func _ready() -> void:
 			pf.emitting = false
 			ex.add_child(pf)
 			_puffs.append(pf)
-	_engine = AudioStreamPlayer3D.new()
-	var st := load(SND + "engine.wav") as AudioStreamWAV
-	if st:
-		st = st.duplicate()
-		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		st.loop_end = roundi(st.get_length() * st.mix_rate)
-	_engine.stream = st
+	_engine = _looped("engine")
+	_idle = _looped("idle")
 	_one = AudioStreamPlayer3D.new()
 	_key = AudioStreamPlayer3D.new()
 	_brk = AudioStreamPlayer3D.new()
 	_brk.stream = load(SND + "brake.wav")
-	for p in [_engine, _one, _key, _brk]:
+	for p in [_engine, _idle, _one, _key, _brk]:
 		p.bus = "SFX"
 		p.unit_size = 6.0
 		add_child(p)
+
+
+func _looped(n: String) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	var st := load(SND + n + ".wav") as AudioStreamWAV
+	if st:
+		st = st.duplicate()
+		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		st.loop_end = roundi(st.get_length() * st.mix_rate)
+	p.stream = st
+	return p
 
 
 func _sound(n: String, db := 0.0, p: AudioStreamPlayer3D = null) -> void:
@@ -175,18 +182,24 @@ func _engine_sound(dt: float) -> void:
 	if _engine_on <= 0.001:
 		if _engine.playing:
 			_engine.stop()
+			_idle.stop()
 		for pf in _puffs:
 			pf.emitting = false
 		return
 	if not _engine.playing:
 		_engine.play()
+		_idle.play(randf() * 10.0)   # a different stretch of the 12 s idle each start
 	var thr := Input.get_action_strength("forward") if driving else 0.0
-	_engine.pitch_scale = 0.78 + rpm * 0.42
+	_engine.pitch_scale = 0.8 + rpm * 0.45
+	_idle.pitch_scale = 1.0 + rpm * 0.25
 	for i in _puffs.size():
 		var on := _engine_on > 0.3 and (i == 1) == CarParts.want_lights()   # the night tint after dusk, lamps on or off
 		if _puffs[i].emitting != on:
 			_puffs[i].emitting = on
-	_engine.volume_db = linear_to_db(_engine_on * (0.28 + 0.22 * rpm + 0.1 * thr))
+	var run := maxf(smoothstep(0.14, 0.45, rpm), clampf(absf(forward_speed()) / 6.0, 0.0, 1.0))   # idle at a standstill, cruise once she pulls
+	var loud := _engine_on * (0.3 + 0.22 * rpm + 0.1 * thr)
+	_engine.volume_db = linear_to_db(maxf(loud * sqrt(run), 0.0001))   # equal-power crossfade
+	_idle.volume_db = linear_to_db(maxf(_engine_on * 0.42 * sqrt(1.0 - run), 0.0001))
 
 
 func forward_speed() -> float:
