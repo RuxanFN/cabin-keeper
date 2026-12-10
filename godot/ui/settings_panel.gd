@@ -11,9 +11,9 @@ signal replay_tutorial
 const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"music": ["Music", 0.0, 1.0, 0.05, "pct"], "amb": ["Ambience", 0.0, 1.0, 0.05, "pct"], "sfx": ["Effects", 0.0, 1.0, 0.05, "pct"],
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
-	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"],
+	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#full", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens"]]]
+const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#full", "gfx", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens"]]]
 const KEYS := [["WASD", "walk, Shift to run"], ["Mouse", "look around"], ["E", "use, or click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"],
 	["G", "drop what you carry"], ["Space", "jump"], ["C", "crouch"], ["B", "shop"], ["H", "hide the UI"], ["Esc", "pause"], ["F11", "fullscreen"]]
 
@@ -221,6 +221,8 @@ func _slider_row(key: String) -> Control:
 	s.changed.connect(func(v):
 		GameState.settings[key] = v
 		_paint(key)
+		if key == "gfx":
+			Quality.apply(get_tree())
 		settings_changed.emit(key))
 	_hook_row(holder, r, s)
 	_paint(key)
@@ -233,6 +235,9 @@ signal settings_changed(key)
 func _paint(key: String) -> void:
 	var def: Array = SLIDERS[key]
 	var v: float = _sliders[key].value
+	if def[4] == "q":
+		_outputs[key].text = Quality.NAMES[roundi(v)].to_upper()
+		return
 	_outputs[key].text = ("%d°" % int(v)) if def[4] == "deg" else ("%d%%" % roundi(v * 100.0))
 
 

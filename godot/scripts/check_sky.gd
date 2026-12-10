@@ -35,6 +35,16 @@ func run(host: Node) -> String:
 	var e := sky.env
 	if not (e.ssao_enabled and e.sdfgi_enabled and e.volumetric_fog_enabled and e.glow_enabled) or sky.sun.directional_shadow_mode != DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS:
 		return "NightSky.grade did not set up SSAO, SDFGI, volumetric fog, glow and 2-split shadows"
+	var keep_q = GameState.settings.get("gfx", 2)   # the Quality setting: Low drops GI, haze and contact shade, High brings them back
+	var qe := Environment.new()
+	GameState.settings.gfx = 0
+	Quality.env(qe)
+	var low_ok := not (qe.sdfgi_enabled or qe.ssao_enabled or qe.ssil_enabled or qe.volumetric_fog_enabled)
+	GameState.settings.gfx = 2
+	Quality.env(qe)
+	GameState.settings.gfx = keep_q
+	if not low_ok or not (qe.sdfgi_enabled and qe.ssil_enabled and qe.ssr_enabled and qe.sdfgi_cascades == 4):
+		return "Quality.env did not switch the effects for Low and back for High"
 	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree_src.free()
