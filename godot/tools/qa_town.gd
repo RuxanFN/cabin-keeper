@@ -47,6 +47,9 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"curb_n": [Vector3(-8, 1.5, -1.2), Vector3(-5, 0.0, -3.4)],
 	"curb_s": [Vector3(-8, 1.5, 1.2), Vector3(-5, 0.0, 3.4)],
 	"bank_low": [Vector3(-12, 0.5, -2.2), Vector3(-6, 0.1, -3.2)],
+	"nwcorner": [Vector3(50.0, 2.4, -22), Vector3(49, 0, -33)],
+	"eastjoin": [Vector3(83, 2.2, -11), Vector3(77, 0, -18.5)],
+	"fallsjoin": [Vector3(42, 2.4, -33), Vector3(49, 0, -42)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
 const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own space (front wall at z 0, inside toward -z)

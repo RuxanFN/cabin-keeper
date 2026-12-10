@@ -12,6 +12,9 @@ Node contract (drive_car.gd):
                     VehicleWheel3D transform onto them, so they follow suspension, steering and spin.
   DoorL / DoorR     hinge pivots at each front door's front edge (swing outward: Godot rotation.y < 0 for DoorL).
   HeadL/HeadR, TailL/TailR  light markers at the lamp lenses. Lens materials are named Headlight and Taillight.
+  Gate              the tail door's hinge pivot (right-hand shut line); opens with +Z rotation (Godot rotation.y > 0).
+                    SnowBrush rides on it (clipped inside); TrunkSlot0..3 in the cargo bay; TurnStalk, TurnTellL/R, BeamTell,
+                    IndicatorL/R lens materials (car_cabin.py and the nose and tail).
   Hood              hinge pivot at the cowl (rear edge of the hood); opens with +X rotation (Godot rotation.x > 0).
   WiperL/WiperR/WiperRear  wiper pivots: local Z (Godot Y) is the glass's normal, the blade lies along local +X.
   Windshield, RearGlass    their own meshes with UVs (u across, v up) for the snow on the glass.
@@ -46,7 +49,6 @@ DARK = mat('CarRubber', 0x2A2826, .85)
 UNDER = mat('CarUnder', 0x1C1B1C, .95)
 BAYM = mat('CarBay', 0x4A4541, .8)     # engine bay and hood underside: dark grey paint, not a black hole when the hood is up
 CHROME = mat('CarChrome', 0xC9CCD0, .28)
-CHROME.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .6
 TIRE = mat('Tire', 0x232226, .92)
 STEEL = mat('CarWheelCream', 0xEADFC4, .45)
 INT = mat('CarInterior', 0x3B2E28, .9)
@@ -62,12 +64,25 @@ PLATE = mat('CarPlate', 0xF2E9D0, .6)
 HEAD = mat('Headlight', 0xFFF1C4, .15)
 TAIL = mat('Taillight', 0xB0221E, .3)
 AMBER = mat('Indicator', 0xE38B2C, .3)
-GLASS = mat('CarGlass', 0x1E2A33, .05)
+# the indicators blink one side at a time, so each side has its own lens material (the game lights IndicatorL / IndicatorR)
+AMBER_LR = {-1: mat('IndicatorL', 0xE38B2C, .3), 1: mat('IndicatorR', 0xE38B2C, .3)}
+GLASS = mat('CarGlass', 0x34495A, .03)
 b = GLASS.node_tree.nodes.get('Principled BSDF')
-b.inputs['Alpha'].default_value = .62
+b.inputs['Alpha'].default_value = .42   # see the lining and seats through it: glass, not a black panel
 for k, v in (('surface_render_method', 'BLENDED'), ('blend_method', 'BLEND')):
     try: setattr(GLASS, k, v)
     except Exception: pass
+SEAL = mat('CarSeal', 0x1F1D1C, .7)          # window rubber
+CRATEW = mat('CrateWood', 0x9C6B42, .8)      # the crate's third plank tone
+IRON = mat('CarIron', 0x3A3633, .55)         # hinges, carrier, crate corners: dark painted steel
+IRON.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .5
+# a thin clear coat on the paint and a more mirror-like chrome (glTF exports the coat as KHR_materials_clearcoat)
+_pb = PAINT.node_tree.nodes.get('Principled BSDF')
+_pb.inputs['Roughness'].default_value = .38
+for k, v in (('Coat Weight', .35), ('Coat Roughness', .12)):
+    if k in _pb.inputs: _pb.inputs[k].default_value = v
+_pb = CHROME.node_tree.nodes.get('Principled BSDF')
+_pb.inputs['Metallic'].default_value = .85; _pb.inputs['Roughness'].default_value = .2
 
 # ---------------------------------------------------------------- shapes
 def mesh(name, verts, faces, m):
@@ -135,6 +150,120 @@ def smooth_by_angle(o, deg=40):
     try: bpy.ops.object.shade_smooth_by_angle(angle=math.radians(deg))
     except Exception: bpy.ops.object.shade_flat()
 
+from mathutils import Matrix, noise
+from mathutils.bvhtree import BVHTree
+
+def lathe(name, c, axis, prof, m, seg=24):
+    """Revolve a profile [(a, r)] round `axis` through c: a runs along the axis, r is the radius. Unlike turned(), a may
+    run back on itself (dished wheels, recessed lenses). Start and end the profile at r 0 so the part is closed."""
+    c, ax = Vector(c), Vector(axis).normalized()
+    u = ax.orthogonal().normalized(); w = ax.cross(u)
+    vs, fs, rows = [], [], []
+    for (a, r) in prof:
+        if r < 1e-6: rows.append([len(vs)]); vs.append(tuple(c + ax * a)); continue
+        rows.append(list(range(len(vs), len(vs) + seg)))
+        vs += [tuple(c + ax * a + (u * math.cos(k / seg * 2 * math.pi) + w * math.sin(k / seg * 2 * math.pi)) * r) for k in range(seg)]
+    for A, B in zip(rows, rows[1:]):
+        for k in range(seg):
+            k1 = (k + 1) % seg
+            if len(A) == 1: fs.append((A[0], B[k], B[k1]))
+            elif len(B) == 1: fs.append((A[k], A[k1], B[0]))
+            else: fs.append((A[k], A[k1], B[k1], B[k]))
+    return mesh(name, vs, fs, m)
+
+def offset_loop(pts, d):
+    """Offset a closed 2D polygon outward by d (inward when d < 0), mitred at the corners."""
+    P = [Vector(p) for p in pts]; n = len(P)
+    s = 1 if sum(P[i].x * P[(i + 1) % n].y - P[(i + 1) % n].x * P[i].y for i in range(n)) > 0 else -1
+    out = []
+    for i in range(n):
+        a, b, c = P[i - 1], P[i], P[(i + 1) % n]
+        d1 = (b - a) if (b - a).length > 1e-7 else (c - b)
+        d2 = (c - b) if (c - b).length > 1e-7 else (b - a)
+        d1, d2 = d1.normalized(), d2.normalized()
+        n1, n2 = Vector((d1.y, -d1.x)) * s, Vector((d2.y, -d2.x)) * s
+        nb = n1 + n2; nb = nb.normalized() if nb.length > 1e-6 else n1
+        out.append(b + nb * (d / max(.5, nb.dot(n1))))
+    return out
+
+def seal(name, pts, place, out=.018, lip=.004):
+    """A rubber window gasket round an opening `pts` (2D, on the shell's face): a flat band on the face plus a lip that
+    turns into the opening down to the glass. place(p2, depth) gives the 3D point: depth 0 on the face, 1 at the glass,
+    -1 just under the face (closes the band's outer edge)."""
+    A, B = offset_loop(pts, out), offset_loop(pts, -lip)
+    rings = [[place(p, -1) for p in A], [place(p, 0) for p in A], [place(p, 0) for p in B], [place(p, 1) for p in B]]
+    n = len(pts); vs = [v for r in rings for v in r]; fs = []
+    for r in range(3):
+        for k in range(n): fs.append((r * n + k, r * n + (k + 1) % n, (r + 1) * n + (k + 1) % n, (r + 1) * n + k))
+    return mesh(name, vs, fs, SEAL)
+
+def strap_loop(name, pts, y, w, t, m):
+    """A strap round a closed (x, z) path at depth y: w wide, t thick, laid on the outside of the path."""
+    P = [Vector(p) for p in pts]; out = offset_loop(P, t); n = len(P); vs = []
+    for p, o in zip(P, out):
+        vs += [(p.x, y - w / 2, p.y), (p.x, y + w / 2, p.y), (o.x, y + w / 2, o.y), (o.x, y - w / 2, o.y)]
+    fs = [(i * 4 + k, i * 4 + (k + 1) % 4, ((i + 1) % n) * 4 + (k + 1) % 4, ((i + 1) % n) * 4 + k) for i in range(n) for k in range(4)]
+    return mesh(name, vs, fs, m)
+
+def hit_y(o, x, z, from_back=True):
+    """Where the body's tail (or nose) surface is at (x, z)."""
+    return surf(o, (x, -4 if from_back else 4, z), (0, 1 if from_back else -1, 0)).y
+
+def world_bvh(objs):
+    vs, fs = [], []
+    for o in objs:
+        mw = o.matrix_world; base = len(vs)
+        vs += [mw @ v.co for v in o.data.vertices]
+        fs += [tuple(base + i for i in p.vertices) for p in o.data.polygons]
+    return BVHTree.FromPolygons(vs, fs)
+
+def snow_sheet(name, objs, x0, x1, y0, y1, res, depth, cover, seed, fade=None, nmin=.45, freq=2.4):
+    """Snow that lies on the real surface below it: a grid is dropped onto `objs`, a noise field decides where snow
+    settled (cover lifts it: more snow), and the patch is cut out along the field's zero line, so the edges are irregular
+    and taper to nothing instead of ending in a white step. Thickness swells smoothly inside (at most `depth`) and thins
+    on slopes. fade(x, y) takes snow away (eaves, wind, heat)."""
+    bvh = world_bvh(objs)
+    nx, ny = int(round((x1 - x0) / res)) + 1, int(round((y1 - y0) / res)) + 1
+    G = {}
+    for i in range(nx):
+        for j in range(ny):
+            x, y = x0 + (x1 - x0) * i / (nx - 1), y0 + (y1 - y0) * j / (ny - 1)
+            p, nrm, _, _ = bvh.ray_cast(Vector((x, y, 4)), Vector((0, 0, -1)))
+            if p is None: continue
+            if nrm.z < 0: nrm = -nrm
+            q = Vector((x * freq + seed, y * freq, seed * .37))
+            v = .55 * noise.noise(q) + .3 * noise.noise(q * 2.6 + Vector((3.1, 0, 0))) + .15 * noise.noise(q * 6.3) + cover
+            if fade: v -= fade(x, y)
+            if nrm.z < nmin: v = min(v, -.05)
+            G[i, j] = (p, nrm, v)
+    def top(p, nrm, v):
+        s = max(0., min(1., v / .14)); s = s * s * (3 - 2 * s)                 # a soft rounded lip at the edge
+        th = depth * s * (.55 + .45 * max(0., min(1., v * 1.6))) * nrm.z
+        return p + nrm * (.003 + th)
+    vs, fs, key = [], [], {}
+    def vid(co):
+        k = (round(co.x, 4), round(co.y, 4), round(co.z, 4))
+        if k not in key: key[k] = len(vs); vs.append(co)
+        return key[k]
+    for i in range(nx - 1):
+        for j in range(ny - 1):
+            cs = [G.get(c) for c in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+            if None in cs or max(c[2] for c in cs) <= 0: continue
+            poly = []
+            for a, bb in zip(cs, cs[1:] + cs[:1]):            # clip the cell to where the field is positive
+                if a[2] > 0: poly.append(top(*a))
+                if (a[2] > 0) != (bb[2] > 0):
+                    lo, hi = (a, bb) if id(a) < id(bb) else (bb, a)
+                    s = lo[2] / (lo[2] - hi[2])
+                    poly.append(top(lo[0].lerp(hi[0], s), lo[1].lerp(hi[1], s).normalized(), 0))
+            if len(poly) >= 3: fs.append(tuple(dict.fromkeys(vid(c) for c in poly)))
+    fs = [f for f in fs if len(f) >= 3]
+    o = mesh(name, [tuple(v) for v in vs], fs, SNOW)
+    bm = bmesh.new(); bm.from_mesh(o.data); bm.normal_update()   # open patches: every face must face up
+    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.z < 0]); bm.to_mesh(o.data); bm.free()
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+
 # ---------------------------------------------------------------- the numbers everything hangs off
 WX, WY, WZ, WR, WW = .80, 1.20, .38, .38, .28    # wheel centre (x, y, z), tyre radius and width
 ARCH = .47                                         # wheel arch radius
@@ -199,7 +328,16 @@ for side, nm in ((-1, 'DoorL'), (1, 'DoorR')):
     dd = join(nm + 'Panel', pieces)
     paint(dd, [(INT, lambda c, n, s=side: n.x * s < -.7)])
     # handle and the door's own window pane (it swings with the door)
-    hd = box('Handle', (.03, .13, .028), (side * (HW + .03), DOOR[1] + .14, .84), CHROME, bevel=.008)
+    # a pull handle above the wood rail: a dark gasket plate, a chrome bar on two posts, a push button with a keyhole
+    hy, hz = DOOR[1] + .15, .925
+    hx = surf(dd, (side * 2, hy, hz), (-side, 0, 0)).x
+    hp = [box('HandlePlate', (.01, .15, .036), (hx + side * .002, hy, hz), SEAL, bevel=.004),
+          turned('HandleBar', (hx + side * .022, hy - .062, hz), (hx + side * .022, hy + .055, hz), [(0, .009), (.15, .011), (.85, .011), (1, .009)], CHROME, seg=8)]
+    for dy in (-.05, .045):
+        hp.append(box('HandlePost', (.024, .014, .014), (hx + side * .012, hy + dy, hz), CHROME, bevel=.003))
+    hp.append(lathe('HandleButton', (hx, hy + .085, hz), (side, 0, 0), [(0, 0), (0, .016), (.012, .015), (.016, .011), (.017, 0)], CHROME, seg=12))
+    hp.append(lathe('Keyhole', (hx, hy + .085, hz), (side, 0, 0), [(.0165, 0), (.0165, .004), (.0175, .004), (.0175, 0)], UNDER, seg=6))
+    hd = join('Handle', hp)
     parent_keep(dd, hinge); parent_keep(hd, hinge)
     doors[nm] = hinge
 
@@ -212,7 +350,32 @@ def paint_body(o):
         return n.z > .9 and c.z > BELT - .02 and GB[2] + .03 < c.y < GB[1] - .03
     paint(o, [(UNDER, lambda c, n: n.z < -.9 or well(c, n)), (INT, lambda c, n: recess(c, n) or floor(c, n))])
 paint_body(body)
+# the tail door: a side-hinged panel between the tail lamps (the spare rides on it). Its shut lines are grooves cut into
+# the tail, following the real surface (rays find it), with dark walls
+GATE_X, GATE_Z0, GATE_Z1, SEAM = .52, .47, .93, .008   # the door's foot clears the bumper bar (top .452), so it can swing open over it
+for gx in (-GATE_X, GATE_X):
+    zs = [GATE_Z0 - .004 + (GATE_Z1 + .008 - GATE_Z0) * k / 14 for k in range(15)]
+    prof = [(hit_y(body, gx, z) + SEAM, z) for z in zs] + [(-2.6, z) for z in reversed(zs)]
+    c = prism('GateSeam', prof, gx - SEAM / 2, gx + SEAM / 2, UNDER); boolean(body, c); kill(c)
+gy = hit_y(body, 0, GATE_Z1)
+c = box('GateSeamTop', (2 * GATE_X + SEAM, 2.6 - abs(gy) + SEAM, SEAM), (0, (-2.6 + gy + SEAM) / 2, GATE_Z1), UNDER); boolean(body, c); kill(c)
+gy0 = hit_y(body, 0, GATE_Z0)
+c = box('GateSeamFoot', (2 * GATE_X + SEAM, 2.6 - abs(gy0) + SEAM, SEAM), (0, (-2.6 + gy0 + SEAM) / 2, GATE_Z0), UNDER); boolean(body, c); kill(c)
 smooth_by_angle(body, 35)
+# hinges on the right-hand shut line (barrel on the body, a strap leaf on the door) and a T-handle with a lock on the left
+for hz in (.56, .84):
+    yy = hit_y(body, GATE_X + .02, hz)
+    parts.append(turned('GateHinge', (GATE_X + .012, yy - .016, hz - .045), (GATE_X + .012, yy - .016, hz + .045), [(0, .013), (.1, .015), (.9, .015), (1, .013)], IRON, seg=8))
+    parts.append(box('GateHingeLeaf', (.13, .008, .038), (GATE_X - .06, hit_y(body, GATE_X - .06, hz) - .004, hz), IRON, bevel=.003))
+    for bx in (GATE_X - .03, GATE_X - .1):
+        parts.append(lathe('GateBolt', (bx, hit_y(body, bx, hz) - .008, hz), (0, -1, 0), [(0, 0), (0, .007), (.004, .006), (.006, 0)], IRON, seg=6))
+hx, hz = -GATE_X + .07, .76
+yy = hit_y(body, hx, hz)
+parts.append(box('GateHandlePlate', (.04, .008, .1), (hx, yy - .003, hz), SEAL, bevel=.004))
+parts.append(lathe('GateHandleBoss', (hx, yy - .006, hz + .025), (0, -1, 0), [(0, 0), (0, .014), (.02, .012), (.024, 0)], CHROME, seg=10))
+parts.append(turned('GateHandleT', (hx - .045, yy - .034, hz + .025), (hx + .045, yy - .034, hz + .025), [(0, .008), (.2, .01), (.8, .01), (1, .008)], CHROME, seg=8))
+parts.append(lathe('GateLock', (hx, yy - .006, hz - .025), (0, -1, 0), [(0, 0), (0, .011), (.008, .01), (.009, 0)], CHROME, seg=10))
+parts.append(box('GateKeyhole', (.003, .003, .011), (hx, yy - .0155, hz - .025), UNDER))
 
 # hood: the top of the nose lifts on a hinge at the cowl (Hood pivot, opens with +X rotation). Under it a dark engine bay
 # with a little inline four (car_engine.py), so lifting it to check on things has something to look at.
@@ -248,15 +411,20 @@ def flare(sx, sy):
     fs.append((0, 1, 2, 3)); fs.append(tuple(n * 4 + k for k in (3, 2, 1, 0)))
     o = mesh('Flare', vs, fs, DARK)
     return bevel(o, .012, seg=1, angle=40)
+flares = []
 for sx in (-1, 1):
     for sy in (-1, 1):
-        parts.append(flare(sx, sy))
+        flares.append(flare(sx, sy)); parts.append(flares[-1])
         # mud flap behind each wheel
         parts.append(box('MudFlap', (.24, .022, .26), (sx * WX, sy * WY - .52, .27), DARK, bevel=.01))
         parts.append(box('FlapPlate', (.12, .006, .05), (sx * WX, sy * WY - .535, .31), CHROME))
-# running boards under the doors
+# running boards under the doors: rubber treads on top, two brackets under the sill
 for sx in (-1, 1):
     parts.append(box('Step', (.16, 1.25, .045), (sx * (HW - .02), 0, .33), DARK, bevel=.012))
+    for k in range(-2, 3):
+        parts.append(box('StepRib', (.012, 1.12, .007), (sx * (HW - .02) + k * .027, 0, .3555), UNDER, bevel=.002))
+    for y in (-.42, .42):
+        parts.append(box('StepBracket', (.1, .05, .05), (sx * (HW - .07), y, .29), UNDER))
 
 # ---------------------------------------------------------------- greenhouse: a hollow shell with window openings
 outer = frustum('Greenhouse', BELT - .01, TOP, GB[0], GT[0], GB[1], GB[2], GT[1], GT[2], CREAM)
@@ -326,21 +494,35 @@ WSH = pane_uv(front_pane(-.64, .64, Z0 - .02, Z1 + .03, g_front, -.03, 'Windshie
 RGL = pane_uv(front_pane(-.6, .6, Z0, Z1, g_rear, .025, 'RearGlass'), -.6, .6, Z0, Z1)
 for sx, nm in ((-1, 'DoorL'), (1, 'DoorR')):
     parent_keep(door_panes[sx], doors[nm])
+# rubber gaskets round every window: a band on the shell and a lip turning in to the glass (the front doors' ride with them)
+for sx, nm in ((-1, 'DoorL'), (1, 'DoorR')):
+    for i, w in enumerate(side_windows):
+        def side_at(p, dep, sx=sx):
+            off = {-1: -.002, 0: .003, 1: -t * .5 + .002}[dep]
+            return (sx * (g_side(p.y) + off), p.x, p.y)
+        s = seal('WinSeal', rounded(w, .05), side_at, out=.016)
+        if i == 0: parent_keep(s, doors[nm])
+        else: parts.append(s)
+WS_OPEN = [(-.62, Z0 - .01), (.62, Z0 - .01), (.62, Z1 + .02), (-.62, Z1 + .02)]
+RW_OPEN = [(-.58, Z0), (.58, Z0), (.58, Z1), (-.58, Z1)]
+parts.append(seal('WsSeal', rounded(WS_OPEN, .03), lambda p, dep: (p.x, g_front(p.y) + {-1: -.003, 0: .004, 1: -.026}[dep], p.y), out=.02))
+parts.append(seal('RwSeal', rounded(RW_OPEN, .03), lambda p, dep: (p.x, g_rear(p.y) - {-1: -.003, 0: .004, 1: -.022}[dep], p.y), out=.02))
 # wipers: WiperL/WiperR at the windscreen's foot and WiperRear on the rear glass. Each pivot's local Z is the glass's
 # outward normal and the blade lies along local +X, so the game sweeps a wiper by turning its pivot about local Z
 # (Godot local Y): the front ones go negative (up the glass), the rear one positive.
 WIPER_BLACK = mat('WiperMetal', 0x1C1C1E, .38)
 WIPER_BLACK.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .45
-def wiper(name, at, tilt, length, d):
+def wiper(name, at, tilt, length, d, r0=.012):
     """A wiper on its pivot, built in the pivot's own frame (local Z out of the glass, the blade along +X), so turning the
     pivot about local Z sweeps it flat over the pane and nothing ever dips into the glass. `d` is how far the pivot stands
     off the glass: the rubber rests on it. Hub with a nut cap, a hinged spring head, a thin arm sloping down to a hook,
-    and a claw-yoke blade (main bridge, two secondary yokes, a steel backing strip, the rubber squeegee)."""
+    and a claw-yoke blade (main bridge, two secondary yokes, a steel backing strip, the rubber squeegee). The rubber runs
+    from `r0` out from the pivot to `r0 + length` (car_parts.gd's reach for that glass)."""
     piv = empty(name, at, root)
     piv.rotation_euler = (tilt, 0, 0)
     L = length
     g = -d                                     # the glass, in the pivot's frame
-    xc = L * .5 + .012                         # the blade's middle, where the arm hooks on
+    xc = r0 + L * .5                           # the blade's middle, where the arm hooks on
     ps = [turned('WiperHub', (0, 0, g + .004), (0, 0, .014), [(0, .019), (.6, .016), (1, .013)], WIPER_BLACK, seg=14),
           turned('WiperNut', (0, 0, .013), (0, 0, .021), [(0, .008), (1, .006)], CHROME, seg=6, smooth=False),
           box('WiperHead', (L * .2, .017, .011), (L * .1, 0, .011), WIPER_BLACK, bevel=.003),
@@ -367,15 +549,24 @@ RT = math.atan2(TOP - BELT, GT[2] - GB[2])        # ...and on the rear glass's
 def off_glass(dy, slope):   # how far a point dy (along Y) off a pane that leans `slope` (dy/dz) stands from it
     return abs(dy) / math.sqrt(1 + slope * slope)
 FS = (GT[1] - GB[1]) / (TOP - BELT)
-for nm, x in (('WiperL', -.56), ('WiperR', -.03)):
+# tandem pair, both parked pointing to the passenger side and sweeping 105 degrees (car_parts.gd FRONT_SPAN): the
+# driver's blade (pivot .17 m in from the pane's left edge, left of the wheel) clears straight ahead of the wheel and ends leaning over to
+# the pillar, the other (.598 m on) clears the middle and the passenger side; the first blade parks just short of the
+# second hub. Reach .08-.48: upright, the tip stays 1.8 cm under the top of the glass; parked, the other tip stops 1.2 cm
+# short of the right pillar's inner wall (x .62), and at the top of the stroke the driver's tip 2.6 cm short of the left one
+for nm, x in (('WiperL', -.47), ('WiperR', .128)):
     zf = Z0 + .035
-    wiper(nm, (x, g_front(zf) + .012, zf), FT, .40, off_glass(.012 + .03, FS))   # the pane is .03 in from the frame
+    wiper(nm, (x, g_front(zf) + .012, zf), FT, .40, off_glass(.012 + .03, FS), r0=.08)   # the pane is .03 in from the frame
 zr = Z0 + .02
 wiper('WiperRear', (0, g_rear(zr) - .012, zr), RT, .36, off_glass(.012 + .025, (GT[2] - GB[2]) / (TOP - BELT)))
 for sx in (-1, 1):
-    parts.append(turned('MirrorStalk', (sx * .78, .56, 1.0), (sx * .93, .52, 1.08), [(0, .014), (1, .012)], CHROME, seg=6))
-    m = ico('Mirror', .07, (sx * .95, .52, 1.10), PAINT, scale=(1.0, .45, .75), sub=2); parts.append(m)
-    parts.append(ico('MirrorGlass', .055, (sx * .95, .49, 1.10), CHROME, scale=(1, .2, .7), sub=1))
+    # round mirrors: a gasketed foot on the body, a chrome arm, a painted domed back with a chrome rim round the glass
+    parts.append(box('MirrorFoot', (.06, .085, .022), (sx * .79, .575, 1.004), SEAL, bevel=.007))
+    parts.append(turned('MirrorStalk', (sx * .79, .575, 1.012), (sx * .94, .53, 1.085), [(0, .013), (.2, .011), (1, .009)], CHROME, seg=8))
+    MH = (sx * .95, .525, 1.10)
+    parts.append(lathe('Mirror', MH, (0, 1, 0), [(.028, 0), (.028, .026), (.02, .05), (.009, .062), (-.003, .064), (-.003, 0)], PAINT, seg=16))
+    parts.append(torus('MirrorRim', .061, .0065, (MH[0], MH[1] - .004, MH[2]), CHROME, rot=(math.pi / 2, 0, 0), seg=18, ring=6))
+    parts.append(lathe('MirrorGlass', MH, (0, -1, 0), [(.002, 0), (.002, .056), (.006, .056), (.007, 0)], CHROME, seg=16))
     # rain gutter along the roof edge
     parts.append(box('Gutter', (.025, 1.58, .022), (sx * (GT[0] + .025), (GT[1] + GT[2]) / 2, TOP - .055), CHROME))
 
@@ -387,11 +578,18 @@ for sx in (-1, 1):
     parts.append(torus('LampRing', .128, .016, (sx * .56, 1.93, .71), CHROME, rot=(math.pi / 2, 0, 0), seg=16, ring=5))
     lens = ico('HeadLens', .125, (sx * .56, 1.915, .71), HEAD, scale=(1, .35, 1), sub=2); parts.append(lens)
     empty('Head' + ('L' if sx < 0 else 'R'), (sx * .56, 1.96, .71), root)
-    parts.append(ico('Indicator', .045, (sx * .66, 1.87, .5), AMBER, scale=(1, .5, 1), sub=1))
-    # round tail lamps
-    parts.append(turned('TailPod', (sx * .66, -1.80, .80), (sx * .66, -1.93, .80), [(0, .095), (1, .085)], PAINT, seg=14))
-    parts.append(ico('TailLens', .075, (sx * .66, -1.93, .80), TAIL, scale=(1, .35, 1), sub=1))
+    parts.append(ico('Indicator', .045, (sx * .66, 1.87, .5), AMBER_LR[sx], scale=(1, .5, 1), sub=1))
+    # round tail lamps: a paint pod, a chrome bezel, a silver reflector cup and a domed red lens set into it
+    parts.append(turned('TailPod', (sx * .66, -1.80, .80), (sx * .66, -1.93, .80), [(0, .095), (1, .085)], PAINT, seg=16))
+    parts.append(torus('TailBezel', .074, .012, (sx * .66, -1.932, .80), CHROME, rot=(math.pi / 2, 0, 0), seg=18, ring=6))
+    parts.append(lathe('TailReflector', (sx * .66, -1.93, .80), (0, -1, 0), [(-.002, 0), (-.002, .07), (.004, .07), (-.004, .03), (-.006, 0)], CHROME, seg=16))
+    parts.append(lathe('TailLens', (sx * .66, -1.93, .80), (0, -1, 0), [(-.001, 0), (-.001, .066), (.006, .063), (.013, .05), (.018, .03), (.02, 0)], TAIL, seg=16))
     empty('Tail' + ('L' if sx < 0 else 'R'), (sx * .66, -1.97, .80), root)
+    # a small amber indicator under each tail lamp, in its own chrome cup
+    iy = hit_y(body, sx * .66, .62)
+    parts.append(turned('TailIndPod', (sx * .66, iy + .02, .62), (sx * .66, iy - .035, .62), [(0, .05), (1, .046)], PAINT, seg=14))
+    parts.append(torus('TailIndBezel', .036, .007, (sx * .66, iy - .036, .62), CHROME, rot=(math.pi / 2, 0, 0), seg=14, ring=5))
+    parts.append(lathe('TailIndLens', (sx * .66, iy - .035, .62), (0, -1, 0), [(-.001, 0), (-.001, .032), (.005, .029), (.009, .018), (.011, 0)], AMBER_LR[sx], seg=14))
 # grille: an oval chrome frame with vertical slats
 gr = [(-.34, .50), (.34, .50), (.34, .80), (-.34, .80)]
 parts.append(prism('GrilleBack', [(1.80, .52), (1.91, .52), (1.91, .79), (1.80, .79)], -.33, .33, DARK))
@@ -409,6 +607,9 @@ for y, d in ((FRONT_Y + .06, 1), (REAR_Y - .06, -1)):
     for sx in (-1, 1):
         parts.append(box('BumperBracket', (.08, .14, .06), (sx * .55, y - d * .08, .40), DARK))
         parts.append(ico('Overrider', .06, (sx * .34, y + d * .045, .42), DARK, scale=(.8, .9, 1.25), sub=2))
+        # the bar's ends wrap back round the corners toward the wheel arches, with a rubber cap
+        parts.append(turned('BumperEnd', (sx * .835, y, .40), (sx * .895, y - d * .11, .40), [(0, .052), (.6, .05), (1, .044)], CHROME, seg=10))
+        parts.append(lathe('BumperCap', (sx * .895, y - d * .11, .40), (sx * .45, -d, 0), [(-.004, 0), (-.004, .044), (.01, .038), (.016, 0)], DARK, seg=10))
 parts.append(box('PlateF', (.42, .015, .12), (0, FRONT_Y + .135, .40), PLATE, bevel=.01))
 # the rear plate hangs under the bumper on a little bracket: at bumper height the spare wheel hid it
 parts.append(box('PlateR', (.42, .015, .12), (0, REAR_Y - .105, .27), PLATE, bevel=.01))
@@ -416,15 +617,49 @@ parts.append(box('PlateBracket', (.06, .03, .05), (0, REAR_Y - .095, .345), DARK
 empty('PlateTextF', (0, FRONT_Y + .145, .40), root)   # the game writes the car's name on the plates here
 empty('PlateTextR', (0, REAR_Y - .115, .27), root)
 
-# spare wheel on the tailgate with a cream cover and a wooden star
-SP = (0, REAR_Y - .13, .67)
-parts.append(turned('SpareTyre', (0, REAR_Y + .02, SP[2]), (0, REAR_Y - .22, SP[2]),
-                    [(0, .2), (.06, .3), (.18, .33), (.82, .33), (.94, .3), (1, .2)], TIRE, seg=20))
-parts.append(turned('SpareCover', (0, REAR_Y - .21, SP[2]), (0, REAR_Y - .245, SP[2]), [(0, .31), (.6, .29), (1, .2)], CREAM, seg=20))
-parts.append(turned('SpareHub', (0, REAR_Y - .24, SP[2]), (0, REAR_Y - .27, SP[2]), [(0, .07), (1, .05)], WOOD, seg=10))
-parts.append(box('SpareMount', (.12, .14, .12), (0, REAR_Y - .03, SP[2]), DARK))
-# tailgate seam and handle
-parts.append(box('GateHandle', (.16, .03, .025), (0, REAR_Y - .02, .9), CHROME, bevel=.008))
+# wheels are built at the origin with their outer face toward +X, then moved into place (the road wheels and the spare)
+def tyre_parts(nm):
+    """A snow tyre: a rounded carcass, a raised rib on each sidewall and three rows of tread blocks set into the crown
+    (a V pair in the middle, half a pitch on, and shoulder blocks tipped over the shoulder)."""
+    H = WW / 2
+    ty = turned(nm + 'Tyre', (-H, 0, 0), (H, 0, 0), [(0, .24), (.03, .30), (.1, .332), (.2, .348), (.8, .348), (.9, .332), (.97, .30), (1, .24)], TIRE, seg=32)
+    bm = bmesh.new(); bm.from_mesh(ty.data)   # open the outer face: the wheel's dish sits inside the bead, not behind a rubber disc
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if len(f.verts) > 4 and f.calc_center_median().x > 0], context='FACES_ONLY')
+    bm.to_mesh(ty.data); bm.free()
+    ps = [ty]
+    for s in (-1, 1):
+        ps.append(torus(nm + 'Rib', .29, .006, (s * (H - .012), 0, 0), TIRE, rot=(0, math.pi / 2, 0), seg=32, ring=4))
+    n = 20
+    for k in range(n):
+        ang = k / n * 2 * math.pi
+        a2 = ang + math.pi / n
+        for s in (-1, 1):
+            M = Matrix.Rotation(a2 - math.pi / 2, 4, 'X') @ Matrix.Rotation(s * .35, 4, 'Z')
+            ps.append(box('Tread', (.055, .05, .03), (s * .034, math.cos(a2) * .363, math.sin(a2) * .363), TIRE, rot=M.to_euler()))
+            M = Matrix.Rotation(ang - math.pi / 2, 4, 'X') @ Matrix.Rotation(s * .55, 4, 'Y')
+            ps.append(box('Tread', (.058, .07, .03), (s * .108, math.cos(ang) * .345, math.sin(ang) * .345), TIRE, rot=M.to_euler()))
+    return ps
+
+def place_wheel(o, at, rotz, k=1.0):
+    o.data.transform(Matrix.Translation(Vector(at)) @ Matrix.Rotation(rotz, 4, 'Z') @ Matrix.Scale(k, 4))
+    return o
+
+# spare wheel on the tail door with a cream cover and a wooden hub, on a steel carrier bolted to the door. It sits just
+# clear of the bumper and under the rear glass
+SP_Z, SP_K = .765, .81
+sy_ = hit_y(body, 0, SP_Z)
+SP = (0, sy_ - .03 - WW / 2 * SP_K, SP_Z)
+sp = tyre_parts('Spare')
+sp.append(lathe('SpareCover', (0, 0, 0), (1, 0, 0), [(.098, 0), (.098, .382), (.112, .378), (.13, .362), (.146, .336), (.152, .30), (.152, 0)], CREAM, seg=32))
+sp.append(torus('SpareBand', .335, .008, (.146, 0, 0), CHROME, rot=(0, math.pi / 2, 0), seg=32, ring=5))
+sp.append(lathe('SpareHub', (0, 0, 0), (1, 0, 0), [(.15, 0), (.15, .09), (.162, .086), (.171, .066), (.174, 0)], WOOD, seg=12))
+sp.append(lathe('SpareNut', (0, 0, 0), (1, 0, 0), [(.17, 0), (.17, .024), (.184, .02), (.188, 0)], CHROME, seg=8))
+parts.append(place_wheel(join('SpareWheel', sp), SP, -math.pi / 2, SP_K))
+for sx in (-1, 1):
+    parts.append(box('SpareArm', (.045, .036, .44), (sx * .17, sy_ - .016, SP_Z - .02), IRON, bevel=.005))
+    for bz in (SP_Z - .19, SP_Z + .15):
+        parts.append(lathe('SpareBolt', (sx * .17, sy_ - .034, bz), (0, -1, 0), [(0, 0), (0, .009), (.006, .008), (.008, 0)], IRON, seg=6))
+parts.append(box('SpareCross', (.39, .03, .05), (0, sy_ - .02, SP_Z), IRON, bevel=.005))
 # tailpipe under the rear right corner, a little down-turned, with a sooty open end; Exhaust is where the game's puffs leave
 TP = (.48, -1.58, .255)
 parts.append(turned('Tailpipe', TP, (TP[0], REAR_Y - .06, TP[2] - .015), [(0, .026), (1, .026)], DARK, seg=10))
@@ -432,7 +667,11 @@ parts.append(turned('TailpipeTip', (TP[0], REAR_Y - .04, TP[2] - .014), (TP[0], 
 parts.append(turned('TailpipeSoot', (TP[0], REAR_Y - .095, TP[2] - .018), (TP[0], REAR_Y - .1015, TP[2] - .018), [(0, .025), (1, .025)], UNDER, seg=12))
 parts.append(box('TailpipeHanger', (.02, .02, .07), (TP[0], -1.70, TP[2] + .045), DARK))
 empty('Exhaust', (TP[0], REAR_Y - .11, TP[2] - .018), root)
-parts.append(box('FuelCap', (.012, .09, .09), (HW + .006, -1.45, .80), CHROME))
+# fuel filler on the right rear quarter, clear of the wheel-arch flare: a rubber collar and a domed chrome cap with a grip
+FC = surf(body, (2, -1.56, .875), (-1, 0, 0))
+parts.append(lathe('FuelCollar', FC, (1, 0, 0), [(-.004, 0), (-.004, .05), (.004, .049), (.006, .044), (.006, 0)], SEAL, seg=16))
+parts.append(lathe('FuelCap', FC, (1, 0, 0), [(.004, 0), (.004, .038), (.01, .037), (.016, .03), (.018, 0)], CHROME, seg=16))
+parts.append(box('FuelCapGrip', (.008, .052, .011), (FC.x + .019, FC.y, FC.z), CHROME, bevel=.003))
 
 # ---------------------------------------------------------------- inside: a cabin to sit in (car_cabin.py)
 DRV = -.36                        # the driver's seat centre (left-hand drive)
@@ -441,41 +680,75 @@ bay_paint()   # again: car_cabin.py's tub cuts lose the slot added after the bod
 
 # ---------------------------------------------------------------- roof rack with a crate of firewood and two skis
 RZ = TOP + .075
+BARS = (-.32, -.74, -1.40)        # cross bars: the crate's skids rest on the first two, loaded supply crates on the last two
 for sx in (-1, 1):
-    parts.append(turned('RackRail', (sx * .58, .02, RZ), (sx * .58, -1.56, RZ), [(0, .018), (1, .018)], DARK, seg=6))
+    parts.append(turned('RackRail', (sx * .58, .02, RZ), (sx * .58, -1.56, RZ), [(0, .018), (1, .018)], DARK, seg=8))
+    for y in (.02, -1.56):
+        parts.append(lathe('RackRailCap', (sx * .58, y, RZ), (0, 1 if y > 0 else -1, 0), [(-.002, 0), (-.002, .021), (.008, .018), (.014, 0)], DARK, seg=8))
     for y in (-.02, -1.52):
-        parts.append(turned('RackFoot', (sx * .6, y, TOP - .03), (sx * .58, y, RZ), [(0, .035), (1, .02)], DARK, seg=6))
-for y in (-.18, -.80, -1.40):
-    parts.append(turned('RackBar', (-.58, y, RZ), (.58, y, RZ), [(0, .016), (1, .016)], DARK, seg=6))
-# the crate: slatted sides on corner posts, real logs inside
-CX, CY, CW, CL, CH = -.12, -.52, .66, .58, .26
-cz = RZ + .025
-crate.append(box('CrateFloor', (CW, CL, .03), (CX, CY, cz), WOOD))
+        # feet: a rubber pad on the roof, a tapered leg up to the rail and a clamp hooked under the rain gutter
+        pz = surf(outer, (sx * .60, y, 3), (0, 0, -1)).z
+        parts.append(box('RackPad', (.075, .07, .016), (sx * .60, y, pz + .004), SEAL, bevel=.004))
+        parts.append(turned('RackFoot', (sx * .595, y, pz + .01), (sx * .58, y, RZ), [(0, .03), (.6, .022), (1, .02)], DARK, seg=8))
+        gx = GT[0] + .025
+        parts.append(box('RackClamp', (gx - .6 + .03, .04, .01), (sx * (.6 + gx + .03) / 2, y, pz + .012), IRON, bevel=.002))
+        parts.append(box('RackClamp', (.01, .04, pz + .015 - (TOP - .085)), (sx * (gx + .03), y, (pz + .015 + TOP - .085) / 2), IRON, bevel=.002))
+        parts.append(box('RackClamp', (.04, .04, .01), (sx * (gx + .015), y, TOP - .08), IRON, bevel=.002))
+for y in BARS:
+    parts.append(turned('RackBar', (-.58, y, RZ), (.58, y, RZ), [(0, .016), (1, .016)], DARK, seg=8))
+    for sx in (-1, 1):   # each bar is clamped to the rails
+        parts.append(box('RackBarClamp', (.045, .05, .045), (sx * .58, y, RZ), IRON, bevel=.006))
+# the crate: two skids on the cross bars, a plank floor, corner posts, slatted sides of mixed planks with nail heads and
+# iron corner plates, and real logs inside
+CX, CY, CW, CL, CH = -.12, -.53, .66, .58, .26
+SKID = .03
+cz = RZ + .016 + SKID + .015      # the floor's middle: skids sit on the bars, the floor on the skids
+for sx in (-1, 1):
+    crate.append(box('CrateSkid', (.05, CL - .01, SKID), (CX + sx * .22, CY, RZ + .016 + SKID / 2), WOOD, bevel=.005))
+crate.append(box('CrateFloor', (CW, CL, .03), (CX, CY, cz), WOOD, bevel=.004))
 for sx in (-1, 1):
     for sy in (-1, 1):
-        crate.append(box('CratePost', (.045, .045, CH), (CX + sx * (CW / 2 - .02), CY + sy * (CL / 2 - .02), cz + CH / 2), WOOD, bevel=.006))
+        px, py = CX + sx * (CW / 2 - .02), CY + sy * (CL / 2 - .02)
+        crate.append(box('CratePost', (.045, .045, CH), (px, py, cz + CH / 2), WOOD, bevel=.006))
+        for zz, hh in ((cz + CH - .04, .06), (cz + .03, .06)):   # iron angle plates on the post's two outer faces
+            crate.append(box('CrateCorner', (.008, .06, hh), (CX + sx * (CW / 2 + .007), py - sy * .012, zz), IRON, bevel=.002))
+            crate.append(box('CrateCorner', (.06, .008, hh), (px - sx * .012, CY + sy * (CL / 2 + .007), zz), IRON, bevel=.002))
+TONES = (WOODL, CRATEW, WOODL, WOOD)
 for k in range(3):
     z = cz + .05 + k * .085
-    for sx in (-1, 1):
-        crate.append(box('CrateSlat', (.022, CL - .02, .06), (CX + sx * (CW / 2 - .005), CY, z), WOODL, bevel=.005))
-    for sy in (-1, 1):
-        crate.append(box('CrateSlat', (CW - .02, .022, .06), (CX, CY + sy * (CL / 2 - .005), z), WOODL, bevel=.005))
+    for i, (sx, sy) in enumerate(((-1, 0), (1, 0), (0, -1), (0, 1))):
+        m = TONES[(k * 2 + i) % len(TONES)]
+        jz = ((k * 7 + i * 3) % 5 - 2) * .002          # planks never sit perfectly in line
+        if sx:
+            crate.append(box('CrateSlat', (.022, CL - .02, .06), (CX + sx * (CW / 2 - .005), CY, z + jz), m, bevel=.005))
+            for sy2 in (-1, 1):
+                crate.append(box('Nail', (.006, .009, .009), (CX + sx * (CW / 2 + .007), CY + sy2 * (CL / 2 - .02), z + jz + .012), IRON))
+        else:
+            crate.append(box('CrateSlat', (CW - .02, .022, .06), (CX, CY + sy * (CL / 2 - .005), z + jz), m, bevel=.005))
+            for sx2 in (-1, 1):
+                crate.append(box('Nail', (.009, .006, .009), (CX + sx2 * (CW / 2 - .02), CY + sy * (CL / 2 + .007), z + jz + .012), IRON))
 logs = [(-.18, .00, .06, .065), (.0, .02, .06, .07), (.17, -.01, .06, .062), (-.09, .0, .17, .062), (.09, .01, .17, .066),
         (.0, -.02, .27, .06)]
+log_obs = []
 for (lx, ly, lz, r) in logs:
     a = (CX + lx, CY - CL / 2 + .04, cz + lz + .02)
     bb = (CX + lx, CY + CL / 2 - .04 + ly, cz + lz + .02)
-    crate.append(turned('Log', a, bb, [(0, r), (.5, r * 1.04), (1, r)], BARK, seg=7, smooth=False))
+    log_obs.append(turned('Log', a, bb, [(0, r), (.5, r * 1.04), (1, r)], BARK, seg=7, smooth=False)); crate.append(log_obs[-1])
     for e in (a, bb):
         crate.append(turned('LogEnd', (e[0], e[1] - .004, e[2]), (e[0], e[1] + .004, e[2]), [(0, r * .9), (1, r * .9)], LOGEND, seg=7, smooth=False))
-# two straps over the crate, down to the rack rails
-for y in (CY - .14, CY + .14):
-    top = cz + CH + .02
-    crate.append(box('Strap', (CW + .04, .05, .012), (CX, y, top), STRAP))
-    for sx in (-1, 1):
-        xx = CX + sx * (CW / 2 + .02)
-        crate.append(box('Strap', (.012, .05, top - RZ), (xx, y, (top + RZ) / 2), STRAP))
-    crate.append(box('Buckle', (.05, .06, .02), (CX + CW / 2 - .08, y, top + .008), CHROME))
+# two straps, one over each cross bar: over the top log, down the crate's sides and round under the bar, so they tie the
+# crate to the rack; a cam buckle on each
+TL = (CX, cz + .27 + .02, .06 + .008)                         # the top log's centre (x, z) and the strap's radius round it
+x0, x1 = CX - CW / 2 - .009, CX + CW / 2 + .009
+ctop = cz + CH + .004
+for y in BARS[:2]:
+    under = RZ - .018
+    path = [(x0, ctop), (x0, cz - .015), (CX - .2, under), (CX + .2, under), (x1, cz - .015), (x1, ctop)]
+    path += [(TL[0] + math.cos(a) * TL[2], TL[1] + math.sin(a) * TL[2]) for a in (math.radians(d) for d in (25, 60, 90, 120, 155))]
+    crate.append(strap_loop('Strap', path, y, .042, .006, STRAP))
+    bxz = Vector((x1, cz + .17))
+    crate.append(box('Buckle', (.012, .052, .045), (bxz.x + .009, y, bxz.y), CHROME, bevel=.003))
+    crate.append(box('BuckleCam', (.008, .03, .02), (bxz.x + .017, y, bxz.y + .012), CHROME, bevel=.002))
 # skis beside the crate with curled tips (bend)
 for x in (.36, .47):
     s = box('Ski', (.075, 1.62, .025), (x, -.72, RZ + .045), SKI)
@@ -490,43 +763,88 @@ for x in (.36, .47):
     rack.append(box('SkiBinding', (.08, .14, .04), (x, -.80, RZ + .075), DARK))
     rack.append(box('SkiStrap', (.13, .035, .012), (x, -.40, RZ + .065), STRAP))
 
+# ---------------------------------------------------------------- the tail door opens: its own panel on a hinge pivot (Gate)
+# The panel is the body's tail inside the shut lines, cut off at IN_Y (its inner face, lined with a vinyl card); the body
+# keeps a frame round an opening into the cargo bay (car_cabin.py). It swings out to the right on the hinge barrels:
+# Gate's +Z rotation (Godot rotation.y > 0) opens it. The spare, its carrier, the handle, the hinge leaves and the snow
+# brush (clipped to the card) go with it.
+IN_Y = -1.80
+hy_ = hit_y(body, GATE_X + .02, .70) - .016
+gk = box('GateKeep', (2 * GATE_X - SEAM, 1.0, GATE_Z1 - GATE_Z0 - SEAM), (0, IN_Y - .5, (GATE_Z0 + GATE_Z1) / 2), None)
+gate_panel = dup(body, 'GatePanel'); boolean(gate_panel, gk, 'INTERSECT')
+gc = box('GateOut', (2 * GATE_X + SEAM, 1.0, GATE_Z1 - GATE_Z0 + SEAM), (0, IN_Y - .5, (GATE_Z0 + GATE_Z1) / 2), None)
+boolean(body, gc); kill(gk, gc)
+OPEN_Z = (GATE_Z0 + .035, GATE_Z1 - .03)
+gc = box('GateHole', (2 * (GATE_X - .03), .2, OPEN_Z[1] - OPEN_Z[0]), (0, IN_Y + .03, sum(OPEN_Z) / 2), None)
+boolean(body, gc); kill(gc)
+paint(gate_panel, [(INT, lambda c, n: n.y > .7)])
+smooth_by_angle(gate_panel, 35)
+gp = [gate_panel]
+gp.append(plump('GateCard', (2 * GATE_X - .07, .014, GATE_Z1 - GATE_Z0 - .07), (0, IN_Y + .007, (GATE_Z0 + GATE_Z1) / 2), VINYL, crown=.003, bevel=.008, cuts=1))
+gp.append(stitch('GateCardStitch', [(-GATE_X + .06, IN_Y + .0145, GATE_Z0 + .06), (GATE_X - .06, IN_Y + .0145, GATE_Z0 + .06), (GATE_X - .06, IN_Y + .0145, GATE_Z1 - .06),
+                                    (-GATE_X + .06, IN_Y + .0145, GATE_Z1 - .06), (-GATE_X + .06, IN_Y + .0145, GATE_Z0 + .06)], (0, 1, 0), lift=.001))
+gp.append(turned('GatePull', (-GATE_X + .1, IN_Y + .03, .62), (-GATE_X + .1, IN_Y + .03, .78), [(0, .01), (.15, .012), (.85, .012), (1, .01)], DASH_PAD, seg=8))
+for pz in (.62, .78):
+    gp.append(turned('GatePullPost', (-GATE_X + .1, IN_Y + .014, pz), (-GATE_X + .1, IN_Y + .03, pz), [(0, .008), (1, .006)], CHROME, seg=8))
+gp.append(box('GateLatch', (.05, .02, .03), (-GATE_X + .035, IN_Y + .02, .70), CHROME, bevel=.004))
+for bx in (-.2, .2):   # two spring clips that hold the brush's handle to the card
+    gp.append(box('BrushClip', (.022, .05, .036), (bx + .02, IN_Y + .04, .69), CHROME, bevel=.004))
+moving = ('Spare', 'GateHingeLeaf', 'GateBolt', 'GateHandle', 'GateLock', 'GateKeyhole')
+gp += [o for o in parts if o.name.split('.')[0].startswith(moving)]
+parts[:] = [o for o in parts if o not in gp]
+gate = empty('Gate', (GATE_X + .012, hy_, (GATE_Z0 + GATE_Z1) / 2), root)
+GM = join('GateMesh', gp); smooth_by_angle(GM, 35); parent_keep(GM, gate)
+brush = bpy.data.objects['SnowBrush']
+brush.matrix_world = Matrix.Translation((.27, IN_Y + .07, .69)) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')   # bristles toward the card
+parent_keep(brush, gate)
+
 # ---------------------------------------------------------------- snow: roof (round the crate), hood, flares, bumper
-snow.append(blob('RoofSnow', [{'co': (a, y, TOP - .01), 'r': r, 'size': sz} for (a, y, r, sz) in (
-    (-.25, -1.20, .2, (2.0, 1.6, .45)), (.2, -1.28, .2, (1.8, 1.5, .4)), (-.1, -1.45, .14, (2.2, 1.0, .4)),
-    (-.32, -.12, .13, (1.6, 1.1, .4)), (.05, -.08, .12, (1.8, 1.0, .4)), (.42, -.2, .1, (1.4, 1.8, .4)))], SNOW, res=.045, ratio=.35))
-hood_snow = (blob('HoodSnow', [{'co': (a, y, z), 'r': r, 'size': sz} for (a, y, z, r, sz) in (
-    (-.28, 1.30, .962, .19, (2.0, 2.0, .35)), (.26, 1.36, .955, .17, (2.0, 1.8, .35)), (0, 1.0, .985, .14, (2.6, 1.2, .3)))], SNOW, res=.045, ratio=.35))
-crate.append(blob('CrateSnow', [{'co': (CX + a, CY + y, cz + .32), 'r': .1, 'size': (2.2, 1.6, .5)} for (a, y) in ((-.1, -.05), (.12, .08))], SNOW, res=.035, ratio=.4))
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        snow.append(blob('FlareSnow', [{'co': (sx * (HW + .04), sy * WY + k * .14, WZ + ARCH + .07 - abs(k) * .025), 'r': .05, 'size': (1.6, 1.8, .6)} for k in (-1, 0, 1)], SNOW, res=.018, ratio=.5))
-snow.append(blob('BumperSnow', [{'co': (a, REAR_Y - .06, .47), 'r': .05, 'size': (2.6, 1.4, .6)} for a in (-.5, .55)], SNOW, res=.02, ratio=.5))
+# Every patch lies on the real surface under it (snow_sheet): thin, with ragged edges that taper off, never a white puck.
+# roof: thicker toward the back where the crate breaks the wind, swept thin at the windscreen header and at the eaves,
+# and thinner in the crate's shadow
+def roof_fade(x, y):
+    eave = max(0., abs(x) - (GT[0] - .14)) / .1
+    front = max(0., y - (GT[1] - .32)) / .25
+    shade = .35 if (abs(x - CX) < CW / 2 and abs(y - CY) < CL / 2) else 0
+    return eave * .9 + front * .7 + shade
+snow.append(snow_sheet('RoofSnow', [outer], -GT[0], GT[0], GT[2] + .02, GT[1] - .02, .03, .04, .3, 1.7, roof_fade, freq=2))
+# hood: the engine's warmth has melted the middle; snow hangs on along the cowl and the outer edges
+def hood_fade(x, y):
+    warm = max(0., 1 - (x / .45) ** 2 - ((y - 1.25) / .4) ** 2) * .4
+    return warm + max(0., y - 1.62) / .12 * .6
+hood_snow = snow_sheet('HoodSnow', [hood_skin], -HOOD[0], HOOD[0], HOOD[1] + .02, HOOD[2], .028, .026, .3, 4.2, hood_fade, freq=1.8)
+# a cap of snow on the logs, settled between them
+crate.append(snow_sheet('CrateSnow', log_obs, CX - CW / 2 + .03, CX + CW / 2 - .03, CY - CL / 2 + .05, CY + CL / 2 - .05, .02, .032, .2, 7.3, nmin=.35, freq=2.5))
+# a crust along the top of each flare and the rear bumper bar
+for i, f in enumerate(flares):
+    bb = [f.matrix_world @ Vector(c) for c in f.bound_box]
+    snow.append(snow_sheet('FlareSnow', [f], min(v.x for v in bb), max(v.x for v in bb), min(v.y for v in bb), max(v.y for v in bb),
+                           .016, .02, .25, 11.3 + i * 5.1, nmin=.55, freq=3))
+rb = [o for o in parts if o.name.startswith('Bumper') and min((o.matrix_world @ Vector(c)).y for c in o.bound_box) < -1.8]
+snow.append(snow_sheet('BumperSnow', rb, -.84, .84, REAR_Y - .13, REAR_Y + .02, .014, .016, -.12, 9.1, nmin=.6, freq=3))
 
 # ---------------------------------------------------------------- wheels: chunky snow tyres with tread blocks, cream steelies
-def make_wheel(name, sx, sy):
-    piv = empty(name, (sx * WX, sy * WY, WZ), root)
-    cx, cy, cz_ = sx * WX, sy * WY, WZ
-    ps = []
-    a, bb = (cx - WW / 2, cy, cz_), (cx + WW / 2, cy, cz_)
-    ps.append(turned(name + 'Tyre', a, bb, [(0, .24), (.04, .31), (.12, .355), (.88, .355), (.96, .31), (1, .24)], TIRE, seg=24))
-    n = 18
-    for k in range(n):
-        for row in (-1, 1):
-            ang = (k + (.5 if row > 0 else 0)) / n * 2 * math.pi
-            r = .355 + .012
-            blk = box('Tread', (.105, .085, .034), (cx + row * .065, cy + math.cos(ang) * r, cz_ + math.sin(ang) * r), TIRE, rot=(ang - math.pi / 2, 0, 0))
-            ps.append(blk)
-    # the steel wheel on the outer face, a little recessed, with a domed cap and five nuts
-    o = sx * 1
-    ps.append(turned(name + 'Rim', (cx + o * (WW / 2 - .02), cy, cz_), (cx + o * (WW / 2 + .012), cy, cz_), [(0, .225), (.6, .22), (1, .2)], STEEL, seg=20))
-    ps.append(turned(name + 'Cap', (cx + o * (WW / 2 + .01), cy, cz_), (cx + o * (WW / 2 + .045), cy, cz_), [(0, .085), (.5, .075), (1, .035)], CHROME, seg=12))
+def rim_parts(nm):
+    """A pressed steel wheel on the tyre's outer face: a narrow rolled lip over the bead, a step down to a flat face with a
+    ring of twelve round holes punched right through (their walls dark, the drum dark behind), and a small raised hub
+    with five nuts close round a little domed cap."""
+    rim = lathe(nm + 'Rim', (0, 0, 0), (1, 0, 0), [(.10, 0), (.10, .24), (.128, .257), (.142, .255), (.147, .245), (.140, .229), (.125, .217),
+                                                   (.122, .203), (.124, .17), (.126, .128), (.129, .106), (.136, .097), (.138, .0)], STEEL, seg=48)
+    holes = [cone('Hole', .0165, .0165, .09, (.12, math.cos(k / 12 * 2 * math.pi) * .166, math.sin(k / 12 * 2 * math.pi) * .166), UNDER, verts=12,
+                  rot=(0, math.pi / 2, 0)) for k in range(12)]
+    cut = join('Holes', holes); boolean(rim, cut); kill(cut)
+    ps = [rim, lathe(nm + 'Drum', (0, 0, 0), (1, 0, 0), [(.06, 0), (.06, .2), (.085, .2), (.085, 0)], UNDER, seg=20),
+          lathe(nm + 'Cap', (0, 0, 0), (1, 0, 0), [(.134, 0), (.134, .036), (.143, .034), (.151, .026), (.155, .014), (.156, 0)], CHROME, seg=16)]
     for k in range(5):
-        ang = k / 5 * 2 * math.pi
-        ps.append(cone('Nut', .016, .013, .03, (cx + o * (WW / 2 + .02), cy + math.cos(ang) * .12, cz_ + math.sin(ang) * .12), DARK, verts=6, rot=(0, math.pi / 2, 0)))
-    for k in range(6):   # vent holes painted dark on the rim face
-        ang = (k + .5) / 6 * 2 * math.pi
-        ps.append(cone('Vent', .028, .028, .012, (cx + o * (WW / 2 + .01), cy + math.cos(ang) * .165, cz_ + math.sin(ang) * .165), DARK, verts=8, rot=(0, math.pi / 2, 0)))
-    w = join(name + 'Mesh', ps)
+        ang = (k + .5) / 5 * 2 * math.pi
+        ps.append(lathe('Nut', (.137, math.cos(ang) * .062, math.sin(ang) * .062), (1, 0, 0), [(0, 0), (0, .011), (.012, .011), (.016, .007), (.017, 0)], STEEL, seg=6))
+    return ps
+
+def make_wheel(name, sx, sy):
+    at = (sx * WX, sy * WY, WZ)
+    piv = empty(name, at, root)
+    w = place_wheel(join(name + 'Mesh', tyre_parts(name) + rim_parts(name)), at, 0 if sx > 0 else math.pi)
+    smooth_by_angle(w, 40)
     parent_keep(w, piv)
 for nm, sx, sy in (('WheelFL', -1, 1), ('WheelFR', 1, 1), ('WheelBL', -1, -1), ('WheelBR', 1, -1)):
     make_wheel(nm, sx, sy)
@@ -535,9 +853,9 @@ for nm, sx, sy in (('WheelFL', -1, 1), ('WheelFR', 1, 1), ('WheelBL', -1, -1), (
 B = join('Body', parts); smooth_by_angle(B, 35)
 G = join('Glass', glass)
 C = join('Cabin', cabin + rack)
-S = join('Snow', snow); select_only(S); bpy.ops.object.shade_flat()
+S = join('Snow', snow)   # smooth: snow_sheet set it per face
 for o in (B, G, C, S, WSH, RGL): parent_keep(o, root)
-select_only(hood_snow); bpy.ops.object.shade_flat(); parent_keep(hood_snow, hood)
+parent_keep(hood_snow, hood)
 # the firewood crate rides on its own pivot (Cargo, at its floor) so the game can let it rock with the springs;
 # CargoSlot is where a supply crate the keeper loads goes (a second stacks on the first)
 cargo = empty('Cargo', (CX, CY, cz), root)
@@ -557,26 +875,33 @@ if PREVIEW:
     views = {'front34': (4.6, 6.0, 2.4), 'side': (-7.4, 0, 1.3), 'rear34': (-4.6, -6.0, 2.6), 'top': (3.2, -2.4, 6.5),
              'wheel': (-2.4, 2.9, .8), 'door': (-3.2, .2, 2.0), 'hood': (1.8, 4.2, 2.4), 'wipers': (.6, 2.6, 2.1),
              'rearwiper': (.9, -3.4, 1.6), 'engine': (.75, 2.25, 1.75), 'engine2': (-1.1, 1.6, 1.35), 'engine3': (.2, 1.95, 1.35),
-             'cockpit': (-.36, -.36, 1.27), 'cockpit_wide': (.3, -1.3, 1.4), 'dash': (.1, -.25, 1.15), 'cabin_top': (0, -.5, 1.44), 'dials': (-.35, .08, 1.02), 'wipers_up': (.6, 2.6, 2.1), 'wipers_side': (-1.4, .9, 1.35), 'wipers_in': (-.36, -.36, 1.27)}
+             'cockpit': (-.36, -.36, 1.27), 'cockpit_wide': (.3, -1.3, 1.4), 'dash': (.1, -.25, 1.15), 'cabin_top': (0, -.5, 1.44), 'dials': (-.35, .08, 1.02), 'wipers_up': (.6, 2.6, 2.1), 'wipers_side': (-1.4, .9, 1.35), 'wipers_in': (-.36, -.36, 1.27),
+             'rear': (0, -6.8, 1.2), 'crate': (-1.9, .3, 2.5), 'mirror': (-1.5, 1.5, 1.35), 'fuel': (2.3, -2.4, 1.1), 'spare': (-1.7, -3.7, 1.2),
+             'gate': (1.6, -4.0, 1.5), 'bay': (-.2, -3.0, 1.35), 'tells': (-.36, -.2, 1.1), 'visor': (-.2, -.5, 1.05), 'bench': (0, .2, 1.1),
+             'handle': (-1.6, .5, 1.1), 'hoodsnow': (-1.2, 3.0, 2.0), 'roofsnow': (-2.2, -2.8, 2.9)}
     targets = {'wheel': (-.8, 1.2, .45), 'door': (-.4, -.2, 1.0), 'hood': (0, 1.1, .7), 'wipers': (-.2, .3, 1.2), 'rearwiper': (0, -1.7, 1.2), 'engine': (0, 1.12, .72), 'engine2': (0, 1.15, .7), 'engine3': (0, 1.42, .72),
-               'cockpit': (-.36, 1.0, 1.08), 'cockpit_wide': (-.3, .4, .95), 'dash': (-.2, .3, .9), 'cabin_top': (0, -.45, .4), 'dials': (-.35, .27, .905), 'wipers_up': (-.2, .3, 1.2), 'wipers_side': (-.4, .3, 1.15), 'wipers_in': (-.2, .6, 1.2)}
+               'cockpit': (-.36, 1.0, 1.08), 'cockpit_wide': (-.3, .4, .95), 'dash': (-.2, .3, .9), 'cabin_top': (0, -.45, .4), 'dials': (-.35, .27, .905), 'wipers_up': (-.2, .3, 1.2), 'wipers_side': (-.4, .3, 1.15), 'wipers_in': (-.2, .6, 1.2),
+               'rear': (0, 0, .8), 'crate': (-.12, -.53, 1.75), 'mirror': (-.95, .52, 1.08), 'fuel': (.87, -1.56, .88), 'spare': (0, -1.95, .75),
+               'gate': (0, -1.7, .7), 'bay': (0, -1.65, .5), 'tells': (-.36, .27, .9), 'visor': (-.2, -.1, 1.45), 'bench': (0, -1.3, .7),
+               'handle': (-.86, -.25, .92), 'hoodsnow': (0, 1.15, .9), 'roofsnow': (0, -.8, 1.5)}
     WIPER_REST = {wn: tuple(bpy.data.objects[wn].rotation_euler) for wn in ('WiperL', 'WiperR', 'WiperRear')}
     for k, loc in views.items():
         cam.location = loc
         tg = Vector(targets.get(k, (0, 0, .85)))
         cam.rotation_euler = (tg - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         if k == 'door': doors['DoorL'].rotation_euler = (0, 0, -1.0)
+        if k in ('gate', 'bay'): gate.rotation_euler = (0, 0, 1.75)
         if k.startswith('wipers_'):
             for wn, sg in (('WiperL', -1), ('WiperR', -1), ('WiperRear', 1)):
                 w = bpy.data.objects[wn]; w.rotation_euler = (w.rotation_euler.x, 0, 0)
                 bpy.context.view_layer.update()
                 w.matrix_world = w.matrix_world @ Matrix.Rotation(sg * (1.5 if k != 'wipers_side' else .7), 4, 'Z')
-        cam.data.lens = 24 if k == 'wipers_in' else 18 if k.startswith('cockpit') or k in ('dash', 'cabin_top') else 50
+        cam.data.lens = 24 if k in ('wipers_in', 'bench', 'visor') else 18 if k.startswith('cockpit') or k in ('dash', 'cabin_top') else 50
         if k.startswith('engine') or k == 'hood': hood.rotation_euler = (1.0, 0, 0)
         sc.render.filepath = os.path.join(PREVIEW, 'car_' + k + '.png'); bpy.ops.render.render(write_still=True)
         for wn in ('WiperL', 'WiperR', 'WiperRear'):
             w = bpy.data.objects[wn]; w.rotation_euler = WIPER_REST[wn]
-        doors['DoorL'].rotation_euler = (0, 0, 0); hood.rotation_euler = (0, 0, 0)
+        doors['DoorL'].rotation_euler = (0, 0, 0); hood.rotation_euler = (0, 0, 0); gate.rotation_euler = (0, 0, 0)
     kill(ground)
 
 bpy.ops.object.select_all(action='DESELECT')

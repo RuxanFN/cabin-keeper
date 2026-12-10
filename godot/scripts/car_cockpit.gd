@@ -58,6 +58,13 @@ var _fresh_v := Vector2.ZERO     ## its swing: x roll, y pitch (rad)
 var _fresh_a := Vector2.ZERO     ## and how fast it swings
 var frost := 1.0                 ## edge frost on the glass, 0..1 (a night parked: full)
 var mist := 0.0                  ## breath on the inside of the windscreen, 0..1
+var heat := 0.0                  ## the heater, 0 cold to 1 warm: it takes a minute or so of running to come up
+var wiping := false              ## right mouse held: the left mitten leaves the wheel and rubs the windscreen
+var _wipe_k := 0.0               ## 0 on the wheel, 1 at the glass
+var _wipe_t := 0.0
+var _breath_t := 0.0
+var _breath: GPUParticles3D
+var _ws: AABB                    ## the windscreen's box, car-local (build_car.py pane_uv: the UVs span it exactly)
 var dome := 0.0                  ## the dome light, 0..1 (drive_car lights it while you climb in or out after dark)
 var dome_on := false             ## L in the car: the cabin light switched on (stays on parked, until switched off)
 var _wheel_rest: Basis
@@ -73,6 +80,9 @@ var _acc := Vector3.ZERO         ## the car's acceleration, car-local, smoothed
 var _head := Vector3.ZERO
 var _head_v := Vector3.ZERO
 var _t := 0.0
+var _zip: Node3D
+var _jolt := Vector3.ZERO        ## the mittens knocked on the rim (a puddle, slush, ice): wheel-local, springs back
+var _jolt_v := Vector3.ZERO
 var _mirror_view: Node3D         ## MirrorView: on the glass, local +Z toward the driver
 var _mirror_vp: SubViewport
 var _mirror_cam: Camera3D
@@ -91,6 +101,10 @@ func _ready() -> void:
 	var e: Node3D = model.find_child("DriverEye")
 	if e:
 		eye = car.global_transform.affine_inverse() * e.global_position
+	var ws := model.find_child("Windshield") as MeshInstance3D
+	if ws:
+		_ws = (car.global_transform.affine_inverse() * ws.global_transform) * ws.get_aabb()
+	_make_breath()
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
@@ -305,7 +319,129 @@ func head(xf: Transform3D, look: Vector2) -> Transform3D:
 	return Transform3D(b * Basis.from_euler(Vector3(pitch, yaw, lean)), xf * (eye + _head))
 
 
+const HEAT_UP := 70.0             ## s of running from cold to warm
+const BREATH := 3.8               ## s between breaths
+const WIPE_R := 0.075             ## m, the mitten's rub
+
+## Cold out (after dusk) and the heater not warm yet: each breath mists the glass a little more and shows as a puff.
+func _breathe(dt: float, running: bool) -> void:
+	heat = move_toward(heat, 1.0 if running else 0.0, dt / (HEAT_UP if running else 300.0))
+	var cold: bool = CarParts.want_lights()
+	_breath_t -= dt
+	if _breath_t > 0.0 or not car.driving:
+		return
+	_breath_t = BREATH * randf_range(0.85, 1.15)
+	var chill := (1.0 - heat) * (1.0 if cold else 0.35)
+	mist = minf(mist + 0.05 * chill, 0.85 * chill + 0.05)
+	if _breath and cam.current and chill > 0.15:
+		_breath.global_position = cam.global_position + cam.global_basis * Vector3(0, -0.07, -0.09)
+		(_breath.draw_pass_1.material as StandardMaterial3D).albedo_color.a = 0.22 * chill
+		_breath.restart()
+		_breath.emitting = true
+
+
+func _make_breath() -> void:
+	_breath = GPUParticles3D.new()
+	_breath.one_shot = true
+	_breath.emitting = false
+	_breath.amount = 14
+	_breath.lifetime = 1.6
+	_breath.explosiveness = 0.6
+	_breath.local_coords = false
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 0.15, -1)
+	pm.spread = 14.0
+	pm.initial_velocity_min = 0.25
+	pm.initial_velocity_max = 0.45
+	pm.gravity = Vector3(0, 0.04, 0)
+	pm.damping_min = 0.3
+	pm.damping_max = 0.5
+	pm.scale_min = 0.6
+	pm.scale_max = 1.0
+	var c := Curve.new()
+	c.add_point(Vector2(0, 0.4))
+	c.add_point(Vector2(1, 2.4))
+	pm.scale_curve = CurveTexture.new()
+	pm.scale_curve.curve = c
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0))
+	g.add_point(0.15, Color(1, 1, 1, 1))
+	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+	pm.color_ramp = GradientTexture1D.new()
+	pm.color_ramp.gradient = g
+	_breath.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	var m := StandardMaterial3D.new()
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _puff_tex()
+	m.albedo_color = Color(0.92, 0.94, 0.97, 0.2)
+	q.material = m
+	_breath.draw_pass_1 = q
+	add_child(_breath)
+
+
+static func _puff_tex() -> Texture2D:
+	var t := GradientTexture2D.new()
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	t.gradient = g
+	return t
+
+
+## Where the middle of the view meets the windscreen (car-local), on the plane through its bottom and top edges.
+func _wipe_spot() -> Vector3:
+	var inv := car.global_transform.affine_inverse()
+	var o: Vector3 = inv * cam.global_position
+	var d: Vector3 = (inv.basis * -cam.global_basis.z).normalized()
+	var a := Vector3(0, _ws.position.y, _ws.position.z)   # bottom edge, forward (-Z)
+	var b := Vector3(0, _ws.end.y, _ws.end.z)             # top edge, toward the driver
+	var n := Vector3.RIGHT.cross(b - a).normalized()
+	if n.dot(o - a) < 0.0:
+		n = -n
+	var den := d.dot(n)
+	var t := (a - o).dot(n) / den if absf(den) > 0.001 else 1.0
+	var p := o + d * maxf(t, 0.1)
+	var k := clampf((p.y - a.y) / (b.y - a.y), 0.1, 0.9)
+	p = a.lerp(b, k)
+	p.x = clampf(o.x + d.x * maxf(t, 0.1), _ws.position.x + 0.12, minf(_ws.end.x - 0.12, 0.2))   # the left mitten reaches the driver's half and a bit past the middle
+	return p + n * 0.035   # the mitten's back against the inside of the glass
+
+
+## The left mitten rubbing the glass in small circles at the view's middle, clearing the mist where it goes.
+func _wipe_pose(dt: float) -> Transform3D:
+	_wipe_t += dt
+	var spot := _wipe_spot()
+	var along := Vector3(0, _ws.end.y - _ws.position.y, _ws.end.z - _ws.position.z).normalized()
+	var rub := Vector3(cos(_wipe_t * 9.0) * 0.045, 0, 0) + along * sin(_wipe_t * 9.0) * 0.03
+	var hand := spot + rub
+	if _wipe_k > 0.8 and car.parts:
+		var u := (hand.x - _ws.position.x) / _ws.size.x
+		var v := clampf((hand.y - _ws.position.y) / _ws.size.y, 0.0, 1.0)
+		car.parts.rub_inside(Vector2(u, v), WIPE_R, dt * 6.0)
+	var el := _elbow(0, hand)
+	var to_wheel := (car.global_transform.affine_inverse() * wheel.global_transform).affine_inverse()
+	var q := Quaternion(Hands._grip_frame(-along, to_wheel.basis * (el - hand), WRIST))
+	var b := Basis(q) * Basis.from_scale(Vector3(-ARM_K, ARM_K, ARM_K))
+	var gw: Vector3 = to_wheel * hand
+	return Transform3D(b, gw - b * FIST)
+
+
+## A knock through the wheel into the mittens (wheel-local metres): they jerk with it and spring back to the grip.
+func jolt(k: Vector3) -> void:
+	_jolt_v += k * 40.0
+
+
 func _physics_process(dt: float) -> void:
+	_jolt_v += (-_jolt * 260.0 - _jolt_v * 18.0) * dt
+	_jolt += _jolt_v * dt
 	var v := car.linear_velocity
 	var a := car.global_basis.inverse() * ((v - _last_v) / dt)
 	_last_v = v
@@ -323,6 +459,10 @@ func _process(dt: float) -> void:
 	_grip()
 	if driver:
 		driver.head.visible = not cam.current   # your own head stays out of your eyes; the chase view sees it
+		if _zip == null:
+			_zip = driver.find_child("ParkaZip", true, false)
+		if _zip:
+			_zip.visible = not cam.current   # the zip stood off the shrunk, reclined torso as a pale spike when you look down
 	_swing_freshener(dt)
 	if _mirror_vp:
 		_aim_mirror()
@@ -347,11 +487,16 @@ func _process(dt: float) -> void:
 	_dome_lamp.light_energy = 0.5 * dome
 	# the heater clears the frost and the mist; parked, the frost creeps back over a few minutes
 	frost = move_toward(frost, FROST_RUN if running else 1.0, dt / (40.0 if running else 300.0))
-	mist = move_toward(mist, 0.0, dt / (22.0 if running else 240.0))
+	mist = move_toward(mist, 0.0, dt * heat * heat / 14.0)   # the heater clears it only once it has warmed up
+	_breathe(dt, running)
 	if car.parts:
 		for m in car.parts._mats:
 			m.set_shader_parameter("frost", frost)
 			m.set_shader_parameter("mist", mist)
+
+
+static func _smooth(k: float) -> float:
+	return k * k * (3.0 - 2.0 * k)
 
 
 ## The steering between the last two physics ticks: drawn from it every frame, the wheel and mittens no longer step.
@@ -381,6 +526,7 @@ func _needle(n: String, a: float) -> void:
 func _grip() -> void:
 	if arms.is_empty():
 		return
+	_wipe_k = move_toward(_wipe_k, 1.0 if wiping and car.driving and cam.current and _ws.size != Vector3.ZERO else 0.0, get_process_delta_time() * 3.0)
 	var to_wheel := (car.global_transform.affine_inverse() * wheel.global_transform).affine_inverse()
 	var turn: float = _steer() / car.STEER_MAX * WHEEL_TURN
 	for i in arms.size():
@@ -393,6 +539,9 @@ func _grip() -> void:
 		var q := Quaternion(Hands._grip_frame(-up if left else up, el - g, WRIST))   # thumbs toward twelve (the left arm is a mirror)
 		var b := Basis(q) * Basis.from_scale(Vector3(-ARM_K if left else ARM_K, ARM_K, ARM_K))
 		arms[i].basis = b
-		arms[i].position = g - b * FIST
+		arms[i].position = g - b * FIST + _jolt * (1.0 if i == 0 else 0.8)
+		if i == 0 and _wipe_k > 0.001:
+			var w := _wipe_pose(get_process_delta_time())
+			arms[0].transform = arms[0].transform.interpolate_with(w, _smooth(_wipe_k))
 		if driver:
 			_upper_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].position + b * Vector3(0, 0, FORE))))

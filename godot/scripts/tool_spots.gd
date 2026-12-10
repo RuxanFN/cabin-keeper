@@ -36,8 +36,8 @@ func _ready() -> void:
 
 
 func _process(_dt: float) -> void:
-	_axe.visible = not GameState.g.get("hasAxe", false)       # the one in your hands is the one that left the block
-	_shovel.visible = not GameState.g.get("hasShovel", false)
+	_axe.visible = not GameState.g.get("hasAxe", false) and not CarTrunk.away("axe")       # the one in your hands (or the car's trunk) is the one that left the block
+	_shovel.visible = not GameState.g.get("hasShovel", false) and not CarTrunk.away("shovel")
 
 
 func _spot(at: Vector3, flag: String, tool: String, take: String, put: String, took: String, back: String) -> void:
@@ -48,11 +48,13 @@ func _spot(at: Vector3, flag: String, tool: String, take: String, put: String, t
 	u.pick_radius = 1.0
 	u.label = func():
 		if not GameState.g.get(flag, false):
-			return take
+			return "" if CarTrunk.away(tool) else take
 		if tool == "axe" and (GameState.n.get("log", false) or GameState.n.get("blockLog", false)):
 			return ""   # a log is waiting: the block is for chopping (chopping.gd)
 		return put if GameState.n.get("sel") == tool and not GameState.n.get("handsFree", false) else ""   # only the one in your hands goes back
 	u.used.connect(func(_p):
+		if not GameState.g.get(flag, false) and CarTrunk.away(tool):
+			return
 		if GameState.g.get(flag, false):
 			GameState.g[flag] = false
 			if GameState.n.get("sel") == tool:

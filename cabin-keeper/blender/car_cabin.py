@@ -92,7 +92,11 @@ def hang(o, piv):
 for (x, y0, y1) in ((.78, -.70, .56), (.62, -1.70, -.70)):
     c = box('TubCut', (2 * x, y1 - y0, BELT + .2 - FLOOR), (0, (y0 + y1) / 2, (FLOOR + BELT + .2) / 2), None)
     boolean(body, c); kill(c)
-def in_tub(c, n): return abs(c.x) < .785 and -1.705 < c.y < .565 and FLOOR - .01 < c.z < BELT + .01
+# the cargo bay behind the rear bench, back to the tail door's frame (BAY_Y), under a 5 cm deck that carries the rear glass
+BAY_Y = -1.765
+c = box('BayCut', (1.24, -1.69 - BAY_Y, BELT - .05 - FLOOR), (0, (BAY_Y - 1.69) / 2, (FLOOR + BELT - .05) / 2), None)
+boolean(body, c); kill(c)
+def in_tub(c, n): return abs(c.x) < .785 and BAY_Y - .005 < c.y < .565 and FLOOR - .01 < c.z < BELT + .01
 paint(body, [(CARPET, lambda c, n: n.z > .9 and abs(c.z - FLOOR) < .01 and in_tub(c, n)), (INT, in_tub)])
 cabin.append(box('Tunnel', (.26, 1.05, .1), (0, .0, FLOOR + .05), CARPET, bevel=.03))
 for x in (DRV, -DRV):
@@ -219,8 +223,11 @@ hang(join('SteerWheelMesh', wp), SW)
 cabin.append(turned('Column', tuple(WC - N * .05), tuple(WC - N * .44), [(0, .026), (.7, .03), (1, .034)], INT, seg=12))
 cabin.append(turned('Shroud', tuple(WC - N * .09), tuple(WC - N * .2), [(0, .046), (.3, .05), (1, .044)], DASH_PAD, seg=14))
 st0 = WC - N * .13 + Vector((-.04, 0, 0))
-cabin.append(turned('Stalk', tuple(st0), tuple(st0 + Vector((-.13, .02, -.01))), [(0, .006), (1, .005)], CHROME, seg=6))
-cabin.append(ico('StalkKnob', .011, tuple(st0 + Vector((-.135, .02, -.01))), BAKELITE, sub=1))
+# the indicator stalk, on its own pivot at the column (TurnStalk): the game flicks it up for right, down for left
+TS = pivot('TurnStalk', Matrix.Translation(st0), root)
+hang(join('TurnStalkMesh', [turned('Stalk', tuple(st0), tuple(st0 + Vector((-.13, .02, -.01))), [(0, .006), (1, .005)], CHROME, seg=6),
+                            ico('StalkKnob', .011, tuple(st0 + Vector((-.135, .02, -.01))), BAKELITE, sub=1),
+                            turned('StalkBoot', tuple(st0 + Vector((.006, 0, 0))), tuple(st0 + Vector((-.018, .003, -.001))), [(0, .012), (1, .008)], DASH_PAD, seg=8)]), TS)
 
 # ---------------------------------------------------------------- seats, gear lever, pedals
 def euler_m(c, rot):
@@ -284,6 +291,32 @@ for x in (DRV, -DRV):
 cabin.append(box('RearSeatFrame', (1.18, .42, .08), (0, -1.14, FLOOR + .04), DARK, bevel=.01))
 cabin.append(plump('RearBase', (1.22, .46, .10), (0, -1.14, FLOOR + .13), SEAT2, crown=.025, bevel=.03, cuts=2))
 cabin.append(plump('RearBench', (1.22, .12, .52), (0, -1.45, FLOOR + .43), SEAT2, crown=.025, bevel=.03, rot=(math.radians(-10), 0, 0), cuts=2))
+# the bench's pleated wool channels, two seats with a flat middle, cream stitching round each seat and a piped top edge
+REAR_BACK_ROT = (math.radians(-10), 0, 0)
+MB = euler_m((0, -1.14, FLOOR + .13), (0, 0, 0))
+MK = euler_m((0, -1.45, FLOOR + .43), REAR_BACK_ROT)
+ps, pk = [], []
+for sc in (-.3, .3):
+    for k in range(5):
+        cx = sc + (k - 2) * .084
+        ps.append(box('RearPleat', (.075, .36, .042), (cx, .02, dome_z(cx / .61, 0, .05, .025) + .004), INSERT, bevel=.013))
+        pk.append(box('RearBackPleat', (.075, .03, .38), (cx, .066, -.03), INSERT, bevel=.012))
+    ring = [(sc - .22, -.18), (sc + .22, -.18), (sc + .22, .21), (sc - .22, .21), (sc - .22, -.18)]
+    seam = []
+    for p0, p1 in zip(ring, ring[1:]):
+        for k in range(8):
+            t = k / 8; xx = p0[0] + (p1[0] - p0[0]) * t; yy = p0[1] + (p1[1] - p0[1]) * t
+            seam.append((xx, yy, dome_z(xx / .61, yy / .23, .05, .025) + .004))
+    seam.append(seam[0])
+    ps.append(stitch('RearStitch', seam, (0, 0, 1)))
+    pk.append(stitch('RearBackStitch', [(sc - .22, .068, -.235), (sc + .22, .068, -.235), (sc + .22, .068, .175), (sc - .22, .068, .175), (sc - .22, .068, -.235)], (0, 1, 0), lift=.003))
+pk.append(turned('RearPiping', (-.6, .0, .262), (.6, .0, .262), [(0, .012), (.02, .014), (.98, .014), (1, .012)], SEAT, seg=8))
+pk.append(stitch('RearBackStitchTop', [(-.58, .066, .225), (.58, .066, .225)], (0, 1, 0), lift=.003))
+cabin.extend(placed(ps, MB)); cabin.extend(placed(pk, MK))
+# two belt buckles poking up between the cushion and the back
+for bx in (-.06, .06):
+    cabin.append(strap('RearBeltStub', (bx, -1.36, FLOOR + .16), (bx, -1.33, FLOOR + .245), .03, .004, DARK, (0, 1, 0)))
+    cabin.append(box('RearBuckle', (.026, .016, .05), (bx, -1.33, FLOOR + .27), CHROME, bevel=.005))
 cabin.append(plump('Blanket', (.5, .36, .05), (.28, -1.12, FLOOR + .2), mat('CarBlanket', 0x3E6B55, .9), crown=.03, bevel=.02, rot=(0, 0, .25), cuts=2))
 
 # ---------------------------------------------------------------- centre console: gear lever, handbrake, cups, armrest box
@@ -295,13 +328,14 @@ cabin.append(ico('GearKnob', .028, (.016, .015, .875), WOODL, sub=2))
 for k, (dx, dy) in enumerate(((-.012, .012), (0, .012), (.012, .012), (-.012, -.012), (0, -.012), (.012, -.012))):
     cabin.append(box('ShiftMark', (.002 if k % 3 == 1 else .0025, .002, .001), (.016 + dx * .9, .015 + dy * .7, .9025), TICK))
 cabin.append(box('ShiftGate', (.026, .002, .001), (.016, .015, .9025), TICK))
-# the handbrake, between the seats: a ribbed leather grip with a chrome thumb button
-HB0, HB1 = Vector((0, .0, FLOOR + .11)), Vector((0, -.17, FLOOR + .22))
-cabin.append(turned('HandbrakeBoot', tuple(HB0), tuple(HB0 + Vector((0, -.04, .04))), [(0, .035), (.5, .028), (1, .018)], DASH_PAD, seg=8))
-cabin.append(strap('Handbrake', tuple(HB0), tuple(HB1), .022, .012, CHROME, (1, 0, 0)))
-gr = HB1 + (HB1 - HB0).normalized() * .1
-cabin.append(turned('HandbrakeGrip', tuple(HB1 - (HB1 - HB0).normalized() * .01), tuple(gr), [(0, .016), (.15, .018), (.3, .016), (.45, .018), (.6, .016), (.75, .018), (1, .015)], DASH_PAD, seg=8))
-cabin.append(turned('HandbrakeButton', tuple(gr), tuple(gr + (HB1 - HB0).normalized() * .012), [(0, .008), (1, .007)], CHROME, seg=8))
+# the handbrake is an umbrella pull under the dash, right of the column, as on cars of her age: a floor lever between the
+# seats came up through the seated keeper's coat and ran into the console
+HBX, HBZ = -.13, .705
+cabin.append(box('HandbrakeMount', (.06, .04, .036), (HBX, .278, .717), INT, bevel=.006))   # hung from the dash lip's underside
+cabin.append(turned('HandbrakeBezel', (HBX, .26, HBZ), (HBX, .248, HBZ), [(0, .022), (.5, .02), (1, .012)], CHROME, seg=12))
+cabin.append(turned('Handbrake', (HBX, .255, HBZ), (HBX, .19, HBZ), [(0, .007), (1, .007)], CHROME, seg=8))
+cabin.append(turned('HandbrakeGrip', (HBX - .05, .182, HBZ), (HBX + .05, .182, HBZ), [(0, .011), (.12, .014), (.5, .016), (.88, .014), (1, .011)], DASH_PAD, seg=10))
+cabin.append(turned('HandbrakeCap', (HBX, .19, HBZ), (HBX, .176, HBZ), [(0, .012), (1, .009)], CHROME, seg=10))
 cabin.append(box('Console', (.2, .44, .16), (0, -.44, FLOOR + .18), INT, bevel=.012))
 cabin.append(box('ConsoleTop', (.205, .445, .01), (0, -.44, FLOOR + .26), TICK, bevel=.003))
 cabin.append(box('ConsoleTrim', (.21, .45, .006), (0, -.44, FLOOR + .25), CHROME, bevel=.002))
@@ -390,15 +424,28 @@ cabin.append(stitch('PadStitch', [(xx, .262, .99) for xx in (-.74, .74)], (0, -1
 # ---------------------------------------------------------------- roof: rear-view mirror, sun visors, dome light
 ROOF_IN = TOP - .045                   # the lining's underside
 cabin.append(box('MirrorFoot', (.04, .03, .012), (0, -.05, ROOF_IN - .006), DASH_PAD, bevel=.004))
-cabin.append(turned('MirrorStem', (0, -.05, ROOF_IN - .01), (0, -.06, ROOF_IN - .06), [(0, .006), (1, .006)], CHROME, seg=6))
-mr = plump('RearMirror', (.23, .035, .065), (0, -.068, ROOF_IN - .08), DASH_PAD, crown=.006, bevel=.012, rot=(math.radians(-6), 0, -.28), cuts=1)
+cabin.append(turned('MirrorStem', (0, -.05, ROOF_IN - .01), (0, -.06, ROOF_IN - .035), [(0, .006), (1, .006)], CHROME, seg=6))
+mr = plump('RearMirror', (.23, .035, .065), (0, -.068, ROOF_IN - .055), DASH_PAD, crown=.006, bevel=.012, rot=(math.radians(-6), 0, -.28), cuts=1)
 cabin.append(mr)
-cabin.append(box('RearMirrorGlass', (.205, .004, .048), (-.0055, -.087, ROOF_IN - .08), CHROME, rot=(math.radians(-6), 0, -.28)))
-mv = empty('MirrorView', (-.0055, -.0895, ROOF_IN - .08), root)   # the game's live mirror picture sits here, facing the driver (local -Y)
+cabin.append(box('RearMirrorGlass', (.205, .004, .048), (-.0055, -.087, ROOF_IN - .055), CHROME, rot=(math.radians(-6), 0, -.28)))
+mv = empty('MirrorView', (-.0055, -.0895, ROOF_IN - .055), root)   # the game's live mirror picture sits here, facing the driver (local -Y)
 mv.rotation_euler = (math.radians(-6), 0, -.28)
 for x in (DRV, -DRV):
-    cabin.append(plump('Visor', (.40, .16, .022), (x, -.09, ROOF_IN - .016), VISOR, crown=.004, bevel=.008, cuts=1))
-    cabin.append(turned('VisorRod', (x - .21, -.015, ROOF_IN - .016), (x + .2, -.015, ROOF_IN - .016), [(0, .005), (1, .005)], CHROME, seg=6))
+    out = -1 if x < 0 else 1
+    # padded visors: a crowned pad with a stitched welt round the edge, on a chrome rod that turns down into a bracket at
+    # the door end and clips into a little hook by the mirror
+    vz = ROOF_IN - .02
+    cabin.append(plump('Visor', (.40, .16, .026), (x, -.095, vz), VISOR, crown=.006, bevel=.011, cuts=2))
+    cabin.append(stitch('VisorStitch', [(x - .185, -.165, vz - .0135), (x + .185, -.165, vz - .0135), (x + .185, -.025, vz - .0135), (x - .185, -.025, vz - .0135), (x - .185, -.165, vz - .0135)],
+                        (0, 0, -1), m=mat('CarVisorStitch', 0x9C8E72, .9), step=.012, lift=.001))
+    cabin.append(turned('VisorRod', (x - .205, -.012, vz), (x + .205, -.012, vz), [(0, .005), (1, .005)], CHROME, seg=6))
+    cabin.append(turned('VisorRodUp', (x + out * .205, -.012, vz), (x + out * .212, -.012, ROOF_IN - .004), [(0, .005), (1, .006)], CHROME, seg=6))
+    cabin.append(box('VisorBracket', (.03, .026, .008), (x + out * .212, -.012, ROOF_IN - .004), CHROME, bevel=.003))
+    cabin.append(box('VisorClip', (.016, .02, .014), (x - out * .215, -.012, ROOF_IN - .007), DASH_PAD, bevel=.003))
+# a road map tucked under the driver's visor strap
+cabin.append(box('VisorStrap', (.022, .17, .003), (DRV + .1, -.095, ROOF_IN - .035), mat('CarVisorStrap', 0x6E5A44, .8), bevel=.001))
+cabin.append(box('VisorMap', (.15, .1, .006), (DRV + .07, -.1, ROOF_IN - .036), mat('CarMap', 0xE9DDBE, .9), bevel=.001, rot=(0, 0, .08)))
+cabin.append(box('VisorMapRoad', (.004, .1, .001), (DRV + .05, -.1, ROOF_IN - .0395), mat('CarMapRoad', 0xB0452E, .8), rot=(0, 0, .3)))
 cabin.append(ico('DomeLight', .05, (0, -.62, ROOF_IN), DOME, scale=(1.2, 1, .35), sub=2))
 cabin.append(box('DomeRim', (.13, .11, .008), (0, -.62, ROOF_IN - .002), CHROME, bevel=.004))
 # headliner seams across the lining, leather grab handles over the doors
@@ -417,5 +464,68 @@ fr = [prism('FreshTree', [(y, z - .07) for (y, z) in tree], -.001, .001, mat('Ca
       turned('FreshString', (0, 0, 0), (0, 0, -.07), [(0, .0008), (1, .0008)], mat('CarString', 0xE0D2B0, .9), seg=4)]
 fr[0].matrix_world = Matrix.Rotation(math.pi / 2, 4, 'Z') @ fr[0].matrix_world   # the tree faces the driver
 hang(join('FreshenerMesh', fr), FR)
+
+# ---------------------------------------------------------------- tell-tales: turn arrows either side of the dials, the beam light between
+# Jewel lenses in chrome cups facing the driver's eye; the game lights TurnTellL / TurnTellR (green) and BeamTell (blue).
+def tell(name, c, m, arrow=0):
+    M = frame_at(c, EYE)
+    ps = [torus(name + 'Bezel', .0105, .0022, (0, 0, .001), CHROME, seg=14, ring=4),
+          turned(name + 'Cup', (0, 0, -.006), (0, 0, .001), [(0, .0105), (1, .0105)], TICK, seg=14)]
+    if arrow:   # an arrow-shaped lens: head toward local -X for the left one (car_cockpit flips nothing; the shape does)
+        a = [(-.0075, 0), (-.001, .0062), (-.001, .0026), (.0072, .0026), (.0072, -.0026), (-.001, -.0026), (-.001, -.0062)]
+        a = [(x * arrow, y) for (x, y) in a]
+        if arrow < 0: a = list(reversed(a))
+        vs = [(x, y, .0012) for (x, y) in a] + [(x, y, .0034) for (x, y) in a]
+        n_ = len(a)
+        fs = [tuple(range(n_ - 1, -1, -1)), tuple(range(n_, 2 * n_))] + [(i, (i + 1) % n_, n_ + (i + 1) % n_, n_ + i) for i in range(n_)]
+        ps.append(mesh(name + 'Lens', vs, fs, m))
+    else:
+        ps.append(lathe(name + 'Lens', (0, 0, .001), (0, 0, 1), [(-.001, 0), (-.001, .0078), (.002, .007), (.0035, .004), (.004, 0)], m, seg=12))
+    cabin.extend(placed(ps, M))
+TURN_TELL = {-1: mat('TurnTellL', 0x2E5A34, .35), 1: mat('TurnTellR', 0x2E5A34, .35)}
+BEAM_TELL = mat('BeamTell', 0x2D4060, .35)
+tell('TellL', (SPEED_C[0] - .056 - .022, face_y(.885) - .012, .885), TURN_TELL[-1], arrow=1)
+tell('TellR', (FUEL_C[0] + .042 + .022, face_y(.892) - .012, .892), TURN_TELL[1], arrow=-1)
+tell('TellBeam', ((SPEED_C[0] + FUEL_C[0]) / 2 + .006, face_y(.94) - .012, .94), BEAM_TELL)
+
+# ---------------------------------------------------------------- the cargo bay behind the rear bench (the trunk)
+# Carpeted floor and side trims, a chrome scuff plate on the sill, four tie-down rings, and the keeper's snow brush lying
+# along the back. TrunkSlot0..3 are where the game lays what you put in (long things lie across the car, +X).
+BAYC = mat('CarBayCarpet', 0x3A302A, .95)
+cabin.append(plump('BayFloor', (1.2, .25, .018), (0, BAY_Y + .005 + .125, FLOOR + .009), BAYC, crown=.002, bevel=.006, cuts=1))
+for sx in (-1, 1):
+    cabin.append(plump('BayTrim', (.025, .25, BELT - .06 - FLOOR - .02), (sx * .604, BAY_Y + .13, (FLOOR + BELT - .06) / 2 + .01), BAYC, crown=.004, bevel=.008, cuts=1))
+    cabin.append(box('BayLight', (.012, .05, .025), (sx * .59, BAY_Y + .2, BELT - .1), DOME, bevel=.004))
+    for ry in (BAY_Y + .05, BAY_Y + .21):
+        cabin.append(box('TieBase', (.03, .022, .006), (sx * .5, ry, FLOOR + .02), CHROME, bevel=.002))
+        cabin.append(torus('TieRing', .014, .0028, (sx * .5, ry, FLOOR + .03), CHROME, rot=(0, math.pi / 2, 0), seg=10, ring=4))
+cabin.append(box('BayDeckLip', (1.22, .05, .02), (0, BAY_Y + .02, BELT - .06), INT, bevel=.005))
+for k in range(4):
+    empty('TrunkSlot%d' % k, ((-.02 if k % 2 == 0 else .02), BAY_Y + (.19 if k < 2 else .115), FLOOR + .02 + (0 if k % 2 == 0 else .07)), root)   # front row (.19), back row (.115, clear of the brush on the door), each with one on top
+
+# the snow brush: a turned beech handle with a ribbed foam grip, a red head with rows of black bristle tufts, and an
+# amber ice scraper on the other end. Its own node (SnowBrush) with named parts, so the game can hide it and hold a copy
+# (BrushGrip is where the mitten closes, toward BrushHead). Built along +X from the scraper end.
+BWOOD = mat('BrushWood', 0xC89A62, .6)
+BFOAM = mat('BrushFoam', 0x2B2624, .9)
+BRED = mat('BrushRed', 0xB8382C, .45)
+BBRI = mat('BrushBristle', 0x1E1B1A, .95)
+BSCR = mat('BrushScraper', 0xE0A040, .25)
+brush = empty('SnowBrush', (0, 0, 0), root)
+bp = []
+bp.append(turned('BrushHandle', (.02, 0, 0), (.47, 0, 0), [(0, .013), (.5, .0125), (1, .012)], BWOOD, seg=10))
+bp.append(turned('BrushGrip', (.06, 0, 0), (.22, 0, 0), [(0, .017), (.05, .019), (.15, .018), (.25, .019), (.35, .018), (.45, .019), (.55, .018), (.65, .019), (.75, .018), (.85, .019), (.95, .019), (1, .017)], BFOAM, seg=10))
+bp.append(box('BrushHead', (.045, .19, .03), (.485, 0, 0), BRED, bevel=.008))
+for row in range(3):
+    for k in range(9):
+        bp.append(box('BrushTuft', (.009, .013, .042), (.474 + row * .011, (k - 4) * .02, -.033), BBRI, bevel=.002))
+bp.append(turned('BrushFerrule', (.44, 0, 0), (.468, 0, 0), [(0, .014), (1, .016)], BRED, seg=10))
+sc_ = [(0, -.012), (0, .012), (-.035, .05), (-.05, .05), (-.05, -.05), (-.035, -.05)]   # (x, y): a wedge widening to the blade
+vs = [(x, y, -.006 + (.0 if x > -.04 else .004)) for (x, y) in sc_] + [(x, y, .006 - (.0 if x > -.04 else .004)) for (x, y) in sc_]
+n_ = len(sc_)
+bp.append(mesh('BrushScraper', vs, [tuple(range(n_ - 1, -1, -1)), tuple(range(n_, 2 * n_))] + [(i, (i + 1) % n_, n_ + (i + 1) % n_, n_ + i) for i in range(n_)], BSCR))
+bp.append(turned('BrushCollar', (-.002, 0, 0), (.03, 0, 0), [(0, .016), (1, .014)], BSCR, seg=10))
+for o in bp: parent_keep(o, brush)
+# build_car.py clips it to the inside of the tail door (Gate), so it swings out with the door
 
 empty('DriverEye', tuple(EYE), root)
