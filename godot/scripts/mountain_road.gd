@@ -240,7 +240,7 @@ func _ready() -> void:
 	prepare_zone()
 	_apply_weather()
 	_light_props()
-	add_child(RoadPatches.new())   # black ice, slush and puddles, fresh each day (road_patches.gd)
+	# no RoadPatches (road_patches.gd): Kevin wants the road clear, no ice, slush or puddles (2026-12-10)
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
 
@@ -282,23 +282,12 @@ func _read_path() -> void:
 	town_at = Transform3D(Basis(Vector3.UP, t.basis.get_euler().y), t.origin)
 
 
-## The day's weather on the road (DriveSeed.weather): deep snow lightens the packed road, and fresh snow covers the old tyre tracks.
+## The road is bare asphalt whatever the weather.
 ## Falling snow follows the same seed (snowfall.gd); the drifts and how far the clutter sinks come from it in road_scatter.gd.
 func _apply_weather() -> void:
-	var w := DriveSeed.weather()
-	var road_model: Node = $Ground/Road
-	var snow := Color(0.93, 0.95, 0.98)
-	# not Road_surface: it keeps the town street's textured asphalt (prepare_zone), untinted like the street, so they match
-	for mi in road_model.find_children("Road_tracks*", "MeshInstance3D", true, false):
-		var src := (mi as MeshInstance3D).mesh.surface_get_material(0) as BaseMaterial3D
-		if src == null:
-			continue
-		var m := src.duplicate() as BaseMaterial3D
-		if String(mi.name).begins_with("Road_tracks"):
-			m.albedo_color = src.albedo_color.lerp(snow, (1.0 - w.fresh) * 0.85)   # an old track fills in with snow
-		else:
-			m.albedo_color = src.albedo_color.lerp(snow, w.depth * 0.3)
-		(mi as MeshInstance3D).material_override = m
+	# the slushy wheel-track strips read as sludge on the asphalt: the road stays clear (Kevin, 2026-12-10)
+	for mi in $Ground/Road.find_children("Road_tracks*", "MeshInstance3D", true, false):
+		mi.visible = false
 
 
 ## Lights and smoke for the props (on the main thread: the smoke's cloud sheet is a texture).
