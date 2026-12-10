@@ -465,8 +465,46 @@ func _physics_process(dt: float) -> void:
 	_check_exempt()
 	_engine_sound(dt)
 	_tracks()
-	for i in 4:   # the model's wheel pivots follow each wheel's suspension, steering and spin
-		_pivots[i].transform = _wheels[i].transform
+	_fit_wheels()
+
+
+## Godot's wheel ray starts a tyre radius above the mount but scales the hit by the shorter ray, so a VehicleWheel3D sits
+## about 10 cm into the road; and its one ray under the hub misses a curb until the hub is over it. The model's wheel
+## pivots keep each wheel's steering and spin, but their height comes from a fan of rays under the tyre's footprint: the
+## hub rises to clear the highest of them, so the tyre rests on the road and rides up a curb's edge. Rays, not a shape
+## sweep: the road trimeshes only collide from above with backface_collision, which shape casts ignore. The mounts sit
+## at .41 (drive_car.tscn) so that with the ray's error the body rides at the model's height (hub .38 up, radius .38).
+const FIT_UP := 0.05   ## m above the mount the rays start: about as high as the tyre fits in its arch
+const FIT_ALONG := [-0.3, -0.15, 0.0, 0.15, 0.3]   ## m ahead of the hub each ray falls
+const FIT_ACROSS := [-0.1, 0.1]                    ## m out along the axle
+var _fit := PhysicsRayQueryParameters3D.new()
+
+
+func _fit_wheels() -> void:
+	var space := get_world_3d().direct_space_state
+	_fit.exclude = [get_rid()]
+	_fit.collision_mask = collision_mask
+	_fit.hit_back_faces = true
+	var up := global_basis.y.normalized()
+	for i in 4:
+		var w: VehicleWheel3D = _wheels[i]
+		var t := w.transform
+		var r := w.wheel_radius * 0.97   # the tread blocks may kiss the road
+		var reach := w.wheel_rest_length + w.suspension_travel + FIT_UP + r
+		var axle := w.global_basis.x.normalized()
+		var ahead := axle.cross(up)
+		var top: Vector3 = global_transform * (_mounts[i] + Vector3.UP * FIT_UP)
+		var low := INF   # how far below the ray start the hub may go
+		for f in FIT_ALONG:
+			for s in FIT_ACROSS:
+				_fit.from = top + ahead * f + axle * s
+				_fit.to = _fit.from - up * reach
+				var hit := space.intersect_ray(_fit)
+				if hit:
+					low = minf(low, up.dot(_fit.from - hit.position) - sqrt(r * r - f * f))
+		if low < INF:
+			t.origin = _mounts[i] + Vector3.UP * (FIT_UP - maxf(low, 0.0))
+		_pivots[i].transform = t
 
 
 ## Black ice, slush and puddles on the road (road_patches.gd), wheel by wheel: ice takes most of a tyre's grip, slush and
