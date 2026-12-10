@@ -100,6 +100,9 @@ func _ready() -> void:
 	_env.ssao_intensity = 2.2
 	_env.ssao_power = 1.3
 	_env.ssao_detail = 1.0
+	vp.set_meta("env", _env)
+	vp.add_to_group("quality_hands")
+	Quality.hands(vp, _env)
 	_cam = Camera3D.new()
 	_cam.environment = _env
 	_cam.near = 0.02

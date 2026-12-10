@@ -41,3 +41,12 @@ night snow yard 17.3/16.8. The cause was `_frost_step` walking the whole inn tre
 cascades to 45 m and `PerfTune`). After the fix `--perf-bisect --perf-all` shows no single script above about 1.5 ms: `hud.gd` (1.5),
 `porch_snow.gd` (1.3), `keeper_prints.gd` (1.1) are the largest, within about 1 ms of the run-to-run noise.
 `tools/qa_soak.gd` (`-- --inn --qa-soak N`, or `0` to idle) prints node, orphan, memory and draw counts per Main menu/Continue trip.
+
+## Quality setting, 2026-12-09 (RTX 4080 SUPER, Ryzen, 1440p 240 Hz)
+Graphics tab, Quality: High (default, the full look), Med, Low (`scripts/quality.gd`; `-- --gfx 0|1|2` for one run). Lamps past
+45 m now fade out (`PerfTune`). `--perf-spots`, mean frame ms High/Med/Low, fullscreen 1440p: hearth 8.2/8.0/7.8, table 7.8/6.3/6.4,
+porch 7.4/7.1/7.0, yard 6.9/6.8/6.4, woods 8.3/8.1/8.0, night snow indoors 8.2/8.0/7.8, night snow yard 6.4/6.4/6.2.
+On this GPU the effects cost about 1 ms in all: the frame is CPU-side (4,000-5,200 draw calls, up from 1,200-3,800 above, 7,000
+objects). `--perf-bisect --perf-all`: no script above the 1 ms noise. `--print-fps`: road 146, inn 157, title 177 fps. The presets
+are for weaker GPUs. Still to do: the draw calls (mesh merge, see above), and a 135 ms hitch the drive check reports 460 m along the
+road from the inn to town.

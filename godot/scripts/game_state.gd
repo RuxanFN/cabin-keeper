@@ -6,7 +6,7 @@ extends Node
 ## The save's version is MIGRATIONS.size() + 1, so adding one bumps it.
 var MIGRATIONS: Array[Callable] = []
 
-const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false}
+const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2}
 const NIGHT_LEN := 360.0   ## seconds from 8 PM to 6 AM
 const FINAL_NIGHT := 21
 
@@ -28,6 +28,7 @@ func _ready() -> void:
 	if _scratch:   # every --check starts from no save, whatever an earlier check left in the scratch file
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	load_settings()
+	Quality.renderer(get_tree().root)
 	if not load_game():
 		g = fresh_game()
 	n = fresh_night()
