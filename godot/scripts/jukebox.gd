@@ -9,6 +9,7 @@ const REACH := 1.6
 const INSIDE_HZ := 20500.0
 const OUTSIDE_HZ := 650.0     ## through the walls and the glass: the bass and not much else
 const OUTSIDE_DB := -9.0
+const INSIDE_DB := -13.0      ## background music, under the talk, as in a real diner (Christian)
 
 var station := 2              ## 0 off, else CarRadio.STATIONS[station - 1]; it starts on pop
 var _dial := CarRadio.new()   ## off the tree: only its on_air() clock and stream cache
@@ -21,7 +22,7 @@ var _lp: AudioEffectLowPassFilter   ## on the "Jukebox" bus, which sends to Musi
 func _ready() -> void:
 	add_to_group("interactables")
 	_player.bus = _bus()
-	_player.unit_size = 5.0
+	_player.unit_size = 3.0   # loudest right by the box, softer across the room
 	_player.max_distance = 45.0
 	_player.attenuation_filter_cutoff_hz = 20500.0   # off: the bus's filter does the walls' muffling
 	_player.position = Vector3(0, 0.5, 0)
@@ -94,7 +95,7 @@ func _process(dt: float) -> void:
 	var inside := is_inside(pl.global_position)
 	_inside = move_toward(_inside, 1.0 if inside else 0.0, dt * 3.0)
 	_lp.cutoff_hz = lerpf(OUTSIDE_HZ, INSIDE_HZ, _inside * _inside)
-	_player.volume_db = linear_to_db(1.1) + lerpf(OUTSIDE_DB, 0.0, _inside)
+	_player.volume_db = INSIDE_DB + lerpf(OUTSIDE_DB, 0.0, _inside)
 	var want := inside and station > 0
 	if want and not _ducked:
 		_ducked = true

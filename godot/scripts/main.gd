@@ -174,7 +174,7 @@ func _check_shop() -> void:
 func _check_player_walks_in() -> void:
 	var player: Node3D = $Player
 	inn.get_node("Fire").set_door(true)   # the door is shut by default now (port PR 5): open it for the walk
-	player.global_position = Vector3(-11, 0.4, 4.6)
+	player.global_position = Vector3(-11, 0.4, 8.0)   # on the sidewalk, past the parking lane (build_town.py PK)
 	player.rotation.y = PI   # facing +Z, at the inn's front door
 	Input.action_press("forward")
 	await get_tree().create_timer(7.0).timeout

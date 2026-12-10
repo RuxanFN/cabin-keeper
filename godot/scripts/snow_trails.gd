@@ -47,10 +47,11 @@ const TREAD := 0.11             ## tread bars this far apart along the track
 ## Ground snow by material: always the ground's look (mode 1); rasterised only on meshes whose name starts with the value
 ## (the yard's snow materials only on inn_yard.glb's Yard_ meshes, as before the road and town joined in).
 const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "Yard_", "HillSnow": "", "RoadSnow": ""}
-## "Snow" is ground only on these meshes (the road's banks, the town's ground, banks, gutters and drifts); elsewhere it is snow
-## lying on props and roofs (SnowLook's pile look). The dock's, the cliff's and the planters' snow stand above the ground: out.
-const GROUND_SNOW := ["Road_berm*", "Road_laneberm*", "Ground", "Ground_*", "Bank", "Bank_*", "GutterSnow*", "WalkDrift*",
-	"InnDrift*", "ShopDrift*", "SignDrift*", "FsDrift*", "LakeSnow*"]
+## "Snow" is ground only on these meshes (the road's banks, the town's ground and drifts); elsewhere it is snow lying on props
+## and roofs (SnowLook's pile look). The dock's, the cliff's and the planters' snow stand above the ground: out. The street's
+## kerb banks, gutter snow and walk drifts are out too (Christian): too narrow and lumpy for the 25 cm ground map, the ring
+## draped a second faceted skin over them, and the gutter snow showed dark, like water, until its tile was rasterised.
+const GROUND_SNOW := ["Road_berm*", "Road_laneberm*", "Ground", "Ground_*", "InnDrift*", "ShopDrift*", "SignDrift*", "FsDrift*", "LakeSnow*"]
 ## Ground look, never in the ground map: the far hillside has no collider (nobody stands there), and the lane's collider,
 ## Road_lane, is never seen: its fine look mesh, Look_lanesnow, is what the ring lies on (it sinks into the village's snow at
 ## the end, where the collider does not).
