@@ -1,13 +1,13 @@
 class_name RoadPatches
 extends Node3D
-## Black ice and slush on the mountain road (no puddles: Kevin took them out) (a child of mountain_road.gd), placed fresh each day
+## Black ice on the mountain road (no slush or puddles: Kevin took them out) (a child of mountain_road.gd), placed fresh each day
 ## (DriveSeed) between the bays. Each is a thin mesh draped on the asphalt by raycasts (road_patch.gdshader draws it), and
 ## `at(p)` says which kind lies under a point, for the car (drive_car.gd):
 ##   ice     the tyres on it lose most of their grip: the tail wants to step out and the wheel goes light
 ##   slush   it drags at the wheels in it, so a car with one side in slush is tugged that way; it sprays from the tyres
 ## The tug shows on the steering wheel and the keeper's mittens (drive_car `tug`, car_cockpit `_jolt`).
 
-const KINDS := ["ice", "slush"]
+const KINDS := ["ice"]   ## slush and puddles taken out (Kevin, 2026-12-10)
 const SHADER := preload("res://shaders/road_patch.gdshader")
 const FROM_BAYS := 45.0          ## m kept clear at each end (the bays and pulling out of them)
 const GAP := Vector2(28.0, 70.0) ## m between patches
