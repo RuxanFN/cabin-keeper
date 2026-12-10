@@ -441,8 +441,8 @@ func _snow_wrong() -> String:
 		spots.append(["the hillside %.0f m off the road" % lat, rp[k] + r * lat, true])
 	var t: Transform3D = road.town_at
 	if town:
-		spots.append_array([["the town's street", t * Vector3(0, 0, 0), false], ["the town's sidewalk", t * Vector3(3.0, 0, 7.2), false],
-			["the town's snowy ground", t * Vector3(3.0, 0, 10.0), true]])   # past the parking lane (build_town.py PK)
+		spots.append_array([["the town's street", t * Vector3(0, 0, 0), false], ["the town's sidewalk", t * Vector3(3.0, 0, 8.0), false],
+			["the town's snowy ground", t * Vector3(3.0, 0, 10.8), true]])   # past the parking lane (build_town.py PK)
 	var lane: Array = road.lane_path
 	if not lane.is_empty():
 		spots.append(["the village lane", lane[lane.size() / 2], true])
@@ -469,7 +469,7 @@ func _snow_wrong() -> String:
 ## Footsteps in town: the boot on the street sounds like asphalt, on the sidewalk like stone, on the snowy ground like snow.
 func _steps_wrong() -> String:
 	var t: Transform3D = road.town_at
-	for want in [["step_road", Vector3(0, 0.0, 0)], ["step_walk", Vector3(3.0, 0.15, 7.2)], ["step_out", Vector3(3.0, 0.12, 10.0)]]:   # past the parking lane (build_town.py PK)
+	for want in [["step_road", Vector3(0, 0.0, 0)], ["step_walk", Vector3(3.0, 0.15, 8.0)], ["step_out", Vector3(3.0, 0.12, 10.8)]]:   # past the parking lane (build_town.py PK)
 		var got: String = Sfx._paved(t * want[1], "step_out")
 		if got != want[0]:
 			return "a step in town at %s sounded %s, not %s" % [want[1], got, want[0]]

@@ -55,7 +55,6 @@ x = 0
 st = item('Town_street', x)
 DASH, CURB = mat('LaneDash', 0xC9B470, .75), mat('Curb', 0x8B8A88, .85)
 IRON = mat('Iron', 0x4E5056, .45)
-EDGE = mat('EdgeLine', 0xD8D5CC, .75)   # the centre dash is LaneDash, faded yellow
 L = 40.0
 TEX = 2048
 ASPH_TILE = 8.0   # metres a repeat of the asphalt texture, both ways: the street and every town road map it in world space
@@ -205,7 +204,7 @@ GAPS = ((0.9, 7.3),)
 GROUND_GAP = (-2.4, 10.0)   # the snow boxes beyond the sidewalk leave room for the lane's own walks as it bends (town_map.py's ground fills it)
 def in_gap(px, m=0.0): return any(a - m < px < b + m for a, b in GAPS)
 def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
-PK, PK_TAPER = 2.6, 4.0   # a parking lane each side (Christian: widen the street for the angled bays, don't paint them into the lanes)
+PK, PK_TAPER = 3.4, 4.0   # a parking lane each side (Christian: widen the street for the angled bays, don't paint them into the lanes)
 def ke(px):   # |y| of the kerb face at street x: the lanes' 3.2 plus the parking lane, narrowing to 3.2 over the last PK_TAPER m of each end
     e = float(np.clip(min(px + L / 2, L / 2 - px) / PK_TAPER, 0, 1)); return 3.2 + PK * e * e * (3 - 2 * e)
 def crown(px, py):   # the road's top at street (x, Blender y): 5 cm crown over the lanes, the parking lane flat, a gutter channel at each kerb
@@ -250,22 +249,9 @@ def flat_quad(v, f, x0, x1, y0, y1, dz):
     f.append((n, n + 1, n + 2, n + 3))
 import random as _r
 rr = _r.Random(9)
-for k in range(14):
-    if k in (4, 10): continue
-    x0 = x - L / 2 + 1.5 + k * 2.9 - .7; t = x0
-    while t < x0 + 1.4:   # chips: short pieces with gaps
-        seg = rr.uniform(.15, .5); 
-        if rr.random() > .2: flat_quad(pv, pf, t, min(t + seg, x0 + 1.4), -.06 + rr.uniform(0, .015), .06 - rr.uniform(0, .015), .003)
-        t += seg + rr.uniform(.02, .08)
+for k in range(14):   # clean, even centre dashes (Christian: no chipped or missing ones)
+    x0 = x - L / 2 + 1.5 + k * 2.9 - .7; flat_quad(pv, pf, x0, x0 + 1.4, -.06, .06, .003)
 put(poly('Dash', pv, pf, DASH), st)
-ev, ef = [], []
-for sy in (-1, 1):   # white edge lines, chipped, and lost under the plowed snow in places
-    t = x - L / 2
-    while t < x + L / 2 - .1:
-        seg = rr.uniform(.3, 1.6)
-        if rr.random() > .3 and not near_drain(t - x, sy, .9) and not (sy > 0 and (in_gap(t - x, .3) or in_gap(min(t + seg, x + L / 2) - x, .3))): flat_quad(ev, ef, t, min(t + seg, x + L / 2), sy * 2.72 - .05, sy * 2.72 + .05, .003)
-        t += seg + (rr.uniform(.6, 2.2) if rr.random() < .25 else rr.uniform(.02, .1))
-put(poly('EdgeLine', ev, ef, EDGE), st)
 # bevelled stone kerbs, a block a metre long, joined into one mesh a side
 def joined(parts, name):
     bpy.ops.object.select_all(action='DESELECT')
@@ -297,7 +283,7 @@ for s in (-1, 1):
     for a_, b_ in spans:
         walk_strip('Sidewalk', x, a_, b_, s, .15, WALK, st)
     for a_, b_ in ([(-L / 2, L / 2)] if s < 0 else [(-L / 2, GROUND_GAP[0]), (GROUND_GAP[1], L / 2)]):
-        put(box('Ground', (b_ - a_, 10 + PK, .12), (x + (a_ + b_) / 2, s * (10.8 + PK / 2), .06), SNOW), st)   # from 5.8 out: under the walk where it narrows
+        put(box('Ground', (b_ - a_, 10 + PK, .12), (x + (a_ + b_) / 2, s * (10.8 + PK / 2), .06), SNOW), st)   # from the kerb out: under the walk where it narrows
     # snow in the gutter, packed against the kerb (thin on the parking side, deeper on the far side)
     sv2, sf2 = [], []
     cols_ = [c for c in np.arange(-L / 2, L / 2 + .01, .5)]

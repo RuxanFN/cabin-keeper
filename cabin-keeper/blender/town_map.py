@@ -76,7 +76,7 @@ def pdist(Q, P):
         m = d < best; best[m] = d[m]; bi[m] = i
     return best, bi
 
-SPK = 2.6   # build_town.py PK: the street's parking lane each side, so its kerb is at 5.8 (back to 3.2 over its last 4 m)
+SPK = 3.4   # build_town.py PK: the street's parking lane each side, so its kerb is at 6.6 (back to 3.2 over its last 4 m)
 def st_ke(px):   # build_town.py ke: |z| of the street's kerb face, the parking lane narrowing away over its last 4 m
     x_ = np.clip(np.asarray(px, float), -20.0, 20.0); e = np.clip(np.minimum(x_ + 20.0, 20.0 - x_) / 4.0, 0, 1); return 3.2 + SPK * e * e * (3 - 2 * e)
 def street_sd(px, pz, out):   # signed distance to the street's band out to `out` past its kerb face (negative inside), x up to 20.2
@@ -361,15 +361,15 @@ for f_ in me_.polygons:
         if max(us) - min(us) > L2 / 2: uv_ = [(u + L2 if u < L2 / 2 else u, v) for u, v in uv_]   # across a closed kerb's seam
     for li, k, (u, v) in zip(f_.loop_indices, vs, uv_): uvl.data[li].uv = (u, v + (me_.vertices[k].co.z < 0) * .02)
 put(o, gr)
-# Main Street's faded centre dashes
+# Main Street's centre dashes, clean and even
 pv, pf = [], []
 for k in np.arange(3.0, MAIN.S[-1] - 4, 2.9):
     if MAIN.clip['bridge'][0] - 1 < k < MAIN.clip['bridge'][1] + 1: continue
     i0 = int(k);
     for t0 in np.arange(0, 1.4, .35):
-        if rt.random() < .2: continue
+        rt.random()   # still drawn, so everything placed after keeps its old random looks
         i = min(len(MAIN.P) - 2, i0 + int(t0)); fr = t0 - int(t0)
-        p0 = MAIN.P[i] + (MAIN.P[i + 1] - MAIN.P[i]) * fr; p1 = p0 + MAIN.T[i] * .3; nn = MAIN.N[i] * .055
+        p0 = MAIN.P[i] + (MAIN.P[i + 1] - MAIN.P[i]) * fr; p1 = p0 + MAIN.T[i] * .35; nn = MAIN.N[i] * .055
         h = MAIN.height(i, 0) + .004; n = len(pv)
         pv += [BL(*(p0 - nn), h), BL(*(p1 - nn), h), BL(*(p1 + nn), h), BL(*(p0 + nn), h)]; pf.append((n, n + 3, n + 2, n + 1))
 put(poly('DashMain', pv, pf, DASH), gr)
