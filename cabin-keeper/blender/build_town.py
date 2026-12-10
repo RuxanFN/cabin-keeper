@@ -178,36 +178,74 @@ def walk_slab(name, x0, x1, y0, y1, z1, m, parent):
         co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 2.4, (abs(co.y) - 3.4) / 2.4)
     return put(o, parent)
 DRAINS = ((-12.0, -1), (4.0, -1), (-2.0, 1), (14.0, 1))
+def walk_strip(name, x, a_, b_, s, z1, m, parent):
+    """The sidewalk along street x a_..b_ on side s: 2.4 m wide from the kerb's back (ke + .2), following the kerb in where
+    the parking lane ends. UVs for the slab texture: u along x, v across from the kerb out."""
+    xs = list(np.arange(a_, b_, .5)) + [b_]; v, f, uvs = [], [], []
+    for px in xs:
+        y0, y1 = ke(px) + .2, ke(px) + 2.6
+        v += [(x + px, s * y0, z1), (x + px, s * y1, z1), (x + px, s * y1, -.02), (x + px, s * y0, -.02)]
+    for i in range(len(xs) - 1):
+        a = 4 * i
+        for q in range(4):
+            fc = (a + q, a + (q + 1) % 4, a + 4 + (q + 1) % 4, a + 4 + q); f.append(fc if s < 0 else fc[::-1])
+    f.append((3, 2, 1, 0) if s < 0 else (0, 1, 2, 3)); e = 4 * (len(xs) - 1); f.append((e, e + 1, e + 2, e + 3) if s < 0 else (e + 3, e + 2, e + 1, e))
+    o = poly(name, v, f, m); me_ = o.data
+    for p_ in me_.polygons:   # outward, whatever the winding came out as (end caps: away from the strip's middle)
+        cen = sum((me_.vertices[i].co for i in p_.vertices), Vector()) / len(p_.vertices)
+        mx = x + (a_ + b_) / 2 if abs(p_.normal.x) > .9 else cen.x
+        out = cen - Vector((mx, s * (ke(cen.x - x) + 1.4), z1 / 2))
+        if p_.normal.dot(out) < 0: p_.flip()
+    uvl = me_.uv_layers.new(name='UVMap')
+    for li, lp in enumerate(me_.loops):
+        co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 2.4, (abs(co.y) - ke(co.x - x) - .2) / 2.4)
+    return put(o, parent)
 # Maplewood Falls (town_map.py): Maple Lane leaves the street's +Y side (Godot -Z) here, so that side's kerb, sidewalk,
 # ground, banks and gutter snow stop at this gap (street x, the lane's asphalt and kerbs).
 GAPS = ((0.9, 7.3),)
 def in_gap(px, m=0.0): return any(a - m < px < b + m for a, b in GAPS)
 def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
-def crown(px, py):   # the road's top at street (x, Blender y): 5 cm crown, a gutter channel at each kerb, flat where it meets the road
+PK, PK_TAPER = 2.6, 4.0   # a parking lane each side (Christian: widen the street for the angled bays, don't paint them into the lanes)
+def ke(px):   # |y| of the kerb face at street x: the lanes' 3.2 plus the parking lane, narrowing to 3.2 over the last PK_TAPER m of each end
+    e = float(np.clip(min(px + L / 2, L / 2 - px) / PK_TAPER, 0, 1)); return 3.2 + PK * e * e * (3 - 2 * e)
+def crown(px, py):   # the road's top at street (x, Blender y): 5 cm crown over the lanes, the parking lane flat, a gutter channel at each kerb
     e = float(np.clip((px + L / 2) / 5.0, 0, 1)); e = e * e * (3 - 2 * e)
-    ay = abs(py)
+    ay = abs(py); g = ke(px) - .3
     z = .05 * max(0.0, 1 - (ay / 2.9) ** 2)
-    if ay > 2.9: z = -.035 * min(1.0, (ay - 2.9) / .15)
+    if ay > g: z = -.035 * min(1.0, (ay - g) / .15)
+    elif ay > 2.9: z = 0.0
     return z * e
 def vnz(a, b): return math.sin(a * 1.7 + b * .9) * .5 + math.sin(a * .37 - b * 1.3) * .5
-YS = [-3.2, -3.05, -2.9, -2.7, -2.35, -2.0, -1.6, -1.2, -.85, -.5, 0, .5, .85, 1.2, 1.6, 2.0, 2.35, 2.7, 2.9, 3.05, 3.2]
-DW, DY0 = .31, 2.9   # a drain's hole in the road: x +-DW round its centre, from |y| DY0 to the kerb
+YIN = [-2.7, -2.35, -2.0, -1.6, -1.2, -.85, -.5, 0, .5, .85, 1.2, 1.6, 2.0, 2.35, 2.7]
+def ys_at(px):   # the cross-section at street x: the lanes, then the parking lane and gutter out to the kerb each side
+    k = ke(px); g = k - .3; tail = [2.9 + (g - 2.9) / 3, 2.9 + (g - 2.9) * 2 / 3, g, k - .15, k]
+    return [-t for t in reversed(tail)] + [-2.9] + YIN + [2.9] + tail
+YS = ys_at(0.0)
+DW = .31   # a drain's hole in the road: x +-DW round its centre, from the gutter (|y| ke - .3) to the kerb
+def dy0(px): return ke(px) - .3
 XS = np.array(sorted(set(np.arange(-L / 2, L / 2 + .01, 1.0)) | {d + e for d, _ in DRAINS for e in (-DW, DW)}))
 rv, rf = [], []
 for px in XS:
-    for py in YS: rv.append((x + px, py, crown(px, py)))
+    for py in ys_at(px): rv.append((x + px, py, crown(px, py)))
 NY = len(YS)
 for i in range(len(XS) - 1):
+    ya, yb = ys_at(XS[i]), ys_at(XS[i + 1])
     for j in range(NY - 1):
-        xm, ym = (XS[i] + XS[i + 1]) / 2, (YS[j] + YS[j + 1]) / 2
-        if any(abs(xm - d) < DW and sd * ym > DY0 for d, sd in DRAINS): continue   # the drain's grate sits in this hole
+        if ya[j + 1] - ya[j] < 1e-4 and yb[j + 1] - yb[j] < 1e-4: continue   # the parking lane gone at the ends: no sliver faces
+        xm, ym = (XS[i] + XS[i + 1]) / 2, (ya[j] + ya[j + 1] + yb[j] + yb[j + 1]) / 4
+        if any(abs(xm - d) < DW and sd * ym > dy0(d) for d, sd in DRAINS): continue   # the drain's grate sits in this hole
         a = i * NY + j; rf.append((a, a + NY, a + NY + 1, a + 1))
 road = poly('Road', rv, rf, ASPH)
 me = road.data
 uv = me.uv_layers.new(name='UVMap')
+def tex_y(px, py):   # the tile is drawn for the 6.4 m lanes: the parking lane takes its quiet band between the tyre tracks, the gutter its frosty edge
+    k = ke(px - x); a = abs(py); sg = 1 if py >= 0 else -1
+    if a <= 2.9: return py
+    if a >= k - .3: return sg * (a - k + 3.2)
+    return sg * (1.3 + .6 * (a - 2.9) / max(k - 3.2, 1e-4))
 for li, lp in enumerate(me.loops):   # 4 m a repeat along the street, the whole width across
     v = me.vertices[lp.vertex_index].co
-    uv.data[li].uv = (v.x / 4.0, (v.y + 3.2) / 6.4)
+    uv.data[li].uv = (v.x / 4.0, (tex_y(v.x, v.y) + 3.2) / 6.4)
 for p_ in me.polygons: p_.use_smooth = False
 put(road, st)
 # lane paint: faded, chipped dashes on the crown, two of them under snow
@@ -250,10 +288,10 @@ for s in (-1, 1):
                     elif x0 - x < a_: x1 = x + a_
                     else: x0 = x + b_
             if x1 - x0 < .05: continue
-        prof = [(3.2, -.04), (3.2, .135), (3.235, .17), (3.4, .17), (3.4, -.04)]
+        prof = [(0, -.04), (0, .135), (.035, .17), (.2, .17), (.2, -.04)]   # out from the kerb face (ke)
         n = len(kv)
         for xx in (x0, x1):
-            kv += [(xx, s * py, pz + dz) for py, pz in prof]
+            kv += [(xx, s * (ke(xx - x) + py), pz + dz) for py, pz in prof]
         m_ = len(prof)
         for q in range(m_ - 1):
             f_ = (n + q, n + q + 1, n + m_ + q + 1, n + m_ + q); kf.append(f_ if s > 0 else f_[::-1])
@@ -262,8 +300,8 @@ for s in (-1, 1):
     put(poly('Curb', kv, kf, CURB), st)
     spans = [(-L / 2, L / 2)] if s < 0 else [(-L / 2, GAPS[0][0]), (GAPS[0][1], L / 2)]
     for a_, b_ in spans:
-        walk_slab('Sidewalk', x + a_, x + b_, s * 3.4, s * 5.8, .15, WALK, st)
-        put(box('Ground', (b_ - a_, 10, .12), (x + (a_ + b_) / 2, s * 10.8, .06), SNOW), st)
+        walk_strip('Sidewalk', x, a_, b_, s, .15, WALK, st)
+        put(box('Ground', (b_ - a_, 10 + PK, .12), (x + (a_ + b_) / 2, s * (10.8 + PK / 2), .06), SNOW), st)   # from 5.8 out: under the walk where it narrows
     # snow in the gutter, packed against the kerb (thin on the parking side, deeper on the far side)
     sv2, sf2 = [], []
     cols_ = [c for c in np.arange(-L / 2, L / 2 + .01, .5)]
@@ -273,7 +311,7 @@ for s in (-1, 1):
         if s > 0 and in_gap(c, .5): f = 0.0
         h = f * ((.07 if s < 0 else .12) + .06 * vnz(c * 1.9, s) + .03 * rr.random())
         w = f * (.18 + .12 * max(0.0, vnz(c * .7, s + 2)))
-        sv2 += [(x + c, s * (3.2 - w - .06), crown(c, 3.2 - w - .06) + .002), (x + c, s * (3.2 - w * .45), -.03 + h * .8), (x + c, s * 3.2, -.035 + h)]
+        kk = ke(c); sv2 += [(x + c, s * (kk - w - .06), crown(c, kk - w - .06) + .002), (x + c, s * (kk - w * .45), -.03 + h * .8), (x + c, s * kk, -.035 + h)]
     for c in range(len(cols_) - 1):
         if near_drain((cols_[c] + cols_[c + 1]) / 2, s, .6) or (s > 0 and in_gap((cols_[c] + cols_[c + 1]) / 2, .3)): continue   # clear over the drains and the side roads
         for r_ in range(2):
@@ -281,12 +319,12 @@ for s in (-1, 1):
     put(poly('GutterSnow', sv2, sf2, SNOW), st)
     # plowed banks along the far curb only, so the parking bays stay clear on the shop side
     if s > 0:
-        put(blob('Bank', [{'co': (x - L / 2 + .8 + k * 1.3, s * 2.98, .0), 'r': .3 + .06 * ((k * 7) % 3), 'size': (2.2, .7, .55)} for k in range(30)
+        put(blob('Bank', [{'co': (x - L / 2 + .8 + k * 1.3, s * (ke(-L / 2 + .8 + k * 1.3) - .22), .0), 'r': .3 + .06 * ((k * 7) % 3), 'size': (2.2, .7, .55)} for k in range(30)
                           if not near_drain(-L / 2 + .8 + k * 1.3, s, 1.1) and not in_gap(-L / 2 + .8 + k * 1.3, 1.4)], SNOW, res=.06, ratio=.5), st)   # inside the kerb face (y 3.2): nothing pokes out over it
     else:
-        put(blob('Bank', [{'co': (x + sx * (L / 2 - .8 - k * 1.2), s * 2.98, .0), 'r': .26 + .05 * (k % 2), 'size': (2.0, .7, .55)}
+        put(blob('Bank', [{'co': (x + sx * (L / 2 - .8 - k * 1.2), s * (ke(sx * (L / 2 - .8 - k * 1.2)) - .22), .0), 'r': .26 + .05 * (k % 2), 'size': (2.0, .7, .55)}
                           for sx in (-1, 1) for k in range(3)], SNOW, res=.06, ratio=.5), st)
-    if s > 0: put(blob('WalkDrift', [{'co': (x - L / 2 + 1 + k * 2.6, s * 5.85, .15), 'r': .22 + .06 * ((k * 5) % 3), 'size': (2.6, 1.0, .45)} for k in range(15) if not in_gap(-L / 2 + 1 + k * 2.6, 1.6)], SNOW, res=.05, ratio=.5), st)
+    if s > 0: put(blob('WalkDrift', [{'co': (x - L / 2 + 1 + k * 2.6, s * (ke(-L / 2 + 1 + k * 2.6) + 2.65), .15), 'r': .22 + .06 * ((k * 5) % 3), 'size': (2.6, 1.0, .45)} for k in range(15) if not in_gap(-L / 2 + 1 + k * 2.6, 1.6)], SNOW, res=.05, ratio=.5), st)
 # manhole covers, flush with the crown (tilted to its slope): a cast ring, cross bars and a lifting slot
 BARS = mat('IronWorn', 0x6E7076, .35)   # the raised pattern is polished by tyres
 for (mx, my) in ((-6.0, 1.6), (9.0, -1.6)):
@@ -300,7 +338,7 @@ for (mx, my) in ((-6.0, 1.6), (9.0, -1.6)):
 # bars with real gaps, the bars' tops flush with the gutter
 DARK = mat('DrainDark', 0x111214, .9)
 for (dx_, s) in DRAINS:
-    y0, y1 = s * DY0, s * 3.2; yc = (y0 + y1) / 2; ztop = crown(dx_, 3.05 * s)
+    y0, y1 = s * dy0(dx_), s * ke(dx_); yc = (y0 + y1) / 2; ztop = crown(dx_, (ke(dx_) - .15) * s)
     wv, wf = [], []   # the well: four walls and a floor, open at the top
     c = [(x + dx_ - DW, min(y0, y1)), (x + dx_ + DW, min(y0, y1)), (x + dx_ + DW, max(y0, y1)), (x + dx_ - DW, max(y0, y1))]
     for (cx, cy) in c: wv += [(cx, cy, crown(cx - x, abs(cy) * .999) - .002), (cx, cy, ztop - .22)]   # walls meet the road's own edge: no slit
@@ -531,9 +569,11 @@ def parcel(x, y, z, sh, AWN):   # the general store's lantern-and-parcel: a parc
     put(box('Emblem', (.34, .04, .26), (x, y, z), SHOP_COMMON['TRIM'], bevel=.01), sh)
     put(box('EmblemTie', (.04, .045, .28), (x, y - .005, z), AWN), sh)
     put(box('EmblemTie', (.36, .045, .04), (x, y - .005, z), AWN), sh)
-def cash_register(parent, cx, cy, cz, s=1.0):
+def cash_register(parent_, cx, cy, cz, s=1.0):
     """An old brass cash register on a wooden cash drawer, keys toward -Y: a sloped bed of round keys in rows, a crank on
-    its right side, and the tall back with the sale tabs showing in a little window."""
+    its right side, and the tall back with the sale tabs showing in a little window. Built facing -Y, then turned round
+    so the keys face the keeper behind the counter (+Y; Christian: it stood backwards in the hardware store and diner)."""
+    parent = empty('Register', (cx, cy, cz), parent_)
     BR, BRD = mat('RegBrass', 0xC9A15A, .3), mat('RegBrassDark', 0x8A6A32, .4)
     KEY, TAB = mat('RegKey', 0xF2EAD6, .4), mat('RegTab', 0xF4EBD8, .5)
     put(box('RegisterDrawer', (.46 * s, .44 * s, .1 * s), (cx, cy, cz + .05 * s), mat('RegWood', 0x5A3A26, .6), bevel=.01 * s), parent)
@@ -556,6 +596,7 @@ def cash_register(parent, cx, cy, cz, s=1.0):
     put(cone('RegisterCrankHub', .035 * s, .035 * s, .03 * s, (cx + .225 * s, cy + .05 * s, cz + .22 * s), BRD, verts=10, rot=(0, math.pi / 2, 0)), parent)
     put(box('RegisterCrank', (.02 * s, .02 * s, .14 * s), (cx + .245 * s, cy + .05 * s, cz + .16 * s), BRD), parent)
     put(cone('RegisterCrankKnob', .02 * s, .02 * s, .05 * s, (cx + .27 * s, cy + .05 * s, cz + .1 * s), mat('RegWood', 0x5A3A26, .6), verts=8, rot=(0, math.pi / 2, 0)), parent)
+    parent.rotation_euler.z = math.pi
 def hardware_porch(sh, x, SW, SD, H, T, DW, half, AWN, TRIM):
     """The hardware store's front porch (Christian's country-store references, in the shop's own navy, cream and orange):
     a plank deck with a step at the door, four posts under a shed roof with snow on it and an orange-and-cream valance,
@@ -638,39 +679,80 @@ def hardware_inside(sh, x, SW, SD, H, T, WOOD, TRIM, AWN):
     def can(cx, cy, cz, r=.065, h=.15):   # a tin can with a paper label round its middle
         TIN.cyl((cx, cy, cz + h / 2), r * .9, h, 10)
         c = rr.choice(CAN_C); cans.setdefault(c, Mesher()).cyl((cx, cy, cz + h * .48), r * .92, h * .62, 10)
-    boxes = {}
-    def carton(cx, cy, cz, w, d, h):
-        c = rr.choice((0xC9A46A, 0xB88A52, 0xE0C890, 0xD8C8A8, 0xC0392B, 0xE0B23A))
+    boxes, TAPE, PRINT, INKB = {}, Mesher(), Mesher(), Mesher()
+    KRAFT_C = (0xC9A46A, 0xB88A52, 0xE0C890, 0xD8C8A8)
+    def carton(cx, cy, cz, w, d, h, face):
+        """A cardboard box (Christian: make the boxes look like boxes): packing tape over the flap seam along its long
+        side and down both ends; shipping cartons get a stencilled mark on the front, printed product boxes a label.
+        `face` is the side toward the room: 'x' (+X, the left wall) or 'y' (-Y, the back wall)."""
+        c = rr.choice(KRAFT_C + (0xC0392B, 0xE0B23A))
         boxes.setdefault(c, Mesher()).box((cx, cy, cz + h / 2), (w, d, h))
+        tw, top = .045, cz + h
+        if w >= d:
+            TAPE.box((cx, cy, top + .002), (w + .006, tw, .004))
+            for s_ in (-1, 1): TAPE.box((cx + s_ * (w / 2 + .002), cy, top - .035), (.004, tw, .07))
+        else:
+            TAPE.box((cx, cy, top + .002), (tw, d + .006, .004))
+            for s_ in (-1, 1): TAPE.box((cx, cy + s_ * (d / 2 + .002), top - .035), (tw, .004, .07))
+        fw = d if face == 'x' else w
+        def on_front(u, v, sw, sh_, M):   # a flat patch on the front face, u across it, v up from the box's bottom
+            if face == 'x': M.box((cx + w / 2 + .002, cy + u, cz + v), (.004, sw, sh_))
+            else: M.box((cx + u, cy - d / 2 - .002, cz + v), (sw, .004, sh_))
+        if c in KRAFT_C:
+            on_front(-fw * .18, h * .62, fw * .34, h * .16, INKB)   # a stencilled block of maker's marks
+            on_front(-fw * .18, h * .38, fw * .26, h * .07, INKB)
+        else:
+            on_front(0, h * .5, fw * .62, h * .42, PRINT)            # the product label
+            on_front(0, h * .5, fw * .5, h * .08, INKB)
+    def clear_of(a, ln, ups, m=.04):
+        """Slide an item spanning [a, a + ln] past any shelf upright it would cut through."""
+        moved = True
+        while moved:
+            moved = False
+            for u in ups:
+                if a < u + m and a + ln > u - m: a, moved = u + m, True
+        return a
     # ---- shelving: the left wall (y .5..4.6) and the back wall's left half, four shelves to near the ceiling
     S = Mesher(); levels = (.12, .62, 1.12, 1.62, 2.12)
     sx0 = X0 + .22
     for z_ in levels: S.box((sx0, (.55 + Y1) / 2, z_), (.42, Y1 - .55, .03))
-    for yy in np.arange(.55, Y1 + .01, 1.03): S.box((sx0, yy, 1.3), (.42, .04, 2.6))
+    ups_y = list(np.arange(.55, Y1 + .01, 1.03))
+    for yy in ups_y: S.box((sx0, yy, 1.3), (.42, .04, 2.6))
     S.box((X0 + .01, (.55 + Y1) / 2, 1.3), (.02, Y1 - .55, 2.6))
     bx1 = x + .1
     for z_ in levels: S.box(((X0 + .44 + bx1) / 2, Y1 - .22, z_), (bx1 - X0 - .44, .42, .03))
-    for xx in np.arange(X0 + .44, bx1 + .01, (bx1 - X0 - .44) / 2): S.box((xx, Y1 - .22, 1.3), (.04, .42, 2.6))
-    S.box((x - .2, Y1 - .22, 2.62), (bx1 - X0, .46, .05))
+    ups_x = list(np.arange(X0 + .44, bx1 + .01, (bx1 - X0 - .44) / 2))
+    for xx in ups_x: S.box((xx, Y1 - .22, 1.3), (.04, .42, 2.6))
+    S.box(((X0 + bx1) / 2, Y1 - .22, 2.62), (bx1 - X0, .46, .05))   # the top board ends with the shelving (it ran on past it)
     S.out('Shelving', SH, sh)
-    for li, z_ in enumerate(levels):   # stock: rows of cans and cartons on every shelf
+    for li, z_ in enumerate(levels):   # stock: rows of cans and cartons on every shelf, never through an upright
         zt = z_ + .015
-        y = .7
-        while y < Y1 - .5:
+        y = .62
+        while True:
             if rr.random() < .55:
-                for k in range(rr.randint(2, 4)): can(sx0 + rr.uniform(-.1, .1), y, zt, r=rr.choice((.05, .065, .08)), h=rr.choice((.12, .16, .2)))
+                y = clear_of(y, .2, ups_y)
+                if y + .2 > Y1 - .45: break
+                for k in range(rr.randint(2, 4)): can(sx0 + rr.uniform(-.1, .1), y + .1, zt, r=rr.choice((.05, .065, .08)), h=rr.choice((.12, .16, .2)))
                 y += .26
             else:
-                w_ = rr.uniform(.2, .34); carton(sx0, y + w_ / 2, zt, .3, w_, rr.uniform(.12, .3)); y += w_ + .05
-        xx = X0 + .55
-        while xx < bx1 - .15:
+                w_ = rr.uniform(.2, .34); y = clear_of(y, w_, ups_y)
+                if y + w_ > Y1 - .45: break
+                carton(sx0, y + w_ / 2, zt, .3, w_, rr.uniform(.12, .3), 'x'); y += w_ + .05
+        xx = X0 + .47
+        while True:
             if rr.random() < .6:
-                can(xx, Y1 - .22 + rr.uniform(-.08, .08), zt, r=rr.choice((.06, .08)), h=rr.choice((.13, .18))); xx += .17
+                xx = clear_of(xx, .17, ups_x)
+                if xx + .17 > bx1 - .04: break
+                can(xx + .085, Y1 - .22 + rr.uniform(-.08, .08), zt, r=rr.choice((.06, .08)), h=rr.choice((.13, .18))); xx += .18
             else:
-                w_ = rr.uniform(.2, .32); carton(xx + w_ / 2, Y1 - .22, zt, w_, .3, rr.uniform(.12, .28)); xx += w_ + .04
+                w_ = rr.uniform(.2, .32); xx = clear_of(xx, w_, ups_x)
+                if xx + w_ > bx1 - .04: break
+                carton(xx + w_ / 2, Y1 - .22, zt, w_, .3, rr.uniform(.12, .28), 'y'); xx += w_ + .04
     TIN.out('CanTins', mat('Galvanised', 0xA8AEB2, .35), sh)
     for c, m_ in cans.items(): m_.out('CanLabels', mat('Can%06X' % c, c, .6), sh)
     for c, m_ in boxes.items(): m_.out('Cartons', mat('Carton%06X' % c, c, .8), sh)
+    TAPE.out('CartonTape', mat('PackTape', 0x9C7440, .35), sh); PRINT.out('CartonLabels', mat('PriceCard', 0xF4EBD8, .7), sh)
+    INKB.out('CartonPrint', INK, sh)
     # ---- pegboard behind the counter (the back wall's right half) and on the right wall by the door, hung with tools
     PB = Mesher(); HO = Mesher()
     pegs = (((bx1 + .2 + X1) / 2, Y1 - .012, 1.6, X1 - bx1 - .3, 1.5, 'y'), (X1 - .012, 1.4, 1.55, 1.6, 1.4, 'x'))
@@ -751,35 +833,32 @@ def hardware_inside(sh, x, SW, SD, H, T, WOOD, TRIM, AWN):
     NL = {}
     for row in (-1, 1):
         for k in range(4):
-            bx_, by_, bz_ = nx - .54 + k * .36, ny + row * .2, .78 + (row > 0) * .05
+            # the bin's floor: crate() centres the bin on .76 (+.05 for the back row), 14 cm deep, with a 3 cm bottom board
+            bx_, by_, bz_ = nx - .54 + k * .36, ny + row * .2, .76 + (row > 0) * .05 - .07 + .03
             c = (0x8A8E92, 0x6E7378, 0xA8A196, 0x5E5A54)[(k + row) % 4]
-            for q in range(26):
-                NL.setdefault(c, Mesher()).box((bx_ + rr.uniform(-.13, .13), by_ + rr.uniform(-.13, .13), bz_ + rr.uniform(0, .03)), (.06, .007, .007), rot=(0, rr.uniform(-.3, .3), rr.uniform(0, 3.1)))
+            for q in range(70):   # a heap lying on the bin's floor, deepest in the middle (Christian: they floated above it)
+                u_, v_ = rr.uniform(-.13, .13), rr.uniform(-.13, .13)
+                heap = .045 * (1 - max(abs(u_), abs(v_)) / .14)
+                NL.setdefault(c, Mesher()).box((bx_ + u_, by_ + v_, bz_ + .004 + rr.uniform(0, heap)), (.06, .007, .007), rot=(0, rr.uniform(-.15, .15), rr.uniform(0, 3.1)))
     for c, m_ in NL.items(): m_.out('Nails', mat('Nail%06X' % c, c, .4), sh)
     CARD = mat('PriceCard', 0xF4EBD8, .7)
     for k, (txt, px) in enumerate((('NAILS 25C LB', -.36), ('SCREWS 35C LB', .36))):
         put(box('PriceCard', (.3, .01, .14), (nx + px, ny - .43, .86), CARD, rot=(-.25, 0, 0)), sh)
         letters('PriceText', txt, 'Bungee-Regular.ttf', 1.0, .004, (nx + px, ny - .44, .86), INK, sh, width=.26, height=.05)
-    # ---- section signs hung from the ceiling on chains
+    # ---- section signs fixed flat to the walls above the shelving and the pegboard (Christian: the ones hung on chains
+    # in the middle of the room crossed each other and looked odd); the store's name over the back shelves
     SIGNB = mat('SectionBoard', 0xEFE3C8, .7)
-    CH = Mesher()
-    for txt, (sx_, sy_), turn, w_, m_ in (('PAINT', (X0 + .85, 3.3), -math.pi / 2, 1.0, mat('SignRedInk', 0xA8322A, .6)), ('HAND TOOLS', (x + 1.6, Y1 - .5), 0.0, 1.4, INK),
-                                      ('PLUMBING', (X0 + .85, 1.5), -math.pi / 2, 1.2, mat('SignNavyInk', 0x2E4064, .6)), ('NAILS', (nx, ny), 0.0, .8, AWN)):
-        zz = H - .55
-        if turn: put(box('SectionSign', (.04, w_, .26), (sx_, sy_, zz), SIGNB, bevel=.01), sh)
-        else: put(box('SectionSign', (w_, .04, .26), (sx_, sy_, zz), SIGNB, bevel=.01), sh)
-        for sd in (-1, 1):
-            o_ = (0, sd * (w_ / 2 - .08)) if turn else (sd * (w_ / 2 - .08), 0)
-            CH.box((sx_ + o_[0], sy_ + o_[1], (zz + .13 + H - .05) / 2), (.012, .012, H - .05 - zz - .13))
-        for face in (1, -1):   # both faces
-            if turn:
-                letters('SectionText', txt, 'Bungee-Regular.ttf', 1.0, .004, (sx_ + face * .023, sy_, zz), m_, sh, width=w_ - .16, height=.15, turn=-math.pi / 2 if face < 0 else math.pi / 2)
-            else:
-                letters('SectionText', txt, 'Bungee-Regular.ttf', 1.0, .004, (sx_, sy_ + face * .023, zz), m_, sh, width=w_ - .16, height=.15, turn=0.0 if face < 0 else math.pi)
-    CH.out('SignChains', IRN, sh)
-    letters('StoreName', 'MAPLEWOOD HARDWARE', 'Bungee-Regular.ttf', 1.0, .01, (x - 1.35, Y1 - .45, 2.85), mat('SignRedInk', 0xA8322A, .6), sh, width=2.3, height=.2)
-    put(box('StoreNameBoard', (2.5, .03, .34), (x - 1.35, Y1 - .43, 2.85), SIGNB, bevel=.01), sh)
-    # ---- hanging from a beam over the left aisle: galvanised buckets, a coil of rope, a lantern
+    for txt, (sx_, sy_), on_left, w_, h_, m_ in (('PAINT', (X0 + .02, 3.5), True, 1.0, .26, mat('SignRedInk', 0xA8322A, .6)),
+                                                  ('PLUMBING', (X0 + .02, 1.6), True, 1.3, .26, mat('SignNavyInk', 0x2E4064, .6)),
+                                                  ('HAND TOOLS', ((bx1 + .2 + X1) / 2, Y1 - .02), False, 1.4, .26, INK),
+                                                  ('MAPLEWOOD HARDWARE', (x - 1.35, Y1 - .02), False, 2.5, .34, mat('SignRedInk', 0xA8322A, .6))):
+        zz = 2.86 if on_left or txt != 'HAND TOOLS' else 2.62
+        if on_left:
+            put(box('SectionSign', (.03, w_, h_), (sx_ + .015, sy_, zz), SIGNB, bevel=.008), sh)
+            letters('SectionText', txt, 'Bungee-Regular.ttf', 1.0, .004, (sx_ + .033, sy_, zz), m_, sh, width=w_ - .16, height=h_ * .58, turn=math.pi / 2)
+        else:
+            put(box('SectionSign', (w_, .03, h_), (sx_, sy_ - .015, zz), SIGNB, bevel=.008), sh)
+            letters('SectionText', txt, 'Bungee-Regular.ttf', 1.0, .004, (sx_, sy_ - .033, zz), m_, sh, width=w_ - .16, height=h_ * .58)    # ---- hanging from a beam over the left aisle: galvanised buckets, a coil of rope, a lantern
     GAL = mat('Galvanised', 0xA8AEB2, .35)
     hx = x - .25
     put(box('HangBeam', (.08, 1.6, .1), (hx, 2.05, H - .12), mat('Timber', 0x5A3A26, .8)), sh)
@@ -794,22 +873,191 @@ def hardware_inside(sh, x, SW, SD, H, T, WOOD, TRIM, AWN):
         put(box('Toolbox', (.48, .24, .22), (tx, .55, Z0 + .11), mat('Toolbox%06X' % c, c, .45), bevel=.015), sh)
         put(box('ToolboxLid', (.5, .26, .03), (tx, .55, Z0 + .235), mat('Toolbox%06X' % c, c, .45), bevel=.01), sh)
         put(box('ToolboxHandle', (.2, .02, .04), (tx, .55, Z0 + .27), IRN), sh)
-    SL = Mesher(); a_ = math.radians(70)
-    for sy in (-1, 1): SL.box((X1 - .2, 2.85 + sy * .14, .62), (.03, .03, 1.2), rot=(0, -math.radians(20), 0))
-    for k in range(5): SL.box((X1 - .19 + (k - 2) * -.08 * .34, 2.85, .2 + k * .2), (.04, .34, .1), rot=(0, -math.radians(20), 0))
-    SL.out('ShopSled', mat('SledWood', 0xA0703E, .8), sh)
+    # a wooden ladder leaning on the right wall between the pegboard and the counter (the old leaning sled read as a
+    # broken ladder): two rails from the floor to the wall, rungs set between them along the same slope
+    lb, lt = Vector((X1 - .58, 2.62, Z0)), Vector((X1 - .05, 2.62, 2.35))   # foot and top of the ladder's centre line
+    ln_ = (lt - lb).length; th_ = math.atan2(lt.x - lb.x, lt.z - lb.z); mid_ = (lb + lt) / 2
+    LD = Mesher()
+    for sy in (-1, 1): LD.box((mid_.x, mid_.y + sy * .19, mid_.z), (.06, .04, ln_), rot=(0, th_, 0))
+    for k in range(1, 8):
+        p_ = lb + (lt - lb) * (k / 8)
+        LD.box((p_.x, p_.y, p_.z), (.035, .34, .035), rot=(0, th_, 0))
+    LD.out('ShopLadder', mat('SledWood', 0xA0703E, .8), sh)
     # ---- lamps: schoolhouse globes on short rods, and a runner mat inside the door
     for lx, ly in ((x - 1.2, 1.4), (x + 1.2, 1.4), (x, 3.2)):
         put(box('LampRod', (.015, .015, .25), (lx, ly, H - .17), IRN), sh)
         put(cone('LampFitter', .05, .07, .06, (lx, ly, H - .32), mat('RegBrass', 0xC9A15A, .3), verts=12), sh)
         put(ico('LampGlobe', .13, (lx, ly, H - .45), glow('SchoolGlobe', 0xFFE2B0, 1.6, .4), scale=(1, 1, 1.1), sub=2), sh)
     put(box('DoorRunner', (1.0, 1.5, .012), (x, .95, Z0 + .006), mat('RunnerRed', 0x7A2A26, .95), bevel=.01), sh)
+REC_PAL = (0xD9534F, 0xE0A23A, 0x2E4E6E, 0x4FA3A5, 0x1C1A1C, 0xF4E8D4, 0x6B4C6F, 0x7FA35A, 0xC0392B, 0x3F8C86, 0xE07A2E, 0x8A6A9A)
+def open_box(K, R_, rr, cx, cy, w=.5, d=.36, h=.32, n=16, pal=REC_PAL):
+    """An open cardboard box of records on the floor: thin walls and bottom, the four flaps folded up and out, sleeves
+    standing in it (K: the cardboard mesher; R_: a dict of colour -> mesher for the sleeves)."""
+    t_ = .008
+    for sy in (-1, 1): K.box((cx, cy + sy * (d / 2 - t_ / 2), h / 2), (w, t_, h))
+    for sx in (-1, 1): K.box((cx + sx * (w / 2 - t_ / 2), cy, h / 2), (t_, d, h))
+    K.box((cx, cy, t_ / 2), (w, d, t_))
+    a, hf = math.radians(28), h * .48
+    for sx in (-1, 1): K.box((cx + sx * (w / 2 + math.sin(a) * hf / 2), cy, h + math.cos(a) * hf / 2), (t_, d, hf), rot=(0, sx * a, 0))
+    for sy in (-1, 1): K.box((cx, cy + sy * (d / 2 + math.sin(a) * hf / 2), h + math.cos(a) * hf / 2), (w, t_, hf), rot=(-sy * a, 0, 0))
+    for k in range(n):
+        c = rr.choice(pal); R_.setdefault(c, Mesher()).box((cx - w / 2 + .03 + k * (w - .06) / n, cy, h * .55), (.012, d - .04, .31), rot=(0, .12 * math.sin(k * 1.7), 0))
+def records_inside(sh, x, SW, SD, H, T, WOOD, TRIM, AWN):
+    """Inside the record shop (Christian's references: a crowded city record store): checker vinyl tiles, cream walls,
+    white cubbies packed with LP spines behind the counter, album covers propped face-out on ledges up both side walls,
+    waist-high white browsing bins (one along the left wall, two double-sided islands) with genre headers, a glass
+    cashier counter with the register and a turntable under a hanging yellow CASHIER sign, open boxes of records on the
+    floor, posters, 45s and picture discs along the top of the back wall, and fluorescent tubes in the ceiling."""
+    X0, X1, Y0, Y1, Z0 = x - SW / 2 + T, x + SW / 2 - T, T, SD - T, .05
+    rr = _r.Random(141)
+    WHITE, EDGE = mat('BinWhite', 0xEDE8DC, .6), mat('BinEdge', 0xC9C3B4, .7)
+    SLV, ART = {}, {}   # colour -> mesher: record sleeves and the art printed on them
+    def M_(d_, c): return d_.setdefault(c, Mesher())
+    def cover(cx, cy, cz, s, face, tilt=.12):
+        """An album cover facing `face` ('x+', 'x-' or 'y-'), leaning back by `tilt`, with a printed shape on it."""
+        bg = rr.choice(REC_PAL); fg = rr.choice([p_ for p_ in REC_PAL if p_ != bg]); k = rr.randrange(4)
+        if face == 'x+': n_, rot, sz_, u_ = (1, 0), (0, -tilt, 0), lambda a, b: (.006, a, b), lambda o: (0, o)
+        elif face == 'x-': n_, rot, sz_, u_ = (-1, 0), (0, tilt, 0), lambda a, b: (.006, a, b), lambda o: (0, o)
+        else: n_, rot, sz_, u_ = (0, -1), (-tilt, 0, 0), lambda a, b: (a, .006, b), lambda o: (o, 0)
+        M_(SLV, bg).box((cx, cy, cz), sz_(s, s), rot=rot)
+        ax, ay = cx + n_[0] * .005, cy + n_[1] * .005
+        for (ou, oz, aw, ah) in (((0, 0, s * .5, s * .5),), ((0, -s * .1, s * .9, s * .16),), ((-s * .2, s * .15, s * .3, s * .3), (s * .2, -s * .15, s * .3, s * .3)), ((0, 0, s * .18, s * .9),))[k]:
+            o_ = u_(ou); M_(ART, fg).box((ax + o_[0], ay + o_[1], cz + oz), sz_(aw, ah), rot=rot)
+    # ---- the floor: checker vinyl tiles over the boards
+    TA, TB = Mesher(), Mesher(); ts = .3
+    for i in range(int((X1 - X0) / ts) + 1):
+        for j in range(int((Y1 - Y0) / ts) + 1):
+            x0_, y0_ = X0 + i * ts, Y0 + j * ts; x1_, y1_ = min(x0_ + ts, X1), min(y0_ + ts, Y1)
+            if x1_ - x0_ > .01 and y1_ - y0_ > .01: ((TA, TB)[(i + j) % 2]).box(((x0_ + x1_) / 2, (y0_ + y1_) / 2, Z0 + .003), (x1_ - x0_ - .004, y1_ - y0_ - .004, .006))
+    TA.out('RecTileA', mat('RecTileA', 0xE8E2D2, .5), sh); TB.out('RecTileB', mat('RecTileB', 0xA8A69E, .5), sh)
+    # ---- cream walls inside (the siding's purple stays outside)
+    WL = Mesher(); d_ = .012; WX0, WX1, WZ0, WZ1, DW, DH = 1.2, 2.6, .8, 2.2, 1.2, 2.3
+    WL.box((X0 + d_ / 2, (Y0 + Y1) / 2, H / 2), (d_, Y1 - Y0, H)); WL.box((X1 - d_ / 2, (Y0 + Y1) / 2, H / 2), (d_, Y1 - Y0, H))
+    WL.box((x, Y1 - d_ / 2, H / 2), (X1 - X0, d_, H))
+    for s in (-1, 1):
+        for a, b, z0, z1 in ((WX1, SW / 2 - T, 0, H), (DW / 2, WX0, 0, H), (WX0, WX1, 0, WZ0), (WX0, WX1, WZ1, H)):
+            lo, hi = sorted((s * a, s * b)); WL.box((x + (lo + hi) / 2, Y0 + d_ / 2, (z0 + z1) / 2), (hi - lo, d_, z1 - z0))
+    WL.box((x, Y0 + d_ / 2, (DH + H) / 2), (DW, d_, H - DH))
+    WL.out('RecWalls', mat('RecWall', 0xE9E2D0, .85), sh)
+    # ---- the back wall behind the counter: white cubbies to 2.6 m, packed with LP spines
+    CB = Mesher(); cx0, cx1, cyb, dep = X0 + .7, X1 - .02, Y1 - .19, .36
+    for z_ in np.arange(0, 2.61, .38): CB.box(((cx0 + cx1) / 2, cyb, z_ + .015), (cx1 - cx0, dep, .03))
+    nc = int((cx1 - cx0) / .4)
+    for k in range(nc + 1): CB.box((cx0 + k * (cx1 - cx0) / nc, cyb, 1.3), (.03, dep, 2.62))
+    CB.box(((cx0 + cx1) / 2, Y1 - .01, 1.3), (cx1 - cx0, .02, 2.62))
+    CB.out('RecCubbies', WHITE, sh)
+    for row in range(6):
+        z_ = row * .38 + .03
+        for k in range(nc):
+            a_, b_ = cx0 + k * (cx1 - cx0) / nc + .02, cx0 + (k + 1) * (cx1 - cx0) / nc - .02
+            xx = a_ + .005; full = rr.uniform(.6, 1.0)
+            while xx < a_ + (b_ - a_) * full:
+                th_ = rr.uniform(.012, .022); M_(SLV, rr.choice(REC_PAL)).box((xx + th_ / 2, cyb + .01, z_ + .17), (th_, .31, .32)); xx += th_ + .002
+            if full < .8:   # the last one leans over into the gap
+                M_(SLV, rr.choice(REC_PAL)).box((xx + .05, cyb + .01, z_ + .16), (.014, .31, .32), rot=(0, .35, 0))
+    # 45s and picture discs along the top of the back wall, over the cubbies
+    for k in range(11):
+        dx = cx0 + .25 + k * (cx1 - cx0 - .5) / 10; big = k % 2 == 0
+        put(cone('WallDisc', .15 if big else .09, .15 if big else .09, .008, (dx, Y1 - .02, 2.9), mat('Vinyl', 0x1C1A1C, .25) if not big or k % 4 == 0 else mat('Cover%06X' % REC_PAL[k % 12], REC_PAL[k % 12], .5), verts=18, rot=(math.pi / 2, 0, 0)), sh)
+        put(cone('WallDiscLabel', .045 if big else .035, .045 if big else .035, .012, (dx, Y1 - .022, 2.9), mat('Cover%06X' % REC_PAL[(k * 5) % 12], REC_PAL[(k * 5) % 12], .5), verts=12, rot=(math.pi / 2, 0, 0)), sh)
+    # ---- ledges up both side walls, covers propped face-out on them
+    LG = Mesher()
+    for wx_, face, y0_, y1_ in ((X0, 'x+', .5, 4.35), (X1, 'x-', .45, 2.75)):
+        sg = 1 if face == 'x+' else -1
+        for z_ in (1.25, 1.7, 2.15, 2.6):   # the lowest clears the bin's sleeves
+            LG.box((wx_ + sg * .04, (y0_ + y1_) / 2, z_), (.08, y1_ - y0_, .02)); LG.box((wx_ + sg * .078, (y0_ + y1_) / 2, z_ + .025), (.008, y1_ - y0_, .04))
+            yy = y0_ + .2
+            while yy < y1_ - .17:
+                if rr.random() < .9: cover(wx_ + sg * .05, yy, z_ + .175, .31, face)
+                yy += .34
+    LG.out('CoverLedges', WHITE, sh)
+    # posters above the front windows and door, a few overlapping, slightly askew
+    PO = {}
+    for k in range(9):
+        px_ = X0 + .35 + k * (X1 - X0 - .7) / 8; pw, ph = rr.uniform(.4, .55), rr.uniform(.5, .7); bg = rr.choice(REC_PAL)
+        M_(PO, bg).box((px_, Y0 + .02 + (k % 2) * .004, 2.75 + rr.uniform(-.05, .05)), (pw, .004, min(ph, .8)), rot=(0, rr.uniform(-.05, .05), 0))
+        fg = rr.choice(REC_PAL); M_(ART, fg).box((px_, Y0 + .026 + (k % 2) * .004, 2.82), (pw * .7, .004, ph * .35), rot=(0, rr.uniform(-.05, .05), 0))
+    for c, m_ in PO.items(): m_.out('Posters', mat('Cover%06X' % c, c, .7), sh)
+    # ---- browsing bins: a white cabinet, a slanted well of sleeves standing in sections, divider cards
+    BN = Mesher()
+    def bin_run(cx, cy, length, along, sides, depth=.5):
+        """A bin of `length` along 'y' or 'x', its browsers on `sides` (+1/-1 across it)."""
+        w_ = depth * len(sides) + (.04 if len(sides) == 2 else 0)
+        if along == 'y': BN.box((cx, cy, .4), (w_, length, .8)); BN.box((cx, cy, .815), (w_ + .04, length + .04, .03))
+        else: BN.box((cx, cy, .4), (length, w_, .8)); BN.box((cx, cy, .815), (length + .04, w_ + .04, .03))
+        for sd in sides:
+            off = sd * (depth / 2 + (.02 if len(sides) == 2 else 0)) if len(sides) == 2 else 0
+            k = 0; t_ = -length / 2 + .2
+            while t_ < length / 2 - .18:
+                for j in range(13):   # a section of sleeves, stacked toward the browser, leaning back
+                    q = off - sd * (depth / 2 - .05) + sd * j * (depth - .1) / 13
+                    c = rr.choice(REC_PAL); lean = -sd * (.28 + .05 * math.sin(j + k))
+                    if along == 'y': M_(SLV, c).box((cx + q, cy + t_, .97), (.01, .31, .31), rot=(0, lean, 0))
+                    else: M_(SLV, c).box((cx + t_, cy + q, .97), (.31, .01, .31), rot=(-lean, 0, 0))
+                if along == 'y': BN.box((cx + off, cy + t_ + .18, .9), (depth - .04, .01, .2))
+                else: BN.box((cx + t_ + .18, cy + off, .9), (.01, depth - .04, .2))
+                t_ += .36; k += 1
+    bin_run(X0 + .3, 2.4, 3.6, 'y', (1,))                           # along the left wall, under the ledges
+    bin_run(x - .75, 2.15, 2.4, 'y', (-1, 1), depth=.45)          # the long island down the middle
+    bin_run(x + 1.6, 1.25, 1.5, 'x', (-1, 1), depth=.38)          # the short island by the right window
+    BN.out('RecordBins', WHITE, sh)
+    GEN = mat('SignNavyInk', 0x2E4064, .6); HB = mat('GenreCard', 0xE0B23A, .6)
+    for txt, at_, turn in (('POP / ROCK', (x - .75, 2.15 - 1.23, 1.0), 0.0), ('JAZZ', (x - .75, 2.15 + 1.23, 1.0), math.pi),
+                           ('SOUL', (x + 1.6 - .78, 1.25, 1.0), -math.pi / 2), ('FOLK', (X0 + .3, .58, 1.0), 0.0)):
+        if turn == 0.0: put(box('GenreHeader', (.6, .02, .18), (at_[0], at_[1], at_[2]), HB), sh)
+        elif abs(turn) == math.pi: put(box('GenreHeader', (.6, .02, .18), (at_[0], at_[1], at_[2]), HB), sh)
+        else: put(box('GenreHeader', (.02, .6, .18), (at_[0], at_[1], at_[2]), HB), sh)
+        off_ = {0.0: (0, -.012), math.pi: (0, .012), -math.pi / 2: (-.012, 0)}[turn]
+        letters('GenreText', txt, 'Bungee-Regular.ttf', 1.0, .004, (at_[0] + off_[0], at_[1] + off_[1], at_[2]), GEN, sh, width=.52, height=.1, turn=turn)
+    # ---- the cashier counter: a glass case of 45s on a white base, the register, a turntable, a stack of new arrivals
+    cx_, cy_ = x + 1.4, 3.3
+    put(box('RecCaseBase', (2.2, .6, .5), (cx_, cy_, .3), WHITE, bevel=.01), sh)
+    CF = Mesher()
+    for sx in (-1, 1):
+        for sy in (-1, 1): CF.box((cx_ + sx * 1.08, cy_ + sy * .28, .78), (.04, .04, .46))
+    for sy in (-1, 1): CF.box((cx_, cy_ + sy * .28, 1.0), (2.2, .05, .04))
+    for sx in (-1, 1): CF.box((cx_ + sx * 1.08, cy_, 1.0), (.05, .6, .04))
+    CF.out('RecCaseFrame', EDGE, sh)
+    GL = mat('ClearGlass', 0xCFE3EA, .05)
+    put(box('RecCaseFront', (2.12, .01, .42), (cx_, cy_ - .285, .78), GL), sh)
+    put(box('RecCaseTop', (2.12, .54, .01), (cx_, cy_, 1.01), GL), sh)
+    put(box('RecCaseShelf', (2.1, .5, .02), (cx_, cy_, .7), mat('CaseFelt', 0x2E4A3E, .9)), sh)
+    for k in range(9):   # 45s in their paper sleeves, propped in the case
+        c = REC_PAL[(k * 7) % 12]; M_(SLV, c).box((cx_ - .9 + k * .22, cy_ - .05, .8), (.18, .01, .18), rot=(-.3, 0, 0))
+    cash_register(sh, cx_ + .55, cy_ + .05, 1.015)
+    TT = Mesher(); tx_, ty_ = cx_ - .45, cy_ + .02
+    TT.box((tx_, ty_, 1.05), (.46, .36, .07))
+    TT.out('TurntablePlinth', mat('TurntableWood', 0x5A3A26, .6), sh)
+    put(cone('TurntablePlatter', .15, .15, .02, (tx_ - .05, ty_, 1.095), mat('LanternIron', 0x2A2826, .5), verts=24), sh)
+    put(cone('TurntableRecord', .148, .148, .006, (tx_ - .05, ty_, 1.108), mat('Vinyl', 0x1C1A1C, .25), verts=24), sh)
+    put(cone('TurntableLabel', .045, .045, .008, (tx_ - .05, ty_, 1.11), mat('Cover%06X' % 0xE0A23A, 0xE0A23A, .5), verts=12), sh)
+    put(box('TonearmPost', (.03, .03, .06), (tx_ + .17, ty_ + .12, 1.115), mat('ToolSteel', 0x9AA0A6, .35)), sh)
+    put(box('Tonearm', (.24, .012, .012), (tx_ + .07, ty_ + .08, 1.14), mat('ToolSteel', 0x9AA0A6, .35), rot=(0, 0, .5)), sh)
+    for k in range(6): M_(SLV, rr.choice(REC_PAL)).box((cx_ - .05, cy_ + .05, 1.02 + .006 + k * .012), (.31, .31, .01), rot=(0, 0, rr.uniform(-.12, .12)))
+    # the CASHIER sign: yellow board on two short wires from the ceiling, lettered on both faces
+    sgy, sgz = cy_ - .1, 2.55
+    put(box('CashierSign', (.9, .02, .3), (cx_, sgy, sgz), mat('CashierYellow', 0xF2C230, .55), bevel=.005), sh)
+    for face in (-1, 1): letters('CashierText', 'CASHIER', 'Bungee-Regular.ttf', 1.0, .004, (cx_, sgy + face * .012, sgz), INK, sh, width=.76, height=.16, turn=0.0 if face < 0 else math.pi)
+    W2 = Mesher()
+    for sx in (-1, 1): W2.box((cx_ + sx * .38, sgy, (sgz + .15 + H) / 2), (.008, .008, H - sgz - .15))
+    W2.out('CashierWires', IRONK, sh)
+    # ---- open boxes of records on the floor, and fluorescent tubes overhead
+    KB = Mesher()
+    open_box(KB, SLV, rr, X1 - .4, .55, w=.5, d=.36)
+    open_box(KB, SLV, rr, x - .05, 3.75, w=.44, d=.36, n=13)
+    KB.out('RecordBoxes', mat('Carton%06X' % 0xC9A46A, 0xC9A46A, .8), sh)
+    for lx in (x - .75, x + 1.4):
+        put(box('TubeHousing', (.26, 2.4, .06), (lx, 2.4, H - .055), WHITE), sh)
+        for sx in (-1, 1): put(box('Tube', (.05, 2.3, .04), (lx + sx * .06, 2.4, H - .1), glow('FluoroTube', 0xF4F2E8, 2.4, .3)), sh)
+    for c, m_ in SLV.items(): m_.out('Sleeves', mat('Cover%06X' % c, c, .7), sh)
+    for c, m_ in ART.items(): m_.out('CoverArt', mat('Cover%06X' % c, c, .7), sh)
 def build_shop(name, x, p, siding, awning, emblem, sign_w=2.0, ex=0.0, style=None, sz=.45):
     """A small shop (see Town_shop above): `p` prefixes its own siding and awning materials, `emblem` draws the sign's
     carving at the sign's x + ex; with ex the shop's name (SignText) sits beside it."""
     sh = item(name, x)
     TRIM, FLOOR, ROOF, WOOD, WGLASS = (SHOP_COMMON[k] for k in ('TRIM', 'FLOOR', 'ROOF', 'WOOD', 'WGLASS'))
     SIDING, AWN = mat(p + 'Siding', siding, .8), mat(p + 'Awning', awning, .8)
+    if style in ('hardware', 'records'): WGLASS = mat('ClearGlass', 0xCFE3EA, .05)   # real windows: shop.gd makes ClearGlass see-through
     SW, SD, H, T = 6.0, 5.0, 3.2, .2   # width, depth, wall height, wall thickness
     DW, DH = 1.2, 2.3                  # door
     WX0, WX1, WZ0, WZ1 = 1.2, 2.6, .8, 2.2   # each front window spans |x| WX0..WX1, z WZ0..WZ1
@@ -822,9 +1070,18 @@ def build_shop(name, x, p, siding, awning, emblem, sign_w=2.0, ex=0.0, style=Non
         a, b = sorted((s * WX0, s * WX1))
         put(box('ShopGlass', (b - a, .03, WZ1 - WZ0), (x + (a + b) / 2, T / 2, (WZ0 + WZ1) / 2), WGLASS), sh)
         put(box('Sill', (b - a + .16, .18, .06), (x + (a + b) / 2, -.04, WZ0 - .03), TRIM), sh)
-        put(box('Mullion', (.05, .06, WZ1 - WZ0), (x + (a + b) / 2, .03, (WZ0 + WZ1) / 2), TRIM), sh)
+        if style in ('hardware', 'records'):   # one muntin cross through the wall's depth, so inside and out show the same single bars
+            put(box('Mullion', (.05, T + .06, WZ1 - WZ0), (x + (a + b) / 2, T / 2, (WZ0 + WZ1) / 2), TRIM), sh)
+            put(box('Mullion', (b - a, T + .06, .05), (x + (a + b) / 2, T / 2, (WZ0 + WZ1) / 2), TRIM), sh)
+        else: put(box('Mullion', (.05, .06, WZ1 - WZ0), (x + (a + b) / 2, .03, (WZ0 + WZ1) / 2), TRIM), sh)
         for zz in (WZ0, WZ1): put(box('Frame', (b - a + .08, .06, .06), (x + (a + b) / 2, .02, zz), TRIM), sh)
         for xx in (a, b): put(box('Frame', (.06, .06, WZ1 - WZ0), (x + xx, .02, (WZ0 + WZ1) / 2), TRIM), sh)
+        if style in ('hardware', 'records'):   # the window from inside: a cream casing and a stool to set things on
+            F_ = Mesher(); yi = T + .015
+            for zz in (WZ0, WZ1): F_.box((x + (a + b) / 2, yi, zz), (b - a + .16, .03, .08))
+            for xx in (a, b): F_.box((x + xx, yi, (WZ0 + WZ1) / 2), (.08, .03, WZ1 - WZ0 + .16))
+            F_.box((x + (a + b) / 2, T + .06, WZ0 - .05), (b - a + .24, .14, .04))
+            F_.out('WindowCasingIn', TRIM, sh)
         # a striped awning over each window (the grocery has one across the whole front)
         for k in range(0 if style in ('grocery', 'hardware') else 4):
             put(box('Awning', ((b - a) / 4 + .01, .8, .03), (x + a + (k + .5) * (b - a) / 4, -.36, 2.42), AWN if k % 2 == 0 else TRIM, rot=(math.radians(35), 0, 0)), sh)
@@ -858,14 +1115,15 @@ def build_shop(name, x, p, siding, awning, emblem, sign_w=2.0, ex=0.0, style=Non
     empty('SignText', (x + (ex + sign_w / 2) / 2 if ex else x, -.17, H + sz), sh)   # where the game writes the shop's name
     # the door: a hinged panel with a window, hinge on the left (x = -DW/2)
     dp = empty('ShopDoor', (x - DW / 2, T / 2, 0), sh)
-    put(box('DoorPanel', (DW - .04, .06, DH - .02), (x, T / 2, DH / 2), WOOD, bevel=.01), dp)
+    put(box('DoorPanel', (DW - .04, .06, DH - .12), (x, T / 2, DH / 2 + .05), WOOD, bevel=.01), dp)   # clears the threshold (shop_details)
     put(box('DoorGlass', (.6, .07, .6), (x, T / 2, 1.6), WGLASS), dp)
     put(box('DoorKnob', (.06, .12, .06), (x + DW / 2 - .15, T / 2, 1.05), mat('Brass', 0xC9A15A, .3)), dp)
     # inside: a counter, shelves on the back wall with crates and jars (the hardware store has its own: hardware_inside)
     if style == 'hardware': hardware_inside(sh, x, SW, SD, H, T, WOOD, TRIM, AWN)
+    elif style == 'records': records_inside(sh, x, SW, SD, H, T, WOOD, TRIM, AWN)
     else: put(box('Counter', (2.2, .6, 1.0), (x + 1.4, 3.3, .5), WOOD, bevel=.02), sh)
-    if style != 'hardware': put(box('CounterTop', (2.3, .7, .05), (x + 1.4, 3.3, 1.02), TRIM), sh)
-    for k, zz in enumerate((.6, 1.3, 2.0) if style != 'hardware' else ()):
+    if style not in ('hardware', 'records'): put(box('CounterTop', (2.3, .7, .05), (x + 1.4, 3.3, 1.02), TRIM), sh)
+    for k, zz in enumerate((.6, 1.3, 2.0) if style not in ('hardware', 'records') else ()):
         put(box('Shelf', (4.6, .4, .04), (x, SD - T - .2, zz), WOOD), sh)
         for j in range(6):
             if (j + k) % 3 == 0:
@@ -930,6 +1188,7 @@ def shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope
     for sx in (-1, 1): stones(S, 0, SD, x + sx * (half + .03), 0, .3, axis='y', seed=int(x) + 7 * sx)
     stones(S, x - half, x + half, SD + .03, 0, .3, seed=int(x) + 3)
     S.box((x, -.28, .05), (DW + .5, .5, .1))
+    S.box((x, T / 2 - .02, .045), (DW - .02, T + .06, .09))   # the threshold through the doorway, step to floor with no gap
     S.out('Foundation', STONE, sh)
     # timber: barge boards up each rake and brackets under the front eaves (not behind a false front), corner downpipes
     W = Mesher()
@@ -1005,15 +1264,18 @@ def shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope
     N_.box((x, -.15, zc - .37), (sign_w + .2, .03, .03))   # under it and up its sides (the top would cross the rakes)
     for sx in (-1, 1): N_.box((x + sx * (sign_w / 2 + .1), -.15, zc - .1), (.03, .03, .57))
     N_.out('NeonEdge', glow('Neon', 0x5FE0D2, 2.2, .3), sh)
-    # album covers on the windows' inside, each its own colours, a printed disc on each
+    # posters and album covers taped inside the lower panes (Christian's reference: a record shop window papered with
+    # posters), the top panes left clear so you still see in; each its own colours with a printed shape
     covers = ((0xE0A23A, 0x2E4E6E), (0xD9534F, 0xF4E8D4), (0x4FA3A5, 0x1C1A1C), (0xF4E8D4, 0x6B4C6F), (0x7FA35A, 0xE0A23A), (0x2E4E6E, 0xD9534F))
+    rp_ = _r.Random(8)
     for sx in (-1, 1):
-        for k in range(3):
+        a_, b_ = sorted((sx * WX0, sx * WX1))
+        for k, (u0, w_, h_) in enumerate(((.08, .42, .58), (.52, .36, .36), (.92, .4, .52))):
             bg, fg = covers[(k + (sx > 0) * 3) % 6]
-            cx = x + sx * (WX0 + .25 + k * .45); cz = WZ0 + .4 + (k % 2) * .5
-            put(box('Cover', (.36, .01, .36), (cx, .079, cz), mat('Cover%06X' % bg, bg, .7)), sh)
-            put(cone('CoverArt', .1, .1, .008, (cx, .072, cz + .02), mat('Cover%06X' % fg, fg, .7), verts=10, rot=(math.pi / 2, 0, 0)), sh)
-    # the dollar bin: a crate of records on a trestle, sleeves in many colours
+            cx = x + a_ + u0 + w_ / 2; cz = WZ0 + .06 + h_ / 2 + rp_.uniform(0, .05); tl = rp_.uniform(-.04, .04)
+            put(box('Cover', (w_, .004, h_), (cx, T / 2 + .027, cz), mat('Cover%06X' % bg, bg, .7), rot=(0, tl, 0)), sh)
+            put(box('CoverArt', (w_ * .6, .004, h_ * .3), (cx, T / 2 + .022, cz + h_ * .12), mat('Cover%06X' % fg, fg, .7), rot=(0, tl, 0)), sh)
+            put(cone('CoverDisc', w_ * .16, w_ * .16, .004, (cx, T / 2 + .021, cz - h_ * .2), mat('Vinyl', 0x1C1A1C, .25), verts=14, rot=(math.pi / 2, 0, 0)), sh)    # the dollar bin: a crate of records on a trestle, sleeves in many colours
     D = Mesher(); bx, by = x - 2.2, -.8
     for lx in (-.45, .45): D.box((bx + lx, by, .3), (.05, .5, .6))
     D.box((bx, by, .62), (1.05, .55, .04))
@@ -1025,8 +1287,11 @@ def shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope
         byc.setdefault(bg, Mesher()).box((bx - .42 + k * .061, by, .86), (.012, .3, .3), rot=(0, .15 * math.sin(k), 0))
     for bg, m_ in byc.items(): m_.out('Sleeves', mat('Cover%06X' % bg, bg, .7), sh)
     aboard(sh, x + 2.2, -1.5)
+    KB, RB = Mesher(), {}   # a box of records on the sidewalk beside the dollar bin
+    open_box(KB, RB, _r.Random(9), bx + .9, by - .1, w=.46, d=.34, n=14)
+    KB.out('RecordBoxes', mat('Carton%06X' % 0xC9A46A, 0xC9A46A, .8), sh)
+    for c, m_ in RB.items(): m_.out('Sleeves', mat('Cover%06X' % c, c, .7), sh)
 build_shop('Town_grocery', 120, 'Grocery', 0xD8B76A, 0x4E7A4F, apple, sign_w=3.0, ex=-1.15, style='grocery', sz=.33)
-build_shop('Town_records', 140, 'Records', 0x6B4C6F, 0x3F8C86, record, sign_w=3.0, ex=-1.15, style='records', sz=.33)
 
 # ---------------------------------------------------------------- the town inn (for sale)
 # The bigger inn the keeper can buy one day: two storeys of barn-red siding with cream trim and green shutters, a
@@ -1298,9 +1563,11 @@ for sx in (-1, 1):   # the uplights: small iron cans on a stake, tilted up at th
     empty('Uplight', (ux, uy + .13 * ay, .24 + .13 * az), wl)
 
 # built here, after letters(), which its section signs use
+REC_ROOT = build_shop('Town_records', 140, 'Records', 0x6B4C6F, 0x3F8C86, record, sign_w=3.0, ex=-1.15, style='records', sz=.33)   # after letters(), like the hardware store
 HW_ROOT = build_shop('Town_hardware', 130, 'Hardware', 0x4C6577, 0xC8662F, hammer, sign_w=3.0, ex=-1.15, style='hardware', sz=.33)
 exec(compile(open(os.path.join(HERE, 'post_office.py'), encoding='utf8').read(), os.path.join(HERE, 'post_office.py'), 'exec'))
 print('HW_TEXTURED', weather(HW_ROOT, 130.0, 'Hw'), 'materials')
+print('REC_TEXTURED', weather(REC_ROOT, 140.0, 'Rec'), 'materials')
 
 # ---------------------------------------------------------------- Maplewood Falls: the whole town (town_map.py)
 exec(compile(open(os.path.join(HERE, 'town_map.py'), encoding='utf8').read(), os.path.join(HERE, 'town_map.py'), 'exec'))

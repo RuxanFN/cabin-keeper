@@ -115,17 +115,26 @@ B_(M, (0, D - T / 2, rz_(D) / 2), (W, T, rz_(D)))   # back wall
 M.out('PoWalls', CLAP, po)
 # the side walls: up to the roof, on into parapets, and forward over the porch as a deep rake, all one outline
 side = [(0, 0), (D, 0), (D, zp(D)), (RY, zp(RY)), (EY, zp(EY)), (EY, 2.8), (0, 2.8)]
+SW_ = {1: (1.2, 1.0, 2.3), -1: (4.9, 1.0, 2.3)}   # side windows: y centre, width, top (the bottom is at 1.0)
+def cut_side_window(o, sx):
+    """Cut the side window's opening through its wall (Christian: an actual window, not glass on the plaster)."""
+    yc, ww, zt = SW_[sx]
+    cu = box('PoCutter', (T + .3, ww, zt - 1.0), P(sx * (W / 2 - T / 2), yc, (1.0 + zt) / 2), CLAP)
+    mod = o.modifiers.new('cut', 'BOOLEAN'); mod.operation = 'DIFFERENCE'; mod.object = cu
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    o.modifiers.clear(); o.data = me; bpy.data.objects.remove(cu)
+    return o
 for sx in (-1, 1):
     xo, xi = sx * (W / 2 + .02), sx * (W / 2 - T)
     vs = [P(xo, y, z) for y, z in side] + [P(xi, y, z) for y, z in side]; n = len(side)
     fs = [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
-    put(poly('PoSideWall', vs, fs, CLAP), po)
+    put(cut_side_window(poly('PoSideWall', vs, fs, CLAP), sx), po)
 # lap siding edges round the doors and windows, a concrete skirt, navy corner boards
 L = Mesher()
 lap(L, X0 - W / 2, X0 + W / 2, -.012, .32, 2.95, holes=[(X0 + DX - DWd / 2 - .25, X0 + DX + DWd / 2 + .25, 0, 3.0),
                                                          (X0 + WXc - WW / 2 - .2, X0 + WXc + WW / 2 + .2, .8, 2.7)], step=.2)
 lap(L, X0 - W / 2, X0 + W / 2, D + .012, .32, rz_(D) - .1, step=.2)
-SW_ = {1: (1.2, 1.0, 2.3), -1: (4.9, 1.0, 2.3)}   # side windows: y centre, width, top
 for sx in (-1, 1):
     yc, ww, zt = SW_[sx]
     lap(L, 0, D, X0 + sx * (W / 2 + .032), .32, 3.75, holes=[(yc - ww / 2 - .2, yc + ww / 2 + .2, .85, zt + .3)], axis='y', step=.2)
@@ -291,26 +300,30 @@ B_(WT, (WXc, -.03, WZ1 + .07), (WW + .28, .06, .14)); B_(WT, (WXc, -.03, WZ0 - .
 WT.out('PoWindowCasing', NAVY, po)
 put(box('PoWindowGlass', (WW, .03, WZ1 - WZ0), P(WXc, T / 2, (WZ0 + WZ1) / 2), GLASS), po)
 WS = Mesher()
-for yw in (.03, T - .03):   # the sash bars on both faces, so the window reads from inside too
-    for xx in (W0 + .045, W1 - .045, WXc - WW / 6, WXc + WW / 6): B_(WS, (xx, yw, (WZ0 + WZ1) / 2), (.09, .06, WZ1 - WZ0))
-    for zz in (WZ0 + .045, WZ1 - .045, WZ1 - .38): B_(WS, (WXc, yw, zz), (WW, .06, .09 if zz != WZ1 - .38 else .06))
-    for xx in np.linspace(W0, W1, 7)[1:-1]:
-        if all(abs(xx - q) > .1 for q in (WXc - WW / 6, WXc + WW / 6)): B_(WS, (xx, yw, WZ1 - .2), (.035, .05, .33))
+yw, dw = T / 2, T + .04   # one set of sash bars through the wall's depth (Christian: two sets read as a double window)
+for xx in (W0 + .045, W1 - .045, WXc - WW / 6, WXc + WW / 6): B_(WS, (xx, yw, (WZ0 + WZ1) / 2), (.09, dw, WZ1 - WZ0))
+for zz in (WZ0 + .045, WZ1 - .045, WZ1 - .38): B_(WS, (WXc, yw, zz), (WW, dw, .09 if zz != WZ1 - .38 else .06))
+for xx in np.linspace(W0, W1, 7)[1:-1]:
+    if all(abs(xx - q) > .1 for q in (WXc - WW / 6, WXc + WW / 6)): B_(WS, (xx, yw, WZ1 - .2), (.035, dw, .33))
 for sx in (-1, 1): B_(WS, (WXc + sx * (WW / 2 - .02), T / 2, (WZ0 + WZ1) / 2), (.04, T, WZ1 - WZ0))
 WS.out('PoWindowSash', RED, po)
 put(box('PoWindowSill', (WW + .4, .2, .06), P(WXc, -.07, WZ0 - .15), CREAM), po)
 put(box('PoWindowHead', (WW + .44, .16, .07), P(WXc, -.07, WZ1 + .17), CREAM), po)
-for sx in (-1, 1):   # the side windows: glass on both faces (it glows, you never see through), navy casing outside, cream in
-    yc, ww, zt = SW_[sx]; zb_ = 1.0
+for sx in (-1, 1):   # the side windows: one pane and one sash cross in the middle of the wall, navy casing outside, cream in
+    yc, ww, zt = SW_[sx]; zb_ = 1.0; xm = sx * (W / 2 - T / 2)
+    put(box('PoSideGlass', (.02, ww, zt - zb_), P(xm, yc, (zb_ + zt) / 2), GLASS), po)
+    Sm = Mesher(); B_(Sm, (xm, yc, (zb_ + zt) / 2), (T + .04, .06, zt - zb_)); B_(Sm, (xm, yc, zt - .4), (T + .04, ww, .05))
+    Sm.out('PoSideSash', RED, po)
     for fx, cm in ((sx * (W / 2 + .025), NAVY), (sx * (W / 2 - T - .012), CREAM)):
-        put(box('PoSideGlass', (.02, ww, zt - zb_), P(fx, yc, (zb_ + zt) / 2), GLASS), po)
         Fm = Mesher(); o = sx * .02 if cm is NAVY else -sx * .02
         for yy in (yc - ww / 2 - .06, yc + ww / 2 + .06): B_(Fm, (fx + o, yy, (zb_ + zt) / 2), (.05, .12, zt - zb_ + .24))
         for zz in (zb_ - .06, zt + .06): B_(Fm, (fx + o, yc, zz), (.05, ww + .24, .12))
         Fm.out('PoSideCasing', cm, po)
-        Sm = Mesher(); B_(Sm, (fx + o / 2, yc, (zb_ + zt) / 2), (.04, .06, zt - zb_)); B_(Sm, (fx + o / 2, yc, zt - .4), (.04, ww, .05))
-        Sm.out('PoSideSash', RED, po)
     put(box('PoSideSill', (.18, ww + .3, .05), P(sx * (W / 2 + .08), yc, zb_ - .14), CREAM), po)
+    Jm = Mesher(); xj, dj = sx * (W / 2 - T / 2), T + .06   # the reveal: cream boards lining the opening
+    for yy in (yc - ww / 2 + .01, yc + ww / 2 - .01): B_(Jm, (xj, yy, (zb_ + zt) / 2), (dj, .02, zt - zb_))
+    for zz in (zb_ + .01, zt - .01): B_(Jm, (xj, yc, zz), (dj, ww, .02))
+    Jm.out('PoSideReveal', CREAM, po)
 
 # ---------------------------------------------------------------- outside: lanterns, the drop box, a planter, bench, sled, flag
 for lx in (DX - .82, DX + .82): lantern(po, X0 + lx, -.02, 2.0)
@@ -381,7 +394,8 @@ for (ox, oy, w_, d_, h_) in ((0, -.18, .34, .3, .24), (0, .2, .3, .34, .2), (.02
     put(box('PoParcel', (w_, d_, h_), P(sxl + ox, syl + oy, zc_), KRAFT, bevel=.008), po)
     Tw = Mesher(); B_(Tw, (sxl + ox, syl + oy, zc_), (w_ + .006, .015, h_ + .006)); B_(Tw, (sxl + ox, syl + oy, zc_), (.015, d_ + .006, h_ + .006))
     Tw.out('PoParcelTwine', TWINE, po)
-put(blob('PoParcelSnow', [{'co': P(sxl + .02, syl + .05, .82), 'r': .08, 'size': (1.6, 1.4, .45)}], SNOW, res=.02, ratio=.5), po)
+    Lb = Mesher(); B_(Lb, (sxl + ox - w_ * .18, syl + oy + d_ * .15, zc_ + h_ / 2 + .003), (w_ * .36, d_ * .3, .004))   # an address label
+    Lb.out('PoParcelLabel', CREAM, po)
 fx_, fy_ = W / 2 + .95, -1.3
 put(cone('PoFlagPole', .045, .03, 6.2, P(fx_, fy_, 3.1), mat('Pole', 0xC9CDD2, .3), verts=8), po)
 put(ico('PoFlagBall', .07, P(fx_, fy_, 6.25), BRASS, sub=1), po)
@@ -435,7 +449,12 @@ def wall_in(axis, a0, a1, at, inward, z0, z1, M_, d=.02):
     B_(M_, c, (a1 - a0, d, z1 - z0) if axis == 'x' else (d, a1 - a0, z1 - z0))
 walls = [('x', -IX, IX, D - T, -1, None), ('y', T, D - T, -IX, 1, None), ('y', T, D - T, IX, -1, None)]
 for axis, a0, a1, at, inw, _ in walls:
-    wall_in(axis, a0, a1, at, inw, FL, ZW, WN); wall_in(axis, a0, a1, at, inw, ZW + .05, ZC, PL)
+    wall_in(axis, a0, a1, at, inw, FL, ZW, WN)
+    if axis == 'y':   # the plaster stops round the side window's opening
+        yc, ww, zt = SW_[-inw]; y0, y1 = yc - ww / 2, yc + ww / 2
+        for b0, b1, z0, z1 in ((a0, y0, ZW + .05, ZC), (y1, a1, ZW + .05, ZC), (y0, y1, ZW + .05, 1.0), (y0, y1, zt, ZC)):
+            wall_in(axis, b0, b1, at, inw, z0, z1, PL)
+    else: wall_in(axis, a0, a1, at, inw, ZW + .05, ZC, PL)
     for g in np.arange(a0 + .1, a1, .1): wall_in(axis, g - .006, g + .006, at + inw * .02, inw, FL + .1, ZW - .02, GR, d=.006)
     wall_in(axis, a0, a1, at + inw * .02, inw, ZW, ZW + .06, CR, d=.035); wall_in(axis, a0, a1, at + inw * .02, inw, ZC - .1, ZC, CR, d=.05)
     wall_in(axis, a0, a1, at + inw * .02, inw, FL, FL + .12, CR, d=.02)
@@ -541,7 +560,7 @@ PS = Mesher(); PK = {}
 for xx in (.6, 1.9, 3.2): B_(PS, (min(xx, IX - .03), D - T - .23, 1.2), (.05, .45, 2.4))
 for zz in (.25, .95, 1.65, 2.35): B_(PS, (1.95, D - T - .23, zz), (2.7, .45, .035))
 PS.out('PoParcelShelves', WOODD, po)
-rp = _r.Random(6); TW = Mesher()
+rp = _r.Random(6); TW = Mesher(); PL, PST = Mesher(), Mesher()
 for zz in (.27, .97, 1.67):
     xx = .7
     while xx < 3.1:
@@ -550,9 +569,11 @@ for zz in (.27, .97, 1.67):
         c_ = rp.choice((0xB08A5A, 0xB08A5A, 0xC49E6A, 0x9A7448))
         PK.setdefault(c_, Mesher()); B_(PK[c_], (xx + w_ / 2, D - T - .25, zz + h_ / 2 + .02), (w_, d_, h_))
         B_(TW, (xx + w_ / 2, D - T - .25, zz + h_ / 2 + .02), (w_ + .006, .012, h_ + .006)); B_(TW, (xx + w_ / 2, D - T - .25, zz + h_ / 2 + .02), (.012, d_ + .006, h_ + .006))
+        fy_ = D - T - .25 - d_ / 2 - .003   # the front face: an address label with a stamp
+        B_(PL, (xx + w_ * .3, fy_, zz + .02 + h_ * .4), (w_ * .3, .004, h_ * .3)); B_(PST, (xx + w_ * .4, fy_ - .001, zz + .02 + h_ * .48), (.03, .004, .035))
         xx += w_ + rp.uniform(.03, .1)
 for c_, m_ in PK.items(): m_.out('PoShelfParcels', mat('Kraft%06X' % c_, c_, .85), po)
-TW.out('PoShelfTwine', TWINE, po)
+TW.out('PoShelfTwine', TWINE, po); PL.out('PoShelfLabels', CREAM, po); PST.out('PoShelfStamps', RED, po)
 SACK = mat('PoSack', 0xC9B48A, .9)
 for (sx2, sy2, sz2) in ((1.25, 4.95, 1.0), (1.85, 5.05, .85)):
     put(blob('PoMailSack', [{'co': P(sx2, sy2, .28 * sz2), 'r': .26 * sz2, 'size': (1.0, .85, 1.1)}, {'co': P(sx2, sy2, .55 * sz2), 'r': .14 * sz2}], SACK, res=.03, ratio=.5), po)

@@ -355,7 +355,9 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 	elif lat > (ROAD_HALF if s > 36.0 and s < total - 36.0 else ROAD_HALF + 3.0):   # pulling out of and into the bays is wider
 		_fail("the car left the road (%.1f m off its line at %.0f m along, %.1f s, %.1f m/s)" % [lat, s, _t, car.linear_velocity.length()])
 	elif _worst_up < 0.5:
-		_fail("the car tipped over at %.0f m along (up %.2f)" % [s, _worst_up])
+		var tz: Node3D = town if town else _town_in
+		_fail("the car tipped over at %.0f m along (up %.2f) at %s%s, worst frame %.0f ms (%s)" % [s, _worst_up, car.global_position,
+			(" (town space %s)" % tz.to_local(car.global_position)) if tz else "", _worst_ms, _worst_at])
 	elif _t > CHECK_SECONDS:
 		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, car at %s)" % [CHECK_SECONDS, s, total, to_end, car.global_position])
 	elif to_end < 3.0 and car.linear_velocity.length() < 0.6 and not _done:
@@ -435,8 +437,8 @@ func _snow_wrong() -> String:
 		spots.append(["the hillside %.0f m off the road" % lat, rp[k] + r * lat, true])
 	var t: Transform3D = road.town_at
 	if town:
-		spots.append_array([["the town's street", t * Vector3(0, 0, 0), false], ["the town's sidewalk", t * Vector3(3.0, 0, 4.6), false],
-			["the town's snowy ground", t * Vector3(3.0, 0, 7.4), true]])
+		spots.append_array([["the town's street", t * Vector3(0, 0, 0), false], ["the town's sidewalk", t * Vector3(3.0, 0, 7.2), false],
+			["the town's snowy ground", t * Vector3(3.0, 0, 10.0), true]])   # past the parking lane (build_town.py PK)
 	var lane: Array = road.lane_path
 	if not lane.is_empty():
 		spots.append(["the village lane", lane[lane.size() / 2], true])
@@ -463,7 +465,7 @@ func _snow_wrong() -> String:
 ## Footsteps in town: the boot on the street sounds like asphalt, on the sidewalk like stone, on the snowy ground like snow.
 func _steps_wrong() -> String:
 	var t: Transform3D = road.town_at
-	for want in [["step_road", Vector3(0, 0.0, 0)], ["step_walk", Vector3(3.0, 0.15, 4.6)], ["step_out", Vector3(3.0, 0.12, 7.4)]]:
+	for want in [["step_road", Vector3(0, 0.0, 0)], ["step_walk", Vector3(3.0, 0.15, 7.2)], ["step_out", Vector3(3.0, 0.12, 10.0)]]:   # past the parking lane (build_town.py PK)
 		var got: String = Sfx._paved(t * want[1], "step_out")
 		if got != want[0]:
 			return "a step in town at %s sounded %s, not %s" % [want[1], got, want[0]]

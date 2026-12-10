@@ -25,6 +25,12 @@ const STOCK := {
 	],
 }
 
+## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
+## town's streaming enough that the check's car reached the bay before the town (and its ground) was there.
+const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabels", "Sleeves", "CoverArt", "Posters", "PegHoles",
+	"CandySticks", "PoShelfLabels", "PoShelfStamps", "PoParcelLabel", "PoShelfTwine", "PoParcelTwine", "PoNotes", "PoPins", "PoSortedMail",
+	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
+
 @export var title := "General Store"
 @export var kind := ""   ## "" (ITEMS), "grocery" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space

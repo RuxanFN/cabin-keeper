@@ -32,9 +32,14 @@ func _ready() -> void:
 ## thread), so the
 ## scale comes from the transforms up the branch, not the global one.
 static func build(root: Node) -> void:
+	var skip: Array = []   # a script's NO_COLLIDE name prefixes (shop.gd: nails, tape, sleeves...), read here because world.gd builds
+	if root.get_script():  # a streamed zone's colliders on a worker thread, before the node's own _ready could rename anything
+		skip = (root.get_script() as Script).get_script_constant_map().get("NO_COLLIDE", [])
 	for m in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		if mi.mesh == null or String(mi.name).begins_with("NoCol"):   # water you wade through (town_map.py)
+			continue
+		if skip.any(func(p_): return String(mi.name).begins_with(p_)):
 			continue
 		var sc := Vector3.ONE
 		var n: Node = mi
@@ -106,7 +111,8 @@ static func _shape(m: Mesh, kind: String) -> Shape3D:
 	if s == null:
 		if kind == "tri":
 			s = m.create_trimesh_shape()
-			(s as ConcavePolygonShape3D).backface_collision = true   # a wheel or a fall from below never sees a hole
+			if s:   # null for a mesh with no faces to collide with
+				(s as ConcavePolygonShape3D).backface_collision = true   # a wheel or a fall from below never sees a hole
 		else:
 			s = m.create_convex_shape(true, kind == "simple")
 	_lock.lock()

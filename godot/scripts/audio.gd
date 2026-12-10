@@ -30,6 +30,8 @@ var _amb_lp: AudioEffectLowPassFilter
 var _shut := 0.0                      ## 0 outdoors or door open, 1 inside with the door shut (eased)
 var _wind: AudioStreamPlayer
 var _gust_t := 20.0
+var _roofed := false   ## under a town building's ceiling (NpcPrints.under_ceiling), checked every _roof_t
+var _roof_t := 0.0
 var _beam_t := 30.0
 var _owl_t := 40.0
 var _call_t := 50.0
@@ -366,7 +368,14 @@ func _process(dt: float) -> void:
 		return
 	start_music()
 	var out := _outside()
-	var open: bool = out or n.get("doorOpen", false)
+	_roof_t -= dt
+	if _roof_t <= 0.0:   # in a town shop, the post office or the diner: the wind is outside the walls
+		_roof_t = 0.2
+		var cam := get_viewport().get_camera_3d()
+		_roofed = out and cam != null and NpcPrints.under_ceiling(cam.get_world_3d(), cam.global_position, [], false)   # the cabin keeps its own door test
+	if _roofed:
+		out = false
+	var open: bool = out or (n.get("doorOpen", false) and not _roofed)
 	_shut = lerpf(_shut, 0.0 if open else 1.0, 1.0 - exp(-dt / 0.25))
 	_amb_lp.cutoff_hz = lerpf(20000.0, 900.0, pow(_shut, 0.5))   # the door swinging open sweeps the wind in
 	for r in _verb:

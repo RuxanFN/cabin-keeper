@@ -185,6 +185,22 @@ def terracotta(seed=13, col=0x9A5A3A):
     return np.clip(a, 0, 1), np.clip(.9 + m * .04, 0, 1), m * .4 + eff * .3
 
 
+def hardboard(col, seed=17, fibre=.5, scuff=.3):
+    """Pressed board and card (pegboard, cartons, signboards): fine fibre speckle, soft mottling, a few scuffs and dents,
+    and edge grime. `fibre` scales the speckle (cardboard is coarser than hardboard)."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    sp = (rng.random((N, N)) - .5) * fibre
+    fine = nz(220) * .5 + nz(120) * .3
+    mot = nz(5) * .6 + nz(14) * .4
+    sc = _cracks(rng, N, int(30 * scuff), 30, .6, wander=.04)
+    grime = np.clip(nz(2) * .6 + .1, 0, 1) * .5
+    a = _hex(col)[None, None, :] * (1 + sp[..., None] * .12 + fine[..., None] * .06 + mot[..., None] * .07 - sc[..., None] * .1)
+    a = a * (1 - grime[..., None] * .08) * np.array([1, .99, .97])
+    r = np.clip(.78 + fine * .05 + sc * .1 + grime * .05, 0, 1)
+    h = fine * .25 + sp * .2 - sc * .6 + nz(10) * .1
+    return np.clip(a, 0, 1), r, h
+
+
 def normal_map(h, k=1.6):
     gv = np.roll(h, -1, 0) - np.roll(h, 1, 0); gu = np.roll(h, -1, 1) - np.roll(h, 1, 1)
     n = np.stack([-gu * k, -gv * k, np.ones_like(h)], -1)
@@ -230,6 +246,37 @@ SPECS = {
     'Lumber': (wood, dict(seed=58, col=0xD9B47E, grey=.1), .9, 1.6),
     'Timber': (wood, dict(seed=59, col=0x5A3A26, grey=.25), .9, 1.6),
     'ShelfWood': (wood, dict(seed=60, col=0x9A6A40, grey=.05), .9, 1.6),
+    # the hardware store's inside (Christian's screenshots: the pegboard and tools, the counter, register, buckets, signs)
+    'Pegboard': (hardboard, dict(col=0x8E6A44, seed=61, fibre=.4), .6, 1.0),
+    'SectionBoard': (paint, dict(col=0xEFE3C8, under=0x9A6A40, seed=62, chips=0.008, grime=.35), .8, 1.0),
+    'HandleWood': (wood, dict(seed=63, col=0xC89B62, grey=0.0), .3, 1.2),
+    'RegWood': (wood, dict(seed=64, col=0x5A3A26, grey=0.0), .4, 1.2),
+    'ToolSteel': (steel, dict(col=0x9AA0A6, seed=65, polish=.28), .3, .8),
+    'Galvanised': (steel, dict(col=0xA8AEB2, seed=66, polish=.4), .4, .9),
+    'RegBrass': (steel, dict(col=0xC9A15A, seed=67, polish=.25), .3, .8),
+    'RegBrassDark': (steel, dict(col=0x8A6A32, seed=68, polish=.35), .3, .8),
+    'ToolRed': (metal, dict(col=0xB0302A, seed=69, rust=0.03), .3, .8),
+    'LevelYellow': (metal, dict(col=0xE0B23A, seed=70, rust=0.02), .3, .8),
+    'CaseFelt': (hardboard, dict(col=0x2E4A3E, seed=71, fibre=1.0, scuff=0), .4, .6),
+    'Rope': (wood, dict(seed=72, col=0xC9B07A, grey=.1), .15, 1.6),
+    'PriceCard': (hardboard, dict(col=0xF4EBD8, seed=73, fibre=.3), .3, .6),
+    'CalPaper': (hardboard, dict(col=0xF2EAD6, seed=74, fibre=.3), .4, .6),
+    'RunnerRed': (hardboard, dict(col=0x7A2A26, seed=75, fibre=1.2, scuff=.2), .6, .8),
+    # the record shop (build_town.py records_inside)
+    'RecWall': (paint, dict(col=0xE9E2D0, under=0xC9C3B4, seed=100, chips=0.004, grime=.35, chalk=.2), 1.2, 1.0),
+    'BinWhite': (paint, dict(col=0xEDE8DC, under=0xB9B4A8, seed=101, chips=0.006, grime=.4, chalk=.15, rough=.55), .8, 1.0),
+    'RecTileA': (hardboard, dict(col=0xE8E2D2, seed=102, fibre=.6, scuff=.6), .6, .6),
+    'RecTileB': (hardboard, dict(col=0xA8A69E, seed=103, fibre=.6, scuff=.6), .6, .6),
+    'CashierYellow': (paint, dict(col=0xF2C230, under=0xEFE3C8, seed=104, chips=0.006, grime=.3), .6, 1.0),
+    'GenreCard': (hardboard, dict(col=0xE0B23A, seed=105, fibre=.3), .4, .6),
+    'TurntableWood': (wood, dict(seed=106, col=0x5A3A26, grey=0.0), .4, 1.2),
+    **{'Cover%06X' % c: (hardboard, dict(col=c, seed=110 + k, fibre=.25, scuff=.25), .35, .6)
+       for k, c in enumerate((0xD9534F, 0xE0A23A, 0x2E4E6E, 0x4FA3A5, 0x1C1A1C, 0xF4E8D4, 0x6B4C6F, 0x7FA35A, 0xC0392B, 0x3F8C86, 0xE07A2E, 0x8A6A9A))},
+    **{'Toolbox%06X' % c: (metal, dict(col=c, seed=76 + k, rust=0.06), .4, 1.0) for k, c in enumerate((0xB0302A, 0x3F7F4A))},
+    **{'Carton%06X' % c: (hardboard, dict(col=c, seed=80 + k, fibre=.9, scuff=.5), .5, 1.0)
+       for k, c in enumerate((0xC9A46A, 0xB88A52, 0xE0C890, 0xD8C8A8, 0xC0392B, 0xE0B23A))},
+    **{'Can%06X' % c: (paint, dict(col=c, under=0xA8AEB2, seed=90 + k, chips=0.006, grime=.3, chalk=.2, rough=.55), .3, .8)
+       for k, c in enumerate((0xC0392B, 0x2E5A8C, 0xE0B23A, 0x3F7F4A, 0xEFE3C8, 0x6B4C6F, 0xD9772E, 0x4C6577))},
 }
 
 

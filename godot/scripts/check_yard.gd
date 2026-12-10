@@ -46,7 +46,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	host.add_child(kp)
 	var start := player.global_position
 	var before_prints := np.count_of("keeper")
-	player.global_position = Vector3(-2.0, 0.3, 8.0)
+	player.global_position = Vector3(-2.0, 0.3, 10.6)
 	await get_tree().physics_frame
 	for i in 14:
 		player.global_position += Vector3(0.9, 0, 0)

@@ -76,7 +76,8 @@ def pdist(Q, P):
         m = d < best; best[m] = d[m]; bi[m] = i
     return best, bi
 
-STREET = Road('Street', 3.2, [(-20, 0), (-10, 0), (10, 0), (20, 0)], draw=False)   # build_town.py's Town_street
+SPK = 2.6   # build_town.py PK: the street's parking lane each side, so its kerb is at 5.8 (back to 3.2 over its last 4 m)
+STREET = Road('Street', 3.2 + SPK, [(-20, 0), (-10, 0), (10, 0), (20, 0)], draw=False)   # build_town.py's Town_street
 def rrect(x0, x1, z0, z1, r, n=6):
     pts = []
     for cx, cz, a0 in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)):
@@ -96,7 +97,7 @@ def ring_corner(sx, sz):   # the loop's centreline at the 45 degree point of a c
 SW_, NW_ = ring_corner(-1, 1), ring_corner(-1, -1)
 LOOP_C, LOOP_R = (62.0, 13.0), 4.5        # Lake Lane's cul-de-sac by the docks: a loop round a little island
 MAIN = Road('Main', 3.2, [(20, 0), (26, 0), (32, -.6), (39, -2.6), (46.5, -4.2), SW_])
-MAPLE = Road('Maple', 3.0, [(4.1, -3.2), (4.1, -9), (3.4, -17), (5, -26), (11, -33), (20, -38), (30, -40.5), (40, -41), (46.5, -38.7), (48.6, -31), NW_])
+MAPLE = Road('Maple', 3.0, [(4.1, -3.2 - SPK), (4.1, -9), (3.4, -17), (5, -26), (11, -33), (20, -38), (30, -40.5), (40, -41), (46.5, -38.7), (48.6, -31), NW_])
 FALLS = Road('Falls', 3.0, [(48.5, -39.8), (51, -47), (54, -55), (56.5, -63), (58, -69)])
 CHURCH = Road('Church', 3.0, [(RING_B[1], -17.5), (83, -18.5), (90, -21.5), (96, -27), (100, -33), (101, -37)])
 LAKE = Road('Lake', 3.0, [(64, RING_B[3]), (65, -1), (64.5, 4), (LOOP_C[0], LOOP_C[1] - LOOP_R)])
@@ -140,7 +141,7 @@ def ground_h(px, pz):
     for r in ROADS:
         d, _ = pdist(Q, r.P); y = np.minimum(y, -.08 + (b + .08) * ssf(r.half + .3, r.half + 2.4, d))
     y = np.minimum(y, -.1 + (b + .1) * ssf(.3, 1.8, paved_sd(Q[:, 0], Q[:, 1])))
-    inst = (Q[:, 0] < 19.6) & (np.abs(Q[:, 1]) < 15.4)   # under the street's own ground boxes (build_town.py Town_street)
+    inst = (Q[:, 0] < 19.6) & (np.abs(Q[:, 1]) < 15.4 + SPK)   # under the street's own ground boxes (build_town.py Town_street)
     y = np.where(inst, np.minimum(y, -.06), y)
     d, _ = pdist(Q, RIVER); y = np.minimum(y, -1.1 + (b + 1.1) * ssf(RW - .3, RW + 2.6, d))
     d = np.hypot(Q[:, 0] - POOL[0], Q[:, 1] - POOL[1]); y = np.minimum(y, -1.2 + (b + 1.2) * ssf(POOL[2] - 1.0, POOL[2] + 1.6, d))
@@ -176,19 +177,23 @@ for p_, mi_ in zip(o.data.polygons, gm): p_.material_index = mi_
 put(o, gr)
 
 # ---------------------------------------------------------------- the streets: asphalt ribbons, kerbs, sidewalks
+BRIDGE_TUCK = .6   # sidewalks run this far under each bridge's own walkway, so the straight bridge and the curving road leave no gap
 def clipped(r, i, kind):
     """Kerb or sidewalk sample i on road r, both sides: where it would run into the street, another road, the square,
     a flagstone round or onto a bridge."""
+    return clipped_at(r, r.P[i], r.N[i], r.S[i], kind)
+def clipped_at(r, P0, N0, S0, kind):
     out = []
+    tuck = BRIDGE_TUCK if kind == 'walk' else 0.0
     for s in (-1, 1):
-        lat = r.half + (.1 if kind == 'kerb' else 1.4); p = r.P[i] + r.N[i] * s * lat
+        lat = r.half + (.1 if kind == 'kerb' else 1.4); p = P0 + N0 * s * lat
         c = False
-        if p[0] < 20.2 and abs(p[1]) < (3.45 if kind == 'kerb' else 5.9): c = True
+        if p[0] < 19.95 and abs(p[1]) < (3.45 if kind == 'kerb' else 5.9) + SPK: c = True   # Main's own walks start right at the street's end (x 20)
         if kind == 'walk' and s == r.inner: c = True   # inside a loop: the square's paving or the island
         if paved_sd(p[0], p[1]) < (-.05 if kind == 'kerb' else .25): c = True
         if kind == 'walk' and lake_q(p[0], p[1]) < 1.32: c = True   # the shore drops away
         for a_, b_ in r.clip.values():
-            if a_ - .01 <= r.S[i] <= b_ + .01: c = True
+            if a_ - .01 + tuck <= S0 <= b_ + .01 - tuck: c = True
         for o_ in ROADS:
             if o_ is r: continue
             if pdist(p, o_.P)[0][0] < o_.half + (.2 if kind == 'kerb' else .3): c = True   # walks run on to the other road's kerb: corners paved
@@ -215,28 +220,51 @@ for r in ROADS:
     WP = [(.2, .15 + ROADS.index(r) * .001), (2.6, .15 + ROADS.index(r) * .001), (2.6, -.06)]   # a hair apart where corners overlap
     for kind, prof, m_ in (('kerb', KP, CURB), ('walk', WP, WALKS)):
         cl = [clipped(r, i, kind) for i in range(len(r.P))]
+        nP = len(r.P)
+        def frame_at(u):   # the centreline point, normal, distance along and sample index at fractional sample u
+            i = min(int(u), nP - 2); t = u - i
+            N0 = r.N[i] * (1 - t) + r.N[i + 1] * t
+            return r.P[i] * (1 - t) + r.P[i + 1] * t, N0 / np.linalg.norm(N0), r.S[i] * (1 - t) + r.S[i + 1] * t, i, t
         for si, s in enumerate((-1, 1)):
-            v, f = [], []; npf = len(prof)
-            for i in range(len(r.P)):
-                for (dl, dz) in prof:
-                    p = r.P[i] + r.N[i] * s * (r.half + dl); v.append(BL(p[0], p[1], dz + (r.height(i, s * r.half) + .035 if r.hump else 0)))
-            for i in range(len(r.P) - 1):
-                if cl[i][si] or cl[i + 1][si]: continue
-                for q in range(npf - 1):
-                    a = i * npf + q; fc = (a, a + npf, a + npf + 1, a + 1); f.append(fc if s > 0 else fc[::-1])
-            # end caps where a run starts or stops (a loop's seam is not an end)
-            nP = len(r.P)
-            for i in range(nP):
-                run = not cl[i][si]
-                if r.closed: prev = not cl[(i - 1) if i > 0 else nP - 2][si]; nxt = not cl[(i + 1) if i < nP - 1 else 1][si]
-                else: prev = i > 0 and not cl[i - 1][si]; nxt = i < nP - 1 and not cl[i + 1][si]
-                if run and (prev != nxt):
-                    fc = tuple(i * npf + q for q in range(npf)); f.append(fc if (nxt == (s > 0)) else fc[::-1])
+            runs = []   # each a list of fractional sample positions; a run ends exactly where the cut is (Christian: no gaps)
+            for i in range(nP - 1):
+                a_c, b_c = cl[i][si], cl[i + 1][si]
+                if a_c and b_c: continue
+                if a_c != b_c:   # the cut falls inside this metre: find it
+                    lo, hi = (i, i + 1.0)
+                    for _ in range(10):
+                        mid = (lo + hi) / 2; P0, N0, S0, _i, _t = frame_at(mid)
+                        if clipped_at(r, P0, N0, S0, kind)[si] == a_c: lo = mid
+                        else: hi = mid
+                    seg = (hi, i + 1.0) if a_c else (float(i), lo)
+                else: seg = (float(i), i + 1.0)
+                if runs and abs(runs[-1][-1] - seg[0]) < 1e-9: runs[-1].append(seg[1])
+                else: runs.append([seg[0], seg[1]])
+            loop = False
+            if r.closed and len(runs) > 1 and runs[0][0] == 0.0 and runs[-1][-1] == nP - 1.0:   # across a loop's seam: one run
+                runs = [runs[-1] + runs[0][1:]] + runs[1:-1]
+            elif r.closed and len(runs) == 1 and runs[0][0] == 0.0 and runs[0][-1] == nP - 1.0: loop = True   # all the way round: no ends
+            v, f, uvs = [], [], []; npf = len(prof)
+            for run in runs:
+                b0 = len(v)
+                for u in run:
+                    P0, N0, S0, i, t = frame_at(u)
+                    hz = (r.height(i, s * r.half) * (1 - t) + r.height(i + 1, s * r.half) * t + .035) if r.hump else 0.0
+                    under = kind == 'walk' and any(a_ - .01 <= S0 <= b_ + .01 for a_, b_ in r.clip.values())
+                    for (dl, dz) in prof:
+                        p = P0 + N0 * s * (r.half + dl); v.append(BL(p[0], p[1], dz + hz - (.006 if under and dz > 0 else 0)))
+                        uvs.append((S0 / 2.4, (dl - .2) / 2.4 + (dz < 0) * .02))
+                for k in range(len(run) - 1):
+                    for q in range(npf - 1):
+                        a = b0 + k * npf + q; fc = (a, a + npf, a + npf + 1, a + 1); f.append(fc if s > 0 else fc[::-1])
+                if not loop:   # end caps
+                    e = len(run) - 1
+                    fc = tuple(b0 + q for q in range(npf)); f.append(fc if s > 0 else fc[::-1])
+                    fc = tuple(b0 + e * npf + q for q in range(npf)); f.append(fc[::-1] if s > 0 else fc)
             o = poly(('Curb' if kind == 'kerb' else 'Sidewalk') + r.name, v, f, m_)
             if kind == 'walk':   # u along the walk, v across it from the kerb out: build_town.py's slab texture is 2.4 m square
                 uvl = o.data.uv_layers.new(name='UVMap')
-                for li, lp in enumerate(o.data.loops):
-                    k = lp.vertex_index; uvl.data[li].uv = (r.S[k // npf] / 2.4, (prof[k % npf][0] - .2) / 2.4 + (prof[k % npf][1] < 0) * .02)
+                for li, lp in enumerate(o.data.loops): uvl.data[li].uv = uvs[lp.vertex_index]
             bpy.context.view_layer.update(); put(o, gr)
 # Main Street's faded centre dashes
 pv, pf = [], []
@@ -1531,12 +1559,12 @@ SPEC = [   # key, kind, (front, facing), w, d, options
     ('mill', 'mill', (np.array([40.4, -64.0]), unit(1, .15)), 7.0, 8.0, dict(st=2, roof='front', pitch=40, siding=0x6B4A32, door=0x5A3A26, dx=-1.8, wins=[(-1.8 + 1.6, .9, .1, .1)][:0])),
     ('boathouse', 'boathouse', (np.array([67.8, 28.0]), np.array([-1.0, 0.0])), 6.5, 8.0, dict(st=1, sh=3.2, roof='front', pitch=40, siding=0x9A3A2E, wins=[], side_wins=True)),
 ]
-HOUSES = [(-8, -22), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -21), (17, -34), (65, -48), (66, -58), (67, -67),
+HOUSES = [(-8, -22), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -23.2), (17, -34), (65, -48), (66, -58), (67, -67),
           (97, -15), (60, 1), (76, 10.5), (-8, 9), (24, 9), (46, 5)]
 SIDINGS = [0x6E8B74, 0x4F6E8C, 0xB8573E, 0xD8C49A, 0x7A5C8C, 0x8C4A44, 0xE6E0D2, 0x5E7F8F, 0xC98E4E, 0x6F8F5E]
 ROOFS = [0x3E2B23, 0x4A505A, 0x5A3A30, 0x3F4A3C]
 DOORS = [0x8E2A26, 0x2E5A3E, 0x2E4A6E, 0xC9A23A, 0x5A3A26]
-HOUSE_DROP = {7, 10, 11}   # their lots went to Square Street, the town hall's new spot and the inn (indices kept: the rest keep their looks)
+HOUSE_DROP = {5, 7, 10, 11}   # their lots went to Square Street, the town hall's new spot and the inn (indices kept: the rest keep their looks); 5 to the post office, pushed back by the street's parking lane
 for k, (hx, hz) in enumerate(HOUSES):
     if k in HOUSE_DROP: continue
     hr = _r.Random(200 + k); w_, d_ = hr.choice((6.5, 7.0, 7.5, 8.0)), hr.choice((6.0, 6.5, 7.0))
@@ -1561,9 +1589,11 @@ for k, ((fr, fa), w_, d_) in SHOPS.items():
 PARK = mat('ParkPaint', 0xE6E4DC, .7)
 def road_z(r, i, la):
     if r in ROADS: return r.height(i, la)
-    a = abs(la); h = r.half
-    return .05 * max(0.0, 1 - (a / (h - .3)) ** 2) if a <= h - .3 else -.035 * min(1.0, (a - (h - .3)) / .15)
+    a = abs(la); h = r.half   # the street (build_town.py crown): crowned lanes to 2.9, the parking lane flat, then the gutter
+    if a > h - .3: return -.035 * min(1.0, (a - (h - .3)) / .15)
+    return .05 * max(0.0, 1 - (a / 2.9) ** 2)
 PARK_AT = [(f, w) for k, ((f, _), w, _) in SHOPS.items() if k != 'Inn'] + [(f, w) for key, kind, (f, _), w, d, o in SPEC if key in ('cafe', 'bakery')]
+# only the street has room: its own parking lanes (build_town.py PK). The other roads are two lanes and nothing else
 PARK_ROWS = {}
 for fr, w in PARK_AT:
     best = None
@@ -1571,6 +1601,7 @@ for fr, w in PARK_AT:
         dd, bi = pdist([fr], r.P)
         if best is None or dd[0] < best[0]: best = (dd[0], r, bi[0])
     _, r, i = best; side = 1 if (fr - r.P[i]) @ r.N[i] > 0 else -1
+    if r is not STREET: continue
     PARK_ROWS.setdefault((r.name, side), []).append([r.S[i] - w / 2 - 1.5, r.S[i] + w / 2 + 1.5])
 pv, pf = [], []
 DEPTH, ANG, GAP = 2.4, math.radians(60), 2.9
@@ -1584,7 +1615,7 @@ for (rn, side), spans in PARK_ROWS.items():
             i = int(np.clip(np.searchsorted(r.S, s_), 0, len(r.P) - 2)); p0 = r.P[i] + r.N[i] * side * (r.half - .3)
             if any(c0 - .5 <= s_ <= c1 + 1.5 for c0, c1 in r.clip.values()): continue
             if any(pdist(p0, o_.P)[0][0] < o_.half + 2.5 for o_ in ROADS if o_ is not r): continue
-            if r is STREET and not (-19 < p0[0] < 19): continue
+            if r is STREET and not (-15 < p0[0] < 15): continue   # the parking lane narrows away over the street's last 4 m
             d_ = -r.N[i] * side * math.sin(ANG) + r.T[i] * math.cos(ANG); wv = np.array([-d_[1], d_[0]]) * .05
             L_ = DEPTH / math.sin(ANG); n_ = len(pv)
             for t in np.linspace(0, 1, 7):
@@ -1612,7 +1643,9 @@ BAD = []
 for i, (k, c, hs, ax) in enumerate(FOOT):
     pts = [c + ax[0] * a * hs[0] + ax[1] * b * hs[1] for a in np.linspace(-1, 1, 5) for b in np.linspace(-1, 1, 5)]
     for r in ALLR:
-        dd = pdist(pts, r.P)[0].min()
+        if r is STREET:   # its parking lanes narrow away over its last 4 m (build_town.py ke)
+            dd = min(math.hypot(q[0] - min(max(q[0], -20.0), 20.0), q[1]) - 3.2 - SPK * float(ssf(0, 4, min(min(max(q[0], -20.0), 20.0) + 20, 20 - min(max(q[0], -20.0), 20.0)))) for q in pts) + r.half
+        else: dd = pdist(pts, r.P)[0].min()
         if dd < r.half + 2.55: BAD.append('%s on %s (%.1f m)' % (k, r.name, dd))
     rd = pdist(pts, RIVER)[0].min()
     if rd < RW + 2.0 and k not in ('mill',): BAD.append('%s by the river (%.1f m)' % (k, rd))
