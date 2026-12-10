@@ -1,6 +1,8 @@
 # Bakes the sounds cut from Christian's recordings (godot/assets/sfx/source/) to mono 16-bit 44.1 kHz WAVs, full
 # bandwidth so they stay clear (only the axe and the tree fall are softened, see soften):
-#   car_drive.mp3     -> car/engine.wav: a steady cruising stretch, crossfaded into a seamless loop the game pitches with the revs
+#   car_driving.mp3   -> car/engine.wav: a steady cruising stretch (4.8-8.4 s), crossfaded into a seamless loop the game pitches with the revs
+#   car_idle.mp3      -> car/idle.wav: 12 s of steady idle, looped, under the engine at a standstill (drive_car crossfades the two by rpm)
+#   hood_open.mp3     -> car/hood_open.wav (latch and lift), hood_close.mp3 -> car/hood_close.wav (the slam)
 #   car_ignition.mp3  -> car/ignition.wav: the key, the starter and the catch, faded out as the engine loop fades in
 #   car_door.mp3      -> car/door_open.wav (handle and latch) and car/door_close.wav (the shut)
 #   car_brake.mp3     -> car/brake.wav: the soft stop, from where it swells in
@@ -69,7 +71,10 @@ def save(rel, x, peak):
         w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
 
 
-save('car/engine.wav', loop(load('car_drive'), 9.6, 12.6), .6)
+save('car/engine.wav', loop(load('car_driving'), 4.8, 8.4), .6)
+save('car/idle.wav', loop(load('car_idle'), 1.0, 13.0, .5), .5)
+save('car/hood_open.wav', cut(load('hood_open'), 0.0, 1.4, .002, .4), .7)
+save('car/hood_close.wav', cut(load('hood_close'), 0.0, 1.0, .002, .35), .8)
 save('car/ignition.wav', cut(load('car_ignition'), 0.0, 2.2, .005, .5), .75)
 door = load('car_door')
 save('car/door_open.wav', cut(door, .25, 1.4, .005, .25), .7)
