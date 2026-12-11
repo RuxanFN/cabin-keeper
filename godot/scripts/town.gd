@@ -25,7 +25,6 @@ const SIGNS := {
 }
 ## town_map.py SignText_<key> -> [text, colour, font size, lit]: the other buildings' and the stalls' boards
 const BOARDS := {
-	"bakery": ["BAKERY", Color("#F4E8D4"), 24, false],
 	"townhall": ["TOWN HALL", Color("#F4E8D4"), 22, false],
 	"library": ["LIBRARY", Color("#4A3A2E"), 30, false],
 	"cocoa": ["COCOA", Color("#F4E8D4"), 20, false],
