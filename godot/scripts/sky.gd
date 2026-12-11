@@ -290,6 +290,19 @@ static func cloud() -> float:
 	return clampf((Fire.storm() - 0.28) / 0.5, 0.0, 1.0) * (1.0 if fog else 0.92) + (0.3 if fog else 0.0)
 
 
+## Northern lights over the ridges behind the cabin: every clear night, and one other night in four (the day's seed).
+## `--aurora` forces them for shots.
+static var _aurora_day := -1
+static var _aurora := 0.0
+static func aurora_tonight() -> float:
+	if "--aurora" in OS.get_cmdline_user_args() or GameState.n.get("event", "") == "clear":
+		return 1.0
+	if _aurora_day != DriveSeed.day():   # once a day, not a fresh RNG every frame
+		_aurora_day = DriveSeed.day()
+		_aurora = 1.0 if DriveSeed.rng("aurora").randf() < 0.25 else 0.0
+	return _aurora
+
+
 func host_node() -> Node3D:
 	return get_parent() as Node3D
 
@@ -318,9 +331,6 @@ func update_sky(t: float) -> void:
 	sun_dir = sun_direction(h)
 	moon_dir = moon_direction(h)
 	var glow := clampf(1.0 - absf(sun_dir.y + 0.02) * 5.0, 0.0, 1.0) * 0.85 * (1.0 - cl * 0.7)   # dusk and dawn colour round the sun
-	# alpenglow on the far peaks (vista.gdshader): from just before sunset until the sun is well under, none under cloud
-	var alpen := smoothstep(-0.11, -0.02, sun_dir.y) * (1.0 - smoothstep(0.03, 0.12, sun_dir.y)) * (1.0 - cl * 0.9)
-	RenderingServer.global_shader_parameter_set("ck_alpen", Vector4(sun_dir.x, sun_dir.y, sun_dir.z, alpen))
 	_mat.set_shader_parameter("uTop", Vector3(top.r, top.g, top.b))
 	_mat.set_shader_parameter("uHor", Vector3(hor.r, hor.g, hor.b))
 	_mat.set_shader_parameter("uSun", sun_dir)
@@ -330,6 +340,10 @@ func update_sky(t: float) -> void:
 	_mat.set_shader_parameter("uCloud", cl)
 	_mat.set_shader_parameter("uTimeS", t)
 	_mat.set_shader_parameter("uRot", h / 24.0 * TAU)
+	# alpenglow (vista.gdshader): from just before the sun sets until it is well down, the high snow glows rose
+	var alpen := smoothstep(0.1, -0.02, sun_dir.y) * smoothstep(-0.22, -0.08, sun_dir.y) * (1.0 - cl)
+	RenderingServer.global_shader_parameter_set("ck_alpen", Vector4(sun_dir.x, sun_dir.y, sun_dir.z, alpen))
+	_mat.set_shader_parameter("uAurora", aurora_tonight() * smoothstep(-0.15, -0.3, sun_dir.y) * (1.0 - cl))
 	env.fog_light_color = hor.linear_to_srgb()   # still read by the pond water (uSky)
 	# the key light: the moon by night, the sun from first light
 	var day := smoothstep(-0.12, 0.3, sun_dir.y)

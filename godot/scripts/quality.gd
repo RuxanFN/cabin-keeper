@@ -43,7 +43,7 @@ static func renderer(root: Viewport) -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][q])
 	root.positional_shadow_atlas_size = [2048, 4096, 8192][q]
 	RenderingServer.environment_set_volumetric_fog_volume_size([64, 64, 96][q], [64, 64, 96][q])
-	root.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else Viewport.MSAA_2X
+	root.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else Viewport.MSAA_4X   # 4x as before this setting: at 2x the depth texture the fog quad reads came out as stripes
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q == 0 else Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = 0.75 if q == 0 else 1.0
 
