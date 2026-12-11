@@ -193,7 +193,7 @@ static func three_look(e: Environment) -> void:
 	e.glow_strength = 1.0
 	e.glow_normalized = false
 	for i in 7:   # three's five mips start at a quarter of the screen (bloom.setSize(w / 2) halves again)
-		e.set_glow_level(i, 1.0 if i >= 2 and i <= 6 else 0.0)
+		e.set_glow_level(i, 1.0 if i >= 1 and i <= 6 else 0.0)   # 2.0: one more, wider level, so the glow falls off smoothly
 	e.glow_intensity = 0.34 * 0.6
 
 
