@@ -148,7 +148,6 @@ func prepare_zone() -> void:
 			if mi.name.begins_with("Vista_ridge"):
 				var li := String(mi.name).trim_prefix("Vista_ridge").left(1)
 				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
-	far.add_child(PeakPlumes.new(ridges))   # spindrift blowing off the summits (peak_plumes.gd)
 	# the lake mirrors the valley: a box-projected probe over it (sky, ridges, groves, the village's lit windows), rendered once
 	# and again when the hour has moved on (_process), so it costs nothing between
 	_probe = ReflectionProbe.new()

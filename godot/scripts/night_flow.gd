@@ -316,7 +316,7 @@ func _build_sign() -> void:
 		bb = b if bb.size == Vector3.ZERO else bb.merge(b)
 	u.position = bb.get_center()
 	u.radius = 1.7
-	u.pick_radius = 0.2
+	u.pick_radius = 0.45   # the board and a margin round it (0.2 was too tight to hit); beyond it the door's prompt, with hysteresis in player._pick_target
 	u.priority = 1
 	u.pick_height = 0.0
 	u.label = func(): return "" if GameState.n.get("open", false) or not _on_porch() else "E: flip the sign to Open"
@@ -327,7 +327,7 @@ func _build_sign() -> void:
 ## The sign hangs on the outside of the door: only the porch side can reach it, never through the door from indoors.
 func _on_porch() -> bool:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
-	return p != null and inn.to_local(p.global_position).z > 3.2   # the front wall's outer face is z 3.1
+	return p != null and inn.to_local(p.global_position).z > 3.0   # the front wall's outer face is z 3.1; 3.0 also covers standing in the open doorway
 
 
 ## 1.0 openForTheNight().
