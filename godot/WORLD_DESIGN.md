@@ -65,6 +65,8 @@ are `TreeAt_<kind>_g<n>` empties, planted every day without the clearing noise (
 and the first range. The village is looks only, with no colliders: nobody can reach it from the road. `-- --road --shots`
 adds `v_village/dock/fire/lake/yard.png` and close-ups of the sauna, well, fish rack and cache.
 
+Oncoming cars (road_traffic.gd): one to three a day come down from the town in their own lane, greet you as they pass (headlight flash by night, toot by day) and stop for anything in their way. Nothing is ever hit.
+
 ## Sunset version
 A second look for the same drive (golden-hour sky, long warm light, pink-blue peaks). `NightSky` already drives colours by
 `skyHour()`, so this is hour keys, fog tints and emissive windows, not a second road. Decide later whether the time of day changes the drive by itself.
