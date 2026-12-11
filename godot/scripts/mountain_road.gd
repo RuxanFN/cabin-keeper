@@ -119,6 +119,7 @@ func prepare_zone() -> void:
 	clutter.free()
 	var v := VISTA.instantiate()
 	far.add_child(v)
+	var ridges := []
 	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
 		if mi.name.begins_with("Vista_fog"):
 			var ab: AABB = mi.mesh.get_aabb()
@@ -144,6 +145,10 @@ func prepare_zone() -> void:
 			mi.material_override = lm
 		else:
 			_vista(mi, 0.05)
+			if mi.name.begins_with("Vista_ridge"):
+				var li := String(mi.name).trim_prefix("Vista_ridge").left(1)
+				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
+	far.add_child(PeakPlumes.new(ridges))   # spindrift blowing off the summits (peak_plumes.gd)
 	# the lake mirrors the valley: a box-projected probe over it (sky, ridges, groves, the village's lit windows), rendered once
 	# and again when the hour has moved on (_process), so it costs nothing between
 	_probe = ReflectionProbe.new()
@@ -200,6 +205,9 @@ func _local_xf(n: Node3D) -> Transform3D:
 	return xf
 
 
+const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0}   ## each range's height (build_road.py massif)
+const MASSIF_TINT := {"1": 0.14, "2": 0.3, "3": 0.46}   ## each range's haze toward the sky
+
 ## Every surface under `root` on the vista shader (its own light haze, drawn after the night fog), keeping colour and glow.
 func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 	var cache := {}
@@ -222,7 +230,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("facet", 0.7)
 				if src.resource_name.begins_with("Massif"):   # 3D ranges: snow by slope, crisp (no night fog), haze only at the feet
 					var li := src.resource_name.trim_prefix("Massif")
-					var h: float = {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0}[li]
+					var h: float = MASSIF_H[li]
 					m.set_shader_parameter("massif", 1.0)
 					m.set_shader_parameter("massif_h", h)
 					m.set_shader_parameter("snow_bias", {"P": 0.2, "0": 0.08}.get(li, 0.0))   # the near ranges: well snowed
@@ -230,7 +238,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("snow_jag", h * 0.1)
 					m.set_shader_parameter("foot_lo", 10.0)
 					m.set_shader_parameter("foot_hi", h * 0.45)
-					m.set_shader_parameter("far_tint", {"1": 0.14, "2": 0.3, "3": 0.46}.get(li, 0.0))   # each ring back paler, nearer the sky
+					m.set_shader_parameter("far_tint", MASSIF_TINT.get(li, 0.0))   # each ring back paler, nearer the sky
 				m.set_shader_parameter("haze_k", haze_k)
 				m.render_priority = VISTA_PRIORITY
 				cache[src] = m

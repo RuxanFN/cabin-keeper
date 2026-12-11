@@ -77,7 +77,10 @@ void fragment() {
 		float strata = 0.94 + 0.08 * sin(wp.y * sc * 38.0 + nz * 7.0) * (1.0 - snow);
 		vec3 rock = albedo.rgb * (0.82 + 0.22 * vnoise(wp.xz * sc * 5.0)) * strata * (1.0 - gully * 0.32);
 		rock = mix(rock * vec3(1.06, 0.98, 0.96), rock * vec3(0.95, 0.99, 1.06), clamp(mc.g, 0.0, 1.0));
-		vec3 sc_ = snow_col * (1.0 - gully * 0.08);
+		// wind-packed snow: long faint drifts across the prevailing wind (from the west), and the crests' cornices a touch brighter
+		vec2 wd = vec2(0.94, 0.34);
+		float streak = vnoise(vec2(dot(wp.xz, wd) * sc * 3.0, dot(wp.xz, vec2(-wd.y, wd.x)) * sc * 26.0));
+		vec3 sc_ = snow_col * (1.0 - gully * 0.08) * (0.95 + 0.07 * streak) * (1.0 + crest * high * 0.07);
 		ALBEDO = mix(rock, sc_, snow);
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
