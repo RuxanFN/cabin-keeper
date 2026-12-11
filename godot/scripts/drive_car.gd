@@ -362,7 +362,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_set_view(not view_fp)
 	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED and not _blend:
 		get_viewport().set_input_as_handled()
-		get_out()
+		if not RoadLift.pick_up(self):   # a hitchhiker beside the car climbs in, or the passenger talks on (road_lift.gd)
+			get_out()
 
 
 func _set_lights(on: bool) -> void:
@@ -500,6 +501,7 @@ func _physics_process(dt: float) -> void:
 		_catch_slide(v)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
 		var say := "E: get out" if absf(v) < EXIT_SPEED and not view_fp else ""   # first person shows no UI
+		say = RoadLift.prompt(self, say)   # stopped beside a hitchhiker (road_lift.gd)
 		if trip.stalled:   # from the seat nothing else shows the engine is dead (car_trip.gd: a night stall)
 			say = "Hold W to crank the engine" if trip._cranks < 3 else "E: get out and look under the hood"
 		get_tree().call_group("hud", "show_prompt", say)

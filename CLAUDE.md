@@ -8,7 +8,7 @@ A cozy first-person winter-inn game: Three.js (r160) in one HTML file, packaged 
 - `cabin-keeper/blender/`: Blender build scripts (`build_cabin.py`, `build_items.py`, `build_furniture.py`, `build_models.py`) and `glb_to_json.js`.
 - `cabin-keeper/desktop/`: the Electron wrapper. `tools/build-app.js` then `tools/package.mjs` build `dist/Cabin Keeper-win32-x64/Cabin Keeper.exe`.
 - 1.0 system notes (tutorial, arms, notebook, porch, yard, snow, pond, fish, sky, sauna, decor and more): `cabin-keeper/NOTES.md`. Read the matching entry before changing a 1.0 system, and add new 1.0 notes there.
-- 2.0 system notes (loading screen, town, car, first-person driving, snowfall, driving feel, car extras, exe export): `godot/README.md`, "System notes". Add new 2.0 notes there.
+- 2.0 system notes (loading screen, town, car, first-person driving, hitchhiker, lookout bench, snowfall, driving feel, oncoming cars, car extras, road people, exe export): `godot/README.md`, "System notes". Add new 2.0 notes there.
 - Godot 2.0 spike: `godot/` (Godot 4.7.2 exactly; setup, checks and layout in `godot/README.md`). Its town models come from `blender/build_town.py`; the cabin and people are copied in from `assets/*.json` by `godot/tools/sync_assets.mjs` (gitignored copies). Run `godot_console --headless --path godot -- --check` after changing it.
 
 ## Godot 2.0: go (Kevin and Christian agreed, 2026-12-04)

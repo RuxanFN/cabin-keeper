@@ -238,6 +238,7 @@ func honk() -> void:
 	honks += 1
 	Sfx.play("honk", car.global_position, 1.0, randf_range(0.97, 1.03), "SFX", 14.0)
 	get_tree().call_group("road_wildlife", "scare", car.global_position)
+	get_tree().call_group("road_traffic", "scare", car.global_position)   # an oncoming car toots back
 
 
 ## R in the car: the next station (Shift+R the one before), through off, with a crackle of static between them. Any
