@@ -21,7 +21,7 @@ void fragment() {
 	vec3 dir = normalize(wp - CAMERA_POSITION_WORLD);
 	// 2.0 on top of 1.0's exp2 fog: the haze lies low and thins up the slopes (so the peaks stay crisp above it), and at golden
 	// hour the haze toward the sun scatters its warm light, so the sunset glow is a soft gradient and not a flat brown wash
-	float thin = mix(1.0, exp(-max(wp.y - 3.0, 0.0) * 0.012), 0.5);
+	float thin = mix(1.0, exp(-max(wp.y - 3.0, 0.0) * 0.012), 0.8);
 	float k = ck_fog.a * ck_fog_drive.x * (-vp.z) * thin;
 	float gold = clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0);
 	float sd = max(dot(dir, normalize(ck_alpen.xyz + vec3(1e-5))), 0.0);
@@ -29,6 +29,7 @@ void fragment() {
 	float l = dot(col, vec3(0.3, 0.55, 0.15));
 	col = mix(vec3(l), col, 1.25);   // a little more colour: the plain mix with grey read as mud
 	col += vec3(1.0, 0.52, 0.22) * (pow(sd, 3.0) * 0.5 + pow(sd, 12.0) * 0.6) * gold * 0.75;
+	col = mix(col, col * vec3(0.8, 0.78, 1.18), gold * clamp(wp.y / 70.0, 0.0, 1.0));   // higher haze turns lilac, merging into the sky; low haze stays warm
 	ALBEDO = col;
 	ALPHA = d > 0.0 ? min(1.0 - exp(-k * k), ck_fog_drive.y) : 0.0;   // reverse z: the sky is at 0
 }

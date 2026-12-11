@@ -6,6 +6,7 @@ shader_type spatial;
 
 uniform vec4 albedo : source_color = vec4(0.1, 0.25, 0.15, 1.0);
 uniform float height = 5.0;   // the model's crown height, metres before scale
+global uniform vec4 ck_alpen;   // sun direction (xyz), for the golden-hour rim
 global uniform vec4 ck_wind;   // Snowfall's wind now: x, z in m/s (zero where nothing sets it)
 
 varying vec3 v_tint;
@@ -36,6 +37,12 @@ void fragment() {
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.2;
 	EMISSION = ALBEDO * vec3(0.04, 0.06, 0.1);
+	// golden hour: boughs turned toward the low sun catch a warm rim along their edges, so crowns do not read as black cutouts
+	float gold = clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0);
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float toward = clamp(dot(wn, normalize(ck_alpen.xyz + vec3(1e-5))) * 0.5 + 0.5, 0.0, 1.0);
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	EMISSION += vec3(1.0, 0.5, 0.2) * (fres * 0.5 + 0.1) * toward * toward * gold * 0.4 * v_shade;
 }
 
 void light() {

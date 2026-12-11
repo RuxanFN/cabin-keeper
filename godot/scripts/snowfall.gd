@@ -180,7 +180,7 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("wind_acc", wind_acc)
 	mat.set_shader_parameter("fall_acc", fall_acc)
 	mat.set_shader_parameter("wind_speed", speed)
-	mat.set_shader_parameter("size", 0.07 + s * 0.035)
+	mat.set_shader_parameter("size", 0.055 + s * 0.03)
 	mat.set_shader_parameter("inn_xf", global_transform.affine_inverse())
 	var inn_xf := global_transform.affine_inverse()
 	var cam_in := inn_xf * cam.global_position if cam else Vector3.ZERO

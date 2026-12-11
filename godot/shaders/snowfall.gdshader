@@ -156,7 +156,7 @@ void vertex() {
 		float depth = max(0.05, -vp.z);
 		v_depth = depth;
 		v_near = smoothstep(0.35, 1.1, depth);
-		float ps = min(size * scale * (layer > 2.5 ? 0.6 : 1.0) * VIEWPORT_SIZE.y * 0.5 / depth, VIEWPORT_SIZE.y * 0.035);   // three.js points: size * (height / 2) / depth; a flake brushing the lens stays a flake
+		float ps = min(size * scale * (layer > 2.5 ? 0.6 : 1.0) * VIEWPORT_SIZE.y * 0.5 / depth, VIEWPORT_SIZE.y * 0.02);   // three.js points: size * (height / 2) / depth; a flake brushing the lens stays a flake
 		v_px = ps;
 		v_far = smoothstep(8.0, 30.0, depth);
 		vec4 clip = PROJECTION_MATRIX * vp;
