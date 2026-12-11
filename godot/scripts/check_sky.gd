@@ -76,6 +76,53 @@ func run(host: Node) -> String:
 	Hands.cloth(mitt)
 	if not mitt.rim_enabled or mitt.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC:
 		return "Hands.cloth did not give the knit its sheen and sharp filtering"
+	# graphics pass 2 (2026-12-11): wool sheen, footprint contact shade, curtain draught, pine snow puffs, window snow, drip bead
+	var q3 := StandardMaterial3D.new()
+	Hands.wool(q3)
+	if not q3.rim_enabled or q3.rim >= mitt.rim or not Hands.WOOL.has("Q3") or not Hands.WOOL.has("RugA"):
+		return "the room's wool has no subtle sheen (rim %.2f against the mittens' %.2f)" % [q3.rim, mitt.rim]
+	var snow_code := (load("res://shaders/snow.gdshader") as Shader).code
+	if not snow_code.contains("contact shade") or snow_code.contains("SPECULAR"):
+		return "snow.gdshader lost its footprint contact shade, or grew a specular term"
+	if not (load("res://shaders/curtain.gdshader") as Shader).code.contains("draught"):
+		return "the curtain shader has no draught"
+	var stir := CurtainStir.new()
+	stir._v = 3.0
+	var peak := 0.0
+	for i in 60:
+		stir._process(0.016)
+		peak = maxf(peak, absf(stir.draught))
+	for i in 600:
+		stir._process(0.016)
+	var rest := stir.draught
+	stir.free()
+	if peak < 0.05 or absf(rest) > 0.01:
+		return "the curtain draught peaked at %.3f and rested at %.3f (it should swing and ease back to still)" % [peak, rest]
+	var pp := PinePuffs.new()
+	var calm_ok := not pp.gusting()
+	pp._avg = 1.0
+	var keep_wind := Snowfall.wind
+	Snowfall.wind = Vector2(3.0, 0.0)
+	var gust_ok := pp.gusting()
+	Snowfall.wind = Vector2(1.0, 0.0)
+	var still_ok := not pp.gusting()
+	Snowfall.wind = keep_wind
+	pp.free()
+	var pf := PinePuffs._puff()
+	var soft: bool = pf.one_shot and pf.draw_pass_1.material.billboard_mode == BaseMaterial3D.BILLBOARD_ENABLED
+	pf.free()
+	if not (calm_ok and gust_ok and still_ok and soft):
+		return "pine puffs: calm %s, gust %s, steady %s, soft one-shot %s" % [calm_ok, gust_ok, still_ok, soft]
+	var ws := (load("res://assets/models/window_snow.glb") as PackedScene).instantiate()
+	var found := 0
+	for nm in ["Sill_w130", "Sill_w100", "Head_w130", "Head_w100"]:
+		var mi := ws.find_child(nm, true, false) as MeshInstance3D
+		if mi and SnowLook.PROP_SNOW.has(InnDress.mat_name(mi, 0)):
+			found += 1
+	var has_bead := ws.find_child("Drip_bead", true, false) != null
+	ws.free()
+	if found != 4 or not has_bead:
+		return "window_snow.glb: %d of 4 snow caps on a SnowLook material, bead %s" % [found, has_bead]
 	if NightSky.moon_direction(24.0).y < 0.5 or NightSky.moon_direction(19.0).y > 0.1 or NightSky.sun_direction(30.0).y < 0.0:
 		return "moon and sun are not where the hour says"
 	# the night, at a raised time_scale
