@@ -288,6 +288,11 @@ func _start_autopilot() -> void:
 		if bad != "":
 			_fail(bad)
 			return
+	if "--check" in args and not from_inn and not village:   # sitting on the lookout bench and getting up (lookout_bench.gd)
+		var bad: String = await load("res://scripts/check_lookout.gd").new().run(self, player)
+		if bad != "":
+			_fail(bad)
+			return
 	autopilot = true
 	if "--check" in args:
 		Engine.time_scale = 4.0   # headless runs real time otherwise; 4 physics ticks a frame, same steps
