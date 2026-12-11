@@ -58,7 +58,7 @@ again back by the inn). `-- --road` starts in the world at the road's first bay.
   road, berms, terrain (`Road_terrain` within 26 m of the road has a collider, `Road_terrainfar` is looks only), guardrail, the
   lookout's log fence, the timber bridge over the frozen creek, signposts, bays, plus empties: `RoadPt_*` centreline every 2 m,
   `ParkStart/ParkEnd`, `TownAt`, `TreeAt_<kind>_<n>`, `PropAt_<kind>_<n>`). It also writes `road_vista.glb` (the valley's frozen
-  lake; `Vista_ridge0..3`, four mountain rings at 520-1450 m round the whole drive, each built from placed landforms (broad domes, sharp summits with arêtes, sloping ridges) joined at saddles, with concavity and height in the vertex colour; `Vista_ridgeP`, beat 4's postcard
+  lake; `Vista_ridge0..3`, four mountain rings at 520-1450 m round the whole drive, each built from placed landforms (broad domes, sharp summits with arêtes, sloping ridges) joined at saddles, ribbed with world-space ridged noise on the mid slopes (folds and crevices on the big faces, none on summits or feet), with concavity and height in the vertex colour; the shader snows them in three tiers (bare rock, wind-scoured thin snow, deep fields), builds cornices on the high crests, darkens lower slopes and gullies, keeps shaded faces dark blue and gives moonlit snow a soft sheen; `Vista_ridgeP`, beat 4's postcard
   ridge; three fog bands), which `mountain_road.gd` puts on `shaders/vista.gdshader`: drawn after
   the fog quad with its own lighter haze toward `ck_fog`, so the night fog does not swallow the view. The pines are the
   1.0 `Tree_pine1..4` from `trees.gltf` (copied by `sync_assets.mjs`), planted as one MultiMesh per kind.
