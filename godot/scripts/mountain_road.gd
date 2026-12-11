@@ -25,6 +25,7 @@ const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.
 const HARE_RUN := 13.0          ## the hare hops this far across the road when the car comes...
 const HARE_NEAR := 38.0         ## ...this close
 var wildlife: RoadWildlife
+var traffic: RoadTraffic       ## oncoming cars (road_traffic.gd)
 var scatter: RoadScatter       ## the day's rules and ground probe, for the wildlife too
 var _prepared := false
 var _hare: Node3D
@@ -54,6 +55,7 @@ func prepare_zone() -> void:
 		var parts := String(n.name).split("_")
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
 	_scatter_scenery()
+	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
 	var solid := Node3D.new()
 	solid.name = "Props"
 	solid.set_script(SOLID)
@@ -414,6 +416,10 @@ func _scatter_scenery() -> void:
 	wildlife.name = "Wildlife"
 	add_child(wildlife)
 	wildlife.setup(self)
+	traffic = RoadTraffic.new()
+	traffic.name = "Traffic"
+	add_child(traffic)
+	traffic.setup(self)
 	RoadPeople.add_to(self)   # skiers, dog walkers, the kids' sledding hill (road_people.gd)
 	var d := sc.drifts()
 	print_verbose("road scenery: day %d, %d trees, %d birches, clutter %s" % [DriveSeed.day(), spots[1].size() + spots[2].size() + spots[3].size() + spots[4].size() + spots["Tree_young"].size(), birches.size(), clutter.keys().map(func(k): return "%s %d" % [k, clutter[k].size()])])
@@ -545,7 +551,7 @@ func shot_list() -> Array:
 		["p_rail.png", path[190] + up * 1.4 + path_r(190) * 0.5, path[197] - path_r(197) * 3.5 + up * 0.6, 6.8],
 		["p_poles.png", path[48] + up * 1.8 - path_r(48) * 2.0, path[62] + path_r(62) * 8.0 + up * 4.0, 6.9],
 		["p_bank.png", path[110] + up * 1.2 + path_r(110) * 1.2, path[114] - path_r(114) * 3.2 + up * 0.4, 7.0],
-		] + _wildlife_shots() + _clutter_shots() + $People.shots() + [
+		] + _wildlife_shots() + _traffic_shots() + _clutter_shots() + $People.shots() + [
 		["chase_woods.png", null, null, 10.0],
 		["chase_lookout.png", null, null, 17.0],
 		["chase_hare.png", null, null, 21.8],
@@ -594,6 +600,14 @@ func _wildlife_shots() -> Array:
 		var look: Vector3 = wildlife._at(e.s, 1.2 * e.side) + Vector3.UP * (1.2 if e.kind == "moose" else 0.5)
 		out.append(["w%d_%s.png" % [i, e.kind], cam, look, 6.7 + i * 0.1, func(): wildlife.stage(i, cam)])
 	return out
+
+
+## An oncoming car staged in its lane on a straight: from the keeper's lane ahead of it, and low beside its wheels (floating or sunk).
+func _traffic_shots() -> Array:
+	var st := 200.0
+	var at := func(ds: float, lat: float, h: float) -> Vector3: return traffic._at(st + ds, lat) + Vector3.UP * h
+	return [["t0_oncoming.png", at.call(-16.0, 1.6, 1.3), at.call(0.0, RoadTraffic.LANE, 0.9), 7.05, func(): traffic.stage(st)],
+		["t1_wheels.png", at.call(-2.5, 0.6, 0.45), at.call(0.5, RoadTraffic.LANE - 0.6, 0.3), 7.1, func(): traffic.stage(st)]]
 
 
 ## Close-ups of the first of each kind of clutter and a birch, from the road's side (floating or sunken props show here).

@@ -65,6 +65,8 @@ are `TreeAt_<kind>_g<n>` empties, planted every day without the clearing noise (
 and the first range. The village is looks only, with no colliders: nobody can reach it from the road. `-- --road --shots`
 adds `v_village/dock/fire/lake/yard.png` and close-ups of the sauna, well, fish rack and cache.
 
+Oncoming cars (road_traffic.gd): one to three a day come down from the town in their own lane, greet you as they pass (headlight flash by night, toot by day) and stop for anything in their way. Nothing is ever hit.
+
 People on the road (`road_people.gd`, models `blender/build_road_people.py` -> `road_people.glb`): a different few each drive
 (`DriveSeed.rng("people")`), spawned 110 m ahead of the car and gone 45 m behind, no colliders. A cross-country skier kicks and
 glides along the verge (6.2 m out; skis flat on the snow, pole tips planted), a resident walks a husky on a sagging leash (the dog

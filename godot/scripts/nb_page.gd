@@ -328,7 +328,7 @@ func _notes(x: NbInk) -> void:   # what has happened tonight, newest first: the 
 	var tx := left + 96
 	for nt in notes:
 		var L := x.wraps(nt.text, right - tx, NbInk.FS.small).slice(0, 3)
-		if row + L.size() > NbInk.ROWS:
+		if row + L.size() + (LookoutBench.SKETCH_ROWS if nt.get("sketch") else 0) > NbInk.ROWS:
 			break
 		if row:
 			var y := NbInk.rule(row) - NbInk.LH + 22   # a short dash between notes
@@ -337,6 +337,8 @@ func _notes(x: NbInk) -> void:   # what has happened tonight, newest first: the 
 		for i in L.size():
 			x.text(L[i], tx, NbInk.rule(row + i), NbInk.FS.small, NbInk.INK)
 		row += L.size()
+		if nt.get("sketch"):   # the valley, pencilled at the lookout
+			row = LookoutBench.sketch(x, tx, right, row)
 
 
 func _controls(x: NbInk) -> void:

@@ -288,6 +288,11 @@ func _start_autopilot() -> void:
 		if bad != "":
 			_fail(bad)
 			return
+	if "--check" in args and not from_inn and not village:   # sitting on the lookout bench and getting up (lookout_bench.gd)
+		var bad: String = await load("res://scripts/check_lookout.gd").new().run(self, player)
+		if bad != "":
+			_fail(bad)
+			return
 	autopilot = true
 	if "--check" in args:
 		Engine.time_scale = 4.0   # headless runs real time otherwise; 4 physics ticks a frame, same steps
@@ -409,6 +414,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail(_snow_wrong())
 		elif _jukebox_wrong() != "":
 			_fail(_jukebox_wrong())
+		elif _traffic_wrong() != "":
+			_fail(_traffic_wrong())
 		elif road.get_node("People").check() != "":   # road_people.gd: the skier, the walker and the sledding kids
 			_fail(road.get_node("People").check())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
@@ -491,6 +498,22 @@ func _snow_wrong() -> String:
 			return "%s (%s at %s) %s, ground map %.3f" % [s[0], hit.collider.name, hit.position, "reads as snow" if snow else "is not in the ground map", st.ground_at(hit.position.x, hit.position.z)]
 	if not hill:
 		return "no hillside or bank beside the road %.0f m along is in the ground map" % road.path_s[k]
+	return ""
+
+
+## Oncoming cars (road_traffic.gd): every one sent must have gone by, never touching the keeper's car or waiting long.
+func _traffic_wrong() -> String:
+	var tr := road.get_node_or_null("Traffic") as RoadTraffic
+	if tr == null:
+		return "the road has no traffic"
+	var sent := tr.cars.filter(func(c): return c.state != "due").size()
+	print("traffic: %d sent, %d passed, closest %.2f m, longest wait %.1f s" % [sent, tr.passed, tr.closest, tr.stuck])
+	if sent == 0:
+		return "no oncoming car was sent on the drive"
+	if tr.closest < 0.05:
+		return "an oncoming car passed %.2f m from the keeper's car" % tr.closest
+	if tr.stuck > 8.0:
+		return "an oncoming car stood waiting %.1f s" % tr.stuck
 	return ""
 
 
