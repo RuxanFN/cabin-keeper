@@ -266,6 +266,7 @@ func _step_up(motion: Vector3) -> void:
 
 ## The Usable the crosshair is on (within its pick_radius of the look ray), else the nearest one in range.
 func _pick_target() -> void:
+	var prev := _target
 	_target = null
 	var text := ""
 	var from := cam.global_position
@@ -286,7 +287,7 @@ func _pick_target() -> void:
 			if off > n.pick_reach(along):
 				continue   # a Usable is only offered while the crosshair is on it (1.0 look ray), never just for standing near
 		var dist: float = n.global_position.distance_to(global_position)
-		var pr: int = n.priority if n is Usable and off <= n.pick_radius else 0   # priority only right on it, so the door under the sign still opens
+		var pr: int = n.priority if n is Usable and off <= n.pick_radius * (1.4 if n == prev else 1.0) else 0   # priority only right on it, so the door under the sign still opens; the one already offered keeps it a little past its edge, so two prompts never flicker on the border
 		if pr > prio or (pr == prio and (off < aimed or (aimed == INF and off == INF and dist < near))):
 			prio = pr
 			aimed = off

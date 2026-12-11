@@ -319,7 +319,7 @@ func update_sky(t: float) -> void:
 	var sy := sun_direction(h).y
 	gold = clampf(1.0 - absf(sy - 0.06) / 0.4, 0.0, 1.0) * (1.0 - cl * 0.8) * road_k
 	if gold > 0.0:   # warm horizon, pink-blue overhead (fog and far peaks take the horizon colour)
-		hor = hor.lerp(GOLD_SKY.srgb_to_linear() * 1.15, gold * 0.7)
+		hor = hor.lerp(GOLD_SKY.srgb_to_linear() * 1.05, gold * 0.5)
 		top = top.lerp(GOLD_TOP.srgb_to_linear(), gold * 0.45)
 	if road_k > 0.0:   # night: the horizon lifts a little so ridges read against it
 		hor = hor.lerp(hor * 1.9 + Color(0.02, 0.03, 0.06, 0.0), road_k * (1.0 - gold) * (1.0 - smoothstep(0.0, 0.3, sy)))

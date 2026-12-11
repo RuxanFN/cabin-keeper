@@ -11,7 +11,7 @@ global uniform vec2 ck_fog_drive;
 uniform vec2 centre = vec2(80.0, 166.0);   // build_road.py BASIN; the shore is lake_r() round it
 uniform vec4 posts[3];                     // the dock's posts standing in the water (x, z pairs)
 uniform float haze_k = 0.15;
-uniform float haze_max = 0.85;
+uniform float haze_max = 0.5;
 varying vec3 wp;
 
 float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -67,9 +67,11 @@ void fragment() {
 	ALBEDO = col;
 	float dry = lip;
 	ROUGHNESS = mix(0.02 + 0.05 * gust, 0.75, dry);
-	SPECULAR = mix(0.62, 0.35, dry);
+	SPECULAR = mix(0.45, 0.35, dry);   // less mirror: a pink dusk sky must not wash the dark water
 	METALLIC = 0.0;
 	EMISSION = vec3(0.004, 0.012, 0.024) * 0.3 * (1.0 - dry);   // holds a little light at night, as the pond does
 	float k = ck_fog.a * ck_fog_drive.x * haze_k * length(VERTEX);
-	FOG = vec4(ck_fog.rgb, min(1.0 - exp(-k * k), haze_max));
+	// the haze takes the sky's colour only partly: a pink dusk must not turn the dark water pink
+	vec3 fc = mix(ck_fog.rgb, vec3(0.02, 0.04, 0.07) + vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * 0.35, 0.65);
+	FOG = vec4(fc, min(1.0 - exp(-k * k), haze_max));
 }
