@@ -59,7 +59,8 @@ void fragment() {
 		// low-poly facets: light from the true face normal; snow from the smooth one, so it lies in fields and couloirs
 		vec3 fn = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 		fn = dot(fn, VERTEX) > 0.0 ? -fn : fn;
-		NORMAL = fn;
+		// light mostly from the facet, partly from the landform: flat-shaded, but one face of a mountain reads as one face
+		NORMAL = normalize(mix(fn, NORMAL, 0.3));
 		vec3 wf = normalize((INV_VIEW_MATRIX * vec4(fn, 0.0)).xyz);
 		vec3 sn = normalize(wns);
 		float sc = 1.0 / massif_h;
@@ -71,9 +72,9 @@ void fragment() {
 		float high = smoothstep(line - snow_jag * 0.4, line + snow_jag * 0.4, wp.y);
 		// mostly the landform's slope, partly the facet's; gullies hold snow; wind strips the low crests but builds cornices on
 		// the high ones; noise breaks the edges
-		float slope = mix(sn.y, wf.y, 0.38) + gully * 0.22 - crest * mix(0.12, -0.06, high) + (fine - 0.5) * 0.16;
+		float slope = mix(sn.y, wf.y, 0.2) + gully * 0.22 - crest * mix(0.12, -0.06, high) + (fine - 0.5) * 0.1;
 		float need = mix(0.93, 0.72, high) + (nz - 0.5) * 0.1 - snow_bias;
-		float snow = smoothstep(need - 0.045, need - 0.005, slope);   // any snow at all: wind-scoured, the rock shows through
+		float snow = smoothstep(need - 0.035, need + 0.005, slope);   // any snow at all: wind-scoured, the rock shows through
 		float deep = smoothstep(need + 0.005, need + 0.06, slope);   // the deep fields: on the flatter faces and up high
 		// rock: darker in the gullies, faint strata along the height, a little warmer low down and cooler up high
 		float strata = 0.94 + 0.08 * sin(wp.y * sc * 38.0 + nz * 7.0) * (1.0 - snow);
@@ -83,7 +84,7 @@ void fragment() {
 		vec2 wd = vec2(0.94, 0.34);
 		float streak = vnoise(vec2(dot(wp.xz, wd) * sc * 3.0, dot(wp.xz, vec2(-wd.y, wd.x)) * sc * 26.0));
 		vec3 sc_ = snow_col * (1.0 - gully * 0.14) * (0.95 + 0.07 * streak) * (1.0 + crest * high * 0.07);
-		vec3 thin = mix(rock, sc_ * vec3(0.82, 0.87, 0.96), 0.5);   // scoured snow: greyer, cooler, a little rock in it
+		vec3 thin = mix(rock, sc_ * vec3(0.82, 0.87, 0.96), 0.55);   // scoured snow: greyer, cooler, a little rock in it
 		// ambient occlusion by landform: the lower slopes and the gullies sit darker, so each formation stands off the next
 		float ao = mix(0.8, 1.0, smoothstep(0.05, 0.55, mc.g)) * (1.0 - gully * 0.1);
 		ALBEDO = mix(rock, mix(thin, sc_, deep), snow) * ao;
@@ -121,12 +122,13 @@ void fragment() {
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float sw = clamp((ALBEDO.b - 0.45) / 0.35, 0.0, 1.0);   // massif: 0 rock, 1 snow
-	float lo = massif > 0.0 ? mix(0.27, 0.34, sw) : facet;   // shaded faces stay dark blue: snow a little paler than rock
-	float k = (facet > 0.0 || massif > 0.0) ? mix(lo, 1.0, smoothstep(-0.05, 0.3, nl)) : max(nl, 0.0);
-	vec3 tint = massif > 0.0 ? mix(vec3(0.62, 0.76, 1.16), vec3(1.0), smoothstep(-0.05, 0.3, nl)) : vec3(1.0);   // cool blue in the shade
+	float lo = massif > 0.0 ? mix(0.3, 0.38, sw) : facet;   // shaded faces stay dark blue: snow a little paler than rock
+	float ramp = massif > 0.0 ? smoothstep(-0.12, 0.42, nl) : smoothstep(-0.05, 0.3, nl);   // massif: a gentler terminator
+	float k = (facet > 0.0 || massif > 0.0) ? mix(lo, 1.0, ramp) : max(nl, 0.0);
+	vec3 tint = massif > 0.0 ? mix(vec3(0.62, 0.76, 1.16), vec3(1.0), ramp) : vec3(1.0);   // cool blue in the shade
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * k * tint / PI;
 	if (massif > 0.0) {   // a soft sheen on the snow faces turned to the moon (or sun): crisp highlights on the lit flanks
 		float sh = pow(clamp(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0, 1.0), 6.0) * smoothstep(0.1, 0.5, nl);
-		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * sh * sw * 0.12;
+		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * sh * sw * 0.08;
 	}
 }
