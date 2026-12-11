@@ -25,6 +25,8 @@ func _ready() -> void:
 	cam.fov = 60
 	get_tree().root.add_child(cam)
 	cam.make_current()
+	await _shot("sky", Vector3(0, 1.7, 9), Vector3(6, 9, 30), 3)   # the volumetric clouds: up over the yard
+	await _shot("sky_low", Vector3(0, 1.7, 9), Vector3(-30, 7, 30), 3)
 	await _shot("sill_front", Vector3(-1.7, 1.55, 4.7), Vector3(-1.7, 1.2, 3.1))
 	await _shot("sill_left", Vector3(-6.0, 1.6, 0.3), Vector3(-4.1, 1.15, 0.3))
 	await _shot("sill_right", Vector3(6.0, 1.6, -1.9), Vector3(4.1, 1.2, -1.9))

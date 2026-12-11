@@ -77,6 +77,9 @@ func run(host: Node) -> String:
 	if not mitt.rim_enabled or mitt.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC:
 		return "Hands.cloth did not give the knit its sheen and sharp filtering"
 	# graphics pass 2 (2026-12-11): wool sheen, footprint contact shade, curtain draught, pine snow puffs, window snow, drip bead
+	var sky_code := (load("res://shaders/sky.gdshader") as Shader).code
+	if not (sky_code.contains("vec4 clouds(") and sky_code.contains("uCover")) or sky_code.contains("spark"):
+		return "sky.gdshader lost its volumetric clouds (or grew sparkle)"
 	var q3 := StandardMaterial3D.new()
 	Hands.wool(q3)
 	if not q3.rim_enabled or q3.rim >= mitt.rim or not Hands.WOOL.has("Q3") or not Hands.WOOL.has("RugA"):
