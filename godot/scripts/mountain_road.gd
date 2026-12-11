@@ -205,7 +205,7 @@ func _local_xf(n: Node3D) -> Transform3D:
 
 
 const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0}   ## each range's height (build_road.py massif)
-const MASSIF_TINT := {"1": 0.14, "2": 0.3, "3": 0.46}   ## each range's haze toward the sky
+const MASSIF_TINT := {"1": 0.15, "2": 0.33, "3": 0.5}   ## each range's haze toward the sky
 
 ## Every surface under `root` on the vista shader (its own light haze, drawn after the night fog), keeping colour and glow.
 func _vista(root: Node, haze_k: float, glow := 1.0) -> void:

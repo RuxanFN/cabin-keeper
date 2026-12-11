@@ -712,6 +712,13 @@ def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, cols, rows=18):
     Z *= .86 + .28 * vnoise(X / sc, Y / sc, seed + 3)                      # uneven: some stretches higher, saddles deeper
     Z += H * .11 * (vnoise(X / (H * .4), Y / (H * .4), seed + 5) - .5) * np.clip(Z / H, 0, 1)   # buttresses on the faces
     Z += H * .08 * vnoise(X / (H * 1.1), Y / (H * 1.1), seed + 7)           # foothills between the peaks
+    # rock structure on the big faces: soft ridged noise in world space, so the ring has no seam; strongest on the mid slopes,
+    # faint on the summits (no spikes) and the feet. One broad octave only: ribs at a few grid cells alias into triangle shards
+    A_ = np.radians(angs)[:, None]; WX = ctr[0] + np.sin(A_) * (rad + Y); WZ = ctr[1] + np.cos(A_) * (rad + Y)
+    rv = 2 * vnoise(WX / (H * .6), WZ / (H * .6), seed + 11) - 1
+    ribs = 1 - np.sqrt(rv * rv + .04)                                       # the fold rounded off: a rib, not a crease
+    zr = np.clip(Z / H, 0, 1); band_ = zr * (1 - zr) * 4                      # 1 halfway up, 0 at the foot and the top
+    Z += H * band_ * .035 * (ribs - .5)
     env = sm(-.9 * H, -.3 * H, Y) * sm(1.5 * H, 1.15 * H, Y)
     if not closed: env = env * sm(0, H * 1.2, X) * sm(L, L - H * 1.2, X)
     Z = Z * env - (1 - env) * H * .3
