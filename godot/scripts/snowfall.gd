@@ -245,8 +245,10 @@ func _cam_in_car(car: Node3D, cam: Camera3D) -> bool:
 func _feed_lights(cam_in: Vector3, inn_xf: Transform3D) -> void:
 	var cand := []
 	for l in _lights:
+		if not is_instance_valid(l):   # a light freed since the list was gathered (an oncoming car gone, road_traffic.gd)
+			continue
 		var lt := l as Light3D
-		if not is_instance_valid(lt) or not lt.is_visible_in_tree() or lt.light_energy < 0.01:
+		if not lt.is_visible_in_tree() or lt.light_energy < 0.01:
 			continue
 		var p := inn_xf * lt.global_position
 		if not Fire.outside_at(p.x, p.z):
