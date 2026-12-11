@@ -49,9 +49,11 @@ vec3 aurora(vec3 v, float t) {
 }
 
 
-// Volumetric clouds: a slab 1.4 to 2.4 km up, marched in 12 steps through 3-octave noise that drifts on the wind, each step lit
-// by a short march toward the sun (or the moon at night) so the bases go grey and the tops catch the light, with the sky's own
-// colour as the ambient. Soft and matte: no highlight beyond a faint silver lining. Returns (premultiplied light, coverage).
+// Volumetric clouds, by day only: they are lit by the sun, so they fade out with it (dusk gives pink-lit tops, night has none).
+// A cumulus slab 1.3 to 2.9 km up, raymarched in 16 steps: a low-frequency coverage map decides where the clouds are and where
+// the sky stays clear, a warped 5-octave 3D noise gives the billows, flat bases and tall rounded tops, and the finest octaves
+// erode the edges (only paid for where there is cloud). Each step is lit by a 4-step march toward the sun, with a soft forward
+// lobe (bright rims toward the sun, never a glint), a darker base and the sky's colour as ambient. A thin cirrus veil rides above.
 float vnoise3(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
@@ -59,40 +61,64 @@ float vnoise3(vec3 p) {
 		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+const float CB = 1300.0;   // cloud base and top, m
+const float CT = 2900.0;
+
 float cloud_density(vec3 p, float t, int oct) {
-	vec3 q = (p + vec3(t * 7.0, 0.0, t * 2.5)) * 0.00055;
-	float d = vnoise3(q) * 0.58;
-	if (oct > 1) d += vnoise3(q * 2.3 + 5.1) * 0.28;
-	if (oct > 2) d += vnoise3(q * 5.1 + 9.7) * 0.14;
-	float h = clamp((p.y - 1400.0) / 1000.0, 0.0, 1.0);
-	d *= smoothstep(0.0, 0.18, h) * smoothstep(1.0, 0.55, h);   // flat bases, rounded tops
-	return clamp((d - (1.0 - uCover) * 0.62) * 3.2, 0.0, 1.0);
+	vec3 w = vec3(t * 7.0, 0.0, t * 2.5);
+	vec3 q = (p + w) * 0.00042;
+	float cov = vnoise3(vec3(q.x * 0.35, 0.0, q.z * 0.35) + 11.0) * 0.65 + vnoise3(vec3(q.x * 0.9, 0.0, q.z * 0.9) + 3.0) * 0.35;
+	cov = smoothstep(0.78 - uCover * 0.62, 0.95 - uCover * 0.5, cov);   // where the clouds are: gaps of clear sky between them
+	if (cov <= 0.0) return 0.0;
+	float h = clamp((p.y - CB) / (CT - CB), 0.0, 1.0);
+	float top = 0.35 + 0.65 * cov;   // thick cover grows tall
+	float shape = smoothstep(0.0, 0.1, h) * smoothstep(top, top * 0.45, h);   // flat bases, rounded tops
+	q += (vec3(vnoise3(q * 1.7 + 4.0), vnoise3(q * 1.7 + 9.0), vnoise3(q * 1.7 + 15.0)) - 0.5) * 0.35;   // warp: billows, not blobs
+	float d = vnoise3(q * 2.2) * 0.55 + vnoise3(q * 4.6 + 5.1) * 0.27;
+	d = d * shape * cov * 1.7;
+	if (oct > 1 && d > 0.02) {   // erosion: the fine octaves bite the edges into wisps
+		float e = vnoise3(q * 10.0 + 2.0) * 0.6 + vnoise3(q * 22.0 + 7.3) * 0.4;
+		d -= e * 0.32 * (1.0 - d);
+	}
+	return clamp((d - 0.28) * 2.6, 0.0, 1.0);
 }
 
-vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 amb, float t) {
-	if (v.y < 0.015) return vec4(0.0);
-	float t0 = 1400.0 / v.y, t1 = 2400.0 / v.y;
-	float dt = (t1 - t0) / 12.0;
+float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * 0.0796; }
+
+vec4 clouds(vec3 v, vec3 L, vec3 Lcol, vec3 amb, float t, float vis) {
+	if (v.y < 0.012 || vis <= 0.0) return vec4(0.0);
+	float t0 = CB / v.y, t1 = CT / v.y;
+	float dt = (t1 - t0) / 16.0;
 	float jit = hash(vec3(v.xz * 713.0, 3.0));
 	float trans = 1.0;
 	vec3 light = vec3(0.0);
-	for (int i = 0; i < 12; i++) {
+	float cs = dot(v, L);
+	float phase = 0.55 + hg(cs, 0.55) * 1.4 + hg(cs, -0.25) * 0.5;   // forward glow round the sun, a little back-scatter
+	for (int i = 0; i < 16; i++) {
 		vec3 p = v * (t0 + dt * (float(i) + jit));
-		float d = cloud_density(p, t, 3);
+		float d = cloud_density(p, t, 2);
 		if (d > 0.01) {
 			float sh = 0.0;
-			for (int k = 1; k < 4; k++) sh += cloud_density(p + L * (float(k) * 160.0), t, 1);
-			float lit = exp(-sh * 0.8);
-			float h = clamp((p.y - 1400.0) / 1000.0, 0.0, 1.0);
-			float sil = pow(max(dot(v, L), 0.0), 6.0) * (1.0 - d) * 0.5;   // a faint silver edge toward the light, never a glint
-			vec3 sc = Lcol * lit * (1.0 + sil) + amb * (0.55 + 0.45 * h);
-			float a = 1.0 - exp(-d * dt * 0.0016);
+			for (int k = 1; k < 5; k++) sh += cloud_density(p + L * (float(k) * 190.0), t, 1);
+			float beer = exp(-sh * 0.7);
+			float powder = 1.0 - exp(-d * 5.0);   // thick cloud interiors darken, thin edges stay bright
+			float h = clamp((p.y - CB) / (CT - CB), 0.0, 1.0);
+			vec3 sc = Lcol * beer * phase * mix(1.0, powder, 0.5) + amb * (0.45 + 0.55 * h) * mix(0.75, 1.0, powder);
+			float a = 1.0 - exp(-d * dt * 0.0017);
 			light += trans * a * sc;
 			trans *= 1.0 - a;
 			if (trans < 0.02) break;
 		}
 	}
-	float far = smoothstep(0.015, 0.2, v.y);   // thins into the haze at the horizon
+	// a thin cirrus veil high above: soft streaks along the wind, lit like the rest
+	float tc = 9000.0 / v.y;
+	vec3 cp = v * tc;
+	vec2 cq = (cp.xz + vec2(t * 14.0, t * 5.0)) * 0.00022;
+	float ci = vnoise3(vec3(cq.x * 0.5, 0.0, cq.y * 2.4) + 20.0) * 0.6 + vnoise3(vec3(cq.x * 1.1, 0.0, cq.y * 5.0) + 31.0) * 0.4;
+	ci = smoothstep(0.5, 0.85, ci) * 0.35 * smoothstep(0.02, 0.25, v.y);
+	light += trans * ci * (Lcol * 0.55 + amb * 0.6);
+	trans *= 1.0 - ci;
+	float far = smoothstep(0.012, 0.16, v.y) * vis;   // thins into the haze at the horizon, and away with the sun
 	return vec4(light * far, (1.0 - trans) * far);
 }
 
@@ -148,12 +174,11 @@ void sky() {
 		float illum = 0.5 - 0.5 * cos(uPhase);
 		col += vec3(0.5, 0.58, 0.78) * (pow(max(md, 0.0), 900.0) * 0.5 + pow(max(md, 0.0), 60.0) * 0.05) * illum * mk;
 		col += vec3(0.16, 0.18, 0.24) * pow(max(md, 0.0), 14.0) * illum * uCloud * uMoonK * smoothstep(-0.1, 0.05, uMoon.y);   // glow through the cloud
-		float day = smoothstep(-0.08, 0.2, uSun.y);
-		vec3 L = uSun.y > -0.06 ? uSun : uMoon;
+		float day = smoothstep(-0.1, 0.12, uSun.y);   // no clouds at night: they only show while the sun lights them
 		vec3 dusk = mix(vec3(1.0, 0.5, 0.28), vec3(1.0, 0.95, 0.86), smoothstep(0.0, 0.35, uSun.y));
-		vec3 Lcol = dusk * 1.25 * day + vec3(0.5, 0.58, 0.78) * 0.16 * (0.25 + illum * 0.75) * smoothstep(-0.05, 0.1, uMoon.y) * (1.0 - day);
+		vec3 Lcol = dusk * 1.3;
 		vec3 amb = (mix(uTop, uHor, 0.5) * 1.15 + uGlow * 0.25) * (1.0 - uCloud * 0.35);
-		vec4 cl = clouds(v, L, Lcol, amb, uTimeS);
+		vec4 cl = clouds(v, uSun, Lcol, amb, uTimeS, day);
 		col = col * (1.0 - cl.a) + cl.rgb;
 		COLOR = col;
 	}

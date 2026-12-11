@@ -193,7 +193,7 @@ static func three_look(e: Environment) -> void:
 	e.glow_strength = 1.0
 	e.glow_normalized = false
 	for i in 7:   # three's five mips start at a quarter of the screen (bloom.setSize(w / 2) halves again)
-		e.set_glow_level(i, 1.0 if i >= 2 and i <= 6 else 0.0)
+		e.set_glow_level(i, 1.0 if i >= 1 and i <= 6 else 0.0)   # 2.0: one more, wider level, so the glow falls off smoothly
 	e.glow_intensity = 0.34 * 0.6
 
 
@@ -338,7 +338,7 @@ func update_sky(t: float) -> void:
 	_mat.set_shader_parameter("uGlow", Vector3(1.0, 0.55, 0.32) * glow)
 	_mat.set_shader_parameter("uPhase", NightClock.moon_phase())
 	_mat.set_shader_parameter("uCloud", cl)
-	_mat.set_shader_parameter("uCover", 0.42 + cl * 0.38)   # volumetric clouds (sky.gdshader `clouds`): a few when fair, a lid in a storm
+	_mat.set_shader_parameter("uCover", 0.45 + cl * 0.4)   # volumetric clouds (sky.gdshader `clouds`): a few when fair, a lid in a storm
 	_mat.set_shader_parameter("uTimeS", t)
 	_mat.set_shader_parameter("uRot", h / 24.0 * TAU)
 	# alpenglow (vista.gdshader): from just before the sun sets until it is well down, the high snow glows rose
@@ -350,7 +350,7 @@ func update_sky(t: float) -> void:
 	var day := smoothstep(-0.12, 0.3, sun_dir.y)
 	var m_up := smoothstep(-0.04, 0.12, moon_dir.y)
 	var m_i := 0.55 * (0.6 + 0.4 * NightClock.moon_illum()) * (0.35 + 0.65 * m_up) * (1.0 - cl * 0.35)
-	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.35)
+	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.7)   # a stronger low sun: long, crisp shadows across the snow
 	var use_sun := s_i > m_i
 	var dir := sun_dir if use_sun else moon_dir
 	if dir.y < 0.08:
@@ -371,7 +371,7 @@ func update_sky(t: float) -> void:
 		_room_air.density = 0.05 * low + 0.035 * _moon_beam
 		_room_fv.visible = low + _moon_beam > 0.01   # no fog volume to render on a dark night
 		_motes.emitting = _room_fv.visible
-	var hemi := (0.42 + day * 0.75) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9)
+	var hemi := (0.42 + day * 0.75) * (1.0 - gold * 0.18) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9)
 	var ht := HEMI_NIGHT.srgb_to_linear().lerp(HEMI_DAY.srgb_to_linear(), day).lerp(GOLD_TOP.srgb_to_linear(), gold * 0.5) * hemi
 	var hg := HEMI_GROUND.srgb_to_linear() * hemi
 	_mat.set_shader_parameter("uHemiTop", Vector3(ht.r, ht.g, ht.b))

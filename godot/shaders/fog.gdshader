@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 
 global uniform vec4 ck_fog;
+global uniform vec4 ck_alpen;       // only xyz here: the sun's direction (sky.gd)
 global uniform vec2 ck_fog_drive;   // x density scale, y most fog (world.gd / mountain_road.gd thin it on the drive; 1, 1 in the inn)
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 
@@ -15,7 +16,20 @@ void vertex() {
 void fragment() {
 	float d = texture(depth_tex, SCREEN_UV).r;
 	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
-	float k = ck_fog.a * ck_fog_drive.x * (-v.z / v.w);
-	ALBEDO = ck_fog.rgb;
+	vec3 vp = v.xyz / v.w;
+	vec3 wp = (INV_VIEW_MATRIX * vec4(vp, 1.0)).xyz;
+	vec3 dir = normalize(wp - CAMERA_POSITION_WORLD);
+	// 2.0 on top of 1.0's exp2 fog: the haze lies low and thins up the slopes (so the peaks stay crisp above it), and at golden
+	// hour the haze toward the sun scatters its warm light, so the sunset glow is a soft gradient and not a flat brown wash
+	float thin = mix(1.0, exp(-max(wp.y - 3.0, 0.0) * 0.012), 0.8);
+	float k = ck_fog.a * ck_fog_drive.x * (-vp.z) * thin;
+	float gold = clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0);
+	float sd = max(dot(dir, normalize(ck_alpen.xyz + vec3(1e-5))), 0.0);
+	vec3 col = ck_fog.rgb;
+	float l = dot(col, vec3(0.3, 0.55, 0.15));
+	col = mix(vec3(l), col, 1.25);   // a little more colour: the plain mix with grey read as mud
+	col += vec3(1.0, 0.52, 0.22) * (pow(sd, 3.0) * 0.5 + pow(sd, 12.0) * 0.6) * gold * 0.75;
+	col = mix(col, col * vec3(0.8, 0.78, 1.18), gold * clamp(wp.y / 70.0, 0.0, 1.0));   // higher haze turns lilac, merging into the sky; low haze stays warm
+	ALBEDO = col;
 	ALPHA = d > 0.0 ? min(1.0 - exp(-k * k), ck_fog_drive.y) : 0.0;   // reverse z: the sky is at 0
 }

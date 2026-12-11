@@ -111,6 +111,13 @@ void fragment() {
 			EMISSION += glow * mix(0.06, 1.0, snow) * lit * lit * face * ck_alpen.w * 0.3;
 		}
 		ALPHA = 1.0;
+		// aerial perspective: the farther the range, the bluer and paler, and at golden hour the haze toward the sun glows warm
+		float gold = clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0);
+		float sd = max(dot(normalize(wp - CAMERA_POSITION_WORLD), normalize(ck_alpen.xyz + vec3(1e-5))), 0.0);
+		float air = clamp(length(VERTEX) / 2600.0, 0.0, 1.0) * (0.25 + far_tint);
+		vec3 cool = mix(fogc, vec3(0.62, 0.7, 0.92), 0.35 * gold);
+		ALBEDO = mix(ALBEDO, cool * (0.55 + 0.3 * clamp(mc.g, 0.0, 1.0)), clamp(air * 0.7, 0.0, 0.5));
+		EMISSION += vec3(1.0, 0.55, 0.28) * (pow(sd, 4.0) * 0.18 + pow(sd, 16.0) * 0.25) * gold * snow * (0.4 + 0.6 * clamp(wf.y + 0.3, 0.0, 1.0));
 		float feet = 1.0 - smoothstep(foot_lo, foot_hi, wp.y + (vnoise(wp.xz * 0.02) - 0.5) * (foot_hi - foot_lo) * 0.5);
 		float valley = gully * (1.0 - smoothstep(foot_hi * 0.6, foot_hi * 1.6, wp.y)) * 0.35;   // haze pools in the low gullies
 		float ht = clamp(mc.g * 1.4, 0.0, 1.0);   // the upper slopes never fog over fully, so far ranges keep their facets and snow
