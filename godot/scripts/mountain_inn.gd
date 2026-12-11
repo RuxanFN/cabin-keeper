@@ -80,8 +80,13 @@ func _ready() -> void:
 	await LoadingScreen.step(0.95)
 	var trails := SnowTrails.new()   # 2.0: the yard snow dents under every foot and fills back in (80.lv Frost Kin snow)
 	add_child(trails)
+	if "--pass2-shots" in args:   # tools/pass2_shots.gd: the graphics pass 2 pieces, one shot each
+		var p2: Node = load("res://tools/pass2_shots.gd").new()
+		p2.dir = args[args.find("--pass2-shots") + 1]
+		add_child(p2)
 	if "--check" in args:
 		_check_trails.call_deferred(trails)
+		_check_pass2.call_deferred()
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
 	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15); after every snow mesh exists, or the ones added later keep their plain material
@@ -270,6 +275,54 @@ func _check_trails(trails: SnowTrails) -> void:
 	var bad := trails.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
 	if bad != "":
 		push_error("CHECK FAILED: snow trails: " + bad)
+		get_tree().quit(1)
+
+
+## Graphics pass 2: sill and lintel snow on all three windows, the curtains' draught, icicle drips, snow puffs off the pines.
+func _check_pass2() -> void:
+	for i in 4:
+		await get_tree().physics_frame
+	var bad := ""
+	var inn := $Inn as Node3D
+	var sills := inn.find_children("WinSnowSill", "Node3D", true, false).size()
+	var heads := inn.find_children("WinSnowHead", "Node3D", true, false).size()
+	if sills != 3 or heads != 3:
+		bad = "window snow: %d sills, %d lintels (want 3 and 3)" % [sills, heads]
+	var stir: CurtainStir = inn.dress.stir
+	if bad == "" and (stir == null or stir.mats.size() != 2 or stir.door == null):
+		bad = "the curtains have no draught shader or no door to watch"
+	if bad == "":
+		var open := stir.door.hinge.rotation.y
+		stir.door.hinge.rotation.y = open + 1.0   # the door swings wide in one frame
+		stir._process(0.016)
+		if absf(stir._v) < 0.1:
+			bad = "opening the door did not stir the curtains"
+		stir.door.hinge.rotation.y = open
+		stir._last = open
+		stir._v = 0.0
+		stir.draught = 0.0
+	var drips := inn.find_child("IcicleDrips", true, false) as IcicleDrips
+	if bad == "" and (drips == null or drips.drippers.is_empty()):
+		bad = "no icicle near a warm spot is dripping"
+	if bad == "":
+		var d: Dictionary = drips.drippers[0]
+		d.state = 2
+		d.v = 3.0
+		d.bead.visible = true
+		d.bead.global_position = d.tip
+		for k in 400:
+			drips._process(0.02)
+		if drips.landed < 1 or d.floor_y > d.tip.y - 0.3:
+			bad = "an icicle drop never landed (landed %d, floor %.2f, tip %.2f)" % [drips.landed, d.floor_y, d.tip.y]
+	var pp := inn.find_child("PinePuffs", true, false) as PinePuffs
+	if bad == "" and (pp == null or pp.trees.is_empty()):
+		bad = "the forest has no snow puffs"
+	if bad == "":
+		pp.shake(0)
+		if pp.fired != 1 or not (pp._pool[0].emitting or pp._pool[pp.POOL - 1].emitting):
+			bad = "a gust did not shake snow off a pine"
+	if bad != "":
+		push_error("CHECK FAILED: graphics pass 2: " + bad)
 		get_tree().quit(1)
 
 

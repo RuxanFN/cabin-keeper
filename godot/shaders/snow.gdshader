@@ -187,6 +187,9 @@ void fragment() {
 				tg = vec3(-tx / e, 0.0, -tz / e) * far;
 				pressed = smoothstep(0.0, 0.03, -td) * far;
 				alb = mix(alb, alb * vec3(0.8, 0.87, 1.0), pressed * 0.75) * (1.0 + smoothstep(0.0, 0.01, td) * 0.04 * far);
+				// contact shade: the dent's steep side walls (a big slope tg) sit in their own shadow, a little darker and bluer; matte, no specular
+				float wall = smoothstep(0.2, 1.0, length(tg)) * smoothstep(-0.002, -0.012, td);
+				alb *= mix(vec3(1.0), vec3(0.8, 0.86, 0.97), wall * 0.7);
 			}
 		}
 	}

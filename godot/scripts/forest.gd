@@ -114,3 +114,4 @@ func _ready() -> void:
 				body.position = xf.origin + Vector3.UP * 2.0
 				add_child(body)
 	src.free()
+	add_child(PinePuffs.new())   # snow shaken off the boughs in gusts

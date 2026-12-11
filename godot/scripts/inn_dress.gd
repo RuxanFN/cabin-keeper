@@ -82,6 +82,8 @@ var inn: Node3D
 var model: Node3D
 var settle: Array[Node3D] = []   ## yard pieces to drop onto the terrain once in the tree (inn.gd): this may build off it
 var frost: Array[ShaderMaterial] = []
+var stir: CurtainStir
+const WINSNOW := preload("res://assets/models/window_snow.glb")
 var _libs := {}
 var _gated: Array = []                 ## [{node, gate}]
 var _pile: Array[Node3D] = []
@@ -475,7 +477,17 @@ func _windows() -> void:
 		for a in [c - ww / 2 - 0.02, c + ww / 2 + 0.02, c]:
 			var len := h if a == c else h + 0.1
 			_box(root, Vector3(0.08, len, 0.26) if x_axis else Vector3(0.26, len, 0.08), at.call(a, cy, 0.0), _beam)
-		_box(root, sz.call(ww + 0.24, 0.07, 0.22), at.call(c, y0 + 0.02, s * 0.2), _snow)
+		var tag := "w130" if ww > 1.15 else "w100"   # the sill's and lintel's snow (build_window_snow.py), banked in the frame's corners
+		var lib := WINSNOW.instantiate()
+		for part in ["Sill", "Head"]:
+			var sn := lib.find_child("%s_%s" % [part, tag], true, false) as Node3D
+			sn.get_parent().remove_child(sn)
+			sn.owner = null
+			sn.name = "WinSnow" + part
+			sn.position = at.call(c, y0 + 0.03 if part == "Sill" else y1 + 0.065, 0.0)
+			sn.rotation.y = 0.0 if x_axis else (-PI / 2 if wall < 0 else PI / 2)
+			root.add_child(sn)
+		lib.free()
 		_box(root, sz.call(ww + 0.3, 0.04, 0.2), at.call(c, y0 - 0.01, -s * 0.21), _beam)   # the deep sill board inside
 		var quad := QuadMesh.new()
 		quad.size = Vector2(ww, h)
@@ -522,6 +534,18 @@ func _curtains() -> void:
 		var m := clone("decor:Decor_curtains")
 		m.scale = Vector3(w[3] / 1.3, drop / 1.22, 1)
 		g.add_child(m)
+	var door: DoorSwing
+	for c in inn.get_children():
+		if c is DoorSwing:
+			door = c
+	stir = CurtainStir.new(model, door)   # the draught when the front door opens
+	stir.name = "CurtainStir"
+	model.add_child(stir)
+	for mi in meshes(model):   # the room's wool gets the mittens' grazing-edge sheen
+		for i in (mi as MeshInstance3D).mesh.get_surface_count():
+			var wm := (mi as MeshInstance3D).mesh.surface_get_material(i) as BaseMaterial3D
+			if wm and wm.resource_name in Hands.WOOL:
+				Hands.wool(wm)
 
 
 ## 1.0's lathe-turned bulb (bulbGeo), the little socket, and a thin wire between bulbs.
