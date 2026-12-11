@@ -8,7 +8,6 @@ extends CanvasLayer
 var _mat := ShaderMaterial.new()
 var _warm := 0.6
 var _cold := 0.0
-var _frost := 0.0
 var _dof := 0.0
 var _attr: CameraAttributesPractical   ## the world's depth of field: the far scene softens while a panel is up
 
@@ -32,12 +31,8 @@ func _process(dt: float) -> void:
 	var k := 1.0 - pow(0.1, dt)
 	_cold = lerpf(_cold, cold * 0.8 + (0.22 if outside else 0.0), k)
 	_warm = lerpf(_warm, 0.25 if outside else 0.45 + float(n.get("fire", 70.0)) / 100.0 * 0.35, k)
-	# frost creeps in from the edges outside on a cold night and as the keeper chills; it melts quicker than it grows
 	var sky := get_parent() as NightSky
 	var night := 1.0 - smoothstep(-0.15, 0.12, sky.sun_dir.y) if sky else 1.0
-	var frost := (0.3 * night + 0.1 if outside else 0.0) + cold * 0.5 if not (sky and sky.on_title) else 0.0
-	_frost = move_toward(_frost, clampf(frost, 0.0, 1.0), dt * (0.04 if frost > _frost else 0.25))
-	_mat.set_shader_parameter("uFrost", _frost)
 	_mat.set_shader_parameter("uNight", night)
 	_mat.set_shader_parameter("uDusk", maxf(sky.gold, clampf(1.0 - absf(sky.sun_dir.y - 0.02) * 6.0, 0.0, 1.0)) if sky else 0.0)
 	_depth_of_field(dt, sky != null and sky.on_title)

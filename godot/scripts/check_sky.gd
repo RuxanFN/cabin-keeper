@@ -55,7 +55,7 @@ func run(host: Node) -> String:
 	if not shaded:
 		return "Pines.dress left the needles on their flat material"
 	# graphics pass (2026-12-11): the snow is matte (no glints anywhere on it), the pines sway with the wind, the film pass
-	# grades by the hour and frosts the edges, breath shows outdoors, dust motes wait in the room
+	# grades by the hour (no screen frost), breath shows outdoors, dust motes wait in the room
 	for sp in ["res://shaders/snow.gdshader", "res://shaders/snowfall.gdshader", "res://shaders/road_patch.gdshader"]:
 		var code := (load(sp) as Shader).code
 		if code.contains("v_glint") or code.contains("s_spark") or code.contains("float spark"):
@@ -63,8 +63,8 @@ func run(host: Node) -> String:
 	if not (load("res://shaders/pine.gdshader") as Shader).code.contains("ck_wind"):
 		return "the pines no longer read the wind (ck_wind)"
 	var film_code := (load("res://shaders/film.gdshader") as Shader).code
-	if not (film_code.contains("uFrost") and film_code.contains("uNight") and film_code.contains("uDusk")):
-		return "the film pass lost its hour grade or edge frost"
+	if not (film_code.contains("uNight") and film_code.contains("uDusk")) or film_code.contains("uFrost"):
+		return "the film pass lost its hour grade, or screen frost came back"
 	var br := Breath.new()
 	host.add_child(br)
 	var puffs := br.get_child_count()
