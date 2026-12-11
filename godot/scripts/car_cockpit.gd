@@ -341,7 +341,13 @@ func _breathe(dt: float, running: bool) -> void:
 
 
 func _make_breath() -> void:
-	_breath = GPUParticles3D.new()
+	_breath = breath_puff()
+	add_child(_breath)
+
+
+## One breath's soft puff (one shot: `restart()` it at the mouth). Breath (breath.gd) uses it for the keeper and walkers outdoors.
+static func breath_puff() -> GPUParticles3D:
+	var _breath := GPUParticles3D.new()
 	_breath.one_shot = true
 	_breath.emitting = false
 	_breath.amount = 14
@@ -381,7 +387,7 @@ func _make_breath() -> void:
 	m.albedo_color = Color(0.92, 0.94, 0.97, 0.2)
 	q.material = m
 	_breath.draw_pass_1 = q
-	add_child(_breath)
+	return _breath
 
 
 static func _puff_tex() -> Texture2D:

@@ -270,6 +270,7 @@ static func _asphalt() -> StandardMaterial3D:
 	m.normal_enabled = true
 	m.normal_texture = load("res://assets/models/town_street_AsphaltNormal.webp")
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = 0.8   # damp from the melt after the plough: headlights and lamps smear a soft sheen on it, no puddles
 	return m
 
 

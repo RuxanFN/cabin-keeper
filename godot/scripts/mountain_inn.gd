@@ -37,6 +37,7 @@ func _ready() -> void:
 	$Inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
 	await LoadingScreen.step(0.52)
 	add_child(NightSky.new())   # sky, moon, window light, the clock (port PR 4)
+	add_child(Breath.new())   # 2.0: breath shows in the cold outdoors, the keeper's and everyone's
 	await LoadingScreen.step(0.55)
 	add_child(NightFlow.new())   # the night's plan and events, the door sign, bed, morning (port PR 9)
 	await LoadingScreen.step(0.57)
