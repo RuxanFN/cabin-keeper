@@ -1027,7 +1027,7 @@ def diner_inside(g, w, d, outline, band, glassy, nodoor, vx, VD, DOOR, DTOP, RC,
     chrome pedestals, a counter with ribbed chrome stools, cherry pies in a glass case and under domes, a back bar (griddle
     under a hood, coffee urns, a milkshake mixer), a menu board, a clock and framed pictures, an arched jukebox with amber
     tubes, a gumball machine by the door, and red glass pendant lamps."""
-    FL = BASE + .005
+    FL = BASE + .016   # tile tops 9 mm over the black, the black 10 mm over the base's cap: closer, they flickered in town
     RED = mat('DinerBoothRed', 0xA8211C, .4)   # inside: its own red, not the weathered outside paint (DinerRed)
     VINYL, PIPE = mat('DinerVinyl', 0xB8231E, .35), mat('DinerVinylPipe', 0xE9E2D6, .4)
     FORM, BLACK = mat('DinerFormica', 0xF0E8DA, .3), mat('DinerBlack', 0x1C1D20, .5)
@@ -1057,7 +1057,12 @@ def diner_inside(g, w, d, outline, band, glassy, nodoor, vx, VD, DOOR, DTOP, RC,
             edge = inside and not (math.hypot(max(abs(x_) - (w / 2 - RC), 0), max(abs(y_ - d / 2) - (d / 2 - RC), 0)) + T_ * 1.75 < RC - .1 and abs(x_) < w / 2 - .55 and .55 < y_ < d - .55)
             if inside and (edge or (i + j) % 2): (FR if edge and (i + j) % 2 else FT).box((x_, y_, FL), (T_ - .004, T_ - .004, .006))
     FT.out('DinerFloorTiles', TILE_W, g); FR.out('DinerFloorBorder', mat('DinerFloorR', 0xB52A22, .3), g)
-    fp = outline(-.03, step=.1); put(poly('DinerFloorBlack', [(x, y, BASE + .002) for x, y in fp], [tuple(range(len(fp)))], TILE_B), g)
+    FB = Mesher(); fz = BASE + .008   # boxes and corner discs like the ceiling: as one n-gon it came out with holes
+    FB.box((0, d / 2, fz), (w - 2 * RC, d - .16, .004))
+    for sx in (-1, 1): FB.box((sx * (w / 2 - RC / 2 - .04), d / 2, fz), (RC - .08, d - 2 * RC, .004))
+    FB.out('DinerFloorBlack', TILE_B, g)
+    for sx in (-1, 1):
+        for cy_ in (RC, d - RC): cyl('DinerFloorCorner', RC - .08, .004, (sx * (w / 2 - RC), cy_, fz), TILE_B, verts=24)
     # walls: white subway tile with grout courses to the sill, a red tile band, cream above, a cream ceiling with chrome strips
     band('DinerInWain', -.08, BASE, -.08, WIN0 - .12, SUBWAY, keep=nodoor)
     for z_ in np.arange(BASE + .1, WIN0 - .14, .1): band('DinerGrout', -.085, z_, -.085, z_ + .006, GROUT, keep=nodoor)
@@ -1103,7 +1108,7 @@ def diner_inside(g, w, d, outline, band, glassy, nodoor, vx, VD, DOOR, DTOP, RC,
         put(box('BoothTableBand', (.68, 1.08, .04), (bx, .74, BASE + .73), CHR), g)
         for k_, (rz, hz) in enumerate(((.035, .5), (.045, .06), (.055, .04))): cyl('BoothLeg', rz, hz, (bx, .9, BASE + .45 + k_ * .25), CHR, verts=12)
         cyl('BoothBell', .07, .2, (bx, .9, BASE + .1), CHR, verts=16, r2=.24)
-        cyl('BoothFoot', .25, .02, (bx, .9, BASE + .01), CHR, verts=16)
+        cyl('BoothFoot', .25, .02, (bx, .9, BASE + .02), CHR, verts=16)
         # on the table: a napkin dispenser, salt and pepper, ketchup and mustard, menus, a mug
         put(box('Napkins', (.11, .07, .12), (bx, .3, BASE + .845), CHR, bevel=.012), g)
         put(box('NapkinPaper', (.09, .075, .05), (bx, .3, BASE + .89), PIPE), g)
@@ -1370,7 +1375,7 @@ def diner_life(g, w, d, vx, BASE, WIN1, H, STEEL, CHR):
     for M_, b in zip(BM, bulbs): M_.out('StringBulbs', b, g)
     # ---- the right end: a little Christmas tree, a pie-of-the-day board; a poinsettia on the counter's end
     tx, ty = 5.15, 3.3
-    cyl('TreeSkirt', .45, .02, (tx, ty, BASE + .01), RED, verts=20)
+    cyl('TreeSkirt', .45, .02, (tx, ty, BASE + .02), RED, verts=20)
     cyl('TreeTrunk', .05, .2, (tx, ty, BASE + .1), mat('TreeTrunk', 0x5A3A26, .8), verts=8)
     for k, (r_, z_) in enumerate(((.42, .45), (.34, .75), (.25, 1.02), (.15, 1.25))):
         cyl('TreeTier', r_, .4, (tx, ty, BASE + z_), PINE if k % 2 == 0 else PINED, verts=10, r2=.02)
@@ -1406,8 +1411,8 @@ def diner_life(g, w, d, vx, BASE, WIN1, H, STEEL, CHR):
     for k in range(4): put(box('ScarfStripe', (.072, .022, .03), (rx + .11 + .006 * k, ry, BASE + 1.2 + k * .1), CREAMP, rot=(0, .15, 0)), g)
     cyl('HatBrim', .13, .015, (rx - .05, ry - .06, BASE + 1.72), mat('HatGrey', 0x4A4A52, .8), verts=14, rot=(.25, 0, 0))
     cyl('HatCrown', .085, .11, (rx - .05, ry - .045, BASE + 1.78), mat('HatGrey', 0x4A4A52, .8), verts=14, rot=(.25, 0, 0), r2=.075)
-    put(box('DoorMat', (1.0, .6, .012), (vx, .45, BASE + .006), mat('Mat', 0x2A2A2C, .95), bevel=.01), g)
-    put(box('DoorMatRed', (.9, .5, .013), (vx, .45, BASE + .007), RED, bevel=.01), g)
+    put(box('DoorMat', (1.0, .6, .012), (vx, .45, BASE + .022), mat('Mat', 0x2A2A2C, .95), bevel=.01), g)
+    put(box('DoorMatRed', (.9, .5, .013), (vx, .45, BASE + .026), RED, bevel=.01), g)
 
 def diner_bld(key, front, f, w, d, seed=1):
     """A 1950s dining car: a rounded stainless body with horizontal fluting on a brick base, a window band all along the
@@ -1676,12 +1681,12 @@ def cafe_bld(key, front, f, w, d, seed=1):
     W.box((0, d - T / 2, (RF - .4) / 2), (w - 2 * T, T, RF + .4))
     for sx in (-1, 1): W.box((sx * (X2 - T / 2), .45, (RF + FH) / 2), (T, .9, FH - RF))   # the false front's returns
     W.out('CafeWalls', SID, g)
-    put(box('CafeFoundation', (w - 2 * T, d - 2 * T, FL + .4), (0, d / 2, FL / 2 - .2), STONE), g)
+    put(box('CafeFoundation', (w - 2 * T, d - 2 * T, FL + .37), (0, d / 2, (FL - .43) / 2), STONE), g)   # its top under the floor's: level with it, they flickered
     put(box('CafeFloor', (2 * IX, IY1 - IY0, .03), (0, d / 2, FL - .015), FLOORW), g)
     FS = Mesher()   # plank seams, the boards running front to back, butt joints staggered
     for k, x_ in enumerate(np.arange(-IX + .14, IX, .14)):
-        FS.box((x_, d / 2, FL + .001), (.008, IY1 - IY0, .002))
-        for y_ in np.arange(IY0 + .4 + (k % 3) * .55, IY1, 1.65): FS.box((x_ + .07, y_, FL + .001), (.14, .008, .002))
+        FS.box((x_, d / 2, FL + .004), (.008, IY1 - IY0, .006))   # seams stand 7 mm proud: at 2 mm they flickered in town
+        for y_ in np.arange(IY0 + .4 + (k % 3) * .55, IY1, 1.65): FS.box((x_ + .07, y_, FL + .004), (.14, .008, .006))
     FS.out('CafeFloorSeams', SEAM, g)
     put(box('CafeThreshold', (DR[1] - DR[0] + .1, T + .04, .04), ((DR[0] + DR[1]) / 2, T / 2, FL - .01), STONE2), g)   # step to floor, no gap
     ST = Mesher()
@@ -1854,7 +1859,7 @@ def cafe_bld(key, front, f, w, d, seed=1):
     FR_ = Mesher()
     for x_ in np.linspace(CX0 + .2, CX1 - .2, 5): FR_.box((x_, CY0 - .09, FL + .22), (.03, .18, .03))
     FR_.out('FootRailBrackets', BRASS, g)
-    BB0 = 6.0
+    BB0 = IY1 - .34   # the back bar against the back wall: 2 m behind the counter for whoever works it (the room is 8 m deep for that)
     put(box('BackBar', (2 * IX - .2, IY1 - BB0, .9), (0, (BB0 + IY1) / 2, FL + .45), OAK), g)
     put(box('BackBarTop', (2 * IX - .16, IY1 - BB0 + .04, .04), (0, (BB0 + IY1) / 2, FL + .92), TBL), g)
     SHV = Mesher()
@@ -1994,7 +1999,7 @@ def cafe_bld(key, front, f, w, d, seed=1):
 def unit(vx, vz): n = math.hypot(vx, vz); return np.array([vx / n, vz / n])
 def at(rx, rz, setback): return snap(rx, rz, setback)
 SPEC = [   # key, kind, (front, facing), w, d, options
-    ('cafe', 'cafe', at(-6, -9, 1.2), 7.0, 6.5, dict(st=1, sh=3.3, roof='front', siding=0x3F6E66, door=0x2E4A3E, wins=[(-2.1, .6, 1.9, 1.6), (2.1, .6, 1.9, 1.6)], sign=(3.2, FND + 3.12))),
+    ('cafe', 'cafe', at(-6, -9, 1.2), 7.0, 8.0, dict(st=1, sh=3.3, roof='front', siding=0x3F6E66, door=0x2E4A3E, wins=[(-2.1, .6, 1.9, 1.6), (2.1, .6, 1.9, 1.6)], sign=(3.2, FND + 3.12))),
     ('bakery', 'bakery', at(-14, -9, 1.2), 7.5, 7.0, dict(st=2, roof='side', siding=0xE9D9C0, trim=0xC77B8A, door=0xB86A7A, wins=[(2.2, .85, .9, 1.3)], dx=.4, sign=(3.4, FND + 2.95))),
     ('diner', 'diner', at(8, 9, 2.5), 12.0, 7.0, dict(st=1, sh=3.0, roof='flat', siding=0xEDE4D0, lap_on=False, door=0xB33A30, wins=[(-3.6, .85, 3.8, 1.25), (3.6, .85, 3.8, 1.25)])),
     ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict(st=2, sh=3.2, roof='side', pitch=24, roofc=0x4A505A, siding=0x9E9A92, lap_on=False, door=0x3E2B23)),
@@ -2003,7 +2008,7 @@ SPEC = [   # key, kind, (front, facing), w, d, options
     ('mill', 'mill', (np.array([40.4, -64.0]), unit(1, .15)), 7.0, 8.0, dict(st=2, roof='front', pitch=40, siding=0x6B4A32, door=0x5A3A26, dx=-1.8, wins=[(-1.8 + 1.6, .9, .1, .1)][:0])),
     ('boathouse', 'boathouse', (np.array([67.8, 28.0]), np.array([-1.0, 0.0])), 6.5, 8.0, dict(st=1, sh=3.2, roof='front', pitch=40, siding=0x9A3A2E, wins=[], side_wins=True)),
 ]
-HOUSES = [(-8, -22), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -23.2), (17, -34), (65, -48), (66, -58), (67, -67),
+HOUSES = [(-8, -23.6), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -23.2), (17, -34), (65, -48), (66, -58), (67, -67),
           (97, -15), (60, 1), (76, 10.5), (-8, 9), (24, 9), (46, 5)]
 SIDINGS = [0x6E8B74, 0x4F6E8C, 0xB8573E, 0xD8C49A, 0x7A5C8C, 0x8C4A44, 0xE6E0D2, 0x5E7F8F, 0xC98E4E, 0x6F8F5E]
 ROOFS = [0x3E2B23, 0x4A505A, 0x5A3A30, 0x3F4A3C]
@@ -2020,7 +2025,7 @@ for k, (hx, hz) in enumerate(HOUSES):
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
-SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 6.5), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(42.6, -11, 1.0), 6.0, 5.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
+SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(42.6, -11, 1.0), 6.0, 5.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
          'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0)}
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
