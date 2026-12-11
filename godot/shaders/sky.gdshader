@@ -15,11 +15,36 @@ uniform float uRot = 0.0;
 uniform float uMoonK = 1.0;
 uniform vec3 uHemiTop = vec3(0.0);
 uniform vec3 uHemiGround = vec3(0.0);
+uniform float uAurora = 0.0;   // northern lights (sky.gd aurora_tonight), 0 to 1
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
 	p *= 17.0;
 	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float hash1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+float noise1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash1(i), hash1(i + 1.0), f); }
+
+// Northern lights: curtains hung in the north (behind the cabin, -Z, where the stars' pole is), drawn on a sky plane so they
+// fold away toward the horizon; bright green at the curtain's foot, fading violet up its rays, the folds slowly wandering.
+vec3 aurora(vec3 v, float t) {
+	if (v.y < 0.01 || v.z > 0.25) return vec3(0.0);
+	vec2 q = v.xz / (v.y + 0.08);
+	float n = -q.y;   // how far north on the plane
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 2; i++) {
+		float fi = float(i);
+		float w0 = 2.1 + fi * 1.1 + 0.55 * sin(q.x * (0.32 + fi * 0.1) + t * 0.021 + fi * 2.0) + 0.22 * sin(q.x * 1.05 - t * 0.037 + fi);
+		float d = n - w0;
+		float foot = smoothstep(0.35, 0.0, d) * exp(-max(-d, 0.0) / (0.5 + fi * 0.2));   // sharp foot on the far side, rays fading up
+		float rays = 0.45 + 0.55 * noise1(q.x * 7.0 + t * 0.06 + fi * 9.0) * (0.6 + 0.4 * noise1(q.x * 2.3 - t * 0.03));
+		float sweep = 0.55 + 0.45 * sin(q.x * 0.5 - t * 0.09 + fi * 3.0);
+		vec3 c = mix(vec3(0.05, 0.9, 0.42), vec3(0.55, 0.2, 0.8), smoothstep(0.0, -1.3, d));
+		sum += c * foot * rays * sweep * (1.0 - fi * 0.45);
+	}
+	float side = smoothstep(0.25, -0.2, v.z) * smoothstep(0.0, 0.1, v.y) * smoothstep(0.75, 0.35, v.y);
+	return sum * side * 0.22;
 }
 
 void sky() {
@@ -52,6 +77,9 @@ void sky() {
 			}
 		}
 		col += vec3(0.86, 0.9, 1.0) * st * uStars * dark * (1.0 - uCloud) * smoothstep(-0.02, 0.2, v.y);
+		if (uAurora > 0.0) {
+			col += aurora(v, uTimeS) * uAurora * dark * (0.8 + 0.2 * sin(uTimeS * 0.13));
+		}
 		// the moon: a disc lit from the side that faces the sun, with faint seas, and a halo
 		float md = dot(v, uMoon);
 		float mr = 0.03;

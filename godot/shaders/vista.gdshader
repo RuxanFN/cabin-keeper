@@ -7,6 +7,7 @@ render_mode cull_disabled, depth_draw_always, shadows_disabled;
 
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+global uniform vec4 ck_alpen;   // sky.gd: xyz the sun's direction, w alpenglow (0 to 1, after the sun has set behind the yard)
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
@@ -81,6 +82,14 @@ void fragment() {
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
 		EMISSION = sc_ * snow * 0.035;   // moonlit snow glows softly; nothing by day next to the sun
+		// alpenglow: once the sun is down, the high snow keeps a rose light that sinks up the peaks as the earth's shadow rises
+		if (ck_alpen.w > 0.0) {
+			float sline = clamp(0.25 - ck_alpen.y * 5.0, 0.05, 0.98);
+			vec2 sh = normalize(ck_alpen.xz + vec2(1e-4));
+			float face = 0.45 + 0.55 * clamp(dot(normalize(wf.xz + vec2(1e-4)), sh) * 0.5 + 0.5, 0.0, 1.0);
+			float lit = smoothstep(sline - 0.1, sline + 0.06, mc.g + (nz - 0.5) * 0.08);
+			EMISSION += vec3(1.0, 0.46, 0.5) * mix(0.2, 1.0, snow) * lit * face * ck_alpen.w * 0.55;
+		}
 		ALPHA = 1.0;
 		float feet = 1.0 - smoothstep(foot_lo, foot_hi, wp.y + (vnoise(wp.xz * 0.02) - 0.5) * (foot_hi - foot_lo) * 0.5);
 		float valley = gully * (1.0 - smoothstep(foot_hi * 0.6, foot_hi * 1.6, wp.y)) * 0.35;   // haze pools in the low gullies
