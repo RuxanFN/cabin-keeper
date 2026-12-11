@@ -338,7 +338,7 @@ func update_sky(t: float) -> void:
 	_mat.set_shader_parameter("uGlow", Vector3(1.0, 0.55, 0.32) * glow)
 	_mat.set_shader_parameter("uPhase", NightClock.moon_phase())
 	_mat.set_shader_parameter("uCloud", cl)
-	_mat.set_shader_parameter("uCover", 0.42 + cl * 0.38)   # volumetric clouds (sky.gdshader `clouds`): a few when fair, a lid in a storm
+	_mat.set_shader_parameter("uCover", 0.45 + cl * 0.4)   # volumetric clouds (sky.gdshader `clouds`): a few when fair, a lid in a storm
 	_mat.set_shader_parameter("uTimeS", t)
 	_mat.set_shader_parameter("uRot", h / 24.0 * TAU)
 	# alpenglow (vista.gdshader): from just before the sun sets until it is well down, the high snow glows rose
