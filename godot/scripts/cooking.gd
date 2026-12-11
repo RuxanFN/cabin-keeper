@@ -611,7 +611,7 @@ func _build_basket(hands: Hands) -> Node3D:
 	if o == null:
 		return null
 	o.scale = Vector3.ONE * 0.95
-	o.position = Vector3(-0.08, -0.25, -0.04)   # carried low by its handle, the handle top in your fist
+	o.position = Vector3(-0.08, -0.13, -0.04)   # by its handle, the handle top in your fist, the basket in view (lower and it sits under the screen edge)
 	g.add_child(o)
 	var b := _basket()
 	for i in b.size():
