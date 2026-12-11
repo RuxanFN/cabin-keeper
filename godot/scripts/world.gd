@@ -416,6 +416,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail(_jukebox_wrong())
 		elif _traffic_wrong() != "":
 			_fail(_traffic_wrong())
+		elif _peaks_wrong() != "":
+			_fail(_peaks_wrong())
 		elif road.get_node("People").check() != "":   # road_people.gd: the skier, the walker and the sledding kids
 			_fail(road.get_node("People").check())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
@@ -502,6 +504,23 @@ func _snow_wrong() -> String:
 
 
 ## Oncoming cars (road_traffic.gd): every one sent must have gone by, never touching the keeper's car or waiting long.
+## The far peaks' weather and lights (peak_life.gd) found their summits, the mist, the plumes and a switchback on the ranges.
+func _peaks_wrong() -> String:
+	var pl := road.get_node_or_null("PeakLife") as PeakLife
+	if pl == null:
+		return "the road has no PeakLife"
+	print("peaks: %d summits (top %.0f m), %d caps, %d far lights, switchback %d points, fall line %d steps" % [pl.summits.size(),
+			pl.summits[0].y if pl.summits.size() > 0 else 0.0, pl.caps.size(), pl.lamps.size(), pl.car_path.size(),
+			pl.fall_line(pl.summits[0] + Vector3(20, 0, 20)).size() if pl.summits.size() > 0 else 0])
+	if pl.summits.size() < 4:
+		return "found only %d summits on the near ranges" % pl.summits.size()
+	if pl.mist.size() != 3 or pl.plumes.size() < 4:
+		return "the valley mist or the summit plumes were not built"
+	if pl.car_path.size() < 9:
+		return "the far switchback missed the range (%d points)" % pl.car_path.size()
+	return ""
+
+
 func _traffic_wrong() -> String:
 	var tr := road.get_node_or_null("Traffic") as RoadTraffic
 	if tr == null:

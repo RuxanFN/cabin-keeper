@@ -21,6 +21,9 @@ const LAMP := preload("res://scenes/streetlight.tscn")   ## full-size road stree
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
 const LAKE_SHADER := preload("res://shaders/lake_water.gdshader")
 const SOLID := preload("res://scripts/static_collision.gd")
+## The far scenery draws first in the transparent pass, then the peaks' clouds and mists (peak_life.gd, one step later), then
+## everything near (falling snow, the car's glass), so a cloud cap is never cut by the range behind it nor drawn over the windscreen.
+const VISTA_PRIORITY := -2
 const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.py BASIN, FLOOR), for the shots
 const HARE_RUN := 13.0          ## the hare hops this far across the road when the car comes...
 const HARE_NEAR := 38.0         ## ...this close
@@ -124,6 +127,7 @@ func prepare_zone() -> void:
 			m.set_shader_parameter("band", 0.55)
 			m.set_shader_parameter("band_lo", ab.position.y)
 			m.set_shader_parameter("band_hi", ab.end.y)
+			m.render_priority = VISTA_PRIORITY
 			mi.material_override = m
 		elif mi.name.begins_with("Vista_lake"):   # open water (lake_water.gdshader), mirroring the village, the groves and the probe below
 			var lm := ShaderMaterial.new()
@@ -136,6 +140,7 @@ func prepare_zone() -> void:
 					var b: Vector3 = dk * Vector3(0.78, 0, z)
 					pp.append(Vector4(a.x, a.z, b.x, b.z))
 			lm.set_shader_parameter("posts", pp)
+			lm.render_priority = VISTA_PRIORITY
 			mi.material_override = lm
 		else:
 			_vista(mi, 0.05)
@@ -227,6 +232,7 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("foot_hi", h * 0.45)
 					m.set_shader_parameter("far_tint", {"1": 0.14, "2": 0.3, "3": 0.46}.get(li, 0.0))   # each ring back paler, nearer the sky
 				m.set_shader_parameter("haze_k", haze_k)
+				m.render_priority = VISTA_PRIORITY
 				cache[src] = m
 			mi.set_surface_override_material(i, cache[src])
 
@@ -243,6 +249,7 @@ func _ready() -> void:
 	_apply_weather()
 	_light_props()
 	add_child(RoadLift.new(self))   # a resident hitching to town, some days (road_lift.gd)
+	add_child(PeakLife.new(self, VALLEY))   # cloud caps, spindrift, valley mist, far lights, the odd avalanche (peak_life.gd)
 	# no RoadPatches (road_patches.gd): Kevin wants the road clear, no ice, slush or puddles (2026-12-10)
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
@@ -519,7 +526,24 @@ func shot_list() -> Array:
 			["l_tracks_down.png", L[n * 3 / 4] + up * 3.0, L[n * 3 / 4 + 5], 82.0],
 		]
 	if "--mtn" in OS.get_cmdline_user_args():   # the far ranges only: the lookout, the postcard ridge, and chase views on the drive
-		return [
+		var pl := get_node_or_null("PeakLife") as PeakLife
+		var peaks := []
+		if pl and pl.summits.size() > 1:   # the peaks' weather and lights (peak_life.gd), from the road
+			var near := func(p: Vector3) -> Vector3:   # the road point with the clearest view: nearest the target
+				var b := path[0]
+				for q in path:
+					if Vector2(q.x - p.x, q.z - p.z).length() < Vector2(b.x - p.x, b.z - p.z).length():
+						b = q
+				return b + up * 4.0
+			peaks = [["m_peak0.png", near.call(pl.summits[0]), pl.summits[0] + up * 20.0, 2.6],
+					["m_peak1.png", near.call(pl.summits[1]), pl.summits[1] + up * 20.0, 2.7]]
+			# the switchback climbs the face below the second summit, toward the road (built a frame or two after this list)
+			peaks.append(["m_switchback.png", near.call(pl.summits[1]), pl.summits[1] - up * 70.0, 2.8])
+			peaks.append(["m_lights.png", path[200] + up * 4.0, pl.summits[2] - up * 60.0, 3.0])
+			if "--avalanche" in OS.get_cmdline_user_args():
+				var s0: Vector3 = pl.summits[1]
+				peaks.append(["m_avalanche.png", near.call(s0), s0 - up * 40.0, 9.0])
+		return peaks + [
 			["m_lookout.png", bench.origin + up * 1.6 - bench.basis.z * 1.2, VALLEY + up * 6.0, 1.5],
 			["m_close.png", Vector3(90, 40, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 290.0, Vector3(90, 55, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 440.0, 2.0],
 			["m_ridge.png", ridge + up * 3.0, ridge + tangent(400.0) * 100.0 + up * 14.0, 2.5],
