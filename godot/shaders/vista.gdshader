@@ -72,10 +72,16 @@ void fragment() {
 		float high = smoothstep(line - snow_jag * 0.4, line + snow_jag * 0.4, wp.y);
 		// mostly the landform's slope, partly the facet's; gullies hold snow; wind strips the low crests but builds cornices on
 		// the high ones; noise breaks the edges
-		float slope = mix(sn.y, wf.y, 0.2) + gully * 0.22 - crest * mix(0.12, -0.06, high) + (fine - 0.5) * 0.1;
-		float need = mix(0.93, 0.72, high) + (nz - 0.5) * 0.1 - snow_bias;
-		float snow = smoothstep(need - 0.035, need + 0.005, slope);   // any snow at all: wind-scoured, the rock shows through
-		float deep = smoothstep(need + 0.005, need + 0.06, slope);   // the deep fields: on the flatter faces and up high
+		// fall-line streaks: rock ribs and snow couloirs run down the faces, narrow across and long downhill (two diagonals, so
+		// every face has one running across it), instead of round blotches
+		float fl = 0.5 * vnoise(vec2((wp.x + wp.z) * sc * 9.0, wp.y * sc * 2.2))
+			+ 0.5 * vnoise(vec2((wp.x - wp.z) * sc * 9.0, wp.y * sc * 2.2 + 3.1));
+		float slope = mix(sn.y, wf.y, 0.2) + gully * 0.22 - crest * mix(0.12, -0.06, high) + (fl - 0.5) * 0.18 + (fine - 0.5) * 0.04;
+		float need = mix(0.93, 0.72, high) + (nz - 0.5) * 0.08 - snow_bias;
+		// a crisp snow edge, only as soft as a pixel needs (no airbrushed smear between snow and rock)
+		float aa = max(fwidth(slope), 0.004);
+		float snow = smoothstep(need - 0.02 - aa, need - 0.02 + aa, slope);
+		float deep = smoothstep(need + 0.0, need + 0.08, slope);   // within the snow: wind-scoured on the steep edge, deep fields higher
 		// rock: darker in the gullies, faint strata along the height, a little warmer low down and cooler up high
 		float strata = 0.94 + 0.08 * sin(wp.y * sc * 38.0 + nz * 7.0) * (1.0 - snow);
 		vec3 rock = albedo.rgb * (0.82 + 0.22 * vnoise(wp.xz * sc * 5.0)) * strata * (1.0 - gully * 0.32);
@@ -84,7 +90,7 @@ void fragment() {
 		vec2 wd = vec2(0.94, 0.34);
 		float streak = vnoise(vec2(dot(wp.xz, wd) * sc * 3.0, dot(wp.xz, vec2(-wd.y, wd.x)) * sc * 26.0));
 		vec3 sc_ = snow_col * (1.0 - gully * 0.14) * (0.95 + 0.07 * streak) * (1.0 + crest * high * 0.07);
-		vec3 thin = mix(rock, sc_ * vec3(0.82, 0.87, 0.96), 0.55);   // scoured snow: greyer, cooler, a little rock in it
+		vec3 thin = sc_ * vec3(0.8, 0.85, 0.95);   // scoured snow: cooler and dimmer, but still clean snow, never mud
 		// ambient occlusion by landform: the lower slopes and the gullies sit darker, so each formation stands off the next
 		float ao = mix(0.8, 1.0, smoothstep(0.05, 0.55, mc.g)) * (1.0 - gully * 0.1);
 		ALBEDO = mix(rock, mix(thin, sc_, deep), snow) * ao;
