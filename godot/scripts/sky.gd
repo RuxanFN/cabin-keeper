@@ -359,12 +359,17 @@ func update_sky(t: float) -> void:
 	sun.light_color = SUN_LOW.srgb_to_linear().lerp(SUN_HIGH.srgb_to_linear(), smoothstep(0.05, 0.5, sun_dir.y)).lerp(GOLD_LIGHT.srgb_to_linear(), gold).linear_to_srgb() if use_sun else MOON_LIGHT
 	var title_cloud := 1.0 + sin(t * 0.083) * 0.09 + sin(t * 0.21 + 2.0) * 0.04 if on_title else 1.0
 	sun.light_energy = maxf(m_i, s_i) * title_cloud * I2E * (1.0 if use_sun else 1.0 + road_k * 0.7)   # the moon is brighter out on the road
-	# a low sun through the windows draws shafts in the room's dust; high sun and the moon draw none
+	# a low sun through the windows draws shafts in the room's dust; high sun draws none. By night a bright moon draws faint
+	# cold beams, only while the keeper is inside (lit, the yard's thin haze would turn milky)
 	var low := (1.0 - smoothstep(0.1, 0.45, sun_dir.y)) * smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - cl) if use_sun else 0.0
-	sun.light_volumetric_fog_energy = low * 4.0
+	var indoors := inn != null and cam != null and not Fire.outside_at(inn.to_local(cam.global_position).x, inn.to_local(cam.global_position).z)
+	var beam_to := 0.0 if use_sun or not indoors else m_up * (1.0 - cl) * (0.4 + 0.6 * NightClock.moon_illum())
+	_moon_beam = move_toward(_moon_beam, beam_to, get_process_delta_time() * 0.5)
+	sun.light_volumetric_fog_energy = low * 4.0 + _moon_beam * 3.0
 	if _room_air:
-		_room_air.density = 0.05 * low
-		_room_fv.visible = low > 0.01   # no fog volume to render at night
+		_room_air.density = 0.05 * low + 0.035 * _moon_beam
+		_room_fv.visible = low + _moon_beam > 0.01   # no fog volume to render on a dark night
+		_motes.emitting = _room_fv.visible
 	var hemi := (0.42 + day * 0.75) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9)
 	var ht := HEMI_NIGHT.srgb_to_linear().lerp(HEMI_DAY.srgb_to_linear(), day).lerp(GOLD_TOP.srgb_to_linear(), gold * 0.5) * hemi
 	var hg := HEMI_GROUND.srgb_to_linear() * hemi
@@ -385,6 +390,8 @@ static func fire_flicker(t: float) -> float:
 
 var _room_air: FogMaterial
 var _room_fv: FogVolume
+var _moon_beam := 0.0   ## 0..1: how strongly the moon draws beams through the windows tonight (eased)
+var _motes: GPUParticles3D   ## dust drifting in the room, emitting only while there are beams to catch it
 
 
 ## Dust in the cabin's air (only dense when the low sun shines in, see update_sky), and one reflection probe for the room,
@@ -403,6 +410,8 @@ func _build_room_air() -> void:
 	fv.visible = false
 	inn.add_child(fv)
 	_room_fv = fv
+	_motes = _make_motes()
+	inn.add_child(_motes)
 	var rp := ReflectionProbe.new()
 	rp.name = "RoomProbe"
 	rp.update_mode = ReflectionProbe.UPDATE_ONCE
@@ -415,6 +424,53 @@ func _build_room_air() -> void:
 	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # SDFGI does the room's ambient
 	rp.cull_mask = 1
 	inn.add_child(rp)
+
+
+## Dust motes: a few hundred lit specks drifting slowly through the room. Shaded, so they only show where the sun or moon
+## beam (or the hearth) lights them; matte and soft, no twinkle.
+func _make_motes() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = "RoomMotes"
+	p.amount = 220 if Quality.level() >= 2 else 90
+	p.lifetime = 14.0
+	p.preprocess = 14.0
+	p.position = Vector3(0, 1.6, -0.08)
+	p.visibility_aabb = AABB(Vector3(-4.2, -1.7, -3.3), Vector3(8.4, 3.4, 6.6))
+	p.emitting = false
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(3.9, 1.4, 3.0)
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 180.0
+	pm.initial_velocity_min = 0.005
+	pm.initial_velocity_max = 0.03
+	pm.gravity = Vector3(0, -0.002, 0)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.15
+	pm.turbulence_noise_speed_random = 0.2
+	pm.turbulence_noise_scale = 3.0
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
+	var ft := GradientTexture1D.new()
+	ft.gradient = fade
+	pm.color_ramp = ft
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.006, 0.006)
+	var m := StandardMaterial3D.new()
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(0.95, 0.9, 0.82)
+	m.roughness = 1.0
+	m.metallic_specular = 0.0
+	m.backlight_enabled = true   # lit from behind too: a beam seen against the light shows its dust
+	m.backlight = Color(0.6, 0.55, 0.5)
+	q.material = m
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
 
 
 func _build_inn_lights() -> void:

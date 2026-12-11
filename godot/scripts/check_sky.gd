@@ -54,6 +54,23 @@ func run(host: Node) -> String:
 		shaded = shaded or (m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path.ends_with("pine.gdshader"))
 	if not shaded:
 		return "Pines.dress left the needles on their flat material"
+	# graphics pass (2026-12-11): the snow is matte (no glints anywhere on it), the pines sway with the wind, the film pass
+	# grades by the hour and frosts the edges, breath shows outdoors, dust motes wait in the room
+	for sp in ["res://shaders/snow.gdshader", "res://shaders/snowfall.gdshader", "res://shaders/road_patch.gdshader"]:
+		var code := (load(sp) as Shader).code
+		if code.contains("v_glint") or code.contains("s_spark") or code.contains("float spark"):
+			return "%s still has glints or sparkles (the snow must be matte)" % sp
+	if not (load("res://shaders/pine.gdshader") as Shader).code.contains("ck_wind"):
+		return "the pines no longer read the wind (ck_wind)"
+	var film_code := (load("res://shaders/film.gdshader") as Shader).code
+	if not (film_code.contains("uFrost") and film_code.contains("uNight") and film_code.contains("uDusk")):
+		return "the film pass lost its hour grade or edge frost"
+	var br := Breath.new()
+	host.add_child(br)
+	var puffs := br.get_child_count()
+	br.free()
+	if puffs != Breath.POOL:
+		return "Breath did not build its puffs (%d)" % puffs
 	var mitt := StandardMaterial3D.new()
 	mitt.resource_name = "MittKnitRed"
 	Hands.cloth(mitt)

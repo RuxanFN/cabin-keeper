@@ -181,7 +181,7 @@ void fragment() {
 		a_snow = mix(a_snow, mix(0.86, 0.96, heap), packed);
 		ALPHA = clamp(0.07 + veil * 0.26 * (1.0 - cover) + a_snow + lip * 0.1 + film * (0.05 + 0.28 * streaks) + beads * 0.14 + bead_rim * 0.35 + fog * 0.62 + fr * 0.3, 0.0, 1.0);
 	} else {
-		// outside: bright, lumpy and sparkling where it is heaped; thin and wet it looks grey-blue; the swept glass gleams
+		// outside: bright and lumpy where it is heaped (matte, no sparkle); thin and wet it looks grey-blue; the swept glass gleams
 		vec3 flake_col = mix(vec3(0.82, 0.86, 0.92), vec3(0.96, 0.97, 1.0), fcore);
 		vec3 slush_col = mix(vec3(0.66, 0.72, 0.8), vec3(0.8, 0.84, 0.9), mottle);
 		vec3 pack_col = mix(vec3(0.86, 0.89, 0.95), vec3(0.98, 0.99, 1.0), clump);

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 // Patches on the mountain road (road_patches.gd): black ice, slush and meltwater puddles, each a thin mesh laid on the
 // asphalt. UV runs -1..1 across the patch's ellipse; the edge is ragged (noise), and each kind draws itself:
-//   ice (kind 0)    a clear glaze: the road shows through darker and glossy, with frozen cracks and a few sparkles
+//   ice (kind 0)    a clear glaze: the road shows through darker and glossy, with frozen cracks (no sparkles: matte, never glittery)
 //   slush (kind 1)  grey-brown wet snow in lumps, pushed into two tyre ruts, darker and wetter where it is thin
 //   puddle (kind 2) black water with the sky's sheen, rings that ripple out, and a slushy rim at its edge
 uniform int kind = 0;
@@ -31,12 +31,10 @@ void fragment() {
 		// a clear glaze: the asphalt darker and glossy through it, a few fine frozen cracks, frost dusting its edge
 		float crack = smoothstep(0.012, 0.0, abs(noise(w * 2.3 + seed) - 0.5)) * smoothstep(0.55, 0.85, noise(w * 0.7 + seed));
 		float frost = smoothstep(0.55, 0.95, edge) * (0.5 + 0.5 * noise(w * 9.0));
-		float spark = step(0.994, hash(floor(w * 70.0)));
 		ALBEDO = mix(vec3(0.1, 0.13, 0.17), vec3(0.8, 0.86, 0.92), max(crack * 0.35, frost * 0.7));
 		ROUGHNESS = mix(0.04, 0.6, max(crack, frost));
 		METALLIC = 0.35;
 		SPECULAR = 0.9;
-		EMISSION = vec3(0.6, 0.75, 1.0) * spark * 0.35;
 		ALPHA = inside * mix(0.3, 0.75, max(crack * 0.5, frost));   // faint: a dark glossy sheet reads as water
 	} else if (kind == 1) {
 		float lump = fbm(w * 3.2 + seed);

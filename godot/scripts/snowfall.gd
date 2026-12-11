@@ -160,6 +160,7 @@ func _process(dt: float) -> void:
 	var gust := maxf(0.0, sin(_t * 0.37) * sin(_t * 0.151 + 1.3)) * (0.3 + minf(1.0, amt) * 1.4)
 	var w := speed * (1.0 + gust)
 	wind = Vector2(cos(ang) * w, sin(ang) * w)
+	RenderingServer.global_shader_parameter_set("ck_wind", Vector4(wind.x, 0.0, wind.y, 0.0))   # the pines sway with it
 	var cam := get_viewport().get_camera_3d()
 	var outside := false
 	if cam != null:

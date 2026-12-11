@@ -5,8 +5,8 @@ shader_type spatial;
 // room; if it crosses the wall inside the glass and misses the glazing bars the point is lit, blurring with distance),
 // and a cool sky bounce in the shade so a hollow is moonlit blue, never black. Matte, with a faint cold glow of its own.
 // 2.0 adds what Godot's per-light pass can do: soft wind ripples in the normal, a wrapped terminator so the light seems
-// to sink into the snow a little (a cheap stand-in for subsurface), a cold blue in that wrap, and sparse glints that
-// twinkle as the keeper walks (each light makes its own: the moon, the porch lamp, a lantern).
+// to sink into the snow a little (a cheap stand-in for subsurface) and a cold blue in that wrap. No glints: Kevin wants
+// the snow matte, never glittery (2026-12-11).
 
 uniform vec4 base_color : source_color = vec4(1.0);
 global uniform vec4 snow_lit;                      // x: the windows' glow, y: the open door (SnowLook sets it once a frame)
@@ -29,7 +29,6 @@ global uniform vec4 snow_ring;              // centre x, z, half size, 1 while t
 varying vec3 v_sw;
 varying vec3 v_w;
 varying vec3 v_col;   // the ring: the colour of the snow it lies on
-varying float v_glint;   // fragment -> light: this spot's crystal and how it faces
 
 // No sin(): the usual sin hash gave a cell's corner a different value from its neighbour's side, so the noise broke into
 // hard rectangles that shimmered as the keeper walked.
@@ -38,7 +37,6 @@ float s_hash(vec2 p) {
 	q += dot(q, q.yzx + 33.33);
 	return fract((q.x + q.y) * q.z);
 }
-float s_spark(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }   // one value a cell, nothing to seam: the sparkles stay as sparse as they were
 float s_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -194,6 +192,7 @@ void fragment() {
 	}
 	ALBEDO = alb;
 	ROUGHNESS = mix(1.0, 0.5, pressed);
+	SSS_STRENGTH = 0.16 * (1.0 - pressed);   // real subsurface on top of the wrap: light bleeds softly into fresh snow, not into packed trails
 	// soft wind ripples: a long low swell crossed by finer sastrugi, gentle enough that the blanket stays smooth
 	float e = 0.06;
 	vec2 rp = xz * vec2(0.9, 2.6);
@@ -202,10 +201,6 @@ void fragment() {
 	float hz = s_noise(rp + vec2(0.0, e * 2.6)) + s_noise((xz + vec2(0.0, e)) * 0.35) * 1.5;
 	vec3 g = (VIEW_MATRIX * vec4(-(hx - h0) / e, 0.0, -(hz - h0) / e, 0.0)).xyz;
 	NORMAL = normalize(NORMAL + g * 0.05 + (VIEW_MATRIX * vec4(tg, 0.0)).xyz);
-	// glints: one crystal in a few hundred per 2.5 cm cell, each with its own facet tilt
-	vec2 cell = floor(xz * 40.0);
-	float pick = step(0.985, s_spark(cell + 3.7));
-	v_glint = pick * s_spark(cell * 1.31 - 9.2) * step(pressed, 0.5);   // fewer sparkles in trodden snow
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	EMISSION = vec3(0.00334, 0.00605, 0.016) + alb * (snow_spill(v_sw) + vec3(0.012, 0.017, 0.034) * (0.55 + 0.45 * up));   // emissive 0x0B1222, then the spill and sky bounce 1.0 adds to indirectDiffuse
 }
@@ -216,10 +211,4 @@ void light() {
 	float core = clamp(nl, 0.0, 1.0);
 	vec3 into = mix(vec3(0.72, 0.84, 1.0), vec3(1.0), core);   // where it only wraps, the light comes back cold blue
 	DIFFUSE_LIGHT += wrap * 0.82 * into * ATTENUATION * LIGHT_COLOR / PI;   // the wrap adds light at grazing angles: keep the moonlit yard as dim as 1.0
-	if (v_glint > 0.0) {
-		vec3 hv = normalize(LIGHT + VIEW);
-		float facet = 0.9 + v_glint * 0.1;   // each crystal catches the light at its own angle
-		float sp = smoothstep(facet - 0.012, facet, dot(NORMAL, hv)) * core;
-		SPECULAR_LIGHT += sp * ATTENUATION * LIGHT_COLOR * 2.2;
-	}
 }

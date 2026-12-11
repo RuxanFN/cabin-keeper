@@ -148,6 +148,7 @@ func build(solid: bool) -> void:
 const WOOD_RX := "^(Log[ABC]|Floor[123]|Plank2?|Beam|Wood|WoodLight|WoodDark|DoorWood2?)$"
 static var _grain_tex: NoiseTexture2D
 static var _grain_nrm: NoiseTexture2D
+static var _wear_tex: NoiseTexture2D   ## big soft patches: hands, smoke and years darken some boards and logs more than others
 
 
 func _wood_grain() -> void:
@@ -175,6 +176,19 @@ func _wood_grain() -> void:
 		_grain_nrm.noise = nz
 		_grain_nrm.as_normal_map = true
 		_grain_nrm.bump_strength = 3.0
+		var wz := FastNoiseLite.new()
+		wz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		wz.frequency = 0.006
+		wz.fractal_octaves = 3
+		var wr := Gradient.new()
+		wr.set_color(0, Color(0.8, 0.77, 0.74))
+		wr.set_color(1, Color(1.0, 1.0, 1.0))
+		_wear_tex = NoiseTexture2D.new()
+		_wear_tex.width = 256
+		_wear_tex.height = 256
+		_wear_tex.seamless = true
+		_wear_tex.noise = wz
+		_wear_tex.color_ramp = wr
 	var rx := RegEx.create_from_string(WOOD_RX)
 	var done := {}
 	for m in meshes(inn):
@@ -193,6 +207,10 @@ func _wood_grain() -> void:
 			mat.uv1_triplanar_sharpness = 4.0
 			mat.roughness = clampf(mat.roughness, 0.65, 0.85)
 			mat.metallic_specular = 0.35
+			mat.detail_enabled = true   # the wear patches, multiplied over the grain on the same world projection
+			mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+			mat.detail_albedo = _wear_tex
 
 
 func free_libs() -> void:
