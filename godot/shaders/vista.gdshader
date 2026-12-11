@@ -7,6 +7,7 @@ render_mode cull_disabled, depth_draw_always, shadows_disabled;
 
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+global uniform vec4 ck_alpen;   // sky.gd: xyz the sun's direction, w how much alpenglow (the sun just under the horizon)
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
 uniform float emission_energy = 0.0;
@@ -76,11 +77,24 @@ void fragment() {
 		float strata = 0.94 + 0.08 * sin(wp.y * sc * 38.0 + nz * 7.0) * (1.0 - snow);
 		vec3 rock = albedo.rgb * (0.82 + 0.22 * vnoise(wp.xz * sc * 5.0)) * strata * (1.0 - gully * 0.32);
 		rock = mix(rock * vec3(1.06, 0.98, 0.96), rock * vec3(0.95, 0.99, 1.06), clamp(mc.g, 0.0, 1.0));
-		vec3 sc_ = snow_col * (1.0 - gully * 0.08);
+		// wind-packed snow: long faint drifts across the prevailing wind (from the west), and the crests' cornices a touch brighter
+		vec2 wd = vec2(0.94, 0.34);
+		float streak = vnoise(vec2(dot(wp.xz, wd) * sc * 3.0, dot(wp.xz, vec2(-wd.y, wd.x)) * sc * 26.0));
+		vec3 sc_ = snow_col * (1.0 - gully * 0.08) * (0.95 + 0.07 * streak) * (1.0 + crest * high * 0.07);
 		ALBEDO = mix(rock, sc_, snow);
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
 		EMISSION = sc_ * snow * 0.035;   // moonlit snow glows softly; nothing by day next to the sun
+		// alpenglow: just after sunset (and before sunrise) the high snow facing the sun's side glows rose; the earth's
+		// shadow climbs the peaks as the sun sinks, so only the summits keep it at the last
+		if (ck_alpen.w > 0.001) {
+			float rise = 1.0 - smoothstep(-0.09, 0.03, ck_alpen.y);
+			float top = smoothstep(mix(0.15, 0.7, rise), mix(0.4, 0.95, rise), wp.y * sc + (nz - 0.5) * 0.1);
+			float face = 0.4 + 0.6 * smoothstep(-0.3, 0.6, dot(normalize(wf.xz + vec2(1e-4)), normalize(ck_alpen.xz + vec2(1e-4))));
+			float g = snow * top * face * ck_alpen.w;
+			ALBEDO *= mix(vec3(1.0), vec3(1.0, 0.6, 0.66), g);   // tinted, not only brightened: lit snow is already near white
+			EMISSION += vec3(1.0, 0.4, 0.5) * g * 0.45;
+		}
 		ALPHA = 1.0;
 		float feet = 1.0 - smoothstep(foot_lo, foot_hi, wp.y + (vnoise(wp.xz * 0.02) - 0.5) * (foot_hi - foot_lo) * 0.5);
 		float valley = gully * (1.0 - smoothstep(foot_hi * 0.6, foot_hi * 1.6, wp.y)) * 0.35;   // haze pools in the low gullies

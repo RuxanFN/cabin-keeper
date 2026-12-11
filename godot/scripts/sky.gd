@@ -318,6 +318,9 @@ func update_sky(t: float) -> void:
 	sun_dir = sun_direction(h)
 	moon_dir = moon_direction(h)
 	var glow := clampf(1.0 - absf(sun_dir.y + 0.02) * 5.0, 0.0, 1.0) * 0.85 * (1.0 - cl * 0.7)   # dusk and dawn colour round the sun
+	# alpenglow on the far peaks (vista.gdshader): from just before sunset until the sun is well under, none under cloud
+	var alpen := smoothstep(-0.11, -0.02, sun_dir.y) * (1.0 - smoothstep(0.03, 0.12, sun_dir.y)) * (1.0 - cl * 0.9)
+	RenderingServer.global_shader_parameter_set("ck_alpen", Vector4(sun_dir.x, sun_dir.y, sun_dir.z, alpen))
 	_mat.set_shader_parameter("uTop", Vector3(top.r, top.g, top.b))
 	_mat.set_shader_parameter("uHor", Vector3(hor.r, hor.g, hor.b))
 	_mat.set_shader_parameter("uSun", sun_dir)
