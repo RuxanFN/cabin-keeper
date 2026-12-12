@@ -10,6 +10,8 @@ extends Node3D
 const D := preload("res://data/guests_data.gd")
 const HAND_OFF := Vector3(0, -0.255, 0.05)
 const APPROACH_S := 14.0                      ## guests set off this early so they knock on time
+const DRIVE_S := 56.0                         ## ...or this early by car (GuestCar: up the road, park, out, up the lane)
+const LANE_WALK := 1.6                        ## m east of the lane's centre they walk up it from the lay-by
 const VARIANTS := ["Hair_short", "Hair_long", "Hair_bun", "Hair_pony", "Hair_curly", "Hair_braid", "Beard", "Beard_big",
 	"Mustache", "Glasses", "Earmuffs", "Antlers", "Goggles", "Coat_parka", "Coat_sweater", "Coat_cape", "Backpack",
 	"Pack_peddler"]
@@ -24,6 +26,8 @@ var avoid = null               ## {key, word, dishes} or null
 var knock_at := 0.0
 var next_knock := 0.0
 var approach := false
+var car: GuestCar = null       ## the car they came up in (Driveway.ride), parked in the lay-by all night
+var car_out := false
 var waited := false
 var t_arrive := 0.0            ## 1.0 g.t: counts up from a negative stagger once let in
 var path: Array = []
@@ -558,26 +562,43 @@ func set_down_carry() -> void:
 # ---------------------------------------------------------------- the night: arriving, knocking, sitting, needs
 
 ## 1.0 approachDoor(): up the road, in through the gate and along the path to the porch, then knock.
+## 2.0: at the mountain inn they drive up (GuestCar): ride in it to the lay-by, climb out when the door opens, walk round
+## the back of the car and up the lane's east side to the gate path. A late traveler, or a fourth car with the lay-by full,
+## still walks up from the road as in 1.0.
 func approach_door(dt: float) -> void:
 	if not is_inside_tree():
 		return
 	if not approach:
-		var k: int = mgr.guests.filter(func(x): return x != self and (x.state == "knocking" or x.approach)).size()
-		var door := Vector3(2.0 + k * 0.75, 0, 4.35 + k * 0.35)
-		path = [Vector3(2.6 + k * 0.3, 0, 15.5 + k * 1.2), Vector3(2.46, 0, 12.0), Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), door]
+		var k := _door_k()
+		approach = true
+		attach_carry()
+		var drive := get_tree().get_first_node_in_group("driveway") as Driveway
+		car = drive.ride(self, knock_at - mgr.now) if drive else null
+		if car:
+			visible = false   # in the car
+			knock_at = maxf(knock_at, mgr.now + DRIVE_S)
+			return
+		path = [Vector3(2.6 + k * 0.3, 0, 15.5 + k * 1.2), Vector3(2.46, 0, 12.0), Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), _door_at(k)]
 		position = path[0]
 		rotation.y = PI
 		walk = null
 		rise = false
-		approach = true
 		visible = true
-		attach_carry()
 		knock_at = maxf(knock_at, mgr.now + APPROACH_S)   # set off late (the sign stayed Closed): the road timeout below counts from now, or they popped up at the door
+	if car and not car_out:
+		if not is_instance_valid(car):
+			car = null
+		elif car.door_open(car.riders.find(self)):
+			_climb_out()
+		else:
+			return   # still on the way, or waiting for the door
 	var slow := 1.0 - mgr.snowed_in() * 0.45
-	var done := path_walk(dt, 0.95 * slow)
+	var done := path_walk(dt, (1.25 if car else 0.95) * slow)   # brisk from the car: it is a long cold walk up
 	if position.z < 5.25:
 		position.y = 0.07   # up on the porch boards
-	if not done and mgr.now < knock_at + 40.0:
+	elif car:
+		position.y = _ground_y()
+	if not done and mgr.now < knock_at + (90.0 if car else 40.0):
 		return   # never left waiting on the road for long
 	if not done:
 		position = path[path.size() - 1]
@@ -591,6 +612,51 @@ func approach_door(dt: float) -> void:
 	next_knock = 0.0
 	if GameState.n.get("doorOpen", false):   # 1.0: the door's already open for them, so they come straight in
 		mgr.let_in()
+
+
+## Will they come by car (the mountain inn's lane is here, and they are not the late traveler on foot)?
+func _drives() -> bool:
+	return not get_meta("late", false) and get_tree().get_first_node_in_group("driveway") != null
+
+
+## Their spot on the porch: the k-th to come up stands a little behind and beside the others.
+func _door_k() -> int:
+	return mgr.guests.filter(func(x): return x != self and (x.state == "knocking" or (x.approach and x.visible))).size()
+
+
+func _door_at(k: int) -> Vector3:
+	return Vector3(2.0 + k * 0.75, 0, 4.35 + k * 0.35)
+
+
+## The car door is open: stand up out of the seat (path_walk's rise), step out behind the door, round the car's tail, up
+## the lane's east side (clear of the parked cars' tails and of cars coming up its west side), onto the path at the gate.
+func _climb_out() -> void:
+	car_out = true
+	var i: int = car.riders.find(self)
+	path = car.exit_path(i)
+	var z: float = path[path.size() - 1].z - 1.2
+	while z > 21.5:
+		path.append(Vector3(Driveway.cx(z) + LANE_WALK, 0, z))
+		z -= 1.5
+	var k := _door_k()
+	path.append_array([Vector3(2.5, 0, 18.6), Vector3(2.46, 0, 12.0), Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), _door_at(k)])
+	position = path[0]
+	position.y = _ground_y()
+	var a: Vector3 = path[1] - path[0]
+	rotation.y = atan2(a.x, a.z)
+	walk = null
+	rise = true      # path_walk stands them up from the seat before the first step
+	rise_h = 0.42
+	visible = true
+	car.climbed_out(self)
+
+
+func _ground_y() -> float:
+	var drive := get_tree().get_first_node_in_group("driveway") as Driveway
+	if drive == null:
+		return 0.0
+	var w := mgr.to_global(position)
+	return mgr.to_local(Vector3(w.x, drive.ground_y(w.x, w.z), w.z)).y
 
 
 ## Let in: the way to the seat (1.0 arriveKnocking, for one guest).
@@ -623,7 +689,7 @@ func tick(dt: float, t: float) -> void:
 	var now: float = mgr.now
 	match state:
 		"none":
-			if approach or (mgr.open and now >= knock_at - APPROACH_S):
+			if approach or (mgr.open and now >= knock_at - (DRIVE_S if _drives() else APPROACH_S)):
 				approach_door(dt)
 			return
 		"knocking":

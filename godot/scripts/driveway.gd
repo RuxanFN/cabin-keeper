@@ -11,7 +11,7 @@ extends Node3D
 ## - the mailbox (props.gltf Prop_mailbox) across from it: its flag goes up when a letter has come (every other night);
 ##   E reads it (MAIL), and now and then a guest's thank-you has a tip folded in;
 ## - a lean-to woodshed beside the wagon's bay, a rowan with red berries at the bend, stepping stones on the bay-to-gate path;
-## - guests' cars in the lay-by on busy nights (two or more guests in), swapped only while nobody is looking;
+## - the lay-by where guests park: each drives up from the road and noses into a slot (GuestCar, `ride`);
 ## - a deer's line of hoof prints across the lane each dawn (SnowTrails, seeded by the night);
 ## - DriveSnow: the lane fills in on snowy nights and the wagon or the shovel clears it.
 ## Add under the mountain inn's root (world coordinates; the inn sits at the origin).
@@ -23,7 +23,7 @@ const Z1 := 52.0              ## ...to the road
 const ZA := 20.0              ## the bend starts here...
 const ZB := 52.0              ## ...and is straight again here
 const BEND := -6.0            ## how far west it swings at its middle
-const LAYBY := [40.5, 50.0, 3.2]   ## the guests' pull-off east of the lane: z from, z to, depth
+const LAYBY := [40.5, 50.0, 4.6]   ## the guests' pull-off east of the lane: z from, z to, depth (three cars nosed in: GuestCar)
 const BAY_OPEN := 26.0        ## the east bank is open from the gate to here (the wagon's bay; build_inn_yard.py BAY + 8.5)
 const PATH := [Vector2(2.4, 19.0), Vector2(2.4, 11.75)]   ## straight out from the gate, down the lane
 ## Pines on the bend's inside that screen the cabin from the road end (Forest plants them with its own): [x, z, scale]
@@ -48,13 +48,12 @@ var markers := 0
 var sign_open: Node3D
 var sign_closed: Node3D
 var mailbox: Node3D
-var guest_cars: Array[Node3D] = []
+var guest_cars: Array = []   ## GuestCar, one per slot in use
 var drive_snow: DriveSnow
 var hoof_prints := 0
 var _src: Node
 var _props: Node
 var _lit := -1
-var _t := 0.0
 
 
 ## Where the lane's centre is at z (the bend: a sin² swell, so it leaves the gate and meets the road straight).
@@ -95,7 +94,6 @@ func _ready() -> void:
 	_leanto()
 	_rowans()
 	_stones()
-	_guest_cars()
 	_hoof_line(int(GameState.g.get("night", 1)))
 	_process(0.0)
 
@@ -280,59 +278,81 @@ func _stones() -> void:
 
 # ---------------------------------------------------------------- guests' cars in the lay-by
 
-func _guest_cars() -> void:
-	var car_scene := load("res://scenes/car.tscn") as PackedScene
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4411 + int(GameState.g.get("night", 1)) * 7
-	for k in 3:
-		var z: float = LAYBY[0] + 1.9 + k * 3.0
-		var n := car_scene.instantiate() as Node3D
-		n.set_script(null)   # parked: car.gd's street driving is not used
-		n.name = "GuestCar%d" % k
-		add_child(n)
-		n.global_position = Vector3(cx(z) + DW / 2.0 + LAYBY[2] * 0.5, ground_y(cx(z) + DW / 2.0 + 1.6, z) + 0.02, z)
-		n.rotation.y = yaw_at(z) + (0.0 if k % 2 else PI) + rng.randf_range(-0.06, 0.06)   # nosed in either way, not quite square
-		var paint: Color = RoadTraffic.PAINTS[rng.randi() % RoadTraffic.PAINTS.size()]
-		var pm: StandardMaterial3D = null
-		for mi in n.find_children("*", "MeshInstance3D", true, false):
-			for i in mi.mesh.get_surface_count():
-				var m := mi.get_active_material(i) as StandardMaterial3D
-				if m and m.resource_name == "CarPaint":
-					if pm == null:
-						pm = m.duplicate()
-						pm.albedo_color = paint
-					mi.set_surface_override_material(i, pm)
-		for l in ["HeadlightL", "HeadlightR"]:
-			var hl := n.get_node_or_null(l) as Node3D
-			if hl:
-				hl.visible = false
-		n.visible = false
-		n.process_mode = Node.PROCESS_MODE_DISABLED
-		guest_cars.append(n)
+const SLOT_Z := [43.8, 46.7, 49.6]   ## where each slot meets the lane's east edge (z): three cars nosed in, first nearest the inn
+const SLOT_NOSE := 0.2               ## m clear between a parked car's nose and the lay-by's far edge
+const GUEST_CAR := preload("res://scenes/car.tscn")
 
 
-## How many cars belong in the lay-by: one for each guest past the first (the first walked up from the valley), up to 3.
-func cars_wanted() -> int:
-	var mgr := get_tree().get_first_node_in_group("guests_mgr")
-	var n: int = mgr.guests.size() if mgr else 0
-	return clampi(n - 1, 0, 3)
+## Slot k: the car's middle (on y 0) facing nose-in, square to the lane. The lay-by's far edge runs with the lane, so its
+## depth square to the lane is less than LAYBY[2]: march out until past it, then back off by the nose and half the car.
+func slot(k: int) -> Transform3D:
+	var zs: float = SLOT_Z[k]
+	var t := Vector3(cx(zs + 0.5) - cx(zs - 0.5), 0, 1.0).normalized()   # along the lane, toward the road end
+	var n := Vector3(t.z, 0, -t.x)                                        # square to it, east (into the lay-by)
+	var e := Vector3(cx(zs) + DW / 2.0, 0, zs)
+	var s := 0.0
+	while s < 8.0:
+		var p := e + n * s
+		if p.x > cx(p.z) + DW / 2.0 + LAYBY[2]:
+			break
+		s += 0.02
+	return Transform3D(Basis.looking_at(n, Vector3.UP), e + n * (s - SLOT_NOSE - GuestCar.NOSE))
 
 
-func _update_cars() -> void:
-	var want := cars_wanted()
-	var shown := guest_cars.filter(func(c): return c.visible).size()
-	if want == shown:
-		return
-	var cam := get_viewport().get_camera_3d()
-	if cam:   # swap only while nobody can see the lay-by: far off, or looking away
-		var mid := Vector3(cx(45.0) + DW / 2.0 + 1.6, 1.0, 45.0)
-		var to := mid - cam.global_position
-		if to.length() < 70.0 and (-cam.global_basis.z).dot(to.normalized()) > 0.2:
-			return
-	for k in guest_cars.size():
-		var on := k < want
-		guest_cars[k].visible = on
-		guest_cars[k].process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+## A car for guest `g` (guest.gd approach_door): their partner's, if it is just coming up the road with only them in it,
+## else a new one into the nearest free slot. `lead`: seconds until they are due to knock. Null for a late traveler on foot, with every slot taken, or off the lane.
+func ride(g: Node3D, lead := INF) -> GuestCar:
+	if g.get_meta("late", false):
+		return null   # the freezing late traveler came up through the snow on foot (night_flow.gd _add_late_guest)
+	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	var mate: Guest = mgr.story.group_mate(g) if mgr and mgr.story else null
+	var gr = g.data.get("group")
+	if mate and gr and mate.data.get("group") == gr and gr.kind != "rivals" and mate.car and is_instance_valid(mate.car) 			and mate.car.state == "drive" and mate.car.riders.size() == 1:
+		mate.car.riders.append(g)
+		return mate.car
+	var used := guest_cars.map(func(c): return c.slot)
+	for k in SLOT_Z.size():
+		if not used.has(k):
+			var c := GUEST_CAR.instantiate()
+			c.set_script(GuestCar)
+			c.name = "GuestCar%d" % k
+			c.slot = k
+			c.riders = [g]
+			add_child(c)
+			var road: Node3D = null   # the mountain road zone, if world.gd has it streamed in
+			for w in get_parent().get_children():
+				if w is World:
+					road = w.road
+			c.setup(self, k, road if lead > GuestCar.ROAD_LEAD else null)   # short of time (the tutorial's first knock): from the lane's mouth
+			guest_cars.append(c)
+			return c
+	return null
+
+
+## A new night: last night's cars are gone (Guests.clear_guests).
+func clear_cars() -> void:
+	for c in guest_cars:
+		if is_instance_valid(c):
+			c.queue_free()
+	guest_cars.clear()
+
+
+## A car already standing in slot k, doors shut, nobody in it (shots).
+func park(k: int) -> GuestCar:
+	var c := GUEST_CAR.instantiate()
+	c.set_script(GuestCar)
+	c.name = "GuestCar%d" % k
+	c.slot = k
+	add_child(c)
+	c.setup(self, k, null)
+	c.d = c.total
+	c._fade = 1.0
+	c._place(0.0)
+	for mi in c._meshes:
+		mi.transparency = 0.0
+	c.state = "parked"
+	guest_cars.append(c)
+	return c
 
 
 # ---------------------------------------------------------------- the mail
@@ -416,10 +436,6 @@ func _process(dt: float) -> void:
 		var env := mailbox.find_child("Envelope", true, false) as Node3D
 		if env:
 			env.visible = mail
-	_t += dt
-	if _t > 2.0:
-		_t = 0.0
-		_update_cars()
 
 
 ## `--inn --check`: the lane's dressing is all there and stands on the ground, off the lane, and the lights follow the sky.
@@ -454,8 +470,146 @@ func check() -> String:
 	var bad: String = drive_snow.check()
 	if bad != "":
 		return bad
+	bad = check_arrivals()
+	if bad != "":
+		return "guests' cars: " + bad
 	for k in 3:
 		var a := cx(ZA + k * 10.0)
 		if not on_lane(a, ZA + k * 10.0, 0.5):
 			return "cx() and on_lane() disagree"
 	return ""
+
+
+## `--inn --check` (guest_car.gd): stepped by hand in one frame, so nothing else runs between steps.
+## - the slots lie inside the lay-by, a door's swing apart, noses short of its far edge;
+## - with slots 1 and 2 taken, a lone guest's car comes up the lane past their tails and into slot 0 without touching
+##   them, its wheels on the ground; they stay hidden until the door is open, climb out, the door shuts behind them,
+##   they walk up the lane clear of every car and knock;
+## - a couple shares one car, both get out by their own doors and both doors shut;
+## - a car stops short of someone standing in its way, and goes on once they step aside.
+func check_arrivals() -> String:
+	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	if mgr == null:
+		return "no Guests"
+	for k in SLOT_Z.size():
+		var xf := slot(k)
+		for cx_ in [-1.0, 1.0]:
+			for cz in [-1.0, 1.0]:
+				var p := xf * Vector3(cx_ * 0.95, 0, cz * GuestCar.NOSE)
+				if cz < 0.0 and (p.z < LAYBY[0] or p.z > LAYBY[1] or p.x > cx(p.z) + DW / 2.0 + LAYBY[2]):
+					return "slot %d's nose sticks out of the lay-by at %s" % [k, p]
+				if p.x < cx(p.z) + DW / 2.0 - 0.6:
+					return "slot %d's tail reaches %.2f m into the lane" % [k, cx(p.z) + DW / 2.0 - p.x]
+		if k > 0 and xf.origin.distance_to(slot(k - 1).origin) < 3.1:
+			return "slots %d and %d are too close for a door (%.2f m)" % [k - 1, k, xf.origin.distance_to(slot(k - 1).origin)]
+	mgr.clear_guests()
+	park(1)
+	park(2)
+	var dt := 1.0 / 30.0
+	var g := mgr.add_guest(mgr.generic_guest(), 0)
+	g.knock_at = mgr.now + 56.0
+	g.approach_door(0.0)
+	var car: GuestCar = g.car
+	if car == null or car.slot != 0:
+		return "the lone guest got no car into slot 0 (%s)" % car
+	car.manual = true
+	car.ignore = get_tree().get_nodes_in_group("player_car")
+	var seen_early := false
+	var steps := 0
+	while g.state == "none" and steps < 30 * 150:
+		steps += 1
+		car.step(dt)
+		g.approach_door(dt)
+		if g.visible and not g.car_out:
+			seen_early = true
+		for c in guest_cars:
+			if c != car and _overlap(car, c, 0.15):
+				return "the arriving car touched %s at %s" % [c.name, car.global_position]
+			if g.visible and g.car_out and (c != car or car.state == "parked") and _inside(c, g.global_position, 0.12):
+				return "%s walked through %s at %s" % [g.data.name, c.name, g.global_position]
+		if car.state == "drive" and car.d > 2.0 and car.d < car.total - 2.0:
+			var gy := car.ground(car.global_position).y
+			if absf(car.global_position.y - gy) > 0.12:
+				return "the car floats or sinks (%.2f over the ground) at %s" % [car.global_position.y - gy, car.global_position]
+	if seen_early:
+		return "the guest showed before the car door was open"
+	if g.state != "knocking":
+		return "the guest never knocked (state %s, car %s, at %s after %.0f s)" % [g.state, car.state, g.global_position, steps * dt]
+	if car.state != "parked" or car._door[0] > 0.0:
+		return "the door was not shut behind them (car %s, door %.2f)" % [car.state, car._door[0]]
+	if car.global_position.distance_to(slot(0).origin) > 0.2:
+		return "the car stopped %.2f m from its slot" % car.global_position.distance_to(slot(0).origin)
+	if steps * dt > GuestCar.SPAWN_S / GuestCar.SPEED + 65.0:
+		return "the arrival took %.0f s" % (steps * dt)
+	print("guest cars: parked and knocked in %.0f s" % (steps * dt))
+	# a couple in one car
+	mgr.clear_guests()
+	var a := mgr.generic_guest()
+	var b := mgr.generic_guest()
+	a.group = {"kind": "couple", "a": a.key, "b": b.key}
+	b.group = a.group
+	var ga := mgr.add_guest(a, 0)
+	var gb := mgr.add_guest(b, 1)
+	for x in [ga, gb]:
+		x.knock_at = mgr.now + 20.0
+		x.approach_door(0.0)
+	if ga.car == null or ga.car != gb.car or guest_cars.size() != 1:
+		return "the couple did not share a car"
+	car = ga.car
+	car.manual = true
+	car.ignore = get_tree().get_nodes_in_group("player_car")
+	steps = 0
+	while (ga.state == "none" or gb.state == "none") and steps < 30 * 120:
+		steps += 1
+		car.step(dt)
+		ga.approach_door(dt)
+		gb.approach_door(dt)
+	if ga.state != "knocking" or gb.state != "knocking" or car._door[0] > 0.0 or car._door[1] > 0.0:
+		return "the couple: %s / %s, doors %.2f %.2f" % [ga.state, gb.state, car._door[0], car._door[1]]
+	if ga.global_position.distance_to(gb.global_position) < 0.5:
+		return "the couple stand in one spot at the door"
+	# someone in the way
+	mgr.clear_guests()
+	var gc := mgr.add_guest(mgr.generic_guest(), 0)
+	gc.knock_at = mgr.now + 20.0
+	gc.approach_door(0.0)
+	car = gc.car
+	if guest_cars.size() != 1:
+		return "one guest, %d cars" % guest_cars.size()
+	car.manual = true
+	car.ignore = get_tree().get_nodes_in_group("player_car")
+	for i in 60:
+		car.step(dt)
+	var stand := car.at(car.d + GuestCar.NOSE + 6.0)
+	var walker := mgr.add_guest(mgr.generic_guest(), 1)   # someone on foot standing in its way
+	walker.visible = true
+	walker.global_position = stand
+	for i in 30 * 6:
+		car.step(dt)
+	var nose := car.at(car.d + GuestCar.NOSE)
+	var gap := Vector2(nose.x - stand.x, nose.z - stand.z).length()
+	if car.v > 0.05 or gap < 1.0:
+		return "it did not stop for someone in its way (speed %.2f, %.2f m off)" % [car.v, gap]
+	walker.global_position = Vector3(0, 0, 0)   # steps aside (indoors)
+	var d0 := car.d
+	for i in 30 * 3:
+		car.step(dt)
+	if car.d - d0 < 1.0:
+		return "it did not go on once the way was clear (state %s, v %.2f, blocked %.1f, at %s, d %.1f/%.1f)" % [car.state, car.v, car.blocked(), car.global_position, car.d, car.total]
+	mgr.clear_guests()
+	return ""
+
+
+## Would car `a` (its body, plus `m`) touch car `b`?
+func _overlap(a: Node3D, b: Node3D, m: float) -> bool:
+	for sx in [-1.0, 0.0, 1.0]:
+		for sz in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			if _inside(b, a.global_transform * Vector3(sx * 0.95, 0, sz * GuestCar.NOSE), m):
+				return true
+	return false
+
+
+func _inside(c: Node3D, p: Vector3, m: float) -> bool:
+	var l := c.to_local(p)
+	return absf(l.x) < 0.95 + m and absf(l.z) < GuestCar.NOSE + m
+
