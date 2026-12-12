@@ -236,7 +236,7 @@ def drift(x, z):
     wu = np.where(u < 0, DR[:, 2], DR[:, 2] * .35)
     return float((DR[:, 4] * np.exp(-(u / wu) ** 2 - (v / DR[:, 3]) ** 2)).max())
 # rock cuts: where the road is cut into the hillside on the right, a dark stacked-rock face with icicles off its lip
-CUTS = [(60.0, 92.0), (170.0, 188.0), (318.0, 338.0), (462.0, 478.0)]
+CUTS = [(46.0, 101.0), (170.0, 188.0), (318.0, 338.0), (462.0, 478.0)]   # the first runs on to Pine Hollow's mouth (s 110)
 def cutk(s): return max(float(sm(a - 3, a + 4, s) * sm(b + 3, b - 4, s)) for a, b in CUTS)
 CUT_H = 3.2
 def height_at(x, z):
@@ -250,7 +250,7 @@ def height_at(x, z):
     out = abs(lat) - edge
     wob = .55 * math.sin(x * .09 + z * .05) * sm(2, 12, out) + .35 * math.sin(z * .13 - x * .07) * sm(2, 12, out)
     hill = .35 * sm(0, 3, out) + .09 * out + wob
-    if lat > 0: hill += cutk(s) * CUT_H * float(sm(-.3, 2.6, out))   # a rock cut: the bank stands up behind its face
+    if lat > 0: hill += cutk(s) * CUT_H * float(sm(1.4, 2.4, out))   # a rock cut: the bank stands up behind its face's top (about wR + 4.2), low under the face itself
     if lat < 0:
         w = railw(s)
         drop = -min(out, 6) * .55 + .03 * max(out - 6, 0)
@@ -727,32 +727,103 @@ for s in np.arange(18, LEN - 30, 15.0):
 objs += [mesh_of('Look_markers', mv_, mf_, LOGW), mesh_of('Look_markertips', rv_, rf_, RED)]
 # rock cuts: the hill is cut back on the right (height_at raises it behind); a faceted face of stacked blocks in two greys,
 # a snow cornice on its lip and icicles hanging off it
-fv, ff, gv, gf, nv, nf, iv, if_ = [], [], [], [], [], [], [], []
+# where the driveway meets the road: the drive's packed snow (DriveSnow, its own material and look) runs on over the first
+# metres of asphalt and wears out unevenly, thinnest in the wheel paths, with a few loose patches past it; no straight edge
+DSN = mat('DriveSnow', 0xDCE1E8, .92)
+jv, jf = [], []
+def _surf(s, lat):   # the asphalt's height s m along, lat m right of the centre (flat across, straight between samples)
+    i = min(int(s), len(S) - 2); f_ = s - i
+    return float(C[i, 2] * (1 - f_) + C[i + 1, 2] * f_)
+def _gp(s, lat, dz):
+    i = min(int(s), len(S) - 2); f_ = s - i
+    c = C[i, :2] * (1 - f_) + C[i + 1, :2] * f_; r = R[i] * (1 - f_) + R[i + 1] * f_
+    g = c + r / np.linalg.norm(r) * lat; return B(g[0], g[1], _surf(s, lat) + dz)
+lats = np.arange(-wL(0.0) - .2, wR(0.0) + .21, .25)
+ends = []
+for lat in lats:   # how far the snow reaches in each lane of the strip
+    L_ = 7.0 + 5.0 * float(vnoise(np.array(lat * 1.3), np.array(.5), 61)) + 1.2 * float(vnoise(np.array(lat * 4.1), np.array(2.5), 63))
+    L_ -= 3.5 * math.exp(-((abs(lat) - 1.35) / .45) ** 2)   # the wheel paths wear through first
+    ends.append(max(L_, 1.5))
+for c in range(len(lats) - 1):
+    L0, L1 = ends[c], ends[c + 1]; n_ = int(max(L0, L1) / .5) + 1
+    for k in range(n_):
+        sa, sb = k * .5, (k + 1) * .5
+        a0, a1 = min(sa, L0), min(sa, L1); b0, b1 = min(sb, L0), min(sb, L1)   # each side stops at its own reach: a slanted end
+        if a0 >= L0 and a1 >= L1: break
+        th = lambda s_, L: .014 * max(1 - s_ / L, 0) ** .6 + .003   # thins toward its end
+        q = [_gp(a0, lats[c], th(a0, L0)), _gp(a1, lats[c + 1], th(a1, L1)), _gp(b1, lats[c + 1], th(b1, L1)), _gp(b0, lats[c], th(b0, L0))]
+        n = len(jv); jv.extend(q); jf.append((n, n + 1, n + 2, n + 3))
+jr = random.Random(65)
+for _ in range(16):   # loose patches past the strip: flat, irregular, out of the wheel paths
+    s0 = jr.uniform(8, 20); lat0 = jr.choice([-1, 1]) * jr.uniform(0, 2.4)
+    if abs(abs(lat0) - 1.35) < .45: continue
+    rad = jr.uniform(.25, .7) * (1.2 - (s0 - 8) / 20); n = len(jv)
+    for k in range(9):
+        a_ = k / 9 * math.tau; rr = rad * jr.uniform(.6, 1.1)
+        jv.append(_gp(s0 + math.cos(a_) * rr, lat0 + math.sin(a_) * rr * 1.4, .006))
+    jf.append(tuple(range(n, n + 9)))
+objs.append(mesh_of('Look_drivejoin', jv, jf, DSN))
+fv, ff, fuv, gv, gf, nv, nf, iv, if_ = [], [], [], [], [], [], [], [], []
+NB = 6   # beds up the face; each is three rows of the grid, and its bench (the step back onto the next) a fourth
+NR = NB * 3
 for a, b in CUTS:
     grid = []
-    for s in np.arange(a - 2, b + 2.01, 1.5):
-        i = min(int(s), len(S) - 1); hc = cutk(s) * CUT_H
-        col = []
-        for r in range(5):
-            t = r / 4; lat = wR(s) + 2.3 + t * 2.3 - (prng.uniform(0, .35) if 0 < r < 4 else 0)
-            g = C[i, :2] + R[i] * lat
-            col.append(Vector(B(g[0], g[1], C[i, 2] - .15 + t * (hc + .25) + (prng.uniform(-.15, .15) if 0 < r < 4 else 0))))
-        grid.append(col)
-        if hc > .8:   # the lip: a lumpy cornice, icicles under it
-            g = C[i, :2] + R[i] * (wR(s) + 4.5)
-            lump(nv, nf, B(g[0], g[1], C[i, 2] + hc + .12), .5, prng, .4)
-            for k in range(3):
+    for s in np.arange(a - 2, b + 2.01, .6):
+        i = min(int(s), len(S) - 1); f_ = s - int(s); j_ = min(i + 1, len(S) - 1)
+        cc = C[i] * (1 - f_) + C[j_] * f_; rr = R[i] * (1 - f_) + R[j_] * f_; rr /= np.linalg.norm(rr)   # between samples: no kinks
+        hc = cutk(s) * CUT_H; H = hc + .25
+        th = np.array([1 + .45 * (float(vnoise(np.array(s / 5.0), np.array(k * 1.9), 41)) - .5) for k in range(NB)]); th *= H / th.sum()
+        dep = [.12 + .32 * float(vnoise(np.array(s / 4.0), np.array(k * 1.7), 43)) + .06 * float(vnoise(np.array(s / 1.1), np.array(k * 2.3), 47))
+               for k in range(NB)]
+        dep = [d * float(sm(.3, 1.2, hc)) for d in dep]   # where the cut fades out, so do its benches
+        col, z0, back = [], -.15, 0.0
+        for k in range(NB):   # a bed: its foot, its middle, just under its top (leaning back a little), then the bench
+            for fz, lean in ((0.0, 0.0), (.5, .06), (.93, .1)):
+                g = cc[:2] + rr * (wR(s) + 2.3 + back + lean); col.append(Vector(B(g[0], g[1], cc[2] + z0 + th[k] * fz)))
+            back += .1 + (dep[k] if k < NB - 1 else 0.0); z0 += th[k]
+        g = cc[:2] + rr * (wR(s) + 2.3 + back); col.append(Vector(B(g[0], g[1], cc[2] + z0)))   # the top edge
+        lat = wR(s) + 2.3 + back
+        grid.append((col, s))
+        if hc > .8 and int(round(s / .6)) % 3 == 0:   # the lip, every 1.8 m: a lumpy cornice, icicles under it
+            g = cc[:2] + rr * (lat + .2)
+            lump(nv, nf, B(g[0], g[1], cc[2] + hc + .12), .5, prng, .4)
+            for k2 in range(3):
                 if prng.random() < .35: continue
-                gi = C[i, :2] + R[i] * (wR(s) + 4.4) + T[i] * ((k - 1) * .45 + prng.uniform(-.1, .1))
-                top = Vector(B(gi[0], gi[1], C[i, 2] + hc + .05))
+                gi = cc[:2] + rr * (lat + .05) + T[i] * ((k2 - 1) * .45 + prng.uniform(-.1, .1))
+                top = Vector(B(gi[0], gi[1], cc[2] + hc + .05))
                 rod(iv, if_, top, top - Vector((0, 0, prng.uniform(.25, .8))), .045, .004, 4)
     for c in range(len(grid) - 1):
-        for r in range(4):
-            vv, ffl = (gv, gf) if prng.random() < .45 else (fv, ff)
-            for tri in ((grid[c][r], grid[c][r + 1], grid[c + 1][r + 1]), (grid[c][r], grid[c + 1][r + 1], grid[c + 1][r])):
-                n = len(vv); vv.extend(tuple(p) for p in tri); ffl.append((n, n + 1, n + 2))
-objs += [mesh_of('Road_rockcut', fv, ff, ROCKC), mesh_of('Road_rockcutdark', gv, gf, ROCKCD), mesh_of('Road_cutsnow', nv, nf, SNOW),
-         mesh_of('Look_icicles', iv, if_, ICICLE)]
+        (c0, s0), (c1, s1) = grid[c], grid[c + 1]
+        for r in range(NR):
+            bench = r % 3 == 2 and r < NR - 1   # from just under a bed's top back onto the next bed's foot: a ledge
+            for tri, ss in (((c0[r], c0[r + 1], c1[r + 1]), (s0, s0, s1)), ((c0[r], c1[r + 1], c1[r]), (s0, s1, s1))):
+                if bench:   # snow lies on every ledge, a soft uneven layer over the rock
+                    n = len(nv); nv.extend(tuple(p + Vector((0, 0, .06 + .03 * math.sin(p.x * 2.1 + p.y * 1.3)))) for p in tri); nf.append((n, n + 1, n + 2))
+                n = len(fv); fv.extend(tuple(p) for p in tri); ff.append((n, n + 1, n + 2))
+                fuv.extend((sv / 3.0, p.z / 3.0) for sv, p in zip(ss, tri))   # the rock texture along the face
+# the cut's rock: po_textures.py's layered rock face (albedo, roughness, normal), u along the road, v up
+sys.path.insert(0, HERE); import po_textures as _pt
+def _rock_mat():
+    a_, r_, nrm, _tile = _pt.make('CutRock'); n_ = a_.shape[0]
+    def img(nm, rgb, data):
+        im = bpy.data.images.new(nm, n_, n_, alpha=False, is_data=data)
+        if data: im.colorspace_settings.name = 'Non-Color'
+        px = np.ones((n_, n_, 4), np.float32); px[..., :3] = rgb
+        im.pixels.foreach_set(px.ravel()); im.update(); im.file_format = 'WEBP'; im.pack(); return im
+    m = bpy.data.materials.new('CutRockTex'); m.use_nodes = True; nt = m.node_tree
+    bsdf = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
+    ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = img('CutRockAlbedo', a_, False)
+    tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = img('CutRockRough', r_[..., None].repeat(3, -1), True)
+    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img('CutRockNormal', nrm, True)
+    sep = nt.nodes.new('ShaderNodeSeparateColor'); nmap = nt.nodes.new('ShaderNodeNormalMap')
+    nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color'])
+    nt.links.new(tr.outputs['Color'], sep.inputs['Color']); nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
+    nt.links.new(tn.outputs['Color'], nmap.inputs['Color']); nt.links.new(nmap.outputs['Normal'], bsdf.inputs['Normal'])
+    return m
+rc = mesh_of('Road_rockcut', fv, ff, _rock_mat())
+lay = rc.data.uv_layers.new(name='UVMap')
+for lp in rc.data.loops: lay.data[lp.index].uv = fuv[lp.vertex_index]
+objs += [rc, mesh_of('Road_rockcutdark', gv, gf, ROCKCD), mesh_of('Road_cutsnow', nv, nf, SNOW), mesh_of('Look_icicles', iv, if_, ICICLE)]
 # telephone poles with sagging wires along the right side, up on the bank (looks only)
 POLES = []
 for s in np.arange(30, LEN - 26, 34.0):
