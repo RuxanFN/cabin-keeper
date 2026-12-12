@@ -59,11 +59,17 @@ func _build_scroll() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
 	UiStyle.amber_scroll(_scroll)
-	add_child(_scroll)
+	# the scroll clips the picked row's flame: the title hangs it left of the column, so rows line up with the tabs
+	var inset := 8 if gm else 26
+	var hang := MarginContainer.new()
+	hang.add_theme_constant_override("margin_left", 0 if gm else -inset)
+	hang.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
+	hang.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hang.add_child(_scroll)
+	add_child(hang)
 	var pad := MarginContainer.new()   # room for the picked row's flame, which the scroll would clip
-	pad.add_theme_constant_override("margin_left", 8)
+	pad.add_theme_constant_override("margin_left", inset)
 	pad.add_theme_constant_override("margin_right", 8)
 	pad.mouse_filter = Control.MOUSE_FILTER_PASS
 	_scroll.add_child(pad)
@@ -77,7 +83,7 @@ func _process(_dt: float) -> void:
 	if not is_visible_in_tree():
 		return
 	var top := 0.0 if gm else global_position.y   # the pause column is centred, so it has no fixed top
-	var other := _scroll.position.y + _back_btn.size.y + get_theme_constant("separation") + (32.0 if gm else 8.0)
+	var other := (_scroll.get_parent() as Control).position.y + _back_btn.size.y + get_theme_constant("separation") + (32.0 if gm else 8.0)
 	var h := minf((_scroll.get_child(0) as Control).get_combined_minimum_size().y, maxf(get_viewport_rect().size.y - top - other, 120.0))
 	_scroll.custom_minimum_size.y = floorf(h)
 
@@ -171,7 +177,7 @@ func _build_pane(t: Array) -> void:
 		kl.columns = 4
 		kl.add_theme_constant_override("h_separation", 12)
 		kl.add_theme_constant_override("v_separation", roundi(_u * 0.62))
-		kl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		kl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
 		kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var mt := Control.new()   # margin: 1u 0 0
 		mt.custom_minimum_size = Vector2(0, _u * 1.0)
@@ -196,7 +202,7 @@ func _build_pane(t: Array) -> void:
 		var rep := MenuBtn.quiet("Replay the tutorial")
 		rep.gm = gm
 		rep.set_meta("small", "Learn the ropes again on your next night")
-		rep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		rep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
 		rep.pressed.connect(func(): replay_tutorial.emit())
 		pane.add_child(rep)
 		_add_small(rep, "Learn the ropes again on your next night")
@@ -240,7 +246,7 @@ func _slider_row(key: String) -> Control:
 	var holder := MarginContainer.new()
 	holder.add_theme_constant_override("margin_top", roundi(_u * 0.45))
 	holder.add_theme_constant_override("margin_bottom", roundi(_u * 0.45))
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var r := _row_shell(def[0])
 	holder.add_child(r)
@@ -291,7 +297,7 @@ func _toggle_row(label: String, getter: Callable, setter: Callable) -> Control:
 	var holder := MarginContainer.new()
 	holder.add_theme_constant_override("margin_top", roundi(_u * 0.45))
 	holder.add_theme_constant_override("margin_bottom", roundi(_u * 0.45))
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var r := _row_shell(label)
 	holder.add_child(r)
