@@ -19,7 +19,7 @@ uniform float band = 0.0;
 uniform float band_lo = 0.0;
 uniform float band_hi = 1.0;
 // massif > 0: a range of 3D mountains. Snow on the faces that look up, bare rock on the steep ones, under a jagged snow line
-// (snow_line, world height, with noise); no night fog, only a thin haze low at the feet (foot_lo..foot_hi) and a fixed
+// (snow_line, world height, with noise); no night fog, only a light haze per ring (far_tint; foot_lo..foot_hi are unused now) and a fixed
 // aerial-perspective tint toward the sky's horizon colour (far_tint, the far rings).
 uniform float massif = 0.0;
 uniform vec3 snow_col : source_color = vec3(0.95, 0.97, 1.0);
@@ -117,11 +117,8 @@ void fragment() {
 		float air = clamp(length(VERTEX) / 2600.0, 0.0, 1.0) * (0.25 + far_tint);
 		vec3 cool = mix(fogc, vec3(0.62, 0.7, 0.92), 0.35 * gold);
 		ALBEDO = mix(ALBEDO, cool * (0.55 + 0.3 * clamp(mc.g, 0.0, 1.0)), clamp(air * 0.7, 0.0, 0.5));
-		EMISSION += vec3(1.0, 0.55, 0.28) * (pow(sd, 4.0) * 0.18 + pow(sd, 16.0) * 0.25) * gold * snow * (0.4 + 0.6 * clamp(wf.y + 0.3, 0.0, 1.0)) * 0.6;
-		float feet = 1.0 - smoothstep(foot_lo, foot_hi, wp.y + (vnoise(wp.xz * 0.02) - 0.5) * (foot_hi - foot_lo) * 0.5);
-		float valley = gully * (1.0 - smoothstep(foot_hi * 0.6, foot_hi * 1.6, wp.y)) * 0.35;   // haze pools in the low gullies
-		float ht = clamp(mc.g * 1.4, 0.0, 1.0);   // the upper slopes never fog over fully, so far ranges keep their facets and snow
-		FOG = vec4(fogc, min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) * 0.65 + far_tint, 0.62 + 0.38 * (1.0 - ht)));   // lighter: the feet misted over too much   // feet melt into the near fog
+		EMISSION += vec3(1.0, 0.55, 0.28) * (pow(sd, 4.0) * 0.18 + pow(sd, 16.0) * 0.25) * gold * snow * (0.4 + 0.6 * clamp(wf.y + 0.3, 0.0, 1.0)) * 0.2;
+		FOG = vec4(fogc, far_tint * 0.35);   // only a light haze per ring: the fogged feet read as a glowing wall (Kevin, 2026-12-11)
 	} else {
 		ALBEDO = albedo.rgb;
 		if (facet > 0.0) {   // facets keep their shape in shade too: tops and one side a little paler
@@ -143,7 +140,8 @@ void light() {
 	float ramp = massif > 0.0 ? smoothstep(-0.12, 0.42, nl) : smoothstep(-0.05, 0.3, nl);   // massif: a gentler terminator
 	float k = (facet > 0.0 || massif > 0.0) ? mix(lo, 1.0, ramp) : max(nl, 0.0);
 	vec3 tint = massif > 0.0 ? mix(vec3(0.62, 0.76, 1.16), vec3(1.0), ramp) : vec3(1.0);   // cool blue in the shade
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * k * tint / PI;
+	float dim = massif > 0.0 ? 1.0 - 0.35 * clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0) : 1.0;   // the low sun lit the ranges too hot
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * k * tint * dim / PI;
 	if (massif > 0.0) {   // a soft sheen on the snow faces turned to the moon (or sun): crisp highlights on the lit flanks
 		float sh = pow(clamp(dot(reflect(-LIGHT, NORMAL), VIEW), 0.0, 1.0), 6.0) * smoothstep(0.1, 0.5, nl);
 		SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * sh * sw * 0.08;

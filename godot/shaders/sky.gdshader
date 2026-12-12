@@ -195,9 +195,9 @@ void sky() {
 		vec3 moonC = vec3(0.1, 0.11, 0.18) * (0.35 + 0.65 * illum) * smoothstep(-0.05, 0.1, uMoon.y);
 		vec3 L = mix(uMoon, uSun, day);   // the light swings from moon to sun with no jump
 		vec3 Lcol = mix(moonC, sunC * 1.05, day);
-		vec3 shade = mix(vec3(0.018, 0.018, 0.04), shadeDay, day);
-		vec3 amb = mix(skyA * 1.3 + vec3(0.008, 0.008, 0.02), skyA * 1.15 + uGlow * 0.25, day) * (1.0 - uCloud * 0.35);
-		vec4 cl = clouds(v, normalize(L), Lcol, shade, amb, uTimeS, mix(0.75, 1.0, day), fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))));   // even dither, no clumpy grain
+		vec3 shade = mix(skyA, shadeDay, day);   // at night the clouds take the sky's own colour: no dark outline
+		vec3 amb = mix(skyA * 1.1, skyA * 1.15 + uGlow * 0.25, day) * (1.0 - uCloud * 0.35);
+		vec4 cl = clouds(v, normalize(L), Lcol, shade, amb, uTimeS, mix(0.3, 1.0, day), fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))));   // even dither, no clumpy grain
 		col = col * (1.0 - cl.a) + cl.rgb;
 		COLOR = col;
 	}
