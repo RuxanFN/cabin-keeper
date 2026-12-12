@@ -252,7 +252,7 @@ func _ready() -> void:
 	add_child(LakeSink.new(self))   # drive into the valley lake: the car sinks, then it is back on the lane (lake_sink.gd)
 	add_child(PeakLife.new(self, VALLEY))   # cloud caps, spindrift, valley mist, far lights, the odd avalanche (peak_life.gd)
 	# no RoadPatches (road_patches.gd): Kevin wants the road clear, no ice, slush or puddles (2026-12-10)
-	NightSky.drive_fog = DRIVE_FOG   # sky.gd eases into it with the distance from the inn
+	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
 
 ## The town street's baked asphalt (build_town.py) on the road surface (build_road.py gives it the same UVs).
@@ -269,7 +269,7 @@ static func _asphalt() -> StandardMaterial3D:
 
 
 func _exit_tree() -> void:
-	NightSky.drive_fog = Vector2.ONE
+	RenderingServer.global_shader_parameter_set("ck_fog_drive", Vector2.ONE)
 
 
 ## The centreline, the bays and where the town goes, from the model's empties (zone space: the zone sits at the origin).
