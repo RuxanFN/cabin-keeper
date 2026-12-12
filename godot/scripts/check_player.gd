@@ -29,7 +29,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if shown.size():
 		return "keeper body: %d pieces above the legs are drawn for your own eyes (%s), built in a hidden scene" % [shown.size(), shown[0]]
 	# the look ray beats the nearest: two prompts, the aimed one is farther from the keeper
-	player.global_position = Vector3(-11, 0.4, 8.0)
+	player.global_position = Vector3(-11, 0.4, 9.8)
 	player.rotation.y = 0.0
 	player.cam.rotation.x = 0.0
 	await get_tree().physics_frame

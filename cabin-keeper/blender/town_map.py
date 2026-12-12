@@ -4,8 +4,8 @@
 # a stone bridge to the market square (flagstones, gazebo, cocoa stalls, the big pine), with the town hall on its north
 # side. Lanes curve off it: Maple Lane loops west through the houses and over a covered bridge, Falls Lane climbs to the
 # overlook by the falls and the mill, Church Lane runs east to the chapel, Lake Lane south to the docks and boathouse.
-# Every building has an outside only (no rooms): houses, bakery, diner, library, town hall, chapel, mill and
-# boathouse. The coffee shop and the diner are walk-in (cafe_bld, diner_bld). The post office (post_office.py), grocery, hardware store, record shop and the inn for sale keep their own
+# Every building has an outside only (no rooms): houses, library, town hall, chapel, mill and boathouse. The coffee
+# shop, the bakery, the grocery and the diner are walk-in (cafe_bld, bakery_bld, grocery_bld, diner_bld). The post office (post_office.py), hardware store, record shop and the inn for sale keep their own
 # models and scenes; this places them.
 #
 # Coordinates: Godot street-local (x east along the street, z south; the street's centre is the origin), converted to
@@ -76,7 +76,7 @@ def pdist(Q, P):
         m = d < best; best[m] = d[m]; bi[m] = i
     return best, bi
 
-SPK = 3.4   # build_town.py PK: the street's parking lane each side, so its kerb is at 6.6 (back to 3.2 over its last 4 m)
+SPK = 5.2   # build_town.py PK: the street's parking lane each side, so its kerb is at 8.4 (back to 3.2 over its last 4 m)
 def st_ke(px):   # build_town.py ke: |z| of the street's kerb face, the parking lane narrowing away over its last 4 m
     x_ = np.clip(np.asarray(px, float), -20.0, 20.0); e = np.clip(np.minimum(x_ + 20.0, 20.0 - x_) / 4.0, 0, 1); return 3.2 + SPK * e * e * (3 - 2 * e)
 def street_sd(px, pz, out):   # signed distance to the street's band out to `out` past its kerb face (negative inside), x up to 20.2
@@ -361,18 +361,11 @@ for f_ in me_.polygons:
         if max(us) - min(us) > L2 / 2: uv_ = [(u + L2 if u < L2 / 2 else u, v) for u, v in uv_]   # across a closed kerb's seam
     for li, k, (u, v) in zip(f_.loop_indices, vs, uv_): uvl.data[li].uv = (u, v + (me_.vertices[k].co.z < 0) * .02)
 put(o, gr)
-# Main Street's centre dashes, clean and even
-pv, pf = [], []
+# Main Street's centre line is drawn with every road's below (lane paint and traffic control); its old dashes' random
+# draws stay, so everything placed after keeps its looks
 for k in np.arange(3.0, MAIN.S[-1] - 4, 2.9):
     if MAIN.clip['bridge'][0] - 1 < k < MAIN.clip['bridge'][1] + 1: continue
-    i0 = int(k);
-    for t0 in np.arange(0, 1.4, .35):
-        rt.random()   # still drawn, so everything placed after keeps its old random looks
-        i = min(len(MAIN.P) - 2, i0 + int(t0)); fr = t0 - int(t0)
-        p0 = MAIN.P[i] + (MAIN.P[i + 1] - MAIN.P[i]) * fr; p1 = p0 + MAIN.T[i] * .35; nn = MAIN.N[i] * .055
-        h = MAIN.height(i, 0) + .004; n = len(pv)
-        pv += [BL(*(p0 - nn), h), BL(*(p1 - nn), h), BL(*(p1 + nn), h), BL(*(p0 + nn), h)]; pf.append((n, n + 3, n + 2, n + 1))
-put(poly('DashMain', pv, pf, DASH), gr)
+    for t0 in np.arange(0, 1.4, .35): rt.random()
 
 
 # ---------------------------------------------------------------- the square and the flagstone rounds
@@ -725,6 +718,7 @@ def icicles(v, f, pts, r_):
 def join_children(g, name):
     # ceilings stay their own meshes: audio.gd and npc_prints.gd tell "indoors" by a collider named ...Ceiling overhead
     ms = [o for o in g.children_recursive if o.type == 'MESH' and 'Ceiling' not in o.name]
+    bpy.context.view_layer.update()   # join reads world matrices; the town's parent_keep no longer refreshes them
     bpy.ops.object.select_all(action='DESELECT')
     for o in ms: o.select_set(True)
     bpy.context.view_layer.objects.active = ms[0]; bpy.ops.object.join()
@@ -736,6 +730,8 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, 
         shutters=None, kind=None, sh=2.8, pitch=36, lap_on=True, dx=0.0, wins=None, side_wins=True, sign=None, seed=1, solid_h=None):
     if kind == 'diner': return diner_bld(key, front, f, w, d, seed)
     if kind == 'cafe': return cafe_bld(key, front, f, w, d, seed)
+    if kind == 'bakery': return bakery_bld(key, front, f, w, d, seed)
+    if kind == 'grocery': return grocery_bld(key, front, f, w, d, seed)
     r_ = _r.Random(seed)
     g = frame('Bld_' + key, bd)
     SID = mat('Sid%06X' % siding, siding, .8); TR = mat('Trim%06X' % trim, trim, .7); RF = mat('Roof%06X' % roofc, roofc, .85)
@@ -884,21 +880,6 @@ def bulbs_along(g, x0, x1, y, z, sag=.15, n=12, cols=(0, 1, 2, 3)):
     for k in range(n):
         t = (k + .5) / n; Bk.setdefault(cols[k % len(cols)], Mesher()).box((x0 + (x1 - x0) * t, y, z - sag * math.sin(math.pi * t)), (.05, .05, .07))
     for k, m_ in Bk.items(): m_.out('Bulbs', BULBS[k], g)
-def k_bakery(g, w, d, H, rz, TR, SID, RF, r_):
-    bx = -1.9   # a bay window on the left, its own little roof under snow
-    put(box('BayBase', (2.3, .7, .75), (bx, -.35, FND + .2), SID), g)
-    put(box('BayGlass', (2.1, .62, 1.3), (bx, -.38, FND + 1.25), WLIT), g)
-    M = Mesher()
-    for xx in (bx - 1.08, bx - .36, bx + .36, bx + 1.08): M.box((xx, -.7, FND + 1.25), (.07, .07, 1.35))
-    M.box((bx, -.72, FND + .58), (2.3, .1, .08)); M.box((bx, -.72, FND + 1.92), (2.3, .1, .1))
-    M.out('BayFrame', TR, g)
-    put(box('BayRoof', (2.5, .95, .1), (bx, -.38, FND + 2.1), RF, rot=(-.35, 0, 0)), g)
-    put(box('BayRoofSnow', (2.45, .85, .08), (bx, -.38, FND + 2.18), SNOW, rot=(-.35, 0, 0)), g)
-    awning(g, .9, 3.4, FND + 2.55, 0xC77B8A, n=6, depth=.8)
-    put(torus('Pretzel', .14, .035, (-.95, -.22, FND + 3.0), mat('Crust', 0x9A5A2E, .7), rot=(math.pi / 2, 0, 0), seg=12, ring=4), g)
-    for sx in (-1, 1): put(torus('PretzelLoop', .08, .03, (-.95 + sx * .07, -.22, FND + 3.03), mat('Crust', 0x9A5A2E, .7), rot=(math.pi / 2, 0, 0), seg=10, ring=4), g)
-    put(box('BreadCrate', (.6, .4, .35), (2.6, -.9, .18), mat('Crate', 0xA77A4E, .8)), g)
-    for k in range(3): put(cone('Loaf', .09, .07, .4, (2.45 + k * .15, -.9, .45), mat('Crust', 0x9A5A2E, .7), verts=8, rot=(math.pi / 2, 0, 0)), g)
 def k_post(g, w, d, H, rz, TR, SID, RF, r_):
     M = Mesher()   # white quoins and a cornice on the brick
     for sx in (-1, 1):
@@ -1011,7 +992,7 @@ def k_boathouse(g, w, d, H, rz, TR, SID, RF, r_):
     for k in range(9): P.box((0, -.3 - k * .32, FND - .05), (3.0, .28, .08))
     for sx in (-1, 1): P.box((sx * 1.35, -1.7, -.3), (.16, .16, 1.2))
     P.out('BoatDock', mat('DockWood', 0x8A6A4E, .85), g)
-KINDS = {'bakery': k_bakery, 'post': k_post, 'library': k_library, 'townhall': k_townhall,
+KINDS = {'post': k_post, 'library': k_library, 'townhall': k_townhall,
          'chapel': k_chapel, 'mill': k_mill, 'boathouse': k_boathouse}
 
 
@@ -1995,12 +1976,702 @@ def cafe_bld(key, front, f, w, d, seed=1):
     empty('ShopLight', (CAFE_X, 3.0, CH - .5), root); empty('Shopkeeper', (CAFE_X, 5.75, FL), root)
     return g
 
+# ---------------------------------------------------------------- the bakery: walk-in, like the coffee shop (Christian, 2026-12-10)
+BAKE_X = 290   # its model's spot in the blend (Town_bakery, shop_bakery.tscn)
+def bakery_bld(key, front, f, w, d, seed=1):
+    """A two-storey false-front bakery in cream clapboard with rose trim: a glazed bay window full of bread on the left
+    under its own little roof, a panelled rose door under a transom, a sash window with gold FRESH BREAD lettering under a
+    striped awning, BAKERY on the name board, two lit upstairs windows with window boxes, a pediment, a gilt pretzel hung
+    from an iron bracket, a bread crate and a chalk board out front. Inside: terracotta and cream tiles, rose beadboard
+    under cream plaster, a beamed ceiling with enamel pendants, a long counter with a glass case of pastries, a cake on a
+    stand and the register; behind it 2 m of floor for the baker, then a brick bread oven glowing on the back wall with
+    racks of loaves either side; a chalk menu, a little table by the window and flour sacks in the corner."""
+    g = empty('BakeBody', (0, 0, 0)); r_ = _r.Random(seed)
+    SID, TRM, SASH = mat('BakeSiding', 0xEDE0C6, .8), mat('BakeTrim', 0xC2707E, .7), mat('BakeSash', 0xF6F1E6, .6)
+    DOORW, OAK, TOP = mat('BakeDoor', 0x9A4656, .6), mat('BakeOak', 0x6E4A30, .6), mat('BakeTop', 0xEDE6DA, .35)
+    WALL, BEAD, BEAM = mat('BakeWall', 0xF1E6CE, .8), mat('BakeBead', 0xC98490, .7), mat('BakeBeam', 0x5A3C26, .7)
+    TILE_T, TILE_C, GROUT = mat('BakeTileT', 0xB0603E, .6), mat('BakeTileC', 0xEADFC8, .5), mat('BakeGrout', 0x8E8678, .9)
+    BRICK, BRICKD, MORT = mat('BakeBrick', 0x9A4A34, .85), mat('BakeBrickDark', 0x6A3020, .85), mat('BakeMortar', 0xB8AE9C, .95)
+    CHALK, CHALKL, IRON = mat('BakeChalk', 0x2B2E2C, .9), mat('ChalkLines', 0xE8E2D4, .9), mat('BakeIron', 0x1E1D1C, .5)
+    GILT, ROOFM = metal('BakeGilt', 0xD9A93E, .3), mat('BakeRoof', 0x3A3634, .85)
+    GLASS = mat('ClearGlass', 0xCFE3EA, .05)   # shop.gd makes it see-through
+    EMBER, SHADEM, BULB = glow('OvenEmber', 0xFF7A2A, 3.0, .4), mat('BakeShade', 0xF2ECDF, .35), glow('BakeBulb', 0xFFE2B0, 2.4, .3)
+    CRUST, CRUSTD, CRUSTL = mat('BakeCrust', 0xC98A44, .7), mat('BakeCrustDark', 0x8E5226, .7), mat('BakeCrustLight', 0xE2B46A, .7)
+    ICING, CHERRY, CREAM = mat('BakeIcing', 0xF8F2EA, .4), mat('BakeCherry', 0xA8142A, .3), mat('BakeCream', 0xF3D9DE, .5)
+    SACK, PAPERB = mat('BakeSack', 0xD9CBA8, .95), mat('BakeBag', 0xC9A97A, .9)
+    def cyl(name, r, h, at, m, verts=12, rot=(0, 0, 0), r2=None, parent=None):
+        return put(cone(name, r, r if r2 is None else r2, h, at, m, verts=verts, rot=rot), parent or g)
+    X2, T, FL = w / 2, .16, FND
+    CH, RF, FH = FL + 3.0, FL + 3.4, FL + 5.2   # ceiling, flat roof, the false front's top (a pediment above it)
+    IX, IY0, IY1 = X2 - T, T, d - T
+    BAY = (-X2 + .5, -.95, FL + .75, FL + 2.35)            # the front's openings (x0, x1, z0, z1)
+    DR = (-.55, .45, FL, FL + 2.15); TRAN = (DR[0], DR[1], FL + 2.22, FL + 2.45)
+    RW = (.95, X2 - .5, FL + .8, FL + 2.4)
+    HOLES = [BAY, (DR[0], DR[1], FL, TRAN[3]), RW]
+    def holed(M, y0, y1, x0, x1, z0, z1, holes):
+        """A wall along x between y0 and y1, from x0 to x1 and z0 to z1, with rectangular holes (x0, x1, z0, z1)."""
+        hs = sorted(h for h in holes if h[1] > x0 and h[0] < x1 and h[3] > z0 and h[2] < z1)
+        xs = [x0] + [c for h in hs for c in (max(h[0], x0), min(h[1], x1))] + [x1]
+        for a_, b_ in zip(xs[0::2], xs[1::2]):
+            if b_ - a_ > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (b_ - a_, y1 - y0, z1 - z0))
+        for h in hs:
+            a_, b_ = max(h[0], x0), min(h[1], x1)
+            if h[2] - z0 > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (z0 + h[2]) / 2), (b_ - a_, y1 - y0, h[2] - z0))
+            if z1 - h[3] > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (h[3] + z1) / 2), (b_ - a_, y1 - y0, z1 - h[3]))
+    # ---- the shell: walls (open at the bay, the door and the window), a floor on a foundation, a flat roof
+    W = Mesher()
+    holed(W, 0, T, -X2, X2, -.4, FH, HOLES)
+    for sx in (-1, 1): W.box((sx * (X2 - T / 2), d / 2, (RF - .4) / 2), (T, d, RF + .4))
+    W.box((0, d - T / 2, (RF - .4) / 2), (w - 2 * T, T, RF + .4))
+    for sx in (-1, 1): W.box((sx * (X2 - T / 2), .45, (RF + FH) / 2), (T, .9, FH - RF))   # the false front's returns
+    W.out('BakeWalls', SID, g)
+    PA = math.atan2(.8, X2 + .1)   # the pediment over the false front
+    pv = [(-X2 - .1, y_, FH) for y_ in (-.02, T)] + [(X2 + .1, y_, FH) for y_ in (-.02, T)] + [(0, y_, FH + .8) for y_ in (-.02, T)]
+    put(poly('BakePediment', pv, [(0, 2, 4), (1, 5, 3), (0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 1, 0)], SID), g)
+    put(box('BakeFoundation', (w - 2 * T, d - 2 * T, FL + .37), (0, d / 2, (FL - .43) / 2), STONE), g)   # its top under the floor's
+    put(box('BakeFloorBase', (2 * IX, IY1 - IY0, .03), (0, d / 2, FL - .015), GROUT), g)
+    TT, TC = Mesher(), Mesher(); TS = .3   # tiles 12 mm proud of the grout: closer, floors flickered in town
+    for i, x_ in enumerate(np.arange(-IX + TS / 2, IX - .05, TS)):
+        for j, y_ in enumerate(np.arange(IY0 + TS / 2, IY1 - .05, TS)):
+            (TT if (i + j) % 2 else TC).box((x_, y_, FL + .007), (TS - .012, TS - .012, .01))
+    TT.out('BakeTilesT', TILE_T, g); TC.out('BakeTilesC', TILE_C, g)
+    put(box('BakeThreshold', (DR[1] - DR[0] + .1, T + .04, .04), ((DR[0] + DR[1]) / 2, T / 2, FL - .01), STONE2), g)
+    ST = Mesher()
+    ST.box(((DR[0] + DR[1]) / 2, -.2, FL / 2), (DR[1] - DR[0] + .6, .4, FL))
+    ST.box(((DR[0] + DR[1]) / 2, -.55, FL / 4), (DR[1] - DR[0] + .9, .3, FL / 2))
+    ST.out('BakeSteps', STONE, g)
+    SB = Mesher()
+    stones(SB, -X2, X2, -.03, -.4, FL, d=.06, rows=3, seed=seed)
+    stones(SB, -X2, X2, d + .03, -.4, FL, d=.06, rows=3, seed=seed + 1)
+    for sx in (-1, 1): stones(SB, 0, d, sx * (X2 + .03), -.4, FL, axis='y', rows=3, seed=seed + 3 + sx)
+    SB.out('BakeFooting', STONE, g)
+    put(box('BakeRoof', (w + .1, d - .3, .18), (0, d / 2 + .2, RF + .09), ROOFM), g)
+    put(box('BakeRoofSnow', (w - .2, d - .7, .14), (0, d / 2 + .3, RF + .23), SNOW), g)
+    CM = Mesher()   # the oven's brick chimney through the roof
+    CM.box((0, d - .55, RF + .7), (.6, .5, 1.6)); CM.box((0, d - .55, RF + 1.53), (.72, .62, .08))
+    CM.out('BakeChimney', BRICK, g)
+    put(box('ChimneySnow', (.66, .56, .06), (0, d - .55, RF + 1.6), SNOW), g)
+    # ---- clapboards, cut round the openings; corner boards
+    CB = Mesher()
+    for z_ in np.arange(FL, FH - .1, .18):
+        band = [h for h in HOLES if h[3] > z_ and h[2] < z_ + .17]
+        holed(CB, -.025, 0, -X2, X2, z_, z_ + .16, [(h[0] - .1, h[1] + .1, z_ - 1, z_ + 1) for h in band])
+        if z_ < RF - .1:
+            for sx in (-1, 1): CB.box((sx * (X2 + .0125), d / 2, z_ + .08), (.025, d, .16))
+            CB.box((0, d + .0125, z_ + .08), (w, .025, .16))
+    CB.out('BakeClapboards', SID, g)
+    # ---- rose trim: pilasters, a frieze, the name board, upstairs casings, a cornice with dentils, the pediment's rakes
+    TR = Mesher()
+    for i, px in enumerate((-X2 + .14, (BAY[1] + DR[0]) / 2, (DR[1] + RW[0]) / 2, X2 - .14)):
+        pw = .28 if i in (0, 3) else .3
+        TR.box((px, -.05, FL + 1.39), (pw, .1, 2.78)); TR.box((px, -.07, FL + .15), (pw + .08, .14, .3)); TR.box((px, -.07, FL + 2.72), (pw + .08, .14, .1))
+    TR.box((0, -.06, FL + 2.98), (w + .06, .12, .16)); TR.box((0, -.09, FL + 3.08), (w + .14, .12, .05))
+    put(box('BakeNameBoard', (3.4, .08, .62), (0, -.05, FL + 3.45), TRM, bevel=.02), g)
+    put(box('BakeNameEdge', (3.54, .05, .74), (0, -.025, FL + 3.45), SASH, bevel=.01), g)
+    letters('BakeNameText', 'BAKERY', 'Ultra-Regular.ttf', 1.0, .03, (0, -.105, FL + 3.47), SASH, g, width=2.4, height=.36)
+    TR.box((0, -.14, FH - .12), (w + .34, .3, .2)); TR.box((0, -.18, FH + .02), (w + .44, .38, .08))
+    for x_ in np.arange(-X2 - .05, X2 + .1, .22): TR.box((x_, -.24, FH - .27), (.09, .1, .1))
+    TR.box((0, -.06, FH - .32), (w + .2, .12, .08))
+    for sx in (-1, 1):
+        TR.box((sx * (X2 + .1) / 2, -.06, FH + .42), (X2 + .3, .14, .1), rot=(0, sx * PA, 0))
+        put(box('RakeSnow', (X2 + .2, .2, .05), (sx * (X2 + .1) / 2, -.04, FH + .5), SNOW, rot=(0, sx * PA, 0)), g)
+        TR.box((sx * (X2 + .02), d / 2, (FL + RF) / 2), (.1, d + .04, .06))
+    cyl('PedimentRound', .22, .04, (0, -.04, FH + .33), TRM, verts=20, rot=(math.pi / 2, 0, 0))
+    cyl('PedimentRoundIn', .15, .02, (0, -.065, FH + .33), SASH, verts=20, rot=(math.pi / 2, 0, 0))
+    put(box('CorniceSnow', (w + .36, .4, .08), (0, -.17, FH + .1), SNOW), g)
+    iv_, if_ = [], []
+    icicles(iv_, if_, [(x_, -.33, FH - .3) for x_ in np.arange(-X2 - .1, X2 + .1, .26)], r_)
+    put(poly('Icicles', iv_, if_, ICE), g)
+    # ---- the sash window and the transom (real glass), two lit upstairs windows with window boxes
+    SA, GL = Mesher(), Mesher()
+    def sash_window(x0, x1, z0, z1, panes, kick=True):
+        ww, wh = x1 - x0, z1 - z0; cx_ = (x0 + x1) / 2
+        GL.box((cx_, T / 2, (z0 + z1) / 2), (ww, .02, wh))
+        for x_ in (x0 + .035, x1 - .035): SA.box((x_, T / 2, (z0 + z1) / 2), (.07, T - .02, wh))
+        for z_ in (z0 + .04, z1 - .035): SA.box((cx_, T / 2, z_), (ww, T - .02, .07))
+        mz = z0 + wh * .58
+        SA.box((cx_, T / 2 - .02, mz), (ww, .07, .07))
+        for k in range(1, panes): SA.box((x0 + ww * k / panes, T / 2, (z0 + z1) / 2), (.07 if panes > 2 else .05, T - .03, wh))
+        TR.box((cx_, -.03, z1 + .08), (ww + .2, .06, .14))
+        for x_ in (x0 - .05, x1 + .05): TR.box((x_, -.03, (z0 + z1) / 2), (.1, .06, wh))
+        if kick:
+            TR.box((cx_, -.06, z0 - .03), (ww + .26, .16, .05))
+            put(box('SillSnow', (ww + .16, .12, .04), (cx_, -.07, z0 - .005), SNOW), g)
+            TR.box((cx_, -.02, (FL + .1 + z0 - .06) / 2), (ww, .04, z0 - .06 - FL - .1))
+    sash_window(*RW, 3)
+    sash_window(TRAN[0], TRAN[1], TRAN[2], TRAN[3], 1, kick=False)
+    for x_ in (DR[0] - .05, DR[1] + .05): TR.box((x_, -.03, (FL + TRAN[3]) / 2), (.1, .06, TRAN[3] - FL))
+    TR.box(((DR[0] + DR[1]) / 2, -.03, TRAN[3] + .08), (DR[1] - DR[0] + .2, .06, .14))
+    TR.box(((DR[0] + DR[1]) / 2, T / 2, TRAN[2] - .035), (DR[1] - DR[0], T - .02, .07))
+    UP = Mesher(); BOXM = Mesher()
+    for ux in (-1.9, 1.9):   # upstairs: lit panes set in the false front, white sashes, rose casings, window boxes
+        uz0, uz1 = FL + 3.95, FL + 4.75
+        put(box('UpstairsGlass', (1.0, .02, uz1 - uz0), (ux, -.035, (uz0 + uz1) / 2), WLIT), g)
+        for x_ in (ux - .48, ux, ux + .48): UP.box((x_, -.055, (uz0 + uz1) / 2), (.05, .05, uz1 - uz0))
+        for z_ in (uz0 + .02, (uz0 + uz1) / 2, uz1 - .02): UP.box((ux, -.055, z_), (1.0, .05, .05))
+        TR.box((ux, -.07, uz1 + .08), (1.24, .08, .12))
+        for x_ in (ux - .58, ux + .58): TR.box((x_, -.07, (uz0 + uz1) / 2), (.1, .08, uz1 - uz0 + .1))
+        BOXM.box((ux, -.18, uz0 - .1), (1.1, .26, .2))
+        put(blob('WindowBoxGreens', [{'co': (ux + a * .34, -.18, uz0 + .03), 'r': .09} for a in (-1, -.3, .4, 1)], EVER, res=.03, ratio=.5), g)
+        put(box('WindowBoxSnow', (1.06, .24, .04), (ux, -.18, uz0 + .12), SNOW), g)
+    UP.out('UpstairsSashes', SASH, g); BOXM.out('WindowBoxes', OAK, g)
+    letters('BakeWindowGold', 'FRESH BREAD', 'Ultra-Regular.ttf', 1.0, .004, ((RW[0] + RW[1]) / 2, T / 2 + .02, FL + 1.95), GILT, g, width=1.7, height=.2)
+    letters('BakeWindowGold2', 'CAKES  PIES', 'Bungee-Regular.ttf', 1.0, .004, ((RW[0] + RW[1]) / 2, T / 2 + .02, FL + 1.68), GILT, g, width=1.2, height=.1)
+    # ---- the bay window: glass on three sides on a rose base, its own roof under snow, bread on the shelf inside
+    x0, x1, z0, z1, BD = BAY[0], BAY[1], BAY[2], BAY[3], .55
+    bcx, ww, wh, zm = (x0 + x1) / 2, x1 - x0, z1 - z0, (z0 + z1) / 2
+    put(box('BayBase', (ww + .1, BD, z0 - .05), (bcx, -BD / 2, (z0 + .05) / 2), TRM), g)
+    for k in range(3): TR.box((x0 + ww * (k + .5) / 3, -BD - .01, (z0 + .1) / 2 + .02), (ww / 3 - .12, .02, z0 - .4))   # raised panels
+    put(box('BayShelf', (ww, BD + T + .25, .04), (bcx, (T + .25 - BD) / 2, z0 + .02), OAK), g)
+    GL.box((bcx, -BD + .03, zm), (ww - .1, .02, wh - .06))
+    for sx in (-1, 1): GL.box((bcx + sx * (ww / 2 - .03), -BD / 2, zm), (.02, BD - .06, wh - .06))
+    for (px, py) in ((x0 + .035, -BD + .035), (x1 - .035, -BD + .035), (x0 + .035, -.02), (x1 - .035, -.02)): SA.box((px, py, zm), (.07, .07, wh))
+    for k in (1, 2): SA.box((x0 + ww * k / 3, -BD + .03, zm), (.05, .05, wh))
+    for z_ in (z0 + .04, z1 - .04, z0 + wh * .62):
+        SA.box((bcx, -BD + .03, z_), (ww, .06, .06))
+        for sx in (-1, 1): SA.box((bcx + sx * (ww / 2 - .035), -BD / 2, z_), (.06, BD, .06))
+    put(box('BayRoof', (ww + .3, .8, .07), (bcx, -.3, z1 + .15), ROOFM, rot=(.35, 0, 0)), g)
+    put(box('BayRoofSnow', (ww + .24, .72, .06), (bcx, -.32, z1 + .21), SNOW, rot=(.35, 0, 0)), g)
+    TR.box((bcx, -.02, z1 + .32), (ww + .3, .06, .1))
+    for k, bx_ in enumerate(np.linspace(x0 + .25, x1 - .25, 5)):   # loaves on the bay shelf: boules and a few baguettes
+        put(ico('BayBoule', .12, (bx_, -.25 + .12 * (k % 2), z0 + .1), CRUST if k % 2 else CRUSTD, scale=(1, 1, .62), sub=2), g)
+    for k in range(3): cyl('BayBaguette', .035, .55, (x0 + .5 + k * .7, .02, z0 + .09), CRUSTL, verts=8, rot=(0, math.pi / 2, .15 * (k - 1)), r2=.03)
+    SA.out('BakeSashes', SASH, g); GL.out('BakeGlass', GLASS, g)
+    awning(g, DR[0] - .2, X2 - .2, FL + 2.75, 0xC2707E, n=8, depth=.8)
+    # ---- the gilt pretzel on an iron bracket off the left pilaster, above the bay's roof
+    BR_ = Mesher(); px_, pz_ = -X2 + .14, FL + 3.3
+    BR_.box((px_, -.45, pz_), (.04, .9, .04)); BR_.box((px_, -.3, pz_ - .2), (.03, .45, .03), rot=(.6, 0, 0))
+    for k in range(2): BR_.box((px_, -.6 - k * .2, pz_ - .08), (.015, .015, .16))
+    BR_.out('PretzelBracket', IRON, g)
+    pcx, pcz = px_, pz_ - .42
+    put(torus('Pretzel', .2, .05, (pcx, -.7, pcz), GILT, rot=(0, math.pi / 2, 0), seg=20, ring=6), g)
+    for sy in (-1, 1): put(torus('PretzelLoop', .11, .045, (pcx, -.7 + sy * .1, pcz + .05), GILT, rot=(0, math.pi / 2, 0), seg=14, ring=6), g)
+    put(box('PretzelTwist', (.05, .3, .05), (pcx, -.7, pcz - .1), GILT, rot=(.7, 0, 0)), g)
+    # ---- out front: a bread crate and a chalk board, drifts
+    put(box('BreadCrate', (.6, .4, .35), (2.6, -.95, .18), mat('Crate', 0xA77A4E, .8)), g)
+    for k in range(3): cyl('CrateLoaf', .045, .5, (2.45 + k * .15, -.95, .42), CRUSTL, verts=8, rot=(math.pi / 2 - .3, 0, 0), r2=.035)
+    put(box('CrateSnow', (.56, .36, .03), (2.6, -.95, .37), SNOW), g)
+    aboard(g, -2.0, -1.15)
+    put(blob('Drift', [{'co': (sx * (X2 + .3), d * t, 0), 'r': .3, 'size': (1.2, 2.6, .55)} for sx in (-1, 1) for t in (.3, .75)]
+             + [{'co': (w * t, d + .3, 0), 'r': .3, 'size': (2.6, 1.2, .5)} for t in (-.25, .25)], SNOW, res=.07, ratio=.4), g)
+    # ---- inside: rose beadboard, cream plaster, a beamed ceiling
+    IN, WS, WB = Mesher(), Mesher(), Mesher()
+    holed(IN, T, T + .015, -IX, IX, FL + 1.0, CH, HOLES)
+    holed(WS, T, T + .02, -IX, IX, FL, FL + 1.0, HOLES)
+    for sx in (-1, 1):
+        IN.box((sx * (IX - .0075), d / 2, (FL + 1.0 + CH) / 2), (.015, IY1 - IY0, CH - FL - 1.0))
+        WS.box((sx * (IX - .01), d / 2, FL + .5), (.02, IY1 - IY0, 1.0))
+        for y_ in np.arange(IY0 + .1, IY1 - .05, .1): WB.box((sx * (IX - .024), y_, FL + .5), (.008, .012, .98))
+        WB.box((sx * (IX - .03), d / 2, FL + 1.02), (.05, IY1 - IY0, .05)); WB.box((sx * (IX - .025), d / 2, FL + .05), (.04, IY1 - IY0, .1))
+    IN.box((0, IY1 - .0075, (FL + 1.0 + CH) / 2), (2 * IX, .015, CH - FL - 1.0))
+    WS.box((0, IY1 - .01, FL + .5), (2 * IX, .02, 1.0))
+    for x_ in np.arange(-IX + .1, IX - .05, .1):
+        WB.box((x_, IY1 - .024, FL + .5), (.012, .008, .98))
+        if not any(h[0] - .02 < x_ < h[1] + .02 for h in HOLES): WB.box((x_, T + .024, FL + .5), (.012, .008, .98))
+    WB.box((0, IY1 - .03, FL + 1.02), (2 * IX, .05, .05)); WB.box((0, IY1 - .025, FL + .05), (2 * IX, .04, .1))
+    IN.out('BakeWallIn', WALL, g); WS.out('BakeWainscot', BEAD, g); WB.out('BakeBeads', TRM, g)
+    put(box('BakeCeiling', (2 * IX, IY1 - IY0, .04), (0, d / 2, CH + .02), WALL), g)
+    BM = Mesher()
+    for y_ in np.arange(IY0 + .7, IY1 - .3, 1.2): BM.box((0, y_, CH - .08), (2 * IX, .14, .16))
+    BM.out('BakeBeams', BEAM, g)
+    # ---- the counter: oak with rose panels, a cream top, a glass case of pastries, a cake on a stand, the register
+    CX0, CX1, CY0, CY1, CTOP = -2.7, 1.5, 3.0, 3.65, FL + .95
+    put(box('BakeCounter', (CX1 - CX0, CY1 - CY0, CTOP - FL), ((CX0 + CX1) / 2, (CY0 + CY1) / 2, (FL + CTOP) / 2), OAK), g)
+    put(box('BakeCounterTop', (CX1 - CX0 + .08, CY1 - CY0 + .08, .04), ((CX0 + CX1) / 2, (CY0 + CY1) / 2, CTOP + .02), TOP, bevel=.008), g)
+    CP = Mesher()
+    for x_ in np.arange(CX0 + .35, CX1 - .2, .6): CP.box((x_, CY0 - .012, FL + .5), (.46, .025, .6))
+    CP.box(((CX0 + CX1) / 2, CY0 - .015, FL + .06), (CX1 - CX0, .03, .12))
+    CP.out('BakeCounterPanels', TRM, g)
+    ez = CTOP + .04; cx0, cx1, cy_ = CX0 + .15, CX0 + 2.35, (CY0 + CY1) / 2   # the glass case
+    put(box('CaseBase', (cx1 - cx0, CY1 - CY0 - .1, .06), ((cx0 + cx1) / 2, cy_, ez + .03), OAK), g)
+    put(box('CaseGlass', (cx1 - cx0 - .04, CY1 - CY0 - .14, .46), ((cx0 + cx1) / 2, cy_, ez + .29), GLASS), g)
+    put(box('CaseShelf', (cx1 - cx0 - .08, CY1 - CY0 - .18, .015), ((cx0 + cx1) / 2, cy_, ez + .27), GLASS), g)
+    CF = Mesher()
+    for sx in (-1, 1):
+        for sy in (-1, 1): CF.box(((cx0 + cx1) / 2 + sx * ((cx1 - cx0) / 2 - .02), cy_ + sy * ((CY1 - CY0 - .1) / 2 - .02), ez + .29), (.025, .025, .46))
+    CF.box(((cx0 + cx1) / 2, cy_, ez + .53), (cx1 - cx0, CY1 - CY0 - .1, .025))
+    CF.out('CaseFrame', GILT, g)
+    for k, x_ in enumerate(np.linspace(cx0 + .2, cx1 - .2, 7)):   # croissants below, cinnamon rolls and cupcakes on the shelf
+        a_ = .3 * (k % 2 - .5)
+        put(ico('Croissant', .05, (x_, cy_ - .07, ez + .1), CRUST, scale=(1.3, .8, .6), rot=(0, 0, a_)), g)
+        for sx in (-1, 1): put(ico('CroissantHorn', .03, (x_ + sx * .07 * math.cos(a_), cy_ - .07 + sx * .07 * math.sin(a_) + .016, ez + .09), CRUST, scale=(1.4, .8, .7), rot=(0, 0, a_ - sx * .5)), g)
+        if k % 2:
+            put(torus('CinnamonRoll', .045, .022, (x_, cy_ + .06, ez + .3), CRUSTD, seg=12, ring=5), g)
+            cyl('RollIcing', .04, .008, (x_, cy_ + .06, ez + .325), ICING, verts=10)
+        else:
+            cyl('CupcakeCup', .032, .04, (x_, cy_ + .06, ez + .3), CREAM, verts=10, r2=.038)
+            put(ico('CupcakeTop', .042, (x_, cy_ + .06, ez + .34), ICING, scale=(1, 1, .75), sub=1), g)
+            put(ico('CupcakeCherry', .012, (x_, cy_ + .06, ez + .375), CHERRY, sub=1), g)
+    kx = .55   # a layer cake on a stand
+    cyl('CakeStandFoot', .07, .02, (kx, cy_, ez + .01), GILT, verts=14); cyl('CakeStandStem', .02, .16, (kx, cy_, ez + .1), GILT, verts=8)
+    cyl('CakeStandPlate', .2, .015, (kx, cy_, ez + .185), GILT, verts=18)
+    cyl('Cake', .15, .16, (kx, cy_, ez + .27), CREAM, verts=18); cyl('CakeTop', .152, .02, (kx, cy_, ez + .355), ICING, verts=18)
+    for k in range(8): put(ico('CakeCherry', .016, (kx + .11 * math.cos(k * math.tau / 8), cy_ + .11 * math.sin(k * math.tau / 8), ez + .375), CHERRY, sub=1), g)
+    cash_register(g, CX1 - .4, cy_, CTOP + .04)
+    cyl('CounterBell', .035, .03, (CX1 - .85, CY0 + .12, ez + .015), GILT, verts=12, r2=.01)
+    for k in range(4): put(box('PaperBag', (.16, .1, .02), (1.0, cy_ + .08, ez + .01 + k * .02), PAPERB, rot=(0, 0, .1 * k)), g)
+    # ---- the back wall: a brick bread oven with an arched mouth glowing, racks of loaves either side
+    OX, OY0, OH = 1.3, IY1 - .95, FL + 2.3
+    put(box('OvenMortar', (2 * OX, IY1 - OY0, OH - FL), (0, (OY0 + IY1) / 2, (FL + OH) / 2), MORT), g)
+    BK = Mesher(); BD_ = Mesher()   # bricks a hair proud of the mortar on the front and both sides
+    for row, z_ in enumerate(np.arange(FL + .04, OH - .03, .075)):
+        off = .11 * (row % 2)
+        for x_ in np.arange(-OX + .06 + off, OX - .05, .22):
+            mouth = abs(x_) < .62 and FL + .72 < z_ < FL + 1.92
+            if not mouth: (BD_ if r_.random() < .2 else BK).box((x_, OY0 - .006, z_), (.2, .012, .062))
+        for sx in (-1, 1):
+            for y_ in np.arange(OY0 + .12 + off, IY1 - .05, .22): BK.box((sx * (OX + .006), y_, z_), (.012, .2, .062))
+    BK.out('OvenBricks', BRICK, g); BD_.out('OvenBricksDark', BRICKD, g)
+    put(box('OvenMouthDark', (.9, .02, .55), (0, OY0 - .005, FL + 1.06), BRICKD), g)
+    put(box('OvenEmbers', (.8, .02, .3), (0, OY0 - .012, FL + .95), EMBER), g)
+    cyl('OvenMouthArch', .45, .02, (0, OY0 - .008, FL + 1.33), BRICKD, verts=20, rot=(math.pi / 2, 0, 0))
+    cyl('OvenGlowArch', .36, .02, (0, OY0 - .014, FL + 1.25), EMBER, verts=20, rot=(math.pi / 2, 0, 0))
+    VS = Mesher()   # the arch's voussoirs
+    for k in range(9):
+        a_ = math.pi * k / 8; VS.box((.52 * math.cos(a_), OY0 - .02, FL + 1.33 + .52 * math.sin(a_)), (.08, .03, .14), rot=(0, -(a_ - math.pi / 2), 0))
+    VS.out('OvenArch', BRICKD, g)
+    put(box('OvenLedge', (1.5, .28, .06), (0, OY0 - .12, FL + .78), STONE2), g)
+    put(box('OvenHood', (2 * OX + .1, .12, .1), (0, OY0 - .03, OH + .02), BEAM), g)
+    put(box('OvenBreast', (1.4, IY1 - OY0 - .3, CH - OH), (0, (OY0 + .3 + IY1) / 2, (OH + CH) / 2), BRICK), g)
+    for k in range(3): put(ico('LedgeBoule', .1, (-.45 + k * .45, OY0 - .14, FL + .86), CRUSTD, scale=(1, 1, .6), sub=2), g)
+    PL = Mesher()   # the baker's peel leaning on the oven
+    PL.box((OX + .2, OY0 - .05, FL + .9), (.03, .03, 1.8), rot=(0, .12, 0)); PL.box((OX + .3, OY0 - .05, FL + .12), (.3, .015, .24), rot=(0, .12, 0))
+    PL.out('Peel', OAK, g)
+    RK = Mesher()
+    for (ra, rb) in ((-IX + .05, -OX - .15), (OX + .45, IX - .05)):
+        for x_ in (ra + .03, rb - .03):
+            for y_ in (IY1 - .38, IY1 - .04): RK.box((x_, y_, FL + 1.0), (.04, .04, 2.0))
+        for z_ in (FL + .3, FL + .75, FL + 1.2, FL + 1.65): RK.box(((ra + rb) / 2, IY1 - .21, z_), (rb - ra, .4, .03))
+        for z_ in (FL + .3, FL + .75, FL + 1.2, FL + 1.65):
+            for k, x_ in enumerate(np.arange(ra + .18, rb - .12, .26)):
+                if (k + int(z_ * 10)) % 3 == 0:
+                    for q in range(3): cyl('RackBaguette', .03, .32, (x_ - .05 + q * .05, IY1 - .21, z_ + .045), CRUSTL, verts=8, rot=(math.pi / 2, 0, 0), r2=.025)
+                else: put(ico('RackBoule', .1, (x_, IY1 - .21, z_ + .075), CRUST if (k + int(z_ * 10)) % 3 == 1 else CRUSTD, scale=(1.1, 1, .65), sub=2), g)
+    RK.out('BreadRacks', OAK, g)
+    for (sx_, sy_, sz_, lie) in ((IX - .3, 4.25, 0, False), (IX - .3, 4.8, 0, False), (IX - .32, 4.52, .5, True)):   # flour sacks in the corner behind the counter
+        if lie:
+            put(blob('FlourSack', [{'co': (sx_, sy_ + a * .16, FL + sz_ + .1), 'r': .14, 'size': (1.5, 1.2, .8)} for a in (-1, 0, 1)], SACK, res=.03, ratio=.5), g)
+            continue
+        put(blob('FlourSack', [{'co': (sx_ + a * .07, sy_ + b * .06, FL + .12 + c * .16), 'r': .13, 'size': (1.2, 1.0, 1.0)} for a in (-1, 1) for b in (-1, 1) for c in (0, 1)], SACK, res=.03, ratio=.5), g)
+        cyl('SackNeck', .05, .12, (sx_, sy_, FL + .5), SACK, verts=8, r2=.07)
+        put(torus('SackTie', .055, .012, (sx_, sy_, FL + .47), mat('Twine', 0x8E6A3E, .9), seg=10, ring=4), g)
+    # ---- the customers' side: a chalk menu, a little table and two chairs by the window, pendants
+    MB = (-IX + .02, 2.0, FL + 1.85)
+    put(box('BakeMenu', (.03, 1.3, .9), MB, CHALK), g)
+    MF = Mesher()
+    for z_ in (MB[2] - .46, MB[2] + .46): MF.box((MB[0] + .01, MB[1], z_), (.05, 1.4, .05))
+    for y_ in (MB[1] - .68, MB[1] + .68): MF.box((MB[0] + .01, y_, MB[2]), (.05, .05, .96))
+    MF.out('BakeMenuFrame', OAK, g)
+    letters('BakeMenuTitle', 'FROM THE OVEN', 'Bungee-Regular.ttf', 1.0, .004, (MB[0] + .02, MB[1], MB[2] + .3), CHALKL, g, width=1.0, height=.1, turn=math.pi / 2)
+    for k, (it_, pr_) in enumerate((('CINNAMON ROLL', '2'), ('LOAF OF BREAD', '4'), ('BOX OF COOKIES', '9'))):
+        letters('BakeMenuItem%d' % k, it_, 'Bungee-Regular.ttf', 1.0, .004, (MB[0] + .02, MB[1] - .12, MB[2] + .08 - k * .16), CHALKL, g, height=.065, turn=math.pi / 2)
+        letters('BakeMenuPrice%d' % k, pr_, 'Bungee-Regular.ttf', 1.0, .004, (MB[0] + .02, MB[1] + .5, MB[2] + .08 - k * .16), CHALKL, g, height=.065, turn=math.pi / 2)
+    tx, ty = 2.45, 1.35
+    cyl('BakeTableTop', .38, .04, (tx, ty, FL + .74), TOP, verts=18); cyl('BakeTablePost', .03, .7, (tx, ty, FL + .38), IRON, verts=8)
+    cyl('BakeTableFoot', .22, .04, (tx, ty, FL + .02), IRON, verts=12, r2=.18)
+    cyl('TablePlate', .1, .01, (tx - .1, ty - .05, FL + .765), ICING, verts=14)
+    put(torus('TableRoll', .04, .02, (tx - .1, ty - .05, FL + .79), CRUSTD, seg=12, ring=5), g)
+    for (cx_, cy2, face) in ((tx - .62, ty, 0.0), (tx + .62, ty, math.pi)):
+        cyl('ChairSeat', .2, .04, (cx_, cy2, FL + .46), OAK, verts=14)
+        CL = Mesher()
+        for a_ in (.6, 2.2, 3.8, 5.4): CL.box((cx_ + .15 * math.cos(a_), cy2 + .15 * math.sin(a_), FL + .22), (.025, .025, .45))
+        CL.out('ChairLegs', OAK, g)
+        bx_, by_ = cx_ - .17 * math.cos(face), cy2 - .17 * math.sin(face)
+        put(torus('ChairBack', .17, .014, (bx_, by_, FL + .66), OAK, rot=(math.pi / 2, 0, face + math.pi / 2), seg=16, ring=4), g)
+        for q in (-1, 0, 1): put(box('ChairSpindle', (.014, .014, .32 - .06 * abs(q)), (bx_ - q * .07 * math.sin(face), by_ + q * .07 * math.cos(face), FL + .66), OAK), g)
+    for (lx, ly) in ((-1.6, 1.7), (1.2, 1.7), (-1.6, 3.3), (.2, 3.3), (0, 4.9)):
+        put(box('PendantCord', (.01, .01, .5), (lx, ly, CH - .25), IRON), g)
+        cyl('PendantShade', .05, .14, (lx, ly, CH - .57), SHADEM, verts=14, r2=.2)
+        put(ico('PendantBulb', .045, (lx, ly, CH - .65), BULB, sub=1), g)
+    # ---- textures, then one mesh; the door on its hinge (shop.gd swings ShopDoor)
+    print('BAKERY_TEXTURED', weather(g, 0.0, 'Bake'), 'materials')
+    join_children(g, 'BakeMesh')
+    root = item('Town_bakery', BAKE_X); g.location = (BAKE_X, 0, 0); parent_keep(g, root)
+    L0, LW_, DH = BAKE_X + DR[0] + .02, DR[1] - DR[0] - .04, 2.11
+    dp = empty('ShopDoor', (L0, T / 2, FL), root)
+    DL = Mesher()
+    for (a_, b_, z0_, z1_) in ((0, .12, 0, DH), (LW_ - .12, LW_, 0, DH), (0, LW_, DH - .12, DH), (0, LW_, 0, .2), (0, LW_, .78, .9)):
+        DL.box((L0 + (a_ + b_) / 2, T / 2, FL + (z0_ + z1_) / 2), (b_ - a_, .05, z1_ - z0_))
+    DL.box((L0 + LW_ / 2, T / 2 - .03, FL + .49), (LW_ - .34, .02, .44))
+    DL.out('DoorLeaf', DOORW, dp)
+    put(box('DoorGlass', (LW_ - .24, .02, DH - .12 - .9), (L0 + LW_ / 2, T / 2, FL + (DH - .12 + .9) / 2), GLASS), dp)
+    put(ico('DoorKnob', .03, (L0 + LW_ - .1, T / 2 - .05, FL + 1.0), GILT), dp)
+    put(box('DoorPlate', (.05, .01, .2), (L0 + LW_ - .1, T / 2 - .03, FL + 1.02), GILT), dp)
+    put(torus('DoorWreath', .17, .045, (L0 + LW_ / 2, T / 2 - .06, FL + 1.55), EVER, rot=(math.pi / 2, 0, 0), seg=16, ring=6), dp)
+    put(box('DoorWreathBow', (.12, .03, .07), (L0 + LW_ / 2, T / 2 - .1, FL + 1.4), mat('Bow', 0xB0302A, .6)), dp)
+    print('BAKERY_DOOR_TEXTURED', weather(dp, BAKE_X, 'Bake'), 'materials')
+    empty('ShopLight', (BAKE_X, 2.5, CH - .5), root); empty('Shopkeeper', (BAKE_X - .6, 4.6, FL), root)
+    return g
+
+GRO_X = 320   # its model's spot in the blend (Town_grocery, shop_grocery.tscn)
+def grocery_bld(key, front, f, w, d, seed=1):
+    """A false-front corner grocery in mustard clapboard with green trim, walk-in like the bakery: two big display windows
+    of real glass either side of a green door under a transom, FRESH PRODUCE and GROCERIES in gold on the glass, a green and
+    cream striped awning the width of the front over two crate stands of apples, oranges and cabbages, GROCERY on the name
+    board, a red apple on the parapet, a wall lantern, a bushel of apples and a chalk board. Inside: a green and cream
+    checker floor, cream beadboard under sage plaster, a beamed ceiling with schoolhouse globes, canned goods up the left
+    wall, two low aisles of tins, boxes and jars, an enamel cooler of milk and cheese on the right, a produce stand under
+    the right window, potatoes, a pickle barrel and flour sacks; at the back a long oak counter with the register, a brass
+    scale, candy jars and a paper roll, 1.9 m of floor behind it for the grocer and shelves of stock up the back wall."""
+    g = empty('GroBody', (0, 0, 0)); r_ = _r.Random(seed)
+    SID, TRM, SASH = mat('GroSiding', 0xD8B76A, .8), mat('GroTrim', 0x3E6A48, .7), mat('GroSash', 0xF2ECDC, .6)
+    DOORW, OAK, TOP = mat('GroDoor', 0x2F5A3C, .6), mat('GroOak', 0x6E4A30, .6), mat('GroTop', 0x8A6038, .45)
+    WALL, BEAD, BEAM, SHELF = mat('GroWall', 0xC9D2B4, .8), mat('GroBead', 0xEDE6D2, .7), mat('GroBeam', 0x5A3C26, .7), mat('GroShelf', 0x8E6A44, .7)
+    LINO_G, LINO_C, GROUT = mat('GroLinoG', 0x3E5E46, .55), mat('GroLinoC', 0xE6DCC2, .5), mat('GroGrout', 0x7E786C, .9)
+    CHALK, CHALKL, IRON = mat('GroChalk', 0x2B2E2C, .9), mat('ChalkLines', 0xE8E2D4, .9), mat('GroIron', 0x1E1D1C, .5)
+    GILT, ROOFM = metal('GroGilt', 0xD9A93E, .3), mat('GroRoof', 0x3A3634, .85)
+    ENAMEL, COOLIN = mat('GroEnamel', 0xF1EEE6, .35), glow('GroCoolerLight', 0xDCEBF2, .9, .3)
+    GLASS = mat('ClearGlass', 0xCFE3EA, .05)   # shop.gd makes it see-through
+    SHADEM, BULB = glow('GroGlobe', 0xFFF2D8, 1.8, .3), glow('GroBulb', 0xFFE2B0, 2.4, .3)
+    APPLE, ORANGE, CABB = mat('AppleRed', 0xB8322E, .5), mat('Orange', 0xE08A2E, .55), mat('Cabbage', 0x7FA35A, .7)
+    POTATO, PICKLE, MILK = mat('GroPotato', 0xB08A5A, .9), mat('GroPickle', 0x5E7A34, .6), mat('GroMilk', 0xF6F4EE, .3)
+    CHEESE, SACK, PAPERB = mat('GroCheese', 0xE8B84A, .6), mat('GroSack', 0xD9CBA8, .95), mat('GroBag', 0xC9A97A, .9)
+    CRATEW, BASKET, JARG = mat('CrateWood', 0xA77A4E, .8), mat('Basket', 0xC79A5C, .8), mat('ClearGlassJar', 0xB8CCC4, .15)   # shop.gd: see-through
+    def cyl(name, r, h, at, m, verts=12, rot=(0, 0, 0), r2=None, parent=None):
+        return put(cone(name, r, r if r2 is None else r2, h, at, m, verts=verts, rot=rot), parent or g)
+    X2, T, FL = w / 2, .16, FND
+    CH, RF, FH = FL + 3.0, FL + 3.4, FL + 4.5   # ceiling, flat roof, the false front's top
+    IX, IY0, IY1 = X2 - T, T, d - T
+    LW = (-X2 + .45, -.95, FL + .55, FL + 2.4)          # the front's openings (x0, x1, z0, z1)
+    DR = (-.5, .5, FL, FL + 2.15); TRAN = (DR[0], DR[1], FL + 2.22, FL + 2.45)
+    RW = (.95, X2 - .45, FL + .55, FL + 2.4)
+    HOLES = [LW, (DR[0], DR[1], FL, TRAN[3]), RW]
+    def holed(M, y0, y1, x0, x1, z0, z1, holes):
+        """A wall along x between y0 and y1, from x0 to x1 and z0 to z1, with rectangular holes (x0, x1, z0, z1)."""
+        hs = sorted(h for h in holes if h[1] > x0 and h[0] < x1 and h[3] > z0 and h[2] < z1)
+        xs = [x0] + [c for h in hs for c in (max(h[0], x0), min(h[1], x1))] + [x1]
+        for a_, b_ in zip(xs[0::2], xs[1::2]):
+            if b_ - a_ > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (b_ - a_, y1 - y0, z1 - z0))
+        for h in hs:
+            a_, b_ = max(h[0], x0), min(h[1], x1)
+            if h[2] - z0 > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (z0 + h[2]) / 2), (b_ - a_, y1 - y0, h[2] - z0))
+            if z1 - h[3] > 1e-3: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (h[3] + z1) / 2), (b_ - a_, y1 - y0, z1 - h[3]))
+    # ---- the shell: walls (open at the two windows and the door), a floor on a foundation, a flat roof
+    W = Mesher()
+    holed(W, 0, T, -X2, X2, -.4, FH, HOLES)
+    for sx in (-1, 1): W.box((sx * (X2 - T / 2), d / 2, (RF - .4) / 2), (T, d, RF + .4))
+    W.box((0, d - T / 2, (RF - .4) / 2), (w - 2 * T, T, RF + .4))
+    for sx in (-1, 1): W.box((sx * (X2 - T / 2), .45, (RF + FH) / 2), (T, .9, FH - RF))   # the false front's returns
+    W.out('GroWalls', SID, g)
+    put(box('GroFoundation', (w - 2 * T, d - 2 * T, FL + .37), (0, d / 2, (FL - .43) / 2), STONE), g)
+    put(box('GroFloorBase', (2 * IX, IY1 - IY0, .03), (0, d / 2, FL - .015), GROUT), g)
+    TG, TC = Mesher(), Mesher(); TS = .4   # linoleum squares 12 mm proud of the base, as the bakery's tiles
+    for i, x_ in enumerate(np.arange(-IX + TS / 2, IX - .05, TS)):
+        for j, y_ in enumerate(np.arange(IY0 + TS / 2, IY1 - .05, TS)):
+            sx_ = min(TS, IX - (x_ - TS / 2)) if x_ + TS / 2 > IX else TS; sy_ = min(TS, IY1 - (y_ - TS / 2)) if y_ + TS / 2 > IY1 else TS
+            (TG if (i + j) % 2 else TC).box((x_ - (TS - sx_) / 2, y_ - (TS - sy_) / 2, FL + .007), (sx_ - .008, sy_ - .008, .01))
+    TG.out('GroLinoG', LINO_G, g); TC.out('GroLinoC', LINO_C, g)
+    put(box('GroThreshold', (DR[1] - DR[0] + .1, T + .04, .04), ((DR[0] + DR[1]) / 2, T / 2, FL - .01), STONE2), g)
+    ST = Mesher()
+    ST.box(((DR[0] + DR[1]) / 2, -.2, FL / 2), (DR[1] - DR[0] + .7, .4, FL))
+    ST.box(((DR[0] + DR[1]) / 2, -.55, FL / 4), (DR[1] - DR[0] + 1.0, .3, FL / 2))
+    ST.out('GroSteps', STONE, g)
+    SB = Mesher()
+    stones(SB, -X2, X2, -.03, -.4, FL, d=.06, rows=3, seed=seed)
+    stones(SB, -X2, X2, d + .03, -.4, FL, d=.06, rows=3, seed=seed + 1)
+    for sx in (-1, 1): stones(SB, 0, d, sx * (X2 + .03), -.4, FL, axis='y', rows=3, seed=seed + 3 + sx)
+    SB.out('GroFooting', STONE, g)
+    put(box('GroRoof', (w + .1, d - .3, .18), (0, d / 2 + .2, RF + .09), ROOFM), g)
+    put(box('GroRoofSnow', (w - .2, d - .7, .14), (0, d / 2 + .3, RF + .23), SNOW), g)
+    chimney(g, X2 - 1.2, d - .8, RF, RF + 1.3, w=.55, seed=seed + 7)   # the stovepipe's brick flue at the back
+    # ---- clapboards, cut round the openings; corner boards
+    CB = Mesher()
+    for z_ in np.arange(FL, FH - .1, .18):
+        band = [h for h in HOLES if h[3] > z_ and h[2] < z_ + .17]
+        holed(CB, -.025, 0, -X2, X2, z_, z_ + .16, [(h[0] - .1, h[1] + .1, z_ - 1, z_ + 1) for h in band])
+        if z_ < RF - .1:
+            for sx in (-1, 1): CB.box((sx * (X2 + .0125), d / 2, z_ + .08), (.025, d, .16))
+            CB.box((0, d + .0125, z_ + .08), (w, .025, .16))
+    CB.out('GroClapboards', SID, g)
+    # ---- green trim: pilasters, a frieze, the name board, a bracketed cornice
+    TR = Mesher()
+    for i, px in enumerate((-X2 + .14, (LW[1] + DR[0]) / 2, (DR[1] + RW[0]) / 2, X2 - .14)):
+        pw = .28 if i in (0, 3) else .3
+        TR.box((px, -.05, FL + 1.39), (pw, .1, 2.78)); TR.box((px, -.07, FL + .15), (pw + .08, .14, .3)); TR.box((px, -.07, FL + 2.72), (pw + .08, .14, .1))
+    TR.box((0, -.06, FL + 2.98), (w + .06, .12, .16)); TR.box((0, -.09, FL + 3.08), (w + .14, .12, .05))
+    put(box('GroNameBoard', (4.6, .08, .66), (0, -.05, FL + 3.45), TRM, bevel=.02), g)
+    put(box('GroNameEdge', (4.76, .05, .8), (0, -.025, FL + 3.45), SASH, bevel=.01), g)
+    letters('GroNameText', 'GROCERY', 'Ultra-Regular.ttf', 1.0, .03, (0, -.105, FL + 3.47), SASH, g, width=3.6, height=.4)
+    TR.box((0, -.14, FH - .12), (w + .34, .3, .2)); TR.box((0, -.18, FH + .02), (w + .44, .38, .08))
+    for x_ in np.arange(-X2 + .1, X2, .55): TR.box((x_, -.2, FH - .34), (.08, .22, .24))   # cornice brackets
+    TR.box((0, -.06, FH - .3), (w + .2, .12, .08))
+    for sx in (-1, 1): TR.box((sx * (X2 + .02), d / 2, (FL + RF) / 2), (.1, d + .04, .06))
+    put(box('CorniceSnow', (w + .36, .4, .08), (0, -.17, FH + .1), SNOW), g)
+    iv_, if_ = [], []
+    icicles(iv_, if_, [(x_, -.33, FH - .3) for x_ in np.arange(-X2 - .1, X2 + .1, .26)], r_)
+    put(poly('Icicles', iv_, if_, ICE), g)
+    for sx in (-1, 1):   # a red apple on a green disc either side of the name board
+        ax_ = sx * 3.05
+        cyl('AppleDisc', .27, .05, (ax_, -.05, FL + 3.45), TRM, verts=24, rot=(math.pi / 2, 0, 0))
+        cyl('AppleDiscEdge', .31, .03, (ax_, -.02, FL + 3.45), SASH, verts=24, rot=(math.pi / 2, 0, 0))
+        put(ico('BoardApple', .17, (ax_, -.1, FL + 3.42), APPLE, scale=(1.05, .45, .95), sub=2), g)
+        put(box('BoardAppleStem', (.025, .03, .09), (ax_, -.13, FL + 3.6), mat('Stem', 0x4A3426, .8)), g)
+        put(ico('BoardAppleLeaf', .05, (ax_ + .06, -.13, FL + 3.62), mat('Leaf', 0x5E8A3E, .6), scale=(1.4, .4, .6), rot=(0, -.6, 0), sub=1), g)
+    # ---- the display windows and the transom (real glass), mullions, kick panels, gold lettering
+    SA, GL = Mesher(), Mesher()
+    def shop_window(x0, x1, z0, z1, panes, kick=True):
+        ww, wh = x1 - x0, z1 - z0; cx_ = (x0 + x1) / 2
+        GL.box((cx_, T / 2, (z0 + z1) / 2), (ww, .02, wh))
+        for x_ in (x0 + .035, x1 - .035): SA.box((x_, T / 2, (z0 + z1) / 2), (.07, T - .02, wh))
+        for z_ in (z0 + .04, z1 - .035): SA.box((cx_, T / 2, z_), (ww, T - .02, .07))
+        if kick: SA.box((cx_, T / 2, z0 + wh * .78), (ww, T - .03, .06))   # a transom bar across the top of a display window
+        for k in range(1, panes): SA.box((x0 + ww * k / panes, T / 2, (z0 + z1) / 2), (.06, T - .03, wh))
+        TR.box((cx_, -.03, z1 + .08), (ww + .2, .06, .14))
+        for x_ in (x0 - .05, x1 + .05): TR.box((x_, -.03, (z0 + z1) / 2), (.1, .06, wh))
+        if kick:
+            TR.box((cx_, -.06, z0 - .03), (ww + .26, .16, .05))
+            put(box('SillSnow', (ww + .16, .12, .04), (cx_, -.07, z0 - .005), SNOW), g)
+            TR.box((cx_, -.02, (FL + .1 + z0 - .06) / 2), (ww, .04, z0 - .06 - FL - .1))
+            for k in range(2): TR.box((x0 + ww * (k + .5) / 2, -.045, (FL + .1 + z0 - .06) / 2), (ww / 2 - .16, .02, z0 - FL - .32))
+    shop_window(*LW, 2); shop_window(*RW, 2)
+    shop_window(TRAN[0], TRAN[1], TRAN[2], TRAN[3], 1, kick=False)
+    for x_ in (DR[0] - .05, DR[1] + .05): TR.box((x_, -.03, (FL + TRAN[3]) / 2), (.1, .06, TRAN[3] - FL))
+    TR.box(((DR[0] + DR[1]) / 2, -.03, TRAN[3] + .08), (DR[1] - DR[0] + .2, .06, .14))
+    TR.box(((DR[0] + DR[1]) / 2, T / 2, TRAN[2] - .035), (DR[1] - DR[0], T - .02, .07))
+    SA.out('GroSashes', SASH, g); GL.out('GroGlass', GLASS, g); TR.out('GroTrimWork', TRM, g)
+    letters('GroWindowGold', 'FRESH PRODUCE', 'Ultra-Regular.ttf', 1.0, .004, ((LW[0] + LW[1]) / 2, T / 2 + .02, FL + 1.55), GILT, g, width=1.9, height=.2)
+    letters('GroWindowGold2', 'GROCERIES', 'Ultra-Regular.ttf', 1.0, .004, ((RW[0] + RW[1]) / 2, T / 2 + .02, FL + 1.55), GILT, g, width=1.9, height=.2)
+    letters('GroWindowGold3', 'DRY GOODS  DAIRY', 'Bungee-Regular.ttf', 1.0, .004, ((RW[0] + RW[1]) / 2, T / 2 + .02, FL + 1.3), GILT, g, width=1.5, height=.09)
+    awning(g, -X2 + .2, X2 - .2, FL + 2.75, 0x3E6A48, n=14, depth=1.0)
+    lantern(g, DR[1] + .45, -.02, FL + 2.0)
+    wreath(g, 0, -.12, TRAN[3] + .3, r=.17)
+    # ---- out front under the awning: two slanted crate stands of produce, a bushel of apples, a chalk board, drifts
+    C, fruit = Mesher(), {'apple': [], 'orange': [], 'cabbage': []}
+    for sx, kinds in ((-1, ('apple', 'orange')), (1, ('cabbage', 'apple'))):
+        cx0 = sx * (X2 - 1.45)
+        C.box((cx0, -.55, FL + .1), (1.6, .62, .04), rot=(-.25, 0, 0))
+        for lx in (-.7, .7):
+            for ly in (-.25, .2): C.box((cx0 + lx, -.55 + ly, (FL + .1) / 2 + (ly > 0) * .03), (.05, .05, FL + .1 + (ly > 0) * .06))
+        for j, kind in enumerate(kinds):
+            ccx = cx0 + (j - .5) * .76; zb = FL + .2
+            crate(C, ccx, -.56, zb + .08, w=.7, d=.5, h=.16)
+            for q in range(16):
+                fy = r_.uniform(-.17, .17)
+                fruit[kind].append((ccx + r_.uniform(-.27, .27), -.56 + fy, zb + .14 - fy * .25 + r_.uniform(0, .03)))
+    C.out('ProduceStand', CRATEW, g)
+    for kind, m, r in (('apple', APPLE, .045), ('orange', ORANGE, .045), ('cabbage', CABB, .07)):
+        put(blob(kind.title() + 's', [{'co': q, 'r': r} for q in fruit[kind]], m, res=.012, ratio=.6), g)
+    cyl('Bushel', .2, .32, (X2 - .35, -1.3, .16), BASKET, verts=12, r2=.26)
+    put(blob('BushelApples', [{'co': (X2 - .35 + r_.uniform(-.12, .12), -1.3 + r_.uniform(-.12, .12), .33), 'r': .05} for _ in range(9)], APPLE, res=.012, ratio=.6), g)
+    aboard(g, -X2 + .4, -1.4)
+    put(blob('Drift', [{'co': (sx * (X2 + .3), d * t, 0), 'r': .3, 'size': (1.2, 2.6, .55)} for sx in (-1, 1) for t in (.3, .75)]
+             + [{'co': (w * t, d + .3, 0), 'r': .3, 'size': (2.6, 1.2, .5)} for t in (-.25, .25)], SNOW, res=.07, ratio=.4), g)
+    # ---- inside: cream beadboard, sage plaster, a beamed ceiling, schoolhouse globes
+    IN, WS, WB = Mesher(), Mesher(), Mesher()
+    holed(IN, T, T + .015, -IX, IX, FL + 1.0, CH, HOLES)
+    holed(WS, T, T + .02, -IX, IX, FL, FL + 1.0, HOLES)
+    for sx in (-1, 1):
+        IN.box((sx * (IX - .0075), d / 2, (FL + 1.0 + CH) / 2), (.015, IY1 - IY0, CH - FL - 1.0))
+        WS.box((sx * (IX - .01), d / 2, FL + .5), (.02, IY1 - IY0, 1.0))
+        for y_ in np.arange(IY0 + .1, IY1 - .05, .1): WB.box((sx * (IX - .024), y_, FL + .5), (.008, .012, .98))
+        WB.box((sx * (IX - .03), d / 2, FL + 1.02), (.05, IY1 - IY0, .05)); WB.box((sx * (IX - .025), d / 2, FL + .05), (.04, IY1 - IY0, .1))
+    IN.box((0, IY1 - .0075, (FL + 1.0 + CH) / 2), (2 * IX, .015, CH - FL - 1.0))
+    WS.box((0, IY1 - .01, FL + .5), (2 * IX, .02, 1.0))
+    for x_ in np.arange(-IX + .1, IX - .05, .1):
+        WB.box((x_, IY1 - .024, FL + .5), (.012, .008, .98))
+        if not any(h[0] - .02 < x_ < h[1] + .02 for h in HOLES): WB.box((x_, T + .024, FL + .5), (.012, .008, .98))
+    WB.box((0, IY1 - .03, FL + 1.02), (2 * IX, .05, .05)); WB.box((0, IY1 - .025, FL + .05), (2 * IX, .04, .1))
+    IN.out('GroWallIn', WALL, g); WS.out('GroWainscot', BEAD, g); WB.out('GroBeads', BEAD, g)
+    put(box('GroCeiling', (2 * IX, IY1 - IY0, .04), (0, d / 2, CH + .02), BEAD), g)
+    BM = Mesher()
+    for y_ in np.arange(IY0 + .8, IY1 - .3, 1.3): BM.box((0, y_, CH - .08), (2 * IX, .14, .16))
+    BM.out('GroBeams', BEAM, g)
+    for (lx, ly) in ((-1.6, 1.4), (1.6, 1.4), (-1.6, 3.4), (1.6, 3.4), (.4, 5.6)):
+        put(box('PendantCord', (.01, .01, .45), (lx, ly, CH - .23), IRON), g)
+        cyl('PendantCap', .05, .06, (lx, ly, CH - .48), GILT, verts=12)
+        put(ico('PendantGlobe', .14, (lx, ly, CH - .62), SHADEM, scale=(1, 1, .9), sub=2), g)
+    # ---- stock: tins, boxes and jars, one mesh per colour (the shelves would be thousands of objects otherwise)
+    STOCK_C = (0xB8322E, 0x2E5A8E, 0xE0B23A, 0x3E6A48, 0xE8E2D2, 0xC9622E, 0x6B4C6F, 0x8E2A26)
+    TINS, LAB, BOXES, JARS = Mesher(), {}, {}, Mesher()
+    TINM = metal('GroTin', 0xB9BEC4, .35, .8)
+    def M_(dct, c): return dct.setdefault(c, Mesher())
+    def stock_row(x0, x1, y_, z_, depth, face):
+        """A shelf's worth of goods from x0 to x1 at depth y_, sitting on z_, labels toward `face` (-1: -y, 1: +y)."""
+        t = x0 + .03
+        while t < x1 - .08:
+            kind = r_.random(); c = r_.choice(STOCK_C)
+            if kind < .45:   # a run of tins, labels round their middles
+                n = r_.randint(2, 4); rr_, hh = r_.choice(((.04, .11), (.035, .09), (.05, .07)))
+                for k in range(n):
+                    if t + 2 * rr_ > x1 - .03: break
+                    for q in range(2 if depth > .25 else 1):
+                        cy_ = y_ + face * (q * .1 - .05 * (depth > .25))
+                        TINS.cyl((t + rr_, cy_, z_ + hh / 2), rr_, hh, n=8); M_(LAB, c).cyl((t + rr_, cy_, z_ + hh * .5), rr_ + .002, hh * .6, n=8)
+                    t += 2 * rr_ + .008
+            elif kind < .8:   # boxes: cereal, crackers, soap flakes, side by side
+                n = r_.randint(2, 3); bw, bh = r_.choice(((.07, .25), (.09, .2), (.12, .14)))
+                for k in range(n):
+                    if t + bw > x1 - .03: break
+                    M_(BOXES, c).box((t + bw / 2, y_, z_ + bh / 2), (bw - .006, min(.18, depth - .04), bh)); t += bw + .004
+            else:   # jars of preserves with gilt lids
+                for k in range(3):
+                    if t + .1 > x1 - .03: break
+                    JARS.cyl((t + .045, y_, z_ + .06), .042, .12, n=10); M_(LAB, 0xD9A93E).cyl((t + .045, y_, z_ + .125), .044, .015, n=10)
+                    M_(BOXES, r_.choice((0x8E2A26, 0x6B4C6F, 0xC9622E))).cyl((t + .045, y_, z_ + .045), .036, .07, n=10)
+                    t += .1
+            t += .03
+    SH, C2 = Mesher(), Mesher()
+    # canned goods up the left wall
+    LX0, LX1, LY0, LY1 = -IX, -IX + .42, 1.0, 4.8
+    for z_ in (FL + .14, FL + .56, FL + .98, FL + 1.4, FL + 1.82): SH.box(((LX0 + LX1) / 2, (LY0 + LY1) / 2, z_ - .015), (LX1 - LX0, LY1 - LY0, .03))
+    for y_ in (LY0, (LY0 + LY1) / 2, LY1): SH.box(((LX0 + LX1) / 2, y_, FL + 1.06), (LX1 - LX0, .04, 2.12))
+    SH.box((LX0 + .01, (LY0 + LY1) / 2, FL + 1.06), (.02, LY1 - LY0, 2.12)); SH.box(((LX0 + LX1) / 2, (LY0 + LY1) / 2, FL + 2.13), (LX1 - LX0 + .04, LY1 - LY0 + .04, .03))
+    for z_ in (FL + .14, FL + .56, FL + .98, FL + 1.4, FL + 1.82):
+        # the wall shelf runs along y: build its goods along x in a frame turned a quarter (x -> y), then swap
+        n0 = (len(TINS.v), {c: len(m.v) for c, m in LAB.items()}, {c: len(m.v) for c, m in BOXES.items()}, len(JARS.v))
+        stock_row(LY0 + .04, LY1 - .04, 0.0, z_, .3, 1)
+        def turn(M, k0):
+            for i in range(k0, len(M.v)): vx, vy, vz = M.v[i]; M.v[i] = ((LX0 + LX1) / 2 + .02 - vy, vx, vz)   # a quarter turn (a swap would mirror the faces)
+        turn(TINS, n0[0]); turn(JARS, n0[3])
+        for c, m in LAB.items(): turn(m, n0[1].get(c, 0))
+        for c, m in BOXES.items(): turn(m, n0[2].get(c, 0))
+    # two low aisles of tins, boxes and jars, goods on both faces
+    GW, GY0, GY1, GH = .9, 1.6, 3.8, FL + 1.45
+    for gx in (-1.7, 1.3):
+        SH.box((gx, (GY0 + GY1) / 2, FL + .06), (GW - .06, GY1 - GY0 - .06, .12))
+        SH.box((gx, (GY0 + GY1) / 2, (FL + GH) / 2), (.04, GY1 - GY0, GH - FL))
+        for y_ in (GY0, GY1): SH.box((gx, y_, (FL + GH) / 2), (GW, .04, GH - FL))
+        SH.box((gx, (GY0 + GY1) / 2, GH), (GW + .04, GY1 - GY0 + .04, .03))
+        for z_ in (FL + .14, FL + .48, FL + .82, FL + 1.16):   # the tallest box (.25) clears the top
+            for sx in (-1, 1):
+                SH.box((gx + sx * GW / 4, (GY0 + GY1) / 2, z_ - .015), (GW / 2 - .04, GY1 - GY0 - .04, .03))
+                n0 = (len(TINS.v), {c: len(m.v) for c, m in LAB.items()}, {c: len(m.v) for c, m in BOXES.items()}, len(JARS.v))
+                stock_row(GY0 + .04, GY1 - .04, 0.0, z_, .36, 1)
+                def turn2(M, k0, gx=gx, sx=sx):
+                    for i in range(k0, len(M.v)): vx, vy, vz = M.v[i]; M.v[i] = (gx + sx * (GW / 4 + .02) - vy, vx, vz)
+                turn2(TINS, n0[0]); turn2(JARS, n0[3])
+                for c, m in LAB.items(): turn2(m, n0[1].get(c, 0))
+                for c, m in BOXES.items(): turn2(m, n0[2].get(c, 0))
+        for y_, s_ in ((GY0 - .3, -1), (GY1 + .25, 1)):   # end caps: a pyramid of cocoa tins at the front, a crate of bottles at the back
+            if s_ < 0:
+                for k, (a_, b_) in enumerate(((-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (-1.5, 1), (-.5, 1), (.5, 1), (1.5, 1), (-1, 2), (0, 2), (1, 2), (-.5, 3), (.5, 3))):
+                    TINS.cyl((gx + a_ * .09, y_, FL + .05 + b_ * .1), .042, .09, n=8); M_(LAB, 0x6B3A22).cyl((gx + a_ * .09, y_, FL + .05 + b_ * .1), .044, .05, n=8)
+            else:
+                crate(C2, gx, y_, FL + .14, w=.5, d=.36, h=.28)
+                for k in range(6): JARS.cyl((gx - .16 + (k % 3) * .16, y_ - .08 + (k // 3) * .16, FL + .28), .03, .22, n=8)
+    # the enamel cooler on the right wall: glass doors, lit inside, milk bottles, cheese and butter on its shelves
+    KX0, KX1, KY0, KY1, KH = IX - .65, IX, 1.1, 4.5, FL + 1.95
+    put(box('CoolerBack', (.04, KY1 - KY0, KH - FL), (KX1 - .02, (KY0 + KY1) / 2, (FL + KH) / 2), COOLIN), g)
+    EN = Mesher()
+    EN.box(((KX0 + KX1) / 2, (KY0 + KY1) / 2, FL + .15), (KX1 - KX0, KY1 - KY0, .3))
+    EN.box(((KX0 + KX1) / 2, (KY0 + KY1) / 2, KH - .1), (KX1 - KX0, KY1 - KY0, .2))
+    for y_ in (KY0 + .03, KY1 - .03): EN.box(((KX0 + KX1) / 2, y_, (FL + KH) / 2), (KX1 - KX0, .06, KH - FL))
+    for y_ in np.linspace(KY0, KY1, 4)[1:-1]: EN.box((KX0 + .03, y_, (FL + KH) / 2), (.06, .06, KH - FL - .3))
+    for z_ in (FL + .3, FL + .82, FL + 1.32): EN.box(((KX0 + KX1) / 2 + .02, (KY0 + KY1) / 2, z_), (KX1 - KX0 - .06, KY1 - KY0 - .1, .02))
+    EN.out('GroCooler', ENAMEL, g)
+    put(box('CoolerGlass', (.02, KY1 - KY0 - .12, KH - FL - .52), (KX0 + .03, (KY0 + KY1) / 2, (FL + .3 + KH - .2) / 2), GLASS), g)
+    HD = Mesher()
+    for y_ in np.linspace(KY0, KY1, 4)[1:-1]: HD.box((KX0 - .025, y_ - .07, FL + 1.1), (.03, .03, .4))
+    HD.out('CoolerHandles', GILT, g)
+    for zi, z_ in enumerate((FL + .31, FL + .83, FL + 1.33)):
+        for k, y_ in enumerate(np.arange(KY0 + .15, KY1 - .1, .13)):
+            if zi == 1 and k % 4 == 3: continue
+            if zi < 2: cyl('MilkBottle', .035, .2, ((KX0 + KX1) / 2 + .04, y_, z_ + .11), MILK, verts=10, r2=.028)
+            elif k % 3 == 0: cyl('CheeseWheel', .1, .09, ((KX0 + KX1) / 2 + .05, y_ + .05, z_ + .055), CHEESE, verts=14)
+            elif k % 3 == 1: put(box('Butter', (.12, .09, .06), ((KX0 + KX1) / 2 + .05, y_, z_ + .04), mat('GroButter', 0xF2E2A0, .6)), g)
+    # produce under the right window inside: a slanted bin of three crates
+    PX0, PX1 = RW[0] + .2, RW[1] - .9
+    C2.box(((PX0 + PX1) / 2, .65, FL + .62), (PX1 - PX0, .7, .04), rot=(.3, 0, 0))
+    for x_ in (PX0 + .05, PX1 - .05):
+        for y_, h_ in ((.42, .5), (.9, .78)): C2.box((x_, y_, FL + h_ / 2), (.05, .05, h_))
+    for k, kind in enumerate(('orange', 'apple', 'cabbage')):
+        cx_ = PX0 + (k + .5) * (PX1 - PX0) / 3; crate(C2, cx_, .66, FL + .72, w=(PX1 - PX0) / 3 - .04, d=.55, h=.15)
+        put(blob('BinProduce', [{'co': (cx_ + r_.uniform(-.2, .2), .66 + fy, FL + .78 - fy * .3 + r_.uniform(0, .02)), 'r': .07 if kind == 'cabbage' else .045}
+                                for fy in [r_.uniform(-.2, .2) for _ in range(14)]], {'orange': ORANGE, 'apple': APPLE, 'cabbage': CABB}[kind], res=.012, ratio=.6), g)
+    # potatoes in bushels, a pickle barrel and flour sacks under the left window
+    for (bx_, by_) in ((-X2 + .6, .7), (-X2 + 1.15, .6)):
+        cyl('Bushel', .2, .32, (bx_, by_, FL + .16), BASKET, verts=12, r2=.26)
+        put(blob('Potatoes', [{'co': (bx_ + r_.uniform(-.13, .13), by_ + r_.uniform(-.13, .13), FL + .33 + r_.uniform(0, .03)), 'r': .05, 'size': (1.3, 1, .9)} for _ in range(10)], POTATO, res=.012, ratio=.6), g)
+    bx_, by_ = -1.35, .75
+    cyl('PickleBarrel', .25, .62, (bx_, by_, FL + .31), mat('BarrelWood', 0x8A5A36, .8), verts=14)
+    cyl('PickleBarrelBulge', .27, .3, (bx_, by_, FL + .31), mat('BarrelWood', 0x8A5A36, .8), verts=14)
+    for z_ in (FL + .1, FL + .52): put(torus('BarrelHoop', .26, .016, (bx_, by_, z_), IRON, seg=14, ring=4), g)
+    cyl('PickleBrine', .23, .02, (bx_, by_, FL + .6), mat('GroBrine', 0x6E7A3A, .1), verts=14)
+    put(blob('Pickles', [{'co': (bx_ + r_.uniform(-.15, .15), by_ + r_.uniform(-.15, .15), FL + .61), 'r': .03, 'size': (2.4, 1, 1)} for _ in range(8)], PICKLE, res=.01, ratio=.6), g)
+    # ---- the counter at the back: oak with green panels, the register, a brass scale, candy jars, a paper roll
+    CX0, CX1, CY0, CY1, CTOP = -1.5, 2.9, 4.9, 5.5, FL + .95
+    put(box('GroCounter', (CX1 - CX0, CY1 - CY0, CTOP - FL), ((CX0 + CX1) / 2, (CY0 + CY1) / 2, (FL + CTOP) / 2), OAK), g)
+    put(box('GroCounterTop', (CX1 - CX0 + .08, CY1 - CY0 + .08, .04), ((CX0 + CX1) / 2, (CY0 + CY1) / 2, CTOP + .02), TOP, bevel=.008), g)
+    CP = Mesher()
+    for x_ in np.arange(CX0 + .35, CX1 - .2, .62): CP.box((x_, CY0 - .012, FL + .5), (.48, .025, .6))
+    CP.box(((CX0 + CX1) / 2, CY0 - .015, FL + .06), (CX1 - CX0, .03, .12))
+    CP.out('GroCounterPanels', TRM, g)
+    ez, cy_ = CTOP + .04, (CY0 + CY1) / 2
+    cash_register(g, CX1 - .45, cy_, ez)
+    # the scale: a brass pan on a column over a dial
+    sx_ = .3
+    put(box('ScaleBase', (.3, .22, .05), (sx_, cy_, ez + .025), GILT, bevel=.01), g)
+    cyl('ScaleColumn', .03, .22, (sx_, cy_ + .04, ez + .16), GILT, verts=10)
+    cyl('ScaleDial', .1, .03, (sx_, cy_ - .01, ez + .2), mat('GroDial', 0xF4EEDE, .5), verts=20, rot=(math.pi / 2, 0, 0))
+    cyl('ScalePan', .16, .03, (sx_, cy_ + .04, ez + .29), GILT, verts=20, r2=.12)
+    put(blob('ScaleApples', [{'co': (sx_ + a * .05, cy_ + .04 + b * .05, ez + .34), 'r': .045} for a, b in ((-1, 0), (1, 0), (0, 1))], APPLE, res=.012, ratio=.6), g)
+    for k, (jx, col) in enumerate(((-1.25, 0xD9534F), (-.95, 0xE0A23A), (-.65, 0x4FA3A5))):   # candy jars
+        cyl('CandyJar', .09, .24, (jx, cy_ - .05, ez + .12), JARG, verts=14)
+        cyl('CandyLid', .095, .03, (jx, cy_ - .05, ez + .255), GILT, verts=14)
+        put(blob('Candy', [{'co': (jx + r_.uniform(-.05, .05), cy_ - .05 + r_.uniform(-.05, .05), ez + .03 + q * .03), 'r': .025} for q in range(5)], mat('Candy%06X' % col, col, .3), res=.01, ratio=.6), g)
+    PR = Mesher()   # the brown paper on its iron holder
+    for sx in (-1, 1): PR.box((1.25 + sx * .3, cy_ + .1, ez + .12), (.025, .1, .24))
+    PR.out('PaperHolder', IRON, g)
+    cyl('PaperRoll', .07, .58, (1.25, cy_ + .1, ez + .16), PAPERB, verts=12, rot=(0, math.pi / 2, 0))
+    for k in range(5): put(box('PaperBag', (.18, .12, .02), (1.75, cy_ + .05, ez + .01 + k * .02), PAPERB, rot=(0, 0, .1 * k)), g)
+    # ---- the back wall: shelves of stock to the ceiling, a chalk price board above, sacks in the corner
+    BX0, BX1, BY0 = -IX + .55, IX - .25, IY1 - .4
+    BZ = (FL + .14, FL + .58, FL + 1.02, FL + 1.46, FL + 1.9)
+    for z_ in BZ: SH.box(((BX0 + BX1) / 2, (BY0 + IY1) / 2, z_ - .015), (BX1 - BX0, IY1 - BY0, .03))
+    for x_ in np.linspace(BX0, BX1, 5): SH.box((x_, (BY0 + IY1) / 2, FL + 1.1), (.04, IY1 - BY0, 2.2))
+    SH.box(((BX0 + BX1) / 2, IY1 - .015, FL + 1.1), (BX1 - BX0, .03, 2.2)); SH.box(((BX0 + BX1) / 2, (BY0 + IY1) / 2, FL + 2.21), (BX1 - BX0 + .04, IY1 - BY0 + .04, .03))
+    for z_ in BZ:
+        n0 = (len(TINS.v), {c: len(m.v) for c, m in LAB.items()}, {c: len(m.v) for c, m in BOXES.items()}, len(JARS.v))
+        stock_row(BX0 + .02, BX1 - .02, 0.0, z_, .3, -1)
+        def turn3(M, k0):
+            for i in range(k0, len(M.v)): vx, vy, vz = M.v[i]; M.v[i] = (vx, (BY0 + IY1) / 2 + vy, vz)
+        turn3(TINS, n0[0]); turn3(JARS, n0[3])
+        for c, m in LAB.items(): turn3(m, n0[1].get(c, 0))
+        for c, m in BOXES.items(): turn3(m, n0[2].get(c, 0))
+    SH.out('GroShelves', SHELF, g); C2.out('GroCrates', CRATEW, g)
+    TINS.out('GroTins', TINM, g); JARS.out('GroJars', JARG, g)
+    for c, m in LAB.items(): m.out('GroLabels', mat('Label%06X' % c, c, .6), g)
+    for c, m in BOXES.items(): m.out('GroBoxes', mat('Goods%06X' % c, c, .7), g)
+    MB = (0.0, IY1 - .03, FL + 2.62)   # the price board over the back shelves
+    put(box('GroMenu', (1.9, .03, .6), MB, CHALK), g)
+    MF = Mesher()
+    for z_ in (MB[2] - .31, MB[2] + .31): MF.box((MB[0], MB[1] - .01, z_), (2.0, .05, .05))
+    for x_ in (MB[0] - .98, MB[0] + .98): MF.box((x_, MB[1] - .01, MB[2]), (.05, .05, .66))
+    MF.out('GroMenuFrame', OAK, g)
+    letters('GroMenuTitle', "TODAY'S PRICES", 'Bungee-Regular.ttf', 1.0, .004, (MB[0], MB[1] - .02, MB[2] + .19), CHALKL, g, width=1.1, height=.09)   # faces -Y, toward the shop floor
+    for k, (it_, pr_) in enumerate((('PANTRY BASKET', '6'), ('CRATE OF GROCERIES', '25'), ('TIN OF COCOA', '8'))):
+        letters('GroMenuItem%d' % k, it_, 'Bungee-Regular.ttf', 1.0, .004, (MB[0] - .15, MB[1] - .02, MB[2] + .02 - k * .13), CHALKL, g, height=.055)
+        letters('GroMenuPrice%d' % k, pr_, 'Bungee-Regular.ttf', 1.0, .004, (MB[0] + .75, MB[1] - .02, MB[2] + .02 - k * .13), CHALKL, g, height=.055)
+    for (sx_, sy_) in ((-IX + .3, IY1 - .35), (-IX + .3, IY1 - .9), (-IX + .32, IY1 - 1.45)):   # flour and sugar sacks behind the counter's open end
+        put(blob('GroSack', [{'co': (sx_ + a * .07, sy_ + b * .06, FL + .12 + c * .16), 'r': .13, 'size': (1.2, 1.0, 1.0)} for a in (-1, 1) for b in (-1, 1) for c in (0, 1)], SACK, res=.03, ratio=.5), g)
+        cyl('SackNeck', .05, .12, (sx_, sy_, FL + .5), SACK, verts=8, r2=.07)
+        put(torus('SackTie', .055, .012, (sx_, sy_, FL + .47), mat('Twine', 0x8E6A3E, .9), seg=10, ring=4), g)
+    # ---- textures, then one mesh; the door on its hinge (shop.gd swings ShopDoor)
+    print('GROCERY_TEXTURED', weather(g, 0.0, 'Gro'), 'materials')
+    join_children(g, 'GroMesh')
+    root = item('Town_grocery', GRO_X); g.location = (GRO_X, 0, 0); parent_keep(g, root)
+    L0, LW_, DH = GRO_X + DR[0] + .02, DR[1] - DR[0] - .04, 2.11
+    dp = empty('ShopDoor', (L0, T / 2, FL), root)
+    DL = Mesher()
+    for (a_, b_, z0_, z1_) in ((0, .12, 0, DH), (LW_ - .12, LW_, 0, DH), (0, LW_, DH - .12, DH), (0, LW_, 0, .2), (0, LW_, .78, .9)):
+        DL.box((L0 + (a_ + b_) / 2, T / 2, FL + (z0_ + z1_) / 2), (b_ - a_, .05, z1_ - z0_))
+    DL.box((L0 + LW_ / 2, T / 2 - .03, FL + .49), (LW_ - .34, .02, .44))
+    DL.out('DoorLeaf', DOORW, dp)
+    put(box('DoorGlass', (LW_ - .24, .02, DH - .12 - .9), (L0 + LW_ / 2, T / 2, FL + (DH - .12 + .9) / 2), GLASS), dp)
+    put(ico('DoorKnob', .03, (L0 + LW_ - .1, T / 2 - .05, FL + 1.0), GILT), dp)
+    put(box('DoorPlate', (.05, .01, .2), (L0 + LW_ - .1, T / 2 - .03, FL + 1.02), GILT), dp)
+    letters('DoorOpen', 'OPEN', 'Bungee-Regular.ttf', 1.0, .004, (L0 + LW_ / 2, T / 2 - .015, FL + 1.55), GILT, dp, width=.4, height=.1)
+    print('GROCERY_DOOR_TEXTURED', weather(dp, GRO_X, 'Gro'), 'materials')
+    empty('ShopLight', (GRO_X, 2.8, CH - .5), root); empty('Shopkeeper', (GRO_X + .4, 6.4, FL), root)
+    return g
+
 # ---------------------------------------------------------------- where everything stands
 def unit(vx, vz): n = math.hypot(vx, vz); return np.array([vx / n, vz / n])
 def at(rx, rz, setback): return snap(rx, rz, setback)
 SPEC = [   # key, kind, (front, facing), w, d, options
     ('cafe', 'cafe', at(-6, -9, 1.2), 7.0, 8.0, dict(st=1, sh=3.3, roof='front', siding=0x3F6E66, door=0x2E4A3E, wins=[(-2.1, .6, 1.9, 1.6), (2.1, .6, 1.9, 1.6)], sign=(3.2, FND + 3.12))),
     ('bakery', 'bakery', at(-14, -9, 1.2), 7.5, 7.0, dict(st=2, roof='side', siding=0xE9D9C0, trim=0xC77B8A, door=0xB86A7A, wins=[(2.2, .85, .9, 1.3)], dx=.4, sign=(3.4, FND + 2.95))),
+    ('grocery', 'grocery', at(-9, 9, 1.2), 8.0, 8.0, dict()),   # on the street across from the coffee house, with parking (its lot on Main fit only 6.5 x 5.5)
     ('diner', 'diner', at(8, 9, 2.5), 12.0, 7.0, dict(st=1, sh=3.0, roof='flat', siding=0xEDE4D0, lap_on=False, door=0xB33A30, wins=[(-3.6, .85, 3.8, 1.25), (3.6, .85, 3.8, 1.25)])),
     ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict(st=2, sh=3.2, roof='side', pitch=24, roofc=0x4A505A, siding=0x9E9A92, lap_on=False, door=0x3E2B23)),
     ('townhall', 'townhall', (np.array([67.0, -33.9]), np.array([0.0, 1.0])), 12.0, 10.0, dict(st=2, sh=3.0, roof='side', pitch=30, roofc=0x4A505A, siding=0x9A4B3C, lap_on=False, door=0x2E4A3E, sign=(3.2, FND + 3.45))),
@@ -2013,7 +2684,7 @@ HOUSES = [(-8, -23.6), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -23.2), (
 SIDINGS = [0x6E8B74, 0x4F6E8C, 0xB8573E, 0xD8C49A, 0x7A5C8C, 0x8C4A44, 0xE6E0D2, 0x5E7F8F, 0xC98E4E, 0x6F8F5E]
 ROOFS = [0x3E2B23, 0x4A505A, 0x5A3A30, 0x3F4A3C]
 DOORS = [0x8E2A26, 0x2E5A3E, 0x2E4A6E, 0xC9A23A, 0x5A3A26]
-HOUSE_DROP = {5, 7, 10, 11}   # their lots went to Square Street, the town hall's new spot and the inn (indices kept: the rest keep their looks); 5 to the post office, pushed back by the street's parking lane
+HOUSE_DROP = {0, 5, 7, 10, 11, 13}   # their lots went to Square Street, the town hall's new spot and the inn (indices kept: the rest keep their looks); 5 to the post office, pushed back by the street's parking lane; 13 to the grocery; 0 to the coffee house, pushed back by the wider street
 for k, (hx, hz) in enumerate(HOUSES):
     if k in HOUSE_DROP: continue
     hr = _r.Random(200 + k); w_, d_ = hr.choice((6.5, 7.0, 7.5, 8.0)), hr.choice((6.0, 6.5, 7.0))
@@ -2025,7 +2696,7 @@ for k, (hx, hz) in enumerate(HOUSES):
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
-SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(42.6, -11, 1.0), 6.0, 5.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
+SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Bakery': (at(-14, -9, 1.2), 7.5, 7.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(-9, 9, 1.2), 8.0, 8.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
          'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0)}
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
@@ -2041,31 +2712,39 @@ def road_z(r, i, la):
     a = abs(la); h = r.half   # the street (build_town.py crown): crowned lanes to 2.9, the parking lane flat, then the gutter
     if a > h - .3: return -.035 * min(1.0, (a - (h - .3)) / .15)
     return .05 * max(0.0, 1 - (a / 2.9) ** 2)
-PARK_AT = [(f, w) for k, ((f, _), w, _) in SHOPS.items() if k != 'Inn'] + [(f, w) for key, kind, (f, _), w, d, o in SPEC if key in ('cafe', 'bakery')]
 # only the street has room: its own parking lanes (build_town.py PK). The other roads are two lanes and nothing else
 PARK_ROWS = {}
-for fr, w in PARK_AT:
+def seg_near(p, r):   # nearest point on road r's centreline (between its points: the street has only four) and its index
+    A, B = r.P[:-1], r.P[1:]; AB = B - A
+    t = np.clip(((p - A) * AB).sum(1) / np.maximum((AB * AB).sum(1), 1e-9), 0, 1); Q = A + AB * t[:, None]
+    k = int(np.argmin(((Q - p) ** 2).sum(1))); return Q[k], k
+PARK_AT = [(f, fa, w) for k, ((f, fa), w, _) in SHOPS.items() if k != 'Inn'] + [(f, fa, w) for key, kind, (f, fa), w, d, o in SPEC if key in ('cafe', 'bakery')]
+for fr, fa, w in PARK_AT:
+    # the road the front door faces (Christian: the coffee house and post office lost their stalls to Maple Lane's nearest point)
     best = None
     for r in ALLR:
-        dd, bi = pdist([fr], r.P)
-        if best is None or dd[0] < best[0]: best = (dd[0], r, bi[0])
+        q, i = seg_near(fr, r); v = q - fr; d = float(np.hypot(*v))
+        if v @ np.asarray(fa, float) < .9 * d: continue
+        if best is None or d < best[0]: best = (d, r, i)
+    if best is None: continue
     _, r, i = best; side = 1 if (fr - r.P[i]) @ r.N[i] > 0 else -1
     if r is not STREET: continue
     PARK_ROWS.setdefault((r.name, side), []).append([r.S[i] - w / 2 - 1.5, r.S[i] + w / 2 + 1.5])
 pv, pf = [], []
-DEPTH, ANG, GAP = 2.4, math.radians(60), 2.9
+DEPTH, ANG, GAP = 4.8, math.radians(60), 3.1   # 4.8 m deep, 2.7 m wide: a car fits without its tail in the lane
 for (rn, side), spans in PARK_ROWS.items():
-    r = next(q for q in ALLR if q.name == rn); spans.sort(); merged = [spans[0]]
-    for a_, b_ in spans[1:]:
-        if a_ < merged[-1][1] + 4: merged[-1][1] = max(merged[-1][1], b_)
-        else: merged.append([a_, b_])
-    for a_, b_ in merged:
-        for s_ in np.arange(max(a_, 1.0), min(b_, r.S[-1] - 1.0), GAP):
-            i = int(np.clip(np.searchsorted(r.S, s_), 0, len(r.P) - 2)); p0 = r.P[i] + r.N[i] * side * (r.half - .3)
+    # one unbroken row per side on one grid (Christian: every stall the same size; separate runs per shop left odd gaps)
+    r = next(q for q in ALLR if q.name == rn)
+    a_, b_ = min(x[0] for x in spans), max(x[1] for x in spans)
+    for s_ in GAP * np.arange(math.ceil(max(a_, 1.0) / GAP), math.floor(min(b_, r.S[-1] - 1.0) / GAP) + 1):
+            i = int(np.clip(np.searchsorted(r.S, s_) - 1, 0, len(r.P) - 2)); t_ = (s_ - r.S[i]) / max(r.S[i + 1] - r.S[i], 1e-6)
+            p0 = r.P[i] + (r.P[i + 1] - r.P[i]) * t_ + r.N[i] * side * (r.half - .3)   # at s_ exactly, not the nearest sample
             if any(c0 - .5 <= s_ <= c1 + 1.5 for c0, c1 in r.clip.values()): continue
             if any(pdist(p0, o_.P)[0][0] < o_.half + 2.5 for o_ in ROADS if o_ is not r): continue
             if r is STREET and not (-15 < p0[0] < 15): continue   # the parking lane narrows away over the street's last 4 m
-            d_ = -r.N[i] * side * math.sin(ANG) + r.T[i] * math.cos(ANG); wv = np.array([-d_[1], d_[0]]) * .05
+            # each line runs from the kerb back out toward the lane and against the traffic, so a car coming along +T (into
+            # town, off the mountain) turns in nose first (Christian: the bays faced the wrong way)
+            d_ = -r.N[i] * side * math.sin(ANG) - r.T[i] * math.cos(ANG); wv = np.array([-d_[1], d_[0]]) * .05
             L_ = DEPTH / math.sin(ANG); n_ = len(pv)
             for t in np.linspace(0, 1, 7):
                 q = p0 + d_ * L_ * t; la = side * (r.half - .3 - DEPTH * t); h = road_z(r, i, la) + .006
@@ -2076,6 +2755,171 @@ o = poly('ParkLines', pv, pf, PARK)
 for p_ in o.data.polygons:
     if p_.normal.z < 0: p_.flip()
 put(o, gr)
+
+# ---------------------------------------------------------------- lane paint and traffic control (Christian: make it work like a real road)
+# Every road gets the street's clean yellow centre dashes (1.4 m every 2.9 m; Main Street carries the street's on without a
+# break). Approaching a junction the dashes turn into a double solid line (no passing) up to a white stop line across the
+# approaching lane (right-hand traffic: the lane on the driver's right). Side roads stop at a stop sign; Maple Lane yields
+# into Square Street and Lake Lane into the cul-de-sac; Main Street meets the square at traffic lights (Town_signal,
+# town.gd and traffic_signal.gd cycle them), with zebra crossings over its mouth and stop lines on all three approaches.
+# Bridges carry a double solid line too. A speed limit sign stands where the mountain road comes in.
+def at_s(r, s):   # point, tangent, normal and index at arc length s along road r (wraps round a loop)
+    s = float(s % r.S[-1]) if r.closed else float(np.clip(s, 0, r.S[-1]))
+    i = int(np.clip(np.searchsorted(r.S, s) - 1, 0, len(r.P) - 2)); t = (s - r.S[i]) / max(r.S[i + 1] - r.S[i], 1e-6)
+    T = r.T[i] * (1 - t) + r.T[i + 1] * t; T = T / np.linalg.norm(T)
+    return r.P[i] + (r.P[i + 1] - r.P[i]) * t, T, np.array([-T[1], T[0]]), i
+def ribbon(v, f, r, s0, s1, lat, hw, dz=.005):
+    """A painted strip along road r from s0 to s1, centred lat m to the right of the centreline, hw m either side of it."""
+    if hw > .2:   # wide paint (stop lines) in strips across, so it follows the crown instead of sinking under it
+        n = int(math.ceil(hw / .2))
+        for k in range(n): ribbon(v, f, r, s0, s1, lat - hw + (2 * k + 1) * hw / n, hw / n, dz)
+        return
+    a, b = min(s0, s1), max(s0, s1)
+    for k in range(max(1, int(math.ceil((b - a) / .35)))):
+        u0, u1 = a + (b - a) * k / max(1, int(math.ceil((b - a) / .35))), a + (b - a) * (k + 1) / max(1, int(math.ceil((b - a) / .35)))
+        q = []
+        for u in (u0, u1):
+            p, T, N, i = at_s(r, u)
+            for l in (lat - hw, lat + hw): q.append(BL(*(p + N * l), road_z(r, i, l) + dz))
+        n = len(v); v += [q[0], q[1], q[3], q[2]]; f.append((n, n + 1, n + 2, n + 3))
+def major_half(R, p): return float(st_ke(p[0])) if R is STREET else R.half
+def mouth(r, end, R):
+    """Arc length on side road r where it leaves road R's asphalt (walking in from its `end`)."""
+    s = r.S[-1] if end == 'end' else 0.0; e = -1 if end == 'end' else 1
+    while 0 <= s <= r.S[-1]:
+        p = at_s(r, s)[0]
+        if pdist([p], R.P)[0][0] > major_half(R, p) + .3: return s
+        s += e * .25
+    return s
+# (road, its end, the road it meets, control, zebra crossing)
+APPROACH = [(MAPLE, 'start', STREET, 'stop', True), (MAPLE, 'end', RING, 'yield', False), (FALLS, 'start', MAPLE, 'stop', False),
+            (CHURCH, 'start', RING, 'stop', False), (LAKE, 'start', RING, 'stop', False), (LAKE, 'end', LOOP, 'yield', False),
+            (MAIN, 'end', RING, 'signal', True)]
+YV, YF, WV, WF = [], [], [], []   # yellow and white paint
+SOLID = {r.name: [] for r in ROADS}; BLANK = {r.name: [] for r in ROADS}   # s ranges: double solid, no centre line
+SIGNS, SIGNALS = [], []   # (kind, point, facing), (point, facing, group)
+NO_PASS = 15.0
+def right_post(r, s, e, out=.75):   # a post on the approaching lane's kerb, facing the drivers coming up it
+    p, T, N, i = at_s(r, s); return p + N * e * (r.half + out), -T * e
+for r, end, R, ctl, zebra in APPROACH:
+    e = 1 if end == 'end' else -1   # travel along +T at an end, -T at a start; the approaching lane is on that side (lat * e > 0)
+    sm = mouth(r, end, R)
+    st_ = sm - e * (4.4 if zebra else 1.2)   # the stop line's junction edge
+    lane = r.half - .3
+    if ctl == 'yield':   # a row of white triangles ("shark's teeth") pointing at the drivers
+        for k in range(int(lane / .6)):
+            l0 = e * (.15 + k * .6); n = len(WV)
+            pA, T, N, i = at_s(r, st_); pB = at_s(r, st_ - e * .55)[0]
+            WV += [BL(*(pA + N * l0), road_z(r, i, l0) + .005), BL(*(pA + N * (l0 + e * .45)), road_z(r, i, l0) + .005), BL(*(pB + N * (l0 + e * .225)), road_z(r, i, l0) + .005)]
+            WF.append((n, n + 1, n + 2))
+    else: ribbon(WV, WF, r, st_, st_ - e * .4, e * lane / 2, lane / 2)
+    if zebra:   # bars along the road, the width of it, between the stop line and the junction
+        for k in range(int((2 * r.half - .6) / 1.0)):
+            ribbon(WV, WF, r, sm - e * .6, sm - e * 3.4, -r.half + .55 + k * 1.0 + .25, .25)
+    SOLID[r.name].append((st_ - e * NO_PASS, st_)); BLANK[r.name].append((st_, r.S[-1] + 1) if e > 0 else (-1, st_))
+    if ctl == 'signal':
+        SIGNALS.append((*right_post(r, st_ - e * .5, e, .9), 0))
+        # the square's two approaches round its corner: stop lines either side of Main's mouth, lights on their kerbs
+        sc = R.S[int(pdist([r.P[-1] if e > 0 else r.P[0]], R.P)[1][0])]
+        for e2 in (1, -1):
+            s2 = sc - e2 * (r.half + NET_K + 2.0)
+            ribbon(WV, WF, R, s2, s2 - e2 * .4, e2 * (R.half - .3) / 2, (R.half - .3) / 2)
+            SOLID[R.name].append((s2 - e2 * NO_PASS, s2)); BLANK[R.name].append(tuple(sorted((s2, sc))))
+            SIGNALS.append((*right_post(R, s2 - e2 * .5, e2, .9), 1))
+    else: SIGNS.append((ctl, *right_post(r, st_ - e * .3, e)))   # (kind, point, facing)
+for nm, (a_, b_) in (('Main', MAIN.clip['bridge']), ('Maple', MAPLE.clip['bridge'])):   # no passing on the bridges
+    SOLID[nm].append((a_ - 3.0, b_ + 3.0))
+def inside(s, spans, m=0.0): return any(min(a_, b_) - m <= s <= max(a_, b_) + m for a_, b_ in spans)
+for r in ROADS:
+    L_ = r.S[-1]; bl, so = BLANK[r.name], SOLID[r.name]
+    t = 1.4 if r is MAIN else .8   # Main carries on the street's dashes (build_town.py: x -19.2 + 2.9 k)
+    while t + 1.4 < L_ - (0 if r.closed else .5):
+        if not inside(t, bl) and not inside(t + 1.4, bl) and not inside(t, so, .6) and not inside(t + 1.4, so, .6): ribbon(YV, YF, r, t, t + 1.4, 0, .055)
+        t += 2.9
+    for a_, b_ in so:
+        a_, b_ = max(min(a_, b_), 0 if not r.closed else min(a_, b_)), min(max(a_, b_), L_ if not r.closed else max(a_, b_))
+        for k in range(int(math.ceil((b_ - a_) / 2.0))):   # cut where a blank (a junction box) falls inside
+            u0, u1 = a_ + k * 2.0, min(b_, a_ + (k + 1) * 2.0)
+            if inside((u0 + u1) / 2, bl): continue
+            for l in (-.1, .1): ribbon(YV, YF, r, u0, u1, l, .05)
+# the street's edge lines: lane and parking apart, clear of Maple Lane's mouth (its lanes are build_town.py's)
+for side in (-1, 1):
+    for a_, b_ in ((-15.0, 15.0),) if side > 0 else ((-15.0, 0.3), (7.9, 15.0)):
+        ribbon(WV, WF, STREET, a_ + 20, b_ + 20, side * 3.3, .05)
+SIGNS.append(('speed', np.array([-17.5, float(st_ke(-17.5)) + .75]), np.array([-1.0, 0.0])))   # facing the cars coming down off the mountain
+SIGNS.append(('speed', *right_post(MAIN, MAIN.S[-1] - 16, -1)))   # and for those leaving the square
+o = poly('DashCentre', YV, YF, DASH)
+for p_ in o.data.polygons:
+    if p_.normal.z < 0: p_.flip()
+put(o, gr)
+o = poly('DashStopLines', WV, WF, PARK)
+for p_ in o.data.polygons:
+    if p_.normal.z < 0: p_.flip()
+put(o, gr)
+# the signs: modelled plates on galvanised posts, snow on their tops; each built facing -Y, then turned to face its drivers
+SRED, SWHITE, SBLACK = mat('SignRed', 0xB3202A, .45), mat('SignWhite', 0xF2F0EA, .45), mat('SignBlack', 0x1C1C1E, .5)
+SBACK, SPOST = metal('SignBack', 0x9EA2A8, .5, .7), metal('SignPost', 0xA9ADB2, .4, .8)
+def road_sign(kind, px, pz, F):
+    s_ = empty('Sign_' + kind, (0, 0, 0), gr); top = 2.55 if kind != 'speed' else 2.6; zc = 2.15
+    put(box('SignPostBar', (.06, .06, top + .35), (0, .045, (top - .35) / 2), SPOST), s_)
+    if kind == 'stop':
+        rot = (math.pi / 2, math.radians(22.5), 0)
+        put(cone('StopBack', .395, .395, .012, (0, .012, zc), SBACK, verts=8, rot=rot), s_)
+        put(cone('StopRim', .38, .38, .01, (0, 0, zc), SWHITE, verts=8, rot=rot), s_)
+        put(cone('StopFace', .345, .345, .01, (0, -.006, zc), SRED, verts=8, rot=rot), s_)
+        letters('StopText', 'STOP', 'Bungee-Regular.ttf', 1.0, .004, (0, -.013, zc), SWHITE, s_, width=.5, height=.17)
+        put(blob('SignSnow', [{'co': (0, .0, zc + .36), 'r': .05, 'size': (5.0, 1.0, .5)}], SNOW, res=.012, ratio=.5), s_)
+    elif kind == 'yield':
+        def tri(name, a, y0, y1, m):   # a point-down triangle of side a, its top edge at zc + .3
+            zt = zc + .27; h = a * math.sqrt(3) / 2; pts = [(-a / 2, zt), (a / 2, zt), (0, zt - h)]
+            v_ = [(x_, y_, z_) for y_ in (y0, y1) for (x_, z_) in pts]
+            put(poly(name, v_, [(2, 1, 0), (3, 4, 5), (1, 4, 3, 0), (2, 5, 4, 1), (0, 3, 5, 2)], m), s_)
+        tri('YieldBack', .92, .006, .018, SBACK); tri('YieldRim', .9, -.004, .006, SRED); tri('YieldFace', .56, -.01, -.004, SWHITE)
+        letters('YieldText', 'YIELD', 'Bungee-Regular.ttf', 1.0, .004, (0, -.012, zc + .12), SRED, s_, width=.26, height=.07)
+        put(blob('SignSnow', [{'co': (0, .0, zc + .28), 'r': .05, 'size': (8.0, 1.0, .5)}], SNOW, res=.012, ratio=.5), s_)
+    else:
+        put(box('SpeedBack', (.62, .012, .78), (0, .012, zc + .1), SBACK), s_)
+        put(box('SpeedFace', (.6, .01, .76), (0, 0, zc + .1), SWHITE), s_)
+        BD = Mesher()
+        for z_ in (zc + .1 - .35, zc + .1 + .35): BD.box((0, -.006, z_), (.54, .004, .02))
+        for x_ in (-.26, .26): BD.box((x_, -.006, zc + .1), (.02, .004, .72))
+        BD.out('SpeedBorder', SBLACK, s_)
+        letters('SpeedText', 'SPEED', 'Bungee-Regular.ttf', 1.0, .004, (0, -.008, zc + .36), SBLACK, s_, width=.4, height=.08)
+        letters('SpeedText2', 'LIMIT', 'Bungee-Regular.ttf', 1.0, .004, (0, -.008, zc + .24), SBLACK, s_, width=.36, height=.08)
+        letters('SpeedNum', '25', 'Bungee-Regular.ttf', 1.0, .004, (0, -.008, zc - .02), SBLACK, s_, height=.26)
+        put(box('SignSnow', (.6, .05, .025), (0, .004, zc + .49), SNOW), s_)
+    s_.rotation_euler.z = math.atan2(F[0], F[1]); s_.location = BL(px, pz, .14)
+for kind, p, F in SIGNS: road_sign(kind, p[0], p[1], F)
+LAYOUT['signals'] = [{'x': round(float(p[0]), 3), 'z': round(float(p[1]), 3), 'yaw': round(math.atan2(F[0], F[1]), 4), 'group': g_} for p, F, g_ in SIGNALS]
+print('TOWN_MARKS', len(YF), 'yellow and', len(WF), 'white pieces,', len(SIGNS), 'signs,', len(SIGNALS), 'traffic lights')
+
+# Town_signal (traffic_signal.gd, signal.tscn): a galvanised pole with a mast arm over the lane toward local -X (the road's
+# middle, seen from the drivers), a head at the arm's end and one on the pole, lenses toward -Y (the drivers). The lenses
+# are their own meshes (LensRed/LensAmber/LensGreen, each its own material) so the game lights them in turn.
+SIG_X = 350
+sg = item('Town_signal', SIG_X)
+HOUS, VISOR = mat('SignalHousing', 0x2E3A30, .55), mat('SignalVisor', 0x1E2620, .6)
+LENS = {'Red': mat('LensRed', 0x5A1410, .2), 'Amber': mat('LensAmber', 0x5A3E10, .2), 'Green': mat('LensGreen', 0x123E22, .2)}
+put(cone('SignalPole', .1, .075, 5.5, (SIG_X, 0, 2.6), SPOST, verts=12), sg)
+put(cone('SignalBase', .2, .16, .3, (SIG_X, 0, .1), SPOST, verts=12), sg)
+put(cone('SignalArm', .065, .045, 3.1, (SIG_X - 1.55, 0, 5.1), SPOST, verts=10, rot=(0, math.pi / 2, 0)), sg)
+put(box('SignalBrace', (1.5, .04, .04), (SIG_X - .7, 0, 4.78), SPOST, rot=(0, math.radians(-22), 0)), sg)
+put(cone('SignalCap', .11, .02, .12, (SIG_X, 0, 5.4), SPOST, verts=12), sg)
+put(blob('SignalArmSnow', [{'co': (SIG_X - 1.5, 0, 5.16), 'r': .04, 'size': (36.0, 1.4, .6)}], SNOW, res=.015, ratio=.5), sg)
+def signal_head(hx, hz):
+    put(box('SignalHousing', (.34, .26, 1.0), (hx, 0, hz), HOUS, bevel=.03), sg)
+    put(box('SignalBackplate', (.56, .02, 1.2), (hx, .14, hz), mat('SignalPlate', 0x111311, .6)), sg)
+    VS = Mesher()
+    for k, (nm, dzz) in enumerate((('Red', .31), ('Amber', 0.0), ('Green', -.31))):
+        put(cone('Lens' + nm, .11, .11, .02, (hx, -.135, hz + dzz), LENS[nm], verts=16, rot=(math.pi / 2, 0, 0)), sg)
+        VS.box((hx, -.27, hz + dzz + .125), (.27, .26, .015), rot=(-.25, 0, 0))
+        for sx in (-1, 1): VS.box((hx + sx * .13, -.23, hz + dzz + .04), (.015, .18, .17))
+    VS.out('SignalVisors', VISOR, sg)
+    put(blob('SignalSnow', [{'co': (hx, 0, hz + .52), 'r': .07, 'size': (2.2, 1.6, .5)}], SNOW, res=.015, ratio=.5), sg)
+signal_head(SIG_X - 2.7, 4.5)
+signal_head(SIG_X - .32, 3.0)
+put(box('SignalBracket', (.2, .06, .06), (SIG_X - .16, 0, 3.3), SPOST), sg); put(box('SignalBracket', (.2, .06, .06), (SIG_X - .16, 0, 2.7), SPOST), sg)
+put(box('SignalHanger', (.04, .04, .14), (SIG_X - 2.7, 0, 5.04), SPOST), sg)
 
 LAYOUT['place']['SquareTree'] = {'x': TREE_AT[0], 'z': TREE_AT[1], 'yaw': 0.0, 'y': .6}
 
@@ -2123,12 +2967,12 @@ for ang in (35.0, 215.0):   # the cul-de-sac: two lamps on its outer walk, facin
 def free_at(px, pz, clear=2.0):
     if pdist([(px, pz)], RIVER)[0][0] < RW + 3.2 or lake_q(px, pz) < 1.35 or math.hypot(px - POOL[0], pz - POOL[1]) < POOL[2] + 2.5: return False
     if paved_sd(px, pz) < 2.0: return False
-    if px < 21 and abs(pz) < 6.5: return False
+    if px < 21 and abs(pz) < 3.3 + SPK: return False
     for r in ALLR:
         if pdist([(px, pz)], r.P)[0][0] < r.half + 3.4: return False
     for (k, c, hs, ax) in FOOT:
         q = np.array([px, pz]) - c
-        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Post', 'townhall', 'library') else 0): return False
+        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Bakery', 'Post', 'townhall', 'library') else 0): return False
     if abs(px - FALL_X) < 12 and -86 < pz < -78: return False   # the cliff face and the falls
     return True
 tr_ = _r.Random(11)

@@ -158,35 +158,32 @@ objs = []
 def on_bridge(s): return abs(s - BRIDGE_S) < BRIDGE_HALF   # the bridge's deck replaces the road there
 ASPH = mat('RoadAsphalt', 0x7A7E86, .85)
 objs.append(sweep('Road_surface', lambda i: [(-wL(S[i]), 0), (-2.8, 0), (2.8, 0), (wR(S[i]), 0)], ASPH, skip=on_bridge, uv=True))
-# lane paint like the town street's (build_town.py): faded, chipped yellow dashes 1.4 m every 2.9 m, and chipped white edge
-# lines at +-2.72 m, lost in places; run right up to the street so the two meet without a change of style
+# lane paint like the town street's (build_town.py): clean yellow centre dashes 1.4 m every 2.9 m and solid white edge
+# lines at +-2.72 m (Christian: the lines must be the same the whole way), phased so the dashes carry on into the street
+# without a break; none across the bridge (its deck replaces the road) or the pull-outs
 EDGE = mat('EdgeLine', 0xD8D5CC, .75)
 def at(s, lat):   # Godot point s m along the centreline (S is every 1 m), lat m to the right, 1.8 cm over the asphalt
     i = min(int(s), len(S) - 2); f = s - i
     c = C[i] * (1 - f) + C[i + 1] * f; r = R[i] * (1 - f) + R[i + 1] * f
     return B(c[0] + r[0] * lat, c[1] + r[1] * lat, c[2] + .018)
-def strip(v, f, s0, s1, l0, l1):
-    n = len(v); v += [at(s0, l0), at(s0, l1), at(s1, l1), at(s1, l0)]; f.append((n, n + 1, n + 2, n + 3))
+def strip(v, f, s0, s1, l0, l1, step=.35):   # cut into short pieces so it follows the curves and the crown
+    t = s0
+    while t < s1 - 1e-6:
+        t1 = min(t + step, s1); n = len(v); v += [at(t, l0), at(t, l1), at(t1, l1), at(t1, l0)]; f.append((n, n + 1, n + 2, n + 3)); t = t1
 def paint():
-    import random as _r
-    rr = _r.Random(9); dv, df, ev, ef = [], [], [], []
+    dv, df, ev, ef = [], [], [], []
     end = S[-1] - .05
-    s0 = 14.0
+    s0 = end + .05 - 2.1 - 2.9 * math.floor((end - 2.1 - 14.0) / 2.9)   # the street's first dash starts .8 m in (x -19.2)
     while s0 + 1.4 < end:
-        if abs(s0 - BRIDGE_S) > BRIDGE_HALF + 2 and rr.random() > .12:   # one dash in eight under snow
-            t = s0
-            while t < s0 + 1.4:   # chips: short pieces with gaps
-                seg = rr.uniform(.15, .5)
-                if rr.random() > .2: strip(dv, df, t, min(t + seg, s0 + 1.4), -.06 + rr.uniform(0, .015), .06 - rr.uniform(0, .015))
-                t += seg + rr.uniform(.02, .08)
+        if abs(s0 - BRIDGE_S) > BRIDGE_HALF + 2: strip(dv, df, s0, s0 + 1.4, -.06, .06)
         s0 += 2.9
     for sy, w in ((-1, wL), (1, wR)):
         t = 14.0
         while t < end:
-            seg = rr.uniform(.3, 1.6); t1 = min(t + seg, end)
-            if rr.random() > .3 and w(t) < 2.95 and w(t1) < 2.95 and abs(t - BRIDGE_S) > BRIDGE_HALF and not (sy < 0 and LANE_J - 3 < t < LANE_J + 10):   # none across the pull-outs or the bridge
-                strip(ev, ef, t, t1, sy * 2.72 - .05, sy * 2.72 + .05)
-            t += seg + (rr.uniform(.6, 2.2) if rr.random() < .25 else rr.uniform(.02, .1))
+            t1 = min(t + .5, end)
+            if w(t) < 2.95 and w(t1) < 2.95 and abs(t - BRIDGE_S) > BRIDGE_HALF and not (sy < 0 and LANE_J - 3 < t < LANE_J + 10):
+                strip(ev, ef, t, t1, sy * 2.72 - .05, sy * 2.72 + .05, step=.5)
+            t = t1
     return [mesh_of('Road_marks', dv, df, DASH), mesh_of('Road_edgelines', ev, ef, EDGE)]
 objs += paint()
 # plowed snowbanks along each edge: lumpy, uneven (.4-.9 m), with loose chunks thrown off them; the inner foot stays at w + .15
