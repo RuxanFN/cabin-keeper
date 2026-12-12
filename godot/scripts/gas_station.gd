@@ -188,7 +188,7 @@ func _finish(why: String) -> void:
 	Sfx.play("thock", _out(key), 0.8)
 	if _paid > 0:
 		Sfx.play("coins", _out(key), 0.6)
-	var tail := {"full": " The tank is full.", "broke": " Out of coins."}.get(why, "")
+	var tail: String = {"full": " The tank is full.", "broke": " Out of coins."}.get(why, "")
 	get_tree().call_group("hud", "note", "Filled up: %.1f L for %d coin%s.%s" % [_pumped, _paid, "" if _paid == 1 else "s", tail])
 	qa_fills += 1
 	GameState.save_game()
