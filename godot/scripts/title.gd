@@ -489,58 +489,86 @@ func _view_shot() -> Image:
 	return img
 
 
-static func _played(sec: float) -> String:
-	var m := int(sec / 60.0)
-	return "%dH %02dM" % [m / 60, m % 60] if m >= 60 else "%dM" % maxi(1, m)
-
-
-func _card_line(g: Dictionary, slot: int) -> String:
-	return "Slot %d  ·  %s  ·  %s" % [slot, "Grandson" if g.get("keeper", "f") == "m" else "Granddaughter", _played(float(g.get("playtime", 0.0)))]
-
-
-## Saves: one row per slot. A slot with a run continues it; an empty one starts a new game there.
+## Saves: one card per slot, the picture on the left and two short lines beside it: SLOT N (and PLAYING on the one in use)
+## over night and coins. An empty slot shows a bare frame and starts a new game there.
 func _on_saves() -> void:
 	var rows: VBoxContainer = _views.saves.get_child(2)
 	for c in rows.get_children():
+		rows.remove_child(c)
 		c.queue_free()
-	var u := UiStyle.u()
+	rows.add_theme_constant_override("separation", roundi(UiStyle.u() * 0.7))
 	var first: Control = null
-	var buttons: Array[Button] = []
 	for i in range(1, GameState.SLOTS + 1):
 		var g := GameState.peek(i)
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", roundi(u * 1.0))
-		rows.add_child(h)
-		var img := PanelContainer.new()   # the picture in a cream print border, like the keeper portraits
-		img.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var edge := StyleBoxFlat.new()
-		edge.bg_color = Color("#F4E8D4")
-		edge.set_corner_radius_all(3)
-		edge.set_content_margin_all(4)
-		img.add_theme_stylebox_override("panel", edge)
-		var pic := _thumb_rect(u * 1.4)
-		pic.modulate = Color.WHITE
-		pic.texture = _thumb(GameState.slot_path(i)) if not g.is_empty() else null
-		img.add_child(pic)
-		img.self_modulate.a = 1.0 if pic.texture else 0.0   # an empty slot keeps the width, so the rows line up
-		pic.self_modulate.a = img.self_modulate.a
-		h.add_child(img)
 		var here := i == int(GameState.settings.slot)
-		var text := ("Slot %d  ·  empty" % i) if g.is_empty() else ("Slot %d  ·  night %d  ·  %d coins  ·  %s" % [i, int(g.night), int(g.coins), _played(float(g.get("playtime", 0.0))).to_lower() + " played"])
-		var b := _button(h, text + ("   (in use)" if here else ""), _pick_slot.bind(i, g.is_empty()))
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.move_child(img, -1)   # picture after the words, so every row starts at the column's left edge
-		buttons.append(b)
-		if here:
+		var b := _slot_card(i, g, here)
+		b.pressed.connect(func():
+			if not _busy:
+				_pick_slot(i, g.is_empty()))
+		rows.add_child(b)
+		if here or first == null:   # the slot in use, else the first
 			first = b
-	var w := 0.0
-	for b in buttons:
-		w = maxf(w, b.get_combined_minimum_size().x)
-	for b in buttons:
-		b.custom_minimum_size.x = w   # one width, so the pictures line up
 	_show("saves", "")
-	if first:
-		first.grab_focus.call_deferred()
+	first.grab_focus.call_deferred()
+
+
+func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
+	var u := UiStyle.u()
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_ALL
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.custom_minimum_size = Vector2(u * 24.0, u * 1.1 * 4.5 + 6.0 + u * 1.2)   # a Button doesn't size to its children
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:   # a dark card; selected, its edge goes amber
+		var sb := StyleBoxFlat.new()
+		var on: bool = st != "normal"
+		sb.bg_color = Color(0.094, 0.059, 0.043, 0.72 if on else 0.5)
+		sb.border_color = Color(UiStyle.AMBER, 0.85 if on else 0.18)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(8)
+		sb.set_content_margin_all(u * 0.6)
+		b.add_theme_stylebox_override(st, sb)
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(func(): Sfx.play("tick", null, 0.3, 1.25, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", roundi(u * 1.1))
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, roundi(u * 0.6))
+	b.add_child(h)
+	var frame := PanelContainer.new()   # the picture in a cream print border; an empty slot gets the border alone, dimmed
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var edge := StyleBoxFlat.new()
+	edge.bg_color = Color("#F4E8D4") if not g.is_empty() else Color("#F4E8D4", 0.12)
+	edge.set_corner_radius_all(3)
+	edge.set_content_margin_all(3)
+	frame.add_theme_stylebox_override("panel", edge)
+	var pic := _thumb_rect(u * 1.1)
+	pic.modulate = Color.WHITE
+	pic.texture = _thumb(GameState.slot_path(i)) if not g.is_empty() else null
+	frame.add_child(pic)
+	h.add_child(frame)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", roundi(u * 0.35))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", roundi(u * 0.8))
+	v.add_child(top)
+	var name_l := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 1.0, 13, 18)), UiStyle.CREAM, 0.12, HORIZONTAL_ALIGNMENT_LEFT)
+	name_l.text = "SLOT %d" % i
+	top.add_child(name_l)
+	if here and not g.is_empty():
+		var tag := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.7, 10, 13)), UiStyle.AMBER, 0.16, HORIZONTAL_ALIGNMENT_LEFT)
+		tag.text = "PLAYING"
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(tag)
+	var line := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 0.95, 13, 17)), UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	line.text = "Empty, start a new game here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)]
+	v.add_child(line)
+	for c in [top, name_l, line]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
 
 
 func _pick_slot(i: int, empty: bool) -> void:

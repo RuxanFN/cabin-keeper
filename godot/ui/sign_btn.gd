@@ -1,108 +1,178 @@
 class_name SignBtn
 extends Button
-## The title's Continue: a small wooden plank hung on two chains under the logo sign. The word in cream pixel caps, the run
-## it continues under it in Nunito. It sways on its chains like the logo; selected (focus or hover) it warms
-## up and swings once, with a soft creak.
+## The title's Continue: the Blender sign (`blender/build_title_sign.py` → `assets/models/title_sign.glb`), two pine planks
+## hung on iron chains under the logo, with snow on top. It is drawn live in its own little 3D world behind the button, the
+## word painted on the top plank and the run it continues on the lower one (Label3D), lit warm from the front.
+## Animation: it sways on its chains at rest. Selected (focus or hover) it swings out with a creak, warms up and shakes a
+## little snow off. Pressed, it gets a tug down on its chains and bounces back, and more snow falls.
 
-const WOOD := Color("#8F5D39")
-const WOOD_LIT := Color("#A26A41")
-const EDGE := Color("#4A2E22")
-const CHAIN := Color("#8C8C88")
+const MODEL := preload("res://assets/models/title_sign.glb")
+const WORD_Y := -0.465   ## the middle of the top plank (the chains' top ends are 0)
+const SUB_Y := -0.66     ## the middle of the lower plank
+const FRONT := 0.028     ## just proud of the planks' face
 
-var sub := "":   ## the line under the word; empty hides it
+var sub := "":   ## the line on the lower plank; empty leaves it bare
 	set(v):
 		sub = v
-		if _sub:
-			_sub.text = v
-			_sub.visible = v != ""
-var _sub: Label
+		if _sub3:
+			_sub3.text = v
+var _word3: Label3D
+var _sub3: Label3D
+var _pivot: Node3D       ## the sign, swinging about its chains' top ends
+var _lamp: OmniLight3D
+var _snow: CPUParticles3D
 var _sel := false
 var _t := randf() * 10.0
-var _kick := 0.0   ## the swing when it is selected, dying away
+var _swing := 0.0        ## sideways swing (radians) and its speed: a damped spring, kicked by select and press
+var _swing_v := 0.0
+var _drop := 0.0         ## how far the tug has pulled it down (m), with its spring
+var _drop_v := 0.0
 var _lit := 0.0
-var _u := 12.0
-var _chain := 0.0  ## height of the chains above the plank
 
 
 func _init(word: String) -> void:
-	_u = UiStyle.u()
-	text = word
+	var u := UiStyle.u()
+	text = word   # kept for focus, accessibility and the checks; the sign paints it in 3D
 	flat = true
 	focus_mode = Control.FOCUS_ALL
-	_chain = roundf(_u * 2.0)
-	custom_minimum_size = Vector2(roundf(_u * 16.0), _chain + roundf(_u * 5.0))
-	var px := roundi(clampf(_u * 1.5, 18, 30))
-	add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, px, 0.1))
-	add_theme_font_size_override("font_size", px)
+	custom_minimum_size = Vector2(roundf(u * 21.0), roundf(u * 14.5))
 	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		add_theme_color_override(c, UiStyle.CREAM)
-	UiStyle.glow(self)
-	var sb := StyleBoxEmpty.new()   # the word sits in the plank's upper half, the sub line under it
-	sb.content_margin_top = _chain + _u * 0.9
-	sb.content_margin_bottom = _u * 2.4
+		add_theme_color_override(c, Color(0, 0, 0, 0))
 	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		add_theme_stylebox_override(s, sb)
-	alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var plank := Control.new()   # drawn behind the word (a Button draws its text before its own _draw)
-	plank.show_behind_parent = true
-	plank.set_anchors_preset(Control.PRESET_FULL_RECT)
-	plank.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plank.draw.connect(_draw_plank.bind(plank))
-	add_child(plank)
-	_sub = UiStyle.label(UiStyle.UI_800, roundi(clampf(_u * 0.9, 13, 17)), Color("#F2CF8A"), 0.02)
-	_sub.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_sub.offset_top = _chain + _u * 2.9
-	_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sub.visible = false
-	add_child(_sub)
+		add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	var view := SubViewportContainer.new()
+	view.stretch = true
+	view.show_behind_parent = true
+	view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(view)
+	var vp := SubViewport.new()
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	view.add_child(vp)
+	_build_world(vp)
 	focus_entered.connect(_set_sel.bind(true))
 	focus_exited.connect(_set_sel.bind(false))
 	mouse_entered.connect(grab_focus)
-	resized.connect(func(): pivot_offset = Vector2(size.x * 0.5, 0.0))   # it hangs from the middle of its chains
+	pressed.connect(tug)
+
+
+func _build_world(vp: SubViewport) -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#3A4A6E")   # the night sky's blue in the shadows
+	env.ambient_light_energy = 0.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	var key := DirectionalLight3D.new()   # the porch light, warm, from the front right
+	key.light_color = Color("#FFC890")
+	key.light_energy = 0.7
+	key.rotation_degrees = Vector3(-28, 24, 0)
+	key.shadow_enabled = true
+	vp.add_child(key)
+	var rim := DirectionalLight3D.new()   # moonlight from behind, for the edges and the snow
+	rim.light_color = Color("#9DB4E8")
+	rim.light_energy = 0.5
+	rim.rotation_degrees = Vector3(-20, 160, 0)
+	vp.add_child(rim)
+	var cam := Camera3D.new()
+	cam.environment = env
+	cam.fov = 22.0
+	cam.position = Vector3(0, -0.43, 2.55)
+	vp.add_child(cam)
+	_pivot = Node3D.new()
+	vp.add_child(_pivot)
+	_pivot.add_child(MODEL.instantiate())
+	_word3 = _label(UiStyle.PIXEL, 72, 0.00165, Color("#F6EAD2"), WORD_Y)
+	_word3.text = text
+	_sub3 = _label(UiStyle.UI_800, 52, 0.0016, Color("#F2CF8A"), SUB_Y)
+	_sub3.text = sub
+	_lamp = OmniLight3D.new()   # warms the board when selected
+	_lamp.light_color = Color("#FFB45A")
+	_lamp.light_energy = 0.0
+	_lamp.omni_range = 3.0
+	_lamp.position = Vector3(0, -0.4, 1.4)
+	_pivot.add_child(_lamp)
+	_snow = CPUParticles3D.new()   # snow shaken off the top edge
+	_snow.emitting = false
+	_snow.one_shot = true
+	_snow.amount = 40
+	_snow.lifetime = 1.4
+	_snow.explosiveness = 0.85
+	_snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_snow.emission_box_extents = Vector3(0.55, 0.01, 0.02)
+	_snow.position = Vector3(0, -0.35, 0)
+	_snow.direction = Vector3(0, 1, 0.4)
+	_snow.spread = 40.0
+	_snow.initial_velocity_min = 0.1
+	_snow.initial_velocity_max = 0.35
+	_snow.gravity = Vector3(0, -1.6, 0)
+	_snow.damping_min = 0.6
+	_snow.damping_max = 1.2
+	_snow.scale_amount_min = 0.5
+	_snow.scale_amount_max = 1.3
+	var flake := SphereMesh.new()
+	flake.radius = 0.006
+	flake.height = 0.012
+	flake.radial_segments = 6
+	flake.rings = 3
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color("#F2F5FA")
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flake.material = fm
+	_snow.mesh = flake
+	_pivot.add_child(_snow)
+
+
+func _label(font_path: String, size: int, px: float, col: Color, y: float) -> Label3D:
+	var l := Label3D.new()
+	l.font = UiStyle.font(font_path, size, 0.1 if font_path == UiStyle.PIXEL else 0.02)
+	l.font_size = size
+	l.pixel_size = px
+	l.modulate = col
+	l.outline_modulate = Color("#3A2418")   # dark paint edge, like letters brushed on the board
+	l.outline_size = 14
+	l.position = Vector3(0, y, FRONT)
+	l.double_sided = false
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_pivot.add_child(l)
+	return l
 
 
 func _set_sel(on: bool) -> void:
 	if on and not _sel and is_visible_in_tree():
 		Sfx.play("creak_small", null, 0.25, 1.15, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX")
-		_kick = 1.0
+		_swing_v += 0.9 * (1.0 if randf() < 0.5 else -1.0)
+		_puff(12)
 	_sel = on
+
+
+## Pressed: pulled down on its chains, then it springs back up and swings, and snow falls off.
+func tug() -> void:
+	_drop_v -= 0.9
+	_swing_v += 0.5
+	_puff(40)
+
+
+func _puff(n: int) -> void:
+	if _snow:
+		_snow.amount = n
+		_snow.restart()
 
 
 func _process(dt: float) -> void:
 	_t += dt
-	_kick = maxf(0.0, _kick - dt * 0.9)
-	_lit = move_toward(_lit, 1.0 if _sel else 0.0, dt * 5.0)
-	rotation = sin(_t * 0.63) * 0.012 + sin(_t * 7.0) * 0.05 * _kick * _kick
-	get_child(0).queue_redraw()
-
-
-func _draw_plank(c: Control) -> void:
-	var w := c.size.x
-	var top := _chain
-	var h := c.size.y - top
-	for x in [w * 0.2, w * 0.8]:   # the chains: open links, alternate ones seen edge-on
-		var links := int(top / 7.0)
-		for k in links:
-			var r := Rect2(x - (3.0 if k % 2 == 0 else 1.0), k * 7.0, 6.0 if k % 2 == 0 else 2.0, 9.0)
-			c.draw_rect(r, CHAIN, k % 2 != 0, 2.0 if k % 2 == 0 else -1.0)
-	var body := Rect2(0, top, w, h)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = WOOD.lerp(WOOD_LIT, _lit)
-	sb.border_color = EDGE
-	sb.set_border_width_all(4)
-	sb.set_corner_radius_all(4)
-	sb.shadow_color = Color(0, 0, 0, 0.4)
-	sb.shadow_size = 10
-	sb.shadow_offset = Vector2(2, 5)
-	sb.draw(c.get_canvas_item(), body)
-	for f in [0.36, 0.68]:   # the board seams
-		c.draw_rect(Rect2(6, body.position.y + h * f, w - 12, 2), Color(EDGE, 0.45))
-	for x in [w * 0.06, w * 0.94 - 6]:   # nail heads
-		c.draw_rect(Rect2(x, body.position.y + 9, 6, 6), Color("#3A2A22"))
-	if _lit > 0.01:   # a warm edge when selected, like the flame on the other buttons
-		var glow := StyleBoxFlat.new()
-		glow.bg_color = Color(0, 0, 0, 0)
-		glow.border_color = Color(UiStyle.AMBER, 0.55 * _lit)
-		glow.set_border_width_all(2)
-		glow.set_corner_radius_all(5)
-		glow.draw(c.get_canvas_item(), body.grow(3))
+	dt = minf(dt, 0.05)
+	_swing_v += (-_swing * 26.0 - _swing_v * 2.2) * dt   # a heavy board on chains: slow, and it settles
+	_swing += _swing_v * dt
+	_drop_v += (-_drop * 140.0 - _drop_v * 9.0) * dt
+	_drop += _drop_v * dt
+	_lit = move_toward(_lit, 1.0 if _sel else 0.0, dt * 4.0)
+	if _pivot:
+		if _word3.text != text:   # the title sets text (Continue or New game); the board paints it
+			_word3.text = text
+		_pivot.rotation = Vector3(sin(_t * 0.5) * 0.02 - _lit * 0.06, sin(_t * 0.37) * 0.05, sin(_t * 0.63) * 0.012 + _swing)
+		_pivot.position.y = _drop
+		_lamp.light_energy = _lit * 0.18
