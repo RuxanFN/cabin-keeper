@@ -99,7 +99,7 @@ void fragment() {
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
 		// moonlit snow glows softly, the faces that look up the most; nothing by day next to the sun
-		EMISSION = sc_ * snow * deep * (0.012 + 0.03 * clamp(wf.y, 0.0, 1.0)) * ao;
+		EMISSION = sc_ * snow * deep * (0.006 + 0.014 * clamp(wf.y, 0.0, 1.0)) * ao;   // toned down: it read as a glow
 		// alpenglow: once the sun is down, the high snow keeps a rose light that sinks up the peaks as the earth's shadow rises
 		if (ck_alpen.w > 0.0) {
 			float sline = clamp(0.25 - ck_alpen.y * 5.0, 0.05, 0.98);
@@ -108,7 +108,7 @@ void fragment() {
 			float lit = smoothstep(sline - 0.22, sline + 0.12, mc.g + (nz - 0.5) * 0.12);   // wide, soft edge: no hard glow line on the peaks
 			float up = smoothstep(sline, 1.0, mc.g);   // warmer peach at the very top, softer rose lower down
 			vec3 glow = mix(vec3(0.9, 0.5, 0.52), vec3(1.0, 0.68, 0.55), up);
-			EMISSION += glow * mix(0.06, 1.0, snow) * lit * lit * face * ck_alpen.w * 0.3;
+			EMISSION += glow * mix(0.06, 1.0, snow) * lit * lit * face * ck_alpen.w * 0.16;
 		}
 		ALPHA = 1.0;
 		// aerial perspective: the farther the range, the bluer and paler, and at golden hour the haze toward the sun glows warm
@@ -117,11 +117,11 @@ void fragment() {
 		float air = clamp(length(VERTEX) / 2600.0, 0.0, 1.0) * (0.25 + far_tint);
 		vec3 cool = mix(fogc, vec3(0.62, 0.7, 0.92), 0.35 * gold);
 		ALBEDO = mix(ALBEDO, cool * (0.55 + 0.3 * clamp(mc.g, 0.0, 1.0)), clamp(air * 0.7, 0.0, 0.5));
-		EMISSION += vec3(1.0, 0.55, 0.28) * (pow(sd, 4.0) * 0.18 + pow(sd, 16.0) * 0.25) * gold * snow * (0.4 + 0.6 * clamp(wf.y + 0.3, 0.0, 1.0));
+		EMISSION += vec3(1.0, 0.55, 0.28) * (pow(sd, 4.0) * 0.18 + pow(sd, 16.0) * 0.25) * gold * snow * (0.4 + 0.6 * clamp(wf.y + 0.3, 0.0, 1.0)) * 0.6;
 		float feet = 1.0 - smoothstep(foot_lo, foot_hi, wp.y + (vnoise(wp.xz * 0.02) - 0.5) * (foot_hi - foot_lo) * 0.5);
 		float valley = gully * (1.0 - smoothstep(foot_hi * 0.6, foot_hi * 1.6, wp.y)) * 0.35;   // haze pools in the low gullies
 		float ht = clamp(mc.g * 1.4, 0.0, 1.0);   // the upper slopes never fog over fully, so far ranges keep their facets and snow
-		FOG = vec4(fogc, min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) + far_tint, 0.62 + 0.38 * (1.0 - ht)));   // feet melt into the near fog
+		FOG = vec4(fogc, min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) * 0.65 + far_tint, 0.62 + 0.38 * (1.0 - ht)));   // lighter: the feet misted over too much   // feet melt into the near fog
 	} else {
 		ALBEDO = albedo.rgb;
 		if (facet > 0.0) {   // facets keep their shape in shade too: tops and one side a little paler
