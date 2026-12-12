@@ -522,7 +522,7 @@ func _physics_process(dt: float) -> void:
 		if trip.stalled:   # from the seat nothing else shows the engine is dead (car_trip.gd: a night stall)
 			say = "Hold W to crank the engine" if trip._cranks < 3 else "E: get out and look under the hood"
 		get_tree().call_group("hud", "show_prompt", say)
-		get_tree().call_group("hud", "set_drive_ui", view_fp)
+		get_tree().call_group("hud", "set_drive_ui", view_fp, not view_fp)
 	else:
 		_set_engine(0.0)
 		_set_brake(BRAKE)   # parked
