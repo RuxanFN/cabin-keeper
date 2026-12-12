@@ -38,6 +38,7 @@ func _init() -> void:
 			GameState.g["night"] = 2
 			GameState.g["mailRead"] = 0],
 		["path_night.png", Vector3(8.4, 1.7, 15.6), Vector3(3.6, 0.0, 12.0), 18.6, night],
+		["path_gate.png", Vector3(2.4, 3.2, 19.5), Vector3(3.6, 0.0, 12.0), 13.5, day],
 		["sign_close.png", Vector3(-0.9, 2.0, 52.6), Vector3(-1.8, 1.8, 50.6), 18.7, night],
 		["leanto_front.png", Vector3(9.0, 1.6, 17.4), Vector3(11.6, 0.8, 17.4), 18.5],
 	]

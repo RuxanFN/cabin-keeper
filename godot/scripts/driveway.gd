@@ -25,7 +25,7 @@ const ZB := 52.0              ## ...and is straight again here
 const BEND := -6.0            ## how far west it swings at its middle
 const LAYBY := [40.5, 50.0, 3.2]   ## the guests' pull-off east of the lane: z from, z to, depth
 const BAY_OPEN := 26.0        ## the east bank is open from the gate to here (the wagon's bay; build_inn_yard.py BAY + 8.5)
-const PATH := [Vector2(7.4, 14.4), Vector2(6.3, 13.3), Vector2(5.1, 12.5), Vector2(3.6, 12.0), Vector2(2.4, 11.75)]   ## bay to gate
+const PATH := [Vector2(2.4, 19.0), Vector2(2.4, 11.75)]   ## straight out from the gate, down the lane
 ## Pines on the bend's inside that screen the cabin from the road end (Forest plants them with its own): [x, z, scale]
 ## (three stand right on the sightline from the road end to the porch, at the berm's outer foot)
 const SCREEN := [[3.6, 31.5, 1.15], [5.2, 35.0, 1.3], [1.85, 33.6, 1.15], [1.9, 36.2, 1.2], [2.1, 38.0, 1.1], [5.4, 27.8, 0.95], [7.0, 32.2, 1.1]]
