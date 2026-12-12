@@ -65,8 +65,9 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(_kitchen) and not _kitchen.is_inside_tree():   # the model library was never added: free it with the scene
 		_kitchen.free()
-	Hands.carried.erase("veg")   # the registrations point at this node
-	Hands.carried.erase("bowl")
+	for k in ["veg", "bowl"]:   # the registrations point at this node; only ours: a newer inn (the title's backdrop inn leaves after the game's is built) has its own
+		if Hands.carried.get(k, {}).get("build", Callable()).get_object() == self:
+			Hands.carried.erase(k)
 
 
 func _usable(at: Vector3, radius: float, pick_r: float, pick_h: float) -> Usable:
