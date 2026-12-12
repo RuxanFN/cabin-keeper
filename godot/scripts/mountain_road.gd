@@ -121,15 +121,8 @@ func prepare_zone() -> void:
 	far.add_child(v)
 	var ridges := []
 	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
-		if mi.name.begins_with("Vista_fog"):
-			var ab: AABB = mi.mesh.get_aabb()
-			var m := ShaderMaterial.new()
-			m.shader = VISTA_SHADER
-			m.set_shader_parameter("band", 0.55)
-			m.set_shader_parameter("band_lo", ab.position.y)
-			m.set_shader_parameter("band_hi", ab.end.y)
-			m.render_priority = VISTA_PRIORITY
-			mi.material_override = m
+		if mi.name.begins_with("Vista_fog"):   # the glowing haze bands read as a wall in the distance (Kevin, 2026-12-11): gone
+			mi.free()
 		elif mi.name.begins_with("Vista_lake"):   # open water (lake_water.gdshader), mirroring the village, the groves and the probe below
 			var lm := ShaderMaterial.new()
 			lm.shader = LAKE_SHADER

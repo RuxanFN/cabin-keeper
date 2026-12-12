@@ -1,6 +1,6 @@
 extends Node
 ## Dev helper: `godot --path godot --screen 1 --audio-driver Dummy -- --inn --pass2-shots <dir> [--hour 17.8]` saves one shot of each
-## graphics-pass-2 piece (window snow, wool, curtains in a draught, footprint shade, pine puffs, icicle drips) and quits.
+## graphics-pass-2 piece (`--sky-only`: just the four sky shots; window snow, wool, curtains in a draught, footprint shade, pine puffs, icicle drips) and quits.
 ## Added by mountain_inn.gd; positions are in the Inn node's space.
 
 var dir := ""
@@ -28,6 +28,11 @@ func _ready() -> void:
 	await _shot("sky", Vector3(0, 1.7, 9), Vector3(6, 9, 30), 3)   # the volumetric clouds: up over the yard
 	await _shot("view", Vector3(0, 1.6, 20), Vector3(0, 5.5, -30), 3)   # the dusk view toward the cabin and range
 	await _shot("sky_low", Vector3(0, 1.7, 9), Vector3(-30, 7, 30), 3)
+	await _shot("sky_up", Vector3(0, 1.7, 9), Vector3(0.4, 60, 10), 3)   # straight up: clouds overhead too
+	await _shot("sky_hi", Vector3(0, 1.7, 14), Vector3(20, 30, 50), 3)   # 45 degrees up, away from the cabin
+	if OS.get_cmdline_user_args().has("--sky-only"):
+		get_tree().quit()
+		return
 	await _shot("sill_front", Vector3(-1.7, 1.55, 4.7), Vector3(-1.7, 1.2, 3.1))
 	await _shot("sill_left", Vector3(-6.0, 1.6, 0.3), Vector3(-4.1, 1.15, 0.3))
 	await _shot("sill_right", Vector3(6.0, 1.6, -1.9), Vector3(4.1, 1.2, -1.9))
