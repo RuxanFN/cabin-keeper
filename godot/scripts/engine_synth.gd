@@ -1,16 +1,16 @@
 class_name EngineSynth
 extends AudioStreamPlayer3D
-## The keeper's wagon engine, made live from the revs instead of a pitched recording (Kevin, 2026-12-12: the 3.6 s
-## cruise loop sped up and down sounded like a tape, and the idle was another recording). A small four-cylinder:
-## each firing is a thump with its own cylinder's weight and a little timing wobble, rung through a low body and an
-## exhaust note; throttle opens the tone and adds combustion rasp, lifting off darkens it with the odd soft burble.
-## Wind rises with speed. Inside the cab (`inside`) the whole bed is muffled, as if heard through the firewall.
-## drive_car sets `rpm` (0 idle .. 1 redline, its own scale), `thr`, `on` (0..1 running) and `speed` (m/s) each frame.
+## The keeper's wagon engine, from Christian's own recordings (car/idle.wav, car/engine.wav) but never a loop you can hear
+## (Kevin, 2026-12-12: the 3.6 s cruise loop pitched 0.8-1.25 sounded like a tape; a fully synthesised engine sounded
+## buzzy, harsh and revved wrong). Each recording is played as two overlapping grains read from random spots, so the
+## same stretch never comes round twice. The idle carries the low revs and the cruise the rest, crossfaded by rpm
+## and road speed, each pitched over a narrow range only. The throttle opens the tone; lifting off dulls it. Wind
+## rises softly with speed. From the driver's seat (`inside`) the top is taken off, as if heard through the firewall.
+## drive_car sets `rpm` (0 idle .. 1 redline), `thr`, `on` (0..1 running) and `speed` (m/s) each frame.
 
-const RATE := 22050.0
-const IDLE_RPM := 800.0
-const RED_RPM := 5200.0
-const CYL := [1.0, 0.84, 0.95, 0.78]   ## each cylinder fires a little differently: that lumpiness is the engine's voice
+const RATE := 44100.0
+const GRAIN := 0.9      ## s each grain lasts; two overlap by half, Hann windows, so they sum to a steady level
+const SND := "res://assets/sfx/car/"
 
 var rpm := 0.12
 var thr := 0.0
@@ -19,30 +19,73 @@ var speed := 0.0
 var inside := true
 
 var _pb: AudioStreamGeneratorPlayback
-var _ph := 0.0          ## 0..1 through the current firing
-var _next := 1.0        ## this firing's length, as a fraction of the nominal one (the wobble)
-var _cyl := 0
-var _kick := 0.0        ## the current firing's pulse, decaying
-var _rasp := 0.0        ## its combustion noise envelope
-var _pop := 0.0         ## an off-throttle burble, decaying
+var _idle := _Layer.new(SND + "idle.wav")
+var _cruise := _Layer.new(SND + "engine.wav")
 # smoothed controls, so the per-frame steps from drive_car never click
 var _r := 0.12
 var _t := 0.0
 var _o := 0.0
 var _s := 0.0
-# filter states
-var _body := 0.0
-var _ex_lp := 0.0
-var _ex_bp := 0.0
-var _rs_lp := 0.0
-var _rs_bp := 0.0
 var _tone := 0.0
-var _dc_x := 0.0
-var _dc_y := 0.0
 var _mute := 0.0
 var _wind := 0.0
 var _wind2 := 0.0
-var _gust := 0.0
+
+
+## One recording read as two half-overlapping grains from random spots, at a playback rate (the pitch).
+class _Layer:
+	var buf := PackedFloat32Array()
+	var pos := [0.0, 0.0]
+	var age := [0.0, 0.0]
+	var glen := GRAIN * RATE
+	static var _decoded := {}   ## path -> samples, decoded once for every car
+	static var _win := PackedFloat32Array()   ## the Hann window, sin^2, one value per sample of a grain
+
+	func _init(path: String) -> void:
+		if _decoded.has(path):
+			buf = _decoded[path]
+			_start()
+			return
+		var w := load(path) as AudioStreamWAV
+		if w == null or w.format != AudioStreamWAV.FORMAT_16_BITS:
+			return
+		var d := w.data
+		var step := 2 if w.stereo else 1
+		buf.resize(d.size() / 2 / step)
+		for i in buf.size():
+			buf[i] = d.decode_s16(i * 2 * step) / 32768.0
+		_decoded[path] = buf
+		_start()
+
+	func _start() -> void:
+		if _win.is_empty():
+			_win.resize(int(glen) + 1)
+			for j in _win.size():
+				_win[j] = pow(sin(PI * j / glen), 2.0)
+		age[1] = glen * 0.5
+		pos[0] = _spot(1.0)
+		pos[1] = _spot(1.0)
+
+	func _spot(rate: float) -> float:
+		return randf() * maxf(0.0, buf.size() - glen * rate - 2.0)
+
+	func tick(rate: float) -> float:
+		if buf.size() < 4:
+			return 0.0
+		var s := 0.0
+		for g in 2:
+			if age[g] >= glen:
+				age[g] = 0.0
+				pos[g] = _spot(rate)
+			var p: float = pos[g]
+			var i := int(p)
+			if i + 1 >= buf.size():
+				pos[g] = _spot(rate)
+				continue
+			s += _win[int(age[g])] * lerpf(buf[i], buf[i + 1], p - i)
+			pos[g] = p + rate
+			age[g] += 1.0
+		return s
 
 
 func _ready() -> void:
@@ -74,63 +117,38 @@ func _process(_dt: float) -> void:
 	_pb.push_buffer(fr)
 
 
-## `n` samples of the engine and wind at the current controls. Pure, so --check can render it without an audio device.
+## `n` samples at the current controls. Pure, so --check can render it without an audio device.
 func render(n: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(n)
-	var k := 1.0 - exp(-1.0 / (RATE * 0.06))   # controls glide over ~60 ms
+	var k := 1.0 - exp(-1.0 / (RATE * 0.08))   # controls glide over ~80 ms
+	# filter coefficients once per block (a frame's worth): the controls move far slower than that
+	var sp := clampf(_s / 15.0, 0.0, 1.0)
+	var a_tone := _a(lerpf(1800.0, 7000.0, _t) * (0.6 if inside else 1.0))   # throttle opens the tone, the cab dulls it
+	var a_w1 := _a(150.0 + 250.0 * sp)
+	var a_w2 := _a(120.0 + 200.0 * sp)
+	var a_mute := _a(2500.0 if inside else 12000.0)
 	for i in n:
 		_r += (rpm - _r) * k
 		_t += (thr - _t) * k
 		_o += (on - _o) * k
 		_s += (speed - _s) * k
-		var real := IDLE_RPM + clampf((_r - 0.12) / 0.88, 0.0, 1.0) * (RED_RPM - IDLE_RPM)
-		var fire := real / 60.0 * 2.0   # four-stroke four: two firings a revolution
-		_ph += fire / RATE / _next
-		if _ph >= 1.0:
-			_ph -= 1.0
-			_cyl = (_cyl + 1) % 4
-			var wob := lerpf(0.05, 0.012, clampf(_r, 0.0, 1.0))   # an idle lopes, revs even out
-			_next = 1.0 + randf_range(-wob, wob)
-			_kick = CYL[_cyl] * randf_range(0.92, 1.08)
-			_rasp = 1.0
-			if _t < 0.08 and _r > 0.3 and randf() < 0.012:
-				_pop = randf_range(0.6, 1.0)   # lifting off at revs: a soft burble now and then
-		var ld := clampf(_t * 0.8 + _r * 0.35, 0.0, 1.0)
-		var noise := randf() * 2.0 - 1.0
-		var x := _kick + _pop * noise * 0.8
-		_kick *= exp(-1.0 / (RATE * 0.0035))
-		_rasp *= exp(-1.0 / (RATE * 0.004))
-		_pop *= exp(-1.0 / (RATE * 0.03))
-		# the body: the thump of each firing, low
-		_body += (x - _body) * _a(150.0 + real * 0.03)
-		# the exhaust note: a resonant ring (state-variable band-pass) that rises a little with the revs
-		var f1 := 2.0 * sin(PI * minf(260.0 + real * 0.05, 3000.0) / RATE)
-		_ex_lp += f1 * _ex_bp
-		_ex_bp += f1 * (x - _ex_lp - 0.45 * _ex_bp)
-		# combustion rasp: noise gated by each firing, brighter and louder on the throttle
-		var f2 := 2.0 * sin(PI * (900.0 + 900.0 * ld) / RATE)
-		var rn := noise * _rasp
-		_rs_lp += f2 * _rs_bp
-		_rs_bp += f2 * (rn - _rs_lp - 0.9 * _rs_bp)
-		var eng := _body * 1.6 + _ex_bp * (0.35 + 0.45 * ld) + _rs_bp * (0.08 + 0.5 * ld * ld)
-		# the tone: lift off and it goes dark, open the throttle and it brightens
-		_tone += (eng - _tone) * _a(lerpf(500.0, 2600.0, ld))
-		_dc_y = _tone - _dc_x + 0.997 * _dc_y   # the pulses only push one way: take out the offset they leave
-		_dc_x = _tone
-		var e := _dc_y * (0.75 + 0.35 * ld)
-		e = e / (1.0 + absf(e))   # soft saturation: warm, never harsh peaks
-		# wind past the glass: low rumbling noise, swelling with speed and with slow gusts
-		var sp := clampf(_s / 15.0, 0.0, 1.0)
-		_gust += (randf() - 0.5) * 0.0004
-		_gust = clampf(_gust * 0.9999, -0.3, 0.3)
-		_wind += (noise - _wind) * _a(180.0 + 600.0 * sp)
-		_wind2 += (_wind - _wind2) * _a(140.0 + 500.0 * sp)
-		var w := _wind2 * 2.2 * sp * sp * (1.0 + _gust)
-		var s := e * _o + w
-		# heard from the cab the firewall takes the top off; from outside the car it is open
-		_mute += (s - _mute) * _a(900.0 if inside else 7000.0)
-		out[i] = clampf(_mute * 0.9, -1.0, 1.0)
+		# the same crossfade the recorded beds always had: idle at a standstill, cruise once she pulls
+		var run := maxf(smoothstep(0.14, 0.45, _r), clampf(_s / 6.0, 0.0, 1.0))
+		var gi := 0.42 * sqrt(1.0 - run)
+		var gc := (0.3 + 0.22 * _r + 0.1 * _t) * sqrt(run)
+		var x := 0.0
+		if gi > 0.001:
+			x += gi * _idle.tick(1.0 + 0.3 * clampf((_r - 0.12) / 0.4, 0.0, 1.0))   # 1.0 .. 1.3, no further
+		if gc > 0.001:
+			x += gc * _cruise.tick(0.85 + 0.3 * clampf((_r - 0.3) / 0.7, 0.0, 1.0))   # 0.85 .. 1.15, no further
+		_tone += (x - _tone) * a_tone
+		# wind past the glass: a soft low rush, only at speed
+		_wind += (randf() * 2.0 - 1.0 - _wind) * a_w1
+		_wind2 += (_wind - _wind2) * a_w2
+		var s := _tone * _o + _wind2 * 0.35 * sp * sp
+		_mute += (s - _mute) * a_mute   # from the cab the firewall takes the top off
+		out[i] = clampf(_mute, -1.0, 1.0)
 	return out
 
 

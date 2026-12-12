@@ -145,7 +145,6 @@ func _ready() -> void:
 			ex.add_child(pf)
 			_puffs.append(pf)
 	_engine = EngineSynth.new()
-	_engine.volume_db = -9.0   # sits where the recorded cruise did
 	_one = AudioStreamPlayer3D.new()
 	_key = AudioStreamPlayer3D.new()
 	_brk = AudioStreamPlayer3D.new()

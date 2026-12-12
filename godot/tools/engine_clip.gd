@@ -1,5 +1,5 @@
 extends SceneTree
-## Renders EngineSynth offline to a WAV for listening without driving: idle, pulling away through the gears, lifting off,
+## Renders EngineSynth (the recorded beds as random grains) offline to a WAV for listening without driving: idle, pulling away through the gears, lifting off,
 ## and coasting down, heard from the cab. `godot_console --headless --path godot -s tools/engine_clip.gd -- <out.wav>`
 ## Prints the level of each stretch.
 
