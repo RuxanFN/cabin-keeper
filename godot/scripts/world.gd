@@ -13,6 +13,7 @@ const TOWN := "res://scenes/town.tscn"   ## Maplewood Falls (town.gd)
 const TOWN_LOAD := 0.55        ## the town starts loading when the car is this far along the road...
 const TOWN_DROP := 0.25        ## ...and is dropped again when it is back before this (by the inn)
 const SOLID := preload("res://scripts/static_collision.gd")
+const RoadScript := preload("res://scripts/mountain_road.gd")
 const STRIP := ["Car", "Player", "HUD", "WorldEnvironment", "Sun"]   ## a zone's own copies of what the world root has
 const PIECE := 6               ## a zone is added back in branches of about this many nodes...
 const FEED_US := 4000          ## ...for up to this long each frame
@@ -442,11 +443,29 @@ func _village_walk(car_at: Vector3) -> void:
 		_fail("the tyres left no tracks in the lane's snow (deepest %.3f m)" % deepest)
 		return
 	var bad := _snow_wrong()
+	if bad == "":
+		bad = await _lake_sink_wrong()
 	if bad != "":
 		_fail(bad)
 		return
 	print("CHECK OK: drove down the lane to the far village and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -deepest * 1000.0])
 	get_tree().quit(0)
+## The car dropped onto the open lake (lake_sink.gd) must sink, then stand on the lane again, clear of the water and on its wheels.
+func _lake_sink_wrong() -> String:
+	car.global_position = road.to_global(RoadScript.VALLEY + Vector3(0, 0.6, 0))
+	car.linear_velocity = Vector3.ZERO
+	var sank := false
+	for _k in int((LakeSink.SINK + 2.0) * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+		sank = sank or road.to_local(car.global_position).y < RoadScript.VALLEY.y - 0.8
+	var p: Vector3 = road.to_local(car.global_position)
+	if not sank:
+		return "the car on the lake never sank (at %s)" % p
+	if car.freeze or LakeSink.inside(p) > -LakeSink.BACK + 1.0 or p.y < RoadScript.VALLEY.y - 0.3 or car.global_basis.y.y < 0.8:
+		return "after sinking the car was not back on the lane (at %s, frozen %s, up %.2f)" % [p, car.freeze, car.global_basis.y.y]
+	return ""
+
+
 ## The diner's jukebox (jukebox.gd): it is there, knows the diner's inside from the street, and E turns its dial.
 func _jukebox_wrong() -> String:
 	var jb: Node3D = town.find_child("Jukebox", true, false)

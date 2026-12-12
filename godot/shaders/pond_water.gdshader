@@ -1,9 +1,10 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-// The water in the ice hole (1.0 WATER_MAT): slow layered noise, lapping rings at the dock posts and stones, rings from
+// The water in the ice hole (1.0 WATER_MAT): ripples that follow the weather's wind (water.gdshaderinc), lapping rings at the dock posts and stones, rings from
 // the bobber and from fish rises (uRings), navy depth looking down, Fresnel mirror of the sky, spruce line and moon at a
 // glancing angle, warm glints from the dock lantern and the brazier, a dark wet rim with a lip of grey slush.
 
+#include "res://shaders/water.gdshaderinc"
 uniform float uTime = 0.0;
 uniform vec3 uBob = vec3(0.0, -9.0, 0.0);
 uniform float uBobAmp = 0.0;
@@ -30,10 +31,10 @@ float wN(vec2 p) {
 	return mix(mix(wH(i), wH(i + vec2(1.0, 0.0)), f.x), mix(wH(i + vec2(0.0, 1.0)), wH(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 float rockD(vec2 w) { return min(length(w - uRocks.xy) - uRockR.x, length(w - uRocks.zw) - uRockR.y); }
+// the lapping and the rings (the wind's ripples come from water.gdshaderinc, with their exact slope)
 float wave(vec2 w) {
 	float t = uTime;
-	float h = wN(w * 2.4 + vec2(t * 0.10, t * 0.035)) * 0.5 + wN(w * 4.7 - vec2(t * 0.06, -t * 0.09)) * 0.32 + wN(w * 9.8 + vec2(-t * 0.15, t * 0.12)) * 0.16 + wN(w * 21.0 - vec2(t * 0.3, t * 0.22)) * 0.05;
-	h *= 0.55;
+	float h = 0.0;
 	float dp = min(length(w - uPosts.xy), length(w - uPosts.zw));
 	h += sin(dp * 44.0 - t * 2.4) * exp(-dp * 6.5) * 0.06;
 	float dr = max(rockD(w), 0.0);
@@ -58,8 +59,10 @@ void fragment() {
 	vec2 w = vW.xz;
 	float r = length(w - uHole.xy) / uHole.z;
 	float e = 0.012;
-	float h0 = wave(w);
-	vec2 g = vec2(wave(w + vec2(e, 0.0)) - h0, wave(w + vec2(0.0, e)) - h0) / e;
+	float x0 = wave(w);
+	vec3 rp = wq_ripples(w, uTime, 2.4, length(fwidth(w)));
+	float h0 = (rp.x + 0.5) * 0.55 + x0;
+	vec2 g = rp.yz * (3.2 + 4.0 * wq_wind_k()) + vec2(wave(w + vec2(e, 0.0)) - x0, wave(w + vec2(0.0, e)) - x0) / e;
 	vec3 n = normalize(vec3(-g.x * 0.15, 1.0, -g.y * 0.15));
 	vec3 v = normalize(vCam - vW);
 	float nv = max(dot(n, v), 0.0);
