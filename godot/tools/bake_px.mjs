@@ -15,6 +15,11 @@ if (from < 0 || to < from) throw new Error('PXP .. _pxsCache not found in cabin-
 const ctx = {};
 vm.runInNewContext(html.slice(from, to).join('\n') + '\n;globalThis.out = { PXS, pxSprite };', ctx);
 const { PXS, pxSprite } = ctx.out;
+// 2.0-only sprites in the same palette (PXP), outlined by the same pxSprite: the car HUD's fuel can and speedometer
+Object.assign(PXS, {
+  fuel:['.s..........', '.sS..ssss...', '..sS.s..s...', '..RRRRRRRRR.', '.RrrRRRRRRRq', '.RrRrRRRRrRq', '.RrRRrRRrRRq', '.RrRRRrrRRRq', '.RrRRrRRrRRq', '.RrRrRRRRrRq', '.RRRRRRRRRqq', '..qqqqqqqqq.'],
+  gauge:['....aaaa....', '..aassssaa..', '.asSRSSSSsa.', '.asSSRSSSSa.', 'asSSSSRSSSsa', 'asSSSSSyySsa', 'asSSSSSyySsa', 'asSSSSSSSSsa', '.asSSSSSSsa.', '..aSddddSa..', '...ad..da...'],
+});
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = b => { let c = 0xFFFFFFFF; for (const x of b) c = crcTable[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };

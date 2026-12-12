@@ -8,6 +8,7 @@ var _sz := 10   ## px; the car's set is 16, Silkscreen's crisp size: at 10 over 
 
 
 const CAR := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z C", "signal"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"]]   ## in the car, first person: the only UI
+const CAR_CHASE := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["H", "horn"], ["R", "radio"]]   ## the chase view: shorter, so it clears the clock at the top left
 
 
 func _init(pairs: Array = []) -> void:
