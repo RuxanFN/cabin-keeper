@@ -166,8 +166,9 @@ func _wade() -> float:
 	return 1.0 - 0.42 * lv if lv > 0.25 else 1.0
 
 
-## Deep snow (2.0): on the yard's open snow and the drifts the keeper's legs plough a trench (SnowTrails.plough) and sink
-## into it, slowed a little in fresh snow and not at all down a trench already made. The porch and path are PorchSnow's.
+## Super deep snow (2.0): on the dunes, drift heaps and banks round the inn, the road's berms and the town's drifts
+## (SnowTrails.is_deep) the keeper's legs drag a channel between deep post-holes (KeeperPrints at each footfall) and sink
+## into them, slowed a little in fresh snow and not at all down a trail already made. Everywhere else: boot prints.
 func _deep(dt: float) -> float:
 	var tr := SnowTrails.inst
 	var deep := false
@@ -176,17 +177,16 @@ func _deep(dt: float) -> float:
 		q.exclude = [get_rid()]
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
-			var nm := String(hit.collider.name)
-			deep = nm.begins_with("Yard_terrain") or nm.begins_with("Yard_berm") or nm.begins_with("DeepSnow")
+			deep = SnowTrails.is_deep(String(hit.collider.name))
 	sink = lerpf(sink, SnowTrails.WADE - 0.03 if deep else 0.0, 1.0 - pow(0.002, dt))
 	if not deep:
 		_plough_at = Vector2.INF
 		return 1.0
 	var at := Vector2(global_position.x, global_position.z)
-	var fresh := tr.depth_at(at.x, at.y) > -0.15
-	if _plough_at == Vector2.INF or at.distance_to(_plough_at) > 0.1:
-		var fwd := Vector2(velocity.x, velocity.z).normalized() * 0.12   # a little ahead: the legs push into the snow before the eye gets there
-		tr.plough(at if _plough_at == Vector2.INF else _plough_at, at + fwd)
+	var fresh := tr.depth_at(at.x, at.y) > -0.12
+	if _plough_at == Vector2.INF or at.distance_to(_plough_at) > 0.08:
+		var fwd := Vector2(velocity.x, velocity.z).normalized() * 0.1   # a little ahead: the shins push into the snow before the eye gets there
+		tr.plough(at if _plough_at == Vector2.INF else _plough_at, at + fwd)   # the drag between the post-holes
 		_plough_at = at
 	return 0.84 if fresh else 1.0
 

@@ -6,7 +6,8 @@ extends Node3D
 ## - Banks: snow the wind drove against the fence, the cabin's side and back walls and the boulders, longest on the lee side.
 ## - Tracks: a fox's trot and a hare's bounds laid across the yard at dawn, a little old (they fill in like any trail).
 ## Every dune, collar and bank is ground snow (snow.gdshader mode 1, SnowTrails.add_ground) with a collider named DeepSnow_*,
-## so feet dent it and the keeper wades a trench through it (Player._deep). The yard's drift heaps (Drifts) get the same.
+## so feet dent it; dunes, banks and the yard's drift heaps (Drifts, given the same) are super deep (SnowTrails.DEEP): the
+## keeper wades through them in post-holes (Player._deep). The wells are not: boot prints there.
 ## Wind: snow.gdshader WIND, (0.8, 0.6) in the inn's space. Add under the Inn node after Forest and SnowTrails.
 
 const WIND := Vector2(0.8, 0.6)
@@ -52,14 +53,20 @@ func check() -> String:
 		var box: AABB = mi.transform * mi.get_aabb()
 		if box.end.x > -4.05 and box.position.x < 4.05 and box.end.z > -3.05 and box.position.z < 3.05:
 			return "%s reaches into the cabin (%s)" % [mi.name, box]
+	if SnowTrails.is_deep("Yard_terrain_col") or not SnowTrails.is_deep(String(dunes[0].name) + "_col"):
+		return "the yard's open snow wades (it should print boots) or a dune does not"
 	var tr := SnowTrails.inst
 	var w := to_global(Vector3(-6.0, 0.0, 7.0))
 	tr.plough(Vector2(w.x, w.z), Vector2(w.x + 0.6, w.z))
 	var bottom := tr.depth_at(w.x + 0.3, w.z)
-	var bank := tr.depth_at(w.x + 0.3, w.z + SnowTrails.WADE_HALF + SnowTrails.WADE_WALL + SnowTrails.WADE_RIM_W * 0.5)
-	tr.clear_rect(w.x - 1.0, w.x + 1.6, w.z - 1.0, w.z + 1.0)
-	if bottom > -SnowTrails.WADE * 0.9 or bank <= 0.0:
-		return "the plough left %.3f at the bottom and %.3f on the bank" % [bottom, bank]
+	tr.posthole(w.x + 1.2, w.z, 0.0)
+	var hole := tr.depth_at(w.x + 1.2, w.z + 0.11)   # the heel end, under the boot's sole
+	var mouth := 0.0
+	for k in 12:   # clods round the mouth
+		mouth = maxf(mouth, tr.depth_at(w.x + 1.2 + cos(k * TAU / 12.0) * 0.2, w.z + sin(k * TAU / 12.0) * 0.3))
+	tr.clear_rect(w.x - 1.0, w.x + 2.0, w.z - 1.0, w.z + 1.0)
+	if bottom > -SnowTrails.WADE_DRAG * 0.9 or hole > -SnowTrails.WADE or mouth <= 0.0:
+		return "drag %.3f, post-hole %.3f, clods %.3f" % [bottom, hole, mouth]
 	return ""
 
 

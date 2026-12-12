@@ -51,28 +51,46 @@ func _ready() -> void:
 		var w2: Vector3 = dress.wells[8].position
 		await _shot("cl_well", w2 + Vector3(1.6, 0.8, 1.2), w2)
 	await _shot("tracks", Vector3(-1, 2.2, -6), Vector3(-4, 0.0, -10))
-	# the keeper wades a curve across the yard; then look back down the trench, and down at the legs
-	if player:
-		var path := [Vector3(-6, 0, 10), Vector3(-5, 0, 8.5), Vector3(-3.5, 0, 7.4), Vector3(-1.8, 0, 7.2)]
-		player.global_position = inn.to_global(path[0])
+	# the keeper walks the open yard (boot prints), then wades across the biggest drift heap (post-holes); then look back
+	if player and dress:
+		var heap: MeshInstance3D = null
+		for h in (inn.get_node("Drifts") as Drifts).heaps:
+			var inside := absf(h.position.x) < YardFence.FX - 2.5 and h.position.z < YardFence.FZ1 - 1.5 and absf(h.position.x) > 3.5
+			if inside and (heap == null or h.scale.x * h.scale.z > heap.scale.x * heap.scale.z):
+				heap = h
+		for h in (inn.get_node("Drifts") as Drifts).heaps:
+			print("heap ", h.position, " ", h.scale)
+		if heap == null:
+			print("no heap inside the fence")
+			get_tree().quit()
+			return
+		var c := heap.position
+		var path := [c + Vector3(-4.5, 0, 1.2), c + Vector3(-2.2, 0, 0.6), c + Vector3(0.2, 0, 0), c + Vector3(2.4, 0, -0.4)]
+		player.global_position = inn.to_global(path[0]) + Vector3.UP * 0.6
+		await get_tree().create_timer(0.5).timeout
 		for i in range(1, path.size()):
-			var a: Vector3 = inn.to_global(path[i - 1])
 			var b: Vector3 = inn.to_global(path[i])
-			player.look_at(Vector3(b.x, player.global_position.y, b.z))
-			var t := 0.0
-			while t < 1.0:
-				t += 0.04
-				var p := a.lerp(b, t)
-				player.global_position = Vector3(p.x, player.global_position.y, p.z)
+			for f in 400:
+				var to := Vector3(b.x - player.global_position.x, 0, b.z - player.global_position.z)
+				if to.length() < 0.15:
+					break
+				player.look_at(player.global_position + to)
+				Input.action_press("forward")
 				await get_tree().physics_frame
-				await get_tree().physics_frame
+		Input.action_release("forward")
 		await get_tree().create_timer(1.0).timeout
-		await _shot("wade_trench", Vector3(-1.0, 1.5, 6.3), Vector3(-5, 0.0, 9.5), 4)
-		await _shot("wade_trench_low", Vector3(-1.4, 0.7, 7.9), Vector3(-5, 0.0, 9), 4)
+		print("wade shots at heap ", c, " scale ", heap.scale, " keeper ", inn.to_local(player.global_position), " sink ", player.get("sink"))
+		var back := c + Vector3(3.6, 1.3, -1.2)
+		await _shot("wade_trench", back, c + Vector3(-2.5, 0, 0.8), 4)
+		await _shot("wade_trench_low", c + Vector3(2.0, 0.75, -1.4), c + Vector3(-0.5, 0.1, 0.4), 4)
+		await _shot("prints_open", c + Vector3(-5.5, 1.1, 2.6), c + Vector3(-3.0, 0, 1.0), 4)
 		var pc := player.get("cam") as Camera3D
 		if pc:
+			player.global_position = inn.to_global(c + Vector3(0.1, 0, 0.0)) + Vector3.UP * 0.4
+			player.look_at(player.global_position + (inn.global_basis * Vector3(-1, 0, 0.25)))
+			await get_tree().create_timer(0.6).timeout
 			pc.make_current()
-			pc.rotation.x = -1.0
+			pc.rotation.x = -1.05
 			for f in 6:
 				await get_tree().process_frame
 			await RenderingServer.frame_post_draw

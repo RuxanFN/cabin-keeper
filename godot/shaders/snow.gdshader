@@ -203,6 +203,8 @@ void fragment() {
 				float tz = trail_at(rx + vec2(0.0, e), any) - td;
 				tg = vec3(-tx / e, 0.0, -tz / e) * far;
 				pressed = smoothstep(0.0, 0.03, -td) * far * smoothstep(0.0, 0.7, any);   // filling in: fresh snow over the packed bottom
+				// a deep hole's steep walls are broken powder, not packed: only its floor is
+				pressed *= 1.0 - smoothstep(0.6, 2.0, length(tg)) * smoothstep(0.06, 0.12, -td);
 				alb = mix(alb, alb * vec3(0.8, 0.87, 1.0), pressed * 0.75) * (1.0 + smoothstep(0.0, 0.01, td) * 0.04 * far);
 				// contact shade: the dent's steep side walls (a big slope tg) sit in their own shadow, a little darker and bluer; matte, no specular
 				float wall = smoothstep(0.2, 1.0, length(tg)) * smoothstep(-0.002, -0.012, td);

@@ -44,11 +44,15 @@ const TYRE_HALF := 0.13         ## half a tyre's width (drive_car.tscn wheels)
 const TYRE_WALL := 0.05
 const TYRE_RIM_W := 0.08
 const TREAD := 0.11             ## tread bars this far apart along the track
-const WADE := 0.27              ## deep snow: how deep the keeper's legs plough a trench (snow.gdshader sinks the ground 0.42 under the ring)
-const WADE_HALF := 0.25         ## half the trench's width at the bottom...
-const WADE_WALL := 0.12         ## ...its soft wall...
-const WADE_RIM := 0.07          ## ...and the bank of snow it shoves up either side
-const WADE_RIM_W := 0.26
+const WADE := 0.3               ## super deep snow: how deep a post-hole goes (snow.gdshader sinks the ground 0.42 under the ring)
+const WADE_DRAG := 0.17         ## the channel the shins drag between post-holes...
+const WADE_HALF := 0.2          ## ...half its width at the bottom...
+const WADE_WALL := 0.1          ## ...its crumbly wall...
+const WADE_RIM := 0.05          ## ...and the clods it shoves up either side
+const WADE_RIM_W := 0.22
+## Super deep snow: colliders (`<mesh>_col`) the keeper wades through instead of printing on (Player._deep)
+const DEEP := ["DeepSnow_dune", "DeepSnow_heap", "DeepSnow_bank", "DeepSnow_tail", "Road_berm", "Road_laneberm",
+	"InnDrift", "ShopDrift", "SignDrift", "FsDrift"]
 ## Ground snow by material: always the ground's look (mode 1); rasterised only on meshes whose name starts with the value
 ## (the yard's snow materials only on inn_yard.glb's Yard_ meshes, as before the road and town joined in).
 const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "Yard_", "HillSnow": "", "RoadSnow": ""}
@@ -133,7 +137,7 @@ func _make_ring() -> void:
 	mat.set_shader_parameter("use_vertex_color", false)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(HALF * 2.0, HALF * 2.0)
-	plane.subdivide_width = int(HALF * 2.0 / 0.08) - 1
+	plane.subdivide_width = int(HALF * 2.0 / 0.05) - 1   # 5 cm: post-hole walls and clods keep their shape (STEP is a whole number of these)
 	plane.subdivide_depth = plane.subdivide_width
 	ring = MeshInstance3D.new()
 	ring.name = "SnowRing"
@@ -428,15 +432,15 @@ func is_snow(p: Vector3) -> bool:
 # ---------------------------------------------------------------- stamping
 
 ## A footprint of `kind` (NpcPrints.PADS) at world (x, z), toe along `yaw`, mirrored by `side`, scaled by `sc`.
-func stamp(kind: String, pads: Array, x: float, z: float, yaw: float, side := 1.0, sc := 1.0) -> void:
-	var depth: float = DEPTH.get(kind, 0.05)
+func stamp(kind: String, pads: Array, x: float, z: float, yaw: float, side := 1.0, sc := 1.0, extra := 0.0) -> void:
+	var depth: float = DEPTH.get(kind, 0.05)   # `extra`: every pad that much deeper (a boot at the bottom of a post-hole)
 	var c := cos(yaw)
 	var s := sin(yaw)
 	for p in pads:
 		var dk: float = p[5] if p.size() > 5 else 1.0
 		var lx: float = p[0] * side * sc
 		var lz: float = p[1] * sc
-		_dent(x + lx * c + lz * s, z - lx * s + lz * c, p[2] * sc, p[3] * sc, c, s, depth * dk)
+		_dent(x + lx * c + lz * s, z - lx * s + lz * c, p[2] * sc, p[3] * sc, c, s, depth * dk + extra)
 	_count(kind)
 
 
@@ -533,9 +537,21 @@ func _write(gx: int, gz: int, nd: float) -> void:
 	_dirty[layer] = true
 
 
-## Deep snow: the keeper's legs ploughing from a to b (world x, z), a trench WADE deep with a ragged soft wall and a bank of
-## shoved-up snow either side. Its own fill clock like any trail, so it drifts shut overnight.
-func plough(a: Vector2, b: Vector2, depth := WADE) -> void:
+static func is_deep(collider_name: String) -> bool:
+	for p in DEEP:
+		if collider_name.begins_with(p):
+			return true
+	return false
+
+
+## Two octaves of crumble at world c: the walls and rims break up into clods, not a ruler line.
+static func _crumb(c: Vector2) -> float:
+	return (Drifts.g_noise(c.x * 4.0, c.y * 4.0) - 0.5) * 0.3 + (Drifts.g_noise(c.x * 14.0 + 7.0, c.y * 14.0 - 3.0) - 0.5) * 0.16
+
+
+## Super deep snow: the shins dragging from a to b (world x, z), a channel WADE_DRAG deep with a crumbly wall and clods
+## shoved up either side. Its own fill clock like any trail, so it drifts shut overnight.
+func plough(a: Vector2, b: Vector2, depth := WADE_DRAG) -> void:
 	var tpm := RES / TILE
 	var ab := b - a
 	var l2 := maxf(ab.length_squared(), 1e-8)
@@ -547,17 +563,47 @@ func plough(a: Vector2, b: Vector2, depth := WADE) -> void:
 		for gx in range(floori(lo.x * tpm), floori(hi.x * tpm) + 1):
 			var c := Vector2((gx + 0.5) / tpm, cz)
 			var t := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
-			var rag := 1.0 + (Drifts.g_noise(c.x * 4.0, c.y * 4.0) - 0.5) * 0.3   # crumbly edges, not a ruler line
-			var l := c.distance_to(a + ab * t) / rag
+			var l := c.distance_to(a + ab * t) / (1.0 + _crumb(c))
 			if l >= WADE_HALF + WADE_WALL + WADE_RIM_W:
 				continue
 			var nd := 0.0
 			if l < WADE_HALF + WADE_WALL:
 				nd = -depth * (1.0 - smoothstep(WADE_HALF * 0.6, WADE_HALF + WADE_WALL, l))
 			if l > WADE_HALF + WADE_WALL * 0.5:
-				nd += WADE_RIM * sin(PI * clampf((l - WADE_HALF - WADE_WALL * 0.5) / (WADE_RIM_W + WADE_WALL * 0.5), 0.0, 1.0))
+				var clod := 0.55 + 0.9 * Drifts.g_noise(c.x * 9.0 - 5.0, c.y * 9.0 + 2.0)
+				nd += WADE_RIM * clod * sin(PI * clampf((l - WADE_HALF - WADE_WALL * 0.5) / (WADE_RIM_W + WADE_WALL * 0.5), 0.0, 1.0))
 			if nd != 0.0:
 				_write(gx, gz, nd)
+
+
+## Super deep snow: one leg's post-hole at world (x, z), toe along `yaw` (NpcPrints' convention): an oval shaft WADE deep with
+## steep crumbly walls, the boot's sole and lugs pressed into its floor, and clods heaped round the mouth, most where the shin
+## pushed forward.
+func posthole(x: float, z: float, yaw: float, side := 1.0) -> void:
+	var tpm := RES / TILE
+	var c := cos(yaw)
+	var s := sin(yaw)
+	var a := 0.13   # across
+	var b := 0.2    # along
+	var reach := (b + 0.2) * 1.2
+	for gz in range(floori((z - reach) * tpm), floori((z + reach) * tpm) + 1):
+		var dz := (gz + 0.5) / tpm - z
+		for gx in range(floori((x - reach) * tpm), floori((x + reach) * tpm) + 1):
+			var dx := (gx + 0.5) / tpm - x
+			var w := Vector2(x + dx, z + dz)
+			var u := (dx * c - dz * s) / a
+			var v := (dx * s + dz * c) / b   # toe toward -v
+			var q := sqrt(u * u + v * v) / (1.0 + _crumb(w))
+			var nd := 0.0
+			if q < 1.0:
+				nd = -WADE * (1.0 - smoothstep(0.55, 1.0, q))
+			elif q < 2.0:
+				var fwd := 1.0 + 0.8 * clampf(-v / maxf(q, 0.01), 0.0, 1.0)   # the shin shoves the snow ahead of it
+				var clod := 0.5 + Drifts.g_noise(w.x * 10.0 + 1.0, w.y * 10.0 - 4.0)
+				nd = 0.06 * fwd * clod * sin(PI * (q - 1.0))
+			if nd != 0.0:
+				_write(gx, gz, nd)
+	stamp("keeper", NpcPrints.PADS.keeper, x, z, yaw, side, 1.0, WADE)   # the boot on the floor of the hole
 
 
 ## The trail depth at world (x, z), nearest texel.
