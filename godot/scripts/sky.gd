@@ -67,6 +67,8 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	if "--clear" in OS.get_cmdline_user_args():   # dev: clear weather, golden hour at full strength (any scene's shots)
+		cloud_hold = 0.0
 	var host := get_parent()
 	env = (host.get_node("WorldEnvironment") as WorldEnvironment).environment
 	sun = host.get_node("Sun")
