@@ -65,19 +65,24 @@ func run(host: Node) -> String:
 	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree_src.free()
-	var shaded := false
+	var on := []
 	for i in pine.get_surface_count():
 		var m := pine.surface_get_material(i)
-		shaded = shaded or (m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path.ends_with("pine.gdshader"))
-	if not shaded:
-		return "Pines.dress left the needles on their flat material"
+		if m is ShaderMaterial:
+			on.append("%s:%s" % [m.resource_name, (m as ShaderMaterial).shader.resource_path.get_file()])
+	on.sort()
+	if on != ["Bark:tree_part.gdshader", "Needles:pine.gdshader", "TreeSnow:tree_part.gdshader"]:   # all three sway the same, so the snow never parts from its boughs in the wind
+		return "Pines.dress left a tree part off the swaying shaders: %s" % [on]
+	for sp in ["res://shaders/pine.gdshader", "res://shaders/tree_part.gdshader"]:
+		if not (load(sp) as Shader).code.contains("tree_sway("):
+			return "%s does not sway with tree_sway.gdshaderinc" % sp
 	# graphics pass (2026-12-11): the snow is matte (no glints anywhere on it), the pines sway with the wind, the film pass
 	# grades by the hour (no screen frost), breath shows outdoors, dust motes wait in the room
 	for sp in ["res://shaders/snow.gdshader", "res://shaders/snowfall.gdshader", "res://shaders/road_patch.gdshader"]:
 		var code := (load(sp) as Shader).code
 		if code.contains("v_glint") or code.contains("s_spark") or code.contains("float spark"):
 			return "%s still has glints or sparkles (the snow must be matte)" % sp
-	if not (load("res://shaders/pine.gdshader") as Shader).code.contains("ck_wind"):
+	if not (load("res://shaders/tree_sway.gdshaderinc") as ShaderInclude).code.contains("ck_wind"):
 		return "the pines no longer read the wind (ck_wind)"
 	var film_code := (load("res://shaders/film.gdshader") as Shader).code
 	if not (film_code.contains("uNight") and film_code.contains("uDusk")) or film_code.contains("uFrost"):
@@ -131,6 +136,16 @@ func run(host: Node) -> String:
 	var pf := PinePuffs._puff()
 	var soft: bool = pf.one_shot and pf.draw_pass_1.material.billboard_mode == BaseMaterial3D.BILLBOARD_ENABLED
 	pf.free()
+	var lp := PinePuffs.new()   # a light slip of snow between gusts is a few flakes, a gust's shake a full puff
+	lp.trees = [[Vector3.ZERO, 1.0]]
+	lp._pool.append(PinePuffs._puff())
+	lp.shake(0, 0.0, true)
+	var slip: float = lp._pool[0].amount_ratio
+	lp._next = 0   # the check gave it a pool of one
+	lp.shake(0, 0.0)
+	soft = soft and slip < 0.5 and lp._pool[0].amount_ratio == 1.0 and lp.fired == 2
+	lp._pool[0].free()
+	lp.free()
 	if not (calm_ok and gust_ok and still_ok and soft):
 		return "pine puffs: calm %s, gust %s, steady %s, soft one-shot %s" % [calm_ok, gust_ok, still_ok, soft]
 	var ws := (load("res://assets/models/window_snow.glb") as PackedScene).instantiate()

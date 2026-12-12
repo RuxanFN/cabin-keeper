@@ -413,8 +413,10 @@ func _scatter_scenery() -> void:
 	var bk := [[], []]
 	for i in birches.size():
 		bk[i % 2].append(birches[i])
+	var birch_src := Pines.TREES.instantiate()   # the snowy birches (build_trees.py), not build_road_props.py's thin ones
 	for k in 2:
-		_multi(look, props, "Tree_birch%d" % (k + 1), bk[k], true)
+		_multi(look, birch_src, "Tree_snowbirch%d" % (k + 1), bk[k], true)
+	birch_src.free()
 	var clutter := sc.clutter()
 	for kind in clutter:
 		_multi(look, props, kind, clutter[kind], false)
@@ -445,7 +447,7 @@ func _multi(parent: Node3D, props: Node, kind: String, xfs: Array, shadows: bool
 	var mi: MeshInstance3D = props.find_child(kind + "Mesh", true, false)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mi.mesh
+	mm.mesh = Pines.dress(mi.mesh) if kind.begins_with("Tree_") else mi.mesh   # birches sway with the pines
 	mm.instance_count = xfs.size()
 	for i in xfs.size():
 		mm.set_instance_transform(i, xfs[i] * mi.transform)

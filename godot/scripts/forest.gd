@@ -47,7 +47,11 @@ func clear_of(x: float, z: float) -> bool:
 
 func _kind_at() -> String:
 	var k := fr()
-	return "Tree_pine1" if k < .34 else ("Tree_pine2" if k < .58 else ("Tree_pine3" if k < .78 else "Tree_pine4"))
+	# 1.0's split (1 .34, 2 .24, 3 .20, 4 .22), each kind sharing its slice with its 2.0 look-alike (Pines.VARIANT)
+	for c in [[.2, 1], [.34, 5], [.48, 2], [.58, 6], [.70, 3], [.78, 8], [.90, 4]]:
+		if k < c[0]:
+			return "Tree_pine%d" % c[1]
+	return "Tree_pine7"
 
 
 func _try_place(d0: float, d1: float, n: int, kind: String, s0: float, s1: float, gap: float, cast: bool, placed: Array) -> void:
@@ -76,6 +80,64 @@ func _try_place(d0: float, d1: float, n: int, kind: String, s0: float, s1: float
 		i += 1
 
 
+## Juniper clumps (props.gltf Prop_shrub, build_props.py) at the wood's edge: one to three together, between the pines.
+var shrubs: Array[Transform3D] = []
+
+
+func _shrubs(placed: Array) -> void:
+	var tries := 0
+	while shrubs.size() < 26 and tries < 400:
+		tries += 1
+		var a := fr() * TAU
+		var d := 9.8 + fr() * 9.0
+		var c := Vector2(cos(a), sin(a)) * d
+		for k in 1 + int(fr() * 3.0):
+			var p := c + Vector2(fr() - .5, fr() - .5) * 1.6
+			var s := .7 + fr() * .5
+			if not clear_of(p.x, p.y) or placed.any(func(q): return Vector2(q[0] - p.x, q[1] - p.y).length() < q[2] * .45 + .45 * s):
+				continue
+			placed.append([p.x, p.y, .45 * s])
+			shrubs.append(Transform3D(Basis(Vector3.UP, fr() * TAU).scaled(Vector3(s, s * (.85 + fr() * .3), s)), Vector3(p.x, -0.04, p.y)))
+
+
+func _plant_shrubs() -> void:
+	var lib := (load("res://assets/models/props.gltf") as PackedScene).instantiate()
+	var shrub := lib.find_child("Prop_shrub", true, false) as Node3D
+	for mi in shrub.find_children("*", "MeshInstance3D", true, false):
+		var rel := _rel(shrub, mi)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = (mi as MeshInstance3D).mesh
+		mm.instance_count = shrubs.size()
+		for i in shrubs.size():
+			mm.set_instance_transform(i, shrubs[i] * rel)
+		var inst := MultiMeshInstance3D.new()
+		inst.name = "Shrubs"
+		inst.multimesh = mm
+		add_child(inst)
+		_shrub_mms.append([mm, rel])
+	lib.free()
+	for xf in shrubs:   # you walk round a bush, not through it
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = 0.38 * xf.basis.get_scale().x
+		cyl.height = 0.9
+		shape.shape = cyl
+		body.add_child(shape)
+		body.position = xf.origin + Vector3.UP * 0.45
+		add_child(body)
+		_bodies.append([body, -1 - _bodies.filter(func(b): return b[1] < 0).size(), 0.45])
+
+
+static func _rel(root: Node3D, n: Node3D) -> Transform3D:   # n's transform in root's space, outside the tree
+	var t := Transform3D.IDENTITY
+	while n != root:
+		t = n.transform * t
+		n = n.get_parent() as Node3D
+	return t
+
+
 func _ready() -> void:
 	name = "Forest"
 	var placed: Array = []
@@ -83,15 +145,23 @@ func _ready() -> void:
 	_try_place(10.5, 18, 22, "Tree_young", .7, 1.3, .8, true, placed)    # young pines at the wood's edge
 	_try_place(20, 40, 95, "", .85, 1.4, 1.5, false, placed)             # the wood behind
 	_try_place(38, 72, 150, "Tree_far", 1.0, 1.7, 1.6, false, placed)    # the far ring, fading into the fog
+	# 2.0, after 1.0's passes so every 1.0 tree keeps its spot: snowy birches among the near pines, juniper clumps at the edge
+	_try_place(11, 26, 8, "Tree_snowbirch1", .85, 1.15, .9, true, placed)
+	_try_place(11, 26, 7, "Tree_snowbirch2", .85, 1.2, .9, true, placed)
+	_shrubs(placed)
 	for t in Driveway.SCREEN:   # 2.0: a stand of pines on the bend's inside, screening the cabin from the road end
 		decor.append({"kind": "Tree_pine%d" % (1 + int(t[0] * 3.0) % 4), "x": t[0], "z": t[1], "s": t[2], "sy": 1.0, "ry": t[1] * 0.37, "cast": true})
 	var src := TREES.instantiate()
 	var groups := {}   # "kind|cast" -> [Transform3D]
-	for t in decor:
+	var owners := {}   # "kind|cast" -> [decor index]
+	for d in decor.size():
+		var t: Dictionary = decor[d]
 		var key: String = "%s|%s" % [t.kind, t.cast]
 		if not groups.has(key):
 			groups[key] = []
+			owners[key] = []
 		groups[key].append(Transform3D(Basis(Vector3.UP, t.ry).scaled(Vector3(t.s, t.s * t.sy, t.s)), Vector3(t.x, 0, t.z)))
+		owners[key].append(d)
 	for key in groups:
 		var parts: PackedStringArray = key.split("|")
 		var mesh_node := src.find_child(parts[0] + "Mesh", true, false) as MeshInstance3D
@@ -108,16 +178,61 @@ func _ready() -> void:
 		mi.multimesh = mm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if parts[1] == "true" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+		_tree_mms.append([mm, owners[key]])
 		if parts[1] == "true" and parts[0] != "Tree_young":
-			for xf in list:
+			for j in list.size():
+				var xf: Transform3D = list[j]
 				var body := StaticBody3D.new()
 				var shape := CollisionShape3D.new()
 				var cyl := CylinderShape3D.new()
-				cyl.radius = 0.4 * xf.basis.get_scale().x
+				cyl.radius = (0.17 if parts[0].contains("birch") else 0.4) * xf.basis.get_scale().x
 				cyl.height = 4.0
 				shape.shape = cyl
 				body.add_child(shape)
 				body.position = xf.origin + Vector3.UP * 2.0
 				add_child(body)
+				_bodies.append([body, owners[key][j], 2.0])
 	src.free()
+	_plant_shrubs()
 	add_child(PinePuffs.new())   # snow shaken off the boughs in gusts
+	if is_inside_tree():
+		_settle.call_deferred()
+
+
+var _tree_mms: Array = []   ## [MultiMesh, [decor index per instance]]
+var _shrub_mms: Array = []  ## [MultiMesh, the shrub part's transform in the prop]
+var _bodies: Array = []     ## [StaticBody3D, decor index (or -1 - shrub index), height of its centre]
+var settled := 0            ## trees and shrubs moved onto the ground (the check)
+
+
+## 1.0 planted every tree at y 0, but the yard's terrain rises out in the woods (half a metre and more 20 m out), so the
+## woods' feet were buried and a juniper clump could vanish. Once the yard's colliders are in, each tree and shrub sits on
+## the lowest ground under its footprint (so nothing floats on a slope), and its collider and its snow puffs move with it.
+func _settle() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var sd := get_parent().get_node_or_null("SnowDress") as SnowDress
+	if sd == null:
+		return
+	for t in decor:
+		var y := sd._seat(t.x, t.z, 0.3 * float(t.s))
+		t["y"] = 0.0 if is_nan(y) else y
+	for i in shrubs.size():
+		var y := sd._seat(shrubs[i].origin.x, shrubs[i].origin.z, 0.4 * shrubs[i].basis.get_scale().x)
+		shrubs[i].origin.y = (0.0 if is_nan(y) else y) - 0.05
+	for g in _tree_mms:
+		var mm: MultiMesh = g[0]
+		for i in mm.instance_count:
+			var xf := mm.get_instance_transform(i)
+			xf.origin.y = decor[g[1][i]].y
+			mm.set_instance_transform(i, xf)
+	for g in _shrub_mms:
+		for i in shrubs.size():
+			g[0].set_instance_transform(i, shrubs[i] * g[1])
+	for b in _bodies:
+		var at: Vector3 = Vector3(decor[b[1]].x, decor[b[1]].y, decor[b[1]].z) if b[1] >= 0 else shrubs[-1 - b[1]].origin
+		b[0].position = at + Vector3.UP * b[2]
+	settled = decor.size() + shrubs.size()
+	var pp := get_node_or_null("PinePuffs") as PinePuffs
+	if pp:
+		pp.collect()

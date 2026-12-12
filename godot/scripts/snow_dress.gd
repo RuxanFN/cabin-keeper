@@ -309,7 +309,7 @@ func _wells() -> void:
 	for t in forest.decor:
 		if not t.cast or Vector2(t.x, t.z).length() > WELL_REACH:
 			continue
-		var r := (1.6 if t.kind != "Tree_young" else 1.0) * float(t.s)
+		var r := (1.0 if t.kind == "Tree_young" or t.kind.contains("birch") else 1.6) * float(t.s)
 		var y := _seat(t.x, t.z, r * 0.8)
 		if is_nan(y):
 			continue

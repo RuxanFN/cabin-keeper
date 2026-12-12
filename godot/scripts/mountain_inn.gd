@@ -166,6 +166,27 @@ func _ready() -> void:
 		if "--decorated" in args:   # port PR 19: the decorated cabin
 			shots.shots = Decor.shots()
 		add_child(shots)
+	if "--tree-shots" in args:   # the pines (blender/build_trees.py): the woods from the yard, the gate, behind the cabin, above, close
+		var ts: Node = load("res://tools/shots.gd").new()
+		ts.dir = args[args.find("--tree-shots") + 1]
+		ts.shots = [
+			["tree_east.png", Vector3(6, 1.7, 0), Vector3(20, 2.6, -3), 4.0],
+			["tree_gate.png", Vector3(0, 1.7, 12), Vector3(-9, 2.6, 24), 5.0],
+			["tree_back.png", Vector3(0, 1.8, -11), Vector3(6, 3.0, -26), 6.0],
+			["tree_high.png", Vector3(0, 10, 18), Vector3(0, 1, -6), 7.0],
+			["tree_close.png", Vector3(8.6, 1.6, -9), Vector3(14, 2.2, -14), 8.0],
+		]
+		var fo := $Inn.get_node("Forest") as Forest   # close-ups at ground level: the nearest birch and the nearest juniper clump
+		var near := func(list: Array) -> Vector3:
+			list.sort_custom(func(p: Vector3, q: Vector3): return Vector2(p.x, p.z).length() < Vector2(q.x, q.z).length())
+			return $Inn.to_global(list[0])
+		var bp: Vector3 = near.call(fo.decor.filter(func(t): return String(t.kind).contains("birch") and absf(t.x) > 10.0).map(func(t): return Vector3(t.x, 0, t.z)))
+		var sp: Vector3 = near.call(fo.shrubs.map(func(x: Transform3D): return x.origin))
+		ts.shots += [["tree_birch.png", bp + Vector3(-2.2, 1.2, -2.6), bp + Vector3(0, 1.4, 0), 9.0],
+			["tree_birch_foot.png", bp + Vector3(-1.2, 1.1, -1.4), bp + Vector3(0, 0.5, 0), 10.0],
+			["tree_shrub.png", sp + Vector3(-1.4, 1.4, -1.6), sp + Vector3(0, 0.6, 0), 11.0],
+			["tree_pine_foot.png", Vector3(10.0, 1.0, -2.0), Vector3(13, 0.6, -5), 12.0]]
+		add_child(ts)
 	if "--snow-shots" in args:   # the falling snow: lamplight, streaks, eddies, wisps (`--event blizzard` for the storm)
 		if "--event" in args:   # after the night has set up its own
 			var ev: String = args[args.find("--event") + 1]
@@ -366,6 +387,11 @@ func _check_pass2() -> void:
 		pp.shake(0)
 		if pp.fired != 1 or not (pp._pool[0].emitting or pp._pool[pp.POOL - 1].emitting):
 			bad = "a gust did not shake snow off a pine"
+	var fo := inn.find_child("Forest", true, false) as Forest
+	if bad == "" and fo and fo.settled < fo.decor.size():   # the woods stand on the yard's terrain, not at y 0 under it
+		bad = "the forest set %d of %d trees and shrubs on the ground" % [fo.settled, fo.decor.size() + fo.shrubs.size()]
+	if bad == "" and fo and not fo.decor.any(func(t): return t.y > 0.2):
+		bad = "no tree in the woods was lifted onto rising ground (all still at y 0)"
 	if bad != "":
 		push_error("CHECK FAILED: graphics pass 2: " + bad)
 		get_tree().quit(1)
