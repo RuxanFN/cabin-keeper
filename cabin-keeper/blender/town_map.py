@@ -4,8 +4,8 @@
 # a stone bridge to the market square (flagstones, gazebo, cocoa stalls, the big pine), with the town hall on its north
 # side. Lanes curve off it: Maple Lane loops west through the houses and over a covered bridge, Falls Lane climbs to the
 # overlook by the falls and the mill, Church Lane runs east to the chapel, Lake Lane south to the docks and boathouse.
-# Every building has an outside only (no rooms): houses, library, town hall, chapel, mill and boathouse. The coffee
-# shop, the bakery, the grocery and the diner are walk-in (cafe_bld, bakery_bld, grocery_bld, diner_bld). The post office (post_office.py), hardware store, record shop and the inn for sale keep their own
+# Every building has an outside only (no rooms): houses, town hall, chapel, mill and boathouse. The coffee
+# shop, the bakery, the grocery, the library and the diner are walk-in (cafe_bld, bakery_bld, grocery_bld, library_bld, diner_bld). The post office (post_office.py), hardware store, record shop and the inn for sale keep their own
 # models and scenes; this places them.
 #
 # Coordinates: Godot street-local (x east along the street, z south; the street's centre is the origin), converted to
@@ -732,6 +732,7 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, 
     if kind == 'cafe': return cafe_bld(key, front, f, w, d, seed)
     if kind == 'bakery': return bakery_bld(key, front, f, w, d, seed)
     if kind == 'grocery': return grocery_bld(key, front, f, w, d, seed)
+    if kind == 'library': return library_bld(key, front, f, w, d, seed)
     r_ = _r.Random(seed)
     g = frame('Bld_' + key, bd)
     SID = mat('Sid%06X' % siding, siding, .8); TR = mat('Trim%06X' % trim, trim, .7); RF = mat('Roof%06X' % roofc, roofc, .85)
@@ -894,19 +895,6 @@ def k_post(g, w, d, H, rz, TR, SID, RF, r_):
     for sx in (-1, 1):
         for sy in (-1, 1): put(box('MailboxLeg', (.05, .05, .45), (bx + sx * .2, -1.7 + sy * .2, .22), IRONK), g)
     put(box('MailboxSnow', (.48, .45, .06), (bx, -1.7, 1.37), SNOW), g)
-def k_library(g, w, d, H, rz, TR, SID, RF, r_):
-    M = Mesher(); stones(M, -w / 2, w / 2, -.03, FND, H, d=.04, rows=int((H - FND) / .34), seed=91)
-    for sx in (-1, 1): stones(M, 0, d, sx * (w / 2 + .03), FND, H, d=.04, axis='y', rows=int((H - FND) / .34), seed=95 + sx)
-    M.out('Ashlar', mat('Ashlar', 0xA8A39A, .9), g)
-    COL = mat('Column', 0xE8E2D4, .7)
-    for cx_ in (-2.7, -.9, .9, 2.7): put(cone('Column', .22, .19, 3.6, (cx_, -1.7, FND + .2 + 1.8), COL, verts=12), g)
-    put(box('Portico', (6.6, 2.1, .4), (0, -.95, FND + .1), STONE), g)
-    for k in range(3): put(box('LibStep', (5.2 - k * .4, .4, (k + 1) * .14), (0, -2.15 - (2 - k) * .38 + .38, (k + 1) * .07), STONE), g)
-    put(box('Entablature', (6.8, 2.1, .55), (0, -.95, FND + 4.25), COL), g)
-    put(poly('Pediment', [(-3.4, -2.0, FND + 4.52), (3.4, -2.0, FND + 4.52), (0, -2.0, FND + 5.5), (-3.4, 0, FND + 4.52), (3.4, 0, FND + 4.52), (0, 0, FND + 5.5)],
-             [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], COL), g)
-    put(box('PedimentSnow', (6.9, 2.2, .08), (0, -.95, FND + 4.56), SNOW), g)
-    empty('SignText_library', (0, -2.03, FND + 4.25), g)
 def k_townhall(g, w, d, H, rz, TR, SID, RF, r_):
     M = Mesher()
     for sx in (-1, 1):
@@ -992,7 +980,7 @@ def k_boathouse(g, w, d, H, rz, TR, SID, RF, r_):
     for k in range(9): P.box((0, -.3 - k * .32, FND - .05), (3.0, .28, .08))
     for sx in (-1, 1): P.box((sx * 1.35, -1.7, -.3), (.16, .16, 1.2))
     P.out('BoatDock', mat('DockWood', 0x8A6A4E, .85), g)
-KINDS = {'post': k_post, 'library': k_library, 'townhall': k_townhall,
+KINDS = {'post': k_post, 'townhall': k_townhall,
          'chapel': k_chapel, 'mill': k_mill, 'boathouse': k_boathouse}
 
 
@@ -2665,6 +2653,311 @@ def grocery_bld(key, front, f, w, d, seed=1):
     empty('ShopLight', (GRO_X, 2.8, CH - .5), root); empty('Shopkeeper', (GRO_X + .4, 6.4, FL), root)
     return g
 
+LIB_X = 400   # its model's spot in the blend (Town_library, shop_library.tscn)
+def library_bld(key, front, f, w, d, seed=1):
+    """The town library, walk-in like the shops: a stone hall under a slate gable, a portico of four cream columns with
+    PUBLIC LIBRARY on its entablature and a snowy pediment, oak double doors under a fanlight, tall windows of real glass
+    in stone surrounds (two in front, two down each side), lanterns and a wreath. Inside, one tall reading room: an oak
+    plank floor with a red runner, dark oak wainscot under cream plaster, a coffered ceiling with hanging globes, books up
+    both side walls between the windows and across the back wall (a rolling ladder on it), two long reading tables with
+    green banker's lamps and chairs, a wing chair by the front window, a card catalogue and a globe either side of the
+    circulation desk, and 1.5 m of floor behind the desk for the librarian."""
+    g = empty('LibBody', (0, 0, 0)); r_ = _r.Random(seed)
+    ASH, ASHL, TRIM = mat('LibAshlar', 0xA8A39A, .9), mat('LibAshlarFace', 0xB4AFA6, .9), mat('LibStoneTrim', 0xD2CCBE, .8)
+    COL, SLATE, DOORW = mat('LibColumn', 0xE8E2D4, .7), mat('LibSlate', 0x4A505A, .85), mat('LibDoor', 0x5A3420, .6)
+    OAK, OAKD, FLOOR = mat('LibOak', 0x7A5232, .6), mat('LibOakDark', 0x4A3020, .6), mat('LibFloor', 0x8A6038, .55)
+    PLASTER, BEAM, SASH = mat('LibPlaster', 0xE8DFC8, .85), mat('LibBeam', 0x5A3C26, .7), mat('LibSash', 0x3A2E26, .6)
+    RUG, RUGB, GREEN = mat('LibRug', 0x8E2A26, .9), mat('LibRugBorder', 0xC9A86A, .9), mat('LibLeather', 0x3E5A3A, .6)
+    BRONZE, BRASS, IRON = metal('LibBronze', 0x6A4A2A, .45), metal('LibBrass', 0xC9A04A, .3), mat('LibIron', 0x1E1D1C, .5)
+    PAPER, GLOBE_M = mat('LibPaper', 0xF2ECDC, .8), mat('LibGlobeSea', 0x4E7A8E, .5)
+    GLASS = mat('ClearGlass', 0xCFE3EA, .05)   # shop.gd makes it see-through
+    SHADEM, LAMPG = glow('LibGlobeLight', 0xFFF2D8, 1.8, .3), glow('LibLampShade', 0x5EA87A, 1.2, .3)
+    BOOK_C = (0x7A2A26, 0x2E4A6E, 0x3E5E3A, 0x8A6A3A, 0x5A3A5A, 0xC9A86A, 0x2E2A28, 0x9A4A2E, 0xD8CFB8, 0x4A6A7A)
+    def cyl(name, r, h, at, m, verts=12, rot=(0, 0, 0), r2=None, parent=None):
+        return put(cone(name, r, r if r2 is None else r2, h, at, m, verts=verts, rot=rot), parent or g)
+    X2, T, FL = w / 2, .22, FND
+    RZ, CH = FL + 5.0, FL + 4.5           # the walls' top (eaves) and the reading room's ceiling
+    PITCH = math.radians(24); RISE = d / 2 * math.tan(PITCH)
+    IX, IY0, IY1 = X2 - T, T, d - T
+    WZ = (FL + .9, FL + 3.6)              # every window's sill and head
+    DR = (-.85, .85, FL, FL + 2.6); FAN = (DR[0], DR[1], FL + 2.7, FL + 3.3)
+    FRONT = [(-5.1, -3.7) + WZ, (DR[0], DR[1], FL, FAN[3]), (3.7, 5.1) + WZ]
+    SIDE = [(1.6, 2.9) + WZ, (5.4, 6.7) + WZ]
+    def rects(u0, u1, z0, z1, holes):
+        """The pieces of a wall from u0 to u1 and z0 to z1 left round rectangular holes (u0, u1, z0, z1)."""
+        hs = sorted(h for h in holes if h[1] > u0 and h[0] < u1 and h[3] > z0 and h[2] < z1); out = []
+        us = [u0] + [c for h in hs for c in (max(h[0], u0), min(h[1], u1))] + [u1]
+        for a_, b_ in zip(us[0::2], us[1::2]):
+            if b_ - a_ > 1e-3: out.append((a_, b_, z0, z1))
+        for h in hs:
+            a_, b_ = max(h[0], u0), min(h[1], u1)
+            if h[2] - z0 > 1e-3: out.append((a_, b_, z0, h[2]))
+            if z1 - h[3] > 1e-3: out.append((a_, b_, h[3], z1))
+        return out
+    def fbox(M, face, u0, u1, z0, z1, n0, n1, rot=None):
+        """A box on a wall: u along the wall, n across it (front/back: u = x, n = y; left/right: u = y, n = x)."""
+        c = ((u0 + u1) / 2, (n0 + n1) / 2, (z0 + z1) / 2); s = (abs(u1 - u0), abs(n1 - n0), z1 - z0)
+        if face in ('front', 'back'): M.box(c, s, rot)
+        else: M.box((c[1], c[0], c[2]), (s[1], s[0], s[2]), rot)
+    def wall(M, face, u0, u1, z0, z1, n0, n1, holes):
+        for a_, b_, c_, e_ in rects(u0, u1, z0, z1, holes): fbox(M, face, a_, b_, c_, e_, n0, n1)
+    # ---- the shell: stone walls with their window and door openings, gables, a floor on a foundation
+    W, AF = Mesher(), Mesher()
+    wall(W, 'front', -X2, X2, -.4, RZ, 0, T, FRONT)
+    wall(W, 'back', -X2 + T, X2 - T, -.4, RZ, d - T, d, [])
+    for sx in (-1, 1): wall(W, sx, 0, d, -.4, RZ, sx * (X2 - T), sx * X2, SIDE)
+    for a_, b_, c_, e_ in rects(-X2, X2, FL, RZ, [(h[0] - .14, h[1] + .14, h[2] - .1, h[3] + .26) for h in FRONT]):   # ashlar faces, round the surrounds
+        stones(AF, a_, b_, -.02, c_, e_, d=.04, rows=max(1, round((e_ - c_) / .34)), seed=seed + int(a_ * 10))
+    stones(AF, -X2, X2, d + .02, FL, RZ, d=.04, rows=round((RZ - FL) / .34), seed=seed + 2)
+    for sx in (-1, 1):
+        for a_, b_, c_, e_ in rects(0, d, FL, RZ, [(h[0] - .14, h[1] + .14, h[2] - .1, h[3] + .26) for h in SIDE]):
+            stones(AF, a_, b_, sx * (X2 + .02), c_, e_, d=.04, axis='y', rows=max(1, round((e_ - c_) / .34)), seed=seed + 7 + sx + int(a_ * 10))
+    W.out('LibWalls', ASH, g); AF.out('LibAshlarStones', ASHL, g)
+    for sx in (-1, 1):   # the gables: stone triangles on the side walls up to the ridge
+        x0_, x1_ = max(sx * (X2 - T), sx * X2), min(sx * (X2 - T), sx * X2)   # the larger x first: (0, 1, 2) faces +x
+        put(poly('LibGable', [(x0_, 0, RZ), (x0_, d, RZ), (x0_, d / 2, RZ + RISE), (x1_, 0, RZ), (x1_, d, RZ), (x1_, d / 2, RZ + RISE)],
+                 [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], ASH), g)
+    put(box('LibFoundation', (w - 2 * T, d - 2 * T, FL + .37), (0, d / 2, (FL - .43) / 2), STONE), g)
+    SB = Mesher()
+    stones(SB, -X2, X2, -.03, -.4, FL, d=.06, rows=2, seed=seed + 11)
+    stones(SB, -X2, X2, d + .03, -.4, FL, d=.06, rows=2, seed=seed + 12)
+    for sx in (-1, 1): stones(SB, 0, d, sx * (X2 + .03), -.4, FL, axis='y', rows=2, seed=seed + 13 + sx)
+    SB.out('LibFooting', STONE2, g)
+    # ---- the slate gable roof, its snow, icicles off the front eaves, a chimney at the back
+    RL = (d / 2 + .15) / math.cos(PITCH)
+    for sy in (-1, 1):   # sy -1: the front slope (rises from y 0 to the ridge), 1: the back
+        yc = d / 2 + sy * (d / 2 + .15) / 2; zc = RZ + (d / 2 - abs(yc - d / 2)) * math.tan(PITCH)
+        nrm = Vector((0, sy * math.sin(PITCH), math.cos(PITCH)))
+        put(box('LibRoof', (w + .5, RL, .16), Vector((0, yc, zc)) + nrm * .08, SLATE, rot=(-sy * PITCH, 0, 0)), g)
+        put(box('LibRoofSnow', (w + .3, RL - .3, .1), Vector((0, yc - sy * .1, zc)) + nrm * .21, SNOW, rot=(-sy * PITCH, 0, 0)), g)
+    put(box('LibRidge', (w + .5, .22, .12), (0, d / 2, RZ + RISE + .16), SLATE), g)
+    iv_, if_ = [], []
+    icicles(iv_, if_, [(x_, -.12, RZ - .1) for x_ in np.arange(-X2 - .2, X2 + .2, .26) if abs(x_) > 3.5], r_)
+    put(poly('Icicles', iv_, if_, ICE), g)
+    chimney(g, X2 - 1.4, d * .78, RZ + .5, RZ + RISE + .9, w=.62, seed=seed + 5)
+    # ---- the portico: a stone deck and steps, four columns, the entablature with its name, a snowy pediment
+    PX, PY = 3.4, -2.1
+    put(box('PorticoDeck', (2 * PX, -PY, FL + .4), (0, PY / 2, (FL - .4) / 2), TRIM), g)
+    ST = Mesher()
+    for k in range(3):
+        zt = FL * (2 - k) / 3
+        ST.box((0, PY - .15 - k * .3, (zt - .4) / 2), (2 * PX - .6 - k * .3, .32, zt + .4))
+    ST.out('LibSteps', TRIM, g)
+    PC = Mesher()
+    for cx_ in (-2.7, -.9, .9, 2.7):
+        cyl('LibColumn', .22, 3.36, (cx_, -1.7, FL + .12 + 1.68), COL, verts=16, r2=.19)
+        PC.box((cx_, -1.7, FL + .06), (.58, .58, .12)); PC.box((cx_, -1.7, FL + 3.53), (.52, .52, .14))
+        PC.box((cx_, -1.7, FL + 3.45), (.42, .42, .06))
+    PC.box((0, -1.05, FL + 3.85), (6.8, 2.1, .5)); PC.box((0, -1.05, FL + 4.13), (7.0, 2.2, .08))
+    PC.out('LibEntablature', COL, g)
+    PB, PA = FL + 4.17, FL + 4.82
+    put(poly('Pediment', [(-3.45, PY, PB), (3.45, PY, PB), (0, PY, PA), (-3.45, 0, PB), (3.45, 0, PB), (0, 0, PA)],
+             [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], COL), g)
+    a_ped = math.atan2(PA - PB, 3.45); ls = math.hypot(3.45, PA - PB)
+    for sx in (-1, 1):
+        put(box('PedimentSnow', (ls + .1, -PY + .1, .07), (sx * 3.45 / 2, PY / 2, (PA + PB) / 2 + .05), SNOW, rot=(0, sx * a_ped, 0)), g)
+    put(box('PedimentFace', (5.2, .02, .03), (0, PY - .01, PB + .12), TRIM), g)
+    letters('LibNameText', 'PUBLIC LIBRARY', 'Ultra-Regular.ttf', 1.0, .03, (0, PY - .02, FL + 3.85), BRONZE, g, width=5.2, height=.3)
+    put(box('DeckSnow', (2 * PX - .2, .3, .05), (0, PY + .2, FL + .02), SNOW), g)
+    # ---- windows: dark sashes, glass, a 2 x 4 grid of muntins, stone surrounds with keystones, sills with snow
+    SA, GL, TR = Mesher(), Mesher(), Mesher()
+    def window(face, u0, u1, z0, z1, sgn):
+        """sgn: the outside's direction across the wall (front -1, back 1, left -1, right 1); n0 the wall's outer face."""
+        n_out = face * X2 if isinstance(face, int) else (0.0 if face == 'front' else d)
+        nm = n_out - sgn * T / 2; ww = u1 - u0
+        fbox(GL, face, u0, u1, z0, z1, nm - .01, nm + .01)
+        for u_ in (u0 + .04, u1 - .04): fbox(SA, face, u_ - .04, u_ + .04, z0, z1, nm - .05, nm + .05)
+        for z_ in (z0 + .04, z1 - .04, (z0 + z1) / 2): fbox(SA, face, u0, u1, z_ - .04, z_ + .04, nm - .05, nm + .05)
+        fbox(SA, face, (u0 + u1) / 2 - .02, (u0 + u1) / 2 + .02, z0, z1, nm - .03, nm + .03)
+        for k in (1, 3): z_ = z0 + (z1 - z0) * k / 4; fbox(SA, face, u0, u1, z_ - .02, z_ + .02, nm - .03, nm + .03)
+        o0, o1 = n_out, n_out + sgn * .07   # the surround stands proud of the wall
+        fbox(TR, face, u0 - .14, u0, z0 - .02, z1 + .1, o0, o1); fbox(TR, face, u1, u1 + .14, z0 - .02, z1 + .1, o0, o1)
+        fbox(TR, face, u0 - .2, u1 + .2, z1, z1 + .22, o0, o1 + sgn * .02)
+        fbox(TR, face, (u0 + u1) / 2 - .11, (u0 + u1) / 2 + .11, z1 + .02, z1 + .32, o0, o1 + sgn * .05)   # keystone
+        fbox(TR, face, u0 - .2, u1 + .2, z0 - .1, z0, n_out - sgn * .02, n_out + sgn * .16)                # sill
+        sn = Mesher(); fbox(sn, face, u0 - .15, u1 + .15, z0, z0 + .04, n_out, n_out + sgn * .14); sn.out('SillSnow', SNOW, g)
+    for h in FRONT[::2]: window('front', h[0], h[1], h[2], h[3], -1)
+    for sx in (-1, 1):
+        for h in SIDE: window(sx, h[0], h[1], h[2], h[3], sx)
+    window('front', FAN[0], FAN[1], FAN[2], FAN[3], -1)   # the fanlight over the doors
+    fbox(TR, 'front', DR[0] - .2, DR[0], FL, FAN[3] + .1, 0, -.08); fbox(TR, 'front', DR[1], DR[1] + .2, FL, FAN[3] + .1, 0, -.08)
+    fbox(SA, 'front', DR[0], DR[1], DR[3], FAN[2], T / 2 - .06, T / 2 + .06)   # the transom bar between door and fanlight
+    SA.out('LibSashes', SASH, g); GL.out('LibGlass', GLASS, g); TR.out('LibSurrounds', TRIM, g)
+    put(box('LibDoorRight', (DR[1] - .02, .06, DR[3] - FL - .02), (DR[1] / 2, T / 2, (FL + DR[3]) / 2), DOORW, bevel=.01), g)   # the fixed leaf
+    DP = Mesher()
+    for (zp, hp) in ((FL + .55, .7), (FL + 1.75, 1.1)): DP.box((DR[1] / 2, T / 2 - .04, zp), (DR[1] - .3, .03, hp))
+    DP.out('LibDoorPanels', DOORW, g)
+    lantern(g, DR[0] - .6, -.02, FL + 2.3); lantern(g, DR[1] + .6, -.02, FL + 2.3)
+    wreath(g, DR[1] / 2, -.06, FL + 1.85, r=.16)
+    aboard(g, PX + .7, PY - .4)
+    put(blob('Drift', [{'co': (sx * (X2 + .3), d * t, 0), 'r': .3, 'size': (1.2, 2.6, .55)} for sx in (-1, 1) for t in (.3, .75)]
+             + [{'co': (sx * (PX + .5), PY + .3, 0), 'r': .3, 'size': (1.4, 1.4, .5)} for sx in (-1, 1)]
+             + [{'co': (w * t, d + .3, 0), 'r': .3, 'size': (2.6, 1.2, .5)} for t in (-.25, .25)], SNOW, res=.07, ratio=.4), g)
+    # ---- inside: oak planks, a red runner, dark oak wainscot under cream plaster, a coffered ceiling, hanging globes
+    put(box('LibFloorBase', (2 * IX, IY1 - IY0, .03), (0, d / 2, FL - .015), OAKD), g)
+    FP = Mesher()
+    for i, x_ in enumerate(np.arange(-IX + .08, IX - .02, .16)):
+        y0_ = IY0 + (r_.uniform(0, 1.2) if i % 2 else 0); ys_ = [IY0] + list(np.arange(y0_ + 1.8, IY1, 2.4)) + [IY1]
+        for a_, b_ in zip(ys_[:-1], ys_[1:]):
+            if b_ - a_ > .05: FP.box((x_, (a_ + b_) / 2, FL + .006), (.152, b_ - a_ - .006, .012))
+    FP.out('LibPlanks', FLOOR, g)
+    put(box('LibThreshold', (DR[1] - DR[0] + .1, T + .04, .04), (0, T / 2, FL - .01), TRIM), g)
+    put(box('LibRunner', (1.4, 5.6, .012), (0, .5 + 2.8, FL + .018), RUG), g)
+    RB = Mesher()
+    for sx in (-1, 1): RB.box((sx * .62, 3.3, FL + .02), (.08, 5.5, .012))
+    for y_ in (.58, 6.02): RB.box((0, y_, FL + .02), (1.32, .08, .012))
+    RB.out('LibRunnerBorder', RUGB, g)
+    IN, WS, WR = Mesher(), Mesher(), Mesher()
+    WTOP = FL + .95
+    wall(IN, 'front', -IX, IX, WTOP, CH, T, T + .015, FRONT); wall(WS, 'front', -IX, IX, FL, WTOP, T, T + .03, FRONT)
+    wall(IN, 'back', -IX, IX, WTOP, CH, IY1 - .015, IY1, []); wall(WS, 'back', -IX, IX, FL, WTOP, IY1 - .03, IY1, [])
+    for sx in (-1, 1):
+        wall(IN, sx, IY0, IY1, WTOP, CH, sx * (IX - .015), sx * IX, SIDE); wall(WS, sx, IY0, IY1, FL, WTOP, sx * (IX - .03), sx * IX, SIDE)
+        fbox(WR, sx, IY0, IY1, WTOP - .03, WTOP + .03, sx * (IX - .06), sx * IX); fbox(WR, sx, IY0, IY1, FL, FL + .14, sx * (IX - .05), sx * IX)
+    for n_, face in ((T, 'front'), (IY1, 'back')):
+        s_ = 1 if face == 'front' else -1
+        for a_, b_, c_, e_ in rects(-IX, IX, WTOP - .03, WTOP + .03, FRONT if face == 'front' else []): fbox(WR, face, a_, b_, c_, e_, n_, n_ + s_ * .06)
+        for a_, b_, c_, e_ in rects(-IX, IX, FL, FL + .14, FRONT if face == 'front' else []): fbox(WR, face, a_, b_, c_, e_, n_, n_ + s_ * .05)
+    IN.out('LibPlasterWalls', PLASTER, g); WS.out('LibWainscot', OAKD, g); WR.out('LibRails', OAK, g)
+    LN = Mesher()   # oak linings in the window reveals (the stone would read as raw wall from inside)
+    for h in FRONT[::2] + [FAN]:
+        fbox(LN, 'front', h[0], h[1], h[2] - .03, h[2], T / 2 + .05, T + .03); fbox(LN, 'front', h[0], h[1], h[3], h[3] + .03, T / 2 + .05, T + .03)
+    for sx in (-1, 1):
+        for h in SIDE:
+            fbox(LN, sx, h[0], h[1], h[2] - .03, h[2], sx * (X2 - T / 2 - .05), sx * (IX - .03))
+            fbox(LN, sx, h[0], h[1], h[3], h[3] + .03, sx * (X2 - T / 2 - .05), sx * (IX - .03))
+    LN.out('LibReveals', OAK, g)
+    put(box('LibCeiling', (2 * IX, IY1 - IY0, .04), (0, d / 2, CH + .02), PLASTER), g)
+    CF = Mesher()
+    for y_ in np.arange(IY0 + 1.45, IY1 - .3, 1.45): CF.box((0, y_, CH - .09), (2 * IX, .16, .18))
+    for x_ in (-3.85, -1.9, 0, 1.9, 3.85): CF.box((x_, d / 2, CH - .09), (.16, IY1 - IY0, .18))
+    for sx in (-1, 1): CF.box((sx * (IX - .08), d / 2, CH - .1), (.16, IY1 - IY0, .2))
+    CF.box((0, IY0 + .08, CH - .1), (2 * IX, .16, .2)); CF.box((0, IY1 - .08, CH - .1), (2 * IX, .16, .2))
+    CF.out('LibCoffers', BEAM, g)
+    for (lx, ly) in ((-2.9, 2.6), (2.9, 2.6), (-2.9, 4.6), (2.9, 4.6), (0, 6.3), (0, 1.8)):
+        put(box('PendantCord', (.012, .012, 1.0), (lx, ly, CH - .5), IRON), g)
+        cyl('PendantCap', .06, .07, (lx, ly, CH - 1.03), BRASS, verts=12)
+        put(ico('PendantGlobe', .17, (lx, ly, CH - 1.2), SHADEM, scale=(1, 1, .9), sub=2), g)
+    # ---- books: one mesh per spine colour; shelves of oak up the side walls between the windows and across the back
+    SH, BOOKS = Mesher(), {}
+    def books(face, u0, u1, z_, n_wall, depth, sgn):
+        """A shelf of books on `face` from u0 to u1 standing on z_, spines toward the room (sgn: the room's direction)."""
+        t = u0 + .02
+        while t < u1 - .04:
+            if r_.random() < .06: t += r_.uniform(.06, .14); continue   # a gap where a book is out
+            bw, bh, bd = r_.uniform(.025, .055), r_.uniform(.19, .3), r_.uniform(.17, min(.24, depth - .04))
+            if t + bw > u1 - .02: break
+            n0 = n_wall + sgn * (depth - bd - .01)
+            lean = r_.random() < .04
+            fbox(BOOKS.setdefault(r_.choice(BOOK_C), Mesher()), face, t, t + bw, z_, z_ + bh, n0, n0 + sgn * bd, rot=None)
+            t += bw + (.03 if lean else .002)
+    SHZ = [FL + .1 + k * .42 for k in range(6)]; STOP = FL + 2.62
+    def shelf_unit(face, u0, u1, n_wall, depth, sgn, zs, top):
+        n1 = n_wall + sgn * depth
+        fbox(SH, face, u0, u1, FL, top, n_wall, n_wall + sgn * .02)                       # the back board
+        for u_ in (u0, u1): fbox(SH, face, u_ - .02, u_ + .02, FL, top, n_wall, n1)        # ends
+        for z_ in zs: fbox(SH, face, u0, u1, z_ - .03, z_, n_wall, n1)
+        fbox(SH, face, u0 - .04, u1 + .04, top, top + .06, n_wall, n1 + sgn * .03)         # the crown
+        fbox(SH, face, u0, u1, FL, FL + .07, n1 - sgn * .02, n1)                           # the kick
+        for z_ in zs: books(face, u0 + .02, u1 - .02, z_, n_wall, depth, sgn)
+    for sx in (-1, 1):
+        for (a_, b_) in ((.45, 1.45), (3.05, 5.25), (6.85, IY1 - .42)):
+            shelf_unit(sx, a_, b_, sx * IX, .36, -sx, SHZ, STOP)
+    BZS = [FL + .1 + k * .42 for k in range(7)]
+    shelf_unit('back', -IX + .02, IX - .02, IY1, .38, -1, BZS, FL + 3.02)
+    SH.out('LibShelves', OAK, g)
+    for c, m in BOOKS.items(): m.out('LibBooks', mat('Book%06X' % c, c, .7), g)
+    LD = Mesher()   # a rolling ladder on the back shelves: rails, rungs, a brass rail it hangs on
+    lx0, ly0 = 3.6, IY1 - .38
+    LD.box((0, IY1 - .42, FL + 2.85), (2 * IX - .4, .03, .03))
+    for sx in (-1, 1): LD.box((lx0 + sx * .22, ly0 - .45, FL + 1.42), (.05, .05, 2.95), rot=(-.16, 0, 0))
+    for k in range(9): zz = FL + .2 + k * .32; LD.box((lx0, ly0 - .45 + (zz - FL - 1.42) * math.tan(.16), zz), (.44, .05, .03))   # rungs follow the rails' lean to the shelves
+    LD.out('LibLadder', OAKD, g)
+    put(box('LadderRail', (2 * IX - .4, .03, .03), (0, IY1 - .44, FL + 2.88), BRASS), g)
+    # ---- two reading tables, chairs, green banker's lamps, a few open books
+    TB, CHR = Mesher(), Mesher()
+    for tx in (-2.9, 2.9):
+        ty0, ty1, tz = 2.0, 4.9, FL + .76
+        TB.box((tx, (ty0 + ty1) / 2, tz - .02), (1.05, ty1 - ty0, .05))
+        TB.box((tx, (ty0 + ty1) / 2, tz - .1), (.9, ty1 - ty0 - .15, .1))
+        for a_ in (-1, 1):
+            for b_ in (-1, 1): TB.box((tx + a_ * .42, (ty0 + ty1) / 2 + b_ * ((ty1 - ty0) / 2 - .1), (FL + tz - .05) / 2), (.08, .08, tz - .05 - FL))
+        for sy_ in (-1, 1):
+            for cy_ in (2.55, 3.45, 4.35):
+                cx_ = tx + sy_ * .78
+                CHR.box((cx_, cy_, FL + .45), (.42, .42, .05))
+                for a_ in (-1, 1):
+                    for b_ in (-1, 1): CHR.box((cx_ + a_ * .17, cy_ + b_ * .17, FL + .21), (.04, .04, .43))
+                CHR.box((cx_ + sy_ * .19, cy_, FL + .8), (.04, .4, .62), rot=(0, sy_ * .08, 0))
+        for ly in (2.85, 4.05):   # the lamps
+            cyl('LampBase', .07, .03, (tx, ly, tz + .015), BRASS, verts=12)
+            put(box('LampStem', (.02, .02, .3), (tx, ly, tz + .17), BRASS), g)
+            put(box('LampArm', (.02, .2, .02), (tx, ly, tz + .32), BRASS), g)
+            cyl('LampShade', .07, .34, (tx, ly, tz + .3), LAMPG, verts=10, rot=(math.pi / 2, 0, 0), r2=.07)
+        for (bx_, by_, a_) in ((tx - .25, 3.1, .2), (tx + .2, 4.4, -.3)):   # open books on the table
+            for s_ in (-1, 1): put(box('OpenBook', (.15, .21, .012), (bx_ + s_ * .075 * math.cos(a_), by_ + s_ * .075 * math.sin(a_), tz + .012 + .01), PAPER, rot=(0, -s_ * .08, a_)), g)
+    TB.out('LibTables', OAK, g); CHR.out('LibChairs', OAKD, g)
+    # ---- a wing chair and a side table by the front right window
+    put(box('WingSeat', (.7, .65, .4), (4.55, 1.25, FL + .22), GREEN, bevel=.03), g)
+    put(box('WingBack', (.7, .18, .8), (4.55, 1.62, FL + .75), GREEN, bevel=.03), g)
+    for sx in (-1, 1): put(box('WingArm', (.14, .6, .3), (4.55 + sx * .3, 1.28, FL + .55), GREEN, bevel=.03), g)
+    cyl('SideTable', .22, .03, (3.85, 1.0, FL + .58), OAK, verts=14); cyl('SideTableLeg', .03, .56, (3.85, 1.0, FL + .28), OAK, verts=8)
+    for k in range(3): put(box('BookStack', (.2, .15, .035), (3.85, 1.0, FL + .615 + k * .036), mat('Book%06X' % BOOK_C[k], BOOK_C[k], .7), rot=(0, 0, .2 * k)), g)
+    # ---- the circulation desk, a card catalogue and a globe
+    DX0, DX1, DY0, DY1, DTOP = -1.7, 1.7, 6.35, 6.95, FL + 1.0
+    put(box('LibDesk', (DX1 - DX0, DY1 - DY0, DTOP - FL), ((DX0 + DX1) / 2, (DY0 + DY1) / 2, (FL + DTOP) / 2), OAK), g)
+    put(box('LibDeskTop', (DX1 - DX0 + .1, DY1 - DY0 + .1, .05), ((DX0 + DX1) / 2, (DY0 + DY1) / 2, DTOP + .025), OAKD, bevel=.01), g)
+    DPN = Mesher()
+    for x_ in np.arange(DX0 + .35, DX1 - .2, .68): DPN.box((x_ + .17, DY0 - .012, FL + .52), (.55, .025, .62))
+    DPN.box(((DX0 + DX1) / 2, DY0 - .015, FL + .06), (DX1 - DX0, .03, .12))
+    DPN.out('LibDeskPanels', OAKD, g)
+    ez = DTOP + .05
+    put(ico('DeskBell', .06, (1.2, DY0 + .15, ez + .03), BRASS, scale=(1, 1, .6)), g); cyl('DeskBellBase', .06, .015, (1.2, DY0 + .15, ez + .008), OAKD, verts=12)
+    for k in range(4): put(box('ReturnBook', (.22, .16, .04), (-1.1, DY0 + .25, ez + .02 + k * .042), mat('Book%06X' % BOOK_C[k + 3], BOOK_C[k + 3], .7), rot=(0, 0, .15 * (k % 2))), g)
+    put(box('StampPad', (.12, .08, .02), (.3, DY0 + .2, ez + .01), mat('LibInk', 0x2E2A4A, .6)), g)
+    cyl('Stamp', .02, .1, (.45, DY0 + .2, ez + .05), OAKD, verts=8)
+    put(box('CardTray', (.3, .2, .08), (-.4, DY0 + .2, ez + .04), OAK), g)
+    for k in range(8): put(box('Card', (.004, .14, .07), (-.5 + k * .03, DY0 + .2, ez + .07), PAPER), g)
+    CC, PL = Mesher(), Mesher()   # the card catalogue: drawers in a grid, brass pulls
+    ccx, ccy, cw, cd, chh = -3.7, 6.65, 1.1, .5, FL + 1.35
+    CC.box((ccx, ccy, (FL + chh) / 2 + .1), (cw, cd, chh - FL - .2))
+    for a_ in (-1, 1):
+        for b_ in (-1, 1): CC.box((ccx + a_ * (cw / 2 - .05), ccy + b_ * (cd / 2 - .05), FL + .1), (.06, .06, .2))
+    for i in range(4):
+        for j in range(6):
+            dx_ = ccx - cw / 2 + .06 + (i + .5) * (cw - .12) / 4; dz_ = FL + .3 + (j + .5) * (chh - FL - .35) / 6
+            CC.box((dx_, ccy - cd / 2 - .01, dz_), ((cw - .12) / 4 - .03, .02, (chh - FL - .35) / 6 - .03))
+            PL.box((dx_, ccy - cd / 2 - .03, dz_ - .02), (.06, .02, .02))
+    CC.out('CardCatalogue', OAK, g); PL.out('CatalogPulls', BRASS, g)
+    gx_, gy_ = 3.7, 6.65
+    GS = Mesher()
+    for k in range(3):
+        a_ = k * TAU_ / 3; GS.box((gx_ + .16 * math.cos(a_), gy_ + .16 * math.sin(a_), FL + .35), (.04, .04, .7), rot=(.18 * math.sin(a_), -.18 * math.cos(a_), 0))
+    GS.out('GlobeStand', OAKD, g)
+    put(torus('GlobeRing', .26, .015, (gx_, gy_, FL + 1.0), BRASS, seg=24, ring=4), g)
+    put(ico('Globe', .24, (gx_, gy_, FL + 1.0), GLOBE_M, sub=3), g)
+    put(torus('GlobeMeridian', .27, .012, (gx_, gy_, FL + 1.0), BRASS, rot=(math.pi / 2, 0, .4), seg=24, ring=4), g)
+    # ---- a QUIET PLEASE board over the back shelves
+    QB = (0.0, IY1 - .03, FL + 3.55)
+    put(box('QuietBoard', (2.0, .04, .42), QB, OAKD, bevel=.01), g)
+    letters('QuietText', 'QUIET PLEASE', 'Ultra-Regular.ttf', 1.0, .006, (QB[0], QB[1] - .025, QB[2]), BRASS, g, width=1.6, height=.2)   # faces -Y, toward the room
+    # ---- textures, then one mesh; the swinging door leaf on its hinge (shop.gd swings ShopDoor)
+    print('LIBRARY_TEXTURED', weather(g, 0.0, 'Lib'), 'materials')
+    join_children(g, 'LibMesh')
+    root = item('Town_library', LIB_X); g.location = (LIB_X, 0, 0); parent_keep(g, root)
+    L0, LW_, DH = LIB_X + DR[0] + .01, -DR[0] - .02, DR[3] - FL - .02
+    dp = empty('ShopDoor', (L0, T / 2, FL), root)   # the left leaf, hinged at its left edge (DoorSwing swings it inward)
+    DL = Mesher()
+    DL.box((L0 + LW_ / 2, T / 2, FL + DH / 2), (LW_, .06, DH))
+    for (zp, hp) in ((.55, .7), (1.75, 1.1)): DL.box((L0 + LW_ / 2, T / 2 - .04, FL + zp), (LW_ - .3, .03, hp))
+    DL.out('DoorLeaf', DOORW, dp)
+    put(ico('DoorKnob', .035, (L0 + LW_ - .1, T / 2 - .06, FL + 1.05), BRASS), dp)
+    put(box('DoorPlate', (.06, .012, .22), (L0 + LW_ - .1, T / 2 - .035, FL + 1.07), BRASS), dp)
+    letters('DoorOpen', 'OPEN', 'Bungee-Regular.ttf', 1.0, .004, (L0 + LW_ / 2, T / 2 - .06, FL + 1.55), BRASS, dp, width=.36, height=.09)
+    print('LIBRARY_DOOR_TEXTURED', weather(dp, LIB_X, 'Lib'), 'materials')
+    empty('ShopLight', (LIB_X, 3.5, CH - .5), root); empty('Shopkeeper', (LIB_X, 7.6, FL), root)
+    return g
+
 # ---------------------------------------------------------------- where everything stands
 def unit(vx, vz): n = math.hypot(vx, vz); return np.array([vx / n, vz / n])
 def at(rx, rz, setback): return snap(rx, rz, setback)
@@ -2673,7 +2966,7 @@ SPEC = [   # key, kind, (front, facing), w, d, options
     ('bakery', 'bakery', at(-14, -9, 1.2), 7.5, 7.0, dict(st=2, roof='side', siding=0xE9D9C0, trim=0xC77B8A, door=0xB86A7A, wins=[(2.2, .85, .9, 1.3)], dx=.4, sign=(3.4, FND + 2.95))),
     ('grocery', 'grocery', at(-9, 9, 1.2), 8.0, 8.0, dict()),   # on the street across from the coffee house, with parking (its lot on Main fit only 6.5 x 5.5)
     ('diner', 'diner', at(8, 9, 2.5), 12.0, 7.0, dict(st=1, sh=3.0, roof='flat', siding=0xEDE4D0, lap_on=False, door=0xB33A30, wins=[(-3.6, .85, 3.8, 1.25), (3.6, .85, 3.8, 1.25)])),
-    ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict(st=2, sh=3.2, roof='side', pitch=24, roofc=0x4A505A, siding=0x9E9A92, lap_on=False, door=0x3E2B23)),
+    ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict()),   # walk-in (library_bld, Town_library, shop_library.tscn)
     ('townhall', 'townhall', (np.array([67.0, -33.9]), np.array([0.0, 1.0])), 12.0, 10.0, dict(st=2, sh=3.0, roof='side', pitch=30, roofc=0x4A505A, siding=0x9A4B3C, lap_on=False, door=0x2E4A3E, sign=(3.2, FND + 3.45))),
     ('chapel', 'chapel', (np.array([101.0, -47.6]), np.array([0.0, 1.0])), 8.0, 13.0, dict(st=1, sh=4.4, roof='front', pitch=48, roofc=0x4A505A, siding=0xEDEAE2, door=0x8E2A26, wins=[], side_wins=False)),
     ('mill', 'mill', (np.array([40.4, -64.0]), unit(1, .15)), 7.0, 8.0, dict(st=2, roof='front', pitch=40, siding=0x6B4A32, door=0x5A3A26, dx=-1.8, wins=[(-1.8 + 1.6, .9, .1, .1)][:0])),
@@ -2697,7 +2990,7 @@ for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
 SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Bakery': (at(-14, -9, 1.2), 7.5, 7.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(-9, 9, 1.2), 8.0, 8.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
-         'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0)}
+         'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0), 'Library': (at(88, -30, 2.4), 12.0, 9.0)}
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
     c = fr - fa * d_ / 2 + (np.array([fa[1], -fa[0]]) * .95 if k == 'Hardware' else 0); FOOT.append((k, c, (w_ / 2 + (1.0 if k in ('Hardware', 'Post') else 0), d_ / 2), (np.array([fa[1], -fa[0]]), np.array(fa))))
@@ -2842,10 +3135,6 @@ for r in ROADS:
             u0, u1 = a_ + k * 2.0, min(b_, a_ + (k + 1) * 2.0)
             if inside((u0 + u1) / 2, bl): continue
             for l in (-.1, .1): ribbon(YV, YF, r, u0, u1, l, .05)
-# the street's edge lines: lane and parking apart, clear of Maple Lane's mouth (its lanes are build_town.py's)
-for side in (-1, 1):
-    for a_, b_ in ((-15.0, 15.0),) if side > 0 else ((-15.0, 0.3), (7.9, 15.0)):
-        ribbon(WV, WF, STREET, a_ + 20, b_ + 20, side * 3.3, .05)
 SIGNS.append(('speed', np.array([-17.5, float(st_ke(-17.5)) + .75]), np.array([-1.0, 0.0])))   # facing the cars coming down off the mountain
 SIGNS.append(('speed', *right_post(MAIN, MAIN.S[-1] - 16, -1)))   # and for those leaving the square
 o = poly('DashCentre', YV, YF, DASH)
@@ -2972,7 +3261,7 @@ def free_at(px, pz, clear=2.0):
         if pdist([(px, pz)], r.P)[0][0] < r.half + 3.4: return False
     for (k, c, hs, ax) in FOOT:
         q = np.array([px, pz]) - c
-        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Bakery', 'Post', 'townhall', 'library') else 0): return False
+        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Bakery', 'Post', 'townhall', 'Library') else 0): return False
     if abs(px - FALL_X) < 12 and -86 < pz < -78: return False   # the cliff face and the falls
     return True
 tr_ = _r.Random(11)
