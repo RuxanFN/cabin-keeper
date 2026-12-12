@@ -9,12 +9,13 @@ Writes <out_dir>/driveway.glb (default godot/assets/models). One root empty per 
 front toward -Y (Godot +Z, the road end of the lane). Props the game plants many of are ONE mesh (MultiMesh-friendly).
   Drive_lantern    a squared post with an iron crook and a hanging tin lantern (glass "LampGlass", a candle); empty "LightAt"
   Drive_marker     a plow marker stake, its top banded orange and reflective white
-  Drive_luminaria  a hollow ice block with a candle in it ("LuminFlame" glows); ONE mesh
   Drive_sign       two log posts and a crossbar, a carved MOUNTAIN INN board on chains, and under it a plank on two hooks:
-                   children "SignOpen" and "SignClosed" (the game shows the one that matches the door sign)
+                   children "SignOpen" and "SignClosed" (the game shows the one that matches the door sign). A gooseneck
+                   lamp on the crossbar leans out over the board's front (glass "LampGlass"; empty "SignLightAt" at the bulb)
   Drive_leanto     a lean-to woodshed: plank back wall, sloped roof with a snow load, a split-log stack and a chopping stump
   Drive_rowan      a rowan: grey trunk, bare forking boughs, clusters of red berries, snow on the forks; ONE mesh
-  Drive_stone1..3  flat stepping stones for the path from the bay to the gate; ONE mesh each
+  Drive_stone1..3  flagstones for the path from the bay to the gate: irregular, pale granite in two tones, bevelled, a
+                   little snow lodged on one edge; ONE mesh each
 Reuses the helpers in build_models.py (above the Biscuit marker).
 """
 import bpy, math, os, sys, random
@@ -86,13 +87,13 @@ GLASS = mat('LampGlass', 0xFFD9A0, .2)       # driveway.gd lights it at dusk, th
 WAX, FLAME = mat('DrvWax', 0xF2E6CC, .6), mat('LuminFlame', 0xFFB347, .3)
 ORANGE, REFL = mat('DrvMarkerOrange', 0xE8611A, .45), mat('DrvMarkerWhite', 0xF2F2EE, .3)
 STAKE = mat('DrvMarkerStake', 0x2C2C2E, .6)
-ICE = mat('DrvIce', 0xBFD8EA, .15)
 BOARD, LETTER = mat('DrvBoard', 0x7E5232, .75), mat('DrvLetters', 0xF1DDAE, .6)
 OPENG, CLOSEDR = mat('DrvOpen', 0x5E8C4A, .6), mat('DrvClosed', 0xA8392E, .6)
 PLANK, PLANKD = mat('DrvPlank', 0x8A6040, .85), mat('DrvPlankDark', 0x5E4029, .9)
 SPLIT = mat('DrvSplit', 0xD2B184, .8)
 ROWAN, BERRY, BERRYD = mat('RowanBark', 0x6F6A62, .9), mat('RowanBerry', 0xC8281E, .35), mat('RowanBerryDark', 0x8E1A14, .4)
-STONE, STONED = mat('DrvStone', 0x7D8088, .9), mat('DrvStoneDark', 0x5F636B, .9)
+STONE, STONEL, STONED = mat('DrvStone', 0x8A8F98, .92), mat('DrvStoneLight', 0x9EA2A9, .92), mat('DrvStoneDark', 0x6C717A, .95)
+ENAMEL = mat('DrvEnamel', 0x2F4A3A, .5)
 
 # ---------------------------------------------------------------- the lantern post
 lp = item('Drive_lantern')
@@ -131,16 +132,6 @@ parts = [tube('MStake', [(0, 0, -.05), (0, 0, 1.25)], .014, STAKE, 6),
          snow_cap('MFoot', (0, 0, .0), (.07, .07, .03), res=.02)]
 put(join(parts, 'Drive_markerMesh'), mk)
 
-# ---------------------------------------------------------------- the ice luminaria: a hollow block, a candle inside
-lu = item('Drive_luminaria')
-parts = []
-S, H, T = .26, .24, .035
-for (dx, dy, w, d) in ((0, -1, S, T), (0, 1, S, T), (-1, 0, T, S - 2 * T), (1, 0, T, S - 2 * T)):
-    parts.append(box('IWall', (w, d, H + rnd.uniform(-.02, .015)), (dx * (S - T) / 2, dy * (S - T) / 2, H / 2), ICE, bevel=.01))
-parts.append(box('IFloor', (S, S, .03), (0, 0, .015), ICE, bevel=.008))
-parts.append(turned('ICandle', (0, 0, .03), (0, 0, .11), [(0, .028), (1, .026)], WAX, seg=8))
-parts.append(ico('IFlame', .014, (0, 0, .13), FLAME, scale=(1, 1, 1.9), sub=1))
-put(join(parts, 'Drive_luminariaMesh'), lu)
 
 # ---------------------------------------------------------------- the inn sign at the road end
 sg = item('Drive_sign')
@@ -163,6 +154,20 @@ put(blob('SBoardSnow', [{'co': (-.6 + k * .15, 0, BZ + .235), 'r': .04, 'size': 
 for dx in (-.55, .55):   # chains of links up to the crossbar
     for k in range(9):   # up to the underside of the crossbar
         put(torus('SLink', .017, .0045, (dx, 0, BZ + .24 + k * .03), IRON, rot=(math.pi / 2 if k % 2 else 0, 0, math.pi / 2 if k % 2 else 0), seg=10, ring=4), sg)
+# the gooseneck lamp: a foot clamped on the crossbar, the neck curving up and out over the front, a green enamel shade
+# tipped back toward the board, a warm bulb under it, snow on the shade
+put(box('LampFoot', (.09, .07, .03), (0, 0, 2.285), IRON, bevel=.006), sg)
+neck = [(0, 0, 2.29), (0, -.02, 2.45), (0, -.12, 2.6), (0, -.3, 2.645), (0, -.42, 2.61), (0, -.465, 2.57)]
+put(tube('LampNeck', neck, .012, IRON, 6), sg)
+LT = math.radians(35)                                    # the shade's mouth tipped back toward the board (+Y) and down
+LC = Vector((0, -.47, 2.52)); LD = Vector((0, math.sin(LT), -math.cos(LT)))
+shade = cone('LampShade', .1, .03, .09, tuple(LC), ENAMEL, verts=10, rot=(LT, 0, 0))
+sol = shade.modifiers.new('sol', 'SOLIDIFY'); sol.thickness = .006; select_only(shade); bpy.ops.object.modifier_apply(modifier=sol.name)
+put(shade, sg)
+put(torus('LampRim', .098, .006, tuple(LC + LD * .045), ENAMEL, rot=(LT, 0, 0), seg=12, ring=4), sg)
+put(ico('LampBulb', .028, tuple(LC + LD * .02), GLASS, sub=2), sg)
+put(blob('LampSnow', [{'co': tuple(LC - LD * .05 + Vector((0, 0, .012))), 'r': .05, 'size': (1.3, 1.0, .45)}], SNOW, res=.012, ratio=.5), sg)
+put(empty('SignLightAt', tuple(LC + LD * .05)), sg)
 # the plank under it on two S-hooks: OPEN and CLOSED, two children the game swaps
 PZ = BZ - .42
 for dx in (-.3, .3):
@@ -256,17 +261,38 @@ def rowan(name, h, seed):
     return join(parts, name)
 rw = item('Drive_rowan'); put(rowan('Drive_rowanMesh', 4.2, 5), rw)
 
-# ---------------------------------------------------------------- stepping stones
-for i, (sx, sy, seed) in enumerate(((.42, .32, 1), (.36, .3, 2), (.46, .28, 3))):
+# ---------------------------------------------------------------- flagstones: an irregular outline, extruded, bevelled,
+#      the top two tones of pale granite in patches, a lip of snow lodged on one side
+for i, (sx, sy, seed) in enumerate(((.42, .33, 1), (.37, .3, 2), (.46, .3, 3))):
     st = item('Drive_stone%d' % (i + 1))
     r = random.Random(seed)
-    o = blob('Drive_stone%dMesh' % (i + 1), [{'co': (r.uniform(-.05, .05), r.uniform(-.05, .05), 0), 'r': sx * .55, 'size': (1, sy / sx, .22)},
-                                              {'co': (r.uniform(-.1, .1), r.uniform(-.06, .06), 0), 'r': sx * .45, 'size': (1, sy / sx, .2)}], STONE, res=.025, ratio=.35)
-    paint(o, [(STONED, lambda c, n: n.z < .5)])
-    bpy.context.view_layer.update()
-    lo = min((o.matrix_world @ v.co).z for v in o.data.vertices)
-    o.location.z -= lo + .03   # 3 cm in the snow; the top a few cm proud
+    n = 9
+    pts = []
+    for k in range(n):
+        a = k / n * 2 * math.pi + r.uniform(-.15, .15)
+        f = r.uniform(.82, 1.0)
+        pts.append((math.cos(a) * sx / 2 * f, math.sin(a) * sy / 2 * f))
+    import bmesh
+    bm = bmesh.new()
+    lo_ = [bm.verts.new((x, y, -.04)) for x, y in pts]; hi_ = [bm.verts.new((x, y, .03)) for x, y in pts]
+    bm.faces.new(hi_); bm.faces.new(lo_[::-1])
+    for k in range(n): bm.faces.new((lo_[k], lo_[(k + 1) % n], hi_[(k + 1) % n], hi_[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('Drive_stone%dMesh' % (i + 1)); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new('Drive_stone%dMesh' % (i + 1), me); coll().objects.link(o); o.data.materials.append(STONE)
+    bev = o.modifiers.new('bev', 'BEVEL'); bev.width = .018; bev.segments = 2
+    sub = o.modifiers.new('sub', 'SUBSURF'); sub.levels = 1
+    select_only(o); bpy.ops.object.modifier_apply(modifier=bev.name); bpy.ops.object.modifier_apply(modifier=sub.name)
+    for v in o.data.vertices:   # a slightly domed, uneven top
+        if v.co.z > 0:
+            v.co.z += .012 * (1 - min(1, (v.co.x / (sx / 2)) ** 2 + (v.co.y / (sy / 2)) ** 2)) + .004 * math.sin(v.co.x * 31 + seed) * math.cos(v.co.y * 27)
+    paint(o, [(STONED, lambda c, n_: n_.z < .6), (STONEL, lambda c, n_: math.sin(c.x * 23 + seed) * math.cos(c.y * 19) > .35)])
+    for p_ in o.data.polygons: p_.use_smooth = False
     put(o, st)
+    a = r.uniform(0, 6.28)   # snow lodged against one edge, lapping onto the top
+    ex, ey = math.cos(a) * sx * .4, math.sin(a) * sy * .4
+    put(blob('StoneSnow', [{'co': (ex, ey, .02), 'r': .07, 'size': (1.4, 1.0, .35)}, {'co': (ex * 1.15, ey * 1.15, .01), 'r': .06, 'size': (1.2, 1.0, .3)}], SNOW, res=.015, ratio=.45), st)
+    j_ = join([c for c in st.children if c.type == 'MESH'], 'Drive_stone%dMesh' % (i + 1)); j_.parent = st
 
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)

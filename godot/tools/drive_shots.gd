@@ -18,7 +18,7 @@ func _init() -> void:
 			GameState.g["mailRead"] = 0],
 		["bend.png", Vector3(cx.call(46.0), 1.7, 46.0), Vector3(cx.call(30.0), 1.0, 30.0), 11.0, night],
 		["reveal.png", Vector3(cx.call(28.0), 1.7, 28.0), Vector3(1.0, 2.0, 4.0), 11.5, night],
-		["luminaria.png", Vector3(1.0, 0.8, 21.8), Vector3(cx.call(20.5) - 3.07, 0.15, 20.5), 12.0, night],
+		["bank_night.png", Vector3(1.0, 1.7, 21.8), Vector3(cx.call(26.0), 0.6, 26.0), 12.0, night],
 		["layby.png", Vector3(cx.call(37.0) + 1.0, 2.4, 36.0), Vector3(cx.call(45.0) + 4.4, 0.6, 45.0), 12.5, func():
 			for c in drive.guest_cars:
 				c.visible = true],
@@ -37,5 +37,7 @@ func _init() -> void:
 		["mailbox_side.png", Vector3(8.4, 1.5, 52.4), Vector3(7.0, 1.2, 51.3), 18.2, func():
 			GameState.g["night"] = 2
 			GameState.g["mailRead"] = 0],
+		["path_night.png", Vector3(8.4, 1.7, 15.6), Vector3(3.6, 0.0, 12.0), 18.6, night],
+		["sign_close.png", Vector3(-0.9, 2.0, 52.6), Vector3(-1.8, 1.8, 50.6), 18.7, night],
 		["leanto_front.png", Vector3(9.0, 1.6, 17.4), Vector3(11.6, 0.8, 17.4), 18.5],
 	]

@@ -4,10 +4,10 @@ extends Node3D
 ## The lane itself is in inn_yard.glb (build_inn_yard.py): from z ZA it swings BEND metres west and back to the road, so
 ## the cabin hides behind the pines on the bend's inside until you round it. `cx(z)` is that curve; the forest, drifts, snow
 ## dress, the autopilot and this node all follow it. Along it (models from driveway.glb, build_driveway.py):
-## - lantern posts every 8 m, alternating sides, lit at dusk like the town's lamps (LAMP_ON_BELOW), and ice luminarias dug
-##   into the banks between them;
+## - lantern posts about 7 m apart, alternating sides, lit at dusk like the town's lamps (LAMP_ON_BELOW);
 ## - orange-tipped plow markers on both banks every 6 m;
-## - the MOUNTAIN INN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`);
+## - the MOUNTAIN INN sign at the road end, its OPEN / CLOSED plank following the door sign (`n.open`), a gooseneck
+##   lamp on its crossbar lighting the board at dusk;
 ## - the mailbox (props.gltf Prop_mailbox) across from it: its flag goes up when a letter has come (every other night);
 ##   E reads it (MAIL), and now and then a guest's thank-you has a tip folded in;
 ## - a lean-to woodshed beside the wagon's bay, a rowan with red berries at the bend, stepping stones on the bay-to-gate path;
@@ -90,7 +90,6 @@ func _ready() -> void:
 	_props = OutsideProps.LIB.instantiate()
 	_lanterns()
 	_markers()
-	_luminarias()
 	_sign()
 	_mailbox()
 	_leanto()
@@ -190,40 +189,8 @@ func _markers() -> void:
 		z += 6.0
 
 
-func _luminarias() -> void:
-	var side := 1.0
-	var z := Z0 + 4.0
-	while z < Z1 - 1.0:
-		if not _bank_open(side, z):
-			var n := _put("Drive_luminaria", cx(z) + side * (DW / 2.0 + 0.32), z, z * 0.7, 0.04)
-			if n:
-				var light := OmniLight3D.new()
-				light.light_color = Color(1.0, 0.68, 0.36)
-				light.light_energy = 0.55
-				light.omni_range = 1.8
-				light.shadow_enabled = false
-				light.position = Vector3(0, 0.16, 0)
-				n.add_child(light)
-				var mats := _glow_mats(n, "LuminFlame")
-				for mi in n.find_children("*", "MeshInstance3D", true, false):   # the ice: see-through, the candle glowing through it
-					for s in mi.mesh.get_surface_count():
-						var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
-						if m and m.resource_name == "DrvIce":
-							m = m.duplicate()
-							m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-							m.albedo_color.a = 0.55
-							m.emission_enabled = true
-							m.emission = Color(0.9, 0.62, 0.35)
-							m.emission_energy_multiplier = 0.0
-							mi.set_surface_override_material(s, m)
-							mats.append(m)
-				lamps.append({"light": light, "mats": mats})
-		side = -side
-		z += 4.0
-
-
 ## Copies of the named material on n's meshes, so they can glow on their own.
-func _glow_mats(n: Node, mat_name: String) -> Array:
+func _glow_mats(n: Node, mat_name: String, col := Color(1.0, 0.78, 0.5)) -> Array:
 	var out := []
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		for s in mi.mesh.get_surface_count():
@@ -231,7 +198,7 @@ func _glow_mats(n: Node, mat_name: String) -> Array:
 			if m and m.resource_name == mat_name:
 				m = m.duplicate()
 				m.emission_enabled = true
-				m.emission = Color(1.0, 0.78, 0.5)
+				m.emission = col
 				mi.set_surface_override_material(s, m)
 				out.append(m)
 	return out
@@ -242,6 +209,17 @@ func _sign() -> void:
 	var n := _put("Drive_sign", cx(z) - DW / 2.0 - 2.1, z, 0.0, 0.1)
 	if n == null:
 		return
+	var at := n.find_child("SignLightAt", true, false) as Node3D
+	if at:   # the gooseneck lamp shines back and down onto the board's front
+		var spot := SpotLight3D.new()
+		spot.light_color = LAMP_COL
+		spot.light_energy = 3.0
+		spot.spot_range = 2.6
+		spot.spot_angle = 42.0
+		spot.shadow_enabled = false
+		at.add_child(spot)
+		spot.global_basis = Basis.looking_at(n.global_basis * Vector3(0, -cos(deg_to_rad(35.0)), -sin(deg_to_rad(35.0))))
+		lamps.append({"light": spot, "mats": _glow_mats(n, "LampGlass")})
 	sign_open = n.find_child("SignOpen", true, false) as Node3D
 	sign_closed = n.find_child("SignClosed", true, false) as Node3D
 	for sx in [-0.95, 0.95]:
@@ -296,7 +274,7 @@ func _stones() -> void:
 		for j in steps:
 			var p := a.lerp(b, (j + 0.5) / steps)
 			var nrm := (b - a).normalized().orthogonal() * (0.09 if i % 2 else -0.09)   # a little left, a little right
-			_put(kinds[i % 3], p.x + nrm.x, p.y + nrm.y, i * 1.3, 0.0)
+			_put(kinds[i % 3], p.x + nrm.x, p.y + nrm.y, i * 1.3, 0.025)   # bedded in, the top a couple of cm proud
 			i += 1
 
 
@@ -425,7 +403,7 @@ func _process(dt: float) -> void:
 		for l in lamps:
 			l.light.visible = on == 1
 			for m in l.mats:
-				m.emission_energy_multiplier = (2.2 if m.resource_name != "DrvIce" else 0.6) if on == 1 else 0.0
+				m.emission_energy_multiplier = 2.2 if on == 1 else 0.0
 	if sign_open and sign_closed:
 		var open := bool(GameState.n.get("open", false))
 		sign_open.visible = open
@@ -448,8 +426,8 @@ func _process(dt: float) -> void:
 func check() -> String:
 	for f in 6:
 		await get_tree().physics_frame
-	if lamps.size() < 10:
-		return "%d lamps and luminarias (want 10+)" % lamps.size()
+	if lamps.size() < 6:
+		return "%d lamps (want 6+: five posts and the sign)" % lamps.size()
 	if markers < 10:
 		return "%d plow markers (want 10+)" % markers
 	if sign_open == null or sign_closed == null or mailbox == null:
@@ -458,7 +436,7 @@ func check() -> String:
 		if not (n is Node3D) or n is StaticBody3D or n == drive_snow or n.name.begins_with("GuestCar"):
 			continue
 		var p := (n as Node3D).global_position
-		if n.name.begins_with("Drive_marker") or n.name.begins_with("Drive_luminaria"):
+		if n.name.begins_with("Drive_marker"):
 			continue   # these stand on the banks' inner edge by design
 		if on_lane(p.x, p.z, DW / 2.0 - 0.2) and not n.name.begins_with("Drive_stone"):
 			return "%s stands on the lane at %s" % [n.name, p]
