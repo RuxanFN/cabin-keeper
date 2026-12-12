@@ -30,12 +30,12 @@ var _drop_v := 0.0
 var _lit := 0.0
 
 
-func _init(word: String) -> void:
-	var u := UiStyle.u()
+## `w`: the width on screen; the title passes the logo's, so the sign hangs centred under it.
+func _init(word: String, w: float) -> void:
 	text = word   # kept for focus, accessibility and the checks; the sign paints it in 3D
 	flat = true
 	focus_mode = Control.FOCUS_ALL
-	custom_minimum_size = Vector2(roundf(u * 21.0), roundf(u * 14.5))
+	custom_minimum_size = Vector2(roundf(w), roundf(w * 0.62))   # the camera below frames 1.72 x 1.07 m: the board is 72% of the width
 	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		add_theme_color_override(c, Color(0, 0, 0, 0))
 	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
@@ -67,7 +67,7 @@ func _build_world(vp: SubViewport) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	var key := DirectionalLight3D.new()   # the porch light, warm, from the front right
-	key.light_color = Color("#FFC890")
+	key.light_color = Color("#FFE4C8")
 	key.light_energy = 0.7
 	key.rotation_degrees = Vector3(-28, 24, 0)
 	key.shadow_enabled = true
@@ -80,14 +80,14 @@ func _build_world(vp: SubViewport) -> void:
 	var cam := Camera3D.new()
 	cam.environment = env
 	cam.fov = 22.0
-	cam.position = Vector3(0, -0.43, 2.55)
+	cam.position = Vector3(0, -0.535, 2.75)   # the chains' top ends (y 0) on the top edge
 	vp.add_child(cam)
 	_pivot = Node3D.new()
 	vp.add_child(_pivot)
 	_pivot.add_child(MODEL.instantiate())
-	_word3 = _label(UiStyle.PIXEL, 72, 0.00165, Color("#F6EAD2"), WORD_Y)
+	_word3 = _label(UiStyle.PIXEL, 160, 0.00078, Color("#F6EAD2"), WORD_Y)   # big glyphs at a small pixel size: crisp
 	_word3.text = text
-	_sub3 = _label(UiStyle.UI_800, 52, 0.0016, Color("#F2CF8A"), SUB_Y)
+	_sub3 = _label(UiStyle.UI_800, 120, 0.00068, Color("#F2CF8A"), SUB_Y)
 	_sub3.text = sub
 	_lamp = OmniLight3D.new()   # warms the board when selected
 	_lamp.light_color = Color("#FFB45A")
@@ -133,10 +133,11 @@ func _label(font_path: String, size: int, px: float, col: Color, y: float) -> La
 	l.pixel_size = px
 	l.modulate = col
 	l.outline_modulate = Color("#3A2418")   # dark paint edge, like letters brushed on the board
-	l.outline_size = 14
+	l.outline_size = roundi(size * 0.16)
+	l.shaded = true   # lit with the board, so it reads as paint on the wood, not a sticker over it
 	l.position = Vector3(0, y, FRONT)
 	l.double_sided = false
-	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_pivot.add_child(l)
 	return l
 
@@ -144,15 +145,15 @@ func _label(font_path: String, size: int, px: float, col: Color, y: float) -> La
 func _set_sel(on: bool) -> void:
 	if on and not _sel and is_visible_in_tree():
 		Sfx.play("creak_small", null, 0.25, 1.15, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX")
-		_swing_v += 0.9 * (1.0 if randf() < 0.5 else -1.0)
+		_swing_v += 0.22 * (1.0 if randf() < 0.5 else -1.0)
 		_puff(12)
 	_sel = on
 
 
 ## Pressed: pulled down on its chains, then it springs back up and swings, and snow falls off.
 func tug() -> void:
-	_drop_v -= 0.9
-	_swing_v += 0.5
+	_drop_v -= 0.45
+	_swing_v += 0.12
 	_puff(40)
 
 
@@ -165,7 +166,7 @@ func _puff(n: int) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	dt = minf(dt, 0.05)
-	_swing_v += (-_swing * 26.0 - _swing_v * 2.2) * dt   # a heavy board on chains: slow, and it settles
+	_swing_v += (-_swing * 15.0 - _swing_v * 1.4) * dt   # a pendulum about 1.6 s long, a heavy board: it settles in a few swings
 	_swing += _swing_v * dt
 	_drop_v += (-_drop * 140.0 - _drop_v * 9.0) * dt
 	_drop += _drop_v * dt
@@ -173,6 +174,6 @@ func _process(dt: float) -> void:
 	if _pivot:
 		if _word3.text != text:   # the title sets text (Continue or New game); the board paints it
 			_word3.text = text
-		_pivot.rotation = Vector3(sin(_t * 0.5) * 0.02 - _lit * 0.06, sin(_t * 0.37) * 0.05, sin(_t * 0.63) * 0.012 + _swing)
+		_pivot.rotation = Vector3(sin(_t * 0.5) * 0.008, sin(_t * 0.37) * 0.012, sin(_t * 0.63) * 0.01 + _swing)   # a breath of wind at rest
 		_pivot.position.y = _drop
 		_lamp.light_energy = _lit * 0.18

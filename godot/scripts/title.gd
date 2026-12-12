@@ -183,6 +183,7 @@ func _build_ui() -> void:
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	logo.modulate = Color(0.85, 0.85, 0.85)
 	logo.pivot_offset = Vector2(lw * 0.5, 0.0)   # it hangs from its top edge
+	logo.z_index = 1   # in front of the Continue sign's chain tops
 	col.add_child(logo)
 	_logo = logo
 	var gap := Control.new()
@@ -195,14 +196,19 @@ func _build_ui() -> void:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", roundi(u * 0.35))
 	row.add_child(list)
-	_start_btn = SignBtn.new(_start_text().to_upper())   # Continue hangs under the logo sign on two chains (Kevin's pick, 2026-12-12)
-	_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_start_btn = SignBtn.new(_start_text().to_upper(), lw * 0.7)   # Continue hangs under the logo sign on two chains (Kevin's pick, 2026-12-12)
 	_start_btn.pressed.connect(func():
 		if not _busy:
 			_on_start())
-	list.add_child(_start_btn)
+	var holder := Control.new()   # the sign rides up over the gap so its chains meet the logo's bottom plank
+	var rise := gap.custom_minimum_size.y + u * 2.4   # up past the gap and the logo's icicles, behind which the chains end
+	holder.custom_minimum_size = Vector2(lw, _start_btn.custom_minimum_size.y * 0.8 - rise)   # the board half the logo's width, on the left under it; the view's empty bottom fifth overlaps the menu
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	list.add_child(holder)
+	holder.add_child(_start_btn)
+	_start_btn.position = Vector2(-lw * 0.7 * 0.14, -rise)   # on the left: the board's edge (14% into its view) lines up with the menu (Kevin)
 	var sgap := Control.new()
-	sgap.custom_minimum_size.y = u * 1.3
+	sgap.custom_minimum_size.y = u * 0.2
 	list.add_child(sgap)
 	_new_btn = _button(list, "New game", _on_new)
 	_button(list, "Saves", _on_saves)

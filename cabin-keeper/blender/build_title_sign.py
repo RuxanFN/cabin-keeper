@@ -26,11 +26,11 @@ PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rng = random.Random(11)
 
-# recipes: warm pine, barely weathered (it hangs under the porch roof), darker battens, black iron
-pt.SPECS['SignPine'] = (pt.wood, dict(seed=201, col=0x9A6238, grey=.08), .55, 1.8)
-pt.SPECS['SignBatten'] = (pt.wood, dict(seed=202, col=0x5E3A24, grey=.12), .5, 1.6)
+# recipes: pine weathered toward the logo's brown, a little grey (it hangs under the porch roof), darker battens, black iron
+pt.SPECS['SignPine'] = (pt.wood, dict(seed=201, col=0x6E4A30, grey=.22), .55, 1.8)   # the logo's muted brown, not orange
+pt.SPECS['SignBatten'] = (pt.wood, dict(seed=202, col=0x4A3020, grey=.2), .5, 1.6)
 pt.SPECS['SignIron'] = (pt.metal, dict(col=0x2B2826, seed=203, rust=.16), .25, 1.0)
-PINE = mat('SignPine', 0x9A6238, .8)
+PINE = mat('SignPine', 0x6E4A30, .8)
 BATTEN = mat('SignBatten', 0x5E3A24, .85)
 IRON = mat('SignIron', 0x2B2826, .55)
 bsdf = IRON.node_tree.nodes.get('Principled BSDF')
