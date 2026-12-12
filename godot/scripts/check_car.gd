@@ -62,9 +62,15 @@ func _secs(s: float, track := false) -> void:
 
 func _drive() -> String:
 	await _secs(1.0)   # settle on the springs
+	var fuel0 := float(GameState.g.get("carFuel", 1.0))
+	GameState.g["carFuel"] = 0.5
 	Input.action_press("forward")
 	await _secs(7.0)
 	var v: float = _car.forward_speed()
+	var used: float = 0.5 - _car.fuel()
+	GameState.g["carFuel"] = fuel0
+	if used <= 0.0 or used > 0.02:   # about 60 m in 7 s: a sliver of the tank, never none
+		return "driving 7 s used %.4f of the tank" % used
 	if v < 10.0:
 		return "the car only reached %.1f m/s on the flat in 7 s" % v
 	var w: VehicleWheel3D = _car.get_node("BL")

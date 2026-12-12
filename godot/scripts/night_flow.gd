@@ -106,6 +106,7 @@ func start_night(fresh: bool) -> void:
 		if player and player.seated:
 			player.stand(inn.to_global(START_AT))
 		GameState.n = GameState.fresh_night()
+		GameState.g["carFuel"] = 1.0   # the keeper tops the wagon up from the can by the woodshed each evening
 	apply_plan()
 	guests = guests if guests else get_parent().get_node_or_null("Guests") as Guests
 	if fresh:
