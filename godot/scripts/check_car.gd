@@ -35,7 +35,9 @@ func run(host: Node) -> String:
 	_car.driving = true
 	_car._engine_on = 1.0   # already started: the ignition wait is not what this checks
 	Engine.time_scale = 4.0
-	var why := await _drive()
+	var why := _engine_voice()
+	if why == "":
+		why = await _drive()
 	if why == "":
 		why = await _parts(rider)
 	Engine.time_scale = 1.0
@@ -43,6 +45,35 @@ func run(host: Node) -> String:
 		Input.action_release(a)
 	queue_free()
 	return why
+
+
+## The procedural engine (engine_synth.gd), rendered offline: it makes sound, has no offset or broken samples, and
+## pulling hard is louder than idling.
+func _engine_voice() -> String:
+	var e := EngineSynth.new()
+	e.on = 1.0
+	var lv := []
+	for c in [[0.12, 0.0], [0.8, 1.0]]:
+		e.rpm = c[0]
+		e.thr = c[1]
+		e.render(4000)   # let the controls settle
+		var b := e.render(11025)
+		var sq := 0.0
+		var dc := 0.0
+		for v in b:
+			if is_nan(v):
+				e.free()
+				return "engine synth: NaN sample"
+			sq += v * v
+			dc += v
+		if absf(dc / b.size()) > 0.05:
+			e.free()
+			return "engine synth: offset %.3f" % (dc / b.size())
+		lv.append(sqrt(sq / b.size()))
+	e.free()
+	if lv[0] < 0.02 or lv[1] < lv[0] * 1.2:
+		return "engine synth: idle %.3f, pulling %.3f" % lv
+	return ""
 
 
 func _secs(s: float, track := false) -> void:
