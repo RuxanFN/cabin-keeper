@@ -71,7 +71,7 @@ func _cap(key: String) -> Control:
 	var l := Label.new()
 	l.text = key
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, _kbd_size, 0.0))
+	l.add_theme_font_override("font", UiStyle.lifted(UiStyle.font(UiStyle.PIXEL, _kbd_size), _kbd_size))
 	l.add_theme_font_size_override("font_size", _kbd_size)
 	l.add_theme_constant_override("line_spacing", roundi(_kbd_size - UiStyle.font(UiStyle.PIXEL, _kbd_size, 0.0).get_height(_kbd_size)))   # `font: 12px/1`
 	l.add_theme_color_override("font_color", UiStyle.CREAM)

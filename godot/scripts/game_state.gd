@@ -141,7 +141,14 @@ func _save_thumb() -> void:
 	if now - _thumb_at < 20.0:
 		return
 	_thumb_at = now
+	# draw one unshown frame with every UI layer off, so the picture is the room and not the menu that saved it
+	var layers := get_tree().root.find_children("*", "CanvasLayer", true, false).filter(func(c: CanvasLayer): return c.visible)
+	for c in layers:
+		c.visible = false
+	RenderingServer.force_draw(false)
 	var img := get_viewport().get_texture().get_image()
+	for c in layers:
+		c.visible = true
 	if img == null or img.is_empty():
 		return
 	img.resize(320, roundi(320.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_LANCZOS)
