@@ -1,7 +1,7 @@
 extends Node3D
 ## The title screen (1.0's #titleScreen): the inn in the snow with the camera drifting slowly in front of it, the hanging
 ## sign logo, menu music, and New game / Continue / Watch the intro / Settings / Quit.
-## New game asks who keeps the inn (Granddaughter or Grandson: it decides the hands you see), plays the pixel opening and
+## New game asks who keeps the inn (two photos, granddaughter or grandson: it decides the body and hands you see), plays the pixel opening and
 ## only then replaces the save. Continue loads it. Both go on to the mountain inn.
 ## `-- --title --check` plays the splash, then this, then presses New game, skips the intro and passes once the inn is up.
 ## `-- --title --shot <png>` saves a screenshot of the title and quits.
@@ -215,13 +215,8 @@ func _build_ui() -> void:
 	_label(keeper, "Who keeps the inn?", 22)
 	_label(keeper, "Grandma Ada left her cabin to her grandchild. That's you.", 14)
 	var kp := _pair(keeper)
-	for k in [["f", "Granddaughter"], ["m", "Grandson"]]:
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", roundi(u * 0.4))
-		kp.add_child(v)
-		v.add_child(_keeper_portrait(k[0]))
-		var b := _button(v, k[1], _begin_new.bind(k[0]))
-		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for k in ["f", "m"]:   # no names: you pick the face (Kevin 2026-12-12)
+		kp.add_child(_keeper_pick(k))
 	# saves
 	var saves := _view_box(col, "saves")
 	_label(saves, "Saves", 22)
@@ -426,7 +421,7 @@ func _on_new() -> void:
 
 func _ask_keeper() -> void:
 	_show("keeper", "")
-	(_views.keeper.get_child(2) as Control).grab_focus.call_deferred()
+	_first_button(_views.keeper).grab_focus.call_deferred()
 
 
 ## Plays the opening, then the new run replaces the save and the first night starts at the inn.
@@ -614,6 +609,40 @@ func _keeper_portrait(keeper: String) -> Control:
 			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		body.head.rotation.x = -0.06)   # chin up a touch for the camera
 	return frame
+
+
+## A keeper's photo as the button: hover or arrow onto it and it lifts, brightens and gets a warm edge; click or Enter
+## picks that keeper. The other photo dims.
+func _keeper_pick(keeper: String) -> Button:
+	var u := UiStyle.u()
+	var frame := _keeper_portrait(keeper)
+	var sb := frame.get_theme_stylebox("panel") as StyleBoxFlat
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_ALL
+	b.custom_minimum_size = Vector2(u * 11.2, u * 14.9)   # the photo (10 x 12.5) and its border
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	b.add_child(frame)
+	frame.resized.connect(func(): frame.pivot_offset = frame.size * 0.5)
+	frame.modulate = Color(0.72, 0.72, 0.72)
+	var sel := func(on: bool):
+		var tw := frame.create_tween().set_parallel().set_trans(Tween.TRANS_BACK if on else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(frame, "scale", Vector2.ONE * (1.06 if on else 1.0), 0.25)
+		tw.tween_property(frame, "modulate", Color.WHITE if on else Color(0.72, 0.72, 0.72), 0.2)
+		sb.set_border_width_all(roundi(u * 0.25) if on else 0)
+		sb.border_color = Color("#FFC98A")
+		sb.shadow_color = Color(1, 0.6, 0.25, 0.45) if on else Color(0, 0, 0, 0.45)
+		sb.shadow_size = roundi(u * (1.6 if on else 0.8))
+		if on:
+			Sfx.play("tick", null, 0.3, 1.25)
+	b.focus_entered.connect(sel.bind(true))
+	b.focus_exited.connect(sel.bind(false))
+	b.mouse_entered.connect(b.grab_focus)
+	b.pressed.connect(func():
+		if not _busy:
+			_begin_new(keeper))
+	return b
 
 
 ## Keeps the column above the key hints: a tall view (the menu with a save, credits) starts higher.

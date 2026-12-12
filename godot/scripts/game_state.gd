@@ -28,10 +28,10 @@ signal dawn   ## the night ran out (1.0 endNight)
 
 func _ready() -> void:
 	_bind_keys()
-	if _scratch:   # every --check starts from no save, whatever an earlier check left in the scratch file
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	load_settings()
 	save_path = slot_path(int(settings.slot))
+	if _scratch:   # every --check starts from no save, whatever an earlier check left in the scratch file
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	Quality.renderer(get_tree().root)
 	if not load_game():
 		g = fresh_game()

@@ -747,8 +747,8 @@ func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 			if mat is BaseMaterial3D:
 				var c := mat.duplicate() as BaseMaterial3D
 				c.cull_mode = BaseMaterial3D.CULL_DISABLED
-				if c.resource_name.begins_with("Sleeve"):   # the sleeves are the keeper's parka (KeeperBody), red wool or green knit
-					c.albedo_color = Guest.c(KeeperBody.LOOK.coat)
+				if c.resource_name.begins_with("Sleeve"):   # the sleeves are the keeper's coat (KeeperBody.look_for): the grandson's red wool, the granddaughter's green parka
+					c.albedo_color = Guest.c(KeeperBody.look_for(keeper).coat)
 				cloth(c)
 				inst.set_surface_override_material(i, c)
 	var d := (spec.dir as Vector3).normalized()
