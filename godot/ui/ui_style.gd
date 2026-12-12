@@ -38,6 +38,18 @@ static func font(path: String, size := 16, spacing_em := 0.0) -> Font:
 	return _cache[k]
 
 
+## For key caps: Godot's Silkscreen sits low in its line, so this draws it higher without changing the line's height.
+static func lifted(f: Font, size: int) -> Font:
+	var v := FontVariation.new()
+	if f is FontVariation:
+		v = f.duplicate()
+	else:
+		v.base_font = f
+	v.spacing_top = -roundi(size * 0.25)
+	v.spacing_bottom = roundi(size * 0.25)
+	return v
+
+
 ## 1.0 `text-shadow: var(--glow)` on a Label or Button.
 static func glow(c: Control) -> void:
 	c.add_theme_color_override("font_outline_color", Color(0.18, 0.12, 0.1, 0.7))
@@ -209,10 +221,7 @@ static func kbd(text: String, size := 11, pad := Vector4(5, 3, 5, 2)) -> PanelCo
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := Label.new()
 	l.text = text
-	var f := font(PIXEL, size).duplicate() as FontVariation
-	f.spacing_top = -roundi(size * 0.25)   # Godot's Silkscreen sits low in its line: lift it to the middle of the cap
-	f.spacing_bottom = roundi(size * 0.25)
-	l.add_theme_font_override("font", f)
+	l.add_theme_font_override("font", lifted(font(PIXEL, size), size))
 	l.add_theme_font_size_override("font_size", size)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color", CREAM)

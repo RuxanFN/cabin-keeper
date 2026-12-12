@@ -127,6 +127,7 @@ func _card(head: String, text: String, keys) -> PanelContainer:
 	r.add_theme_font_override("normal_font", UiStyle.font(UiStyle.UI_800, 13))
 	r.add_theme_font_size_override("normal_font_size", 13)
 	r.add_theme_constant_override("line_separation", 2)
+	r.add_theme_constant_override("text_highlight_v_padding", -2)   # the key boxes of two lines do not collide
 	r.add_theme_color_override("default_color", BODY)
 	r.add_theme_color_override("font_outline_color", Color(0.18, 0.12, 0.1, 0.7))
 	r.add_theme_constant_override("outline_size", 3)
