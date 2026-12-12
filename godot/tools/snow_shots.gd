@@ -105,7 +105,13 @@ func _ready() -> void:
 ## The keeper walks up the drive, through the gate, to the porch, then round the cabin's side; where does each footfall print?
 func _prints_walk(inn: Node3D, player: CharacterBody3D) -> void:
 	var kp: Node = get_tree().root.find_child("KeeperPrints", true, false)
-	var route := [Vector3(3.2, 0, 18), Vector3(2.5, 0, 12.5), Vector3(2.4, 0, 9.5), Vector3(2.4, 0, 6.2), Vector3(5.5, 0, 6.5), Vector3(6.2, 0, 1), Vector3(6.0, 0, -4.5)]
+	for m in get_tree().root.find_children("Yard_*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var sm := mi.mesh.surface_get_material(0)
+		var ov := mi.get_surface_override_material(0)
+		print("yard mesh %s mat %s override %s mo %s in_tree %s path %s" % [mi.name, sm.resource_name if sm else "-", ov.resource_name if ov else "-", mi.material_override, mi.is_inside_tree(), mi.get_path()])
+	print("trails inst ", SnowTrails.inst.get_path(), " seen ", SnowTrails.inst._seen.size())
+	var route := [Vector3(-5.2, 0.8, 2.2), Vector3(-5.2, 0, 0.0), Vector3(-5.6, 0, -2.4), Vector3(-6.5, 0, -5.0)]
 	player.global_position = inn.to_global(route[0]) + Vector3.UP * 0.5
 	await get_tree().create_timer(0.5).timeout
 	for i in range(1, route.size()):
@@ -121,8 +127,31 @@ func _prints_walk(inn: Node3D, player: CharacterBody3D) -> void:
 		var l := inn.to_local(player.global_position)
 		var tr := SnowTrails.inst
 		var gy := tr.ground_at(player.global_position.x, player.global_position.z)
+		var q := PhysicsRayQueryParameters3D.create(player.global_position + Vector3.UP * 0.3, player.global_position + Vector3.DOWN * 0.3)
+		q.exclude = [player.get_rid()]
+		var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
+		print("  under: ", hit.collider.name if not hit.is_empty() else "nothing", " trail ", tr.depth_at(player.global_position.x, player.global_position.z))
+		print("  queue: gather %d jobs %d task %d" % [tr._gather.size(), tr._jobs.size(), tr._task])
+		var ci := floori(player.global_position.x / SnowTrails.CELL)
+		var cj := floori(player.global_position.z / SnowTrails.CELL)
+		var key := Vector2i(floori(float(ci) / SnowTrails.GT), floori(float(cj) / SnowTrails.GT))
+		var raw: PackedFloat32Array = tr._raw.get(key, PackedFloat32Array())
+		if raw.is_empty():
+			print("  raw: no tile ", key, " tiles ", tr.tiles.size())
+		else:
+			var o := ((cj - key.y * SnowTrails.GT) * SnowTrails.GT + ci - key.x * SnowTrails.GT) * 5
+			print("  raw: snow %.3f blocker %.3f  inn at %s" % [raw[o], raw[o + 4], inn.global_transform.origin])
 		print("leg %d at %s placed %s sink %.2f ground %.3f keeper y %.3f snow %s" % [i, l, kp.get("placed") if kp else "?", float(player.get("sink")), gy, player.global_position.y, tr.is_snow(player.global_position)])
-	await _shot("pw_drive", Vector3(5.5, 1.8, 15.5), Vector3(2.8, 0, 12.5), 4)
-	await _shot("pw_path", Vector3(4.5, 1.6, 10.5), Vector3(2.4, 0, 7.5), 4)
-	await get_tree().create_timer(60.0).timeout   # a minute later: still there?
-	await _shot("pw_path_later", Vector3(4.5, 1.6, 10.5), Vector3(2.4, 0, 7.5), 4)
+	print("n: storm %s event %s clock %.1f amt %.2f ring %s" % [GameState.n.get("storm"), GameState.n.get("event"), SnowTrails.inst.clock, Snowfall.amt, SnowTrails.inst.ring.visible])
+	var pcam := player.get("cam") as Camera3D
+	pcam.make_current()
+	player.rotation.y += PI
+	pcam.rotation.x = -0.7
+	for f in 8:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join("pw_own_eye.png"))
+	await _shot("pw_side_a", Vector3(-6.0, 1.7, 4.5), Vector3(-5.2, 0, 0.0), 4)
+	await _shot("pw_side_b", Vector3(-3.0, 1.7, 6.0), Vector3(-5.5, 0, 0.0), 4)
+	await _shot("pw_path", Vector3(-7.5, 1.6, -6.5), Vector3(-5.0, 0, -1.0), 4)
+

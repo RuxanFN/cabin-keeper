@@ -167,6 +167,10 @@ func _ready() -> void:
 			["snow_car.png", BAY + Vector3(-4.5, 1.4, 4), BAY + Vector3(0, 0.7, 0), 9.0],
 		]
 		add_child(ss)
+	if "--prints-walk" in args and "--snow-look-shots" not in args:   # the walk on the real save (tools/snow_shots.gd; back the save up first)
+		var pw: Node = load("res://tools/snow_shots.gd").new()
+		pw.dir = args[args.find("--prints-walk") + 1]
+		add_child(pw)
 	if "--snow-look-shots" in args:   # the ground snow: drifts, hills, wells, banks, tracks, wading (tools/snow_shots.gd)
 		var sl: Node = load("res://tools/snow_shots.gd").new()
 		sl.dir = args[args.find("--snow-look-shots") + 1]

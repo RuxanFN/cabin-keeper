@@ -60,6 +60,8 @@ func _ready() -> void:
 		_run_check.call_deferred()
 	elif "--ui-shots" in _args:   # UI parity pass: tools/ui_ref.mjs's title shots
 		_ui_shots.call_deferred(_args[_args.find("--ui-shots") + 1])
+	elif "--autocontinue" in _args:   # dev: Continue by itself, to test the real launch path (back the save up first)
+		get_tree().create_timer(1.5).timeout.connect(_on_start)
 	elif "--shot" in _args:
 		_shoot.call_deferred(_args[_args.find("--shot") + 1])
 

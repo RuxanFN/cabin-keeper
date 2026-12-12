@@ -56,6 +56,14 @@ func check() -> String:
 	if SnowTrails.is_deep("Yard_terrain_col") or not SnowTrails.is_deep(String(dunes[0].name) + "_col"):
 		return "the yard's open snow wades (it should print boots) or a dune does not"
 	var tr := SnowTrails.inst
+	for f in 900:   # the ground map is built a surface a frame: wait for the queue
+		if tr._gather.is_empty() and tr._jobs.is_empty() and tr._task == -1:
+			break
+		await get_tree().process_frame
+	for p in [Vector3(-5.5, 0, -1.85), Vector3(-6.4, 0, -4.8), Vector3(5.8, 0, 6.5), Vector3(-2.0, 0, 8.5)]:   # all round the cabin
+		var g := to_global(p)
+		if is_nan(tr.ground_at(g.x, g.z)):
+			return "the yard's snow is not in the ground map at %s: no footprints there (was the title's SnowLook's doing)" % p
 	var w := to_global(Vector3(-6.0, 0.0, 7.0))
 	tr.plough(Vector2(w.x, w.z), Vector2(w.x + 0.6, w.z))
 	var bottom := tr.depth_at(w.x + 0.3, w.z)
@@ -138,7 +146,7 @@ static func bank_geo(length: float, w_in: float, w_out: float, height: float, se
 	for j in nv + 1:
 		var v := float(j) / nv
 		var z := v * length
-		var taper := 1.0 - pow(absf(2.0 * v - 1.0), 5.0)
+		var taper := smoothstep(0.0, 1.0, clampf(minf(z, length - z) / 0.7, 0.0, 1.0))   # ends ramp over 70 cm: the keeper walks up them, never into a wall
 		var hh := height * taper * (1.0 + (Drifts.g_noise(z * 0.9 + seed_, seed_) - 0.5) * 0.45)
 		var wo := w_out * (0.75 + Drifts.g_noise(z * 0.6 - seed_, 3.0) * 0.5) * (0.4 + 0.6 * taper)
 		for i in NU + 1:
