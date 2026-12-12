@@ -150,7 +150,7 @@ func _row(label: String) -> HBoxContainer:
 	var r := HBoxContainer.new()
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
 	r.add_theme_constant_override("separation", 8)
-	var l := UiStyle.label(UiStyle.PIXEL, 11, Color("#E6D6C2"), 0.0)
+	var l := UiStyle.label(UiStyle.PIXEL, 11, UiStyle.CREAM_DIM, 0.0)
 	l.text = label.to_upper()
 	r.add_child(l)
 	return r

@@ -89,7 +89,7 @@ func _init() -> void:
 
 
 func _text(t: String) -> Label:
-	var l := UiStyle.label(UiStyle.PIXEL, 11, Color("#FFF6E8"), .05)
+	var l := UiStyle.label(UiStyle.PIXEL, 11, UiStyle.CREAM, .05)
 	l.text = t
 	return l
 

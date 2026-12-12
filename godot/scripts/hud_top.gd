@@ -6,8 +6,8 @@ extends VBoxContainer
 
 const SNOW_ON := Color("#DDEBFA")
 const SNOW_OFF := Color(1, 0.965, 0.91, 0.28)
-const EMBER_LIGHT := Color("#FFC98A")
-const COIN_TEXT := Color("#FFE3A3")
+const EMBER_LIGHT := UiStyle.AMBER
+const COIN_TEXT := UiStyle.GOLD_PALE
 const WORDS := ["Light snow", "Steady snow", "Heavy snow", "Blowing snow", "Blizzard"]
 
 var _night: Label
@@ -70,7 +70,7 @@ func _init() -> void:
 	var tt := HBoxContainer.new()
 	tt.add_theme_constant_override("separation", 0)
 	t.add_child(tt)
-	_night = UiStyle.label(UiStyle.PIXEL, 20, Color("#FFF6E8"), 0.02, HORIZONTAL_ALIGNMENT_LEFT)
+	_night = UiStyle.label(UiStyle.PIXEL, 20, UiStyle.CREAM, 0.02, HORIZONTAL_ALIGNMENT_LEFT)
 	_time = UiStyle.label(UiStyle.PIXEL, 20, EMBER_LIGHT, 0.02, HORIZONTAL_ALIGNMENT_LEFT)
 	tt.add_child(_night)
 	tt.add_child(_time)

@@ -461,7 +461,7 @@ class Say extends Label3D:
 		pixel_size = 0.0045
 		outline_size = 10
 		outline_modulate = Color("#2A1D17")
-		modulate = Color("#FFF6E8")
+		modulate = UiStyle.CREAM
 		billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		no_depth_test = true
 		fixed_size = false

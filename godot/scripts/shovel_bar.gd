@@ -33,10 +33,10 @@ func _ready() -> void:
 	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_track.draw.connect(_draw_track)
 	add_child(_track)
-	_em = UiStyle.label(UiStyle.PIXEL, 9, Color("#F3D9B8"), 0.06, HORIZONTAL_ALIGNMENT_LEFT)
+	_em = UiStyle.label(UiStyle.PIXEL, 9, UiStyle.CREAM_2, 0.06, HORIZONTAL_ALIGNMENT_LEFT)
 	_em.modulate.a = 0.8
 	add_child(_em)
-	_gain = UiStyle.label(UiStyle.PIXEL, 9, Color("#FFE3A0"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	_gain = UiStyle.label(UiStyle.PIXEL, 9, UiStyle.GOLD_PALE, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	_gain.custom_minimum_size.x = 23   # min-width 2.5em
 	_gain.modulate.a = 0.0
 	add_child(_gain)
@@ -126,7 +126,7 @@ func _draw_track() -> void:
 			gl.set_corner_radius_all(3 + i * 2)
 			gl.draw(_track.get_canvas_item(), r.grow(i * 2.5))
 	var full := roundi(clampf(frac, 0.0, 1.0) * 100.0) >= 95
-	draw_bar(_track, r, clampf(_width(), 0.0, 1.0), Color("#FFD27A") if full else Color("#F3D9B8"), Color("#FFE9A8") if full else Color("#FFF6E8"), glow)
+	draw_bar(_track, r, clampf(_width(), 0.0, 1.0), Color("#FFD27A") if full else UiStyle.CREAM_2, Color("#FFE9A8") if full else UiStyle.CREAM, glow)
 
 
 ## The track and its glowing gradient fill, shared with the guest card's patience bars (hud_guest_card.gd).

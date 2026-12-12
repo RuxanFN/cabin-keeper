@@ -72,7 +72,7 @@ func run() -> void:
 	pm.call("show_tab", "audio")
 	get_viewport().gui_release_focus()   # 1.0's shot has no row focused
 	await _snap("pause_settings_audio", 0.9)
-	for t in ["graphics", "controls"]:
+	for t in ["graphics", "controls", "keys"]:
 		pm.call("show_tab", t)
 		get_viewport().gui_release_focus()
 		await _snap("pause_settings_" + t, 0.4)

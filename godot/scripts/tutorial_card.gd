@@ -6,7 +6,7 @@ extends CanvasLayer
 ## radial dark pool; .tc-head Silkscreen 11px .14em #FFC98A; .tc-goal Nunito 900 27px/1.2 (800 here); .tc-hint 700 17.5px
 ## /1.55 #F6E9D6, max-width 560; .tc-skip Silkscreen 10px .1em, opacity .62.
 
-const AMBER := Color("#FFC98A")
+const AMBER := UiStyle.AMBER
 const W := 1280.0
 const H := 720.0
 

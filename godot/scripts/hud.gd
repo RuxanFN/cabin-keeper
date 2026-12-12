@@ -104,7 +104,7 @@ func show_prompt(text: String) -> void:
 		return
 	if not text.begins_with("E: "):   # `.prompt.dim`: Nunito 800 13.5, #E6D6C2
 		_prompt.offset_top = 24
-		var l := UiStyle.label(UiStyle.UI_800, 14, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		var l := UiStyle.label(UiStyle.UI_800, 14, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		l.text = text
 		_prompt.add_child(l)
 		return
@@ -131,7 +131,7 @@ func show_prompt(text: String) -> void:
 	b.text = verb.to_upper()
 	act.add_child(b)
 	if sub != "":
-		var sm := UiStyle.label(UiStyle.UI_700, 12, Color("#F3D9B8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		var sm := UiStyle.label(UiStyle.UI_700, 12, UiStyle.CREAM_2, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		sm.text = sub
 		sm.modulate.a = 0.85
 		act.add_child(sm)
@@ -144,7 +144,7 @@ func show_prompt(text: String) -> void:
 
 
 ## 1.0 coinFly's picture: "+n" and a coin at 46% down the screen, popping up and floating away (`.coinfly`: Silkscreen 18
-## #FFD98A, shadow 0 2px 0 #2E1E1A and a warm 10px glow; 1.1s: in at .6 scale, 1.15 and up 14px at 20%, gone 70px up).
+## in 2.0 gold with the house glow; 1.1s: in at .6 scale, 1.15 and up 14px at 20%, gone 70px up).
 ## Only the picture: the caller pays the coins.
 func coin_fly(n: int) -> void:
 	var row := HBoxContainer.new()
@@ -154,12 +154,8 @@ func coin_fly(n: int) -> void:
 	l.text = "+%d" % n
 	l.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 18))
 	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_color", Color("#FFD98A"))
-	l.add_theme_color_override("font_shadow_color", Color("#2E1E1A"))
-	l.add_theme_constant_override("shadow_offset_x", 0)
-	l.add_theme_constant_override("shadow_offset_y", 2)
-	l.add_theme_color_override("font_outline_color", Color(1, 0.745, 0.35, 0.35))
-	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_color", UiStyle.GOLD)
+	UiStyle.glow(l)
 	row.add_child(l)
 	var ic := TextureRect.new()
 	ic.texture = load("res://assets/px/coin.png")
@@ -250,9 +246,8 @@ func _build_shop(title: String, note: String) -> void:
 	bye.pressed.connect(close_shop)
 	_shop.add_child(bye)
 	if note != "":
-		var n := Label.new()
+		var n := UiStyle.label(UiStyle.PIXEL, 13, UiStyle.CREAM_2)
 		n.text = note
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_shop.add_child(n)
 	_shop.visible = true
 	_shop.get_child(1).call_deferred("grab_focus")

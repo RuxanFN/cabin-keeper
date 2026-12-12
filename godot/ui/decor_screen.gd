@@ -184,8 +184,8 @@ func set_tab(key: String) -> void:
 	_build()
 
 
-const GOLD_ORANGE := Color("#FFC98A")   ## `.gkick`, `.ttab` underline, `.gm .shop-item .dtry` text
-const DIM := Color("#E6D6C2")
+const GOLD_ORANGE := UiStyle.AMBER   ## `.gkick`, `.ttab` underline, `.gm .shop-item .dtry` text
+const DIM := UiStyle.CREAM_DIM
 const GREEN := Color("#BFE3A8")
 
 
@@ -245,7 +245,7 @@ func _build() -> void:
 	cl.text = "Coins"
 	purse.add_child(cl)
 	purse.add_child(_gapc(8))
-	var cb := UiStyle.label(UiStyle.PIXEL, 13, Color("#FFE3A3"), 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	var cb := UiStyle.label(UiStyle.PIXEL, 13, UiStyle.GOLD_PALE, 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	cb.text = str(int(GameState.g.coins))
 	purse.add_child(cb)
 	_panel.add_child(purse)
@@ -315,7 +315,7 @@ func _tab(c: Dictionary, u: float) -> Button:
 	t.set_meta("id", "tab:" + c.key)
 	t.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, sz, 0.1))
 	t.add_theme_font_size_override("font_size", sz)
-	var col := UiStyle.CREAM if on else Color("#E9DAC6")
+	var col := UiStyle.CREAM if on else UiStyle.CREAM_DIM
 	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		t.add_theme_color_override(k, col)
 	UiStyle.glow(t)

@@ -60,7 +60,7 @@ func _pair(key: String, text: String) -> Label:
 	k.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	p.add_child(k)
 	add_child(p)
-	var l := UiStyle.label(UiStyle.PIXEL, _sz, Color("#FFF6E8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var l := UiStyle.label(UiStyle.PIXEL, _sz, UiStyle.CREAM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	l.text = text
 	add_child(l)
 	return l

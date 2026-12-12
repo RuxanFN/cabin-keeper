@@ -21,7 +21,7 @@ const LETTER := [
 	"Take good care of the place. And look after Biscuit for me. She'll pretend she doesn't need you. She does.",
 ]
 const SIGNOFF := "All my love,\nGrandma Ada"
-const CREAM := Color("#FFF6E8")
+const CREAM := UiStyle.CREAM
 const INK := Color("#3A2A22")
 const FADE := 0.7
 const TYPE_CPS := 32.0
@@ -152,9 +152,10 @@ func _build_letter(root: Control) -> void:
 	_sign.modulate.a = 0.0
 	box.add_child(_sign)
 	_more = Label.new()
-	_more.text = "Click or E"
+	_more.text = "CLICK OR E"
+	_more.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 11))
 	_more.add_theme_color_override("font_color", Color("#8A6A3A"))
-	_more.add_theme_font_size_override("font_size", 12)
+	_more.add_theme_font_size_override("font_size", 11)
 	_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_more.modulate.a = 0.0
 	box.add_child(_more)
