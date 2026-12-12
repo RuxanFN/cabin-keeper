@@ -58,6 +58,9 @@ var _candle: OmniLight3D
 var _tree: OmniLight3D
 var _pantry: OmniLight3D
 var _fog_density := 0.03
+## The drive's thinner, capped fog (mountain_road.gd DRIVE_FOG while its zone is loaded). The world is seamless, so the road
+## zone is loaded at the inn too: set outright, it thinned a foggy night at the inn sixfold (see _fog_step)
+static var drive_fog := Vector2.ONE
 var road_k := 0.0   ## 0 at the inn, 1 well out on the road (by the camera's distance from the inn)
 var gold := 0.0     ## golden-hour amount (the sun low), 0 to 1
 var _hour_hand: Node3D
@@ -244,6 +247,10 @@ func _fog_step(dt: float) -> void:
 	var tgt := (0.025 * lerpf(1.0, ROAD_FOG, road_k) + Fire.storm() * 0.055 * lerpf(1.0, 0.5, road_k) + (0.1 if foggy else 0.0)) if out else (0.02 if foggy else 0.008)
 	_fog_density = lerpf(_fog_density, tgt, 1.0 - pow(0.05, dt))
 	RenderingServer.global_shader_parameter_set("ck_fog", Vector4(hor.r, hor.g, hor.b, _fog_density))
+	# fair weather keeps the drive's crisp look everywhere (the full inn fog washed the yard out by day); a foggy night or a
+	# storm brings the inn's full fog back near the inn, thinning out along the road
+	var fogk := smoothstep(0.03, 0.1, _fog_density)   # fog.gdshader mist_k
+	RenderingServer.global_shader_parameter_set("ck_fog_drive", Vector2.ONE.lerp(drive_fog, maxf(road_k, 1.0 - fogk)))
 
 
 func _process(dt: float) -> void:
@@ -362,6 +369,9 @@ func update_sky(t: float) -> void:
 	sun.light_color = SUN_LOW.srgb_to_linear().lerp(SUN_HIGH.srgb_to_linear(), smoothstep(0.05, 0.5, sun_dir.y)).lerp(GOLD_LIGHT.srgb_to_linear(), gold).linear_to_srgb() if use_sun else MOON_LIGHT
 	var title_cloud := 1.0 + sin(t * 0.083) * 0.09 + sin(t * 0.21 + 2.0) * 0.04 if on_title else 1.0
 	sun.light_energy = maxf(m_i, s_i) * title_cloud * I2E * (1.0 if use_sun else 1.0 + road_k * 0.7)   # the moon is brighter out on the road
+	# the fog quad's glow round the key light (fog.gdshader): the moon's or the sun's direction, and how bright it is
+	var kd := sun_dir if use_sun else moon_dir
+	RenderingServer.global_shader_parameter_set("ck_key", Vector4(kd.x, kd.y, kd.z, maxf(m_i, s_i) * (1.0 - gold)))
 	# a low sun through the windows draws shafts in the room's dust; high sun draws none. By night a bright moon draws faint
 	# cold beams, only while the keeper is inside (lit, the yard's thin haze would turn milky)
 	var low := (1.0 - smoothstep(0.1, 0.45, sun_dir.y)) * smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - cl) if use_sun else 0.0

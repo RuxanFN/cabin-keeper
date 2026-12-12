@@ -7,6 +7,7 @@ render_mode cull_disabled, depth_draw_always, shadows_disabled;
 
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
+global uniform vec4 ck_key;     // sky.gd: the moon's or sun's direction and brightness, for the mist (mist.gdshaderinc)
 global uniform vec4 ck_alpen;   // sky.gd: xyz the sun's direction, w alpenglow (0 to 1, after the sun has set behind the yard)
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec3 emission : source_color = vec3(0.0);
@@ -40,6 +41,8 @@ void vertex() {
 	mc = COLOR.rg;
 }
 
+#include "res://shaders/mist.gdshaderinc"
+
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -52,6 +55,11 @@ void fragment() {
 	vec3 fogc = mix(ck_fog.rgb, vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.96, 1.1), 0.35);
 	float k = ck_fog.a * ck_fog_drive.x * haze_k * length(VERTEX);
 	float haze = min(1.0 - exp(-k * k), haze_max);
+	// a foggy night or a storm: the far scenery fades into the same moonlit mist as the fog quad in front of it, instead of
+	// standing crisp behind a fogged yard (fair weather keeps the light haze above)
+	float fogk = mist_k(ck_fog.a) * ck_fog_drive.y;
+	fogc = mix(fogc, mist_color(ck_fog.rgb, ck_fog.a, ck_alpen, ck_key, normalize(wp - CAMERA_POSITION_WORLD)), mist_k(ck_fog.a));
+	haze = mix(haze, max(haze, min(1.0 - exp(-k * k * 4.0), 0.8)), fogk);
 	if (band > 0.0) {
 		float t = clamp((wp.y - band_lo) / (band_hi - band_lo), 0.0, 1.0);
 		ALBEDO = vec3(0.0);
@@ -122,7 +130,8 @@ void fragment() {
 		float valley = gully * (1.0 - smoothstep(foot_hi * 0.6, foot_hi * 1.6, wp.y)) * 0.35;   // haze pools in the low gullies
 		float ht = clamp(mc.g * 1.4, 0.0, 1.0);   // the upper slopes never fog over fully, so far ranges keep their facets and snow
 		// toned down (Kevin, 2026-12-11): the feet melt into the near fog at about a third of the old strength, a little dimmer, never a glowing wall
-		FOG = vec4(fogc * 0.85, min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) * 0.3 + far_tint * 0.5, 0.2 + 0.2 * (1.0 - ht)));
+		float fa = min(clamp(feet + valley, 0.0, 1.0) * (1.0 - ht * 0.6) * 0.3 + far_tint * 0.5, 0.2 + 0.2 * (1.0 - ht));
+		FOG = vec4(fogc * mix(0.85, 1.0, fogk), mix(fa, 0.8, fogk));
 	} else {
 		ALBEDO = albedo.rgb;
 		if (facet > 0.0) {   // facets keep their shape in shade too: tops and one side a little paler
