@@ -74,8 +74,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for k in ["cup", "blanket", "dough", "cookies"]:
-		Hands.carried.erase(k)
+	for k in ["cup", "blanket", "dough", "cookies"]:   # only ours: the title's backdrop inn leaves after the game's inn registered its own
+		if Hands.carried.get(k, {}).get("build", Callable()).get_object() == self:
+			Hands.carried.erase(k)
 
 
 func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:
