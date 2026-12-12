@@ -141,6 +141,7 @@ func run(host: Node) -> String:
 	lp._pool.append(PinePuffs._puff())
 	lp.shake(0, 0.0, true)
 	var slip: float = lp._pool[0].amount_ratio
+	lp._next = 0   # the check gave it a pool of one
 	lp.shake(0, 0.0)
 	soft = soft and slip < 0.5 and lp._pool[0].amount_ratio == 1.0 and lp.fired == 2
 	lp._pool[0].free()
