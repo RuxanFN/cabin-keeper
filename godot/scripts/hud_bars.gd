@@ -70,7 +70,7 @@ func _init(car := false) -> void:
 		var top := HBoxContainer.new()
 		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(top)
-		var lbl := UiStyle.label(UiStyle.PIXEL, 11, Color("#FFF6E8"), 0.04, HORIZONTAL_ALIGNMENT_LEFT)
+		var lbl := UiStyle.label(UiStyle.PIXEL, 11, UiStyle.CREAM, 0.04, HORIZONTAL_ALIGNMENT_LEFT)
 		lbl.text = r[1]
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(lbl)

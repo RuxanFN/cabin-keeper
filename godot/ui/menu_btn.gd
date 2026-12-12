@@ -11,7 +11,7 @@ extends Button
 ## left clamp(18,1.35u,26) and a `small` line in Nunito 800 clamp(12,.9u,15) #FFE7C4.
 
 const FLAME := preload("res://assets/ui/flame.svg")
-const WARM := Color("#FFC98A")
+const WARM := UiStyle.AMBER
 
 var primary := false
 var sub := ""
@@ -57,7 +57,7 @@ func _setup() -> void:
 	add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, size, 0.08 if primary else 0.14))
 	add_theme_font_size_override("font_size", size)
 	_apply_boxes()
-	var col := UiStyle.CREAM if primary else Color("#E9DAC6")
+	var col := UiStyle.CREAM if primary else UiStyle.CREAM_DIM
 	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		add_theme_color_override(c, UiStyle.CREAM if primary or c != "font_color" else col)
 	UiStyle.glow(self)

@@ -29,6 +29,8 @@ var _outputs := {}
 var _sliders := {}
 var _tab_btns := {}
 var _back_btn: MenuBtn
+var _scroll: ScrollContainer
+var _body: VBoxContainer
 var gm := false
 
 
@@ -38,11 +40,13 @@ func _init(in_game := false) -> void:
 	add_theme_constant_override("separation", roundi(_u * 0.35))
 	alignment = BoxContainer.ALIGNMENT_BEGIN
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var k := UiStyle.gkick("Settings")   # `.gkick.tsetk`
-	k.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
-	add_child(k)
-	_spacer(_u * 1.1 - 0.0)   # `.gkick` margin-bottom 1.1u (the flex gap adds .35u)
+	if gm:   # `.gkick.tsetk`: 1.0 hides it on the title
+		var k := UiStyle.gkick("Settings")
+		k.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		add_child(k)
+		_spacer(_u * 1.1)   # `.gkick` margin-bottom 1.1u (the flex gap adds .35u)
 	_build_tabs()
+	_build_scroll()
 	for t in TABS:
 		_build_pane(t)
 	_back_btn = _make_back()
@@ -50,9 +54,37 @@ func _init(in_game := false) -> void:
 	show_tab("audio")
 
 
+## The tab body scrolls, so Back stays on screen under a long tab.
+func _build_scroll() -> void:
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
+	UiStyle.amber_scroll(_scroll)
+	add_child(_scroll)
+	var pad := MarginContainer.new()   # room for the picked row's flame, which the scroll would clip
+	pad.add_theme_constant_override("margin_left", 8)
+	pad.add_theme_constant_override("margin_right", 8)
+	pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	_scroll.add_child(pad)
+	_body = VBoxContainer.new()
+	_body.mouse_filter = Control.MOUSE_FILTER_PASS
+	pad.add_child(_body)
+
+
+## Caps the scroll at what the viewport has left under the logo and tabs and above Back.
+func _process(_dt: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var top := 0.0 if gm else global_position.y   # the pause column is centred, so it has no fixed top
+	var other := _scroll.position.y + _back_btn.size.y + get_theme_constant("separation") + (32.0 if gm else 8.0)
+	var h := minf((_scroll.get_child(0) as Control).get_combined_minimum_size().y, maxf(get_viewport_rect().size.y - top - other, 120.0))
+	_scroll.custom_minimum_size.y = floorf(h)
+
+
 func _spacer(h: float) -> void:
 	var s := Control.new()
-	s.custom_minimum_size = Vector2(0, h - roundi(_u * 0.35) * 0)
+	s.custom_minimum_size = Vector2(0, h)
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(s)
 
@@ -81,7 +113,7 @@ func _build_tabs() -> void:
 			e.content_margin_bottom = _u * 0.85
 			b.add_theme_stylebox_override(s, e)
 		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-			b.add_theme_color_override(c, Color("#E9DAC6"))
+			b.add_theme_color_override(c, UiStyle.CREAM_DIM)
 		UiStyle.glow(b)
 		b.pressed.connect(show_tab.bind(t[0]))
 		b.draw.connect(_draw_tab.bind(b, t[0]))
@@ -105,9 +137,9 @@ func _build_tabs() -> void:
 func _draw_tab(b: Button, name: String) -> void:
 	var on := name == tab
 	b.modulate.a = 1.0 if on else 0.58
-	b.add_theme_color_override("font_color", Color("#FFF6E8") if on else Color("#E9DAC6"))
+	b.add_theme_color_override("font_color", UiStyle.CREAM if on else UiStyle.CREAM_DIM)
 	if on:   # `::after`: 2px #FFC98A at bottom -2.5
-		b.draw_rect(Rect2(0, b.size.y + 0.5, b.size.x, 2), Color("#FFC98A"))
+		b.draw_rect(Rect2(0, b.size.y + 0.5, b.size.x, 2), UiStyle.AMBER)
 		b.draw_rect(Rect2(0, b.size.y - 3.5, b.size.x, 10), Color(1, 0.67, 0.35, 0.05))
 
 
@@ -117,7 +149,7 @@ func _build_pane(t: Array) -> void:
 	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pane.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
 	pane.custom_minimum_size.x = minf(470.0, DisplayServer.window_get_size().x * 0.8)
-	add_child(pane)
+	_body.add_child(pane)
 	_panes[t[0]] = pane
 	for key in t[2]:
 		match key:
@@ -153,7 +185,7 @@ func _build_pane(t: Array) -> void:
 			kc.custom_minimum_size = cell.get_combined_minimum_size()
 			kc.add_child(cell)
 			kl.add_child(kc)
-			var l := UiStyle.label(UiStyle.UI_800, roundi(clampf(_u * 0.95, 13, 16)), Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+			var l := UiStyle.label(UiStyle.UI_800, roundi(clampf(_u * 0.95, 13, 16)), UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 			l.text = k[1]
 			var wrap := MarginContainer.new()   # `.tkeylist span { margin-right: 18px }`
 			wrap.add_theme_constant_override("margin_right", 18)
@@ -171,15 +203,15 @@ func _build_pane(t: Array) -> void:
 		_rows.append(rep)
 
 
-## `.tbtn small`: in a quiet `.tbtn` the small line is Silkscreen too (the primary's Nunito small is `.tbtn.primary small` only).
+## `.tbtn small`, in Nunito: Silkscreen is unreadable this small.
 func _add_small(b: MenuBtn, text: String) -> void:
-	var sz := roundi(clampf(_u * 0.9, 12, 15) * 0.833)   # the span inherits `.tbtn` ls .14em; `small` is 10.94px here
+	var sz := roundi(clampf(_u * 0.95, 13, 16))
 	var sb := b.get_theme_stylebox("normal").duplicate()
 	sb.content_margin_bottom = _u * 0.62 + sz + 0.0
 	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		b.add_theme_stylebox_override(s, sb)
-	var l := UiStyle.label(UiStyle.PIXEL, sz, Color("#E9DAC6"), 0.14, HORIZONTAL_ALIGNMENT_LEFT)
-	l.text = text.to_upper()
+	var l := UiStyle.label(UiStyle.UI_800, sz, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	l.text = text
 	l.position = Vector2(30, _u * 0.62 + clampf(_u * 1.06, 12, 19) - 2)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(l)
@@ -191,8 +223,9 @@ func _row_shell(label: String) -> HBoxContainer:
 	r.mouse_filter = Control.MOUSE_FILTER_PASS
 	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var px := roundi(clampf(_u * 0.92, 11, 16))
-	var l := UiStyle.label(UiStyle.PIXEL, px, Color("#E9DAC6"), 0.1, HORIZONTAL_ALIGNMENT_LEFT)
-	l.text = label.to_upper()
+	var fs := roundi(clampf(_u * 1.05, 13, 17))
+	var l := UiStyle.label(UiStyle.UI_800, fs, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	l.text = label
 	l.modulate.a = 0.78
 	l.custom_minimum_size.x = ceilf(8.6 * px)
 	r.add_child(l)
@@ -220,7 +253,7 @@ func _slider_row(key: String) -> Control:
 	s.value = float(GameState.settings.get(key, GameState.SETTINGS_DEF.get(key, 1.0)))
 	r.add_child(s)
 	var px := roundi(clampf(_u * 0.92, 11, 16))
-	var out := UiStyle.label(UiStyle.PIXEL, px, Color("#FFC98A"), 0.06, HORIZONTAL_ALIGNMENT_RIGHT)
+	var out := UiStyle.label(UiStyle.PIXEL, px, UiStyle.AMBER, 0.06, HORIZONTAL_ALIGNMENT_RIGHT)
 	out.custom_minimum_size.x = roundf(4.2 * px)
 	r.add_child(out)
 	_outputs[key] = out
@@ -328,6 +361,7 @@ func show_tab(name: String) -> void:
 		_panes[k].visible = k == name
 	for k in _tab_btns:
 		_tab_btns[k].queue_redraw()
+	_scroll.scroll_vertical = 0
 	_rows.clear()
 	for k in _panes[name].get_children():
 		if k.has_meta("ctl") or k is MenuBtn:
@@ -419,7 +453,7 @@ class TSlider extends Control:
 			draw_circle(Vector2(px, y), 14, Color(1, 0.7, 0.39, 0.2))
 		var r := Rect2(px - 7 * sc, y - 7 * sc, 14 * sc, 14 * sc)
 		draw_rect(r, Color("#2E1E1A"))
-		draw_rect(r.grow(-2), Color("#FFF6E8"))
+		draw_rect(r.grow(-2), UiStyle.CREAM)
 
 
 ## `.ttoggle`: 46x24, radius 6, 2px rgba(255,246,232,.55) border, a 14px knob that slides 22px; on = #C9693A with a #FFC98A border.
@@ -445,7 +479,7 @@ class TToggle extends Control:
 	func _draw() -> void:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("#C9693A") if on else Color(1, 0.965, 0.91, 0.08)
-		sb.border_color = Color("#FFC98A") if on else Color(1, 0.965, 0.91, 0.55)
+		sb.border_color = UiStyle.AMBER if on else Color(1, 0.965, 0.91, 0.55)
 		sb.set_border_width_all(2)
 		sb.set_corner_radius_all(6)
 		sb.shadow_color = Color(1, 0.67, 0.35, 0.55) if has_focus() else Color(0.18, 0.118, 0.102, 0.9)
@@ -454,4 +488,4 @@ class TToggle extends Control:
 		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 		var r := Rect2(3 + 22 * _k, 3, 14, 14)
 		draw_rect(r.grow(2), Color("#2E1E1A"))
-		draw_rect(r, Color("#FFF6E8"))
+		draw_rect(r, UiStyle.CREAM)

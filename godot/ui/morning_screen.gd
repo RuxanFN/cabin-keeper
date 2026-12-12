@@ -67,7 +67,7 @@ func _ledger_row(r: Dictionary) -> void:
 	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var a := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 1.05, 14, 18)), UiStyle.CREAM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	a.text = r.who
-	var b := UiStyle.label(UiStyle.UI_700, roundi(clampf(u * 0.88, 12, 15)), Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var b := UiStyle.label(UiStyle.UI_700, roundi(clampf(u * 0.88, 12, 15)), UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	b.text = r.sub
 	b.modulate.a = 0.9
 	who.add_child(a)
@@ -130,7 +130,7 @@ func _label(text: String, size := 18, color := Color.WHITE, align := HORIZONTAL_
 	var title := size >= 30   # `.gtitle`; the small amber line is `.gkick`; the rest is Nunito, glowing
 	var kick := color == AMBER and size <= 14
 	var l := UiStyle.label(UiStyle.PIXEL if (title or kick) else UiStyle.UI_800, 36 if title else (12 if kick else size),
-			UiStyle.CREAM if color == Color.WHITE else (Color("#FFC98A") if kick else color), 0.06 if title else (0.2 if kick else 0.0), align)
+			UiStyle.CREAM if color == Color.WHITE else (UiStyle.AMBER if kick else color), 0.06 if title else (0.2 if kick else 0.0), align)
 	l.text = text.to_upper() if (title or kick) else text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(WIDTH, 0)
@@ -171,9 +171,9 @@ func _purse(items: Array) -> void:
 		var cell := HBoxContainer.new()
 		cell.add_theme_constant_override("separation", 8)
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var a := UiStyle.label(UiStyle.UI_700, 14, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		var a := UiStyle.label(UiStyle.UI_700, 14, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		a.text = it[0]
-		var b := UiStyle.label(UiStyle.PIXEL, 13, Color("#FFE3A3"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		var b := UiStyle.label(UiStyle.PIXEL, 13, UiStyle.GOLD_PALE, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		b.text = it[1]
 		cell.add_child(a)
 		cell.add_child(b)
@@ -248,7 +248,7 @@ func _note(text: String) -> void:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(1, 0.965, 0.91, 0.06)
 	sb.border_width_left = 3
-	sb.border_color = Color("#FFC98A")
+	sb.border_color = UiStyle.AMBER
 	sb.corner_radius_top_right = 8
 	sb.corner_radius_bottom_right = 8
 	sb.content_margin_left = 16 + 3

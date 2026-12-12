@@ -36,7 +36,7 @@ func _ready() -> void:
 	kick.alignment = BoxContainer.ALIGNMENT_CENTER
 	kick.add_theme_constant_override("separation", 12)
 	kick.add_child(_rule())
-	kick.add_child(UiStyle.label(UiStyle.PIXEL, 11, Color("#FFC98A"), 0.2))
+	kick.add_child(UiStyle.label(UiStyle.PIXEL, 11, UiStyle.AMBER, 0.2))
 	(kick.get_child(1) as Label).text = "HOW TO KEEP THE INN"
 	kick.add_child(_rule())
 	col.add_child(kick)
@@ -77,7 +77,7 @@ func _gap(h: float) -> Control:
 
 func _rule() -> ColorRect:   # .gkick::before: 26x2 #FFC98A at .8
 	var r := ColorRect.new()
-	r.color = Color("#FFC98A")
+	r.color = UiStyle.AMBER
 	r.modulate.a = .8
 	r.custom_minimum_size = Vector2(26, 2)
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -92,7 +92,7 @@ func _tbtn(text: String) -> Button:
 	b.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 13, 0.14))
 	b.add_theme_font_size_override("font_size", 13)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, Color("#E9DAC6") if c == "font_color" else UiStyle.CREAM)
+		b.add_theme_color_override(c, UiStyle.CREAM_DIM if c == "font_color" else UiStyle.CREAM)
 	UiStyle.glow(b)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return b
