@@ -40,7 +40,7 @@ Z0, Z1 = 12.5, 52.0            # driveway Godot z range: starts just past the ya
 BAY = (7.5, 17.5)              # bay centre (x, z), Godot: outside the fence, east of the drive (mountain_inn.gd BAY)
 ZA, ZB, BEND = 20.0, 52.0, -6.0   # the bend: from z ZA to ZB the lane swings BEND metres west and back (driveway.gd)
 LAYBY = (40.5, 50.0, 3.2)      # the guests' pull-off: z from, z to, how far past the east edge
-PATH = [(7.4, 14.4), (6.3, 13.3), (5.1, 12.5), (3.6, 12.0), (2.4, 11.75)]   # bay to gate (driveway.gd PATH)
+PATH = [(6.9, 16.5), (5.0, 16.4), (3.4, 16.1), (2.6, 15.4), (2.4, 14.3), (2.4, 13.0), (2.4, 11.75)]   # bay to gate: straight out of the gate, then one turn to the bay (driveway.gd PATH)
 def cx(z):
     t = min(max((z - ZA) / (ZB - ZA), 0.0), 1.0)
     return DX + BEND * math.sin(math.pi * t) ** 2
