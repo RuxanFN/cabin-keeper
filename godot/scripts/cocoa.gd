@@ -615,6 +615,7 @@ func _build_blanket(hands: Hands) -> Node3D:
 	g.add_child(q)
 	_arms(g, hands, {"at": Vector3(0.07, -0.05, 0.05), "dir": Vector3(0.45, -0.3, 1), "roll": 3.44, "pose": "flat"},
 		{"at": Vector3(-0.16, -0.04, 0), "dir": Vector3(-0.4, -0.3, 1), "roll": 2.84, "pose": "flat"})
+	g.position = Vector3(-0.03, 0.08, 0)   # 1.0's numbers left the fold under the screen edge here: only a strip showed, the hands looked empty
 	_built["blanket"] = "quilt"
 	return g
 
