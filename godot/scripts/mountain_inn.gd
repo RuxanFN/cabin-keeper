@@ -263,6 +263,8 @@ func _ready() -> void:
 		add_child(load("res://tools/qa_pick.gd").new())
 	if "--qa-input" in args and not by_car:
 		add_child(load("res://tools/qa_input.gd").new())
+	if "--qa-night" in args and not by_car:   # plays whole nights unattended (tools/qa_night.gd)
+		add_child(load("res://tools/qa_night.gd").new())
 	if "--qa-soak" in args and not by_car:
 		add_child(load("res://tools/qa_soak.gd").new())
 	add_child(World.new(car, player))   # the road and the town, streamed in (world.gd)
