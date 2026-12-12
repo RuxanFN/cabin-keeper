@@ -13,7 +13,7 @@ const SKY_KEYS := [
 	[14.0, 0x6f9fd3, 0xd8e4ee], [16.5, 0x5a84ba, 0xe9c9a4], [17.6, 0x34508a, 0xe59a72], [18.6, 0x1c2c5c, 0x6a5878],
 	[20.0, 0x0f1a3c, 0x26365c], [22.0, 0x0a1230, 0x17233f], [25.5, 0x05090f, 0x0c1427], [28.5, 0x0a1330, 0x1c2846],
 	[29.4, 0x1c2e58, 0x5c5878], [30.0, 0x34528a, 0xd98f74], [30.6, 0x5784bc, 0xf0b68a], [31.5, 0x6f9fd3, 0xe8d4b8],
-	[33.0, 0x7fb0e0, 0xdfe8ee]]
+	[33.0, 0x7fb0e0, 0xdfe8ee], [38.0, 0x6f9fd3, 0xd8e4ee]]   ## 2.0: 38 is 2 PM again, so the morning blends into the afternoon
 const MOON_LIGHT := Color(0x9db5e6ff)
 const SUN_LOW := Color(0xffb784ff)
 const SUN_HIGH := Color(0xfff1dcff)
@@ -273,6 +273,8 @@ static func moon_direction(h: float) -> Vector3:   # rises about 7 PM, highest a
 
 ## 1.0 skyColors(): lerped in linear space, like three.js did.
 static func sky_colors(h: float) -> Array:
+	if h < SKY_KEYS[0][0]:
+		h += 24.0   # a morning hour (the day going by after the ledger) reads the morning keys
 	var i := 0
 	while i < SKY_KEYS.size() - 2 and SKY_KEYS[i + 1][0] < h:
 		i += 1

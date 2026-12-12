@@ -21,6 +21,7 @@ const CINE_YARD := Vector3(2.6, 1.6, 11.2)
 const CINE_PORCH := Vector3(-0.85, 1.15, 4.25)
 const H_END := 30.75                                   ## the hour the time-lapse ends on
 const FADE_RATE := 1.7
+const DAY_LAPSE := 4.0                                 ## seconds the sky takes from the morning to the next afternoon
 
 var inn: Node3D
 var guests: Guests
@@ -37,6 +38,7 @@ var _cam: Camera3D
 var _bulbs: Array = []               ## [material, emission energy] of the string lights, for the power cut
 var _fade_to := 0.0
 var _force := -1.0
+var _day_lapse := {}                 ## the day going by after the morning ledger (next_night), empty when none
 
 
 func _ready() -> void:
@@ -161,6 +163,8 @@ func _process(dt: float) -> void:
 	_update_sign(dt)
 	if cine:
 		_cine_update(dt)
+	elif _day_lapse:
+		_day_lapse_update(dt)
 	var n: Dictionary = GameState.n
 	if not n.get("planned", false) or n.get("over", false) or not n.get("live", false):
 		_update_drift(dt)
@@ -410,6 +414,9 @@ func end_night(bed: bool) -> void:
 	var n: Dictionary = GameState.n
 	if cine or n.get("morningDone", false) or not n.get("planned", false):
 		return
+	if _day_lapse:   # in bed straight after waking: the night's time-lapse starts from the live hour, not the passing day
+		_day_lapse = {}
+		NightClock.hold = -1.0
 	n.over = true
 	n.convoOn = true
 	n.ending = true
@@ -453,6 +460,7 @@ func end_cine() -> void:
 	_fade.color.a = 0.0
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
+	_day_lapse = {}
 	_hands_visible(true)
 	for h in get_tree().get_nodes_in_group("hud"):
 		h.visible = true
@@ -554,9 +562,24 @@ func _morning_shop() -> void:
 ## 1.0 nextNight(): the next night starts from the morning screen.
 func next_night() -> void:
 	morning.close()
+	var h0 := NightClock.sky_hour()   # the dawn the ledger was shown over
 	GameState.g.night += 1
 	GameState.save_game()
 	start_night(true)
+	_day_lapse = {"t": 0.0, "h0": h0 - 24.0 if h0 >= 24.0 else h0}
+	NightClock.hold = _day_lapse.h0   # this very frame too: no flash of the afternoon
+
+
+## The sun crosses from the morning to the new afternoon in DAY_LAPSE seconds, so it never jumps from east to west.
+## It eases onto the live hour (the afternoon clock keeps running underneath), then lets go.
+func _day_lapse_update(dt: float) -> void:
+	_day_lapse.t += dt
+	var k := _ease(minf(1.0, float(_day_lapse.t) / DAY_LAPSE))
+	NightClock.hold = -1.0
+	if k < 1.0:
+		NightClock.hold = lerpf(_day_lapse.h0, NightClock.sky_hour(), k)
+	else:
+		_day_lapse = {}
 
 
 ## `-- --inn --night-shots <existing dir>`: the door sign closed and open, a blizzard night over the yard, dawn from the porch,

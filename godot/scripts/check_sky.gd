@@ -21,6 +21,11 @@ func run(host: Node) -> String:
 	NightClock.tick(NightClock.DAY_HOUR)
 	if absf(float(GameState.n.day) - (start + 1.0)) > 0.01:
 		return "closed: 40 s should be one hour of afternoon (%.2f -> %.2f)" % [start, GameState.n.day]
+	GameState.n.over = true   # in bed early (night_flow sleep): the afternoon stops with the night
+	NightClock.tick(NightClock.DAY_HOUR)
+	if absf(float(GameState.n.day) - (start + 1.0)) > 0.01:
+		return "the afternoon kept running after the night ended (%.2f)" % GameState.n.day
+	GameState.n.over = false
 	GameState.n.open = true
 	NightClock.tick(NightClock.DUSK_HOUR * 10.0)
 	if float(GameState.n.day) != 20.0 or float(GameState.n.time) != 0.0:
@@ -29,6 +34,9 @@ func run(host: Node) -> String:
 	var dusk := NightSky.sky_colors(18.6)
 	var mid := NightSky.sky_colors(25.5)
 	var dawn := NightSky.sky_colors(30.0)
+	# 2.0: a morning hour (the day going by after the ledger) blends from 9 AM's keys into 2 PM's, with no jump at either end
+	if not NightSky.sky_colors(7.0)[1].is_equal_approx(NightSky.sky_colors(31.0)[1]) or not NightSky.sky_colors(13.999)[0].is_equal_approx(NightSky.sky_colors(14.0)[0]):
+		return "morning sky colours should wrap onto the dawn and the 2 PM keys"
 	if mid[0].get_luminance() > 0.01 or dawn[1].r < dawn[1].b or dusk[1].get_luminance() < mid[1].get_luminance():
 		return "sky colours by the hour look wrong (dusk %s, midnight %s, dawn %s)" % [dusk, mid, dawn]
 	# 2.0 render look on top of 1.0's light: contact shade, bounce, lamp haze and split moon shadows are on; pines get the needle shader

@@ -233,8 +233,14 @@ func _nights(host: Node) -> String:
 	# ---- the next night from the button
 	_nf.morning.buttons[0].pressed.emit()
 	await _frames()
-	if GameState.g.night != 6 or GameState.n.get("morningDone", false) or NightClock.hold >= 0.0 or not _player.cam.current or _nf.morning.visible:
-		return "the morning's button did not start night 6 cleanly (hold %s, current %s)" % [NightClock.hold, _player.cam.current]
+	if GameState.g.night != 6 or GameState.n.get("morningDone", false) or not _player.cam.current or _nf.morning.visible:
+		return "the morning's button did not start night 6 cleanly (current %s)" % _player.cam.current
+	# the day goes by: the sky starts from the morning it left (not a jump to the afternoon), then hands back to the clock
+	if NightClock.hold < 6.0 or NightClock.hold > 9.0:
+		return "the day after the ledger should start from the morning (hour %s)" % NightClock.hold
+	await get_tree().create_timer(_nf.DAY_LAPSE + 0.5).timeout
+	if NightClock.hold >= 0.0 or absf(NightClock.sky_hour() - float(GameState.n.day)) > 0.01:
+		return "the day's time-lapse did not hand back to the clock (hold %s, hour %.2f, day %.2f)" % [NightClock.hold, NightClock.sky_hour(), GameState.n.day]
 	print("night flow check ok: 3 nights, %d coins, %d reviews, plan for night %d is %s" % [GameState.g.coins, GameState.g.reviews.size(), GameState.g.plan.night, GameState.g.plan.event])
 	return ""
 
