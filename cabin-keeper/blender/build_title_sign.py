@@ -1,6 +1,6 @@
 """
 The title screen's Continue sign for Godot 2.0 (godot/ui/sign_btn.gd): two pine planks on back battens, hung from two iron
-chains under the CABIN KEEPER logo, a cap of snow along the top and a few icicles under it, like the logo's own snow.
+chains under the CABIN KEEPER logo, a cap of snow along the top. No icicles (Kevin, 2026-12-12).
 
   blender.exe -b --factory-startup --python build_title_sign.py -- <out_dir> [--preview <preview_dir>]
 
@@ -36,7 +36,6 @@ IRON = mat('SignIron', 0x2B2826, .55)
 bsdf = IRON.node_tree.nodes.get('Principled BSDF')
 if bsdf: bsdf.inputs['Metallic'].default_value = .6
 SNOW = mat('SignSnow', 0xF2F5FA, .9)
-ICE = mat('SignIce', 0xD6E6F2, .15)
 
 W, T = 1.24, .05                 # board width, plank thickness
 TOP, GAP, PH = -.37, .007, .19   # top of the board (the chains' top ends are z 0), gap between planks, plank height
@@ -111,10 +110,6 @@ for v in bm.verts:
     v.co.y = max(min(v.co.y, T / 2 + .006), -T / 2 - .012)
 bm.to_mesh(snow.data); bm.free()
 parts.append(snow)
-# a few icicles under the bottom plank, longest where the snow is deepest
-for x, ln in ((-.47, .05), (-.31, .028), (-.12, .065), (.05, .038), (.22, .055), (.4, .03), (.53, .02)):
-    x += rng.uniform(-.01, .01)
-    parts.append(cone('Icicle', .009, .0005, ln, (x, -T / 2 + .012, low - ln / 2 + .002), ICE, verts=6, rot=(rng.uniform(-.05, .05), rng.uniform(-.06, .06), 0)))
 
 
 # textures: box-mapped UVs in metres over the recipe's tile, faces along y take (x, z), along x (y, z), up/down (x, y)
