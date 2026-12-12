@@ -145,7 +145,8 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	if not visible:
 		return
 	var crouch := float(player.crouch)
-	position = Vector3(0, -crouch * 0.18, _back())
+	var sink: Variant = player.get("sink")   # in deep snow the legs stand down the trench (Player._deep); a driver or sitter has none
+	position = Vector3(0, -crouch * 0.18 - (float(sink) if sink != null else 0.0), _back())
 	var walking: bool = moving.length() > 0.05 and player.is_on_floor()
 	_v = move_toward(_v, speed * minf(1.0, moving.length()) if walking else 0.0, dt * 8.0)
 	if moving.length() > 0.05:   # the legs face the way you walk; backing up they step backwards

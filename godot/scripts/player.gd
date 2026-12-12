@@ -126,7 +126,7 @@ func _physics_process(dt: float) -> void:
 		_shape.position.y = h * 0.5
 	var dir := Vector2.ZERO if GameState.ui_open else Input.get_vector("left", "right", "forward", "back")
 	var running := Input.is_physical_key_pressed(KEY_SHIFT) and crouch < 0.4
-	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
+	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * _deep(dt) * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
 	rotation.x = 0.0   # the body only ever turns about the vertical: a stray pitch or roll (look_at, a car's tilt) made W walk at an angle
 	rotation.z = 0.0
 	var v := Basis(Vector3.UP, rotation.y) * Vector3(dir.x, 0, dir.y).limit_length(1.0) * speed
@@ -153,6 +153,8 @@ func _physics_process(dt: float) -> void:
 var _lmb_down := false
 var qa_clicks := 0   ## left-click interactions done, for tools/qa_click.gd
 var _snow: Node = null
+var sink := 0.0                 ## how deep the legs stand in the yard's deep snow: the eye and the body drop by it (KeeperBody)
+var _plough_at := Vector2.INF   ## where the trench was last ploughed to
 ## 1.0 `sink`: wading through deep snow on the porch and path slows you by up to 42%.
 func _wade() -> float:
 	if _snow == null or not is_instance_valid(_snow):
@@ -162,6 +164,31 @@ func _wade() -> float:
 	var at: Vector3 = _snow.to_local(global_position)
 	var lv: float = _snow.lvl_at(at.x, at.z)
 	return 1.0 - 0.42 * lv if lv > 0.25 else 1.0
+
+
+## Super deep snow (2.0): on the dunes, drift heaps and banks round the inn, the road's berms and the town's drifts
+## (SnowTrails.is_deep) the keeper's legs drag a channel between deep post-holes (KeeperPrints at each footfall) and sink
+## into them, slowed a little in fresh snow and not at all down a trail already made. Everywhere else: boot prints.
+func _deep(dt: float) -> float:
+	var tr := SnowTrails.inst
+	var deep := false
+	if tr and is_on_floor():
+		var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.3, global_position + Vector3.DOWN * 0.3)
+		q.exclude = [get_rid()]
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			deep = SnowTrails.is_deep(String(hit.collider.name))
+	sink = lerpf(sink, SnowTrails.WADE - 0.03 if deep else 0.0, 1.0 - pow(0.002, dt))
+	if not deep:
+		_plough_at = Vector2.INF
+		return 1.0
+	var at := Vector2(global_position.x, global_position.z)
+	var fresh := tr.depth_at(at.x, at.y) > -0.12
+	if _plough_at == Vector2.INF or at.distance_to(_plough_at) > 0.08:
+		var fwd := Vector2(velocity.x, velocity.z).normalized() * 0.1   # a little ahead: the shins push into the snow before the eye gets there
+		tr.plough(at if _plough_at == Vector2.INF else _plough_at, at + fwd)   # the drag between the post-holes
+		_plough_at = at
+	return 0.84 if fresh else 1.0
 
 
 ## Stuck inside something (a prop spawned on top of you, a crate put down at your feet): pressing a direction for a second
@@ -210,7 +237,7 @@ func _camera(dt: float, walking: bool) -> void:
 	if walking:
 		eye_now = EYE - crouch * CROUCH_DROP
 	_step_ease *= pow(0.0005, dt)
-	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b, 0)
+	cam.position = Vector3(cos(bob * 0.5) * 0.02 * b, eye_now + _step_ease + sin(bob) * 0.035 * b - sink, 0)
 	if _blend.is_empty():
 		if cam.rotation.y != 0.0 or cam.rotation.z != 0.0:
 			cam.rotation = Vector3(cam.rotation.x, 0.0, 0.0)   # the camera only ever pitches on the body; a yaw left on it turned WASD round
