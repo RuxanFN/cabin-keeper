@@ -47,32 +47,19 @@ func run(host: Node) -> String:
 	return why
 
 
-## The procedural engine (engine_synth.gd), rendered offline: it makes sound, has no offset or broken samples, and
-## pulling hard is louder than idling.
+## The engine (engine_synth.gd): every baked rev loop loads, and the blend between them keeps its power at any revs.
 func _engine_voice() -> String:
-	var e := EngineSynth.new()
-	e.on = 1.0
-	var lv := []
-	for c in [[0.12, 0.0], [0.8, 1.0]]:
-		e.rpm = c[0]
-		e.thr = c[1]
-		e.render(4000)   # let the controls settle
-		var b := e.render(11025)
-		var sq := 0.0
-		var dc := 0.0
-		for v in b:
-			if is_nan(v):
-				e.free()
-				return "engine synth: NaN sample"
-			sq += v * v
-			dc += v
-		if absf(dc / b.size()) > 0.05:
-			e.free()
-			return "engine synth: offset %.3f" % (dc / b.size())
-		lv.append(sqrt(sq / b.size()))
-	e.free()
-	if lv[0] < 0.02 or lv[1] < lv[0] * 1.2:
-		return "engine synth: idle %.3f, pulling %.3f" % lv
+	for r in EngineSynth.RPM:
+		for l in ["on", "off"]:
+			var st := load(EngineSynth.SND + "eng_%d_%s.wav" % [int(r), l]) as AudioStreamWAV
+			if st == null or st.get_length() < 1.0:
+				return "engine: loop eng_%d_%s missing" % [int(r), l]
+	for real in [800.0, 1000.0, 2500.0, 4800.0, 5200.0, 6000.0]:
+		var p := 0.0
+		for w in EngineSynth.weights(real):
+			p += w * w
+		if absf(p - 1.0) > 0.01:
+			return "engine: blend at %d rpm has power %.2f" % [int(real), p]
 	return ""
 
 
