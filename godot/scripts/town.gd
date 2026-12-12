@@ -68,6 +68,8 @@ func _dress() -> void:
 	_water()
 	_trees()
 	_solids()
+	add_child(TownNav.new())    # the townsfolk's walkable ground, baked (town_nav.gd)
+	add_child(TownLife.new())   # the townsfolk (town_life.gd)
 	for l in layout.get("lamps", []):
 		var lamp := LAMP.instantiate()
 		lamp.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.15, float(l.z)))
