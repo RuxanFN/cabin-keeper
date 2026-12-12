@@ -42,6 +42,13 @@ func run(host: Node, _player: Node3D) -> String:
 	Sfx.step(Vector3(0, 0, 1.0))
 	if not Sfx.played.has("step_in") and not Sfx.played.has("step_out") and not Sfx.played.has("step_boards"):
 		return "audio: a step made no sound call"
+	if int(Sfx.index.get("step_out", 0)) < 5 or int(Sfx.index.get("step_deep", 0)) < 5:   # the recorded snow (bake_snow_steps.py)
+		return "audio: snow steps not baked: %s / %s" % [Sfx.index.get("step_out"), Sfx.index.get("step_deep")]
+	for i in 20:
+		var was = Sfx._last_pick.get("step_out", -1)
+		Sfx.play("step_out", null, 0.0)
+		if Sfx._last_pick["step_out"] == was:
+			return "audio: the same snow step played twice running"
 	Sfx.voice(300.0)
 	if not Sfx.played.has("blip"):
 		return "audio: voice blip missing"

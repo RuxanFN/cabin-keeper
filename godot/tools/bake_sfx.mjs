@@ -34,8 +34,7 @@ const LIST = [
   ['plop', 3, .6, S => S.SFX.plop()], ['bubble', 5, .5, S => S.SFX.bubble()], ['ladle', 2, .8, S => S.SFX.ladle()],
   ['sip', 1, 1.3, S => S.SFX.sip()], ['gift', 1, 2.6, S => S.SFX.gift()], ['nail', 2, 1.4, S => S.SFX.nail()],
   ['step_in', 4, .7, S => S.SFX.step(false, false)],
-  ['step_out', 4, .8, S => S.SFX.step(true, false), () => { PX.x = 8; PX.z = 12; state.snow = .1; }],
-  ['step_deep', 3, .9, S => S.SFX.step(true, false), () => { PX.x = 8; PX.z = 12; state.snow = .4; }],
+  // step_out and step_deep are real recordings now: tools/bake_snow_steps.py
   ['step_boards', 3, .7, S => S.SFX.step(true, false), () => { PX.x = 0; PX.z = 4; state.snow = 0; }],
   ['step_dock', 3, .8, S => S.SFX.step(true, false), () => { PX.x = 20; PX.z = 0; state.snow = 0; }],
   ['serve', 1, 2, S => S.SFX.serve()], ['coins', 2, 3.5, S => S.SFX.coins()], ['jump', 2, .6, S => S.SFX.jump()],
