@@ -27,6 +27,10 @@ func _ready() -> void:
 	get_tree().root.add_child(cam)
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		c.visible = false   # no HUD or tutorial card in the shots
+	if OS.get_cmdline_user_args().has("--prints-walk"):
+		await _prints_walk(inn, player)
+		get_tree().quit()
+		return
 	await _shot("yard_wide", Vector3(6, 3.5, 10), Vector3(-6, 0, -2))
 	await _shot("yard_low", Vector3(0.5, 1.0, 9), Vector3(-6, 0, 2))
 	await _shot("woods_hills", Vector3(0, 2.2, 14), Vector3(-20, 0, 22))
@@ -96,3 +100,29 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(dir.path_join("wade_legs.png"))
 	get_tree().quit()
+
+
+## The keeper walks up the drive, through the gate, to the porch, then round the cabin's side; where does each footfall print?
+func _prints_walk(inn: Node3D, player: CharacterBody3D) -> void:
+	var kp: Node = get_tree().root.find_child("KeeperPrints", true, false)
+	var route := [Vector3(3.2, 0, 18), Vector3(2.5, 0, 12.5), Vector3(2.4, 0, 9.5), Vector3(2.4, 0, 6.2), Vector3(5.5, 0, 6.5), Vector3(6.2, 0, 1), Vector3(6.0, 0, -4.5)]
+	player.global_position = inn.to_global(route[0]) + Vector3.UP * 0.5
+	await get_tree().create_timer(0.5).timeout
+	for i in range(1, route.size()):
+		var b: Vector3 = inn.to_global(route[i])
+		for f in 500:
+			var to := Vector3(b.x - player.global_position.x, 0, b.z - player.global_position.z)
+			if to.length() < 0.2:
+				break
+			player.look_at(player.global_position + to)
+			Input.action_press("forward")
+			await get_tree().physics_frame
+		Input.action_release("forward")
+		var l := inn.to_local(player.global_position)
+		var tr := SnowTrails.inst
+		var gy := tr.ground_at(player.global_position.x, player.global_position.z)
+		print("leg %d at %s placed %s sink %.2f ground %.3f keeper y %.3f snow %s" % [i, l, kp.get("placed") if kp else "?", float(player.get("sink")), gy, player.global_position.y, tr.is_snow(player.global_position)])
+	await _shot("pw_drive", Vector3(5.5, 1.8, 15.5), Vector3(2.8, 0, 12.5), 4)
+	await _shot("pw_path", Vector3(4.5, 1.6, 10.5), Vector3(2.4, 0, 7.5), 4)
+	await get_tree().create_timer(60.0).timeout   # a minute later: still there?
+	await _shot("pw_path_later", Vector3(4.5, 1.6, 10.5), Vector3(2.4, 0, 7.5), 4)

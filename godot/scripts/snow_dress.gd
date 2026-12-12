@@ -399,7 +399,7 @@ func _tracks(night: int) -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9001 + night * 31
-	tr.ahead = SnowTrails.FILL * 6.0   # old enough to have softened, young enough to last the evening
+	tr.ahead = SnowTrails.FILL * 1.5   # old enough to have softened, young enough to last the evening
 	# the fox: one neat line, each hind foot in its fore print, a gentle wander
 	var p := Vector2(-15.0, rng.randf_range(-8.0, 9.0))
 	var head := rng.randf_range(-0.4, 0.4)

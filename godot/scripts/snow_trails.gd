@@ -25,7 +25,7 @@ extends Node3D
 const TILE := 25.6
 const RES := 1024
 const CHUNK := 256
-const FILL := 120.0             ## seconds of snow clock for a trail to fill back in (the article's two minutes)
+const FILL := 600.0             ## seconds of snow clock for a trail to fill back in (Kevin: prints vanished before you looked back; ~4 min on a steady night)
 const CELL := 0.25              ## ground map spacing, metres
 const GT := 64                  ## ground tile side in cells (16 m)
 const WIN := 5                  ## the shaders' window: WIN x WIN tiles centred on the camera's tile (80 m)
