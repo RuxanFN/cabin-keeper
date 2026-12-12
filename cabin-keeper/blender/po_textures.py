@@ -301,6 +301,18 @@ SPECS = {
     'BakeBead': (paint, dict(col=0xC98490, under=0xD8D2C4, seed=137, chips=0.004, grime=.3, chalk=.25, vertical=True), .8, 1.0),
     'BakeBrick': (concrete, dict(seed=138, col=0x9A4A34), .5, 1.4),
     'BakeChalk': (hardboard, dict(col=0x2B2E2C, seed=139, fibre=.4, scuff=.8), .8, .8),
+    # the grocery (town_map.py grocery_bld): mustard clapboard, green trim, oak and sage plaster inside
+    'GroSiding': (paint, dict(col=0xD8B76A, under=0xC9C3B4, seed=150, chips=0.009, grime=.45), 1.4, 1.4),
+    'GroTrim': (paint, dict(col=0x3E6A48, under=0xD8D2C4, seed=151, chips=0.012, grime=.4, chalk=.4, vertical=True), .9, 1.2),
+    'GroSash': (paint, dict(col=0xF2ECDC, under=0xA8A296, seed=152, chips=0.008, grime=.35), .6, 1.0),
+    'GroDoor': (wood, dict(seed=153, col=0x2F5A3C, grey=0.0), .5, 1.4),
+    'GroOak': (wood, dict(seed=154, col=0x6E4A30, grey=0.0), .7, 1.4),
+    'GroTop': (wood, dict(seed=155, col=0x8A6038, grey=0.0), .7, 1.4),
+    'GroShelf': (wood, dict(seed=156, col=0x8E6A44, grey=.05), .7, 1.4),
+    'GroBeam': (wood, dict(seed=157, col=0x5A3C26, grey=.05), .9, 1.6),
+    'GroWall': (paint, dict(col=0xC9D2B4, under=0xC9C3B4, seed=158, chips=0.003, grime=.3, chalk=.2), 1.2, 1.0),
+    'GroBead': (paint, dict(col=0xEDE6D2, under=0xD8D2C4, seed=159, chips=0.004, grime=.3, chalk=.25, vertical=True), .8, 1.0),
+    'GroChalk': (hardboard, dict(col=0x2B2E2C, seed=160, fibre=.4, scuff=.8), .8, .8),
 }
 
 

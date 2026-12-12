@@ -7,11 +7,36 @@
 script = ExtResource("1")
 title = "Grocery"
 kind = "grocery"
+counter = Vector3(0.4, 0.35, -4.4)
 
 [node name="Model" parent="." instance=ExtResource("2")]
 
 [node name="Light" type="OmniLight3D" parent="."]
-position = Vector3(0, 2.8, -2.5)
-light_color = Color(1, 0.82, 0.6, 1)
-light_energy = 1.5
-omni_range = 7.0
+position = Vector3(-1.6, 2.4, -1.4)
+light_color = Color(1, 0.88, 0.7, 1)
+light_energy = 1.2
+omni_range = 5.0
+
+[node name="Light2" type="OmniLight3D" parent="."]
+position = Vector3(1.6, 2.4, -1.4)
+light_color = Color(1, 0.88, 0.7, 1)
+light_energy = 1.2
+omni_range = 5.0
+
+[node name="Light3" type="OmniLight3D" parent="."]
+position = Vector3(-1.6, 2.4, -3.4)
+light_color = Color(1, 0.88, 0.7, 1)
+light_energy = 1.1
+omni_range = 5.0
+
+[node name="Light4" type="OmniLight3D" parent="."]
+position = Vector3(1.6, 2.4, -3.4)
+light_color = Color(1, 0.88, 0.7, 1)
+light_energy = 1.1
+omni_range = 5.0
+
+[node name="Light5" type="OmniLight3D" parent="."]
+position = Vector3(0.4, 2.4, -5.8)
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 1.1
+omni_range = 4.5

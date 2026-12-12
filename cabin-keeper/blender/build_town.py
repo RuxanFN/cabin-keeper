@@ -26,6 +26,54 @@ ns = {'__file__': os.path.join(HERE, 'build_models.py')}
 exec(compile(helpers.replace("ARGS = sys.argv", "ARGS = []  # overridden below\n_ignored = sys.argv"), ns['__file__'], 'exec'), ns)
 globals().update({k: v for k, v in ns.items() if not k.startswith('__')})
 
+# Faster part helpers, for the town only (its thousands of parts made every bpy.ops call crawl: each one walks the whole
+# scene, so a build took 27-40 min). Same meshes, checked against the operator versions (positions, normals, UVs,
+# materials); they build the mesh data directly and skip the scene refreshes. Other build scripts keep build_models.py's.
+import bmesh
+from mathutils import Matrix
+def select_only(o):
+    for s_ in bpy.context.selected_objects: s_.select_set(False)
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+def _world(o):   # matrix_world from the transforms themselves, so nothing waits on a depsgraph update
+    return (_world(o.parent) @ o.matrix_parent_inverse if o.parent else Matrix()) @ o.matrix_basis
+def parent_keep(child, parent):
+    mw = _world(child)
+    child.parent = parent
+    child.matrix_basis = (_world(parent) @ child.matrix_parent_inverse).inverted() @ mw
+def finish(o, name, m, smooth=False):
+    o.name = name
+    if m:
+        o.data.materials.clear()
+        o.data.materials.append(m)
+    R = o.matrix_basis.to_3x3()   # transform_apply(rotation, scale) without the operator
+    o.data.transform(R.to_4x4())
+    if R.determinant() < 0: o.data.flip_normals()
+    o.rotation_euler = (0, 0, 0); o.scale = (1, 1, 1)
+    if smooth: o.data.shade_smooth()
+    else: o.data.shade_flat()
+    select_only(o)
+    return o
+def _prim(base, make, loc, rot):
+    me = bpy.data.meshes.new(base); bm = bmesh.new(); bm.loops.layers.uv.new('UVMap')
+    make(bm); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(base, me); coll().objects.link(o)
+    o.location = loc; o.rotation_euler = rot
+    return o
+def ico(name, r, loc, m, scale=(1, 1, 1), sub=2, rot=(0, 0, 0)):
+    o = _prim('Icosphere', lambda bm: bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r, calc_uvs=True), loc, rot); o.scale = scale
+    return finish(o, name, m)
+def cone(name, r1, r2, depth, loc, m, verts=8, rot=(0, 0, 0)):
+    return finish(_prim('Cone', lambda bm: bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=verts, radius1=r1, radius2=r2, depth=depth, calc_uvs=True), loc, rot), name, m)
+def box(name, size, loc, m, rot=(0, 0, 0), bevel=0.0):
+    o = _prim('Cube', lambda bm: bmesh.ops.create_cube(bm, size=1, calc_uvs=True), loc, rot); o.scale = size
+    finish(o, name, m)
+    if bevel:
+        mod = o.modifiers.new('bevel', 'BEVEL'); mod.width = bevel; mod.segments = 2
+        select_only(o); bpy.ops.object.modifier_apply(modifier=mod.name); o.data.shade_flat()
+    return o
+for _k in ('select_only', 'parent_keep', 'finish', 'ico', 'cone', 'box'): ns[_k] = globals()[_k]   # torus, blob, empty and the rest use them too
+
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = ARGS[0] if ARGS else os.path.join(HERE, '..', 'assets')
 PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
@@ -205,7 +253,7 @@ GAPS = ((0.9, 7.3),)
 GROUND_GAP = (-2.4, 10.0)   # the snow boxes beyond the sidewalk leave room for the lane's own walks as it bends (town_map.py's ground fills it)
 def in_gap(px, m=0.0): return any(a - m < px < b + m for a, b in GAPS)
 def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
-PK, PK_TAPER = 3.4, 4.0   # a parking lane each side (Christian: widen the street for the angled bays, don't paint them into the lanes)
+PK, PK_TAPER = 5.2, 4.0   # a parking lane each side (Christian: widen the street for the angled bays, don't paint them into the lanes; 3.4 left cars poking into the lane)
 def ke(px):   # |y| of the kerb face at street x: the lanes' 3.2 plus the parking lane, narrowing to 3.2 over the last PK_TAPER m of each end
     e = float(np.clip(min(px + L / 2, L / 2 - px) / PK_TAPER, 0, 1)); return 3.2 + PK * e * e * (3 - 2 * e)
 def crown(px, py):   # the road's top at street (x, Blender y): 5 cm crown over the lanes, the parking lane flat, a gutter channel at each kerb
@@ -1109,10 +1157,6 @@ build_shop('Town_shop', 70, 'Shop', 0x4F6B5A, 0xB0413A, parcel)
 # Three shops on the square's north side, each the general store's build in its own colours, with a carved emblem on the
 # sign and the shop's name written beside it by the game (SignText). Their interiors are the same shelves and counter.
 INK = mat('SignInk', 0x2A2220, .6)
-def apple(x, y, z, sh, AWN):
-    put(ico('EmblemApple', .15, (x, y, z - .02), mat('AppleRed', 0xB8322E, .5), scale=(1, .35, .92), sub=2), sh)
-    put(box('EmblemStem', (.025, .03, .09), (x + .01, y - .01, z + .14), INK), sh)
-    put(box('EmblemLeaf', (.11, .03, .05), (x + .07, y - .01, z + .15), mat('LeafGreen', 0x4E7A4F, .6), rot=(0, math.radians(-25), 0)), sh)
 def hammer(x, y, z, sh, AWN):
     a = math.radians(-35)
     put(box('EmblemHandle', (.045, .03, .42), (x, y, z), mat('HandleWood', 0xC89B62, .7), rot=(0, a, 0)), sh)
@@ -1125,8 +1169,6 @@ def shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope
     """What makes each Maplewood shop its own (Christian: more detail and personality, each recognizable): every one gets
     lap siding, a stone foundation, a stone chimney, snow rolled over the eaves and ridge, a stone door step and corner
     downpipes. Then by `style`:
-      grocery   a tall false front over the gable with a cornice and wreath, one green awning the width of the shop,
-                produce stands of apples, oranges and cabbages under it, a bushel basket, a side lantern
       hardware  barge boards and eave brackets, a gable wreath, a door lantern, window boxes, a hanging hammer sign, an
                 open lumber lean-to on its west side, snow shovels on a wall rack, a barrel of handles, a bench, a chalk board
       records   the same gable trim, a big vinyl record hung at the corner with a glowing label, a neon edge round the
@@ -1167,46 +1209,6 @@ def shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope
     put(blob('RidgeSnow', [{'co': (x, (.15 if style == 'grocery' else -.3) + k * .5, H + RISE + .2), 'r': .13 + .02 * (k % 2), 'size': (1.6, 2.0, .7)} for k in range(12)], SNOW, res=.035, ratio=.5), sh)
     cxr = 1.5
     chimney(sh, x + cxr, SD * .65, H + RISE - math.tan(slope) * (cxr + .35), H + RISE + .75, seed=int(x))
-    if style == 'grocery':
-        # the false front: a square parapet over the gable, a cornice with snow, the wreath on it
-        put(box('FalseFront', (SW + .1, .22, 1.7), (x, .06, H + .85), mat(p + 'Siding', siding, .8)), sh)
-        put(box('Cornice', (SW + .4, .4, .14), (x, .02, H + 1.75), TRIM, bevel=.02), sh)
-        put(box('CorniceBase', (SW + .2, .3, .08), (x, .02, H + 1.64), TIMBER), sh)
-        for sx in (-1, 1): put(box('Pilaster', (.18, .1, 1.7 + H), (x + sx * (half - .02), -.05, (1.7 + H) / 2), TRIM), sh)
-        put(blob('CorniceSnow', [{'co': (x - half + .3 + k * .55, .02, H + 1.84), 'r': .1 + .02 * (k % 3), 'size': (2.0, 1.8, .6)} for k in range(11)], SNOW, res=.03, ratio=.5), sh)
-        wreath(sh, x, -.12, H + 1.2, r=.18)
-        # one awning the width of the shop: stripes, a valance, an iron rail and snow on top
-        A, B_ = Mesher(), Mesher(); n_ = 12; ang = math.radians(28)
-        for k in range(n_):
-            cx = x - half + (k + .5) * SW / n_
-            Q = A if k % 2 == 0 else B_
-            Q.box((cx, -.5, 2.55), (SW / n_ + .005, 1.05, .03), rot=(ang, 0, 0))
-            Q.box((cx, -.98, 2.22), (SW / n_ + .005, .02, .16))
-        A.out('Awning', AWN, sh); B_.out('AwningStripe', TRIM, sh)
-        put(box('AwningRail', (SW, .04, .04), (x, -.98, 2.31), IRONK), sh)
-        put(box('AwningSnow', (SW - .12, .95, .05), (x, -.5 - .045 * math.sin(ang), 2.55 + .045 * math.cos(ang)), SNOW, rot=(ang, 0, 0)), sh)   # a sheet on the slope
-        put(blob('AwningSnowEdge', [{'co': (x - half + .2 + k * .4, -.5 - .47 * math.cos(ang), 2.55 - .47 * math.sin(ang) + .05), 'r': .06 + .015 * (k % 3), 'size': (2.2, 1.2, .9)} for k in range(15)], SNOW, res=.025, ratio=.5), sh)
-        lantern(sh, x - half - .02, .6, 2.5, out=-2)
-        # produce stands under the awning: slanted crate tables of apples, oranges and cabbages, and a bushel basket
-        C, fruit = Mesher(), {'apple': [], 'orange': [], 'cabbage': []}
-        rr2 = _r.Random(int(x))
-        for sx in (-1, 1):
-            cx0 = x + sx * (WX0 + WX1) / 2
-            C.box((cx0, -.55, .4), (1.5, .6, .04), rot=(-.25, 0, 0))
-            for lx in (-.65, .65):
-                for ly in (-.25, .2): C.box((cx0 + lx, -.55 + ly, .2 + (ly > 0) * .06), (.05, .05, .4 + (ly > 0) * .12))
-            for j, kind in enumerate(('apple', 'orange' if sx < 0 else 'cabbage')):
-                ccx = cx0 + (j - .5) * .72; zb = .5 - (-.55 + .55) * .25
-                crate(C, ccx, -.56, zb + .08, w=.66, d=.5, h=.16)
-                for q in range(14):
-                    fy = rr2.uniform(-.17, .17)
-                    fruit[kind].append((ccx + rr2.uniform(-.25, .25), -.56 + fy, zb + .14 - fy * .25 + rr2.uniform(0, .03)))
-        C.out('ProduceStand', mat('CrateWood', 0xA77A4E, .8), sh)
-        for kind, m, r in (('apple', mat('AppleRed', 0xB8322E, .5), .045), ('orange', mat('Orange', 0xE08A2E, .55), .045), ('cabbage', mat('Cabbage', 0x7FA35A, .7), .07)):
-            if fruit[kind]: put(blob(kind.title() + 's', [{'co': q, 'r': r} for q in fruit[kind]], m, res=.012, ratio=.6), sh)
-        put(cone('Bushel', .2, .26, .32, (x + 2.75, -1.2, .16), mat('Basket', 0xC79A5C, .8), verts=12), sh)
-        put(blob('BushelApples', [{'co': (x + 2.75 + rr2.uniform(-.12, .12), -1.2 + rr2.uniform(-.12, .12), .33), 'r': .05} for _ in range(9)], mat('AppleRed', 0xB8322E, .5), res=.012, ratio=.6), sh)
-        return
     wreath(sh, x, -.18, H + .88, r=.17)
     lantern(sh, x, -.02, DH + .42)
     P = Mesher()   # window boxes with snowy shrubs
@@ -1254,7 +1256,7 @@ def shop_details(sh, x, p, SW, SD, H, T, DW, DH, WX0, WX1, WZ0, WZ1, RISE, slope
     open_box(KB, RB, _r.Random(9), bx + .9, by - .1, w=.46, d=.34, n=14)
     KB.out('RecordBoxes', mat('Carton%06X' % 0xC9A46A, 0xC9A46A, .8), sh)
     for c, m_ in RB.items(): m_.out('Sleeves', mat('Cover%06X' % c, c, .7), sh)
-build_shop('Town_grocery', 120, 'Grocery', 0xD8B76A, 0x4E7A4F, apple, sign_w=3.0, ex=-1.15, style='grocery', sz=.33)
+# the grocery is walk-in now: town_map.py grocery_bld builds Town_grocery
 
 # ---------------------------------------------------------------- the town inn (for sale)
 # The bigger inn the keeper can buy one day: two storeys of barn-red siding with cream trim and green shutters, a

@@ -35,7 +35,7 @@ agent_height = 1.7
 agent_radius = 0.3
 agent_max_climb = 0.3
 agent_max_slope = 40.0
-filter_baking_aabb = AABB(-22, -1, -9, 44, 8, 26)
+filter_baking_aabb = AABB(-22, -1, -11, 44, 8, 30)
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -55,15 +55,15 @@ navigation_mesh = SubResource("navmesh")
 [node name="Street" parent="Nav" instance=ExtResource("2")]
 
 [node name="Inn" parent="Nav" instance=ExtResource("3")]
-position = Vector3(-9, 0.15, 14.7)
+position = Vector3(-9, 0.15, 16.5)
 rotation = Vector3(0, 3.14159, 0)
 
 [node name="Shop" parent="Nav" instance=ExtResource("4")]
-position = Vector3(5, 0.12, 9.2)
+position = Vector3(5, 0.12, 11.0)
 rotation = Vector3(0, 3.14159, 0)
 
 [node name="Player" parent="." instance=ExtResource("5")]
-position = Vector3(2, 0.3, 8.0)
+position = Vector3(2, 0.3, 9.8)
 rotation = Vector3(0, 0.8, 0)
 
 [node name="HUD" parent="." instance=ExtResource("6")]
