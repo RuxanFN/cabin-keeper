@@ -279,6 +279,8 @@ func _gas_views(w: World, cam: Camera3D) -> void:
 		"island": [gas.to_global(Vector3(o.x + 3, 2.6, 12)), gas.to_global(o + Vector3(0, -0.6, 0))],
 		"nozzle": [f + car.global_basis.z * 1.4 + car.global_basis.x * 0.9 + Vector3.UP * 0.4, f],
 		"air": [gas.to_global(Vector3(0, 18, 16)), gas.to_global(Vector3(0, 0, 2))],
+		"approach": [w.town.to_global(Vector3(-62, 1.6, 1.6)), w.town.to_global(Vector3(-30, 2.0, 9))],   # driving in off the mountain
+		"kerb": [gas.to_global(Vector3(-9, 1.2, 15.5)), gas.to_global(Vector3(-1, 0, 13))],   # the forecourt's edge on the road
 	}
 	for h in [13.0, 21.0]:
 		NightClock.hold = h

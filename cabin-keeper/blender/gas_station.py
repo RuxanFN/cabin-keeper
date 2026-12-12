@@ -14,7 +14,7 @@
 #
 # Origin: the middle of the house's front wall on the ground, front toward Blender -Y (Godot +Z) like the shops; town.gd
 # turns it to face the street. Local +X is the street's west (yaw pi). The forecourt is part of the model: a concrete slab
-# from the street's dropped kerb (build_town.py GAS_GAP) up to the house, its front edge on the kerb's back.
+# from the road's edge (build_town.py GAS_GAP; build_road.py leaves the berm out there) up to the house.
 # Markers for gas_station.gd: GasPumpA/B (the island under each pump), GasOutA/B (where the hose leaves the pump),
 # GasDialA_F/_B (each dial window, front and back), GasLight_* (lamps). Meshes named NoCol* get no collider (the hoses and
 # nozzles, which gas_station.gd moves while filling).
@@ -24,11 +24,11 @@ def _gas():
     r_ = _rg.Random(42)
     GX_, GZ_ = GAS_AT
     def wx_(lx): return GX_ - lx                      # town x of local x (the model is turned round)
-    def kerb_face(wx):                                 # town_map.py st_ke: |z| of the street's kerb face at town x
-        e = min(max(min(wx + 20.0, 20.0 - wx) / 4.0, 0.0), 1.0); return 3.2 + 3.4 * e * e * (3 - 2 * e)
-    def y_kb(lx): return kerb_face(wx_(lx)) + .2 - GZ_  # local y of the kerb's back edge (the slab's front)
+    def kerb_face(wx):                                 # build_road.py wR: the road's right edge (town z) at town x, its pull-in widening toward the street
+        e = min(max((wx + 20.0 + 34.0) / 24.0, 0.0), 1.0); return 2.8 + 3.2 * e * e * (3 - 2 * e)
+    def y_kb(lx): return kerb_face(wx_(lx)) + .15 - GZ_  # local y of the road's edge (the slab's front)
     LIFT = .12                                         # town.gd places the model .12 up
-    def kerb_top(wx): return .17 - (.17 - .03) * gas_drop(wx)   # build_town.py: the dropped kerb's top (town y)
+    def kerb_top(wx): return .02                      # the road's asphalt (town y ~0): the ramp starts flush with it
     def slab_h(lx, ly):                                # the forecourt's top, local z: up the ramp, then a gentle fall to the street
         d = ly - y_kb(lx); kt = kerb_top(wx_(lx))
         if d < 1.2: t = max(0.0, d) / 1.2; t = t * t * (3 - 2 * t); h = kt + (.15 - kt) * t
@@ -107,8 +107,8 @@ def _gas():
         skirt([v[i * ny] for i in range(nx)]); skirt([v[j] for j in range(ny)]); skirt([v[(nx - 1) * ny + j] for j in range(ny)])
         skirt([v[i * ny + ny - 1] for i in range(nx)])
         put(poly(name + 'Skirt', sv, sf, CONC), root)
-    slab_patch('GasForecourt', LX0, LX1, y_kb)                                  # the dropped kerb's width, from its back edge
-    WALK_OUT = 2.4                                                              # the street's sidewalk: kerb back + 2.4
+    slab_patch('GasForecourt', LX0, LX1, y_kb)                                  # GAS_GAP's width, from the road's edge
+    WALK_OUT = 0.0                                                              # no sidewalk out here: the aprons reach the road too
     slab_patch('GasForecourtE', LX0 - 1.2, LX0, lambda q: y_kb(q) + WALK_OUT)   # behind the sidewalk, wider: the bay's apron
     slab_patch('GasForecourtW', LX1, LX1 + .8, lambda q: y_kb(q) + WALK_OUT)    # and the pole sign's corner
     # expansion joints: dark sealed lines across and along the slab

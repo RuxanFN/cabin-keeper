@@ -251,14 +251,11 @@ def walk_strip(name, x, a_, b_, s, z1, m, parent, in_=.2, far=None):
 # ground, banks and gutter snow stop at this gap (street x, the lane's asphalt and kerbs).
 GAPS = ((0.9, 7.3),)
 GROUND_GAP = (-2.4, 10.0)   # the snow boxes beyond the sidewalk leave room for the lane's own walks as it bends (town_map.py's ground fills it)
-# Hollis Oil & Gas (gas_station.py) stands on the -Y side (Godot +Z) by the town's entrance: its forecourt meets the street
-# at a dropped kerb over GAS_GAP (street x), the sidewalk stops there. GAS_AT: the house's front-wall middle (town x, z).
-GAS_AT = (-12.5, 17.2)
-GAS_GAP = (-18.0, -3.4)   # clear of LampNear2 (street.tscn, x -2.75)
-def gas_drop(px):   # 0..1: how far the -Y kerb is dropped at street x (down to a 3 cm lip, eased over the gap's first metre)
-    e = min(px - GAS_GAP[0], GAS_GAP[1] - px)
-    if e <= 0: return 0.0
-    e = min(e / 1.0, 1.0); return e * e * (3 - 2 * e)
+# Hollis Oil & Gas (gas_station.py) stands outside town, on the road in (build_road.py's last straight), on the right (Godot
+# +Z) before the Maplewood Falls sign; its forecourt meets the road's edge across GAS_GAP (town x). GAS_AT: the house's
+# front-wall middle (town x, z). build_road.py GAS_PAD keeps the ground flat and the berm, trees and cabins off this lot.
+GAS_AT = (-33.5, 17.2)
+GAS_GAP = (-39.0, -24.4)
 def in_gap(px, m=0.0): return any(a - m < px < b + m for a, b in GAPS)
 def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
 PK, PK_TAPER = 5.2, 4.0   # a parking lane each side (Christian: widen the street for the angled bays, don't paint them into the lanes; 3.4 left cars poking into the lane)
@@ -329,15 +326,14 @@ for s in (-1, 1):
         prof = [(0, -.04), (0, .135), (.035, .17), (.2, .17), (.2, -.04)]   # out from the kerb face (ke)
         n = len(kv)
         for xx in (x0, x1):
-            k_ = 1 - (.17 - .03) / .17 * gas_drop(xx - x) if s < 0 else 1.0   # the gas station's dropped kerb: its tops come down to 3 cm
-            kv += [(xx, s * (ke(xx - x) + py), (pz * k_ if pz > 0 else pz) + dz) for py, pz in prof]
+            kv += [(xx, s * (ke(xx - x) + py), pz + dz) for py, pz in prof]
         m_ = len(prof)
         for q in range(m_ - 1):
             f_ = (n + q, n + q + 1, n + m_ + q + 1, n + m_ + q); kf.append(f_ if s > 0 else f_[::-1])
         e0, e1 = tuple(range(n, n + m_)), tuple(range(n + m_, n + 2 * m_))
         kf += [e0[::-1] if s > 0 else e0, e1 if s > 0 else e1[::-1]]
     put(poly('Curb', kv, kf, CURB), st)
-    spans = [(-L / 2, GAS_GAP[0]), (GAS_GAP[1], L / 2)] if s < 0 else [(-L / 2, GAPS[0][0]), (GAPS[0][1], L / 2)]   # the forecourt takes the walk's place
+    spans = [(-L / 2, L / 2)] if s < 0 else [(-L / 2, GAPS[0][0]), (GAPS[0][1], L / 2)]
     for a_, b_ in spans:
         walk_strip('Sidewalk', x, a_, b_, s, .15, WALK, st)
     for a_, b_ in ([(-L / 2, L / 2)] if s < 0 else [(-L / 2, GROUND_GAP[0]), (GROUND_GAP[1], L / 2)]):
