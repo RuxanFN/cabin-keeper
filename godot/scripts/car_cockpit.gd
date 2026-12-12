@@ -30,7 +30,6 @@ const ARM_K := 0.92              ## a slim forearm in the car (on foot they are 
 const SPEED_SWEEP := -4.712389   ## rad (270 degrees clockwise) from 0 to DIAL_KMH
 const DIAL_KMH := 80.0
 const FUEL_SWEEP := -2.094395    ## rad (120 degrees) from E to F
-const FUEL := 0.72               ## how full the tank reads
 const STABLE := 0.6              ## share of the car's pitch and roll the head keeps (the rest it holds level)
 const HEAD_K := 90.0             ## the head's spring (about 1.5 Hz) and damping
 const HEAD_C := 16.0
@@ -477,7 +476,7 @@ func _process(dt: float) -> void:
 	_speed_k = lerpf(_speed_k, clampf(kmh / DIAL_KMH, 0.0, 1.0), 1.0 - exp(-6.0 * dt))
 	var flutter := sin(_t * 37.0) * 0.004 * clampf(_speed_k * 4.0, 0.0, 1.0)   # a cable-driven needle never sits quite still
 	var slosh := clampf(-_acc.x * 0.01, -0.05, 0.05)
-	_fuel_k = move_toward(_fuel_k, (FUEL + slosh) if running else 0.0, dt * 0.5)   # rises with the ignition, drops at off
+	_fuel_k = move_toward(_fuel_k, (car.fuel() + slosh) if running else 0.0, dt * 0.5)   # rises with the ignition, drops at off
 	_needle("NeedleSpeed", SPEED_SWEEP * (_speed_k + flutter))
 	_needle("NeedleFuel", FUEL_SWEEP * _fuel_k)
 	_glow = move_toward(_glow, 1.0 if car.lights_on and running else 0.0, dt * 2.0)

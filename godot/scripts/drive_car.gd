@@ -48,6 +48,8 @@ const ENTER_T := 1.1             ## s for the camera to climb in (the door's ope
 const LEAVE_T := 0.8
 const TRACK_STEP := 0.2         ## m a tyre rolls between presses into the snow (each presses the whole way from the last)
 const PUFF_TINT := [Color("C3C8D0"), Color("4A5368")]   ## exhaust puffs by day and after dusk (unshaded: white ones glowed like lamps at night)
+const FUEL_PER_M := 0.00004   ## share of the tank per metre: about 25 km on a full one, so a town trip shows on the gauge
+const FUEL_LOW := 0.08        ## the gauge never drops below this: the keeper never runs dry (a forgiving drive)
 const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine and idle loops, ignition, brake, door and hood
 
 var driving := false
@@ -209,6 +211,11 @@ func _engine_sound(dt: float) -> void:
 	var loud := _engine_on * (0.3 + 0.22 * rpm + 0.1 * thr)
 	_engine.volume_db = linear_to_db(maxf(loud * sqrt(run), 0.0001))   # equal-power crossfade
 	_idle.volume_db = linear_to_db(maxf(_engine_on * 0.42 * sqrt(1.0 - run), 0.0001))
+
+
+## How full the tank is, 0..1 (`g.carFuel`, topped up from the can each evening in `NightFlow.start_night`).
+static func fuel() -> float:
+	return float(GameState.g.get("carFuel", 1.0))
 
 
 func forward_speed() -> float:
@@ -471,6 +478,8 @@ func _catch_slide(v: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	var v := forward_speed()
+	if driving and _engine_on > 0.0:
+		GameState.g["carFuel"] = maxf(FUEL_LOW, fuel() - absf(v) * dt * FUEL_PER_M)
 	if driving:
 		var started := _engine_on > 0.0   # nothing moves until the ignition has caught (Christian)
 		var thr_in := Input.get_action_strength("forward") if started else 0.0
