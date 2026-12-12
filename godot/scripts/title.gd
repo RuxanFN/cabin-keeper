@@ -29,15 +29,12 @@ var _busy := false
 var _intro: Node
 var _fade: ColorRect
 var settings_panel: SettingsPanel
-var _start_btn: Button
+var _start_btn: SignBtn
 var _new_btn: Button
 var _settings_btn: Button
 var _logo: TextureRect
-var _card: Control
-var _card_img: TextureRect
-var _card_val := {}   ## the card's labels: who, slot, night, coins, played
 var _col: VBoxContainer
-var _col_y := 0.0     ## where the column starts (`.tcol` top); a taller view moves it up to clear the key hints
+var _col_y := 0.0     ## where the column starts (`.tcol` top); a taller view moves it up to clear the bottom edge
 var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
 var weather := ""     ## the title's weather this time: "" (steady snow), "blizzard" or "clear" (northern lights)
 
@@ -79,7 +76,7 @@ func _ready() -> void:
 		_ui_shots.call_deferred(_args[_args.find("--ui-shots") + 1])
 	elif "--autocontinue" in _args:   # dev: Continue by itself, to test the real launch path (back the save up first)
 		get_tree().create_timer(1.5).timeout.connect(_on_start)
-	elif "--shot" in _args:
+	if "--shot" in _args and not _check:
 		_shoot.call_deferred(_args[_args.find("--shot") + 1])
 
 
@@ -186,6 +183,7 @@ func _build_ui() -> void:
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	logo.modulate = Color(0.85, 0.85, 0.85)
 	logo.pivot_offset = Vector2(lw * 0.5, 0.0)   # it hangs from its top edge
+	logo.z_index = 1   # in front of the Continue sign's chain tops
 	col.add_child(logo)
 	_logo = logo
 	var gap := Control.new()
@@ -193,18 +191,20 @@ func _build_ui() -> void:
 	col.add_child(gap)
 	# main
 	var main := _view_box(col, "main")
-	_start_btn = _primary(main, _start_text(), "", _on_start)
-	# the menu runs down the left and the save card sits beside its top; under Continue the card ran the menu into the key hints
-	var row := _start_btn.get_parent() as HBoxContainer
-	row.add_theme_constant_override("separation", roundi(u * 1.6))
+	var row := HBoxContainer.new()   # keeps the sign and the menu from stretching to the column's width
+	main.add_child(row)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", roundi(u * 0.35))
 	row.add_child(list)
-	_start_btn.reparent(list)
+	_start_btn = SignBtn.new(_start_text().to_upper(), lw, gap.custom_minimum_size.y)   # Continue hangs under the logo on two iron rods, its left edge in line with the menu (Kevin's picks, 2026-12-12)
 	_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	main.get_child(-1).reparent(list)   # `_primary`'s gap under the button
-	_card = _save_card(row)
-	_card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_start_btn.pressed.connect(func():
+		if not _busy:
+			_on_start())
+	list.add_child(_start_btn)
+	var sgap := Control.new()
+	sgap.custom_minimum_size.y = u * 0.2
+	list.add_child(sgap)
 	_new_btn = _button(list, "New game", _on_new)
 	_button(list, "Saves", _on_saves)
 	_button(list, "Watch the intro", _on_intro)
@@ -292,21 +292,6 @@ func _button(parent: Control, text: String, on_press: Callable) -> Button:
 	return b
 
 
-## `.tbtn.primary`: the one big orange button.
-func _primary(parent: Control, text: String, sub: String, on_press: Callable) -> Button:
-	var b := MenuBtn.main(text, sub)
-	b.pressed.connect(func():
-		if not _busy:
-			on_press.call())
-	var row := HBoxContainer.new()   # keeps it from stretching to the column's width
-	row.add_child(b)
-	parent.add_child(row)
-	var gap := Control.new()   # margin-bottom 1.3u
-	gap.custom_minimum_size.y = UiStyle.u() * 1.3 - UiStyle.u() * 0.35
-	parent.add_child(gap)
-	return b
-
-
 ## `.tconfirm h2` (Silkscreen clamp(14, 1.3u, 22), ls .1em, caps, #FFE7C4, margin-bottom .9u) and `.tconfirm p` (Nunito 700
 ## clamp(14, 1.06u, 18), lh 1.6, #F3E3CC, max 31em, margin-bottom 1.6u).
 func _label(parent: Control, text: String, size: int) -> Label:
@@ -374,17 +359,9 @@ func _first_button(n: Node) -> Control:
 
 func _refresh_main() -> void:
 	_new_btn.visible = _saved
-	_start_btn.text = _start_text()
-	_card.visible = _saved
-	if _saved:
-		var night := int(GameState.g.night)
-		_card_val.who.text = "GRANDSON" if GameState.g.get("keeper", "f") == "m" else "GRANDDAUGHTER"
-		_card_val.slot.text = "SLOT %d" % int(GameState.settings.slot)
-		_card_val.night.text = "%d/%d" % [night, GameState.FINAL_NIGHT] if night <= GameState.FINAL_NIGHT else str(night)
-		_card_val.coins.text = str(int(GameState.g.coins))
-		_card_val.played.text = _played(float(GameState.g.get("playtime", 0.0)))
-		_card_img.texture = _thumb(GameState.save_path)
-		_card_img.visible = _card_img.texture != null
+	_start_btn.text = _start_text().to_upper()
+	_start_btn.night = int(GameState.g.night) if _saved else -1
+	_start_btn.coins = int(GameState.g.coins)
 
 
 func _start_text() -> String:
@@ -476,78 +453,7 @@ func _go() -> void:
 	GameState.travel(INN_SCENE)
 
 
-# --- save card, slots, footer -------------------------------------------------------
-
-## Beside Continue: one card for the run it continues. A picture of where you left off, who keeps the inn, then night,
-## coins and time played in three columns.
-func _save_card(parent: Control) -> Control:
-	var u := UiStyle.u()
-	var card := _framed(Color(0.094, 0.059, 0.043, 0.68), Color(UiStyle.AMBER, 0.3), 2, 10, u * 0.8)
-	parent.add_child(card)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", roundi(u * 1.3))
-	card.add_child(h)
-	var print_edge := _framed(Color("#F4E8D4"), Color("#F4E8D4"), 0, 3, 3.0)   # the keeper portrait's cream print
-	print_edge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(print_edge)
-	_card_img = _thumb_rect(u * 1.4)
-	_card_img.modulate = Color.WHITE
-	print_edge.add_child(_card_img)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", roundi(u * 0.55))
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_child(v)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", roundi(u * 1.6))
-	v.add_child(top)
-	_card_val.who = _card_label(top, 14, UiStyle.CREAM, 0.08)
-	_card_val.who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_card_val.slot = _card_label(top, 10, UiStyle.AMBER, 0.2)
-	var line := ColorRect.new()
-	line.color = Color(UiStyle.AMBER, 0.3)
-	line.custom_minimum_size.y = 2
-	v.add_child(line)
-	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", roundi(u * 1.8))
-	v.add_child(stats)
-	for k in ["night", "coins", "played"]:
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 3)
-		stats.add_child(col)
-		_card_label(col, 10, UiStyle.CREAM_DIM, 0.14).text = k.to_upper()
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 5)
-		col.add_child(row)
-		if k == "coins":
-			var coin := TextureRect.new()
-			coin.texture = load("res://assets/px/coin.png")
-			coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			coin.custom_minimum_size = Vector2(16, 16)
-			coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(coin)
-		_card_val[k] = _card_label(row, 14, UiStyle.GOLD_PALE if k == "coins" else UiStyle.CREAM, 0.04)
-	return card
-
-
-func _framed(bg: Color, edge: Color, width: int, radius: int, pad: float) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = edge
-	sb.set_border_width_all(width)
-	sb.set_corner_radius_all(radius)
-	sb.set_content_margin_all(pad)
-	p.add_theme_stylebox_override("panel", sb)
-	return p
-
-
-func _card_label(parent: Control, size: int, col: Color, spacing: float) -> Label:
-	var l := UiStyle.label(UiStyle.PIXEL, size, col, spacing, HORIZONTAL_ALIGNMENT_LEFT)
-	parent.add_child(l)
-	return l
-
+# --- save pictures, slots, footer -------------------------------------------------------
 
 func _thumb_rect(u: float) -> TextureRect:
 	var t := TextureRect.new()
@@ -559,56 +465,112 @@ func _thumb_rect(u: float) -> TextureRect:
 	return t
 
 
+## A save's picture. A save with none (made before pictures, or within 20 s of the last one) gets the title's own view of
+## the inn, saved beside it, so every saved slot shows one; the next save in the game replaces it with where you are.
 func _thumb(save: String) -> Texture2D:
 	var p := GameState.thumb_path(save)
-	if not FileAccess.file_exists(p):
+	var img: Image = Image.load_from_file(ProjectSettings.globalize_path(p)) if FileAccess.file_exists(p) else null
+	if img == null or img.is_empty():
+		img = _view_shot()
+		if img == null:
+			return null
+		img.save_png(p)
+	return ImageTexture.create_from_image(img)
+
+
+## The title's 3D view without the menu over it, at the size GameState saves pictures.
+func _view_shot() -> Image:
+	var layer := _ui.get_parent() as CanvasLayer
+	layer.visible = false
+	RenderingServer.force_draw(false)
+	var img := get_viewport().get_texture().get_image()
+	layer.visible = true
+	if img == null or img.is_empty():
 		return null
-	var img := Image.load_from_file(ProjectSettings.globalize_path(p))
-	return ImageTexture.create_from_image(img) if img else null
+	img.resize(320, roundi(320.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_LANCZOS)
+	return img
 
 
-static func _played(sec: float) -> String:
-	var m := int(sec / 60.0)
-	return "%dH %02dM" % [m / 60, m % 60] if m >= 60 else "%dM" % maxi(1, m)
-
-
-func _card_line(g: Dictionary, slot: int) -> String:
-	return "Slot %d  ·  %s  ·  %s" % [slot, "Grandson" if g.get("keeper", "f") == "m" else "Granddaughter", _played(float(g.get("playtime", 0.0)))]
-
-
-## Saves: one row per slot. A slot with a run continues it; an empty one starts a new game there.
+## Saves: one card per slot, the picture on the left and two short lines beside it: SLOT N (and PLAYING on the one in use)
+## over night and coins. An empty slot shows a bare frame and starts a new game there.
 func _on_saves() -> void:
 	var rows: VBoxContainer = _views.saves.get_child(2)
 	for c in rows.get_children():
+		rows.remove_child(c)
 		c.queue_free()
-	var u := UiStyle.u()
+	rows.add_theme_constant_override("separation", roundi(UiStyle.u() * 0.7))
 	var first: Control = null
-	var buttons: Array[Button] = []
 	for i in range(1, GameState.SLOTS + 1):
 		var g := GameState.peek(i)
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", roundi(u * 1.0))
-		rows.add_child(h)
-		var img := _thumb_rect(u)
-		img.texture = _thumb(GameState.slot_path(i)) if not g.is_empty() else null
-		img.self_modulate.a = 1.0 if img.texture else 0.0   # keeps its width, so the rows line up
-		h.add_child(img)
 		var here := i == int(GameState.settings.slot)
-		var text := ("Slot %d  ·  empty" % i) if g.is_empty() else ("Slot %d  ·  night %d  ·  %d coins  ·  %s" % [i, int(g.night), int(g.coins), _played(float(g.get("playtime", 0.0))).to_lower() + " played"])
-		var b := _button(h, text + ("   (in use)" if here else ""), _pick_slot.bind(i, g.is_empty()))
-		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		h.move_child(img, -1)   # picture after the words, so every row starts at the column's left edge
-		buttons.append(b)
-		if here:
+		var b := _slot_card(i, g, here)
+		b.pressed.connect(func():
+			if not _busy:
+				_pick_slot(i, g.is_empty()))
+		rows.add_child(b)
+		if here or first == null:   # the slot in use, else the first
 			first = b
-	var w := 0.0
-	for b in buttons:
-		w = maxf(w, b.get_combined_minimum_size().x)
-	for b in buttons:
-		b.custom_minimum_size.x = w   # one width, so the pictures line up
 	_show("saves", "")
-	if first:
-		first.grab_focus.call_deferred()
+	first.grab_focus.call_deferred()
+
+
+func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
+	var u := UiStyle.u()
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_ALL
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.custom_minimum_size = Vector2(u * 24.0, u * 1.1 * 4.5 + 6.0 + u * 1.2)   # a Button doesn't size to its children
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:   # a dark card; selected, its edge goes amber
+		var sb := StyleBoxFlat.new()
+		var on: bool = st != "normal"
+		sb.bg_color = Color(0.094, 0.059, 0.043, 0.72 if on else 0.5)
+		sb.border_color = Color(UiStyle.AMBER, 0.85 if on else 0.18)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(8)
+		sb.set_content_margin_all(u * 0.6)
+		b.add_theme_stylebox_override(st, sb)
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(func(): Sfx.play("tick", null, 0.3, 1.25, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", roundi(u * 1.1))
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, roundi(u * 0.6))
+	b.add_child(h)
+	var frame := PanelContainer.new()   # the picture in a cream print border; an empty slot gets the border alone, dimmed
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var edge := StyleBoxFlat.new()
+	edge.bg_color = Color("#F4E8D4") if not g.is_empty() else Color("#F4E8D4", 0.12)
+	edge.set_corner_radius_all(3)
+	edge.set_content_margin_all(3)
+	frame.add_theme_stylebox_override("panel", edge)
+	var pic := _thumb_rect(u * 1.1)
+	pic.modulate = Color.WHITE
+	pic.texture = _thumb(GameState.slot_path(i)) if not g.is_empty() else null
+	frame.add_child(pic)
+	h.add_child(frame)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", roundi(u * 0.35))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", roundi(u * 0.8))
+	v.add_child(top)
+	var name_l := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 1.0, 13, 18)), UiStyle.CREAM, 0.12, HORIZONTAL_ALIGNMENT_LEFT)
+	name_l.text = "SLOT %d" % i
+	top.add_child(name_l)
+	if here and not g.is_empty():
+		var tag := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.7, 10, 13)), UiStyle.AMBER, 0.16, HORIZONTAL_ALIGNMENT_LEFT)
+		tag.text = "PLAYING"
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(tag)
+	var line := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 0.95, 13, 17)), UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	line.text = "Empty, start a new game here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)]
+	v.add_child(line)
+	for c in [top, name_l, line]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
 
 
 func _pick_slot(i: int, empty: bool) -> void:
@@ -713,21 +675,15 @@ func _keeper_pick(keeper: String) -> Button:
 	return b
 
 
-## Keeps the column above the key hints: a tall view (the menu with a save, credits) starts higher.
+## Keeps the column clear of the bottom edge: a tall view (the menu with a save, credits) starts higher.
 func _fit_column() -> void:
 	var u := UiStyle.u()
-	var floor_y := DisplayServer.window_get_size().y - u * 4.2
+	var floor_y := DisplayServer.window_get_size().y - u * 2.4
 	_col.position.y = maxf(16.0, minf(_col_y, floor_y - _col.get_combined_minimum_size().y))
 
 
-## Bottom of the screen: the keys on the left, the build on the right.
+## Bottom of the screen: the build on the right. No key hints (Kevin, 2026-12-12).
 func _build_footer(vp: Vector2, u: float) -> void:
-	var hints := KbdLine.new(UiStyle.PIXEL, roundi(clampf(u * 0.8, 10, 13)), Color(UiStyle.CREAM, 0.7), 0.1, 10, Vector4(5, 3, 5, 2))
-	hints.alignment = FlowContainer.ALIGNMENT_BEGIN
-	hints.set_text("{UP} {DOWN} MOVE   {ENTER} SELECT   {ESC} BACK")
-	hints.position = Vector2(maxf(vp.x * 0.07, 32.0), vp.y - u * 3.2)
-	hints.size.x = vp.x * 0.5
-	_ui.add_child(hints)
 	var ver := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.75, 10, 12)), Color(UiStyle.CREAM, 0.45), 0.14, HORIZONTAL_ALIGNMENT_RIGHT)
 	ver.text = "v" + str(ProjectSettings.get_setting("application/config/version", "2.0-dev"))
 	ver.position = Vector2(vp.x * 0.6, vp.y - u * 2.9)
@@ -739,7 +695,6 @@ func _build_footer(vp: Vector2, u: float) -> void:
 func _fade_in(main: Control) -> void:
 	var pieces: Array = [_logo]
 	pieces.append_array(main.get_child(0).get_child(0).get_children())   # the menu's buttons, one by one
-	pieces.insert(2, _card)
 	var i := 0
 	for p in pieces:
 		if not (p is CanvasItem):
@@ -758,8 +713,8 @@ func _fade_in(main: Control) -> void:
 ## Presses New game > Granddaughter, lets the intro load and skip, and passes once the inn scene is up with a fresh save.
 func _run_check() -> void:
 	await get_tree().process_frame
-	if not (_start_btn.visible and _start_btn.text == "New game"):   # --check uses its own scratch save, so there is none
-		return _fail("expected the New game button on a fresh save, got '%s'" % _start_btn.text)
+	if not (_start_btn is SignBtn and _start_btn.visible and _start_btn.text == "NEW GAME" and _start_btn.night == -1):   # --check uses its own scratch save, so there is none
+		return _fail("expected the sign to read New game, with no run under it, on a fresh save; got '%s'" % _start_btn.text)
 	_start_btn.pressed.emit()
 	await get_tree().process_frame
 	if not _views.keeper.visible:
@@ -777,6 +732,9 @@ func _fail(why: String) -> void:
 
 func _shoot(path: String) -> void:
 	await get_tree().create_timer(3.0).timeout
+	if "--saves" in _args:   # `--shot <png> --saves`: the Saves list instead
+		_on_saves()
+		await get_tree().create_timer(0.5).timeout
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
 	print("title screenshot saved to ", path)

@@ -31,7 +31,7 @@ The spike passed (PRs #82 and #83: street, drivable wagon, road, inn yard, scene
 
 ## Build and run
 - Rebuild models: `blender.exe -b --factory-startup --python blender/build_items.py -- assets`, then `node blender/glb_to_json.js`.
-  Scriptable Blender 5.3. Kevin's copy: `C:\Users\Kevin\AppData\Local\Programs\Blender\blender-5.3.0-windows-x64\blender.exe`. On another machine, find the local `blender.exe` and use that.
+  Scriptable Blender 5.3. Kevin's copy: the Steam install, `C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe` (always; not the old portable copy). On another machine, find the local `blender.exe` and use that.
 - Build the app: in `cabin-keeper/desktop`, run `node tools/build-app.js` then `node tools/package.mjs`.
 - Zip for sharing: in `desktop/dist`, run `tar -a -c -f "Cabin Keeper-win32-x64.zip" "Cabin Keeper-win32-x64"` (Compress-Archive fails while the exe is open).
 - Auto-share builds: if `desktop/tools/drive-drop.local.json` exists (gitignored, e.g. `{ "folder": "G:\\My Drive\\Cabin Keeper" }`), `package.mjs` ends by zipping the build and copying it there for Google Drive for Desktop to upload. Without that file it does nothing.
