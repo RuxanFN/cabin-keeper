@@ -49,7 +49,10 @@ func _init(word: String, w: float) -> void:
 	var vp := SubViewport.new()
 	vp.transparent_bg = true
 	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	vp.msaa_3d = Viewport.MSAA_8X
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = 2.0   # drawn at twice the size and scaled down: the grain, chains and letters stay sharp
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	view.add_child(vp)
 	_build_world(vp)
 	focus_entered.connect(_set_sel.bind(true))
@@ -65,12 +68,17 @@ func _build_world(vp: SubViewport) -> void:
 	env.ambient_light_color = Color("#3A4A6E")   # the night sky's blue in the shadows
 	env.ambient_light_energy = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ssao_enabled = true   # soft contact shadow where straps, nails and snow meet the wood
+	env.ssao_radius = 0.08
+	env.ssao_intensity = 1.6
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	var key := DirectionalLight3D.new()   # the porch light, warm, from the front right
 	key.light_color = Color("#FFE4C8")
 	key.light_energy = 0.7
 	key.rotation_degrees = Vector3(-28, 24, 0)
 	key.shadow_enabled = true
+	key.shadow_blur = 1.5
+	key.directional_shadow_max_distance = 6.0   # the whole scene is a metre across: all the shadow map's detail on it
 	vp.add_child(key)
 	var rim := DirectionalLight3D.new()   # moonlight from behind, for the edges and the snow
 	rim.light_color = Color("#9DB4E8")

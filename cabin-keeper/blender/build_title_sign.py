@@ -19,6 +19,8 @@ ns = {'__file__': os.path.join(HERE, 'build_models.py')}
 exec(compile(helpers.replace("ARGS = sys.argv", "ARGS = []  # overridden below\n_ignored = sys.argv"), ns['__file__'], 'exec'), ns)
 globals().update({k: v for k, v in ns.items() if not k.startswith('__')})
 sys.path.insert(0, HERE); import po_textures as pt
+pt.N = 1024   # twice the town's texture size: the sign is seen up close
+pt.Noise.__init__.__defaults__ = (1024,)
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = ARGS[0] if ARGS else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
@@ -41,7 +43,7 @@ W, T = 1.24, .05                 # board width, plank thickness
 TOP, GAP, PH = -.37, .007, .19   # top of the board (the chains' top ends are z 0), gap between planks, plank height
 
 
-def slab(name, outline, y0, y1, m, bevel=.006):
+def slab(name, outline, y0, y1, m, bevel=.008):
     """A plank from an outline in the XZ plane, front y0 to back y1, its edges eased."""
     bm = bmesh.new()
     fr = [bm.verts.new((x, y0, z)) for x, z in outline]
@@ -54,7 +56,7 @@ def slab(name, outline, y0, y1, m, bevel=.006):
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
     if bevel:
-        mod = o.modifiers.new('bevel', 'BEVEL'); mod.width = bevel; mod.segments = 2; mod.limit_method = 'ANGLE'
+        mod = o.modifiers.new('bevel', 'BEVEL'); mod.width = bevel; mod.segments = 4; mod.limit_method = 'ANGLE'; mod.harden_normals = True
         select_only(o); bpy.ops.object.modifier_apply(modifier=mod.name)
     return o
 
@@ -78,18 +80,25 @@ for x in (-.38, .38):   # the battens behind, holding both planks
 for x in (-.38, .38):   # nail heads where the battens are, two per plank
     for zc in (TOP - PH / 2, low + PH / 2):
         for dz in (-.045, .045):
-            parts.append(cone('Nail', .0085, .006, .005, (x + rng.uniform(-.004, .004), -T / 2 - .002, zc + dz), IRON, verts=8, rot=(math.pi / 2, 0, 0)))
+            nail = ico('Nail', .0085, (x + rng.uniform(-.004, .004), -T / 2 + .001, zc + dz), IRON, scale=(1, .45, 1), sub=3)   # a domed head
+            parts.append(nail)
+
+for x in (-W / 2 + .045, W / 2 - .045):   # iron straps over each end of the boards, two rivets per plank
+    parts.append(box('Strap', (.03, .004, 2 * PH + GAP - .01), (x, -T / 2 - .002, (TOP + low) / 2), IRON, bevel=.0015))
+    for zc in (TOP - PH / 2, low + PH / 2):
+        for dz in (-.05, .05):
+            parts.append(ico('Rivet', .0055, (x, -T / 2 - .004, zc + dz), IRON, scale=(1, .5, 1), sub=2))
 
 EYE_X = .44
 for x in (-EYE_X, EYE_X):   # eye bolts screwed into the top edge, rings facing the camera
     parts.append(cone('EyeShank', .006, .006, .03, (x, 0, TOP - .01), IRON, verts=8))
-    parts.append(torus('Eye', .022, .006, (x, 0, TOP + .024), IRON, rot=(math.pi / 2, 0, 0), seg=16, ring=8))
+    parts.append(torus('Eye', .022, .006, (x, 0, TOP + .024), IRON, rot=(math.pi / 2, 0, 0), seg=28, ring=12))
 # the chains: oval links, every other one turned edge-on, each hooking through the last
 PITCH = .043
 for side, x in enumerate((-EYE_X, EYE_X)):
     z, k = TOP + .046, 0
     while z < .0:
-        bpy.ops.mesh.primitive_torus_add(major_radius=.017, minor_radius=.0042, major_segments=14, minor_segments=6,
+        bpy.ops.mesh.primitive_torus_add(major_radius=.017, minor_radius=.0042, major_segments=24, minor_segments=10,
                                          location=(x, 0, z + PITCH * .5), rotation=(math.pi / 2, 0, (math.pi / 2 if k % 2 else 0) + rng.uniform(-.08, .08)))
         o = bpy.context.active_object; o.scale = (1, 1.55, 1)
         parts.append(finish(o, 'Link', IRON))
@@ -103,7 +112,7 @@ for i in range(26):
         continue
     h = .022 * (1 - (abs(x) / (W / 2)) ** 4) + rng.uniform(.004, .012)
     el.append(dict(co=(x, rng.uniform(-.008, .004), TOP + h * .3), r=h + .012, type='ELLIPSOID', size=(1.6, .9, .55)))
-snow = blob('Snow', el, SNOW, res=.008, ratio=.55)
+snow = blob('Snow', el, SNOW, res=.004, ratio=.85)
 bm = bmesh.new(); bm.from_mesh(snow.data)   # nothing below the board's top: it sits on the plank, not through it
 for v in bm.verts:
     v.co.z = max(v.co.z, TOP - .004)
@@ -151,7 +160,7 @@ for i, o in enumerate(parts):
     if m in tiles:
         box_uv(o, tiles[m], i)
 for o in parts:
-    if o.name.startswith('Snow'):
+    if o.name.startswith(('Snow', 'Link', 'Eye', 'Nail', 'Rivet')):   # round things shade round
         for p in o.data.polygons: p.use_smooth = True
     parent_keep(o, root)
 
