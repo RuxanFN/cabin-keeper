@@ -2846,7 +2846,7 @@ for r in ROADS:
 for side in (-1, 1):
     for a_, b_ in ((-15.0, 15.0),) if side > 0 else ((-15.0, 0.3), (7.9, 15.0)):
         ribbon(WV, WF, STREET, a_ + 20, b_ + 20, side * 3.3, .05)
-SIGNS.append(('speed', np.array([-17.5, float(st_ke(-17.5)) + .75]), np.array([-1.0, 0.0])))   # facing the cars coming down off the mountain
+SIGNS.append(('speed', np.array([-13.5, float(st_ke(-13.5)) + .75]), np.array([-1.0, 0.0])))   # facing the cars coming down off the mountain, clear of the welcome sign (x -19.6..-17.2)
 SIGNS.append(('speed', *right_post(MAIN, MAIN.S[-1] - 16, -1)))   # and for those leaving the square
 o = poly('DashCentre', YV, YF, DASH)
 for p_ in o.data.polygons:

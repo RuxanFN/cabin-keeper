@@ -81,11 +81,19 @@ const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own
 	"spur_c_mouth": [Vector2(-5, 330), Vector2(18, 352)],
 	"spur_sauna": [Vector2(62, 326), Vector2(81, 315)],
 	"spur_aerial": [Vector2(25, 120), Vector2(-15, 160)],
+	"lane_mouth": [Vector2(33, 180), Vector2(38, 215)],
+	"lane_back": [Vector2(38, 208), Vector2(31, 176)],
+	"spur_a_tclose": [Vector2(-9, 157.6), Vector2(-21, 156)],
+	"spur_a_near": [Vector2(34, 156), Vector2(22, 151)],
+	"spur_a_far": [Vector2(34, 158), Vector2(22, 163)],
+	"spur_a_join": [Vector2(22, 150), Vector2(26, 160)],
 	"spur_b_aerial": [Vector2(50, 345), Vector2(66, 385)],
 	"spur_c_aerial": [Vector2(5, 320), Vector2(30, 345)],
 }
 const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own space (front wall at z 0, inside toward -z)
 	"inn_front": ["Inn", Vector3(-4.0, 2.4, 11.5), Vector3(0.0, 4.0, -4.5)],
+	"welcome_speed": ["Welcome", Vector3(-6.0, 1.7, 9.0), Vector3(0.5, 1.8, 0.0)],   # the town sign and the speed sign beside it
+	"welcome_back": ["Welcome", Vector3(5.0, 1.7, 8.0), Vector3(-1.0, 1.8, 0.0)],
 	"inn_porch": ["Inn", Vector3(-3.5, 1.7, 5.5), Vector3(1.0, 1.4, 0.5)],
 	"inn_west": ["Inn", Vector3(-17.0, 3.0, -1.0), Vector3(0.0, 4.5, -4.5)],
 	"inn_back": ["Inn", Vector3(6.0, 3.0, -21.0), Vector3(0.0, 3.5, -4.5)],
@@ -156,6 +164,9 @@ func run() -> void:
 		return
 	for h in [17.0, 21.0]:
 		NightClock.hold = h
+		for pre in OS.get_environment("QA_HIDE").split(",", false):   # debugging: hide road meshes by name prefix
+			for mi in w.road.find_children(pre + "*", "MeshInstance3D", true, false):
+				mi.visible = false
 		for k in ROAD_VIEWS:
 			if OS.get_environment(ONLY_ENV) == "" or not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
@@ -168,6 +179,13 @@ func run() -> void:
 			for i in 30:
 				await get_tree().process_frame
 			var rp := "%s/road_%s_%d.png" % [dir, k, int(h)]
+			for px in OS.get_environment("QA_PICK").split(";", false):   # debugging: what lies under these pixels, in road space
+				var xy := px.split(",")
+				var sp := Vector2(float(xy[0]), float(xy[1]))
+				var q := PhysicsRayQueryParameters3D.create(cam.project_ray_origin(sp), cam.project_ray_origin(sp) + cam.project_ray_normal(sp) * 200.0)
+				var hit: Dictionary = cam.get_world_3d().direct_space_state.intersect_ray(q)
+				if hit:
+					print("QA PICK ", px, " ", hit.collider.name, " road ", w.road.to_local(hit.position))
 			get_viewport().get_texture().get_image().save_png(rp)
 			print("QA TOWN saved ", rp)
 		for k in VIEWS:
@@ -199,7 +217,7 @@ func _snow_views(w: World, cam: Camera3D) -> void:
 	var st := SnowTrails.inst
 	var np := get_tree().root.find_child("NpcPrints", true, false) as NpcPrints
 	st.flush()
-	NightClock.hold = 16.0
+	NightClock.hold = float(OS.get_environment("QA_SNOW_HOUR")) if OS.get_environment("QA_SNOW_HOUR") != "" else 16.0
 	var rp: Array = w.road.path
 	var k := rp.size() / 3
 	var r: Vector3 = (rp[k + 1] - rp[k - 1]).cross(Vector3.UP).normalized()
@@ -218,6 +236,13 @@ func _snow_views(w: World, cam: Camera3D) -> void:
 		spots["town"] = [open, t.basis * Vector3.FORWARD]
 	if hill != Vector3.INF:
 		spots["road"] = [hill, fwd]
+	for sp in [["spurbank", Vector2(-33.34, 178.76)], ["spurside", Vector2(-38.39, 176.86)]]:   # Pine Hollow's bank and the hill beside it (build_road.py side roads)
+		var q: Vector3 = w.road.to_global(Vector3(sp[1].x, 0, sp[1].y))
+		var gq := st.ground_at(q.x, q.z)
+		if not is_nan(gq):
+			spots[sp[0]] = [Vector3(q.x, gq, q.z), (w.road.global_transform.basis * Vector3(-0.352, 0, 0.936)).normalized()]
+		else:
+			print("QA SNOW %s: no ground map there" % sp[0])
 	for where in spots:
 		var c: Vector3 = spots[where][0]
 		var f: Vector3 = spots[where][1]
