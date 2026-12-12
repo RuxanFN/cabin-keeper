@@ -28,8 +28,8 @@ void fragment() {
 	vec3 col = ck_fog.rgb;
 	float l = dot(col, vec3(0.3, 0.55, 0.15));
 	col = mix(vec3(l), col, 1.25);   // a little more colour: the plain mix with grey read as mud
-	col += vec3(1.0, 0.52, 0.22) * (pow(sd, 3.0) * 0.5 + pow(sd, 12.0) * 0.6) * gold * 0.15;   // was 0.75: read as a glowing band (Kevin)
-	col = mix(col, col * vec3(0.8, 0.78, 1.18), gold * clamp(wp.y / 70.0, 0.0, 1.0));   // higher haze turns lilac, merging into the sky; low haze stays warm
+	col += vec3(1.0, 0.52, 0.22) * (pow(sd, 3.0) * 0.5 + pow(sd, 12.0) * 0.6) * gold * 0.0;   // off: it lit the far trees orange (Kevin, 2026-12-11)
+	col = mix(col, col * vec3(0.8, 0.78, 1.18), gold * mix(0.75, 1.0, clamp(wp.y / 70.0, 0.0, 1.0)));   // lilac at every height: warm low haze turned the far trees orange (Kevin)
 	ALBEDO = col;
 	// fair weather caps the far haze, so the valley and the mountains' feet never wash into a wall (Kevin, 2026-12-11);
 	// storms and foggy nights (higher density) still close in fully

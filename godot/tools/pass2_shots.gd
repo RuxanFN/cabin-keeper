@@ -18,6 +18,8 @@ func _shot(name: String, at: Vector3, look: Vector3, wait := 3) -> void:
 
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has("--clear"):   # clear weather: golden hour at full strength
+		NightSky.cloud_hold = 0.0
 	await get_tree().create_timer(6.0).timeout
 	var inn := get_parent().get_node("Inn") as Node3D
 	var player := get_tree().get_first_node_in_group("player") as Node3D

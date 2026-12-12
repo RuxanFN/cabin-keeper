@@ -42,7 +42,7 @@ void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float toward = clamp(dot(wn, normalize(ck_alpen.xyz + vec3(1e-5))) * 0.5 + 0.5, 0.0, 1.0);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	EMISSION += vec3(1.0, 0.5, 0.2) * (fres * 0.5 + 0.1) * toward * toward * gold * 0.4 * v_shade;
+	EMISSION += vec3(1.0, 0.5, 0.2) * (fres * 0.5 + 0.1) * toward * toward * gold * 0.18 * v_shade;   // was 0.4: far trees glowed orange (Kevin)
 }
 
 void light() {
