@@ -11,6 +11,7 @@ extends Node3D
 
 const LOOK := {"coat": 0x3E6B4A, "coatStyle": "parka", "trim": 0xF4E8D4, "scarf": 0xC0392B, "mitt": 0xC0392B, "hatColor": 0xB8322E,
 	"hatTrim": 0xF4E8D4, "pants": 0x5C4636, "boots": 0x6B4530, "hair": 0x5A3720, "skin": 0xE0AC85}
+const HAIR := {"f": "Hair_long", "m": "Hair_short"}   ## Kevin 2026-12-12: the title shows who keeps the inn, face and all
 const LEGS := "res://assets/models/keeper_legs.glb"
 const LAYER := 1 << 17     ## the body's own render layer; every camera sees it, the wet-print decals (cull_mask 1) don't
 const HIP_X := 0.1         ## each hip's offset from the middle
@@ -35,6 +36,7 @@ var _lean := 0.0           ## rad the legs lean forward from the hips as you loo
 var _yaw := 0.0            ## the legs' heading, relative to the look
 var _dir := 1.0            ## 1 walking forward, -1 backing up
 var qa_whole := false      ## tools/qa_ground.gd QA_SELF: shown whole from another camera
+var keeper := ""           ## "f" or "m"; empty: the run's (`g.keeper`). The title's portraits set it.
 
 
 func _init(p: Node3D) -> void:
@@ -99,6 +101,8 @@ func _dress() -> void:
 		n.visible = false
 	_show("Hat_beanie", true)
 	_show("Coat_parka", true)
+	var who: String = keeper if keeper != "" else String(GameState.g.get("keeper", "f"))
+	_show(HAIR[who] if HAIR.has(who) else HAIR.f, true)   # under the beanie: the granddaughter's long hair, the grandson's short cut
 	for k in ["CoatBody", "Button0", "Button1", "Button2", "Backpack", "Pack_peddler", "Coat_cape", "Coat_sweater"]:
 		_show(k, false)
 

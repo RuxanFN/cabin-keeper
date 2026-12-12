@@ -215,8 +215,13 @@ func _build_ui() -> void:
 	_label(keeper, "Who keeps the inn?", 22)
 	_label(keeper, "Grandma Ada left her cabin to her grandchild. That's you.", 14)
 	var kp := _pair(keeper)
-	_button(kp, "Granddaughter", _begin_new.bind("f"))
-	_button(kp, "Grandson", _begin_new.bind("m"))
+	for k in [["f", "Granddaughter"], ["m", "Grandson"]]:
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", roundi(u * 0.4))
+		kp.add_child(v)
+		v.add_child(_keeper_portrait(k[0]))
+		var b := _button(v, k[1], _begin_new.bind(k[0]))
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	# saves
 	var saves := _view_box(col, "saves")
 	_label(saves, "Saves", 22)
@@ -550,6 +555,55 @@ func _pick_slot(i: int, empty: bool) -> void:
 		_ask_keeper()
 	else:
 		_show("main", "start")
+
+
+## The keeper as they are in the game (KeeperBody: parka, scarf, beanie, their hair), lit by a warm key and a cold rim,
+## turning a little left and right in their own small world.
+func _keeper_portrait(keeper: String) -> Control:
+	var u := UiStyle.u()
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.custom_minimum_size = Vector2(u * 11.0, u * 14.0)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	box.add_child(vp)
+	var cam := Camera3D.new()
+	cam.fov = 26.0
+	cam.position = Vector3(0, 1.22, 2.6)
+	vp.add_child(cam)
+	cam.look_at_from_position(cam.position, Vector3(0, 1.05, 0), Vector3.UP)
+	var key := DirectionalLight3D.new()   # the hearth's warm light from the front left
+	key.light_color = Color(1, 0.8, 0.6)
+	key.light_energy = 1.3
+	key.rotation = Vector3(-0.45, -0.6, 0)
+	vp.add_child(key)
+	var rim := DirectionalLight3D.new()   # the moon from behind
+	rim.light_color = Color(0.55, 0.65, 0.95)
+	rim.light_energy = 0.9
+	rim.rotation = Vector3(-0.3, 2.6, 0)
+	vp.add_child(rim)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_CLEAR_COLOR
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.42, 0.36, 0.36)
+	we.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	vp.add_child(we)
+	var body := KeeperBody.new(null)
+	body.keeper = keeper
+	vp.add_child(body)
+	body.rotation.y = PI + (0.35 if keeper == "f" else -0.35)   # facing us, each a little toward the other
+	var base := body.rotation.y
+	var ph := randf() * TAU
+	box.ready.connect(func():
+		for m in body.person.find_children("*", "MeshInstance3D", true, false):   # the player's own body only throws a shadow above the legs
+			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var tw := box.create_tween().set_loops()
+		tw.tween_method(func(a: float): body.rotation.y = base + sin(a) * 0.3, ph, ph + TAU, 9.0))
+	return box
 
 
 ## Keeps the column above the key hints: a tall view (the menu with a save, credits) starts higher.
