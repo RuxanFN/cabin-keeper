@@ -20,6 +20,8 @@ const POOL := 12
 
 var index := {}                       ## name -> variants
 var _cache := {}                      ## "name_i" -> AudioStream
+var _last_pick := {}                  ## name -> the variant played last
+var _foot := 1.0                      ## the keeper's left and right boots land a little differently
 var _pool: Array[AudioStreamPlayer] = []
 var _pool3: Array[AudioStreamPlayer3D] = []
 var _music: AudioStreamPlayer
@@ -183,7 +185,11 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 	var n: int = int(index.get(sound, 0))
 	if n == 0:
 		return
-	var key := "%s_%d" % [sound, randi() % n]
+	var pick := randi() % n
+	if n > 1 and pick == int(_last_pick.get(sound, -1)):   # never the same variant twice running: a loop of one step stood out
+		pick = (pick + 1 + randi() % (n - 1)) % n
+	_last_pick[sound] = pick
+	var key := "%s_%d" % [sound, pick]
 	if not _cache.has(key):
 		_cache[key] = load(BAKED + key + ".wav") if ResourceLoader.exists(BAKED + key + ".wav") else null
 	var st = _cache[key]
@@ -221,7 +227,9 @@ static func _tuned(sound: String) -> bool:
 
 ## 1.0 SFX.step: boots on the swept porch, the dock, snow or floorboards. `at` is a world position; `vol` carries
 ## 1.0's crouch (.45), run (1.2) and NPC scale. Someone else's foot plays from where it lands.
-## shortcut: no snow-depth test (the porch is always boards, the yard always the shallow crunch), no stereo pan.
+## Snow is real recordings (tools/bake_snow_steps.py); deep porch/path snow and the deep drifts wade (`step_deep`).
+## Every step varies in pitch (±8%) and level (±15%), and the two boots differ a little, so a walk never loops.
+## shortcut: no stereo pan.
 func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) -> void:
 	for c in get_tree().get_nodes_in_group("player_car"):   # the keeper's own boots stay quiet while the wagon drives
 		if c.driving and not npc and vol == 1.0:
@@ -238,8 +246,12 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 			kind = "step_boards"
 		else:
 			kind = _paved(at, kind)
-	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0)
-	play(kind, at if npc or vol != 1.0 else null, v)
+			var porch: Node3D = inn.get_node_or_null("PorchSnow") if inn else null
+			if kind == "step_out" and porch and _porch_deep(porch, at):   # the same depth that slows the walk (Player._wade)
+				kind = "step_deep"
+	_foot = -_foot
+	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0) * randf_range(0.85, 1.15) * (1.0 if _foot > 0 else 0.9)
+	play(kind, at if npc or vol != 1.0 else null, v, randf_range(0.92, 1.08) * (1.0 if _foot > 0 else 0.97))
 	if (kind == "step_dock" and randf() < 0.2) or (kind == "step_in" and not npc and vol == 1.0 and randf() < 0.08):
 		play("creak_small")   # 1.0: the dock complains now and then, and so do the cabin's own boards under the keeper
 
@@ -269,7 +281,14 @@ func _paved(at: Vector3, kind: String) -> String:
 	for k in BOARD_MESH:
 		if n.begins_with(k):
 			return "step_boards"
+	if kind == "step_out" and SnowTrails.is_deep(String((hit.collider as Node).name)):   # the drifts the keeper wades through (Player._deep)
+		return "step_deep"
 	return kind
+
+
+static func _porch_deep(porch: Node3D, at: Vector3) -> bool:
+	var p := porch.to_local(at)
+	return porch.lvl_at(p.x, p.z) > 0.25
 
 
 func land(at: Vector3) -> void:

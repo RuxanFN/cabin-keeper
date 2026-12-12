@@ -35,7 +35,9 @@ func run(host: Node) -> String:
 	_car.driving = true
 	_car._engine_on = 1.0   # already started: the ignition wait is not what this checks
 	Engine.time_scale = 4.0
-	var why := await _drive()
+	var why := _engine_voice()
+	if why == "":
+		why = await _drive()
 	if why == "":
 		why = await _parts(rider)
 	Engine.time_scale = 1.0
@@ -43,6 +45,22 @@ func run(host: Node) -> String:
 		Input.action_release(a)
 	queue_free()
 	return why
+
+
+## The engine (engine_synth.gd): every baked rev loop loads, and the blend between them keeps its power at any revs.
+func _engine_voice() -> String:
+	for r in EngineSynth.RPM:
+		for l in ["on", "off"]:
+			var st := load(EngineSynth.SND + "eng_%d_%s.wav" % [int(r), l]) as AudioStreamWAV
+			if st == null or st.get_length() < 1.0:
+				return "engine: loop eng_%d_%s missing" % [int(r), l]
+	for real in [800.0, 1000.0, 2500.0, 4800.0, 5200.0, 6000.0]:
+		var p := 0.0
+		for w in EngineSynth.weights(real):
+			p += w * w
+		if absf(p - 1.0) > 0.01:
+			return "engine: blend at %d rpm has power %.2f" % [int(real), p]
+	return ""
 
 
 func _secs(s: float, track := false) -> void:

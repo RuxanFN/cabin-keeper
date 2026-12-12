@@ -5,6 +5,7 @@ config_version=5
 [application]
 
 config/name="Cabin Keeper 2 (spike)"
+config/version="2.0-dev"
 run/main_scene="res://scenes/splash.tscn"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.043, 0.063, 0.125, 1)

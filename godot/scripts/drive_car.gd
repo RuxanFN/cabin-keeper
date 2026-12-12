@@ -81,8 +81,7 @@ var view_fp := true            ## from the driver's seat (V swaps to the chase c
 var _blend := {}               ## the camera on its way in or out: {from, t, len, via (car-local or null), out}
 var lights_on := false
 var drive_k := 1.0             ## a stall makes it 0, a flat tyre less than 1
-var _engine: AudioStreamPlayer3D   ## the cruise, pitched with the revs
-var _idle: AudioStreamPlayer3D     ## the idle, under the cruise at a standstill
+var _engine: EngineSynth          ## the engine and the wind: baked rev loops blended by rpm and throttle (engine_synth.gd)
 var _one: AudioStreamPlayer3D      ## the doors
 var _key: AudioStreamPlayer3D      ## the ignition
 var _brk: AudioStreamPlayer3D      ## the brakes, faded out when you let go
@@ -145,8 +144,7 @@ func _ready() -> void:
 			pf.emitting = false
 			ex.add_child(pf)
 			_puffs.append(pf)
-	_engine = _looped("engine")
-	_idle = _looped("idle")
+	_engine = EngineSynth.new()
 	_one = AudioStreamPlayer3D.new()
 	_key = AudioStreamPlayer3D.new()
 	_brk = AudioStreamPlayer3D.new()
@@ -154,7 +152,8 @@ func _ready() -> void:
 	_brk.max_db = 8.0   # room above the 3 dB default cap for the quiet recording
 	_roll_snow = _looped("roll_snow")
 	_roll_road = _looped("roll_road")
-	for p in [_engine, _idle, _one, _key, _brk, _roll_snow, _roll_road]:
+	add_child(_engine)
+	for p in [_one, _key, _brk, _roll_snow, _roll_road]:
 		p.bus = "SFX"
 		p.unit_size = 6.0
 		add_child(p)
@@ -180,7 +179,7 @@ func _sound(n: String, db := 0.0, p: AudioStreamPlayer3D = null) -> void:
 	p.play()
 
 
-## The engine bed (a recorded cruise): low and quiet at a crawl, a little louder and higher with the revs and the throttle,
+## The engine bed (EngineSynth: baked rev loops blended by rpm and throttle, and the wind),
 ## fading out when switched off. The brakes: the recorded soft stop plays while you brake from speed and fades when you let go.
 func _engine_sound(dt: float) -> void:
 	var want := 1.0 if driving and _engine_on > 0.0 else 0.0
@@ -190,27 +189,19 @@ func _engine_sound(dt: float) -> void:
 		_brk.volume_db = move_toward(_brk.volume_db, linear_to_db(maxf(bv * 2.2, 0.001)), dt * (60.0 if bv > 0.0 else 25.0))
 		if _brk.volume_db < -45.0:
 			_brk.stop()
+	_engine.on = _engine_on
 	if _engine_on <= 0.001:
-		if _engine.playing:
-			_engine.stop()
-			_idle.stop()
 		for pf in _puffs:
 			pf.emitting = false
 		return
-	if not _engine.playing:
-		_engine.play()
-		_idle.play(randf() * 10.0)   # a different stretch of the 12 s idle each start
-	var thr := Input.get_action_strength("forward") if driving else 0.0
-	_engine.pitch_scale = 0.8 + rpm * 0.45
-	_idle.pitch_scale = 1.0 + rpm * 0.25
+	_engine.rpm = rpm
+	_engine.thr = Input.get_action_strength("forward") if driving else 0.0
+	_engine.speed = absf(forward_speed())
+	_engine.inside = driving and view_fp
 	for i in _puffs.size():
 		var on := _engine_on > 0.3 and (i == 1) == CarParts.want_lights()   # the night tint after dusk, lamps on or off
 		if _puffs[i].emitting != on:
 			_puffs[i].emitting = on
-	var run := maxf(smoothstep(0.14, 0.45, rpm), clampf(absf(forward_speed()) / 6.0, 0.0, 1.0))   # idle at a standstill, cruise once she pulls
-	var loud := _engine_on * (0.3 + 0.22 * rpm + 0.1 * thr)
-	_engine.volume_db = linear_to_db(maxf(loud * sqrt(run), 0.0001))   # equal-power crossfade
-	_idle.volume_db = linear_to_db(maxf(_engine_on * 0.42 * sqrt(1.0 - run), 0.0001))
 
 
 ## How full the tank is, 0..1 (`g.carFuel`, topped up from the can each evening in `NightFlow.start_night`).
