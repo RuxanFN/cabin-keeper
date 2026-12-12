@@ -12,7 +12,7 @@ merges or changes hands.
 ## PRs
 | # | Task (plan) | Model | Branch | GitHub PR | State |
 |---|-------------|-------|--------|-----------|-------|
-| 0 | Design, plan, this file | Opus | `claude/npc-ai-daily-routines-d258d6` | (this draft PR) | in review |
+| 0 | Design, plan, this file | Opus | `claude/npc-ai-daily-routines-d258d6` | #218 (draft) | in review |
 | 1 | Town navmesh, places table, `TownLife` shell | Opus | (set when opened) | | in progress (Kevin's Claude, started 2026-12-12) |
 | 2 | Clerks, opening hours, closing up, met-count save | Sonnet | | | not started |
 | 3 | Regulars on timetables, near and far | Opus | | | not started |
