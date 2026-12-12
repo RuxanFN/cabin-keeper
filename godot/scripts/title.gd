@@ -169,8 +169,8 @@ func _build_ui() -> void:
 	sm.set_shader_parameter("s2", 0.75 / 1.0)   # the last stop is at 75% of the radius, then clear
 	sm.set_shader_parameter("lin_from", 0.55)
 	_ui.add_child(shade)
-	var col := VBoxContainer.new()   # `.tcol`: padding-left max(7vw, 32), top max(24, 50vh - 20u)
-	col.position = Vector2(maxf(vp.x * 0.07, 32.0), maxf(24.0, vp.y * 0.5 - u * 20.0))
+	var col := VBoxContainer.new()   # `.tcol`: padding-left max(7vw, 32), top max(24, 50vh - 24u): 4u higher than 1.0, at Kevin's request
+	col.position = Vector2(maxf(vp.x * 0.07, 32.0), maxf(24.0, vp.y * 0.5 - u * 24.0))
 	col.add_theme_constant_override("separation", 0)
 	col.custom_minimum_size.x = minf(640.0, vp.x * 0.52)
 	_ui.add_child(col)
@@ -189,21 +189,28 @@ func _build_ui() -> void:
 	col.add_child(logo)
 	_logo = logo
 	var gap := Control.new()
-	gap.custom_minimum_size.y = u * 3.0
+	gap.custom_minimum_size.y = u * 1.0   # 1.0 has 3u; less, so Continue sits higher
 	col.add_child(gap)
 	# main
 	var main := _view_box(col, "main")
 	_start_btn = _primary(main, _start_text(), "", _on_start)
+	# the menu runs down the left and the save card sits beside its top; under Continue the card ran the menu into the key hints
 	var row := _start_btn.get_parent() as HBoxContainer
 	row.add_theme_constant_override("separation", roundi(u * 1.6))
-	_start_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_card = _save_card(row)   # beside Continue: under it, the menu ran into the key hints
-	_new_btn = _button(main, "New game", _on_new)
-	_button(main, "Saves", _on_saves)
-	_button(main, "Watch the intro", _on_intro)
-	_settings_btn = _button(main, "Settings", func(): _show("settings", "settings"))
-	_button(main, "Credits", func(): _show("credits", ""))
-	_button(main, "Quit", func(): get_tree().quit())
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", roundi(u * 0.35))
+	row.add_child(list)
+	_start_btn.reparent(list)
+	_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	main.get_child(-1).reparent(list)   # `_primary`'s gap under the button
+	_card = _save_card(row)
+	_card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_new_btn = _button(list, "New game", _on_new)
+	_button(list, "Saves", _on_saves)
+	_button(list, "Watch the intro", _on_intro)
+	_settings_btn = _button(list, "Settings", func(): _show("settings", "settings"))
+	_button(list, "Credits", func(): _show("credits", ""))
+	_button(list, "Quit", func(): get_tree().quit())
 	_refresh_main()
 	# confirm
 	var confirm := _view_box(col, "confirm")
@@ -731,7 +738,8 @@ func _build_footer(vp: Vector2, u: float) -> void:
 ## The menu comes up one piece at a time: the sign, then each button 80 ms apart.
 func _fade_in(main: Control) -> void:
 	var pieces: Array = [_logo]
-	pieces.append_array(main.get_children())
+	pieces.append_array(main.get_child(0).get_child(0).get_children())   # the menu's buttons, one by one
+	pieces.insert(2, _card)
 	var i := 0
 	for p in pieces:
 		if not (p is CanvasItem):
