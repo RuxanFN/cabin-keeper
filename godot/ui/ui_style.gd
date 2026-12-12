@@ -209,8 +209,12 @@ static func kbd(text: String, size := 11, pad := Vector4(5, 3, 5, 2)) -> PanelCo
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", font(PIXEL, size))
+	var f := font(PIXEL, size).duplicate() as FontVariation
+	f.spacing_top = -roundi(size * 0.25)   # Godot's Silkscreen sits low in its line: lift it to the middle of the cap
+	f.spacing_bottom = roundi(size * 0.25)
+	l.add_theme_font_override("font", f)
 	l.add_theme_font_size_override("font_size", size)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color", CREAM)
 	l.add_theme_constant_override("line_spacing", roundi(size - font(PIXEL, size).get_height(size)))   # `font: 11px/1`
 	p.add_child(l)

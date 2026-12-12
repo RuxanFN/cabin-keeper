@@ -177,13 +177,12 @@ func _build_pane(t: Array) -> void:
 			_:
 				pane.add_child(_slider_row(key))
 	if t[0] == "controls":
-		var rep := MenuBtn.quiet("Replay the tutorial")
+		var rep := MenuBtn.quiet("Replay tutorial")
 		rep.gm = gm
-		rep.set_meta("small", "Learn the ropes again on your next night")
+		rep.flush = not gm   # on the title the text lines up with the tabs, the flame hangs outside
 		rep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
 		rep.pressed.connect(func(): replay_tutorial.emit())
 		pane.add_child(rep)
-		_add_small(rep, "Learn the ropes again on your next night")
 		_rows.append(rep)
 
 
@@ -215,26 +214,11 @@ func _key_columns() -> Control:
 		for k in group[1]:
 			var cap := UiStyle.kbd(k[0])
 			cap.custom_minimum_size.x = 54
-			(cap.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			grid.add_child(cap)
 			var l := UiStyle.label(UiStyle.PIXEL, 11, UiStyle.CREAM_DIM, 0.06, HORIZONTAL_ALIGNMENT_LEFT)
 			l.text = k[1].to_upper()
 			grid.add_child(l)
 	return cols
-
-
-## `.tbtn small`: in a quiet `.tbtn` the small line is Silkscreen too (the primary's Nunito small is `.tbtn.primary small` only).
-func _add_small(b: MenuBtn, text: String) -> void:
-	var sz := roundi(clampf(_u * 0.9, 12, 15) * 0.833)   # the span inherits `.tbtn` ls .14em; `small` is 10.94px here
-	var sb := b.get_theme_stylebox("normal").duplicate()
-	sb.content_margin_bottom = _u * 0.62 + sz + 0.0
-	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		b.add_theme_stylebox_override(s, sb)
-	var l := UiStyle.label(UiStyle.PIXEL, sz, UiStyle.CREAM_DIM, 0.14, HORIZONTAL_ALIGNMENT_LEFT)
-	l.text = text.to_upper()
-	l.position = Vector2(30, _u * 0.62 + clampf(_u * 1.06, 12, 19) - 2)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(l)
 
 
 func _row_shell(label: String) -> HBoxContainer:
@@ -357,15 +341,18 @@ func _select(h: Control) -> void:
 func _make_back() -> MenuBtn:
 	var b := MenuBtn.quiet("Back")
 	b.gm = gm
+	b.flush = not gm
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
 	var m := MarginContainer.new()
-	var k := UiStyle.kbd("Esc", 9, Vector4(4, 2, 4, 1))   # `.tback kbd`
+	var k := UiStyle.kbd("Esc", 9, Vector4(4, 3, 4, 1))   # `.tback kbd`
 	k.modulate.a = 0.8
 	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	k.position = Vector2(30 + b.get_theme_font("font").get_string_size("BACK", HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x + 4 * 0.14 * 13 + 12, 0)
+	k.position = Vector2((30 if gm else 0) + b.get_theme_font("font").get_string_size("BACK", HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x + 4 * 0.14 * 13 + 12, 0)
 	b.add_child(k)
 	b.set_meta("kbd", k)
-	b.resized.connect(func(): k.position.y = (b.size.y - k.size.y) * 0.5)
+	b.resized.connect(func():
+		k.reset_size()   # outside a container it keeps the first, larger size
+		k.position.y = (b.size.y - k.size.y) * 0.5)
 	b.pressed.connect(func(): back.emit())
 	var sb := b.get_theme_stylebox("normal").duplicate()
 	sb.content_margin_right = 30.0 + 36.0
