@@ -29,7 +29,7 @@ var _busy := false
 var _intro: Node
 var _fade: ColorRect
 var settings_panel: SettingsPanel
-var _start_btn: Button
+var _start_btn: SignBtn
 var _new_btn: Button
 var _settings_btn: Button
 var _logo: TextureRect
@@ -196,17 +196,17 @@ func _build_ui() -> void:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", roundi(u * 0.35))
 	row.add_child(list)
-	_start_btn = SignBtn.new(_start_text().to_upper(), lw * 0.7)   # Continue hangs under the logo sign on two chains (Kevin's pick, 2026-12-12)
+	_start_btn = SignBtn.new(_start_text().to_upper(), lw)   # Continue hangs under the logo sign on two chains (Kevin's pick, 2026-12-12)
 	_start_btn.pressed.connect(func():
 		if not _busy:
 			_on_start())
 	var holder := Control.new()   # the sign rides up over the gap so its chains meet the logo's bottom plank
-	var rise := gap.custom_minimum_size.y + u * 2.4   # up past the gap and the logo's icicles, behind which the chains end
-	holder.custom_minimum_size = Vector2(lw, _start_btn.custom_minimum_size.y * 0.8 - rise)   # the board half the logo's width, on the left under it; the view's empty bottom fifth overlaps the menu
+	var rise := gap.custom_minimum_size.y - _start_btn.px * 5.0   # a little under the gap, so more chain shows; its top ends behind the logo's icicles
+	holder.custom_minimum_size = Vector2(lw, _start_btn.custom_minimum_size.y - rise)
 	holder.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	list.add_child(holder)
 	holder.add_child(_start_btn)
-	_start_btn.position = Vector2(-lw * 0.7 * 0.14, -rise)   # on the left: the board's edge (14% into its view) lines up with the menu (Kevin)
+	_start_btn.position = Vector2(0, -rise)   # on the left, the board's edge in line with the menu (Kevin)
 	var sgap := Control.new()
 	sgap.custom_minimum_size.y = u * 0.2
 	list.add_child(sgap)
@@ -365,7 +365,8 @@ func _first_button(n: Node) -> Control:
 func _refresh_main() -> void:
 	_new_btn.visible = _saved
 	_start_btn.text = _start_text().to_upper()
-	_start_btn.sub = "Night %d  ·  %d coins" % [int(GameState.g.night), int(GameState.g.coins)] if _saved else ""
+	_start_btn.night = int(GameState.g.night) if _saved else -1
+	_start_btn.coins = int(GameState.g.coins)
 
 
 func _start_text() -> String:
@@ -717,7 +718,7 @@ func _fade_in(main: Control) -> void:
 ## Presses New game > Granddaughter, lets the intro load and skip, and passes once the inn scene is up with a fresh save.
 func _run_check() -> void:
 	await get_tree().process_frame
-	if not (_start_btn is SignBtn and _start_btn.visible and _start_btn.text == "NEW GAME" and _start_btn.sub == ""):   # --check uses its own scratch save, so there is none
+	if not (_start_btn is SignBtn and _start_btn.visible and _start_btn.text == "NEW GAME" and _start_btn.night == -1):   # --check uses its own scratch save, so there is none
 		return _fail("expected the sign to read New game, with no run under it, on a fresh save; got '%s'" % _start_btn.text)
 	_start_btn.pressed.emit()
 	await get_tree().process_frame
