@@ -4,7 +4,7 @@ extends Button
 ## logo's own palette (its outline, wood, highlight, snow and lettering colours), so it reads as part of the logo.
 ## Two planks: the word in 5x7 pixel capitals on the top one, the run it continues (NIGHT n, a coin and the coins) in 3x5
 ## on the lower one, a cap of snow along the top. Drawn into a small Image and shown scaled up unsmoothed, like the logo.
-## Animation: it sways on its chains like the logo. Selected (focus or hover) its outline goes amber, it swings out with a
+## Animation: it sways on its chains like the logo. Selected (focus or hover) its word turns from CABIN's cream to KEEPER's gold, it swings out with a
 ## creak and shakes a few pixels of snow off; pressed, it is tugged down on its chains, bounces back and drops more snow.
 
 const OUTLINE := Color("#2E1E1A")
@@ -21,7 +21,6 @@ const CREAM_HI := Color("#FFFBF2")
 const GOLD := Color("#FFC983")       # KEEPER's
 const GOLD_HI := Color("#FFE7A8")
 const COIN_LO := Color("#D9963F")
-const LIT := Color("#FFC983")   # the outline when selected
 
 const CH := 12       ## rows of iron rod above the snow
 const ROD_IN := 9    ## the rods' distance in from each end of the board
@@ -198,7 +197,7 @@ func _paint(lit: bool) -> Image:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11   # the same snow every time
 	_rect(img, 1, s0 + 2, w, bot - s0 - 1, SHADOW)   # the drop shadow, one pixel down and right
-	var edge := LIT if lit else OUTLINE
+	var edge := OUTLINE   # dark always, like the logo's
 	for pl in [[p1, sep - 1], [p2, bot - 1]]:
 		_rect(img, 2, pl[0], w - 4, pl[1] - pl[0] + 1, WOOD)
 		_rect(img, 2, pl[0], w - 4, 1, WOOD_HI)
@@ -224,7 +223,7 @@ func _paint(lit: bool) -> Image:
 		_rect(img, x, s0, bw, 1, OUTLINE)
 		x += bw + rng.randi_range(2, 5)
 	# the word, centred on the top plank
-	_glyphs(img, word, BIG, (w - _width(word, BIG)) / 2, p1 + 2, CREAM_HI, CREAM, 2, false)
+	_glyphs(img, word, BIG, (w - _width(word, BIG)) / 2, p1 + 2, GOLD_HI if lit else CREAM_HI, GOLD if lit else CREAM, 2, false)   # selected: KEEPER's gold
 	# the lower plank: NIGHT n on the left, a coin and the coins on the right
 	if night >= 0:
 		_glyphs(img, low, SMALL, 4, p2 + 2, GOLD_HI, GOLD, 1, true)
