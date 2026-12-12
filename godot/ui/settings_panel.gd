@@ -1,7 +1,7 @@
 class_name SettingsPanel
 extends VBoxContainer
 ## 1.0's Settings view (`#tSettings`, `.tset`): one panel shared by the title and the pause menu, so both show exactly the same
-## thing. A `.gkick` "Settings", three tabs (Audio, Graphics, Controls), slider rows (`.trow`), toggles (`.ttoggle`), the key list
+## thing. A `.gkick` "Settings", four tabs (Audio, Graphics, Controls, Keys), slider rows (`.trow`), toggles (`.ttoggle`), the key list
 ## (`.tkeylist`), "Replay the tutorial" and Back with an Esc keycap. Every size is a multiple of `--u` (`UiStyle.u()`).
 ## Values read and write `GameState.settings`, saved when the panel closes.
 
@@ -14,9 +14,11 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
 	"bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#full", "#vsync", "gfx", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]]]
-const KEYS := [["WASD", "walk, Shift to run"], ["Mouse", "look around"], ["E", "use, or click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"],
-	["G", "drop what you carry"], ["Space", "jump"], ["C", "crouch"], ["B", "shop"], ["H", "hide the UI"], ["Esc", "pause"], ["F11", "fullscreen"]]
+const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#full", "#vsync", "gfx", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]], ["keys", "Keys", []]]
+const KEYS := [   ## the Keys tab: one column per group
+	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
+	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
+	["Game", [["J", "notebook"], ["B", "shop"], ["H", "hide UI"], ["Esc", "pause"], ["F11", "fullscreen"]]]]
 
 var tab := "audio"
 var show_keeper := true   ## the Keeper row only exists on the title in 1.0's Graphics tab (it is there in both; the pause menu keeps it)
@@ -157,6 +159,8 @@ func _build_pane(t: Array) -> void:
 	pane.custom_minimum_size.x = minf(470.0, DisplayServer.window_get_size().x * 0.8)
 	_body.add_child(pane)
 	_panes[t[0]] = pane
+	if t[0] == "keys":
+		pane.add_child(_key_columns())
 	for key in t[2]:
 		match key:
 			"#full":
@@ -173,32 +177,6 @@ func _build_pane(t: Array) -> void:
 			_:
 				pane.add_child(_slider_row(key))
 	if t[0] == "controls":
-		var kl := GridContainer.new()
-		kl.columns = 4
-		kl.add_theme_constant_override("h_separation", 12)
-		kl.add_theme_constant_override("v_separation", roundi(_u * 0.62))
-		kl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
-		kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var mt := Control.new()   # margin: 1u 0 0
-		mt.custom_minimum_size = Vector2(0, _u * 1.0)
-		mt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pane.add_child(mt)
-		for k in KEYS:
-			var cell := UiStyle.kbd(k[0])
-			cell.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			var kc := Control.new()   # `justify-self: start`
-			kc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			kc.custom_minimum_size = cell.get_combined_minimum_size()
-			kc.add_child(cell)
-			kl.add_child(kc)
-			var l := UiStyle.label(UiStyle.UI_800, roundi(clampf(_u * 0.95, 13, 16)), UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-			l.text = k[1]
-			var wrap := MarginContainer.new()   # `.tkeylist span { margin-right: 18px }`
-			wrap.add_theme_constant_override("margin_right", 18)
-			wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			wrap.add_child(l)
-			kl.add_child(wrap)
-		pane.add_child(kl)
 		var rep := MenuBtn.quiet("Replay the tutorial")
 		rep.gm = gm
 		rep.set_meta("small", "Learn the ropes again on your next night")
@@ -207,6 +185,42 @@ func _build_pane(t: Array) -> void:
 		pane.add_child(rep)
 		_add_small(rep, "Learn the ropes again on your next night")
 		_rows.append(rep)
+
+
+## The key list: three headed columns, keycaps one width, all in the pixel font.
+func _key_columns() -> Control:
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", roundi(_u * 2.4))
+	cols.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
+	cols.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for group in KEYS:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 6)
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cols.add_child(col)
+		var head := UiStyle.label(UiStyle.PIXEL, 11, UiStyle.AMBER, 0.2, HORIZONTAL_ALIGNMENT_LEFT)
+		head.text = group[0].to_upper()
+		col.add_child(head)
+		var rule := ColorRect.new()
+		rule.color = Color(UiStyle.AMBER, 0.35)
+		rule.custom_minimum_size.y = 2
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(rule)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 4)
+		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(grid)
+		for k in group[1]:
+			var cap := UiStyle.kbd(k[0])
+			cap.custom_minimum_size.x = 54
+			(cap.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			grid.add_child(cap)
+			var l := UiStyle.label(UiStyle.PIXEL, 11, UiStyle.CREAM_DIM, 0.06, HORIZONTAL_ALIGNMENT_LEFT)
+			l.text = k[1].to_upper()
+			grid.add_child(l)
+	return cols
 
 
 ## `.tbtn small`: in a quiet `.tbtn` the small line is Silkscreen too (the primary's Nunito small is `.tbtn.primary small` only).
