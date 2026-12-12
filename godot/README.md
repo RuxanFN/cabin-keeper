@@ -24,8 +24,9 @@ to land back in the keeper). `check_cheats.gd` covers them in `--check`.
   screen, at most every 20 s. Also Credits (`CREDITS` in title.gd), key hints and `config/version` at the bottom, the sign
   sways, the menu fades in piece by piece, Continue eases the camera toward the door, menu buttons tick on focus, and the night
   is random each time: steady snow, a blizzard or clear with the northern lights (`--weather steady|blizzard|clear` for shots).
-  Who keeps the inn? shows both keepers whole (`KeeperBody` in a SubViewport, turning a little); `KeeperBody.HAIR` gives the
-  granddaughter long hair and the grandson a short cut under the beanie, in play too (bench, car).
+  Who keeps the inn? shows each keeper's photo: head and shoulders of `KeeperBody` in a SubViewport, studio light, a cream
+  print border. `KeeperBody.HAIR` / `HAIR_COLOR`: the granddaughter has long auburn hair, the grandson a short dark-brown cut
+  under the beanie, in play too (bench, car).
 - The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
   (serves intro.js and saves what a browser page renders; open the URL it prints). Re-run it only if 1.0's opening changes.
 - Music and the fire crackle are copied by `sync_assets.mjs` (gitignored); the menu track is `lofi-winter.mp3` and the opening plays

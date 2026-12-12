@@ -557,53 +557,63 @@ func _pick_slot(i: int, empty: bool) -> void:
 		_show("main", "start")
 
 
-## The keeper as they are in the game (KeeperBody: parka, scarf, beanie, their hair), lit by a warm key and a cold rim,
-## turning a little left and right in their own small world.
+## The keeper's photo, as if they sat for it: head and shoulders (KeeperBody, so it is the body you play), a warm studio
+## light against a dark backdrop, in a cream print border.
 func _keeper_portrait(keeper: String) -> Control:
 	var u := UiStyle.u()
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#F4E8D4")
+	sb.set_corner_radius_all(2)
+	sb.content_margin_left = u * 0.6
+	sb.content_margin_right = u * 0.6
+	sb.content_margin_top = u * 0.6
+	sb.content_margin_bottom = u * 1.8   # the print's wider bottom edge
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = roundi(u * 0.8)
+	sb.shadow_offset = Vector2(0, u * 0.3)
+	frame.add_theme_stylebox_override("panel", sb)
 	var box := SubViewportContainer.new()
 	box.stretch = true
-	box.custom_minimum_size = Vector2(u * 11.0, u * 14.0)
+	box.custom_minimum_size = Vector2(u * 10.0, u * 12.5)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(box)
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
-	vp.transparent_bg = true
 	vp.msaa_3d = Viewport.MSAA_4X
 	box.add_child(vp)
 	var cam := Camera3D.new()
-	cam.fov = 26.0
-	cam.position = Vector3(0, 1.22, 2.6)
+	cam.fov = 24.0
 	vp.add_child(cam)
-	cam.look_at_from_position(cam.position, Vector3(0, 1.05, 0), Vector3.UP)
-	var key := DirectionalLight3D.new()   # the hearth's warm light from the front left
-	key.light_color = Color(1, 0.8, 0.6)
-	key.light_energy = 1.3
-	key.rotation = Vector3(-0.45, -0.6, 0)
+	cam.look_at_from_position(Vector3(0, 1.45, 1.75), Vector3(0, 1.38, 0), Vector3.UP)
+	var key := DirectionalLight3D.new()   # warm key from the front left
+	key.light_color = Color(1, 0.84, 0.66)
+	key.light_energy = 1.25
+	key.rotation = Vector3(-0.35, -0.55, 0)
 	vp.add_child(key)
-	var rim := DirectionalLight3D.new()   # the moon from behind
-	rim.light_color = Color(0.55, 0.65, 0.95)
-	rim.light_energy = 0.9
-	rim.rotation = Vector3(-0.3, 2.6, 0)
+	var rim := DirectionalLight3D.new()   # a cool edge from behind, so the hair stands off the backdrop
+	rim.light_color = Color(0.6, 0.7, 1.0)
+	rim.light_energy = 1.1
+	rim.rotation = Vector3(-0.25, 2.5, 0)
 	vp.add_child(rim)
 	var we := WorldEnvironment.new()
 	we.environment = Environment.new()
-	we.environment.background_mode = Environment.BG_CLEAR_COLOR
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color("#3B2A24")   # the studio's brown backdrop
 	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	we.environment.ambient_light_color = Color(0.42, 0.36, 0.36)
+	we.environment.ambient_light_color = Color(0.45, 0.38, 0.36)
 	we.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	vp.add_child(we)
 	var body := KeeperBody.new(null)
 	body.keeper = keeper
 	vp.add_child(body)
-	body.rotation.y = PI + (0.35 if keeper == "f" else -0.35)   # facing us, each a little toward the other
-	var base := body.rotation.y
-	var ph := randf() * TAU
+	body.rotation.y = PI + (0.28 if keeper == "f" else -0.28)   # three-quarter view, each turned toward the other
 	box.ready.connect(func():
 		for m in body.person.find_children("*", "MeshInstance3D", true, false):   # the player's own body only throws a shadow above the legs
 			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var tw := box.create_tween().set_loops()
-		tw.tween_method(func(a: float): body.rotation.y = base + sin(a) * 0.3, ph, ph + TAU, 9.0))
-	return box
+		body.head.rotation.x = -0.06)   # chin up a touch for the camera
+	return frame
 
 
 ## Keeps the column above the key hints: a tall view (the menu with a save, credits) starts higher.

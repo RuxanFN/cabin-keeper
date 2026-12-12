@@ -12,6 +12,7 @@ extends Node3D
 const LOOK := {"coat": 0x3E6B4A, "coatStyle": "parka", "trim": 0xF4E8D4, "scarf": 0xC0392B, "mitt": 0xC0392B, "hatColor": 0xB8322E,
 	"hatTrim": 0xF4E8D4, "pants": 0x5C4636, "boots": 0x6B4530, "hair": 0x5A3720, "skin": 0xE0AC85}
 const HAIR := {"f": "Hair_long", "m": "Hair_short"}   ## Kevin 2026-12-12: the title shows who keeps the inn, face and all
+const HAIR_COLOR := {"f": 0xA4522A, "m": 0x4A2E1C}       ## auburn and dark brown, so the two read apart at a glance
 const LEGS := "res://assets/models/keeper_legs.glb"
 const LAYER := 1 << 17     ## the body's own render layer; every camera sees it, the wet-print decals (cull_mask 1) don't
 const HIP_X := 0.1         ## each hip's offset from the middle
@@ -77,7 +78,11 @@ func _n(n: String) -> Node3D:
 
 
 func _dress() -> void:
-	var o := LOOK
+	var o := LOOK.duplicate()
+	var who: String = keeper if keeper != "" else String(GameState.g.get("keeper", "f"))
+	if not HAIR.has(who):
+		who = "f"
+	o.hair = HAIR_COLOR[who]
 	var coat := Guest.c(o.coat)
 	var col := {"Skin": Guest.c(o.skin), "Coat": coat, "CoatDark": coat.darkened(0.28), "Trim": Guest.c(o.trim), "Scarf": Guest.c(o.scarf),
 		"Hair": Guest.c(o.hair), "Hat": Guest.c(o.hatColor), "HatTrim": Guest.c(o.hatTrim), "Mitt": Guest.c(o.mitt),
@@ -101,8 +106,7 @@ func _dress() -> void:
 		n.visible = false
 	_show("Hat_beanie", true)
 	_show("Coat_parka", true)
-	var who: String = keeper if keeper != "" else String(GameState.g.get("keeper", "f"))
-	_show(HAIR[who] if HAIR.has(who) else HAIR.f, true)   # under the beanie: the granddaughter's long hair, the grandson's short cut
+	_show(HAIR[who], true)   # under the beanie: the granddaughter's long hair, the grandson's short cut
 	for k in ["CoatBody", "Button0", "Button1", "Button2", "Backpack", "Pack_peddler", "Coat_cape", "Coat_sweater"]:
 		_show(k, false)
 
