@@ -49,8 +49,17 @@ func run(host: Node) -> String:
 	Quality.env(qe)
 	var low_ok := not (qe.sdfgi_enabled or qe.ssao_enabled or qe.ssil_enabled or qe.volumetric_fog_enabled)
 	GameState.settings.gfx = 2
+	var keep_b = GameState.settings.get("bright", 1.0)   # the Brightness slider turns the environment's adjustment on, and off again at 100%
+	GameState.settings.bright = 1.2
 	Quality.env(qe)
+	var bright_ok := qe.adjustment_enabled and is_equal_approx(qe.adjustment_brightness, 1.2)
+	GameState.settings.bright = 1.0
+	Quality.env(qe)
+	bright_ok = bright_ok and not qe.adjustment_enabled
+	GameState.settings.bright = keep_b
 	GameState.settings.gfx = keep_q
+	if not bright_ok:
+		return "Quality.env did not apply the Brightness setting"
 	if not low_ok or not (qe.sdfgi_enabled and qe.ssil_enabled and qe.ssr_enabled and qe.sdfgi_cascades == 4):
 		return "Quality.env did not switch the effects for Low and back for High"
 	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()

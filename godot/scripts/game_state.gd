@@ -6,7 +6,8 @@ extends Node
 ## The save's version is MIGRATIONS.size() + 1, so adding one bumps it.
 var MIGRATIONS: Array[Callable] = []
 
-const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2}
+const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
+	"bright": 1.0, "invY": false, "vsync": true, "fps": 0}   ## 2.0 extras: brightness, inverted look, vsync, frame cap (Quality.FPS index)
 const NIGHT_LEN := 360.0   ## seconds from 8 PM to 6 AM
 const FINAL_NIGHT := 21
 
@@ -151,6 +152,7 @@ func load_settings() -> void:
 		return
 	for k in SETTINGS_DEF:
 		settings[k] = cf.get_value("settings", k, SETTINGS_DEF[k])
+	Quality.display()
 
 
 func save_settings() -> void:

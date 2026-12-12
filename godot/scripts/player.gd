@@ -64,7 +64,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k: float = LOOK * float(GameState.settings.get("sens", 1.0)) * Scope.sens()
 		rotate_y(-e.relative.x * k)
-		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k, -1.3, 1.3)
+		cam.rotation.x = clampf(cam.rotation.x - e.relative.y * k * (-1.0 if GameState.settings.get("invY", false) else 1.0), -1.3, 1.3)
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and not seated:
 		crouching = not crouching   # shortcut: a toggle, so it works with one hand on the mouse; 1.0 holds C
 	elif e.is_action_pressed("interact") and _target:

@@ -19,6 +19,9 @@ static func level() -> int:
 ## The world environment's effects. NightSky.grade sets their looks; this only says which run, and how fine.
 static func env(e: Environment) -> void:
 	var q := level()
+	var b := float(GameState.settings.get("bright", 1.0))   # the Brightness slider, on top of the sky's own exposure
+	e.adjustment_enabled = not is_equal_approx(b, 1.0)
+	e.adjustment_brightness = b
 	e.ssao_enabled = q >= 1
 	e.ssil_enabled = q >= 2
 	e.ssr_enabled = q >= 2
@@ -33,6 +36,9 @@ static func hands(vp: SubViewport, e: Environment) -> void:
 	var q := level()
 	vp.msaa_3d = Viewport.MSAA_4X if q >= 2 else (Viewport.MSAA_2X if q == 1 else Viewport.MSAA_DISABLED)
 	e.ssao_enabled = q >= 2
+	var b := float(GameState.settings.get("bright", 1.0))   # the mittens brighten with the world
+	e.adjustment_enabled = not is_equal_approx(b, 1.0)
+	e.adjustment_brightness = b
 
 
 ## Renderer-wide: shadow map sizes and filtering, volumetric fog grid, resolution scale and MSAA of the main window.
@@ -50,6 +56,18 @@ static func renderer(root: Viewport) -> void:
 
 
 ## After the setting changes: the renderer, every world environment in the tree, and the hands.
+## Frame caps the Graphics tab offers (`settings.fps` is the index; 0 is no cap).
+const FPS := [0, 30, 60, 120, 144]
+
+
+## Vsync and the frame cap (`settings.vsync`, `settings.fps`). Run at load and when either changes.
+static func display() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if GameState.settings.get("vsync", true) else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = FPS[clampi(int(GameState.settings.get("fps", 0)), 0, FPS.size() - 1)]
+
+
 static func apply(tree: SceneTree) -> void:
 	renderer(tree.root)
 	for we in tree.root.find_children("*", "WorldEnvironment", true, false):

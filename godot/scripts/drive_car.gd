@@ -370,7 +370,7 @@ func _swing_door() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_look.x -= e.relative.x * 0.003
-		_look.y = clampf(_look.y + e.relative.y * 0.003, -0.3, 0.9)
+		_look.y = clampf(_look.y + e.relative.y * 0.003 * (-1.0 if GameState.settings.get("invY", false) else 1.0), -0.3, 0.9)
 		_look_idle = 0.0
 	if driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V:
 		_blend = {}
