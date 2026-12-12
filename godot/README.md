@@ -80,6 +80,7 @@ again back by the inn). `-- --road` starts in the world at the road's first bay.
   writes `data/town_layout.json` (where they stand, colliders, lamps, trees, the walls round the town), which `town.gd`
   reads. Water meshes named `NoCol*` get no collider (`static_collision.gd`) and `shaders/town_water.gdshader`.
   `world.gd` streams it in (`TOWN`); `main.tscn` stays the check harness. `godot --path godot -- --inn --qa-town <dir>` saves views of it; add `--qa-snow` for close-ups of boot prints, paws and tyre grooves pressed into the town's and the road's snow, with and without the dented ring.
+- The inn for sale (`Town_inn`, `build_town.py`, Kevin 2026-12-12 "richer exterior"): besides the porch, garland, lanterns and sign, three dormers on the front slope, a cupola with a weathervane on the ridge, a fieldstone chimney up the west gable, fish-scale shingles in both gables and a round attic window on the east one, windows with shutters and curtains on all four walls, window boxes of boughs, two rockers on the porch, icicles along both eaves, and round the back a door under a gabled hood with a stoop and a woodpile. `town_inn.glb` changed, so its colliders are rebuilt at load until `--inn --bake-colliders` is run again.
 - `assets/models/cabin.gltf`, `people.gltf`: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).
 - `assets/fonts/`: Silkscreen (OFL, licence beside it).
 
