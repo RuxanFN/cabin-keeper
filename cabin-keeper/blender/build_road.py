@@ -381,9 +381,9 @@ def obox(v, f, c, fwd, size, up=(0, 0, 1)):
     f.extend([(n, n + 3, n + 2, n + 1), (n + 4, n + 5, n + 6, n + 7), (n, n + 1, n + 5, n + 4), (n + 1, n + 2, n + 6, n + 5), (n + 2, n + 3, n + 7, n + 6), (n + 3, n, n + 4, n + 7)])
 POSTW, SIGNW = mat('GuardPost', 0x6E5238, .8), mat('SignBoard', 0xEFE3C8, .7)
 LAT = 3.45
-# signposts at each end: a post and two boards
+# a signpost at the inn's end: a post and two boards (the town's end has the welcome sign; Kevin 2026-12-12)
 sv, sf, bv, bf = [], [], [], []
-for s, lab in ((10, 'in'), (LEN - 10, 'out')):
+for s, lab in ((10, 'in'),):
     i = int(s); g = C[i, :2] + R[i] * (wR(S[i]) + 1.6); h = C[i, 2] - .05
     d = Vector((T[i, 0], -T[i, 1], 0))
     obox(sv, sf, B(g[0], g[1], h + 1.1), d, (.1, .1, 2.2))
@@ -975,9 +975,9 @@ def park(name, s):
     return e
 park('ParkStart', 9); park('ParkEnd', LEN - 9)
 te = empty('TownAt', B(TE[0], TE[1], TH)); te.rotation_euler = (0, 0, TROT)   # where the town street goes (world.gd)
-# bay lines round each spot
+# bay lines round the inn's spot (none at the town's end: the gas station's lot is there; Kevin 2026-12-12)
 mv, mf = [], []
-for s in (9, LEN - 9):
+for s in (9,):
     i = int(s); ctr = C[i, :2] + R[i] * (2.8 + PAD / 2 + .55)
     for (la, al, sz) in ((-1.15, 0, (.08, 5.0)), (1.15, 0, (.08, 5.0)), (0, -2.5, (2.4, .08)), (0, 2.5, (2.4, .08))):
         p = ctr + R[i] * la + T[i] * al
