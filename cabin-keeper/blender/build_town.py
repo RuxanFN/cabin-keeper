@@ -334,9 +334,26 @@ for s in (-1, 1):
     put(ico('Headlight', .1, (x + s * .62, 1.99, .72), LAMP_Y, scale=(1, .4, 1)), car)
     put(box('Taillight', (.24, .03, .12), (x + s * .68, -2.0, .74), TAIL), car)
     put(box('Mirror', (.14, .06, .1), (x + s * .88, .78, 1.0), PAINT, bevel=.02), car)
-    put(box('DoorSeam', (.012, .02, .5), (x + s * .905, .15, .7), mat('Seam', 0x5A221C, .8)), car)
-    put(box('DoorSeam', (.012, .02, .5), (x + s * .905, -.75, .7), mat('Seam', 0x5A221C, .8)), car)
-    put(box('Handle', (.02, .14, .03), (x + s * .91, .0, .84), CHROME), car)
+# the two front doors (guest_car.gd swings them): DoorL / DoorR are hinge pivots on the front edge (y .15), the door runs
+# back to y -.75. Each is a painted skin proud of the body, the cream stripe, a cream window frame round its own pane and a
+# chrome handle at the back edge. DoorHoleL/R is the dark opening behind it (floor, seat cushion and seat back), hidden
+# under the closed door, so an open door shows into the car instead of onto solid paint.
+INSIDE, SEAT = mat('CarInside', 0x1E1B1A, .9), mat('CarSeat', 0x6B4A3A, .85)
+for s, sd in ((-1, 'L'), (1, 'R')):
+    hinge = empty('Door' + sd, (x + s * .905, .15, 0), car)
+    put(box('DoorSkin', (.05, .88, .54), (x + s * .925, -.3, .63), PAINT, bevel=.02), hinge)
+    put(box('DoorStripe', (.012, .86, .06), (x + s * .955, -.3, .82), CREAM), hinge)
+    put(box('DoorSill', (.15, .88, .04), (x + s * .885, -.3, .93), CREAM, bevel=.01), hinge)
+    put(box('DoorFrame', (.04, .88, .05), (x + s * .835, -.3, 1.42), CREAM), hinge)
+    for py in (.12, -.72):
+        put(box('DoorFrame', (.04, .06, .5), (x + s * .835, py, 1.18), CREAM), hinge)
+    put(box('DoorPane', (.01, .78, .44), (x + s * .84, -.3, 1.18), GLASS), hinge)
+    put(box('Handle', (.02, .14, .03), (x + s * .96, -.6, .84), CHROME), hinge)
+    hole = empty('DoorHole' + sd, (x + s * .9, -.3, .6), car)
+    put(box('HoleLow', (.004, .86, .52), (x + s * .914, -.3, .63), INSIDE), hole)   # outside the body's stripe (.91), inside the shut door's skin
+    put(box('HoleHigh', (.004, .84, .5), (x + s * .825, -.3, 1.17), INSIDE), hole)
+    put(box('SeatCushion', (.004, .62, .12), (x + s * .918, -.4, .72), SEAT, bevel=.001), hole)
+    put(box('SeatBack', (.004, .3, .42), (x + s * .828, -.62, 1.12), SEAT), hole)
 for py in (2.03, -2.03):
     put(box('Bumper', (1.86, .12, .14), (x, py, .4), CHROME, bevel=.03), car)
 put(box('Plate', (.5, .02, .14), (x, -2.1, .52), CREAM), car)
@@ -1547,7 +1564,10 @@ if PREVIEW:
         cam.location = rt.location + Vector((1.6 * k, -2.6 * k, tz + .9 * k)); cam.rotation_euler = (rt.location + Vector((0, 0, tz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(PREVIEW, rt.name + '.png'); bpy.ops.render.render(write_still=True)
 
+ONLY = ARGS[ARGS.index('--only') + 1].split(',') if '--only' in ARGS else None   # e.g. --only Town_car: write just those
 for rt in roots:
+    if ONLY and rt.name not in ONLY:
+        continue
     rt.location = (0, 0, 0)
     bpy.ops.object.select_all(action='DESELECT')
     rt.select_set(True)

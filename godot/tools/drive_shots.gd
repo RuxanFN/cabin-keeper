@@ -20,8 +20,9 @@ func _init() -> void:
 		["reveal.png", Vector3(cx.call(28.0), 1.7, 28.0), Vector3(1.0, 2.0, 4.0), 11.5, night],
 		["bank_night.png", Vector3(1.0, 1.7, 21.8), Vector3(cx.call(26.0), 0.6, 26.0), 12.0, night],
 		["layby.png", Vector3(cx.call(37.0) + 1.0, 2.4, 36.0), Vector3(cx.call(45.0) + 4.4, 0.6, 45.0), 12.5, func():
-			for c in drive.guest_cars:
-				c.visible = true],
+			if drive.guest_cars.is_empty():
+				for k in 3:
+					drive.park(k)],
 		["leanto.png", Vector3(8.2, 1.6, 14.6), Vector3(11.6, 0.9, 17.4), 13.0, day],
 		["stones.png", Vector3(8.6, 1.7, 16.2), Vector3(4.5, 0.0, 12.2), 13.5, day],
 		["rowan.png", Vector3(-4.2, 1.8, 40.5), Vector3(cx.call(36.0) - 5.95, 1.8, 36.0), 14.0, day],

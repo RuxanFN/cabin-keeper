@@ -100,6 +100,11 @@ func _ready() -> void:
 		dsh.dir = args[args.find("--drive-shots") + 1]
 		dsh.drive = drive
 		add_child(dsh)
+	if "--arrival-shots" in args:   # guests driving up, parking and walking to the door (tools/arrival_shots.gd)
+		var ash: Node = load("res://tools/arrival_shots.gd").new()
+		ash.dir = args[args.find("--arrival-shots") + 1]
+		ash.drive = drive
+		add_child(ash)
 	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15); after every snow mesh exists, or the ones added later keep their plain material
 	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
