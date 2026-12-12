@@ -246,7 +246,7 @@ func _build_shop(title: String, note: String) -> void:
 	bye.pressed.connect(close_shop)
 	_shop.add_child(bye)
 	if note != "":
-		var n := UiStyle.label(UiStyle.UI_800, 13, UiStyle.CREAM_2)
+		var n := UiStyle.label(UiStyle.PIXEL, 13, UiStyle.CREAM_2)
 		n.text = note
 		_shop.add_child(n)
 	_shop.visible = true

@@ -209,15 +209,15 @@ func _build_pane(t: Array) -> void:
 		_rows.append(rep)
 
 
-## `.tbtn small`, in Nunito: Silkscreen is unreadable this small.
+## `.tbtn small`: in a quiet `.tbtn` the small line is Silkscreen too (the primary's Nunito small is `.tbtn.primary small` only).
 func _add_small(b: MenuBtn, text: String) -> void:
-	var sz := roundi(clampf(_u * 0.95, 13, 16))
+	var sz := roundi(clampf(_u * 0.9, 12, 15) * 0.833)   # the span inherits `.tbtn` ls .14em; `small` is 10.94px here
 	var sb := b.get_theme_stylebox("normal").duplicate()
 	sb.content_margin_bottom = _u * 0.62 + sz + 0.0
 	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		b.add_theme_stylebox_override(s, sb)
-	var l := UiStyle.label(UiStyle.UI_800, sz, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	l.text = text
+	var l := UiStyle.label(UiStyle.PIXEL, sz, UiStyle.CREAM_DIM, 0.14, HORIZONTAL_ALIGNMENT_LEFT)
+	l.text = text.to_upper()
 	l.position = Vector2(30, _u * 0.62 + clampf(_u * 1.06, 12, 19) - 2)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(l)
@@ -229,9 +229,8 @@ func _row_shell(label: String) -> HBoxContainer:
 	r.mouse_filter = Control.MOUSE_FILTER_PASS
 	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var px := roundi(clampf(_u * 0.92, 11, 16))
-	var fs := roundi(clampf(_u * 1.05, 13, 17))
-	var l := UiStyle.label(UiStyle.UI_800, fs, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	l.text = label
+	var l := UiStyle.label(UiStyle.PIXEL, px, UiStyle.CREAM_DIM, 0.1, HORIZONTAL_ALIGNMENT_LEFT)
+	l.text = label.to_upper()
 	l.modulate.a = 0.78
 	l.custom_minimum_size.x = ceilf(8.6 * px)
 	r.add_child(l)

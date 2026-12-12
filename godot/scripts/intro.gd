@@ -114,7 +114,6 @@ func _rich(parent: Control, size: int) -> RichTextLabel:
 	l.fit_content = true
 	l.scroll_active = false
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_override("normal_font", UiStyle.font(UiStyle.UI_800))
 	l.add_theme_font_size_override("normal_font_size", size)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(l)
@@ -147,7 +146,6 @@ func _build_letter(root: Control) -> void:
 		_paras.append(p)
 	_sign = Label.new()
 	_sign.text = SIGNOFF
-	_sign.add_theme_font_override("font", UiStyle.font(UiStyle.UI_800))
 	_sign.add_theme_color_override("font_color", INK)
 	_sign.add_theme_font_size_override("font_size", 14)
 	_sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
