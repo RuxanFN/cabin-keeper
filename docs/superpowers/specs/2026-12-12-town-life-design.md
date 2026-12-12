@@ -20,8 +20,8 @@ townsfolk, the town inn's guests coming from them), so v1 should be small, solid
   the small hours.
 - **Clerks:** one named person behind each shop's counter. They greet you, and E at the counter talks through them before the
   existing shop panel opens.
-- **Opening hours (Kevin, 2026-12-12):** shops close at 10 PM; the diner and the gas station stay open late as the night
-  spots. *My call on "late":* the diner until 1 AM, the gas station all night.
+- **Opening hours (Kevin, 2026-12-12):** shops close at midnight; the diner and the gas station stay open late as the night
+  spots. *My call on "late":* the diner until 2 AM, the gas station all night.
 - **Cheap to run:** only people near the keeper are real bodies; the town costs nothing while you're at the inn.
 
 ## Non-goals (v1)
@@ -87,6 +87,11 @@ town map changes; the check fails if a place is off the mesh, which catches a st
 - Each regular: key, name, role, look (the same shape as `quests_data.gd` `look`, dressed the same way), a voice, a trait, and a
   timetable: a list of `[hour, place, activity]` in sky hours (14 to 30, 30 being 6 AM), for example
   `[[14, "bakery_counter", "buy"], [15.5, "bench_river_1", "sit"], [19, "diner_seat_2", "eat"], [21, "home_mara", "home"]]`.
+- **Clock pace:** a game hour is about 40 real seconds in the afternoon and 36 at night, so a 200 m walk takes about 5 game
+  hours. Each regular's timetable stays within one neighbourhood, and every entry starts at least the walk time after the
+  previous one (worked out at `SECS_PER_HOUR` 38 and walking speed; checked). When the clock jumps (dusk falling fast once
+  the inn opens, the dawn time-lapse, `hold` easing), near bodies are put back where the timetable says, out of view, instead of
+  running to catch up.
 - *My call:* v1 has 6 regulars, plus the clerks (who are regulars whose timetable is "at the counter").
 - **Far (no body):** where a regular is at hour h is worked out from the timetable alone: at a spot, or partway along the
   walk between two spots (walk time from the path length at walking speed). No state is simulated while you're away, so
@@ -159,4 +164,4 @@ traits and lines (in the 1.0 voice, cozy and short).
 
 - Approach A, to build onto later.
 - Regulars you get to know, a background crowd, and a clerk in every shop.
-- Shops close at 10 PM; the diner and the gas station open late.
+- Shops close at midnight (Kevin first said 10 PM, then moved it once the clock showed that left only 3-4.5 real minutes of shopping a day); the diner and the gas station open late.
