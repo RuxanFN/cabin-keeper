@@ -22,6 +22,16 @@ const GOLD := Color("#FFC983")       # KEEPER's
 const GOLD_HI := Color("#FFE7A8")
 const COIN_LO := Color("#D9963F")
 
+const ROPE := Color("#B88A5A")
+const ROPE_HI := Color("#D9B27E")
+const ROPE_LO := Color("#7E5A38")
+const LEAF := Color("#3E6B3A")
+const LEAF_HI := Color("#5E8F4A")
+const BERRY := Color("#C8423A")
+const BERRY_HI := Color("#F08A74")
+# holly: two leaves and three berries, sitting on the snow
+const HOLLY := [".##...##.", "#LL#.#Ll#", "#lll#llL#", ".#l#B#l#.", "..#bBb#..", "...###..."]
+
 const CH := 12       ## rows of iron rod above the snow
 const ROD_IN := 9    ## the rods' distance in from each end of the board
 
@@ -181,7 +191,7 @@ func _width(s: String, font: Dictionary) -> int:
 
 ## The board in the logo's own way: a dark outline with a dark inner edge (`d`) down each side, a lit top row and a dark
 ## bottom row on each plank, flat wood between. Snow along the top as the logo has it: a white row with bumps poking up
-## through a dark line. Iron rods (`#i#`, like the logo's hangers) up from each end, a drop shadow down and right.
+## through a dark line. Hung on two ropes, a holly sprig on the snow, rounded bottom corners, a drop shadow down and right.
 func _paint(lit: bool) -> Image:
 	var word := text.to_upper()
 	var low := "NIGHT %d" % night
@@ -235,13 +245,25 @@ func _paint(lit: bool) -> Image:
 				var k: String = COIN[r][c]
 				if k != ".":
 					img.set_pixel(ox + c, p2 + 1 + r, {"#": OUTLINE, "H": GOLD_HI, "g": GOLD, "o": COIN_LO}[k])
-	# the iron rods, from above the frame down through the snow onto the board
+	# rounded bottom corners
+	for cx in [[0, 1], [w - 1, w - 2]]:
+		img.set_pixel(cx[0], bot - 1, Color(0, 0, 0, 0))
+		img.set_pixel(cx[1], bot, Color(0, 0, 0, 0))
+		img.set_pixel(cx[1], bot - 1, edge)
+	# two twisted ropes from above down to a knot on the snow
 	for rx in [ROD_IN, w - 1 - ROD_IN]:
-		for y in range(0, s0 + 2):
-			img.set_pixel(rx - 1, y, OUTLINE)
-			img.set_pixel(rx, y, IRON_HI if y % 3 == 0 else IRON)
-			img.set_pixel(rx + 1, y, OUTLINE)
-			img.set_pixel(rx + 2, y, SHADOW)
+		for y in range(0, s0 + 1):
+			img.set_pixel(rx - 1, y, ROPE_HI if y % 2 == 0 else ROPE)
+			img.set_pixel(rx, y, ROPE if y % 2 == 0 else ROPE_LO)
+			img.set_pixel(rx + 1, y, SHADOW)
+		_rect(img, rx - 2, s0 + 1, 4, 1, ROPE_LO)   # the knot
+		img.set_pixel(rx - 1, s0 + 1, ROPE)
+	# a sprig of holly on the snow at the top left corner
+	for r in HOLLY.size():
+		for c in (HOLLY[r] as String).length():
+			var k: String = HOLLY[r][c]
+			if k != ".":
+				img.set_pixel(2 + c, s0 - 2 + r, {"#": OUTLINE, "l": LEAF, "L": LEAF_HI, "b": BERRY, "B": BERRY_HI}[k])
 	return img
 
 
