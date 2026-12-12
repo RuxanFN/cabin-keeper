@@ -160,6 +160,7 @@ func _process(dt: float) -> void:
 	var gust := maxf(0.0, sin(_t * 0.37) * sin(_t * 0.151 + 1.3)) * (0.3 + minf(1.0, amt) * 1.4)
 	var w := speed * (1.0 + gust)
 	wind = Vector2(cos(ang) * w, sin(ang) * w)
+	RenderingServer.global_shader_parameter_set("ck_wind", Vector4(wind.x, 0.0, wind.y, 0.0))   # the pines sway with it
 	var cam := get_viewport().get_camera_3d()
 	var outside := false
 	if cam != null:
@@ -179,7 +180,7 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("wind_acc", wind_acc)
 	mat.set_shader_parameter("fall_acc", fall_acc)
 	mat.set_shader_parameter("wind_speed", speed)
-	mat.set_shader_parameter("size", 0.07 + s * 0.035)
+	mat.set_shader_parameter("size", 0.055 + s * 0.03)
 	mat.set_shader_parameter("inn_xf", global_transform.affine_inverse())
 	var inn_xf := global_transform.affine_inverse()
 	var cam_in := inn_xf * cam.global_position if cam else Vector3.ZERO
@@ -245,8 +246,10 @@ func _cam_in_car(car: Node3D, cam: Camera3D) -> bool:
 func _feed_lights(cam_in: Vector3, inn_xf: Transform3D) -> void:
 	var cand := []
 	for l in _lights:
+		if not is_instance_valid(l):   # a light freed since the list was gathered (an oncoming car gone, road_traffic.gd)
+			continue
 		var lt := l as Light3D
-		if not is_instance_valid(lt) or not lt.is_visible_in_tree() or lt.light_energy < 0.01:
+		if not lt.is_visible_in_tree() or lt.light_energy < 0.01:
 			continue
 		var p := inn_xf * lt.global_position
 		if not Fire.outside_at(p.x, p.z):

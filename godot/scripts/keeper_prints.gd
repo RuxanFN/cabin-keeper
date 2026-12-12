@@ -47,7 +47,10 @@ func _physics_process(_dt: float) -> void:
 		if not first and (body as KeeperBody).visible and d.length() > 0.0005:
 			var i := posmod(st, 2)
 			var at: Vector3 = body.sole(i)
-			if prints.print_at("keeper", at.x, at.z, _yaw, 1.0 if i == 1 else -1.0):
+			if float(player.get("sink")) > 0.08 and SnowTrails.inst:   # super deep snow: a post-hole down to the boot (Player._deep)
+				SnowTrails.inst.posthole(at.x, at.z, _yaw, 1.0 if i == 1 else -1.0)
+				placed += 1
+			elif prints.print_at("keeper", at.x, at.z, _yaw, 1.0 if i == 1 else -1.0):
 				placed += 1
 		return
 	_acc += d.length()   # moved without walking (carried, or a check placing the keeper): the old stride count

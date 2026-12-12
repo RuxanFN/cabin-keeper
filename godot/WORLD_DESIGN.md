@@ -65,6 +65,17 @@ are `TreeAt_<kind>_g<n>` empties, planted every day without the clearing noise (
 and the first range. The village is looks only, with no colliders: nobody can reach it from the road. `-- --road --shots`
 adds `v_village/dock/fire/lake/yard.png` and close-ups of the sauna, well, fish rack and cache.
 
+Oncoming cars (road_traffic.gd): one to three a day come down from the town in their own lane, greet you as they pass (headlight flash by night, toot by day) and stop for anything in their way. Nothing is ever hit.
+
+People on the road (`road_people.gd`, models `blender/build_road_people.py` -> `road_people.glb`): a different few each drive
+(`DriveSeed.rng("people")`), spawned 110 m ahead of the car and gone 45 m behind, no colliders. A cross-country skier kicks and
+glides along the verge (6.2 m out; skis flat on the snow, pole tips planted), a resident walks a husky on a sagging leash (the dog
+trots, stops to sniff, and the walker waits), each on a 35 m stretch they turn round at. Three days in four, two or three kids sled
+down a snow hill between the beat-5 cabins (a code-built mound on the terrain's snow, foot 13 m off the road), towing their sled
+or toboggan back up by its rope; they go in after 10 PM. Stop the car beside one (under `drive_car.EXIT_SPEED`) and they wave and
+say one line through `conversations.gd` `start_voice`. `--road --check` runs them 90 s: feet on the snow, nobody near the road,
+the kids round their loop, and a stop gets a wave and a line. `--road --shots` adds `p_skier/walker(_feet)/wave/hill/sled/climb.png`.
+
 ## Sunset version
 A second look for the same drive (golden-hour sky, long warm light, pink-blue peaks). `NightSky` already drives colours by
 `skyHour()`, so this is hour keys, fog tints and emissive windows, not a second road. Decide later whether the time of day changes the drive by itself.

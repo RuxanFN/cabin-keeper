@@ -444,6 +444,7 @@ func clear_guests() -> void:
 		g.free_extras()
 		g.queue_free()
 	guests.clear()
+	get_tree().call_group("driveway", "clear_cars")   # last night's cars leave the lay-by with them (GuestCar)
 
 
 # ---------------------------------------------------------------- the keeper and a guest

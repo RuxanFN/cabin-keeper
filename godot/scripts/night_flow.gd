@@ -21,6 +21,7 @@ const CINE_YARD := Vector3(2.6, 1.6, 11.2)
 const CINE_PORCH := Vector3(-0.85, 1.15, 4.25)
 const H_END := 30.75                                   ## the hour the time-lapse ends on
 const FADE_RATE := 1.7
+const DAY_LAPSE := 4.0                                 ## seconds the sky takes from the morning to the next afternoon
 
 var inn: Node3D
 var guests: Guests
@@ -37,6 +38,7 @@ var _cam: Camera3D
 var _bulbs: Array = []               ## [material, emission energy] of the string lights, for the power cut
 var _fade_to := 0.0
 var _force := -1.0
+var _day_lapse := {}                 ## the day going by after the morning ledger (next_night), empty when none
 
 
 func _ready() -> void:
@@ -104,6 +106,7 @@ func start_night(fresh: bool) -> void:
 		if player and player.seated:
 			player.stand(inn.to_global(START_AT))
 		GameState.n = GameState.fresh_night()
+		GameState.g["carFuel"] = 1.0   # the keeper tops the wagon up from the can by the woodshed each evening
 	apply_plan()
 	guests = guests if guests else get_parent().get_node_or_null("Guests") as Guests
 	if fresh:
@@ -161,6 +164,8 @@ func _process(dt: float) -> void:
 	_update_sign(dt)
 	if cine:
 		_cine_update(dt)
+	elif _day_lapse:
+		_day_lapse_update(dt)
 	var n: Dictionary = GameState.n
 	if not n.get("planned", false) or n.get("over", false) or not n.get("live", false):
 		_update_drift(dt)
@@ -316,7 +321,7 @@ func _build_sign() -> void:
 		bb = b if bb.size == Vector3.ZERO else bb.merge(b)
 	u.position = bb.get_center()
 	u.radius = 1.7
-	u.pick_radius = 0.2
+	u.pick_radius = 0.45   # the board and a margin round it (0.2 was too tight to hit); beyond it the door's prompt, with hysteresis in player._pick_target
 	u.priority = 1
 	u.pick_height = 0.0
 	u.label = func(): return "" if GameState.n.get("open", false) or not _on_porch() else "E: flip the sign to Open"
@@ -327,7 +332,7 @@ func _build_sign() -> void:
 ## The sign hangs on the outside of the door: only the porch side can reach it, never through the door from indoors.
 func _on_porch() -> bool:
 	var p := get_tree().get_first_node_in_group("player") as Node3D
-	return p != null and inn.to_local(p.global_position).z > 3.2   # the front wall's outer face is z 3.1
+	return p != null and inn.to_local(p.global_position).z > 3.0   # the front wall's outer face is z 3.1; 3.0 also covers standing in the open doorway
 
 
 ## 1.0 openForTheNight().
@@ -376,18 +381,19 @@ func _bed_label() -> String:
 	if can_sleep():
 		return "E: sleep until morning"
 	var gs: Array = guests.guests if guests else []
+	# the keeper may turn in any time; the label says what is left undone
 	if gs.any(func(g): return g.state == "none" or g.state == "knocking"):
-		return "Not yet: someone is still on the way"
+		return "E: sleep early (someone is still on the way)"
 	if gs.any(func(g): return g.state == "arriving"):
-		return "Not yet: someone is just coming in"
+		return "E: sleep early (someone is just coming in)"
 	if gs.any(func(g): return g.state != "fed" and g.state != "asleep"):
-		return "Not yet: a guest is still hungry"
-	return "Not yet: too early to turn in, after 9:30 PM"
+		return "E: sleep early (a guest is still hungry)"
+	return "E: sleep early"
 
 
-## 1.0 sleep().
+## 1.0 sleep(), but the bed works any time (Kevin, 2026-12-11), not only once everyone is fed after 9:30 PM.
 func sleep() -> void:
-	if not can_sleep():
+	if cine or GameState.n.get("over", false):
 		return
 	var g := GameState.g
 	if GameState.tut_active():
@@ -409,6 +415,9 @@ func end_night(bed: bool) -> void:
 	var n: Dictionary = GameState.n
 	if cine or n.get("morningDone", false) or not n.get("planned", false):
 		return
+	if _day_lapse:   # in bed straight after waking: the night's time-lapse starts from the live hour, not the passing day
+		_day_lapse = {}
+		NightClock.hold = -1.0
 	n.over = true
 	n.convoOn = true
 	n.ending = true
@@ -452,6 +461,7 @@ func end_cine() -> void:
 	_fade.color.a = 0.0
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
+	_day_lapse = {}
 	_hands_visible(true)
 	for h in get_tree().get_nodes_in_group("hud"):
 		h.visible = true
@@ -553,9 +563,24 @@ func _morning_shop() -> void:
 ## 1.0 nextNight(): the next night starts from the morning screen.
 func next_night() -> void:
 	morning.close()
+	var h0 := NightClock.sky_hour()   # the dawn the ledger was shown over
 	GameState.g.night += 1
 	GameState.save_game()
 	start_night(true)
+	_day_lapse = {"t": 0.0, "h0": h0 - 24.0 if h0 >= 24.0 else h0}
+	NightClock.hold = _day_lapse.h0   # this very frame too: no flash of the afternoon
+
+
+## The sun crosses from the morning to the new afternoon in DAY_LAPSE seconds, so it never jumps from east to west.
+## It eases onto the live hour (the afternoon clock keeps running underneath), then lets go.
+func _day_lapse_update(dt: float) -> void:
+	_day_lapse.t += dt
+	var k := _ease(minf(1.0, float(_day_lapse.t) / DAY_LAPSE))
+	NightClock.hold = -1.0
+	if k < 1.0:
+		NightClock.hold = lerpf(_day_lapse.h0, NightClock.sky_hour(), k)
+	else:
+		_day_lapse = {}
 
 
 ## `-- --inn --night-shots <existing dir>`: the door sign closed and open, a blizzard night over the yard, dawn from the porch,

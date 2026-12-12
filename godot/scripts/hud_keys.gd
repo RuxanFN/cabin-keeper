@@ -8,6 +8,7 @@ var _sz := 10   ## px; the car's set is 16, Silkscreen's crisp size: at 10 over 
 
 
 const CAR := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["Z C", "signal"], ["RMB", "wipe glass"], ["H", "horn"], ["R", "radio"], ["L", "cabin lamp"]]   ## in the car, first person: the only UI
+const CAR_CHASE := [["E", "get out"], ["V", "view"], ["Q", "wipers"], ["F", "headlights"], ["H", "horn"], ["R", "radio"]]   ## the chase view: shorter, so it clears the clock at the top left
 
 
 func _init(pairs: Array = []) -> void:
@@ -51,7 +52,7 @@ func _pair(key: String, text: String) -> Label:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var k := Label.new()
 	k.text = key
-	k.add_theme_font_override("font", load(UiStyle.PIXEL))   # dark on paper: no embolden, or it clots
+	k.add_theme_font_override("font", UiStyle.lifted(load(UiStyle.PIXEL), _sz))   # dark on paper: no embolden, or it clots
 	k.add_theme_font_size_override("font_size", _sz)
 	k.add_theme_color_override("font_color", Color("#33241F"))
 	k.add_theme_constant_override("outline_size", 0)   # the theme's dark outline filled the letters into blocks
@@ -59,7 +60,7 @@ func _pair(key: String, text: String) -> Label:
 	k.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	p.add_child(k)
 	add_child(p)
-	var l := UiStyle.label(UiStyle.PIXEL, _sz, Color("#FFF6E8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var l := UiStyle.label(UiStyle.PIXEL, _sz, UiStyle.CREAM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	l.text = text
 	add_child(l)
 	return l

@@ -23,8 +23,18 @@ func _ready() -> void:
 
 
 func _added(n: Node) -> void:
-	if _live and n is MeshInstance3D:
+	if _live and n is MeshInstance3D and _scene().is_ancestor_of(n):
 		_swap(n as MeshInstance3D)
+
+
+## The scene this belongs to (its ancestor right under the root). The title screen's SnowLook is still alive while the
+## loading screen adds the inn: it swapped the yard's snow first, with no SnowTrails to hand it to, and the inn's own
+## SnowLook then skipped it as already dressed, so the yard had no ground map and no footprints (normal launches only).
+func _scene() -> Node:
+	var n: Node = self
+	while n.get_parent() != null and n.get_parent() != get_tree().root:
+		n = n.get_parent()
+	return n
 
 
 func _make(base: Color, vertex_color: bool) -> ShaderMaterial:
@@ -37,7 +47,7 @@ func _make(base: Color, vertex_color: bool) -> ShaderMaterial:
 
 func _swap_all() -> void:
 	inn = get_parent().get_node_or_null("Inn") as Node3D
-	for n in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+	for n in _scene().find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if mi.mesh == null:
 			continue

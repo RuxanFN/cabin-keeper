@@ -15,7 +15,7 @@ func _init(label := "") -> void:
 	add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 11, 0.06))
 	add_theme_font_size_override("font_size", 11)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		add_theme_color_override(k, Color("#FFF6E8"))
+		add_theme_color_override(k, UiStyle.CREAM)
 	add_theme_color_override("font_disabled_color", Color(1, 0.965, 0.91, 0.45))
 	UiStyle.shadow_only(self, Color(70 / 255.0, 30 / 255.0, 12 / 255.0, 0.8))
 	var sb := StyleBoxEmpty.new()

@@ -13,7 +13,7 @@ const SKY_KEYS := [
 	[14.0, 0x6f9fd3, 0xd8e4ee], [16.5, 0x5a84ba, 0xe9c9a4], [17.6, 0x34508a, 0xe59a72], [18.6, 0x1c2c5c, 0x6a5878],
 	[20.0, 0x0f1a3c, 0x26365c], [22.0, 0x0a1230, 0x17233f], [25.5, 0x05090f, 0x0c1427], [28.5, 0x0a1330, 0x1c2846],
 	[29.4, 0x1c2e58, 0x5c5878], [30.0, 0x34528a, 0xd98f74], [30.6, 0x5784bc, 0xf0b68a], [31.5, 0x6f9fd3, 0xe8d4b8],
-	[33.0, 0x7fb0e0, 0xdfe8ee]]
+	[33.0, 0x7fb0e0, 0xdfe8ee], [38.0, 0x6f9fd3, 0xd8e4ee]]   ## 2.0: 38 is 2 PM again, so the morning blends into the afternoon
 const MOON_LIGHT := Color(0x9db5e6ff)
 const SUN_LOW := Color(0xffb784ff)
 const SUN_HIGH := Color(0xfff1dcff)
@@ -67,6 +67,8 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	if "--clear" in OS.get_cmdline_user_args():   # dev: clear weather, golden hour at full strength (any scene's shots)
+		cloud_hold = 0.0
 	var host := get_parent()
 	env = (host.get_node("WorldEnvironment") as WorldEnvironment).environment
 	sun = host.get_node("Sun")
@@ -193,7 +195,7 @@ static func three_look(e: Environment) -> void:
 	e.glow_strength = 1.0
 	e.glow_normalized = false
 	for i in 7:   # three's five mips start at a quarter of the screen (bloom.setSize(w / 2) halves again)
-		e.set_glow_level(i, 1.0 if i >= 2 and i <= 6 else 0.0)
+		e.set_glow_level(i, 1.0 if i >= 1 and i <= 6 else 0.0)   # 2.0: one more, wider level, so the glow falls off smoothly
 	e.glow_intensity = 0.34 * 0.6
 
 
@@ -271,6 +273,8 @@ static func moon_direction(h: float) -> Vector3:   # rises about 7 PM, highest a
 
 ## 1.0 skyColors(): lerped in linear space, like three.js did.
 static func sky_colors(h: float) -> Array:
+	if h < SKY_KEYS[0][0]:
+		h += 24.0   # a morning hour (the day going by after the ledger) reads the morning keys
 	var i := 0
 	while i < SKY_KEYS.size() - 2 and SKY_KEYS[i + 1][0] < h:
 		i += 1
@@ -290,6 +294,19 @@ static func cloud() -> float:
 	return clampf((Fire.storm() - 0.28) / 0.5, 0.0, 1.0) * (1.0 if fog else 0.92) + (0.3 if fog else 0.0)
 
 
+## Northern lights over the ridges behind the cabin: every clear night, and one other night in four (the day's seed).
+## `--aurora` forces them for shots.
+static var _aurora_day := -1
+static var _aurora := 0.0
+static func aurora_tonight() -> float:
+	if "--aurora" in OS.get_cmdline_user_args() or GameState.n.get("event", "") == "clear":
+		return 1.0
+	if _aurora_day != DriveSeed.day():   # once a day, not a fresh RNG every frame
+		_aurora_day = DriveSeed.day()
+		_aurora = 1.0 if DriveSeed.rng("aurora").randf() < 0.25 else 0.0
+	return _aurora
+
+
 func host_node() -> Node3D:
 	return get_parent() as Node3D
 
@@ -306,7 +323,7 @@ func update_sky(t: float) -> void:
 	var sy := sun_direction(h).y
 	gold = clampf(1.0 - absf(sy - 0.06) / 0.4, 0.0, 1.0) * (1.0 - cl * 0.8) * road_k
 	if gold > 0.0:   # warm horizon, pink-blue overhead (fog and far peaks take the horizon colour)
-		hor = hor.lerp(GOLD_SKY.srgb_to_linear() * 1.15, gold * 0.7)
+		hor = hor.lerp(GOLD_SKY.srgb_to_linear() * 1.05, gold * 0.5)
 		top = top.lerp(GOLD_TOP.srgb_to_linear(), gold * 0.45)
 	if road_k > 0.0:   # night: the horizon lifts a little so ridges read against it
 		hor = hor.lerp(hor * 1.9 + Color(0.02, 0.03, 0.06, 0.0), road_k * (1.0 - gold) * (1.0 - smoothstep(0.0, 0.3, sy)))
@@ -325,14 +342,19 @@ func update_sky(t: float) -> void:
 	_mat.set_shader_parameter("uGlow", Vector3(1.0, 0.55, 0.32) * glow)
 	_mat.set_shader_parameter("uPhase", NightClock.moon_phase())
 	_mat.set_shader_parameter("uCloud", cl)
+	_mat.set_shader_parameter("uCover", 0.45 + cl * 0.4)   # volumetric clouds (sky.gdshader `clouds`): a few when fair, a lid in a storm
 	_mat.set_shader_parameter("uTimeS", t)
 	_mat.set_shader_parameter("uRot", h / 24.0 * TAU)
+	# alpenglow (vista.gdshader): from just before the sun sets until it is well down, the high snow glows rose
+	var alpen := smoothstep(0.1, -0.02, sun_dir.y) * smoothstep(-0.22, -0.08, sun_dir.y) * (1.0 - cl)
+	RenderingServer.global_shader_parameter_set("ck_alpen", Vector4(sun_dir.x, sun_dir.y, sun_dir.z, alpen))
+	_mat.set_shader_parameter("uAurora", aurora_tonight() * smoothstep(-0.15, -0.3, sun_dir.y) * (1.0 - cl))
 	env.fog_light_color = hor.linear_to_srgb()   # still read by the pond water (uSky)
 	# the key light: the moon by night, the sun from first light
 	var day := smoothstep(-0.12, 0.3, sun_dir.y)
 	var m_up := smoothstep(-0.04, 0.12, moon_dir.y)
 	var m_i := 0.55 * (0.6 + 0.4 * NightClock.moon_illum()) * (0.35 + 0.65 * m_up) * (1.0 - cl * 0.35)
-	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.35)
+	var s_i := 1.7 * day * (1.0 - cl * 0.55) * (1.0 + gold * 0.7)   # a stronger low sun: long, crisp shadows across the snow
 	var use_sun := s_i > m_i
 	var dir := sun_dir if use_sun else moon_dir
 	if dir.y < 0.08:
@@ -342,13 +364,18 @@ func update_sky(t: float) -> void:
 	sun.light_color = SUN_LOW.srgb_to_linear().lerp(SUN_HIGH.srgb_to_linear(), smoothstep(0.05, 0.5, sun_dir.y)).lerp(GOLD_LIGHT.srgb_to_linear(), gold).linear_to_srgb() if use_sun else MOON_LIGHT
 	var title_cloud := 1.0 + sin(t * 0.083) * 0.09 + sin(t * 0.21 + 2.0) * 0.04 if on_title else 1.0
 	sun.light_energy = maxf(m_i, s_i) * title_cloud * I2E * (1.0 if use_sun else 1.0 + road_k * 0.7)   # the moon is brighter out on the road
-	# a low sun through the windows draws shafts in the room's dust; high sun and the moon draw none
+	# a low sun through the windows draws shafts in the room's dust; high sun draws none. By night a bright moon draws faint
+	# cold beams, only while the keeper is inside (lit, the yard's thin haze would turn milky)
 	var low := (1.0 - smoothstep(0.1, 0.45, sun_dir.y)) * smoothstep(-0.05, 0.08, sun_dir.y) * (1.0 - cl) if use_sun else 0.0
-	sun.light_volumetric_fog_energy = low * 4.0
+	var indoors := inn != null and cam != null and not Fire.outside_at(inn.to_local(cam.global_position).x, inn.to_local(cam.global_position).z)
+	var beam_to := 0.0 if use_sun or not indoors else m_up * (1.0 - cl) * (0.4 + 0.6 * NightClock.moon_illum())
+	_moon_beam = move_toward(_moon_beam, beam_to, get_process_delta_time() * 0.5)
+	sun.light_volumetric_fog_energy = low * 4.0 + _moon_beam * 3.0
 	if _room_air:
-		_room_air.density = 0.05 * low
-		_room_fv.visible = low > 0.01   # no fog volume to render at night
-	var hemi := (0.42 + day * 0.75) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9)
+		_room_air.density = 0.05 * low + 0.035 * _moon_beam
+		_room_fv.visible = low + _moon_beam > 0.01   # no fog volume to render on a dark night
+		_motes.emitting = _room_fv.visible
+	var hemi := (0.42 + day * 0.75) * (1.0 - gold * 0.18) * (1.0 + (title_cloud - 1.0) * 0.6) * I2E * (1.0 + road_k * (1.0 - day) * 0.9)
 	var ht := HEMI_NIGHT.srgb_to_linear().lerp(HEMI_DAY.srgb_to_linear(), day).lerp(GOLD_TOP.srgb_to_linear(), gold * 0.5) * hemi
 	var hg := HEMI_GROUND.srgb_to_linear() * hemi
 	_mat.set_shader_parameter("uHemiTop", Vector3(ht.r, ht.g, ht.b))
@@ -368,6 +395,8 @@ static func fire_flicker(t: float) -> float:
 
 var _room_air: FogMaterial
 var _room_fv: FogVolume
+var _moon_beam := 0.0   ## 0..1: how strongly the moon draws beams through the windows tonight (eased)
+var _motes: GPUParticles3D   ## dust drifting in the room, emitting only while there are beams to catch it
 
 
 ## Dust in the cabin's air (only dense when the low sun shines in, see update_sky), and one reflection probe for the room,
@@ -386,6 +415,8 @@ func _build_room_air() -> void:
 	fv.visible = false
 	inn.add_child(fv)
 	_room_fv = fv
+	_motes = _make_motes()
+	inn.add_child(_motes)
 	var rp := ReflectionProbe.new()
 	rp.name = "RoomProbe"
 	rp.update_mode = ReflectionProbe.UPDATE_ONCE
@@ -398,6 +429,53 @@ func _build_room_air() -> void:
 	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # SDFGI does the room's ambient
 	rp.cull_mask = 1
 	inn.add_child(rp)
+
+
+## Dust motes: a few hundred lit specks drifting slowly through the room. Shaded, so they only show where the sun or moon
+## beam (or the hearth) lights them; matte and soft, no twinkle.
+func _make_motes() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = "RoomMotes"
+	p.amount = 220 if Quality.level() >= 2 else 90
+	p.lifetime = 14.0
+	p.preprocess = 14.0
+	p.position = Vector3(0, 1.6, -0.08)
+	p.visibility_aabb = AABB(Vector3(-4.2, -1.7, -3.3), Vector3(8.4, 3.4, 6.6))
+	p.emitting = false
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(3.9, 1.4, 3.0)
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 180.0
+	pm.initial_velocity_min = 0.005
+	pm.initial_velocity_max = 0.03
+	pm.gravity = Vector3(0, -0.002, 0)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.15
+	pm.turbulence_noise_speed_random = 0.2
+	pm.turbulence_noise_scale = 3.0
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
+	var ft := GradientTexture1D.new()
+	ft.gradient = fade
+	pm.color_ramp = ft
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.006, 0.006)
+	var m := StandardMaterial3D.new()
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(0.95, 0.9, 0.82)
+	m.roughness = 1.0
+	m.metallic_specular = 0.0
+	m.backlight_enabled = true   # lit from behind too: a beam seen against the light shows its dust
+	m.backlight = Color(0.6, 0.55, 0.5)
+	q.material = m
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
 
 
 func _build_inn_lights() -> void:

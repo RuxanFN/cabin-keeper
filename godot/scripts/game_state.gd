@@ -6,7 +6,10 @@ extends Node
 ## The save's version is MIGRATIONS.size() + 1, so adding one bumps it.
 var MIGRATIONS: Array[Callable] = []
 
-const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2}
+const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
+	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1}   ## 2.0 extras: brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot
+const SLOTS := 3
+const TITLE_SCENE := "res://scenes/title.tscn"
 const NIGHT_LEN := 360.0   ## seconds from 8 PM to 6 AM
 const FINAL_NIGHT := 21
 
@@ -25,9 +28,10 @@ signal dawn   ## the night ran out (1.0 endNight)
 
 func _ready() -> void:
 	_bind_keys()
+	load_settings()
+	save_path = slot_path(int(settings.slot))
 	if _scratch:   # every --check starts from no save, whatever an earlier check left in the scratch file
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	load_settings()
 	Quality.renderer(get_tree().root)
 	if not load_game():
 		g = fresh_game()
@@ -36,6 +40,9 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	NightClock.tick(dt)   # the night clock keeps running between scenes (port PR 4)
+	var cs := get_tree().current_scene
+	if cs and cs.scene_file_path != TITLE_SCENE and not get_tree().paused and not g.is_empty():
+		g.playtime = float(g.get("playtime", 0.0)) + dt   # shown in the title's Saves
 
 
 func _bind_keys() -> void:
@@ -64,6 +71,7 @@ func fresh_game() -> Dictionary:
 		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "sale": null, "snow": null,
 		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {},
 		"wishTaught": {}, "wishTutDone": false,
+		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
 	}
 
 
@@ -117,7 +125,64 @@ func save_game() -> bool:
 		err = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(save_path))
 	if err != OK:
 		push_error("Could not save: %s" % error_string(err))
+	else:
+		_save_thumb()
 	return err == OK
+
+
+var _thumb_at := -1e9
+
+## A small picture of where you are, beside the save (slot.png), for the title's Saves list. At most every 20 s.
+func _save_thumb() -> void:
+	var cs := get_tree().current_scene
+	if _scratch or cs == null or cs.scene_file_path == TITLE_SCENE or DisplayServer.get_name() == "headless":
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _thumb_at < 20.0:
+		return
+	_thumb_at = now
+	# draw one unshown frame with every UI layer off, so the picture is the room and not the menu that saved it
+	var layers := get_tree().root.find_children("*", "CanvasLayer", true, false).filter(func(c: CanvasLayer): return c.visible)
+	for c in layers:
+		c.visible = false
+	RenderingServer.force_draw(false)
+	var img := get_viewport().get_texture().get_image()
+	for c in layers:
+		c.visible = true
+	if img == null or img.is_empty():
+		return
+	img.resize(320, roundi(320.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_LANCZOS)
+	img.save_png(thumb_path(save_path))
+
+
+## Slot 1 is the old single save, so an existing save is slot 1. Checks and shots get scratch slots.
+func slot_path(i: int) -> String:
+	var base := "user://check-save" if _scratch else "user://save"
+	return base + ".json" if i <= 1 else base + "-%d.json" % i
+
+
+static func thumb_path(path: String) -> String:
+	return path.get_basename() + ".png"
+
+
+## A slot's run without loading it: {} when empty or unreadable.
+func peek(i: int) -> Dictionary:
+	var p := slot_path(i)
+	if not FileAccess.file_exists(p):
+		return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(p))
+	return data.g if data is Dictionary and data.get("g") is Dictionary and data.g.get("night") else {}
+
+
+## Switch the save the title continues and New game writes.
+func use_slot(i: int) -> bool:
+	settings.slot = clampi(i, 1, SLOTS)
+	save_settings()
+	save_path = slot_path(int(settings.slot))
+	if load_game():
+		return true
+	g = fresh_game()
+	return false
 
 
 ## Like 1.0's `Object.assign(freshGame(), s)`: saved keys win, keys added since come in at their defaults.
@@ -151,6 +216,7 @@ func load_settings() -> void:
 		return
 	for k in SETTINGS_DEF:
 		settings[k] = cf.get_value("settings", k, SETTINGS_DEF[k])
+	Quality.display()
 
 
 func save_settings() -> void:

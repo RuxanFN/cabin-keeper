@@ -382,9 +382,26 @@ for s in (-1, 1):
     put(ico('Headlight', .1, (x + s * .62, 1.99, .72), LAMP_Y, scale=(1, .4, 1)), car)
     put(box('Taillight', (.24, .03, .12), (x + s * .68, -2.0, .74), TAIL), car)
     put(box('Mirror', (.14, .06, .1), (x + s * .88, .78, 1.0), PAINT, bevel=.02), car)
-    put(box('DoorSeam', (.012, .02, .5), (x + s * .905, .15, .7), mat('Seam', 0x5A221C, .8)), car)
-    put(box('DoorSeam', (.012, .02, .5), (x + s * .905, -.75, .7), mat('Seam', 0x5A221C, .8)), car)
-    put(box('Handle', (.02, .14, .03), (x + s * .91, .0, .84), CHROME), car)
+# the two front doors (guest_car.gd swings them): DoorL / DoorR are hinge pivots on the front edge (y .15), the door runs
+# back to y -.75. Each is a painted skin proud of the body, the cream stripe, a cream window frame round its own pane and a
+# chrome handle at the back edge. DoorHoleL/R is the dark opening behind it (floor, seat cushion and seat back), hidden
+# under the closed door, so an open door shows into the car instead of onto solid paint.
+INSIDE, SEAT = mat('CarInside', 0x1E1B1A, .9), mat('CarSeat', 0x6B4A3A, .85)
+for s, sd in ((-1, 'L'), (1, 'R')):
+    hinge = empty('Door' + sd, (x + s * .905, .15, 0), car)
+    put(box('DoorSkin', (.05, .88, .54), (x + s * .925, -.3, .63), PAINT, bevel=.02), hinge)
+    put(box('DoorStripe', (.012, .86, .06), (x + s * .955, -.3, .82), CREAM), hinge)
+    put(box('DoorSill', (.15, .88, .04), (x + s * .885, -.3, .93), CREAM, bevel=.01), hinge)
+    put(box('DoorFrame', (.04, .88, .05), (x + s * .835, -.3, 1.42), CREAM), hinge)
+    for py in (.12, -.72):
+        put(box('DoorFrame', (.04, .06, .5), (x + s * .835, py, 1.18), CREAM), hinge)
+    put(box('DoorPane', (.01, .78, .44), (x + s * .84, -.3, 1.18), GLASS), hinge)
+    put(box('Handle', (.02, .14, .03), (x + s * .96, -.6, .84), CHROME), hinge)
+    hole = empty('DoorHole' + sd, (x + s * .9, -.3, .6), car)
+    put(box('HoleLow', (.004, .86, .52), (x + s * .914, -.3, .63), INSIDE), hole)   # outside the body's stripe (.91), inside the shut door's skin
+    put(box('HoleHigh', (.004, .84, .5), (x + s * .825, -.3, 1.17), INSIDE), hole)
+    put(box('SeatCushion', (.004, .62, .12), (x + s * .918, -.4, .72), SEAT, bevel=.001), hole)
+    put(box('SeatBack', (.004, .3, .42), (x + s * .828, -.62, 1.12), SEAT), hole)
 for py in (2.03, -2.03):
     put(box('Bumper', (1.86, .12, .14), (x, py, .4), CHROME, bevel=.03), car)
 put(box('Plate', (.5, .02, .14), (x, -2.1, .52), CREAM), car)
@@ -1271,21 +1288,32 @@ put(box('InnBody', (IW, ID, IH), (x, ID / 2, IH / 2), ISID), inn)
 for sx in (-1, 1):
     for yy in (0, ID): put(box('InnCorner', (.18, .18, IH), (x + sx * (IW / 2 - .03), yy, IH / 2), ITRIM), inn)
 for yy in (-.02, ID + .02): put(box('InnBand', (IW + .06, .06, .14), (x, yy, IH / 2), ITRIM), inn)
-def window(wx, wz, w=1.0, h=1.4, y=-.02):
-    put(box('InnGlass', (w, .04, h), (x + wx, y, wz), IGLASS), inn)
-    for zz in (wz - h / 2, wz + h / 2): put(box('InnFrame', (w + .14, .08, .08), (x + wx, y - .02, zz), ITRIM), inn)
-    for xx in (wx - w / 2, wx + w / 2): put(box('InnFrame', (.08, .08, h), (x + xx, y - .02, wz), ITRIM), inn)
-    put(box('InnMullion', (.04, .06, h), (x + wx, y - .02, wz), ITRIM), inn)
-    put(box('InnMullion', (w, .06, .04), (x + wx, y - .02, wz + h * .12), ITRIM), inn)
-    put(box('InnSill', (w + .3, .16, .06), (x + wx, y - .08, wz - h / 2 - .05), ITRIM), inn)
-    for sx in (-1, 1): put(box('Shutter', (.42, .05, h + .05), (x + wx + sx * (w / 2 + .3), y - .03, wz), SHUT), inn)
+# a wall face: its origin, the axis along it (u) and the way out of it (d), in the inn's own x and y
+FACES = {'f': ((0, 0), (1, 0), (0, -1)), 'b': ((0, ID), (-1, 0), (0, 1)), 'w': ((-IW / 2, 0), (0, 1), (-1, 0)), 'e': ((IW / 2, 0), (0, 1), (1, 0))}
+def fpos(face, u, d, z, back=0.0):
+    (ox, oy), U, O = FACES[face]; d -= back
+    return (x + ox + U[0] * u + O[0] * d, oy + U[1] * u + O[1] * d, z)
+def fsize(face, su, sd, sz): return (su, sd, sz) if FACES[face][1][0] else (sd, su, sz)
+def fbox(name, size, at, m, face='f', back=0.0, **kw): return put(box(name, fsize(face, *size), fpos(face, *at, back=back), m, **kw), inn)
+CURT = Mesher()
+def window(wx, wz, w=1.0, h=1.4, face='f', back=0.0, shutters=True, curtains=False):
+    fbox('InnGlass', (w, .04, h), (wx, .02, wz), IGLASS, face, back)
+    for zz in (wz - h / 2, wz + h / 2): fbox('InnFrame', (w + .14, .08, .08), (wx, .04, zz), ITRIM, face, back)
+    for xx in (wx - w / 2, wx + w / 2): fbox('InnFrame', (.08, .08, h), (xx, .04, wz), ITRIM, face, back)
+    fbox('InnMullion', (.04, .06, h), (wx, .04, wz), ITRIM, face, back)
+    fbox('InnMullion', (w, .06, .04), (wx, .04, wz + h * .12), ITRIM, face, back)
+    fbox('InnSill', (w + .3, .16, .06), (wx, .10, wz - h / 2 - .05), ITRIM, face, back)
+    if shutters:
+        for sx in (-1, 1): fbox('Shutter', (.42, .05, h + .05), (wx + sx * (w / 2 + .3), .05, wz), SHUT, face, back)
+    if curtains:
+        for sx in (-1, 1): CURT.box(fpos(face, wx + sx * (w * .38), .045, wz + .05, back), fsize(face, w * .2, .015, h * .9))
 for wx in (-4.4, -2.3, 2.3, 4.4): window(wx, 1.55)
 for wx in (-4.4, -2.2, 0.0, 2.2, 4.4): window(wx, 4.55, h=1.2)
-for wy in (2.6, 6.4):   # the sides
-    for sx in (-1, 1):
-        for wz in (1.55, 4.55):
-            put(box('InnGlass', (.04, 1.0, 1.2), (x + sx * (IW / 2 + .02), wy, wz), IGLASS), inn)
-            put(box('InnFrame', (.06, 1.14, 1.34), (x + sx * (IW / 2 + .005), wy, wz), ITRIM), inn)
+for f_ in ('w', 'e'):   # the sides: shutters and curtains like the front
+    for wy in (2.6, 6.4):
+        window(wy, 1.55, face=f_, curtains=True); window(wy, 4.55, h=1.2, face=f_, curtains=True)
+for wx in (-4.4, -2.3, 2.3, 4.4): window(wx, 1.55, face='b', curtains=True)   # the back: four down, five up, a door in the middle
+for wx in (-4.4, -2.2, 0.0, 2.2, 4.4): window(wx, 4.55, h=1.2, face='b', curtains=True)
 # double front door with a transom
 put(box('InnDoorFrame', (1.9, .1, 2.65), (x, -.03, 1.33), ITRIM), inn)
 for sx in (-1, 1):
@@ -1382,6 +1410,139 @@ for k in range(5): SL.box((x + IW / 2 + .32, 4.5, .2 + k * .19), (.025, .48, .1)
 SL.out('SledWood', mat('SledWood', 0xA8673C, .7), sled)
 sled.rotation_euler.y = -.25
 for sx in (-1, 1): shrub(inn, x + sx * 2.0, -PD - .5, .3, r=.35, name='InnShrub')
+# the richer outside (Kevin, 2026-12-12): three dormers on the front slope, a cupola with a weathervane on the ridge, a
+# stone chimney up the west gable, a round attic window and fish-scale shingles in the gables, a band round the sides,
+# window boxes of greenery, two rockers on the porch, icicles along the eaves, and round the back a door with a hood and
+# a stoop and a woodpile under the windows
+tan_ = math.tan(slope)
+def roof_top(yy): return IH + yy * tan_ + .30   # the front slope's snow top at y (0..ID/2)
+DY0, DY1, DW_, DTOP, DRZ = .5, 3.9, 1.5, 7.75, 8.4
+da = math.atan2(DRZ - DTOP - .06, DW_ / 2); dl = (DW_ / 2 + .2) / math.cos(da)
+for dx in (-3.6, 0.0, 3.6):
+    put(box('DormerBody', (DW_, DY1 - DY0, DTOP - IH), (x + dx, (DY0 + DY1) / 2, (IH + DTOP) / 2), ISID), inn)
+    put(poly('DormerGable', [(x + dx - DW_ / 2, DY0, DTOP), (x + dx + DW_ / 2, DY0, DTOP), (x + dx, DY0, DRZ - .02),
+                             (x + dx - DW_ / 2, DY1, DTOP), (x + dx + DW_ / 2, DY1, DTOP), (x + dx, DY1, DRZ - .02)],
+             [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], ISID), inn)
+    for sx in (-1, 1):
+        put(box('DormerCorner', (.1, .1, DTOP - roof_top(DY0) + .15), (x + dx + sx * (DW_ / 2 - .03), DY0 - .03, (roof_top(DY0) - .15 + DTOP) / 2), ITRIM), inn)
+        c_ = (x + dx + sx * (dl * math.cos(da) / 2), (DY0 - .15 + DY1) / 2, DRZ - dl * math.sin(da) / 2)
+        n_ = Vector((sx * math.sin(da), 0, math.cos(da)))
+        put(box('DormerRoof', (dl, DY1 - DY0 + .15, .12), Vector(c_) + n_ * .02, IROOF, rot=(0, sx * da, 0)), inn)
+        put(box('DormerSnow', (dl - .04, DY1 - DY0 + .1, .1), Vector(c_) + n_ * .13, SNOW, rot=(0, sx * da, 0)), inn)
+        put(box('DormerRake', (dl, .08, .12), (c_[0] - sx * .02, DY0 - .17, c_[2] - .02), ITRIM, rot=(0, sx * da, 0)), inn)
+    put(blob('DormerRidgeSnow', [{'co': (x + dx, DY0 + k * .45, DRZ + .16), 'r': .1, 'size': (1.6, 2.4, .6)} for k in range(6)], SNOW, res=.025, ratio=.5), inn)
+    window(dx, 7.12, w=.8, h=.7, back=DY0, shutters=False, curtains=True)
+CURT.out('InnCurtains', mat('InnCurtain', 0xF2E2C4, .9), inn)
+# cupola on the ridge: louvered white base, a copper roof, a weathervane
+CZ = IH + RISE + .2
+put(box('Cupola', (.9, .9, 1.15), (x, ID / 2, CZ + .05), ITRIM), inn)
+L_ = Mesher(); K_ = Mesher()
+for sx in (-1, 1):
+    K_.box((x, ID / 2 + sx * .455, CZ + .35), (.56, .02, .5)); K_.box((x + sx * .455, ID / 2, CZ + .35), (.02, .56, .5))
+    for k in range(5):
+        zz = CZ + .15 + k * .1
+        L_.box((x, ID / 2 + sx * .47, zz), (.56, .04, .025), rot=(sx * .6, 0, 0)); L_.box((x + sx * .47, ID / 2, zz), (.04, .56, .025), rot=(0, -sx * .6, 0))
+K_.out('CupolaVoid', mat('CupolaDark', 0x2A2220, .9), inn); L_.out('CupolaLouvers', ITRIM, inn)
+put(box('CupolaCornice', (1.06, 1.06, .1), (x, ID / 2, CZ + .66), ITRIM, bevel=.02), inn)
+COPPER = mat('CupolaCopper', 0x4F8A74, .55)
+put(cone('CupolaRoof', .8, .03, .62, (x, ID / 2, CZ + 1.02), COPPER, verts=4, rot=(0, 0, math.pi / 4)), inn)
+put(cone('CupolaSnow', .62, .03, .5, (x, ID / 2, CZ + 1.13), SNOW, verts=4, rot=(0, 0, math.pi / 4)), inn)   # a cap of snow on the top of the copper roof
+V_ = Mesher(); VZ = CZ + 1.33
+V_.cyl((x, ID / 2, VZ + .35), .015, .7, n=6)
+V_.box((x, ID / 2, VZ + .25), (.5, .015, .015)); V_.box((x, ID / 2, VZ + .25), (.015, .5, .015))
+for k, (a_, b_) in enumerate(((.26, 0), (-.26, 0), (0, .26), (0, -.26))): V_.box((x + a_, ID / 2 + b_, VZ + .25), (.04, .04, .04))
+V_.box((x, ID / 2, VZ + .52), (.7, .015, .02))
+V_.box((x + .33, ID / 2, VZ + .52), (.1, .012, .1), rot=(0, math.pi / 4, 0))
+V_.box((x - .33, ID / 2, VZ + .55), (.14, .01, .14), rot=(0, .3, 0))
+V_.out('Weathervane', IRONK, inn)
+put(blob('VaneBall', [{'co': (x, ID / 2, VZ + .08), 'r': .06}], mat('InnBrass', 0xC9A15A, .3), res=.01, ratio=.5), inn)
+# a fieldstone chimney up the west gable: a wide stack to the shoulder, a narrow one clear of the eave above the ridge
+chimney(inn, x - IW / 2 - .66, ID / 2, 0, 5.4, w=1.3, seed=21)
+chimney(inn, x - IW / 2 - .84, ID / 2, 5.4, IH + RISE + 1.1, w=.8, seed=23)
+# the gables: fish-scale shingles, a cream band along each side wall at the eave, a round attic window on the east
+GS = Mesher()
+for sx in (-1, 1):
+    put(box('InnBand', (.06, ID + .06, .14), (x + sx * (IW / 2 + .03), ID / 2, IH), ITRIM), inn)
+    k = 0; z = IH + .16
+    while z < IH + RISE - .3:
+        hw = (ID / 2) * (1 - (z + .1 - IH) / RISE) - .3; yy = ID / 2 - hw + (.12 if k % 2 else 0)
+        while yy < ID / 2 + hw - .1:
+            if not (sx == 1 and (yy - ID / 2) ** 2 + (z - 7.15) ** 2 < .55 ** 2):
+                GS.box((x + sx * (IW / 2 + .115), yy, z), (.03, .22, .2), rot=(sx * .12, 0, 0))
+            yy += .24
+        z += .17; k += 1
+GS.out('GableShingles', mat('InnLap', darker(0x8E3B32, .78), .85), inn)
+put(torus('AtticFrame', .42, .05, (x + IW / 2 + .14, ID / 2, 7.15), ITRIM, rot=(0, math.pi / 2, 0), seg=20, ring=6), inn)
+put(cone('AtticGlass', .4, .4, .04, (x + IW / 2 + .12, ID / 2, 7.15), IGLASS, verts=20, rot=(0, math.pi / 2, 0)), inn)
+for r_ in (0, math.pi / 2): put(box('AtticMuntin', (.04, .8, .04), (x + IW / 2 + .15, ID / 2, 7.15), ITRIM, rot=(r_, 0, 0)), inn)
+# window boxes of fir boughs and berries under the front windows
+for wx in (-4.4, -2.3, 2.3, 4.4):
+    put(box('WindowBox', (1.1, .26, .2), (x + wx, -.16, .64), SHUT, bevel=.015), inn)
+    put(blob('WindowBoughs', [{'co': (x + wx - .45 + k * .15, -.17 + (.04 if k % 2 else -.04), .76 + .02 * (k % 3)), 'r': .08} for k in range(7)], EVER, res=.025, ratio=.45), inn)
+    B2 = Mesher()
+    for k in range(5): B2.box((x + wx - .36 + k * .18, -.25 - (.03 if k % 2 else 0), .8 + .02 * (k % 2)), (.035, .035, .035))
+    B2.out('WindowBerries', BERRY, inn)
+# two rockers on the porch, turned a little toward each other, a cushion on each
+GREENP = mat('RockerGreen', 0x34503D, .7)
+for sx in (-1, 1):
+    cx, cy, z0 = x + sx * 3.35, -.95, .32
+    ch = empty('Rocker', (cx, cy, z0), inn); R_ = Mesher()
+    for ex in (-1, 1):
+        R_.box((cx + ex * .22, cy, z0 + .04), (.04, .56, .04))
+        R_.box((cx + ex * .22, cy - .33, z0 + .07), (.04, .14, .04), rot=(.45, 0, 0)); R_.box((cx + ex * .22, cy + .33, z0 + .07), (.04, .14, .04), rot=(-.45, 0, 0))
+        for ey in (-1, 1): R_.box((cx + ex * .2, cy + ey * .18, z0 + .25), (.04, .04, .4))
+        R_.box((cx + ex * .2, cy + .25, z0 + .78), (.04, .04, .72), rot=(-.22, 0, 0))
+        R_.box((cx + ex * .25, cy - .02, z0 + .66), (.06, .5, .03)); R_.box((cx + ex * .25, cy - .2, z0 + .56), (.03, .03, .2))
+    R_.box((cx, cy, z0 + .45), (.46, .44, .04))
+    R_.box((cx, cy + .33, z0 + 1.12), (.46, .05, .07), rot=(-.22, 0, 0))
+    for k in range(4): R_.box((cx - .15 + k * .1, cy + .27, z0 + .8), (.03, .025, .6), rot=(-.22, 0, 0))
+    R_.out('RockerWood', GREENP, ch)
+    put(box('RockerCushion', (.4, .38, .06), (cx, cy - .01, z0 + .5), BOW, bevel=.02), ch)
+    ch.rotation_euler.z = sx * .3
+# icicles hanging from the front and back eaves
+ICE = mat('Icicle', 0xD9ECF7, .12)
+def icicles(name, y, ztop, x0, x1, seed):
+    r_ = _r.Random(seed); v, f = [], []; t = x0
+    while t < x1:
+        if r_.random() < .75:
+            L = r_.uniform(.08, .45) * (1.4 if r_.random() < .15 else 1); w = r_.uniform(.025, .05); n = len(v)
+            v += [(t - w, y - w, ztop), (t + w, y - w, ztop), (t + w, y + w, ztop), (t - w, y + w, ztop), (t, y, ztop - L)]
+            f += [(n, n + 1, n + 2, n + 3), (n, n + 4, n + 1), (n + 1, n + 4, n + 2), (n + 2, n + 4, n + 3), (n + 3, n + 4, n)]
+        t += r_.uniform(.1, .28)
+    put(poly(name, v, f, ICE), inn)
+icicles('InnIcicles', -OV + .07, IH - (OV - .07) * tan_ + .03, x - IW / 2 - .3, x + IW / 2 + .3, 5)
+icicles('InnIcicles', ID + OV - .07, IH - (OV - .07) * tan_ + .03, x - IW / 2 - .3, x + IW / 2 + .3, 6)
+# the back door: a green door under a little gabled hood on brackets, a stoop of two steps, a boot scraper
+fbox('BackDoorFrame', (1.14, .1, 2.3), (0, .03, 1.15), ITRIM, 'b')
+fbox('BackDoor', (.92, .08, 2.12), (0, .07, 1.06), mat('InnDoorGreen', 0x34503D, .7), 'b', bevel=.01)
+fbox('BackDoorGlass', (.5, .09, .55), (0, .08, 1.68), IGLASS, 'b')
+fbox('InnKnob', (.06, .1, .06), (.33, .12, 1.0), mat('InnBrass', 0xC9A15A, .3), 'b')
+SD_ = 1.1
+fbox('BackStoop', (1.7, SD_, .32), (0, SD_ / 2, .16), IWOOD, 'b')
+fbox('BackStep', (1.3, .34, .16), (0, SD_ + .17, .08), IWOOD, 'b')
+ha = math.radians(32); hw_ = .8
+for sx in (-1, 1):
+    put(box('HoodRoof', (hw_ / math.cos(ha) + .05, .9, .08), (x - sx * hw_ / 2, ID + .45, 2.62 + hw_ / 2 * math.tan(ha)), IROOF, rot=(0, -sx * ha, 0)), inn)
+    put(box('HoodSnow', (hw_ / math.cos(ha), .86, .08), (x - sx * (hw_ / 2 - .04), ID + .45, 2.62 + hw_ / 2 * math.tan(ha) + .09), SNOW, rot=(0, -sx * ha, 0)), inn)
+    fbox('HoodBracket', (.06, .5, .06), (sx * .62, .3, 2.42), ITRIM, 'b', rot=(.7, 0, 0))
+put(poly('HoodGable', [(x - hw_, ID + .88, 2.62), (x + hw_, ID + .88, 2.62), (x, ID + .88, 2.62 + hw_ * math.tan(ha)),
+                       (x - hw_, ID + .02, 2.62), (x + hw_, ID + .02, 2.62), (x, ID + .02, 2.62 + hw_ * math.tan(ha))],
+         [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], ITRIM), inn)
+put(blob('StoopSnow', [{'co': (x + a, ID + SD_ + .45, .0), 'r': .16, 'size': (2.2, 1.4, .5)} for a in (-.75, .8)], SNOW, res=.025, ratio=.45), inn)
+# a woodpile against the back wall under the east windows: split logs end-on, snow on top
+LOGW, LOGE = mat('LogBark', 0x5A4030, .9), mat('LogEnd', 0xC9A06A, .8)
+W_ = Mesher(); E_ = Mesher(); r_ = _r.Random(31)
+for row in range(4):
+    zz = .12 + row * .15; t = x + 1.55 + (.07 if row % 2 else 0)
+    while t < x + 5.25 - (.3 if row == 3 else 0):
+        rr = r_.uniform(.055, .075)
+        n0, a0 = len(W_.v), r_.uniform(0, 1)   # a split log: a 7-sided prism along y, its pale cut end facing out
+        for yy in (ID + .08, ID + .56): W_.v += [(t + rr * math.cos(a0 + i * TAU_ / 7), yy, zz + rr * math.sin(a0 + i * TAU_ / 7)) for i in range(7)]
+        W_.f += [(n0 + i, n0 + (i + 1) % 7, n0 + 7 + (i + 1) % 7, n0 + 7 + i) for i in range(7)]
+        E_.v += [(t + rr * .92 * math.cos(a0 + i * TAU_ / 7), ID + .565, zz + rr * .92 * math.sin(a0 + i * TAU_ / 7)) for i in range(7)]; E_.f.append(tuple(range(len(E_.v) - 7, len(E_.v))))
+        t += rr * 2 + .01
+W_.out('Woodpile', LOGW, inn); E_.out('WoodpileEnds', LOGE, inn)
+put(blob('WoodpileSnow', [{'co': (x + 1.7 + k * .5, ID + .32, .65), 'r': .12, 'size': (2.2, 2.0, .5)} for k in range(7)], SNOW, res=.025, ratio=.5), inn)
 
 
 # ---------------------------------------------------------------- the for-sale sign
@@ -1549,7 +1710,10 @@ if PREVIEW:
         cam.location = rt.location + Vector((1.6 * k, -2.6 * k, tz + .9 * k)); cam.rotation_euler = (rt.location + Vector((0, 0, tz)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(PREVIEW, rt.name + '.png'); bpy.ops.render.render(write_still=True)
 
+ONLY = ARGS[ARGS.index('--only') + 1].split(',') if '--only' in ARGS else None   # e.g. --only Town_car: write just those
 for rt in roots:
+    if ONLY and rt.name not in ONLY:
+        continue
     rt.location = (0, 0, 0)
     bpy.ops.object.select_all(action='DESELECT')
     rt.select_set(True)

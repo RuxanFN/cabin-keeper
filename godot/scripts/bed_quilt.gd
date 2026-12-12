@@ -30,12 +30,14 @@ static func dress(bed: Node3D) -> void:
 	cloth.vertex_color_is_srgb = true
 	cloth.roughness = 0.95
 	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	Hands.wool(cloth)
 	quilt.material_override = cloth
 	bed.add_child(quilt)
 	var pm := StandardMaterial3D.new()
 	pm.vertex_color_use_as_albedo = true
 	pm.vertex_color_is_srgb = true
 	pm.roughness = 1.0
+	Hands.wool(pm)
 	for sx in [-1, 1]:
 		var pl := MeshInstance3D.new()
 		pl.name = "Pillow%d" % sx
@@ -67,6 +69,7 @@ static func swap_pillows(root: Node3D, mat_name: String, spots: Array) -> void:
 	pm.vertex_color_use_as_albedo = true
 	pm.vertex_color_is_srgb = true
 	pm.roughness = 1.0
+	Hands.wool(pm)
 	for s in spots:
 		var pl := MeshInstance3D.new()
 		pl.name = "PuffedPillow"

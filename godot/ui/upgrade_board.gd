@@ -43,15 +43,15 @@ func _ready() -> void:
 	col.add_child(UiStyle.gtitle("Fix up the inn"))
 	col.add_child(_gap(u * 2.2))
 	var purse := HBoxContainer.new()   # `.gm .gtitle + .purse`
-	var l1 := UiStyle.label(UiStyle.UI_700, 14, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var l1 := UiStyle.label(UiStyle.UI_700, 14, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	l1.text = "Upgrades stay for good."
 	l1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	purse.add_child(l1)
-	var l2 := UiStyle.label(UiStyle.UI_700, 14, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	var l2 := UiStyle.label(UiStyle.UI_700, 14, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	l2.text = "Coins"
 	purse.add_child(l2)
 	purse.add_child(_gap(8, true))
-	_coins = UiStyle.label(UiStyle.PIXEL, 13, Color("#FFE3A3"), 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	_coins = UiStyle.label(UiStyle.PIXEL, 13, UiStyle.GOLD_PALE, 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	purse.add_child(_coins)
 	col.add_child(purse)
 	col.add_child(_gap(u * 1.4))
@@ -102,7 +102,7 @@ static func h4(text: String, first := false) -> Control:
 	h.add_theme_constant_override("separation", 12)
 	for side in 3:
 		if side == 1:
-			var l := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.82, 10.5, 14)), Color("#FFC98A"), 0.16)
+			var l := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.82, 10.5, 14)), UiStyle.AMBER, 0.16)
 			l.text = text.to_upper()
 			h.add_child(l)
 			continue
@@ -140,7 +140,7 @@ static func item(nm: String, desc: String, btn: Button, owned := false) -> Contr
 	text.add_theme_constant_override("separation", 0)
 	var n := UiStyle.label(UiStyle.UI_800, 14, Color("#BFE3A8") if owned else UiStyle.CREAM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	n.text = nm
-	var d := UiStyle.label(UiStyle.UI_700, 12, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var d := UiStyle.label(UiStyle.UI_700, 12, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	d.text = desc
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.add_theme_constant_override("line_spacing", 2)

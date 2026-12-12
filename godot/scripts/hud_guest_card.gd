@@ -152,5 +152,5 @@ class _Bar extends Control:
 			sh.bg_color = Color(0.08, 0.04, 0.02, 0.5 * 0.18 * (5 - i) / 4.0)
 			sh.set_corner_radius_all(3 + i)
 			sh.draw(get_canvas_item(), r.grow(i).grow_side(SIDE_BOTTOM, 1))
-		var c := [Color("#F3D9B8"), Color("#FFF6E8")] if f > 0.5 else ([Color("#FFC46A"), Color("#FFE3A0")] if f > 0.25 else [Color("#E8705E"), Color("#FFA88E")])
+		var c := [UiStyle.CREAM_2, UiStyle.CREAM] if f > 0.5 else ([Color("#FFC46A"), UiStyle.GOLD_PALE] if f > 0.25 else [Color("#E8705E"), Color("#FFA88E")])
 		ShovelBar.draw_bar(self, r, f, c[0], c[1])

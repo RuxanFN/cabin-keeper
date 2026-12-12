@@ -707,6 +707,17 @@ static func _rel(n: Node3D, top: Node3D) -> Transform3D:
 const CLOTH := ["MittKnitRed", "SleeveKnitGreen", "MittRibRed", "MittRibDark", "CuffCream", "CuffStripeRed", "CuffDark", "SleeveWoolRed"]
 
 
+## The room's wool (quilts, rugs, cushions, linen): the same grazing-edge sheen as the mittens, a little softer.
+const WOOL := ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "RugA", "RugB", "RugC", "RugD", "RugE", "Runner", "Pillow", "Cushion", "Linen",
+	"CotBlanket", "Stripe", "Canvas"]
+
+
+static func wool(c: BaseMaterial3D) -> void:
+	c.rim_enabled = true
+	c.rim = 0.3
+	c.rim_tint = 0.7
+
+
 static func cloth(c: BaseMaterial3D) -> void:
 	c.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	if c.resource_name in CLOTH:
@@ -736,8 +747,8 @@ func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 			if mat is BaseMaterial3D:
 				var c := mat.duplicate() as BaseMaterial3D
 				c.cull_mode = BaseMaterial3D.CULL_DISABLED
-				if c.resource_name.begins_with("Sleeve"):   # the sleeves are the keeper's parka (KeeperBody), red wool or green knit
-					c.albedo_color = Guest.c(KeeperBody.LOOK.coat)
+				if c.resource_name.begins_with("Sleeve"):   # the sleeves are the keeper's coat (KeeperBody.look_for): the grandson's red wool, the granddaughter's green parka
+					c.albedo_color = Guest.c(KeeperBody.look_for(keeper).coat)
 				cloth(c)
 				inst.set_surface_override_material(i, c)
 	var d := (spec.dir as Vector3).normalized()

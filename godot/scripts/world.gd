@@ -13,6 +13,7 @@ const TOWN := "res://scenes/town.tscn"   ## Maplewood Falls (town.gd)
 const TOWN_LOAD := 0.55        ## the town starts loading when the car is this far along the road...
 const TOWN_DROP := 0.25        ## ...and is dropped again when it is back before this (by the inn)
 const SOLID := preload("res://scripts/static_collision.gd")
+const RoadScript := preload("res://scripts/mountain_road.gd")
 const STRIP := ["Car", "Player", "HUD", "WorldEnvironment", "Sun"]   ## a zone's own copies of what the world root has
 const PIECE := 6               ## a zone is added back in branches of about this many nodes...
 const FEED_US := 4000          ## ...for up to this long each frame
@@ -251,8 +252,8 @@ func _start_autopilot() -> void:
 		await get_tree().process_frame
 	var from_inn := "--road" not in args
 	if from_inn:   # the inn's driveway, from the wagon's bay to where the road starts
-		for z in range(14, 52, 2):
-			path.append(Vector3(DRIVE_X, 0, z))
+		for z in range(14, 52, 2):   # round the bend (driveway.gd)
+			path.append(Vector3(Driveway.cx(z), 0, z))
 	var village := "--village" in args   # down the lane from the lookout to the far village instead (build_road.py, the lane down)
 	var fork: int = road.path.size()
 	if village:
@@ -285,6 +286,11 @@ func _start_autopilot() -> void:
 	_lat1 = 0.0 if village else _lateral(bay, path.size() - 1)
 	if "--check" in args and from_inn and not village:   # getting in and out never flings the car (before the autopilot takes the wheel)
 		var bad: String = await load("res://scripts/check_car_door.gd").new().run(self, player)
+		if bad != "":
+			_fail(bad)
+			return
+	if "--check" in args and not from_inn and not village:   # sitting on the lookout bench and getting up (lookout_bench.gd)
+		var bad: String = await load("res://scripts/check_lookout.gd").new().run(self, player)
 		if bad != "":
 			_fail(bad)
 			return
@@ -409,6 +415,12 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail(_snow_wrong())
 		elif _jukebox_wrong() != "":
 			_fail(_jukebox_wrong())
+		elif _traffic_wrong() != "":
+			_fail(_traffic_wrong())
+		elif _peaks_wrong() != "":
+			_fail(_peaks_wrong())
+		elif road.get_node("People").check() != "":   # road_people.gd: the skier, the walker and the sledding kids
+			_fail(road.get_node("People").check())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
@@ -431,11 +443,29 @@ func _village_walk(car_at: Vector3) -> void:
 		_fail("the tyres left no tracks in the lane's snow (deepest %.3f m)" % deepest)
 		return
 	var bad := _snow_wrong()
+	if bad == "":
+		bad = await _lake_sink_wrong()
 	if bad != "":
 		_fail(bad)
 		return
 	print("CHECK OK: drove down the lane to the far village and stood there (keeper y %.1f); tyre tracks %.0f mm deep" % [y, -deepest * 1000.0])
 	get_tree().quit(0)
+## The car dropped onto the open lake (lake_sink.gd) must sink, then stand on the lane again, clear of the water and on its wheels.
+func _lake_sink_wrong() -> String:
+	car.global_position = road.to_global(RoadScript.VALLEY + Vector3(0, 0.6, 0))
+	car.linear_velocity = Vector3.ZERO
+	var sank := false
+	for _k in int((LakeSink.SINK + 2.0) * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+		sank = sank or road.to_local(car.global_position).y < RoadScript.VALLEY.y - 0.8
+	var p: Vector3 = road.to_local(car.global_position)
+	if not sank:
+		return "the car on the lake never sank (at %s)" % p
+	if car.freeze or LakeSink.inside(p) > -LakeSink.BACK + 1.0 or p.y < RoadScript.VALLEY.y - 0.3 or car.global_basis.y.y < 0.8:
+		return "after sinking the car was not back on the lane (at %s, frozen %s, up %.2f)" % [p, car.freeze, car.global_basis.y.y]
+	return ""
+
+
 ## The diner's jukebox (jukebox.gd): it is there, knows the diner's inside from the street, and E turns its dial.
 func _jukebox_wrong() -> String:
 	var jb: Node3D = town.find_child("Jukebox", true, false)
@@ -489,6 +519,39 @@ func _snow_wrong() -> String:
 			return "%s (%s at %s) %s, ground map %.3f" % [s[0], hit.collider.name, hit.position, "reads as snow" if snow else "is not in the ground map", st.ground_at(hit.position.x, hit.position.z)]
 	if not hill:
 		return "no hillside or bank beside the road %.0f m along is in the ground map" % road.path_s[k]
+	return ""
+
+
+## Oncoming cars (road_traffic.gd): every one sent must have gone by, never touching the keeper's car or waiting long.
+## The far peaks' weather and lights (peak_life.gd) found their summits, the mist, the plumes and a switchback on the ranges.
+func _peaks_wrong() -> String:
+	var pl := road.get_node_or_null("PeakLife") as PeakLife
+	if pl == null:
+		return "the road has no PeakLife"
+	print("peaks: %d summits (top %.0f m), %d caps, %d far lights, switchback %d points, fall line %d steps" % [pl.summits.size(),
+			pl.summits[0].y if pl.summits.size() > 0 else 0.0, pl.caps.size(), pl.lamps.size(), pl.car_path.size(),
+			pl.fall_line(pl.summits[0] + Vector3(20, 0, 20)).size() if pl.summits.size() > 0 else 0])
+	if pl.summits.size() < 4:
+		return "found only %d summits on the near ranges" % pl.summits.size()
+	if pl.mist.size() != 3 or pl.plumes.size() < 4:
+		return "the valley mist or the summit plumes were not built"
+	if pl.car_path.size() < 9:
+		return "the far switchback missed the range (%d points)" % pl.car_path.size()
+	return ""
+
+
+func _traffic_wrong() -> String:
+	var tr := road.get_node_or_null("Traffic") as RoadTraffic
+	if tr == null:
+		return "the road has no traffic"
+	var sent := tr.cars.filter(func(c): return c.state != "due").size()
+	print("traffic: %d sent, %d passed, closest %.2f m, longest wait %.1f s" % [sent, tr.passed, tr.closest, tr.stuck])
+	if sent == 0:
+		return "no oncoming car was sent on the drive"
+	if tr.closest < 0.05:
+		return "an oncoming car passed %.2f m from the keeper's car" % tr.closest
+	if tr.stuck > 8.0:
+		return "an oncoming car stood waiting %.1f s" % tr.stuck
 	return ""
 
 

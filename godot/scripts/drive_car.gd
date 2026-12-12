@@ -48,6 +48,8 @@ const ENTER_T := 1.1             ## s for the camera to climb in (the door's ope
 const LEAVE_T := 0.8
 const TRACK_STEP := 0.2         ## m a tyre rolls between presses into the snow (each presses the whole way from the last)
 const PUFF_TINT := [Color("C3C8D0"), Color("4A5368")]   ## exhaust puffs by day and after dusk (unshaded: white ones glowed like lamps at night)
+const FUEL_PER_M := 0.00004   ## share of the tank per metre: about 25 km on a full one, so a town trip shows on the gauge
+const FUEL_LOW := 0.08        ## the gauge never drops below this: the keeper never runs dry (a forgiving drive)
 const SND := "res://assets/sfx/car/"   ## tools/bake_recorded_sfx.py: engine and idle loops, ignition, brake, door and hood
 
 var driving := false
@@ -79,11 +81,14 @@ var view_fp := true            ## from the driver's seat (V swaps to the chase c
 var _blend := {}               ## the camera on its way in or out: {from, t, len, via (car-local or null), out}
 var lights_on := false
 var drive_k := 1.0             ## a stall makes it 0, a flat tyre less than 1
-var _engine: AudioStreamPlayer3D   ## the cruise, pitched with the revs
-var _idle: AudioStreamPlayer3D     ## the idle, under the cruise at a standstill
+var _engine: EngineSynth          ## the engine and the wind: baked rev loops blended by rpm and throttle (engine_synth.gd)
 var _one: AudioStreamPlayer3D      ## the doors
 var _key: AudioStreamPlayer3D      ## the ignition
 var _brk: AudioStreamPlayer3D      ## the brakes, faded out when you let go
+var _roll_snow: AudioStreamPlayer3D   ## the tyres crunching over packed snow (tools/bake_roll_sfx.py)
+var _roll_road: AudioStreamPlayer3D   ## ...and hissing on wet asphalt
+var _on_snow := 0.0               ## eased share of the wheels on snow (0 all on asphalt or boards, 1 all on snow)
+var _grounded := 0.0              ## eased share of the wheels touching anything
 var _engine_on := 0.0              ## 0 off .. 1 running (fades in after the ignition)
 var _lens := {}
 var _puffs: Array[GPUParticles3D] = []   ## exhaust breath in the cold (ChimneySmoke's puffs), by day and after dusk
@@ -139,17 +144,21 @@ func _ready() -> void:
 			pf.emitting = false
 			ex.add_child(pf)
 			_puffs.append(pf)
-	_engine = _looped("engine")
-	_idle = _looped("idle")
+	_engine = EngineSynth.new()
 	_one = AudioStreamPlayer3D.new()
 	_key = AudioStreamPlayer3D.new()
 	_brk = AudioStreamPlayer3D.new()
 	_brk.stream = load(SND + "brake.wav")
 	_brk.max_db = 8.0   # room above the 3 dB default cap for the quiet recording
-	for p in [_engine, _idle, _one, _key, _brk]:
+	_roll_snow = _looped("roll_snow")
+	_roll_road = _looped("roll_road")
+	add_child(_engine)
+	for p in [_one, _key, _brk, _roll_snow, _roll_road]:
 		p.bus = "SFX"
 		p.unit_size = 6.0
 		add_child(p)
+	for p in [_roll_snow, _roll_road]:
+		p.volume_db = -80.0
 
 
 func _looped(n: String) -> AudioStreamPlayer3D:
@@ -170,7 +179,7 @@ func _sound(n: String, db := 0.0, p: AudioStreamPlayer3D = null) -> void:
 	p.play()
 
 
-## The engine bed (a recorded cruise): low and quiet at a crawl, a little louder and higher with the revs and the throttle,
+## The engine bed (EngineSynth: baked rev loops blended by rpm and throttle, and the wind),
 ## fading out when switched off. The brakes: the recorded soft stop plays while you brake from speed and fades when you let go.
 func _engine_sound(dt: float) -> void:
 	var want := 1.0 if driving and _engine_on > 0.0 else 0.0
@@ -180,27 +189,24 @@ func _engine_sound(dt: float) -> void:
 		_brk.volume_db = move_toward(_brk.volume_db, linear_to_db(maxf(bv * 2.2, 0.001)), dt * (60.0 if bv > 0.0 else 25.0))
 		if _brk.volume_db < -45.0:
 			_brk.stop()
+	_engine.on = _engine_on
 	if _engine_on <= 0.001:
-		if _engine.playing:
-			_engine.stop()
-			_idle.stop()
 		for pf in _puffs:
 			pf.emitting = false
 		return
-	if not _engine.playing:
-		_engine.play()
-		_idle.play(randf() * 10.0)   # a different stretch of the 12 s idle each start
-	var thr := Input.get_action_strength("forward") if driving else 0.0
-	_engine.pitch_scale = 0.8 + rpm * 0.45
-	_idle.pitch_scale = 1.0 + rpm * 0.25
+	_engine.rpm = rpm
+	_engine.thr = Input.get_action_strength("forward") if driving else 0.0
+	_engine.speed = absf(forward_speed())
+	_engine.inside = driving and view_fp
 	for i in _puffs.size():
 		var on := _engine_on > 0.3 and (i == 1) == CarParts.want_lights()   # the night tint after dusk, lamps on or off
 		if _puffs[i].emitting != on:
 			_puffs[i].emitting = on
-	var run := maxf(smoothstep(0.14, 0.45, rpm), clampf(absf(forward_speed()) / 6.0, 0.0, 1.0))   # idle at a standstill, cruise once she pulls
-	var loud := _engine_on * (0.3 + 0.22 * rpm + 0.1 * thr)
-	_engine.volume_db = linear_to_db(maxf(loud * sqrt(run), 0.0001))   # equal-power crossfade
-	_idle.volume_db = linear_to_db(maxf(_engine_on * 0.42 * sqrt(1.0 - run), 0.0001))
+
+
+## How full the tank is, 0..1 (`g.carFuel`, topped up from the can each evening in `NightFlow.start_night`).
+static func fuel() -> float:
+	return float(GameState.g.get("carFuel", 1.0))
 
 
 func forward_speed() -> float:
@@ -355,14 +361,15 @@ func _swing_door() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if driving and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_look.x -= e.relative.x * 0.003
-		_look.y = clampf(_look.y + e.relative.y * 0.003, -0.3, 0.9)
+		_look.y = clampf(_look.y + e.relative.y * 0.003 * (-1.0 if GameState.settings.get("invY", false) else 1.0), -0.3, 0.9)
 		_look_idle = 0.0
 	if driving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V:
 		_blend = {}
 		_set_view(not view_fp)
 	if driving and e.is_action_pressed("interact") and absf(forward_speed()) < EXIT_SPEED and not _blend:
 		get_viewport().set_input_as_handled()
-		get_out()
+		if not RoadLift.pick_up(self):   # a hitchhiker beside the car climbs in, or the passenger talks on (road_lift.gd)
+			get_out()
 
 
 func _set_lights(on: bool) -> void:
@@ -462,6 +469,8 @@ func _catch_slide(v: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	var v := forward_speed()
+	if driving and _engine_on > 0.0:
+		GameState.g["carFuel"] = maxf(FUEL_LOW, fuel() - absf(v) * dt * FUEL_PER_M)
 	if driving:
 		var started := _engine_on > 0.0   # nothing moves until the ignition has caught (Christian)
 		var thr_in := Input.get_action_strength("forward") if started else 0.0
@@ -500,10 +509,11 @@ func _physics_process(dt: float) -> void:
 		_catch_slide(v)
 		player.global_position = global_position   # the keeper rides along (the falling snow follows)
 		var say := "E: get out" if absf(v) < EXIT_SPEED and not view_fp else ""   # first person shows no UI
+		say = RoadLift.prompt(self, say)   # stopped beside a hitchhiker (road_lift.gd)
 		if trip.stalled:   # from the seat nothing else shows the engine is dead (car_trip.gd: a night stall)
 			say = "Hold W to crank the engine" if trip._cranks < 3 else "E: get out and look under the hood"
 		get_tree().call_group("hud", "show_prompt", say)
-		get_tree().call_group("hud", "set_drive_ui", view_fp)
+		get_tree().call_group("hud", "set_drive_ui", view_fp, not view_fp)
 	else:
 		_set_engine(0.0)
 		_set_brake(BRAKE)   # parked
@@ -517,6 +527,7 @@ func _physics_process(dt: float) -> void:
 	_check_exempt()
 	_engine_sound(dt)
 	_tracks()
+	_roll_sound(dt)
 	_fit_wheels()
 
 
@@ -641,6 +652,32 @@ func _throw(i: int, k: String, spd: float) -> void:
 	p.position = _mounts[i] + Vector3(0, -0.32, 0.1)
 	p.restart()
 	p.emitting = true
+
+
+## The tyres' roll under the engine: a crunch on snow, a hiss on asphalt, faded by what the wheels are on and raised and
+## pitched with speed (silent at a standstill).
+func _roll_sound(dt: float) -> void:
+	var snow := 0
+	var touch := 0
+	for w in _wheels:
+		if (w as VehicleWheel3D).is_in_contact():
+			touch += 1
+			if SnowTrails.inst and SnowTrails.inst.is_snow((w as VehicleWheel3D).get_contact_point()):
+				snow += 1
+	var k := minf(1.0, dt * 5.0)
+	_grounded = lerpf(_grounded, touch / 4.0, k)
+	_on_snow = lerpf(_on_snow, float(snow) / maxf(1.0, touch), k)
+	var spd := Vector2(linear_velocity.x, linear_velocity.z).length()
+	var loud := clampf(spd / 9.0, 0.0, 1.0) * _grounded
+	for pair in [[_roll_snow, _on_snow, 0.85], [_roll_road, 1.0 - _on_snow, 1.0]]:
+		var p: AudioStreamPlayer3D = pair[0]
+		var g: float = loud * pair[1]
+		p.volume_db = linear_to_db(maxf(g, 0.0001)) - 4.0
+		p.pitch_scale = pair[2] + spd * 0.025
+		if g > 0.01 and not p.playing:
+			p.play(randf() * 3.5)
+		elif g <= 0.01 and p.playing:
+			p.stop()
 
 
 ## Each tyre on ground snow anywhere presses a treaded groove from where it pressed last, every TRACK_STEP it rolls

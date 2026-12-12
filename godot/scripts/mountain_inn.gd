@@ -1,5 +1,5 @@
 extends Node3D
-## The mountain inn: the 1.0 cabin on a snowy yard with a plowed driveway, a parking bay and pines all round. It is also the
+## The mountain inn: the 1.0 cabin on a snowy yard with a plowed driveway (bending through the pines: Driveway), a parking bay and pines all round. It is also the
 ## root of the seamless world (world.gd): the driveway runs on into the mountain road and the town, streamed in as zones.
 ## `-- --inn` starts here, `-- --road` in the car at the road's first bay; with `--check` (or `--world --check`) the autopilot
 ## drives on to the town's bay and prints CHECK OK.
@@ -37,6 +37,7 @@ func _ready() -> void:
 	$Inn.add_child(ToolSpots.new())   # the axe and shovel (port PR 3)
 	await LoadingScreen.step(0.52)
 	add_child(NightSky.new())   # sky, moon, window light, the clock (port PR 4)
+	add_child(Breath.new())   # 2.0: breath shows in the cold outdoors, the keeper's and everyone's
 	await LoadingScreen.step(0.55)
 	add_child(NightFlow.new())   # the night's plan and events, the door sign, bed, morning (port PR 9)
 	await LoadingScreen.step(0.57)
@@ -79,10 +80,31 @@ func _ready() -> void:
 	await LoadingScreen.step(0.95)
 	var trails := SnowTrails.new()   # 2.0: the yard snow dents under every foot and fills back in (80.lv Frost Kin snow)
 	add_child(trails)
+	if "--pass2-shots" in args:   # tools/pass2_shots.gd: the graphics pass 2 pieces, one shot each
+		var p2: Node = load("res://tools/pass2_shots.gd").new()
+		p2.dir = args[args.find("--pass2-shots") + 1]
+		add_child(p2)
 	if "--check" in args:
 		_check_trails.call_deferred(trails)
+		_check_pass2.call_deferred()
+		_check_dress.call_deferred()
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
+	$Inn.add_child(SnowDress.new())   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
+	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, mailbox, woodshed, its snow (driveway.gd)
+	add_child(drive)
+	if "--check" in args:
+		_check_drive.call_deferred(drive)
+	if "--drive-shots" in args:   # the driveway, night and day (tools/drive_shots.gd)
+		var dsh: Node = load("res://tools/drive_shots.gd").new()
+		dsh.dir = args[args.find("--drive-shots") + 1]
+		dsh.drive = drive
+		add_child(dsh)
+	if "--arrival-shots" in args:   # guests driving up, parking and walking to the door (tools/arrival_shots.gd)
+		var ash: Node = load("res://tools/arrival_shots.gd").new()
+		ash.dir = args[args.find("--arrival-shots") + 1]
+		ash.drive = drive
+		add_child(ash)
 	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15); after every snow mesh exists, or the ones added later keep their plain material
 	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
@@ -159,6 +181,14 @@ func _ready() -> void:
 			["snow_car.png", BAY + Vector3(-4.5, 1.4, 4), BAY + Vector3(0, 0.7, 0), 9.0],
 		]
 		add_child(ss)
+	if "--prints-walk" in args and "--snow-look-shots" not in args:   # the walk on the real save (tools/snow_shots.gd; back the save up first)
+		var pw: Node = load("res://tools/snow_shots.gd").new()
+		pw.dir = args[args.find("--prints-walk") + 1]
+		add_child(pw)
+	if "--snow-look-shots" in args:   # the ground snow: drifts, hills, wells, banks, tracks, wading (tools/snow_shots.gd)
+		var sl: Node = load("res://tools/snow_shots.gd").new()
+		sl.dir = args[args.find("--snow-look-shots") + 1]
+		add_child(sl)
 	if "--chop-shots" in args:   # the axe, the pad and the log splitting (tools/chop_shots.gd)
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
@@ -233,6 +263,8 @@ func _ready() -> void:
 		add_child(load("res://tools/qa_pick.gd").new())
 	if "--qa-input" in args and not by_car:
 		add_child(load("res://tools/qa_input.gd").new())
+	if "--qa-night" in args and not by_car:   # plays whole nights unattended (tools/qa_night.gd)
+		add_child(load("res://tools/qa_night.gd").new())
 	if "--qa-soak" in args and not by_car:
 		add_child(load("res://tools/qa_soak.gd").new())
 	add_child(World.new(car, player))   # the road and the town, streamed in (world.gd)
@@ -263,12 +295,79 @@ func _ground() -> void:
 				get_tree().quit(1)
 
 
+func _check_drive(drive: Driveway) -> void:
+	var bad: String = await drive.check()
+	if bad != "":
+		push_error("CHECK FAILED: driveway: " + bad)
+		get_tree().quit(1)
+	else:
+		print("driveway: ok (%d lamps, %d markers, %d hoof prints)" % [drive.lamps.size(), drive.markers, drive.hoof_prints])
+
+
 func _check_trails(trails: SnowTrails) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame   # the yard's colliders are in
 	var bad := trails.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
 	if bad != "":
 		push_error("CHECK FAILED: snow trails: " + bad)
+		get_tree().quit(1)
+
+
+func _check_dress() -> void:
+	var dress := $Inn.get_node_or_null("SnowDress") as SnowDress
+	var bad: String = "no SnowDress under the inn" if dress == null else await dress.check()
+	if bad != "":
+		push_error("CHECK FAILED: snow dress: " + bad)
+		get_tree().quit(1)
+	else:
+		print("snow dress: ok (%d dunes, %d wells, %d banks, %d track prints)" % [dress.dunes.size(), dress.wells.size(), dress.banks.size(), dress.tracks])
+
+
+## Graphics pass 2: sill and lintel snow on all three windows, the curtains' draught, icicle drips, snow puffs off the pines.
+func _check_pass2() -> void:
+	for i in 4:
+		await get_tree().physics_frame
+	var bad := ""
+	var inn := $Inn as Node3D
+	var sills := inn.find_children("WinSnowSill", "Node3D", true, false).size()
+	var heads := inn.find_children("WinSnowHead", "Node3D", true, false).size()
+	if sills != 3 or heads != 3:
+		bad = "window snow: %d sills, %d lintels (want 3 and 3)" % [sills, heads]
+	var stir: CurtainStir = inn.dress.stir
+	if bad == "" and (stir == null or stir.mats.size() != 2 or stir.door == null):
+		bad = "the curtains have no draught shader or no door to watch"
+	if bad == "":
+		var open := stir.door.hinge.rotation.y
+		stir.door.hinge.rotation.y = open + 1.0   # the door swings wide in one frame
+		stir._process(0.016)
+		if absf(stir._v) < 0.1:
+			bad = "opening the door did not stir the curtains"
+		stir.door.hinge.rotation.y = open
+		stir._last = open
+		stir._v = 0.0
+		stir.draught = 0.0
+	var drips := inn.find_child("IcicleDrips", true, false) as IcicleDrips
+	if bad == "" and (drips == null or drips.drippers.is_empty()):
+		bad = "no icicle near a warm spot is dripping"
+	if bad == "":
+		var d: Dictionary = drips.drippers[0]
+		d.state = 2
+		d.v = 3.0
+		d.bead.visible = true
+		d.bead.global_position = d.tip
+		for k in 400:
+			drips._process(0.02)
+		if drips.landed < 1 or d.floor_y > d.tip.y - 0.3:
+			bad = "an icicle drop never landed (landed %d, floor %.2f, tip %.2f)" % [drips.landed, d.floor_y, d.tip.y]
+	var pp := inn.find_child("PinePuffs", true, false) as PinePuffs
+	if bad == "" and (pp == null or pp.trees.is_empty()):
+		bad = "the forest has no snow puffs"
+	if bad == "":
+		pp.shake(0)
+		if pp.fired != 1 or not (pp._pool[0].emitting or pp._pool[pp.POOL - 1].emitting):
+			bad = "a gust did not shake snow off a pine"
+	if bad != "":
+		push_error("CHECK FAILED: graphics pass 2: " + bad)
 		get_tree().quit(1)
 
 

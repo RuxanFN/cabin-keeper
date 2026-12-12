@@ -21,6 +21,11 @@ func run(host: Node) -> String:
 	NightClock.tick(NightClock.DAY_HOUR)
 	if absf(float(GameState.n.day) - (start + 1.0)) > 0.01:
 		return "closed: 40 s should be one hour of afternoon (%.2f -> %.2f)" % [start, GameState.n.day]
+	GameState.n.over = true   # in bed early (night_flow sleep): the afternoon stops with the night
+	NightClock.tick(NightClock.DAY_HOUR)
+	if absf(float(GameState.n.day) - (start + 1.0)) > 0.01:
+		return "the afternoon kept running after the night ended (%.2f)" % GameState.n.day
+	GameState.n.over = false
 	GameState.n.open = true
 	NightClock.tick(NightClock.DUSK_HOUR * 10.0)
 	if float(GameState.n.day) != 20.0 or float(GameState.n.time) != 0.0:
@@ -29,6 +34,9 @@ func run(host: Node) -> String:
 	var dusk := NightSky.sky_colors(18.6)
 	var mid := NightSky.sky_colors(25.5)
 	var dawn := NightSky.sky_colors(30.0)
+	# 2.0: a morning hour (the day going by after the ledger) blends from 9 AM's keys into 2 PM's, with no jump at either end
+	if not NightSky.sky_colors(7.0)[1].is_equal_approx(NightSky.sky_colors(31.0)[1]) or not NightSky.sky_colors(13.999)[0].is_equal_approx(NightSky.sky_colors(14.0)[0]):
+		return "morning sky colours should wrap onto the dawn and the 2 PM keys"
 	if mid[0].get_luminance() > 0.01 or dawn[1].r < dawn[1].b or dusk[1].get_luminance() < mid[1].get_luminance():
 		return "sky colours by the hour look wrong (dusk %s, midnight %s, dawn %s)" % [dusk, mid, dawn]
 	# 2.0 render look on top of 1.0's light: contact shade, bounce, lamp haze and split moon shadows are on; pines get the needle shader
@@ -41,8 +49,17 @@ func run(host: Node) -> String:
 	Quality.env(qe)
 	var low_ok := not (qe.sdfgi_enabled or qe.ssao_enabled or qe.ssil_enabled or qe.volumetric_fog_enabled)
 	GameState.settings.gfx = 2
+	var keep_b = GameState.settings.get("bright", 1.0)   # the Brightness slider turns the environment's adjustment on, and off again at 100%
+	GameState.settings.bright = 1.2
 	Quality.env(qe)
+	var bright_ok := qe.adjustment_enabled and is_equal_approx(qe.adjustment_brightness, 1.2)
+	GameState.settings.bright = 1.0
+	Quality.env(qe)
+	bright_ok = bright_ok and not qe.adjustment_enabled
+	GameState.settings.bright = keep_b
 	GameState.settings.gfx = keep_q
+	if not bright_ok:
+		return "Quality.env did not apply the Brightness setting"
 	if not low_ok or not (qe.sdfgi_enabled and qe.ssil_enabled and qe.ssr_enabled and qe.sdfgi_cascades == 4):
 		return "Quality.env did not switch the effects for Low and back for High"
 	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
@@ -54,11 +71,78 @@ func run(host: Node) -> String:
 		shaded = shaded or (m is ShaderMaterial and (m as ShaderMaterial).shader.resource_path.ends_with("pine.gdshader"))
 	if not shaded:
 		return "Pines.dress left the needles on their flat material"
+	# graphics pass (2026-12-11): the snow is matte (no glints anywhere on it), the pines sway with the wind, the film pass
+	# grades by the hour (no screen frost), breath shows outdoors, dust motes wait in the room
+	for sp in ["res://shaders/snow.gdshader", "res://shaders/snowfall.gdshader", "res://shaders/road_patch.gdshader"]:
+		var code := (load(sp) as Shader).code
+		if code.contains("v_glint") or code.contains("s_spark") or code.contains("float spark"):
+			return "%s still has glints or sparkles (the snow must be matte)" % sp
+	if not (load("res://shaders/pine.gdshader") as Shader).code.contains("ck_wind"):
+		return "the pines no longer read the wind (ck_wind)"
+	var film_code := (load("res://shaders/film.gdshader") as Shader).code
+	if not (film_code.contains("uNight") and film_code.contains("uDusk")) or film_code.contains("uFrost"):
+		return "the film pass lost its hour grade, or screen frost came back"
+	var br := Breath.new()
+	host.add_child(br)
+	var puffs := br.get_child_count()
+	br.free()
+	if puffs != Breath.POOL:
+		return "Breath did not build its puffs (%d)" % puffs
 	var mitt := StandardMaterial3D.new()
 	mitt.resource_name = "MittKnitRed"
 	Hands.cloth(mitt)
 	if not mitt.rim_enabled or mitt.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC:
 		return "Hands.cloth did not give the knit its sheen and sharp filtering"
+	# graphics pass 2 (2026-12-11): wool sheen, footprint contact shade, curtain draught, pine snow puffs, window snow, drip bead
+	var sky_code := (load("res://shaders/sky.gdshader") as Shader).code
+	if not (sky_code.contains("vec4 clouds(") and sky_code.contains("uCover")) or sky_code.contains("spark"):
+		return "sky.gdshader lost its volumetric clouds (or grew sparkle)"
+	var q3 := StandardMaterial3D.new()
+	Hands.wool(q3)
+	if not q3.rim_enabled or q3.rim >= mitt.rim or not Hands.WOOL.has("Q3") or not Hands.WOOL.has("RugA"):
+		return "the room's wool has no subtle sheen (rim %.2f against the mittens' %.2f)" % [q3.rim, mitt.rim]
+	var snow_code := (load("res://shaders/snow.gdshader") as Shader).code
+	if not snow_code.contains("contact shade") or snow_code.contains("SPECULAR"):
+		return "snow.gdshader lost its footprint contact shade, or grew a specular term"
+	if not (load("res://shaders/curtain.gdshader") as Shader).code.contains("draught"):
+		return "the curtain shader has no draught"
+	var stir := CurtainStir.new()
+	stir._v = 3.0
+	var peak := 0.0
+	for i in 60:
+		stir._process(0.016)
+		peak = maxf(peak, absf(stir.draught))
+	for i in 600:
+		stir._process(0.016)
+	var rest := stir.draught
+	stir.free()
+	if peak < 0.05 or absf(rest) > 0.01:
+		return "the curtain draught peaked at %.3f and rested at %.3f (it should swing and ease back to still)" % [peak, rest]
+	var pp := PinePuffs.new()
+	var calm_ok := not pp.gusting()
+	pp._avg = 1.0
+	var keep_wind := Snowfall.wind
+	Snowfall.wind = Vector2(3.0, 0.0)
+	var gust_ok := pp.gusting()
+	Snowfall.wind = Vector2(1.0, 0.0)
+	var still_ok := not pp.gusting()
+	Snowfall.wind = keep_wind
+	pp.free()
+	var pf := PinePuffs._puff()
+	var soft: bool = pf.one_shot and pf.draw_pass_1.material.billboard_mode == BaseMaterial3D.BILLBOARD_ENABLED
+	pf.free()
+	if not (calm_ok and gust_ok and still_ok and soft):
+		return "pine puffs: calm %s, gust %s, steady %s, soft one-shot %s" % [calm_ok, gust_ok, still_ok, soft]
+	var ws := (load("res://assets/models/window_snow.glb") as PackedScene).instantiate()
+	var found := 0
+	for nm in ["Sill_w130", "Sill_w100", "Head_w130", "Head_w100"]:
+		var mi := ws.find_child(nm, true, false) as MeshInstance3D
+		if mi and SnowLook.PROP_SNOW.has(InnDress.mat_name(mi, 0)):
+			found += 1
+	var has_bead := ws.find_child("Drip_bead", true, false) != null
+	ws.free()
+	if found != 4 or not has_bead:
+		return "window_snow.glb: %d of 4 snow caps on a SnowLook material, bead %s" % [found, has_bead]
 	if NightSky.moon_direction(24.0).y < 0.5 or NightSky.moon_direction(19.0).y > 0.1 or NightSky.sun_direction(30.0).y < 0.0:
 		return "moon and sun are not where the hour says"
 	# the night, at a raised time_scale

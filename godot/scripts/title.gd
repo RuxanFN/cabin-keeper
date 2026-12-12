@@ -1,7 +1,7 @@
 extends Node3D
 ## The title screen (1.0's #titleScreen): the inn in the snow with the camera drifting slowly in front of it, the hanging
 ## sign logo, menu music, and New game / Continue / Watch the intro / Settings / Quit.
-## New game asks who keeps the inn (Granddaughter or Grandson: it decides the hands you see), plays the pixel opening and
+## New game asks who keeps the inn (two photos, granddaughter or grandson: it decides the body and hands you see), plays the pixel opening and
 ## only then replaces the save. Continue loads it. Both go on to the mountain inn.
 ## `-- --title --check` plays the splash, then this, then presses New game, skips the intro and passes once the inn is up.
 ## `-- --title --shot <png>` saves a screenshot of the title and quits.
@@ -29,8 +29,22 @@ var _busy := false
 var _intro: Node
 var _fade: ColorRect
 var settings_panel: SettingsPanel
-var _start_btn: Button
+var _start_btn: SignBtn
 var _new_btn: Button
+var _settings_btn: Button
+var _logo: TextureRect
+var _col: VBoxContainer
+var _col_y := 0.0     ## where the column starts (`.tcol` top); a taller view moves it up to clear the bottom edge
+var _going := false   ## Continue pressed: the camera eases toward the door instead of drifting
+var weather := ""     ## the title's weather this time: "" (steady snow), "blizzard" or "clear" (northern lights)
+
+const CREDITS := [
+	["Made by", "Kevin and Christian"],
+	["Engine", "Godot Engine, MIT license, (c) the Godot Engine contributors"],
+	["Fonts", "Silkscreen by Jason Kottke and Nunito by Vernon Adams, SIL Open Font License"],
+	["Models", "Built in Blender"],
+	["Thank you", "for playing. Stay warm."],
+]
 
 
 func _ready() -> void:
@@ -60,7 +74,9 @@ func _ready() -> void:
 		_run_check.call_deferred()
 	elif "--ui-shots" in _args:   # UI parity pass: tools/ui_ref.mjs's title shots
 		_ui_shots.call_deferred(_args[_args.find("--ui-shots") + 1])
-	elif "--shot" in _args:
+	elif "--autocontinue" in _args:   # dev: Continue by itself, to test the real launch path (back the save up first)
+		get_tree().create_timer(1.5).timeout.connect(_on_start)
+	if "--shot" in _args and not _check:
 		_shoot.call_deferred(_args[_args.find("--shot") + 1])
 
 
@@ -88,6 +104,7 @@ func _build_world() -> void:
 		inn.add_child(node)
 	ChimneySmoke.chimney(inn)
 	NightClock.hold = 21.5   # 1.0 skyHour() on the title
+	_pick_weather()
 	var ns := NightSky.new()
 	ns.on_title = true
 	add_child(ns)
@@ -101,6 +118,17 @@ func _build_world() -> void:
 	# the Snowfall node added to the inn above is 1.0's snow; the spike's square billboard flakes drew screen-sized squares when one drifted past the camera
 
 
+## A different night each time the menu opens: steady snow, a blizzard, or a clear night with the northern lights.
+## `--weather <name>` picks one for shots. GameState.n is rebuilt before any night starts, so this never leaks into play.
+func _pick_weather() -> void:
+	var i := _args.find("--weather")
+	weather = _args[i + 1] if i >= 0 and i + 1 < _args.size() else ["", "", "blizzard", "clear"].pick_random()
+	if weather == "steady":
+		weather = ""
+	GameState.n.event = weather
+	NightSky.cloud_hold = 0.0 if weather == "clear" else -1.0
+
+
 ## 1.0's title camera: a slow drift in front of the cabin, aimed left of it so the cabin sits right of the menu.
 func _drift(t: float) -> void:
 	var a := sin(t) * 0.45
@@ -111,11 +139,15 @@ func _drift(t: float) -> void:
 
 func _exit_tree() -> void:
 	NightClock.hold = -1.0
+	NightSky.cloud_hold = -1.0
 
 
 func _process(dt: float) -> void:
 	_t += dt * 0.07
-	_drift(_t)
+	if not _going:
+		_drift(_t)
+	if _logo:
+		_logo.rotation = sin(_t * 9.0) * 0.012   # the hanging sign sways a little on its chains
 
 
 func _build_ui() -> void:
@@ -134,11 +166,13 @@ func _build_ui() -> void:
 	sm.set_shader_parameter("s2", 0.75 / 1.0)   # the last stop is at 75% of the radius, then clear
 	sm.set_shader_parameter("lin_from", 0.55)
 	_ui.add_child(shade)
-	var col := VBoxContainer.new()   # `.tcol`: padding-left max(7vw, 32), top max(24, 50vh - 20u)
-	col.position = Vector2(maxf(vp.x * 0.07, 32.0), maxf(24.0, vp.y * 0.5 - u * 20.0))
+	var col := VBoxContainer.new()   # `.tcol`: padding-left max(7vw, 32), top max(24, 50vh - 24u): 4u higher than 1.0, at Kevin's request
+	col.position = Vector2(maxf(vp.x * 0.07, 32.0), maxf(24.0, vp.y * 0.5 - u * 24.0))
 	col.add_theme_constant_override("separation", 0)
 	col.custom_minimum_size.x = minf(640.0, vp.x * 0.52)
 	_ui.add_child(col)
+	_col = col
+	_col_y = col.position.y
 	var logo := TextureRect.new()   # `.tname img`: clamp(240, 29u, 540) wide, brightness .85 saturate .92, margin-bottom 3u
 	logo.texture = LOGO
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -148,17 +182,35 @@ func _build_ui() -> void:
 	logo.custom_minimum_size = Vector2(lw, lw * float(LOGO.get_height()) / float(LOGO.get_width()))
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	logo.modulate = Color(0.85, 0.85, 0.85)
+	logo.pivot_offset = Vector2(lw * 0.5, 0.0)   # it hangs from its top edge
+	logo.z_index = 1   # in front of the Continue sign's chain tops
 	col.add_child(logo)
+	_logo = logo
 	var gap := Control.new()
-	gap.custom_minimum_size.y = u * 3.0
+	gap.custom_minimum_size.y = u * 1.0   # 1.0 has 3u; less, so Continue sits higher
 	col.add_child(gap)
 	# main
 	var main := _view_box(col, "main")
-	_start_btn = _primary(main, _start_text(), _start_sub(), _on_start)
-	_new_btn = _button(main, "New game", _on_new)
-	_button(main, "Watch the intro", _on_intro)
-	_button(main, "Settings", func(): _show("settings", "settings"))
-	_button(main, "Quit", func(): get_tree().quit())
+	var row := HBoxContainer.new()   # keeps the sign and the menu from stretching to the column's width
+	main.add_child(row)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", roundi(u * 0.35))
+	row.add_child(list)
+	_start_btn = SignBtn.new(_start_text().to_upper(), lw, gap.custom_minimum_size.y)   # Continue hangs under the logo on two iron rods, its left edge in line with the menu (Kevin's picks, 2026-12-12)
+	_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_start_btn.pressed.connect(func():
+		if not _busy:
+			_on_start())
+	list.add_child(_start_btn)
+	var sgap := Control.new()
+	sgap.custom_minimum_size.y = u * 0.2
+	list.add_child(sgap)
+	_new_btn = _button(list, "New game", _on_new)
+	_button(list, "Saves", _on_saves)
+	_button(list, "Watch the intro", _on_intro)
+	_settings_btn = _button(list, "Settings", func(): _show("settings", "settings"))
+	_button(list, "Credits", func(): _show("credits", ""))
+	_button(list, "Quit", func(): get_tree().quit())
 	_refresh_main()
 	# confirm
 	var confirm := _view_box(col, "confirm")
@@ -172,8 +224,33 @@ func _build_ui() -> void:
 	_label(keeper, "Who keeps the inn?", 22)
 	_label(keeper, "Grandma Ada left her cabin to her grandchild. That's you.", 14)
 	var kp := _pair(keeper)
-	_button(kp, "Granddaughter", _begin_new.bind("f"))
-	_button(kp, "Grandson", _begin_new.bind("m"))
+	for k in ["f", "m"]:   # no names: you pick the face (Kevin 2026-12-12)
+		kp.add_child(_keeper_pick(k))
+	# saves
+	var saves := _view_box(col, "saves")
+	_label(saves, "Saves", 22)
+	saves.add_child(VBoxContainer.new())   # the slot rows, rebuilt by _on_saves
+	_button(saves, "Back", func(): _show("main", "start"))
+	# credits
+	var credits := _view_box(col, "credits")
+	_label(credits, "Credits", 22)
+	var grid := GridContainer.new()   # a name column in gold pixel caps, the line beside it
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", roundi(u * 1.6))
+	grid.add_theme_constant_override("v_separation", roundi(u * 0.7))
+	credits.add_child(grid)
+	var bpx := roundi(clampf(u * 1.06, 14, 18))
+	for c in CREDITS:
+		var h := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.85, 11, 15)), UiStyle.GOLD, 0.14, HORIZONTAL_ALIGNMENT_LEFT)
+		h.text = c[0].to_upper()
+		grid.add_child(h)
+		var b := UiStyle.label(UiStyle.UI_700, bpx, UiStyle.CREAM_2, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		b.text = c[1]
+		grid.add_child(b)
+	var cg := Control.new()
+	cg.custom_minimum_size.y = u * 1.2
+	credits.add_child(cg)
+	_button(credits, "Back", func(): _show("main", "start"))
 	# settings
 	var set := _view_box(col, "settings")
 	settings_panel = SettingsPanel.new(false)
@@ -182,7 +259,9 @@ func _build_ui() -> void:
 		_show("main", "settings"))
 	settings_panel.settings_changed.connect(func(_k): _apply_volume())
 	set.add_child(settings_panel)
+	_build_footer(vp, u)
 	_show("main", "start")
+	_fade_in(main)
 
 
 ## `.tpair`: two buttons side by side, gap 4px 2.4u.
@@ -205,25 +284,11 @@ func _view_box(parent: Control, name: String) -> VBoxContainer:
 func _button(parent: Control, text: String, on_press: Callable) -> Button:
 	var b := MenuBtn.quiet(text)   # `.tbtn` (margin-left -30px, so its text lines up with the column)
 	b.flush = true
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # the underline stops at the word, not the column
 	b.pressed.connect(func():
 		if not _busy:
 			on_press.call())
 	parent.add_child(b)
-	return b
-
-
-## `.tbtn.primary`: the one big orange button.
-func _primary(parent: Control, text: String, sub: String, on_press: Callable) -> Button:
-	var b := MenuBtn.main(text, sub)
-	b.pressed.connect(func():
-		if not _busy:
-			on_press.call())
-	var row := HBoxContainer.new()   # keeps it from stretching to the column's width
-	row.add_child(b)
-	parent.add_child(row)
-	var gap := Control.new()   # margin-bottom 1.3u
-	gap.custom_minimum_size.y = UiStyle.u() * 1.3 - UiStyle.u() * 0.35
-	parent.add_child(gap)
 	return b
 
 
@@ -263,6 +328,7 @@ func _show(view: String, focus: String) -> void:
 	_view = view
 	for k in _views:
 		_views[k].visible = k == view
+	_fit_column.call_deferred()
 	var target: Control = null
 	match focus:
 		"start":
@@ -274,7 +340,7 @@ func _show(view: String, focus: String) -> void:
 				settings_panel.show_tab(settings_panel.tab)
 				settings_panel.focus_first()
 				return
-			target = _views.main.get_child(_views.main.get_child_count() - 2)
+			target = _settings_btn
 	if target == null:
 		target = _first_button(_views[view])
 	if target:
@@ -293,18 +359,13 @@ func _first_button(n: Node) -> Control:
 
 func _refresh_main() -> void:
 	_new_btn.visible = _saved
+	_start_btn.text = _start_text().to_upper()
+	_start_btn.night = int(GameState.g.night) if _saved else -1
+	_start_btn.coins = int(GameState.g.coins)
 
 
 func _start_text() -> String:
 	return "Continue" if _saved else "New game"
-
-
-func _start_sub() -> String:
-	if not _saved:
-		return ""
-	var night := int(GameState.g.night)
-	var coins := int(GameState.g.coins)
-	return "Night %d%s%s" % [night, " of %d" % GameState.FINAL_NIGHT if night <= GameState.FINAL_NIGHT else "", " · %d coins" % coins if coins > 0 else ""]
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -313,16 +374,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	match _view:
 		"confirm":
 			_show("main", "start")
-		"keeper":
+		"keeper", "saves", "credits":
 			_show("main", "start")
 		"settings":
 			GameState.save_settings()
 			_show("main", "settings")
-		"keeper":
-			_show("main", "start")
-		"settings":
-			GameState.save_settings()
-			_show("main", "start")
 
 
 func _apply_volume() -> void:
@@ -346,7 +402,7 @@ func _on_new() -> void:
 
 func _ask_keeper() -> void:
 	_show("keeper", "")
-	(_views.keeper.get_child(2) as Control).grab_focus.call_deferred()
+	_first_button(_views.keeper).grab_focus.call_deferred()
 
 
 ## Plays the opening, then the new run replaces the save and the first night starts at the inn.
@@ -383,9 +439,273 @@ func _go() -> void:
 	_busy = true
 	GameState.ui_open = false
 	GameState.n = GameState.fresh_night()
+	NightSky.cloud_hold = -1.0
 	var t := create_tween()
 	t.tween_property(_music, "volume_db", -60.0, 0.6)
+	_going = true   # the camera leans in toward the door while the screen fades
+	var inn := get_node_or_null("Inn") as Node3D
+	if inn and not _check:
+		var door: Vector3 = inn.inside()
+		var cam := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		cam.tween_property(_cam, "global_position", _cam.global_position.lerp(door + Vector3(0, 0.6, 0), 0.4), 1.6)
+		create_tween().tween_property(_ui, "modulate:a", 0.0, 0.5)
+		await get_tree().create_timer(0.55).timeout
 	GameState.travel(INN_SCENE)
+
+
+# --- save pictures, slots, footer -------------------------------------------------------
+
+func _thumb_rect(u: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.custom_minimum_size = Vector2(u * 8.0, u * 4.5)
+	t.modulate = Color(1, 0.96, 0.9, 0.92)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+## A save's picture. A save with none (made before pictures, or within 20 s of the last one) gets the title's own view of
+## the inn, saved beside it, so every saved slot shows one; the next save in the game replaces it with where you are.
+func _thumb(save: String) -> Texture2D:
+	var p := GameState.thumb_path(save)
+	var img: Image = Image.load_from_file(ProjectSettings.globalize_path(p)) if FileAccess.file_exists(p) else null
+	if img == null or img.is_empty():
+		img = _view_shot()
+		if img == null:
+			return null
+		img.save_png(p)
+	return ImageTexture.create_from_image(img)
+
+
+## The title's 3D view without the menu over it, at the size GameState saves pictures.
+func _view_shot() -> Image:
+	var layer := _ui.get_parent() as CanvasLayer
+	layer.visible = false
+	RenderingServer.force_draw(false)
+	var img := get_viewport().get_texture().get_image()
+	layer.visible = true
+	if img == null or img.is_empty():
+		return null
+	img.resize(320, roundi(320.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_LANCZOS)
+	return img
+
+
+## Saves: one card per slot, the picture on the left and two short lines beside it: SLOT N (and PLAYING on the one in use)
+## over night and coins. An empty slot shows a bare frame and starts a new game there.
+func _on_saves() -> void:
+	var rows: VBoxContainer = _views.saves.get_child(2)
+	for c in rows.get_children():
+		rows.remove_child(c)
+		c.queue_free()
+	rows.add_theme_constant_override("separation", roundi(UiStyle.u() * 0.7))
+	var first: Control = null
+	for i in range(1, GameState.SLOTS + 1):
+		var g := GameState.peek(i)
+		var here := i == int(GameState.settings.slot)
+		var b := _slot_card(i, g, here)
+		b.pressed.connect(func():
+			if not _busy:
+				_pick_slot(i, g.is_empty()))
+		rows.add_child(b)
+		if here or first == null:   # the slot in use, else the first
+			first = b
+	_show("saves", "")
+	first.grab_focus.call_deferred()
+
+
+func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
+	var u := UiStyle.u()
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_ALL
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.custom_minimum_size = Vector2(u * 24.0, u * 1.1 * 4.5 + 6.0 + u * 1.2)   # a Button doesn't size to its children
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:   # a dark card; selected, its edge goes amber
+		var sb := StyleBoxFlat.new()
+		var on: bool = st != "normal"
+		sb.bg_color = Color(0.094, 0.059, 0.043, 0.72 if on else 0.5)
+		sb.border_color = Color(UiStyle.AMBER, 0.85 if on else 0.18)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(8)
+		sb.set_content_margin_all(u * 0.6)
+		b.add_theme_stylebox_override(st, sb)
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(func(): Sfx.play("tick", null, 0.3, 1.25, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", roundi(u * 1.1))
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, roundi(u * 0.6))
+	b.add_child(h)
+	var frame := PanelContainer.new()   # the picture in a cream print border; an empty slot gets the border alone, dimmed
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var edge := StyleBoxFlat.new()
+	edge.bg_color = Color("#F4E8D4") if not g.is_empty() else Color("#F4E8D4", 0.12)
+	edge.set_corner_radius_all(3)
+	edge.set_content_margin_all(3)
+	frame.add_theme_stylebox_override("panel", edge)
+	var pic := _thumb_rect(u * 1.1)
+	pic.modulate = Color.WHITE
+	pic.texture = _thumb(GameState.slot_path(i)) if not g.is_empty() else null
+	frame.add_child(pic)
+	h.add_child(frame)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", roundi(u * 0.35))
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", roundi(u * 0.8))
+	v.add_child(top)
+	var name_l := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 1.0, 13, 18)), UiStyle.CREAM, 0.12, HORIZONTAL_ALIGNMENT_LEFT)
+	name_l.text = "SLOT %d" % i
+	top.add_child(name_l)
+	if here and not g.is_empty():
+		var tag := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.7, 10, 13)), UiStyle.AMBER, 0.16, HORIZONTAL_ALIGNMENT_LEFT)
+		tag.text = "PLAYING"
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(tag)
+	var line := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 0.95, 13, 17)), UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	line.text = "Empty, start a new game here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)]
+	v.add_child(line)
+	for c in [top, name_l, line]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+func _pick_slot(i: int, empty: bool) -> void:
+	_saved = GameState.use_slot(i)
+	_refresh_main()
+	if empty:
+		_ask_keeper()
+	else:
+		_show("main", "start")
+
+
+## The keeper's photo, as if they sat for it: head and shoulders (KeeperBody, so it is the body you play), a warm studio
+## light against a dark backdrop, in a cream print border.
+func _keeper_portrait(keeper: String) -> Control:
+	var u := UiStyle.u()
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#F4E8D4")
+	sb.set_corner_radius_all(2)
+	sb.content_margin_left = u * 0.6
+	sb.content_margin_right = u * 0.6
+	sb.content_margin_top = u * 0.6
+	sb.content_margin_bottom = u * 1.8   # the print's wider bottom edge
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = roundi(u * 0.8)
+	sb.shadow_offset = Vector2(0, u * 0.3)
+	frame.add_theme_stylebox_override("panel", sb)
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.custom_minimum_size = Vector2(u * 10.0, u * 12.5)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(box)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	box.add_child(vp)
+	var cam := Camera3D.new()
+	cam.fov = 24.0
+	vp.add_child(cam)
+	cam.look_at_from_position(Vector3(0, 1.45, 1.75), Vector3(0, 1.38, 0), Vector3.UP)
+	var key := DirectionalLight3D.new()   # warm key from the front left
+	key.light_color = Color(1, 0.84, 0.66)
+	key.light_energy = 1.25
+	key.rotation = Vector3(-0.35, -0.55, 0)
+	vp.add_child(key)
+	var rim := DirectionalLight3D.new()   # a cool edge from behind, so the hair stands off the backdrop
+	rim.light_color = Color(0.6, 0.7, 1.0)
+	rim.light_energy = 1.1
+	rim.rotation = Vector3(-0.25, 2.5, 0)
+	vp.add_child(rim)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color("#3B2A24")   # the studio's brown backdrop
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.45, 0.38, 0.36)
+	we.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	vp.add_child(we)
+	var body := KeeperBody.new(null)
+	body.keeper = keeper
+	vp.add_child(body)
+	body.rotation.y = PI + (0.28 if keeper == "f" else -0.28)   # three-quarter view, each turned toward the other
+	box.ready.connect(func():
+		for m in body.person.find_children("*", "MeshInstance3D", true, false):   # the player's own body only throws a shadow above the legs
+			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		body.head.rotation.x = -0.06)   # chin up a touch for the camera
+	return frame
+
+
+## A keeper's photo as the button: hover or arrow onto it and it lifts, brightens and gets a warm edge; click or Enter
+## picks that keeper. The other photo dims.
+func _keeper_pick(keeper: String) -> Button:
+	var u := UiStyle.u()
+	var frame := _keeper_portrait(keeper)
+	var sb := frame.get_theme_stylebox("panel") as StyleBoxFlat
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_ALL
+	b.custom_minimum_size = Vector2(u * 11.2, u * 14.9)   # the photo (10 x 12.5) and its border
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	b.add_child(frame)
+	frame.resized.connect(func(): frame.pivot_offset = frame.size * 0.5)
+	frame.modulate = Color(0.72, 0.72, 0.72)
+	var sel := func(on: bool):
+		var tw := frame.create_tween().set_parallel().set_trans(Tween.TRANS_BACK if on else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(frame, "scale", Vector2.ONE * (1.06 if on else 1.0), 0.25)
+		tw.tween_property(frame, "modulate", Color.WHITE if on else Color(0.72, 0.72, 0.72), 0.2)
+		sb.set_border_width_all(roundi(u * 0.25) if on else 0)
+		sb.border_color = Color("#FFC98A")
+		sb.shadow_color = Color(1, 0.6, 0.25, 0.45) if on else Color(0, 0, 0, 0.45)
+		sb.shadow_size = roundi(u * (1.6 if on else 0.8))
+		if on:
+			Sfx.play("tick", null, 0.3, 1.25)
+	b.focus_entered.connect(sel.bind(true))
+	b.focus_exited.connect(sel.bind(false))
+	b.mouse_entered.connect(b.grab_focus)
+	b.pressed.connect(func():
+		if not _busy:
+			_begin_new(keeper))
+	return b
+
+
+## Keeps the column clear of the bottom edge: a tall view (the menu with a save, credits) starts higher.
+func _fit_column() -> void:
+	var u := UiStyle.u()
+	var floor_y := DisplayServer.window_get_size().y - u * 2.4
+	_col.position.y = maxf(16.0, minf(_col_y, floor_y - _col.get_combined_minimum_size().y))
+
+
+## Bottom of the screen: the build on the right. No key hints (Kevin, 2026-12-12).
+func _build_footer(vp: Vector2, u: float) -> void:
+	var ver := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.75, 10, 12)), Color(UiStyle.CREAM, 0.45), 0.14, HORIZONTAL_ALIGNMENT_RIGHT)
+	ver.text = "v" + str(ProjectSettings.get_setting("application/config/version", "2.0-dev"))
+	ver.position = Vector2(vp.x * 0.6, vp.y - u * 2.9)
+	ver.size.x = vp.x * 0.4 - u * 2.0
+	_ui.add_child(ver)
+
+
+## The menu comes up one piece at a time: the sign, then each button 80 ms apart.
+func _fade_in(main: Control) -> void:
+	var pieces: Array = [_logo]
+	pieces.append_array(main.get_child(0).get_child(0).get_children())   # the menu's buttons, one by one
+	var i := 0
+	for p in pieces:
+		if not (p is CanvasItem):
+			continue
+		var c := p as CanvasItem
+		var to := c.modulate.a
+		c.modulate.a = 0.0
+		var tw := create_tween()
+		tw.tween_interval(0.5 + i * 0.08)
+		tw.tween_property(c, "modulate:a", to, 0.45)
+		i += 1
 
 
 # --- checks and screenshots ---------------------------------------------------------------------
@@ -393,8 +713,8 @@ func _go() -> void:
 ## Presses New game > Granddaughter, lets the intro load and skip, and passes once the inn scene is up with a fresh save.
 func _run_check() -> void:
 	await get_tree().process_frame
-	if not (_start_btn.visible and _start_btn.text == "New game"):   # --check uses its own scratch save, so there is none
-		return _fail("expected the New game button on a fresh save, got '%s'" % _start_btn.text)
+	if not (_start_btn is SignBtn and _start_btn.visible and _start_btn.text == "NEW GAME" and _start_btn.night == -1):   # --check uses its own scratch save, so there is none
+		return _fail("expected the sign to read New game, with no run under it, on a fresh save; got '%s'" % _start_btn.text)
 	_start_btn.pressed.emit()
 	await get_tree().process_frame
 	if not _views.keeper.visible:
@@ -412,6 +732,9 @@ func _fail(why: String) -> void:
 
 func _shoot(path: String) -> void:
 	await get_tree().create_timer(3.0).timeout
+	if "--saves" in _args:   # `--shot <png> --saves`: the Saves list instead
+		_on_saves()
+		await get_tree().create_timer(0.5).timeout
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(path)
 	print("title screenshot saved to ", path)
@@ -436,4 +759,8 @@ func _ui_shots(dir: String) -> void:
 		await _snap_to(dir, "title_settings_" + t)
 	_show("keeper", "")
 	await _snap_to(dir, "title_keeper")
+	_show("credits", "")
+	await _snap_to(dir, "title_credits")
+	_on_saves()
+	await _snap_to(dir, "title_saves")
 	get_tree().quit()

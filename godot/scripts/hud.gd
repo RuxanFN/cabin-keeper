@@ -12,6 +12,10 @@ var _keys: HudKeys
 var _car_keys: HudKeys   ## the car's keys, shown instead of everything else while driving in first person
 var ui_off := false
 var drive_fp := false   ## driving in first person: no HUD but the car's key buttons, and a prompt the keeper must act on
+var drive_chase := false   ## driving in the chase view: the car's HUD (fuel, speed, its keys) instead of the keeper's
+var _car_bars: HudBars
+var _chase_keys: HudKeys
+var _foot: Array[Control] = []   ## the keeper's own parts the car HUD replaces: meters, hands, guest card
 var pause_menu: PauseMenu
 var _shop: VBoxContainer
 var _items: Array = []
@@ -30,15 +34,20 @@ func _ready() -> void:
 	_parts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_parts)
 	_parts.add_child(HudTop.new())   # night, weather, coins, survival warnings (`.hud .clock`)
-	_parts.add_child(HudBars.new())   # Fire / Cabin / You (`.hud .meters`)
-	_parts.add_child(HudGuestCard.new())   # the looked-at guest's wishes (`#gcard`)
-	var hotbar := HudHotbar.new()   # what is in your hands (`.hands`)
-	_parts.add_child(hotbar)
+	_foot = [HudBars.new(), HudGuestCard.new(), HudHotbar.new()]   # Fire / Cabin / You (`.hud .meters`), the looked-at guest's wishes (`#gcard`), what is in your hands (`.hands`)
+	for c in _foot:
+		_parts.add_child(c)
+	_car_bars = HudBars.new(true)   # in the car's chase view: fuel and speed where the meters were
+	_car_bars.modulate.a = 0.0
+	_parts.add_child(_car_bars)
 	_keys = HudKeys.new()
 	root.add_child(_keys)
 	_car_keys = HudKeys.new(HudKeys.CAR)
 	_car_keys.visible = false
 	root.add_child(_car_keys)
+	_chase_keys = HudKeys.new(HudKeys.CAR_CHASE)
+	_chase_keys.visible = false
+	root.add_child(_chase_keys)
 	var args := OS.get_cmdline_user_args()
 	if "--hud-shots" in args:   # dev helper: normal, low and hidden
 		var shots: Node = load("res://tools/hud_shots.gd").new()
@@ -95,7 +104,7 @@ func show_prompt(text: String) -> void:
 		return
 	if not text.begins_with("E: "):   # `.prompt.dim`: Nunito 800 13.5, #E6D6C2
 		_prompt.offset_top = 24
-		var l := UiStyle.label(UiStyle.UI_800, 14, Color("#E6D6C2"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		var l := UiStyle.label(UiStyle.UI_800, 14, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		l.text = text
 		_prompt.add_child(l)
 		return
@@ -122,7 +131,7 @@ func show_prompt(text: String) -> void:
 	b.text = verb.to_upper()
 	act.add_child(b)
 	if sub != "":
-		var sm := UiStyle.label(UiStyle.UI_700, 12, Color("#F3D9B8"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+		var sm := UiStyle.label(UiStyle.UI_700, 12, UiStyle.CREAM_2, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 		sm.text = sub
 		sm.modulate.a = 0.85
 		act.add_child(sm)
@@ -135,7 +144,7 @@ func show_prompt(text: String) -> void:
 
 
 ## 1.0 coinFly's picture: "+n" and a coin at 46% down the screen, popping up and floating away (`.coinfly`: Silkscreen 18
-## #FFD98A, shadow 0 2px 0 #2E1E1A and a warm 10px glow; 1.1s: in at .6 scale, 1.15 and up 14px at 20%, gone 70px up).
+## in 2.0 gold with the house glow; 1.1s: in at .6 scale, 1.15 and up 14px at 20%, gone 70px up).
 ## Only the picture: the caller pays the coins.
 func coin_fly(n: int) -> void:
 	var row := HBoxContainer.new()
@@ -145,12 +154,8 @@ func coin_fly(n: int) -> void:
 	l.text = "+%d" % n
 	l.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 18))
 	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_color", Color("#FFD98A"))
-	l.add_theme_color_override("font_shadow_color", Color("#2E1E1A"))
-	l.add_theme_constant_override("shadow_offset_x", 0)
-	l.add_theme_constant_override("shadow_offset_y", 2)
-	l.add_theme_color_override("font_outline_color", Color(1, 0.745, 0.35, 0.35))
-	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_color", UiStyle.GOLD)
+	UiStyle.glow(l)
 	row.add_child(l)
 	var ic := TextureRect.new()
 	ic.texture = load("res://assets/px/coin.png")
@@ -194,12 +199,19 @@ func _process(dt: float) -> void:
 	if _note_t <= 0.0:
 		_note.text = ""
 	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off or drive_fp else 1.0, dt / 0.35)   # `.hud` fades over .35s
-	_keys.visible = not drive_fp
+	var k := dt / 0.35
+	for c in _foot:
+		c.modulate.a = move_toward(c.modulate.a, 0.0 if drive_chase else 1.0, k)
+	_car_bars.modulate.a = move_toward(_car_bars.modulate.a, 1.0 if drive_chase else 0.0, k)
+	_keys.visible = not (drive_fp or drive_chase)
 	_car_keys.visible = drive_fp and not GameState.ui_open
+	_chase_keys.visible = drive_chase and not drive_fp and not GameState.ui_open
 
 
-func set_drive_ui(fp: bool) -> void:
+## Called every frame while driving (drive_car.gd), and with `false, false` on the way out.
+func set_drive_ui(fp: bool, chase := false) -> void:
 	drive_fp = fp
+	drive_chase = chase
 
 
 ## H (1.0 `toggleHud`): hide or show the whole HUD but the prompt and the key buttons.
@@ -234,9 +246,8 @@ func _build_shop(title: String, note: String) -> void:
 	bye.pressed.connect(close_shop)
 	_shop.add_child(bye)
 	if note != "":
-		var n := Label.new()
+		var n := UiStyle.label(UiStyle.PIXEL, 13, UiStyle.CREAM_2)
 		n.text = note
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_shop.add_child(n)
 	_shop.visible = true
 	_shop.get_child(1).call_deferred("grab_focus")

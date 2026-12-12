@@ -47,7 +47,6 @@ varying float v_tum;
 varying float v_far;
 varying float v_depth;
 varying float v_streak;
-varying float v_glint;
 varying float v_lens;
 varying vec2 v_cell;
 varying vec2 v_uv;
@@ -64,7 +63,6 @@ void vertex() {
 	v_uv = UV;
 	v_lens = 0.0;
 	v_streak = 0.0;
-	v_glint = 0.0;
 	v_light = vec3(0.0);
 	v_far = 0.0;
 	v_near = 1.0;
@@ -153,15 +151,12 @@ void vertex() {
 			v_light += lcol[i].rgb * att;
 		}
 		v_light = min(v_light, vec3(3.0));
-		// six-armed crystals catch a glint now and then, brighter in lamplight
-		if (abs(v_cell.x - 1.0) < 0.1 && v_cell.y < 0.5)
-			v_glint = pow(abs(sin(t * (1.7 + fract(seed * 9.1) * 2.6) + seed * 50.0)), 80.0) * (0.35 + dot(v_light, vec3(0.33)) * 1.5);
 
 		vec4 vp = VIEW_MATRIX * vec4(world, 1.0);
 		float depth = max(0.05, -vp.z);
 		v_depth = depth;
 		v_near = smoothstep(0.35, 1.1, depth);
-		float ps = min(size * scale * (layer > 2.5 ? 0.6 : 1.0) * VIEWPORT_SIZE.y * 0.5 / depth, VIEWPORT_SIZE.y * 0.035);   // three.js points: size * (height / 2) / depth; a flake brushing the lens stays a flake
+		float ps = min(size * scale * (layer > 2.5 ? 0.6 : 1.0) * VIEWPORT_SIZE.y * 0.5 / depth, VIEWPORT_SIZE.y * 0.02);   // three.js points: size * (height / 2) / depth; a flake brushing the lens stays a flake
 		v_px = ps;
 		v_far = smoothstep(8.0, 30.0, depth);
 		vec4 clip = PROJECTION_MATRIX * vp;
@@ -209,7 +204,6 @@ void fragment() {
 		a *= clamp((scene - v_depth) / 0.3, 0.0, 1.0);
 		vec3 c = base * (tint + v_light * 0.8);
 		c *= mix(vec3(1.0), vec3(0.82, 0.88, 1.0), v_far);
-		c += vec3(1.0, 0.97, 0.9) * v_glint * 1.6;
 		ALBEDO = c;
 		ALPHA = a * v_near;
 	}

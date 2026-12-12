@@ -21,10 +21,14 @@ const LAMP := preload("res://scenes/streetlight.tscn")   ## full-size road stree
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
 const LAKE_SHADER := preload("res://shaders/lake_water.gdshader")
 const SOLID := preload("res://scripts/static_collision.gd")
+## The far scenery draws first in the transparent pass, then the peaks' clouds and mists (peak_life.gd, one step later), then
+## everything near (falling snow, the car's glass), so a cloud cap is never cut by the range behind it nor drawn over the windscreen.
+const VISTA_PRIORITY := -2
 const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.py BASIN, FLOOR), for the shots
 const HARE_RUN := 13.0          ## the hare hops this far across the road when the car comes...
 const HARE_NEAR := 38.0         ## ...this close
 var wildlife: RoadWildlife
+var traffic: RoadTraffic       ## oncoming cars (road_traffic.gd)
 var scatter: RoadScatter       ## the day's rules and ground probe, for the wildlife too
 var _prepared := false
 var _hare: Node3D
@@ -54,6 +58,7 @@ func prepare_zone() -> void:
 		var parts := String(n.name).split("_")
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
 	_scatter_scenery()
+	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
 	var solid := Node3D.new()
 	solid.name = "Props"
 	solid.set_script(SOLID)
@@ -114,15 +119,10 @@ func prepare_zone() -> void:
 	clutter.free()
 	var v := VISTA.instantiate()
 	far.add_child(v)
+	var ridges := []
 	for mi in v.find_children("Vista_*", "MeshInstance3D", true, false):
-		if mi.name.begins_with("Vista_fog"):
-			var ab: AABB = mi.mesh.get_aabb()
-			var m := ShaderMaterial.new()
-			m.shader = VISTA_SHADER
-			m.set_shader_parameter("band", 0.55)
-			m.set_shader_parameter("band_lo", ab.position.y)
-			m.set_shader_parameter("band_hi", ab.end.y)
-			mi.material_override = m
+		if mi.name.begins_with("Vista_fog"):   # the glowing haze bands read as a wall in the distance (Kevin, 2026-12-11): gone
+			mi.free()
 		elif mi.name.begins_with("Vista_lake"):   # open water (lake_water.gdshader), mirroring the village, the groves and the probe below
 			var lm := ShaderMaterial.new()
 			lm.shader = LAKE_SHADER
@@ -134,9 +134,13 @@ func prepare_zone() -> void:
 					var b: Vector3 = dk * Vector3(0.78, 0, z)
 					pp.append(Vector4(a.x, a.z, b.x, b.z))
 			lm.set_shader_parameter("posts", pp)
+			lm.render_priority = VISTA_PRIORITY
 			mi.material_override = lm
 		else:
 			_vista(mi, 0.05)
+			if mi.name.begins_with("Vista_ridge"):
+				var li := String(mi.name).trim_prefix("Vista_ridge").left(1)
+				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
 	# the lake mirrors the valley: a box-projected probe over it (sky, ridges, groves, the village's lit windows), rendered once
 	# and again when the hour has moved on (_process), so it costs nothing between
 	_probe = ReflectionProbe.new()
@@ -193,6 +197,9 @@ func _local_xf(n: Node3D) -> Transform3D:
 	return xf
 
 
+const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0}   ## each range's height (build_road.py massif)
+const MASSIF_TINT := {"1": 0.15, "2": 0.33, "3": 0.5}   ## each range's haze toward the sky
+
 ## Every surface under `root` on the vista shader (its own light haze, drawn after the night fog), keeping colour and glow.
 func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 	var cache := {}
@@ -213,18 +220,16 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("emission_energy", src.emission_energy_multiplier * glow)
 				if src.resource_name == "HillSnow":   # the valley floor round the lake: soft light, so it reads as one pale snowfield
 					m.set_shader_parameter("facet", 0.7)
-				if src.resource_name.begins_with("Massif"):   # 3D ranges: snow by slope, crisp (no night fog), haze only at the feet
+				if src.resource_name.begins_with("Massif"):   # 3D ranges: snow baked in Blender (build_mountains.py), no night fog, haze only at the feet
 					var li := src.resource_name.trim_prefix("Massif")
-					var h: float = {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0}[li]
+					var h: float = MASSIF_H[li]
 					m.set_shader_parameter("massif", 1.0)
 					m.set_shader_parameter("massif_h", h)
-					m.set_shader_parameter("snow_bias", {"P": 0.2, "0": 0.08}.get(li, 0.0))   # the near ranges: well snowed
-					m.set_shader_parameter("snow_line", h * {"2": 0.46, "3": 0.54}.get(li, 0.32))   # tall far rings: rock below, or they read as flat white cutouts
-					m.set_shader_parameter("snow_jag", h * 0.1)
 					m.set_shader_parameter("foot_lo", 10.0)
 					m.set_shader_parameter("foot_hi", h * 0.45)
-					m.set_shader_parameter("far_tint", {"1": 0.14, "2": 0.3, "3": 0.46}.get(li, 0.0))   # each ring back paler, nearer the sky
+					m.set_shader_parameter("far_tint", MASSIF_TINT.get(li, 0.0))   # each ring back paler, nearer the sky
 				m.set_shader_parameter("haze_k", haze_k)
+				m.render_priority = VISTA_PRIORITY
 				cache[src] = m
 			mi.set_surface_override_material(i, cache[src])
 
@@ -240,6 +245,9 @@ func _ready() -> void:
 	prepare_zone()
 	_apply_weather()
 	_light_props()
+	add_child(RoadLift.new(self))   # a resident hitching to town, some days (road_lift.gd)
+	add_child(LakeSink.new(self))   # drive into the valley lake: the car sinks, then it is back on the lane (lake_sink.gd)
+	add_child(PeakLife.new(self, VALLEY))   # cloud caps, spindrift, valley mist, far lights, the odd avalanche (peak_life.gd)
 	# no RoadPatches (road_patches.gd): Kevin wants the road clear, no ice, slush or puddles (2026-12-10)
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", DRIVE_FOG)
 
@@ -253,6 +261,7 @@ static func _asphalt() -> StandardMaterial3D:
 	m.normal_enabled = true
 	m.normal_texture = load("res://assets/models/town_street_AsphaltNormal.webp")
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.roughness = 0.8   # damp from the melt after the plough: headlights and lamps smear a soft sheen on it, no puddles
 	return m
 
 
@@ -414,6 +423,11 @@ func _scatter_scenery() -> void:
 	wildlife.name = "Wildlife"
 	add_child(wildlife)
 	wildlife.setup(self)
+	traffic = RoadTraffic.new()
+	traffic.name = "Traffic"
+	add_child(traffic)
+	traffic.setup(self)
+	RoadPeople.add_to(self)   # skiers, dog walkers, the kids' sledding hill (road_people.gd)
 	var d := sc.drifts()
 	print_verbose("road scenery: day %d, %d trees, %d birches, clutter %s" % [DriveSeed.day(), spots[1].size() + spots[2].size() + spots[3].size() + spots[4].size() + spots["Tree_young"].size(), birches.size(), clutter.keys().map(func(k): return "%s %d" % [k, clutter[k].size()])])
 	if d:
@@ -511,8 +525,27 @@ func shot_list() -> Array:
 			["l_tracks_down.png", L[n * 3 / 4] + up * 3.0, L[n * 3 / 4 + 5], 82.0],
 		]
 	if "--mtn" in OS.get_cmdline_user_args():   # the far ranges only: the lookout, the postcard ridge, and chase views on the drive
-		return [
+		var pl := get_node_or_null("PeakLife") as PeakLife
+		var peaks := []
+		if pl and pl.summits.size() > 1:   # the peaks' weather and lights (peak_life.gd), from the road
+			var near := func(p: Vector3) -> Vector3:   # the road point with the clearest view: nearest the target
+				var b := path[0]
+				for q in path:
+					if Vector2(q.x - p.x, q.z - p.z).length() < Vector2(b.x - p.x, b.z - p.z).length():
+						b = q
+				return b + up * 4.0
+			peaks = [["m_peak0.png", near.call(pl.summits[0]), pl.summits[0] + up * 20.0, 2.6],
+					["m_peak1.png", near.call(pl.summits[1]), pl.summits[1] + up * 20.0, 2.7]]
+			# the switchback climbs the face below the second summit, toward the road (built a frame or two after this list)
+			peaks.append(["m_switchback.png", near.call(pl.summits[1]), pl.summits[1] - up * 70.0, 2.8])
+			peaks.append(["m_lights.png", path[200] + up * 4.0, pl.summits[2] - up * 60.0, 3.0])
+			if "--avalanche" in OS.get_cmdline_user_args():
+				var s0: Vector3 = pl.summits[1]
+				peaks.append(["m_avalanche.png", near.call(s0), s0 - up * 40.0, 9.0])
+		return peaks + [
 			["m_lookout.png", bench.origin + up * 1.6 - bench.basis.z * 1.2, VALLEY + up * 6.0, 1.5],
+			["m_bench.png", bench.origin + up * 1.3, bench.origin + (VALLEY - bench.origin) * Vector3(1, 0, 1) * 8.0 + up * 70.0, 1.55],   # the bench's view over the lake
+			["m_inn.png", path[12] + up * 2.0, path[12] + (Vector3.ZERO - path[12]) * Vector3(1, 0, 1) * 4.0 + up * 60.0, 1.6],   # from the road's start back over the inn
 			["m_close.png", Vector3(90, 40, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 290.0, Vector3(90, 55, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 440.0, 2.0],
 			["m_ridge.png", ridge + up * 3.0, ridge + tangent(400.0) * 100.0 + up * 14.0, 2.5],
 			["m_junction.png", path[5] + up * 2.2 + r * 1.5, path[0] - a * 12.0 + up * 1.0, 3.0],
@@ -544,7 +577,7 @@ func shot_list() -> Array:
 		["p_rail.png", path[190] + up * 1.4 + path_r(190) * 0.5, path[197] - path_r(197) * 3.5 + up * 0.6, 6.8],
 		["p_poles.png", path[48] + up * 1.8 - path_r(48) * 2.0, path[62] + path_r(62) * 8.0 + up * 4.0, 6.9],
 		["p_bank.png", path[110] + up * 1.2 + path_r(110) * 1.2, path[114] - path_r(114) * 3.2 + up * 0.4, 7.0],
-		] + _wildlife_shots() + _clutter_shots() + [
+		] + _wildlife_shots() + _traffic_shots() + _clutter_shots() + $People.shots() + [
 		["chase_woods.png", null, null, 10.0],
 		["chase_lookout.png", null, null, 17.0],
 		["chase_hare.png", null, null, 21.8],
@@ -593,6 +626,14 @@ func _wildlife_shots() -> Array:
 		var look: Vector3 = wildlife._at(e.s, 1.2 * e.side) + Vector3.UP * (1.2 if e.kind == "moose" else 0.5)
 		out.append(["w%d_%s.png" % [i, e.kind], cam, look, 6.7 + i * 0.1, func(): wildlife.stage(i, cam)])
 	return out
+
+
+## An oncoming car staged in its lane on a straight: from the keeper's lane ahead of it, and low beside its wheels (floating or sunk).
+func _traffic_shots() -> Array:
+	var st := 200.0
+	var at := func(ds: float, lat: float, h: float) -> Vector3: return traffic._at(st + ds, lat) + Vector3.UP * h
+	return [["t0_oncoming.png", at.call(-16.0, 1.6, 1.3), at.call(0.0, RoadTraffic.LANE, 0.9), 7.05, func(): traffic.stage(st)],
+		["t1_wheels.png", at.call(-2.5, 0.6, 0.45), at.call(0.5, RoadTraffic.LANE - 0.6, 0.3), 7.1, func(): traffic.stage(st)]]
 
 
 ## Close-ups of the first of each kind of clutter and a birch, from the road's side (floating or sunken props show here).

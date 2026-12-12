@@ -3,18 +3,21 @@ shader_type canvas_item;
 // Runs after the 3D tonemap like 1.0's pass ran after OutputPass. uCold and uWarm follow the keeper's warmth (film.gd).
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear, repeat_disable;
 uniform float uTime = 0.0;
-uniform float uGrain = 0.075;
+uniform float uGrain = 0.05;
 uniform float uVignette = 0.38;
 uniform float uWarm = 0.6;
 uniform float uCold = 0.0;
 uniform vec2 uRes = vec2(1280.0, 720.0);
+// 2.0 grade by the hour (film.gd from NightSky): dusk warms the highlights and lilacs the shadows, night cools the shadows
+// and deepens them a touch; a soft S-curve for all. No frost on the screen (Kevin, 2026-12-11).
+uniform float uDusk = 0.0;
+uniform float uNight = 0.0;
 
 float hash(vec2 p) {
 	p = fract(p * vec2(443.897, 441.423));
 	p += dot(p, p.yx + 19.19);
 	return fract((p.x + p.y) * p.x);
 }
-
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 c = uv - 0.5;
@@ -25,9 +28,16 @@ void fragment() {
 	col = mix(col, col * vec3(1.06, 0.98, 0.88), uWarm * (1.0 - l) * 0.6);
 	col += vec3(0.018, 0.012, 0.0) * uWarm;
 	col = mix(col, col * vec3(0.86, 0.95, 1.12) + vec3(0.0, 0.01, 0.03), uCold);
+	// the hour's grade
+	col = mix(col, col * vec3(1.07, 0.98, 0.88), uDusk * smoothstep(0.25, 0.9, l));
+	col = mix(col, col * vec3(1.0, 0.94, 1.06), uDusk * (1.0 - smoothstep(0.0, 0.4, l)) * 0.7);
+	col = mix(col, col * vec3(0.9, 0.96, 1.1), uNight * (1.0 - smoothstep(0.05, 0.5, l)));
+	col *= 1.0 - uNight * 0.06 * (1.0 - smoothstep(0.0, 0.25, l));
+	vec3 sc = clamp(col, 0.0, 1.0);
+	col = mix(col, sc * sc * (3.0 - 2.0 * sc), 0.12);
 	col = max(col, vec3(0.018, 0.014, 0.016));
 	col *= 1.0 - uVignette * smoothstep(0.12, 0.62, r * 1.6);
-	float g = hash(floor(uv * uRes / 1.5) + fract(uTime * 7.31) * 91.7) - 0.5;
+	float g = hash(floor(uv * uRes / 1.0) + fract(uTime * 7.31) * 91.7) - 0.5;
 	col += g * uGrain * (1.15 - l * 0.6);
 	COLOR = vec4(col, 1.0);
 }

@@ -192,10 +192,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.settings["music"] = 0.55
 	GameState.save_settings()
 	# the HUD (port: HUD parity): the bars follow n.fire / cabin / body, and H hides everything but the prompt
-	var bars: HudBars
-	for c in hud._parts.get_children():
-		if c is HudBars:
-			bars = c
+	var bars: HudBars = hud._foot[0]   # the keeper's meters (hud.gd also has the car's, HudBars.new(true))
 	var keep := [GameState.n.get("fire"), GameState.n.get("cabin"), GameState.n.get("body")]
 	GameState.n["fire"] = 15.0
 	GameState.n["cabin"] = 99.0

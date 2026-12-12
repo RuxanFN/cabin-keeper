@@ -147,12 +147,12 @@ func _add(key: String, icon: String, count: String, label: String, sel: bool, ba
 	r.position = Vector2(24.0 - sz / 2.0, 24.0 - sz / 2.0)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(r)
-	var kl := UiStyle.label(UiStyle.PIXEL, 10, Color("#FFE3A3"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	var kl := UiStyle.label(UiStyle.PIXEL, 10, UiStyle.GOLD_PALE, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
 	kl.text = key
 	kl.position = Vector2(2, -4)
 	tile.add_child(kl)
 	if not bare:
-		var n := UiStyle.label(UiStyle.PIXEL, 12, Color("#FFF6E8"), 0.0)
+		var n := UiStyle.label(UiStyle.PIXEL, 12, UiStyle.CREAM, 0.0)
 		n.text = count
 		n.visible = count != ""
 		box.add_child(n)

@@ -13,6 +13,9 @@ const UI_700 := "res://assets/fonts/nunito-latin-700-normal.woff2"
 const CREAM := Color("#FFF6E8")
 const CREAM_2 := Color("#F3E3CC")
 const GOLD := Color("#FFD27A")
+const GOLD_PALE := Color("#FFE3A3")
+const AMBER := Color("#FFC98A")
+const CREAM_DIM := Color("#E9DAC6")
 const BAR := Color("#2E1E1A")
 
 const PIXEL_EMBOLDEN := 0.4
@@ -33,6 +36,18 @@ static func font(path: String, size := 16, spacing_em := 0.0) -> Font:
 			f = v
 		_cache[k] = f
 	return _cache[k]
+
+
+## For key caps: Godot's Silkscreen sits low in its line, so this draws it higher without changing the line's height.
+static func lifted(f: Font, size: int) -> Font:
+	var v := FontVariation.new()
+	if f is FontVariation:
+		v = f.duplicate()
+	else:
+		v.base_font = f
+	v.spacing_top = -roundi(size * 0.25)
+	v.spacing_bottom = roundi(size * 0.25)
+	return v
 
 
 ## 1.0 `text-shadow: var(--glow)` on a Label or Button.
@@ -153,7 +168,7 @@ static func gkick(text: String) -> HBoxContainer:
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_theme_constant_override("separation", 12)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := label(PIXEL, roundi(clampf(u() * 0.9, 11, 15)), Color("#FFC98A"), 0.2)
+	var l := label(PIXEL, roundi(clampf(u() * 0.9, 11, 15)), AMBER, 0.2)
 	l.text = text.to_upper()
 	h.add_child(rule())
 	var ksz := roundi(clampf(u() * 0.9, 11, 15))
@@ -167,7 +182,7 @@ static func gkick(text: String) -> HBoxContainer:
 
 static func rule() -> ColorRect:
 	var r := ColorRect.new()
-	r.color = Color("#FFC98A", 0.8)
+	r.color = Color(AMBER, 0.8)
 	r.custom_minimum_size = Vector2(26, 2)
 	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -206,8 +221,9 @@ static func kbd(text: String, size := 11, pad := Vector4(5, 3, 5, 2)) -> PanelCo
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_override("font", font(PIXEL, size))
+	l.add_theme_font_override("font", lifted(font(PIXEL, size), size))
 	l.add_theme_font_size_override("font_size", size)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color", CREAM)
 	l.add_theme_constant_override("line_spacing", roundi(size - font(PIXEL, size).get_height(size)))   # `font: 11px/1`
 	p.add_child(l)

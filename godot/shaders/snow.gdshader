@@ -5,8 +5,8 @@ shader_type spatial;
 // room; if it crosses the wall inside the glass and misses the glazing bars the point is lit, blurring with distance),
 // and a cool sky bounce in the shade so a hollow is moonlit blue, never black. Matte, with a faint cold glow of its own.
 // 2.0 adds what Godot's per-light pass can do: soft wind ripples in the normal, a wrapped terminator so the light seems
-// to sink into the snow a little (a cheap stand-in for subsurface), a cold blue in that wrap, and sparse glints that
-// twinkle as the keeper walks (each light makes its own: the moon, the porch lamp, a lantern).
+// to sink into the snow a little (a cheap stand-in for subsurface) and a cold blue in that wrap. No glints: Kevin wants
+// the snow matte, never glittery (2026-12-11).
 
 uniform vec4 base_color : source_color = vec4(1.0);
 global uniform vec4 snow_lit;                      // x: the windows' glow, y: the open door (SnowLook sets it once a frame)
@@ -29,7 +29,10 @@ global uniform vec4 snow_ring;              // centre x, z, half size, 1 while t
 varying vec3 v_sw;
 varying vec3 v_w;
 varying vec3 v_col;   // the ring: the colour of the snow it lies on
-varying float v_glint;   // fragment -> light: this spot's crystal and how it faces
+
+// The prevailing wind (blowing toward +x a little toward +z, like Snowfall.wind's default): ripples run across it, scoured
+// streaks along it, and SnowDress banks the drifts on its lee side.
+const vec2 WIND = vec2(0.8, 0.6);
 
 // No sin(): the usual sin hash gave a cell's corner a different value from its neighbour's side, so the noise broke into
 // hard rectangles that shimmered as the keeper walked.
@@ -38,12 +41,23 @@ float s_hash(vec2 p) {
 	q += dot(q, q.yzx + 33.33);
 	return fract((q.x + q.y) * q.z);
 }
-float s_spark(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }   // one value a cell, nothing to seam: the sparkles stay as sparse as they were
 float s_noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(s_hash(i), s_hash(i + vec2(1.0, 0.0)), u.x), mix(s_hash(i + vec2(0.0, 1.0)), s_hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+// The snow's own relief, in metres-ish: a long low swell, wind ripples across the wind (sharp crests, soft troughs, wavy
+// with a domain warp) and, where the wind scoured it (`scour`), sastrugi streaks along it. `fine` fades the small ripples
+// out where a pixel is too big to show them, so they never shimmer in the distance.
+float s_relief(vec2 xz, float scour, float fine) {
+	vec2 wr = vec2(dot(xz, WIND), dot(xz, vec2(-WIND.y, WIND.x)));
+	float warp = s_noise(xz * 0.21 + 5.0) * 2.2;
+	float rip = 1.0 - abs(2.0 * s_noise(vec2(wr.x * 1.7 + warp, wr.y * 0.32)) - 1.0);
+	float streak = s_noise(vec2(wr.x * 0.22, wr.y * 1.9 + warp * 0.5));
+	return s_noise(xz * 0.35) * 1.5 + s_noise(xz * 0.11 + 3.0) * 2.0
+		+ rip * rip * (0.35 + 0.9 * scour) * fine + streak * 0.8 * scour * fine;
 }
 
 float win_lit(vec3 p, vec3 L, float wall, float c, float hw, float y0, float y1, float along_x, float bars) {
@@ -79,8 +93,9 @@ float trail_texel(vec2 cell, inout float any) {
 	vec2 v = texelFetch(snow_trail, ivec3(c.x % 256, c.y % 256, c.y / 256 * 4 + c.x / 256), 0).rg;
 	float sid = floor(v.r);
 	if (abs(sid - id) > 0.5) return 0.0;
-	any = 1.0;
-	return (v.r - sid - 0.5) * clamp(1.0 - (snow_trail_info.y - v.g) / snow_trail_info.z, 0.0, 1.0);
+	float f = clamp(1.0 - (snow_trail_info.y - v.g) / snow_trail_info.z, 0.0, 1.0);
+	any = max(any, max(f, 0.0001));   // how fresh the freshest texel round here is: new snow drifts over the packed look as it fills
+	return (v.r - sid - 0.5) * f;
 }
 
 // the trail depth at world xz (negative: pressed, positive: the rim), bilinear by hand (the r channel also holds the tile)
@@ -128,7 +143,7 @@ void vertex() {
 		// under the ring the ground snow steps down out of the way of the dents; only where every cell round it is snow, so by
 		// a bare road, sidewalk or deck it stays put and the ring lies a hair over it instead of leaving a trench
 		if (snow_ring.w > 0.5)
-			dy -= 0.16 * smoothstep(0.75, 1.0, ground_raw(wp.xz).y) * (1.0 - smoothstep(snow_ring.z - 2.5, snow_ring.z - 0.7, ring_d(wp.xz)));
+			dy -= 0.42 * smoothstep(0.75, 1.0, ground_raw(wp.xz).y) * (1.0 - smoothstep(snow_ring.z - 2.5, snow_ring.z - 0.7, ring_d(wp.xz)));
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, dy, 0.0);
 		wp.y += dy;
 	} else if (mode == 2) {   // the ring: ground height, the trail's dents, and an edge that dips under the terrain
@@ -136,7 +151,7 @@ void vertex() {
 		vec4 gc = ground_col(wp.xz);
 		v_col = gc.rgb / max(gc.a, 0.001);
 		float lift = 0.012 * (1.0 - smoothstep(0.75, 1.0, ground_raw(wp.xz).y));   // where the snow beside it did not sink
-		float y = ground_h(wp.xz) + trail_at(wp.xz, any) + lift - 0.3 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
+		float y = ground_h(wp.xz) + trail_at(wp.xz, any) + lift - 0.55 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
 		VERTEX.y = y - MODEL_MATRIX[3].y;
 		wp.y = y;
 		float e = 0.25;
@@ -187,25 +202,42 @@ void fragment() {
 				float tx = trail_at(rx + vec2(e, 0.0), any) - td;
 				float tz = trail_at(rx + vec2(0.0, e), any) - td;
 				tg = vec3(-tx / e, 0.0, -tz / e) * far;
-				pressed = smoothstep(0.0, 0.03, -td) * far;
+				pressed = smoothstep(0.0, 0.03, -td) * far * smoothstep(0.0, 0.3, any);   // filling in: fresh snow over the packed bottom, only near the end
+				// a deep hole's steep walls are broken powder, not packed: only its floor is
+				pressed *= 1.0 - smoothstep(0.6, 2.0, length(tg)) * smoothstep(0.06, 0.12, -td);
 				alb = mix(alb, alb * vec3(0.8, 0.87, 1.0), pressed * 0.75) * (1.0 + smoothstep(0.0, 0.01, td) * 0.04 * far);
+				// contact shade: the dent's steep side walls (a big slope tg) sit in their own shadow, a little darker and bluer; matte, no specular
+				float wall = smoothstep(0.2, 1.0, length(tg)) * smoothstep(-0.002, -0.012, td);
+				alb *= mix(vec3(1.0), vec3(0.8, 0.86, 0.97), wall * 0.7);
 			}
 		}
 	}
+	// wind: scoured fields (bigger relief, a little greyer-blue, crests whiter) next to soft deep powder
+	float fw = length(fwidth(v_w.xz));
+	float fine = 1.0 - smoothstep(0.04, 0.16, fw);
+	float scour = smoothstep(0.42, 0.72, s_noise(xz * 0.045 + vec2(31.0, -7.0)));
+	float h0 = s_relief(xz, scour, fine);
+	float e = 0.05;
+	float hx = s_relief(xz + vec2(e, 0.0), scour, fine);
+	float hz = s_relief(xz + vec2(0.0, e), scour, fine);
+	vec2 wr0 = vec2(dot(xz, WIND), dot(xz, vec2(-WIND.y, WIND.x)));
+	float crest = 1.0 - abs(2.0 * s_noise(vec2(wr0.x * 1.7 + s_noise(xz * 0.21 + 5.0) * 2.2, wr0.y * 0.32)) - 1.0);
+	alb *= mix(vec3(1.0), vec3(0.93, 0.95, 0.99), scour * 0.8);
+	alb *= 1.0 + (crest * crest - 0.35) * (0.04 + 0.08 * scour) * fine * (1.0 - pressed);
+	// grain as a bump too: crusty powder, not paint (fades sooner than the ripples, it is finer)
+	float gfine = 1.0 - smoothstep(0.012, 0.05, fw);
+	float eg = 0.02;
+	float g0 = s_noise(xz * 3.1 + 7.0) * 0.5 + s_noise(xz * 7.3 - 2.0) * 0.5;
+	float gx = s_noise((xz + vec2(eg, 0.0)) * 3.1 + 7.0) * 0.5 + s_noise((xz + vec2(eg, 0.0)) * 7.3 - 2.0) * 0.5;
+	float gz = s_noise((xz + vec2(0.0, eg)) * 3.1 + 7.0) * 0.5 + s_noise((xz + vec2(0.0, eg)) * 7.3 - 2.0) * 0.5;
 	ALBEDO = alb;
 	ROUGHNESS = mix(1.0, 0.5, pressed);
-	// soft wind ripples: a long low swell crossed by finer sastrugi, gentle enough that the blanket stays smooth
-	float e = 0.06;
-	vec2 rp = xz * vec2(0.9, 2.6);
-	float h0 = s_noise(rp) + s_noise(xz * 0.35) * 1.5;
-	float hx = s_noise(rp + vec2(e * 0.9, 0.0)) + s_noise((xz + vec2(e, 0.0)) * 0.35) * 1.5;
-	float hz = s_noise(rp + vec2(0.0, e * 2.6)) + s_noise((xz + vec2(0.0, e)) * 0.35) * 1.5;
-	vec3 g = (VIEW_MATRIX * vec4(-(hx - h0) / e, 0.0, -(hz - h0) / e, 0.0)).xyz;
-	NORMAL = normalize(NORMAL + g * 0.05 + (VIEW_MATRIX * vec4(tg, 0.0)).xyz);
-	// glints: one crystal in a few hundred per 2.5 cm cell, each with its own facet tilt
-	vec2 cell = floor(xz * 40.0);
-	float pick = step(0.985, s_spark(cell + 3.7));
-	v_glint = pick * s_spark(cell * 1.31 - 9.2) * step(pressed, 0.5);   // fewer sparkles in trodden snow
+	SSS_STRENGTH = 0.16 * (1.0 - pressed);   // real subsurface on top of the wrap: light bleeds softly into fresh snow, not into packed trails
+	// the relief into the normal: the trails' own slope, the wind's ripples and the grain (packed trails are smooth)
+	float smooth_t = 1.0 - pressed * 0.8;
+	vec3 g = vec3(-(hx - h0) / e, 0.0, -(hz - h0) / e) * 0.12 * smooth_t
+		+ vec3(-(gx - g0) / eg, 0.0, -(gz - g0) / eg) * 0.022 * gfine * smooth_t;
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(g + tg, 0.0)).xyz);
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	EMISSION = vec3(0.00334, 0.00605, 0.016) + alb * (snow_spill(v_sw) + vec3(0.012, 0.017, 0.034) * (0.55 + 0.45 * up));   // emissive 0x0B1222, then the spill and sky bounce 1.0 adds to indirectDiffuse
 }
@@ -214,12 +246,6 @@ void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float wrap = clamp((nl + 0.3) / 1.3, 0.0, 1.0);   // the terminator sinks into the snow
 	float core = clamp(nl, 0.0, 1.0);
-	vec3 into = mix(vec3(0.72, 0.84, 1.0), vec3(1.0), core);   // where it only wraps, the light comes back cold blue
+	vec3 into = mix(vec3(0.6, 0.76, 1.0), vec3(1.02, 1.0, 0.97), core);   // where it only wraps, the light comes back cold blue; full on, a hair warm
 	DIFFUSE_LIGHT += wrap * 0.82 * into * ATTENUATION * LIGHT_COLOR / PI;   // the wrap adds light at grazing angles: keep the moonlit yard as dim as 1.0
-	if (v_glint > 0.0) {
-		vec3 hv = normalize(LIGHT + VIEW);
-		float facet = 0.9 + v_glint * 0.1;   // each crystal catches the light at its own angle
-		float sp = smoothstep(facet - 0.012, facet, dot(NORMAL, hv)) * core;
-		SPECULAR_LIGHT += sp * ATTENUATION * LIGHT_COLOR * 2.2;
-	}
 }
