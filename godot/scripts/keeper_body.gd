@@ -11,6 +11,13 @@ extends Node3D
 
 const LOOK := {"coat": 0x3E6B4A, "coatStyle": "parka", "trim": 0xF4E8D4, "scarf": 0xC0392B, "mitt": 0xC0392B, "hatColor": 0xB8322E,
 	"hatTrim": 0xF4E8D4, "pants": 0x5C4636, "boots": 0x6B4530, "hair": 0x5A3720, "skin": 0xE0AC85}
+## The grandson's own outfit (Kevin 2026-12-12: the two wear different clothes), over LOOK: 1.0's grandson arms already
+## have a red wool sleeve, dark cuffs and leather mittens, so a red wool coat, leather mitts, a navy scarf and a charcoal
+## earflap hat. The granddaughter wears LOOK: the green parka, red scarf, mittens and beanie.
+const LOOK_M := {"coat": 0x9E3A2E, "trim": 0x3A2E28, "scarf": 0x2F4058, "mitt": 0x7A4A2A, "hatColor": 0x3E4249, "hatTrim": 0xE8DCC8,
+	"pants": 0x3F4452, "hat": "Hat_earflap"}
+const HAIR := {"f": "Hair_long", "m": "Hair_short"}   ## Kevin 2026-12-12: the title shows who keeps the inn, face and all
+const HAIR_COLOR := {"f": 0xA4522A, "m": 0x4A2E1C}       ## auburn and dark brown, so the two read apart at a glance
 const LEGS := "res://assets/models/keeper_legs.glb"
 const LAYER := 1 << 17     ## the body's own render layer; every camera sees it, the wet-print decals (cull_mask 1) don't
 const HIP_X := 0.1         ## each hip's offset from the middle
@@ -35,6 +42,7 @@ var _lean := 0.0           ## rad the legs lean forward from the hips as you loo
 var _yaw := 0.0            ## the legs' heading, relative to the look
 var _dir := 1.0            ## 1 walking forward, -1 backing up
 var qa_whole := false      ## tools/qa_ground.gd QA_SELF: shown whole from another camera
+var keeper := ""           ## "f" or "m"; empty: the run's (`g.keeper`). The title's portraits set it.
 
 
 func _init(p: Node3D) -> void:
@@ -74,8 +82,21 @@ func _n(n: String) -> Node3D:
 	return person.find_child(n, true, false) as Node3D
 
 
+## What keeper `who` ("f" or "m") wears.
+static func look_for(who: String) -> Dictionary:
+	var o := LOOK.duplicate()
+	o.hat = "Hat_beanie"
+	if who == "m":
+		o.merge(LOOK_M, true)
+	o.hair = HAIR_COLOR["m" if who == "m" else "f"]
+	return o
+
+
 func _dress() -> void:
-	var o := LOOK
+	var who: String = keeper if keeper != "" else String(GameState.g.get("keeper", "f"))
+	if not HAIR.has(who):
+		who = "f"
+	var o := look_for(who)
 	var coat := Guest.c(o.coat)
 	var col := {"Skin": Guest.c(o.skin), "Coat": coat, "CoatDark": coat.darkened(0.28), "Trim": Guest.c(o.trim), "Scarf": Guest.c(o.scarf),
 		"Hair": Guest.c(o.hair), "Hat": Guest.c(o.hatColor), "HatTrim": Guest.c(o.hatTrim), "Mitt": Guest.c(o.mitt),
@@ -97,8 +118,9 @@ func _dress() -> void:
 		_show(n, false)
 	for n in person.find_children("Armor_*", "Node3D", true, false) + person.find_children("Costume_*", "Node3D", true, false):
 		n.visible = false
-	_show("Hat_beanie", true)
+	_show(o.hat, true)
 	_show("Coat_parka", true)
+	_show(HAIR[who], true)   # the granddaughter's long hair, the grandson's short cut
 	for k in ["CoatBody", "Button0", "Button1", "Button2", "Backpack", "Pack_peddler", "Coat_cape", "Coat_sweater"]:
 		_show(k, false)
 
