@@ -376,18 +376,19 @@ func _bed_label() -> String:
 	if can_sleep():
 		return "E: sleep until morning"
 	var gs: Array = guests.guests if guests else []
+	# the keeper may turn in any time; the label says what is left undone
 	if gs.any(func(g): return g.state == "none" or g.state == "knocking"):
-		return "Not yet: someone is still on the way"
+		return "E: sleep early (someone is still on the way)"
 	if gs.any(func(g): return g.state == "arriving"):
-		return "Not yet: someone is just coming in"
+		return "E: sleep early (someone is just coming in)"
 	if gs.any(func(g): return g.state != "fed" and g.state != "asleep"):
-		return "Not yet: a guest is still hungry"
-	return "Not yet: too early to turn in, after 9:30 PM"
+		return "E: sleep early (a guest is still hungry)"
+	return "E: sleep early"
 
 
-## 1.0 sleep().
+## 1.0 sleep(), but the bed works any time (Kevin, 2026-12-11), not only once everyone is fed after 9:30 PM.
 func sleep() -> void:
-	if not can_sleep():
+	if cine or GameState.n.get("over", false):
 		return
 	var g := GameState.g
 	if GameState.tut_active():
