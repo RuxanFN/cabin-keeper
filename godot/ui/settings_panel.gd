@@ -12,8 +12,9 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"music": ["Music", 0.0, 1.0, 0.05, "pct"], "amb": ["Ambience", 0.0, 1.0, 0.05, "pct"], "sfx": ["Effects", 0.0, 1.0, 0.05, "pct"],
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
 	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
+	"bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#full", "gfx", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens"]]]
+const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#full", "#vsync", "gfx", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]]]
 const KEYS := [["WASD", "walk, Shift to run"], ["Mouse", "look around"], ["E", "use, or click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"],
 	["G", "drop what you carry"], ["Space", "jump"], ["C", "crouch"], ["B", "shop"], ["H", "hide the UI"], ["Esc", "pause"], ["F11", "fullscreen"]]
 
@@ -123,6 +124,12 @@ func _build_pane(t: Array) -> void:
 			"#full":
 				pane.add_child(_toggle_row("Fullscreen", func(): return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN, func(on):
 					DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)))
+			"#vsync":
+				pane.add_child(_toggle_row("Vsync", func(): return GameState.settings.get("vsync", true), func(on):
+					GameState.settings["vsync"] = on
+					Quality.display()))
+			"#invy":
+				pane.add_child(_toggle_row("Invert look", func(): return GameState.settings.get("invY", false), func(on): GameState.settings["invY"] = on))
 			"#keeper":
 				pane.add_child(_toggle_row("Keeper", func(): return GameState.g.get("keeper", "f") == "m", func(on): GameState.g["keeper"] = "m" if on else "f"))
 			_:
@@ -221,8 +228,10 @@ func _slider_row(key: String) -> Control:
 	s.changed.connect(func(v):
 		GameState.settings[key] = v
 		_paint(key)
-		if key == "gfx":
+		if key == "gfx" or key == "bright":
 			Quality.apply(get_tree())
+		elif key == "fps":
+			Quality.display()
 		settings_changed.emit(key))
 	_hook_row(holder, r, s)
 	_paint(key)
@@ -237,6 +246,10 @@ func _paint(key: String) -> void:
 	var v: float = _sliders[key].value
 	if def[4] == "q":
 		_outputs[key].text = Quality.NAMES[roundi(v)].to_upper()
+		return
+	if def[4] == "fps":
+		var f: int = Quality.FPS[roundi(v)]
+		_outputs[key].text = "OFF" if f == 0 else str(f)
 		return
 	_outputs[key].text = ("%d°" % int(v)) if def[4] == "deg" else ("%d%%" % roundi(v * 100.0))
 
