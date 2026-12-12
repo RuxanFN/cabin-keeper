@@ -42,7 +42,7 @@ func _process(dt: float) -> void:
 	NightClock.tick(dt)   # the night clock keeps running between scenes (port PR 4)
 	var cs := get_tree().current_scene
 	if cs and cs.scene_file_path != TITLE_SCENE and not get_tree().paused and not g.is_empty():
-		g.playtime = float(g.get("playtime", 0.0)) + dt   # shown on the title's save card
+		g.playtime = float(g.get("playtime", 0.0)) + dt   # shown in the title's Saves
 
 
 func _bind_keys() -> void:
@@ -71,7 +71,7 @@ func fresh_game() -> Dictionary:
 		"plunges": 0, "porchFed": 0, "postcards": [], "potty": [], "quests": {}, "reviews": [], "sale": null, "snow": null,
 		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {},
 		"wishTaught": {}, "wishTutDone": false,
-		"playtime": 0.0,   # 2.0: seconds played, for the title's save card
+		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
 	}
 
 
@@ -132,7 +132,7 @@ func save_game() -> bool:
 
 var _thumb_at := -1e9
 
-## A small picture of where you are, beside the save (slot.png), for the title's save card. At most every 20 s.
+## A small picture of where you are, beside the save (slot.png), for the title's Saves list. At most every 20 s.
 func _save_thumb() -> void:
 	var cs := get_tree().current_scene
 	if _scratch or cs == null or cs.scene_file_path == TITLE_SCENE or DisplayServer.get_name() == "headless":
