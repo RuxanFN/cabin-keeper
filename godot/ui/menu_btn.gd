@@ -99,6 +99,8 @@ func _box() -> StyleBox:
 
 
 func _set_sel(on: bool) -> void:
+	if on and not _sel and is_visible_in_tree():
+		Sfx.play("tick", null, 0.3, 1.25, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX")   # a soft wooden tick as the flame moves
 	_sel = on
 	var tw := create_tween().set_parallel()
 	tw.tween_property(self, "modulate:a", 1.0 if (on or primary) else 0.74, 0.2)
