@@ -44,6 +44,11 @@ const TYRE_HALF := 0.13         ## half a tyre's width (drive_car.tscn wheels)
 const TYRE_WALL := 0.05
 const TYRE_RIM_W := 0.08
 const TREAD := 0.11             ## tread bars this far apart along the track
+const WADE := 0.27              ## deep snow: how deep the keeper's legs plough a trench (snow.gdshader sinks the ground 0.42 under the ring)
+const WADE_HALF := 0.25         ## half the trench's width at the bottom...
+const WADE_WALL := 0.12         ## ...its soft wall...
+const WADE_RIM := 0.07          ## ...and the bank of snow it shoves up either side
+const WADE_RIM_W := 0.26
 ## Ground snow by material: always the ground's look (mode 1); rasterised only on meshes whose name starts with the value
 ## (the yard's snow materials only on inn_yard.glb's Yard_ meshes, as before the road and town joined in).
 const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "Yard_", "HillSnow": "", "RoadSnow": ""}
@@ -88,6 +93,7 @@ var _out := {}                  ## the worker's finished tiles, taken on the mai
 var _dirty := {}
 var _up := 0.0
 var _stamps := {}   ## kind -> [snow clock of each print], so NpcPrints.count_of still counts them
+var ahead := 0.0    ## written this far ahead on the snow clock: old tracks laid at dawn (SnowDress) last longer before they fill
 
 
 func _ready() -> void:
@@ -348,7 +354,8 @@ func _globals(centre: Vector2, live: bool) -> void:
 
 
 func _process(dt: float) -> void:
-	clock += dt * (1.0 + 5.0 * float(GameState.n.get("storm", 0.0)))   # a storm fills the trails in many times faster
+	# trails fill in as fast as it snows: slowly on a clear night, many times faster in a storm (Snowfall.amt is about .4 on an ordinary night)
+	clock += dt * (0.25 + 1.9 * Snowfall.amt) * (1.0 + 3.0 * float(GameState.n.get("storm", 0.0)))
 	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
 		_take()
 	if not _gather.is_empty():
@@ -522,8 +529,35 @@ func _write(gx: int, gz: int, nd: float) -> void:
 		return   # a dent only deepens
 	if nd >= 0.0 and (cur < -0.0005 or nd <= cur):
 		return   # a rim never fills a dent
-	img.set_pixel(cx % CHUNK, cz % CHUNK, Color(id + 0.5 + nd, clock, 0.0))
+	img.set_pixel(cx % CHUNK, cz % CHUNK, Color(id + 0.5 + nd, clock + ahead, 0.0))
 	_dirty[layer] = true
+
+
+## Deep snow: the keeper's legs ploughing from a to b (world x, z), a trench WADE deep with a ragged soft wall and a bank of
+## shoved-up snow either side. Its own fill clock like any trail, so it drifts shut overnight.
+func plough(a: Vector2, b: Vector2, depth := WADE) -> void:
+	var tpm := RES / TILE
+	var ab := b - a
+	var l2 := maxf(ab.length_squared(), 1e-8)
+	var reach := (WADE_HALF + WADE_WALL + WADE_RIM_W) * 1.15
+	var lo := a.min(b) - Vector2(reach, reach)
+	var hi := a.max(b) + Vector2(reach, reach)
+	for gz in range(floori(lo.y * tpm), floori(hi.y * tpm) + 1):
+		var cz := (gz + 0.5) / tpm
+		for gx in range(floori(lo.x * tpm), floori(hi.x * tpm) + 1):
+			var c := Vector2((gx + 0.5) / tpm, cz)
+			var t := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
+			var rag := 1.0 + (Drifts.g_noise(c.x * 4.0, c.y * 4.0) - 0.5) * 0.3   # crumbly edges, not a ruler line
+			var l := c.distance_to(a + ab * t) / rag
+			if l >= WADE_HALF + WADE_WALL + WADE_RIM_W:
+				continue
+			var nd := 0.0
+			if l < WADE_HALF + WADE_WALL:
+				nd = -depth * (1.0 - smoothstep(WADE_HALF * 0.6, WADE_HALF + WADE_WALL, l))
+			if l > WADE_HALF + WADE_WALL * 0.5:
+				nd += WADE_RIM * sin(PI * clampf((l - WADE_HALF - WADE_WALL * 0.5) / (WADE_RIM_W + WADE_WALL * 0.5), 0.0, 1.0))
+			if nd != 0.0:
+				_write(gx, gz, nd)
 
 
 ## The trail depth at world (x, z), nearest texel.

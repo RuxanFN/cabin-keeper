@@ -87,8 +87,10 @@ func _ready() -> void:
 	if "--check" in args:
 		_check_trails.call_deferred(trails)
 		_check_pass2.call_deferred()
+		_check_dress.call_deferred()
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
+	$Inn.add_child(SnowDress.new())   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
 	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15); after every snow mesh exists, or the ones added later keep their plain material
 	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
@@ -165,6 +167,10 @@ func _ready() -> void:
 			["snow_car.png", BAY + Vector3(-4.5, 1.4, 4), BAY + Vector3(0, 0.7, 0), 9.0],
 		]
 		add_child(ss)
+	if "--snow-look-shots" in args:   # the ground snow: drifts, hills, wells, banks, tracks, wading (tools/snow_shots.gd)
+		var sl: Node = load("res://tools/snow_shots.gd").new()
+		sl.dir = args[args.find("--snow-look-shots") + 1]
+		add_child(sl)
 	if "--chop-shots" in args:   # the axe, the pad and the log splitting (tools/chop_shots.gd)
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
@@ -276,6 +282,16 @@ func _check_trails(trails: SnowTrails) -> void:
 	if bad != "":
 		push_error("CHECK FAILED: snow trails: " + bad)
 		get_tree().quit(1)
+
+
+func _check_dress() -> void:
+	var dress := $Inn.get_node_or_null("SnowDress") as SnowDress
+	var bad: String = "no SnowDress under the inn" if dress == null else await dress.check()
+	if bad != "":
+		push_error("CHECK FAILED: snow dress: " + bad)
+		get_tree().quit(1)
+	else:
+		print("snow dress: ok (%d dunes, %d wells, %d banks, %d track prints)" % [dress.dunes.size(), dress.wells.size(), dress.banks.size(), dress.tracks])
 
 
 ## Graphics pass 2: sill and lintel snow on all three windows, the curtains' draught, icicle drips, snow puffs off the pines.
