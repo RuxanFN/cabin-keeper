@@ -25,6 +25,11 @@ const STOCK := {
 		{"id": "cappuccino", "name": "Cappuccino", "price": 3, "drink": "cappuccino", "line": "Warm foam on a snowy day. Lovely."},
 		{"id": "pastries", "name": "Box of pastries", "price": 8, "stock": 1},
 	],
+	"bakery": [   # a roll eaten warm at the counter (hud._buy's "drink" path); bread and cookies to go fill the pantry
+		{"id": "roll", "name": "Cinnamon roll", "price": 2, "drink": "roll", "line": "Still warm from the oven. Worth the drive."},
+		{"id": "loaf", "name": "Loaf of bread", "price": 4, "stock": 1},
+		{"id": "cookies", "name": "Box of cookies", "price": 9, "stock": 2},
+	],
 	"records": [
 		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
 	],
@@ -37,7 +42,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
+@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
 
@@ -65,7 +70,7 @@ func prompt_for(player: Node3D) -> String:
 		return "E: look at the upgrades" if _board() else ""
 	if kind == "post":
 		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
-	if kind == "diner" or kind == "cafe":
+	if kind == "diner" or kind == "cafe" or kind == "bakery":
 		return "E: order at the counter"
 	return "E: browse the shelves"
 

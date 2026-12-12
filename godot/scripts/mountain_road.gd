@@ -220,14 +220,11 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					m.set_shader_parameter("emission_energy", src.emission_energy_multiplier * glow)
 				if src.resource_name == "HillSnow":   # the valley floor round the lake: soft light, so it reads as one pale snowfield
 					m.set_shader_parameter("facet", 0.7)
-				if src.resource_name.begins_with("Massif"):   # 3D ranges: snow by slope, crisp (no night fog), haze only at the feet
+				if src.resource_name.begins_with("Massif"):   # 3D ranges: snow baked in Blender (build_mountains.py), no night fog, haze only at the feet
 					var li := src.resource_name.trim_prefix("Massif")
 					var h: float = MASSIF_H[li]
 					m.set_shader_parameter("massif", 1.0)
 					m.set_shader_parameter("massif_h", h)
-					m.set_shader_parameter("snow_bias", {"P": 0.2, "0": 0.08}.get(li, 0.0))   # the near ranges: well snowed
-					m.set_shader_parameter("snow_line", h * {"2": 0.46, "3": 0.54}.get(li, 0.32))   # tall far rings: rock below, or they read as flat white cutouts
-					m.set_shader_parameter("snow_jag", h * 0.1)
 					m.set_shader_parameter("foot_lo", 10.0)
 					m.set_shader_parameter("foot_hi", h * 0.45)
 					m.set_shader_parameter("far_tint", MASSIF_TINT.get(li, 0.0))   # each ring back paler, nearer the sky
@@ -416,8 +413,10 @@ func _scatter_scenery() -> void:
 	var bk := [[], []]
 	for i in birches.size():
 		bk[i % 2].append(birches[i])
+	var birch_src := Pines.TREES.instantiate()   # the snowy birches (build_trees.py), not build_road_props.py's thin ones
 	for k in 2:
-		_multi(look, props, "Tree_birch%d" % (k + 1), bk[k], true)
+		_multi(look, birch_src, "Tree_snowbirch%d" % (k + 1), bk[k], true)
+	birch_src.free()
 	var clutter := sc.clutter()
 	for kind in clutter:
 		_multi(look, props, kind, clutter[kind], false)
@@ -448,7 +447,7 @@ func _multi(parent: Node3D, props: Node, kind: String, xfs: Array, shadows: bool
 	var mi: MeshInstance3D = props.find_child(kind + "Mesh", true, false)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mi.mesh
+	mm.mesh = Pines.dress(mi.mesh) if kind.begins_with("Tree_") else mi.mesh   # birches sway with the pines
 	mm.instance_count = xfs.size()
 	for i in xfs.size():
 		mm.set_instance_transform(i, xfs[i] * mi.transform)
@@ -547,6 +546,8 @@ func shot_list() -> Array:
 				peaks.append(["m_avalanche.png", near.call(s0), s0 - up * 40.0, 9.0])
 		return peaks + [
 			["m_lookout.png", bench.origin + up * 1.6 - bench.basis.z * 1.2, VALLEY + up * 6.0, 1.5],
+			["m_bench.png", bench.origin + up * 1.3, bench.origin + (VALLEY - bench.origin) * Vector3(1, 0, 1) * 8.0 + up * 70.0, 1.55],   # the bench's view over the lake
+			["m_inn.png", path[12] + up * 2.0, path[12] + (Vector3.ZERO - path[12]) * Vector3(1, 0, 1) * 4.0 + up * 60.0, 1.6],   # from the road's start back over the inn
 			["m_close.png", Vector3(90, 40, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 290.0, Vector3(90, 55, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 440.0, 2.0],
 			["m_ridge.png", ridge + up * 3.0, ridge + tangent(400.0) * 100.0 + up * 14.0, 2.5],
 			["m_junction.png", path[5] + up * 2.2 + r * 1.5, path[0] - a * 12.0 + up * 1.0, 3.0],

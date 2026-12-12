@@ -6,26 +6,25 @@ extends Node3D
 ## mill, the chapel, and the lake. world.gd streams this in as a zone (`zone`), placed by the road's TownAt empty.
 ## Models: build_town.py + town_map.py (Town_ground, Town_buildings, the shops, Town_inn, Town_forsale, Town_welcome);
 ## town_map.py also writes data/town_layout.json: where the shops, inn and sign stand, the buildings' box colliders, the
-## lamps, the trees and the invisible walls round the town. The buildings have outsides only.
+## lamps, the traffic lights, the trees and the invisible walls round the town. The buildings have outsides only.
 
 const LAYOUT := "res://data/town_layout.json"
 const LAMP := preload("res://scenes/lamp.tscn")
+const SIGNAL := preload("res://scenes/signal.tscn")
 const WATER := preload("res://shaders/town_water.gdshader")
 
 ## The town sign's uplights: the street lamps' tint (lamp.tscn), aimed at the board's middle (its SignAim empty).
-## The town sign, the diner and the coffee shop carry modelled letters (build_town.py `letters`), so they get no labels here.
+## The town sign, the diner, the coffee shop, the bakery and the grocery carry modelled letters (build_town.py `letters`), so they get no labels here.
 const UPLIGHT := Color(1, 0.8, 0.55)
 
 ## node -> [text, colour, font size]: written on the model's SignText empty in the cream pixel font
 const SIGNS := {
-	"Grocery": ["GROCERY", Color("#F4E8D4"), 24],
 	"Hardware": ["HARDWARE", Color("#F4E8D4"), 24],
 	"Records": ["RECORDS", Color("#F4E8D4"), 24],
 	"ForSale": ["FOR\nSALE", Color("#B8322E"), 20],
 }
 ## town_map.py SignText_<key> -> [text, colour, font size, lit]: the other buildings' and the stalls' boards
 const BOARDS := {
-	"bakery": ["BAKERY", Color("#F4E8D4"), 24, false],
 	"townhall": ["TOWN HALL", Color("#F4E8D4"), 22, false],
 	"library": ["LIBRARY", Color("#4A3A2E"), 30, false],
 	"cocoa": ["COCOA", Color("#F4E8D4"), 20, false],
@@ -73,6 +72,11 @@ func _dress() -> void:
 		var lamp := LAMP.instantiate()
 		lamp.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.15, float(l.z)))
 		add_child(lamp)
+	for l in layout.get("signals", []):   # the traffic lights where Main Street meets the square (traffic_signal.gd)
+		var sg := SIGNAL.instantiate()
+		sg.group = int(l.group)
+		sg.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.14, float(l.z)))
+		add_child(sg)
 
 
 func _label(text: String, col: Color, size: int, lit: bool) -> Label3D:
