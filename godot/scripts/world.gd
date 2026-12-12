@@ -252,8 +252,8 @@ func _start_autopilot() -> void:
 		await get_tree().process_frame
 	var from_inn := "--road" not in args
 	if from_inn:   # the inn's driveway, from the wagon's bay to where the road starts
-		for z in range(14, 52, 2):
-			path.append(Vector3(DRIVE_X, 0, z))
+		for z in range(14, 52, 2):   # round the bend (driveway.gd)
+			path.append(Vector3(Driveway.cx(z), 0, z))
 	var village := "--village" in args   # down the lane from the lookout to the far village instead (build_road.py, the lane down)
 	var fork: int = road.path.size()
 	if village:

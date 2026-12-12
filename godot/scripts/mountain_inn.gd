@@ -1,5 +1,5 @@
 extends Node3D
-## The mountain inn: the 1.0 cabin on a snowy yard with a plowed driveway, a parking bay and pines all round. It is also the
+## The mountain inn: the 1.0 cabin on a snowy yard with a plowed driveway (bending through the pines: Driveway), a parking bay and pines all round. It is also the
 ## root of the seamless world (world.gd): the driveway runs on into the mountain road and the town, streamed in as zones.
 ## `-- --inn` starts here, `-- --road` in the car at the road's first bay; with `--check` (or `--world --check`) the autopilot
 ## drives on to the town's bay and prints CHECK OK.
@@ -91,6 +91,15 @@ func _ready() -> void:
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
 	$Inn.add_child(SnowDress.new())   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
+	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, mailbox, woodshed, its snow (driveway.gd)
+	add_child(drive)
+	if "--check" in args:
+		_check_drive.call_deferred(drive)
+	if "--drive-shots" in args:   # the driveway, night and day (tools/drive_shots.gd)
+		var dsh: Node = load("res://tools/drive_shots.gd").new()
+		dsh.dir = args[args.find("--drive-shots") + 1]
+		dsh.drive = drive
+		add_child(dsh)
 	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15); after every snow mesh exists, or the ones added later keep their plain material
 	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
@@ -277,6 +286,15 @@ func _ground() -> void:
 			if box.position.z < YardFence.FZ1 and box.position.x < YardFence.FX and box.end.x > -YardFence.FX:
 				push_error("CHECK FAILED: %s reaches into the fenced yard (%s)" % [mi.name, box])
 				get_tree().quit(1)
+
+
+func _check_drive(drive: Driveway) -> void:
+	var bad: String = await drive.check()
+	if bad != "":
+		push_error("CHECK FAILED: driveway: " + bad)
+		get_tree().quit(1)
+	else:
+		print("driveway: ok (%d lamps, %d markers, %d hoof prints)" % [drive.lamps.size(), drive.markers, drive.hoof_prints])
 
 
 func _check_trails(trails: SnowTrails) -> void:

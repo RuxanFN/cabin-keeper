@@ -33,8 +33,12 @@ func clear_of(x: float, z: float) -> bool:
 		return false   # the view out the front gate
 	if z > 11.0 and absf(x - 1.0) < 2.2 and z < 30.0:
 		return false   # and the lane past it
-	if (absf(x - 3.0) < 6.5 and z > 4.0) or Vector2(x - 9.8, z - 17.0).length() < 7.0:
-		return false   # the driveway and the wagon's bay (2.0 only: 1.0 had no car)
+	if Vector2(x - 9.8, z - 17.0).length() < 7.0:
+		return false   # the wagon's bay (2.0 only: 1.0 had no car)
+	if Driveway.on_lane(x, z, 6.5 if (x < Driveway.cx(z) or z < 26.0 or z > 46.0) else 4.6):
+		return false   # the driveway; on the bend's inside the wood comes closer, so the cabin hides until you round it
+	if Driveway.in_layby(x, z, 2.5):
+		return false   # the guests' lay-by
 	for b in BOULDERS:
 		if Vector2(x - b[0], z - b[1]).length() < 1.7:
 			return false
@@ -79,6 +83,8 @@ func _ready() -> void:
 	_try_place(10.5, 18, 22, "Tree_young", .7, 1.3, .8, true, placed)    # young pines at the wood's edge
 	_try_place(20, 40, 95, "", .85, 1.4, 1.5, false, placed)             # the wood behind
 	_try_place(38, 72, 150, "Tree_far", 1.0, 1.7, 1.6, false, placed)    # the far ring, fading into the fog
+	for t in Driveway.SCREEN:   # 2.0: a stand of pines on the bend's inside, screening the cabin from the road end
+		decor.append({"kind": "Tree_pine%d" % (1 + int(t[0] * 3.0) % 4), "x": t[0], "z": t[1], "s": t[2], "sy": 1.0, "ry": t[1] * 0.37, "cast": true})
 	var src := TREES.instantiate()
 	var groups := {}   # "kind|cast" -> [Transform3D]
 	for t in decor:

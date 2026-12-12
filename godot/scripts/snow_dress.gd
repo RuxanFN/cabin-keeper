@@ -264,8 +264,8 @@ func _put(mesh: Mesh, at: Vector3, ry: float, sc: Vector3, kind: String, mat: Ma
 func _clear_ways(x: float, z: float, r: float) -> bool:
 	if x + r > -YardFence.FX - 0.4 and x - r < YardFence.FX + 0.4 and z + r > YardFence.FZ0 - 0.4 and z - r < YardFence.FZ1 + 0.4:
 		return false   # the fenced yard: its own drifts
-	if absf(x - 3.0) < 6.5 + r and z > 4.0 - r:
-		return false   # the driveway
+	if Driveway.on_lane(x, z, 6.5 + r) or Driveway.in_layby(x, z, 1.5 + r):
+		return false   # the driveway and the lay-by
 	if Vector2(x - 9.8, z - 17.0).length() < 7.0 + r:
 		return false   # the wagon's bay
 	if z > 11.0 - r and absf(x - 1.0) < 2.2 + r and z < 30.0 + r:

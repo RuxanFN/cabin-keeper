@@ -80,8 +80,8 @@ func _ready() -> void:
 			continue   # never against the porch: it would poke up through the deck
 		if x + r > 1.4 and x - r < 3.3 and z - r < 11.4:
 			continue   # nor on the path to the gate: that snow is the shovel's own
-		if absf(x - 3.0) < 4.0 + r and z > 4.0 and z < 40.0:
-			continue   # 2.0: the plowed driveway
+		if Driveway.on_lane(x, z, 4.0 + r) or Driveway.in_layby(x, z, r):
+			continue   # 2.0: the plowed driveway and the lay-by
 		if Vector2(x - 9.8, z - 17.0).length() < 4.0 + r:
 			continue   # and the wagon's bay
 		var mi := MeshInstance3D.new()

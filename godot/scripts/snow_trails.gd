@@ -55,7 +55,7 @@ const DEEP := ["DeepSnow_dune", "DeepSnow_heap", "DeepSnow_bank", "DeepSnow_tail
 	"InnDrift", "ShopDrift", "SignDrift", "FsDrift"]
 ## Ground snow by material: always the ground's look (mode 1); rasterised only on meshes whose name starts with the value
 ## (the yard's snow materials only on inn_yard.glb's Yard_ meshes, as before the road and town joined in).
-const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "Yard_", "HillSnow": "", "RoadSnow": ""}
+const GROUND_MATS := {"YardSnow": "Yard_", "DriveSnow": "Yard_", "DriveSlush": "Yard_", "DriveGrime": "Yard_", "YardPath": "Yard_", "HillSnow": "", "RoadSnow": ""}
 ## "Snow" is ground only on these meshes (the road's banks, the town's ground and drifts); elsewhere it is snow lying on props
 ## and roofs (SnowLook's pile look). The dock's, the cliff's and the planters' snow stand above the ground: out. The street's
 ## kerb banks, gutter snow and walk drifts are out too (Christian): too narrow and lumpy for the 25 cm ground map, the ring
