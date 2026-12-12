@@ -107,5 +107,7 @@
  "shovel_rec": 3,
  "tree_fall": 1,
  "step_walk": 4,
- "step_road": 4
+ "step_road": 4,
+ "shovel_scrape": 3,
+ "snow_thump": 3
 }

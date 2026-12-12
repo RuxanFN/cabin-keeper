@@ -54,6 +54,8 @@ var _glow: StandardMaterial3D
 var _spill: OmniLight3D
 var _fill: OmniLight3D
 var _porch: OmniLight3D
+var _clear_warm := 0.0                   ## eases to 1 while the porch and path are all clear
+var _porch_col := Color(0, 0, 0, -1.0)   ## the lamp's own colour, read on the first frame
 var _candle: OmniLight3D
 var _tree: OmniLight3D
 var _pantry: OmniLight3D
@@ -535,7 +537,12 @@ func _update_inn(t: float) -> void:
 	_candle.light_energy = (1.1 + sin(t * 13.0) * 0.12) * I2E
 	_tree.light_energy = (1.4 + sin(t * 2.1) * 0.2) * pw * I2E
 	_pantry.light_energy = 1.3 * pw * I2E
-	_porch.light_energy = 7.0 * pw * I2E
+	# 2.0: with the porch and path all clear the porch lamp burns a little warmer and brighter (porch_snow.gd's ALL CLEAR)
+	if _porch_col.a < 0.0:
+		_porch_col = _porch.light_color
+	_clear_warm = lerpf(_clear_warm, 1.0 if GameState.n.get("snowClear", false) else 0.0, 0.02)
+	_porch.light_energy = 7.0 * (1.0 + 0.22 * _clear_warm) * pw * I2E
+	_porch.light_color = _porch_col.lerp(Color(1.0, 0.58, 0.28), _clear_warm * 0.35)
 	var hours := NightClock.sky_hour() - 12.0
 	if _min_hand:
 		_min_hand.rotation.z = -fmod(hours, 1.0) * TAU

@@ -73,6 +73,13 @@ LIST.push(['shovel_toss', 1, .5, S => S.noiseHit({ dur: .22, type: 'bandpass', f
 for (const [nm, deep] of [['shovel_bite', .3], ['shovel_bite_deep', .9]])
   LIST.push([nm, 3, .5, S => { S.noiseHit({ t: .04, dur: .12 + deep * .08, type: 'lowpass', freq: 560 + Math.random() * 260, vol: .1 + deep * .06, buf: 'brown' });
     S.noiseHit({ t: .06, dur: .09, type: 'bandpass', freq: 2400 + Math.random() * 900, q: 1.2, vol: .035, buf: 'white' }); }]);
+// 2.0 porch_snow.gd: the steel edge dragging over bare boards once a bite gets down to them (a bright rasp, a hollow board
+// knock under it), and a shovelful landing on the bank (a soft, low flump)
+LIST.push(['shovel_scrape', 3, .6, S => { S.noiseHit({ t: .02, dur: .26, type: 'bandpass', freq: 3200 + Math.random() * 900, q: 3, vol: .05, buf: 'white' });
+  S.noiseHit({ t: .02, dur: .2, type: 'bandpass', freq: 1500 + Math.random() * 300, q: 1.5, vol: .03, buf: 'white' });
+  S.tone({ t: .02, freq: 190 + Math.random() * 30, to: 120, dur: .09, type: 'triangle', vol: .05 }); }]);
+LIST.push(['snow_thump', 3, .5, S => { S.noiseHit({ dur: .16, type: 'lowpass', freq: 380 + Math.random() * 160, vol: .14, buf: 'brown' });
+  S.noiseHit({ t: .01, dur: .1, type: 'bandpass', freq: 1500 + Math.random() * 500, q: .9, vol: .025, buf: 'white' }); }]);
 // 2.0 the keeper's car (car_trip.gd): a soft two-note horn, a loose rattle, radio static, the wiper's swish, the starter
 // cranking, a wrench on a lug nut and the engine catching
 LIST.push(['honk', 1, .9, S => { for (const [f, t] of [[392, 0], [494, .2]]) { S.tone({ t, freq: f, dur: .16, type: 'square', vol: .035, verb: .1 });

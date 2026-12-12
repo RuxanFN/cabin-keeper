@@ -508,21 +508,75 @@ func _ready() -> void:
 		for f in 6:
 			await get_tree().process_frame
 		ps.start_scoop()
-		var shots := {0.2: "shovel_load", 0.3: "shovel_lift", 0.5: "shovel_bar"}
+		var shots := {0.2: "shovel_load", 0.3: "shovel_lift", 0.5: "shovel_bar", 0.6: "shovel_throw"}
 		while not ps._scoop.is_empty():
 			for k in shots.keys():
-				if ps._scoop.t >= k:
+				if not ps._scoop.is_empty() and ps._scoop.t >= k:
 					var lump := pl.hands.held.find_child("lump", true, false) as Node3D if pl.hands.held else null
 					print("QA SHOVEL t %.2f lump %s scale %.2f bar want %s frac %.2f" % [ps._scoop.t, lump != null and lump.visible, lump.scale.x if lump else 0.0, ps.bar.want, ps.bar.frac])
 					await _snap(shots[k] + ".png")
 					shots.erase(k)
 			await get_tree().process_frame
+		await get_tree().create_timer(0.8).timeout
+		var eye := Camera3D.new()   # a free camera for the cut, the banks and the ALL CLEAR shimmer
+		inn.add_child(eye)
+		pl.hands.set_shown(false)
+		ps.carve(2.35, 6.4, 0.0)   # one clean bite in fresh snow: its wall and lip, low and close
+		await get_tree().create_timer(0.4).timeout
+		eye.look_at_from_position(inn.to_global(Vector3(1.55, 0.55, 5.6)), inn.to_global(Vector3(2.35, 0.05, 6.4)))
+		eye.make_current()
+		await _snap("shovel_edge.png")
 		var played0: int = Sfx.played.get("combop8", 0)
-		var z := 5.5   # then clear the rest of the path through shovel_at (the scoop's own bite)
+		var z := 5.5   # then clear the rest of the path through shovel_at (the scoop's own bite), each shovelful onto a bank
+		var side := 0.0
 		while z < 11.2:
 			for x in [2.0, 2.35, 2.7]:
-				ps.shovel_at(Vector3(x, 0, z), 0.0)
+				ps.shovel_at(Vector3(x, 0, z), side)
+				ps.deposit(ps.bank_target(Vector3(x, 0, z), side).x, ps.bank_target(Vector3(x, 0, z), side).z, ps._last_moved * 0.0045)
+				side = PI - side
 			z += 0.45
+		var px := -2.3
+		while px < 4.5:
+			for pz in [3.8, 4.35, 4.9]:
+				ps.shovel_at(Vector3(px, 0, pz), 0.0)
+				var bt: Vector3 = ps.bank_target(Vector3(px, 0, pz), 0.0)
+				ps.deposit(bt.x, bt.z, ps._last_moved * 0.0045)
+			px += 0.4
+		pl.hands.set_shown(false)
+		for n3 in get_parent().find_children("*", "Node3D", true, false):   # props standing where a bank piles up
+			var q: Vector3 = inn.to_local((n3 as Node3D).global_position)
+			for k in ps.banks:
+				var b: Dictionary = ps.banks[k]
+				if q.x > b.x0 and q.x < b.x1 and q.z > b.z0 and q.z < b.z1 and not ps.is_ancestor_of(n3) and n3.get_child_count() > 0 and q.y < 1.5:
+					print("QA BANK PROP %s in %s at (%.2f, %.2f, %.2f)" % [n3.get_path(), k, q.x, q.y, q.z])
+		for k in ps.banks:
+			var b: Dictionary = ps.banks[k]
+			var mx := 0.0
+			for v in b.acc:
+				mx = maxf(mx, v)
+			var mid := inn.to_global(Vector3((b.x0 + b.x1) / 2.0, 0, (b.z0 + b.z1) / 2.0))
+			print("QA BANK %s max acc %.3f shown %.3f visible %s ground %.3f (inn y %.3f)" % [k, mx, ps.bank_h((b.x0 + b.x1) / 2.0, (b.z0 + b.z1) / 2.0), b.mi.visible, _ground(mid, []), inn.global_position.y])
+		eye.look_at_from_position(inn.to_global(Vector3(5.5, 2.2, 12.5)), inn.to_global(Vector3(2.3, 0.0, 6.5)))
+		await get_tree().create_timer(0.7).timeout
+		print("QA SHOVEL all clear %s, shimmer at %.2f" % [GameState.n.get("snowClear", false), ps._sweep])
+		await _snap("shovel_allclear.png")
+		await get_tree().create_timer(2.5).timeout
+		await _snap("shovel_banks.png")
+		eye.look_at_from_position(inn.to_global(Vector3(4.3, 0.7, 9.8)), inn.to_global(Vector3(3.2, 0.05, 8.0)))
+		await _snap("shovel_bank_close.png")
+		eye.look_at_from_position(inn.to_global(Vector3(0.1, 1.0, 7.6)), inn.to_global(Vector3(1.5, 0.1, 5.9)))
+		await _snap("shovel_bank_block.png")
+		pl.global_position = inn.to_global(Vector3(2.35, 0.05, 8.5))   # a shovelful in the air, seen from the side
+		pl.rotation = Vector3(0, PI, 0)
+		await get_tree().process_frame
+		ps._throw(Vector3(2.35, 0, 7.5), pl, 40.0)
+		eye.look_at_from_position(inn.to_global(Vector3(4.0, 1.2, 6.6)), inn.to_global(Vector3(1.9, 0.6, 8.3)))
+		await get_tree().create_timer(0.16).timeout
+		for c in ps._clumps:
+			var cn: Node3D = c.node
+			print("QA CLUMP at %s scale %.2f visible %s meshes %d T %.2f" % [inn.to_local(cn.global_position), cn.scale.x, cn.is_visible_in_tree(), cn.find_children("*", "MeshInstance3D", true, false).size(), c.T])
+		await _snap("shovel_throw_side.png")
+		pl.cam.make_current()
 		print("QA SHOVEL path %.2f clear, milestone %s, finish chime played %d, bar word '%s'" % [ps.clear_area.path, GameState.n.snowMs.path, Sfx.played.get("combop8", 0) - played0, ps.bar.word])
 		await get_tree().create_timer(0.3).timeout
 		await _snap("shovel_done.png")
