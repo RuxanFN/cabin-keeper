@@ -2013,10 +2013,13 @@ HOUSES = [(-8, -23.6), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -23.2), (
 SIDINGS = [0x6E8B74, 0x4F6E8C, 0xB8573E, 0xD8C49A, 0x7A5C8C, 0x8C4A44, 0xE6E0D2, 0x5E7F8F, 0xC98E4E, 0x6F8F5E]
 ROOFS = [0x3E2B23, 0x4A505A, 0x5A3A30, 0x3F4A3C]
 DOORS = [0x8E2A26, 0x2E5A3E, 0x2E4A6E, 0xC9A23A, 0x5A3A26]
-HOUSE_DROP = {5, 7, 10, 11}   # their lots went to Square Street, the town hall's new spot and the inn (indices kept: the rest keep their looks); 5 to the post office, pushed back by the street's parking lane
+HOUSE_DROP = {5, 7, 10, 11, 13}   # their lots went to Square Street, the town hall's new spot and the inn (indices kept: the rest keep their looks); 5 to the post office, pushed back by the street's parking lane; 13 to the gas station
 for k, (hx, hz) in enumerate(HOUSES):
-    if k in HOUSE_DROP: continue
     hr = _r.Random(200 + k); w_, d_ = hr.choice((6.5, 7.0, 7.5, 8.0)), hr.choice((6.0, 6.5, 7.0))
+    if k == 13:   # its footprint still steers the tree scatter, so every tree away from the gas station stays where it was
+        fr13, fa13 = (np.array(v, float) for v in at(hx, hz, hr.uniform(1.6, 2.6)))
+        GHOST13 = ('house13', fr13 - fa13 * d_ / 2, (w_ / 2, d_ / 2), (np.array([fa13[1], -fa13[0]]), fa13))
+    if k in HOUSE_DROP: continue
     sid = SIDINGS[k % len(SIDINGS)]
     SPEC.append(('house%02d' % k, None, at(hx, hz, hr.uniform(1.6, 2.6)), w_, d_, dict(
         st=hr.choice((1, 2, 2)), roof=hr.choice(('side', 'side', 'front')), siding=sid, roofc=hr.choice(ROOFS), door=hr.choice(DOORS),
@@ -2033,6 +2036,9 @@ for k, ((fr, fa), w_, d_) in SHOPS.items():
     if k == 'Inn':   # the for-sale sign in the inn's front yard, by the walk
         fs = fr + fa * 2.6 + np.array([fa[1], -fa[0]]) * 4.6
         LAYOUT['place']['ForSale'] = {'x': round(float(fs[0]), 3), 'z': round(float(fs[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
+# the gas station (gas_station.py, its own model and scene): its front wall on GAS_AT facing the street, the forecourt in front
+LAYOUT['place']['Gas'] = {'x': GAS_AT[0], 'z': GAS_AT[1], 'yaw': 3.1416, 'y': .12}
+GAS_FOOT = len(FOOT); FOOT.append(('Gas', np.array([GAS_AT[0] + 2.8, GAS_AT[1] + 3.5]), (7.0, 3.5), (np.array([1.0, 0.0]), np.array([0.0, 1.0]))))
 # angled parking in front of the shops (Christian's reference): white 60 degree stall lines from the kerb, one row running
 # past neighbours on the same side of the same road; paint only, so the road stays drivable
 PARK = mat('ParkPaint', 0xE6E4DC, .7)
@@ -2132,6 +2138,7 @@ def free_at(px, pz, clear=2.0):
     if abs(px - FALL_X) < 12 and -86 < pz < -78: return False   # the cliff face and the falls
     return True
 tr_ = _r.Random(11)
+GAS_F, FOOT[GAS_FOOT] = FOOT[GAS_FOOT], GHOST13   # scatter as before the station, then clear its lot
 for k in range(5200):
     px, pz = tr_.uniform(TB[0] + .5, TB[1] - .5), tr_.uniform(TB[2] + .5, TB[3] - .5)
     edge = min(px - TB[0], TB[1] - px, pz - TB[2], TB[3] - pz)
@@ -2143,6 +2150,9 @@ for k in range(5200):
     kind = 'young' if (edge > 14 and not on_ridge and tr_.random() < .7) else tr_.choice((1, 2, 3, 4))
     LAYOUT['trees'].append({'kind': kind, 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3),
                             's': round(tr_.uniform(.8, 1.25) if kind != 'young' else tr_.uniform(.75, 1.05), 2), 'r': round(tr_.uniform(0, TAU_), 2)})
+FOOT[GAS_FOOT] = GAS_F
+LAYOUT['trees'] = [t for t in LAYOUT['trees'] if not (abs(t['x'] - GAS_F[1][0]) < GAS_F[2][0] + 2.2 and abs(t['z'] - GAS_F[1][1]) < GAS_F[2][1] + 2.2
+                                                       or GAS_AT[0] - 7 < t['x'] < GAS_AT[0] + 10 and 0 < t['z'] < GAS_AT[1])]   # the forecourt
 LAYOUT['trees'].append({'kind': 'young', 'x': LOOP_C[0], 'z': LOOP_C[1], 'y': .2, 's': .7, 'r': 1.3})   # on the cul-de-sac's island
 # invisible walls round the town (the terrain past its edge has no collider), open where the road comes in
 for (cx_, cz_, sx_, sz_) in ((TB[0] - .5, (TB[2] - 7) / 2, 1, (-7 - TB[2])), (TB[0] - .5, (TB[3] + 15) / 2, 1, TB[3] - 15),
