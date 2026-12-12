@@ -84,6 +84,10 @@ var _idle: AudioStreamPlayer3D     ## the idle, under the cruise at a standstill
 var _one: AudioStreamPlayer3D      ## the doors
 var _key: AudioStreamPlayer3D      ## the ignition
 var _brk: AudioStreamPlayer3D      ## the brakes, faded out when you let go
+var _roll_snow: AudioStreamPlayer3D   ## the tyres crunching over packed snow (tools/bake_roll_sfx.py)
+var _roll_road: AudioStreamPlayer3D   ## ...and hissing on wet asphalt
+var _on_snow := 0.0               ## eased share of the wheels on snow (0 all on asphalt or boards, 1 all on snow)
+var _grounded := 0.0              ## eased share of the wheels touching anything
 var _engine_on := 0.0              ## 0 off .. 1 running (fades in after the ignition)
 var _lens := {}
 var _puffs: Array[GPUParticles3D] = []   ## exhaust breath in the cold (ChimneySmoke's puffs), by day and after dusk
@@ -146,10 +150,14 @@ func _ready() -> void:
 	_brk = AudioStreamPlayer3D.new()
 	_brk.stream = load(SND + "brake.wav")
 	_brk.max_db = 8.0   # room above the 3 dB default cap for the quiet recording
-	for p in [_engine, _idle, _one, _key, _brk]:
+	_roll_snow = _looped("roll_snow")
+	_roll_road = _looped("roll_road")
+	for p in [_engine, _idle, _one, _key, _brk, _roll_snow, _roll_road]:
 		p.bus = "SFX"
 		p.unit_size = 6.0
 		add_child(p)
+	for p in [_roll_snow, _roll_road]:
+		p.volume_db = -80.0
 
 
 func _looped(n: String) -> AudioStreamPlayer3D:
@@ -519,6 +527,7 @@ func _physics_process(dt: float) -> void:
 	_check_exempt()
 	_engine_sound(dt)
 	_tracks()
+	_roll_sound(dt)
 	_fit_wheels()
 
 
@@ -643,6 +652,32 @@ func _throw(i: int, k: String, spd: float) -> void:
 	p.position = _mounts[i] + Vector3(0, -0.32, 0.1)
 	p.restart()
 	p.emitting = true
+
+
+## The tyres' roll under the engine: a crunch on snow, a hiss on asphalt, faded by what the wheels are on and raised and
+## pitched with speed (silent at a standstill).
+func _roll_sound(dt: float) -> void:
+	var snow := 0
+	var touch := 0
+	for w in _wheels:
+		if (w as VehicleWheel3D).is_in_contact():
+			touch += 1
+			if SnowTrails.inst and SnowTrails.inst.is_snow((w as VehicleWheel3D).get_contact_point()):
+				snow += 1
+	var k := minf(1.0, dt * 5.0)
+	_grounded = lerpf(_grounded, touch / 4.0, k)
+	_on_snow = lerpf(_on_snow, float(snow) / maxf(1.0, touch), k)
+	var spd := Vector2(linear_velocity.x, linear_velocity.z).length()
+	var loud := clampf(spd / 9.0, 0.0, 1.0) * _grounded
+	for pair in [[_roll_snow, _on_snow, 0.85], [_roll_road, 1.0 - _on_snow, 1.0]]:
+		var p: AudioStreamPlayer3D = pair[0]
+		var g: float = loud * pair[1]
+		p.volume_db = linear_to_db(maxf(g, 0.0001)) - 4.0
+		p.pitch_scale = pair[2] + spd * 0.025
+		if g > 0.01 and not p.playing:
+			p.play(randf() * 3.5)
+		elif g <= 0.01 and p.playing:
+			p.stop()
 
 
 ## Each tyre on ground snow anywhere presses a treaded groove from where it pressed last, every TRACK_STEP it rolls
