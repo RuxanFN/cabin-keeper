@@ -196,17 +196,12 @@ func _build_ui() -> void:
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", roundi(u * 0.35))
 	row.add_child(list)
-	_start_btn = SignBtn.new(_start_text().to_upper(), lw)   # Continue hangs under the logo sign on two chains (Kevin's pick, 2026-12-12)
+	_start_btn = SignBtn.new(_start_text().to_upper(), lw, gap.custom_minimum_size.y)   # Continue hangs under the logo on two iron rods, its left edge in line with the menu (Kevin's picks, 2026-12-12)
+	_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_start_btn.pressed.connect(func():
 		if not _busy:
 			_on_start())
-	var holder := Control.new()   # the sign rides up over the gap so its chains meet the logo's bottom plank
-	var rise := gap.custom_minimum_size.y - _start_btn.px * 5.0   # a little under the gap, so more chain shows; its top ends behind the logo's icicles
-	holder.custom_minimum_size = Vector2(lw, _start_btn.custom_minimum_size.y - rise)
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	list.add_child(holder)
-	holder.add_child(_start_btn)
-	_start_btn.position = Vector2(0, -rise)   # on the left, the board's edge in line with the menu (Kevin)
+	list.add_child(_start_btn)
 	var sgap := Control.new()
 	sgap.custom_minimum_size.y = u * 0.2
 	list.add_child(sgap)
