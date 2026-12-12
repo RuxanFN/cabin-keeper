@@ -18,6 +18,8 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
   ParkStart / ParkEnd   empties at the parking spots (right of the road)
   TreeAt_<kind>_<n>     empties where the pines go (kind 1..4); the game plants Tree_pine<kind> there
   Road_terrainfar  terrain more than 26 m from the road (no collider in the game)
+  Road_surface_<road>, Road_surface_pad<road><n>, Road_spurberm_*, Road_spurmarks, Road_spurstop, Road_spursignpost,
+  Road_fingerboards, Look_stop* / Look_warn* / Look_sign*   the side roads (see 'side roads'), their turnarounds and signs
   Road_fence, Road_bridge*, Road_creekice   the lookout's log fence, the timber bridge, the frozen creek under it
   PropAt_<kind>_<n>     empties where mountain_road.gd plants roadside.glb (build_roadside.py) and 1.0 props, facing +Z (Godot);
                         pond<name> are 1.0 pond.gltf Pond_<name> (shore reeds, stones), cover<name> 1.0 Prop_<name> (verge grass, branches)
@@ -57,6 +59,9 @@ SNOWMAN_S, HARE_S, SHRINE_S = 206.0, 232.0, 300.0
 BRIDGE_S, BRIDGE_HALF = 260.0, 6.5   # a timber bridge over a frozen creek
 CABINS = [(488, 12.0, 'cabinA'), (503, -12.5, 'cabinB'), (522, 11.0, 'cabinB'), (540, -11.5, 'cabinA'), (556, 13.0, 'cabinA')]
 BASIN, FLOOR, BASIN_R = (80.0, 166.0), -19.0, 62.0   # the valley below the lookout: its centre, the lake's height, its rim
+MAIN_MOUTHS = [(110.0, 1), (330.0, -1), (385.0, 1)]   # (s, side) where the side roads leave the road (see 'side roads')
+def in_mouth(s, sd, pad):   # s on the road is within pad m of a side road leaving its sd side
+    return any(abs(s - sj) < pad and sd == sdj for sj, sdj in MAIN_MOUTHS)
 SEAM = 56.0   # the inn yard's terrain ends here (build_inn_yard.py ZT1); this terrain starts here with the same heights
 def catmull(p, n):
     out = []
@@ -181,7 +186,7 @@ def paint():
         t = 14.0
         while t < end:
             t1 = min(t + .5, end)
-            if w(t) < 2.95 and w(t1) < 2.95 and abs(t - BRIDGE_S) > BRIDGE_HALF and not (sy < 0 and LANE_J - 3 < t < LANE_J + 10):
+            if w(t) < 2.95 and w(t1) < 2.95 and abs(t - BRIDGE_S) > BRIDGE_HALF and not (sy < 0 and LANE_J - 3 < t < LANE_J + 10) and not in_mouth(t, sy, 7):
                 strip(ev, ef, t, t1, sy * 2.72 - .05, sy * 2.72 + .05, step=.5)
             t = t1
     return [mesh_of('Road_marks', dv, df, DASH), mesh_of('Road_edgelines', ev, ef, EDGE)]
@@ -193,19 +198,19 @@ for sd in (-1, 1):
     def bprof(i, sd=sd):
         w = (wR(S[i]) if sd > 0 else wL(S[i])) + .15
         k = 1 - (railw(S[i]) if sd < 0 else 0)
-        bh = bank_h(S[i], sd)
+        bh = bank_h(S[i], sd) * (0.0 if in_mouth(S[i], sd, 7.5) else 1.0 - max((float(sm(sj - 13, sj - 7.5, S[i]) * sm(sj + 13, sj + 7.5, S[i])) for sj, sdj in MAIN_MOUTHS if sdj == sd), default=0.0))   # sunk at a side road's mouth
         out = []
         for j, (o, dz) in enumerate(BERM if sd > 0 else BERM[::-1]):
             jit = .08 * math.sin(S[i] * 2.3 + j * 1.9 + sd) if 0 < j < len(BERM) - 1 else 0
             out.append((sd * (w + o), (dz * bh + jit) * k - .05 * (1 - k)))
         return out
-    objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13)))
+    objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13) or in_mouth(s, sd, 7.5)))
 cv_, cf_ = [], []
 crng = random.Random(17)
 for s in np.arange(4, LEN - 4, 1.3):
     i = int(s)
     for sd in (-1, 1):
-        if on_bridge(s) or crng.random() < .45 or (sd < 0 and railw(s) > .3) or (sd < 0 and LANE_J - 8 < s < LANE_J + 14): continue
+        if on_bridge(s) or crng.random() < .45 or (sd < 0 and railw(s) > .3) or (sd < 0 and LANE_J - 8 < s < LANE_J + 14) or in_mouth(s, sd, 10): continue
         w = (wR(s) if sd > 0 else wL(s)) + .15
         o = crng.choice((crng.uniform(.25, .45), crng.uniform(1.6, 2.4)))   # tumbled down the inside foot, or off the back
         g = C[i, :2] + R[i] * sd * (w + o); bh = bank_h(s, sd)
@@ -315,6 +320,101 @@ def height_at(x, z):
     lh = lh * float(sm(LANE_W + .6, LANE_W + 4, d)) + LC[j, 2] * (1 - float(sm(LANE_W + .6, LANE_W + 4, d)))   # level across the lane itself
     k = float(sm(LANE_W + 14, LANE_W + .6, d))
     return h * (1 - k) + (lh - .08 - .07 * float(sm(LANE_W + .3, LANE_W - .2, d)) * (1 - float(sm(LS[-1] - 8, LS[-1] - 2, LS[j])))) * k, lat, i   # deeper under the lane: room for tyre tracks
+# ------------------------------------------------------------ side roads (Christian: branching roads off the long road, not into town)
+# Three junctions off the road, each a T with a stop line and a STOP sign on the side road: two stems end in a second T on a
+# through road that runs between two places, one road runs straight to its place. Every road ends in a round turnaround (a pad).
+# Asphalt like the road's (Road_surface* gets the street's texture), yellow centre dashes, plowed banks; heights follow the
+# ground, smoothed and capped to SPUR_GRADE, and the ground is cut and filled to them (height_at below).
+SPUR_W, SPUR_GRADE, PAD_R = 2.6, .12, 7.0
+def _main_pt(s, lat): i = int(s); return tuple(C[i, :2] + R[i] * lat)
+SPUR_DEF = [   # name, Godot (x, z) waypoints, pad at the start, pad at the end; through roads first (the stems end on them)
+    ('hollow', [(-46, 104), (-41, 116), (-33, 129), (-24, 142), (-19, 154), (-23, 167), (-31, 181), (-33, 196), (-40, 210)], True, True),
+    ('birch', [(18, 398), (31, 400), (45, 404), (58, 405), (70, 412), (74, 428), (67, 444), (57, 458), (48, 470)], True, True),
+    ('stemA', [_main_pt(110, 1.5), _main_pt(110, 7.0), (8, 162), (-5, 158), 'hollow'], False, False),
+    ('stemB', [_main_pt(385, 1.5), _main_pt(385, 7.0), (65, 391), 'birch'], False, False),
+    ('sauna', [_main_pt(330, -1.5), _main_pt(330, -7.0), (30, 338), (44, 332), (58, 328), (70, 322), (80, 316)], False, True),
+]
+SPUR_SIGN = {'stemA': ('PINE HOLLOW', 'TRAILHEAD', 'CABINS'), 'stemB': ('BIRCH HILL', 'RIDGE VIEW', 'FARM'), 'sauna': ('SAUNA',)}
+SPURS = {}
+_h_main = height_at
+def _smooth_heights(P, s_):
+    h = np.array([_h_main(x, z)[0] for x, z in P])
+    return np.array([(h * np.exp(-((s_ - s) / 7.0) ** 2)).sum() / np.exp(-((s_ - s) / 7.0) ** 2).sum() for s in s_])
+def spur_heights(gh_, pins):   # follow the ground, hold the pinned samples, never steeper than SPUR_GRADE
+    h = gh_.copy()
+    for k, v in pins.items(): h[k] = v
+    for _ in range(120):
+        for i in range(1, len(h)):
+            if i not in pins: h[i] = min(max(h[i], h[i - 1] - SPUR_GRADE), h[i - 1] + SPUR_GRADE)
+        for i in range(len(h) - 2, -1, -1):
+            if i not in pins: h[i] = min(max(h[i], h[i + 1] - SPUR_GRADE), h[i + 1] + SPUR_GRADE)
+    return h
+for name, pts, pad0, pad1 in SPUR_DEF:
+    end = None
+    if isinstance(pts[-1], str):   # a stem: its last point is where it meets that through road, entering square to it
+        th = SPURS[pts[-1]]; q = np.array(pts[-2], float)
+        j = int(np.argmin(((th['C'][:, :2] - q) ** 2).sum(1))); end = (th, j)
+        sd = 1.0 if (q - th['C'][j, :2]) @ th['R'][j] > 0 else -1.0
+        pts = pts[:-1] + [tuple(th['C'][j, :2] + th['R'][j] * sd * 7.0), tuple(th['C'][j, :2] + th['R'][j] * sd * 1.5)]
+    P = np.array([(float(x), float(z)) for x, z in pts])
+    s_, P2 = _resample(np.array(catmull([(x, z, 0) for x, z in P], 24))[:, :2])
+    fix = np.zeros(len(P2), bool); fix[[0, -1]] = True
+    if not pad0: fix[:6] = True   # a stem leaves the road square: its first metres stay put
+    if end: fix[-6:] = True       # and meets the through road square
+    for _ in range(60):
+        nw = P2.copy(); nw[1:-1] = P2[1:-1] * .5 + (P2[:-2] + P2[2:]) * .25; P2 = np.where(fix[:, None], P2, nw)
+    s_, P2 = _resample(P2)
+    t_ = np.gradient(P2, axis=0); t_ /= np.linalg.norm(t_, axis=1)[:, None]; r_ = np.stack([-t_[:, 1], t_[:, 0]], axis=1)
+    h = _smooth_heights(P2, s_); gh_ = h.copy(); L = s_[-1]
+    pins = {}
+    if pad0: pins.update({k: float(gh_[:8].mean()) for k in range(8)})
+    if pad1 and not end: pins.update({len(h) - 1 - k: float(gh_[-8:].mean()) for k in range(8)})
+    if not pad0: pins.update({k: float(C[int(np.argmin(((C[:, :2] - P2[0]) ** 2).sum(1))), 2]) - .02 for k in range(4)})
+    if end:   # meet the through road at a height this stem can climb to; lower or raise the through road there if it must
+        th, j = end; reach = SPUR_GRADE * .8 * (L - 8)
+        hf = min(max(float(th['C'][j, 2]), pins[0] - reach), pins[0] + reach)
+        if abs(hf - th['C'][j, 2]) > .01:
+            th['pins'].update({k: hf for k in range(max(j - 3, 0), min(j + 4, len(th['S'])))})
+            th['C'][:, 2] = spur_heights(th['gh_'], th['pins'])
+        pins.update({len(h) - 1 - k: hf - .02 for k in range(4)})
+    h = spur_heights(gh_, pins)
+    def W(s, L=L, a=not pad0, b=bool(end)):   # flared into a bell mouth where it meets another road
+        return SPUR_W + 3.0 * (float(sm(8, 0, s)) if a else 0) + 3.0 * (float(sm(L - 8, L, s)) if b else 0)
+    SPURS[name] = dict(C=np.column_stack([P2, h]), R=r_, T=t_, S=s_, W=W, L=L, pad0=pad0, pad1=pad1, end=end, mouths=[], gh_=gh_, pins=pins,
+                       start_main=not pad0)
+    print('spur %s %.0f m, %.1f to %.1f, steepest %.0f%%, deepest cut/fill %.1f m' % (name, L, h[0], h[-1],
+          100 * np.abs(np.diff(h)).max(), np.abs(h - gh_).max()))
+for name, sp in SPURS.items():
+    if sp['end']:   # the through road opens its bank where the stem comes in
+        th, j = sp['end']; sd = 1 if (sp['C'][-6, :2] - th['C'][j, :2]) @ th['R'][j] > 0 else -1
+        th['mouths'].append((float(th['S'][j]), sd))
+def spur_pads(sp):   # (centre, height) of its turnarounds
+    out = []
+    if sp['pad0']: out.append((sp['C'][0, :2], float(sp['C'][0, 2])))
+    if sp['pad1']: out.append((sp['C'][-1, :2], float(sp['C'][-1, 2])))
+    return out
+def spur_near(x, z):   # (distance past its edge, height there, spur, sample) for the nearest side road or turnaround
+    best = (1e9, 0.0, None, 0)
+    for sp in SPURS.values():
+        d2 = (sp['C'][:, 0] - x) ** 2 + (sp['C'][:, 1] - z) ** 2; j = int(np.argmin(d2)); d = math.sqrt(d2[j]) - sp['W'](sp['S'][j])
+        if d < best[0]: best = (d, float(sp['C'][j, 2]), sp, j)
+        for c, hp in spur_pads(sp):
+            d = math.hypot(x - c[0], z - c[1]) - PAD_R
+            if d < best[0]: best = (d, hp, sp, -1)
+    return best
+_lane_near0 = lane_near
+def lane_near(x, z):   # the village lane or a side road, measured as if it were the lane (its edge at LANE_W)
+    d, i = _lane_near0(x, z); e = spur_near(x, z)[0] + LANE_W
+    return (min(d, e), i)
+_h_lane = height_at
+def height_at(x, z):
+    h, lat, i = _h_lane(x, z)
+    if abs(lat) <= (wR(S[i]) if lat > 0 else wL(S[i])) + 2.6: return h, lat, i   # the road and its shoulders keep their own ground
+    d, sh, sp, j = spur_near(x, z)
+    if sp is None or d > 16: return h, lat, i
+    if j == -1: d -= 6.0   # a turnaround sits in a clearing: level well past its edge
+    k = float(sm(16, .6, d))
+    return h * (1 - k) + (sh - .08) * k, lat, i
 TOWN_W = [TE + lx * T[-1] + lz * np.array([-T[-1, 1], T[-1, 0]]) for lx in TOWN_X for lz in TOWN_Z]   # the town's corners, world
 xs0, xs1 = -70.0, math.ceil(max(C[:, 0].max() + 70, BASIN[0] + BASIN_R + 14, max(p[0] for p in TOWN_W) + 40) / 2) * 2
 zs0, zs1 = SEAM, max(C[:, 1].max() + 70, max(p[1] for p in TOWN_W) + 40)
@@ -364,6 +464,76 @@ for sd in (-1, 1):
         prof = [(sd * (LANE_W + .1 + o), dz * bh - .06) for o, dz in BERM]
         return prof if sd > 0 else prof[::-1]
     objs.append(sweep('Road_laneberm', lbprof, SNOW, s0=5, cl=LCL))
+# the side roads: asphalt (Road_surface_* gets the street's texture and a collider), where one meets another its asphalt dips
+# 3 cm under the other's so they never fight; yellow centre dashes, a white stop line where each stem meets a road; plowed
+# banks that grow out of a mouth and open where a stem comes in; round turnarounds at the ends with a bank round them
+def _under_sp(sp, i, lat):
+    g = sp['C'][i, :2] + sp['R'][i] * lat; dz = 0.0
+    if sp['start_main'] and sp['S'][i] < 16:
+        d2 = ((C[:, :2] - g) ** 2).sum(1); j = int(np.argmin(d2)); lr = float((g - C[j, :2]) @ R[j]); w = wR(S[j]) if lr > 0 else wL(S[j])
+        dz = min(dz, -.03 * float(sm(w + .5, w, abs(lr))))
+    if sp['end'] and sp['S'][i] > sp['L'] - 16:
+        th = sp['end'][0]; d2 = ((th['C'][:, :2] - g) ** 2).sum(1); j = int(np.argmin(d2)); lr = float((g - th['C'][j, :2]) @ th['R'][j]); w = th['W'](th['S'][j])
+        dz = min(dz, -.03 * float(sm(w + .5, w, abs(lr))))
+    return dz
+def at_sp(sp, s, lat, dz=.018):   # Blender point s m along a side road, lat m to its right, just over its asphalt
+    i = min(int(s), len(sp['S']) - 2); f = s - i
+    c = sp['C'][i] * (1 - f) + sp['C'][i + 1] * f; r = sp['R'][i] * (1 - f) + sp['R'][i + 1] * f
+    return B(c[0] + r[0] * lat, c[1] + r[1] * lat, c[2] + dz)
+def strip_sp(v, f, sp, s0, s1, l0, l1, step=.35):
+    t = s0
+    while t < s1 - 1e-6:
+        t1 = min(t + step, s1); n = len(v); v += [at_sp(sp, t, l0), at_sp(sp, t, l1), at_sp(sp, t1, l1), at_sp(sp, t1, l0)]; f.append((n, n + 1, n + 2, n + 3)); t = t1
+def disc(name, c, h, r, m, n=32):   # a flat round turnaround, UVs laid flat (the street's tile, 4 m along, 6.4 m across)
+    v = [B(c[0], c[1], h)] + [B(c[0] + r * math.cos(k * math.tau / n), c[1] + r * math.sin(k * math.tau / n), h) for k in range(n)]
+    f = [(0, 1 + (k + 1) % n, 1 + k) for k in range(n)]
+    o = mesh_of(name, v, f, m)
+    for p_ in o.data.polygons:
+        if p_.normal.z < 0: p_.flip()
+    lay = o.data.uv_layers.new(name='UVMap')
+    for li, lp in enumerate(o.data.loops):
+        co = o.data.vertices[lp.vertex_index].co; lay.data[li].uv = (co.x / 4.0, .5 + co.y / 6.4 * .4)
+    return o
+dv_, df_, wv_, wf_ = [], [], [], []
+for name, sp in SPURS.items():
+    cl = (sp['C'], sp['R'], sp['S'])
+    objs.append(sweep('Road_surface_' + name, lambda i, sp=sp: [(float(x), _under_sp(sp, i, float(x))) for x in np.linspace(-sp['W'](sp['S'][i]), sp['W'](sp['S'][i]), 9)],
+                      ASPH, cl=cl, uv=True))
+    for k_, (c, hp) in enumerate(spur_pads(sp)): objs.append(disc('Road_surface_pad%s%d' % (name, k_), c, hp - .01, PAD_R, ASPH))
+    L = sp['L']; a_ = PAD_R + 1 if sp['pad0'] else 8.0; b_ = L - (PAD_R + 1 if sp['pad1'] and not sp['end'] else 6.0)
+    t = a_
+    while t + 1.4 < b_:   # centre dashes, 1.4 m every 2.9 m like the road's
+        strip_sp(dv_, df_, sp, t, t + 1.4, -.06, .06); t += 2.9
+    if sp['start_main']: strip_sp(wv_, wf_, sp, 5.8, 6.2, -sp['W'](6.0) + .2, -.12, step=.4)   # stop line: the lane back toward the road
+    if sp['end']: strip_sp(wv_, wf_, sp, L - 4.2, L - 3.8, .12, sp['W'](L - 4.0) - .2, step=.4)
+    for sd in (-1, 1):   # the banks: from nothing at a mouth, open where a stem comes in, stopping at a turnaround's edge
+        def sbprof(i, sd=sd, sp=sp):
+            s_ = sp['S'][i]; k = 1.0
+            if sp['start_main']: k *= float(sm(6, 14, s_))
+            if sp['end']: k *= float(sm(sp['L'] - 6, sp['L'] - 14, s_))
+            for sm_, sdm in sp['mouths']:
+                if sdm == sd: k *= 1 - float(sm(sm_ - 13, sm_ - 7.5, s_) * sm(sm_ + 13, sm_ + 7.5, s_))
+            bh = .6 * bank_h(s_ + 90 * len(name), sd) * k
+            prof = [(sd * (sp['W'](s_) + .1 + o), dz * bh - .06) for o, dz in BERM]
+            return prof if sd > 0 else prof[::-1]
+        def sskip(s_, sd=sd, sp=sp):
+            return (sp['pad0'] and s_ < PAD_R - .5) or (sp['pad1'] and not sp['end'] and s_ > sp['L'] - PAD_R + .5) \
+                or any(abs(s_ - sm_) < 7.5 and sd == sdm for sm_, sdm in sp['mouths'])
+        objs.append(sweep('Road_spurberm_%s%d' % (name, sd + 1), sbprof, SNOW, cl=cl, skip=sskip))
+    for k_, (c, hp) in enumerate(spur_pads(sp)):   # a bank round each turnaround, open where its road comes in
+        into = -sp['T'][0] if (k_ == 0 and sp['pad0']) else sp['T'][-1]   # the way the road runs on into the pad
+        a0 = math.atan2(-into[1], -into[0])   # the road comes in from this angle
+        th_ = np.arange(0, 360.5, 3.0); ang = a0 - np.radians(th_)   # round clockwise, so its right is outward
+        RC = np.stack([c[0] + PAD_R * np.cos(ang), c[1] + PAD_R * np.sin(ang), np.full(len(ang), hp)], axis=1)
+        RT = np.gradient(RC[:, :2], axis=0); RT /= np.linalg.norm(RT, axis=1)[:, None]; RR = np.stack([-RT[:, 1], RT[:, 0]], axis=1)
+        if (RR[0] @ (RC[0, :2] - c)) < 0: RR = -RR
+        RS = np.arange(len(ang)) * PAD_R * math.radians(3.0)
+        gap = math.degrees(math.asin(min(1.0, (SPUR_W + 2.4) / PAD_R)))
+        def rprof(i, hp=hp, RS=RS):
+            bh = .6 * bank_h(RS[i] + 40, 1)
+            return [(.1 + o, dz * bh - .06) for o, dz in BERM]
+        objs.append(sweep('Road_spurberm_%spad%d' % (name, k_), rprof, SNOW, cl=(RC, RR, RS), skip=lambda s_, RS=RS, gap=gap: math.degrees(s_ / PAD_R) < gap or math.degrees(s_ / PAD_R) > 360 - gap))
+objs += [mesh_of('Road_spurmarks', dv_, df_, DASH), mesh_of('Road_spurstop', wv_, wf_, EDGE)]
 
 # ------------------------------------------------------------ guardrail, posts, signs: oriented boxes merged into one mesh each
 def obox(v, f, c, fwd, size, up=(0, 0, 1)):
@@ -419,7 +589,7 @@ def rail_runs():   # (s0, s1, side): the steel stretch, the ridge's valley side,
                 if not any(a - 6 < (s0 + S[i]) / 2 < b + 6 and sd == x for a, b, x in runs): runs.append((s0 - 5, S[i] + 5, sd))
     return runs
 RAILS = rail_runs()
-def has_rail(s, sd): return any(a <= s <= b and x == sd for a, b, x in RAILS) and not (sd < 0 and LANE_J - 8 < s < LANE_J + 16)   # the village lane's mouth stays open
+def has_rail(s, sd): return any(a <= s <= b and x == sd for a, b, x in RAILS) and not (sd < 0 and LANE_J - 8 < s < LANE_J + 16) and not in_mouth(s, sd, 12)   # the village lane's and side roads' mouths stay open
 LOGW, LOGWD, RED = mat('RailLog', 0x6B4E33, .85), mat('RailLogDark', 0x50392A, .9), mat('PoleRed', 0xC23B2E, .6)
 ROCKC, ROCKCD, ICICLE = mat('CutRock', 0x4A5260, .95), mat('CutRockDark', 0x353B46, .95), mat('Icicle', 0xD4E6F4, .25)
 WIRE, INSUL = mat('Wire', 0x2A2A2E, .6), mat('Insulator', 0x5E9C86, .3)
@@ -429,7 +599,7 @@ pv, pf, qv, qf, sv_, sf_ = [], [], [], [], [], []
 for a, b, sd in RAILS:
     i0, i1 = max(int(a), 1), min(int(b), len(S) - 2)
     for i in range(i0, i1):
-        if on_bridge(S[i]): continue
+        if on_bridge(S[i]) or in_mouth(S[i], sd, 12): continue
         w = (wR(S[i]) if sd > 0 else wL(S[i]))
         lat = sd * (LAT - 2.8 + w if railw(S[i]) > .5 and sd < 0 else w + .95)
         p0 = C[i, :2] + R[i] * lat; p1 = C[i + 1, :2] + R[i + 1] * lat
@@ -438,18 +608,97 @@ for a, b, sd in RAILS:
         c = (Vector(B(p0[0], p0[1], h0)) + Vector(B(p1[0], p1[1], h1))) / 2
         obox(qv, qf, c, d, (.07, d.length + .03, .2), up=(prng.uniform(-.04, .04), 0, 1))   # plank: a little crooked
         obox(sv_, sf_, c + Vector((0, 0, .125)), d, (.13, d.length + .02, .055))            # its snow
-        if (i - i0) % 3 == 0 or i == i1 - 1:   # a post every ~3 m and at the end
+        if (i - i0) % 3 == 0 or i == i1 - 1 or in_mouth(S[i + 1], sd, 12):   # a post every ~3 m and at the end
             base = Vector(B(p0[0], p0[1], C[i, 2] - .35)); top = Vector(B(p0[0], p0[1], C[i, 2] + .86))
             top += Vector((prng.uniform(-.03, .03), prng.uniform(-.03, .03), 0))
             rod(pv, pf, base, top, .1, .085, 7, prng.uniform(0, 1))
             lump(sv_, sf_, top + Vector((0, 0, .03)), .1, prng, .45)
 objs += [mesh_of('Road_rail', qv, qf, LOGW), mesh_of('Road_posts', pv, pf, LOGWD), mesh_of('Road_railsnow', sv_, sf_, SNOW)]
+# the side roads' signs: a STOP sign where each stem meets a road, a yellow side-road warning on the road 25-40 m before each
+# mouth (both ways), and fingerposts naming the places: one at each mouth on the road, two boards at each T up the hill
+from mathutils import Matrix
+FONT_DIR, _fonts = os.path.join(HERE, 'fonts'), {}
+def text_mesh(V, F, txt, at, face, width, height, fnt='Bungee-Regular.ttf'):
+    """`txt` standing up at Blender point `at`, readable from the side its Blender direction `face` points to, fit in width x height."""
+    if fnt not in _fonts: _fonts[fnt] = bpy.data.fonts.load(os.path.join(FONT_DIR, fnt))
+    cu = bpy.data.curves.new('Txt', 'FONT'); cu.body = txt; cu.font = _fonts[fnt]; cu.size = 1.0; cu.extrude = .002; cu.align_x = 'CENTER'; cu.resolution_u = 3
+    tmp = bpy.data.objects.new('Txt', cu); coll().objects.link(tmp); bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp); bpy.data.curves.remove(cu)
+    xs, ys = [v.co.x for v in me.vertices], [v.co.y for v in me.vertices]
+    k = min(width / (max(xs) - min(xs)), height / (max(ys) - min(ys)))
+    a = math.atan2(face[0], -face[1])   # turns the text's -Y facing to `face`
+    M = Matrix.Translation(Vector(at)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Diagonal((k, k, 1, 1)) \
+        @ Matrix.Translation((-(max(xs) + min(xs)) / 2, -(max(ys) + min(ys)) / 2, 0))
+    n = len(V); V.extend(tuple(M @ v.co) for v in me.vertices); F.extend(tuple(n + q for q in p_.vertices) for p_ in me.polygons)
+    bpy.data.meshes.remove(me)
+def plate(V, F, c, face, r, n, off, thick, rot0):   # a flat n-gon plate of radius r facing Blender `face`, `off` m in front of c
+    face = Vector(face).normalized(); u = Vector((face.y, -face.x, 0)); w = Vector((0, 0, 1)); c = Vector(c) + face * off
+    b = len(V)
+    for d in (thick / 2, -thick / 2):
+        for k in range(n):
+            a = rot0 + k * math.tau / n; V.append(tuple(c + face * d + (u * math.cos(a) + w * math.sin(a)) * r))
+    F.append(tuple(b + k for k in range(n))[::-1]); F.append(tuple(b + n + k for k in range(n)))
+    for k in range(n): k2 = (k + 1) % n; F.append((b + k, b + k2, b + n + k2, b + n + k))
+def gface(t): return Vector((float(t[0]), -float(t[1]), 0)).normalized()   # a Godot (x, z) direction in Blender
+SPV, SPF, STV, STF, SWV, SWF, SBV, SBF, SYV, SYF, SKV, SKF, TXV, TXF, TKV, TKF, FBV, FBF = ([] for _ in range(18))
+def sign_post(p, top):   # p: Blender ground point
+    obox(SPV, SPF, (p[0], p[1], p[2] + top / 2 - .3), (0, 1, 0), (.07, .07, top + .3))
+def stop_sign(gx, gz, h, face):
+    p = (gx, -gz, h); sign_post(p, 2.5); c = (gx, -gz, h + 2.15)
+    plate(SBV, SBF, c, face, .395, 8, .045, .012, math.radians(22.5))
+    plate(SWV, SWF, c, face, .38, 8, .056, .01, math.radians(22.5))
+    plate(STV, STF, c, face, .345, 8, .062, .01, math.radians(22.5))
+    text_mesh(TXV, TXF, 'STOP', Vector(c) + Vector(face).normalized() * .07, face, .5, .17)
+def warn_sign(gx, gz, h, face, branch):   # branch: the Blender direction the side road leaves toward
+    p = (gx, -gz, h); sign_post(p, 2.5); c = Vector((gx, -gz, h + 2.1)); f = Vector(face).normalized()
+    plate(SBV, SBF, c, face, .47, 4, .045, .012, math.pi / 2)
+    plate(SKV, SKF, c, face, .45, 4, .056, .01, math.pi / 2)
+    plate(SYV, SYF, c, face, .41, 4, .062, .01, math.pi / 2)
+    u = Vector((f.y, -f.x, 0)); bd = 1 if Vector(branch) @ u > 0 else -1; fc = c + f * .07
+    for q, size in ((fc, (.06, .012, .44)), (fc + u * bd * .1 + Vector((0, 0, .06)), (.2, .012, .06))):   # the road up the middle, the side road off it
+        obox(TKV, TKF, q, f, (size[0], size[1], size[2]))
+def finger(p, point, names, ys=(1.95, 1.55)):   # boards pointing along Blender `point` (and the way back for a second name)
+    sign_post(p, 2.25); pt = Vector(point).normalized(); fc = Vector((pt.y, -pt.x, 0))
+    for (nm, dirn), y in zip(names, ys):
+        d = pt * dirn; c = Vector(p) + Vector((0, 0, y)) + d * .78
+        obox(FBV, FBF, c, d, (.04, 1.4, .3))
+        for sgn in (1, -1): text_mesh(TKV, TKF, nm, c + fc * sgn * .024, fc * sgn, 1.15, .16)
+for name, sp in SPURS.items():
+    lab = SPUR_SIGN.get(name)
+    if sp['start_main']:
+        mi = int(np.argmin(((C[:, :2] - sp['C'][0, :2]) ** 2).sum(1))); sd = 1 if (sp['C'][8, :2] - C[mi, :2]) @ R[mi] > 0 else -1
+        g = sp['C'][6, :2] - sp['R'][6] * (sp['W'](6.0) + 1.3); stop_sign(float(g[0]), float(g[1]), height_at(*g)[0] - .02, gface(sp['T'][6]))
+        # the fingerpost on the road's verge before the mouth, pointing up the side road
+        for ds in (-10, 10):
+            si = mi + ds; w = wR(S[si]) if sd > 0 else wL(S[si]); gp = C[si, :2] + R[si] * sd * (w + 1.7)
+            if ds < 0 and sd > 0 or ds > 0 and sd < 0:   # on the near side for traffic that keeps right
+                finger(B(gp[0], gp[1], height_at(*gp)[0] - .02), gface(R[si] * sd), [(lab[0], 1)], ys=(1.9,))
+        for dirn in (1, -1):   # the side-road warning: on each approach's right, 25-40 m out, clear of rails, cuts and the lookout
+            for back in range(32, 11, -2):
+                si = mi - dirn * back; lat_sd = dirn
+                w = wR(S[si]) if lat_sd > 0 else wL(S[si])
+                if has_rail(S[si], lat_sd) or (lat_sd > 0 and cutk(S[si]) > 0) or w > 2.85 or on_bridge(S[si]) or in_mouth(S[si], lat_sd, 11): continue
+                gp = C[si, :2] + R[si] * lat_sd * (w + 1.7)
+                warn_sign(float(gp[0]), float(gp[1]), height_at(*gp)[0] - .02, gface(-T[si] * dirn), gface(R[mi] * sd)); break
+    if sp['end']:
+        th, j = sp['end']; L = sp['L']; k = len(sp['S']) - 5
+        g = sp['C'][k, :2] + sp['R'][k] * (sp['W'](sp['S'][k]) + 1.3); stop_sign(float(g[0]), float(g[1]), height_at(*g)[0] - .02, gface(-sp['T'][k]))
+        sd = 1 if (sp['C'][-6, :2] - th['C'][j, :2]) @ th['R'][j] > 0 else -1
+        gp = th['C'][j, :2] - th['R'][j] * sd * (th['W'](th['S'][j]) + 1.8)   # across the T, facing up the stem
+        finger(B(gp[0], gp[1], height_at(*gp)[0] - .02), gface(th['T'][j]), [(lab[2], 1), (lab[1], -1)])
+POSTW2 = mat('SignPostGalv', 0xA9ADB2, .45)
+objs += [mesh_of('Road_spursignpost', SPV, SPF, POSTW2), mesh_of('Look_signback', SBV, SBF, mat('SignBack', 0x9EA2A8, .5)),
+         mesh_of('Look_stopred', STV, STF, mat('SignRed', 0xB3202A, .45)), mesh_of('Look_signwhite', SWV, SWF, mat('SignWhite', 0xF2F0EA, .45)),
+         mesh_of('Look_stoptext', TXV, TXF, mat('SignWhite', 0xF2F0EA, .45)), mesh_of('Look_warnyellow', SYV, SYF, mat('SignYellow', 0xE8B430, .45)),
+         mesh_of('Look_warnrim', SKV, SKF, mat('SignBlack', 0x1C1C1E, .5)), mesh_of('Look_signink', TKV, TKF, mat('SignBlack', 0x1C1C1E, .5)),
+         mesh_of('Road_fingerboards', FBV, FBF, SIGNW)]
 # snow marker poles every 15 m on both sides, on the bank's crest: thin poles, red tips, leaning a little (looks only)
 mv_, mf_, rv_, rf_ = [], [], [], []
 for s in np.arange(18, LEN - 30, 15.0):
     i = int(s)
     for sd in (-1, 1):
-        if on_bridge(s) or has_rail(s, sd) or (sd < 0 and LOOK[0] - 6 < s < LOOK[1] + 6) or (sd > 0 and cutk(s) > .1): continue
+        if on_bridge(s) or has_rail(s, sd) or (sd < 0 and LOOK[0] - 6 < s < LOOK[1] + 6) or (sd > 0 and cutk(s) > .1) or in_mouth(s, sd, 10): continue
         w = wR(s) if sd > 0 else wL(s)
         g = C[i, :2] + R[i] * sd * (w + .55)
         lean = Vector((prng.uniform(-.09, .09), prng.uniform(-.09, .09), 1)).normalized()
@@ -489,6 +738,7 @@ POLES = []
 for s in np.arange(30, LEN - 26, 34.0):
     s = float(s); i = int(s)
     if abs(s - BRIDGE_S) < 12 or abs(s - SHRINE_S) < 7 or abs(s - HARE_S) < 6: s += 9; i = int(s)
+    if in_mouth(s, 1, 12): s += 14; i = int(s)   # clear of a side road's mouth
     g = C[i, :2] + R[i] * (wR(s) + 5.6); h = height_at(float(g[0]), float(g[1]))[0]
     POLES.append((float(g[0]), float(g[1]), h, i))
 tv, tf, xv, xf_, wv, wf, nv2, nf2 = [], [], [], [], [], [], [], []
@@ -765,6 +1015,20 @@ for s, lat, kind in ((LOOK[0] - 6, -6.0, 'boulder3'), (LOOK[1] + 5, -6.2, 'bould
 for s, lat, kind in CABINS:
     i = int(s); g = C[i, :2] + R[i] * lat; f = -R[i] * np.sign(lat)
     prop_at(kind, g[0], g[1], f)
+# the places the side roads lead to, round their turnarounds (mountain_road.gd plants roadside.glb pieces at PropAt_*): angles
+# from straight ahead as you drive in, radius from the turnaround's centre, each facing the turnaround (or away, for a view)
+PLACES = {('hollow', 0): [('bench', 0, 12.5, 1), ('firepit', 38, 12.5, 1), ('signpost', -34, 12.2, 1), ('outcropB', 75, 16, 1), ('bench', -68, 12.5, 1)],   # the trailhead
+          ('hollow', 1): [('cabinC', 0, 14.5, 1), ('shed', 58, 13, 1), ('sawhorse', -42, 12.3, 1), ('barrels', -70, 12.3, 1)],                     # the cabins
+          ('birch', 0): [('bench', 0, 12.3, -1), ('shrine', 42, 12.5, 1), ('outcropA', -55, 16, 1), ('bench', -22, 12.3, -1)],                       # the ridge view
+          ('birch', 1): [('cabinD', 0, 14.5, 1), ('smokehouse', 62, 13, 1), ('well', -40, 12.5, 1), ('barrels', -75, 12.3, 1)],                    # the farm
+          ('sauna', 0): [('sauna', 0, 13.5, 1), ('outhouse', 68, 13, 1), ('firepit', -40, 12.5, 1), ('lantern', -78, 12.3, 1)]}                    # the sauna
+for name, sp in SPURS.items():
+    for k_, (c, hp) in enumerate(spur_pads(sp)):
+        into = -sp['T'][0] if (k_ == 0 and sp['pad0']) else sp['T'][-1]
+        for kind, deg, r, fc in PLACES.get((name, k_), []):
+            a = math.radians(deg); d = np.array((into[0] * math.cos(a) - into[1] * math.sin(a), into[0] * math.sin(a) + into[1] * math.cos(a)))
+            g = c + d * r
+            if prop_at(kind, float(g[0]), float(g[1]), tuple(-d * fc)) is None: print('SPUR PROP SKIPPED', name, kind)
 for s in (LEN - 22, LEN - 6):
     road_prop('lamp', s, -4.3, lambda i: -R[i], dz=-.04)
 # street lamps along the whole road, every 24 m (lamp.gd lights them at dusk), 1.5 m past the asphalt's edge with the arm
@@ -774,7 +1038,7 @@ for s in np.arange(30.0, LEN - 30, 24.0):
     s = float(s)
     if cutk(s) > 0 or abs(s - BRIDGE_S) < 12:
         continue
-    if wL(s) > 2.85 or railw(s) > 0 or abs(s - SNOWMAN_S) < 8:
+    if (wL(s) > 2.85 or railw(s) > 0 or abs(s - SNOWMAN_S) < 8 or in_mouth(s, -1, 10)) and not in_mouth(s, 1, 10):
         road_prop('lamp', s, wR(s) + 1.5, lambda i: R[i], dz=-.04)
     else:
         road_prop('lamp', s, -(wL(s) + 1.5), lambda i: -R[i], dz=-.04)

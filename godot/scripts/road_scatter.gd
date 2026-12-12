@@ -38,7 +38,7 @@ func _init(road_: Node3D) -> void:
 			probe.add(mi.mesh, xf)
 			if base == "Road_terrain" and _ground_mat == null:
 				_ground_mat = mi.mesh.surface_get_material(0)
-		if base in BLOCKERS or base == "Road_creekice":
+		if base in BLOCKERS or base == "Road_creekice" or base.begins_with("Road_surface_") or base.begins_with("Road_spurberm"):   # the side roads too
 			for si in mi.mesh.get_surface_count():
 				for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
 					var p := xf * v

@@ -70,6 +70,20 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"fallsjoin": [Vector3(42, 2.4, -33), Vector3(49, 0, -42)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
+const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own space (build_road.py), eyes 1.7 m over the ground
+	"spur_a_mouth": [Vector2(14, 126), Vector2(27, 158)],
+	"spur_a_stem": [Vector2(24, 158.5), Vector2(-19, 154)],
+	"spur_a_t": [Vector2(-6, 158), Vector2(-21, 154)],
+	"spur_trailhead": [Vector2(-37, 121), Vector2(-46, 104)],
+	"spur_cabins": [Vector2(-31, 190), Vector2(-41, 212)],
+	"spur_b_mouth": [Vector2(46, 364), Vector2(68, 372)],
+	"spur_farm": [Vector2(69, 438), Vector2(48, 471)],
+	"spur_c_mouth": [Vector2(-5, 330), Vector2(18, 352)],
+	"spur_sauna": [Vector2(62, 326), Vector2(81, 315)],
+	"spur_aerial": [Vector2(25, 120), Vector2(-15, 160)],
+	"spur_b_aerial": [Vector2(50, 345), Vector2(66, 385)],
+	"spur_c_aerial": [Vector2(5, 320), Vector2(30, 345)],
+}
 const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own space (front wall at z 0, inside toward -z)
 	"inn_front": ["Inn", Vector3(-4.0, 2.4, 11.5), Vector3(0.0, 4.0, -4.5)],
 	"inn_porch": ["Inn", Vector3(-3.5, 1.7, 5.5), Vector3(1.0, 1.4, 0.5)],
@@ -142,6 +156,20 @@ func run() -> void:
 		return
 	for h in [17.0, 21.0]:
 		NightClock.hold = h
+		for k in ROAD_VIEWS:
+			if OS.get_environment(ONLY_ENV) == "" or not (k in OS.get_environment(ONLY_ENV).split(",")):
+				continue
+			var e2: Vector2 = ROAD_VIEWS[k][0]
+			var l2: Vector2 = ROAD_VIEWS[k][1]
+			var up := 30.0 if k.ends_with("aerial") else 1.7
+			var eye := w.road.to_global(Vector3(e2.x, _ground(w, w.road.to_global(Vector3(e2.x, 0, e2.y))) + up, e2.y))
+			var look := w.road.to_global(Vector3(l2.x, _ground(w, w.road.to_global(Vector3(l2.x, 0, l2.y))) + 0.8, l2.y))
+			cam.look_at_from_position(eye, look, Vector3.UP)
+			for i in 30:
+				await get_tree().process_frame
+			var rp := "%s/road_%s_%d.png" % [dir, k, int(h)]
+			get_viewport().get_texture().get_image().save_png(rp)
+			print("QA TOWN saved ", rp)
 		for k in VIEWS:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
@@ -251,3 +279,10 @@ func _open_snow(st: SnowTrails, t: Transform3D) -> Vector3:
 				var p0 := t * Vector3(gx, 0, gz)
 				best = Vector3(p0.x, st.ground_at(p0.x, p0.z), p0.z)
 	return best
+
+
+## The ground's height at world (x, z), from the colliders (the road's own space has no height map here).
+func _ground(w: World, p: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, 300.0, p.z), Vector3(p.x, -100.0, p.z))
+	var hit := w.road.get_world_3d().direct_space_state.intersect_ray(q)
+	return (hit.position.y as float) if not hit.is_empty() else 10.0
