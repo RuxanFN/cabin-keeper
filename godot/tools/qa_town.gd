@@ -136,6 +136,10 @@ func run() -> void:
 	cam.fov = 70.0
 	w.town.add_child(cam)
 	cam.current = true
+	if "--qa-gas" in OS.get_cmdline_user_args():
+		await _gas_views(w, cam)
+		get_tree().quit(0)
+		return
 	if "--qa-snow" in OS.get_cmdline_user_args():
 		await _snow_views(w, cam)
 		get_tree().quit(0)
@@ -251,3 +255,39 @@ func _open_snow(st: SnowTrails, t: Transform3D) -> Vector3:
 				var p0 := t * Vector3(gx, 0, gz)
 				best = Vector3(p0.x, st.ground_at(p0.x, p0.z), p0.z)
 	return best
+
+
+## `--qa-gas`: the wagon parked at Hollis pump A with the nozzle in its filler (as gas_station.gd check() parks it), shot
+## from the street, the island, the filler and above at 1 PM and 9 PM, as gas_<view>_<hour>.png.
+func _gas_views(w: World, cam: Camera3D) -> void:
+	var gas: Node3D = w.town.find_child("Gas", true, false)
+	var car := get_tree().get_first_node_in_group("player_car") as RigidBody3D
+	var o: Vector3 = gas.to_local(gas._out("A"))
+	var lane := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0))
+	car.global_transform = Transform3D(gas.global_basis * lane, gas.to_global(Vector3(o.x - gas.FILLER.z, 1.0, 5.2)))
+	car.linear_velocity = Vector3.ZERO
+	for _k in 90:
+		await get_tree().physics_frame
+	gas._key = "A"
+	gas._car = car
+	gas._nozzle_in()
+	gas._key = ""   # keeps the nozzle in without _process pumping
+	gas._show("A", 23.4, 12)
+	var f := car.to_global(gas.FILLER)
+	var views := {
+		"front": [gas.to_global(Vector3(0, 2.0, 20)), gas.to_global(Vector3(0, 3.5, 0))],
+		"island": [gas.to_global(Vector3(o.x + 3, 2.6, 12)), gas.to_global(o + Vector3(0, -0.6, 0))],
+		"nozzle": [f + car.global_basis.z * 1.4 + car.global_basis.x * 0.9 + Vector3.UP * 0.4, f],
+		"air": [gas.to_global(Vector3(0, 18, 16)), gas.to_global(Vector3(0, 0, 2))],
+		"approach": [w.town.to_global(Vector3(-62, 1.6, 1.6)), w.town.to_global(Vector3(-30, 2.0, 9))],   # driving in off the mountain
+		"kerb": [gas.to_global(Vector3(-9, 1.2, 15.5)), gas.to_global(Vector3(-1, 0, 13))],   # the forecourt's edge on the road
+	}
+	for h in [13.0, 21.0]:
+		NightClock.hold = h
+		for k in views:
+			cam.look_at_from_position(views[k][0], views[k][1], Vector3.UP)
+			for i in 30:
+				await get_tree().process_frame
+			var path := "%s/gas_%s_%d.png" % [dir, k, int(h)]
+			get_viewport().get_texture().get_image().save_png(path)
+			print("QA GAS saved ", path)

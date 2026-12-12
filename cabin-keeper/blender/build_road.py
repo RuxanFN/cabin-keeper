@@ -55,7 +55,7 @@ LOOK = (112.0, 160.0)    # the valley lookout: a pull-out on the left, a log fen
 STEEL = (194.0, 234.0)   # a guardrail on the left over a drop, a snowman beside it
 SNOWMAN_S, HARE_S, SHRINE_S = 206.0, 232.0, 300.0
 BRIDGE_S, BRIDGE_HALF = 260.0, 6.5   # a timber bridge over a frozen creek
-CABINS = [(488, 12.0, 'cabinA'), (503, -12.5, 'cabinB'), (522, 11.0, 'cabinB'), (540, -11.5, 'cabinA'), (556, 13.0, 'cabinA')]
+CABINS = [(488, 12.0, 'cabinA'), (503, -12.5, 'cabinB'), (522, 11.0, 'cabinB'), (540, -11.5, 'cabinA'), (550, 13.0, 'cabinA')]   # 550: clear of the gas station's lot (GAS_PAD)
 BASIN, FLOOR, BASIN_R = (80.0, 166.0), -19.0, 62.0   # the valley below the lookout: its centre, the lake's height, its rim
 SEAM = 56.0   # the inn yard's terrain ends here (build_inn_yard.py ZT1); this terrain starts here with the same heights
 def catmull(p, n):
@@ -94,9 +94,13 @@ TROT = math.atan2(-T[-1, 1], T[-1, 0])  # Godot rotation about Y that turns the 
 def town_local(x, z):
     d = np.array([x, z]) - TE
     return float(d @ T[-1]), float(d @ np.array([-T[-1, 1], T[-1, 0]]))   # street x along the road, street z across
+# Hollis Oil & Gas (build_town.py GAS_AT, GAS_GAP) stands on the right of the last straight, before the town's sign: its lot
+# (street x, z) counts as town, so the ground levels off under it and trees, cabins and clutter keep clear; the berm stops there
+GAS_PAD = ((-41.0, -22.0), (3.0, 28.0))
 def town_dist(x, z):
     lx, lz = town_local(x, z)
-    return math.hypot(max(TOWN_X[0] - lx, lx - TOWN_X[1], 0), max(TOWN_Z[0] - lz, lz - TOWN_Z[1], 0))
+    gp = math.hypot(max(GAS_PAD[0][0] - lx, lx - GAS_PAD[0][1], 0), max(GAS_PAD[1][0] - lz, lz - GAS_PAD[1][1], 0))
+    return min(gp, math.hypot(max(TOWN_X[0] - lx, lx - TOWN_X[1], 0), max(TOWN_Z[0] - lz, lz - TOWN_Z[1], 0)))
 
 # the inn yard's ground (build_inn_yard.py ground_h, same numbers): this terrain blends into it at the seam
 YDX, YDW, YZ0, YZ1, YBAY = 3.0, 5.5, 12.5, 52.0, (7.5, 17.5)
@@ -199,7 +203,8 @@ for sd in (-1, 1):
             jit = .08 * math.sin(S[i] * 2.3 + j * 1.9 + sd) if 0 < j < len(BERM) - 1 else 0
             out.append((sd * (w + o), (dz * bh + jit) * k - .05 * (1 - k)))
         return out
-    objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13)))
+    objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13)
+                       or (sd > 0 and LEN - 20.0 < s < LEN - 3.5)))   # the gas station's forecourt (GAS_PAD) meets the road there
 cv_, cf_ = [], []
 crng = random.Random(17)
 for s in np.arange(4, LEN - 4, 1.3):
@@ -376,9 +381,9 @@ def obox(v, f, c, fwd, size, up=(0, 0, 1)):
     f.extend([(n, n + 3, n + 2, n + 1), (n + 4, n + 5, n + 6, n + 7), (n, n + 1, n + 5, n + 4), (n + 1, n + 2, n + 6, n + 5), (n + 2, n + 3, n + 7, n + 6), (n + 3, n, n + 4, n + 7)])
 POSTW, SIGNW = mat('GuardPost', 0x6E5238, .8), mat('SignBoard', 0xEFE3C8, .7)
 LAT = 3.45
-# signposts at each end: a post and two boards
+# a signpost at the inn's end: a post and two boards (the town's end has the welcome sign; Kevin 2026-12-12)
 sv, sf, bv, bf = [], [], [], []
-for s, lab in ((10, 'in'), (LEN - 10, 'out')):
+for s, lab in ((10, 'in'),):
     i = int(s); g = C[i, :2] + R[i] * (wR(S[i]) + 1.6); h = C[i, 2] - .05
     d = Vector((T[i, 0], -T[i, 1], 0))
     obox(sv, sf, B(g[0], g[1], h + 1.1), d, (.1, .1, 2.2))
@@ -970,9 +975,9 @@ def park(name, s):
     return e
 park('ParkStart', 9); park('ParkEnd', LEN - 9)
 te = empty('TownAt', B(TE[0], TE[1], TH)); te.rotation_euler = (0, 0, TROT)   # where the town street goes (world.gd)
-# bay lines round each spot
+# bay lines round the inn's spot (none at the town's end: the gas station's lot is there; Kevin 2026-12-12)
 mv, mf = [], []
-for s in (9, LEN - 9):
+for s in (9,):
     i = int(s); ctr = C[i, :2] + R[i] * (2.8 + PAD / 2 + .55)
     for (la, al, sz) in ((-1.15, 0, (.08, 5.0)), (1.15, 0, (.08, 5.0)), (0, -2.5, (2.4, .08)), (0, 2.5, (2.4, .08))):
         p = ctr + R[i] * la + T[i] * al

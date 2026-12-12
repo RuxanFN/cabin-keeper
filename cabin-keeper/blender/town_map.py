@@ -2704,6 +2704,8 @@ for k, ((fr, fa), w_, d_) in SHOPS.items():
     if k == 'Inn':   # the for-sale sign in the inn's front yard, by the walk
         fs = fr + fa * 2.6 + np.array([fa[1], -fa[0]]) * 4.6
         LAYOUT['place']['ForSale'] = {'x': round(float(fs[0]), 3), 'z': round(float(fs[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
+# the gas station (gas_station.py, its own model and scene) on the road in, outside the town's box: its front wall on GAS_AT
+LAYOUT['place']['Gas'] = {'x': GAS_AT[0], 'z': GAS_AT[1], 'yaw': 3.1416, 'y': .12}
 # angled parking in front of the shops (Christian's reference): white 60 degree stall lines from the kerb, one row running
 # past neighbours on the same side of the same road; paint only, so the road stays drivable
 PARK = mat('ParkPaint', 0xE6E4DC, .7)

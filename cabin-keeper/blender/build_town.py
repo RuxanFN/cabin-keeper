@@ -251,6 +251,11 @@ def walk_strip(name, x, a_, b_, s, z1, m, parent, in_=.2, far=None):
 # ground, banks and gutter snow stop at this gap (street x, the lane's asphalt and kerbs).
 GAPS = ((0.9, 7.3),)
 GROUND_GAP = (-2.4, 10.0)   # the snow boxes beyond the sidewalk leave room for the lane's own walks as it bends (town_map.py's ground fills it)
+# Hollis Oil & Gas (gas_station.py) stands outside town, on the road in (build_road.py's last straight), on the right (Godot
+# +Z) before the Maplewood Falls sign; its forecourt meets the road's edge across GAS_GAP (town x). GAS_AT: the house's
+# front-wall middle (town x, z). build_road.py GAS_PAD keeps the ground flat and the berm, trees and cabins off this lot.
+GAS_AT = (-33.5, 17.2)
+GAS_GAP = (-39.0, -24.4)
 def in_gap(px, m=0.0): return any(a - m < px < b + m for a, b in GAPS)
 def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
 PK, PK_TAPER = 5.2, 4.0   # a parking lane each side (Christian: widen the street for the angled bays, don't paint them into the lanes; 3.4 left cars poking into the lane)
@@ -1693,6 +1698,7 @@ REC_ROOT = build_shop('Town_records', 140, 'Records', 0x6B4C6F, 0x3F8C86, record
 HW_ROOT = build_shop('Town_hardware', 130, 'Hardware', 0x4C6577, 0xC8662F, hammer, sign_w=3.0, ex=-1.15, style='hardware', sz=.33)
 exec(compile(open(os.path.join(HERE, 'post_office.py'), encoding='utf8').read(), os.path.join(HERE, 'post_office.py'), 'exec'))
 print('HW_TEXTURED', weather(HW_ROOT, 130.0, 'Hw'), 'materials')
+exec(compile(open(os.path.join(HERE, 'gas_station.py'), encoding='utf8').read(), os.path.join(HERE, 'gas_station.py'), 'exec'))
 print('REC_TEXTURED', weather(REC_ROOT, 140.0, 'Rec'), 'materials')
 
 # ---------------------------------------------------------------- Maplewood Falls: the whole town (town_map.py)
