@@ -77,6 +77,8 @@ func prepare_zone() -> void:
 			road_model.remove_child(n)
 			n.owner = null
 			far.add_child(n)
+			if n.name == &"Road_terrainfar":   # walkable all the same: a heightmap, cheap where its trimesh was not
+				SOLID.heightmap(n, 2.0)   # build_road.py GR
 	var side := ROADSIDE.instantiate()
 	var yard := PROPS.instantiate()
 	var pond := POND.instantiate()

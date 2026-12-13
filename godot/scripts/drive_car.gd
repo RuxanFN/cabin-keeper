@@ -480,7 +480,28 @@ func _catch_slide(v: float) -> void:
 		apply_central_force(-global_basis.x * lat * mass * 0.9 * clampf(over / 0.15, 0.0, 1.0) * grip)
 
 
+var _safe := Transform3D()   ## the last spot the car stood on all four wheels, upright (_net)
+var _safe_t := 0.0
+var _has_safe := false
+const FALL_M := 25.0   ## fallen this far below _safe: off the world's edge or through a hole, put back
+## Off the edge of the world or through a hole: the car is put back where it last stood, stopped.
+func _net(dt: float) -> void:
+	if freeze:   # sinking in the lake (lake_sink.gd)
+		return
+	_safe_t -= dt
+	if _safe_t <= 0.0 and _grounded > 0.9 and global_basis.y.y > 0.9:
+		_safe_t = 0.5
+		_safe = global_transform
+		_has_safe = true
+	if _has_safe and linear_velocity.y < -10.0 and global_position.y < _safe.origin.y - FALL_M:   # falling, not put somewhere lower by a script
+		global_transform = _safe.translated(Vector3.UP * 0.6)
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
+		reset_physics_interpolation()
+
+
 func _physics_process(dt: float) -> void:
+	_net(dt)
 	var v := forward_speed()
 	if driving and _engine_on > 0.0:
 		GameState.g["carFuel"] = maxf(FUEL_LOW, fuel() - absf(v) * dt * FUEL_PER_M)

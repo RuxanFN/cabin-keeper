@@ -86,6 +86,47 @@ static func _body(mi: MeshInstance3D, shape: Shape3D, at := Vector3.ZERO) -> voi
 	mi.add_child(body)
 
 
+## A heightmap collider for a big terrain laid out on a regular grid (the road's far terrain, build_road.py GR): Jolt takes
+## a heightmap that size at no cost, where the trimesh cost the main thread ~40 ms going in. Cells the mesh has no vertex
+## for sit LOW below its lowest point, under whatever ground covers them. The mesh's local y must be up.
+static func heightmap(mi: MeshInstance3D, gr: float, low := 30.0) -> void:
+	var key := "height %s %d %.2f" % [mi.mesh.get_aabb(), _indices(mi.mesh), gr]
+	_lock.lock()
+	if _baked.is_empty() and ResourceLoader.exists(BAKED):
+		_baked = load(BAKED).get_meta("shapes")
+	var hs: HeightMapShape3D = _baked.get(key)
+	_lock.unlock()
+	var ab := mi.mesh.get_aabb()
+	var nx := int(roundf(ab.size.x / gr)) + 1
+	var nz := int(roundf(ab.size.z / gr)) + 1
+	if hs == null:
+		misses += 1
+		var floor_y := (ab.position.y - low) / gr
+		var h := PackedFloat32Array()
+		h.resize(nx * nz)
+		h.fill(floor_y)
+		for si in mi.mesh.get_surface_count():
+			for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+				var ix := int(roundf((v.x - ab.position.x) / gr))
+				var iz := int(roundf((v.z - ab.position.z) / gr))
+				h[iz * nx + ix] = v.y / gr
+		hs = HeightMapShape3D.new()
+		hs.map_width = nx
+		hs.map_depth = nz
+		hs.map_data = h
+	_lock.lock()
+	_used[key] = hs
+	_lock.unlock()
+	var body := StaticBody3D.new()
+	body.name = String(mi.name) + "_col"
+	var cs := CollisionShape3D.new()
+	cs.shape = hs
+	cs.scale = Vector3.ONE * gr   # uniform: Jolt scales a heightmap only evenly
+	cs.position = Vector3(ab.position.x + (nx - 1) * gr * 0.5, 0.0, ab.position.z + (nz - 1) * gr * 0.5)   # a heightmap is centred on its node
+	body.add_child(cs)
+	mi.add_child(body)
+
+
 ## How many indices the mesh draws (its vertices where it has none), without reading it back.
 static func _indices(m: Mesh) -> int:
 	var n := 0

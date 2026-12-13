@@ -510,9 +510,36 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if not cw is String or cw != "":
 				_fail(cw if cw is String else "town life: the crowd check stopped on a script error")
 				return
+			var far_bad := _far_ground_wrong()
+			if far_bad != "":
+				_fail(far_bad)
+				return
 			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f mph), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 2.23694, _worst_up, _worst_ms, _worst_at])
 			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
 			get_tree().quit(0)
+
+
+## The road's far terrain (past build_road.py NEAR, 26 m off the road) is solid too: 60 m off each side of the road, every
+## 40 m along it, a ray down finds ground where the terrain is drawn.
+func _far_ground_wrong() -> String:
+	var space := road.get_world_3d().direct_space_state
+	var far := road.find_child("Road_terrainfar", true, false) as MeshInstance3D
+	if far == null:
+		return "far ground: no Road_terrainfar"
+	var ab := far.global_transform * far.get_aabb()
+	var n := 0
+	for i in range(0, road.path.size() - 1, 40):
+		var a: Vector3 = road.to_global(road.path[i])
+		var side := (road.to_global(road.path[i + 1]) - a).cross(Vector3.UP).normalized()
+		for sgn in [-1.0, 1.0]:
+			var p: Vector3 = a + side * 60.0 * sgn
+			if not ab.has_point(Vector3(p.x, ab.get_center().y, p.z)):
+				continue
+			var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, ab.end.y + 5.0, p.z), Vector3(p.x, ab.position.y - 5.0, p.z))
+			if space.intersect_ray(q).is_empty():
+				return "far ground: nothing to stand on 60 m off the road at %s" % p
+			n += 1
+	return "" if n > 4 else "far ground: only %d spots probed" % n
 
 
 ## --pass --check: parked on the saddle's turnaround, the keeper must stand on its ground; the hut, the summit cross and the
