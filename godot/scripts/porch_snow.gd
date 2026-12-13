@@ -33,6 +33,23 @@ var _last_area := "porch"
 var _bite_t := -10.0         ## when the last bite cleared ground (the bar stays up 1.6 s after)
 var _rng := RandomNumberGenerator.new()
 
+## 2.0 shovelling feel (Kevin, 2026-12-12): the blade's load shows how deep the bite was and weighs the lift, the shovelful
+## flies off as a real clump and lands on a bank beside the porch or path, thin bites scrape the bare boards (a damp patch
+## shows where), cut edges stand up with a little lip, and ALL CLEAR sweeps a shimmer down the porch and path.
+const BANKS := {"pathW": [1.05, 1.8, 5.2, 10.75], "pathE": [2.9, 3.65, 5.2, 10.75], "porchW": [-2.75, 1.05, 5.1, 5.85], "porchE": [3.65, 4.75, 5.1, 5.85]}
+const BANK_STEP := 0.075     ## metres between bank vertices
+const BANK_CAP := 0.42       ## how tall a bank gets, softly
+const BANK_SIGMA := 0.26     ## how wide one shovelful spreads
+const CLUMP_G := 9.0
+const LIP_R := 1.35          ## the lip ring around a bite, in blade radii squared
+const LIP_MAX := 1.2         ## a lip stands up to 20% over the snow's full height
+var banks: Dictionary = {}   ## name: {x0, x1, z0, z1, nx, nz, acc: PackedFloat32Array, mi, dirty}
+var _clumps: Array = []      ## [{node, p, v, t, T, vol}]
+var _glint: GPUParticles3D
+var _sweep := -1.0           ## ALL CLEAR shimmer: 0..1 along porch then path, -1 idle
+var _dip_on := false
+var _last_moved := 0.0
+
 
 func _ready() -> void:
 	add_to_group("snow")
@@ -51,6 +68,9 @@ func _ready() -> void:
 		_make_cell(2.35, z, 1.1, 0.95, 0.0, "path")
 		z += 0.95
 	_build_puff()
+	_build_glint()
+	for k in BANKS:
+		_make_bank(k)
 	var home := Control.new()   # the bar's resting place; the HUD borrows it into the HOLD prompt (hud.gd show_prompt)
 	home.visible = false
 	home.name = "ShovelBarHome"
@@ -135,6 +155,7 @@ func _make_cell(x: float, z: float, w: float, d: float, y0: float, area: String)
 	mi.position = Vector3(x, y0 + 0.004, z)
 	mi.visible = false
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.layers = Fire.SNOW_LAYER   # off layer 1, so the damp-board decal under a bite does not grey the snow around it
 	add_child(mi)
 	c["mi"] = mi
 	var tris := PackedInt32Array()
@@ -247,6 +268,13 @@ func save_snow() -> void:
 			s += "0123456789abcdefghijklmnopqrstuvwxyz"[k]
 		out.append(s)
 	GameState.g["snow"] = out
+	var bk := {}
+	for k in banks:   # the banks, one base-36 character a vertex, 0..BANK_CAP*2 of piled snow
+		var s := ""
+		for v in banks[k].acc:
+			s += "0123456789abcdefghijklmnopqrstuvwxyz"[roundi(clampf(v / (BANK_CAP * 2.0), 0.0, 1.0) * 35.0)]
+		bk[k] = s
+	GameState.g["snowBanks"] = bk
 
 
 ## 1.0 resetSnow(): a night starts with the snow left at dawn, or porch .25 and path .45 (.1 with the path upgrade) after a
@@ -273,6 +301,7 @@ func reset_snow() -> void:
 		_fill(c, "pack", 0.0)
 		_cell_level(c)
 		c.dirty = true
+	_load_banks(keep)
 	measure_clear()
 	GameState.n["snowClear"] = clear_frac >= ALL_CLEAR
 	GameState.n["snowMs"] = null
@@ -293,6 +322,11 @@ func _process(dt: float) -> void:
 	var moved_any := false
 	for c in cells:
 		moved_any = _draw_cell(c, dt) or moved_any
+	_update_clumps(dt)
+	_update_sweep(dt)
+	for k in banks:
+		if banks[k].dirty:
+			_draw_bank(banks[k])
 
 
 ## 1.0 updateSnowCells: fresh snow settles. It drifts in unevenly (the hollows fill first) and is slow to stick to boards
@@ -314,7 +348,7 @@ func _fall(dt: float) -> void:
 			var lv: PackedFloat32Array = c.lv
 			var pack: PackedFloat32Array = c.pack
 			for i in lv.size():
-				lv[i] = minf(1.0, lv[i] + add * (1.35 - 0.7 * c.patch[i]))
+				lv[i] = maxf(lv[i], minf(1.0, lv[i] + add * (1.35 - 0.7 * c.patch[i])))   # a cut's lip (over 1) is not pulled down
 				if pack[i] > 0.0:
 					pack[i] = maxf(0.0, pack[i] - add * 3.0)   # fresh snow covers old footprints
 			c.dirty = true
@@ -414,8 +448,11 @@ func carve(x: float, z: float, yaw: float) -> float:
 			var b := dx * -fz + dz * fx
 			var r := pow(a / L, 2.0) + pow(b / W, 2.0)
 			if r > 1.0:
+				if r < LIP_R and lv[i] > SNOW_CLEAR:   # 2.0: the blade shoves a little up into the wall it leaves
+					lv[i] = minf(LIP_MAX, lv[i] + 0.1 * (1.0 - (r - 1.0) / (LIP_R - 1.0)))
+					hit = true
 				continue
-			var take := 1.0 if r < 0.7 else (1.0 - r) / 0.3
+			var take := 1.0 if r < 0.88 else (1.0 - r) / 0.12   # 2.0: a crisp wall (1.0 sloped from r .7)
 			var after := maxf(0.0, lv[i] - take)
 			if after < SNOW_CLEAR:
 				after = SNOW_BARE
@@ -438,6 +475,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 	var area: String = c.area if c != null else "path"
 	var f0: float = clear_area[area]
 	var moved := carve(at.x, at.z, yaw)
+	_last_moved = moved
 	_last_area = area
 	measure_clear()
 	var f: float = clear_area[area]
@@ -477,6 +515,7 @@ func shovel_at(at: Vector3, yaw: float) -> float:
 		bar.bump(0.0, "All clear")
 		_note("ALL CLEAR! The porch and path are shovelled" + (": guests will rate the inn higher" if first else ". Spotless again"))
 		Quests.event("clear")
+		_all_clear_fx()
 	return moved + f - f0
 
 
@@ -548,8 +587,21 @@ func start_scoop() -> void:
 	if not _scoop.is_empty():
 		return
 	_scoop = {"t": 0.0, "at": scoop_aim(), "dug": false, "tossed": false}
+	_scoop["load"] = load_at(_scoop.at) if _scoop.at != null else 0.5
 	var deep := lvl_at(_scoop.at.x, _scoop.at.z) if _scoop.at != null else 1.0
 	Sfx.play("shovel_rec", null, 1.0 if deep > 0.6 else 0.75)   # a scoop from Christian's recording: the bite, the scrape and the throw
+
+
+## 2.0: how full the blade comes up, 0 (a dusting) to 1 (a heavy shovelful): the mean snow height under the blade.
+func load_at(at: Vector3) -> float:
+	var sum := 0.0
+	var k := 0
+	for of in [[0.0, 0.0], [-0.3, 0.0], [0.3, 0.0], [0.0, 0.25], [0.0, -0.25]]:
+		var c: Variant = cell_at(at.x + of[0], at.z + of[1])
+		if c != null:
+			sum += vis_h(c, _index(c, at.x + of[0], at.z + of[1]))
+		k += 1
+	return clampf(sum / k / 0.2, 0.0, 1.0)
 
 
 ## 1.0 updateScoop: dig at .14, toss at .42, done at .8 (scaled by SCOOP_PACE).
@@ -560,9 +612,12 @@ func _update_scoop(dt: float) -> void:
 		if hands:
 			hands.scoop = {}
 		return
-	_scoop.t += dt * SCOOP_PACE
+	var heavy: float = _scoop.load
+	var lifting: bool = _scoop.t > 0.14 and _scoop.t < 0.46
+	_scoop.t += dt * SCOOP_PACE * (lerpf(1.15, 0.72, heavy) if lifting else 1.0)   # 2.0: a full blade comes up slower, a dusting flicks
 	if hands:
-		hands.scoop = {"t": _scoop.t}
+		hands.scoop = {"t": _scoop.t, "load": heavy}
+	_dip(sin(PI * clampf((_scoop.t - 0.14) / 0.36, 0.0, 1.0)) * heavy)
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if not _scoop.dug and _scoop.t > 0.14:
 		_scoop.dug = true
@@ -570,15 +625,22 @@ func _update_scoop(dt: float) -> void:
 			_snow_puff(Vector3(_scoop.at.x, 0.1, _scoop.at.z), 6 + roundi(lvl_at(_scoop.at.x, _scoop.at.z) * 10.0))
 	if not _scoop.tossed and _scoop.t > 0.42:
 		_scoop.tossed = true
+		_last_moved = 0.0
+		var bite = null
 		if p and _scoop.at != null:
-			shovel_at(_scoop.at, p.rotation.y)
+			bite = _scoop.at
 		elif p:   # no aim point: an even scoop of the cell the keeper stands in
 			var q := to_local(p.global_position)
-			var c: Variant = cell_at(q.x, q.z)
-			if c != null:
-				shovel_at(Vector3(q.x, 0, q.z), p.rotation.y)
+			if cell_at(q.x, q.z) != null:
+				bite = Vector3(q.x, 0, q.z)
+		if bite != null:
+			shovel_at(bite, p.rotation.y)
+			if _last_moved > 0.001:
+				_throw(bite, p, _last_moved)
+				_scrape(bite, p.rotation.y, heavy)
 	if _scoop.t > 0.8:
 		_scoop = {}
+		_dip(0.0)
 		_hold_shovel()
 
 
@@ -628,3 +690,347 @@ func _snow_puff(at: Vector3, n: int) -> void:
 	_puff.amount = clampi(n, 6, 16)
 	_puff.restart()
 	_puff.emitting = true
+
+
+# ---------------------------------------------------------------- 2.0 shovelling feel
+
+## The view sinks a touch under a full blade (camera v_offset, as chopping's shake: the view itself never turns).
+func _dip(k: float) -> void:
+	var p := get_tree().get_first_node_in_group("player")
+	var cam: Camera3D = p.cam as Camera3D if p and "cam" in p else null
+	if cam == null or (k <= 0.0 and not _dip_on):
+		return
+	_dip_on = k > 0.0
+	cam.v_offset = -0.03 * k
+
+
+## Where a shovelful goes: off the side the keeper swings to (the right), onto the nearest bank beside the porch or path.
+func bank_target(at: Vector3, yaw: float) -> Vector3:
+	var rx := cos(yaw)
+	var j := _rng.randf_range(-0.18, 0.18)
+	if at.z > AREA.path[2]:   # the path: its west or east bank, whichever the swing faces (or the nearer, side-on)
+		var west := Vector3(1.425, 0, clampf(at.z + j, 5.5, 10.5))
+		var east := Vector3(3.275, 0, clampf(at.z + j, 5.5, 10.5))
+		if absf(rx) > 0.3:
+			return east if rx > 0.0 else west
+		return west if at.x < 2.35 else east
+	var x := clampf(at.x + j, -2.5, 4.5)
+	if x > 0.85 and x < 3.85:   # in front of the path mouth: off to whichever side is nearer
+		x = 0.8 if x < 2.35 else 3.9
+	return Vector3(x, 0, 5.475)
+
+
+func _clump_proto() -> Node3D:
+	if has_meta("clump"):
+		return get_meta("clump")
+	var src := Hands.clone_item("Item_snowload")   # the shovelful built in Blender for the held shovel
+	if src == null:
+		return null
+	var holder := Node3D.new()
+	holder.add_child(src)
+	var box := AABB()
+	var first := true
+	for mi in src.find_children("*", "MeshInstance3D", true, false) + ([src] if src is MeshInstance3D else []):
+		var b: AABB = (mi as MeshInstance3D).get_aabb()
+		b = _rel_to(mi, src) * b
+		box = b if first else box.merge(b)
+		first = false
+	src.position = -box.get_center()   # spin about its middle
+	var sz := maxf(box.size.x, maxf(box.size.y, box.size.z))
+	holder.set_meta("size", sz if sz > 0.001 else 0.3)
+	set_meta("clump", holder)
+	return holder
+
+
+static func _rel_to(n: Node3D, top: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var o: Node = n
+	while o and o != top:
+		t = (o as Node3D).transform * t
+		o = o.get_parent()
+	return t
+
+
+## The shovelful leaves the blade from just right of the view and arcs onto its bank.
+func _throw(bite: Vector3, p: Node3D, moved: float) -> void:
+	var proto := _clump_proto()
+	var cam: Camera3D = p.cam as Camera3D if "cam" in p else null
+	if proto == null or cam == null:
+		return
+	var from := to_local(cam.global_position + cam.global_basis.x * 0.3 - cam.global_basis.y * 0.25 - cam.global_basis.z * 0.55)
+	var to := bank_target(bite, p.rotation.y)
+	var T := 0.38 + from.distance_to(to) * 0.06
+	var g := Vector3(0, -CLUMP_G, 0)
+	var node := proto.duplicate() as Node3D
+	var vol := moved * 0.0045   # m^3: each snow vertex stands for about 6.7 cm square
+	node.scale = Vector3.ONE * clampf(0.16 + vol * 1.6, 0.14, 0.42) / float(proto.get_meta("size"))
+	node.position = from
+	add_child(node)
+	_clumps.append({"node": node, "p": from, "v": (to - from) / T - 0.5 * g * T, "t": 0.0, "T": T, "vol": vol,
+		"spin": Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-4, 4), _rng.randf_range(-6, 6))})
+
+
+func _update_clumps(dt: float) -> void:
+	for i in range(_clumps.size() - 1, -1, -1):
+		var c: Dictionary = _clumps[i]
+		c.t += dt
+		c.v += Vector3(0, -CLUMP_G, 0) * dt
+		c.p += c.v * dt
+		var node: Node3D = c.node
+		node.position = c.p
+		node.rotation += c.spin * dt
+		if c.t >= c.T:
+			var at: Vector3 = c.p
+			deposit(at.x, at.z, c.vol)
+			_snow_puff(Vector3(at.x, bank_h(at.x, at.z) + 0.05, at.z), 8 + roundi(c.vol * 60.0))
+			var inn3 := get_parent() as Node3D
+			Sfx.play("snow_thump", inn3.to_global(at) if inn3 else null, clampf(0.55 + c.vol * 3.0, 0.55, 1.0), _rng.randf_range(0.9, 1.1))
+			node.queue_free()
+			_clumps.remove_at(i)
+
+
+func _make_bank(k: String) -> void:
+	var r: Array = BANKS[k]
+	var nx := roundi((r[1] - r[0]) / BANK_STEP)
+	var nz := roundi((r[3] - r[2]) / BANK_STEP)
+	var acc := PackedFloat32Array()
+	acc.resize((nx + 1) * (nz + 1))
+	var tris := PackedInt32Array()
+	for j in nz:
+		for i in nx:
+			var p0 := j * (nx + 1) + i
+			tris.append_array([p0, p0 + 1, p0 + nx + 1, p0 + 1, p0 + nx + 2, p0 + nx + 1])
+	var mi := MeshInstance3D.new()
+	mi.name = "Bank_" + k
+	mi.mesh = ArrayMesh.new()
+	mi.material_override = _mat
+	mi.layers = Fire.SNOW_LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	banks[k] = {"x0": r[0], "x1": r[1], "z0": r[2], "z1": r[3], "nx": nx, "nz": nz, "acc": acc, "tris": tris, "mi": mi, "dirty": true}
+
+
+## A bank's shown height at a vertex: piled snow eases toward BANK_CAP, and tapers to nothing at the strip's rim.
+func _bank_vh(b: Dictionary, i: int, j: int) -> float:
+	var a: float = b.acc[j * (b.nx + 1) + i]
+	if a <= 0.0005:
+		return 0.0
+	var wx: float = lerpf(b.x0, b.x1, float(i) / b.nx)
+	var wz: float = lerpf(b.z0, b.z1, float(j) / b.nz)
+	var edge := minf(minf(wx - b.x0, b.x1 - wx), minf(wz - b.z0, b.z1 - wz))
+	var h := BANK_CAP * (1.0 - exp(-a / BANK_CAP)) * (1.0 + _wob(wx * 1.7, wz * 1.7) * 0.18)
+	return h * clampf(edge / 0.2, 0.0, 1.0)
+
+
+func bank_h(x: float, z: float) -> float:
+	for k in banks:
+		var b: Dictionary = banks[k]
+		if x >= b.x0 and x <= b.x1 and z >= b.z0 and z <= b.z1:
+			return _bank_vh(b, roundi((x - b.x0) / (b.x1 - b.x0) * b.nx), roundi((z - b.z0) / (b.z1 - b.z0) * b.nz))
+	return 0.0
+
+
+## A shovelful lands: its snow spreads in a soft heap, longer along the bank than across it.
+func deposit(x: float, z: float, vol: float) -> void:
+	for k in banks:
+		var b: Dictionary = banks[k]
+		if x < b.x0 - 0.6 or x > b.x1 + 0.6 or z < b.z0 - 0.6 or z > b.z1 + 0.6:
+			continue
+		var along_x: bool = (b.x1 - b.x0) > (b.z1 - b.z0)
+		var sa := BANK_SIGMA * 1.5
+		var sc := BANK_SIGMA
+		var amp := vol / (PI * sa * sc) * 2.4   # thrown snow lands loose and fluffed up, two to three times the room it took packed
+		var acc: PackedFloat32Array = b.acc
+		for j in b.nz + 1:
+			for i in b.nx + 1:
+				var dx: float = lerpf(b.x0, b.x1, float(i) / b.nx) - x
+				var dz: float = lerpf(b.z0, b.z1, float(j) / b.nz) - z
+				var r := pow(dx / (sa if along_x else sc), 2.0) + pow(dz / (sc if along_x else sa), 2.0)
+				if r < 9.0:
+					var idx: int = j * (b.nx + 1) + i
+					if _blocked(x + dx, z + dz):   # the chopping block, the telescope, the sign, a crate: no snow inside them
+						acc[idx] = 0.0
+					else:
+						acc[idx] = minf(BANK_CAP * 2.0, acc[idx] + amp * exp(-r))
+		b.dirty = true
+
+
+## Something solid stands here above the yard snow (props, posts, the deck's edge): a ray down from head height hits it.
+## Bodies that move (the keeper, guests) do not count.
+func _blocked(x: float, z: float) -> bool:
+	var inn3 := get_parent() as Node3D
+	if inn3 == null or not is_inside_tree():
+		return false
+	var space := get_world_3d().direct_space_state
+	var top := inn3.to_global(Vector3(x, 2.0, z))
+	var q := PhysicsRayQueryParameters3D.create(top, inn3.to_global(Vector3(x, -0.3, z)))
+	for i in 4:
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			return false
+		if hit.collider is CharacterBody3D or hit.collider is RigidBody3D:
+			q.exclude = q.exclude + [hit.rid]
+			continue
+		return inn3.to_local(hit.position).y > 0.02
+	return false
+
+
+func _draw_bank(b: Dictionary) -> void:
+	b.dirty = false
+	var nx: int = b.nx
+	var nz: int = b.nz
+	var count := (nx + 1) * (nz + 1)
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var hs := PackedFloat32Array()
+	verts.resize(count)
+	cols.resize(count)
+	hs.resize(count)
+	var any := false
+	for j in nz + 1:
+		for i in nx + 1:
+			var idx := j * (nx + 1) + i
+			var h := _bank_vh(b, i, j)
+			any = any or h > 0.02
+			var wx: float = lerpf(b.x0, b.x1, float(i) / nx)
+			var wz: float = lerpf(b.z0, b.z1, float(j) / nz)
+			hs[idx] = h
+			verts[idx] = Vector3(wx, h - 0.09, wz)   # the foot sinks into the yard snow (its surface is about y -0.06 here)
+			cols[idx] = SNOW_THIN.lerp(SNOW_DEEP, clampf(h * 6.0, 0.0, 1.0))
+	var norms := PackedVector3Array()
+	norms.resize(count)
+	for j in nz + 1:
+		for i in nx + 1:
+			var idx := j * (nx + 1) + i
+			var hl := hs[idx - 1] if i > 0 else hs[idx]
+			var hr := hs[idx + 1] if i < nx else hs[idx]
+			var hu := hs[idx - (nx + 1)] if j > 0 else hs[idx]
+			var hd := hs[idx + (nx + 1)] if j < nz else hs[idx]
+			norms[idx] = Vector3((hl - hr) / (BANK_STEP * 2.0), 1.0, (hu - hd) / (BANK_STEP * 2.0)).normalized()
+	var mesh: ArrayMesh = b.mi.mesh
+	mesh.clear_surfaces()
+	b.mi.visible = any
+	if not any:
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = b.tris
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+## The banks stay from night to night (G.snowBanks); a blizzard buries them into the yard.
+func _load_banks(keep: bool) -> void:
+	var saved = GameState.g.get("snowBanks")
+	for k in banks:
+		var b: Dictionary = banks[k]
+		var acc: PackedFloat32Array = b.acc
+		acc.fill(0.0)
+		if keep and saved is Dictionary and str(saved.get(k, "")).length() == acc.size():
+			var s: String = saved[k]
+			for i in s.length():
+				acc[i] = "0123456789abcdefghijklmnopqrstuvwxyz".find(s[i]) / 35.0 * BANK_CAP * 2.0
+		b.dirty = true
+
+
+## A thin bite drags the blade over the bare boards (or path stones): a rasp, and a damp patch that fades.
+func _scrape(at: Vector3, yaw: float, heavy: float) -> void:
+	var inn3 := get_parent() as Node3D
+	var porch: bool = at.z < AREA.path[2]
+	if heavy < 0.55:
+		Sfx.play("shovel_scrape", inn3.to_global(at) if inn3 else null, lerpf(0.9, 0.5, heavy), (1.0 if porch else 1.25) * _rng.randf_range(0.94, 1.06))
+	var d := Decal.new()
+	d.texture_albedo = _damp_tex()
+	d.size = Vector3(1.15, 0.3, 0.85)
+	d.cull_mask = 1   # the boards and stones, not the snow around the bite (Fire.SNOW_LAYER)
+	d.upper_fade = 0.2
+	d.lower_fade = 0.2
+	d.position = Vector3(at.x, 0.075 if porch else 0.0, at.z)
+	d.rotation.y = yaw
+	d.modulate = Color(1, 1, 1, 0.75)
+	add_child(d)
+	var tw := d.create_tween()
+	tw.tween_interval(0.6)
+	tw.tween_property(d, "modulate:a", 0.0, 2.6)
+	tw.tween_callback(d.queue_free)
+
+
+func _damp_tex() -> Texture2D:
+	if has_meta("damp"):
+		return get_meta("damp")
+	var g := Gradient.new()
+	g.set_color(0, Color(0.13, 0.08, 0.05, 0.55))
+	g.set_color(1, Color(0.13, 0.08, 0.05, 0.0))
+	g.add_point(0.6, Color(0.13, 0.08, 0.05, 0.4))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 64
+	t.height = 64
+	set_meta("damp", t)
+	return t
+
+
+# ---------------------------------------------------------------- ALL CLEAR
+
+func _build_glint() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	var q := QuadMesh.new()
+	q.size = Vector2(0.035, 0.035)
+	q.material = mat
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.93, 0.75, 1.0))
+	ramp.set_color(1, Color(1.0, 0.85, 0.6, 0.0))
+	var rt := GradientTexture1D.new()
+	rt.gradient = ramp
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(0.55, 0.02, 0.55)
+	pm.direction = Vector3.UP
+	pm.spread = 25.0
+	pm.initial_velocity_min = 0.15
+	pm.initial_velocity_max = 0.5
+	pm.gravity = Vector3(0, 0.1, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.4
+	pm.color_ramp = rt
+	_glint = GPUParticles3D.new()
+	_glint.name = "ClearGlint"
+	_glint.amount = 90
+	_glint.lifetime = 1.3
+	_glint.local_coords = false
+	_glint.process_material = pm
+	_glint.draw_pass_1 = q
+	_glint.emitting = false
+	add_child(_glint)
+
+
+## ALL CLEAR: a shimmer runs along the porch and down the path, the cat goes to sit by the door, the porch lamp warms (sky.gd).
+func _all_clear_fx() -> void:
+	_sweep = 0.0
+	_glint.emitting = true
+	var cat := get_tree().get_first_node_in_group("cat")
+	if cat and cat.has_method("admire_porch"):
+		cat.admire_porch()
+
+
+func _update_sweep(dt: float) -> void:
+	if _sweep < 0.0:
+		return
+	_sweep += dt / 2.2
+	var k := minf(_sweep, 1.0)
+	# along the porch, west to east, then from the path's mouth down to the gate
+	var at := Vector3(lerpf(-2.0, 4.1, k / 0.5), 0.12, 4.4) if k < 0.5 else Vector3(2.35, 0.05, lerpf(5.6, 10.8, (k - 0.5) / 0.5))
+	_glint.position = at
+	if _sweep >= 1.0:
+		_glint.emitting = false
+		_sweep = -1.0
