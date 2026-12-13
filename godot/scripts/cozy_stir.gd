@@ -42,6 +42,17 @@ const FOOD := {
 }
 
 
+var _ang: Array = []      ## each piece's angle round the pot, easing after the stir (inner ones keep up, outer ones lag)
+var _bph: Array = []      ## each bubble's phase last frame, to catch the pop
+var _wake: Array = []     ## ripples the spoon leaves: {x, y, t}
+var _wake_t := 0.0
+var _nw := 0.0            ## the needle, on a spring
+var _nv := 0.0
+var _q := -1              ## stars last frame, to pop a new one
+var _star_t := 9.0
+var _last := Vector2.ZERO ## the spoon last frame
+
+
 func _soup_ramp(col: Color) -> Array:
 	return [col.darkened(0.55), col.darkened(0.32), col.darkened(0.12), col, col.lightened(0.12)]
 
@@ -206,19 +217,33 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: in
 					rect(rx, ry, 3, 2 if m < 18 else 1, Color(c, 0.95 - m * 0.03))
 	if solid.is_empty():
 		solid = ["oats"]
-	for i in 8:   # the pieces ride the swirl and bob
-		var ang := sw * (1.2 - (i % 3) * 0.25) + i * 0.8
-		var rr := 12.0 + (i % 3) * 14.0
-		var bob := sin(t * 2.2 + i * 1.3)
-		_food(solid[i % solid.size()], int(CX + cos(ang) * rr * 1.45), int(CY + 2 + sin(ang) * rr + bob * 0.8), col)
-	for i in (7 if boil else 3):   # bubbles: grow, then pop into four dots
+	var speed: float = float(S.w) if not S.is_empty() else 0.0
+	if _ang.size() != 8:
+		_ang.resize(8)
+		for i in 8:
+			_ang[i] = sw * (1.2 - (i % 3) * 0.25) + i * 0.8
+	for i in 8:   # the pieces ride the swirl, lagging behind it, flung a little outward by a fast stir, bobbing
+		var want := sw * (1.2 - (i % 3) * 0.25) + i * 0.8
+		_ang[i] = lerp_angle(_ang[i], want, 1.0 - exp(-dt * (7.0 - (i % 3) * 2.2)))
+		var rr := 12.0 + (i % 3) * 14.0 + minf(speed, 2.5) * 2.2
+		var bob := sin(t * 2.2 + i * 1.3) + sin(t * 5.1 + i) * 0.4 * minf(speed, 1.0)
+		_food(solid[i % solid.size()], int(CX + cos(_ang[i]) * rr * 1.45), int(CY + 2 + sin(_ang[i]) * rr + bob * 0.9), col)
+	if _bph.size() != 7:
+		_bph.resize(7)
+		_bph.fill(0.0)
+	for i in (7 if boil else 3):   # bubbles: grow, wobble, then pop with a splash of droplets
 		var ph := fposmod(t * (1.6 if boil else 0.7) + i * 0.37, 1.0)
 		var a := i * 2.4 + floorf(t * 0.7 + i * 0.37) * 1.7
 		var bx := CX + cos(a) * 34
 		var by := CY + 2 + sin(a) * 21
+		if _bph[i] < 0.8 and ph >= 0.8:
+			for d in 4:
+				emit(bx, by - 2, randf_range(-26, 26), randf_range(-46, -22), col.lightened(0.35), 0.45, 220.0, 1, by + 2)
+		_bph[i] = ph
 		if ph < 0.8:
 			var br := 1.0 + ph * 4.0
-			ring(bx, by, br + 1, br + 1, 1.1, Color(col.lightened(0.5), 0.85))
+			var wob := sin(t * 18.0 + i) * 0.4 * ph
+			ring(bx, by, br + 1 + wob, br + 1 - wob, 1.1, Color(col.lightened(0.5), 0.85))
 			px(int(bx - br * 0.5), int(by - br * 0.5), P.white)
 		else:
 			var k := (ph - 0.8) / 0.2
@@ -228,6 +253,29 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: in
 	var lr: float = minf(1.0, Vector2(S.cx, S.cy).length() / 26.0) if not S.is_empty() else 0.55
 	var lx := CX + cos(la) * lr * 52
 	var ly := CY + 2 + sin(la) * lr * 34
+	var here := Vector2(lx, ly)
+	var mv := (here - _last).length()
+	_wake_t += dt
+	if mv > 0.6 and _wake_t > 0.07:   # the spoon leaves ripples behind it
+		_wake_t = 0.0
+		_wake.append({"x": lx, "y": ly + 2, "t": 0.0})
+	if mv > 2.5 and randf() < 0.25:   # and flicks a drop now and then on a fast stir
+		emit(lx, ly - 2, randf_range(-30, 30), randf_range(-60, -30), col.lightened(0.3), 0.5, 240.0, 1, ly + 4)
+	_last = here
+	var keep := []
+	for w in _wake:
+		w.t += dt
+		if w.t < 0.7:
+			keep.append(w)
+			var r: float = 4.0 + w.t * 18.0
+			ring(w.x, w.y, r, r * 0.66, 1.0, Color(col.lightened(0.4), 0.5 * (1.0 - w.t / 0.7)))
+	_wake = keep
+	if speed > 0.2:   # the broth sloshes up the far side of a fast stir
+		for i in 20:
+			var a := la + PI - 0.5 + i * 0.05
+			px(int(CX + cos(a) * SRX * 0.93), int(CY + 2 + sin(a) * SRY * 0.9), Color(col.lightened(0.5), minf(1.0, speed / 2.0) * 0.7))
+			if i % 2 == 0:
+				px(int(CX + cos(a) * SRX * 0.88), int(CY + 2 + sin(a) * SRY * 0.85), Color(P.white, minf(1.0, speed / 2.0) * 0.4))
 	line(lx + 3, ly + 4, 186, 12, Color(P.ink, 0.22), 5)   # its shadow on the soup and rim
 	ell(lx + 3, ly + 4, 9, 6, Color(P.ink, 0.25))
 	_spoon(Vector2(lx, ly), Vector2(188, 8), col, t)
@@ -258,8 +306,11 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: in
 				if int(y + t * 30.0) % 14 == 0:
 					c = P.white
 			px(x, y, c)
+	var sp := spring(_nw, _nv, speed, dt)   # the needle swings to the reading and settles with a wobble
+	_nw = sp[0]
+	_nv = sp[1]
 	if not S.is_empty():   # the needle: a little heart pointing in from the left
-		var ny := int(toY.call(S.w))
+		var ny := int(toY.call(_nw))
 		sprite(GX - 13, ny - 4, [".ooo.ooo.", "oaabobaao", "oabaaaaao", "oaaaaaaco", ".oaaaaco.", "..oaaco..", "...oco...", "....o...."], {"o": P.ink, "a": P.rose, "b": P.blush, "c": P.red})
 		px(GX - 11, ny - 2, P.white)
 		rect(GX + 2, ny, 11, 1, P.white)
@@ -269,5 +320,19 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: in
 			var fl := int(fposmod(t * 8.0 + i * 1.3, 3.0))
 			var fx0 := GX + 2 + i * 5
 			sprite(fx0, GY + GH + 4 - fl, [".o.", "oao", "oao", "obo", ".o."], {"o": P.red, "a": P.orange, "b": P.gold})
+	jitter = 0.6 if boil else 0.0   # a boiling pot rattles
+	if _q >= 0 and q > _q:   # a new star pops in with sparks
+		_star_t = 0.0
+		sparks(9 + (q - 1) * 15 + 6, 14, 10, 50.0, [P.gold, P.white])
+		_punch = 0.0
+		_punch_amp = 0.03
+	_q = q
+	_star_t += dt
 	stars(9, 8, q, 3)
+	if _star_t < 0.5 and q > 0:
+		var sx := 9 + (q - 1) * 15 + 6
+		var k := _star_t / 0.5
+		for i in 4:
+			var a := k * 3.0 + i * TAU / 4.0
+			twinkle(int(sx + cos(a) * (6 + k * 6)), int(14 + sin(a) * (6 + k * 6)), 1, Color(P.white, 1.0 - k))
 	draw_fx(dt)

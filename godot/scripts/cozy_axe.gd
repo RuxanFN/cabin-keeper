@@ -185,6 +185,31 @@ func _axe_fast(bx: float, by: float, ca: float, sa: float, lift: float, alpha: f
 	img.blend_rect(_axe_cache[q], Rect2i(0, 0, W, H), Vector2i(roundi(off.x), roundi(off.y)))
 
 
+## The blade lands: the burst, then wood chips and bark flying off and bouncing on the end grain, sawdust drifting up,
+## a knock through the pad, and on a perfect a puff of snow off the block.
+func _hit(x: float, y: float, g: String, birch: bool) -> void:
+	burst(x, y, g)
+	if g == "miss":   # it glances: a few sparks off the steel
+		for i in 4:
+			emit(x, y - 4, randf_range(-50, 50), randf_range(-70, -30), P.gold, 0.3, 200.0, 1)
+		bump = 1.0
+		return
+	var wood := BGRAIN if birch else GRAIN
+	var bark := BIRCH if birch else BARK
+	for i in (16 if g == "perfect" else 10):
+		var side := -1.0 if i % 2 else 1.0
+		var c: Color = bark[2 + i % 2] if i % 5 == 4 else wood[2 + i % 3]
+		emit(x + side * randf_range(1, 4), y - 2, side * randf_range(25, 85), randf_range(-150, -70), c, randf_range(0.7, 1.1), 420.0, 2 if randf() < 0.4 else 1, y + randf_range(6, 22))
+	for i in 4:
+		emit(x + randf_range(-8, 8), y - 4, randf_range(-10, 10), randf_range(-22, -10), Color(wood[4], 0.6), 0.8, -6.0, 1, INF, "puff")
+	bump = 3.0 if g == "perfect" else 2.0
+	if g == "perfect":
+		var sb := p(56, 62)
+		for i in 5:
+			var sx := sb.x + randf_range(-70, 70)
+			emit(sx, sb.y + 20, randf_range(-14, 14), randf_range(-26, -10), Color(P.snow, 0.45), 0.5, 20.0, 1, INF, "puff")
+
+
 func paint(dt: float, art: PadArt, S: Dictionary, A: Dictionary, T: Dictionary, log_kind, radii: Array, streak: int, t: float) -> void:
 	var birch: bool = log_kind == "birch"
 	var Wd = S.sw
@@ -206,15 +231,21 @@ func paint(dt: float, art: PadArt, S: Dictionary, A: Dictionary, T: Dictionary, 
 		ell(tp.x, tp.y, rp * PadArt.AX_K * K + 1, rp * PadArt.AX_KY * K + 1, Color(Color("c8901e"), fade))
 		ell(tp.x, tp.y, rp * PadArt.AX_K * K, rp * PadArt.AX_KY * K, Color(P.gold, fade))
 		ell(tp.x - 2, tp.y - 1, rp * PadArt.AX_K * K * 0.4, rp * PadArt.AX_KY * K * 0.4, Color(P.cream, fade))
-		twinkle(int(tp.x) + int(rp * 1.6), int(tp.y) - int(rp * 0.8), 2 if pulse > 0.5 else 1, Color(P.white, fade))
+		for i in 2:   # two sparkles circling the sweet spot
+			var oa := t * 2.2 + i * PI
+			twinkle(int(tp.x + cos(oa) * (rp * 2.6 + 4)), int(tp.y + sin(oa) * (rp * 1.5 + 3)), 2 if int(t * 5.0 + i) % 2 else 1, Color(P.white if i else P.gold, fade))
 	var D = S.draw
 	if D != null:
 		var ca := cos(T.a)
 		var sa := sin(T.a)
-		if Wd != null and hit_t == null and D.l < 6.0:   # a smear on the fast part of the fall
-			_axe(D.x, D.y, ca, sa, D.l + 5, 0.18, true)
-			_axe(D.x, D.y, ca, sa, D.l + 2.5, 0.32, true)
-		_axe_fast(D.x, D.y, ca, sa, D.l, D.a)
+		if Wd != null and hit_t == null and D.l < 7.0:   # a smear trailing the fast part of the fall
+			for i in 4:
+				_axe(D.x, D.y, ca, sa, D.l + 2.0 + i * 2.6, 0.34 - i * 0.07, true)
+		var shake := Vector2.ZERO
+		if not A.is_empty() and A.t > 2.5:   # tired arms: the blade trembles more the longer you hold it up
+			var a := minf(1.2, (A.t - 2.5) * 0.6)
+			shake = Vector2(randf_range(-a, a), randf_range(-a, a) * 0.5)
+		_axe_fast(D.x + shake.x, D.y + shake.y, ca, sa, D.l, D.a)
 		if hit_t != null and hit_t < 0.07:
 			var q := p(D.x, D.y)
 			twinkle(int(q.x), int(q.y) - 2, 4, P.gold)
@@ -225,11 +256,18 @@ func paint(dt: float, art: PadArt, S: Dictionary, A: Dictionary, T: Dictionary, 
 		var g := "perfect" if f.c == "#FFD86B" else ("good" if f.c == "#BFE3A8" else ("miss" if f.c == "#F2A7A2" else ""))
 		if g != "" and not f.get("cozy", false):
 			f["cozy"] = true
-			burst(f.x * K, f.y * K, g)
+			_hit(f.x * K, f.y * K, g, birch)
 	if not A.is_empty() and A.t > 3.0:   # your arms are getting tired
 		rect(12, H - 12, int((A.t - 3.0) / 1.5 * 60.0), 4, P.rose)
 	if streak > 0:
 		stars(8, 7, mini(10, streak), mini(10, streak))
+	for i in 7:   # snow drifting down past the block
+		var sx := fposmod(i * 53.0 + t * 8.0 + sin(t * 0.8 + i * 1.3) * 7.0, W)
+		var sy := fposmod(i * 41.0 + t * (18.0 if i % 3 == 0 else 10.0), H)
+		if i % 3 == 0:
+			twinkle(int(sx), int(sy), 1, Color(P.white, 0.75))
+		else:
+			px(int(sx), int(sy), Color(P.white, 0.55))
 	draw_fx(dt)
 
 
@@ -258,9 +296,7 @@ func present_split(ci: CanvasItem, dt: float, art: PadArt, label: String, lh: fl
 	shown = true
 	draw_fx(dt)
 	var out := present(ci, dt, label, lh)
-	var lay := PadFrame.layout(ci.get_viewport_rect().size, lh)
-	var sz := Vector2(PadFrame.W, PadFrame.H) * float(lay.k)
 	var m := Color(1, 1, 1, art.opacity)
 	for tex in art.split_layers():
-		ci.draw_texture_rect(tex, Rect2(lay.o, sz), false, m)
+		ci.draw_texture_rect(tex, last_rect, false, m)
 	return out
