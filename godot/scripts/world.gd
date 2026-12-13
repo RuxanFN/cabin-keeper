@@ -365,7 +365,7 @@ func _physics_process(dt: float) -> void:
 		Input.action_press("back")      # the lane's hairpins: crawl down (the pass's: climb them steadily)
 	elif total - s < 45.0 and v > 3.5:
 		Input.action_press("back")      # roll in slowly
-	elif total - s >= 45.0 or v < 3.0 or (s > _lane_s and v < 3.6):
+	elif (total - s >= 45.0 and v < 14.0) or v < 3.0 or (s > _lane_s and v < 3.6):   # 14 m/s, the old top speed: the car does 60 mph now, the bends do not
 		Input.action_press("forward")
 	var lat := _lat0 * (1.0 - smoothstep(2.0, 14.0, s)) + _lat1 * smoothstep(total - 30.0, total - 8.0, s)
 	var j := mini(path.size() - 1, i + (2 if s > _lane_s + 25.0 else int(LOOK_AHEAD / 2.0)))   # the lane's hairpins: aim closer
@@ -448,7 +448,7 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if not cw is String or cw != "":
 				_fail(cw if cw is String else "town life: the crowd check stopped on a script error")
 				return
-			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f km/h), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 3.6, _worst_up, _worst_ms, _worst_at])
+			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f mph), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 2.23694, _worst_up, _worst_ms, _worst_at])
 			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
 			get_tree().quit(0)
 

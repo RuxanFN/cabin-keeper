@@ -71,3 +71,12 @@ office's two garlands are 20k-triangle trimeshes. Simpler collision meshes in Bl
 remove the last spikes. Spikes at 100-120 m and 260 m along the road (40-50 ms) are not explained yet.
 Tried and reverted: a separate render thread (`buffer_update` errors, no gain), physics on its own thread (scripts query the
 space in `_process`), warming shaders and shapes ahead (no gain).
+
+## Town life, 2026-12-13 (RTX 4080 SUPER, windowed, `-- --inn --qa-town x --perf-town`)
+The keeper on Main Street at 5 PM, 16 townsfolk out (8 crowd, regulars, clerks). Mean frame ms, two runs each:
+town life on 13.3-22.6 before, 8.2-10.0 after; with town life off 6.6-7.8. Draw calls did not change (about 3,700).
+Cause: every Guest body keeps all of people.gltf's outfit variants hidden (each hat, hair, coat, costume): about 1,280
+nodes a person, so each walker moved per frame pushed transforms through all of them (the crowd's `_physics_process` alone
+was 3-7 ms). `Guest.prune()` frees the hidden parts right after `build()` for the town's bodies (crowd, regulars,
+clerks): about 96 nodes a person. Not for inn guests or visitors, whose costumes go on after build. `--perf-town` also
+prints the frame with each town-life loop switched off in turn; what is left (about 1.5-2.5 ms) is spread across them.

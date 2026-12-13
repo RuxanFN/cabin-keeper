@@ -215,4 +215,14 @@ func _car_paint_on(d: Decor, g: Dictionary) -> String:
 	if d.view_of("car")[0].distance_to(d.car().global_position) > 8.0:
 		return "the car paint's camera view is not by the car"
 	d.pick("car", "ada")
+	var tk := d.car().find_child("CarTrinkets", false, false) as CarTrinkets   # the dash trinket (car_trinkets.gd)
+	if tk == null:
+		return "the keeper's car has no dash trinkets node"
+	for id in ["moose", "globe", "owl"]:
+		said = d.pick("cardash", id)
+		if tk.shown != id or not tk._items[id].visible:
+			return "picking the %s for the dash said '%s' and shows '%s'" % [id, said, tk.shown]
+	d.pick("cardash", "ada")
+	if tk.shown != "ada" or tk._items.values().any(func(o): return o.visible):
+		return "the bare dash still shows a trinket"
 	return ""

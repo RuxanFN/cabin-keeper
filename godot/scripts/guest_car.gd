@@ -8,7 +8,7 @@ extends AnimatableBody3D
 ## behind them. On the way it slows for the bends and the turn, stops short of anyone in its way (the keeper on foot, the
 ## wagon, a guest walking, another car still moving), toots once if kept waiting, and if kept waiting too long it parks
 ## where it stands. The car stays in its slot all night; the next night's guests clear it away (Driveway.clear_cars).
-## Model: the town's wagon (scenes/car.tscn, build_town.py Town_car): DoorL / DoorR hinge on their front edge, DoorHoleL/R
+## Model: one of the four other-people's cars (scenes/car.tscn, npc_car_model.gd, build_npc_cars.py): DoorL / DoorR hinge on their front edge, DoorHoleL/R
 ## is the dark opening behind each door. Its own car.gd street drive is replaced by this script.
 
 signal parked(car: GuestCar)

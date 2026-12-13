@@ -168,6 +168,14 @@ func build() -> void:
 	face = Faces.new(self)
 
 
+## For bodies whose outfit never changes after build (the town's): free the hidden variants (every other hat, hair, coat,
+## costume), about 1,100 of a person's 1,280 nodes, so moving the body each frame moves only what shows.
+func prune() -> void:
+	for n in person.find_children("*", "Node3D", true, false):
+		if is_instance_valid(n) and not n.visible and n != mouth:
+			n.free()
+
+
 func _n(name: String) -> Node3D:
 	return person.find_child(name, true, false) as Node3D
 
