@@ -493,7 +493,8 @@ func _animate_shovel() -> void:
 		var s2: float = scoop.get("t", 0.0)
 		lump.visible = not scoop.is_empty() and s2 > 0.13 and s2 < 0.43
 		var f := clampf((s2 - 0.13) / 0.05, 0.0, 1.0) * clampf((0.43 - s2) / 0.04, 0.0, 1.0)
-		lump.scale = Vector3.ONE * (0.35 + 0.65 * f)
+		var full := lerpf(0.5, 1.25, float(scoop.get("load", 0.7)))   # 2.0: a deep bite heaps the blade, a dusting barely covers it
+		lump.scale = Vector3.ONE * full * (0.35 + 0.65 * f)
 	_shovel_pose(push, dip, lift, sw, twist)
 
 

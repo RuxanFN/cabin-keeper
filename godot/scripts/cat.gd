@@ -393,6 +393,14 @@ func go_to_point(p: Vector3, d: Dictionary, sp := .75) -> void:
 	max_sp = sp
 
 
+## 2.0 (porch_snow.gd's ALL CLEAR): she pads to the mat by the door and sits looking out at the clean porch.
+func admire_porch() -> void:
+	if carried or not is_visible_in_tree():
+		return
+	go_to("mat")
+	toast(cat_name() + " pads to the door to admire the clean porch.")
+
+
 func follow() -> void:
 	path = plan(Vector3(position.x, 0, position.z)).slice(0, 1) if position.y > .2 else []
 	spot = "player"

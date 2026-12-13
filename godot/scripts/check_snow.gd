@@ -1,7 +1,8 @@
 extends Node
 ## `--check` for port PR 5's snow: fresh levels, snow falls, the shovel carves a bite out, a shovelled strip stays bare, clearing
 ## the path and porch pays out ALL CLEAR once, `G.snow` round-trips and a blizzard buries it again, and the keeper's own dig
-## (look down, the scoop) takes snow. The snow lives in a yard of its own, off to the side. Returns "" or why it failed.
+## (look down, the scoop) takes snow and lands it on a bank; the blade's load, the throw's side, a cut's lip, the banks'
+## save and ALL CLEAR's shimmer (2.0 shovelling feel). The snow lives in a yard of its own, off to the side. Returns "" or why it failed.
 
 
 func run(host: Node, player: Node3D) -> String:
@@ -37,6 +38,18 @@ func run(host: Node, player: Node3D) -> String:
 		return "a bite left level %.2f (was %.2f), moved %.3f" % [lvl_of(ps, 2.35, 7.5), lvl, moved]
 	if not ps.cell_at(2.35, 7.5).mi.visible:
 		return "the cell with snow left in it was hidden"
+	# 2.0 shovelling feel: the blade's load follows the depth, the throw goes to the swing side, a cut leaves a lip
+	if ps.load_at(Vector3(2.35, 0, 9.0)) <= ps.load_at(Vector3(2.35, 0, 7.5)) + 0.05:
+		return "blade load: fresh %.2f vs dug %.2f" % [ps.load_at(Vector3(2.35, 0, 9.0)), ps.load_at(Vector3(2.35, 0, 7.5))]
+	if absf(ps.bank_target(Vector3(2.35, 0, 8.0), 0.0).x - 3.275) > 0.01 or absf(ps.bank_target(Vector3(2.35, 0, 8.0), PI).x - 1.425) > 0.01:
+		return "path throws go to %s / %s" % [ps.bank_target(Vector3(2.35, 0, 8.0), 0.0), ps.bank_target(Vector3(2.35, 0, 8.0), PI)]
+	var bt: Vector3 = ps.bank_target(Vector3(2.3, 0, 4.4), 0.0)
+	if bt.z < 5.1 or (bt.x > 0.85 and bt.x < 3.85):
+		return "a porch throw lands on the path mouth or the porch: %s" % bt
+	var lip_before := lvl_of(ps, 2.35, 9.6 + 0.54)
+	ps.carve(2.35, 9.6, 0.0)
+	if lvl_of(ps, 2.35, 9.6 + 0.54) <= lip_before:
+		return "no lip beside the cut (%.3f -> %.3f)" % [lip_before, lvl_of(ps, 2.35, 9.6 + 0.54)]
 	# the keeper's own dig: stand on the path looking down, hold the shovel
 	GameState.g["hasShovel"] = true
 	GameState.n["sel"] = "shovel"
@@ -54,6 +67,10 @@ func run(host: Node, player: Node3D) -> String:
 		await get_tree().physics_frame
 	if not ps._scoop.is_empty() or ps.snowed_in() >= before - 0.0005:
 		return "the scoop took nothing (%.4f -> %.4f, scoop %s)" % [before, ps.snowed_in(), ps._scoop]
+	if not ps._clumps.is_empty() or bank_sum(ps) <= 0.0:
+		return "the shovelful did not land on a bank (%d in the air, bank %.3f)" % [ps._clumps.size(), bank_sum(ps)]
+	if absf(player.cam.v_offset) > 0.0001:
+		return "the view stayed dipped after the scoop (%.3f)" % player.cam.v_offset
 	player.cam.rotation.x = 0.0
 	# clear the path and porch
 	var coins: int = GameState.g.coins
@@ -71,6 +88,8 @@ func run(host: Node, player: Node3D) -> String:
 		x += 0.4
 	if not GameState.n.snowClear or int(GameState.g.coins) < coins + 4:
 		return "ALL CLEAR did not pay out (snowClear %s, coins %d -> %d, path %.2f porch %.2f)" % [GameState.n.snowClear, coins, GameState.g.coins, ps.clear_area.path, ps.clear_area.porch]
+	if ps._sweep < 0.0:
+		return "ALL CLEAR did not start the shimmer"
 	var paid: int = GameState.g.coins
 	ps.shovel_at(Vector3(2.35, 0, 7.5), 0.0)
 	if GameState.g.coins != paid:
@@ -84,11 +103,19 @@ func run(host: Node, player: Node3D) -> String:
 	ps.reset_snow()
 	if absf(ps.cell_at(2.35, 7.5).lv[10] - 0.6) > 0.02 or saved.size() != ps.cells.size():
 		return "saved snow came back as %.2f" % ps.cell_at(2.35, 7.5).lv[10]
+	ps.deposit(3.275, 8.0, 0.05)
+	var banked := bank_sum(ps)
+	ps.save_snow()
+	ps.reset_snow()
+	if absf(bank_sum(ps) - banked) > banked * 0.08:
+		return "the banks came back as %.3f (were %.3f)" % [bank_sum(ps), banked]
 	GameState.n["event"] = "blizzard"
 	ps.reset_snow()
 	GameState.n["event"] = ""
 	if ps.snowed_in() < 0.25 or ps.clear_frac > 0.5:
 		return "a blizzard left the snow at %.2f (clear %.2f)" % [ps.snowed_in(), ps.clear_frac]
+	if bank_sum(ps) > 0.0:
+		return "a blizzard left the banks standing"
 	far.queue_free()
 	print("snow check ok")
 	return ""
@@ -96,3 +123,11 @@ func run(host: Node, player: Node3D) -> String:
 
 func lvl_of(ps: PorchSnow, x: float, z: float) -> float:
 	return ps.lvl_at(x, z)
+
+
+func bank_sum(ps: PorchSnow) -> float:
+	var a := 0.0
+	for k in ps.banks:
+		for v in ps.banks[k].acc:
+			a += v
+	return a

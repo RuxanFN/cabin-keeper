@@ -298,6 +298,19 @@ func _ready() -> void:
 		var err: Error = load("res://scripts/static_collision.gd").bake()
 		print("colliders baked: %s" % error_string(err))
 		get_tree().quit(1 if err else 0)
+	if "--bake-town-nav" in args:   # the town's navmesh (town_nav.gd): stream the town in, bake, quit
+		var w := get_node("World") as World
+		while w.road == null:
+			await get_tree().process_frame
+		w.keep_town = true
+		w._stream(World.TOWN)
+		while w.town == null:
+			await get_tree().process_frame
+		for _k in 10:   # the shop doors swung open (DoorSwing) and every collider is in
+			await get_tree().physics_frame
+		var err := TownNav.bake(w.town, [w.road])
+		print("town nav baked: %s" % error_string(err))
+		get_tree().quit(1 if err else 0)
 
 
 ## The yard from Blender (build_inn_yard.py): terrain with drifts; past the fence the plowed driveway, bay and berms.
