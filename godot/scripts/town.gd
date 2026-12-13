@@ -10,6 +10,7 @@ extends Node3D
 
 const LAYOUT := "res://data/town_layout.json"
 const LAMP := preload("res://scenes/lamp.tscn")
+const LAMP_SCRIPT := preload("res://scripts/lamp.gd")
 const SIGNAL := preload("res://scenes/signal.tscn")
 const WATER := preload("res://shaders/town_water.gdshader")
 
@@ -73,6 +74,20 @@ func _dress() -> void:
 		var lamp := LAMP.instantiate()
 		lamp.transform = Transform3D(Basis(Vector3.UP, float(l.yaw)), Vector3(float(l.x), 0.15, float(l.z)))
 		add_child(lamp)
+	for e in find_children("BridgeLight_*", "", true, false):   # the covered bridge's string lights (town_map.py): the lamps' warm light, on at dusk
+		var bl := Node3D.new()
+		var model := Node3D.new()
+		model.name = "Model"
+		bl.add_child(model)
+		var o := OmniLight3D.new()
+		o.name = "Light"
+		o.light_color = Color(1, 0.8, 0.55)
+		o.light_energy = 0.9
+		o.omni_range = 6.0
+		o.omni_attenuation = 1.4
+		bl.add_child(o)
+		bl.set_script(LAMP_SCRIPT)
+		e.add_child(bl)
 	for l in layout.get("signals", []):   # the traffic lights where Main Street meets the square (traffic_signal.gd)
 		var sg := SIGNAL.instantiate()
 		sg.group = int(l.group)
@@ -141,7 +156,7 @@ func _trees() -> void:
 	Pines.plant(woods, spots, func(_xf): return true)
 	var src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var tree := MeshInstance3D.new()   # the square's big pine
-	tree.mesh = Pines.dress((src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
+	tree.mesh = Pines.look("Tree_pine1", (src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree.scale = Vector3.ONE * 1.6
 	$SquareTree.add_child(tree)
 	src.free()

@@ -71,6 +71,15 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"nwcorner": [Vector3(50.0, 2.4, -22), Vector3(49, 0, -33)],
 	"eastjoin": [Vector3(83, 2.2, -11), Vector3(77, 0, -18.5)],
 	"fallsjoin": [Vector3(42, 2.4, -33), Vector3(49, 0, -42)],
+	"walk_a": [Vector3(47, 2.2, -2), Vector3(44, 0, -9)],    # sidewalk spots the audit flagged (gaps, stretch)
+	"walk_b": [Vector3(55, 2.2, -1), Vector3(52, 0, -6)],
+	"walk_c": [Vector3(46, 2.4, -20), Vector3(49, 0, -26)],
+	"walk_d": [Vector3(92, 2.4, -19), Vector3(88, 0, -25)],
+	"lamps": [Vector3(30, 1.8, 7), Vector3(38, 4.5, -2)],     # Main Street's lamps
+	"lamp_close": [Vector3(31, 5.0, 8), Vector3(26.2, 6.2, 3.0)],
+	"bridge_in": [Vector3(31.5, 1.7, -40.6), Vector3(41, 2.6, -41)],   # inside the covered bridge: the string lights
+	"shore": [Vector3(66, 2.6, -3), Vector3(84, 1.0, 12)],    # Shore Lane off Lake Lane, to the ice cream parlour
+	"shore_air": [Vector3(74, 40, -8), Vector3(80, 0, 12)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
 const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own space (build_road.py), eyes 1.7 m over the ground
@@ -103,6 +112,11 @@ const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own
 	"spur_a_join": [Vector2(22, 150), Vector2(26, 160)],
 	"spur_b_aerial": [Vector2(50, 345), Vector2(66, 385)],
 	"spur_c_aerial": [Vector2(5, 320), Vector2(30, 345)],
+	"porch_w": [Vector2(-3.0, 7.8), Vector2(-3.7, 4.3)],     # the snow by the porch's west end (snow.gdshader's ring cut-out)
+	"porch_w2": [Vector2(-1.0, 7.2), Vector2(-4.0, 4.6)],
+	"bay_aerial": [Vector2(6.5, 4), Vector2(7.5, 18)],      # the old bay: no pad, no lines, no signpost
+	"creek": [Vector2(-2, 282), Vector2(30, 294)],          # the frozen creek under the bridge, filled
+	"creek_aerial": [Vector2(-14, 270), Vector2(10, 293)],
 }
 const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own space (front wall at z 0, inside toward -z)
 	"inn_front": ["Inn", Vector3(-4.0, 2.4, 11.5), Vector3(0.0, 4.0, -4.5)],
@@ -126,6 +140,14 @@ const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own s
 	"gas_in3": ["Gas", Vector3(2.0, 1.65, -4.1), Vector3(-3.0, 1.2, -1.8)],
 	"gas_in4": ["Gas", Vector3(-3.4, 1.65, -3.9), Vector3(1.5, 1.2, -1.2)],
 	"gas_door": ["Gas", Vector3(0.4, 1.65, 3.6), Vector3(0.0, 1.3, -2.0)],
+	"gas_wall": ["Gas", Vector3(-0.5, 1.65, -2.2), Vector3(3.9, 1.9, -4.4)],   # the side walls' cream finish, the wainscot
+	"gas_wall2": ["Gas", Vector3(0.5, 1.65, -2.2), Vector3(-3.9, 1.9, -4.4)],
+	"ice_front": ["IceCream", Vector3(1.5, 1.7, 9.5), Vector3(0, 2.6, -2.0)],
+	"ice_air": ["IceCream", Vector3(9, 8, 12), Vector3(0, 3.0, -3.0)],
+	"ice_in": ["IceCream", Vector3(0.2, 1.65, -0.9), Vector3(0, 1.4, -6.5)],
+	"ice_in2": ["IceCream", Vector3(-3.8, 1.65, -1.2), Vector3(1.5, 1.2, -5.6)],
+	"ice_in3": ["IceCream", Vector3(3.6, 1.65, -3.4), Vector3(-3, 1.6, -2.0)],
+	"ice_counter": ["IceCream", Vector3(-1.0, 1.4, -3.4), Vector3(1.0, 1.0, -5.6)],
 	"gro_aisle": ["Grocery", Vector3(-2.8, 1.6, -1.0), Vector3(-2.6, 1.0, -4.4)],
 	"gro_cooler": ["Grocery", Vector3(2.0, 1.6, -1.2), Vector3(3.4, 1.1, -3.4)],
 	"gro_behind": ["Grocery", Vector3(-2.8, 1.7, -6.6), Vector3(1.5, 1.2, -5.2)],

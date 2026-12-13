@@ -35,6 +35,12 @@ const STOCK := {
 		{"id": "slush", "name": "Cherry slush", "price": 1, "drink": "slush", "line": "Brain freeze in a snowstorm. Worth it."},
 		{"id": "snacks", "name": "Bag of road snacks", "price": 4, "stock": 1},
 	],
+	"icecream": [   # The Scoop on Shore Lane: a cone or a sundae eaten at the counter, a pint to go fills the pantry
+		{"id": "cone", "name": "Soft-serve cone", "price": 2, "drink": "cone", "line": "Ice cream in a snowstorm. No regrets."},
+		{"id": "sundae", "name": "Hot fudge sundae", "price": 4, "drink": "sundae", "line": "Hot fudge, cold hands. Perfect."},
+		{"id": "shake", "name": "Maple milkshake", "price": 3, "drink": "shake", "line": "Thick enough to stand a spoon in. Tastes like the trees out front."},
+		{"id": "pint", "name": "Pint to take home", "price": 5, "stock": 1},
+	],
 	"records": [
 		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
 	],
@@ -51,7 +57,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
+@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "icecream" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
 ## Town life PR 2: a shop with a TownFolk clerk keeps TownPlaces' hours. Its clerk greets you at the counter before the
@@ -151,7 +157,7 @@ func prompt_for(player: Node3D) -> String:
 		return "E: look at the upgrades" if _board() else ""
 	if kind == "post":
 		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
-	if kind == "diner" or kind == "cafe" or kind == "bakery":
+	if kind == "diner" or kind == "cafe" or kind == "bakery" or kind == "icecream":
 		return "E: order at the counter"
 	if kind == "library":
 		return "E: ask at the desk"

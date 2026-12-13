@@ -424,42 +424,41 @@ put(blob('RoofSnow', [{'co': (x + a, -.3 + b, 1.5), 'r': .3, 'size': (1.6, 2.2, 
 put(blob('HoodSnow', [{'co': (x + a, 1.45, .92), 'r': .22, 'size': (2.0, 1.4, .25)} for a in (-.4, .4)], SNOW, res=.04, ratio=.5), car)
 empty('DriverOut', (x + 1.4, .1, 0), car)   # curb side, so they never walk through the car
 
-# ---------------------------------------------------------------- the street lamp
-x = 60
-lp = item('Town_lamp', x)
+# ---------------------------------------------------------------- the street lamps (Christian, 2026-12-12: the small-town
+# streetlight in his reference photo): a tall wooden utility pole, darker with creosote at its foot, a galvanised arm bolted on
+# with a strap bracket and a brace, sweeping up and out to a small cobra-head with a flat glass lens ("LampGlass", lit by
+# lamp.gd) and a photocell on top, snow on the head, the arm and the pole's top. The arm reaches +Y (Godot -Z, toward the road);
+# "LampLight" marks the lens. Town_lamp lines the town's walks, Town_streetlight (taller) the mountain road.
 IRON, LGLASS = mat('LampIron', 0x2A2826, .5), mat('LampGlass', 0xFFE6A8, .2)
-put(cone('LampBase', .16, .11, .35, (x, 0, .175), IRON, verts=8), lp)
-put(cone('LampPost', .06, .045, 3.0, (x, 0, 1.85), IRON, verts=8), lp)
-put(box('LampArm', (.05, .5, .05), (x, .22, 3.3), IRON), lp)
-put(cone('LampHood', .02, .26, .2, (x, .45, 3.24), IRON, verts=8), lp)
-put(ico('LampBulb', .12, (x, .45, 3.05), LGLASS, sub=2), lp)
-put(blob('LampSnow', [{'co': (x, .45, 3.36), 'r': .14, 'size': (1.4, 1.4, .4)}], SNOW, res=.02, ratio=.5), lp)
-empty('LampLight', (x, .45, 3.0), lp)
-
-# ---------------------------------------------------------------- the road's streetlight: a full-size highway light
-# An 8 m galvanised pole on a concrete footing, a davit arm curving out 2.7 m over the lane (+Y, Godot -Z) and a cobra-head
-# luminaire with a flat glass lens underneath ("LampGlass", lit by lamp.gd) and a photocell on top. "LampLight" marks the lens.
-x = 80
-sl = item('Town_streetlight', x)
-STEEL, CONC = mat('PoleSteel', 0x8C9296, .45), mat('Footing', 0x8E8A84, .9)
-HEAD, SGLASS = mat('HeadGrey', 0x6E7378, .5), LGLASS   # one LampGlass: a second mat() of that name would become LampGlass.001
-put(box('PoleFooting', (.5, .5, .5), (x, 0, 0), CONC, bevel=.03), sl)
-put(turned('PoleBase', (x, 0, .24), (x, 0, .5), [(0, .17), (.35, .16), (.5, .13), (1, .12)], STEEL, seg=10), sl)
-put(turned('Pole', (x, 0, .45), (x, 0, 7.75), [(0, .12), (1, .07)], STEEL, seg=10), sl)
-put(ico('PoleCap', .075, (x, 0, 7.75), STEEL, sub=1), sl)
-arc = [(0, 7.5), (.18, 7.95), (.6, 8.25), (1.25, 8.4), (2.0, 8.45), (2.55, 8.45)]   # (out, up): leaves the pole, curves to level
-for k in range(len(arc) - 1):
-    (y0, z0), (y1, z1) = arc[k], arc[k + 1]
-    r0, r1 = .062 - k * .004, .058 - k * .004
-    put(turned('Arm%d' % k, (x, y0, z0), (x, y1, z1), [(-.03, r0), (1.03, r1)], STEEL, seg=8), sl)
-hy, hz = 2.95, 8.4
-put(ico('LampHead', 1, (x, hy, hz), HEAD, scale=(.21, .5, .1), sub=2), sl)
-put(ico('LampHeadNeck', 1, (x, hy - .48, hz + .02), HEAD, scale=(.09, .12, .07), sub=1), sl)
-put(ico('LampBulb', 1, (x, hy + .04, hz - .065), SGLASS, scale=(.16, .36, .045), sub=2), sl)
-put(cone('Photocell', .035, .03, .05, (x, hy - .25, hz + .11), HEAD, verts=8), sl)
-put(blob('LampSnow', [{'co': (x, hy, hz + .085), 'r': .14, 'size': (1.3, 3.0, .45)}], SNOW, res=.02, ratio=.5), sl)
-put(blob('ArmSnow', [{'co': (x, 1.6, 8.47), 'r': .07, 'size': (.9, 6.0, .5)}], SNOW, res=.02, ratio=.5), sl)
-empty('LampLight', (x, hy + .04, hz - .12), sl)
+WOOD, CREO = mat('PoleWood', 0x6E5841, .85), mat('PoleCreosote', 0x3E3128, .8)
+STEEL, HEAD = mat('PoleSteel', 0x9AA0A4, .4), mat('HeadGrey', 0x6E7378, .5)
+def util_lamp(name, x, H, out, hz):
+    g = item(name, x)
+    put(turned('Pole', (x, 0, -.1), (x, 0, H), [(0, .135), (.12, .128), (1, .09)], WOOD, seg=12), g)
+    put(turned('PoleFoot', (x, 0, -.1), (x, 0, 1.1), [(0, .14), (1, .132)], CREO, seg=12), g)
+    put(cone('PoleTop', .095, .05, .08, (x, 0, H + .04), CREO, verts=12), g)
+    put(blob('PoleTopSnow', [{'co': (x, 0, H + .09), 'r': .09, 'size': (1.3, 1.3, .45)}], SNOW, res=.015, ratio=.5), g)
+    for zz in (hz - .78, hz - .2):   # the bracket's two straps round the pole, bolted through
+        put(turned('Strap', (x, 0, zz - .03), (x, 0, zz + .03), [(0, .1 + .012 * (1 - (zz - hz + .78) / H)), (1, .1)], STEEL, seg=12), g)
+    put(box('Bracket', (.1, .04, .72), (x, .11, hz - .49), STEEL, bevel=.01), g)
+    for zz in (hz - .78, hz - .2): put(cone('Bolt', .018, .018, .05, (x, .14, zz), STEEL, verts=6, rot=(math.pi / 2, 0, 0)), g)
+    arc = [(.12, hz - .25), (.4, hz - .02), (.85, hz + .14), (1.4, hz + .19), (out - .3, hz + .16)]   # (out, up): sweeps up, then level
+    for k in range(len(arc) - 1):
+        (y0, z0), (y1, z1) = arc[k], arc[k + 1]
+        r0 = .042 - k * .003
+        put(turned('Arm%d' % k, (x, y0, z0), (x, y1, z1), [(-.04, r0), (1.04, r0 - .003)], STEEL, seg=8), g)
+    put(turned('Brace', (x, .12, hz - .72), (x, .75, hz + .1), [(0, .016), (1, .016)], STEEL, seg=6), g)
+    hy, hh = out, hz + .1
+    put(ico('LampHead', 1, (x, hy, hh), HEAD, scale=(.17, .42, .085), sub=2), g)
+    put(ico('LampHeadNeck', 1, (x, hy - .4, hh + .01), HEAD, scale=(.07, .1, .06), sub=1), g)
+    put(ico('LampBulb', 1, (x, hy + .04, hh - .055), LGLASS, scale=(.13, .3, .04), sub=2), g)
+    put(cone('Photocell', .03, .026, .05, (x, hy - .2, hh + .09), HEAD, verts=8), g)
+    put(blob('LampSnow', [{'co': (x, hy, hh + .07), 'r': .12, 'size': (1.2, 2.8, .45)}], SNOW, res=.02, ratio=.5), g)
+    put(blob('ArmSnow', [{'co': (x, (.85 + out - .3) / 2, hz + .23), 'r': .05, 'size': (.9, 7.0, .5)}], SNOW, res=.015, ratio=.5), g)
+    empty('LampLight', (x, hy + .04, hh - .1), g)
+    return g
+lp = util_lamp('Town_lamp', 60, 7.2, 2.0, 6.85)        # lamp.tscn's SpotLight3D sits at its LampLight: (0, 6.85, -2.04)
+sl = util_lamp('Town_streetlight', 80, 8.6, 2.95, 8.3)  # streetlight.tscn's: (0, 8.3, -2.99)
 
 # ---------------------------------------------------------------- the shop
 from mathutils import Euler
