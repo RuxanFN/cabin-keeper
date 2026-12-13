@@ -238,7 +238,7 @@ func _parts_run(rider: Node3D) -> String:
 	if hud2:
 		var bars: HudBars = hud2._car_bars
 		var fuel_word: String = bars._rows.fuel.word.text
-		if not hud2.drive_chase or bars.modulate.a < 0.9 or hud2._foot[0].modulate.a > 0.1 or not hud2._chase_keys.visible or fuel_word == "" or not bars._rows.speed.word.text.ends_with("km/h"):
+		if not hud2.drive_chase or bars.modulate.a < 0.9 or hud2._foot[0].modulate.a > 0.1 or not hud2._chase_keys.visible or fuel_word == "" or not bars._rows.speed.word.text.ends_with("mph"):
 			return "the chase view did not show the car HUD (fuel '%s', alpha %.2f)" % [fuel_word, bars.modulate.a]
 		var args := OS.get_cmdline_user_args()
 		if "--car-hud-shot" in args:   # dev: `--road --check --car-hud-shot <png>` (not headless) saves the chase view with its HUD
