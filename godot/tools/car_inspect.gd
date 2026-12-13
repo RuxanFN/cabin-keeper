@@ -27,6 +27,14 @@ const VIEWS := {
 	"hip": [Vector3(0.3, 1.0, 0.0), Vector3(-0.25, 0.7, 0.2), 60.0],
 	"hip2": [Vector3(0.05, 1.3, 0.75), Vector3(-0.2, 0.65, 0.1), 60.0],
 	"floor_back": [Vector3(0.0, 1.2, 0.6), Vector3(0.0, 0.42, 1.3), 75.0],
+	# the cockpit extras (`--extras` puts them all in): the thermos, Biscuit, the dash trinket, the tape deck
+	"x_thermos": [Vector3(-0.2, 0.95, 0.45), Vector3(0.0, 0.66, 0.27), 50.0],
+	"x_cat": [Vector3(0.05, 1.3, 1.25), Vector3(0.36, 0.7, 0.3), 55.0],
+	"x_cat_side": [Vector3(-0.05, 1.0, -0.05), Vector3(0.36, 0.72, 0.35), 60.0],
+	"x_trinket": [Vector3(-0.36, 1.27, 0.36), Vector3(0.16, 1.07, -0.36), 40.0],
+	"x_trinket_close": [Vector3(0.05, 1.12, -0.1), Vector3(0.16, 1.07, -0.36), 45.0],
+	"x_tape": [Vector3(0.3, 0.8, 0.05), Vector3(0.12, 0.685, -0.2), 45.0],
+	"x_driver": [Vector3(-0.36, 1.27, 0.36), Vector3(0.0, 0.85, -0.6), 72.0],
 }
 var _cam: Camera3D
 var _sheet: Image
@@ -38,11 +46,25 @@ func _ready() -> void:
 		c.visible = false
 	await get_tree().create_timer(3.0).timeout
 	var car: VehicleBody3D = get_tree().get_first_node_in_group("player_car")
+	var xa := OS.get_cmdline_user_args()
+	if "--extras" in xa:   # the thermos full, Biscuit aboard, a trinket on the dash, the mixtape in the deck (never saved: the tool quits)
+		GameState.g.thermos = 4
+		GameState.g.carCat = true
+		GameState.g.gifts.tapes = true
+		car.trinkets.show_id(xa[xa.find("--extras") + 1] if xa.find("--extras") + 1 < xa.size() and not xa[xa.find("--extras") + 1].begins_with("--") else "moose")
 	var pl: Node3D = get_tree().get_first_node_in_group("player")
 	pl.global_position = car.to_global(Vector3(-1.6, 0.15, 0.55))
 	await get_tree().physics_frame
 	car.interact(pl)
 	await get_tree().create_timer(3.0).timeout
+	if "--sip" in xa:   # the driver's own view, mid-sip from the thermos, then quit
+		car.thermos.sip()
+		for at in [0.4, 0.9, 1.4, 2.1]:
+			await get_tree().create_timer(at - (car.thermos.t if car.thermos.t > 0.0 else 0.0)).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join("sip_%.1f.png" % at))
+		get_tree().quit()
+		return
 	if "--no-driver" in OS.get_cmdline_user_args():
 		car.cockpit.set_shown(false)
 	_cam = Camera3D.new()

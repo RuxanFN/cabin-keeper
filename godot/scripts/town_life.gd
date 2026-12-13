@@ -63,6 +63,7 @@ var _lit := {}             ## house -> true while someone's home
 var _glass := {}           ## house -> MeshInstance3D
 var _seats := {}           ## sit place -> [hips (town space), seat height above the ground, 0 if no seat]
 var _t := 0.0
+var warmed := false       ## every look's bare body is built (_warm; world.gd settled waits for it)
 
 
 func _ready() -> void:
@@ -70,6 +71,25 @@ func _ready() -> void:
 	add_child(crowd)
 	for f in TownFolk.everyone():
 		_folk[f.key] = f
+	_warm.call_deferred()
+
+
+## Every townsperson's and crowd outfit's body built once, about 12 ms of them a frame, while the town loads hidden (world.gd): spawning one
+## on the street then only copies it (Guest.build).
+func _warm() -> void:
+	var t0 := Time.get_ticks_usec()
+	for look in _folk.values().map(func(f): return f.look) + TownFolk.OUTFITS:
+		if not is_inside_tree():
+			return
+		Guest.warm(look)
+		if Time.get_ticks_usec() - t0 > 12000:
+			await get_tree().process_frame
+			t0 = Time.get_ticks_usec()
+	warmed = true
+
+
+func _exit_tree() -> void:
+	Guest.drop_bare()
 
 
 ## The walk between two places, in town space (a clerk's starts at their shop door: TownFolk.walk_from).
@@ -218,7 +238,7 @@ func _spawn(key: String, w: Dictionary) -> void:
 	var b := Guest.new()
 	b.data = {"look": f.look, "key": key, "name": f.name, "role": f.role}
 	add_child(b)
-	b.build()
+	b.build(true)
 	b.remove_from_group("guests")
 	b.add_to_group("townfolk")
 	b.add_to_group("walkers")   # shop doors open for them, and their breath shows outdoors (Breath)

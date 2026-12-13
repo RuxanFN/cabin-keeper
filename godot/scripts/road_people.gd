@@ -272,14 +272,11 @@ func _hill_mesh() -> void:
 
 func _person(look: Dictionary, kid: bool) -> Dictionary:
 	var p: Node3D = PERSON.instantiate()
+	p.person = p.get_node("Model/Person")   # dressed and pruned off the tree (npc.gd): only what shows joins it
+	p.dress(look, look.get("extra", []), true)
 	add_child(p)
 	p.set_physics_process(false)   # npc.gd's walk would pull the legs straight again
-	p.dress(look)
 	var per: Node3D = p.person
-	for x in look.get("extra", []):
-		var n = per.find_child(x, true, false) as Node3D
-		if n:
-			n.visible = true
 	if kid:
 		p.scale = Vector3.ONE * KID
 	return {"root": p, "kid": kid, "legs": [per.get_node("LegL"), per.get_node("LegR")], "knees": [per.get_node("LegL/KneeL"), per.get_node("LegR/KneeR")],

@@ -43,6 +43,7 @@ const STOCK := {
 	],
 	"records": [
 		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
+		{"id": "tapes", "name": "Winter mixtape for the car", "price": 20, "gift": "tapes"},   # car_radio.gd: the tape deck
 	],
 	"library": [   # free: read on the spot (hud._buy's "drink" path), the keeper says a line
 		{"id": "read", "name": "Read a chapter by the window", "price": 0, "drink": "read", "line": "A chapter of an old mountain mystery. The snow can wait."},

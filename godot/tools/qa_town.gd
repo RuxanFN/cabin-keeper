@@ -202,6 +202,10 @@ func run() -> void:
 			get_tree().quit(1)
 			return
 		await get_tree().process_frame
+	if "--perf-town" in OS.get_cmdline_user_args():
+		await _perf_town(w)
+		get_tree().quit(0)
+		return
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):   # the HUD, tutorial card and the hands' overlay
 		c.visible = false
 	var cam := Camera3D.new()
@@ -610,3 +614,45 @@ func _talk_views(life: TownLife, keeper: Node3D, cam: Camera3D) -> void:
 	GameState.g.townMet = met
 	GameState.g.townMetDay = met_day
 	cam.current = true
+
+
+## `-- --inn --qa-town x --perf-town`: the keeper on Main Street at 5 PM looking down it, then mean frame ms and draw calls
+## with town life on, the crowd off, and all town life off (its bodies freed), to see what the townsfolk cost.
+func _perf_town(w: World) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var life := w.town.get_node("Life") as TownLife
+	var keeper := get_tree().get_first_node_in_group("player") as CharacterBody3D
+	NightClock.hold = 17.0
+	keeper.global_position = w.town.to_global(Vector3(26, 1.0, 3))
+	keeper.rotation.y = atan2(-1.0, 0.0)   # looking east along Main Street, toward the square
+	await get_tree().create_timer(12.0).timeout
+	for step in ["life on", "crowd phys off", "crowd proc off", "life phys off", "life proc off", "hidden", "life off"]:
+		match step:
+			"crowd phys off": life.crowd.set_physics_process(false)
+			"crowd proc off": life.crowd.set_process(false)
+			"life phys off": life.set_physics_process(false)
+			"life proc off": life.set_process(false)
+			"hidden":
+				for n in get_tree().get_nodes_in_group("townfolk"):
+					n.visible = false
+			"life off":
+				life.crowd.enable(false)
+				for k in life.bodies.keys():
+					life._free(k, "perf")
+		await get_tree().create_timer(2.0).timeout
+		var bodies := get_tree().get_nodes_in_group("townfolk").size()
+		var ms: float = await _frames(240)
+		print("PERF town %-10s %6.2f ms  draw calls %5d  townfolk %d  nodes %d" % [step, ms,
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), bodies, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
+
+
+func _frames(n: int) -> float:
+	var sum := 0.0
+	var last := Time.get_ticks_usec()
+	for i in n:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		sum += (now - last) / 1000.0
+		last = now
+	return sum / n

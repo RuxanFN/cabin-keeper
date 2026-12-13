@@ -8,6 +8,7 @@ extends Node3D
 ## API for the cooking and cocoa PRs: `receive(kind, dish)` (see below). Everything else is driven by Guests.
 
 const D := preload("res://data/guests_data.gd")
+const PEOPLE := preload("res://assets/models/people.gltf")   ## kept loaded: a `load` once nothing held it read it from disk again
 const HAND_OFF := Vector3(0, -0.255, 0.05)
 const APPROACH_S := 14.0                      ## guests set off this early so they knock on time
 const DRIVE_S := 56.0                         ## ...or this early by car (GuestCar: up the road, park, out, up the lane)
@@ -120,6 +121,7 @@ var jaw: Node3D = null     ## the nutcracker's wooden jaw (NutJaw): it talks and
 var jaw_y := 0.0
 var lap_fwd := 0.0          ## how far a costume's long skirt pushes the hands resting in the lap forward (visitors.gd COSTUMES "lap")
 var _mats := {}
+static var _bare := {}         ## str(look) -> a bare body (build(true)), kept off the tree to copy
 
 
 func _ready() -> void:
@@ -128,13 +130,23 @@ func _ready() -> void:
 
 
 ## Build the person from `look` (1.0 makePersonGLB). Colours are 1.0's hex ints.
-func build() -> void:
-	var root: Node3D = load("res://assets/models/people.gltf").instantiate()
-	person = root.get_node("Person")
-	root.remove_child(person)
-	root.free()
+## `bare`: for bodies whose outfit never changes after build (the town's): the hidden variants (every other hat, hair, coat,
+## costume), about 1,100 of a person's 1,280 nodes, are freed before the body joins the tree. Adding them all and freeing
+## them after cost a 60-90 ms frame per townsperson; and moving the body each frame moves only what shows.
+## A bare body of a look built before is a copy of that one (`_bare`): about 180 nodes, not 1,280 to build and prune.
+func build(bare := false) -> void:
+	var key := str(data.look)
+	if bare and _bare.has(key):
+		person = _bare[key].duplicate()
+	else:
+		var root: Node3D = PEOPLE.instantiate()
+		person = root.get_node("Person")
+		root.remove_child(person)
+		root.free()
+		_dress(data.look, bare)
+		if bare:
+			_bare[key] = person.duplicate()
 	add_child(person)
-	_dress(data.look)
 	var sc: float = data.look.get("scale", 1.0)
 	var w: float = data.look.get("w", 1.0)
 	var h: float = data.look.get("h", 1.0)
@@ -168,6 +180,23 @@ func build() -> void:
 	face = Faces.new(self)
 
 
+## Build a look's bare body ahead (TownLife, while the town loads hidden), so its first spawn is a copy too.
+static func warm(look: Dictionary) -> void:
+	if _bare.has(str(look)):
+		return
+	var g := Guest.new()
+	g.data = {"look": look}
+	g.build(true)
+	g.free()
+
+
+## Free the kept bare bodies (TownLife leaving with its town).
+static func drop_bare() -> void:
+	for p in _bare.values():
+		p.free()
+	_bare.clear()
+
+
 func _n(name: String) -> Node3D:
 	return person.find_child(name, true, false) as Node3D
 
@@ -176,24 +205,13 @@ static func c(v) -> Color:
 	return v if v is Color else Color.hex((int(v) << 8) | 0xFF)
 
 
-func _dress(o: Dictionary) -> void:
+## `bare`: the hidden variants are freed before the colours go on (painting all 1,095 meshes was most of a build).
+func _dress(o: Dictionary, bare := false) -> void:
 	var coat := c(o.coat)
 	var col := {"Skin": c(o.get("skin", 0xE0AC85)), "Coat": coat, "CoatDark": coat.darkened(0.28), "Trim": c(o.get("trim", 0xE2C28A)),
 		"Scarf": c(o.get("scarf", 0xC0392B)), "Hair": c(o.get("hair", 0x5A3720)), "Hat": c(o.get("hatColor", 0x8E3B35)),
 		"HatTrim": c(o.get("hatTrim", 0xF4E8D4)), "Mitt": c(o.get("mitt", 0x6B4A35)), "Pants": c(o.get("pants", 0x3B3A4A)),
 		"Boots": c(o.get("boots", 0x5A3A26)), "Cape": c(o.get("capeColor", 0x3A2E5A))}
-	for mi in person.find_children("*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			var m := mi.get_active_material(i) as BaseMaterial3D
-			if m == null:
-				continue
-			var k := m.resource_name
-			if not _mats.has(k):
-				var cl := m.duplicate() as BaseMaterial3D
-				if col.has(k):
-					cl.albedo_color = col[k]
-				_mats[k] = cl
-			mi.set_surface_override_material(i, _mats[k])
 	for n in VARIANTS + D.PERSON_HATS.values():
 		_show(n, false)
 	for n in person.find_children("Armor_*", "Node3D", true, false):
@@ -237,6 +255,22 @@ func _dress(o: Dictionary) -> void:
 			_show("ScarfTail", false)
 	if o.get("backpack", false) and style != "long":
 		_show("Backpack", true)
+	if bare:
+		for n in person.find_children("*", "Node3D", true, false):
+			if is_instance_valid(n) and not n.visible:
+				n.free()
+	for mi in person.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m == null:
+				continue
+			var k := m.resource_name
+			if not _mats.has(k):
+				var cl := m.duplicate() as BaseMaterial3D
+				if col.has(k):
+					cl.albedo_color = col[k]
+				_mats[k] = cl
+			mi.set_surface_override_material(i, _mats[k])
 
 
 func _show(n: String, on: bool) -> void:

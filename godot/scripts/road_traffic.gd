@@ -5,7 +5,7 @@ extends Node3D
 ## (hugging the edge as the keeper nears), and, by night, flashes its headlights in greeting as it passes; by day it gives a little
 ## double toot. It slows for bends and stops for the keeper's car or the keeper on foot if they block its lane, toots once
 ## if kept waiting, and goes on when the way is clear: nothing is ever hit. Honk at one and it toots back.
-## Model: the town's wagon (scenes/car.tscn, build_town.py Town_car), its paint varied per car; car.gd's street driving is not used.
+## Model: one of the four other-people's cars (scenes/car.tscn, npc_car_model.gd, build_npc_cars.py), its paint varied per car; car.gd's street driving is not used.
 
 const CAR := preload("res://scenes/car.tscn")
 const ROADSIDE := preload("res://assets/models/roadside.glb")   ## the plow's blade and beacon (build_roadside.py)
