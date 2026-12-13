@@ -67,10 +67,10 @@ const PLACES := {
 
 const SHOPS_CLOSE := 24.0   ## midnight, in sky hours
 const DINER_CLOSE := 26.0   ## 2 AM
-const OPENS := 14.0         ## the start of the afternoon (NightClock never shows a morning)
+const OPENS := NightClock.WAKE   ## right when the keeper wakes (5 AM)
 
 
-## Is a shop of `kind` open at sky hour `hour` (14-30)? The gas station never closes; "" (the general store) keeps
+## Is a shop of `kind` open at sky hour `hour` (5-30)? The gas station never closes; "" (the general store) keeps
 ## shop hours like the rest.
 static func is_open(kind: String, hour: float) -> bool:
 	if kind == "gas":

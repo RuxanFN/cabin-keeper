@@ -89,7 +89,7 @@ const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe
 	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": ""}
 
 
-## Everyone on a timetable: the regulars, and the clerks (at the counter from the start of the afternoon while their shop is
+## Everyone on a timetable: the regulars, and the clerks (at the counter from opening (wake-up) while their shop is
 ## open, then home). A clerk's `kind` is their shop.
 static func everyone() -> Array:
 	var out: Array = REGULARS.duplicate()
