@@ -21,7 +21,8 @@ var season := {}                    ## {t, kind, c, sd, fall}; empty when not se
 var stir_base := 0.0                ## where the ladle rests between stirs (1.0 MG.stirBase)
 var _t := 0.0
 var _dt := 0.0
-var art := PadArt.new()             ## 1.0's pad, drawn pixel for pixel
+var art := PadArt.new()             ## 1.0's pad, drawn pixel for pixel (now only the seasoning)
+var pad := CozyStir.new()           ## the repainted stir pad (art revamp)
 var pad_hold := 0.0                 ## the seasoning pad stays up this long after the pinch (1.0 MG.padHold)
 
 
@@ -113,7 +114,7 @@ func update_stir(dt: float) -> void:
 		if grade != "miss":
 			s.good += 1
 		stir_result.emit(grade, "fast" if w > band.y else "slow")
-		art.burst(50 + cos(a) * 32, 44 + sin(a) * 21, grade)
+		pad.burst((50 + cos(a) * 32) * 2, (44 + sin(a) * 21) * 2, grade)
 
 
 # ---------------------------------------------------------------- seasoning (1.0 startSeason, seasonPinch, finishSeason)
@@ -232,12 +233,16 @@ func _wanted() -> bool:
 func _draw() -> void:
 	if not _wanted():
 		art.hide()
+		pad.hide()
 		return
 	var n: Dictionary = GameState.n
 	var t := float(n.get("time", 0.0))
 	var col := Recipes.color(n.get("potDish"))
 	if not season.is_empty() or (stir.is_empty() and _season_held()):
+		pad.hide()
 		art.draw_season(_dt, season, col, int(n.get("seasonN", 0)), season_pos(season) if not season.is_empty() else 0.0, t)
+		_lh = art.present(self, _dt, _pad_text(), _lh)
 	else:
-		art.draw_stir(_dt, stir, stir_band(), float(n.get("boilT", 0.0)) > 0.0, col, int(n.get("potQ", 0)), t)
-	_lh = art.present(self, _dt, _pad_text(), _lh)
+		art.hide()
+		pad.draw(_dt, stir, stir_band(), float(n.get("boilT", 0.0)) > 0.0, col, int(n.get("potQ", 0)), t, n.get("potIngs", []))
+		_lh = pad.present(self, _dt, _pad_text(), _lh)
