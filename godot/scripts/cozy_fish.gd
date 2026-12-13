@@ -31,6 +31,14 @@ const LOOK := {
 }
 
 
+var _dir := 1.0           ## which way the fish faces, eased through a turn (it narrows as it swings round)
+var _prev := Vector2.INF  ## the fish last frame, for its climb or dive
+var _vy := 0.0
+var _tn := 0.5            ## the tension needle, on a spring
+var _tv := 0.0
+var _pg := 0.0            ## the catch bar, eased
+
+
 static func to_pad(x: float, y: float) -> Vector2:
 	return Vector2(x * 2.0 - 8.0, y * 2.0)
 
@@ -109,7 +117,7 @@ func _paint_base() -> void:
 
 
 ## A fish from the side, facing `dir` (+1 right), `len` 0..1 of the biggest, its tail swishing.
-func fish(kind: String, x: float, y: float, dir: float, length: float, t: float, bolt: bool) -> void:
+func fish(kind: String, x: float, y: float, dir: float, length: float, t: float, bolt: bool, tilt := 0.0) -> void:
 	var L: Dictionary = LOOK.get(kind, LOOK.perch)
 	var bl := lerpf(30.0, 58.0, clampf(length / 0.72, 0.0, 1.0))
 	var bh := bl * float(L.h)
@@ -137,7 +145,7 @@ func fish(kind: String, x: float, y: float, dir: float, length: float, t: float,
 				continue
 			for j in range(int(-hh - 0.5), int(hh + 0.5) + 1):
 				var px_ := int(hx)
-				var py := int(y + wig + j)
+				var py := int(y + wig + j + (s - 0.5) * bl * tilt)   # nose up as it climbs, down as it dives
 				if pass_ == 0:
 					px(px_, py, P.ink)
 					continue
@@ -180,7 +188,7 @@ func fish(kind: String, x: float, y: float, dir: float, length: float, t: float,
 			var span := 1.5 + k * 0.85
 			var notch := maxf(0.0, (k - tl * 0.45) * 0.9)   # the fork's cut
 			var tx := int(tail - dir * k)
-			var cy := y + tw * (0.3 + k * 0.1) + sin(sw - 1.0) * 1.5
+			var cy := y + tw * (0.3 + k * 0.1) + sin(sw - 1.0) * 1.5 - 0.5 * bl * tilt
 			for j in range(int(-span - pass_ * -1.0) - (1 - pass_), int(span) + (1 - pass_) + 1):
 				if absf(j) < notch:
 					continue
@@ -197,7 +205,7 @@ func fish(kind: String, x: float, y: float, dir: float, length: float, t: float,
 	for k in int(bl * 0.22 * sail):
 		var s := df - 0.12 + k / bl
 		var hx := int(x + dir * (s - 0.5) * bl)
-		var top := y - bh * 0.5 * pow(sin(PI * (s * 0.9 + 0.08)), 0.7)
+		var top := y - bh * 0.5 * pow(sin(PI * (s * 0.9 + 0.08)), 0.7) + (s - 0.5) * bl * tilt
 		var fh := (bh * 0.35 * sail) * sin(PI * k / (bl * 0.22 * sail))
 		for j in int(fh):
 			var c: Color = L.fin
@@ -205,18 +213,20 @@ func fish(kind: String, x: float, y: float, dir: float, length: float, t: float,
 				c = P.red
 			px(hx, int(top - j - 1), c.lerp(water, 0.2))
 		px(hx, int(top - fh - 1), P.ink)
-	var pf := Vector2(x + dir * bl * 0.18, y + bh * 0.15)
-	line(pf.x, pf.y, pf.x - dir * 5, pf.y + 3, Color(L.fin).lerp(water, 0.2), 2)
+	var pf := Vector2(x + dir * bl * 0.18, y + bh * 0.15 + 0.18 * bl * tilt)   # the pectoral fin flutters
+	var fl := sin(t * (24.0 if bolt else 10.0)) * 2.0
+	line(pf.x, pf.y, pf.x - dir * 5, pf.y + 3 + fl, Color(L.fin).lerp(water, 0.2), 2)
 	var gill := x + dir * bl * 0.24   # the gill line
 	for j in range(int(-bh * 0.32), int(bh * 0.3)):
-		px(int(gill + dir * absf(j) * 0.25), int(y + j), Color(L.back.darkened(0.3), 0.7))
-	var eye := Vector2(x + dir * bl * 0.38, y - bh * 0.1)   # the eye, with a shine, and the mouth
+		px(int(gill + dir * absf(j) * 0.25), int(y + j + 0.24 * bl * tilt), Color(L.back.darkened(0.3), 0.7))
+	var eye := Vector2(x + dir * bl * 0.38, y - bh * 0.1 + 0.38 * bl * tilt)   # the eye, with a shine, and the mouth
 	rect(int(eye.x) - 1, int(eye.y) - 1, 4, 4, P.ink)
 	rect(int(eye.x), int(eye.y), 2, 2, Color("1a1420"))
 	px(int(eye.x) + (1 if dir > 0 else 0), int(eye.y), P.white)
 	var nose := x + dir * (bl * 0.5 + 1.0)
-	px(int(nose - dir * 2.0), int(y + bh * 0.08), P.ink)
-	px(int(nose - dir * 3.0), int(y + bh * 0.08), P.ink)
+	var my := int(y + bh * 0.08 + 0.48 * bl * tilt)
+	px(int(nose - dir * 2.0), my, P.ink)
+	px(int(nose - dir * 3.0), my, P.ink)
 	if L.pat == "mottle" or L.pat == "plates":   # whiskers
 		var m := Vector2(x + dir * bl * 0.5, y + bh * 0.1)
 		line(m.x, m.y, m.x + dir * 3, m.y + 4, P.ink)
@@ -239,6 +249,11 @@ func draw(dt: float, f, bnd: Vector2, t: float) -> void:
 		var gy := HY - 30 + fposmod(i * 23.0, 60.0) + sin(t + i) * 2.0
 		if Vector2((gx - HX) / WRX, (gy - HY) / WRY).length() < 0.9:
 			rect(int(gx), int(gy), 3, 1, Color(WATER[5], 0.6))
+	for gy in range(int(HY - WRY + 6), int(HY + WRY - 4), 5):   # light wobbling on the water: a slow moving net
+		for gx in range(int(HX - WRX + 6), int(HX + WRX - 4), 4):
+			var w := sin(gx * 0.13 + t * 1.1 + sin(gy * 0.2 + t * 0.7)) * sin(gy * 0.17 - t * 0.9 + sin(gx * 0.09))
+			if w > 0.82 and Vector2((gx - HX) / WRX, (gy - HY) / WRY).length_squared() < 0.8:
+				rect(gx, gy, 2, 1, Color(WATER[5], (w - 0.82) * 3.0))
 	for i in 4:   # ripples
 		var q := fmod(t * 0.35 + i * 0.25, 1.0)
 		var a := i * 1.7
@@ -246,26 +261,49 @@ func draw(dt: float, f, bnd: Vector2, t: float) -> void:
 		ring(HX + cos(a) * 44, HY + sin(a) * 28, r, r * 0.7, 1.2, Color(WATER[5], 0.45 - q * 0.45))
 	var vx: float = f.vx
 	var fp := to_pad(f.fx, f.fy)
+	_dir = move_toward(_dir, signf(vx) if vx != 0.0 else _dir, dt * 5.0)
+	if absf(_dir) < 0.12:
+		_dir = 0.12 * signf(vx)   # never edge-on: a turn shows as the fish narrowing
+	if _prev != Vector2.INF and dt > 0.0:
+		_vy = lerpf(_vy, (fp.y - _prev.y) / dt, 1.0 - exp(-dt * 6.0))
+	_prev = fp
+	var tilt := clampf(_vy * 0.004, -0.17, 0.17)
 	var bolt: bool = f.run > 0.0
-	if bolt:   # a wake of bubbles behind a bolting fish
+	if bolt:   # a wake of bubbles and streaks behind a bolting fish
 		for i in range(1, 7):
 			var bx := fp.x - vx * i * 6.0
 			ring(bx, fp.y + sin(t * 10.0 + i) * 2.0, 2.2 - i * 0.2, 2.2 - i * 0.2, 1.0, Color(P.white, 0.7 - i * 0.1))
+		for i in 3:
+			var ly := fp.y - 6 + i * 6
+			var off := fposmod(t * 90.0 + i * 13.0, 20.0)
+			line(fp.x - vx * (26 + off), ly, fp.x - vx * (36 + off), ly, Color(WATER[5], 0.7))
 	var ph := fmod(t * 1.5, 1.0)
 	ring(fp.x, fp.y, 10 + ph * 12, (10 + ph * 12) * 0.7, 1.2, Color(WATER[5], 0.5 - ph * 0.5))
 	var kind: String = f.fish if f.fish != "" else "perch"
 	var length := float(FishData.TYPES.get(kind, {"len": 0.3}).len)
-	fish(kind, fp.x, fp.y, vx, length, t, bolt)
+	fish(kind, fp.x, fp.y, _dir, length, t, bolt, tilt)
 	var cp := to_pad(f.cx, f.cy)
 	for i in 14:   # the line from your hands at the bottom up to the rod tip, faint
 		var k := i / 14.0
 		px(int(lerpf(HX, cp.x, k)), int(lerpf(H - 4.0, cp.y, k)), Color(P.cream, 0.35))
 	var lc: Color = P.rose if is_over else (P.white if in_band else Color("a8c4d2"))
-	var mouth := fp + Vector2(vx * lerpf(30.0, 58.0, clampf(length / 0.72, 0.0, 1.0)) * 0.5, 0)
-	line(cp.x, cp.y, mouth.x, mouth.y, Color(P.ink, 0.5), 2)
-	line(cp.x, cp.y, mouth.x, mouth.y, lc)
-	ring(cp.x, cp.y, 9, 9, 2.5, P.ink)   # your rod ring: gold, red when it's too tight
-	ring(cp.x, cp.y, 8, 8, 1.6, P.red if is_over else P.gold)
+	var mouth := fp + Vector2(_dir * lerpf(30.0, 58.0, clampf(length / 0.72, 0.0, 1.0)) * 0.5, (0.5 * tilt) * lerpf(30.0, 58.0, clampf(length / 0.72, 0.0, 1.0)))
+	var tens := float(f.tension)
+	var sag := (1.0 - clampf(tens / 0.7, 0.0, 1.0)) * 16.0   # a slack line hangs, a tight one goes straight and hums
+	var hum := sin(t * 70.0) * 1.2 if is_over else 0.0
+	var nrm := (mouth - cp).orthogonal().normalized()
+	var prev := cp
+	for i in range(1, 15):
+		var k := i / 14.0
+		var q := cp.lerp(mouth, k) + Vector2(0, sag * 4.0 * k * (1.0 - k)) + nrm * hum * sin(k * PI)
+		line(prev.x + 1, prev.y + 1, q.x + 1, q.y + 1, Color(P.ink, 0.35))
+		line(prev.x, prev.y, q.x, q.y, lc)
+		prev = q
+	if is_over:
+		cp += Vector2(randf_range(-1, 1), randf_range(-1, 1)).round()   # the rod shakes in your hands
+	var pr := 8.0 + sin(t * 8.0) * 0.6
+	ring(cp.x, cp.y, pr + 1, pr + 1, 2.5, P.ink)   # your rod ring: gold, red when it's too tight
+	ring(cp.x, cp.y, pr, pr, 1.6, P.red if is_over else P.gold)
 	px(int(cp.x) - 5, int(cp.y) - 5, P.white)
 	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 		rect(int(cp.x + d.x * 11) - (1 if d.y == 0 else 0), int(cp.y + d.y * 11) - (1 if d.x == 0 else 0), 2 if d.y == 0 else 1, 2 if d.x == 0 else 1, P.cream)
@@ -274,23 +312,30 @@ func draw(dt: float, f, bnd: Vector2, t: float) -> void:
 	var r1: float = to_y.call(bnd.y)
 	for y in range(int(r0), int(r1)):   # red up top, dithered stripes; green safe band
 		for x in range(GX + 2, GX + 7):
-			px(x, y, P.red if (x + y) % 3 else Color("e8705a"))
+			var hot := is_over and int(t * 10.0) % 2 == 0   # the red flashes while you're in it
+			px(x, y, (P.white if hot and (x + y) % 3 == 0 else Color("ff8a6a")) if hot else (P.red if (x + y) % 3 else Color("e8705a")))
 	var g1: float = to_y.call(bnd.x)
 	for y in range(int(r1), int(g1)):
 		for x in range(GX + 2, GX + 7):
 			px(x, y, P.sage if (x + y) % 4 else P.moss)
-	var ny := int(to_y.call(float(f.tension)))
+	var sp := spring(_tn, _tv, tens, dt, 260.0, 12.0)
+	_tn = sp[0]
+	_tv = sp[1]
+	var ny := int(to_y.call(_tn))
 	sprite(GX - 10, ny - 3, ["..oo...", ".oaao..", "oaaaoo.", "oaaaaao", "oaaaoo.", ".oaao..", "..oo..."], {"o": P.ink, "a": P.rose if is_over else P.cream})
 	rect(GX + 1, ny, 7, 1, P.white)
-	var prog := clampf(float(f.prog), 0.0, 1.0)   # how close: the bar fills, a little fish swims toward the pail
+	_pg = lerpf(_pg, clampf(float(f.prog), 0.0, 1.0), 1.0 - exp(-dt * 10.0))
+	var prog := _pg   # how close: the bar fills, a little fish swims toward the pail
 	rect(12, 148, int(168 * prog), 4, P.gold)
 	rect(12, 148, int(168 * prog), 1, P.white)
 	var fx0 := 12 + int(168 * prog)
 	sprite(fx0 - 6, 145 + int(sin(t * 8.0) * 1.0), [".oo.oo.", "oaaoaao", "oaaaaa.", "oaaoaao", ".oo.oo."], {"o": P.ink, "a": P.gold if kind == "golden" else Color("9fc6d6")})
-	for i in 5:   # a snowflake or two drifting past
-		var sx := fposmod(i * 61.0 + t * 9.0 + sin(t * 0.7 + i) * 6.0, W)
-		var sy := fposmod(i * 37.0 + t * 14.0, H)
-		px(int(sx), int(sy), Color(P.white, 0.8))
-		if i % 2 == 0:
-			twinkle(int(sx), int(sy), 1, Color(P.white, 0.6))
+	for i in 10:   # snowflakes drifting past, near ones bigger and faster
+		var near := i % 3 == 0
+		var sx := fposmod(i * 61.0 + t * (14.0 if near else 7.0) + sin(t * 0.9 + i) * 8.0, W)
+		var sy := fposmod(i * 37.0 + t * (26.0 if near else 12.0), H)
+		if near:
+			twinkle(int(sx), int(sy), 1, Color(P.white, 0.85))
+		else:
+			px(int(sx), int(sy), Color(P.white, 0.6))
 	draw_fx(dt)

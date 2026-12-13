@@ -68,6 +68,7 @@ func begin() -> void:
 func hide() -> void:
 	shown = false
 	fx.clear()
+	parts.clear()
 
 
 func px(x: int, y: int, c: Color) -> void:
@@ -231,13 +232,76 @@ func paint_rim() -> void:
 		img.set_pixel(c.x, c.y, P.ink)
 
 
+# ---------------------------------------------------------------- motion
+
+## A damped spring for anything that should settle with a little overshoot (needles, markers): returns [position, velocity].
+static func spring(pos: float, vel: float, target: float, dt: float, stiff := 220.0, damp := 13.0) -> Array:
+	dt = minf(dt, 0.05)
+	vel += ((target - pos) * stiff - vel * damp) * dt
+	return [pos + vel * dt, vel]
+
+
+## A particle: flies with gravity `g`, bounces off `floor_y` (losing most of its speed), fades over `life` seconds.
+## kind: "px" a square of `size`, "tw" a twinkle, "puff" a soft growing blob.
+func emit(x: float, y: float, vx: float, vy: float, c: Color, life: float, g := 160.0, size := 1, floor_y := INF, kind := "px") -> void:
+	parts.append({"x": x, "y": y, "vx": vx, "vy": vy, "c": c, "life": life, "t": 0.0, "g": g, "s": size, "fl": floor_y, "k": kind})
+
+
+## A ring of sparks thrown out from (x, y).
+func sparks(x: float, y: float, n: int, speed: float, cols: Array, life := 0.55, g := 140.0) -> void:
+	for i in n:
+		var a := i * TAU / n + randf() * 0.5
+		var sp := speed * (0.6 + randf() * 0.6)
+		emit(x, y, cos(a) * sp, sin(a) * sp * 0.75 - speed * 0.25, cols[i % cols.size()], life * (0.7 + randf() * 0.5), g, 1 if randf() < 0.6 else 2, INF, "tw" if i % 4 == 0 else "px")
+
+
+func draw_parts(dt: float) -> void:
+	var keep := []
+	for q in parts:
+		q.t += dt
+		if q.t >= q.life:
+			continue
+		keep.append(q)
+		q.vy += q.g * dt
+		q.x += q.vx * dt
+		q.y += q.vy * dt
+		if q.y > q.fl and q.vy > 0.0:   # a bounce, then it settles
+			q.y = q.fl
+			q.vy *= -0.32
+			q.vx *= 0.55
+		var k: float = 1.0 - q.t / q.life
+		var c := Color(q.c, float(q.c.a) * minf(1.0, k * 2.0))
+		match q.k:
+			"tw":
+				twinkle(int(q.x), int(q.y), 2 if k > 0.5 else 1, c)
+			"puff":
+				var r: float = 1.5 + q.t * 6.0
+				ell(q.x, q.y, r, r * 0.8, Color(c, c.a * 0.5))
+			_:
+				rect(int(q.x), int(q.y), q.s, q.s, c)
+	parts = keep
+
+
 # ---------------------------------------------------------------- bursts
 
-## A hit: a ring with twinkles flying out (perfect), a smaller sage ring (good), a rose puff and a shake (miss).
+## A hit: a ring, sparks thrown out with gravity, a punch and a flash (perfect); a smaller sage ring and a few sparks (good);
+## a rose puff and a shake (miss).
 func burst(x: float, y: float, grade: String) -> void:
 	fx.append({"x": x, "y": y, "t": 0.0, "g": grade})
-	if grade == "miss":
-		_shake = 0.0
+	match grade:
+		"perfect":
+			sparks(x, y, 16, 90.0, [P.gold, P.white, P.butter, P.cream])
+			_punch = 0.0
+			_punch_amp = 0.05
+			_flash = 0.0
+		"good":
+			sparks(x, y, 8, 60.0, [P.sage, P.cream])
+			_punch = 0.0
+			_punch_amp = 0.025   # a smaller pop
+		"miss":
+			_shake = 0.0
+			for i in 5:
+				emit(x + randf_range(-4, 4), y, randf_range(-12, 12), randf_range(-24, -8), Color(P.rose, 0.7), 0.5, 30.0, 1, INF, "puff")
 
 
 func draw_fx(dt: float) -> void:
@@ -251,25 +315,32 @@ func draw_fx(dt: float) -> void:
 		var t: float = f.t
 		var k := 1.0 - t / 0.6
 		var c: Color = P.gold if f.g == "perfect" else (P.sage if f.g == "good" else P.rose)
-		var r := 3.0 + t * (70.0 if f.g == "perfect" else 50.0)
-		ring(f.x, f.y, r, r * 0.72, 1.5, Color(c, k))
+		var e := 1.0 - pow(1.0 - t / 0.6, 3.0)   # eases out: fast, then slow
+		var r := 3.0 + e * (46.0 if f.g == "perfect" else 32.0)
+		ring(f.x, f.y, r, r * 0.72, 2.0 if t < 0.2 else 1.3, Color(c, k))
 		if f.g == "perfect":
 			ring(f.x, f.y, r * 0.6, r * 0.43, 1.2, Color(P.white, k * 0.8))
-			for i in 6:
-				var a := i * TAU / 6.0 + 0.3
-				twinkle(int(f.x + cos(a) * r * 1.1), int(f.y + sin(a) * r * 0.8), 2 if t > 0.3 else 3, Color(P.white if i % 2 else P.gold, k))
-		elif f.g == "good":
-			for i in 4:
-				var a := i * TAU / 4.0 + 0.8
-				twinkle(int(f.x + cos(a) * r), int(f.y + sin(a) * r * 0.72), 1, Color(P.cream, k))
+	draw_parts(dt)
 
 
 # ---------------------------------------------------------------- on screen
+
+var parts: Array = []
+var _punch := 9.0      ## seconds since a hit's pop
+var _punch_amp := 0.05
+var _flash := 9.0      ## seconds since a perfect's flash
+var jitter := 0.0      ## pixels of shake while something rattles (a boiling pot, tired arms)
+var bump := 0.0        ## a downward knock (an axe landing), decays on its own
+var last_rect := Rect2()   ## where the pad went on screen this frame (for layers drawn over it)
+
 
 ## Puts the pad on screen where PadFrame puts 1.0's, with its label; returns the label height for the next layout.
 func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	_shake += dt
 	_in += dt
+	_punch += dt
+	_flash += dt
+	bump = move_toward(bump, 0.0, dt * 30.0)
 	var lay := PadFrame.layout(ci.get_viewport_rect().size, lh)
 	var o: Vector2 = lay.o
 	if _shake < 0.32:
@@ -277,21 +348,29 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 		var keys := [0.0, -5.0, 4.0, -3.0, 2.0, 0.0]
 		var i := mini(int(f * 5.0), 4)
 		o.x += lerpf(keys[i], keys[i + 1], f * 5.0 - i)
+	if jitter > 0.0:
+		o += Vector2(randf_range(-jitter, jitter), randf_range(-jitter, jitter)).round()
+	o.y += roundf(bump)
 	var a := 1.0
 	var sc := 1.0
-	if _in < 0.28:   # slides up with a little overshoot
-		var e := _in / 0.28
-		a = ease(e, 0.5)
-		sc = 0.94 + 0.06 * (1.0 + 2.7 * pow(e - 1.0, 3.0) + 1.7 * pow(e - 1.0, 2.0))
-		o.y += 10.0 * (1.0 - a)
+	if _in < 0.34:   # pops up: squashed, then stretched, then settles
+		var e := _in / 0.34
+		a = minf(1.0, e * 2.5)
+		sc = 1.0 - exp(-e * 6.0) * cos(e * 14.0) * 0.12
+		o.y += 12.0 * (1.0 - ease(e, 0.4))
+	if _punch < 0.3:   # a perfect's pop: a quick swell that wobbles back
+		sc *= 1.0 + sin(_punch / 0.3 * PI * 2.0) * (1.0 - _punch / 0.3) * _punch_amp
 	if _tex == null:
 		_tex = ImageTexture.create_from_image(img)
 	else:
 		_tex.update(img)
 	var sz := Vector2(PadFrame.W, PadFrame.H) * float(lay.k)
 	var r := Rect2(o + sz * (1.0 - sc) * 0.5, sz * sc)
+	last_rect = r
 	ci.draw_texture_rect(_tex, Rect2(r.position + Vector2(0, 5), r.size), false, Color(0.05, 0.02, 0.05, 0.35 * a))
 	ci.draw_texture_rect(_tex, r, false, Color(1, 1, 1, a))
+	if _flash < 0.14:   # a perfect's flash
+		ci.draw_rect(r.grow(-2.0), Color(1, 0.97, 0.88, 0.22 * (1.0 - _flash / 0.14)))
 	if label == "":
 		return lh
 	return PadFrame.label(ci, {"o": o, "k": lay.k, "cw": lay.cw}, label)
