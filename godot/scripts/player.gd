@@ -196,7 +196,7 @@ func _deep(dt: float) -> float:
 var _floor_at := Vector3.INF   ## the last spot stood on, for _net
 var _floor_t := 0.0
 var _air_t := 0.0
-## The world's edge and any hole in it: a step toward a spot with nothing under it for VOID metres is not taken (an
+## The world's edge and any hole in it, and past where the keeper may walk (World.walk_ok): a step toward a spot with nothing under it for VOID metres is not taken (an
 ## invisible wall where the ground runs out), and a keeper still falling after FALL_S seconds with nothing below is put
 ## back on the last spot they stood on.
 const VOID := 60.0
@@ -209,9 +209,19 @@ func _void_under(p: Vector3) -> bool:
 
 func _edge() -> void:
 	var h := Vector3(velocity.x, 0.0, velocity.z)
-	if h.length() > 0.01 and _void_under(global_position + h.normalized() * 0.45):
-		velocity.x = 0.0
-		velocity.z = 0.0
+	if h.length() < 0.01:
+		return
+	var w := get_parent().get_node_or_null("World") as World
+	for v: Vector3 in [h, Vector3(h.x, 0, 0), Vector3(0, 0, h.z)]:   # blocked straight on: slide along the edge on one axis
+		if v.length() < 0.01:
+			continue
+		var ahead := global_position + v.normalized() * 0.45
+		if not _void_under(ahead) and (w == null or w.walk_ok(ahead, v.normalized())):
+			velocity.x = v.x
+			velocity.z = v.z
+			return
+	velocity.x = 0.0
+	velocity.z = 0.0
 
 
 func _net(dt: float) -> void:
