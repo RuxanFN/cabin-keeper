@@ -62,6 +62,7 @@ func prepare_zone() -> void:
 		props_at.get_or_add(parts[1], []).append(_local_xf(n))
 	_scatter_scenery()
 	add_child(LookoutBench.new(props_at.get("bench", [])))   # sit at the lookout with the thermos (lookout_bench.gd)
+	add_child(LookoutTower.new(props_at.get("tower", [])))   # climb the tower, the town through the binoculars (lookout_tower.gd)
 	var solid := Node3D.new()
 	solid.name = "Props"
 	solid.set_script(SOLID)
@@ -113,6 +114,8 @@ func prepare_zone() -> void:
 			elif kind.begins_with("cabin"):   # nobody goes in: a box, not a trimesh of every log
 				for mi in p.find_children("*", "MeshInstance3D", true, false):
 					mi.set_meta("solid_box", true)
+			if kind == "tower":   # it walks on its own plain collider (build_roadside.py TowerCol), never seen
+				p.find_child("TowerCol", true, false).visible = false
 			if kind == "hare":
 				_hare = p
 				_hare_from = xf
@@ -248,6 +251,9 @@ const TREE_LOD := 90.0   ## Pines.plant: detailed pines inside this, Tree_far cl
 
 func _ready() -> void:
 	prepare_zone()
+	if not $Props.prebuilt:   # --road adds the zone straight into the tree: Props' own _ready built nothing, before anything was planted
+		SOLID.build($Props)
+		$Props.prebuilt = true
 	_apply_weather()
 	_light_props()
 	add_child(RoadLift.new(self))   # a resident hitching to town, some days (road_lift.gd)

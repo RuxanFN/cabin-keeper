@@ -1356,6 +1356,28 @@ for name, sp in SPURS.items():
             e_ = prop_at(kind, float(g[0]), float(g[1]), tuple(-d * fc))
             if e_ is None: print('SPUR PROP SKIPPED', name, k_, kind, deg, lane_near(float(g[0]), float(g[1]))[0])
             elif name == 'pass': PASS_PROPS.append(e_.name)
+# the lookout tower (build_roadside.py Road_tower; Kevin 2026-12-13: on the high pass, a clear view of the town): beside the
+# saddle's turnaround. Tried every 8 degrees within 80 of the town's bearing at 15-32 m out: the spot clear
+# of the pass road and the summit's props with the levellest ground under the legs wins. Its binoculars (the model's -X) face
+# the town's middle, so the stair faces away; it stands on the lowest ground under its legs (they run 2.5 m below its pad).
+# mountain_road.gd keeps the pines out of its line of sight to the town (LookoutTower.cut)
+_town_mid = TE + 45 * T[-1] - 27 * np.array([-T[-1, 1], T[-1, 0]])
+_sc = min((c for c, _h in spur_pads(SPURS['pass'])), key=lambda c: np.linalg.norm(c - SPURS['pass']['C'][-1, :2]))   # the saddle's turnaround, at the road's end
+_dt = (_town_mid - _sc) / np.linalg.norm(_town_mid - _sc)
+_props = [(o.location.x, -o.location.y) for o in bpy.data.objects if o.name in PASS_PROPS]
+_best = None
+for _deg in range(-80, 81, 8):
+    for _r in (15.0, 18.0, 21.0, 24.0, 28.0, 32.0):
+        _a = math.radians(_deg); _d = np.array((_dt[0] * math.cos(_a) - _dt[1] * math.sin(_a), _dt[0] * math.sin(_a) + _dt[1] * math.cos(_a)))
+        _g = _sc + _d * _r
+        _foot = [(_g[0] + dx, _g[1] + dz) for dx in (-4, 0, 4) for dz in (-4, 0, 4)]
+        if min(spur_near(x_, z_)[0] for x_, z_ in _foot) < 4.5 or any(math.hypot(_g[0] - px, _g[1] - pz) < 11 for px, pz in _props): continue
+        _hs = [height_at(x_, z_)[0] for x_, z_ in _foot]
+        _cost = max(_hs) - min(_hs) + abs(_deg) * .01
+        if _best is None or _cost < _best[0]: _best = (_cost, _g, min(_hs), _deg, _r)
+print('pass tower', _best)
+e_ = prop_at('tower', float(_best[1][0]), float(_best[1][1]), (float(_dt[1]), float(-_dt[0])), _best[2] - .05)
+PASS_PROPS.append(e_.name)
 for s in (LEN - 22, LEN - 6):
     road_prop('lamp', s, -4.3, lambda i: -R[i], dz=-.04)
 # street lamps along the whole road, every 24 m (lamp.gd lights them at dusk), 1.5 m past the asphalt's edge with the arm

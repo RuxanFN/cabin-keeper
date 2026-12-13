@@ -75,7 +75,29 @@ func _run(pl: CharacterBody3D) -> String:
 		return "after getting up from the lookout bench the HUD stays hidden"
 	if lb.get_children().any(func(c): return c is KeeperBody):
 		return "after getting up the keeper's body stays on the bench"
+	# the tower: walk up its stair with the real controls, the town streams in up there, the binoculars narrow the view
+	var lt := get_tree().root.find_child("LookoutTowers", true, false) as LookoutTower
+	if lt == null or lt.towers.is_empty():
+		return "the lookout has no tower"
+	var why: String = await lt.walk_up(pl)
+	if why != "":
+		return why
+	var w := get_parent() as World
+	var t := 0.0
+	while w.town == null and t < 30.0:
+		await _wait(0.5)
+		t += 0.5
+	if w.town == null:
+		return "up the lookout tower, the town never streamed in"
+	lt._use(pl, 0)
+	await _wait(1.2)
+	if not (lt.seated and pl.seated) or absf(pl.cam.fov - LookoutTower.FOV) > 1.0:   # (no wheel turned yet: the starting zoom)
+		return "at the tower's binoculars: seated %s, field of view %.1f (want %.0f)" % [lt.seated, pl.cam.fov, LookoutTower.FOV]
+	lt._use(pl, 0)
+	await _wait(1.2)
+	if lt.seated or pl.seated or pl.cam.fov < 40.0:
+		return "E at the tower's binoculars did not stand the keeper up (fov %.1f)" % pl.cam.fov
 	pl.global_transform = was
 	await _wait(0.3)
-	print("lookout check ok: sat with the thermos, the note and sketch went in, got up")
+	print("lookout check ok: sat with the thermos, the note and sketch went in, got up; climbed the tower, the town in the binoculars")
 	return ""

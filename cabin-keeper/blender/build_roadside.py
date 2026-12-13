@@ -24,6 +24,9 @@ Writes <out_dir>/roadside.glb. Each prop is an empty at the origin with its part
                  a fallen trunk, an open woodshed with a chopping block, an outhouse
   Road_cache, Road_smokehouse, Road_fishrack, Road_well, Road_clothesline, Road_sawhorse   the village's shared places: a
                  food cache on stilts, a smokehouse ("Smoke"), a fish-drying rack, the well, a frozen washing line, a sawhorse
+  Road_tower     the lookout's timber fire-lookout tower: a square stair inside, a deck at 14.4 m with a roof, a lantern
+                 ("LampTower": mountain_road.gd hangs a light on every Lamp* empty) and coin binoculars ("BinoAt", on the town side, -X). Two meshes: NoColTower (looks) and
+                 TowerCol (the walkable collider, hidden in the game)
   Road_outcropA/B/C  granite outcrops for the hillsides: A a broad stepped shelf, B a tall crag, C a low scatter for banks
                  and shores. Faceted slabs (convex hulls) tilted like bedding planes, sunk 0.5 m so they rise out of any
                  slope; the faces that look up carry the snow, so it never floats
@@ -925,8 +928,212 @@ T4.append(torus('RibbonKnot', .1, .02, (x, 0, 2.45), WOOL1, seg=10, ring=4))
 for k, (rx, rz, rot) in enumerate(((.06, 2.3, .25), (-.04, 2.25, -.3))):
     T4.append(box('RibbonTail', (.05, .01, .32), (x + rx, -.1, rz), (WOOL1, WOOL2)[k], rot=(0, rot, 0)))
 for parts in (P4, S4, T4): put(join(parts, 'CrossParts'), sc_)
+# ---- the lookout tower (Kevin 2026-12-13: "see the whole town from up there", with a fire-lookout reference photo): a timber
+# fire-lookout tower across the road from the pull-out. Four steeply battered legs on stone footings, girts and X-braces, a
+# zigzag stair climbing the outside of the front (two lanes side by side, landings at each end, hung off the legs on outriggers
+# and outer posts), a wide deck with a walkway round a boarded cab (waist-high walls, open window bands, a door gap), a broad
+# low hip roof, a lantern, and coin binoculars on the town side's walkway (-X; the front, -Y, faces the road).
+# Parts named TCol* are its walkable collider (ramps, landings, deck, walls): they join into TowerCol, which mountain_road.gd
+# hides; everything you see joins into NoColTower, which static_collision.gd skips.
+X0 = 290.0
+tw = item('Road_tower', X0)
+TH, NF = 14.4, 8                    # the deck's height, the stair's flights
+RISE = TH / NF
+DK, CB = 3.4, 2.0                   # the deck's half-width (overhanging the leg tops), the cab's
+LX = 2.6                            # landing centres at x = +-LX; flights run between x = +-(LX - .5)
+LA, LB = -3.9, -4.9                 # lane centres in y: +x flights in A (next to the tower), -x flights in B (outside)
+TW, TWD = mat('TowerWood', 0xB89A6A, .85), mat('TowerWoodDark', 0x8A7050, .88)
+TROOF = mat('TowerRoof', 0x46606A, .7)
+TP, TC = [], []
+def tp(o): TP.append(o); return o
+def tc(o): TC.append(o); return o
+def W3(x, y, z): return (X0 + x, y, z)
+def legxy(z): return 2.95 - .95 * z / TH   # the legs lean in as they rise (2.95 at the ground, CB at the deck)
+def prism(name, top, th, m):   # four top corners (x, y, z), dropped th straight down
+    vs = [W3(*p) for p in top] + [W3(p[0], p[1], p[2] - th) for p in top]
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)])
+    me.update(); o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
+    bm_ = bmesh.new(); bm_.from_mesh(me); bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces); bm_.to_mesh(me); bm_.free()
+    return o
+def cwall(a, b, za, zb, h=1.05, t=.06):   # collider: a thin wall from (x, y) a to b, its foot rising za to zb, h tall
+    d = Vector((b[0] - a[0], b[1] - a[1], 0)).normalized(); n = Vector((-d.y, d.x, 0)) * t / 2
+    tc(prism('TColWall', [(a[0] - n.x, a[1] - n.y, za + h), (b[0] - n.x, b[1] - n.y, zb + h), (b[0] + n.x, b[1] + n.y, zb + h), (a[0] + n.x, a[1] + n.y, za + h)], h + .12, SNOW))
+def cslab(x0, x1, y0, y1, z, th=.14):
+    tc(prism('TColSlab', [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], th, SNOW))
+def log(name, a, b, r, m=TW, seg=6):
+    return tp(turned(name, W3(*a), W3(*b), [(0, r), (1, r * .95)], m, seg=seg, smooth=False))
+def beam(name, a, b, w, h, m=TW):   # a sawn beam (square section) from a to b
+    a, b = Vector(W3(*a)), Vector(W3(*b)); d = b - a
+    o = box(name, (w, h, d.length), (a + b) / 2, m); o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = d.to_track_quat('Z', 'Y')
+    return tp(o)
+def snowcap(a, b, r):   # a soft ridge of snow along a rail's top
+    return tp(turned('TSnow', W3(a[0], a[1], a[2] + r * .8), W3(b[0], b[1], b[2] + r * .8), [(0, r * .5), (.12, r), (.88, r), (1, r * .5)], SNOW, seg=5, smooth=False))
+# legs on stone footings, sunk 2.5 m so they meet any slope; girts and X-braces between them, none in the front's bottom bay
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        beam('TLeg', (sx * legxy(-2.5), sy * legxy(-2.5), -2.5), (sx * legxy(TH + .1), sy * legxy(TH + .1), TH + .1), .28, .28, TWD)
+        tp(box('TFooting', (.75, .75, .5), W3(sx * legxy(0), sy * legxy(0), .05), STONE, bevel=.05))
+        tp(ico('TFootSnow', .38, W3(sx * legxy(0), sy * legxy(0), .31), SNOW, scale=(1, 1, .28), sub=1))
+        tc(box('TColLeg', (.36, .36, 3.0), W3(sx * legxy(1.2), sy * legxy(1.2), 1.2), SNOW))
+GZ = [0.4, 3.6, 7.2, 10.8, TH - .3]
+faces = [((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))]
+for fi, (p, q) in enumerate(faces):
+    for z in GZ[1:]:
+        L = legxy(z); beam('TGirt', (p[0] * L, p[1] * L, z), (q[0] * L, q[1] * L, z), .16, .2)
+    for k in range(len(GZ) - 1):
+        if fi == 0 and k == 0: continue
+        za, zb = GZ[k], GZ[k + 1]; La, Lb = legxy(za), legxy(zb)
+        beam('TBrace', (p[0] * La, p[1] * La, za), (q[0] * Lb, q[1] * Lb, zb), .12, .14)
+        beam('TBrace', (q[0] * La, q[1] * La, za), (p[0] * Lb, p[1] * Lb, zb), .12, .14)
+# the stair: flight k climbs from the landing at x = -dir*LX to the one at +dir*LX, in lane A going +x, lane B going -x
+YO, YI = LB - .5, LA + .5            # the stair's outer and inner edges in y
+for k in range(NF):
+    dr = 1 if k % 2 == 0 else -1; ly = LA if dr > 0 else LB
+    za, zb = k * RISE, (k + 1) * RISE
+    x0, x1 = -dr * (LX - .5), dr * (LX - .5)
+    tc(prism('TColRamp', [(x0, ly - .5, za + .02), (x1, ly - .5, zb + .02), (x1, ly + .5, zb + .02), (x0, ly + .5, za + .02)], .14, SNOW))
+    for e in (ly - .47, ly + .47):
+        cwall((x0, e), (x1, e), za, zb)
+        beam('TStringer', (x0, e, za - .12), (x1, e, zb - .12), .07, .22, TWD)
+        for t in (0.0, .5, 1.0):
+            z = za + (zb - za) * t; x = x0 + (x1 - x0) * t
+            log('TPost', (x, e, z - .1), (x, e, z + .95), .04)
+        log('TRail', (x0, e, za + .92), (x1, e, zb + .92), .04)
+        log('TRailMid', (x0, e, za + .5), (x1, e, zb + .5), .03)
+        if k % 2 == 0: snowcap((x0, e, za + .92), (x1, e, zb + .92), .04)
+    NT = 9
+    for i in range(NT):
+        t = (i + .5) / NT; x = x0 + (x1 - x0) * t; z = za + RISE * (i + 1) / (NT + 1)
+        tp(box('TTread', (.38, .92, .05), W3(x, ly, z), TW, bevel=.01))
+        if (i + k) % 4 == 0:   # snow blown onto a few treads
+            tp(ico('TTreadSnow', .15, W3(x, ly + .25, z + .035), SNOW, scale=(1.2, 1.6, .28), sub=1))
+    # the landing at its top: across both lanes, on outriggers from the front legs; rails on its open sides
+    lx = dr * LX; top = k == NF - 1
+    cslab(lx - .5, lx + .5, YO, YI, zb + .02)
+    tp(box('TLanding', (1.0, 2.0, .08), W3(lx, (YO + YI) / 2, zb - .02), TW, bevel=.01))
+    tp(plump('TLandSnow', (.8, 1.6, .06), W3(lx, (YO + YI) / 2, zb + .03), SNOW, crown=.03, bevel=.03))
+    L = legxy(zb)
+    beam('TOutrigger', (dr * L, -L, zb - .16), (dr * L, YO - .1, zb - .16), .16, .2, TWD)
+    beam('TOutStrut', (dr * legxy(zb - 1.6), -legxy(zb - 1.6), zb - 1.6), (dr * L, YO + .3, zb - .2), .1, .12)
+    ends = [((lx + dr * .47, YO), (lx + dr * .47, YI)), ((lx - .5, YO + .03), (lx + .5, YO + .03))]
+    if not top: ends.append(((lx - .5, YI - .03), (lx + .5, YI - .03)))   # the top landing opens onto the deck
+    for a, b in ends:
+        cwall(a, b, zb, zb)
+        log('TRail', (a[0], a[1], zb + .92), (b[0], b[1], zb + .92), .04)
+        log('TRailMid', (a[0], a[1], zb + .5), (b[0], b[1], zb + .5), .03)
+# the stair's outer posts, from the ground to the top landing
+for sx in (-1, 1):
+    beam('TStairPost', (sx * (LX + .45), YO - .05, -1.0), (sx * (LX + .45), YO - .05, TH + 1.0), .18, .18, TWD)
+    tp(box('TFooting', (.5, .5, .4), W3(sx * (LX + .45), YO - .05, .05), STONE, bevel=.04))
+cslab(-LX - .5, -LX + .5, YO, YI, .12, .3)   # the bottom landing, on the ground
+tp(box('TLanding', (1.0, 2.0, .1), W3(-LX, (YO + YI) / 2, .04), TW, bevel=.01))
+# the deck: planks on joists, knee braces from the legs to its overhang, a walkway rail open where the stair arrives
+cslab(-DK, DK, -DK, DK, TH + .02, .18)
+tp(box('TDeck', (2 * DK, 2 * DK, .12), W3(0, 0, TH - .04), TW, bevel=.015))
+for xb in (-DK + .15, -1.0, 1.0, DK - .15):
+    beam('TJoist', (xb, -DK, TH - .22), (xb, DK, TH - .22), .14, .2, TWD)
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        L = legxy(TH - 1.6)
+        beam('TKnee', (sx * L, sy * L, TH - 1.6), (sx * (DK - .3), sy * (DK - .3), TH - .3), .12, .14)
+RIM = [((-LX + .5, -DK), (DK, -DK)), ((DK, -DK), (DK, DK)), ((DK, DK), (-DK, DK)), ((-DK, DK), (-DK, -DK))]
+for a, b in RIM:
+    cwall(a, b, TH, TH, 1.1)
+    n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 1.0))
+    for i in range(n + 1):
+        t = i / n; p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        log('TRimPost', (p[0], p[1], TH - .3), (p[0], p[1], TH + 1.05), .05, TWD)
+    log('TRimRail', (a[0], a[1], TH + 1.02), (b[0], b[1], TH + 1.02), .055)
+    log('TRimRail', (a[0], a[1], TH + .55), (b[0], b[1], TH + .55), .04)
+    snowcap((a[0], a[1], TH + 1.02), (b[0], b[1], TH + 1.02), .055)
+log('TRimPost', (-DK, -DK, TH - .3), (-DK, -DK, TH + 1.05), .05, TWD)   # the corner by the stair's arrival
+cwall((-DK, -DK), (-LX - .5, -DK), TH, TH, 1.1)
+# the cab: boarded to the waist, an open window band (shutters propped out as awnings), a door gap on the front, posts
+CH, WS = 2.4, 1.05                  # the cab's wall height, its sill
+DOOR = (-1.3, -.4)                  # the door gap on the front wall, in x
+CWALLS = [((-CB, -CB), (DOOR[0], -CB)), ((DOOR[1], -CB), (CB, -CB)), ((CB, -CB), (CB, CB)), ((CB, CB), (-CB, CB)), ((-CB, CB), (-CB, -CB))]
+for a, b in CWALLS:
+    cwall(a, b, TH, TH, CH)
+    d = Vector((b[0] - a[0], b[1] - a[1], 0)); L = d.length; c = (Vector((a[0], a[1], 0)) + Vector((b[0], b[1], 0))) / 2
+    ang = math.atan2(d.y, d.x)
+    tp(box('TCabWall', (L, .08, WS), W3(c.x, c.y, TH + WS / 2), TW, rot=(0, 0, ang)))
+    for i in range(int(L / .22)):   # board seams
+        t = (i + .5) / int(L / .22); p = Vector((a[0], a[1], 0)).lerp(Vector((b[0], b[1], 0)), t)
+        n_ = Vector((-d.y, d.x, 0)).normalized() * .045
+        tp(box('TBoardSeam', (.02, .015, WS - .06), W3(p.x - n_.x, p.y - n_.y, TH + WS / 2), TWD, rot=(0, 0, ang)))
+    tp(box('TSill', (L + .1, .2, .06), W3(c.x, c.y, TH + WS + .03), TWD, rot=(0, 0, ang)))
+    tp(plump('TSillSnow', (L, .16, .05), W3(c.x, c.y, TH + WS + .08), SNOW, crown=.02, bevel=.02, rot=(0, 0, ang)))
+    tp(box('THeader', (L + .1, .14, .16), W3(c.x, c.y, TH + CH - .08), TWD, rot=(0, 0, ang)))
+    n_ = int(L / .9)
+    for i in range(1, n_):   # window mullions
+        p = Vector((a[0], a[1], 0)).lerp(Vector((b[0], b[1], 0)), i / n_)
+        log('TMullion', (p.x, p.y, TH + WS), (p.x, p.y, TH + CH - .1), .03, TWD)
+for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+    beam('TCabPost', (sx * CB, sy * CB, TH), (sx * CB, sy * CB, TH + CH + .05), .16, .16, TWD)
+for x in DOOR:
+    beam('TDoorPost', (x, -CB, TH), (x, -CB, TH + CH), .12, .12, TWD)
+for k, (a, b) in enumerate([((-CB, -CB), (CB, -CB)), ((CB, -CB), (CB, CB)), ((CB, CB), (-CB, CB)), ((-CB, CB), (-CB, -CB))]):
+    d = Vector((b[0] - a[0], b[1] - a[1], 0)); n_ = Vector((d.y, -d.x, 0)).normalized(); c = (Vector((a[0], a[1], 0)) + Vector((b[0], b[1], 0))) / 2
+    # the shutter, hinged at the header and propped out 70 degrees as an awning (its rot tilts about the wall's own line)
+    sh = box('TShutter', (d.length - .2, .05, .9), W3(c.x + n_.x * .48, c.y + n_.y * .48, TH + CH - .1 - .15), TW, rot=(math.radians(-70), 0, math.atan2(d.y, d.x)), bevel=.01)
+    tp(sh)
+    tp(box('TShutterSnow', (d.length - .3, .3, .04), W3(c.x + n_.x * .5, c.y + n_.y * .5, TH + CH - .02), SNOW, rot=(math.radians(-20), 0, math.atan2(d.y, d.x)), bevel=.015))
+    for t in (.15, .85):   # the props
+        p = Vector((a[0], a[1], 0)).lerp(Vector((b[0], b[1], 0)), t)
+        log('TShutterProp', (p.x + n_.x * .05, p.y + n_.y * .05, TH + WS + .05), (p.x + n_.x * .8, p.y + n_.y * .8, TH + CH - .3), .02, TWD)
+# the roof: a broad low hip over the whole deck, standing-seam tin, snow on every slope, a little ridge vent
+RZ, RR, RO = TH + CH + .05, 1.0, DK + .35   # eaves height, rise to the peak, overhang half-width
+pk = (0, 0, RZ + RR)
+for k in range(4):
+    ang = k * math.pi / 2; ca, sa = math.cos(ang), math.sin(ang)
+    def rot(x, y): return (x * ca - y * sa, x * sa + y * ca)
+    p1, p2 = rot(-RO, -RO), rot(RO, -RO)
+    tp(tri_mesh('TRoof', [W3(p1[0], p1[1], RZ), W3(p2[0], p2[1], RZ), W3(0, 0, RZ + RR)], TROOF))
+    tp(tri_mesh('TRoofUnder', [W3(0, 0, RZ + RR - .06), W3(p2[0], p2[1], RZ - .06), W3(p1[0], p1[1], RZ - .06)], TWD))
+    s1, s2 = rot(-RO + .25, -RO + .12), rot(RO - .25, -RO + .12)   # snow: a slab lying on the slope, short of the eaves
+    tp(tri_mesh('TRoofSnow', [W3(s1[0], s1[1], RZ + .12 + .06), W3(s2[0], s2[1], RZ + .12 + .06), W3(0, 0, RZ + RR + .07)], SNOW))
+    e1, e2 = rot(-RO, -RO), rot(RO, -RO)
+    log('TFascia', (e1[0], e1[1], RZ - .03), (e2[0], e2[1], RZ - .03), .06, TWD)
+    snowcap((e1[0] * .93, e1[1] * .93, RZ + .02), (e2[0] * .93, e2[1] * .93, RZ + .02), .08)
+for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):   # rafters to the cab posts
+    beam('TRafter', (sx * CB, sy * CB, TH + CH), (sx * RO * .95, sy * RO * .95, RZ - .1), .1, .12, TWD)
+tp(box('TVent', (.4, .4, .25), W3(0, 0, RZ + RR + .05), TROOF, bevel=.03))
+tp(ico('TVentSnow', .26, W3(0, 0, RZ + RR + .2), SNOW, scale=(1, 1, .4), sub=1))
+tp(turned('TLampChain', W3(0, 0, TH + CH), W3(0, 0, TH + CH - .4), [(0, .015), (1, .015)], IRON, seg=4))
+tp(box('TLampCap', (.22, .22, .06), W3(0, 0, TH + CH - .42), IRON))
+tp(box('TLampGlass', (.16, .16, .22), W3(0, 0, TH + CH - .57), FLAME))
+tp(box('TLampBase', (.2, .2, .04), W3(0, 0, TH + CH - .7), IRON))
+put(empty('LampTower', W3(0, 0, TH + CH - .57)), tw)
+# inside: a fire-finder table (map under glass, the sighting ring), a stool
+tp(box('TTableTop', (.9, .9, .06), W3(.3, .3, TH + .95), TWD, bevel=.01))
+tp(box('TMap', (.78, .78, .01), W3(.3, .3, TH + .985), mat('TowerMap', 0xDCCFA8, .8)))
+tp(torus('TFinderRing', .36, .015, W3(.3, .3, TH + 1.0), BRASS, seg=24, ring=4))
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        log('TTableLeg', (.3 + sx * .38, .3 + sy * .38, TH), (.3 + sx * .38, .3 + sy * .38, TH + .93), .03, TWD)
+tc(box('TColTable', (.9, .9, 1.0), W3(.3, .3, TH + .5), SNOW))
+tp(turned('TStool', W3(-.5, .5, TH), W3(-.5, .5, TH + .62), [(0, .16), (.1, .1), (.9, .1), (.92, .17), (1, .17)], TWD, seg=8))
+# coin binoculars on the town side's walkway: a post bolted to the deck, a yoke, the twin barrels with a hood, a coin box
+BX, BY = -DK + .35, 0.0   # out on the walkway's rail side, leaving room to walk past
+BH = .3                   # raised so the eyepieces look over the deck's rail
+VG = mat('ViewerGreen', 0x2F5E4A, .5)
+tp(turned('TBinoPost', W3(BX, BY, TH), W3(BX, BY, TH + BH + 1.0), [(0, .09), (.06, .06), (.94, .05), (1, .07)], IRON, seg=8))
+tp(turned('TBinoYoke', W3(BX, BY - .17, TH + BH + 1.08), W3(BX, BY + .17, TH + BH + 1.08), [(0, .035), (1, .035)], IRON, seg=6))
+for sy in (-1, 1):
+    tp(turned('TBinoBarrel', W3(BX + .22, BY + sy * .085, TH + BH + 1.15), W3(BX - .24, BY + sy * .085, TH + BH + 1.15), [(0, .07), (.2, .075), (.75, .075), (.85, .095), (1, .1)], VG, seg=10))
+    tp(turned('TBinoEyecup', W3(BX + .22, BY + sy * .085, TH + BH + 1.15), W3(BX + .3, BY + sy * .085, TH + BH + 1.15), [(0, .045), (1, .05)], IRON, seg=8))
+    tp(turned('TBinoLens', W3(BX - .24, BY + sy * .085, TH + BH + 1.15), W3(BX - .245, BY + sy * .085, TH + BH + 1.15), [(0, .085), (1, .085)], ICE, seg=10))
+tp(box('TBinoHood', (.5, .36, .05), W3(BX - .02, BY, TH + BH + 1.25), VG, bevel=.015))
+tp(box('TBinoCoin', (.12, .1, .16), W3(BX + .05, BY - .13, TH + BH + .78), VG, bevel=.01))
+tp(box('TBinoSlot', (.005, .04, .01), W3(BX + .11, BY - .13, TH + BH + .82), BRASS))
+tp(ico('TBinoSnow', .12, W3(BX - .02, BY, TH + BH + 1.28), SNOW, scale=(1.8, 1.2, .3), sub=1))
+tc(box('TColBino', (.3, .3, 1.5), W3(BX, BY, TH + .75), SNOW))
+put(empty('BinoAt', W3(BX, BY, TH)), tw)
+for o in TP: put(o, tw)
+for o in TC: put(o, tw)
 
 if PREVIEW:
+    for o in TC: o.hide_render = True   # the tower's collider is hidden in the game too
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
     shd = sc.display.shading; shd.light = 'STUDIO'; shd.color_type = 'MATERIAL'; shd.show_shadows = True
     sc.render.resolution_x = sc.render.resolution_y = 640
@@ -945,6 +1152,12 @@ for rt in roots:   # one mesh per prop (several materials): one collider in the 
     parts = [c for c in rt.children_recursive if c.type == 'MESH']
     for c in parts:
         mw = c.matrix_world.copy(); c.parent = None; c.matrix_world = mw
+    if rt.name == 'Road_tower':   # the tower walks on its own simple collider (TowerCol), never on every tread and brace
+        cols = [c for c in parts if c.name.startswith('TCol')]; bino = [c for c in parts if c.name.startswith('TBino')]
+        looks = [c for c in parts if not c.name.startswith(('TCol', 'TBino'))]
+        parent_keep(join(cols, 'TowerCol'), rt); parent_keep(join(looks, 'NoColTower'), rt)
+        parent_keep(join(bino, 'NoColBino'), rt)   # its own mesh: lookout_tower.gd hides it while you look through it
+        continue
     j = join(parts, rt.name + '_mesh'); parent_keep(j, rt)
 for rt in roots: rt.location = (0, 0, 0)
 bpy.ops.object.select_all(action='DESELECT')
