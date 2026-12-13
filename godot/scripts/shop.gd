@@ -58,6 +58,11 @@ const STOCK := {
 		{"id": "globe", "name": "Snow globe of Maplewood Falls", "tickets": 120},
 		{"id": "bear", "name": "Giant bear plush", "tickets": 250},
 	],
+	"church": [   # free, like the library: the votive candles by the chancel (church.gd), the keeper says a line
+		{"id": "candle", "name": "Light a candle", "price": 0, "drink": "candle", "line": "One more little flame on the rack. It's warmer in here than it looks."},
+		{"id": "pew", "name": "Sit a while in a pew", "price": 0, "drink": "pew", "line": "Quiet. Just the stove ticking and the snow on the windows."},
+		{"id": "hymns", "name": "Read the hymn board", "price": 0, "drink": "hymns", "line": "214, 87 and 305. Someone's been practising 305 all week."},
+	],
 	"townhall": [   # free, like the library: things to look at in the lobby, the keeper says a line
 		{"id": "notices", "name": "Read the notice board", "price": 0, "drink": "notices", "line": "Bake sale Saturday. Lost: one blue mitten. Skating on the lake when the flag is up."},
 		{"id": "charter", "name": "Look at the town charter", "price": 0, "drink": "charter", "line": "Maplewood Falls, founded by six families and one very stubborn mule."},
@@ -72,7 +77,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
+@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade", "church" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
 ## Town life PR 2: a shop with a TownFolk clerk keeps TownPlaces' hours. Its clerk greets you at the counter before the
@@ -178,6 +183,8 @@ func prompt_for(player: Node3D) -> String:
 		return "E: ask at the desk"
 	if kind == "townhall":
 		return "E: ask at the clerk's window"
+	if kind == "church":
+		return "E: light a candle"
 	if kind == "arcade":
 		return "E: trade tickets for prizes (%d tickets)" % int(GameState.g.get("tickets", 0))
 	return "E: browse the shelves"

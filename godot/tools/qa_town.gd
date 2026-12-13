@@ -163,7 +163,7 @@ const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own s
 	"gas_wall": ["Gas", Vector3(-0.5, 1.65, -2.2), Vector3(3.9, 1.9, -4.4)],   # the side walls' cream finish, the wainscot
 	"gas_wall2": ["Gas", Vector3(0.5, 1.65, -2.2), Vector3(-3.9, 1.9, -4.4)],
 	"arc_front": ["Arcade", Vector3(1.5, 1.7, 8.5), Vector3(0, 2.8, 0)],          # the arcade from its court (town_map.py arcade.py)
-	"arc_street": ["Arcade", Vector3(7.5, 1.7, 15.5), Vector3(2.0, 2.4, 0)],       # from the Street's sidewalk, down the path
+	"arc_street": ["Arcade", Vector3(-14.0, 1.7, 12.0), Vector3(0.0, 2.6, 0)],     # from the road, coming into town
 	"arc_air": ["Arcade", Vector3(15, 13, 17), Vector3(0, 1.5, -3)],
 	"arc_marquee": ["Arcade", Vector3(-3.0, 2.2, 6.0), Vector3(0, 4.2, 1.5)],
 	"arc_side": ["Arcade", Vector3(12, 2.0, 4.0), Vector3(7.5, 2.4, -5)],
@@ -175,6 +175,18 @@ const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own s
 	"arc_counter": ["Arcade", Vector3(0.4, 1.7, -7.4), Vector3(0, 1.6, -11.6)],
 	"arc_table": ["Arcade", Vector3(2.2, 1.6, -3.6), Vector3(4.6, 0.8, -1.2)],
 	"arc_back": ["Arcade", Vector3(0, 1.7, -10.0), Vector3(0, 1.4, 0)],
+	"ch_front": ["Church", Vector3(3.0, 2.0, 17.0), Vector3(0, 6.0, -6.0)],      # the church (church.py), from the chapel round
+	"ch_air": ["Church", Vector3(16.0, 17.0, 12.0), Vector3(0, 4.0, -11.0)],
+	"ch_tower": ["Church", Vector3(3.5, 9.0, 7.0), Vector3(0, 13.5, -1.7)],     # the belfry and the bell
+	"ch_side": ["Church", Vector3(13.0, 2.5, -6.0), Vector3(5.0, 4.0, -12.0)],
+	"ch_back": ["Church", Vector3(8.0, 3.0, -33.0), Vector3(0, 4.0, -21.0)],
+	"ch_in": ["Church", Vector3(0.3, 1.7, -4.2), Vector3(0, 3.0, -22.0)],         # down the aisle to the altar
+	"ch_altar": ["Church", Vector3(0.0, 1.9, -17.2), Vector3(0, 2.8, -23.0)],
+	"ch_pews": ["Church", Vector3(-4.4, 1.7, -6.0), Vector3(-1.5, 1.0, -12.0)],
+	"ch_vault": ["Church", Vector3(0.0, 1.7, -8.0), Vector3(0, 9.5, -14.0)],
+	"ch_back_in": ["Church", Vector3(0.0, 2.2, -19.5), Vector3(0, 2.5, -3.0)],   # back toward the doors
+	"ch_candles": ["Church", Vector3(3.0, 1.6, -15.8), Vector3(4.5, 1.0, -17.4)],
+	"ch_window": ["Church", Vector3(-2.0, 2.5, -10.8), Vector3(-5.3, 3.2, -10.8)],
 	"ice_front": ["IceCream", Vector3(1.5, 1.7, 9.5), Vector3(0, 2.6, -2.0)],
 	"ice_air": ["IceCream", Vector3(9, 8, 12), Vector3(0, 3.0, -3.0)],
 	"ice_in": ["IceCream", Vector3(0.2, 1.65, -0.9), Vector3(0, 1.4, -6.5)],
