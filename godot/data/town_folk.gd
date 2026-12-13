@@ -108,3 +108,64 @@ static func where(f: Dictionary, hour: float, walk_hours: Callable) -> Dictionar
 ## Walks start from a clerk's door, not from behind the counter (the island counters close off the space behind them).
 static func walk_from(place: String) -> String:
 	return place.trim_suffix("_clerk") + "_door_out" if place.ends_with("_clerk") else place
+
+## Town life PR 4: what a regular says, by their trait and how many nights you've met them (tier). `known` lines may use
+## {name} (their first name) and {doing} (DOING for the current entry, after "I'm").
+const LINES := {
+	"chatty": {
+		"stranger": ["Oh, a new face! You're the one with the inn up the hill?", "I taught half this town to read. Come find me, I talk."],
+		"hello": ["There you are again! I was just telling somebody about the snow."],
+		"known": ["Call me {name}, everyone does. Well, everyone who passed my class.", "I'm {doing}. Walk with me and I'll tell you about the winter of the big drifts."]},
+	"quiet": {
+		"stranger": ["Evening.", "Cold one."],
+		"hello": ["You again. Good."],
+		"known": ["It's {name}. You've earned that much.", "I'm {doing}. You can stay, if you don't scare the fish."]},
+	"kind": {
+		"stranger": ["Hello, love. You look frozen. Do you have a proper scarf?"],
+		"hello": ["Nice to see you again. Keeping warm up there?"],
+		"known": ["It's your {name}. I've been saving a smile for you.", "I'm {doing}. Sit a minute, it's better with company."]},
+	"gruff": {
+		"stranger": ["Hm. Innkeeper, are you? Don't let the pipes freeze."],
+		"hello": ["Still here, then. Most don't last past the first big snow."],
+		"known": ["{name}. Say it right and I might even answer.", "I'm {doing}. Don't make a fuss about it."]},
+	"dreamy": {
+		"stranger": ["Oh! Sorry, I was watching the snow come down."],
+		"hello": ["Hi again. Did you see the sky tonight? It's doing the thing."],
+		"known": ["I'm {name}, in case the snow covered it up.", "I'm {doing}. Or I was, before I started thinking about stars."]},
+	"tired": {
+		"stranger": ["Mm? Sorry. Long night of ploughing."],
+		"hello": ["Road's clear up to yours. Mostly."],
+		"known": ["{name}. I'd shake your hand, but mine's still thawing.", "I'm {doing}. Then bed. Probably."]},
+}
+
+## activity (a day entry) -> [on the way there, there]
+const DOING := {
+	"buy": ["off to the bakery", "picking up bread"], "watch": ["off to the bridge", "watching the river"],
+	"coffee": ["off for a coffee", "having a coffee"], "supper": ["off to supper", "having supper"],
+	"home": ["heading home", "at home"], "fish": ["off to the dock", "fishing"],
+	"sit": ["off to my bench", "sitting a while"], "knit": ["off to my bench", "knitting"],
+	"browse": ["off to the record shop", "looking for a record"], "stroll": ["off to the square", "taking the air"],
+	"look": ["off to the overlook", "looking out over the valley"], "stars": ["off to see the stars", "counting stars"],
+	"post": ["off to the post office", "posting a letter"], "errand": ["off to the grocery", "running an errand"],
+	"dream": ["off to the bridge", "daydreaming"], "cocoa": ["off for a cocoa", "having a cocoa"],
+	"parts": ["off to the hardware shop", "after a part for the plough"], "fuel": ["off to the gas station", "fuelling up"],
+	"work": ["off to work", "working"],
+}
+
+
+static func tier(met: int) -> String:
+	return "stranger" if met <= 0 else ("hello" if met < 3 else "known")
+
+
+static func talk_lines(f: Dictionary, met: int, doing: String) -> Array:
+	var names := {"name": String(f.name).get_slice(" ", 0), "doing": doing}
+	return LINES[f.trait][tier(met)].map(func(l): return String(l).format(names))
+
+
+## The activity of the entry they're on at `hour` ("home" before the first).
+static func activity(f: Dictionary, hour: float) -> String:
+	var a := "home"
+	for e in f.day:
+		if float(e[0]) <= hour:
+			a = e[2]
+	return a

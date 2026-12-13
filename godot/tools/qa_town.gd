@@ -437,6 +437,8 @@ func _regular_views(w: World, cam: Camera3D, life: TownLife, keeper: Node3D) -> 
 			var p := "%s/regular_%s_%s%s.png" % [dir, v[2], v[0], "_" + c[0] if c[0] != "" else ""]
 			get_viewport().get_texture().get_image().save_png(p)
 			print("QA TOWN saved ", p)
+	if OS.get_environment(ONLY_ENV) == "" or "talk" in OS.get_environment(ONLY_ENV).split(","):
+		await _talk_views(life, keeper, cam)
 	for h in [15.0, 18.5, 22.0]:   # the square in the afternoon, at dusk and at night
 		if OS.get_environment(ONLY_ENV) != "" and not ("square" in OS.get_environment(ONLY_ENV).split(",")):
 			continue
@@ -452,3 +454,45 @@ func _regular_views(w: World, cam: Camera3D, life: TownLife, keeper: Node3D) -> 
 		var p := "%s/square_%d.png" % [dir, int(h * 10)]
 		get_viewport().get_texture().get_image().save_png(p)
 		print("QA TOWN saved ", p)
+
+
+## Town life PR 4: talking, as the keeper sees it: Hazel on her bench (stranger) and Mara by the river (known).
+func _talk_views(life: TownLife, keeper: Node3D, cam: Camera3D) -> void:
+	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	var met: Dictionary = GameState.g.townMet.duplicate()
+	var met_day: Dictionary = GameState.g.townMetDay.duplicate()
+	for v in [["hazel", 17.0, 0], ["mara", 16.6, 3]]:
+		NightClock.hold = v[1]
+		var at := life.spot(v[0])
+		keeper.global_position = at + Vector3(9, 0.3, 0)
+		cam.current = true
+		cam.look_at_from_position(at + Vector3(0, 60, 0.1), at + Vector3(0, 120, 0), Vector3.UP)
+		for _k in 60:
+			await get_tree().physics_frame
+		var b: Guest = life.bodies.get(v[0])
+		if b == null:
+			print("QA TOWN no body to talk to: ", v[0])
+			continue
+		var d := b.global_basis.z.normalized().rotated(Vector3.UP, 0.6)
+		keeper.global_position = b.global_position + d * 1.4 + Vector3(0, 0.1, 0)
+		keeper.rotation.y = atan2(d.x, d.z)
+		GameState.g.townMet = {v[0]: v[2]}
+		GameState.g.townMetDay = {}
+		keeper.cam.make_current()
+		life.talk(v[0])
+		var up: Node = mgr.convo
+		while up and not up is CanvasLayer:
+			up = up.get_parent()
+		(up if up else mgr.convo).visible = true
+		for _k in 90:
+			await get_tree().physics_frame
+		mgr.convo.advance()   # the whole line, not mid-typing
+		for _k in 4:
+			await get_tree().process_frame
+		var p := "%s/talk_%s.png" % [dir, v[0]]
+		get_viewport().get_texture().get_image().save_png(p)
+		print("QA TOWN saved ", p)
+		mgr.convo.end()
+	GameState.g.townMet = met
+	GameState.g.townMetDay = met_day
+	cam.current = true
