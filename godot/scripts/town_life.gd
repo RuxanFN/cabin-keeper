@@ -241,7 +241,7 @@ func _spawn(key: String, w: Dictionary) -> void:
 		if h > 0.0:   # onto the seat, at the height of the ground in front of it (a ray under the seat finds the bench)
 			b.position = _seat(w.place) + Vector3(0, b.position.y - P.pos.y, 0)
 			b.pose_sit(true, h)
-			_st[key].merge({"sit_k": 1.0, "seat_h": h})
+			_st[key].merge({"sit_k": 1.0, "seat_h": h}, true)
 	_log(key, "spawned", b.global_position)
 
 
@@ -272,6 +272,8 @@ func _go(key: String, place: String) -> void:
 	b.walk = null
 	b.rise = st.sit_k >= 0.0
 	b.rise_h = st.get("seat_h", 0.5)
+	if b.rise:   # off the seat: the ground ray would find the bench under the hips, so keep this height until clear of it
+		st.leave = b.position
 	st.merge({"to": place, "arrived": false, "sit_k": -1.0, "yaw": TownPlaces.PLACES[place].yaw}, true)
 
 
@@ -288,7 +290,11 @@ func _physics_process(dt: float) -> void:
 			if b.path.size() < 2 or b.path_walk(dt):
 				b.rise = false
 				_arrive(key)
-			b.position.y = _ground(b)
+			if st.has("leave") and Vector2(b.position.x - st.leave.x, b.position.z - st.leave.z).length() < 0.6:
+				b.position.y = st.leave.y
+			else:
+				st.erase("leave")
+				b.position.y = _ground(b)
 		elif st.sit_k >= 0.0 and st.sit_k < 1.0:   # sitting down: back onto the seat as the knees bend
 			st.sit_k = minf(1.0, st.sit_k + dt / 0.8)
 			var k: float = st.sit_k * st.sit_k * (3.0 - 2.0 * st.sit_k)

@@ -130,6 +130,22 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 	var d := b.global_position.distance_to(life.spot("hazel"))
 	if d > 0.5:
 		return "town life: Hazel spawned %.2f m from where her timetable puts her" % d
+	# in view, at 7 PM she gets up from the bench she spawned on and walks: up off the seat, never onto it
+	var look := b.global_position - player.global_position
+	player.rotation.y = atan2(-look.x, -look.z)
+	var floor_y := life.to_world("bench_square_1").y
+	NightClock.hold = 19.0
+	var rose := 0.0
+	for _k in 240:
+		await tree.physics_frame
+		if not is_instance_valid(b) or life.bodies.get("hazel") != b:
+			return "town life: Hazel's body went while the keeper watched her get up"
+		rose = maxf(rose, b.global_position.y - floor_y)
+	if rose > 0.2:
+		return "town life: Hazel's body rose %.2f m getting up from the bench (onto the seat)" % rose
+	print("town life: Hazel got up from the bench: rose %.2f m, legs at %.2f, %.1f m along" % [rose, b.legs[0].position.y, b.walk.s if b.walk else -1.0])
+	if absf(b.legs[0].position.y - 0.64) > 0.03 or b.path.size() < 2:
+		return "town life: Hazel walked off the bench still posed sitting (legs at %.2f, standing 0.64)" % b.legs[0].position.y
 	# walking: Mara between the bakery and the bridge rail at 4:20 PM spawns on the path
 	var mr: Dictionary = TownFolk.REGULARS.filter(func(f): return f.key == "mara")[0]
 	NightClock.hold = 16.6
