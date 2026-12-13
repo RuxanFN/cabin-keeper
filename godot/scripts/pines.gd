@@ -21,7 +21,7 @@ static func dress(mesh: Mesh) -> Mesh:
 			continue
 		var n := String(src.resource_name)
 		var needles := n.begins_with("Needles")
-		if not (needles or n == "TreeSnow" or n.ends_with("Bark")):
+		if not (needles or n == "TreeSnow" or n.ends_with("Bark") or n.ends_with("Leaves")):   # (the maples' leaves sway too)
 			continue
 		var sm := ShaderMaterial.new()
 		sm.resource_name = n   # code that looks surfaces up by material name still finds them
