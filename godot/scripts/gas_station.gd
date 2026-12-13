@@ -28,9 +28,14 @@ var _lights: Array[Light3D] = []
 var _glow: Array[StandardMaterial3D] = []
 var _on := -1
 var qa_fills := 0        ## fills finished (the check reads it)
+var _clerk: TownClerk
+var clerk: Guest:        ## Ray behind the register (town life PR 2), null while the keeper is far
+	get: return _clerk.body if _clerk else null
 
 
 func _ready() -> void:
+	_clerk = TownClerk.new("gas")   # Ray, behind the register, seen through the window (town life PR 2); never closes
+	add_child(_clerk)
 	var model := $Model
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
