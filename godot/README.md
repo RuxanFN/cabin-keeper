@@ -509,3 +509,6 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
     - a slatted park bin and an oak sandwich board out front
     - four tables with red chrome chairs inside
   - **Maples:** `Maple_grand` in `build_maples.py` (`road_maples.glb`) is an 11.6 m giant with seven limbs, a branch level more, buttress roots and a crown filled over its whole outside. It grows from a dry-stone planter on the cul-de-sac's island. Two dozen maples stand in the yards along the roads, and a clearance pass keeps every tree and maple off roads, walks and the square, a crown clear of the buildings (`tree_clear`) (`LAYOUT.maples`, `town.gd _maples`, `Pines.maple_leaves`).
+
+### Smooth pines (Christian, 2026-12-13)
+The wild, town and yard pines are `pines_smooth.glb`, built by `blender/build_trees.py -- <out> --smooth` (copy it to `godot/assets/models`). Same shapes as 1.0's `trees.gltf`, but with finer rings and scallops, smooth shading with sharp rims, and tones blended per vertex instead of per face. 1.0's `trees.json` is unchanged (build without `--smooth`). `Pines.look` uses this set; the spray-card pines (`pine_cards.glb`) stay behind `Pines.USE_CARDS = false`.

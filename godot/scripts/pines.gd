@@ -51,7 +51,19 @@ static func maple_leaves(src: Node) -> void:
 				lm.backlight = Color(0.55, 0.22, 0.12)   # low sun glowing through the leaves
 
 
+const USE_CARDS := false   ## Christian 2026-12-13: solid pines read better than the spray cards
+const SMOOTH := preload("res://assets/models/pines_smooth.glb")   ## build_trees.py --smooth: trees.gltf's pines, rounded (2.0)
+static var _smooth := {}   ## kind name -> the smooth pine's dressed mesh (or null: none, use the 1.0 mesh)
+
+
 static func look(kind: String, mesh: Mesh) -> Mesh:
+	if not USE_CARDS:
+		if not _smooth.has(kind):
+			var src := SMOOTH.instantiate()
+			var mi := src.find_child(kind + "Mesh", true, false) as MeshInstance3D
+			_smooth[kind] = dress(mi.mesh) if mi else null
+			src.free()
+		return _smooth[kind] if _smooth[kind] else dress(mesh)
 	if not _cards.has(kind):
 		var src := CARDS.instantiate()
 		var mi := src.find_child(kind + "Mesh", true, false) as MeshInstance3D

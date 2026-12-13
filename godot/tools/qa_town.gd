@@ -83,6 +83,7 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"gas_walk": [Vector3(-14, 1.7, 3.5), Vector3(-28, 0.2, 8.0)],     # the walk across the gas station's front, its driveway ramp
 	"gas_walk_air": [Vector3(-27, 13, 17), Vector3(-29, 0, 7)],
 	"island": [Vector3(62, 2.0, 5.2), Vector3(62, 3.0, 13)],          # the cul-de-sac's planter and its giant maple
+	"pines_close": [Vector3(26.5, 1.7, 29.5), Vector3(31, 2.2, 38)],   # the stylised card pines up close
 	"island_close": [Vector3(60.2, 1.5, 9.6), Vector3(62, 0.4, 13)],
 	"po_front": [Vector3(12, 1.7, -3.2), Vector3(15.5, 0.2, -8.5)],    # the post office's forecourt (no floating snow)
 	"bridge_walk": [Vector3(25.5, 1.6, 3.0), Vector3(33, 0.6, 0.6)],
