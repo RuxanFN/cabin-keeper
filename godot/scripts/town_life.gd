@@ -54,6 +54,7 @@ const TICK := 0.25
 var bodies := {}           ## key -> Guest, live only (regulars, and clerks once their shop has shut)
 var crowd := TownCrowd.new()
 var held := {}             ## key -> true while a shop's TownClerk has that clerk's body
+var talking := ""          ## the regular the keeper is talking to (PR 4): they stop, and the timetable waits
 var events: Array = []     ## the last spawns and frees: {key, what, dist, seen} (check_town_life.gd)
 var _folk := {}            ## key -> TownFolk.everyone() entry
 var _st := {}              ## key -> {to, arrived, sit_k, seat, sit_from, seat_h, yaw}
@@ -176,7 +177,7 @@ func _process(dt: float) -> void:
 		var home: bool = not w.walking and w.place == f.home
 		if home:
 			lit[String(w.place).trim_prefix("home_")] = true
-		if held.has(key):
+		if held.has(key) or key == talking:
 			continue
 		var away: bool = home or (f.has("kind") and not w.walking and w.place == f.kind + "_clerk")   # indoors, or the shop's clerk
 		var want := spot(key)
@@ -190,7 +191,7 @@ func _process(dt: float) -> void:
 				_free(key, "freed far")
 			elif away and _st[key].arrived and _st[key].to == w.place and _hidden(b.global_position, keeper):
 				_free(key, "went in")
-			elif b.global_position.distance_to(want) > REPLACE and _hidden(b.global_position, keeper) and _hidden(want, keeper):
+			elif b.global_position.distance_to(want) > REPLACE and (d > HIDE or not _st[key].get("late", false)) and _hidden(b.global_position, keeper) and _hidden(want, keeper):
 				_free(key, "put back")   # the clock ran ahead of them: spawned again below where the timetable says
 				b = null
 			elif _st[key].to != w.place:
@@ -223,6 +224,14 @@ func _spawn(key: String, w: Dictionary) -> void:
 	b.add_to_group("walkers")   # shop doors open for them, and their breath shows outdoors (Breath)
 	b.stand_still()
 	bodies[key] = b
+	if not f.has("kind"):   # E on them (PR 4); a clerk walking home has nothing more to say
+		var u := Usable.new()
+		u.name = "Talk"
+		u.radius = 1.8 / Usable.REACH   # the keeper picks with REACH: 1.8 m
+		u.pick_height = 1.3
+		u.label = func() -> String: return "E: talk to %s" % String(f.name).get_slice(" ", 0)
+		u.used.connect(func(_p): talk(key))
+		b.add_child(u)
 	var P: Dictionary = TownPlaces.PLACES[w.place]
 	_st[key] = {"to": w.place, "arrived": true, "sit_k": -1.0, "yaw": P.yaw}
 	if w.walking:
@@ -253,6 +262,50 @@ func _free(key: String, what: String) -> void:
 	b.queue_free()
 	bodies.erase(key)
 	_st.erase(key)
+
+
+## E on a regular: lines by their trait and the nights met before this one. A talk that runs into their next entry, or
+## stops them mid-walk, leaves them `late` (they hurry, and aren't put back).
+func talk(key: String) -> void:
+	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	if mgr == null or mgr.convo == null or not bodies.has(key):
+		return
+	var f: Dictionary = _folk[key]
+	var doing: String = TownFolk.DOING[TownFolk.activity(f, NightClock.sky_hour())][1 if _st[key].arrived else 0]
+	if mgr.convo.start_voice(f.name, f.role, TownFolk.talk_lines(f, int(GameState.g.townMet.get(key, 0)), doing), _talked):
+		talking = key
+		meet(key)
+
+
+func _talked() -> void:
+	var key := talking
+	talking = ""
+	if not bodies.has(key):
+		return
+	var st: Dictionary = _st[key]
+	st.late = not (st.arrived and st.to == TownFolk.where(_folk[key], NightClock.sky_hour(), walk_hours).place)
+	var b: Guest = bodies[key]
+	b.create_tween().tween_property(b.head, "rotation:y", 0.0, 0.4)
+
+
+## Stopped for a talk: turned to the keeper, or only the head from a seat.
+func _attend(b: Guest, st: Dictionary, keeper: Node3D, dt: float) -> void:
+	var to := to_local(keeper.global_position) - b.position
+	var yaw := atan2(to.x, to.z)
+	if st.sit_k >= 1.0:
+		b.head.rotation.y = lerp_angle(b.head.rotation.y, clampf(angle_difference(b.rotation.y, yaw), -1.2, 1.2), minf(1.0, dt * 4.0))
+		return
+	b.stand_still()
+	b.rotation.y += b._ang_diff(yaw, b.rotation.y) * minf(1.0, dt * 4.0)
+
+
+## Level with the timetable again: no more left to walk than it has.
+func _caught_up(key: String) -> bool:
+	var w := TownFolk.where(_folk[key], NightClock.sky_hour(), walk_hours)
+	var b: Guest = bodies[key]
+	if not w.walking or w.to != _st[key].to or b.walk == null:
+		return false
+	return b.walk.total - b.walk.s <= _length(walk_path(w.from, w.to)) * (1.0 - w.t) + 0.5
 
 
 ## A shut shop's clerk, walked out to its door by TownClerk: from here they walk home like anyone.
@@ -286,12 +339,17 @@ func _physics_process(dt: float) -> void:
 		if not is_instance_valid(b) or b.is_queued_for_deletion():
 			continue
 		var st: Dictionary = _st[key]
-		if not st.arrived:
+		var talk_to: bool = key == talking and keeper != null
+		if talk_to and not st.arrived and not (b.rise and (b.walk == null or b.walk.rise < 1.0)):   # getting up: they finish first
+			_attend(b, st, keeper, dt)
+		elif not st.arrived:
 			if keeper and keeper.global_position.distance_to(b.global_position) < 0.7:
 				continue   # the keeper is in the way: wait, never walk through them
-			if b.path.size() < 2 or b.path_walk(dt):
+			if b.path.size() < 2 or b.path_walk(dt, SPEED * (1.3 if st.get("late", false) else 1.0)):
 				b.rise = false
 				_arrive(key)
+			elif st.get("late", false) and _caught_up(key):
+				st.late = false
 			if st.has("leave") and Vector2(b.position.x - st.leave.x, b.position.z - st.leave.z).length() < 0.6:
 				b.position.y = st.leave.y
 			else:
@@ -302,6 +360,8 @@ func _physics_process(dt: float) -> void:
 			var k: float = st.sit_k * st.sit_k * (3.0 - 2.0 * st.sit_k)
 			b.position = st.sit_from.lerp(st.seat, k)
 			b.pose_sit_blend(k, st.seat_h)
+		elif talk_to:
+			_attend(b, st, keeper, dt)
 		elif st.sit_k < 0.0:   # standing: face the way the place faces, and sway a little from foot to foot
 			b.rotation.y += b._ang_diff(st.yaw, b.rotation.y) * minf(1.0, dt * 3.0)
 			var t := Time.get_ticks_msec() * 0.001 + float(key.hash() % 100)
@@ -312,6 +372,8 @@ func _physics_process(dt: float) -> void:
 func _arrive(key: String) -> void:
 	var st: Dictionary = _st[key]
 	st.arrived = true
+	if st.to == TownFolk.where(_folk[key], NightClock.sky_hour(), walk_hours).place:
+		st.late = false
 	if st.to == "" or TownPlaces.PLACES[st.to].pose != "sit":
 		return
 	var h := _seat_h(st.to)

@@ -93,6 +93,15 @@ static func regulars(world: Node, player: Node3D) -> String:
 	var why = await _regulars(world, player)   # untyped: see clerks()
 	if not why is String:
 		why = "town life: the regulars check stopped on a script error"
+	if why == "":
+		var cr = world.town.get_node("Life").get_node_or_null("Crowd")   # the town streamed back with a fresh crowd: off for the talk, as for the regulars
+		if cr:
+			cr.enable(false)
+		why = await _talk(world.town.get_node("Life"), player)
+		if not why is String:
+			why = "town life: the talk check stopped on a script error"
+		if is_instance_valid(cr):
+			cr.enable(true)
 	NightClock.hold = -1.0
 	player.global_position = at
 	if is_instance_valid(was):
@@ -374,6 +383,109 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 
 static func _folk_count(tree: SceneTree) -> int:
 	return tree.get_nodes_in_group("townfolk").filter(func(n): return not n.is_queued_for_deletion()).size()
+
+
+## Town life PR 4: talking to a regular. The prompt within 1.8 m, the tiers by nights met, the body stopping and facing
+## the keeper, and a talk held past the next entry ending in a faster walk, never a teleport (Review Focus 4).
+static func _talk(life: TownLife, player: Node3D):   # untyped: see clerks()
+	var tree := life.get_tree()
+	var mgr := tree.get_first_node_in_group("guests_mgr") as Guests
+	var hz: Dictionary = TownFolk.REGULARS.filter(func(f): return f.key == "hazel")[0]
+	for c in [[0, "stranger"], [1, "hello"], [2, "hello"], [3, "known"], [9, "known"]]:
+		if TownFolk.tier(c[0]) != c[1]:
+			return "town life: met %d times should be %s, not %s" % [c[0], c[1], TownFolk.tier(c[0])]
+	for f in TownFolk.REGULARS:
+		for t in ["stranger", "hello", "known"]:
+			if not TownFolk.LINES.has(f.trait) or TownFolk.LINES[f.trait].get(t, []).is_empty():
+				return "town life: no %s lines for the %s trait" % [t, f.trait]
+		for e in f.day:
+			if not TownFolk.DOING.has(e[2]):
+				return "town life: no words for what %s does (%s)" % [f.key, e[2]]
+	NightClock.hold = 17.0
+	var bench := life.to_world("bench_square_1")
+	_stand_off(player, bench, 10.0, Vector3(1, 0, 0))
+	for _k in 90:
+		await tree.physics_frame
+	var b: Guest = life.bodies.get("hazel")
+	if b == null or life._st.hazel.sit_k < 1.0:
+		return "town life: the talk check wants Hazel sitting on her bench at 5 PM"
+	var front := Vector3(sin(TownPlaces.PLACES.bench_square_1.yaw + 0.6), 0, cos(TownPlaces.PLACES.bench_square_1.yaw + 0.6))
+	_face(player, b, front, 2.1)
+	for _k in 30:
+		await tree.physics_frame
+	var talk := b.get_node_or_null("Talk") as Usable
+	if talk == null or not talk.is_in_group("interactables"):
+		return "town life: a regular's body can't be talked to"
+	if talk.prompt_for(player, Usable.REACH) != "":
+		return "town life: a talk prompt %.1f m off (1.8 m is the reach)" % talk.global_position.distance_to(player.global_position)
+	_face(player, b, front, 1.4)
+	for _k in 30:
+		await tree.physics_frame
+	if talk.prompt_for(player, Usable.REACH) != "E: talk to Hazel" or player._target != talk:
+		return "town life: no \"E: talk to Hazel\" looking at her from %.1f m (got \"%s\", target %s)" % [talk.global_position.distance_to(player.global_position), talk.prompt_for(player, Usable.REACH), player._target]
+	for c in [[0, "stranger"], [1, "hello"], [3, "known"]]:
+		GameState.g.townMet = {"hazel": c[0]}
+		GameState.g.townMetDay = {}
+		talk.interact(player)
+		if not mgr.convo.on:
+			return "town life: E on Hazel started no conversation"
+		var want: Array = TownFolk.talk_lines(hz, c[0], "knitting")
+		if mgr.convo.cur == null or mgr.convo.cur.text != want[0] or "{" in "".join(want):
+			return "town life: met %d, Hazel opened with %s, want the %s line \"%s\"" % [c[0], mgr.convo.cur, c[1], want[0]]
+		if int(GameState.g.townMet.hazel) != c[0] + 1:
+			return "town life: talking to Hazel did not count the night (%s)" % GameState.g.townMet
+		mgr.convo.end()
+		await tree.physics_frame
+	# held past her 7 PM entry (Review Focus 4): she stays put, head to the keeper, then walks late, faster
+	talk.interact(player)
+	var seat := b.global_position
+	NightClock.hold = 19.5
+	for _k in 90:
+		await tree.physics_frame
+	if life.bodies.get("hazel") != b or b.global_position.distance_to(seat) > 0.05:
+		return "town life: Hazel left in the middle of a talk"
+	if absf(b.head.rotation.y) < 0.2:
+		return "town life: seated Hazel did not turn her head to the keeper (%.2f)" % b.head.rotation.y
+	mgr.convo.end()
+	player.rotation.y += PI   # looking away: she must not be put back where the timetable says
+	var last := b.global_position
+	var top := 0.0
+	for _k in 150:   # about 10 s of game time (--check runs at time_scale 4)
+		await tree.physics_frame
+		if not is_instance_valid(b) or life.bodies.get("hazel") != b:
+			return "town life: a late Hazel was taken away and put back instead of walking"
+		var v: float = Vector2(b.global_position.x - last.x, b.global_position.z - last.z).length() / player.get_physics_process_delta_time()
+		top = maxf(top, v)
+		last = b.global_position
+	if top > 3.0 or top < TownLife.SPEED * 1.15 or top > TownLife.SPEED * 1.4:
+		return "town life: a late Hazel walked at %.2f m/s at most, want %.2f" % [top, TownLife.SPEED * 1.3]
+	# mid-walk: she stops and faces the keeper
+	var ahead := b.global_transform.basis.z * Vector3(1, 0, 1)
+	_face(player, b, ahead.normalized().rotated(Vector3.UP, 1.2), 1.4)
+	b.get_node("Talk").interact(player)
+	if not mgr.convo.on:
+		return "town life: no talk with a walking Hazel"
+	var stop := b.global_position
+	for _k in 90:
+		await tree.physics_frame
+	if b.global_position.distance_to(stop) > 0.05:
+		return "town life: Hazel walked on %.2f m while talking" % b.global_position.distance_to(stop)
+	var to := player.global_position - b.global_position
+	var off := absf(angle_difference(b.global_rotation.y, atan2(to.x, to.z)))
+	if off > 0.2:
+		return "town life: Hazel does not face the keeper while talking (%.2f rad off)" % off
+	mgr.convo.end()
+	for _k in 60:
+		await tree.physics_frame
+	if b.global_position.distance_to(stop) < 0.3:
+		return "town life: Hazel did not walk on after the talk"
+	return ""
+
+
+## The keeper `off` m from the body along `dir` (world, flat), looking at it.
+static func _face(player: Node3D, b: Node3D, dir: Vector3, off: float) -> void:
+	player.global_position = b.global_position + dir.normalized() * off + Vector3(0, 0.1, 0)
+	player.rotation.y = atan2(dir.x, dir.z)   # the camera looks along -Z
 
 
 ## The live-body cap and nobody inside anyone or anything (a sphere at chest height).
