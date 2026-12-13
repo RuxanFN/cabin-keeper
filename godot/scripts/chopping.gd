@@ -16,6 +16,7 @@ const BLOCK := Vector3(0.9, 0.0, 6.6)
 const LOG_Y := 0.8                       ## the log on the block: centre height, .45 long, .12 across
 const PILE_AT := Vector3(-3.1, 0.0, 4.55)
 const CHOP_SPOTS := [[-6.2, 9.5, 1.1], [6.5, 9.0, 1.3], [-7.5, 5.5, 0.9], [7.6, 4.0, 1.0], [-3.3, 9.9, 0.9], [-0.9, 10.1, 0.85], [6.9, 6.95, 0.95], [-5.6, 7.3, 0.8]]
+const YARD_CARD := {"Tree_yard1": "Tree_pine1", "Tree_yard2": "Tree_pine3"}   ## the card pine each yard pine is drawn as
 const YARD_KINDS := ["Tree_yard1", "Tree_yard2", "Tree_yard2", "Tree_yard1", "Tree_yard1", "Tree_yard2", "Tree_yard1", "Tree_yard2"]
 const AXE_GRAIN := [-0.26, -0.13, 0.0]
 const AXE_SPOT := [-10.0, -5.0, 5.0, 10.0]
@@ -583,6 +584,8 @@ func _build_trees() -> void:
 			var m := tpl.duplicate() as Node3D
 			m.transform = Transform3D.IDENTITY
 			Pines.dress_node(m)
+			for mi in m.find_children("*", "MeshInstance3D", true, false):   # 2.0: the card pine of the same size and shape
+				mi.mesh = Pines.look(YARD_CARD[YARD_KINDS[i]], mi.mesh)
 			g.add_child(m)
 		add_child(g)
 		var body := StaticBody3D.new()   # the trunk (1.0 collider ±.38 s)
