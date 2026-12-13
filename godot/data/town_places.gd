@@ -6,9 +6,10 @@ class_name TownPlaces
 ## the square: check_town_life.gd checks it. Shop places come from each shop's transform (town_layout.json `place`) and
 ## its own spots: the door's middle 1.2 m out and 1 m in, the counter (shop.gd `counter`; the diner's moved 0.5 m off
 ## its stools), and the clerk 0.5 m behind the counter's back edge, or the nearest spot behind it that connects to the
-## shop floor (hardware, records: 1 m further back; cafe: 1 m along). `"island": true` marks a spot the mesh can't reach
-## from the floor, checked only for being on the mesh: the post office's counter runs wall to wall (its clerk can't walk
-## out until the counter gets a flap in Blender: town life PR 2 frees them out of view behind it), and the gas station's
+## shop floor (cafe: 1 m along). `"island": true` marks a spot the mesh can't reach from the floor, checked only for
+## being on the mesh: the post office's, the record shop's and the hardware store's counters close off the space behind
+## them (their clerks can't walk out until the counters get a flap in Blender: town life PR 2 frees them out of view
+## behind it; before PR 2 the record and hardware clerks stood behind the back wall, out of sight), and the gas station's
 ## door doesn't open (customers pay at the pumps), so it has only `gas_door_out` and `gas_clerk` behind the register. Benches are the spot in front
 ## of the seat (the dock's at its end); homes the end of the walk from the square toward each house, by its door
 ## (house doors don't open in v1, and porches and drifts stop the mesh short of the step); the diner's outside spot is on
@@ -22,11 +23,11 @@ const PLACES := {
 	"hardware_door_out": {"pos": Vector3(23.06, 0.12, -5.36), "yaw": 3.13, "pose": "stand", "shop": "hardware", "hood": "main"},
 	"hardware_door_in": {"pos": Vector3(23.08, 0.17, -7.56), "yaw": 3.13, "pose": "stand", "shop": "hardware", "hood": "main"},
 	"hardware_counter": {"pos": Vector3(24.50, 0.12, -9.15), "yaw": 3.13, "pose": "stand", "shop": "hardware", "hood": "main"},
-	"hardware_clerk": {"pos": Vector3(24.73, 0.34, -11.84), "yaw": -0.01, "pose": "stand", "shop": "hardware", "hood": "main"},
+	"hardware_clerk": {"pos": Vector3(24.50, 0.12, -10.60), "yaw": 0.00, "pose": "stand", "shop": "hardware", "hood": "main", "island": true},
 	"records_door_out": {"pos": Vector3(46.10, 0.12, -19.60), "yaw": -1.57, "pose": "stand", "shop": "records", "hood": "square"},
 	"records_door_in": {"pos": Vector3(43.90, 0.17, -19.60), "yaw": -1.57, "pose": "stand", "shop": "records", "hood": "square"},
 	"records_counter": {"pos": Vector3(42.30, 0.12, -21.00), "yaw": -1.57, "pose": "stand", "shop": "records", "hood": "square"},
-	"records_clerk": {"pos": Vector3(39.59, 0.33, -20.78), "yaw": 1.57, "pose": "stand", "shop": "records", "hood": "square"},
+	"records_clerk": {"pos": Vector3(40.90, 0.12, -21.00), "yaw": 1.57, "pose": "stand", "shop": "records", "hood": "square", "island": true},
 	"post_door_out": {"pos": Vector3(13.25, 0.12, -12.00), "yaw": 3.14, "pose": "stand", "shop": "post", "hood": "main"},
 	"post_door_in": {"pos": Vector3(13.25, 0.17, -14.20), "yaw": 3.14, "pose": "stand", "shop": "post", "hood": "main"},
 	"post_counter": {"pos": Vector3(15.40, 0.12, -16.20), "yaw": 3.14, "pose": "stand", "shop": "post", "hood": "main"},
