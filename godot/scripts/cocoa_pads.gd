@@ -21,7 +21,7 @@ var _drop_last := {}
 var _dough_last := {}
 var _t := 0.0
 var _dt := 0.0
-var art := PadArt.new()     ## 1.0's pad, drawn pixel for pixel
+var art := CozyCocoa.new()  ## every pad here, repainted (art revamp); 1.0's 112x80 numbers doubled when drawn
 
 
 func _ready() -> void:
@@ -57,7 +57,7 @@ func update_pour(dt: float) -> void:
 	if not _pouring() or pour.fill >= 1.06 or not cc.near(Cocoa.KETTLE_AT, 2.6):
 		var p := pour
 		var f: float = p.fill
-		art.burst(62, 50, "perfect" if f >= p.p.x and f <= p.p.y else ("good" if f >= p.g.x and f <= p.g.y else "miss"))
+		art.burst(124, 100, "perfect" if f >= p.p.x and f <= p.p.y else ("good" if f >= p.g.x and f <= p.g.y else "miss"))
 		pour = {}
 		cc.on_pour_done(p)
 
@@ -100,7 +100,7 @@ func update_drop(dt: float) -> void:
 				m["in"] = true
 				m.off = clampf(m.x - mx, -6.0, 6.0)
 				D.in_mug.append(m)
-				art.burst(m.x, 49, "perfect" if m.gold else "good")
+				art.burst(m.x * 2.0, 98, "perfect" if m.gold else "good")
 				Sfx.play("plop")
 			elif d <= 13.0:
 				m.vx = (-1.0 if m.x < mx else 1.0) * 45.0   # clips the rim and bounces off
@@ -110,7 +110,7 @@ func update_drop(dt: float) -> void:
 			m.done = true
 			m.y = 68.0
 			m.vx = 0.0
-			art.burst(m.x, 68, "miss")
+			art.burst(m.x * 2.0, 136, "miss")
 	if (D.left <= 0 and D.fall.all(func(m): return m.done)) or D.t > 14.0:
 		_drop_last = D
 		drop = {}
@@ -147,7 +147,7 @@ func dough_click() -> void:
 	var d := absf(hx - spot[0])
 	var grade := "perfect" if d <= 4.0 else ("good" if d <= 8.0 else "miss")
 	D.placed.append({"x": hx, "y": spot[1], "grade": grade})
-	art.burst(hx, spot[1], grade)
+	art.burst(hx * 2.0, spot[1] * 2.0, grade)
 	Sfx.play("plop")
 	if grade != "miss":
 		Sfx.combo(D.placed.filter(func(q): return q.grade != "miss").size(), grade == "perfect")   # 1.0 comboNote
@@ -255,7 +255,7 @@ func _draw() -> void:
 			var live := not dough.is_empty()
 			var D := dough if live else _dough_last
 			if live and D.phase == "pick":
-				art.draw_dough_pick(_dt, D, Cocoa.COOKIE, t)
+				art.draw_pick(_dt, D, Cocoa.COOKIE, t)
 				text = "%s · mouse left or right to choose · click or E to pick" % Cocoa.COOKIE[D.kinds[D.sel]].name
 			else:
 				art.draw_dough(_dt, D, live, D.kinds[D.sel], Cocoa.COOKIE, dough_x(D), t)

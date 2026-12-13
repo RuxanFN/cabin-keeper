@@ -911,7 +911,8 @@ func _near_block() -> bool:
 ## only look at the block), swaying while raised, the swing down, a glance on a miss, and the split into two half-logs.
 class AxePad extends CanvasLayer:
 	var ch: Chopping
-	var art := PadArt.new()
+	var art := PadArt.new()      ## runs the pad (swing, grades, bursts, the GPU split)
+	var cozy := CozyAxe.new()    ## and this paints it (art revamp)
 	var gpu: PadSplitGpu
 	var S := {"split": null, "hold": 0.0, "sw": null, "draw": null}   ## MG.padSplit, MG.padHold, MG.axeSw, MG.axeDraw
 	var _c: Control
@@ -921,6 +922,7 @@ class AxePad extends CanvasLayer:
 	func _init(c: Chopping) -> void:
 		ch = c
 		layer = 3
+		cozy.warm()   # the split's board, painted now so the split never hitches
 		_c = Control.new()
 		_c.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -944,6 +946,7 @@ class AxePad extends CanvasLayer:
 	func _draw_pad() -> void:
 		if not _wanted():
 			art.hide()
+			cozy.hide()
 			return
 		var n: Dictionary = GameState.n
 		var A: Dictionary = ch._raise
@@ -954,4 +957,8 @@ class AxePad extends CanvasLayer:
 		var lk = n.get("logKind")
 		var text := "Split!" if S.split != null else ("Steady the blade on the gold · %s to swing down" % ("let go of E" if A.by_key else "let go of the mouse") if not A.is_empty()
 			else ("A knotty log: the blade will buck · " if lk == "knot" else ("Birch: a big sweet spot · " if lk == "birch" else "")) + "Hold E to raise the axe over the log")
-		_lh = art.present(_c, _dt, text, _lh)
+		if S.split != null:
+			_lh = cozy.present_split(_c, _dt, art, text, _lh)
+		else:
+			cozy.paint(_dt, art, S, A, ch._target, lk, Chopping.axe_radii(), int(n.get("axeStreak", 0)), float(n.get("time", 0.0)))
+			_lh = cozy.present(_c, _dt, text, _lh)
