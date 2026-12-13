@@ -142,8 +142,13 @@ void vertex() {
 		}
 		// under the ring the ground snow steps down out of the way of the dents; only where every cell round it is snow, so by
 		// a bare road, sidewalk or deck it stays put and the ring lies a hair over it instead of leaving a trench
+		// but not where the ring is cut away round the cabin and porch (fragment, mode 2): there the ground snow is all there is,
+		// and sinking it left a hole beside the porch that came and went as the ring stepped along (Christian, 2026-12-12)
+		vec3 sw = (snow_inn_inv * vec4(wp, 1.0)).xyz;
+		float cut_out = max(abs(sw.x) - 4.3, max(-3.3 - sw.z, sw.z - 5.1));
 		if (snow_ring.w > 0.5)
-			dy -= 0.42 * smoothstep(0.75, 1.0, ground_raw(wp.xz).y) * (1.0 - smoothstep(snow_ring.z - 2.5, snow_ring.z - 0.7, ring_d(wp.xz)));
+			dy -= 0.42 * smoothstep(0.75, 1.0, ground_raw(wp.xz).y) * (1.0 - smoothstep(snow_ring.z - 2.5, snow_ring.z - 0.7, ring_d(wp.xz)))
+				* smoothstep(0.0, 0.6, cut_out);
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, dy, 0.0);
 		wp.y += dy;
 	} else if (mode == 2) {   // the ring: ground height, the trail's dents, and an edge that dips under the terrain

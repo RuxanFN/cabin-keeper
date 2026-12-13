@@ -9,7 +9,7 @@ script = ExtResource("2")
 [node name="Model" parent="." instance=ExtResource("1")]
 
 [node name="Light" type="SpotLight3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 8.22, -2.99)
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 8.3, -2.99)
 light_color = Color(1, 0.78, 0.5, 1)
 light_energy = 2.5
 light_volumetric_fog_energy = 0.4

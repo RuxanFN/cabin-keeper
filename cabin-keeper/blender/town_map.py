@@ -107,7 +107,8 @@ CHURCH = Road('Church', 3.0, [(RING_B[1], -17.5), (83, -18.5), (90, -21.5), (96,
 LAKE = Road('Lake', 3.0, [(64, RING_B[3]), (65, -1), (64.5, 4), (LOOP_C[0], LOOP_C[1] - LOOP_R)])
 RING = Road('Square', 3.0, rrect(*RING_B, n=12), closed=True)
 LOOP = Road('LakeLoop', 3.0, circle(*LOOP_C, LOOP_R, n=40), closed=True)
-ROADS = [MAIN, MAPLE, FALLS, CHURCH, LAKE, RING, LOOP]   # later ones are drawn a hair higher: the loops lie on top at junctions
+SHORE = Road('Shore', 3.0, [(64.7, 3.0), (72, 4.5), (80, 7.5), (88, 11), (95, 14)])   # Shore Lane, east off Lake Lane to the ice cream parlour (Christian 2026-12-12: room for the town to grow)
+ROADS = [MAIN, MAPLE, FALLS, CHURCH, LAKE, SHORE, RING, LOOP]   # later ones are drawn a hair higher: the loops lie on top at junctions
 ALLR = ROADS + [STREET]
 MAIN.joins = {'end': RING}; MAPLE.joins = {'end': RING}; CHURCH.joins = {'start': RING}; LAKE.joins = {'start': RING, 'end': LOOP}
 DISCS = {'Overlook': (59.0, -72.0, 5.5), 'Chapel': (101.0, -40.5, 4.5)}   # flagstone rounds at .15
@@ -309,24 +310,11 @@ o = poly('CurbNetwork', kv, kf, CURB)
 bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
 put(o, gr)
 # the sidewalk: from under the kerb's back out to NET_WALK past it, flat at .15, its outer edge dropping to the snow
-FW = np.maximum.reduce([SD - (NET_WALK + .2), .1 - SD, -walk_ok(NX_, NZ_)])
-# where walks from opposite kerbs would meet (a small block between roads, the inside of a tight corner), they stop
-# short and snow lies between: a grid point is there when kerb lies about as close in a direction well apart from the
-# nearest kerb's (the two walks' slab patterns would clash in a jagged seam)
+FW = np.maximum.reduce([SD - (NET_WALK + .2), .04 - SD, -walk_ok(NX_, NZ_)])   # from just behind the kerb's face: at .1 the blended
+# field (smin) ran wider than true distance at the corners and the walk pulled away from the kerb, showing snow (Christian 2026-12-12)
+# where walks from opposite kerbs meet, they now pave through (the snow pockets left there read as holes, Christian
+# 2026-12-12); the slab pattern's seam there is kept clean by the rigid UVs below
 from mathutils.kdtree import KDTree
-kpts = np.array([q for (Q, Nn, L_) in KRUNS for q in Q]); kd0 = KDTree(len(kpts))
-for n_, q in enumerate(kpts): kd0.insert((q[0], q[1], 0.0), n_)
-kd0.balance()
-MED = np.zeros(SD.shape)
-for i, j in zip(*np.nonzero((SD > .1) & (SD < NET_WALK + .4))):
-    px, pz = NX_[i, j], NZ_[i, j]; co, _, d1 = kd0.find((px, pz, 0.0))
-    u1 = np.array([co.x - px, co.y - pz]) / max(d1, 1e-6)
-    for co2, _, d2 in kd0.find_range((px, pz, 0.0), d1 + .6):
-        if (co2.x - px) * u1[0] + (co2.y - pz) * u1[1] < -.17 * max(d2, 1e-6): MED[i, j] = 1.0; break
-MED = np.maximum.reduce([np.roll(np.roll(MED, a_, 0), b_, 1) for a_ in (-1, 0, 1) for b_ in (-1, 0, 1)])   # a little wider
-for _ in range(3):   # then softened, so the snow's edge curves instead of stepping round the grid
-    MED = sum(np.roll(np.roll(MED, a_, 0), b_, 1) for a_ in (-1, 0, 1) for b_ in (-1, 0, 1)) / 9.0
-FW = np.maximum(FW, (MED - .4) * 3.0)
 polys, pos, _ = marching(FW, XG[0], ZG[0], NET_STEP)
 keys = list(pos); idx = {k: n for n, k in enumerate(keys)}
 o = poly('SidewalkNetwork', [BL(*pos[k], .15) for k in keys], [tuple(idx[k] for k in p_) for p_ in polys], WALKS)
@@ -352,6 +340,14 @@ def kerb_uv(ni, x_, z_):
     ri, q, nn, l0, tt = pts[ni]; dx, dz = x_ - q[0], z_ - q[1]
     return ri, (l0 + dx * tt[0] + dz * tt[1]) / 2.4, (dx * nn[0] + dz * nn[1] - .2) / 2.4
 vuv = [kerb_uv(kd.find((v_.co.x, -v_.co.y, 0.0))[1], v_.co.x, -v_.co.y) for v_ in me_.vertices]
+def stretched(P, U):   # a face's UVs off true scale (2.4 m a tile) by over 25%, or skewed: from its first three corners
+    e1, e2 = P[1] - P[0], P[2] - P[0]; d1 = (U[1][0] - U[0][0], U[1][1] - U[0][1]); d2 = (U[2][0] - U[0][0], U[2][1] - U[0][1])
+    det = d1[0] * d2[1] - d1[1] * d2[0]
+    if abs(det) < 1e-9: return True
+    du = (e1 * d2[1] - e2 * d1[1]) / det; dv = (e2 * d1[0] - e1 * d2[0]) / det
+    s1, s2 = du.length / 2.4, dv.length / 2.4
+    if min(s1, s2) < 1e-6: return True
+    return not (.8 < s1 < 1.25 and .8 < s2 < 1.25) or abs(du.normalized().dot(dv.normalized())) > .25
 for f_ in me_.polygons:
     vs = [me_.loops[li].vertex_index for li in f_.loop_indices]; rs = {vuv[k][0] for k in vs}
     if len(rs) > 1:   # one kerb point for the whole face
@@ -359,7 +355,11 @@ for f_ in me_.polygons:
     else:
         uv_ = [vuv[k][1:] for k in vs]; L2 = rlen[rs.pop()] / 2.4; us = [u for u, _ in uv_]
         if max(us) - min(us) > L2 / 2: uv_ = [(u + L2 if u < L2 / 2 else u, v) for u, v in uv_]   # across a closed kerb's seam
-    for li, k, (u, v) in zip(f_.loop_indices, vs, uv_): uvl.data[li].uv = (u, v + (me_.vertices[k].co.z < 0) * .02)
+        if f_.normal.z > .5 and stretched([me_.vertices[k].co for k in vs], uv_):   # nearest kerb points jumped (the inside of a
+            c = f_.center; ni = kd.find((c.x, -c.y, 0.0))[1]   # bend, a junction): one kerb point, so the slabs keep their size
+            uv_ = [kerb_uv(ni, me_.vertices[k].co.x, -me_.vertices[k].co.y)[1:] for k in vs]
+    # the outer edge's drop (z < 0, extruded from the top's boundary): v runs on down it at true scale, not squashed into 2 cm
+    for li, k, (u, v) in zip(f_.loop_indices, vs, uv_): uvl.data[li].uv = (u, v + (me_.vertices[k].co.z < 0) * .21 / 2.4)
 put(o, gr)
 # Main Street's centre line is drawn with every road's below (lane paint and traffic control); its old dashes' random
 # draws stay, so everything placed after keeps its looks
@@ -601,6 +601,25 @@ for ux in (-CB_L, CB_L):   # the portals: gable boards above the opening, trim, 
     put(poly('CBGable', [(ux - .05, p[1], p[2]) for p in v] + [(ux + .05, p[1], p[2]) for p in v], [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], BRED), g)
     put(box('CBHeader', (.16, 2 * HW + .3, .3), (ux, 0, WH - .1), BWHITE), g)
     for sy in (-1, 1): lantern(g, ux, sy * (HW + .08), 2.4, out=2 if ux > 0 else -2)
+# string lights inside (Christian, 2026-12-12): warm bulbs the colour of the street lamps (lamp.tscn), swagged post to post
+# along both walls under the top plate and across the ceiling at every other post; town.gd lights each BridgeLight empty
+SB, SW_ = Mesher(), Mesher()
+def swag(p0, p1, sag, n):
+    p0, p1 = np.array(p0, float), np.array(p1, float); pts = []
+    for k in range(13):
+        t = k / 12; q = p0 + (p1 - p0) * t; q[2] -= sag * 4 * t * (1 - t); pts.append(q)
+    for q0, q1 in zip(pts, pts[1:]):   # the wire: thin segments
+        d = q1 - q0; L_ = float(np.linalg.norm(d)); c = (q0 + q1) / 2
+        SW_.box(tuple(c), (L_ + .01, .012, .012), rot=(0, -math.atan2(d[2], math.hypot(d[0], d[1])), math.atan2(d[1], d[0])))
+    for k in range(n):
+        t = (k + .5) / n; q = p0 + (p1 - p0) * t; q[2] -= sag * 4 * t * (1 - t)
+        SB.cyl((q[0], q[1], q[2] - .045), .024, .06, n=8); SW_.cyl((q[0], q[1], q[2] - .008), .014, .025, n=6)   # bulb and its socket
+posts = list(np.arange(-CB_L, CB_L + .01, 2.6))
+for sy in (-1, 1):
+    for u0, u1 in zip(posts, posts[1:]): swag((u0, sy * (HW - .3), WH - .3), (u1, sy * (HW - .3), WH - .3), .28, 6)
+for u in posts[1:-1:2]: swag((u, -(HW - .3), WH - .3), (u, HW - .3, WH - .3), .55, 14)
+SB.out('BridgeBulbs', glow('BridgeBulb', 0xFFCC8C, 3.0, .3), g); SW_.out('BridgeWire', IRONK, g)
+for k, u in enumerate((-CB_L / 2, 0.0, CB_L / 2)): empty('BridgeLight_%d' % k, (u, 0, WH - .7), g)
 place(g, P_[0], P_[1], road_yaw(T_))
 
 # ---------------------------------------------------------------- the market square
@@ -733,6 +752,7 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, 
     if kind == 'bakery': return bakery_bld(key, front, f, w, d, seed)
     if kind == 'grocery': return grocery_bld(key, front, f, w, d, seed)
     if kind == 'library': return library_bld(key, front, f, w, d, seed)
+    if kind == 'icecream': return icecream_bld(key, front, f, w, d, seed)
     r_ = _r.Random(seed)
     g = frame('Bld_' + key, bd)
     SID = mat('Sid%06X' % siding, siding, .8); TR = mat('Trim%06X' % trim, trim, .7); RF = mat('Roof%06X' % roofc, roofc, .85)
@@ -2958,6 +2978,236 @@ def library_bld(key, front, f, w, d, seed=1):
     empty('ShopLight', (LIB_X, 3.5, CH - .5), root); empty('Shopkeeper', (LIB_X, 7.6, FL), root)
     return g
 
+ICE_X = 440   # its model's spot in the blend (Town_icecream, shop_icecream.tscn)
+def icecream_bld(key, front, f, w, d, seed=1):
+    """The ice cream parlour on Shore Lane (Christian, 2026-12-12, from his photos of a roadside freeze stand and a
+    soda-fountain counter): walk-in like the shops. Outside: a cream stucco box on a red base, big front windows either
+    side of a glazed door, a red-and-white striped awning with a scalloped valance, a red fascia with THE SCOOP in lit
+    pale-blue letters, and up on the flat roof a sign board with a giant soft-serve cone; picnic tables on the patio in front.
+    Inside: mint walls, a black and white checker floor, a white ceiling with round lights, a long mint beadboard counter
+    with a thick white top, angled ends and a chrome foot rail, red-topped chrome stools, a red canopy roof over the counter
+    carrying the ICE CREAM menu board, and behind it a stainless back wall with dipping cabinets, a soft-serve machine,
+    shake mixers, cones and cups; EAT MORE ICE CREAM and a round COLA sign on the side walls."""
+    g = empty('IceBody', (0, 0, 0)); r_ = _r.Random(seed)
+    STUC, RED, MINT = mat('IceStucco', 0xF1E8D6, .85), mat('IceRed', 0xB8322B, .6), mat('IceMint', 0x9FD9C2, .7)
+    WHITE, CHECKB, CHECKW = mat('IceWhiteTop', 0xF4F1EA, .35), mat('IceTileBlack', 0x1E1D20, .45), mat('IceTileWhite', 0xEDEBE4, .45)
+    STEEL, CHROME = metal('IceSteel', 0xB9BEC4, .3), metal('IceChrome', 0xDDE1E5, .12)
+    CEIL, DARK, CREAMB = mat('IceCeiling', 0xF2F0EA, .8), mat('IceDark', 0x2A2826, .5), mat('IceBoard', 0xF3E6C8, .7)
+    GLASS = mat('ClearGlass', 0xCFE3EA, .05)   # shop.gd makes it see-through
+    LIT, SIGN_L = glow('IceLightLit', 0xFFF6E6, 2.2, .3), glow('IceSignBlue', 0xBFE6F2, 1.6, .3)
+    WAFFLE, SOFT = mat('IceWaffle', 0xC98A4A, .8), mat('IceSoftServe', 0xF6EFE2, .55)
+    FLAV = [mat('IceFlav%d' % k, c, .6) for k, c in enumerate((0xF3E3C4, 0x5A3420, 0xF2A7B8, 0x9ED8A8, 0xF6D36B, 0xC9A0DC))]
+    def cyl(name, r, h, at, m, verts=16, rot=(0, 0, 0), r2=None, parent=None):
+        return put(cone(name, r, r if r2 is None else r2, h, at, m, verts=verts, rot=rot), parent or g)
+    X2, T, FL = w / 2, .22, FND
+    RZ, CH = FL + 3.9, FL + 3.4            # the walls' top (the parapet rises past it) and the ceiling
+    IX, IY0, IY1 = X2 - T, T, d - T
+    DR = (-.8, .8, FL, FL + 2.45)          # the door's opening
+    WIN = [(-X2 + .5, -1.15, FL + .8, FL + 2.6), (1.15, X2 - .5, FL + .8, FL + 2.6)]   # the two big front windows
+    # ---- the shell: walls with the front's openings, a floor on a foundation, the parapet
+    W = Mesher()
+    def front_wall(M, y0, y1, z0, z1):
+        xs = sorted({-X2, X2, DR[0], DR[1]} | {c for h in WIN for c in h[:2]})
+        for a_, b_ in zip(xs, xs[1:]):
+            hole = next((h for h in WIN + [DR] if h[0] <= a_ + 1e-6 and b_ <= h[1] + 1e-6), None)
+            if hole is None: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (b_ - a_, y1 - y0, z1 - z0)); continue
+            if hole[2] > z0: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (z0 + hole[2]) / 2), (b_ - a_, y1 - y0, hole[2] - z0))
+            if hole[3] < z1: M.box(((a_ + b_) / 2, (y0 + y1) / 2, (hole[3] + z1) / 2), (b_ - a_, y1 - y0, z1 - hole[3]))
+    front_wall(W, 0, T, -.4, RZ + .5)
+    W.box((0, d - T / 2, (RZ + .5 - .4) / 2), (w, T, RZ + .9))
+    for sx in (-1, 1): W.box((sx * (X2 - T / 2), d / 2, (RZ + .5 - .4) / 2), (T, d - 2 * T, RZ + .9))
+    W.out('IceWalls', STUC, g)
+    put(box('IceFoundation', (w - 2 * T, d - 2 * T, FL + .37), (0, d / 2, (FL - .43) / 2), STONE), g)
+    BB = Mesher()   # the red base band outside, and the parapet's cap
+    BB.box((0, -.02, .15), (w + .06, .06, .7)); BB.box((0, d + .02, .15), (w + .06, .06, .7))
+    for sx in (-1, 1): BB.box((sx * (X2 + .02), d / 2, .15), (.06, d + .06, .7))
+    BB.out('IceBase', RED, g)
+    put(box('IceParapetCap', (w + .16, d + .16, .1), (0, d / 2, RZ + .55), WHITE), g)
+    put(box('IceRoof', (w - 2 * T, d - 2 * T, .2), (0, d / 2, RZ - .1), DARK), g)
+    put(box('IceRoofSnow', (w - 2 * T - .1, d - 2 * T - .1, .14), (0, d / 2, RZ + .07), SNOW), g)
+    # ---- the storefront: kick panels, mullions and glass, the door's frame
+    SF = Mesher()
+    for (x0, x1, z0, z1) in WIN:
+        put(box('IceKick', (x1 - x0, .08, z0 - FL), ((x0 + x1) / 2, .04, (z0 + FL) / 2), MINT), g)
+        SF.box(((x0 + x1) / 2, .06, z0), (x1 - x0 + .1, .16, .08)); SF.box(((x0 + x1) / 2, .06, z1), (x1 - x0 + .1, .16, .08))
+        for xx in (x0, x1, (x0 + x1) / 2): SF.box((xx, .06, (z0 + z1) / 2), (.08, .14, z1 - z0))
+        put(box('IcePane', (x1 - x0, .02, z1 - z0), ((x0 + x1) / 2, .11, (z0 + z1) / 2), GLASS), g)
+    for xx in DR[:2]: SF.box((xx, .06, (DR[2] + DR[3]) / 2), (.1, .16, DR[3] - DR[2]))
+    SF.box((0, .06, DR[3]), (DR[1] - DR[0] + .1, .16, .1))
+    SF.out('IceFrames', CHROME, g)
+    # ---- the striped awning over the front, its scalloped valance, and the red fascia with the name
+    AZ0, AZ1, AO = FL + 3.05, FL + 2.55, 1.6   # where it leaves the wall, its front edge's height, how far out
+    pit = math.atan2(AZ0 - AZ1, AO); L_ = math.hypot(AO, AZ0 - AZ1)
+    ST = [Mesher(), Mesher()]
+    for k, xx in enumerate(np.arange(-X2 - .1, X2 + .1, .4)):
+        ST[k % 2].box((xx + .2, -AO / 2, (AZ0 + AZ1) / 2), (.4, L_, .04), rot=(-pit, 0, 0))
+        ST[k % 2].box((xx + .2, -AO - .01, AZ1 - .1), (.4, .03, .2))
+    ST[0].out('IceAwningRed', RED, g); ST[1].out('IceAwningWhite', WHITE, g)
+    VL = Mesher()
+    for xx in np.arange(-X2, X2 + .01, .2):   # scallops: little round tabs hanging off the valance
+        VL.box((xx, -AO - .01, AZ1 - .22), (.12, .03, .08))
+    VL.out('IceValance', RED, g)
+    put(box('IceAwningSnow', (w + .1, L_ - .15, .07), (0, -AO / 2 + .04, (AZ0 + AZ1) / 2 + .06), SNOW, rot=(-pit, 0, 0)), g)
+    iv_, if_ = [], []
+    icicles(iv_, if_, [(x_, -AO - .02, AZ1 - .22) for x_ in np.arange(-X2, X2, .3)], r_)
+    put(poly('Icicles', iv_, if_, ICE), g)
+    for sx in (-1, 1): put(box('IceAwningRod', (.04, AO, .04), (sx * (X2 - .05), -AO / 2, AZ1 - .05), CHROME, rot=(-pit, 0, 0)), g)
+    put(box('IceFascia', (w + .1, .16, .75), (0, -.08, RZ + .05), RED), g)
+    letters('IceName', 'THE SCOOP', 'Bungee-Regular.ttf', 1.0, .03, (0, -.17, RZ + .05), SIGN_L, g, width=5.6, height=.5)
+    # ---- the roof sign: a white board on two posts, SOFT SERVE and CONES, with a giant soft-serve cone beside it
+    for xx in (-1.6, 1.6): cyl('IceSignPost', .07, 2.0, (xx, 1.2, RZ + 1.0), STEEL, verts=10)
+    put(box('IceRoofBoard', (4.2, .16, 1.3), (0, 1.2, RZ + 2.3), WHITE, bevel=.03), g)
+    put(box('IceRoofBoardEdge', (4.36, .12, 1.46), (0, 1.22, RZ + 2.3), RED, bevel=.03), g)
+    letters('IceBoardText', 'SOFT SERVE', 'Bungee-Regular.ttf', 1.0, .02, (0, 1.1, RZ + 2.55), RED, g, width=3.6, height=.45)
+    letters('IceBoardText2', 'SHAKES  CONES  SUNDAES', 'Bungee-Regular.ttf', 1.0, .02, (0, 1.1, RZ + 2.05), mat('IceBlueInk', 0x2E6E9E, .5), g, width=3.6, height=.22)
+    put(blob('IceBoardSnow', [{'co': (a, 1.2, RZ + 3.05), 'r': .12, 'size': (6.0, 1.2, .45)} for a in (-1.2, 1.2)], SNOW, res=.03, ratio=.5), g)
+    cx_, cy_, cz_ = 2.95, 1.2, RZ + .3   # the giant cone, standing on the roof by the board
+    cyl('IceGiantCone', .02, 1.6, (cx_, cy_, cz_ + .8), WAFFLE, verts=16, r2=.5)
+    WF = Mesher()   # the waffle's criss-cross
+    for k in range(8):
+        a = k * TAU_ / 8
+        WF.box((cx_ + .27 * math.cos(a), cy_ + .27 * math.sin(a), cz_ + .85), (.03, .03, 1.5), rot=(.3 * math.sin(a), -.3 * math.cos(a), 0))
+    WF.out('IceWaffleRidges', mat('IceWaffleDark', 0x9A6234, .8), g)
+    for k, (r1, h_) in enumerate(((.55, .3), (.45, .28), (.33, .26), (.2, .24))):   # the swirl, smaller each turn, and its tip
+        put(torus('IceSwirl', r1 * .75, r1 * .32, (cx_, cy_, cz_ + 1.72 + k * .25), SOFT, seg=20, ring=8), g)
+    cyl('IceSwirlTip', .14, .28, (cx_, cy_, cz_ + 2.75), SOFT, verts=12, r2=.01)
+    put(blob('IceConeSnow', [{'co': (cx_, cy_, cz_ + 2.68), 'r': .1, 'size': (1.4, 1.4, .6)}], SNOW, res=.02, ratio=.5), g)
+    # ---- inside: the checker floor, mint walls over a white dado, the ceiling with its round lights
+    TL = [Mesher(), Mesher()]
+    for i, lx in enumerate(np.arange(-IX, IX - .01, .4)):
+        for j, ly in enumerate(np.arange(IY0, IY1 - .01, .4)):
+            TL[(i + j) % 2].box((lx + .2, ly + .2, FL - .01), (min(.4, IX - lx), min(.4, IY1 - ly), .02))
+    TL[0].out('IceFloorBlack', CHECKB, g); TL[1].out('IceFloorWhite', CHECKW, g)
+    IW = Mesher()
+    IW.box((0, IY1 - .02, (FL + CH) / 2), (2 * IX, .04, CH - FL))
+    for sx in (-1, 1): IW.box((sx * (IX - .02), d / 2, (FL + CH) / 2), (.04, IY1 - IY0, CH - FL))
+    front_wall(IW, IY0, IY0 + .04, FL, CH)
+    IW.out('IceInnerWalls', MINT, g)
+    DD_ = Mesher()   # a white tiled dado round the room, a red chair rail on it
+    for sx in (-1, 1): DD_.box((sx * (IX - .05), d / 2, FL + .5), (.03, IY1 - IY0 - .1, 1.0))
+    DD_.out('IceDado', CHECKW, g)
+    RR = Mesher()
+    for sx in (-1, 1): RR.box((sx * (IX - .07), d / 2, FL + 1.02), (.04, IY1 - IY0 - .1, .05))
+    RR.out('IceRail', RED, g)
+    put(box('IceCeiling', (2 * IX, IY1 - IY0, .06), (0, d / 2, CH + .03), CEIL), g)
+    for (lx, ly) in ((-2.6, 2.0), (2.6, 2.0), (-2.6, 4.4), (2.6, 4.4), (0, 3.2), (0, 7.2), (-3.0, 7.2), (3.0, 7.2)):
+        cyl('IceLightRim', .22, .03, (lx, ly, CH - .015), CHROME, verts=20)
+        cyl('IceLightLit', .19, .02, (lx, ly, CH - .035), LIT, verts=20)
+    # ---- the counter: mint beadboard front, a thick white top, angled ends, a chrome foot rail; red stools along it
+    CY0, CY1, CX = 5.0, 5.75, 3.4     # its customer face, its back, its straight run's half length
+    CT = FL + 1.05
+    C_ = Mesher(); BD = Mesher()
+    C_.box((0, (CY0 + CY1) / 2, (FL + CT - .06) / 2), (2 * CX, CY1 - CY0, CT - .06 - FL))
+    for sx in (-1, 1):   # the angled ends: a short run turned 45 degrees toward the room
+        ex, ey = sx * (CX + .32), CY0 + .05
+        C_.box((ex, ey + .3, (FL + CT - .06) / 2), (.9, CY1 - CY0, CT - .06 - FL), rot=(0, 0, sx * math.pi / 4))
+    C_.out('IceCounter', MINT, g)
+    for xx in np.arange(-CX + .1, CX, .12): BD.box((xx, CY0 - .005, (FL + .12 + CT - .16) / 2), (.012, .012, CT - .28 - FL))   # beadboard
+    BD.box((0, CY0 - .01, FL + .07), (2 * CX, .03, .14)); BD.box((0, CY0 - .01, CT - .14), (2 * CX, .03, .05))
+    BD.out('IceCounterBead', mat('IceMintDark', 0x7FBFA6, .7), g)
+    put(box('IceCounterTop', (2 * CX + .1, CY1 - CY0 + .18, .08), (0, (CY0 + CY1) / 2 - .06, CT - .02), WHITE, bevel=.025), g)
+    for sx in (-1, 1):
+        put(box('IceCounterTop', (1.0, CY1 - CY0 + .18, .08), (sx * (CX + .32), CY0 + .05 + .3 - .06, CT - .02), WHITE, bevel=.025, rot=(0, 0, sx * math.pi / 4)), g)
+    put(turned('IceFootRail', (-CX, CY0 - .22, FL + .2), (CX, CY0 - .22, FL + .2), [(0, .025), (1, .025)], CHROME, seg=10), g)
+    for xx in (-CX + .3, 0, CX - .3): put(turned('IceRailPost', (xx, CY0 - .22, FL + .2), (xx, CY0, FL + .2), [(0, .015), (1, .015)], CHROME, seg=6), g)
+    STOOLS = (-2.8, -1.7, -.6, 1.4, 2.5)   # a gap at the till, where you order
+    for xx in STOOLS:
+        sy = CY0 - .45
+        cyl('IceStoolBase', .2, .04, (xx, sy, FL + .02), CHROME, verts=20)
+        cyl('IceStoolPost', .04, .62, (xx, sy, FL + .35), CHROME, verts=10)
+        cyl('IceStoolRing', .2, .05, (xx, sy, FL + .69), CHROME, verts=20)
+        cyl('IceStoolSeat', .2, .09, (xx, sy, FL + .76), RED, verts=20)
+        put(torus('IceStoolPiping', .2, .015, (xx, sy, FL + .76), CHROME, seg=20, ring=4), g)
+    # the register and a napkin holder on the counter
+    put(box('IceRegister', (.4, .36, .22), (.4, CY0 + .4, CT + .11), mat('IceRegCream', 0xE9E1CC, .5), bevel=.02), g)
+    put(box('IceRegKeys', (.34, .16, .05), (.4, CY0 + .26, CT + .2), DARK, rot=(-.4, 0, 0)), g)
+    put(box('IceRegDisplay', (.22, .04, .1), (.4, CY0 + .55, CT + .3), DARK), g)
+    for xx in (-2.2, 1.9): put(box('IceNapkins', (.16, .1, .14), (xx, CY0 + .3, CT + .07), CHROME, bevel=.01), g)
+    # ---- the red canopy roof over the counter, on mint posts, carrying the ICE CREAM board and its menu panels
+    for sx in (-1, 1): cyl('IceCanopyPost', .06, CH - CT, (sx * (CX + .55), CY0 + .2, (CT + CH) / 2), MINT, verts=10)
+    KZ0, KZ1 = FL + 2.75, FL + 2.45   # back and front heights of the little roof
+    kp = math.atan2(KZ0 - KZ1, 1.4)
+    put(box('IceCanopy', (2 * CX + 1.6, math.hypot(1.4, KZ0 - KZ1), .06), (0, CY0 + .2, (KZ0 + KZ1) / 2), RED, rot=(-kp, 0, 0)), g)
+    put(box('IceCanopyTrim', (2 * CX + 1.65, .05, .12), (0, CY0 - .5, KZ1 - .04), WHITE), g)
+    put(box('IceCanopyFascia', (2 * CX + 1.6, .06, CH - KZ0), (0, CY1 + .15, (KZ0 + CH) / 2), MINT), g)
+    put(box('IceMenuBoard', (2.6, .05, .55), (0, CY0 - .52, KZ1 + .28), CREAMB, bevel=.01), g)
+    letters('IceMenuText', 'ICE CREAM', 'Bungee-Regular.ttf', 1.0, .01, (0, CY0 - .55, KZ1 + .36), RED, g, width=2.2, height=.26)
+    for k, (txt, col) in enumerate((('CONES', 0xE0603A), ('SUNDAES', 0x3E8EC8), ('SHAKES', 0xE0B23A), ('SPLITS', 0x4E9A5E))):
+        px = -1.0 + k * .67
+        put(box('IceMenuPanel', (.6, .03, .16), (px, CY0 - .56, KZ1 + .12), mat('IcePanel%d' % k, col, .6)), g)
+        letters('IceMenuPanelText', txt, 'Bungee-Regular.ttf', 1.0, .006, (px, CY0 - .58, KZ1 + .12), WHITE, g, width=.5, height=.08)
+    # ---- behind the counter: a stainless back wall, dipping cabinets, the soft-serve machine, mixers, cones and cups
+    put(box('IceSteelWall', (2 * IX - .1, .03, 1.7), (0, IY1 - .05, FL + 1.75), STEEL), g)
+    BKY = IY1 - .45
+    put(box('IceBackCounter', (2 * IX - .3, .8, .9), (0, BKY, FL + .45), STEEL, bevel=.01), g)
+    for k, xx in enumerate((-3.3, -2.2)):   # dipping cabinets: glass lids over tubs of every flavour
+        put(box('IceDipCab', (1.0, .8, .12), (xx, BKY, FL + .96), STEEL), g)
+        for j in range(4):
+            cyl('IceTub', .13, .12, (xx - .36 + j * .24, BKY - .12, FL + .98), FLAV[(j + k * 2) % len(FLAV)], verts=12)
+            cyl('IceTub', .13, .12, (xx - .36 + j * .24, BKY + .16, FL + .98), FLAV[(j + k * 2 + 3) % len(FLAV)], verts=12)
+        put(box('IceDipGlass', (1.0, .7, .02), (xx, BKY, FL + 1.22), GLASS, rot=(.35, 0, 0)), g)
+    MX_ = .2   # the soft-serve machine: a steel cabinet, three chrome taps, a red top
+    put(box('IceSoftMachine', (.75, .6, .85), (MX_, BKY, FL + 1.33), STEEL, bevel=.02), g)
+    put(box('IceSoftTop', (.77, .62, .08), (MX_, BKY, FL + 1.79), RED, bevel=.02), g)
+    for j in range(3):
+        cyl('IceTap', .03, .14, (MX_ - .2 + j * .2, BKY - .33, FL + 1.25), CHROME, verts=8)
+        put(box('IceTapHandle', (.03, .03, .16), (MX_ - .2 + j * .2, BKY - .34, FL + 1.4), DARK), g)
+    for k, xx in enumerate((1.4, 1.85)):   # milkshake mixers, mint and chrome
+        put(box('IceMixerBase', (.2, .24, .08), (xx, BKY - .1, FL + .94), MINT, bevel=.02), g)
+        cyl('IceMixerPost', .03, .4, (xx, BKY + .0, FL + 1.18), MINT, verts=8)
+        put(box('IceMixerHead', (.16, .22, .14), (xx, BKY - .05, FL + 1.42), MINT, bevel=.03), g)
+        cyl('IceMixerCup', .07, .2, (xx, BKY - .12, FL + 1.1), CHROME, verts=12, r2=.06)
+    for j in range(3): cyl('IceCupStack', .05, .3, (2.6 + j * .14, BKY - .1, FL + 1.05), WHITE, verts=12, r2=.04)
+    for j in range(3): cyl('IceConeStack', .035, .32, (3.2 + j * .12, BKY - .1, FL + 1.06), WAFFLE, verts=10, r2=.02)
+    put(box('IceFlavourBoard', (2.4, .04, .7), (-2.7, IY1 - .08, FL + 2.75), CREAMB, bevel=.01), g)
+    letters('IceFlavourText', 'TODAYS FLAVOURS', 'Bungee-Regular.ttf', 1.0, .006, (-2.7, IY1 - .11, FL + 2.97), RED, g, width=2.0, height=.13)
+    for j in range(6):
+        put(box('IceFlavourDot', (.13, .02, .13), (-3.5 + (j % 3) * .8, IY1 - .11, FL + 2.72 - (j // 3) * .22), FLAV[j]), g)
+        put(box('IceFlavourLine', (.45, .015, .04), (-3.2 + (j % 3) * .8, IY1 - .11, FL + 2.72 - (j // 3) * .22), DARK), g)
+    # ---- the side walls: EAT MORE ICE CREAM, a round COLA sign, a clock
+    put(box('IceEatBoard', (.04, 1.9, .6), (IX - .05, 2.6, FL + 2.2), CREAMB, bevel=.01), g)
+    letters('IceEatText', 'EAT MORE', 'Bungee-Regular.ttf', 1.0, .006, (IX - .08, 2.6, FL + 2.33), mat('IceMintInk', 0x3E8E76, .5), g, width=1.6, height=.18, turn=-math.pi / 2)
+    letters('IceEatText2', 'ICE CREAM', 'Bungee-Regular.ttf', 1.0, .006, (IX - .08, 2.6, FL + 2.07), mat('IceMintInk', 0x3E8E76, .5), g, width=1.6, height=.18, turn=-math.pi / 2)
+    cyl('IceColaSign', .42, .04, (-IX + .04, 2.8, FL + 2.2), RED, verts=28, rot=(0, math.pi / 2, 0))
+    put(torus('IceColaRim', .42, .025, (-IX + .06, 2.8, FL + 2.2), WHITE, rot=(0, math.pi / 2, 0), seg=28, ring=4), g)
+    letters('IceColaText', 'COLA', 'Bungee-Regular.ttf', 1.0, .006, (-IX + .07, 2.8, FL + 2.2), WHITE, g, width=.6, height=.16, turn=math.pi / 2)
+    cyl('IceClock', .2, .04, (-IX + .04, 5.6, FL + 2.5), WHITE, verts=24, rot=(0, math.pi / 2, 0))
+    put(torus('IceClockRim', .2, .02, (-IX + .06, 5.6, FL + 2.5), RED, rot=(0, math.pi / 2, 0), seg=24, ring=4), g)
+    put(box('IceClockHand', (.01, .015, .15), (-IX + .07, 5.6, FL + 2.56), DARK), g)
+    put(box('IceClockHand', (.01, .11, .015), (-IX + .07, 5.65, FL + 2.5), DARK), g)
+    # ---- out front: two picnic tables on the patio, a menu board, a bin
+    PT, PB = mat('IcePicnicRed', 0xB8322B, .6), mat('IcePicnicWhite', 0xEDE8DC, .6)
+    for k, (tx, ty) in enumerate(((-3.0, -2.9), (3.0, -2.9))):
+        TB_ = Mesher(); TW = Mesher()
+        TB_.box((tx, ty, .74), (1.8, .8, .05))
+        for sy in (-1, 1): TW.box((tx, ty + sy * .62, .44), (1.8, .26, .04))
+        for sx in (-1, 1):
+            for sy in (-1, 1): TW.box((tx + sx * .7, ty + sy * .3, .37), (.06, .06, .9), rot=(sy * .55, 0, 0))
+        TB_.out('IcePicnicTop', PT, g); TW.out('IcePicnicFrame', PB, g)
+        put(blob('IcePicnicSnow', [{'co': (tx + a, ty, .78), 'r': .12, 'size': (4.0, 2.2, .4)} for a in (-.4, .4)], SNOW, res=.03, ratio=.5), g)
+    put(box('IceAboard', (.6, .04, .8), (1.6, -.9, .55), mat('IceChalk', 0x2B2E2C, .8), rot=(.18, 0, 0)), g)
+    letters('IceAboardText', 'COLD DAY', 'Bungee-Regular.ttf', 1.0, .004, (1.6, -.94, .72), WHITE, g, width=.48, height=.08)
+    letters('IceAboardText2', 'WARM PIE A LA MODE', 'Bungee-Regular.ttf', 1.0, .004, (1.6, -.96, .55), mat('IceChalkPink', 0xF2A7B8, .6), g, width=.5, height=.05)
+    cyl('IceBin', .24, .75, (-1.6, -.6, .375), RED, verts=16)
+    cyl('IceBinLid', .26, .05, (-1.6, -.6, .77), WHITE, verts=16)
+    put(blob('IceBinSnow', [{'co': (-1.6, -.6, .82), 'r': .15, 'size': (1.4, 1.4, .4)}], SNOW, res=.02, ratio=.5), g)
+    # ---- textures, then one mesh; the door on its hinge (shop.gd swings ShopDoor)
+    print('ICECREAM_TEXTURED', weather(g, 0.0, 'Ice'), 'materials')
+    join_children(g, 'IceMesh')
+    root = item('Town_icecream', ICE_X); g.location = (ICE_X, 0, 0); parent_keep(g, root)
+    L0, LW_, DH = ICE_X + DR[0] + .01, DR[1] - DR[0] - .02, DR[3] - FL - .02
+    dp = empty('ShopDoor', (L0, T / 2, FL), root)
+    DL = Mesher()
+    for (zc, hz) in ((FL + .06, .12), (FL + DH - .06, .12)): DL.box((L0 + LW_ / 2, T / 2, zc), (LW_, .06, hz))
+    for xx in (L0 + .05, L0 + LW_ - .05): DL.box((xx, T / 2, FL + DH / 2), (.1, .06, DH))
+    DL.box((L0 + LW_ / 2, T / 2, FL + 1.0), (LW_, .06, .08))
+    DL.out('IceDoorFrame', CHROME, dp)
+    put(box('IceDoorGlass', (LW_ - .16, .02, DH - .22), (L0 + LW_ / 2, T / 2, FL + DH / 2), GLASS), dp)
+    put(box('IceDoorPull', (.03, .05, .4), (L0 + LW_ - .15, T / 2 - .06, FL + 1.05), CHROME), dp)
+    letters('IceDoorOpen', 'OPEN', 'Bungee-Regular.ttf', 1.0, .004, (L0 + LW_ / 2, T / 2 - .03, FL + 1.55), RED, dp, width=.4, height=.1)
+    empty('ShopLight', (ICE_X, 3.2, CH - .4), root); empty('Shopkeeper', (ICE_X, 6.7, FL), root)
+    return g
+
 # ---------------------------------------------------------------- where everything stands
 def unit(vx, vz): n = math.hypot(vx, vz); return np.array([vx / n, vz / n])
 def at(rx, rz, setback): return snap(rx, rz, setback)
@@ -2966,14 +3216,15 @@ SPEC = [   # key, kind, (front, facing), w, d, options
     ('bakery', 'bakery', at(-14, -9, 1.2), 7.5, 7.0, dict(st=2, roof='side', siding=0xE9D9C0, trim=0xC77B8A, door=0xB86A7A, wins=[(2.2, .85, .9, 1.3)], dx=.4, sign=(3.4, FND + 2.95))),
     ('grocery', 'grocery', at(-9, 9, 1.2), 8.0, 8.0, dict()),   # on the street across from the coffee house, with parking (its lot on Main fit only 6.5 x 5.5)
     ('diner', 'diner', at(8, 9, 2.5), 12.0, 7.0, dict(st=1, sh=3.0, roof='flat', siding=0xEDE4D0, lap_on=False, door=0xB33A30, wins=[(-3.6, .85, 3.8, 1.25), (3.6, .85, 3.8, 1.25)])),
-    ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict()),   # walk-in (library_bld, Town_library, shop_library.tscn)
+    ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict()),
+    ('icecream', 'icecream', at(91, 19, 3.6), 10.0, 9.0, dict()),   # walk-in (icecream_bld, Town_icecream, shop_icecream.tscn), the patio's tables in its setback   # walk-in (library_bld, Town_library, shop_library.tscn)
     ('townhall', 'townhall', (np.array([67.0, -33.9]), np.array([0.0, 1.0])), 12.0, 10.0, dict(st=2, sh=3.0, roof='side', pitch=30, roofc=0x4A505A, siding=0x9A4B3C, lap_on=False, door=0x2E4A3E, sign=(3.2, FND + 3.45))),
     ('chapel', 'chapel', (np.array([101.0, -47.6]), np.array([0.0, 1.0])), 8.0, 13.0, dict(st=1, sh=4.4, roof='front', pitch=48, roofc=0x4A505A, siding=0xEDEAE2, door=0x8E2A26, wins=[], side_wins=False)),
     ('mill', 'mill', (np.array([40.4, -64.0]), unit(1, .15)), 7.0, 8.0, dict(st=2, roof='front', pitch=40, siding=0x6B4A32, door=0x5A3A26, dx=-1.8, wins=[(-1.8 + 1.6, .9, .1, .1)][:0])),
     ('boathouse', 'boathouse', (np.array([67.8, 28.0]), np.array([-1.0, 0.0])), 6.5, 8.0, dict(st=1, sh=3.2, roof='front', pitch=40, siding=0x9A3A2E, wins=[], side_wins=True)),
 ]
 HOUSES = [(-8, -23.6), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -23.2), (17, -34), (65, -48), (66, -58), (67, -67),
-          (97, -15), (60, 1), (76, 10.5), (-8, 9), (24, 9), (46, 5)]
+          (97, -15), (60, 1), (80, 10.5), (-8, 9), (24, 9), (46, 5)]
 SIDINGS = [0x6E8B74, 0x4F6E8C, 0xB8573E, 0xD8C49A, 0x7A5C8C, 0x8C4A44, 0xE6E0D2, 0x5E7F8F, 0xC98E4E, 0x6F8F5E]
 ROOFS = [0x3E2B23, 0x4A505A, 0x5A3A30, 0x3F4A3C]
 DOORS = [0x8E2A26, 0x2E5A3E, 0x2E4A6E, 0xC9A23A, 0x5A3A26]
@@ -2990,7 +3241,7 @@ for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
 SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Bakery': (at(-14, -9, 1.2), 7.5, 7.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(-9, 9, 1.2), 8.0, 8.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
-         'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0), 'Library': (at(88, -30, 2.4), 12.0, 9.0)}
+         'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0), 'Library': (at(88, -30, 2.4), 12.0, 9.0), 'IceCream': (at(91, 19, 3.6), 10.0, 9.0)}
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
     c = fr - fa * d_ / 2 + (np.array([fa[1], -fa[0]]) * .95 if k == 'Hardware' else 0); FOOT.append((k, c, (w_ / 2 + (1.0 if k in ('Hardware', 'Post') else 0), d_ / 2), (np.array([fa[1], -fa[0]]), np.array(fa))))
@@ -3088,7 +3339,7 @@ def mouth(r, end, R):
     return s
 # (road, its end, the road it meets, control, zebra crossing)
 APPROACH = [(MAPLE, 'start', STREET, 'stop', True), (MAPLE, 'end', RING, 'yield', False), (FALLS, 'start', MAPLE, 'stop', False),
-            (CHURCH, 'start', RING, 'stop', False), (LAKE, 'start', RING, 'stop', False), (LAKE, 'end', LOOP, 'yield', False),
+            (CHURCH, 'start', RING, 'stop', False), (LAKE, 'start', RING, 'stop', False), (LAKE, 'end', LOOP, 'yield', False), (SHORE, 'start', LAKE, 'stop', False),
             (MAIN, 'end', RING, 'signal', True)]
 YV, YF, WV, WF = [], [], [], []   # yellow and white paint
 SOLID = {r.name: [] for r in ROADS}; BLANK = {r.name: [] for r in ROADS}   # s ranges: double solid, no centre line
@@ -3263,7 +3514,7 @@ def free_at(px, pz, clear=2.0):
         if pdist([(px, pz)], r.P)[0][0] < r.half + 3.4: return False
     for (k, c, hs, ax) in FOOT:
         q = np.array([px, pz]) - c
-        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Bakery', 'Post', 'townhall', 'Library') else 0): return False
+        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Bakery', 'Post', 'townhall', 'Library', 'IceCream') else 0): return False
     if abs(px - FALL_X) < 12 and -86 < pz < -78: return False   # the cliff face and the falls
     return True
 tr_ = _r.Random(11)

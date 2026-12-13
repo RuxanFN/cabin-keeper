@@ -112,8 +112,8 @@ def ribbon(name, pts, w, h, m):
     o = bpy.data.objects.new(name, me); coll().objects.link(o); me.materials.append(m)
     return o
 objs.append(ribbon('Yard_path', PATH, .85, .016, mat('YardPath', 0xD3D9E2, .95)))
-# the bay: a packed pad beside the drive
-objs.append(grid('Yard_bay', [BAY[0] - 2.0, BAY[0] + 2.0], [BAY[1] - 3.3, BAY[1] + 3.3], lambda x, z: .006, SLUSH))
+
+# (no bay pad: its hard-edged rectangle read as the old scene-switch spot; the wagon parks on the snow)
 # berms: rounded plowed banks both sides of the drive, a smooth cross-section (rising steeply from the drive's edge,
 # falling gently back to the ground), sampled finely and smooth-shaded, swelling and settling along their length and
 # tapering in at each end so they never stop in a cliff

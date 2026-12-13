@@ -44,7 +44,7 @@ const PLACES := {
 	"bakery_counter": {"pos": Vector3(-15.60, 0.47, -14.70), "yaw": 3.14, "pose": "stand", "shop": "bakery", "hood": "main"},
 	"bakery_clerk": {"pos": Vector3(-15.60, 0.47, -16.40), "yaw": 0.00, "pose": "stand", "shop": "bakery", "hood": "main"},
 	"gas_door_out": {"pos": Vector3(-33.50, 0.12, 16.00), "yaw": -0.00, "pose": "stand", "shop": "gas", "hood": "main"},
-	"gas_clerk": {"pos": Vector3(-30.60, 0.20, 18.72), "yaw": 3.14, "pose": "stand", "shop": "gas", "hood": "main", "island": true},
+	"gas_clerk": {"pos": Vector3(-30.60, 0.20, 18.10), "yaw": 3.14, "pose": "stand", "shop": "gas", "hood": "main", "island": true},
 	"square": {"pos": Vector3(64.00, 0.20, -21.60), "yaw": 0.00, "pose": "stand", "shop": "", "hood": "square"},
 	"bench_square_1": {"pos": Vector3(58.10, 0.20, -17.50), "yaw": 1.57, "pose": "sit", "shop": "", "hood": "square"},
 	"bench_square_2": {"pos": Vector3(70.04, 0.20, -15.32), "yaw": -1.95, "pose": "sit", "shop": "", "hood": "square"},

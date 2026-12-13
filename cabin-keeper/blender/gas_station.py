@@ -80,13 +80,13 @@ def gas_shop(root, B, C, say, r_, W2, RD, FL, TILEA, TILEB, IWALL, RED, CREAMP, 
     B('GasShopFloor', (X1 - X0, RD, .2), (0, RD / 2, FL - .12), mat('GasFound2', 0x8A8478, .9))
     B('GasShopCeiling', (X1 - X0, RD + .1, .06), (0, RD / 2, CZ + .03), IWALL)
     B('GasShopBackWall', (X1 - X0, .04, CZ - FL), (0, RD - .02, (CZ + FL) / 2), IWALL)
-    for sx in (-1, 1): B('GasShopInnerSide', (.04, RD, CZ - FL), (sx * (X1 + .02), RD / 2, (CZ + FL) / 2), IWALL)
+    for sx in (-1, 1): B('GasShopInnerSide', (.04, RD, CZ - FL), (sx * (X1 - .02), RD / 2, (CZ + FL) / 2), IWALL)   # on the clapboard's inner face (at + .02 it was buried in it and the siding showed inside)
     G_ = Mesher(); WS = Mesher()
     for xx in np.arange(X0 + .6, X1, .6): G_.box((xx, RD / 2, CZ - .005), (.02, RD, .01))     # the drop ceiling's grid
     for yy in np.arange(.6, RD, .6): G_.box((0, yy, CZ - .005), (X1 - X0, .02, .01))
     G_.out('GasCeilingGrid', mat('GasGrid', 0xBDB6A6, .6), root)
     for sx in (-1, 1):   # wood-panel wainscot on both side walls, grooved, with a chair rail
-        wx = sx * (X1 - .005)
+        wx = sx * (X1 - .05)
         B('GasWainscot', (.02, RD - .1, 1.1), (wx, RD / 2, FL + .55), PANEL)
         for yy in np.arange(.2, RD - .1, .2): WS.box((wx - sx * .012, yy, FL + .55), (.006, .02, 1.1))
         WS.box((wx - sx * .02, RD / 2, FL + 1.12), (.04, RD - .1, .05))

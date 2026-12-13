@@ -573,15 +573,6 @@ def obox(v, f, c, fwd, size, up=(0, 0, 1)):
     f.extend([(n, n + 3, n + 2, n + 1), (n + 4, n + 5, n + 6, n + 7), (n, n + 1, n + 5, n + 4), (n + 1, n + 2, n + 6, n + 5), (n + 2, n + 3, n + 7, n + 6), (n + 3, n, n + 4, n + 7)])
 POSTW, SIGNW = mat('GuardPost', 0x6E5238, .8), mat('SignBoard', 0xEFE3C8, .7)
 LAT = 3.45
-# a signpost at the inn's end: a post and two boards (the town's end has the welcome sign; Kevin 2026-12-12)
-sv, sf, bv, bf = [], [], [], []
-for s, lab in ((10, 'in'),):
-    i = int(s); g = C[i, :2] + R[i] * (wR(S[i]) + 1.6); h = C[i, 2] - .05
-    d = Vector((T[i, 0], -T[i, 1], 0))
-    obox(sv, sf, B(g[0], g[1], h + 1.1), d, (.1, .1, 2.2))
-    for k, y in enumerate((1.9, 1.45)):
-        obox(bv, bf, B(g[0], g[1], h + y), d, (.04, .9, .3))
-objs += [mesh_of('Road_signpost', sv, sf, POSTW), mesh_of('Road_signboard', bv, bf, SIGNW)]
 
 # ------------------------------------------------------------ roadside dressing: wooden guardrails, marker poles, rock cuts,
 # telephone poles. Low-poly pieces merged into one mesh per material. Road_* meshes get colliders (the rails, the rock faces);
@@ -1023,22 +1014,34 @@ for sd in (-1, 1):   # parapet: posts, a top and a middle rail, snow along the t
         s = s0 + .8 + k * (s1 - s0 - 1.6) / 5
         bsnow.append(ico('DeckDrift', .32, at(s, sd * (W - .45), -.02), SNOW, scale=(1.1, 1.8, .42), sub=1, rot=(0, 0, math.atan2(-T[bi, 0], -T[bi, 1]))))
 objs += [join_all(bridge, 'Road_bridge'), join_all(bsnow, 'Road_bridgesnow'), join_all(bstone, 'Road_bridgestone')]
-# the creek: a ribbon of ice in its bed, narrowing to nothing at both ends
-cv_, cf_ = [], []
-xs_ = np.arange(xs0 + 4, 56, 2.0)
+# the creek: frozen nearly to the brim (Christian 2026-12-12: "higher quality and more filled"). A sheet of ice 9 vertices
+# across, a metre a step, lying flat 0.45 m under the banks and tucking under them at its edges, with a band of snow-dusted
+# shelf ice along each side; both narrow to nothing at the creek's ends.
+cv_, cf_, sv_, sf_ = [], [], [], []
+def uncut(x, z): return height_at(x, z)[0] + creek_cut(x, z)
+NA = 9
+xs_ = np.arange(xs0 + 4, 56, 1.0)
 for k, x in enumerate(xs_):
-    z = creek_z(x); h = height_at(x, z)[0] + .06
-    w = 1.6 * float(sm(xs0 + 4, xs0 + 30, x)) * float(sm(56, 30, x)) + .05
+    zc = creek_z(x); L = uncut(x, zc) - .45
+    w = 4.0 * float(sm(xs0 + 4, xs0 + 26, x)) * float(sm(56, 34, x)) + .05
     dzdx = (creek_z(x + .5) - creek_z(x - .5))
     nrm = np.array([-dzdx, 1.0]); nrm /= np.linalg.norm(nrm)
-    for sd in (-1, 1):
-        cv_.append(B(x + nrm[0] * w * sd, z + nrm[1] * w * sd, h))
-    if k: cf_.append((2 * k - 2, 2 * k - 1, 2 * k + 1, 2 * k))
+    for j in range(NA):
+        o = (j / (NA - 1) * 2 - 1) * w; px, pz = x + nrm[0] * o, zc + nrm[1] * o
+        cv_.append(B(px, pz, min(L, uncut(px, pz) - .3)))
+    for sd in (-1, 1):   # the shelf ice: from 0.62 to 0.9 of the way out, 2 cm over the sheet
+        for f in (.62, .9):
+            o = sd * f * w; px, pz = x + nrm[0] * o, zc + nrm[1] * o
+            sv_.append(B(px, pz, min(L, uncut(px, pz) - .3) + .02))
+    if k:
+        for j in range(NA - 1): cf_.append((NA * (k - 1) + j, NA * (k - 1) + j + 1, NA * k + j + 1, NA * k + j))
+        for q in (0, 2): sf_.append((4 * (k - 1) + q, 4 * (k - 1) + q + 1, 4 * k + q + 1, 4 * k + q))
 def face_up(o):
     for p in o.data.polygons:
         if p.normal.z < 0: p.flip()
     o.data.update(); return o
 objs.append(face_up(mesh_of('Road_creekice', cv_, cf_, ICE)))
+objs.append(face_up(mesh_of('Look_creekshelf', sv_, sf_, mat('CreekShelf', 0xDCE6F0, .6))))   # looks only
 
 # the vista (road_vista.glb, no colliders; mountain_road.gd hazes it itself so the night fog does not swallow it):
 # the frozen lake in the valley, layered ridges with snow caps far round the north and east, and fog bands between them
@@ -1389,14 +1392,7 @@ def park(name, s):
     return e
 park('ParkStart', 9); park('ParkEnd', LEN - 9)
 te = empty('TownAt', B(TE[0], TE[1], TH)); te.rotation_euler = (0, 0, TROT)   # where the town street goes (world.gd)
-# bay lines round the inn's spot (none at the town's end: the gas station's lot is there; Kevin 2026-12-12)
-mv, mf = [], []
-for s in (9,):
-    i = int(s); ctr = C[i, :2] + R[i] * (2.8 + PAD / 2 + .55)
-    for (la, al, sz) in ((-1.15, 0, (.08, 5.0)), (1.15, 0, (.08, 5.0)), (0, -2.5, (2.4, .08)), (0, 2.5, (2.4, .08))):
-        p = ctr + R[i] * la + T[i] * al
-        obox(mv, mf, B(p[0], p[1], C[i, 2] + .02), Vector((T[i, 0], -T[i, 1], 0)), (sz[0], sz[1], .02))
-objs.append(mesh_of('Road_bays', mv, mf, mat('BayLine', 0xEFE3C8, .7)))
+# no bay lines or signpost at the inn's end: they marked the old scene switch (Christian 2026-12-12)
 rng = random.Random(7)
 treespots = []
 count = 0

@@ -22,7 +22,9 @@ void fragment() {
 	// 2.0 on top of 1.0's exp2 fog: the haze lies low and thins up the slopes (so the peaks stay crisp above it), and at golden
 	// hour the haze toward the sun scatters its warm light, so the sunset glow is a soft gradient and not a flat brown wash
 	float thin = mix(1.0, exp(-max(wp.y - 3.0, 0.0) * 0.012), 0.8);
-	float k = ck_fog.a * ck_fog_drive.x * (-vp.z) * thin;
+	// the haze lies only out by the mountains (Christian, 2026-12-12): clear for CLEAR_M in fair weather, closing in for storms
+	float clear_m = 320.0 * (1.0 - smoothstep(0.03, 0.07, ck_fog.a));
+	float k = ck_fog.a * ck_fog_drive.x * max(-vp.z - clear_m, 0.0) * thin;
 	float gold = clamp(1.0 - abs(ck_alpen.y - 0.05) / 0.35, 0.0, 1.0);
 	float sd = max(dot(dir, normalize(ck_alpen.xyz + vec3(1e-5))), 0.0);
 	vec3 col = ck_fog.rgb;
