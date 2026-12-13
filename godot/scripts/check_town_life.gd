@@ -67,6 +67,9 @@ static func _clerks(life: TownLife, player: Node3D, shops: Dictionary):   # unty
 		var d := c.global_position.distance_to(life.to_world(kind + "_clerk"))
 		if d > 0.4:
 			return "town life: the %s clerk stands %.2f m from %s_clerk" % [kind, d, kind]
+		var dr = shops[kind].get("door")
+		if dr and (not dr.inside(life.to_world(kind + "_clerk")) or dr.inside(life.to_world(kind + "_door_out"))):
+			return "town life: the %s door's inside is the wrong way round (DoorSwing.inside)" % kind
 	var bakery: Node3D = shops.bakery
 	var hud := tree.get_first_node_in_group("hud")
 	var mgr := tree.get_first_node_in_group("guests_mgr") as Guests
@@ -92,8 +95,14 @@ static func _clerks(life: TownLife, player: Node3D, shops: Dictionary):   # unty
 		return "town life: townMet did not survive a save and load (%s)" % GameState.g.townMet
 	NightClock.hold = 24.5
 	player.global_position = life.to_world("bakery_door_out") + Vector3(0, 0.3, 0)
-	for _k in 30:
+	var swung := 0.0   # the door must open for the baker walking out, though it's locked to the keeper outside
+	for _k in 600:
 		await tree.physics_frame
+		var b: Guest = bakery.clerk
+		if b and b.global_position.distance_to(bakery.door.hinge.global_position) < DoorSwing.REACH:
+			swung = maxf(swung, bakery.door.hinge.rotation.y)
+	if swung < 1.0:
+		return "town life: the bakery door did not open for the baker walking out at closing (swung %.2f)" % swung
 	if bakery.open_now():
 		return "town life: the bakery is open at 12:30 AM"
 	var bc: Guest = bakery.clerk

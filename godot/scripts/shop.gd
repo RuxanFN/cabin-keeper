@@ -63,13 +63,16 @@ var _was_open := true
 func _ready() -> void:
 	add_to_group("interactables")
 	door = DoorSwing.new($Model.find_children("ShopDoor*", "", true, false)[0])   # Blender names the copies ShopDoor.001...
-	add_child(door)
 	if TownFolk.CLERKS.has(kind):
+		var o: Vector3 = TownPlaces.PLACES[kind + "_door_out"].pos   # town space; the door's middle is halfway to _door_in
+		var n: Vector3 = (TownPlaces.PLACES[kind + "_door_in"].pos - o) * Vector3(1, 0, 1)
+		door.inside_test = func(p: Vector3) -> bool: return (get_parent().to_local(p) - o).dot(n) > n.length_squared() * 0.5
+		_build_sign(n)   # before DoorSwing swings the hinge open: the sign is placed on the shut door
 		_clerk = TownClerk.new(kind)
 		add_child(_clerk)
-		_build_sign()
 		for l in find_children("*", "OmniLight3D", false, false):
 			_lights[l] = (l as OmniLight3D).light_energy
+	add_child(door)
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # real windows: you see the street from inside and in from out
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(i) as BaseMaterial3D
@@ -101,7 +104,7 @@ func _physics_process(dt: float) -> void:
 
 
 ## The inn's door sign, hung on the outside of the shop door at eye height, its Open face outward.
-func _build_sign() -> void:
+func _build_sign(inward: Vector3) -> void:
 	var lib := (load("res://assets/models/items.gltf") as PackedScene).instantiate()
 	var src := lib.get_node_or_null("Item_opensign")
 	if src == null:
@@ -114,7 +117,8 @@ func _build_sign() -> void:
 		c = b if c.size == Vector3.ZERO else c.merge(b)
 	var hang := Node3D.new()
 	hang.name = "OpenSign"
-	var out := -door._in   # DoorSwing's into-the-building, in the hinge's parent space: the same as hinge space at rest
+	var out: Vector3 = door.hinge.global_basis.inverse() * ((get_parent() as Node3D).global_basis * -inward)   # out of the building, hinge space
+	out = Vector3(out.x, 0, out.z).normalized()
 	var thick := absf(c.size.dot(out.abs())) * 0.5
 	hang.position = Vector3(c.get_center().x, c.position.y + c.size.y * 0.62, c.get_center().z) + out * (thick + 0.03)
 	hang.basis = Basis.looking_at(-out, Vector3.UP)   # the board's Open face is its +Z
