@@ -64,7 +64,7 @@ const GROUND_SNOW := ["Road_berm*", "Road_laneberm*", "Road_spurberm*", "Ground"
 ## Ground look, never in the ground map: the far hillside has no collider (nobody stands there), and the lane's collider,
 ## Road_lane, is never seen: its fine look mesh, Look_lanesnow, is what the ring lies on (it sinks into the village's snow at
 ## the end, where the collider does not).
-const NO_RASTER := ["Road_terrainfar", "Road_lane"]
+const NO_RASTER := ["Road_terrainfar", "Road_lane", "Road_apron"]   # the far hillside and the apron: fields (add_field)
 ## Bare surfaces in the road and town zones: no snow on or just under them (the road, street, sidewalks, kerbs, squares,
 ## bridge decks and walks, the dock, porch decks, shop floors and the ice).
 const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "BayLine": true, "BridgePlank": true,
@@ -81,6 +81,8 @@ var tex := Texture2DArray.new()
 var ring: MeshInstance3D
 var inn: Node3D
 var deepest_tyre := 0.0         ## the deepest groove a tyre pressed so far (the --village check reads it)
+var _fields: Array = []        ## big ground snow given as height grids (add_field), turned into tiles only as they are needed
+var _field_tried := {}          ## tiles already looked up in the fields
 var tiles := {}                 ## Vector2i -> [Image RGF (height x mask, mask), Image RGBA8 (linear colour x mask, mask)]
 var win_at := Vector2i(1 << 20, 1 << 20)   ## the window's first tile
 var _win_h: Image
@@ -180,6 +182,58 @@ func add_ground(mi: MeshInstance3D, surface: int, albedo: Color, blocker: bool) 
 	_gather.append([mi, surface, albedo.srgb_to_linear(), blocker])
 
 
+## Ground snow too big to rasterise up front (the far hillside and the snow apron past the terrain, hundreds of metres
+## out: a tile every 16 m would be hundreds of MB): a height grid, world x z from `origin` every `step` m, NAN where there
+## is no snow there. Its tiles are made when the window or a footprint first needs them, and fill the cells a rasterised
+## surface left empty. Call on the main thread.
+func add_field(origin: Vector2, step: float, nx: int, nz: int, h: PackedFloat32Array, albedo: Color) -> void:
+	if _task != -1:   # the worker reads the fields: never change them under it
+		_take()
+	_fields.append({"o": origin, "s": step, "nx": nx, "nz": nz, "h": h, "col": albedo.srgb_to_linear()})
+	_field_tried.clear()
+	if win_at != Vector2i(1 << 20, 1 << 20):
+		_compose(win_at)
+
+
+## The fields' snow top at (x, z), bilinear, the highest of them; NAN where none has snow.
+func _field_h(x: float, z: float) -> Vector2:   # (height, field index), x NAN for none
+	var best := Vector2(NAN, -1)
+	for fi in _fields.size():
+		var f: Dictionary = _fields[fi]
+		var u: float = (x - f.o.x) / f.s
+		var v: float = (z - f.o.y) / f.s
+		var i := floori(u)
+		var j := floori(v)
+		if i < 0 or j < 0 or i >= f.nx - 1 or j >= f.nz - 1:
+			continue
+		var hh: PackedFloat32Array = f.h
+		var a := hh[j * f.nx + i]
+		var b := hh[j * f.nx + i + 1]
+		var c := hh[(j + 1) * f.nx + i]
+		var d := hh[(j + 1) * f.nx + i + 1]
+		if is_nan(a) or is_nan(b) or is_nan(c) or is_nan(d):
+			continue
+		var fu := u - i
+		var fv := v - j
+		var y := lerpf(lerpf(a, b, fu), lerpf(c, d, fu), fv)
+		if is_nan(best.x) or y > best.x:
+			best = Vector2(y, fi)
+	return best
+
+
+## A tile made from the fields alone (none of the rasterised surfaces reached it), once.
+func _field_tile(key: Vector2i) -> void:
+	if _fields.is_empty() or tiles.has(key) or _field_tried.has(key):
+		return
+	_field_tried[key] = true
+	var r := PackedFloat32Array()
+	r.resize(GT * GT * 5)
+	r.fill(-INF)
+	var t := _finish(r, key.x * GT, key.y * GT)
+	if t[2]:
+		tiles[key] = [t[0], t[1]]
+
+
 func _gather_one() -> void:
 	var g: Array = _gather.pop_front()
 	var mi := g[0] as MeshInstance3D
@@ -239,7 +293,8 @@ func _run(job: Dictionary) -> void:
 		for t: int in buckets[key]:
 			_raster(r, ox, oz, w[t], w[t + 1], w[t + 2], blk, col)
 		_raw[key] = r
-		out[key] = _finish(r)
+		var t := _finish(r, ox, oz)
+		out[key] = [t[0], t[1]]
 	_out = out
 
 
@@ -274,27 +329,37 @@ func _raster(r: PackedFloat32Array, ox: int, oz: int, a: Vector3, b: Vector3, c:
 				r[o + 3] = col.b
 
 
-## A raw tile as the shaders' images: height and mask, colour and mask (no snow where a blocker lies on it).
-func _finish(r: PackedFloat32Array) -> Array:
+## A raw tile as the shaders' images: height and mask, colour and mask (no snow where a blocker lies on it). Cells no
+## surface covered take the fields' snow (add_field). [height image, colour image, any snow at all]
+func _finish(r: PackedFloat32Array, ox: int, oz: int) -> Array:
 	var hm := PackedFloat32Array()
 	hm.resize(GT * GT * 2)
 	var cb := PackedByteArray()
 	cb.resize(GT * GT * 4)
+	var any := false
 	for k in GT * GT:
 		var h := r[k * 5]
-		if h == -INF:
-			continue
 		var bt := r[k * 5 + 4]
+		var col := Color(r[k * 5 + 1], r[k * 5 + 2], r[k * 5 + 3])
+		if h == -INF:
+			if bt != -INF or _fields.is_empty():
+				continue
+			var fh := _field_h((ox + k % GT + 0.5) * CELL, (oz + k / GT + 0.5) * CELL)
+			if is_nan(fh.x):
+				continue
+			h = fh.x
+			col = _fields[int(fh.y)].col
 		if bt > h + BLOCK_BELOW and bt < h + BLOCK_ABOVE:
 			continue
+		any = true
 		hm[k * 2] = h
 		hm[k * 2 + 1] = 1.0
-		cb[k * 4] = clampi(roundi(r[k * 5 + 1] * 255.0), 0, 255)
-		cb[k * 4 + 1] = clampi(roundi(r[k * 5 + 2] * 255.0), 0, 255)
-		cb[k * 4 + 2] = clampi(roundi(r[k * 5 + 3] * 255.0), 0, 255)
+		cb[k * 4] = clampi(roundi(col.r * 255.0), 0, 255)
+		cb[k * 4 + 1] = clampi(roundi(col.g * 255.0), 0, 255)
+		cb[k * 4 + 2] = clampi(roundi(col.b * 255.0), 0, 255)
 		cb[k * 4 + 3] = 255
 	return [Image.create_from_data(GT, GT, false, Image.FORMAT_RGF, hm.to_byte_array()),
-		Image.create_from_data(GT, GT, false, Image.FORMAT_RGBA8, cb)]
+		Image.create_from_data(GT, GT, false, Image.FORMAT_RGBA8, cb), any]
 
 
 func _take() -> void:
@@ -323,6 +388,7 @@ func _compose(first: Vector2i) -> void:
 	_win_c.fill(Color(0, 0, 0, 0))
 	for dz in WIN:
 		for dx in WIN:
+			_field_tile(first + Vector2i(dx, dz))
 			if tiles.has(first + Vector2i(dx, dz)):
 				_blit(first + Vector2i(dx, dz))
 	_win_dirty = true
@@ -414,6 +480,7 @@ func _indoors(p: Vector3) -> bool:
 ## (height x mask, mask) of ground cell (i, j), from the finished tiles.
 func _cell(i: int, j: int) -> Vector2:
 	var key := Vector2i(floori(float(i) / GT), floori(float(j) / GT))
+	_field_tile(key)
 	var t: Variant = tiles.get(key)
 	if t == null:
 		return Vector2.ZERO

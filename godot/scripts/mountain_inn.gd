@@ -284,6 +284,14 @@ func _ready() -> void:
 		var flag := "--qa-town" if "--qa-town" in args else "--qa-town-life"
 		qt.dir = args[args.find(flag) + 1]
 		add_child(qt)
+	if "--qa-holes" in args:   # where the world has no ground under you (tools/qa_holes.gd)
+		var qh: Node = load("res://tools/qa_holes.gd").new()
+		qh.out = args[args.find("--qa-holes") + 1]
+		add_child(qh)
+	if "--qa-edge-shots" in args:   # the far terrain up close (tools/qa_edge_shots.gd)
+		var qe: Node = load("res://tools/qa_edge_shots.gd").new()
+		qe.dir = args[args.find("--qa-edge-shots") + 1]
+		add_child(qe)
 	if "--qa-click" in args and not by_car:
 		add_child(load("res://tools/qa_click.gd").new())
 	if "--qa-pick" in args and not by_car:
