@@ -195,7 +195,7 @@ func _fade_step() -> void:
 
 ## Past TOWN_LOAD, or a QA run that keeps it: the prepared town goes into the tree (fed in pieces, _feed).
 func _town_wanted() -> bool:
-	return keep_town or (road != null and road.progress(car.global_position) > TOWN_LOAD)
+	return keep_town or LookoutTower.up or (road != null and road.progress(car.global_position) > TOWN_LOAD)   # up the lookout tower: the town is in view
 
 
 func _drop_zone(p: String) -> void:
@@ -238,10 +238,10 @@ func _process(_dt: float) -> void:
 			break   # one zone a frame
 	if road:   # the town streams in past about half the road and goes again back by the inn
 		var f: float = road.progress(car.global_position)
-		if not _town_in and (f > TOWN_LOAD or not _prefetched):
+		if not _town_in and (f > TOWN_LOAD or not _prefetched or LookoutTower.up):
 			_prefetched = true   # the first time right away, by the inn: loading and dressing it stalls the main thread (RenderingServer syncs) for up to 300 ms, so that happens on the inn's first seconds, not on the road
 			_stream(TOWN)
-		elif f < TOWN_DROP and town and not keep_town:
+		elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up:
 			_drop_zone(TOWN)
 
 
