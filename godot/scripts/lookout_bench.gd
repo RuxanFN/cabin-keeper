@@ -13,6 +13,7 @@ const SEAT_TOP := 0.55                     ## bench-local y of the snow on the s
 const EYE := 1.27                          ## seated eye over the ground
 const FLASK_AT := Vector3(-0.5, 0.535, 0.0) ## bench-local: the thermos stands on the seat at the sitter's right, sunk in the snow
 const SKETCH_AFTER := 20.0                 ## seconds sat before the note goes in
+const HIGH_Y := 15.0                       ## a bench this high (zone space) is up on the high pass (the road tops out at 11.6 m)
 const VIEW := Vector3(80, -13, 166)        ## where the eye eases to: the frozen lake (mountain_road.gd VALLEY), a little above
 const THIGH := 0.3                         ## people.gltf (car_cockpit.gd): hip to knee, knee to sole
 const SHIN := 0.34
@@ -147,14 +148,23 @@ func _process(dt: float) -> void:
 		for m in _sitter._upper:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if fp else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	sat_for += dt
-	if sat_for >= SKETCH_AFTER and not GameState.n.get("lookoutSketch", false):
+	if sat_for >= SKETCH_AFTER and not GameState.n.get(_note_key(), false):
 		_write_note()
+
+
+## Up on the high pass (build_road.py: its benches stand 15-50 m over the road) the note is about the climb, not the lake.
+func _high() -> bool:
+	return _bench >= 0 and (benches[_bench] as Transform3D).origin.y > HIGH_Y
+
+
+func _note_key() -> String:
+	return "passSketch" if _high() else "lookoutSketch"
 
 
 ## Once a night: a pencilled line and a little sketch of the valley in the notebook's Notes.
 func _write_note() -> void:
 	var n: Dictionary = GameState.n
-	n["lookoutSketch"] = true
+	n[_note_key()] = true
 	var h := NightClock.sky_hour()
 	var line := "Coffee at the lookout. "
 	if h < 19.0:
@@ -165,6 +175,16 @@ func _write_note() -> void:
 		line += "The lake under the moon, and the village asleep but for one window."
 	else:
 		line += "Stars over the far ridges. Quiet enough to hear the ice."
+	if _high():
+		line = "Coffee up on the pass. "
+		if h < 19.0:
+			line += "The whole valley below: the road like a thread, the lake a white coin, the town's chimneys smoking."
+		elif h < 21.0:
+			line += "The peaks went pink, then blue. Down in the valley the town lit up, street by street."
+		elif h < 27.0:
+			line += "Moonlight on the switchbacks. The town's lights so small you could cup them in your mittens."
+		else:
+			line += "Nothing up here but the wind, the hut's chimney and more stars than I can count."
 	get_tree().call_group("notebook", "add_note", line)
 	var L: Array = n.get("nbNotes", [])
 	if L.size() > 0 and L[0].text == line:

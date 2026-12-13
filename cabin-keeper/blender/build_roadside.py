@@ -27,6 +27,8 @@ Writes <out_dir>/roadside.glb. Each prop is an empty at the origin with its part
   Road_outcropA/B/C  granite outcrops for the hillsides: A a broad stepped shelf, B a tall crag, C a low scatter for banks
                  and shores. Faceted slabs (convex hulls) tilted like bedding planes, sunk 0.5 m so they rise out of any
                  slope; the faces that look up carry the snow, so it never floats
+  Road_passhut, Road_summitcross   the high pass's saddle (build_road.py PLACES 'pass'): a rubble-stone mountain hut with a
+                 smoking chimney ("Smoke"), a door lantern ("Lamp"), lit windows, firewood and skis; a summit cross on a cairn
 Reuses the helpers in build_models.py (above the Biscuit marker).
 """
 import bpy, bmesh, math, os, sys, random
@@ -818,6 +820,111 @@ for k in range(4):   # sawn rounds
     P6.append(turned('Round', (rx, ry, 0), (rx, ry, .32), [(0, .13), (1, .13)], LOG, seg=8, smooth=False)); P6.append(cone('RoundTop', .125, .125, .01, (rx, ry, .325), LOGE, verts=8))
 P6.append(cone('Sawdust', .55, .5, .02, (x - .2, .1, .01), mat('Sawdust', 0xD8B987, .95), verts=9))
 put(join(P6, 'SawParts'), sw)
+
+# ---- the high pass's mountain hut (build_road.py PLACES 'pass'): rubble-stone walls laid in rough courses, a steep shingle
+# roof under a thick cap of snow, a stone chimney ("Smoke"), a plank door under a little hood with a lantern ("Lamp"), two
+# small lit windows with green shutters, a carved board over the door, firewood stacked under the eaves, skis against the wall
+x = 256
+ph = item('Road_passhut', x); prng = random.Random(21)
+P3, R3, S3, T3 = [], [], [], []
+HW3, HD3, HH3 = 5.0, 4.0, 2.3
+STONEL = mat('StoneLight', 0xA29E9C, .9)
+z = -.1; row = 0
+while z < HH3:   # courses of rough stones round the walls, each course offset, every stone a little proud or sunk
+    ch = prng.uniform(.24, .32)
+    for side in range(4):
+        L_ = HW3 if side < 2 else HD3; t = -L_ / 2 - (.12 if row % 2 else 0)
+        while t < L_ / 2:
+            ln = min(prng.uniform(.38, .72), L_ / 2 + .14 - t)
+            if ln > .08:
+                c = t + ln / 2; d = prng.uniform(-.03, .03); m_ = (STONE, STONED, STONEL)[prng.randrange(3)]
+                if side < 2: P3.append(box('Stone', (ln - .03, .34, ch - .03), (x + c, (side * 2 - 1) * (HD3 / 2 + d), z + ch / 2), m_, rot=(0, prng.uniform(-.05, .05), 0), bevel=.035))
+                else: P3.append(box('Stone', (.34, ln - .03, ch - .03), (x + ((side - 2) * 2 - 1) * (HW3 / 2 + d), c, z + ch / 2), m_, rot=(prng.uniform(-.05, .05), 0, 0), bevel=.035))
+            t += ln
+    z += ch; row += 1
+P3.append(box('WallCore', (HW3 - .2, HD3 - .2, z + .1), (x, 0, z / 2 - .05), STONED))   # behind the stones: no gaps to see through
+for sx in (-1, 1):   # corner quoins: bigger dressed stones up each front corner
+    for k in range(int(z / .45)):
+        P3.append(box('Quoin', (.5 if k % 2 else .36, .38, .4), (x + sx * (HW3 / 2 - .08), -HD3 / 2 - .02, .1 + k * .45), STONEL, bevel=.04))
+ztop3 = z
+rtop = gable_roof(R3, S3, x, 0, ztop3, HW3 + .2, HD3 + .2, math.radians(40), .45, ROOF, LOGD, prng)
+for sx in (-1, 1):   # the snow cap is thick up here: a second, softer layer over the roof's snow
+    run = (HW3 + .2) / 2 + .45; L3 = run / math.cos(math.radians(40)); cx = x + sx * run / 2
+    cz = ztop3 + (HW3 + .2) / 2 * math.tan(math.radians(40)) - run / 2 * math.tan(math.radians(40)) + .05
+    nrm = Vector((sx * math.sin(math.radians(40)), 0, math.cos(math.radians(40))))
+    S3.append(plump('RoofSnowDeep', (L3 - .2, HD3 + .5, .2), Vector((cx, 0, cz)) + nrm * .24, SNOW, crown=.08, bevel=.08, rot=(0, sx * math.radians(40), 0)))
+# the chimney on the right gable, stones to above the ridge, a slab cap and snow on it
+chx = x + HW3 / 2 - .9
+for k in range(int((rtop + .7) / .3)):
+    P3.append(box('ChimStone', (.7 + prng.uniform(-.04, .04), .62 + prng.uniform(-.04, .04), .28), (chx + prng.uniform(-.02, .02), .55, .14 + k * .3), (STONE, STONED)[k % 2], bevel=.03))
+chtop = .14 + int((rtop + .7) / .3) * .3
+P3.append(box('ChimCap', (.85, .78, .08), (chx, .55, chtop), STONED, bevel=.02))
+S3.append(plump('ChimSnow', (.75, .68, .07), (chx, .55, chtop + .08), SNOW, crown=.03, bevel=.03))
+empty('Smoke', (chx, .55, chtop + .25), ph)
+# the door: planks, iron straps and a ring, a stone step, a little hood on two brackets, the lantern beside it
+dx3 = x - .6
+for k in range(5): T3.append(box('DoorPlank', (.18, .06, 1.75), (dx3 - .36 + k * .18, -HD3 / 2 - .17, .9), DOOR if k % 2 else LOGD, bevel=.008))
+for hz in (.45, 1.4): T3.append(box('Strap', (.82, .02, .06), (dx3, -HD3 / 2 - .21, hz), IRON))
+T3.append(torus('DoorRing', .06, .012, (dx3 + .25, -HD3 / 2 - .23, .95), IRON, seg=10, ring=4))
+P3.append(box('Lintel', (1.25, .4, .2), (dx3, -HD3 / 2 - .02, 1.9), STONEL, bevel=.03))
+P3.append(box('Step', (1.3, .55, .18), (dx3, -HD3 / 2 - .4, .05), STONED, bevel=.03))
+for sx in (-1, 1): T3.append(box('HoodBracket', (.06, .55, .06), (dx3 + sx * .6, -HD3 / 2 - .38, 2.15), LOGD, rot=(math.radians(-30), 0, 0)))
+T3.append(box('Hood', (1.5, .8, .06), (dx3, -HD3 / 2 - .42, 2.38), ROOF, rot=(math.radians(-18), 0, 0), bevel=.01))
+S3.append(plump('HoodSnow', (1.45, .75, .09), (dx3, -HD3 / 2 - .42, 2.46), SNOW, crown=.04, bevel=.04, rot=(math.radians(-18), 0, 0)))
+T3.append(box('LampArm', (.05, .35, .05), (dx3 + .95, -HD3 / 2 - .3, 1.95), IRON))
+T3.append(box('LampGlass', (.15, .15, .2), (dx3 + .95, -HD3 / 2 - .47, 1.78), FLAME))
+T3.append(cone('LampCap', .14, .02, .09, (dx3 + .95, -HD3 / 2 - .47, 1.93), IRON, verts=4, rot=(0, 0, math.radians(45))))
+empty('Lamp', (dx3 + .95, -HD3 / 2 - .47, 1.78), ph)
+# the board over the door: a carved plank (no lettering, just a pair of crossed ice axes burnt in) on two pegs
+T3.append(box('HutBoard', (1.6, .05, .32), (dx3, -HD3 / 2 - .24, 2.62), LOGE, bevel=.015))
+for a in (-.6, .6): T3.append(box('Axe', (.04, .02, .34), (dx3 + a * .25, -HD3 / 2 - .27, 2.62), LOGD, rot=(0, a, 0)))
+# two small windows, deep in the stone, lit; shutters folded back; a sill with snow on it
+for wx in (x + .9, x + 1.95):
+    T3.append(box('WinGlass', (.5, .04, .55), (wx, -HD3 / 2 - .17, 1.35), GLASS))
+    for sx in (-1, 1): T3.append(box('WinFrame', (.06, .07, .62), (wx + sx * .28, -HD3 / 2 - .19, 1.35), TRIM))
+    for sz in (-1, 1): T3.append(box('WinFrame', (.62, .07, .06), (wx, -HD3 / 2 - .19, 1.35 + sz * .31), TRIM))
+    T3.append(box('WinBar', (.03, .05, .55), (wx, -HD3 / 2 - .2, 1.35), TRIM))
+    for sx in (-1, 1): T3.append(box('Shutter', (.3, .04, .62), (wx + sx * .47, -HD3 / 2 - .24, 1.35), mat('ShutterGreen', 0x3F6A4E, .8), bevel=.01))
+    P3.append(box('Sill', (.75, .2, .06), (wx, -HD3 / 2 - .25, 1.03), STONEL, bevel=.015))
+    S3.append(plump('SillSnow', (.7, .17, .05), (wx, -HD3 / 2 - .26, 1.08), SNOW, crown=.02, bevel=.02))
+# firewood under the left eave, skis and poles against the front wall, drifts along the walls
+for row in range(5):
+    for k in range(5):
+        T3.append(turned('HutWood', (x - HW3 / 2 - .75, -1.3 + k * .34 + (row % 2) * .12, .14 + row * .24), (x - HW3 / 2 - .2, -1.3 + k * .34 + (row % 2) * .12, .14 + row * .24), [(0, .12), (1, .12)], LOG if (row + k) % 3 else LOGE, seg=6, smooth=False))
+S3.append(plump('WoodSnow', (.6, 1.75, .08), (x - HW3 / 2 - .47, -.55, 1.33), SNOW, crown=.04, bevel=.03))
+for k, (sx_, lean) in enumerate(((x + .25, .2), (x + .4, .17))):
+    T3.append(box('Ski', (.08, .03, 1.8), (sx_, -HD3 / 2 - .32, .9), (WOOL1, LOGE)[k], rot=(lean, 0, 0), bevel=.01))
+T3.append(turned('SkiPole', (x - .02, -HD3 / 2 - .55, 0), (x + .02, -HD3 / 2 - .22, 1.3), [(0, .015), (1, .015)], IRON, seg=4, smooth=False))
+for side, (cx_, cy_, sx_, sy_) in enumerate(((x, HD3 / 2 + .25, HW3 + .4, .9), (x + HW3 / 2 + .3, 0, .9, HD3), (x + 1.3, -HD3 / 2 - .3, 2.3, .7))):
+    S3.append(ico('HutDrift', .5, (cx_, cy_, 0), SNOWS, scale=(sx_, sy_, .5), sub=1))
+for parts in (P3, R3, S3, T3): put(join(parts, 'HutParts'), ph)
+
+# ---- the summit cross on the pass: a cairn of frost-split stones, a larch cross with a little peaked roof over its head, a tin
+# box for the summit book on the post, snow on the arms, a faded red-and-white ribbon tied below the crossbar
+x = 268
+sc_ = item('Road_summitcross', x); crng2 = random.Random(22)
+P4, S4, T4 = [], [], []
+for k in range(44):   # the cairn: big stones low, smaller up top, packed round the post's foot
+    a = crng2.uniform(0, math.tau); lvl = k / 44; r = (1.0 - lvl * .8) * crng2.uniform(.18, 1.0)
+    P4.append(ico('CairnStone', .3 - lvl * .13 + crng2.uniform(-.03, .05), (x + math.cos(a) * r, math.sin(a) * r * .9, .08 + lvl * 1.05), (STONE, STONED, STONEL)[k % 3],
+                  scale=(1.3, 1.0, .7), sub=1, rot=(crng2.uniform(-.3, .3), crng2.uniform(-.3, .3), a)))
+S4.append(ico('CairnSnow', .7, (x - .2, .15, .55), SNOW, scale=(1.3, 1.1, .45), sub=1))
+S4.append(ico('CairnDrift', .9, (x + .2, .4, 0), SNOWS, scale=(2.2, 1.7, .4), sub=1))
+LARCH = mat('Larch', 0x6B4B33, .85)
+T4.append(box('CrossPost', (.18, .16, 3.6), (x, 0, 1.75), LARCH, bevel=.02))
+T4.append(box('CrossBar', (1.6, .15, .16), (x, -.01, 2.75), LARCH, bevel=.02))
+for sx in (-1, 1):   # the little roof over the head of the cross, its two boards and their snow
+    T4.append(box('CrossRoof', (.36, .5, .035), (x + sx * .14, 0, 3.6), ROOF, rot=(0, sx * math.radians(35), 0), bevel=.005))
+    S4.append(box('CrossRoofSnow', (.33, .46, .05), (x + sx * .145, 0, 3.64), SNOW, rot=(0, sx * math.radians(35), 0), bevel=.02))
+    S4.append(turned('ArmSnow', (x + sx * .1, 0, 2.86), (x + sx * .78, 0, 2.86), [(0, .05), (.5, .055), (1, .03)], SNOW, seg=5, smooth=False))
+for sx in (-1, 1):   # iron corner fittings where the bar crosses the post
+    T4.append(box('Fitting', (.3, .17, .03), (x + sx * .2, -.01, 2.84), IRON))
+T4.append(box('BookBox', (.26, .14, .32), (x, -.17, 1.55), PAIL, bevel=.015))
+T4.append(box('BookLid', (.3, .17, .04), (x, -.17, 1.73), IRON, bevel=.01))
+T4.append(torus('RibbonKnot', .1, .02, (x, 0, 2.45), WOOL1, seg=10, ring=4))
+for k, (rx, rz, rot) in enumerate(((.06, 2.3, .25), (-.04, 2.25, -.3))):
+    T4.append(box('RibbonTail', (.05, .01, .32), (x + rx, -.1, rz), (WOOL1, WOOL2)[k], rot=(0, rot, 0)))
+for parts in (P4, S4, T4): put(join(parts, 'CrossParts'), sc_)
 
 if PREVIEW:
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
