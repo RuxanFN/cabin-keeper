@@ -3,8 +3,9 @@ extends Node
 ## A shop's clerk (town life PR 2; TownFolk.CLERKS). shop.gd and gas_station.gd each add one. While the shop is open and
 ## the keeper comes within SPAWN m, a Guest body stands at `<kind>_clerk` (data/town_places.gd), swaying a little and
 ## turning to the keeper within LOOK m; past FREE m (and out of view) it goes. At closing the clerk walks out to
-## `<kind>_door_out` (an "island" clerk, the post office's, can't: they go once out of view) and is freed out of view.
-## They pause while the keeper stands in their way. Town life PR 3 turns the walk out into a walk home.
+## `<kind>_door_out` (an "island" clerk, the post office's, can't: they go once out of view) and hands the body to
+## TownLife (`adopt`), which walks them home on their timetable (TownFolk.everyone). They pause while the keeper stands in
+## their way. While this node has the body, TownLife leaves that clerk alone (`held`).
 
 const SPAWN := 30.0
 const FREE := 40.0
@@ -29,6 +30,9 @@ func _exit_tree() -> void:
 	if is_instance_valid(body):
 		body.queue_free()
 	body = null
+	var life := _life()
+	if life:
+		life.held.erase(TownFolk.CLERKS[kind].key)
 
 
 func _physics_process(dt: float) -> void:
@@ -66,6 +70,8 @@ func _spawn(life: TownLife) -> void:
 	life.add_child(body)
 	body.build()
 	body.remove_from_group("guests")
+	body.add_to_group("townfolk")
+	life.held[C.key] = true
 	body.position = P.pos
 	body.rotation.y = P.yaw
 	body.stand_still()
@@ -74,6 +80,7 @@ func _spawn(life: TownLife) -> void:
 
 
 func _free() -> void:
+	_life().held.erase(TownFolk.CLERKS[kind].key)
 	body.queue_free()
 	body = null
 	closing = false
@@ -104,5 +111,9 @@ func _leave(dt: float, keeper: Node3D) -> void:
 		body.position.y = body._along(body.walk, body.walk.s).y   # path_walk walks the inn's flat floor; shop floors and the diner's landing aren't at 0
 		if not done:
 			return
+		_life().adopt(TownFolk.CLERKS[kind].key, body)   # out of the door: home on their timetable (town_life.gd)
+		body = null
+		closing = false
+		return
 	if not _seen():
 		_free()
