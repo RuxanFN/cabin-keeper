@@ -11,8 +11,8 @@ extends Node
 ## 1.0 SKY_KEYS: hour, zenith, horizon.
 const SKY_KEYS := [
 	[14.0, 0x6f9fd3, 0xd8e4ee], [16.5, 0x5a84ba, 0xe9c9a4], [17.6, 0x34508a, 0xe59a72], [18.6, 0x1c2c5c, 0x6a5878],
-	[20.0, 0x0f1a3c, 0x26365c], [22.0, 0x0a1230, 0x17233f], [25.5, 0x05090f, 0x0c1427], [28.5, 0x0a1330, 0x1c2846],
-	[29.4, 0x1c2e58, 0x5c5878], [30.0, 0x34528a, 0xd98f74], [30.6, 0x5784bc, 0xf0b68a], [31.5, 0x6f9fd3, 0xe8d4b8],
+	[20.0, 0x0f1a3c, 0x26365c], [22.0, 0x0a1230, 0x17233f], [25.5, 0x05090f, 0x0c1427], [27.5, 0x0a1330, 0x1c2846],
+	[28.4, 0x1c2e58, 0x5c5878], [29.0, 0x34528a, 0xd98f74], [29.6, 0x5784bc, 0xf0b68a], [30.5, 0x6f9fd3, 0xe8d4b8],   ## 2.0: dawn an hour earlier, at 5 AM, when the night ends
 	[33.0, 0x7fb0e0, 0xdfe8ee], [38.0, 0x6f9fd3, 0xd8e4ee]]   ## 2.0: 38 is 2 PM again, so the morning blends into the afternoon
 const MOON_LIGHT := Color(0x9db5e6ff)
 const SUN_LOW := Color(0xffb784ff)

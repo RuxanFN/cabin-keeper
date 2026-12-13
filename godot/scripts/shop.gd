@@ -30,6 +30,11 @@ const STOCK := {
 		{"id": "loaf", "name": "Loaf of bread", "price": 4, "stock": 1},
 		{"id": "cookies", "name": "Box of cookies", "price": 9, "stock": 2},
 	],
+	"gas": [   # Hollis Oil & Gas's counter (gas_station.gd): a coffee or a slush drunk on the spot, snacks to go fill the pantry
+		{"id": "coffee", "name": "Cup of gas station coffee", "price": 1, "drink": "coffee", "line": "Burnt, bitter and hot. Exactly right on a cold road."},
+		{"id": "slush", "name": "Cherry slush", "price": 1, "drink": "slush", "line": "Brain freeze in a snowstorm. Worth it."},
+		{"id": "snacks", "name": "Bag of road snacks", "price": 4, "stock": 1},
+	],
 	"records": [
 		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
 	],

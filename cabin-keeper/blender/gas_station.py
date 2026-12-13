@@ -18,6 +18,225 @@
 # Markers for gas_station.gd: GasPumpA/B (the island under each pump), GasOutA/B (where the hose leaves the pump),
 # GasDialA_F/_B (each dial window, front and back), GasLight_* (lamps). Meshes named NoCol* get no collider (the hoses and
 # nozzles, which gas_station.gd moves while filling).
+# ---------------------------------------------------------------- the shop inside (walk-in; Christian's 90s gas station references, 2026-12-12)
+# A little convenience store in the house's ground floor, not the service bay: checker floor, wood-panel wainscot under
+# cream walls, a drop ceiling with fluorescent tubes, three lit glass-door coolers along the back wall, two snack aisles
+# with end caps and clip strips, a wall of sundries and a map spinner on the west side, and on the east the counter
+# (register, a tiered candy rack in front, a price board and a back shelf behind the clerk), the coffee station with
+# its pots and cups, and a two-tank slush machine. Neon COFFEE and SNACKS signs. Markers: GasCounterSpot (where a
+# customer stands to buy), Shopkeeper (behind the counter), GasShopLight_* (gas_station.gd hangs a light at each).
+def gas_shop(root, B, C, say, r_, W2, RD, FL, TILEA, TILEB, IWALL, RED, CREAMP, CHROME, DARK, GLASS):
+    X0, X1, CZ = -W2 + .25, W2 - .25, 2.95                 # the room's inner walls (east, west) and the ceiling
+    PANEL, PANELD = mat('GasPanelWood', 0x6E4A2C, .6), mat('GasPanelGroove', 0x4A3020, .7)
+    SHELF, GOND = mat('GasShelfMetal', 0xDCD8CE, .5), mat('GasGondola', 0x8C2A22, .5)
+    LIT = glow('GasShopTubeLit', 0xF4F8FF, 2.6, .2)       # always on (gas_station.gd only dims the forecourt's GasTube)
+    NEON_O, NEON_B, NEON_R = glow('GasNeonOrange', 0xFF8A3A, 4.0, .3), glow('GasNeonBlue', 0x5AB4FF, 4.0, .3), glow('GasNeonRed', 0xFF3A30, 4.0, .3)
+    SLUSH_R, SLUSH_B = glow('GasSlushRed', 0xE0303A, 1.2, .1), glow('GasSlushBlue', 0x2A8AE8, 1.2, .1)
+    COOL = glow('GasCoolerLit', 0xCFE2F2, .45, .1)
+    GCOL = [0xC8442E, 0x3E6E9E, 0xE0B23A, 0x4E8A4E, 0xEFE3C8, 0xD8742A, 0x8A3A8E]
+    GOODS = [Mesher() for _ in GCOL]
+    LBL, MET, CAP = Mesher(), Mesher(), Mesher()   # label bands, can tops and bag crimps, bottle caps and jar lids
+    def product(kind, cx, cy, z, w, d_, h, col, along):
+        """One item standing on a shelf at z: a box of crackers with a label band, a chip bag crimped top and bottom, a can,
+        a bottle or a jar."""
+        G = GOODS[col]
+        def bx(M, dx, dz, sw, sd, sh):
+            M.box((cx + (dx if along == 'x' else 0), cy + (dx if along != 'x' else 0), z + dz), (sw, sd, sh) if along == 'x' else (sd, sw, sh))
+        if kind == 'box':
+            bx(G, 0, h / 2, w, d_, h); bx(LBL, 0, h * .45, w + .004, d_ + .004, h * .28)
+        elif kind == 'bag':
+            bx(G, 0, h / 2, w, d_ * .45, h * .86); bx(G, 0, h / 2, w * .92, d_ * .6, h * .6)   # the puffed middle
+            bx(MET, 0, h - .012, w * .98, .012, .024); bx(MET, 0, .012, w * .98, .012, .024)
+        elif kind == 'can':
+            G.cyl((cx, cy, z + h / 2), w / 2, h, 10); MET.cyl((cx, cy, z + h + .004), w / 2 * .92, .008, 10)
+            LBL.cyl((cx, cy, z + h * .5), w / 2 + .002, h * .3, 10)
+        elif kind == 'bottle':
+            G.cyl((cx, cy, z + h * .36), w / 2, h * .72, 10); G.cyl((cx, cy, z + h * .8), w / 2 * .45, h * .2, 8)
+            LBL.cyl((cx, cy, z + h * .38), w / 2 + .002, h * .26, 10); CAP.cyl((cx, cy, z + h * .95), w / 2 * .5, h * .08, 8)
+        else:   # a jar
+            G.cyl((cx, cy, z + h / 2), w / 2, h, 12); CAP.cyl((cx, cy, z + h + .012), w / 2 + .004, .024, 12)
+            LBL.cyl((cx, cy, z + h * .5), w / 2 + .002, h * .45, 12)
+    SIZES = {'box': ((.07, .12), (.14, .26)), 'bag': ((.12, .18), (.16, .26)), 'can': ((.064, .066), (.11, .12)),
+             'bottle': ((.06, .075), (.2, .26)), 'jar': ((.08, .1), (.1, .14))}
+    def goods_row(x0, x1, y, z, deep, along='x', hmax=.28, kinds=('box', 'bag', 'can', 'bottle', 'jar')):
+        """A shelf's worth of products: each one in a run of 3 to 6 facings, like a real store, never taller than hmax."""
+        t = x0 + .03
+        while t < x1 - .07:
+            kind = r_.choice(kinds); (w0, w1), (h0, h1) = SIZES[kind]
+            w = r_.uniform(w0, w1); h = min(hmax, r_.uniform(h0, h1)); col = r_.randrange(len(GCOL))
+            d_ = min(deep * .9, w * (.4 if kind in ('box', 'bag') else 1.0) + (.05 if kind == 'box' else 0))
+            for k in range(r_.randint(3, 6)):
+                if t + w > x1 - .03: break
+                product(kind, t + w / 2 if along == 'x' else y, y if along == 'x' else t + w / 2, z, w, d_, h, col, along)
+                t += w + .008
+            t += .02
+
+    # ---- floor, ceiling, walls
+    TL = (Mesher(), Mesher())
+    for i, lx in enumerate(np.arange(X0, X1 - .01, .3)):
+        for j, ly in enumerate(np.arange(.14, RD - .01, .3)):
+            TL[(i + j) % 2].box((lx + .15, ly + .15, FL - .01), (.3, .3, .02))
+    TL[0].out('GasShopTile', TILEA, root); TL[1].out('GasShopTile', TILEB, root)
+    B('GasShopFloor', (X1 - X0, RD, .2), (0, RD / 2, FL - .12), mat('GasFound2', 0x8A8478, .9))
+    B('GasShopCeiling', (X1 - X0, RD + .1, .06), (0, RD / 2, CZ + .03), IWALL)
+    B('GasShopBackWall', (X1 - X0, .04, CZ - FL), (0, RD - .02, (CZ + FL) / 2), IWALL)
+    for sx in (-1, 1): B('GasShopInnerSide', (.04, RD, CZ - FL), (sx * (X1 + .02), RD / 2, (CZ + FL) / 2), IWALL)
+    G_ = Mesher(); WS = Mesher()
+    for xx in np.arange(X0 + .6, X1, .6): G_.box((xx, RD / 2, CZ - .005), (.02, RD, .01))     # the drop ceiling's grid
+    for yy in np.arange(.6, RD, .6): G_.box((0, yy, CZ - .005), (X1 - X0, .02, .01))
+    G_.out('GasCeilingGrid', mat('GasGrid', 0xBDB6A6, .6), root)
+    for sx in (-1, 1):   # wood-panel wainscot on both side walls, grooved, with a chair rail
+        wx = sx * (X1 - .005)
+        B('GasWainscot', (.02, RD - .1, 1.1), (wx, RD / 2, FL + .55), PANEL)
+        for yy in np.arange(.2, RD - .1, .2): WS.box((wx - sx * .012, yy, FL + .55), (.006, .02, 1.1))
+        WS.box((wx - sx * .02, RD / 2, FL + 1.12), (.04, RD - .1, .05))
+    B('GasWainscotBack', (X1 - X0, .02, 1.1), (0, RD - .045, FL + .55), PANEL)
+    WS.out('GasWainscotGroove', PANELD, root)
+    for k, (fx, fy) in enumerate(((-1.7, 1.5), (1.4, 1.5), (-1.7, 3.6), (1.4, 3.6))):   # fluorescent fixtures in the grid
+        B('GasShopFixture', (1.25, .32, .05), (fx, fy, CZ - .03), mat('GasFixture', 0xECE8DE, .5))
+        B('GasShopTube', (1.15, .26, .02), (fx, fy, CZ - .065), LIT)
+        empty('GasShopLight_%d' % k, (fx, fy, CZ - .3), root)
+    B('GasDoorMat', (1.5, .9, .012), (0, .62, FL + .006), mat('GasMat', 0x2E3236, .95))
+    # ---- the coolers along the back wall: three lit glass doors, bottles and cans on wire shelves inside
+    CX0, CX1, CD = -.9, 2.7, .72
+    CW_ = mat('GasCoolerWhite', 0xEDE8DC, .5)   # an open case: back, sides, top and base, the drinks inside behind the glass
+    B('GasCoolerBase', (CX1 - CX0, CD, .12), ((CX0 + CX1) / 2, RD - CD / 2, FL + .06), CW_)
+    B('GasCoolerTop', (CX1 - CX0, CD, .2), ((CX0 + CX1) / 2, RD - CD / 2, FL + 2.2), CW_)
+    for xx in (CX0 + .03, CX1 - .03): B('GasCoolerSide', (.06, CD, 2.3), (xx, RD - CD / 2, FL + 1.15), CW_)
+    B('GasCoolerInside', (CX1 - CX0 - .12, .02, 2.0), ((CX0 + CX1) / 2, RD - .08, FL + 1.12), COOL)   # the lit back, behind the drinks
+    CF = Mesher(); BT = [Mesher(), Mesher(), Mesher(), Mesher()]
+    ND = 3; dw = (CX1 - CX0) / ND
+    for k in range(ND):
+        x0, x1 = CX0 + k * dw, CX0 + (k + 1) * dw
+        for xx in (x0 + .03, x1 - .03): CF.box((xx, RD - CD - .02, FL + 1.12), (.05, .04, 2.0))
+        for zz in (FL + .12, FL + 2.12): CF.box(((x0 + x1) / 2, RD - CD - .02, zz), (dw, .04, .06))
+        CF.box((x1 - .14, RD - CD - .06, FL + 1.15), (.03, .05, .6))   # the handle
+        for row in range(5):
+            zz = FL + .2 + row * .38
+            CF.box(((x0 + x1) / 2, RD - CD / 2 - .05, zz), (dw - .08, CD - .2, .01))
+            t = x0 + .08
+            while t < x1 - .1:   # runs of one drink: cans on some shelves, bottles on others
+                kind = 'can' if row % 2 else 'bottle'; w = .066; h = .12 if kind == 'can' else .3; col = r_.randrange(len(GCOL))
+                for k2 in range(r_.randint(4, 7)):
+                    if t + w > x1 - .08: break
+                    for yb in (RD - CD + .16, RD - CD + .3):
+                        product(kind, t + w / 2, yb, zz + .006, w, w, h, col, 'x')
+                    t += w + .01
+                t += .03
+    CF.out('GasCoolerFrame', CHROME, root)
+    for k, M_ in enumerate(BT): M_.out('GasCoolerDrinks', mat('GasDrink%d' % k, (0xC8442E, 0x3E8A4E, 0xE0B23A, 0x2E5EA8)[k], .3), root)
+    B('GasCoolerGlass', (CX1 - CX0 - .06, .02, 1.94), ((CX0 + CX1) / 2, RD - CD - .015, FL + 1.12), GLASS)
+    B('GasCoolerHead', (CX1 - CX0, .05, .26), ((CX0 + CX1) / 2, RD - CD - .03, FL + 2.45), RED)
+    say('GasCoolerText', 'COLD DRINKS', ((CX0 + CX1) / 2, RD - CD - .06, FL + 2.45), CREAMP, w=2.0, h=.15)
+    # an ice chest beside them, frosted lid
+    B('GasIceChest', (.95, .7, .85), (3.25, RD - .4, FL + .425), mat('GasChestWhite', 0xF0EEE6, .4))
+    B('GasIceLid', (.97, .72, .06), (3.25, RD - .4, FL + .88), mat('GasChestBlue', 0x2D5A8E, .4))
+    say('GasIceText', 'ICE', (3.25, RD - .765, FL + .55), mat('GasIceBlueT', 0x2D5A8E, .4), w=.4, h=.2)
+    # ---- two snack aisles (double-sided gondolas, red ends) with end caps and a clip strip of bags on the front end
+    SH_ = Mesher(); GE = Mesher(); CLIP = Mesher()
+    for gx in (-.85, 1.15):
+        y0, y1, hh = 1.6, 3.4, 1.45
+        GE.box((gx, (y0 + y1) / 2, FL + .07), (.78, y1 - y0, .14))                 # the kick base
+        SH_.box((gx, (y0 + y1) / 2, FL + hh / 2), (.04, y1 - y0, hh))               # the spine
+        for yy in (y0, y1): GE.box((gx, yy, FL + hh / 2), (.8, .04, hh))            # the end panels, red
+        for sd in (-1, 1):
+            for zz in (.18, .52, .86, 1.2):
+                SH_.box((gx + sd * .2, (y0 + y1) / 2, FL + zz), (.36, y1 - y0 - .06, .02))
+                goods_row(y0 + .03, y1 - .03, gx + sd * .2, FL + zz + .012, .3, along='y', hmax=.3 if zz < 1.0 else .22)
+            SH_.box((gx + sd * .39, (y0 + y1) / 2, FL + .18 + .06), (.015, y1 - y0 - .06, .1))   # price rails
+        for ey, sd in ((y0, -1), (y1, 1)):   # end caps: a short shelf unit off each end
+            for zz in (.18, .55, .92):
+                SH_.box((gx, ey + sd * .2, FL + zz), (.76, .36, .02))
+                goods_row(gx - .36, gx + .36, ey + sd * .2, FL + zz + .012, .3, hmax=.32)
+        CLIP.box((gx + .3, y0 - .42, FL + 1.1), (.02, .01, .9))                     # a clip strip of chip bags on the front end cap
+        for k in range(6):
+            product('bag', gx + .3, y0 - .44, FL + 1.43 - k * .14, .16, .07, .13, r_.randrange(len(GCOL)), 'x')
+        GOODS[r_.randrange(len(GCOL))].box((gx, y0 - .2, FL + 1.25), (.72, .3, .02))   # the end cap's header card
+    GE.out('GasGondolaEnds', GOND, root); SH_.out('GasShelves', SHELF, root); CLIP.out('GasClipStrip', CHROME, root)
+    # ---- the west wall: sundries on wall shelves (oil, maps, hand warmers, batteries), a map spinner by the window
+    WS2 = Mesher()
+    wx = X1 - .2
+    for zz in (.15, .55, .95, 1.35, 1.75):
+        WS2.box((wx, 2.25, FL + zz), (.36, 2.3, .025))
+        goods_row(1.12, 3.38, wx, FL + zz + .012, .3, along='y', hmax=.28)
+    for yy in (1.1, 3.4): WS2.box((wx, yy, FL + 1.0), (.38, .03, 2.0))
+    WS2.out('GasWallShelves', mat('ShelfWood', 0x9A6A40, .7), root)
+    C('GasSpinnerPole', .015, .015, 1.6, (3.0, .95, FL + .8), CHROME, verts=8)
+    C('GasSpinnerBase', .22, .25, .05, (3.0, .95, FL + .025), DARK, verts=14)
+    for k in range(8):
+        a = k / 8 * math.tau
+        for zz in (.7, 1.05, 1.4):
+            GOODS[(k + int(zz * 10)) % len(GCOL)].box((3.0 + math.cos(a) * .1, .95 + math.sin(a) * .1, FL + zz), (.1, .012, .2), rot=(0, 0, a + math.pi / 2))   # folded maps in the pockets
+    say('GasMapsText', 'MAPS', (3.0, .78, FL + 1.75), RED, w=.3, h=.1)
+    B('GasMapsCard', (.36, .01, .14), (3.0, .79, FL + 1.75), mat('GasPoster2', 0xF4EEDC, .8))
+    # ---- the counter on the east side, facing the aisles: the register, a candy rack in front, a price board behind
+    KX_, KY0, KY1 = -2.75, .95, 3.2
+    B('GasCounter', (.62, KY1 - KY0, 1.0), (KX_, (KY0 + KY1) / 2, FL + .5), mat('CafeOak', 0x4A2E1C, .6))
+    B('GasCounterTop', (.74, KY1 - KY0 + .08, .05), (KX_, (KY0 + KY1) / 2, FL + 1.02), mat('GasLino', 0x6E5A44, .5))
+    B('GasCounterFace', (.02, KY1 - KY0 - .1, .8), (KX_ + .32, (KY0 + KY1) / 2, FL + .5), mat('GasCounterRed', 0xA8302A, .5))
+    n0_ = set(root.children)
+    cash_register(root, KX_ - .05, 2.55, FL + 1.045, s=.9)
+    for o_ in set(root.children) - n0_:
+        if o_.name.startswith('Register'): o_.rotation_euler.z = -math.pi / 2   # keys to the clerk (east)
+    CR = Mesher()   # the candy rack on the counter's front: three stepped tiers of bars
+    for k in range(3):
+        zz = FL + .3 + k * .22; xx = KX_ + .5 - k * .07
+        CR.box((xx, 1.9, zz), (.2, 1.3, .02))
+        t = 1.27
+        while t < 2.52:
+            w = r_.uniform(.06, .1)
+            GOODS[r_.randrange(len(GCOL))].box((xx, t + w / 2, zz + .04), (.16, w - .01, .06))
+            t += w
+    CR.out('GasCandyRack', CHROME, root)
+    B('GasCandyRackSide', (.3, .02, .75), (KX_ + .43, 1.24, FL + .4), CHROME)
+    B('GasCandyRackSide', (.3, .02, .75), (KX_ + .43, 2.56, FL + .4), CHROME)
+    C('GasGumJar', .07, .08, .2, (KX_ + .05, 1.25, FL + 1.15), GLASS, verts=12)
+    C('GasGumBalls', .06, .065, .12, (KX_ + .05, 1.25, FL + 1.11), mat('GasGum', 0xE05A7A, .3), verts=10)
+    B('GasLotteryStand', (.25, .18, .3), (KX_ + .05, 1.75, FL + 1.2), mat('GasStandBlue', 0x2D5A8E, .4))
+    # behind the clerk: a back shelf of sundries, and the price board above it
+    BS = Mesher()
+    for zz in (.9, 1.3, 1.7):
+        BS.box((X0 + .17, (KY0 + KY1) / 2, FL + zz), (.3, KY1 - KY0, .02))
+        goods_row(KY0 + .05, KY1 - .05, X0 + .17, FL + zz + .012, .24, along='y', hmax=.2)
+    BS.out('GasBackShelf', mat('ShelfWood', 0x9A6A40, .7), root)
+    B('GasPriceBoard', (.04, 2.0, .55), (X0 + .03, (KY0 + KY1) / 2, FL + 2.3), mat('GasBoardDark', 0x23262A, .6))
+    for k, (txt, col) in enumerate((('HOT COFFEE  50c', 0xF4EEDC), ('HAND WARMERS  1', 0xE0B23A), ('BAIT  ·  MAPS  ·  ICE', 0xF4EEDC))):
+        say('GasPriceText%d' % k, txt, (X0 + .06, (KY0 + KY1) / 2, FL + 2.48 - k * .16), mat('GasPriceT%d' % k, col, .5), w=1.7, h=.1, turn=math.pi / 2)
+    empty('Shopkeeper', (KX_ - .75, 2.1, FL), root)
+    empty('GasCounterSpot', (KX_ + .95, 2.1, FL), root)
+    # ---- the coffee station and the slush machine on a counter along the back wall, east of the coolers
+    SX0, SX1 = X0, -1.15
+    B('GasCoffeeCounter', (SX1 - SX0, .6, .92), ((SX0 + SX1) / 2, RD - .32, FL + .46), mat('CafeOak', 0x4A2E1C, .6))
+    B('GasCoffeeTop', (SX1 - SX0 + .04, .64, .05), ((SX0 + SX1) / 2, RD - .32, FL + .945), mat('GasLino', 0x6E5A44, .5))
+    B('GasBrewer', (.75, .38, .5), (X0 + .5, RD - .26, FL + 1.22), mat('GasBrewerBlack', 0x2A2A2C, .4))
+    for k in range(3):   # pots on the warmers
+        px = X0 + .25 + k * .25
+        C('GasWarmer', .08, .08, .02, (px, RD - .42, FL + .98), DARK, verts=12)
+        C('GasCoffeePot', .075, .065, .17, (px, RD - .42, FL + 1.075), mat('GasGlassBrown', 0x3A2416, .1), verts=12)
+        C('GasPotHandle', .02, .02, .07, (px + .09, RD - .42, FL + 1.09), DARK, verts=6)
+    for k in range(3):   # cup stacks and lids
+        C('GasCups', .045, .04, .34, (X0 + 1.05 + k * .12, RD - .45, FL + 1.14), mat('GasCupWhite', 0xF4F1EA, .6), verts=12)
+    B('GasCreamer', (.3, .14, .09), (X0 + 1.35, RD - .5, FL + 1.015), mat('GasCreamerT', 0xC9A15A, .5))
+    # the slush machine: two tall lit tanks on a base, a header with the name
+    MX = -1.8
+    B('GasSlushBase', (.62, .45, .32), (MX, RD - .34, FL + 1.13), mat('GasSlushSteel', 0xB8BCC0, .3))
+    for k, (dx, m_) in enumerate(((-.15, SLUSH_B), (.15, SLUSH_R))):
+        C('GasSlushTank', .12, .13, .5, (MX + dx, RD - .36, FL + 1.54), m_, verts=14)
+        B('GasSlushTap', (.06, .08, .1), (MX + dx, RD - .6, FL + 1.18), CHROME)
+    B('GasSlushHead', (.66, .4, .2), (MX, RD - .34, FL + 1.89), mat('GasSlushYellow', 0xF2C23A, .4))
+    say('GasSlushText', 'SLUSH', (MX, RD - .545, FL + 1.89), RED, w=.48, h=.12)
+    # neon on the back wall: COFFEE over the station, SNACKS over the west shelves
+    say('GasNeonCoffee', 'COFFEE', (X0 + .7, RD - .06, FL + 2.25), NEON_O, w=.95, h=.2)
+    say('GasNeonSnacks', 'SNACKS', (X1 - .06, 2.25, FL + 2.3), NEON_B, w=1.0, h=.2, turn=-math.pi / 2)
+    say('GasNeonOpen', 'OPEN', (2.3, .12, FL + 2.0), NEON_R, w=.5, h=.16)   # in the window, read from the forecourt
+    B('GasNeonBack', (.62, .02, .26), (2.3, .14, FL + 2.0), mat('GasNeonBacker', 0x1A1A1C, .6))
+    # a trash can by the door
+    C('GasTrash', .2, .17, .6, (-1.15, .45, FL + .3), mat('GasTrashBrown', 0x5A3A22, .6), verts=14)
+    for k, M_ in enumerate(GOODS): M_.out('GasGoods', mat('GasGoods%d' % k, GCOL[k], .45), root)
+    LBL.out('GasGoodsLabel', mat('GasLabelCream', 0xF4EEDC, .5), root); MET.out('GasGoodsMetal', CHROME, root)
+    CAP.out('GasGoodsCap', mat('GasLidGold', 0xC9A15A, .3), root)
+
+
 def _gas():
     import random as _rg
     root = item('Town_gas', 0)
@@ -122,7 +341,7 @@ def _gas():
     # ================================================================ the house (main building)
     W2, DD, FL = 4.2, 7.0, .22                         # half width, depth, the shop floor's top
     Z1, Z2 = 3.5, 6.4                                  # top of the ground floor, the eave
-    RD = 1.9                                           # the little shop's depth behind the glass
+    RD = 5.2                                           # the shop's depth behind the glass (walk-in; the storeroom behind it is solid)
     # the ground floor's back part and the whole upper floor are solid; the shop is a room behind the storefront
     B('GasCore', (2 * W2 - .02, DD - RD, Z1 + .3), (0, RD + (DD - RD) / 2, (Z1 - .3) / 2), CLAP)
     B('GasCoreUp', (2 * W2 - .02, DD - .02, Z2 - Z1 + .3), (0, DD / 2, (Z1 + Z2 + .1) / 2), CLAP)   # to 6.5: under the roof's underside at the walls
@@ -202,17 +421,22 @@ def _gas():
     SF.out('GasStorefront', TRIM, root)
     # the door: a glazed aluminium-and-wood leaf, push bar, kick plate, an OPEN card and a wreath
     DW_ = 2 * KX - .1
+    door_ = empty('ShopDoor', (-DW_ / 2, .03, 0), root)   # the hinge on the door's east jamb: gas_station.gd swings it like shop.gd
     D_ = Mesher()
     for (cx_, cz_, sx_, sz_) in ((-DW_ / 2 + .05, 1.29, .1, 2.14), (DW_ / 2 - .05, 1.29, .1, 2.14), (0, FL + .1, DW_, .2), (0, 2.31, DW_, .1), (0, .72, DW_, .08)):
         D_.box((cx_, .03, cz_), (sx_, .06, sz_))
-    D_.out('GasDoorFrame', RED, root)
-    B('GasDoorGlass', (DW_ - .2, .02, 1.5), (0, .05, 1.52), GLASS)
-    B('GasDoorKick', (DW_ - .2, .02, .32), (0, .0, .47), CHROME)
-    B('GasPushBar', (DW_ - .3, .05, .05), (0, -.04, 1.12), CHROME)
-    for sx in (-1, 1): B('GasPushBarFoot', (.04, .06, .04), (sx * (DW_ / 2 - .2), -.01, 1.12), CHROME)
-    B('GasOpenCard', (.34, .012, .16), (0, .03, 1.62), POSTER)
-    say('GasOpenText', 'OPEN', (0, .023, 1.62), RED, w=.26, h=.09)
+    D_.out('GasDoorFrame', RED, door_)
+    def DB_(name, size, at, m): return put(box(name, size, at, m), door_)
+    DB_('GasDoorGlass', (DW_ - .2, .02, 1.5), (0, .05, 1.52), GLASS)
+    DB_('GasDoorKick', (DW_ - .2, .02, .32), (0, .0, .47), CHROME)
+    DB_('GasPushBar', (DW_ - .3, .05, .05), (0, -.04, 1.12), CHROME)
+    DB_('GasPushBarIn', (DW_ - .3, .05, .05), (0, .1, 1.12), CHROME)
+    for sx in (-1, 1): DB_('GasPushBarFoot', (.04, .2, .04), (sx * (DW_ / 2 - .2), .03, 1.12), CHROME)
+    DB_('GasOpenCard', (.34, .012, .16), (0, .03, 1.62), POSTER)
+    put(letters('GasTxtOpenText', 'OPEN', 'Bungee-Regular.ttf', 1.0, .012, (0, .023, 1.62), RED, root, width=.26, height=.09), door_)
+    n0_ = set(root.children)
     wreath(root, 0, -.06, 2.07, r=.17)
+    for o_ in set(root.children) - n0_: parent_keep(o_, door_)
     # the sign band over the storefront
     B('GasBand', (2 * W2 - .2, .12, .6), (0, -.03, 3.12), RED)
     BT = Mesher()
@@ -229,47 +453,7 @@ def _gas():
     B('GasThermoBulb', (.02, .05, .05), (W2 + .075, .55, 1.27), RED)
     B('GasThermoMercury', (.016, .012, .16), (W2 + .08, .55, 1.38), RED)
 
-    # ---- the little shop behind the glass
-    TL = (Mesher(), Mesher())
-    for i, lx in enumerate(np.arange(-W2 + .25, W2 - .25 - .01, .3)):
-        for j, ly in enumerate(np.arange(.14, RD - .01, .3)):
-            TL[(i + j) % 2].box((lx + .15, ly + .15, FL - .01), (.3, .3, .02))
-    TL[0].out('GasShopTile', TILEA, root); TL[1].out('GasShopTile', TILEB, root)
-    B('GasShopFloor', (2 * W2 - .5, RD, .2), (0, RD / 2, FL - .12), FOUND)
-    B('GasShopCeiling', (2 * W2 - .5, RD + .1, .06), (0, RD / 2, 2.95), IWALL)
-    B('GasShopBackWall', (2 * W2 - .5, .04, 2.8), (0, RD - .02, FL + 1.38), IWALL)
-    for sx in (-1, 1): B('GasShopInnerSide', (.04, RD, 2.8), (sx * (W2 - .27), RD / 2, FL + 1.38), IWALL)
-    for sx in (-1, 1): B('GasShopTubeLamp', (1.6, .12, .04), (sx * 1.6, .95, 2.9), TUBE)
-    SH_ = Mesher(); GOODS = [Mesher() for _ in range(5)]
-    GCOL = [0xC8442E, 0x3E6E9E, 0xE0B23A, 0x4E8A4E, 0xEFE3C8]
-    for (x0, x1) in ((-3.7, -1.0), (1.0, 2.35)):
-        for zz in (.55, 1.05, 1.55, 2.05):
-            SH_.box(((x0 + x1) / 2, RD - .22, FL + zz), (x1 - x0, .38, .03))
-            t = x0 + .04
-            while t < x1 - .1:
-                w = r_.uniform(.08, .16); h = r_.uniform(.12, .3)
-                GOODS[r_.randrange(5)].box((t + w / 2, RD - .24 + r_.uniform(-.04, .04), FL + zz + .015 + h / 2), (w - .01, r_.uniform(.12, .22), h))
-                t += w
-        for xx in (x0, x1): SH_.box((xx, RD - .22, FL + 1.1), (.03, .38, 2.2))
-    SH_.out('GasShelves', mat('ShelfWood', 0x9A6A40, .7), root)
-    for k, G_ in enumerate(GOODS): G_.out('GasGoods', mat('GasGoods%d' % k, GCOL[k], .6), root)
-    # the counter and the register (by the east window), a coffee pot
-    B('GasCounter', (1.9, .55, 1.0), (-2.55, 1.0, FL + .5), mat('CafeOak', 0x4A2E1C, .6))
-    B('GasCounterTop', (2.0, .62, .05), (-2.55, 1.0, FL + 1.02), mat('GasLino', 0x6E5A44, .5))
-    cash_register(root, -2.9, 1.05, FL + 1.045, s=.9)
-    C('GasCoffeePot', .07, .06, .18, (-1.9, .95, FL + 1.14), mat('GasGlassBrown', 0x3A2416, .1), verts=10)
-    C('GasCoffeeWarmer', .1, .1, .04, (-1.9, .95, FL + 1.06), DARK, verts=12)
-    # the drinks cooler against the back wall on the west side: lit glass doors, bottles inside
-    B('GasCoolerBody', (1.3, .55, 2.1), (3.15, RD - .32, FL + 1.05), mat('GasCoolerWhite', 0xEDE8DC, .5))
-    B('GasCoolerGlass', (1.1, .02, 1.7), (3.15, RD - .6, FL + 1.12), COOLER)
-    B('GasCoolerSplit', (.04, .03, 1.7), (3.15, RD - .62, FL + 1.12), CHROME)
-    BT2 = [Mesher(), Mesher(), Mesher()]
-    for row in range(4):
-        for k in range(9):
-            BT2[(row + k) % 3].box((2.66 + k * .12, RD - .63, FL + .45 + row * .4), (.05, .01, .2))
-    for k, Mx in enumerate(BT2): Mx.out('GasBottles', mat('GasBottle%d' % k, (0xC8442E, 0x3E8A4E, 0xE0B23A)[k], .3), root)
-    B('GasCoolerHead', (1.3, .04, .22), (3.15, RD - .6, FL + 2.0), RED)
-    say('GasCoolerText', 'ICE COLD', (3.15, RD - .63, FL + 2.0), CREAMP, w=.9, h=.12)
+    gas_shop(root, B, C, say, r_, W2, RD, FL, TILEA, TILEB, IWALL, RED, CREAMP, CHROME, DARK, GLASS)
 
     # ---- the painted board upstairs (the fourth picture's sign)
     bx0, bx1, bz0, bz1 = BRD
@@ -650,7 +834,10 @@ def _gas():
     # icicles, trims, the shop behind the glass, the little things on the island). The nozzles and hoses stay apart:
     # gas_station.gd moves them.
     print('GAS_TEXTURED', weather(root, 0.0, 'Gas'), 'materials')
-    DETAIL = ('GasTxt', 'GasIcicles', 'GasShop', 'GasGoods', 'GasShelves', 'GasBottles', 'GasCooler', 'GasCounter', 'Register', 'GasCoffee',
+    DETAIL = ('GasTxt', 'GasIcicles', 'GasGoods', 'Register',   # the walk-in shop's floor, walls, counter, shelves and coolers stay solid
+              'GasShopTile', 'GasShopTube', 'GasShopFixture', 'GasCeilingGrid', 'GasWainscotGroove', 'GasCoolerFrame', 'GasCoolerDrinks',
+              'GasCoolerInside', 'GasCandyRack', 'GasClipStrip', 'GasCoffeePot', 'GasPotHandle', 'GasWarmer', 'GasCups', 'GasCreamer', 'GasGum',
+              'GasSlushTap', 'GasSpinnerPole', 'GasDoorMat', 'GasNeonBack', 'GasMapsCard', 'GasLotteryStand',
               'GasPumpBezel', 'GasPumpGrille', 'GasPumpDial', 'GasPumpGrade', 'GasPumpFace', 'GasPumpBand', 'GasPumpLever', 'GasHolster', 'GasGlobe',
               'GasJoints', 'GasPoster', 'GasOpenCard', 'Wreath', 'GasThermo', 'GasRafters', 'GasSoffit', 'GasFixture', 'GasGoose', 'GasLap',
               'GasBandStripe', 'GasFasciaStripe', 'GasBayStripe', 'GasBoardFrame', 'GasBoardRule', 'GasBoardLeaf', 'GasSignLeaf', 'GasSignSnow',
@@ -661,7 +848,9 @@ def _gas():
               'GasIceHandle', 'GasIceDoorLine', 'GasBinSnow', 'GasBackStoopSnow', 'GasTrashLid', 'GasPolePierSnow', 'GasAirSnow', 'GasGarageJamb',
               'GasCornerTrim', 'GasFascia', 'GasBrace', 'GasPostCap', 'GasWalkNose', 'GasIslandRim', 'GasIslandSignRim', 'GasIslandSignStrip', 'GasBand')
     keep = [o for o in root.children if o.type == 'MESH' and o.name.startswith('NoCol')]
-    ms = [o for o in root.children_recursive if o.type == 'MESH' and o not in keep]
+    door_ = root.children_recursive and next(o for o in root.children if o.name.startswith('ShopDoor'))
+    swing = set(door_.children_recursive)   # the door stays on its hinge (gas_station.gd swings it)
+    ms = [o for o in root.children_recursive if o.type == 'MESH' and o not in keep and o not in swing]
     def joined(objs, name):
         bpy.ops.object.select_all(action='DESELECT')
         for o in objs: o.select_set(True)

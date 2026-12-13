@@ -2844,10 +2844,6 @@ for r in ROADS:
             u0, u1 = a_ + k * 2.0, min(b_, a_ + (k + 1) * 2.0)
             if inside((u0 + u1) / 2, bl): continue
             for l in (-.1, .1): ribbon(YV, YF, r, u0, u1, l, .05)
-# the street's edge lines: lane and parking apart, clear of Maple Lane's mouth (its lanes are build_town.py's)
-for side in (-1, 1):
-    for a_, b_ in ((-15.0, 15.0),) if side > 0 else ((-15.0, 0.3), (7.9, 15.0)):
-        ribbon(WV, WF, STREET, a_ + 20, b_ + 20, side * 3.3, .05)
 SIGNS.append(('speed', np.array([-13.5, float(st_ke(-13.5)) + .75]), np.array([-1.0, 0.0])))   # facing the cars coming down off the mountain, clear of the welcome sign (x -19.6..-17.2)
 SIGNS.append(('speed', *right_post(MAIN, MAIN.S[-1] - 16, -1)))   # and for those leaving the square
 o = poly('DashCentre', YV, YF, DASH)

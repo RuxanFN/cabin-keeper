@@ -58,7 +58,7 @@ func _note(t: String) -> void:
 
 
 static func _night() -> bool:
-	return NightClock.sky_hour() >= 19.4
+	return NightClock.sky_hour() >= 19.4 or NightClock.sky_hour() < 7.0
 
 
 func _may(chance: float, kind: String) -> bool:
