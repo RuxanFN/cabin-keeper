@@ -66,6 +66,24 @@ const REGULARS: Array[Dictionary] = [
 		"day": [[16.5, "hardware_counter", "parts"], [18.0, "gas_door_out", "fuel"], [23.5, "diner_counter", "coffee"], [25.5, "home_house01", "home"]]},
 ]
 
+
+## Town life PR 5: the background crowd's looks (town_crowd.gd), `look` in guests_data's shape.
+const OUTFITS: Array[Dictionary] = [
+	{"coat": 0x3D5A80, "trim": 0xE8D8C0, "pants": 0x3B3A4A, "boots": 0x3A2A20, "skin": 0xE0AC85, "hair": 0x5A3720, "hairStyle": "short", "hat": "beanie", "hatColor": 0x8E3B35, "scale": 1.02},
+	{"coat": 0x7A4E2D, "trim": 0xE8D8C0, "pants": 0x34343E, "boots": 0x3A2A20, "skin": 0xF0CDB0, "hair": 0xC07A3A, "hairStyle": "pony", "scarf": 0x3F5E7A, "scale": 0.96},
+	{"coat": 0x8E3B35, "trim": 0xE8D8C0, "pants": 0x2E2E38, "boots": 0x3A2A20, "skin": 0x8A5A3C, "hair": 0x1E1612, "hairStyle": "curly", "earmuffs": true, "scale": 0.98},
+	{"coat": 0x4F6B5A, "trim": 0xE8D8C0, "pants": 0x3A3440, "boots": 0x3A2A20, "skin": 0xF2CDB0, "hair": 0x8A8A88, "hairStyle": "short", "beard": true, "glasses": true, "scale": 1.04},
+	{"coat": 0xC9822E, "trim": 0xE8D8C0, "pants": 0x3A4050, "boots": 0x3A2A20, "skin": 0xD89C78, "hair": 0x3A2618, "hairStyle": "bun", "scarf": 0x7A4A6A, "scale": 0.93},
+	{"coat": 0x5B4A7A, "trim": 0xE8D8C0, "pants": 0x34343C, "boots": 0x3A2A20, "skin": 0xE2B08A, "hair": 0x2A1A14, "hairStyle": "long", "hat": "beanie", "hatColor": 0xE2C28A, "scale": 1.0},
+	{"coat": 0x2F6F73, "trim": 0xE8D8C0, "pants": 0x40384A, "boots": 0x3A2A20, "skin": 0xC88A64, "hair": 0x1E1612, "hairStyle": "braid", "scarf": 0xD8B04A, "scale": 0.95},
+	{"coat": 0xB0473A, "trim": 0xE8D8C0, "pants": 0x3B3A4A, "boots": 0x3A2A20, "skin": 0xEAC0A0, "hair": 0xD8C8A0, "hairStyle": "short", "mustache": true, "hat": "beanie", "hatColor": 0x3A4A5A, "scale": 1.06},
+	{"coat": 0xD9A53A, "trim": 0xE8D8C0, "pants": 0x2A2A30, "boots": 0x3A2A20, "skin": 0x9A6A4A, "hair": 0x1E1612, "hairStyle": "short", "backpack": true, "scale": 1.01},
+	{"coat": 0x6C8EBF, "trim": 0xE8D8C0, "pants": 0x3A3A44, "boots": 0x3A2A20, "skin": 0xF2D2B6, "hair": 0xB0623A, "hairStyle": "long", "earmuffs": true, "scarf": 0xC0392B, "scale": 0.91},
+	{"coat": 0x4A4A52, "trim": 0xE8D8C0, "pants": 0x2E2E38, "boots": 0x3A2A20, "skin": 0xD8A882, "hair": 0xC8C8C4, "hairStyle": "bun", "scarf": 0x5A7A4A, "glasses": true, "scale": 0.94},
+	{"coat": 0x6B3F5A, "trim": 0xE8D8C0, "pants": 0x34343E, "boots": 0x3A2A20, "skin": 0xE2B08A, "hair": 0x6A4A30, "hairStyle": "short", "bigBeard": true, "scale": 1.07},
+	{"coat": 0x2E4A3A, "trim": 0xE8D8C0, "pants": 0x4A3A30, "boots": 0x3A2A20, "skin": 0xF0C8A8, "hair": 0x5A3720, "hairStyle": "pony", "hat": "beanie", "hatColor": 0xC24A3A, "scale": 0.89},
+]
+
 ## Each clerk's home, where they walk after closing (TownFolk.CLERKS). The gas station never closes.
 const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house09",
 	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": ""}

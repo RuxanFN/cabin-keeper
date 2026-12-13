@@ -112,6 +112,9 @@ static func _stand_off(player: Node3D, p: Vector3, off: float, away: Vector3) ->
 static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 	var tree := player.get_tree()
 	var life: TownLife = world.town.get_node("Life")
+	var cr = life.get_node_or_null("Crowd")
+	if cr:
+		cr.enable(false)
 	var hz: Dictionary = TownFolk.REGULARS.filter(func(f): return f.key == "hazel")[0]
 	# near: Hazel on her square bench at 5 PM spawns where her timetable says
 	NightClock.hold = 17.0
@@ -247,6 +250,130 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 	if world.town == null or world.town.get_node_or_null("Life") == null or world.town.get_node("Life").bodies.is_empty():
 		return "town life: nobody came back after the town streamed in again"
 	return ""
+
+
+## Town life PR 5: the background crowd (town_crowd.gd). Its size by the hour; walkers around the keeper on Main Street,
+## never spawned or freed in their view (Review Focus 5); no errand into a shut shop; the dog walker after midnight; the
+## wave; and the cap, where the crowd gives way first. Holds the clock and moves the keeper; puts both back.
+static func crowd(world: Node, player: Node3D):
+	var at := player.global_position
+	var was := player.get_viewport().get_camera_3d()
+	player.cam.make_current()
+	var why = await _crowd(world, player)   # untyped: see clerks()
+	if not why is String:
+		why = "town life: the crowd check stopped on a script error"
+	NightClock.hold = -1.0
+	player.global_position = at
+	if is_instance_valid(was):
+		was.make_current()
+	return why
+
+
+static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
+	var tree := player.get_tree()
+	var life: TownLife = world.town.get_node("Life")
+	var c = life.get_node_or_null("Crowd")
+	if c == null:
+		return "town life: no Crowd under Life"
+	if TownFolk.OUTFITS.size() < 12:
+		return "town life: %d crowd outfits, want at least 12" % TownFolk.OUTFITS.size()
+	for t in [[14.0, 8], [19.9, 8], [20.0, 5], [21.9, 5], [22.0, 2], [23.9, 2], [24.0, 1], [29.0, 1]]:
+		if c.target(t[0]) != t[1]:
+			return "town life: target(%.1f) is %d, want %d" % [t[0], c.target(t[0]), t[1]]
+	var cam: Camera3D = player.cam
+	var rate := Engine.physics_ticks_per_second
+	NightClock.hold = 16.0
+	_stand_off(player, life.to_world("grocery_door_out") + Vector3(0, -0.12, 0), 11.0, Vector3(0, 0, -1))   # on Main Street
+	var east := life.global_transform.basis * Vector3(1, 0, 0)
+	player.rotation.y = atan2(-east.x, -east.z)
+	# 60 s watching the street: nobody appears or goes in view within 40 m
+	var last := {}   # instance id -> [position]
+	var born := 0
+	var at30 := -1
+	for k in rate * 60:
+		await tree.physics_frame
+		var now := {}
+		for w in c.live:
+			now[w.get_instance_id()] = w.global_position
+		for id in now:
+			if not last.has(id):
+				born += 1
+				var d: float = player.global_position.distance_to(now[id])
+				if k > 0 and d < 40.0 and cam.is_position_in_frustum(now[id] + Vector3(0, 1, 0)):
+					return "town life: a walker appeared %.0f m off in the keeper's view" % d
+		for id in last:
+			if not now.has(id):
+				var d: float = player.global_position.distance_to(last[id])
+				if d < 40.0 and cam.is_position_in_frustum(last[id] + Vector3(0, 1, 0)):
+					return "town life: a walker vanished %.0f m off in the keeper's view" % d
+		last = now
+		if k >= rate * 30 and at30 < 0:   # within a few seconds of 30 s: one may just have gone in
+			var others: int = _folk_count(tree) - c.live.size()
+			if c.live.size() == mini(8, TownLife.CAP - others):
+				at30 = k
+			elif k > rate * 36:
+				return "town life: %d walkers after 30 s at 4 PM, want %d" % [c.live.size(), mini(8, TownLife.CAP - others)]
+	if born == 0:
+		return "town life: no walker ever appeared"
+	# the wave
+	var w0: Node3D = c.live[0]
+	if not w0.is_in_group("interactables") and w0.find_children("*", "Node3D", false, false).filter(func(n): return n is Usable).is_empty():
+		return "town life: E can't reach a walker"
+	c.greet(w0)
+	for _k in 20:
+		await tree.physics_frame
+	if w0.arms[1].rotation.z < 1.0 and w0.arms[1].rotation.z > -1.0:
+		return "town life: a greeted walker did not wave (arm %.2f)" % w0.arms[1].rotation.z
+	# every errand spot is clear of walls and furniture
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.15
+	q.shape = ball
+	for s in c.spots(16.0):
+		if s.pose == "sit":
+			continue
+		q.transform = Transform3D(Basis(), life.to_global(s.pos) + Vector3(0, 1.0, 0))
+		var hit := life.get_world_3d().direct_space_state.intersect_shape(q, 1)
+		if not hit.is_empty():
+			return "town life: errand spot %s overlaps %s" % [s.name, (hit[0].collider as Node).name]
+	# the cap: the crowd gives way first
+	var dummies: Array = []
+	while _folk_count(tree) <= TownLife.CAP:
+		var n := Node3D.new()
+		n.add_to_group("townfolk")
+		life.add_child(n)
+		dummies.append(n)
+	var before: int = c.live.size()
+	for _k in rate * 3:
+		await tree.physics_frame
+		if c.live.size() < before:
+			break
+	var gave: bool = c.live.size() < before
+	for n in dummies:
+		n.free()
+	if not gave:
+		return "town life: over the cap, no walker gave way"
+	# after midnight: no errand into a shut shop, and someone out with a dog
+	NightClock.hold = 24.5
+	var dog := false
+	for k in rate * 30:
+		await tree.physics_frame
+		if k < rate:
+			continue
+		for w in c.live:
+			var shop: String = c.errand(w).shop
+			if shop != "" and not TownPlaces.is_open(shop, 24.5):
+				return "town life: a walker is off to the shut %s at 12:30 AM" % shop
+			dog = dog or c.errand(w).has("dog")
+		if dog and k > rate * 5:
+			break
+	if not dog:
+		return "town life: no dog walker after midnight"
+	return ""
+
+
+static func _folk_count(tree: SceneTree) -> int:
+	return tree.get_nodes_in_group("townfolk").filter(func(n): return not n.is_queued_for_deletion()).size()
 
 
 ## The live-body cap and nobody inside anyone or anything (a sphere at chest height).
