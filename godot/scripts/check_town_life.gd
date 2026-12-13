@@ -29,6 +29,230 @@ static func run(life: TownLife) -> String:
 	for c in [["bakery", 23.5, true], ["bakery", 24.5, false], ["diner", 25.5, true], ["diner", 26.5, false], ["gas", 29.0, true]]:
 		if TownPlaces.is_open(c[0], c[1]) != c[2]:
 			return "town life: is_open(%s, %.1f) should be %s" % c
+	return timetables(life)
+
+
+## Town life PR 3: every timetable (TownFolk.everyone(): the regulars and the clerks) at every quarter hour from 14 to 30
+## resolves to a place; every entry leaves time to walk there; every hop stays in one neighbourhood (or is to or from
+## home); nobody is sent into a shop after its hours; and no two people stand on the same spot at once. All at once.
+static func timetables(life: TownLife) -> String:
+	if TownFolk.REGULARS.size() != 6:
+		return "town life: %d regulars, want 6" % TownFolk.REGULARS.size()
+	var bad: Array[String] = []
+	var wh := life.walk_hours
+	var folk := TownFolk.everyone()
+	for f in folk:
+		var day: Array = f.day
+		for i in day.size():
+			var e: Array = day[i]
+			var to: String = e[1]
+			var from: String = f.home if i == 0 else day[i - 1][1]
+			if not TownPlaces.PLACES.has(to):
+				bad.append("%s goes to %s, which isn't a place" % [f.key, to])
+				continue
+			if i > 0 and e[0] <= day[i - 1][0]:
+				bad.append("%s's entries are out of order at %.2f" % [f.key, e[0]])
+			var arrive := float(e[0]) + (0.0 if float(e[0]) <= TownPlaces.OPENS else float(wh.call(from, to)))   # at the start of the afternoon they're already there
+			var leave: float = day[i + 1][0] if i + 1 < day.size() else 30.0
+			if arrive > leave + 0.001:
+				bad.append("%s leaves for %s at %.2f and gets there at %.2f, after the next entry (%.2f)" % [f.key, to, e[0], arrive, leave])
+			if from != f.home and to != f.home and TownPlaces.PLACES[from].hood != TownPlaces.PLACES[to].hood:
+				bad.append("%s walks from %s (%s) to %s (%s): another neighbourhood" % [f.key, from, TownPlaces.PLACES[from].hood, to, TownPlaces.PLACES[to].hood])
+			var shop: String = TownPlaces.PLACES[to].shop
+			if shop != "" and not to.ends_with("_clerk"):
+				var until: float = day[i + 1][0] if i + 1 < day.size() else 30.0
+				var h: float = e[0]
+				while h < until:
+					if not TownPlaces.is_open(shop, h):
+						bad.append("%s is in the %s at %.2f, after its hours" % [f.key, shop, h])
+						break
+					h += 0.25
+	var h := 14.0
+	while h <= 30.0:
+		var taken := {}
+		for f in folk:
+			var w := TownFolk.where(f, h, wh)
+			if not TownPlaces.PLACES.has(w.place):
+				bad.append("%s at %.2f is at %s, not a place" % [f.key, h, w.place])
+			elif not w.walking and not String(w.place).begins_with("home_"):
+				if taken.has(w.place):
+					bad.append("%s and %s both stand at %s at %.2f" % [taken[w.place], f.key, w.place, h])
+				taken[w.place] = f.key
+		h += 0.25
+	if not bad.is_empty():
+		return "town life timetables: " + "; ".join(bad.slice(0, 8)) + (" (and %d more)" % (bad.size() - 8) if bad.size() > 8 else "")
+	return ""
+
+
+## Town life PR 3, after the clerks: the regulars' bodies near and far, the cap, overlaps, a clock jump (Review Focus 1) and
+## the town dropped and streamed back (Review Focus 2). Holds the clock and moves the keeper; puts both back.
+static func regulars(world: Node, player: Node3D) -> String:
+	var at := player.global_position
+	var was := player.get_viewport().get_camera_3d()
+	player.cam.make_current()   # the frustum rule goes by the current camera: the keeper's own, which _stand_off turns
+	var why = await _regulars(world, player)   # untyped: see clerks()
+	if not why is String:
+		why = "town life: the regulars check stopped on a script error"
+	NightClock.hold = -1.0
+	player.global_position = at
+	if is_instance_valid(was):
+		was.make_current()
+	return why
+
+
+## The keeper stands `off` m from `p` (world) along `away` (town space: the town is turned in the world), looking further
+## that way, so what the check watches stays out of view.
+static func _stand_off(player: Node3D, p: Vector3, off: float, away: Vector3) -> void:
+	var town := player.get_tree().get_first_node_in_group("townfolk_life") as Node3D
+	away = (town.global_transform.basis * away).normalized() if town else away.normalized()
+	player.global_position = p + away * off + Vector3(0, 0.3, 0)
+	player.rotation.y = atan2(-away.x, -away.z)
+
+
+static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
+	var tree := player.get_tree()
+	var life: TownLife = world.town.get_node("Life")
+	var hz: Dictionary = TownFolk.REGULARS.filter(func(f): return f.key == "hazel")[0]
+	# near: Hazel on her square bench at 5 PM spawns where her timetable says
+	NightClock.hold = 17.0
+	if TownFolk.where(hz, 17.0, life.walk_hours).place != "bench_square_1" or TownFolk.where(hz, 17.0, life.walk_hours).walking:
+		return "town life: the check expects Hazel on bench_square_1 at 5 PM"
+	life.events.clear()
+	_stand_off(player, life.to_world("bench_square_1"), 10.0, Vector3(1, 0, 0))
+	var b: Guest = null
+	for _k in 40:
+		await tree.physics_frame
+		b = life.bodies.get("hazel")
+		if b:
+			break
+	if b == null:
+		return "town life: no body for Hazel with the keeper 10 m from her bench"
+	var d := b.global_position.distance_to(life.spot("hazel"))
+	if d > 0.5:
+		return "town life: Hazel spawned %.2f m from where her timetable puts her" % d
+	# walking: Mara between the bakery and the bridge rail at 4:20 PM spawns on the path
+	var mr: Dictionary = TownFolk.REGULARS.filter(func(f): return f.key == "mara")[0]
+	NightClock.hold = 16.6
+	var mw := TownFolk.where(mr, 16.6, life.walk_hours)
+	if not mw.walking:
+		return "town life: the check expects Mara walking at 4:36 PM (she is at %s)" % mw.place
+	var ms := life.spot("mara")
+	_stand_off(player, life.to_world("bench_overlook_1"), 3.0, Vector3(0, 0, -1))   # far from everyone first: a fresh body, not one left from 5 PM
+	for _k in 30:
+		await tree.physics_frame
+	if life.bodies.has("mara"):
+		return "town life: Mara's body stayed with the keeper %.0f m off" % life.bodies.mara.global_position.distance_to(player.global_position)
+	ms = life.spot("mara")
+	_stand_off(player, ms, 10.0, Vector3(0, 0, 1))
+	b = null
+	for _k in 40:
+		await tree.physics_frame
+		b = life.bodies.get("mara")
+		if b:
+			break
+	if b == null:
+		return "town life: no body for Mara walking, with the keeper 10 m off"
+	d = b.global_position.distance_to(life.spot("mara"))
+	if d > 0.5 or b.path.size() < 2:
+		return "town life: walking Mara spawned %.2f m from her spot on the path (path %d points)" % [d, b.path.size()]
+	# far: 80 m off, she goes
+	_stand_off(player, ms, 80.0, Vector3(0, 0, 1))
+	for _k in 40:
+		await tree.physics_frame
+	if is_instance_valid(b) and not b.is_queued_for_deletion() and life.bodies.has("mara"):
+		return "town life: Mara's body is still there with the keeper 80 m off"
+	for e in life.events:
+		if e.seen and e.dist < 40.0:
+			return "town life: %s %s %.0f m off in the keeper's view" % [e.key, e.what, e.dist]
+	# the cap, overlaps and a clock jump (Review Focus 1), by the square, looking east (the bench and the record shop behind)
+	NightClock.hold = 17.0
+	_stand_off(player, life.to_world("square"), 12.0, Vector3(1, 0, 0))
+	for _k in 40:
+		await tree.physics_frame
+	var why := _crowding(life)
+	if why != "":
+		return why
+	var near := life.bodies.keys()
+	if not near.has("hazel"):
+		return "town life: Hazel isn't there with the keeper by the square at 5 PM (bodies %s)" % [near]
+	var last := {}
+	var top := 0.0
+	var who := ""
+	NightClock.hold = 20.0
+	var settled := false
+	for _k in 120:
+		await tree.physics_frame
+		for n in tree.get_nodes_in_group("townfolk"):
+			var g := n as Node3D
+			var id := g.get_instance_id()
+			if last.has(id):
+				var v := Vector2(g.global_position.x - last[id].x, g.global_position.z - last[id].z).length() * Engine.physics_ticks_per_second
+				if v > top:
+					top = v
+					who = String(g.data.key)
+			last[id] = g.global_position
+		settled = true
+		for k in life.bodies:
+			if life.bodies[k].global_position.distance_to(life.spot(k)) > 1.0:
+				settled = false
+		if settled and _k > 8:
+			break
+	if not settled:
+		var off := []
+		for k in life.bodies:
+			var bp: Vector3 = life.bodies[k].global_position
+			off.append("%s %.1f m (%s, %.0f m off the keeper, its spot %s, %.0f m off; %s)" % [k, bp.distance_to(life.spot(k)), "seen" if life._seen(bp) else "unseen",
+					bp.distance_to(player.global_position), "seen" if life._seen(life.spot(k)) else "unseen", life.spot(k).distance_to(player.global_position), life._st[k]])
+		return "town life: 2 s after the clock jumped 3 h the bodies aren't where their timetables say (%s)" % ", ".join(off)
+	if top > 3.0:
+		return "town life: %s moved %.1f m/s on a frame after the clock jumped" % [who, top]
+	why = _crowding(life)
+	if why != "":
+		return why
+	# at 8 PM Otto is home: his house's dark windows are lit
+	var house := (life.get_parent().find_child("Bld_house08Mesh", true, false) as MeshInstance3D)
+	var lit := false
+	if house:
+		for i in house.mesh.get_surface_count():
+			lit = lit or house.get_surface_override_material(i) != null
+	if not lit:
+		return "town life: Otto is home at 8 PM but house08's windows aren't lit (%s)" % ("no Bld_house08Mesh" if house == null else "no WinDark surface took the lit glass")
+	# the town dropped and streamed back mid-routine (Review Focus 2)
+	world._drop_zone(World.TOWN)
+	for _k in 3:
+		await tree.process_frame
+	for n in tree.get_nodes_in_group("townfolk"):
+		if not n.is_queued_for_deletion():
+			return "town life: %s outlived the town being dropped" % n.name
+	for _k in 2400:
+		await tree.process_frame
+		if world.town and world.town.get_node_or_null("Life") and not world.town.get_node("Life").bodies.is_empty():
+			break
+	if world.town == null or world.town.get_node_or_null("Life") == null or world.town.get_node("Life").bodies.is_empty():
+		return "town life: nobody came back after the town streamed in again"
+	return ""
+
+
+## The live-body cap and nobody inside anyone or anything (a sphere at chest height).
+static func _crowding(life: TownLife) -> String:
+	var folk := life.get_tree().get_nodes_in_group("townfolk").filter(func(n): return not n.is_queued_for_deletion())
+	if folk.size() > TownLife.CAP:
+		return "town life: %d bodies live in town, cap %d" % [folk.size(), TownLife.CAP]
+	var space := life.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.15
+	q.shape = ball
+	for i in folk.size():
+		var a := folk[i] as Node3D
+		for j in range(i + 1, folk.size()):
+			var b := folk[j] as Node3D
+			if a.global_position.distance_to(b.global_position) < 0.35:
+				return "town life: %s and %s stand inside each other" % [a.data.key, b.data.key]
+		q.transform = Transform3D(Basis(), a.global_position + Vector3(0, 1.0 * a.scale.y, 0))
+		var hit := space.intersect_shape(q, 1)
+		if not hit.is_empty():
+			return "town life: %s overlaps %s" % [a.data.key, (hit[0].collider as Node).name]
 	return ""
 
 

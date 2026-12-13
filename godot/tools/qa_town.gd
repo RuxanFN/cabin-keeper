@@ -404,4 +404,51 @@ func _life_views(w: World, cam: Camera3D) -> void:
 			var p := "%s/sign_%s_%s.png" % [dir, kind, "open" if h < 24.0 else "closed"]
 			get_viewport().get_texture().get_image().save_png(p)
 			print("QA TOWN saved ", p)
+	await _regular_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
+
+
+## Town life PR 3: regulars sitting, walking and at a counter, with close-ups of feet and seats; the square through the night.
+func _regular_views(w: World, cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	for v in [["hazel", 17.0, "bench"], ["elias", 17.0, "dock"], ["otto", 16.5, "overlook"], ["mara", 16.6, "walk"],
+			["pip", 15.9, "counter"], ["mara", 22.0, "diner"], ["bram", 20.0, "gas"]]:
+		if OS.get_environment(ONLY_ENV) != "" and not (v[2] in OS.get_environment(ONLY_ENV).split(",")):
+			continue
+		NightClock.hold = v[1]
+		var at := life.spot(v[0])
+		keeper.global_position = at + Vector3(9, 0.3, 0)
+		cam.look_at_from_position(at + Vector3(0, 60, 0.1), at + Vector3(0, 120, 0), Vector3.UP)   # away while they spawn
+		var b: Guest = null
+		for _k in 60:
+			await get_tree().physics_frame
+			b = life.bodies.get(v[0])
+		if b == null:
+			print("QA TOWN no body for ", v[0], " at ", v[1])
+			continue
+		var p0 := b.global_position
+		var f := b.global_transform.basis.z.normalized()
+		var sd := f.cross(Vector3.UP)
+		for c in [["", p0 + (f + sd) * 1.6 + Vector3(0, 1.5, 0), p0 + Vector3(0, 0.9, 0)],   # from the front and a side: counters stand in front
+				["feet", p0 + sd * 1.3 + f * 0.3 + Vector3(0, 0.4, 0), p0 + f * 0.25 + Vector3(0, 0.15, 0)],
+				["back", p0 - f * 1.6 + sd * 0.8 + Vector3(0, 1.4, 0), p0 + Vector3(0, 0.6, 0)]]:
+			cam.look_at_from_position(c[1], c[2], Vector3.UP)
+			for _i in 12:
+				await get_tree().process_frame
+			var p := "%s/regular_%s_%s%s.png" % [dir, v[2], v[0], "_" + c[0] if c[0] != "" else ""]
+			get_viewport().get_texture().get_image().save_png(p)
+			print("QA TOWN saved ", p)
+	for h in [15.0, 18.5, 22.0]:   # the square in the afternoon, at dusk and at night
+		if OS.get_environment(ONLY_ENV) != "" and not ("square" in OS.get_environment(ONLY_ENV).split(",")):
+			continue
+		NightClock.hold = h
+		var sq := life.to_world("square")
+		keeper.global_position = sq + Vector3(0, 0.3, 14)
+		cam.look_at_from_position(sq + Vector3(0, 60, 0.1), sq + Vector3(0, 120, 0), Vector3.UP)
+		for _k in 60:
+			await get_tree().physics_frame
+		cam.look_at_from_position(sq + Vector3(4, 3.5, 16), sq + Vector3(-4, 0.8, -2), Vector3.UP)
+		for _i in 40:
+			await get_tree().process_frame
+		var p := "%s/square_%d.png" % [dir, int(h * 10)]
+		get_viewport().get_texture().get_image().save_png(p)
+		print("QA TOWN saved ", p)

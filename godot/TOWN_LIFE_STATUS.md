@@ -15,7 +15,7 @@ merges or changes hands.
 | 0 | Design, plan, this file | Opus | `claude/npc-ai-daily-routines-d258d6` | #218 (draft) | in review |
 | 1 | Town navmesh, places table, `TownLife` shell | Opus | `claude/town-life-1-navmesh` | #220 | in review |
 | 2 | Clerks, opening hours, closing up, met-count save | Sonnet | `claude/town-life-2-clerks` | #223 | in review |
-| 3 | Regulars on timetables, near and far | Opus | | | not started |
+| 3 | Regulars on timetables, near and far | Opus | `claude/town-life-3-regulars` | (PR pending; stacks on #223) | in review |
 | 4 | Talking and getting to know them | Sonnet | | | not started |
 | 5 | Background crowd | Sonnet | | | not started |
 
