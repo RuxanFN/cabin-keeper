@@ -39,6 +39,7 @@ func draw_season(dt: float, S: Dictionary, col: Color, season_n: int, pos: float
 			ell(206, 60 + k * 30, 7, 7, P.bark)
 		store_base()
 	begin()
+	splash = col
 	if season_n == 0 and (S.is_empty() or S.fall == null) and not _fell:
 		_flecks.clear()
 	var sw := t * 0.5
@@ -55,8 +56,9 @@ func draw_season(dt: float, S: Dictionary, col: Color, season_n: int, pos: float
 	if solid.is_empty():
 		solid = ["oats"]
 	for i in 6:
-		var ang := sw * (1.2 - (i % 3) * 0.25) + i * 1.05
-		var rr := 12.0 + (i % 3) * 14.0
+		var rk := (i + i / 3) % 3
+		var ang := sw * (1.2 - rk * 0.25) + i * 1.05
+		var rr := 12.0 + rk * 14.0
 		_food(solid[i % solid.size()], int(CX + cos(ang) * rr * 1.45), int(CY + 2 + sin(ang) * rr + sin(t * 2.2 + i) * 0.8), col)
 	var keep := []
 	for f in _flecks:   # what landed, riding the swirl (salt melts away)
@@ -111,9 +113,8 @@ func draw_season(dt: float, S: Dictionary, col: Color, season_n: int, pos: float
 		_mitten_pinch(sx + _lean, 32, t)
 	for f in _rings:
 		f.t += dt
-		var r: float = 4.0 + f.t * 40.0
-		ring(f.x, f.y, r * 1.45, r, 1.0, Color(col.lightened(0.5), maxf(0.0, 1.0 - f.t / 0.5)))
-	_rings = _rings.filter(func(f): return f.t < 0.5)
+		ripple(f.x, f.y, f.t, 20.0, col)
+	_rings = _rings.filter(func(f): return f.t < 0.95)
 	if _n >= 0 and season_n > _n:
 		_pop = 0.0
 		sparks(206, 60 + (season_n - 1) * 30, 10, 50.0, [P.gold, P.white])

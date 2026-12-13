@@ -18,16 +18,20 @@ const BRASS := [Color("4a3020"), Color("8a6232"), Color("c9984f"), Color("f6d98f
 const DEFAULT_INGS := ["potato", "carrot", "onion"]
 const RIBBONS := {"honey": Color("f2b33d"), "milk": Color("fff9ee"), "cream": Color("fff1d6")}   ## stirred in, not floating
 ## Each ingredient as it floats in the broth, seen from above (o its outline, a lit, b mid, c shade, d and e details).
-const CUBE := ["...ooooooooo", "..oaaaaaaaoo", ".oaaaaaaaoco", "oaaaaaaaocco", "oeeeeeeeocco", "obbbbbbbocco", "obbdbbbbocco",
-	"obbbbbbbocco", "obbbbbdbocco", "obbbbbbboco.", "obbbbbbboo..", "ooooooooo..."]
+## A chunk of root vegetable: rounded, cut flesh lit on top, the peel (d) down its right side with an eye or two.
+const CHUNK := ["....oooooo....", "..ooaaaaaboo..", ".oaaaaabbbbbo.", "oaaaabbbbbbbco", "oaabbbbbdbbbco", "obbbbbbbbbbcdo",
+	"obbbdbbbbbccdo", ".obbbbbbbccddo", "..occcccccddo.", "...ooooooooo.."]
 const FOOD := {
-	"potato": {"rows": CUBE, "o": Color("7a5a30"), "a": Color("fff6da"), "b": Color("f2dca0"), "c": Color("cfa968"), "d": Color("a07a44"), "e": Color("fffaf0")},
-	"turnip": {"rows": CUBE, "o": Color("5a2f4c"), "a": Color("fffaf2"), "b": Color("efe8ee"), "c": Color("c9b4c4"), "d": Color("efe8ee"), "e": Color("b06aa0")},
-	"carrot": {"rows": ["....ooooo....", "..oobbbbboo..", ".obbbaaabbbo.", ".obbaaaaabbo.", "obbaaadaaabbo", "obbaadddaabbo",
-		"obbaaadaaabbo", ".obbaaaaabbo.", ".ocbbaaabbco.", "..oocccccoo..", "....ooooo...."],
-		"o": Color("8a3418"), "a": Color("ffab5e"), "b": Color("f07a2e"), "c": Color("c4501c"), "d": Color("ffe2a8")},
-	"onion": {"rows": ["....oooooo....", "..ooaaaaaaoo..", ".oaabbbbbbaao.", "oabbo....obbao", "oabo......obao", "obo........obo",
-		"oo..........oo"], "o": Color("a89878"), "a": Color("fffdf4"), "b": Color("ece2c6")},
+	"potato": {"rows": CHUNK, "o": Color("6a4a26"), "a": Color("fff4d0"), "b": Color("f2d99a"), "c": Color("d1ae68"), "d": Color("9a6a34")},
+	"turnip": {"rows": ["....oooooo....", "..ooaaaaaboo..", ".oaaaaabbbbbo.", "oaaaabbbbbbbco", "oaabbbbbbbbbco", "obbbbbbbbbbcdo", "obbbbbbbbbccdo", ".obbbbbbbccddo", "..occcccccbdo.", "...ooooooooo.."],
+		"o": Color("5a2f4c"), "a": Color("fffaf2"), "b": Color("efe8ee"), "c": Color("c9b4c4"), "d": Color("b06aa0")},
+	## a carrot coin: the orange rim, a pale ring, the lighter core with its heart, its cut side showing below
+	"carrot": {"rows": ["....ooooo....", "..oobbbbboo..", ".obbbaaabbbo.", ".obaadddaabo.", "obbadddddabbo", "obbaddeddabbo",
+		"obbadddddabbo", ".obaadddaabo.", ".ocbbaaabbco.", ".occbbbbbcco.", "..oocccccoo..", "....ooooo...."],
+		"o": Color("8a3418"), "a": Color("ff9a48"), "b": Color("f07a2e"), "c": Color("b8481a"), "d": Color("ffb866"), "e": Color("ffd9a0")},
+	## a curved piece of onion ring: cream layers with a lilac line between them
+	"onion": {"rows": [".....oooooo.....", "...ooaaaaaaoo...", "..oaabbbbbbaao..", ".oabccooooccbao.", "oabco......ocbao", "oabo........obao",
+		"obo..........obo", ".o............o."], "o": Color("8e7a92"), "a": Color("fffdf4"), "b": Color("efe4d4"), "c": Color("d4b8e2")},
 	"mushroom": {"rows": ["....ooooo....", "..ooaaaaaoo..", ".oaaaeaaaaao.", ".oaaeaaaaaao.", "oaaaaaaaaaaao", "obbbbbbbbbbbo",
 		"obcbcbcbcbcbo", ".oooobbbcooo.", "....obbbo....", "....obbco....", "....obbco....", ".....ooo....."],
 		"o": Color("4a2e20"), "a": Color("a8744a"), "b": Color("f4e8d0"), "c": Color("d4c0a0"), "e": Color("d6a576")},
@@ -48,8 +52,6 @@ var _wake: Array = []     ## ripples the spoon leaves: {x, y, t}
 var _wake_t := 0.0
 var _nw := 0.0            ## the needle, on a spring
 var _nv := 0.0
-var _q := -1              ## stars last frame, to pop a new one
-var _star_t := 9.0
 var _last := Vector2.ZERO ## the spoon last frame
 
 
@@ -193,6 +195,7 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: in
 	if not ensure_base("stir" + col.to_html()):
 		_paint_base(col)
 	begin()
+	splash = col   # a hit in the pot splashes the broth
 	var sw: float = -S.spin if not S.is_empty() else t * 0.5
 	var lite := Color(col.lightened(0.45), 0.6)
 	for i in 3:   # the swirl: short bright streaks going round
@@ -226,11 +229,12 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: in
 	if _ang.size() != 8:
 		_ang.resize(8)
 		for i in 8:
-			_ang[i] = sw * (1.2 - (i % 3) * 0.25) + i * 0.8
+			_ang[i] = sw * (1.2 - ((i + i / 3) % 3) * 0.25) + i * 0.8
 	for i in 8:   # the pieces ride the swirl, lagging behind it, flung a little outward by a fast stir, bobbing
-		var want := sw * (1.2 - (i % 3) * 0.25) + i * 0.8
-		_ang[i] = lerp_angle(_ang[i], want, 1.0 - exp(-dt * (7.0 - (i % 3) * 2.2)))
-		var rr := 12.0 + (i % 3) * 14.0 + minf(speed, 2.5) * 2.2
+		var rk := (i + i / 3) % 3   # which ring it rides, mixed so each kind turns up near and far
+		var want := sw * (1.2 - rk * 0.25) + i * 0.8
+		_ang[i] = lerp_angle(_ang[i], want, 1.0 - exp(-dt * (7.0 - rk * 2.2)))
+		var rr := 12.0 + rk * 14.0 + minf(speed, 2.5) * 2.2
 		var bob := sin(t * 2.2 + i * 1.3) + sin(t * 5.1 + i) * 0.4 * minf(speed, 1.0)
 		_food(solid[i % solid.size()], int(CX + cos(_ang[i]) * rr * 1.45), int(CY + 2 + sin(_ang[i]) * rr + bob * 0.9), col)
 	if _bph.size() != 7:
@@ -270,10 +274,9 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: in
 	var keep := []
 	for w in _wake:
 		w.t += dt
-		if w.t < 0.7:
+		if w.t < 0.8:
 			keep.append(w)
-			var r: float = 4.0 + w.t * 18.0
-			ring(w.x, w.y, r, r * 0.66, 1.0, Color(col.lightened(0.4), 0.5 * (1.0 - w.t / 0.7)))
+			ripple(w.x, w.y, w.t, 9.0, col)
 	_wake = keep
 	if speed > 0.2:   # the broth sloshes up the far side of a fast stir
 		for i in 20:
@@ -326,18 +329,5 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: in
 			var fx0 := GX + 2 + i * 5
 			sprite(fx0, GY + GH + 4 - fl, [".o.", "oao", "oao", "obo", ".o."], {"o": P.red, "a": P.orange, "b": P.gold})
 	jitter = 0.6 if boil else 0.0   # a boiling pot rattles
-	if _q >= 0 and q > _q:   # a new star pops in with sparks
-		_star_t = 0.0
-		sparks(9 + (q - 1) * 15 + 6, 14, 10, 50.0, [P.gold, P.white])
-		_punch = 0.0
-		_punch_amp = 0.03
-	_q = q
-	_star_t += dt
 	stars(9, 8, q, 3)
-	if _star_t < 0.5 and q > 0:
-		var sx := 9 + (q - 1) * 15 + 6
-		var k := _star_t / 0.5
-		for i in 4:
-			var a := k * 3.0 + i * TAU / 4.0
-			twinkle(int(sx + cos(a) * (6 + k * 6)), int(14 + sin(a) * (6 + k * 6)), 1, Color(P.white, 1.0 - k))
 	draw_fx(dt)

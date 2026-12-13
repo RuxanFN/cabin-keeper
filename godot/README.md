@@ -251,6 +251,14 @@ are served through a Usable on every node in group `guests` that calls `guest.re
 Check: `scripts/check_cooking.gd` (in the `--check` chain after the player check) cooks plain, good and perfect pots, serves a
 stub guest, drinks, tips out a cold pot and runs the slow pot. Screenshots: `godot --path godot -- --inn --cook-shots <dir>`.
 Run it: `godot --path godot --debug -- --inn`.
+Minigame pads (`scripts/cozy_pad.gd`, `CozyPad`, and its stir, seasoning, fish, axe, cocoa and cookie pads; Kevin 2026-12-13: "more
+satisfying, higher quality, cuter"): a hit throws outlined hearts and stars, a white impact star and a hopping word (PERFECT!,
+NICE!, OOPS in a 3 x 5 font at 2x; only the newest hit's word shows), holds the picture a few frames (hit-stop: `_stop`) and
+squashes the pad about its bottom. A miss puffs a grey cloud and shakes. No hard rings: a pad over liquid sets `splash` each frame
+(the broth, cocoa), and a hit there throws drops and a soft broken `ripple` in that colour. `stars()` hops a newly earned star
+and runs a glint along the row. Soup pieces (`CozyStir.FOOD`): potato and turnip chunks with peel, carrot coins with their core,
+onion ring pieces; each kind rides every ring of the swirl. Frame strips: `godot_console --headless --path godot --script
+tools/pad_strips.gd [-- stir fish pour drop dough oven season]` writes `screenshots/pads/strip_<pad>.png`.
 
 ## The shop and upgrades (port PR 10)
 `data/upgrades_data.gd` (`UpgradesData`) is 1.0's `UPGRADES` (41 upgrades, five categories) with the 1.0 ids, names, prices, wording
