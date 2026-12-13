@@ -3,7 +3,7 @@ extends Node3D
 ## The townsfolk of Maplewood Falls (docs/superpowers/specs/2026-12-12-town-life-design.md). town.gd adds it as `Life`.
 ## Named places (data/town_places.gd) turned into world positions, paths between them on the town navmesh (town_nav.gd),
 ## `meet` (g.townMet), and the regulars' bodies near the keeper (below). Clerks at work are the shops' (town_clerk.gd);
-## the crowd comes in a later PR.
+## the nameless crowd is `crowd` (town_crowd.gd).
 
 
 func _init() -> void:
@@ -41,7 +41,7 @@ func meet(key: String) -> int:
 # time-lapse, `hold`), it is put back where the timetable says, out of view: freed and spawned again, never sprinting.
 # Clerks join once their shop shuts: TownClerk walks them out and hands the body over (`adopt`), and they walk home.
 
-const CAP := 20            ## live bodies in town: regulars, clerks (and PR 5's crowd)
+const CAP := 20            ## live bodies in town: regulars, clerks, the crowd (which gives way first)
 const SPAWN := 60.0
 const FREE := 75.0
 const HIDE := 40.0         ## nobody appears or goes in the keeper's view within this
@@ -52,6 +52,7 @@ const SEAT_IN := 0.2       ## m from a seat's front edge back to the hips (the t
 const TICK := 0.25
 
 var bodies := {}           ## key -> Guest, live only (regulars, and clerks once their shop has shut)
+var crowd := TownCrowd.new()
 var held := {}             ## key -> true while a shop's TownClerk has that clerk's body
 var talking := ""          ## the regular the keeper is talking to (PR 4): they stop, and the timetable waits
 var events: Array = []     ## the last spawns and frees: {key, what, dist, seen} (check_town_life.gd)
@@ -66,6 +67,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	add_to_group("townfolk_life")
+	add_child(crowd)
 	for f in TownFolk.everyone():
 		_folk[f.key] = f
 
@@ -196,7 +198,7 @@ func _process(dt: float) -> void:
 				_go(key, w.place)
 		if b == null and not away and not bodies.has(key):
 			var d := keeper.global_position.distance_to(want)
-			if d < SPAWN and get_tree().get_nodes_in_group("townfolk").size() < CAP and (d > HIDE or not _seen(want)):
+			if d < SPAWN and (d > HIDE or not _seen(want)) and (get_tree().get_nodes_in_group("townfolk").size() < CAP or crowd.give_way()):
 				_spawn(key, w)
 	for house in _lit.keys() + lit.keys():
 		if _lit.has(house) != lit.has(house):

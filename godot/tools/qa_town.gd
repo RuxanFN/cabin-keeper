@@ -416,6 +416,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 			get_viewport().get_texture().get_image().save_png(p)
 			print("QA TOWN saved ", p)
 	await _regular_views(w, cam, life, keeper)
+	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
 
 
@@ -465,6 +466,78 @@ func _regular_views(w: World, cam: Camera3D, life: TownLife, keeper: Node3D) -> 
 		var p := "%s/square_%d.png" % [dir, int(h * 10)]
 		get_viewport().get_texture().get_image().save_png(p)
 		print("QA TOWN saved ", p)
+
+
+## Town life PR 5: the square's crowd at 4 PM, 9 PM and 1 AM, walkers and the dog walker close up, then a body stood on
+## every errand spot (feet against planters, steps and walls).
+func _crowd_views(w: World, cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("crowd" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	var sq := life.to_world("square")
+	for h in [16.0, 21.0, 25.0]:
+		NightClock.hold = h
+		keeper.global_position = sq + Vector3(0, 0.3, 14)
+		cam.look_at_from_position(sq + Vector3(0, 60, 0.1), sq + Vector3(0, 120, 0), Vector3.UP)   # away while they spawn
+		for _k in Engine.physics_ticks_per_second * 45:
+			await get_tree().physics_frame
+		cam.look_at_from_position(sq + Vector3(4, 3.5, 16), sq + Vector3(-4, 0.8, -2), Vector3.UP)
+		for _i in 40:
+			await get_tree().process_frame
+		var p := "%s/crowd_square_%d.png" % [dir, int(h)]
+		get_viewport().get_texture().get_image().save_png(p)
+		print("QA TOWN saved ", p)
+		var shown := 0
+		for g in life.crowd.live.duplicate():
+			if shown >= 2 or not is_instance_valid(g):
+				break
+			shown += 1
+			await _body_shot(cam, g, "crowd_walker_%d_%d" % [int(h), shown])
+		for g in life.crowd.live.duplicate():   # the dog walker: side on to the dog, then from behind
+			if is_instance_valid(g) and life.crowd.errand(g).has("dog"):
+				var d: Node3D = life.crowd._st[g].dog.node
+				print("QA TOWN dog ", d.global_position, " walker ", g.global_position, " visible ", d.is_visible_in_tree())
+				await _body_shot(cam, d, "crowd_dog_%d" % int(h))
+				var mid: Vector3 = (d.global_position + g.global_position) / 2.0
+				cam.look_at_from_position(mid + g.global_transform.basis.x.normalized() * 2.6 + Vector3(0, 1.4, 0), mid + Vector3(0, 0.5, 0), Vector3.UP)
+				for _i in 4:
+					await get_tree().process_frame
+				get_viewport().get_texture().get_image().save_png("%s/crowd_leash_%d.png" % [dir, int(h)])
+	NightClock.hold = 16.0
+	life.crowd.enable(false)
+	for s in life.crowd.spots(16.0):
+		if s.pose == "sit":
+			continue
+		var g := Guest.new()
+		g.data = {"look": TownFolk.OUTFITS[0], "key": "qa", "name": ""}
+		life.add_child(g)
+		g.build()
+		g.stand_still()
+		g.position = s.pos
+		g.rotation.y = s.yaw
+		keeper.global_position = g.global_position + Vector3(12, 0.3, 0)
+		await get_tree().physics_frame
+		g.position.y = life._ground(g)
+		await _body_shot(cam, g, "spot_" + String(s.name))
+		g.queue_free()
+	life.crowd.enable(true)
+
+
+## `g` from the first of eight sides with a clear line to their shins.
+func _body_shot(cam: Camera3D, g: Node3D, file: String) -> void:
+	var p0 := g.global_position
+	var f := g.global_transform.basis.z.normalized()
+	var eye := p0 + f * 2.2 + Vector3(0, 1.3, 0)
+	for k in 8:
+		var e := p0 + f.rotated(Vector3.UP, 0.6 + TAU * k / 8.0) * 2.2 + Vector3(0, 1.3, 0)
+		if cam.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(e, p0 + Vector3(0, 0.5, 0))).is_empty():
+			eye = e
+			break
+	cam.look_at_from_position(eye, p0 + Vector3(0, 0.6, 0), Vector3.UP)
+	for _i in 4:
+		await get_tree().process_frame
+	var p := "%s/%s.png" % [dir, file]
+	get_viewport().get_texture().get_image().save_png(p)
+	print("QA TOWN saved ", p)
 
 
 ## Town life PR 4: talking, as the keeper sees it: Hazel on her bench (stranger) and Mara by the river (known).
