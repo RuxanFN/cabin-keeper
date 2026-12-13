@@ -102,12 +102,12 @@ func _nearest(x: float, z: float) -> Array:
 
 
 ## The rules every spot must pass (trees and clutter alike). `lat` is the least distance from the road's centreline.
-func ground_ok(x: float, z: float, lat: float, r: float, slope_max := 0.45) -> bool:
+func ground_ok(x: float, z: float, lat: float, r: float, slope_max := 0.45, to_town := false) -> bool:   ## to_town: up to the town's edge
 	var ni := _nearest(x, z)
 	var i: int = ni[0]
 	if Vector2(x, z).length() < 45.0:
 		return false   # the inn's own yard and woods (forest.gd)
-	if ni[1] < lat or road.path_s[i] < 20.0 or road.path_s[i] > road.path_s[-1] - 45.0:
+	if ni[1] < lat or road.path_s[i] < 20.0 or road.path_s[i] > road.path_s[-1] - (2.0 if to_town else 45.0):
 		return false
 	if Vector2(x - road.park_start.x, z - road.park_start.z).length() < BAY_CLEAR or Vector2(x - road.park_end.x, z - road.park_end.z).length() < BAY_CLEAR:
 		return false
@@ -135,6 +135,55 @@ func fenced(x: float, z: float) -> bool:
 
 
 # ----------------------------------------------------------------------------------------------------------- trees
+
+const MAPLE_LAT := 8.0     ## the maples stand this far either side of the centreline (clear of the banks)...
+const MAPLE_RUN := 130.0   ## ...along the last this many metres of road...
+const MAPLE_GAP := 11.0    ## ...this far apart along the road, each side offset by half a gap, like a planted avenue
+
+
+## The maples lining the way into Maplewood Falls (build_maples.py): its last MAPLE_RUN m, or from where its heading last
+## turned more than a few degrees if that is further out. Spots must pass ground_ok (right up to the town's edge) and stay
+## out of the town and the gas station's lot; the roadside cabins keep them back by their own marks. Call it
+## before trees(): the spots are taken, so the pines and the clutter keep clear of them. Returns {kind: [Transform3D]}.
+func maples() -> Dictionary:
+	var rng := DriveSeed.rng("maples")
+	var out := {"Maple_1": [], "Maple_2": [], "Maple_3": []}
+	var n: int = road.path.size()
+	var ps: Array = road.path_s
+	var end_dir := road.tangent(ps[n - 1]) as Vector3
+	var i0: int = n - 2
+	while i0 > 0 and (road.tangent(ps[i0]) as Vector3).dot(end_dir) > cos(deg_to_rad(4.0)):
+		i0 -= 1
+	var s0: float = minf(ps[i0], ps[n - 1] - MAPLE_RUN) + 4.0
+	for side in [1.0, -1.0]:
+		var s := s0 + (MAPLE_GAP * 0.5 if side < 0.0 else 0.0)
+		while s < ps[n - 1]:
+			var ss := s + rng.randf_range(-1.2, 1.2)
+			var i := clampi(ps.bsearch(ss) - 1, 0, n - 2)
+			var c: Vector3 = (road.path[i] as Vector3).lerp(road.path[i + 1], clampf((ss - ps[i]) / maxf(ps[i + 1] - ps[i], 0.01), 0.0, 1.0))
+			var g: Vector3 = c + (road.tangent(ss) as Vector3).cross(Vector3.UP) * side * (MAPLE_LAT + rng.randf_range(-0.4, 0.6))
+			if _maple_ok(g) and not _near_placed(g.x, g.z, 2.0) and not _in_town(road, g):
+				g.y = probe.height(g.x, g.z) - 0.05
+				var kind := "Maple_%d" % (1 + rng.randi() % 3)
+				out[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.1)), g))
+				_take(g.x, g.z, 2.6)
+			s += MAPLE_GAP
+	print_verbose("maples: %d along s %.0f..%.0f (from %s to %s)" % [out.values().reduce(func(a, v): return a + v.size(), 0), s0, ps[n - 1], road.path[i0], road.path[n - 1]])
+	return out
+
+
+## A maple's spot: on the model, near the road's height, not steep, clear of rails, fences, posts and the bridge (the
+## snowbank's outer edge may run under its foot, unlike ground_ok), off the creek, and a cabin's porch away from any cabin.
+func _maple_ok(g: Vector3) -> bool:
+	var ni := _nearest(g.x, g.z)
+	if ni[1] < MAPLE_LAT - 1.5 or _cell_has(_hard, g.x, g.z, 2.0, 1.5) or near_creek(g.x, g.z, 3.0):
+		return false
+	for m in _prop_marks:
+		if Vector2(g.x, g.z).distance_to(m[0]) < (5.5 if m[1] >= 8.0 else m[1] + 0.6):
+			return false
+	var h := probe.height(g.x, g.z)
+	return not is_nan(h) and absf(h - (road.path[ni[0]] as Vector3).y) < 1.6 and probe.slope(g.x, g.z) < 0.6
+
 
 ## Replaces the hand-placed spread. Returns {kind: [Transform3D]} for Pines.plant (kinds 1..4 and "Tree_young") and `birches`.
 func trees() -> Dictionary:
@@ -168,7 +217,7 @@ func trees() -> Dictionary:
 			p *= 0.06          # a clearing
 		elif f < clear + 0.1:
 			p *= 0.9           # its edge
-		if rng.randf() >= p or _cell_has(_blocked, o.x, o.z, 2.0, 1.2):
+		if rng.randf() >= p or _cell_has(_blocked, o.x, o.z, 2.0, 1.2) or _near_placed(o.x, o.z, 1.3):   # (the maples are taken first)
 			continue
 		if f >= clear and f < clear + 0.1 and rng.randf() < 0.75:   # young pines at the clearing's edge
 			add.call("Tree_young", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.3)), o), 1.2)

@@ -90,6 +90,8 @@ const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own
 	"cut_behind2": [Vector2(-2, 122), Vector2(8, 112)],
 	"cut_behind3": [Vector2(-8, 92), Vector2(4, 100)],
 	"cut_end": [Vector2(20, 124), Vector2(27, 152)],
+	"maple_ave": [Vector2(98, 462), Vector2(98, 540)],     # the maples lining the way into Maplewood Falls
+	"maple_close": [Vector2(103, 500), Vector2(99, 512)],
 	"cut_stop": [Vector2(30, 138), Vector2(20, 154)],
 	"drive_join": [Vector2(3, 44), Vector2(3, 64)],
 	"drive_back": [Vector2(4, 72), Vector2(3, 50)],
