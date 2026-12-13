@@ -17,7 +17,7 @@ merges or changes hands.
 | 2 | Clerks, opening hours, closing up, met-count save | Sonnet | `claude/town-life-2-clerks` | #223 | in review |
 | 3 | Regulars on timetables, near and far | Opus | `claude/town-life-3-regulars` | #225 (stacks on #223) | in review |
 | 4 | Talking and getting to know them | Sonnet | | | not started |
-| 5 | Background crowd | Sonnet | | | not started |
+| 5 | Background crowd | Sonnet | `claude/town-life-5-crowd` | #228 | in review |
 
 ## Next up: starting PR 2 (clerks, opening hours, closing up)
 Anyone can start this, on Sonnet, in a fresh Claude Code session.
