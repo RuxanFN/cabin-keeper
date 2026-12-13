@@ -162,6 +162,19 @@ const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own s
 	"gas_door": ["Gas", Vector3(0.4, 1.65, 3.6), Vector3(0.0, 1.3, -2.0)],
 	"gas_wall": ["Gas", Vector3(-0.5, 1.65, -2.2), Vector3(3.9, 1.9, -4.4)],   # the side walls' cream finish, the wainscot
 	"gas_wall2": ["Gas", Vector3(0.5, 1.65, -2.2), Vector3(-3.9, 1.9, -4.4)],
+	"arc_front": ["Arcade", Vector3(1.5, 1.7, 8.5), Vector3(0, 2.8, 0)],          # the arcade from its court (town_map.py arcade.py)
+	"arc_street": ["Arcade", Vector3(7.5, 1.7, 15.5), Vector3(2.0, 2.4, 0)],       # from the Street's sidewalk, down the path
+	"arc_air": ["Arcade", Vector3(15, 13, 17), Vector3(0, 1.5, -3)],
+	"arc_marquee": ["Arcade", Vector3(-3.0, 2.2, 6.0), Vector3(0, 4.2, 1.5)],
+	"arc_side": ["Arcade", Vector3(12, 2.0, 4.0), Vector3(7.5, 2.4, -5)],
+	"arc_in": ["Arcade", Vector3(0.3, 1.65, -0.8), Vector3(0, 1.3, -8)],
+	"arc_left": ["Arcade", Vector3(-1.2, 1.65, -1.4), Vector3(-6.8, 1.4, -6.0)],
+	"arc_right": ["Arcade", Vector3(1.2, 1.65, -1.4), Vector3(6.8, 1.4, -6.5)],
+	"arc_cab": ["Arcade", Vector3(-1.3, 1.7, -4.0), Vector3(-2.7, 1.55, -4.0)],    # Cocoa Catch's cabinet up close
+	"arc_claw": ["Arcade", Vector3(5.4, 1.75, -3.2), Vector3(7.3, 1.35, -3.2)],
+	"arc_counter": ["Arcade", Vector3(0.4, 1.7, -7.4), Vector3(0, 1.6, -11.6)],
+	"arc_table": ["Arcade", Vector3(2.2, 1.6, -3.6), Vector3(4.6, 0.8, -1.2)],
+	"arc_back": ["Arcade", Vector3(0, 1.7, -10.0), Vector3(0, 1.4, 0)],
 	"ice_front": ["IceCream", Vector3(1.5, 1.7, 9.5), Vector3(0, 2.6, -2.0)],
 	"ice_air": ["IceCream", Vector3(9, 8, 12), Vector3(0, 3.0, -3.0)],
 	"ice_in": ["IceCream", Vector3(0.2, 1.65, -0.9), Vector3(0, 1.4, -6.5)],

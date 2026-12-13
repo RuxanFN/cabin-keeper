@@ -411,6 +411,25 @@ SPECS = {
     'HallMarbleBlack': (concrete, dict(seed=198, col=0x34302E), .7, .7),
     'HallCork': (concrete, dict(seed=199, col=0xB08A5A), .5, .5),
     'LibSash': (paint, dict(col=0x3A2E26, under=0x8A7A66, seed=180, chips=0.008, grime=.3), .6, 1.0),
+    # the arcade (arcade.py arcade_bld): blue corrugated metal, pink and purple enamel, dark walls inside, laminate cabinets
+    'ArcBlue': (metal, dict(col=0x2F72B8, seed=210, rust=0.03), .6, 1.0),
+    'ArcTrim': (steel, dict(col=0xD8DCE2, seed=211, polish=.3), .8, .8),
+    'ArcPlinth': (concrete, dict(seed=212, col=0x6E6C6A), 1.0, 1.0),
+    'ArcFrame': (steel, dict(col=0x26282E, seed=213, polish=.4), .6, .8),
+    'ArcPink': (paint, dict(col=0xE0509A, under=0xD8D2C4, seed=214, chips=0.004, grime=.2, chalk=.15, rough=.45), .8, 1.0),
+    'ArcPurple': (paint, dict(col=0x6A34B0, under=0xC9C3B4, seed=215, chips=0.004, grime=.2, chalk=.15, rough=.45), .8, 1.0),
+    'ArcNavy': (metal, dict(col=0x1C2350, seed=216, rust=0.01), .6, .9),
+    'ArcPavers': (concrete, dict(seed=217, col=0xA9A59D), 1.6, 1.0),
+    'ArcWallIn': (paint, dict(col=0x1E1A36, under=0x34304A, seed=218, chips=0.002, grime=.2, chalk=.1), 1.4, 1.0),
+    'ArcCeiling': (hardboard, dict(col=0x34343E, seed=219, fibre=.6), .6, .6),
+    'ArcCab0': (hardboard, dict(col=0x1E1E24, seed=220, fibre=.2, scuff=.5), .6, .8),
+    'ArcCab1': (hardboard, dict(col=0xC8382E, seed=221, fibre=.2, scuff=.5), .6, .8),
+    'ArcCab2': (hardboard, dict(col=0x2E5FB8, seed=222, fibre=.2, scuff=.5), .6, .8),
+    'ArcCab3': (hardboard, dict(col=0xE6B83A, seed=223, fibre=.2, scuff=.5), .6, .8),
+    'ArcCab4': (hardboard, dict(col=0x3E9A4E, seed=224, fibre=.2, scuff=.5), .6, .8),
+    'ArcCab5': (hardboard, dict(col=0x7A3FB0, seed=225, fibre=.2, scuff=.5), .6, .8),
+    'ArcCab6': (wood, dict(seed=226, col=0x8A5A34, grey=0.0), .5, 1.0),
+    'ArcClawYellow': (paint, dict(col=0xF2C21E, under=0xD8D2C4, seed=227, chips=0.006, grime=.25, chalk=.15, rough=.4), .8, 1.0),
 }
 
 

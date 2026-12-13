@@ -72,6 +72,7 @@ func fresh_game() -> Dictionary:
 		"starsSeen": 0, "sword": null, "tutDone": false, "tutReplay": false, "tutStep": 0, "visitGifts": {}, "visitMet": {}, "townMet": {}, "townMetDay": {},
 		"wishTaught": {}, "wishTutDone": false,
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
+		"tickets": 0, "prizes": {},   # 2.0: the arcade's tickets (arcade.gd) and what they bought (id -> count)
 	}
 
 
@@ -242,12 +243,15 @@ func self_check() -> String:
 	g.up = {"shed": 1}
 	g.quests = {"sven": {"s": 1, "st": "active"}}
 	g.futureKey = "kept"
+	g.tickets = 42
+	g.prizes = {"plush": 2}
 	save_game()
 	g = {}
 	if not load_game():
 		fail = "save did not load back"
 	elif not (g.coins is int and g.coins == 37 and g.night == 4 and is_equal_approx(g.trust, 0.45) and has_up("shed")
 			and g.quests.sven.st == "active" and g.futureKey == "kept" and g.catName == "Biscuit"
+			and g.tickets is int and g.tickets == 42 and int(g.prizes.plush) == 2
 			and g.size() == fresh_game().size() + 1):
 		fail = "save round-trip came back as %s" % g
 	elif FileAccess.file_exists(save_path + ".tmp"):
