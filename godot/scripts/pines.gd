@@ -51,7 +51,7 @@ static func maple_leaves(src: Node) -> void:
 				lm.backlight = Color(0.55, 0.22, 0.12)   # low sun glowing through the leaves
 
 
-const USE_CARDS := false   ## Christian 2026-12-13: solid pines read better than the spray cards
+const USE_CARDS := true   ## Christian 2026-12-13: the card pines, drawn like the maples; false = pines_smooth.glb
 const SMOOTH := preload("res://assets/models/pines_smooth.glb")   ## build_trees.py --smooth: trees.gltf's pines, rounded (2.0)
 static var _smooth := {}   ## kind name -> the smooth pine's dressed mesh (or null: none, use the 1.0 mesh)
 
