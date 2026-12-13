@@ -1,14 +1,14 @@
 class_name EngineSynth
 extends Node3D
-## The keeper's wagon engine: a soft six, synthesised offline by tools/bake_engine.py (Kevin picked `six_soft`, 2026-12-12,
-## after the pitched recording, recorded grains and a live GDScript synth all sounded bad). Steady loops at six revs, each
-## on the throttle and off it (car/eng_<rpm>_<on|off>.wav). The two loops nearest the real revs play, pitched by real rpm
-## / loop rpm (so never past ~1.5x, no tape sound), crossfaded by rpm and by throttle. Wind (car/wind.wav) rises with
-## speed. drive_car sets `rpm` (0 idle .. 1 redline), `thr`, `on` (0..1 running) and `speed` (m/s) each frame.
+## The keeper's wagon engine: four ElevenLabs rev loops Kevin picked (2026-12-13; idle, low, mid, high), baked by
+## tools/bake_eleven_car.py to car/eng_<rpm>.wav. Before them: a soft six synthesised by tools/bake_engine.py (six_soft).
+## The two loops nearest the real revs play, pitched by real rpm / loop rpm, crossfaded by rpm; the throttle makes them
+## louder (off it they sit at OFF_GAIN). Wind (car/wind.wav) rises with speed. drive_car sets `rpm` (0 idle .. 1 redline), `thr`, `on` (0..1 running) and `speed` (m/s) each frame.
 ## shortcut: the loops are baked as heard from the cab; the chase view hears the same. Bake an outside set if it matters.
 
 const SND := "res://assets/sfx/car/"
-const RPM := [800.0, 1300.0, 2000.0, 2900.0, 4000.0, 5200.0]   ## must match LOOP_RPM in bake_engine.py
+const RPM := [800.0, 1800.0, 3000.0, 4600.0]   ## must match LOOP_RPM in bake_eleven_car.py
+const OFF_GAIN := 0.6   ## loudness with the foot off the throttle
 const IDLE_RPM := 800.0
 const RED_RPM := 5200.0
 
@@ -18,16 +18,14 @@ var on := 0.0
 var speed := 0.0
 var inside := true   ## kept for drive_car; see the shortcut above
 
-var _on: Array[AudioStreamPlayer3D] = []
-var _off: Array[AudioStreamPlayer3D] = []
+var _eng: Array[AudioStreamPlayer3D] = []
 var _wind: AudioStreamPlayer3D
 var _t := 0.0
 
 
 func _ready() -> void:
 	for r in RPM:
-		_on.append(_loop("eng_%d_on" % int(r)))
-		_off.append(_loop("eng_%d_off" % int(r)))
+		_eng.append(_loop("eng_%d" % int(r)))
 	_wind = _loop("wind")
 
 
@@ -64,8 +62,7 @@ func _process(dt: float) -> void:
 	var w := weights(real)
 	for j in RPM.size():
 		var pitch: float = real / RPM[j]
-		_mix(_on[j], on * w[j] * sqrt(_t), pitch)
-		_mix(_off[j], on * w[j] * sqrt(1.0 - _t), pitch)
+		_mix(_eng[j], on * w[j] * lerpf(OFF_GAIN, 1.0, _t), pitch)
 	var sp := clampf(speed / 15.0, 0.0, 1.0)
 	_mix(_wind, sp * sp * 1.4, 1.0)
 

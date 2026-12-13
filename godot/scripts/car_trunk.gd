@@ -62,9 +62,18 @@ func _ready() -> void:
 
 func toggle() -> void:
 	open = not open
-	Sfx.play("creak" if open else "thock", car.global_position + car.global_basis * Vector3(0, 0.9, 2.0), 0.5, 1.1 if open else 0.8)
-	if not open:
-		Sfx.play("thud", car.global_position + car.global_basis * Vector3(0, 0.9, 2.0), 0.45, 1.2)
+	var snd := AudioStreamPlayer3D.new()   # ElevenLabs takes (tools/bake_eleven_car.py); the shut lands as the gate does
+	snd.stream = load("res://assets/sfx/car/" + ("trunk_open.wav" if open else "trunk_close.wav"))
+	snd.bus = "SFX"
+	snd.unit_size = 6.0
+	snd.volume_db = -3.0 if open else -1.0
+	snd.position = Vector3(0, 0.9, 2.0)
+	snd.finished.connect(snd.queue_free)
+	car.add_child(snd)
+	if open:
+		snd.play()
+	else:
+		get_tree().create_timer(SWING * 0.85).timeout.connect(func(): if is_instance_valid(snd): snd.play())
 
 
 func _held() -> String:

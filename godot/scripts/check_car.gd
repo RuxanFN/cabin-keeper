@@ -50,10 +50,9 @@ func run(host: Node) -> String:
 ## The engine (engine_synth.gd): every baked rev loop loads, and the blend between them keeps its power at any revs.
 func _engine_voice() -> String:
 	for r in EngineSynth.RPM:
-		for l in ["on", "off"]:
-			var st := load(EngineSynth.SND + "eng_%d_%s.wav" % [int(r), l]) as AudioStreamWAV
-			if st == null or st.get_length() < 1.0:
-				return "engine: loop eng_%d_%s missing" % [int(r), l]
+		var st := load(EngineSynth.SND + "eng_%d.wav" % int(r)) as AudioStreamWAV
+		if st == null or st.get_length() < 1.0:
+			return "engine: loop eng_%d missing" % int(r)
 	for real in [800.0, 1000.0, 2500.0, 4800.0, 5200.0, 6000.0]:
 		var p := 0.0
 		for w in EngineSynth.weights(real):
