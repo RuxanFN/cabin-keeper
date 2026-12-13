@@ -31,6 +31,13 @@ const PAINT_CATS := [
 		{"id": "rust", "name": "Rust red", "cost": 25, "desc": "Warm red-brown.", "cols": {"CarRoofCream": 0x8E4B32, "CarWheelCream": 0x96513A}},
 		{"id": "sage", "name": "Sage", "cost": 25, "desc": "A quiet grey-green.", "cols": {"CarRoofCream": 0xA9B79A, "CarWheelCream": 0xA2B094}},
 	]},
+	# a trinket on the dash top (car_trinkets.gd shows it; no materials to repaint), seen from the driver's seat
+	{"key": "cardash", "name": "Car dash", "car": true, "view": [[-0.36, 1.27, 0.36], [0.16, 1.05, -0.36]], "mats": "^TrinketNone$", "opts": [
+		{"id": "ada", "name": "Bare dash", "cost": 0, "desc": "Just the leather and the road ahead."},
+		{"id": "moose", "name": "Moose bobblehead", "cost": 30, "desc": "Carved and painted, in a red scarf. Nods at every bump."},
+		{"id": "globe", "name": "Snow globe", "cost": 35, "desc": "A tiny cabin in a tiny storm. A pothole stirs the snow."},
+		{"id": "owl", "name": "Carved owl", "cost": 25, "desc": "Whittled from pine on a birch-log slice. Keeps watch."},
+	]},
 ]
 
 
@@ -207,6 +214,8 @@ func apply(preview := {}) -> void:
 				sh.set_shader_parameter("origin", inn.global_position)
 			for u in t.users:
 				u[0].set_surface_override_material(u[1], t.sh if o.has("pat") else t.std)
+		if c.key == "cardash":
+			get_tree().call_group("car_trinkets", "show_id", o.id)
 
 
 ## A paint chip for the panel: the finish's main colours.

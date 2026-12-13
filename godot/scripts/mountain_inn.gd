@@ -84,7 +84,8 @@ func _ready() -> void:
 		var p2: Node = load("res://tools/pass2_shots.gd").new()
 		p2.dir = args[args.find("--pass2-shots") + 1]
 		add_child(p2)
-	if "--check" in args:
+	var own_checks := "--check" in args and "--title" not in args   # `--title --check` checks the way in (title_check.gd), not the inn
+	if own_checks:
 		_check_trails.call_deferred(trails)
 		_check_pass2.call_deferred()
 		_check_dress.call_deferred()
@@ -93,7 +94,7 @@ func _ready() -> void:
 	$Inn.add_child(SnowDress.new())   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
 	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, mailbox, woodshed, its snow (driveway.gd)
 	add_child(drive)
-	if "--check" in args:
+	if own_checks:
 		_check_drive.call_deferred(drive)
 	if "--drive-shots" in args:   # the driveway, night and day (tools/drive_shots.gd)
 		var dsh: Node = load("res://tools/drive_shots.gd").new()
@@ -244,6 +245,10 @@ func _ready() -> void:
 		var ci: Node = load("res://tools/car_inspect.gd").new()
 		ci.dir = args[args.find("--car-inspect") + 1]
 		add_child(ci)
+	if "--npc-car-shots" in args:   # the four other-people's cars parked at the inn, each from every side (tools/npc_car_shots.gd)
+		var ns: Node = load("res://tools/npc_car_shots.gd").new()
+		ns.dir = args[args.find("--npc-car-shots") + 1]
+		add_child(ns)
 	if "--car-shots" in args:   # the keeper's car parked at the inn: turnaround, wheels, door, headlights
 		var cs: Node = load("res://tools/car_shots.gd").new()
 		cs.dir = args[args.find("--car-shots") + 1]

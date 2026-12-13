@@ -26,7 +26,7 @@ static func run(life: TownLife) -> String:
 			bad.append("no path from the square to %s (%s)" % [name, "none" if p.is_empty() else "ends %.1f m short" % p[p.size() - 1].distance_to(at)])
 	if not bad.is_empty():
 		return "town life (rebake: --inn --bake-town-nav, or move the place): " + "; ".join(bad)
-	for c in [["bakery", 23.5, true], ["bakery", 24.5, false], ["diner", 25.5, true], ["diner", 26.5, false], ["gas", 29.0, true]]:
+	for c in [["bakery", 6.0, true], ["bakery", 23.5, true], ["bakery", 24.5, false], ["diner", 25.5, true], ["diner", 26.5, false], ["gas", 29.0, true]]:
 		if TownPlaces.is_open(c[0], c[1]) != c[2]:
 			return "town life: is_open(%s, %.1f) should be %s" % c
 	return timetables(life)
@@ -67,7 +67,7 @@ static func timetables(life: TownLife) -> String:
 						bad.append("%s is in the %s at %.2f, after its hours" % [f.key, shop, h])
 						break
 					h += 0.25
-	var h := 14.0
+	var h := TownPlaces.OPENS
 	while h <= 30.0:
 		var taken := {}
 		for f in folk:
@@ -245,19 +245,17 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 			lit = lit or house.get_surface_override_material(i) != null
 	if not lit:
 		return "town life: Otto is home at 8 PM but house08's windows aren't lit (%s)" % ("no Bld_house08Mesh" if house == null else "no WinDark surface took the lit glass")
-	# the town dropped and streamed back mid-routine (Review Focus 2)
-	world._drop_zone(World.TOWN)
-	for _k in 3:
-		await tree.process_frame
+	# the town hid and showed again mid-routine (Review Focus 2; world.gd keeps it loaded)
+	world._drop_zone(World.TOWN)   # the car stands in town: it shows again on the next frame, so look now
 	for n in tree.get_nodes_in_group("townfolk"):
-		if not n.is_queued_for_deletion():
-			return "town life: %s outlived the town being dropped" % n.name
+		if n.is_visible_in_tree() or n.can_process():
+			return "town life: %s still showed or moved with the town hidden" % n.name
 	for _k in 2400:
 		await tree.process_frame
 		if world.town and world.town.get_node_or_null("Life") and not world.town.get_node("Life").bodies.is_empty():
 			break
 	if world.town == null or world.town.get_node_or_null("Life") == null or world.town.get_node("Life").bodies.is_empty():
-		return "town life: nobody came back after the town streamed in again"
+		return "town life: nobody came back after the town showed again"
 	return ""
 
 
@@ -325,7 +323,10 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 	if born == 0:
 		return "town life: no walker ever appeared"
 	# the wave
-	var w0: Node3D = c.live[0]
+	var w0: Guest = c.live[0]
+	var parts := w0.person.find_children("*", "Node3D", true, false).size()
+	if parts > 400:   # Guest.prune: unpruned, a person is ~1,280 nodes and the crowd costs ~4 ms a frame (godot/PERF.md)
+		return "town life: a walker has %d nodes, its hidden outfit parts kept (Guest.prune)" % parts
 	if not w0.is_in_group("interactables") and w0.find_children("*", "Node3D", false, false).filter(func(n): return n is Usable).is_empty():
 		return "town life: E can't reach a walker"
 	c.greet(w0)
@@ -589,7 +590,7 @@ static func _clerks(life: TownLife, player: Node3D, shops: Dictionary):   # unty
 		return "town life: the baker is still at the counter after midnight"
 	if not bakery.door.locked:
 		return "town life: the bakery's door is not locked after midnight"
-	if bakery.prompt_for(player) != "Closed, opens in the afternoon":
+	if bakery.prompt_for(player) != "Closed, opens in the morning":
 		return "town life: the closed bakery's prompt is \"%s\"" % bakery.prompt_for(player)
 	if bakery.sign == null or absf(wrapf(bakery.sign.rotation.y, 0.0, TAU) - PI) > 0.1:
 		return "town life: the bakery's sign does not show Closed"

@@ -23,7 +23,7 @@ var dens := Vector3(0.4, 0.4, 0.4)   ## near, mid, far: how much of each layer s
 var wisp := 0.0   ## ground wisps in the wind
 var lens := 0.0   ## flakes on the lens
 var _lights: Array = []
-var _light_t := 0.0
+var _lights_found := false
 var _cam_prev := Vector3.INF
 var _cam_vel := Vector3.ZERO
 var _car: Node3D
@@ -211,11 +211,29 @@ func _process(dt: float) -> void:
 		mat.set_shader_parameter("car_half", _car_half)
 	else:
 		mat.set_shader_parameter("car_half", Vector3.ZERO)
-	_light_t -= dt
-	if _light_t <= 0.0:
-		_light_t = 0.5
+	if not _lights_found:   # once, then kept by node_added / node_removed: walking the whole tree twice a second (~20,000 nodes with the town in) was a 10-15 ms frame
+		_lights_found = true
 		_lights = get_tree().root.find_children("*", "Light3D", true, false).filter(func(l): return not l is DirectionalLight3D)
+		get_tree().node_added.connect(_light_in)
+		get_tree().node_removed.connect(_light_out)
 	_feed_lights(cam_in, inn_xf)
+
+
+func _light_in(n: Node) -> void:
+	if n is Light3D and not n is DirectionalLight3D:
+		_lights.append(n)
+
+
+func _light_out(n: Node) -> void:
+	if n is Light3D:
+		_lights.erase(n)
+
+
+func _exit_tree() -> void:
+	if _lights_found:
+		get_tree().node_added.disconnect(_light_in)
+		get_tree().node_removed.disconnect(_light_out)
+		_lights_found = false
 
 
 ## The keeper's car, and once: the half-size of its cabin (its meshes' box, shrunk a little), where no flake may drift.

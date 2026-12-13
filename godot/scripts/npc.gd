@@ -26,7 +26,9 @@ func _ready() -> void:
 
 
 ## o: coat, scarf, hat_color, skin, hair_color, pants (Colors); hat, hair (node names such as "Hat_beanie").
-func dress(o: Dictionary) -> void:
+## `extra`: more parts to show (road_people.gd). `bare`: the hidden variants (about 1,100 of the 1,280 nodes) are freed
+## before the colours go on; painting and keeping them all cost a 25-30 ms frame per person on the drive.
+func dress(o: Dictionary, extra: Array = [], bare := false) -> void:
 	for n in person.find_children("*", "Node3D", true, false):
 		var s := String(n.name)
 		if s in VARIANTS or s.begins_with("Costume_") or s.begins_with("Armor_"):
@@ -35,6 +37,14 @@ func dress(o: Dictionary) -> void:
 		var n := person.find_child(part, true, false) as Node3D
 		if n:
 			n.visible = true
+	for x in extra:
+		var n := person.find_child(x, true, false) as Node3D
+		if n:
+			n.visible = true
+	if bare:
+		for n in person.find_children("*", "Node3D", true, false):
+			if is_instance_valid(n) and not n.visible:
+				n.free()
 	var coat: Color = o.coat
 	var col := {"Coat": coat, "CoatDark": coat.darkened(0.28), "Scarf": o.scarf, "Hat": o.hat_color, "Skin": o.skin,
 		"Hair": o.hair_color, "Pants": o.pants}

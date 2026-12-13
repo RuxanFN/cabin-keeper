@@ -71,3 +71,35 @@ office's two garlands are 20k-triangle trimeshes. Simpler collision meshes in Bl
 remove the last spikes. Spikes at 100-120 m and 260 m along the road (40-50 ms) are not explained yet.
 Tried and reverted: a separate render thread (`buffer_update` errors, no gain), physics on its own thread (scripts query the
 space in `_process`), warming shaders and shapes ahead (no gain).
+
+## Town life, 2026-12-13 (RTX 4080 SUPER, windowed, `-- --inn --qa-town x --perf-town`)
+The keeper on Main Street at 5 PM, 16 townsfolk out (8 crowd, regulars, clerks). Mean frame ms, two runs each:
+town life on 13.3-22.6 before, 8.2-10.0 after; with town life off 6.6-7.8. Draw calls did not change (about 3,700).
+Cause: every Guest body keeps all of people.gltf's outfit variants hidden (each hat, hair, coat, costume): about 1,280
+nodes a person, so each walker moved per frame pushed transforms through all of them (the crowd's `_physics_process` alone
+was 3-7 ms). `Guest.prune()` frees the hidden parts right after `build()` for the town's bodies (crowd, regulars,
+clerks): about 96 nodes a person. Not for inn guests or visitors, whose costumes go on after build. `--perf-town` also
+prints the frame with each town-life loop switched off in turn; what is left (about 1.5-2.5 ms) is spread across them.
+
+## Stutter on the way into town, 2026-12-13 (RTX 4080 SUPER, 1920x1080 windowed, vsync off)
+Measured with `tools/hitch_log.gd`: `-- --road --check --hitch-log` drives the autopilot in real time and prints every frame
+over 20 ms with that frame's physics ticks, the scripts' `_process`, render and sync, pipelines compiled and nodes added;
+`--hitch-ab` (parked) times person builds and the town showing, and the hidden town in and out of the tree; `--hitch-bisect`
+switches each script off in turn on Main Street; `-- --title --check --hitch-log` watches the inn's first 20 s after the
+loading screen. Run-to-run variance is large (weather and hour differ), so compare windows, not means.
+Before, entering town (55-60% along the road): about 2 s of 25-145 ms frames. All in `_process`: the town added in pieces,
+each fading, then about 1,800 static bodies switched on a few a frame (Jolt building trimesh shapes, past the 4 ms budget a
+body at a time), and each townsperson built from people.gltf's 1,280 nodes in the tree (60-90 ms for two). After, two drives:
+one or two frames of 55-60 ms at the moment the town shows, the rest under 40 ms.
+1. The town loads once under the loading screen and stays in the tree, hidden and still (`world.gd _resident`). Parked on
+   the road, with it in the tree or taken out: 7.25 / 7.17 ms a frame, the same. The loading screen waits 3.7 s more.
+2. Showing it: about 250 meshes a frame, each part fading in (all at once was 40-70 ms of render).
+3. People: dressing painted all 1,095 meshes (15 ms) and pruning freed 1,100 nodes (7 ms). Bare bodies now prune first:
+   10 ms; a copy of a kept body of the same look: 3 ms; the town's looks are built while it loads. Inn guests and visitors
+   still build whole (17 ms, their costumes go on later).
+4. `snowfall.gd` walked the whole tree for lights twice a second (10-15 ms frames with the town in).
+5. In the inn's first seconds after the loading screen (title, New game): no frame over 29 ms.
+Left: some shows (often the second of a trip, after a hide) still have one 60-80 ms render frame and a physics catch-up
+after it; not pinned down (the town's lamps and shadows pairing again is a guess). Inn guests' and visitors' 17 ms builds.
+During the drive the scripts' steady cost has 15-20 ms frames now and then (`CarParts._wipe`, the windscreen panes, and
+`PorchSnow._draw_cell` lead the profile: `godot_console -d --profiling` prints per-function times per frame).

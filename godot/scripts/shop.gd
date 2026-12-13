@@ -43,6 +43,7 @@ const STOCK := {
 	],
 	"records": [
 		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
+		{"id": "tapes", "name": "Winter mixtape for the car", "price": 20, "gift": "tapes"},   # car_radio.gd: the tape deck
 	],
 	"library": [   # free: read on the spot (hud._buy's "drink" path), the keeper says a line
 		{"id": "read", "name": "Read a chapter by the window", "price": 0, "drink": "read", "line": "A chapter of an old mountain mystery. The snow can wait."},
@@ -68,7 +69,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 ## Town life PR 2: a shop with a TownFolk clerk keeps TownPlaces' hours. Its clerk greets you at the counter before the
 ## panel; at closing the sign on the door flips to Closed (the inn's Item_opensign), the lights go down and the door
 ## locks (it still opens from inside). The street's general store (kind "") has no clerk and never closes.
-const CLOSED := "Closed, opens in the afternoon"
+const CLOSED := "Closed, opens in the morning"
 var door: DoorSwing
 var sign: Node3D            ## the board's flip: rotation.y 0 shows Open, PI Closed
 var clerk: Guest:

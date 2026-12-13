@@ -27,8 +27,8 @@ const GRIP_ARC := Vector2(26.0, 154.0)   ## degrees: the mittens stay on the rim
 const WRIST := 0.55              ## the rim runs straight along the fist's handle axis; the forearm points at the elbow as far as that allows
 const FIST := Vector3(0, -0.018, -0.004)   ## where the handle runs through the grip mitten (keeper_arms.mitt_grip C), arm-local at scale 1
 const ARM_K := 0.92              ## a slim forearm in the car (on foot they are 1.7 in the view layer; at 1.15 the sleeves filled the windscreen)
-const SPEED_SWEEP := -4.712389   ## rad (270 degrees clockwise) from 0 to DIAL_KMH
-const DIAL_KMH := 80.0
+const SPEED_SWEEP := -4.712389   ## rad (270 degrees clockwise) from 0 to DIAL_MPH
+const DIAL_MPH := 80.0
 const FUEL_SWEEP := -2.094395    ## rad (120 degrees) from E to F
 const STABLE := 0.6              ## share of the car's pitch and roll the head keeps (the rest it holds level)
 const HEAD_K := 90.0             ## the head's spring (about 1.5 Hz) and damping
@@ -121,7 +121,7 @@ func _ready() -> void:
 	cam.fov = FOV
 	cam.near = 0.03                # the mittens on the wheel are close
 	add_child(cam)
-	_numerals("DialSpeed", 0.056, 225.0, -45.0, ["0", "20", "40", "60", "80"], "KM/H")
+	_numerals("DialSpeed", 0.056, 225.0, -45.0, ["0", "20", "40", "60", "80"], "MPH")
 	_numerals("DialFuel", 0.042, 150.0, 30.0, ["E", "", "F"], "FUEL")
 	_lamp = OmniLight3D.new()      # the dials' own glow on the dash, the wheel and the mittens
 	_lamp.light_color = AMBER
@@ -472,8 +472,8 @@ func _process(dt: float) -> void:
 	if _mirror_vp:
 		_aim_mirror()
 	var running: bool = car._engine_on > 0.0
-	var kmh := absf(car.forward_speed()) * 3.6
-	_speed_k = lerpf(_speed_k, clampf(kmh / DIAL_KMH, 0.0, 1.0), 1.0 - exp(-6.0 * dt))
+	var mph := absf(car.forward_speed()) * 2.23694
+	_speed_k = lerpf(_speed_k, clampf(mph / DIAL_MPH, 0.0, 1.0), 1.0 - exp(-6.0 * dt))
 	var flutter := sin(_t * 37.0) * 0.004 * clampf(_speed_k * 4.0, 0.0, 1.0)   # a cable-driven needle never sits quite still
 	var slosh := clampf(-_acc.x * 0.01, -0.05, 0.05)
 	_fuel_k = move_toward(_fuel_k, (car.fuel() + slosh) if running else 0.0, dt * 0.5)   # rises with the ignition, drops at off
@@ -548,5 +548,7 @@ func _grip() -> void:
 		if i == 0 and _wipe_k > 0.001:
 			var w := _wipe_pose(get_process_delta_time())
 			arms[0].transform = arms[0].transform.interpolate_with(w, _smooth(_wipe_k))
+		if i == 1 and car.thermos and car.thermos.k > 0.001:   # the right mitten off to the cocoa (car_thermos.gd)
+			arms[1].transform = arms[1].transform.interpolate_with(car.thermos.arm_pose(self, to_wheel), car.thermos.k)
 		if driver:
-			_upper_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].position + b * Vector3(0, 0, FORE))))
+			_upper_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].position + arms[i].basis * Vector3(0, 0, FORE))))

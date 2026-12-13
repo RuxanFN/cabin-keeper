@@ -11,12 +11,12 @@ const ROWS := [
 	["body", "You", "heart", Color("#C98582"), ["Frozen", "Shivering", "Cold", "Warm", "Toasty"]],
 ]
 ## In the car's chase view the same bars show the car instead (`HudBars.new(true)`, hud.gd): the tank (`g.carFuel`) and
-## the speed, the speed's word in km/h.
+## the speed, the speed's word in mph.
 const CAR_ROWS := [
 	["fuel", "Fuel", "fuel", Color("#D7A75A"), ["Low", "¼", "½", "¾", "Full"]],
 	["speed", "Speed", "gauge", Color("#E6D2AE"), []],
 ]
-const SPEED_MAX := 80.0   ## km/h at a full bar: car_cockpit.gd's DIAL_KMH
+const SPEED_MAX := 80.0   ## mph at a full bar: car_cockpit.gd's DIAL_MPH
 const FUEL_WARN := 20.0   ## % under which the fuel bar frosts and its can shivers, like a low meter
 const FROST := Color("#8FB0CB")
 const LOW_WORD := Color("#CFE3F7")
@@ -134,9 +134,9 @@ func _process_car(dt: float) -> void:
 	if car == null:
 		return
 	var fuel := float(GameState.g.get("carFuel", 1.0)) * 100.0
-	var kmh := absf(car.forward_speed()) * 3.6
+	var mph := absf(car.forward_speed()) * 2.23694
 	_paint(_defs[0], fuel, HudTop.word(fuel, _defs[0][4]), fuel < FUEL_WARN, dt)
-	_paint(_defs[1], clampf(kmh / SPEED_MAX * 100.0, 0.0, 100.0), "%d km/h" % roundi(kmh), false, dt)
+	_paint(_defs[1], clampf(mph / SPEED_MAX * 100.0, 0.0, 100.0), "%d mph" % roundi(mph), false, dt)
 
 
 ## One row: the eased bar, its word, frost and a shivering icon when low.

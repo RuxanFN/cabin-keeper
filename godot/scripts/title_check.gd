@@ -23,7 +23,11 @@ func _process(dt: float) -> void:
 			get_tree().quit(1)
 		else:
 			print("CHECK OK: splash, title, New game (opening skipped) and into the mountain inn")
+			if "--hitch-log" in OS.get_cmdline_user_args():   # tools/hitch_log.gd: the inn's first seconds after the loading screen
+				print("loading: the screen is gone at %.1f s" % (Time.get_ticks_msec() / 1000.0))
+				set_process(false)
+				await get_tree().create_timer(20.0).timeout
 			get_tree().quit(0)
-	elif _t > 60.0:
+	elif _t > 90.0:   # the loading screen also waits for the road and the town (world.gd settled)
 		push_error("CHECK FAILED: the title never got to the mountain inn")
 		get_tree().quit(1)

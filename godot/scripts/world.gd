@@ -5,19 +5,24 @@ extends Node
 ## the road model is built there (build_road.py), and the street goes where the road's `TownAt` empty says. Zones load on a
 ## worker thread (`ResourceLoader.load_threaded_request`, then the scene is instanced off the main thread too), so driving
 ## from the inn to town never fades or stops. `GameState.travel` is only for the title and sleeping now.
+## The town loads once, in the inn's first seconds (the loading screen waits for `settled()`), and then stays in the tree:
+## hidden with its scripts off until the car is past TOWN_LOAD, hidden again back before TOWN_DROP. Its static colliders
+## are in physics the whole time. Streaming it in on the road (adding ~1,800 bodies, building townsfolk) was the hitch
+## on the way into town.
 ## Flags after `--`: `--road` starts in the car at the road's first bay; `--check` with `--inn`, `--road` or `--world` drives
 ## the autopilot to the town's bay (with `--village`: down the lane from the lookout to the far village instead) (see README.md, "Checks").
 
 const ROAD := "res://scenes/mountain_road.tscn"
 const TOWN := "res://scenes/town.tscn"   ## Maplewood Falls (town.gd)
-const TOWN_LOAD := 0.55        ## the town starts loading when the car is this far along the road...
-const TOWN_DROP := 0.25        ## ...and is dropped again when it is back before this (by the inn)
+const TOWN_LOAD := 0.55        ## the town shows when the car is this far along the road...
+const TOWN_DROP := 0.25        ## ...and is hidden again when it is back before this (by the inn)
 const SOLID := preload("res://scripts/static_collision.gd")
 const RoadScript := preload("res://scripts/mountain_road.gd")
 const STRIP := ["Car", "Player", "HUD", "WorldEnvironment", "Sun"]   ## a zone's own copies of what the world root has
 const PIECE := 6               ## a zone is added back in branches of about this many nodes...
 const FEED_US := 4000          ## ...for up to this long each frame
 const FADE_IN := 0.5          ## a zone (and each town piece) fades in over this many seconds, never pops in
+const REVEAL := 250           ## the town shows about this many meshes a frame
 const HITCH_BUDGET_MS := 60.0  ## --world --check: no frame while driving may take longer than this
 const CHECK_SECONDS := 120.0
 const ROAD_HALF := 3.4         ## the car's centre stays this close to the road's centreline
@@ -26,19 +31,20 @@ const DRIVE_X := 3.0           ## the inn's driveway centre (mountain_inn.gd, bu
 
 var args := OS.get_cmdline_user_args()
 var road: Node3D = null        ## mountain_road.gd once streamed in
-var town: Node3D = null        ## town.gd (Maplewood Falls) once streamed in
+var town: Node3D = null        ## town.gd (Maplewood Falls) while it shows
 var car: VehicleBody3D
 var player: CharacterBody3D
 var _pending := {}             ## path -> "loading" | "instancing" while a zone streams in
 var _built := {}               ## path -> the instanced zone, waiting to be added on the main thread
 var _tasks := {}               ## path -> WorkerThreadPool task instancing it
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
-var _town_in: Node3D = null    ## the town while its pieces go in; `town` once all are
-var keep_town := false         ## tools/qa_town.gd: never dropped, though the car stays by the inn
-var _town_res: PackedScene = null   ## kept loaded after the first trip: streaming it again only re-instances
-var _asleep: Array = []      ## the town's plain static bodies, added switched off, still to switch on (_feed)
-var _prefetched := false   ## the town was built off-tree while the car was still by the inn
+var _town_in: Node3D = null    ## the town while its pieces go in (hidden)
+var _resident: Node3D = null   ## the town once all its pieces are in: hidden, or shown as `town`
+var keep_town := false         ## tools/qa_town.gd: never hidden, though the car stays by the inn
+var _prefetched := false   ## the town was asked for, by the inn
 var _fading: Array = []        ## [geometry instances, start ms] fading in
+var _reveal: Array = []        ## [part of the town, its geometry count] still to show, a few a frame (_show_town)
+var _town_parts: Array = []    ## the town's parts as _parts lists them, found once while it loads hidden
 
 # autopilot (checks and road shots): the whole way from where the car starts to the town's bay
 var path: Array[Vector3] = []
@@ -70,6 +76,8 @@ func _init(car_: VehicleBody3D, player_: CharacterBody3D) -> void:
 func _ready() -> void:
 	_scene = get_tree().current_scene
 	CarRadio.warm()
+	if "--hitch-log" in args or "--hitch-bisect" in args or "--hitch-ab" in args:   # tools/hitch_log.gd: every slow frame on the drive, in real time; what each script costs in town
+		add_child(load("res://tools/hitch_log.gd").new())
 	if "--road" in args:   # the road is needed right away: the car starts on it
 		_add_zone(ROAD, (load(ROAD) as PackedScene).instantiate())
 		var a: Vector3 = road.tangent(road.path_s[0] + 9.0)
@@ -78,7 +86,7 @@ func _ready() -> void:
 		player.look_at_from_position(player.global_position, Vector3(car.global_position.x, player.global_position.y, car.global_position.z), Vector3.UP)
 	else:
 		_stream(ROAD)
-	if "--check" in args or ("--shots" in args or "--cockpit-shots" in args or "--patch-shots" in args) and "--road" in args:
+	if ("--check" in args and "--title" not in args) or ("--shots" in args or "--cockpit-shots" in args or "--patch-shots" in args) and "--road" in args:
 		_start_autopilot.call_deferred()
 
 
@@ -94,7 +102,7 @@ func _exit_tree() -> void:
 
 ## Ask for a zone on a worker thread; _process adds it when it is ready.
 func _stream(p: String) -> void:
-	if _pending.has(p) or (p == ROAD and road) or (p == TOWN and town):
+	if _pending.has(p) or (p == ROAD and road) or (p == TOWN and (_town_in or _resident)):
 		return
 	_pending[p] = "loading"
 	ResourceLoader.load_threaded_request(p, "PackedScene", true)
@@ -134,32 +142,83 @@ func _split(node: Node, out: Array) -> void:
 			_split(c, out)
 
 
-## Add detached pieces back until this frame's budget is spent.
+## Add detached pieces back (to the hidden town) until this frame's budget is spent.
 func _feed() -> void:
 	var t0 := Time.get_ticks_usec()
 	while not _pieces.is_empty() and Time.get_ticks_usec() - t0 < FEED_US:
 		var pc: Array = _pieces.pop_front()
 		for b in pc[1].find_children("*", "StaticBody3D", true, false) + ([pc[1]] if pc[1] is StaticBody3D else []):
-			if b.get_script() == null:   # joining Jolt's world costs a trimesh about 0.6 us a triangle (the diner's 105k: 68 ms): switched on a few a frame below
-				b.process_mode = Node.PROCESS_MODE_DISABLED
-				_asleep.append(b)
+			b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE   # in physics now, though the town's scripts are off: they never move
 		pc[0].add_child(pc[1])
 		pc[1].owner = pc[2]
-		_fade_in(pc[1])
-	t0 = Time.get_ticks_usec()
-	while _pieces.is_empty() and not _asleep.is_empty() and Time.get_ticks_usec() - t0 < FEED_US:
-		var b: Node = _asleep.pop_front()
-		if is_instance_valid(b):
-			b.process_mode = Node.PROCESS_MODE_INHERIT
-	if _pieces.is_empty() and _asleep.is_empty():
-		town = _town_in
-		print("world: the town is all in at %.1f s" % (Time.get_ticks_msec() / 1000.0))
+	if _pieces.is_empty():
+		for b in _town_in.find_children("*", "StaticBody3D", true, false):   # the ones scripts made in _ready too: joining when the town shows was a 30 ms physics frame
+			b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+		_resident = _town_in
+		_town_in = null
+		_parts(_resident, _town_parts)
+		print("world: the town is all in (hidden) at %.1f s" % (Time.get_ticks_msec() / 1000.0))
+
+
+## The town's visible parts, a big plain branch (the buildings, the woods) split into its children: [node, geometry count].
+func _parts(n: Node, out: Array) -> void:
+	for c in n.get_children():
+		if not c is Node3D or not c.visible:
+			continue
+		var g: int = c.find_children("*", "GeometryInstance3D", true, false).size() + (1 if c is GeometryInstance3D else 0)
+		if g > REVEAL and c.get_script() == null and c.get_child_count() > 1:
+			_parts(c, out)
+		elif g > 0:
+			out.append([c, g])
+
+
+## Show the hidden parts until about REVEAL meshes have gone in this frame.
+func _reveal_step() -> void:
+	var n := 0
+	while not _reveal.is_empty() and n < REVEAL:
+		var r: Array = _reveal.pop_front()
+		if is_instance_valid(r[0]):
+			r[0].visible = true
+			_fade_in(r[0])
+			n += r[1]
+
+
+## The road is in, the town is loaded (hidden), its snow surfaces are read for the ground map and its townsfolk's bodies
+## are built: nothing is left that stalls the main thread. The loading screen waits for this.
+func settled() -> bool:
+	if SnowTrails.inst:
+		SnowTrails.inst.rush = true   # asked only while the loading screen waits; it stops asking once settled
+	var done: bool = road != null and _resident != null and (SnowTrails.inst == null or SnowTrails.inst.gathered()) \
+		and _resident.get_node("Life").warmed
+	if done and SnowTrails.inst:
+		SnowTrails.inst.rush = false
+	return done
+
+
+## Past TOWN_LOAD: the resident town shows and its scripts run; back before TOWN_DROP it hides and stops again.
+## It shows a few parts a frame, each fading in: all of it at once was a 40-70 ms frame (the renderer pairing every mesh).
+func _show_town(on: bool) -> void:
+	if on == (town != null):
+		return
+	for r in _reveal:   # hidden again before it had all shown
+		r[0].visible = true
+	_reveal.clear()
+	if on:
+		_reveal = _town_parts.filter(func(r): return is_instance_valid(r[0]) and r[0].visible)
+		for r in _reveal:
+			r[0].visible = false
+	_resident.visible = on
+	_resident.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	town = _resident if on else null
+	print("world: the town %s at %.1f s" % ["shows" if on else "hides", Time.get_ticks_msec() / 1000.0])
 
 
 func _add_zone(p: String, z: Node3D) -> void:
 	z.set("zone", true)   # mountain_road.gd / main.gd: no sky, car, keeper or checks of their own
 	if p == TOWN:
 		z.transform = road.town_at
+		z.visible = false   # shown past TOWN_LOAD (_show_town)
+		z.process_mode = Node.PROCESS_MODE_DISABLED
 		_town_in = z
 		_pieces = z.get_meta("pieces")
 	else:
@@ -198,12 +257,10 @@ func _town_wanted() -> bool:
 	return keep_town or (road != null and road.progress(car.global_position) > TOWN_LOAD)
 
 
+## The town hides (check_town_life.gd): it stays loaded, only out of sight and still.
 func _drop_zone(p: String) -> void:
 	if p == TOWN and town:
-		town.queue_free()
-		town = null
-		_town_in = null
-		print("world: the town dropped")
+		_show_town(false)
 
 
 func _process(_dt: float) -> void:
@@ -218,31 +275,34 @@ func _process(_dt: float) -> void:
 	_last_us = now
 	if "--hour" in args:   # e.g. `-- --road --shots <dir> --hour 15`: the sky held at that hour (NightClock.sky_hour, 20 is 8 PM)
 		NightClock.hold = float(args[args.find("--hour") + 1])
-	if not _pieces.is_empty() or not _asleep.is_empty():
+	if not _pieces.is_empty():
 		_feed()
+	if not _reveal.is_empty():
+		_reveal_step()
 	_fade_step()
 	for p in _pending.keys():
 		if _pending[p] == "loading" and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_LOADED:
 			_pending[p] = "instancing"
 			var packed := ResourceLoader.load_threaded_get(p) as PackedScene
-			if p == TOWN:
-				_town_res = packed
 			_tasks[p] = WorkerThreadPool.add_task(_instance_on_thread.bind(p, packed))
 		elif _pending[p] == "instancing" and WorkerThreadPool.is_task_completed(_tasks[p]):
 			WorkerThreadPool.wait_for_task_completion(_tasks.get(p))
 			_tasks.erase(p)
 			_pending[p] = "ready"
-		elif _pending[p] == "ready" and (p != TOWN or _town_wanted()):
+		elif _pending[p] == "ready":
 			_add_zone(p, _built[p])
 			_built.erase(p)
 			break   # one zone a frame
-	if road:   # the town streams in past about half the road and goes again back by the inn
-		var f: float = road.progress(car.global_position)
-		if not _town_in and (f > TOWN_LOAD or not _prefetched):
-			_prefetched = true   # the first time right away, by the inn: loading and dressing it stalls the main thread (RenderingServer syncs) for up to 300 ms, so that happens on the inn's first seconds, not on the road
+	if road:   # the town loads once, right away by the inn (under the loading screen); it shows past about half the road and hides back by the inn
+		if not _prefetched:
+			_prefetched = true
 			_stream(TOWN)
-		elif f < TOWN_DROP and town and not keep_town:
-			_drop_zone(TOWN)
+		elif _resident:
+			var f: float = road.progress(car.global_position)
+			if _town_wanted() and town == null:
+				_show_town(true)
+			elif f < TOWN_DROP and town and not keep_town:
+				_show_town(false)
 
 
 # ------------------------------------------------------------ the autopilot (checks, road shots): pure pursuit, only W/S/A/D
@@ -255,11 +315,13 @@ func _start_autopilot() -> void:
 		for z in range(14, 52, 2):   # round the bend (driveway.gd)
 			path.append(Vector3(Driveway.cx(z), 0, z))
 	var village := "--village" in args   # down the lane from the lookout to the far village instead (build_road.py, the lane down)
+	var up_pass := "--pass" in args      # up the pass road's switchbacks to the saddle instead (build_road.py, the high pass)
+	var branch: Array = road.lane_path if village else (road.pass_path if up_pass else [])
 	var fork: int = road.path.size()
-	if village:
+	if not branch.is_empty():
 		var best := INF
 		for k in road.path.size():
-			var d: float = road.path[k].distance_to(road.lane_path[0])
+			var d: float = road.path[k].distance_to(branch[0])
 			if d < best:
 				best = d
 				fork = k
@@ -267,9 +329,9 @@ func _start_autopilot() -> void:
 		path.append(q)
 	if not from_inn:
 		path = path.slice(3)
-	if village:
+	if not branch.is_empty():
 		_lane_s = path.size()   # an index until path_s is filled below
-		path.append_array(road.lane_path.slice(2))
+		path.append_array(branch.slice(2))
 	else:
 		var t: Vector3 = road.tangent(road.path_s[-1])
 		for x in range(1, 10):   # on into the street, to the bay at its middle (main.gd BAYS, x 0)
@@ -279,23 +341,23 @@ func _start_autopilot() -> void:
 		if i > 0:
 			s += Vector2(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z).length()
 		path_s.append(s)
-	if village:
-		_lane_s = path_s[int(_lane_s)] - 25.0
+	if not branch.is_empty():
+		_lane_s = path_s[int(_lane_s)] - (60.0 if up_pass else 25.0)   # the pass turns off at full road speed: brake well before
 	_lat0 = _lateral(car.global_position, 0)
 	var bay: Vector3 = road.town_at * Vector3(0, 0, 2.25)
-	_lat1 = 0.0 if village else _lateral(bay, path.size() - 1)
-	if "--check" in args and from_inn and not village:   # getting in and out never flings the car (before the autopilot takes the wheel)
+	_lat1 = 0.0 if not branch.is_empty() else _lateral(bay, path.size() - 1)
+	if "--check" in args and from_inn and branch.is_empty():   # getting in and out never flings the car (before the autopilot takes the wheel)
 		var bad: String = await load("res://scripts/check_car_door.gd").new().run(self, player)
 		if bad != "":
 			_fail(bad)
 			return
-	if "--check" in args and not from_inn and not village:   # sitting on the lookout bench and getting up (lookout_bench.gd)
+	if "--check" in args and not from_inn and branch.is_empty():   # sitting on the lookout bench and getting up (lookout_bench.gd)
 		var bad: String = await load("res://scripts/check_lookout.gd").new().run(self, player)
 		if bad != "":
 			_fail(bad)
 			return
 	autopilot = true
-	if "--check" in args:
+	if "--check" in args and "--hitch-log" not in args:
 		Engine.time_scale = 4.0   # headless runs real time otherwise; 4 physics ticks a frame, same steps
 	_t = 0.0
 	_drive_from = 2.5 if "--shots" in args else 0.0
@@ -359,11 +421,11 @@ func _physics_process(dt: float) -> void:
 	if to_end < 4.0 or i == path.size() - 1:
 		if v > 0.6:
 			Input.action_press("back")   # stop in the bay
-	elif s > _lane_s and v > 2.8:
-		Input.action_press("back")      # the lane's hairpins: crawl down
+	elif s > _lane_s and v > (4.2 if "--pass" in args else 2.8):
+		Input.action_press("back")      # the lane's hairpins: crawl down (the pass's: climb them steadily)
 	elif total - s < 45.0 and v > 3.5:
 		Input.action_press("back")      # roll in slowly
-	elif total - s >= 45.0 or v < 3.0:
+	elif (total - s >= 45.0 and v < 14.0) or v < 3.0 or (s > _lane_s and v < 3.6):   # 14 m/s, the old top speed: the car does 60 mph now, the bends do not
 		Input.action_press("forward")
 	var lat := _lat0 * (1.0 - smoothstep(2.0, 14.0, s)) + _lat1 * smoothstep(total - 30.0, total - 8.0, s)
 	var j := mini(path.size() - 1, i + (2 if s > _lane_s + 25.0 else int(LOOK_AHEAD / 2.0)))   # the lane's hairpins: aim closer
@@ -394,8 +456,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		var tz: Node3D = town if town else _town_in
 		_fail("the car tipped over at %.0f m along (up %.2f) at %s%s, worst frame %.0f ms (%s)" % [s, _worst_up, car.global_position,
 			(" (town space %s)" % tz.to_local(car.global_position)) if tz else "", _worst_ms, _worst_at])
-	elif _t > CHECK_SECONDS:
-		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, car at %s)" % [CHECK_SECONDS, s, total, to_end, car.global_position])
+	elif _t > CHECK_SECONDS * (2.0 if "--pass" in args else 1.0):   # the pass's switchbacks are climbed slowly
+		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, car at %s)" % [_t, s, total, to_end, car.global_position])
 	elif to_end < 3.0 and car.linear_velocity.length() < 0.6 and not _done:
 		_done = true
 		autopilot = false
@@ -407,6 +469,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail("getting out of the car put the keeper %.1f m away" % out)
 		elif "--village" in args:
 			_village_walk.call_deferred(p)
+		elif "--pass" in args:
+			_pass_walk.call_deferred(p)
 		elif town == null:
 			_fail("parked in town, but the town never streamed in")
 		elif _steps_wrong() != "":
@@ -448,9 +512,40 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if th != "":
 				_fail(th)
 				return
-			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f km/h), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 3.6, _worst_up, _worst_ms, _worst_at])
+			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f mph), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 2.23694, _worst_up, _worst_ms, _worst_at])
 			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
 			get_tree().quit(0)
+
+
+## --pass --check: parked on the saddle's turnaround, the keeper must stand on its ground; the hut, the summit cross and the
+## benches round it must be planted, and the snow must dent up there like everywhere else.
+func _pass_walk(car_at: Vector3) -> void:
+	for _k in 120:
+		await get_tree().physics_frame
+	var y := player.global_position.y
+	if y < car_at.y - 1.5:
+		_fail("the keeper fell through the pass's ground (y %.1f, the car stood at %.1f)" % [y, car_at.y])
+		return
+	var climb: float = car_at.y - road.path[0].y
+	if climb < 30.0:
+		_fail("the pass road only climbed %.1f m" % climb)
+		return
+	var near := func(kind: String) -> float:   # the nearest planted roadside prop of that kind
+		var best := INF
+		for n in road.find_children("Road_" + kind + "*", "Node3D", true, false):
+			best = minf(best, n.global_position.distance_to(car_at))
+		return best
+	for kind in ["passhut", "summitcross", "bench"]:
+		if near.call(kind) > 30.0:
+			_fail("no %s by the summit (nearest %.0f m)" % [kind, near.call(kind)])
+			return
+	var bad := _snow_wrong()
+	if bad != "":
+		_fail(bad)
+		return
+	print("world ok: %.0f m in %.1f s, worst %.1f m off the line, tilt %.2f" % [path_s[-1], _t, _worst_lat, _worst_up])
+	print("CHECK OK: drove up the pass road's switchbacks to the saddle, %.1f m over the road, and stood there" % climb)
+	get_tree().quit(0)
 
 
 ## --village --check: parked at the village's signpost, the keeper must stand on the ground there, not fall through it.
@@ -526,6 +621,8 @@ func _snow_wrong() -> String:
 	var lane: Array = road.lane_path
 	if not lane.is_empty():
 		spots.append(["the village lane", lane[lane.size() / 2], true])
+	if not road.pass_path.is_empty():
+		spots.append(["the pass road's asphalt", road.pass_path[road.pass_path.size() / 2], false])
 	var hill := false
 	for s in spots:
 		var p: Vector3 = s[1]

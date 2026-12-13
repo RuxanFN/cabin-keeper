@@ -90,6 +90,7 @@ var _win_h_tex: ImageTexture
 var _win_c_tex: ImageTexture
 var _win_dirty := false
 var _raw := {}                  ## the worker's: Vector2i -> PackedFloat32Array, 5 a cell (snow top, r, g, b, blocker top)
+var rush := false              ## the loading screen is up (world.gd settled): read meshes for up to 12 ms a frame
 var _gather: Array = []         ## [MeshInstance3D, surface, linear colour, blocker] still to read (main thread, one a frame)
 var _jobs: Array = []           ## surfaces read, waiting for the worker
 var _seen := {}                 ## surfaces already handed over (a zone that streams in again is not done twice)
@@ -330,6 +331,12 @@ func _compose(first: Vector2i) -> void:
 	RenderingServer.global_shader_parameter_set("snow_ground_info", Vector4(first.x * GT * CELL, first.y * GT * CELL, 1.0 / size, 1.0 / size))
 
 
+## Every surface handed over has been read (world.gd settled: the loading screen waits for the reads, which stall the
+## main thread; rasterising them goes on in the worker).
+func gathered() -> bool:
+	return _gather.is_empty()
+
+
 ## Rasterise everything handed over so far, now (the checks).
 func flush() -> void:
 	while true:
@@ -363,8 +370,11 @@ func _process(dt: float) -> void:
 	clock += dt * (0.25 + 1.9 * Snowfall.amt) * (1.0 + 3.0 * float(GameState.n.get("storm", 0.0)))
 	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
 		_take()
-	if not _gather.is_empty():
-		_gather_one()   # reading a mesh's arrays costs the main thread a little: one a frame
+	var t0 := Time.get_ticks_usec()
+	while not _gather.is_empty():
+		_gather_one()   # reading a mesh's arrays costs the main thread a little: one a frame, more under the loading screen (rush)
+		if not rush or Time.get_ticks_usec() - t0 > 12000:
+			break
 	if _task == -1 and not _jobs.is_empty():
 		_start()
 	var live := false
