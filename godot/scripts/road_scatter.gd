@@ -38,7 +38,7 @@ func _init(road_: Node3D) -> void:
 			probe.add(mi.mesh, xf)
 			if base == "Road_terrain" and _ground_mat == null:
 				_ground_mat = mi.mesh.surface_get_material(0)
-		if base in BLOCKERS or base == "Road_creekice":
+		if base in BLOCKERS or base == "Road_creekice" or base.begins_with("Road_surface_") or base.begins_with("Road_spurberm"):   # the side roads too
 			for si in mi.mesh.get_surface_count():
 				for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
 					var p := xf * v
@@ -328,4 +328,4 @@ func drifts() -> ArrayMesh:
 ## Inside Maplewood Falls (town_map.py TB, the town's own woods) or within a few metres of its edge.
 static func _in_town(road, g: Vector3) -> bool:
 	var q: Vector3 = road.town_at.affine_inverse() * g
-	return q.x > -26.0 and q.x < 116.0 and q.z > -102.0 and q.z < 48.0
+	return q.x > -26.0 and q.x < 116.0 and q.z > -102.0 and q.z < 48.0 or q.x > -45.0 and q.x < -18.0 and q.z > 2.0 and q.z < 32.0   # and the gas station's lot (build_road.py GAS_PAD)

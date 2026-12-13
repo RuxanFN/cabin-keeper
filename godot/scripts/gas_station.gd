@@ -1,0 +1,326 @@
+extends "res://scripts/static_collision.gd"
+## Hollis Oil and Gas, the gas station at Maplewood Falls' end of the street (blender/gas_station.py, town_map.py places
+## it). The only place the wagon's tank fills: park beside the island with the filler (right rear) toward a pump, get
+## out, look at the pump and hold E. The nozzle goes into the wagon, the dial counts litres and coins, the gauge rises;
+## let go (or the tank fills, or the coins run out) and it hangs the nozzle back up. One coin per 2 L started.
+## The model's markers: GasPumpA/B (each pump's foot), GasOutA/B (where its hose leaves it), GasDialA_F/_B and _B_B
+## (its dial windows), NoColNozzleA/B (origin at the spout's tip, children GasSpout* up the spout and GasGrip* where the
+## hose meets it), NoColHoseA/B (the hanging hose) and GasLight_* (the lamps, lit after dusk like lamp.gd).
+
+const TANK_L := 50.0     ## litres in a full tank (g.carFuel 1.0)
+const FLOW := 4.0        ## litres a second: empty to full in about 12 s
+const PER_COIN := 2.0    ## litres a coin buys
+const FILLER := Vector3(0.9, 0.88, 1.56)   ## the wagon's filler cap in car space (right rear quarter; car +X is its outside)
+const HOSE := 2.6        ## how far the hose reaches from the pump to the filler, in metres
+const GALLON := 3.785    ## the old pump dings each gallon
+const SIDE := {"A": 1.0, "B": -1.0}   ## which way each pump's hose hangs (model x)
+
+var _usable := {}        ## key -> Usable
+var _dials := {}         ## key -> [Label3D front, Label3D back]
+var _home := {}          ## key -> the nozzle's own transform, in the holster
+var _key := ""           ## the pump filling now, "" when none
+var _car: Node3D
+var _pumped := 0.0       ## litres this fill
+var _paid := 0           ## coins this fill
+var _start := Vector3.ZERO   ## where the filler was when the fill began (the wagon must not roll off)
+var _hose_mi: MeshInstance3D
+var _lights: Array[Light3D] = []
+var _glow: Array[StandardMaterial3D] = []
+var _on := -1
+var qa_fills := 0        ## fills finished (the check reads it)
+
+
+func _ready() -> void:
+	var model := $Model
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as StandardMaterial3D
+			if m == null:
+				continue
+			if m.resource_name.begins_with("ClearGlass"):   # the shop window: you see the shelves through it (shop.gd)
+				var g := m.duplicate() as StandardMaterial3D
+				g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				g.albedo_color.a = 0.14
+				g.roughness = 0.05
+				g.metallic_specular = 0.9
+				mi.set_surface_override_material(i, g)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif m.resource_name.begins_with("GasTube") or m.resource_name.begins_with("GasLampLit"):   # dark by day
+				var g := m.duplicate() as StandardMaterial3D
+				mi.set_surface_override_material(i, g)
+				_glow.append(g)
+	for key in SIDE:
+		var at := model.find_child("GasPump" + key, true, false) as Node3D
+		var u := Usable.new()
+		u.radius = 2.2
+		u.pick_radius = 0.45
+		u.pick_height = 1.25
+		u.priority = 1   # over the wagon's "E: drive" when the crosshair is on the pump
+		u.label = _prompt.bind(key)
+		u.used.connect(_use.bind(key))
+		at.add_child(u)
+		_usable[key] = u
+		var nz := model.find_child("NoColNozzle" + key, true, false) as Node3D
+		_home[key] = nz.transform
+		_dials[key] = []
+		for face in ["F", "B"]:
+			var d := model.find_child("GasDial%s_%s" % [key, face], true, false) as Node3D
+			var l := Label3D.new()
+			l.font = UiStyle.font(UiStyle.PIXEL, 32)
+			l.font_size = 32
+			l.pixel_size = 0.0016
+			l.modulate = Color(1.0, 0.86, 0.55)
+			l.outline_size = 0
+			l.shaded = false
+			l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			l.line_spacing = -6.0
+			l.position.z = 0.004
+			l.rotation.y = 0.0 if face == "F" else PI   # the back dial faces the house
+			d.add_child(l)
+			_dials[key].append(l)
+		_show(key, 0.0, 0)
+	for e in model.find_children("GasLight_*", "", true, false):
+		var o := OmniLight3D.new()
+		var canopy := String(e.name).begins_with("GasLight_Canopy")
+		o.light_color = Color(0.9, 0.96, 1.0) if canopy else Color(1.0, 0.8, 0.55)
+		o.light_energy = 1.1 if canopy else 0.8
+		o.omni_range = 6.5 if canopy else 4.5
+		o.shadow_enabled = false
+		e.add_child(o)
+		_lights.append(o)
+	_hose_mi = MeshInstance3D.new()
+	_hose_mi.visible = false
+	add_child(_hose_mi)
+	super()
+
+
+func _prompt(key: String) -> String:
+	if _key != "":
+		return ""
+	var why := _why(key)
+	return why if why != "" else "Hold E: fill up the wagon (1 coin per %d L)" % int(PER_COIN)
+
+
+## Why this pump can't fill the wagon now, or "" if it can.
+func _why(key: String) -> String:
+	var car := get_tree().get_first_node_in_group("player_car") as Node3D
+	if car == null or car.driving:
+		return ""
+	var out := _out(key)
+	var f := car.to_global(FILLER)
+	if Vector2(f.x - out.x, f.z - out.z).length() > HOSE:
+		return "Pull the wagon up beside the pump"
+	if car.global_basis.x.dot(out - f) < 0.0:
+		return "The filler is on the wagon's right side: turn it round"
+	if absf(car.forward_speed()) > 0.3:
+		return ""
+	if _fuel() >= 0.995:
+		return "The tank is full"
+	if int(GameState.g.get("coins", 0)) < 1:
+		return "Not enough coins for gas"
+	return ""
+
+
+func _out(key: String) -> Vector3:
+	return ($Model.find_child("GasOut" + key, true, false) as Node3D).global_position
+
+
+func _use(_p: Node3D, key: String) -> void:
+	if _key != "" or _why(key) != "":
+		return
+	if not Input.is_action_pressed("interact"):   # a click lands on release: there is nothing left to hold
+		get_tree().call_group("hud", "note", "Hold E to pump")
+		return
+	_key = key
+	_car = get_tree().get_first_node_in_group("player_car") as Node3D
+	_pumped = 0.0
+	_paid = 0
+	_start = _car.to_global(FILLER)
+	_nozzle_in()
+	Sfx.play("crank", _out(key), 0.7)
+
+
+func _process(dt: float) -> void:
+	var on := int(NightSky.sun_direction(NightClock.sky_hour()).y < 0.12)   # lamp.gd ON_BELOW
+	if on != _on:
+		_on = on
+		for l in _lights:
+			l.visible = on == 1
+		for m in _glow:
+			m.emission_enabled = on == 1
+	if _key == "":
+		return
+	var u: Node3D = _usable[_key]
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var room := (1.0 - _fuel()) * TANK_L
+	var stop := ""
+	if not Input.is_action_pressed("interact") or not is_instance_valid(_car) or _car.driving:
+		stop = "done"
+	elif _car.to_global(FILLER).distance_to(_start) > 0.3 or (player and player.global_position.distance_to(u.global_position) > 3.5):
+		stop = "done"
+	elif room <= 0.001:
+		stop = "full"
+	if stop == "":
+		var l := minf(FLOW * dt, room)
+		if ceili((_pumped + l) / PER_COIN - 0.0001) > _paid:   # the next 2 L starts: one more coin
+			if int(GameState.g.get("coins", 0)) < 1:
+				stop = "broke"
+			else:
+				GameState.g["coins"] = int(GameState.g.coins) - 1
+				_paid += 1
+		if stop == "":
+			var before := _pumped
+			_pumped += l
+			GameState.g["carFuel"] = minf(1.0, _fuel() + l / TANK_L)
+			if int(_pumped) > int(before):
+				Sfx.play("tick", _out(_key), 0.5)
+			if int(_pumped / GALLON) > int(before / GALLON):
+				Sfx.play("ding", _out(_key), 0.45)
+			_show(_key, _pumped, _paid)
+	if stop != "":
+		_finish(stop)
+
+
+func _finish(why: String) -> void:
+	var key := _key
+	_key = ""
+	_nozzle_home(key)
+	Sfx.play("thock", _out(key), 0.8)
+	if _paid > 0:
+		Sfx.play("coins", _out(key), 0.6)
+	var tail: String = {"full": " The tank is full.", "broke": " Out of coins."}.get(why, "")
+	get_tree().call_group("hud", "note", "Filled up: %.1f L for %d coin%s.%s" % [_pumped, _paid, "" if _paid == 1 else "s", tail])
+	qa_fills += 1
+	GameState.save_game()
+
+
+func _show(key: String, litres: float, coins: int) -> void:
+	for l in _dials[key]:
+		(l as Label3D).text = "%5.1f L\n%3d COIN%s" % [litres, coins, " " if coins == 1 else "S"]
+
+
+## The nozzle into the wagon's filler, spout down into it and the grip up; the hose drawn from the pump to the grip.
+func _nozzle_in() -> void:
+	var nz := $Model.find_child("NoColNozzle" + _key, true, false) as Node3D
+	var out_dir: Vector3 = _car.global_basis.x
+	var w := (out_dir + Vector3.UP * 0.6).normalized()   # up the spout, out of the filler pipe
+	var spout := nz.find_child("GasSpout*", false, false) as Node3D
+	var grip := nz.find_child("GasGrip*", false, false) as Node3D
+	var b := nz.global_basis.orthonormalized()
+	var g := (b * spout.position).normalized()
+	b = Basis(Quaternion(g, w)) * b
+	var gv := b * grip.position
+	var gp := gv - w * gv.dot(w)
+	var up := Vector3.UP - w * w.y
+	if gp.length() > 0.001 and up.length() > 0.001:
+		b = Basis(w, gp.signed_angle_to(up, w)) * b
+	nz.global_transform = Transform3D(b.scaled(nz.global_basis.get_scale()), _car.to_global(FILLER) - out_dir * 0.05)
+	_hose(_key, grip.global_position)
+
+
+func _nozzle_home(key: String) -> void:
+	($Model.find_child("NoColNozzle" + key, true, false) as Node3D).transform = _home[key]
+	($Model.find_child("NoColHose" + key, true, false) as Node3D).visible = true
+	_hose_mi.visible = false
+
+
+## A hose from the pump to `to` (global), sagging toward the island like the model's: a Bezier tube, 8 sides.
+func _hose(key: String, to: Vector3) -> void:
+	var still := $Model.find_child("NoColHose" + key, true, false) as MeshInstance3D
+	still.visible = false
+	var o0 := to_local(_out(key))
+	var o3 := to_local(to)
+	var c1 := o0 + Vector3(SIDE[key] * 0.3, -0.95, 0)   # the model sits unturned in this node
+	var c2 := o3 + Vector3.DOWN * 0.7
+	var pts := PackedVector3Array()
+	for i in 31:
+		var t := i / 30.0
+		pts.append(o0.bezier_interpolate(c1, c2, o3, t))
+	_hose_mi.mesh = _tube(pts, 0.022, still.get_active_material(0))
+	_hose_mi.visible = true
+
+
+static func _tube(pts: PackedVector3Array, r: float, mat: Material) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SEG := 8
+	for i in pts.size():
+		var t := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var n := t.cross(Vector3.UP)
+		n = (n if n.length() > 0.01 else t.cross(Vector3.RIGHT)).normalized()
+		var bn := t.cross(n)
+		for k in SEG:
+			var a := TAU * k / SEG
+			var d := n * cos(a) + bn * sin(a)
+			st.set_normal(d)
+			st.add_vertex(pts[i] + d * r)
+	for i in pts.size() - 1:
+		for k in SEG:
+			var a := i * SEG + k
+			var b := i * SEG + (k + 1) % SEG
+			st.add_index(a)
+			st.add_index(b)
+			st.add_index(a + SEG)
+			st.add_index(b)
+			st.add_index(b + SEG)
+			st.add_index(a + SEG)
+	var m := st.commit()
+	if mat:
+		m.surface_set_material(0, mat)
+	return m
+
+
+## --road --check / --check, parked in town: the station is there with both pumps; the wagon set beside pump A (heading
+## east, filler toward the island) settles on the forecourt; holding E there fills it and takes the coins, and letting go
+## hangs the nozzle back up. Returns "" or what went wrong; puts the fuel and coins back as they were.
+func check(car: Node3D, player: Node3D) -> String:
+	for key in SIDE:
+		for n in ["GasPump" + key, "GasOut" + key, "NoColNozzle" + key, "NoColHose" + key, "GasDial%s_F" % key, "GasDial%s_B" % key]:
+			if $Model.find_child(n, true, false) == null:
+				return "the gas station has no %s" % n
+	var fuel0 := _fuel()
+	var coins0 := int(GameState.g.get("coins", 0))
+	var o := to_local(_out("A"))
+	var lane := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0))   # car -Z (its nose) to the station's -X: town east
+	var at := Vector3(o.x - FILLER.z, 1.0, 5.2)
+	car.global_transform = Transform3D(global_basis * lane, to_global(at))
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	for _k in 90:
+		await get_tree().physics_frame
+	var sat := to_local(car.global_position)
+	if sat.y < -0.3 or sat.y > 1.2 or car.global_basis.y.y < 0.97 or Vector2(sat.x - at.x, sat.z - at.z).length() > 0.4:
+		return "the wagon beside pump A did not sit on the forecourt (at %s, up %.2f)" % [sat, car.global_basis.y.y]
+	player.global_position = to_global(Vector3(o.x + 0.6, 0.6, 4.0))
+	GameState.g["carFuel"] = 0.3
+	GameState.g["coins"] = 100
+	if _why("A") != "":
+		return "pump A would not fill the wagon parked beside it: \"%s\"" % _why("A")
+	Input.action_press("interact")
+	(_usable["A"] as Usable).interact(player)
+	if _key != "A":
+		Input.action_release("interact")
+		return "holding E on pump A did not start filling"
+	var nz := $Model.find_child("NoColNozzleA", true, false) as Node3D
+	var gap := nz.global_position.distance_to(car.to_global(FILLER))
+	await get_tree().create_timer(1.5).timeout   # real seconds: headless frames run fast
+	Input.action_release("interact")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var got := (_fuel() - 0.3) * TANK_L
+	var paid := 100 - int(GameState.g.coins)
+	var home := nz.transform.is_equal_approx(_home["A"])
+	GameState.g["carFuel"] = fuel0
+	GameState.g["coins"] = coins0
+	if gap > 0.12:
+		return "the nozzle went %.2f m from the wagon's filler" % gap
+	if got < 2.0 or paid != ceili(got / PER_COIN - 0.0001):
+		return "the pump gave %.1f L for %d coins (one coin per %d L started)" % [got, paid, int(PER_COIN)]
+	if _key != "" or not home or _hose_mi.visible:
+		return "letting go of E did not hang the nozzle back up"
+	print("gas ok: %.1f L for %d coins at pump A, the nozzle %.2f m from the filler" % [got, paid, gap])
+	return ""
+
+
+static func _fuel() -> float:   # drive_car.gd fuel()
+	return float(GameState.g.get("carFuel", 1.0))

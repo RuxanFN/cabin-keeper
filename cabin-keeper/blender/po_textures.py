@@ -125,6 +125,27 @@ def stone(seed=7, col=0x8E8A84):
     return np.clip(a, 0, 1), r, h
 
 
+def rockface(seed=31, col=0x5C6470):
+    """A blasted road cut in layered rock: bedding bands of slightly different greys, long along the face, vertical joints
+    and bedding cracks, a rough grain, frost caught on the top of each band and dark seep stains run down below."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    v = np.linspace(0, 1, N, endpoint=False)[:, None]
+    band = np.sin((v * 5 + nz(3, 2) * .35) * math.tau)                      # five beds a tile, gently wavy
+    bed = np.floor((v * 5 + nz(3, 2) * .35) % 5)                              # which bed: each its own grey
+    shade = (bed * .37 % 1 - .5) * .22
+    grain = nz(60) * .5 + nz(180) * .35 + nz(14, 40) * .4 + nz(8) * .5   # broad blotches, then grit
+    joints = _cracks(rng, N, 9, 60, .9, wander=.03, along=math.pi / 2)              # vertical joints (v is up)
+    beds = _cracks(rng, N, 7, 110, .8, wander=.02, along=0.0)        # cracks along the beds
+    crack = np.maximum(joints, beds)
+    frost = np.clip((band - .88) * 8, 0, 1) * np.clip(nz(40) * 1.5 + .2, 0, 1) * .2
+    seep = np.clip((nz(30, 3) - .35) * 3, 0, 1) * .35
+    a = _hex(col)[None, None, :] * (1 + shade[..., None] + grain[..., None] * .14 - seep[..., None] - crack[..., None] * .35)
+    a = a * (1 - frost[..., None] * .7) + np.array([.82, .86, .92]) * frost[..., None] * .7
+    r = np.clip(.9 + grain * .05 - frost * .25, 0, 1)
+    h = grain * .6 + band * .35 - crack * 1.2
+    return np.clip(a, 0, 1), r, h
+
+
 def wood(seed=9, col=0x7A5638, grey=.45):
     """Bare outdoor wood gone silver-grey in the weather, deep grain, and splits along it."""
     nz = Noise(seed); rng = np.random.default_rng(seed + 1)
@@ -209,6 +230,7 @@ def normal_map(h, k=1.6):
 
 # name: (maker, args, tile metres, bump strength). post_office.py swaps each flat material for its textured copy.
 SPECS = {
+    'CutRock': (rockface, dict(), 3.0, 2.2),   # the mountain road's rock cuts (build_road.py)
     'PoClapboard': (paint, dict(col=0xE9E4D6, under=0xC9C3B4, seed=21, chips=0.011, grime=.55), 1.4, 1.4),
     'PoClapEdge': (paint, dict(col=0xC6C1B5, under=0xA8A296, seed=22, chips=0.011, grime=.6), 1.4, 1.4),
     'PoNavy': (paint, dict(col=0x2E4064, under=0x8E93A0, seed=23, chips=0.013, grime=.35, chalk=.55, vertical=True), .9, 1.2),
@@ -290,6 +312,21 @@ SPECS = {
     'CafeCopper': (steel, dict(col=0xB8693C, seed=119, polish=.22), .4, .8),
     'CafeBrass': (steel, dict(col=0xC9A052, seed=120, polish=.2), .4, .8),
     'CafeChalk': (hardboard, dict(col=0x2B2E2C, seed=121, fibre=.4, scuff=.8), .8, .8),
+    # Hollis Oil & Gas (gas_station.py): white clapboard, signal red, the pumps' enamel, a stained forecourt
+    'GasClapboard': (paint, dict(col=0xECE7DA, under=0xC9C3B4, seed=130, chips=0.010, grime=.5), 1.4, 1.4),
+    'GasClapEdge': (paint, dict(col=0xCFC9BC, under=0xA8A296, seed=131, chips=0.012, grime=.55), 1.4, 1.4),
+    'GasTrim': (paint, dict(col=0xF2EEE4, under=0xA8A296, seed=132, chips=0.008, grime=.4), .9, 1.2),
+    'GasRed': (paint, dict(col=0xB52F27, under=0xD8CFBF, seed=133, chips=0.010, grime=.3, chalk=.35, rough=.55), .9, 1.1),
+    'GasPumpRed': (metal, dict(col=0xC2322A, seed=134, rust=0.04), .5, .9),
+    'GasPumpCream': (metal, dict(col=0xEFE6D0, seed=135, rust=0.03), .5, .9),
+    'GasBlue': (metal, dict(col=0x2D5A8E, seed=136, rust=0.05), .5, .9),
+    'GasSignGreen': (metal, dict(col=0x2F5E3E, seed=137, rust=0.06), .5, .9),
+    'GasYellow': (paint, dict(col=0xE0B23A, under=0xA9A59D, seed=138, chips=0.03, grime=.5, chalk=.3, rough=.6), .6, 1.0),
+    'GasBoard': (paint, dict(col=0xEFE3C4, under=0xA8A296, seed=139, chips=0.010, grime=.35, chalk=.3), 1.0, 1.1),
+    'GasConcrete': (concrete, dict(seed=140, col=0xA9A59D), 1.8, 1.0),
+    'GasBlock': (concrete, dict(seed=141, col=0xE4DDCB), 1.2, 1.1),
+    'GasFoundation': (concrete, dict(seed=142, col=0x8E8A84), 1.0, 1.1),
+    'GasShingle': (shingles, dict(seed=143), 1.0, 1.4),
     # the bakery (town_map.py bakery_bld): cream clapboard, rose trim, oak and brick inside
     'BakeSiding': (paint, dict(col=0xEDE0C6, under=0xC9C3B4, seed=130, chips=0.009, grime=.45), 1.4, 1.4),
     'BakeTrim': (paint, dict(col=0xC2707E, under=0xD8D2C4, seed=131, chips=0.012, grime=.4, chalk=.4, vertical=True), .9, 1.2),

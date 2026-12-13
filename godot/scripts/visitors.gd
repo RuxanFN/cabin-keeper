@@ -86,7 +86,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	Hands.carried.erase("crate")
+	if Hands.carried.get("crate", {}).get("build", Callable()).get_object() == self:   # only ours, not a newer inn's
+		Hands.carried.erase("crate")
 
 
 ## 1.0 mailReset() + porchReset(): at the start of a night, anything on order has Hob on his way; maybe someone comes to the porch.

@@ -3,10 +3,13 @@ class_name Pines
 
 const TREES := preload("res://assets/models/trees.gltf")
 const PINE := preload("res://shaders/pine.gdshader")
+const PART := preload("res://shaders/tree_part.gdshader")   ## snow and bark: the same sway as the needles
 static var _dressed := {}   ## source mesh -> the same mesh with shader needles
 
 
-## The tree mesh with its Needles* surfaces on shaders/pine.gdshader (per-tree colour, bough shading, wrap light).
+## The tree mesh on shaders/pine.gdshader: the Needles* surfaces get the per-tree colour, bough shading and wrap light; the
+## snow and the bark go on tree_part.gdshader, which sways them the same, so the snow rides its boughs instead of hanging
+## still in the air while the needles lean.
 static func dress(mesh: Mesh) -> Mesh:
 	if mesh == null or _dressed.has(mesh):
 		return _dressed.get(mesh, mesh)
@@ -14,12 +17,19 @@ static func dress(mesh: Mesh) -> Mesh:
 	var top := mesh.get_aabb().end.y
 	for i in m.get_surface_count():
 		var src := m.surface_get_material(i) as BaseMaterial3D
-		if src == null or not src.resource_name.begins_with("Needles"):
+		if src == null:
+			continue
+		var n := String(src.resource_name)
+		var needles := n.begins_with("Needles")
+		if not (needles or n == "TreeSnow" or n.ends_with("Bark")):
 			continue
 		var sm := ShaderMaterial.new()
-		sm.shader = PINE
+		sm.resource_name = n   # code that looks surfaces up by material name still finds them
+		sm.shader = PINE if needles else PART
 		sm.set_shader_parameter("albedo", src.albedo_color)
 		sm.set_shader_parameter("height", top)
+		if not needles:
+			sm.set_shader_parameter("roughness", src.roughness)
 		m.surface_set_material(i, sm)
 	_dressed[mesh] = m
 	return m
@@ -39,6 +49,7 @@ const FADE := 12.0
 
 
 static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(), lod: float = 0.0, lod_of: Callable = Callable()) -> void:
+	spots = vary(spots)
 	var src := TREES.instantiate()
 	var far_mesh: Mesh = dress(src.find_child("Tree_farMesh").mesh) if lod > 0.0 else null
 	var far_h: float = far_mesh.get_aabb().end.y if far_mesh else 1.0
@@ -94,6 +105,23 @@ static func _mmi(mesh: Mesh, xfs: Array) -> MultiMeshInstance3D:
 	return mi
 
 
-## `kind` is 1..4 (Tree_pine<kind>) or a node name such as "Tree_young" (PR #127, drive-variety).
+## Kinds 1..4 are what the scatterers pick; about 40% of each becomes its look-alike 5..8 (by where it stands, so the same
+## spot always grows the same tree): 1 classic -> 5 round fir, 2 slender -> 6 twin top, 3 short wide -> 8 snow gumdrop,
+## 4 old -> 7 wind-swept.
+const VARIANT := {1: 5, 2: 6, 3: 8, 4: 7}
+
+
+static func vary(spots: Dictionary) -> Dictionary:
+	var out := {}
+	for kind in spots:
+		for xf in spots[kind]:
+			var k = kind
+			if kind is int and VARIANT.has(kind) and fposmod(sin(xf.origin.x * 12.9898 + xf.origin.z * 78.233) * 43758.5453, 1.0) < 0.4:
+				k = VARIANT[kind]
+			out.get_or_add(k, []).append(xf)
+	return out
+
+
+## `kind` is 1..8 (Tree_pine<kind>) or a node name such as "Tree_young" (PR #127, drive-variety).
 static func _kind_mesh(src: Node, kind) -> Mesh:
 	return (src.find_child(("Tree_pine%dMesh" % kind) if kind is int else (kind + "Mesh")) as MeshInstance3D).mesh
