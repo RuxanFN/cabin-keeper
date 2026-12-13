@@ -65,6 +65,11 @@ are `TreeAt_<kind>_g<n>` empties, planted every day without the clearing noise (
 and the first range. The village is looks only, with no colliders: nobody can reach it from the road. `-- --road --shots`
 adds `v_village/dock/fire/lake/yard.png` and close-ups of the sauna, well, fish rack and cache.
 
+The high pass (2026-12-13, Kevin: sightseeing): a side road off the right at s 280 climbs a new mountain west of the road in four
+switchbacks to a saddle about 43 m up, with two pull-outs, a snow gallery, the treeline, a stone hut and a summit cross. Details
+in README.md, "System notes". Still to come in their own PRs: alpenglow on the peaks at dusk, photo postcards in the notebook and
+mountain herbs, and ibex and an eagle on the mountain.
+
 Oncoming cars (road_traffic.gd): one to three a day come down from the town in their own lane, greet you as they pass (headlight flash by night, toot by day) and stop for anything in their way. Nothing is ever hit.
 
 People on the road (`road_people.gd`, models `blender/build_road_people.py` -> `road_people.glb`): a different few each drive

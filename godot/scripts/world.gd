@@ -255,11 +255,13 @@ func _start_autopilot() -> void:
 		for z in range(14, 52, 2):   # round the bend (driveway.gd)
 			path.append(Vector3(Driveway.cx(z), 0, z))
 	var village := "--village" in args   # down the lane from the lookout to the far village instead (build_road.py, the lane down)
+	var up_pass := "--pass" in args      # up the pass road's switchbacks to the saddle instead (build_road.py, the high pass)
+	var branch: Array = road.lane_path if village else (road.pass_path if up_pass else [])
 	var fork: int = road.path.size()
-	if village:
+	if not branch.is_empty():
 		var best := INF
 		for k in road.path.size():
-			var d: float = road.path[k].distance_to(road.lane_path[0])
+			var d: float = road.path[k].distance_to(branch[0])
 			if d < best:
 				best = d
 				fork = k
@@ -267,9 +269,9 @@ func _start_autopilot() -> void:
 		path.append(q)
 	if not from_inn:
 		path = path.slice(3)
-	if village:
+	if not branch.is_empty():
 		_lane_s = path.size()   # an index until path_s is filled below
-		path.append_array(road.lane_path.slice(2))
+		path.append_array(branch.slice(2))
 	else:
 		var t: Vector3 = road.tangent(road.path_s[-1])
 		for x in range(1, 10):   # on into the street, to the bay at its middle (main.gd BAYS, x 0)
@@ -279,17 +281,17 @@ func _start_autopilot() -> void:
 		if i > 0:
 			s += Vector2(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z).length()
 		path_s.append(s)
-	if village:
-		_lane_s = path_s[int(_lane_s)] - 25.0
+	if not branch.is_empty():
+		_lane_s = path_s[int(_lane_s)] - (60.0 if up_pass else 25.0)   # the pass turns off at full road speed: brake well before
 	_lat0 = _lateral(car.global_position, 0)
 	var bay: Vector3 = road.town_at * Vector3(0, 0, 2.25)
-	_lat1 = 0.0 if village else _lateral(bay, path.size() - 1)
-	if "--check" in args and from_inn and not village:   # getting in and out never flings the car (before the autopilot takes the wheel)
+	_lat1 = 0.0 if not branch.is_empty() else _lateral(bay, path.size() - 1)
+	if "--check" in args and from_inn and branch.is_empty():   # getting in and out never flings the car (before the autopilot takes the wheel)
 		var bad: String = await load("res://scripts/check_car_door.gd").new().run(self, player)
 		if bad != "":
 			_fail(bad)
 			return
-	if "--check" in args and not from_inn and not village:   # sitting on the lookout bench and getting up (lookout_bench.gd)
+	if "--check" in args and not from_inn and branch.is_empty():   # sitting on the lookout bench and getting up (lookout_bench.gd)
 		var bad: String = await load("res://scripts/check_lookout.gd").new().run(self, player)
 		if bad != "":
 			_fail(bad)
@@ -359,11 +361,11 @@ func _physics_process(dt: float) -> void:
 	if to_end < 4.0 or i == path.size() - 1:
 		if v > 0.6:
 			Input.action_press("back")   # stop in the bay
-	elif s > _lane_s and v > 2.8:
-		Input.action_press("back")      # the lane's hairpins: crawl down
+	elif s > _lane_s and v > (4.2 if "--pass" in args else 2.8):
+		Input.action_press("back")      # the lane's hairpins: crawl down (the pass's: climb them steadily)
 	elif total - s < 45.0 and v > 3.5:
 		Input.action_press("back")      # roll in slowly
-	elif total - s >= 45.0 or v < 3.0:
+	elif total - s >= 45.0 or v < 3.0 or (s > _lane_s and v < 3.6):
 		Input.action_press("forward")
 	var lat := _lat0 * (1.0 - smoothstep(2.0, 14.0, s)) + _lat1 * smoothstep(total - 30.0, total - 8.0, s)
 	var j := mini(path.size() - 1, i + (2 if s > _lane_s + 25.0 else int(LOOK_AHEAD / 2.0)))   # the lane's hairpins: aim closer
@@ -394,8 +396,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		var tz: Node3D = town if town else _town_in
 		_fail("the car tipped over at %.0f m along (up %.2f) at %s%s, worst frame %.0f ms (%s)" % [s, _worst_up, car.global_position,
 			(" (town space %s)" % tz.to_local(car.global_position)) if tz else "", _worst_ms, _worst_at])
-	elif _t > CHECK_SECONDS:
-		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, car at %s)" % [CHECK_SECONDS, s, total, to_end, car.global_position])
+	elif _t > CHECK_SECONDS * (2.0 if "--pass" in args else 1.0):   # the pass's switchbacks are climbed slowly
+		_fail("the car did not reach the town's bay within %.0f s (at %.0f of %.0f m, %.1f m from the bay, car at %s)" % [_t, s, total, to_end, car.global_position])
 	elif to_end < 3.0 and car.linear_velocity.length() < 0.6 and not _done:
 		_done = true
 		autopilot = false
@@ -407,6 +409,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail("getting out of the car put the keeper %.1f m away" % out)
 		elif "--village" in args:
 			_village_walk.call_deferred(p)
+		elif "--pass" in args:
+			_pass_walk.call_deferred(p)
 		elif town == null:
 			_fail("parked in town, but the town never streamed in")
 		elif _steps_wrong() != "":
@@ -447,6 +451,37 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f km/h), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 3.6, _worst_up, _worst_ms, _worst_at])
 			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
 			get_tree().quit(0)
+
+
+## --pass --check: parked on the saddle's turnaround, the keeper must stand on its ground; the hut, the summit cross and the
+## benches round it must be planted, and the snow must dent up there like everywhere else.
+func _pass_walk(car_at: Vector3) -> void:
+	for _k in 120:
+		await get_tree().physics_frame
+	var y := player.global_position.y
+	if y < car_at.y - 1.5:
+		_fail("the keeper fell through the pass's ground (y %.1f, the car stood at %.1f)" % [y, car_at.y])
+		return
+	var climb: float = car_at.y - road.path[0].y
+	if climb < 30.0:
+		_fail("the pass road only climbed %.1f m" % climb)
+		return
+	var near := func(kind: String) -> float:   # the nearest planted roadside prop of that kind
+		var best := INF
+		for n in road.find_children("Road_" + kind + "*", "Node3D", true, false):
+			best = minf(best, n.global_position.distance_to(car_at))
+		return best
+	for kind in ["passhut", "summitcross", "bench"]:
+		if near.call(kind) > 30.0:
+			_fail("no %s by the summit (nearest %.0f m)" % [kind, near.call(kind)])
+			return
+	var bad := _snow_wrong()
+	if bad != "":
+		_fail(bad)
+		return
+	print("world ok: %.0f m in %.1f s, worst %.1f m off the line, tilt %.2f" % [path_s[-1], _t, _worst_lat, _worst_up])
+	print("CHECK OK: drove up the pass road's switchbacks to the saddle, %.1f m over the road, and stood there" % climb)
+	get_tree().quit(0)
 
 
 ## --village --check: parked at the village's signpost, the keeper must stand on the ground there, not fall through it.
@@ -522,6 +557,8 @@ func _snow_wrong() -> String:
 	var lane: Array = road.lane_path
 	if not lane.is_empty():
 		spots.append(["the village lane", lane[lane.size() / 2], true])
+	if not road.pass_path.is_empty():
+		spots.append(["the pass road's asphalt", road.pass_path[road.pass_path.size() / 2], false])
 	var hill := false
 	for s in spots:
 		var p: Vector3 = s[1]

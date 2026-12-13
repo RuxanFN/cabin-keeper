@@ -7,6 +7,8 @@ var zone := false               ## set by world.gd; the road is never run on its
 var path: Array[Vector3] = []   ## the centreline, every 2 m, from the model's RoadPt_* empties
 var path_s: Array[float] = []   ## distance along it
 var lane_path: Array[Vector3] = []   ## the lane down to the far village, every 2 m (LanePt_*), from the road's left side by the lookout
+var pass_path: Array[Vector3] = []   ## the high pass road, every 2 m (PassPt_*), from the road's right side after the bridge up to the saddle
+var pass_views: Array[Transform3D] = []   ## the pass's two pull-outs and its summit turnaround (PassView_*), +Z toward the view
 var park_start: Vector3
 var park_end: Vector3
 var town_at: Transform3D        ## the town street's transform (main.tscn), at the road's end
@@ -286,6 +288,14 @@ func _read_path() -> void:
 	lp.sort_custom(func(a, b): return a.name.naturalnocasecmp_to(b.name) < 0)
 	for n in lp:
 		lane_path.append(_local_xf(n).origin)
+	var pp := $Ground/Road.find_children("PassPt_*", "Node3D", true, false)
+	pp.sort_custom(func(a, b): return a.name.naturalnocasecmp_to(b.name) < 0)
+	for n in pp:
+		pass_path.append(_local_xf(n).origin)
+	var pv := $Ground/Road.find_children("PassView_*", "Node3D", true, false)
+	pv.sort_custom(func(a, b): return a.name.naturalnocasecmp_to(b.name) < 0)
+	for n in pv:
+		pass_views.append(_local_xf(n))
 	park_start = _local_xf($Ground/Road.find_child("ParkStart")).origin
 	park_end = _local_xf($Ground/Road.find_child("ParkEnd")).origin
 	var t := _local_xf($Ground/Road.find_child("TownAt"))
@@ -550,6 +560,42 @@ func shot_list() -> Array:
 			["l_tracks_low.png", L[n / 2] + up * 0.45 - (L[n / 2 + 1] - L[n / 2]).normalized() * 1.5, L[n / 2 + 3], 81.0],
 			["l_tracks_down.png", L[n * 3 / 4] + up * 3.0, L[n * 3 / 4 + 5], 82.0],
 		]
+	if "--pass" in OS.get_cmdline_user_args() and not pass_path.is_empty():   # the high pass: the fork, the switchbacks, the gallery, the pull-outs, the saddle
+		var P := pass_path
+		var n := P.size()
+		var at := func(s: float) -> Vector3: return P[clampi(int(s / 2.0), 0, n - 1)]
+		var side := func(s: float) -> Vector3: return (at.call(s + 2.0) - at.call(s - 2.0)).cross(up).normalized()   # the road's right there
+		var top: Vector3 = P[n - 1]
+		var hut := top
+		var cross := top
+		for k in props_at:
+			if k == "passhut":
+				hut = props_at[k][0].origin
+			elif k == "summitcross":
+				cross = props_at[k][0].origin
+		var view := func(i: int, back: float) -> Array:   # from a pull-out's bench (or the saddle), out toward its view
+			var xf: Transform3D = pass_views[i]
+			var d := xf.basis.z.normalized() * back
+			return [xf.origin + up * 1.6 - d * 3.0, xf.origin + d * 40.0 - up * (6.0 if i < 2 else 14.0)]
+		var shots := [
+			["p_fork.png", path[134] + up * 2.2, at.call(14.0) + up * 1.0, 1.5],
+			["p_leg1.png", at.call(50.0) + up * 1.7, at.call(70.0) + up * 1.2, 1.8],
+			["p_hairpin1.png", at.call(130.0) - side.call(130.0) * 22.0 + up * 18.0, at.call(130.0), 2.1],
+			["p_switchbacks.png", (at.call(120.0) + at.call(250.0)) * 0.5 + Vector3(60, 70, 10), (at.call(120.0) + at.call(250.0)) * 0.5, 2.4],
+			["p_gallery_in.png", at.call(283.0) + up * 1.6, at.call(300.0) + up * 1.4, 2.7],
+			["p_gallery_inside.png", at.call(302.0) + up * 1.5 - side.call(302.0) * 1.0, at.call(316.0) + up * 1.2, 3.0],
+			["p_gallery_side.png", at.call(304.0) - side.call(304.0) * 14.0 + up * 3.0, at.call(304.0) + up * 2.5, 3.3],
+			["p_treeline.png", at.call(250.0) + up * 1.7, at.call(330.0) + up * 6.0, 3.6],   # up the last legs past the krummholz
+			["p_summit_in.png", at.call(330.0) + up * 1.7, top + up * 1.5, 3.9],
+			["p_hut.png", hut + Vector3(-5.5, 2.2, -6.5), hut + up * 1.6, 4.2],
+			["p_hut_door.png", hut + (top - hut).normalized() * 4.0 + up * 1.4, hut + up * 1.3, 4.5],
+			["p_cross.png", cross + (top - cross).normalized() * 4.0 + up * 1.8, cross + up * 1.6, 4.8],
+		]
+		for i in pass_views.size():
+			var v: Array = view.call(i, -1.0 if i == pass_views.size() - 1 else 1.0)   # the saddle's empty faces on along the road: its view is back down
+			shots.append(["p_view%d.png" % i, v[0], v[1], 5.1 + i * 0.3])
+		shots.append(["p_from_road.png", path[160] + up * 1.8, top + up * 10.0, 6.2])   # the mountain from the main road
+		return shots
 	if "--mtn" in OS.get_cmdline_user_args():   # the far ranges only: the lookout, the postcard ridge, and chase views on the drive
 		var pl := get_node_or_null("PeakLife") as PeakLife
 		var peaks := []
