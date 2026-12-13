@@ -12,15 +12,16 @@ extends VehicleBody3D
 ## While the engine runs the tailpipe (`Exhaust`) breathes ChimneySmoke puffs in the cold; the tyres press tracks into
 ## any ground snow in the world: the yard, the road's banks and hillside, the village lane, the town (SnowTrails.is_snow).
 
-const TOP_SPEED := 14.0        ## m/s, 50 km/h
+const TOP_SPEED := 28.0        ## m/s where the pull is gone: it fades over the last 1.5, against the drag (linear_damp .06) the car settles at 60 mph (Kevin 2026-12-13: a gentler pull that keeps building, not a sprint into a wall at 50 km/h)
 const REVERSE_SPEED := 4.0
-const ENGINE := 2000.0          ## N per wheel at peak torque in first gear
-const GEAR_TOP := [5.2, 9.8, 14.6]   ## m/s at redline in each gear
+const ENGINE := 1400.0          ## N per wheel at peak torque in first gear
+const GEAR_TOP := [9.5, 18.0, 28.6]   ## m/s at redline in each gear
 const GEAR_PULL := [1.0, 0.74, 0.56]
 const SHIFT_TIME := 0.45        ## s the drive eases off and back while the gear changes (a dip, not a lurch)
 const SHIFT_DIP := 0.55         ## share of the pull left at the bottom of a shift
 const DRIVE_SPLIT := [0.44, 0.44, 0.56, 0.56]   ## per wheel FL FR BL BR: a rear-biased 4x4, x2 = the per-wheel share
-const BRAKE := 50.0
+const BRAKE := 64.0            ## (was 50 with the old, heavier drag): about 27 m to stop from 50 km/h
+const ENGINE_BRAKE := 8.0      ## brake off the throttle: the drag is light enough for 60 mph, so this makes a coast slow her like before
 const BRAKE_SPLIT := [1.2, 1.2, 0.8, 0.8]
 const STEER_MAX := 0.64        ## rad at a crawl (Kevin: tighter than the old .52 for the village lane's hairpins, not as sharp as .72)
 const STEER_RATE := 3.0        ## share of full lock per second the wheel turns, at most
@@ -492,6 +493,8 @@ func _physics_process(dt: float) -> void:
 				b = back * BRAKE
 			elif back_in > 0.0 and v > -REVERSE_SPEED:   # only while S is held: easing off after a stop never backs her up
 				force = -back * ENGINE * 0.6
+		if thr == 0.0 and back == 0.0 and v > 0.9:
+			b = ENGINE_BRAKE
 		if thr == 0.0 and back == 0.0 and absf(v) < 0.9:
 			b = BRAKE * 0.5 * (1.0 - smoothstep(0.15, 0.9, absf(v)))   # hold still on the slope, caught gently as she rolls to a stop
 		_set_engine(force)
