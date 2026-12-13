@@ -1,0 +1,77 @@
+class_name TownPlaces
+## Named spots in Maplewood Falls for the townsfolk (town life, docs/superpowers/specs/2026-12-12-town-life-design.md), in
+## town space (town.gd's own). `yaw` is the facing of a body standing there (Guest: atan2(dx, dz), +Z at 0); `pose` is
+## stand, sit, lean or browse; `shop` is the shop.gd kind (or "gas") the place belongs to, "" outside; `hood` keeps each
+## regular's day to one neighbourhood. Every place must sit on the baked town navmesh (town_nav.gd) and be walkable from
+## the square: check_town_life.gd checks it. Shop places come from each shop's transform (town_layout.json `place`) and
+## its own spots: the door's middle 1.2 m out and 1 m in, the counter (shop.gd `counter`; the diner's moved 0.5 m off
+## its stools), and the clerk 0.5 m behind the counter's back edge, or the nearest spot behind it that connects to the
+## shop floor (hardware, records: 1 m further back; cafe: 1 m along). `"island": true` marks a spot the mesh can't reach
+## from the floor, checked only for being on the mesh: the post office's counter runs wall to wall (its clerk can't walk
+## out until the counter gets a flap in Blender: town life PR 2 frees them out of view behind it), and the gas station's
+## door doesn't open (customers pay at the pumps), so it has only `gas_door_out` and `gas_clerk` behind the register. Benches are the spot in front
+## of the seat (the dock's at its end); homes the end of the walk from the square toward each house, by its door
+## (house doors don't open in v1, and porches and drifts stop the mesh short of the step); the diner's outside spot is on
+## its entry landing.
+
+const PLACES := {
+	"grocery_door_out": {"pos": Vector3(-10.00, 0.12, 11.00), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
+	"grocery_door_in": {"pos": Vector3(-10.00, 0.47, 13.20), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
+	"grocery_counter": {"pos": Vector3(-10.40, 0.47, 16.60), "yaw": -0.00, "pose": "stand", "shop": "grocery", "hood": "main"},
+	"grocery_clerk": {"pos": Vector3(-10.40, 0.47, 18.30), "yaw": 3.14, "pose": "stand", "shop": "grocery", "hood": "main"},
+	"hardware_door_out": {"pos": Vector3(23.06, 0.12, -5.36), "yaw": 3.13, "pose": "stand", "shop": "hardware", "hood": "main"},
+	"hardware_door_in": {"pos": Vector3(23.08, 0.17, -7.56), "yaw": 3.13, "pose": "stand", "shop": "hardware", "hood": "main"},
+	"hardware_counter": {"pos": Vector3(24.50, 0.12, -9.15), "yaw": 3.13, "pose": "stand", "shop": "hardware", "hood": "main"},
+	"hardware_clerk": {"pos": Vector3(24.73, 0.34, -11.84), "yaw": -0.01, "pose": "stand", "shop": "hardware", "hood": "main"},
+	"records_door_out": {"pos": Vector3(46.10, 0.12, -19.60), "yaw": -1.57, "pose": "stand", "shop": "records", "hood": "square"},
+	"records_door_in": {"pos": Vector3(43.90, 0.17, -19.60), "yaw": -1.57, "pose": "stand", "shop": "records", "hood": "square"},
+	"records_counter": {"pos": Vector3(42.30, 0.12, -21.00), "yaw": -1.57, "pose": "stand", "shop": "records", "hood": "square"},
+	"records_clerk": {"pos": Vector3(39.59, 0.33, -20.78), "yaw": 1.57, "pose": "stand", "shop": "records", "hood": "square"},
+	"post_door_out": {"pos": Vector3(13.25, 0.12, -12.00), "yaw": 3.14, "pose": "stand", "shop": "post", "hood": "main"},
+	"post_door_in": {"pos": Vector3(13.25, 0.17, -14.20), "yaw": 3.14, "pose": "stand", "shop": "post", "hood": "main"},
+	"post_counter": {"pos": Vector3(15.40, 0.12, -16.20), "yaw": 3.14, "pose": "stand", "shop": "post", "hood": "main"},
+	"post_clerk": {"pos": Vector3(15.40, 0.17, -18.00), "yaw": 0.00, "pose": "stand", "shop": "post", "hood": "main", "island": true},
+	"diner_door_out": {"pos": Vector3(9.40, 0.80, 12.30), "yaw": -0.00, "pose": "stand", "shop": "diner", "hood": "main"},
+	"diner_door_in": {"pos": Vector3(9.40, 0.73, 14.50), "yaw": -0.00, "pose": "stand", "shop": "diner", "hood": "main"},
+	"diner_counter": {"pos": Vector3(6.60, 0.72, 16.90), "yaw": -0.00, "pose": "stand", "shop": "diner", "hood": "main"},
+	"diner_clerk": {"pos": Vector3(6.60, 0.73, 19.15), "yaw": 3.14, "pose": "stand", "shop": "diner", "hood": "main"},
+	"cafe_door_out": {"pos": Vector3(-8.05, 0.12, -11.00), "yaw": 3.14, "pose": "stand", "shop": "cafe", "hood": "main"},
+	"cafe_door_in": {"pos": Vector3(-8.05, 0.47, -13.20), "yaw": 3.14, "pose": "stand", "shop": "cafe", "hood": "main"},
+	"cafe_counter": {"pos": Vector3(-7.40, 0.47, -16.60), "yaw": 3.14, "pose": "stand", "shop": "cafe", "hood": "main"},
+	"cafe_clerk": {"pos": Vector3(-6.40, 0.55, -18.50), "yaw": 0.00, "pose": "stand", "shop": "cafe", "hood": "main"},
+	"bakery_door_out": {"pos": Vector3(-15.05, 0.12, -11.00), "yaw": 3.14, "pose": "stand", "shop": "bakery", "hood": "main"},
+	"bakery_door_in": {"pos": Vector3(-15.05, 0.47, -13.20), "yaw": 3.14, "pose": "stand", "shop": "bakery", "hood": "main"},
+	"bakery_counter": {"pos": Vector3(-15.60, 0.47, -14.70), "yaw": 3.14, "pose": "stand", "shop": "bakery", "hood": "main"},
+	"bakery_clerk": {"pos": Vector3(-15.60, 0.47, -16.40), "yaw": 0.00, "pose": "stand", "shop": "bakery", "hood": "main"},
+	"gas_door_out": {"pos": Vector3(-33.50, 0.12, 16.00), "yaw": -0.00, "pose": "stand", "shop": "gas", "hood": "main"},
+	"gas_clerk": {"pos": Vector3(-30.60, 0.20, 18.72), "yaw": 3.14, "pose": "stand", "shop": "gas", "hood": "main", "island": true},
+	"square": {"pos": Vector3(64.00, 0.20, -21.60), "yaw": 0.00, "pose": "stand", "shop": "", "hood": "square"},
+	"bench_square_1": {"pos": Vector3(58.10, 0.20, -17.50), "yaw": 1.57, "pose": "sit", "shop": "", "hood": "square"},
+	"bench_square_2": {"pos": Vector3(70.04, 0.20, -15.32), "yaw": -1.95, "pose": "sit", "shop": "", "hood": "square"},
+	"bench_square_3": {"pos": Vector3(62.20, 0.20, -22.60), "yaw": 0.38, "pose": "sit", "shop": "", "hood": "square"},
+	"bench_overlook_1": {"pos": Vector3(57.09, 0.20, -73.33), "yaw": -2.25, "pose": "sit", "shop": "", "hood": "north"},
+	"bench_dock_1": {"pos": Vector3(56.56, 0.00, 28.55), "yaw": 1.57, "pose": "sit", "shop": "", "hood": "lake"},
+	"bridge_rail": {"pos": Vector3(33.90, 0.80, 3.02), "yaw": 0.24, "pose": "lean", "shop": "", "hood": "main"},
+	"home_house01": {"pos": Vector3(-1.90, 0.20, -28.30), "yaw": -2.59, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house02": {"pos": Vector3(3.40, 0.20, -46.10), "yaw": -0.15, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house03": {"pos": Vector3(15.80, 0.20, -51.80), "yaw": -0.41, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house04": {"pos": Vector3(29.03, 0.20, -48.25), "yaw": -2.32, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house06": {"pos": Vector3(17.19, 0.20, -28.80), "yaw": 1.02, "pose": "stand", "shop": "", "hood": "lanes"},
+	"home_house08": {"pos": Vector3(63.42, 0.20, -59.60), "yaw": 0.96, "pose": "stand", "shop": "", "hood": "north"},
+	"home_house09": {"pos": Vector3(68.45, 0.20, -69.47), "yaw": 0.06, "pose": "stand", "shop": "", "hood": "north"},
+	"home_house12": {"pos": Vector3(71.30, 0.20, 3.80), "yaw": 1.18, "pose": "stand", "shop": "", "hood": "square"},
+	"home_house14": {"pos": Vector3(18.77, 0.20, 9.64), "yaw": 1.25, "pose": "stand", "shop": "", "hood": "main"},
+	"home_house15": {"pos": Vector3(48.62, 0.20, 11.73), "yaw": -2.44, "pose": "stand", "shop": "", "hood": "square"},
+}
+
+const SHOPS_CLOSE := 24.0   ## midnight, in sky hours
+const DINER_CLOSE := 26.0   ## 2 AM
+const OPENS := 14.0         ## the start of the afternoon (NightClock never shows a morning)
+
+
+## Is a shop of `kind` open at sky hour `hour` (14-30)? The gas station never closes; "" (the general store) keeps
+## shop hours like the rest.
+static func is_open(kind: String, hour: float) -> bool:
+	if kind == "gas":
+		return true
+	return hour >= OPENS and hour < (DINER_CLOSE if kind == "diner" else SHOPS_CLOSE)
