@@ -237,14 +237,17 @@ func _build_shop(title: String, note: String) -> void:
 	for it in _items:
 		var b := MenuBtn.quiet("", 15)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var owned := int(GameState.g.up.get(it.id, 0))
-		b.text = "%s   %d coins%s" % [it.name, it.price, ("   (have %d)" % owned) if owned else ""]
+		var tix: bool = it.has("tickets")   # the arcade's prizes: paid in tickets, kept in g.prizes
+		var owned := int((GameState.g.get("prizes", {}) as Dictionary).get(it.id, 0) if tix else GameState.g.up.get(it.id, 0))
+		b.text = "%s   %d %s%s" % [it.name, it.tickets if tix else it.price, "tickets" if tix else "coins", ("   (have %d)" % owned) if owned else ""]
 		b.pressed.connect(_buy.bind(title, it))
 		_shop.add_child(b)
 	var bye := MenuBtn.main("Leave")
 	bye.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bye.pressed.connect(close_shop)
 	_shop.add_child(bye)
+	if note == "" and _items.any(func(i): return i.has("tickets")):
+		note = "You have %d tickets" % int(GameState.g.get("tickets", 0))
 	if note != "":
 		var n := UiStyle.label(UiStyle.PIXEL, 13, UiStyle.CREAM_2)
 		n.text = note
@@ -254,6 +257,19 @@ func _build_shop(title: String, note: String) -> void:
 
 
 func _buy(title: String, it: Dictionary) -> void:
+	if it.has("tickets"):   # the arcade's prize counter (arcade.gd)
+		var have := int(GameState.g.get("tickets", 0))
+		if have < int(it.tickets):
+			_build_shop(title, "Not enough tickets (you have %d)" % have)
+			return
+		GameState.g.tickets = have - int(it.tickets)
+		var pz: Dictionary = GameState.g.get("prizes", {})
+		pz[it.id] = int(pz.get(it.id, 0)) + 1
+		GameState.g.prizes = pz
+		GameState.save_game()
+		Sfx.play("gift")
+		_build_shop(title, "Won: %s. %d tickets left" % [it.name, GameState.g.tickets])
+		return
 	if GameState.g.coins < it.price:
 		_build_shop(title, "Not enough coins")
 		return

@@ -49,6 +49,15 @@ const STOCK := {
 		{"id": "read", "name": "Read a chapter by the window", "price": 0, "drink": "read", "line": "A chapter of an old mountain mystery. The snow can wait."},
 		{"id": "maps", "name": "Look through the old maps", "price": 0, "drink": "maps", "line": "Maps older than the mountain. Well. Nearly."},
 	],
+	"arcade": [   # the arcade's prize counter (arcade.gd): paid in tickets won at the cabinets, kept in g.prizes (hud._buy)
+		{"id": "gumball", "name": "Gumball", "tickets": 5},
+		{"id": "ball", "name": "Bouncy ball", "tickets": 10},
+		{"id": "bracelet", "name": "Glow bracelet", "tickets": 20},
+		{"id": "tincar", "name": "Little tin car", "tickets": 35},
+		{"id": "moose", "name": "Moose plush", "tickets": 75},
+		{"id": "globe", "name": "Snow globe of Maplewood Falls", "tickets": 120},
+		{"id": "bear", "name": "Giant bear plush", "tickets": 250},
+	],
 	"townhall": [   # free, like the library: things to look at in the lobby, the keeper says a line
 		{"id": "notices", "name": "Read the notice board", "price": 0, "drink": "notices", "line": "Bake sale Saturday. Lost: one blue mitten. Skating on the lake when the flag is up."},
 		{"id": "charter", "name": "Look at the town charter", "price": 0, "drink": "charter", "line": "Maplewood Falls, founded by six families and one very stubborn mule."},
@@ -63,7 +72,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
+@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream", "arcade" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
 ## Town life PR 2: a shop with a TownFolk clerk keeps TownPlaces' hours. Its clerk greets you at the counter before the
@@ -169,6 +178,8 @@ func prompt_for(player: Node3D) -> String:
 		return "E: ask at the desk"
 	if kind == "townhall":
 		return "E: ask at the clerk's window"
+	if kind == "arcade":
+		return "E: trade tickets for prizes (%d tickets)" % int(GameState.g.get("tickets", 0))
 	return "E: browse the shelves"
 
 

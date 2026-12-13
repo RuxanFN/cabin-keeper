@@ -864,6 +864,7 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, 
     if kind == 'library': return library_bld(key, front, f, w, d, seed)
     if kind == 'icecream': return icecream_bld(key, front, f, w, d, seed)
     if kind == 'townhall': return townhall_bld(key, front, f, w, d, seed)
+    if kind == 'arcade': return arcade_bld(key, front, f, w, d, seed)
     r_ = _r.Random(seed)
     g = frame('Bld_' + key, bd)
     SID = mat('Sid%06X' % siding, siding, .8); TR = mat('Trim%06X' % trim, trim, .7); RF = mat('Roof%06X' % roofc, roofc, .85)
@@ -3813,8 +3814,12 @@ def icecream_bld(key, front, f, w, d, seed=1):
     empty('ShopLight', (ICE_X, 3.2, CH - .4), root); empty('Shopkeeper', (ICE_X, 6.7, FL), root)
     return g
 
+exec(compile(open(os.path.join(HERE, 'arcade.py'), encoding='utf8').read(), os.path.join(HERE, 'arcade.py'), 'exec'))   # arcade_bld
+
 # ---------------------------------------------------------------- where everything stands
 def unit(vx, vz): n = math.hypot(vx, vz); return np.array([vx / n, vz / n])
+ARC_AT = (np.array([22.5, 23.0]), np.array([0.0, -1.0]))   # the arcade's front wall, facing north over its court (Christian 2026-12-13)
+ARC_COURT = 7.5   # arcade.py CRT: the paved court out front, counted in its footprint
 def at(rx, rz, setback): return snap(rx, rz, setback)
 SPEC = [   # key, kind, (front, facing), w, d, options
     ('cafe', 'cafe', at(-6, -9, 1.2), 7.0, 8.0, dict(st=1, sh=3.3, roof='front', siding=0x3F6E66, door=0x2E4A3E, wins=[(-2.1, .6, 1.9, 1.6), (2.1, .6, 1.9, 1.6)], sign=(3.2, FND + 3.12))),
@@ -3824,6 +3829,7 @@ SPEC = [   # key, kind, (front, facing), w, d, options
     ('library', 'library', at(88, -30, 2.4), 12.0, 9.0, dict()),
     ('icecream', 'icecream', at(91, 19, 3.6), 10.0, 9.0, dict()),   # walk-in (icecream_bld, Town_icecream, shop_icecream.tscn), the patio's tables in its setback   # walk-in (library_bld, Town_library, shop_library.tscn)
     ('townhall', 'townhall', (np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0, dict()),   # townhall_bld: set back so its portico steps stop at the sidewalk
+    ('arcade', 'arcade', ARC_AT, 16.0, 12.0, dict()),   # arcade_bld: behind the diner and house 14, facing its court; a path out to the Street
     ('chapel', 'chapel', (np.array([101.0, -47.6]), np.array([0.0, 1.0])), 8.0, 13.0, dict(st=1, sh=4.4, roof='front', pitch=48, roofc=0x4A505A, siding=0xEDEAE2, door=0x8E2A26, wins=[], side_wins=False)),
     ('mill', 'mill', (np.array([40.4, -64.0]), unit(1, .15)), 7.0, 8.0, dict(st=2, roof='front', pitch=40, siding=0x6B4A32, door=0x5A3A26, dx=-1.8, wins=[(-1.8 + 1.6, .9, .1, .1)][:0])),
     ('boathouse', 'boathouse', (np.array([67.8, 28.0]), np.array([-1.0, 0.0])), 6.5, 8.0, dict(st=1, sh=3.2, roof='front', pitch=40, siding=0x9A3A2E, wins=[], side_wins=True)),
@@ -3847,11 +3853,12 @@ for key, kind, (fr, fa), w_, d_, opt in SPEC:
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
 SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Bakery': (at(-14, -9, 1.2), 7.5, 7.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(-9, 9, 1.2), 8.0, 8.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
          'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0), 'Library': (at(88, -30, 2.4), 12.0, 9.0), 'IceCream': (at(91, 19, 3.6), 10.0, 9.0),
-         'TownHall': ((np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0)}
+         'TownHall': ((np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0), 'Arcade': (ARC_AT, 16.0, 12.0)}
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
     c = fr - fa * d_ / 2 + (np.array([fa[1], -fa[0]]) * .95 if k == 'Hardware' else 0); hd = d_ / 2
     if k == 'TownHall': c, hd = fr - fa * (d_ - 4.6) / 2, (d_ + 4.6) / 2   # its portico and steps stand 4.6 m out front
+    if k == 'Arcade': c, hd = fr - fa * (d_ - ARC_COURT) / 2, (d_ + ARC_COURT) / 2   # and its court
     FOOT.append((k, c, (w_ / 2 + (1.0 if k in ('Hardware', 'Post') else 0), hd), (np.array([fa[1], -fa[0]]), np.array(fa))))
     if k == 'Inn':   # the for-sale sign in the inn's front yard, by the walk
         fs = fr + fa * 2.6 + np.array([fa[1], -fa[0]]) * 4.6
@@ -4121,6 +4128,9 @@ for (lx, lz) in ((SQ[0] + 3.0, PLAZA[2] + .7), (PLAZA[0] + .7, SQ[1] - 3.0), (PL
 for ang in (35.0, 215.0):   # the cul-de-sac: two lamps on its outer walk, facing in
     c_, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang)); rr_ = LOOP_R + LOOP.half + .6
     lamp(LOOP_C[0] + rr_ * c_, LOOP_C[1] + rr_ * s_, -c_, -s_)
+for sx_ in (-1, 1):   # the arcade's court: a lamp at each side, facing in
+    lamp(ARC_AT[0][0] + sx_ * 7.7, ARC_AT[0][1] - 4.0, -sx_, 0.0)
+LATE_FOOT = ('Arcade', 'ArcadePath')   # lots added after the forest was laid out (free_at skips them)
 def free_at(px, pz, clear=2.0):
     if pdist([(px, pz)], RIVER)[0][0] < RW + 3.2 or lake_q(px, pz) < 1.35 or math.hypot(px - POOL[0], pz - POOL[1]) < POOL[2] + 2.5: return False
     if paved_sd(px, pz) < 2.0: return False
@@ -4128,6 +4138,7 @@ def free_at(px, pz, clear=2.0):
     for r in ALLR:
         if pdist([(px, pz)], r.P)[0][0] < r.half + 3.4: return False
     for (k, c, hs, ax) in FOOT:
+        if k in LATE_FOOT: continue   # tree_clear drops what stands on it: the forest elsewhere stays as it was
         q = np.array([px, pz]) - c
         if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Bakery', 'Post', 'TownHall', 'Library', 'IceCream') else 0): return False
     if abs(px - FALL_X) < 12 and -86 < pz < -78: return False   # the cliff face and the falls
@@ -4175,6 +4186,7 @@ for k in range(5200):
     kind = 'young' if (edge > 14 and not on_ridge and tr_.random() < .7) else tr_.choice((1, 2, 3, 4))
     LAYOUT['trees'].append({'kind': kind, 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3),
                             's': round(tr_.uniform(.8, 1.25) if kind != 'young' else tr_.uniform(.75, 1.05), 2), 'r': round(tr_.uniform(0, TAU_), 2)})
+FOOT.append(('ArcadePath', ARC_AT[0] + np.array([-7.5, -ARC_COURT - 2.2]), (1.3, 2.3), (np.array([1.0, 0.0]), np.array([0.0, 1.0]))))   # its path out to the Street
 for key_ in ('trees', 'maples'):
     n0 = len(LAYOUT[key_]); LAYOUT[key_] = [t for t in LAYOUT[key_] if tree_clear(t)]
     print('TREE_CLEARANCE %s: dropped %d of %d' % (key_, n0 - len(LAYOUT[key_]), n0))
