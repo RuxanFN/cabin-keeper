@@ -210,7 +210,7 @@ for sd in (-1, 1):
             out.append((sd * (w + o), (dz * bh + jit) * k - .05 * (1 - k)))
         return out
     objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13)
-                       or (sd > 0 and LEN - 20.0 < s < LEN - 3.5) or in_mouth(s, sd, 9.5)))   # the gas station's forecourt (GAS_PAD) meets the road there; side roads' mouths
+                       or (sd > 0 and LEN - 20.0 < s) or in_mouth(s, sd, 9.5)))   # the gas station's forecourt (GAS_PAD) meets the road there; side roads' mouths
 cv_, cf_ = [], []
 crng = random.Random(17)
 for s in np.arange(4, LEN - 4, 1.3):

@@ -77,6 +77,13 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"bridge_in": [Vector3(31.5, 1.7, -40.6), Vector3(41, 2.6, -41)],   # inside the covered bridge: the string lights
 	"shore": [Vector3(66, 2.6, -3), Vector3(84, 1.0, 12)],    # Shore Lane off Lake Lane, to the ice cream parlour
 	"shore_air": [Vector3(74, 40, -8), Vector3(80, 0, 12)],
+	"gas_walk": [Vector3(-14, 1.7, 3.5), Vector3(-28, 0.2, 8.0)],     # the walk across the gas station's front, its driveway ramp
+	"gas_walk_air": [Vector3(-27, 13, 17), Vector3(-29, 0, 7)],
+	"island": [Vector3(62, 2.0, 5.2), Vector3(62, 3.0, 13)],          # the cul-de-sac's planter and its giant maple
+	"island_close": [Vector3(60.2, 1.5, 9.6), Vector3(62, 0.4, 13)],
+	"po_front": [Vector3(12, 1.7, -3.2), Vector3(15.5, 0.2, -8.5)],    # the post office's forecourt (no floating snow)
+	"bridge_walk": [Vector3(25.5, 1.6, 3.0), Vector3(33, 0.6, 0.6)],
+	"town_maples": [Vector3(30, 30, 30), Vector3(45, 0, -5)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
 const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own space (build_road.py), eyes 1.7 m over the ground
@@ -161,6 +168,7 @@ const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own s
 	"lib_ceiling": ["Library", Vector3(0.0, 1.6, -1.5), Vector3(0.0, 4.8, -5.0)],
 	"hw_window": ["Hardware", Vector3(0.6, 1.6, -4.2), Vector3(-1.9, 1.4, 0.0)],
 	"hw_signs": ["Hardware", Vector3(1.2, 1.5, -0.8), Vector3(-2.2, 2.6, -2.6)],
+	"hw_calendar": ["Hardware", Vector3(0.4, 1.6, -1.8), Vector3(0.6, 1.5, -4.9)],   # the calendar clear of the pegboard
 	"hw_back": ["Hardware", Vector3(-0.2, 1.5, -1.0), Vector3(0.6, 2.0, -5.0)],
 	"hw_out": ["Hardware", Vector3(0.0, 1.7, 6.0), Vector3(0.0, 1.6, 0.0)],
 	"po_side": ["Post", Vector3(-1.2, 1.6, -1.6), Vector3(3.5, 1.6, -1.2)],

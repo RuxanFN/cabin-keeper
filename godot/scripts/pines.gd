@@ -39,6 +39,18 @@ static func dress(mesh: Mesh) -> Mesh:
 
 
 ## What to draw for tree `kind` ("Tree_pine3", "Tree_young", ...): the card pine where there is one, else `mesh` dressed.
+## build_maples.py's leaf cards (road_maples.glb), on the road and in town: lit softly through, no self-shadow.
+static func maple_leaves(src: Node) -> void:
+	for mi in src.find_children("*", "MeshInstance3D", true, false):
+		for si in mi.mesh.get_surface_count():
+			var lm := mi.mesh.surface_get_material(si) as BaseMaterial3D
+			if lm and lm.resource_name == "MapleLeaves" and not lm.disable_receive_shadows:
+				lm.disable_receive_shadows = true   # the crown's own cards would shade it nearly black
+				lm.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+				lm.backlight_enabled = true
+				lm.backlight = Color(0.55, 0.22, 0.12)   # low sun glowing through the leaves
+
+
 static func look(kind: String, mesh: Mesh) -> Mesh:
 	if not _cards.has(kind):
 		var src := CARDS.instantiate()

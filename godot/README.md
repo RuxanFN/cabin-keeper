@@ -491,3 +491,17 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
   - **Inside:** mint walls over a white dado, a checker floor and a mint beadboard counter (white top, angled ends, chrome foot rail). Five red-topped chrome stools leave a gap at the till. A red canopy over the counter carries the ICE CREAM menu board. Behind it are a stainless back wall, dipping cabinets, a soft-serve machine, shake mixers, cones and cups. The side walls have EAT MORE ICE CREAM and COLA signs.
   - **The counter sells:** a cone, a sundae or a maple shake, eaten on the spot, or a pint for the pantry.
   - **Shots:** `QA_TOWN_ONLY=ice_front,ice_air,ice_in,ice_in2,ice_in3,ice_counter,shore,shore_air`. After the town map changes, rebake the navmesh (`-- --inn --bake-town-nav`).
+- Town polish, round two (Christian, 2026-12-12):
+  - **Floating snow on forecourts:** the post office's and gas station's own concrete (`PoConcreteTex`, `GasConcreteTex`) are now `SnowTrails.BLOCKERS`, so the fine-snow ring no longer shows the ground snow under them as floating ovals.
+  - **Sidewalk corners:** faces whose kerb UVs would stretch are grouped into touching patches, and each patch takes one kerb point's frame. A corner is one even grid, not a fan of mismatched triangles.
+  - **Road paint** on `ROADS` follows the asphalt's own height (`net_z`), not the nearest centreline point's, so the line over the stone bridge's hump no longer steps and sinks. Overlapping no-passing spans are merged before drawing.
+  - **Lamps** are skipped where their spot lies on another road's asphalt (`net_sd < .45`).
+  - **The stone bridge's** walks run from the asphalt's edge (3.02), and stone end piers cover the step to the town's wider walks.
+  - **Gas station:** the town's sidewalk runs on across its whole frontage from the street's end (`gas_station.py GasWalk`), with a driveway ramp over `GAS_GAP` and kerbs that flare down to it. The road's berm now stops at the street (`build_road.py`).
+  - **Shop fixes:** the bakery bay's raised panels sink into its base (z-fighting), and the hardware store's back pegboard starts past the calendar.
+  - **The Scoop:**
+    - the awning and counter canopy slope down away from the wall
+    - the flavour board's swatches line up with their names
+    - a slatted park bin and an oak sandwich board out front
+    - four tables with red chrome chairs inside
+  - **Maples:** `Maple_grand` in `build_maples.py` (`road_maples.glb`) is an 11.6 m giant with seven limbs, a branch level more, buttress roots and a crown filled over its whole outside. It grows from a dry-stone planter on the cul-de-sac's island. Two dozen maples stand in the yards along the roads, and a clearance pass keeps every tree and maple off roads, walks and the square, a crown clear of the buildings (`tree_clear`) (`LAYOUT.maples`, `town.gd _maples`, `Pines.maple_leaves`).

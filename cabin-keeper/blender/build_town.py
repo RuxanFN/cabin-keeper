@@ -787,7 +787,7 @@ def hardware_inside(sh, x, SW, SD, H, T, WOOD, TRIM, AWN):
     INKB.out('CartonPrint', INK, sh)
     # ---- pegboard behind the counter (the back wall's right half) and on the right wall by the door, hung with tools
     PB = Mesher(); HO = Mesher()
-    pegs = (((bx1 + .2 + X1) / 2, Y1 - .012, 1.6, X1 - bx1 - .3, 1.5, 'y'), (X1 - .012, 1.4, 1.55, 1.6, 1.4, 'x'))
+    pegs = (((bx1 + .78 + X1) / 2, Y1 - .012, 1.6, X1 - bx1 - .88, 1.5, 'y'), (X1 - .012, 1.4, 1.55, 1.6, 1.4, 'x'))
     for cx, cy, cz, w_, h_, ax in pegs:
         PB.box((cx, cy, cz), (w_, .02, h_) if ax == 'y' else (.02, w_, h_))
         for i in range(int(w_ / .1)):

@@ -295,23 +295,29 @@ def _gas():
 
     # ================================================================ the forecourt
     Y_BACK = 1.0                                       # tucked under the buildings
-    def slab_patch(name, x0, x1, front):
-        """The slab over x0..x1 (local), from front(lx) back to Y_BACK: a top following slab_h, skirts down into the ground."""
-        xs = sorted(set([round(q, 3) for q in np.arange(x0, x1, .5)] + [x0, x1]))
+    def slab_patch(name, x0, x1, front, back=None, m=None, hf=None):
+        """The slab over x0..x1 (local), from front(lx) back to back(lx) (Y_BACK): a top following hf (slab_h), skirts down
+        into the ground. With m (the town's sidewalk) its UVs are the walk's 2.4 m slabs, laid from the road's edge."""
+        hf = hf or slab_h; yb = back or (lambda lx: Y_BACK)
+        xs = sorted(set([round(q, 3) for q in np.arange(x0, x1, .5 if m is None else .25)] + [x0, x1]))
         def ys_for(lx):
-            y0 = front(lx); ys = [y0 + d for d in (0, .15, .3, .45, .6, .8, 1.0, 1.2) if y0 + d < Y_BACK - .3]
+            y0, y9 = front(lx), yb(lx); ys = [y0 + d for d in (0, .15, .3, .45, .6, .8, 1.0, 1.2) if y0 + d < y9 - .3]
             t = (ys[-1] if ys else y0) + 1.0
-            while t < Y_BACK - .3: ys.append(t); t += 1.0
-            return ys + [Y_BACK]
+            while t < y9 - .3: ys.append(t); t += 1.0
+            return ys + [y9]
         ny = max(len(ys_for(q)) for q in xs)
         v, f = [], []
         for lx in xs:
-            ys = ys_for(lx); ys = ys[:-1] + [ys[-2]] * (ny - len(ys)) + [Y_BACK] if len(ys) < ny else ys   # pad (degenerate rows) to a grid
-            v += [(lx, ly, slab_h(lx, ly)) for ly in ys]
+            ys = ys_for(lx); ys = ys[:-1] + [ys[-2]] * (ny - len(ys)) + [ys[-1]] if len(ys) < ny else ys   # pad (degenerate rows) to a grid
+            v += [(lx, ly, hf(lx, ly)) for ly in ys]
         for i in range(len(xs) - 1):
             for j in range(ny - 1):
                 a_ = i * ny + j; f.append((a_, a_ + ny, a_ + ny + 1, a_ + 1))
-        top = poly(name, v, f, CONC)
+        top = poly(name, v, f, m or CONC)
+        if m is not None:   # the walk's slabs: u along the road, v out from its edge
+            uvl = top.data.uv_layers.new(name='UVMap')
+            for li, lp in enumerate(top.data.loops):
+                co = top.data.vertices[lp.vertex_index].co; uvl.data[li].uv = (-co.x / 2.4, (co.y - front(co.x)) / 2.4)
         bm = bmesh.new(); bm.from_mesh(top.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
         bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5); bm.to_mesh(top.data); bm.free()
         for p_ in top.data.polygons:
@@ -326,8 +332,32 @@ def _gas():
         skirt([v[i * ny] for i in range(nx)]); skirt([v[j] for j in range(ny)]); skirt([v[(nx - 1) * ny + j] for j in range(ny)])
         skirt([v[i * ny + ny - 1] for i in range(nx)])
         put(poly(name + 'Skirt', sv, sf, CONC), root)
-    slab_patch('GasForecourt', LX0, LX1, y_kb)                                  # GAS_GAP's width, from the road's edge
-    WALK_OUT = 0.0                                                              # no sidewalk out here: the aprons reach the road too
+    # the town's sidewalk carries on across the whole frontage from the street's end (Christian 2026-12-12), its kerb dropping
+    # to a driveway ramp over GAS_GAP where cars pull in (the ramp is slab_h's first 1.2 m), flared back up either side
+    WALK_OUT, FLARE = 2.5, .9
+    LXS, LXW = GX_ + 20.0, LX1 + .8                                             # the street's walk ends at town x -20; the pole sign's corner
+    def walk_h(lx, ly):
+        flat = .15 - LIFT
+        out_ = max(LX0 - lx, lx - LX1, 0.0)
+        if out_ >= FLARE: return flat
+        t = out_ / FLARE; t = t * t * (3 - 2 * t)
+        return min(slab_h(lx, ly), flat + .008) * (1 - t) + flat * t
+    def y_walk(lx):   # the walk's road edge: the road's, curving in over the last 3.4 m to the street's kerb at x -20 (3.2: ke's end)
+        wx = wx_(lx); t = min(max((wx + 23.4) / 3.4, 0.0), 1.0); t = t * t * (3 - 2 * t)
+        return y_kb(lx) * (1 - t) + (3.05 + .15 - GZ_) * t
+    slab_patch('GasWalk', LXS, LXW, y_walk, back=lambda q: y_walk(q) + WALK_OUT, m=WALK, hf=walk_h)
+    KV, KF = [], []                                                             # the kerb, the street's profile, sinking into the ramp's flares
+    kxs = [q for q in np.arange(LXS, LXW + .01, .25)]
+    for run in ([q for q in kxs if q <= LX0 + .01], [q for q in kxs if q >= LX1 - .01]):
+        n0 = len(KV)
+        for k, lx in enumerate(run):
+            top_ = walk_h(lx, y_walk(lx) + .2) + .02; low = top_ - .035
+            prof = [(0, -.04 - LIFT), (0, low), (.035, top_), (.2, top_), (.2, -.04 - LIFT)]
+            KV += [(lx, y_walk(lx) + py, pz) for py, pz in prof]
+            if k: n = len(KV) - 10; KF += [(n + q, n + 5 + q, n + 6 + q, n + q + 1) for q in range(4)]
+        if len(run) > 1: KF += [tuple(range(n0, n0 + 5)), tuple(range(len(KV) - 5, len(KV)))[::-1]]
+    ko = poly('GasKerb', KV, KF, CURB); bm = bmesh.new(); bm.from_mesh(ko.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(ko.data); bm.free(); put(ko, root)
+    slab_patch('GasForecourt', LX0, LX1, lambda q: y_kb(q) + WALK_OUT)         # GAS_GAP's width, behind the walk
     slab_patch('GasForecourtE', LX0 - 1.2, LX0, lambda q: y_kb(q) + WALK_OUT)   # behind the sidewalk, wider: the bay's apron
     slab_patch('GasForecourtW', LX1, LX1 + .8, lambda q: y_kb(q) + WALK_OUT)    # and the pole sign's corner
     # expansion joints: dark sealed lines across and along the slab
@@ -335,7 +365,7 @@ def _gas():
     for jy in (-7.0, -4.6, -1.8):
         for lx in np.arange(LX0 + .25, LX1 - .2, .5): J.box((lx, jy, slab_h(lx, jy) + .002), (.5, .025, .006))
     for jx in (LX0 + 2.6, -4.2, 2.0, LX1 - 1.6):   # (along y, up the slope)
-        for ly in np.arange(y_kb(jx) + 1.5, -.25, .5): J.box((jx, ly, slab_h(jx, ly) + .002), (.025, .5, .006), rot=(math.atan(.0065), 0, 0))
+        for ly in np.arange(y_kb(jx) + WALK_OUT + .1, -.25, .5): J.box((jx, ly, slab_h(jx, ly) + .002), (.025, .5, .006), rot=(math.atan(.0065), 0, 0))
     J.out('GasJoints', JOINT, root)
 
     # ================================================================ the house (main building)

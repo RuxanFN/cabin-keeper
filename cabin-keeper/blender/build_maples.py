@@ -88,17 +88,29 @@ rnd_ = nt.nodes.new('ShaderNodeMath'); rnd_.operation = 'ROUND'
 nt.links.new(tx.outputs['Color'], bsdf.inputs['Base Color']); nt.links.new(tx.outputs['Alpha'], rnd_.inputs[0]); nt.links.new(rnd_.outputs[0], bsdf.inputs['Alpha'])
 CELLUV = {('red', False): (0, .5), ('orange', False): (.5, .5), ('red', True): (0, 0), ('orange', True): (.5, 0)}
 
-def cards(o, centres, pal, seed, height):
+def cards(o, centres, pal, seed, height, dens=1.0, ck=None, shell=0):
     """The crown: leaf cards (each a bunch of leaves from the atlas) clustered round every outer branch end, turned every
     way but mostly up, the topmost ones snowy. Their normals point out from the crown's middle, so it shades as one mass."""
     rnd = random.Random(seed * 13); bm = bmesh.new()
     uvl = bm.loops.layers.uv.new('UVMap'); col = bm.loops.layers.float_color.new('Color')
     cc = sum((c for c, _ in centres), Vector()) / len(centres); top = max(c.z for c, _ in centres)
-    k = height / 6.0
-    for c, w in centres:
-        for _ in range(int(26 * w)):   # full crowns
-            p = c + Vector((max(-.8, min(.8, rnd.gauss(0, .4))), max(-.8, min(.8, rnd.gauss(0, .4))), max(-.35, min(.45, rnd.gauss(.05, .22))))) * k
+    k = ck or height / 6.0
+    # the spots: round every branch end (drawn as they're laid, so the avenue's maples keep their looks); and with `shell`,
+    # over the crown's whole outside too (an ellipsoid round the tips, its own draws), so a big crown reads as one full dome
+    spots = [(c, None) for c, w in centres for _ in range(int(26 * w * dens))]
+    if shell:
+        rs = random.Random(seed * 29)
+        lo = Vector((min(c.x for c, _ in centres), min(c.y for c, _ in centres), min(c.z for c, _ in centres)))
+        hi = Vector((max(c.x for c, _ in centres), max(c.y for c, _ in centres), max(c.z for c, _ in centres)))
+        mid, rad = (lo + hi) / 2, (hi - lo) / 2 + Vector((.5, .5, .4)) * k
+        for _ in range(shell):
+            d = Vector((rs.gauss(0, 1), rs.gauss(0, 1), abs(rs.gauss(0, 1)) * 1.2 - .25)).normalized()
+            out = Vector((d.x * rad.x, d.y * rad.y, d.z * rad.z)) * rs.uniform(.82, 1.0)
+            spots.append((mid + out, (out.normalized() + Vector((0, 0, .5))).normalized()))
+    for c, nd in spots:
+            p = c if nd is not None else c + Vector((max(-.8, min(.8, rnd.gauss(0, .4))), max(-.8, min(.8, rnd.gauss(0, .4))), max(-.35, min(.45, rnd.gauss(.05, .22))))) * k
             n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(.35, 1.6))).normalized()
+            if nd is not None: n = (n * .45 + nd).normalized()
             t1 = n.cross(Vector((0, 0, 1)) if abs(n.z) < .99 else Vector((1, 0, 0))).normalized(); t2 = n.cross(t1)
             ro = rnd.uniform(0, TAU); t1, t2 = t1 * math.cos(ro) + t2 * math.sin(ro), -t1 * math.sin(ro) + t2 * math.cos(ro)
             sz = rnd.uniform(.75, 1.05) * k
@@ -125,7 +137,7 @@ def cards(o, centres, pal, seed, height):
                 ns.append(me.corner_normals[li].vector.copy())
     me.normals_split_custom_set(ns)
 
-def maple(name, seed, height, spread, pal, limbs=4, fork_h=.36):
+def maple(name, seed, height, spread, pal, limbs=4, fork_h=.36, depth_max=4, dens=1.0, ck=None, shell=0, roots_n=0, girth=1.0, root_len=(2.6, 3.4)):
     rnd = random.Random(seed); B = Builder(seed)
     def curve(p0, d, L, up, wob, n):
         pts, p = [p0], p0.copy()
@@ -135,18 +147,22 @@ def maple(name, seed, height, spread, pal, limbs=4, fork_h=.36):
         return pts
     bark = lambda i, k: 'mgD' if (k * 3 + i) % 11 == 0 else 'mg'   # (smooth-shaded: a busy pattern shows as a checkerboard)
     # the trunk, up to where it forks: a little lean, a flared foot
-    fh = height * fork_h; n = 6; r0 = .25 * height / 6.0
+    fh = height * fork_h; n = 6; r0 = .25 * height / 6.0 * girth
     pts = [Vector((.04 * math.sin(i * .9 + seed), .04 * math.cos(i * .7 + seed), fh * i / n)) for i in range(n + 1)]
     rad = [r0 * (1 - .25 * i / n) * (1.35 if i == 0 else 1.12 if i == 1 else 1) for i in range(n + 1)]
-    tube(B, pts, rad, 8, bark, m=BARK)
+    tube(B, pts, rad, 8 if roots_n == 0 else 12, bark, m=BARK)
+    for q_ in range(roots_n):   # buttress roots: thick feet spreading out and down into the snow
+        a = q_ / roots_n * TAU + rnd.uniform(-.25, .25); L = r0 * rnd.uniform(*root_len)
+        rp = [Vector((math.cos(a) * r0 * f_, math.sin(a) * r0 * f_, h_)) for f_, h_ in ((.3, r0 * 1.6), (.9, r0 * .9), (1.0 + L / r0 * .6, r0 * .25), (1.0 + L / r0, -.12))]
+        tube(B, rp, [r0 * .55, r0 * .45, r0 * .28, r0 * .12], 6, bark, m=BARK)
     tips = []
     def grow(p, d, L, r, depth):
         q = curve(p, d, L, .06 if depth == 1 else .03, .35, 5 if depth == 1 else 3)
         rr = [r * (1 - .55 * i / (len(q) - 1)) for i in range(len(q))]
-        fr = tube(B, q, rr, (7, 5, 5, 4)[depth - 1], bark, m=BARK)
-        if depth < 4: limb_snow(B, fr, rr, (.07 if depth == 1 else .05))
-        if depth >= 3: tips.append((q[-1], 1.0 if depth == 3 else .55))   # leaves round every outer branch end
-        if depth == 4: return
+        fr = tube(B, q, rr, (8, 7, 5, 5, 4)[depth - 1 + (5 - depth_max)], bark, m=BARK)
+        if depth < depth_max: limb_snow(B, fr, rr, (.07 if depth == 1 else .05))
+        if depth >= depth_max - 1: tips.append((q[-1], 1.0 if depth == depth_max - 1 else .55))   # leaves round every outer branch end
+        if depth == depth_max: return
         for c_ in range(2 + (rnd.random() < .5)):
             t = .55 + .4 * (c_ + rnd.random() * .5) / 3
             i = min(len(q) - 2, int(t * (len(q) - 1)))
@@ -159,19 +175,22 @@ def maple(name, seed, height, spread, pal, limbs=4, fork_h=.36):
         d = Vector((math.cos(a) * spread, math.sin(a) * spread, 1.0)).normalized()
         grow(pts[-1], d, height * (.4 + .06 * rnd.random()), rad[-1] * .72, 1)
     o = B.finish(name)
-    cards(o, tips, pal, seed, height)
+    cards(o, tips, pal, seed, height, dens, ck, shell)
     return o, B
 
 roots = []
 MAPLES = [('Maple_1', lambda n: maple(n, 3, 7.2, .8, 'red', limbs=4, fork_h=.3)),
           ('Maple_2', lambda n: maple(n, 17, 6.8, .95, 'orange', limbs=5, fork_h=.28)),
-          ('Maple_3', lambda n: maple(n, 29, 6.2, .85, 'mixed', limbs=4, fork_h=.32))]
+          ('Maple_3', lambda n: maple(n, 29, 6.2, .85, 'mixed', limbs=4, fork_h=.32)),
+          # the old giant on the cul-de-sac's island in town (Christian 2026-12-12: "a really big one, super full"): seven
+          # limbs from a short, thick, root-flared trunk, a branch level more, and a crown twice as dense, its outside filled in
+          ('Maple_grand', lambda n: maple(n, 41, 11.5, 1.25, 'mixed', limbs=7, fork_h=.24, depth_max=5, dens=1.6, ck=1.35, shell=900, roots_n=6, girth=.95, root_len=(.8, 1.05)))]   # its roots stay inside the island's planter
 for i, (name, make) in enumerate(MAPLES):
     o, B = make(name + 'Mesh')
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
     top = max(v.co.z for v in o.data.vertices)
     print('%-11s %5d tris  h %.2f' % (name, tris, top))
-    assert 4.8 < top < 9.0 and tris < 20000, name
+    assert (4.8 < top < 9.0 and tris < 20000) if name != 'Maple_grand' else (9.0 < top < 15.0 and tris < 90000), name
     r = empty(name, (0, 0, 0)); roots.append(r); parent_keep(o, r)
 bpy.context.view_layer.update()
 bpy.ops.object.select_all(action='DESELECT')
@@ -208,3 +227,10 @@ if PREVIEW:
     sc.render.filepath = os.path.join(PREVIEW, 'maples.png'); bpy.ops.render.render(write_still=True)
     cam.location = (2.5, -5.5, 1.6); cam.rotation_euler = (Vector((0, 0, 3.4)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
     sc.render.filepath = os.path.join(PREVIEW, 'maple_close.png'); bpy.ops.render.render(write_still=True)
+    for rt in roots:   # the giant on its own
+        if rt.name == 'Maple_grand':
+            for o_ in roots: o_.location = (o_.location.x + 200, 0, 0) if o_ is not rt else (0, 0, 0)
+            cam.location = (0, -24, 4.5); cam.rotation_euler = (Vector((0, 0, 5.2)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+            sc.render.filepath = os.path.join(PREVIEW, 'maple_grand.png'); bpy.ops.render.render(write_still=True)
+            cam.location = (3.5, -7, 1.7); cam.rotation_euler = (Vector((0, 0, 3.0)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+            sc.render.filepath = os.path.join(PREVIEW, 'maple_grand_close.png'); bpy.ops.render.render(write_still=True)

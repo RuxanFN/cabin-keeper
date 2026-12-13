@@ -348,18 +348,37 @@ def stretched(P, U):   # a face's UVs off true scale (2.4 m a tile) by over 25%,
     s1, s2 = du.length / 2.4, dv.length / 2.4
     if min(s1, s2) < 1e-6: return True
     return not (.8 < s1 < 1.25 and .8 < s2 < 1.25) or abs(du.normalized().dot(dv.normalized())) > .25
+FUV, RIG = {}, []   # each face's UVs; faces whose kerb UVs would stretch or straddle two kerbs
 for f_ in me_.polygons:
     vs = [me_.loops[li].vertex_index for li in f_.loop_indices]; rs = {vuv[k][0] for k in vs}
-    if len(rs) > 1:   # one kerb point for the whole face
-        c = f_.center; ni = kd.find((c.x, -c.y, 0.0))[1]; uv_ = [kerb_uv(ni, me_.vertices[k].co.x, -me_.vertices[k].co.y)[1:] for k in vs]
-    else:
-        uv_ = [vuv[k][1:] for k in vs]; L2 = rlen[rs.pop()] / 2.4; us = [u for u, _ in uv_]
-        if max(us) - min(us) > L2 / 2: uv_ = [(u + L2 if u < L2 / 2 else u, v) for u, v in uv_]   # across a closed kerb's seam
-        if f_.normal.z > .5 and stretched([me_.vertices[k].co for k in vs], uv_):   # nearest kerb points jumped (the inside of a
-            c = f_.center; ni = kd.find((c.x, -c.y, 0.0))[1]   # bend, a junction): one kerb point, so the slabs keep their size
-            uv_ = [kerb_uv(ni, me_.vertices[k].co.x, -me_.vertices[k].co.y)[1:] for k in vs]
+    if len(rs) > 1: RIG.append(f_.index); continue
+    uv_ = [vuv[k][1:] for k in vs]; L2 = rlen[rs.pop()] / 2.4; us = [u for u, _ in uv_]
+    if max(us) - min(us) > L2 / 2: uv_ = [(u + L2 if u < L2 / 2 else u, v) for u, v in uv_]   # across a closed kerb's seam
+    if stretched([me_.vertices[k].co for k in vs], uv_): RIG.append(f_.index); continue
+    FUV[f_.index] = uv_
+# the rigid faces in touching patches (a bend's inside, a corner, a junction): one kerb point's frame for each whole patch,
+# so its slabs keep their size and run on unbroken (a frame per face read as a fan of mismatched triangles)
+par = {f: f for f in RIG}
+def root(f):
+    while par[f] != f: par[f] = par[par[f]]; f = par[f]
+    return f
+by_v = {}
+for f in RIG:
+    for k in me_.polygons[f].vertices: by_v.setdefault(k, []).append(f)
+for fs in by_v.values():
+    for f in fs[1:]: par[root(f)] = root(fs[0])
+patches = {}
+for f in RIG: patches.setdefault(root(f), []).append(f)
+for fs in patches.values():
+    tops = [f for f in fs if me_.polygons[f].normal.z > .5] or fs
+    A = sum(me_.polygons[f].area for f in tops) or 1.0
+    c = sum((me_.polygons[f].center * me_.polygons[f].area for f in tops), Vector()) / A
+    ni = kd.find((c.x, -c.y, 0.0))[1]
+    for f in fs: FUV[f] = [kerb_uv(ni, me_.vertices[k].co.x, -me_.vertices[k].co.y)[1:] for k in me_.polygons[f].vertices]
+for f_ in me_.polygons:
+    vs = [me_.loops[li].vertex_index for li in f_.loop_indices]
     # the outer edge's drop (z < 0, extruded from the top's boundary): v runs on down it at true scale, not squashed into 2 cm
-    for li, k, (u, v) in zip(f_.loop_indices, vs, uv_): uvl.data[li].uv = (u, v + (me_.vertices[k].co.z < 0) * .21 / 2.4)
+    for li, k, (u, v) in zip(f_.loop_indices, vs, FUV[f_.index]): uvl.data[li].uv = (u, v + (me_.vertices[k].co.z < 0) * .21 / 2.4)
 put(o, gr)
 # Main Street's centre line is drawn with every road's below (lane paint and traffic control); its old dashes' random
 # draws stay, so everything placed after keeps its looks
@@ -418,8 +437,19 @@ def slab(name, outline, top, m, uv=4.0, edge=True):
     M.out(name + 'Edge', CURB, gr)
 slab('Square', rrect(*PLAZA, n=12), .15, FLAG, edge=False)
 for k, (cx, cz, r) in DISCS.items(): slab('Round' + k, circle(cx, cz, r), .15, FLAG)
-# the cul-de-sac's island: a snowy mound inside its kerb (the young pine on it is in the layout's trees)
-put(cone('LoopIsland', LOOP_R - 3.15, LOOP_R - 3.6, .2, BL(*LOOP_C, .1), SNOW, verts=24), gr)
+# the cul-de-sac's island: a round dry-stone planter inside its kerb, heaped with snow, the old giant maple growing out of it
+# (layout maples: Maple_grand). The old flat snow cone ran out over the kerb (Christian 2026-12-12)
+IR_ = LOOP_R - LOOP.half - .22   # just inside the kerb's back
+isl = Mesher(); ir_ = _r.Random(77)
+for row, (z0, h_) in enumerate(((.0, .2), (.2, .18), (.38, .16))):
+    nb = 14; off = (row % 2) * .5
+    for k in range(nb):
+        a0, a1 = (k + off) / nb * TAU_, (k + off + .94) / nb * TAU_; am = (a0 + a1) / 2; rr_ = IR_ - .13 - row * .03
+        isl.box((LOOP_C[0] + rr_ * math.cos(am), -(LOOP_C[1] + rr_ * math.sin(am)), z0 + h_ / 2 + ir_.uniform(-.01, .01)),
+                (2 * rr_ * math.sin((a1 - a0) / 2), .26, h_ - .015), rot=(0, 0, -am + math.pi / 2))
+isl.out('LoopPlanter', STONE, gr)
+put(torus('LoopPlanterCap', IR_ - .14, .09, BL(*LOOP_C, .58), STONE2, seg=28, ring=6), gr)   # a rim of capstones, the snow heaped inside it
+put(ico('LoopIslandSnow', IR_ - .2, BL(*LOOP_C, .48), SNOW, scale=(1, 1, .3), sub=3), gr)   # a dome heaped inside the rim
 
 # ---------------------------------------------------------------- water: the river, the falls, the pool, the lake
 WATER = mat('Water', 0x2E4A5A, .08); FALLW = mat('FallsWater', 0xDDEBF2, .2); ICE = mat('Ice', 0xCFE3EE, .25)
@@ -552,9 +582,9 @@ US = np.linspace(-SB_L, SB_L, 57)
 deck_b = lambda u: arch(u) if abs(u) < 5.0 else -1.3
 prism('BridgeDeck', US, -5.15, 5.15, deck_b, lambda u: hump(u) - .04, BRIDGE_STONE, g)   # under the asphalt
 for sy in (-1, 1):
-    y0, y1 = sorted((sy * 3.2, sy * 4.7))
+    y0, y1 = sorted((sy * 3.02, sy * 4.7))   # from the asphalt's edge, its side the kerb (at 3.2 a slot of deck showed between)
     o_ = prism('BridgeWalk', US, y0, y1, lambda u: hump(u) - .05, lambda u: hump(u) + .15, WALKS, g); uvl = o_.data.uv_layers.new(name='UVMap')
-    for li, lp in enumerate(o_.data.loops): co = o_.data.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 2.4, (abs(co.y) - 3.2) / 2.4)
+    for li, lp in enumerate(o_.data.loops): co = o_.data.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 2.4, (abs(co.y) - 3.02) / 2.4)
     y0, y1 = sorted((sy * 4.7, sy * 5.15))
     prism('BridgeParapet', US, y0, y1, lambda u: hump(u) - .05, lambda u: hump(u) + 1.05, BRIDGE_STONE, g)
     y0, y1 = sorted((sy * 4.62, sy * 5.25))
@@ -567,6 +597,10 @@ for sy in (-1, 1):
         M.box((u, sy * 5.2, zz + .14 * math.sin(a)), (.34, .12, .3), rot=(0, -(math.pi / 2 - a) * (1 if u < 0 else 1), 0))
     stones(M, -SB_L, SB_L, sy * 5.18, hump(SB_L) + .15, hump(SB_L) + .95, d=.05, rows=3, seed=60 + sy)
     M.out('BridgeStones', STONE, g)
+    for u in (-SB_L - .25, SB_L + .25):   # end piers where the bridge meets the town's walks: they cover the step from its narrow walk to theirs
+        put(box('BridgePier', (.8, 1.4, 1.75), (u, sy * 5.3, .45), STONE2, bevel=.03), g)
+        put(box('BridgePierCap', (.95, 1.55, .12), (u, sy * 5.3, 1.38), STONE, bevel=.02), g)
+        put(blob('BridgePierSnow', [{'co': (u, sy * 5.3, 1.44), 'r': .12, 'size': (2.6, 4.2, .5)}], SNOW, res=.03, ratio=.5), g)
     for u in (-SB_L + .3, SB_L - .3):   # lantern posts at the four corners
         L_ = Mesher(); L_.box((u, sy * 4.92, hump(u) + 1.55), (.3, .3, .7)); L_.box((u, sy * 4.92, hump(u) + 1.93), (.38, .38, .06))
         L_.out('BridgePost', STONE2, g)
@@ -2129,7 +2163,7 @@ def bakery_bld(key, front, f, w, d, seed=1):
     x0, x1, z0, z1, BD = BAY[0], BAY[1], BAY[2], BAY[3], .55
     bcx, ww, wh, zm = (x0 + x1) / 2, x1 - x0, z1 - z0, (z0 + z1) / 2
     put(box('BayBase', (ww + .1, BD, z0 - .05), (bcx, -BD / 2, (z0 + .05) / 2), TRM), g)
-    for k in range(3): TR.box((x0 + ww * (k + .5) / 3, -BD - .01, (z0 + .1) / 2 + .02), (ww / 3 - .12, .02, z0 - .4))   # raised panels
+    for k in range(3): TR.box((x0 + ww * (k + .5) / 3, -BD - .005, (z0 + .1) / 2 + .02), (ww / 3 - .12, .03, z0 - .4))   # raised panels
     put(box('BayShelf', (ww, BD + T + .25, .04), (bcx, (T + .25 - BD) / 2, z0 + .02), OAK), g)
     GL.box((bcx, -BD + .03, zm), (ww - .1, .02, wh - .06))
     for sx in (-1, 1): GL.box((bcx + sx * (ww / 2 - .03), -BD / 2, zm), (.02, BD - .06, wh - .06))
@@ -3040,18 +3074,18 @@ def icecream_bld(key, front, f, w, d, seed=1):
     pit = math.atan2(AZ0 - AZ1, AO); L_ = math.hypot(AO, AZ0 - AZ1)
     ST = [Mesher(), Mesher()]
     for k, xx in enumerate(np.arange(-X2 - .1, X2 + .1, .4)):
-        ST[k % 2].box((xx + .2, -AO / 2, (AZ0 + AZ1) / 2), (.4, L_, .04), rot=(-pit, 0, 0))
+        ST[k % 2].box((xx + .2, -AO / 2, (AZ0 + AZ1) / 2), (.4, L_, .04), rot=(pit, 0, 0))
         ST[k % 2].box((xx + .2, -AO - .01, AZ1 - .1), (.4, .03, .2))
     ST[0].out('IceAwningRed', RED, g); ST[1].out('IceAwningWhite', WHITE, g)
     VL = Mesher()
     for xx in np.arange(-X2, X2 + .01, .2):   # scallops: little round tabs hanging off the valance
         VL.box((xx, -AO - .01, AZ1 - .22), (.12, .03, .08))
     VL.out('IceValance', RED, g)
-    put(box('IceAwningSnow', (w + .1, L_ - .15, .07), (0, -AO / 2 + .04, (AZ0 + AZ1) / 2 + .06), SNOW, rot=(-pit, 0, 0)), g)
+    put(box('IceAwningSnow', (w + .1, L_ - .15, .07), (0, -AO / 2 + .04, (AZ0 + AZ1) / 2 + .06), SNOW, rot=(pit, 0, 0)), g)
     iv_, if_ = [], []
     icicles(iv_, if_, [(x_, -AO - .02, AZ1 - .22) for x_ in np.arange(-X2, X2, .3)], r_)
     put(poly('Icicles', iv_, if_, ICE), g)
-    for sx in (-1, 1): put(box('IceAwningRod', (.04, AO, .04), (sx * (X2 - .05), -AO / 2, AZ1 - .05), CHROME, rot=(-pit, 0, 0)), g)
+    for sx in (-1, 1): put(box('IceAwningRod', (.04, AO, .04), (sx * (X2 - .05), -AO / 2, (AZ0 + AZ1) / 2 - .05), CHROME, rot=(pit, 0, 0)), g)
     put(box('IceFascia', (w + .1, .16, .75), (0, -.08, RZ + .05), RED), g)
     letters('IceName', 'THE SCOOP', 'Bungee-Regular.ttf', 1.0, .03, (0, -.17, RZ + .05), SIGN_L, g, width=5.6, height=.5)
     # ---- the roof sign: a white board on two posts, SOFT SERVE and CONES, with a giant soft-serve cone beside it
@@ -3127,7 +3161,7 @@ def icecream_bld(key, front, f, w, d, seed=1):
     for sx in (-1, 1): cyl('IceCanopyPost', .06, CH - CT, (sx * (CX + .55), CY0 + .2, (CT + CH) / 2), MINT, verts=10)
     KZ0, KZ1 = FL + 2.75, FL + 2.45   # back and front heights of the little roof
     kp = math.atan2(KZ0 - KZ1, 1.4)
-    put(box('IceCanopy', (2 * CX + 1.6, math.hypot(1.4, KZ0 - KZ1), .06), (0, CY0 + .2, (KZ0 + KZ1) / 2), RED, rot=(-kp, 0, 0)), g)
+    put(box('IceCanopy', (2 * CX + 1.6, math.hypot(1.4, KZ0 - KZ1), .06), (0, CY0 + .2, (KZ0 + KZ1) / 2), RED, rot=(kp, 0, 0)), g)
     put(box('IceCanopyTrim', (2 * CX + 1.65, .05, .12), (0, CY0 - .5, KZ1 - .04), WHITE), g)
     put(box('IceCanopyFascia', (2 * CX + 1.6, .06, CH - KZ0), (0, CY1 + .15, (KZ0 + CH) / 2), MINT), g)
     put(box('IceMenuBoard', (2.6, .05, .55), (0, CY0 - .52, KZ1 + .28), CREAMB, bevel=.01), g)
@@ -3161,9 +3195,11 @@ def icecream_bld(key, front, f, w, d, seed=1):
     for j in range(3): cyl('IceConeStack', .035, .32, (3.2 + j * .12, BKY - .1, FL + 1.06), WAFFLE, verts=10, r2=.02)
     put(box('IceFlavourBoard', (2.4, .04, .7), (-2.7, IY1 - .08, FL + 2.75), CREAMB, bevel=.01), g)
     letters('IceFlavourText', 'TODAYS FLAVOURS', 'Bungee-Regular.ttf', 1.0, .006, (-2.7, IY1 - .11, FL + 2.97), RED, g, width=2.0, height=.13)
-    for j in range(6):
-        put(box('IceFlavourDot', (.13, .02, .13), (-3.5 + (j % 3) * .8, IY1 - .11, FL + 2.72 - (j // 3) * .22), FLAV[j]), g)
-        put(box('IceFlavourLine', (.45, .015, .04), (-3.2 + (j % 3) * .8, IY1 - .11, FL + 2.72 - (j // 3) * .22), DARK), g)
+    for j in range(6):   # a swatch, then its name chalked beside it; three to a row, inside the board's edges
+        c0, zr = -3.78 + (j % 3) * .76, FL + 2.72 - (j // 3) * .24
+        put(box('IceFlavourDot', (.13, .02, .13), (c0 + .065, IY1 - .11, zr), FLAV[j]), g)
+        put(box('IceFlavourLine', (.42, .015, .035), (c0 + .4, IY1 - .11, zr + .025), DARK), g)
+        put(box('IceFlavourLine', (.3, .015, .025), (c0 + .34, IY1 - .11, zr - .035), DARK), g)
     # ---- the side walls: EAT MORE ICE CREAM, a round COLA sign, a clock
     put(box('IceEatBoard', (.04, 1.9, .6), (IX - .05, 2.6, FL + 2.2), CREAMB, bevel=.01), g)
     letters('IceEatText', 'EAT MORE', 'Bungee-Regular.ttf', 1.0, .006, (IX - .08, 2.6, FL + 2.33), mat('IceMintInk', 0x3E8E76, .5), g, width=1.6, height=.18, turn=-math.pi / 2)
@@ -3185,12 +3221,55 @@ def icecream_bld(key, front, f, w, d, seed=1):
             for sy in (-1, 1): TW.box((tx + sx * .7, ty + sy * .3, .37), (.06, .06, .9), rot=(sy * .55, 0, 0))
         TB_.out('IcePicnicTop', PT, g); TW.out('IcePicnicFrame', PB, g)
         put(blob('IcePicnicSnow', [{'co': (tx + a, ty, .78), 'r': .12, 'size': (4.0, 2.2, .4)} for a in (-.4, .4)], SNOW, res=.03, ratio=.5), g)
-    put(box('IceAboard', (.6, .04, .8), (1.6, -.9, .55), mat('IceChalk', 0x2B2E2C, .8), rot=(.18, 0, 0)), g)
-    letters('IceAboardText', 'COLD DAY', 'Bungee-Regular.ttf', 1.0, .004, (1.6, -.94, .72), WHITE, g, width=.48, height=.08)
-    letters('IceAboardText2', 'WARM PIE A LA MODE', 'Bungee-Regular.ttf', 1.0, .004, (1.6, -.96, .55), mat('IceChalkPink', 0xF2A7B8, .6), g, width=.5, height=.05)
-    cyl('IceBin', .24, .75, (-1.6, -.6, .375), RED, verts=16)
-    cyl('IceBinLid', .26, .05, (-1.6, -.6, .77), WHITE, verts=16)
-    put(blob('IceBinSnow', [{'co': (-1.6, -.6, .82), 'r': .15, 'size': (1.4, 1.4, .4)}], SNOW, res=.02, ratio=.5), g)
+    # a sandwich board: two oak frames hinged at the top, chalk panels both sides, a little chain between the legs
+    AB_x, AB_y, AB_h, AB_sp = 1.6, -.9, .9, .2
+    AF = Mesher(); CB_ = Mesher()
+    for sy in (-1, 1):
+        tilt = sy * math.atan2(AB_sp, AB_h)
+        yc = AB_y + sy * AB_sp / 2
+        for sx in (-1, 1): AF.box((AB_x + sx * .29, yc, AB_h / 2), (.04, .035, AB_h + .02), rot=(tilt, 0, 0))
+        for zz in (AB_h - .04, .14): AF.box((AB_x, yc - sy * math.sin(tilt) * 0 + sy * (AB_h / 2 - zz) * math.tan(abs(tilt)) * -1, zz), (.62, .035, .045), rot=(tilt, 0, 0))
+        CB_.box((AB_x, yc + sy * .004, AB_h / 2 + .06), (.54, .02, .62), rot=(tilt, 0, 0))
+    AF.box((AB_x, AB_y, AB_h + .015), (.6, .05, .03))
+    AF.out('IceAboardFrame', mat('IceOak', 0x9A6A40, .7), g); CB_.out('IceAboard', mat('IceChalk', 0x2B2E2C, .8), g)
+    for sx in (-1, 1): put(box('IceAboardChain', (.008, AB_sp - .04, .008), (AB_x + sx * .27, AB_y, .3), CHROME), g)
+    at_ = math.atan2(AB_sp, AB_h)
+    def chalk(name, txt, z, m, wd, ht):   # chalked on the front panel, leaning with it
+        y = AB_y - AB_sp / 2 - .018 + math.sin(at_) * (z - (AB_h / 2 + .06))
+        o = letters(name, txt, 'Bungee-Regular.ttf', 1.0, .004, (AB_x, y, z), m, g, width=wd, height=ht)
+        o.data.transform(Matrix.Translation((AB_x, y, z)) @ Matrix.Rotation(-at_, 4, 'X') @ Matrix.Translation((-AB_x, -y, -z)))
+    chalk('IceAboardText', 'COLD DAY?', .74, WHITE, .44, .08)
+    chalk('IceAboardText2', 'WARM PIE', .6, mat('IceChalkPink', 0xF2A7B8, .6), .38, .07)
+    chalk('IceAboardText3', 'A LA MODE  4', .47, mat('IceChalkMint', 0x9ED8A8, .6), .42, .06)
+    # a park bin: a ring of red-painted slats round a steel liner on a ring foot, a domed lid with a swing flap
+    BX_, BY_ = -1.6, -.6
+    BS_ = Mesher()
+    for k in range(14):
+        a = k * TAU_ / 14
+        BS_.box((BX_ + .25 * math.cos(a), BY_ + .25 * math.sin(a), .47), (.075, .03, .78), rot=(0, 0, a + math.pi / 2))
+    BS_.out('IceBinSlats', RED, g)
+    for zz in (.16, .78): put(torus('IceBinBand', .265, .018, (BX_, BY_, zz), DARK, seg=24, ring=4), g)
+    cyl('IceBinLiner', .22, .8, (BX_, BY_, .48), STEEL, verts=20)
+    cyl('IceBinFoot', .2, .08, (BX_, BY_, .04), DARK, verts=20)
+    put(ico('IceBinLid', .29, (BX_, BY_, .88), DARK, scale=(1, 1, .38), sub=2), g)
+    put(box('IceBinFlap', (.22, .04, .14), (BX_, BY_ - .25, .9), STEEL, rot=(.5, 0, 0)), g)
+    put(blob('IceBinSnow', [{'co': (BX_, BY_, .98), 'r': .14, 'size': (1.5, 1.5, .35)}], SNOW, res=.02, ratio=.5), g)
+    # ---- tables inside, by the front windows: round white tops on chrome pedestals, red-seated chrome chairs
+    for tx, ty in ((-2.9, 1.7), (2.9, 1.7), (-2.9, 3.2), (2.9, 3.2)):
+        cyl('IceTableFoot', .26, .03, (tx, ty, FL + .015), CHROME, verts=20)
+        cyl('IceTablePost', .035, .7, (tx, ty, FL + .38), CHROME, verts=10)
+        cyl('IceTableTop', .38, .04, (tx, ty, FL + .75), WHITE, verts=28)
+        put(torus('IceTableEdge', .38, .018, (tx, ty, FL + .75), CHROME, seg=28, ring=4), g)
+        cyl('IceNapkinPot', .04, .09, (tx + .1, ty, FL + .815), CHROME, verts=10)
+        for side in (-1, 1):
+            cx_, cy_c = tx + side * .62, ty
+            for (lx, ly) in ((-.17, -.17), (.17, -.17), (-.17, .17), (.17, .17)):
+                cyl('IceChairLeg', .014, .44, (cx_ + lx, cy_c + ly, FL + .22), CHROME, verts=6)
+            cyl('IceChairSeat', .22, .07, (cx_, cy_c, FL + .47), RED, verts=20)
+            put(torus('IceChairPiping', .22, .012, (cx_, cy_c, FL + .47), CHROME, seg=20, ring=4), g)
+            bx_ = cx_ + side * .2
+            for ly in (-.15, .15): cyl('IceChairBackPost', .013, .42, (bx_, cy_c + ly, FL + .72), CHROME, verts=6)
+            put(box('IceChairBack', (.05, .36, .16), (bx_ + side * .01, cy_c, FL + .86), RED, bevel=.02), g)
     # ---- textures, then one mesh; the door on its hinge (shop.gd swings ShopDoor)
     print('ICECREAM_TEXTURED', weather(g, 0.0, 'Ice'), 'materials')
     join_children(g, 'IceMesh')
@@ -3326,7 +3405,9 @@ def ribbon(v, f, r, s0, s1, lat, hw, dz=.005):
         q = []
         for u in (u0, u1):
             p, T, N, i = at_s(r, u)
-            for l in (lat - hw, lat + hw): q.append(BL(*(p + N * l), road_z(r, i, l) + dz))
+            for l in (lat - hw, lat + hw):
+                x_, z_ = p + N * l   # the asphalt's own height (net_z), not the nearest centreline point's: that stepped over the bridge's hump
+                q.append(BL(x_, z_, (float(net_z(x_, z_, net_sd(x_, z_))) if r in ROADS else road_z(r, i, l)) + dz))
         n = len(v); v += [q[0], q[1], q[3], q[2]]; f.append((n, n + 1, n + 2, n + 3))
 def major_half(R, p): return float(st_ke(p[0])) if R is STREET else R.half
 def mouth(r, end, R):
@@ -3382,8 +3463,12 @@ for r in ROADS:
     while t + 1.4 < L_ - (0 if r.closed else .5):
         if not inside(t, bl) and not inside(t + 1.4, bl) and not inside(t, so, .6) and not inside(t + 1.4, so, .6): ribbon(YV, YF, r, t, t + 1.4, 0, .055)
         t += 2.9
-    for a_, b_ in so:
-        a_, b_ = max(min(a_, b_), 0 if not r.closed else min(a_, b_)), min(max(a_, b_), L_ if not r.closed else max(a_, b_))
+    mg = []   # overlapping no-passing spans merged: each drawn alone crossed the other's lines (the bridge's and the junction's)
+    for a_, b_ in sorted((min(a_, b_), max(a_, b_)) for a_, b_ in so):
+        if mg and a_ <= mg[-1][1]: mg[-1][1] = max(mg[-1][1], b_)
+        else: mg.append([a_, b_])
+    for a_, b_ in mg:
+        a_, b_ = max(a_, 0 if not r.closed else a_), min(b_, L_ if not r.closed else b_)
         for k in range(int(math.ceil((b_ - a_) / 2.0))):   # cut where a blank (a junction box) falls inside
             u0, u1 = a_ + k * 2.0, min(b_, a_ + (k + 1) * 2.0)
             if inside((u0 + u1) / 2, bl): continue
@@ -3497,9 +3582,10 @@ for r in ROADS:
     side = 1
     for i in range(6, len(r.P) - 3, 15):
         pw = r.P[i] + r.N[i] * side * (r.half + 1.4)   # on a sidewalk, not where another road comes in
-        cl = (r.closed and side == r.inner) or walk_ok(pw[0], pw[1]) <= 0 or net_sd(pw[0], pw[1]) < .3
+        p = r.P[i] + r.N[i] * side * (r.half + .6)
+        cl = (r.closed and side == r.inner) or walk_ok(pw[0], pw[1]) <= 0 or net_sd(pw[0], pw[1]) < .3 or net_sd(p[0], p[1]) < .45   # not out on another road's asphalt
         if not cl:
-            p = r.P[i] + r.N[i] * side * (r.half + .6); f = -r.N[i] * side; lamp(p[0], p[1], f[0], f[1])
+            f = -r.N[i] * side; lamp(p[0], p[1], f[0], f[1])
         side = -side
 for (lx, lz) in ((SQ[0] + 3.0, PLAZA[2] + .7), (PLAZA[0] + .7, SQ[1] - 3.0), (PLAZA[1] - .7, SQ[1] - 1.5), (SQ[0], PLAZA[3] - .7)):
     lamp(lx, lz, SQ[0] - lx, SQ[1] - lz)
@@ -3517,6 +3603,36 @@ def free_at(px, pz, clear=2.0):
         if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Bakery', 'Post', 'townhall', 'Library', 'IceCream') else 0): return False
     if abs(px - FALL_X) < 12 and -86 < pz < -78: return False   # the cliff face and the falls
     return True
+# clearance (Christian 2026-12-13: no trees clipping into buildings or on the walks and roads): drop any tree or maple whose
+# trunk stands on asphalt, a sidewalk or the paved square, or whose crown would reach into a building
+CROWN = {'young': 1.1, 1: 1.9, 2: 1.9, 3: 1.7, 4: 1.7, 'Maple_1': 3.3, 'Maple_2': 3.6, 'Maple_3': 3.2}
+def foot_d(px, pz):   # distance to the nearest building footprint (0 inside)
+    best = 1e9
+    for (k, c, hs, ax) in FOOT:
+        q = np.array([px, pz]) - c
+        best = min(best, math.hypot(max(abs(q @ ax[0]) - hs[0], 0), max(abs(q @ ax[1]) - hs[1], 0)))
+    return best
+def tree_clear(t):
+    px, pz = t['x'], t['z']
+    if t['kind'] == 'Maple_grand': return True   # in its planter, the cul-de-sac round it
+    if float(net_sd(px, pz)) < NET_WALK + .5 or float(paved_sd(px, pz)) < .6: return False      # off the roads, walks and square
+    if -21 < px < 21 and abs(pz) < float(st_ke(px)) + 3.2: return False                         # the street's own walks
+    return foot_d(px, pz) > CROWN.get(t['kind'], 2.0) * float(t['s']) + .3
+# maples (build_maples.py, road_maples.glb; town.gd plants them): the old giant on the cul-de-sac's island, and maples
+# all through Maplewood Falls, in the yards behind the walks along every road (Christian 2026-12-12)
+LAYOUT['maples'] = [{'kind': 'Maple_grand', 'x': LOOP_C[0], 'z': LOOP_C[1], 'y': .45, 's': 1.0, 'r': 2.2, 'trunk': .75}]
+mr_ = _r.Random(23)
+for k in range(20000):
+    if len(LAYOUT['maples']) >= 32: break
+    px, pz = mr_.uniform(TB[0] + 5, TB[1] - 5), mr_.uniform(max(TB[2] + 5, -80), TB[3] - 5)
+    if px < -14 and abs(pz) < 18: continue   # the view up the street from the road stays clear, as for the pines
+    near = min(float(pdist([(px, pz)], r.P)[0][0]) - r.half for r in ROADS)
+    if not 3.6 < near < 12.0 or not free_at(px, pz, 1.2): continue   # in town, by a road, clear of houses
+    if any(math.hypot(px - t['x'], pz - t['z']) < 8.5 for t in LAYOUT['maples']): continue
+    t_ = {'kind': 'Maple_%d' % mr_.choice((1, 2, 3)), 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3),
+          's': round(mr_.uniform(.8, 1.0), 2), 'r': round(mr_.uniform(0, TAU_), 2), 'trunk': .3}
+    if tree_clear(t_): LAYOUT['maples'].append(t_)
+print('TOWN_MAPLES', len(LAYOUT['maples']))
 tr_ = _r.Random(11)
 for k in range(5200):
     px, pz = tr_.uniform(TB[0] + .5, TB[1] - .5), tr_.uniform(TB[2] + .5, TB[3] - .5)
@@ -3526,10 +3642,14 @@ for k in range(5200):
     if px < -14 and abs(pz) < 18: p_keep = 0   # keep the view up the street from the road clear
     if tr_.random() > p_keep or not free_at(px, pz, 1.6): continue
     if any(math.hypot(px - t['x'], pz - t['z']) < (3.4 if t['kind'] != 'young' else 2.2) for t in LAYOUT['trees']): continue
+    if any(math.hypot(px - t['x'], pz - t['z']) < 4.0 for t in LAYOUT['maples']): continue   # under a maple's crown
     kind = 'young' if (edge > 14 and not on_ridge and tr_.random() < .7) else tr_.choice((1, 2, 3, 4))
     LAYOUT['trees'].append({'kind': kind, 'x': round(px, 2), 'z': round(pz, 2), 'y': round(float(ground_h(px, pz)) - .05, 3),
                             's': round(tr_.uniform(.8, 1.25) if kind != 'young' else tr_.uniform(.75, 1.05), 2), 'r': round(tr_.uniform(0, TAU_), 2)})
-LAYOUT['trees'].append({'kind': 'young', 'x': LOOP_C[0], 'z': LOOP_C[1], 'y': .2, 's': .7, 'r': 1.3})   # on the cul-de-sac's island
+for key_ in ('trees', 'maples'):
+    n0 = len(LAYOUT[key_]); LAYOUT[key_] = [t for t in LAYOUT[key_] if tree_clear(t)]
+    print('TREE_CLEARANCE %s: dropped %d of %d' % (key_, n0 - len(LAYOUT[key_]), n0))
+assert all(tree_clear(t) for k_ in ('trees', 'maples') for t in LAYOUT[k_])
 # invisible walls round the town (the terrain past its edge has no collider), open where the road comes in
 for (cx_, cz_, sx_, sz_) in ((TB[0] - .5, (TB[2] - 7) / 2, 1, (-7 - TB[2])), (TB[0] - .5, (TB[3] + 15) / 2, 1, TB[3] - 15),
                              (TB[1] + .5, (TB[2] + TB[3]) / 2, 1, TB[3] - TB[2]), ((TB[0] + TB[1]) / 2, TB[2] - .5, TB[1] - TB[0], 1),

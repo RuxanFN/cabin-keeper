@@ -420,14 +420,7 @@ func _scatter_scenery() -> void:
 		_multi(look, birch_src, "Tree_snowbirch%d" % (k + 1), bk[k], true)
 	birch_src.free()
 	var maple_src := MAPLES.instantiate()   # build_maples.py: the avenue into Maplewood Falls, a trunk each for the car to hit
-	for mi in maple_src.find_children("*", "MeshInstance3D", true, false):   # leaf cards: lit softly through, no self-shadow
-		for si in mi.mesh.get_surface_count():
-			var lm := mi.mesh.surface_get_material(si) as BaseMaterial3D
-			if lm and lm.resource_name == "MapleLeaves" and not lm.disable_receive_shadows:
-				lm.disable_receive_shadows = true   # the crown's own cards would shade it nearly black
-				lm.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-				lm.backlight_enabled = true
-				lm.backlight = Color(0.55, 0.22, 0.12)   # low sun glowing through the leaves
+	Pines.maple_leaves(maple_src)
 	for kind in maples:
 		_multi(look, maple_src, kind, maples[kind], true)
 		for xf: Transform3D in maples[kind]:
