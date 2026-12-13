@@ -407,6 +407,9 @@ SPECS = {
     'HallDoor': (paint, dict(col=0x2E4A3E, under=0x8A7A66, seed=194, chips=0.006, grime=.3, rough=.5), .6, 1.0),
     'HallGold': (metal, dict(col=0xC9A04A, seed=195, rust=0.02), .8, .8),
     'HallStep': (concrete, dict(seed=196, col=0xCFC8B8), 1.0, 1.2),
+    'HallMarbleWhite': (concrete, dict(seed=197, col=0xE6E1D6), .7, .7),
+    'HallMarbleBlack': (concrete, dict(seed=198, col=0x34302E), .7, .7),
+    'HallCork': (concrete, dict(seed=199, col=0xB08A5A), .5, .5),
     'LibSash': (paint, dict(col=0x3A2E26, under=0x8A7A66, seed=180, chips=0.008, grime=.3), .6, 1.0),
 }
 

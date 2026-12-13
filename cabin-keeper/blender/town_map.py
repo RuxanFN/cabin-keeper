@@ -2755,6 +2755,17 @@ def grocery_bld(key, front, f, w, d, seed=1):
     empty('ShopLight', (GRO_X, 2.8, CH - .5), root); empty('Shopkeeper', (GRO_X + .4, 6.4, FL), root)
     return g
 
+def rects(u0, u1, z0, z1, holes):
+    """The pieces of a wall from u0 to u1 and z0 to z1 left round rectangular holes (u0, u1, z0, z1)."""
+    hs = sorted(h for h in holes if h[1] > u0 and h[0] < u1 and h[3] > z0 and h[2] < z1); out = []
+    us = [u0] + [c for h in hs for c in (max(h[0], u0), min(h[1], u1))] + [u1]
+    for a_, b_ in zip(us[0::2], us[1::2]):
+        if b_ - a_ > 1e-3: out.append((a_, b_, z0, z1))
+    for h in hs:
+        a_, b_ = max(h[0], u0), min(h[1], u1)
+        if h[2] - z0 > 1e-3: out.append((a_, b_, z0, h[2]))
+        if z1 - h[3] > 1e-3: out.append((a_, b_, h[3], z1))
+    return out
 LIB_X = 400   # its model's spot in the blend (Town_library, shop_library.tscn)
 def library_bld(key, front, f, w, d, seed=1):
     """The town library, walk-in like the shops: a stone hall under a slate gable, a portico of four cream columns with
@@ -2785,17 +2796,6 @@ def library_bld(key, front, f, w, d, seed=1):
     DR = (-.85, .85, FL, FL + 2.6); FAN = (DR[0], DR[1], FL + 2.7, FL + 3.3)
     FRONT = [(-5.1, -3.7) + WZ, (DR[0], DR[1], FL, FAN[3]), (3.7, 5.1) + WZ]
     SIDE = [(1.6, 2.9) + WZ, (5.4, 6.7) + WZ]
-    def rects(u0, u1, z0, z1, holes):
-        """The pieces of a wall from u0 to u1 and z0 to z1 left round rectangular holes (u0, u1, z0, z1)."""
-        hs = sorted(h for h in holes if h[1] > u0 and h[0] < u1 and h[3] > z0 and h[2] < z1); out = []
-        us = [u0] + [c for h in hs for c in (max(h[0], u0), min(h[1], u1))] + [u1]
-        for a_, b_ in zip(us[0::2], us[1::2]):
-            if b_ - a_ > 1e-3: out.append((a_, b_, z0, z1))
-        for h in hs:
-            a_, b_ = max(h[0], u0), min(h[1], u1)
-            if h[2] - z0 > 1e-3: out.append((a_, b_, z0, h[2]))
-            if z1 - h[3] > 1e-3: out.append((a_, b_, h[3], z1))
-        return out
     def fbox(M, face, u0, u1, z0, z1, n0, n1, rot=None):
         """A box on a wall: u along the wall, n across it (front/back: u = x, n = y; left/right: u = y, n = x)."""
         c = ((u0 + u1) / 2, (n0 + n1) / 2, (z0 + z1) / 2); s = (abs(u1 - u0), abs(n1 - n0), z1 - z0)
@@ -3060,16 +3060,268 @@ def library_bld(key, front, f, w, d, seed=1):
     empty('ShopLight', (LIB_X, 3.5, CH - .5), root); empty('Shopkeeper', (LIB_X, 7.6, FL), root)
     return g
 
+def hall_inside(g, w, d, X2, T, FL, gz, GW, GH, DW, DH, FW, SW, r_):
+    """The town hall's lobby (Christian, 2026-12-13): a black and white marble floor with a red runner to the clerk's
+    window, oak wainscot under cream plaster, a white coffered ceiling with two brass chandeliers. At the back the town
+    clerk's counter with a brass grille, a bell and the ledger, pigeonholes of files behind it, the town seal and
+    MAPLEWOOD FALLS over them, a flag either side. Down the walls: portraits of old mayors, a notice board, a grandfather
+    clock, radiators under the windows. The founding charter in a glass case, a visitors' book on a lectern, benches by
+    the door, potted firs, and a decorated tree in the corner."""
+    OAK, OAKD, PLAS = mat('LibOak', 0x7A5232, .6), mat('LibOakDark', 0x4A3020, .6), mat('LibPlaster', 0xE8DFC8, .85)
+    RUG, RUGB, WHT = mat('LibRug', 0x8E2A26, .9), mat('LibRugBorder', 0xC9A86A, .9), mat('HallWhite', 0xF1ECE0, .7)
+    MW, MK = mat('HallMarbleWhite', 0xE6E1D6, .3), mat('HallMarbleBlack', 0x34302E, .3)
+    GOLD, BRASS = metal('HallGold', 0xC9A04A, .3), metal('LibBrass', 0xC9A04A, .3)
+    PAPER, PARCH, CORK = mat('LibPaper', 0xF2ECDC, .8), mat('HallParchment', 0xE6D3A4, .85), mat('HallCork', 0xB08A5A, .9)
+    INK, RAD, POT = mat('HallInk', 0x2A2622, .6), mat('HallRadiator', 0xCFC6B4, .5), mat('HallPot', 0x9A5A3A, .8)
+    GLASS, FLAME = mat('ClearGlass', 0xCFE3EA, .05), glow('HallCandle', 0xFFD9A0, 2.4, .2)
+    IX, IY0, IY1 = X2 - T, T, d - T
+    CH, WTOP = FL + 3.75, FL + 1.0
+    FH = [(u - GW / 2, u + GW / 2, gz, gz + GH) for u in FW] + [(-DW / 2, DW / 2, FL, FL + DH)]
+    SH = [(u - GW / 2, u + GW / 2, gz, gz + GH) for u in SW]
+    def fb(M, face, u0, u1, z0, z1, n0, n1, rot=None):
+        """A box on a wall: u along it, n across (front/back: u = x, n = y; the sides -1/1: u = y, n = x)."""
+        c = ((u0 + u1) / 2, (n0 + n1) / 2, (z0 + z1) / 2); sz = (abs(u1 - u0), abs(n1 - n0), z1 - z0)
+        if face in ('front', 'back'): M.box(c, sz, rot)
+        else: M.box((c[1], c[0], c[2]), (sz[1], sz[0], sz[2]), rot)
+    def wall(M, face, u0, u1, z0, z1, n0, n1, holes):
+        for a_, b_, c_, e_ in rects(u0, u1, z0, z1, holes): fb(M, face, a_, b_, c_, e_, n0, n1)
+    FACES = (('front', -IX, IX, IY0, 1, FH), ('back', -IX, IX, IY1, -1, []), (-1, IY0, IY1, -IX, 1, SH), (1, IY0, IY1, IX, -1, SH))
+    # ---- the walls: plaster, wainscot with raised fields, rails, skirting, a crown; casings, linings and window boards
+    PLM, WSM, RLM, TRM = Mesher(), Mesher(), Mesher(), Mesher()
+    for face, u0, u1, n, s_, holes in FACES:
+        wall(PLM, face, u0, u1, WTOP, CH, n, n + s_ * .015, holes)
+        wall(WSM, face, u0, u1, FL, WTOP, n, n + s_ * .03, holes)
+        wall(RLM, face, u0, u1, WTOP - .03, WTOP + .04, n, n + s_ * .06, holes)
+        wall(RLM, face, u0, u1, FL, FL + .16, n, n + s_ * .05, holes)
+        fb(RLM, face, u0, u1, CH - .16, CH, n, n + s_ * .12); fb(RLM, face, u0, u1, CH - .24, CH - .16, n, n + s_ * .06)
+        for a_, b_, c_, e_ in rects(u0, u1, FL + .24, WTOP - .1, holes):
+            k = max(1, round((b_ - a_) / .7))
+            for i in range(k):
+                pa, pb = a_ + (b_ - a_) * i / k + .07, a_ + (b_ - a_) * (i + 1) / k - .07
+                if pb - pa > .15: fb(WSM, face, pa, pb, c_, e_, n, n + s_ * .045)
+        for (a_, b_, c_, e_) in holes:
+            door = c_ <= FL + 1e-3; o = n - s_ * T   # o: the wall's outer face
+            cl = .16 if door else .12                 # the door's casing stands clear of its swinging leaf
+            fb(TRM, face, a_ - cl, a_ - cl + .12, c_ if door else c_ - .06, e_ + .12, n, n + s_ * .04)
+            fb(TRM, face, b_ + cl - .12, b_ + cl, c_ if door else c_ - .06, e_ + .12, n, n + s_ * .04)
+            fb(TRM, face, a_ - cl - .04, b_ + cl + .04, e_ + .12, e_ + .22, n, n + s_ * .06)
+            if door: continue
+            fb(TRM, face, a_, a_ + .03, c_, e_, o, n); fb(TRM, face, b_ - .03, b_, c_, e_, o, n); fb(TRM, face, a_, b_, e_ - .03, e_, o, n)
+            fb(TRM, face, a_ - .08, b_ + .08, c_ - .03, c_ + .02, o + s_ * .05, n + s_ * .1)
+    PLM.out('HallPlaster', PLAS, g); WSM.out('HallWainscot', OAKD, g); RLM.out('HallRails', OAK, g); TRM.out('HallCasings', WHT, g)
+    # ---- the floor: marble in a checker centred on the door, a red runner to the clerk's window
+    FWm, FKm = Mesher(), Mesher(); TS = .7
+    for i in range(-10, 11):
+        for j in range(0, 16):
+            x0_, x1_ = max((i - .5) * TS, -IX), min((i + .5) * TS, IX); y0_, y1_ = IY0 + j * TS, min(IY0 + (j + 1) * TS, IY1)
+            if x1_ - x0_ > .01 and y1_ - y0_ > .01:
+                (FWm if (i + j) % 2 else FKm).box(((x0_ + x1_) / 2, (y0_ + y1_) / 2, FL + .01), (x1_ - x0_ - .004, y1_ - y0_ - .004, .02))
+    put(box('HallFloorGrout', (2 * IX, IY1 - IY0, .016), (0, d / 2, FL + .008), mat('HallGrout', 0x8A857C, .8)), g)
+    FWm.out('HallFloorWhite', MW, g); FKm.out('HallFloorBlack', MK, g)
+    RY0, RY1 = IY0 + .25, 7.75
+    put(box('HallRunner', (1.5, RY1 - RY0, .012), (0, (RY0 + RY1) / 2, FL + .026), RUG), g)
+    RB = Mesher()
+    for sx in (-1, 1): RB.box((sx * .66, (RY0 + RY1) / 2, FL + .028), (.07, RY1 - RY0 - .1, .012))
+    for y_ in (RY0 + .08, RY1 - .08): RB.box((0, y_, FL + .028), (1.39, .07, .012))
+    RB.out('HallRunnerBorder', RUGB, g)
+    # ---- the ceiling: plaster in white coffers, two brass chandeliers of candles
+    put(box('HallCeiling', (2 * IX, IY1 - IY0, .04), (0, d / 2, CH + .02), PLAS), g)
+    CF = Mesher()
+    for x_ in (-4.4, -2.2, 0.0, 2.2, 4.4): CF.box((x_, d / 2, CH - .1), (.18, IY1 - IY0, .2))
+    for y_ in np.arange(IY0 + 2.08, IY1 - .5, 2.08): CF.box((0, y_, CH - .1), (2 * IX, .18, .2))
+    CF.out('HallCoffers', WHT, g)
+    for cy in (3.4, 6.5):
+        zc = CH - 1.2
+        put(box('HallChain', (.02, .02, CH - .2 - zc), (0, cy, (CH - .2 + zc) / 2), BRASS), g)
+        put(lathe_('HallChandelier', [(0, -.28), (.06, -.24), (.11, -.12), (.08, -.02), (.13, .04), (.05, .16), (.03, .32), (0, .34)], BRASS, seg=16, at=(0, cy, zc)), g)
+        for k in range(8):
+            a = k * TAU_ / 8; ax, ay = math.cos(a), math.sin(a)
+            put(box('HallChandelierArm', (.5, .025, .025), (ax * .3, cy + ay * .3, zc - .02), BRASS, rot=(0, 0, a)), g)
+            put(lathe_('HallCandleCup', [(0, 0), (.06, .02), (.05, .06), (0, .06)], BRASS, seg=10, at=(ax * .55, cy + ay * .55, zc - .03)), g)
+            put(cone('HallCandleStick', .02, .02, .14, (ax * .55, cy + ay * .55, zc + .1), WHT, verts=8), g)
+            put(ico('HallFlame', .035, (ax * .55, cy + ay * .55, zc + .2), FLAME, scale=(1, 1, 1.7), sub=1), g)
+    # ---- the clerk's counter: panelled oak, a brass grille open at the window, the bell, the ledger, stamps and papers
+    CX0, CX1, CY0, CY1, CTOP = -2.6, 2.6, 8.0, 8.7, FL + 1.05
+    put(box('HallCounter', (CX1 - CX0, CY1 - CY0, CTOP - FL), (0, (CY0 + CY1) / 2, (FL + CTOP) / 2), OAK), g)
+    put(box('HallCounterTop', (CX1 - CX0 + .12, CY1 - CY0 + .12, .06), (0, (CY0 + CY1) / 2, CTOP + .03), OAKD, bevel=.01), g)
+    CP = Mesher()
+    for x_ in np.linspace(CX0 + .45, CX1 - .45, 6): CP.box((x_, CY0 - .015, FL + .55), (.66, .03, .66))
+    CP.box((0, CY0 - .02, FL + .07), (CX1 - CX0, .04, .14))
+    CP.out('HallCounterPanels', OAKD, g)
+    GR = Mesher(); gy = CY1 - .12; gz0, gz1 = CTOP + .06, CTOP + .9
+    for x_ in (CX0 + .04, -.5, .5, CX1 - .04): GR.box((x_, gy, (gz0 + gz1) / 2), (.05, .05, gz1 - gz0))
+    GR.box((0, gy, gz1), (CX1 - CX0, .06, .05)); GR.box((0, gy, gz0 + .3), (CX1 - CX0, .03, .02)); GR.box((0, gy, gz1 - .12), (1.0, .03, .03))
+    for x_ in np.arange(CX0 + .14, CX1 - .1, .1):
+        if abs(x_) > .56: GR.box((x_, gy, (gz0 + gz1) / 2), (.012, .012, gz1 - gz0))
+    GR.out('HallGrille', BRASS, g)
+    put(box('ClerkBoard', (1.3, .04, .22), (0, gy, gz1 + .16), OAKD, bevel=.01), g)
+    letters('ClerkText', 'TOWN CLERK', 'Ultra-Regular.ttf', 1.0, .006, (0, gy - .025, gz1 + .16), GOLD, g, width=1.1, height=.13)
+    ez = CTOP + .06
+    put(ico('ClerkBell', .06, (.28, CY0 + .2, ez + .03), BRASS, scale=(1, 1, .6), sub=2), g)
+    put(cone('ClerkBellBase', .065, .065, .015, (.28, CY0 + .2, ez + .008), OAKD, verts=12), g)
+    put(box('LedgerCover', (.44, .31, .01), (-.18, CY0 + .3, ez + .005), mat('HallLedger', 0x5A2A22, .7)), g)
+    LG = Mesher()
+    for s_ in (-1, 1):
+        put(box('LedgerPage', (.2, .28, .012), (-.18 + s_ * .105, CY0 + .3, ez + .016), PAPER, rot=(0, -s_ * .05, 0)), g)
+        for k in range(7): LG.box((-.18 + s_ * .105, CY0 + .19 + k * .033, ez + .024), (.15, .006, .002))
+    LG.out('LedgerLines', INK, g)
+    put(cone('Inkwell', .035, .03, .06, (.05, CY0 + .42, ez + .03), INK, verts=10), g)
+    put(box('Pen', (.008, .16, .008), (.1, CY0 + .32, ez + .006), OAKD, rot=(0, 0, .5)), g)
+    put(box('StampRack', (.36, .1, .03), (-1.55, CY0 + .3, ez + .015), OAKD), g)
+    for k in range(4):
+        put(cone('Stamp', .018, .018, .1, (-1.68 + k * .09, CY0 + .3, ez + .08), OAKD, verts=8), g)
+        put(ico('StampKnob', .025, (-1.68 + k * .09, CY0 + .3, ez + .14), mat('HallStampKnob', 0x8E2A26, .5), sub=1), g)
+    for k in range(5): put(box('ClerkPapers', (.21, .29, .012), (1.6 + r_.uniform(-.03, .03), CY0 + .3, ez + .006 + k * .013), PAPER if k % 2 else PARCH, rot=(0, 0, r_.uniform(-.12, .12))), g)
+    # ---- pigeonholes of files behind the counter, drawers below; the seal and the town's name over them
+    PX0, PX1, PY0, PZ1 = -2.3, 2.3, IY1 - .42, FL + 2.3
+    PH, PA, PB, PL = Mesher(), Mesher(), Mesher(), Mesher()
+    PH.box((0, IY1 - .01, (FL + PZ1) / 2), (PX1 - PX0, .02, PZ1 - FL))
+    PH.box((0, (PY0 + IY1) / 2, FL + .42), (PX1 - PX0, IY1 - PY0, .84))
+    for i in range(6):
+        dx_ = PX0 + (i + .5) * (PX1 - PX0) / 6
+        for zz in (FL + .22, FL + .62):
+            PH.box((dx_, PY0 - .01, zz), ((PX1 - PX0) / 6 - .05, .02, .34)); PL.box((dx_, PY0 - .035, zz), (.14, .03, .03))
+    ncol, nrow, zr0 = 10, 5, FL + .9; cw = (PX1 - PX0) / ncol; rh = (PZ1 - .08 - zr0) / nrow
+    for i in range(ncol + 1): PH.box((PX0 + i * cw, (PY0 + IY1) / 2, (zr0 + PZ1 - .08) / 2), (.025, IY1 - PY0, PZ1 - .08 - zr0))
+    for j in range(nrow + 1): PH.box((0, (PY0 + IY1) / 2, zr0 + j * rh), (PX1 - PX0, IY1 - PY0, .025))
+    PH.box((0, (PY0 + IY1) / 2 - .02, PZ1 - .04), (PX1 - PX0 + .1, IY1 - PY0 + .06, .08))
+    for i in range(ncol):
+        for j in range(nrow):
+            if r_.random() < .2: continue
+            h_ = r_.uniform(.05, rh * .65); cx_ = PX0 + (i + .5) * cw
+            (PA if r_.random() < .6 else PB).box((cx_ + r_.uniform(-.02, .02), PY0 + .2, zr0 + .013 + h_ / 2), (cw * r_.uniform(.55, .8), .3, h_))
+    PH.out('HallPigeonholes', OAK, g); PA.out('HallFiles', PAPER, g); PB.out('HallFilesOld', PARCH, g); PL.out('HallDrawerPulls', BRASS, g)
+    sz_ = FL + 2.72
+    put(cone('HallSeal', .32, .32, .04, (0, IY1 - .04, sz_), OAKD, verts=28, rot=(math.pi / 2, 0, 0)), g)
+    put(torus('HallSealRim', .31, .022, (0, IY1 - .065, sz_), GOLD, rot=(math.pi / 2, 0, 0), seg=28, ring=4), g)
+    for a, L in ((90, .15), (32, .12), (148, .12), (-18, .07), (198, .07)):   # a gilt maple leaf: five lobes and a stem
+        ar = math.radians(a)
+        put(ico('SealLeaf', .05, (L * .6 * math.cos(ar), IY1 - .07, sz_ + .03 + L * .6 * math.sin(ar)), GOLD, scale=(.75, .3, L / .05), rot=(0, math.pi / 2 - ar, 0), sub=1), g)
+    put(box('SealStem', (.02, .02, .12), (0, IY1 - .07, sz_ - .07), GOLD), g)
+    put(box('HallNameBoard', (3.9, .05, .4), (0, IY1 - .03, FL + 3.22), OAKD, bevel=.01), g)
+    letters('HallNameInside', 'MAPLEWOOD FALLS', 'Ultra-Regular.ttf', 1.0, .008, (0, IY1 - .06, FL + 3.22), GOLD, g, width=3.5, height=.24)
+    # ---- a flag in a brass stand either side of the counter, its cloth hanging in folds
+    for sx, col, mk in ((-1, 0x2F5E3E, 0xC0392B), (1, 0x2E4A7A, 0xEFE3C8)):
+        fx, fy = sx * 3.3, 9.6
+        put(lathe_('FlagStand', [(.22, 0), (.22, .05), (.14, .1), (.06, .2), (.04, .3), (0, .3)], BRASS, seg=16, at=(fx, fy, FL)), g)
+        put(cone('FlagStaff', .022, .018, 2.6, (fx, fy, FL + 1.55), OAKD, verts=8), g)
+        put(ico('FlagStaffBall', .05, (fx, fy, FL + 2.9), GOLD, sub=1), g)
+        FM = Mesher()
+        for k in range(3):
+            FM.box((fx - sx * (.16 + k * .22), fy + (.03 if k % 2 else -.03), FL + 2.25), (.23, .02, 1.05), rot=(0, 0, .3 if k % 2 else -.3))
+        FM.out('HallFlagCloth', mat('HallFlag%06X' % col, col, .8), g)
+        put(box('HallFlagMark', (.18, .025, .18), (fx - sx * .38, fy - .045, FL + 2.3), mat('HallFlagMark%06X' % mk, mk, .7), rot=(0, math.pi / 4, 0)), g)
+        put(box('HallFlagFringe', (.68, .03, .04), (fx - sx * .38, fy, FL + 1.71), GOLD), g)
+    # ---- a grandfather clock on the right wall
+    ccx, ccy = IX - .2, 5.52
+    for (z0_, z1_, sy_, sx_) in ((FL, FL + .5, .56, .36), (FL + .5, FL + 1.55, .42, .3), (FL + 1.55, FL + 2.15, .54, .36), (FL + 2.15, FL + 2.3, .6, .4)):
+        put(box('ClockCase', (sx_, sy_, z1_ - z0_), (ccx, ccy, (z0_ + z1_) / 2), OAKD, bevel=.01), g)
+    put(cone('ClockDial', .2, .2, .02, (ccx - .19, ccy, FL + 1.85), PAPER, verts=24, rot=(0, math.pi / 2, 0)), g)
+    put(torus('ClockDialRim', .2, .018, (ccx - .2, ccy, FL + 1.85), BRASS, rot=(0, math.pi / 2, 0), seg=24, ring=4), g)
+    CK = Mesher()
+    for k in range(12):
+        a = k * TAU_ / 12; CK.box((ccx - .203, ccy + .16 * math.cos(a), FL + 1.85 + .16 * math.sin(a)), (.004, .02, .02))
+    CK.box((ccx - .206, ccy - .05, FL + 1.85 + .04), (.004, .018, .12), rot=(.9, 0, 0)); CK.box((ccx - .208, ccy + .04, FL + 1.85 + .06), (.004, .014, .15), rot=(-.6, 0, 0))
+    CK.out('ClockMarks', INK, g)
+    put(box('ClockWindow', (.01, .2, .62), (ccx - .155, ccy, FL + 1.05), GLASS), g)
+    put(box('ClockRod', (.01, .01, .45), (ccx - .1, ccy, FL + 1.12), BRASS), g)
+    put(cone('ClockBob', .08, .08, .02, (ccx - .1, ccy, FL + .86), BRASS, verts=16, rot=(0, math.pi / 2, 0)), g)
+    # ---- the notice board on the left wall: cork in an oak frame, notes and their pins
+    nbx, nby, nbz = -IX, 5.52, FL + 1.78
+    put(box('NoticeFrame', (.05, 1.4, .95), (nbx + .025, nby, nbz), OAK, bevel=.01), g)
+    put(box('NoticeCork', (.03, 1.28, .83), (nbx + .045, nby, nbz), CORK), g)
+    NOTE_C = (PAPER, mat('HallNoteYellow', 0xF4E7A0, .8), mat('HallNoteBlue', 0xC9DDEA, .8), mat('HallNotePink', 0xF2C9C4, .8))
+    NL, PN = Mesher(), Mesher()
+    for (u_, z_, nw, nh) in ((-.42, .2, .26, .3), (-.1, .24, .22, .24), (.25, .22, .3, .2), (.48, .14, .18, .26), (-.45, -.18, .22, .2), (-.14, -.12, .26, .3), (.2, -.16, .22, .24), (.47, -.2, .2, .18)):
+        put(box('Note', (.005, nw, nh), (nbx + .063, nby + u_, nbz + z_), NOTE_C[int((u_ + 1) * 7 + z_ * 3) % 4]), g)
+        PN.box((nbx + .07, nby + u_, nbz + z_ + nh / 2 - .03), (.016, .016, .016))
+        for k in range(max(2, int(nh / .05) - 1)): NL.box((nbx + .067, nby + u_ - .01 * (k % 2), nbz + z_ + nh / 2 - .07 - k * .04), (.002, nw * (.75 if k % 3 else .5), .007))
+    NL.out('NoticeLines', INK, g); PN.out('NoticePins', mat('HallPin', 0xC0392B, .4), g)
+    put(box('NoticePlate', (.02, .4, .08), (nbx + .06, nby, nbz + .53), BRASS), g)
+    # ---- portraits of old mayors in gilt frames, two on each wall
+    SITTERS = ((0x2E2A28, 0xE2B08A, 0x9A9A96), (0x3E2B23, 0xC88A64, 0x2A1A14), (0x2E3A4A, 0xF0C8A8, 0xB0623A), (0x4A3A30, 0xD8A07A, 0xE6E0D2))
+    for k, (sx, py) in enumerate(((-1, 3.17), (-1, 7.87), (1, 3.17), (1, 7.87))):
+        coat, skin, hair = SITTERS[k]; x0 = sx * IX; inn = -sx; pz = FL + 2.0
+        FR = Mesher()
+        FR.box((x0 + inn * .03, py, pz + .48), (.06, .82, .08)); FR.box((x0 + inn * .03, py, pz - .48), (.06, .82, .08))
+        FR.box((x0 + inn * .03, py - .37, pz), (.06, .08, 1.04)); FR.box((x0 + inn * .03, py + .37, pz), (.06, .08, 1.04))
+        FR.out('PortraitFrame', GOLD, g)
+        put(box('PortraitCanvas', (.02, .66, .88), (x0 + inn * .02, py, pz), mat('HallCanvas', 0x2E3A32, .9)), g)
+        put(ico('PortraitGlow', .3, (x0 + inn * .031, py, pz + .05), mat('HallCanvasLight', 0x5A6A52, .9), scale=(.03, .9, 1.2), sub=2), g)
+        put(ico('PortraitCoat', .26, (x0 + inn * .04, py, pz - .3), mat('HallCoat%06X' % coat, coat, .8), scale=(.12, 1.1, .7), sub=2), g)
+        put(box('PortraitCollar', (.01, .1, .1), (x0 + inn * .05, py, pz - .12), PAPER, rot=(math.pi / 4, 0, 0)), g)
+        put(ico('PortraitFace', .11, (x0 + inn * .045, py, pz + .04), mat('HallSkin%06X' % skin, skin, .8), scale=(.2, .85, 1.1), sub=2), g)
+        put(ico('PortraitHair', .12, (x0 + inn * .04, py, pz + .1), mat('HallHair%06X' % hair, hair, .8), scale=(.18, .9, .8), sub=2), g)
+        put(box('PortraitPlate', (.02, .22, .05), (x0 + inn * .05, py, pz - .4), BRASS), g)
+    # ---- radiators under the side windows
+    RM = Mesher()
+    for sx in (-1, 1):
+        for u_ in (SW[0], SW[2]):
+            xr = sx * (IX - .1)
+            for k in range(16): RM.box((xr, u_ - .45 + k * .06, FL + .4), (.12, .035, .5))
+            for zz in (FL + .16, FL + .64): RM.box((xr, u_, zz), (.1, .96, .04))
+            for dy in (-.4, .4): RM.box((xr, u_ + dy, FL + .07), (.06, .06, .14))
+    RM.out('HallRadiators', RAD, g)
+    # ---- benches either side of the door, facing in
+    BN = Mesher()
+    for sx in (-1, 1):
+        bx_, by_ = sx * 1.85, IY0 + .32
+        BN.box((bx_, by_ + .02, FL + .45), (1.5, .42, .05)); BN.box((bx_, by_ - .19, FL + .78), (1.5, .05, .52), rot=(-.1, 0, 0))
+        for e in (-1, 1):
+            BN.box((bx_ + e * .73, by_, FL + .35), (.05, .46, .7)); BN.box((bx_ + e * .73, by_ + .02, FL + .7), (.08, .5, .04))
+        BN.box((bx_, by_ + .15, FL + .15), (1.4, .04, .1))
+    BN.out('HallBenches', OAK, g)
+    # ---- the founding charter in a glass case, the visitors' book on a lectern
+    tx_, ty_ = -2.3, 4.7
+    put(box('CharterTable', (.9, .6, .05), (tx_, ty_, FL + .86), OAKD, bevel=.01), g)
+    for a_ in (-1, 1):
+        for b_ in (-1, 1): put(box('CharterLeg', (.05, .05, .84), (tx_ + a_ * .4, ty_ + b_ * .25, FL + .42), OAKD), g)
+    put(box('CharterApron', (.82, .52, .1), (tx_, ty_, FL + .78), OAKD), g)
+    put(box('CharterCloth', (.8, .5, .01), (tx_, ty_, FL + .893), mat('HallVelvet', 0x5A1E22, .9)), g)
+    put(box('Charter', (.5, .38, .004), (tx_, ty_, FL + .9), PARCH, rot=(0, 0, .06)), g)
+    CL = Mesher()
+    for k in range(9): CL.box((tx_ + .01 * math.sin(.06), ty_ + .14 - k * .03, FL + .903), (.38 - (.16 if k == 0 else 0), .006, .002), rot=(0, 0, .06))
+    CL.out('CharterLines', INK, g)
+    put(cone('CharterSeal', .035, .035, .01, (tx_ + .15, ty_ - .13, FL + .905), mat('HallWax', 0xA02A22, .5), verts=12), g)
+    put(box('CharterCase', (.82, .52, .22), (tx_, ty_, FL + 1.0), GLASS), g)
+    for a_ in (-1, 1):
+        for b_ in (-1, 1): put(box('CharterCaseEdge', (.02, .02, .22), (tx_ + a_ * .41, ty_ + b_ * .26, FL + 1.0), BRASS), g)
+    lx_, ly_, lt = 2.1, 2.9, -.35
+    put(lathe_('LecternFoot', [(.26, 0), (.26, .04), (.08, .1), (0, .1)], OAKD, seg=16, at=(lx_, ly_, FL)), g)
+    put(box('LecternPost', (.1, .1, .96), (lx_, ly_, FL + .56), OAKD), g)
+    put(box('LecternTop', (.46, .38, .04), (lx_, ly_, FL + 1.08), OAKD, rot=(0, lt, 0)), g)
+    nx_, nz_ = math.sin(lt), math.cos(lt)
+    for s_ in (-1, 1): put(box('VisitorsPage', (.3, .18, .012), (lx_ + nx_ * .03, ly_ + s_ * .093, FL + 1.08 + nz_ * .03), PAPER, rot=(0, lt, 0)), g)
+    put(box('VisitorsCover', (.33, .39, .01), (lx_ + nx_ * .022, ly_, FL + 1.08 + nz_ * .022), mat('HallLedger', 0x5A2A22, .7), rot=(0, lt, 0)), g)
+    put(box('Quill', (.005, .2, .03), (lx_ + .12, ly_ + .05, FL + 1.18), PAPER, rot=(.4, lt, .3)), g)
+    # ---- potted firs by the door, and a decorated tree in the back corner with gifts under it
+    for sx in (-1, 1):
+        put(lathe_('HallPot', [(.18, 0), (.24, .4), (.27, .42), (.27, .47), (0, .47)], POT, seg=16, at=(sx * 6.15, .85, FL)), g)
+        shrub(g, sx * 6.15, .85, FL + .78, r=.3, name='HallPotFir')
+    tcx, tcy = -5.5, 9.6
+    put(lathe_('TreeTub', [(.3, 0), (.34, .32), (.36, .34), (0, .34)], mat('HallTub', 0x8E2A26, .7), seg=16, at=(tcx, tcy, FL)), g)
+    put(cone('TreeTrunk', .06, .06, .3, (tcx, tcy, FL + .45), OAKD, verts=8), g)
+    TIERS = ((.95, .9, .5), (.78, .8, .95), (.6, .75, 1.4), (.42, .7, 1.85), (.24, .55, 2.25))
+    for r1, h, z in TIERS: put(cone('HallTree', r1, .02, h, (tcx, tcy, FL + z + h / 2), EVER, verts=12), g)
+    BAUB = (metal('HallBaubleRed', 0xB8322B, .25), GOLD, metal('HallBaubleBlue', 0x2E4A7A, .25))
+    for k in range(30):
+        r1, h, z = TIERS[k % 5]; t = r_.uniform(.15, .8); a = r_.uniform(0, TAU_); rr = r1 * (1 - t) + .03
+        put(ico('Bauble', .045, (tcx + rr * math.cos(a), tcy + rr * math.sin(a), FL + z + h * t), BAUB[k % 3], sub=1), g)
+    put(ico('TreeStar', .1, (tcx, tcy, FL + 2.88), GOLD, scale=(1, .35, 1), sub=1), g)
+    for (gx_, gy_, gs, gc) in ((-.55, -.55, .3, 0x8E2A26), (.45, -.6, .24, 0x2F5E3E), (-.1, -.85, .2, 0xC9A86A)):
+        put(box('Gift', (gs, gs, gs * .8), (tcx + gx_, tcy + gy_, FL + gs * .4), mat('HallGift%06X' % gc, gc, .7)), g)
+        put(box('GiftRibbon', (gs + .01, .04, gs * .8 + .01), (tcx + gx_, tcy + gy_, FL + gs * .4), GOLD), g)
+        put(box('GiftRibbon', (.04, gs + .01, gs * .8 + .01), (tcx + gx_, tcy + gy_, FL + gs * .4), GOLD), g)
 def townhall_bld(key, front, f, w, d, seed=1):
     """The town hall on the square's north side (Christian, 2026-12-13, from his photos of a courthouse and a small town
-    hall): outside only. A two-storey hall of old red brick on a white limestone base; a portico of six tall fluted
+    hall), walk-in like the shops (shop_townhall.tscn). A two-storey hall of old red brick on a white limestone base; a portico of six tall fluted
     columns with leafy capitals across the middle, carrying a white entablature with TOWN HALL in gilt letters and a
     pediment with a round window in its brick; a balcony with an iron railing behind the columns; tall windows in white
     surrounds (round-headed below, keystones above), brick pilasters, a dentilled cornice right round, a slate hip roof,
     and on its ridge a white clock cupola with a lit belfry under a gilt dome. Wide stone steps between cheek walls with
     urns, lanterns either side of a green double door under a fanlight, a wreath, a flagpole, snow on every ledge."""
     r_ = _r.Random(seed)
-    g = frame('Bld_' + key, bd)
+    g = empty('HallBody', (0, 0, 0))
     BR, LIME, WHT = mat('HallBrick', 0x8E3A2C, .9), mat('HallLimestone', 0xE4DDCD, .85), mat('HallWhite', 0xF1ECE0, .7)
     SLATE, DOORM, GOLD = mat('HallSlate', 0x4A505A, .85), mat('HallDoor', 0x2E4A3E, .55), metal('HallGold', 0xC9A04A, .3)
     STEP, IRON = mat('HallStep', 0xCFC8B8, .9), mat('LanternIron', 0x2A2826, .5)
@@ -3078,14 +3330,16 @@ def townhall_bld(key, front, f, w, d, seed=1):
     X2 = w / 2; FL = .9; Z1 = FL + 3.9; E0 = FL + 6.5; RZ = FL + 7.5; CT = RZ + .15   # floor, string course, entablature, eaves, cornice top
     PX, PD = 4.6, 2.8                                            # the portico's half width and depth (out from the wall, -y)
     CY = -PD + .5; CXS = (-4.1, -2.46, -.82, .82, 2.46, 4.1)     # the columns' line and their x
-    W_, T_, S_, GL, GD, IR, SNOWM = (Mesher() for _ in range(7))  # brick, white trim, limestone, lit and dark glass, iron, ledge snow
+    W_, T_, S_, GL, GD, IR, SNOWM, GC = (Mesher() for _ in range(8))  # brick, white trim, limestone, lit and dark glass, iron, ledge snow, clear glass
+    T = .3; DW, DH = 1.7, 2.9                                    # the walls' thickness; the double door
     def box_(M, c, s, rot=None): M.box(c, s, rot)
     # ---- the brick body on a limestone base, pilasters, a string course and the entablature right round
-    box_(W_, (0, d / 2, (FL + RZ) / 2), (w, d, RZ - FL))
     box_(S_, (0, d / 2, (FL - .4) / 2), (w + .16, d + .16, FL + .4))
     for yy in (-.09, d + .09): stones(S_, -X2 - .08, X2 + .08, yy, -.3, FL, d=.04, rows=3, seed=seed + int(yy))
     for sx in (-1, 1): stones(S_, -.08, d + .08, sx * (X2 + .09), -.3, FL, d=.04, axis='y', rows=3, seed=seed + 5 + sx)
-    box_(T_, (0, d / 2, FL + .06), (w + .26, d + .26, .12))      # the water table on the base
+    for a_, b_ in ((-X2 - .13, -DW / 2 - .3), (DW / 2 + .3, X2 + .13)): box_(T_, ((a_ + b_) / 2, -.065, FL + .06), (b_ - a_, .13, .12))   # the water table, open at the door
+    box_(T_, (0, d + .065, FL + .06), (w + .26, .13, .12))
+    for sx in (-1, 1): box_(T_, (sx * (X2 + .065), d / 2, FL + .06), (.13, d, .12))
     for sx in (-1, 1):                                            # corner pilasters, and two down each side
         for yy in (0.0, d):
             box_(W_, (sx * (X2 - .3), yy + (-.05 if yy == 0 else .05), (FL + E0) / 2), (.7, .22, E0 - FL))
@@ -3099,8 +3353,8 @@ def townhall_bld(key, front, f, w, d, seed=1):
             for yy in (-.36, d + .36): box_(T_, (t, yy, RZ - .16), (.12, .12, .14))
         for t in np.arange(-.25, d + .3, .26): box_(T_, (sx * (X2 + .36), t, RZ - .16), (.12, .12, .14))
     # ---- windows: glass, white surrounds, muntins, sills; round heads on the ground floor, keystones above
-    def window(face, u, zb, ww, wh, arched, lit=None):
-        lit = r_.random() < .75 if lit is None else lit; G = GL if lit else GD
+    def window(face, u, zb, ww, wh, arched, lit=None, clear=False):
+        lit = r_.random() < .75 if lit is None else lit; G = GC if clear else GL if lit else GD   # clear: real glass, a hole behind it
         if face in ('front', 'back'):
             yo = 0.0 if face == 'front' else d; sg = -1 if face == 'front' else 1
             P = lambda a, b, z: (u + a, yo + sg * b, z); S = lambda sa, sb, sz: (sa, sb, sz)
@@ -3127,26 +3381,26 @@ def townhall_bld(key, front, f, w, d, seed=1):
         return hole_top
     GW, GH, UW, UH = 1.0, 2.4, 1.0, 1.9
     gz, uz = FL + .7, Z1 + .5
-    for u in (-5.6, -3.28, 3.28, 5.6): window('front', u, gz, GW, GH, True)
+    FW, SW = (-5.6, -3.28, 3.28, 5.6), (2.0, 4.35, 6.7, 9.05)   # the ground floor's real windows: front and each side
+    for u in FW: window('front', u, gz, GW, GH, True, True, True)
     for u in (-5.6, -3.28, -1.64, 0.0, 1.64, 3.28, 5.6): window('front', u, uz, UW, UH, False)
     for sx in (-1, 1):
-        for u in (2.0, 4.35, 6.7, 9.05): window(sx, u, gz, GW, GH, True); window(sx, u, uz, UW, UH, False)
+        for u in SW: window(sx, u, gz, GW, GH, True, True, True); window(sx, u, uz, UW, UH, False)
     for u in (-4.5, -1.5, 1.5, 4.5): window('back', u, gz, GW, GH, False); window('back', u, uz, UW, UH, False)
     # ---- the door: a green double door with raised panels under a lit fanlight, in a white surround with a cornice
-    DW, DH = 1.7, 2.9
-    put(box('HallDoor', (DW, .1, DH), (0, -.04, FL + DH / 2), DOORM, bevel=.01), g)
+    LW = DW / 2 - .01
+    put(box('HallDoor', (LW, .08, DH - .01), (DW / 4, .06, FL + DH / 2), DOORM, bevel=.01), g)   # the fixed right leaf
     PN = Mesher()
-    for sx in (-1, 1):
-        for zc_, hh in ((.55, .7), (1.75, 1.3)): PN.box((sx * DW / 4, -.1, FL + zc_), (DW / 2 - .3, .04, hh))
+    for zc_, hh in ((.55, .7), (1.75, 1.3)):
+        for yy in (.0, .12): PN.box((DW / 4, yy, FL + zc_), (LW - .3, .04, hh))
     PN.out('HallDoorPanels', DOORM, g)
-    put(box('HallDoorSplit', (.04, .12, DH), (0, -.05, FL + DH / 2), IRON), g)
-    for sx in (-1, 1): put(ico('HallKnob', .04, (sx * .12, -.14, FL + 1.1), GOLD), g)
+    put(ico('HallKnob', .04, (.12, -.02, FL + 1.1), GOLD), g)
     pts = [(.85 * math.cos(math.pi * k / 16), .85 * math.sin(math.pi * k / 16)) for k in range(17)]
     put(poly('HallFan', [(0, -.03, FL + DH + .05)] + [(x_, -.03, FL + DH + .05 + z_) for x_, z_ in pts], [tuple([0] + list(range(17, 0, -1)))], FAN), g)
     for k in range(5): a = math.pi * (k + 1) / 6; box_(T_, (.4 * math.cos(a), -.05, FL + DH + .05 + .4 * math.sin(a)), (.03, .03, .8), (0, -(a - math.pi / 2), 0))
     for sx in (-1, 1): box_(T_, (sx * (DW / 2 + .2), -.08, FL + (DH + .9) / 2), (.3, .16, DH + .9))
     box_(T_, (0, -.1, FL + DH + 1.0), (DW + .9, .2, .22)); box_(T_, (0, -.14, FL + DH + 1.15), (DW + 1.1, .28, .1))
-    wreath(g, 0, -.18, FL + 2.0, r=.26)
+    wreath(g, DW / 4, -.04, FL + 2.0, r=.24)   # on the fixed leaf, so it stays put when the other swings
     for sx in (-1, 1): lantern(g, sx * 1.45, -.02, FL + 2.3)
     # ---- the portico: a limestone deck, steps between cheek walls, six fluted columns, the entablature and pediment
     box_(S_, (0, -PD / 2, (FL - .4) / 2), (2 * PX + .3, PD, FL + .4))
@@ -3259,16 +3513,31 @@ def townhall_bld(key, front, f, w, d, seed=1):
     put(blob('Drift', [{'co': (sx * (X2 + .35), d * t, 0), 'r': .3, 'size': (1.2, 2.8, .5)} for sx in (-1, 1) for t in (.25, .7)]
              + [{'co': (sx * (PX + 1.4 + k * 1.3), -.35, 0), 'r': .3, 'size': (1.4, 1.0, .45)} for sx in (-1, 1) for k in range(2)], SNOW, res=.07, ratio=.4), g)
     for sx in (-1, 1): shrub(g, sx * (PX + 1.2), -.7, .25, r=.36); shrub(g, sx * (X2 - .6), -.7, .25, r=.32)
-    for M_, m_, n_ in ((W_, BR, 'HallBrickWork'), (T_, WHT, 'HallTrim'), (S_, LIME, 'HallLimestone'), (GL, WLIT, 'Glass'), (GD, WDARK, 'GlassDark'), (IR, IRON, 'HallRail'), (SNOWM, SNOW, 'LedgeSnow')):
+    # the brick walls, hollow now: openings for the door and the ground floor's real windows (the back's stay blind, behind the clerk)
+    FH = [(u - GW / 2, u + GW / 2, gz, gz + GH) for u in FW] + [(-DW / 2, DW / 2, FL, FL + DH)]
+    SH_ = [(u - GW / 2, u + GW / 2, gz, gz + GH) for u in SW]
+    for a_, b_, c_, e_ in rects(-X2, X2, FL, RZ, FH): box_(W_, ((a_ + b_) / 2, T / 2, (c_ + e_) / 2), (b_ - a_, T, e_ - c_))
+    box_(W_, (0, d - T / 2, (FL + RZ) / 2), (w, T, RZ - FL))
+    for sx in (-1, 1):
+        for a_, b_, c_, e_ in rects(T, d - T, FL, RZ, SH_): box_(W_, (sx * (X2 - T / 2), (a_ + b_) / 2, (c_ + e_) / 2), (T, b_ - a_, e_ - c_))
+    for M_, m_, n_ in ((W_, BR, 'HallBrickWork'), (T_, WHT, 'HallTrim'), (S_, LIME, 'HallLimestone'), (GL, WLIT, 'Glass'), (GD, WDARK, 'GlassDark'), (IR, IRON, 'HallRail'), (SNOWM, SNOW, 'LedgeSnow'),
+                       (GC, mat('ClearGlass', 0xCFE3EA, .05), 'HallWindowGlass')):   # ClearGlass: shop.gd makes it see-through
         if M_.v: M_.out(n_, m_, g)
+    hall_inside(g, w, d, X2, T, FL, gz, GW, GH, DW, DH, FW, SW, r_)
     print('TOWNHALL_TEXTURED', weather(g, 0.0, 'Hall'), 'materials')
-    join_children(g, 'Bld_' + key + 'Mesh')
-    place(g, front[0], front[1], yaw_to(*f), .12)
-    c = front - f * d / 2; LAYOUT['buildings'].append({'key': key, 'x': round(float(c[0]), 3), 'z': round(float(c[1]), 3), 'yaw': round(yaw_to(*f), 4),
-                                                       'w': w, 'd': d, 'h': round(CT + rise, 2)})
-    cp = front - f * (d - PD - NS * SD) / 2   # the footprint with its portico and steps, for the overlap and tree checks
-    FOOT.append((key, cp, (w / 2, (d + PD + NS * SD) / 2), (np.array([f[1], -f[0]]), np.array(f))))
+    join_children(g, 'HallMesh')
+    root = item('Town_townhall', TH_X); g.location = (TH_X, 0, 0); parent_keep(g, root)
+    L0 = TH_X - DW / 2 + .005
+    dp = empty('ShopDoor', (L0, .06, FL), root)   # the left leaf, hinged at its left edge (DoorSwing swings it inward)
+    DL = Mesher()
+    DL.box((L0 + LW / 2, .06, FL + DH / 2), (LW, .08, DH - .01))
+    for zc_, hh in ((.55, .7), (1.75, 1.3)):
+        for yy in (.0, .12): DL.box((L0 + LW / 2, yy, FL + zc_), (LW - .3, .04, hh))
+    DL.out('DoorLeaf', DOORM, dp)
+    for yy in (-.02, .14): put(ico('DoorKnob', .04, (L0 + LW - .12, yy, FL + 1.1), GOLD), dp)
+    print('TOWNHALL_DOOR_TEXTURED', weather(dp, TH_X, 'Hall'), 'materials')
     return g
+TH_X = 480   # the town hall's model's spot in the blend (Town_townhall, shop_townhall.tscn)
 ICE_X = 440   # its model's spot in the blend (Town_icecream, shop_icecream.tscn)
 def icecream_bld(key, front, f, w, d, seed=1):
     """The ice cream parlour on Shore Lane (Christian, 2026-12-12, from his photos of a roadside freeze stand and a
@@ -3577,10 +3846,13 @@ for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
 # the shops and the inn keep their own models and scenes (town.gd moves them here); their footprints count too
 SHOPS = {'Diner': (at(8, 9, 2.5), 12.0, 7.0), 'Cafe': (at(-6, -9, 1.2), 7.0, 8.0), 'Bakery': (at(-14, -9, 1.2), 7.5, 7.0), 'Post': (at(15.5, -9, 2.2), 7.0, 6.0), 'Grocery': (at(-9, 9, 1.2), 8.0, 8.0), 'Hardware': (at(23.55, -7, .8), 6.0, 5.0),
-         'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0), 'Library': (at(88, -30, 2.4), 12.0, 9.0), 'IceCream': (at(91, 19, 3.6), 10.0, 9.0)}
+         'Records': ((np.array([RING_B[0] - 5.9, -19.6]), np.array([1.0, 0.0])), 6.0, 5.0), 'Inn': (at(89.5, -8, 3.8), 12.0, 9.0), 'Library': (at(88, -30, 2.4), 12.0, 9.0), 'IceCream': (at(91, 19, 3.6), 10.0, 9.0),
+         'TownHall': ((np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0)}
 for k, ((fr, fa), w_, d_) in SHOPS.items():
     LAYOUT['place'][k] = {'x': round(float(fr[0]), 3), 'z': round(float(fr[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
-    c = fr - fa * d_ / 2 + (np.array([fa[1], -fa[0]]) * .95 if k == 'Hardware' else 0); FOOT.append((k, c, (w_ / 2 + (1.0 if k in ('Hardware', 'Post') else 0), d_ / 2), (np.array([fa[1], -fa[0]]), np.array(fa))))
+    c = fr - fa * d_ / 2 + (np.array([fa[1], -fa[0]]) * .95 if k == 'Hardware' else 0); hd = d_ / 2
+    if k == 'TownHall': c, hd = fr - fa * (d_ - 4.6) / 2, (d_ + 4.6) / 2   # its portico and steps stand 4.6 m out front
+    FOOT.append((k, c, (w_ / 2 + (1.0 if k in ('Hardware', 'Post') else 0), hd), (np.array([fa[1], -fa[0]]), np.array(fa))))
     if k == 'Inn':   # the for-sale sign in the inn's front yard, by the walk
         fs = fr + fa * 2.6 + np.array([fa[1], -fa[0]]) * 4.6
         LAYOUT['place']['ForSale'] = {'x': round(float(fs[0]), 3), 'z': round(float(fs[1]), 3), 'yaw': round(yaw_to(*fa), 4), 'y': .12}
@@ -3600,7 +3872,7 @@ def seg_near(p, r):   # nearest point on road r's centreline (between its points
     A, B = r.P[:-1], r.P[1:]; AB = B - A
     t = np.clip(((p - A) * AB).sum(1) / np.maximum((AB * AB).sum(1), 1e-9), 0, 1); Q = A + AB * t[:, None]
     k = int(np.argmin(((Q - p) ** 2).sum(1))); return Q[k], k
-PARK_AT = [(f, fa, w) for k, ((f, fa), w, _) in SHOPS.items() if k != 'Inn'] + [(f, fa, w) for key, kind, (f, fa), w, d, o in SPEC if key in ('cafe', 'bakery')]
+PARK_AT = [(f, fa, w) for k, ((f, fa), w, _) in SHOPS.items() if k not in ('Inn', 'TownHall')] + [(f, fa, w) for key, kind, (f, fa), w, d, o in SPEC if key in ('cafe', 'bakery')]
 for fr, fa, w in PARK_AT:
     # the road the front door faces (Christian: the coffee house and post office lost their stalls to Maple Lane's nearest point)
     best = None
@@ -3857,7 +4129,7 @@ def free_at(px, pz, clear=2.0):
         if pdist([(px, pz)], r.P)[0][0] < r.half + 3.4: return False
     for (k, c, hs, ax) in FOOT:
         q = np.array([px, pz]) - c
-        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Bakery', 'Post', 'townhall', 'Library', 'IceCream') else 0): return False
+        if abs(q @ ax[0]) < hs[0] + clear and abs(q @ ax[1]) < hs[1] + clear + (2.5 if k in ('Cafe', 'Bakery', 'Post', 'TownHall', 'Library', 'IceCream') else 0): return False
     if abs(px - FALL_X) < 12 and -86 < pz < -78: return False   # the cliff face and the falls
     return True
 # clearance (Christian 2026-12-13: no trees clipping into buildings or on the walks and roads): drop any tree or maple whose

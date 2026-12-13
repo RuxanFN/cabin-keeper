@@ -48,6 +48,11 @@ const STOCK := {
 		{"id": "read", "name": "Read a chapter by the window", "price": 0, "drink": "read", "line": "A chapter of an old mountain mystery. The snow can wait."},
 		{"id": "maps", "name": "Look through the old maps", "price": 0, "drink": "maps", "line": "Maps older than the mountain. Well. Nearly."},
 	],
+	"townhall": [   # free, like the library: things to look at in the lobby, the keeper says a line
+		{"id": "notices", "name": "Read the notice board", "price": 0, "drink": "notices", "line": "Bake sale Saturday. Lost: one blue mitten. Skating on the lake when the flag is up."},
+		{"id": "charter", "name": "Look at the town charter", "price": 0, "drink": "charter", "line": "Maplewood Falls, founded by six families and one very stubborn mule."},
+		{"id": "visitors", "name": "Sign the visitors' book", "price": 0, "drink": "visitors", "line": "Signed it under a family from three valleys over. Nice handwriting, theirs."},
+	],
 }
 
 ## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
@@ -57,7 +62,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "icecream" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
+@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library", "townhall", "icecream" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
 ## Town life PR 2: a shop with a TownFolk clerk keeps TownPlaces' hours. Its clerk greets you at the counter before the
@@ -161,6 +166,8 @@ func prompt_for(player: Node3D) -> String:
 		return "E: order at the counter"
 	if kind == "library":
 		return "E: ask at the desk"
+	if kind == "townhall":
+		return "E: ask at the clerk's window"
 	return "E: browse the shelves"
 
 
@@ -203,3 +210,31 @@ func _board() -> UpgradeBoard:
 		if n is UpgradeBoard:
 			return n
 	return null
+
+
+## The --check harness (world.gd): walk in through the front door from the step outside, then open the counter's panel.
+## Puts the keeper back. "" when it works.
+func walk_in_check(player: Node3D) -> String:
+	var at := player.global_position
+	player.global_position = to_global(Vector3(0, 0.3 + counter.y, 2.2))   # on the step outside the door (local +z is out front)
+	player.rotation.y = global_rotation.y
+	await get_tree().physics_frame
+	Input.action_press("forward")
+	for _k in 150:
+		await get_tree().physics_frame
+	Input.action_release("forward")
+	var z := to_local(player.global_position).z
+	var why := ""
+	if z > -1.5:
+		why = "%s: walking in from the door stopped %.2f m in (want past 1.5 m)" % [title, -z]
+	else:
+		player.global_position = to_global(counter) + Vector3(0, 0.3, 0)
+		await get_tree().physics_frame
+		interact(player)
+		var hud := get_tree().get_first_node_in_group("hud")
+		if hud == null or not hud._shop.visible:
+			why = "%s: E at the counter opened no panel" % title
+		elif hud:
+			hud.close_shop()
+	player.global_position = at
+	return why
