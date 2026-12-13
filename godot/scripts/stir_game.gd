@@ -21,7 +21,7 @@ var season := {}                    ## {t, kind, c, sd, fall}; empty when not se
 var stir_base := 0.0                ## where the ladle rests between stirs (1.0 MG.stirBase)
 var _t := 0.0
 var _dt := 0.0
-var art := PadArt.new()             ## 1.0's pad, drawn pixel for pixel (now only the seasoning)
+var art := CozySeason.new()          ## the seasoning pad (art revamp)
 var pad := CozyStir.new()           ## the repainted stir pad (art revamp)
 var pad_hold := 0.0                 ## the seasoning pad stays up this long after the pinch (1.0 MG.padHold)
 
@@ -150,7 +150,7 @@ func _finish_season() -> void:
 	var g: String = s.fall.grade
 	var pts := 1.0 if g == "perfect" else (0.5 if g == "good" else (-1.0 if g == "salty" else 0.0))
 	n["seasonPts"] = clampf(float(n.get("seasonPts", 0.0)) + pts, -1.0, 2.0)
-	art.burst(8 + float(s.fall.v) * 96, 44, g if g == "perfect" or g == "good" else "miss")
+	art.burst(CozySeason.drop_x(float(s.fall.v)), CozyStir.CY + 4, g if g == "perfect" or g == "good" else "miss")
 	pad_hold = 0.6
 	season_done.emit(g, s.kind)
 	if int(n.seasonN) < 2:
@@ -218,7 +218,7 @@ func _pad_text() -> String:
 
 
 func _season_held() -> bool:
-	return pad_hold > 0.0 and art.kind == "season"
+	return pad_hold > 0.0 and art.shown
 
 
 func _wanted() -> bool:
@@ -240,7 +240,7 @@ func _draw() -> void:
 	var col := Recipes.color(n.get("potDish"))
 	if not season.is_empty() or (stir.is_empty() and _season_held()):
 		pad.hide()
-		art.draw_season(_dt, season, col, int(n.get("seasonN", 0)), season_pos(season) if not season.is_empty() else 0.0, t)
+		art.draw_season(_dt, season, col, int(n.get("seasonN", 0)), season_pos(season) if not season.is_empty() else 0.0, t, n.get("potIngs", []))
 		_lh = art.present(self, _dt, _pad_text(), _lh)
 	else:
 		art.hide()
