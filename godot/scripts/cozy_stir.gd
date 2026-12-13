@@ -57,7 +57,7 @@ func _soup_ramp(col: Color) -> Array:
 	return [col.darkened(0.55), col.darkened(0.32), col.darkened(0.12), col, col.lightened(0.12)]
 
 
-func _paint_base(col: Color) -> void:
+func _paint_base(col: Color, gauge := true) -> void:
 	paint_card()
 	ell(CX + 4, CY + 8, RX + 6, RY + 4, Color(P.ink, 0.45))   # the pot's shadow on the board
 	ell(CX + 2, CY + 5, RX + 3, RY + 2, Color(P.ink, 0.35))
@@ -106,6 +106,12 @@ func _paint_base(col: Color) -> void:
 		px(int(CX + cos(a) * SRX * 0.8), int(cy + sin(a) * SRY * 0.78), Color(P.cream, 0.55))
 		if i > 6 and i < 20:
 			px(int(CX + cos(a) * SRX * 0.7), int(cy + sin(a) * SRY * 0.68), Color(P.white, 0.35))
+	if gauge:
+		_paint_gauge()
+	store_base()
+
+
+func _paint_gauge() -> void:
 	rect(GX - 3, GY - 5, 21, GH + 10, P.ink)   # the gauge: a brass tube with rivets, ticks and a glass front
 	for y in range(GY - 4, GY + GH + 4):
 		for x in range(GX - 2, GX + 17):
@@ -120,7 +126,6 @@ func _paint_base(col: Color) -> void:
 		for x in [GX + 1, GX + 13]:
 			rect(x - 1, y - 1, 3, 3, P.ink)
 			px(x, y, BRASS[3])
-	store_base()
 
 
 func _food(kind: String, x: int, y: int, col: Color) -> void:
