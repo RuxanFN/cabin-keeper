@@ -29,6 +29,8 @@ var _bg: Image
 var _bg_key := ""
 var _mid_tex: ImageTexture
 var _top_tex: ImageTexture
+var _item := RID()     ## a child canvas item of the owner that draws the pad through the cozy shader
+static var _cozy: ShaderMaterial
 
 
 # ---------------------------------------------------------------- canvas
@@ -174,6 +176,33 @@ func open(k: String) -> void:
 func hide() -> void:
 	kind = ""
 	opacity = 1.0
+	if _item.is_valid():
+		RenderingServer.canvas_item_clear(_item)
+
+
+static func _card_img() -> Image:
+	var a := PadArt.new()
+	a.open("card")
+	return a.img
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _item.is_valid():
+		RenderingServer.free_rid(_item)
+
+
+## The owner's child canvas item with the cozy shader (pad_cozy.gdshader), cleared for this frame's pad.
+func _cozy_item(ci: CanvasItem) -> RID:
+	if _cozy == null:
+		_cozy = ShaderMaterial.new()
+		_cozy.shader = load("res://scripts/pad_cozy.gdshader")
+		_cozy.set_shader_parameter("card", _card_img().get_pixel(W / 2, H / 2))   # the card as open() leaves it, for the shader to spot
+	if not _item.is_valid():
+		_item = RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_material(_item, _cozy.get_rid())
+	RenderingServer.canvas_item_set_parent(_item, ci.get_canvas_item())
+	RenderingServer.canvas_item_clear(_item)
+	return _item
 
 
 func burst(x: float, y: float, grade: String) -> void:   # padBurst
@@ -222,17 +251,30 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 		_tex.update(img)
 	var sz := Vector2(W, H) * float(lay.k)
 	ci.draw_texture_rect(_tex, Rect2(o + Vector2(0, 4), sz), false, Color(0, 0, 0, 0.25 * a))   # drop-shadow(0 4px 14px), roughly
-	ci.draw_texture_rect(_tex, Rect2(o, sz), false, Color(1, 1, 1, a))
+	var it := _cozy_item(ci)   # the pad itself goes through the cozy shader, layer by layer
+	var rr := Rect2(o, sz)
+	var m := Color(1, 1, 1, a)
+	RenderingServer.canvas_item_add_texture_rect(it, rr, _tex.get_rid(), false, m)
 	if _gpu_on:   # the split: back half, the axe, front half, then chips and bursts
 		_mid_tex = _layer(_mid_tex, mid)
 		_top_tex = _layer(_top_tex, top)
-		ci.draw_texture_rect(gpu.tex(false), Rect2(o, sz), false, Color(1, 1, 1, a))
-		ci.draw_texture_rect(_mid_tex, Rect2(o, sz), false, Color(1, 1, 1, a))
-		ci.draw_texture_rect(gpu.tex(true), Rect2(o, sz), false, Color(1, 1, 1, a))
-		ci.draw_texture_rect(_top_tex, Rect2(o, sz), false, Color(1, 1, 1, a))
+		RenderingServer.canvas_item_add_texture_rect(it, rr, gpu.tex(false).get_rid(), false, m)
+		RenderingServer.canvas_item_add_texture_rect(it, rr, _mid_tex.get_rid(), false, m)
+		RenderingServer.canvas_item_add_texture_rect(it, rr, gpu.tex(true).get_rid(), false, m)
+		RenderingServer.canvas_item_add_texture_rect(it, rr, _top_tex.get_rid(), false, m)
 	if label == "":
 		return lh
 	return PadFrame.label(ci, {"o": o, "k": lay.k, "cw": lay.cw}, label)
+
+
+## The split's layers over the board, in order (back half, the axe, front half, chips and bursts), for a pad that draws
+## its own board (CozyAxe). Empty without the GPU split.
+func split_layers() -> Array:
+	if not _gpu_on:
+		return []
+	_mid_tex = _layer(_mid_tex, mid)
+	_top_tex = _layer(_top_tex, top)
+	return [gpu.tex(false), _mid_tex, gpu.tex(true), _top_tex]
 
 
 static func _layer(t: ImageTexture, im: Image) -> ImageTexture:

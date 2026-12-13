@@ -64,6 +64,7 @@ var _last_us := 0
 var _scene: Node
 var _done := false
 var _drive_from := 0.0
+var _drive_s := 0.0           ## --inn: where the driveway (and its bend) ends along the autopilot's path
 var _lane_s := INF            ## --village: where the lane starts along the autopilot's path (slow down the hairpins from there)
 
 
@@ -254,7 +255,7 @@ func _fade_step() -> void:
 
 ## Past TOWN_LOAD, or a QA run that keeps it: the prepared town goes into the tree (fed in pieces, _feed).
 func _town_wanted() -> bool:
-	return keep_town or (road != null and road.progress(car.global_position) > TOWN_LOAD)
+	return keep_town or LookoutTower.up or (road != null and road.progress(car.global_position) > TOWN_LOAD)   # up the lookout tower: the town is in view
 
 
 ## The town hides (check_town_life.gd): it stays loaded, only out of sight and still.
@@ -301,7 +302,7 @@ func _process(_dt: float) -> void:
 			var f: float = road.progress(car.global_position)
 			if _town_wanted() and town == null:
 				_show_town(true)
-			elif f < TOWN_DROP and town and not keep_town:
+			elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up:   # the binoculars keep it shown
 				_show_town(false)
 
 
@@ -341,6 +342,8 @@ func _start_autopilot() -> void:
 		if i > 0:
 			s += Vector2(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z).length()
 		path_s.append(s)
+	if from_inn:
+		_drive_s = path_s[range(14, 52, 2).size() - 1]
 	if not branch.is_empty():
 		_lane_s = path_s[int(_lane_s)] - (60.0 if up_pass else 25.0)   # the pass turns off at full road speed: brake well before
 	_lat0 = _lateral(car.global_position, 0)
@@ -421,6 +424,8 @@ func _physics_process(dt: float) -> void:
 	if to_end < 4.0 or i == path.size() - 1:
 		if v > 0.6:
 			Input.action_press("back")   # stop in the bay
+	elif _drive_s > 0.0 and s < _drive_s and v > 6.0:
+		Input.action_press("back")      # the driveway's bend: at 9 m/s the car ran wide past the post there, and sometimes stuck on it
 	elif s > _lane_s and v > (4.2 if "--pass" in args else 2.8):
 		Input.action_press("back")      # the lane's hairpins: crawl down (the pass's: climb them steadily)
 	elif total - s < 45.0 and v > 3.5:
@@ -485,6 +490,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail(_peaks_wrong())
 		elif road.get_node("People").check() != "":   # road_people.gd: the skier, the walker and the sledding kids
 			_fail(road.get_node("People").check())
+		elif road.get_node("Life").check() != "":   # road_life.gd: the people at work along the drive, the birds
+			_fail(road.get_node("Life").check())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
@@ -512,9 +519,36 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if th != "":
 				_fail(th)
 				return
+			var far_bad := _far_ground_wrong()
+			if far_bad != "":
+				_fail(far_bad)
+				return
 			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f mph), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 2.23694, _worst_up, _worst_ms, _worst_at])
 			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
 			get_tree().quit(0)
+
+
+## The road's far terrain (past build_road.py NEAR, 26 m off the road) is solid too: 60 m off each side of the road, every
+## 40 m along it, a ray down finds ground where the terrain is drawn.
+func _far_ground_wrong() -> String:
+	var space := road.get_world_3d().direct_space_state
+	var far := road.find_child("Road_terrainfar", true, false) as MeshInstance3D
+	if far == null:
+		return "far ground: no Road_terrainfar"
+	var ab := far.global_transform * far.get_aabb()
+	var n := 0
+	for i in range(0, road.path.size() - 1, 40):
+		var a: Vector3 = road.to_global(road.path[i])
+		var side := (road.to_global(road.path[i + 1]) - a).cross(Vector3.UP).normalized()
+		for sgn in [-1.0, 1.0]:
+			var p: Vector3 = a + side * 60.0 * sgn
+			if not ab.has_point(Vector3(p.x, ab.get_center().y, p.z)):
+				continue
+			var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, ab.end.y + 5.0, p.z), Vector3(p.x, ab.position.y - 5.0, p.z))
+			if space.intersect_ray(q).is_empty():
+				return "far ground: nothing to stand on 60 m off the road at %s" % p
+			n += 1
+	return "" if n > 4 else "far ground: only %d spots probed" % n
 
 
 ## --pass --check: parked on the saddle's turnaround, the keeper must stand on its ground; the hut, the summit cross and the

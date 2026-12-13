@@ -520,7 +520,7 @@ class FishPad extends CanvasLayer:
 	var _c: Control
 	var _show := false
 	var _lab: RichTextLabel
-	var _px := PadPx.new()
+	var art := CozyFish.new()   ## the repainted reel pad (art revamp)
 
 	func _init(fishing: Fishing) -> void:
 		f = fishing
@@ -548,13 +548,8 @@ class FishPad extends CanvasLayer:
 		_c.visible = on
 		if on:
 			_c.queue_redraw()
-
-	func _ell(o: Vector2, k: float, x: float, y: float, rx: float, ry: float, col: Color) -> void:
-		var pts := PackedVector2Array()
-		for i in 28:
-			var a := TAU * i / 28.0
-			pts.append(o + Vector2(x + cos(a) * rx, y + sin(a) * ry) * k)
-		_c.draw_colored_polygon(pts, col)
+		else:
+			art.hide()
 
 	func _draw_pad() -> void:
 		if not _show:
@@ -563,7 +558,6 @@ class FishPad extends CanvasLayer:
 		# with a 6px gap to the label (.plabel: Nunito 800 13.5px, cream, glow, centred, line-height 1.4, same max width)
 		var vp := _c.get_viewport_rect().size
 		var cw := clampf(vp.x * 0.25, 240.0, 380.0)
-		var k := cw / PAD_W
 		var lab_text := "Too tight! Ease off and get over the fish" if f.tension > f.band().y else "Keep the ring over the fish with the mouse · hold [bgcolor=#f6f0e4][color=#33241f] E [/color][/bgcolor] to reel"
 		_lab.text = "[center]" + lab_text + "[/center]"
 		_lab.size = Vector2(cw, 10.0)
@@ -572,61 +566,5 @@ class FishPad extends CanvasLayer:
 		var o := Vector2(vp.x * 0.5 + 64.0, top)
 		_lab.position = o + Vector2(0.0, cw * PAD_H / PAD_W + 6.0)
 		_lab.size = Vector2(cw, lh)
-		var bnd := f.band()
-		var is_over := f.tension > bnd.y
-		var in_band := f.tension >= bnd.x and f.tension <= bnd.y
-		var reeling := Input.is_physical_key_pressed(KEY_E) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-		var t := float(Time.get_ticks_msec()) / 1000.0
-		var X := _px
-		X.clear()
-		X.card()
-		# the hole from above: snowy ice, a lip of slush, deep water darkening to the middle
-		X.ell(56, 41, 52, 37, Color("7FA3B8"))
-		X.ell(56, 40, 52, 37, Color("D7E8F1"))
-		X.ell(56, 40, 47, 33, Color("9CC2D4"))
-		X.ell(56, 40, 45, 31, Color("2C5A6C"))
-		X.ell(56, 41, 38, 26, Color("1D4252"))
-		X.ell(56, 42, 28, 19, Color("143241"))
-		X.ell(56, 43, 16, 11, Color("0E2633"))
-		for i in 14:
-			var a := -2.8 + i * 0.09
-			X.rect(56 + cos(a) * 50, 40 + sin(a) * 35, 1, 1, Color.WHITE)
-		for i in 4:
-			var q := fmod(t * 0.35 + i * 0.25, 1.0)
-			var a := i * 1.7
-			X.ring(56 + cos(a) * 22, 40 + sin(a) * 14, q * 7, q * 7 + 1, Color(0.63, 0.82, 0.9, 0.35 - q * 0.35))
-		# the fish, with a wake when it bolts
-		if f.run > 0.0:
-			for i in range(1, 5):
-				X.rect(f.fx - f.vx * i * 3, f.fy + (i % 2), 2, 1, Color(0.86, 0.94, 0.98, 0.5 - i * 0.1))
-		var gold := f.fish == "golden"
-		if gold:
-			X.ell(f.fx, f.fy, 9, 6, Color(1.0, 0.85, 0.42, 0.35))
-		var ph := fmod(t * 1.5, 1.0)
-		X.ring(f.fx, f.fy, 4 + ph * 6, 5 + ph * 6, Color(0.86, 0.94, 0.98, 0.4 - ph * 0.4))
-		X.sprite("fishgold" if gold else "fish", roundi(f.fx) - 8, roundi(f.fy) - 8, 16, 16, f.vx > 0)
-		# the line: from your hands at the dock to the rod tip, then down to the fish; it reddens as it tightens
-		X.line(56, PAD_H - 3, f.cx, f.cy, Color(1, 0.96, 0.91, 0.3))
-		X.line(f.cx, f.cy, f.fx, f.fy, Color("FF8A7A") if is_over else (Color("FFF6E8") if in_band else Color("A8C4D2")))
-		X.ring(f.cx, f.cy, 3.2, 5.2, Color("2B1D1A"))
-		X.ring(f.cx, f.cy, 3.6, 4.6, Color("FF8A7A") if is_over else Color("FFD86B"))
-		# line tension: green is safe to reel, red snaps
-		var gx := 103.0
-		var gy0 := 9.0
-		var gh := 56.0
-		var to_y := func(v: float) -> float: return gy0 + gh - clampf(v, 0.0, 1.0) * gh
-		X.rect(gx - 1, gy0 - 1, 7, gh + 2, Color("2B1D1A"))
-		X.rect(gx, gy0, 5, gh, Color("3A302C"))
-		X.rect(gx, to_y.call(1.0), 5, to_y.call(bnd.y) - to_y.call(1.0), Color("B8453A"))
-		X.rect(gx, to_y.call(bnd.y), 5, to_y.call(bnd.x) - to_y.call(bnd.y), Color(0.59, 0.78, 0.51, 0.8))
-		var ny: float = to_y.call(f.tension)
-		X.rect(gx - 2, ny - 1, 9, 3, Color("2B1D1A"))
-		X.rect(gx - 1, ny, 7, 1, Color("FFF9EE"))
-		# how close it is: the reel fills along the bottom
-		var prog := clampf(f.prog, 0.0, 1.0)
-		X.rect(8, PAD_H - 7, 86, 4, Color("2B1D1A"))
-		X.rect(9, PAD_H - 6, 84, 2, Color("3A302C"))
-		X.rect(9, PAD_H - 6, roundi(84 * prog), 2, Color("FFD86B"))
-		if reeling:
-			X.rect(9 + roundi(84 * prog) - 1, PAD_H - 8, 2, 6, Color("FFF9EE"))
-		X.draw(_c, o, k)
+		art.draw(_c.get_process_delta_time(), f, f.band(), float(Time.get_ticks_msec()) / 1000.0)
+		art.present(_c, _c.get_process_delta_time(), "", lh)

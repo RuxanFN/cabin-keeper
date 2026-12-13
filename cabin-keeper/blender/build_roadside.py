@@ -24,11 +24,18 @@ Writes <out_dir>/roadside.glb. Each prop is an empty at the origin with its part
                  a fallen trunk, an open woodshed with a chopping block, an outhouse
   Road_cache, Road_smokehouse, Road_fishrack, Road_well, Road_clothesline, Road_sawhorse   the village's shared places: a
                  food cache on stilts, a smokehouse ("Smoke"), a fish-drying rack, the well, a frozen washing line, a sawhorse
+  Road_tower     the lookout's timber fire-lookout tower: a square stair inside, a deck at 14.4 m with a roof, a lantern
+                 ("LampTower": mountain_road.gd hangs a light on every Lamp* empty) and coin binoculars ("BinoAt", on the town side, -X). Two meshes: NoColTower (looks) and
+                 TowerCol (the walkable collider, hidden in the game)
   Road_outcropA/B/C  granite outcrops for the hillsides: A a broad stepped shelf, B a tall crag, C a low scatter for banks
                  and shores. Faceted slabs (convex hulls) tilted like bedding planes, sunk 0.5 m so they rise out of any
                  slope; the faces that look up carry the snow, so it never floats
   Road_passhut, Road_summitcross   the high pass's saddle (build_road.py PLACES 'pass'): a rubble-stone mountain hut with a
                  smoking chimney ("Smoke"), a door lantern ("Lamp"), lit windows, firewood and skis; a summit cross on a cairn
+  Road_icefish, Road_rink, Road_mailboxes, Road_cocoa, Road_chop, Road_round, Road_feeder, Road_bird, Road_bunting, Road_triangle,
+  Road_plowblade, Road_beacon, Road_axe, Road_rod, Road_letters, Road_mug, Road_mailbag   life along the drive (road_life.gd puts people
+                 at the empties: SeatFish, RinkMid, Box0..3 and MailAt, VendorAt and SteamPot, ChopAt and ChopRound, Perch0..2;
+                 road_traffic.gd fits the plow's blade and beacon to an oncoming wagon)
 Reuses the helpers in build_models.py (above the Biscuit marker).
 """
 import bpy, bmesh, math, os, sys, random
@@ -925,8 +932,653 @@ T4.append(torus('RibbonKnot', .1, .02, (x, 0, 2.45), WOOL1, seg=10, ring=4))
 for k, (rx, rz, rot) in enumerate(((.06, 2.3, .25), (-.04, 2.25, -.3))):
     T4.append(box('RibbonTail', (.05, .01, .32), (x + rx, -.1, rz), (WOOL1, WOOL2)[k], rot=(0, rot, 0)))
 for parts in (P4, S4, T4): put(join(parts, 'CrossParts'), sc_)
+# ---- the lookout tower (Kevin 2026-12-13: "see the whole town from up there", with a fire-lookout reference photo): a timber
+# fire-lookout tower across the road from the pull-out. Four steeply battered legs on stone footings, girts and X-braces, a
+# zigzag stair climbing the outside of the front (two lanes side by side, landings at each end, hung off the legs on outriggers
+# and outer posts), a wide deck with a walkway round a boarded cab (waist-high walls, open window bands, a door gap), a broad
+# low hip roof, a lantern, and coin binoculars on the town side's walkway (-X; the front, -Y, faces the road).
+# Parts named TCol* are its walkable collider (ramps, landings, deck, walls): they join into TowerCol, which mountain_road.gd
+# hides; everything you see joins into NoColTower, which static_collision.gd skips.
+X0 = 290.0
+tw = item('Road_tower', X0)
+TH, NF = 14.4, 8                    # the deck's height, the stair's flights
+RISE = TH / NF
+DK, CB = 3.4, 2.0                   # the deck's half-width (overhanging the leg tops), the cab's
+LX = 2.6                            # landing centres at x = +-LX; flights run between x = +-(LX - .5)
+LA, LB = -3.9, -4.9                 # lane centres in y: +x flights in A (next to the tower), -x flights in B (outside)
+TW, TWD = mat('TowerWood', 0xB89A6A, .85), mat('TowerWoodDark', 0x8A7050, .88)
+TROOF = mat('TowerRoof', 0x46606A, .7)
+TWG, TWL = mat('TowerWoodGrey', 0x9C8A70, .9), mat('TowerWoodLight', 0xC9AE80, .82)   # weathered grey, fresh-cut replacement boards
+TONES = [TW, TW, TW, TWG, TWD, TWL]
+trng = random.Random(29)   # the tower's own hand: every board, lump and icicle a little different, the same every build
+ICE_T = mat('Ice', 0xCFE3F0, .2)
+TP, TC = [], []
+def tp(o): TP.append(o); return o
+def tc(o): TC.append(o); return o
+def W3(x, y, z): return (X0 + x, y, z)
+def legxy(z): return 2.95 - .95 * z / TH   # the legs lean in as they rise (2.95 at the ground, CB at the deck)
+def prism(name, top, th, m):   # four top corners (x, y, z), dropped th straight down
+    vs = [W3(*p) for p in top] + [W3(p[0], p[1], p[2] - th) for p in top]
+    me = bpy.data.meshes.new(name); me.from_pydata(vs, [], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)])
+    me.update(); o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
+    bm_ = bmesh.new(); bm_.from_mesh(me); bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces); bm_.to_mesh(me); bm_.free()
+    return o
+def cwall(a, b, za, zb, h=1.05, t=.06):   # collider: a thin wall from (x, y) a to b, its foot rising za to zb, h tall
+    d = Vector((b[0] - a[0], b[1] - a[1], 0)).normalized(); n = Vector((-d.y, d.x, 0)) * t / 2
+    tc(prism('TColWall', [(a[0] - n.x, a[1] - n.y, za + h), (b[0] - n.x, b[1] - n.y, zb + h), (b[0] + n.x, b[1] + n.y, zb + h), (a[0] + n.x, a[1] + n.y, za + h)], h + .12, SNOW))
+def cslab(x0, x1, y0, y1, z, th=.14):
+    tc(prism('TColSlab', [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], th, SNOW))
+def log(name, a, b, r, m=TW, seg=6):
+    return tp(turned(name, W3(*a), W3(*b), [(0, r), (1, r * .95)], m, seg=seg, smooth=False))
+def beam(name, a, b, w, h, m=TW):   # a sawn beam (square section) from a to b
+    a, b = Vector(W3(*a)), Vector(W3(*b)); d = b - a
+    o = box(name, (w, h, d.length), (a + b) / 2, m); o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = d.to_track_quat('Z', 'Y')
+    return tp(o)
+def snowcap(a, b, r):   # a soft ridge of snow along a rail's top
+    return tp(turned('TSnow', W3(a[0], a[1], a[2] + r * .8), W3(b[0], b[1], b[2] + r * .8), [(0, r * .5), (.12, r), (.88, r), (1, r * .5)], SNOW, seg=5, smooth=False))
+# legs on stone footings, sunk 2.5 m so they meet any slope; girts and X-braces between them, none in the front's bottom bay
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        beam('TLeg', (sx * legxy(-2.5), sy * legxy(-2.5), -2.5), (sx * legxy(TH + .1), sy * legxy(TH + .1), TH + .1), .28, .28, TWD)
+        tp(box('TFooting', (.75, .75, .5), W3(sx * legxy(0), sy * legxy(0), .05), STONE, bevel=.05))
+        tp(ico('TFootSnow', .38, W3(sx * legxy(0), sy * legxy(0), .31), SNOW, scale=(1, 1, .28), sub=1))
+        tc(box('TColLeg', (.36, .36, 3.0), W3(sx * legxy(1.2), sy * legxy(1.2), 1.2), SNOW))
+GZ = [0.4, 3.6, 7.2, 10.8, TH - .3]
+faces = [((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))]
+for fi, (p, q) in enumerate(faces):
+    for z in GZ[1:]:
+        L = legxy(z); beam('TGirt', (p[0] * L, p[1] * L, z), (q[0] * L, q[1] * L, z), .16, .2)
+    for k in range(len(GZ) - 1):
+        if fi == 0 and k == 0: continue
+        za, zb = GZ[k], GZ[k + 1]; La, Lb = legxy(za), legxy(zb)
+        beam('TBrace', (p[0] * La, p[1] * La, za), (q[0] * Lb, q[1] * Lb, zb), .12, .14)
+        beam('TBrace', (q[0] * La, q[1] * La, za), (p[0] * Lb, p[1] * Lb, zb), .12, .14)
+# the stair: flight k climbs from the landing at x = -dir*LX to the one at +dir*LX, in lane A going +x, lane B going -x
+YO, YI = LB - .5, LA + .5            # the stair's outer and inner edges in y
+for k in range(NF):
+    dr = 1 if k % 2 == 0 else -1; ly = LA if dr > 0 else LB
+    za, zb = k * RISE, (k + 1) * RISE
+    x0, x1 = -dr * (LX - .5), dr * (LX - .5)
+    tc(prism('TColRamp', [(x0, ly - .5, za + .02), (x1, ly - .5, zb + .02), (x1, ly + .5, zb + .02), (x0, ly + .5, za + .02)], .14, SNOW))
+    for e in (ly - .47, ly + .47):
+        cwall((x0, e), (x1, e), za, zb)
+        beam('TStringer', (x0, e, za - .12), (x1, e, zb - .12), .07, .22, TWD)
+        for t in (0.0, .5, 1.0):
+            z = za + (zb - za) * t; x = x0 + (x1 - x0) * t
+            log('TPost', (x, e, z - .1), (x, e, z + .95), .04)
+        log('TRail', (x0, e, za + .92), (x1, e, zb + .92), .04)
+        log('TRailMid', (x0, e, za + .5), (x1, e, zb + .5), .03)
+        if k % 2 == 0: snowcap((x0, e, za + .92), (x1, e, zb + .92), .04)
+    NT = 9
+    for i in range(NT):
+        t = (i + .5) / NT; x = x0 + (x1 - x0) * t; z = za + RISE * (i + 1) / (NT + 1)
+        tp(box('TTread', (.38, .92, .05), W3(x, ly, z), TW, bevel=.01))
+        if (i + k) % 4 == 0:   # snow blown onto a few treads
+            tp(ico('TTreadSnow', .15, W3(x, ly + .25, z + .035), SNOW, scale=(1.2, 1.6, .28), sub=1))
+    # the landing at its top: across both lanes, on outriggers from the front legs; rails on its open sides
+    lx = dr * LX; top = k == NF - 1
+    cslab(lx - .5, lx + .5, YO, YI, zb + .02)
+    tp(box('TLanding', (1.0, 2.0, .08), W3(lx, (YO + YI) / 2, zb - .02), TW, bevel=.01))
+    tp(plump('TLandSnow', (.8, 1.6, .06), W3(lx, (YO + YI) / 2, zb + .03), SNOW, crown=.03, bevel=.03))
+    L = legxy(zb)
+    beam('TOutrigger', (dr * L, -L, zb - .16), (dr * L, YO - .1, zb - .16), .16, .2, TWD)
+    beam('TOutStrut', (dr * legxy(zb - 1.6), -legxy(zb - 1.6), zb - 1.6), (dr * L, YO + .3, zb - .2), .1, .12)
+    ends = [((lx + dr * .47, YO), (lx + dr * .47, YI)), ((lx - .5, YO + .03), (lx + .5, YO + .03))]
+    if not top: ends.append(((lx - .5, YI - .03), (lx + .5, YI - .03)))   # the top landing opens onto the deck
+    for a, b in ends:
+        cwall(a, b, zb, zb)
+        log('TRail', (a[0], a[1], zb + .92), (b[0], b[1], zb + .92), .04)
+        log('TRailMid', (a[0], a[1], zb + .5), (b[0], b[1], zb + .5), .03)
+# the stair's outer posts, from the ground to the top landing
+for sx in (-1, 1):
+    beam('TStairPost', (sx * (LX + .45), YO - .05, -1.0), (sx * (LX + .45), YO - .05, TH + 1.0), .18, .18, TWD)
+    tp(box('TFooting', (.5, .5, .4), W3(sx * (LX + .45), YO - .05, .05), STONE, bevel=.04))
+cslab(-LX - .5, -LX + .5, YO, YI, .12, .3)   # the bottom landing, on the ground
+tp(box('TLanding', (1.0, 2.0, .1), W3(-LX, (YO + YI) / 2, .04), TW, bevel=.01))
+# the deck: planks on joists, knee braces from the legs to its overhang, a walkway rail open where the stair arrives
+cslab(-DK, DK, -DK, DK, TH + .02, .18)
+PW = .19
+for i in range(int(2 * DK / PW)):   # planks across x, each its own tone and a hair off level; a gap between them
+    x = -DK + PW * (i + .5)
+    tp(box('TDeck', (PW - .015, 2 * DK, .1), W3(x, 0, TH - .04 + trng.uniform(-.006, .006)), trng.choice(TONES), rot=(trng.uniform(-.004, .004), 0, 0), bevel=.012))
+for xb in (-DK + .15, -1.0, 1.0, DK - .15):
+    beam('TJoist', (xb, -DK, TH - .22), (xb, DK, TH - .22), .14, .2, TWD)
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        L = legxy(TH - 1.6)
+        beam('TKnee', (sx * L, sy * L, TH - 1.6), (sx * (DK - .3), sy * (DK - .3), TH - .3), .12, .14)
+RIM = [((-LX + .5, -DK), (DK, -DK)), ((DK, -DK), (DK, DK)), ((DK, DK), (-DK, DK)), ((-DK, DK), (-DK, -DK))]
+for a, b in RIM:
+    cwall(a, b, TH, TH, 1.1)
+    n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 1.0))
+    for i in range(n + 1):
+        t = i / n; p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+        log('TRimPost', (p[0], p[1], TH - .3), (p[0], p[1], TH + 1.05), .05, TWD)
+    log('TRimRail', (a[0], a[1], TH + 1.02), (b[0], b[1], TH + 1.02), .055)
+    log('TRimRail', (a[0], a[1], TH + .55), (b[0], b[1], TH + .55), .04)
+    snowcap((a[0], a[1], TH + 1.02), (b[0], b[1], TH + 1.02), .055)
+log('TRimPost', (-DK, -DK, TH - .3), (-DK, -DK, TH + 1.05), .05, TWD)   # the corner by the stair's arrival
+cwall((-DK, -DK), (-LX - .5, -DK), TH, TH, 1.1)
+# the cab: boarded to the waist, an open window band (shutters propped out as awnings), a door gap on the front, posts
+CH, WS = 2.4, 1.05                  # the cab's wall height, its sill
+DOOR = (-1.3, -.4)                  # the door gap on the front wall, in x
+CWALLS = [((-CB, -CB), (DOOR[0], -CB)), ((DOOR[1], -CB), (CB, -CB)), ((CB, -CB), (CB, CB)), ((CB, CB), (-CB, CB)), ((-CB, CB), (-CB, -CB))]
+for a, b in CWALLS:
+    cwall(a, b, TH, TH, CH)
+    d = Vector((b[0] - a[0], b[1] - a[1], 0)); L = d.length; c = (Vector((a[0], a[1], 0)) + Vector((b[0], b[1], 0))) / 2
+    ang = math.atan2(d.y, d.x)
+    t = 0.0
+    while t < L - .02:   # vertical boards, 15-26 cm wide, butted with a dark crack between; the odd one a newer, paler board
+        bw = min(trng.uniform(.15, .26), L - t); p = Vector((a[0], a[1], 0)) + d.normalized() * (t + bw / 2)
+        bh = WS + trng.uniform(-.03, .02)
+        tp(box('TCabBoard', (bw - .012, .07, bh), W3(p.x, p.y, TH + bh / 2), trng.choice(TONES), rot=(0, 0, ang + trng.uniform(-.01, .01)), bevel=.008))
+        t += bw
+    n_ = Vector((-d.y, d.x, 0)).normalized()
+    tp(box('TCabBack', (L, .02, WS - .02), W3(c.x + n_.x * .03, c.y + n_.y * .03, TH + WS / 2), TWD, rot=(0, 0, ang)))   # dark behind the cracks
+    for z in (.22, WS - .2):   # battens across the boards, inside
+        tp(box('TBatten', (L - .1, .03, .09), W3(c.x + n_.x * .05, c.y + n_.y * .05, TH + z), TWD, rot=(0, 0, ang)))
+    tp(box('TSill', (L + .1, .2, .06), W3(c.x, c.y, TH + WS + .03), TWD, rot=(0, 0, ang)))
+    tp(plump('TSillSnow', (L, .16, .05), W3(c.x, c.y, TH + WS + .08), SNOW, crown=.02, bevel=.02, rot=(0, 0, ang)))
+    tp(box('THeader', (L + .1, .14, .16), W3(c.x, c.y, TH + CH - .08), TWD, rot=(0, 0, ang)))
+    n_ = int(L / .9)
+    for i in range(1, n_):   # window mullions
+        p = Vector((a[0], a[1], 0)).lerp(Vector((b[0], b[1], 0)), i / n_)
+        log('TMullion', (p.x, p.y, TH + WS), (p.x, p.y, TH + CH - .1), .03, TWD)
+for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+    beam('TCabPost', (sx * CB, sy * CB, TH), (sx * CB, sy * CB, TH + CH + .05), .16, .16, TWD)
+for x in DOOR:
+    beam('TDoorPost', (x, -CB, TH), (x, -CB, TH + CH), .12, .12, TWD)
+for k, (a, b) in enumerate([((-CB, -CB), (CB, -CB)), ((CB, -CB), (CB, CB)), ((CB, CB), (-CB, CB)), ((-CB, CB), (-CB, -CB))]):
+    d = Vector((b[0] - a[0], b[1] - a[1], 0)); n_ = Vector((d.y, -d.x, 0)).normalized(); c = (Vector((a[0], a[1], 0)) + Vector((b[0], b[1], 0))) / 2
+    # the shutter, hinged at the header and propped out 70 degrees as an awning (its rot tilts about the wall's own line)
+    sh = box('TShutter', (d.length - .2, .05, .9), W3(c.x + n_.x * .48, c.y + n_.y * .48, TH + CH - .1 - .15), TW, rot=(math.radians(-70), 0, math.atan2(d.y, d.x)), bevel=.01)
+    tp(sh)
+    tp(box('TShutterSnow', (d.length - .3, .3, .04), W3(c.x + n_.x * .5, c.y + n_.y * .5, TH + CH - .02), SNOW, rot=(math.radians(-20), 0, math.atan2(d.y, d.x)), bevel=.015))
+    for t in (.15, .85):   # the props
+        p = Vector((a[0], a[1], 0)).lerp(Vector((b[0], b[1], 0)), t)
+        log('TShutterProp', (p.x + n_.x * .05, p.y + n_.y * .05, TH + WS + .05), (p.x + n_.x * .8, p.y + n_.y * .8, TH + CH - .3), .02, TWD)
+# the roof: a broad low hip over the whole deck, standing-seam tin, snow on every slope, a little ridge vent
+RZ, RR, RO = TH + CH + .05, 1.0, DK + .35   # eaves height, rise to the peak, overhang half-width
+pk = (0, 0, RZ + RR)
+for k in range(4):
+    ang = k * math.pi / 2; ca, sa = math.cos(ang), math.sin(ang)
+    def rot(x, y): return (x * ca - y * sa, x * sa + y * ca)
+    p1, p2 = rot(-RO, -RO), rot(RO, -RO)
+    tp(tri_mesh('TRoof', [W3(p1[0], p1[1], RZ), W3(p2[0], p2[1], RZ), W3(0, 0, RZ + RR)], TROOF))
+    tp(tri_mesh('TRoofUnder', [W3(0, 0, RZ + RR - .06), W3(p2[0], p2[1], RZ - .06), W3(p1[0], p1[1], RZ - .06)], TWD))
+    def on_roof(u, v, lift):   # face-local (u along the eave, v from the eave -RO up toward the peak 0) to a point on the slope
+        x_, y_ = rot(u, v); return W3(x_, y_, RZ + RR * (1 + v / RO) + lift)
+    u = -RO + .3
+    while u < RO - .2:   # standing seams, from the eave up to where the hip cuts them off
+        tp(turned('TSeam', on_roof(u, -RO, .02), on_roof(u, -max(abs(u), .05), .02), [(0, .018), (1, .018)], TROOF, seg=4, smooth=False))
+        u += .42
+    # the snow: a cap over the upper slope whose lower edge wanders, lumps along it; the tin shows below with its seams
+    SN = 9; edge = [(-RO + .2 + (2 * RO - .4) * i / SN, -RO + trng.uniform(.45, .9)) for i in range(SN + 1)]
+    for i in range(SN):
+        (u0, v0), (u1, v1) = edge[i], edge[i + 1]
+        if -abs(u0) < v0 or -abs(u1) < v1: continue
+        tp(tri_mesh('TRoofSnow', [on_roof(u0, v0, .07), on_roof(u1, v1, .07), on_roof(0, -.02, .09)], SNOW))
+        tp(ico('TRoofLump', trng.uniform(.12, .2), on_roof((u0 + u1) / 2, (v0 + v1) / 2, .06), SNOW, scale=(1.8, 1.1, .5), sub=1))
+    e1, e2 = rot(-RO, -RO), rot(RO, -RO)
+    log('TFascia', (e1[0], e1[1], RZ - .03), (e2[0], e2[1], RZ - .03), .06, TWD)
+    u = -RO + .15
+    while u < RO - .1:   # icicles: mostly short, now and then a long one with a little one beside it
+        ln = trng.uniform(.08, .22) if trng.random() < .78 else trng.uniform(.32, .6)
+        x_, y_ = rot(u, -RO - .02)
+        tp(cone('TIcicle', .022 if ln < .3 else .032, .002, ln, W3(x_, y_, RZ - .06 - ln / 2), ICE_T, verts=4, rot=(math.pi, 0, 0)))
+        if ln > .3:
+            x2, y2 = rot(u + .06, -RO - .02); tp(cone('TIcicle', .016, .002, ln * .4, W3(x2, y2, RZ - .06 - ln * .2), ICE_T, verts=4, rot=(math.pi, 0, 0)))
+        u += trng.uniform(.18, .45)
+for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):   # rafters to the cab posts
+    beam('TRafter', (sx * CB, sy * CB, TH + CH), (sx * RO * .95, sy * RO * .95, RZ - .1), .1, .12, TWD)
+tp(box('TVent', (.4, .4, .25), W3(0, 0, RZ + RR + .05), TROOF, bevel=.03))
+tp(ico('TVentSnow', .26, W3(0, 0, RZ + RR + .2), SNOW, scale=(1, 1, .4), sub=1))
+tp(turned('TLampChain', W3(0, 0, TH + CH), W3(0, 0, TH + CH - .4), [(0, .015), (1, .015)], IRON, seg=4))
+tp(box('TLampCap', (.22, .22, .06), W3(0, 0, TH + CH - .42), IRON))
+tp(box('TLampGlass', (.16, .16, .22), W3(0, 0, TH + CH - .57), FLAME))
+tp(box('TLampBase', (.2, .2, .04), W3(0, 0, TH + CH - .7), IRON))
+put(empty('LampTower', W3(0, 0, TH + CH - .57)), tw)
+# inside, lived in (Kevin 2026-12-13: "fill the inside ... give it life"): the fire-finder on its pedestal in the middle, a pot-belly
+# stove in the back corner with its pipe out through the roof ("SmokeTower" smokes like any chimney), a kettle on it and wood
+# by it, a cot with a wool blanket and a trunk under it, a desk with the logbook, a radio and an oil lamp, shelves of tins and
+# books, a braided rug, socks and mittens drying on a line by the stove, a coat on a peg; out on the deck firewood, a shovel,
+# snowshoes, a thermometer and a bird feeder; a weather vane and wind cups up on the roof.
+WOODIN = mat('TowerWoodIn', 0x9A7A52, .85)
+TIN, ENAMEL = mat('Tin', 0x8D9298, .45), mat('EnamelBlue', 0x3F6E9A, .35)
+STOVE = mat('StoveIron', 0x26272A, .55)
+PAPER, LEATHER = mat('Paper', 0xEDE3CC, .9), mat('Leather', 0x6A3F28, .7)
+BOOKS = [mat('BookRed', 0x8E3B30, .8), mat('BookGreen', 0x3F5F45, .8), mat('BookBlue', 0x34506E, .8), mat('BookOchre', 0xB48A3C, .8), LEATHER]
+def at_(x, y, z): return W3(x, y, TH + z)
+# the fire-finder: a turned pedestal, a round top with the map under glass, the brass sighting ring and its two sights
+tp(turned('TFinderPed', at_(0, .1, 0), at_(0, .1, .9), [(0, .28), (.06, .2), (.12, .09), (.85, .08), (.95, .14), (1, .16)], WOODIN, seg=10))
+tp(turned('TFinderTop', at_(0, .1, .9), at_(0, .1, .97), [(0, .46), (1, .46)], TWD, seg=20))
+tp(turned('TMap', at_(0, .1, .97), at_(0, .1, .975), [(0, .42), (1, .42)], mat('TowerMap', 0xDCCFA8, .8), seg=20))
+tp(torus('TFinderRing', .43, .016, at_(0, .1, .985), BRASS, seg=28, ring=4))
+for ang_ in (0.4, 0.4 + math.pi):
+    tp(box('TFinderSight', (.03, .02, .12), at_(math.cos(ang_) * .43, .1 + math.sin(ang_) * .43, 1.04), BRASS))
+tp(box('TFinderBar', (.86, .02, .01), at_(0, .1, 1.0), BRASS, rot=(0, 0, .4)))
+for k in range(5):   # pencil marks: little sighting lines inked on the map
+    a_ = trng.uniform(0, 6.28); tp(box('TMapLine', (trng.uniform(.08, .2), .004, .002), at_(math.cos(a_) * .2, .1 + math.sin(a_) * .2, .978), mat('Ink', 0x2B2A33, .9), rot=(0, 0, a_)))
+tc(box('TColFinder', (.9, .9, 1.0), at_(0, .1, .5), SNOW))
+# the stove in the back right corner on a stone hearth, a tin heat shield behind it
+SX, SY = 1.35, 1.4
+tp(box('THearth', (.9, .9, .08), at_(SX, SY, .04), STONE, bevel=.02))
+tp(box('TShield', (.95, .03, .9), at_(SX, CB - .06, .55), TIN, bevel=.01)); tp(box('TShield', (.03, .95, .9), at_(CB - .06, SY, .55), TIN, bevel=.01))
+tp(turned('TStove', at_(SX, SY, .14), at_(SX, SY, .85), [(0, .2), (.12, .25), (.45, .29), (.8, .24), (.92, .2), (1, .15)], STOVE, seg=12))
+for k in range(3): tp(turned('TStoveLeg', at_(SX + math.cos(k * 2.1) * .17, SY + math.sin(k * 2.1) * .17, .08), at_(SX + math.cos(k * 2.1) * .15, SY + math.sin(k * 2.1) * .15, .2), [(0, .03), (1, .025)], STOVE, seg=5))
+tp(box('TStoveDoor', (.03, .16, .14), at_(SX - .285, SY, .4), STOVE, bevel=.01))
+tp(box('TStoveGlow', (.01, .11, .05), at_(SX - .3, SY, .36), EMBER))   # the fire showing through the draught slot
+tp(turned('TStoveTop', at_(SX, SY, .85), at_(SX, SY, .9), [(0, .19), (1, .19)], STOVE, seg=12))
+PIPE_TOP = RZ + RR * (1 - max(SX, SY) / RO) + .5
+tp(turned('TPipe', at_(SX + .08, SY + .05, .9), W3(SX + .08, SY + .05, PIPE_TOP), [(0, .065), (1, .065)], STOVE, seg=8))
+tp(cone('TPipeCap', .14, .02, .1, W3(SX + .08, SY + .05, PIPE_TOP + .14), STOVE, verts=8))
+for k in range(3): log('TPipeCapLeg', (SX + .08 + math.cos(k * 2.1) * .06, SY + .05 + math.sin(k * 2.1) * .06, PIPE_TOP), (SX + .08 + math.cos(k * 2.1) * .1, SY + .05 + math.sin(k * 2.1) * .1, PIPE_TOP + .1), .01, STOVE)
+put(empty('SmokeTower', W3(SX + .08, SY + .05, PIPE_TOP + .2)), tw)
+tp(turned('TKettle', at_(SX - .05, SY - .04, .9), at_(SX - .05, SY - .04, 1.1), [(0, .1), (.3, .12), (.8, .09), (1, .04)], ENAMEL, seg=10))
+tp(turned('TKettleSpout', at_(SX + .05, SY - .04, .97), at_(SX + .14, SY - .04, 1.07), [(0, .02), (1, .012)], ENAMEL, seg=5))
+tp(torus('TKettleHandle', .06, .008, at_(SX - .05, SY - .04, 1.13), IRON, rot=(math.pi / 2, 0, 0), seg=10, ring=3))
+tc(box('TColStove', (.8, .8, 1.1), at_(SX, SY, .55), SNOW))
+for k in range(7):   # split wood in a crate by the stove
+    tp(turned('TStoveWood', at_(SX - .62 + trng.uniform(-.04, .04), SY + .35 - .26 + k * .075, .12 + (k % 3) * .09), at_(SX - .62 + trng.uniform(-.04, .04), SY + .35 + .14 + k * .075 - .3, .14 + (k % 3) * .09), [(0, .045), (1, .04)], trng.choice((LOG, LOGD, TWL)), seg=5, smooth=False))
+tp(box('TWoodCrate', (.34, .5, .2), at_(SX - .62, SY + .25, .1), TWD, bevel=.01))
+# the cot along the left wall: frame, a ticking mattress, a red wool blanket folded back, a pillow, a quilt at its foot
+CX0, CY0, CY1 = -1.55, -.35, 1.75
+tp(box('TCotFrame', (.72, CY1 - CY0, .08), at_(CX0, (CY0 + CY1) / 2, .4), WOODIN, bevel=.015))
+for sx_ in (-.32, .32):
+    for sy_ in (CY0 + .06, CY1 - .06): beam('TCotLeg', (CX0 + sx_, sy_, 0), (CX0 + sx_, sy_, .4), .06, .06, WOODIN)
+tp(plump('TMattress', (.66, CY1 - CY0 - .06, .13), at_(CX0, (CY0 + CY1) / 2, .5), mat('Ticking', 0xD9D2C2, .95), crown=.025, bevel=.04))
+tp(plump('TBlanket', (.7, 1.25, .05), at_(CX0, CY0 + .7, .57), WOOL1, crown=.02, bevel=.025))
+tp(plump('TBlanketFold', (.7, .22, .07), at_(CX0, CY0 + 1.38, .6), WOOL2, crown=.02, bevel=.03))
+tp(plump('TPillow', (.5, .3, .1), at_(CX0, CY1 - .22, .62), WOOL2, crown=.04, bevel=.04, rot=(0, 0, .08)))
+tp(plump('TQuilt', (.55, .4, .12), at_(CX0 + .05, CY0 + .25, .63), WOOL3, crown=.03, bevel=.04, rot=(0, 0, -.12)))
+tp(box('TTrunk', (.45, .7, .32), at_(CX0 + .05, .55, .16), LEATHER, bevel=.02))
+for dy in (-.2, .2): tp(box('TTrunkBand', (.47, .03, .34), at_(CX0 + .05, .55 + dy, .16), BRASS))
+tc(box('TColCot', (.75, CY1 - CY0, .7), at_(CX0, (CY0 + CY1) / 2, .35), SNOW))
+# the desk along the right wall, front half: logbook open with a pencil, the radio with its dial lit, an oil lamp, a mug
+DX, DY = 1.6, -1.05
+tp(box('TDesk', (.6, 1.3, .05), at_(DX, DY, .78), WOODIN, bevel=.01))
+for sy_ in (-.58, .58): tp(box('TDeskSide', (.56, .05, .76), at_(DX, DY + sy_, .38), WOODIN))
+tp(box('TLogbook', (.3, .42, .02), at_(DX - .05, DY + .25, .815), PAPER, rot=(0, 0, .1)))
+tp(box('TLogCover', (.32, .44, .01), at_(DX - .05, DY + .25, .803), LEATHER, rot=(0, 0, .1)))
+for k in range(6): tp(box('TLogLine', (.2, .004, .002), at_(DX - .05, DY + .12 + k * .045, .827), mat('Ink', 0x2B2A33, .9), rot=(0, 0, .1)))
+tp(turned('TPencil', at_(DX - .2, DY + .05, .82), at_(DX - .08, DY + .15, .82), [(0, .006), (1, .006)], mat('PencilYellow', 0xE0B23A, .6), seg=6))
+tp(box('TRadio', (.3, .4, .26), at_(DX + .1, DY - .35, .94), mat('RadioCase', 0x4B3A2C, .6), bevel=.02))
+tp(box('TRadioFace', (.01, .3, .12), at_(DX - .055, DY - .35, .97), mat('RadioCloth', 0xB9A886, .9)))
+tp(box('TRadioDial', (.012, .1, .04), at_(DX - .057, DY - .4, 1.05), glow('DialGlow', 0xFFCF7A, 2.0)))
+for dy in (-.25, -.45): tp(turned('TRadioKnob', at_(DX - .05, DY + dy - .0, .87), at_(DX - .08, DY + dy, .87), [(0, .025), (1, .022)], IRON, seg=8))
+tp(turned('TAntenna', at_(DX + .15, DY - .5, 1.07), at_(DX + .2, DY - .62, 1.6), [(0, .006), (1, .004)], TIN, seg=4))
+tp(turned('TOilLamp', at_(DX + .05, DY + .5, .8), at_(DX + .05, DY + .5, .98), [(0, .07), (.3, .08), (.5, .03), (.55, .05), (1, .04)], BRASS, seg=10))
+tp(turned('TOilChimney', at_(DX + .05, DY + .5, .98), at_(DX + .05, DY + .5, 1.12), [(0, .035), (.4, .05), (1, .03)], glow('OilFlame', 0xFFC873, 3.0), seg=8))
+tp(turned('TMug', at_(DX - .15, DY - .02, .8), at_(DX - .15, DY - .02, .9), [(0, .04), (1, .045)], ENAMEL, seg=8))
+tp(torus('TMugHandle', .028, .007, at_(DX - .15, DY + .03, .85), ENAMEL, rot=(math.pi / 2, 0, math.pi / 2), seg=8, ring=3))
+tc(box('TColDesk', (.6, 1.3, .85), at_(DX, DY, .42), SNOW))
+tp(turned('TChair', at_(DX - .55, DY + .1, 0), at_(DX - .55, DY + .1, .46), [(0, .17), (.1, .06), (.9, .06), (.92, .19), (1, .19)], WOODIN, seg=8))
+# shelves on the back wall's left half, under the sill: tins, jars, books leaning, a little clock
+for z in (.35, .72):
+    tp(box('TShelf', (1.2, .22, .03), at_(-.75, CB - .16, z), WOODIN, bevel=.005))
+    x = -1.3
+    while x < -.2:
+        r_ = trng.random()
+        if r_ < .45:   # a book, sometimes leaning
+            bw = trng.uniform(.03, .06); bh = trng.uniform(.17, .25)
+            tp(box('TBook', (bw, .16, bh), at_(x, CB - .16, z + .015 + bh / 2), trng.choice(BOOKS), rot=(0, trng.choice((0, 0, .15)), 0), bevel=.004)); x += bw + .005
+        elif r_ < .75:   # a tin
+            tp(turned('TTin', at_(x + .04, CB - .16, z + .015), at_(x + .04, CB - .16, z + .015 + trng.uniform(.08, .14)), [(0, .04), (1, .04)], trng.choice((TIN, ENAMEL, WOOL1)), seg=8)); x += .1
+        else:   # a jar of something
+            tp(turned('TJar', at_(x + .045, CB - .16, z + .015), at_(x + .045, CB - .16, z + .16), [(0, .04), (.8, .045), (.85, .03), (1, .035)], trng.choice((mat('JarHoney', 0xC98A2B, .25), mat('JarJam', 0x7A2333, .25), ICE_T)), seg=8)); x += .11
+tp(box('TClock', (.12, .06, .14), at_(-.3, CB - .16, .82), WOODIN, bevel=.01))
+tp(turned('TClockFace', at_(-.3, CB - .19, .82), at_(-.3, CB - .195, .82), [(0, .045), (1, .045)], PAPER, seg=10))
+# a braided rag rug, a line of drying socks and mittens near the stove, a coat on a peg by the door, a broom
+for k, (rr, m_) in enumerate(((.6, WOOL1), (.52, WOOL2), (.42, WOOL3), (.3, WOOL1), (.18, WOOL2))):
+    tp(turned('TRug', at_(-.3, -1.0, .005 + k * .001), at_(-.3, -1.0, .012 + k * .001), [(0, rr), (1, rr)], m_, seg=18))
+tp(turned('TLine', at_(.4, CB - .1, 2.0), at_(CB - .1, .2, 2.0), [(0, .005), (1, .005)], PEG if 'PEG' in globals() else TWL, seg=3))
+for k, (t_, m_) in enumerate(((.2, WOOL1), (.42, WOOL2), (.62, WOOL3), (.82, WOOL1))):
+    q = Vector((.4, CB - .1, 0)).lerp(Vector((CB - .1, .2, 0)), t_)
+    tp(plump('TSock', (.08, .03, .22), at_(q.x, q.y, 1.87 - .03 * math.sin(t_ * math.pi)), m_, crown=.01, bevel=.015, rot=(0, 0, math.radians(-45))))
+beam('TPeg', (-.25, -CB + .08, 1.5), (-.25, -CB + .2, 1.52), .03, .03, WOODIN)
+tp(plump('TCoat', (.42, .12, .75), at_(-.25, -CB + .14, 1.1), mat('CoatWool', 0x5B3B2B, .95), crown=.03, bevel=.05))
+tp(box('THat', (.18, .18, .08), at_(-.25, -CB + .2, 1.55), WOOL3, bevel=.03))
+tp(turned('TBroom', at_(-1.85, -1.85, .02), at_(-1.78, -1.75, 1.3), [(0, .012), (1, .012)], WOODIN, seg=5))
+tp(cone('TBroomHead', .1, .03, .3, at_(-1.85, -1.85, .16), mat('Straw', 0xC9A85A, .9), verts=6))
+# out on the deck: split wood stacked against the cab's right wall, a shovel and snowshoes by the door, a thermometer on the
+# door post, a bird feeder hung from the eave on the town side
+for row in range(4):
+    for k in range(9):
+        y_ = -1.4 + k * .3 + (.15 if row % 2 else 0)
+        if y_ > 1.6: continue
+        tp(turned('TStack', W3(CB + .12, y_, TH + .1 + row * .13), W3(CB + .52, y_ + trng.uniform(-.03, .03), TH + .1 + row * .13), [(0, .065), (1, .06)], trng.choice((LOG, LOGD, TWL, TW)), seg=6, smooth=False))
+        tp(turned('TStackEnd', W3(CB + .52, y_, TH + .1 + row * .13), W3(CB + .525, y_, TH + .1 + row * .13), [(0, .055), (1, .055)], LOGE, seg=6))
+tp(plump('TStackSnow', (.42, 2.6, .08), W3(CB + .32, .1, TH + .58), SNOW, crown=.03, bevel=.03))
+tc(box('TColStack', (.45, 3.0, .6), W3(CB + .32, .1, TH + .3), SNOW))
+tp(turned('TShovel', W3(-.15, -CB - .12, TH), W3(-.05, -CB - .18, TH + 1.15), [(0, .015), (1, .015)], WOODIN, seg=5))
+tp(box('TShovelBlade', (.26, .03, .32), W3(-.16, -CB - .13, TH + .17), TIN, rot=(.08, 0, 0), bevel=.01))
+for dx in (-1.55, -1.75):   # snowshoes leaning on the wall left of the door
+    tp(torus('TSnowshoe', .14, .012, W3(dx, -CB - .1, TH + .5), WOODIN, rot=(math.radians(80), 0, 0), seg=12, ring=3))
+    tp(box('TSnowshoeWeb', (.22, .005, .5), W3(dx, -CB - .1, TH + .5), mat('Rawhide', 0xCDB48A, .8), rot=(math.radians(-10), 0, 0)))
+tp(box('TThermo', (.06, .015, .3), W3(DOOR[1] + .1, -CB - .07, TH + 1.5), PAPER))
+tp(box('TThermoRed', (.008, .018, .14), W3(DOOR[1] + .1, -CB - .075, TH + 1.42), mat('ThermoRed', 0xC0392B, .4)))
+FX, FY = -RO + .5, 1.6
+log('TFeederString', (FX, FY, RZ - .05), (FX, FY, RZ - .5), .004, TWL)
+tp(box('TFeederTray', (.25, .25, .03), W3(FX, FY, RZ - .7), TWD))
+tp(cone('TFeederRoof', .22, .01, .12, W3(FX, FY, RZ - .48), TWD, verts=4, rot=(0, 0, math.radians(45))))
+tp(box('TFeederSeed', (.18, .18, .03), W3(FX, FY, RZ - .68), mat('Seed', 0x8A6A3A, .95)))
+tp(ico('TFeederSnow', .14, W3(FX, FY, RZ - .41), SNOW, scale=(1.2, 1.2, .4), sub=1))
+# up on the roof by the vent: a weather vane (arrow and tail) and a cup anemometer
+tp(turned('TVaneRod', W3(0, 0, RZ + RR + .1), W3(0, 0, RZ + RR + 1.1), [(0, .015), (1, .012)], IRON, seg=5))
+tp(box('TVaneArrow', (.6, .01, .03), W3(.05, 0, RZ + RR + .95), IRON, rot=(0, 0, .6)))
+tp(box('TVaneTail', (.14, .008, .14), W3(-.2, -.15, RZ + RR + .95), IRON, rot=(0, 0, .6)))
+for k, ax in enumerate(((1, 0), (0, 1))):
+    tp(box('TVaneNS', (.3 if k == 0 else .01, .01 if k == 0 else .3, .01), W3(0, 0, RZ + RR + .8), IRON))
+for k in range(3):
+    a_ = k * 2.094
+    log('TCupArm', (0, 0, RZ + RR + 1.15), (math.cos(a_) * .18, math.sin(a_) * .18, RZ + RR + 1.15), .006, IRON)
+    tp(ico('TCup', .04, W3(math.cos(a_) * .18, math.sin(a_) * .18, RZ + RR + 1.15), TIN, scale=(1, .6, 1), sub=1))
+# coin binoculars on the town side's walkway: a post bolted to the deck, a yoke, the twin barrels with a hood, a coin box
+BX, BY = -DK + .35, 0.0   # out on the walkway's rail side, leaving room to walk past
+BH = .3                   # raised so the eyepieces look over the deck's rail
+VG = mat('ViewerGreen', 0x2F5E4A, .5)
+tp(turned('TBinoPost', W3(BX, BY, TH), W3(BX, BY, TH + BH + 1.0), [(0, .09), (.06, .06), (.94, .05), (1, .07)], IRON, seg=8))
+tp(turned('TBinoYoke', W3(BX, BY - .17, TH + BH + 1.08), W3(BX, BY + .17, TH + BH + 1.08), [(0, .035), (1, .035)], IRON, seg=6))
+for sy in (-1, 1):
+    tp(turned('TBinoBarrel', W3(BX + .22, BY + sy * .085, TH + BH + 1.15), W3(BX - .24, BY + sy * .085, TH + BH + 1.15), [(0, .07), (.2, .075), (.75, .075), (.85, .095), (1, .1)], VG, seg=10))
+    tp(turned('TBinoEyecup', W3(BX + .22, BY + sy * .085, TH + BH + 1.15), W3(BX + .3, BY + sy * .085, TH + BH + 1.15), [(0, .045), (1, .05)], IRON, seg=8))
+    tp(turned('TBinoLens', W3(BX - .24, BY + sy * .085, TH + BH + 1.15), W3(BX - .245, BY + sy * .085, TH + BH + 1.15), [(0, .085), (1, .085)], ICE, seg=10))
+tp(box('TBinoHood', (.5, .36, .05), W3(BX - .02, BY, TH + BH + 1.25), VG, bevel=.015))
+tp(box('TBinoCoin', (.12, .1, .16), W3(BX + .05, BY - .13, TH + BH + .78), VG, bevel=.01))
+tp(box('TBinoSlot', (.005, .04, .01), W3(BX + .11, BY - .13, TH + BH + .82), BRASS))
+tp(ico('TBinoSnow', .12, W3(BX - .02, BY, TH + BH + 1.28), SNOW, scale=(1.8, 1.2, .3), sub=1))
+tc(box('TColBino', (.3, .3, 1.5), W3(BX, BY, TH + .75), SNOW))
+put(empty('BinoAt', W3(BX, BY, TH)), tw)
+for o in TP: put(o, tw)
+for o in TC: put(o, tw)
+
+# ---- life along the drive (Kevin 2026-12-13: "fill the drive up with life"): the props the people of road_life.gd use. Each
+# faces -Y (the road, or what they look at); the empties name where people stand or sit (road_life.gd reads them by name).
+LRNG = random.Random(77)
+CANVAS, CANVAS2 = mat('CanvasRed', 0xA8473A, .9), mat('CanvasKhaki', 0xB7A57A, .92)
+ORANGE, ENAM, ENAMR = mat('FlagOrange', 0xE0772B, .6), mat('EnamelBlue', 0x3F6E9A, .35), mat('EnamelRed', 0xA83A30, .35)
+TINM, BLACK = mat('Tin', 0x8D9298, .45), mat('Rubber', 0x1E1F22, .8)
+LAKEICE = mat('RinkIce', 0x8FB4CF, .12)
+def P(o): return put(o, cur)
+
+# an ice-fishing spot: the snow shovelled off a patch of ice, two holes with slush rims, a canvas windbreak on poles, a bucket to sit
+# on ("SeatFish", the fisher faces -Y over the hole), a tip-up with its orange flag over the second hole, the auger lying by, a
+# toboggan with the tackle box, a thermos, two fish on the ice
+x = 320; cur = item('Road_icefish', x)
+P(cone('IceClear', 2.3, 2.2, .02, (x, -.4, .005), LAKEICE, verts=16))
+for k in range(14):   # the snow shovelled into a lumpy ring round it
+    a = k / 14 * math.tau; r = 2.45 + LRNG.uniform(-.1, .15)
+    P(ico('IceBank', LRNG.uniform(.25, .4), (x + math.cos(a) * r, -.4 + math.sin(a) * r, .02), SNOW, scale=(1.6, 1, .45), sub=1, rot=(0, 0, a + math.pi / 2)))
+for hx, hy in ((0, -.95), (1.1, -.2)):
+    P(cone('Hole', .13, .13, .02, (x + hx, hy, .012), HOLE, verts=12))
+    for k in range(7):
+        a = k / 7 * math.tau; P(ico('Slush', .07, (x + hx + math.cos(a) * .19, hy + math.sin(a) * .19, .02), ICE, scale=(1.4, 1, .4), sub=1))
+P(turned('Bucket', (x, 0, 0), (x, 0, .4), [(0, .14), (1, .17)], ORANGE, seg=12))   # upturned: the seat
+P(cone('BucketTop', .14, .14, .02, (x, 0, .405), ORANGE, verts=12))
+put(empty('SeatFish', (x, 0, .42)), cur)
+for px in (-1.3, 0, 1.3):   # the windbreak behind the seat: three poles, canvas sagging between them
+    P(turned('WindPole', (x + px, .75, -.2), (x + px * 1.04, .8, 1.35), [(0, .025), (1, .02)], LOGD, seg=5, smooth=False))
+for a, b in ((-1.3, 0), (0, 1.3)):
+    for k in range(5):
+        t0, t1 = k / 5, (k + 1) / 5
+        za, zb = .1 + .04 * math.sin(math.pi * t0), .1 + .04 * math.sin(math.pi * t1)
+        P(tri_mesh('Canvas', [(x + a + (b - a) * t0, .77 + .05 * math.sin(math.pi * t0), za), (x + a + (b - a) * t1, .77 + .05 * math.sin(math.pi * t1), zb),
+                              (x + a + (b - a) * t1, .8, 1.25), (x + a + (b - a) * t0, .8, 1.25)], CANVAS))
+P(box('CanvasHem', (2.6, .03, .06), (x, .8, 1.27), CANVAS2))
+P(ico('CanvasDrift', .5, (x, .95, .02), SNOW, scale=(2.8, .7, .5), sub=1))
+P(turned('TipUp', (x + 1.1, -.2, .02), (x + 1.1, -.2, .5), [(0, .015), (1, .012)], LOGD, seg=4, smooth=False))
+P(box('TipUpCross', (.6, .03, .03), (x + 1.1, -.2, .04), LOGD))
+P(box('TipFlag', (.16, .01, .12), (x + 1.19, -.2, .56), ORANGE))
+P(turned('Auger', (x - 1.2, -1.2, .05), (x - .1, -1.7, .05), [(0, .03), (.75, .03), (.76, .08), (1, .07)], TINM, seg=6))
+P(box('AugerHandle', (.04, .5, .04), (x - 1.2, -1.2, .06), BLACK, rot=(0, 0, .43)))
+P(box('Toboggan', (.5, 1.2, .05), (x - 1.15, .1, .03), LOG, bevel=.015, rot=(0, 0, .3)))
+P(torus('TobogCurl', .12, .025, (x - 1.0, -.47, .14), LOG, rot=(math.pi / 2, 0, .3), seg=10, ring=4))
+P(box('TackleBox', (.32, .2, .16), (x - 1.18, .25, .14), mat('TackleGreen', 0x4C6B4A, .6), bevel=.015, rot=(0, 0, .3)))
+P(turned('Thermos', (x - .4, .3, 0), (x - .4, .3, .3), [(0, .045), (.9, .045), (.92, .035), (1, .035)], mat('ThermosGreen', 0x3F6A52, .4), seg=8))
+for k, (fx, fy, fa) in enumerate(((.55, -1.35, .4), (.75, -1.15, -.3))):   # the catch: perch, striped
+    P(ico('Fish', .06, (x + fx, fy, .03), mat('Perch', 0x9A9A5A, .4), scale=(2.6, 1, .7), sub=1, rot=(0, 0, fa)))
+    P(cone('FishTail', .05, .0, .07, (x + fx - math.cos(fa) * .19, fy - math.sin(fa) * .19, .03), mat('Perch', 0x9A9A5A, .4), verts=4, rot=(0, math.pi / 2, fa + math.pi)))
+
+# a rink swept on the ice: a 12 x 8 m oval polished clear, the snow pushed up round it, a broom and a shovel stuck in the bank,
+# a log bench with boots under it. road_life.gd skates people round "RinkMid" (radii in the name's sizes: 5.2 x 3.2 inside)
+x = 340; cur = item('Road_rink', x)
+v_, f_ = [(x, 0, .012)], []
+for k in range(40):
+    a = k / 40 * math.tau; v_.append((x + math.cos(a) * 6.0, math.sin(a) * 4.0, .012))
+for k in range(40): f_.append((0, 1 + k, 1 + (k + 1) % 40))
+me = bpy.data.meshes.new('Rink'); me.from_pydata(v_, [], f_); me.update(); ob = bpy.data.objects.new('Rink', me); coll().objects.link(ob); me.materials.append(LAKEICE); P(ob)
+for k in range(9):   # skate scratches: pale arcs on the polish
+    a0 = LRNG.uniform(0, 6.28); rr = LRNG.uniform(1.5, 4.5)
+    for j in range(6):
+        a = a0 + j * .12; P(box('Scratch', (.5, .012, .002), (x + math.cos(a) * rr * 1.3, math.sin(a) * rr * .8, .015), ICE, rot=(0, 0, a + math.pi / 2)))
+for k in range(34):
+    a = k / 34 * math.tau; r = 1.0 + LRNG.uniform(-.03, .05)
+    P(ico('RinkBank', LRNG.uniform(.35, .55), (x + math.cos(a) * 6.55 * r, math.sin(a) * 4.5 * r, .0), SNOW, scale=(1.5, 1, .55), sub=1, rot=(0, 0, a + math.pi / 2)))
+put(empty('RinkMid', (x, 0, .02)), cur)
+P(turned('BroomStick', (x + 6.3, .6, -.2), (x + 6.0, .7, 1.25), [(0, .018), (1, .018)], LOG, seg=5))
+P(cone('BroomHead', .12, .04, .32, (x + 6.0, .7, 1.38), mat('Straw', 0xC9A85A, .9), verts=6))
+P(turned('ShovelStick', (x + 6.1, -1.2, -.1), (x + 6.3, -1.3, 1.1), [(0, .018), (1, .018)], LOG, seg=5))
+P(box('ShovelBlade', (.32, .04, .38), (x + 6.15, -1.22, .12), mat('ShovelRed', 0xB0402E, .5), rot=(.1, 0, 0), bevel=.01))
+for sx in (-1, 1):
+    P(turned('BenchStump', (x + sx * .6, 5.1, -.05), (x + sx * .6, 5.1, .35), [(0, .14), (1, .13)], LOGD, seg=7, smooth=False))
+P(turned('BenchLog', (x - 1.0, 5.1, .42), (x + 1.0, 5.1, .42), [(0, .15), (1, .14)], LOG, seg=7, smooth=False))
+P(plump('BenchSnow', (.7, .22, .06), (x + .55, 5.1, .57), SNOW, crown=.02, bevel=.03))
+for bx in (-.35, -.15):   # a pair of winter boots under it, one tipped over
+    P(box('Boot', (.12, .26, .2), (x + bx, 4.85, .1), mat('BootBrown', 0x5A3A26, .8), rot=(0, 0 if bx < -.2 else 1.4, .2 if bx > -.2 else 0), bevel=.03))
+
+# a row of roadside mailboxes on a plank: four tin boxes of different colours and ages, a red flag up on one, a newspaper tube,
+# snow on every lid. The carrier stands on the road side ("MailAt"), each box's door "Box0..3" faces -Y
+x = 356; cur = item('Road_mailboxes', x)
+for px in (-1.1, 1.1):
+    P(turned('MailPost', (x + px, .05, -.4), (x + px, .05, 1.02), [(0, .07), (1, .065)], LOGD, seg=6, smooth=False))
+P(box('MailPlank', (2.8, .34, .06), (x, .05, 1.05), LOG, bevel=.01))
+P(box('MailBrace', (.05, .05, .5), (x - .8, .05, .82), LOGD, rot=(0, math.radians(40), 0)))
+MCOL = [mat('MailGreen', 0x3E6B4F, .5), mat('MailRed', 0xA0372E, .5), TINM, mat('MailBlue', 0x34506E, .5)]
+for k, bx in enumerate((-1.05, -.35, .35, 1.05)):
+    w, d = (.22, .46) if k != 2 else (.26, .5)
+    P(box('MailBox', (w, d, .2), (x + bx, .05, 1.18), MCOL[k], bevel=.01))
+    P(turned('MailLid', (x + bx, .05 - d / 2, 1.28), (x + bx, .05 + d / 2, 1.28), [(0, w / 2), (1, w / 2)], MCOL[k], seg=12))
+    P(box('MailDoor', (w + .01, .015, .3), (x + bx, .05 - d / 2 - .005, 1.23), MCOL[k]))
+    P(box('MailLatch', (.04, .02, .03), (x + bx, .05 - d / 2 - .015, 1.29), BRASS))
+    P(plump('MailSnow', (w * .9, d * .95, .06), (x + bx, .05, 1.41), SNOW, crown=.025, bevel=.025))
+    put(empty('Box%d' % k, (x + bx, -.25, 1.22)), cur)
+    if k == 1:   # the flag up: there's a letter going out
+        P(box('FlagArm', (.015, .02, .32), (x + bx + w / 2 + .01, .1, 1.38), mat('FlagRed', 0xC0392B, .5)))
+        P(box('FlagTip', (.015, .12, .09), (x + bx + w / 2 + .01, .05, 1.5), mat('FlagRed', 0xC0392B, .5)))
+    else:
+        P(box('FlagArm', (.015, .3, .02), (x + bx + w / 2 + .01, .1, 1.2), mat('FlagRed', 0xC0392B, .5)))
+    for j in range(3):   # house numbers: little brass digits (bars) on the doors
+        P(box('Num', (.02, .006, .05), (x + bx - .04 + j * .04, .05 - d / 2 - .015, 1.19), BRASS))
+P(turned('PaperTube', (x - 1.3, -.05, .78), (x - 1.3, .3, .78), [(0, .07), (1, .07)], mat('TubeYellow', 0xD9A53A, .6), seg=10))
+put(empty('MailAt', (x, -.95, 0)), cur)
+P(ico('MailDrift', .45, (x, .3, -.02), SNOWS, scale=(3.2, 1, .5), sub=1))
+
+# a hot cocoa stand for a pull-out: a plank counter with a boarded front, a striped canopy on four posts, a camp stove under a
+# big enamel pot (steam: "SteamPot"), mugs on hooks, a marshmallow jar, a tin cash box, a hanging lantern ("Lamp"), a chalk board
+# leaning on the front with a mug drawn on it, two upturned crates as stools. The vendor stands behind ("VendorAt") facing -Y
+x = 372; cur = item('Road_cocoa', x)
+CW, CD, CH_ = 1.8, .7, 1.0
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        P(turned('CocoaPost', (x + sx * CW / 2, sy * CD / 2, -.3), (x + sx * CW / 2, sy * CD / 2, 2.1 + (.25 if sy > 0 else 0)), [(0, .045), (1, .04)], LOGD, seg=6, smooth=False))
+t = -CW / 2
+while t < CW / 2 - .01:   # the front boards, each its own width
+    bw = min(LRNG.uniform(.14, .22), CW / 2 - t)
+    P(box('CocoaBoard', (bw - .01, .04, CH_ - .05), (x + t + bw / 2, -CD / 2, (CH_ - .05) / 2), LRNG.choice((LOG, LOG, LOGD, LOGE)), bevel=.006)); t += bw
+for sx in (-1, 1): P(box('CocoaSide', (.04, CD, CH_ - .05), (x + sx * CW / 2, 0, (CH_ - .05) / 2), LOG))
+P(box('Counter', (CW + .2, CD + .15, .06), (x, -.03, CH_), LOGD, bevel=.012))
+P(plump('CounterSnow', (.4, .25, .03), (x + .75, -.2, CH_ + .04), SNOW, crown=.01, bevel=.015))
+for k in range(8):   # the canopy: stripes, sloping from back (higher) to front, with a scalloped edge
+    sx0 = -CW / 2 - .15 + k * (CW + .3) / 8; sx1 = sx0 + (CW + .3) / 8; m_ = CANVAS if k % 2 == 0 else WOOL2
+    P(tri_mesh('Canopy', [(x + sx0, -CD / 2 - .35, 2.1), (x + sx1, -CD / 2 - .35, 2.1), (x + sx1, CD / 2 + .1, 2.38), (x + sx0, CD / 2 + .1, 2.38)], m_))
+    P(tri_mesh('CanopyFlap', [(x + sx0, -CD / 2 - .35, 2.1), (x + (sx0 + sx1) / 2, -CD / 2 - .36, 1.95), (x + sx1, -CD / 2 - .35, 2.1)], m_))
+P(plump('CanopySnow', (CW + .1, .5, .06), (x, .05, 2.3), SNOW, crown=.03, bevel=.03, rot=(math.radians(-17), 0, 0)))
+P(box('Stove', (.36, .3, .12), (x - .35, .05, CH_ + .09), mat('StoveGreen', 0x44604C, .5), bevel=.01))
+P(cone('Burner', .1, .1, .02, (x - .35, .05, CH_ + .16), EMBER, verts=10))
+P(turned('CocoaPot', (x - .35, .05, CH_ + .17), (x - .35, .05, CH_ + .45), [(0, .15), (.85, .17), (1, .175)], ENAMR, seg=14))
+P(cone('Cocoa', .16, .16, .01, (x - .35, .05, CH_ + .43), mat('CocoaBrown', 0x5A3322, .3), verts=14))
+P(turned('Ladle', (x - .3, .02, CH_ + .4), (x - .2, -.05, CH_ + .72), [(0, .012), (1, .012)], TINM, seg=5))
+put(empty('SteamPot', (x - .35, .05, CH_ + .5)), cur)
+for k in range(5):   # mugs, upside down in a row, then two on hooks under the canopy
+    P(turned('Mug', (x + .15 + k * .12, -.15, CH_ + .03), (x + .15 + k * .12, -.15, CH_ + .14), [(0, .045), (1, .04)], (ENAM, ENAMR, WOOL2)[k % 3], seg=8))
+for k in range(2):
+    P(turned('HookMug', (x + .5 + k * .2, -CD / 2 - .1, 1.7), (x + .5 + k * .2, -CD / 2 - .1, 1.82), [(0, .045), (1, .04)], (ENAM, ENAMR)[k], seg=8))
+    P(box('Hook', (.01, .01, .2), (x + .5 + k * .2, -CD / 2 - .1, 1.95), IRON))
+P(turned('MarshJar', (x + .75, .1, CH_ + .03), (x + .75, .1, CH_ + .25), [(0, .07), (.85, .07), (.9, .05), (1, .055)], ICE, seg=10))
+for k in range(6): P(box('Marsh', (.04, .04, .04), (x + .75 + LRNG.uniform(-.03, .03), .1 + LRNG.uniform(-.03, .03), CH_ + .07 + k * .025), WOOL2, rot=(0, 0, LRNG.uniform(0, 1)), bevel=.01))
+P(box('CashTin', (.22, .15, .08), (x + .2, .15, CH_ + .07), mat('CashTin', 0x6E8A7A, .4), bevel=.01))
+P(box('LampHang', (.01, .01, .25), (x - .7, -CD / 2 - .15, 1.95), IRON))
+P(box('LampGlassC', (.13, .13, .18), (x - .7, -CD / 2 - .15, 1.72), FLAME))
+P(cone('LampCapC', .11, .02, .08, (x - .7, -CD / 2 - .15, 1.85), IRON, verts=4, rot=(0, 0, math.radians(45))))
+put(empty('LampCocoa', (x - .7, -CD / 2 - .15, 1.72)), cur)
+P(box('Chalkboard', (.55, .04, .75), (x + .55, -CD / 2 - .25, .38), mat('Chalk', 0x2A2E2C, .9), rot=(math.radians(-14), 0, 0)))
+P(box('ChalkFrame', (.6, .05, .8), (x + .55, -CD / 2 - .23, .38), LOG, rot=(math.radians(-14), 0, 0)))
+P(box('ChalkMug', (.18, .01, .2), (x + .5, -CD / 2 - .285, .4), WOOL2, rot=(math.radians(-14), 0, 0)))
+P(torus('ChalkHandle', .06, .012, (x + .63, -CD / 2 - .285, .4), WOOL2, rot=(math.radians(76), 0, 0), seg=10, ring=3))
+for k in range(3): P(box('ChalkSteam', (.015, .01, .1), (x + .46 + k * .04, -CD / 2 - .3, .56), WOOL2, rot=(math.radians(-14), .3 * (k - 1), 0)))
+for k, (sx, sy) in enumerate(((-.5, -1.25), (.2, -1.35))):   # crates to sit on
+    P(box('Crate', (.4, .4, .38), (x + sx, sy, .19), LOG if k else LOGE, rot=(0, 0, .2 * (k * 2 - 1)), bevel=.01))
+    P(plump('CrateSnow', (.3, .3, .04), (x + sx, sy, .41), SNOW, crown=.01, bevel=.015))
+put(empty('VendorAt', (x, .75, 0)), cur)
+P(ico('CocoaDrift', .5, (x - 1.2, .4, -.05), SNOWS, scale=(1.2, 2, .5), sub=1))
+
+# a woodcutter's yard: a big stump chopping block with the axe's bite marks, a round waiting on it, split pieces flung about,
+# chips on the trodden snow, the rounds still to split, and the stack growing against two stakes. The woodcutter stands at
+# "ChopAt" facing the block (-Y); the round on the block is "ChopRound" (road_life.gd splits it and sets it back)
+x = 388; cur = item('Road_chop', x)
+P(cone('Trodden', 2.2, 2.1, .03, (x, -.3, .005), PACK, verts=14))
+P(turned('Block', (x, -1.0, -.05), (x, -1.0, .45), [(0, .34), (.15, .3), (1, .29)], LOGD, seg=10, smooth=False))
+P(cone('BlockTop', .29, .29, .02, (x, -1.0, .455), LOGE, verts=10))
+for k in range(4): P(box('Bite', (.18, .01, .012), (x + LRNG.uniform(-.1, .1), -1.0 + LRNG.uniform(-.1, .1), .468), LOGD, rot=(0, 0, LRNG.uniform(0, 3))))
+for k in range(9):   # chips
+    a = LRNG.uniform(0, 6.28); r = LRNG.uniform(.4, 1.3)
+    P(box('Chip', (.07, .04, .012), (x + math.cos(a) * r, -1.0 + math.sin(a) * r, .02), LOGE, rot=(0, 0, LRNG.uniform(0, 3))))
+for k in range(6):   # split pieces flung either side
+    a = LRNG.choice((-.3, .3, 2.8, 3.4)) + LRNG.uniform(-.3, .3); r = LRNG.uniform(.6, 1.1)
+    P(box('Split', (.1, .12, .38), (x + math.cos(a) * r, -1.0 + math.sin(a) * r, .06), LOGE if k % 2 else LOG, rot=(math.pi / 2, LRNG.uniform(-.2, .2), a), bevel=.01))
+for k, (rx, ry) in enumerate(((-1.6, -.4), (-1.9, .1), (-1.4, .3), (-1.75, -1.0))):   # rounds waiting
+    P(turned('Round', (x + rx, ry, 0), (x + rx, ry, .4), [(0, .2 + .03 * (k % 2)), (1, .19 + .03 * (k % 2))], LOG, seg=8, smooth=False))
+    P(cone('RoundTop', .2, .2, .01, (x + rx, ry, .405), LOGE, verts=8)); P(capsnow(.14, (x + rx, ry, .43)))
+for sx in (-1, 1): P(turned('StackStake', (x + 1.2 + sx * .8, 1.0, -.3), (x + 1.2 + sx * .8, 1.0, 1.1), [(0, .04), (1, .035)], LOGD, seg=5, smooth=False))
+for row in range(5):
+    for k in range(7):
+        px = x + .55 + k * .2 + (.1 if row % 2 else 0)
+        if px > x + 1.95: continue
+        P(turned('StackPiece', (px, .82, .08 + row * .16), (px + LRNG.uniform(-.02, .02), 1.2, .08 + row * .16 + LRNG.uniform(-.01, .01)), [(0, .075), (1, .07)], LRNG.choice((LOG, LOGD, LOGE)), seg=5, smooth=False))
+        P(cone('StackEnd', .065, .065, .01, (px, .815, .08 + row * .16), LOGE, verts=5, rot=(math.pi / 2, 0, 0)))
+P(plump('StackSnow', (1.5, .45, .07), (x + 1.2, 1.0, .9), SNOW, crown=.03, bevel=.03))
+put(empty('ChopAt', (x, -.25, 0)), cur)
+put(empty('ChopRound', (x, -1.0, .47)), cur)
+
+# a split round on its own, the piece road_life.gd stands on the block and knocks into two halves
+x = 400; cur = item('Road_round', x)
+for sx in (-1, 1):
+    P(box('RoundHalf', (.17, .34, .36), (x + sx * .09, 0, .18), LOG, bevel=.02))
+    P(box('RoundFace', (.01, .3, .33), (x + sx * .005, 0, .18), LOGE))
+
+# a bird feeder on a post: a tray with a lip and seed, a little peaked roof with snow on it, a suet cage hung under one end
+x = 406; cur = item('Road_feeder', x)
+P(turned('FeederPost', (x, 0, -.4), (x, 0, 1.4), [(0, .05), (1, .045)], LOGD, seg=6, smooth=False))
+P(box('FeederTray', (.42, .32, .03), (x, 0, 1.42), LOG, bevel=.006))
+for sx in (-1, 1): P(box('TrayLip', (.42, .015, .04), (x, sx * .16, 1.45), LOGD)); P(box('TrayLip', (.015, .32, .04), (x + sx * .21, 0, 1.45), LOGD))
+P(box('Seed', (.36, .26, .02), (x, 0, 1.445), mat('Seed', 0x8A6A3A, .95)))
+for k in range(12): P(ico('Sunflower', .012, (x + LRNG.uniform(-.17, .17), LRNG.uniform(-.12, .12), 1.46), mat('SeedDark', 0x2B2622, .8), scale=(1.6, 1, .6), sub=1, rot=(0, 0, LRNG.uniform(0, 3))))
+for sx in (-1, 1): P(turned('RoofPost', (x + sx * .17, sx * .12, 1.43), (x + sx * .17, sx * .12, 1.68), [(0, .012), (1, .012)], LOGD, seg=4))
+for sy in (-1, 1): P(box('FeederRoof', (.52, .26, .02), (x, sy * .1, 1.75), LOGD, rot=(sy * math.radians(32), 0, 0)))
+P(plump('FeederRoofSnow', (.5, .34, .07), (x, 0, 1.86), SNOW, crown=.03, bevel=.03))
+P(box('SuetHang', (.005, .005, .12), (x + .19, 0, 1.36), IRON))
+P(box('Suet', (.1, .05, .1), (x + .19, 0, 1.26), mat('Suet', 0xD8C79A, .9)))
+for sz in (1.21, 1.31): P(box('SuetCage', (.11, .06, .008), (x + .19, 0, sz), IRON))
+P(ico('PostDrift', .25, (x, 0, 0), SNOWS, scale=(1.3, 1.1, .4), sub=1))
+for k in range(3): put(empty('Perch%d' % k, (x - .14 + k * .14, (-.13, .13, -.13)[k], 1.47)), cur)
+
+# a winter bird (a bullfinch): grey back, black cap and tail, a rose breast, a stubby dark beak. Faces -Y; road_life.gd pecks and
+# hops it on the feeders, and it flits off when a car comes by
+x = 418; cur = item('Road_bird', x)
+P(ico('BirdBody', .045, (x, 0, .045), mat('BirdGrey', 0x8E8C94, .8), scale=(1, 1.35, .95), sub=2))
+P(ico('BirdBreast', .04, (x, -.025, .04), mat('BirdRose', 0xD4675A, .7), scale=(1.05, 1.1, .9), sub=2))
+P(ico('BirdHead', .03, (x, -.05, .085), mat('BirdBlack', 0x222226, .7), scale=(1, 1, 1), sub=2))
+P(cone('Beak', .012, .0, .025, (x, -.08, .082), mat('BirdBlack', 0x222226, .7), verts=5, rot=(math.radians(90), 0, 0)))
+P(box('BirdTail', (.03, .06, .01), (x, .07, .055), mat('BirdBlack', 0x222226, .7), rot=(math.radians(-25), 0, 0)))
+for sx in (-1, 1): P(box('BirdWing', (.01, .06, .035), (x + sx * .04, .01, .055), mat('BirdBlack', 0x222226, .7), rot=(math.radians(-15), 0, 0)))
+for sx in (-1, 1): P(box('BirdLeg', (.004, .004, .02), (x + sx * .012, 0, .008), IRON))
+
+# bunting strung across the road on two tall poles 16 m apart: a sagging line of cloth pennants in the inn's colours, a lantern on
+# each pole. The poles stand deep (2 m) so uneven verges still hold them
+x = 440; cur = item('Road_bunting', x)
+BSPAN, BTOP = 8.0, 5.2
+for sx in (-1, 1):
+    P(turned('BuntPole', (x + sx * BSPAN, .0, -2.0), (x + sx * BSPAN * .995, .0, BTOP + .3), [(0, .085), (1, .065)], LOGD, seg=7, smooth=False))
+    P(capsnow(.08, (x + sx * BSPAN * .995, 0, BTOP + .32)))
+    P(box('BuntLampArm', (.5, .05, .05), (x + sx * (BSPAN - .25), 0, 3.0), LOGD))
+    P(box('BuntLamp', (.15, .15, .2), (x + sx * (BSPAN - .45), 0, 2.78), FLAME))
+    P(cone('BuntLampCap', .13, .02, .08, (x + sx * (BSPAN - .45), 0, 2.92), IRON, verts=4, rot=(0, 0, math.radians(45))))
+    P(ico('BuntDrift', .45, (x + sx * BSPAN, 0, 0), SNOWS, scale=(1.4, 1.2, .5), sub=1))
+def bsag(t): return BTOP - 1.1 * math.sin(math.pi * t)
+pts = [(x - BSPAN + 2 * BSPAN * k / 24, 0, bsag(k / 24)) for k in range(25)]
+P(tube('BuntLine', pts, .012, IRON, seg=4))
+BCOL = [WOOL1, WOOL2, WOOL3, mat('WoolMustard', 0xD9A53A, .9), ENAM]
+for k in range(30):
+    t = (k + .5) / 30; px = x - BSPAN + 2 * BSPAN * t; pz = bsag(t); dt = 2 * BSPAN / 30 * .42
+    ang = math.atan2(bsag(t + .01) - bsag(t - .01), 2 * BSPAN * .02)
+    P(tri_mesh('Pennant', [(px - dt * math.cos(ang), 0, pz - dt * math.sin(ang)), (px + dt * math.cos(ang), 0, pz + dt * math.sin(ang)), (px + LRNG.uniform(-.03, .03), LRNG.uniform(-.04, .04), pz - .36)], BCOL[k % 5]))
+    P(tri_mesh('PennantB', [(px + dt * math.cos(ang), .003, pz + dt * math.sin(ang)), (px - dt * math.cos(ang), .003, pz - dt * math.sin(ang)), (px, .003, pz - .36)], BCOL[k % 5]))
+
+# the snowplow's blade and beacon (road_traffic.gd fits them to an oncoming wagon): a curved steel moldboard angled across the
+# front, yellow with a black cutting edge, push frame, marker rods; an amber beacon on a roof bar ("Beacon" glows, the game spins a light)
+x = 460; cur = item('Road_plowblade', x)
+PLOWY = mat('PlowYellow', 0xE0A82A, .5)
+for k in range(5):   # the moldboard curls forward toward its top
+    z0, z1 = .1 + k * .14, .1 + (k + 1) * .14; y0, y1 = -.1 * (k / 5) ** 2 * 3, -.1 * ((k + 1) / 5) ** 2 * 3
+    P(tri_mesh('Moldboard', [(x - 1.15, y0, z0), (x + 1.15, y0 + .35, z0), (x + 1.15, y1 + .35, z1), (x - 1.15, y1, z1)], PLOWY))
+    P(tri_mesh('MoldBack', [(x - 1.15, y1 + .01, z1), (x + 1.15, y1 + .36, z1), (x + 1.15, y0 + .36, z0), (x - 1.15, y0 + .01, z0)], mat('PlowBack', 0x6E5A22, .6)))
+P(box('CutEdge', (2.32, .04, .08), (x, .17, .07), BLACK, rot=(0, 0, math.atan2(.35, 2.3))))
+for sx in (-.5, .5): P(box('PushArm', (.08, .7, .08), (x + sx * .8, .6, .4), IRON))
+P(box('PlowFrame', (1.3, .1, .1), (x, .9, .45), IRON))
+for sx in (-1, 1): P(turned('MarkerRod', (x + sx * 1.12, .02 + (.35 if sx > 0 else 0), .7), (x + sx * 1.12, .02 + (.35 if sx > 0 else 0), 1.55), [(0, .01), (1, .01)], ORANGE, seg=4))
+P(ico('BladeSnow', .35, (x - .3, -.35, .25), SNOW, scale=(2.4, .9, .6), sub=1))
+x = 470; cur = item('Road_beacon', x)
+P(box('BeaconBar', (1.2, .08, .05), (x, 0, .03), IRON))
+for sx in (-1, 1):
+    P(turned('Beacon', (x + sx * .45, 0, .05), (x + sx * .45, 0, .2), [(0, .07), (.7, .065), (1, .03)], glow('BeaconAmber', 0xFFA020, 4.0), seg=10))
+
+# a warning triangle on its little folding stand, set out behind the stranded wagon (road_life.gd): red reflective border, a white
+# middle, a red lamp-glow strip so it shows in the headlights
+x = 476; cur = item('Road_triangle', x)
+TRI_R = glow('TriRed', 0xD23A2A, 1.2)
+for k in range(3):
+    a0, a1 = math.radians(90 + k * 120), math.radians(90 + (k + 1) * 120)
+    p0 = (x + .25 * math.cos(a0), 0, .3 + .25 * math.sin(a0)); p1 = (x + .25 * math.cos(a1), 0, .3 + .25 * math.sin(a1))
+    P(turned('TriSide', p0, p1, [(0, .025), (1, .025)], TRI_R, seg=4))
+P(tri_mesh('TriMid', [(x + .17 * math.cos(math.radians(90 + k * 120)), -.005, .3 + .17 * math.sin(math.radians(90 + k * 120))) for k in range(3)], WOOL2))
+P(box('TriFoot', (.4, .05, .02), (x, 0, .02), IRON))
+for sx in (-1, 1): P(box('TriLeg', (.015, .25, .015), (x + sx * .15, .1, .03), IRON, rot=(0, 0, sx * .5)))
+
+# things the people hold (each held at its origin, the long way up +Z): an axe, a jigging rod, a bundle of letters, a mug, a scraper
+x = 480; cur = item('Road_axe', x)
+P(turned('AxeHandle', (x, 0, -.12), (x, 0, .62), [(0, .02), (.5, .017), (1, .02)], mat('Hickory', 0xB48A56, .6), seg=6))
+P(box('AxeHead', (.04, .2, .1), (x, -.06, .6), IRON, bevel=.01))
+P(box('AxeEdge', (.042, .02, .12), (x, -.16, .6), TINM))
+x = 484; cur = item('Road_rod', x)
+P(turned('RodGrip', (x, 0, -.08), (x, 0, .1), [(0, .02), (1, .018)], mat('Cork', 0xB89468, .8), seg=6))
+P(turned('Rod', (x, 0, .1), (x, 0, .6), [(0, .008), (1, .003)], BLACK, seg=4))
+P(torus('Reel', .03, .01, (x + .02, 0, .02), TINM, rot=(0, math.pi / 2, 0), seg=8, ring=3))
+P(box('RodLine', (.002, .002, .55), (x, 0, .32), WOOL2))
+x = 488; cur = item('Road_letters', x)
+P(box('Letters', (.16, .04, .11), (x, 0, .0), WOOL2, bevel=.005))
+P(box('LetterTop', (.15, .01, .1), (x + .01, -.025, .01), mat('Envelope', 0xD9C9A3, .9), rot=(0, .15, 0)))
+P(box('String', (.004, .045, .112), (x, 0, 0), WOOL1))
+x = 492; cur = item('Road_mug', x)
+P(turned('MugH', (x, 0, -.05), (x, 0, .06), [(0, .042), (1, .045)], ENAM, seg=8))
+P(torus('MugHandle', .025, .007, (x + .05, 0, 0), ENAM, rot=(math.pi / 2, 0, 0), seg=8, ring=3))
+P(cone('MugCocoa', .04, .04, .005, (x, 0, .055), mat('CocoaBrown', 0x5A3322, .3), verts=8))
+x = 496; cur = item('Road_mailbag', x)
+P(plump('Bag', (.36, .13, .3), (x, 0, 0), mat('BagCanvas', 0x6E5A3C, .9), crown=.03, bevel=.04))
+P(box('BagFlap', (.37, .14, .14), (x, -.01, .1), mat('BagLeather', 0x4A3020, .7), bevel=.02))
+P(box('BagStrap', (.05, .02, .55), (x, .07, .38), mat('BagLeather', 0x4A3020, .7), rot=(0, .5, 0)))
 
 if PREVIEW:
+    for o in TC: o.hide_render = True   # the tower's collider is hidden in the game too
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'
     shd = sc.display.shading; shd.light = 'STUDIO'; shd.color_type = 'MATERIAL'; shd.show_shadows = True
     sc.render.resolution_x = sc.render.resolution_y = 640
@@ -945,6 +1597,12 @@ for rt in roots:   # one mesh per prop (several materials): one collider in the 
     parts = [c for c in rt.children_recursive if c.type == 'MESH']
     for c in parts:
         mw = c.matrix_world.copy(); c.parent = None; c.matrix_world = mw
+    if rt.name == 'Road_tower':   # the tower walks on its own simple collider (TowerCol), never on every tread and brace
+        cols = [c for c in parts if c.name.startswith('TCol')]; bino = [c for c in parts if c.name.startswith('TBino')]
+        looks = [c for c in parts if not c.name.startswith(('TCol', 'TBino'))]
+        parent_keep(join(cols, 'TowerCol'), rt); parent_keep(join(looks, 'NoColTower'), rt)
+        parent_keep(join(bino, 'NoColBino'), rt)   # its own mesh: lookout_tower.gd hides it while you look through it
+        continue
     j = join(parts, rt.name + '_mesh'); parent_keep(j, rt)
 for rt in roots: rt.location = (0, 0, 0)
 bpy.ops.object.select_all(action='DESELECT')
