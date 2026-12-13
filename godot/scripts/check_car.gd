@@ -381,5 +381,87 @@ func _parts_run(rider: Node3D) -> String:
 		br._paint(Vector3(x * 0.05, 1.6, 0.3))
 	if br.left() >= left0:
 		return "the snow brush swept nothing off the roof"
+	var why_x := await _extras(trip)
+	if why_x != "":
+		return why_x
 	print("car parts ok: hood, lights, wipers (%d strokes), stall and flat fixed, roof crates, plate, horn, radio, door, F and Z/C lamps, trunk, brush" % parts.strokes)
+	return ""
+
+
+## The cockpit extras (Kevin, 2026-12-13): the cocoa thermos, Biscuit riding along and the tape deck.
+func _extras(trip: CarTrip) -> String:
+	var g := GameState.g
+	var n := GameState.n
+	var was := {"thermos": g.get("thermos", 0), "carCat": g.get("carCat", false), "tapes": g.gifts.get("tapes", false),
+		"tapePos": g.get("tapePos", {}), "cup": n.get("cup", false), "body": n.get("body", 75.0)}
+	var drove: bool = _car.driving
+	_car.driving = true   # back in the seat (the parts' checks end with the keeper out at the trunk)
+	var why := await _extras_run(trip)
+	_car.driving = drove
+	g.thermos = was.thermos
+	g.carCat = was.carCat
+	g.gifts.tapes = was.tapes
+	g.tapePos = was.tapePos
+	n.cup = was.cup
+	n.body = was.body
+	trip.radio.tune(0)
+	Sfx.radio_off = false
+	return why
+
+
+func _extras_run(trip: CarTrip) -> String:
+	var g := GameState.g
+	var n := GameState.n
+	# the thermos: a mug of cocoa goes in as you get in; a click lifts the cup to your face, a sip warms you
+	var th: CarThermos = _car.thermos
+	g.thermos = 0
+	n.cup = true
+	th.on_get_in()
+	if CarThermos.sips() != CarThermos.SIPS_PER_MUG or n.get("cup"):
+		return "a mug of cocoa did not go into the thermos (%d sips)" % CarThermos.sips()
+	n.body = 50.0
+	if not th.sip():
+		return "a click did not start a sip of cocoa"
+	var lifted := 0.0
+	var reached := 0.0
+	for i in 14:
+		await _secs(0.25)
+		lifted = maxf(lifted, th.cup.position.y - th._rest.y)
+		reached = maxf(reached, th.k)
+	if CarThermos.sips() != CarThermos.SIPS_PER_MUG - 1 or float(n.body) <= 50.0:
+		return "the sip did not drink from the thermos (%d left) or warm the keeper (%.0f)" % [CarThermos.sips(), n.body]
+	if lifted < 0.3 or reached < 0.95:
+		return "the thermos cup rose only %.2f m (the arm reached %.2f of the way)" % [lifted, reached]
+	if th.t >= 0.0 or th.k > 0.05 or th.cup.position.distance_to(th._rest) > 0.01:
+		return "the sip did not finish, set the cup back and hand the mitten back to the wheel"
+	# Biscuit on the passenger seat, petted with P
+	var cc: CarCat = _car.cat
+	g.carCat = true
+	await _secs(0.2)
+	if not cc.visible or cc.position.distance_to(cc._seat) > 0.01:
+		return "Biscuit is not on the passenger seat while she rides along"
+	if cc.pet() == "" or cc.pet_t <= 0.0:
+		return "P did not pet Biscuit in the car"
+	g.carCat = false
+	await _secs(0.1)
+	if cc.visible:
+		return "Biscuit still shows in the car after she went home"
+	# the tape deck: one more stop on the dial once you own the mixtape, playing on from where it stopped
+	g.gifts.tapes = false
+	if CarRadio.dials() != CarRadio.STATIONS.size():
+		return "the tape is on the dial before the keeper owns one"
+	g.gifts.tapes = true
+	g.tapePos = {"i": 1, "t": 12.0}
+	trip.radio.tune(CarRadio.STATIONS.size() + 1)
+	if not trip.radio.is_tape() or not trip.radio.playing or trip.radio.stream.resource_path != CarRadio.TAPE.tracks[1]:
+		return "the tape did not play its second song from where it was left"
+	await _secs(0.5)
+	if trip.radio._cassette == null or not trip.radio._cassette.visible:
+		return "no cassette shows in the deck once the keeper owns the mixtape"
+	if trip.radio._lamp_mats.is_empty() or trip.radio._lamp_mats[0].emission_energy_multiplier <= 0.0:
+		return "the tape deck's PLAY lamp is not lit while the tape plays"
+	trip.radio.off()
+	if float(g.tapePos.t) <= 12.0 or int(g.tapePos.i) != 1:
+		return "the tape did not remember where it stopped (%s)" % [g.tapePos]
+	print("car extras ok: the thermos (the cup rose %.2f m, a sip warmed the keeper), Biscuit rode and purred, the tape deck played on" % lifted)
 	return ""

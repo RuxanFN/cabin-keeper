@@ -3,7 +3,7 @@
 # a painted steel dash (the body's mustard, like old wagons), a dark padded top, a binnacle with a speedometer and a fuel
 # gauge, a cream bakelite steering wheel on its own pivot, a radio, vents, switches, a glovebox, pedals, a gear lever,
 # door cards, sun visors and a rear-view mirror. The details: bucket seats with pleated wool channels, wings and cream
-# stitching, belts, a centre console (handbrake, cup holders with the keeper's cocoa, a stitched lid), ribbed pedals close
+# stitching, belts, a centre console (handbrake, cup holders (the game sets the thermos in them), a stitched lid), ribbed pedals close
 # enough for the seated keeper's legs (car_cockpit.gd), padded and pleated door cards with speakers and lock buttons, the
 # wheel's horn ring and badge, grab handles, headliner seams and a pine air freshener. exec'd by build_car.py inside its globals (body, doors, root, cabin, mats,
 # BELT, TOP, HW, DRV, g_front, helpers). Front is +Y.
@@ -17,6 +17,9 @@
 #                         car_cockpit.gd writes the numerals there.
 #   DriverEye             where the driver's eyes are.
 #   Freshener             the air freshener's pivot at the top of its string (the game swings it).
+#   CupSpotL/CupSpotR     the bottoms of the two cup wells (car_thermos.gd). CatSeat: on the passenger cushion (car_cat.gd).
+#   TrinketSpot           on the dash top, passenger side of the middle (car_trinkets.gd).
+#   Cassette              the tape in the under-dash deck (car_tapes.gd); material TapeLamp is its PLAY lamp.
 #   Materials GaugeFace (the dials), RadioDial (the tuning window) and DomeLens get their glow in the game.
 from mathutils import Matrix, Euler
 
@@ -343,13 +346,9 @@ for cy in (-.27,):
     for cx in (-.048, .048):
         cabin.append(turned('CupWell', (cx, cy, FLOOR + .27), (cx, cy, FLOOR + .2), [(0, .037), (.1, .034), (1, .033)], TICK, seg=12))
         cabin.append(torus('CupRing', .037, .004, (cx, cy, FLOOR + .268), CHROME, seg=12, ring=4))
-# a cream enamel camp mug of cocoa in the left holder (the keeper's own: red rim, red band)
-MUG = (-.048, -.27, FLOOR + .2)
-cabin.append(turned('Mug', MUG, (MUG[0], MUG[1], MUG[2] + .11), [(0, .03), (.05, .033), (1, .034)], BAKELITE, seg=12))
-cabin.append(turned('MugBand', (MUG[0], MUG[1], MUG[2] + .07), (MUG[0], MUG[1], MUG[2] + .085), [(0, .0345), (1, .0348)], STRAP, seg=12))
-cabin.append(torus('MugRim', .034, .0025, (MUG[0], MUG[1], MUG[2] + .11), STRAP, seg=12, ring=4))
-cabin.append(turned('Cocoa', (MUG[0], MUG[1], MUG[2] + .095), (MUG[0], MUG[1], MUG[2] + .1), [(0, .031), (1, .031)], mat('CarCocoa', 0x5A3322, .4), seg=12))
-cabin.append(torus('MugHandle', .022, .005, (MUG[0] - .047, MUG[1], MUG[2] + .075), BAKELITE, rot=(math.pi / 2, 0, 0), seg=10, ring=4))
+# the cup wells stay empty in the model: the game sets the thermos cup (left) and its flask (right) in them (car_thermos.gd)
+empty('CupSpotL', (-.048, -.27, FLOOR + .2), root)
+empty('CupSpotR', (.048, -.27, FLOOR + .2), root)
 lid = plump('ConsoleLid', (.21, .28, .045), (0, -.5, FLOOR + .285), DASH_PAD, crown=.01, bevel=.015, cuts=2)
 cabin.append(lid)
 cabin.append(stitch('LidStitch', [(xx, yy, dome_z(xx / .105, (yy + .5) / .14, FLOOR + .3075, .01) + .001) for (xx, yy) in
@@ -529,3 +528,41 @@ for o in bp: parent_keep(o, brush)
 # build_car.py clips it to the inside of the tail door (Gate), so it swings out with the door
 
 empty('DriverEye', tuple(EYE), root)
+# ---------------------------------------------------------------- an under-dash tape deck (car_tapes.gd)
+# A hang-on cassette player of her age, bolted under the dash lip right of the gear lever: a black steel case on two chrome
+# straps, a brushed face with the cassette door, two piano keys (play, eject), a ribbed volume wheel and an amber PLAY lamp
+# (material TapeLamp, lit by the game). Cassette is the tape in the door, shown once the keeper owns tapes.
+TD = Vector((.12, .215, .685))             # the case's centre; its face looks back at the driver (-Y)
+TCASE, TFACE = mat('TapeCase', 0x1E1C1B, .55), mat('TapeFace', 0xB9B6AE, .3)
+TLAMP = mat('TapeLamp', 0xC9873A, .35)
+td = [box('TapeCase', (.17, .11, .045), TD, TCASE, bevel=.006),
+      box('TapeFace', (.165, .006, .04), (TD.x, TD.y - .056, TD.z), TFACE, bevel=.003),
+      box('TapeDoor', (.105, .004, .022), (TD.x - .02, TD.y - .06, TD.z + .004), TICK, bevel=.002),
+      box('TapeDoorLip', (.105, .006, .003), (TD.x - .02, TD.y - .062, TD.z + .016), CHROME),
+      box('TapeLampBezel', (.012, .004, .008), (TD.x + .05, TD.y - .06, TD.z + .011), CHROME, bevel=.001),
+      box('TapeLamp', (.008, .004, .005), (TD.x + .05, TD.y - .0615, TD.z + .011), TLAMP)]
+for k, kx in enumerate((-.055, -.035)):   # piano keys under the door
+    td.append(box('TapeKey', (.017, .016, .008), (TD.x + kx, TD.y - .064, TD.z - .013), BAKELITE if k == 0 else TICK, bevel=.0015))
+td.append(turned('TapeWheel', (TD.x + .075, TD.y - .03, TD.z - .0), (TD.x + .087, TD.y - .03, TD.z - .0), [(0, .014), (1, .014)], TICK, seg=16))
+for k in range(12):   # the wheel's ribs
+    a = k * math.tau / 12
+    td.append(box('TapeRib', (.012, .003, .002), (TD.x + .081, TD.y - .03 + math.cos(a) * .0145, TD.z + math.sin(a) * .0145), CHROME, rot=(a, 0, 0)))
+for sx in (-.07, .07):   # the straps up to the dash lip, a bolt head on each
+    td.append(box('TapeStrap', (.014, .05, .004), (TD.x + sx, TD.y, TD.z + .041), CHROME, rot=(.0, 0, 0)))
+    td.append(box('TapeStrapUp', (.014, .004, .03), (TD.x + sx, TD.y + .024, TD.z + .055), CHROME))
+    td.append(turned('TapeBolt', (TD.x + sx, TD.y - .01, TD.z + .043), (TD.x + sx, TD.y - .01, TD.z + .047), [(0, .005), (1, .004)], CHROME, seg=6))
+cabin.extend(td)
+CS = pivot('Cassette', Matrix.Translation((TD.x - .02, TD.y - .06, TD.z + .004)), root)
+TSHELL, TLABEL, TREEL = mat('CassetteShell', 0x2B2B30, .45), mat('CassetteLabel', 0xE9DCC0, .7), mat('CassetteReel', 0xEDEBE6, .5)
+cs = [box('CassetteBody', (.098, .024, .0155), (0, -.008, 0), TSHELL, bevel=.0015),
+      box('CassetteLabel', (.08, .001, .01), (0, -.0205, .0005), TLABEL),
+      box('CassetteStripe', (.08, .0012, .0018), (0, -.0208, .003), mat('CassetteStripe', 0xB0402E, .6)),
+      box('CassetteWindow', (.034, .0012, .004), (0, -.0212, -.002), mat('CassetteWindow', 0x50463C, .2))]
+for rx in (-.011, .011):
+    cs.append(turned('CassetteHub', (rx, -.0215, -.002), (rx, -.0205, -.002), [(0, .0018), (1, .0018)], TREEL, seg=8))
+hang(join('CassetteMesh', cs), CS)
+
+# where the game sets things down: Biscuit's spot on the passenger seat, the dash-top spot for a trinket
+empty('CatSeat', (-DRV, -.34, FLOOR + .19), root)
+empty('TrinketSpot', (.16, .36, 1.034), root)
+

@@ -548,5 +548,7 @@ func _grip() -> void:
 		if i == 0 and _wipe_k > 0.001:
 			var w := _wipe_pose(get_process_delta_time())
 			arms[0].transform = arms[0].transform.interpolate_with(w, _smooth(_wipe_k))
+		if i == 1 and car.thermos and car.thermos.k > 0.001:   # the right mitten off to the cocoa (car_thermos.gd)
+			arms[1].transform = arms[1].transform.interpolate_with(car.thermos.arm_pose(self, to_wheel), car.thermos.k)
 		if driver:
-			_upper_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].position + b * Vector3(0, 0, FORE))))
+			_upper_arm(i, car.global_transform.affine_inverse() * (wheel.global_transform * (arms[i].position + arms[i].basis * Vector3(0, 0, FORE))))
