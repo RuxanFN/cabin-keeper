@@ -432,6 +432,10 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if tl != "":
 				_fail(tl)
 				return
+			var cl = await CheckTownLife.clerks(town.get_node("Life"), player)   # clerks, opening hours, closing up
+			if not cl is String or cl != "":   # a script error inside the check returns null: that's a failure too
+				_fail(cl if cl is String else "town life: the clerks check stopped on a script error")
+				return
 			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f km/h), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 3.6, _worst_up, _worst_ms, _worst_at])
 			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
 			get_tree().quit(0)

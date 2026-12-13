@@ -49,10 +49,34 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 @export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
+## Town life PR 2: a shop with a TownFolk clerk keeps TownPlaces' hours. Its clerk greets you at the counter before the
+## panel; at closing the sign on the door flips to Closed (the inn's Item_opensign), the lights go down and the door
+## locks (it still opens from inside). The street's general store (kind "") has no clerk and never closes.
+const CLOSED := "Closed, opens in the afternoon"
+var door: DoorSwing
+var sign: Node3D            ## the board's flip: rotation.y 0 shows Open, PI Closed
+var clerk: Guest:
+	get: return _clerk.body if _clerk else null
+var closing: bool:
+	get: return _clerk != null and _clerk.closing
+var _clerk: TownClerk
+var _lights := {}           ## OmniLight3D -> its open energy
+var _was_open := true
+
 
 func _ready() -> void:
 	add_to_group("interactables")
-	add_child(DoorSwing.new($Model.find_children("ShopDoor*", "", true, false)[0]))   # Blender names the copies ShopDoor.001...
+	door = DoorSwing.new($Model.find_children("ShopDoor*", "", true, false)[0])   # Blender names the copies ShopDoor.001...
+	if TownFolk.CLERKS.has(kind):
+		var o: Vector3 = TownPlaces.PLACES[kind + "_door_out"].pos   # town space; the door's middle is halfway to _door_in
+		var n: Vector3 = (TownPlaces.PLACES[kind + "_door_in"].pos - o) * Vector3(1, 0, 1)
+		door.inside_test = func(p: Vector3) -> bool: return (get_parent().to_local(p) - o).dot(n) > n.length_squared() * 0.5
+		_build_sign(n)   # before DoorSwing swings the hinge open: the sign is placed on the shut door
+		_clerk = TownClerk.new(kind)
+		add_child(_clerk)
+		for l in find_children("*", "OmniLight3D", false, false):
+			_lights[l] = (l as OmniLight3D).light_energy
+	add_child(door)
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # real windows: you see the street from inside and in from out
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(i) as BaseMaterial3D
@@ -67,7 +91,55 @@ func _ready() -> void:
 	super()
 
 
+func open_now() -> bool:
+	return not TownFolk.CLERKS.has(kind) or TownPlaces.is_open(kind, NightClock.sky_hour())
+
+
+func _physics_process(dt: float) -> void:
+	if sign == null:
+		return
+	var o := open_now()
+	if o != _was_open:
+		_was_open = o
+		door.locked = not o
+		for l in _lights:
+			(l as OmniLight3D).light_energy = _lights[l] * (1.0 if o else 0.2)
+	sign.rotation.y = move_toward(sign.rotation.y, 0.0 if o else PI, dt * 8.0)
+
+
+## The inn's door sign, hung on the outside of the shop door at eye height, its Open face outward.
+func _build_sign(inward: Vector3) -> void:
+	var lib := (load("res://assets/models/items.gltf") as PackedScene).instantiate()
+	var src := lib.get_node_or_null("Item_opensign")
+	if src == null:
+		push_error("shop: no Item_opensign model")
+		lib.free()
+		return
+	var c := AABB()
+	for mi in door.hinge.find_children("*", "MeshInstance3D", true, false) + ([door.hinge] if door.hinge is MeshInstance3D else []):
+		var b: AABB = Hands._rel(mi as Node3D, door.hinge) * (mi as MeshInstance3D).get_aabb()
+		c = b if c.size == Vector3.ZERO else c.merge(b)
+	var hang := Node3D.new()
+	hang.name = "OpenSign"
+	var out: Vector3 = door.hinge.global_basis.inverse() * ((get_parent() as Node3D).global_basis * -inward)   # out of the building, hinge space
+	out = Vector3(out.x, 0, out.z).normalized()
+	var thick := absf(c.size.dot(out.abs())) * 0.5
+	hang.position = Vector3(c.get_center().x, c.position.y + c.size.y * 0.62, c.get_center().z) + out * (thick + 0.03)
+	hang.basis = Basis.looking_at(-out, Vector3.UP)   # the board's Open face is its +Z
+	door.hinge.add_child(hang)
+	sign = Node3D.new()
+	hang.add_child(sign)
+	var m := src.duplicate()
+	m.transform = Transform3D.IDENTITY
+	sign.add_child(m)
+	lib.free()
+
+
 func prompt_for(player: Node3D) -> String:
+	if not open_now():
+		var p := player.global_position
+		var near_door := p.distance_to(get_parent().to_global(TownPlaces.PLACES[kind + "_door_out"].pos)) < 2.5
+		return CLOSED if near_door or p.distance_to(to_global(counter)) < 1.4 else ""
 	if player.global_position.distance_to(to_global(counter)) >= 1.4:
 		return ""
 	if kind == "hardware":
@@ -82,6 +154,21 @@ func prompt_for(player: Node3D) -> String:
 
 
 func interact(_player: Node3D) -> void:
+	if not open_now():
+		return
+	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	var life := get_parent().get_node_or_null("Life") as TownLife
+	if TownFolk.CLERKS.has(kind) and life and mgr and mgr.convo and clerk:
+		var C: Dictionary = TownFolk.CLERKS[kind]
+		var first: bool = int(GameState.g.townMetDay.get(C.key, -1)) != int(GameState.g.night)
+		life.meet(C.key)
+		if mgr.convo.start_voice(C.name, C.role, C.hello if first else C.again, _serve):
+			return
+	_serve()
+
+
+## The counter itself: the shop panel, the upgrade board, or the post office's crate.
+func _serve() -> void:
 	if kind == "hardware":
 		var b := _board()
 		if b:

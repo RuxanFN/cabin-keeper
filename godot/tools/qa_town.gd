@@ -3,6 +3,9 @@ extends Node
 ## saves views of it (entrance, the square, the bridges, the falls, the lake...) at 5 PM and 9 PM as town_<view>_<hour>.png.
 ## With `--qa-snow` it saves only close-ups of the world's snow denting like the yard's (SnowTrails): a boot trail, a bear's
 ## paws and a tyre groove pressed into the town's ground and into the road's hillside, as snow_<where>.png.
+## `-- --inn --qa-town-life <dir>` (town life): each clerk at their counter at 5 PM and a close-up of their feet
+## (clerk_, clerkfeet_, clerktop_<kind>.png; QA_TOWN_ONLY=bakery,gas for some), each shop's door sign at 5 PM and the bakery's after midnight (sign_<kind>_open/closed).
+## Later town-life PRs add their views here.
 
 var dir := ""
 const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.py)
@@ -177,6 +180,10 @@ func run() -> void:
 	cam.current = true
 	if "--qa-gas" in OS.get_cmdline_user_args():
 		await _gas_views(w, cam)
+		get_tree().quit(0)
+		return
+	if "--qa-town-life" in OS.get_cmdline_user_args():
+		await _life_views(w, cam)
 		get_tree().quit(0)
 		return
 	if "--qa-snow" in OS.get_cmdline_user_args():
@@ -368,3 +375,44 @@ func _gas_views(w: World, cam: Camera3D) -> void:
 			var path := "%s/gas_%s_%d.png" % [dir, k, int(h)]
 			get_viewport().get_texture().get_image().save_png(path)
 			print("QA GAS saved ", path)
+
+
+func _life_views(w: World, cam: Camera3D) -> void:
+	var life := w.town.get_node("Life") as TownLife
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	NightClock.hold = 17.0
+	for kind in TownFolk.CLERKS:
+		if OS.get_environment(ONLY_ENV) != "" and not (kind in OS.get_environment(ONLY_ENV).split(",")):
+			continue
+		var at := life.to_world(kind + "_clerk")
+		var front := life.to_world(kind + ("_door_out" if kind == "gas" else "_counter"))
+		keeper.global_position = life.to_world(kind + "_door_out") + Vector3(0, 0.3, 0)
+		for _k in 20:
+			await get_tree().physics_frame
+		var fwd := Vector3(front.x - at.x, 0, front.z - at.z).normalized()
+		var side := fwd.cross(Vector3.UP)
+		for v in [["clerk", front + Vector3(0, 1.6, 0), at + Vector3(0, 1.1, 0)],
+				["clerkfeet", at + side * 1.0 + fwd * 0.4 + Vector3(0, 0.45, 0), at + Vector3(0, 0.15, 0)],
+				["clerktop", at + fwd * 1.5 + Vector3(0, 2.4, 0), at]]:
+			cam.look_at_from_position(v[1], v[2], Vector3.UP)
+			for _i in 20:
+				await get_tree().process_frame
+			var p := "%s/%s_%s.png" % [dir, v[0], kind]
+			get_viewport().get_texture().get_image().save_png(p)
+			print("QA TOWN saved ", p)
+	for kind in TownFolk.CLERKS:   # each shop's door sign, Open at 5 PM; the bakery's Closed after midnight too
+		if kind == "gas" or (OS.get_environment(ONLY_ENV) != "" and not (kind in OS.get_environment(ONLY_ENV).split(","))):
+			continue
+		var door := life.to_world(kind + "_door_out")
+		var inn := life.to_world(kind + "_door_in")
+		for h in ([17.0, 24.5] if kind == "bakery" else [17.0]):
+			NightClock.hold = h
+			keeper.global_position = door + (door - inn).normalized() * 4.0 + Vector3(0, 0.3, 0)
+			var sg: Node3D = w.town.get_children().filter(func(n): return n.get("kind") == kind)[0].sign
+			cam.look_at_from_position(sg.global_position + (door - inn).normalized() * 1.8 + Vector3(0, 0.15, 0), sg.global_position - Vector3(0, 0.25, 0), Vector3.UP)
+			for _i in 60:
+				await get_tree().physics_frame
+			var p := "%s/sign_%s_%s.png" % [dir, kind, "open" if h < 24.0 else "closed"]
+			get_viewport().get_texture().get_image().save_png(p)
+			print("QA TOWN saved ", p)
+	NightClock.hold = -1.0
