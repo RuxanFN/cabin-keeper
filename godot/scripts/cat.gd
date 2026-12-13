@@ -1040,7 +1040,7 @@ func pick_up() -> void:
 	_hold = -1.0
 	_bar.visible = false
 	get_tree().create_timer(.25).timeout.connect(meow.bind("mrrp"))
-	toast("You scoop up " + cat_name() + ". She tolerates it. Press E on a guest to introduce her, or anywhere else to set her down.")
+	toast("You scoop up " + cat_name() + ". She tolerates it. Press E on a guest to introduce her, beside the car to take her for a ride, or anywhere else to set her down.")
 
 
 func put_down(near = null) -> void:
@@ -1067,6 +1067,8 @@ func _input(e: InputEvent) -> void:
 	if not carried or GameState.ui_open or not e.is_action_pressed("interact"):
 		return
 	get_viewport().set_input_as_handled()
+	if load("res://scripts/car_cat.gd").try_board(self):   # beside the keeper's car: she rides along (car_cat.gd; loaded here, not named: it extends this script)
+		return
 	var pl := player_local()
 	var best = null
 	var bd := 2.2

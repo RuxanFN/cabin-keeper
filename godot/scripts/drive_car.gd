@@ -78,6 +78,9 @@ var cockpit: CarCockpit        ## the driver's seat: wheel, mittens, dials, the 
 var lamps: CarLamps            ## F headlights, Z/C indicators (car_lamps.gd)
 var trunk: CarTrunk            ## the tail door and what is in the bay (car_trunk.gd)
 var brush: CarBrush            ## the snow brush on the door, and the car's snow it sweeps (car_brush.gd)
+var thermos: CarThermos        ## the cocoa thermos in the cup holders (car_thermos.gd)
+var cat: CarCat                ## Biscuit when she rides along (car_cat.gd)
+var trinkets: CarTrinkets      ## the dash trinket (car_trinkets.gd)
 var view_fp := true            ## from the driver's seat (V swaps to the chase camera)
 var _blend := {}               ## the camera on its way in or out: {from, t, len, via (car-local or null), out}
 var lights_on := false
@@ -135,6 +138,13 @@ func _ready() -> void:
 	add_child(trunk)
 	brush = CarBrush.new()
 	add_child(brush)
+	thermos = CarThermos.new()
+	add_child(thermos)
+	cat = CarCat.new()
+	add_child(cat)
+	trinkets = CarTrinkets.new()
+	trinkets.name = "CarTrinkets"
+	add_child(trinkets)
 	var ex: Node3D = $Model.find_child("Exhaust")
 	if ex:
 		for t in PUFF_TINT:
@@ -247,6 +257,7 @@ func interact(p: Node3D) -> void:
 	_set_lights(CarParts.want_lights())
 	_swing_door()
 	trip.on_get_in()
+	thermos.on_get_in()
 	_engine_on = 0.0
 	get_tree().create_timer(1.2).timeout.connect(func():   # once the door has shut
 		if driving:
@@ -257,6 +268,7 @@ func interact(p: Node3D) -> void:
 func get_out() -> void:
 	driving = false
 	trip.on_get_out()
+	cat.on_get_out()
 	braking = false
 	_set_engine(0.0)
 	_set_brake(BRAKE)

@@ -175,6 +175,24 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   from getting in until the keeper is clear of the car for 0.3 s (`drive_car._exempt_from`/`_check_exempt`), and
   `get_out` moves the body on the server before the capsule comes back. `check_car_door.gd` (run by `--inn --check`
   before the drive) gets in and out twice, once rolling, and fails if the car moves faster than it was rolling.
+- Cockpit extras (Kevin's picks, 2026-12-13). **Cocoa thermos** (`car_thermos.gd`): get in holding a mug of cocoa (`n.cup`)
+  and it goes into the thermos (`g.thermos`, 4 sips a mug, at most 6); the flask (`thermos.glb`) stands in the right cup well and
+  its cup in the left (`CupSpotR/L` in `car_cabin.py`; the baked-in mug is gone). Left click while driving: the right mitten
+  leaves the wheel (`car_cockpit._grip` blends arms[1] toward `CarThermos.arm_pose`), lifts the cup into the lower view, tips it,
+  and sets it back; each sip adds 12 `n.body` and some `n.cozy`. **Biscuit rides along** (`car_cat.gd`, a `Cat` with only what
+  `cat_rig.gd` reads): carry her outside and press E within 3.2 m of the parked car (`CarCat.try_board`, from `cat.gd`'s `_input`;
+  it loads `car_cat.gd` by path, because naming `CarCat` in `cat.gd` made a dependency loop that stopped the `--inn --check` drive
+  at 30 m). She sleeps on the passenger seat (`CatSeat`) while the car moves, sits up when it stops, moves to the back-seat
+  blanket while a hitchhiker rides, and P pets her. `g.carCat` keeps her aboard between scenes; the inn's Biscuit is hidden
+  meanwhile, and getting out at the mountain inn sends her home (`place_cat`). **Dash trinkets** (`car_trinkets.gd`, models
+  `blender/build_car_trinkets.py` to `car_trinkets.glb`): Decorate's "Car dash" category (`decor.gd` `cardash`: bare, moose
+  bobblehead 30, snow globe 35, carved owl 25) on `TrinketSpot`. The moose's head (`Bob`) wobbles on a spring with the car's
+  pull and bumps, and a jolt stirs the globe's flakes. **Tape deck** (`car_radio.gd`): an under-dash cassette player in
+  `car_cabin.py` (`Cassette`, lamp material `TapeLamp`). The record shop sells "Winter mixtape for the car" (20, `g.gifts.tapes`),
+  which adds a stop after the stations on R. It plays on from where it stopped (`g.tapePos`), with a little wow and flutter.
+  Checked in `check_car.gd` `_extras` (`-- --check`) and `check_decor.gd` (the dash). Shots: `godot --path godot -- --inn --hour 13
+  --car-inspect <dir> --extras moose|globe|owl --only x_thermos,x_cat_side,x_trinket,x_tape,x_driver`, and `--sip` for the
+  driver's view mid-sip.
 
 ## The keeper, hands and menu (port PR 3)
 - `player.gd`: WASD walk, Shift run (x1.125), C toggles crouch (eye 1.62 m down 0.55, the body shrinks, half speed), head bob, field of view and mouse

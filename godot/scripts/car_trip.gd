@@ -116,7 +116,7 @@ func on_get_in() -> void:
 
 ## Out of the car: the radio goes quiet and the night's music comes back.
 func on_get_out() -> void:
-	radio.stop()
+	radio.off()
 	Sfx.radio_off = false
 
 
@@ -247,7 +247,7 @@ func next_station(step := 1) -> String:
 	Sfx.play("static", car.global_position, 0.6)
 	Sfx.radio(-1)
 	radio.tune(radio.station + step)
-	return "Radio off" if radio.station == 0 else "Radio: " + CarRadio.STATIONS[radio.station - 1].name
+	return "Radio off" if radio.station == 0 else ("Tape: " + CarRadio.TAPE.name if radio.is_tape() else "Radio: " + CarRadio.STATIONS[radio.station - 1].name)
 
 
 func _unhandled_input(e: InputEvent) -> void:
