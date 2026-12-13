@@ -16,6 +16,7 @@ const ROADSIDE := preload("res://assets/models/roadside.glb")    ## build_roadsi
 const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the hare, the boulders
 const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond pieces: shore reeds and stones
 const VISTA := preload("res://assets/models/road_vista.glb")     ## build_road.py: the valley's lake, the far ridges, fog bands
+const MAPLES := preload("res://assets/models/road_maples.glb")   ## build_maples.py: the maples lining the way into town
 const PROPS_ROAD := preload("res://assets/models/road_props.glb")   ## build_road_props.py: clutter and birches
 const LAMP := preload("res://scenes/streetlight.tscn")   ## full-size road streetlight (build_town.py Town_streetlight)
 const VISTA_SHADER := preload("res://shaders/vista.gdshader")
@@ -399,6 +400,7 @@ func progress(p: Vector3) -> float:
 func _scatter_scenery() -> void:
 	var sc := RoadScatter.new(self)
 	scatter = sc
+	var maples := sc.maples()   # first: the avenue into town takes its spots before the pines
 	var spots := sc.trees()
 	var birches: Array = spots["birch"]
 	spots.erase("birch")
@@ -417,6 +419,28 @@ func _scatter_scenery() -> void:
 	for k in 2:
 		_multi(look, birch_src, "Tree_snowbirch%d" % (k + 1), bk[k], true)
 	birch_src.free()
+	var maple_src := MAPLES.instantiate()   # build_maples.py: the avenue into Maplewood Falls, a trunk each for the car to hit
+	for mi in maple_src.find_children("*", "MeshInstance3D", true, false):   # leaf cards: lit softly through, no self-shadow
+		for si in mi.mesh.get_surface_count():
+			var lm := mi.mesh.surface_get_material(si) as BaseMaterial3D
+			if lm and lm.resource_name == "MapleLeaves" and not lm.disable_receive_shadows:
+				lm.disable_receive_shadows = true   # the crown's own cards would shade it nearly black
+				lm.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+				lm.backlight_enabled = true
+				lm.backlight = Color(0.55, 0.22, 0.12)   # low sun glowing through the leaves
+	for kind in maples:
+		_multi(look, maple_src, kind, maples[kind], true)
+		for xf: Transform3D in maples[kind]:
+			var body := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = 0.35
+			cyl.height = 3.0
+			shape.shape = cyl
+			body.add_child(shape)
+			body.position = xf.origin + Vector3.UP * 1.5
+			look.add_child(body)
+	maple_src.free()
 	var clutter := sc.clutter()
 	for kind in clutter:
 		_multi(look, props, kind, clutter[kind], false)
