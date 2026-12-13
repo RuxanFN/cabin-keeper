@@ -70,6 +70,7 @@ func prepare_zone() -> void:
 	var far := Node3D.new()
 	far.name = "Vista"
 	add_child(far)
+	var far_hm: HeightMapShape3D = null
 	# looks only, out of the Ground's colliders: the far terrain (a trimesh that size cost the main thread ~40 ms going in) and
 	# the Look_* dressing (snow chunks, marker poles, icicles, telephone poles and wires)
 	for n in road_model.get_children():
@@ -78,8 +79,7 @@ func prepare_zone() -> void:
 			n.owner = null
 			far.add_child(n)
 			if n.name == &"Road_terrainfar":   # walkable all the same: a heightmap, cheap where its trimesh was not
-				SOLID.heightmap(n, 2.0)   # build_road.py GR
-	_apron(road_model, far)
+				far_hm = SOLID.heightmap(n, 2.0)   # build_road.py GR
 	var side := ROADSIDE.instantiate()
 	var yard := PROPS.instantiate()
 	var pond := POND.instantiate()
@@ -152,7 +152,7 @@ func prepare_zone() -> void:
 			if mi.name.begins_with("Vista_ridge"):
 				var li := String(mi.name).trim_prefix("Vista_ridge").left(1)
 				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
-				if li == "Q":   # the high pass's peaks stand on ground you can walk to from its summit: solid
+				if li == "Q":   # the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
 					mi.create_trimesh_collision()
 	# the lake mirrors the valley: a box-projected probe over it (sky, ridges, groves, the village's lit windows), rendered once
 	# and again when the hour has moved on (_process), so it costs nothing between
@@ -167,115 +167,283 @@ func prepare_zone() -> void:
 	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	far.add_child(_probe)
 	_draw_distances(far)
+	_apron(road_model, far, far_hm)   # after the ranges (it lies under them) and after the draw distances (its centre is far off: it faded out in patches)
 
 
-## Snow past the terrain's end (Kevin, 2026-12-13: walking out there the ground stopped and you fell or saw the haze
-## plane): a skirt APRON_PAD m wide on an APRON_GR grid all round the road's terrain and the inn yard, each point at the
-## height of the nearest edge of the terrain, rising APRON_RISE per metre out toward the ranges. Same snow material,
-## a heightmap collider. Built here on the worker thread from the terrain meshes (build_road.py GR grid, 2 m).
+## Snow past the terrain's end (Kevin, 2026-12-13: "fill in the missing snow", "make it vary like the rest, with
+## footprints"): an apron APRON_PAD m wide on an APRON_GR grid round the road's terrain and the inn yard. Every point
+## outside them (and outside the town's ground) takes the height of the nearest terrain edge (a flood out from the edge,
+## so the gaps beside the yard, round the town and round the corners fill too), rising APRON_RISE per metre toward
+## the ranges, with drifts and dunes growing in over the first DUNE_IN m. It runs on under the nearest ring of ranges
+## (Vista_ridge0, the postcard range P and the pass's peaks Q); its collider climbs their slopes: the keeper walks out to real mountains, never to an edge or an invisible wall. Its edge vertices tuck UNDER m under the
+## terrain's own so no crack shows. HillSnow material (SnowLook's ground look), a heightmap collider, and SnowTrails
+## fields for it and the far hillside, so they take prints. Built on the worker thread; the fields go in at _ready.
 const APRON_GR := 8.0
-const APRON_PAD := 520.0
-const APRON_RISE := 0.12
-const YARD := Rect2(-70, -50, 140, 106)   ## build_inn_yard.py's terrain (inn space, the road's too)
+const APRON_PAD := 600.0   ## out past the foot of the nearest ring of ranges (Vista_ridge0, solid), so it never ends in view
+const APRON_RISE := 0.06
+const DUNE_IN := 60.0
+const UNDER := 0.35
+var _snow_fields: Array = []   ## [origin, step, nx, nz, heights, albedo] for SnowTrails.add_field, from the worker
 
-func _apron(road_model: Node, far: Node3D) -> void:
+func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	var known := {}   # Vector2i on the 2 m grid -> height
 	var mat: Material = null
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
+	var srcs: Array = []
 	for nm in ["Road_terrain", "Road_terrainvalley", "Road_terrainfar"]:
 		var mi := road_model.find_child(nm, true, false) as MeshInstance3D
 		if mi == null:
 			mi = far.find_child(nm, true, false) as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		var xf := _local_xf(mi)
-		if mat == null:
-			mat = mi.get_active_material(0)
-		for si in mi.mesh.get_surface_count():
-			for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
-				var g := xf * v
+		if mi and mi.mesh:
+			srcs.append([mi, _local_xf(mi)])
+			if mat == null:
+				mat = mi.mesh.surface_get_material(0)
+	var yard_scene: Node = load("res://assets/models/inn_yard.glb").instantiate()   # the yard's terrain, in the same space (mountain_inn.gd)
+	for mi in yard_scene.find_children("Yard_terrain*", "MeshInstance3D", true, false):
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != yard_scene and n is Node3D:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		srcs.append([mi, xf])
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for sx in srcs:
+		var m := (sx[0] as MeshInstance3D).mesh
+		for si in m.get_surface_count():
+			for v: Vector3 in m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+				var g: Vector3 = sx[1] * v
 				var k := Vector2i(roundi(g.x / 2.0), roundi(g.z / 2.0))
-				known[k] = g.y
+				known[k] = maxf(known.get(k, -INF), g.y)
 				lo = lo.min(Vector2(g.x, g.z))
 				hi = hi.max(Vector2(g.x, g.z))
+	yard_scene.free()
 	if known.is_empty():
 		return
-	lo = lo.min(YARD.position)
-	var edge_h := func(x: float, z: float) -> float:   # the terrain's height at the nearest point of its own grid
-		var cx := clampf(x, lo.x, hi.x)
-		var cz := clampf(z, maxf(lo.y, 56.0) if (x < YARD.position.x or x > YARD.end.x or z < YARD.position.y) else lo.y, hi.y)
-		var k := Vector2i(roundi(cx / 2.0), roundi(cz / 2.0))
-		for r in 12:   # the town's cut-out and the yard have no road vertices: look a little further in
-			for d in [Vector2i(0, 0), Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r)]:
-				if known.has(k + d):
-					return known[k + d]
-		return 0.0
-	var o := (lo - Vector2.ONE * APRON_PAD).snapped(Vector2.ONE * APRON_GR)
-	var nx := int((hi.x - lo.x + 2.0 * APRON_PAD) / APRON_GR) + 2
-	var nz := int((hi.y - lo.y + 2.0 * APRON_PAD) / APRON_GR) + 2
-	var inner := Rect2(lo, hi - lo)
-	var hts := PackedFloat32Array()
-	hts.resize(nx * nz)
-	var low := 1e9
+	var o := ((lo - Vector2.ONE * APRON_PAD) / APRON_GR).floor() * APRON_GR
+	var nx := int((hi.x - o.x + APRON_PAD) / APRON_GR) + 2
+	var nz := int((hi.y - o.y + APRON_PAD) / APRON_GR) + 2
+	var n := nx * nz
+	var kh := PackedFloat32Array()   # the terrain's height at each point, NAN off it
+	kh.resize(n)
+	var step := int(APRON_GR / 2.0)
 	for iz in nz:
 		for ix in nx:
-			var x := o.x + ix * APRON_GR
-			var z := o.y + iz * APRON_GR
-			var p := Vector2(x, z)
-			var out := 0.0   # how far outside the terrain (the yard counts as terrain)
-			if not inner.has_point(p):
-				out = (p - p.clamp(inner.position, inner.end)).length()
-			elif z < 56.0 and not YARD.has_point(p):
-				out = minf(56.0 - z, minf(absf(x - YARD.position.x), absf(x - YARD.end.x)))
-			var h: float = edge_h.call(x, z) + out * APRON_RISE
-			hts[iz * nx + ix] = h
-			low = minf(low, h)
-	var deep := func(p: Vector2, m: float) -> bool:   # well inside the terrain's own ground (or the yard)
-		return inner.grow(-m).has_point(p) and (p.y >= 56.0 + m or YARD.grow(-m).has_point(p))
+			var k := Vector2i(roundi(o.x / 2.0) + ix * step, roundi(o.y / 2.0) + iz * step)
+			kh[iz * nx + ix] = known.get(k, NAN)
+	# the town's ground (at the road's end, town_at) is terrain too: its triangles on the grid, so the apron meets its edge
+	var town_scene: Node = load("res://assets/models/town_ground.glb").instantiate()
+	for tm in town_scene.find_children("*", "MeshInstance3D", true, false):
+		var xf := town_at
+		var tn: Node = tm
+		var chain := Transform3D.IDENTITY
+		while tn != town_scene and tn is Node3D:
+			chain = (tn as Node3D).transform * chain
+			tn = tn.get_parent()
+		xf = town_at * chain
+		var tmesh := (tm as MeshInstance3D).mesh
+		for si in tmesh.get_surface_count():
+			var arr := tmesh.surface_get_arrays(si)
+			var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var tn_ := ii.size() if ii.size() > 0 else vv.size()
+			for t in range(0, tn_ - 2, 3):
+				var a := xf * vv[ii[t] if ii.size() > 0 else t]
+				var b := xf * vv[ii[t + 1] if ii.size() > 0 else t + 1]
+				var c := xf * vv[ii[t + 2] if ii.size() > 0 else t + 2]
+				var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+				if absf(den) < 1e-6:
+					continue
+				for j in range(maxi(0, floori((minf(a.z, minf(b.z, c.z)) - o.y) / APRON_GR)), mini(nz - 1, ceili((maxf(a.z, maxf(b.z, c.z)) - o.y) / APRON_GR)) + 1):
+					var pz := o.y + j * APRON_GR
+					for i in range(maxi(0, floori((minf(a.x, minf(b.x, c.x)) - o.x) / APRON_GR)), mini(nx - 1, ceili((maxf(a.x, maxf(b.x, c.x)) - o.x) / APRON_GR)) + 1):
+						var px := o.x + i * APRON_GR
+						var w1 := ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / den
+						var w2 := ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / den
+						if w1 < 0.0 or w2 < 0.0 or w1 + w2 > 1.0:
+							continue
+						var k := j * nx + i
+						var y := w1 * a.y + w2 * b.y + (1.0 - w1 - w2) * c.y
+						kh[k] = y if is_nan(kh[k]) else maxf(kh[k], y)
+	town_scene.free()
+	# out: every point off the terrain, the yard and the town, holes between them included (a gap showed beside the town)
+	var out := PackedByteArray()
+	out.resize(n)
+	var q: Array[int] = []
+	for c in n:
+		if is_nan(kh[c]):
+			out[c] = 1
+	# heights out there: the nearest edge point's, by a flood out from the edge (distance in steps)
+	var h := PackedFloat32Array()
+	h.resize(n)
+	h.fill(NAN)
+	var dist := PackedInt32Array()
+	dist.resize(n)
+	q.clear()
+	for c in n:
+		if not is_nan(kh[c]):
+			var edge := false
+			for d in [-1, 1, -nx, nx]:
+				var e: int = c + d
+				if e >= 0 and e < n and out[e] == 1:
+					edge = true
+			if edge:
+				h[c] = kh[c] - UNDER
+				q.append(c)
+	var qi := 0
+	while qi < q.size():
+		var c := q[qi]
+		qi += 1
+		for d in [-1, 1, -nx, nx]:
+			var e: int = c + d
+			if e < 0 or e >= n or (absi(d) == 1 and e / nx != c / nx):
+				continue
+			if out[e] == 1 and is_nan(h[e]):
+				h[e] = h[c] if dist[c] > 0 else h[c] + UNDER
+				dist[e] = dist[c] + 1
+				q.append(e)
+	var noise := FastNoiseLite.new()
+	noise.seed = 1213
+	noise.frequency = 0.011
+	noise.fractal_octaves = 3
+	var ripple := FastNoiseLite.new()
+	ripple.seed = 77
+	ripple.noise_type = FastNoiseLite.TYPE_CELLULAR   # wind-cut drifts
+	ripple.frequency = 0.03
+	for c in n:
+		if out[c] == 1 and not is_nan(h[c]):
+			var x := o.x + (c % nx) * APRON_GR
+			var z := o.y + (c / nx) * APRON_GR
+			var dd := dist[c] * APRON_GR
+			var grow := smoothstep(0.0, DUNE_IN, dd)
+			h[c] += dd * APRON_RISE * grow + grow * (noise.get_noise_2d(x, z) * 3.2 + absf(ripple.get_noise_2d(x, z)) * 1.4)
+	# under the nearest ranges: never above their slopes (it showed through them in dark slivers), and past them sunk out of
+	# sight (points the flood cannot reach from the terrain without passing under a mountain)
+	var rh := PackedFloat32Array()
+	rh.resize(n)
+	rh.fill(NAN)
+	for rm in far.find_children("Vista_ridge*", "MeshInstance3D", true, false).filter(func(m): return String(m.name).left(12) in ["Vista_ridge0", "Vista_ridgeP", "Vista_ridgeQ"]):
+		var rxf := _local_xf(rm)
+		var rmesh := (rm as MeshInstance3D).mesh
+		for si in rmesh.get_surface_count():
+			var arr := rmesh.surface_get_arrays(si)
+			var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var ii: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var tn := ii.size() if ii.size() > 0 else vv.size()
+			for t in range(0, tn - 2, 3):
+				var a := rxf * vv[ii[t] if ii.size() > 0 else t]
+				var b := rxf * vv[ii[t + 1] if ii.size() > 0 else t + 1]
+				var c := rxf * vv[ii[t + 2] if ii.size() > 0 else t + 2]
+				var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+				if absf(den) < 1e-6:
+					continue
+				var i0 := maxi(0, floori((minf(a.x, minf(b.x, c.x)) - o.x) / APRON_GR))
+				var i1 := mini(nx - 1, ceili((maxf(a.x, maxf(b.x, c.x)) - o.x) / APRON_GR))
+				var j0 := maxi(0, floori((minf(a.z, minf(b.z, c.z)) - o.y) / APRON_GR))
+				var j1 := mini(nz - 1, ceili((maxf(a.z, maxf(b.z, c.z)) - o.y) / APRON_GR))
+				for j in range(j0, j1 + 1):
+					var pz := o.y + j * APRON_GR
+					for i in range(i0, i1 + 1):
+						var px := o.x + i * APRON_GR
+						var w1 := ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / den
+						var w2 := ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / den
+						if w1 < 0.0 or w2 < 0.0 or w1 + w2 > 1.0:
+							continue
+						var y := w1 * a.y + w2 * b.y + (1.0 - w1 - w2) * c.y
+						var k := j * nx + i
+						rh[k] = y if is_nan(rh[k]) else maxf(rh[k], y)   # the top face: the mountain's skin
+	var under := PackedByteArray()   # under a range's slope: the snow stops just inside it
+	under.resize(n)
+	for c in n:
+		if out[c] == 1 and not is_nan(h[c]) and not is_nan(rh[c]) and rh[c] > h[c] + 1.0:
+			under[c] = 1
+			h[c] = minf(h[c], rh[c] - 25.0)   # well inside: 3 m under poked out between the ranges' big faces in dark slivers
+	var inside := PackedByteArray()   # out-points reached from the terrain without passing under a range
+	inside.resize(n)
+	q.clear()
+	for c in n:
+		if out[c] == 1 and dist[c] == 1 and under[c] == 0:
+			inside[c] = 1
+			q.append(c)
+	qi = 0
+	while qi < q.size():
+		var c := q[qi]
+		qi += 1
+		for d in [-1, 1, -nx, nx]:
+			var e: int = c + d
+			if e < 0 or e >= n or (absi(d) == 1 and e / nx != c / nx):
+				continue
+			if out[e] == 1 and inside[e] == 0:
+				inside[e] = 1
+				if under[e] == 0:
+					q.append(e)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var solid := PackedFloat32Array(hts)
+	if mat:
+		st.set_material(mat)
 	for iz in nz - 1:
 		for ix in nx - 1:
-			var c := Vector2(o.x + (ix + 0.5) * APRON_GR, o.y + (iz + 0.5) * APRON_GR)
-			if deep.call(c, 2.0):
-				continue   # the terrain's own ground (or the yard) is there
-			var q := [Vector3(o.x + ix * APRON_GR, hts[iz * nx + ix], o.y + iz * APRON_GR),
-				Vector3(o.x + (ix + 1) * APRON_GR, hts[iz * nx + ix + 1], o.y + iz * APRON_GR),
-				Vector3(o.x + (ix + 1) * APRON_GR, hts[(iz + 1) * nx + ix + 1], o.y + (iz + 1) * APRON_GR),
-				Vector3(o.x + ix * APRON_GR, hts[(iz + 1) * nx + ix], o.y + (iz + 1) * APRON_GR)]
-			for t in [[0, 2, 1], [0, 3, 2]]:
+			var cs := [iz * nx + ix, iz * nx + ix + 1, (iz + 1) * nx + ix + 1, (iz + 1) * nx + ix]
+			var drawn := false
+			var ok := true
+			var open_ := false
+			for c: int in cs:
+				drawn = drawn or out[c] == 1
+				ok = ok and not is_nan(h[c])
+				open_ = open_ or (out[c] == 0 or (inside[c] == 1 and under[c] == 0))
+			if not drawn or not ok or not open_:   # past the ranges' feet: nobody sees it
+				continue
+			for t in [[0, 1, 2], [0, 2, 3]]:   # clockwise from above (Godot's front): the other way it was invisible from above
 				for k in t:
-					st.set_uv(Vector2(q[k].x, q[k].z) * 0.05)
-					st.add_vertex(q[k] - Vector3(0, 0.15, 0))   # a hand under the terrain's own edge: no seam shows
+					var c: int = cs[k]
+					var v := Vector3(o.x + (c % nx) * APRON_GR, h[c], o.y + (c / nx) * APRON_GR)
+					st.set_uv(Vector2(v.x, v.z) * 0.05)
+					st.add_vertex(v)
 	st.generate_normals()
-	var am := st.commit()
 	var mi := MeshInstance3D.new()
 	mi.name = "Road_apron"
-	mi.mesh = am
-	if mat:
-		mi.material_override = mat
+	mi.mesh = st.commit()
 	far.add_child(mi)
-	for iz in nz:   # the collider: the apron's heights, sunk out of the way under the terrain's own ground
-		for ix in nx:
-			if deep.call(Vector2(o.x + ix * APRON_GR, o.y + iz * APRON_GR), APRON_GR * 1.5):
-				solid[iz * nx + ix] = low - 40.0
-			solid[iz * nx + ix] -= 0.15
+	# the collider: the apron's heights; on the terrain (where its own colliders are) sunk well out of the way
+	var low := 1e9
+	for c in n:
+		if not is_nan(h[c]):
+			low = minf(low, h[c])
+	var solid := PackedFloat32Array()
+	solid.resize(n)
+	for c in n:
+		# under a range the ground is the mountain's own slope (a trimesh of the ranges reached into the town's doors)
+		solid[c] = ((rh[c] if out[c] == 1 and not is_nan(rh[c]) and rh[c] > h[c] else h[c]) if not is_nan(h[c]) else low - 40.0) / APRON_GR
 	var hs := HeightMapShape3D.new()
 	hs.map_width = nx
 	hs.map_depth = nz
-	for i in solid.size():
-		solid[i] /= APRON_GR
 	hs.map_data = solid
 	var body := StaticBody3D.new()
 	body.name = "Road_apron_col"
-	var cs := CollisionShape3D.new()
-	cs.shape = hs
-	cs.scale = Vector3.ONE * APRON_GR
-	cs.position = Vector3(o.x + (nx - 1) * APRON_GR * 0.5, 0.0, o.y + (nz - 1) * APRON_GR * 0.5)
-	body.add_child(cs)
+	var col := CollisionShape3D.new()
+	col.shape = hs
+	col.scale = Vector3.ONE * APRON_GR
+	col.position = Vector3(o.x + (nx - 1) * APRON_GR * 0.5, 0.0, o.y + (nz - 1) * APRON_GR * 0.5)
+	body.add_child(col)
 	far.add_child(body)
+	var albedo: Color = (mat as BaseMaterial3D).albedo_color if mat is BaseMaterial3D else Color("E6EBF3")
+	var fh := PackedFloat32Array(h)
+	for c in n:   # prints only where the apron is the ground (its tucked-under edge is the terrain's)
+		if out[c] == 0:
+			fh[c] = NAN
+	_snow_fields.append([o, APRON_GR, nx, nz, fh, albedo])
+	if far_hm:   # the far hillside: its heightmap, NAN where it has no ground (the cells it filled low)
+		var fm := far.find_child("Road_terrainfar", true, false) as MeshInstance3D
+		var ab := fm.mesh.get_aabb()
+		var xf := _local_xf(fm)
+		var d2 := far_hm.map_data
+		var mn := INF
+		for v in d2:
+			mn = minf(mn, v)
+		var g2 := PackedFloat32Array()
+		g2.resize(d2.size())
+		for c in d2.size():
+			g2[c] = NAN if d2[c] <= mn + 0.001 else d2[c] * 2.0 + xf.origin.y
+		_snow_fields.append([Vector2(ab.position.x + xf.origin.x, ab.position.z + xf.origin.z), 2.0, far_hm.map_width, far_hm.map_depth, g2, albedo])
 
 
 ## The far village, groves and roadside dressing are 1,900 meshes, all drawn wherever they were in view (through the inn's
@@ -370,6 +538,9 @@ func _ready() -> void:
 		$Props.prebuilt = true
 	_apply_weather()
 	_light_props()
+	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)
+		for f in _snow_fields:
+			SnowTrails.inst.add_field(Vector2(f[0].x, f[0].y) + Vector2(global_position.x, global_position.z), f[1], f[2], f[3], f[4], f[5])
 	add_child(RoadLift.new(self))   # a resident hitching to town, some days (road_lift.gd)
 	add_child(LakeSink.new(self))   # drive into the valley lake: the car sinks, then it is back on the lane (lake_sink.gd)
 	add_child(PeakLife.new(self, VALLEY))   # cloud caps, spindrift, valley mist, far lights, the odd avalanche (peak_life.gd)

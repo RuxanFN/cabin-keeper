@@ -89,7 +89,7 @@ static func _body(mi: MeshInstance3D, shape: Shape3D, at := Vector3.ZERO) -> voi
 ## A heightmap collider for a big terrain laid out on a regular grid (the road's far terrain, build_road.py GR): Jolt takes
 ## a heightmap that size at no cost, where the trimesh cost the main thread ~40 ms going in. Cells the mesh has no vertex
 ## for sit LOW below its lowest point, under whatever ground covers them. The mesh's local y must be up.
-static func heightmap(mi: MeshInstance3D, gr: float, low := 30.0) -> void:
+static func heightmap(mi: MeshInstance3D, gr: float, low := 30.0) -> HeightMapShape3D:
 	var key := "height %s %d %.2f" % [mi.mesh.get_aabb(), _indices(mi.mesh), gr]
 	_lock.lock()
 	if _baked.is_empty() and ResourceLoader.exists(BAKED):
@@ -125,6 +125,7 @@ static func heightmap(mi: MeshInstance3D, gr: float, low := 30.0) -> void:
 	cs.position = Vector3(ab.position.x + (nx - 1) * gr * 0.5, 0.0, ab.position.z + (nz - 1) * gr * 0.5)   # a heightmap is centred on its node
 	body.add_child(cs)
 	mi.add_child(body)
+	return hs
 
 
 ## How many indices the mesh draws (its vertices where it has none), without reading it back.

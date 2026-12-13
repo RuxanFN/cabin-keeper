@@ -132,8 +132,7 @@ func _physics_process(dt: float) -> void:
 	var v := Basis(Vector3.UP, rotation.y) * Vector3(dir.x, 0, dir.y).limit_length(1.0) * speed
 	velocity.x = v.x
 	velocity.z = v.z
-	_edge()
-	_step_up(Vector3(velocity.x, 0, velocity.z) * dt)
+	_step_up(Vector3(v.x, 0, v.z) * dt)
 	var before := global_position
 	move_and_slide()
 	_unstick(dt, dir != Vector2.ZERO and not GameState.ui_open, before)
@@ -190,31 +189,6 @@ func _deep(dt: float) -> float:
 		tr.plough(at if _plough_at == Vector2.INF else _plough_at, at + fwd)   # the drag between the post-holes
 		_plough_at = at
 	return 0.84 if fresh else 1.0
-
-
-## A step toward a spot with nothing under it for VOID metres is not taken: the last guard at the snow apron's far edge
-## (mountain_road.gd _apron), 500 m out.
-const VOID := 60.0
-func _void_under(p: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.0, p + Vector3.DOWN * VOID)
-	q.exclude = [get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
-
-
-func _edge() -> void:
-	var h := Vector3(velocity.x, 0.0, velocity.z)
-	if h.length() < 0.01:
-		return
-	for v: Vector3 in [h, Vector3(h.x, 0, 0), Vector3(0, 0, h.z)]:   # blocked straight on: slide along the edge on one axis
-		if v.length() < 0.01:
-			continue
-		var ahead := global_position + v.normalized() * 0.45
-		if not _void_under(ahead):
-			velocity.x = v.x
-			velocity.z = v.z
-			return
-	velocity.x = 0.0
-	velocity.z = 0.0
 
 
 ## Stuck inside something (a prop spawned on top of you, a crate put down at your feet): pressing a direction for a second
