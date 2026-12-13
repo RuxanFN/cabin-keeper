@@ -244,6 +244,10 @@ func _ready() -> void:
 		var ci: Node = load("res://tools/car_inspect.gd").new()
 		ci.dir = args[args.find("--car-inspect") + 1]
 		add_child(ci)
+	if "--npc-car-shots" in args:   # the four other-people's cars parked at the inn, each from every side (tools/npc_car_shots.gd)
+		var ns: Node = load("res://tools/npc_car_shots.gd").new()
+		ns.dir = args[args.find("--npc-car-shots") + 1]
+		add_child(ns)
 	if "--car-shots" in args:   # the keeper's car parked at the inn: turnaround, wheels, door, headlights
 		var cs: Node = load("res://tools/car_shots.gd").new()
 		cs.dir = args[args.find("--car-shots") + 1]
