@@ -2,6 +2,9 @@ class_name Pines
 ## Plants the 1.0 pines (Tree_pine1..4 from trees.gltf): one MultiMesh per kind, plus a trunk collider where `solid` says so.
 
 const TREES := preload("res://assets/models/trees.gltf")
+const CARDS := preload("res://assets/models/pine_cards.glb")
+const CARD_SHADER := preload("res://shaders/pine_cards.gdshader")   ## build_pine_cards.py: the wild pines in spray cards (2.0)
+static var _cards := {}   ## kind name -> the card pine's mesh, its sprays lit softly (or null: no card version)
 const PINE := preload("res://shaders/pine.gdshader")
 const PART := preload("res://shaders/tree_part.gdshader")   ## snow and bark: the same sway as the needles
 static var _dressed := {}   ## source mesh -> the same mesh with shader needles
@@ -35,6 +38,28 @@ static func dress(mesh: Mesh) -> Mesh:
 	return m
 
 
+## What to draw for tree `kind` ("Tree_pine3", "Tree_young", ...): the card pine where there is one, else `mesh` dressed.
+static func look(kind: String, mesh: Mesh) -> Mesh:
+	if not _cards.has(kind):
+		var src := CARDS.instantiate()
+		var mi := src.find_child(kind + "Mesh", true, false) as MeshInstance3D
+		_cards[kind] = null
+		if mi:
+			var m := dress(mi.mesh)   # the trunk and its snow on tree_part, swaying with the sprays
+			for si in m.get_surface_count():   # the sprays on pine_cards.gdshader: pine.gdshader's light, on the atlas
+				var std := m.surface_get_material(si) as BaseMaterial3D
+				if std and std.resource_name == "PineNeedles":
+					var sm := ShaderMaterial.new()
+					sm.resource_name = "PineNeedles"
+					sm.shader = CARD_SHADER
+					sm.set_shader_parameter("tex", std.albedo_texture)
+					sm.set_shader_parameter("height", m.get_aabb().end.y)
+					m.surface_set_material(si, sm)
+			_cards[kind] = m
+		src.free()
+	return _cards[kind] if _cards[kind] else dress(mesh)
+
+
 ## Every mesh under a tree node (the yard pines are real groups) on the dressed needles.
 static func dress_node(n: Node) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
@@ -51,7 +76,7 @@ const FADE := 12.0
 static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(), lod: float = 0.0, lod_of: Callable = Callable()) -> void:
 	spots = vary(spots)
 	var src := TREES.instantiate()
-	var far_mesh: Mesh = dress(src.find_child("Tree_farMesh").mesh) if lod > 0.0 else null
+	var far_mesh: Mesh = look("Tree_far", src.find_child("Tree_farMesh").mesh) if lod > 0.0 else null
 	var far_h: float = far_mesh.get_aabb().end.y if far_mesh else 1.0
 	var cells := {}   ## Vector2i -> {kind: [xf]}
 	for kind in spots:
@@ -74,7 +99,7 @@ static func plant(parent: Node3D, spots: Dictionary, solid: Callable = Callable(
 			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # past the LOD distance, beyond the moon's 45 m shadow reach
 			parent.add_child(far)
 		for kind in cells[c]:
-			var mi := _mmi(dress(_kind_mesh(src, kind)), cells[c][kind])
+			var mi := _mmi(look(_kind_name(kind), _kind_mesh(src, kind)), cells[c][kind])
 			parent.add_child(mi)
 			if far:
 				mi.visibility_parent = mi.get_path_to(far)
@@ -124,4 +149,8 @@ static func vary(spots: Dictionary) -> Dictionary:
 
 ## `kind` is 1..8 (Tree_pine<kind>) or a node name such as "Tree_young" (PR #127, drive-variety).
 static func _kind_mesh(src: Node, kind) -> Mesh:
-	return (src.find_child(("Tree_pine%dMesh" % kind) if kind is int else (kind + "Mesh")) as MeshInstance3D).mesh
+	return (src.find_child(_kind_name(kind) + "Mesh") as MeshInstance3D).mesh
+
+
+static func _kind_name(kind) -> String:
+	return ("Tree_pine%d" % kind) if kind is int else String(kind)

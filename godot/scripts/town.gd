@@ -142,7 +142,7 @@ func _trees() -> void:
 	Pines.plant(woods, spots, func(_xf): return true)
 	var src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var tree := MeshInstance3D.new()   # the square's big pine
-	tree.mesh = Pines.dress((src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
+	tree.mesh = Pines.look("Tree_pine1", (src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree.scale = Vector3.ONE * 1.6
 	$SquareTree.add_child(tree)
 	src.free()
