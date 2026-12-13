@@ -101,45 +101,6 @@ func _exit_tree() -> void:
 		z.free()
 
 
-## Where the keeper may walk (player.gd _edge): the inn's yard, the town, and the land within WALK_R of a road (the
-## mountain road, the village lane, the high pass) but never nearer the terrain's end than EDGE_KEEP, where it drops away
-## into the haze and the world is seen to stop. Off the roads the far terrain is scenery, built to be seen from them.
-const WALK_R := 120.0
-const EDGE_KEEP := 35.0
-const YARD := Rect2(-70, -50, 140, 106)   ## build_inn_yard.py's terrain, in the inn's space
-const TOWN_RECT := Rect2(-20, -96, 130, 138)   ## build_road.py TOWN_X, TOWN_Z, in the town's space
-var _walk_pts := PackedVector2Array()
-
-func walk_ok(p: Vector3, dir: Vector3) -> bool:
-	if road == null:
-		return true
-	var sp := _scene as Node3D
-	var li: Vector3 = sp.to_local(p) if sp else p
-	if YARD.has_point(Vector2(li.x, li.z)):
-		return true
-	var town_n: Node3D = town if town else _resident
-	if town_n:
-		var lt := town_n.to_local(p)
-		if TOWN_RECT.has_point(Vector2(lt.x, lt.z)):
-			return true
-	if _walk_pts.is_empty():
-		for arr in [road.path, road.lane_path, road.pass_path]:
-			for i in range(0, arr.size(), 2):
-				_walk_pts.append(Vector2(arr[i].x, arr[i].z))
-	var lr := road.to_local(p)
-	var at := Vector2(lr.x, lr.z)
-	var near := false
-	for q in _walk_pts:
-		if at.distance_squared_to(q) < WALK_R * WALK_R:
-			near = true
-			break
-	if not near:
-		return false
-	var ahead := p + dir * EDGE_KEEP
-	var ray := PhysicsRayQueryParameters3D.create(Vector3(ahead.x, p.y + 200.0, ahead.z), Vector3(ahead.x, p.y - 200.0, ahead.z))
-	return not road.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
-
-
 ## Ask for a zone on a worker thread; _process adds it when it is ready.
 func _stream(p: String) -> void:
 	if _pending.has(p) or (p == ROAD and road) or (p == TOWN and (_town_in or _resident)):

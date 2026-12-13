@@ -192,8 +192,8 @@ func _deep(dt: float) -> float:
 	return 0.84 if fresh else 1.0
 
 
-## The world's edge and any hole in it, and past where the keeper may walk (World.walk_ok): a step toward a spot with
-## nothing under it for VOID metres is not taken (an invisible wall where the ground runs out).
+## A step toward a spot with nothing under it for VOID metres is not taken: the last guard at the snow apron's far edge
+## (mountain_road.gd _apron), 500 m out.
 const VOID := 60.0
 func _void_under(p: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.0, p + Vector3.DOWN * VOID)
@@ -205,12 +205,11 @@ func _edge() -> void:
 	var h := Vector3(velocity.x, 0.0, velocity.z)
 	if h.length() < 0.01:
 		return
-	var w := get_parent().get_node_or_null("World") as World
 	for v: Vector3 in [h, Vector3(h.x, 0, 0), Vector3(0, 0, h.z)]:   # blocked straight on: slide along the edge on one axis
 		if v.length() < 0.01:
 			continue
 		var ahead := global_position + v.normalized() * 0.45
-		if not _void_under(ahead) and (w == null or w.walk_ok(ahead, v.normalized())):
+		if not _void_under(ahead):
 			velocity.x = v.x
 			velocity.z = v.z
 			return

@@ -79,6 +79,7 @@ func prepare_zone() -> void:
 			far.add_child(n)
 			if n.name == &"Road_terrainfar":   # walkable all the same: a heightmap, cheap where its trimesh was not
 				SOLID.heightmap(n, 2.0)   # build_road.py GR
+	_apron(road_model, far)
 	var side := ROADSIDE.instantiate()
 	var yard := PROPS.instantiate()
 	var pond := POND.instantiate()
@@ -166,6 +167,115 @@ func prepare_zone() -> void:
 	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	far.add_child(_probe)
 	_draw_distances(far)
+
+
+## Snow past the terrain's end (Kevin, 2026-12-13: walking out there the ground stopped and you fell or saw the haze
+## plane): a skirt APRON_PAD m wide on an APRON_GR grid all round the road's terrain and the inn yard, each point at the
+## height of the nearest edge of the terrain, rising APRON_RISE per metre out toward the ranges. Same snow material,
+## a heightmap collider. Built here on the worker thread from the terrain meshes (build_road.py GR grid, 2 m).
+const APRON_GR := 8.0
+const APRON_PAD := 520.0
+const APRON_RISE := 0.12
+const YARD := Rect2(-70, -50, 140, 106)   ## build_inn_yard.py's terrain (inn space, the road's too)
+
+func _apron(road_model: Node, far: Node3D) -> void:
+	var known := {}   # Vector2i on the 2 m grid -> height
+	var mat: Material = null
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for nm in ["Road_terrain", "Road_terrainvalley", "Road_terrainfar"]:
+		var mi := road_model.find_child(nm, true, false) as MeshInstance3D
+		if mi == null:
+			mi = far.find_child(nm, true, false) as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var xf := _local_xf(mi)
+		if mat == null:
+			mat = mi.get_active_material(0)
+		for si in mi.mesh.get_surface_count():
+			for v: Vector3 in mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+				var g := xf * v
+				var k := Vector2i(roundi(g.x / 2.0), roundi(g.z / 2.0))
+				known[k] = g.y
+				lo = lo.min(Vector2(g.x, g.z))
+				hi = hi.max(Vector2(g.x, g.z))
+	if known.is_empty():
+		return
+	lo = lo.min(YARD.position)
+	var edge_h := func(x: float, z: float) -> float:   # the terrain's height at the nearest point of its own grid
+		var cx := clampf(x, lo.x, hi.x)
+		var cz := clampf(z, maxf(lo.y, 56.0) if (x < YARD.position.x or x > YARD.end.x or z < YARD.position.y) else lo.y, hi.y)
+		var k := Vector2i(roundi(cx / 2.0), roundi(cz / 2.0))
+		for r in 12:   # the town's cut-out and the yard have no road vertices: look a little further in
+			for d in [Vector2i(0, 0), Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r)]:
+				if known.has(k + d):
+					return known[k + d]
+		return 0.0
+	var o := (lo - Vector2.ONE * APRON_PAD).snapped(Vector2.ONE * APRON_GR)
+	var nx := int((hi.x - lo.x + 2.0 * APRON_PAD) / APRON_GR) + 2
+	var nz := int((hi.y - lo.y + 2.0 * APRON_PAD) / APRON_GR) + 2
+	var inner := Rect2(lo, hi - lo)
+	var hts := PackedFloat32Array()
+	hts.resize(nx * nz)
+	var low := 1e9
+	for iz in nz:
+		for ix in nx:
+			var x := o.x + ix * APRON_GR
+			var z := o.y + iz * APRON_GR
+			var p := Vector2(x, z)
+			var out := 0.0   # how far outside the terrain (the yard counts as terrain)
+			if not inner.has_point(p):
+				out = (p - p.clamp(inner.position, inner.end)).length()
+			elif z < 56.0 and not YARD.has_point(p):
+				out = minf(56.0 - z, minf(absf(x - YARD.position.x), absf(x - YARD.end.x)))
+			var h: float = edge_h.call(x, z) + out * APRON_RISE
+			hts[iz * nx + ix] = h
+			low = minf(low, h)
+	var deep := func(p: Vector2, m: float) -> bool:   # well inside the terrain's own ground (or the yard)
+		return inner.grow(-m).has_point(p) and (p.y >= 56.0 + m or YARD.grow(-m).has_point(p))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var solid := PackedFloat32Array(hts)
+	for iz in nz - 1:
+		for ix in nx - 1:
+			var c := Vector2(o.x + (ix + 0.5) * APRON_GR, o.y + (iz + 0.5) * APRON_GR)
+			if deep.call(c, 2.0):
+				continue   # the terrain's own ground (or the yard) is there
+			var q := [Vector3(o.x + ix * APRON_GR, hts[iz * nx + ix], o.y + iz * APRON_GR),
+				Vector3(o.x + (ix + 1) * APRON_GR, hts[iz * nx + ix + 1], o.y + iz * APRON_GR),
+				Vector3(o.x + (ix + 1) * APRON_GR, hts[(iz + 1) * nx + ix + 1], o.y + (iz + 1) * APRON_GR),
+				Vector3(o.x + ix * APRON_GR, hts[(iz + 1) * nx + ix], o.y + (iz + 1) * APRON_GR)]
+			for t in [[0, 2, 1], [0, 3, 2]]:
+				for k in t:
+					st.set_uv(Vector2(q[k].x, q[k].z) * 0.05)
+					st.add_vertex(q[k] - Vector3(0, 0.15, 0))   # a hand under the terrain's own edge: no seam shows
+	st.generate_normals()
+	var am := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.name = "Road_apron"
+	mi.mesh = am
+	if mat:
+		mi.material_override = mat
+	far.add_child(mi)
+	for iz in nz:   # the collider: the apron's heights, sunk out of the way under the terrain's own ground
+		for ix in nx:
+			if deep.call(Vector2(o.x + ix * APRON_GR, o.y + iz * APRON_GR), APRON_GR * 1.5):
+				solid[iz * nx + ix] = low - 40.0
+			solid[iz * nx + ix] -= 0.15
+	var hs := HeightMapShape3D.new()
+	hs.map_width = nx
+	hs.map_depth = nz
+	for i in solid.size():
+		solid[i] /= APRON_GR
+	hs.map_data = solid
+	var body := StaticBody3D.new()
+	body.name = "Road_apron_col"
+	var cs := CollisionShape3D.new()
+	cs.shape = hs
+	cs.scale = Vector3.ONE * APRON_GR
+	cs.position = Vector3(o.x + (nx - 1) * APRON_GR * 0.5, 0.0, o.y + (nz - 1) * APRON_GR * 0.5)
+	body.add_child(cs)
+	far.add_child(body)
 
 
 ## The far village, groves and roadside dressing are 1,900 meshes, all drawn wherever they were in view (through the inn's
