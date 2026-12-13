@@ -198,7 +198,7 @@ func _pose(e: Dictionary, cam_pos: Vector3, vel: float, dt: float) -> void:
 
 ## A four-legged walk locked to the animal's speed (porch_visitors.gd quad_gait, without the prints): each leg is planted half its cycle
 ## while the hip swings the foot back under the body at the body's own speed, so no foot slides, then swings forward.
-func _gait(u: Dictionary, dt: float, vel: float) -> void:
+static func _gait(u: Dictionary, dt: float, vel: float) -> void:
 	var amp := smoothstep(0.0, 0.3, vel)
 	var f := 0.9 + vel * 0.45
 	var leg: float = u.leg

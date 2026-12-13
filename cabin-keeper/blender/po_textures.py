@@ -350,6 +350,17 @@ SPECS = {
     'GroWall': (paint, dict(col=0xC9D2B4, under=0xC9C3B4, seed=158, chips=0.003, grime=.3, chalk=.2), 1.2, 1.0),
     'GroBead': (paint, dict(col=0xEDE6D2, under=0xD8D2C4, seed=159, chips=0.004, grime=.3, chalk=.25, vertical=True), .8, 1.0),
     'GroChalk': (hardboard, dict(col=0x2B2E2C, seed=160, fibre=.4, scuff=.8), .8, .8),
+    'LibAshlar': (stone, dict(seed=170, col=0xA8A39A), 1.6, 1.6),
+    'LibAshlarFace': (stone, dict(seed=171, col=0xB4AFA6), 1.2, 1.6),
+    'LibStoneTrim': (concrete, dict(seed=172, col=0xD2CCBE), 1.2, 1.2),
+    'LibColumn': (paint, dict(col=0xE8E2D4, under=0xB4AFA6, seed=173, chips=0.006, grime=.4, chalk=.3, vertical=True), 1.0, 1.0),
+    'LibDoor': (wood, dict(seed=174, col=0x5A3420, grey=0.0), .5, 1.4),
+    'LibOak': (wood, dict(seed=175, col=0x7A5232, grey=0.0), .7, 1.4),
+    'LibOakDark': (wood, dict(seed=176, col=0x4A3020, grey=0.0), .7, 1.4),
+    'LibFloor': (wood, dict(seed=177, col=0x8A6038, grey=.05), .9, 1.6),
+    'LibPlaster': (paint, dict(col=0xE8DFC8, under=0xC9C3B4, seed=178, chips=0.002, grime=.25, chalk=.2), 1.4, .8),
+    'LibBeam': (wood, dict(seed=179, col=0x5A3C26, grey=.05), .9, 1.6),
+    'LibSash': (paint, dict(col=0x3A2E26, under=0x8A7A66, seed=180, chips=0.008, grime=.3), .6, 1.0),
 }
 
 

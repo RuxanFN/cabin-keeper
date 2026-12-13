@@ -274,9 +274,10 @@ func _ready() -> void:
 		add_child(qg)
 	if ("--qa-walk" in args or "--qa-walk-in" in args) and not by_car:
 		add_child(load("res://tools/qa_walk.gd").new())
-	if "--qa-town" in args:   # views of Maplewood Falls (tools/qa_town.gd)
+	if "--qa-town" in args or "--qa-town-life" in args:   # views of Maplewood Falls (tools/qa_town.gd)
 		var qt: Node = load("res://tools/qa_town.gd").new()
-		qt.dir = args[args.find("--qa-town") + 1]
+		var flag := "--qa-town" if "--qa-town" in args else "--qa-town-life"
+		qt.dir = args[args.find(flag) + 1]
 		add_child(qt)
 	if "--qa-click" in args and not by_car:
 		add_child(load("res://tools/qa_click.gd").new())
