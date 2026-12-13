@@ -16,6 +16,12 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"square": [Vector3(50, 9, -1), Vector3(66, 0, -20)],
 	"gazebo": [Vector3(60, 1.7, -10), Vector3(66, 2.5, -24)],
 	"townhall": [Vector3(68, 1.8, -14), Vector3(70, 5, -38)],
+	"hall_wide": [Vector3(66, 2.2, -8), Vector3(67, 7, -42)],          # the town hall across the square
+	"hall_portico": [Vector3(62.5, 1.7, -31.5), Vector3(67, 4.5, -38)],   # its steps, columns and door
+	"hall_cupola": [Vector3(57, 15, -28), Vector3(67, 15, -43.7)],       # the cupola and roof
+	"hall_side": [Vector3(78, 1.8, -34.5), Vector3(72, 4, -44)],         # its east side and the flagpole
+	"bandstand": [Vector3(59, 1.7, -13.5), Vector3(64, 2.6, -17.5)],     # the bandstand up close
+	"square_lamp": [Vector3(57.5, 1.7, -19), Vector3(55.6, 3, -22.9)],    # a corner lamp post and a bench
 	"covered": [Vector3(27, 2.0, -33), Vector3(38, 2.0, -42)],
 	"falls": [Vector3(57, 2.6, -64), Vector3(50, 3.0, -81)],
 	"mill": [Vector3(48, 2.2, -55), Vector3(38, 2.0, -66)],

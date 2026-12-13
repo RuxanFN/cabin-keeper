@@ -222,6 +222,30 @@ def hardboard(col, seed=17, fibre=.5, scuff=.3):
     return np.clip(a, 0, 1), r, h
 
 
+def brickwork(seed=51, col=0x8E3A2C, mortar=0xC9C1B2, courses=16, per=5):
+    """Old red brick in running bond (the town hall, Christian 2026-12-13): `courses` courses and `per` bricks a course
+    over the tile, each brick its own shade (a few overburnt dark ones), soft-edged, pitted, the mortar recessed and
+    frosted pale, and a little soot and white bloom washed down the wall."""
+    nz = Noise(seed); rng = np.random.default_rng(seed + 1)
+    v, u = np.mgrid[0:N, 0:N].astype(float) / N
+    row = np.floor(v * courses).astype(int); fv = v * courses - row
+    uu = u * per + .5 * (row % 2); col_i = np.floor(uu).astype(int) % per; fu = uu - np.floor(uu)
+    shade = rng.uniform(.82, 1.12, (courses, per)); dark = rng.random((courses, per)) < .08
+    tone = shade[row, col_i] * np.where(dark[row, col_i], .62, 1.0)
+    jw, jh = .028 * per / 5, .085   # joint widths as fractions of a brick's length and height
+    edge = np.minimum(np.minimum(fu, 1 - fu) / jw, np.minimum(fv, 1 - fv) / jh)
+    brick = np.clip((edge - 1) * 2.5, 0, 1)   # 0 in the joint, 1 on the brick's face, a soft arris between
+    grain = nz(160) * .5 + nz(60) * .5; pits = (rng.random((N, N)) > .985) * brick
+    bloom = np.clip((nz(4, 10) - .45) * 2, 0, 1) * .25; soot = np.clip((nz(3, 18) - .45) * 2, 0, 1) * .18
+    b_ = _hex(col)[None, None, :] * tone[..., None] * (1 + grain[..., None] * .07) * (1 - pits[..., None] * .35)
+    m_ = _hex(mortar)[None, None, :] * (1 + grain[..., None] * .05)
+    a = b_ * brick[..., None] + m_ * (1 - brick[..., None])
+    a = a * (1 - soot[..., None]) + np.array([.86, .84, .8]) * bloom[..., None] * .35
+    r = np.clip(.86 + grain * .05 + (1 - brick) * .06, 0, 1)
+    h = brick * 1.0 + grain * .15 * brick - pits * .5
+    return np.clip(a, 0, 1), r, h
+
+
 def normal_map(h, k=1.6):
     gv = np.roll(h, -1, 0) - np.roll(h, 1, 0); gu = np.roll(h, -1, 1) - np.roll(h, 1, 1)
     n = np.stack([-gu * k, -gv * k, np.ones_like(h)], -1)
@@ -375,6 +399,14 @@ SPECS = {
     'LibFloor': (wood, dict(seed=177, col=0x8A6038, grey=.05), .9, 1.6),
     'LibPlaster': (paint, dict(col=0xE8DFC8, under=0xC9C3B4, seed=178, chips=0.002, grime=.25, chalk=.2), 1.4, .8),
     'LibBeam': (wood, dict(seed=179, col=0x5A3C26, grey=.05), .9, 1.6),
+    # the town hall (town_map.py townhall_bld): red brick, white limestone and painted trim, slate, a gilt dome
+    'HallBrick': (brickwork, dict(seed=190), 1.2, 1.6),
+    'HallLimestone': (concrete, dict(seed=191, col=0xE4DDCD), 1.2, 1.0),
+    'HallWhite': (paint, dict(col=0xF1ECE0, under=0xC9C3B4, seed=192, chips=0.004, grime=.35, chalk=.25, vertical=True), 1.0, .9),
+    'HallSlate': (shingles, dict(seed=193), 1.0, 1.4),
+    'HallDoor': (paint, dict(col=0x2E4A3E, under=0x8A7A66, seed=194, chips=0.006, grime=.3, rough=.5), .6, 1.0),
+    'HallGold': (metal, dict(col=0xC9A04A, seed=195, rust=0.02), .8, .8),
+    'HallStep': (concrete, dict(seed=196, col=0xCFC8B8), 1.0, 1.2),
     'LibSash': (paint, dict(col=0x3A2E26, under=0x8A7A66, seed=180, chips=0.008, grime=.3), .6, 1.0),
 }
 

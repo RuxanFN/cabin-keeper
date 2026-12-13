@@ -70,7 +70,8 @@ const NO_RASTER := ["Road_terrainfar", "Road_lane"]
 const BLOCKERS := {"RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "BayLine": true, "BridgePlank": true,
 	"BridgePlankDark": true, "BridgeStone": true, "CreekIce": true, "Asphalt": true, "Sidewalk": true, "Curb": true,
 	"Flagstone": true, "LaneDash": true, "CBBoards": true, "DockWood": true, "InnWood": true, "ShopFloor": true,
-	"GazeboBase": true, "LakeIce": true, "PoConcreteTex": true, "GasConcreteTex": true}   # the post office's and gas station's own forecourts
+	"GazeboBase": true, "LakeIce": true, "PoConcreteTex": true, "GasConcreteTex": true,
+	"HallStepTex": true, "HallLimestoneTex": true}   # the post office's and gas station's forecourts, the town hall's steps and portico
 const EMPTY := Color(-1.5, 0, 0)   ## floor(-1.5) is no tile id
 
 static var inst: SnowTrails = null
