@@ -21,12 +21,12 @@ The road centreline is defined below in Godot coordinates (x, z, height) and con
   Road_surface_<road>, Road_surface_pad<road><n>, Road_spurberm_*, Road_spurmarks, Road_spurstop, Road_spursignpost,
   Road_fingerboards, Look_stop* / Look_warn* / Look_sign*   the side roads (see 'side roads'), their turnarounds and signs
   Road_fence, Road_bridge*, Road_creekice   the lookout's log fence, the timber bridge, the frozen creek under it
-  Road_surface_pass, Road_gallery, Road_galleryroof, Look_gallerysnow, PassPt_000..., PassView_0..2   the high pass road
+  Road_surface_pass, Road_gallery, Road_galleryroof, Road_gallerystone, Look_gallerysnow, Look_galleryice, Look_gallerydate, PassPt_000..., PassView_0..2   the high pass road
                         (see 'the high pass'), its snow gallery, its centreline every 2 m and its two pull-outs and summit
   PropAt_<kind>_<n>     empties where mountain_road.gd plants roadside.glb (build_roadside.py) and 1.0 props, facing +Z (Godot);
                         pond<name> are 1.0 pond.gltf Pond_<name> (shore reeds, stones), cover<name> 1.0 Prop_<name> (verge grass, branches)
 Also writes <out_dir>/road_vista.glb: Vista_lake, Vista_ridge0..3 (rings of 3D low-poly ranges round the whole drive, built from landforms; the shader snows them by slope and gullies),
-Vista_ridgeP (beat 4's closer postcard ridge), Vista_fog0..2 (fog bands between the layers); the game hazes these itself.
+Vista_ridgeP (beat 4's closer postcard ridge), Vista_ridgeQ (the high pass's peaks, set on its flank; collider in the game), Vista_fog0..2 (fog bands between the layers); the game hazes these itself.
 """
 import bpy, math, os, sys, random
 import numpy as np
@@ -69,9 +69,16 @@ MAIN_MOUTHS = [(110.0, 1), (330.0, -1), (385.0, 1), (280.0, 1)]   # (s, side) wh
 def _bump(x, z, cx, cz, H, R0, R1):   # H at radius R1 and in, nothing past R0, a smoothstep between
     t = min(max((math.hypot(x - cx, z - cz) - R0) / (R1 - R0), 0.0), 1.0); return H * t * t * (3 - 2 * t)
 PASS_SADDLE = (-215.0, 310.0)
-def mount(x, z):   # metres the mountain adds to the ground here
-    return (_bump(x, z, PASS_SADDLE[0], PASS_SADDLE[1], 27, 205, 25)   # the flank, up to the saddle
-            + _bump(x, z, -240, 205, 65, 95, 5) + _bump(x, z, -235, 420, 75, 100, 5))   # the north and south peaks
+def mount(x, z):   # metres the mountain adds to the ground here: the flank, up to the saddle
+    return _bump(x, z, PASS_SADDLE[0], PASS_SADDLE[1], 27, 205, 25)
+# its peaks (Kevin, 2026-12-13: "make the mountains match the other mountains"): not terrain bumps (smooth snow domes) but a
+# massif like the far ranges (Vista_ridgeQ, build_mountains.py): a horseshoe of rock and snow round the saddle's west side,
+# PEAK_R out, from bearing PEAK_A[0] round to PEAK_A[1] (x = sin a, z = cos a), set on the flank; mountain_road.gd gives it a collider
+PEAK_R, PEAK_A, PEAK_H = 125.0, (165.0, 375.0), 80.0
+def in_peaks(x, z, pad=0.0):   # under the peaks' massif (its front rises from about PEAK_R - .45 PEAK_H out)
+    a = math.degrees(math.atan2(x - PASS_SADDLE[0], z - PASS_SADDLE[1])) % 360
+    if a < PEAK_A[0]: a += 360
+    return PEAK_A[0] + 8 < a < PEAK_A[1] - 8 and math.hypot(x - PASS_SADDLE[0], z - PASS_SADDLE[1]) > PEAK_R - .45 * PEAK_H - pad
 XW = -420.0   # the terrain's west edge (about the 470 m fog band round RW); it sinks into the haze before it
 def west_fade(x, z):   # how far the ground has sunk toward the haze at the new terrain's west, north and south edges
     return max(float(sm(XW + 90, XW + 5, x)), float(sm(100, 58, z) * sm(-75, -110, x)), float(sm(560, 612, z) * sm(-75, -110, x)))
@@ -478,6 +485,30 @@ def height_at(x, z):
     k = max(float(sm(16, .6, d)) * float(sm(edge, edge + 6, abs(lat))), float(sm(1.5, 0, d)))
     sh = sh + (float(C[i, 2]) - sh) * float(sm(edge + 3, edge, abs(lat)))   # by the main road, its height (as the side road's own asphalt does)
     return h * (1 - k) + (sh - .08) * k, lat, i
+# the snow gallery (GALLERY) is dug into the hillside: behind its uphill crib the slope is filled up to the roof, so the roof's
+# snow runs on into the hill; past each portal a stone wing wall holds the fill and it eases down to the slope as it was
+_gsp = SPURS['pass']
+def gal_up(i):   # +1 when the hillside rises on the pass road's right at sample i
+    c = _gsp['C'][i, :2]; r = _gsp['R'][i]
+    return 1.0 if _h_main(*(c + r * 14))[0] > _h_main(*(c - r * 14))[0] else -1.0
+_gi = range(int(GALLERY[0]), int(GALLERY[1]) + 1)
+GUP = 1.0 if sum(gal_up(i) for i in _gi) > 0 else -1.0
+GW = SPUR_W + .55          # the posts and crib stand this far out from the centreline
+GH_UP, GH_DN = 4.6, 4.0    # the roof's underside over the road on the uphill and downhill side
+GWING = 7.0                # the wing walls run this far past each portal
+_gj = np.arange(int(GALLERY[0]) - 14, int(GALLERY[1]) + 15)
+def gal_fill(s, u):   # the fill's height over the asphalt, u m behind the crib's face, s along the road (weight, height)
+    along = float(sm(GALLERY[0] - 1 - GWING, GALLERY[0] - 1, s) * sm(GALLERY[1] + 1 + GWING, GALLERY[1] + 1, s))
+    return float(sm(.9, 3.2, u) * sm(18, 11, u)) * float(sm(.02, .2, along)), .4 + (GH_UP + .35) * along + .3 * max(u - 3, 0)
+_h_spur = height_at
+def height_at(x, z):
+    h, lat, i = _h_spur(x, z)
+    d2 = (_gsp['C'][_gj, 0] - x) ** 2 + (_gsp['C'][_gj, 1] - z) ** 2; k = int(np.argmin(d2))
+    if d2[k] > 20 ** 2: return h, lat, i
+    j = int(_gj[k]); u = GUP * float((np.array((x, z)) - _gsp['C'][j, :2]) @ _gsp['R'][j]) - GW
+    w, top = gal_fill(float(_gsp['S'][j]), u)
+    if w <= 0: return h, lat, i
+    return h + max(float(_gsp['C'][j, 2]) + top - h, 0.0) * w, lat, i
 TOWN_W = [TE + lx * T[-1] + lz * np.array([-T[-1, 1], T[-1, 0]]) for lx in TOWN_X for lz in TOWN_Z]   # the town's corners, world
 XOLD = -70.0   # the terrain's west edge before the high pass (the woods, creek and scatter keep to it)
 xs0, xs1 = XW, math.ceil(max(C[:, 0].max() + 70, BASIN[0] + BASIN_R + 14, max(p[0] for p in TOWN_W) + 40) / 2) * 2
@@ -755,54 +786,84 @@ objs += [mesh_of('Road_spursignpost', SPV, SPF, POSTW2), mesh_of('Look_signback'
          mesh_of('Look_stoptext', TXV, TXF, mat('SignWhite', 0xF2F0EA, .45)), mesh_of('Look_warnyellow', SYV, SYF, mat('SignYellow', 0xE8B430, .45)),
          mesh_of('Look_warnrim', SKV, SKF, mat('SignBlack', 0x1C1C1E, .5)), mesh_of('Look_signink', TKV, TKF, mat('SignBlack', 0x1C1C1E, .5)),
          mesh_of('Road_fingerboards', FBV, FBF, SIGNW)]
-# the snow gallery on the pass road (GALLERY): a timber avalanche shed over a straight stretch. On the uphill side a log crib
-# holds the slope back; on the downhill side posts with knee braces carry the beams; the plank roof slopes down toward the
-# valley so the snow runs off, and carries a deep cap of it that meets the hillside above. Road_gallery (posts, crib, beams,
-# deck) gets a collider; the snow on it is Look_gallerysnow, looks only.
-_gp = SPURS['pass']
-def gal_up(i):   # +1 when the hillside rises on the pass road's right at sample i
-    c = _gp['C'][i, :2]; r = _gp['R'][i]
-    return 1.0 if _h_main(*(c + r * 14))[0] > _h_main(*(c - r * 14))[0] else -1.0
-_gi = range(int(GALLERY[0]), int(GALLERY[1]) + 1)
-GUP = 1.0 if sum(gal_up(i) for i in _gi) > 0 else -1.0
-GW = SPUR_W + .55          # the posts and crib stand this far out from the centreline
-GH_UP, GH_DN = 4.6, 4.0    # the roof's underside over the road on the uphill and downhill side
-gv_, gf_, kv_, kf_, sv3, sf3 = [], [], [], [], [], []
+# the snow gallery on the pass road (GALLERY): a timber avalanche shed over a straight stretch, dug into the hillside. On the
+# uphill side a log crib holds the fill (gal_fill: the slope made up to the roof); on the downhill side posts with knee braces
+# carry the beams, on rubble-stone piers at the portals. The plank roof slopes toward the valley and carries a deep cap of snow
+# that runs on into the hill, icicles along its eave. Past each portal a stone wing wall holds the fill as it eases down, and a
+# carved date board hangs on each portal's header. Road_gallery* get colliders; the snow, icicles and dates are looks only.
+gv_, gf_, kv_, kf_, sv3, sf3, qv_, qf_, iv_, if_, tv_, tf_ = ([] for _ in range(12))
 def gpt(s, lat, dz):   # Blender point s m along the pass road, lat m to its right, dz over its asphalt
-    return at_sp(_gp, s, lat, dz)
+    return at_sp(_gsp, s, lat, dz)
+def gdir(s):   # the pass road's way on at s, as a Blender direction
+    t = _gsp['T'][min(max(int(s), 0), len(_gsp['S']) - 1)]; return (float(t[0]), float(-t[1]), 0.0)
+grng = random.Random(29)
+def rubble(s0, s1, lat_of, top_of, z0=-.45, deep=.5, hc=.3):   # rough stones in courses from s0 to s1, up to top_of(s)
+    for ci, z in enumerate(np.arange(z0, max(top_of(s0), top_of(s1)) + .01, hc)):
+        s = s0 - (.3 if ci % 2 else 0.0)
+        while s < s1:
+            ln = grng.uniform(.35, .7); sa, sb = max(s, s0), min(s + ln, s1); s += ln
+            if sb - sa < .2: continue
+            sc_ = (sa + sb) / 2; top = top_of(sc_)
+            if z + hc * .5 > top: continue
+            hh = min(hc, top - z) - .04
+            up = (grng.uniform(-.04, .04), grng.uniform(-.04, .04), 1.0)
+            obox(qv_, qf_, gpt(sc_, lat_of(sc_) + grng.uniform(-.03, .03), z + hh / 2), gdir(sc_), (deep + grng.uniform(-.05, .05), sb - sa - .04, hh), up=up)
 for s in np.arange(GALLERY[0], GALLERY[1] + .01, 2.5):
-    s = float(s)
-    top_dn = gpt(s, -GUP * GW, GH_DN); top_up = gpt(s, GUP * GW, GH_UP)
-    rod(gv_, gf_, gpt(s, -GUP * GW, -.4), top_dn, .17, .15, 7)                                   # a downhill post
+    s = float(s); portal = s == GALLERY[0] or s > GALLERY[1] - 2.5
+    top_dn = gpt(s, -GUP * GW, GH_DN)
+    if portal:   # a rubble-stone pier at each portal's downhill corner, a capstone under the beam
+        rubble(s - .5, s + .5, lambda s_: -GUP * (GW + .25), lambda s_: GH_DN + .2, deep=.95, hc=.45)
+        obox(qv_, qf_, gpt(s, -GUP * (GW + .25), GH_DN + .2), gdir(s), (1.15, 1.2, .16))
+    else:
+        rod(gv_, gf_, gpt(s, -GUP * GW, -.4), top_dn, .17, .15, 7)                                   # a downhill post
+        rod(gv_, gf_, gpt(s, -GUP * GW, GH_DN - 1.1), gpt(s, -GUP * (GW - .9), GH_DN + .3), .07, .07, 5)          # its knee brace
+        for k in (-1, 1):   # posts braced along the road too (one each way, every other post)
+            if int(round((s - GALLERY[0]) / 2.5)) % 2 == 0 and GALLERY[0] + 1 < s + k * 1.0 < GALLERY[1] - 1:
+                rod(gv_, gf_, gpt(s, -GUP * GW, GH_DN - 1.2), gpt(s + k * 1.1, -GUP * GW, GH_DN + .2), .06, .06, 5)
     rod(gv_, gf_, gpt(s, -GUP * (GW + 1.4), GH_DN + .45), gpt(s, GUP * (GW + 1.2), GH_UP + .45), .16, .16, 7)   # the beam over the road
-    rod(gv_, gf_, gpt(s, -GUP * GW, GH_DN - 1.1), gpt(s, -GUP * (GW - .9), GH_DN + .3), .07, .07, 5)          # its knee brace
-    for k in (-1, 1):   # posts braced along the road too (one each way, every other post)
-        if int(round((s - GALLERY[0]) / 2.5)) % 2 == 0 and GALLERY[0] < s + k * 1.0 < GALLERY[1]:
-            rod(gv_, gf_, gpt(s, -GUP * GW, GH_DN - 1.2), gpt(s + k * 1.1, -GUP * GW, GH_DN + .2), .06, .06, 5)
-for z_ in np.arange(-.2, GH_UP + .5, .36):   # the uphill crib: logs along the road, stacked to the beams
-    rod(gv_, gf_, gpt(GALLERY[0] - .6, GUP * (GW + .1), z_), gpt(GALLERY[1] + .6, GUP * (GW + .1), z_), .19, .19, 7, rot=z_ * 3.1)
+for z_ in np.arange(-.2, GH_UP + .5, .36):   # the uphill crib: logs along the road, stacked to the beams, one per bay (the road bends a little)
+    for k, s0 in enumerate(np.arange(GALLERY[0] - .6, GALLERY[1] + .6, 2.5)):
+        s0 = float(s0); s1 = min(s0 + 2.5 + (.3 if (k + int(z_ * 3)) % 2 else .1), GALLERY[1] + .6)
+        rod(gv_, gf_, gpt(s0 - .1, GUP * (GW + .1), z_), gpt(s1, GUP * (GW + .1), z_), .19, .19, 7, rot=z_ * 3.1 + k)
 for s in np.arange(GALLERY[0], GALLERY[1] + .01, 5.0):   # the crib's tie logs, their ends showing
     for z_ in np.arange(0.0, GH_UP + .2, .72):
         rod(gv_, gf_, gpt(float(s), GUP * (GW - .25), z_ + .18), gpt(float(s), GUP * (GW + 1.4), z_ + .18), .14, .14, 6)
+for k, (sa, sb) in enumerate(((GALLERY[0] - .6 - GWING, GALLERY[0] - .6), (GALLERY[1] + .6, GALLERY[1] + .6 + GWING))):   # the wing walls
+    out = (lambda s_: (GALLERY[0] - .6 - s_) / GWING) if k == 0 else (lambda s_: (s_ - GALLERY[1] - .6) / GWING)
+    rubble(sa, sb, lambda s_, o=out: GUP * (GW + .15 + .5 * o(s_)), lambda s_: gal_fill(s_, 2.0)[1] + .2)
 for s in np.arange(GALLERY[0] - 1.0, GALLERY[1] + 1.01, .5):   # the plank deck along the beams, a little gap between planks
     s = float(s); a = gpt(s, -GUP * (GW + 1.5), GH_DN + .62); b = gpt(s, GUP * (GW + 1.3), GH_UP + .62)
     fwd = Vector(gpt(s + 1, 0, 0)) - Vector(gpt(s, 0, 0)); ac = (Vector(b) - Vector(a))
     obox(kv_, kf_, tuple((Vector(a) + Vector(b)) / 2), tuple(ac), (.46, ac.length, .07), up=tuple(ac.cross(fwd).normalized() * (1 if ac.cross(fwd).z > 0 else -1)))
-for k, s in enumerate((GALLERY[0] - 1.0, GALLERY[1] + 1.0)):   # a header beam over each portal
+for k, s in enumerate((GALLERY[0] - 1.0, GALLERY[1] + 1.0)):   # a header beam over each portal, the year it was built on a board
     rod(gv_, gf_, gpt(s, -GUP * (GW + 1.5), GH_DN + .8), gpt(s, GUP * (GW + 1.3), GH_UP + .8), .2, .2, 7)
-# the snow on the roof: a deep pillow, thick on the uphill side where it meets the slope, rounded over the downhill eave
-SN_ = 18
+    o = -1.0 if k == 0 else 1.0; fo = tuple(o * c for c in gdir(s)); zc = (GH_DN + GH_UP) / 2 + .8
+    obox(kv_, kf_, gpt(s + o * .24, 0, zc), gdir(s), (1.35, .06, .44))
+    text_mesh(tv_, tf_, '1931', gpt(s + o * .28, 0, zc), fo, 1.0, .28)
+# the snow on the roof: a deep pillow, thick on the uphill side, rounded over the downhill eave, and on past the deck into the
+# fill behind the crib (it ends just under the fill's surface, so roof and hillside read as one slope)
+SN_ = 26; u_a, u_d, u_b = -(GW + 1.7), GW + 1.3, GW + 4.2
 for s in np.arange(GALLERY[0] - 1.6, GALLERY[1] + 1.61, .8):
     s = float(s); ends = float(sm(GALLERY[0] - 1.6, GALLERY[0] + .6, s) * sm(GALLERY[1] + 1.6, GALLERY[1] - .6, s))
+    def pillow(q): return GH_DN + .66 + (GH_UP - GH_DN) * q + (.12 + .55 * math.sin(math.pi * min(q * 1.25, 1.0)) + .5 * q * q) * (.25 + .75 * ends) - .1 * (1 - ends)
     for k in range(SN_ + 1):
-        t = k / SN_; lat = -GUP * (GW + 1.7) + GUP * t * (2 * GW + 3.4)
-        base = GH_DN + .66 + (GH_UP - GH_DN) * t
-        sv3.append(gpt(s, lat, base + (.12 + .55 * math.sin(math.pi * min(t * 1.25, 1.0)) + .5 * t * t) * (.25 + .75 * ends) - .1 * (1 - ends)))
+        ul = u_a + (u_b - u_a) * k / SN_
+        if ul <= u_d: z = pillow((ul - u_a) / (u_d - u_a))
+        else:
+            p = (ul - u_d) / (u_b - u_d); p = p * p * (3 - 2 * p)
+            z = pillow(1.0) * (1 - p) + (gal_fill(s, u_b - GW)[1] - .12) * p
+        sv3.append(gpt(s, GUP * ul, z))
 nrow = SN_ + 1; ncol = len(sv3) // nrow
 for a_ in range(ncol - 1):
     for k in range(SN_):
         p0 = a_ * nrow + k; sf3.append((p0, p0 + 1, p0 + nrow + 1, p0 + nrow) if GUP > 0 else (p0, p0 + nrow, p0 + nrow + 1, p0 + 1))
-objs += [mesh_of('Road_gallery', gv_, gf_, mat('GalleryLog', 0x6E5136, .88)), mesh_of('Road_galleryroof', kv_, kf_, mat('GalleryPlank', 0x7E6346, .85)),
+for s in np.arange(GALLERY[0] - 1.4, GALLERY[1] + 1.41, .3):   # icicles along the downhill eave
+    if grng.random() < .45: continue
+    ln = grng.uniform(.12, .75) * (1.3 if grng.random() < .15 else 1.0); s = float(s) + grng.uniform(-.1, .1)
+    rod(iv_, if_, gpt(s, -GUP * (GW + 1.55 + grng.uniform(0, .1)), GH_DN + .6), gpt(s, -GUP * (GW + 1.55), GH_DN + .6 - ln), .045 + ln * .03, .004, 5)
+objs += [mesh_of('Road_gallery', gv_, gf_, mat('GalleryLog', 0x7F6A55, .88)), mesh_of('Road_galleryroof', kv_, kf_, mat('GalleryPlank', 0x8A7259, .85)),
+         mesh_of('Road_gallerystone', qv_, qf_, mat('GalleryStone', 0x8E8A86, .92)),
+         mesh_of('Look_galleryice', iv_, if_, mat('GalleryIce', 0xBFD8EC, .12)), mesh_of('Look_gallerydate', tv_, tf_, mat('SignBlack', 0x1C1C1E, .5)),
          mesh_of('Look_gallerysnow', sv3, sf3, SNOW)]
 for p_ in objs[-1].data.polygons:
     if p_.normal.z < 0: p_.flip()
@@ -1174,7 +1235,7 @@ vista.append(shore)
 # here they become a fine grid, decimated on export into clean low-poly facets that keep their detail on the ridges.
 sys.path.insert(0, HERE)
 import build_mountains as MT
-def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.32, bias=0.0):
+def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.32, bias=0.0, base=None):
     # Vertex colour: R = concavity (0 gully, .5 flat, 1 crest), G = height / H, B = snow field (snow above .5), A = deep snow
     # (1) or wind-scoured (0): read by vista.gdshader.
     rr = random.Random(seed)
@@ -1197,12 +1258,13 @@ def massif(name, ctr, rad, a0, a1, H, seed, rock, closed, heroes=(), snow_line=.
     Z = Z * env - (1 - env) * H * .3
     field, deep, conc = MT.snow(Z, gl, gf, H, ds_x, ds_y, closed, WX, WZ, t_dir, n_dir, seed, H * snow_line, H * .1, bias)
     R = np.clip(.5 + .35 * gl - .25 * conc, 0, 1)
-    vs = np.stack([WX, -WZ, Z], -1).reshape(-1, 3)                          # Godot (x, z) -> Blender (x, -z); B()
+    Zw = Z if base is None else Z + base(WX, WZ)                            # set on the ground under it (the pass's peaks)
+    vs = np.stack([WX, -WZ, Zw], -1).reshape(-1, 3)                          # Godot (x, z) -> Blender (x, -z); B()
     cs = np.stack([R, np.clip(Z / H, 0, 1), field, deep], -1).reshape(-1, 4)
     k = np.arange(cols if closed else cols - 1)[:, None]; j = np.arange(rows - 1)[None, :]
     k2 = (k + 1) % cols
     q0, q1, q2, q3 = k * rows + j, k * rows + j + 1, k2 * rows + j + 1, k2 * rows + j
-    zf = Z.reshape(-1)
+    zf = Zw.reshape(-1)
     hi = (zf[q0] + zf[q2] >= zf[q1] + zf[q3])[..., None]                     # split along the higher diagonal: crests stay one fold
     t1 = np.where(hi, np.stack([q0, q1, q2], -1), np.stack([q0, q1, q3], -1)).reshape(-1, 3)
     t2 = np.where(hi, np.stack([q0, q2, q3], -1), np.stack([q1, q2, q3], -1)).reshape(-1, 3)
@@ -1235,6 +1297,10 @@ for li, (rad, H, seed, rc) in enumerate(RING):
     vista.append(massif('Vista_ridge%d' % li, RW, rad, 0, 360, H, seed, mat('Massif%d' % li, rc, .95), True,
                         HERO.get(li, ()), SNOWL.get(li, .32), .04 if li == 0 else 0.0))
 vista.append(massif('Vista_ridgeP', (90.0, 400.0), 520, 40, 140, 200, 21, mat('MassifP', 0x4A566C, .95), False, [(80, 'dome')], .32, .22))   # well snowed: it is seen close
+# the high pass's peaks (PEAK_R): a horn over the north side, two summits over the south, set on the flank (height_at)
+_hb = np.vectorize(lambda x, z: height_at(float(x), float(z))[0])
+vista.append(massif('Vista_ridgeQ', PASS_SADDLE, PEAK_R, PEAK_A[0], PEAK_A[1], PEAK_H, 22, mat('MassifQ', 0x4A566C, .95), False,
+                    [(193, 'horn'), (350, 'twin')], .3, .22, base=lambda X, Z: _hb(X, Z) - 2.0))
 FOGM = mat('FogBand', 0xD8E0EC, .9)
 for bi_, (rad, y0, y1) in enumerate(((680, -60, 25), (950, -40, 45), (1300, -20, 70), (470, -30, 16))):   # the last: thin haze past the treeline   # low: haze at the ranges' feet only
     vs, fs = [], []
@@ -1606,7 +1672,7 @@ TREELINE = (30.0, 44.0)
 for _ in range(30000):
     if npass >= 520: break
     x, z = prng_.uniform(-330, -52), prng_.uniform(110, 540)
-    if west_fade(x, z) > .3 or mount(x, z) < 1.0: continue
+    if west_fade(x, z) > .3 or mount(x, z) < 1.0 or in_peaks(x, z, 6): continue
     h, lat_, j = height_at(x, z)
     up = h - 8.0   # height over the main road's level here
     if up > TREELINE[1] + prng_.uniform(-3, 2): continue
@@ -1626,10 +1692,10 @@ ncrag = 0
 for _ in range(6000):
     if ncrag >= 70: break
     x, z = prng_.uniform(-330, -70), prng_.uniform(110, 540)
-    if west_fade(x, z) > .2: continue
+    if west_fade(x, z) > .2 or in_peaks(x, z, 4): continue
     h = height_at(x, z)[0]; up = h - 8.0
     gx = (mount(x + 2, z) - mount(x - 2, z)) / 4; gz = (mount(x, z + 2) - mount(x, z - 2)) / 4; slope = math.hypot(gx, gz)
-    if up < 18 or slope < .32 + prng_.uniform(-.06, .06): continue
+    if up < 16 or slope < .13 + prng_.uniform(-.03, .03): continue
     if lane_near(x, z)[0] < 12 or in_view(x, z) or any(math.hypot(x - tx, z - tz) < 5 for tx, tz in treespots): continue
     face = (gx / max(slope, 1e-6), gz / max(slope, 1e-6))   # the slab's face looks downhill
     sc_ = prng_.uniform(1.4, 3.2) * (1 + .4 * float(sm(30, 70, up)))

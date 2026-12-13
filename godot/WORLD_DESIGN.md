@@ -66,7 +66,8 @@ and the first range. The village is looks only, with no colliders: nobody can re
 adds `v_village/dock/fire/lake/yard.png` and close-ups of the sauna, well, fish rack and cache.
 
 The high pass (2026-12-13, Kevin: sightseeing): a side road off the right at s 280 climbs a new mountain west of the road in four
-switchbacks to a saddle about 43 m up, with two pull-outs, a snow gallery, the treeline, a stone hut and a summit cross. Details
+switchbacks to a saddle about 43 m up, with two pull-outs, a snow gallery dug into the slope, the treeline, a stone hut and a
+summit cross, under faceted rock-and-snow peaks built like the far ranges. Details
 in README.md, "System notes". Still to come in their own PRs: alpenglow on the peaks at dusk, photo postcards in the notebook and
 mountain herbs, and ibex and an eagle on the mountain.
 

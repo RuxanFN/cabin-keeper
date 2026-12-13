@@ -144,6 +144,8 @@ func prepare_zone() -> void:
 			if mi.name.begins_with("Vista_ridge"):
 				var li := String(mi.name).trim_prefix("Vista_ridge").left(1)
 				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
+				if li == "Q":   # the high pass's peaks stand on ground you can walk to from its summit: solid
+					mi.create_trimesh_collision()
 	# the lake mirrors the valley: a box-projected probe over it (sky, ridges, groves, the village's lit windows), rendered once
 	# and again when the hour has moved on (_process), so it costs nothing between
 	_probe = ReflectionProbe.new()
@@ -200,7 +202,7 @@ func _local_xf(n: Node3D) -> Transform3D:
 	return xf
 
 
-const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0}   ## each range's height (build_road.py massif)
+const MASSIF_H := {"0": 125.0, "1": 290.0, "2": 450.0, "3": 680.0, "P": 200.0, "Q": 80.0}   ## each range's height (build_road.py massif)
 const MASSIF_TINT := {"1": 0.15, "2": 0.33, "3": 0.5}   ## each range's haze toward the sky
 
 ## Every surface under `root` on the vista shader (its own light haze, drawn after the night fog), keeping colour and glow.
@@ -228,8 +230,8 @@ func _vista(root: Node, haze_k: float, glow := 1.0) -> void:
 					var h: float = MASSIF_H[li]
 					m.set_shader_parameter("massif", 1.0)
 					m.set_shader_parameter("massif_h", h)
-					m.set_shader_parameter("foot_lo", 10.0)
-					m.set_shader_parameter("foot_hi", h * 0.45)
+					m.set_shader_parameter("foot_lo", 10.0 if li != "Q" else 30.0)   # the pass's peaks stand on its flank, 15-40 m up
+					m.set_shader_parameter("foot_hi", h * 0.45 if li != "Q" else 55.0)
 					m.set_shader_parameter("far_tint", MASSIF_TINT.get(li, 0.0))   # each ring back paler, nearer the sky
 				m.set_shader_parameter("haze_k", haze_k)
 				m.render_priority = VISTA_PRIORITY
@@ -585,11 +587,14 @@ func shot_list() -> Array:
 			["p_gallery_in.png", at.call(283.0) + up * 1.6, at.call(300.0) + up * 1.4, 2.7],
 			["p_gallery_inside.png", at.call(302.0) + up * 1.5 - side.call(302.0) * 1.0, at.call(316.0) + up * 1.2, 3.0],
 			["p_gallery_side.png", at.call(304.0) - side.call(304.0) * 14.0 + up * 3.0, at.call(304.0) + up * 2.5, 3.3],
+			["p_gallery_portal.png", at.call(276.0) + up * 2.0 + side.call(276.0) * 1.2, at.call(292.0) + up * 3.0, 3.35],
+			["p_gallery_above.png", at.call(304.0) + side.call(304.0) * 18.0 + up * 16.0, at.call(304.0) + up * 3.0, 3.4],
 			["p_treeline.png", at.call(250.0) + up * 1.7, at.call(330.0) + up * 6.0, 3.6],   # up the last legs past the krummholz
 			["p_summit_in.png", at.call(330.0) + up * 1.7, top + up * 1.5, 3.9],
 			["p_hut.png", hut + Vector3(-5.5, 2.2, -6.5), hut + up * 1.6, 4.2],
 			["p_hut_door.png", hut + (top - hut).normalized() * 4.0 + up * 1.4, hut + up * 1.3, 4.5],
 			["p_cross.png", cross + (top - cross).normalized() * 4.0 + up * 1.8, cross + up * 1.6, 4.8],
+			["p_peaks.png", top + up * 1.7, top + Vector3(-100.0, 30.0, 0.0), 4.9],   # the peaks round the saddle (Vista_ridgeQ)
 		]
 		for i in pass_views.size():
 			var v: Array = view.call(i, -1.0 if i == pass_views.size() - 1 else 1.0)   # the saddle's empty faces on along the road: its view is back down
@@ -726,3 +731,4 @@ func _clutter_shots() -> Array:
 		out.append(["c_%s.png" % n.trim_prefix("Prop_"), p + to_road * d + Vector3.UP * (2.2 if n.begins_with("Tree") else 1.0), p + Vector3.UP * (2.0 if n.begins_with("Tree") else 0.3), 6.9 + i * 0.05])
 		i += 1
 	return out
+
