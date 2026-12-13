@@ -98,7 +98,16 @@ func _start(night: int, event, challenge) -> String:
 	NightClock.tick(5.0)
 	if n.time != t0:
 		return "night %d: the clock ran while the sign said Closed" % night
+	var early := float(n.day) < NightClock.OPEN_HOUR and not GameState.tut_active() and not _nf.skip_cine
 	_nf.open_for_the_night()
+	if early:   # flipped before 5 PM: the time-lapse runs the sky on to 5 PM, then hands the keeper back
+		if _nf._open_lapse.is_empty():
+			return "night %d: flipping the sign before 5 PM played no time-lapse" % night
+		for i in 4:
+			if not _nf._open_lapse.is_empty():
+				_nf._open_lapse_update(3.0)
+		if not _nf._open_lapse.is_empty() or float(n.day) < NightClock.OPEN_HOUR or GameState.ui_open or NightClock.hold >= 0.0:
+			return "night %d: the open time-lapse did not end at 5 PM with the keeper free (day %.2f)" % [night, n.day]
 	n.day = 20.0
 	n.live = true
 	GameState.ui_open = false
@@ -209,7 +218,7 @@ func _nights(host: Node) -> String:
 			return "night 5: the sky hour did not move during the time-lapse"
 	if not _nf.morning.visible:
 		return "night 5: the cinematic never reached the morning"
-	if NightClock.hold < 30.3:
+	if NightClock.hold < NightFlow.H_END - 0.05:   # 5 AM: the next day starts there
 		return "night 5: the morning should be at dawn (%s)" % NightClock.hold
 	why = _morning_ok(5, served, guests_before)
 	if why != "":
@@ -236,7 +245,7 @@ func _nights(host: Node) -> String:
 	if GameState.g.night != 6 or GameState.n.get("morningDone", false) or not _player.cam.current or _nf.morning.visible:
 		return "the morning's button did not start night 6 cleanly (current %s)" % _player.cam.current
 	# the day goes by: the sky starts from the morning it left (not a jump to the afternoon), then hands back to the clock
-	if NightClock.hold < 6.0 or NightClock.hold > 9.0:
+	if NightClock.hold < NightClock.WAKE - 0.01 or NightClock.hold > NightClock.WAKE + 0.5:   # 5 AM, never back to the afternoon
 		return "the day after the ledger should start from the morning (hour %s)" % NightClock.hold
 	await get_tree().create_timer(_nf.DAY_LAPSE + 0.5).timeout
 	if NightClock.hold >= 0.0 or absf(NightClock.sky_hour() - float(GameState.n.day)) > 0.01:

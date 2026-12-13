@@ -10,7 +10,7 @@ const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov"
 	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1}   ## 2.0 extras: brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot
 const SLOTS := 3
 const TITLE_SCENE := "res://scenes/title.tscn"
-const NIGHT_LEN := 360.0   ## seconds from 8 PM to 6 AM
+const NIGHT_LEN := 360.0   ## seconds from 8 PM to 5 AM (NightClock.NIGHT_HOURS)
 const FINAL_NIGHT := 21
 
 var _check := "--check" in OS.get_cmdline_user_args()
@@ -103,7 +103,7 @@ func tut_active() -> bool:
 
 ## 1.0 dayStart(): the hour the afternoon starts (20 = 8 PM, no afternoon).
 func day_start() -> float:
-	return 20.0 if tut_active() else 20.0 - minf(5.0, 2.5 + (g.night - 2) * 0.15)
+	return 20.0 if tut_active() else NightClock.WAKE   # 2.0 (Christian): every day after the first starts at 5 AM
 
 
 func save_version() -> int:

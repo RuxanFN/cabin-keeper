@@ -278,10 +278,8 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := 1
 		if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # ground snow anywhere (the yard, the road, the town): a real dent
 			SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc)
 			return true
-		if SnowTrails.inst:   # a fence rail, log seat or rock caught the ray: no print floating on it
-			var gy := SnowTrails.inst.ground_at(x, z)
-			if is_nan(gy) or hit.position.y > gy + 0.12:
-				return false
+		if SnowTrails.inst:   # not snow (asphalt, a slab, a rail, a rock): no print at all, the old flat stamps are gone (Christian)
+			return false
 		y = hit.position.y
 	var i: int = d.idx % N
 	d.idx += 1

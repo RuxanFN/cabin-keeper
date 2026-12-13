@@ -93,10 +93,57 @@ func _ready() -> void:
 		o.shadow_enabled = false
 		e.add_child(o)
 		_lights.append(o)
+	_shop_inside(model)
 	_hose_mi = MeshInstance3D.new()
 	_hose_mi.visible = false
 	add_child(_hose_mi)
 	super()
+
+
+## The walk-in shop (gas_station.py gas_shop): the door swings for anyone close, the fluorescent tubes light the room, and
+## E at the counter buys a coffee, a slush or snacks for the pantry (shop.gd STOCK.gas, hud.open_shop).
+func _shop_inside(model: Node) -> void:
+	var door := model.find_children("ShopDoor*", "", true, false)
+	if not door.is_empty():
+		add_child(DoorSwing.new(door[0]))
+	for e in model.find_children("GasShopLight_*", "", true, false):
+		var o := OmniLight3D.new()
+		o.light_color = Color(0.95, 0.98, 1.0)
+		o.light_energy = 0.9
+		o.omni_range = 4.2
+		o.shadow_enabled = false
+		e.add_child(o)
+	var spot := model.find_child("GasCounterSpot", true, false) as Node3D
+	if spot:
+		var u := Usable.new()
+		u.radius = 1.4
+		u.pick_radius = 0.6
+		u.pick_height = 1.1
+		u.label = func(): return "E: buy at the counter"
+		u.used.connect(func(_p): get_tree().call_group("hud", "open_shop", "Hollis Oil & Gas", SHOP.STOCK.gas))
+		spot.add_child(u)
+
+
+const SHOP := preload("res://scripts/shop.gd")
+
+
+## The walk-in shop: a door on a hinge that swings, a counter that sells, and the doorway clear to walk through once open
+## (a ray at chest height from the forecourt to the aisles hits nothing but the door itself).
+func _check_shop() -> String:
+	var swing: Array = find_children("*", "DoorSwing", false, false)
+	if swing.is_empty():
+		return "the gas station's shop door has no DoorSwing"
+	var spot := $Model.find_child("GasCounterSpot", true, false) as Node3D
+	if spot == null or spot.get_child_count() == 0:
+		return "the gas station's counter has no Usable"
+	var hinge: Node3D = (swing[0] as DoorSwing).hinge
+	hinge.rotation.y = DoorSwing.OPEN
+	var q := PhysicsRayQueryParameters3D.create(to_global(Vector3(0.1, 1.2, 1.5)), to_global(Vector3(0.1, 1.2, -1.2)))
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and not hinge.is_ancestor_of(hit.collider):
+		return "something blocks the gas station's shop door at %s (%s)" % [to_local(hit.position), hit.collider.name]
+	print("gas shop ok: the door swings, the counter sells %d things" % SHOP.STOCK.gas.size())
+	return ""
 
 
 func _prompt(key: String) -> String:
@@ -279,6 +326,9 @@ static func _tube(pts: PackedVector3Array, r: float, mat: Material) -> ArrayMesh
 ## east, filler toward the island) settles on the forecourt; holding E there fills it and takes the coins, and letting go
 ## hangs the nozzle back up. Returns "" or what went wrong; puts the fuel and coins back as they were.
 func check(car: Node3D, player: Node3D) -> String:
+	var shop := _check_shop()
+	if shop != "":
+		return shop
 	for key in SIDE:
 		for n in ["GasPump" + key, "GasOut" + key, "NoColNozzle" + key, "NoColHose" + key, "GasDial%s_F" % key, "GasDial%s_B" % key]:
 			if $Model.find_child(n, true, false) == null:

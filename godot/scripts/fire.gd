@@ -123,7 +123,7 @@ static func sky_hour() -> float:
 	if GameState.has_method("sky_hour"):
 		return GameState.call("sky_hour")
 	var n: Dictionary = GameState.n
-	return n.day if n.day < 20.0 else 20.0 + n.time / GameState.NIGHT_LEN * 10.0
+	return n.day if n.day < 20.0 else 20.0 + n.time / GameState.NIGHT_LEN * NightClock.NIGHT_HOURS
 
 
 ## 1.0 smallHoursCold(): the cabin target drops up to 5 points from 11 PM, most at 4 AM, easing off by 6.

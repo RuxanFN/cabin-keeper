@@ -19,7 +19,7 @@ const START_AT := Vector3(0.6, 0.0, 1.3)               ## where the keeper wakes
 const CINE_BED := Vector3(3.35, 0.82, -0.18)
 const CINE_YARD := Vector3(2.6, 1.6, 11.2)
 const CINE_PORCH := Vector3(-0.85, 1.15, 4.25)
-const H_END := 30.75                                   ## the hour the time-lapse ends on
+const H_END := 29.0                                    ## the hour the time-lapse ends on (5 AM: the next day starts there)
 const FADE_RATE := 1.7
 const DAY_LAPSE := 4.0                                 ## seconds the sky takes from the morning to the next afternoon
 
@@ -39,6 +39,8 @@ var _bulbs: Array = []               ## [material, emission energy] of the strin
 var _fade_to := 0.0
 var _force := -1.0
 var _day_lapse := {}                 ## the day going by after the morning ledger (next_night), empty when none
+var _open_lapse := {}                ## the day skipping on to 5 PM after the sign is flipped to Open, empty when none
+const OPEN_LAPSE := 5.0              ## seconds the open time-lapse takes (plus a fade either side)
 
 
 func _ready() -> void:
@@ -133,7 +135,7 @@ func start_night(fresh: bool) -> void:
 		var ch: Dictionary = NightEvents.CHALLENGES[n.challenge]
 		_later(6.5, "Bonus tonight: %s (+%d coins)." % [String(ch.text).replace("the cat", GameState.g.catName), ch.bonus])
 	if not n.open:
-		_later(2.6, "Afternoon, and the sign on the door says Closed. Chop, fish, get the fire going while it is light. Travelers come once you flip it to Open."
+		_later(2.6, "Morning, and the sign on the door says Closed. Chop, fish, drive into town while it is light. Flip it to Open when you are ready for the night."
 			if float(n.day) < 19.5 else "The sign on the door says Closed. Get the fire going, then flip it to Open when you are ready.")
 
 
@@ -163,6 +165,8 @@ func _process(dt: float) -> void:
 	_update_sign(dt)
 	if cine:
 		_cine_update(dt)
+	elif _open_lapse:
+		_open_lapse_update(dt)
 	elif _day_lapse:
 		_day_lapse_update(dt)
 	var n: Dictionary = GameState.n
@@ -216,7 +220,7 @@ func _power_cut() -> void:
 					g.face.emote("cold", 4.0)
 		_later(3.5, "The guests pull their coats tight. A quilt from the chest for anyone shivering, and keep that fire high.")
 		_apply_power()
-	if o.out and NightClock.sky_hour() > 29.3:
+	if o.out and NightClock.sky_hour() > 28.6:
 		o.out = false
 		o.done = true
 		_toast("The lights flicker back on. Someone must have been out on the line all night.")
@@ -342,6 +346,48 @@ func open_for_the_night() -> void:
 	Sfx.play("wood")
 	get_tree().create_timer(0.12).timeout.connect(func(): Sfx.play("ding"))
 	_toast("OPEN FOR THE NIGHT. Travelers will start coming up the road.")
+	if float(GameState.n.day) < NightClock.OPEN_HOUR and not GameState.tut_active() and player and not skip_cine:
+		_start_open_lapse()
+
+
+## Flipped to Open before 5 PM: a short cutscene from the yard, the sun running down the sky to 5 PM, then back on the porch
+## with the day skipped on (the dusk then falls as it always did once you open).
+func _start_open_lapse() -> void:
+	_day_lapse = {}
+	_open_lapse = {"t": 0.0, "h0": NightClock.sky_hour(), "cut": false}
+	GameState.ui_open = true   # the keeper stands still and the clock waits; the sky follows NightClock.hold
+	_fade_to = 1.0
+
+
+func _open_lapse_update(dt: float) -> void:
+	var o := _open_lapse
+	o.t += dt
+	var t: float = o.t
+	var fade := 1.0 / FADE_RATE
+	if t < fade:
+		return   # fading out on the porch
+	if not o.cut:   # in the yard, looking back at the cabin and the sign
+		o.cut = true
+		_cam = Camera3D.new()
+		_cam.fov = float(GameState.settings.get("fov", 68.0))
+		add_child(_cam)
+		_cam.make_current()
+		_hands_visible(false)
+		for h in get_tree().get_nodes_in_group("hud"):
+			h.visible = false
+		_fade_to = 0.0
+	var k := clampf((t - fade) / OPEN_LAPSE, 0.0, 1.0)
+	NightClock.hold = lerpf(float(o.h0), NightClock.OPEN_HOUR, _ease(k))
+	_cam.global_position = inn.to_global(CINE_YARD + Vector3(-k * 1.4, k * 0.6, k * 1.0))
+	_look(Vector3(0.4 - k * 0.6, 2.4 + k * 1.2, 0.0))
+	if k >= 1.0 and _fade_to == 0.0:
+		_fade_to = 1.0
+	if t < fade * 2.0 + OPEN_LAPSE:
+		return
+	GameState.n.day = maxf(float(GameState.n.day), NightClock.OPEN_HOUR)
+	_open_lapse = {}
+	end_cine()   # the player's camera, the HUD and the hands back, the fade lifts
+	GameState.ui_open = false
 
 
 ## 1.0 updateOpenSign(): CLOSED faces the porch when shut, OPEN once flipped; it lifts off the door as it turns.
@@ -461,6 +507,7 @@ func end_cine() -> void:
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
 	_day_lapse = {}
+	_open_lapse = {}
 	_hands_visible(true)
 	for h in get_tree().get_nodes_in_group("hud"):
 		h.visible = true
@@ -501,7 +548,7 @@ func _cine_update(dt: float) -> void:
 			_fade_to = 0.0
 		var k := clampf((t - tl0) / (tl1 - tl0), 0.0, 1.0)
 		var hk := _ease(k)
-		NightClock.hold = lerpf(c.h0, H_END - 0.35, hk)
+		NightClock.hold = lerpf(c.h0, maxf(c.h0, H_END - 0.35), hk)
 		NightSky.cloud_hold = lerpf(c.cl0, minf(c.cl0, 0.12), _ease(minf(1.0, k * 1.6)))   # the snow eases off towards morning
 		n.fire = lerpf(c.fire0, minf(c.fire0, 6.0), k)   # the windows go from firelight to embers
 		_cam.global_position = inn.to_global(CINE_YARD + Vector3(-k * 0.8, k * 0.5, -k * 1.2))
@@ -515,13 +562,13 @@ func _cine_update(dt: float) -> void:
 		if c.cut < 2:
 			c.cut = 2
 			_fade_to = 1.0
-		NightClock.hold = lerpf(H_END - 0.35, H_END, (t - tl1) / (tp - tl1))
+		NightClock.hold = lerpf(maxf(c.h0, H_END - 0.35), maxf(c.h0, H_END), (t - tl1) / (tp - tl1))
 		return
 	if c.cut < 3:   # dawn on the porch: the rocker, the yard going gold
 		c.cut = 3
 		_fade_to = 0.0
 		_hands_visible(true)
-	NightClock.hold = minf(H_END + (t - tp) * 0.02, H_END + 0.4)
+	NightClock.hold = maxf(c.h0, minf(H_END + (t - tp) * 0.02, H_END + 0.4))
 	NightSky.cloud_hold = minf(c.cl0, 0.12)
 	var k := _ease(minf(1.0, (t - tp) / 6.0))
 	var rk := sin((t - tp) * 1.3) * 0.05   # a slow rock in the chair
@@ -567,6 +614,8 @@ func next_night() -> void:
 	GameState.save_game()
 	start_night(true)
 	_day_lapse = {"t": 0.0, "h0": h0 - 24.0 if h0 >= 24.0 else h0}
+	if float(GameState.n.day) < 20.0:   # the day carries on from the dawn behind the ledger (5 AM and a few minutes), never back
+		GameState.n.day = maxf(float(GameState.n.day), _day_lapse.h0)
 	NightClock.hold = _day_lapse.h0   # this very frame too: no flash of the afternoon
 
 

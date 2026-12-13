@@ -6,11 +6,14 @@ extends RefCounted
 ## It only runs once a scene has set `n.live` (NightSky does) and while no panel has the mouse. No audio yet: the clock's
 ## strike is the `GameState.hour_struck(count)` signal, and the end of the night is `GameState.dawn`.
 
-const DAY_HOUR := 40.0   ## seconds per game hour in the afternoon while the door sign says Closed
+const DAY_HOUR := 100.0  ## seconds per game hour of the day while the door sign says Closed (5 AM to 8 PM is 25 minutes)
+const WAKE := 5.0        ## the hour each day starts (5 AM)
+const OPEN_HOUR := 17.0  ## flipping the sign to Open skips the day on to 5 PM (NightFlow's open time-lapse)
+const NIGHT_HOURS := 9.0 ## the night runs 8 PM to 5 AM
 const DUSK_HOUR := 2.5   ## ...and once you open: dusk falls fast
 
 
-## 1.0 skyHour(): 20 is 8 PM, 30 is 6 AM the next morning. `hold` (the sleep cinematic) overrides it when >= 0.
+## 1.0 skyHour(): 20 is 8 PM, 29 is 5 AM the next morning (1.0 ran to 30, 6 AM). `hold` (the sleep cinematic) overrides it when >= 0.
 static var hold := -1.0
 
 static func sky_hour() -> float:
@@ -20,7 +23,7 @@ static func sky_hour() -> float:
 	if n.is_empty():
 		return 21.5
 	var day := float(n.get("day", 20.0))
-	return day if day < 20.0 else 20.0 + float(n.get("time", 0.0)) / GameState.NIGHT_LEN * 10.0
+	return day if day < 20.0 else 20.0 + float(n.get("time", 0.0)) / GameState.NIGHT_LEN * NIGHT_HOURS
 
 
 static func tick(dt: float) -> void:

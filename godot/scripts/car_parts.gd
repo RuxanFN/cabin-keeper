@@ -99,7 +99,8 @@ func _use(at: Vector3, r: float, h: float, label: Callable, fn: Callable) -> Usa
 
 ## Dusk, the night, or weather you can't see through.
 static func want_lights() -> bool:
-	return NightClock.sky_hour() >= 19.4 or GameState.n.get("event", "") in ["fog", "blizzard"]
+	var h := NightClock.sky_hour()
+	return h >= 19.4 or h < 7.0 or GameState.n.get("event", "") in ["fog", "blizzard"]   # dusk, night and the dark early morning
 
 
 # --- glass and wipers ---------------------------------------------------------------------------------------------

@@ -839,7 +839,8 @@ for a, b in CUTS:
             row.append((sv, zk, th, lf, lb))
         n0 = len(nv)
         for sv, zk, th, lf, lb in row:   # the lip curls over the front, the top runs back onto the rock
-            prof = ((lf + .12, zk - th * .6), (lf - .04, zk + th * .1), (lf + .1, zk + th * .8), (lf + .5, zk + th), (lb, zk - .35)) if k == NBED else \
+            lb2 = max(lb + .6, wR(sv) + 6.6 + cutturn(sv))   # the cap runs on back until the hill has risen behind the face: no trench to see into
+            prof = ((lf + .12, zk - th * .6), (lf - .04, zk + th * .1), (lf + .1, zk + th * .8), (lf + .5, zk + th), (lb, zk - .05), (lb2, zk - .2), (lb2 + .5, zk - 1.8)) if k == NBED else \
                    ((lf - .02, zk - th * .5), (lf - .05, zk + th * .3), (lf + .06, zk + th), (lb, zk + th * .5), (lb + .1, zk - .02))
             fr = frames[int(round((sv - ss[0]) / .3))]
             sh_ = max(0.0, lat_at(sv, zk - .25, fr) - (.3 if k == NBED else .08) - lf)   # the rock just under it is set back: slide back onto it
@@ -849,8 +850,9 @@ for a, b in CUTS:
         for c in range(len(row) - 1):
             up_out = (Vector(P(row[c][0], 0.0, row[c][1] + 3.0)) - Vector(P(row[c][0], row[c][3], row[c][1]))).normalized()
             if row[c][2] < .015 and row[c + 1][2] < .015: continue   # no ledge here: no snow
-            for m in range(4):
-                a0 = n0 + c * 5 + m; nf.append(_faced(nv, (a0, a0 + 5, a0 + 6, a0 + 1), up_out))
+            pn = 7 if k == NBED else 5
+            for m in range(pn - 1):
+                a0 = n0 + c * pn + m; nf.append(_faced(nv, (a0, a0 + pn, a0 + pn + 1, a0 + 1), up_out))
         for sv, zk, th, lf, lb in row[::3]:   # icicles off the lip, only where the rock under it is set back
             if th < .05 or crng.random() < .45: continue
             fr = frames[int(round((sv - ss[0]) / .3))]

@@ -16,24 +16,25 @@ func run(host: Node) -> String:
 	GameState.n = GameState.fresh_night()
 	GameState.n.live = true
 	var start: float = GameState.n.day
-	if start > 18.0 or start < 15.0:
-		return "night 2 should start in the afternoon (got %.2f)" % start
+	if start != NightClock.WAKE:
+		return "day 2 should start at 5 AM (got %.2f)" % start
 	NightClock.tick(NightClock.DAY_HOUR)
 	if absf(float(GameState.n.day) - (start + 1.0)) > 0.01:
-		return "closed: 40 s should be one hour of afternoon (%.2f -> %.2f)" % [start, GameState.n.day]
+		return "closed: DAY_HOUR s should be one hour of day (%.2f -> %.2f)" % [start, GameState.n.day]
 	GameState.n.over = true   # in bed early (night_flow sleep): the afternoon stops with the night
 	NightClock.tick(NightClock.DAY_HOUR)
 	if absf(float(GameState.n.day) - (start + 1.0)) > 0.01:
 		return "the afternoon kept running after the night ended (%.2f)" % GameState.n.day
 	GameState.n.over = false
 	GameState.n.open = true
+	GameState.n.day = NightClock.OPEN_HOUR   # what NightFlow's open time-lapse leaves
 	NightClock.tick(NightClock.DUSK_HOUR * 10.0)
 	if float(GameState.n.day) != 20.0 or float(GameState.n.time) != 0.0:
 		return "open: dusk should have fallen and the night not yet started (day %s, time %s)" % [GameState.n.day, GameState.n.time]
 	# sky colours and lights by the hour
 	var dusk := NightSky.sky_colors(18.6)
 	var mid := NightSky.sky_colors(25.5)
-	var dawn := NightSky.sky_colors(30.0)
+	var dawn := NightSky.sky_colors(29.0)   # 5 AM
 	# 2.0: a morning hour (the day going by after the ledger) blends from 9 AM's keys into 2 PM's, with no jump at either end
 	if not NightSky.sky_colors(7.0)[1].is_equal_approx(NightSky.sky_colors(31.0)[1]) or not NightSky.sky_colors(13.999)[0].is_equal_approx(NightSky.sky_colors(14.0)[0]):
 		return "morning sky colours should wrap onto the dawn and the 2 PM keys"
@@ -185,16 +186,16 @@ func run(host: Node) -> String:
 	if not dawned[0]:
 		return "the night never ended (hour %.2f after 30 s)" % NightClock.sky_hour()
 	await get_tree().process_frame
-	if strikes != [9, 10, 11, 12, 1, 2, 3, 4, 5, 6]:
-		return "the clock struck %s (want 9 to 6, once an hour)" % [strikes]
-	if absf(NightClock.sky_hour() - 30.0) > 0.01 or float(GameState.n.time) != GameState.NIGHT_LEN:
-		return "dawn did not stop the clock at 30 (%.2f)" % NightClock.sky_hour()
+	if strikes != [9, 10, 11, 12, 1, 2, 3, 4, 5]:   # the night ends at 5 AM
+		return "the clock struck %s (want 9 to 5, once an hour)" % [strikes]
+	if absf(NightClock.sky_hour() - (20.0 + NightClock.NIGHT_HOURS)) > 0.01 or float(GameState.n.time) != GameState.NIGHT_LEN:
+		return "dawn did not stop the clock at 5 AM (%.2f)" % NightClock.sky_hour()
 	if sky.hor.r < sky.hor.b or sky.hor.get_luminance() < 0.1 or sky.hor.get_luminance() < seen.dusk.get_luminance() * 2.0:
 		return "the horizon at dawn is %s (was %s at 8 PM): not dawn" % [sky.hor, seen.dusk]
 	if seen.mid[0] <= 0.1 or seen.mid[0] > 2.0:
 		return "no moonlight at midnight (energy %.2f)" % seen.mid[0]
-	if sky._min_hand and (absf(sky._hour_hand.rotation.z + PI) > 0.05 or absf(sky._min_hand.rotation.z) > 0.05):
-		return "the wall clock reads %s at 6 AM (hour hand %.2f, minute hand %.2f)" % [NightClock.clock_text(), sky._hour_hand.rotation.z, sky._min_hand.rotation.z]
+	if sky._min_hand and (absf(sky._hour_hand.rotation.z + PI * 5.0 / 6.0) > 0.05 or absf(sky._min_hand.rotation.z) > 0.05):
+		return "the wall clock reads %s at 5 AM (hour hand %.2f, minute hand %.2f)" % [NightClock.clock_text(), sky._hour_hand.rotation.z, sky._min_hand.rotation.z]
 	# the clock only runs where a scene has set it going (not at the title)
 	GameState.n = GameState.fresh_night()
 	GameState.n.open = true
