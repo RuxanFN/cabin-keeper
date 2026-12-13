@@ -23,6 +23,7 @@ const DIP_IN := 0.5           ## ...up into the loading screen
 const ARRIVE := 0.8           ## the loading screen fades off the new scene
 const LOAD_PART := 0.6        ## the lights' share for the threaded load; the rest fills as the new scene builds
 const SETTLE_MAX := 2.0       ## seconds to wait at most for the new scene's frames to come smoothly
+const WORLD_MAX := 30.0       ## seconds to wait at most for the world's road and town to load (world.gd settled)
 const MIN_SHOW := 2.4         ## seconds the screen stays up at least, so it never flashes past
 const FILL_RATE := 0.85       ## how fast the lights catch up with the real progress (per second)
 const BULBS := 10
@@ -249,6 +250,16 @@ func _leave(packed: PackedScene) -> void:
 	for l in _hidden:
 		if is_instance_valid(l):
 			l.visible = true
+	var world := _next.get_node_or_null("World")
+	var w_wait := 0.0
+	while world and world.has_method("settled") and not world.settled() and w_wait < WORLD_MAX:   # the road and the town load (world.gd) under the still, not on the drive
+		var t1 := Time.get_ticks_usec()
+		await get_tree().process_frame
+		w_wait += (Time.get_ticks_usec() - t1) / 1000000.0
+	if SnowTrails.inst:
+		SnowTrails.inst.rush = false   # (world.gd settled set it)
+	if world:
+		print("loading: the world settled in %.1f s (%s)" % [w_wait, "ok" if w_wait < WORLD_MAX else "gave up waiting"])
 	var waited := 0.0
 	var smooth := 0
 	while smooth < 3 and waited < SETTLE_MAX:   # shaders compile over the first frames
