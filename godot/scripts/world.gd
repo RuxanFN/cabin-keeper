@@ -674,13 +674,18 @@ func _traffic_wrong() -> String:
 	return ""
 
 
-## Footsteps in town: the boot on the street sounds like asphalt, on the sidewalk like stone, on the snowy ground like snow.
+## Footsteps in town: the boot on the street sounds like the road, on the sidewalk like stone, on the snowy ground like snow,
+## on the diner's and bakery's tiles like tile, and the post office's rug like carpet.
 func _steps_wrong() -> String:
 	var t: Transform3D = road.town_at
 	for want in [["step_road", Vector3(0, 0.0, 0)], ["step_walk", Vector3(3.0, 0.15, 9.8)], ["step_out", Vector3(3.0, 0.12, 12.6)]]:   # past the parking lane (build_town.py PK)
 		var got: String = Sfx._paved(t * want[1], "step_out")
 		if got != want[0]:
 			return "a step in town at %s sounded %s, not %s" % [want[1], got, want[0]]
+	for want in [["step_tile", "diner_door_in"], ["step_tile", "bakery_door_in"], ["step_carpet", "post_door_in"]]:
+		var got: String = Sfx._paved(t * TownPlaces.PLACES[want[1]].pos, "step_out")   # the shop floor's material (FLOOR_MAT)
+		if got != want[0]:
+			return "a step at %s sounded %s, not %s" % [want[1], got, want[0]]
 	return ""
 
 

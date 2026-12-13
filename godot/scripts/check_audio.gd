@@ -40,15 +40,18 @@ func run(host: Node, _player: Node3D) -> String:
 	if int(Sfx.played.get("strike", 0)) != 0:   # the lone sine strike is gone (it sounded creepy); the hour still passes
 		return "audio: the clock still strikes, %d played" % int(Sfx.played.get("strike", 0))
 	Sfx.step(Vector3(0, 0, 1.0))
-	if not Sfx.played.has("step_in") and not Sfx.played.has("step_out") and not Sfx.played.has("step_boards"):
-		return "audio: a step made no sound call"
-	if int(Sfx.index.get("step_out", 0)) < 5 or int(Sfx.index.get("step_deep", 0)) < 5:   # the recorded snow (bake_snow_steps.py)
+	if not Sfx.played.keys().any(func(k): return String(k).begins_with("step_")):
+		return "audio: a step made no sound call (%s)" % [Sfx.played]
+	if int(Sfx.index.get("step_out", 0)) < 5 or int(Sfx.index.get("step_deep", 0)) < 5:   # the recorded snow (bake_surface_steps.py)
 		return "audio: snow steps not baked: %s / %s" % [Sfx.index.get("step_out"), Sfx.index.get("step_deep")]
 	for i in 20:
 		var was = Sfx._last_pick.get("step_out", -1)
 		Sfx.play("step_out", null, 0.0)
 		if Sfx._last_pick["step_out"] == was:
 			return "audio: the same snow step played twice running"
+	var bad := await _surfaces()
+	if bad != "":
+		return bad
 	Sfx.voice(300.0)
 	if not Sfx.played.has("blip"):
 		return "audio: voice blip missing"
@@ -64,4 +67,26 @@ func run(host: Node, _player: Node3D) -> String:
 	if seen[0] == seen[1] or seen[0] != seen[3]:
 		return "audio: records did not cycle: %s" % [seen]
 	queue_free()
+	return ""
+
+
+## Footsteps by surface (Sfx._paved, tools/bake_surface_steps.py): the cabin's boards are wood, the gift rug by the hearth
+## carpet, the yard snow; every surface's recording is baked.
+func _surfaces() -> String:
+	for k in ["step_in", "step_boards", "step_dock", "step_out", "step_deep", "step_walk", "step_road", "step_carpet", "step_tile"]:
+		if int(Sfx.index.get(k, 0)) < 4:
+			return "audio: %s has %d baked steps" % [k, int(Sfx.index.get(k, 0))]
+	var inn = Sfx._inn()
+	if inn == null:
+		return ""
+	var gifts = GameState.g.get("gifts", {})
+	GameState.g["gifts"] = {"rug": true}
+	inn.dress.refresh()
+	await get_tree().physics_frame
+	var got := [Sfx._paved(inn.to_global(Vector3(2.4, 0.05, 2.2)), "step_in"), Sfx._paved(inn.to_global(Vector3(0.05, 0.05, -1.15)), "step_in"),
+		Sfx._paved(inn.to_global(Vector3(7.0, 0.1, 10.0)), "step_out")]
+	GameState.g["gifts"] = gifts
+	inn.dress.refresh()
+	if got != ["step_in", "step_carpet", "step_out"]:
+		return "audio: the inn's floor, rug and yard sounded %s, not wood, carpet, snow" % [got]
 	return ""

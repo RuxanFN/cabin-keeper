@@ -227,7 +227,8 @@ static func _tuned(sound: String) -> bool:
 
 ## 1.0 SFX.step: boots on the swept porch, the dock, snow or floorboards. `at` is a world position; `vol` carries
 ## 1.0's crouch (.45), run (1.2) and NPC scale. Someone else's foot plays from where it lands.
-## Snow is real recordings (tools/bake_snow_steps.py); deep porch/path snow and the deep drifts wade (`step_deep`).
+## Every surface is Christian's recordings (tools/bake_surface_steps.py), picked by `_paved`; deep porch/path snow and the
+## deep drifts wade (`step_deep`).
 ## Every step varies in pitch (±8%) and level (±15%), and the two boots differ a little, so a walk never loops.
 ## shortcut: no stereo pan.
 func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) -> void:
@@ -249,6 +250,8 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 			var porch: Node3D = inn.get_node_or_null("PorchSnow") if inn else null
 			if kind == "step_out" and porch and _porch_deep(porch, at):   # the same depth that slows the walk (Player._wade)
 				kind = "step_deep"
+	else:
+		kind = _paved(at, kind)   # the cabin's rug, else its boards
 	_foot = -_foot
 	var v := vol * (0.45 if soft else 1.0) * (1.2 if run else 1.0) * randf_range(0.85, 1.15) * (1.0 if _foot > 0 else 0.9)
 	play(kind, at if npc or vol != 1.0 else null, v, randf_range(0.92, 1.08) * (1.0 if _foot > 0 else 0.97))
@@ -260,10 +263,17 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 const ROAD_MESH := ["Road", "Park", "Dash", "StallLine", "EdgeLine", "Manhole", "Drain"]
 const WALK_MESH := ["Sidewalk", "Curb", "Square", "Round", "Bridge", "LakeIce", "RiverIce", "Planter"]
 const BOARD_MESH := ["Dock", "CB", "Gazebo", "PorchDeck", "BoatDock"]   ## wood underfoot: the docks, the covered bridge, the gazebo
+## Material names (first match wins) for floors the mesh name does not tell apart: the shops are a few meshes with many
+## materials, so the ray's face picks the surface (face_index, project setting jolt_physics_3d/queries/enable_ray_cast_face_index).
+const FLOOR_MAT := [["Rug", "step_carpet"], ["Carpet", "step_carpet"], ["Tile", "step_tile"], ["Lino", "step_tile"],
+	["DinerFloor", "step_tile"], ["Mat", "step_carpet"], ["Asphalt", "step_road"], ["Sidewalk", "step_walk"], ["Curb", "step_walk"],
+	["Flagstone", "step_walk"], ["Stone", "step_walk"], ["Ice", "step_walk"], ["Floor", "step_in"], ["Wood", "step_in"],
+	["Plank", "step_in"], ["Board", "step_in"], ["Deck", "step_in"], ["Oak", "step_in"], ["Timber", "step_in"]]
 
 
-## What the boot at `at` stands on outside the cabin: a short ray down finds the collider, and its mesh's name says
-## whether that is the road, the sidewalk, or (anything else) snow.
+## What the boot at `at` stands on: a short ray down finds the collider. Snow is snow (the mountain road's berms and
+## hillside are "Road_" meshes too); else the mesh's name says road, sidewalk or boards, else the hit face's material
+## or mesh name (FLOOR_MAT) says rug, tile, stone or wood; anything else keeps `kind` (snow outside, the cabin's boards inside).
 func _paved(at: Vector3, kind: String) -> String:
 	var w := get_viewport().world_3d if get_viewport() else null
 	if w == null:
@@ -271,19 +281,46 @@ func _paved(at: Vector3, kind: String) -> String:
 	var hit := w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4))
 	if hit.is_empty() or not hit.collider is Node:
 		return kind
-	var n := String((hit.collider as Node).get_parent().name)
-	for k in ROAD_MESH:
-		if n.begins_with(k):
-			return "step_road"
-	for k in WALK_MESH:
-		if n.begins_with(k):
-			return "step_walk"
-	for k in BOARD_MESH:
-		if n.begins_with(k):
-			return "step_boards"
+	var mesh := (hit.collider as Node).get_parent() as MeshInstance3D
+	var mat := _face_material(hit, mesh)
+	if not mat.contains("Snow"):
+		var n := String(mesh.name) if mesh else ""
+		for k in ROAD_MESH:
+			if n.begins_with(k):
+				return "step_road"
+		for k in WALK_MESH:
+			if n.begins_with(k):
+				return "step_walk"
+		for k in BOARD_MESH:
+			if n.begins_with(k):
+				return "step_boards"
+		var what := mat + " " + n   # the cabin's pieces (glTF JSON) have the rug's name on the mesh
+		for pair in FLOOR_MAT:
+			if what.contains(pair[0]):
+				return pair[1]
 	if kind == "step_out" and SnowTrails.is_deep(String((hit.collider as Node).name)):   # the drifts the keeper wades through (Player._deep)
 		return "step_deep"
 	return kind
+
+
+## The material name of the face the ray hit: its trimesh's face_index counts the mesh's surfaces' triangles in order
+## (Mesh.create_trimesh_shape). A box or hull collider has no faces to count: its mesh's first material.
+static func _face_material(hit: Dictionary, mi: MeshInstance3D) -> String:
+	if mi == null or mi.mesh == null:
+		return ""
+	var s := 0
+	var f := int(hit.get("face_index", -1))
+	var am := mi.mesh as ArrayMesh
+	var co := hit.collider as CollisionObject3D
+	if f >= 0 and am and co.shape_owner_get_shape(co.shape_find_owner(int(hit.shape)), 0) is ConcavePolygonShape3D:
+		for i in am.get_surface_count():
+			var ix := am.surface_get_array_index_len(i)
+			f -= (ix if ix > 0 else am.surface_get_array_len(i)) / 3
+			if f < 0:
+				s = i
+				break
+	var m := mi.get_active_material(s)
+	return String(m.resource_name) if m else ""
 
 
 static func _porch_deep(porch: Node3D, at: Vector3) -> bool:

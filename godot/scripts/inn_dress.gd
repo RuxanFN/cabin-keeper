@@ -21,7 +21,7 @@ const PLACES := [
 	["cabin:Item_chair", Vector3(-2.75, 0, 0.95), 0.0, U, "", true],
 	["cabin:Item_chair", Vector3(-2.75, 0, 2.45), PI, U, "", true],
 	["cabin:Item_shelf", Vector3(-3.72, 0, -2.15), 0.0, U, "", true],
-	["cabin:Item_rug", Vector3(0.05, 0, -1.15), 0.0, Vector3(1.3, 0.45, 0.78), "gift_rug", false],   # 1.0: only once a guest has given it (G.gifts.rug)
+	["cabin:Item_rug", Vector3(0.05, 0, -1.15), 0.0, Vector3(1.3, 0.45, 0.78), "gift_rug", true],   # 1.0: only once a guest has given it (G.gifts.rug); solid so a step on it sounds soft (Sfx._paved)
 	["cabin:Item_cauldron", Vector3(0.38, 0.55, -2.5), 0.0, U, "", false],
 	["cabin:Item_kettle", Vector3(-1.02, 0.14, -2.18), 0.5, U, "", false],
 	["cabin:Item_woodrack", Vector3(-3.1, 0, 4.55), 0.0, Vector3(1.06, 1, 1.18), "", true],
