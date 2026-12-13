@@ -267,6 +267,16 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	return PadFrame.label(ci, {"o": o, "k": lay.k, "cw": lay.cw}, label)
 
 
+## The split's layers over the board, in order (back half, the axe, front half, chips and bursts), for a pad that draws
+## its own board (CozyAxe). Empty without the GPU split.
+func split_layers() -> Array:
+	if not _gpu_on:
+		return []
+	_mid_tex = _layer(_mid_tex, mid)
+	_top_tex = _layer(_top_tex, top)
+	return [gpu.tex(false), _mid_tex, gpu.tex(true), _top_tex]
+
+
 static func _layer(t: ImageTexture, im: Image) -> ImageTexture:
 	if t == null:
 		return ImageTexture.create_from_image(im)
