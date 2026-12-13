@@ -944,6 +944,10 @@ LX = 2.6                            # landing centres at x = +-LX; flights run b
 LA, LB = -3.9, -4.9                 # lane centres in y: +x flights in A (next to the tower), -x flights in B (outside)
 TW, TWD = mat('TowerWood', 0xB89A6A, .85), mat('TowerWoodDark', 0x8A7050, .88)
 TROOF = mat('TowerRoof', 0x46606A, .7)
+TWG, TWL = mat('TowerWoodGrey', 0x9C8A70, .9), mat('TowerWoodLight', 0xC9AE80, .82)   # weathered grey, fresh-cut replacement boards
+TONES = [TW, TW, TW, TWG, TWD, TWL]
+trng = random.Random(29)   # the tower's own hand: every board, lump and icicle a little different, the same every build
+ICE_T = mat('Ice', 0xCFE3F0, .2)
 TP, TC = [], []
 def tp(o): TP.append(o); return o
 def tc(o): TC.append(o); return o
@@ -1029,7 +1033,10 @@ cslab(-LX - .5, -LX + .5, YO, YI, .12, .3)   # the bottom landing, on the ground
 tp(box('TLanding', (1.0, 2.0, .1), W3(-LX, (YO + YI) / 2, .04), TW, bevel=.01))
 # the deck: planks on joists, knee braces from the legs to its overhang, a walkway rail open where the stair arrives
 cslab(-DK, DK, -DK, DK, TH + .02, .18)
-tp(box('TDeck', (2 * DK, 2 * DK, .12), W3(0, 0, TH - .04), TW, bevel=.015))
+PW = .19
+for i in range(int(2 * DK / PW)):   # planks across x, each its own tone and a hair off level; a gap between them
+    x = -DK + PW * (i + .5)
+    tp(box('TDeck', (PW - .015, 2 * DK, .1), W3(x, 0, TH - .04 + trng.uniform(-.006, .006)), trng.choice(TONES), rot=(trng.uniform(-.004, .004), 0, 0), bevel=.012))
 for xb in (-DK + .15, -1.0, 1.0, DK - .15):
     beam('TJoist', (xb, -DK, TH - .22), (xb, DK, TH - .22), .14, .2, TWD)
 for sx in (-1, 1):
@@ -1056,11 +1063,16 @@ for a, b in CWALLS:
     cwall(a, b, TH, TH, CH)
     d = Vector((b[0] - a[0], b[1] - a[1], 0)); L = d.length; c = (Vector((a[0], a[1], 0)) + Vector((b[0], b[1], 0))) / 2
     ang = math.atan2(d.y, d.x)
-    tp(box('TCabWall', (L, .08, WS), W3(c.x, c.y, TH + WS / 2), TW, rot=(0, 0, ang)))
-    for i in range(int(L / .22)):   # board seams
-        t = (i + .5) / int(L / .22); p = Vector((a[0], a[1], 0)).lerp(Vector((b[0], b[1], 0)), t)
-        n_ = Vector((-d.y, d.x, 0)).normalized() * .045
-        tp(box('TBoardSeam', (.02, .015, WS - .06), W3(p.x - n_.x, p.y - n_.y, TH + WS / 2), TWD, rot=(0, 0, ang)))
+    t = 0.0
+    while t < L - .02:   # vertical boards, 15-26 cm wide, butted with a dark crack between; the odd one a newer, paler board
+        bw = min(trng.uniform(.15, .26), L - t); p = Vector((a[0], a[1], 0)) + d.normalized() * (t + bw / 2)
+        bh = WS + trng.uniform(-.03, .02)
+        tp(box('TCabBoard', (bw - .012, .07, bh), W3(p.x, p.y, TH + bh / 2), trng.choice(TONES), rot=(0, 0, ang + trng.uniform(-.01, .01)), bevel=.008))
+        t += bw
+    n_ = Vector((-d.y, d.x, 0)).normalized()
+    tp(box('TCabBack', (L, .02, WS - .02), W3(c.x + n_.x * .03, c.y + n_.y * .03, TH + WS / 2), TWD, rot=(0, 0, ang)))   # dark behind the cracks
+    for z in (.22, WS - .2):   # battens across the boards, inside
+        tp(box('TBatten', (L - .1, .03, .09), W3(c.x + n_.x * .05, c.y + n_.y * .05, TH + z), TWD, rot=(0, 0, ang)))
     tp(box('TSill', (L + .1, .2, .06), W3(c.x, c.y, TH + WS + .03), TWD, rot=(0, 0, ang)))
     tp(plump('TSillSnow', (L, .16, .05), W3(c.x, c.y, TH + WS + .08), SNOW, crown=.02, bevel=.02, rot=(0, 0, ang)))
     tp(box('THeader', (L + .1, .14, .16), W3(c.x, c.y, TH + CH - .08), TWD, rot=(0, 0, ang)))
@@ -1090,11 +1102,29 @@ for k in range(4):
     p1, p2 = rot(-RO, -RO), rot(RO, -RO)
     tp(tri_mesh('TRoof', [W3(p1[0], p1[1], RZ), W3(p2[0], p2[1], RZ), W3(0, 0, RZ + RR)], TROOF))
     tp(tri_mesh('TRoofUnder', [W3(0, 0, RZ + RR - .06), W3(p2[0], p2[1], RZ - .06), W3(p1[0], p1[1], RZ - .06)], TWD))
-    s1, s2 = rot(-RO + .25, -RO + .12), rot(RO - .25, -RO + .12)   # snow: a slab lying on the slope, short of the eaves
-    tp(tri_mesh('TRoofSnow', [W3(s1[0], s1[1], RZ + .12 + .06), W3(s2[0], s2[1], RZ + .12 + .06), W3(0, 0, RZ + RR + .07)], SNOW))
+    def on_roof(u, v, lift):   # face-local (u along the eave, v from the eave -RO up toward the peak 0) to a point on the slope
+        x_, y_ = rot(u, v); return W3(x_, y_, RZ + RR * (1 + v / RO) + lift)
+    u = -RO + .3
+    while u < RO - .2:   # standing seams, from the eave up to where the hip cuts them off
+        tp(turned('TSeam', on_roof(u, -RO, .02), on_roof(u, -max(abs(u), .05), .02), [(0, .018), (1, .018)], TROOF, seg=4, smooth=False))
+        u += .42
+    # the snow: a cap over the upper slope whose lower edge wanders, lumps along it; the tin shows below with its seams
+    SN = 9; edge = [(-RO + .2 + (2 * RO - .4) * i / SN, -RO + trng.uniform(.45, .9)) for i in range(SN + 1)]
+    for i in range(SN):
+        (u0, v0), (u1, v1) = edge[i], edge[i + 1]
+        if -abs(u0) < v0 or -abs(u1) < v1: continue
+        tp(tri_mesh('TRoofSnow', [on_roof(u0, v0, .07), on_roof(u1, v1, .07), on_roof(0, -.02, .09)], SNOW))
+        tp(ico('TRoofLump', trng.uniform(.12, .2), on_roof((u0 + u1) / 2, (v0 + v1) / 2, .06), SNOW, scale=(1.8, 1.1, .5), sub=1))
     e1, e2 = rot(-RO, -RO), rot(RO, -RO)
     log('TFascia', (e1[0], e1[1], RZ - .03), (e2[0], e2[1], RZ - .03), .06, TWD)
-    snowcap((e1[0] * .93, e1[1] * .93, RZ + .02), (e2[0] * .93, e2[1] * .93, RZ + .02), .08)
+    u = -RO + .15
+    while u < RO - .1:   # icicles: mostly short, now and then a long one with a little one beside it
+        ln = trng.uniform(.08, .22) if trng.random() < .78 else trng.uniform(.32, .6)
+        x_, y_ = rot(u, -RO - .02)
+        tp(cone('TIcicle', .022 if ln < .3 else .032, .002, ln, W3(x_, y_, RZ - .06 - ln / 2), ICE_T, verts=4, rot=(math.pi, 0, 0)))
+        if ln > .3:
+            x2, y2 = rot(u + .06, -RO - .02); tp(cone('TIcicle', .016, .002, ln * .4, W3(x2, y2, RZ - .06 - ln * .2), ICE_T, verts=4, rot=(math.pi, 0, 0)))
+        u += trng.uniform(.18, .45)
 for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):   # rafters to the cab posts
     beam('TRafter', (sx * CB, sy * CB, TH + CH), (sx * RO * .95, sy * RO * .95, RZ - .1), .1, .12, TWD)
 tp(box('TVent', (.4, .4, .25), W3(0, 0, RZ + RR + .05), TROOF, bevel=.03))
@@ -1104,15 +1134,141 @@ tp(box('TLampCap', (.22, .22, .06), W3(0, 0, TH + CH - .42), IRON))
 tp(box('TLampGlass', (.16, .16, .22), W3(0, 0, TH + CH - .57), FLAME))
 tp(box('TLampBase', (.2, .2, .04), W3(0, 0, TH + CH - .7), IRON))
 put(empty('LampTower', W3(0, 0, TH + CH - .57)), tw)
-# inside: a fire-finder table (map under glass, the sighting ring), a stool
-tp(box('TTableTop', (.9, .9, .06), W3(.3, .3, TH + .95), TWD, bevel=.01))
-tp(box('TMap', (.78, .78, .01), W3(.3, .3, TH + .985), mat('TowerMap', 0xDCCFA8, .8)))
-tp(torus('TFinderRing', .36, .015, W3(.3, .3, TH + 1.0), BRASS, seg=24, ring=4))
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        log('TTableLeg', (.3 + sx * .38, .3 + sy * .38, TH), (.3 + sx * .38, .3 + sy * .38, TH + .93), .03, TWD)
-tc(box('TColTable', (.9, .9, 1.0), W3(.3, .3, TH + .5), SNOW))
-tp(turned('TStool', W3(-.5, .5, TH), W3(-.5, .5, TH + .62), [(0, .16), (.1, .1), (.9, .1), (.92, .17), (1, .17)], TWD, seg=8))
+# inside, lived in (Kevin 2026-12-13: "fill the inside ... give it life"): the fire-finder on its pedestal in the middle, a pot-belly
+# stove in the back corner with its pipe out through the roof ("SmokeTower" smokes like any chimney), a kettle on it and wood
+# by it, a cot with a wool blanket and a trunk under it, a desk with the logbook, a radio and an oil lamp, shelves of tins and
+# books, a braided rug, socks and mittens drying on a line by the stove, a coat on a peg; out on the deck firewood, a shovel,
+# snowshoes, a thermometer and a bird feeder; a weather vane and wind cups up on the roof.
+WOODIN = mat('TowerWoodIn', 0x9A7A52, .85)
+TIN, ENAMEL = mat('Tin', 0x8D9298, .45), mat('EnamelBlue', 0x3F6E9A, .35)
+STOVE = mat('StoveIron', 0x26272A, .55)
+PAPER, LEATHER = mat('Paper', 0xEDE3CC, .9), mat('Leather', 0x6A3F28, .7)
+BOOKS = [mat('BookRed', 0x8E3B30, .8), mat('BookGreen', 0x3F5F45, .8), mat('BookBlue', 0x34506E, .8), mat('BookOchre', 0xB48A3C, .8), LEATHER]
+def at_(x, y, z): return W3(x, y, TH + z)
+# the fire-finder: a turned pedestal, a round top with the map under glass, the brass sighting ring and its two sights
+tp(turned('TFinderPed', at_(0, .1, 0), at_(0, .1, .9), [(0, .28), (.06, .2), (.12, .09), (.85, .08), (.95, .14), (1, .16)], WOODIN, seg=10))
+tp(turned('TFinderTop', at_(0, .1, .9), at_(0, .1, .97), [(0, .46), (1, .46)], TWD, seg=20))
+tp(turned('TMap', at_(0, .1, .97), at_(0, .1, .975), [(0, .42), (1, .42)], mat('TowerMap', 0xDCCFA8, .8), seg=20))
+tp(torus('TFinderRing', .43, .016, at_(0, .1, .985), BRASS, seg=28, ring=4))
+for ang_ in (0.4, 0.4 + math.pi):
+    tp(box('TFinderSight', (.03, .02, .12), at_(math.cos(ang_) * .43, .1 + math.sin(ang_) * .43, 1.04), BRASS))
+tp(box('TFinderBar', (.86, .02, .01), at_(0, .1, 1.0), BRASS, rot=(0, 0, .4)))
+for k in range(5):   # pencil marks: little sighting lines inked on the map
+    a_ = trng.uniform(0, 6.28); tp(box('TMapLine', (trng.uniform(.08, .2), .004, .002), at_(math.cos(a_) * .2, .1 + math.sin(a_) * .2, .978), mat('Ink', 0x2B2A33, .9), rot=(0, 0, a_)))
+tc(box('TColFinder', (.9, .9, 1.0), at_(0, .1, .5), SNOW))
+# the stove in the back right corner on a stone hearth, a tin heat shield behind it
+SX, SY = 1.35, 1.4
+tp(box('THearth', (.9, .9, .08), at_(SX, SY, .04), STONE, bevel=.02))
+tp(box('TShield', (.95, .03, .9), at_(SX, CB - .06, .55), TIN, bevel=.01)); tp(box('TShield', (.03, .95, .9), at_(CB - .06, SY, .55), TIN, bevel=.01))
+tp(turned('TStove', at_(SX, SY, .14), at_(SX, SY, .85), [(0, .2), (.12, .25), (.45, .29), (.8, .24), (.92, .2), (1, .15)], STOVE, seg=12))
+for k in range(3): tp(turned('TStoveLeg', at_(SX + math.cos(k * 2.1) * .17, SY + math.sin(k * 2.1) * .17, .08), at_(SX + math.cos(k * 2.1) * .15, SY + math.sin(k * 2.1) * .15, .2), [(0, .03), (1, .025)], STOVE, seg=5))
+tp(box('TStoveDoor', (.03, .16, .14), at_(SX - .285, SY, .4), STOVE, bevel=.01))
+tp(box('TStoveGlow', (.01, .11, .05), at_(SX - .3, SY, .36), EMBER))   # the fire showing through the draught slot
+tp(turned('TStoveTop', at_(SX, SY, .85), at_(SX, SY, .9), [(0, .19), (1, .19)], STOVE, seg=12))
+PIPE_TOP = RZ + RR * (1 - max(SX, SY) / RO) + .5
+tp(turned('TPipe', at_(SX + .08, SY + .05, .9), W3(SX + .08, SY + .05, PIPE_TOP), [(0, .065), (1, .065)], STOVE, seg=8))
+tp(cone('TPipeCap', .14, .02, .1, W3(SX + .08, SY + .05, PIPE_TOP + .14), STOVE, verts=8))
+for k in range(3): log('TPipeCapLeg', (SX + .08 + math.cos(k * 2.1) * .06, SY + .05 + math.sin(k * 2.1) * .06, PIPE_TOP), (SX + .08 + math.cos(k * 2.1) * .1, SY + .05 + math.sin(k * 2.1) * .1, PIPE_TOP + .1), .01, STOVE)
+put(empty('SmokeTower', W3(SX + .08, SY + .05, PIPE_TOP + .2)), tw)
+tp(turned('TKettle', at_(SX - .05, SY - .04, .9), at_(SX - .05, SY - .04, 1.1), [(0, .1), (.3, .12), (.8, .09), (1, .04)], ENAMEL, seg=10))
+tp(turned('TKettleSpout', at_(SX + .05, SY - .04, .97), at_(SX + .14, SY - .04, 1.07), [(0, .02), (1, .012)], ENAMEL, seg=5))
+tp(torus('TKettleHandle', .06, .008, at_(SX - .05, SY - .04, 1.13), IRON, rot=(math.pi / 2, 0, 0), seg=10, ring=3))
+tc(box('TColStove', (.8, .8, 1.1), at_(SX, SY, .55), SNOW))
+for k in range(7):   # split wood in a crate by the stove
+    tp(turned('TStoveWood', at_(SX - .62 + trng.uniform(-.04, .04), SY + .35 - .26 + k * .075, .12 + (k % 3) * .09), at_(SX - .62 + trng.uniform(-.04, .04), SY + .35 + .14 + k * .075 - .3, .14 + (k % 3) * .09), [(0, .045), (1, .04)], trng.choice((LOG, LOGD, TWL)), seg=5, smooth=False))
+tp(box('TWoodCrate', (.34, .5, .2), at_(SX - .62, SY + .25, .1), TWD, bevel=.01))
+# the cot along the left wall: frame, a ticking mattress, a red wool blanket folded back, a pillow, a quilt at its foot
+CX0, CY0, CY1 = -1.55, -.35, 1.75
+tp(box('TCotFrame', (.72, CY1 - CY0, .08), at_(CX0, (CY0 + CY1) / 2, .4), WOODIN, bevel=.015))
+for sx_ in (-.32, .32):
+    for sy_ in (CY0 + .06, CY1 - .06): beam('TCotLeg', (CX0 + sx_, sy_, 0), (CX0 + sx_, sy_, .4), .06, .06, WOODIN)
+tp(plump('TMattress', (.66, CY1 - CY0 - .06, .13), at_(CX0, (CY0 + CY1) / 2, .5), mat('Ticking', 0xD9D2C2, .95), crown=.025, bevel=.04))
+tp(plump('TBlanket', (.7, 1.25, .05), at_(CX0, CY0 + .7, .57), WOOL1, crown=.02, bevel=.025))
+tp(plump('TBlanketFold', (.7, .22, .07), at_(CX0, CY0 + 1.38, .6), WOOL2, crown=.02, bevel=.03))
+tp(plump('TPillow', (.5, .3, .1), at_(CX0, CY1 - .22, .62), WOOL2, crown=.04, bevel=.04, rot=(0, 0, .08)))
+tp(plump('TQuilt', (.55, .4, .12), at_(CX0 + .05, CY0 + .25, .63), WOOL3, crown=.03, bevel=.04, rot=(0, 0, -.12)))
+tp(box('TTrunk', (.45, .7, .32), at_(CX0 + .05, .55, .16), LEATHER, bevel=.02))
+for dy in (-.2, .2): tp(box('TTrunkBand', (.47, .03, .34), at_(CX0 + .05, .55 + dy, .16), BRASS))
+tc(box('TColCot', (.75, CY1 - CY0, .7), at_(CX0, (CY0 + CY1) / 2, .35), SNOW))
+# the desk along the right wall, front half: logbook open with a pencil, the radio with its dial lit, an oil lamp, a mug
+DX, DY = 1.6, -1.05
+tp(box('TDesk', (.6, 1.3, .05), at_(DX, DY, .78), WOODIN, bevel=.01))
+for sy_ in (-.58, .58): tp(box('TDeskSide', (.56, .05, .76), at_(DX, DY + sy_, .38), WOODIN))
+tp(box('TLogbook', (.3, .42, .02), at_(DX - .05, DY + .25, .815), PAPER, rot=(0, 0, .1)))
+tp(box('TLogCover', (.32, .44, .01), at_(DX - .05, DY + .25, .803), LEATHER, rot=(0, 0, .1)))
+for k in range(6): tp(box('TLogLine', (.2, .004, .002), at_(DX - .05, DY + .12 + k * .045, .827), mat('Ink', 0x2B2A33, .9), rot=(0, 0, .1)))
+tp(turned('TPencil', at_(DX - .2, DY + .05, .82), at_(DX - .08, DY + .15, .82), [(0, .006), (1, .006)], mat('PencilYellow', 0xE0B23A, .6), seg=6))
+tp(box('TRadio', (.3, .4, .26), at_(DX + .1, DY - .35, .94), mat('RadioCase', 0x4B3A2C, .6), bevel=.02))
+tp(box('TRadioFace', (.01, .3, .12), at_(DX - .055, DY - .35, .97), mat('RadioCloth', 0xB9A886, .9)))
+tp(box('TRadioDial', (.012, .1, .04), at_(DX - .057, DY - .4, 1.05), glow('DialGlow', 0xFFCF7A, 2.0)))
+for dy in (-.25, -.45): tp(turned('TRadioKnob', at_(DX - .05, DY + dy - .0, .87), at_(DX - .08, DY + dy, .87), [(0, .025), (1, .022)], IRON, seg=8))
+tp(turned('TAntenna', at_(DX + .15, DY - .5, 1.07), at_(DX + .2, DY - .62, 1.6), [(0, .006), (1, .004)], TIN, seg=4))
+tp(turned('TOilLamp', at_(DX + .05, DY + .5, .8), at_(DX + .05, DY + .5, .98), [(0, .07), (.3, .08), (.5, .03), (.55, .05), (1, .04)], BRASS, seg=10))
+tp(turned('TOilChimney', at_(DX + .05, DY + .5, .98), at_(DX + .05, DY + .5, 1.12), [(0, .035), (.4, .05), (1, .03)], glow('OilFlame', 0xFFC873, 3.0), seg=8))
+tp(turned('TMug', at_(DX - .15, DY - .02, .8), at_(DX - .15, DY - .02, .9), [(0, .04), (1, .045)], ENAMEL, seg=8))
+tp(torus('TMugHandle', .028, .007, at_(DX - .15, DY + .03, .85), ENAMEL, rot=(math.pi / 2, 0, math.pi / 2), seg=8, ring=3))
+tc(box('TColDesk', (.6, 1.3, .85), at_(DX, DY, .42), SNOW))
+tp(turned('TChair', at_(DX - .55, DY + .1, 0), at_(DX - .55, DY + .1, .46), [(0, .17), (.1, .06), (.9, .06), (.92, .19), (1, .19)], WOODIN, seg=8))
+# shelves on the back wall's left half, under the sill: tins, jars, books leaning, a little clock
+for z in (.35, .72):
+    tp(box('TShelf', (1.2, .22, .03), at_(-.75, CB - .16, z), WOODIN, bevel=.005))
+    x = -1.3
+    while x < -.2:
+        r_ = trng.random()
+        if r_ < .45:   # a book, sometimes leaning
+            bw = trng.uniform(.03, .06); bh = trng.uniform(.17, .25)
+            tp(box('TBook', (bw, .16, bh), at_(x, CB - .16, z + .015 + bh / 2), trng.choice(BOOKS), rot=(0, trng.choice((0, 0, .15)), 0), bevel=.004)); x += bw + .005
+        elif r_ < .75:   # a tin
+            tp(turned('TTin', at_(x + .04, CB - .16, z + .015), at_(x + .04, CB - .16, z + .015 + trng.uniform(.08, .14)), [(0, .04), (1, .04)], trng.choice((TIN, ENAMEL, WOOL1)), seg=8)); x += .1
+        else:   # a jar of something
+            tp(turned('TJar', at_(x + .045, CB - .16, z + .015), at_(x + .045, CB - .16, z + .16), [(0, .04), (.8, .045), (.85, .03), (1, .035)], trng.choice((mat('JarHoney', 0xC98A2B, .25), mat('JarJam', 0x7A2333, .25), ICE_T)), seg=8)); x += .11
+tp(box('TClock', (.12, .06, .14), at_(-.3, CB - .16, .82), WOODIN, bevel=.01))
+tp(turned('TClockFace', at_(-.3, CB - .19, .82), at_(-.3, CB - .195, .82), [(0, .045), (1, .045)], PAPER, seg=10))
+# a braided rag rug, a line of drying socks and mittens near the stove, a coat on a peg by the door, a broom
+for k, (rr, m_) in enumerate(((.6, WOOL1), (.52, WOOL2), (.42, WOOL3), (.3, WOOL1), (.18, WOOL2))):
+    tp(turned('TRug', at_(-.3, -1.0, .005 + k * .001), at_(-.3, -1.0, .012 + k * .001), [(0, rr), (1, rr)], m_, seg=18))
+tp(turned('TLine', at_(.4, CB - .1, 2.0), at_(CB - .1, .2, 2.0), [(0, .005), (1, .005)], PEG if 'PEG' in globals() else TWL, seg=3))
+for k, (t_, m_) in enumerate(((.2, WOOL1), (.42, WOOL2), (.62, WOOL3), (.82, WOOL1))):
+    q = Vector((.4, CB - .1, 0)).lerp(Vector((CB - .1, .2, 0)), t_)
+    tp(plump('TSock', (.08, .03, .22), at_(q.x, q.y, 1.87 - .03 * math.sin(t_ * math.pi)), m_, crown=.01, bevel=.015, rot=(0, 0, math.radians(-45))))
+beam('TPeg', (-.25, -CB + .08, 1.5), (-.25, -CB + .2, 1.52), .03, .03, WOODIN)
+tp(plump('TCoat', (.42, .12, .75), at_(-.25, -CB + .14, 1.1), mat('CoatWool', 0x5B3B2B, .95), crown=.03, bevel=.05))
+tp(box('THat', (.18, .18, .08), at_(-.25, -CB + .2, 1.55), WOOL3, bevel=.03))
+tp(turned('TBroom', at_(-1.85, -1.85, .02), at_(-1.78, -1.75, 1.3), [(0, .012), (1, .012)], WOODIN, seg=5))
+tp(cone('TBroomHead', .1, .03, .3, at_(-1.85, -1.85, .16), mat('Straw', 0xC9A85A, .9), verts=6))
+# out on the deck: split wood stacked against the cab's right wall, a shovel and snowshoes by the door, a thermometer on the
+# door post, a bird feeder hung from the eave on the town side
+for row in range(4):
+    for k in range(9):
+        y_ = -1.4 + k * .3 + (.15 if row % 2 else 0)
+        if y_ > 1.6: continue
+        tp(turned('TStack', W3(CB + .12, y_, TH + .1 + row * .13), W3(CB + .52, y_ + trng.uniform(-.03, .03), TH + .1 + row * .13), [(0, .065), (1, .06)], trng.choice((LOG, LOGD, TWL, TW)), seg=6, smooth=False))
+        tp(turned('TStackEnd', W3(CB + .52, y_, TH + .1 + row * .13), W3(CB + .525, y_, TH + .1 + row * .13), [(0, .055), (1, .055)], LOGE, seg=6))
+tp(plump('TStackSnow', (.42, 2.6, .08), W3(CB + .32, .1, TH + .58), SNOW, crown=.03, bevel=.03))
+tc(box('TColStack', (.45, 3.0, .6), W3(CB + .32, .1, TH + .3), SNOW))
+tp(turned('TShovel', W3(-.15, -CB - .12, TH), W3(-.05, -CB - .18, TH + 1.15), [(0, .015), (1, .015)], WOODIN, seg=5))
+tp(box('TShovelBlade', (.26, .03, .32), W3(-.16, -CB - .13, TH + .17), TIN, rot=(.08, 0, 0), bevel=.01))
+for dx in (-1.55, -1.75):   # snowshoes leaning on the wall left of the door
+    tp(torus('TSnowshoe', .14, .012, W3(dx, -CB - .1, TH + .5), WOODIN, rot=(math.radians(80), 0, 0), seg=12, ring=3))
+    tp(box('TSnowshoeWeb', (.22, .005, .5), W3(dx, -CB - .1, TH + .5), mat('Rawhide', 0xCDB48A, .8), rot=(math.radians(-10), 0, 0)))
+tp(box('TThermo', (.06, .015, .3), W3(DOOR[1] + .1, -CB - .07, TH + 1.5), PAPER))
+tp(box('TThermoRed', (.008, .018, .14), W3(DOOR[1] + .1, -CB - .075, TH + 1.42), mat('ThermoRed', 0xC0392B, .4)))
+FX, FY = -RO + .5, 1.6
+log('TFeederString', (FX, FY, RZ - .05), (FX, FY, RZ - .5), .004, TWL)
+tp(box('TFeederTray', (.25, .25, .03), W3(FX, FY, RZ - .7), TWD))
+tp(cone('TFeederRoof', .22, .01, .12, W3(FX, FY, RZ - .48), TWD, verts=4, rot=(0, 0, math.radians(45))))
+tp(box('TFeederSeed', (.18, .18, .03), W3(FX, FY, RZ - .68), mat('Seed', 0x8A6A3A, .95)))
+tp(ico('TFeederSnow', .14, W3(FX, FY, RZ - .41), SNOW, scale=(1.2, 1.2, .4), sub=1))
+# up on the roof by the vent: a weather vane (arrow and tail) and a cup anemometer
+tp(turned('TVaneRod', W3(0, 0, RZ + RR + .1), W3(0, 0, RZ + RR + 1.1), [(0, .015), (1, .012)], IRON, seg=5))
+tp(box('TVaneArrow', (.6, .01, .03), W3(.05, 0, RZ + RR + .95), IRON, rot=(0, 0, .6)))
+tp(box('TVaneTail', (.14, .008, .14), W3(-.2, -.15, RZ + RR + .95), IRON, rot=(0, 0, .6)))
+for k, ax in enumerate(((1, 0), (0, 1))):
+    tp(box('TVaneNS', (.3 if k == 0 else .01, .01 if k == 0 else .3, .01), W3(0, 0, RZ + RR + .8), IRON))
+for k in range(3):
+    a_ = k * 2.094
+    log('TCupArm', (0, 0, RZ + RR + 1.15), (math.cos(a_) * .18, math.sin(a_) * .18, RZ + RR + 1.15), .006, IRON)
+    tp(ico('TCup', .04, W3(math.cos(a_) * .18, math.sin(a_) * .18, RZ + RR + 1.15), TIN, scale=(1, .6, 1), sub=1))
 # coin binoculars on the town side's walkway: a post bolted to the deck, a yoke, the twin barrels with a hood, a coin box
 BX, BY = -DK + .35, 0.0   # out on the walkway's rail side, leaving room to walk past
 BH = .3                   # raised so the eyepieces look over the deck's rail

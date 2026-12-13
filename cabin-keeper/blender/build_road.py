@@ -1378,6 +1378,55 @@ for _deg in range(-80, 81, 8):
 print('pass tower', _best)
 e_ = prop_at('tower', float(_best[1][0]), float(_best[1][1]), (float(_dt[1]), float(-_dt[0])), _best[2] - .05)
 PASS_PROPS.append(e_.name)
+# the trail to it (Kevin 2026-12-13: "add a path for the tower"): a boot-packed footpath from the turnaround's edge to the foot of
+# its stair, bowing a little so it never runs dead straight, a shallow trough in the snow with a soft lip each side, wooden
+# marker stakes with red tips every few metres, a lantern post halfway and one at the stair. Looks only: you walk on the ground.
+bpy.context.view_layer.update()
+_sf = e_.matrix_world @ Vector((-3.8, -6.0, 0)); _foot = np.array((_sf.x, -_sf.y))   # just off the bottom landing (tower-local)
+_p0 = _sc + (_foot - _sc) / np.linalg.norm(_foot - _sc) * (PAD_R - .5)
+_side = np.array((-(_foot - _p0)[1], (_foot - _p0)[0])) / np.linalg.norm(_foot - _p0)
+_mid = (_p0 + _foot) / 2 + _side * min(4.0, np.linalg.norm(_foot - _p0) * .15)
+_n = max(8, int(np.linalg.norm(_foot - _p0) / .5))
+_pts = [(1 - t) ** 2 * _p0 + 2 * (1 - t) * t * _mid + t * t * _foot for t in np.linspace(0, 1, _n)]
+TRAIL = mat('TrailSnow', 0xAEB8C6, .95)   # boot-packed: greyer than the powder either side
+_tv, _tf = [], []
+_prof = [(-1.05, -.02), (-.8, .07), (-.5, .03), (0, .015), (.5, .03), (.8, .07), (1.05, -.02)]   # lip, trough, lip
+for k, p in enumerate(_pts):
+    tg = _pts[min(k + 1, _n - 1)] - _pts[max(k - 1, 0)]; tg = tg / np.linalg.norm(tg); nn = np.array((-tg[1], tg[0]))
+    wob = .12 * math.sin(k * .7) + .08 * math.sin(k * 1.9)   # the width breathes: trodden by boots, not drawn with a ruler
+    for lx, ly in _prof:
+        q = p + nn * (lx * (1 + wob * (1 if lx > 0 else -1)))
+        _tv.append(B(q[0], q[1], height_at(q[0], q[1])[0] + ly + .03))
+for k in range(_n - 1):
+    for j in range(len(_prof) - 1):
+        a = k * len(_prof) + j; _tf.append((a, a + 1, a + len(_prof) + 1, a + len(_prof)))
+_to = mesh_of('Look_towertrail', _tv, _tf, TRAIL)
+for p_ in _to.data.polygons:
+    if p_.normal.z < 0: p_.flip()
+objs.append(_to)
+_kv, _kf = [], []; _kr = random.Random(41)
+for k in range(3, _n - 4, 9):   # marker stakes, alternating sides, each leaning its own way
+    p = _pts[k]; tg = _pts[k + 1] - _pts[k - 1]; tg = tg / np.linalg.norm(tg); nn = np.array((-tg[1], tg[0]))
+    q = p + nn * (1.35 if (k // 9) % 2 else -1.35); h = height_at(q[0], q[1])[0]
+    lean = Vector((_kr.uniform(-.08, .08), _kr.uniform(-.08, .08), 1)).normalized()
+    for (z0, z1, m_) in ((-.3, .95, 0), (.95, 1.25, 1)):
+        n0 = len(_kv); r = .045
+        for zz in (z0, z1):
+            c = Vector(B(q[0], q[1], h)) + lean * zz
+            for a_ in range(4):
+                _kv.append(tuple(c + Vector((math.cos(a_ * math.pi / 2 + .4) * r, math.sin(a_ * math.pi / 2 + .4) * r, 0))))
+        for a_ in range(4):
+            _kf.append((n0 + a_, n0 + (a_ + 1) % 4, n0 + 4 + (a_ + 1) % 4, n0 + 4 + a_, m_))
+        _kf.append((n0 + 4, n0 + 5, n0 + 6, n0 + 7, m_))
+_stk = mesh_of('Look_trailstakes', _kv, [f_[:4] for f_ in _kf], LOGWD)
+_stk.data.materials.append(RED)
+for p_, f_ in zip(_stk.data.polygons, _kf): p_.material_index = f_[4]
+objs.append(_stk)
+for t, off in ((.5, 1.6), (1.0, 1.7)):   # lantern posts: halfway up, and at the stair
+    k = min(_n - 1, int(t * (_n - 1))); p = _pts[k]; tg = _pts[min(k + 1, _n - 1)] - _pts[max(k - 1, 0)]; tg = tg / np.linalg.norm(tg)
+    nn = np.array((-tg[1], tg[0])); q = p + nn * off
+    e2 = prop_at('lantern', float(q[0]), float(q[1]), (float(-nn[0]), float(-nn[1])))
+    if e2: PASS_PROPS.append(e2.name)
 for s in (LEN - 22, LEN - 6):
     road_prop('lamp', s, -4.3, lambda i: -R[i], dz=-.04)
 # street lamps along the whole road, every 24 m (lamp.gd lights them at dusk), 1.5 m past the asphalt's edge with the arm

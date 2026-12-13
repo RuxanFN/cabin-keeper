@@ -238,6 +238,11 @@ func _shots(dir: String) -> void:
 		["tower_stair_foot.png", xf * Vector3(-5.5, 1.6, 7.5), xf * Vector3(-1, 3, 3)],
 		["tower_cab.png", xf * Vector3(4.5, 16.5, 5.5), xf * Vector3(0, 15.4, 0)],
 		["tower_under.png", xf * Vector3(1.5, 0.8, 1.5), xf * Vector3(0, 14, 0)],
+		["tower_inside.png", xf * Vector3(-0.85, 16.05, 1.9), xf * Vector3(0.6, 14.9, -1.0)],
+		["tower_inside_stove.png", xf * Vector3(-1.2, 16.0, 0.6), xf * Vector3(1.4, 14.8, -1.4)],
+		["tower_inside_desk.png", xf * Vector3(-0.6, 15.9, -0.4), xf * Vector3(1.6, 15.0, 1.0)],
+		["tower_trail.png", xf * Vector3(-4.0, 18.0, 30.0), xf * Vector3(-3.0, 0.0, 10.0)],
+		["tower_roof.png", xf * Vector3(5.5, 19.0, 5.5), xf * Vector3(0, 17.2, 0)],
 	]
 	for s in list:
 		cam.make_current()
