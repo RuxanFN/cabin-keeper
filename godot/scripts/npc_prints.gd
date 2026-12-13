@@ -225,7 +225,7 @@ static func _on_shop(n: Node) -> bool:
 ## Is `from` under a building's ceiling (a shop, the post office, the diner)? `porch` false: a porch roof does not count.
 static func under_ceiling(w: World3D, from: Vector3, skip: Array[RID] = [], porch := true) -> bool:
 	for i in 4:
-		var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 7.7)
+		var up := PhysicsRayQueryParameters3D.create(from, from + Vector3.UP * 9.5)   # the church's vault crowns 9.8 m over its floor
 		up.exclude = skip
 		var hit := w.direct_space_state.intersect_ray(up)
 		if hit.is_empty():

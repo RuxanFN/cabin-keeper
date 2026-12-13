@@ -124,9 +124,10 @@ def town_local(x, z):
 # Hollis Oil & Gas (build_town.py GAS_AT, GAS_GAP) stands on the right of the last straight, before the town's sign: its lot
 # (street x, z) counts as town, so the ground levels off under it and trees, cabins and clutter keep clear; the berm stops there
 GAS_PAD = ((-41.0, -22.0), (3.0, 28.0))
+ARC_PAD = ((-44.0, -20.0), (-23.0, -3.0))   # Pixel Pines Arcade (town_map.py ARC_AT) across the road from it, on the left: its court meets the road
 def town_dist(x, z):
     lx, lz = town_local(x, z)
-    gp = math.hypot(max(GAS_PAD[0][0] - lx, lx - GAS_PAD[0][1], 0), max(GAS_PAD[1][0] - lz, lz - GAS_PAD[1][1], 0))
+    gp = min(math.hypot(max(P_[0][0] - lx, lx - P_[0][1], 0), max(P_[1][0] - lz, lz - P_[1][1], 0)) for P_ in (GAS_PAD, ARC_PAD))
     return min(gp, math.hypot(max(TOWN_X[0] - lx, lx - TOWN_X[1], 0), max(TOWN_Z[0] - lz, lz - TOWN_Z[1], 0)))
 
 # the inn yard's ground (build_inn_yard.py ground_h, same numbers): this terrain blends into it at the seam
@@ -232,13 +233,13 @@ for sd in (-1, 1):
             out.append((sd * (w + o), (dz * bh + jit) * k - .05 * (1 - k)))
         return out
     objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13)
-                       or (sd > 0 and LEN - 20.0 < s) or in_mouth(s, sd, 9.5)))   # the gas station's forecourt (GAS_PAD) meets the road there; side roads' mouths
+                       or (sd > 0 and LEN - 20.0 < s) or (sd < 0 and LEN - 26.0 < s) or in_mouth(s, sd, 9.5)))   # the gas station's forecourt (GAS_PAD) and the arcade's court (ARC_PAD) meet the road there; side roads' mouths
 cv_, cf_ = [], []
 crng = random.Random(17)
 for s in np.arange(4, LEN - 4, 1.3):
     i = int(s)
     for sd in (-1, 1):
-        if on_bridge(s) or crng.random() < .45 or (sd < 0 and railw(s) > .3) or (sd < 0 and LANE_J - 8 < s < LANE_J + 14) or in_mouth(s, sd, 13): continue
+        if on_bridge(s) or crng.random() < .45 or (sd < 0 and railw(s) > .3) or (sd < 0 and LANE_J - 8 < s < LANE_J + 14) or in_mouth(s, sd, 13) or (sd < 0 and LEN - 26.0 < s): continue   # none on the arcade's court
         w = (wR(s) if sd > 0 else wL(s)) + .15
         o = crng.choice((crng.uniform(.25, .45), crng.uniform(1.6, 2.4)))   # tumbled down the inside foot, or off the back
         g = C[i, :2] + R[i] * sd * (w + o); bh = bank_h(s, sd)

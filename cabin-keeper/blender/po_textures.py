@@ -430,6 +430,19 @@ SPECS = {
     'ArcCab5': (hardboard, dict(col=0x7A3FB0, seed=225, fibre=.2, scuff=.5), .6, .8),
     'ArcCab6': (wood, dict(seed=226, col=0x8A5A34, grey=0.0), .5, 1.0),
     'ArcClawYellow': (paint, dict(col=0xF2C21E, under=0xD8D2C4, seed=227, chips=0.006, grime=.25, chalk=.15, rough=.4), .8, 1.0),
+    # the church (church.py): white lap siding and trim, cream plaster, oak, a stone base, a standing-seam roof, red steps
+    'ChurchSiding': (paint, dict(col=0xEFECE4, under=0xC9C3B4, seed=230, chips=0.004, grime=.35, chalk=.3), 1.2, 1.0),
+    'ChurchTrim': (paint, dict(col=0xF7F5EF, under=0xC9C3B4, seed=231, chips=0.004, grime=.3, chalk=.25), .8, .8),
+    'ChurchPlaster': (paint, dict(col=0xF1EBDD, under=0xD6CFBE, seed=232, chips=0.001, grime=.15, chalk=.15), 1.4, 1.0),
+    'ChurchOak': (wood, dict(seed=233, col=0x6A4226, grey=0.0), .6, 1.2),
+    'ChurchOakDark': (wood, dict(seed=234, col=0x3E2616, grey=0.0), .6, 1.2),
+    'ChurchFloor': (wood, dict(seed=235, col=0x8A6038, grey=.05), .9, 1.6),
+    'ChurchStone': (stone, dict(seed=236, col=0x9A958C), 1.2, 1.2),
+    'ChurchRoof': (metal, dict(col=0x5C636C, seed=237, rust=0.05), .8, 1.0),
+    'ChurchStepRed': (paint, dict(col=0x9A2E26, under=0x7A6A5A, seed=238, chips=0.01, grime=.4, chalk=.2), .8, .8),
+    'ChurchDoor': (paint, dict(col=0x8E2A26, under=0x5A3420, seed=239, chips=0.004, grime=.25, chalk=.15, rough=.5), .6, 1.0),
+    'ChurchCarpet': (hardboard, dict(col=0x7A1E24, seed=240, fibre=.9, scuff=.2), .5, .5),
+    'ChurchApse': (wood, dict(seed=241, col=0x7A5232, grey=0.0), .7, 1.4),
 }
 
 
