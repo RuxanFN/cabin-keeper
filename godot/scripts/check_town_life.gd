@@ -67,8 +67,8 @@ static func timetables(life: TownLife) -> String:
 						bad.append("%s is in the %s at %.2f, after its hours" % [f.key, shop, h])
 						break
 					h += 0.25
-	var h := 14.0
-	while h <= 30.0:
+	var h := NightClock.WAKE   # the whole day as the clock runs it (5 AM, then the night to 5 AM), not only from the afternoon
+	while h <= 20.0 + NightClock.NIGHT_HOURS:
 		var taken := {}
 		for f in folk:
 			var w := TownFolk.where(f, h, wh)

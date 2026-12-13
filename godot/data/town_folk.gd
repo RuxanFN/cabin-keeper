@@ -97,7 +97,7 @@ static func everyone() -> Array:
 		var c: Dictionary = CLERKS[kind].duplicate()
 		c.kind = kind
 		c.home = CLERK_HOMES[kind]
-		c.day = [[TownPlaces.OPENS, kind + "_clerk", "work"]]
+		c.day = [[0.0 if kind == "gas" else TownPlaces.OPENS, kind + "_clerk", "work"]]   # the gas station never closes: Ray has no home to be at in the morning (the day starts at 5 AM, NightClock.WAKE)
 		if kind != "gas":
 			c.day.append([TownPlaces.DINER_CLOSE if kind == "diner" else TownPlaces.SHOPS_CLOSE, c.home, "home"])
 		out.append(c)
