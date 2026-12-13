@@ -16,6 +16,17 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"square": [Vector3(50, 9, -1), Vector3(66, 0, -20)],
 	"gazebo": [Vector3(60, 1.7, -10), Vector3(66, 2.5, -24)],
 	"townhall": [Vector3(68, 1.8, -14), Vector3(70, 5, -38)],
+	"hall_wide": [Vector3(66, 2.2, -8), Vector3(67, 7, -42)],          # the town hall across the square
+	"hall_portico": [Vector3(62.5, 1.7, -31.5), Vector3(67, 4.5, -38)],   # its steps, columns and door
+	"hall_cupola": [Vector3(57, 15, -28), Vector3(67, 15, -43.7)],       # the cupola and roof
+	"hall_side": [Vector3(78, 1.8, -34.5), Vector3(72, 4, -44)],         # its east side and the flagpole
+	"bandstand": [Vector3(59, 1.7, -13.5), Vector3(64, 2.6, -17.5)],     # the bandstand up close
+	"square_lamp": [Vector3(57.5, 1.7, -19), Vector3(55.6, 3, -22.9)],    # a corner lamp post and a bench
+	"lobby_door": [Vector3(67, 2.6, -38.9), Vector3(67, 2.2, -46)],          # the town hall lobby from just inside the door
+	"lobby_counter": [Vector3(64.2, 2.6, -41), Vector3(67.5, 2.1, -47)],    # the clerk's counter, seal and flags
+	"lobby_left": [Vector3(71.5, 2.6, -40), Vector3(61, 2.3, -44)],         # the left wall: portraits, notice board, the charter
+	"lobby_right": [Vector3(62.5, 2.6, -40.5), Vector3(73, 2.3, -44.5)],    # the right wall: the clock, the lectern
+	"lobby_back": [Vector3(67, 2.6, -46.5), Vector3(67, 2.0, -38.5)],       # back toward the door and the benches
 	"covered": [Vector3(27, 2.0, -33), Vector3(38, 2.0, -42)],
 	"falls": [Vector3(57, 2.6, -64), Vector3(50, 3.0, -81)],
 	"mill": [Vector3(48, 2.2, -55), Vector3(38, 2.0, -66)],
@@ -80,6 +91,15 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"bridge_in": [Vector3(31.5, 1.7, -40.6), Vector3(41, 2.6, -41)],   # inside the covered bridge: the string lights
 	"shore": [Vector3(66, 2.6, -3), Vector3(84, 1.0, 12)],    # Shore Lane off Lake Lane, to the ice cream parlour
 	"shore_air": [Vector3(74, 40, -8), Vector3(80, 0, 12)],
+	"gas_walk": [Vector3(-14, 1.7, 3.5), Vector3(-28, 0.2, 8.0)],     # the walk across the gas station's front, its driveway ramp
+	"gas_walk_air": [Vector3(-27, 13, 17), Vector3(-29, 0, 7)],
+	"island": [Vector3(62, 2.0, 5.2), Vector3(62, 3.0, 13)],          # the cul-de-sac's planter and its giant maple
+	"pines_close": [Vector3(26.5, 1.7, 29.5), Vector3(31, 2.2, 38)],   # the stylised card pines up close
+	"pines_maple": [Vector3(92, 1.8, 14.5), Vector3(99, 2.6, 23.5)],   # a card pine beside a town maple
+	"island_close": [Vector3(60.2, 1.5, 9.6), Vector3(62, 0.4, 13)],
+	"po_front": [Vector3(12, 1.7, -3.2), Vector3(15.5, 0.2, -8.5)],    # the post office's forecourt (no floating snow)
+	"bridge_walk": [Vector3(25.5, 1.6, 3.0), Vector3(33, 0.6, 0.6)],
+	"town_maples": [Vector3(30, 30, 30), Vector3(45, 0, -5)],
 }
 const ONLY_ENV := "QA_TOWN_ONLY"   ## comma list of views to save (all when unset)
 const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own space (build_road.py), eyes 1.7 m over the ground
@@ -164,6 +184,7 @@ const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own s
 	"lib_ceiling": ["Library", Vector3(0.0, 1.6, -1.5), Vector3(0.0, 4.8, -5.0)],
 	"hw_window": ["Hardware", Vector3(0.6, 1.6, -4.2), Vector3(-1.9, 1.4, 0.0)],
 	"hw_signs": ["Hardware", Vector3(1.2, 1.5, -0.8), Vector3(-2.2, 2.6, -2.6)],
+	"hw_calendar": ["Hardware", Vector3(0.4, 1.6, -1.8), Vector3(0.6, 1.5, -4.9)],   # the calendar clear of the pegboard
 	"hw_back": ["Hardware", Vector3(-0.2, 1.5, -1.0), Vector3(0.6, 2.0, -5.0)],
 	"hw_out": ["Hardware", Vector3(0.0, 1.7, 6.0), Vector3(0.0, 1.6, 0.0)],
 	"po_side": ["Post", Vector3(-1.2, 1.6, -1.6), Vector3(3.5, 1.6, -1.2)],

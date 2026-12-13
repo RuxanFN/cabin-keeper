@@ -585,7 +585,7 @@ func _build_trees() -> void:
 			m.transform = Transform3D.IDENTITY
 			Pines.dress_node(m)
 			for mi in m.find_children("*", "MeshInstance3D", true, false):   # 2.0: the card pine of the same size and shape
-				mi.mesh = Pines.look(YARD_CARD[YARD_KINDS[i]], mi.mesh)
+				mi.mesh = Pines.look(YARD_CARD[YARD_KINDS[i]] if Pines.USE_CARDS else YARD_KINDS[i], mi.mesh)   # the smooth set has the trimmed yard pines
 			g.add_child(m)
 		add_child(g)
 		var body := StaticBody3D.new()   # the trunk (1.0 collider ±.38 s)

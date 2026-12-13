@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" path="res://scenes/gas_station.tscn" id="gas1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_bakery.tscn" id="bakery1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_library.tscn" id="library1"]
+[ext_resource type="PackedScene" path="res://scenes/shop_townhall.tscn" id="townhall1"]
 [ext_resource type="PackedScene" path="res://scenes/shop_icecream.tscn" id="icecream1"]
 
 [sub_resource type="CylinderShape3D" id="trunk"]
@@ -53,6 +54,8 @@ script = ExtResource("2")
 [node name="Library" parent="." instance=ExtResource("library1")]
 
 [node name="IceCream" parent="." instance=ExtResource("icecream1")]
+
+[node name="TownHall" parent="." instance=ExtResource("townhall1")]
 
 [node name="Inn" type="Node3D" parent="."]
 script = ExtResource("2")

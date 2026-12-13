@@ -515,6 +515,10 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if not cw is String or cw != "":
 				_fail(cw if cw is String else "town life: the crowd check stopped on a script error")
 				return
+			var th: String = await town.get_node("TownHall").walk_in_check(player)   # shop.gd: in through the town hall's door, the clerk's panel
+			if th != "":
+				_fail(th)
+				return
 			var far_bad := _far_ground_wrong()
 			if far_bad != "":
 				_fail(far_bad)

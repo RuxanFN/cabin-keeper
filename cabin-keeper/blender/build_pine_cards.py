@@ -45,43 +45,39 @@ def _seg(img, p0, p1, w, col):
     m = np.hypot(xx - p0[0] - t * d[0], yy - p0[1] - t * d[1]) < w
     sub = img[y0:y1, x0:x1]; sub[m, :3] = col; sub[m, 3] = 1.0
 def spray_cell(seed, greens, snow):
+    """A spray in the maples' illustrated style (build_maples.py leaf_cell; Christian 2026-12-13): a twig from the cell's
+    bottom edge to its top, bunched with chunky needle tufts, each a fan of short thick strokes pointing out and forward,
+    dark at the heart, light at the tips. The snowy cell lays soft patches over it, as the maples' do."""
     rng = np.random.default_rng(seed); img = np.zeros((CELL, CELL, 4))
-    def twig(p, ang, L, depth):
-        q = (p[0] + math.sin(ang) * L, p[1] + math.cos(ang) * L)
-        _seg(img, p, q, 3.2 - depth, _hex(0x3A2A1E))
-        n = int(L / 4.5)
-        for k in range(n):   # needles both sides, angled toward the tip, a little longer mid-twig
-            t = (k + .5) / n; c = (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
-            nl = (16 + 10 * math.sin(math.pi * t)) * (1 - .3 * depth) * rng.uniform(.8, 1.15)
-            for sd in (-1, 1):
-                a = ang + sd * rng.uniform(.6, 1.0)
-                col = _hex(int(rng.choice(greens))) * rng.uniform(.8, 1.15)
-                _seg(img, c, (c[0] + math.sin(a) * nl, c[1] + math.cos(a) * nl), 1.6, col)
-        if depth < 1:
-            for k in range(7):
-                t = .12 + .8 * k / 7; c = (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
-                for sd in (-1, 1):
-                    twig(c, ang + sd * rng.uniform(.75, 1.05), L * (.42 - .28 * t) * rng.uniform(.85, 1.15), depth + 1)
-    twig((CELL / 2, 8), rng.uniform(-.05, .05), CELL * .9, 0)
-    if snow:   # snow lying along the spray in soft clumps, blue in its shade
-        b = _blobs(rng, CELL, 6) * .65 + _blobs(rng, CELL, 17) * .35
-        mask = img[..., 3] > 0
-        # grow the snow a little past the needles so it reads as a lying, not as white needles
-        sm_ = np.clip((b - .2) * 5, 0, 1)   # a heavy lying: most of the spray's top is white
-        grow = mask.copy()
-        for dx, dy in ((3, 0), (-3, 0), (0, 3), (0, -3), (6, 0), (-6, 0)):
-            grow |= np.roll(np.roll(mask, dy, 0), dx, 1)
-        sm_ = sm_ * grow
-        sn = _hex(0xF3F6FA) * (.84 + .16 * _blobs(rng, CELL, 29))[..., None]
+    _seg(img, (CELL / 2, 4), (CELL / 2, CELL * .96), 4.5, _hex(0x4A3020))
+    tufts = sorted(range(54), key=lambda _: rng.random())
+    for _k in tufts:   # random draw order, so tufts overlap every way
+        t = rng.uniform(0, 1) ** .85; side = rng.choice((-1, 1))
+        y = 14 + t * CELL * .86; half = CELL * (.4 - .3 * t)
+        x = CELL / 2 + side * rng.uniform(0, 1) ** 1.6 * half * .55
+        base_a = side * rng.uniform(.35, 1.0) * (1 - .5 * t)   # out from the twig and forward toward its tip
+        col = _hex(int(rng.choice(greens))) * rng.uniform(.88, 1.1)
+        L = rng.uniform(.55, 1.0) * half * .62 + 14
+        for q in range(rng.integers(9, 14)):   # the fan's needles, back to front
+            a = base_a + rng.uniform(-.62, .62); nl = L * rng.uniform(.7, 1.0)
+            tip = (x + math.sin(a) * nl, y + math.cos(a) * nl)
+            for f, sh in ((0.0, .8), (.45, 1.0), (.78, 1.22)):   # a stroke in three tones: dark root, lit tip
+                p0 = (x + (tip[0] - x) * f, y + (tip[1] - y) * f)
+                _seg(img, p0, tip, 4.2 - 1.6 * f, np.clip(col * sh, 0, 1))
+    if snow:   # soft patches of snow over the bunch, a little blue in its hollows (the maples' lying)
+        b = _blobs(rng, CELL, 7) * .7 + _blobs(rng, CELL, 19) * .3
+        sm_ = np.clip((b - .42) * 16, 0, 1) * (img[..., 3] > 0)   # crisp-edged patches, not a blur
+        sn = _hex(0xF3F6FA) * (.86 + .14 * _blobs(rng, CELL, 31))[..., None]
         img[..., :3] = img[..., :3] * (1 - sm_[..., None]) + sn * sm_[..., None]
-        img[..., 3] = np.maximum(img[..., 3], (sm_ > .5).astype(float))
     return img
-G1, G2 = (0x2F6A4A, 0x3A7A56, 0x478A62, 0x285C40), (0x3C7444, 0x4A8452, 0x5A945C, 0x346A48)
+G1, G2 = (0x2F7A4E, 0x3B8C5A, 0x4C9E66, 0x2A6E46), (0x3E8448, 0x4E9652, 0x62A85C, 0x3A7A44)   # illustrated greens, as bright as the maples' reds
 atlas = np.zeros((CELL * 2, CELL * 2, 4))
 atlas[CELL:, :CELL] = spray_cell(1, G1, False); atlas[CELL:, CELL:] = spray_cell(2, G2, False)
 atlas[:CELL, :CELL] = spray_cell(3, G1, True); atlas[:CELL, CELL:] = spray_cell(4, G2, True)
 im = bpy.data.images.new('PineSprayAtlas', CELL * 2, CELL * 2, alpha=True)
-im.pixels.foreach_set(atlas.astype(np.float32).ravel()); im.update(); im.file_format = 'PNG'; im.pack()
+im.pixels.foreach_set(atlas.astype(np.float32).ravel()); im.update(); im.file_format = 'PNG'
+if PREVIEW: os.makedirs(PREVIEW, exist_ok=True); im.filepath_raw = os.path.join(PREVIEW, 'pine_atlas.png'); im.save()
+im.pack()
 nm_ = MATS[NDL]; nm_.use_backface_culling = False; nt = nm_.node_tree; bsdf = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
 tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = im
 rnd_ = nt.nodes.new('ShaderNodeMath'); rnd_.operation = 'ROUND'

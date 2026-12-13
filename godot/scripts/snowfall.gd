@@ -171,7 +171,7 @@ func _process(dt: float) -> void:
 			_roofed = NpcPrints.under_ceiling(cam.get_world_3d(), cam.global_position, [], false)
 		outside = outside and not _roofed
 	var near := clampf(amt * 0.9, 0.0, 1.0) if outside else 0.0
-	dens = Vector3(near, clampf(amt, 0.0, 1.0), clampf(amt * 1.1, 0.0, 1.0))
+	dens = Vector3(near, clampf(amt, 0.0, 1.0), clampf(amt * 1.1, 0.0, 1.0)) * (0.0 if _roofed else 1.0)   # under a shop's ceiling the mid and far flakes fell through the room too
 	var fall := 1.0 + s * 0.55
 	wind_acc += Vector3(wind.x, 0, wind.y) * dt
 	fall_acc += fall * dt

@@ -154,11 +154,46 @@ func _trees() -> void:
 	woods.name = "Woods"
 	add_child(woods)
 	Pines.plant(woods, spots, func(_xf): return true)
+	_maples(woods)
 	var src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var tree := MeshInstance3D.new()   # the square's big pine
 	tree.mesh = Pines.look("Tree_pine1", (src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree.scale = Vector3.ONE * 1.6
 	$SquareTree.add_child(tree)
+	src.free()
+
+
+## The maples through the town and the old giant on the cul-de-sac's island (town_map.py LAYOUT maples, build_maples.py),
+## one MultiMesh a kind, and a trunk to walk into each.
+func _maples(parent: Node3D) -> void:
+	var src := (load("res://assets/models/road_maples.glb") as PackedScene).instantiate()
+	Pines.maple_leaves(src)
+	var by_kind := {}
+	var body := StaticBody3D.new()
+	body.name = "MapleTrunks"
+	parent.add_child(body)
+	for t in layout.get("maples", []):
+		var xf := Transform3D(Basis(Vector3.UP, float(t.r)).scaled(Vector3.ONE * float(t.s)), Vector3(float(t.x), float(t.y), float(t.z)))
+		by_kind.get_or_add(String(t.kind), []).append(xf)
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = float(t.trunk) * float(t.s)
+		cyl.height = 3.0
+		cs.shape = cyl
+		cs.position = xf.origin + Vector3.UP * 1.5
+		body.add_child(cs)
+	for kind in by_kind:
+		var mi := src.find_child(kind + "Mesh", true, false) as MeshInstance3D
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mi.mesh
+		mm.instance_count = by_kind[kind].size()
+		for i in by_kind[kind].size():
+			mm.set_instance_transform(i, by_kind[kind][i] * mi.transform)
+		var inst := MultiMeshInstance3D.new()
+		inst.name = kind
+		inst.multimesh = mm
+		parent.add_child(inst)
 	src.free()
 
 

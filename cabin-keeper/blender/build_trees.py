@@ -40,6 +40,9 @@ globals().update({k: v for k, v in ns.items() if not k.startswith('__')})
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = ARGS[0] if ARGS else os.path.join(HERE, '..', 'assets')
 PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
+# --smooth (2.0, Christian 2026-12-13: less blocky): finer rings and scallops, smooth shading with sharp rims, one tone per
+# ring; writes pines_smooth.glb for Godot's Pines.look. Without it the 1.0 trees.glb is unchanged.
+SMOOTH = '--smooth' in ARGS
 bpy.ops.wm.read_factory_settings(use_empty=True)
 TAU = 2 * math.pi
 
@@ -69,6 +72,7 @@ class Builder:
         self.snow_faces, self.tiers = [], []
     def v(self, p): return self.bm.verts.new(tuple(p))
     def f(self, vs, m, tone, jit=.05):
+        if SMOOTH: jit = 0.0   # flat per-face jitter shows as blotches once shading is smooth
         if len({id(x) for x in vs}) < 3: return None
         try: face = self.bm.faces.new(vs)
         except ValueError: return None
@@ -91,11 +95,22 @@ class Builder:
     def finish(self, name):
         me = bpy.data.meshes.new(name)
         bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
+        self.bm.verts.index_update()
+        if SMOOTH:   # blend each vertex's tone over the faces of its material round it: soft bands, not tiles
+            acc = {}
+            for fc in self.bm.faces:
+                for lp in fc.loops:
+                    a = acc.setdefault((lp.vert.index, fc.material_index), [0, 0, 0, 0]); c = lp[self.col]
+                    a[0] += c[0]; a[1] += c[1]; a[2] += c[2]; a[3] += 1
+            for fc in self.bm.faces:
+                for lp in fc.loops:
+                    a = acc[(lp.vert.index, fc.material_index)]; lp[self.col] = (a[0] / a[3], a[1] / a[3], a[2] / a[3], 1.0)
         bmesh.ops.dissolve_degenerate(self.bm, dist=1e-6, edges=self.bm.edges)
         self.bm.to_mesh(me); self.bm.free()
         o = bpy.data.objects.new(name, me); coll().objects.link(o)
         for m in MATS: o.data.materials.append(m)
-        for p in o.data.polygons: p.use_smooth = False
+        for p in o.data.polygons: p.use_smooth = SMOOTH
+        if SMOOTH: me.set_sharp_from_angle(angle=math.radians(52))   # round domes, crisp rims and snow edges
         ca = me.color_attributes.get('Color'); me.color_attributes.active_color = ca
         me.color_attributes.render_color_index = me.color_attributes.find('Color')
         o['tiers'] = len(self.tiers)
@@ -104,7 +119,7 @@ class Builder:
 
 # ------------------------------------------------------------------------------------------------- the trunk
 
-def trunk(B, rnd, h, r0, r1, lean=(0, 0), sides=7, rings=5, roots=4):
+def trunk(B, rnd, h, r0, r1, lean=(0, 0), sides=12 if SMOOTH else 7, rings=5, roots=4):
     """A fluted, slightly wandering trunk in warm red-brown bark streaks, roots flaring into the snow."""
     ring = []
     for i in range(rings + 1):
@@ -157,12 +172,12 @@ def stub(B, rnd, base, a, r, L, up=.25, sawn=False, snow=True):
 
 # ------------------------------------------------------------------------------------------------- one tier
 
-LOBE = {6: [0, .5, .87, 1, .87, .5], 4: [0, .72, 1, .72], 2: [0, 1]}   # a scallop: a sharp notch, a round crest
+LOBE = {6: [0, .5, .87, 1, .87, .5], 4: [0, .72, 1, .72], 2: [0, 1], 8: [math.sin(math.pi * q / 8) ** .55 for q in range(8)]}   # a scallop: a sharp notch, a round crest
 
 class Tier:
     """One skirt of the crown. Its top is a dome (ze + H at the trunk, ze at the rim), its rim cut into lobes that reach
     farther and hang lower at their crests. surf(u, j): the top surface at radial fraction u along column j."""
-    def __init__(s, rnd, c, ze, H, R, lobes, sub=6, amp=.14, dip=.12, lip=.1, p=1.8, tilt=(0, 0), reach=lambda a: 1.0, jag=.16):
+    def __init__(s, rnd, c, ze, H, R, lobes, sub=8 if SMOOTH else 6, amp=.14, dip=.12, lip=.1, p=1.8, tilt=(0, 0), reach=lambda a: 1.0, jag=.16):
         s.c, s.ze, s.H, s.R, s.p, s.tilt, s.lip = Vector(c), ze, H, R, p, tilt, lip
         s.sub = sub; s.A = lobes * sub; ph = rnd.random() * TAU
         lr = [1 + (rnd.random() - .5) * jag for _ in range(lobes)]
@@ -200,8 +215,9 @@ class Tier:
         dip = s.dip[j0] * (1 - w) + s.dip[j1] * w
         return s.ze + s.H * (1 - lo ** s.p) - dip * lo ** 4 + s.zt(x, y)
 
-def skirt(B, T, U=(.18, .5, .8, 1.0), under=True, tones=None):
+def skirt(B, T, U=None, under=True, tones=None):
     """The needles of tier T: domed top in rings U, a rounded rim, a dark underside back to the trunk."""
+    U = U or ((.12, .32, .52, .7, .86, 1.0) if SMOOTH else (.18, .5, .8, 1.0))
     rnd = B.rnd
     body = [rnd.choice(tones or ('body', 'body', 'bodyB', 'bodyC')) for _ in range(T.A // T.sub)]
     apex = B.v(T.surf(0, 0) + Vector((0, 0, .01)))
@@ -226,9 +242,10 @@ def skirt(B, T, U=(.18, .5, .8, 1.0), under=True, tones=None):
     else:
         B.strip(lipr, B.v(T.c + Vector((0, 0, T.ze + T.H * .1))), NEEDLES, lambda j: 'under')
 
-def snowcap(B, T, amount, th, wrap=.5, V=(.3, .66, 1.0), full=False, simple=False, hid=.0):
+def snowcap(B, T, amount, th, wrap=.5, V=None, full=False, simple=False, hid=.0):
     """A pillow of snow on tier T: thick in the middle, rounded at its edge, stopping short in the lobes' notches and on
     some crests spilling over the rim in a tongue. Columns that do not spill end tucked down inside the needles."""
+    V = V or ((.2, .42, .64, .84, 1.0) if SMOOTH else (.3, .66, 1.0))
     rnd = B.rnd; nl = T.A // T.sub
     spill = [amount > .55 and rnd.random() < wrap for _ in range(nl)]
     cov, wr = [], []
@@ -346,7 +363,7 @@ def pine(name, seed, height, width, n, lobes=(9, 5), shape=1.0, slope=1.05, p=1.
     for cc, z, r, hk in tops:
         base = Vector((cc.x, cc.y, z))
         leader(B, base - Vector((0, 0, .05)), lead_h * hk, .055 + r * .12, tilt=top_tilt)
-        puff(B, base + Vector((0, 0, th[-1] * .3)), r * .36 * puff_k + .05, (r * .3 + .05) * puff_k, segs=10, rings=4, sink=.5)
+        puff(B, base + Vector((0, 0, th[-1] * .3)), r * .36 * puff_k + .05, (r * .3 + .05) * puff_k, segs=20 if SMOOTH else 10, rings=7 if SMOOTH else 4, sink=.5)
     # branch stubs on the bare trunk: dead twigs on the old tree, sawn stubs on the trimmed yard pines
     for q in range(stubs + sawn):
         clear = ze[0] - dip * H[0] - lip[0] * 1.35 - .08   # the bare trunk you can see under the lowest rim
@@ -548,7 +565,7 @@ bpy.ops.object.select_all(action='DESELECT')
 for rt in roots:
     rt.select_set(True)
     for c in rt.children_recursive: c.select_set(True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'trees.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'pines_smooth.glb' if SMOOTH else 'trees.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
                           export_cameras=False, export_lights=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
 print('trees: %d  problems: %d' % (len(roots), problems))
 
