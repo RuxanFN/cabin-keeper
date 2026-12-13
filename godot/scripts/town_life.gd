@@ -219,6 +219,7 @@ func _spawn(key: String, w: Dictionary) -> void:
 	b.data = {"look": f.look, "key": key, "name": f.name, "role": f.role}
 	add_child(b)
 	b.build()
+	b.prune()
 	b.remove_from_group("guests")
 	b.add_to_group("townfolk")
 	b.add_to_group("walkers")   # shop doors open for them, and their breath shows outdoors (Breath)
