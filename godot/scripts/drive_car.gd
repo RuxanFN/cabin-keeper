@@ -483,11 +483,15 @@ func _catch_slide(v: float) -> void:
 var _safe := Transform3D()   ## the last spot the car stood on all four wheels, upright (_net)
 var _safe_t := 0.0
 var _has_safe := false
+var _net_at := Vector3.ZERO
 const FALL_M := 25.0   ## fallen this far below _safe: off the world's edge or through a hole, put back
 ## Off the edge of the world or through a hole: the car is put back where it last stood, stopped.
 func _net(dt: float) -> void:
 	if freeze:   # sinking in the lake (lake_sink.gd)
 		return
+	if global_position.distance_to(_net_at) > 5.0:   # put somewhere by a script: forget the old spot
+		_has_safe = false
+	_net_at = global_position
 	_safe_t -= dt
 	if _safe_t <= 0.0 and _grounded > 0.9 and global_basis.y.y > 0.9:
 		_safe_t = 0.5
@@ -498,6 +502,7 @@ func _net(dt: float) -> void:
 		linear_velocity = Vector3.ZERO
 		angular_velocity = Vector3.ZERO
 		reset_physics_interpolation()
+		_net_at = global_position
 
 
 func _physics_process(dt: float) -> void:

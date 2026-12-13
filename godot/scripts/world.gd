@@ -64,6 +64,7 @@ var _last_us := 0
 var _scene: Node
 var _done := false
 var _drive_from := 0.0
+var _drive_s := 0.0           ## --inn: where the driveway (and its bend) ends along the autopilot's path
 var _lane_s := INF            ## --village: where the lane starts along the autopilot's path (slow down the hairpins from there)
 
 
@@ -380,6 +381,8 @@ func _start_autopilot() -> void:
 		if i > 0:
 			s += Vector2(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z).length()
 		path_s.append(s)
+	if from_inn:
+		_drive_s = path_s[range(14, 52, 2).size() - 1]
 	if not branch.is_empty():
 		_lane_s = path_s[int(_lane_s)] - (60.0 if up_pass else 25.0)   # the pass turns off at full road speed: brake well before
 	_lat0 = _lateral(car.global_position, 0)
@@ -460,6 +463,8 @@ func _physics_process(dt: float) -> void:
 	if to_end < 4.0 or i == path.size() - 1:
 		if v > 0.6:
 			Input.action_press("back")   # stop in the bay
+	elif _drive_s > 0.0 and s < _drive_s and v > 6.0:
+		Input.action_press("back")      # the driveway's bend: at 9 m/s the car ran wide past the post there, and sometimes stuck on it
 	elif s > _lane_s and v > (4.2 if "--pass" in args else 2.8):
 		Input.action_press("back")      # the lane's hairpins: crawl down (the pass's: climb them steadily)
 	elif total - s < 45.0 and v > 3.5:

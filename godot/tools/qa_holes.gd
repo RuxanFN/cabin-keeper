@@ -52,6 +52,10 @@ func _ready() -> void:
 	var img := Image.create(nx, nz, false, Image.FORMAT_RGB8)
 	var top := bb.end.y + 50.0
 	var bot := bb.position.y - 50.0
+	var hm: Array = []   # the far terrain's own heightmap is not "other ground"
+	for b in get_tree().root.find_children("Road_terrainfar_col", "StaticBody3D", true, false):
+		hm.append((b as StaticBody3D).get_rid())
+	var bumps: Array = []
 	var n_ok := 0
 	var n_hole := 0
 	var n_sink := 0
@@ -61,7 +65,29 @@ func _ready() -> void:
 			var x := bb.position.x + ix * CELL
 			var z := bb.position.z + iz * CELL
 			var q := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, bot, z), 0xFFFFFFFF & ~FAR_LAYER)
-			var h := space.intersect_ray(q)
+			q.exclude = hm
+			var h := space.intersect_ray(q)   # other ground
+			var hq := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, bot, z))
+			hq.exclude = []
+			var hh := {}
+			for _r in 8:   # the heightmap alone
+				var t := space.intersect_ray(hq)
+				if t.is_empty() or t.rid in hm:
+					hh = t
+					break
+				hq.exclude = hq.exclude + [t.rid]
+			var fq := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, bot, z), FAR_LAYER)
+			var ff := space.intersect_ray(fq)
+			if not hh.is_empty():
+				var bad := -1.0
+				if not ff.is_empty():
+					bad = absf(hh.position.y - ff.position.y) - 0.1
+				elif not h.is_empty():
+					bad = hh.position.y - h.position.y + 0.05
+				if bad > 0.0:
+					bumps.append(Vector4(x, z, hh.position.y, bad))
+			if h.is_empty():
+				h = hh
 			q.collision_mask = FAR_LAYER
 			var f := space.intersect_ray(q)
 			var c := Color(0.08, 0.08, 0.1)   # nothing at all, nothing drawn: outside the map
@@ -79,6 +105,8 @@ func _ready() -> void:
 			img.set_pixel(ix, iz, c)
 	if out != "":
 		img.save_png(out)
+	bumps.sort_custom(func(a, b): return a.w > b.w)
+	print("QA HOLES heightmap above other ground: %d cells, worst %s" % [bumps.size(), str(bumps.slice(0, 15))])
 	print("QA HOLES ground %d, holes %d, sink %d (cells of %.0f m)" % [n_ok, n_hole, n_sink, CELL])
 	var road: Node3D = w.road
 	var spots := {}

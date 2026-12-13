@@ -136,7 +136,6 @@ func _physics_process(dt: float) -> void:
 	_step_up(Vector3(velocity.x, 0, velocity.z) * dt)
 	var before := global_position
 	move_and_slide()
-	_net(dt)
 	_unstick(dt, dir != Vector2.ZERO and not GameState.ui_open, before)
 	if dir != Vector2.ZERO:
 		bob += dt * (2.2 + speed * 3.8)   # Guest.stride's step rate, so the body's boots land with each step
@@ -193,14 +192,9 @@ func _deep(dt: float) -> float:
 	return 0.84 if fresh else 1.0
 
 
-var _floor_at := Vector3.INF   ## the last spot stood on, for _net
-var _floor_t := 0.0
-var _air_t := 0.0
-## The world's edge and any hole in it, and past where the keeper may walk (World.walk_ok): a step toward a spot with nothing under it for VOID metres is not taken (an
-## invisible wall where the ground runs out), and a keeper still falling after FALL_S seconds with nothing below is put
-## back on the last spot they stood on.
+## The world's edge and any hole in it, and past where the keeper may walk (World.walk_ok): a step toward a spot with
+## nothing under it for VOID metres is not taken (an invisible wall where the ground runs out).
 const VOID := 60.0
-const FALL_S := 2.0
 func _void_under(p: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.0, p + Vector3.DOWN * VOID)
 	q.exclude = [get_rid()]
@@ -222,21 +216,6 @@ func _edge() -> void:
 			return
 	velocity.x = 0.0
 	velocity.z = 0.0
-
-
-func _net(dt: float) -> void:
-	if is_on_floor():
-		_air_t = 0.0
-		_floor_t -= dt
-		if _floor_t <= 0.0:
-			_floor_t = 0.25
-			_floor_at = global_position
-		return
-	_air_t += dt
-	if _air_t > FALL_S and _floor_at != Vector3.INF and _void_under(global_position):
-		global_position = _floor_at + Vector3.UP * 0.1
-		velocity = Vector3.ZERO
-		_air_t = 0.0
 
 
 ## Stuck inside something (a prop spawned on top of you, a crate put down at your feet): pressing a direction for a second
