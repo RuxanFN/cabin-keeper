@@ -32,26 +32,98 @@ PALETTE = {'red': (('red', 5), ('crimson', 4), ('deep', 2), ('orange', 1)),
            'orange': (('orange', 5), ('amber', 4), ('gold', 2), ('crimson', 1)),
            'mixed': (('red', 3), ('crimson', 2), ('orange', 3), ('amber', 2), ('deep', 1))}
 
-def clump(B, rnd, c, rx, rz, pal, snow=1.0):
-    """A leaf clump: a lumpy faceted ball, lighter on top, dark underneath, with a pillow of snow on its crown."""
-    segs, rows = 8, []
-    tones = [t for t, w in PALETTE[pal] for _ in range(w)]
-    main = rnd.choice(tones); tones = [main] * 16 + tones   # one colour per clump, a few leaves of the others
-    for i in range(1, 5):
-        el = math.pi / 2 - i / 5 * math.pi
-        rows.append([B.v(c + Vector((math.cos(k / segs * TAU + i * .4) * rx * math.cos(el) * (1 + (rnd.random() - .5) * .3),
-                                       math.sin(k / segs * TAU + i * .4) * rx * math.cos(el) * (1 + (rnd.random() - .5) * .3),
-                                       rz * math.sin(el) * (1 + (rnd.random() - .5) * .2)))) for k in range(segs)])
-    top, bot = B.v(c + Vector((0, 0, rz))), B.v(c - Vector((0, 0, rz * .85)))
-    B.strip(top, rows[0], LEAVES, lambda j: rnd.choice(tones))
-    for i in range(3):
-        B.strip(rows[i], rows[i + 1], LEAVES, lambda j, i=i: rnd.choice(tones) if i < 2 else ('under' if pal != 'orange' else 'underO'))
-    B.strip(rows[-1], bot, LEAVES, lambda j: 'under' if pal != 'orange' else 'underO')
-    # the snow on top: a little flatter than the clump, sunk into it, a bit off centre (wind)
-    k = snow * rnd.uniform(.55, 1.0)   # heavy on some clumps, lighter on others
-    if k < .25: return
-    puff(B, c + Vector(((rnd.random() - .5) * rx * .4, (rnd.random() - .5) * rx * .4, rz * (.62 + .12 * k))), rx * (.58 + .34 * k),
-         rz * (.34 + .3 * k), segs=7, rings=3, sink=.3)
+# ------------------------------------------------------------------------------------------------- the leaves
+# An atlas of maple leaves: four cells, each a bunch of five-lobed, toothed leaves with veins on a clear background
+# (alpha-cut on the cards): red, orange, and the two again with snow lying on them, for the cards on top of the crown.
+import numpy as np
+CELL = 512
+def _blobs(rng, n, k):   # smooth noise, 0..1, n x n, from a k x k lattice
+    g = rng.random((k + 1, k + 1)); x = np.linspace(0, k, n, endpoint=False); i = x.astype(int); f = x - i
+    f = f * f * (3 - 2 * f)
+    a = g[i][:, i] * (1 - f)[None, :] + g[i][:, i + 1] * f[None, :]
+    b = g[i + 1][:, i] * (1 - f)[None, :] + g[i + 1][:, i + 1] * f[None, :]
+    return a * (1 - f)[:, None] + b * f[:, None]
+def _hex(h): return np.array([((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]) ** 2.2   # linear
+LOBES = ((0.0, 1.0, .30), (1.2, .86, .28), (-1.2, .86, .28), (2.25, .5, .26), (-2.25, .5, .26))
+def leaf_cell(seed, cols, snow):
+    rng = np.random.default_rng(seed); img = np.zeros((CELL, CELL, 4))
+    yy, xx = np.mgrid[0:CELL, 0:CELL].astype(float)
+    for _ in range(46):   # a dense bunch: little background shows through
+        r = rng.uniform(.13, .3) * CELL * .5
+        ang = rng.uniform(0, 2 * np.pi); rad = rng.uniform(0, .3) * CELL
+        cx, cy = CELL / 2 + np.cos(ang) * rad, CELL / 2 + np.sin(ang) * rad
+        rot = ang - np.pi / 2 + rng.uniform(-.7, .7)   # tips point outward from the bunch
+        x0, x1 = int(max(0, cx - r * 1.5)), int(min(CELL, cx + r * 1.5)); y0, y1 = int(max(0, cy - r * 1.5)), int(min(CELL, cy + r * 1.5))
+        if x1 <= x0 or y1 <= y0: continue
+        u = (xx[y0:y1, x0:x1] - cx) / r; v = (yy[y0:y1, x0:x1] - cy) / r
+        ur, vr = u * np.cos(rot) + v * np.sin(rot), -u * np.sin(rot) + v * np.cos(rot)
+        a = np.arctan2(ur, vr); d = np.hypot(ur, vr)
+        prof = .2 + sum(am * np.exp(-((((a - ai) + np.pi) % (2 * np.pi) - np.pi) / w) ** 2) for ai, am, w in LOBES) * .8
+        prof = prof * (1 - .07 * np.abs(np.sin(a * 11)))   # the teeth
+        inside = d < prof
+        stem = (np.abs(ur) < .035) & (vr < 0) & (vr > -.55)
+        col = _hex(rng.choice(cols)) * rng.uniform(.85, 1.1)
+        shade = .78 + .3 * np.clip(d / np.maximum(prof, 1e-3), 0, 1)   # darker at the heart, lighter at the tips
+        vein = np.min([np.abs(np.sin(a - ai)) * d for ai, _, _ in LOBES], axis=0) < .022
+        c = col[None, None, :] * shade[..., None] * np.where(vein, .72, 1.0)[..., None]
+        m = inside | stem
+        sub = img[y0:y1, x0:x1]
+        sub[m, :3] = np.where(stem[m][:, None], _hex(0x5A2A18), c[m]); sub[m, 3] = 1.0
+    if snow:   # snow lying in soft patches over the bunch, a little blue in its hollows
+        b = _blobs(rng, CELL, 7) * .7 + _blobs(rng, CELL, 19) * .3
+        sm_ = np.clip((b - .38) * 6, 0, 1) * (img[..., 3] > 0)
+        sn = _hex(0xF3F6FA) * (.86 + .14 * _blobs(rng, CELL, 31))[..., None]
+        img[..., :3] = img[..., :3] * (1 - sm_[..., None]) + sn * sm_[..., None]
+    return img
+RED, ORANGE = (0xC4261C, 0xDC3A26, 0xA81E16, 0xE04A28, 0xD8301E), (0xF08E34, 0xF4A040, 0xEE7A2C, 0xF6B44A, 0xE8862E)
+atlas = np.zeros((CELL * 2, CELL * 2, 4))
+atlas[CELL:, :CELL] = leaf_cell(1, RED, False); atlas[CELL:, CELL:] = leaf_cell(2, ORANGE, False)   # top row (image rows go up)
+atlas[:CELL, :CELL] = leaf_cell(3, RED, True); atlas[:CELL, CELL:] = leaf_cell(4, ORANGE, True)
+im = bpy.data.images.new('MapleLeafAtlas', CELL * 2, CELL * 2, alpha=True)
+im.pixels.foreach_set(atlas.astype(np.float32).ravel()); im.update(); im.file_format = 'PNG'; im.pack()
+lm = MATS[LEAVES]; lm.use_backface_culling = False; nt = lm.node_tree; bsdf = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
+bsdf.inputs['Base Color'].default_value = (1, 1, 1, 1)
+tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = im; tx.interpolation = 'Closest' if False else 'Linear'
+rnd_ = nt.nodes.new('ShaderNodeMath'); rnd_.operation = 'ROUND'
+nt.links.new(tx.outputs['Color'], bsdf.inputs['Base Color']); nt.links.new(tx.outputs['Alpha'], rnd_.inputs[0]); nt.links.new(rnd_.outputs[0], bsdf.inputs['Alpha'])
+CELLUV = {('red', False): (0, .5), ('orange', False): (.5, .5), ('red', True): (0, 0), ('orange', True): (.5, 0)}
+
+def cards(o, centres, pal, seed, height):
+    """The crown: leaf cards (each a bunch of leaves from the atlas) clustered round every outer branch end, turned every
+    way but mostly up, the topmost ones snowy. Their normals point out from the crown's middle, so it shades as one mass."""
+    rnd = random.Random(seed * 13); bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new('UVMap'); col = bm.loops.layers.float_color.new('Color')
+    cc = sum((c for c, _ in centres), Vector()) / len(centres); top = max(c.z for c, _ in centres)
+    k = height / 6.0
+    for c, w in centres:
+        for _ in range(int(26 * w)):   # full crowns
+            p = c + Vector((max(-.8, min(.8, rnd.gauss(0, .4))), max(-.8, min(.8, rnd.gauss(0, .4))), max(-.35, min(.45, rnd.gauss(.05, .22))))) * k
+            n = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(.35, 1.6))).normalized()
+            t1 = n.cross(Vector((0, 0, 1)) if abs(n.z) < .99 else Vector((1, 0, 0))).normalized(); t2 = n.cross(t1)
+            ro = rnd.uniform(0, TAU); t1, t2 = t1 * math.cos(ro) + t2 * math.sin(ro), -t1 * math.sin(ro) + t2 * math.cos(ro)
+            sz = rnd.uniform(.75, 1.05) * k
+            kind = rnd.choice(('red', 'orange')) if pal == 'mixed' else pal
+            snowy = n.z > .6 and p.z > top - 1.6 * k and rnd.random() < .85
+            u0, v0 = CELLUV[(kind, snowy)]
+            vs = [bm.verts.new(p + (t1 * a + t2 * b) * sz * .5) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            f = bm.faces.new(vs); f.material_index = LEAVES; f.smooth = True
+            g = .8 + .2 * min(1.0, max(0.0, (p.z - cc.z) / (top - cc.z + 1e-3) * .5 + .5)) * rnd.uniform(.9, 1.0)   # inner and lower cards a touch darker
+            for lp, (a, b) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                lp[uvl].uv = (u0 + a * .5, v0 + b * .5); lp[col] = (g, g, g, 1.0)
+    tm = bpy.data.meshes.new('crownMesh'); bm.to_mesh(tm); bm.free()
+    bt = bmesh.new(); bt.from_mesh(o.data); bt.from_mesh(tm); bt.to_mesh(o.data); bt.free(); bpy.data.meshes.remove(tm)
+    me = o.data
+    for pg in me.polygons: pg.use_smooth = True
+    me.update()
+    ns = []
+    for pg in me.polygons:
+        for li in pg.loop_indices:
+            if pg.material_index == LEAVES:
+                q = me.vertices[me.loops[li].vertex_index].co - cc; q.z *= .7
+                ns.append((q.normalized() * .8 + Vector((0, 0, .45))).normalized())
+            else:
+                ns.append(me.corner_normals[li].vector.copy())
+    me.normals_split_custom_set(ns)
 
 def maple(name, seed, height, spread, pal, limbs=4, fork_h=.36):
     rnd = random.Random(seed); B = Builder(seed)
@@ -61,7 +133,7 @@ def maple(name, seed, height, spread, pal, limbs=4, fork_h=.36):
             d = (d + Vector((0, 0, up)) + Vector(((rnd.random() - .5) * wob, (rnd.random() - .5) * wob, 0))).normalized()
             p = p + d * L / n; pts.append(p)
         return pts
-    bark = lambda i, k: 'mgD' if (k * 3 + i) % 5 == 0 else 'mgL' if (k + i * 2) % 7 == 0 else 'mg'
+    bark = lambda i, k: 'mgD' if (k * 3 + i) % 11 == 0 else 'mg'   # (smooth-shaded: a busy pattern shows as a checkerboard)
     # the trunk, up to where it forks: a little lean, a flared foot
     fh = height * fork_h; n = 6; r0 = .25 * height / 6.0
     pts = [Vector((.04 * math.sin(i * .9 + seed), .04 * math.cos(i * .7 + seed), fh * i / n)) for i in range(n + 1)]
@@ -69,13 +141,12 @@ def maple(name, seed, height, spread, pal, limbs=4, fork_h=.36):
     tube(B, pts, rad, 8, bark, m=BARK)
     tips = []
     def grow(p, d, L, r, depth):
-        q = curve(p, d, L, .06 if depth == 1 else .02, .35, 5 if depth == 1 else 3)
+        q = curve(p, d, L, .06 if depth == 1 else .03, .35, 5 if depth == 1 else 3)
         rr = [r * (1 - .55 * i / (len(q) - 1)) for i in range(len(q))]
-        fr = tube(B, q, rr, 7 if depth == 1 else 5, bark, m=BARK)
-        limb_snow(B, fr, rr, (.07 if depth == 1 else .05))
-        if depth == 3:
-            tips.append((q[-1], depth)); return
-        if depth == 2: tips.append((q[len(q) // 2], depth))   # (the main limbs' middles sit inside the dome)
+        fr = tube(B, q, rr, (7, 5, 5, 4)[depth - 1], bark, m=BARK)
+        if depth < 4: limb_snow(B, fr, rr, (.07 if depth == 1 else .05))
+        if depth >= 3: tips.append((q[-1], 1.0 if depth == 3 else .55))   # leaves round every outer branch end
+        if depth == 4: return
         for c_ in range(2 + (rnd.random() < .5)):
             t = .55 + .4 * (c_ + rnd.random() * .5) / 3
             i = min(len(q) - 2, int(t * (len(q) - 1)))
@@ -86,38 +157,21 @@ def maple(name, seed, height, spread, pal, limbs=4, fork_h=.36):
     for q_ in range(limbs):
         a = q_ / limbs * TAU + seed + (rnd.random() - .5) * .6
         d = Vector((math.cos(a) * spread, math.sin(a) * spread, 1.0)).normalized()
-        grow(pts[-1], d, height * (.36 + .06 * rnd.random()), rad[-1] * .72, 1)
-    # the crown: a clump at every tip and mid-branch, sized by how far out it is; then a few more filling the dome's top
-    for p, depth in tips:
-        k = .75 if depth == 3 else .95 if depth == 2 else 1.1
-        clump(B, rnd, p + Vector((0, 0, .15)), (.66 + .2 * rnd.random()) * k * height / 6.0, (.4 + .12 * rnd.random()) * k * height / 6.0, pal, snow=min(1.0, max(0.0, (p.z / height - .45) * 2.2)))
-    # the dome: clumps over a squashed half-sphere round the crown's middle close it up, so it reads as one crown
-    cx = sum((p for p, _ in tips), Vector()) / len(tips); cx.x *= .3; cx.y *= .3   # pulled back over the trunk: no lopsided crowns
-    R_ = max(math.hypot(p.x - cx.x, p.y - cx.y) for p, _ in tips) * .85; H_ = max(p.z for p, _ in tips) - cx.z
-    for ring_, (el, nn) in enumerate(((.15, 9), (.55, 7), (1.0, 4), (1.45, 1))):
-        for j in range(nn):
-            a = j / nn * TAU + ring_ * .7 + (rnd.random() - .5) * .4
-            p = cx + Vector((math.cos(a) * R_ * math.cos(min(el, 1.5707)), math.sin(a) * R_ * math.cos(min(el, 1.5707)), H_ * math.sin(min(el, 1.5707)) + .2))
-            k = (.95 - .15 * ring_) * height / 6.0
-            clump(B, rnd, p, (.74 + .15 * rnd.random()) * k, (.45 + .1 * rnd.random()) * k, pal, snow=.5 + .5 * min(el, 1.0))
-    # fallen leaves in the snow round the foot: little flat diamonds
-    for _ in range(26):
-        a = rnd.random() * TAU; r_ = .4 + rnd.random() * height * .32; s_ = .07 + .05 * rnd.random(); b_ = rnd.random() * TAU
-        c = Vector((math.cos(a) * r_, math.sin(a) * r_, .02))
-        ps = [B.v(c + Vector((math.cos(b_ + k * math.pi / 2) * s_ * (1 if k % 2 == 0 else .55), math.sin(b_ + k * math.pi / 2) * s_ * (1 if k % 2 == 0 else .55), 0))) for k in range(4)]
-        B.f(ps, LEAVES, rnd.choice(('red', 'crimson', 'orange', 'deep')))
-    return B.finish(name), B
+        grow(pts[-1], d, height * (.4 + .06 * rnd.random()), rad[-1] * .72, 1)
+    o = B.finish(name)
+    cards(o, tips, pal, seed, height)
+    return o, B
 
 roots = []
-MAPLES = [('Tree_maple1', lambda n: maple(n, 3, 6.4, .9, 'red', limbs=4)),
-          ('Tree_maple2', lambda n: maple(n, 17, 6.0, 1.1, 'orange', limbs=5, fork_h=.32)),
-          ('Tree_maple3', lambda n: maple(n, 29, 5.4, .95, 'mixed', limbs=4, fork_h=.38))]
+MAPLES = [('Maple_1', lambda n: maple(n, 3, 7.2, .8, 'red', limbs=4, fork_h=.3)),
+          ('Maple_2', lambda n: maple(n, 17, 6.8, .95, 'orange', limbs=5, fork_h=.28)),
+          ('Maple_3', lambda n: maple(n, 29, 6.2, .85, 'mixed', limbs=4, fork_h=.32))]
 for i, (name, make) in enumerate(MAPLES):
     o, B = make(name + 'Mesh')
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
     top = max(v.co.z for v in o.data.vertices)
     print('%-11s %5d tris  h %.2f' % (name, tris, top))
-    assert 4.8 < top < 8.0 and tris < 9000, name
+    assert 4.8 < top < 9.0 and tris < 20000, name
     r = empty(name, (0, 0, 0)); roots.append(r); parent_keep(o, r)
 bpy.context.view_layer.update()
 bpy.ops.object.select_all(action='DESELECT')
@@ -135,6 +189,7 @@ if PREVIEW:
         mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'; mix.inputs['Factor'].default_value = 1
         mix.inputs[6].default_value = bsdf.inputs['Base Color'].default_value[:]
         nt.links.new(ca.outputs['Color'], mix.inputs[7]); nt.links.new(mix.outputs[2], bsdf.inputs['Base Color'])
+        if m is MATS[LEAVES]: nt.links.new(next(x for x in nt.nodes if x.type == 'TEX_IMAGE').outputs['Color'], mix.inputs[6])
     os.makedirs(PREVIEW, exist_ok=True)
     sc = bpy.context.scene
     for eng in ('BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE'):

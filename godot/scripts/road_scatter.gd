@@ -147,7 +147,7 @@ const MAPLE_GAP := 11.0    ## ...this far apart along the road, each side offset
 ## before trees(): the spots are taken, so the pines and the clutter keep clear of them. Returns {kind: [Transform3D]}.
 func maples() -> Dictionary:
 	var rng := DriveSeed.rng("maples")
-	var out := {"Tree_maple1": [], "Tree_maple2": [], "Tree_maple3": []}
+	var out := {"Maple_1": [], "Maple_2": [], "Maple_3": []}
 	var n: int = road.path.size()
 	var ps: Array = road.path_s
 	var end_dir := road.tangent(ps[n - 1]) as Vector3
@@ -162,14 +162,27 @@ func maples() -> Dictionary:
 			var i := clampi(ps.bsearch(ss) - 1, 0, n - 2)
 			var c: Vector3 = (road.path[i] as Vector3).lerp(road.path[i + 1], clampf((ss - ps[i]) / maxf(ps[i + 1] - ps[i], 0.01), 0.0, 1.0))
 			var g: Vector3 = c + (road.tangent(ss) as Vector3).cross(Vector3.UP) * side * (MAPLE_LAT + rng.randf_range(-0.4, 0.6))
-			if ground_ok(g.x, g.z, MAPLE_LAT - 1.5, 0.6, 0.45, true) and not _near_placed(g.x, g.z, 2.0) and not _in_town(road, g):
+			if _maple_ok(g) and not _near_placed(g.x, g.z, 2.0) and not _in_town(road, g):
 				g.y = probe.height(g.x, g.z) - 0.05
-				var kind := "Tree_maple%d" % (1 + rng.randi() % 3)
+				var kind := "Maple_%d" % (1 + rng.randi() % 3)
 				out[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.1)), g))
 				_take(g.x, g.z, 2.6)
 			s += MAPLE_GAP
 	print_verbose("maples: %d along s %.0f..%.0f (from %s to %s)" % [out.values().reduce(func(a, v): return a + v.size(), 0), s0, ps[n - 1], road.path[i0], road.path[n - 1]])
 	return out
+
+
+## A maple's spot: on the model, near the road's height, not steep, clear of rails, fences, posts and the bridge (the
+## snowbank's outer edge may run under its foot, unlike ground_ok), off the creek, and a cabin's porch away from any cabin.
+func _maple_ok(g: Vector3) -> bool:
+	var ni := _nearest(g.x, g.z)
+	if ni[1] < MAPLE_LAT - 1.5 or _cell_has(_hard, g.x, g.z, 2.0, 1.5) or near_creek(g.x, g.z, 3.0):
+		return false
+	for m in _prop_marks:
+		if Vector2(g.x, g.z).distance_to(m[0]) < (5.5 if m[1] >= 8.0 else m[1] + 0.6):
+			return false
+	var h := probe.height(g.x, g.z)
+	return not is_nan(h) and absf(h - (road.path[ni[0]] as Vector3).y) < 1.6 and probe.slope(g.x, g.z) < 0.6
 
 
 ## Replaces the hand-placed spread. Returns {kind: [Transform3D]} for Pines.plant (kinds 1..4 and "Tree_young") and `birches`.
