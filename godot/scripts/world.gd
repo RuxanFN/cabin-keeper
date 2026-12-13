@@ -424,6 +424,10 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
+			var gas: String = await town.get_node("Gas").check(car, player)   # gas_station.gd: park by pump A, hold E, fill
+			if gas != "":
+				_fail(gas)
+				return
 			print("world ok: %.0f m in %.1f s, worst %.1f m off the line (%.0f m along), top %.1f m/s (%.0f km/h), tilt %.2f, worst frame %.0f ms (%s)" % [total, _t, _worst_lat, _worst_lat_at, _top, _top * 3.6, _worst_up, _worst_ms, _worst_at])
 			print("CHECK OK: drove %s to the town's bay with no scene change or fade" % ("the road" if "--road" in args else "from the inn"))
 			get_tree().quit(0)

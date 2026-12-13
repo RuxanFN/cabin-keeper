@@ -18,6 +18,9 @@ func _process(dt: float) -> void:
 		elif int(GameState.g.night) != 1 or GameState.g.keeper != "m" or saved == null or saved.g.keeper != "m":
 			push_error("CHECK FAILED: the new game came out as night %s, keeper %s, saved %s" % [GameState.g.night, GameState.g.keeper, saved])
 			get_tree().quit(1)
+		elif ["veg", "bowl", "cup", "blanket", "dough", "cookies", "crate"].any(func(k): return not Hands.carried.has(k)):   # the title's backdrop inn leaves after this one registered them
+			push_error("CHECK FAILED: carried things lost on the way in from the title (have %s): the basket and the quilt would never show in the hands" % Hands.carried.keys())
+			get_tree().quit(1)
 		else:
 			print("CHECK OK: splash, title, New game (opening skipped) and into the mountain inn")
 			get_tree().quit(0)

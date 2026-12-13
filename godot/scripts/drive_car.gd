@@ -204,7 +204,7 @@ func _engine_sound(dt: float) -> void:
 			_puffs[i].emitting = on
 
 
-## How full the tank is, 0..1 (`g.carFuel`, topped up from the can each evening in `NightFlow.start_night`).
+## How full the tank is, 0..1 (`g.carFuel`): only the town's gas station fills it (gas_station.gd); FUEL_LOW keeps a little.
 static func fuel() -> float:
 	return float(GameState.g.get("carFuel", 1.0))
 

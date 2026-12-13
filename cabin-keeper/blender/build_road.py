@@ -57,7 +57,7 @@ LOOK = (112.0, 160.0)    # the valley lookout: a pull-out on the left, a log fen
 STEEL = (194.0, 234.0)   # a guardrail on the left over a drop, a snowman beside it
 SNOWMAN_S, HARE_S, SHRINE_S = 206.0, 232.0, 300.0
 BRIDGE_S, BRIDGE_HALF = 260.0, 6.5   # a timber bridge over a frozen creek
-CABINS = [(488, 12.0, 'cabinA'), (503, -12.5, 'cabinB'), (522, 11.0, 'cabinB'), (540, -11.5, 'cabinA'), (556, 13.0, 'cabinA')]
+CABINS = [(488, 12.0, 'cabinA'), (503, -12.5, 'cabinB'), (522, 11.0, 'cabinB'), (540, -11.5, 'cabinA'), (550, 13.0, 'cabinA')]   # 550: clear of the gas station's lot (GAS_PAD)
 BASIN, FLOOR, BASIN_R = (80.0, 166.0), -19.0, 62.0   # the valley below the lookout: its centre, the lake's height, its rim
 MAIN_MOUTHS = [(110.0, 1), (330.0, -1), (385.0, 1)]   # (s, side) where the side roads leave the road (see 'side roads')
 def in_mouth(s, sd, pad):   # s on the road is within pad m of a side road leaving its sd side
@@ -99,9 +99,13 @@ TROT = math.atan2(-T[-1, 1], T[-1, 0])  # Godot rotation about Y that turns the 
 def town_local(x, z):
     d = np.array([x, z]) - TE
     return float(d @ T[-1]), float(d @ np.array([-T[-1, 1], T[-1, 0]]))   # street x along the road, street z across
+# Hollis Oil & Gas (build_town.py GAS_AT, GAS_GAP) stands on the right of the last straight, before the town's sign: its lot
+# (street x, z) counts as town, so the ground levels off under it and trees, cabins and clutter keep clear; the berm stops there
+GAS_PAD = ((-41.0, -22.0), (3.0, 28.0))
 def town_dist(x, z):
     lx, lz = town_local(x, z)
-    return math.hypot(max(TOWN_X[0] - lx, lx - TOWN_X[1], 0), max(TOWN_Z[0] - lz, lz - TOWN_Z[1], 0))
+    gp = math.hypot(max(GAS_PAD[0][0] - lx, lx - GAS_PAD[0][1], 0), max(GAS_PAD[1][0] - lz, lz - GAS_PAD[1][1], 0))
+    return min(gp, math.hypot(max(TOWN_X[0] - lx, lx - TOWN_X[1], 0), max(TOWN_Z[0] - lz, lz - TOWN_Z[1], 0)))
 
 # the inn yard's ground (build_inn_yard.py ground_h, same numbers): this terrain blends into it at the seam
 YDX, YDW, YZ0, YZ1, YBAY = 3.0, 5.5, 12.5, 52.0, (7.5, 17.5)
@@ -205,7 +209,8 @@ for sd in (-1, 1):
             jit = .08 * math.sin(S[i] * 2.3 + j * 1.9 + sd) if 0 < j < len(BERM) - 1 else 0
             out.append((sd * (w + o), (dz * bh + jit) * k - .05 * (1 - k)))
         return out
-    objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13) or in_mouth(s, sd, 9.5)))
+    objs.append(sweep('Road_berm', bprof, SNOW, skip=lambda s, sd=sd: abs(s - BRIDGE_S) < BRIDGE_HALF + 1 or (sd < 0 and LANE_J - 7 < s < LANE_J + 13)
+                       or (sd > 0 and LEN - 20.0 < s < LEN - 3.5) or in_mouth(s, sd, 9.5)))   # the gas station's forecourt (GAS_PAD) meets the road there; side roads' mouths
 cv_, cf_ = [], []
 crng = random.Random(17)
 for s in np.arange(4, LEN - 4, 1.3):
@@ -237,7 +242,9 @@ def drift(x, z):
     return float((DR[:, 4] * np.exp(-(u / wu) ** 2 - (v / DR[:, 3]) ** 2)).max())
 # rock cuts: where the road is cut into the hillside on the right, a dark stacked-rock face with icicles off its lip
 CUTS = [(46.0, 101.0), (170.0, 188.0), (318.0, 338.0), (462.0, 478.0)]   # the first runs on to Pine Hollow's mouth (s 110)
-def cutk(s): return max(float(sm(a - 3, a + 4, s) * sm(b + 3, b - 4, s)) for a, b in CUTS)
+def cutk(s): return max(float(sm(a - 3.5, a + .5, s) * sm(b + 3.5, b - .5, s)) for a, b in CUTS)
+def cutturn(s):   # how far a cut's face has turned back into the hill at its ends (0 along its middle, about 4.5 m at its tips)
+    return max(4.5 * float(sm(a + 6, a - 3.5, s)) ** 1.6 + 4.5 * float(sm(b - 6, b + 3.5, s)) ** 1.6 if a - 4 < s < b + 4 else 0.0 for a, b in CUTS)
 CUT_H = 3.2
 def height_at(x, z):
     d2 = (C[:, 0] - x) ** 2 + (C[:, 1] - z) ** 2
@@ -250,7 +257,7 @@ def height_at(x, z):
     out = abs(lat) - edge
     wob = .55 * math.sin(x * .09 + z * .05) * sm(2, 12, out) + .35 * math.sin(z * .13 - x * .07) * sm(2, 12, out)
     hill = .35 * sm(0, 3, out) + .09 * out + wob
-    if lat > 0: hill += cutk(s) * CUT_H * float(sm(1.4, 2.4, out))   # a rock cut: the bank stands up behind its face's top (about wR + 4.2), low under the face itself
+    if lat > 0: hill += cutk(s) * CUT_H * float(sm(2.4 + cutturn(s), 3.4 + cutturn(s), out))   # a rock cut: the bank stands up behind the face's top (about wR + 3.6..4.2), low in front of it
     if lat < 0:
         w = railw(s)
         drop = -min(out, 6) * .55 + .03 * max(out - 6, 0)
@@ -566,9 +573,9 @@ def obox(v, f, c, fwd, size, up=(0, 0, 1)):
     f.extend([(n, n + 3, n + 2, n + 1), (n + 4, n + 5, n + 6, n + 7), (n, n + 1, n + 5, n + 4), (n + 1, n + 2, n + 6, n + 5), (n + 2, n + 3, n + 7, n + 6), (n + 3, n, n + 4, n + 7)])
 POSTW, SIGNW = mat('GuardPost', 0x6E5238, .8), mat('SignBoard', 0xEFE3C8, .7)
 LAT = 3.45
-# signposts at each end: a post and two boards
+# a signpost at the inn's end: a post and two boards (the town's end has the welcome sign; Kevin 2026-12-12)
 sv, sf, bv, bf = [], [], [], []
-for s, lab in ((10, 'in'), (LEN - 10, 'out')):
+for s, lab in ((10, 'in'),):
     i = int(s); g = C[i, :2] + R[i] * (wR(S[i]) + 1.6); h = C[i, 2] - .05
     d = Vector((T[i, 0], -T[i, 1], 0))
     obox(sv, sf, B(g[0], g[1], h + 1.1), d, (.1, .1, 2.2))
@@ -764,66 +771,121 @@ for _ in range(16):   # loose patches past the strip: flat, irregular, out of th
     jf.append(tuple(range(n, n + 9)))
 objs.append(mesh_of('Look_drivejoin', jv, jf, DSN))
 fv, ff, fuv, gv, gf, nv, nf, iv, if_ = [], [], [], [], [], [], [], [], []
-NB = 6   # beds up the face; each is three rows of the grid, and its bench (the step back onto the next) a fourth
-NR = NB * 3
+# the rock cut (Christian's reference photos: jointed bedrock, but natural, nothing blocky): one continuous, smooth-shaded
+# rock surface. It stands steep and leans back a little; its beds step back along gently wavy lines, so it carries ledges
+# that come and go along the cut; soft vertical grooves are its joints; rounded swells at two scales break it up. Snow lies
+# in strips along every ledge (following its curve, thinning out where the ledge narrows), a rounded cap rolls over the top,
+# and icicles hang off the ledges only where the rock under them is set back.
+RV, RF, RUV = [], [], []
+def _faced(vs, quad, ref):   # the quad, wound to face `ref`: snow exports double-sided, so a quad facing into the rock shows black
+    a_, b_, c_ = (Vector(vs[k]) for k in quad[:3])
+    return quad if (b_ - a_).cross(c_ - a_).dot(ref) >= 0 else quad[::-1]
+DV, DF = [], []   # the drift at the cliff's foot: a look only, no collider by the road
+crng = random.Random(71)
+NBED = 5
+def _n(x, y, sd): return float(vnoise(np.array(x), np.array(y), sd))
 for a, b in CUTS:
-    grid = []
-    for s in np.arange(a - 2, b + 2.01, .6):
-        i = min(int(s), len(S) - 1); f_ = s - int(s); j_ = min(i + 1, len(S) - 1)
-        cc = C[i] * (1 - f_) + C[j_] * f_; rr = R[i] * (1 - f_) + R[j_] * f_; rr /= np.linalg.norm(rr)   # between samples: no kinks
-        hc = cutk(s) * CUT_H; H = hc + .25
-        th = np.array([1 + .45 * (float(vnoise(np.array(s / 5.0), np.array(k * 1.9), 41)) - .5) for k in range(NB)]); th *= H / th.sum()
-        dep = [.12 + .32 * float(vnoise(np.array(s / 4.0), np.array(k * 1.7), 43)) + .06 * float(vnoise(np.array(s / 1.1), np.array(k * 2.3), 47))
-               for k in range(NB)]
-        dep = [d * float(sm(.3, 1.2, hc)) for d in dep]   # where the cut fades out, so do its benches
-        col, z0, back = [], -.15, 0.0
-        for k in range(NB):   # a bed: its foot, its middle, just under its top (leaning back a little), then the bench
-            for fz, lean in ((0.0, 0.0), (.5, .06), (.93, .1)):
-                g = cc[:2] + rr * (wR(s) + 2.3 + back + lean); col.append(Vector(B(g[0], g[1], cc[2] + z0 + th[k] * fz)))
-            back += .1 + (dep[k] if k < NB - 1 else 0.0); z0 += th[k]
-        g = cc[:2] + rr * (wR(s) + 2.3 + back); col.append(Vector(B(g[0], g[1], cc[2] + z0)))   # the top edge
-        lat = wR(s) + 2.3 + back
-        grid.append((col, s))
-        if hc > .8 and int(round(s / .6)) % 3 == 0:   # the lip, every 1.8 m: a lumpy cornice, icicles under it
-            g = cc[:2] + rr * (lat + .2)
-            lump(nv, nf, B(g[0], g[1], cc[2] + hc + .12), .5, prng, .4)
-            for k2 in range(3):
-                if prng.random() < .35: continue
-                gi = cc[:2] + rr * (lat + .05) + T[i] * ((k2 - 1) * .45 + prng.uniform(-.1, .1))
-                top = Vector(B(gi[0], gi[1], cc[2] + hc + .05))
-                rod(iv, if_, top, top - Vector((0, 0, prng.uniform(.25, .8))), .045, .004, 4)
-    for c in range(len(grid) - 1):
-        (c0, s0), (c1, s1) = grid[c], grid[c + 1]
-        for r in range(NR):
-            bench = r % 3 == 2 and r < NR - 1   # from just under a bed's top back onto the next bed's foot: a ledge
-            for tri, ss in (((c0[r], c0[r + 1], c1[r + 1]), (s0, s0, s1)), ((c0[r], c1[r + 1], c1[r]), (s0, s1, s1))):
-                if bench:   # snow lies on every ledge, a soft uneven layer over the rock
-                    n = len(nv); nv.extend(tuple(p + Vector((0, 0, .06 + .03 * math.sin(p.x * 2.1 + p.y * 1.3)))) for p in tri); nf.append((n, n + 1, n + 2))
-                n = len(fv); fv.extend(tuple(p) for p in tri); ff.append((n, n + 1, n + 2))
-                fuv.extend((sv / 3.0, p.z / 3.0) for sv, p in zip(ss, tri))   # the rock texture along the face
-# the cut's rock: po_textures.py's layered rock face (albedo, roughness, normal), u along the road, v up
+    def P(s_, l_, z_):   # Blender point: s along the road, l right of its centre, z above the road there
+        i = min(int(s_), len(S) - 2); f_ = s_ - i
+        c = C[i] * (1 - f_) + C[i + 1] * f_; r = R[i] * (1 - f_) + R[i + 1] * f_; r = r / np.linalg.norm(r)
+        g = c[:2] + r * l_; return B(g[0], g[1], c[2] + z_)
+    def shape(s_):   # the face's frame at s: its top, its beds' heights, and how far each steps back
+        hc = cutk(s_) * CUT_H; top = hc * (.85 + .3 * _n(s_ / 6.0, .5, 51)) + .08
+        zs = [top * (k + 1) / (NBED + 1) + .9 * (_n(s_ / 5.0, k * 2.1, 53) - .5) + .3 * (_n(s_ / 1.8, k * 1.3, 54) - .5) for k in range(NBED)]
+        st = [max(0.0, 3.2 * _n(s_ / 3.5, k * 1.7, 55) - 1.5) * float(sm(.3, 1.2, hc)) for k in range(NBED)]   # 0: no ledge there
+        return hc, top, zs, st
+    def lat_at(s_, z_, fr):   # the rock's distance from the road's centre at s, height z
+        hc, top, zs, st = fr
+        l_ = wR(s_) + 2.4 + cutturn(s_) + .12 * z_ + .2 * _n(s_ / 7.0, 1.5, 57)
+        for zk, sk in zip(zs, st): l_ += sk * float(sm(zk - .06, zk + .06, z_))   # each bed steps back over its ledge
+        l_ -= (2.0 * (_n(s_ / 3.2, z_ / 2.2, 65) - .5) + 1.0 * (_n(s_ / 1.5, z_ / 1.1, 59) - .5) + .25 * (_n(s_ / .6, z_ / .5, 61) - .5)) * float(sm(.2, 1.0, hc))   # buttresses and swells
+        g_ = (s_ / 3.1 + .8 * _n(s_ / 4.0, 3.3, 63) + .15 * z_) % 1.0
+        l_ += .35 * math.exp(-((g_ - .5) / .07) ** 2) * float(sm(.2, 1.0, hc))   # a joint: a soft vertical groove
+        return l_
+    ss = np.arange(a - 3.4, b + 3.41, .3)
+    NZ = 26
+    frames = [shape(sv) for sv in ss]
+    base = len(RV)
+    for sv, fr in zip(ss, frames):
+        hc, top, zs, st = fr
+        for r in range(NZ + 1):
+            z_ = -.35 + (top + .35) * r / NZ
+            RV.append(tuple(Vector(P(sv, lat_at(sv, z_, fr), z_)))); RUV.append((sv / 3.0, z_ / 3.0))
+    for c in range(len(ss) - 1):
+        for r in range(NZ):
+            a0 = base + c * (NZ + 1) + r; RF.append((a0, a0 + NZ + 1, a0 + NZ + 2, a0 + 1))
+    # a drift banked against the foot of the face, deeper here and there
+    n0 = len(DV); cnt = 0
+    for sv, fr in zip(ss, frames):
+        hc = fr[0]; dh = (.35 + .5 * _n(sv / 4.0, 7.7, 69)) * float(sm(.1, .8, hc))
+        lf = lat_at(sv, -.2, fr)
+        for l_, z_ in ((lf - .9 - dh, -.7), (lf - .5 - dh * .6, dh * .45 - .2), (lf - .2, dh * .9 - .2), (max(lf + .1, lat_at(sv, dh - .2, fr) + .08), dh - .2)):
+            DV.append(tuple(Vector(P(sv, l_, z_))))
+        cnt += 1
+    for c in range(cnt - 1):
+        sv = ss[min(c, len(ss) - 1)]; up_out = (Vector(P(sv, 0.0, 3.0)) - Vector(P(sv, wR(sv) + 3.0, 0.0))).normalized()
+        for m in range(3):
+            a0 = n0 + c * 4 + m; DF.append(_faced(DV, (a0, a0 + 4, a0 + 5, a0 + 1), up_out))
+    # snow: a strip along each ledge (as wide as the ledge, thinning where it narrows), and the cap over the top
+    for k in range(NBED + 1):
+        row = []
+        for sv, fr in zip(ss, frames):
+            hc, top, zs, st = fr
+            if k < NBED:
+                zk, w_ = zs[k], st[k]; th = .13 * float(sm(.06, .25, w_))
+                lf = lat_at(sv, zk - .08, fr) - .04; lb = max(lat_at(sv, zk + .12, fr), lf + .05) + .12   # from the lower bed's face back under the upper one
+            else:
+                zk, th = top, (.32 + .3 * _n(sv / 2.0, 9.9, 71)) * float(sm(.2, 1.0, hc)); lf = lat_at(sv, top, fr) - .22; lb = lf + 2.8   # a thick cornice over the lip
+            row.append((sv, zk, th, lf, lb))
+        n0 = len(nv)
+        for sv, zk, th, lf, lb in row:   # the lip curls over the front, the top runs back onto the rock
+            prof = ((lf + .12, zk - th * .6), (lf - .04, zk + th * .1), (lf + .1, zk + th * .8), (lf + .5, zk + th), (lb, zk - .35)) if k == NBED else \
+                   ((lf - .02, zk - th * .5), (lf - .05, zk + th * .3), (lf + .06, zk + th), (lb, zk + th * .5), (lb + .1, zk - .02))
+            fr = frames[int(round((sv - ss[0]) / .3))]
+            sh_ = max(0.0, lat_at(sv, zk - .25, fr) - (.3 if k == NBED else .08) - lf)   # the rock just under it is set back: slide back onto it
+            for l_, z_ in prof:
+                l_ += sh_; z_ += .02   # whole, just over the rock: no hovering lip, no rock through it
+                nv.append(tuple(Vector(P(sv, l_, z_))))
+        for c in range(len(row) - 1):
+            up_out = (Vector(P(row[c][0], 0.0, row[c][1] + 3.0)) - Vector(P(row[c][0], row[c][3], row[c][1]))).normalized()
+            if row[c][2] < .015 and row[c + 1][2] < .015: continue   # no ledge here: no snow
+            for m in range(4):
+                a0 = n0 + c * 5 + m; nf.append(_faced(nv, (a0, a0 + 5, a0 + 6, a0 + 1), up_out))
+        for sv, zk, th, lf, lb in row[::3]:   # icicles off the lip, only where the rock under it is set back
+            if th < .05 or crng.random() < .45: continue
+            fr = frames[int(round((sv - ss[0]) / .3))]
+            if lat_at(sv, zk - .4, fr) < lf - .02: continue
+            for _ in range(crng.choice((1, 2, 3))):
+                s2 = sv + crng.uniform(-.15, .15); tp = Vector(P(s2, lf - .03, zk - th * .4))
+                rod(iv, if_, tp, tp - Vector((0, 0, crng.uniform(.1, .55))), .025 + .02 * crng.random(), .004, 4)
+# the cut's rock: po_textures.py's layered rock face in three tones (albedo, roughness, normal), box-mapped
 sys.path.insert(0, HERE); import po_textures as _pt
-def _rock_mat():
-    a_, r_, nrm, _tile = _pt.make('CutRock'); n_ = a_.shape[0]
-    def img(nm, rgb, data):
-        im = bpy.data.images.new(nm, n_, n_, alpha=False, is_data=data)
+def _rock_mat(nm, col, seed):
+    a_, r_, h_ = _pt.rockface(seed=seed, col=col); nrm = _pt.normal_map(h_, 2.2); n_ = a_.shape[0]
+    def img(nm2, rgb, data):
+        im = bpy.data.images.new(nm2, n_, n_, alpha=False, is_data=data)
         if data: im.colorspace_settings.name = 'Non-Color'
         px = np.ones((n_, n_, 4), np.float32); px[..., :3] = rgb
         im.pixels.foreach_set(px.ravel()); im.update(); im.file_format = 'WEBP'; im.pack(); return im
-    m = bpy.data.materials.new('CutRockTex'); m.use_nodes = True; nt = m.node_tree
+    m = bpy.data.materials.new(nm); m.use_nodes = True; nt = m.node_tree
     bsdf = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED')
-    ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = img('CutRockAlbedo', a_, False)
-    tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = img('CutRockRough', r_[..., None].repeat(3, -1), True)
-    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img('CutRockNormal', nrm, True)
+    ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = img(nm + 'Albedo', a_, False)
+    tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = img(nm + 'Rough', r_[..., None].repeat(3, -1), True)
+    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img(nm + 'Normal', nrm, True)
     sep = nt.nodes.new('ShaderNodeSeparateColor'); nmap = nt.nodes.new('ShaderNodeNormalMap')
     nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color'])
     nt.links.new(tr.outputs['Color'], sep.inputs['Color']); nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
     nt.links.new(tn.outputs['Color'], nmap.inputs['Color']); nt.links.new(nmap.outputs['Normal'], bsdf.inputs['Normal'])
     return m
-rc = mesh_of('Road_rockcut', fv, ff, _rock_mat())
-lay = rc.data.uv_layers.new(name='UVMap')
-for lp in rc.data.loops: lay.data[lp.index].uv = fuv[lp.vertex_index]
-objs += [rc, mesh_of('Road_rockcutdark', gv, gf, ROCKCD), mesh_of('Road_cutsnow', nv, nf, SNOW), mesh_of('Look_icicles', iv, if_, ICICLE)]
+o = mesh_of('Road_rockcut', RV, RF, _rock_mat('CutRock', 0x6E6F72, 31))
+lay = o.data.uv_layers.new(name='UVMap')
+for lp in o.data.loops: lay.data[lp.index].uv = RUV[lp.vertex_index]
+for pg in o.data.polygons: pg.use_smooth = True   # rounded rock, not facets
+sn = mesh_of('Road_cutsnow', nv, nf, SNOW)
+for pg in sn.data.polygons: pg.use_smooth = True
+dr = mesh_of('Look_cutdrift', DV, DF, SNOW)
+for pg in dr.data.polygons: pg.use_smooth = True
+objs += [o, sn, dr, mesh_of('Look_icicles', iv, if_, ICICLE)]
 # telephone poles with sagging wires along the right side, up on the bank (looks only)
 POLES = []
 for s in np.arange(30, LEN - 26, 34.0):
@@ -1325,9 +1387,9 @@ def park(name, s):
     return e
 park('ParkStart', 9); park('ParkEnd', LEN - 9)
 te = empty('TownAt', B(TE[0], TE[1], TH)); te.rotation_euler = (0, 0, TROT)   # where the town street goes (world.gd)
-# bay lines round each spot
+# bay lines round the inn's spot (none at the town's end: the gas station's lot is there; Kevin 2026-12-12)
 mv, mf = [], []
-for s in (9, LEN - 9):
+for s in (9,):
     i = int(s); ctr = C[i, :2] + R[i] * (2.8 + PAD / 2 + .55)
     for (la, al, sz) in ((-1.15, 0, (.08, 5.0)), (1.15, 0, (.08, 5.0)), (0, -2.5, (2.4, .08)), (0, 2.5, (2.4, .08))):
         p = ctr + R[i] * la + T[i] * al

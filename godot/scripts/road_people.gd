@@ -169,7 +169,7 @@ func _build_hill(rng: RandomNumberGenerator) -> bool:
 			for xf: Transform3D in road.props_at[k]:
 				cabins.append(xf.origin)
 	var spots: Array = []
-	for s in range(490, 554, 3):
+	for s in range(440, 554, 3):   # from 440: main moved the last cabin to s 550 for the gas station, which closed the gaps past 490
 		for side in [1.0, -1.0]:
 			spots.append([float(s), side])
 	for i in range(spots.size() - 1, 0, -1):   # shuffled by the day's seed
