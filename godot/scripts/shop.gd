@@ -1,6 +1,6 @@
 extends "res://scripts/static_collision.gd"
 ## A shop: its door swings for anyone close, and E at the counter opens the shop panel. The general store is the street's
-## (main.tscn); Maplewood Falls has a grocery (pantry stock), a hardware store (the upgrade board), a record shop and the
+## (main.tscn); Maplewood Falls has a grocery (pantry stock), a hardware store (the upgrade board), a record shop, a library and the
 ## post office (a supply crate by mail: Hob brings it up to the inn, as the upgrade board's Supplies row does).
 
 const ITEMS := [
@@ -33,6 +33,10 @@ const STOCK := {
 	"records": [
 		{"id": "records", "name": "Records for the player", "price": 30, "gift": "record"},
 	],
+	"library": [   # free: read on the spot (hud._buy's "drink" path), the keeper says a line
+		{"id": "read", "name": "Read a chapter by the window", "price": 0, "drink": "read", "line": "A chapter of an old mountain mystery. The snow can wait."},
+		{"id": "maps", "name": "Look through the old maps", "price": 0, "drink": "maps", "line": "Maps older than the mountain. Well. Nearly."},
+	],
 }
 
 ## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
@@ -42,7 +46,7 @@ const NO_COLLIDE := ["Nails", "Bolts", "CartonTape", "CartonPrint", "CartonLabel
 	"CanLabels", "ToolHandles", "ToolSteel", "ToolGrips", "ToolLevel", "WallDisc", "GenreText", "SectionText", "PriceText", "CashierText"]
 
 @export var title := "General Store"
-@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
+@export var kind := ""   ## "" (ITEMS), "grocery", "diner", "cafe", "bakery", "library" or "records" (STOCK), "hardware" (the upgrade board), "post" (a crate)
 @export var counter := Vector3(1.4, 0, -2.6)   ## where you stand to buy, in the shop's own space
 
 
@@ -72,6 +76,8 @@ func prompt_for(player: Node3D) -> String:
 		return "E: order a supply crate by mail (%d coins)" % Visitors.CRATE_COST if _visitors() else ""
 	if kind == "diner" or kind == "cafe" or kind == "bakery":
 		return "E: order at the counter"
+	if kind == "library":
+		return "E: ask at the desk"
 	return "E: browse the shelves"
 
 
