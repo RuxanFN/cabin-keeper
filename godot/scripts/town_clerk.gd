@@ -69,6 +69,7 @@ func _spawn(life: TownLife) -> void:
 	body.data = {"look": C.look, "key": C.key, "name": C.name, "role": C.role}
 	life.add_child(body)
 	body.build()
+	body.prune()
 	body.remove_from_group("guests")
 	body.add_to_group("townfolk")
 	life.held[C.key] = true

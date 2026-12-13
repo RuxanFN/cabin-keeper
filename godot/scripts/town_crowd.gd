@@ -180,6 +180,7 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 	w.data = {"look": TownFolk.OUTFITS.pick_random(), "key": "crowd_%d" % _n, "name": "", "role": ""}
 	add_child(w)
 	w.build()
+	w.prune()
 	w.remove_from_group("guests")
 	w.add_to_group("townfolk")
 	w.add_to_group("walkers")
