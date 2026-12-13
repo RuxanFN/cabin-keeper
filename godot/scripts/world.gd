@@ -254,7 +254,7 @@ func _fade_step() -> void:
 
 ## Past TOWN_LOAD, or a QA run that keeps it: the prepared town goes into the tree (fed in pieces, _feed).
 func _town_wanted() -> bool:
-	return keep_town or (road != null and road.progress(car.global_position) > TOWN_LOAD)
+	return keep_town or LookoutTower.up or (road != null and road.progress(car.global_position) > TOWN_LOAD)   # up the lookout tower: the town is in view
 
 
 ## The town hides (check_town_life.gd): it stays loaded, only out of sight and still.
@@ -301,7 +301,7 @@ func _process(_dt: float) -> void:
 			var f: float = road.progress(car.global_position)
 			if _town_wanted() and town == null:
 				_show_town(true)
-			elif f < TOWN_DROP and town and not keep_town:
+			elif f < TOWN_DROP and town and not keep_town and not LookoutTower.up:   # the binoculars keep it shown
 				_show_town(false)
 
 
@@ -485,6 +485,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail(_peaks_wrong())
 		elif road.get_node("People").check() != "":   # road_people.gd: the skier, the walker and the sledding kids
 			_fail(road.get_node("People").check())
+		elif road.get_node("Life").check() != "":   # road_life.gd: the people at work along the drive, the birds
+			_fail(road.get_node("Life").check())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
