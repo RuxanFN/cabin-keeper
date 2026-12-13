@@ -8,6 +8,8 @@ extends Node3D
 ## Model: the town's wagon (scenes/car.tscn, build_town.py Town_car), its paint varied per car; car.gd's street driving is not used.
 
 const CAR := preload("res://scenes/car.tscn")
+const ROADSIDE := preload("res://assets/models/roadside.glb")   ## the plow's blade and beacon (build_roadside.py)
+const PLOW_HALF := 1.2        ## half the plow blade's width (wider than the wagon)
 const PAINTS := [Color("9B3A2E"), Color("2F5E4E"), Color("3B4F72"), Color("C9A24A"), Color("6E4A6A"), Color("D8D2C4"), Color("4A4E55")]
 const LANE := -1.6           ## its lane's middle, right of the keeper's direction of travel positive (it drives the other way)
 const HUG := -2.15           ## ...pulled over to the edge as the keeper comes
@@ -46,6 +48,9 @@ func setup(road_: Node3D) -> void:
 		var at := (end - SPAWN_AHEAD - 20.0) * (k + rng.randf_range(0.1, 0.8)) / n
 		cars.append({"at": at, "s": 0.0, "v": SPEED, "lat": LANE, "node": null, "wheels": [], "lights": [], "fade": 0.0,
 			"greeted": false, "wait": 0.0, "tooted": false, "state": "due", "paint": PAINTS[rng.randi() % PAINTS.size()]})
+		if k == 0 and ("--check" in OS.get_cmdline_user_args() or rng.randf() < 0.6):   # most days the first one down is the plow
+			cars[-1]["plow"] = true
+			cars[-1]["paint"] = Color("D9822B")
 	print_verbose("traffic: ", cars.map(func(c): return "%d" % c.at))
 
 
@@ -66,6 +71,8 @@ func _spawn(c: Dictionary) -> void:
 					paint.albedo_color = c.paint
 				mi.set_surface_override_material(i, paint)
 	c.node = n
+	if c.get("plow", false):
+		_fit_plow(n, c)
 	c.wheels = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(w): return n.get_node("Model").find_child(w))
 	c.lights = [n.get_node("HeadlightL"), n.get_node("HeadlightR")]
 	c.s = minf(_car_s + SPAWN_AHEAD, road.path_s[-1] - 8.0)
@@ -98,6 +105,9 @@ func _process(dt: float) -> void:
 		_drive(c, ds, keeper, dt)
 		_place(c, dt)
 		_lights(c, ds, dark, dt)
+		if c.has("beacon"):   # the plow's amber beacon, turning
+			(c.beacon as OmniLight3D).light_energy = 3.0 * maxf(0.0, sin(Time.get_ticks_msec() / 1000.0 * 8.0))
+			(c.spray as CPUParticles3D).emitting = c.v > 2.0
 
 
 ## Speed and lane: slow for bends, pull to the edge as the keeper nears, stop for anything left in its way.
@@ -107,19 +117,19 @@ func _drive(c: Dictionary, ds: float, keeper: Node3D, dt: float) -> void:
 	var near := ds > -6.0 and ds < 70.0
 	c.lat = move_toward(c.lat, HUG if near else LANE, 0.6 * dt)
 	var block := INF   # metres along the road to the nearest thing in its lane ahead of it
-	var lane_l: float = c.lat + HALF_W + GAP   # its lane's inner side (toward the road's middle)
+	var lane_l: float = c.lat + c.get("half", HALF_W) + GAP   # its lane's inner side (toward the road's middle)
 	if keeper:
 		var lat_k := _lateral(keeper.global_position, _car_s)
 		var side := lat_k - KEEPER_HALF   # the keeper's car's side toward it
 		if ds > 0.0:
-			closest = minf(closest, side - (c.lat + HALF_W)) if ds < 6.0 else closest
+			closest = minf(closest, side - (c.lat + c.get("half", HALF_W))) if ds < 6.0 else closest
 			if side < lane_l:
 				block = ds
 	for p in get_tree().get_nodes_in_group("player"):
 		if (p as Node3D).is_visible_in_tree() and not (keeper and keeper.get("driving")):
 			var ps: float = road.progress(p.global_position) * road.path_s[-1]
 			var lat_p := _lateral(p.global_position, ps)
-			if absf(lat_p - c.lat) < HALF_W + 0.8 and c.s - ps > 0.0:
+			if absf(lat_p - c.lat) < c.get("half", HALF_W) + 0.8 and c.s - ps > 0.0:
 				block = minf(block, c.s - ps)
 	if block < STOP_SHORT + 14.0:
 		want = minf(want, maxf(0.0, (block - STOP_SHORT) * 0.6))
@@ -217,3 +227,54 @@ func stage(s: float) -> void:
 	_place(c, FADE)
 	for l in c.lights:
 		l.visible = CarParts.want_lights()
+
+
+## The snowplow (Kevin 2026-12-13, life on the drive): the wagon painted plow orange with build_roadside.py's blade on its nose and
+## the beacon bar on its roof, an amber light turning, and snow curling off the blade's trailing end while it moves.
+func _fit_plow(n: Node3D, c: Dictionary) -> void:
+	var box := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (n.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	var src := ROADSIDE.instantiate()
+	var blade: Node3D = src.get_node("Road_plowblade").duplicate()
+	var bar: Node3D = src.get_node("Road_beacon").duplicate()
+	src.free()
+	n.add_child(blade)
+	blade.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, box.position.y, box.position.z - 0.35))   # its front faces the wagon's (-Z)
+	n.add_child(bar)
+	bar.position = Vector3(0, box.end.y - 0.02, box.get_center().z + 0.2)
+	var l := OmniLight3D.new()
+	l.light_color = Color("FFA020")
+	l.omni_range = 9.0
+	l.position = bar.position + Vector3(0, 0.25, 0)
+	n.add_child(l)
+	var p := CPUParticles3D.new()
+	p.amount = 40
+	p.lifetime = 1.1
+	p.local_coords = false
+	p.direction = Vector3(-1, 0.8, 0.2)
+	p.spread = 25.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 4.5
+	p.gravity = Vector3(0, -6.0, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.4
+	var m := SphereMesh.new()
+	m.radius = 0.09
+	m.height = 0.16
+	m.radial_segments = 6
+	m.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("EEF2F8")
+	mat.roughness = 0.9
+	m.material = mat
+	p.mesh = m
+	p.position = Vector3(-PLOW_HALF, box.position.y + 0.4, box.position.z - 0.1)
+	n.add_child(p)
+	c["beacon"] = l
+	c["spray"] = p
+	c["half"] = PLOW_HALF
+	c["blade"] = blade

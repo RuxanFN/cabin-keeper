@@ -32,6 +32,10 @@ Writes <out_dir>/roadside.glb. Each prop is an empty at the origin with its part
                  slope; the faces that look up carry the snow, so it never floats
   Road_passhut, Road_summitcross   the high pass's saddle (build_road.py PLACES 'pass'): a rubble-stone mountain hut with a
                  smoking chimney ("Smoke"), a door lantern ("Lamp"), lit windows, firewood and skis; a summit cross on a cairn
+  Road_icefish, Road_rink, Road_mailboxes, Road_cocoa, Road_chop, Road_round, Road_feeder, Road_bird, Road_bunting, Road_triangle,
+  Road_plowblade, Road_beacon, Road_axe, Road_rod, Road_letters, Road_mug, Road_mailbag   life along the drive (road_life.gd puts people
+                 at the empties: SeatFish, RinkMid, Box0..3 and MailAt, VendorAt and SteamPot, ChopAt and ChopRound, Perch0..2;
+                 road_traffic.gd fits the plow's blade and beacon to an oncoming wagon)
 Reuses the helpers in build_models.py (above the Biscuit marker).
 """
 import bpy, bmesh, math, os, sys, random
@@ -1287,6 +1291,291 @@ tc(box('TColBino', (.3, .3, 1.5), W3(BX, BY, TH + .75), SNOW))
 put(empty('BinoAt', W3(BX, BY, TH)), tw)
 for o in TP: put(o, tw)
 for o in TC: put(o, tw)
+
+# ---- life along the drive (Kevin 2026-12-13: "fill the drive up with life"): the props the people of road_life.gd use. Each
+# faces -Y (the road, or what they look at); the empties name where people stand or sit (road_life.gd reads them by name).
+LRNG = random.Random(77)
+CANVAS, CANVAS2 = mat('CanvasRed', 0xA8473A, .9), mat('CanvasKhaki', 0xB7A57A, .92)
+ORANGE, ENAM, ENAMR = mat('FlagOrange', 0xE0772B, .6), mat('EnamelBlue', 0x3F6E9A, .35), mat('EnamelRed', 0xA83A30, .35)
+TINM, BLACK = mat('Tin', 0x8D9298, .45), mat('Rubber', 0x1E1F22, .8)
+LAKEICE = mat('RinkIce', 0x8FB4CF, .12)
+def P(o): return put(o, cur)
+
+# an ice-fishing spot: the snow shovelled off a patch of ice, two holes with slush rims, a canvas windbreak on poles, a bucket to sit
+# on ("SeatFish", the fisher faces -Y over the hole), a tip-up with its orange flag over the second hole, the auger lying by, a
+# toboggan with the tackle box, a thermos, two fish on the ice
+x = 320; cur = item('Road_icefish', x)
+P(cone('IceClear', 2.3, 2.2, .02, (x, -.4, .005), LAKEICE, verts=16))
+for k in range(14):   # the snow shovelled into a lumpy ring round it
+    a = k / 14 * math.tau; r = 2.45 + LRNG.uniform(-.1, .15)
+    P(ico('IceBank', LRNG.uniform(.25, .4), (x + math.cos(a) * r, -.4 + math.sin(a) * r, .02), SNOW, scale=(1.6, 1, .45), sub=1, rot=(0, 0, a + math.pi / 2)))
+for hx, hy in ((0, -.95), (1.1, -.2)):
+    P(cone('Hole', .13, .13, .02, (x + hx, hy, .012), HOLE, verts=12))
+    for k in range(7):
+        a = k / 7 * math.tau; P(ico('Slush', .07, (x + hx + math.cos(a) * .19, hy + math.sin(a) * .19, .02), ICE, scale=(1.4, 1, .4), sub=1))
+P(turned('Bucket', (x, 0, 0), (x, 0, .4), [(0, .14), (1, .17)], ORANGE, seg=12))   # upturned: the seat
+P(cone('BucketTop', .14, .14, .02, (x, 0, .405), ORANGE, verts=12))
+put(empty('SeatFish', (x, 0, .42)), cur)
+for px in (-1.3, 0, 1.3):   # the windbreak behind the seat: three poles, canvas sagging between them
+    P(turned('WindPole', (x + px, .75, -.2), (x + px * 1.04, .8, 1.35), [(0, .025), (1, .02)], LOGD, seg=5, smooth=False))
+for a, b in ((-1.3, 0), (0, 1.3)):
+    for k in range(5):
+        t0, t1 = k / 5, (k + 1) / 5
+        za, zb = .1 + .04 * math.sin(math.pi * t0), .1 + .04 * math.sin(math.pi * t1)
+        P(tri_mesh('Canvas', [(x + a + (b - a) * t0, .77 + .05 * math.sin(math.pi * t0), za), (x + a + (b - a) * t1, .77 + .05 * math.sin(math.pi * t1), zb),
+                              (x + a + (b - a) * t1, .8, 1.25), (x + a + (b - a) * t0, .8, 1.25)], CANVAS))
+P(box('CanvasHem', (2.6, .03, .06), (x, .8, 1.27), CANVAS2))
+P(ico('CanvasDrift', .5, (x, .95, .02), SNOW, scale=(2.8, .7, .5), sub=1))
+P(turned('TipUp', (x + 1.1, -.2, .02), (x + 1.1, -.2, .5), [(0, .015), (1, .012)], LOGD, seg=4, smooth=False))
+P(box('TipUpCross', (.6, .03, .03), (x + 1.1, -.2, .04), LOGD))
+P(box('TipFlag', (.16, .01, .12), (x + 1.19, -.2, .56), ORANGE))
+P(turned('Auger', (x - 1.2, -1.2, .05), (x - .1, -1.7, .05), [(0, .03), (.75, .03), (.76, .08), (1, .07)], TINM, seg=6))
+P(box('AugerHandle', (.04, .5, .04), (x - 1.2, -1.2, .06), BLACK, rot=(0, 0, .43)))
+P(box('Toboggan', (.5, 1.2, .05), (x - 1.15, .1, .03), LOG, bevel=.015, rot=(0, 0, .3)))
+P(torus('TobogCurl', .12, .025, (x - 1.0, -.47, .14), LOG, rot=(math.pi / 2, 0, .3), seg=10, ring=4))
+P(box('TackleBox', (.32, .2, .16), (x - 1.18, .25, .14), mat('TackleGreen', 0x4C6B4A, .6), bevel=.015, rot=(0, 0, .3)))
+P(turned('Thermos', (x - .4, .3, 0), (x - .4, .3, .3), [(0, .045), (.9, .045), (.92, .035), (1, .035)], mat('ThermosGreen', 0x3F6A52, .4), seg=8))
+for k, (fx, fy, fa) in enumerate(((.55, -1.35, .4), (.75, -1.15, -.3))):   # the catch: perch, striped
+    P(ico('Fish', .06, (x + fx, fy, .03), mat('Perch', 0x9A9A5A, .4), scale=(2.6, 1, .7), sub=1, rot=(0, 0, fa)))
+    P(cone('FishTail', .05, .0, .07, (x + fx - math.cos(fa) * .19, fy - math.sin(fa) * .19, .03), mat('Perch', 0x9A9A5A, .4), verts=4, rot=(0, math.pi / 2, fa + math.pi)))
+
+# a rink swept on the ice: a 12 x 8 m oval polished clear, the snow pushed up round it, a broom and a shovel stuck in the bank,
+# a log bench with boots under it. road_life.gd skates people round "RinkMid" (radii in the name's sizes: 5.2 x 3.2 inside)
+x = 340; cur = item('Road_rink', x)
+v_, f_ = [(x, 0, .012)], []
+for k in range(40):
+    a = k / 40 * math.tau; v_.append((x + math.cos(a) * 6.0, math.sin(a) * 4.0, .012))
+for k in range(40): f_.append((0, 1 + k, 1 + (k + 1) % 40))
+me = bpy.data.meshes.new('Rink'); me.from_pydata(v_, [], f_); me.update(); ob = bpy.data.objects.new('Rink', me); coll().objects.link(ob); me.materials.append(LAKEICE); P(ob)
+for k in range(9):   # skate scratches: pale arcs on the polish
+    a0 = LRNG.uniform(0, 6.28); rr = LRNG.uniform(1.5, 4.5)
+    for j in range(6):
+        a = a0 + j * .12; P(box('Scratch', (.5, .012, .002), (x + math.cos(a) * rr * 1.3, math.sin(a) * rr * .8, .015), ICE, rot=(0, 0, a + math.pi / 2)))
+for k in range(34):
+    a = k / 34 * math.tau; r = 1.0 + LRNG.uniform(-.03, .05)
+    P(ico('RinkBank', LRNG.uniform(.35, .55), (x + math.cos(a) * 6.55 * r, math.sin(a) * 4.5 * r, .0), SNOW, scale=(1.5, 1, .55), sub=1, rot=(0, 0, a + math.pi / 2)))
+put(empty('RinkMid', (x, 0, .02)), cur)
+P(turned('BroomStick', (x + 6.3, .6, -.2), (x + 6.0, .7, 1.25), [(0, .018), (1, .018)], LOG, seg=5))
+P(cone('BroomHead', .12, .04, .32, (x + 6.0, .7, 1.38), mat('Straw', 0xC9A85A, .9), verts=6))
+P(turned('ShovelStick', (x + 6.1, -1.2, -.1), (x + 6.3, -1.3, 1.1), [(0, .018), (1, .018)], LOG, seg=5))
+P(box('ShovelBlade', (.32, .04, .38), (x + 6.15, -1.22, .12), mat('ShovelRed', 0xB0402E, .5), rot=(.1, 0, 0), bevel=.01))
+for sx in (-1, 1):
+    P(turned('BenchStump', (x + sx * .6, 5.1, -.05), (x + sx * .6, 5.1, .35), [(0, .14), (1, .13)], LOGD, seg=7, smooth=False))
+P(turned('BenchLog', (x - 1.0, 5.1, .42), (x + 1.0, 5.1, .42), [(0, .15), (1, .14)], LOG, seg=7, smooth=False))
+P(plump('BenchSnow', (.7, .22, .06), (x + .55, 5.1, .57), SNOW, crown=.02, bevel=.03))
+for bx in (-.35, -.15):   # a pair of winter boots under it, one tipped over
+    P(box('Boot', (.12, .26, .2), (x + bx, 4.85, .1), mat('BootBrown', 0x5A3A26, .8), rot=(0, 0 if bx < -.2 else 1.4, .2 if bx > -.2 else 0), bevel=.03))
+
+# a row of roadside mailboxes on a plank: four tin boxes of different colours and ages, a red flag up on one, a newspaper tube,
+# snow on every lid. The carrier stands on the road side ("MailAt"), each box's door "Box0..3" faces -Y
+x = 356; cur = item('Road_mailboxes', x)
+for px in (-1.1, 1.1):
+    P(turned('MailPost', (x + px, .05, -.4), (x + px, .05, 1.02), [(0, .07), (1, .065)], LOGD, seg=6, smooth=False))
+P(box('MailPlank', (2.8, .34, .06), (x, .05, 1.05), LOG, bevel=.01))
+P(box('MailBrace', (.05, .05, .5), (x - .8, .05, .82), LOGD, rot=(0, math.radians(40), 0)))
+MCOL = [mat('MailGreen', 0x3E6B4F, .5), mat('MailRed', 0xA0372E, .5), TINM, mat('MailBlue', 0x34506E, .5)]
+for k, bx in enumerate((-1.05, -.35, .35, 1.05)):
+    w, d = (.22, .46) if k != 2 else (.26, .5)
+    P(box('MailBox', (w, d, .2), (x + bx, .05, 1.18), MCOL[k], bevel=.01))
+    P(turned('MailLid', (x + bx, .05 - d / 2, 1.28), (x + bx, .05 + d / 2, 1.28), [(0, w / 2), (1, w / 2)], MCOL[k], seg=12))
+    P(box('MailDoor', (w + .01, .015, .3), (x + bx, .05 - d / 2 - .005, 1.23), MCOL[k]))
+    P(box('MailLatch', (.04, .02, .03), (x + bx, .05 - d / 2 - .015, 1.29), BRASS))
+    P(plump('MailSnow', (w * .9, d * .95, .06), (x + bx, .05, 1.41), SNOW, crown=.025, bevel=.025))
+    put(empty('Box%d' % k, (x + bx, -.25, 1.22)), cur)
+    if k == 1:   # the flag up: there's a letter going out
+        P(box('FlagArm', (.015, .02, .32), (x + bx + w / 2 + .01, .1, 1.38), mat('FlagRed', 0xC0392B, .5)))
+        P(box('FlagTip', (.015, .12, .09), (x + bx + w / 2 + .01, .05, 1.5), mat('FlagRed', 0xC0392B, .5)))
+    else:
+        P(box('FlagArm', (.015, .3, .02), (x + bx + w / 2 + .01, .1, 1.2), mat('FlagRed', 0xC0392B, .5)))
+    for j in range(3):   # house numbers: little brass digits (bars) on the doors
+        P(box('Num', (.02, .006, .05), (x + bx - .04 + j * .04, .05 - d / 2 - .015, 1.19), BRASS))
+P(turned('PaperTube', (x - 1.3, -.05, .78), (x - 1.3, .3, .78), [(0, .07), (1, .07)], mat('TubeYellow', 0xD9A53A, .6), seg=10))
+put(empty('MailAt', (x, -.95, 0)), cur)
+P(ico('MailDrift', .45, (x, .3, -.02), SNOWS, scale=(3.2, 1, .5), sub=1))
+
+# a hot cocoa stand for a pull-out: a plank counter with a boarded front, a striped canopy on four posts, a camp stove under a
+# big enamel pot (steam: "SteamPot"), mugs on hooks, a marshmallow jar, a tin cash box, a hanging lantern ("Lamp"), a chalk board
+# leaning on the front with a mug drawn on it, two upturned crates as stools. The vendor stands behind ("VendorAt") facing -Y
+x = 372; cur = item('Road_cocoa', x)
+CW, CD, CH_ = 1.8, .7, 1.0
+for sx in (-1, 1):
+    for sy in (-1, 1):
+        P(turned('CocoaPost', (x + sx * CW / 2, sy * CD / 2, -.3), (x + sx * CW / 2, sy * CD / 2, 2.1 + (.25 if sy > 0 else 0)), [(0, .045), (1, .04)], LOGD, seg=6, smooth=False))
+t = -CW / 2
+while t < CW / 2 - .01:   # the front boards, each its own width
+    bw = min(LRNG.uniform(.14, .22), CW / 2 - t)
+    P(box('CocoaBoard', (bw - .01, .04, CH_ - .05), (x + t + bw / 2, -CD / 2, (CH_ - .05) / 2), LRNG.choice((LOG, LOG, LOGD, LOGE)), bevel=.006)); t += bw
+for sx in (-1, 1): P(box('CocoaSide', (.04, CD, CH_ - .05), (x + sx * CW / 2, 0, (CH_ - .05) / 2), LOG))
+P(box('Counter', (CW + .2, CD + .15, .06), (x, -.03, CH_), LOGD, bevel=.012))
+P(plump('CounterSnow', (.4, .25, .03), (x + .75, -.2, CH_ + .04), SNOW, crown=.01, bevel=.015))
+for k in range(8):   # the canopy: stripes, sloping from back (higher) to front, with a scalloped edge
+    sx0 = -CW / 2 - .15 + k * (CW + .3) / 8; sx1 = sx0 + (CW + .3) / 8; m_ = CANVAS if k % 2 == 0 else WOOL2
+    P(tri_mesh('Canopy', [(x + sx0, -CD / 2 - .35, 2.1), (x + sx1, -CD / 2 - .35, 2.1), (x + sx1, CD / 2 + .1, 2.38), (x + sx0, CD / 2 + .1, 2.38)], m_))
+    P(tri_mesh('CanopyFlap', [(x + sx0, -CD / 2 - .35, 2.1), (x + (sx0 + sx1) / 2, -CD / 2 - .36, 1.95), (x + sx1, -CD / 2 - .35, 2.1)], m_))
+P(plump('CanopySnow', (CW + .1, .5, .06), (x, .05, 2.3), SNOW, crown=.03, bevel=.03, rot=(math.radians(-17), 0, 0)))
+P(box('Stove', (.36, .3, .12), (x - .35, .05, CH_ + .09), mat('StoveGreen', 0x44604C, .5), bevel=.01))
+P(cone('Burner', .1, .1, .02, (x - .35, .05, CH_ + .16), EMBER, verts=10))
+P(turned('CocoaPot', (x - .35, .05, CH_ + .17), (x - .35, .05, CH_ + .45), [(0, .15), (.85, .17), (1, .175)], ENAMR, seg=14))
+P(cone('Cocoa', .16, .16, .01, (x - .35, .05, CH_ + .43), mat('CocoaBrown', 0x5A3322, .3), verts=14))
+P(turned('Ladle', (x - .3, .02, CH_ + .4), (x - .2, -.05, CH_ + .72), [(0, .012), (1, .012)], TINM, seg=5))
+put(empty('SteamPot', (x - .35, .05, CH_ + .5)), cur)
+for k in range(5):   # mugs, upside down in a row, then two on hooks under the canopy
+    P(turned('Mug', (x + .15 + k * .12, -.15, CH_ + .03), (x + .15 + k * .12, -.15, CH_ + .14), [(0, .045), (1, .04)], (ENAM, ENAMR, WOOL2)[k % 3], seg=8))
+for k in range(2):
+    P(turned('HookMug', (x + .5 + k * .2, -CD / 2 - .1, 1.7), (x + .5 + k * .2, -CD / 2 - .1, 1.82), [(0, .045), (1, .04)], (ENAM, ENAMR)[k], seg=8))
+    P(box('Hook', (.01, .01, .2), (x + .5 + k * .2, -CD / 2 - .1, 1.95), IRON))
+P(turned('MarshJar', (x + .75, .1, CH_ + .03), (x + .75, .1, CH_ + .25), [(0, .07), (.85, .07), (.9, .05), (1, .055)], ICE, seg=10))
+for k in range(6): P(box('Marsh', (.04, .04, .04), (x + .75 + LRNG.uniform(-.03, .03), .1 + LRNG.uniform(-.03, .03), CH_ + .07 + k * .025), WOOL2, rot=(0, 0, LRNG.uniform(0, 1)), bevel=.01))
+P(box('CashTin', (.22, .15, .08), (x + .2, .15, CH_ + .07), mat('CashTin', 0x6E8A7A, .4), bevel=.01))
+P(box('LampHang', (.01, .01, .25), (x - .7, -CD / 2 - .15, 1.95), IRON))
+P(box('LampGlassC', (.13, .13, .18), (x - .7, -CD / 2 - .15, 1.72), FLAME))
+P(cone('LampCapC', .11, .02, .08, (x - .7, -CD / 2 - .15, 1.85), IRON, verts=4, rot=(0, 0, math.radians(45))))
+put(empty('LampCocoa', (x - .7, -CD / 2 - .15, 1.72)), cur)
+P(box('Chalkboard', (.55, .04, .75), (x + .55, -CD / 2 - .25, .38), mat('Chalk', 0x2A2E2C, .9), rot=(math.radians(-14), 0, 0)))
+P(box('ChalkFrame', (.6, .05, .8), (x + .55, -CD / 2 - .23, .38), LOG, rot=(math.radians(-14), 0, 0)))
+P(box('ChalkMug', (.18, .01, .2), (x + .5, -CD / 2 - .285, .4), WOOL2, rot=(math.radians(-14), 0, 0)))
+P(torus('ChalkHandle', .06, .012, (x + .63, -CD / 2 - .285, .4), WOOL2, rot=(math.radians(76), 0, 0), seg=10, ring=3))
+for k in range(3): P(box('ChalkSteam', (.015, .01, .1), (x + .46 + k * .04, -CD / 2 - .3, .56), WOOL2, rot=(math.radians(-14), .3 * (k - 1), 0)))
+for k, (sx, sy) in enumerate(((-.5, -1.25), (.2, -1.35))):   # crates to sit on
+    P(box('Crate', (.4, .4, .38), (x + sx, sy, .19), LOG if k else LOGE, rot=(0, 0, .2 * (k * 2 - 1)), bevel=.01))
+    P(plump('CrateSnow', (.3, .3, .04), (x + sx, sy, .41), SNOW, crown=.01, bevel=.015))
+put(empty('VendorAt', (x, .75, 0)), cur)
+P(ico('CocoaDrift', .5, (x - 1.2, .4, -.05), SNOWS, scale=(1.2, 2, .5), sub=1))
+
+# a woodcutter's yard: a big stump chopping block with the axe's bite marks, a round waiting on it, split pieces flung about,
+# chips on the trodden snow, the rounds still to split, and the stack growing against two stakes. The woodcutter stands at
+# "ChopAt" facing the block (-Y); the round on the block is "ChopRound" (road_life.gd splits it and sets it back)
+x = 388; cur = item('Road_chop', x)
+P(cone('Trodden', 2.2, 2.1, .03, (x, -.3, .005), PACK, verts=14))
+P(turned('Block', (x, -1.0, -.05), (x, -1.0, .45), [(0, .34), (.15, .3), (1, .29)], LOGD, seg=10, smooth=False))
+P(cone('BlockTop', .29, .29, .02, (x, -1.0, .455), LOGE, verts=10))
+for k in range(4): P(box('Bite', (.18, .01, .012), (x + LRNG.uniform(-.1, .1), -1.0 + LRNG.uniform(-.1, .1), .468), LOGD, rot=(0, 0, LRNG.uniform(0, 3))))
+for k in range(9):   # chips
+    a = LRNG.uniform(0, 6.28); r = LRNG.uniform(.4, 1.3)
+    P(box('Chip', (.07, .04, .012), (x + math.cos(a) * r, -1.0 + math.sin(a) * r, .02), LOGE, rot=(0, 0, LRNG.uniform(0, 3))))
+for k in range(6):   # split pieces flung either side
+    a = LRNG.choice((-.3, .3, 2.8, 3.4)) + LRNG.uniform(-.3, .3); r = LRNG.uniform(.6, 1.1)
+    P(box('Split', (.1, .12, .38), (x + math.cos(a) * r, -1.0 + math.sin(a) * r, .06), LOGE if k % 2 else LOG, rot=(math.pi / 2, LRNG.uniform(-.2, .2), a), bevel=.01))
+for k, (rx, ry) in enumerate(((-1.6, -.4), (-1.9, .1), (-1.4, .3), (-1.75, -1.0))):   # rounds waiting
+    P(turned('Round', (x + rx, ry, 0), (x + rx, ry, .4), [(0, .2 + .03 * (k % 2)), (1, .19 + .03 * (k % 2))], LOG, seg=8, smooth=False))
+    P(cone('RoundTop', .2, .2, .01, (x + rx, ry, .405), LOGE, verts=8)); P(capsnow(.14, (x + rx, ry, .43)))
+for sx in (-1, 1): P(turned('StackStake', (x + 1.2 + sx * .8, 1.0, -.3), (x + 1.2 + sx * .8, 1.0, 1.1), [(0, .04), (1, .035)], LOGD, seg=5, smooth=False))
+for row in range(5):
+    for k in range(7):
+        px = x + .55 + k * .2 + (.1 if row % 2 else 0)
+        if px > x + 1.95: continue
+        P(turned('StackPiece', (px, .82, .08 + row * .16), (px + LRNG.uniform(-.02, .02), 1.2, .08 + row * .16 + LRNG.uniform(-.01, .01)), [(0, .075), (1, .07)], LRNG.choice((LOG, LOGD, LOGE)), seg=5, smooth=False))
+        P(cone('StackEnd', .065, .065, .01, (px, .815, .08 + row * .16), LOGE, verts=5, rot=(math.pi / 2, 0, 0)))
+P(plump('StackSnow', (1.5, .45, .07), (x + 1.2, 1.0, .9), SNOW, crown=.03, bevel=.03))
+put(empty('ChopAt', (x, -.25, 0)), cur)
+put(empty('ChopRound', (x, -1.0, .47)), cur)
+
+# a split round on its own, the piece road_life.gd stands on the block and knocks into two halves
+x = 400; cur = item('Road_round', x)
+for sx in (-1, 1):
+    P(box('RoundHalf', (.17, .34, .36), (x + sx * .09, 0, .18), LOG, bevel=.02))
+    P(box('RoundFace', (.01, .3, .33), (x + sx * .005, 0, .18), LOGE))
+
+# a bird feeder on a post: a tray with a lip and seed, a little peaked roof with snow on it, a suet cage hung under one end
+x = 406; cur = item('Road_feeder', x)
+P(turned('FeederPost', (x, 0, -.4), (x, 0, 1.4), [(0, .05), (1, .045)], LOGD, seg=6, smooth=False))
+P(box('FeederTray', (.42, .32, .03), (x, 0, 1.42), LOG, bevel=.006))
+for sx in (-1, 1): P(box('TrayLip', (.42, .015, .04), (x, sx * .16, 1.45), LOGD)); P(box('TrayLip', (.015, .32, .04), (x + sx * .21, 0, 1.45), LOGD))
+P(box('Seed', (.36, .26, .02), (x, 0, 1.445), mat('Seed', 0x8A6A3A, .95)))
+for k in range(12): P(ico('Sunflower', .012, (x + LRNG.uniform(-.17, .17), LRNG.uniform(-.12, .12), 1.46), mat('SeedDark', 0x2B2622, .8), scale=(1.6, 1, .6), sub=1, rot=(0, 0, LRNG.uniform(0, 3))))
+for sx in (-1, 1): P(turned('RoofPost', (x + sx * .17, sx * .12, 1.43), (x + sx * .17, sx * .12, 1.68), [(0, .012), (1, .012)], LOGD, seg=4))
+for sy in (-1, 1): P(box('FeederRoof', (.52, .26, .02), (x, sy * .1, 1.75), LOGD, rot=(sy * math.radians(32), 0, 0)))
+P(plump('FeederRoofSnow', (.5, .34, .07), (x, 0, 1.86), SNOW, crown=.03, bevel=.03))
+P(box('SuetHang', (.005, .005, .12), (x + .19, 0, 1.36), IRON))
+P(box('Suet', (.1, .05, .1), (x + .19, 0, 1.26), mat('Suet', 0xD8C79A, .9)))
+for sz in (1.21, 1.31): P(box('SuetCage', (.11, .06, .008), (x + .19, 0, sz), IRON))
+P(ico('PostDrift', .25, (x, 0, 0), SNOWS, scale=(1.3, 1.1, .4), sub=1))
+for k in range(3): put(empty('Perch%d' % k, (x - .14 + k * .14, (-.13, .13, -.13)[k], 1.47)), cur)
+
+# a winter bird (a bullfinch): grey back, black cap and tail, a rose breast, a stubby dark beak. Faces -Y; road_life.gd pecks and
+# hops it on the feeders, and it flits off when a car comes by
+x = 418; cur = item('Road_bird', x)
+P(ico('BirdBody', .045, (x, 0, .045), mat('BirdGrey', 0x8E8C94, .8), scale=(1, 1.35, .95), sub=2))
+P(ico('BirdBreast', .04, (x, -.025, .04), mat('BirdRose', 0xD4675A, .7), scale=(1.05, 1.1, .9), sub=2))
+P(ico('BirdHead', .03, (x, -.05, .085), mat('BirdBlack', 0x222226, .7), scale=(1, 1, 1), sub=2))
+P(cone('Beak', .012, .0, .025, (x, -.08, .082), mat('BirdBlack', 0x222226, .7), verts=5, rot=(math.radians(90), 0, 0)))
+P(box('BirdTail', (.03, .06, .01), (x, .07, .055), mat('BirdBlack', 0x222226, .7), rot=(math.radians(-25), 0, 0)))
+for sx in (-1, 1): P(box('BirdWing', (.01, .06, .035), (x + sx * .04, .01, .055), mat('BirdBlack', 0x222226, .7), rot=(math.radians(-15), 0, 0)))
+for sx in (-1, 1): P(box('BirdLeg', (.004, .004, .02), (x + sx * .012, 0, .008), IRON))
+
+# bunting strung across the road on two tall poles 16 m apart: a sagging line of cloth pennants in the inn's colours, a lantern on
+# each pole. The poles stand deep (2 m) so uneven verges still hold them
+x = 440; cur = item('Road_bunting', x)
+BSPAN, BTOP = 8.0, 5.2
+for sx in (-1, 1):
+    P(turned('BuntPole', (x + sx * BSPAN, .0, -2.0), (x + sx * BSPAN * .995, .0, BTOP + .3), [(0, .085), (1, .065)], LOGD, seg=7, smooth=False))
+    P(capsnow(.08, (x + sx * BSPAN * .995, 0, BTOP + .32)))
+    P(box('BuntLampArm', (.5, .05, .05), (x + sx * (BSPAN - .25), 0, 3.0), LOGD))
+    P(box('BuntLamp', (.15, .15, .2), (x + sx * (BSPAN - .45), 0, 2.78), FLAME))
+    P(cone('BuntLampCap', .13, .02, .08, (x + sx * (BSPAN - .45), 0, 2.92), IRON, verts=4, rot=(0, 0, math.radians(45))))
+    P(ico('BuntDrift', .45, (x + sx * BSPAN, 0, 0), SNOWS, scale=(1.4, 1.2, .5), sub=1))
+def bsag(t): return BTOP - 1.1 * math.sin(math.pi * t)
+pts = [(x - BSPAN + 2 * BSPAN * k / 24, 0, bsag(k / 24)) for k in range(25)]
+P(tube('BuntLine', pts, .012, IRON, seg=4))
+BCOL = [WOOL1, WOOL2, WOOL3, mat('WoolMustard', 0xD9A53A, .9), ENAM]
+for k in range(30):
+    t = (k + .5) / 30; px = x - BSPAN + 2 * BSPAN * t; pz = bsag(t); dt = 2 * BSPAN / 30 * .42
+    ang = math.atan2(bsag(t + .01) - bsag(t - .01), 2 * BSPAN * .02)
+    P(tri_mesh('Pennant', [(px - dt * math.cos(ang), 0, pz - dt * math.sin(ang)), (px + dt * math.cos(ang), 0, pz + dt * math.sin(ang)), (px + LRNG.uniform(-.03, .03), LRNG.uniform(-.04, .04), pz - .36)], BCOL[k % 5]))
+    P(tri_mesh('PennantB', [(px + dt * math.cos(ang), .003, pz + dt * math.sin(ang)), (px - dt * math.cos(ang), .003, pz - dt * math.sin(ang)), (px, .003, pz - .36)], BCOL[k % 5]))
+
+# the snowplow's blade and beacon (road_traffic.gd fits them to an oncoming wagon): a curved steel moldboard angled across the
+# front, yellow with a black cutting edge, push frame, marker rods; an amber beacon on a roof bar ("Beacon" glows, the game spins a light)
+x = 460; cur = item('Road_plowblade', x)
+PLOWY = mat('PlowYellow', 0xE0A82A, .5)
+for k in range(5):   # the moldboard curls forward toward its top
+    z0, z1 = .1 + k * .14, .1 + (k + 1) * .14; y0, y1 = -.1 * (k / 5) ** 2 * 3, -.1 * ((k + 1) / 5) ** 2 * 3
+    P(tri_mesh('Moldboard', [(x - 1.15, y0, z0), (x + 1.15, y0 + .35, z0), (x + 1.15, y1 + .35, z1), (x - 1.15, y1, z1)], PLOWY))
+    P(tri_mesh('MoldBack', [(x - 1.15, y1 + .01, z1), (x + 1.15, y1 + .36, z1), (x + 1.15, y0 + .36, z0), (x - 1.15, y0 + .01, z0)], mat('PlowBack', 0x6E5A22, .6)))
+P(box('CutEdge', (2.32, .04, .08), (x, .17, .07), BLACK, rot=(0, 0, math.atan2(.35, 2.3))))
+for sx in (-.5, .5): P(box('PushArm', (.08, .7, .08), (x + sx * .8, .6, .4), IRON))
+P(box('PlowFrame', (1.3, .1, .1), (x, .9, .45), IRON))
+for sx in (-1, 1): P(turned('MarkerRod', (x + sx * 1.12, .02 + (.35 if sx > 0 else 0), .7), (x + sx * 1.12, .02 + (.35 if sx > 0 else 0), 1.55), [(0, .01), (1, .01)], ORANGE, seg=4))
+P(ico('BladeSnow', .35, (x - .3, -.35, .25), SNOW, scale=(2.4, .9, .6), sub=1))
+x = 470; cur = item('Road_beacon', x)
+P(box('BeaconBar', (1.2, .08, .05), (x, 0, .03), IRON))
+for sx in (-1, 1):
+    P(turned('Beacon', (x + sx * .45, 0, .05), (x + sx * .45, 0, .2), [(0, .07), (.7, .065), (1, .03)], glow('BeaconAmber', 0xFFA020, 4.0), seg=10))
+
+# a warning triangle on its little folding stand, set out behind the stranded wagon (road_life.gd): red reflective border, a white
+# middle, a red lamp-glow strip so it shows in the headlights
+x = 476; cur = item('Road_triangle', x)
+TRI_R = glow('TriRed', 0xD23A2A, 1.2)
+for k in range(3):
+    a0, a1 = math.radians(90 + k * 120), math.radians(90 + (k + 1) * 120)
+    p0 = (x + .25 * math.cos(a0), 0, .3 + .25 * math.sin(a0)); p1 = (x + .25 * math.cos(a1), 0, .3 + .25 * math.sin(a1))
+    P(turned('TriSide', p0, p1, [(0, .025), (1, .025)], TRI_R, seg=4))
+P(tri_mesh('TriMid', [(x + .17 * math.cos(math.radians(90 + k * 120)), -.005, .3 + .17 * math.sin(math.radians(90 + k * 120))) for k in range(3)], WOOL2))
+P(box('TriFoot', (.4, .05, .02), (x, 0, .02), IRON))
+for sx in (-1, 1): P(box('TriLeg', (.015, .25, .015), (x + sx * .15, .1, .03), IRON, rot=(0, 0, sx * .5)))
+
+# things the people hold (each held at its origin, the long way up +Z): an axe, a jigging rod, a bundle of letters, a mug, a scraper
+x = 480; cur = item('Road_axe', x)
+P(turned('AxeHandle', (x, 0, -.12), (x, 0, .62), [(0, .02), (.5, .017), (1, .02)], mat('Hickory', 0xB48A56, .6), seg=6))
+P(box('AxeHead', (.04, .2, .1), (x, -.06, .6), IRON, bevel=.01))
+P(box('AxeEdge', (.042, .02, .12), (x, -.16, .6), TINM))
+x = 484; cur = item('Road_rod', x)
+P(turned('RodGrip', (x, 0, -.08), (x, 0, .1), [(0, .02), (1, .018)], mat('Cork', 0xB89468, .8), seg=6))
+P(turned('Rod', (x, 0, .1), (x, 0, .6), [(0, .008), (1, .003)], BLACK, seg=4))
+P(torus('Reel', .03, .01, (x + .02, 0, .02), TINM, rot=(0, math.pi / 2, 0), seg=8, ring=3))
+P(box('RodLine', (.002, .002, .55), (x, 0, .32), WOOL2))
+x = 488; cur = item('Road_letters', x)
+P(box('Letters', (.16, .04, .11), (x, 0, .0), WOOL2, bevel=.005))
+P(box('LetterTop', (.15, .01, .1), (x + .01, -.025, .01), mat('Envelope', 0xD9C9A3, .9), rot=(0, .15, 0)))
+P(box('String', (.004, .045, .112), (x, 0, 0), WOOL1))
+x = 492; cur = item('Road_mug', x)
+P(turned('MugH', (x, 0, -.05), (x, 0, .06), [(0, .042), (1, .045)], ENAM, seg=8))
+P(torus('MugHandle', .025, .007, (x + .05, 0, 0), ENAM, rot=(math.pi / 2, 0, 0), seg=8, ring=3))
+P(cone('MugCocoa', .04, .04, .005, (x, 0, .055), mat('CocoaBrown', 0x5A3322, .3), verts=8))
+x = 496; cur = item('Road_mailbag', x)
+P(plump('Bag', (.36, .13, .3), (x, 0, 0), mat('BagCanvas', 0x6E5A3C, .9), crown=.03, bevel=.04))
+P(box('BagFlap', (.37, .14, .14), (x, -.01, .1), mat('BagLeather', 0x4A3020, .7), bevel=.02))
+P(box('BagStrap', (.05, .02, .55), (x, .07, .38), mat('BagLeather', 0x4A3020, .7), rot=(0, .5, 0)))
 
 if PREVIEW:
     for o in TC: o.hide_render = True   # the tower's collider is hidden in the game too

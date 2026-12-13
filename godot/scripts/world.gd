@@ -425,6 +425,8 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			_fail(_peaks_wrong())
 		elif road.get_node("People").check() != "":   # road_people.gd: the skier, the walker and the sledding kids
 			_fail(road.get_node("People").check())
+		elif road.get_node("Life").check() != "":   # road_life.gd: the people at work along the drive, the birds
+			_fail(road.get_node("Life").check())
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:

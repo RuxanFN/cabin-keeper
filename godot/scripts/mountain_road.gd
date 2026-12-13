@@ -82,6 +82,8 @@ func prepare_zone() -> void:
 	var pond := POND.instantiate()
 	var clutter := PROPS_ROAD.instantiate()
 	for kind in props_at:
+		if kind == "brokencar":   # a spot, not a prop: road_life.gd parks the stranded wagon there
+			continue
 		for xf in props_at[kind]:
 			var village: bool = kind.begins_with("v") or (xf.origin.y < VALLEY.y + 9.0 and not kind.begins_with("outcrop"))   # a crag on the fogged slope would float   # down in the valley, under the fog
 			var p: Node3D
@@ -472,6 +474,7 @@ func _scatter_scenery() -> void:
 	add_child(traffic)
 	traffic.setup(self)
 	RoadPeople.add_to(self)   # skiers, dog walkers, the kids' sledding hill (road_people.gd)
+	RoadLife.add_to(self)   # fishers, skaters, the woodcutter, the mail, cocoa, birds, the stranded wagon (road_life.gd)
 	var d := sc.drifts()
 	print_verbose("road scenery: day %d, %d trees, %d birches, clutter %s" % [DriveSeed.day(), spots[1].size() + spots[2].size() + spots[3].size() + spots[4].size() + spots["Tree_young"].size(), birches.size(), clutter.keys().map(func(k): return "%s %d" % [k, clutter[k].size()])])
 	if d:
