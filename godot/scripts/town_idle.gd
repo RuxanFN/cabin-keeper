@@ -1,0 +1,185 @@
+class_name TownIdle
+## Bits of life for the town's people (town_crowd.gd, town_life.gd) wherever they are. Standing about they keep a small
+## routine: look round, rub their hands against the cold, check a watch, hug themselves, stamp their boots; at a shop
+## window they browse and point. Two stood together chat (one talks with their hands, the other listens and nods, now and
+## then both laugh). Walking, standing or sitting, a keeper coming close gets a glance (once, for a few seconds). `say`
+## floats a word over the head in the town's cream pixel font. The caller keeps one `fresh()` Dictionary per body and
+## calls `tick` every physics frame after it has moved the body (the gait owns the arms while walking).
+
+const STAND := ["look", "look", "cold", "watch", "hug", "stamp"]
+const BROWSE := ["browse", "browse", "point", "look"]
+const GLANCE := 6.0        ## m: closer than this the keeper is worth a look
+const CHATTER := ["Cold one tonight.", "Did you see the lake?", "Ha!", "No way.", "Really?", "Mm-hm.", "The cocoa's good.",
+	"More snow tomorrow.", "How's your mother?", "Oh, stop.", "Right?", "I know!"]
+
+
+static func fresh() -> Dictionary:
+	return {"do": "look", "left": randf_range(1.0, 4.0), "t": randf() * 10.0, "hy": 0.0, "hx": 0.0, "look": 0.0,
+		"glance": 0.0, "glen": 1.0, "cd": randf_range(0.0, 3.0), "label": null, "say": 0.0}
+
+
+## `mode`: "walk", "stand", "browse", "sit" or "chat" (with `other`, the body they're talking to).
+static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3D, other: Node3D = null) -> void:
+	s.t += dt
+	s.left -= dt
+	s.cd -= dt
+	s.glance -= dt
+	_label(s, dt)
+	var k := 1.0 - exp(-dt * 6.0)
+	# the head: the keeper if glancing, else the one they talk to, else what the routine says
+	var want_y := 0.0
+	var want_x := 0.0
+	var to_k := Vector3.ZERO
+	if keeper:
+		to_k = b.to_local(keeper.global_position)
+		var near := to_k.length() / maxf(b.scale.y, 0.01) < GLANCE and to_k.z > -0.5
+		if near and s.cd <= 0.0 and s.glance <= 0.0:
+			s.glance = randf_range(1.6, 3.2)
+			s.glen = s.glance
+			s.cd = s.glance + randf_range(6.0, 12.0)
+	if mode != "walk" and mode != "sit":
+		if s.left <= 0.0:
+			_pick(s, mode, other)
+	if s.glance > 0.0 and keeper:
+		want_y = clampf(atan2(to_k.x, to_k.z), -1.1, 1.1)
+		want_x = clampf(-atan2(to_k.y + 0.1, Vector2(to_k.x, to_k.z).length()), -0.3, 0.3)
+		want_x += 0.25 * sin(clampf((s.glen - s.glance) / 0.7, 0.0, 1.0) * PI)   # a small nod as they look up
+	elif other and is_instance_valid(other):
+		var to_o := b.to_local(other.global_position)
+		want_y = clampf(atan2(to_o.x, to_o.z), -1.0, 1.0)
+	elif mode == "walk":
+		want_y = 0.0
+	else:
+		if s.t - s.look > 2.5 and randf() < dt * 0.6:
+			s.look = s.t
+			s.ly = randf_range(-0.8, 0.8)
+		want_y = s.get("ly", 0.0)
+		if s.do == "browse":
+			want_y = 0.35 * sin(s.t * 0.4)
+			want_x = 0.15
+	if s.do == "watch" and s.left > 0.6 and mode != "walk":
+		want_y = 0.35
+		want_x = 0.5
+	s.hy = lerpf(s.hy, want_y, 1.0 - exp(-dt * 4.0))
+	s.hx = lerpf(s.hx, want_x, 1.0 - exp(-dt * 4.0))
+	b.head.rotation.y = s.hy   # over the gait's small head bob while walking (it isn't set while getting up off a bench)
+	b.head.rotation.x = s.hx
+	if mode == "walk":
+		return
+	if mode == "sit":
+		return
+	# arms and legs: the routine's pose, eased in
+	var rest := [Vector3(0, 0, 0.07), Vector3(0, 0, -0.07), Vector3(-0.15, 0, 0), Vector3(-0.15, 0, 0)]
+	var p := rest.duplicate()
+	var t: float = s.t
+	var lean := 0.0
+	match s.do:
+		"cold":
+			var rub := sin(t * 10.0) * 0.035
+			p = _hands(b, Vector3(0.03 + rub, 1.07, 0.27), Vector3(-0.03 + rub, 1.06, 0.27))
+			lean = 0.06
+		"hug":
+			p = _hands(b, Vector3(-0.11, 1.1, 0.24), Vector3(0.11, 1.12, 0.23))
+			b.torso.rotation.z += sin(t * 18.0) * 0.006   # a shiver
+		"watch":
+			if s.left > 0.6:
+				var w := _hands(b, Vector3(0.02, 1.2, 0.33), Vector3(-0.05, 1.12, 0.3))
+				p[0] = w[0]
+				p[2] = w[2]
+		"point":
+			if s.left > 1.0:
+				p[1] = Vector3(-1.25, 0.0, -0.12)
+				p[3] = Vector3(-0.2, 0, 0)
+		"browse":
+			lean = 0.07
+		"stamp":
+			var st := maxf(0.0, sin(t * 7.0))
+			var i := 0 if sin(t * 3.5) > 0.0 else 1
+			b.legs[i].rotation.x = -0.4 * st
+			b.knees[i].rotation.x = 0.03 + 0.8 * st
+			b.legs[1 - i].rotation.x = lerpf(b.legs[1 - i].rotation.x, 0.0, k)
+			b.knees[1 - i].rotation.x = lerpf(b.knees[1 - i].rotation.x, 0.03, k)
+			p[0] = Vector3(0, 0, 0.2)
+			p[1] = Vector3(0, 0, -0.2)
+		"talk":
+			p[0] = Vector3(-0.25 - 0.15 * sin(t * 3.1), 0, 0.12)
+			p[1] = Vector3(-0.25 - 0.15 * sin(t * 2.3 + 1.0), 0, -0.12)
+			p[2] = Vector3(-1.1 + 0.3 * sin(t * 4.2), 0.2 * sin(t * 2.7), 0)
+			p[3] = Vector3(-1.0 + 0.3 * sin(t * 3.6 + 0.8), -0.2 * sin(t * 2.2), 0)
+			b.head.rotation.x += 0.05 * sin(t * 5.0)
+		"listen":
+			b.head.rotation.x += 0.1 * maxf(0.0, sin(t * 2.2)) * float(fmod(t, 6.0) < 2.0)   # a nod now and then
+		"laugh":
+			lean = -0.06 + 0.04 * absf(sin(t * 13.0))
+			b.head.rotation.x -= 0.15
+			p[2] = Vector3(-0.6, 0, 0)
+			p[3] = Vector3(-0.6, 0, 0)
+	b.torso.rotation.x = lerpf(b.torso.rotation.x, lean, k)
+	b.set_meta("idle_do", s.do)
+	if s.do != "stamp":
+		for i in 2:
+			b.legs[i].rotation.x = lerpf(b.legs[i].rotation.x, 0.0, k)
+			b.knees[i].rotation.x = lerpf(b.knees[i].rotation.x, 0.03, k)
+	for i in 2:
+		b.arms[i].rotation = b.arms[i].rotation.lerp(p[i], k)
+		b.elbows[i].rotation = b.elbows[i].rotation.lerp(p[2 + i], k)
+	if b.mouth:
+		var talking: bool = s.do == "talk" or s.say > 0.0
+		b.mouth.visible = talking
+		for m in b.smile:
+			m.visible = not talking
+		if talking:
+			b.mouth.scale = Vector3(0.85, 0.3 + 0.8 * absf(sin(t * 16.0 + sin(t * 4.3) * 2.0)), 0.4)
+
+
+static func _pick(s: Dictionary, mode: String, other: Node3D) -> void:
+	if mode == "chat":
+		var theirs: String = other.get_meta("idle_do", "") if other else ""
+		s.do = "listen" if theirs == "talk" else ("laugh" if theirs == "laugh" or randf() < 0.12 else ("talk" if randf() < 0.55 else "listen"))
+		s.left = randf_range(2.5, 5.0) if s.do != "laugh" else 1.6
+	else:
+		s.do = (BROWSE if mode == "browse" else STAND).pick_random()
+		s.left = randf_range(4.0, 9.0) if s.do != "stamp" else 1.8
+
+
+## The arm and elbow rotations that put the left hand on `l` and the right on `r` (body-local, metres up from the feet,
+## +z in front): reach_arm works them out, and the arms are put back so the caller can ease into them.
+static func _hands(b: Guest, l: Vector3, r: Vector3) -> Array:
+	var out := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	for i in 2:
+		var a0: Vector3 = b.arms[i].rotation
+		var e0: Vector3 = b.elbows[i].rotation
+		b.reach_arm(i, b.global_transform * (l if i == 0 else r))
+		out[i] = b.arms[i].rotation
+		out[2 + i] = b.elbows[i].rotation
+		b.arms[i].rotation = a0
+		b.elbows[i].rotation = e0
+	return out
+
+
+## A word over the head for `secs` seconds (the crowd's hello, a chat line).
+static func say(b: Guest, s: Dictionary, text: String, secs := 2.2) -> void:
+	if s.label and is_instance_valid(s.label):
+		s.label.queue_free()
+	var l := Label3D.new()
+	l.text = text
+	l.font = load(UiStyle.PIXEL)
+	l.font_size = 40
+	l.pixel_size = 0.004
+	l.modulate = UiStyle.CREAM
+	l.outline_size = 10
+	l.outline_modulate = Color(0.1, 0.06, 0.04, 0.7)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.position.y = 2.0
+	b.add_child(l)
+	s.label = l
+	s.say = secs
+
+
+static func _label(s: Dictionary, dt: float) -> void:
+	if s.say <= 0.0:
+		return
+	s.say -= dt
+	if s.say <= 0.0 and s.label and is_instance_valid(s.label):
+		s.label.queue_free()
+		s.label = null

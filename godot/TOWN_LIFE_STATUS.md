@@ -18,6 +18,7 @@ merges or changes hands.
 | 3 | Regulars on timetables, near and far | Opus | `claude/town-life-3-regulars` | #225 | merged |
 | 4 | Talking and getting to know them | Sonnet | `claude/town-life-4-talk` | #226 | merged |
 | 5 | Background crowd | Sonnet | `claude/town-life-5-crowd` | #228 | merged |
+| 6 | Sidewalks, idle routines, pairs and chats, keeper reactions (Kevin 2026-12-13) | Opus | `claude/npc-ai-town-2e373d` | (this PR) | open |
 
 ## Done (2026-12-12)
 All five PRs are merged into `main`. Left for later, from the PRs' deferred minors: crowd walkers can pass through

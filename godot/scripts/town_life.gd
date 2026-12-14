@@ -41,7 +41,7 @@ func meet(key: String) -> int:
 # time-lapse, `hold`), it is put back where the timetable says, out of view: freed and spawned again, never sprinting.
 # Clerks join once their shop shuts: TownClerk walks them out and hands the body over (`adopt`), and they walk home.
 
-const CAP := 20            ## live bodies in town: regulars, clerks, the crowd (which gives way first)
+const CAP := 26            ## live bodies in town: regulars, clerks, the crowd (which gives way first)
 const SPAWN := 60.0
 const FREE := 75.0
 const HIDE := 40.0         ## nobody appears or goes in the keeper's view within this
@@ -253,7 +253,7 @@ func _spawn(key: String, w: Dictionary) -> void:
 		u.used.connect(func(_p): talk(key))
 		b.add_child(u)
 	var P: Dictionary = TownPlaces.PLACES[w.place]
-	_st[key] = {"to": w.place, "arrived": true, "sit_k": -1.0, "yaw": P.yaw}
+	_st[key] = {"to": w.place, "arrived": true, "sit_k": -1.0, "yaw": P.yaw, "idle": TownIdle.fresh()}
 	if w.walking:
 		var p := walk_path(w.from, w.to)
 		var a: Array = _at(p, _length(p) * w.t)
@@ -333,7 +333,7 @@ func adopt(key: String, b: Guest) -> void:
 	held.erase(key)
 	bodies[key] = b
 	b.add_to_group("walkers")
-	_st[key] = {"to": "", "arrived": true, "sit_k": -1.0, "yaw": b.rotation.y}
+	_st[key] = {"to": "", "arrived": true, "sit_k": -1.0, "yaw": b.rotation.y, "idle": TownIdle.fresh()}
 
 
 ## Off to `place` on the navmesh, standing up first if sitting.
@@ -375,6 +375,8 @@ func _physics_process(dt: float) -> void:
 			else:
 				st.erase("leave")
 				b.position.y = _ground(b)
+			_hello(key, b, st, keeper)
+			TownIdle.tick(b, st.idle, dt, "walk", keeper)
 		elif st.sit_k >= 0.0 and st.sit_k < 1.0:   # sitting down: back onto the seat as the knees bend
 			st.sit_k = minf(1.0, st.sit_k + dt / 0.8)
 			var k: float = st.sit_k * st.sit_k * (3.0 - 2.0 * st.sit_k)
@@ -386,7 +388,24 @@ func _physics_process(dt: float) -> void:
 			b.rotation.y += b._ang_diff(st.yaw, b.rotation.y) * minf(1.0, dt * 3.0)
 			var t := Time.get_ticks_msec() * 0.001 + float(key.hash() % 100)
 			b.torso.rotation.z = sin(t * 0.9) * 0.025
-			b.torso.rotation.x = sin(t * 0.45) * 0.015
+			_hello(key, b, st, keeper)
+			TownIdle.tick(b, st.idle, dt, "browse" if String(st.to).ends_with("_door_out") else "stand", keeper)
+		elif st.sit_k >= 1.0:
+			_hello(key, b, st, keeper)
+			TownIdle.tick(b, st.idle, dt, "sit", keeper)
+
+
+## A regular the keeper has met says hello unasked as he comes close (once until he's gone off again).
+const HELLOS := ["Evening!", "Hey there!", "Oh, hello again.", "Evening, neighbour.", "Nice to see you."]
+func _hello(key: String, b: Guest, st: Dictionary, keeper: Node3D) -> void:
+	if keeper == null or int(GameState.g.townMet.get(key, 0)) == 0:
+		return
+	var tk := b.to_local(keeper.global_position)
+	if tk.length() > 15.0:
+		st.hi = false
+	elif tk.length() < 3.5 and tk.z > 0.3 and not st.get("hi", false):
+		st.hi = true
+		TownIdle.say(b, st.idle, HELLOS.pick_random(), 2.2)
 
 
 func _arrive(key: String) -> void:
