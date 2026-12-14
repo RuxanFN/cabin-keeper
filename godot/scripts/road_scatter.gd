@@ -194,7 +194,10 @@ func trees() -> Dictionary:
 	noise.fractal_octaves = 2
 	var spots := {1: [], 2: [], 3: [], 4: [], "Tree_young": [], "birch": []}
 	var count := [0]   # (a lambda copies plain ints)
+	var towers: Array = road.props_at.get("tower", [])
 	var add := func(kind, xf: Transform3D, r: float):
+		if LookoutTower.cut(towers, road.town_at, xf.origin):   # the tower's line of sight to the town stays open
+			return
 		spots[kind].append(xf)
 		_take(xf.origin.x, xf.origin.z, r)
 		count[0] += 1

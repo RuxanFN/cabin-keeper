@@ -1357,6 +1357,123 @@ for name, sp in SPURS.items():
             e_ = prop_at(kind, float(g[0]), float(g[1]), tuple(-d * fc))
             if e_ is None: print('SPUR PROP SKIPPED', name, k_, kind, deg, lane_near(float(g[0]), float(g[1]))[0])
             elif name == 'pass': PASS_PROPS.append(e_.name)
+# the lookout tower (build_roadside.py Road_tower; Kevin 2026-12-13: on the high pass, a clear view of the town): beside the
+# saddle's turnaround. Tried every 8 degrees within 80 of the town's bearing at 15-32 m out: the spot clear
+# of the pass road and the summit's props with the levellest ground under the legs wins. Its binoculars (the model's -X) face
+# the town's middle, so the stair faces away; it stands on the lowest ground under its legs (they run 2.5 m below its pad).
+# mountain_road.gd keeps the pines out of its line of sight to the town (LookoutTower.cut)
+_town_mid = TE + 45 * T[-1] - 27 * np.array([-T[-1, 1], T[-1, 0]])
+_sc = min((c for c, _h in spur_pads(SPURS['pass'])), key=lambda c: np.linalg.norm(c - SPURS['pass']['C'][-1, :2]))   # the saddle's turnaround, at the road's end
+_dt = (_town_mid - _sc) / np.linalg.norm(_town_mid - _sc)
+_props = [(o.location.x, -o.location.y) for o in bpy.data.objects if o.name in PASS_PROPS]
+_best = None
+for _deg in range(-80, 81, 8):
+    for _r in (15.0, 18.0, 21.0, 24.0, 28.0, 32.0):
+        _a = math.radians(_deg); _d = np.array((_dt[0] * math.cos(_a) - _dt[1] * math.sin(_a), _dt[0] * math.sin(_a) + _dt[1] * math.cos(_a)))
+        _g = _sc + _d * _r
+        _foot = [(_g[0] + dx, _g[1] + dz) for dx in (-4, 0, 4) for dz in (-4, 0, 4)]
+        if min(spur_near(x_, z_)[0] for x_, z_ in _foot) < 4.5 or any(math.hypot(_g[0] - px, _g[1] - pz) < 11 for px, pz in _props): continue
+        _hs = [height_at(x_, z_)[0] for x_, z_ in _foot]
+        _cost = max(_hs) - min(_hs) + abs(_deg) * .01
+        if _best is None or _cost < _best[0]: _best = (_cost, _g, min(_hs), _deg, _r)
+print('pass tower', _best)
+e_ = prop_at('tower', float(_best[1][0]), float(_best[1][1]), (float(_dt[1]), float(-_dt[0])), _best[2] - .05)
+PASS_PROPS.append(e_.name)
+# the trail to it (Kevin 2026-12-13: "add a path for the tower"): a boot-packed footpath from the turnaround's edge to the foot of
+# its stair, bowing a little so it never runs dead straight, a shallow trough in the snow with a soft lip each side, wooden
+# marker stakes with red tips every few metres, a lantern post halfway and one at the stair. Looks only: you walk on the ground.
+bpy.context.view_layer.update()
+_sf = e_.matrix_world @ Vector((-3.8, -6.0, 0)); _foot = np.array((_sf.x, -_sf.y))   # just off the bottom landing (tower-local)
+_p0 = _sc + (_foot - _sc) / np.linalg.norm(_foot - _sc) * (PAD_R - .5)
+_side = np.array((-(_foot - _p0)[1], (_foot - _p0)[0])) / np.linalg.norm(_foot - _p0)
+_mid = (_p0 + _foot) / 2 + _side * min(4.0, np.linalg.norm(_foot - _p0) * .15)
+_n = max(8, int(np.linalg.norm(_foot - _p0) / .5))
+_pts = [(1 - t) ** 2 * _p0 + 2 * (1 - t) * t * _mid + t * t * _foot for t in np.linspace(0, 1, _n)]
+TRAIL = mat('TrailSnow', 0xAEB8C6, .95)   # boot-packed: greyer than the powder either side
+_tv, _tf = [], []
+_prof = [(-1.05, -.02), (-.8, .07), (-.5, .03), (0, .015), (.5, .03), (.8, .07), (1.05, -.02)]   # lip, trough, lip
+for k, p in enumerate(_pts):
+    tg = _pts[min(k + 1, _n - 1)] - _pts[max(k - 1, 0)]; tg = tg / np.linalg.norm(tg); nn = np.array((-tg[1], tg[0]))
+    wob = .12 * math.sin(k * .7) + .08 * math.sin(k * 1.9)   # the width breathes: trodden by boots, not drawn with a ruler
+    for lx, ly in _prof:
+        q = p + nn * (lx * (1 + wob * (1 if lx > 0 else -1)))
+        _tv.append(B(q[0], q[1], height_at(q[0], q[1])[0] + ly + .03))
+for k in range(_n - 1):
+    for j in range(len(_prof) - 1):
+        a = k * len(_prof) + j; _tf.append((a, a + 1, a + len(_prof) + 1, a + len(_prof)))
+_to = mesh_of('Look_towertrail', _tv, _tf, TRAIL)
+for p_ in _to.data.polygons:
+    if p_.normal.z < 0: p_.flip()
+objs.append(_to)
+_kv, _kf = [], []; _kr = random.Random(41)
+for k in range(3, _n - 4, 9):   # marker stakes, alternating sides, each leaning its own way
+    p = _pts[k]; tg = _pts[k + 1] - _pts[k - 1]; tg = tg / np.linalg.norm(tg); nn = np.array((-tg[1], tg[0]))
+    q = p + nn * (1.35 if (k // 9) % 2 else -1.35); h = height_at(q[0], q[1])[0]
+    lean = Vector((_kr.uniform(-.08, .08), _kr.uniform(-.08, .08), 1)).normalized()
+    for (z0, z1, m_) in ((-.3, .95, 0), (.95, 1.25, 1)):
+        n0 = len(_kv); r = .045
+        for zz in (z0, z1):
+            c = Vector(B(q[0], q[1], h)) + lean * zz
+            for a_ in range(4):
+                _kv.append(tuple(c + Vector((math.cos(a_ * math.pi / 2 + .4) * r, math.sin(a_ * math.pi / 2 + .4) * r, 0))))
+        for a_ in range(4):
+            _kf.append((n0 + a_, n0 + (a_ + 1) % 4, n0 + 4 + (a_ + 1) % 4, n0 + 4 + a_, m_))
+        _kf.append((n0 + 4, n0 + 5, n0 + 6, n0 + 7, m_))
+_stk = mesh_of('Look_trailstakes', _kv, [f_[:4] for f_ in _kf], LOGWD)
+_stk.data.materials.append(RED)
+for p_, f_ in zip(_stk.data.polygons, _kf): p_.material_index = f_[4]
+objs.append(_stk)
+for t, off in ((.5, 1.6), (1.0, 1.7)):   # lantern posts: halfway up, and at the stair
+    k = min(_n - 1, int(t * (_n - 1))); p = _pts[k]; tg = _pts[min(k + 1, _n - 1)] - _pts[max(k - 1, 0)]; tg = tg / np.linalg.norm(tg)
+    nn = np.array((-tg[1], tg[0])); q = p + nn * off
+    e2 = prop_at('lantern', float(q[0]), float(q[1]), (float(-nn[0]), float(-nn[1])))
+    if e2: PASS_PROPS.append(e2.name)
+# life along the drive (Kevin 2026-12-13: "fill the drive up with life"; build_roadside.py's life props, road_life.gd's people).
+# The cabins' stretch: mailboxes on the bank where the carrier stops, a woodcutter's yard by the fourth cabin, bird feeders in two
+# yards and by the lookout's benches, a hot cocoa stand on the lookout's pull-out, bunting across the road where the cabins begin,
+# lanterns along the cabins' verges. Up the pass: a cocoa stand at the second pull-out, a feeder by the hut, lanterns on the
+# switchbacks' outside, and a wagon broken down at the first pull-out with its driver waving.
+def _side(s, lat): i = int(s); g = C[i, :2] + R[i] * lat; return float(g[0]), float(g[1]), i
+x_, z_, i_ = _side(474, wR(474) + .9); prop_at('mailboxes', x_, z_, tuple(-R[i_]), C[i_, 2] - .05)
+x_, z_, i_ = _side(546, -7.9); prop_at('chop', x_, z_, tuple(R[i_]))
+for s_, lat in ((484, 8.6), (527, 8.0)):
+    x_, z_, i_ = _side(s_, lat); prop_at('feeder', x_, z_, tuple(-R[i_] * np.sign(lat)))
+x_, z_, i_ = _side(139.5, -(wL(139.5) - .3)); prop_at('feeder', x_, z_, tuple(R[i_]), C[i_, 2] - .05)
+x_, z_, i_ = _side(125, -(wL(125) - 1.4)); prop_at('cocoa', x_, z_, tuple(R[i_]), C[i_, 2] - .02)
+_bunt = []
+for s_ in list(range(458, 478)) + list(range(395, 412)):   # bunting: where both poles stand on ground near the road's height
+    if any(abs(s_ - cs) < 7 for cs, _l, _k in CABINS) or abs(s_ - 474) < 4: continue
+    i = int(s_); hs = [height_at(*(C[i, :2] + R[i] * sd * 8.0))[0] - C[i, 2] for sd in (-1, 1)]
+    if all(-1.7 < h < 1.2 for h in hs): _bunt.append((max(abs(h) for h in hs), s_))
+for _far in (True, False):   # one where the cabins begin, one past the shrine (the first spot clear of side roads' mouths)
+    for _cost, s_ in sorted(b for b in _bunt if (b[1] > 450) == _far):
+        i = int(s_)
+        if prop_at('bunting', float(C[i, 0]), float(C[i, 1]), tuple(T[i]), C[i, 2] - .05): print('bunting at', s_, round(_cost, 2)); break
+for k, s_ in enumerate(range(452, 562, 21)):   # lanterns on the cabins' verges, alternating sides
+    sd = 1 if k % 2 else -1
+    if any(abs(s_ - cs) < 5 for cs, _l, _k in CABINS) or abs(s_ - 474) < 5 or abs(s_ - 546) < 6: continue
+    x_, z_, i_ = _side(s_, sd * ((wR(s_) if sd > 0 else wL(s_)) + .7)); prop_at('lantern', x_, z_, tuple(-R[i_] * sd), C[i_, 2] - .05)
+_ps = SPURS['pass']
+for (name_, k_), extra in ((('pass', 2), [('cocoa', 40, 11.8, 1)]), (('pass', 0), [('feeder', -28, 12.0, 1)])):
+    c, hp = spur_pads(_ps)[k_]; into = pad_into(_ps, k_)
+    for kind, deg, r, fc in extra:
+        a = math.radians(deg); d = np.array((into[0] * math.cos(a) - into[1] * math.sin(a), into[0] * math.sin(a) + into[1] * math.cos(a)))
+        g = c + d * r; e_ = prop_at(kind, float(g[0]), float(g[1]), tuple(-d * fc))
+        if e_ is None: print('PASS LIFE SKIPPED', kind)
+        else: PASS_PROPS.append(e_.name)
+c, hp = spur_pads(_ps)[1]; into = pad_into(_ps, 1)   # the broken-down wagon: on the first pull-out's far side, nose along the road
+_along = np.array((-into[1], into[0])); _bc = c + into * 2.6 + _along * 1.5
+e_ = empty('PropAt_brokencar_0', B(float(_bc[0]), float(_bc[1]), hp)); e_.rotation_euler = (0, 0, math.atan2(_along[0], _along[1])); PASS_PROPS.append(e_.name)
+_pp_ = [(o.location.x, -o.location.y) for o in bpy.data.objects if o.name in PASS_PROPS]
+_last = -99.0
+for j in range(20, len(_ps['C']) - 30, 6):   # lanterns on the pass's outer verges, about every 45 m, clear of its pads and props
+    if _ps['S'][j] - _last < 45: continue
+    for sd in (1, -1):
+        g = _ps['C'][j, :2] + _ps['R'][j] * sd * (_ps['W'](_ps['S'][j]) + 4.8); x_, z_ = float(g[0]), float(g[1])
+        if spur_near(x_, z_)[0] < 4.55 or any(math.hypot(x_ - px, z_ - pz) < 6 for px, pz in _pp_): continue
+        if abs(height_at(x_, z_)[0] - _ps['C'][j, 2]) > 1.2: continue
+        e_ = prop_at('lantern', x_, z_, tuple(-_ps['R'][j] * sd))
+        if e_: PASS_PROPS.append(e_.name); _last = _ps['S'][j]; break
 for s in (LEN - 22, LEN - 6):
     road_prop('lamp', s, -4.3, lambda i: -R[i], dz=-.04)
 # street lamps along the whole road, every 24 m (lamp.gd lights them at dusk), 1.5 m past the asphalt's edge with the arm
@@ -1433,6 +1550,52 @@ vprop('vsauna', sauna[0], sauna[1], yaw(sface, -8), 2.3)
 for a, k_, t in ((140, 'vdriftlog', 70), (34, 'vdriftlog', -80), (212, 'vdriftlog', 95), (160, 'vxsledhay', 140)):   # the shore round the lake
     p = polar(a, lake_r(math.radians(a)) + (5.5 if k_ == 'vxsledhay' else 3.4)); f = (-math.sin(math.radians(a)), -math.cos(math.radians(a)))
     vprop(k_, p[0], p[1], yaw(f, t), 2.4 if k_ == 'vdriftlog' else .9)
+# out on the lake, in view of the lookout (road_life.gd puts the people there): a rink swept clear for skating, two ice-fishing spots
+_u = C[136, :2] - np.array(BASIN); _u = _u / np.linalg.norm(_u)
+def _rot(v, deg): a = math.radians(deg); return np.array((v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a)))
+_LAKE_LIFE = (('vrink', 25, 7.5, 6.8, 90), ('vicefish', -40, 12.5, 2.7, 160), ('vicefish', -78, 14.0, 2.7, -150))
+for kind, deg, r, rr, turn in _LAKE_LIFE:
+    g = np.array(BASIN) + _rot(_u, deg) * r; a = math.atan2(g[0] - BASIN[0], g[1] - BASIN[1])
+    print('lake life', kind, 'margin to shore', round(lake_r(a) - r - rr, 1))
+    vprop(kind, float(g[0]), float(g[1]), tuple(_rot(_u, turn)), rr, y=FLOOR + .078)
+# the bay below the lookout froze over (the rest of the lake stays open water): a sheet of snow-dusted ice from the shore out round
+# the rink and the fishing spots, its open edge ragged, a few snow streaks blown across it. Hazed with the vista.
+_bay = []
+for kind, deg, r, rr, turn in _LAKE_LIFE:
+    g = np.array(BASIN) + _rot(_u, deg) * r
+    _bay += [tuple(g + np.array((math.cos(k / 12 * math.tau), math.sin(k / 12 * math.tau))) * (rr + 3.0)) for k in range(12)]
+for k in range(-6, 7):   # tie it to the shore along the bay
+    a = math.atan2(*(_rot(_u, -25 + k * 12))); _bay.append(polar(math.degrees(a), lake_r(a) + 1.0))
+def _hull(pts):
+    pts = sorted(set(pts)); lo, hi = [], []
+    cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    for p in pts:
+        while len(lo) >= 2 and cr(lo[-2], lo[-1], p) <= 0: lo.pop()
+        lo.append(p)
+    for p in reversed(pts):
+        while len(hi) >= 2 and cr(hi[-2], hi[-1], p) <= 0: hi.pop()
+        hi.append(p)
+    return lo[:-1] + hi[:-1]
+_h = _hull(_bay); _rim = []; _brng = random.Random(53)
+for k in range(len(_h)):   # subdivide each hull edge and jag it: the open water's edge, never ruled straight
+    a, b = np.array(_h[k]), np.array(_h[(k + 1) % len(_h)]); n_ = max(2, int(np.linalg.norm(b - a) / 1.2))
+    nrm = np.array((b[1] - a[1], a[0] - b[0])) / max(np.linalg.norm(b - a), 1e-6)
+    for j in range(n_):
+        p = a + (b - a) * j / n_; _rim.append(p + nrm * (_brng.uniform(-.5, .7) + .4 * math.sin(j * 1.7 + k)))
+_cx = np.mean(_rim, axis=0)
+bv = [B(_cx[0], _cx[1], FLOOR + .076)] + [B(p[0], p[1], FLOOR + .076) for p in _rim]
+bf = [(0, 1 + k, 1 + (k + 1) % len(_rim)) for k in range(len(_rim))]
+vista.append(face_up(mesh_of('Vista_bayice', bv, bf, mat('BayIce', 0xC4D6E6, .35))))
+sv2, sf2 = [], []
+for k in range(14):   # snow streaks blown across the ice, and a soft lip of slush along the open edge
+    c = _rim[_brng.randrange(len(_rim))] * .45 + _cx * .55 + np.array((_brng.uniform(-6, 6), _brng.uniform(-6, 6)))
+    ang = _brng.uniform(0, math.pi); L_, W_ = _brng.uniform(3, 7), _brng.uniform(.4, .9); d_ = np.array((math.cos(ang), math.sin(ang))); n2 = np.array((-d_[1], d_[0]))
+    n0 = len(sv2)
+    for t in (-1, -.5, 0, .5, 1):
+        w = W_ * (1 - t * t) + .05
+        for sd in (-1, 1): q = c + d_ * L_ * t + n2 * w * sd; sv2.append(B(q[0], q[1], FLOOR + .082))
+    for t in range(4): sf2.append((n0 + t * 2, n0 + t * 2 + 1, n0 + t * 2 + 3, n0 + t * 2 + 2))
+vista.append(face_up(mesh_of('Vista_baysnow', sv2, sf2, mat('BaySnow', 0xE6ECF3, .9))))
 # more reeds and half-buried stones in clumps where the shore bends, so the ice meets the land with something growing through it
 srng = random.Random(41)
 for a0, n in ((70, 3), (98, 3), (128, 4), (150, 3), (18, 4), (350, 3), (185, 3)):
