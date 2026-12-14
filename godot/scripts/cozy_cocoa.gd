@@ -156,6 +156,7 @@ func draw_pour(dt: float, PP: Dictionary, pouring: bool, t: float) -> void:
 		_mug_back(MX, TOP, BOT, true)
 		store_base()
 	begin()
+	splash = COCOA[3]   # a hit in the mug splashes cocoa
 	var lvl := func(f: float) -> float: return IN_BOT - clampf(f, 0.0, 1.06) * (IN_BOT - IN_TOP)
 	var fill: float = PP.fill
 	var tilt: float = PP.tilt
@@ -284,6 +285,7 @@ func draw_drop(dt: float, D: Dictionary, live: bool, mug: float, t: float) -> vo
 		rect(11, 151, 202, 2, P.bark)
 		store_base()
 	begin()
+	splash = COCOA[3]   # a hit in the mug splashes cocoa
 	var mx := mug * 2.0
 	var top := 100.0
 	var bot := 144.0

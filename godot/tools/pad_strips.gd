@@ -1,0 +1,123 @@
+extends SceneTree
+## Frame strips of the repainted pads (CozyPad): runs each pad at 60 fps through a short scripted moment (a hit, a new star,
+## a pour, a plop) and saves every few frames side by side, 2x, as screenshots/pads/strip_<pad>.png. Pixels only (what
+## `present` adds on screen, the pop and hit-stop, is not in it). Runs headless:
+## godot_console --headless --path godot --script tools/pad_strips.gd [-- stir fish pour drop dough oven season]
+
+const OUT := "res://screenshots/pads/"
+const DT := 1.0 / 60.0
+const COLS := 6
+
+
+func _initialize() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	var want := OS.get_cmdline_user_args()
+	for k in ["stir", "fish", "pour", "drop", "dough", "oven", "season"]:
+		if want.is_empty() or k in want:
+			call("_" + k)
+	quit()
+
+
+## Runs `frames` frames of `step` (frame index, t) and keeps the frames in `keep`.
+func _strip(name: String, pad: CozyPad, frames: int, keep: Array, step: Callable) -> void:
+	var shots: Array[Image] = []
+	for i in frames:
+		step.call(i, i * DT)
+		if i in keep:
+			shots.append(pad.img.duplicate())
+	var rows := ceili(shots.size() / float(COLS))
+	var sheet := Image.create(COLS * (CozyPad.W + 4), rows * (CozyPad.H + 4), false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(0.12, 0.1, 0.12))
+	for j in shots.size():
+		sheet.blend_rect(shots[j], Rect2i(0, 0, CozyPad.W, CozyPad.H), Vector2i((j % COLS) * (CozyPad.W + 4), (j / COLS) * (CozyPad.H + 4)))
+	sheet.resize(sheet.get_width() * 2, sheet.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	sheet.save_png(OUT + "strip_" + name + ".png")
+	print("saved strip_", name, " (", shots.size(), " frames)")
+
+
+static func _every(a: int, b: int, s: int) -> Array:
+	return range(a, b, s)
+
+
+func _stir() -> void:
+	var pad := CozyStir.new()
+	var S := {"cx": 20.0, "cy": 0.0, "w": 1.3, "spin": 0.0, "by_key": false}
+	_strip("stir", pad, 72, [0, 6, 12, 18, 21, 24, 27, 30, 34, 38, 44, 50, 54, 57, 60, 64, 68, 71], func(i: int, t: float) -> void:
+		S.spin = t * 3.0
+		S.cx = cos(S.spin) * 20.0
+		S.cy = sin(S.spin) * 20.0
+		if i == 20:
+			pad.burst(112, 90, "perfect")
+		pad.draw(DT, S, Vector2(0.9, 1.7), false, Color("c9792e"), 1 if i < 52 else 2, 3.0 + t, ["potato", "carrot", "onion"]))
+
+
+func _season() -> void:
+	var pad := CozySeason.new()
+	_strip("season", pad, 60, _every(0, 60, 4), func(i: int, t: float) -> void:
+		if i == 18:
+			pad.burst(100, 80, "good")
+		pad.draw_season(DT, {}, Color("c9792e"), 0 if i < 18 else 1, 0.4 + t * 0.4, 3.0 + t, ["potato", "carrot", "onion"]))
+
+
+func _fish() -> void:
+	var pad := CozyFish.new()
+	var F := {"fx": 50.0, "fy": 36.0, "cx": 46.0, "cy": 40.0, "vx": 1.0, "run": 0.0, "tension": 0.5, "prog": 0.3, "fish": "trout"}
+	_strip("fish", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
+		F.fx = 50.0 + sin(t * 2.0) * 14.0
+		F.vx = 1.0 if cos(t * 2.0) > 0.0 else -1.0
+		F.run = 0.5 if i > 40 else 0.0
+		F.tension = 0.5 + (0.45 if i > 50 else 0.0)
+		F.prog = 0.3 + t * 0.2
+		if i == 30:
+			pad.burst(104, 74, "perfect")
+		pad.draw(DT, F, Vector2(0.22, 0.76), 2.0 + t))
+
+
+func _pour() -> void:
+	var pad := CozyCocoa.new()
+	var PP := {"fill": 0.3, "tilt": 0.2, "g": Vector2(0.8, 1.0), "p": Vector2(0.9, 0.95)}
+	_strip("pour", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
+		PP.tilt = minf(0.8, 0.2 + t * 1.2)
+		PP.fill = 0.3 + t * 0.5
+		if i == 60:
+			pad.burst(124, 100, "perfect")
+		pad.draw_pour(DT, PP, i < 60, 2.0 + t))
+
+
+func _drop() -> void:
+	var pad := CozyCocoa.new()
+	var D := {"t": 0.0, "hx": 56.0, "left": 2, "fall": [], "in_mug": [], "gold": true, "sd": 0.0, "wob": false}
+	var m := {"x": 56.0, "y": 12.0, "vy": 0.0, "vx": 0.0, "gold": false, "done": false, "in": false, "off": 0.0}
+	_strip("drop", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
+		if i == 6:
+			D.left = 1
+			D.fall.append(m)
+		if not m.done and D.fall.size() > 0:
+			m.vy += 260.0 * DT
+			m.y += m.vy * DT
+			if m.y >= 49.0:
+				m.done = true
+				m["in"] = true
+				D.in_mug.append(m)
+				pad.burst(m.x * 2.0, 98, "good")
+		pad.draw_drop(DT, D, true, 56.0, 2.0 + t))
+
+
+func _dough() -> void:
+	var pad := CozyCookie.new()
+	var D := {"phase": "scoop", "kinds": ["choc"], "sel": 0, "t": 0.0, "placed": [], "sd": 0.0, "sel_x": 0.0, "done": false}
+	_strip("dough", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
+		D.t = t
+		if i == 12:
+			D.placed.append({"x": 30.0, "y": 34, "grade": "perfect"})
+			pad.burst(60, 68, "perfect")
+		if i == 40:
+			D.placed.append({"x": 52.0, "y": 34, "grade": "miss"})
+			pad.burst(104, 68, "miss")
+		pad.draw_dough(DT, D, true, "choc", Cocoa.COOKIE, 30.0 + t * 30.0, 2.0 + t))
+
+
+func _oven() -> void:
+	var pad := CozyCookie.new()
+	_strip("oven", pad, 72, _every(0, 72, 6), func(i: int, t: float) -> void:
+		pad.draw_oven(DT, "ready", 0.5 + t * 0.5, "choc", 6, Cocoa.COOKIE, 2.0 + t))

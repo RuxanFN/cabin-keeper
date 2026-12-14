@@ -63,12 +63,16 @@ func begin() -> void:
 		shown = true
 		_in = 0.0
 	img.copy_from(base)
+	splash = Color(0, 0, 0, 0)   # a pad over liquid sets it again after this
 
 
 func hide() -> void:
 	shown = false
 	fx.clear()
 	parts.clear()
+	_star_n = -1
+	_stop = 0.0
+	_stop_next = 0.0
 
 
 func px(x: int, y: int, c: Color) -> void:
@@ -166,23 +170,43 @@ func sprite(x: int, y: int, rows: Array, key: Dictionary) -> void:
 				px(x + i, y + j, key[ch])
 
 
-## The star row (how many stars the dish has so far): plump gold stars with a shine, empty ones in plum.
+## The star row (how many stars the dish has so far): plump gold stars with a shine, empty ones in plum. A newly earned
+## star hops up white-hot, lands with a squash and throws sparkles; now and then a glint runs along the earned ones.
 func stars(x: int, y: int, n: int, of: int) -> void:
 	var shape := ["......o......", ".....oxo.....", ".....oxo.....", "....oxxxo....", "ooooxxxxxoooo", "oxxxxxxxxxxxo",
 		".oxxxxxxxxxo.", "..oxxxxxxxo..", "..oxxxxxxxo..", ".oxxxxoxxxxo.", ".oxxxo.oxxxo.", "oxxoo...ooxxo", "ooo.......ooo"]
+	if _star_n >= 0 and n > _star_n:
+		_star_t = 0.0
+		_punch = 0.0
+		_punch_amp = 0.035
+		var c := Vector2(x + (n - 1) * 15 + 6, y + 6)
+		for i in 6:
+			var a := i * TAU / 6.0 - PI / 2.0
+			emit(c.x, c.y, cos(a) * 70.0, sin(a) * 55.0 - 20.0, P.gold if i % 2 else P.white, 0.55, 120.0, 1, INF, "star", 4.0)
+	_star_n = n
 	for i in of:
 		var on := i < n
-		var k := {"o": P.ink, "x": P.gold if on else P.plum}
 		var sx := x + i * 15
-		sprite(sx, y, shape, k)
+		var sy := y
+		var fresh := on and i == n - 1 and _star_t < 0.5
+		var rows := shape
+		if fresh:   # the hop: up and back down, then a squash where it lands
+			var hk := _star_t / 0.5
+			sy -= int(roundf(sin(minf(hk / 0.7, 1.0) * PI) * 7.0))
+			if hk > 0.7 and hk < 0.86:
+				rows = shape.slice(0, 2) + shape.slice(3)   # one row shorter for a moment: it lands
+				sy += 1
+		sprite(sx, sy, rows, {"o": P.ink, "x": (P.white if fresh and _star_t < 0.12 else P.gold) if on else P.plum})
 		if on:
-			sprite(sx, y, ["", "", "", "", "", "", "", "", "", "", "", "..bb.....bb..", ""], {"b": P.caramel})
-			px(sx + 5, y + 4, P.white)
-			px(sx + 4, y + 5, P.white)
-			px(sx + 5, y + 5, P.cream)
+			sprite(sx, sy + rows.size() - 2, ["..bb.....bb.."], {"b": P.caramel})
+			px(sx + 5, sy + 4, P.white)
+			px(sx + 4, sy + 5, P.white)
+			px(sx + 5, sy + 5, P.cream)
+			if fposmod(_in - i * 0.09, 3.0) < 0.18:   # the glint running along the row
+				twinkle(sx + 8, sy + 4, 2, P.white)
 		else:
-			px(sx + 5, y + 5, P.plum2)
-			px(sx + 4, y + 6, P.plum2)
+			px(sx + 5, sy + 5, P.plum2)
+			px(sx + 4, sy + 6, P.plum2)
 
 
 ## The board every pad sits on: warm planks with grain, firelight from the bottom left, a dithered vignette, rounded
@@ -241,10 +265,12 @@ static func spring(pos: float, vel: float, target: float, dt: float, stiff := 22
 	return [pos + vel * dt, vel]
 
 
-## A particle: flies with gravity `g`, bounces off `floor_y` (losing most of its speed), fades over `life` seconds.
-## kind: "px" a square of `size`, "tw" a twinkle, "puff" a soft growing blob.
-func emit(x: float, y: float, vx: float, vy: float, c: Color, life: float, g := 160.0, size := 1, floor_y := INF, kind := "px") -> void:
-	parts.append({"x": x, "y": y, "vx": vx, "vy": vy, "c": c, "life": life, "t": 0.0, "g": g, "s": size, "fl": floor_y, "k": kind})
+## A particle: flies with gravity `g`, bounces off `floor_y` (losing most of its speed), fades over `life` seconds; `drag`
+## slows it in the air, so a burst flies out fast and then floats.
+## kind: "px" a square of `size` that shrinks as it fades, "tw" a twinkle that blinks out, "puff" a soft growing blob,
+## "heart" and "star" little outlined sprites that shrink through three sizes.
+func emit(x: float, y: float, vx: float, vy: float, c: Color, life: float, g := 160.0, size := 1, floor_y := INF, kind := "px", drag := 0.0) -> void:
+	parts.append({"x": x, "y": y, "vx": vx, "vy": vy, "c": c, "life": life, "t": 0.0, "g": g, "s": size, "fl": floor_y, "k": kind, "d": drag})
 
 
 ## A ring of sparks thrown out from (x, y).
@@ -252,7 +278,11 @@ func sparks(x: float, y: float, n: int, speed: float, cols: Array, life := 0.55,
 	for i in n:
 		var a := i * TAU / n + randf() * 0.5
 		var sp := speed * (0.6 + randf() * 0.6)
-		emit(x, y, cos(a) * sp, sin(a) * sp * 0.75 - speed * 0.25, cols[i % cols.size()], life * (0.7 + randf() * 0.5), g, 1 if randf() < 0.6 else 2, INF, "tw" if i % 4 == 0 else "px")
+		emit(x, y, cos(a) * sp, sin(a) * sp * 0.75 - speed * 0.25, cols[i % cols.size()], life * (0.7 + randf() * 0.5), g, 2 if randf() < 0.5 else 1, INF, "tw" if i % 3 == 0 else "px", 2.0)
+
+
+const HEART := [[".oo.oo.", "oaboaao", "oaaaaao", ".oaaao.", "..oao..", "...o..."], [".o.o.", "oaoao", "oaaao", ".oao.", "..o.."], [".a.", "aaa", ".a."]]
+const STAR := [["...o...", "..oao..", "ooabaoo", "oaaaaao", ".oaaao.", ".oaoao.", ".o...o."], ["..o..", ".oao.", "oaaao", ".oao.", ".o.o."], [".a.", "aaa", ".a."]]
 
 
 func draw_parts(dt: float) -> void:
@@ -263,6 +293,10 @@ func draw_parts(dt: float) -> void:
 			continue
 		keep.append(q)
 		q.vy += q.g * dt
+		if q.d > 0.0:
+			var f := exp(-q.d * dt)
+			q.vx *= f
+			q.vy *= f
 		q.x += q.vx * dt
 		q.y += q.vy * dt
 		if q.y > q.fl and q.vy > 0.0:   # a bounce, then it settles
@@ -273,54 +307,182 @@ func draw_parts(dt: float) -> void:
 		var c := Color(q.c, float(q.c.a) * minf(1.0, k * 2.0))
 		match q.k:
 			"tw":
-				twinkle(int(q.x), int(q.y), 2 if k > 0.5 else 1, c)
+				if k > 0.3 or int(q.t * 20.0) % 2 == 0:   # blinks out
+					twinkle(int(q.x), int(q.y), 2 if k > 0.5 else 1, c)
 			"puff":
 				var r: float = 1.5 + q.t * 6.0
 				ell(q.x, q.y, r, r * 0.8, Color(c, c.a * 0.5))
+			"heart", "star":
+				var sz := 0 if k > 0.55 else (1 if k > 0.25 else 2)
+				var rows: Array = (HEART if q.k == "heart" else STAR)[sz]
+				var w: int = (rows[0] as String).length()
+				sprite(int(q.x) - w / 2, int(q.y) - rows.size() / 2, rows, {"o": P.ink, "a": q.c, "b": P.white})
 			_:
-				rect(int(q.x), int(q.y), q.s, q.s, c)
+				var s: int = maxi(1, int(ceilf(q.s * minf(1.0, k * 1.6))))   # shrinks as it fades
+				rect(int(q.x) - s / 2, int(q.y) - s / 2, s, s, c)
 	parts = keep
 
 
 # ---------------------------------------------------------------- bursts
 
-## A hit: a ring, sparks thrown out with gravity, a punch and a flash (perfect); a smaller sage ring and a few sparks (good);
-## a rose puff and a shake (miss).
+const WORDS := {"perfect": "PERFECT!", "good": "NICE!", "miss": "OOPS"}
+## a 3 x 5 pixel font (as car_repair.gd's), only the letters the words need
+const F3 := {"P": "110101110100100", "E": "111100110100111", "R": "110101110101101", "F": "111100110100100",
+	"C": "011100100100011", "T": "111010010010010", "!": "010010010000010", "N": "110101101101101", "I": "111010010010111",
+	"O": "010101101101010", "S": "011100010001110"}
+
+var splash := Color(0, 0, 0, 0)   ## a pad over liquid sets its colour: a hit there splashes the broth instead of ringing
+var _stop := 0.0                  ## hit-stop: the picture holds this long on a hit's first frame
+var _stop_next := 0.0
+
+
+## A hit. Perfect: a white impact star, gold hearts and stars thrown up, a bouncy PERFECT!, a hit-stop and a squash of the
+## pad. Good: a smaller star, a few sage sparkles and NICE!. Miss: a soft grey cloud puffs up, OOPS wobbles, the pad shakes.
+## Over liquid (`splash`), a hit also throws a crown of drops and leaves a broken ripple in the broth's own colour.
 func burst(x: float, y: float, grade: String) -> void:
-	fx.append({"x": x, "y": y, "t": 0.0, "g": grade})
+	for f in fx:
+		f.hush = true   # one word at a time: the newest hit's
+	fx.append({"x": x, "y": y, "t": 0.0, "g": grade, "sp": splash, "hush": false})
 	match grade:
 		"perfect":
-			sparks(x, y, 16, 90.0, [P.gold, P.white, P.butter, P.cream])
+			for i in 7:
+				var a := -PI / 2.0 + (i - 3) * 0.42 + randf_range(-0.12, 0.12)
+				var sp := randf_range(95.0, 130.0)
+				emit(x, y - 2, cos(a) * sp, sin(a) * sp, P.rose if i % 2 else P.gold, randf_range(0.8, 1.0), 140.0, 1, INF, "heart" if i % 2 else "star", 3.2)
+			sparks(x, y, 10, 80.0, [P.gold, P.white, P.butter])
 			_punch = 0.0
-			_punch_amp = 0.05
+			_punch_amp = 0.06
 			_flash = 0.0
+			_stop_next = 0.07
 		"good":
-			sparks(x, y, 8, 60.0, [P.sage, P.cream])
+			for i in 3:
+				var a := -PI / 2.0 + (i - 1) * 0.6
+				emit(x, y - 2, cos(a) * 80.0, sin(a) * 80.0, P.sage, 0.7, 140.0, 1, INF, "star", 3.2)
+			sparks(x, y, 6, 55.0, [P.sage, P.cream])
 			_punch = 0.0
-			_punch_amp = 0.025   # a smaller pop
+			_punch_amp = 0.03
+			_stop_next = 0.035
 		"miss":
 			_shake = 0.0
-			for i in 5:
-				emit(x + randf_range(-4, 4), y, randf_range(-12, 12), randf_range(-24, -8), Color(P.rose, 0.7), 0.5, 30.0, 1, INF, "puff")
+			for i in 4:
+				emit(x + randf_range(-6, 6), y, randf_range(-14, 14), randf_range(-12, -4), Color(P.iron3, 0.6), 0.45, 20.0, 1, INF, "puff")
+	if splash.a > 0.0 and grade != "miss":
+		for i in (10 if grade == "perfect" else 6):
+			var a := -PI / 2.0 + (i / 9.0 - 0.5) * 2.6
+			emit(x + cos(a) * 3.0, y, cos(a) * randf_range(30, 55), -randf_range(60, 110), splash.lightened(0.25 + (i % 3) * 0.15), 0.6, 330.0, 2 if i % 3 == 0 else 1, y + randf_range(2, 8))
+
+
+## A star of four points, chunky and outlined (the impact), `r` long.
+func pow_star(x: int, y: int, r: int, c: Color, core: Color) -> void:
+	for pass_ in 2:
+		var o := 1 if pass_ == 0 else 0
+		for dy in range(-r - o, r + o + 1):
+			for dx in range(-r - o, r + o + 1):
+				var ax := absf(dx)
+				var ay := absf(dy)
+				var a := ax / (r + o) + ay / (r * 0.28 + o)
+				var b := ay / (r + o) + ax / (r * 0.28 + o)
+				if a <= 1.0 or b <= 1.0 or ax + ay <= r * 0.42 + o:
+					px(x + dx, y + dy, P.ink if pass_ == 0 else (core if ax + ay <= r * 0.3 else c))
+
+
+## The cloud of a miss: three soft lumps with a plum outline, puffing up and drifting.
+func cloud(x: float, y: float, s: float, a: float) -> void:
+	var lumps := [Vector3(-5, 1, 5), Vector3(0, -2, 6.5), Vector3(6, 1, 4.5)]
+	for l in lumps:
+		ell(x + l.x * s, y + l.y * s, l.z * s + 1.2, l.z * s * 0.8 + 1.2, Color(P.plum, a))
+	for l in lumps:
+		ell(x + l.x * s, y + l.y * s, l.z * s, l.z * s * 0.8, Color(P.iron3, a))
+	for l in lumps:
+		ell(x + l.x * s - 1, y + l.y * s - 1.5 * s, l.z * s * 0.55, l.z * s * 0.4, Color(P.iron4, a))
+
+
+## The grade's word in the 3 x 5 font at twice size with an ink outline, each letter hopping in after the last.
+func word(text: String, cx: float, y: float, t: float, c: Color, a: float) -> void:
+	var w := text.length() * 9 - 3
+	var x0 := int(clampf(cx - w / 2.0, 4.0, W - 4.0 - w))
+	for i in text.length():
+		var lt := t - i * 0.03
+		if lt < 0.0 or not F3.has(text[i]):
+			continue
+		var hop := -absf(sin(minf(lt / 0.16, 1.0) * PI)) * 3.0 if lt < 0.16 else 0.0   # each letter hops once as it appears
+		var bits: String = F3[text[i]]
+		var lx := x0 + i * 9
+		var ly := int(roundf(y + hop))
+		for pass_ in 2:
+			for b in 15:
+				if bits[b] != "1":
+					continue
+				var bx := lx + (b % 3) * 2
+				var by := ly + (b / 3) * 2
+				if pass_ == 0:
+					rect(bx - 1, by - 1, 4, 4, Color(P.ink, a))
+				else:
+					rect(bx, by, 2, 2, Color(c.lightened(0.45) if b < 3 else c, a))
+
+
+## Rings spreading on a liquid where something landed, `t` seconds ago, out to `size`: two soft broken arcs in the
+## liquid's own colour, lit on top with a shaded front, fading as they go.
+func ripple(x: float, y: float, t: float, size: float, col: Color) -> void:
+	for j in 2:
+		var rt := t - j * 0.14
+		if rt <= 0.0 or rt >= 0.8:
+			continue
+		var r := 3.0 + (1.0 - pow(1.0 - rt / 0.8, 2.0)) * size * (1.0 - j * 0.3)
+		var al := (1.0 - rt / 0.8) * 0.85
+		var n := int(clampf(r * 1.4, 10.0, 36.0))
+		for i in n:
+			if (i + j) % 4 == 3:
+				continue   # broken, like a real ripple
+			var a := i * TAU / n + j * 0.3
+			var rx := int(x + cos(a) * r)
+			var ry := int(y + sin(a) * r * 0.62)
+			px(rx, ry, Color(col.lightened(0.35), al))
+			if sin(a) > 0.2:
+				px(rx, ry + 1, Color(col.darkened(0.3), al * 0.7))   # its shaded front
 
 
 func draw_fx(dt: float) -> void:
+	if _stop > 0.0:   # the hit-stop holds everything
+		dt = 0.0
 	var keep := []
 	for f in fx:
 		f.t += dt
-		if f.t < 0.6:
+		if f.t < 0.9:
 			keep.append(f)
 	fx = keep
 	for f in fx:
 		var t: float = f.t
-		var k := 1.0 - t / 0.6
-		var c: Color = P.gold if f.g == "perfect" else (P.sage if f.g == "good" else P.rose)
-		var e := 1.0 - pow(1.0 - t / 0.6, 3.0)   # eases out: fast, then slow
-		var r := 3.0 + e * (46.0 if f.g == "perfect" else 32.0)
-		ring(f.x, f.y, r, r * 0.72, 2.0 if t < 0.2 else 1.3, Color(c, k))
-		if f.g == "perfect":
-			ring(f.x, f.y, r * 0.6, r * 0.43, 1.2, Color(P.white, k * 0.8))
+		var g: String = f.g
+		var sp: Color = f.sp
+		if sp.a > 0.0 and g != "miss":
+			ripple(f.x, f.y, t, 26.0 if g == "perfect" else 18.0, sp)
+		match g:
+			"perfect", "good":
+				var big := g == "perfect"
+				if t < 0.16:   # the impact star: out fast, then gone
+					var e := t / 0.16
+					var r := int(roundf(lerpf(5.0, 13.0 if big else 9.0, sin(e * PI * 0.5)) * (1.0 - e * 0.5)))
+					pow_star(int(f.x), int(f.y), r, P.white if e < 0.5 else (P.gold if big else P.sage), P.white)
+				if big and t < 0.3:
+					for i in 4:   # four little twinkles flung to the corners
+						var a := PI / 4.0 + i * PI / 2.0
+						var d := 6.0 + t * 70.0
+						twinkle(int(f.x + cos(a) * d), int(f.y + sin(a) * d * 0.8), 2 if t < 0.18 else 1, Color(P.white, 1.0 - t / 0.3))
+			"miss":
+				if t < 0.6:
+					var e := t / 0.6
+					cloud(f.x, f.y - 4 - e * 10.0, 0.6 + sqrt(e) * 0.6, 0.85 * (1.0 - e * e))
+		var wy := clampf(f.y - 30.0, 24.0, H - 16.0) - t * 8.0   # under the star row
+		if g == "miss":
+			wy += sin(t * 18.0) * 1.5 * (1.0 - t)   # a little dejected wobble
+		f.wy = wy
 	draw_parts(dt)
+	for f in fx:   # the words last, over the hearts and sparks
+		if f.hush:
+			continue
+		var g: String = f.g
+		word(WORDS[g], f.x, f.wy, f.t, P.gold if g == "perfect" else (P.sage if g == "good" else P.rose), clampf((0.9 - f.t) / 0.25, 0.0, 1.0))
 
 
 # ---------------------------------------------------------------- on screen
@@ -329,43 +491,58 @@ var parts: Array = []
 var _punch := 9.0      ## seconds since a hit's pop
 var _punch_amp := 0.05
 var _flash := 9.0      ## seconds since a perfect's flash
+var _star_n := -1      ## stars last frame, to hop a new one
+var _star_t := 9.0
 var jitter := 0.0      ## pixels of shake while something rattles (a boiling pot, tired arms)
 var bump := 0.0        ## a downward knock (an axe landing), decays on its own
 var last_rect := Rect2()   ## where the pad went on screen this frame (for layers drawn over it)
 
 
 ## Puts the pad on screen where PadFrame puts 1.0's, with its label; returns the label height for the next layout.
+## Squash and stretch about the pad's bottom: it pops in tall and settles wide; a hit squashes it, then it springs back.
 func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
+	var held := _stop > 0.0
+	_stop = maxf(0.0, _stop - dt)
+	if held:
+		dt = 0.0   # the hit-stop: the pad holds still with its first frame of the hit
 	_shake += dt
 	_in += dt
 	_punch += dt
 	_flash += dt
+	_star_t += dt
 	bump = move_toward(bump, 0.0, dt * 30.0)
 	var lay := PadFrame.layout(ci.get_viewport_rect().size, lh)
 	var o: Vector2 = lay.o
-	if _shake < 0.32:
-		var f := _shake / 0.32
-		var keys := [0.0, -5.0, 4.0, -3.0, 2.0, 0.0]
-		var i := mini(int(f * 5.0), 4)
-		o.x += lerpf(keys[i], keys[i + 1], f * 5.0 - i)
+	if _shake < 0.36:
+		var f := _shake / 0.36
+		var keys := [0.0, -5.0, 4.0, -3.0, 2.0, -1.0, 0.0]
+		var i := mini(int(f * 6.0), 5)
+		o.x += lerpf(keys[i], keys[i + 1], f * 6.0 - i)
 	if jitter > 0.0:
 		o += Vector2(randf_range(-jitter, jitter), randf_range(-jitter, jitter)).round()
 	o.y += roundf(bump)
 	var a := 1.0
-	var sc := 1.0
-	if _in < 0.34:   # pops up: squashed, then stretched, then settles
-		var e := _in / 0.34
-		a = minf(1.0, e * 2.5)
-		sc = 1.0 - exp(-e * 6.0) * cos(e * 14.0) * 0.12
-		o.y += 12.0 * (1.0 - ease(e, 0.4))
-	if _punch < 0.3:   # a perfect's pop: a quick swell that wobbles back
-		sc *= 1.0 + sin(_punch / 0.3 * PI * 2.0) * (1.0 - _punch / 0.3) * _punch_amp
-	if _tex == null:
-		_tex = ImageTexture.create_from_image(img)
-	else:
-		_tex.update(img)
+	var sc := Vector2.ONE
+	if _in < 0.45:   # pops up: stretched tall on the way, squashed wide as it lands, then settles
+		var e := _in / 0.45
+		a = minf(1.0, e * 3.0)
+		var w := exp(-e * 5.0) * cos(e * 15.0)
+		sc = Vector2(1.0 - w * 0.16, 1.0 + w * 0.16) * (0.9 + 0.1 * minf(1.0, e * 4.0))
+		o.y += 14.0 * (1.0 - ease(e, 0.35))
+	if _punch < 0.34:   # a hit: squashed wide first, then a springy stretch back
+		var p := _punch / 0.34
+		var w := sin(p * PI * 2.5) * pow(1.0 - p, 2.0) * _punch_amp
+		sc *= Vector2(1.0 + w, 1.0 - w)
+	if not held:
+		if _tex == null:
+			_tex = ImageTexture.create_from_image(img)
+		else:
+			_tex.update(img)
+	if _stop_next > 0.0:
+		_stop = _stop_next
+		_stop_next = 0.0
 	var sz := Vector2(PadFrame.W, PadFrame.H) * float(lay.k)
-	var r := Rect2(o + sz * (1.0 - sc) * 0.5, sz * sc)
+	var r := Rect2(o + Vector2(sz.x * (1.0 - sc.x) * 0.5, sz.y * (1.0 - sc.y)), sz * sc)
 	last_rect = r
 	ci.draw_texture_rect(_tex, Rect2(r.position + Vector2(0, 5), r.size), false, Color(0.05, 0.02, 0.05, 0.35 * a))
 	ci.draw_texture_rect(_tex, r, false, Color(1, 1, 1, a))
