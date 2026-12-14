@@ -19,8 +19,130 @@ func to_world(place: String) -> Vector3:
 	return to_global(TownPlaces.PLACES[place].pos)
 
 
+## A walk on the navmesh (world space), its corners pushed LANE m out from whatever they bend round, so people walk
+## along the middle of a sidewalk instead of on the kerb or brushing walls. Crossing ends stay where they are.
+const LANE := 0.55
 func path(from: Vector3, to: Vector3) -> PackedVector3Array:
-	return NavigationServer3D.map_get_path(get_world_3d().navigation_map, from, to, true)
+	var q := NavigationPathQueryParameters3D.new()
+	q.map = get_world_3d().navigation_map
+	q.start_position = from
+	q.target_position = to
+	q.metadata_flags = NavigationPathQueryParameters3D.PATH_METADATA_INCLUDE_TYPES
+	q.path_search_max_polygons = 0   # no cap: round the costly road the search goes through far more than the default 4,096
+	var r := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(q, r)
+	var raw := r.get_path()
+	var types := r.get_path_types()
+	var nav := _nav()
+	if nav == null or raw.size() < 3:
+		return raw
+	# keep the corners: drop a point only while it and every point dropped since the last one kept lie within 5 cm of the
+	# line on to the next (the funnel leaves one at every polygon edge it crosses where the ground changes height), never
+	# a crossing's ends
+	var p := PackedVector3Array([raw[0]])
+	var link := [false]
+	var dropped: Array[Vector2] = []
+	for i in range(1, raw.size() - 1):
+		var is_link: bool = types[i] == NavigationPathQueryResult3D.PATH_SEGMENT_TYPE_LINK or types[i - 1] == NavigationPathQueryResult3D.PATH_SEGMENT_TYPE_LINK
+		var a := Vector2(p[p.size() - 1].x, p[p.size() - 1].z)
+		var c := Vector2(raw[i + 1].x, raw[i + 1].z)
+		var keep := is_link or a.distance_to(c) < 0.01
+		if not keep:
+			for m in dropped + [Vector2(raw[i].x, raw[i].z)]:
+				if absf((c - a).normalized().cross(m - a)) > 0.05:
+					keep = true
+					break
+		if keep:
+			p.append(raw[i])
+			link.append(is_link)
+			dropped.clear()
+		else:
+			dropped.append(Vector2(raw[i].x, raw[i].z))
+	p.append(raw[raw.size() - 1])
+	link.append(false)
+	var out := p.duplicate()
+	for i in range(1, p.size() - 1):
+		if link[i] or link[i - 1] or link[i + 1]:
+			continue
+		var d1 := Vector2(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z).normalized()
+		var d2 := Vector2(p[i + 1].x - p[i].x, p[i + 1].z - p[i].z).normalized()
+		var turn := 1.0 - d1.dot(d2)   # 0 straight on, 1 a right angle
+		if turn < 0.03:
+			continue
+		var away := p[i] - (p[i - 1] + p[i + 1]) / 2.0
+		away.y = 0.0
+		var want := LANE * minf(1.0, turn * 1.5)
+		var dir := away.normalized()
+		var q2 := nav.walk_point(p[i] + dir * want)
+		var got := (q2 - p[i]).dot(dir)
+		if got < want - 0.05:   # the edge of the walkable is that close (a doorway, a narrow gap): keep clear of it
+			got = maxf(0.0, got - 0.35)
+			q2 = nav.walk_point(p[i] + dir * got)
+		if got > 0.0 and absf(q2.y - p[i].y) < 0.3:
+			out[i] = q2
+	return out
+
+
+func _nav() -> TownNav:
+	return get_parent().get_node_or_null("Nav") as TownNav
+
+
+## A town-space point onto the walkable ground (never the road), in town space.
+func on_walk(p: Vector3) -> Vector3:
+	var nav := _nav()
+	return to_local(nav.walk_point(to_global(p))) if nav else p
+
+
+## Room between people (the crowd's and the regulars' bodies, the keeper): pushed apart within SPACE m, oncoming walkers
+## each keep right, and anyone walking eases round the keeper. `st.off` is the body's sidestep (town space), eased
+## toward what it wants; a walking body (on its path each frame) adds it to where the path puts it, a standing one
+## drifts by it. Kept on the walkable ground.
+const SPACE := 0.85
+const SIDESTEP := 0.35   ## m/s sideways at most: a walker's pace stays their own (check_town_life's late Hazel)
+func steer(b: Guest, st: Dictionary, dt: float, keeper: Node3D, walking: bool, mate: Node3D = null) -> void:
+	var want := Vector3.ZERO
+	var fwd := Vector3(sin(b.rotation.y), 0, cos(b.rotation.y))
+	var right := Vector3(-fwd.z, 0, fwd.x)
+	for n in get_tree().get_nodes_in_group("townfolk"):
+		if n == b or n == mate or (n as Node).is_queued_for_deletion():
+			continue
+		var d: Vector3 = to_local((n as Node3D).global_position) - b.position
+		d.y = 0.0
+		var l := d.length()
+		if l < SPACE and l > 0.001:
+			want -= d / l * (SPACE - l) * 1.6
+		if walking and l < 3.5:
+			var ahead := d.dot(fwd)
+			var side := d.dot(right)
+			if ahead > 0.2 and absf(side) < 0.75:   # someone in the way ahead: keep right of them
+				want += right * (0.75 - absf(side)) * (1.0 if side <= 0.0 else -1.0) * minf(1.0, (3.5 - ahead) / 2.0)
+	if keeper:
+		var d := to_local(keeper.global_position) - b.position
+		d.y = 0.0
+		var l := d.length()
+		if l < 1.1 and l > 0.001:
+			want -= d / l * (1.1 - l) * 1.4
+		if walking and l < 4.0 and d.dot(fwd) > 0.0 and absf(d.dot(right)) < 1.0:
+			want -= right * signf(d.dot(right) + 0.001) * (1.0 - absf(d.dot(right))) * 0.9
+	if walking:   # a walker only sidesteps: their pace along the walk stays their own
+		want = right * want.dot(right)
+	want = want.limit_length(0.9)
+	var off: Vector3 = st.get("off", Vector3.ZERO)
+	off = off.move_toward(want, dt * SIDESTEP)
+	st.off = off
+	if walking:   # the sidestep actually taken eases too, so snapping to the walkable or letting go of it never jumps
+		var to := b.position + off
+		var q := on_walk(to)
+		var aim := right * right.dot(q - b.position) if Vector2(q.x - to.x, q.z - to.z).length() < 0.25 else Vector3.ZERO
+		var ap: Vector3 = st.get("ap", Vector3.ZERO)
+		ap = ap.move_toward(aim, dt * SIDESTEP)
+		st.ap = ap
+		b.position += ap
+	elif off.length() > 0.01:
+		var to := b.position + off * dt * 1.5
+		var q := on_walk(to)
+		if Vector2(q.x - to.x, q.z - to.z).length() < 0.25:   # off the walkable (a crossing, the bridge): stay put
+			b.position = q
 
 
 ## The keeper met `key` (a TownFolk clerk, later a regular): g.townMet counts nights met, bumped at most once a night
@@ -375,6 +497,9 @@ func _physics_process(dt: float) -> void:
 			else:
 				st.erase("leave")
 				b.position.y = _ground(b)
+			if not st.has("leave"):
+				steer(b, st, dt, keeper, true)
+				b.position.y = _ground(b)
 			_hello(key, b, st, keeper)
 			TownIdle.tick(b, st.idle, dt, "walk", keeper)
 		elif st.sit_k >= 0.0 and st.sit_k < 1.0:   # sitting down: back onto the seat as the knees bend
@@ -388,6 +513,7 @@ func _physics_process(dt: float) -> void:
 			b.rotation.y += b._ang_diff(st.yaw, b.rotation.y) * minf(1.0, dt * 3.0)
 			var t := Time.get_ticks_msec() * 0.001 + float(key.hash() % 100)
 			b.torso.rotation.z = sin(t * 0.9) * 0.025
+			steer(b, st, dt, keeper, false)
 			_hello(key, b, st, keeper)
 			TownIdle.tick(b, st.idle, dt, "browse" if String(st.to).ends_with("_door_out") else "stand", keeper)
 		elif st.sit_k >= 1.0:

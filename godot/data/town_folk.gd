@@ -60,7 +60,7 @@ const REGULARS: Array[Dictionary] = [
 		"day": [[15.0, "bench_overlook_1", "look"], [18.0, "home_house08", "home"], [21.0, "bench_overlook_1", "stars"], [23.5, "home_house08", "home"]]},
 	{"key": "pip", "name": "Pip Pruitt", "role": "Student", "trait": "dreamy", "home": "home_house02",
 		"look": {"coat": 0x4A7AA0, "trim": 0xF0E8D8, "pants": 0x2E2E38, "boots": 0x6A3A2A, "skin": 0xF2D2B6, "hair": 0xC07A3A, "hairStyle": "braid", "scarf": 0xC0392B, "hat": "beanie", "hatColor": 0xE2C28A, "scale": 0.9},
-		"day": [[14.5, "post_counter", "post"], [16.0, "grocery_counter", "errand"], [18.5, "bridge_rail", "dream"], [20.5, "cafe_counter", "cocoa"], [23.0, "home_house02", "home"]]},
+		"day": [[14.0, "post_counter", "post"], [16.0, "grocery_counter", "errand"], [18.5, "bridge_rail", "dream"], [20.5, "cafe_counter", "cocoa"], [23.0, "home_house02", "home"]]},
 	{"key": "bram", "name": "Bram Holt", "role": "Snowplough driver", "trait": "tired", "home": "home_house01",
 		"look": {"coat": 0xD08A2A, "trim": 0x3A3A3A, "pants": 0x34343E, "boots": 0x2A2420, "skin": 0x9A6A4A, "hair": 0x1E1612, "hairStyle": "short", "mustache": true, "hat": "beanie", "hatColor": 0x2E3A5A, "scale": 1.08},
 		"day": [[16.5, "hardware_counter", "parts"], [18.0, "gas_door_out", "fuel"], [23.5, "diner_counter", "coffee"], [25.5, "home_house01", "home"]]},
@@ -85,7 +85,7 @@ const OUTFITS: Array[Dictionary] = [
 ]
 
 ## Each clerk's home, where they walk after closing (TownFolk.CLERKS). The gas station never closes.
-const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house09",
+const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house14",
 	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": ""}
 
 

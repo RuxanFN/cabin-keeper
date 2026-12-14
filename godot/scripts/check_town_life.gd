@@ -339,8 +339,31 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 	var last := {}   # instance id -> [position]
 	var born := 0
 	var at30 := -1
+	var road: RID = (life.get_parent().get_node("Nav/Road") as NavigationRegion3D).get_rid()
+	var map := life.get_world_3d().navigation_map
+	var samples := 0
+	var on_road := 0
+	var overlaps := 0
+	var runs := {}   # walker -> samples on the road in a row
+	var worst_run := [0, Vector3.ZERO, "", ""]
 	for k in rate * 60:
 		await tree.physics_frame
+		if k % 15 == 0:   # where the walkers are: on the road (crossing it is fine, walking along it isn't), inside each other
+			for w in c.live:
+				if not is_instance_valid(w) or w.is_queued_for_deletion():
+					continue
+				samples += 1
+				if NavigationServer3D.map_get_closest_point_owner(map, w.global_position) == road:
+					on_road += 1
+					runs[w] = runs.get(w, 0) + 1
+					if runs[w] > worst_run[0]:
+						worst_run = [runs[w], life.to_local(w.global_position), c._st[w].phase, c._st[w].spot.name]
+				else:
+					runs[w] = 0
+				for o in c.live:
+					if o != w and is_instance_valid(o) and o.global_position.distance_to(w.global_position) < 0.4:
+						overlaps += 1
+						break
 		var now := {}
 		for w in c.live:
 			now[w.get_instance_id()] = w.global_position
@@ -362,6 +385,11 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 				at30 = k
 			elif k > rate * 36:
 				return "town life: %d walkers after 30 s at 4 PM, want %d" % [c.live.size(), mini(c.target(16.0), TownLife.CAP - others)]
+	print("town life: walkers on the road %d of %d samples, inside someone %d, longest on the road %s" % [on_road, samples, overlaps, worst_run])
+	if on_road > samples * 0.08:
+		return "town life: walkers were on the road %d of %d times (want 8%% or less: crossings only)" % [on_road, samples]
+	if overlaps > samples * 0.01:
+		return "town life: walkers were inside each other %d of %d times" % [overlaps, samples]
 	if born == 0:
 		return "town life: no walker ever appeared"
 	# the wave

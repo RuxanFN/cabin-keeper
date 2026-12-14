@@ -77,8 +77,7 @@ func spots(hour: float) -> Array:
 
 
 func _on_mesh(p: Vector3) -> Vector3:
-	var life := _life()
-	return life.to_local(NavigationServer3D.map_get_closest_point(life.get_world_3d().navigation_map, life.to_global(p)))
+	return _life().on_walk(p)
 
 
 ## Someone else is there, headed there, or due there within the next game hour.
@@ -304,6 +303,7 @@ func _physics_process(dt: float) -> void:
 				_end_chat(w)
 			else:
 				_face(w, (o as Node3D).position, dt)
+				_life().steer(w, st, dt, keeper, false, o)
 				w.torso.rotation.z = sin(Time.get_ticks_msec() * 0.0009 + w.get_instance_id() % 100) * 0.025
 				TownIdle.tick(w, st.idle, dt, "chat", keeper, o)
 		elif st.phase == "linger":
@@ -318,6 +318,7 @@ func _physics_process(dt: float) -> void:
 			elif st.sit_k < 0.0:
 				w.rotation.y += w._ang_diff(st.spot.yaw, w.rotation.y) * minf(1.0, dt * 3.0)
 				w.torso.rotation.z = sin(Time.get_ticks_msec() * 0.0009 + w.get_instance_id() % 100) * 0.025
+				_life().steer(w, st, dt, keeper, false, mate if mate and is_instance_valid(mate) else null)
 				var mode := "browse" if String(st.spot.name).ends_with("_door_out") else "stand"
 				TownIdle.tick(w, st.idle, dt, "chat" if mate and is_instance_valid(mate) else mode, keeper, mate if mate and is_instance_valid(mate) else null)
 			else:
@@ -341,7 +342,6 @@ func _physics_process(dt: float) -> void:
 
 func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 	var speed: float = st.get("speed", 0.9)
-	var side := 0.0
 	if keeper:
 		var tk := w.to_local(keeper.global_position)
 		var d := Vector2(tk.x, tk.z).length()
@@ -352,19 +352,12 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 				TownIdle.say(w, st.idle, "Excuse me.", 1.8)
 			return
 		st.blocked = 0.0
-		if tk.z > 0.0 and tk.z < 2.2 and absf(tk.x) < 0.8:   # the keeper ahead: slow, and step round him
-			side = -0.5 if tk.x >= 0.0 else 0.5
+		if tk.z > 0.0 and tk.z < 2.2 and absf(tk.x) < 0.8:   # the keeper ahead: slow (TownLife.steer steps round him)
 			speed *= 0.7
 		if d < 3.0 and tk.z > 0.3 and not st.get("hi", false):
 			st.hi = true
 			if randf() < 0.4:
 				TownIdle.say(w, st.idle, HELLOS.pick_random(), 2.0)
-	if side == 0.0:   # keep right of anyone close in front, so two walkers on one line pass instead of through each other
-		for n in get_tree().get_nodes_in_group("townfolk"):
-			var to := w.to_local((n as Node3D).global_position)
-			if n != w and n != st.get("mate") and to.z > -0.2 and to.z < 1.4 and absf(to.x) < 0.6:
-				side = -0.3
-	w.person.position.x = move_toward(w.person.position.x, side, dt * 0.8)
 	if st.phase == "chat_go":
 		var o = st.get("with")
 		if o == null or not is_instance_valid(o):
@@ -385,10 +378,10 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 		w.position.y = st.leave.y
 	else:
 		st.erase("leave")
+		_life().steer(w, st, dt, keeper, true, st.get("mate"))
 		w.position.y = _life()._ground(w)
 	if done:
 		w.rise = false
-		w.person.position.x = 0.0
 		_arrive(w, st)
 
 
@@ -551,7 +544,15 @@ func _follow(m: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 	var want: Vector3 = L.position + x * st.side * SIDE
 	if ls.phase == "linger" and ls.sit_k >= 0.0:   # on a bench: stand at its end, a step out in front
 		want = L.position + x * st.side * 0.8 + L.basis.z.normalized() * 0.5
-	want = _on_mesh(want)
+	var others := 0
+	for n in get_tree().get_nodes_in_group("townfolk"):   # room for anyone else in the way, at the side
+		if n != m and n != L and (n as Node3D).global_position.distance_to(to_global(want)) < TownLife.SPACE:
+			others += 1
+	if others > 0:
+		want = L.position + x * st.side * SIDE - L.basis.z.normalized() * 0.7   # drop in behind
+	var snap := _on_mesh(want)
+	if Vector2(snap.x - want.x, snap.z - want.z).length() < 0.25:   # on a crossing or the bridge: alongside, unsnapped
+		want = snap
 	var before := m.position
 	m.position = m.position.lerp(want, 1.0 - exp(-dt * 6.0))
 	var v := Vector2(m.position.x - before.x, m.position.z - before.z).length() / maxf(dt, 0.0001)
