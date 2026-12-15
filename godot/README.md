@@ -335,8 +335,16 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
   hops up and down, follows you, rubs your legs, climbs in your lap, does the zoomies, notices a knock, a freezing guest, a
   dying fire and a ready pot, and brings finds (`FIND_LINES`). The floor she can walk is a 0.1 m grid built once from the
   physics world (`is_free`, rebuilt when the upgrades change), so any furniture the inn places is avoided; routes use the 1.0 waypoints.
-- `scripts/cat_rig.gd` (`CatRig`): `cat.gltf` driven from the pose blend (`POSES`, gait, hops, head look, blinks, ears, tail wag).
-- `scripts/kittens.gd`: `g.kittens` of them (the model at .48) trail, nap beside her or potter; E names the nearest. The night
+- `scripts/cat_rig.gd` (`CatRig`): `assets/models/cat_tripo.glb` driven from the pose blend (`POSES`, gait, hops, head look, blinks, ears, tail wag).
+  `CatRig.new(path)` takes any model with 1.0's node names; its `Body` rest height and `Belly` empty scale the 1.0 pose heights to its legs (`pose_y`).
+- **Models (Tripo, 2026-12-14):** grown-up Biscuit and the kittens are Tripo Studio models in the chibi guest style, cut into the rig's
+  parts by `cabin-keeper/blender/build_cat_tripo.py` (`-- build cat|kitten`; sources in `cabin-keeper/blender/tripo/*_src.glb`,
+  `-- prep <download.glb> <name>` makes one from a Tripo download). Per model, `MODELS` holds the cut lines read off a side view:
+  neck line, leg boxes, tail boxes, ear height. The script welds and lightly smooths the mesh (Tripo's split verts shade as
+  shards), turns the head to face forward (from the eyes), replaces the curled Tripo tail with a level chain of fluffy beads in
+  its colours, and adds blink lids (fur folded in over each eye, plus a lash line) and an open mouth. Use Tripo's Retopology
+  (Smart Mesh) on a model before exporting it: decimating a raw 5M-face download scrambles its texture.
+- `scripts/kittens.gd`: `g.kittens` of them (`kitten_tripo.glb` at .48) trail, nap beside her or potter; E names the nearest. The night
   flow sets `g.kittens` and calls `Cat.sync_kittens()`.
 - E taps pet her (`pet()`: counters, hearts, guests near her get `pet_near` and the "cat" wish; six pets in 15 s and she huffs
   off, trust drops). Hold E for 0.75 s (the bar after 0.22 s) to pick her up; she rides in front of your camera with your

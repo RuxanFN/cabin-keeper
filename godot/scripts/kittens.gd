@@ -38,7 +38,7 @@ func _ready() -> void:
 
 func sync() -> void:
 	while list.size() < int(GameState.g.get("kittens", 0)):
-		var rig := CatRig.new()
+		var rig := CatRig.new("res://assets/models/kitten_tripo.glb")
 		var o := Node3D.new()
 		o.scale = Vector3.ONE * .48
 		o.add_child(rig.root)

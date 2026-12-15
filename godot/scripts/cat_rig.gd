@@ -1,6 +1,6 @@
 class_name CatRig
 extends RefCounted
-## Biscuit's body (1.0 makeCatGLB and the pose blend in updateCat): `cat.gltf` (Body, Head, four legs, Tail0..6, ears, eyes,
+## Biscuit's body (1.0 makeCatGLB and the pose blend in updateCat): `cat_tripo.glb` (Tripo models cut into parts by `blender/build_cat_tripo.py`; Body, Head, four legs, Tail0..6, ears, eyes,
 ## pupils, mouth) driven every frame from the brain's state: a pose blended from POSES, a diagonal walk or gallop, hops,
 ## head look, blinks, ears, breathing and tail wag. The same rig dresses a kitten (a smaller copy with a simpler pose).
 ## Rotations are applied in Three.js's XYZ order, so the 1.0 numbers carry over unchanged.
@@ -22,6 +22,9 @@ var head: Node3D
 var torso: MeshInstance3D
 var legs: Array = []
 var leg_y: Array = []
+var body_h := .27            ## Body's rest height; the POSES heights are 1.0's, for its .27
+var leg_k := 1.0             ## how far this model's body drops per 1.0 metre of pose drop (its leg length over 1.0's)
+var head_base := Vector3(.27, .11, 0)
 var tail: Array = []
 var ears: Array = []
 var ear_base: Array = []
@@ -47,12 +50,17 @@ var ear_t := 4.0
 var _rng := RandomNumberGenerator.new()
 
 
-func _init() -> void:
-	root = (load("res://assets/models/cat.gltf") as PackedScene).instantiate()
+func _init(model := "res://assets/models/cat_tripo.glb") -> void:
+	root = (load(model) as PackedScene).instantiate()
 	var n := func(nm: String) -> Node3D: return root.find_child(nm, true, false)
 	body = n.call("Body")
 	head = n.call("Head")
 	torso = n.call("CatTorso")
+	body_h = body.position.y
+	head_base = head.position
+	var belly: Node3D = n.call("Belly")
+	if belly:   # Tripo models: their belly height over 1.0's (.14) scales the pose drops
+		leg_k = (body_h + belly.position.y) / .14
 	for nm in ["LegFL", "LegFR", "LegBL", "LegBR"]:
 		legs.append(n.call(nm))
 		leg_y.append(legs[-1].position.y)
@@ -69,6 +77,11 @@ func _init() -> void:
 	for m in root.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_rng.randomize()
+
+
+## A 1.0 pose height (for a body at .27) on this model's legs.
+func pose_y(y: float) -> float:
+	return body_h - (.27 - y) * leg_k
 
 
 static func lerpf_(a: float, b: float, k: float) -> float:
@@ -102,7 +115,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	walk_ph += dt * (5.0 + sp * 8.0) if walking else 0.0
 	var ph := walk_ph
 	var amp := minf(.75, .35 + sp * .25) if walking else 0.0
-	var by: float = p.y + ((absf(sin(ph)) * (.03 if gallop else .012)) if walking else 0.0) - land_k * .045
+	var by: float = pose_y(p.y) + ((absf(sin(ph)) * (.03 if gallop else .012)) if walking else 0.0) - land_k * .045
 	if act == "stalk":
 		by += sin(t * 15.0) * .006
 	body.position.y = by
@@ -180,7 +193,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	if act == "huff":
 		hy += sin(t * 6.0) * .1
 	head.basis = xyz(hx, hy, hz)
-	head.position = Vector3(.27 + p.hdx, .11 + p.hdy, p.hdz)
+	head.position = head_base + Vector3(p.hdx, p.hdy, p.hdz)
 	# eyes: blinks at their own pace, slow blinks, closed when content
 	blink_t -= dt
 	if blink_t <= 0.0:
@@ -275,7 +288,7 @@ func animate_kitten(kp: Dictionary, phase: float, t: float, i: int, walking: boo
 	var kk := 1.0 - exp(-dt * 6.0)
 	for key in tgt:
 		kp[key] = lerpf_(kp.get(key, tgt[key]), tgt[key], kk)
-	body.position.y = kp.y + (absf(sin(phase)) * .02 if walking else 0.0)
+	body.position.y = pose_y(kp.y) + (absf(sin(phase)) * .02 if walking else 0.0)
 	body.basis = xyz(0, 0, kp.rz)
 	for j in 4:
 		var front := j < 2
