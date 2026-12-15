@@ -37,14 +37,14 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(cam)
 	var lamp := OmniLight3D.new()
 	lamp.omni_range = 4.0
-	lamp.light_energy = 2.5
+	lamp.light_energy = 1.0
 	cat.get_parent().add_child.call_deferred(lamp)
 	await get_tree().create_timer(4.0).timeout
 	var inn: Node3D = cat.get_parent()
 	cat.set_process(false)
 	cat.set_physics_process(false)
 	cat.kittens.visible = false
-	cat.position = Vector3(.6, 0, .5)
+	cat.position = Vector3(-.2, 0, -1.0)
 	cat.rotation.y = 0.0
 	cat.face = 0.0
 	kit = CatRig.new("res://assets/models/kitten_tripo.glb")
@@ -89,6 +89,7 @@ func _ready() -> void:
 					var tgt: Vector3 = inn.to_global(cat.position + Vector3(0, .25 * size, 0))
 					var off := Vector3(0, .25, 1.6) if view == "side" else Vector3(1.4, .35, .5)
 					cam.look_at_from_position(tgt + off * size, tgt)
+					await RenderingServer.frame_post_draw
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_png(dir.path_join("motion_%s_%s_%d.png" % [c[0], view, shot]))
 				shot += 1

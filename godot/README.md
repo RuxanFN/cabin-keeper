@@ -355,6 +355,8 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
 - **Check:** `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
   pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.
 - **Dev:** `godot --path godot -- --inn --cat-shots <existing dir>` poses her for close-ups (`screenshots/cat_*.png`).
+  `-- --inn --cat-motion <existing dir>` plays each animation (walk, gallop, hop, wake, groom, knead, stalk, yawn, loaf, sleep, and a
+  kitten's walk, sit, sleep, groom) with her brain paused and saves side and front frame strips (`motion_<clip>_<view>_<n>.png`).
 
 ## Visitors outside (port PR 14)
 `scripts/visitors.gd` (`Visitors`, added by `mountain_inn.gd` in one line, in the inn's frame like `Guests`) hosts four things.

@@ -156,10 +156,11 @@ def part(src, name, faces, parent, origin, fill=True):
     if fill:   # cap the cuts, each corner taking the UV the vert already has, so the cap is the fur round it
         uvl = bm.loops.layers.uv.active
         new = bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)['faces']
-        for f in new:
-            for l in f.loops:
-                old = next((x for x in l.vert.link_loops if x.face not in new), None)
-                if old: l[uvl].uv = old[uvl].uv
+        newset = set(new)
+        for f in new:   # one texel for the whole cap: blending corner UVs would cross the atlas (eye paint and all)
+            nb = next((x for l in f.loops for x in l.vert.link_loops if x.face not in newset), None)
+            if nb:
+                for l in f.loops: l[uvl].uv = nb[uvl].uv
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     for m in src.data.materials: me.materials.append(m)
     me.transform(Matrix.Translation(-Vector(origin)))
@@ -369,11 +370,11 @@ def build(name, preview=None):
     for i in range(NT):
         piv = root + Vector((-i * seg, 0, 0))
         tp = empty('Tail%d' % i, piv, parent)
-        r = r0 * (1 - .32 * i / (NT - 1))
+        r = r0 * (1 - .25 * i / (NT - 1))
         m = tip_m if i == NT - 1 else (dark_m if i % 2 else fur_m)
         bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=9, radius=1)
         b = bpy.context.active_object; b.name = 'TailSeg%d' % i
-        b.data.transform(Matrix.Diagonal((seg * .95, r, r, 1)))
+        b.data.transform(Matrix.Diagonal((seg * 1.35, r, r, 1)))
         b.data.materials.append(m)
         b.parent = tp; b.matrix_world = Matrix.Translation(piv + Vector((-seg * .5, 0, 0)))
         parent = tp
