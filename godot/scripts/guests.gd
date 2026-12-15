@@ -420,6 +420,8 @@ func add_guest(data: Dictionary, seat_i: int) -> Guest:
 	add_child(g)
 	g.build()
 	story.dress(g)   # a costume: the snowman, the nutcracker...
+	if ChibiSkin.on():
+		ChibiSkin.dress(g)
 	g.bubble = GuestBubble.new(g)
 	add_child(g.bubble)
 	var u := Usable.new()

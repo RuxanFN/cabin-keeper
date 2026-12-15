@@ -58,6 +58,8 @@ func run() -> void:
 	await _snap("porch_close", Vector3(1.2, 1.5, 6.9), Vector3(2.2, 1.1, 4.4))
 	Engine.time_scale = 3.0
 	gs.act(guests[0])
+	await get_tree().create_timer(3.0).timeout
+	await _snap("walk_in", Vector3(1.0, 1.6, 0.2), Vector3(2.3, 0.8, 4.0))
 	await _wait(func(): return guests.all(func(g): return g.state == "sitting"))
 	Engine.time_scale = 1.0
 	await get_tree().create_timer(1.0).timeout
