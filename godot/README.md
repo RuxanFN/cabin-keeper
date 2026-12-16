@@ -239,6 +239,29 @@ local space is the 1.0 cabin's, so every 1.0 number (`SEATS`, `LOFT`, the door, 
 - **Not ported yet:** warming hands at the hearth, the porta-potty and sauna walks, the aurora, coats on the pegs, pairs and arguments, uniques, specials and arcs (PRs 12-14 and 17); the hanging-bag lap carry for Chef Auguste. The tutorial gate on night 1's first knock waits for PR 20 (the first guest knocks on a timer).
 - **Check** (`check_guests.gd`, last in the street scene's chain): a guest on the road refuses a bowl; two guests (cot and loft seats) reach the porch and knock, the prompt reads "let ... in", they take the seats (position, thigh and knee angles, facing), the suitcase is set down, patience runs down, a bowl is taken once (not twice), an onion in the bowl of a guest who cannot eat onions is an allergy, cocoa is taken, they finish and sleep (cot: lying at the 1.0 spot, quilt over; loft: up at the bed), and `settle()` pays tips and ratings. `main.gd` now waits for it before printing CHECK OK.
 - **Dev:** `godot --path godot -- --inn --guest-shots <existing dir>` plays four guests through knocking, sitting, eating, the ladder and sleep, saving close-ups (`screenshots/guests_*.png`).
+## Tripo people (clay-figurine guests)
+The special visitors, regulars, story oddballs and half of the made-up guests are built from Tripo AI models instead of
+`people.gltf`: one skinned mesh each, `assets/models/tripo/<key>.glb`, committed with its extracted `<key>_BodyTex.webp`.
+- **Which:** `Guest.tripo_path(look)`: the look's `tripo` key, else its `costume` (snowman, nutcracker, elf, jackfrost, toymaker,
+  hiker, mailman, fisherman, musician, doctor, chef, detective, hockey, farmer, yeti). The oddballs carry a `tripo` key in
+  `story_data.gd` (Nick santa, Sir Rowan knight, Old Pell wizard, the Lady queen, Rudi antlers); `generic_guest` gives half its
+  guests one from `TRIPO_FEMALE` / `TRIPO_MALE` by voice. No file for a key: the old dressed `people.gltf` body, as before.
+- **Joints:** the glb has the same joint nodes as `people.gltf` (Person > Torso > Head / ArmL > ElbowL ..., Person > LegL > KneeL)
+  plus `HandL`/`HandR` (the mitten, read into `Guest.hand_offs` for `reach_arm`, the bowl and the ladder). Guest poses the joints
+  as always; `TripoSkin` (`tripo_skin.gd`, added by `build`) copies them onto the skeleton's `b_*` bones each frame, after the
+  Guests node (process priority 100). `Visitors.apply_costume` leaves a Tripo body alone (it is the costume).
+- **No face rig:** the face is painted on, so no blink, brows or talking mouth (`Faces.rig` is null, as for the snowman before).
+- **Building one:** `tools/tripo/` (Blender 5.3, run from that folder): export the model from Tripo as GLB with 2k textures, then
+  `bash conv.sh <key> "<downloaded>.glb" ['{"turn": 180}']`. `stage1.py` imports and roughly decimates, `stage2.py` voxel-remeshes
+  (coarsening until the shape is closed: Tripo's double layers punch tunnels at fine voxels), decimates to ~12k tris, smart-UVs
+  and bakes the colour to 1024 px, `stage3.py` faces it to -Y (arms span X, toes point forward; `turn` overrides when there are
+  no toes, like the snowman), finds shoulders, elbows, hips, knees and neck from slices, skins it, swings the arms down to clear
+  the body, scales the shoulders to 1.2 m (people.gltf's) and exports with WEBP textures (Godot's JPEG loader rejected Blender's).
+  `conv.sh` also writes a four-view strip, `strip_<key>.png`, to check it by eye.
+- **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
+  mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
+- **Dev:** `GS_TRIPO=librarian,chef godot --path godot -- --inn --guest-shots <dir>` seats those four guests as Tripo people.
+
 ## Cooking (port PR 7)
 `scripts/cooking.gd` (`Cooking`, child of the inn, 1.0 coordinates) stocks the pantry shelves with the Blender ingredients and a Usable per
 ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), E at the cauldron tips it in (`n.pot`,

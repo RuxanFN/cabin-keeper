@@ -45,6 +45,9 @@ func run() -> void:
 		var d := gs.generic_guest()
 		d.look.scale = 1.0
 		d.look.h = 1.0
+		if OS.get_environment("GS_TRIPO") != "":   # try Tripo models: GS_TRIPO=librarian,chef,... one per seat
+			var ks := OS.get_environment("GS_TRIPO").split(",")
+			d.look.tripo = ks[s % ks.size()]
 		d.carry = ["suitcase", "duffel", "basket", null][s] if s < 3 else null
 		guests.append(gs.add_guest(d, s))
 		guests[s].avoid = null

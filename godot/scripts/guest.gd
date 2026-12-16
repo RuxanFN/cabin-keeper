@@ -119,6 +119,8 @@ var mouth: MeshInstance3D = null
 var smile: Array = []
 var jaw: Node3D = null     ## the nutcracker's wooden jaw (NutJaw): it talks and eats instead of the plain mouth
 var jaw_y := 0.0
+var tripo := false          ## built from a Tripo model (assets/models/tripo/<key>.glb): one skinned mesh, TripoSkin moves it
+var hand_offs := [HAND_OFF, HAND_OFF]   ## where each mitten is from its elbow (a Tripo model's own HandL/HandR)
 var lap_fwd := 0.0          ## how far a costume's long skirt pushes the hands resting in the lap forward (visitors.gd COSTUMES "lap")
 var _mats := {}
 static var _bare := {}         ## str(look) -> a bare body (build(true)), kept off the tree to copy
@@ -139,7 +141,8 @@ func build(bare := false) -> void:
 	if bare and _bare.has(key):
 		person = _bare[key].duplicate()
 	else:
-		var root: Node3D = PEOPLE.instantiate()
+		var tri := tripo_path(data.look)
+		var root: Node3D = (load(tri) as PackedScene).instantiate() if tri != "" else PEOPLE.instantiate()
 		person = root.get_node("Person")
 		root.remove_child(person)
 		root.free()
@@ -161,6 +164,10 @@ func build(bare := false) -> void:
 		j.rotation_order = EULER_ORDER_XYZ
 	arms[0].rotation.z = 0.07
 	arms[1].rotation.z = -0.07
+	tripo = not person.find_children("*", "Skeleton3D", true, false).is_empty()
+	if tripo:
+		hand_offs = [_n("HandL").position, _n("HandR").position]
+		person.add_child(TripoSkin.new(person))
 	var mid := _n("SmileMid")
 	if mid and shown(mid):
 		smile = [_n("SmileEndL"), _n("SmileEndR"), mid]
@@ -195,6 +202,13 @@ static func drop_bare() -> void:
 	for p in _bare.values():
 		p.free()
 	_bare.clear()
+
+
+## The Tripo model for a look (its `tripo` key, else its costume), or "" to dress people.gltf.
+static func tripo_path(look: Dictionary) -> String:
+	var k: String = look.get("tripo", look.get("costume", ""))
+	var p := "res://assets/models/tripo/%s.glb" % k
+	return p if k != "" and ResourceLoader.exists(p) else ""
 
 
 func _n(name: String) -> Node3D:
@@ -455,6 +469,8 @@ func pose_sit(on: bool, h := 0.5) -> void:
 ## 1.0 reachArm(): the arm's two joints put the hand on a world-space target (binary search for the elbow bend, then the
 ## shoulder turn). `i` is 0 for the left arm.
 func reach_arm(i: int, target: Vector3, h := HAND_OFF) -> void:
+	if h == HAND_OFF:
+		h = hand_offs[i]
 	var arm: Node3D = arms[i]
 	var elbow: Node3D = elbows[i]
 	var T: Vector3 = arm.get_parent().to_local(target) - arm.position
@@ -1131,7 +1147,7 @@ func _eating(dt: float, t: float) -> void:
 		if spoon == null:
 			arms[1].rotation = Vector3(-0.55 + dip * 0.12 - up * 0.7, 0, 0.46 - dip * 0.1 + up * 0.3)
 			elbows[1].rotation.x = -1.1 + dip * 0.3 - up * 0.75
-		var hand := person.to_local((elbows[0] as Node3D).to_global(HAND_OFF))   # the bowl rides in the left mitten
+		var hand := person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))   # the bowl rides in the left mitten
 		lap.position = Vector3(hand.x * 0.8, hand.y + 0.015 / scale.y, hand.z)
 		lap.rotation.x = 0.0
 	else:
@@ -1396,7 +1412,7 @@ func _loft_climb(dt: float, t: float) -> void:
 	var LF: Dictionary = D.LOFT
 	var steps := roundi(LF.climbTo / LF.rungStep)
 	var bump := func(k: float, a: float, b: float) -> float: return sin(clampf((k - a) / (b - a), 0.0, 1.0) * PI)
-	var hand_world := func(j: int) -> Vector3: return elbows[j].to_global(HAND_OFF)
+	var hand_world := func(j: int) -> Vector3: return elbows[j].to_global(hand_offs[j])
 	if L.ph == "walk":
 		if not path_walk(dt, 0.75):
 			return

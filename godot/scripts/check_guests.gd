@@ -53,7 +53,48 @@ func _until(gs: Guests, cond: Callable, secs: float) -> bool:
 	return true
 
 
+## Every Tripo person (assets/models/tripo/*.glb) builds as one, has all ten joints and its mittens, and its skin follows a
+## raised arm (TripoSkin).
+func _tripo(gs: Guests) -> String:
+	var n := 0
+	for f in DirAccess.get_files_at("res://assets/models/tripo"):
+		if not f.ends_with(".glb"):
+			continue
+		var g := Guest.new()
+		g.data = {"look": {"tripo": f.get_basename(), "coat": 0x3F5E4A}}
+		gs.add_child(g)
+		g.build()
+		var why := ""
+		var skin := g.person.find_children("*", "TripoSkin", true, false)
+		if not g.tripo or skin.is_empty() or (skin[0] as TripoSkin).pairs.size() != 10:
+			why = "%s: not a skinned Tripo person" % f
+		elif g.hand_offs[0].y > -0.1 or g.hand_offs[0].x <= 0.0:
+			why = "%s: left mitten at %s, wanted below and outside the elbow" % [f, g.hand_offs[0]]
+		else:
+			var ts: TripoSkin = skin[0]
+			var sk := ts.skel
+			var eb := sk.find_bone("b_ElbowL")
+			ts._process(0.0)   # the copy itself; at run time it follows Guests by process priority
+			var b0 := sk.get_bone_global_pose(eb).origin
+			var j0 := g.person.to_local(g.elbows[0].global_position)
+			g.arms[0].rotation = Vector3(-1.2, 0, 0)
+			ts._process(0.0)
+			var moved_b := sk.get_bone_global_pose(eb).origin - b0
+			var moved_j := g.person.to_local(g.elbows[0].global_position) - j0
+			if moved_j.length() < 0.1 or moved_b.distance_to(moved_j) > 0.04:
+				why = "%s: raising the arm moved the elbow joint %s but its bone %s" % [f, moved_j, moved_b]
+		g.queue_free()
+		if why != "":
+			return why
+		n += 1
+	print("tripo people ok: ", n)
+	return ""
+
+
 func _run(gs: Guests, player: Node3D) -> String:
+	var tw := _tripo(gs)
+	if tw != "":
+		return tw
 	if gs.available_seats() != [0, 1, 3]:
 		return "seats %s, wanted [0, 1, 3] with the cot and loft bought" % [gs.available_seats()]
 	var a := _guest(gs, 1, "suitcase")

@@ -59,7 +59,9 @@ static func wrap(g) -> MeshInstance3D:
 		return null
 	var seed_i: int = (int(g.seat) * 5 + int(g.get_index()) * 3 + 1) if "seat" in g else 1
 	var torso: Node3D = g.torso
-	var tris := _tris(g, [torso] + g.arms, torso)
+	# shortcut: a Tripo body is one skinned mesh and get_faces gives its rest pose (standing, arms down), which is close
+	# enough for the shoulders; read the skinned pose if the shawl ever floats off a leaning Tripo guest
+	var tris := _tris(g, [g.person] if g.get("tripo") else [torso] + g.arms, torso)
 	var s_top := _top_of_scarf(g)
 	var y0 := s_top + 0.01
 	var y1 := s_top - 0.5
