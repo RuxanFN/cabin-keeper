@@ -1,6 +1,6 @@
 extends Node
 ## `--check` for port PR 8: heat the kettle on the fire and pour a perfect mug, drop three marshmallows in (deluxe cocoa), give
-## it to a guest; scoop six perfect cookies of dough, bake them in the Dutch oven, take them out golden and give one to a guest;
+## it to a guest; roll the dough, cut six star cookies, bake them in the Dutch oven, take them out golden and give one to a guest;
 ## fetch the quilt from the chest and tuck it round a real guest (the draped cloth appears on the torso). Each is held in the
 ## mittens and named on the hotbar. Called by main.gd after the cooking check; run() returns "" or why it failed.
 
@@ -143,24 +143,47 @@ func _run(host: Node) -> String:
 	if n.cup or absf(float(n.body) - 70.0) > 1.0 or n.cozy != 90.0:
 		return "F did not drink the cocoa (cup=%s body=%s)" % [n.cup, n.body]
 	n["body"] = b0
-	# ---- the cookies: scoop six perfect ones, bake, take them out golden
+	# ---- the cookies: roll the dough out, cut six (one a star), bake, take them out golden, ice them
 	_stand(Cocoa.KIT_AT + Vector3(0.2, -0.7, 1.0))
 	bad = _use(_c.dough_use, "E: make cookie dough")
 	if bad != "":
 		return bad
 	var dd: Dictionary = _c.pads.dough
-	if dd.is_empty() or dd.phase != "scoop":
-		return "the dough pad did not start on the scoop (%s)" % dd
+	if dd.is_empty() or dd.phase != "roll":
+		return "the dough pad did not start on the roll (%s)" % dd
+	var m0 := 0.0
+	for v in dd.grid:
+		m0 += v
+	for s in 8:   # strokes out from the middle each way, as a player would
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			var p: Vector2 = Vector2(112, 88) + Vector2(d.y, d.x) * (s % 3 - 1) * 16.0
+			for k in 30:
+				DoughSheet.roll(dd.grid, p, p + d * 3.0)
+				p += d * 3.0
+	var m1 := 0.0
+	for v in dd.grid:
+		m1 += v
+	if absf(m1 - m0) > 0.01 or DoughSheet.evenness(dd.grid) < 0.8:
+		return "rolling lost dough or left it lumpy (%.2f to %.2f, even %.2f)" % [m0, m1, DoughSheet.evenness(dd.grid)]
+	dd.grid.fill(1.0)   # an even sheet, so every cut below is a clean one
+	dd.t = 1.0
+	_c.pads.dough_click()
+	if dd.phase != "cut":
+		return "a click did not end the roll (%s)" % dd.phase
+	_c.pads.dough_swap(1)
+	if Cocoa.SHAPES[dd.shape] != "star":
+		return "the wheel did not swap to the star cutter"
+	if DoughSheet.cut_grade(dd.grid, Vector2(4, 4)) != "miss":
+		return "a cut off the dough was not a miss"
 	for i in 6:
-		var tx: float = CocoaPads.DOUGH_SPOTS[i][0]
-		var v := (tx - 56.0) / 38.0
-		dd.t = (asin(v) - dd.sd) / (1.6 + dd.placed.size() * 0.08)
-		_c.pads.dough_click()
+		_c.pads.dough_cut(Vector2(60 + (i % 3) * 52, 64 + (i / 3) * 44))
+		if i == 0 and DoughSheet.cut_grade(dd.grid, Vector2(60, 64)) != "miss":
+			return "cutting the same spot twice was not a miss"
 	var t1 := Time.get_ticks_msec()
 	while not _c.pads.dough.is_empty() and Time.get_ticks_msec() - t1 < 3000:
 		await get_tree().process_frame
-	if not n.dough or n.doughMade != 6 or n.doughPerf != 6:
-		return "six perfect scoops gave dough=%s made=%s perf=%s" % [n.dough, n.get("doughMade"), n.get("doughPerf")]
+	if not n.dough or n.doughMade != 6 or n.doughPerf != 6 or n.doughShapes.count("star") != 6:
+		return "six clean star cuts gave dough=%s made=%s perf=%s shapes=%s" % [n.dough, n.get("doughMade"), n.get("doughPerf"), n.get("doughShapes")]
 	await _frames(2)
 	bad = _in_hands("dough")
 	if bad != "":
@@ -189,15 +212,37 @@ func _run(host: Node) -> String:
 	bad = _in_hands("cookies")
 	if bad != "":
 		return bad
+	if n.get("cookieShapes", []).count("star") != 6:
+		return "the stars did not come out of the oven as stars (%s)" % n.get("cookieShapes")
 	_hold("cookies")
+	n.cookieShapes[2] = Cocoa.cookie_shape(_guest)   # the one the stub guest loves, to be iced
+	_stand(Cocoa.KIT_AT + Vector3(0.2, -0.7, 1.0))
+	bad = _use(_c.dough_use, "E: ice the cookies")
+	if bad != "":
+		return bad
+	var ds: Dictionary = _c.pads.deco_state
+	if ds.is_empty() or ds.todo != [0, 1, 2]:
+		return "the icing pad did not start on three cookies (%s)" % ds
+	for k in 3:   # pipe every dot of each line, let go, and wait for the next cookie
+		for q in ds.line:
+			_c.pads._pipe(q)
+		ds.t = 1.0
+		await _frames(2)
+	t1 = Time.get_ticks_msec()
+	while not _c.pads.deco_state.is_empty() and Time.get_ticks_msec() - t1 < 3000:
+		await get_tree().process_frame
+	if n.get("cookieDeco", []).count(true) != 3:
+		return "three neatly iced cookies gave %s" % n.get("cookieDeco")
 	_guest.cookie = false
 	_stand(Vector3(-0.4, 0, -0.2))
 	_guest.got.clear()
 	bad = _use(gu, "E: give Stub ")
 	if bad != "":
 		return bad
-	if _guest.got.is_empty() or _guest.got[0][0] != "cookie" or _guest.got[0][1].tip < 1 or n.cookies != 5:
-		return "the cookie was not handed over (%s, %s left)" % [_guest.got, n.cookies]
+	if _guest.got.is_empty() or _guest.got[0][0] != "cookie" or _guest.got[0][1].tip < 3 or n.cookies != 5:
+		return "the iced cookie of their shape was not handed over with its tip (%s, %s left)" % [_guest.got, n.cookies]
+	if n.cookieShapes.size() != 5 or n.cookieDeco.count(true) != 2:
+		return "handing one over did not take that cookie (%s %s)" % [n.cookieShapes, n.cookieDeco]
 	# ---- the quilt, on a real guest
 	n["cookies"] = 0   # one thing in the hands at a time
 	_guest.queue_free()
