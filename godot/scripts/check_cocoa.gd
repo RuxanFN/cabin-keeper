@@ -154,9 +154,9 @@ func _run(host: Node) -> String:
 	var m0 := 0.0
 	for v in dd.grid:
 		m0 += v
-	for s in 8:   # strokes out from the middle each way, as a player would
+	for st in 8:   # strokes out from the middle each way, as a player would
 		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-			var p: Vector2 = Vector2(112, 88) + Vector2(d.y, d.x) * (s % 3 - 1) * 16.0
+			var p: Vector2 = Vector2(112, 88) + Vector2(d.y, d.x) * (st % 3 - 1) * 16.0
 			for k in 30:
 				DoughSheet.roll(dd.grid, p, p + d * 3.0)
 				p += d * 3.0
