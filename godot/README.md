@@ -257,7 +257,10 @@ NICE!, OOPS in a 3 x 5 font at 2x; only the newest hit's word shows), holds the 
 squashes the pad about its bottom. A miss puffs a grey cloud and shakes. No hard rings: a pad over liquid sets `splash` each frame
 (the broth, cocoa), and a hit there throws drops and a soft broken `ripple` in that colour. `stars()` hops a newly earned star
 and runs a glint along the row. Soup pieces (`CozyStir.FOOD`): potato and turnip chunks with peel, carrot coins with their core,
-onion ring pieces; each kind rides every ring of the swirl. Frame strips: `godot_console --headless --path godot --script
+onion ring pieces; each kind rides every ring of the swirl. The marshmallow drop sits under a kitchen window
+(`CozyCocoa._paint_window`: a snowy night with pines, a moon, frost in the corners and a sill; `_window_life` drifts snow
+past and twinkles a string of lights along the top) with steam off the mug. The seasoning scale dithers from bland into fine
+into salty, lit like a rounded bar, with ruler notches. Frame strips: `godot_console --headless --path godot --script
 tools/pad_strips.gd [-- stir fish pour drop dough oven season]` writes `screenshots/pads/strip_<pad>.png`.
 
 ## The shop and upgrades (port PR 10)

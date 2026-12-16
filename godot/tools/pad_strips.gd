@@ -53,10 +53,16 @@ func _stir() -> void:
 
 func _season() -> void:
 	var pad := CozySeason.new()
+	var S := {"c": 0.58, "kind": "salt", "fall": null}   # a live pinch: the mitten slides, drops at frame 12, lands
 	_strip("season", pad, 60, _every(0, 60, 4), func(i: int, t: float) -> void:
-		if i == 18:
-			pad.burst(100, 80, "good")
-		pad.draw_season(DT, {}, Color("c9792e"), 0 if i < 18 else 1, 0.4 + t * 0.4, 3.0 + t, ["potato", "carrot", "onion"]))
+		if i == 12:
+			S.fall = {"t": 0.0, "v": 0.4 + t * 0.4, "grade": "good"}
+		elif S.fall != null:
+			S.fall.t += DT
+		if i == 45:
+			pad.burst(CozySeason.drop_x(S.fall.v), CozyStir.CY + 4, "good")
+			S.fall = null
+		pad.draw_season(DT, S, Color("c9792e"), 0 if i < 45 else 1, 0.4 + t * 0.4, 3.0 + t, ["potato", "carrot", "onion"]))
 
 
 func _fish() -> void:
