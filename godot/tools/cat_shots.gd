@@ -13,6 +13,9 @@ const SHOTS := [
 	["cat_stalk.png", Vector3(.6, 0, .5), "crouch", "stalk", Vector3(.9, .35, .6), Vector3(0, .15, 0)],
 	["cat_window.png", Vector3(-3.87, 1.01, .35), "sit", "", Vector3(1.2, .35, .6), Vector3(0, .25, 0)],
 	["cat_bed.png", Vector3(3.25, .62, .55), "sleep", "", Vector3(-.9, .5, .8), Vector3(0, .12, 0)],
+	["cat_bed_side.png", Vector3(3.25, .62, .55), "sleep", "", Vector3(.25, .4, 1.15), Vector3(0, .1, 0)],
+	["cat_catbed.png", Vector3(-2.55, .125, -2.5), "sleep", "catbed", Vector3(.8, .55, .7), Vector3(0, .1, 0)],
+	["cat_catbed_loaf.png", Vector3(-2.55, .125, -2.5), "loaf", "catbed", Vector3(.8, .45, .7), Vector3(0, .15, 0)],
 	["cat_rocker.png", Vector3(-1.75, .5, -1.15), "sleep", "", Vector3(.8, .5, .8), Vector3(0, .12, 0)],
 	["cat_kittens.png", Vector3(-.2, 0, -1.25), "sleep", "kittens", Vector3(.9, 1.0, 1.4), Vector3(0, .05, 0)],
 	["cat_petted.png", Vector3(.6, 0, .5), "sit", "pet", Vector3(.9, .5, .7), Vector3(0, .25, 0)],
@@ -53,6 +56,10 @@ func _ready() -> void:
 			cat.mood = "happy"
 			for i in 6:   # as pet() does
 				cat.hearts(cat.position + Vector3((randf() - .5) * .3, .45, (randf() - .5) * .3))
+		if s[3] == "catbed":   # her own bed (an upgrade): bought for the shot
+			GameState.g["up"] = GameState.g.get("up", {})
+			GameState.g.up["catbed"] = 1
+			inn.dress.refresh()
 		if s[3] == "kittens":
 			GameState.g.kittens = 2
 			cat.sync_kittens()

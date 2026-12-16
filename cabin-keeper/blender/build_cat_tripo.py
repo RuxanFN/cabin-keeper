@@ -32,6 +32,7 @@ MODELS = {
         legs=dict(front=(.07, .36), back=(-.44, -.07), top=.17, hip=.22),
         tail=dict(x=-.38, z=.26, y=.10), tail_more=[dict(x=-.22, z=.45, y=.06), dict(x=-.34, z=.38, y=.06)], tail_root=(-.37, .33), tail_r=.065,                    # tail = verts behind x and above z
         ear_z=.64, eye_r=.04, eye_dz=-.008,
+        despike=0,                                   # her coat is clean already; relaxing it dents her face
     ),
     'cat': dict(
         rot=180, height=.58, tail_len=.40,
@@ -39,7 +40,7 @@ MODELS = {
         neck=((.38, .44), (.16, .64)), head_pivot=(.25, .55),
         legs=dict(front=(.10, .42), back=(-.36, -.08), top=.22, hip=.28),
         tail=dict(x=-.30, z=.37), tail_more=[dict(x=-.24, z=.50)], tail_root=(-.29, .43), tail_r=.05,
-        ear_z=.70,
+        ear_z=.70, soften=.3,
         eye_y=((.022, -.01), (-.07, 0)), eye_r=.034,                # the turned-away eye's paint is split up; the clean one, mirrored
     ),
 }
@@ -112,6 +113,27 @@ def plush(img, k):
     a[..., :3] = a[..., :3] * (1 - w) + b * w
     img.pixels[:] = a.ravel()
     img.update()
+
+
+def despike(bm, rounds, keep=frozenset()):
+    """Tripo models fur as thin spiky flaps; under the cabin's low light their backs and edges catch the light as pale and
+    dark shards. Each round pulls the verts that stick out of (or into) the coat, against their neighbours' average, most of
+    the way back, and leaves smooth fur alone: the shards fold into the coat, the UVs (the painted fur) stay put."""
+    for _ in range(rounds):
+        moves = []
+        for v in bm.verts:
+            if v.index in keep: continue
+            nb = [e.other_vert(v) for e in v.link_edges]
+            if len(nb) < 3: continue
+            avg = sum((x.co for x in nb), Vector()) / len(nb)
+            edge = sum((x.co - v.co).length for x in nb) / len(nb)
+            off = v.co - avg
+            # a spike: far off its neighbours' average for its edge length, or a fold (faces round it disagree)
+            fold = min((f.normal.dot(g.normal) for f in v.link_faces for g in v.link_faces), default=1.0)
+            if off.length > .3 * edge or fold < -.2:
+                moves.append((v, avg + off * .15))
+        for v, p in moves: v.co = p
+        bm.normal_update()
 
 
 def flat_mat(img, name='Fur'):
@@ -257,6 +279,18 @@ def build(name, preview=None):
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008)
     for _ in range(P.get('smooth', 1)):
         bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=.35, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    # the eyes' dark paint (and a ring round it) keeps its shape: its edge is drawn on the mesh's own folds (raw units, face to +X)
+    img0 = base_image(o); W0, H0 = img0.size; px0 = img0.pixels[:]
+    uvl = bm.loops.layers.uv.active; bm.verts.ensure_lookup_table()
+    dark = {v.index for v in bm.verts if any(sum(c * w for c, w in zip(texel(px0, W0, H0, l[uvl].uv), (.3, .6, .1))) < .22 for l in v.link_loops)}
+    hx, hz = P['head_pivot']   # only the face's dark paint: a dark stroke on a flap elsewhere is a shard like any other
+    dark = {i for i in dark if bm.verts[i].co.x > hx + .08 and hz - .07 < bm.verts[i].co.z < hz + .09}
+    print('  eye verts kept', len(dark))
+    ring = {e.other_vert(bm.verts[i]).index for i in dark for e in bm.verts[i].link_edges}
+    despike(bm, P.get('despike', 14), frozenset(dark | ring))
+    free = [v for v in bm.verts if v.index not in dark and v.index not in ring]
+    for _ in range(2 if P.get('despike', 14) else 0):   # then one gentle pass over the rest, so the folded-in flaps leave no creases
+        bmesh.ops.smooth_vert(bm, verts=free, factor=.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(me); bm.free(); me.update()
     raw_h = max(v.co.z for v in me.vertices)
     sc = P['height'] / raw_h
@@ -347,7 +381,7 @@ def build(name, preview=None):
         foot = [c for c in base if c.z < zb + .02]
         piv = sum(foot, Vector()) / len(foot)
         ep = empty(e, piv, head)
-        part(o, e + 'Mesh', fs, ep, piv)
+        part(o, e + 'Mesh', fs, ep, piv, fill=False)   # no cap: a flat one sticks out past the curve of the head
     for lg in ('LegFL', 'LegFR', 'LegBL', 'LegBR'):
         fs = groups[lg]
         cs = [me.polygons[i].center for i in fs]

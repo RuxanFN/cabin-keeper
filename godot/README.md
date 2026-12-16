@@ -337,11 +337,21 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
   physics world (`is_free`, rebuilt when the upgrades change), so any furniture the inn places is avoided; routes use the 1.0 waypoints.
 - `scripts/cat_rig.gd` (`CatRig`): `assets/models/cat_tripo.glb` driven from the pose blend (`POSES`, gait, hops, head look, blinks, ears, tail wag).
   `CatRig.new(path)` takes any model with 1.0's node names; its `Body` rest height and `Belly` empty scale the 1.0 pose heights to its legs (`pose_y`).
+- **Gait (2026-12-15):** the legs are rigid pieces, so walking is built to read as natural anyway. `gait(speed)` blends a lateral
+  walk (back paw, then the front paw on that side) into a trot and, past 1.4 m/s, a bounding gallop; `stride_hz` and
+  `stride_amp` pick the stride so a planted paw moves back exactly as fast as she moves forward (no skating). While a paw is down
+  `plant()` sets the leg's length to reach the floor wherever the body is; in the air the leg is shorter (a bent knee). The body
+  dips at each footfall, rolls side to side, and pitches in the gallop while the head counters it and stays steady. The tail
+  beads are on springs (`set_tail`), stiffer at the root, and lag the body's bounce. Hops push off with the back legs and
+  reach forward with the front ones to land. Kittens use the same gait. Sleeping, the tail drapes down onto her bed or cushion.
+  Ear tilts are kept small: the Tripo ears are thin cut pieces whose jagged edges show when tipped far.
 - **Models (Tripo, 2026-12-14):** grown-up Biscuit and the kittens are Tripo Studio models in the chibi guest style, cut into the rig's
   parts by `cabin-keeper/blender/build_cat_tripo.py` (`-- build cat|kitten`; sources in `cabin-keeper/blender/tripo/*_src.glb`,
   `-- prep <download.glb> <name>` makes one from a Tripo download). Per model, `MODELS` holds the cut lines read off a side view:
   neck line, leg boxes, tail boxes, ear height. The script welds and lightly smooths the mesh (Tripo's split verts shade as
-  shards), turns the head to face forward (from the eyes), replaces the curled Tripo tail with a level chain of fluffy beads in
+  shards), then `despike` folds Tripo's thin fur flaps (pale and dark shards under the cabin's light) back into the coat, all but
+  the eyes' paint (`MODELS.despike`, 0 for the kitten, whose coat is clean and whose face it dents), and `soften` blurs the
+  hard painted strokes; turns the head to face forward (from the eyes), replaces the curled Tripo tail with a level chain of fluffy beads in
   its colours, and adds blink lids (fur folded in over each eye, plus a lash line) and an open mouth. Use Tripo's Retopology
   (Smart Mesh) on a model before exporting it: decimating a raw 5M-face download scrambles its texture.
 - `scripts/kittens.gd`: `g.kittens` of them (`kitten_tripo.glb` at .48) trail, nap beside her or potter; E names the nearest. The night
@@ -355,8 +365,9 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
 - **Check:** `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
   pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.
 - **Dev:** `godot --path godot -- --inn --cat-shots <existing dir>` poses her for close-ups (`screenshots/cat_*.png`).
-  `-- --inn --cat-motion <existing dir>` plays each animation (walk, gallop, hop, wake, groom, knead, stalk, yawn, loaf, sleep, and a
-  kitten's walk, sit, sleep, groom) with her brain paused and saves side and front frame strips (`motion_<clip>_<view>_<n>.png`).
+  `-- --inn --cat-motion <existing dir>` plays each animation (walk, trot, gallop, hop, wake, groom, knead, stalk, yawn, loaf, sleep, and a
+  kitten's walk, sit, sleep, groom) with her brain paused and saves side and back three-quarter frame strips (`motion_<clip>_<view>_<n>.png`; a gait's frames span one stride). It is a
+  scratch run (never writes the real save). `--cat-shots` includes her on the bed (`cat_bed*.png`) and the cat bed (`cat_catbed*.png`).
 
 ## Visitors outside (port PR 14)
 `scripts/visitors.gd` (`Visitors`, added by `mountain_inn.gd` in one line, in the inn's frame like `Guests`) hosts four things.

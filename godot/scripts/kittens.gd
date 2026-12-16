@@ -217,9 +217,9 @@ func update(dt: float, t: float) -> void:
 		o.rotation.y += angle_difference(o.rotation.y, K.face) * minf(1.0, dt * 7.0)
 		var walking := v > .05
 		var asleep := napping and arrived
-		K.phase += dt * (5.0 + v * 10.0) if walking else 0.0
+		K.phase += dt * CatRig.stride_hz(v / .48) if walking else 0.0
 		var groom: bool = not walking and not asleep and K.mode == "sit" and sin(t * .7 + i * 3.0) > .3
-		K.rig.animate_kitten(K.p, K.phase, t, i, walking, asleep, groom, side, dt)
+		K.rig.animate_kitten(K.p, K.phase, t, i, walking, asleep, groom, side, dt, v / .48)
 	# the Usable rides on the kitten you are nearest
 	var near = nearest()
 	if near != null:

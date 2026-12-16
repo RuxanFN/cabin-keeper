@@ -11,6 +11,7 @@ var kit_o: Node3D
 ## [name, pose, act, walking, speed, hop (true: hop_k runs 0..1), kitten mode ("" = Biscuit; walk, sleep, sit, groom)]
 const CLIPS := [
 	["walk", "stand", "", true, .6, false, ""],
+	["trot", "stand", "", true, 1.2, false, ""],
 	["gallop", "stand", "", true, 2.2, false, ""],
 	["hop", "stand", "", false, 0.0, true, ""],
 	["wake", "sit", "wake", false, 0.0, false, ""],
@@ -25,7 +26,7 @@ const CLIPS := [
 	["kitsleep", "", "", false, 0.0, false, "sleep"],
 	["kitgroom", "", "", false, 0.0, false, "groom"],
 ]
-const FRAMES := 6
+const FRAMES := 8
 const LEN := 1.6   ## seconds per clip
 
 
@@ -64,6 +65,7 @@ func _ready() -> void:
 		cat.pose = c[1] if not kitten else "stand"
 		if not kitten:
 			cat.rig.p = CatRig.POSES[c[1]].duplicate()
+			cat.rig.gait_w = 1.0 if c[3] else 0.0
 		cat.act = c[2]
 		cat.act_t = 0.0
 		cat.act_d = LEN
@@ -78,16 +80,17 @@ func _ready() -> void:
 			t += dt
 			cat.act_t = t
 			if kitten:
-				kit.animate_kitten(kp, t * 9.0, t, 0, c[6] == "walk", c[6] == "sleep", c[6] == "groom", 1.0, dt)
+				kit.animate_kitten(kp, t * CatRig.stride_hz(.6), t, 0, c[6] == "walk", c[6] == "sleep", c[6] == "groom", 1.0, dt, .6)
 			else:
 				var hop_k: float = t / LEN if c[5] else -1.0
 				cat.rig.animate(cat, dt, t, c[3], hop_k, 0.0, true)
 				if c[5]:
 					cat.position.y = sin(t / LEN * PI) * .35
-			if f % int(LEN * 60 / (FRAMES - 1)) == 0 and shot < FRAMES:
-				for view in ["side", "front"]:
+			var every: int = maxi(2, roundi(60.0 / CatRig.stride_hz(c[4]) / (FRAMES - 1))) if c[3] else int(LEN * 60 / (FRAMES - 1))   # gaits: one stride
+			if f % every == 0 and shot < FRAMES:
+				for view in ["side", "back"]:
 					var tgt: Vector3 = inn.to_global(cat.position + Vector3(0, .25 * size, 0))
-					var off := Vector3(0, .25, 1.6) if view == "side" else Vector3(1.4, .35, .5)
+					var off := Vector3(0, .25, 2.0) if view == "side" else Vector3(-1.3, .8, 1.3)
 					cam.look_at_from_position(tgt + off * size, tgt)
 					await RenderingServer.frame_post_draw
 					await RenderingServer.frame_post_draw

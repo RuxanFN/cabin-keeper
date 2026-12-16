@@ -11,7 +11,7 @@ const POSES := {
 	"stand": {"y": .27, "rz": 0.0, "hz": .08, "hy": 0.0, "fl": 0.0, "bl": 0.0, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": -.95, "tz": .12, "tc": -.38, "ty": 0.0, "eyes": 0.0},
 	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": 1.25, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "eyes": 0.0},
 	"loaf": {"y": .14, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": 1.45, "bl": -1.45, "legS": .32, "hdx": -.02, "hdy": -.06, "hdz": 0.0, "tb": 1.0, "tz": -.2, "tc": -.12, "ty": .42, "eyes": 0.0},
-	"sleep": {"y": .12, "rz": 0.0, "hz": -.32, "hy": .35, "fl": 1.3, "bl": -1.3, "legS": .3, "hdx": -.042, "hdy": -.07, "hdz": .07, "tb": .1, "tz": -.05, "tc": -.05, "ty": .42, "eyes": 1.0},
+	"sleep": {"y": .12, "rz": 0.0, "hz": -.42, "hy": .35, "fl": 1.3, "bl": -1.3, "legS": .3, "hdx": -.042, "hdy": -.09, "hdz": .07, "tb": .58, "tz": -.12, "tc": -.05, "ty": .42, "eyes": 1.0},
 	"crouch": {"y": .17, "rz": -.06, "hz": .16, "hy": 0.0, "fl": .55, "bl": -.45, "legS": .62, "hdx": .01, "hdy": -.02, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "eyes": 0.0},
 	"stretch": {"y": .2, "rz": -.42, "hz": .4, "hy": 0.0, "fl": 1.2, "bl": -.15, "legS": .85, "hdx": 0.0, "hdy": -.01, "hdz": 0.0, "tb": -1.15, "tz": .1, "tc": -.2, "ty": 0.0, "eyes": 0.0},
 }
@@ -22,6 +22,8 @@ var head: Node3D
 var torso: MeshInstance3D
 var legs: Array = []
 var leg_y: Array = []
+var leg_len: Array = []      ## hip to paw, metres
+var gait_w := 0.0            ## how much of the gait is in the legs (eases in and out as she starts and stops)
 var body_h := .27            ## Body's rest height; the POSES heights are 1.0's, for its .27
 var leg_k := 1.0             ## how far this model's body drops per 1.0 metre of pose drop (its leg length over 1.0's)
 var head_base := Vector3(.27, .11, 0)
@@ -41,7 +43,11 @@ var blink_d := 0.0
 var wag_a := .1
 var wag_f := 1.5
 var wag_ph := 0.0
-var walk_ph := 0.0
+var walk_ph := 0.0          ## strides walked (the fraction is where she is in this one)
+var tail_r: Array = []       ## per tail bead: sprung Vector2(yaw, pitch), so the tail follows through instead of snapping
+var tail_v: Array = []
+var lift_v := 0.0            ## the body's smoothed up/down speed; the tail lags it
+var last_wy := NAN
 var pupil := 1.0
 var mouth := 0.0
 var dream := 0.0
@@ -64,8 +70,11 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	for nm in ["LegFL", "LegFR", "LegBL", "LegBR"]:
 		legs.append(n.call(nm))
 		leg_y.append(legs[-1].position.y)
+		leg_len.append(-(legs[-1].get_child(0) as MeshInstance3D).get_aabb().position.y)
 	for i in 7:
 		tail.append(n.call("Tail%d" % i))
+		tail_r.append(Vector2.ZERO)
+		tail_v.append(Vector2.ZERO)
 	for nm in ["EarL", "EarR"]:
 		ears.append(n.call(nm))
 		ear_base.append(ears[-1].rotation)
@@ -86,6 +95,70 @@ func pose_y(y: float) -> float:
 
 static func lerpf_(a: float, b: float, k: float) -> float:
 	return a + (b - a) * k
+
+
+## Gait by speed (model metres a second): a lateral walk (back paw, then the front paw on that side), a trot, then a
+## bounding gallop for the zoomies, blended so nothing pops. [phase offset per leg FL, FR, BL, BR (in strides),
+## duty (the share of a stride a paw is down), gallop blend]
+static func gait(sp: float) -> Array:
+	var tr := clampf((sp - .8) / .35, 0.0, 1.0)
+	var ga := clampf((sp - 1.4) / .3, 0.0, 1.0)
+	var off := [lerpf_(lerpf_(.25, .5, tr), .5, ga), lerpf_(lerpf_(.75, 1.0, tr), .6, ga), 0.0, lerpf_(.5, .12, ga)]
+	return [off, lerpf_(lerpf_(.62, .5, tr), .38, ga), ga]
+
+
+## Strides a second: quicker little steps as she speeds up, then fewer, longer bounds in a gallop.
+static func stride_hz(sp: float) -> float:
+	return lerpf_(1.6 + sp * 1.1, 2.9, clampf((sp - 1.4) / .3, 0.0, 1.0))
+
+
+## One leg at stride phase u: down and sweeping back for `duty` of the stride, then lifted and swung forward with an ease.
+## Vector2(swing, lift 0..1).
+static func leg_cycle(u: float, amp: float, duty: float) -> Vector2:
+	u = fposmod(u, 1.0)
+	if u < duty:
+		return Vector2(lerpf_(amp, -amp, u / duty), 0.0)
+	var s := (u - duty) / (1.0 - duty)
+	return Vector2(lerpf_(-amp, amp, smoothstep(0.0, 1.0, s)), sin(s * PI))
+
+
+## The swing that moves a planted paw back exactly as fast as the body goes forward (no skating).
+func stride_amp(sp: float, duty: float) -> float:
+	return minf(.75, atan(sp * duty / stride_hz(sp) * .5 / leg_len[0]))
+
+
+## Leg length (as scale) that puts leg i's paw on the floor at swing rot, from where the body is now.
+func plant(i: int, rot: float) -> float:
+	var hip: Vector3 = body.position + body.basis * Vector3(legs[i].position.x, leg_y[i], legs[i].position.z)
+	var down: float = -(body.basis * Basis(Vector3.BACK, rot) * Vector3.DOWN).y
+	return clampf(hip.y / maxf(.2, down) / leg_len[i], .6, 1.15)
+
+
+## Walking legs: swing from the gait, length to keep the standing paws on the floor, a shorter (bent) leg in the air.
+func gait_leg(i: int, rot: float, ls: float, lc: Vector2) -> Vector2:
+	if gait_w < .01:
+		return Vector2(rot, ls)
+	rot += lc.x * gait_w
+	return Vector2(rot, lerpf_(ls, plant(i, rot) * (1.0 - .3 * lc.y), gait_w))
+
+
+## Tail bead i towards (yaw, pitch) on a spring, stiffer at the root, and lagging the body's bounce.
+func set_tail(i: int, ry: float, rz: float, dt: float) -> void:
+	dt = minf(dt, .05)
+	var f := float(i) / (tail.size() - 1)
+	var k := 260.0 - 170.0 * f
+	var tgt := Vector2(ry, rz + clampf(lift_v * .25, -.15, .15) * (.3 + .7 * f))
+	tail_v[i] += ((tgt - tail_r[i]) * k - tail_v[i] * sqrt(k)) * dt
+	tail_r[i] += tail_v[i] * dt
+	tail[i].rotation = Vector3(0, tail_r[i].x, tail_r[i].y)
+
+
+## Tracks how fast the body rises or falls (for the tail's lag).
+func track_lift(dt: float) -> void:
+	var wy := body.global_position.y
+	if dt > 0.0 and not is_nan(last_wy):
+		lift_v = lerpf_(lift_v, clampf((wy - last_wy) / dt, -2.0, 2.0), 1.0 - exp(-dt * 12.0))
+	last_wy = wy
 
 
 static func xyz(x: float, y: float, z: float) -> Basis:
@@ -109,36 +182,40 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	for key in target:
 		p[key] = lerpf_(p[key], target[key], k)
 	var sleeping: bool = p.eyes > .5 and c.pose == "sleep"
-	# gait: diagonal walk, bouncier trot, and a bounding gallop for the zoomies
+	# gait: a lateral walk, a trot, and a bounding gallop for the zoomies; paws stay planted while they are down
 	var sp: float = c.speed
 	var gallop := sp > 1.5
-	walk_ph += dt * (5.0 + sp * 8.0) if walking else 0.0
-	var ph := walk_ph
-	var amp := minf(.75, .35 + sp * .25) if walking else 0.0
-	var by: float = pose_y(p.y) + ((absf(sin(ph)) * (.03 if gallop else .012)) if walking else 0.0) - land_k * .045
+	var g := gait(sp)
+	walk_ph += dt * stride_hz(sp) if walking else 0.0
+	gait_w = lerpf_(gait_w, 1.0 if walking else 0.0, 1.0 - exp(-dt * 8.0))
+	var u := walk_ph
+	var ga: float = g[2]
+	var amp := stride_amp(sp, g[1])
+	# a soft dip at each footfall when walking, one big bound a stride when galloping
+	var by: float = pose_y(p.y) + lerpf_(-.005 * cos(TAU * 2.0 * u), .024 * maxf(0.0, sin(TAU * (u - .3))), ga) * gait_w - land_k * .045
 	if act == "stalk":
 		by += sin(t * 15.0) * .006
 	body.position.y = by
-	var rz: float = p.rz + (sin(ph) * .14 if gallop else 0.0)
-	if hop_k >= 0.0:
-		rz += lerpf_(.38, -.3, hop_k)
-	var rx := 0.0
-	if walking:
-		rx = sin(ph) * (.015 if gallop else .035)
-	elif act == "stalk":
+	var gait_rz := lerpf_(.012 * sin(TAU * 2.0 * u), .11 * sin(TAU * (u - .15)), ga) * gait_w
+	var hop_rz := lerpf_(.3, -.2, smoothstep(.05, .9, hop_k)) if hop_k >= 0.0 else 0.0
+	var rz: float = p.rz + gait_rz + hop_rz
+	var rx := sin(TAU * u) * .03 * (1.0 - ga) * gait_w   # weight rolls onto each side in turn
+	if act == "stalk":
 		rx = sin(t * 15.0) * .07
 	elif act == "rub":
 		rx = -.12 * c.rub_dir
 	body.basis = xyz(rx, 0.0, rz)
 	for i in 4:
 		var front := i < 2
-		var diag := 1 if (i == 0 or i == 3) else -1
-		var off := ((0.0 if front else PI) + (i % 2) * .5) if gallop else (0.0 if diag > 0 else PI)
-		var rot: float = (p.fl if front else p.bl) + (sin(ph + off) * amp if walking else 0.0)
-		var ly: float = leg_y[i] + (maxf(0.0, cos(ph + off)) * (.03 if gallop else .022) if walking else 0.0)
-		var ls: float = p.legS
-		if hop_k >= 0.0:
-			rot += lerpf_(.9, -.2, hop_k) if front else lerpf_(-1.0, .4, hop_k)
+		var lc := leg_cycle(u + g[0][i], amp, g[1])
+		var ly: float = leg_y[i] + .012 * lc.y * gait_w
+		var gl := gait_leg(i, p.fl if front else p.bl, p.legS * (1.0 - land_k * .045 / leg_len[i]), lc)
+		var rot: float = gl.x
+		var ls: float = gl.y
+		if hop_k >= 0.0:   # push off with the back legs, front paws tucked; then reach forward to land, back legs tucked
+			var hk := smoothstep(.1, .85, hop_k)
+			rot += lerpf_(-.7, .55, hk) if front else lerpf_(-.95, .45, hk)
+			ls *= lerpf_(.72, 1.0, hk) if front else lerpf_(1.05, .78, hk)
 		if act == "knead" and front and a_t < 2.3:
 			var kk := maxf(0.0, sin(t * 7.0 + i * PI))
 			rot += kk * .35
@@ -171,8 +248,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	var hz: float = p.hz + look.y * .8
 	var hy: float = p.hy + look.x
 	var hx := 0.0
-	if walking:
-		hz += sin(ph * 2.0) * (.07 if gallop else .035)
+	hz += -(gait_rz + hop_rz) * .7 + .02 * sin(TAU * 2.0 * u - .8) * gait_w   # the head stays steady while the body rocks
 	if c.pet_t > 0.0:
 		hz += .18 + sin(t * 5.0) * .06
 		hx = sin(t * 2.5) * .18
@@ -192,7 +268,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		hz += -.08
 	if act == "huff":
 		hy += sin(t * 6.0) * .1
-	head.basis = xyz(hx, hy, hz)
+	head.basis = xyz(hx - rx * .8, hy, hz)
 	head.position = head_base + Vector3(p.hdx, p.hdy, p.hdz)
 	# eyes: blinks at their own pace, slow blinks, closed when content
 	blink_t -= dt
@@ -220,8 +296,9 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	if ear_t <= 0.0:
 		ear_t = (4.0 if sleeping else 2.5) + _rng.randf() * 6.0
 		ear_tw[_rng.randi() % 2] = .2
-	var ear_out := .8 if c.mood == "annoyed" else (.28 if sleeping else (.35 if act == "yawn" else (.18 if (c.mood == "happy" or c.pet_t > 0.0) else (-.05 if (act == "stalk" or c.mood == "play") else .08))))
-	var ear_back := .5 if c.mood == "annoyed" else (.25 if act == "yawn" else 0.0)
+	# (kept small: the Tripo ears are thin cut pieces, and tipped far their jagged edges show)
+	var ear_out := .45 if c.mood == "annoyed" else (.08 if sleeping else (.2 if act == "yawn" else (.14 if (c.mood == "happy" or c.pet_t > 0.0) else (-.05 if (act == "stalk" or c.mood == "play") else .06))))
+	var ear_back := .3 if c.mood == "annoyed" else (.15 if act == "yawn" else 0.0)
 	for i in 2:
 		ear_tw[i] -= dt
 		var flick: float = sin((.2 - ear_tw[i]) / .2 * PI) * .55 if ear_tw[i] > 0.0 else 0.0
@@ -274,31 +351,44 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	wag_f = lerpf_(wag_f, wf, 1.0 - exp(-dt * 3.0))
 	wag_ph += dt * wag_f
 	var tip_only := act == "stalk"
+	track_lift(dt)
 	for i in tail.size():
 		var f := float(i) / (tail.size() - 1)
 		var a: float = wag_a * ((f * f * 1.6) if tip_only else (.25 + .75 * f))
 		var ry: float = p.ty * (1.0 if i else .6) + sin(wag_ph - i * .6) * a
-		var rzt: float = (p.tb + (.25 if hop_k >= 0.0 else 0.0)) if i == 0 else (p.tc if i >= tail.size() - 2 else p.tz)
-		tail[i].rotation = Vector3(0, ry, rzt)
+		# one smooth curve from the middle's bend to the tip's curl, and a lazy ripple down it as she walks
+		var rzt: float = (p.tb + (.25 if hop_k >= 0.0 else 0.0)) if i == 0 else lerpf_(p.tz, p.tc, pow((i - 1) / 5.0, 1.5))
+		rzt += sin(TAU * 2.0 * u - i * .7) * .04 * f * gait_w
+		if i == 0:
+			rzt += .55 * ga * gait_w   # streams out behind her in a gallop
+		set_tail(i, ry, rzt, dt)
 
 
-## A kitten: the same model at .48 with a short, simple pose (1.0 updateKittens). `walking`, `asleep`, `groom` from its brain.
-func animate_kitten(kp: Dictionary, phase: float, t: float, i: int, walking: bool, asleep: bool, groom: bool, side: float, dt: float) -> void:
+## A kitten: the same model at .48 with a short, simple pose (1.0 updateKittens). `walking`, `asleep`, `groom` from its brain;
+## phase in strides (from stride_hz), sp its speed in model metres a second.
+func animate_kitten(kp: Dictionary, phase: float, t: float, i: int, walking: bool, asleep: bool, groom: bool, side: float, dt: float, sp := .6) -> void:
 	var tgt: Dictionary = {"y": .27, "rz": 0.0, "fl": 0.0, "bl": 0.0, "ls": 1.0} if walking else ({"y": .12, "rz": 0.0, "fl": 1.3, "bl": -1.3, "ls": .3} if asleep else {"y": .21, "rz": .5, "fl": -.5, "bl": 1.25, "ls": 1.0})
 	var kk := 1.0 - exp(-dt * 6.0)
 	for key in tgt:
 		kp[key] = lerpf_(kp.get(key, tgt[key]), tgt[key], kk)
-	body.position.y = pose_y(kp.y) + (absf(sin(phase)) * .02 if walking else 0.0)
-	body.basis = xyz(0, 0, kp.rz)
+	gait_w = lerpf_(gait_w, 1.0 if walking else 0.0, 1.0 - exp(-dt * 8.0))
+	var g := gait(sp)
+	var amp := stride_amp(sp, g[1])
+	var rx := sin(TAU * phase) * .03 * gait_w
+	body.position.y = pose_y(kp.y) - .004 * cos(TAU * 2.0 * phase) * gait_w
+	body.basis = xyz(rx, 0, kp.rz + .015 * sin(TAU * 2.0 * phase) * gait_w)
 	for j in 4:
 		var front := j < 2
-		var swing := sin(phase + (0.0 if (j == 0 or j == 3) else PI)) * .6 if walking else 0.0
-		legs[j].rotation = Vector3(0, 0, (kp.fl if front else kp.bl) + swing + (1.7 if (groom and j == 0) else 0.0))
-		legs[j].scale.y = kp.ls * (.75 if (groom and j == 0) else 1.0)
+		var lc := leg_cycle(phase + g[0][j], amp, g[1])
+		var gl := gait_leg(j, kp.fl if front else kp.bl, kp.ls, lc)
+		legs[j].rotation = Vector3(0, 0, gl.x + (1.7 if (groom and j == 0) else 0.0))
+		legs[j].position.y = leg_y[j] + .012 * lc.y * gait_w
+		legs[j].scale.y = gl.y * (.75 if (groom and j == 0) else 1.0)
+	track_lift(dt)
 	for j in tail.size():
 		var rzt: float = (-1.0 if walking else (.1 if asleep else .5)) if j == 0 else (.1 if walking else -.08)
 		var ry: float = (.4 if asleep else (.35 if not walking else 0.0)) + sin(t * (7.0 if walking else 2.5) + i + j * .6) * (.03 if asleep else .22) * (j / 6.0)
-		tail[j].rotation = Vector3(0, ry, rzt)
+		set_tail(j, ry, rzt, dt)
 	var hy: float = .35 if asleep else (.3 * side if groom else sin(t * .6 + i * 2.0) * .35)
 	var hz: float = -.3 if asleep else (-.3 + sin(t * 10.0) * .06 if groom else .08)
 	head.basis = xyz(.3 * side if groom else 0.0, hy, hz)
