@@ -244,7 +244,8 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
 `people.gltf`: one skinned mesh each, `assets/models/tripo/<key>.glb`, committed with its extracted `<key>_BodyTex.webp`.
 - **Which:** `Guest.tripo_path(look)`: the look's `tripo` key, else its `costume` (snowman, nutcracker, elf, jackfrost, toymaker,
   hiker, mailman, fisherman, musician, doctor, chef, detective, hockey, farmer, yeti). The oddballs carry a `tripo` key in
-  `story_data.gd` (Nick santa, Sir Rowan knight, Old Pell wizard, the Lady queen, Rudi antlers); `generic_guest` gives half its
+  `story_data.gd` (Nick santa, Sir Rowan knight, Old Pell wizard, the Lady queen, Rudi antlers), Pip gets `girl` in
+  `Guests.traveler` (guests_data.gd is generated); `generic_guest` gives half its
   guests one from `TRIPO_FEMALE` / `TRIPO_MALE` by voice. No file for a key: the old dressed `people.gltf` body, as before.
 - **Joints:** the glb has the same joint nodes as `people.gltf` (Person > Torso > Head / ArmL > ElbowL ..., Person > LegL > KneeL)
   plus `HandL`/`HandR` (the mitten, read into `Guest.hand_offs` for `reach_arm`, the bowl and the ladder). Guest poses the joints
@@ -257,7 +258,9 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   and bakes the colour to 1024 px, `stage3.py` faces it to -Y (arms span X, toes point forward; `turn` overrides when there are
   no toes, like the snowman), finds shoulders, elbows, hips, knees and neck from slices, skins it, swings the arms down to clear
   the body, scales the shoulders to 1.2 m (people.gltf's) and exports with WEBP textures (Godot's JPEG loader rejected Blender's).
-  `conv.sh` also writes a four-view strip, `strip_<key>.png`, to check it by eye.
+  `conv.sh` also writes a four-view strip, `strip_<key>.png`, to check it by eye. `models.tsv` lists every model's Tripo title,
+  key and stage3 options (the yeti, wizard and queen need their arms placed by hand). stage2 bakes metal as plain colour
+  (Cycles drops metal from the diffuse pass, which turned the knight's armour black).
 - **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
   mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
 - **Dev:** `GS_TRIPO=librarian,chef godot --path godot -- --inn --guest-shots <dir>` seats those four guests as Tripo people.

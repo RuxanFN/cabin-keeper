@@ -190,7 +190,7 @@ func _pick_line(a: Array) -> String:
 
 
 ## 1.0 genericGuest(): a made-up traveler. Nobody shares a name or a trade with someone else at the inn tonight.
-const TRIPO_FEMALE := ["librarian", "countrygirl", "skier", "girl", "ranger"]   ## assets/models/tripo/<key>.glb for made-up guests
+const TRIPO_FEMALE := ["librarian", "countrygirl", "skier", "ranger"]   ## assets/models/tripo/<key>.glb for made-up guests
 const TRIPO_MALE := ["gentleman", "lumberjack", "traveler", "hardhat"]
 
 
@@ -238,6 +238,8 @@ func traveler(index: int) -> Dictionary:
 	t.likes = D.LIKES[t.key]
 	t.isStory = true
 	t.catLover = t.key == "pip" or t.key == "opal"
+	if t.key == "pip":
+		t.look.tripo = "girl"   # the hooded kid (assets/models/tripo/girl.glb)
 	return t
 
 

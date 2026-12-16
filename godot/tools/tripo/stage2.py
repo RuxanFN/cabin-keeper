@@ -9,13 +9,14 @@ H = hi.dimensions.z
 lo = hi.copy(); lo.data = hi.data.copy(); lo.name = 'Body'; bpy.context.collection.objects.link(lo)
 bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = lo; lo.select_set(True)
 base = lo.data.copy()
-for div in (260, 200, 160, 130, 100, 80):   # finest voxels that still give a closed shape: thin double layers punch tunnels through it
+DIVS = [int(v) for v in a[4].split(',')] if len(a) > 4 else (260, 200, 160, 130, 100, 80)   # force a finer one: a coarse remesh welds thick fur arms to the body
+for div in DIVS:   # finest voxels that still give a closed shape: thin double layers punch tunnels through it
     lo.data = base.copy()
     lo.data.remesh_voxel_size = H / div; lo.data.use_remesh_fix_poles = True
     bpy.ops.object.voxel_remesh()
     chi = len(lo.data.vertices) - len(lo.data.edges) + len(lo.data.polygons)
     print('voxel H/%d euler %d' % (div, chi))
-    if chi > -20: break
+    if chi > -20 or div == DIVS[-1]: break
 import bmesh   # voxel remesh of Tripo's inner layers leaves thousands of tiny loose shells; keep only real parts
 bm = bmesh.new(); bm.from_mesh(lo.data); bm.faces.ensure_lookup_table()
 seen = set(); comps = []
@@ -53,6 +54,12 @@ nt = mat.node_tree; bsdf = nt.nodes['Principled BSDF']; bsdf.inputs['Roughness']
 tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = img; nt.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
 nt.nodes.active = tex
 lo.data.materials.append(mat)
+for m in hi.data.materials:   # Cycles leaves metal out of the diffuse colour (base x (1 - metallic)): bake it as plain colour
+    if m and m.use_nodes:
+        for nd in m.node_tree.nodes:
+            if nd.type == 'BSDF_PRINCIPLED':
+                for l in list(nd.inputs['Metallic'].links): m.node_tree.links.remove(l)
+                nd.inputs['Metallic'].default_value = 0.0
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 4; sc.cycles.device = 'CPU'
 bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = H * .01; bk.max_ray_distance = H * .03; bk.margin = 4
 hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo

@@ -40,9 +40,10 @@ zn = za + opt.get('neck', .06) * H
 print('H %.3f span %.3f za %.3f band %.3f-%.3f torso w %.3f xs %.3f xe %.3f crotch %.3f hip %.3f knee %.3f legx %.3f neck %.3f' % (H, mx, za, zlo, zhi, w, xs, xe, zc, zh, zk, xl, zn))
 # weights
 side = np.sign(X)
-near = 1 - sm(ax, w + .03 * H, w + .07 * H)   # by the body only the arm's own height band goes with it; further out, everything does
+near = 1 - sm(ax, w + .03 * H, w + opt.get('drape', .07) * H)   # (drape: fur or sleeves hanging under the arm stay with the body that far out) by the body only the arm's own height band goes with it; further out, everything does
 band = sm(Z, zlo - .015 * H, zlo + .02 * H) * (1 - sm(Z, zhi + .015 * H, zhi + .04 * H))
-wa = sm(ax, xs - .03 * H, xs + .05 * H) * (near * band + 1 - near)
+bl = opt.get('blend', 1.0)   # width of the shoulder's soft join; a narrow one stops thick shoulder fur fanning out
+wa = sm(ax, xs - .03 * bl * H, xs + .05 * bl * H) * (near * band + 1 - near)
 wa *= 1 - sm(Z, zn, zn + .03 * H) * (1 - sm(ax, .55 * mx, .65 * mx))   # a wide hat brim stays with the head; big mittens rise above the neck too
 we = wa * sm(ax, xe - .03 * H, xe + .03 * H)
 wl = (1 - sm(Z, zh - .05 * H, zh + .02 * H)) * (1 - wa)
@@ -52,6 +53,9 @@ legL = sm(X, -.03 * H, .03 * H)   # +X is the person's left
 W = {'Head': wh, 'ArmL': (wa - we) * (side > 0), 'ElbowL': we * (side > 0), 'ArmR': (wa - we) * (side < 0), 'ElbowR': we * (side < 0),
      'LegL': (wl - wk) * legL, 'KneeL': wk * legL, 'LegR': (wl - wk) * (1 - legL), 'KneeR': wk * (1 - legL)}
 W['Torso'] = np.clip(1 - sum(W.values()), 0, 1)
+if 'slim' in opt:   # very thick arms (the yeti's fur) hang out wide: pull the arm in toward its own axis first
+    f = 1 - wa * (1 - opt['slim'])
+    P[:, 2] = za + (P[:, 2] - za) * f; P[:, 1] = P[:, 1] * f
 # arms down: swing each arm about its shoulder (front-back axis) until its inside clears the body
 L = mx - xs
 phi = math.asin(min(.9, max(.12, (w + r * 1.1 - xs) / (.55 * L)))) + opt.get('splay', 0.0)
