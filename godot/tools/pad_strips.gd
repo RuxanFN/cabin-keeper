@@ -2,7 +2,7 @@ extends SceneTree
 ## Frame strips of the repainted pads (CozyPad): runs each pad at 60 fps through a short scripted moment (a hit, a new star,
 ## a pour, a plop) and saves every few frames side by side, 2x, as screenshots/pads/strip_<pad>.png. Pixels only (what
 ## `present` adds on screen, the pop and hit-stop, is not in it). Runs headless:
-## godot_console --headless --path godot --script tools/pad_strips.gd [-- stir fish pour drop dough oven season]
+## godot_console --headless --path godot --script tools/pad_strips.gd [-- stir fish pour drop dough deco oven season]
 
 const OUT := "res://screenshots/pads/"
 const DT := 1.0 / 60.0
@@ -12,7 +12,7 @@ const COLS := 6
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var want := OS.get_cmdline_user_args()
-	for k in ["stir", "fish", "pour", "drop", "dough", "oven", "season"]:
+	for k in ["stir", "fish", "pour", "drop", "dough", "deco", "oven", "season"]:
 		if want.is_empty() or k in want:
 			call("_" + k)
 	quit()
@@ -109,18 +109,54 @@ func _drop() -> void:
 		pad.draw_drop(DT, D, true, 56.0, 2.0 + t))
 
 
-func _dough() -> void:
+func _dough() -> void:   # rolling the ball out (frames 0-35), then cutting: a star, a tree, a mitten, a miss
 	var pad := CozyCookie.new()
-	var D := {"phase": "scoop", "kinds": ["choc"], "sel": 0, "t": 0.0, "placed": [], "sd": 0.0, "sel_x": 0.0, "done": false}
+	var D := {"phase": "roll", "kinds": ["choc"], "sel": 0, "t": 0.0, "placed": [], "sd": 0.0, "sel_x": 0.0, "done": false,
+		"grid": DoughSheet.ball(), "cur": Vector2(112, 88), "shape": 1}
 	_strip("dough", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
 		D.t = t
-		if i == 12:
-			D.placed.append({"x": 30.0, "y": 34, "grade": "perfect"})
-			pad.burst(60, 68, "perfect")
-		if i == 40:
-			D.placed.append({"x": 52.0, "y": 34, "grade": "miss"})
-			pad.burst(104, 68, "miss")
-		pad.draw_dough(DT, D, true, "choc", Cocoa.COOKIE, 30.0 + t * 30.0, 2.0 + t))
+		if i < 36:
+			var a: Vector2 = D.cur
+			D.cur = Vector2(112 + sin(t * 9.0) * 60.0, 88 + sin(t * 9.0 + 1.2) * 30.0 + sin(t * 2.3) * 10.0)
+			DoughSheet.roll(D.grid, a, D.cur)
+			pad.draw_roll(DT, D, "choc", Cocoa.COOKIE, t)
+			return
+		if i == 36:
+			D.phase = "cut"
+			D.grid.fill(1.0)   # show clean cuts
+			D.grid[DoughSheet.COLS * 2 + 3] = 2.2   # and one lump
+			D.look = D.grid.duplicate()
+		D.cur = Vector2(60 + (i - 36) * 3.0, 70)
+		for k in [[40, Vector2(64, 70), 1], [50, Vector2(100, 70), 2], [60, Vector2(136, 70), 3], [66, Vector2(64, 70), 0]]:
+			if i == k[0]:
+				D.shape = k[2]
+				var gr := DoughSheet.cut_grade(D.grid, k[1])
+				D.placed.append({"px": k[1].x, "py": k[1].y, "grade": gr, "shape": Cocoa.SHAPES[k[2]]})
+				DoughSheet.cut(D.grid, k[1])
+				pad.burst(k[1].x, k[1].y, gr)
+		pad.draw_cut(DT, D, true, "choc", Cocoa.COOKIE, t))
+
+
+func _deco() -> void:   # piping round a star, then a mitten
+	var pad := CozyCookie.new()
+	var D := {"todo": [0, 1], "at": 0, "t": 0.0, "cur": Vector2(112, 80), "hold": true, "dots": [], "res": [], "done": false,
+		"shape": "star", "line": CozyCookie.icing_line("star", "sugar", CozyCookie.DECO_AT, CozyCookie.DECO_R)}
+	_strip("deco", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
+		var line: Array = D.line
+		if i == 44:
+			D.res.append("perfect")
+			pad.burst(112, 60, "perfect")
+			D.at = 1
+			D.shape = "mitten"
+			D.line = CozyCookie.icing_line("mitten", "sugar", CozyCookie.DECO_AT, CozyCookie.DECO_R)
+			D.dots = []
+			line = D.line
+		var k := (i % 44) * 3
+		for j in range(k, mini(k + 3, line.size())):
+			D.dots.append(line[j])
+		D.cur = line[mini(k + 2, line.size() - 1)]
+		D.hit = line.map(func(q): return D.dots.has(q))
+		pad.draw_deco(DT, D, true, "sugar", Cocoa.COOKIE, t))
 
 
 func _oven() -> void:

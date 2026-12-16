@@ -260,8 +260,17 @@ and runs a glint along the row. Soup pieces (`CozyStir.FOOD`): potato and turnip
 onion ring pieces; each kind rides every ring of the swirl. The marshmallow drop sits under a kitchen window
 (`CozyCocoa._paint_window`: a snowy night with pines, a moon, frost in the corners and a sill; `_window_life` drifts snow
 past and twinkles a string of lights along the top) with steam off the mug. The seasoning scale dithers from bland into fine
-into salty, lit like a rounded bar, with ruler notches. Frame strips: `godot_console --headless --path godot --script
-tools/pad_strips.gd [-- stir fish pour drop dough oven season]` writes `screenshots/pads/strip_<pad>.png`.
+into salty, lit like a rounded bar, with ruler notches. Cookies (Kevin 2026-12-15, "roll, cut, ice" in place of the scoop):
+`scripts/dough_sheet.gd` (`DoughSheet`) is the dough as a 14 x 8 grid of thickness cells. Rolling pushes the thick dough
+ahead of the pin and evens it out under it, and never loses any (the check measures that); the pin turns to lie across the
+stroke and its grain rolls round. Click ends the roll; then six cuts with a cutter on the mouse (round, star, tree, mitten;
+wheel or right click swaps): over even dough a cut is perfect, over a lump good, over too little dough or an earlier cut a
+miss (the scraps make round cookies). The shapes ride through the oven (`n.doughShapes`, `n.ovenShapes`,
+`n.cookieShapes`). Holding cookies at the table, E ices up to three: hold click or E to pipe along a dotted line inside the
+edge (`CozyCookie.icing_line`); covering it with little stray icing is perfect (`n.cookieDeco`). Every guest loves one shape
+(`Cocoa.cookie_shape`); that shape tips +1 and an iced cookie +1 more, and a guest gets the best one you have
+(`Cocoa.pick_cookie`); eating one yourself takes a plain one first. Frame strips: `godot_console --headless --path godot --script
+tools/pad_strips.gd [-- stir fish pour drop dough deco oven season]` writes `screenshots/pads/strip_<pad>.png`.
 
 ## The shop and upgrades (port PR 10)
 `data/upgrades_data.gd` (`UpgradesData`) is 1.0's `UPGRADES` (41 upgrades, five categories) with the 1.0 ids, names, prices, wording
