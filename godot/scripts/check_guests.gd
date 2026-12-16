@@ -36,6 +36,7 @@ func _guest(gs: Guests, seat: int, carry) -> Guest:
 	d.look.h = 1.0
 	d.look.w = 1.0
 	d.look.backpack = false
+	d.look.erase("tripo")   # this check moves the face; Tripo people's faces are painted on (_tripo checks those)
 	var g := gs.add_guest(d, seat)
 	g.avoid = null
 	g.needs = {"food": g.needs.food, "cocoa": {"t": 150.0, "max": 150.0, "done": false, "failed": false}}
