@@ -44,6 +44,11 @@ near = 1 - sm(ax, w + .03 * H, w + opt.get('drape', .07) * H)   # (drape: fur or
 band = sm(Z, zlo - .015 * H, zlo + .02 * H) * (1 - sm(Z, zhi + .015 * H, zhi + .04 * H))
 bl = opt.get('blend', 1.0)   # width of the shoulder's soft join; a narrow one stops thick shoulder fur fanning out
 wa = sm(ax, xs - .03 * bl * H, xs + .05 * bl * H) * (near * band + 1 - near)
+# only the arm itself: far below its band (curled shoe tips, a satchel, a cape's hem) or well in front of or behind it (a cape,
+# a stick on the back) stays with the body, or the arms swing it about when they move
+ya = float(np.median(Y[outer]))
+wa *= sm(Z, zlo - opt.get('below', .12) * H, zlo - .05 * H)
+wa *= 1 - sm(np.abs(Y - ya), 1.4 * r + opt.get('depth', .02) * H, 2.2 * r + opt.get('depth', .02) * H + .02 * H)
 wa *= 1 - sm(Z, zn, zn + .03 * H) * (1 - sm(ax, .55 * mx, .65 * mx))   # a wide hat brim stays with the head; big mittens rise above the neck too
 we = wa * sm(ax, xe - .03 * H, xe + .03 * H)
 wl = (1 - sm(Z, zh - .05 * H, zh + .02 * H)) * (1 - wa)

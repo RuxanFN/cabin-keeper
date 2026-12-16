@@ -10,7 +10,7 @@ fisherman 3d model	fisherman
 old man 3d model	gentleman
 girl character 3d model	girl
 construction worker 3d model	hardhat
-hiker character 3d model	hiker
+hiker character 3d model	hiker	{"splay": -0.3}
 hockey player 3d model	hockey
 ice boy 3d model	jackfrost
 knight character 3d model	knight

@@ -121,6 +121,9 @@ var jaw: Node3D = null     ## the nutcracker's wooden jaw (NutJaw): it talks and
 var jaw_y := 0.0
 var tripo := false          ## built from a Tripo model (assets/models/tripo/<key>.glb): one skinned mesh, TripoSkin moves it
 var hand_offs := [HAND_OFF, HAND_OFF]   ## where each mitten is from its elbow (a Tripo model's own HandL/HandR)
+var hip_y := 0.64             ## the leg joints' height standing, thigh and shin lengths: people.gltf's, or a Tripo model's own
+var thigh := 0.3
+var shin := 0.33
 var lap_fwd := 0.0          ## how far a costume's long skirt pushes the hands resting in the lap forward (visitors.gd COSTUMES "lap")
 var _mats := {}
 static var _bare := {}         ## str(look) -> a bare body (build(true)), kept off the tree to copy
@@ -167,6 +170,9 @@ func build(bare := false) -> void:
 	tripo = not person.find_children("*", "Skeleton3D", true, false).is_empty()
 	if tripo:
 		hand_offs = [_n("HandL").position, _n("HandR").position]
+		hip_y = legs[0].position.y
+		thigh = absf(knees[0].position.y)
+		shin = hip_y - thigh
 		person.add_child(TripoSkin.new(person))
 	var mid := _n("SmileMid")
 	if mid and shown(mid):
@@ -330,7 +336,7 @@ static func stride(g: Node3D, W: Dictionary, dt: float, v: float, advance := tru
 	var u := clampf(v / 0.85, 0.0, 1.0)
 	var amp := u * u * (3.0 - 2.0 * u)
 	var rate := 2.2 + v * 3.8
-	var L := 0.64 * g.scale.y
+	var L: float = (g.hip_y if "hip_y" in g else 0.64) * g.scale.y
 	var step_len := v * PI / rate
 	var hip_a := asin(clampf(step_len / (2.0 * L), 0.0, 0.6))
 	if advance:
@@ -449,8 +455,8 @@ func _along(W: Dictionary, sv: float) -> Vector3:
 
 func pose_sit_blend(k: float, h: float) -> void:
 	var hips_on := (h + 0.08) / scale.y
-	var hips := lerpf(0.64, hips_on, k)
-	torso.position.y = hips - 0.64
+	var hips := lerpf(hip_y, hips_on, k)
+	torso.position.y = hips - hip_y
 	for l in legs:
 		l.rotation.x = -PI / 2.0 * k
 		l.position.y = hips
@@ -506,8 +512,8 @@ func _hand_at(b: float, h: Vector3, E0: Vector3) -> Vector3:
 func leg_ik(j: int, target: Vector3) -> void:
 	var L: Node3D = legs[j]
 	var t: Vector3 = L.get_parent().to_local(par(target)) - L.position
-	var T := 0.3
-	var S := 0.33
+	var T := thigh
+	var S := shin
 	var d := clampf(Vector2(t.y, t.z).length(), 0.08, T + S - 0.002)
 	var phi := atan2(t.z, -t.y)
 	var a := acos(clampf((T * T + d * d - S * S) / (2.0 * T * d), -1.0, 1.0))
@@ -519,8 +525,8 @@ func leg_ik(j: int, target: Vector3) -> void:
 ## Lean the upper body about the hips, not the feet, so the waist stays on the legs.
 func hip_lean(x: float, z: float) -> void:
 	torso.rotation = Vector3(x, 0, z)
-	var hl := Basis.from_euler(Vector3(x, 0, z), EULER_ORDER_XYZ) * Vector3(0, 0.64, 0)
-	torso.position = Vector3(-hl.x, 0.64 - hl.y, -hl.z)
+	var hl := Basis.from_euler(Vector3(x, 0, z), EULER_ORDER_XYZ) * Vector3(0, hip_y, 0)
+	torso.position = Vector3(-hl.x, hip_y - hl.y, -hl.z)
 
 
 # ---------------------------------------------------------------- carried bags (1.0 buildCarry, attachCarry, setDownCarry)

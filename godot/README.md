@@ -265,6 +265,17 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
 - **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
   mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
 - **Dev:** `GS_TRIPO=librarian,chef godot --path godot -- --inn --guest-shots <dir>` seats those four guests as Tripo people.
+- **Leg lengths:** a Tripo model's hips sit at 0.51-0.60 m, not people.gltf's 0.64, so Guest reads `hip_y`, `thigh` and `shin`
+  from the rig in `build` (people.gltf keeps 0.64 / 0.3 / 0.33). `pose_sit_blend`, `hip_lean`, `stride` and `leg_ik` use them;
+  with the old constants standing up from a seat lifted a Tripo body's legs 4-13 cm.
+- **Arm weights stay on the arm (2026-12-15):** stage3 gives no arm weight to anything well below the arm's band (`below`, 0.12 H)
+  or in front of or behind it (`depth`), so the elf's curled shoe tips, the knight's cape, the mailman's satchel and the
+  hockey stick no longer swing (and spike) with the arms. Elf, knight, mailman, hockey and hiker (`splay` -0.3, his arms
+  hung out at 45 degrees) were rebuilt with it; the others were fine and keep their glbs.
+- **Pose sheets:** `godot --path godot res://tools/tripo_poses.tscn -- <dir> [key,...]` poses each model with Guest's own code
+  (stand, walk, sit, eat, knock, climb, lie) beside a people.gltf guest, front and side (`pose_<key>.png`), then `lineup.png`
+  and `lineup_ortho.png` (everyone side by side, for sizes). `godot_console --headless --path godot -s tools/tripo_measure.gd`
+  prints each model's height and joint heights.
 
 ## Cooking (port PR 7)
 `scripts/cooking.gd` (`Cooking`, child of the inn, 1.0 coordinates) stocks the pantry shelves with the Blender ingredients and a Usable per
