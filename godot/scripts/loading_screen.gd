@@ -195,6 +195,8 @@ func _leave(packed: PackedScene) -> void:
 	if _cam == null:   # no live view (no inn to look at, or the load failed): a plain dark cover
 		await _tween(_fade, "color:a", 1.0, DIP_OUT)
 	_quiet_old(old)
+	var catch_up := Engine.max_physics_steps_per_frame
+	Engine.max_physics_steps_per_frame = 1   # a slow frame must not buy eight physics steps for the next one (nothing plays under here)
 	_building = true
 	active = true
 	build_progress = 0.0
@@ -241,8 +243,6 @@ func _leave(packed: PackedScene) -> void:
 		_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_still)
 		move_child(_still, 0)
-	var catch_up := Engine.max_physics_steps_per_frame
-	Engine.max_physics_steps_per_frame = 1   # a slow frame must not buy eight physics steps for the next one
 	if _cam:
 		_cam.queue_free()
 		_cam = null
@@ -265,7 +265,8 @@ func _leave(packed: PackedScene) -> void:
 		await get_tree().process_frame
 		var w_dt := (Time.get_ticks_usec() - t1) / 1000000.0
 		w_wait += w_dt
-		_goal = move_toward(_goal, 0.97, w_dt * 0.04)   # no real share to read: creep, never claiming done
+		if world.has_method("load_progress"):
+			_goal = maxf(_goal, lerpf(0.9, 0.98, world.load_progress()))
 	if SnowTrails.inst:
 		SnowTrails.inst.rush = false   # (world.gd settled set it)
 	if world:
