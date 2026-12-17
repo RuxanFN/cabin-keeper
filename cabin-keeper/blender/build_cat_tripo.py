@@ -7,14 +7,16 @@
 
 The rig (godot/scripts/cat_rig.gd) wants the 1.0 node names: Cat > Body > (CatTorso, Head > (CatHead, EarL, EarR, EyesOpen >
 (PupilL, PupilR), EyesShut, MouthOpen), LegFL/FR/BL/BR, Tail0 > Tail1 > ... Tail6), and Belly, an empty at the belly's
-underside so the rig can scale its pose heights to these legs. Blender is Z-up and the cat faces +X; parts are rigid pieces
-of the one Tripo mesh, each with a little overlap into its neighbour so no hole shows when it turns. The tail comes out of
+underside so the rig can scale its pose heights to these legs, and LegXXFoot empties at the paws. Blender is Z-up and the
+cat faces +X. Torso, head and legs are one mesh skinned to CatSkel (bones torso, head, legFL...), which cat_rig.gd moves
+with the Head and Leg nodes, so the neck and hips bend; ears and tail are rigid pieces of the Tripo mesh. The tail comes out of
 Tripo curled up, which the rig's tail poses can't use, so it is cut off and rebuilt as a level chain of fluffy beads in
 the Tripo tail's own colours, as 1.0's tail was.
 """
 import bpy, bmesh, math, os, sys, heapq
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 from mathutils.interpolate import poly_3d_calc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,6 +48,7 @@ MODELS = {
         eye_y=((.022, -.01), (-.07, 0)), eye_r=.034,                # the turned-away eye's paint is split up; the clean one, mirrored
     ),
 }
+_PX = {}   # texture pixels by image name (reading them is slow)
 OV = .025   # overlap into the neighbouring part, in output metres
 
 
@@ -202,11 +205,25 @@ def part(src, name, faces, parent, origin, fill=True):
     if fill:   # cap the cuts, each corner taking the UV the vert already has, so the cap is the fur round it
         uvl = bm.loops.layers.uv.active
         new = bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)['faces']
+        open_e = {e for e in bm.edges if e.is_boundary}   # loops through a bow-tie vert: holes_fill can't trace them
+        while open_e:   # each loop on its own (filled together, far loops get bridged)
+            lp = [open_e.pop()]; i = 0
+            while i < len(lp):
+                for v in lp[i].verts:
+                    for x in v.link_edges:
+                        if x in open_e: open_e.discard(x); lp.append(x)
+                i += 1
+            new += [g for g in bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=lp)['geom'] if isinstance(g, bmesh.types.BMFace)]
         newset = set(new)
-        for f in new:   # one texel for the whole cap: blending corner UVs would cross the atlas (eye paint and all)
-            nb = next((x for l in f.loops for x in l.vert.link_loops if x.face not in newset), None)
-            if nb:
-                for l in f.loops: l[uvl].uv = nb[uvl].uv
+        img = next(n.image for n in src.data.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE')
+        if img.name not in _PX: _PX[img.name] = img.pixels[:]
+        px, (W, H) = _PX[img.name], img.size
+        lum = lambda l: sum(c * w for c, w in zip(texel(px, W, H, l[uvl].uv), (.3, .6, .1)))
+        for f in new:   # one texel for the whole cap (blending corner UVs would cross the atlas): its rim's median colour,
+            nbs = sorted({x for l in f.loops for x in l.vert.link_loops if x.face not in newset}, key=lum)   # not a stray one
+            if nbs:
+                for l in f.loops: l[uvl].uv = nbs[len(nbs) // 2][uvl].uv
+    print('  ', name, 'open edges after caps', sum(1 for e in bm.edges if e.is_boundary))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)   # Tripo flips the odd face: culled, it shows as a hole
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     for m in src.data.materials: me.materials.append(m)
@@ -214,6 +231,34 @@ def part(src, name, faces, parent, origin, fill=True):
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
     o.parent = parent; o.matrix_world = Matrix.Translation(origin)
     return o
+
+
+def skin_bones(skin, body, pz, piv, hs, leg_w, a=-.05, b=.07):
+    """Armature CatSkel under Body: bone `torso` and one per entry of piv (name: pivot, world), all roots. skin's verts:
+    `head` by a smoothstep of hs (metres in front of the neck line) from a to b, legs by leg_w(co), the rest `torso`.
+    cat_rig.gd moves each bone as its node (Head, LegFL...; the bones are lower-case, as Godot renames ones that clash) moves, so the joins bend as one surface: rigid pieces cut
+    off the torso showed their ragged rims whenever they turned."""
+    arm = bpy.data.armatures.new('CatSkel'); ao = bpy.data.objects.new('CatSkel', arm)
+    bpy.context.scene.collection.objects.link(ao)
+    ao.parent = body; ao.matrix_world = Matrix.Translation((0, 0, pz))
+    bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
+    for nm, at in [('torso', Vector((0, 0, pz)))] + list(piv.items()):
+        eb = arm.edit_bones.new(nm); eb.head = at - Vector((0, 0, pz)); eb.tail = eb.head + Vector((0, 0, .05))
+    bpy.ops.object.mode_set(mode='OBJECT')
+    mw = skin.matrix_world.copy()
+    skin.parent = ao; skin.matrix_world = mw
+    vg = {nm: skin.vertex_groups.new(name=nm) for nm in ['torso'] + list(piv)}
+    for v in skin.data.vertices:
+        c = mw @ v.co
+        k = min(1.0, max(0.0, (hs(c) - a) / (b - a)))
+        ws = {'head': k * k * (3 - 2 * k), **leg_w(c)}
+        tot = sum(ws.values())
+        if tot > 1: ws = {n: w / tot for n, w in ws.items()}; tot = 1
+        ws['torso'] = 1 - tot
+        for n, w in ws.items():
+            if w > 1e-4: vg[n].add([v.index], w, 'REPLACE')
+    skin.modifiers.new('skin', 'ARMATURE').object = ao
+    print('  skinned', len(skin.data.vertices), 'verts,', len(skin.data.polygons), 'faces')
 
 
 def texel(img_px, W, H, uv):
@@ -302,6 +347,19 @@ def build(name, preview=None):
     # spiky fur geometry into a plush one
     bm = bmesh.new(); bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008)
+    # loose bits of fur (Tripo leaves small islands floating off the coat) hang off as flat flaps: drop all but big pieces
+    bm.faces.ensure_lookup_table(); seen = set(); small = []
+    for f0 in bm.faces:
+        if f0.index in seen: continue
+        isl = [f0]; seen.add(f0.index); i = 0
+        while i < len(isl):
+            for e in isl[i].edges:
+                for g in e.link_faces:
+                    if g.index not in seen: seen.add(g.index); isl.append(g)
+            i += 1
+        if len(isl) < .01 * len(bm.faces): small += isl
+    print('  loose fur faces dropped', len(small))
+    bmesh.ops.delete(bm, geom=small, context='FACES')
     for _ in range(P.get('smooth', 1)):
         bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=.35, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     # the eyes' dark paint (and a ring round it) keeps its shape: its edge is drawn on the mesh's own folds (raw units, face to +X)
@@ -316,6 +374,30 @@ def build(name, preview=None):
     free = [v for v in bm.verts if v.index not in dark and v.index not in ring]
     for _ in range(2 if P.get('despike', 14) else 0):   # then one gentle pass over the rest, so the folded-in flaps leave no creases
         bmesh.ops.smooth_vert(bm, verts=free, factor=.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    # flaps folded back onto the coat show their backs (the material is double-sided) as flat odd-coloured patches: drop
+    # every face that faces against the coat round it; part() caps the gaps. Ears are thin (front and back within reach).
+    bm.normal_update(); bm.faces.ensure_lookup_table()
+    top = max(v.co.z for v in bm.verts); rad = .015 * top
+    kd = KDTree(len(bm.faces))
+    for f in bm.faces: kd.insert(f.calc_center_median(), f.index)
+    kd.balance()
+    back = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if c.z > P['ear_z'] - .04: continue
+        avg = sum((bm.faces[i].normal * bm.faces[i].calc_area() for _, i, _ in kd.find_range(c, rad)), Vector())
+        if avg.length > 1e-9 and f.normal.dot(avg.normalized()) < -.3: back.append(f)
+    print('  folded-back fur faces dropped', len(back))
+    bmesh.ops.delete(bm, geom=back, context='FACES')
+    # fins: an edge with three or more faces leaves holes holes_fill can't trace. Keep the two that carry on the coat.
+    fins = set()
+    for e in bm.edges:
+        fs = [f for f in e.link_faces if f not in fins]
+        if len(fs) > 2:
+            keep = max(((a, b) for i, a in enumerate(fs) for b in fs[i + 1:]), key=lambda ab: ab[0].normal.dot(ab[1].normal))
+            fins |= {f for f in fs if f not in keep}
+    print('  fin faces dropped', len(fins))
+    bmesh.ops.delete(bm, geom=list(fins), context='FACES')
     bm.to_mesh(me); bm.free(); me.update()
     if P.get('faces') and len(me.polygons) > P['faces']:   # several kittens are on screen at once: keep each light
         m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = P['faces'] / len(me.polygons)
@@ -400,9 +482,18 @@ def build(name, preview=None):
     cat = empty('Cat', (0, 0, 0))
     body = empty('Body', (0, 0, pz), cat)
     empty('Belly', (0, 0, P['belly'] * sc), body)
-    part(o, 'CatTorso', groups['torso'], body, (0, 0, pz))
+    # torso and head are one skinned mesh: a rigid head cut off the torso showed its ragged rim as a collar whenever it
+    # tilted. The `head` bone follows the Head empty (cat_rig.gd copies it), its weight ramping in across the neck.
     head = empty('Head', hp, body)
-    part(o, 'CatHead', groups['head'], head, hp)
+    legs = {}
+    for lg in ('LegFL', 'LegFR', 'LegBL', 'LegBR'):
+        fs = groups[lg]
+        cs = [me.polygons[i].center for i in fs]
+        m = sum(cs, Vector()) / len(cs)
+        piv = Vector((m.x, m.y, hip))
+        legs[lg] = empty(lg, piv, body)
+        empty(lg + 'Foot', Vector((m.x, m.y, min(me.vertices[v].co.z for i in fs for v in me.polygons[i].vertices))), legs[lg])
+    skin = part(o, 'CatTorso', sorted(set().union(*(groups[k] for k in ('torso', 'head', 'LegFL', 'LegFR', 'LegBL', 'LegBR')))), body, (0, 0, pz))
     for e in ('EarL', 'EarR'):
         fs = groups[e]
         if not fs: continue
@@ -412,13 +503,6 @@ def build(name, preview=None):
         piv = sum(foot, Vector()) / len(foot)
         ep = empty(e, piv, head)
         part(o, e + 'Mesh', fs, ep, piv, fill=False)   # no cap: a flat one sticks out past the curve of the head
-    for lg in ('LegFL', 'LegFR', 'LegBL', 'LegBR'):
-        fs = groups[lg]
-        cs = [me.polygons[i].center for i in fs]
-        m = sum(cs, Vector()) / len(cs)
-        piv = Vector((m.x, m.y, hip))
-        lp = empty(lg, piv, body)
-        part(o, lg + 'Mesh', fs, lp, piv)
     if P.get('tail_mesh'):
         tail_from_mesh(o, me, tail_cols, body, P, sc, root, troot_r)
     else:
@@ -426,9 +510,19 @@ def build(name, preview=None):
     face_parts(o, me, groups, head, hp, px, W, H, P, sc)
     bpy.data.objects.remove(o)
     if P.get('head_subdiv'):   # the head is the close-up part: one smooth level so its outline doesn't show facets
-        h = bpy.data.objects['CatHead']
-        m = h.modifiers.new('sub', 'SUBSURF'); m.levels = m.render_levels = P['head_subdiv']
-        bpy.context.view_layer.objects.active = h; bpy.ops.object.modifier_apply(modifier='sub')
+        m = skin.modifiers.new('sub', 'SUBSURF'); m.levels = m.render_levels = P['head_subdiv']
+        bpy.context.view_layer.objects.active = skin; bpy.ops.object.modifier_apply(modifier='sub')
+    def leg_w(c):   # each leg's weight: in below its top (soft over the hip), across its x range and to its side
+        sm = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(min(1.0, max(0.0, (x - a) / (b - a))))
+        wz = sm(ltop + .02, ltop - .04, c.z)
+        out = {}
+        for nm, (a, b) in (('LegF', (fx0, fx1)), ('LegB', (bx0, bx1))):
+            wx = sm(a - .015, a, c.x) * sm(b + .015, b, c.x)
+            for sd, ws in (('L', sm(-.012, .012, c.y)), ('R', sm(.012, -.012, c.y))):
+                out['l' + nm[1:] + sd] = wz * wx * ws
+        return out
+    skin_bones(skin, body, pz, {'head': hp, **{'l' + k[1:]: e.matrix_world.translation for k, e in legs.items()}},   # bones legFL...
+               lambda c: nside(c) * nside_s, leg_w)
     for ob in bpy.context.scene.objects:
         if ob.type == 'MESH':
             for p in ob.data.polygons: p.use_smooth = True
@@ -603,10 +697,10 @@ def face_parts(o, me, groups, head, hp, px, W, H, P, sc):
     es = empty('EyesShut', hp, head)
     uvl = me.uv_layers.active.data
     bvh = BVHTree.FromPolygons([v.co for v in V], [tuple(f.vertices) for f in head_faces])
-    # lids: one fur colour for both, from just above the eyes
-    above = sorted((c for p, c, f in samples for m, r in eyes if r * 1.3 < (p - m).length < r * 2.2 and p.z > m.z + r * .5),
-                   key=lambda c: .3 * c[0] + .6 * c[1] + .1 * c[2])
-    lid_m = color_mat('Lid', srgb_to_lin(above[len(above) // 2]), .9)
+    lid_m = bpy.data.materials.new('Lid'); lid_m.use_nodes = True   # vertex colours (below)
+    bsdf = next(n for n in lid_m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); bsdf.inputs['Roughness'].default_value = .9
+    lid_m.node_tree.links.new(lid_m.node_tree.nodes.new('ShaderNodeVertexColor').outputs['Color'], bsdf.inputs['Base Color'])
+    fpx = next(n.image for n in o.data.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE').pixels[:]   # the final fur (despeckled, softened)
     INK = color_mat('Ink', srgb_to_lin((.12, .08, .07)), .5)
     for (m, r), sfx in zip(eyes, ('L', 'R')):
         empty('Pupil' + sfx, m, eo)
@@ -640,9 +734,15 @@ def face_parts(o, me, groups, head, hp, px, W, H, P, sc):
             o0, o1 = 1 + (ri - 1) * SG, 1 + ri * SG
             fs += [(o0 + k, o1 + k, o1 + (k + 1) % SG, o0 + (k + 1) % SG) for k in range(SG)]
         lme = bpy.data.meshes.new('Lid' + sfx); lme.from_pydata(vs, [], fs)
-        ul = lme.uv_layers.new(name='UVMap')
-        for poly in lme.polygons:
-            for li in poly.loop_indices: ul.data[li].uv = uvs[lme.loops[li].vertex_index]
+        # each vert takes the fur colour just outside the rim at its angle (a median over neighbouring angles, since the
+        # atlas can jump islands there), easing to the rim's middle colour at the centre: the lid blends into the face
+        rim = [texel(fpx, W, H, uvs[1 + (RN - 1) * SG + k]) for k in range(SG)]
+        lum = lambda c: .3 * c[0] + .6 * c[1] + .1 * c[2]
+        rim = [sorted((rim[(k + d) % SG] for d in range(-3, 4)), key=lum)[3] for k in range(SG)]
+        mid_c = sorted(rim, key=lum)[SG // 2]
+        cols = [mid_c] + [[a + (b - a) * ri / RN for a, b in zip(mid_c, rim[k])] for ri in range(1, RN + 1) for k in range(SG)]
+        ca = lme.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+        for i, c in enumerate(cols): ca.data[i].color = (*srgb_to_lin(c), 1)
         lme.update()
         if lme.polygons[0].normal.dot(nrm) < 0: lme.flip_normals()
         lid = bpy.data.objects.new('Lid' + sfx, lme); bpy.context.scene.collection.objects.link(lid)

@@ -20,6 +20,9 @@ var root: Node3D
 var body: Node3D
 var head: Node3D
 var torso: MeshInstance3D
+var skel: Skeleton3D          ## torso, head and legs are one skinned mesh: bones `head`, `LegFL`... copy their nodes, `torso` breathes
+var skel_t: Transform3D       ## the skeleton in Body space
+var skin_bones: Array = []    ## per bone: [index, its node (null: torso), the node's rest transform, the bone's rest]
 var legs: Array = []
 var leg_y: Array = []
 var leg_len: Array = []      ## hip to paw, metres
@@ -64,13 +67,20 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	torso = n.call("CatTorso")
 	body_h = body.position.y
 	head_base = head.position
+	skel = root.find_children("*", "Skeleton3D", true, false)[0]
+	skel_t = to_root(body).affine_inverse() * to_root(skel)   # not in the tree yet: no global_transform
+	for b in ["torso", "Head", "LegFL", "LegFR", "LegBL", "LegBR"]:
+		var nd: Node3D = null if b == "torso" else n.call(b)
+		var i := skel.find_bone(b[0].to_lower() + b.substr(1))   # bones are lower-case: Godot renames ones that clash with a node
+		assert(i >= 0, "cat skin: no bone for " + b)
+		skin_bones.append([i, nd, nd.transform if nd else Transform3D(), skel.get_bone_rest(i)])
 	var belly: Node3D = n.call("Belly")
 	if belly:   # Tripo models: their belly height over 1.0's (.14) scales the pose drops
 		leg_k = (body_h + belly.position.y) / .14
 	for nm in ["LegFL", "LegFR", "LegBL", "LegBR"]:
 		legs.append(n.call(nm))
 		leg_y.append(legs[-1].position.y)
-		leg_len.append(-(legs[-1].get_child(0) as MeshInstance3D).get_aabb().position.y)
+		leg_len.append(-(n.call(nm + "Foot") as Node3D).position.y)
 	for i in 7:
 		tail.append(n.call("Tail%d" % i))
 		tail_r.append(Vector2.ZERO)
@@ -86,8 +96,10 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	# Only the big parts cast shadows: the fire's omni light renders six shadow passes, so each small part (eyes, lids,
 	# ears, tail beads) costing a draw call in all of them adds up across Biscuit and the kittens for a shadow nobody sees.
 	for m in root.find_children("*", "MeshInstance3D", true, false):
-		var big: bool = m.name in ["CatTorso", "CatHead"] or m.name.begins_with("Leg")
+		var big: bool = m.name == "CatTorso" or m.name.begins_with("Leg")
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m.name.begins_with("Lid"):   # lids are painted in vertex colours (the fur round each eye); glTF import leaves them off
+			(m.mesh.surface_get_material(0) as StandardMaterial3D).vertex_color_use_as_albedo = true
 	_rng.randomize()
 
 
@@ -162,6 +174,22 @@ func track_lift(dt: float) -> void:
 	if dt > 0.0 and not is_nan(last_wy):
 		lift_v = lerpf_(lift_v, clampf((wy - last_wy) / dt, -2.0, 2.0), 1.0 - exp(-dt * 12.0))
 	last_wy = wy
+
+
+func to_root(n: Node3D) -> Transform3D:
+	var t := Transform3D()
+	while n != root:
+		t = n.transform * t
+		n = n.get_parent()
+	return t
+
+
+## The skin's bones follow the rig: each moves as its node (Head, LegFL...) has from its rest, `torso` breathes (scales about Body).
+func sync_skin(breath: float) -> void:
+	var inv := skel_t.affine_inverse()
+	for sb in skin_bones:
+		var d: Transform3D = sb[1].transform * sb[2].affine_inverse() if sb[1] else Transform3D(Basis.from_scale(Vector3(1, breath, breath)))
+		skel.set_bone_pose(sb[0], inv * d * skel_t * sb[3])
 
 
 static func xyz(x: float, y: float, z: float) -> Basis:
@@ -318,7 +346,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			dream = 1.0
 	dream = maxf(0.0, dream - dt * .7)
 	var breath := 1.0 + sin(t * (1.6 if sleeping else (4.0 if act == "stalk" else 2.6))) * (.035 if sleeping else .02)
-	torso.scale = Vector3(1, breath, breath)
+	sync_skin(breath)
 	# tail: carried high when she walks, wrapped round her paws when she sits, and it wags with her mood
 	var wa: float
 	var wf: float
@@ -397,3 +425,4 @@ func animate_kitten(kp: Dictionary, phase: float, t: float, i: int, walking: boo
 	head.basis = xyz(.3 * side if groom else 0.0, hy, hz)
 	eyes_open.visible = not (asleep or groom)
 	eyes_shut.visible = asleep or groom
+	sync_skin(1.0)
