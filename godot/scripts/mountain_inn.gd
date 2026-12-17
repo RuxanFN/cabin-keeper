@@ -89,9 +89,14 @@ func _ready() -> void:
 		_check_trails.call_deferred(trails)
 		_check_pass2.call_deferred()
 		_check_dress.call_deferred()
+	await LoadingScreen.step(0.96)   # the yard's pieces one a frame: all in the frame after the last step was a 400-500 ms frame
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
+	for f in 3:   # its posts go down a physics tick or two later: each piece's ground rays get their own frame
+		await LoadingScreen.step(0.97)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
 	$Inn.add_child(SnowDress.new())   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
+	for f in 4:
+		await LoadingScreen.step(0.99)
 	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, mailbox, woodshed, its snow (driveway.gd)
 	add_child(drive)
 	if own_checks:
@@ -106,6 +111,8 @@ func _ready() -> void:
 		ash.dir = args[args.find("--arrival-shots") + 1]
 		ash.drive = drive
 		add_child(ash)
+	for f in 4:
+		await LoadingScreen.step(1.0)
 	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15); after every snow mesh exists, or the ones added later keep their plain material
 	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)

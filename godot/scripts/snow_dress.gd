@@ -33,9 +33,13 @@ func _ready() -> void:
 		await get_tree().physics_frame   # the yard's colliders are in the space from now on
 	_rng.seed = 7311
 	_dunes()
+	await LoadingScreen.step(LoadingScreen.build_progress)   # under a loading screen, a pass a frame: all five were one 270 ms frame
 	_wells()
+	await LoadingScreen.step(LoadingScreen.build_progress)
 	_banks()
+	await LoadingScreen.step(LoadingScreen.build_progress)
 	_deepen_drifts()
+	await LoadingScreen.step(LoadingScreen.build_progress)
 	_tracks(int(GameState.g.get("night", 1)))
 	built = true
 
