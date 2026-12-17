@@ -1,5 +1,8 @@
 """Biscuit and her kittens from Tripo Studio models, cut into the parts CatRig moves.
 
+Superseded: the game's models now come from build_cat_rigged.py (the Tripo export untouched, skinned). This file keeps
+the MODELS landmarks and the helpers it imports.
+
   blender -b --factory-startup --python cabin-keeper/blender/build_cat_tripo.py -- prep <raw.glb> <cat|kitten>
       decimates a raw Tripo download (~5M faces) to blender/tripo/<name>_src.glb with a 2048 texture (the committed source)
   blender -b --factory-startup --python cabin-keeper/blender/build_cat_tripo.py -- build <cat|kitten> [preview_dir]
@@ -36,6 +39,7 @@ MODELS = {
         ear_z=.64, eye_r=.04, eye_dz=-.008,
         despike=0,                                   # her coat is clean already; relaxing it dents her face
         faces=9000, tail_mesh=True,
+        shut_r=1.9,                                  # build_cat_rigged: her eyes reach past the dark paint
     ),
     'cat': dict(
         rot=180, height=.58, tail_len=.40,

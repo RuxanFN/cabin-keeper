@@ -22,7 +22,8 @@ var head: Node3D
 var torso: MeshInstance3D
 var skel: Skeleton3D          ## torso, head and legs are one skinned mesh: bones `head`, `LegFL`... copy their nodes, `torso` breathes
 var skel_t: Transform3D       ## the skeleton in Body space
-var skin_bones: Array = []    ## per bone: [index, its node (null: torso), the node's rest transform, the bone's rest]
+var skin_bones: Array = []    ## per bone: [index, its node (null: torso), the node's rest in Body space, the bone's rest]
+var shut_mat: Material        ## her colour map with the eyes painted shut, swapped in while EyesShut shows
 var legs: Array = []
 var leg_y: Array = []
 var leg_len: Array = []      ## hip to paw, metres
@@ -69,11 +70,23 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	head_base = head.position
 	skel = root.find_children("*", "Skeleton3D", true, false)[0]
 	skel_t = to_root(body).affine_inverse() * to_root(skel)   # not in the tree yet: no global_transform
-	for b in ["torso", "Head", "LegFL", "LegFR", "LegBL", "LegBR"]:
+	var names := ["torso", "Head", "EarL", "EarR", "LegFL", "LegFR", "LegBL", "LegBR"]
+	for i in 7:
+		names.append("Tail%d" % i)
+	for b in names:
 		var nd: Node3D = null if b == "torso" else n.call(b)
 		var i := skel.find_bone(b[0].to_lower() + b.substr(1))   # bones are lower-case: Godot renames ones that clash with a node
 		assert(i >= 0, "cat skin: no bone for " + b)
-		skin_bones.append([i, nd, nd.transform if nd else Transform3D(), skel.get_bone_rest(i)])
+		skin_bones.append([i, nd, body_of(nd) if nd else Transform3D(), skel.get_bone_rest(i)])
+	# the tail's mesh rests as Tripo made it, not on the level chain: each link's rest is where its bone lies along it
+	for k in 7:
+		var sb: Array = skin_bones[8 + k]
+		var at: Vector3 = skel_t * (sb[3] as Transform3D).origin
+		var nxt: Vector3 = skel_t * (skin_bones[9 + k][3] as Transform3D).origin if k < 6 else at + (at - (skel_t * (skin_bones[7 + k][3] as Transform3D).origin))
+		sb[2] = Transform3D(Basis(Quaternion(Vector3.LEFT, (nxt - at).normalized())), at)
+	var ss: MeshInstance3D = n.call("ShutSkin")
+	shut_mat = ss.get_active_material(0)
+	ss.visible = false
 	var belly: Node3D = n.call("Belly")
 	if belly:   # Tripo models: their belly height over 1.0's (.14) scales the pose drops
 		leg_k = (body_h + belly.position.y) / .14
@@ -98,8 +111,6 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	for m in root.find_children("*", "MeshInstance3D", true, false):
 		var big: bool = m.name == "CatTorso" or m.name.begins_with("Leg")
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if m.name.begins_with("Lid"):   # lids are painted in vertex colours (the fur round each eye); glTF import leaves them off
-			(m.mesh.surface_get_material(0) as StandardMaterial3D).vertex_color_use_as_albedo = true
 	_rng.randomize()
 
 
@@ -176,6 +187,10 @@ func track_lift(dt: float) -> void:
 	last_wy = wy
 
 
+func body_of(n: Node3D) -> Transform3D:
+	return to_root(body).affine_inverse() * to_root(n)
+
+
 func to_root(n: Node3D) -> Transform3D:
 	var t := Transform3D()
 	while n != root:
@@ -188,8 +203,9 @@ func to_root(n: Node3D) -> Transform3D:
 func sync_skin(breath: float) -> void:
 	var inv := skel_t.affine_inverse()
 	for sb in skin_bones:
-		var d: Transform3D = sb[1].transform * sb[2].affine_inverse() if sb[1] else Transform3D(Basis.from_scale(Vector3(1, breath, breath)))
+		var d: Transform3D = body_of(sb[1]) * sb[2].affine_inverse() if sb[1] else Transform3D(Basis.from_scale(Vector3(1, breath, breath)))
 		skel.set_bone_pose(sb[0], inv * d * skel_t * sb[3])
+	torso.material_override = shut_mat if eyes_shut.visible else null
 
 
 static func xyz(x: float, y: float, z: float) -> Basis:

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxhspqrkh08qc"
-path="res://.godot/imported/cat_tripo_cat_tailfur.jpg-b9f2924042289c0c86189a2b8f37fc5d.ctex"
+uid="uid://cnk1ta6vv18hy"
+path="res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg-2f6cfe6bdcc34cc0a25e21246ee9f52c.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "df377fdb2fb536c6aaa07a80e8761a9b"
+"md5": "dcf6fcff3ca59f21327b4f81911cf7e7"
 }
 
 [deps]
 
-source_file="res://assets/models/cat_tripo_cat_tailfur.jpg"
-dest_files=["res://.godot/imported/cat_tripo_cat_tailfur.jpg-b9f2924042289c0c86189a2b8f37fc5d.ctex"]
+source_file="res://assets/models/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg"
+dest_files=["res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg-2f6cfe6bdcc34cc0a25e21246ee9f52c.ctex"]
 
 [params]
 
