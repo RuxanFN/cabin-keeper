@@ -21,7 +21,8 @@ const HOUR := 23.5            ## NightClock.hold: deep night, the moon up and th
 const DIP_OUT := 0.3          ## a quick dip from the old view...
 const DIP_IN := 0.5           ## ...up into the loading screen
 const ARRIVE := 0.8           ## the loading screen fades off the new scene
-const LOAD_PART := 0.6        ## the lights' share for the threaded load; the rest fills as the new scene builds
+const LOAD_PART := 0.45       ## the lights' share for the threaded load...
+const BUILD_END := 0.8        ## ...then the new scene's build up to here; the swap, the world's load and the settle fill the rest
 const SETTLE_MAX := 2.0       ## seconds to wait at most for the new scene's frames to come smoothly
 const WORLD_MAX := 30.0       ## seconds to wait at most for the world's road and town to load (world.gd settled)
 const MIN_SHOW := 2.4         ## seconds the screen stays up at least, so it never flashes past
@@ -86,6 +87,7 @@ var _next: Node              ## the new scene while it builds, hidden
 var _next_cam: Camera3D      ## the camera the new scene made current while building (the keeper's)
 var _hidden: Array[CanvasLayer] = []   ## the new scene's HUD layers, hidden until it is shown
 var _shown := 0.0             ## progress the lights show, 0..1; never ahead of the real load
+var _goal := 0.0              ## past the build: how far the swap and the settle have got
 var _up := 0.0                ## real seconds the screen has been up
 var _tip_t := 0.0
 var _t := 0.0
@@ -136,7 +138,7 @@ func _process(dt: float) -> void:
 	_up += real_dt
 	_t += real_dt
 	if _building:
-		_shown = move_toward(_shown, LOAD_PART + (1.0 - LOAD_PART) * build_progress, real_dt * FILL_RATE)
+		_shown = move_toward(_shown, maxf(_goal, LOAD_PART + (BUILD_END - LOAD_PART) * build_progress), real_dt * FILL_RATE)
 		_tick_ui(real_dt)
 		_keep_hidden()
 	if _cam:
@@ -224,11 +226,15 @@ func _leave(packed: PackedScene) -> void:
 	_keep_hidden()
 	# The swap. The new inn's first frames are heavy (first draw, every system's first tick), so a still of the loading view
 	# covers them, the lights still moving on it. Running on live from this camera drew the whole inn at about 10 fps.
-	while _shown < 1.0:
+	while _shown < BUILD_END:
 		await get_tree().process_frame
 	if _ui and _cam and DisplayServer.get_name() != "headless":   # (headless has no picture)
+		_ui.visible = false   # the still is the view alone: with the words in it, the live tip drew over an old one
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		_ui.visible = true
 		_still = TextureRect.new()
-		_still.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+		_still.texture = ImageTexture.create_from_image(img)
 		_still.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_still.stretch_mode = TextureRect.STRETCH_SCALE
 		_still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -243,9 +249,11 @@ func _leave(packed: PackedScene) -> void:
 	NightClock.hold = -1.0
 	if is_instance_valid(old) and old != _next:
 		await _clear(old)   # its WorldEnvironment leaves, the new scene's takes over
+	_goal = 0.84
 	if is_instance_valid(_next_cam):
 		_next_cam.make_current()
 	await _reveal()
+	_goal = 0.9
 	_next.process_mode = Node.PROCESS_MODE_INHERIT
 	for l in _hidden:
 		if is_instance_valid(l):
@@ -255,7 +263,9 @@ func _leave(packed: PackedScene) -> void:
 	while world and world.has_method("settled") and not world.settled() and w_wait < WORLD_MAX:   # the road and the town load (world.gd) under the still, not on the drive
 		var t1 := Time.get_ticks_usec()
 		await get_tree().process_frame
-		w_wait += (Time.get_ticks_usec() - t1) / 1000000.0
+		var w_dt := (Time.get_ticks_usec() - t1) / 1000000.0
+		w_wait += w_dt
+		_goal = move_toward(_goal, 0.97, w_dt * 0.04)   # no real share to read: creep, never claiming done
 	if SnowTrails.inst:
 		SnowTrails.inst.rush = false   # (world.gd settled set it)
 	if world:
@@ -268,6 +278,9 @@ func _leave(packed: PackedScene) -> void:
 		var dt := (Time.get_ticks_usec() - t0) / 1000000.0
 		waited += dt
 		smooth = smooth + 1 if dt < 0.05 else 0
+	_goal = 1.0
+	while _shown < 1.0:   # the last bulb lights only once the game is really ready
+		await get_tree().process_frame
 	Engine.max_physics_steps_per_frame = catch_up
 	_building = false
 	var t := create_tween().set_ignore_time_scale(true).set_parallel()
@@ -324,6 +337,7 @@ func _reveal() -> void:
 	(_next as Node3D).visible = true
 	var per := maxi(1, ceili(hidden.size() / 40.0))
 	for i in hidden.size():
+		_goal = lerpf(0.84, 0.9, float(i) / hidden.size())
 		hidden[i].visible = true
 		if i % per == per - 1:
 			await get_tree().process_frame
