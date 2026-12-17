@@ -83,8 +83,11 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	eyes_shut = n.call("EyesShut")
 	mouth_open = n.call("MouthOpen")
 	mouth_open.visible = false
+	# Only the big parts cast shadows: the fire's omni light renders six shadow passes, so each small part (eyes, lids,
+	# ears, tail beads) costing a draw call in all of them adds up across Biscuit and the kittens for a shadow nobody sees.
 	for m in root.find_children("*", "MeshInstance3D", true, false):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var big: bool = m.name in ["CatTorso", "CatHead"] or m.name.begins_with("Leg")
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rng.randomize()
 
 

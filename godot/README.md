@@ -351,8 +351,12 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
   neck line, leg boxes, tail boxes, ear height. The script welds and lightly smooths the mesh (Tripo's split verts shade as
   shards), then `despike` folds Tripo's thin fur flaps (pale and dark shards under the cabin's light) back into the coat, all but
   the eyes' paint (`MODELS.despike`, 0 for the kitten, whose coat is clean and whose face it dents), and `soften` blurs the
-  hard painted strokes; turns the head to face forward (from the eyes), replaces the curled Tripo tail with a level chain of fluffy beads in
-  its colours, and adds blink lids (fur folded in over each eye, plus a lash line) and an open mouth. Use Tripo's Retopology
+  hard painted strokes; turns the head to face forward (from the eyes), replaces the curled Tripo tail (`tail_mesh`) with a smooth level tube out of
+  the cut ring, its paint baked into a small strip texture (`*_tailfur.jpg`) from the Tripo tail at the same distance and side, so the
+  stripes and tip are hers and nothing crosses the atlas's island edges (the old bead chain stays as the fallback); `despeckle` clears
+  brown flecks on her cream fur; `head_subdiv` gives the head one smooth level; `faces` decimates the kitten to 9k (several are on
+  screen); every part's normals are recalculated (Tripo's odd flipped face showed as a hole). Only the torso, head and legs cast shadows
+  (`cat_rig.gd`): the fire's omni light renders six shadow passes per part. It also adds blink lids (fur folded in over each eye, plus a lash line) and an open mouth. Use Tripo's Retopology
   (Smart Mesh) on a model before exporting it: decimating a raw 5M-face download scrambles its texture.
 - `scripts/kittens.gd`: `g.kittens` of them (`kitten_tripo.glb` at .48) trail, nap beside her or potter; E names the nearest. The night
   flow sets `g.kittens` and calls `Cat.sync_kittens()`.

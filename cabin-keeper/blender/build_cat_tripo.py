@@ -33,6 +33,7 @@ MODELS = {
         tail=dict(x=-.38, z=.26, y=.10), tail_more=[dict(x=-.22, z=.45, y=.06), dict(x=-.34, z=.38, y=.06)], tail_root=(-.37, .33), tail_r=.065,                    # tail = verts behind x and above z
         ear_z=.64, eye_r=.04, eye_dz=-.008,
         despike=0,                                   # her coat is clean already; relaxing it dents her face
+        faces=9000, tail_mesh=True,
     ),
     'cat': dict(
         rot=180, height=.58, tail_len=.40,
@@ -40,7 +41,8 @@ MODELS = {
         neck=((.38, .44), (.16, .64)), head_pivot=(.25, .55),
         legs=dict(front=(.10, .42), back=(-.36, -.08), top=.22, hip=.28),
         tail=dict(x=-.30, z=.37), tail_more=[dict(x=-.24, z=.50)], tail_root=(-.29, .43), tail_r=.05,
-        ear_z=.70, soften=.3,
+        tail_mesh=True,                              # her own painted tail, straightened level (no bead rod)
+        ear_z=.70, soften=.3, despeckle=True, head_subdiv=1,
         eye_y=((.022, -.01), (-.07, 0)), eye_r=.034,                # the turned-away eye's paint is split up; the clean one, mirrored
     ),
 }
@@ -115,6 +117,28 @@ def plush(img, k):
     img.update()
 
 
+def despeckle(img):
+    """Tripo leaves small brown flecks in the cream fur (muzzle, chest, paws) that read as dirt or scratches. On pale
+    fur only, a texel much darker than its surroundings takes their colour; stripes (on orange) and the eyes (on the
+    dark side of the cut) are untouched."""
+    import numpy as np
+    W, H = img.size
+    a = np.array(img.pixels[:], dtype=np.float32).reshape(H, W, 4)
+    b = a[..., :3].copy()
+    for ax in (0, 1):   # a 9-texel box blur
+        acc = np.zeros_like(b)
+        for d in range(-4, 5): acc += np.roll(b, d, axis=ax)
+        b = acc / 9
+    w3 = np.array([.3, .6, .1], dtype=np.float32)
+    lum, blum = a[..., :3] @ w3, b @ w3
+    sat = b.max(-1) - b.min(-1)
+    m = (blum > .62) & (sat < .3) & (lum < blum - .14) & (lum > .16)
+    m = np.maximum.reduce([np.roll(np.roll(m, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)])   # their soft edge too
+    a[..., :3][m] = b[m]
+    print('  despeckled', int(m.sum()), 'texels')
+    img.pixels[:] = a.ravel(); img.update()
+
+
 def despike(bm, rounds, keep=frozenset()):
     """Tripo models fur as thin spiky flaps; under the cabin's low light their backs and edges catch the light as pale and
     dark shards. Each round pulls the verts that stick out of (or into) the coat, against their neighbours' average, most of
@@ -183,6 +207,7 @@ def part(src, name, faces, parent, origin, fill=True):
             nb = next((x for l in f.loops for x in l.vert.link_loops if x.face not in newset), None)
             if nb:
                 for l in f.loops: l[uvl].uv = nb[uvl].uv
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)   # Tripo flips the odd face: culled, it shows as a hole
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     for m in src.data.materials: me.materials.append(m)
     me.transform(Matrix.Translation(-Vector(origin)))
@@ -292,6 +317,10 @@ def build(name, preview=None):
     for _ in range(2 if P.get('despike', 14) else 0):   # then one gentle pass over the rest, so the folded-in flaps leave no creases
         bmesh.ops.smooth_vert(bm, verts=free, factor=.3, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(me); bm.free(); me.update()
+    if P.get('faces') and len(me.polygons) > P['faces']:   # several kittens are on screen at once: keep each light
+        m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = P['faces'] / len(me.polygons)
+        bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='dec')
+        print('  decimated to', len(me.polygons), 'faces')
     raw_h = max(v.co.z for v in me.vertices)
     sc = P['height'] / raw_h
     me.transform(Matrix.Scale(sc, 4))
@@ -299,6 +328,7 @@ def build(name, preview=None):
     img = base_image(o); W, H = img.size; px = img.pixels[:]
     print('  texture', img.name, W, H, img.has_data, img.packed_file is not None)
     img.name = name + '_fur'
+    if P.get('despeckle'): despeckle(img)
     if P.get('soften'): plush(img, P['soften'])
     o.data.materials.clear(); fur = flat_mat(img); o.data.materials.append(fur)
 
@@ -389,6 +419,146 @@ def build(name, preview=None):
         piv = Vector((m.x, m.y, hip))
         lp = empty(lg, piv, body)
         part(o, lg + 'Mesh', fs, lp, piv)
+    if P.get('tail_mesh'):
+        tail_from_mesh(o, me, tail_cols, body, P, sc, root, troot_r)
+    else:
+        tail_beads(o, me, tail_cols, body, P, sc, troot_r, px, W, H)
+    face_parts(o, me, groups, head, hp, px, W, H, P, sc)
+    bpy.data.objects.remove(o)
+    if P.get('head_subdiv'):   # the head is the close-up part: one smooth level so its outline doesn't show facets
+        h = bpy.data.objects['CatHead']
+        m = h.modifiers.new('sub', 'SUBSURF'); m.levels = m.render_levels = P['head_subdiv']
+        bpy.context.view_layer.objects.active = h; bpy.ops.object.modifier_apply(modifier='sub')
+    for ob in bpy.context.scene.objects:
+        if ob.type == 'MESH':
+            for p in ob.data.polygons: p.use_smooth = True
+    out = os.path.join(OUT, name + '_tripo.glb')
+    bpy.ops.object.select_all(action='SELECT')
+    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_yup=True,
+                              export_image_format='JPEG', export_jpeg_quality=92, export_apply=True)
+    print('wrote', out)
+    if preview: render_previews(name, preview)
+
+
+def tail_from_mesh(o, me, tail_cols, body, P, sc, ring_c, ring_r):
+    """Her own painted tail, held out level behind her. Tripo's tail curls up over itself, so it can't simply be bent
+    straight (the curl twists it into facets); instead a smooth tube is laid along the rig's level chain, as thick as
+    her tail is at each point along it, and every tube vertex takes the texture from the matching point of the Tripo
+    tail (same distance from the root, same side), so the stripes and cream tip are hers. Sliced into the rig's seven
+    links, each overlapping the next so no gap shows when the chain curls."""
+    NT, RING, SEGS = 7, 14, 42
+    V = me.vertices
+    tset = {i for fi in tail_cols for i in me.polygons[fi].vertices}
+    # geodesic distance from the root ring (tail verts touching the body) along the mesh's edges
+    adj = {i: [] for i in tset}
+    for e in me.edges:
+        a, b = e.vertices
+        if a in tset and b in tset:
+            d = (V[a].co - V[b].co).length; adj[a].append((b, d)); adj[b].append((a, d))
+    body_v = {i for f in me.polygons if f.index not in set(tail_cols) for i in f.vertices}
+    ring0 = [i for i in tset if i in body_v]
+    dist = {i: 0.0 for i in ring0}; hq = [(0.0, i) for i in ring0]; heapq.heapify(hq)
+    while hq:
+        d, i = heapq.heappop(hq)
+        if d > dist.get(i, 9e9): continue
+        for j, w in adj[i]:
+            if d + w < dist.get(j, 9e9): dist[j] = d + w; heapq.heappush(hq, (d + w, j))
+    L = max(dist.values())
+    # centre line: centroid of each band of geodesic distance; radius: the band's mean distance from it
+    B = 20
+    bands = [[] for _ in range(B)]
+    for i, d in dist.items(): bands[min(B - 1, int(d / L * B))].append(V[i].co)
+    cs, rs = [], []
+    for b in bands:
+        if not b: continue
+        c = sum(b, Vector()) / len(b); cs.append(c); rs.append(sum((p - c).length for p in b) / len(b))
+    for _ in range(2):   # smooth both
+        cs = [cs[0]] + [(cs[k - 1] + cs[k] * 2 + cs[k + 1]) / 4 for k in range(1, len(cs) - 1)] + [cs[-1]]
+        rs = [rs[0]] + [(rs[k - 1] + rs[k] * 2 + rs[k + 1]) / 4 for k in range(1, len(rs) - 1)] + [rs[-1]]
+    acc = [0.0]
+    for a, b in zip(cs, cs[1:]): acc.append(acc[-1] + (b - a).length)
+    total = acc[-1]
+    def at(s):   # centre, tangent, radius on the Tripo tail at arc length s
+        s = max(0.0, min(total - 1e-6, s))
+        k = max(0, min(len(cs) - 2, next((j for j in range(len(acc) - 1) if acc[j + 1] >= s), len(cs) - 2)))
+        u = (s - acc[k]) / max(1e-9, acc[k + 1] - acc[k])
+        return cs[k].lerp(cs[k + 1], u), (cs[k + 1] - cs[k]).normalized(), rs[k] + (rs[k + 1] - rs[k]) * u
+    print('  tail: geodesic length', round(L, 3), 'centre line', round(total, 3), 'root r', round(rs[0], 3))
+    tfaces = [me.polygons[i] for i in tail_cols]
+    bvh = BVHTree.FromPolygons([v.co for v in V], [tuple(f.vertices) for f in tfaces])
+    uvd = me.uv_layers.active.data
+    def uv_at(pt, fi):
+        f = tfaces[fi]; ws = poly_3d_calc([V[i].co for i in f.vertices], pt)
+        return sum((uvd[f.loop_indices[k]].uv * ws[k] for k in range(len(ws))), Vector((0, 0)))
+    # the level tube: out of the root along -X, as long as her tail. Its paint is baked into a strip of its own (around
+    # x along), sampled from the Tripo tail's texture along parallel-transported frames: the tube's UVs then never cross
+    # the atlas's island edges (which smear into patches)
+    # out of the cut ring itself (sunk a little into the body), so the tube covers the cap over the hole
+    root = ring_c + Vector((ring_r * .5, 0, 0))
+    r_root = ring_r * .95   # the cut's own thickness: the tube meets the body without a collar
+    img = base_image(o); IW, IH = img.size; ipx = img.pixels[:]
+    TW, TH = 32, 128
+    frames, up = [], Vector((0, 0, 1))
+    for b in range(TH):
+        s = total * (b + .5) / TH
+        c, t, r = at(s)
+        up = (up - t * up.dot(t)).normalized(); side = t.cross(up).normalized()
+        frames.append((c, up, side, r))
+    strip = bpy.data.images.new(img.name.replace('_fur', '_tailfur'), TW, TH)
+    out = [0.0] * (TW * TH * 4)
+    for b, (c, up, side, r) in enumerate(frames):
+        for a in range(TW):
+            g = (a + .5) / TW * 2 * math.pi
+            d = up * math.cos(g) + side * math.sin(g)
+            h = bvh.ray_cast(c, d)
+            if not h[0]: h = bvh.find_nearest(c + d * r)
+            col = texel(ipx, IW, IH, uv_at(h[0], h[2]))
+            k = (b * TW + a) * 4; out[k:k + 3] = col; out[k + 3] = 1.0
+    strip.pixels[:] = out; strip.pack()
+    tmat = flat_mat(strip, 'TailFur')
+    rings = []   # per ring: (s, [(level point, uv)]), RING + 1 verts so the strip wraps without a seam smear
+    for k in range(SEGS + 1):
+        s = total * k / SEGS; f = k / SEGS
+        rad = r_root * (1.0 - .45 * f) * math.sqrt(max(.02, 1 - max(0.0, (f - .84) / .16) ** 2))   # a gentle taper, a rounded tip
+        ring = []
+        for j in range(RING + 1):
+            g = j / RING * 2 * math.pi
+            ring.append((root + Vector((-s, -math.sin(g) * rad, math.cos(g) * rad)), Vector((j / RING, min(1, max(0, f))))))
+        rings.append((s, ring))
+    R1 = RING + 1
+    seg = total / NT; ov = OV * .6
+    parent = body
+    for n in range(NT):
+        piv = root + Vector((-n * seg, 0, 0))
+        tp = empty('Tail%d' % n, piv, parent)
+        lo, hi = n * seg - (ov if n else .5 * OV), (n + 1) * seg + (ov if n < NT - 1 else 1.0)
+        rr = [rg for s, rg in rings if lo - 1e-6 <= s <= hi + 1e-6]
+        vs, fs, uvs = [], [], []
+        for rg in rr:
+            for p, uv in rg: vs.append(p - piv); uvs.append(uv)
+        for a in range(len(rr) - 1):
+            for j in range(RING):
+                fs.append((a * R1 + j, (a + 1) * R1 + j, (a + 1) * R1 + j + 1, a * R1 + j + 1))
+        if n == NT - 1:   # close the tip
+            tip = len(vs); vs.append(root - piv + Vector((-total - .04 * r_root, 0, 0))); uvs.append(Vector((.5, 1)))
+            last = (len(rr) - 1) * R1
+            fs += [(last + j, tip, last + j + 1) for j in range(RING)]
+        tme = bpy.data.meshes.new('TailSeg%d' % n); tme.from_pydata(vs, [], fs)
+        ul = tme.uv_layers.new(name='UVMap')
+        for poly in tme.polygons:
+            for li in poly.loop_indices: ul.data[li].uv = uvs[tme.loops[li].vertex_index]
+        tme.update()
+        c0 = sum((tme.vertices[i].co for i in tme.polygons[0].vertices), Vector()) / len(tme.polygons[0].vertices)
+        if tme.polygons[0].normal.dot(Vector((0, c0.y, c0.z))) < 0: tme.flip_normals()
+        bm = bmesh.new(); bm.from_mesh(tme); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bm.to_mesh(tme); bm.free()
+        tme.materials.append(tmat)
+        ob = bpy.data.objects.new('TailSeg%d' % n, tme); bpy.context.scene.collection.objects.link(ob)
+        ob.parent = tp; ob.matrix_world = Matrix.Translation(piv)
+        parent = tp
+
+
+def tail_beads(o, me, tail_cols, body, P, sc, troot_r, px, W, H):
+    NT = 7; seg = P['tail_len'] / NT
     # tail: fluffy overlapping beads on the rig's chain, in the Tripo tail's own colours (stripes, cream tip)
     uvl = me.uv_layers.active.data
     cols = []
@@ -416,6 +586,10 @@ def build(name, preview=None):
     b = bpy.context.active_object; b.name = 'TailTip'; b.data.materials.append(tip_m)
     b.parent = parent; b.matrix_world = Matrix.Translation(root + Vector((-NT * seg + seg * .1, 0, 0)))
 
+
+
+def face_parts(o, me, groups, head, hp, px, W, H, P, sc):
+    V = me.vertices
     # ---- face: eyes from the texture's dark paint, lids for blinks, an open mouth
     head_faces = [me.polygons[i] for i in groups['head']]
     samples = [(p, c, None) for p, c, u in sample_faces(me, [f for f in head_faces if f.center.x > hp.x], px, W, H)]
@@ -500,16 +674,6 @@ def build(name, preview=None):
     mo.parent = head; mo.matrix_world = Matrix.Translation(mpos)
     print('  nose', [round(a, 3) for a in nose], 'mouth', [round(a, 3) for a in mpos])
 
-    bpy.data.objects.remove(o)
-    for ob in bpy.context.scene.objects:
-        if ob.type == 'MESH':
-            for p in ob.data.polygons: p.use_smooth = True
-    out = os.path.join(OUT, name + '_tripo.glb')
-    bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_yup=True,
-                              export_image_format='JPEG', export_jpeg_quality=92, export_apply=True)
-    print('wrote', out)
-    if preview: render_previews(name, preview)
 
 
 def tube(name, pts, r, mat, parent, seg=6):
