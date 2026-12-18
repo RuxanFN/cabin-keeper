@@ -6,9 +6,9 @@
 
 The mesh, its custom normals and all three maps go through untouched: the normal map is what paints her fur, and
 smoothing, decimating or cutting the mesh is what made the old builds look shredded. The only change to the shape is
-turning her head to face forward. One armature, CatSkel, under Body: bones torso, head, earL/R, legFL/FR/BL/BR and
-tail0..6 (lower case: Godot renames bones that clash with node names), all roots. Beside it, the empties cat_rig.gd
-animates as before (Cat > Body > Head > EarL..., LegFL > LegFLFoot, Tail0 > Tail1 > ..., Belly, EyesOpen/EyesShut >
+turning her head to face forward. One armature, CatSkel, under Body: bones torso, head, earL/R, legFL/FR/BL/BR, their
+elbows and hocks legFLLow..., and tail0..6 (lower case: Godot renames bones that clash with node names), all roots. Beside it, the empties cat_rig.gd
+animates as before (Cat > Body > Head > EarL..., LegFL > LegFLLow, LegFLFoot, Tail0 > Tail1 > ..., Belly, EyesOpen/EyesShut >
 PupilL/R, MouthOpen), and the rig moves each bone as its empty moves. The tail stays the shape Tripo made it: its bones
 lie along it, and the rig measures each link's motion from that resting curve rather than from a level chain.
 
@@ -24,6 +24,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_cat_tripo import MODELS, SRC, OUT, clear, base_image, empty, texel, find_eyes, sample_faces, color_mat, srgb_to_lin
 
 NT = 7   # tail links
+JOINT = {'F': .5, 'B': .45}   # elbow / hock height, as a share of the visible leg (paw to body underside)
+JB = .012                      # half the blend across the joint, metres
 
 
 def smooth(a, b, x):
@@ -219,22 +221,26 @@ def build(name, preview=None):
     print(name, len(me.polygons), 'faces, texture', W, H)
 
     # ---- landmarks (raw units in MODELS, from build_cat_tripo's preview grid)
-    (nx0, nz0), (nx1, nz1) = [S(*p) for p in P['neck']]
+    (nx0, nz0), (nx1, nz1) = [S(*p) for p in P.get('rig_neck', P['neck'])]
     ndir = Vector((nx1 - nx0, nz1 - nz0)).normalized()
     nside0 = lambda c: (c.x - nx0) * ndir.y - (c.z - nz0) * ndir.x
     ns = -1 if nside0(Vector((10, 0, nz0))) < 0 else 1
     hs = lambda c: nside0(c) * ns   # metres in front of the neck line (head side > 0)
-    hp = Vector((P['head_pivot'][0] * sc, 0, P['head_pivot'][1] * sc))
+    hp = Vector((P.get('rig_head', P['head_pivot'])[0] * sc, 0, P.get('rig_head', P['head_pivot'])[1] * sc))
+    hw = lambda c: smooth(-.035, .02, hs(c))   # how much of the head's motion a vert takes: the whole skull, fading over the nape and throat
     boxes = [P['tail']] + P.get('tail_more', [])
     tail = {v.index for v in V if any(v.co.x < b['x'] * sc and v.co.z > b['z'] * sc and v.co.y > b.get('y', -9) * sc for b in boxes)}
 
-    # ---- face her head forward (Tripo turned it): the eyes give the yaw, the neck bends over its first few cm
+    # ---- face her head forward (Tripo turned it): the eyes give the yaw; the skull turns whole and the neck twists.
+    # Her custom normals turn with it, or the light falls on the side of her head it used to face.
     front = [f for f in me.polygons if hs(f.center) > 0 and f.center.x > hp.x]
     (ca, _), (cb, _) = find_eyes(sample_faces(me, front, px, W, H, 3), sc)
     yaw = math.atan2(ca.x - cb.x, ca.y - cb.y)
+    rots = [Matrix.Rotation(yaw * hw(v.co), 3, 'Z') for v in V]
+    nrm = [rots[l.vertex_index] @ me.corner_normals[l.index].vector for l in me.loops]
     for v in V:
-        h = hs(v.co)
-        if h > 0: v.co = hp + Matrix.Rotation(yaw * min(1.0, h / (.04 * sc / .64)), 3, 'Z') @ (v.co - hp)
+        v.co = hp + rots[v.index] @ (v.co - hp)
+    me.normals_split_custom_set(nrm)
     me.update()
     print('  head turned by', round(math.degrees(yaw), 1), 'deg')
 
@@ -244,20 +250,24 @@ def build(name, preview=None):
     empty('Belly', (0, 0, P['belly'] * sc), body)
     head = empty('Head', hp, body)
     L = P['legs']; fx0, fx1 = S(*L['front']); bx0, bx1 = S(*L['back']); ltop, hip = S(L['top'], L['hip'])
-    def leg_w(c):
+    def leg_w(c):   # upper legs; the elbow / hock bones take the lower part of each (low_w)
         wz = smooth(ltop + .02, ltop - .04, c.z); out = {}
         for nm, (a, b) in (('legF', (fx0, fx1)), ('legB', (bx0, bx1))):
             wx = smooth(a - .015, a, c.x) * smooth(b + .015, b, c.x)
             out[nm + 'L'] = wz * wx * smooth(-.012, .012, c.y)
             out[nm + 'R'] = wz * wx * smooth(.012, -.012, c.y)
         return out
-    piv = {'head': hp}
+    piv = {'head': hp}; jz = {}
     for lg in ('LegFL', 'LegFR', 'LegBL', 'LegBR'):
         vs = [v.co for v in V if v.index not in tail and leg_w(v.co)['l' + lg[1:]] > .9]
         m = sum(vs, Vector()) / len(vs)
         e = empty(lg, Vector((m.x, m.y, hip)), body)
-        empty(lg + 'Foot', Vector((m.x, m.y, min(p.z for p in vs))), e)
+        fz = min(p.z for p in vs)
+        empty(lg + 'Foot', Vector((m.x, m.y, fz)), e)
         piv['l' + lg[1:]] = e.matrix_world.translation.copy()
+        jz[lg] = fz + JOINT[lg[3]] * (ltop - fz)   # elbow (front) / hock (back), on the hip-paw line
+        j = empty(lg + 'Low', Vector((m.x, m.y, jz[lg])), e)
+        piv['l' + lg[1:] + 'Low'] = j.matrix_world.translation.copy()
     ear_z = P['ear_z'] * sc; ear_y = .02 * sc / .64
     def ear_w(c):
         if hs(c) <= 0 or abs(c.y) < ear_y: return {}
@@ -296,8 +306,11 @@ def build(name, preview=None):
             ws = {'tail%d' % i: 1 - f}
             if i + 1 < NT: ws['tail%d' % (i + 1)] = f
         else:
-            k = smooth(-.05, .07, hs(c))
-            ws = {'head': k, **leg_w(c)}
+            k = hw(c)
+            ws = {'head': k}
+            for n, w in leg_w(c).items():
+                lo = w * smooth(jz['L' + n[1:]] + JB, jz['L' + n[1:]] - JB, c.z)
+                ws[n] = w - lo; ws[n + 'Low'] = lo
             ew = ear_w(c)
             if ew: ws = {**ws, **{n: w * k for n, w in ew.items()}}; ws['head'] = k * (1 - sum(ew.values()))
             tr = (c - root).length   # the tail's root bends a little of the rump with it

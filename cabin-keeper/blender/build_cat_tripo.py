@@ -45,6 +45,7 @@ MODELS = {
         rot=180, height=.58, tail_len=.40,
         pivot_z=.36, belly=.19,
         neck=((.38, .44), (.16, .64)), head_pivot=(.25, .55),
+        rig_neck=((.38, .44), (.143, .542)), rig_head=(.26, .50),   # build_cat_rigged: throat to nape (the line above cut through her skull), pivot mid-neck
         legs=dict(front=(.10, .42), back=(-.36, -.08), top=.22, hip=.28),
         tail=dict(x=-.30, z=.37), tail_more=[dict(x=-.24, z=.50)], tail_root=(-.29, .43), tail_r=.05,
         tail_mesh=True,                              # her own painted tail, straightened level (no bead rod)

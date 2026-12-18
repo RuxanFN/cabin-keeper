@@ -5,13 +5,13 @@ extends RefCounted
 ## head look, blinks, ears, breathing and tail wag. The same rig dresses a kitten (a smaller copy with a simpler pose).
 ## Rotations are applied in Three.js's XYZ order, so the 1.0 numbers carry over unchanged.
 
-## rz body pitch (+ nose up) · hz/hy head pitch/yaw · fl/bl front/back leg swing · legS leg length · hdx/hdy/hdz head offset (small: the head is skinned to the neck, so a big drop crushes it into her shoulders) ·
+## rz body pitch (+ nose up) · hz/hy head pitch/yaw · fl/bl front/back leg swing (the hip-to-paw line) · legS that line over the leg's length (the elbows and hocks bend to fit) · hdx/hdy/hdz head offset (small: the head is skinned to the neck, so a big drop crushes it into her shoulders) ·
 ## tb/tz/tc tail pitch (base / middle / tip, - is up) · ty tail curl to the side
 const POSES := {
 	"stand": {"y": .27, "rz": 0.0, "hz": .08, "hy": 0.0, "fl": 0.0, "bl": 0.0, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": -.95, "tz": .12, "tc": -.38, "ty": 0.0, "eyes": 0.0},
 	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": 1.25, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "eyes": 0.0},
-	"loaf": {"y": .14, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": 1.45, "bl": -1.45, "legS": .32, "hdx": -.005, "hdy": -.012, "hdz": 0.0, "tb": 1.0, "tz": -.2, "tc": -.12, "ty": .42, "eyes": 0.0},
-	"sleep": {"y": .12, "rz": 0.0, "hz": -.42, "hy": .35, "fl": 1.3, "bl": -1.3, "legS": .3, "hdx": -.012, "hdy": -.028, "hdz": .018, "tb": .58, "tz": -.12, "tc": -.05, "ty": .42, "eyes": 1.0},
+	"loaf": {"y": .14, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": .35, "bl": .26, "legS": .3, "hdx": -.005, "hdy": -.012, "hdz": 0.0, "tb": 1.0, "tz": -.2, "tc": -.12, "ty": .42, "eyes": 0.0},
+	"sleep": {"y": .12, "rz": 0.0, "hz": -.42, "hy": .35, "fl": .35, "bl": .26, "legS": .3, "hdx": -.012, "hdy": -.028, "hdz": .018, "tb": .58, "tz": -.12, "tc": -.05, "ty": .42, "eyes": 1.0},
 	"crouch": {"y": .17, "rz": -.06, "hz": .16, "hy": 0.0, "fl": .55, "bl": -.45, "legS": .62, "hdx": .005, "hdy": -.01, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "eyes": 0.0},
 	"stretch": {"y": .2, "rz": -.42, "hz": .4, "hy": 0.0, "fl": 1.2, "bl": -.15, "legS": .85, "hdx": 0.0, "hdy": -.01, "hdz": 0.0, "tb": -1.15, "tz": .1, "tc": -.2, "ty": 0.0, "eyes": 0.0},
 }
@@ -25,6 +25,8 @@ var skel_t: Transform3D       ## the skeleton in Body space
 var skin_bones: Array = []    ## per bone: [index, its node (null: torso), the node's rest in Body space, the bone's rest]
 var shut_mat: Material        ## her colour map with the eyes painted shut, swapped in while EyesShut shows
 var legs: Array = []
+var lows: Array = []         ## per leg: the elbow (front) / hock (back) node, LegFLLow...
+var seg_a: Array = []        ## per leg: hip to that joint, metres
 var leg_y: Array = []
 var leg_len: Array = []      ## hip to paw, metres
 var gait_w := 0.0            ## how much of the gait is in the legs (eases in and out as she starts and stops)
@@ -73,6 +75,7 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	var names := ["torso", "Head", "EarL", "EarR", "LegFL", "LegFR", "LegBL", "LegBR"]
 	for i in 7:
 		names.append("Tail%d" % i)
+	names.append_array(["LegFLLow", "LegFRLow", "LegBLLow", "LegBRLow"])   # after the tail: the tail code indexes skin_bones from 8
 	for b in names:
 		var nd: Node3D = null if b == "torso" else n.call(b)
 		var i := skel.find_bone(b[0].to_lower() + b.substr(1))   # bones are lower-case: Godot renames ones that clash with a node
@@ -94,6 +97,8 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 		legs.append(n.call(nm))
 		leg_y.append(legs[-1].position.y)
 		leg_len.append(-(n.call(nm + "Foot") as Node3D).position.y)
+		lows.append(n.call(nm + "Low"))
+		seg_a.append(-(lows[-1] as Node3D).position.y)
 	for i in 7:
 		tail.append(n.call("Tail%d" % i))
 		tail_r.append(Vector2.ZERO)
@@ -165,12 +170,25 @@ func plant(i: int, rot: float) -> float:
 	return clampf(hip.y / maxf(.2, down) / leg_len[i], .6, 1.15)
 
 
+## Leg i with its hip-to-paw line at swing `rot` and that line `ls` of the leg's full length: two-bone IK. Elbows and
+## hocks both point back (the joint sits behind the line); past full length the leg stretches a little instead.
+func set_leg(i: int, rot: float, ls: float) -> void:
+	var a: float = seg_a[i]
+	var b: float = leg_len[i] - a
+	var d: float = clampf(ls, .08, 1.0) * leg_len[i]
+	var al := acos(clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0))
+	var gm := acos(clampf((a * a + b * b - d * d) / (2.0 * a * b), -1.0, 1.0))
+	legs[i].rotation = Vector3(0, 0, rot - al)
+	legs[i].scale = Vector3(1, maxf(1.0, ls), 1)
+	lows[i].rotation = Vector3(0, 0, PI - gm)
+
+
 ## Walking legs: swing from the gait, length to keep the standing paws on the floor, a shorter (bent) leg in the air.
 func gait_leg(i: int, rot: float, ls: float, lc: Vector2) -> Vector2:
 	if gait_w < .01:
 		return Vector2(rot, ls)
 	rot += lc.x * gait_w
-	return Vector2(rot, lerpf_(ls, plant(i, rot) * (1.0 - .22 * lc.y), gait_w))
+	return Vector2(rot, lerpf_(ls, plant(i, rot) * (1.0 - .35 * lc.y), gait_w))
 
 
 ## Tail bead i towards (yaw, pitch) on a spring, stiffer at the root, and lagging the body's bounce.
@@ -279,9 +297,8 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			ly += .03
 		if sleeping and front and dream > 0.0:
 			rot += sin(t * 22.0 + i) * .12 * dream
-		legs[i].rotation = Vector3(0, 0, rot)
+		set_leg(i, rot, ls)
 		legs[i].position.y = ly
-		legs[i].scale.y = ls
 	# where she looks
 	var lyaw := 0.0
 	var lpit := 0.0
@@ -420,7 +437,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 ## A kitten: the same model at .48 with a short, simple pose (1.0 updateKittens). `walking`, `asleep`, `groom` from its brain;
 ## phase in strides (from stride_hz), sp its speed in model metres a second.
 func animate_kitten(kp: Dictionary, phase: float, t: float, i: int, walking: bool, asleep: bool, groom: bool, side: float, dt: float, sp := .6) -> void:
-	var tgt: Dictionary = {"y": .27, "rz": 0.0, "fl": 0.0, "bl": 0.0, "ls": 1.0} if walking else ({"y": .12, "rz": 0.0, "fl": 1.3, "bl": -1.3, "ls": .3} if asleep else {"y": .21, "rz": .5, "fl": -.5, "bl": 1.25, "ls": 1.0})
+	var tgt: Dictionary = {"y": .27, "rz": 0.0, "fl": 0.0, "bl": 0.0, "ls": 1.0} if walking else ({"y": .12, "rz": 0.0, "fl": .35, "bl": .26, "ls": .3} if asleep else {"y": .21, "rz": .5, "fl": -.5, "bl": 1.25, "ls": 1.0})
 	var kk := 1.0 - exp(-dt * 6.0)
 	for key in tgt:
 		kp[key] = lerpf_(kp.get(key, tgt[key]), tgt[key], kk)
@@ -434,9 +451,8 @@ func animate_kitten(kp: Dictionary, phase: float, t: float, i: int, walking: boo
 		var front := j < 2
 		var lc := leg_cycle(phase + g[0][j], amp, g[1])
 		var gl := gait_leg(j, kp.fl if front else kp.bl, kp.ls, lc)
-		legs[j].rotation = Vector3(0, 0, gl.x + (1.7 if (groom and j == 0) else 0.0))
-		legs[j].position.y = leg_y[j] + .012 * lc.y * gait_w
-		legs[j].scale.y = gl.y * (.75 if (groom and j == 0) else 1.0)
+		set_leg(j, gl.x + (1.7 if (groom and j == 0) else 0.0), gl.y * (.75 if (groom and j == 0) else 1.0))
+		legs[j].position.y = leg_y[j] + .015 * lc.y * gait_w
 	track_lift(dt)
 	for j in tail.size():
 		var rzt: float = (-1.0 if walking else (.1 if asleep else .5)) if j == 0 else (.1 if walking else -.08)
