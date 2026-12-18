@@ -15,6 +15,7 @@ const GX := 199     ## the gauge
 const GY := 16
 const GH := 128
 const BRASS := [Color("4a3020"), Color("8a6232"), Color("c9984f"), Color("f6d98f")]
+const RICH := 8           ## good circles until the broth is as rich as it gets
 const DEFAULT_INGS := ["potato", "carrot", "onion"]
 const RIBBONS := {"honey": Color("f2b33d"), "milk": Color("fff9ee"), "cream": Color("fff1d6")}   ## stirred in, not floating
 ## Each ingredient as it floats in the broth, seen from above (o its outline, a lit, b mid, c shade, d and e details).
@@ -46,6 +47,10 @@ const FOOD := {
 }
 
 
+var rich := 0             ## good circles so far (0..RICH): a deeper, glossier broth with more golden eyes of fat on it
+var _rich_was := -1
+var _gloss := 0.0         ## the shine that runs over the broth as it thickens, 1 fading to 0
+var _gold_t := 9.0        ## seconds since the golden swirl began
 var _ang: Array = []      ## each piece's angle round the pot, easing after the stir (inner ones keep up, outer ones lag)
 var _bph: Array = []      ## each bubble's phase last frame, to catch the pop
 var _wake: Array = []     ## ripples the spoon leaves: {x, y, t}
@@ -56,7 +61,14 @@ var _last := Vector2.ZERO ## the spoon last frame
 
 
 func _soup_ramp(col: Color) -> Array:
-	return [col.darkened(0.55), col.darkened(0.32), col.darkened(0.12), col, col.lightened(0.12)]
+	var k := rich / float(RICH)
+	var c := Color.from_hsv(col.h, minf(1.0, col.s * (1.0 + 0.22 * k)), col.v * (1.0 - 0.1 * k))   # cooked down: deeper, not darker all over
+	return [c.darkened(0.55), c.darkened(0.32), c.darkened(0.12), c, c.lightened(0.12).lerp(P.butter, 0.3 * k)]
+
+
+## Five perfect circles in a row: gold ribbons spiral in from the rim and the broth glitters (`_draw_gold`).
+func golden() -> void:
+	_gold_t = 0.0
 
 
 func _paint_base(col: Color, gauge := true) -> void:
@@ -88,6 +100,13 @@ func _paint_base(col: Color, gauge := true) -> void:
 			px(int(CX + cos(a) * (RX - 5)), int(CY - 1 + sin(a) * (RY - 4)), P.white if i % 4 == 0 else P.iron4)
 	ell(CX, CY + 1, SRX + 5, SRY + 4, P.ink)   # the inner wall, in shadow
 	ring(CX, CY + 1, SRX + 4, SRY + 3, 3, P.soot)
+	_paint_soup(col)
+	if gauge:
+		_paint_gauge()
+	store_base()
+
+
+func _paint_soup(col: Color) -> void:
 	var ramp := _soup_ramp(col)
 	var cy := CY + 2
 	for y in range(int(cy - SRY), int(cy + SRY) + 1):   # the soup: deep under the rim, a warm pool of light to the lower right
@@ -103,14 +122,14 @@ func _paint_base(col: Color, gauge := true) -> void:
 				s -= 0.38
 			s += (nx * 0.12 + ny * 0.1)
 			px(x, y, tone(ramp, s, x, y))
-	for i in 26:   # the window's reflection on the broth: two soft curved glints, top left
+	var k := rich / float(RICH)
+	for i in 26:   # the window's reflection on the broth: two soft curved glints, top left, wider and brighter on a rich broth
 		var a := -2.55 + i * 0.045
-		px(int(CX + cos(a) * SRX * 0.8), int(cy + sin(a) * SRY * 0.78), Color(P.cream, 0.55))
+		px(int(CX + cos(a) * SRX * 0.8), int(cy + sin(a) * SRY * 0.78), Color(P.cream, 0.55 + 0.4 * k))
+		if rich >= 3 and i > 2 and i < 23:
+			px(int(CX + cos(a) * SRX * 0.8), int(cy + sin(a) * SRY * 0.78) + 1, Color(P.cream, 0.6 * k))
 		if i > 6 and i < 20:
-			px(int(CX + cos(a) * SRX * 0.7), int(cy + sin(a) * SRY * 0.68), Color(P.white, 0.35))
-	if gauge:
-		_paint_gauge()
-	store_base()
+			px(int(CX + cos(a) * SRX * 0.7), int(cy + sin(a) * SRY * 0.68), Color(P.white, 0.35 + 0.4 * k))
 
 
 func _paint_gauge() -> void:
@@ -191,9 +210,55 @@ func _spoon(b: Vector2, e: Vector2, col: Color, t: float) -> void:
 	px(int(gl.x) + 1, int(gl.y), Color(P.white, 0.6))
 
 
+## Golden eyes of fat riding the swirl: none on a thin broth, a dozen on a rich one, each lit at its top left.
+func _eyes(sw: float, t: float) -> void:
+	for i in int(roundf(rich * 1.5)):
+		var a := sw * (0.8 + (i % 3) * 0.15) + i * 2.4
+		var rr := 13.0 + fposmod(i * 9.7, 29.0)
+		var x := CX + cos(a) * rr * 1.45
+		var y := CY + 2 + sin(a) * rr
+		var r := 1.6 + (i % 3) * 0.7 + sin(t * 1.7 + i) * 0.2
+		ell(x, y, r + 0.8, r * 0.75 + 0.6, Color(P.caramel, 0.55))
+		ell(x, y, r, r * 0.75, Color(P.butter, 0.75))
+		px(int(x - r * 0.4), int(y - r * 0.4), P.white)
+
+
+## The golden swirl, 2.6 s: three ribbons wind in from the rim, thinning to their tails, twinkles flung off them.
+func _draw_gold(dt: float, sw: float) -> void:
+	_gold_t += dt
+	if _gold_t >= 2.6:
+		return
+	var grow := ease(minf(1.0, _gold_t / 0.7), 0.4)
+	var a0 := minf(1.0, (2.6 - _gold_t) / 0.7)
+	for arm in 3:
+		var n := int(100 * grow)
+		for m in n:
+			var f := m / 100.0   # 0 at the rim, 1 in the middle
+			var ang := sw * 1.2 + _gold_t * 3.0 + arm * TAU / 3.0 + f * 4.2
+			var rr := lerpf(43.0, 5.0, f)
+			var x := int(CX + cos(ang) * rr * 1.45)
+			var y := int(CY + 2 + sin(ang) * rr)
+			var w := 3 if f > 0.12 and f < 0.75 else 2
+			rect(x, y + 1, w + 1, w, Color(P.caramel, 0.5 * a0))
+			rect(x, y, w + 1, w - 1, Color(P.gold, 0.95 * a0))
+			if (m + int(_gold_t * 44.0)) % 17 < 4:   # light running along it
+				rect(x, y, 2, 1, Color(P.white, a0))
+	if _gold_t < 1.8 and randf() < dt * 16.0:
+		var a := randf() * TAU
+		var r := randf_range(10, 40)
+		emit(CX + cos(a) * r * 1.45, CY + sin(a) * r, randf_range(-12, 12), randf_range(-34, -14), P.gold if randf() < 0.6 else P.white, 0.8, 10.0, 1, INF, "tw")
+
+
 func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: int, t: float, ings: Array = []) -> void:
 	if not ensure_base("stir" + col.to_html()):
 		_paint_base(col)
+		_rich_was = rich
+	elif rich != _rich_was:   # only the soup is painted again, so a good circle costs no hitch
+		_gloss = 1.0 if rich > _rich_was else 0.0
+		_rich_was = rich
+		img.copy_from(base)
+		_paint_soup(col)
+		store_base()
 	begin()
 	splash = col   # a hit in the pot splashes the broth
 	var sw: float = -S.spin if not S.is_empty() else t * 0.5
@@ -207,6 +272,16 @@ func draw(dt: float, S: Dictionary, band: Vector2, boil: bool, col: Color, q: in
 			px(int(x), int(y), lite)
 			if k % 3 != 2:
 				px(int(x) + 1, int(y), Color(lite, 0.35))
+	_eyes(sw, t)
+	_draw_gold(dt, sw)
+	if _gloss > 0.0:   # it thickened: a band of shine sweeps across the broth
+		_gloss = maxf(0.0, _gloss - dt * 1.8)
+		var bx := CX + lerpf(SRX, -SRX, _gloss)
+		for y in range(int(CY - SRY + 4), int(CY + SRY)):
+			var hw := SRX * 0.95 * sqrt(maxf(0.0, 1.0 - pow((y - CY - 2) / (SRY * 0.95), 2.0)))
+			var x := bx - (y - CY) * 0.4
+			if absf(x - CX) < hw - 5:
+				rect(int(x), y, 5, 1, Color(P.white, 0.3 * sin(_gloss * PI)))
 	var nr := 0
 	var solid := []   # what's in the pot (n.potIngs): the pieces float, honey and milk swirl in as ribbons
 	for k in (ings if not ings.is_empty() else DEFAULT_INGS):

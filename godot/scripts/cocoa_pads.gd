@@ -16,10 +16,14 @@ var drop := {}              ## {t, hx, left, fall, in_mug, gold, sd, wob}
 var dough := {}             ## {phase, kinds, sel, t, placed, sd, sel_x, done}
 var pad_hold := 0.0         ## the finished pad stays up this long (1.0 MG.padHold)
 var _last := ""             ## which pad the hold belongs to: "drop" or "dough"
+var _pour_last := {}
+var pour_hold := 0.0        ## the full mug stays up this long, its cocoa wobbling, before the marshmallows
+var _roll_at := Vector2.ZERO   ## the pin (or icing bag) last frame, for how fast it moves
 var _drop_last := {}
 var _dough_last := {}
 var deco_state := {}        ## {todo, at, t, cur, hold, dots, stray, res, done, shape, line, hit}
 var _deco_last := {}
+var _speed_now := 0.0
 var _t := 0.0
 var _dt := 0.0
 var art := CozyCocoa.new()  ## every pad here, repainted (art revamp); 1.0's 112x80 numbers doubled when drawn
@@ -58,9 +62,13 @@ func update_pour(dt: float) -> void:
 	if not _pouring() or pour.fill >= 1.06 or not cc.near(Cocoa.KETTLE_AT, 2.6):
 		var p := pour
 		var f: float = p.fill
-		art.burst(124, 100, "perfect" if f >= p.p.x and f <= p.p.y else ("good" if f >= p.g.x and f <= p.g.y else "miss"))
+		art.burst(124, 136, "perfect" if f >= p.p.x and f <= p.p.y else ("good" if f >= p.g.x and f <= p.g.y else "miss"))
 		pour = {}
+		_pour_last = p
+		pour_hold = 0.9
 		cc.on_pour_done(p)
+	elif pour.tilt > 0.03:   # it glugs louder the further you tip, higher as the mug fills: you can stop by ear
+		Sfx.hold("pour", 0.45 + pour.tilt * 0.55, 0.8 + minf(pour.fill, 1.0) * 0.75)
 
 
 # ---------------------------------------------------------------- marshmallows (1.0 startDrop ... finishDrop)
@@ -115,7 +123,7 @@ func update_drop(dt: float) -> void:
 	if (D.left <= 0 and D.fall.all(func(m): return m.done)) or D.t > 14.0:
 		_drop_last = D
 		drop = {}
-		pad_hold = 0.7
+		pad_hold = 1.3   # long enough to see the last one bob and soften
 		_last = "drop"
 		cc.on_drop_done(D)
 
@@ -178,6 +186,14 @@ func dough_swap(step: int) -> void:
 		Sfx.play("tick")
 
 
+## How fast a pad's cursor moves, in pad pixels a second, smoothed (mouse events land unevenly between frames).
+func _speed(at: Vector2, dt: float) -> float:
+	var v := at.distance_to(_roll_at) / maxf(dt, 0.001)
+	_roll_at = at
+	_speed_now = lerpf(_speed_now, minf(v, 900.0), 1.0 - exp(-dt * 14.0))
+	return _speed_now
+
+
 func _finish_dough(D: Dictionary) -> void:
 	if dough != D:
 		return
@@ -189,6 +205,8 @@ func _finish_dough(D: Dictionary) -> void:
 
 func update_dough(dt: float) -> void:
 	dough.t += dt
+	if dough.phase == "roll":
+		Sfx.hold("roll", clampf(_speed(dough.cur, dt) / 260.0, 0.0, 1.0), clampf(0.8 + _speed_now / 900.0, 0.8, 1.35))
 	if not cc.near(Cocoa.KIT_AT, 2.6):
 		dough = {}
 		cc.note("You leave the dough for later.")
@@ -252,8 +270,10 @@ func update_deco(dt: float) -> void:
 	if D.done:
 		return
 	D.t += dt
+	var sp := _speed(D.cur, dt)
 	if D.hold:
 		_pipe(D.cur)
+		Sfx.hold("ice", 0.4 + clampf(sp / 120.0, 0.0, 0.6), 0.9 + clampf(sp / 400.0, 0.0, 0.35))
 	var cov := deco_cover()
 	if (cov >= 0.9 and not D.hold and D.t > 0.5) or D.t > 8.0:
 		var sf: float = D.stray / float(maxi(1, D.dots.size()))
@@ -291,7 +311,9 @@ func _process(dt: float) -> void:
 	pad_hold = maxf(0.0, pad_hold - dt)
 	if not pour.is_empty():
 		update_pour(dt)
-	if not drop.is_empty():
+	if pour_hold > 0.0:
+		pour_hold -= dt
+	elif not drop.is_empty():
 		update_drop(dt)
 	if not dough.is_empty():
 		update_dough(dt)
@@ -337,7 +359,8 @@ func _input(e: InputEvent) -> void:
 			if not pour.by_key and e is InputEventMouseButton:
 				pour.stop = true
 		elif not drop.is_empty():
-			drop_one()
+			if pour_hold <= 0.0:   # not while the full mug is still showing
+				drop_one()
 		elif not dough.is_empty():
 			dough_click()
 		get_viewport().set_input_as_handled()
@@ -349,6 +372,8 @@ func _wanted() -> String:
 	if GameState.ui_open:
 		return ""
 	if not pour.is_empty():
+		return "pour"
+	if pour_hold > 0.0:
 		return "pour"
 	if not drop.is_empty() or (pad_hold > 0.0 and _last == "drop" and not _drop_last.is_empty()):
 		return "drop"
@@ -371,9 +396,12 @@ func _draw() -> void:
 	var text := ""
 	match kind:
 		"pour":
-			var P := pour
-			art.draw_pour(_dt, P, _pouring(), t)
-			text = "Mouse up tips the kettle further · %s%s" % ["let go of E" if P.by_key else "click", " right at the brim" if P.brim else " on the gold line"]
+			var live := not pour.is_empty()
+			var P := pour if live else _pour_last
+			if not live:
+				P.tilt = move_toward(P.tilt, 0.0, _dt * 3.0)   # the kettle rights itself
+			art.draw_pour(_dt, P, live and _pouring(), t)
+			text = "" if not live else "Mouse up tips the kettle further · %s%s" % ["let go of E" if P.by_key else "click", " right at the brim" if P.brim else " on the gold line"]
 		"drop":
 			var live := not drop.is_empty()
 			var D := drop if live else _drop_last

@@ -90,6 +90,8 @@ func _run() -> String:
 	_f.landed.connect(func(k): landed.append(k))
 	if not await _until(func(): return not landed.is_empty(), 40.0):
 		return "the autopilot reel never landed the fish (phase '%s', prog %.2f, tension %.2f)" % [_f.phase, _f.prog, _f.tension]
+	if int(Sfx.played.get("hold_reel", 0)) < 1 or int(Sfx.played.get("splash", 0)) < 1:
+		return "the reel did not click or the catch did not splash"
 	var k: String = landed[0]
 	var g := GameState.g
 	if not FishData.TYPES.has(k) or Pond.bag() != [k] or int(g.fish.total) != 1 or int(g.fish.caught.get(k, 0)) != 1 or GameState.n.fishStock != 1:

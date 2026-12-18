@@ -495,6 +495,7 @@ var _star_n := -1      ## stars last frame, to hop a new one
 var _star_t := 9.0
 var jitter := 0.0      ## pixels of shake while something rattles (a boiling pot, tired arms)
 var bump := 0.0        ## a downward knock (an axe landing), decays on its own
+var tug := Vector2.ZERO  ## a pull on the whole pad, in screen pixels (a bolting fish)
 var last_rect := Rect2()   ## where the pad went on screen this frame (for layers drawn over it)
 
 
@@ -521,6 +522,7 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	if jitter > 0.0:
 		o += Vector2(randf_range(-jitter, jitter), randf_range(-jitter, jitter)).round()
 	o.y += roundf(bump)
+	o += tug.round()
 	var a := 1.0
 	var sc := Vector2.ONE
 	if _in < 0.45:   # pops up: stretched tall on the way, squashed wide as it lands, then settles

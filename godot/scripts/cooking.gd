@@ -9,6 +9,7 @@ extends Node3D
 ## shortcut: the fish ingredient (`ing_prompt("fish")`, the pond's bucket) shows no fish in the basket model, no steam or splash droplets (particles PR), no
 ## pop-up text or sounds (notes go to the HUD line, audio PR).
 
+const GOLDEN_STIRS := 5   ## perfect circles in a row for the golden swirl
 const POT_AT := Vector3(0.38, 0.55, -2.5)
 const POT2_AT := Vector3(-0.44, 0.3, -2.58)
 const PANTRY_AT := Vector3(-3.72, 0.0, -2.15)
@@ -398,6 +399,7 @@ func _use_pot() -> void:
 		n["potQ"] = 0
 		n["stirPts"] = 0
 		n["stirCombo"] = 0
+		n["stirPerf"] = 0
 		n["boilAt"] = (0.3 + randf() * 0.3) if randf() < 0.3 else 0.0
 		n["boilDone"] = false
 		n["boilT"] = 0.0
@@ -517,6 +519,7 @@ func _on_stir_result(grade: String, why: String) -> void:
 	get_tree().create_timer(0.11).timeout.connect(Sfx.play.bind("bubble"))
 	if grade == "miss":
 		n["stirCombo"] = 0
+		n["stirPerf"] = 0
 		n["stirPts"] = maxi(0, int(n.get("stirPts", 0)) - 1)
 		n["cook"] = minf(0.99, float(n.cook) + 0.01)
 		_note("SLOSH! Easy, it's slopping over the rim" if why == "fast" else "TOO SLOW. Stir a little quicker")
@@ -524,6 +527,8 @@ func _on_stir_result(grade: String, why: String) -> void:
 	var boil := float(n.get("boilT", 0.0)) > 0.0
 	var perfect := grade == "perfect"
 	n["stirCombo"] = int(n.get("stirCombo", 0)) + 1
+	n["stirPerf"] = int(n.get("stirPerf", 0)) + 1 if perfect else 0
+	var golden: bool = perfect and int(n.stirPerf) % GOLDEN_STIRS == 0   # five perfect circles in a row: the broth swirls gold
 	n["stirPts"] = int(n.get("stirPts", 0)) + (2 if perfect else 1) * (2 if boil else 1)
 	n["goodStirs"] = int(n.get("goodStirs", 0)) + 1
 	if boil:
@@ -532,7 +537,11 @@ func _on_stir_result(grade: String, why: String) -> void:
 	Sfx.combo(n.stirCombo, perfect)   # 1.0 comboNote: Good rings a fifth, Great an octave with a high shimmer, rising with the combo
 	var before := int(n.get("potQ", 0))
 	n["potQ"] = mini(3, int(n.stirPts) / 3)
-	if n.potQ > before:
+	if golden:
+		stir.pad.golden()
+		Sfx.jackpot()
+		_note("GOLDEN SWIRL! " + ("A three-star pot, guests will notice" if n.potQ >= 3 else "%d perfect circles in a row" % n.stirPerf))
+	elif n.potQ > before:
 		_note("CHEF'S TOUCH! A three-star pot, guests will notice" if n.potQ >= 3 else "POT %s%s  Keep that steady rhythm" % ["*".repeat(n.potQ), "-".repeat(3 - n.potQ)])
 	else:
 		_note(("LOVELY STIR" + (" x%d" % n.stirCombo if n.stirCombo > 1 else "")) if perfect else "GOOD STIR. Find the gold pace")

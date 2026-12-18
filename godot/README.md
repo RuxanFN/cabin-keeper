@@ -268,6 +268,14 @@ edge (`CozyCookie.icing_line`); covering it with little stray icing is perfect (
 (`Cocoa.cookie_shape`); that shape tips +1 and an iced cookie +1 more, and a guest gets the best one you have
 (`Cocoa.pick_cookie`); eating one yourself takes a plain one first. Frame strips: `godot_console --headless --path godot --script
 tools/pad_strips.gd [-- stir fish pour drop dough deco oven season]` writes `screenshots/pads/strip_<pad>.png`.
+Feel while you act (Kevin 2026-12-18): `Sfx.hold("stir", vol, pitch)`, called every frame, plays a loop for as long as you do
+something and fades by itself when the calls stop; the five loops (stir, pour, roll, ice, reel) and the catch's splash are
+synthesised by `tools/bake_pad_sfx.py`. The pour's glug climbs as the mug fills, the reel's ratchet quickens with the tension.
+Broth: `CozyStir.rich` (good circles, 0 to 8) deepens the soup and adds golden eyes of fat; five perfect circles in a row
+(`n.stirPerf`, `Cooking.GOLDEN_STIRS`) call `golden()`, the golden swirl. Looks only, no extra stars. Cocoa: a full mug bulges
+over the brim and slops when you stop; it stays up 0.9 s (`CocoaPads.pour_hold`) before the marshmallows, which duck, bob and
+melt (`m.wet`, `CozyCocoa.MELT`). Fishing: a bolt drags the whole pad after the fish (`CozyPad.tug`); the catch bursts out
+with a splash and its name follows `Fishing.NAME_AFTER` later. `--fish-shots <dir>` also saves the catch (`catch_*.png`).
 
 ## The shop and upgrades (port PR 10)
 `data/upgrades_data.gd` (`UpgradesData`) is 1.0's `UPGRADES` (41 upgrades, five categories) with the 1.0 ids, names, prices, wording
