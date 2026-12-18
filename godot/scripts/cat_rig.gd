@@ -5,14 +5,14 @@ extends RefCounted
 ## head look, blinks, ears, breathing and tail wag. The same rig dresses a kitten (a smaller copy with a simpler pose).
 ## Rotations are applied in Three.js's XYZ order, so the 1.0 numbers carry over unchanged.
 
-## rz body pitch (+ nose up) · hz/hy head pitch/yaw · fl/bl front/back leg swing · legS leg length · hdx/hdy/hdz head offset ·
+## rz body pitch (+ nose up) · hz/hy head pitch/yaw · fl/bl front/back leg swing · legS leg length · hdx/hdy/hdz head offset (small: the head is skinned to the neck, so a big drop crushes it into her shoulders) ·
 ## tb/tz/tc tail pitch (base / middle / tip, - is up) · ty tail curl to the side
 const POSES := {
 	"stand": {"y": .27, "rz": 0.0, "hz": .08, "hy": 0.0, "fl": 0.0, "bl": 0.0, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": -.95, "tz": .12, "tc": -.38, "ty": 0.0, "eyes": 0.0},
 	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": 1.25, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "eyes": 0.0},
-	"loaf": {"y": .14, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": 1.45, "bl": -1.45, "legS": .32, "hdx": -.02, "hdy": -.06, "hdz": 0.0, "tb": 1.0, "tz": -.2, "tc": -.12, "ty": .42, "eyes": 0.0},
-	"sleep": {"y": .12, "rz": 0.0, "hz": -.42, "hy": .35, "fl": 1.3, "bl": -1.3, "legS": .3, "hdx": -.042, "hdy": -.09, "hdz": .07, "tb": .58, "tz": -.12, "tc": -.05, "ty": .42, "eyes": 1.0},
-	"crouch": {"y": .17, "rz": -.06, "hz": .16, "hy": 0.0, "fl": .55, "bl": -.45, "legS": .62, "hdx": .01, "hdy": -.02, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "eyes": 0.0},
+	"loaf": {"y": .14, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": 1.45, "bl": -1.45, "legS": .32, "hdx": -.005, "hdy": -.012, "hdz": 0.0, "tb": 1.0, "tz": -.2, "tc": -.12, "ty": .42, "eyes": 0.0},
+	"sleep": {"y": .12, "rz": 0.0, "hz": -.42, "hy": .35, "fl": 1.3, "bl": -1.3, "legS": .3, "hdx": -.012, "hdy": -.028, "hdz": .018, "tb": .58, "tz": -.12, "tc": -.05, "ty": .42, "eyes": 1.0},
+	"crouch": {"y": .17, "rz": -.06, "hz": .16, "hy": 0.0, "fl": .55, "bl": -.45, "legS": .62, "hdx": .005, "hdy": -.01, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "eyes": 0.0},
 	"stretch": {"y": .2, "rz": -.42, "hz": .4, "hy": 0.0, "fl": 1.2, "bl": -.15, "legS": .85, "hdx": 0.0, "hdy": -.01, "hdz": 0.0, "tb": -1.15, "tz": .1, "tc": -.2, "ty": 0.0, "eyes": 0.0},
 }
 
@@ -135,17 +135,22 @@ static func gait(sp: float) -> Array:
 
 ## Strides a second: quicker little steps as she speeds up, then fewer, longer bounds in a gallop.
 static func stride_hz(sp: float) -> float:
-	return lerpf_(1.6 + sp * 1.1, 2.9, clampf((sp - 1.4) / .3, 0.0, 1.0))
+	return lerpf_(1.35 + sp * 1.0, 2.9, clampf((sp - 1.4) / .3, 0.0, 1.0))
 
 
-## One leg at stride phase u: down and sweeping back for `duty` of the stride, then lifted and swung forward with an ease.
-## Vector2(swing, lift 0..1).
+## One leg at stride phase u: down and sweeping back for `duty` of the stride, then lifted and swung forward.
+## The swing is a Hermite curve that leaves and lands still moving back (half the planted paw's speed), so the paw
+## never stops dead at either end; it lifts quickly and sets down gently. Vector2(swing, lift 0..1).
 static func leg_cycle(u: float, amp: float, duty: float) -> Vector2:
 	u = fposmod(u, 1.0)
 	if u < duty:
 		return Vector2(lerpf_(amp, -amp, u / duty), 0.0)
 	var s := (u - duty) / (1.0 - duty)
-	return Vector2(lerpf_(-amp, amp, smoothstep(0.0, 1.0, s)), sin(s * PI))
+	var m := -amp * (1.0 - duty) / duty
+	var s2 := s * s
+	var s3 := s2 * s
+	var x := (2.0 * s3 - 3.0 * s2 + 1.0) * -amp + (s3 - 2.0 * s2 + s) * m + (3.0 * s2 - 2.0 * s3) * amp + (s3 - s2) * m
+	return Vector2(x, sin(PI * pow(s, .75)))
 
 
 ## The swing that moves a planted paw back exactly as fast as the body goes forward (no skating).
@@ -165,7 +170,7 @@ func gait_leg(i: int, rot: float, ls: float, lc: Vector2) -> Vector2:
 	if gait_w < .01:
 		return Vector2(rot, ls)
 	rot += lc.x * gait_w
-	return Vector2(rot, lerpf_(ls, plant(i, rot) * (1.0 - .3 * lc.y), gait_w))
+	return Vector2(rot, lerpf_(ls, plant(i, rot) * (1.0 - .22 * lc.y), gait_w))
 
 
 ## Tail bead i towards (yaw, pitch) on a spring, stiffer at the root, and lagging the body's bounce.
@@ -243,6 +248,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	if act == "stalk":
 		by += sin(t * 15.0) * .006
 	body.position.y = by
+	body.position.z = sin(TAU * u) * .005 * (1.0 - ga) * gait_w   # the body sways over each planted side in turn
 	var gait_rz := lerpf_(.012 * sin(TAU * 2.0 * u), .11 * sin(TAU * (u - .15)), ga) * gait_w
 	var hop_rz := lerpf_(.3, -.2, smoothstep(.05, .9, hop_k)) if hop_k >= 0.0 else 0.0
 	var rz: float = p.rz + gait_rz + hop_rz
@@ -255,7 +261,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	for i in 4:
 		var front := i < 2
 		var lc := leg_cycle(u + g[0][i], amp, g[1])
-		var ly: float = leg_y[i] + .012 * lc.y * gait_w
+		var ly: float = leg_y[i] + .015 * lc.y * gait_w
 		var gl := gait_leg(i, p.fl if front else p.bl, p.legS * (1.0 - land_k * .045 / leg_len[i]), lc)
 		var rot: float = gl.x
 		var ls: float = gl.y
