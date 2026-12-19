@@ -5,6 +5,10 @@ Kevin's Tripo Studio pine, and a family of pines grown from it. The paint and th
       a raw Studio download (up to 5M faces) to tripo/<name>.glb: cut to PREP_TRIS, unwrapped afresh, its colour baked on
   blender.exe -b --factory-startup --python build_tripo_pines.py -- build <out_dir> [--preview <png>]
       tripo/pine_kevin1.glb to pines_tripo.glb (copy it to godot/assets/models)
+  blender.exe -b --factory-startup --python build_tripo_pines.py -- yard <out_dir>
+      the pines the keeper can fell (felling.gd): yard_pines.glb (each a Foot and a Crown, the trunk between them left out; the
+      Crown again in Bough pieces, which come off when it is cut up; and the clumps of snow the boughs drop)
+      and yard_boles.json (that missing trunk as a grid of radii and colours, which trunk_cut.gd builds and the axe carves)
 
 Node names and foot-at-the-origin follow build_trees.py, so the scatterers need no change. Every kind shares one texture;
 how much snow each carries is Pines.TRIPO_SNOW (pine_tripo.gdshader).
@@ -193,6 +197,89 @@ def family(base):
     return out
 
 
+# -------------------------------------------------------------------------------- the yard pines, made to be felled
+
+BOLE = (.38, 1.30)      # metres up the trunk: the part the axe can reach
+SEG, ROWS = 72, 64      # the bole's grid, round and up
+
+
+def yard(base):
+    """[(node, height in metres, mesh object)]: his tree and the short wide one, the crown carried up on a longer bare trunk so
+    the axe and the eye get in under the boughs."""
+    P = np.empty(len(base.data.vertices) * 3); base.data.vertices.foreach_get('co', P); P = P.reshape(-1, 3)
+    return [('Tree_yard1', 5.6, mesh_of(base, 'Tree_yard1Mesh', grow(P, lift=.29))),
+            ('Tree_yard2', 4.9, mesh_of(base, 'Tree_yard2Mesh', grow(P, rad=lambda u: 1.4 - .15 * u, trunk=1.05, lift=.37, twist=(-.8, 7, 1.1), uneven=.14, seed=3)))]
+
+
+BANDS = 3
+
+
+def clumps():
+    """Three lumps of packed snow, as they slide off a bough: rounded, uneven, a little flat. About .12 m across."""
+    from mathutils import Vector, noise
+    root = bpy.data.objects.new('SnowClumps', None); bpy.context.collection.objects.link(root)
+    m = bpy.data.materials.new('ClumpSnow'); m.use_nodes = True
+    for k, sc_ in enumerate(((1.25, .95, .7), (1.0, 1.1, .8), (1.5, .8, .6))):
+        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=.06)
+        for v in bm.verts:
+            d = v.co.normalized(); off = Vector((k * 7.3, 0, 0))
+            lump = noise.noise(d * 1.6 + off) * .45 + noise.noise(d * 4.0 + off) * .16 + noise.noise(d * 9.0 + off) * .05
+            v.co = Vector(c * q for c, q in zip(v.co * (1 + lump), sc_))
+        for f in bm.faces: f.smooth = True
+        me = bpy.data.meshes.new('SnowClump%d' % k); bm.to_mesh(me); bm.free(); me.materials.append(m)
+        o = bpy.data.objects.new('SnowClump%d' % k, me); bpy.context.collection.objects.link(o); o.parent = root
+    return root
+
+
+def cut_out_bole(root):
+    """Takes the bole out of the tree under `root`; returns the grid it was."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    o = root.children[0]; me = o.data; y0, y1 = BOLE
+    co = np.array([v.co for v in me.vertices]); band = (co[:, 2] > y0 - .05) & (co[:, 2] < y1 + .05)
+    assert np.hypot(co[band, 0], co[band, 1]).max() < .4, 'a bough hangs in the bole: lift the crown more'
+    img = next(n.image for n in me.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE'); w, h = img.size
+    px = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(h, w, 4)[:, :, :3]
+    me.calc_loop_triangles(); tris = [t for t in me.loop_triangles]; uvs = me.uv_layers.active.data
+    tree = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(t.vertices) for t in tris])
+    R, C = [], []
+    for j in range(ROWS + 1):
+        z = y0 + (y1 - y0) * j / ROWS
+        for i in range(SEG):
+            a = i / SEG * math.tau; d = Vector((math.cos(a), math.sin(a), 0))
+            at, _, f, _ = tree.ray_cast(d * .45 + Vector((0, 0, z)), -d)
+            assert at and at.xy.length > .05, 'no trunk at %.2f m' % z
+            t = tris[f]; A, B_, D = (me.vertices[k].co for k in t.vertices)
+            n = (B_ - A).cross(D - A); k = n.length_squared
+            wb = (at - A).cross(D - A).dot(n) / k; wc = (B_ - A).cross(at - A).dot(n) / k
+            ua, ub, uc = (np.array(uvs[q].uv) for q in t.loops); u = ua * (1 - wb - wc) + ub * wb + uc * wc
+            c = px[int(u[1] * h) % h, int(u[0] * w) % w]; c = np.where(c < .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+            R.append(round(at.xy.length, 4)); C += [round(float(q), 3) for q in c]
+    parts = []
+    for part, z, up in (('Foot', y0, True), ('Crown', y1, False)):
+        q = o.copy(); q.data = me.copy(); q.name = q.data.name = root.name + part
+        bpy.context.collection.objects.link(q); q.parent = root
+        bm = bmesh.new(); bm.from_mesh(q.data)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1), clear_outer=up, clear_inner=not up)
+        bm.to_mesh(q.data); bm.free(); parts.append(q)
+        print('  %s%s %d tris' % (root.name, part, len(q.data.polygons)))
+    # the crown in pieces, by height and side: whole facets, so together they are the crown
+    crown = parts[1]; ctr = np.array([f.center for f in crown.data.polygons]); top = co[:, 2].max()
+    up = np.clip(((ctr[:, 2] - y1) / (top - y1) * BANDS).astype(int), 0, BANDS - 1); side = ((np.arctan2(ctr[:, 1], ctr[:, 0]) / math.tau % 1) * 3).astype(int)
+    for b in range(BANDS):
+        for k in range(3):
+            q = crown.copy(); q.data = crown.data.copy(); q.name = q.data.name = '%sBough%d' % (root.name, b * 3 + k)
+            bpy.context.collection.objects.link(q); q.parent = root
+            bm = bmesh.new(); bm.from_mesh(q.data); bm.faces.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if up[f.index] != b or side[f.index] != k], context='FACES')
+            mid = sum((v.co for v in bm.verts), Vector()) / len(bm.verts); bmesh.ops.translate(bm, vec=-mid, verts=bm.verts)
+            bm.to_mesh(q.data); bm.free(); q.location = mid   # it turns about its own middle
+    bpy.data.objects.remove(o)
+    lo = min(v.co.z for v in parts[1].data.vertices if v.co.xy.length > .5)
+    print('  bole radius %.3f-%.3f, lowest bough %.2f m' % (min(R), max(R), lo))
+    return {'y0': y0, 'y1': y1, 'seg': SEG, 'rows': ROWS, 'r': R, 'c': C}
+
+
 def finish(name, height, o):
     """Metres, the foot at the origin, crisp facets, under its node."""
     c = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', c); c = c.reshape(-1, 3)
@@ -206,11 +293,12 @@ def finish(name, height, o):
     return root
 
 
-def export(roots, path):
-    assert all('.' not in r.name + r.children[0].name for r in roots), 'a name was taken: the game finds trees by name'
+def export(roots, path, images='AUTO'):
+    assert all('.' not in r.name + ''.join(c.name for c in r.children) for r in roots), 'a name was taken: the game finds trees by name'
     bpy.ops.object.select_all(action='DESELECT')
-    for r in roots: r.select_set(True); r.children[0].select_set(True)
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_cameras=False, export_lights=False)
+    for r in roots:
+        for o in [r, *r.children]: o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_image_format=images, export_cameras=False, export_lights=False)
     print('PINES_OK %d' % len(roots))
 
 
@@ -226,6 +314,14 @@ bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); 
 bpy.ops.object.mode_set(mode='OBJECT')
 base.data.materials[0].name = 'TripoPine'
 brown_trunk(base)
+if A[0] == 'yard':
+    import json
+    roots = [finish(*t) for t in yard(base)]; bpy.data.objects.remove(base)
+    out = os.path.abspath(A[1])
+    with open(os.path.join(out, 'yard_boles.json'), 'w') as f: json.dump({r.name: cut_out_bole(r) for r in roots}, f, separators=(',', ':'))
+    roots.append(clumps())
+    export(roots, os.path.join(out, 'yard_pines.glb'), 'NONE')   # the game paints them with pines_tripo.glb's texture: it is the same one
+    sys.exit()
 roots = [finish(*t) for t in family(base)]
 bpy.data.objects.remove(base)
 export(roots, os.path.join(os.path.abspath(A[1]), 'pines_tripo.glb'))

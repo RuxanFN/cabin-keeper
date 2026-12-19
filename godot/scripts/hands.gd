@@ -8,6 +8,7 @@ extends Node
 
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
+const LEFT_UP := 0.085   ## m up the axe's handle from the right mitten to the left one
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
@@ -35,7 +36,8 @@ static var carried := {}
 var held_key := ""
 var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
-var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
+var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest.
+                     ## felling.gd's sideways swing adds q (the axe's whole turn) and left (0..1, the second hand on the handle)
 var held: Node3D = null
 var _layer: CanvasLayer
 var _hand: Node3D
@@ -444,7 +446,7 @@ func _animate(key: String) -> void:
 		if axe_pose.is_empty():
 			_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
 		else:
-			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz))
+			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz), axe_pose.get("q"))
 			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z)
 			if not _grip.is_empty():
 				_grip["wrist"] = float(axe_pose.w)
@@ -665,7 +667,12 @@ func _dress(g: Node3D, key: String) -> void:
 	if spec.get("to_head", false):   # a tool that swings keeps its hand on the grip and its forearm toward the shoulder
 		var at: Vector3 = spec.at
 		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": S.get("wrist", 0.0),
-			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}}
+			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}, "prev2": {}}
+		if key == "axe":   # the second hand, only on the handle for a felling swing
+			var second := _make_arm(spec, true)
+			second.visible = false
+			host.add_child(second)
+			_grip["arm2"] = second
 
 
 func glow_lantern(o: Node3D, k := 1.0) -> void:
@@ -954,8 +961,8 @@ static func _closest_on_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> V
 # ---------------------------------------------------------------- poses (1.0 applyAxePose, turnAboutGrip, followGrip)
 
 ## Tip the axe about the hand's grip, so the fist stays put while the tool turns in it.
-func _pose_axe(pivot: Node3D, rx: float, rz := 0.0) -> void:
-	pivot.quaternion = Quaternion(Basis.from_euler(Vector3(rx, 0, rz), EULER_ORDER_XYZ))
+func _pose_axe(pivot: Node3D, rx: float, rz := 0.0, q = null) -> void:
+	pivot.quaternion = q if q != null else Quaternion(Basis.from_euler(Vector3(rx, 0, rz), EULER_ORDER_XYZ))
 	if _grip.is_empty():
 		return
 	if not _grip.has("base"):
@@ -974,3 +981,15 @@ func _follow_grip() -> void:
 	var q := Quaternion(_grip_frame(_grip.to_head, sh, _grip.wrist, _grip.prev))
 	arm.quaternion = q
 	arm.position = q * (_grip.off as Vector3) + (_grip.at as Vector3)
+	var second: Node3D = _grip.get("arm2")
+	if second == null:
+		return
+	var k: float = axe_pose.get("left", 0.0)   # the left mitten comes up onto the handle above the right one
+	second.visible = k > 0.02
+	if not second.visible:
+		return
+	var at2: Vector3 = _grip.at + (_grip.to_head as Vector3).normalized() * LEFT_UP
+	var sh2: Vector3 = host.global_transform.affine_inverse() * (_look * Vector3(-0.16, -0.42, 0.06)) - at2
+	var q2 := Quaternion(_grip_frame(_grip.to_head, sh2, 0.75, _grip.prev2))
+	second.basis = Basis(q2) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
+	second.position = at2 + q2 * (_grip.off as Vector3) * Vector3(-1, 1, 1) + sh2.normalized() * (1.0 - k) * 0.35

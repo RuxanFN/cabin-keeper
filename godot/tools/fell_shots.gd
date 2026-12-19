@@ -1,0 +1,140 @@
+extends Node
+## Dev helper: `godot --path godot -- --inn --fell-shots <dir>` fells a yard pine from the keeper's own eyes: the swing, the cut
+## after each blow, the fall, the stump, the pine lying and cut up. Then quits. mountain_inn.gd adds it. `--pine <i>` picks one,
+## `--no-snap` measures the frame times instead.
+
+var dir := ""
+var f: Felling
+var player: Node3D
+
+
+var _quiet := "--no-snap" in OS.get_cmdline_user_args()   ## no pictures: only the frame times, which saving them spoils
+var _frames: Array[float] = []
+
+
+func _process(dt: float) -> void:
+	_frames.append(dt * 1000.0)
+	if _quiet and dt > 0.05:
+		print("FELL slow %.0f ms at %.2f s, swing %s" % [dt * 1000.0, Time.get_ticks_msec() / 1000.0, f._swing.get("t", "none") if f else "-"])
+
+
+func _said(what: String) -> void:
+	_frames.sort()
+	if _quiet and _frames.size() > 20:
+		print("FELL %s: median %.1f ms, slowest %.1f, %.1f, %.1f of %d frames" % [what, _frames[_frames.size() / 2], _frames[-1], _frames[-2], _frames[-3], _frames.size()])
+	_frames.clear()
+
+
+func _snap(name: String) -> void:
+	if _quiet:
+		return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join(name + ".png"))
+
+
+func _stand(at: Vector3, look: Vector3) -> void:
+	player.global_position = Vector3(at.x, player.global_position.y, at.z)
+	var eye: Vector3 = player.cam.global_position
+	player.rotation.y = atan2(-(look.x - at.x), -(look.z - at.z))
+	player.cam.rotation = Vector3(atan2(look.y - eye.y, Vector2(look.x - at.x, look.z - at.z).length()), 0, 0)
+
+
+## A second eye `off` m from `at`, to see the wood close up (0: back in the head).
+var _cam := Camera3D.new()
+func _lean(at: Vector3, off: float) -> void:
+	if off > 0.0:
+		var from: Vector3 = player.cam.global_position
+		_cam.look_at_from_position(at + (from - at).normalized() * off + Vector3(0, 0.08, 0), at)
+		_cam.fov = 50.0
+		_cam.near = 0.02
+		_cam.make_current()
+	else:
+		player.cam.make_current()
+
+
+func _ready() -> void:
+	var inn: Node3D = get_parent().get_node("Inn")
+	var args := OS.get_cmdline_user_args()
+	var i := int(args[args.find("--pine") + 1]) if "--pine" in args else 5
+	f = inn.get_node("Chopping").felling
+	player = get_parent().get_node("Player")
+	GameState.g["hasAxe"] = true
+	GameState.n["sel"] = "axe"
+	GameState.n["handsFree"] = false
+	NightClock.hold = float(args[args.find("--hour") + 1]) if "--hour" in args else 12.0
+	GameState.g["tutDone"] = true
+	get_parent().add_child.call_deferred(_cam)
+	await get_tree().create_timer(3.0).timeout
+	GameState.n["wood"] = 0
+	GameState.n["log"] = false
+	GameState.n["sel"] = "axe"
+	GameState.n["handsFree"] = false
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):   # the scene and the hands alone
+		if c.layer >= 0:
+			c.visible = false
+	var T: Dictionary = f._trees[i]
+	var out: Vector3 = (Vector3(0.5, 0, 7.8) - T.at).normalized()   # from the middle of the yard
+	var stand := f.to_global(T.at + out * 1.55)
+	var cut := f.to_global(T.at + Vector3(0, 0.78, 0))
+	_stand(f.to_global(T.at + out * 4.5), f.to_global(T.at + Vector3(0, 1.8, 0)))
+	await get_tree().create_timer(0.6).timeout
+	await _snap("0_stand")
+	_stand(stand, cut)
+	await get_tree().create_timer(0.5).timeout
+	_said("standing")
+	if _quiet:
+		await get_tree().create_timer(8.0).timeout
+		_said("8 s of nothing")
+	var hp := Felling.tree_hp()
+	var us := Time.get_ticks_usec()
+	TrunkCut.bole_arrays(T.grid, [[0.0, 0.75, 0.2]])
+	var us2 := Time.get_ticks_usec()
+	TrunkCut.split_arrays(T.grid, [[0.0, 0.75, 0.2]], 0.75)
+	print("FELL cut %.1f ms, split %.1f ms" % [(us2 - us) / 1000.0, (Time.get_ticks_usec() - us2) / 1000.0])
+	for b in hp:
+		var t0 := Time.get_ticks_msec()
+		f.start_swing(i)
+		if b in [0, hp - 1]:
+			for ms in [180, 265, 330, 390, 520, 640]:
+				while Time.get_ticks_msec() - t0 < ms:
+					await get_tree().process_frame
+				await _snap("%d_swing_%03d" % [b + 1, ms])
+		while f.busy():
+			await get_tree().process_frame
+		if b < hp - 1:
+			await get_tree().create_timer(0.7).timeout
+			await _snap("%d_cut" % (b + 1))
+			_lean(cut, 0.75)
+			await _snap("%d_close" % (b + 1))
+			_lean(cut, 0.0)
+	_said("the blows")
+	_stand(stand + f.global_basis * out * 1.2, f.to_global(T.at + T.dir * 1.5 + Vector3(0, 1.0, 0)))
+	_frames.clear()
+	var t1 := Time.get_ticks_msec()
+	for ms in [300, 900, 1300, 1700, 2000, 2400, 3200]:
+		while Time.get_ticks_msec() - t1 < ms:
+			await get_tree().process_frame
+		await _snap("fall_%04d" % ms)
+	_said("the fall")
+	print("FELL fell toward %s, fall time %.2f s" % [T.dir, Felling.fall_time()])
+	_stand(f.to_global(T.at + out * 1.3), f.to_global(T.at + Vector3(0, 0.6, 0)))
+	await get_tree().create_timer(0.8).timeout
+	await _snap("stump")
+	_lean(f.to_global(T.at + Vector3(0, T.cut_y * T.s, 0)), 0.55)
+	await _snap("stump_close")
+	_lean(Vector3.ZERO, 0.0)
+	var side: Vector3 = T.dir.cross(Vector3.UP)
+	_stand(f.to_global(T.at + T.dir * 2.0 + side * 3.2), f.to_global(T.at + T.dir * 1.6 + Vector3(0, 0.4, 0)))
+	await get_tree().create_timer(0.5).timeout
+	await _snap("lie")
+	f.cut_up(i)
+	await get_tree().create_timer(0.15).timeout
+	await _snap("cut_a")
+	await get_tree().create_timer(0.5).timeout
+	await _snap("cut_a2")
+	await get_tree().create_timer(5.0).timeout
+	await _snap("cut_b")
+	f.cut_up(i)
+	await get_tree().create_timer(2.5).timeout
+	await _snap("cut_c")
+	get_tree().quit()
