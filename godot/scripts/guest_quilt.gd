@@ -169,6 +169,18 @@ static func _lap(g) -> void:
 					first = false
 				else:
 					box = box.expand(q)
+	if first and g.get("tripo") and g.get("legs") and g.get("knees"):
+		# a Tripo body is one skinned mesh, with no thigh meshes to measure: the box from the seated hip and knee joints
+		var r := 0.085   # shortcut: a typical Tripo thigh's radius, not measured; measure the leg-weighted vertices if a lap quilt floats or sinks
+		for i in 2:
+			for j: Node3D in [g.legs[i], g.knees[i]]:
+				var q := inv * j.global_position
+				for o in [Vector3(r, r, r), Vector3(-r, -r, -r)]:
+					if first:
+						box = AABB(q + o, Vector3.ZERO)
+						first = false
+					else:
+						box = box.expand(q + o)
 	if first:
 		return
 	var W := maxf(0.34, box.size.x) + 0.02

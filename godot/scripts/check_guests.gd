@@ -79,7 +79,7 @@ func _tripo(gs: Guests) -> String:
 			var b0 := sk.get_bone_global_pose(eb).origin
 			var j0 := g.person.to_local(g.elbows[0].global_position)
 			g.arms[0].rotation = Vector3(-1.2, 0, 0)
-			ts._process(0.0)
+			ts._process(1.0)   # a second passes: Guest.smooth_arms caps how fast an arm turns
 			var moved_b := sk.get_bone_global_pose(eb).origin - b0
 			var moved_j := g.person.to_local(g.elbows[0].global_position) - j0
 			if moved_j.length() < 0.1 or moved_b.distance_to(moved_j) > 0.04:

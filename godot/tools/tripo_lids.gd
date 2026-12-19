@@ -44,7 +44,7 @@ func _ready() -> void:
 						continue
 					for ei in fc.eyes.size():
 						var e: Array = fc.eyes[ei]
-						if p.z < float(ez[ei]) - 0.06:   # the eye is flattened by smooth_eyes, so it sits behind its measured bulge
+						if p.z < float(ez[ei]) - 0.09:   # the eye is flattened by smooth_eyes (up to 7 cm back), so it sits behind its measured bulge
 							continue
 						var r := Vector2((p.x - e[0]) / (e[2] * 0.5 + 0.003), (p.y - e[1]) / (e[3] * 0.5 + 0.003)).length()
 						ml[v] = maxf(ml[v], 1.0 - smoothstep(1.45, 1.9, r))

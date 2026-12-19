@@ -263,10 +263,22 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   `python find_faces.py <dir> ../../data/tripo_faces.gd` in `tools/tripo`, then
   `godot_console --headless --path . res://tools/tripo_lids.tscn [keys]` (about a minute a model). `tools/tripo_motion.gd`
   clips `face` and `look` show them.
+- **Mouths, pipes, lids (Tripo):** `TripoSkin._mouth_cut` cuts the painted mouth line out as its own lip piece (split
+  along two curves, so the opening has a smooth edge) with a dark `MouthPocket` surface behind it; the "open" blend shape
+  drops only the lip, so the cheeks never stretch. Bearded faces are not cut (the cut went through the beard). The face
+  material is set per surface so the pocket keeps its own. A pipe (`Guest.PIPE_SMOKERS`: fisherman, detective) is cut out
+  by colour into a "Pipe" surface, with the smoke sculpted above it, and hidden while eating. `smooth_eyes` fits both eye
+  sockets first and, when they disagree, mirrors the calmer fit onto the other (the skier's right eye latched onto her
+  goggle strap and kept its socket's outline through a blink). Bearded heads turn at most 0.45 rad, and the beard's head
+  weight grades from 1 at the chin to 0.5 at its tip. Drinking, a Tripo guest holds the bowl with one mitten under its
+  foot (two side grips hid the face); the hockey kid's bowl stops `Guest.mouth_guard` short of the cage. A Tripo lap
+  quilt (`GuestQuilt._lap`) is sized from the hip and knee joints, since there are no thigh meshes to measure.
 - **Hands and neck:** stage3 gives each mitten a `Fing` joint (its far half, past the knuckles); `TripoSkin._curl` closes it
   round a held bowl, spoon (held by the handle's end) or carried thing. `Guest._swivel` turns a bent arm about its
-  shoulder-to-hand line until the elbow and forearm are out of the belly, searching out from its current turn and easing to
-  it (a fresh search each frame flicked the arm between sides), and easing back once clear. While eating, TripoSkin does not
+  shoulder-to-hand line until the elbow and forearm are out of the belly. Its turn is kept from where the elbow was last
+  frame, not from the IK's pose (which flips between solutions and threw the elbow 15 to 29 cm in a frame while talking);
+  `Guest.smooth_arms` also caps an upper arm at 5 rad/s unless eating. `tripo_motion`'s `talk` clip prints the worst
+  elbow jump (all 28 are under 3 cm). While eating, TripoSkin does not
   clear the hands again (eating does it before the bowl and spoon are placed). The head is weighted as one piece down to the
   neck, and `TripoSkin._rigid_head` makes everything from the chin up (found from the face) the head's too, since a
   big-headed child's chin is below stage3's neck line. A beard (`TripoSkin._beard`: the colour under the mouth, when it is not the face's skin, grown over the

@@ -14,7 +14,7 @@ const ANGLES := [[0.0, 1.0, 3.1], [PI / 2, 1.0, 3.1], [PI * 0.78, 1.0, 3.1], [PI
 
 ## [clip, seconds across the sheet]
 const CLIPS := [["idle", 1.0], ["walk", 0.0], ["brisk", 0.0], ["run", 0.0], ["turn", 1.6], ["stop", 1.4], ["sit", 1.0],
-	["eat", 3.4], ["drink", 2.4], ["seated", 1.0], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0], ["face", 1.0], ["look", 1.0], ["quilt", 2.0]]
+	["eat", 3.4], ["drink", 2.4], ["seated", 1.0], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0], ["face", 1.0], ["look", 1.0], ["quilt", 2.0], ["talk", 3.0]]
 
 var dir := ""
 var vps: Array[SubViewport] = []   ## one per angle, all on the stage's world
@@ -151,7 +151,7 @@ func _paint_parts(g: Guest) -> void:
 func _sheet(key: String, clip: String, secs: float) -> void:
 	var g := _make(key)
 	var chair: Node3D = stage.get_node("Chair")
-	chair.visible = clip in ["sit", "eat", "drink", "seated", "doze", "quilt"]
+	chair.visible = clip in ["sit", "eat", "drink", "seated", "doze", "quilt", "talk"]
 	var W := {"ph": 0.0}
 	var v: float = {"walk": 0.5, "brisk": 0.9, "run": 1.3, "turn": 0.6, "stop": 0.9}.get(clip, 0.0)
 	if v > 0.0 and secs == 0.0:
@@ -168,10 +168,21 @@ func _sheet(key: String, clip: String, secs: float) -> void:
 	var drape: Node = skin[0] if skin.size() else null
 	if drape:
 		drape.set_process(false)   # ticked here, once per simulated step
+	var jump := 0.0   # the largest elbow step between two 60 Hz steps (a glitch is a jump, smooth motion is small)
+	var jt := 0.0
+	var el := [Vector3.ZERO, Vector3.ZERO]
 	while f < FRAMES:
 		_pose(g, clip, W, t, dt, v, lead, secs)
 		if is_instance_valid(drape):
 			drape._process(dt)
+		for i in 2:
+			var e: Vector3 = (g.elbows[i] as Node3D).global_position
+			if OS.get_environment("TM_LOG") != "" and t > lead * 0.5 and e.distance_to(el[i]) > 0.03:
+				print("JUMP t%.3f arm%d %.1fcm b%.2f rot%s sw%.2f" % [t, i, e.distance_to(el[i]) * 100, (g.elbows[i] as Node3D).rotation.x, (g.arms[i] as Node3D).rotation, g._sw[i]])
+			if t > lead * 0.5 and e.distance_to(el[i]) > jump:
+				jump = e.distance_to(el[i])
+				jt = t
+			el[i] = e
 		if t >= next_f - 0.0001:
 			await _shot(g, clip)
 			for a in ANGLES.size():
@@ -182,7 +193,7 @@ func _sheet(key: String, clip: String, secs: float) -> void:
 			next_f += secs / FRAMES
 		t += dt
 	img.save_png(dir.path_join("%s_%s.png" % [key, clip]))
-	print("saved %s_%s" % [key, clip])
+	print("saved %s_%s  elbow jump %.1f cm at %.2f s" % [key, clip, jump * 100.0, jt])
 	g.queue_free()
 	await get_tree().process_frame
 
@@ -269,6 +280,18 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 				GuestQuilt.wrap(g)
 			for i in 2:
 				g.reach_arm(i, g.torso.to_global(g.face._want([0.13 * (1 - 2 * i), 0.72, 0.24], t)))
+		"talk":   # seated, talking, each mood's hands in turn (Faces.body_language's own easing and talking beat, without the manager)
+			if not W.has("h"):
+				g.pose_sit_blend(1.0, 0.5)
+				W.h = [Vector3(0.13, 0.72, 0.24), Vector3(-0.13, 0.72, 0.24)]
+			var moods: Array = SEAT_HANDS.keys()
+			var plan: Array = SEAT_HANDS[moods[int(t / 0.5) % moods.size()]]
+			var k := 1.0 - exp(-dt * 4.5)
+			W.h[0] = (W.h[0] as Vector3).lerp(g.face._want(plan[0], t), k)
+			var beat := maxf(0.0, sin(t * 4.2 + sin(t * 1.3) * 1.5))
+			W.h[1] = (W.h[1] as Vector3).lerp(Vector3(-0.2, 0.92 + beat * 0.13, 0.3 + beat * 0.04), 1.0 - exp(-dt * 6.0))
+			for i in 2:
+				g.reach_arm(i, g.torso.to_global(W.h[i]))
 		"seated":   # the seated hand moods (Faces.body_language), one per frame: rest, cold rub, clap, chin, ...
 			g.pose_sit_blend(1.0, 0.5)
 			var moods: Array = SEAT_HANDS.keys()
