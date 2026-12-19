@@ -85,13 +85,13 @@ func _dents(rider: Node3D) -> String:
 			return "dents: into the wall %s, got %s" % ["fast" if hard else "gently", d.dents()]
 	var model := _car.get_node("Model")
 	var bumper: MeshInstance3D = model.find_child("BumperF")
-	if bumper.get_blend_shape_value(0) != 1.0:
+	if bumper.get_blend_shape_value(bumper.find_blend_shape_by_name("front")) != 1.0:
 		return "dents: the bumper did not bend"
 	GameState.g["dents"] = []
 	if not GameState.load_game() or d.dents() != ["front"]:
 		return "dents: the dent did not survive a save, got %s" % [d.dents()]
 	d.mend("front")
-	if not d.dents().is_empty() or bumper.get_blend_shape_value(0) != 0.0:
+	if not d.dents().is_empty() or bumper.get_blend_shape_value(bumper.find_blend_shape_by_name("front")) != 0.0:
 		return "dents: tapping it out left %s" % [d.dents()]
 	GameState.g["dents"] = had
 	wall.queue_free()

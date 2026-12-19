@@ -23,7 +23,7 @@ Node contract (drive_car.gd):
   SteerWheel, NeedleSpeed, NeedleFuel, DriverEye, and the GaugeFace / RadioDial / DomeLens materials: car_cabin.py.
   Body, Glass, Cabin meshes; the collider in drive_car.tscn follows BODY_PROFILE and the greenhouse below.
 """
-import bpy, bmesh, math, os, sys
+import bpy, bmesh, math, os, sys, random
 from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(HERE, 'build_models.py'), encoding='utf8').read()
@@ -576,7 +576,8 @@ for sx in (-1, 1):
     # round headlights in little paint pods, with a chrome ring
     parts.append(turned('LampPod', (sx * .56, 1.74, .71), (sx * .56, 1.93, .71), [(0, .15), (.7, .15), (1, .14)], PAINT, seg=16))
     parts.append(torus('LampRing', .128, .016, (sx * .56, 1.93, .71), CHROME, rot=(math.pi / 2, 0, 0), seg=16, ring=5))
-    lens = ico('HeadLens', .125, (sx * .56, 1.915, .71), HEAD, scale=(1, .35, 1), sub=2); parts.append(lens)
+    lens = ico('HeadLens' + ('L' if sx < 0 else 'R'), .125, (sx * .56, 1.915, .71), HEAD, scale=(1, .35, 1), sub=2)   # its own mesh: a smashed lamp hides it
+    lens.name = 'HeadLens' + ('L' if sx < 0 else 'R'); smooth_by_angle(lens, 50); parent_keep(lens, root)
     empty('Head' + ('L' if sx < 0 else 'R'), (sx * .56, 1.96, .71), root)
     parts.append(ico('Indicator', .045, (sx * .66, 1.87, .5), AMBER_LR[sx], scale=(1, .5, 1), sub=1))
     # round tail lamps: a paint pod, a chrome bezel, a silver reflector cup and a domed red lens set into it
@@ -849,50 +850,16 @@ def make_wheel(name, sx, sy):
 for nm, sx, sy in (('WheelFL', -1, 1), ('WheelFR', 1, 1), ('WheelBL', -1, -1), ('WheelBR', 1, -1)):
     make_wheel(nm, sx, sy)
 
-# ---------------------------------------------------------------- dent zones (godot/scripts/car_dents.gd): each is its own
-# mesh with a 'dent' shape key, pulled out of Body and Snow; CrackL/R are drawn over a dented headlight's lens
-def crumpled(p, c, r, push):
-    k = max(0., 1 - (p - c).length / r); w = k * k * (3 - 2 * k)
-    return p + Vector(push) * w + Vector((0, noise.noise(p * 17) * .022 * w, noise.noise(p * 17 + Vector((5, 0, 0))) * .014 * w))
-
-def dent_zone(name, obs, c, r, push):
-    for o in obs:
-        for lst in (parts, snow):
-            if o in lst: lst.remove(o)
-    z = join(name, obs); smooth_by_angle(z, 35)
-    bm = bmesh.new(); bm.from_mesh(z.data)
-    mw = z.matrix_world; c = Vector(c)
-    for _ in range(4):   # long faces need points to bend at
-        es = [e for e in bm.edges if (mw @ e.verts[0].co - mw @ e.verts[1].co).length > .08
-              and min((mw @ v.co - c).length for v in e.verts) < r + .5]
-        if not es: break
-        bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
-    bm.to_mesh(z.data); bm.free()
-    z.shape_key_add(name='Basis', from_mix=False)
-    k = z.shape_key_add(name='dent', from_mix=False)
-    inv = mw.inverted()
-    for i, v in enumerate(z.data.vertices): k.data[i].co = inv @ crumpled(mw @ v.co, c, r, push)
-    k.value = 0
-    parent_keep(z, root)
-
-bpy.context.view_layer.update()
+# the bumpers stay their own meshes so a dent can fold them further than the body (dent zones, below)
 def mid(o): return sum((o.matrix_world @ Vector(v) for v in o.bound_box), Vector()) / 8
-def named(lst, *pre): return [o for o in lst if o.name.startswith(pre)]
-BUMP = ('Bumper', 'Overrider')
-for name, front, x in (('BumperF', True, .5), ('BumperR', False, -.5)):
-    obs = [o for o in named(parts, *BUMP, 'PlateF') if (mid(o).y > 0) == front]
-    if not front: obs += named(snow, 'BumperSnow')
-    y = FRONT_Y + .06 if front else REAR_Y - .06
-    dent_zone(name, obs, (x, y, .40), .45, (0, -.07 if front else .07, -.06))
-for name, sx in (('CornerL', -1), ('CornerR', 1)):
-    obs = [o for o in named(parts, 'LampPod', 'LampRing', 'HeadLens', 'Indicator', 'Flare') + named(snow, 'FlareSnow') if mid(o).y > .5 and mid(o).x * sx > 0]
-    at, r, push = (sx * .66, 1.95, .76), .45, (-sx * .02, -.022, -.075)
-    dent_zone(name, obs, at, r, push)
-    lines = []
-    for a, b in (((-.07, .05), (-.01, .0)), ((-.01, .0), (.05, .06)), ((-.01, .0), (.02, -.08)), ((-.01, .0), (-.08, -.03)), ((.01, -.04), (.08, -.02))):
-        A, B = [crumpled(Vector((sx * .56 + u, 1.966, .71 + v)), Vector(at), r, push) for u, v in (a, b)]
-        lines.append(turned('Crack', tuple(A), tuple(B), [(0, .005), (1, .003)], DARK, seg=4))
-    cr = join('Crack' + name[-1], lines); parent_keep(cr, root)
+bpy.context.view_layer.update()
+bumps = {}
+for nm, front in (('BumperF', True), ('BumperR', False)):
+    obs = [o for o in parts if o.name.startswith(('Bumper', 'Overrider', 'PlateF')) and (mid(o).y > 0) == front]
+    for o in obs: parts.remove(o)
+    if not front:
+        for o in [o for o in snow if o.name.startswith('BumperSnow')]: snow.remove(o); obs.append(o)
+    bumps[nm] = join(nm, obs); smooth_by_angle(bumps[nm], 35); parent_keep(bumps[nm], root)
 
 # ---------------------------------------------------------------- join into a few meshes and export
 B = join('Body', parts); smooth_by_angle(B, 35)
@@ -906,6 +873,106 @@ parent_keep(hood_snow, hood)
 cargo = empty('Cargo', (CX, CY, cz), root)
 K = join('CargoCrate', crate); parent_keep(K, cargo)
 empty('CargoSlot', (-.12, -1.14, RZ + .02), root)
+
+# ---------------------------------------------------------------- dent zones (godot/scripts/car_dents.gd): every mesh a zone
+# reaches gets a shape key of the zone's name (so lamps, grille, snow and trim crumple with the panel they sit on), plus a
+# hidden Broken_<side> smashed headlight. The scratches are decals in car_dents.gd.
+# A blunt knock along one axis: points near the struck face slide back, deeper ones less and less (a monotone ramp, so the
+# layers of skin, lamp, snow and engine never cross). zone: outward axis, struck face's centre, half width, half height, depth
+ZONES = {'front': ((0, 1, 0), (.18, 1.95, .66), .72, .46, .17), 'rear': ((0, -1, 0), (-.3, -1.96, .66), .7, .46, .15),
+         'left': ((-.45, .89, 0), (-.74, 1.86, .68), .55, .46, .19), 'right': ((.45, .89, 0), (.74, 1.86, .68), .55, .46, .19)}
+
+def smooth(t): t = max(0., min(1., t)); return t * t * (3 - 2 * t)
+
+def reach(zone, p):
+    """How hard the knock lands on p (0..1 across the face, times 0..1 in depth)."""
+    o, c, rw, rh, _ = ZONES[zone]; o = Vector(o).normalized(); d = p - Vector(c)
+    deep = d.dot(o); side = d - o * deep
+    w = smooth(1.15 * (1 - math.sqrt((Vector((side.x, side.y)).length / rw) ** 2 + (side.z / rh) ** 2)))
+    return w * smooth((deep + .5) / .42), o, side
+
+def dented(zone, p, bumper=False):
+    w, o, side = reach(zone, p); depth = ZONES[zone][4]; q = p.copy()
+    u = Vector((side.x, side.y)).length * (1 if side.x > 0 else -1); v = side.z
+    if w > 0:   # a few big folds across the face, hard-edged where the ridged noise turns
+        fold = abs(noise.noise(Vector((u * 3.2, v * 5.5, 1.7 + depth * 40)))) * 2 - .45
+        q -= o * w * (depth + fold * .11)
+        q.z -= .03 * w
+    if zone == 'front' and p.z > .78:   # the hood buckles up in a ridge
+        t = max(0., 1 - abs(p.y - 1.36 - p.x * .2) / .14) * max(0., 1 - (p.x / .8) ** 2)
+        q.z += .09 * t
+    if bumper:   # the bar folds in at the punch and its near end sags
+        c = Vector(ZONES[zone][1])
+        if abs(p.y - c.y) < .45:
+            q -= o * .09 * max(0., 1 - abs(p.x - c.x) / .4)
+            q.z -= .11 * smooth(p.x * (1 if c.x > 0 else -1) / .85)
+    return q
+
+SKIP = ('Wheel', 'Spare', 'Cabin', 'Steer', 'Turn', 'Wiper', 'Brush', 'Cargo', 'Glass', 'Windshield', 'RearGlass', 'SidePane', 'Door', 'Handle', 'WinSeal')
+bpy.context.view_layer.update()
+skins = [o for o in root.children_recursive if o.type == 'MESH' and not o.name.startswith(SKIP)]
+for o in skins:
+    mw = o.matrix_world.copy(); inv = mw.inverted()
+    mid_ = sum((mw @ Vector(b) for b in o.bound_box), Vector()) / 8
+    rad = max((mw @ Vector(b) - mid_).length for b in o.bound_box)
+    hit = [z for z in ZONES if (mid_ - Vector(ZONES[z][1])).length < rad + .9]
+    if not hit: continue
+    def near(co): return any(reach(z, co)[0] > 0 or (co - Vector(ZONES[z][1])).length < .7 or (z == 'front' and co.z > .78 and 1.0 < co.y < 1.75) for z in hit)
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4 and any(near(mw @ v.co) for v in f.verts)])
+    for _ in range(6):
+        es = [e for e in bm.edges if (mw @ e.verts[0].co - mw @ e.verts[1].co).length > .075
+              and (near(mw @ e.verts[0].co) or near(mw @ e.verts[1].co) or near(mw @ (e.verts[0].co + e.verts[1].co) / 2))]
+        if not es: break
+        bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
+    bm.to_mesh(o.data); bm.free()
+    moved = {z: [inv @ dented(z, mw @ v.co, o.name.startswith('Bumper')) for v in o.data.vertices] for z in hit}
+    moved = {z: cos for z, cos in moved.items() if any((a - v.co).length > .004 for a, v in zip(cos, o.data.vertices))}
+    if not moved: continue
+    o.shape_key_add(name='Basis', from_mix=False)
+    for z, cos in moved.items():
+        k = o.shape_key_add(name=z, from_mix=False)
+        for i, co in enumerate(cos): k.data[i].co = co
+        k.value = 0
+
+REFLECT = mat('LampBowl', 0x8C939B, .25); SHARD = mat('LampShard', 0xF3F1DE, .08); EDGE = mat('ShardEdge', 0xBFE3E0, .1)
+
+def broken_lamp(zone, sx):
+    """The smashed headlight: an open silver reflector, a bare bulb (the Headlight material, so it still lights), the jagged
+    teeth of the lens left in the rim with green-white broken edges, and one big piece hanging on. Bent with the dent."""
+    rng = random.Random(7 + sx); c = Vector((sx * .56, 1.915, .71)); R = .124; ps = []
+    def at(r, an, lift=0.):
+        return c + Vector((math.cos(an) * r, .047 + .03 * math.sqrt(max(0., 1 - (r / .127) ** 2)) + lift, math.sin(an) * r))
+    ps.append(lathe('Bowl', c, (0, 1, 0), [(.021, 0), (.022, .04), (.027, .075), (.034, .1), (.043, .122), (.036, .126)], REFLECT, seg=28))
+    for r in (.052, .088):
+        ps.append(torus('BowlStep', r, .0022, (c.x, c.y + .021 + .013 * (r / .09) ** 2 * 1.3, c.z), CHROME, rot=(math.pi / 2, 0, 0), seg=28, ring=4))
+    ps.append(lathe('Socket', c, (0, 1, 0), [(.02, 0), (.02, .022), (.036, .018), (.04, 0)], CHROME, seg=12))
+    ps.append(lathe('Bulb', c, (0, 1, 0), [(.036, 0), (.038, .012), (.05, .019), (.062, .015), (.07, 0)], HEAD, seg=14))
+    def shard(pts):
+        """A thick piece of lens: its face on the dome, its broken sides in the green-white of cut glass."""
+        n = len(pts)
+        vs = [tuple(at(r, an)) for r, an in pts] + [tuple(at(r, an, -.009)) for r, an in pts]
+        o = mesh('Shard', vs, [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], SHARD)
+        o.data.materials.append(EDGE)   # closed, so the faces point out; the sides are the cut glass
+        for f in o.data.polygons: f.material_index = 0 if f.loop_total == n and n > 4 else 1
+        ps.append(o)
+    # (start, end, how far in the tip reaches) round the rim, degrees from 3 o'clock: uneven teeth, gaps where the glass fell
+    # out, and one big piece left across the bottom
+    teeth = [(2, 34, .082), (34, 47, .108), (58, 101, .066), (101, 112, .103), (122, 168, .092), (168, 186, .112), (196, 222, .088)]
+    for k, (a0, a1, tip) in enumerate(teeth):
+        a0, a1 = math.radians(a0), math.radians(a1); am = a0 + (a1 - a0) * rng.uniform(.15, .85)
+        shard([(R, a0), (R, (a0 + a1) / 2), (R, a1), (tip + .006 + rng.uniform(0, .014), a1 - (a1 - am) * .6), (tip, am)])
+    big = [(R, math.radians(a)) for a in (226, 250, 275, 300, 325, 352)]
+    big += [(.085, math.radians(345)), (.05, math.radians(318)), (.07, math.radians(300)), (.012, math.radians(282)), (.066, math.radians(252)), (.05, math.radians(238))]
+    shard(big)
+    for a, r in ((262, .048), (290, .075), (325, .085)):   # cracks running out to the rim
+        ps.append(turned('LensCrack', tuple(at(.03, math.radians(285), .002)), tuple(at(R, math.radians(a), .002)), [(0, .0026), (1, .0007)], EDGE, seg=4))
+    for o in ps:
+        mw = o.matrix_world.copy(); inv = mw.inverted()
+        for v in o.data.vertices: v.co = inv @ (dented(zone, mw @ v.co) + Vector((0, .006, 0)))
+    b = join('Broken_' + zone, ps); smooth_by_angle(b, 30); parent_keep(b, root)
+
+broken_lamp('left', -1); broken_lamp('right', 1)
 
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
