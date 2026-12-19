@@ -40,11 +40,62 @@ func run(host: Node) -> String:
 		why = await _drive()
 	if why == "":
 		why = await _parts(rider)
+	if why == "":
+		why = await _dents(rider)
 	Engine.time_scale = 1.0
 	for a in ["forward", "back", "left", "right"]:
 		Input.action_release(a)
 	queue_free()
 	return why
+
+
+## Dents (car_dents.gd): a jolt and a gentle nudge leave the car whole, a hard knock on a wall dents the side that struck,
+## it survives a save, and tapping it out clears it.
+func _dents(rider: Node3D) -> String:
+	var d: CarDents = _car.get_children().filter(func(c): return c is CarDents)[0]
+	var had: Array = d.dents().duplicate()
+	GameState.g["dents"] = []
+	for a in ["forward", "back", "left", "right"]:
+		Input.action_release(a)
+	for want in {Vector3(0, 0, -1): "front", Vector3(0, 0, 1): "rear", Vector3(-1, 0, -1): "left", Vector3(1, 0, -1): "right"}.keys():
+		var z := CarDents.zone_for(want)
+		if z != {-1.0: {-1.0: "left", 0.0: "front", 1.0: "right"}, 1.0: {0.0: "rear"}}[want.z][want.x]:
+			return "dents: a knock from %s picked %s" % [want, z]
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(20, 4, 1)
+	wall.add_child(shape)
+	wall.position = PAD + Vector3(0, 1, -40)
+	add_child(wall)
+	_car.player = rider
+	_car.driving = true
+	for hard in [false, true]:
+		_car.global_transform = Transform3D(Basis.IDENTITY, PAD + Vector3(0, 0.3, -34))
+		_car.linear_velocity = Vector3.ZERO
+		_car.angular_velocity = Vector3.ZERO
+		await _secs(1.0)
+		_car.linear_velocity = Vector3(0, 8.0 if not hard else 0.0, 0)   # a hop, then nothing
+		await _secs(1.5)
+		if not d.dents().is_empty():
+			return "dents: a jolt up and down dented %s" % [d.dents()]
+		_car.linear_velocity = Vector3(0, 0, -12.0 if hard else -1.5)
+		await _secs(2.0 if hard else 4.0)
+		if hard != (d.dents() == ["front"]):
+			return "dents: into the wall %s, got %s" % ["fast" if hard else "gently", d.dents()]
+	var model := _car.get_node("Model")
+	var bumper: MeshInstance3D = model.find_child("BumperF")
+	if bumper.get_blend_shape_value(0) != 1.0:
+		return "dents: the bumper did not bend"
+	GameState.g["dents"] = []
+	if not GameState.load_game() or d.dents() != ["front"]:
+		return "dents: the dent did not survive a save, got %s" % [d.dents()]
+	d.mend("front")
+	if not d.dents().is_empty() or bumper.get_blend_shape_value(0) != 0.0:
+		return "dents: tapping it out left %s" % [d.dents()]
+	GameState.g["dents"] = had
+	wall.queue_free()
+	return ""
 
 
 ## The engine (engine_synth.gd): every baked rev loop loads, and the blend between them keeps its power at any revs.

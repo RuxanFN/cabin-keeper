@@ -140,6 +140,7 @@ func _ready() -> void:
 	add_child(cockpit)
 	lamps = CarLamps.new()
 	add_child(lamps)
+	add_child(CarDents.new())
 	trunk = CarTrunk.new()
 	add_child(trunk)
 	brush = CarBrush.new()

@@ -849,6 +849,51 @@ def make_wheel(name, sx, sy):
 for nm, sx, sy in (('WheelFL', -1, 1), ('WheelFR', 1, 1), ('WheelBL', -1, -1), ('WheelBR', 1, -1)):
     make_wheel(nm, sx, sy)
 
+# ---------------------------------------------------------------- dent zones (godot/scripts/car_dents.gd): each is its own
+# mesh with a 'dent' shape key, pulled out of Body and Snow; CrackL/R are drawn over a dented headlight's lens
+def crumpled(p, c, r, push):
+    k = max(0., 1 - (p - c).length / r); w = k * k * (3 - 2 * k)
+    return p + Vector(push) * w + Vector((0, noise.noise(p * 17) * .022 * w, noise.noise(p * 17 + Vector((5, 0, 0))) * .014 * w))
+
+def dent_zone(name, obs, c, r, push):
+    for o in obs:
+        for lst in (parts, snow):
+            if o in lst: lst.remove(o)
+    z = join(name, obs); smooth_by_angle(z, 35)
+    bm = bmesh.new(); bm.from_mesh(z.data)
+    mw = z.matrix_world; c = Vector(c)
+    for _ in range(4):   # long faces need points to bend at
+        es = [e for e in bm.edges if (mw @ e.verts[0].co - mw @ e.verts[1].co).length > .08
+              and min((mw @ v.co - c).length for v in e.verts) < r + .5]
+        if not es: break
+        bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
+    bm.to_mesh(z.data); bm.free()
+    z.shape_key_add(name='Basis', from_mix=False)
+    k = z.shape_key_add(name='dent', from_mix=False)
+    inv = mw.inverted()
+    for i, v in enumerate(z.data.vertices): k.data[i].co = inv @ crumpled(mw @ v.co, c, r, push)
+    k.value = 0
+    parent_keep(z, root)
+
+bpy.context.view_layer.update()
+def mid(o): return sum((o.matrix_world @ Vector(v) for v in o.bound_box), Vector()) / 8
+def named(lst, *pre): return [o for o in lst if o.name.startswith(pre)]
+BUMP = ('Bumper', 'Overrider')
+for name, front, x in (('BumperF', True, .5), ('BumperR', False, -.5)):
+    obs = [o for o in named(parts, *BUMP, 'PlateF') if (mid(o).y > 0) == front]
+    if not front: obs += named(snow, 'BumperSnow')
+    y = FRONT_Y + .06 if front else REAR_Y - .06
+    dent_zone(name, obs, (x, y, .40), .45, (0, -.07 if front else .07, -.06))
+for name, sx in (('CornerL', -1), ('CornerR', 1)):
+    obs = [o for o in named(parts, 'LampPod', 'LampRing', 'HeadLens', 'Indicator', 'Flare') + named(snow, 'FlareSnow') if mid(o).y > .5 and mid(o).x * sx > 0]
+    at, r, push = (sx * .66, 1.95, .76), .45, (-sx * .02, -.022, -.075)
+    dent_zone(name, obs, at, r, push)
+    lines = []
+    for a, b in (((-.07, .05), (-.01, .0)), ((-.01, .0), (.05, .06)), ((-.01, .0), (.02, -.08)), ((-.01, .0), (-.08, -.03)), ((.01, -.04), (.08, -.02))):
+        A, B = [crumpled(Vector((sx * .56 + u, 1.966, .71 + v)), Vector(at), r, push) for u, v in (a, b)]
+        lines.append(turned('Crack', tuple(A), tuple(B), [(0, .005), (1, .003)], DARK, seg=4))
+    cr = join('Crack' + name[-1], lines); parent_keep(cr, root)
+
 # ---------------------------------------------------------------- join into a few meshes and export
 B = join('Body', parts); smooth_by_angle(B, 35)
 G = join('Glass', glass)
