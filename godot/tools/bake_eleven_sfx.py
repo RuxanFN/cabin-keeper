@@ -7,7 +7,7 @@
 #   hood_open.mp3  -> car/hood_open.wav (lever pop, safety catch), hood_close.mp3 -> car/hood_close.wav (the slam)
 #   brake.mp3      -> car/brake.wav: tyres crunching to a stop on snow, swelling; the halt at the end is cut (it never lines up)
 #   roll_snow.mp3, roll_road.mp3, wind.mp3 -> car/<same>.wav: crossfaded seamless loops
-#   honk.mp3       -> baked/honk_0.wav (one warm toot), crank.mp3 -> baked/crank_0.wav (five chugs, no start),
+#   crank.mp3      -> baked/crank_0.wav (five chugs, no start); the horn and the trunk are bake_horn.py's (run it after this),
 #   catch.mp3      -> baked/catch_0.wav (a second ignition take from the catch on), rattle_a/b/c -> baked/rattle_0..2.wav,
 #   wiper.mp3      -> baked/wiper_0.wav. The baked/ ones replace bake_sfx.mjs's synth versions (removed there) and are written
 #                     into baked/index.json, so run this again after a full `node bake_sfx.mjs`.
@@ -80,7 +80,6 @@ save('car/roll_snow.wav', loop(load('roll_snow'), .3, 5.2), -23.3, 'rms')
 save('car/roll_road.wav', loop(load('roll_road'), .3, 5.2), -21.0, 'rms')
 save('car/wind.wav', loop(load('wind'), .3, 5.2), -18.4, 'rms')
 
-save('baked/honk_0.wav', cut(load('honk'), .37, 1.0, .003, .2), -36.0)
 save('baked/crank_0.wav', cut(load('crank'), 0.0, 1.1, .003, .3), -40.0)
 save('baked/catch_0.wav', cut(load('catch'), .55, 2.15, .005, .6), -36.0)
 for i, (n, a) in enumerate((('rattle_a', 0.0), ('rattle_b', .05), ('rattle_c', .12))):
@@ -89,7 +88,7 @@ save('baked/wiper_0.wav', cut(load('wiper'), .1, .8, .01, .15), -50.0)
 
 idx_path = os.path.join(SFX, 'baked', 'index.json')
 idx = json.load(open(idx_path, encoding='utf-8'))
-idx.update({'honk': 1, 'crank': 1, 'catch': 1, 'rattle': 3, 'wiper': 1})
+idx.update({'crank': 1, 'catch': 1, 'rattle': 3, 'wiper': 1})
 with open(idx_path, 'w', encoding='utf-8', newline='\n') as f:
     f.write(json.dumps(idx, indent=1) + '\n')
 for stale in ('wiper_1.wav', 'wiper_1.wav.import'):   # wiper went from 2 synth variants to 1 take

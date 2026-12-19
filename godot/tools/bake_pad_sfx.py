@@ -1,6 +1,6 @@
 # Synthesises the mini-game pads' held-action loops, mono 16-bit 32 kHz, seamless (Sfx.hold in audio.gd plays them and
 # bends their pitch and level with your hand), and the one-shot splash of a fish leaving the water.
-#   hold_stir: broth swishing round the pot     hold_pour: a thin stream with round glugs (the pitch climbs as the mug fills)
+#   hold_pour: a thin stream with round glugs (the pitch climbs as the mug fills)
 #   hold_roll: a wooden pin rumbling on dough   hold_ice: icing squeezed softly from the bag
 #   hold_reel: the reel's ratchet, 12 clicks a second at pitch 1
 # Run: python godot/tools/bake_pad_sfx.py (needs numpy), then import. Writes assets/sfx/baked/hold_*.wav, splash_*.wav and index.json.
@@ -70,11 +70,6 @@ def bed(secs):
     n = int(SR * (secs + XF)) + 1
     return n, np.arange(n) / SR
 
-
-n, t = bed(3.0)   # the stir: two soft swells a loop, a few low bubbles in it
-swell = .65 + .35 * np.sin(TAU * t * 4 / 3)
-save('hold_stir', seamless(unit(band(noise(n), 180, 900)) * swell + .35 * unit(band(noise(n), 900, 2400)) * swell ** 2
-     + 1.6 * blobs(n, 7, 220, 420, .07, .5), 3.0), .3)
 
 n, t = bed(3.0)   # the pour: a quiet stream under glugs five a second
 glug = np.zeros(n + SR)

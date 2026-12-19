@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bawdl6qdpn7cn"
-path="res://.godot/imported/hold_stir.wav-0ff28003667279050652d696aca09b65.sample"
+uid="uid://0kjgaelnvbea"
+path="res://.godot/imported/horn.wav-1efc69f3a312371ada70120312d25a1d.sample"
 
 [deps]
 
-source_file="res://assets/sfx/baked/hold_stir.wav"
-dest_files=["res://.godot/imported/hold_stir.wav-0ff28003667279050652d696aca09b65.sample"]
+source_file="res://assets/sfx/car/horn.wav"
+dest_files=["res://.godot/imported/horn.wav-1efc69f3a312371ada70120312d25a1d.sample"]
 
 [params]
 
