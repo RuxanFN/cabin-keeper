@@ -222,6 +222,10 @@ func _ready() -> void:
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
 		add_child(cs)
+	if "--item-shots" in args:   # Kevin's Tripo props in the hand and in their places (tools/item_shots.gd)
+		var its: Node = load("res://tools/item_shots.gd").new()
+		its.dir = args[args.find("--item-shots") + 1]
+		add_child(its)
 	if "--fell-shots" in args:   # felling a yard pine, from the keeper's eyes (tools/fell_shots.gd)
 		var fs: Node = load("res://tools/fell_shots.gd").new()
 		fs.dir = args[args.find("--fell-shots") + 1]

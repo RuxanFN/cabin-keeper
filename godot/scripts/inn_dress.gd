@@ -40,7 +40,7 @@ const PLACES := [
 	["items:Item_stump", Vector3(0.9, 0, 6.6), 0.0, U, "", true],
 	["props:Prop_loft", Vector3.ZERO, 0.0, U, "loft", true],
 	["decor:Decor_clock", Vector3(-2.3, 2.1, -2.94), 0.0, U, "", false],
-	["decor:Decor_catbed", Vector3(-2.55, 0, -2.5), 0.5, U, "catbed", false],
+	["decor:Decor_catbed", Vector3(-2.55, 0, -2.5), 1.2, U, "catbed", false],
 	["decor:Decor_spices", Vector3(-3.0, 1.4, -2.94), 0.0, U, "spices", false],
 	["decor:Decor_books", Vector3(-3.955, 0.885, -0.95), PI / 2, U, "nookquiet", false],
 	["decor:Decor_plantTall", Vector3(0.95, 0, 2.55), 0.6, U, "plants", false],
@@ -237,6 +237,8 @@ static func mat_name(m: MeshInstance3D, surf: int) -> String:
 
 func clone(spec: String) -> Node3D:
 	var p := spec.split(":")
+	if p[1] in Hands.OWN:
+		return Hands.clone_item(p[1])
 	var src: Node = _libs[p[0]].get_node_or_null(p[1])
 	if src == null:
 		push_error("InnDress: no model " + spec)
@@ -832,6 +834,7 @@ func _sign_lantern() -> void:
 	light.omni_attenuation = 2.0
 	light.light_energy = 2.2 * NightSky.I2E
 	light.position.y = -0.18
+	Hands.lamp_light(light)
 	light.set_meta("flicker", light.light_energy)
 	light.add_to_group("flicker_light")
 	hook.add_child(light)
@@ -848,7 +851,7 @@ func _pantry_lamp() -> void:
 		return
 	_glow_lantern(l, 0.9)
 	l.scale = Vector3.ONE * 0.85
-	l.position.y = -0.26
+	l.position.y = -0.2445   # its bail through the ring
 	g.add_child(l)
 	var iron := _std(Color("2B2826"), 0.5)
 	iron.metallic = 0.4
@@ -869,9 +872,7 @@ func _pantry_lamp() -> void:
 
 
 func _glow_lantern(l: Node3D, k: float) -> void:
-	var hh := Hands.new()
-	hh.glow_lantern(l, k)
-	hh.free()
+	Hands.glow_lantern(l, k)
 
 
 func _gate_node(gate: String) -> Node3D:

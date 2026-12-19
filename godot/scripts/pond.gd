@@ -308,7 +308,17 @@ func _build_dock() -> void:
 	d.position = Vector3(DOCK_X, 0, DOCK0)
 	d.name = "Dock"
 	add_child(d)
-	glow(d, 1.6)
+	var old := d.find_child("DockLantern", true, false) as Node3D   # Kevin's lantern on the post's hook, for the one baked into the dock
+	if old:
+		old.visible = false
+		var cap := d.find_child("LampSnow", true, false) as Node3D   # the old lid's snow: it would sit inside this one
+		if cap:
+			cap.visible = false
+		var own := Hands.clone_item("Item_lantern")
+		own.position = Vector3(0.33, 1.10, -1.795)
+		own.scale = Vector3.ONE * 0.82
+		old.get_parent().add_child(own)
+		Hands.glow_lantern(own, 1.8)
 	var l := d.find_child("DockLamp", true, false)
 	if l:
 		lamp = OmniLight3D.new()
@@ -317,6 +327,7 @@ func _build_dock() -> void:
 		lamp.omni_range = 7.0
 		lamp.omni_attenuation = 1.5
 		lamp.shadow_enabled = false
+		Hands.lamp_light(lamp)
 		l.add_child(lamp)
 
 
