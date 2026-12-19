@@ -179,8 +179,6 @@ func _process(dt: float) -> void:
 			release()   # walked off or the pot is done
 		else:
 			update_stir(dt)
-			if not stir.is_empty():   # the broth swishes as fast as you go
-				Sfx.hold("stir", clampf(stir.w / 1.4, 0.0, 1.0), clampf(0.8 + stir.w * 0.22, 0.8, 1.5))
 	if not season.is_empty():
 		update_season(dt)
 	queue_redraw()
