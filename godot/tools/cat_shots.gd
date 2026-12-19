@@ -14,10 +14,10 @@ const SHOTS := [
 	["cat_window.png", Vector3(-3.87, 1.01, .35), "sit", "", Vector3(1.2, .35, .6), Vector3(0, .25, 0)],
 	["cat_bed.png", Vector3(3.25, .62, .55), "sleep", "", Vector3(-.9, .5, .8), Vector3(0, .12, 0)],
 	["cat_bed_side.png", Vector3(3.25, .62, .55), "sleep", "", Vector3(.25, .4, 1.15), Vector3(0, .1, 0)],
-	["cat_catbed.png", Vector3(-2.55, .125, -2.5), "sleep", "catbed", Vector3(.8, .55, .7), Vector3(0, .1, 0)],
-	["cat_catbed_loaf.png", Vector3(-2.55, .125, -2.5), "loaf", "catbed", Vector3(.8, .45, .7), Vector3(0, .15, 0)],
-	["cat_catbed_top.png", Vector3(-2.55, .125, -2.5), "loaf", "catbed", Vector3(-.35, .8, .1), Vector3(0, .1, 0)],
-	["cat_catbed_sleep_top.png", Vector3(-2.55, .125, -2.5), "sleep", "catbed", Vector3(-.35, .8, .1), Vector3(0, .1, 0)],
+	["cat_catbed.png", Vector3(-2.427, .222, -2.431), "sleep", "catbed", Vector3(.8, .55, .7), Vector3(0, .1, 0)],
+	["cat_catbed_loaf.png", Vector3(-2.427, .222, -2.431), "loaf", "catbed", Vector3(.8, .45, .7), Vector3(0, .15, 0)],
+	["cat_catbed_top.png", Vector3(-2.427, .222, -2.431), "loaf", "catbed", Vector3(-.35, .8, .1), Vector3(0, .1, 0)],
+	["cat_catbed_sleep_top.png", Vector3(-2.427, .222, -2.431), "sleep", "catbed", Vector3(-.35, .8, .1), Vector3(0, .1, 0)],
 	["cat_rocker.png", Vector3(-1.75, .5, -1.15), "sleep", "", Vector3(.8, .5, .8), Vector3(0, .12, 0)],
 	["cat_kittens.png", Vector3(-.2, 0, -1.25), "sleep", "kittens", Vector3(.9, 1.0, 1.4), Vector3(0, .05, 0)],
 	["cat_petted.png", Vector3(.6, 0, .5), "sit", "pet", Vector3(.9, .5, .7), Vector3(0, .25, 0)],
@@ -44,8 +44,9 @@ func _ready() -> void:
 		cat.timer = 999.0
 		cat.dyn = {}
 		cat.position = s[1]
-		cat.face = .6
-		cat.rotation.y = .6
+		cat.face = 1.2 if s[3] == "catbed" else .6   # in her basket she faces its opening, as in play (Cat.spots)
+		cat.rotation.y = cat.face
+		cat.spot = "catbed" if s[3] == "catbed" else "floor"
 		cat.pose = s[2]
 		cat.rig.p = CatRig.POSES[s[2]].duplicate()
 		var player: Node3D = get_tree().get_first_node_in_group("player")

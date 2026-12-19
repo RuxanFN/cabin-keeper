@@ -421,6 +421,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	wag_f = lerpf_(wag_f, wf, 1.0 - exp(-dt * 3.0))
 	wag_ph += dt * wag_f
 	var tip_only := act == "stalk"
+	var nest: bool = c.spot == "catbed" and not walking and hop_k < 0.0 and p.y < .17   # lying in her basket: the tail wraps round inside the wicker
 	track_lift(dt)
 	for i in tail.size():
 		var f := float(i) / (tail.size() - 1)
@@ -431,6 +432,9 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		rzt += sin(TAU * 2.0 * u - i * .7) * .04 * f * gait_w
 		if i == 0:
 			rzt += .55 * ga * gait_w   # streams out behind her in a gallop
+		if nest:
+			ry = (-.25 if i else -1.05) + sin(wag_ph - i * .6) * a * .12
+			rzt = lerpf_(-.15, .06, pow((i - 1) / 5.0, 1.5)) if i else .65
 		set_tail(i, ry, rzt, dt)
 
 

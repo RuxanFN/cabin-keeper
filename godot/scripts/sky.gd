@@ -510,6 +510,7 @@ func _build_inn_lights() -> void:
 	_candle = _omni("CandleLight", 0xffc27a, 4.0, 2.0, CANDLE_AT)
 	_tree = _omni("TreeLight", 0xffc27a, 4.5, 2.0, TREE_AT)
 	_pantry = _omni("PantryLight", 0xffb86a, 3.2, 1.8, PANTRY_AT)
+	Hands.lamp_light(_pantry)
 	_porch = inn.get_node_or_null("PorchLight")
 	if _porch == null:
 		_porch = _omni("PorchLight", 0xffa860, 11.0, 2.0, PORCH_AT)

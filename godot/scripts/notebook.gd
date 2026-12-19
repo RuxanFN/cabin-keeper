@@ -231,8 +231,27 @@ func _build() -> void:
 			while _tabs.size() <= i:
 				_tabs.append(null)
 			_tabs[i] = {"mesh": m, "y": m.position.y, "lit": 1.0 if i == 0 else 0.0, "mat": mat}
+	_bind_journal()
 	_build_sheet()
 	_build_arms()
+
+
+## Kevin's Tripo journal round the live pages: its two halves take the old covers' and page blocks' place, each riding its page.
+func _bind_journal() -> void:
+	var j := Hands.clone_item("Item_journal")
+	if j == null:
+		return
+	for mi in book.find_children("*", "MeshInstance3D", true, false):
+		if not (String(mi.name).begins_with("NbPage") or String(mi.name).begins_with("NbTab")):
+			mi.visible = false
+	for side in 2:
+		var half := j.find_child("JournalL" if side == 0 else "JournalR", true, false) as MeshInstance3D
+		half.get_parent().remove_child(half)
+		half.owner = null
+		half.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		half.transform = _page_mesh[side].transform
+		_page_mesh[side].get_parent().add_child(half)
+	j.free()
 
 
 ## A mesh whose paper is a small Control rendered once (a tab, the cover label).

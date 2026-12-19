@@ -346,7 +346,7 @@ func spots() -> Dictionary:
 		"rocker": {"p": Vector3(-1.75, .5, -1.15), "approach": Vector3(-1.25, 0, -.45), "pose": "sleep", "face": fire_face(-1.75, -1.15), "w": .8},
 		"pot": {"p": Vector3(.62, 0, -1.72), "pose": "sit", "face": 1.86, "w": 4.0 if str(n.get("pot", "")) in ["cooking", "ready"] else 0.0},
 		"mat": {"p": Vector3(1.75, 0, 2.3), "pose": "sit", "face": -1.2, "w": 12.0 if any_knocking() else 0.0},
-		"catbed": {"p": Vector3(-2.55, .125, -2.5), "pose": "sleep", "face": 1.2, "w": 5.0 if GameState.has_up("catbed") else 0.0},
+		"catbed": {"p": Vector3(-2.427, .222, -2.431), "pose": "sleep", "face": 1.2, "w": 5.0 if GameState.has_up("catbed") else 0.0},
 	}
 
 
