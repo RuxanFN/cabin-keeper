@@ -16,7 +16,7 @@ const SCRATCHES := {
 	"left": [[Vector3(-0.8, 0.66, -1.66), Vector3(-1, 0, -0.2), 0.48, 0.18]],
 	"right": [[Vector3(0.8, 0.66, -1.66), Vector3(1, 0, -0.2), 0.48, -0.18]],
 }
-const HIT := 3.0          ## m/s lost or gained across the ground within HISTORY ticks of touching something
+const HIT := 6.0          ## m/s lost or gained across the ground within HISTORY ticks of touching something
 const HISTORY := 6        ## physics ticks (0.1 s): braking changes about 1 m/s in that
 const COOLDOWN := 2.0     ## s, one crash is one dent
 const YARD := 40.0        ## m from the inn (the world's origin) that counts as its yard

@@ -14,7 +14,7 @@ The wagon shows it when you bump into things, and you can put it right. It must 
 
 ## Behaviour
 - **Zones:** front bumper, rear bumper, front left corner (wing and headlight), front right corner. A zone is whole or dented. A second hit on a dented zone only makes the sound.
-- **What counts as a hit:** a sudden change of horizontal velocity above a threshold while the keeper drives (start near 3.5 m/s in one physics tick window, tune by driving). The direction of the change, in car space, picks the zone. Vertical jolts never count. A short cooldown keeps one crash to one zone. Teleports and scene changes must not count.
+- **What counts as a hit:** a sudden change of horizontal velocity above a threshold while the keeper drives (6 m/s after playtesting in one physics tick window, tune by driving). The direction of the change, in car space, picks the zone. Vertical jolts never count. A short cooldown keeps one crash to one zone. Teleports and scene changes must not count.
 - **On a hit:** soft crunch (a real CC0 recording, ask before downloading), a puff of snow off the roof, a small camera nudge, one short note ("Ouch. That'll want tapping out.").
 - **A dented headlight** has a cracked lens and still lights up, so night driving is unchanged.
 - **Repair:** parked in the inn yard, "E: tap out the dent" at the dented spot. A third scene in `car_repair.gd` ("dent"): the dented panel side on, hold and tap the mitten on the high and low spots until flat. Esc keeps progress. Free, can't fail. One dent per session.
