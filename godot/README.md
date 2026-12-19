@@ -9,7 +9,7 @@ who gets out and walks into the inn, and one shop you can buy from. Throwaway-qu
 3. Open `godot/project.godot` in Godot, or run it: `godot --path godot`
 
 ## Title, splash, intro, cheats (PORT.md item 21)
-`godot --path godot` opens on the KC Studios splash (`scenes/splash.tscn`, the main scene; a left click skips to the fade), then the title
+`godot --path godot` opens on the KC Interactive splash (`scenes/splash.tscn`, the main scene; a left click skips to the fade), then the title
 (`scenes/title.tscn`: the inn with the 1.0 drifting camera, the inn-sign logo `assets/cabin-logo.svg`, `lofi-winter.mp3`). New game asks
 Granddaughter or Grandson, plays the pixel opening (`scenes/intro.tscn`, Space next, Esc skip), then writes a fresh save and goes to the
 mountain inn; Continue loads the save; "New game" over a save asks first. F9 anywhere opens the cheats (`scripts/cheats.gd`, installed
