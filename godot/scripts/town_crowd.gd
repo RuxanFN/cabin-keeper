@@ -173,7 +173,7 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 	var life := _life()
 	var h := NightClock.sky_hour()
 	var from: Array = TownPlaces.PLACES.keys().filter(func(n: String):
-		if not (n.begins_with("home_") or (n.ends_with("_door_out") and not n.begins_with("gas"))):
+		if not (n.begins_with("home_") or (n.ends_with("_door_out") and TownPlaces.PLACES[n].shop != "gas")):
 			return false
 		var at := life.to_world(n)
 		var d := keeper.global_position.distance_to(at)

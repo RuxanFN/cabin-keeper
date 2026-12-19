@@ -104,7 +104,7 @@ static func bake(town: Node3D, extra: Array = []) -> Error:
 
 ## Crossings: from every kerb edge (one a walk polygon and a road polygon share), every 1.5 m, straight out over the
 ## asphalt (the grid) to the first ground that isn't road, landing on a walk polygon 2.5 to 14 m off. The shortest win
-## (the most nearly square to the kerb), none within SPACING m of another.
+## (the most nearly square to the kerb), none within SPACING m of another. The last bake's that still work come first.
 static func _crossings(walk: NavigationMesh, road: NavigationMesh, grid: Dictionary) -> Array:
 	var vs := walk.get_vertices()
 	var road_edge := {}   # Vector2i(min, max) vertex ids -> the road polygon's middle
@@ -157,6 +157,19 @@ static func _crossings(walk: NavigationMesh, road: NavigationMesh, grid: Diction
 	print("town nav: %d crossing candidates" % cand.size())
 	cand.sort_custom(func(a, b): return a[2] < b[2])
 	var out := []
+	var was = JSON.parse_string(FileAccess.get_file_as_string(CROSSINGS)) if FileAccess.file_exists(CROSSINGS) else []
+	for c in was if was is Array else []:   # the last bake's, while both ends still meet a walk: a small change elsewhere must not move the town's crossings
+		var a := Vector3(c[0], c[1], c[2])
+		var b := Vector3(c[3], c[4], c[5])
+		var back := (a - b).slide(Vector3.UP).normalized()
+		var ya := NAN
+		for off in [0.1, 0.3, 0.5]:   # the kerb's edge moves a little from bake to bake; some walks are only 0.2 m deep there
+			if is_nan(ya):
+				ya = _walk_y(walk, vs, cells, a + back * off)
+		var yb := _walk_y(walk, vs, cells, b)
+		if not is_nan(ya) and not is_nan(yb) and absf(ya - a.y) < 1.0 and absf(yb - b.y) < 1.0:
+			out.append([a, b])
+	print("town nav: kept %d of the last bake's %d crossings" % [out.size(), was.size() if was is Array else 0])
 	for c in cand:
 		var mid: Vector3 = (c[0] + c[1]) / 2.0
 		if out.all(func(o): return ((o[0] + o[1]) / 2.0).distance_to(mid) > SPACING):

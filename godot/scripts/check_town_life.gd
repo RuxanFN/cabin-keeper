@@ -62,7 +62,7 @@ static func sidewalks(life: TownLife) -> String:
 					if NavigationServer3D.map_get_closest_point_owner(map, q) == road:
 						on_road += l
 						run += l
-						if run > worst[0] and not (names[i].begins_with("gas") or names[j].begins_with("gas")):
+						if run > worst[0] and not (TownPlaces.PLACES[names[i]].shop == "gas" or TownPlaces.PLACES[names[j]].shop == "gas"):
 							worst = [run, "%s to %s" % [names[i], names[j]]]
 					else:
 						run = 0.0
@@ -592,6 +592,7 @@ static func clerks(life: TownLife, player: Node3D) -> String:
 			shops[String(n.kind)] = n
 	if town.get_node_or_null("Gas"):
 		shops["gas"] = town.get_node("Gas")
+		shops["garage"] = town.get_node("Gas").garage
 	if shops.size() != TownFolk.CLERKS.size():
 		return "town life: shops with a clerk %s, want %s" % [shops.keys(), TownFolk.CLERKS.keys()]
 	var at := player.global_position

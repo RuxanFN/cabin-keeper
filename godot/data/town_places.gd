@@ -46,6 +46,8 @@ const PLACES := {
 	"bakery_clerk": {"pos": Vector3(-15.60, 0.47, -16.40), "yaw": 0.00, "pose": "stand", "shop": "bakery", "hood": "main"},
 	"gas_door_out": {"pos": Vector3(-33.50, 0.12, 16.00), "yaw": -0.00, "pose": "stand", "shop": "gas", "hood": "main"},
 	"gas_clerk": {"pos": Vector3(-30.60, 0.20, 18.10), "yaw": 3.14, "pose": "stand", "shop": "gas", "hood": "main", "island": true},
+	"garage_door_out": {"pos": Vector3(-25.80, 0.14, 14.60), "yaw": 0.00, "pose": "stand", "shop": "gas", "hood": "main"},
+	"garage_clerk": {"pos": Vector3(-27.75, 0.22, 21.95), "yaw": 1.57, "pose": "stand", "shop": "gas", "hood": "main"},
 	"square": {"pos": Vector3(64.00, 0.20, -21.60), "yaw": 0.00, "pose": "stand", "shop": "", "hood": "square"},
 	"bench_square_1": {"pos": Vector3(58.10, 0.20, -17.50), "yaw": 1.57, "pose": "sit", "shop": "", "hood": "square"},
 	"bench_square_2": {"pos": Vector3(70.04, 0.20, -15.32), "yaw": -1.95, "pose": "sit", "shop": "", "hood": "square"},
@@ -73,6 +75,6 @@ const OPENS := NightClock.WAKE   ## right when the keeper wakes (5 AM)
 ## Is a shop of `kind` open at sky hour `hour` (5-30)? The gas station never closes; "" (the general store) keeps
 ## shop hours like the rest.
 static func is_open(kind: String, hour: float) -> bool:
-	if kind == "gas":
+	if kind in ["gas", "garage"]:
 		return true
 	return hour >= OPENS and hour < (DINER_CLOSE if kind == "diner" else SHOPS_CLOSE)

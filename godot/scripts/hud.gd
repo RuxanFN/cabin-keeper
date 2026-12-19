@@ -278,6 +278,10 @@ func _buy(title: String, it: Dictionary) -> void:
 		_build_shop(title, "You have that already")
 		return
 	g.coins -= it.price
+	if it.has("does"):   # the mechanic's work (garage.gd)
+		close_shop()
+		it.does.call()
+		return
 	if it.has("drink"):   # the diner's and the coffee shop's cups: drunk on the spot, and the keeper says so in the dialog box
 		GameState.save_game()
 		close_shop()

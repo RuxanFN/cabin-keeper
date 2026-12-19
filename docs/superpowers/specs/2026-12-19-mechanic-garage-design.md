@@ -1,6 +1,6 @@
 # The mechanic's garage and bigger car damage (2.0, Godot): design
 
-Replaces the repair, cost and "nothing falls off" parts of `2026-12-19-car-dents-design.md`. Status: waiting for Kevin's approval.
+Replaces the repair, cost and "nothing falls off" parts of `2026-12-19-car-dents-design.md`. Status: approved by Kevin ("Build it", 2026-12-19).
 
 ## Intent
 Crashing should look like a crash, and putting the car right should be a place you go, not a minigame. The gas station's service bay becomes the town's mechanic: repairs and everything that customizes the car.
@@ -40,7 +40,7 @@ Kevin chose "Parts come off" over "Looks only" (2026-12-19). The technical appro
 
 ## The garage
 - The bay is 5.6 m wide and 7 m deep; the wagon is about 2 m by 4 m, so it fits with room to walk round. The door opening is 3.3 m by about 3 m.
-- `gas_station.py`: the solid core becomes walls, floor and ceiling; the sectional door becomes its own node. Inside: workbench, tool chest, tyre rack, oil drums, hanging lamp, a two-post lift folded against the walls.
+- `gas_station.py`: the solid core becomes walls, floor and ceiling; the sectional door becomes its own node. Inside: workbench, tool chest, tyre rack, oil drums, hanging lamp, flush runners of an in-floor lift (a two-post lift would crowd the car).
 - The door rolls up as the car or the keeper comes near and never closes on either.
 - **The mechanic:** Dell Hollis, related to Ray at the counter, stands by the bench at all hours like Ray. Built as another `TownClerk`.
 

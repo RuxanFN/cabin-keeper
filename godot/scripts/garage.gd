@@ -1,0 +1,274 @@
+class_name Garage
+extends Node3D
+## The mechanic's bay at Hollis Oil and Gas (a child of gas_station.gd; the room and the door's panels are
+## blender/gas_station.py): the sectional door runs up for the wagon or the keeper, you park inside, get out and press E at
+## Dell Hollis, who puts the crash damage right for coins (car_dents.gd). Open all night, like the pumps.
+
+const PANELS := 5
+const CAR_OPENS := 9.0     ## m from the doorway a driven wagon opens it
+const KEEPER_OPENS := 4.5
+const CLEAR := 2.4         ## m of the doorway's middle that a parked wagon holds it open, so it never comes down on her
+const SPEED := 1.6         ## m/s the door runs
+const INSIDE := Vector2(0.9, 1.3)   ## how far off the spot's middle still counts as parked (across, along)
+const WORK := 2.2          ## s the screen is dim while Dell works
+
+var lift := 0.0            ## m the door is up
+var clerk: Guest:
+	get: return _clerk.body if _clerk else null
+var working := false
+var qa_open := false       ## tools/qa_town.gd holds the door up for its pictures
+var _clerk: TownClerk
+var _panels: Array = []    ## [node, its height when shut]
+var _ph := 0.6             ## a panel's height
+var _top := 3.2            ## where the tracks bend in under the ceiling
+var _full := 3.0
+var _spot: Node3D
+var _door := Vector3.ZERO  ## the doorway's middle, in this node's space
+
+
+func _init(model: Node3D = null) -> void:
+	name = "Garage"
+	if model == null:
+		return
+	for i in PANELS:
+		var p := model.find_child("NoColGarPanel%d" % i, true, false) as Node3D
+		_panels.append([p, p.position])
+	_ph = _panels[1][1].y - _panels[0][1].y
+	_top = _panels[4][1].y + _ph * 0.7
+	_full = _ph * PANELS
+	_spot = model.find_child("GarageSpot", true, false)
+	_door = _panels[0][1]
+	for e in model.find_children("GarageLight_*", "", true, false):
+		var o := OmniLight3D.new()
+		o.light_color = Color(1.0, 0.85, 0.65)
+		o.light_energy = 0.5
+		o.omni_range = 5.5
+		o.shadow_enabled = false
+		e.add_child(o)
+	var u := Usable.new()
+	u.radius = 2.6
+	u.pick_radius = 0.6
+	u.pick_height = 1.2
+	u.priority = 1   # over the wagon beside them
+	u.label = func(): return "" if working or GameState.ui_open or clerk == null else "E: talk to the mechanic"
+	u.used.connect(func(_p): talk())
+	model.find_child("GarageMechanic", true, false).add_child(u)
+
+
+func _ready() -> void:
+	_clerk = TownClerk.new("garage")
+	get_parent().add_child.call_deferred(_clerk)   # it looks for the town two steps up
+
+
+func _car() -> Node3D:
+	return get_tree().get_first_node_in_group("player_car") as Node3D
+
+
+## The wagon stands in the bay with nobody at the wheel.
+func parked() -> bool:
+	var car := _car()
+	if car == null or car.driving or absf(car.forward_speed()) > 0.3:
+		return false
+	var d := _spot.global_transform.affine_inverse() * car.global_position
+	return absf(d.x) < INSIDE.x and absf(d.z) < INSIDE.y and absf(d.y) < 1.5
+
+
+func _wanted() -> bool:
+	var at := to_global(Vector3(_door.x, 0.0, _door.z))
+	var car := _car()
+	if car and car.global_position.distance_to(at) < (CAR_OPENS if car.driving else CLEAR):
+		return true
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	return keeper != null and not (car and car.driving) and keeper.global_position.distance_to(at) < KEEPER_OPENS
+
+
+func _physics_process(dt: float) -> void:
+	var to := _full if qa_open or _wanted() else 0.0
+	if lift == to:
+		return
+	if lift == 0.0 or lift == _full:
+		Sfx.play("rattle", to_global(_door), 0.6, 0.7)
+	lift = move_toward(lift, to, SPEED * dt)
+	if lift == to:
+		Sfx.play("thud", to_global(_door), 0.4, 0.8)
+	for p in _panels:   # up the wall, round the bend, back under the ceiling
+		var s: float = p[1].y + lift
+		var back := maxf(0.0, s - _top)
+		p[0].position = Vector3(p[1].x, minf(s, _top), p[1].z - back)
+		p[0].rotation.x = -PI / 2.0 * clampf((s - _top) / _ph + 0.5, 0.0, 1.0)
+
+
+# --- the mechanic ---------------------------------------------------------------------------------------------------
+
+static func _dents(car: Node3D) -> CarDents:
+	for c in car.get_children():
+		if c is CarDents:
+			return c
+	return null
+
+
+func talk() -> void:
+	if working:
+		return
+	var C: Dictionary = TownFolk.CLERKS.garage
+	var life := get_parent().get_parent().get_node_or_null("Life") as TownLife
+	var first: bool = int(GameState.g.get("townMetDay", {}).get(C.key, -1)) != int(GameState.g.night)
+	if life:
+		life.meet(C.key)
+	var lines: Array = (C.hello if first else []).duplicate()
+	var then := Callable()
+	if not parked():
+		lines.append("Pull her in, nose first, and hop out. Then we'll have a look.")
+	elif _dents(_car()).cost() == 0:
+		lines.append("Not a mark on her. Nothing for me to do.")
+	else:
+		lines.append("Oh, she's had a knock. I can put all of that right.")
+		then = _offer
+	var mgr := get_tree().get_first_node_in_group("guests_mgr") as Guests
+	if mgr and mgr.convo and mgr.convo.start_voice(C.name, C.role, lines, then):
+		return
+	if then.is_valid():
+		then.call()
+	else:
+		get_tree().call_group("hud", "note", lines[-1])
+
+
+func _offer() -> void:
+	get_tree().call_group("hud", "open_shop", "Hollis Garage", [{"id": "repair", "name": "Put her right", "price": _dents(_car()).cost(), "does": repair}])
+
+
+## Paid for (hud._buy): the screen dims, tools sound, and she's whole.
+func repair() -> void:
+	working = true
+	GameState.ui_open = true
+	_dents(_car()).mend_all()   # paid: mended and saved at once, whatever happens while the screen is dim
+	GameState.save_game()
+	var layer := CanvasLayer.new()
+	layer.layer = 15
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.02, 0.02, 1.0)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	add_child(layer)
+	var tw := create_tween()
+	for i in 4:
+		tw.tween_callback(func(): Sfx.play("wrench" if i % 2 == 0 else "thock", _spot.global_position, 0.8, randf_range(0.85, 1.1)))
+		tw.tween_interval(WORK / 4.0)
+	tw.tween_property(dim, "color:a", 0.0, 0.7)
+	tw.tween_callback(func():
+		layer.queue_free()
+		working = false
+		GameState.ui_open = false
+		get_tree().call_group("hud", "note", "Good as new. Mind the trees."))
+
+
+## --road --check (from gas_station.gd check): the door opens for the wagon, it drives in under its own power to the spot
+## without a scratch, the door shuts behind it and opens for the keeper; the repair costs what it should, mends
+## everything, and too few coins or a wagon outside change nothing.
+func check(car: VehicleBody3D, player: Node3D) -> String:
+	var tree := get_tree()
+	var d := _dents(car)
+	var had: Dictionary = d.levels().duplicate()
+	var coins := int(GameState.g.get("coins", 0))
+	var was := player.global_position
+	var pace := Engine.time_scale
+	Engine.time_scale = 1.0   # world.gd checks at 4x; the waits below count ticks
+	d.mend_all()
+	var spot := _spot.global_position
+	var b := _spot.global_basis.orthonormalized()
+	player.global_position = spot + b * Vector3(0, 0.3, 30)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.global_transform = Transform3D(b, spot + b * Vector3(0, 0.5, 30))
+	for _k in 130:
+		await tree.physics_frame
+	var why := "" if lift <= 0.01 else "the garage door stands open (%.2f m) with nobody near" % lift
+	var from := spot + b * Vector3(0, 0.45, 7.6)
+	car.linear_velocity = Vector3.ZERO
+	car.angular_velocity = Vector3.ZERO
+	car.global_transform = Transform3D(b, from)
+	d._past.clear()   # put there by hand: not a knock
+	var rider := Node3D.new()   # stands in for the keeper, whose body would push the wagon from inside
+	add_child(rider)
+	var driver = car.player
+	car.player = rider
+	car.driving = true
+	car._engine_on = 1.0   # already started
+	for _k in 150:
+		await tree.physics_frame
+	if why == "" and lift < _full - 0.01:
+		why = "the garage door did not open for the wagon (%.2f m up)" % lift
+	if why == "":
+		Input.action_press("forward")
+		for _k in 900:
+			await tree.physics_frame
+			var z: float = (_spot.global_transform.affine_inverse() * car.global_position).z
+			if car.forward_speed() > 2.0 or z < 0.9:
+				Input.action_release("forward")
+			else:
+				Input.action_press("forward")
+			if z < 0.5:
+				break
+		Input.action_release("forward")
+		Input.action_press("back")
+		for _k in 60:
+			await tree.physics_frame
+			if car.forward_speed() < 0.2:
+				break
+		Input.action_release("back")
+	car.driving = false
+	car.player = driver
+	rider.queue_free()
+	car.linear_velocity = Vector3.ZERO
+	for _k in 60:
+		await tree.physics_frame
+	if why == "" and not parked():
+		why = "the wagon did not get into the garage (%s from its spot)" % (_spot.global_transform.affine_inverse() * car.global_position)
+	if why == "" and not d.levels().is_empty():
+		why = "driving into the garage marked %s" % d.levels()
+	for _k in 130:
+		await tree.physics_frame
+	if why == "" and lift > 0.01:
+		why = "the garage door did not shut behind the parked wagon (%.2f m up)" % lift
+	player.global_position = to_global(Vector3(_door.x, 0.6, _door.z + 1.5))
+	for _k in 150:
+		await tree.physics_frame
+	if why == "" and lift < _full - 0.01:
+		why = "the garage door did not open for the keeper"
+	if why == "":
+		why = await _check_repair(car, d)
+	GameState.g["dents"] = had
+	d._show()
+	GameState.g["coins"] = coins
+	player.global_position = was
+	Engine.time_scale = pace
+	if why == "":
+		print("garage ok: drove in, the door opened and shut, the repair charged and mended")
+	return why
+
+
+func _check_repair(car: Node3D, d: CarDents) -> String:
+	var hud := get_tree().get_first_node_in_group("hud")
+	for z in ["front", "side_left"]:
+		d.levels()[z] = 3 if z == "front" else 1
+	d._show()
+	GameState.g["coins"] = 15
+	_offer()
+	hud._buy("Hollis Garage", hud._items[0])
+	if d.cost() != 16 or int(GameState.g.coins) != 15:
+		return "a 16 coin repair with 15 coins left cost %d, coins %s" % [d.cost(), GameState.g.coins]
+	GameState.g["coins"] = 20
+	hud._buy("Hollis Garage", hud._items[0])
+	if d.cost() != 0 or int(GameState.g.coins) != 4 or not working:
+		return "a 16 coin repair from 20 left cost %d, coins %s" % [d.cost(), GameState.g.coins]
+	for _k in 1200:
+		await get_tree().process_frame
+		if not working:
+			break
+	if working or GameState.ui_open:
+		return "the garage never handed the wagon back"
+	var at := car.global_position
+	car.global_position += Vector3(0, 0, 8)
+	var out := parked()
+	car.global_position = at
+	return "a wagon outside counts as parked in the garage" if out else ""

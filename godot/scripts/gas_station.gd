@@ -28,12 +28,15 @@ var _lights: Array[Light3D] = []
 var _glow: Array[StandardMaterial3D] = []
 var _on := -1
 var qa_fills := 0        ## fills finished (the check reads it)
+var garage: Garage
 var _clerk: TownClerk
 var clerk: Guest:        ## Ray behind the register (town life PR 2), null while the keeper is far
 	get: return _clerk.body if _clerk else null
 
 
 func _ready() -> void:
+	garage = Garage.new($Model)   # the mechanic in the service bay
+	add_child(garage)
 	_clerk = TownClerk.new("gas")   # Ray, behind the register, seen through the window (town life PR 2); never closes
 	add_child(_clerk)
 	var model := $Model
@@ -373,6 +376,9 @@ func check(car: Node3D, player: Node3D) -> String:
 		return "the pump gave %.1f L for %d coins (one coin per %d L started)" % [got, paid, int(PER_COIN)]
 	if _key != "" or not home or _hose_mi.visible:
 		return "letting go of E did not hang the nozzle back up"
+	var bay: String = await garage.check(car, player)
+	if bay != "":
+		return bay
 	print("gas ok: %.1f L for %d coins at pump A, the nozzle %.2f m from the filler" % [got, paid, gap])
 	return ""
 

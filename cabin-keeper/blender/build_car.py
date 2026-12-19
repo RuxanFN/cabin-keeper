@@ -880,11 +880,11 @@ empty('CargoSlot', (-.12, -1.14, RZ + .02), root)
 # A blunt knock along one axis: points near the struck face slide back, deeper ones less and less (a monotone ramp, so the
 # layers of skin, lamp, snow and engine never cross). zone: outward axis, struck face's centre, half width, half height,
 # depth, how deep it reaches, over how long it fades in, the folds' size
-NOSE, FLANK = (.62, .56, .11), (.22, .18, .035)
+NOSE, FLANK = (.62, .56, .11), (.3, .26, .05)
 ZONES = {'front': ((0, 1, 0), (.18, 1.95, .66), .78, .46, .24, *NOSE), 'rear': ((0, -1, 0), (-.3, -1.96, .66), .76, .46, .2, *NOSE),
          'left': ((-.45, .89, 0), (-.74, 1.86, .68), .58, .46, .23, *NOSE), 'right': ((.45, .89, 0), (.74, 1.86, .68), .58, .46, .23, *NOSE),
          'rear_left': ((-.45, -.89, 0), (-.74, -1.86, .68), .58, .46, .2, *NOSE), 'rear_right': ((.45, -.89, 0), (.74, -1.86, .68), .58, .46, .2, *NOSE),
-         'side_left': ((-1, 0, 0), (-.88, .02, .62), .78, .3, .09, *FLANK), 'side_right': ((1, 0, 0), (.88, -.1, .62), .78, .3, .09, *FLANK)}
+         'side_left': ((-1, 0, 0), (-.88, .02, .62), .78, .3, .13, *FLANK), 'side_right': ((1, 0, 0), (.88, -.1, .62), .78, .3, .13, *FLANK)}
 
 def smooth(t): t = max(0., min(1., t)); return t * t * (3 - 2 * t)
 
@@ -965,13 +965,22 @@ for o in skins:
     def near(co): return any(reach(z, co)[0] > 0 or (co - Vector(ZONES[z][1])).length < .7 or (z == 'front' and co.z > .78 and 1.0 < co.y < 1.75) for z in hit)
     bm = bmesh.new(); bm.from_mesh(o.data)
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4 and any(near(mw @ v.co) for v in f.verts)])
-    for _ in range(6):
-        es = [e for e in bm.edges if (mw @ e.verts[0].co - mw @ e.verts[1].co).length > .075
+    fine = .04 if o.name.startswith('Door') else .075   # the doors' thin wood panels must fold with the skin under them, not sink in it
+    for _ in range(8):
+        es = [e for e in bm.edges if (mw @ e.verts[0].co - mw @ e.verts[1].co).length > fine
               and (near(mw @ e.verts[0].co) or near(mw @ e.verts[1].co) or near(mw @ (e.verts[0].co + e.verts[1].co) / 2))]
         if not es: break
         bmesh.ops.subdivide_edges(bm, edges=es, cuts=1, use_grid_fill=True)
     bm.to_mesh(o.data); bm.free()
-    moved = {z: [inv @ dented(z, mw @ v.co, o.name.startswith('Bumper')) for v in o.data.vertices] for z in hit}
+    if o.name.startswith('Door'): smooth_by_angle(o, 30)   # flat faces cut small would shade as a checkerboard once bent
+    wood = {i for f in o.data.polygons if o.material_slots and o.material_slots[f.material_index].material in (WOOD, WOODL) for i in f.vertices}
+    def pushed(z, i, p):
+        if o.name.startswith('Gate') and p.y < REAR_Y - .02:   # the spare on the tail door rides in whole
+            hub = Vector((0, REAR_Y, .75)); return p + dented(z, hub) - hub
+        q = dented(z, p, o.name.startswith('Bumper'))
+        if z.startswith('side') and i in wood: q += Vector(ZONES[z][0]) * .01 * min(1., (q - p).length / .03)
+        return q
+    moved = {z: [inv @ pushed(z, v.index, mw @ v.co) for v in o.data.vertices] for z in hit}
     moved = {z: cos for z, cos in moved.items() if any((a - v.co).length > .004 for a, v in zip(cos, o.data.vertices))}
     if not moved: continue
     o.shape_key_add(name='Basis', from_mix=False)
