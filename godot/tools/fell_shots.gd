@@ -12,7 +12,37 @@ var _quiet := "--no-snap" in OS.get_cmdline_user_args()   ## no pictures: only t
 var _frames: Array[float] = []
 
 
+var _steps: Array = []    ## the fall as it is drawn: [s, rad it turned since the last frame]
+var _was := 0.0
+
+
+## How evenly the falling pine moves on screen: its drawn speed frame by frame against the speed it should have.
+func _watch(dt: float) -> void:
+	if f == null:
+		return
+	for T in f._trees:
+		if T.get("state") == "falling":
+			var drawn: Transform3D = T.top.get_global_transform_interpolated()
+			var ang := drawn.basis.y.normalized().angle_to(Vector3.UP)
+			if _was > 0.0:
+				_steps.append([dt, ang - _was, T.vel, T.ang - ang])
+			_was = ang
+
+
+func _evenness() -> void:
+	var off := 0.0
+	var stuck := 0
+	var late := 0.0
+	for q in _steps:
+		off += absf(q[1] / maxf(q[0], 0.0001) - q[2]) / maxf(q[2], 0.1)
+		stuck += 1 if q[1] < 0.0001 else 0
+		late = maxf(late, q[3])
+	if not _steps.is_empty():
+		print("FELL drawn fall: %d frames, %d of them did not move, speed off by %.0f%% on average, up to %.3f rad late" % [_steps.size(), stuck, 100.0 * off / _steps.size(), late])
+
+
 func _process(dt: float) -> void:
+	_watch(dt)
 	_frames.append(dt * 1000.0)
 	if _quiet and dt > 0.05:
 		print("FELL slow %.0f ms at %.2f s, swing %s" % [dt * 1000.0, Time.get_ticks_msec() / 1000.0, f._swing.get("t", "none") if f else "-"])
@@ -91,11 +121,21 @@ func _ready() -> void:
 	var us2 := Time.get_ticks_usec()
 	TrunkCut.split_arrays(T.grid, [[0.0, 0.75, 0.2]], 0.75)
 	print("FELL cut %.1f ms, split %.1f ms" % [(us2 - us) / 1000.0, (Time.get_ticks_usec() - us2) / 1000.0])
+	await _snap("0_mark")
+	hp = ceili(hp / 2.0)   # every blow let go at its peak
 	for b in hp:
+		f.wind_up(i, false)
+		while f._wind.get("t", 9.0) < 0.68:
+			await get_tree().process_frame
+		if b < 2:
+			f._wind.t = 0.72
+			await get_tree().process_frame
+			await _snap("%d_peak" % (b + 1))
+			f._wind.t = 0.75
+		f.let_go()
 		var t0 := Time.get_ticks_msec()
-		f.start_swing(i)
 		if b in [0, hp - 1]:
-			for ms in [180, 265, 330, 390, 520, 640]:
+			for ms in [60, 105, 150, 250, 400]:
 				while Time.get_ticks_msec() - t0 < ms:
 					await get_tree().process_frame
 				await _snap("%d_swing_%03d" % [b + 1, ms])
@@ -116,6 +156,7 @@ func _ready() -> void:
 			await get_tree().process_frame
 		await _snap("fall_%04d" % ms)
 	_said("the fall")
+	_evenness()
 	print("FELL fell toward %s, fall time %.2f s" % [T.dir, Felling.fall_time()])
 	_stand(f.to_global(T.at + out * 1.3), f.to_global(T.at + Vector3(0, 0.6, 0)))
 	await get_tree().create_timer(0.8).timeout
@@ -135,6 +176,11 @@ func _ready() -> void:
 	await get_tree().create_timer(5.0).timeout
 	await _snap("cut_b")
 	f.cut_up(i)
-	await get_tree().create_timer(2.5).timeout
+	for kind in Felling.FINDS:
+		f._shake_loose(i, kind)
+		await get_tree().create_timer(1.2).timeout
+		_lean(f._finds.back().global_position, 0.7)
+		await _snap("find_" + kind)
+		_lean(Vector3.ZERO, 0.0)
 	await _snap("cut_c")
 	get_tree().quit()

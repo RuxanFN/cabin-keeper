@@ -45,6 +45,8 @@ func _process(dt: float) -> void:
 		if n.is_in_group("player"):
 			if n.get("cam") != cam:   # in the car: its own breath mists the glass
 				continue
+			if Chopping.holding_axe() and cam.global_rotation.x < -0.1:   # looking down at the cut: the puff would hang over it
+				continue
 			at = cam.global_position + cam.global_basis * Vector3(0, -0.12, -0.16)
 			fwd = -cam.global_basis.z
 		else:

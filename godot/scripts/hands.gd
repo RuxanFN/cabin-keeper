@@ -37,7 +37,7 @@ var held_key := ""
 var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
 var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest.
-                     ## felling.gd's sideways swing adds q (the axe's whole turn) and left (0..1, the second hand on the handle)
+                     ## felling.gd's sideways swing adds q (the axe's whole turn) left (0..1, the second hand on the handle) and glint (0..1)
 var held: Node3D = null
 var _layer: CanvasLayer
 var _hand: Node3D
@@ -448,6 +448,7 @@ func _animate(key: String) -> void:
 		else:
 			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz), axe_pose.get("q"))
 			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z)
+			_glint(float(axe_pose.get("glint", 0.0)))
 			if not _grip.is_empty():
 				_grip["wrist"] = float(axe_pose.w)
 	elif key == "shovel":
@@ -968,6 +969,24 @@ func _pose_axe(pivot: Node3D, rx: float, rz := 0.0, q = null) -> void:
 	if not _grip.has("base"):
 		_grip["base"] = Quaternion(Vector3.RIGHT, 0.35) * (_grip.at as Vector3)
 	pivot.position = (_grip.base as Vector3) - pivot.quaternion * (_grip.at as Vector3)
+
+
+## The ground edge of the axe catches the light, 0..1 (a felling swing drawn right back).
+func _glint(k: float) -> void:
+	if not held.has_meta("edge"):
+		var edge: StandardMaterial3D = null
+		for mi in held.find_children("AxeHead*", "MeshInstance3D", true, false):
+			for i in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(i) as StandardMaterial3D
+				if m and m.resource_name == "Edge":
+					edge = m.duplicate()
+					edge.emission_enabled = true
+					edge.emission = Color(1.0, 0.86, 0.6)
+					mi.set_surface_override_material(i, edge)
+		held.set_meta("edge", edge)
+	var e: StandardMaterial3D = held.get_meta("edge")
+	if e:
+		e.emission_energy_multiplier = k * 3.0
 
 
 ## Same spot on the handle, forearm back to the shoulder, whatever the tool is doing.
