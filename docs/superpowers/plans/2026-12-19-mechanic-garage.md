@@ -47,3 +47,17 @@
 
 ### Task 6: Looks and notes
 - [ ] Screenshots of each zone and level, the bay, the driver's view; fix clipping. Update `godot/README.md` and the old dents spec.
+
+## Status (2026-12-19, stopped at the usage limit)
+**Done:** Task 1's build. `build_car.py` has all 8 zones and the `PlateDent_*` empties, and `keeper_car.glb` is rebuilt from it. Not looked at yet: check for clipping (front fenders into the tyres, door skins into the cabin cards, smashed lamps). The rear plate and its bracket are now part of `BumperR`.
+**In between:** the game code is unchanged, so `car_dents.gd` still sets a dented zone to 1.0, which now means wrecked. Don't merge before Task 3.
+**Left:** Tasks 2 to 6. No checks have been run.
+
+Decisions for the next session:
+- **Levels:** about .55, .8 and 1.0 of the shape key. Pick the zone from the averaged side contact point (`PhysicsServer3D.body_get_direct_state`), not the direction of the knock: a glancing hit while driving forward would read as a side hit. After a knock crosses 6 m/s, wait a few ticks and take its peak before choosing one level or two.
+- **Plates:** slide `PlateTextF/R` toward `PlateDent_F/R_<zone>` by the same amount; hide the rear text with its bumper.
+- **Side scratches:** parent the decals to `DoorL`/`DoorR` so they swing with the door.
+- **Bay:** `GasBayCore` is solid, x -9.8..-4.2, y 0..7, roof 4.45; door opening x -9.35..-6.05, top 3.15. Make the floor `GasConcrete` (its texture keeps the fine snow out). Five door panels run up and then back under the ceiling. Swap the spec's two-post lift for flush in-floor runners, or it crowds the car.
+- **Ceiling:** it needs a collider; `NpcPrints.under_ceiling` then stops snowfall and prints inside.
+- **Mechanic:** add `"garage"` to `TownFolk.CLERKS` and `CLERK_HOMES`, with `garage_clerk` and `garage_door_out` in `town_places.gd`. Then widen each `"gas"` special case: `town_folk.gd`, `town_places.gd is_open`, `town_crowd.gd` (2), `check_town_life.gd` (2), `tools/qa_town.gd` (2).
+- **After the station is rebuilt** (`build_town.py -- ../../godot/assets/models --only Town_gas`): `-- --inn --bake-colliders`, then `-- --inn --bake-town-nav`.
