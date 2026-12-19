@@ -271,6 +271,11 @@ edge (`CozyCookie.icing_line`); covering it with little stray icing is perfect (
 (`Cocoa.cookie_shape`); that shape tips +1 and an iced cookie +1 more, and a guest gets the best one you have
 (`Cocoa.pick_cookie`); eating one yourself takes a plain one first. Frame strips: `godot_console --headless --path godot --script
 tools/pad_strips.gd [-- stir fish pour drop dough deco oven season]` writes `screenshots/pads/strip_<pad>.png`.
+The split log (Kevin 2026-12-18): when a log gives way, its halves are solid half-cylinders drawn by a shader at the pads' full
+224 x 160 (`PadSplitGpu`), wearing `CozyAxe`'s own painting of the log that stood there, so nothing changes look at the blow;
+`CozyAxe._paint_cut` is the face inside, `PadArt.draw_split` only the motion. `CozyPad.layers` draws textures over a pad. Frame
+sheets: `godot --path godot --audio-driver Dummy --screen 1 --script tools/pad_split_shot.gd` (`screenshots/pads/axe_<log>.png`).
+
 Feel while you act (Kevin 2026-12-18): `Sfx.hold("stir", vol, pitch)`, called every frame, plays a loop for as long as you do
 something and fades by itself when the calls stop; the five loops (stir, pour, roll, ice, reel) and the catch's splash are
 synthesised by `tools/bake_pad_sfx.py`. The pour's glug climbs as the mug fills, the reel's ratchet quickens with the tension.
