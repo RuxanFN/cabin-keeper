@@ -113,6 +113,8 @@ func save_version() -> int:
 
 ## Written through a temp file and a rename, so a crash mid-write leaves the old save whole.
 func save_game() -> bool:
+	if Array(OS.get_cmdline_user_args()).any(func(x: String): return x.begins_with("--bake")):   # a bake runs on the real save (what stands in the world is what it bakes) but never writes it
+		return true
 	get_tree().call_group("snow", "save_snow")   # port PR 5: G.snow is written with every save
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)

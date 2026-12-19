@@ -235,6 +235,8 @@ func check(car: VehicleBody3D, player: Node3D) -> String:
 		await tree.physics_frame
 	if why == "" and lift < _full - 0.01:
 		why = "the garage door did not open for the keeper"
+	if why == "" and not NpcPrints.under_ceiling(get_world_3d(), clerk.global_position + Vector3.UP * 1.6, [], false):
+		why = "it snows in the garage (no ceiling over the mechanic)"
 	if why == "":
 		why = await _check_repair(car, d)
 	GameState.g["dents"] = had

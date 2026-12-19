@@ -899,7 +899,7 @@ def _gas():
         if o.parent != root: parent_keep(o, root)
         return sum(len(p_.vertices) - 2 for p_ in o.data.polygons)
     det = [o for o in ms if o.name.startswith(DETAIL)]
-    solid = [o for o in ms if o not in det]
+    solid = [o for o in ms if o not in det and o.name not in ('GasShopCeiling', 'GasBayCeiling')]   # the ceilings keep their names: NpcPrints.under_ceiling finds them, so no snow falls indoors
     print('GAS_TRIS body', joined(solid, 'GasBody'), 'detail', joined(det, 'NoColGasDetail'))
     root.location.x = GAS_X0                            # out of the town's way in the blend (export puts it back at 0)
     return root
