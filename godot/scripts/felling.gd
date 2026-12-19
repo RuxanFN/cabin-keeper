@@ -47,7 +47,7 @@ var _finds: Array[Node3D] = []
 var _clean := 0                          ## blows at the peak in a row, for the rising notes
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
-var _snow := BoughSnow.new()
+var _chips := WoodChips.new()
 var _task := -1                          ## the cut the coming blow will make, worked out off the main thread while the axe swings
 var _ready_cut := {}                     ## {i, wounds, arrays, through}: what it worked out
 static var _meshes := {}                 ## "Tree_yard1Foot" -> its mesh, on the pine shader
@@ -56,11 +56,12 @@ static var _meshes := {}                 ## "Tree_yard1Foot" -> its mesh, on the
 func _init(c: Chopping) -> void:
 	ch = c
 	name = "Felling"
+	physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF   # everything here moves every frame: smoothed between physics steps too, a falling pine stuttered
 
 
 func _ready() -> void:
 	_rng.randomize()
-	add_child(_snow)
+	add_child(_chips)
 	_build()
 	_sync()
 
@@ -159,6 +160,7 @@ func _sync() -> void:
 	if not n.has("treeHp"):
 		n["treeHp"] = []
 		n["gLogs"] = []
+		_chips.clear()
 		n["finds"] = []
 		n["fellStreak"] = 0
 		n["pines"] = []
@@ -370,17 +372,12 @@ func hit_tree(i: int, aim := [], peak := false) -> void:
 	T.shake = 1.0 if good else 0.45
 	T["push"] = Vector3(-side.z, 0, side.x)
 	_kick((1.6 + done * 1.2) * (1.6 if work > 1.0 else (1.0 if good else 0.5)))
-	for q in 4:   # the blow runs up the trunk and the boughs let their snow go, a moment later the higher they are
-		var up := 1.75 + q * 0.5
-		var out := side.rotated(Vector3.UP, _rng.randf_range(-1.6, 1.6)) * _rng.randf_range(0.5, 1.15 - q * 0.15) * float(T.s)
-		var from: Vector3 = T.at + out + Vector3.UP * up * float(T.s)
-		get_tree().create_timer(0.03 + q * 0.07).timeout.connect(func(): _snow.drop(from, 5 + roundi(done * 5.0), Vector3(0.28, 0.08, 0.28)))
+	_chips_from(cut, side, done, good, peak)
 	var at := to_global(cut)
 	# the blade on top, the hollow of the notch coming up under it as it deepens (bake_fell_sfx.py)
 	Sfx.play("fell_hit", at, 1.0 - done * 0.35, 1.02 - done * 0.12, "SFX", 8.0)
 	if done > 0.3:
 		Sfx.play("fell_hit_deep", at, 0.35 + done * 0.65, 1.1 - done * 0.16, "SFX", 8.0)
-	get_tree().create_timer(0.55).timeout.connect(func(): Sfx.play("fell_snow", to_global(T.at + side * 0.8), 1.0, 1.0, "SFX", 6.0))
 	if float(hp[i]) > 0.0:
 		if not good:
 			ch._note("Only bark. Aim for the open cut")
@@ -401,9 +398,25 @@ func hit_tree(i: int, aim := [], peak := false) -> void:
 	T.ang = 0.0
 	_reward(i)
 	Sfx.play("fell_crack", at, 1.0, 1.0, "SFX", 14.0)
+	_chips.fling(cut - side * 0.1, 12, WoodChips.SPLINTERS, Vector3(0.08, 0.03, 0.08),
+		func(): return Vector3(_rng.randf_range(-1.4, 1.4), _rng.randf_range(0.8, 2.4), _rng.randf_range(-1.4, 1.4)))
 	get_tree().create_timer(maxf(0.0, CREAK + fall_time() - GROAN)).timeout.connect(func():   # it swells until the pine lands
 		if T.state in ["creak", "falling"]:
 			Sfx.play("fell_groan", at, 1.0, 1.0, "SFX", 14.0))
+
+
+## The chips a blow knocks out of its cut at `at`: bark first, then pale wood, more the better it was struck. They leave toward both
+## sides of the keeper, who stands at `side`, never at their eyes.
+func _chips_from(at: Vector3, side: Vector3, done: float, good: bool, peak: bool) -> void:
+	var out := func():
+		var turn := _rng.randf_range(0.55, 1.35) * (1.0 if _rng.randf() < 0.5 else -1.0)
+		return side.rotated(Vector3.UP, turn) * _rng.randf_range(0.8, 2.6) * (1.25 if peak else 1.0) + Vector3.UP * _rng.randf_range(0.5, 2.4)
+	var near := Vector3(0.03, 0.025, 0.03)
+	if not good:
+		_chips.fling(at, 4, WoodChips.BARKED, near, out)
+		return
+	_chips.fling(at, 5 if done < 0.5 else 2, WoodChips.BARKED, near, out)
+	_chips.fling(at, 14 if peak else 8, WoodChips.WOOD, near, out)
 
 
 ## What a fell earns the moment it goes: a clean one a log more (_logs) and, in a row, coins.
@@ -561,9 +574,9 @@ func _move(i: int, dt: float) -> void:
 				T.g.transform = Transform3D(Basis(T.push, k), Vector3.ZERO) * (T.home as Transform3D)
 				T.g.position = T.at
 				T.top.transform = T.g.transform
-		"creak":   # the last fibres go one by one
+		"creak":   # the last fibres go one by one: two short lurches, then it keeps going
 			var k: float = T.t / CREAK
-			T.ang = 0.05 * k * k + (0.004 * sin(_t * 60.0) * (1.0 - k))
+			T.ang = 0.05 * (0.30 * smoothstep(0.0, 0.18, k) + 0.35 * smoothstep(0.32, 0.50, k) + 0.35 * pow(maxf(0.0, (k - 0.6) / 0.4), 2.0))
 			_tilt(i, T.ang)
 			if k >= 1.0:
 				T.state = "falling"
@@ -595,9 +608,13 @@ func _crash(i: int) -> void:
 	var off := to_local(p.global_position).distance_to(T.at + T.dir * T.tall * 0.4) if p else 4.0
 	Sfx.play("fell_crash", to_global(T.at + T.dir * T.tall * 0.4), 1.0, 1.0, "SFX", 16.0)
 	_kick(9.0 * clampf(1.4 - off / 9.0, 0.2, 1.0))
-	_snow.cloud(T.at + T.dir * T.tall * 0.12, T.dir, T.tall * 0.85)
-	for q in 7:   # and what was still on its boughs is thrown off along it
-		_snow.drop(T.at + T.dir * T.tall * (0.2 + 0.11 * q) + Vector3.UP * 0.6, 10, Vector3(0.5, 0.25, 0.7), Vector3.UP * 1.6 + T.dir * 0.6, 1.2)
+	var across: Vector3 = T.dir.cross(Vector3.UP)
+	for q in 9:   # the boughs it lands on snap, and throw their ends out to both sides
+		var out := across * (1.0 if q % 2 else -1.0)
+		_chips.fling(T.at + T.dir * T.tall * (0.28 + 0.075 * q) + Vector3.UP * 0.35 + out * 0.3, 4, WoodChips.TWIGS, Vector3(0.25, 0.15, 0.25),
+			func(): return out * _rng.randf_range(0.6, 2.0) + T.dir * _rng.randf_range(-0.3, 0.9) + Vector3.UP * _rng.randf_range(1.0, 2.6))
+	_chips.fling(T.at + T.dir * 0.9 + Vector3.UP * 0.3, 8, WoodChips.BARKED, Vector3(0.4, 0.1, 0.2),
+		func(): return across * _rng.randf_range(-1.5, 1.5) + Vector3.UP * _rng.randf_range(0.8, 1.8))
 
 
 # ---------------------------------------------------------------- cutting it up
@@ -613,6 +630,8 @@ func cut_up(i: int) -> void:
 	Sfx.play("fell_limbs" if int(R.lie) == 1 else "fell_hit", to_global(at), 1.0, 1.0, "SFX", 8.0)
 	if int(R.lie) == 0:
 		Sfx.play("split", to_global(at), 0.9, 0.85, "SFX", 8.0)
+	_chips.fling(at, 10, WoodChips.WOOD + WoodChips.BARKED, Vector3(0.08, 0.04, 0.08),
+		func(): return Vector3(_rng.randf_range(-1.6, 1.6), _rng.randf_range(1.2, 2.6), _rng.randf_range(-1.6, 1.6)))
 	_kick(2.2)
 	var spots := _log_spots(T, _logs(i))
 	if int(R.lie) == 1:
@@ -689,7 +708,6 @@ func _spawn_find(rec: Array) -> void:
 ## The boughs come off: the crown in pieces, each dropping away from the trunk to its own side, settling and sinking into the snow.
 func _shed(T: Dictionary) -> void:
 	T.top.visible = false
-	_snow.cloud(T.at + T.dir * T.tall * 0.2, T.dir, T.tall * 0.6, 0.35)
 	for b in 9:
 		var mi := MeshInstance3D.new()
 		mi.mesh = _meshes["%sBough%d" % [T.kind, b]]
@@ -700,7 +718,7 @@ func _shed(T: Dictionary) -> void:
 		var side: Vector3 = T.dir.cross(Vector3.UP) * (1.0 if (from.origin - axis).dot(T.dir.cross(Vector3.UP)) >= 0.0 else -1.0)
 		var roll := Vector3.UP.cross(side).normalized()
 		var wait := 0.03 * b
-		_snow.drop(from.origin + Vector3.UP * 0.2, 7, Vector3(0.35, 0.15, 0.35), Vector3.UP * 0.8 + side * 0.5)
+		_chips.fling(from.origin, 3, WoodChips.TWIGS, Vector3(0.3, 0.1, 0.3), func(): return side * _rng.randf_range(0.2, 1.2) + Vector3.UP * _rng.randf_range(0.5, 1.6))
 		var go := func(k: float):
 			var down := k * k
 			var at: Vector3 = from.origin + side * 0.55 * sin(k * PI / 2.0)

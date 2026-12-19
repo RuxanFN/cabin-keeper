@@ -47,6 +47,8 @@ func run(host: Node, player: Node3D) -> String:
 	n["sel"] = "axe"
 	if float(n.treeHp[0]) != hp - 1:
 		return "a swing with the axe put away still cut the pine"
+	if f._chips.count() < 8:
+		return "a blow threw %d chips" % f._chips.count()
 	# the cut is in the wood: deeper after another blow
 	var one := _deepest(f._trees[0])
 	f.hit_tree(0)
@@ -102,6 +104,8 @@ func run(host: Node, player: Node3D) -> String:
 		n.erase(k)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if f._chips.count() != 0:
+		return "%d chips still lie about on a new night" % f._chips.count()
 	if f._trees[0].state != "up" or f._trees[1].state != "up" or not f._trees[1].top.transform.is_equal_approx(f._trees[1].home) or f._glogs.size() != 0:
 		return "a new night left pines %s and %s, %d logs" % [f._trees[0].state, f._trees[1].state, f._glogs.size()]
 	far.queue_free()
@@ -164,6 +168,8 @@ func _aiming(f: Felling, n: Dictionary, player: Node3D) -> String:
 	for i in [3, 4]:
 		if not await _wait(func(): return f._trees[i].state == "lie", 8.0):
 			return "pine %d never came to rest" % i
+	if f._trees[3].top.is_physics_interpolated():
+		return "the falling pine is smoothed between physics steps: it stutters"
 	for rec in (n.finds as Array).duplicate():   # these two may have dropped one of their own
 		n.finds.erase(rec)
 	f._refind()
