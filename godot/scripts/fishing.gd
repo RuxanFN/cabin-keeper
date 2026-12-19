@@ -111,11 +111,15 @@ func _shots(dir: String) -> void:
 		prog = v[3]
 		fx = v[4]
 		fy = v[5]
-		_pad.refresh(true)
-		for i in 10:
+		var t0 := _t
+		while _t - t0 < 0.7:   # past the pad's pop-in; the bolting one swims off for the last of it, tugging the pad
+			_pad.refresh(true)   # every frame, as a real reel does
 			await get_tree().process_frame
+			if run > 0.0 and _t - t0 > 0.5:
+				fx += get_process_delta_time() * 60.0
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join("fish_%s.png" % v[0]))
+		print("fish shot ", v[0], ", pad tug ", _pad.art.tug.round())
 	_pad.refresh(false)
 	phase = ""
 	_show_catch(pond.make_fish("trout"))   # and the catch bursting out of the water
