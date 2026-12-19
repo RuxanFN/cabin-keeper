@@ -1,6 +1,6 @@
 extends Node
-## `--check` for port PR 5: the fire dies without wood, a chopped log feeds it, the pile and block work with E, a felled
-## pine drops three logs, the door changes the warmth. Called by main.gd; run() returns "" or why it failed.
+## `--check` for port PR 5: the fire dies without wood, a chopped log feeds it, the pile and block work with E, the pines
+## (check_felling.gd), the door changes the warmth. Called by main.gd; run() returns "" or why it failed.
 
 
 func run(host: Node, player: Node3D, inn: Node3D) -> String:
@@ -111,32 +111,9 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	fire.set_door(false)
 	if open >= shut - 1.0:
 		return "an open door should cool the cabin (shut %.1f, open %.1f)" % [shut, open]
-	# a pine: five swings fell it, three logs lie in the yard, one can be picked up (a yard of its own, off to the side)
-	var far := Node3D.new()
-	far.position = Vector3(500, 0, 500)
-	host.add_child(far)
-	var yc := Chopping.new()
-	far.add_child(yc)
-	n["treeHp"] = [5, 5, 5, 5, 5, 5, 5, 5]
-	n["gLogs"] = []
-	n["log"] = false
-	await get_tree().process_frame
-	await get_tree().process_frame
-	for i in 5:
-		yc.hit_tree(0)
-	for t in 240:
-		await get_tree().physics_frame
-	if (n.gLogs as Array).size() != 3 or yc._trees[0].state != "down":
-		return "a felled pine left %d logs, state %s" % [(n.gLogs as Array).size(), yc._trees[0].state]
-	var rec: Array = n.gLogs[0]
-	o = _offer(player, yc.to_global(Vector3(rec[0], 0.1, rec[1])), "E: pick up the log")   # a pine may stand beside it
-	if o[0] != "E: pick up the log":
-		return "yard log prompt was '%s'" % o[0]
-	o[1].interact(player)
-	if not n.log or (n.gLogs as Array).size() != 2:
-		return "picking up a yard log left log %s, %d lying" % [n.log, (n.gLogs as Array).size()]
-	n["log"] = false
-	far.queue_free()
+	var fell: String = await load("res://scripts/check_felling.gd").new().run(host, player)
+	if fell != "":
+		return fell
 	print("fire check ok")
 	return ""
 

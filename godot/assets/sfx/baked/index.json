@@ -110,5 +110,13 @@
  "step_road": 4,
  "shovel_scrape": 3,
  "snow_thump": 3,
- "splash": 2
+ "splash": 2,
+ "fell_hit": 4,
+ "fell_hit_deep": 3,
+ "fell_pull": 2,
+ "fell_crack": 2,
+ "fell_groan": 1,
+ "fell_crash": 2,
+ "fell_snow": 3,
+ "fell_limbs": 2
 }

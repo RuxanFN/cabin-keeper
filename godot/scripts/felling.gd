@@ -1,0 +1,683 @@
+class_name Felling
+extends Node3D
+## The yard pines and felling them (2.0; docs/superpowers/specs/2026-12-19-tree-felling-design.md). A child of Chopping, in the
+## 1.0 cabin coordinates. With the axe in hand E swings it at the pine you look at; every blow carves the trunk where it lands
+## (trunk_cut.gd). The last one breaks it: it creaks, leans and comes down away from the cut, turned aside from anything it
+## would hit, and lies in the snow on its boughs. Two chops cut it into three logs to carry to the block.
+## A pine is three meshes from Kevin's tree (yard_pines.glb): Foot, the bole the axe carves, and Crown.
+## State, one per pine: `n.treeHp` (work left, 0 = felled) and `n.pines` ({w: wounds, lie: chops left to cut it up, dir: [x, z] it
+## fell}); `n.gLogs` the logs lying about. A new night clears them and the pines stand again (1.0 resetForest).
+
+const SPOTS := [[-6.2, 9.5, 1.1], [6.5, 9.0, 1.3], [-7.5, 5.5, 0.9], [7.6, 4.0, 1.0], [-3.3, 9.9, 0.9], [-0.9, 10.1, 0.85], [6.9, 6.95, 0.95], [-5.6, 7.3, 0.8]]
+const KINDS := ["Tree_yard1", "Tree_yard2", "Tree_yard2", "Tree_yard1", "Tree_yard1", "Tree_yard2", "Tree_yard1", "Tree_yard2"]
+const BOULDERS := [Vector3(6.0, 0, 10.25), Vector3(-2.1, 0, 10.5)]   ## outside_props.gd's two inside the fence
+const MODEL := preload("res://assets/models/yard_pines.glb")
+const REACH := Vector2(0.5, 1.0)         ## m up the trunk a cut can start
+const THROUGH := 0.8                     ## how much of the trunk is cut when it breaks
+const CREAK := 0.6                       ## s it cracks and leans before it goes
+const FALL_K := 3.4                      ## how fast the lean feeds itself
+const GROAN := 2.4                       ## s fell_groan.wav lasts: it ends as the pine lands
+const LOG := 0.65                        ## m, a yard log (Item_log at 1.4)
+const BITE := 0.06                       ## s the axe stops dead in the wood
+const STUCK := 0.17                      ## s it stays there before it is pulled free
+## The sideways swing, in view space: the way the handle points (toward the head), the way the edge faces, the hand's shift.
+const SWING := {
+	"cock": [Vector3(0.74, 0.62, -0.10), Vector3(0.1, -0.1, -1.0), Vector3(0.02, 0.03, -0.06)],
+	"hit": [Vector3(-0.42, 0.16, -0.89), Vector3(-0.9, -0.12, 0.42), Vector3(-0.07, 0.10, -0.06)],
+	"over": [Vector3(0.10, 0.80, 0.55), Vector3(0.0, 0.5, -0.85), Vector3(-0.06, 0.16, 0.06)],
+	"down": [Vector3(-0.08, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.12, 0.02, -0.10)],
+}
+
+var ch: Chopping
+var _trees: Array = []
+var _glogs: Array[Node3D] = []
+var _swing := {}                         ## {t, i, up, hit, from}
+var _t := 0.0
+var _rng := RandomNumberGenerator.new()
+var _snow := BoughSnow.new()
+var _task := -1                          ## the cut the coming blow will make, worked out off the main thread while the axe swings
+var _ready_cut := {}                     ## {i, wounds, arrays, through}: what it worked out
+static var _meshes := {}                 ## "Tree_yard1Foot" -> its mesh, on the pine shader
+
+
+func _init(c: Chopping) -> void:
+	ch = c
+	name = "Felling"
+
+
+func _ready() -> void:
+	_rng.randomize()
+	add_child(_snow)
+	_build()
+	_sync()
+
+
+func _exit_tree() -> void:
+	_drop_task()
+
+
+func busy() -> bool:
+	return not _swing.is_empty()
+
+
+## 1.0 treeHp(): the work in a pine, in plain blows.
+static func tree_hp() -> int:
+	return 4 if GameState.has_up("axe") else 5
+
+
+# ---------------------------------------------------------------- the pines
+
+static func _part(part: String) -> Variant:
+	if _meshes.is_empty():
+		var src := MODEL.instantiate()
+		for mi in src.find_children("Tree_*", "MeshInstance3D", true, false):
+			var m := (mi.mesh as Mesh).duplicate() as Mesh
+			m.surface_set_material(0, Pines.look("Tree_pine1" if String(mi.name).begins_with("Tree_yard1") else "Tree_pine3", null).surface_get_material(0).duplicate())
+			_meshes[String(mi.name)] = m
+			if "Bough" in mi.name:
+				_meshes[String(mi.name) + "At"] = mi.position
+		src.free()
+		for kind in ["Tree_yard1", "Tree_yard2"]:
+			var tall: float = _meshes[kind + "Crown"].get_aabb().end.y
+			for q in ["Foot", "Crown"] + range(9).map(func(b): return "Bough%d" % b):
+				(_meshes[kind + q].surface_get_material(0) as ShaderMaterial).set_shader_parameter("height", tall)
+			var bark := ShaderMaterial.new()
+			bark.shader = TrunkCut.SHADER
+			bark.set_shader_parameter("height", tall)
+			_meshes[kind + "Bark"] = bark
+	return _meshes[part]
+
+
+func _build() -> void:
+	var fresh := RandomNumberGenerator.new()
+	fresh.seed = 7
+	for i in SPOTS.size():
+		var at := Vector3(SPOTS[i][0], 0, SPOTS[i][1])
+		var s: float = SPOTS[i][2]
+		if ch.clear_of.any(func(p: Vector3): return Vector2(p.x - at.x, p.z - at.z).length() < 3.0):
+			_trees.append({"skip": true})   # a pine in the wagon's bay: not planted, and never counted standing
+			continue
+		var kind: String = KINDS[i]
+		var g := Node3D.new()
+		g.name = "Pine%d" % i
+		var top := Node3D.new()   # what falls
+		top.name = "Top%d" % i
+		var T := {"g": g, "top": top, "kind": kind, "grid": TrunkCut.grid(kind), "at": at, "s": s, "state": "up", "t": 0.0, "shake": 0.0,
+			"home": Transform3D(Basis(Vector3.UP, fresh.randf() * TAU).scaled(Vector3.ONE * s), at), "ang": 0.0, "vel": 0.0, "dir": Vector3.RIGHT, "held": []}
+		_part(kind + "Foot")
+		for q in [["foot", g, kind + "Foot"], ["bole", g, ""], ["crown", top, kind + "Crown"], ["butt", top, ""]]:
+			var mi := MeshInstance3D.new()
+			mi.name = q[0]
+			if q[2] != "":
+				mi.mesh = _meshes[q[2]]
+			else:
+				mi.material_override = _meshes[kind + "Bark"]
+			q[1].add_child(mi)
+			T[q[0]] = mi
+		T["tall"] = float(_meshes[kind + "Crown"].get_aabb().end.y) * s
+		add_child(g)
+		add_child(top)
+		var body := StaticBody3D.new()
+		var sh := CollisionShape3D.new()
+		sh.shape = CylinderShape3D.new()
+		body.add_child(sh)
+		add_child(body)
+		T["body"] = sh
+		var u := ch._usable(at, 2.6, 0.9)
+		u.label = _label.bind(i)
+		u.used.connect(func(_p): start_swing(i))
+		T["use"] = u
+		_trees.append(T)
+
+
+func _label(i: int) -> String:
+	var T: Dictionary = _trees[i]
+	if not ch.holding_axe():
+		return ""
+	match T.state:
+		"up": return "E: fell the pine"
+		"lie": return "E: cut it into logs"
+	return ""
+
+
+## A new night finds the pines standing again: `n.treeHp` is missing then. Otherwise the yard is put back as `n` has it.
+func _sync() -> void:
+	var n: Dictionary = GameState.n
+	if not n.has("treeHp"):
+		n["treeHp"] = []
+		n["gLogs"] = []
+		n["pines"] = []
+		for T in _trees:
+			(n.treeHp as Array).append(0 if T.has("skip") else tree_hp())
+	if (n.get("pines", []) as Array).size() != _trees.size():
+		n["pines"] = []
+		for T in _trees:
+			(n.pines as Array).append({"w": [], "lie": 0, "dir": [1.0, 0.0]})
+	_swing = {}
+	for i in _trees.size():
+		_restore(i)
+	_relog()
+	set_meta("pines", n.pines)
+
+
+func _restore(i: int) -> void:
+	var T: Dictionary = _trees[i]
+	if T.has("skip"):
+		return
+	var R: Dictionary = GameState.n.pines[i]
+	for h in T.held:
+		h.queue_free()
+	T.held = []
+	T.g.transform = T.home
+	T.top.transform = T.home
+	T.top.visible = true
+	T.shake = 0.0
+	if float(GameState.n.treeHp[i]) > 0.0:
+		T.state = "up"
+		T.bole.mesh = TrunkCut.mesh(TrunkCut.bole_arrays(T.grid, R.w))
+		T.butt.mesh = null
+		_body(T, 2.4)
+		T.use.position = T.at
+		T.use.pick_height = 0.9
+		return
+	T.dir = Vector3(R.dir[0], 0, R.dir[1])
+	_break(i)
+	T.state = "lie" if int(R.lie) > 0 else "gone"
+	if T.state == "lie":
+		_land(i)
+	if int(R.lie) == 1:
+		_lay_held(i)
+	T.top.visible = int(R.lie) == 2
+
+
+func _body(T: Dictionary, tall: float) -> void:
+	var c := T.body.shape as CylinderShape3D
+	c.radius = TrunkCut.radius(T.grid, 0.5) * float(T.s) + 0.12
+	c.height = tall
+	T.body.get_parent().position = T.at + Vector3(0, tall / 2.0, 0)
+
+
+## The wound the pine breaks at: the deepest.
+func _main_wound(i: int) -> Array:
+	return _deepest(GameState.n.pines[i].w)
+
+
+static func _deepest(wounds: Array) -> Array:
+	var best: Array = [0.0, 0.75, 0.05]
+	var deep := 0.0
+	for w in wounds:
+		if w[2] > deep:
+			deep = w[2]
+			best = w
+	return best
+
+
+# ---------------------------------------------------------------- a blow
+
+## E at a pine with the axe in hand.
+func start_swing(i: int) -> void:
+	var T: Dictionary = _trees[i]
+	if not ch.holding_axe() or busy() or not ch._swing.is_empty() or not ch._raise.is_empty() or T.has("skip") or not T.state in ["up", "lie"]:
+		return
+	_swing = {"t": 0.0, "i": i, "hit": false, "over": T.state == "lie", "aim": []}
+	if _swing.over:
+		return
+	_swing["aim"] = _aim(i)
+	var wounds: Array = GameState.n.pines[i].w.duplicate(true)
+	TrunkCut.strike(wounds, _swing.aim[0], _swing.aim[1], _bite(T, _swing.aim[1]))
+	_drop_task()
+	var cut := {"i": i, "wounds": wounds, "through": float(GameState.n.treeHp[i]) <= 1.0}
+	_ready_cut = cut
+	_task = WorkerThreadPool.add_task(func(): cut["arrays"] = _work_out(T.grid, wounds, cut.through))
+
+
+## How much deeper one blow makes a cut at `y`.
+func _bite(T: Dictionary, y: float) -> float:
+	return TrunkCut.radius(T.grid, y) * 2.0 * THROUGH / tree_hp()
+
+
+static func _work_out(g: Dictionary, wounds: Array, through: bool) -> Array:
+	return TrunkCut.split_arrays(g, wounds, _deepest(wounds)[1]) if through else TrunkCut.bole_arrays(g, wounds)
+
+
+## The arrays for pine `i` cut like `wounds`: the ones the swing had made ready, if they are these.
+func _worked_out(i: int, wounds: Array, through: bool) -> Array:
+	var cut := _ready_cut
+	_drop_task()
+	if cut.get("i") == i and cut.through == through and cut.wounds == wounds:
+		return cut.arrays
+	return _work_out(_trees[i].grid, wounds, through)
+
+
+func _drop_task() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_ready_cut = {}
+
+
+## Where the blow lands on pine `i`: [the side it comes from, how high], in the tree's own metres, from where the keeper stands and looks.
+func _aim(i: int) -> Array:
+	var T: Dictionary = _trees[i]
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	var from: Vector3 = to_local(p.global_position) if p else T.at + Vector3(0, 0, 2)
+	var flat := Vector3(from.x - T.at.x, 0, from.z - T.at.z)
+	var d: Vector3 = (T.home.basis.inverse() * (flat if flat.length() > 0.01 else Vector3.BACK)).normalized()
+	var y := 0.75
+	if p and "cam" in p:
+		var cam: Camera3D = p.cam
+		y = to_local(cam.global_position).y + tan(clampf(cam.global_rotation.x, -1.3, 0.6)) * maxf(0.2, flat.length() - 0.2)
+	return [atan2(-d.z, d.x), clampf(y, REACH.x, REACH.y) / float(T.s)]
+
+
+## One blow on pine `i`. `aim` as _aim gives it.
+func hit_tree(i: int, aim := []) -> void:
+	var T: Dictionary = _trees[i]
+	var hp: Array = GameState.n.treeHp
+	if T.has("skip") or T.state != "up" or float(hp[i]) <= 0.0:
+		return
+	if aim.is_empty():
+		aim = _aim(i)
+	var R: Dictionary = GameState.n.pines[i]
+	var k := TrunkCut.strike(R.w, aim[0], aim[1], _bite(T, aim[1]))
+	hp[i] = maxf(0.0, float(hp[i]) - 1.0)
+	var done := 1.0 - float(hp[i]) / tree_hp()
+	if float(hp[i]) > 0.0:
+		T.bole.mesh = TrunkCut.mesh(_worked_out(i, R.w, false))
+	var side: Vector3 = (T.home.basis * TrunkCut.dir_of(R.w[k][0])).normalized()
+	var cut: Vector3 = T.at + Vector3.UP * float(R.w[k][1]) * float(T.s) + side * TrunkCut.radius(T.grid, R.w[k][1]) * float(T.s)
+	T.shake = 1.0
+	T["push"] = Vector3(-side.z, 0, side.x)
+	_kick(1.6 + done * 1.2)
+	for q in 4:   # the blow runs up the trunk and the boughs let their snow go, a moment later the higher they are
+		var up := 1.75 + q * 0.5
+		var out := side.rotated(Vector3.UP, _rng.randf_range(-1.6, 1.6)) * _rng.randf_range(0.5, 1.15 - q * 0.15) * float(T.s)
+		var from: Vector3 = T.at + out + Vector3.UP * up * float(T.s)
+		get_tree().create_timer(0.03 + q * 0.07).timeout.connect(func(): _snow.drop(from, 5 + roundi(done * 5.0), Vector3(0.28, 0.08, 0.28)))
+	var at := to_global(cut)
+	# the blade on top, the hollow of the notch coming up under it as it deepens (bake_fell_sfx.py)
+	Sfx.play("fell_hit", at, 1.0 - done * 0.35, 1.02 - done * 0.12, "SFX", 8.0)
+	if done > 0.3:
+		Sfx.play("fell_hit_deep", at, 0.35 + done * 0.65, 1.1 - done * 0.16, "SFX", 8.0)
+	get_tree().create_timer(0.55).timeout.connect(func(): Sfx.play("fell_snow", to_global(T.at + side * 0.8), 1.0, 1.0, "SFX", 6.0))
+	if float(hp[i]) > 0.0:
+		if done > 0.55:
+			Sfx.play("creak", at, 0.4 + done * 0.4, 0.8, "SFX", 9.0)
+		return
+	var away := Vector3.ZERO
+	for w in R.w:
+		away -= T.home.basis * TrunkCut.dir_of(w[0]) * float(w[2])
+	T.dir = fall_dir(i, away.normalized() if away.length() > 0.02 else -side)
+	R["dir"] = [T.dir.x, T.dir.z]
+	R["lie"] = 2
+	_break(i)
+	T.state = "creak"
+	T.t = 0.0
+	T.ang = 0.0
+	ch._note("TIMBER!")
+	Sfx.play("fell_crack", at, 1.0, 1.0, "SFX", 14.0)
+	get_tree().create_timer(maxf(0.0, CREAK + fall_time() - GROAN)).timeout.connect(func():   # it swells until the pine lands
+		if T.state in ["creak", "falling"]:
+			Sfx.play("fell_groan", at, 1.0, 1.0, "SFX", 14.0))
+
+
+## The trunk parts at its deepest cut: the stump stays, the rest is free.
+func _break(i: int) -> void:
+	var T: Dictionary = _trees[i]
+	var w := _main_wound(i)
+	var ends := _worked_out(i, GameState.n.pines[i].w, true)
+	T.bole.mesh = TrunkCut.mesh(ends[0])
+	T.butt.mesh = TrunkCut.mesh(ends[1])
+	T["cut_y"] = float(w[1])
+	_body(T, float(w[1]) * float(T.s))
+
+
+# ---------------------------------------------------------------- the fall
+
+## Seconds from the first lean to the ground.
+static func fall_time() -> float:
+	var ang := 0.05
+	var vel := 0.12
+	var t := 0.0
+	while ang < PI / 2.0:
+		vel += FALL_K * sin(ang) / 120.0
+		ang += vel / 120.0
+		t += 1.0 / 120.0
+	return t
+
+
+## The way pine `i` falls: `want`, or the nearest way that is clear of the cabin, the wagon, people, the block and the fence.
+func fall_dir(i: int, want: Vector3) -> Vector3:
+	var best := want
+	var least := INF
+	for k in 25:
+		var d := want.rotated(Vector3.UP, (k + 1) / 2 * (1 if k % 2 else -1) * PI / 12.0)
+		var c := fall_cost(i, d) + float((k + 1) / 2) / 12.0 * 3.0
+		if c < least - 0.001:
+			least = c
+			best = d
+	return best
+
+
+## What lies in the way of pine `i` falling toward `d`: 0 is clear, 100 a wall, 50 somebody.
+func fall_cost(i: int, d: Vector3) -> float:
+	var T: Dictionary = _trees[i]
+	var people: Array[Vector3] = []
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	var me: Vector3 = to_local(keeper.global_position) if keeper else Vector3(0, 0, -99)
+	for grp in ["guests", "walkers", "cat"]:
+		for p in get_tree().get_nodes_in_group(grp):
+			if p is Node3D and p.is_inside_tree():
+				people.append(to_local(p.global_position))
+	var cost := 0.0
+	var hit := {}
+	var steps := 12
+	for q in range(1, steps + 1):
+		var far: float = T.tall * q / steps
+		var wide := lerpf(1.2 * float(T.s), 0.2, float(q) / steps)   # the crown narrows to its tip
+		var at: Vector3 = T.at + d * far
+		if absf(at.x) < 4.7 + wide and at.z < 5.3 + wide and at.z > -4.5:
+			hit["cabin"] = 100.0
+		for c in ch.clear_of:
+			if Vector2(at.x - c.x, at.z - c.z).length() < 2.6 + wide:
+				hit["wagon"] = 100.0
+		for p in people:
+			if Vector2(at.x - p.x, at.z - p.z).length() < 0.6 + wide:
+				hit["people"] = 50.0
+		if Vector2(at.x - me.x, at.z - me.z).length() < 0.35 + wide * 0.75:   # it may come down close beside the keeper, never on them
+			hit["people"] = 50.0
+		for c in [Chopping.BLOCK, Scope.AT if GameState.has_up("telescope") else Chopping.BLOCK]:
+			if Vector2(at.x - c.x, at.z - c.z).length() < 0.4 + wide * 0.8:
+				hit["block"] = 20.0
+		if absf(at.x) > YardFence.FX - wide * 0.5 or at.z > YardFence.FZ1 - wide * 0.5:
+			hit["fence"] = maxf(hit.get("fence", 0.0), 6.0 + 6.0 * (1.0 - float(q) / steps))
+		for b in BOULDERS:   # its logs would lie in it
+			if far < 3.2 and Vector2(at.x - b.x, at.z - b.z).length() < 0.6:
+				hit["boulder"] = 4.0
+		for j in _trees.size():
+			if j != i and not _trees[j].has("skip") and _trees[j].state == "up" and (_trees[j].at - at).length() < 0.5 + wide * 0.85:
+				hit["pine%d" % j] = 12.0
+	for k in hit:
+		cost += hit[k]
+	return cost
+
+
+## The fallen part at `ang` from upright: it turns on the far edge of its cut, then slides off the stump onto its boughs.
+func _tilt(i: int, ang: float) -> void:
+	var T: Dictionary = _trees[i]
+	var s: float = T.s
+	var y: float = T.cut_y * s
+	var r: float = TrunkCut.radius(T.grid, T.cut_y) * s
+	var hinge: Vector3 = T.at + Vector3.UP * y + T.dir * r * 0.8
+	var turn := Transform3D(Basis(Vector3.UP.cross(T.dir).normalized(), ang), Vector3.ZERO)
+	var off := smoothstep(0.72, 1.0, ang / (PI / 2.0))
+	var rest := 0.42 * s   # the boughs hold the butt this far off the snow
+	var slide: Vector3 = T.dir * 0.3 * off + Vector3.DOWN * (y + r * 0.8 - rest) * off
+	T.top.transform = Transform3D(Basis.IDENTITY, hinge + slide) * turn * Transform3D(Basis.IDENTITY, -hinge) * (T.home as Transform3D)
+
+
+## Where it ends: past level, the tip down in the snow.
+func _lie_angle(T: Dictionary) -> float:
+	return PI / 2.0 + atan(0.30 * float(T.s) / float(T.tall))
+
+
+func _land(i: int) -> void:
+	var T: Dictionary = _trees[i]
+	_tilt(i, _lie_angle(T))
+	T.use.position = T.at + T.dir * 1.5
+	T.use.pick_height = 0.4
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	var n: Dictionary = GameState.n
+	if not n.has("treeHp") or not is_same(n.get("pines"), get_meta("pines")):
+		_sync()   # a new night, or another save
+	elif _glogs.size() != (n.gLogs as Array).size():
+		_relog()
+	for i in _trees.size():
+		if not _trees[i].has("skip"):
+			_move(i, dt)
+	_tick_swing(dt)
+
+
+func _move(i: int, dt: float) -> void:
+	var T: Dictionary = _trees[i]
+	T.t += dt
+	match T.state:
+		"up":
+			if T.shake > 0.0:
+				T.shake = maxf(0.0, T.shake - dt * 1.6)
+				var k: float = sin((1.0 - T.shake) * 34.0) * T.shake * T.shake * 0.016
+				T.g.transform = Transform3D(Basis(T.push, k), Vector3.ZERO) * (T.home as Transform3D)
+				T.g.position = T.at
+				T.top.transform = T.g.transform
+		"creak":   # the last fibres go one by one
+			var k: float = T.t / CREAK
+			T.ang = 0.05 * k * k + (0.004 * sin(_t * 60.0) * (1.0 - k))
+			_tilt(i, T.ang)
+			if k >= 1.0:
+				T.state = "falling"
+				T.ang = 0.05
+				T.vel = 0.12
+		"falling":
+			T.vel += FALL_K * sin(T.ang) * dt
+			T.ang += T.vel * dt
+			if T.ang >= PI / 2.0:
+				T.state = "down"
+				T.t = 0.0
+				_crash(i)
+			_tilt(i, minf(T.ang, PI / 2.0))
+		"down":
+			var rest := _lie_angle(T)
+			_tilt(i, lerpf(PI / 2.0, rest, smoothstep(0.0, 0.5, T.t)) - absf(sin(T.t * 9.0)) * exp(-T.t * 5.0) * 0.07)
+			if T.t > 0.9:
+				T.state = "lie"
+				_land(i)
+				ch._note("Cut it into logs where it lies")
+
+
+func _crash(i: int) -> void:
+	var T: Dictionary = _trees[i]
+	var p := get_tree().get_first_node_in_group("player") as Node3D
+	var off := to_local(p.global_position).distance_to(T.at + T.dir * T.tall * 0.4) if p else 4.0
+	Sfx.play("fell_crash", to_global(T.at + T.dir * T.tall * 0.4), 1.0, 1.0, "SFX", 16.0)
+	_kick(9.0 * clampf(1.4 - off / 9.0, 0.2, 1.0))
+	_snow.cloud(T.at + T.dir * T.tall * 0.12, T.dir, T.tall * 0.85)
+	for q in 7:   # and what was still on its boughs is thrown off along it
+		_snow.drop(T.at + T.dir * T.tall * (0.2 + 0.11 * q) + Vector3.UP * 0.6, 10, Vector3(0.5, 0.25, 0.7), Vector3.UP * 1.6 + T.dir * 0.6, 1.2)
+
+
+# ---------------------------------------------------------------- cutting it up
+
+## A chop on a lying pine: the first strips its boughs and frees one log, the second frees the other two.
+func cut_up(i: int) -> void:
+	var T: Dictionary = _trees[i]
+	var R: Dictionary = GameState.n.pines[i]
+	if T.has("skip") or T.state != "lie" or int(R.lie) <= 0:
+		return
+	R["lie"] = int(R.lie) - 1
+	var at: Vector3 = T.at + T.dir * 1.3 + Vector3.UP * 0.3
+	Sfx.play("fell_limbs" if int(R.lie) == 1 else "fell_hit", to_global(at), 1.0, 1.0, "SFX", 8.0)
+	if int(R.lie) == 0:
+		Sfx.play("split", to_global(at), 0.9, 0.85, "SFX", 8.0)
+	_kick(2.2)
+	var spots := _log_spots(T)
+	if int(R.lie) == 1:
+		_shed(T)
+		_lay_held(i)
+		_free_log(spots[0], T, -1.0)
+	else:
+		for h in T.held:
+			h.queue_free()
+		T.held = []
+		T.state = "gone"
+		_free_log(spots[1], T, 1.0)
+		_free_log(spots[2], T, -1.0)
+		ch._note("+3 LOGS. Carry them to the chopping block")
+
+
+## The boughs come off: the crown in pieces, each dropping away from the trunk to its own side, settling and sinking into the snow.
+func _shed(T: Dictionary) -> void:
+	T.top.visible = false
+	_snow.cloud(T.at + T.dir * T.tall * 0.2, T.dir, T.tall * 0.6, 0.35)
+	for b in 9:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _meshes["%sBough%d" % [T.kind, b]]
+		add_child(mi)
+		var from: Transform3D = T.top.transform * Transform3D(Basis.IDENTITY, _meshes["%sBough%dAt" % [T.kind, b]])
+		mi.transform = from
+		var axis: Vector3 = T.at + T.dir * (from.origin - T.at).dot(T.dir)
+		var side: Vector3 = T.dir.cross(Vector3.UP) * (1.0 if (from.origin - axis).dot(T.dir.cross(Vector3.UP)) >= 0.0 else -1.0)
+		var roll := Vector3.UP.cross(side).normalized()
+		var wait := 0.03 * b
+		_snow.drop(from.origin + Vector3.UP * 0.2, 7, Vector3(0.35, 0.15, 0.35), Vector3.UP * 0.8 + side * 0.5)
+		var go := func(k: float):
+			var down := k * k
+			var at: Vector3 = from.origin + side * 0.55 * sin(k * PI / 2.0)
+			at.y = lerpf(from.origin.y, 0.12, down) + sin(k * PI) * 0.12
+			mi.transform = Transform3D(Basis(roll, 0.9 * k) * from.basis, at)
+		var sink := func(k: float): mi.position.y = 0.12 - k * 1.5
+		var tw := mi.create_tween()
+		tw.tween_interval(wait)
+		tw.tween_method(go, 0.0, 1.0, 0.55)
+		tw.tween_interval(1.6)
+		tw.tween_method(sink, 0.0, 1.0, 2.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_callback(mi.queue_free)
+
+
+## Three logs end to end where the trunk lies, drawn back inside the fence.
+func _log_spots(T: Dictionary) -> Array:
+	var out := []
+	for k in 3:
+		var at: Vector3 = T.at + T.dir * (0.95 + k * (LOG + 0.02))
+		for b in BOULDERS:
+			var off := Vector3(at.x - b.x, 0, at.z - b.z)
+			if off.length() < 0.75:   # beside a boulder, not in it
+				at = b + (off.normalized() if off.length() > 0.05 else Vector3.FORWARD) * 0.75
+		out.append(Vector3(clampf(at.x, -7.5, 7.5), 0.15, clampf(at.z, 3.8, 10.6)))
+	return out
+
+
+func _lay_held(i: int) -> void:
+	var T: Dictionary = _trees[i]
+	for k in [1, 2]:
+		var l := _log_node(_log_spots(T)[k], atan2(-T.dir.z, T.dir.x))
+		T.held.append(l)
+
+
+func _free_log(at: Vector3, T: Dictionary, side: float) -> void:
+	var roll: Vector3 = T.dir.cross(Vector3.UP) * side * 0.22
+	(GameState.n.gLogs as Array).append([at.x + roll.x, at.z + roll.z, atan2(-T.dir.z, T.dir.x) + side * _rng.randf_range(0.1, 0.3)])
+	_spawn_log(GameState.n.gLogs.back())
+	var l: Node3D = _glogs.back()
+	var to := l.position
+	l.position = at
+	create_tween().tween_property(l, "position", to, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+
+
+func _log_node(at: Vector3, turn: float) -> Node3D:
+	var h := Node3D.new()
+	h.position = at
+	h.rotation.y = turn
+	var m := Hands.clone_item("Item_log")
+	if m:
+		m.scale = Vector3.ONE * 1.4
+		h.add_child(m)
+	add_child(h)
+	return h
+
+
+func _relog() -> void:
+	for l in _glogs:
+		l.queue_free()
+	_glogs.clear()
+	for rec in GameState.n.gLogs:
+		_spawn_log(rec)
+
+
+func _spawn_log(rec: Array) -> void:
+	var h := _log_node(Vector3(rec[0], 0.13, rec[1]), rec[2])
+	_glogs.append(h)
+	var u := Usable.new()
+	u.radius = 1.7
+	u.pick_radius = 0.7
+	u.label = func(): return "E: pick up the log" if not GameState.n.get("log", false) else ""
+	u.used.connect(func(_p):
+		if GameState.n.get("log", false):
+			return
+		GameState.n["log"] = true
+		(GameState.n.gLogs as Array).erase(rec)
+		_glogs.erase(h)
+		h.queue_free())
+	h.add_child(u)
+
+
+func _kick(k: float) -> void:
+	ch._kick = maxf(ch._kick, k * float(GameState.settings.get("bob", 1.0)))
+
+
+# ---------------------------------------------------------------- the swing
+
+static func _turn(p: Array) -> Quaternion:
+	var y := (p[0] as Vector3).normalized()
+	var z := -((p[1] as Vector3) - y * y.dot(p[1])).normalized()
+	return Quaternion(Basis(y.cross(z), y, z))
+
+
+static func _blend(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
+	return {"q": (a.q as Quaternion).slerp(b.q, k), "at": (a.at as Vector3).lerp(b.at, k), "left": lerpf(a.left, b.left, k)}
+
+
+static func _pose(name_: String) -> Dictionary:
+	if name_ == "rest":
+		return {"q": Quaternion(Vector3.RIGHT, 0.35), "at": Vector3.ZERO, "left": 0.0}
+	return {"q": _turn(SWING[name_]), "at": SWING[name_][2], "left": 1.0}
+
+
+## Back, round into the wood gathering speed, dead still in it, a tremble, wrenched free, and back to rest.
+func _tick_swing(dt: float) -> void:
+	if _swing.is_empty():
+		return
+	var hands := ch._hands()
+	if not ch.holding_axe():   # put away in mid-swing
+		_swing = {}
+		if hands:
+			hands.axe_pose = {}
+		return
+	_swing.t += dt
+	var t: float = _swing.t
+	var cock := _pose("over" if _swing.over else "cock")
+	var hit := _pose("down" if _swing.over else "hit")
+	var up := 0.26
+	var land := up + 0.11
+	var P: Dictionary
+	if t < up:
+		P = _blend(_pose("rest"), cock, Chopping._smooth(t / up))
+	elif t < land:
+		var k := (t - up) / (land - up)
+		P = _blend(cock, hit, k * k)
+	elif t < land + BITE:
+		P = hit
+	elif t < land + STUCK:
+		P = hit
+		var k := (t - land - BITE) / (STUCK - BITE)
+		P.q = Quaternion(Vector3.UP, sin(k * 22.0) * 0.02 * (1.0 - k)) * (P.q as Quaternion)
+	elif t < land + STUCK + 0.12:
+		if not _swing.get("pulled", false):
+			_swing["pulled"] = true
+			Sfx.play("fell_pull")
+		# wrenched free, back along the way it came
+		P = _blend(hit, cock, 0.3 * Chopping._smooth((t - land - STUCK) / 0.12))
+	else:
+		P = _blend(_blend(hit, cock, 0.3), _pose("rest"), Chopping._smooth(minf(1.0, (t - land - STUCK - 0.12) / 0.3)))
+	if hands:
+		hands.axe_pose = {"x": P.at.x, "y": P.at.y, "z": P.at.z, "rx": 0.35, "rz": 0.0, "w": 0.5, "q": P.q, "left": P.left}
+	if not _swing.hit and t >= land:
+		_swing.hit = true
+		if _swing.over:
+			cut_up(_swing.i)
+		else:
+			hit_tree(_swing.i, _swing.aim)
+	if t > land + STUCK + 0.42:
+		_swing = {}

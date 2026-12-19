@@ -129,7 +129,7 @@ func _ready() -> void:
 		$Inn/Fire.set_fire(70.0)
 		GameState.n["blockLog"] = true                  # a log on the block and a pine coming down, for the shots
 		for i in 5:
-			$Inn/Chopping.hit_tree(0)
+			$Inn/Chopping.felling.hit_tree(0)
 		GameState.g["hasAxe"] = true
 		GameState.n["sel"] = "axe"
 		get_tree().create_timer(7.0).timeout.connect(func():   # the axe raised over the log, for the pad shot
@@ -222,6 +222,10 @@ func _ready() -> void:
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
 		add_child(cs)
+	if "--fell-shots" in args:   # felling a yard pine, from the keeper's eyes (tools/fell_shots.gd)
+		var fs: Node = load("res://tools/fell_shots.gd").new()
+		fs.dir = args[args.find("--fell-shots") + 1]
+		add_child(fs)
 	if "--outbuilding-shots" in args:   # close-ups of the outbuildings (port PR 17)
 		var os_: Node = load("res://tools/outbuilding_shots.gd").new()
 		os_.dir = args[args.find("--outbuilding-shots") + 1]
