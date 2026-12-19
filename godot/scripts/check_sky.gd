@@ -114,6 +114,8 @@ func run(host: Node) -> String:
 	var snow_code := (load("res://shaders/snow.gdshader") as Shader).code
 	if not snow_code.contains("contact shade") or snow_code.contains("SPECULAR"):
 		return "snow.gdshader lost its footprint contact shade, or grew a specular term"
+	if not snow_code.contains("max(COLOR.rgb"):
+		return "snow.gdshader can pow() a negative vertex colour: NaN pixels bloom into white blobs"
 	if not (load("res://shaders/curtain.gdshader") as Shader).code.contains("draught"):
 		return "the curtain shader has no draught"
 	var stir := CurtainStir.new()

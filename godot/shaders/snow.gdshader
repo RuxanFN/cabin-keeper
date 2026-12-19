@@ -184,8 +184,9 @@ void fragment() {
 	vec3 tint = mix(vec3(0.95, 0.97, 1.0), vec3(0.99, 0.955, 1.0), smoothstep(0.4, 0.8, n1));   // cool blue into a little lavender
 	tint = mix(tint, vec3(0.955, 0.96, 0.965), smoothstep(0.55, 0.85, n2) * 0.55);              // and grey in places
 	vec3 bc = mode == 2 ? v_col : base_color.rgb;
+	// max: MSAA extrapolates COLOR below 0 on sliver edges, pow() then gives NaN and the glow smears it into a white blob
 	// the porch/path cells' vertex colours are sRGB like base_color; raw, they came out far whiter than the yard beside them
-	vec3 vc = use_vertex_color ? pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)) : vec3(1.0);
+	vec3 vc = use_vertex_color ? pow((max(COLOR.rgb, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)) : vec3(1.0);
 	vec3 alb = bc * vc * tint * (0.985 + n3 * 0.03) * tex;
 	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no ground snow here (bare, or not rasterised yet)
 	// not under the cabin (it showed through the floorboards) or the porch deck (z to 5.2): cut here, under them, so the
