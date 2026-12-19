@@ -8,7 +8,7 @@ extends Node3D
 ## those clips; TM_PARTS=1 colours each body part (and dots the measured mouth) to check where one part ends.
 
 const SEAT_HANDS: Dictionary = preload("res://data/guests_data.gd").SEAT_HANDS
-const CELL := Vector2i(220, 300)
+var CELL := Vector2i(220, 300) * (2 if OS.get_environment("TM_BIG") != "" else 1)   ## TM_BIG=1: twice the size, for close checks
 const FRAMES := 6
 const ANGLES := [[0.0, 1.0, 3.1], [PI / 2, 1.0, 3.1], [PI * 0.78, 1.0, 3.1], [PI * 0.3, 0.6, 1.7]]   ## yaw, look-at height, distance
 
@@ -182,7 +182,9 @@ func _shot(g: Guest, clip: String) -> void:
 	for a in ANGLES.size():
 		var ang: Array = ANGLES[a]
 		var at := Vector3(0, ang[1] * g.scale.y, 0)
-		if a == 3 and clip in ["wave", "knock", "eat", "drink", "seated", "doze"]:
+		if a == 3 and OS.get_environment("TM_BIG") != "" and clip in ["idle", "brisk"]:
+			at = g.head.global_position + Vector3(0, -0.12, 0)   # the head, shoulders and chest
+		elif a == 3 and clip in ["wave", "knock", "eat", "drink", "seated", "doze"]:
 			at = Vector3(-0.22, 1.05, 0) * g.scale.y   # the close-up on the working shoulder
 			if clip in ["eat", "drink"]:
 				at = g.head.global_position + Vector3(-0.12, 0.02, 0)   # the face, the spoon and the bowl's rim

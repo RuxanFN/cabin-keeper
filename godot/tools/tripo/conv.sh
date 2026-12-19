@@ -5,8 +5,8 @@ set -e
 k=$1; src=$2; opt=${3:-{\}}
 B=${BLENDER:-"$LOCALAPPDATA/Programs/blender-5.3.0-windows-x64/blender.exe"}
 mkdir -p work; touch work/.gdignore; W=$(cygpath -w "$PWD/work" 2>/dev/null || echo "$PWD/work")
-"$B" -b --factory-startup --python stage1.py -- "$src" "$W/$k.blend" 12000 | grep -E "^faces|rror:" || true
-"$B" -b --factory-startup --python stage2.py -- "$W/$k.blend" "$W/${k}_lo.blend" | grep -E "voxel|lo faces|rror:" || true
+"$B" -b --factory-startup --python stage1.py -- "$src" "$W/$k.blend" 1000000 | grep -E "^faces|rror:" || true
+"$B" -b --factory-startup --python stage2.py -- "$W/$k.blend" "$W/${k}_lo.blend" "$opt" | grep -E "lo faces|baked|rror:" || true
 "$B" -b --factory-startup --python stage3.py -- "$W/${k}_lo.blend" "$W/$k.glb" "$opt" | grep -E "^H |angle|rror|Traceback" || true
 "$B" -b --factory-startup --python render.py -- "$W/${k}_rig.blend" "$W/r_$k" | grep -E "rror:" || true
 python -c "

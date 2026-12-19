@@ -230,6 +230,7 @@ func _measure(mi: MeshInstance3D, m: Mesh) -> Dictionary:
 	var head_y := (person.find_child("Head", true, false) as Node3D).position.y
 	var zf := {}
 	var zb := {}
+	var xw := {}
 	var face := []   # [y, z] of the head's front strip
 	var hand_d := []
 	var hl := (person.find_child("ArmL", true, false) as Node3D).position + (person.find_child("ElbowL", true, false) as Node3D).position \
@@ -248,6 +249,10 @@ func _measure(mi: MeshInstance3D, m: Mesh) -> Dictionary:
 				var c := Vector2i(floori(p.x / GRID), floori(p.y / GRID))
 				zf[c] = maxf(zf.get(c, -INF), p.z)
 				zb[c] = minf(zb.get(c, INF), p.z)
+			if top in ["Torso", "LegL", "LegR", "KneeL", "KneeR"] and tw > 0.5:   # the standing body, for the arms to hang beside
+				var sc := Vector2i(floori(p.x / GRID), floori(p.y / GRID))
+				var zr: Vector2 = xw.get(sc, Vector2(INF, -INF))
+				xw[sc] = Vector2(minf(zr.x, p.z), maxf(zr.y, p.z))
 			elif top == "Head" and tw > 0.6 and absf(p.x) < 0.04:
 				face.append(Vector2(p.y, p.z))
 			elif top == "ElbowL" and tw > 0.9 and p.distance_to(hl) < 0.2:
@@ -262,9 +267,41 @@ func _measure(mi: MeshInstance3D, m: Mesh) -> Dictionary:
 			mz = maxf(mz, f.y)
 	if mz == -INF:
 		mz = 0.15
-	return {"zf": zf, "zb": zb, "hand_r": hand_r, "mouth": Vector3(0, MOUTH_UP, mz + 0.015)}
+	return {"zf": zf, "zb": zb, "xw": xw, "hand_r": hand_r, "mouth": Vector3(0, MOUTH_UP, mz + 0.015)}
 
 const MOUTH_UP := 0.1
+
+
+## How far (rotation about z, outward +) the left arm hangs from its rest at a stand: stage3 swings the arms down only until
+## they clear the chest, which left wide arms (the queen's 29 degrees). Brought in until the forearm or mitten would touch the
+## body beside it (`xw`: the standing body's depth range per x, y cell) (or 8 degrees from straight down), less a hair of air. The right arm mirrors it.
+func arm_hang() -> float:
+	if body.is_empty():
+		return 0.07
+	var sh := (person.find_child("ArmL", true, false) as Node3D).position
+	var el := sh + (person.find_child("ElbowL", true, false) as Node3D).position
+	var hd := el + (person.find_child("HandL", true, false) as Node3D).position
+	var r: float = body.hand_r
+	var xw: Dictionary = body.xw
+	var a0 := atan2(hd.x - sh.x, sh.y - hd.y)   # the rest angle from straight down
+	var best := 0.0
+	var rz := 0.0
+	while a0 + rz > 0.14:
+		rz -= 0.02
+		var b := Basis(Vector3.BACK, rz)
+		var hit := false
+		for f in [0.5, 0.75, 1.0]:   # along the forearm to the mitten's centre
+			var q: Vector3 = sh + b * (el.lerp(hd, f) - sh)
+			var rr: float = r * (0.6 + 0.4 * f) * 0.85
+			for cx in range(floori((q.x - rr) / GRID), floori((q.x + rr) / GRID) + 1):
+				for cy in range(floori((q.y - rr) / GRID), floori((q.y + rr) / GRID) + 1):
+					var zr: Vector2 = xw.get(Vector2i(cx, cy), Vector2(INF, -INF))
+					if q.z > zr.x - rr * 0.5 and q.z < zr.y + rr * 0.5:   # body at this spot, level with the arm (a pack behind it is not)
+						hit = true
+		if hit:
+			break
+		best = rz
+	return best + 0.02 if best < 0.0 else 0.07
 
 
 ## Where a mitten centred at `p` (torso space) has to be not to sink into the body: pushed straight out in front of the

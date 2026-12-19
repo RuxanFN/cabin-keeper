@@ -120,6 +120,7 @@ var smile: Array = []
 var jaw: Node3D = null     ## the nutcracker's wooden jaw (NutJaw): it talks and eats instead of the plain mouth
 var jaw_y := 0.0
 var tripo := false          ## built from a Tripo model (assets/models/tripo/<key>.glb): one skinned mesh, TripoSkin moves it
+var arm_hang := 0.07   ## the arms' outward tilt at a stand (a Tripo body measures its own: TripoSkin.arm_hang)
 var mouth_off := Vector3(0, -0.075, 0.15)   ## the mouth in the head's space (a Tripo head is measured: TripoSkin.body)
 var skin: TripoSkin = null
 var hand_offs := [HAND_OFF, HAND_OFF]   ## where each mitten is from its elbow (a Tripo model's own HandL/HandR)
@@ -167,8 +168,6 @@ func build(bare := false) -> void:
 	knees = [_n("KneeL"), _n("KneeR")]
 	for j in [torso, head] + arms + elbows + legs + knees:
 		j.rotation_order = EULER_ORDER_XYZ
-	arms[0].rotation.z = 0.07
-	arms[1].rotation.z = -0.07
 	tripo = not person.find_children("*", "Skeleton3D", true, false).is_empty()
 	if tripo:
 		hand_offs = [_n("HandL").position, _n("HandR").position]
@@ -179,6 +178,9 @@ func build(bare := false) -> void:
 		skin.guest = self
 		person.add_child(skin)
 		mouth_off = skin.body.get("mouth", mouth_off)
+		arm_hang = skin.arm_hang()
+	arms[0].rotation.z = arm_hang
+	arms[1].rotation.z = -arm_hang
 	var mid := _n("SmileMid")
 	if mid and shown(mid):
 		smile = [_n("SmileEndL"), _n("SmileEndR"), mid]
@@ -375,7 +377,7 @@ static func stride(g: Node3D, W: Dictionary, dt: float, v: float, advance := tru
 		var sw := a * sd * (0.12 if (i == 0 and bag > 0.0) else 0.48) * amp
 		var tx := sw
 		var ty := -sd * maxf(0.0, sw) * 0.22
-		var tz := -sd * (0.07 + 0.03 * amp + (bag * 0.12 if i == 0 else 0.0)) + s0 * 0.015 * amp
+		var tz: float = -sd * (float(g.get("arm_hang")) if "arm_hang" in g else 0.07) - sd * (0.03 * amp + (bag * 0.12 if i == 0 else 0.0)) + s0 * 0.015 * amp
 		var r: Vector3 = arms[i].rotation
 		arms[i].rotation = Vector3(r.x + (tx - r.x) * k, r.y + (ty - r.y) * k, r.z + (tz - r.z) * k)
 	var ke := 1.0 - exp(-dt * 12.0)
@@ -404,8 +406,8 @@ func stand_still() -> void:
 		l.rotation.x = 0.0
 	for k in knees:
 		k.rotation.x = 0.03
-	arms[0].rotation = Vector3(0, 0, 0.07)
-	arms[1].rotation = Vector3(0, 0, -0.07)
+	arms[0].rotation = Vector3(0, 0, arm_hang)
+	arms[1].rotation = Vector3(0, 0, -arm_hang)
 	for e in elbows:
 		e.rotation.x = -0.15
 		e.rotation.y = 0.0
@@ -848,10 +850,10 @@ func _knocking(dt: float) -> void:
 		if t >= 0.3 and not _knock_sounded:
 			_knock_sounded = true
 			Sfx.play("knock", global_position)
-		arms[1].rotation = Vector3(-0.95 * raise, 0.0, -0.07 + 0.12 * raise)
+		arms[1].rotation = Vector3(-0.95 * raise, 0.0, -arm_hang + 0.12 * raise)
 		elbows[1].rotation.x = lerpf(-0.15, -1.3, raise) + rap * 0.45 * raise   # the forearm snaps at the door
 		if knock_anim <= 0.0:
-			arms[1].rotation = Vector3(0, 0, -0.07)
+			arms[1].rotation = Vector3(0, 0, -arm_hang)
 			elbows[1].rotation.x = -0.15
 
 

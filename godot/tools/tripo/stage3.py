@@ -50,6 +50,7 @@ ya = float(np.median(Y[outer]))
 wa *= sm(Z, zlo - opt.get('below', .12) * H, zlo - .05 * H)
 wa *= 1 - sm(np.abs(Y - ya), 1.4 * r + opt.get('depth', .02) * H, 2.2 * r + opt.get('depth', .02) * H + .02 * H)
 wa *= 1 - sm(Z, zn, zn + .03 * H) * (1 - sm(ax, .55 * mx, .65 * mx))   # a wide hat brim stays with the head; big mittens rise above the neck too
+wa *= 1 - sm(Z, zhi + .005 * H, zhi + .03 * H) * (1 - sm(ax, xs + .45 * (xe - xs), xe))   # sitting on top of the shoulder (epaulettes, a cape's yoke, collars): the body's, or the arms-down swing tips it over the arm
 we = wa * sm(ax, xe - .03 * H, xe + .03 * H)
 wl = (1 - sm(Z, zh - .05 * H, zh + .02 * H)) * (1 - wa)
 wk = wl * (1 - sm(Z, zk - .03 * H, zk + .03 * H))
@@ -61,21 +62,58 @@ W['Torso'] = np.clip(1 - sum(W.values()), 0, 1)
 if 'slim' in opt:   # very thick arms (the yeti's fur) hang out wide: pull the arm in toward its own axis first
     f = 1 - wa * (1 - opt['slim'])
     P[:, 2] = za + (P[:, 2] - za) * f; P[:, 1] = P[:, 1] * f
-# arms down: swing each arm about its shoulder (front-back axis) until its inside clears the body
+# arms down, as a curve: each arm bends down over the shoulder from near the neck out past the shoulder joint, the way a
+# real shoulder rounds into the arm (swinging it about one pivot left a square 90-degree shoulder); the part above the
+# armpit bends with it, the side of the body below it does not. First each mitten turns on the forearm (more toward the
+# wrist, none at the elbow) until its palm faces down in the T-pose, so the hanging arm rests palm to the leg, thumb forward.
 L = mx - xs
 phi = math.asin(min(.9, max(.12, (w + r * 1.1 - xs) / (.55 * L)))) + opt.get('splay', 0.0)
 th = math.pi / 2 - phi
 print('arm angle from vertical %.1f deg' % math.degrees(phi))
-J = {'Torso': Vector((0, 0, 0)), 'Head': Vector((0, 0, zn)), 'ArmL': Vector((xs, 0, za)), 'ArmR': Vector((-xs, 0, za)),
-     'ElbowL': Vector((xe, 0, za)), 'ElbowR': Vector((-xe, 0, za)), 'LegL': Vector((xl, 0, zh)), 'LegR': Vector((-xl, 0, zh)),
+xb = .45 * w                                   # where the bend starts, by the neck
+Lb = (xs - xb) + .35 * (xe - xs)               # how long the curve is
+ya = float(np.median(Y[outer]))
+for s, k in ((1, 'L'), (-1, 'R')):
+    arm = (W['Arm' + k] + W['Elbow' + k]) > .002
+    hand = arm & (X * s > mx - .14 * H)
+    if hand.sum() > 20:   # the thumb: the mitten's widest direction across the arm, on the side it sticks out further
+        Q = np.stack([Y[hand] - Y[hand].mean(), Z[hand] - Z[hand].mean()], 1)
+        ev, evec = np.linalg.eigh(Q.T @ Q)
+        e1 = evec[:, 1]; pr = Q @ e1
+        if pr.max() < -pr.min(): e1 = -e1
+        tw = math.pi - math.atan2(e1[1], e1[0])   # turn the thumb to point forward (-Y): the hanging palm then faces the leg
+        tw = (tw + math.pi) % (2 * math.pi) - math.pi
+        tw = opt.get('twist' + k, tw)
+        print('thumb %s (%.2f, %.2f)' % (k, e1[0], e1[1]))
+        f = sm(X * s, xe, xe + .6 * (mx - xe)) * (W['Arm' + k] + W['Elbow' + k])
+        a_ = tw * f; c, sn = np.cos(a_), np.sin(a_)
+        dy, dz = Y - ya, Z - za
+        Yn = ya + dy * c - dz * sn; Zn = za + dy * sn + dz * c
+        P[:, 1] = np.where(arm, Yn, P[:, 1]); P[:, 2] = np.where(arm, Zn, P[:, 2])
+        print('palm twist %s %.0f deg' % (k, math.degrees(tw)))
+X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
+def bend(x, z, s):
+    u = x * s - xb; v = z - za; R = Lb / th
+    a_ = np.clip(u / Lb, 0, 1) * th
+    bx = xb + (R + v) * np.sin(a_); bz = za - R + (R + v) * np.cos(a_)
+    over = np.maximum(u - Lb, 0)
+    bx = bx + over * np.cos(th); bz = bz - over * np.sin(th)
+    bx = np.where(u <= 0, x * s, bx); bz = np.where(u <= 0, z, bz)
+    return bx * s, bz
+cap = sm(Z, zlo - .01 * H, zlo + .03 * H) * (1 - sm(Z, zn - .02 * H, zn + .01 * H))   # the shoulder: above the armpit, below the neck (a hat brim is not)
+cap *= 1 - sm(np.abs(Y - ya), 1.4 * r + .02 * H, 2.2 * r + .04 * H)   # and level with the arm front to back (a pack or a cape behind it is not)
+for s, k in ((1, 'L'), (-1, 'R')):
+    side = (X * s) > 0
+    m = np.clip(np.maximum(W['Arm' + k] + W['Elbow' + k], cap * sm(ax, xb, xs)), 0, 1) * side
+    bx, bz = bend(X, Z, s)
+    P[:, 0] = P[:, 0] + (bx - P[:, 0]) * m; P[:, 2] = P[:, 2] + (bz - P[:, 2]) * m
+    X, Z = P[:, 0], P[:, 2]
+J = {'Torso': Vector((0, 0, 0)), 'Head': Vector((0, 0, zn)), 'LegL': Vector((xl, 0, zh)), 'LegR': Vector((-xl, 0, zh)),
      'KneeL': Vector((xl, 0, zk)), 'KneeR': Vector((-xl, 0, zk))}
 for s, k in ((1, 'L'), (-1, 'R')):
-    R = np.array(Matrix.Rotation(s * th, 3, 'Y'))
-    S = np.array(J['Arm' + k]); t = s * th * (W['Arm' + k] + W['Elbow' + k])   # each vertex turns by its share of the angle: no LBS pinch
-    d = P - S; c, sn = np.cos(t), np.sin(t)
-    P = np.stack([d[:, 0] * c + d[:, 2] * sn, d[:, 1], -d[:, 0] * sn + d[:, 2] * c], 1) + S
-    J['Elbow' + k] = Vector(R @ (np.array(J['Elbow' + k]) - S) + S)
-    J['Hand' + k] = Vector(R @ (np.array((s * (mx - opt.get('hand', .05) * H), 0, za)) - S) + S)
+    for name, x in (('Arm', xs), ('Elbow', xe), ('Hand', mx - opt.get('hand', .05) * H)):
+        bx, bz = bend(np.array([x * s]), np.array([za]), s)
+        J[name + k] = Vector((float(bx[0]), 0, float(bz[0])))
 # shoulders at 1.2 m like people.gltf
 k = opt.get('shoulder_h', 1.2) / za
 P *= k

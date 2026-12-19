@@ -253,15 +253,19 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   Guests node (process priority 100). `Visitors.apply_costume` leaves a Tripo body alone (it is the costume).
 - **No face rig:** the face is painted on, so no blink, brows or talking mouth (`Faces.rig` is null, as for the snowman before).
 - **Building one:** `tools/tripo/` (Blender 5.3, run from that folder): export the model from Tripo as GLB with 2k textures, then
-  `bash conv.sh <key> "<downloaded>.glb" ['{"turn": 180}']`. `stage1.py` imports and roughly decimates, `stage2.py` voxel-remeshes
-  (coarsening until the shape is closed: Tripo's double layers punch tunnels at fine voxels), decimates to ~12k tris, smart-UVs
-  and bakes the colour to 1024 px, `stage3.py` faces it to -Y (arms span X, toes point forward; `turn` overrides when there are
-  no toes, like the snowman), finds shoulders, elbows, hips, knees and neck from slices, skins it, swings the arms down to clear
-  the body, scales the shoulders to 1.2 m (people.gltf's) and exports with WEBP textures (Godot's JPEG loader rejected Blender's).
-  `conv.sh` also writes a four-view strip, `strip_<key>.png`, to check it by eye. `models.tsv` lists every model's Tripo title,
-  key and stage3 options (the wizard and queen need their arms placed by hand). The yeti is left out on purpose: Tripo made his arms flat fur slabs that look blocky
-  however they are bent, so he keeps the 1.0 costume body until he is remade in Tripo: same look as the current Tripo yeti (Christian likes it; "yeti monster 3d model"), only with slimmer arms or arms already down. stage2 bakes metal as plain colour
-  (Cycles drops metal from the diffuse pass, which turned the knight's armour black).
+  `bash conv.sh <key> "<downloaded>.glb" ['{"turn": 180}']`, or `bash rebuild_all.sh <downloads folder> [key ...]` for every
+  model in `models.tsv` (two at a time, about five minutes each). `stage1.py` imports, welds the corners Tripo splits at every UV
+  seam and decimates to 1M triangles; `stage2.py` decimates a copy to 60k, gives it new UVs and bakes colour, roughness/metal
+  and a normal map at 2k from the 1M surface (clean edges between colours, metal kept). `bash restage3.sh [key ...]` re-runs
+  only stage3 from the saved stage2 output, for a stage3 change. Until 2026-12-18 a stage2 voxel-remeshed, smoothed six times and re-baked the colour at 1024 px, which melted
+  every seam, button and edge into play dough. `stage3.py` faces it to -Y (arms span X, toes point forward; `turn` overrides
+  when there are no toes, like the snowman), finds shoulders, elbows, hips, knees and neck from slices, skins it (what sits on
+  top of the shoulder, like epaulettes, stays with the body), turns each mitten on its forearm so the thumb points forward
+  (the hanging palm faces the leg), bends each arm down in a curve from by the neck (a round shoulder, not the square one a
+  single pivot gave) until it clears the body, scales the shoulders to
+  1.2 m (people.gltf's) and exports with WEBP textures (Godot's JPEG loader rejected Blender's). `models.tsv` lists every
+  model's Tripo title, key and stage3 options. The yeti is left out on purpose: Tripo made his arms flat fur slabs that look blocky
+  however they are bent, so he keeps the 1.0 costume body until he is remade in Tripo: same look as the current Tripo yeti (Christian likes it; "yeti monster 3d model"), only with slimmer arms or arms already down.
 - **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
   mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
 - **Cloth weights (2026-12-18):** stage3 splits everything below the hips between the legs at a line down the middle, so long coats, skirts, capes and aprons tore open between the knees. `TripoSkin` re-weights each model once on load (`_reweight`, cached per mesh): on a leg stays with that leg; cloth hanging clear of the legs blends left to right across the hips, leaves the knee to the thigh and gives part of its share to the hips (more behind the legs, so a seat does not pull a skirt through it). The snowman's ball has no leg weight. Check: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <dir> [keys]`, one sheet per model and clip (front, side, back three-quarter, close-up across the cycle).

@@ -403,7 +403,7 @@ static func hop_gait(g: Guest, W: Dictionary, dt: float, vel: float) -> void:
 	for i in 2:   # the twig arms fly up and out in the air
 		var sd := -1.0 if i else 1.0
 		var a: Node3D = g.arms[i]
-		a.rotation = Vector3(a.rotation.x + (-0.15 * up - a.rotation.x) * k, a.rotation.y + (0.0 - a.rotation.y) * k, a.rotation.z + (sd * (0.07 + 0.55 * up) - a.rotation.z) * k)
+		a.rotation = Vector3(a.rotation.x + (-0.15 * up - a.rotation.x) * k, a.rotation.y + (0.0 - a.rotation.y) * k, a.rotation.z + (sd * ((float(g.get("arm_hang")) if "arm_hang" in g else 0.07) + 0.55 * up) - a.rotation.z) * k)
 		g.elbows[i].rotation.x = -0.15
 		g.elbows[i].rotation.y = 0.0
 
