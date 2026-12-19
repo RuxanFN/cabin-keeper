@@ -19,7 +19,7 @@ const REACH := Vector2(0.5, 1.0)         ## m up the trunk a cut can start
 const THROUGH := 0.8                     ## how much of the trunk is cut when it breaks
 const CREAK := 0.6                       ## s it cracks and leans before it goes
 const FALL_K := 3.4                      ## how fast the lean feeds itself
-const GROAN := 2.4                       ## s fell_groan.wav lasts: it ends as the pine lands
+const FALL_SOUND := 2.4                  ## s of fell_fall before the landing in it
 const LOG := 0.65                        ## m, a yard log (Item_log at 1.4)
 const BITE := 0.06                       ## s the axe stops dead in the wood
 const STUCK := 0.17                      ## s it stays there before it is pulled free
@@ -375,16 +375,16 @@ func hit_tree(i: int, aim := [], peak := false) -> void:
 	_chips_from(cut, side, done, good, peak)
 	var at := to_global(cut)
 	# the blade on top, the hollow of the notch coming up under it as it deepens (bake_fell_sfx.py)
-	Sfx.play("fell_hit", at, 1.0 - done * 0.35, 1.02 - done * 0.12, "SFX", 8.0)
+	Sfx.play("fell_hit", at, 1.0 - done * 0.35, 1.0, "SFX", 8.0)
 	if done > 0.3:
-		Sfx.play("fell_hit_deep", at, 0.35 + done * 0.65, 1.1 - done * 0.16, "SFX", 8.0)
+		Sfx.play("fell_hit_deep", at, 0.35 + done * 0.65, 1.0, "SFX", 8.0)
 	if float(hp[i]) > 0.0:
 		if not good:
 			ch._note("Only bark. Aim for the open cut")
 		elif peak:
 			ch._note("DEEP CUT!" + (" x%d" % _clean if _clean > 1 else ""))
 		if done > 0.55:
-			Sfx.play("creak", at, 0.4 + done * 0.4, 0.8, "SFX", 9.0)
+			Sfx.play("fell_creak", at, 0.4 + done * 0.6, 1.0, "SFX", 9.0)
 		return
 	var away := Vector3.ZERO
 	for w in R.w:
@@ -400,9 +400,9 @@ func hit_tree(i: int, aim := [], peak := false) -> void:
 	Sfx.play("fell_crack", at, 1.0, 1.0, "SFX", 14.0)
 	_chips.fling(cut - side * 0.1, 12, WoodChips.SPLINTERS, Vector3(0.08, 0.03, 0.08),
 		func(): return Vector3(_rng.randf_range(-1.4, 1.4), _rng.randf_range(0.8, 2.4), _rng.randf_range(-1.4, 1.4)))
-	get_tree().create_timer(maxf(0.0, CREAK + fall_time() - GROAN)).timeout.connect(func():   # it swells until the pine lands
+	get_tree().create_timer(maxf(0.0, CREAK + fall_time() - FALL_SOUND)).timeout.connect(func():   # a real pine coming down, up to its landing
 		if T.state in ["creak", "falling"]:
-			Sfx.play("fell_groan", at, 1.0, 1.0, "SFX", 14.0))
+			Sfx.play("fell_fall", at, 1.0, 1.0, "SFX", 14.0))
 
 
 ## The chips a blow knocks out of its cut at `at`: bark first, then pale wood, more the better it was struck. They leave toward both
@@ -627,9 +627,7 @@ func cut_up(i: int) -> void:
 		return
 	R["lie"] = int(R.lie) - 1
 	var at: Vector3 = T.at + T.dir * 1.3 + Vector3.UP * 0.3
-	Sfx.play("fell_limbs" if int(R.lie) == 1 else "fell_hit", to_global(at), 1.0, 1.0, "SFX", 8.0)
-	if int(R.lie) == 0:
-		Sfx.play("split", to_global(at), 0.9, 0.85, "SFX", 8.0)
+	Sfx.play("fell_limbs" if int(R.lie) == 1 else "fell_hit_deep", to_global(at), 1.0, 1.0, "SFX", 8.0)
 	_chips.fling(at, 10, WoodChips.WOOD + WoodChips.BARKED, Vector3(0.08, 0.04, 0.08),
 		func(): return Vector3(_rng.randf_range(-1.6, 1.6), _rng.randf_range(1.2, 2.6), _rng.randf_range(-1.6, 1.6)))
 	_kick(2.2)
@@ -931,9 +929,6 @@ func _tick_swing(dt: float) -> void:
 		var k := (t - land - BITE) / (STUCK - BITE)
 		P.q = Quaternion(Vector3.UP, sin(k * 22.0) * 0.02 * (1.0 - k)) * (P.q as Quaternion)
 	elif t < land + STUCK + 0.12:
-		if not _swing.get("pulled", false):
-			_swing["pulled"] = true
-			Sfx.play("fell_pull")
 		# wrenched free, back along the way it came
 		P = _blend(hit, cock, 0.3 * Chopping._smooth((t - land - STUCK) / 0.12))
 	else:

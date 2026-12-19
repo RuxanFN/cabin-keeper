@@ -168,6 +168,12 @@ func _aiming(f: Felling, n: Dictionary, player: Node3D) -> String:
 	for i in [3, 4]:
 		if not await _wait(func(): return f._trees[i].state == "lie", 8.0):
 			return "pine %d never came to rest" % i
+	for s in ["fell_hit", "fell_hit_deep", "fell_creak", "fell_crack", "fell_fall", "fell_crash", "fell_limbs"]:
+		for v in maxi(1, int(Sfx.index.get(s, 0))):
+			if not ResourceLoader.exists(Sfx.BAKED + "%s_%d.wav" % [s, v]):
+				return "no sound %s_%d" % [s, v]
+	if f.CREAK + f.fall_time() < f.FALL_SOUND:
+		return "the pine lands before its falling sound does"
 	if f._trees[3].top.is_physics_interpolated():
 		return "the falling pine is smoothed between physics steps: it stutters"
 	for rec in (n.finds as Array).duplicate():   # these two may have dropped one of their own
