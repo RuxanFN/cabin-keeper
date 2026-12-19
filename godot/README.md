@@ -271,7 +271,10 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   sockets first and, when they disagree, mirrors the calmer fit onto the other (the skier's right eye latched onto her
   goggle strap and kept its socket's outline through a blink). Bearded heads turn at most 0.45 rad, and the beard's head
   weight grades from 1 at the chin to 0.5 at its tip. Drinking, a Tripo guest holds the bowl with one mitten under its
-  foot (two side grips hid the face); the hockey kid's bowl stops `Guest.mouth_guard` short of the cage. A Tripo lap
+  foot (two side grips hid the face); the hockey kid's bowl stops `Guest.mouth_guard` short of the cage. The lip takes every triangle in front at the mouth by depth, not facing
+  (the sculpted crease's walls stayed behind as skin in the opening), and the pocket has no specular. When an arm's forearm
+  sits over 4 cm in front of stage3's shoulder line (the hiker's pack, the knight's cape pull the line back), `_reweight`
+  moves the arm's line forward and measures the sleeve from its front half, so the pack is no longer the arm's. A Tripo lap
   quilt (`GuestQuilt._lap`) is sized from the hip and knee joints, since there are no thigh meshes to measure.
 - **Hands and neck:** stage3 gives each mitten a `Fing` joint (its far half, past the knuckles); `TripoSkin._curl` closes it
   round a held bowl, spoon (held by the handle's end) or carried thing. `Guest._swivel` turns a bent arm about its

@@ -66,6 +66,26 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 	var xf := _rel(mi)
 	var leg_z := _leg_z(src, xf, idx, knee_y, hipL.x, rl)
 	var A := _arm_bones(idx)
+	for a: Dictionary in A:   # the arm's real depth: stage3 puts its joints at the body's median depth, which a pack pulls back
+		var zs := []
+		for si in src.get_surface_count():
+			var ar := src.surface_get_arrays(si)
+			var vv: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			var bb: PackedInt32Array = ar[Mesh.ARRAY_BONES]
+			var ww: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]
+			var pr := bb.size() / maxi(1, vv.size())
+			for v in vv.size():
+				var q := xf * vv[v]
+				if bb[v * pr] == a.el and ww[v * pr] > 0.95 and _seg(q, a.e, a.h).y > 0.2 and _seg(q, a.e, a.h).y < 0.7:
+					zs.append(q.z)
+		if zs.size() > 16:
+			zs.sort()
+			var dz: float = (zs[int(zs.size() * 0.05)] + zs[int(zs.size() * 0.95)]) / 2.0 - a.s.z
+			if dz < 0.04:
+				continue   # only a pack or cape behind pulls the joint back; others' small offsets keep stage3's line
+			for k in ["s", "e", "h"]:
+				a[k] = a[k] + Vector3(0, 0, dz)
+			a.front = true   # and its pack, fully on the arm too, is not measured into the sleeve
 	for a: Dictionary in A:   # the sleeve's and mitten's radius: where most vertices fully on that bone sit from it
 		var du := []
 		var dm := []
@@ -77,7 +97,7 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			var pr := bb.size() / maxi(1, vv.size())
 			for v in vv.size():
 				var q := xf * vv[v]
-				if bb[v * pr] == a.a and ww[v * pr] > 0.95:
+				if bb[v * pr] == a.a and ww[v * pr] > 0.95 and (not a.get("front", false) or q.z > a.s.z):
 					du.append(_seg(q, a.s, a.e).x)
 				elif bb[v * pr] == a.el and ww[v * pr] > 0.95:
 					var f := _seg(q, a.e, a.h)
@@ -205,6 +225,7 @@ func _arm_only(w: Dictionary, p: Vector3, A: Array, idx: Dictionary, neck_y: flo
 			var inside := smoothstep(0.0, a.ra, absf(a.s.x) - absf(p.x))
 			keep *= 1.0 - inside * smoothstep(a.ra * 0.5, a.ra * 1.1, a.s.z - p.z)
 			keep *= 1.0 - inside * smoothstep(neck_y - 0.02, neck_y + 0.03, p.y)   # and above the neck it is the head's (a hat's tip)
+			keep *= 1.0 - smoothstep(a.ra * 1.05, a.ra * 1.45, a.s.z - p.z)   # further behind than the sleeve is thick: a pack's roll beside the shoulder
 		if keep > 0.999:
 			continue
 		var gone := share * (1.0 - keep)
@@ -492,7 +513,8 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 		for pk in pockets:
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pk[0], pk[1], {}, pk[2])
 			var dm := StandardMaterial3D.new()
-			dm.albedo_color = Color(0.11, 0.05, 0.05)
+			dm.albedo_color = Color(0.09, 0.04, 0.04)
+			dm.metallic_specular = 0.0   # a dark mouth seen edge-on caught white glints that read as skin
 			dm.roughness = 1.0
 			dm.resource_name = "MouthPocket"
 			am.surface_set_material(am.get_surface_count() - 1, dm)
@@ -557,10 +579,15 @@ static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m
 		var n: int = (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() - 1
 		P.append(xf * (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array)[n])
 		return n
+	var zfront := -INF   # the face's front at the mouth
+	for v in nv:
+		if absf(P[v].x - mx) < hw and absf(P[v].y - my) < D + mh and (xf.basis * ns[v]).z > 0.2:
+			zfront = maxf(zfront, P[v].z)
 	var front := func(a: int, b: int, c: int) -> bool:   # a face-front triangle near the mouth (not a beard or collar below)
 		var q := (P[a] + P[b] + P[c]) / 3.0
 		var nn: Vector3 = (lists[Mesh.ARRAY_NORMAL] as PackedVector3Array)[a]
-		return absf(q.x - mx) < hw + 0.02 and q.y < my + mh + 0.02 and q.y > my - D - mh - 0.03 and (xf.basis * nn).z > 0.2
+		# by depth, not by facing: the sculpted crease's walls face up or down and, left behind, showed as skin in the opening
+		return absf(q.x - mx) < hw + 0.02 and q.y < my + mh + 0.02 and q.y > my - D - mh - 0.03 and q.z > zfront - 0.04 and (xf.basis * nn).z > -0.3
 	# split the triangles near the mouth along both curves, so the lip's outline is smooth, not the mesh's edges
 	for fn in [func(p: Vector3) -> float: return p.y - top.call(p.x), func(p: Vector3) -> float: return p.y - bot.call(p.x)]:
 		var cut := {}
