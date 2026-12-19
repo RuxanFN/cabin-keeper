@@ -42,12 +42,15 @@ static func _every(a: int, b: int, s: int) -> Array:
 func _stir() -> void:
 	var pad := CozyStir.new()
 	var S := {"cx": 20.0, "cy": 0.0, "w": 1.3, "spin": 0.0, "by_key": false}
-	_strip("stir", pad, 72, [0, 6, 12, 18, 21, 24, 27, 30, 34, 38, 44, 50, 54, 57, 60, 64, 68, 71], func(i: int, t: float) -> void:
+	_strip("stir", pad, 190, [0, 6, 12, 18, 21, 24, 30, 38, 42, 48, 56, 66, 80, 100, 130, 160, 180, 189], func(i: int, t: float) -> void:
 		S.spin = t * 3.0
 		S.cx = cos(S.spin) * 20.0
 		S.cy = sin(S.spin) * 20.0
+		pad.rich = mini(CozyStir.RICH, i / 5)   # a thin broth to a rich one
 		if i == 20:
 			pad.burst(112, 90, "perfect")
+		if i == 40:
+			pad.golden()
 		pad.draw(DT, S, Vector2(0.9, 1.7), false, Color("c9792e"), 1 if i < 52 else 2, 3.0 + t, ["potato", "carrot", "onion"]))
 
 
@@ -81,20 +84,23 @@ func _fish() -> void:
 
 func _pour() -> void:
 	var pad := CozyCocoa.new()
-	var PP := {"fill": 0.3, "tilt": 0.2, "g": Vector2(0.8, 1.0), "p": Vector2(0.9, 0.95)}
+	var PP := {"fill": 0.6, "tilt": 0.2, "g": Vector2(0.8, 1.0), "p": Vector2(0.9, 0.97)}
 	_strip("pour", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
-		PP.tilt = minf(0.8, 0.2 + t * 1.2)
-		PP.fill = 0.3 + t * 0.5
-		if i == 60:
-			pad.burst(124, 100, "perfect")
-		pad.draw_pour(DT, PP, i < 60, 2.0 + t))
+		if i < 28:   # stops at the brim: the cocoa stands up over it and wobbles
+			PP.tilt = minf(0.8, 0.2 + t * 1.2)
+			PP.fill = 0.6 + t * 0.78
+		else:
+			PP.tilt = move_toward(PP.tilt, 0.0, DT * 3.0)
+		if i == 28:
+			pad.burst(124, 136, "perfect")
+		pad.draw_pour(DT, PP, i < 28, 2.0 + t))
 
 
 func _drop() -> void:
 	var pad := CozyCocoa.new()
 	var D := {"t": 0.0, "hx": 56.0, "left": 2, "fall": [], "in_mug": [], "gold": true, "sd": 0.0, "wob": false}
 	var m := {"x": 56.0, "y": 12.0, "vy": 0.0, "vx": 0.0, "gold": false, "done": false, "in": false, "off": 0.0}
-	_strip("drop", pad, 72, _every(0, 72, 4), func(i: int, t: float) -> void:
+	_strip("drop", pad, 324, _every(0, 72, 6) + _every(72, 324, 42), func(i: int, t: float) -> void:
 		if i == 6:
 			D.left = 1
 			D.fall.append(m)

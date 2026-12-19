@@ -17,6 +17,7 @@ const TRACKS := ["cozy-winter", "lofi-winter", "winter-morning"]
 const BUSES := ["Music", "Ambience", "SFX", "Voice"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
+const HOLDS := ["stir", "pour", "roll", "ice", "reel"]   ## the mini-games' held-action loops (tools/bake_pad_sfx.py)
 
 var index := {}                       ## name -> variants
 var _cache := {}                      ## "name_i" -> AudioStream
@@ -39,6 +40,7 @@ var _owl_t := 40.0
 var _call_t := 50.0
 var _fire_vol := 0.0
 var _wind_vol := 0.0
+var _holds := {}                      ## name -> {p, vol, want, pitch}
 var played := {}                      ## name -> count, for the checks
 var last := ""
 
@@ -89,6 +91,8 @@ func _ready() -> void:
 	fp.queue_free()
 	add_child(_fire)
 	_wind = _loop_player(BAKED + "wind_loop.wav", "Ambience")
+	for h in HOLDS:
+		_holds[h] = {"p": _loop_player(BAKED + "hold_" + h + ".wav", "SFX"), "vol": 0.0, "want": 0.0, "pitch": 1.0}
 	apply_volumes()
 
 
@@ -102,7 +106,7 @@ func _loop_player(path: String, bus: String) -> AudioStreamPlayer:
 			s.loop = true
 		elif s is AudioStreamWAV:
 			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			s.loop_end = s.data.size() / 2
+			s.loop_end = int(roundf(s.get_length() * s.mix_rate))   # in samples; the import is compressed, so not from data.size()
 		p.stream = s
 	add_child(p)
 	return p
@@ -380,8 +384,31 @@ func _play_track(i: int) -> void:
 	_music.play()
 
 
+## A sound that lasts as long as you do something (stirring, pouring, reeling): call it every frame with how hard (`vol`,
+## 0..1) and how high; it eases in and out and bends smoothly, and fades by itself once the calls stop.
+func hold(sound: String, vol: float, pitch := 1.0) -> void:
+	var h: Dictionary = _holds[sound]
+	if vol > 0.01 and h.want <= 0.01 and h.vol <= 0.01:
+		played["hold_" + sound] = int(played.get("hold_" + sound, 0)) + 1
+		h.p.pitch_scale = pitch   # starts where your hand is, not where it last left off
+	h.want = clampf(vol, 0.0, 1.0)
+	h.pitch = pitch
+
+
+func _update_holds(dt: float) -> void:
+	for k in _holds:
+		var h: Dictionary = _holds[k]
+		h.vol = lerpf(h.vol, h.want, 1.0 - exp(-dt / (0.05 if h.want > h.vol else 0.09)))
+		if h.vol < 0.002:
+			h.vol = 0.0
+		h.p.pitch_scale = lerpf(h.p.pitch_scale, h.pitch, 1.0 - exp(-dt / 0.08))
+		_set_loop(h.p, h.vol)
+		h.want = 0.0   # until the next call
+
+
 func _process(dt: float) -> void:
 	apply_volumes()
+	_update_holds(dt)
 	var n: Dictionary = GameState.n
 	if not n.get("live", false):
 		return
@@ -453,6 +480,10 @@ func silence() -> void:
 	_wind_vol = 0.0
 	for p in [_wind, _fire] + _pool + _pool3:
 		p.stop()
+	for h in _holds.values():
+		h.vol = 0.0
+		h.want = 0.0
+		h.p.stop()
 
 
 func _set_loop(p, v: float) -> void:

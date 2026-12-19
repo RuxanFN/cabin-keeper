@@ -102,6 +102,8 @@ func _run(host: Node) -> String:
 	var D: Dictionary = _c.pads.drop
 	if D.is_empty():
 		return "a perfect pour did not start the marshmallows"
+	if _c.pads.pour_hold <= 0.0:
+		return "the full mug does not stay up to wobble before the marshmallows"
 	D.wob = false
 	for i in 3:
 		D.t = -D.sd / 1.25 - 0.55   # the mug slides under the middle as the mallow lands
@@ -167,6 +169,16 @@ func _run(host: Node) -> String:
 		return "rolling lost dough or left it lumpy (%.2f to %.2f, even %.2f)" % [m0, m1, DoughSheet.evenness(dd.grid)]
 	dd.grid.fill(1.0)   # an even sheet, so every cut below is a clean one
 	dd.t = 1.0
+	var rolled := int(Sfx.played.get("hold_roll", 0))
+	dd.cur += Vector2(40, 0)   # the pin moves: it should rumble, then go quiet once it rests
+	await _frames(3)
+	if int(Sfx.played.get("hold_roll", 0)) <= rolled:
+		return "rolling the pin makes no sound"
+	var r0 := Time.get_ticks_msec()
+	while Sfx._holds.roll.vol > 0.0 and Time.get_ticks_msec() - r0 < 5000:
+		await get_tree().process_frame
+	if Sfx._holds.roll.vol > 0.0:
+		return "the rolling pin still rumbles at rest"
 	_c.pads.dough_click()
 	if dd.phase != "cut":
 		return "a click did not end the roll (%s)" % dd.phase

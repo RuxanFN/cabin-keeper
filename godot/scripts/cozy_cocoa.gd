@@ -21,6 +21,11 @@ var _land_n := 0      ## marshmallows in the mug last frame, to splash the new o
 var _left := -1
 var _rel := 9.0       ## since the mitten let go
 var _drip := 0.0
+var _slosh := 9.0     ## seconds since the stream stopped: the cocoa wobbles
+var _was_on := false
+var _kick := 9.0      ## since a marshmallow landed: the cocoa and the others rock
+const MELT := 5.0     ## seconds for a marshmallow to soften as far as it goes
+const MELT_STEPS := 6
 
 
 ## Turns a small sprite about `pivot`, nearest pixel, into a square `size` image centred on the pivot.
@@ -187,11 +192,12 @@ func _mug_front(cx: float, top: float, bot: float) -> void:
 
 
 ## Cocoa from `fy` down to the glass bottom: darker at the walls, a foamy top that ripples when the stream hits.
-func _cocoa(cx: float, fy: float, bot: float, t: float, stir: float) -> void:
+## `bulge` pixels it stands up in the middle (a brim-full mug holds more than it should), `lean` the slosh from side to side.
+func _cocoa(cx: float, fy: float, bot: float, t: float, stir: float, bulge := 0.0, lean := 0.0) -> void:
 	var b0 := int(bot) - 6
 	for x in range(int(cx) - 23, int(cx) + 23):
 		var u := (x - cx) / 23.0
-		var y0 := int(fy + sin(x * 0.45 + t * 14.0) * stir)
+		var y0 := int(roundf(fy + sin(x * 0.45 + t * 14.0) * stir - bulge * (1.0 - u * u) + lean * u))
 		if y0 >= b0:
 			continue
 		rect(x, y0, 1, b0 - y0, tone(COCOA, 0.75 - u * u * 0.5 - u * 0.15, x, y0))
@@ -218,8 +224,17 @@ func draw_pour(dt: float, PP: Dictionary, pouring: bool, t: float) -> void:
 	var tilt: float = PP.tilt
 	var fy: float = lvl.call(minf(1.0, fill))
 	var on: bool = pouring and tilt > 0.03 and fill < 1.06
+	if _was_on and not on:
+		_slosh = 0.0
+	_was_on = on
+	_slosh += dt
+	var wob := exp(-_slosh * 3.4) * minf(1.0, fill * 2.0) if not on else 0.0   # it stops: one wide slosh, then smaller ones
 	if fill > 0.0:
-		_cocoa(MX, fy, BOT, t, 1.0 if on else 0.0)
+		var bulge := smoothstep(0.72, 1.0, fill) * 7.0   # the skin holds it up over the brim
+		_cocoa(MX, fy, BOT, t, 1.0 if on else 0.0, bulge * (1.0 + 0.35 * wob * sin(_slosh * 19.0)), 4.5 * wob * cos(_slosh * 13.0))
+		if bulge > 2.0:   # light on the bulge
+			var gx := int(MX - 9 + 4.0 * wob * cos(_slosh * 13.0))
+			rect(gx, int(fy - bulge * 0.85) + 2, 7, 1, Color(P.white, 0.7))
 	var gy0: float = lvl.call(PP.g.y)   # the marks: an etched green band, a gold line for a perfect pour
 	var gy1: float = lvl.call(PP.g.x)
 	var py0: float = lvl.call(PP.p.y)
@@ -311,6 +326,43 @@ func _mallow_img(gold: bool, ang: float) -> Image:
 	var im := turned(_mallows[up], q / 16.0 * TAU, Vector2(10, 10), 28)
 	_mallows[key] = im
 	return im
+
+
+## Softening in the cocoa: `m` 0 fresh to 1 as soft as it gets, painted wider and flatter with a drooping foot, the same
+## face on it, its eyes closing happily.
+func _soft_mallow(x: float, y: float, gold: bool, ang: float, m: float) -> void:
+	var q := int(m * MELT_STEPS)
+	if q == 0:
+		mallow(x, y, gold, ang)
+		return
+	var turn := int(roundf(fposmod(ang, TAU) / TAU * 32.0)) % 32
+	var key := "%s%d m%d" % [gold, turn, q]
+	if not _mallows.has(key):
+		var f := q / float(MELT_STEPS)
+		var hw := 7.0 + 3.5 * f
+		var top := int(7 + 4 * f)
+		var up := _paint_sprite(28, 20, func() -> void:
+			var side := [Color("c6a4ae"), Color("e6d0d4"), P.white] if not gold else [Color("a8642e"), Color("d49a55"), P.butter]
+			for pass_ in 2:
+				for yy in range(top, 17):
+					var w := hw + (2.0 * f if yy > 13 else 0.0)   # the foot spreads where it meets the cocoa
+					for xx in range(int(14 - w) - 1 + pass_, int(14 + w) + 1 - pass_):
+						px(xx, yy, P.ink if pass_ == 0 or yy == 16 else tone(side, 0.85 - (xx - 14 + w) / (w * 2.0) * 0.6, xx, yy))
+			ell(14, top, hw + 0.5, 3.4, P.ink)
+			ell(14, top - 0.4, hw - 0.5, 2.5, P.butter if gold else P.white)
+			if gold:
+				ell(15, top - 0.5, hw * 0.5, 1.4, P.caramel)
+			var fy := top + 4
+			for e in [10, 17]:
+				px(e, fy, P.ink)
+				if f > 0.4:   # content: the eyes go to little lines
+					px(e + 1, fy, P.ink)
+			px(13, fy + 1, P.ink)
+			px(14, fy + 1, P.ink)
+			px(8, fy + 1, P.blush if not gold else P.peach)
+			px(19, fy + 1, P.blush if not gold else P.peach))
+		_mallows[key] = turned(up, turn / 32.0 * TAU, Vector2(14, 10), 32)
+	img.blend_rect(_mallows[key], Rect2i(0, 0, 32, 32), Vector2i(int(x) - 16, int(y) - 16))
 
 
 func mallow(x: float, y: float, gold: bool, ang := 0.0) -> void:
@@ -432,7 +484,21 @@ func draw_drop(dt: float, D: Dictionary, live: bool, mug: float, t: float) -> vo
 		var r := 2.0 + ph * 4.0
 		ell(mx - 10 + j * 10 + sin(ph * 6.0 + j + t) * (1.5 + ph * 5.0), top - 3 - ph * 34, r, r * 0.8, Color(P.cream, 0.3 * sin(ph * PI)))
 	_mug_back(mx, top, bot, false)
-	_cocoa(mx, top + 6, bot, t, 0.4)
+	_kick += dt
+	var rock := exp(-_kick * 3.5)
+	_cocoa(mx, top + 6, bot, t, 0.4 + rock, 0.0, rock * 3.0 * cos(_kick * 14.0))
+	for m in D.in_mug:   # melted cream spreads on top and trails down into the cocoa behind the glass
+		var k := clampf(float(m.get("wet", 0.0)) / MELT, 0.0, 1.0)
+		var cream: Color = P.butter if m.gold else P.white
+		var cx := mx + float(m.off) * 2.0
+		for x in range(int(maxf(cx - 5 - k * 13, mx - 22)), int(minf(cx + 5 + k * 13, mx + 22))):
+			rect(x, int(top) + 6, 1, 2 + int(k * 5.0 * (0.6 + 0.4 * sin(x * 0.9 + t))), Color(cream, 0.3 + 0.55 * k))
+		for j in 3:
+			var ln := int(k * (12 + j * 5))
+			for yy in ln:
+				var sx := int(cx - 7 + j * 7 + sin(yy * 0.35 + t * 1.5 + j * 2.0) * 2.0)
+				if absf(sx - mx) < 22:
+					px(sx, int(top) + 9 + yy, Color(cream, 0.6 * (1.0 - yy / float(ln))))
 	_mug_front(mx, top, bot)
 	if D.in_mug.size() > _land_n:   # a plop: cocoa splashes out
 		var m: Dictionary = D.in_mug[D.in_mug.size() - 1]
@@ -440,10 +506,15 @@ func draw_drop(dt: float, D: Dictionary, live: bool, mug: float, t: float) -> vo
 			emit(m.x * 2.0, top + 2, randf_range(-50, 50), randf_range(-110, -50), COCOA[3] if i % 3 else P.cream, 0.6, 360.0, 1, bot)
 		_punch = 0.0
 		_punch_amp = 0.03 if m.gold else 0.015
+		_kick = 0.0
 	_land_n = D.in_mug.size()
 	for i in D.in_mug.size():
 		var m: Dictionary = D.in_mug[i]
-		mallow(mx + float(m.off) * 2.0, top + 2 + sin(t * 3.0 + i) * 1.2, m.gold, sin(t * 2.0 + i) * 0.15)
+		var wet: float = float(m.get("wet", 0.0)) + dt
+		m["wet"] = wet
+		var dunk := 9.0 * exp(-wet * 4.0) * cos(wet * 11.0)   # ducks under, pops up, bobs to rest
+		var nudge := rock * 2.5 * sin(_kick * 14.0 + i * 2.0) if i < D.in_mug.size() - 1 else 0.0
+		_soft_mallow(mx + float(m.off) * 2.0, top + 2 + sin(t * 3.0 + i) * 1.2 + dunk + nudge, m.gold, sin(t * 2.0 + i) * 0.15 + nudge * 0.06, clampf(wet / MELT, 0.0, 1.0))
 	for m in D.fall:
 		if not m.get("in", false):
 			mallow(m.x * 2.0, m.y * 2.0, m.gold, 0.0 if m.done else t * 7.0 + float(m.x))

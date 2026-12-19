@@ -179,6 +179,8 @@ func _process(dt: float) -> void:
 			release()   # walked off or the pot is done
 		else:
 			update_stir(dt)
+			if not stir.is_empty():   # the broth swishes as fast as you go
+				Sfx.hold("stir", clampf(stir.w / 1.4, 0.0, 1.0), clampf(0.8 + stir.w * 0.22, 0.8, 1.5))
 	if not season.is_empty():
 		update_season(dt)
 	queue_redraw()
@@ -238,6 +240,8 @@ func _draw() -> void:
 	var n: Dictionary = GameState.n
 	var t := float(n.get("time", 0.0))
 	var col := Recipes.color(n.get("potDish"))
+	pad.rich = mini(CozyStir.RICH, int(n.get("goodStirs", 0)))
+	art.rich = pad.rich
 	if not season.is_empty() or (stir.is_empty() and _season_held()):
 		pad.hide()
 		art.draw_season(_dt, season, col, int(n.get("seasonN", 0)), season_pos(season) if not season.is_empty() else 0.0, t, n.get("potIngs", []))

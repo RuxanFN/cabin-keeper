@@ -34,6 +34,9 @@ const LOOK := {
 var _dir := 1.0           ## which way the fish faces, eased through a turn (it narrows as it swings round)
 var _prev := Vector2.INF  ## the fish last frame, for its climb or dive
 var _vy := 0.0
+const TUG := 13.0         ## how far a bolt pulls the pad, in screen pixels
+var _vel := Vector2.ZERO  ## which way it swims, about 1 long at a bolt
+var _tugv := Vector2.ZERO
 var _tn := 0.5            ## the tension needle, on a spring
 var _tv := 0.0
 var _pg := 0.0            ## the catch bar, eased
@@ -266,6 +269,7 @@ func draw(dt: float, f, bnd: Vector2, t: float) -> void:
 		_dir = 0.12 * signf(vx)   # never edge-on: a turn shows as the fish narrowing
 	if _prev != Vector2.INF and dt > 0.0:
 		_vy = lerpf(_vy, (fp.y - _prev.y) / dt, 1.0 - exp(-dt * 6.0))
+		_vel = _vel.lerp((fp - _prev) / dt / 60.0, 1.0 - exp(-dt * 14.0))
 	_prev = fp
 	var tilt := clampf(_vy * 0.004, -0.17, 0.17)
 	var bolt: bool = f.run > 0.0
@@ -277,6 +281,11 @@ func draw(dt: float, f, bnd: Vector2, t: float) -> void:
 			var ly := fp.y - 6 + i * 6
 			var off := fposmod(t * 90.0 + i * 13.0, 20.0)
 			line(fp.x - vx * (26 + off), ly, fp.x - vx * (36 + off), ly, Color(WATER[5], 0.7))
+	var pull := _vel.limit_length(1.0) * (TUG if bolt else 0.0)   # a bolting fish drags the whole pad after it, then lets it spring back
+	var px_ := spring(tug.x, _tugv.x, pull.x, dt, 260.0, 13.0)
+	var py_ := spring(tug.y, _tugv.y, pull.y, dt, 260.0, 13.0)
+	tug = Vector2(px_[0], py_[0])
+	_tugv = Vector2(px_[1], py_[1])
 	var ph := fmod(t * 1.5, 1.0)
 	ring(fp.x, fp.y, 10 + ph * 12, (10 + ph * 12) * 0.7, 1.2, Color(WATER[5], 0.5 - ph * 0.5))
 	var kind: String = f.fish if f.fish != "" else "perch"
