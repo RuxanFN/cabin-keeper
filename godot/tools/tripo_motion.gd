@@ -4,15 +4,17 @@ extends Node3D
 ## own pose code (Guest.stride, pose_sit_blend, reach_arm, the knock, the wave, the chair doze) and saves one sheet per
 ## look and clip: frames across the cycle left to right, front / side / back three-quarter / close-up of the hips top to
 ## bottom (`<look>_<clip>.png`). For hunting clipping, gaps and snaps, like cat_motion.gd does for Biscuit.
-## TripoSkin is ticked once per simulated step, so the skin matches the pose in every frame.
+## TripoSkin is ticked once per simulated step, so the skin matches the pose in every frame. TM_ONLY=eat,sit renders only
+## those clips; TM_PARTS=1 colours each body part (and dots the measured mouth) to check where one part ends.
 
+const SEAT_HANDS: Dictionary = preload("res://data/guests_data.gd").SEAT_HANDS
 const CELL := Vector2i(220, 300)
 const FRAMES := 6
 const ANGLES := [[0.0, 1.0, 3.1], [PI / 2, 1.0, 3.1], [PI * 0.78, 1.0, 3.1], [PI * 0.3, 0.6, 1.7]]   ## yaw, look-at height, distance
 
 ## [clip, seconds across the sheet]
 const CLIPS := [["idle", 1.0], ["walk", 0.0], ["brisk", 0.0], ["run", 0.0], ["turn", 1.6], ["stop", 1.4], ["sit", 1.0],
-	["eat", 1.6], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0]]
+	["eat", 3.4], ["drink", 2.4], ["seated", 1.0], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0]]
 
 var dir := ""
 var vps: Array[SubViewport] = []   ## one per angle, all on the stage's world
@@ -78,7 +80,8 @@ func _ready() -> void:
 		if only.size() and not key in only:
 			continue
 		for clip in CLIPS:
-			await _sheet(key, clip[0], clip[1])
+			if OS.get_environment("TM_ONLY") == "" or clip[0] in OS.get_environment("TM_ONLY").split(","):
+				await _sheet(key, clip[0], clip[1])
 	get_tree().quit()
 
 
@@ -89,13 +92,57 @@ func _make(key: String) -> Guest:
 	stage.add_child(g)
 	g.build()
 	g.visible = true
+	if OS.get_environment("TM_PARTS") != "":
+		_paint_parts(g)
+		var dot := MeshInstance3D.new()   # the measured mouth
+		var sp := SphereMesh.new()
+		sp.radius = 0.02
+		sp.height = 0.04
+		dot.mesh = sp
+		g.head.add_child(dot)
+		dot.position = g.mouth_off
 	return g
+
+
+## TM_PARTS=1: each vertex coloured by the bone that moves it most (torso grey, head yellow, upper arms red/blue, forearms
+## and mittens orange/cyan, thighs green/purple, shins lime/pink), to see where one body part ends and the next begins.
+func _paint_parts(g: Guest) -> void:
+	const COL := {"Torso": Color(0.6, 0.6, 0.6), "Head": Color(1, 0.85, 0.1), "ArmL": Color(0.85, 0.1, 0.1), "ElbowL": Color(1, 0.55, 0.1),
+		"ArmR": Color(0.1, 0.2, 0.9), "ElbowR": Color(0.1, 0.85, 0.95), "LegL": Color(0.1, 0.6, 0.2), "KneeL": Color(0.6, 0.95, 0.2),
+		"LegR": Color(0.5, 0.15, 0.7), "KneeR": Color(1, 0.4, 0.75)}
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	for mi: MeshInstance3D in g.person.find_children("*", "MeshInstance3D", true, false):
+		if not mi.skin:
+			continue
+		var names := []
+		for i in mi.skin.get_bind_count():
+			names.append(String(mi.skin.get_bind_name(i)).trim_prefix("b_"))
+		var out := ArrayMesh.new()
+		for si in mi.mesh.get_surface_count():
+			var arr: Array = mi.mesh.surface_get_arrays(si)
+			var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var n: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			var per := bo.size() / n
+			var cs := PackedColorArray()
+			cs.resize(n)
+			for v in n:
+				var c := Color(0, 0, 0)
+				for j in per:   # blended, so the soft joins show as a gradient
+					c += (COL.get(names[bo[v * per + j]], Color.BLACK) as Color) * we[v * per + j]
+				cs[v] = c
+			arr[Mesh.ARRAY_COLOR] = cs
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, mi.mesh.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			out.surface_set_material(si, mat)
+		mi.mesh = out
+		mi.material_override = mat
 
 
 func _sheet(key: String, clip: String, secs: float) -> void:
 	var g := _make(key)
 	var chair: Node3D = stage.get_node("Chair")
-	chair.visible = clip in ["sit", "eat", "doze"]
+	chair.visible = clip in ["sit", "eat", "drink", "seated", "doze"]
 	var W := {"ph": 0.0}
 	var v: float = {"walk": 0.5, "brisk": 0.9, "run": 1.3, "turn": 0.6, "stop": 0.9}.get(clip, 0.0)
 	if v > 0.0 and secs == 0.0:
@@ -135,9 +182,11 @@ func _shot(g: Guest, clip: String) -> void:
 	for a in ANGLES.size():
 		var ang: Array = ANGLES[a]
 		var at := Vector3(0, ang[1] * g.scale.y, 0)
-		if a == 3 and clip in ["wave", "knock", "eat", "doze"]:
+		if a == 3 and clip in ["wave", "knock", "eat", "drink", "seated", "doze"]:
 			at = Vector3(-0.22, 1.05, 0) * g.scale.y   # the close-up on the working shoulder
-			if clip in ["eat", "doze"]:
+			if clip in ["eat", "drink"]:
+				at = g.head.global_position + Vector3(-0.12, 0.02, 0)   # the face, the spoon and the bowl's rim
+			elif clip in ["seated", "doze"]:
 				at.y -= 0.2
 		elif a == 3 and clip == "lie":
 			at = g.global_position
@@ -167,11 +216,33 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 				g.gait(W, dt, vv)
 		"sit":
 			g.pose_sit_blend(g._smooth01(clampf((t - lead + 0.3) / (secs * 0.8), 0.0, 1.0)), 0.5)
-		"eat":
+		"eat", "drink":   # the game's own meal: the bowl in the left mitten, the loose spoon, the last of it drunk from the rim
+			if g.lap == null:   # seated once, as the game does: the meal eases the arms from where they are
+				g.pose_sit_blend(1.0, 0.5)
+				g.lap = Hands.clone_item("Item_bowl")
+				g.person.add_child(g.lap)
+				g.lap.scale = Vector3.ONE / g.scale
+				g.lap.position = Vector3(0, 0.7, 0.3)
+				for mi: MeshInstance3D in g.lap.find_children("*", "MeshInstance3D", true, false):
+					for i in mi.mesh.get_surface_count():
+						var m := mi.get_active_material(i)
+						if m and m.resource_name == "Soup":
+							g.lap_soup = mi
+				var own := g.lap.find_child("Spoon", true, false) as Node3D
+				if own:
+					own.visible = false
+				g._make_spoon()
+				g.eat_total = 60.0
+				g.lukewarm = true
+			g._eating(dt, t)
+			if clip == "drink":
+				g.eat.bite = g.eat.bites
+		"seated":   # the seated hand moods (Faces.body_language), one per frame: rest, cold rub, clap, chin, ...
 			g.pose_sit_blend(1.0, 0.5)
-			var lift := 0.5 - 0.5 * cos(u * TAU)
-			g.reach_arm(1, g.torso.to_global(Vector3(-0.11, 0.72 + lift * 0.62, 0.24 - lift * 0.08)))
-			g.reach_arm(0, g.torso.to_global(Vector3(0.11, 0.72, 0.24)))
+			var moods: Array = SEAT_HANDS.keys()
+			var plan: Array = SEAT_HANDS[moods[mini(int(u * FRAMES), moods.size() - 1)]]
+			g.reach_arm(0, g.torso.to_global(g.face._want(plan[0], t)))
+			g.reach_arm(1, g.torso.to_global(g.face._want(plan[1], t)))
 		"doze":
 			g.pose_sit_blend(1.0, 0.5)
 			g.head.rotation = Vector3(0.39, 0, 0.15 + 0.22 * (u * 2.0 - 1.0))
