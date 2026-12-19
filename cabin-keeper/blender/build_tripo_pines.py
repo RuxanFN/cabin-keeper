@@ -120,6 +120,32 @@ def grow(P, rad=lambda z: 1.0, trunk=1.0, lift=0.0, twist=(0, 0, 0), uneven=0.0,
     return np.stack([x, y, z], 1)
 
 
+def brown_trunk(o):
+    """Paints the snow on the trunk and its roots, and the near-black paint up under the boughs, the trunk's own brown
+    (on the sparse-snow kinds the snow came out green, and the old pine's bare trunk shows its upper part)."""
+    me = o.data; img = next(n.image for n in me.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE'); w, h = img.size
+    px = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(h, w, 4)
+    trunk, edge, other = np.zeros((3, h, w), bool); uvs = me.uv_layers.active.data
+    for f in me.polygons:
+        wood = all(math.hypot(*me.vertices[i].co[:2]) < (.16 if me.vertices[i].co.z < .112 else .065) and me.vertices[i].co.z < .34 for i in f.vertices)
+        t = np.array([uvs[i].uv for i in f.loop_indices]) * (w, h) - .5; grow_px = 3 if wood else 0   # its bleed margin too
+        x0, y0 = np.maximum(np.floor(t.min(0)).astype(int) - grow_px, 0); x1, y1 = np.ceil(t.max(0)).astype(int) + grow_px + 1
+        Y, X = np.mgrid[y0:min(y1, h), x0:min(x1, w)]; depth = np.full(X.shape, np.inf)   # px inside the face
+        (ax, ay), (bx, by), (cx, cy) = t; turn = 1 if (bx - ax) * (cy - ay) - (by - ay) * (cx - ax) > 0 else -1
+        for (px0, py0), (px1, py1) in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            e = math.hypot(px1 - px0, py1 - py0) or 1
+            depth = np.minimum(depth, turn * ((px1 - px0) * (Y - py0) - (py1 - py0) * (X - px0)) / e)
+        at = np.s_[y0:y0 + X.shape[0], x0:x0 + X.shape[1]]
+        (trunk if wood else other)[at] |= depth >= 0
+        if wood: edge[at] |= depth >= -grow_px
+    print('shared texels', (trunk & other).sum()); trunk |= edge & ~other; c = px[trunk][:, :3]; red = c[:, 0] / np.maximum(c[:, 1:].max(1), 1e-3)
+    brown = np.median(c[red > 1.5], 0); t = (ramp(1.15, 1.5, red) * ramp(.16, .28, c[:, 0]))[:, None]
+    px[trunk, :3] = c * t + brown * (1 - t)
+    img.pixels.foreach_set(px.ravel()); img.update(); img.pack()
+    print('trunk: %d of %d texels painted brown %s' % ((red < 1.3).sum(), len(c), brown.round(2)))
+    assert (red < 1.3).any() and brown[0] > 1.4 * brown[1]
+
+
 def mesh_of(base, name, P=None, keep=None):
     """A copy of the base tree's mesh with its points moved to P; only faces with every corner in `keep`."""
     o = base.copy(); o.data = base.data.copy(); o.name = o.data.name = name
@@ -199,6 +225,7 @@ if base.data.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_cle
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=1e-5)
 bpy.ops.object.mode_set(mode='OBJECT')
 base.data.materials[0].name = 'TripoPine'
+brown_trunk(base)
 roots = [finish(*t) for t in family(base)]
 bpy.data.objects.remove(base)
 export(roots, os.path.join(os.path.abspath(A[1]), 'pines_tripo.glb'))
