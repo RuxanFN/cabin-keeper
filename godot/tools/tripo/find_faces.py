@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image
 
 PX, SIZE, UP = 600, 0.75, 0.2
+NO_FACE = {'snowman'}   # coal and a carrot: no lids or talking mouth
 M = PX / SIZE   # pixels per metre
 
 
@@ -72,10 +73,14 @@ def face(img):
           and b['cy'] < ey + sep * 1.6 and b['w'] > b['h'] * 1.4 and b['w'] < sep * 1.2 and b['a'] > 15]
     if mo:
         m = max(mo, key=lambda b: b['cy'])
-        mouth = (m['cx'], m['cy'], max(m['w'], sep * .3))
+        mouth = (m['cx'], m['cy'], max(m['w'], sep * .3), max(m['h'], 4))
     else:
-        mouth = (PX / 2, ey + sep * .75, sep * .45)
-    return eyes, mouth, skin
+        mouth = (PX / 2, ey + sep * .75, sep * .45, sep * .1)
+    # what is around the smile (skin, or a beard): the patch that hides it while the mouth is open
+    d = np.hypot((xx - mouth[0]) / (mouth[2] * .5 + 1), (yy - mouth[1]) / (mouth[3] * .5 + 1))
+    near = (d > 1.25) & (d < 1.8) & ~bg & (lum > 90)
+    around = np.median(a[near], 0) if near.sum() > 20 else skin
+    return eyes, mouth, skin, around
 
 
 def to_m(px, py, hy):
@@ -87,23 +92,26 @@ def main():
     heads = dict(l.split('\t') for l in open(os.path.join(d, 'heads.txt')).read().split('\n') if l)
     rows = []
     for k in sorted(heads):
+        if k in NO_FACE:
+            continue
         hy = float(heads[k])
         f = face(Image.open(os.path.join(d, k + '.png')))
         if f is None:
             print('no face', k)
             continue
-        eyes, mouth, skin = f
+        eyes, mouth, skin, around = f
         es = []
         for e in eyes:
             x, y = to_m(e['cx'], e['cy'], hy)
             es.append('[%.4f, %.4f, %.4f, %.4f]' % (x, y, e['w'] / M, e['h'] / M))
         mx, my = to_m(mouth[0], mouth[1], hy)
-        rows.append('\t"%s": {"eyes": [%s], "mouth": [%.4f, %.4f, %.4f], "skin": Color(%.3f, %.3f, %.3f)},'
-                    % (k, ', '.join(es), mx, my, mouth[2] / M, *[c / 255 for c in skin]))
+        rows.append('\t"%s": {"eyes": [%s], "mouth": [%.4f, %.4f, %.4f, %.4f], "skin": Color(%.3f, %.3f, %.3f), '
+                    '"around": Color(%.3f, %.3f, %.3f)},'
+                    % (k, ', '.join(es), mx, my, mouth[2] / M, mouth[3] / M, *[c / 255 for c in skin], *[c / 255 for c in around]))
         print(k, 'eyes', es, 'mouth %.3f %.3f' % (mx, my))
     open(out, 'w', encoding='utf8').write(
-        '## The painted faces of the Tripo people (person space, metres): each eye [x, y, w, h], the smile [x, y, w], the skin\n'
-        '## colour by the eyes. Found by tools/tripo/find_faces.py in tools/tripo_faces.tscn renders; rerun both after a stage3\n'
+        '## The painted faces of the Tripo people (person space, metres): each eye [x, y, w, h], the smile [x, y, w, h], the skin\n'
+        '## colour by the eyes, the colour around the smile. Found by tools/tripo/find_faces.py in tools/tripo_faces.tscn renders; rerun both after a stage3\n'
         '## or stage2 change (see README, "Tripo people").\nconst FACES := {\n' + '\n'.join(rows) + '\n}\n')
 
 

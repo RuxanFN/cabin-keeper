@@ -71,16 +71,10 @@ func doze(dt: float, k: float) -> void:
 	_lids(k)
 
 
-## A Tripo face's lids, `t` 0 open .. 1 shut: each grows down from the top of its painted eye.
+## A Tripo face's lids, `t` 0 open .. 1 shut: how shut this frame's mood or sleep wants them. TripoSkin shows them every
+## frame, with its own blink on top, so a Tripo person blinks in every state (walking, knocking, in the town), not only here.
 func _lids(t: float) -> void:
-	t = clampf(t, 0.0, 1.0)
-	for l: Dictionary in rig.lids:
-		var o: MeshInstance3D = l.o
-		o.visible = t > 0.03
-		if o.visible:
-			var b: Basis = l.b
-			o.basis = Basis(b.x, b.y * t, b.z)
-			o.position = (l.c as Vector3) + (l.up as Vector3) * (float(l.h) * 0.5 * (1.0 - t))
+	g.lid_want = maxf(g.lid_want, clampf(t, 0.0, 1.0))
 
 
 func emote(kind: String, dur := 3.5) -> void:

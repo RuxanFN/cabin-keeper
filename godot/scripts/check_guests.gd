@@ -54,7 +54,7 @@ func _until(gs: Guests, cond: Callable, secs: float) -> bool:
 	return true
 
 
-## Every Tripo person (assets/models/tripo/*.glb) builds as one, has all ten joints and its mittens, and its skin follows a
+## Every Tripo person (assets/models/tripo/*.glb) builds as one, has all twelve joints (with the curling mittens), and its skin follows a
 ## raised arm (TripoSkin).
 func _tripo(gs: Guests) -> String:
 	var n := 0
@@ -67,7 +67,7 @@ func _tripo(gs: Guests) -> String:
 		g.build()
 		var why := ""
 		var skin := g.person.find_children("*", "TripoSkin", true, false)
-		if not g.tripo or skin.is_empty() or (skin[0] as TripoSkin).pairs.size() != 10:
+		if not g.tripo or skin.is_empty() or (skin[0] as TripoSkin).pairs.size() != 12 or (skin[0] as TripoSkin).fingers.has(null):
 			why = "%s: not a skinned Tripo person" % f
 		elif g.hand_offs[0].y > -0.1 or g.hand_offs[0].x <= 0.0:
 			why = "%s: left mitten at %s, wanted below and outside the elbow" % [f, g.hand_offs[0]]

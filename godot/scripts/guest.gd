@@ -117,6 +117,9 @@ var elbows: Array = []
 var legs: Array = []
 var knees: Array = []
 var mouth: MeshInstance3D = null
+var face_mat: StandardMaterial3D = null   ## a Tripo body's own material copy: its detail layer paints the lids and hides the smile
+var face_masks: Array = []   ## its detail masks: none, lids, mouth, both (TripoSkin picks one each frame)
+var lid_want := 0.0   ## how shut the mood or sleep wants a Tripo face's lids this frame (Faces._lids; TripoSkin applies)
 var lids: Array = []   ## a Tripo face's eyelids (its eyes are painted on): [{o, y0, h}], shut by Faces
 var smile: Array = []
 var jaw: Node3D = null     ## the nutcracker's wooden jaw (NutJaw): it talks and eats instead of the plain mouth
@@ -212,62 +215,112 @@ func build(bare := false) -> void:
 ## domes over each painted eye, flat to the face, that grow down from the brow; a dark oval over the painted smile.
 func _tripo_face(fc: Dictionary) -> void:
 	var inv := skin._rel(head).affine_inverse()
-	var lm := StandardMaterial3D.new()
-	lm.albedo_color = fc.skin
-	lm.roughness = 0.85
-	for ea: Array in fc.eyes:
+	skin.smooth_eyes(fc.eyes, fc.mouth)
+	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin:
+			mi.layers |= FACE_LAYER   # only the body takes the painted lids and mouth (not a spoon passing the mouth)
+	# blinks paint over the painted eyes in the body's own texture (its detail layer, masked
+	# per model by tools/tripo_lids.gd): flat and exact, so no outline of an eye shows through a shut lid
+	var tk: String = data.look.get("tripo", data.look.get("costume", ""))
+	var base := "res://assets/models/tripo/%s_" % tk
+	if ResourceLoader.exists(base + "lids.png"):
+		face_masks = [_black_tex(), load(base + "lids.png")]
+		for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+			var m := mi.get_active_material(0) as StandardMaterial3D
+			if mi.skin and m:
+				face_mat = m.duplicate() as StandardMaterial3D
+				face_mat.detail_enabled = true
+				face_mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+				face_mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+				face_mat.detail_albedo = load(base + "facecol.png")
+				face_mat.detail_normal = _flat_tex()
+				face_mat.detail_mask = face_masks[0]
+				mi.material_override = face_mat
+	for ea: Array in fc.eyes:   # the shut lid's lash line, a little below the eye's middle
 		var sf := skin.surf(ea[0], ea[1])
-		var e := {"c": Vector3(ea[0], ea[1], sf[0]), "w": ea[2], "h": ea[3], "n": sf[1]}
-		var sm := SphereMesh.new()
-		sm.radius = 0.5
-		sm.height = 1.0
-		sm.radial_segments = 16
-		sm.rings = 8
-		sm.material = lm
-		var o := MeshInstance3D.new()
-		o.mesh = sm
-		var w: float = e.w * 1.15 + 0.004
-		var hh: float = e.h * 1.15 + 0.004
-		var at: Vector3 = inv * (e.c as Vector3)
-		var n: Vector3 = (inv.basis * (e.n as Vector3)).normalized()
-		o.basis = Basis.looking_at(-n, Vector3.UP).scaled(Vector3(w, hh, 0.008))
-		o.position = at
-		o.visible = false
-		var lash := MeshInstance3D.new()   # the shut lid's lash line along its lower edge
-		var lm2 := SphereMesh.new()
-		lm2.radius = 0.5
-		lm2.height = 1.0
-		lm2.radial_segments = 12
-		lm2.rings = 6
-		var dm := StandardMaterial3D.new()
-		dm.albedo_color = fc.skin.darkened(0.7)
-		dm.roughness = 0.8
-		lm2.material = dm
-		lash.mesh = lm2
-		lash.position = Vector3(0, -0.45, 0.15)
-		lash.scale = Vector3(0.95, 0.12, 0.9)
-		o.add_child(lash)
-		head.add_child(o)
-		lids.append({"o": o, "c": at, "h": hh, "b": o.basis, "up": o.basis.y.normalized()})
+		var at: Vector3 = inv * Vector3(ea[0], ea[1], sf[0])
+		var n: Vector3 = (inv.basis * (sf[1] as Vector3)).normalized()
+		var lash := _face_decal(n, _soft_tex(), (fc.skin as Color).darkened(0.72))
+		lash.size = Vector3(float(ea[2]) * 0.95, 0.09, maxf(0.004, float(ea[3]) * 0.14))
+		lash.position = at + (inv.basis * Vector3(0, -float(ea[3]) * 0.12, 0))
+		head.add_child(lash)
+		lids.append({"lash": lash})
 	var ma: Array = fc.mouth
 	var ms := skin.surf(ma[0], ma[1])
-	var mw: float = clampf(ma[2], 0.03, 0.05)
-	var mm := SphereMesh.new()
-	mm.radius = mw * 0.5
-	mm.height = mw
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color.hex(0x4A1F1CFF)
-	mat.roughness = 0.6
-	mm.material = mat
+	var at: Vector3 = inv * Vector3(ma[0], ma[1], ms[0])
+	var fn: Vector3 = (inv.basis * (ms[1] as Vector3)).normalized()
+	# the open mouth is the model's own painted one opening (TripoSkin's "open" blend shape); this node's scale.y says how far
+	var mw: float = clampf(ma[2] * 0.8, 0.032, 0.055)
+	var holder := Node3D.new()   # x across, y up, z out of the face: the mouth's scale is width, opening, depth
+	holder.basis = Basis.looking_at(-fn, Vector3.UP)
+	holder.position = at
+	head.add_child(holder)
 	mouth = MeshInstance3D.new()
-	mouth.mesh = mm
-	mouth.position = inv * Vector3(ma[0], ma[1], ms[0]) + Vector3(0, 0, 0.002)
-	mouth_off = mouth.position + Vector3(0, 0, 0.008)   # the spoon and the cup come to it
 	mouth.scale = Vector3(1, 0.2, 0.4)
 	mouth.visible = false
-	head.add_child(mouth)
+	holder.add_child(mouth)
+	mouth_off = at + fn * 0.01   # the spoon and the cup come to it
 
 
+const FACE_LAYER := 1 << 19
+static var _soft: ImageTexture
+static var _mtex: ImageTexture
+
+
+## A decal's frame on the face: x across, y out of the face (decals paint along -y), z down.
+static func _face_basis(n: Vector3) -> Basis:
+	var x := Vector3.UP.cross(n).normalized()
+	return Basis(x, n, x.cross(n))
+
+
+func _face_decal(n: Vector3, tex: Texture2D, col: Color) -> Decal:
+	var d := Decal.new()
+	d.basis = _face_basis(n)
+	d.texture_albedo = tex
+	d.modulate = col
+	d.cull_mask = FACE_LAYER
+	d.normal_fade = 0.0   # paint the steep rim of a sculpted eye too
+	d.size = Vector3(0.01, 0.03, 0.01)
+	d.texture_normal = _flat_tex()   # smooths the sculpted eye under a lid, so no ring shows through
+	d.visible = false
+	return d
+
+
+static var _flat: ImageTexture
+static var _black: ImageTexture
+
+
+static func _black_tex() -> ImageTexture:
+	if _black == null:
+		var im := Image.create(4, 4, false, Image.FORMAT_L8)
+		_black = ImageTexture.create_from_image(im)
+	return _black
+
+
+static func _flat_tex() -> ImageTexture:
+	if _flat == null:
+		var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var r := Vector2((x + 0.5) / 32.0 - 1.0, (y + 0.5) / 32.0 - 1.0).length()
+				im.set_pixel(x, y, Color(0.5, 0.5, 1.0, clampf((1.0 - r) / 0.18, 0.0, 1.0)))
+		_flat = ImageTexture.create_from_image(im)
+	return _flat
+
+
+## A soft white disc (the lids, the lash lines and the patch over the smile take their colour from the decal's modulate).
+static func _soft_tex() -> ImageTexture:
+	if _soft == null:
+		var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var r := Vector2((x + 0.5) / 32.0 - 1.0, (y + 0.5) / 32.0 - 1.0).length()
+				im.set_pixel(x, y, Color(1, 1, 1, clampf((1.0 - r) / 0.18, 0.0, 1.0)))
+		_soft = ImageTexture.create_from_image(im)
+	return _soft
+
+
+## The open mouth: dark, rounded, the tongue low in it.
 ## Build a look's bare body ahead (TownLife, while the town loads hidden), so its first spawn is a copy too.
 static func warm(look: Dictionary) -> void:
 	if _bare.has(str(look)):
@@ -577,6 +630,31 @@ func reach_arm(i: int, target: Vector3, h := HAND_OFF) -> void:
 	var a := atan2(T.z, T.y) - atan2(H.z, rho * sin(phi + cc))
 	arm.rotation = Vector3(wrapf(a, -PI, PI), 0, cc)
 	elbow.rotation.x = b
+	if skin and absf(b) > 0.25:
+		_swivel(i, T)
+
+
+## A Tripo body is rounder than the poses were written for: a bent arm's elbow and forearm could end up in the belly.
+## The arm turns about its shoulder-to-hand line (the hand stays put) to the smallest turn that clears them.
+func _swivel(i: int, T: Vector3) -> void:
+	var arm: Node3D = arms[i]
+	var elbow: Node3D = elbows[i]
+	var ax := T.normalized()
+	var b0 := arm.basis
+	var r := (skin.body.get("hand_r", 0.05) as float) * 0.7
+	var best := 0.0
+	var best_s := INF
+	for a in [0.0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1.0, -1.0, 1.25, -1.25]:
+		arm.basis = Basis(ax, a) * b0
+		var e := torso.to_local(elbow.global_position)
+		var m := torso.to_local(elbow.to_global(hand_offs[i] * 0.5))
+		var sk: float = skin.sink(e, r) + skin.sink(m, r)
+		if sk < best_s - 0.002:
+			best_s = sk
+			best = a
+		if sk == 0.0:
+			break
+	arm.basis = Basis(ax, best) * b0
 
 
 ## A Tripo body is rounder than people.gltf's, which every pose's hand targets were written for: a mitten that ended up
@@ -594,6 +672,9 @@ func clear_hands() -> void:
 		var q := skin.clear(p)
 		if q != p:
 			reach_arm(i, torso.to_global(q))
+		elif absf((elbows[i] as Node3D).rotation.x) > 0.25:   # a posed (not reached) bent arm: keep its elbow out of the belly too
+			var arm: Node3D = arms[i]
+			_swivel(i, arm.get_parent().to_local((elbows[i] as Node3D).to_global(hand_offs[i])) - arm.position)
 
 
 func _hand_at(b: float, h: Vector3, E0: Vector3) -> Vector3:
@@ -893,7 +974,8 @@ func tick(dt: float, t: float) -> void:
 		var want := atan2(to.x, to.z) - rotation.y
 		var ang := atan2(sin(want), cos(want))
 		if not (state == "fed" and lap != null):
-			head.rotation.y = lerp_angle(head.rotation.y, clampf(ang, -0.9, 0.9), 1.0 - exp(-dt * 4.0))
+			var lim := 0.6 if skin else 0.9   # a Tripo head on its thick neck: further, a scarf or long hair smears at the neck
+			head.rotation.y = lerp_angle(head.rotation.y, clampf(ang, -lim, lim), 1.0 - exp(-dt * 4.0))
 			var tilt := clampf(-atan2(to.y - 1.45 * scale.y, Vector2(to.x, to.z).length()), -0.3, 0.35)
 			gaze_tilt = lerpf(gaze_tilt, tilt if absf(ang) < 1.2 else 0.0, 1.0 - exp(-dt * 3.0))   # faces.gd adds it to the mood's nod
 

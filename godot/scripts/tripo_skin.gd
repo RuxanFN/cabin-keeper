@@ -28,7 +28,10 @@ func _init(p: Node3D) -> void:
 		if j:
 			pairs.append([_depth(i), i, j, _rel(j).affine_inverse() * skel.get_bone_global_rest(i)])
 	pairs.sort_custom(func(a, b): return a[0] < b[0])   # set_bone_global_pose reads the parent's pose
-	assert(pairs.size() == 10, "a Tripo person needs all ten joints")
+	assert(pairs.size() >= 10, "a Tripo person needs at least its ten body joints")
+	for k in ["L", "R"]:
+		var f := p.find_child("Fing" + k, true, false) as Node3D
+		fingers.append(f)
 	for mi in p.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin:
 			if not _cloth.has(mi.mesh):
@@ -278,6 +281,217 @@ func _measure(mi: MeshInstance3D, m: Mesh) -> Dictionary:
 	return out
 
 
+## The lids: a blink every few seconds (now and then a double), or as shut as the mood or sleep wants (Guest.lid_want).
+func _lids(dt: float) -> void:
+	_blink_t -= dt
+	if _blink_t <= 0.0:
+		_blink = 0.15
+		_blink_t = 0.3 if randf() < 0.15 else 2.2 + randf() * 3.8
+	var shut := 0.0
+	if _blink > 0.0:
+		_blink -= dt
+		shut = sin(clampf(1.0 - _blink / 0.15, 0.0, 1.0) * PI)
+	var t := maxf(shut, guest.lid_want)
+	guest.lid_want = 0.0
+	var shut_now := t > 0.5
+	for l: Dictionary in guest.lids:
+		(l.lash as Decal).visible = shut_now
+	if guest.face_mat:
+		var want: Texture2D = guest.face_masks[1 if shut_now else 0]
+		if guest.face_mat.detail_mask != want:
+			guest.face_mat.detail_mask = want
+
+
+var fingers: Array = []   ## each mitten's far half (stage3's FingL / FingR), or null on an older model
+var _grip := [0.0, 0.0]
+
+
+## A mitten holding something (a carried thing on its elbow, the bowl, the spoon) curls its far half round it.
+func _curl(dt: float) -> void:
+	for i in 2:
+		var f: Node3D = fingers[i]
+		if f == null:
+			continue
+		var held := false
+		for ch in (guest.elbows[i] as Node3D).get_children():
+			if ch is Node3D and (ch as Node3D).visible and not String(ch.name).begins_with("Hand") and not String(ch.name).begins_with("Fing"):
+				held = true
+		if guest.eat != null:
+			held = held or i == 0 or (guest.spoon != null and guest.spoon.visible) or guest.eat.bite >= guest.eat.bites
+		_grip[i] = move_toward(_grip[i], 1.0 if held else 0.15, dt * 5.0)   # a little curl at rest: a relaxed hand
+		f.rotation = Vector3(0, 0, (-1.0 if i == 0 else 1.0) * 1.25 * _grip[i])   # toward the palm, which faces the leg
+
+
+var _open := 0.0
+
+
+## Talking, eating and drinking open the model's own painted mouth: the "open" blend shape (smooth_eyes) drops the lower
+## lip and chin, so the painted smile stretches open. Guest.mouth's visibility and scale.y say how far (faces.gd, guest.gd).
+func _open_mouth(dt: float) -> void:
+	var m: MeshInstance3D = guest.mouth
+	var want := clampf((m.scale.y - 0.2) / 1.3, 0.0, 1.0) if m != null and m.visible else 0.0
+	_open = move_toward(_open, want, dt * 12.0)
+	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin and mi.get_blend_shape_count() > 0:
+			mi.set_blend_shape_value(0, _open)
+
+
+static var _smoothed := {}
+
+
+## Tripo sculpts each painted eye a little into the head, so a lid painted over it still showed the dent's rim. Under each
+## eye ([x, y, w, h], person space) the surface is eased onto the curve of the face around it (a quadratic fitted to a
+## ring outside the eye), once per model, in this body's mesh copy. The paint stays; only the dent goes.
+func smooth_eyes(eyes: Array, mouth := []) -> void:
+	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null or _smoothed.has(mi.mesh):
+			continue
+		_smoothed[mi.mesh] = true
+		var am := mi.mesh as ArrayMesh
+		var xf := _rel(mi)
+		var xi := xf.affine_inverse()
+		var arrs := []
+		var mats := []
+		var fmts := []
+		for si in am.get_surface_count():
+			arrs.append(am.surface_get_arrays(si))
+			mats.append(am.surface_get_material(si))
+			fmts.append(am.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		for e: Array in eyes:
+			var c := Vector2(e[0], e[1])
+			var rad := Vector2(maxf(e[2], 0.01) * 0.5, maxf(e[3], 0.01) * 0.5)
+			var ring := []
+			for arr in arrs:
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				for v in vs.size():
+					var p := xf * vs[v]
+					var r := ((Vector2(p.x, p.y) - c) / rad).length()
+					if r > 1.45 and r < 2.3 and (xf.basis * ns[v]).z > 0.3:
+						ring.append(p)
+			if ring.size() < 12:
+				continue
+			var fit := _quad_fit(ring, c)
+			if fit.is_empty():
+				continue
+			for arr in arrs:
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				for v in vs.size():
+					var p := xf * vs[v]
+					var r := ((Vector2(p.x, p.y) - c) / rad).length()
+					if r >= 1.45:
+						continue
+					var dx := p.x - c.x
+					var dy := p.y - c.y
+					var z: float = fit[0] + fit[1] * dx + fit[2] * dy + fit[3] * dx * dx + fit[4] * dy * dy
+					if p.z - z > (0.035 if r < 1.3 else 0.012) or p.z - z < -0.04 or (xf.basis * ns[v]).z < -0.3:
+						continue   # the eye's bulge or socket only (not hair or a brim in front, nor the back of the head)
+					var k := 1.0 - smoothstep(1.1, 1.45, r)
+					var fn := Vector3(-(fit[1] + 2.0 * fit[3] * dx), -(fit[2] + 2.0 * fit[4] * dy), 1.0).normalized()
+					var n := (xf.basis * ns[v]).normalized().lerp(fn, k).normalized()
+					vs[v] = xi * Vector3(p.x, p.y, lerpf(p.z, z, k))
+					ns[v] = (xi.basis * n).normalized()
+				arr[Mesh.ARRAY_VERTEX] = vs
+				arr[Mesh.ARRAY_NORMAL] = ns
+		var shapes := []
+		for arr in arrs:
+			shapes.append(_mouth_shape(arr, xf, xi, mi.skin, mouth) if not mouth.is_empty() else [])
+		am.clear_surfaces()
+		if not mouth.is_empty():
+			am.add_blend_shape("open")
+			am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
+		for si in arrs.size():
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[si], shapes[si], {}, fmts[si])
+			am.surface_set_material(si, mats[si])
+		mi.mesh = null   # the instance only picks up a blend shape added to its mesh when the mesh is set again
+		mi.mesh = am
+
+
+## The mouth wide open, as a blend shape of one surface: below the painted smile ([x, y, w, h], person space) the face
+## (head-weighted, facing forward) drops by up to ~3.5 cm, most at the middle and none at the corners, fading out down the
+## chin; the triangles across the painted line stretch, so the smile itself opens.
+static func _mouth_shape(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m: Array) -> Array:
+	var head := -1
+	for i in sk.get_bind_count():
+		if String(sk.get_bind_name(i)) == "b_Head":
+			head = i   # mesh bone indices are skin bind indices
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var per := bo.size() / maxi(1, vs.size())
+	var out := PackedVector3Array()
+	out.resize(vs.size())   # offsets from the rest shape (RELATIVE mode adds them)
+	var hw := maxf(float(m[2]) * 0.5, 0.015)
+	var drop := clampf(float(m[2]) * 0.6, 0.025, 0.04)
+	var cz := 0.0
+	for v in vs.size():
+		var p := xf * vs[v]
+		var dx := absf(p.x - float(m[0]))
+		var dy := p.y - float(m[1])
+		if dx > hw * 1.3 or dy > float(m[3]) * 0.3 or dy < -0.09 or (xf.basis * ns[v]).z < 0.2:
+			continue
+		var wh := 0.0
+		for k in per:
+			if bo[v * per + k] == head:
+				wh += we[v * per + k]
+		if wh < 0.5:
+			continue   # a collar, scarf or beard on the body stays put
+		var across := 1.0 - smoothstep(hw * 0.55, hw * 1.3, dx)   # the corners stay shut
+		var below := 1.0 - smoothstep(-float(m[3]) * 0.3, float(m[3]) * 0.3, dy)   # the split runs along the painted line
+		var chin := 1.0 - smoothstep(0.03, 0.09, -dy)   # and fades out down the chin
+		var k := across * below * chin * wh
+		if k > 0.0:
+			out[v] = xi.basis * Vector3(0, -drop * k, -drop * 0.25 * k)
+			cz += 1.0
+	var bs := []
+	bs.resize(Mesh.ARRAY_MAX)
+	bs[Mesh.ARRAY_VERTEX] = out
+	var zn := PackedVector3Array()
+	zn.resize(ns.size())
+	bs[Mesh.ARRAY_NORMAL] = zn
+	if arr[Mesh.ARRAY_TANGENT] != null:
+		var zt := PackedFloat32Array()
+		zt.resize((arr[Mesh.ARRAY_TANGENT] as PackedFloat32Array).size())
+		bs[Mesh.ARRAY_TANGENT] = zt
+	return [bs]
+
+
+## z = a + b dx + c dy + d dx^2 + e dy^2 about `c`, least squares (5x5 normal equations, Gaussian elimination).
+static func _quad_fit(pts: Array, c: Vector2) -> Array:
+	var A := []
+	for i in 5:
+		A.append([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	for p: Vector3 in pts:
+		var dx := p.x - c.x
+		var dy := p.y - c.y
+		var f := [1.0, dx, dy, dx * dx, dy * dy]
+		for i in 5:
+			for j in 5:
+				A[i][j] += f[i] * f[j]
+			A[i][5] += f[i] * p.z
+	for i in 5:
+		var piv := i
+		for r in range(i + 1, 5):
+			if absf(A[r][i]) > absf(A[piv][i]):
+				piv = r
+		var t = A[i]
+		A[i] = A[piv]
+		A[piv] = t
+		if absf(A[i][i]) < 1e-12:
+			return []
+		for r in 5:
+			if r != i:
+				var m: float = A[r][i] / A[i][i]
+				for j in range(i, 6):
+					A[r][j] -= m * A[i][j]
+	var out := []
+	for i in 5:
+		out.append(A[i][5] / A[i][i])
+	return out
+
+
 ## Where the face's surface is at (x, y) in person space: [z, normal] of the head's front there (for the lids and mouth).
 func surf(x: float, y: float) -> Array:
 	var z := -INF
@@ -351,6 +565,19 @@ func clear(p: Vector3) -> Vector3:
 	return Vector3(p.x, p.y, front + r * 0.75)
 
 
+## How far `p` (torso space) with radius `r` is sunk into the body's front (0 when clear, beside it or behind the back).
+func sink(p: Vector3, r: float) -> float:
+	if body.is_empty():
+		return 0.0
+	var c := Vector2i(floori(p.x / GRID), floori(p.y / GRID))
+	if not body.zf.has(c):
+		return 0.0
+	var front: float = body.zf[c]
+	if p.z < float(body.zb[c]) or p.z >= front + r:
+		return 0.0
+	return front + r - p.z
+
+
 func _depth(i: int) -> int:
 	var d := 0
 	while skel.get_bone_parent(i) >= 0:
@@ -368,8 +595,16 @@ func _rel(n: Node3D) -> Transform3D:
 	return t
 
 
+var _blink_t := 1.0 + randf() * 3.0
+var _blink := 0.0
+
+
 func _process(_dt: float) -> void:
 	if guest:
 		guest.clear_hands()
+		if not guest.lids.is_empty():
+			_lids(_dt)
+		_curl(_dt)
+		_open_mouth(_dt)
 	for p in pairs:
 		skel.set_bone_global_pose(p[1], _skel_inv * _rel(p[2]) * p[3])

@@ -54,9 +54,13 @@ wa *= 1 - sm(Z, zhi + .005 * H, zhi + .03 * H) * (1 - sm(ax, xs + .45 * (xe - xs
 we = wa * sm(ax, xe - .03 * H, xe + .03 * H)
 wl = (1 - sm(Z, zh - .05 * H, zh + .02 * H)) * (1 - wa)
 wk = wl * (1 - sm(Z, zk - .03 * H, zk + .03 * H))
-wh = sm(Z, zn - .015 * H, zn + .03 * H) * (1 - wa)
+wh = sm(Z, zn - .025 * H, zn + .004 * H) * (1 - wa)   # the whole head turns as one; the blend is at the neck, not up the face (it skewed a turned face)
 legL = sm(X, -.03 * H, .03 * H)   # +X is the person's left
-W = {'Head': wh, 'ArmL': (wa - we) * (side > 0), 'ElbowL': we * (side > 0), 'ArmR': (wa - we) * (side < 0), 'ElbowR': we * (side < 0),
+xf = mx - opt.get('knuckle', .05) * H   # the mitten's knuckles: its far half (the fingers) curls round what it holds
+wf = we * sm(ax, xf - .012 * H, xf + .012 * H)
+we = we - wf
+W = {'Head': wh, 'ArmL': (wa - we - wf) * (side > 0), 'ElbowL': we * (side > 0), 'ArmR': (wa - we - wf) * (side < 0), 'ElbowR': we * (side < 0),
+     'FingL': wf * (side > 0), 'FingR': wf * (side < 0),
      'LegL': (wl - wk) * legL, 'KneeL': wk * legL, 'LegR': (wl - wk) * (1 - legL), 'KneeR': wk * (1 - legL)}
 W['Torso'] = np.clip(1 - sum(W.values()), 0, 1)
 if 'slim' in opt:   # very thick arms (the yeti's fur) hang out wide: pull the arm in toward its own axis first
@@ -74,7 +78,7 @@ xb = .45 * w                                   # where the bend starts, by the n
 Lb = (xs - xb) + .35 * (xe - xs)               # how long the curve is
 ya = float(np.median(Y[outer]))
 for s, k in ((1, 'L'), (-1, 'R')):
-    arm = (W['Arm' + k] + W['Elbow' + k]) > .002
+    arm = (W['Arm' + k] + W['Elbow' + k] + W['Fing' + k]) > .002
     hand = arm & (X * s > mx - .09 * H)   # the mitten, past its cuff
     if hand.sum() > 20:   # the flat of the mitten: its thinnest direction across the arm
         Q = np.stack([Y[hand] - Y[hand].mean(), Z[hand] - Z[hand].mean()], 1)
@@ -86,7 +90,7 @@ for s, k in ((1, 'L'), (-1, 'R')):
         if ev[0] > .6 * ev[1]:
             tw = 0.0   # a round mitten has no flat side to turn
         tw = opt.get('twist' + k, tw)
-        f = sm(X * s, xe, xe + .6 * (mx - xe)) * (W['Arm' + k] + W['Elbow' + k])
+        f = sm(X * s, xe, xe + .6 * (mx - xe)) * (W['Arm' + k] + W['Elbow' + k] + W['Fing' + k])
         a_ = tw * f; c, sn = np.cos(a_), np.sin(a_)
         dy, dz = Y - ya, Z - za
         Yn = ya + dy * c - dz * sn; Zn = za + dy * sn + dz * c
@@ -105,12 +109,12 @@ cap = sm(Z, zlo - .01 * H, zlo + .03 * H) * (1 - sm(Z, zn - .02 * H, zn + .01 * 
 cap *= 1 - sm(np.abs(Y - ya), 1.4 * r + .02 * H, 2.2 * r + .04 * H)   # and level with the arm front to back (a pack or a cape behind it is not)
 for s, k in ((1, 'L'), (-1, 'R')):
     side = (X * s) > 0
-    m = np.clip(np.maximum(W['Arm' + k] + W['Elbow' + k], cap * sm(ax, xb, xs)), 0, 1) * side
+    m = np.clip(np.maximum(W['Arm' + k] + W['Elbow' + k] + W['Fing' + k], cap * sm(ax, xb, xs)), 0, 1) * side
     bx, bz = bend(X, Z, s)
     P[:, 0] = P[:, 0] + (bx - P[:, 0]) * m; P[:, 2] = P[:, 2] + (bz - P[:, 2]) * m
     X, Z = P[:, 0], P[:, 2]
 for s, k in ((1, 'L'), (-1, 'R')):   # check: the hanging mitten's flat should face sideways (0 deg), not forward (90)
-    hm = ((W['Arm' + k] + W['Elbow' + k]) > .5) & (Z < np.percentile(Z[(W['Arm' + k] + W['Elbow' + k]) > .5], 12))
+    hm = ((W['Arm' + k] + W['Elbow' + k] + W['Fing' + k]) > .5) & (Z < np.percentile(Z[(W['Arm' + k] + W['Elbow' + k] + W['Fing' + k]) > .5], 12))
     if hm.sum() > 20:
         Q = np.stack([X[hm] - X[hm].mean(), Y[hm] - Y[hm].mean()], 1)
         ev, evec = np.linalg.eigh(Q.T @ Q)
@@ -118,7 +122,7 @@ for s, k in ((1, 'L'), (-1, 'R')):   # check: the hanging mitten's flat should f
 J = {'Torso': Vector((0, 0, 0)), 'Head': Vector((0, 0, zn)), 'LegL': Vector((xl, 0, zh)), 'LegR': Vector((-xl, 0, zh)),
      'KneeL': Vector((xl, 0, zk)), 'KneeR': Vector((-xl, 0, zk))}
 for s, k in ((1, 'L'), (-1, 'R')):
-    for name, x in (('Arm', xs), ('Elbow', xe), ('Hand', mx - opt.get('hand', .05) * H)):
+    for name, x in (('Arm', xs), ('Elbow', xe), ('Hand', mx - opt.get('hand', .05) * H), ('Fing', xf)):
         bx, bz = bend(np.array([x * s]), np.array([za]), s)
         J[name + k] = Vector((float(bx[0]), 0, float(bz[0])))
 # shoulders at 1.2 m like people.gltf
@@ -127,7 +131,8 @@ P *= k
 for j in J: J[j] = J[j] * k
 me.vertices.foreach_set('co', P.ravel()); me.update()
 # skeleton: bones point up with no roll, so each has no rotation of its own in glTF; Person > Torso > ..., Person > LegL > KneeL
-PAR = {'Torso': None, 'Head': 'Torso', 'ArmL': 'Torso', 'ElbowL': 'ArmL', 'ArmR': 'Torso', 'ElbowR': 'ArmR', 'LegL': None, 'KneeL': 'LegL', 'LegR': None, 'KneeR': 'LegR'}
+PAR = {'Torso': None, 'Head': 'Torso', 'ArmL': 'Torso', 'ElbowL': 'ArmL', 'ArmR': 'Torso', 'ElbowR': 'ArmR', 'LegL': None, 'KneeL': 'LegL', 'LegR': None, 'KneeR': 'LegR',
+       'FingL': 'ElbowL', 'FingR': 'ElbowR'}
 person = bpy.data.objects.new('Person', None); bpy.context.collection.objects.link(person)
 arm = bpy.data.objects.new('Skel', bpy.data.armatures.new('Skel')); bpy.context.collection.objects.link(arm); arm.parent = person
 bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')

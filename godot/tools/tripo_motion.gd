@@ -14,7 +14,7 @@ const ANGLES := [[0.0, 1.0, 3.1], [PI / 2, 1.0, 3.1], [PI * 0.78, 1.0, 3.1], [PI
 
 ## [clip, seconds across the sheet]
 const CLIPS := [["idle", 1.0], ["walk", 0.0], ["brisk", 0.0], ["run", 0.0], ["turn", 1.6], ["stop", 1.4], ["sit", 1.0],
-	["eat", 3.4], ["drink", 2.4], ["seated", 1.0], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0], ["face", 1.0]]
+	["eat", 3.4], ["drink", 2.4], ["seated", 1.0], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0], ["face", 1.0], ["look", 1.0]]
 
 var dir := ""
 var vps: Array[SubViewport] = []   ## one per angle, all on the stage's world
@@ -94,6 +94,15 @@ func _make(key: String) -> Guest:
 	g.visible = true
 	if OS.get_environment("TM_PARTS") != "":
 		_paint_parts(g)
+	if OS.get_environment("TM_GREEN") != "" and g.face_mat:   # debug: show where the lid paint lands
+		var gi := Image.create(4, 4, false, Image.FORMAT_RGB8)
+		gi.fill(Color(0, 1, 0))
+		g.face_mat.detail_albedo = ImageTexture.create_from_image(gi)
+	if OS.get_environment("TM_NONRM") != "":   # debug: the body without its baked normal map
+		for mi: MeshInstance3D in g.person.find_children("*", "MeshInstance3D", true, false):
+			var m := mi.get_active_material(0)
+			if m is StandardMaterial3D and mi.skin:
+				(m as StandardMaterial3D).normal_enabled = false   # the guest's own face material, so blinks still drive it
 		var dot := MeshInstance3D.new()   # the measured mouth
 		var sp := SphereMesh.new()
 		sp.radius = 0.02
@@ -196,6 +205,9 @@ func _shot(g: Guest, clip: String) -> void:
 		if clip == "face":   # the face only: open, lids shut, mouth open
 			at = g.head.global_position + Vector3(0, 0.12, 0)
 			d = 0.75
+		elif clip == "look":   # the head and neck
+			at = g.head.global_position + Vector3(0, 0.05, 0)
+			d = 1.0
 		cams[a].look_at_from_position(at + Vector3(sin(ang[0]) * d, 0.25, cos(ang[0]) * d), at)
 	for i in 2:   # the viewports draw what the cameras now see on the next frame
 		await RenderingServer.frame_post_draw
@@ -212,7 +224,7 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 				g.face._lids(1.0 if u > 0.3 and u < 0.65 else 0.0)
 			if g.mouth:
 				g.mouth.visible = u >= 0.65
-				g.mouth.scale = Vector3(0.85, 1.0, 0.4)
+				g.mouth.scale = Vector3(0.85, 0.9, 0.4)
 		"walk", "brisk", "run":
 			g.gait(W, dt, minf(v, v * t / 0.6))
 		"turn":
@@ -274,6 +286,10 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 			g.stand_still()
 			g.arms[1].rotation = Vector3(-0.2, 0.0, -(2.55 + 0.25 * sin(t * 9.0)))
 			g.elbows[1].rotation = Vector3(-0.35, 0.0, -0.25 * sin(t * 9.0 + 0.6))
+		"look":   # the head alone, as far as guests turn it (a chat, a look round the room): the neck must not stretch
+			g.stand_still()
+			var y: float = [-0.6, -0.3, 0.0, 0.3, 0.6, 0.0][mini(5, int(u * 6.0))]
+			g.head.rotation = Vector3(0.25 if u > 0.83 else 0.0, y, 0)
 		"lie":
 			g.stand_still()
 			g.position = Vector3(0, 0.45, 0.6)

@@ -47,7 +47,8 @@ func _ready() -> void:
 				mi.material_override = u
 			else:
 				mi.visible = false   # the lids and mouth this tool is placing
-		g.stand_still()
+		g.head.rotation = Vector3.ZERO   # the head at rest: the lids are placed on the head's rest pose
+		g.torso.rotation = Vector3.ZERO
 		var hy: float = g.skin._rel(g.head).origin.y
 		cam.position = Vector3(0, hy + UP, 3.0)
 		for i in 3:

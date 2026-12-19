@@ -253,11 +253,20 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   Guests node (process priority 100). `Visitors.apply_costume` leaves a Tripo body alone (it is the costume).
 - **Face (2026-12-19):** the face is painted on. `data/tripo_faces.gd` holds each model's painted eyes, smile and skin colour,
   found by `tools/tripo/find_faces.py` in flat front renders from `tools/tripo_faces.tscn` (the eyes: the pair of dark, solid,
-  roundish blobs level and mirrored; brows are long, glasses are rings, hair is big). `Guest._tripo_face` puts a skin-coloured
-  lid with a lash line over each eye (`Faces._lids` grows it down from the brow to blink and doze) and a dark mouth over the
-  smile for talking, eating and surprise; the spoon and cup come to that mouth. Rerun both tools after a stage2 or stage3 change:
+  roundish blobs level and mirrored; brows are long, glasses are rings, hair is big). The snowman has none (coal and a carrot).
+  `TripoSkin.smooth_eyes` (once per model) eases each sculpted eye onto the face's curve and adds an `open` blend shape that
+  drops the lower lip and chin below the painted smile, so the model's own mouth opens for talking, eating and drinking
+  (`Guest.mouth`'s scale.y drives it; the spoon and cup come to `mouth_off`). A blink (TripoSkin, random, in every state;
+  `Faces` adds dozing) paints the eye over in skin colour through the body material's detail layer, masked in UV space by
+  `<key>_lids.png` from `tools/tripo_lids.tscn`, with a lash line decal. Rerun after a stage2 or stage3 change:
   `godot_console --path . --audio-driver Dummy res://tools/tripo_faces.tscn -- --people-shots <dir>`, then
-  `python find_faces.py <dir> ../../data/tripo_faces.gd` in `tools/tripo`. `tools/tripo_motion.gd` clip `face` shows them.
+  `python find_faces.py <dir> ../../data/tripo_faces.gd` in `tools/tripo`, then
+  `godot_console --headless --path . res://tools/tripo_lids.tscn [keys]` (about a minute a model). `tools/tripo_motion.gd`
+  clips `face` and `look` show them.
+- **Hands and neck:** stage3 gives each mitten a `Fing` joint (its far half, past the knuckles); `TripoSkin._curl` closes it
+  round a held bowl, spoon or carried thing. `Guest._swivel` turns a bent arm about its shoulder-to-hand line until the elbow
+  and forearm are out of the belly. The head is weighted as one piece down to the neck, and a Tripo guest turns its head at
+  most 0.6 rad (a scarf or long hair smears at the neck past that).
 - **Size:** a Tripo body takes the look's `scale` only; `w` and `h` (the old people's build stretch) would warp it.
 - **Building one:** `tools/tripo/` (Blender 5.3, run from that folder): export the model from Tripo as GLB with 2k textures, then
   `bash conv.sh <key> "<downloaded>.glb" ['{"turn": 180}']`, or `bash rebuild_all.sh <downloads folder> [key ...]` for every
