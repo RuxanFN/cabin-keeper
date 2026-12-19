@@ -14,7 +14,7 @@ const ANGLES := [[0.0, 1.0, 3.1], [PI / 2, 1.0, 3.1], [PI * 0.78, 1.0, 3.1], [PI
 
 ## [clip, seconds across the sheet]
 const CLIPS := [["idle", 1.0], ["walk", 0.0], ["brisk", 0.0], ["run", 0.0], ["turn", 1.6], ["stop", 1.4], ["sit", 1.0],
-	["eat", 3.4], ["drink", 2.4], ["seated", 1.0], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0]]
+	["eat", 3.4], ["drink", 2.4], ["seated", 1.0], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0], ["face", 1.0]]
 
 var dir := ""
 var vps: Array[SubViewport] = []   ## one per angle, all on the stage's world
@@ -193,6 +193,9 @@ func _shot(g: Guest, clip: String) -> void:
 		elif a == 3 and clip == "lie":
 			at = g.global_position
 		var d: float = ang[2] * maxf(0.75, g.scale.y)
+		if clip == "face":   # the face only: open, lids shut, mouth open
+			at = g.head.global_position + Vector3(0, 0.12, 0)
+			d = 0.75
 		cams[a].look_at_from_position(at + Vector3(sin(ang[0]) * d, 0.25, cos(ang[0]) * d), at)
 	for i in 2:   # the viewports draw what the cameras now see on the next frame
 		await RenderingServer.frame_post_draw
@@ -203,6 +206,13 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 	match clip:
 		"idle":
 			g.stand_still()
+		"face":
+			g.stand_still()
+			if g.face.rig:
+				g.face._lids(1.0 if u > 0.3 and u < 0.65 else 0.0)
+			if g.mouth:
+				g.mouth.visible = u >= 0.65
+				g.mouth.scale = Vector3(0.85, 1.0, 0.4)
 		"walk", "brisk", "run":
 			g.gait(W, dt, minf(v, v * t / 0.6))
 		"turn":

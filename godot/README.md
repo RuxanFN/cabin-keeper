@@ -251,17 +251,24 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   plus `HandL`/`HandR` (the mitten, read into `Guest.hand_offs` for `reach_arm`, the bowl and the ladder). Guest poses the joints
   as always; `TripoSkin` (`tripo_skin.gd`, added by `build`) copies them onto the skeleton's `b_*` bones each frame, after the
   Guests node (process priority 100). `Visitors.apply_costume` leaves a Tripo body alone (it is the costume).
-- **No face rig:** the face is painted on, so no blink, brows or talking mouth (`Faces.rig` is null, as for the snowman before).
+- **Face (2026-12-19):** the face is painted on. `data/tripo_faces.gd` holds each model's painted eyes, smile and skin colour,
+  found by `tools/tripo/find_faces.py` in flat front renders from `tools/tripo_faces.tscn` (the eyes: the pair of dark, solid,
+  roundish blobs level and mirrored; brows are long, glasses are rings, hair is big). `Guest._tripo_face` puts a skin-coloured
+  lid with a lash line over each eye (`Faces._lids` grows it down from the brow to blink and doze) and a dark mouth over the
+  smile for talking, eating and surprise; the spoon and cup come to that mouth. Rerun both tools after a stage2 or stage3 change:
+  `godot_console --path . --audio-driver Dummy res://tools/tripo_faces.tscn -- --people-shots <dir>`, then
+  `python find_faces.py <dir> ../../data/tripo_faces.gd` in `tools/tripo`. `tools/tripo_motion.gd` clip `face` shows them.
+- **Size:** a Tripo body takes the look's `scale` only; `w` and `h` (the old people's build stretch) would warp it.
 - **Building one:** `tools/tripo/` (Blender 5.3, run from that folder): export the model from Tripo as GLB with 2k textures, then
   `bash conv.sh <key> "<downloaded>.glb" ['{"turn": 180}']`, or `bash rebuild_all.sh <downloads folder> [key ...]` for every
   model in `models.tsv` (two at a time, about five minutes each). `stage1.py` imports, welds the corners Tripo splits at every UV
   seam and decimates to 1M triangles; `stage2.py` decimates a copy to 60k, gives it new UVs and bakes colour, roughness/metal
   and a normal map at 2k from the 1M surface (clean edges between colours, metal kept). `bash restage3.sh [key ...]` re-runs
-  only stage3 from the saved stage2 output, for a stage3 change. Until 2026-12-18 a stage2 voxel-remeshed, smoothed six times and re-baked the colour at 1024 px, which melted
+  only stage3 from the saved stage2 output, for a stage3 change. stage3 also raises roughness off metal (clay, not plastic). Until 2026-12-18 a stage2 voxel-remeshed, smoothed six times and re-baked the colour at 1024 px, which melted
   every seam, button and edge into play dough. `stage3.py` faces it to -Y (arms span X, toes point forward; `turn` overrides
   when there are no toes, like the snowman), finds shoulders, elbows, hips, knees and neck from slices, skins it (what sits on
   top of the shoulder, like epaulettes, stays with the body), turns each mitten on its forearm so the thumb points forward
-  (the hanging palm faces the leg), bends each arm down in a curve from by the neck (a round shoulder, not the square one a
+  (the hanging palm faces the leg; the flat of the mitten turned by the smallest turn), bends each arm down in a curve from by the neck (a round shoulder, not the square one a
   single pivot gave) until it clears the body, scales the shoulders to
   1.2 m (people.gltf's) and exports with WEBP textures (Godot's JPEG loader rejected Blender's). `models.tsv` lists every
   model's Tripo title, key and stage3 options. The yeti is left out on purpose: Tripo made his arms flat fur slabs that look blocky

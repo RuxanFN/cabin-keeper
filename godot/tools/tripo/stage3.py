@@ -75,22 +75,23 @@ Lb = (xs - xb) + .35 * (xe - xs)               # how long the curve is
 ya = float(np.median(Y[outer]))
 for s, k in ((1, 'L'), (-1, 'R')):
     arm = (W['Arm' + k] + W['Elbow' + k]) > .002
-    hand = arm & (X * s > mx - .14 * H)
-    if hand.sum() > 20:   # the thumb: the mitten's widest direction across the arm, on the side it sticks out further
+    hand = arm & (X * s > mx - .09 * H)   # the mitten, past its cuff
+    if hand.sum() > 20:   # the flat of the mitten: its thinnest direction across the arm
         Q = np.stack([Y[hand] - Y[hand].mean(), Z[hand] - Z[hand].mean()], 1)
         ev, evec = np.linalg.eigh(Q.T @ Q)
-        e1 = evec[:, 1]; pr = Q @ e1
-        if pr.max() < -pr.min(): e1 = -e1
-        tw = math.pi - math.atan2(e1[1], e1[0])   # turn the thumb to point forward (-Y): the hanging palm then faces the leg
-        tw = (tw + math.pi) % (2 * math.pi) - math.pi
+        t0 = evec[:, 0]
+        # turn that to vertical by the smallest turn: bent down, the flat then faces the leg (palm in), never the front
+        tw = math.pi / 2 - math.atan2(t0[1], t0[0])
+        tw = (tw + math.pi / 2) % math.pi - math.pi / 2
+        if ev[0] > .6 * ev[1]:
+            tw = 0.0   # a round mitten has no flat side to turn
         tw = opt.get('twist' + k, tw)
-        print('thumb %s (%.2f, %.2f)' % (k, e1[0], e1[1]))
         f = sm(X * s, xe, xe + .6 * (mx - xe)) * (W['Arm' + k] + W['Elbow' + k])
         a_ = tw * f; c, sn = np.cos(a_), np.sin(a_)
         dy, dz = Y - ya, Z - za
         Yn = ya + dy * c - dz * sn; Zn = za + dy * sn + dz * c
         P[:, 1] = np.where(arm, Yn, P[:, 1]); P[:, 2] = np.where(arm, Zn, P[:, 2])
-        print('palm twist %s %.0f deg' % (k, math.degrees(tw)))
+        print('palm twist %s %.0f deg (flatness %.2f)' % (k, math.degrees(tw), ev[0] / ev[1]))
 X, Y, Z = P[:, 0], P[:, 1], P[:, 2]
 def bend(x, z, s):
     u = x * s - xb; v = z - za; R = Lb / th
@@ -108,6 +109,12 @@ for s, k in ((1, 'L'), (-1, 'R')):
     bx, bz = bend(X, Z, s)
     P[:, 0] = P[:, 0] + (bx - P[:, 0]) * m; P[:, 2] = P[:, 2] + (bz - P[:, 2]) * m
     X, Z = P[:, 0], P[:, 2]
+for s, k in ((1, 'L'), (-1, 'R')):   # check: the hanging mitten's flat should face sideways (0 deg), not forward (90)
+    hm = ((W['Arm' + k] + W['Elbow' + k]) > .5) & (Z < np.percentile(Z[(W['Arm' + k] + W['Elbow' + k]) > .5], 12))
+    if hm.sum() > 20:
+        Q = np.stack([X[hm] - X[hm].mean(), Y[hm] - Y[hm].mean()], 1)
+        ev, evec = np.linalg.eigh(Q.T @ Q)
+        print('palm %s faces %.0f deg from the leg (flatness %.2f)' % (k, math.degrees(math.atan2(abs(evec[1, 0]), abs(evec[0, 0]))), ev[0] / ev[1]))
 J = {'Torso': Vector((0, 0, 0)), 'Head': Vector((0, 0, zn)), 'LegL': Vector((xl, 0, zh)), 'LegR': Vector((-xl, 0, zh)),
      'KneeL': Vector((xl, 0, zk)), 'KneeR': Vector((-xl, 0, zk))}
 for s, k in ((1, 'L'), (-1, 'R')):
@@ -147,6 +154,12 @@ img = bpy.data.images.get('BodyTex')
 if img and img.size[0] > opt.get('tex', 1024): img.scale(opt.get('tex', 1024), opt.get('tex', 1024))
 bpy.ops.wm.save_as_mainfile(filepath=out.replace('.glb', '_rig.blend'), compress=True)
 bpy.ops.object.select_all(action='SELECT')
+rm = bpy.data.images.get('BodyRM')
+if rm is not None:
+    px = np.array(rm.pixels[:], dtype=np.float32).reshape(-1, 4)
+    px[:, 1] = np.where(px[:, 2] > .5, px[:, 1], .78 + .22 * px[:, 1])   # matte clay; metal keeps its own
+    rm.pixels[:] = px.ravel()
+    rm.update()
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_skins=True, export_animations=False,
     export_image_format='WEBP', export_image_quality=88, export_apply=False)
 print('JOINTS', {j: [round(v, 3) for v in J[j]] for j in J})

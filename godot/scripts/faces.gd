@@ -41,9 +41,9 @@ func _find_rig():
 		var s := String(o.name)
 		if (s.begins_with("SnowEye") or s.begins_with("YetiEye")) and g.shown(o):
 			coal.append({"o": o, "p": o.position, "s": o.scale, "r": o.rotation.z})
-	if eyes[0] == null and coal.is_empty():
+	if eyes[0] == null and coal.is_empty() and g.lids.is_empty():
 		return null
-	return {"brows": [_part("BrowL"), _part("BrowR")], "eyes": eyes, "smile": smile, "cheeks": [_part("CheekL"), _part("CheekR")], "coal": coal}
+	return {"lids": g.lids, "brows": [_part("BrowL"), _part("BrowR")], "eyes": eyes, "smile": smile, "cheeks": [_part("CheekL"), _part("CheekR")], "coal": coal}
 
 
 ## Rebuild the rig once a costume has hidden what it replaces (it was found before the costume went on).
@@ -68,6 +68,19 @@ func doze(dt: float, k: float) -> void:
 			e.o.visible = sy > 0.35
 	for e in rig.coal:
 		e.o.scale.y = e.s.y * lerpf(1.0, 0.18, k)
+	_lids(k)
+
+
+## A Tripo face's lids, `t` 0 open .. 1 shut: each grows down from the top of its painted eye.
+func _lids(t: float) -> void:
+	t = clampf(t, 0.0, 1.0)
+	for l: Dictionary in rig.lids:
+		var o: MeshInstance3D = l.o
+		o.visible = t > 0.03
+		if o.visible:
+			var b: Basis = l.b
+			o.basis = Basis(b.x, b.y * t, b.z)
+			o.position = (l.c as Vector3) + (l.up as Vector3) * (float(l.h) * 0.5 * (1.0 - t))
 
 
 func emote(kind: String, dur := 3.5) -> void:
@@ -136,6 +149,7 @@ func live_face(dt: float, talking: bool, busy_mouth: bool) -> void:
 			e.o.visible = sy > 0.35
 	for e in rig.coal:
 		e.o.scale.y = e.s.y * lerpf(1.0, 0.18, shut)
+	_lids(1.0 - sy)
 	# the eyes follow you a little when you are close
 	var pl := g.mgr.player_local()
 	var dx: float = pl.x - g.position.x

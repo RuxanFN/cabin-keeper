@@ -8,6 +8,7 @@ extends Node3D
 ## API for the cooking and cocoa PRs: `receive(kind, dish)` (see below). Everything else is driven by Guests.
 
 const D := preload("res://data/guests_data.gd")
+const TF := preload("res://data/tripo_faces.gd")
 const PEOPLE := preload("res://assets/models/people.gltf")   ## kept loaded: a `load` once nothing held it read it from disk again
 const HAND_OFF := Vector3(0, -0.255, 0.05)
 const APPROACH_S := 14.0                      ## guests set off this early so they knock on time
@@ -116,6 +117,7 @@ var elbows: Array = []
 var legs: Array = []
 var knees: Array = []
 var mouth: MeshInstance3D = null
+var lids: Array = []   ## a Tripo face's eyelids (its eyes are painted on): [{o, y0, h}], shut by Faces
 var smile: Array = []
 var jaw: Node3D = null     ## the nutcracker's wooden jaw (NutJaw): it talks and eats instead of the plain mouth
 var jaw_y := 0.0
@@ -159,6 +161,9 @@ func build(bare := false) -> void:
 	var sc: float = data.look.get("scale", 1.0)
 	var w: float = data.look.get("w", 1.0)
 	var h: float = data.look.get("h", 1.0)
+	if tripo_path(data.look) != "":   # a Tripo body has its own build: stretching it (w, h were for the old people) warps the whole model
+		w = 1.0
+		h = 1.0
 	scale = Vector3(sc * w, sc * h, sc * w)
 	torso = _n("Torso")
 	head = _n("Head")
@@ -179,6 +184,9 @@ func build(bare := false) -> void:
 		person.add_child(skin)
 		mouth_off = skin.body.get("mouth", mouth_off)
 		arm_hang = skin.arm_hang()
+		var tk: String = data.look.get("tripo", data.look.get("costume", ""))
+		if TF.FACES.has(tk):
+			_tripo_face(TF.FACES[tk])
 	arms[0].rotation.z = arm_hang
 	arms[1].rotation.z = -arm_hang
 	var mid := _n("SmileMid")
@@ -198,6 +206,66 @@ func build(bare := false) -> void:
 		mouth.visible = false
 		mid.get_parent().add_child(mouth)
 	face = Faces.new(self)
+
+
+## A Tripo face, painted on, gets lids to blink with and a mouth to open (the old faces had them as parts): skin-coloured
+## domes over each painted eye, flat to the face, that grow down from the brow; a dark oval over the painted smile.
+func _tripo_face(fc: Dictionary) -> void:
+	var inv := skin._rel(head).affine_inverse()
+	var lm := StandardMaterial3D.new()
+	lm.albedo_color = fc.skin
+	lm.roughness = 0.85
+	for ea: Array in fc.eyes:
+		var sf := skin.surf(ea[0], ea[1])
+		var e := {"c": Vector3(ea[0], ea[1], sf[0]), "w": ea[2], "h": ea[3], "n": sf[1]}
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 16
+		sm.rings = 8
+		sm.material = lm
+		var o := MeshInstance3D.new()
+		o.mesh = sm
+		var w: float = e.w * 1.15 + 0.004
+		var hh: float = e.h * 1.15 + 0.004
+		var at: Vector3 = inv * (e.c as Vector3)
+		var n: Vector3 = (inv.basis * (e.n as Vector3)).normalized()
+		o.basis = Basis.looking_at(-n, Vector3.UP).scaled(Vector3(w, hh, 0.008))
+		o.position = at
+		o.visible = false
+		var lash := MeshInstance3D.new()   # the shut lid's lash line along its lower edge
+		var lm2 := SphereMesh.new()
+		lm2.radius = 0.5
+		lm2.height = 1.0
+		lm2.radial_segments = 12
+		lm2.rings = 6
+		var dm := StandardMaterial3D.new()
+		dm.albedo_color = fc.skin.darkened(0.7)
+		dm.roughness = 0.8
+		lm2.material = dm
+		lash.mesh = lm2
+		lash.position = Vector3(0, -0.45, 0.15)
+		lash.scale = Vector3(0.95, 0.12, 0.9)
+		o.add_child(lash)
+		head.add_child(o)
+		lids.append({"o": o, "c": at, "h": hh, "b": o.basis, "up": o.basis.y.normalized()})
+	var ma: Array = fc.mouth
+	var ms := skin.surf(ma[0], ma[1])
+	var mw: float = clampf(ma[2], 0.03, 0.05)
+	var mm := SphereMesh.new()
+	mm.radius = mw * 0.5
+	mm.height = mw
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color.hex(0x4A1F1CFF)
+	mat.roughness = 0.6
+	mm.material = mat
+	mouth = MeshInstance3D.new()
+	mouth.mesh = mm
+	mouth.position = inv * Vector3(ma[0], ma[1], ms[0]) + Vector3(0, 0, 0.002)
+	mouth_off = mouth.position + Vector3(0, 0, 0.008)   # the spoon and the cup come to it
+	mouth.scale = Vector3(1, 0.2, 0.4)
+	mouth.visible = false
+	head.add_child(mouth)
 
 
 ## Build a look's bare body ahead (TownLife, while the town loads hidden), so its first spawn is a copy too.

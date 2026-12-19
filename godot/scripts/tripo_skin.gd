@@ -232,6 +232,7 @@ func _measure(mi: MeshInstance3D, m: Mesh) -> Dictionary:
 	var zb := {}
 	var xw := {}
 	var face := []   # [y, z] of the head's front strip
+	var front := []  # [p, normal] across the head's front (for surf)
 	var hand_d := []
 	var hl := (person.find_child("ArmL", true, false) as Node3D).position + (person.find_child("ElbowL", true, false) as Node3D).position \
 		+ (person.find_child("HandL", true, false) as Node3D).position
@@ -240,6 +241,7 @@ func _measure(mi: MeshInstance3D, m: Mesh) -> Dictionary:
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 		var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		var per := bo.size() / maxi(1, vs.size())
 		for v in vs.size():
 			var p := xf * vs[v]
@@ -253,8 +255,12 @@ func _measure(mi: MeshInstance3D, m: Mesh) -> Dictionary:
 				var sc := Vector2i(floori(p.x / GRID), floori(p.y / GRID))
 				var zr: Vector2 = xw.get(sc, Vector2(INF, -INF))
 				xw[sc] = Vector2(minf(zr.x, p.z), maxf(zr.y, p.z))
-			elif top == "Head" and tw > 0.6 and absf(p.x) < 0.04:
-				face.append(Vector2(p.y, p.z))
+			elif top == "Head" and tw > 0.6:
+				if absf(p.x) < 0.04:
+					face.append(Vector2(p.y, p.z))
+				var nn := (xf.basis * ns[v]).normalized()
+				if nn.z > 0.3 and absf(p.x) < 0.2:
+					front.append([p, nn])
 			elif top == "ElbowL" and tw > 0.9 and p.distance_to(hl) < 0.2:
 				hand_d.append(p.distance_to(hl))
 	hand_d.sort()
@@ -267,7 +273,24 @@ func _measure(mi: MeshInstance3D, m: Mesh) -> Dictionary:
 			mz = maxf(mz, f.y)
 	if mz == -INF:
 		mz = 0.15
-	return {"zf": zf, "zb": zb, "xw": xw, "hand_r": hand_r, "mouth": Vector3(0, MOUTH_UP, mz + 0.015)}
+	var out := {"zf": zf, "zb": zb, "xw": xw, "hand_r": hand_r, "mouth": Vector3(0, MOUTH_UP, mz + 0.015)}
+	out.front = front
+	return out
+
+
+## Where the face's surface is at (x, y) in person space: [z, normal] of the head's front there (for the lids and mouth).
+func surf(x: float, y: float) -> Array:
+	var z := -INF
+	var n := Vector3.ZERO
+	for r in [0.008, 0.016, 0.03]:
+		for q in body.front:
+			if absf(q[0].x - x) < r and absf(q[0].y - y) < r:
+				z = maxf(z, q[0].z)
+				n += q[1]
+		if z > -INF:
+			break
+	return [z if z > -INF else 0.15, n.normalized() if n != Vector3.ZERO else Vector3.BACK]
+
 
 const MOUTH_UP := 0.1
 
