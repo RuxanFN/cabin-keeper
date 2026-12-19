@@ -1,5 +1,7 @@
 # Gentle car dents (2.0, Godot): design
 
+> Replaced by `2026-12-19-mechanic-garage-design.md` (levels, loose parts, paid repair at the garage).
+
 ## Intent
 The wagon shows it when you bump into things, and you can put it right. It must stay cozy.
 

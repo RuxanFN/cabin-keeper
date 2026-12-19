@@ -2,9 +2,8 @@ class_name CarTrip
 extends Node
 ## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, held for as long as you like, which also stops the
 ## road's animals in their tracks), F headlights and Z/C indicators (car_lamps.gd), the cabin light (L), rattles over bumps and at speed, a door that freezes shut now and then at night, the
-## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (fixed under the hood) and a flat (fixed at the spare on the back), each with
-## a pixel repair minigame worked with the mouse (car_repair.gd). Esc steps away from one and keeps its progress, and
-## finishing shuts the hood for you, so a breakdown never leaves you stuck. A night has at most one stall. Breakdowns
+## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (under the hood) and a flat (at the wheel or the spare), each
+## put right where you stand by holding E for FIX_T (letting go starts it over), so a breakdown never leaves you stuck. A night has at most one stall. Breakdowns
 ## never happen in check, parity or screenshot runs; `-- --car-trouble flat|stall|door` forces one to try it out, and
 ## the F9 cheat "Break down the car" stalls her on the spot.
 
@@ -15,6 +14,7 @@ const DOOR_CHANCE := 0.35       ## once a night, at night
 const FLAT_RADIUS := 0.33
 const FLAT_SLIP := 0.6
 const FLAT_PULL := 0.65
+const FIX_T := 3.0              ## s of holding E to get her going or change a tyre
 const HORN_MIN := 0.16          ## s, the shortest toot
 const HORN_LOOP := Vector2(1, 3)   ## s of horn.wav that repeat while H is held (tools/bake_horn.py)
 
@@ -29,8 +29,9 @@ var horn: AudioStreamPlayer3D   ## sounding for as long as H is held
 var _horn_end: AudioStreamPlayer3D
 var _horn_t := 0.0
 var _spare: Usable
-var repair: CarRepair           ## the pixel repair panel while one is open
-var _repair_state := {}         ## mode -> its progress, kept when you step away
+var fixing := ""                ## "stall" or "flat" while E is held on one
+var _fix_t := 0.0
+var _fix_snd := 0.0
 var _force := ""
 var _flat_in := -1.0            ## s of driving before a tyre goes, -1 for none this drive
 var _flat_keep := {}            ## the flat wheel's own radius and slip
@@ -59,8 +60,8 @@ func _ready() -> void:
 	var spare := Usable.new()
 	spare.radius = 3.4
 	spare.priority = 2
-	spare.label = func(): return "E: change the flat" if flat >= 0 and not car.driving and repair == null and not GameState.ui_open else ""
-	spare.used.connect(func(_p): fix_flat())
+	spare.label = func(): return _fix_label("flat", "Hold E: change the flat") if flat >= 0 and not car.driving and not GameState.ui_open else ""
+	spare.used.connect(func(_p): start_fix("flat"))
 	car.add_child.call_deferred(spare)
 	var gate: Node3D = car.get_node("Model").find_child("Gate")
 	spare.cover(car, AABB(Vector3(-0.36, 0.44, 1.95), Vector3(0.72, 0.66, 0.25)), gate)   # the spare on the tail door; the flat itself too (start_flat)
@@ -161,25 +162,15 @@ func start_stall() -> void:
 
 ## What the hood says while the engine needs help (CarParts asks before its own open and shut).
 func hood_label() -> String:
-	if stalled and repair == null:
-		return "E: look under the hood"
-	return ""
+	return _fix_label("stall", "Hold E: get her running") if stalled else ""
 
 
-## E on the hood while she's stalled: up it goes and the repair opens (true: CarParts does nothing else).
+## E on the hood while she's stalled: up it goes and the fix begins (true: CarParts does nothing else).
 func hood_use() -> bool:
-	if not stalled or repair != null:
+	if not stalled:
 		return false
-	var was: bool = car.parts.hood_open
 	car.parts.set_hood(true)
-	get_tree().create_timer(0.0 if was else CarParts.HOOD_TIME).timeout.connect(func():
-		if stalled and repair == null and not car.driving:
-			_open_repair("engine", func():
-				stalled = false
-				_refresh()
-				car._engine_on = 0.01   # the engine bed starts with it
-				car.parts.set_hood(false)
-				_note("She's running. The hood's down, hop in.")))
+	start_fix("stall")
 	return true
 
 
@@ -210,19 +201,6 @@ func start_flat(i := -1) -> void:
 	_note("Thump, thump, thump... a flat tyre. The spare's on the back.")
 
 
-func fix_flat() -> void:
-	if flat < 0 or repair != null or car.driving:
-		return
-	_open_repair("flat", func():
-		var w: VehicleWheel3D = car._wheels[flat]
-		w.wheel_radius = _flat_keep.r
-		_spare.boxes.resize(1)
-		flat = -1
-		_refresh()
-		Sfx.play("thud", w.global_position, 0.6, 1.1)
-		_note("Spare's on. Good as new, nearly."))
-
-
 func _thump(dt: float) -> void:
 	var w: VehicleWheel3D = car._wheels[flat]
 	_turn += absf(w.get_rpm()) / 60.0 * dt
@@ -231,32 +209,50 @@ func _thump(dt: float) -> void:
 		Sfx.play("thud", w.global_position, 0.35, randf_range(0.85, 1.0))
 
 
-# --- the repair panel ----------------------------------------------------------------------------------------------
+# --- fixing: hold E ------------------------------------------------------------------------------------------------
 
-func _open_repair(m: String, fin: Callable) -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 15
-	add_child(layer)
-	var r := CarRepair.new()
-	r.mode = m
-	r.state = _repair_state.get(m, {})
-	r.at = car.global_position
-	var shut := func():
-		layer.queue_free()
-		repair = null
-		GameState.ui_open = false
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	r.done.connect(func():
-		_repair_state.erase(m)
-		shut.call()
-		fin.call())
-	r.closed.connect(func():
-		_repair_state[m] = r.state
-		shut.call()
-		_note("You step back. E to have another go."))
-	layer.add_child(r)
-	repair = r
-	GameState.ui_open = true
+func _fix_label(kind: String, t: String) -> String:
+	return "Keep holding E: %d%%" % int(100.0 * _fix_t / FIX_T) if fixing == kind else t
+
+
+func start_fix(kind: String) -> void:
+	if fixing != "" or car.driving or (flat < 0 if kind == "flat" else not stalled):
+		return
+	if not Input.is_action_pressed("interact"):   # a click lands on release: there is nothing left to hold
+		_note("Hold E to fix it.")
+		return
+	fixing = kind
+	_fix_t = 0.0
+	_fix_snd = 0.0
+
+
+func _fix(dt: float) -> void:
+	var p: Node3D = car.player if car.player else get_tree().get_first_node_in_group("player")   # whoever last drove her
+	if not Input.is_action_pressed("interact") or car.driving or GameState.ui_open or p == null or p.global_position.distance_to(car.global_position) > 4.5:
+		fixing = ""
+		return
+	_fix_snd -= dt
+	if _fix_snd <= 0.0:
+		_fix_snd = 0.8
+		Sfx.play("wrench", car.global_position, 0.7, randf_range(0.9, 1.15))
+	_fix_t += dt
+	if _fix_t < FIX_T:
+		return
+	if fixing == "stall":
+		stalled = false
+		car._engine_on = 0.01   # the engine bed starts with it
+		car.parts.set_hood(false)
+		Sfx.play("catch", car.global_position, 1.0)
+		_note("She's running. The hood's down, hop in.")
+	else:
+		var w: VehicleWheel3D = car._wheels[flat]
+		w.wheel_radius = _flat_keep.r
+		_spare.boxes.resize(1)
+		flat = -1
+		Sfx.play("thud", w.global_position, 0.6, 1.1)
+		_note("Spare's on. Good as new, nearly.")
+	fixing = ""
+	_refresh()
 
 
 # --- horn, radio, rattles -----------------------------------------------------------------------------------------
@@ -310,6 +306,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
+	if fixing != "":
+		_fix(dt)
 	if not horn.playing:
 		return
 	_horn_t += dt

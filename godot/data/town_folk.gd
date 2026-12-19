@@ -37,6 +37,10 @@ const CLERKS := {
 		"look": {"coat": 0x9A3A2E, "trim": 0xE2C28A, "pants": 0x3A3A44, "boots": 0x3A2A20, "skin": 0xE0AC85, "hair": 0x6A4A30, "hairStyle": "short", "hat": "beanie", "scale": 1.0},
 		"hello": ["Pumps are self-serve. Pay as you go.", "Open all night. Somebody's got to be."],
 		"again": ["Still out driving? Careful on the pass."]},
+	"garage": {"key": "garage_clerk", "name": "Dell Hollis", "role": "Mechanic",
+		"look": {"coat": 0x33507A, "trim": 0xC8442E, "pants": 0x2E4266, "boots": 0x2A2420, "skin": 0xC98E68, "hair": 0x2E2420, "hairStyle": "short", "hat": "beanie", "scale": 1.03},
+		"hello": ["Dell. Ray runs the pumps, I fix what comes in on a rope."],
+		"again": []},
 }
 
 
@@ -86,7 +90,7 @@ const OUTFITS: Array[Dictionary] = [
 
 ## Each clerk's home, where they walk after closing (TownFolk.CLERKS). The gas station never closes.
 const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house14",
-	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": ""}
+	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": "", "garage": ""}
 
 
 ## Everyone on a timetable: the regulars, and the clerks (at the counter from opening (wake-up) while their shop is
@@ -98,7 +102,7 @@ static func everyone() -> Array:
 		c.kind = kind
 		c.home = CLERK_HOMES[kind]
 		c.day = [[TownPlaces.OPENS, kind + "_clerk", "work"]]
-		if kind != "gas":
+		if CLERK_HOMES[kind] != "":   # the gas station and its garage never close
 			c.day.append([TownPlaces.DINER_CLOSE if kind == "diner" else TownPlaces.SHOPS_CLOSE, c.home, "home"])
 		out.append(c)
 	return out
