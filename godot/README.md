@@ -640,3 +640,6 @@ All pines in 2.0 (forest, yard, road, town, the square's big one) are grown from
 
 ### Smooth pines (Christian, 2026-12-13)
 The wild, town and yard pines are `pines_smooth.glb`, built by `blender/build_trees.py -- <out> --smooth` (copy it to `godot/assets/models`). Same shapes as 1.0's `trees.gltf`, but with finer rings and scallops, smooth shading with sharp rims, and tones blended per vertex instead of per face. 1.0's `trees.json` is unchanged (build without `--smooth`). `Pines.USE_CARDS` picks between this set and the spray-card pines (`pine_cards.glb`). Cards are on: their sprays are now drawn like the maples (chunky needle tufts, dark heart, light tips, crisp snow patches), so the pines sit beside the maples.
+
+## Chibi guests (test, not final)
+`-- --inn --chibi` draws the night's guests with the five Tripo chibi models (`assets/models/chibi/`); without the flag nothing changes. `scripts/chibi_skin.gd` hides the procedural body (the guest logic still poses it) and plays idle, walk or sit from `guest_fisherman_anim.glb`, re-applied per model as a change from the rest pose. Not fitted: the soup bowl, carried bags and the loft ladder; no faces; town people and car riders are unchanged.
