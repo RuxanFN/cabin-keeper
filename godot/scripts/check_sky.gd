@@ -66,6 +66,10 @@ func run(host: Node) -> String:
 	var tree_src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
 	var pine := Pines.dress((tree_src.find_child("Tree_pine1Mesh", true, false) as MeshInstance3D).mesh)
 	tree_src.free()
+	for k in ["Tree_pine1", "Tree_pine2", "Tree_pine3", "Tree_pine4", "Tree_pine5", "Tree_pine6", "Tree_pine7", "Tree_pine8", "Tree_young", "Tree_far"]:
+		var own := Pines._tripo_mesh(k)   # a kind missing from pines_tripo.glb would quietly fall back to the old card pine
+		if own == null or not (own.surface_get_material(0) as ShaderMaterial).get_shader_parameter("tex"):
+			return "pines_tripo.glb has no painted %s" % k
 	var on := []
 	for i in pine.get_surface_count():
 		var m := pine.surface_get_material(i)
@@ -74,7 +78,7 @@ func run(host: Node) -> String:
 	on.sort()
 	if on != ["Bark:tree_part.gdshader", "Needles:pine.gdshader", "TreeSnow:tree_part.gdshader"]:   # all three sway the same, so the snow never parts from its boughs in the wind
 		return "Pines.dress left a tree part off the swaying shaders: %s" % [on]
-	for sp in ["res://shaders/pine.gdshader", "res://shaders/tree_part.gdshader"]:
+	for sp in ["res://shaders/pine.gdshader", "res://shaders/tree_part.gdshader", "res://shaders/pine_tripo.gdshader"]:
 		if not (load(sp) as Shader).code.contains("tree_sway("):
 			return "%s does not sway with tree_sway.gdshaderinc" % sp
 	# graphics pass (2026-12-11): the snow is matte (no glints anywhere on it), the pines sway with the wind, the film pass

@@ -56,7 +56,36 @@ const SMOOTH := preload("res://assets/models/pines_smooth.glb")   ## build_trees
 static var _smooth := {}   ## kind name -> the smooth pine's dressed mesh (or null: none, use the 1.0 mesh)
 
 
+const TRIPO := preload("res://assets/models/pines_tripo.glb")   ## build_tripo_pines.py: Kevin's own Tripo pines (2.0)
+const TRIPO_SHADER := preload("res://shaders/pine_tripo.gdshader")
+const TRIPO_SNOW := {"Tree_pine2": -0.3, "Tree_pine3": 0.45, "Tree_pine4": -0.5, "Tree_pine5": -0.62, "Tree_pine6": -0.15,
+	"Tree_pine7": -0.35, "Tree_pine8": 1.0, "Tree_young": -0.4}   ## more (or less) snow than his own tree carries
+static var _tripo := {}   ## kind name -> Kevin's pine of that kind on its shader (or null: not made yet)
+
+
+static func _tripo_mesh(kind: String) -> Mesh:
+	if not _tripo.has(kind):
+		var src := TRIPO.instantiate()
+		var mi := src.find_child(kind + "Mesh", true, false) as MeshInstance3D
+		_tripo[kind] = null
+		if mi:
+			var m := mi.mesh.duplicate() as Mesh
+			var sm := ShaderMaterial.new()
+			sm.resource_name = "TripoPine"
+			sm.shader = TRIPO_SHADER
+			sm.set_shader_parameter("tex", (m.surface_get_material(0) as BaseMaterial3D).albedo_texture)
+			sm.set_shader_parameter("height", m.get_aabb().end.y)
+			sm.set_shader_parameter("snow", TRIPO_SNOW.get(kind, 0.0))
+			m.surface_set_material(0, sm)
+			_tripo[kind] = m
+		src.free()
+	return _tripo[kind]
+
+
 static func look(kind: String, mesh: Mesh) -> Mesh:
+	var own := _tripo_mesh(kind)
+	if own:
+		return own
 	if not USE_CARDS:
 		if not _smooth.has(kind):
 			var src := SMOOTH.instantiate()
