@@ -264,6 +264,7 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   (Cycles drops metal from the diffuse pass, which turned the knight's armour black).
 - **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
   mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
+- **Cloth weights (2026-12-18):** stage3 splits everything below the hips between the legs at a line down the middle, so long coats, skirts, capes and aprons tore open between the knees. `TripoSkin` re-weights each model once on load (`_reweight`, cached per mesh): on a leg stays with that leg; cloth hanging clear of the legs blends left to right across the hips, leaves the knee to the thigh and gives part of its share to the hips (more behind the legs, so a seat does not pull a skirt through it). The snowman's ball has no leg weight. Check: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <dir> [keys]`, one sheet per model and clip (front, side, back three-quarter, close-up across the cycle).
 - **Dev:** `GS_TRIPO=librarian,chef godot --path godot -- --inn --guest-shots <dir>` seats those four guests as Tripo people.
 - **Leg lengths:** a Tripo model's hips sit at 0.51-0.60 m, not people.gltf's 0.64, so Guest reads `hip_y`, `thigh` and `shin`
   from the rig in `build` (people.gltf keeps 0.64 / 0.3 / 0.33). `pose_sit_blend`, `hip_lean`, `stride` and `leg_ik` use them;

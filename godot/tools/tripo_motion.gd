@@ -1,0 +1,204 @@
+extends Node3D
+## Dev helper: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <existing dir> [key ...]` puts each Tripo
+## person (assets/models/tripo/*.glb, or just the keys given) through every person animation with the game's
+## own pose code (Guest.stride, pose_sit_blend, reach_arm, the knock, the wave, the chair doze) and saves one sheet per
+## look and clip: frames across the cycle left to right, front / side / back three-quarter / close-up of the hips top to
+## bottom (`<look>_<clip>.png`). For hunting clipping, gaps and snaps, like cat_motion.gd does for Biscuit.
+## TripoSkin is ticked once per simulated step, so the skin matches the pose in every frame.
+
+const CELL := Vector2i(220, 300)
+const FRAMES := 6
+const ANGLES := [[0.0, 1.0, 3.1], [PI / 2, 1.0, 3.1], [PI * 0.78, 1.0, 3.1], [PI * 0.3, 0.6, 1.7]]   ## yaw, look-at height, distance
+
+## [clip, seconds across the sheet]
+const CLIPS := [["idle", 1.0], ["walk", 0.0], ["brisk", 0.0], ["run", 0.0], ["turn", 1.6], ["stop", 1.4], ["sit", 1.0],
+	["eat", 1.6], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0]]
+
+var dir := ""
+var vps: Array[SubViewport] = []   ## one per angle, all on the stage's world
+var cams: Array[Camera3D] = []
+var stage: Node3D
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args().slice(1)   # after --people-shots (GameState treats "shots" runs as scratch: no real save)
+	dir = args[0] if args.size() > 0 else "user://people_motion"
+	var only := args.slice(1)
+	stage = Node3D.new()
+	for a in ANGLES.size():
+		var vp := SubViewport.new()
+		vp.size = CELL
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		vp.msaa_3d = Viewport.MSAA_4X
+		add_child(vp)
+		if a == 0:
+			vp.add_child(stage)
+		else:
+			vp.world_3d = vps[0].find_world_3d()
+		var cam := Camera3D.new()
+		cam.fov = 38
+		cam.near = 0.05
+		vp.add_child(cam)
+		vps.append(vp)
+		cams.append(cam)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.55, 0.62, 0.7)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.75, 0.75, 0.8)
+	env.environment.ambient_light_energy = 0.6
+	stage.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.9, 0.6, 0)
+	sun.shadow_enabled = true
+	stage.add_child(sun)
+	var floor := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(8, 8)
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.82, 0.84, 0.86)
+	pm.material = fm
+	floor.mesh = pm
+	stage.add_child(floor)
+	var chair := MeshInstance3D.new()   # a seat block for sit, eat and doze (0.5 m, like the armchair)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.5, 0.5, 0.45)
+	chair.mesh = bm
+	chair.name = "Chair"
+	chair.position = Vector3(0, 0.25, -0.12)
+	chair.visible = false
+	stage.add_child(chair)
+	await get_tree().process_frame
+	var keys := []
+	for f in DirAccess.get_files_at("res://assets/models/tripo"):
+		if f.ends_with(".glb"):
+			keys.append(f.get_basename())
+	for key in keys:
+		if only.size() and not key in only:
+			continue
+		for clip in CLIPS:
+			await _sheet(key, clip[0], clip[1])
+	get_tree().quit()
+
+
+func _make(key: String) -> Guest:
+	var g := Guest.new()   # as Visitors.make_person builds a costumed body
+	var look: Dictionary = {"coat": 0x3F5E4A, "tripo": key}
+	g.data = {"look": look, "key": key, "name": key}
+	stage.add_child(g)
+	g.build()
+	g.visible = true
+	return g
+
+
+func _sheet(key: String, clip: String, secs: float) -> void:
+	var g := _make(key)
+	var chair: Node3D = stage.get_node("Chair")
+	chair.visible = clip in ["sit", "eat", "doze"]
+	var W := {"ph": 0.0}
+	var v: float = {"walk": 0.5, "brisk": 0.9, "run": 1.3, "turn": 0.6, "stop": 0.9}.get(clip, 0.0)
+	if v > 0.0 and secs == 0.0:
+		var rate: float = 2.2 + v * 3.8
+		secs = TAU / rate   # one whole stride cycle across the sheet
+	var img := Image.create(CELL.x * FRAMES, CELL.y * ANGLES.size(), false, Image.FORMAT_RGBA8)
+	# run the clip in from rest for a second first, so the sheet shows the settled motion (and any snap at its start)
+	var dt := 1.0 / 60.0
+	var lead := 1.0
+	var t := 0.0
+	var f := 0
+	var next_f := lead
+	var skin := g.person.find_children("*", "TripoSkin", true, false)
+	var drape: Node = skin[0] if skin.size() else null
+	if drape:
+		drape.set_process(false)   # ticked here, once per simulated step
+	while f < FRAMES:
+		_pose(g, clip, W, t, dt, v, lead, secs)
+		if is_instance_valid(drape):
+			drape._process(dt)
+		if t >= next_f - 0.0001:
+			await _shot(g, clip)
+			for a in ANGLES.size():
+				var shot := vps[a].get_texture().get_image()
+				shot.convert(Image.FORMAT_RGBA8)
+				img.blit_rect(shot, Rect2i(Vector2i.ZERO, CELL), Vector2i(f * CELL.x, a * CELL.y))
+			f += 1
+			next_f += secs / FRAMES
+		t += dt
+	img.save_png(dir.path_join("%s_%s.png" % [key, clip]))
+	print("saved %s_%s" % [key, clip])
+	g.queue_free()
+	await get_tree().process_frame
+
+
+func _shot(g: Guest, clip: String) -> void:
+	for a in ANGLES.size():
+		var ang: Array = ANGLES[a]
+		var at := Vector3(0, ang[1] * g.scale.y, 0)
+		if a == 3 and clip in ["wave", "knock", "eat", "doze"]:
+			at = Vector3(-0.22, 1.05, 0) * g.scale.y   # the close-up on the working shoulder
+			if clip in ["eat", "doze"]:
+				at.y -= 0.2
+		elif a == 3 and clip == "lie":
+			at = g.global_position
+		var d: float = ang[2] * maxf(0.75, g.scale.y)
+		cams[a].look_at_from_position(at + Vector3(sin(ang[0]) * d, 0.25, cos(ang[0]) * d), at)
+	for i in 2:   # the viewports draw what the cameras now see on the next frame
+		await RenderingServer.frame_post_draw
+
+
+func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float, lead: float, secs: float) -> void:
+	var u := clampf((t - lead) / secs, 0.0, 1.0)   # 0..1 across the sheet
+	match clip:
+		"idle":
+			g.stand_still()
+		"walk", "brisk", "run":
+			g.gait(W, dt, minf(v, v * t / 0.6))
+		"turn":
+			g.gait(W, dt, v)
+			g.rotation.y = maxf(0.0, t - lead * 0.5) * 2.4   # a tight corner, as path_walk turns
+		"stop":
+			var vv := v * clampf(1.0 - (t - lead) / (secs * 0.6), 0.0, 1.0)
+			if vv < 0.08:
+				if not W.has("done"):
+					W.done = true
+					g.stand_still()   # path_walk's own end
+			else:
+				g.gait(W, dt, vv)
+		"sit":
+			g.pose_sit_blend(g._smooth01(clampf((t - lead + 0.3) / (secs * 0.8), 0.0, 1.0)), 0.5)
+		"eat":
+			g.pose_sit_blend(1.0, 0.5)
+			var lift := 0.5 - 0.5 * cos(u * TAU)
+			g.reach_arm(1, g.torso.to_global(Vector3(-0.11, 0.72 + lift * 0.62, 0.24 - lift * 0.08)))
+			g.reach_arm(0, g.torso.to_global(Vector3(0.11, 0.72, 0.24)))
+		"doze":
+			g.pose_sit_blend(1.0, 0.5)
+			g.head.rotation = Vector3(0.39, 0, 0.15 + 0.22 * (u * 2.0 - 1.0))
+			g.torso.rotation.z = 0.22 * (u * 2.0 - 1.0) * 0.25
+			g.reach_arm(0, g.torso.to_global(Vector3(0.11, 0.69, 0.23 + g.lap_fwd)))
+			g.reach_arm(1, g.torso.to_global(Vector3(-0.11, 0.69, 0.23 + g.lap_fwd)))
+		"knock":
+			g.stand_still()
+			var kt := u * 1.6
+			var raise := g._smooth01(kt / 0.28) * (1.0 - g._smooth01((kt - 1.0) / 0.28))
+			var rap := 0.0
+			for i in 3:
+				rap = maxf(rap, 1.0 - absf(kt - (0.3 + 0.2 * i)) / 0.07)
+			g.arms[1].rotation = Vector3(-0.95 * raise, 0.0, -0.07 + 0.12 * raise)
+			g.elbows[1].rotation.x = lerpf(-0.15, -1.3, raise) + rap * 0.45 * raise
+		"wave":
+			g.stand_still()
+			g.arms[1].rotation = Vector3(-0.2, 0.0, -(2.55 + 0.25 * sin(t * 9.0)))
+			g.elbows[1].rotation = Vector3(-0.35, 0.0, -0.25 * sin(t * 9.0 + 0.6))
+		"lie":
+			g.stand_still()
+			g.position = Vector3(0, 0.45, 0.6)
+			var k := 0.24 * (u * 2.0 - 1.0)
+			g.rotation = Vector3(-PI / 2.0, k, 0)
+			var side := absf(k)
+			g.head.rotation = Vector3(0, 0.45 * signf(k if k != 0.0 else 1.0) * (0.4 + side), 0)
+			g.legs[0].rotation.x = -side * 0.18
+			g.legs[1].rotation.x = -side * 0.12
+			g.knees[0].rotation.x = side * 0.3
+			g.knees[1].rotation.x = side * 0.22
