@@ -342,7 +342,7 @@ static var _smoothed := {}
 ## Tripo sculpts each painted eye a little into the head, so a lid painted over it still showed the dent's rim. Under each
 ## eye ([x, y, w, h], person space) the surface is eased onto the curve of the face around it (a quadratic fitted to a
 ## ring outside the eye), once per model, in this body's mesh copy. The paint stays; only the dent goes.
-func smooth_eyes(eyes: Array, mouth := []) -> void:
+func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0)) -> void:
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin == null or _smoothed.has(mi.mesh):
 			continue
@@ -412,8 +412,14 @@ func smooth_eyes(eyes: Array, mouth := []) -> void:
 			var ey: float = (float(eyes[0][1]) + float(eyes[1][1])) * 0.5
 			var chin: float = float(mouth[1]) - 0.6 * (ey - float(mouth[1]))
 			var half: float = maxf(absf(float(eyes[0][0])), absf(float(eyes[1][0]))) * 2.6 + 0.04
+			var tex: Texture2D = (mats[0] as StandardMaterial3D).albedo_texture if mats[0] is StandardMaterial3D else null
+			var im: Image = tex.get_image() if tex else null
+			if im and im.is_compressed():
+				im.decompress()
 			for arr in arrs:
 				_rigid_head(arr, xf, mi.skin, chin, half)
+				if im:
+					_beard(arr, xf, mi.skin, chin, half, im, skin_col)
 		var shapes := []
 		for arr in arrs:
 			shapes.append(_mouth_shape(arr, xf, xi, mi.skin, mouth) if not mouth.is_empty() else [])
@@ -526,6 +532,95 @@ static func _rigid_head(arr: Array, xf: Transform3D, sk: Skin, chin: float, half
 			if k != slot:
 				we[v * per + k] = we[v * per + k] * (1.0 - want) / rest if rest > 0.0001 else 0.0
 		we[v * per + slot] = want
+	arr[Mesh.ARRAY_BONES] = bo
+	arr[Mesh.ARRAY_WEIGHTS] = we
+
+
+## A beard hangs below the chin over the chest: below _rigid_head's line it stayed with the body and tore away from the
+## face as the head turned. The beard is found by its colour (what is just under the mouth, when that is not skin) and
+## grown over the mesh from there, below the chin and within the head's width; all of it turns with the head.
+static func _beard(arr: Array, xf: Transform3D, sk: Skin, chin: float, half: float, im: Image, skin_c: Color) -> void:
+	var head := -1
+	for i in sk.get_bind_count():
+		if String(sk.get_bind_name(i)) == "b_Head":
+			head = i
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	if head < 0 or uv.is_empty() or ix.is_empty():
+		return
+	var per := bo.size() / maxi(1, vs.size())
+	var W := im.get_width()
+	var H := im.get_height()
+	var col := func(v: int) -> Color:
+		return im.get_pixel(clampi(int(uv[v].x * W), 0, W - 1), clampi(int(uv[v].y * H), 0, H - 1))
+	var P := PackedVector3Array()
+	P.resize(vs.size())
+	var seed := -1
+	var best := INF
+	for v in vs.size():
+		P[v] = xf * vs[v]
+		var d := Vector2(P[v].x, P[v].y - (chin - 0.02)).length() - P[v].z * 0.5   # under the chin, frontmost
+		if absf(P[v].y - (chin - 0.02)) < 0.02 and absf(P[v].x) < 0.03 and d < best:
+			best = d
+			seed = v
+	if seed < 0:
+		return
+	var bc: Color = col.call(seed)
+	if skin_c.a == 0.0 or Vector3(bc.r - skin_c.r, bc.g - skin_c.g, bc.b - skin_c.b).length() < 0.2:
+		return   # no beard: skin (or a scarf the same colour as the face) under the mouth
+	var wid := PackedInt32Array()   # vertices split at a UV seam are one point: weld them by position
+	wid.resize(vs.size())
+	var key := {}
+	var dup := {}
+	for v in vs.size():
+		var kk := Vector3i(roundi(P[v].x * 2000.0), roundi(P[v].y * 2000.0), roundi(P[v].z * 2000.0))
+		if not key.has(kk):
+			key[kk] = v
+			dup[v] = []
+		wid[v] = key[kk]
+		dup[wid[v]].append(v)
+	seed = wid[seed]
+	var nb := {}
+	for t in range(0, ix.size(), 3):
+		for e in 3:
+			var a := wid[ix[t + e]]
+			var b := wid[ix[t + (e + 1) % 3]]
+			if not nb.has(a):
+				nb[a] = []
+			nb[a].append(b)
+			if not nb.has(b):
+				nb[b] = []
+			nb[b].append(a)
+	var seen := {seed: true}
+	var q := [seed]
+	while not q.is_empty():
+		var w0: int = q.pop_back()
+		for v: int in dup[w0]:   # all of it the head's (inline: a packed array passed to a function is a copy)
+			var slot := -1
+			var low := 0
+			for k in per:
+				if bo[v * per + k] == head:
+					slot = k
+				if we[v * per + k] < we[v * per + low]:
+					low = k
+			if slot < 0:
+				slot = low
+				bo[v * per + slot] = head
+			for k in per:
+				we[v * per + k] = 1.0 if k == slot else 0.0
+		for n: int in nb.get(w0, []):
+			if seen.has(n):
+				continue
+			seen[n] = true
+			var p := P[n]
+			if p.y > chin + 0.01 or p.y < chin - 0.4 or absf(p.x) > half:
+				continue
+			var c: Color = col.call(n)
+			if Vector3(c.r - bc.r, c.g - bc.g, c.b - bc.b).length() < 0.25:   # baked shading darkens the beard in its folds
+				q.append(n)
 	arr[Mesh.ARRAY_BONES] = bo
 	arr[Mesh.ARRAY_WEIGHTS] = we
 

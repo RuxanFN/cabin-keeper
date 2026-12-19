@@ -269,7 +269,10 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   it (a fresh search each frame flicked the arm between sides), and easing back once clear. While eating, TripoSkin does not
   clear the hands again (eating does it before the bowl and spoon are placed). The head is weighted as one piece down to the
   neck, and `TripoSkin._rigid_head` makes everything from the chin up (found from the face) the head's too, since a
-  big-headed child's chin is below stage3's neck line. A Tripo guest turns its head at most 0.6 rad. Eyes sculpted as bumps
+  big-headed child's chin is below stage3's neck line. A beard (`TripoSkin._beard`: the colour under the mouth, when it is not the face's skin, grown over the
+  mesh with UV seams welded) is the head's too, so it turns with the face instead of tearing off the chest. In the quilt a
+  Tripo guest rests both hands in the lap (`Faces.body_language`). stage3 turns each mitten by a quarter turn of +90, never
+  -90 (the chef's and the doctor's right hands came out palm out). A Tripo guest turns its head at most 0.6 rad. Eyes sculpted as bumps
   are pushed back into the face by `smooth_eyes` (up to 7 cm; forward moves only 6 mm and only where the face faces front).
 - **Size:** a Tripo body takes the look's `scale` only; `w` and `h` (the old people's build stretch) would warp it.
 - **Building one:** `tools/tripo/` (Blender 5.3, run from that folder): export the model from Tripo as GLB with 2k textures, then

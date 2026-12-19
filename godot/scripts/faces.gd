@@ -177,11 +177,14 @@ func live_face(dt: float, talking: bool, busy_mouth: bool) -> void:
 
 ## Seated body language: each hand eases toward where the mood puts it (torso space) and the arm follows by IK.
 func body_language(dt: float, t: float, talking: bool) -> void:
-	if not (g.state == "sitting" or g.state == "fed") or g.lap != null or g.shawl or g.hearth or g.anim != "" or g.knock_anim > 0.0:
+	if not (g.state == "sitting" or g.state == "fed") or g.lap != null or (g.shawl and g.skin == null) or g.hearth or g.anim != "" or g.knock_anim > 0.0:
 		hands = null
 		return
 	var mood := mood_of()
 	var plan: Array = D.SEAT_HANDS.get(mood, D.SEAT_HANDS.neutral)
+	if g.shawl:   # a Tripo guest in the quilt rests both hands in the lap (left alone, the arms froze in their last pose and the hand clearing nudged them every frame)
+		plan = [[0.13, 0.72, 0.24], [-0.13, 0.72, 0.24]]
+		talking = false
 	if g.carry_at == "lap":
 		plan = ["basket", (D.SEAT_HANDS.get(mood, D.SEAT_HANDS.neutral) as Array)[1]]
 	if hands == null:

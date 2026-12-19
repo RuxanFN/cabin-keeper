@@ -86,7 +86,7 @@ for s, k in ((1, 'L'), (-1, 'R')):
         t0 = evec[:, 0]
         # turn that to vertical by the smallest turn: bent down, the flat then faces the leg (palm in), never the front
         tw = math.pi / 2 - math.atan2(t0[1], t0[0])
-        tw = (tw + math.pi / 2) % math.pi - math.pi / 2
+        tw = (tw + math.pi / 2 - .35) % math.pi - math.pi / 2 + .35   # a quarter turn is +90, never -90 (that showed the palm, thumb back)
         if ev[0] > .6 * ev[1]:
             tw = 0.0   # a round mitten has no flat side to turn
         tw = opt.get('twist' + k, tw)

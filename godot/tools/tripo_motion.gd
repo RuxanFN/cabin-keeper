@@ -14,7 +14,7 @@ const ANGLES := [[0.0, 1.0, 3.1], [PI / 2, 1.0, 3.1], [PI * 0.78, 1.0, 3.1], [PI
 
 ## [clip, seconds across the sheet]
 const CLIPS := [["idle", 1.0], ["walk", 0.0], ["brisk", 0.0], ["run", 0.0], ["turn", 1.6], ["stop", 1.4], ["sit", 1.0],
-	["eat", 3.4], ["drink", 2.4], ["seated", 1.0], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0], ["face", 1.0], ["look", 1.0]]
+	["eat", 3.4], ["drink", 2.4], ["seated", 1.0], ["doze", 1.0], ["knock", 1.5], ["wave", 0.7], ["lie", 1.0], ["face", 1.0], ["look", 1.0], ["quilt", 2.0]]
 
 var dir := ""
 var vps: Array[SubViewport] = []   ## one per angle, all on the stage's world
@@ -151,7 +151,7 @@ func _paint_parts(g: Guest) -> void:
 func _sheet(key: String, clip: String, secs: float) -> void:
 	var g := _make(key)
 	var chair: Node3D = stage.get_node("Chair")
-	chair.visible = clip in ["sit", "eat", "drink", "seated", "doze"]
+	chair.visible = clip in ["sit", "eat", "drink", "seated", "doze", "quilt"]
 	var W := {"ph": 0.0}
 	var v: float = {"walk": 0.5, "brisk": 0.9, "run": 1.3, "turn": 0.6, "stop": 0.9}.get(clip, 0.0)
 	if v > 0.0 and secs == 0.0:
@@ -193,7 +193,7 @@ func _shot(g: Guest, clip: String) -> void:
 		var at := Vector3(0, ang[1] * g.scale.y, 0)
 		if a == 3 and OS.get_environment("TM_BIG") != "" and clip in ["idle", "brisk"]:
 			at = g.head.global_position + Vector3(0, -0.12, 0)   # the head, shoulders and chest
-		elif a == 3 and clip in ["wave", "knock", "eat", "drink", "seated", "doze"]:
+		elif a == 3 and clip in ["wave", "knock", "eat", "drink", "seated", "doze", "quilt"]:
 			at = Vector3(-0.22, 1.05, 0) * g.scale.y   # the close-up on the working shoulder
 			if clip in ["eat", "drink"]:
 				at = g.head.global_position + Vector3(-0.12, 0.02, 0)   # the face, the spoon and the bowl's rim
@@ -261,6 +261,14 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 			g._eating(dt, t)
 			if clip == "drink":
 				g.eat.bite = g.eat.bites
+		"quilt":   # seated in the quilt: Faces.body_language's quilt plan (both hands in the lap) every frame (it needs a manager for the mood)
+			if not g.shawl:
+				g.pose_sit_blend(1.0, 0.5)
+				g.state = "sitting"
+				g.shawl = true
+				GuestQuilt.wrap(g)
+			for i in 2:
+				g.reach_arm(i, g.torso.to_global(g.face._want([0.13 * (1 - 2 * i), 0.72, 0.24], t)))
 		"seated":   # the seated hand moods (Faces.body_language), one per frame: rest, cold rub, clap, chin, ...
 			g.pose_sit_blend(1.0, 0.5)
 			var moods: Array = SEAT_HANDS.keys()
