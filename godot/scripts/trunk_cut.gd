@@ -9,6 +9,7 @@ const SHADER := preload("res://shaders/trunk_cut.gdshader")
 const FILE := "res://assets/models/yard_boles.json"
 const CAP := 9            ## rings across a torn end
 const SNAP := 0.9         ## rad: a blow this near an open wound goes into it
+const LIP := 0.015        ## m: a blow this close outside a wound still slips into it
 const COARSE := 0.05      ## m between the rows of whole trunk
 const FINE := 0.007       ## m between them where the axe has been
 static var _boles := {}
@@ -39,12 +40,21 @@ static func radius(g: Dictionary, y: float) -> float:
 	return t / g.seg
 
 
+## Which open wound a blow from `ang` at `y` falls in, -1 for none.
+static func lands_in(wounds: Array, ang: float, y: float) -> int:
+	for i in wounds.size():
+		var up: float = y - wounds[i][1]
+		if absf(angle_difference(wounds[i][0], ang)) < SNAP and absf(up) < _open(wounds[i][2], up > 0.0) + LIP:
+			return i
+	return -1
+
+
 ## Puts a blow into `wounds`: deepens the open wound it falls in, or opens one. Returns which.
 static func strike(wounds: Array, ang: float, y: float, deeper: float) -> int:
-	for i in wounds.size():
-		if absf(angle_difference(wounds[i][0], ang)) < SNAP:
-			wounds[i][2] += deeper
-			return i
+	var i := lands_in(wounds, ang, y)
+	if i >= 0:
+		wounds[i][2] += deeper
+		return i
 	wounds.append([ang, y, deeper])
 	return wounds.size() - 1
 

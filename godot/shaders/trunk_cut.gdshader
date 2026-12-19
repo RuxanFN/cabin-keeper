@@ -13,6 +13,8 @@ uniform vec3 heart : source_color = vec3(0.80, 0.52, 0.31);
 uniform vec3 pith : source_color = vec3(0.42, 0.24, 0.14);
 uniform vec3 cambium : source_color = vec3(0.90, 0.86, 0.62);
 uniform vec3 inner_bark : source_color = vec3(0.46, 0.22, 0.13);
+// where the blade will land (felling.gd): its side and height in the tree, how strongly it shows, and 0 cream, 1 gold (the peak)
+instance uniform vec4 aim = vec4(0.0);
 #include "res://shaders/tree_sway.gdshaderinc"
 
 varying vec3 v_pos;
@@ -127,6 +129,19 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.2, 0.4, is_in);
 	EMISSION = ALBEDO * mix(vec3(0.04, 0.06, 0.1), vec3(own), is_in);   // fresh wood stands out even in the crown's shade
+	if (aim.z > 0.0) {   // the blade's edge laid on the wood: a fine line tapering to both ends, with a dark score under it
+		vec2 a = vec2(cos(aim.x), -sin(aim.x));
+		float along = (v_pos.x * a.y - v_pos.z * a.x) / 0.088;
+		float facing = smoothstep(0.0, 0.04, dot(v_pos.xz, a));
+		float taper = max(0.0, 1.0 - along * along) * facing;
+		float off = abs(v_pos.y - aim.y - along * 0.006);
+		float px1 = fwidth(v_pos.y);
+		float core = (1.0 - smoothstep(0.0034 * taper, 0.0034 * taper + px1 + 0.0004, off)) * step(0.001, taper);
+		float score = (1.0 - smoothstep(0.005 * taper, 0.016 * taper + px1, off)) * step(0.001, taper);
+		vec3 tint = mix(vec3(1.0, 0.90, 0.72), vec3(1.0, 0.50, 0.06), aim.w);
+		ALBEDO = mix(ALBEDO * (1.0 - 0.8 * score * aim.z), tint, core * aim.z);
+		EMISSION = mix(EMISSION * (1.0 - 0.55 * score * aim.z), tint * (0.55 + 0.35 * aim.w), core * aim.z);
+	}
 }
 
 void light() {   // as pine_tripo.gdshader, so the trunk matches above and below the bole
