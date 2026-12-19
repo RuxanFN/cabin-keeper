@@ -54,13 +54,12 @@ func _ready() -> void:
 	_model_brush = model.find_child("SnowBrush")
 	if _model_brush:
 		var u := Usable.new()
-		u.radius = 1.8
-		u.pick_radius = 0.3
-		u.priority = 2
+		u.radius = 3.4
+		u.priority = 1
 		u.label = _label
 		u.used.connect(func(_p): _take_or_clip())
-		_model_brush.add_child.call_deferred(u)
-		u.position = Vector3(0.12, 0, 0)
+		car.add_child.call_deferred(u)   # this is a plain Node: under it the prompt would sit at the world's origin
+		u.cover(car, AABB(Vector3(-0.27, 0.52, 1.62), Vector3(0.62, 0.33, 0.14)), _model_brush)
 	Hands.carried["brush"] = {"has": func(): return GameState.n.get("brush", false) == true, "build": _build_held, "name": "Snow brush"}
 
 
@@ -101,8 +100,6 @@ func _build_held(hands: Hands) -> Node3D:
 	g.add_child(pivot)
 	var b := _model_brush.duplicate() as Node3D
 	b.visible = true   # the door's copy is hidden while you hold it
-	for u in b.find_children("*", "Usable", true, false):
-		u.free()
 	b.transform = Transform3D((Basis(Vector3.UP, PI / 2.0) * Basis(Vector3.BACK, PI / 2.0)).scaled(Vector3.ONE * 0.8), Vector3(0, -0.12, 0))   # held like the axe: handle up from the fist, the head on top, bristles ahead
 	pivot.rotation.x = -0.55   # tipped forward, the bristles out ahead
 	pivot.add_child(b)

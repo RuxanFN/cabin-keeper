@@ -1,6 +1,6 @@
 class_name CarTrip
 extends Node
-## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, which also stops the
+## The keeper's car's personality (PR 147), a child of drive_car made in its `_ready`: the horn (H, held for as long as you like, which also stops the
 ## road's animals in their tracks), F headlights and Z/C indicators (car_lamps.gd), the cabin light (L), rattles over bumps and at speed, a door that freezes shut now and then at night, the
 ## radio (R and Shift+R, car_radio.gd), the wipers by hand (Q, car_parts.gd), and breakdowns: a stall (fixed under the hood) and a flat (fixed at the spare on the back), each with
 ## a pixel repair minigame worked with the mouse (car_repair.gd). Esc steps away from one and keeps its progress, and
@@ -15,7 +15,8 @@ const DOOR_CHANCE := 0.35       ## once a night, at night
 const FLAT_RADIUS := 0.33
 const FLAT_SLIP := 0.6
 const FLAT_PULL := 0.65
-const SPARE_AT := Vector3(0, 0.78, 2.02)   ## car-local, the spare on the back
+const HORN_MIN := 0.16          ## s, the shortest toot
+const HORN_LOOP := Vector2(1, 3)   ## s of horn.wav that repeat while H is held (tools/bake_horn.py)
 
 var car: VehicleBody3D
 var stalled := false
@@ -24,6 +25,10 @@ var radio: CarRadio             ## the stations (car_radio.gd)
 var radio_i: int:               ## 0 off, else the station on the dial
 	get: return radio.station if radio else 0
 var honks := 0
+var horn: AudioStreamPlayer3D   ## sounding for as long as H is held
+var _horn_end: AudioStreamPlayer3D
+var _horn_t := 0.0
+var _spare: Usable
 var repair: CarRepair           ## the pixel repair panel while one is open
 var _repair_state := {}         ## mode -> its progress, kept when you step away
 var _force := ""
@@ -44,13 +49,33 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if "--car-trouble" in a and a.find("--car-trouble") + 1 < a.size():
 		_force = a[a.find("--car-trouble") + 1]
+	horn = _horn_player("horn")
+	_horn_end = _horn_player("horn_end")
+	var st := horn.stream.duplicate() as AudioStreamWAV
+	st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	st.loop_begin = roundi(HORN_LOOP.x * st.mix_rate)
+	st.loop_end = roundi(HORN_LOOP.y * st.mix_rate)
+	horn.stream = st
 	var spare := Usable.new()
-	spare.position = SPARE_AT
-	spare.radius = 1.5
-	spare.pick_radius = 0.4
+	spare.radius = 3.4
+	spare.priority = 2
 	spare.label = func(): return "E: change the flat" if flat >= 0 and not car.driving and repair == null and not GameState.ui_open else ""
 	spare.used.connect(func(_p): fix_flat())
 	car.add_child.call_deferred(spare)
+	var gate: Node3D = car.get_node("Model").find_child("Gate")
+	spare.cover(car, AABB(Vector3(-0.36, 0.44, 1.95), Vector3(0.72, 0.66, 0.25)), gate)   # the spare on the tail door; the flat itself too (start_flat)
+	_spare = spare
+
+
+func _horn_player(n: String) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = load("res://assets/sfx/car/%s.wav" % n)
+	p.bus = "SFX"
+	p.unit_size = 14.0
+	p.max_db = 0.0
+	p.position = Vector3(0, 0.7, -1.9)   # behind the grille
+	car.add_child.call_deferred(p)
+	return p
 
 
 func _note(t: String) -> void:
@@ -178,6 +203,7 @@ func start_flat(i := -1) -> void:
 	_flat_in = -1.0
 	var w: VehicleWheel3D = car._wheels[flat]
 	_flat_keep = {"r": w.wheel_radius}
+	_spare.cover(car, AABB(car._mounts[flat] - Vector3(0.22, 0.45, 0.45), Vector3(0.44, 0.9, 0.9)))
 	w.wheel_radius = FLAT_RADIUS   # its grip: drive_car's _surfaces takes FLAT_SLIP off it while flat
 	_refresh()
 	Sfx.play("thud", w.global_position, 1.0, 0.7)
@@ -190,6 +216,7 @@ func fix_flat() -> void:
 	_open_repair("flat", func():
 		var w: VehicleWheel3D = car._wheels[flat]
 		w.wheel_radius = _flat_keep.r
+		_spare.boxes.resize(1)
 		flat = -1
 		_refresh()
 		Sfx.play("thud", w.global_position, 0.6, 1.1)
@@ -234,9 +261,12 @@ func _open_repair(m: String, fin: Callable) -> void:
 
 # --- horn, radio, rattles -----------------------------------------------------------------------------------------
 
+## H went down: the horn sounds until it comes up again (_process), a short toot at the least.
 func honk() -> void:
 	honks += 1
-	Sfx.play("honk", car.global_position, 1.0, randf_range(0.97, 1.03), "SFX", 14.0)
+	_horn_t = 0.0
+	_horn_end.stop()
+	horn.play()
 	get_tree().call_group("road_wildlife", "scare", car.global_position)
 	get_tree().call_group("road_traffic", "scare", car.global_position)   # an oncoming car toots back
 
@@ -277,6 +307,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		car.cockpit.dome_on = not car.cockpit.dome_on
 		Sfx.play("tick", car.global_position, 0.5, 1.4)
+
+
+func _process(dt: float) -> void:
+	if not horn.playing:
+		return
+	_horn_t += dt
+	if _horn_t >= HORN_MIN and not (Input.is_physical_key_pressed(KEY_H) and car.driving and not GameState.ui_open):
+		horn.stop()
+		_horn_end.play()
 
 
 func _physics_process(dt: float) -> void:

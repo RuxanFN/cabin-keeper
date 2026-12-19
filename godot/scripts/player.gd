@@ -301,7 +301,15 @@ func _pick_target() -> void:
 	var aimed := INF
 	var near := INF
 	var prio := -1
+	var part := Usable.under(get_tree(), self, from, fwd)   # the car's hood, doors, trunk...
+	if part[0]:
+		_target = part[0]
+		text = part[1]
+		aimed = 0.2   # only something aimed at closer than this, or with a higher priority, is meant instead
+		prio = 0
 	for n in get_tree().get_nodes_in_group("interactables"):
+		if n is Usable and n.boxes:
+			continue
 		var t: String = n.prompt_for(self, Usable.REACH) if n is Usable else n.prompt_for(self)
 		if t == "":
 			continue
@@ -311,6 +319,8 @@ func _pick_target() -> void:
 			var along := rel.dot(fwd)
 			if along > 0.0:
 				off = (rel - fwd * along).length()
+			if along > part[2] + 0.6:
+				continue   # behind the car
 			if off > n.pick_reach(along):
 				continue   # a Usable is only offered while the crosshair is on it (1.0 look ray), never just for standing near
 		var dist: float = n.global_position.distance_to(global_position)

@@ -1,7 +1,7 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --qa-trunk [--shot <dir>]` plays the trunk and the snow brush through real keys
 ## and mouse presses: open the trunk, put the axe in, take it out, take the brush, sweep the roof and the windscreen, clip
-## the brush back, shut the trunk. Prints each step ("QA ...") and a FAIL line for anything that did not happen. It runs on
+## the brush back, shut the trunk, then the hood, the door and the horn. Prints each step ("QA ...") and a FAIL line for anything that did not happen. It runs on
 ## the scratch save (--qa args), and saves trunk_*.png when --shot is given (add `--hour 13` to see them by day).
 
 var car: VehicleBody3D
@@ -128,3 +128,32 @@ func _run() -> void:
 	await _tap(KEY_E)
 	await get_tree().create_timer(1.0).timeout
 	_ok(not car.trunk.open, "the trunk shuts")
+	await _car_by_looking()
+
+
+## The hood from its middle and from the wing, the door from either half, then the horn held down from the seat.
+func _car_by_looking() -> void:
+	await _stand(Vector3(0.3, 0.1, -3.0), Vector3(0.2, 0.95, -1.2))
+	await _shot("car_1_hood.png")
+	await _tap(KEY_E)
+	await get_tree().create_timer(1.0).timeout
+	_ok(car.parts.hood_open, "the hood opens looking at its middle")
+	await _stand(Vector3(0.3, 0.1, -3.0), Vector3(0, 1.7, -0.9))
+	await _shot("car_2_hood_up.png")
+	await _tap(KEY_E)
+	await get_tree().create_timer(1.0).timeout
+	_ok(not car.parts.hood_open, "the hood shuts looking at it raised")
+	await _stand(Vector3(-2.1, 0.1, 0.0), Vector3(-0.8, 0.8, 0.8))
+	await _shot("car_3_door.png")
+	_ok(pl._target == car.seat, "the rear door offers the drive")
+	await _stand(Vector3(-2.1, 0.1, 0.0), Vector3(-0.8, 0.9, 0.0))
+	GameState.n["carDoor"] = "fine"
+	await _tap(KEY_E)
+	await get_tree().create_timer(3.0).timeout
+	_ok(car.driving, "E at the door gets in")
+	_key(KEY_H, true)
+	await get_tree().create_timer(4.0).timeout
+	_ok(car.trip.horn.playing, "the horn sounds on while H is held")
+	_key(KEY_H, false)
+	await get_tree().create_timer(0.3).timeout
+	_ok(not car.trip.horn.playing, "and stops when it comes up")
