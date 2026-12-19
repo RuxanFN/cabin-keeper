@@ -29,7 +29,49 @@ static func run(life: TownLife) -> String:
 	for c in [["bakery", 6.0, true], ["bakery", 23.5, true], ["bakery", 24.5, false], ["diner", 25.5, true], ["diner", 26.5, false], ["gas", 29.0, true]]:
 		if TownPlaces.is_open(c[0], c[1]) != c[2]:
 			return "town life: is_open(%s, %.1f) should be %s" % c
-	return timetables(life)
+	var walks := sidewalks(life)
+	return walks if walks != "" else timetables(life)
+
+
+## Townsfolk keep to the sidewalks (town_nav.gd's costly Road region): over every walk between two outdoor places, at
+## most ROAD_SHARE of the metres are on asphalt, and no walk has a stretch of more than ROAD_RUN m of it at once (a
+## crossing, not a stroll down the middle of the street). The gas station is out on the mountain road, which has no
+## sidewalk: its walks only count toward the share.
+const ROAD_SHARE := 0.15
+const ROAD_RUN := 25.0   ## Main Street's stone bridge has no sidewalk: about 23 m of road over it
+static func sidewalks(life: TownLife) -> String:
+	var nav := life.get_parent().get_node_or_null("Nav")
+	if nav == null or nav.get_node_or_null("Road") == null or (nav.get_node("Road") as NavigationRegion3D).navigation_mesh == null:
+		return "town life: no Road nav region (rebake: --inn --bake-town-nav)"
+	var road := (nav.get_node("Road") as NavigationRegion3D).get_rid()
+	var map := life.get_world_3d().navigation_map
+	var names: Array = TownPlaces.PLACES.keys().filter(func(n: String): return not n.ends_with("_door_in") and not n.ends_with("_clerk") and not TownPlaces.PLACES[n].get("island", false))
+	var total := 0.0
+	var on_road := 0.0
+	var worst := [0.0, ""]
+	for i in names.size():
+		for j in range(i + 1, names.size()):
+			var p := life.path(life.to_world(names[i]), life.to_world(names[j]))
+			var run := 0.0
+			for k in range(1, p.size()):
+				var seg := p[k].distance_to(p[k - 1])
+				for s in maxi(1, ceili(seg / 0.5)):
+					var q := p[k - 1].lerp(p[k], (s + 0.5) / maxi(1, ceili(seg / 0.5)))
+					var l := seg / maxi(1, ceili(seg / 0.5))
+					total += l
+					if NavigationServer3D.map_get_closest_point_owner(map, q) == road:
+						on_road += l
+						run += l
+						if run > worst[0] and not (names[i].begins_with("gas") or names[j].begins_with("gas")):
+							worst = [run, "%s to %s" % [names[i], names[j]]]
+					else:
+						run = 0.0
+	print("town life: %.0f%% of %.0f m of walks on the road, longest stretch %.1f m (%s)" % [100.0 * on_road / maxf(total, 1.0), total, worst[0], worst[1]])
+	if on_road > total * ROAD_SHARE:
+		return "town life: %.0f%% of the walks are on the road (want %d%% or less)" % [100.0 * on_road / total, int(ROAD_SHARE * 100)]
+	if worst[0] > ROAD_RUN:
+		return "town life: %.1f m on the road at once, %s (want %.0f or less)" % (worst + [ROAD_RUN])
+	return ""
 
 
 ## Town life PR 3: every timetable (TownFolk.everyone(): the regulars and the clerks) at every quarter hour from 14 to 30
@@ -284,7 +326,7 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 		return "town life: no Crowd under Life"
 	if TownFolk.OUTFITS.size() < 12:
 		return "town life: %d crowd outfits, want at least 12" % TownFolk.OUTFITS.size()
-	for t in [[14.0, 8], [19.9, 8], [20.0, 5], [21.9, 5], [22.0, 2], [23.9, 2], [24.0, 1], [29.0, 1]]:
+	for t in [[14.0, 12], [19.9, 12], [20.0, 8], [21.9, 8], [22.0, 3], [23.9, 3], [24.0, 1], [29.0, 1]]:
 		if c.target(t[0]) != t[1]:
 			return "town life: target(%.1f) is %d, want %d" % [t[0], c.target(t[0]), t[1]]
 	var cam: Camera3D = player.cam
@@ -297,8 +339,31 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 	var last := {}   # instance id -> [position]
 	var born := 0
 	var at30 := -1
+	var road: RID = (life.get_parent().get_node("Nav/Road") as NavigationRegion3D).get_rid()
+	var map := life.get_world_3d().navigation_map
+	var samples := 0
+	var on_road := 0
+	var overlaps := 0
+	var runs := {}   # walker -> samples on the road in a row
+	var worst_run := [0, Vector3.ZERO, "", ""]
 	for k in rate * 60:
 		await tree.physics_frame
+		if k % 15 == 0:   # where the walkers are: on the road (crossing it is fine, walking along it isn't), inside each other
+			for w in c.live:
+				if not is_instance_valid(w) or w.is_queued_for_deletion():
+					continue
+				samples += 1
+				if NavigationServer3D.map_get_closest_point_owner(map, w.global_position) == road:
+					on_road += 1
+					runs[w] = runs.get(w, 0) + 1
+					if runs[w] > worst_run[0]:
+						worst_run = [runs[w], life.to_local(w.global_position), c._st[w].phase, c._st[w].spot.name]
+				else:
+					runs[w] = 0
+				for o in c.live:
+					if o != w and is_instance_valid(o) and o.global_position.distance_to(w.global_position) < 0.4:
+						overlaps += 1
+						break
 		var now := {}
 		for w in c.live:
 			now[w.get_instance_id()] = w.global_position
@@ -316,10 +381,15 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 		last = now
 		if k >= rate * 30 and at30 < 0:   # within a few seconds of 30 s: one may just have gone in
 			var others: int = _folk_count(tree) - c.live.size()
-			if c.live.size() == mini(8, TownLife.CAP - others):
+			if c.live.size() == mini(c.target(16.0), TownLife.CAP - others):
 				at30 = k
 			elif k > rate * 36:
-				return "town life: %d walkers after 30 s at 4 PM, want %d" % [c.live.size(), mini(8, TownLife.CAP - others)]
+				return "town life: %d walkers after 30 s at 4 PM, want %d" % [c.live.size(), mini(c.target(16.0), TownLife.CAP - others)]
+	print("town life: walkers on the road %d of %d samples, inside someone %d, longest on the road %s" % [on_road, samples, overlaps, worst_run])
+	if on_road > samples * 0.08:
+		return "town life: walkers were on the road %d of %d times (want 8%% or less: crossings only)" % [on_road, samples]
+	if overlaps > samples * 0.01:
+		return "town life: walkers were inside each other %d of %d times" % [overlaps, samples]
 	if born == 0:
 		return "town life: no walker ever appeared"
 	# the wave

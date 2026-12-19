@@ -484,6 +484,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 			get_viewport().get_texture().get_image().save_png(p)
 			print("QA TOWN saved ", p)
 	await _regular_views(w, cam, life, keeper)
+	await _street_views(cam, life, keeper)
 	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
 
@@ -534,6 +535,28 @@ func _regular_views(w: World, cam: Camera3D, life: TownLife, keeper: Node3D) -> 
 		var p := "%s/square_%d.png" % [dir, int(h * 10)]
 		get_viewport().get_texture().get_image().save_png(p)
 		print("QA TOWN saved ", p)
+
+
+## The crowd on the move (2026-12-13, sidewalks and steering): at 4 PM with the keeper on Main Street, a high look down
+## on the street by the grocery, the post office and the square, every 12 s for a minute (street_<where>_<n>.png):
+## people on the sidewalks, crossing at crossings, apart from each other.
+func _street_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("street" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	NightClock.hold = 16.0
+	for where in ["grocery_door_out", "post_door_out", "square"]:
+		var at := life.to_world(where)
+		keeper.global_position = at + Vector3(0, 0.3, 30)
+		cam.look_at_from_position(at + Vector3(0, 60, 0.1), at + Vector3(0, 120, 0), Vector3.UP)
+		for _k in Engine.physics_ticks_per_second * 30:
+			await get_tree().physics_frame
+		for n in 5:
+			cam.look_at_from_position(at + Vector3(5, 7, 9), at + Vector3(0, 0.5, 1), Vector3.UP)
+			for _k in Engine.physics_ticks_per_second * 12:
+				await get_tree().physics_frame
+			var p := "%s/street_%s_%d.png" % [dir, where.get_slice("_", 0), n]
+			get_viewport().get_texture().get_image().save_png(p)
+			print("QA TOWN saved ", p)
 
 
 ## Town life PR 5: the square's crowd at 4 PM, 9 PM and 1 AM, walkers and the dog walker close up, then a body stood on
