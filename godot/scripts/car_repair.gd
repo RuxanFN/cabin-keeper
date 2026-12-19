@@ -2,7 +2,8 @@ class_name CarRepair
 extends Control
 ## The pixel repair minigames for the keeper's car (car_trip.gd opens one): a 256 x 160 pixel scene drawn at a whole
 ## number of screen pixels per pixel, worked with the mouse (a pixel mitten is the cursor) by the light of the keeper's
-## lantern, which follows it. Two scenes:
+## lantern, which follows it. Three scenes:
+##   "dent": the dented panel side on: tap each high spot until it lies flat (car_dents.gd).
 ##   "engine" (a night stall): looking down into the bay, two to four of these are wrong, picked at random: plug leads
 ##            popped off (drag each back onto its plug), a crusty battery terminal (scrub it), a frozen fuel line (hold the
 ##            mitten on it to warm it), a slack fan belt (drag the alternator out until the belt is taut). Then the key on
@@ -89,7 +90,7 @@ const HUB := Vector2(92, 80)       ## the flat's hub
 const NUT_R := 20.0
 const STAR := [0, 2, 4, 1, 3]      ## the order the nuts go
 const JOBS := {"leads": "PLUG LEADS", "battery": "BATTERY", "fuel": "FUEL LINE", "belt": "FAN BELT", "key": "START HER UP",
-	"loosen": "LOOSEN NUTS", "swap": "SWAP WHEELS", "tighten": "TIGHTEN NUTS"}
+	"loosen": "LOOSEN NUTS", "swap": "SWAP WHEELS", "tighten": "TIGHTEN NUTS", "tap": "TAP IT FLAT"}
 
 var mode := "engine"
 var state := {}                    ## kept by car_trip between openings
@@ -135,8 +136,13 @@ func _ready() -> void:
 
 
 ## A fresh set of faults: two to four of the four for a stall (always the leads or the belt among them), all three jobs
-## for a flat.
+## for a flat, and a handful of high spots for a dent (car_dents.gd), each three taps from flat.
 static func new_state(m: String) -> Dictionary:
+	if m == "dent":
+		var spots: Array = []
+		for i in 5:
+			spots.append({"p": Vector2(34 + i * 29 + randf_range(-6, 6), randf_range(58, 102)), "left": 3})
+		return {"jobs": ["tap"], "spots": spots, "fixed": []}
 	if m == "flat":
 		return {"jobs": ["loosen", "swap", "tighten"], "nuts": [true, true, true, true, true], "next": 0, "on": "flat", "fixed": []}
 	var pool := ["battery", "fuel", "leads", "belt"]
@@ -234,6 +240,17 @@ func _press() -> void:
 		if _left() == ["key"] and _m.distance_to(_key_at()) < 12.0:
 			_cranking = true
 			_crank = 0.0
+	elif mode == "dent":
+		for s in state.spots:
+			if s.left > 0 and _m.distance_to(s.p) < 10.0:
+				s.left -= 1
+				Sfx.play("thock", at, 0.6, 1.6 - 0.2 * s.left)
+				for k in 5:
+					_sparks.append({"p": s.p, "v": Vector2.from_angle(randf() * TAU) * randf_range(15, 35), "life": 0.25})
+				break
+		if state.spots.all(func(s): return s.left == 0) and "tap" not in state.fixed:
+			_fix("tap")
+			_caught = 0.0
 	else:
 		var cur := _current()
 		if cur == "swap":
@@ -320,7 +337,7 @@ func _process(dt: float) -> void:
 	_scrub_snd -= dt
 	if mode == "engine":
 		_engine_tick(dt, mv)
-	else:
+	elif mode == "flat":
 		_flat_tick(dt)
 	_last_m = _m
 	for f in _flakes:
@@ -529,6 +546,8 @@ func _draw() -> void:
 	_r(-2, -2, W + 4, H + 4, INK)
 	if mode == "engine":
 		_draw_bay()
+	elif mode == "dent":
+		_draw_dent()
 	else:
 		_draw_wheel()
 	_draw_light()
@@ -814,6 +833,23 @@ func _draw_tyre(c: Vector2, flat: bool) -> void:
 
 
 ## The keeper's lantern: everything away from the mitten sinks into the night, in dithered steps.
+## The dented panel side on: mustard paint and a chrome strip, each high spot a shaded lump that sinks as you tap.
+func _draw_dent() -> void:
+	_r(0, 0, BAY_W, H, BAY_D)
+	_r(8, 34, BAY_W - 16, 94, MUST_D)
+	_r(8, 34, BAY_W - 16, 88, MUST)
+	_r(8, 38, BAY_W - 16, 3, MUST_L)
+	_r(8, 114, BAY_W - 16, 5, CHR)
+	for s in state.spots:
+		if s.left > 0:
+			var r: float = 3.0 + 2.0 * s.left
+			_disc(s.p + Vector2(1, 2), r + 1.0, Color("6b4610"))
+			_disc(s.p, r, MUST)
+			_disc(s.p - Vector2(r, r) * 0.35, r * 0.35, MUST_L)
+			if _m.distance_to(s.p) < 10.0:
+				_glow(s.p, r + 1.0)
+
+
 func _draw_light() -> void:
 	var lamp := _m.clamp(Vector2(0, 0), Vector2(BAY_W, H))
 	for cy in range(0, H, 2):
@@ -840,7 +876,8 @@ func _draw_card() -> void:
 		_r(x0 + 2, y, 64, 1, RULE)
 	_r(x0 + 7, 2, 1, 153, MARGIN)
 	_r(x0 + 28, 0, 12, 4, Color(0.85, 0.8, 0.65, 0.8))   # a strip of tape
-	_text("UNDER THE HOOD" if mode == "engine" else "FLAT TYRE", x0 + 9 if mode == "engine" else x0 + 18, 9, PENCIL)
+	var title: String = {"engine": "UNDER THE HOOD", "flat": "FLAT TYRE", "dent": "DENTED"}[mode]
+	_text(title, x0 + 36 - title.length() * 2, 9, PENCIL)
 	var y := 22.0
 	var cur := _current()
 	for j in state.jobs:
@@ -873,6 +910,8 @@ func _draw_card() -> void:
 
 
 func _hint_text() -> String:
+	if mode == "dent":
+		return "GOOD AS NEW." if _left().is_empty() else "TAP EACH LUMP UNTIL IT LIES FLAT."
 	if mode == "flat":
 		match _current():
 			"loosen": return "TURN THE LIT NUT: CIRCLE THE MITTEN ROUND IT, LEFTWAYS."

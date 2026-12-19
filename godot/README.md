@@ -640,3 +640,7 @@ All pines in 2.0 (forest, yard, road, town, the square's big one) are grown from
 
 ### Smooth pines (Christian, 2026-12-13)
 The wild, town and yard pines are `pines_smooth.glb`, built by `blender/build_trees.py -- <out> --smooth` (copy it to `godot/assets/models`). Same shapes as 1.0's `trees.gltf`, but with finer rings and scallops, smooth shading with sharp rims, and tones blended per vertex instead of per face. 1.0's `trees.json` is unchanged (build without `--smooth`). `Pines.USE_CARDS` picks between this set and the spray-card pines (`pine_cards.glb`). Cards are on: their sprays are now drawn like the maples (chunky needle tufts, dark heart, light tips, crisp snow patches), so the pines sit beside the maples.
+
+## Car dents (`car_dents.gd`)
+
+A hard knock (6 m/s of change across the ground within 0.1 s, while the body touches something) dents the zone it lands on: front bumper, rear bumper, or a front corner with its headlight. Kerbs, hops and gentle nudges don't. Dents are saved (`g.dents`) and tapped out near the inn (E at the dent, `car_repair.gd` "dent"). Each zone is a blend shape of its name on every mesh it reaches (`build_car.py`, "dent zones"), a smashed headlight mesh `Broken_left/right`, and scratch decals drawn by `car_dents.gd`. Checked in `check_car.gd` (`-- --check`).
