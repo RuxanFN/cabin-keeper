@@ -56,8 +56,13 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if chop._raise.is_empty():
 		return "E at the block with a log did not raise the axe"
 	chop.chop_now("perfect")
+	var painted := false
 	for i in 90:
 		await get_tree().physics_frame
+		var sp = chop._pad.S.split
+		painted = painted or (sp != null and sp.has("dressed") and sp.parted)
+	if not painted:
+		return "the axe pad did not paint the split log"
 	if n.blockLog or int(n.wood) < 4 or int(n.axeStreak) != 1:
 		return "a perfect swing left blockLog %s, wood %s, streak %s" % [n.blockLog, n.wood, n.get("axeStreak")]
 	# a miss does not split in one blow

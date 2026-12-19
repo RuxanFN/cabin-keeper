@@ -217,7 +217,6 @@ func _log_setup() -> void:
 	_target = {"a": a, "x": 56.0 + ca * off, "y": 40.0 + sa * off * 0.85, "knot": null}
 	if n.get("logKind") == "knot":
 		_target["knot"] = Vector2(56.0 + ca * 11.0 * side - sa * 6.0, 40.0 + (sa * 11.0 * side + ca * 6.0) * 0.85)
-	PadArt.half_model_soon(_target, n.get("logKind") == "birch")   # ready the split halves before the blow lands
 
 
 ## 1.0 axeSway: the blade never sits still, more as the arms tire, a lot more on a knot.
@@ -305,7 +304,7 @@ func do_chop(grade: String) -> void:
 	Sfx.play("split")
 	_start_split()
 	if not last_t.is_empty():
-		_pad.S.split = {"t": 0.0, "T": last_t, "birch": kind == "birch", "model": null, "fall": null, "chips": null}
+		_pad.S.split = {"t": 0.0, "T": last_t, "kind": kind, "fall": null}
 		_pad.S.hold = 1.15
 		_pad.art.kind = "axe"
 	if add > 0:
@@ -922,7 +921,7 @@ class AxePad extends CanvasLayer:
 	func _init(c: Chopping) -> void:
 		ch = c
 		layer = 3
-		cozy.warm()   # the split's board, painted now so the split never hitches
+		cozy.warm()   # the split's paintings, done now so the split never hitches
 		_c = Control.new()
 		_c.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -958,7 +957,7 @@ class AxePad extends CanvasLayer:
 		var text := "Split!" if S.split != null else ("Steady the blade on the gold · %s to swing down" % ("let go of E" if A.by_key else "let go of the mouse") if not A.is_empty()
 			else ("A knotty log: the blade will buck · " if lk == "knot" else ("Birch: a big sweet spot · " if lk == "birch" else "")) + "Hold E to raise the axe over the log")
 		if S.split != null:
-			_lh = cozy.present_split(_c, _dt, art, text, _lh)
+			_lh = cozy.present_split(_c, _dt, art, S.split, int(n.get("axeStreak", 0)), float(n.get("time", 0.0)), text, _lh)
 		else:
 			cozy.paint(_dt, art, S, A, ch._target, lk, Chopping.axe_radii(), int(n.get("axeStreak", 0)), float(n.get("time", 0.0)))
 			_lh = cozy.present(_c, _dt, text, _lh)

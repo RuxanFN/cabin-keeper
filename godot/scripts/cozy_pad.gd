@@ -496,6 +496,7 @@ var _star_t := 9.0
 var jitter := 0.0      ## pixels of shake while something rattles (a boiling pot, tired arms)
 var bump := 0.0        ## a downward knock (an axe landing), decays on its own
 var tug := Vector2.ZERO  ## a pull on the whole pad, in screen pixels (a bolting fish)
+var layers: Array = []   ## textures drawn straight over the pad this frame, moving and flashing with it
 var last_rect := Rect2()   ## where the pad went on screen this frame (for layers drawn over it)
 
 
@@ -548,6 +549,8 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	last_rect = r
 	ci.draw_texture_rect(_tex, Rect2(r.position + Vector2(0, 5), r.size), false, Color(0.05, 0.02, 0.05, 0.35 * a))
 	ci.draw_texture_rect(_tex, r, false, Color(1, 1, 1, a))
+	for l in layers:
+		ci.draw_texture_rect(l, r, false, Color(1, 1, 1, a))
 	if _flash < 0.14:   # a perfect's flash
 		ci.draw_rect(r.grow(-2.0), Color(1, 0.97, 0.88, 0.22 * (1.0 - _flash / 0.14)))
 	if label == "":

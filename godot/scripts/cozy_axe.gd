@@ -4,9 +4,8 @@ extends CozyPad
 ## the GPU) and leaves its numbers in `S`; this paints what you see at twice the resolution from them. A plank board with trodden
 ## snow, a wide old stump (bark grooves, growth rings, old axe marks), the log on it (bark or birch with its black marks, end
 ## grain rings and cracks, the grain line the split will follow, a knot), the green ring and the glowing gold sweet spot, and
-## the axe: a steel head with a bright bearded bit, a hickory handle with a leather grip. The split itself is PadArt's layers
-## drawn over this stump (`present_split`).
-## shortcut: the split halves and chips stay at 1.0's 112 x 80 (the GPU point meshes), shown at 2x over this board.
+## the axe: a steel head with a bright bearded bit, a hickory handle with a leather grip. When the log gives way its two halves
+## (PadSplitGpu) wear this same painting, with a fresh split face inside.
 
 const K := 2.0   ## PadArt pad pixels to these
 const BARK := [Color("1e120b"), Color("2e1a0f"), Color("432716"), Color("5a361f"), Color("73472a")]
@@ -22,6 +21,8 @@ static func p(x: float, y: float) -> Vector2:
 	return Vector2(x * K, (y + PadArt.AX_DROP) * K)
 
 
+## Bark down the side of a round: long uneven plates with dark furrows between, each plate lit on its left edge, broken across
+## here and there; birch is smooth, with thin black dashes and a few peeling curls.
 func _cyl(cx: float, top: float, bot: float, rx: float, ry: float, ramp: Array, sd: float, birch: bool) -> void:
 	for x in range(int(cx - rx), int(cx + rx) + 1):
 		var u := (x + 0.5 - cx) / rx
@@ -30,14 +31,39 @@ func _cyl(cx: float, top: float, bot: float, rx: float, ry: float, ramp: Array, 
 		var h := sqrt(1.0 - u * u)
 		var y0 := int(top + ry * h)
 		var y1 := int(bot + ry * h)
-		var groove := PadArt.ax_hash(floorf(x / 3.0) * 3.1 + sd) < 0.3
+		var ang := asin(clampf(u, -1.0, 1.0)) * rx / 7.0   # even round the trunk, so plates narrow toward the sides
 		for y in range(y0 - 2, y1 + 1):
-			var s := 0.6 - u * 0.4 + h * 0.15 - (0.22 if groove else 0.0)
-			s += sin(y * 0.7 + floorf(x / 3.0) * 1.3) * 0.06   # bark ridges
-			var c := tone(ramp, s, x, y)
-			if birch and y % 9 < 2 and PadArt.ax_hash(floorf(x / 7.0) * 5.3 + floorf(y / 9.0) * 1.7 + sd) < 0.18:
-				c = Color("3a3230") if y % 9 == 0 else Color("6a6258")   # birch's thin black dashes
-			px(x, y, c)
+			var d := y - y0   # down from the rim
+			var s := 0.6 - u * 0.36 + h * 0.12
+			if d < 3:
+				s -= 0.22   # under the lip of the end grain
+			elif y1 - y < 4:
+				s -= 0.18   # and dark where it meets the block
+			if birch:
+				var row := floorf((d + floorf(ang * 0.5) * 3.0) / 8.0)
+				var k := PadArt.ax_hash(floorf(ang * 1.2) * 5.3 + row * 1.7 + sd)
+				var in_row := posmod(d + int(floorf(ang * 0.5)) * 3, 8)
+				var c := tone(ramp, s + 0.08 + sin(d * 0.35 + ang) * 0.04, x, y)
+				if k < 0.24 and in_row < 2:
+					c = Color("3a3230") if in_row == 0 else Color("7c7268")   # a dash and its shade
+				elif k > 0.93 and in_row < 3:
+					c = Color("e0b48a") if in_row < 2 else Color("9a7a60")   # a curl peeling, pink beneath
+				px(x, y, c)
+				continue
+			var wob := sin(d * 0.21 + sd) * 0.16 + sin(d * 0.53 + floorf(ang)) * 0.08
+			var plate := floorf(ang + wob)
+			var f := ang + wob - plate
+			s += (PadArt.ax_hash(plate * 3.1 + sd) - 0.5) * 0.2
+			var brk := int(PadArt.ax_hash(plate * 7.7 + sd) * 17.0)
+			if f < 0.16:
+				s -= 0.42   # the furrow
+			elif f < 0.34:
+				s += 0.16   # the plate's lit edge
+			elif posmod(d + brk, 17) == 0:
+				s -= 0.3    # a crack across
+			elif posmod(d + brk, 17) == 1:
+				s += 0.12
+			px(x, y, tone(ramp, s, x, y))
 		px(x, y1 + 1, P.ink)
 
 
@@ -57,7 +83,8 @@ func _ends(cx: float, cy: float, rx: float, ry: float, ramp: Array, rings: int) 
 			px(x, y, tone(ramp, s, x, y))
 
 
-func _paint_base(T: Dictionary, birch: bool) -> void:
+## The board, the trodden snow and the chopping block, with the soft shade of whatever stands on it.
+func _paint_block() -> void:
 	paint_card()
 	var sc := p(56, 74)
 	ell(sc.x, sc.y - 4, 108, 14, Color(P.snow, 0.35))   # trodden snow round the block
@@ -73,9 +100,19 @@ func _paint_base(T: Dictionary, birch: bool) -> void:
 		var m := Vector2(st.x + cos(a) * 82 * r, st.y + 1 + sin(a) * 23 * r)
 		line(m.x - 6, m.y, m.x + 6, m.y + 2, Color("5a3e28"))
 		line(m.x - 5, m.y - 1, m.x + 5, m.y + 1, Color("c4a078"))
+	for y in range(int(st.y) - 24, int(st.y) + 26):   # shade on the block, dithered out from the log's foot
+		for x in range(int(st.x) - 84, int(st.x) + 85):
+			if Vector2((x + 0.5 - st.x) / 83.0, (y + 0.5 - st.y - 1) / 23.0).length() > 1.0:
+				continue
+			var r := Vector2((x + 0.5 - st.x - 5) / 62.0, (y + 0.5 - p(0, PadArt.AX_BOT).y - 3) / 34.0).length()
+			if (1.28 - r) / 0.28 > dith(x, y):
+				px(x, y, Color(P.ink, 0.38))
+
+
+func _paint_base(T: Dictionary, birch: bool) -> void:
+	_paint_block()
 	var lt := p(PadArt.AX_CX, PadArt.AX_TOP)
 	var lb := p(PadArt.AX_CX, PadArt.AX_BOT)
-	ell(lb.x + 4, lb.y + 30, 66, 14, Color(P.ink, 0.35))   # the log's shadow on the block
 	_cyl(lt.x, lt.y, lb.y, PadArt.AX_RX * K, PadArt.AX_RY * K, BIRCH if birch else BARK, 4.2, birch)
 	_ends(lt.x, lt.y, PadArt.AX_RX * K - 1, PadArt.AX_RY * K - 1, BGRAIN if birch else GRAIN, 6)
 	for i in 5:   # drying cracks from the heart
@@ -160,11 +197,8 @@ var _axe_ang := INF
 
 
 ## The axe as `_axe` paints it, but copied from a cache: it only changes with the log's angle and the fade (in 0.1 steps).
-## A buried blade (lift below zero) is cut by the wood, so that one is painted live.
+## A blade buried in the wood (`lift` below zero, always the same depth) is cached too.
 func _axe_fast(bx: float, by: float, ca: float, sa: float, lift: float, alpha: float) -> void:
-	if lift < 0.0:
-		_axe(bx, by, ca, sa, lift, alpha)
-		return
 	var c0 := p(bx, by)
 	if lift > 0.0:
 		var f := PadArt.ax_frame(ca, sa)
@@ -174,14 +208,14 @@ func _axe_fast(bx: float, by: float, ca: float, sa: float, lift: float, alpha: f
 	if ang != _axe_ang:
 		_axe_ang = ang
 		_axe_cache.clear()
-	var q := snappedf(clampf(alpha, 0.0, 1.0), 0.1)
+	var q := snappedf(clampf(alpha, 0.0, 1.0), 0.1) if lift >= 0.0 else lift
 	if not _axe_cache.has(q):
 		var keep := img
 		img = Image.create(W, H, false, Image.FORMAT_RGBA8)
-		_axe(56.0, 80.0 / K - PadArt.AX_DROP, ca, sa, 0.0, q, false, false)   # its edge at the pad's middle (112, 80)
+		_axe(56.0, 80.0 / K - PadArt.AX_DROP, ca, sa, minf(lift, 0.0), q if lift >= 0.0 else 1.0, false, false)   # its edge at the pad's middle (112, 80)
 		_axe_cache[q] = img
 		img = keep
-	var off := c0 - Vector2(0, lift * K) - Vector2(112, 80)
+	var off := c0 - Vector2(0, maxf(lift, 0.0) * K) - Vector2(112, 80)
 	img.blend_rect(_axe_cache[q], Rect2i(0, 0, W, H), Vector2i(roundi(off.x), roundi(off.y)))
 
 
@@ -210,12 +244,16 @@ func _hit(x: float, y: float, g: String, birch: bool) -> void:
 			emit(sx, sb.y + 20, randf_range(-14, 14), randf_range(-26, -10), Color(P.snow, 0.45), 0.5, 20.0, 1, INF, "puff")
 
 
+static func _key(T: Dictionary, birch: bool) -> String:
+	return "%s|%s|%s|%s|%s" % [T.a, T.x, T.y, T.knot, birch]
+
+
 func paint(dt: float, art: PadArt, S: Dictionary, A: Dictionary, T: Dictionary, log_kind, radii: Array, streak: int, t: float) -> void:
 	var birch: bool = log_kind == "birch"
 	var Wd = S.sw
 	if Wd != null:
 		T = Wd.T
-	if not ensure_base("%s|%s|%s|%s|%s" % [T.a, T.x, T.y, T.knot, birch]):
+	if not ensure_base(_key(T, birch)):
 		_paint_base(T, birch)
 	begin()
 	var hit_t = Wd.hitT if Wd != null else null
@@ -250,15 +288,25 @@ func paint(dt: float, art: PadArt, S: Dictionary, A: Dictionary, T: Dictionary, 
 			var q := p(D.x, D.y)
 			twinkle(int(q.x), int(q.y) - 2, 4, P.gold)
 			twinkle(int(q.x), int(q.y) - 2, 2, P.white)
-	for f in art.fx:   # PadArt's bursts, in this style
+	_take_hits(art, birch)
+	if not A.is_empty() and A.t > 3.0:   # your arms are getting tired
+		rect(12, H - 12, int((A.t - 3.0) / 1.5 * 60.0), 4, P.rose)
+	_overlay(streak, t)
+	draw_fx(dt)
+
+
+## PadArt's new bursts, thrown again in this style.
+func _take_hits(art: PadArt, birch: bool) -> void:
+	for f in art.fx:
 		if f.t < 0.0:
 			continue
 		var g := "perfect" if f.c == "#FFD86B" else ("good" if f.c == "#BFE3A8" else ("miss" if f.c == "#F2A7A2" else ""))
 		if g != "" and not f.get("cozy", false):
 			f["cozy"] = true
 			_hit(f.x * K, f.y * K, g, birch)
-	if not A.is_empty() and A.t > 3.0:   # your arms are getting tired
-		rect(12, H - 12, int((A.t - 3.0) / 1.5 * 60.0), 4, P.rose)
+
+
+func _overlay(streak: int, t: float) -> void:
 	if streak > 0:
 		stars(8, 7, mini(10, streak), mini(10, streak))
 	for i in 7:   # snow drifting down past the block
@@ -268,35 +316,102 @@ func paint(dt: float, art: PadArt, S: Dictionary, A: Dictionary, T: Dictionary, 
 			twinkle(int(sx), int(sy), 1, Color(P.white, 0.75))
 		else:
 			px(int(sx), int(sy), Color(P.white, 0.55))
-	draw_fx(dt)
 
 
+# ---------------------------------------------------------------- the split
+
+const CUT := Vector2i(126, 50)   ## the face inside, two pixels to a PadArt one: along the grain, down the log
 var _split_base: Image
+var _cut := {}                   ## birch or not -> the face inside, as a texture
+var _mid := Image.create(W, H, false, Image.FORMAT_RGBA8)   ## the axe, between the halves
+var _top := Image.create(W, H, false, Image.FORMAT_RGBA8)   ## chips, bursts, stars and snow, over them
+var _mid_tex := ImageTexture.create_from_image(_mid)
+var _top_tex := ImageTexture.create_from_image(_top)
+var _log_tex: ImageTexture
 
 
-## The board under the split (the stump with no log), painted once; `warm` paints it ahead so the split never hitches.
+## The fresh face inside a log: long fibres running down it, a pale sapwood band inside the bark at each side, the darker
+## heart up the middle, torn splinters along the top where the blade went in, shade gathering low down.
+func _paint_cut(birch: bool) -> Image:
+	var im := Image.create(CUT.x, CUT.y, false, Image.FORMAT_RGBA8)
+	var ramp := BGRAIN if birch else GRAIN
+	var bark := BIRCH if birch else BARK
+	for x in CUT.x:
+		for y in CUT.y:
+			var u := (x + 0.5) / CUT.x * 2.0 - 1.0
+			var wav := x + sin(y * 0.11 + x * 0.05) * 1.6 + sin(y * 0.31) * 0.5   # the fibres waver on the way down
+			var col := floorf(wav)
+			var s := 0.62 - u * 0.1 + (PadArt.ax_hash(col * 2.3) - 0.5) * 0.26 + sin(absf(wav - 63.0) * 0.62) * 0.1
+			s -= maxf(0.0, y / float(CUT.y) - 0.55) * 0.55
+			if absf(u) > 0.84:
+				s += 0.16   # sapwood
+			if absf(wav - 63.0) < 2.5:
+				s -= 0.3   # the heart
+			var run := PadArt.ax_hash(col * 13.7 + floorf((y + PadArt.ax_hash(col) * 20.0) / 13.0) * 3.1)
+			if run < 0.07:
+				s -= 0.34   # a long dark fibre
+			elif run > 0.94:
+				s += 0.28   # a lifted one, catching the light
+			var torn := 2.0 + PadArt.ax_hash(floorf(x / 2.0) * 4.1) * 4.0
+			if y < torn:
+				s = 0.95 if y < torn - 1.0 else 0.4
+			var c := tone(ramp, s, x, y)
+			if absf(u) > 0.955:
+				c = tone(bark, 0.3, x, y)
+			im.set_pixel(x, y, c)
+	return im
+
+
+## Paints what the split needs ahead of time, so it never hitches: the block with no log on it, and the faces inside.
 func warm() -> void:
 	if _split_base != null:
 		return
 	var keep := img.duplicate()
-	paint_card()
-	var sc := p(56, 74)
-	ell(sc.x, sc.y - 4, 108, 14, Color(P.snow, 0.35))
-	var st := p(56, 50)
-	_cyl(st.x, st.y, p(56, 62).y, 86, 26, STUMP, 9.3, false)
-	_ends(st.x, st.y + 1, 84, 24, [Color("6e4e33"), Color("86603f"), Color("9c7550"), Color("b08a62"), Color("c4a078")], 5)
+	_paint_block()
 	_split_base = img.duplicate()
 	img.copy_from(keep)
+	for b in [false, true]:
+		_cut[b] = ImageTexture.create_from_image(_paint_cut(b))
 
 
-## The split: this board and stump, then PadArt's back half, the axe, the front half, chips and bursts over it.
-func present_split(ci: CanvasItem, dt: float, art: PadArt, label: String, lh: float) -> float:
+## The split: the block, the back half, the axe driving into the gap, the front half, then splinters and bursts over it all.
+func present_split(ci: CanvasItem, dt: float, art: PadArt, SP: Dictionary, streak: int, t: float, label: String, lh: float) -> float:
 	warm()
-	img.copy_from(_split_base)
+	var birch: bool = SP.kind == "birch"
+	var T: Dictionary = SP.T
+	if not SP.has("dressed"):   # the halves wear the log that stood here
+		SP.dressed = true
+		if not ensure_base(_key(T, birch)):
+			_paint_base(T, birch)
+		_log_tex = ImageTexture.create_from_image(base)
+		art.gpu.dress(_log_tex, _cut[birch])
+		_splinters(p(SP.axe.x, SP.axe.y), birch)
 	shown = true
+	_take_hits(art, birch)
+	var pad := img
+	img = _mid
+	img.fill(Color(0, 0, 0, 0))
+	_axe_fast(SP.axe.x, SP.axe.y, cos(T.a), sin(T.a), -3.0, 1.0)
+	_mid_tex.update(_mid)
+	img = _top
+	img.fill(Color(0, 0, 0, 0))
+	_overlay(streak, t)
 	draw_fx(dt)
+	_top_tex.update(_top)
+	img = pad
+	img.copy_from(_split_base)
+	layers = [art.gpu.tex(false), _mid_tex, art.gpu.tex(true), _top_tex]
 	var out := present(ci, dt, label, lh)
-	var m := Color(1, 1, 1, art.opacity)
-	for tex in art.split_layers():
-		ci.draw_texture_rect(tex, last_rect, false, m)
+	layers = []
 	return out
+
+
+## The log gives way: long pale splinters and flakes of bark thrown to both sides, landing on the block and the snow.
+func _splinters(c: Vector2, birch: bool) -> void:
+	var wood := BGRAIN if birch else GRAIN
+	var bark := BIRCH if birch else BARK
+	for i in 14:
+		var side := -1.0 if i % 2 else 1.0
+		var col: Color = bark[3] if i % 4 == 3 else wood[2 + i % 3]
+		emit(c.x + side * randf_range(2, 40), c.y + randf_range(-4, 6), side * randf_range(40, 120), randf_range(-170, -80), col,
+			randf_range(0.8, 1.3), 430.0, 3 if i % 3 == 0 else 2, randf_range(122, 148))

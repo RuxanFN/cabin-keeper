@@ -66,14 +66,6 @@ func _init() -> void:
 	S.draw = null
 	art.draw_axe(0, S, {}, {"a": -0.26, "x": 56 + cos(-0.26) * 10, "y": 40 + sin(-0.26) * 10 * 0.85, "knot": null}, Vector2.ZERO, {}, "birch", 2, [7.68, 16.8], t)
 	shot(art, "axe_birch")
-	S.draw = null
-	S.hold = 1.0
-	S.split = {"t": 0.25, "T": T0, "birch": false, "model": null, "fall": null, "chips": null}
-	art.draw_axe(0, S, {}, T0, Vector2.ZERO, {}, null, 2, radii, t)
-	shot(art, "split_25")
-	S.split = {"t": 0.6, "T": T0, "birch": false, "model": null, "fall": null, "chips": null}
-	art.draw_axe(0, S, {}, T0, Vector2.ZERO, {}, null, 2, radii, t)
-	shot(art, "split_60")
 	var soup := Color(0xC9792EFF)
 	art.draw_stir(0, {"cx": 15.0, "cy": 10.0, "w": 1.0, "spin": 2.0, "by_key": true}, Vector2(0.5, 1.55), false, soup, 2, t)
 	shot(art, "stir")
