@@ -72,6 +72,7 @@ var _vel_s := Vector3.ZERO   ## the car's ground velocity, smoothed per frame fo
 @onready var _pivots: Array = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(n): return $Model.find_child(n))
 @onready var _lights: Array = [$HeadlightL, $HeadlightR]
 @onready var _door: Node3D = $Model.find_child("DoorL")
+var seat: Usable               ## "E: drive", anywhere on the cabin
 var parts: CarParts            ## hood, glass and wipers, cargo, plates, lights at dusk (car_parts.gd)
 var trip: CarTrip              ## horn, radio, rattles, sticky door, breakdowns (car_trip.gd)
 var cockpit: CarCockpit        ## the driver's seat: wheel, mittens, dials, the first-person head (car_cockpit.gd)
@@ -108,8 +109,13 @@ var _spray: Array[GPUParticles3D] = []   ## one per wheel: slush and water throw
 
 
 func _ready() -> void:
-	add_to_group("interactables")
 	add_to_group("player_car")
+	seat = Usable.new()
+	seat.radius = 3.4
+	seat.label = func(): return "" if driving or GameState.ui_open or parts.hood_open else "E: drive"   # you can't see the road past an open hood
+	seat.used.connect(interact)
+	add_child(seat)
+	seat.cover(self, AABB(Vector3(-1.02, 0.15, -0.6), Vector3(2.04, 1.47, 2.15)))   # the doors, windows and roof, either side
 	cam.add_to_group("chase_cam")
 	for w in _wheels:
 		_mounts.append(w.position)
@@ -222,12 +228,6 @@ static func fuel() -> float:
 
 func forward_speed() -> float:
 	return -global_basis.z.dot(linear_velocity)
-
-
-func prompt_for(p: Node3D) -> String:
-	if driving or GameState.ui_open or parts.hood_open:   # you can't see the road past an open hood
-		return ""
-	return "E: drive" if p.global_position.distance_to(global_position) < 3.4 else ""
 
 
 func interact(p: Node3D) -> void:
