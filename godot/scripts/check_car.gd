@@ -49,18 +49,18 @@ func run(host: Node) -> String:
 	return why
 
 
-## Dents (car_dents.gd): a jolt and a gentle nudge leave the car whole, a hard knock on a wall dents the side that struck,
-## it survives a save, and tapping it out clears it.
+## Crash damage (car_dents.gd): a jolt and a nudge leave the car whole; a knock marks the zone that touched, a harder one
+## by two levels; the bumper hangs, then falls off; it survives a save, an old save's list loads, and mending clears it all.
 func _dents(rider: Node3D) -> String:
 	var d: CarDents = _car.get_children().filter(func(c): return c is CarDents)[0]
-	var had: Array = d.dents().duplicate()
-	GameState.g["dents"] = []
+	var had: Dictionary = d.levels().duplicate()
+	d.mend_all()
 	for a in ["forward", "back", "left", "right"]:
 		Input.action_release(a)
-	for want in {Vector3(0, 0, -1): "front", Vector3(0, 0, 1): "rear", Vector3(-1, 0, -1): "left", Vector3(1, 0, -1): "right"}.keys():
-		var z := CarDents.zone_for(want)
-		if z != {-1.0: {-1.0: "left", 0.0: "front", 1.0: "right"}, 1.0: {0.0: "rear"}}[want.z][want.x]:
-			return "dents: a knock from %s picked %s" % [want, z]
+	for w in [[Vector3(0.1, 0.5, -1.9), "front"], [Vector3(-0.8, 0.5, -1.7), "left"], [Vector3(0.8, 0.5, -1.7), "right"], [Vector3(0, 0.5, 1.9), "rear"],
+			[Vector3(-0.8, 0.5, 1.7), "rear_left"], [Vector3(0.8, 0.5, 1.7), "rear_right"], [Vector3(-0.85, 0.5, -0.9), "side_left"], [Vector3(0.85, 0.5, 0.4), "side_right"]]:
+		if CarDents.zone_at(w[0]) != w[1]:
+			return "dents: touched at %s marked %s, want %s" % [w[0], CarDents.zone_at(w[0]), w[1]]
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
@@ -70,31 +70,65 @@ func _dents(rider: Node3D) -> String:
 	add_child(wall)
 	_car.player = rider
 	_car.driving = true
-	for hard in [false, true]:
-		_car.global_transform = Transform3D(Basis.IDENTITY, PAD + Vector3(0, 0.3, -34))
-		_car.linear_velocity = Vector3.ZERO
-		_car.angular_velocity = Vector3.ZERO
-		await _secs(1.0)
-		_car.linear_velocity = Vector3(0, 8.0 if not hard else 0.0, 0)   # a hop, then nothing
-		await _secs(1.5)
-		if not d.dents().is_empty():
-			return "dents: a jolt up and down dented %s" % [d.dents()]
-		_car.linear_velocity = Vector3(0, 0, -12.0 if hard else -1.5)
-		await _secs(2.0 if hard else 4.0)
-		if hard != (d.dents() == ["front"]):
-			return "dents: into the wall %s, got %s" % ["fast" if hard else "gently", d.dents()]
 	var model := _car.get_node("Model")
 	var bumper: MeshInstance3D = model.find_child("BumperF")
-	if bumper.get_blend_shape_value(bumper.find_blend_shape_by_name("front")) != 1.0:
-		return "dents: the bumper did not bend"
-	GameState.g["dents"] = []
-	if not GameState.load_game() or d.dents() != ["front"]:
-		return "dents: the dent did not survive a save, got %s" % [d.dents()]
-	d.mend("front")
-	if not d.dents().is_empty() or bumper.get_blend_shape_value(bumper.find_blend_shape_by_name("front")) != 0.0:
-		return "dents: tapping it out left %s" % [d.dents()]
+	var key := bumper.find_blend_shape_by_name("front")
+	var rest := bumper.transform
+	for run in [[1.5, 0, Basis.IDENTITY, "front"], [8.5, 1, Basis.IDENTITY, "front"], [8.5, 2, Basis.IDENTITY, "front"], [15.0, 3, Basis.IDENTITY, "front"], [15.0, 2, Basis(Vector3.UP, PI / 2), "side_right"]]:
+		_car.global_transform = Transform3D(run[2], PAD + Vector3(0, 0.3, -35.5))
+		_car.linear_velocity = Vector3.ZERO
+		_car.angular_velocity = Vector3.ZERO
+		await _secs(2.2)   # past the cooldown
+		_car.linear_velocity = Vector3(0, 8.0 if run[0] < 2.0 else 0.0, 0)   # a hop first, once
+		await _secs(1.5 if run[0] < 2.0 else 0.1)
+		_car.linear_velocity = Vector3(0, 0, -run[0])
+		d._past.clear()   # set by hand: not a knock
+		await _secs(3.0 if run[0] < 2.0 else 1.2)
+		if d.level(run[3]) != run[1]:
+			return "dents: into the wall at %.1f m/s, want %s at %d, got %s" % [run[0], run[3], run[1], d.levels()]
+		if run[3] == "front" and absf(bumper.get_blend_shape_value(key) - CarDents.BEND[run[1]]) > 0.01:
+			return "dents: at level %d the bumper bent %.2f" % [run[1], bumper.get_blend_shape_value(key)]
+		if run[1] == 2 and run[3] == "front" and bumper.transform.is_equal_approx(rest):
+			return "dents: the bumper does not hang at level 2"
+	if d.levels().size() != 2:
+		return "dents: two spots were hit, marked %s" % d.levels()
+	if bumper.visible or d._fallen.size() != 1 or _car.parts.hood.rotation.x < 0.1:
+		return "dents: a wrecked nose kept its bumper (%s), dropped %d, hood at %.2f rad" % [bumper.visible, d._fallen.size(), _car.parts.hood.rotation.x]
+	GameState.save_game()
+	GameState.g["dents"] = {}
+	if not GameState.load_game() or d.level("front") != 3 or d.level("side_right") != 2:
+		return "dents: the damage did not survive a save, got %s" % [d.levels()]
+	if d.cost() != 5 * CarDents.COST:
+		return "dents: five levels cost %d" % d.cost()
+	GameState.g["dents"] = ["front", "left"]   # a save from before levels
+	if d.level("front") != 1 or d.level("left") != 1 or d.cost() != 2 * CarDents.COST:
+		return "dents: an old save's list loaded as %s" % d.levels()
+	d.mend_all()
+	if d.cost() != 0 or not bumper.visible or not bumper.transform.is_equal_approx(rest) or bumper.get_blend_shape_value(key) != 0.0 or _car.parts.hood.rotation.x != 0.0:
+		return "dents: mending left %s" % [d.levels()]
 	GameState.g["dents"] = had
+	d._show()
 	wall.queue_free()
+	return ""
+
+
+## Holds E on a breakdown: let go early, it's still broken and nothing is stuck; held through, it's fixed.
+func _hold_fix(trip: CarTrip, use: Callable, broken: Callable) -> String:
+	for share in [0.5, 1.15]:
+		Input.action_press("interact")
+		use.call()
+		if trip.fixing == "":
+			Input.action_release("interact")
+			return "holding E did not start the fix"
+		var t := 0.0
+		while t < CarTrip.FIX_T * share:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		Input.action_release("interact")
+		for _k in 3:
+			await get_tree().process_frame
+		if trip.fixing != "" or GameState.ui_open or broken.call() != (share < 1.0):
+			return "held for %d%% of it: broken %s, fixing '%s'" % [int(share * 100), broken.call(), trip.fixing]
 	return ""
 
 
@@ -309,46 +343,31 @@ func _parts_run(rider: Node3D) -> String:
 		return "the car offered '%s' with the hood up" % _car.seat.prompt_for(rider)
 	if _offer(rider, Vector3(0, 1.6, -3.0), Vector3(0, 1.7, -0.9)) != "E: shut the hood":
 		return "looking at the raised hood offers '%s'" % _offer(rider, Vector3(0, 1.6, -3.0), Vector3(0, 1.7, -0.9))
-	# a stall: no pull, then the repair under the hood (stepping away keeps its progress), and it catches and the hood shuts
+	# a stall: no pull; holding E under the hood for FIX_T gets her going and shuts it, letting go early does nothing
 	trip.start_stall()
 	if _car.drive_k != 0.0:
 		return "a stalled engine still pulls (%.2f)" % _car.drive_k
-	if trip.hood_label() == "" or not trip.hood_use():
-		return "the hood offered no fix for the stall"
-	await _secs(0.2)
-	if trip.repair == null or not GameState.ui_open:
-		return "the repair did not open under the hood"
-	var jobs: Array = trip.repair.state.jobs.duplicate()
-	trip.repair._fix(jobs[0])
-	trip.repair.closed.emit()
-	await _secs(0.1)
-	if trip.repair != null or GameState.ui_open or not trip.stalled:
-		return "Esc did not step away from the repair (open %s, ui_open %s)" % [trip.repair != null, GameState.ui_open]
-	trip.hood_use()
-	await _secs(0.2)
-	if trip.repair == null or jobs[0] not in trip.repair.state.fixed:
-		return "stepping away lost the repair's progress"
-	trip.repair.qa_solve()
-	await _secs(2.5)
-	if trip.stalled or trip.repair != null or GameState.ui_open:
-		return "finishing the repair did not start the engine"
+	if trip.hood_label() != "Hold E: get her running":
+		return "the hood offered '%s' for the stall" % trip.hood_label()
+	var why_f := await _hold_fix(trip, func(): parts.toggle_hood(), func(): return trip.stalled)
+	if why_f != "":
+		return "the stall: " + why_f
+	await _secs(1.0)
 	if parts.hood_open:
-		return "the hood did not shut after the repair"
-	# a flat: smaller wheel, less pull, four lug nuts at the spare
+		return "the hood did not shut after the fix"
+	# a flat: smaller wheel, less pull, the same at the wheel
 	trip.start_flat(2)
 	var at_flat := _offer(rider, Vector3(-2.2, 1.6, 1.2), Vector3(-0.9, 0.4, 1.2))
-	if at_flat != "E: change the flat":
+	if at_flat != "Hold E: change the flat":
 		return "looking at the flat tyre offers '%s'" % at_flat
 	var w: VehicleWheel3D = _car.get_node("BL")
 	if absf(w.wheel_radius - CarTrip.FLAT_RADIUS) > 0.001 or _car.drive_k > 0.7:
 		return "a flat left the wheel at %.2f m and the pull at %.2f" % [w.wheel_radius, _car.drive_k]
-	trip.fix_flat()
-	if trip.repair == null:
-		return "the spare offered no fix for the flat"
-	trip.repair.qa_solve()
-	await _secs(2.5)
-	if trip.flat >= 0 or absf(w.wheel_radius - 0.38) > 0.01 or _car.drive_k != 1.0:
-		return "four lug nuts did not put the spare on (wheel %.2f m, pull %.2f)" % [w.wheel_radius, _car.drive_k]
+	why_f = await _hold_fix(trip, func(): trip.start_fix("flat"), func(): return trip.flat >= 0)
+	if why_f != "":
+		return "the flat: " + why_f
+	if absf(w.wheel_radius - 0.38) > 0.01 or _car.drive_k != 1.0:
+		return "the spare did not go on (wheel %.2f m, pull %.2f)" % [w.wheel_radius, _car.drive_k]
 	var why_l := _looks(rider)
 	if why_l != "":
 		return why_l

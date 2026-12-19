@@ -159,6 +159,11 @@ const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own s
 	"gas_in2": ["Gas", Vector3(-0.2, 1.65, -0.8), Vector3(1.0, 1.2, -5.1)],
 	"gas_in3": ["Gas", Vector3(2.0, 1.65, -4.1), Vector3(-3.0, 1.2, -1.8)],
 	"gas_in4": ["Gas", Vector3(-3.4, 1.65, -3.9), Vector3(1.5, 1.2, -1.2)],
+	"garage_front": ["Gas", Vector3(-7.7, 1.8, 6.5), Vector3(-7.7, 1.4, -3.0)],   # the mechanic's bay, its door held up for these (garage.gd)
+	"garage_in": ["Gas", Vector3(-9.2, 1.9, -0.7), Vector3(-5.4, 1.1, -5.4)],
+	"garage_bench": ["Gas", Vector3(-6.6, 1.7, -3.2), Vector3(-4.4, 1.2, -5.2)],
+	"garage_back": ["Gas", Vector3(-6.0, 1.8, -1.2), Vector3(-8.6, 1.2, -6.6)],
+	"garage_out": ["Gas", Vector3(-5.2, 1.9, -6.0), Vector3(-8.6, 1.5, 0.0)],
 	"gas_door": ["Gas", Vector3(0.4, 1.65, 3.6), Vector3(0.0, 1.3, -2.0)],
 	"gas_wall": ["Gas", Vector3(-0.5, 1.65, -2.2), Vector3(3.9, 1.9, -4.4)],   # the side walls' cream finish, the wainscot
 	"gas_wall2": ["Gas", Vector3(0.5, 1.65, -2.2), Vector3(-3.9, 1.9, -4.4)],
@@ -299,6 +304,14 @@ func run() -> void:
 			var shop: Node3D = w.town.find_child(SHOP_VIEWS[k][0], true, false)
 			if shop == null:
 				continue
+			if k.begins_with("garage") and not shop.garage.qa_open:   # the wagon parked inside, and Dell there
+				shop.garage.qa_open = true
+				var wagon := get_tree().get_first_node_in_group("player_car") as VehicleBody3D
+				var spot: Node3D = shop.garage._spot
+				wagon.global_transform = Transform3D(spot.global_basis.orthonormalized(), spot.global_position + Vector3.UP * 0.5)
+				wagon.linear_velocity = Vector3.ZERO
+				(get_tree().get_first_node_in_group("player") as Node3D).global_position = shop.to_global(Vector3(-5.0, 0.6, -1.0))
+				await get_tree().create_timer(4.0).timeout
 			cam.look_at_from_position(shop.to_global(SHOP_VIEWS[k][1]), shop.to_global(SHOP_VIEWS[k][2]), Vector3.UP)
 			for i in 30:
 				await get_tree().process_frame
@@ -453,7 +466,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 		if OS.get_environment(ONLY_ENV) != "" and not (kind in OS.get_environment(ONLY_ENV).split(",")):
 			continue
 		var at := life.to_world(kind + "_clerk")
-		var front := life.to_world(kind + ("_door_out" if kind == "gas" else "_counter"))
+		var front := life.to_world(kind + ("_door_out" if kind in ["gas", "garage"] else "_counter"))
 		keeper.global_position = life.to_world(kind + "_door_out") + Vector3(0, 0.3, 0)
 		for _k in 20:
 			await get_tree().physics_frame
@@ -469,7 +482,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 			get_viewport().get_texture().get_image().save_png(p)
 			print("QA TOWN saved ", p)
 	for kind in TownFolk.CLERKS:   # each shop's door sign, Open at 5 PM; the bakery's Closed after midnight too
-		if kind == "gas" or (OS.get_environment(ONLY_ENV) != "" and not (kind in OS.get_environment(ONLY_ENV).split(","))):
+		if kind in ["gas", "garage"] or (OS.get_environment(ONLY_ENV) != "" and not (kind in OS.get_environment(ONLY_ENV).split(","))):
 			continue
 		var door := life.to_world(kind + "_door_out")
 		var inn := life.to_world(kind + "_door_in")

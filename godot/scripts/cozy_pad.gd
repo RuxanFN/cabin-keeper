@@ -326,7 +326,7 @@ func draw_parts(dt: float) -> void:
 # ---------------------------------------------------------------- bursts
 
 const WORDS := {"perfect": "PERFECT!", "good": "NICE!", "miss": "OOPS"}
-## a 3 x 5 pixel font (as car_repair.gd's), only the letters the words need
+## a 3 x 5 pixel font, only the letters the words need
 const F3 := {"P": "110101110100100", "E": "111100110100111", "R": "110101110101101", "F": "111100110100100",
 	"C": "011100100100011", "T": "111010010010010", "!": "010010010000010", "N": "110101101101101", "I": "111010010010111",
 	"O": "010101101101010", "S": "011100010001110"}

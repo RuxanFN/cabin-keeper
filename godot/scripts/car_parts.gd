@@ -36,6 +36,7 @@ var car: VehicleBody3D
 var model: Node3D
 var hood: Node3D
 var hood_open := false
+var hood_rest := 0.0            ## rad the shut hood sits at: a wrecked nose leaves it ajar (car_dents.gd)
 var glass_snow := 0.0            ## mean depth on the panes outside the wiper fans (measured, read only)
 var fresh := 0.0                 ## mean depth inside the fans (measured): the wipers start above WIPE_AT
 var wiping := false
@@ -460,10 +461,10 @@ func set_hood(open: bool, instant := false) -> void:
 		return
 	hood_open = open
 	if instant:
-		hood.rotation.x = HOOD_OPEN if open else 0.0
+		hood.rotation.x = HOOD_OPEN if open else hood_rest
 		return
 	var tw := create_tween()
-	tw.tween_property(hood, "rotation:x", HOOD_OPEN if open else 0.0, HOOD_TIME * (1.0 if open else 0.6)) \
+	tw.tween_property(hood, "rotation:x", HOOD_OPEN if open else hood_rest, HOOD_TIME * (1.0 if open else 0.6)) \
 		.set_trans(Tween.TRANS_SINE if open else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN)
 	var snd := AudioStreamPlayer3D.new()   # the recorded latch and lift, or the slam as she lands
 	snd.stream = load("res://assets/sfx/car/" + ("hood_open.wav" if open else "hood_close.wav"))
@@ -476,6 +477,17 @@ func set_hood(open: bool, instant := false) -> void:
 		snd.play()
 	else:
 		tw.tween_callback(snd.play)
+
+
+func rest_hood(a: float) -> void:
+	hood_rest = a
+	if hood and not hood_open:
+		hood.rotation.x = a
+
+
+## The windscreen's crack, on or off (car_glass.gdshader).
+func crack(on: bool) -> void:
+	_panes[0].mat.set_shader_parameter("crack", 1.0 if on else 0.0)
 
 
 # --- the cargo crate on its springs -------------------------------------------------------------------------------

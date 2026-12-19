@@ -252,8 +252,6 @@ func _ready() -> void:
 		var ck: Node = load("res://tools/cockpit_shots.gd").new()
 		ck.dir = args[args.find("--cockpit-shots") + 1]
 		add_child(ck)
-	if "--qa-car-fix" in args:   # a night stall played through the real keys (tools/qa_car_fix.gd)
-		add_child(load("res://tools/qa_car_fix.gd").new())
 	if "--qa-trunk" in args:   # the trunk and the snow brush through real keys (tools/qa_trunk.gd)
 		add_child(load("res://tools/qa_trunk.gd").new())
 	if "--car-inspect" in args:   # the car's cabin from every seat and corner, for hunting clipping and odd shapes
@@ -264,6 +262,10 @@ func _ready() -> void:
 		var ns: Node = load("res://tools/npc_car_shots.gd").new()
 		ns.dir = args[args.find("--npc-car-shots") + 1]
 		add_child(ns)
+	if "--dent-shots" in args:   # every crash zone at each level (tools/dent_shots.gd)
+		var ds: Node = load("res://tools/dent_shots.gd").new()
+		ds.dir = args[args.find("--dent-shots") + 1]
+		add_child(ds)
 	if "--car-shots" in args:   # the keeper's car parked at the inn: turnaround, wheels, door, headlights
 		var cs: Node = load("res://tools/car_shots.gd").new()
 		cs.dir = args[args.find("--car-shots") + 1]
