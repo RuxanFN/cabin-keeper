@@ -130,6 +130,10 @@ func _ready() -> void:
 		var shots: Node = load("res://tools/cat_shots.gd").new()
 		shots.dir = args[args.find("--cat-shots") + 1]
 		add_child(shots)
+	if "--cat-motion" in args:   # dev: frame strips of each animation, see README
+		var mo: Node = load("res://tools/cat_motion.gd").new()
+		mo.dir = args[args.find("--cat-motion") + 1]
+		add_child(mo)
 
 
 
