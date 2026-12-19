@@ -30,9 +30,15 @@ func draw_season(dt: float, S: Dictionary, col: Color, season_n: int, pos: float
 		rect(int(BX) - 3, BY - 2, int(BW) + 6, 1, P.wood3)
 		for i in int(BW):
 			var v := i / BW
-			var c: Color = Color("8a96a8") if v < 0.3 else (P.red if v > 0.85 else P.moss)
 			for y in range(BY, BY + 8):
-				px(int(BX) + i, y, c.lightened(0.15) if y == BY else (c.darkened(0.2) if y == BY + 7 else c))
+				var x := int(BX) + i
+				var d := dith(x, y)   # bland melts into fine, fine into salty, dithered as pixel art blends
+				var c: Color = Color("8a96a8") if v < 0.24 + d * 0.12 else (P.red if v > 0.8 + d * 0.1 else P.moss)
+				var s := 0.18 if y <= BY + 1 else (-0.22 if y >= BY + 6 else (0.06 - (y - BY) * 0.03))   # a rounded, lit bar
+				px(x, y, c.lightened(s) if s > 0.0 else c.darkened(-s))
+		for k in range(1, 8):   # notches, like a ruler
+			var tx := int(BX + k * BW / 8.0)
+			rect(tx, BY + 5, 1, 3 if k % 2 else 2, Color(P.ink, 0.55))
 		for k in 2:   # the badges' wooden coins
 			ell(206, 60 + k * 30, 12, 12, P.ink)
 			dome(206, 59 + k * 30, 10.5, 10.5, [P.bark, P.wood, P.wood2, P.wood3])
