@@ -128,6 +128,7 @@ var tripo := false          ## built from a Tripo model (assets/models/tripo/<ke
 var arm_hang := 0.07   ## the arms' outward tilt at a stand (a Tripo body measures its own: TripoSkin.arm_hang)
 var mouth_off := Vector3(0, -0.075, 0.15)   ## the mouth in the head's space (a Tripo head is measured: TripoSkin.body)
 var skin: TripoSkin = null
+var _sw := [0.0, 0.0]   ## each arm's current turn about its shoulder-to-hand line (_swivel), eased frame to frame
 var hand_offs := [HAND_OFF, HAND_OFF]   ## where each mitten is from its elbow (a Tripo model's own HandL/HandR)
 var hip_y := 0.64             ## the leg joints' height standing, thigh and shin lengths: people.gltf's, or a Tripo model's own
 var thigh := 0.3
@@ -642,19 +643,25 @@ func _swivel(i: int, T: Vector3) -> void:
 	var ax := T.normalized()
 	var b0 := arm.basis
 	var r := (skin.body.get("hand_r", 0.05) as float) * 0.7
-	var best := 0.0
-	var best_s := INF
-	for a in [0.0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1.0, -1.0, 1.25, -1.25]:
+	var sunk := func(a: float) -> float:
 		arm.basis = Basis(ax, a) * b0
-		var e := torso.to_local(elbow.global_position)
-		var m := torso.to_local(elbow.to_global(hand_offs[i] * 0.5))
-		var sk: float = skin.sink(e, r) + skin.sink(m, r)
-		if sk < best_s - 0.002:
-			best_s = sk
-			best = a
-		if sk == 0.0:
-			break
-	arm.basis = Basis(ax, best) * b0
+		return skin.sink(torso.to_local(elbow.global_position), r) + skin.sink(torso.to_local(elbow.to_global(hand_offs[i] * 0.5)), r)
+	var want: float = _sw[i]   # stay put while that still clears: no hunting between two equally good turns
+	var best_s: float = sunk.call(want)
+	if best_s == 0.0 and absf(want) > 0.01 and sunk.call(want * 0.8) == 0.0:
+		want *= 0.8   # clear: ease back toward the posed arm
+	if best_s > 0.0:   # the nearest turn to the current one that clears (searching out from it, so it never flips side)
+		for k in range(1, 20):
+			for sg in [1.0, -1.0]:
+				var a: float = clampf(_sw[i] + sg * k * 0.08, -1.4, 1.4)
+				var sk: float = sunk.call(a)
+				if sk < best_s - 0.001:
+					best_s = sk
+					want = a
+			if best_s == 0.0:
+				break
+	_sw[i] = lerpf(_sw[i], want, 0.2)   # ease to it, a few frames, never a snap
+	arm.basis = Basis(ax, _sw[i]) * b0
 
 
 ## A Tripo body is rounder than people.gltf's, which every pose's hand targets were written for: a mitten that ended up
@@ -1367,7 +1374,7 @@ func _eating(dt: float, t: float) -> void:
 		var dir := (rgt * lerpf(-0.5, -0.42, up) + fwd * lerpf(0.35, -0.8, up) + upv * lerpf(-0.75, 0.1, up)).normalized()   # grip to bowl: tipped into the soup low, then into the mouth level
 		spoon.global_position = S - dir * 0.14
 		spoon.look_at(S, Vector3.UP, true)   # +Z (the spoon's bowl end) at the spoonful
-		reach_arm(1, spoon.global_position - dir * _mitten_extra())   # a big mitten holds the handle's end, not over the mouth
+		reach_arm(1, spoon.global_position - dir * (0.0 if skin else _mitten_extra()))   # the mitten holds the handle's end (a Tripo mitten curls round it; people.gltf's big one sits back, clear of the mouth)
 		spoon.visible = true
 	elif spoon and last:
 		spoon.visible = false   # set aside to drink the last of it

@@ -372,6 +372,19 @@ func smooth_eyes(eyes: Array, mouth := []) -> void:
 			if ring.size() < 12:
 				continue
 			var fit := _quad_fit(ring, c)
+			for it in 2:   # drop what is not the face itself (a brim, a raised brow, hair) and fit again
+				if fit.is_empty():
+					break
+				var keep := []
+				for q: Vector3 in ring:
+					var ddx := q.x - c.x
+					var ddy := q.y - c.y
+					if absf(q.z - (fit[0] + fit[1] * ddx + fit[2] * ddy + fit[3] * ddx * ddx + fit[4] * ddy * ddy)) < 0.006:
+						keep.append(q)
+				if keep.size() < 12:
+					fit = []
+					break
+				fit = _quad_fit(keep, c)
 			if fit.is_empty():
 				continue
 			for arr in arrs:
@@ -385,15 +398,22 @@ func smooth_eyes(eyes: Array, mouth := []) -> void:
 					var dx := p.x - c.x
 					var dy := p.y - c.y
 					var z: float = fit[0] + fit[1] * dx + fit[2] * dy + fit[3] * dx * dx + fit[4] * dy * dy
-					if p.z - z > (0.035 if r < 1.3 else 0.012) or p.z - z < -0.04 or (xf.basis * ns[v]).z < -0.3:
+					var nz := (xf.basis * ns[v]).z
+					if p.z - z > (0.07 if r < 1.2 else 0.035 if r < 1.3 else 0.012) or p.z - z < -0.04 or nz < -0.3 or (nz < 0.35 and z > p.z):
 						continue   # the eye's bulge or socket only (not hair or a brim in front, nor the back of the head)
 					var k := 1.0 - smoothstep(1.1, 1.45, r)
 					var fn := Vector3(-(fit[1] + 2.0 * fit[3] * dx), -(fit[2] + 2.0 * fit[4] * dy), 1.0).normalized()
 					var n := (xf.basis * ns[v]).normalized().lerp(fn, k).normalized()
-					vs[v] = xi * Vector3(p.x, p.y, lerpf(p.z, z, k))
+					vs[v] = xi * Vector3(p.x, p.y, lerpf(p.z, clampf(z, p.z - 0.04, p.z + 0.006), k))   # never pulled out of the face (the fit overshoots where it curves away)
 					ns[v] = (xi.basis * n).normalized()
 				arr[Mesh.ARRAY_VERTEX] = vs
 				arr[Mesh.ARRAY_NORMAL] = ns
+		if not mouth.is_empty() and eyes.size() == 2:
+			var ey: float = (float(eyes[0][1]) + float(eyes[1][1])) * 0.5
+			var chin: float = float(mouth[1]) - 0.6 * (ey - float(mouth[1]))
+			var half: float = maxf(absf(float(eyes[0][0])), absf(float(eyes[1][0]))) * 2.6 + 0.04
+			for arr in arrs:
+				_rigid_head(arr, xf, mi.skin, chin, half)
 		var shapes := []
 		for arr in arrs:
 			shapes.append(_mouth_shape(arr, xf, xi, mi.skin, mouth) if not mouth.is_empty() else [])
@@ -456,6 +476,58 @@ static func _mouth_shape(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin,
 		zt.resize((arr[Mesh.ARRAY_TANGENT] as PackedFloat32Array).size())
 		bs[Mesh.ARRAY_TANGENT] = zt
 	return [bs]
+
+
+## stage3 weights the head from a fixed neck height, which on a big-headed child is above the chin: the lower face then
+## stayed with the body and smeared when the head turned. Whatever already turns with the head at all, from the chin
+## (from the face's eyes and mouth) up and within the head's width, turns with it fully; below the chin it eases back.
+static func _rigid_head(arr: Array, xf: Transform3D, sk: Skin, chin: float, half: float) -> void:
+	var head := -1
+	var limbs := {}
+	for i in sk.get_bind_count():
+		var nm := String(sk.get_bind_name(i))
+		if nm == "b_Head":
+			head = i
+		elif nm.begins_with("b_Arm") or nm.begins_with("b_Elbow") or nm.begins_with("b_Fing"):
+			limbs[i] = true
+	if head < 0:
+		return
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var per := bo.size() / maxi(1, vs.size())
+	for v in vs.size():
+		var p := xf * vs[v]
+		if absf(p.x) > half or p.y < chin - 0.025:
+			continue
+		var slot := -1
+		var low := 0
+		var wh := 0.0
+		var wl := 0.0
+		for k in per:
+			var bi := bo[v * per + k]
+			var w := we[v * per + k]
+			if bi == head:
+				slot = k
+				wh = w
+			elif limbs.has(bi):
+				wl += w
+			if w < we[v * per + low]:
+				low = k
+		if wh >= 0.999 or wl > 0.1:
+			continue   # already the head's, or a raised mitten
+		var want := lerpf(wh, 1.0, smoothstep(chin - 0.025, chin, p.y))
+		if slot < 0:   # the head takes the least-used slot
+			slot = low
+			wh = we[v * per + slot]
+			bo[v * per + slot] = head
+		var rest := 1.0 - wh
+		for k in per:
+			if k != slot:
+				we[v * per + k] = we[v * per + k] * (1.0 - want) / rest if rest > 0.0001 else 0.0
+		we[v * per + slot] = want
+	arr[Mesh.ARRAY_BONES] = bo
+	arr[Mesh.ARRAY_WEIGHTS] = we
 
 
 ## z = a + b dx + c dy + d dx^2 + e dy^2 about `c`, least squares (5x5 normal equations, Gaussian elimination).
@@ -601,7 +673,8 @@ var _blink := 0.0
 
 func _process(_dt: float) -> void:
 	if guest:
-		guest.clear_hands()
+		if guest.eat == null:   # eating clears its own hands before it puts the bowl and spoon in them
+			guest.clear_hands()
 		if not guest.lids.is_empty():
 			_lids(_dt)
 		_curl(_dt)

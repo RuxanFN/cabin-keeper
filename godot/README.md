@@ -264,9 +264,13 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   `godot_console --headless --path . res://tools/tripo_lids.tscn [keys]` (about a minute a model). `tools/tripo_motion.gd`
   clips `face` and `look` show them.
 - **Hands and neck:** stage3 gives each mitten a `Fing` joint (its far half, past the knuckles); `TripoSkin._curl` closes it
-  round a held bowl, spoon or carried thing. `Guest._swivel` turns a bent arm about its shoulder-to-hand line until the elbow
-  and forearm are out of the belly. The head is weighted as one piece down to the neck, and a Tripo guest turns its head at
-  most 0.6 rad (a scarf or long hair smears at the neck past that).
+  round a held bowl, spoon (held by the handle's end) or carried thing. `Guest._swivel` turns a bent arm about its
+  shoulder-to-hand line until the elbow and forearm are out of the belly, searching out from its current turn and easing to
+  it (a fresh search each frame flicked the arm between sides), and easing back once clear. While eating, TripoSkin does not
+  clear the hands again (eating does it before the bowl and spoon are placed). The head is weighted as one piece down to the
+  neck, and `TripoSkin._rigid_head` makes everything from the chin up (found from the face) the head's too, since a
+  big-headed child's chin is below stage3's neck line. A Tripo guest turns its head at most 0.6 rad. Eyes sculpted as bumps
+  are pushed back into the face by `smooth_eyes` (up to 7 cm; forward moves only 6 mm and only where the face faces front).
 - **Size:** a Tripo body takes the look's `scale` only; `w` and `h` (the old people's build stretch) would warp it.
 - **Building one:** `tools/tripo/` (Blender 5.3, run from that folder): export the model from Tripo as GLB with 2k textures, then
   `bash conv.sh <key> "<downloaded>.glb" ['{"turn": 180}']`, or `bash rebuild_all.sh <downloads folder> [key ...]` for every
