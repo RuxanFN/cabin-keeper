@@ -175,6 +175,7 @@ const TICK := 0.25
 
 var bodies := {}           ## key -> Guest, live only (regulars, and clerks once their shop has shut)
 var crowd := TownCrowd.new()
+var homes := TownHome.new()      ## who is indoors at home, seen through the windows (town_home.gd)
 var react := TownReact.new(self)   ## the keeper's car: kerbs, stepping aside
 var held := {}             ## key -> true while a shop's TownClerk has that clerk's body
 var talking := ""          ## the regular the keeper is talking to (PR 4): they stop, and the timetable waits
@@ -192,6 +193,7 @@ var warmed := false       ## every look's bare body is built (_warm; world.gd se
 func _ready() -> void:
 	add_to_group("townfolk_life")
 	add_child(crowd)
+	add_child(homes)
 	for f in TownFolk.everyone():
 		_folk[f.key] = f
 	_warm.call_deferred()
@@ -318,9 +320,9 @@ func _process(dt: float) -> void:
 		var f: Dictionary = _folk[key]
 		var w := TownFolk.where(f, h, walk_hours)
 		var home: bool = not w.walking and w.place == f.home
-		if home:
+		if home and not homes.rooms.has(String(w.place).trim_prefix("home_")):   # a home's panes are town_home.gd's
 			lit[String(w.place).trim_prefix("home_")] = true
-		if held.has(key) or key == talking:
+		if held.has(key) or key == talking or homes.runs(key, f, w):
 			continue
 		var away: bool = home or (f.has("kind") and not w.walking and w.place == f.kind + "_clerk")   # indoors, or the shop's clerk
 		var want := spot(key)
