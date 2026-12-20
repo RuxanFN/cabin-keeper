@@ -419,9 +419,12 @@ static func wire(b: Button) -> void:
 		if b.is_visible_in_tree():
 			Sfx.play("tick", null, 0.3, 1.25, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
 	b.button_down.connect(func():   # a Button draws its focus box over the pressed one
-		b.add_theme_stylebox_override("focus", b.get_theme_stylebox("pressed"))
+		if not b.has_theme_stylebox_override("focus"):   # a button that draws itself (TrailBtn) has its own, and keeps it
+			b.add_theme_stylebox_override("focus", b.get_theme_stylebox("pressed"))
 		_shed(b))
-	b.button_up.connect(func(): b.remove_theme_stylebox_override("focus"))
+	b.button_up.connect(func():
+		if b.get_theme_stylebox("focus") == b.get_theme_stylebox("pressed"):
+			b.remove_theme_stylebox_override("focus"))
 
 
 static func _shed(b: Button) -> void:

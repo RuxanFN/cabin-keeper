@@ -667,6 +667,10 @@ func _run_check() -> void:
 	await get_tree().process_frame
 	if not (_start_btn is SignBtn and _start_btn.visible and _start_btn.text == "NEW GAME" and _start_btn.night == -1):   # --check uses its own scratch save, so there is none
 		return _fail("expected the sign to read New game, with no run under it, on a fresh save; got '%s'" % _start_btn.text)
+	_settings_btn.button_down.emit()
+	_settings_btn.button_up.emit()
+	if not _settings_btn.get_theme_stylebox("focus") is StyleBoxEmpty:
+		return _fail("a signpost board shows Godot's focus outline after a click")
 	_start_btn.pressed.emit()
 	await get_tree().process_frame
 	if not _views.keeper.visible:
@@ -704,7 +708,9 @@ func _snap_to(dir: String, n: String) -> void:
 func _ui_shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await get_tree().create_timer(7.0).timeout
-	_settings_btn.grab_focus()   # a picked board
+	_settings_btn.button_down.emit()
+	_settings_btn.button_up.emit()
+	_settings_btn.grab_focus()   # a picked board, after a click
 	await get_tree().create_timer(0.6).timeout
 	await _snap_to(dir, "title_picked")
 	_start_btn.grab_focus()
