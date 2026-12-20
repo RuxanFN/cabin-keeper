@@ -84,11 +84,31 @@ func _tripo(gs: Guests) -> String:
 			var moved_j := g.person.to_local(g.elbows[0].global_position) - j0
 			if moved_j.length() < 0.1 or moved_b.distance_to(moved_j) > 0.04:
 				why = "%s: raising the arm moved the elbow joint %s but its bone %s" % [f, moved_j, moved_b]
+			if why == "":
+				why = _tripo_eyes(f, g, ts)
 		g.queue_free()
 		if why != "":
 			return why
 		n += 1
 	print("tripo people ok: ", n)
+	return ""
+
+
+## The Sparkle eyes: one per lid, open while the lids are open, hidden with the lash showing while they are shut.
+func _tripo_eyes(f: String, g: Guest, ts: TripoSkin) -> String:
+	for l: Dictionary in g.lids:
+		if not l.has("eye"):
+			return "%s: a lid with no Sparkle eye" % f
+	if g.lids.is_empty():
+		return ""
+	ts._blink_t = 99.0
+	ts._blink = 0.0
+	for shut in [1.0, 0.0]:
+		g.lid_want = shut
+		ts._lids(0.0)
+		for l: Dictionary in g.lids:
+			if (l.eye as Decal).visible == (shut > 0.5) or (l.lash as Decal).visible != (shut > 0.5):
+				return "%s: lids %s but eye shown %s, lash shown %s" % [f, shut, (l.eye as Decal).visible, (l.lash as Decal).visible]
 	return ""
 
 

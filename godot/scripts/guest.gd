@@ -118,7 +118,7 @@ var legs: Array = []
 var knees: Array = []
 var mouth: MeshInstance3D = null
 var face_mat: StandardMaterial3D = null   ## a Tripo body's own material copy: its detail layer paints the lids and hides the smile
-var face_masks: Array = []   ## its detail masks: none, lids, mouth, both (TripoSkin picks one each frame)
+var face_masks: Array = []   ## its detail masks, open and shut: both the lids mask now (the painted eyes stay covered; the Sparkle decals are the eyes)
 var lid_want := 0.0   ## how shut the mood or sleep wants a Tripo face's lids this frame (Faces._lids; TripoSkin applies)
 var lids: Array = []   ## a Tripo face's eyelids (its eyes are painted on): [{o, y0, h}], shut by Faces
 var smile: Array = []
@@ -233,7 +233,8 @@ func _tripo_face(fc: Dictionary) -> void:
 	var tk: String = data.look.get("tripo", data.look.get("costume", ""))
 	var base := "res://assets/models/tripo/%s_" % tk
 	if ResourceLoader.exists(base + "lids.png"):
-		face_masks = [_black_tex(), load(base + "lids.png")]
+		var lm: Texture2D = load(base + "lids.png")
+		face_masks = [lm, lm]   # the painted eyes stay painted over: the Sparkle decals are the eyes now
 		for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 			var m := mi.get_active_material(0) as StandardMaterial3D
 			if mi.skin and m:
@@ -260,7 +261,18 @@ func _tripo_face(fc: Dictionary) -> void:
 		lash.size = Vector3(float(ea[2]) * 0.95, 0.09, maxf(0.004, float(ea[3]) * 0.14))
 		lash.position = at + (inv.basis * Vector3(0, -float(ea[3]) * 0.12, 0))
 		head.add_child(lash)
-		lids.append({"lash": lash})
+		# the eye itself (Christian's "Sparkle", 2026-12-19): a glossy dark oval with two glints, the same size on every
+		# model (the painted eyes ran from dots to big discs), hidden while the lids are shut
+		var ew := clampf((float(ea[2]) + float(ea[3])) * 0.5 * 0.67, 0.03, 0.042)
+		var eye := _face_decal(n, _eye_tex(), Color.WHITE)
+		# 2 cm out (clear of the librarian's lenses) to 9 cm in (smooth_eyes pushes a sculpted eye back up to 7 cm)
+		eye.size = Vector3(ew, 0.11, ew * 1.2)
+		eye.position = at - n * 0.035
+		eye.upper_fade = 0.0   # full strength wherever the face is in the box (the fade washed big eyes out)
+		eye.lower_fade = 0.0
+		eye.visible = true
+		head.add_child(eye)
+		lids.append({"lash": lash, "eye": eye})
 	var ma: Array = fc.mouth
 	var ms := skin.surf(ma[0], ma[1])
 	var at: Vector3 = inv * Vector3(ma[0], ma[1], ms[0])
@@ -334,6 +346,34 @@ static func _soft_tex() -> ImageTexture:
 				im.set_pixel(x, y, Color(1, 1, 1, clampf((1.0 - r) / 0.18, 0.0, 1.0)))
 		_soft = ImageTexture.create_from_image(im)
 	return _soft
+
+
+static var _eye: ImageTexture
+
+
+## The Sparkle eye: a dark oval, a warm glow low in it, a big glint up and right and a small one down and left.
+static func _eye_tex() -> ImageTexture:
+	if _eye == null:
+		const N := 128
+		var dark := Color8(40, 24, 20)
+		var glow := Color8(78, 48, 36)
+		var im := Image.create(N, N, false, Image.FORMAT_RGBA8)
+		for y in N:
+			for x in N:
+				var p := Vector2((x + 0.5) / (N * 0.5) - 1.0, (y + 0.5) / (N * 0.5) - 1.0)   # the oval fills the square
+				var c := dark.lerp(glow, _cov(p, Vector2(0.0, 0.39), Vector2(0.67, 0.39), N))
+				c = c.lerp(Color8(255, 250, 238), maxf(_cov(p, Vector2(0.33, -0.36), Vector2(0.33, 0.28), N), _cov(p, Vector2(-0.37, 0.36), Vector2(0.15, 0.125), N)))
+				c.a = _cov(p, Vector2.ZERO, Vector2.ONE, N)
+				im.set_pixel(x, y, c)
+		im.generate_mipmaps()
+		_eye = ImageTexture.create_from_image(im)
+	return _eye
+
+
+## How much of the pixel at p an ellipse (centre o, radii r) covers, antialiased over about a pixel.
+static func _cov(p: Vector2, o: Vector2, r: Vector2, n: int) -> float:
+	var f := ((p - o) / r).length()
+	return clampf((1.0 - f) * minf(r.x, r.y) * n * 0.5, 0.0, 1.0)
 
 
 ## The open mouth: dark, rounded, the tongue low in it.
@@ -646,8 +686,10 @@ func reach_arm(i: int, target: Vector3, h := HAND_OFF) -> void:
 	var a := atan2(T.z, T.y) - atan2(H.z, rho * sin(phi + cc))
 	arm.rotation = Vector3(wrapf(a, -PI, PI), 0, cc)
 	elbow.rotation.x = b
-	if skin:   # always, not only bent: switching it off as the arm straightened dropped the turn in one frame
+	if skin and not lying:   # always, not only bent: switching it off as the arm straightened dropped the turn in one frame
 		_swivel(i, T)
+	elif skin:   # in bed, under the quilt: a hand by the hip read as sunk into it, and the turn out twisted the mitten up through the quilt
+		_sw[i] = 0.0
 		_ep[i] = arm.basis * elbow.position
 		_ep_ms[i] = Time.get_ticks_msec()
 
@@ -715,7 +757,7 @@ func _mitten_extra() -> float:
 
 
 func clear_hands() -> void:
-	if skin == null:
+	if skin == null or lying:   # in bed a hand by the hip read as inside the body, and reaching it out in front put the mitten up through the quilt
 		return
 	for i in 2:
 		var p := torso.to_local((elbows[i] as Node3D).to_global(hand_offs[i]))
@@ -1616,7 +1658,7 @@ func _lie_common() -> void:
 
 func lie_down() -> void:
 	_lie_common()
-	position = Vector3(-3.55, 0.43 + 0.16 * scale.z, 0.72)
+	position = Vector3(-3.55, 0.43 + 0.16 * scale.z - _sink_in(), 0.72)
 	bed_at = [-3.55, 0.0, 0.03]
 	_quilt(true)
 
@@ -1625,9 +1667,15 @@ func lie_in_loft() -> void:
 	_lie_common()
 	in_loft = true
 	var L: Dictionary = D.LOFT
-	position = Vector3(L.bed[0], L.deckY + L.frame + 0.19 + 0.16 * scale.z, L.bed[1] + 0.87)
+	position = Vector3(L.bed[0], L.deckY + L.frame + 0.19 + 0.16 * scale.z - _sink_in(), L.bed[1] + 0.87)
 	bed_at = [L.bed[0], L.deckY + L.frame + 0.17 - 0.41, L.bed[1] + 0.18]   # the drape is shaped for a mattress top at .41
 	_quilt(false)
+
+
+## A Tripo body is thicker than the quilt was shaped for (people.gltf's): its sweater, an apron's towel and big boots
+## came through the top, so it lies a little into the mattress, as a body does.
+func _sink_in() -> float:
+	return 0.05 if skin else 0.0
 
 
 func _quilt(wall_neg_x: bool) -> void:
@@ -1833,6 +1881,11 @@ func _sleeping(dt: float, t: float) -> void:
 		arms[1].rotation = Vector3(0.08, 0, -0.04)
 		for e in elbows:   # straight and slack at their sides, not still bent from the last gesture
 			e.rotation.x = lerpf(e.rotation.x, -0.15, 1.0 - exp(-dt * 2.0))
+		if skin:   # a Tripo body's rest arms angle out, so those stuck out through the quilt: the hands lie by the hips
+			reach_arm(0, person.to_global(Vector3(0.17 * hand_side, hip_y + 0.02, 0.0)))
+			reach_arm(1, person.to_global(Vector3(-0.17 * hand_side, hip_y + 0.02, 0.0)))
+			legs[0].rotation.x += 0.14   # and the legs sink a little, so big boots' toes stay under the quilt's foot end
+			legs[1].rotation.x += 0.14
 		if blanket:   # the blanket rides with the sleeper
 			blanket.rotation.z = -k * 0.12
 			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04, bed_at[2])

@@ -225,6 +225,18 @@ func _arm_only(w: Dictionary, p: Vector3, A: Array, idx: Dictionary, neck_y: flo
 		if a.a < 0 or a.el < 0:
 			continue
 		var share: float = w.get(a.a, 0.0) + w.get(a.el, 0.0)
+		if a.ra > 0.0 and share < 0.5:   # the sleeve's outer shoulder left on the torso: with the arm down it stood out as a fin
+			var su := _seg(p, a.s, a.e)
+			var outside := absf(p.x) - absf(a.s.x)
+			if su.y > 0.02 and su.y < 0.45 and outside > 0.0:
+				var take := (1.0 - smoothstep(a.ra * 0.9, a.ra * 1.2, su.x)) * smoothstep(0.0, a.ra * 0.4, outside)
+				var tor: float = w.get(idx.Torso, 0.0)
+				var add := minf(tor, take - share)
+				if add > 0.002:
+					w[idx.Torso] = tor - add
+					w[a.a] = w.get(a.a, 0.0) + add
+					share += add
+					moved = true
 		if share < 0.002:
 			continue
 		if a.ra == 0.0:
@@ -330,6 +342,8 @@ func _lids(dt: float) -> void:
 	var shut_now := t > 0.5
 	for l: Dictionary in guest.lids:
 		(l.lash as Decal).visible = shut_now
+		if l.has("eye"):
+			(l.eye as Decal).visible = not shut_now
 	if guest.face_mat:
 		var want: Texture2D = guest.face_masks[1 if shut_now else 0]
 		if guest.face_mat.detail_mask != want:
@@ -421,7 +435,7 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 		var fits := []   # each eye's fit first: one can latch onto a strap or hair behind the face
 		for e: Array in eyes:
 			var c := Vector2(e[0], e[1])
-			var rad := Vector2(maxf(e[2], 0.01) * 0.5, maxf(e[3], 0.01) * 0.5)
+			var rad := Vector2(maxf(e[2], 0.03) * 0.5, maxf(e[3], 0.03) * 0.5)   # at least the smallest Sparkle eye (Guest._tripo_face)
 			var ring := []
 			for arr in arrs:
 				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -459,7 +473,7 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 		for ei in eyes.size():
 			var e: Array = eyes[ei]
 			var c := Vector2(e[0], e[1])
-			var rad := Vector2(maxf(e[2], 0.01) * 0.5, maxf(e[3], 0.01) * 0.5)
+			var rad := Vector2(maxf(e[2], 0.03) * 0.5, maxf(e[3], 0.03) * 0.5)   # at least the smallest Sparkle eye (Guest._tripo_face)
 			var fit: Array = fits[ei]
 			if fit.is_empty():
 				continue

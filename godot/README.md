@@ -258,7 +258,13 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   drops the lower lip and chin below the painted smile, so the model's own mouth opens for talking, eating and drinking
   (`Guest.mouth`'s scale.y drives it; the spoon and cup come to `mouth_off`). A blink (TripoSkin, random, in every state;
   `Faces` adds dozing) paints the eye over in skin colour through the body material's detail layer, masked in UV space by
-  `<key>_lids.png` from `tools/tripo_lids.tscn`, with a lash line decal. Rerun after a stage2 or stage3 change:
+  `<key>_lids.png` from `tools/tripo_lids.tscn`, with a lash line decal. **Sparkle eyes (Christian, 2026-12-19):** Tripo's
+  painted eyes read as flat button eyes, so that mask now covers them all the time and each eye is a decal instead
+  (`Guest._eye_tex`: a glossy dark oval, a warm glow low in it, a big glint up and right, a small one down and left; 3-4.2 cm
+  wide whatever the painted eye's size, 2 cm out to 9 cm into the face so the librarian's lenses stay clear, no fade).
+  `TripoSkin._lids` hides it whenever the lash shows, so blinks, moods and dozing work as before. `smooth_eyes` smooths at least
+  a 3 cm eye, so a small painted eye's socket rim does not cut the bigger Sparkle eye. `check_guests.gd` `_tripo_eyes` checks
+  every model has one per lid and that it hides while shut. Rerun after a stage2 or stage3 change:
   `godot_console --path . --audio-driver Dummy res://tools/tripo_faces.tscn -- --people-shots <dir>`, then
   `python find_faces.py <dir> ../../data/tripo_faces.gd` in `tools/tripo`, then
   `godot_console --headless --path . res://tools/tripo_lids.tscn [keys]` (about a minute a model). `tools/tripo_motion.gd`
