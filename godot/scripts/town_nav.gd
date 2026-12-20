@@ -9,12 +9,51 @@ extends NavigationRegion3D
 const BAKED := "res://data/town_nav.res"
 const WEST := -45.0   ## the gas station stands past the layout box's west edge (-20): bake out to here
 const SRC := "town_nav_src"   ## the group the bake parses: the town node and everything under it, never the road
+## The asphalt (the street, lanes and the mountain road's end) is baked into its own region, `Road`, which costs ROAD_COST
+## times as much to walk and ROAD_ENTER m extra to step onto: nobody walks along it where there's any other way (Main
+## Street's stone bridge has no sidewalk), and a road crossed off a crossing is crossed square (the least asphalt). Made
+## costlier, the sidewalks' gaps at junction mouths sent walks zigzagging three times as far. Crossings are cheaper still:
+## NavigationLinks from kerb to kerb, straight across, about every SPACING m (CROSSINGS, found at bake time from the kerb edges between the two halves). Painted
+## lines lie on the asphalt, so they count as road too.
+const BAKED_ROAD := "res://data/town_nav_road.res"
+const CROSSINGS := "res://data/town_crossings.json"
+const ROAD_MATS := {"Asphalt": true, "RoadAsphalt": true, "EdgeLine": true, "RoadDash": true, "LaneDash": true, "BayLine": true, "ParkPaint": true}
+const ROAD_COST := 4.0
+const ROAD_ENTER := 2.0
+const CROSS_ENTER := 3.0   ## m: a crossing costs a little more than its width, so nobody zigzags over the road
+const SPACING := 10.0
+const GRID := 0.25
+
+var crossings: Array = []   ## [[a, b], ...] kerb to kerb, region space
 
 
 func _init() -> void:
 	name = "Nav"
 	if ResourceLoader.exists(BAKED):   # loaded on world.gd's worker thread (town.gd _dress)
 		navigation_mesh = load(BAKED)
+	var road := NavigationRegion3D.new()
+	road.name = "Road"
+	road.travel_cost = ROAD_COST
+	road.enter_cost = ROAD_ENTER
+	if ResourceLoader.exists(BAKED_ROAD):
+		road.navigation_mesh = load(BAKED_ROAD)
+	add_child(road)
+	if FileAccess.file_exists(CROSSINGS):
+		for c in JSON.parse_string(FileAccess.get_file_as_string(CROSSINGS)):
+			var a := Vector3(c[0], c[1], c[2])
+			var b := Vector3(c[3], c[4], c[5])
+			crossings.append([a, b])
+			var l := NavigationLink3D.new()
+			l.start_position = a
+			l.end_position = b
+			l.bidirectional = true
+			l.enter_cost = CROSS_ENTER
+			add_child(l)
+
+
+## The closest point on the walkable ground, never the road (world space in and out).
+func walk_point(p: Vector3) -> Vector3:
+	return NavigationServer3D.region_get_closest_point(get_rid(), p)
 
 
 ## Bake the streamed-in town (in the tree) and save it to BAKED. `extra`: other zones whose ground joins the town's
@@ -51,5 +90,173 @@ static func bake(town: Node3D, extra: Array = []) -> Error:
 	if nm.get_polygon_count() == 0:
 		push_error("town nav: the bake came out empty")
 		return ERR_CANT_CREATE
-	print("town nav: %d polygons" % nm.get_polygon_count())
-	return ResourceSaver.save(nm, BAKED, ResourceSaver.FLAG_COMPRESS)
+	var parts := _split(nm, r, [town] + extra)
+	var cross := _crossings(parts[0], parts[1], parts[2])
+	print("town nav: %d polygons, %d of them road, %d crossings" % [nm.get_polygon_count(), parts[1].get_polygon_count(), cross.size()])
+	var f := FileAccess.open(CROSSINGS, FileAccess.WRITE)
+	if f == null:
+		return ERR_CANT_CREATE
+	f.store_string(JSON.stringify(cross.map(func(c): return [snappedf(c[0].x, 0.01), snappedf(c[0].y, 0.01), snappedf(c[0].z, 0.01), snappedf(c[1].x, 0.01), snappedf(c[1].y, 0.01), snappedf(c[1].z, 0.01)])))
+	f.close()
+	var err := ResourceSaver.save(parts[1], BAKED_ROAD, ResourceSaver.FLAG_COMPRESS)
+	return err if err else ResourceSaver.save(parts[0], BAKED, ResourceSaver.FLAG_COMPRESS)
+
+
+## Crossings: from every kerb edge (one a walk polygon and a road polygon share), every 1.5 m, straight out over the
+## asphalt (the grid) to the first ground that isn't road, landing on a walk polygon 2.5 to 14 m off. The shortest win
+## (the most nearly square to the kerb), none within SPACING m of another. The last bake's that still work come first.
+static func _crossings(walk: NavigationMesh, road: NavigationMesh, grid: Dictionary) -> Array:
+	var vs := walk.get_vertices()
+	var road_edge := {}   # Vector2i(min, max) vertex ids -> the road polygon's middle
+	for i in road.get_polygon_count():
+		var p := road.get_polygon(i)
+		var c := Vector3.ZERO
+		for k in p:
+			c += vs[k]
+		c /= p.size()
+		for k in p.size():
+			road_edge[Vector2i(mini(p[k], p[(k + 1) % p.size()]), maxi(p[k], p[(k + 1) % p.size()]))] = c
+	var cells := {}   # Vector2i (2 m) -> walk polygon ids touching it
+	for i in walk.get_polygon_count():
+		var p := walk.get_polygon(i)
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for k in p:
+			lo = lo.min(Vector2(vs[k].x, vs[k].z))
+			hi = hi.max(Vector2(vs[k].x, vs[k].z))
+		for gx in range(floori(lo.x / 2.0), floori(hi.x / 2.0) + 1):
+			for gz in range(floori(lo.y / 2.0), floori(hi.y / 2.0) + 1):
+				cells.get_or_add(Vector2i(gx, gz), []).append(i)
+	var cand := []
+	for i in walk.get_polygon_count():
+		var p := walk.get_polygon(i)
+		for k in p.size():
+			var key := Vector2i(mini(p[k], p[(k + 1) % p.size()]), maxi(p[k], p[(k + 1) % p.size()]))
+			if not road_edge.has(key):
+				continue
+			var A := vs[p[k]]
+			var B := vs[p[(k + 1) % p.size()]]
+			var e := Vector3(B.x - A.x, 0, B.z - A.z)
+			if e.length() < 0.05:
+				continue
+			var n := Vector3(-e.z, 0, e.x).normalized()
+			if n.dot(road_edge[key] - A) < 0.0:
+				n = -n
+			for t in range(maxi(1, int(e.length() / 1.5))):
+				var P := A.lerp(B, (t + 0.5) / maxi(1, int(e.length() / 1.5)))
+				var s := 0.3
+				while s < 14.0 and grid.has(Vector2i(floori((P.x + n.x * s) / GRID), floori((P.z + n.z * s) / GRID))):
+					s += GRID
+				if s < 2.5 or s >= 14.0:
+					continue
+				var Q := P + n * (s + 0.35)
+				var h := _walk_y(walk, vs, cells, Q)
+				if is_nan(h):
+					continue
+				cand.append([P, Vector3(Q.x, h, Q.z), s])
+	print("town nav: %d crossing candidates" % cand.size())
+	cand.sort_custom(func(a, b): return a[2] < b[2])
+	var out := []
+	var was = JSON.parse_string(FileAccess.get_file_as_string(CROSSINGS)) if FileAccess.file_exists(CROSSINGS) else []
+	for c in was if was is Array else []:   # the last bake's, while both ends still meet a walk: a small change elsewhere must not move the town's crossings
+		var a := Vector3(c[0], c[1], c[2])
+		var b := Vector3(c[3], c[4], c[5])
+		var back := (a - b).slide(Vector3.UP).normalized()
+		var ya := NAN
+		for off in [0.1, 0.3, 0.5]:   # the kerb's edge moves a little from bake to bake; some walks are only 0.2 m deep there
+			if is_nan(ya):
+				ya = _walk_y(walk, vs, cells, a + back * off)
+		var yb := _walk_y(walk, vs, cells, b)
+		if not is_nan(ya) and not is_nan(yb) and absf(ya - a.y) < 1.0 and absf(yb - b.y) < 1.0:
+			out.append([a, b])
+	print("town nav: kept %d of the last bake's %d crossings" % [out.size(), was.size() if was is Array else 0])
+	for c in cand:
+		var mid: Vector3 = (c[0] + c[1]) / 2.0
+		if out.all(func(o): return ((o[0] + o[1]) / 2.0).distance_to(mid) > SPACING):
+			out.append([c[0], c[1]])
+	return out
+
+
+## The height of the walk polygon under Q (x and z), or NAN if none.
+static func _walk_y(walk: NavigationMesh, vs: PackedVector3Array, cells: Dictionary, Q: Vector3) -> float:
+	for i in cells.get(Vector2i(floori(Q.x / 2.0), floori(Q.z / 2.0)), []):
+		var p := walk.get_polygon(i)
+		var sgn := 0.0
+		var inside := true
+		var y := 0.0
+		for k in p.size():
+			var a := vs[p[k]]
+			var b := vs[p[(k + 1) % p.size()]]
+			var c := (b.x - a.x) * (Q.z - a.z) - (b.z - a.z) * (Q.x - a.x)
+			y += a.y
+			if absf(c) > 1e-6:
+				if sgn == 0.0:
+					sgn = signf(c)
+				elif signf(c) != sgn:
+					inside = false
+					break
+		if inside:
+			return y / p.size()
+	return NAN
+
+
+## The baked mesh in two: polygons on asphalt (their middle over a road surface's triangle) and the rest. Shared corners
+## keep the same positions, so the two regions join edge to edge.
+static func _split(nm: NavigationMesh, r: Node3D, zones: Array) -> Array:
+	var grid := {}   # Vector2i (GRID m cells, region space) -> true over asphalt
+	for z in zones:
+		for mi in (z as Node).find_children("*", "MeshInstance3D", true, false):
+			var m := (mi as MeshInstance3D).mesh
+			if m == null or not (mi as MeshInstance3D).is_visible_in_tree():
+				continue
+			for s in m.get_surface_count():
+				var mat := m.surface_get_material(s)
+				if mat == null or not ROAD_MATS.has(mat.resource_name):
+					continue
+				var xf: Transform3D = r.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform
+				var a := m.surface_get_arrays(s)
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+				for t in range(0, idx.size(), 3):
+					_fill(grid, xf * v[idx[t]], xf * v[idx[t + 1]], xf * v[idx[t + 2]])
+	var walk := _empty_like(nm)
+	var road := _empty_like(nm)
+	var vs := nm.get_vertices()
+	walk.vertices = vs
+	road.vertices = vs
+	for i in nm.get_polygon_count():
+		var p := nm.get_polygon(i)
+		var c := Vector3.ZERO
+		for k in p:
+			c += vs[k]
+		c /= p.size()
+		(road if grid.has(Vector2i(floori(c.x / GRID), floori(c.z / GRID))) else walk).add_polygon(p)
+	return [walk, road, grid]
+
+
+## Mark every grid cell whose middle lies in the triangle (x and z only).
+static func _fill(grid: Dictionary, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var A := Vector2(a.x, a.z)
+	var B := Vector2(b.x, b.z)
+	var C := Vector2(c.x, c.z)
+	var d := (B - A).cross(C - A)
+	if absf(d) < 1e-6:
+		return
+	for gx in range(floori(minf(A.x, minf(B.x, C.x)) / GRID), floori(maxf(A.x, maxf(B.x, C.x)) / GRID) + 1):
+		for gz in range(floori(minf(A.y, minf(B.y, C.y)) / GRID), floori(maxf(A.y, maxf(B.y, C.y)) / GRID) + 1):
+			var P := Vector2((gx + 0.5) * GRID, (gz + 0.5) * GRID)
+			var u := (B - P).cross(C - P) / d
+			var v := (C - P).cross(A - P) / d
+			if u >= 0.0 and v >= 0.0 and u + v <= 1.0:
+				grid[Vector2i(gx, gz)] = true
+
+
+static func _empty_like(nm: NavigationMesh) -> NavigationMesh:
+	var o := NavigationMesh.new()
+	o.cell_size = nm.cell_size
+	o.cell_height = nm.cell_height
+	o.agent_height = nm.agent_height
+	o.agent_radius = nm.agent_radius
+	o.agent_max_climb = nm.agent_max_climb
+	o.agent_max_slope = nm.agent_max_slope
+	return o

@@ -14,7 +14,7 @@ const NIGHT_LEN := 360.0   ## seconds from 8 PM to 5 AM (NightClock.NIGHT_HOURS)
 const FINAL_NIGHT := 21
 
 var _check := "--check" in OS.get_cmdline_user_args()
-var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.contains("shots"))   ## parity, QA and screenshot runs start from a fresh game and never write a real save
+var _scratch := _check or "--parity" in OS.get_cmdline_user_args() or Array(OS.get_cmdline_user_args()).any(func(a: String): return a.begins_with("--qa") or a.contains("shots") or a == "--cat-motion")   ## parity, QA and screenshot runs start from a fresh game and never write a real save
 var save_path := "user://check-save.json" if _scratch else "user://save.json"   ## --check never touches a real save
 var settings_path := "user://check-settings.cfg" if _scratch else "user://settings.cfg"
 
@@ -113,6 +113,8 @@ func save_version() -> int:
 
 ## Written through a temp file and a rename, so a crash mid-write leaves the old save whole.
 func save_game() -> bool:
+	if Array(OS.get_cmdline_user_args()).any(func(x: String): return x.begins_with("--bake")):   # a bake runs on the real save (what stands in the world is what it bakes) but never writes it
+		return true
 	get_tree().call_group("snow", "save_snow")   # port PR 5: G.snow is written with every save
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)

@@ -190,6 +190,10 @@ func _pick_line(a: Array) -> String:
 
 
 ## 1.0 genericGuest(): a made-up traveler. Nobody shares a name or a trade with someone else at the inn tonight.
+const TRIPO_FEMALE := ["librarian", "countrygirl", "skier", "ranger"]   ## assets/models/tripo/<key>.glb for made-up guests
+const TRIPO_MALE := ["gentleman", "lumberjack", "traveler", "hardhat"]
+
+
 func generic_guest() -> Dictionary:
 	var G_: Dictionary = D.GENERIC
 	var night: int = GameState.g.night
@@ -218,6 +222,8 @@ func generic_guest() -> Dictionary:
 		"coatStyle": "parka" if randf() < 0.25 else ("sweater" if randf() < 0.25 else null),
 		"boots": [0x5A3A26, 0x2A211C, 0x7A4E31, 0x4A3B2E].pick_random(), "pants": [0x3B3A4A, 0x4A3B2E, 0x2F3A4A, 0x5A4A3A].pick_random(),
 		"scale": 0.92 + randf() * 0.12, "h": 0.94 + randf() * 0.12, "w": 0.92 + randf() * 0.2}
+	if randf() < 0.5:   # half the made-up guests are a Tripo character of their voice's gender (Guest.tripo_path)
+		look.tripo = (TRIPO_MALE if male else TRIPO_FEMALE).pick_random()
 	var hello := [_pick_line(D.TRAITS[trait_key].hello), D.LIKE_LINES[likes]]
 	if cat_lover:
 		hello.append("Oh! Is that your cat? Can I say hello to her later?")
@@ -232,6 +238,8 @@ func traveler(index: int) -> Dictionary:
 	t.likes = D.LIKES[t.key]
 	t.isStory = true
 	t.catLover = t.key == "pip" or t.key == "opal"
+	if t.key == "pip":
+		t.look.tripo = "girl"   # the hooded kid (assets/models/tripo/girl.glb)
 	return t
 
 

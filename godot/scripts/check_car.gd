@@ -40,11 +40,96 @@ func run(host: Node) -> String:
 		why = await _drive()
 	if why == "":
 		why = await _parts(rider)
+	if why == "":
+		why = await _dents(rider)
 	Engine.time_scale = 1.0
 	for a in ["forward", "back", "left", "right"]:
 		Input.action_release(a)
 	queue_free()
 	return why
+
+
+## Crash damage (car_dents.gd): a jolt and a nudge leave the car whole; a knock marks the zone that touched, a harder one
+## by two levels; the bumper hangs, then falls off; it survives a save, an old save's list loads, and mending clears it all.
+func _dents(rider: Node3D) -> String:
+	var d: CarDents = _car.get_children().filter(func(c): return c is CarDents)[0]
+	var had: Dictionary = d.levels().duplicate()
+	d.mend_all()
+	for a in ["forward", "back", "left", "right"]:
+		Input.action_release(a)
+	for w in [[Vector3(0.1, 0.5, -1.9), "front"], [Vector3(-0.8, 0.5, -1.7), "left"], [Vector3(0.8, 0.5, -1.7), "right"], [Vector3(0, 0.5, 1.9), "rear"],
+			[Vector3(-0.8, 0.5, 1.7), "rear_left"], [Vector3(0.8, 0.5, 1.7), "rear_right"], [Vector3(-0.85, 0.5, -0.9), "side_left"], [Vector3(0.85, 0.5, 0.4), "side_right"]]:
+		if CarDents.zone_at(w[0]) != w[1]:
+			return "dents: touched at %s marked %s, want %s" % [w[0], CarDents.zone_at(w[0]), w[1]]
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(20, 4, 1)
+	wall.add_child(shape)
+	wall.position = PAD + Vector3(0, 1, -40)
+	add_child(wall)
+	_car.player = rider
+	_car.driving = true
+	var model := _car.get_node("Model")
+	var bumper: MeshInstance3D = model.find_child("BumperF")
+	var key := bumper.find_blend_shape_by_name("front")
+	var rest := bumper.transform
+	for run in [[1.5, 0, Basis.IDENTITY, "front"], [8.5, 1, Basis.IDENTITY, "front"], [8.5, 2, Basis.IDENTITY, "front"], [15.0, 3, Basis.IDENTITY, "front"], [15.0, 2, Basis(Vector3.UP, PI / 2), "side_right"]]:
+		_car.global_transform = Transform3D(run[2], PAD + Vector3(0, 0.3, -35.5))
+		_car.linear_velocity = Vector3.ZERO
+		_car.angular_velocity = Vector3.ZERO
+		await _secs(2.2)   # past the cooldown
+		_car.linear_velocity = Vector3(0, 8.0 if run[0] < 2.0 else 0.0, 0)   # a hop first, once
+		await _secs(1.5 if run[0] < 2.0 else 0.1)
+		_car.linear_velocity = Vector3(0, 0, -run[0])
+		d._past.clear()   # set by hand: not a knock
+		await _secs(3.0 if run[0] < 2.0 else 1.2)
+		if d.level(run[3]) != run[1]:
+			return "dents: into the wall at %.1f m/s, want %s at %d, got %s" % [run[0], run[3], run[1], d.levels()]
+		if run[3] == "front" and absf(bumper.get_blend_shape_value(key) - CarDents.BEND[run[1]]) > 0.01:
+			return "dents: at level %d the bumper bent %.2f" % [run[1], bumper.get_blend_shape_value(key)]
+		if run[1] == 2 and run[3] == "front" and bumper.transform.is_equal_approx(rest):
+			return "dents: the bumper does not hang at level 2"
+	if d.levels().size() != 2:
+		return "dents: two spots were hit, marked %s" % d.levels()
+	if bumper.visible or d._fallen.size() != 1 or _car.parts.hood.rotation.x < 0.1:
+		return "dents: a wrecked nose kept its bumper (%s), dropped %d, hood at %.2f rad" % [bumper.visible, d._fallen.size(), _car.parts.hood.rotation.x]
+	GameState.save_game()
+	GameState.g["dents"] = {}
+	if not GameState.load_game() or d.level("front") != 3 or d.level("side_right") != 2:
+		return "dents: the damage did not survive a save, got %s" % [d.levels()]
+	if d.cost() != 5 * CarDents.COST:
+		return "dents: five levels cost %d" % d.cost()
+	GameState.g["dents"] = ["front", "left"]   # a save from before levels
+	if d.level("front") != 1 or d.level("left") != 1 or d.cost() != 2 * CarDents.COST:
+		return "dents: an old save's list loaded as %s" % d.levels()
+	d.mend_all()
+	if d.cost() != 0 or not bumper.visible or not bumper.transform.is_equal_approx(rest) or bumper.get_blend_shape_value(key) != 0.0 or _car.parts.hood.rotation.x != 0.0:
+		return "dents: mending left %s" % [d.levels()]
+	GameState.g["dents"] = had
+	d._show()
+	wall.queue_free()
+	return ""
+
+
+## Holds E on a breakdown: let go early, it's still broken and nothing is stuck; held through, it's fixed.
+func _hold_fix(trip: CarTrip, use: Callable, broken: Callable) -> String:
+	for share in [0.5, 1.15]:
+		Input.action_press("interact")
+		use.call()
+		if trip.fixing == "":
+			Input.action_release("interact")
+			return "holding E did not start the fix"
+		var t := 0.0
+		while t < CarTrip.FIX_T * share:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		Input.action_release("interact")
+		for _k in 3:
+			await get_tree().process_frame
+		if trip.fixing != "" or GameState.ui_open or broken.call() != (share < 1.0):
+			return "held for %d%% of it: broken %s, fixing '%s'" % [int(share * 100), broken.call(), trip.fixing]
+	return ""
 
 
 ## The engine (engine_synth.gd): every baked rev loop loads, and the blend between them keeps its power at any revs.
@@ -254,45 +339,38 @@ func _parts_run(rider: Node3D) -> String:
 	if not parts.hood_open or absf(hood.rotation.x - CarParts.HOOD_OPEN) > 0.05:
 		return "the hood did not open (%.2f rad)" % hood.rotation.x
 	rider.global_position = _car.global_position + _car.global_basis.x * -1.5
-	if _car.prompt_for(rider) != "":
-		return "the car offered '%s' with the hood up" % _car.prompt_for(rider)
-	# a stall: no pull, then the repair under the hood (stepping away keeps its progress), and it catches and the hood shuts
+	if _car.seat.prompt_for(rider) != "":
+		return "the car offered '%s' with the hood up" % _car.seat.prompt_for(rider)
+	if _offer(rider, Vector3(0, 1.6, -3.0), Vector3(0, 1.7, -0.9)) != "E: shut the hood":
+		return "looking at the raised hood offers '%s'" % _offer(rider, Vector3(0, 1.6, -3.0), Vector3(0, 1.7, -0.9))
+	# a stall: no pull; holding E under the hood for FIX_T gets her going and shuts it, letting go early does nothing
 	trip.start_stall()
 	if _car.drive_k != 0.0:
 		return "a stalled engine still pulls (%.2f)" % _car.drive_k
-	if trip.hood_label() == "" or not trip.hood_use():
-		return "the hood offered no fix for the stall"
-	await _secs(0.2)
-	if trip.repair == null or not GameState.ui_open:
-		return "the repair did not open under the hood"
-	var jobs: Array = trip.repair.state.jobs.duplicate()
-	trip.repair._fix(jobs[0])
-	trip.repair.closed.emit()
-	await _secs(0.1)
-	if trip.repair != null or GameState.ui_open or not trip.stalled:
-		return "Esc did not step away from the repair (open %s, ui_open %s)" % [trip.repair != null, GameState.ui_open]
-	trip.hood_use()
-	await _secs(0.2)
-	if trip.repair == null or jobs[0] not in trip.repair.state.fixed:
-		return "stepping away lost the repair's progress"
-	trip.repair.qa_solve()
-	await _secs(2.5)
-	if trip.stalled or trip.repair != null or GameState.ui_open:
-		return "finishing the repair did not start the engine"
+	if trip.hood_label() != "Hold E: get her running":
+		return "the hood offered '%s' for the stall" % trip.hood_label()
+	var why_f := await _hold_fix(trip, func(): parts.toggle_hood(), func(): return trip.stalled)
+	if why_f != "":
+		return "the stall: " + why_f
+	await _secs(1.0)
 	if parts.hood_open:
-		return "the hood did not shut after the repair"
-	# a flat: smaller wheel, less pull, four lug nuts at the spare
+		return "the hood did not shut after the fix"
+	# a flat: smaller wheel, less pull, the same at the wheel
 	trip.start_flat(2)
+	var at_flat := _offer(rider, Vector3(-2.2, 1.6, 1.2), Vector3(-0.9, 0.4, 1.2))
+	if at_flat != "Hold E: change the flat":
+		return "looking at the flat tyre offers '%s'" % at_flat
 	var w: VehicleWheel3D = _car.get_node("BL")
 	if absf(w.wheel_radius - CarTrip.FLAT_RADIUS) > 0.001 or _car.drive_k > 0.7:
 		return "a flat left the wheel at %.2f m and the pull at %.2f" % [w.wheel_radius, _car.drive_k]
-	trip.fix_flat()
-	if trip.repair == null:
-		return "the spare offered no fix for the flat"
-	trip.repair.qa_solve()
-	await _secs(2.5)
-	if trip.flat >= 0 or absf(w.wheel_radius - 0.38) > 0.01 or _car.drive_k != 1.0:
-		return "four lug nuts did not put the spare on (wheel %.2f m, pull %.2f)" % [w.wheel_radius, _car.drive_k]
+	why_f = await _hold_fix(trip, func(): trip.start_fix("flat"), func(): return trip.flat >= 0)
+	if why_f != "":
+		return "the flat: " + why_f
+	if absf(w.wheel_radius - 0.38) > 0.01 or _car.drive_k != 1.0:
+		return "the spare did not go on (wheel %.2f m, pull %.2f)" % [w.wheel_radius, _car.drive_k]
+	var why_l := _looks(rider)
+	if why_l != "":
+		return why_l
 	# the roof rack: a crate in your arms goes up, then comes back down
 	GameState.n.crate = true
 	GameState.g.carCargo = 0
@@ -322,6 +400,22 @@ func _parts_run(rider: Node3D) -> String:
 	if wild.events[0].state != "watch" or wild.events[1].state != "away":
 		return "after the horn the animals were '%s' and '%s'" % [wild.events[0].state, wild.events[1].state]
 	wild.queue_free()
+	# tapped it toots and stops; held it sounds on past the end of its recording, until H comes up
+	await _secs(1.0)
+	if trip.horn.playing:
+		return "the horn stuck on after a toot"
+	_car.driving = true
+	_press_h(true)
+	var until := Time.get_ticks_msec() + 3600   # real time: the horn's loop doesn't follow Engine.time_scale
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+	if not trip.horn.playing:
+		return "the horn stopped while H was held"
+	_press_h(false)
+	await _secs(0.3)
+	_car.driving = false
+	if trip.horn.playing:
+		return "the horn sounds on after H was let go"
 	# the radio: every station plays its music from where it is on the air (car_radio.gd), then off; Shift+R goes back
 	var n_st := CarRadio.STATIONS.size()
 	for i in n_st + 1:
@@ -362,19 +456,33 @@ func _parts_run(rider: Node3D) -> String:
 		return "pressing Z again did not cancel the indicator"
 	# the trunk takes the axe and gives it back; the brush sweeps the car's snow
 	var tk: CarTrunk = _car.trunk
-	tk.open = true
+	tk.toggle()
 	await _secs(1.0)
+	if _offer(rider, Vector3(0, 1.6, 3.2), Vector3(0, 0.3, 2.0)) != "E: name the car":
+		return "looking at the plate offers '%s'" % _offer(rider, Vector3(0, 1.6, 3.2), Vector3(0, 0.3, 2.0))
+	var at_gate := _offer(rider, Vector3(0, 1.6, 3.2), _car.to_local(tk.gate.to_global(Vector3(-0.9, 0.0, 0.1))))
+	if at_gate != "E: shut the trunk":
+		return "looking at the open tail door offers '%s'" % at_gate
+	var br_n: Node3D = _car.get_node("Model").find_child("SnowBrush")
+	var at_brush := _offer(rider, Vector3(0, 1.6, 3.2), _car.to_local(br_n.global_position))
+	if at_brush != "E: take the snow brush":
+		return "looking at the snow brush offers '%s'" % at_brush
 	GameState.g["carTrunk"] = []
 	GameState.g["hasAxe"] = true
 	GameState.n["sel"] = "axe"
 	GameState.n["handsFree"] = false
+	if _offer(rider, Vector3(0, 1.6, 3.0), Vector3(0, 0.6, 1.6)) != "E: put the axe in the trunk":
+		return "looking into the trunk with the axe offers '%s'" % _offer(rider, Vector3(0, 1.6, 3.0), Vector3(0, 0.6, 1.6))
 	tk.bay_use()
 	if not CarTrunk.away("axe") or GameState.g.hasAxe:
 		return "the axe did not go into the trunk"
 	tk.bay_use()
 	if CarTrunk.away("axe") or not GameState.g.hasAxe:
 		return "the axe did not come back out of the trunk"
-	tk.open = false
+	tk.toggle()
+	await _secs(1.0)
+	if not tk._snd.playing or not tk._snd.stream.resource_path.ends_with("trunk_close.wav"):
+		return "the trunk shut without its slam"
 	var br: CarBrush = _car.brush
 	var left0 := br.left()
 	for x in range(-6, 7):
@@ -385,6 +493,36 @@ func _parts_run(rider: Node3D) -> String:
 	if why_x != "":
 		return why_x
 	print("car parts ok: hood, lights, wipers (%d strokes), stall and flat fixed, roof crates, plate, horn, radio, door, F and Z/C lamps, trunk, brush" % parts.strokes)
+	return ""
+
+
+func _press_h(down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = KEY_H
+	e.keycode = KEY_H
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+## The prompt with the keeper's eye at `eye` looking at `at` (both car-local), as player._pick_target gets it.
+func _offer(rider: Node3D, eye: Vector3, at: Vector3) -> String:
+	rider.global_position = _car.to_global(Vector3(eye.x, 0, eye.z))
+	var from := _car.to_global(eye)
+	return Usable.under(get_tree(), rider, from, (_car.to_global(at) - from).normalized())[1]
+
+
+## Shut up and parked: whatever part of the car you look at from beside it offers its own thing.
+func _looks(rider: Node3D) -> String:
+	for q in [[Vector3(0, 1.6, -3.1), Vector3(0, 0.9, -1.2), "E: open the hood"], [Vector3(0.5, 1.6, -3.1), Vector3(0.6, 0.7, -2.0), "E: open the hood"],
+			[Vector3(-2.0, 1.6, -1.4), Vector3(-0.6, 0.95, -1.3), "E: open the hood"], [Vector3(0, 1.6, -3.1), Vector3(0, 0.4, -2.05), "E: name the car"],
+			[Vector3(-2.1, 1.6, 0.0), Vector3(-0.8, 0.9, 0.2), "E: drive"], [Vector3(-2.1, 1.6, 0.6), Vector3(-0.7, 1.25, 0.0), "E: drive"],
+			[Vector3(2.1, 1.6, 0.6), Vector3(0.8, 0.6, 1.0), "E: drive"],
+			[Vector3(0, 1.6, 3.2), Vector3(0, 0.8, 2.0), "E: open the trunk"], [Vector3(0.4, 1.6, 3.2), Vector3(0.4, 1.25, 1.65), "E: open the trunk"],
+			[Vector3(-0.9, 1.6, 3.2), Vector3(-0.7, 0.8, 2.0), "E: open the trunk"], [Vector3(0, 1.6, 3.2), Vector3(0, 0.28, 2.0), "E: name the car"],
+			[Vector3(-2.1, 1.6, 0.0), Vector3(-4.0, 1.6, 0.0), ""]]:
+		var got := _offer(rider, q[0], q[1])
+		if got != q[2]:
+			return "from %s looking at %s the car offers '%s', not '%s'" % [q[0], q[1], got, q[2]]
 	return ""
 
 

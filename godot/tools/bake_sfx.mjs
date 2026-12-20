@@ -80,16 +80,10 @@ LIST.push(['shovel_scrape', 3, .6, S => { S.noiseHit({ t: .02, dur: .26, type: '
   S.tone({ t: .02, freq: 190 + Math.random() * 30, to: 120, dur: .09, type: 'triangle', vol: .05 }); }]);
 LIST.push(['snow_thump', 3, .5, S => { S.noiseHit({ dur: .16, type: 'lowpass', freq: 380 + Math.random() * 160, vol: .14, buf: 'brown' });
   S.noiseHit({ t: .01, dur: .1, type: 'bandpass', freq: 1500 + Math.random() * 500, q: .9, vol: .025, buf: 'white' }); }]);
-// 2.0 the keeper's car (car_trip.gd): a soft two-note horn, a loose rattle, radio static, the wiper's swish, the starter
-// cranking, a wrench on a lug nut and the engine catching
-LIST.push(['honk', 1, .9, S => { for (const [f, t] of [[392, 0], [494, .2]]) { S.tone({ t, freq: f, dur: .16, type: 'square', vol: .035, verb: .1 });
-  S.tone({ t, freq: f * 1.5, dur: .16, type: 'triangle', vol: .03, verb: .1 }); } }]);
-LIST.push(['rattle', 3, .6, S => { for (let k = 0; k < 4; k++) S.noiseHit({ t: k * .045 + Math.random() * .02, dur: .03, type: 'bandpass', freq: 900 + Math.random() * 700, q: 2.5, vol: .05, buf: 'white', verb: .02 }); }]);
+// 2.0 the keeper's car (car_trip.gd): radio static and a wrench on a lug nut. The horn, rattle, wiper, starter crank and
+// engine catch are ElevenLabs takes now (tools/bake_eleven_sfx.py: run it after a full bake, it puts them back in index.json)
 LIST.push(['static', 1, .7, S => S.noiseHit({ dur: .5, type: 'bandpass', freq: 2600, q: .5, vol: .06, buf: 'white', verb: 0 })]);
-LIST.push(['wiper', 2, .8, S => S.noiseHit({ dur: .45, type: 'bandpass', freq: 1500 + Math.random() * 300, q: 1.4, vol: .025, buf: 'white', verb: .03 })]);
-LIST.push(['crank', 1, 1.4, S => { for (let k = 0; k < 6; k++) S.noiseHit({ t: k * .16, dur: .12, type: 'lowpass', freq: 420, q: 1.5, vol: .12, buf: 'brown', verb: .05 }); }]);
 LIST.push(['wrench', 2, .5, S => { S.noiseHit({ dur: .06, type: 'bandpass', freq: 3800, q: 3, vol: .06, buf: 'white' }); S.tone({ freq: 2100, dur: .12, type: 'triangle', vol: .02 }); }]);
-LIST.push(['catch', 1, 1.6, S => { for (let k = 0; k < 8; k++) S.noiseHit({ t: k * .11, dur: .1, type: 'lowpass', freq: 300 + k * 30, q: 1, vol: .1 + k * .01, buf: 'brown', verb: .05 }); S.tone({ t: .2, freq: 55, to: 70, dur: 1.2, type: 'sawtooth', vol: .03 }); }]);
 // 1.0 pinchSeason: the pinch hitting the broth, after the tick
 LIST.push(['pinch', 2, .5, S => S.noiseHit({ t: .15, dur: .12, type: 'bandpass', freq: 3200, q: 1, vol: .04, buf: 'white' })]);
 

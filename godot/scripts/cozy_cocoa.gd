@@ -21,6 +21,11 @@ var _land_n := 0      ## marshmallows in the mug last frame, to splash the new o
 var _left := -1
 var _rel := 9.0       ## since the mitten let go
 var _drip := 0.0
+var _slosh := 9.0     ## seconds since the stream stopped: the cocoa wobbles
+var _was_on := false
+var _kick := 9.0      ## since a marshmallow landed: the cocoa and the others rock
+const MELT := 5.0     ## seconds for a marshmallow to soften as far as it goes
+const MELT_STEPS := 6
 
 
 ## Turns a small sprite about `pivot`, nearest pixel, into a square `size` image centred on the pivot.
@@ -64,29 +69,68 @@ func _kettle_img(tilt: float) -> Image:
 		return _kettles[q]
 	if not _kettles.has("up"):
 		_kettles["up"] = _paint_sprite(80, 64, func() -> void:
-			line(52, 40, KTIP.x, KTIP.y, P.ink, 9)   # the spout
-			line(52, 40, KTIP.x, KTIP.y, COPPER[2], 5)
-			line(53, 37, KTIP.x - 1, KTIP.y - 1, COPPER[4], 1)
-			ell(KTIP.x, KTIP.y, 3, 2, P.ink)
+			for pass_ in 3:   # the gooseneck spout: out of the belly, curving up to the lip, tapering
+				for i in 26:
+					var s := i / 25.0
+					var p := Vector2(48, 48).lerp(Vector2(68, 46), s).lerp(Vector2(68, 46).lerp(KTIP, s), s)
+					var r := lerpf(5.0, 2.6, s)
+					if pass_ == 0:
+						ell(p.x, p.y, r + 1.2, r + 1.2, P.ink)
+					elif pass_ == 1:
+						ell(p.x, p.y, r, r, COPPER[2] if s < 0.85 else COPPER[3])
+						ell(p.x + r * 0.4, p.y + r * 0.3, r * 0.5, r * 0.5, COPPER[1])
+					elif i % 2 == 0:
+						px(int(p.x - r * 0.45), int(p.y - r * 0.45), COPPER[4] if s < 0.7 else COPPER[5])
+			ell(KTIP.x + 1, KTIP.y - 1, 3.5, 2.2, P.ink)   # the lip, open toward you
+			ell(KTIP.x + 1, KTIP.y - 1, 2.2, 1.2, COPPER[0])
 			for y in range(8, 30):   # the bail handle: a wooden grip on a bent iron loop
 				for x in range(10, 60):
-					var d := Vector2((x + 0.5 - KPIV.x) / 24.0, (y + 0.5 - 30.0) / 22.0).length()
+					var d := Vector2((x + 0.5 - KPIV.x) / 20.0, (y + 0.5 - 31.0) / 23.0).length()
 					if d > 0.88 and d <= 1.0:
 						px(x, y, P.ink if d > 0.97 or d < 0.9 else P.iron3)
 			rect(22, 6, 24, 6, P.ink)
 			rect(23, 7, 22, 4, P.wood2)
 			rect(23, 7, 22, 1, P.wood3)
-			ell(KPIV.x, KPIV.y + 1, 26, 21, P.ink)   # the body
-			dome(KPIV.x, KPIV.y, 24.5, 19.5, COPPER, 0.05)
-			rect(int(KPIV.x) - 22, int(KPIV.y) + 12, 44, 2, COPPER[1])   # a seam band round the bottom
-			rect(int(KPIV.x) - 20, int(KPIV.y) + 11, 40, 1, COPPER[3])
-			ell(KPIV.x, KPIV.y - 15, 13, 5, P.ink)   # the lid and its knob
-			dome(KPIV.x, KPIV.y - 15.5, 12, 4, COPPER)
-			ell(KPIV.x, KPIV.y - 21, 4, 3, P.ink)
-			dome(KPIV.x, KPIV.y - 21.5, 3, 2.5, [P.bark, P.wood, P.wood3])
-			px(int(KPIV.x) - 13, int(KPIV.y) - 6, P.white)   # the window, caught in the copper
-			px(int(KPIV.x) - 12, int(KPIV.y) - 7, P.white)
-			px(int(KPIV.x) - 14, int(KPIV.y) - 4, COPPER[5])
+			var cx := KPIV.x   # the body: a stovetop kettle, narrow shoulders swelling to a wide belly, a flat base
+			var y0 := int(KPIV.y) - 15
+			var y1 := int(KPIV.y) + 18
+			var hw := func(y: int) -> float:
+				var v := (y - y0) / float(y1 - y0)
+				return 13.0 + 13.0 * sin(minf(v * 1.35, 1.0) * PI * 0.5) - (pow(maxf(0.0, (v - 0.9) / 0.1), 2.0) * 3.0)
+			for y in range(y0, y1 + 1):
+				var w: float = hw.call(y)
+				var v := (y - y0) / float(y1 - y0)
+				for x in range(int(cx - w) - 1, int(cx + w) + 2):
+					var nx := (x + 0.5 - cx) / w
+					if absf(nx) > 1.0 + 1.0 / w:
+						continue
+					if absf(nx) > 1.0 - 0.6 / w or y == y1:
+						px(x, y, P.ink)
+						continue
+					var s := 0.62 - nx * 0.38 + (1.0 - nx * nx) * 0.12 - v * 0.18   # round, lit from the top left
+					if v > 0.86:
+						s -= 0.2   # the base, in shadow
+					px(x, y, tone(COPPER, s, x, y))
+			for x in range(int(cx) - 24, int(cx) + 25):   # a rolled seam above the base
+				var w2: float = hw.call(y1 - 4)
+				if absf(x + 0.5 - cx) < w2 - 1.0:
+					px(x, y1 - 4, COPPER[1])
+					px(x, y1 - 5, COPPER[4] if x < cx else COPPER[3])
+			for y in range(y0 + 6, y1 - 7):   # a long window shine down the left of the belly, and a warm bounce on the right
+				var w3: float = hw.call(y)
+				px(int(cx - w3 * 0.62), y, COPPER[5] if y < y0 + 16 else COPPER[4])
+				if y > y0 + 9 and y < y0 + 19:
+					px(int(cx - w3 * 0.62) + 1, y, Color(P.white, 0.8))
+				if y > y0 + 14:
+					px(int(cx + w3 * 0.78), y, Color(COPPER[3], 0.8))
+			ell(cx, y0, 15, 4.5, P.ink)   # the lid: a flared rim, a low dome, a wooden knob
+			dome(cx, y0 - 0.5, 13.5, 3.2, COPPER, 0.1)
+			rect(int(cx) - 12, y0 + 1, 24, 1, COPPER[1])
+			ell(cx, y0 - 3, 8, 3, P.ink)
+			dome(cx, y0 - 3.5, 7, 2.2, COPPER, 0.15)
+			rect(int(cx) - 1, y0 - 8, 3, 3, P.ink)
+			ell(cx, y0 - 9, 4, 3, P.ink)
+			dome(cx, y0 - 9.5, 3, 2.2, [P.bark, P.wood, P.wood2, P.wood3])
 		)
 	var im := turned(_kettles["up"], q / 24.0 * 0.95, KPIV, 112)
 	_kettles[q] = im
@@ -104,12 +148,29 @@ static func kettle_at(tilt: float) -> Array:
 # ---------------------------------------------------------------- the glass mug
 
 func _mug_back(cx: float, top: float, bot: float, handle_right: bool) -> void:
-	var hx := cx + (30.0 if handle_right else -30.0)
-	for y in range(int(top + 12), int(top + 52)):   # the handle: a thick glass loop
-		for x in range(int(hx - 12), int(hx + 12)):
-			var d := Vector2((x + 0.5 - hx) / 11.0, (y + 0.5 - top - 32) / 19.0).length()
-			if d <= 1.0 and d > 0.5 and ((x > cx + 25) if handle_right else (x < cx - 25)):
-				px(x, y, P.ink if d > 0.88 or d < 0.6 else (P.ice if d < 0.7 else Color("6f8fa0")))
+	# The handle: a D-shaped glass loop sized to the mug, joined to the wall a little below the rim and above the base.
+	var sgn := 1.0 if handle_right else -1.0
+	var h := bot - top
+	var ry := clampf(h * 0.3, 11.0, 20.0)
+	var rx := clampf(ry * 0.72, 9.0, 13.0)
+	var hx := cx + sgn * 26.0
+	var hy := top + h * 0.44
+	var sq := func(x: float, y: float, a: float, b: float) -> float:   # a squarish ellipse, so the loop reads as a D
+		return pow(absf(x / a), 2.6) + pow(absf(y / b), 2.6)
+	for y in range(int(hy - ry) - 1, int(hy + ry) + 2):
+		for x in range(int(hx - rx) - 1, int(hx + rx) + 2):
+			if (x + 0.5 - hx) * sgn < 0.0:
+				continue   # only the half that sticks out of the wall
+			var dx := x + 0.5 - hx
+			var dy := y + 0.5 - hy
+			if sq.call(dx, dy, rx + 0.5, ry + 0.5) > 1.0 or sq.call(dx, dy, rx - 4.5, ry - 4.5) < 1.0:
+				continue
+			var core: bool = sq.call(dx, dy, rx - 0.7, ry - 0.7) <= 1.0 and sq.call(dx, dy, rx - 3.5, ry - 3.5) >= 1.0
+			var lit: bool = dy < -ry * 0.3 and sq.call(dx, dy, rx - 1.6, ry - 1.6) <= 1.0
+			px(x, y, P.ink if not core else (P.ice if lit else Color("6f8fa0")))
+	for e in [-1.0, 1.0]:   # where it joins the glass: a small blob, so it is stuck on, not floating
+		ell(hx + sgn * 1.5, hy + e * (ry - 2.2), 2.5, 2.5, P.ink)
+		ell(hx + sgn * 1.5, hy + e * (ry - 2.2), 1.5, 1.5, Color("6f8fa0"))
 	ell(cx + 3, bot + 2, 30, 4, Color(P.ink, 0.4))
 	rect(int(cx) - 27, int(top), 54, int(bot - top) + 1, P.ink)
 	rect(int(cx) - 26, int(top) + 1, 52, int(bot - top) - 1, GLASS)
@@ -131,11 +192,12 @@ func _mug_front(cx: float, top: float, bot: float) -> void:
 
 
 ## Cocoa from `fy` down to the glass bottom: darker at the walls, a foamy top that ripples when the stream hits.
-func _cocoa(cx: float, fy: float, bot: float, t: float, stir: float) -> void:
+## `bulge` pixels it stands up in the middle (a brim-full mug holds more than it should), `lean` the slosh from side to side.
+func _cocoa(cx: float, fy: float, bot: float, t: float, stir: float, bulge := 0.0, lean := 0.0) -> void:
 	var b0 := int(bot) - 6
 	for x in range(int(cx) - 23, int(cx) + 23):
 		var u := (x - cx) / 23.0
-		var y0 := int(fy + sin(x * 0.45 + t * 14.0) * stir)
+		var y0 := int(roundf(fy + sin(x * 0.45 + t * 14.0) * stir - bulge * (1.0 - u * u) + lean * u))
 		if y0 >= b0:
 			continue
 		rect(x, y0, 1, b0 - y0, tone(COCOA, 0.75 - u * u * 0.5 - u * 0.15, x, y0))
@@ -162,8 +224,17 @@ func draw_pour(dt: float, PP: Dictionary, pouring: bool, t: float) -> void:
 	var tilt: float = PP.tilt
 	var fy: float = lvl.call(minf(1.0, fill))
 	var on: bool = pouring and tilt > 0.03 and fill < 1.06
+	if _was_on and not on:
+		_slosh = 0.0
+	_was_on = on
+	_slosh += dt
+	var wob := exp(-_slosh * 3.4) * minf(1.0, fill * 2.0) if not on else 0.0   # it stops: one wide slosh, then smaller ones
 	if fill > 0.0:
-		_cocoa(MX, fy, BOT, t, 1.0 if on else 0.0)
+		var bulge := smoothstep(0.72, 1.0, fill) * 7.0   # the skin holds it up over the brim
+		_cocoa(MX, fy, BOT, t, 1.0 if on else 0.0, bulge * (1.0 + 0.35 * wob * sin(_slosh * 19.0)), 4.5 * wob * cos(_slosh * 13.0))
+		if bulge > 2.0:   # light on the bulge
+			var gx := int(MX - 9 + 4.0 * wob * cos(_slosh * 13.0))
+			rect(gx, int(fy - bulge * 0.85) + 2, 7, 1, Color(P.white, 0.7))
 	var gy0: float = lvl.call(PP.g.y)   # the marks: an etched green band, a gold line for a perfect pour
 	var gy1: float = lvl.call(PP.g.x)
 	var py0: float = lvl.call(PP.p.y)
@@ -257,6 +328,43 @@ func _mallow_img(gold: bool, ang: float) -> Image:
 	return im
 
 
+## Softening in the cocoa: `m` 0 fresh to 1 as soft as it gets, painted wider and flatter with a drooping foot, the same
+## face on it, its eyes closing happily.
+func _soft_mallow(x: float, y: float, gold: bool, ang: float, m: float) -> void:
+	var q := int(m * MELT_STEPS)
+	if q == 0:
+		mallow(x, y, gold, ang)
+		return
+	var turn := int(roundf(fposmod(ang, TAU) / TAU * 32.0)) % 32
+	var key := "%s%d m%d" % [gold, turn, q]
+	if not _mallows.has(key):
+		var f := q / float(MELT_STEPS)
+		var hw := 7.0 + 3.5 * f
+		var top := int(7 + 4 * f)
+		var up := _paint_sprite(28, 20, func() -> void:
+			var side := [Color("c6a4ae"), Color("e6d0d4"), P.white] if not gold else [Color("a8642e"), Color("d49a55"), P.butter]
+			for pass_ in 2:
+				for yy in range(top, 17):
+					var w := hw + (2.0 * f if yy > 13 else 0.0)   # the foot spreads where it meets the cocoa
+					for xx in range(int(14 - w) - 1 + pass_, int(14 + w) + 1 - pass_):
+						px(xx, yy, P.ink if pass_ == 0 or yy == 16 else tone(side, 0.85 - (xx - 14 + w) / (w * 2.0) * 0.6, xx, yy))
+			ell(14, top, hw + 0.5, 3.4, P.ink)
+			ell(14, top - 0.4, hw - 0.5, 2.5, P.butter if gold else P.white)
+			if gold:
+				ell(15, top - 0.5, hw * 0.5, 1.4, P.caramel)
+			var fy := top + 4
+			for e in [10, 17]:
+				px(e, fy, P.ink)
+				if f > 0.4:   # content: the eyes go to little lines
+					px(e + 1, fy, P.ink)
+			px(13, fy + 1, P.ink)
+			px(14, fy + 1, P.ink)
+			px(8, fy + 1, P.blush if not gold else P.peach)
+			px(19, fy + 1, P.blush if not gold else P.peach))
+		_mallows[key] = turned(up, turn / 32.0 * TAU, Vector2(14, 10), 32)
+	img.blend_rect(_mallows[key], Rect2i(0, 0, 32, 32), Vector2i(int(x) - 16, int(y) - 16))
+
+
 func mallow(x: float, y: float, gold: bool, ang := 0.0) -> void:
 	img.blend_rect(_mallow_img(gold, ang), Rect2i(0, 0, 28, 28), Vector2i(int(x) - 14, int(y) - 14))
 
@@ -276,9 +384,90 @@ func _mitten(x: float, y: float) -> void:
 	twinkle(int(x) - 2, int(y) - 5, 1, P.white)   # a snowflake stitched on
 
 
+## The kitchen window behind the drop: a snowy night with pines and a moon, frost in the corners, a sill, and a string of
+## lights along the top (the bulbs and the snow move in `_window_life`).
+const WIN := Rect2i(64, 26, 96, 56)   ## the glass, inside a 4 px frame
+
+
+func _paint_window() -> void:
+	var g := WIN
+	rect(g.position.x - 5, g.position.y - 5, g.size.x + 10, g.size.y + 10, P.ink)
+	rect(g.position.x - 4, g.position.y - 4, g.size.x + 8, g.size.y + 8, P.wood)
+	rect(g.position.x - 4, g.position.y - 4, g.size.x + 8, 1, P.wood3)
+	rect(g.position.x - 4, g.end.y + 3, g.size.x + 8, 1, P.bark)
+	var night := [P.ink, P.teal, Color("3f6470"), P.dteal]
+	for y in range(g.position.y, g.end.y):
+		for x in range(g.position.x, g.end.x):
+			var v := (y - g.position.y) / float(g.size.y)
+			px(x, y, tone(night, 0.18 + v * 0.42, x, y))   # darker up high, lit by the snow below
+	ell(g.end.x - 18, g.position.y + 11, 6, 6, Color(P.cream, 0.25))   # the moon, with a soft halo
+	ell(g.end.x - 18, g.position.y + 11, 4, 4, P.cream)
+	px(g.end.x - 20, g.position.y + 10, P.white)
+	for i in 7:   # pines on the far slope
+		var bx := g.position.x + 4 + i * 14 + int(_hash(i) * 6.0)
+		var ht := 12 + int(_hash(i + 5) * 9.0)
+		var by := g.end.y - 9 + int(_hash(i + 2) * 3.0)
+		for k in ht:
+			var hw := int(k * 0.42) + 1
+			rect(bx - hw, by - ht + k, hw * 2 + 1, 1, Color("1d3440") if k % 4 else Color("27434d"))
+			if k % 4 == 0 and k > 2:
+				px(bx - hw, by - ht + k, P.snow)   # snow on the boughs
+	for x in range(g.position.x, g.end.x):   # snowdrifts
+		var sy := g.end.y - 6 + int(sin(x * 0.13) * 1.6 + sin(x * 0.05 + 1.0) * 1.4)
+		rect(x, sy, 1, g.end.y - sy, P.snow)
+		px(x, sy, P.white)
+	for y in range(g.position.y, g.end.y):   # frost creeping in from the corners
+		for x in range(g.position.x, g.end.x):
+			var cx := minf(x - g.position.x, g.end.x - 1 - x)
+			var cy := minf(y - g.position.y, g.end.y - 1 - y)
+			var f := 9.0 - minf(cx, cy) - (cx + cy) * 0.25 + _hash(x * 31 + y * 7) * 5.0
+			if f > 6.0:
+				px(x, y, Color(P.white, 0.55) if f > 9.0 else Color(P.ice, 0.4))
+	var mxl := g.position.x + g.size.x / 2   # mullions
+	rect(mxl - 1, g.position.y, 3, g.size.y, P.wood)
+	rect(mxl - 1, g.position.y, 1, g.size.y, P.wood3)
+	rect(g.position.x, g.position.y + 27, g.size.x, 3, P.wood)
+	rect(g.position.x, g.position.y + 27, g.size.x, 1, P.wood3)
+	rect(g.position.x - 9, g.end.y + 4, g.size.x + 18, 6, P.ink)   # the sill
+	rect(g.position.x - 8, g.end.y + 5, g.size.x + 16, 4, P.wood2)
+	rect(g.position.x - 8, g.end.y + 5, g.size.x + 16, 1, P.wood3)
+	ell(g.position.x + g.size.x / 2, g.end.y + 13, 60, 3, Color(P.ink, 0.35))
+	for x in range(g.position.x - 6, g.end.x + 6):   # the lights' wire, sagging between the frame's corners
+		px(x, _wire_y(x), P.ink)
+
+
+func _wire_y(x: int) -> int:
+	var u := (x - (WIN.position.x - 6)) / float(WIN.size.x + 12)
+	return WIN.position.y - 8 + int(sin(u * PI) * 6.0)
+
+
+func _window_life(t: float) -> void:
+	var g := WIN
+	for i in 22:   # snow drifting past outside
+		var x := g.position.x + int(fposmod(_hash(i) * 96.0 + sin(t * 0.8 + i) * 4.0 + t * 3.0, g.size.x))
+		var y := g.position.y + int(fposmod(_hash(i + 40) * 56.0 + t * (6.0 + _hash(i + 3) * 6.0), g.size.y - 6))
+		if absi(x - (g.position.x + g.size.x / 2)) > 1 and absi(y - (g.position.y + 28)) > 1:
+			px(x, y, Color(P.white, 0.8))
+	var cols := [P.gold, P.rose, P.sage, P.ice]
+	var k := 0
+	for x in range(g.position.x - 2, g.end.x + 4, 11):   # the bulbs, twinkling in turn
+		var y := _wire_y(x) + 2
+		var c: Color = cols[k % 4]
+		var on := 0.55 + 0.45 * sin(t * 2.4 + k * 1.9)
+		ell(x, y + 2, 6, 5, Color(c, 0.22 * on))   # its glow on the wall
+		rect(x - 1, y - 1, 3, 2, P.iron)   # the cap
+		rect(x - 2, y + 1, 5, 4, P.ink)
+		rect(x - 1, y + 5, 3, 1, P.ink)
+		rect(x - 1, y + 1, 3, 4, c.darkened(0.45 - on * 0.45))
+		px(x, y + 2, c.lerp(P.white, on * 0.6))
+		px(x - 1, y + 2, Color(P.white, on * 0.7))
+		k += 1
+
+
 func draw_drop(dt: float, D: Dictionary, live: bool, mug: float, t: float) -> void:
 	if not ensure_base("drop"):
 		paint_card()
+		_paint_window()
 		rect(10, 144, 204, 10, P.ink)   # the wooden tray
 		rect(11, 145, 202, 8, P.wood)
 		rect(11, 145, 202, 2, P.wood3)
@@ -286,11 +475,30 @@ func draw_drop(dt: float, D: Dictionary, live: bool, mug: float, t: float) -> vo
 		store_base()
 	begin()
 	splash = COCOA[3]   # a hit in the mug splashes cocoa
+	_window_life(t)
 	var mx := mug * 2.0
 	var top := 100.0
 	var bot := 144.0
+	for j in 3:   # steam off the cocoa, drifting with the mug
+		var ph := fposmod(t * 0.45 + j * 0.33, 1.0)
+		var r := 2.0 + ph * 4.0
+		ell(mx - 10 + j * 10 + sin(ph * 6.0 + j + t) * (1.5 + ph * 5.0), top - 3 - ph * 34, r, r * 0.8, Color(P.cream, 0.3 * sin(ph * PI)))
 	_mug_back(mx, top, bot, false)
-	_cocoa(mx, top + 6, bot, t, 0.4)
+	_kick += dt
+	var rock := exp(-_kick * 3.5)
+	_cocoa(mx, top + 6, bot, t, 0.4 + rock, 0.0, rock * 3.0 * cos(_kick * 14.0))
+	for m in D.in_mug:   # melted cream spreads on top and trails down into the cocoa behind the glass
+		var k := clampf(float(m.get("wet", 0.0)) / MELT, 0.0, 1.0)
+		var cream: Color = P.butter if m.gold else P.white
+		var cx := mx + float(m.off) * 2.0
+		for x in range(int(maxf(cx - 5 - k * 13, mx - 22)), int(minf(cx + 5 + k * 13, mx + 22))):
+			rect(x, int(top) + 6, 1, 2 + int(k * 5.0 * (0.6 + 0.4 * sin(x * 0.9 + t))), Color(cream, 0.3 + 0.55 * k))
+		for j in 3:
+			var ln := int(k * (12 + j * 5))
+			for yy in ln:
+				var sx := int(cx - 7 + j * 7 + sin(yy * 0.35 + t * 1.5 + j * 2.0) * 2.0)
+				if absf(sx - mx) < 22:
+					px(sx, int(top) + 9 + yy, Color(cream, 0.6 * (1.0 - yy / float(ln))))
 	_mug_front(mx, top, bot)
 	if D.in_mug.size() > _land_n:   # a plop: cocoa splashes out
 		var m: Dictionary = D.in_mug[D.in_mug.size() - 1]
@@ -298,10 +506,15 @@ func draw_drop(dt: float, D: Dictionary, live: bool, mug: float, t: float) -> vo
 			emit(m.x * 2.0, top + 2, randf_range(-50, 50), randf_range(-110, -50), COCOA[3] if i % 3 else P.cream, 0.6, 360.0, 1, bot)
 		_punch = 0.0
 		_punch_amp = 0.03 if m.gold else 0.015
+		_kick = 0.0
 	_land_n = D.in_mug.size()
 	for i in D.in_mug.size():
 		var m: Dictionary = D.in_mug[i]
-		mallow(mx + float(m.off) * 2.0, top + 2 + sin(t * 3.0 + i) * 1.2, m.gold, sin(t * 2.0 + i) * 0.15)
+		var wet: float = float(m.get("wet", 0.0)) + dt
+		m["wet"] = wet
+		var dunk := 9.0 * exp(-wet * 4.0) * cos(wet * 11.0)   # ducks under, pops up, bobs to rest
+		var nudge := rock * 2.5 * sin(_kick * 14.0 + i * 2.0) if i < D.in_mug.size() - 1 else 0.0
+		_soft_mallow(mx + float(m.off) * 2.0, top + 2 + sin(t * 3.0 + i) * 1.2 + dunk + nudge, m.gold, sin(t * 2.0 + i) * 0.15 + nudge * 0.06, clampf(wet / MELT, 0.0, 1.0))
 	for m in D.fall:
 		if not m.get("in", false):
 			mallow(m.x * 2.0, m.y * 2.0, m.gold, 0.0 if m.done else t * 7.0 + float(m.x))

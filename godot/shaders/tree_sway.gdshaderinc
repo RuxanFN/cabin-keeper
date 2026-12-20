@@ -7,7 +7,7 @@ float h1(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 
 vec3 tree_sway(vec3 v, mat4 model, float time, float tall) {
 	vec2 w = ck_wind.xz;
-	float ws = length(w);
+	float ws = length(w) * smoothstep(0.7, 1.0, normalize(model[1].xyz).y);   // a felled pine no longer sways
 	if (ws <= 0.01) {
 		return v;
 	}
@@ -17,6 +17,6 @@ vec3 tree_sway(vec3 v, mat4 model, float time, float tall) {
 	float r = length(v.xz);
 	float y = clamp(v.y / tall, 0.0, 1.0);
 	float sway = (0.6 + 0.4 * sin(time * (0.9 + a * 0.5) + a * 40.0)) * min(ws, 6.0) * 0.022 + sin(time * 2.3 + b * 30.0 + r) * 0.004 * min(ws, 6.0);
-	vec3 lean = inverse(mat3(model)) * vec3(w.x / ws, 0.0, w.y / ws);
+	vec3 lean = inverse(mat3(model)) * vec3(w.x / length(w), 0.0, w.y / length(w));
 	return v + lean * sway * y * y * tall;
 }

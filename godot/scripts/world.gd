@@ -39,6 +39,9 @@ var _built := {}               ## path -> the instanced zone, waiting to be adde
 var _tasks := {}               ## path -> WorkerThreadPool task instancing it
 var _pieces: Array = []        ## [parent, child] still to add back to the town, a few a frame
 var _town_in: Node3D = null    ## the town while its pieces go in (hidden)
+var _road_pieces: Array = []   ## the same for the road, fed before the town's
+var _road_in: Node3D = null    ## the road while its pieces go in; `road` once it is whole
+var _fed_total := {}           ## pieces at the start of each zone's feed, for load_progress
 var _resident: Node3D = null   ## the town once all its pieces are in: hidden, or shown as `town`
 var keep_town := false         ## tools/qa_town.gd: never hidden, though the car stays by the inn
 var _prefetched := false   ## the town was asked for, by the inn
@@ -103,7 +106,7 @@ func _exit_tree() -> void:
 
 ## Ask for a zone on a worker thread; _process adds it when it is ready.
 func _stream(p: String) -> void:
-	if _pending.has(p) or (p == ROAD and road) or (p == TOWN and (_town_in or _resident)):
+	if _pending.has(p) or (p == ROAD and (road or _road_in)) or (p == TOWN and (_town_in or _resident)):
 		return
 	_pending[p] = "loading"
 	ResourceLoader.load_threaded_request(p, "PackedScene", true)
@@ -124,6 +127,11 @@ func _instance_on_thread(p: String, packed: PackedScene) -> void:
 			n.prebuilt = true
 	if SOLID.misses:
 		print("world: %d collider shapes so far were not in data/colliders.res and were read back from the GPU (a stall): rebake it (static_collision.gd)" % SOLID.misses)
+	if p == ROAD:   # the same for the road: adding it whole was a 370 ms frame under the loading screen
+		z.set("fed_later", true)
+		var road_pieces: Array = []
+		_split(z, road_pieces)
+		z.set_meta("pieces", road_pieces)
 	if p == TOWN:   # added a few pieces a frame (_feed): the whole street at once was a 140 ms hitch
 		var pieces: Array = []
 		_split(z, pieces)
@@ -146,12 +154,23 @@ func _split(node: Node, out: Array) -> void:
 ## Add detached pieces back (to the hidden town) until this frame's budget is spent.
 func _feed() -> void:
 	var t0 := Time.get_ticks_usec()
-	while not _pieces.is_empty() and Time.get_ticks_usec() - t0 < FEED_US:
-		var pc: Array = _pieces.pop_front()
+	var for_road := not _road_pieces.is_empty()
+	var q: Array = _road_pieces if for_road else _pieces
+	while not q.is_empty() and Time.get_ticks_usec() - t0 < FEED_US:
+		var pc: Array = q.pop_front()
 		for b in pc[1].find_children("*", "StaticBody3D", true, false) + ([pc[1]] if pc[1] is StaticBody3D else []):
 			b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE   # in physics now, though the town's scripts are off: they never move
 		pc[0].add_child(pc[1])
 		pc[1].owner = pc[2]
+	if for_road:
+		if _road_pieces.is_empty():
+			road = _road_in
+			_road_in = null
+			road.finish_zone()
+			road.process_mode = Node.PROCESS_MODE_INHERIT
+			# no _fade_in: it is under the loading screen, and turning 2,800 meshes see-through drew 300 ms frames
+			print("world: the road is all in at %.1f s" % (Time.get_ticks_msec() / 1000.0))
+		return
 	if _pieces.is_empty():
 		for b in _town_in.find_children("*", "StaticBody3D", true, false):   # the ones scripts made in _ready too: joining when the town shows was a 30 ms physics frame
 			b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
@@ -182,6 +201,25 @@ func _reveal_step() -> void:
 			r[0].visible = true
 			_fade_in(r[0])
 			n += r[1]
+
+
+## How far settled() has got, 0..1, for the loading screen's lights: the road fed in, the town loaded and fed in, then its
+## snow read and its townsfolk warmed.
+func load_progress() -> float:
+	var p := 0.0
+	if road:
+		p += 0.3
+	elif _road_in:
+		p += 0.3 * (1.0 - _road_pieces.size() / float(_fed_total[ROAD]))
+	if _resident:
+		p += 0.5
+	elif _town_in:
+		p += 0.1 + 0.4 * (1.0 - _pieces.size() / float(_fed_total[TOWN]))
+	if _resident and (SnowTrails.inst == null or SnowTrails.inst.gathered()):
+		p += 0.1
+	if _resident and _resident.get_node("Life").warmed:
+		p += 0.1
+	return p
 
 
 ## The road is in, the town is loaded (hidden), its snow surfaces are read for the ground map and its townsfolk's bodies
@@ -222,11 +260,17 @@ func _add_zone(p: String, z: Node3D) -> void:
 		z.process_mode = Node.PROCESS_MODE_DISABLED
 		_town_in = z
 		_pieces = z.get_meta("pieces")
+		_fed_total[TOWN] = maxi(1, _pieces.size())
+	elif z.has_meta("pieces"):   # fed in pieces (_feed); `road` once it is whole
+		z.process_mode = Node.PROCESS_MODE_DISABLED
+		_road_in = z
+		_road_pieces = z.get_meta("pieces")
+		_fed_total[ROAD] = maxi(1, _road_pieces.size())
 	else:
 		road = z
 	var t0 := Time.get_ticks_usec()
 	add_child(z)
-	if p == ROAD and "--road" not in args:   # --road starts on it: nothing to fade
+	if p == ROAD and road and "--road" not in args:   # --road starts on it: nothing to fade (fed in pieces: faded once whole)
 		_fade_in(z)
 	_pending.erase(p)
 	print("world: %s streamed in at %.1f s (%.0f ms on the main thread)" % [z.name, Time.get_ticks_msec() / 1000.0, (Time.get_ticks_usec() - t0) / 1000.0])
@@ -276,7 +320,7 @@ func _process(_dt: float) -> void:
 	_last_us = now
 	if "--hour" in args:   # e.g. `-- --road --shots <dir> --hour 15`: the sky held at that hour (NightClock.sky_hour, 20 is 8 PM)
 		NightClock.hold = float(args[args.find("--hour") + 1])
-	if not _pieces.is_empty():
+	if not _road_pieces.is_empty() or not _pieces.is_empty():
 		_feed()
 	if not _reveal.is_empty():
 		_reveal_step()
@@ -290,15 +334,15 @@ func _process(_dt: float) -> void:
 			WorkerThreadPool.wait_for_task_completion(_tasks.get(p))
 			_tasks.erase(p)
 			_pending[p] = "ready"
-		elif _pending[p] == "ready":
+		elif _pending[p] == "ready" and (p == ROAD or road):   # the town goes where the whole road says
 			_add_zone(p, _built[p])
 			_built.erase(p)
 			break   # one zone a frame
-	if road:   # the town loads once, right away by the inn (under the loading screen); it shows past about half the road and hides back by the inn
-		if not _prefetched:
-			_prefetched = true
-			_stream(TOWN)
-		elif _resident:
+	if (road or _road_in) and not _prefetched:   # the town loads once, right away by the inn (under the loading screen)...
+		_prefetched = true
+		_stream(TOWN)
+	elif road:   # ...it shows past about half the road and hides back by the inn
+		if _resident:
 			var f: float = road.progress(car.global_position)
 			if _town_wanted() and town == null:
 				_show_town(true)
@@ -510,6 +554,14 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			var rg = await CheckTownLife.regulars(self, player)   # regulars near and far, a clock jump, the town streamed again
 			if not rg is String or rg != "":
 				_fail(rg if rg is String else "town life: the regulars check stopped on a script error")
+				return
+			var re: String = await CheckTownReact.run(town.get_node("Life"), player)   # the horn, kerbs, stepping aside, storms
+			if re != "":
+				_fail(re)
+				return
+			var ho: String = await CheckTownHold.run(town.get_node("Life"), player)   # the rod, the knitting, cups and shopping bags
+			if ho != "":
+				_fail(ho)
 				return
 			var cw = await CheckTownLife.crowd(self, player)   # the background crowd: size by hour, out of view, the cap
 			if not cw is String or cw != "":

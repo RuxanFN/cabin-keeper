@@ -8,7 +8,8 @@ extends CanvasLayer
 ## (building its own copy froze for 2 s). A scene without an `Inn` gets a plain night backdrop.
 ## The view stays live while the new scene is made: it is instanced and prepared (`prepare()`) on a worker thread, then
 ## built hidden, with its processing off, while the old one goes on (snow, smoke, the creep). A scene that has a `built`
-## signal spreads its build over frames (`LoadingScreen.step`), so the view and the lights keep moving. Then a still of
+## signal spreads its build over frames (`LoadingScreen.step`), so the view and the lights keep moving. Its road and town
+## (world.gd) load next, still behind the live view, only the world and the snow map running. Then a still of
 ## the view covers the swap and crossfades into the keeper's.
 ## The progress is a string of lights hung across the bottom right: a bulb lights for every tenth of the load. A keeper's
 ## tip sits bottom left, a new one every TIP_SECS.
@@ -21,7 +22,9 @@ const HOUR := 23.5            ## NightClock.hold: deep night, the moon up and th
 const DIP_OUT := 0.3          ## a quick dip from the old view...
 const DIP_IN := 0.5           ## ...up into the loading screen
 const ARRIVE := 0.8           ## the loading screen fades off the new scene
-const LOAD_PART := 0.6        ## the lights' share for the threaded load; the rest fills as the new scene builds
+const LOAD_PART := 0.45       ## the lights' share for the threaded load...
+const BUILD_END := 0.7        ## ...then the new scene's build up to here...
+const WORLD_END := 0.92       ## ...then the road and the town loading, still behind the live view; the swap and the settle fill the rest
 const SETTLE_MAX := 2.0       ## seconds to wait at most for the new scene's frames to come smoothly
 const WORLD_MAX := 30.0       ## seconds to wait at most for the world's road and town to load (world.gd settled)
 const MIN_SHOW := 2.4         ## seconds the screen stays up at least, so it never flashes past
@@ -86,6 +89,7 @@ var _next: Node              ## the new scene while it builds, hidden
 var _next_cam: Camera3D      ## the camera the new scene made current while building (the keeper's)
 var _hidden: Array[CanvasLayer] = []   ## the new scene's HUD layers, hidden until it is shown
 var _shown := 0.0             ## progress the lights show, 0..1; never ahead of the real load
+var _goal := 0.0              ## past the build: how far the swap and the settle have got
 var _up := 0.0                ## real seconds the screen has been up
 var _tip_t := 0.0
 var _t := 0.0
@@ -136,7 +140,7 @@ func _process(dt: float) -> void:
 	_up += real_dt
 	_t += real_dt
 	if _building:
-		_shown = move_toward(_shown, LOAD_PART + (1.0 - LOAD_PART) * build_progress, real_dt * FILL_RATE)
+		_shown = move_toward(_shown, maxf(_goal, LOAD_PART + (BUILD_END - LOAD_PART) * build_progress), real_dt * FILL_RATE)
 		_tick_ui(real_dt)
 		_keep_hidden()
 	if _cam:
@@ -193,6 +197,8 @@ func _leave(packed: PackedScene) -> void:
 	if _cam == null:   # no live view (no inn to look at, or the load failed): a plain dark cover
 		await _tween(_fade, "color:a", 1.0, DIP_OUT)
 	_quiet_old(old)
+	var catch_up := Engine.max_physics_steps_per_frame
+	Engine.max_physics_steps_per_frame = 1   # a slow frame must not buy eight physics steps for the next one (nothing plays under here)
 	_building = true
 	active = true
 	build_progress = 0.0
@@ -222,44 +228,59 @@ func _leave(packed: PackedScene) -> void:
 	build_progress = 1.0
 	get_tree().node_added.disconnect(_keep_static)
 	_keep_hidden()
+	# The road and the town load (world.gd) with the live view still up, not under the still (it sat frozen there for 8 s)
+	# and not on the drive. Only the world and the yard's snow map run for it; the rest of the new scene stays still.
+	var world := _next.get_node_or_null("World")
+	var running := [world, SnowTrails.inst].filter(func(n): return n != null and _next.is_ancestor_of(n))
+	for n in running:
+		n.process_mode = Node.PROCESS_MODE_ALWAYS
+	var w_wait := 0.0
+	while world and world.has_method("settled") and not world.settled() and w_wait < WORLD_MAX:
+		var t1 := Time.get_ticks_usec()
+		await get_tree().process_frame
+		w_wait += (Time.get_ticks_usec() - t1) / 1000000.0
+		_goal = maxf(_goal, lerpf(BUILD_END, WORLD_END, world.load_progress()))
+	for n in running:
+		if is_instance_valid(n):
+			n.process_mode = Node.PROCESS_MODE_INHERIT
+	if SnowTrails.inst:
+		SnowTrails.inst.rush = false   # (world.gd settled set it)
+	if world:
+		print("loading: the world settled in %.1f s (%s)" % [w_wait, "ok" if w_wait < WORLD_MAX else "gave up waiting"])
+	_goal = WORLD_END
+	_keep_hidden()
 	# The swap. The new inn's first frames are heavy (first draw, every system's first tick), so a still of the loading view
 	# covers them, the lights still moving on it. Running on live from this camera drew the whole inn at about 10 fps.
-	while _shown < 1.0:
+	while _shown < WORLD_END:
 		await get_tree().process_frame
 	if _ui and _cam and DisplayServer.get_name() != "headless":   # (headless has no picture)
+		_ui.visible = false   # the still is the view alone: with the words in it, the live tip drew over an old one
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		_ui.visible = true
 		_still = TextureRect.new()
-		_still.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+		_still.texture = ImageTexture.create_from_image(img)
 		_still.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_still.stretch_mode = TextureRect.STRETCH_SCALE
 		_still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_still.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_still)
 		move_child(_still, 0)
-	var catch_up := Engine.max_physics_steps_per_frame
-	Engine.max_physics_steps_per_frame = 1   # a slow frame must not buy eight physics steps for the next one
 	if _cam:
 		_cam.queue_free()
 		_cam = null
 	NightClock.hold = -1.0
 	if is_instance_valid(old) and old != _next:
 		await _clear(old)   # its WorldEnvironment leaves, the new scene's takes over
+	_goal = 0.95
 	if is_instance_valid(_next_cam):
 		_next_cam.make_current()
 	await _reveal()
+	_goal = 0.98
 	_next.process_mode = Node.PROCESS_MODE_INHERIT
 	for l in _hidden:
 		if is_instance_valid(l):
 			l.visible = true
-	var world := _next.get_node_or_null("World")
-	var w_wait := 0.0
-	while world and world.has_method("settled") and not world.settled() and w_wait < WORLD_MAX:   # the road and the town load (world.gd) under the still, not on the drive
-		var t1 := Time.get_ticks_usec()
-		await get_tree().process_frame
-		w_wait += (Time.get_ticks_usec() - t1) / 1000000.0
-	if SnowTrails.inst:
-		SnowTrails.inst.rush = false   # (world.gd settled set it)
-	if world:
-		print("loading: the world settled in %.1f s (%s)" % [w_wait, "ok" if w_wait < WORLD_MAX else "gave up waiting"])
 	var waited := 0.0
 	var smooth := 0
 	while smooth < 3 and waited < SETTLE_MAX:   # shaders compile over the first frames
@@ -268,6 +289,9 @@ func _leave(packed: PackedScene) -> void:
 		var dt := (Time.get_ticks_usec() - t0) / 1000000.0
 		waited += dt
 		smooth = smooth + 1 if dt < 0.05 else 0
+	_goal = 1.0
+	while _shown < 1.0:   # the last bulb lights only once the game is really ready
+		await get_tree().process_frame
 	Engine.max_physics_steps_per_frame = catch_up
 	_building = false
 	var t := create_tween().set_ignore_time_scale(true).set_parallel()
@@ -324,6 +348,7 @@ func _reveal() -> void:
 	(_next as Node3D).visible = true
 	var per := maxi(1, ceili(hidden.size() / 40.0))
 	for i in hidden.size():
+		_goal = lerpf(0.95, 0.98, float(i) / hidden.size())
 		hidden[i].visible = true
 		if i % per == per - 1:
 			await get_tree().process_frame

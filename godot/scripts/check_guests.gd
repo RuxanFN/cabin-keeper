@@ -36,6 +36,7 @@ func _guest(gs: Guests, seat: int, carry) -> Guest:
 	d.look.h = 1.0
 	d.look.w = 1.0
 	d.look.backpack = false
+	d.look.erase("tripo")   # this check moves the face; Tripo people's faces are painted on (_tripo checks those)
 	var g := gs.add_guest(d, seat)
 	g.avoid = null
 	g.needs = {"food": g.needs.food, "cocoa": {"t": 150.0, "max": 150.0, "done": false, "failed": false}}
@@ -53,7 +54,68 @@ func _until(gs: Guests, cond: Callable, secs: float) -> bool:
 	return true
 
 
+## Every Tripo person (assets/models/tripo/*.glb) builds as one, has all twelve joints (with the curling mittens), and its skin follows a
+## raised arm (TripoSkin).
+func _tripo(gs: Guests) -> String:
+	var n := 0
+	for f in DirAccess.get_files_at("res://assets/models/tripo"):
+		if not f.ends_with(".glb"):
+			continue
+		var g := Guest.new()
+		g.data = {"look": {"tripo": f.get_basename(), "coat": 0x3F5E4A}}
+		gs.add_child(g)
+		g.build()
+		var why := ""
+		var skin := g.person.find_children("*", "TripoSkin", true, false)
+		if not g.tripo or skin.is_empty() or (skin[0] as TripoSkin).pairs.size() != 12 or (skin[0] as TripoSkin).fingers.has(null):
+			why = "%s: not a skinned Tripo person" % f
+		elif g.hand_offs[0].y > -0.1 or g.hand_offs[0].x <= 0.0:
+			why = "%s: left mitten at %s, wanted below and outside the elbow" % [f, g.hand_offs[0]]
+		else:
+			var ts: TripoSkin = skin[0]
+			var sk := ts.skel
+			var eb := sk.find_bone("b_ElbowL")
+			ts._process(0.0)   # the copy itself; at run time it follows Guests by process priority
+			var b0 := sk.get_bone_global_pose(eb).origin
+			var j0 := g.person.to_local(g.elbows[0].global_position)
+			g.arms[0].rotation = Vector3(-1.2, 0, 0)
+			ts._process(1.0)   # a second passes: Guest.smooth_arms caps how fast an arm turns
+			var moved_b := sk.get_bone_global_pose(eb).origin - b0
+			var moved_j := g.person.to_local(g.elbows[0].global_position) - j0
+			if moved_j.length() < 0.1 or moved_b.distance_to(moved_j) > 0.04:
+				why = "%s: raising the arm moved the elbow joint %s but its bone %s" % [f, moved_j, moved_b]
+			if why == "":
+				why = _tripo_eyes(f, g, ts)
+		g.queue_free()
+		if why != "":
+			return why
+		n += 1
+	print("tripo people ok: ", n)
+	return ""
+
+
+## The Sparkle eyes: one per lid, open while the lids are open, hidden with the lash showing while they are shut.
+func _tripo_eyes(f: String, g: Guest, ts: TripoSkin) -> String:
+	for l: Dictionary in g.lids:
+		if not l.has("eye"):
+			return "%s: a lid with no Sparkle eye" % f
+	if g.lids.is_empty():
+		return ""
+	ts._blink_t = 99.0
+	ts._blink = 0.0
+	for shut in [1.0, 0.0]:
+		g.lid_want = shut
+		ts._lids(0.0)
+		for l: Dictionary in g.lids:
+			if (l.eye as Decal).visible == (shut > 0.5) or (l.lash as Decal).visible != (shut > 0.5):
+				return "%s: lids %s but eye shown %s, lash shown %s" % [f, shut, (l.eye as Decal).visible, (l.lash as Decal).visible]
+	return ""
+
+
 func _run(gs: Guests, player: Node3D) -> String:
+	var tw := _tripo(gs)
+	if tw != "":
+		return tw
 	if gs.available_seats() != [0, 1, 3]:
 		return "seats %s, wanted [0, 1, 3] with the cot and loft bought" % [gs.available_seats()]
 	var a := _guest(gs, 1, "suitcase")

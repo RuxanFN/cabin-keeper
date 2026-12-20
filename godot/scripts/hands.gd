@@ -7,7 +7,9 @@ extends Node
 ## `n.handsFree` an empty-handed slot (1.0 invItems / syncSel / selectSlot). Wheel or Q cycles, X puts it away, 1-9 pick.
 
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
+const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade, not the back of its head
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
+const LEFT_UP := 0.085   ## m up the axe's handle from the right mitten to the left one
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
@@ -27,6 +29,11 @@ const SEATS_FP := {
 	"wood": {"part": "SplitWood", "side": true},       # 1.0 SEATS_FP.firewood (the mesh is SplitWood, its nodes Split0-2)
 }
 
+## Kevin's own Tripo models (tripo_items.glb, build_tripo_items.py), used in place of the 1.0 ones of the same name.
+const OWN := ["Item_axe", "Item_lantern", "Item_shovel", "Item_journal", "Decor_catbed"]
+
+const LAMP_LAYER := 1 << 16   ## the lanterns render here: the light inside one skips it (`lamp_light`), or its own metal burns out white
+
 static var _roots := {}   ## items / extras glTF scenes, instanced once and cloned from
 ## Carried things other systems add (1.0 CARRIED): key -> {has: Callable() -> bool, build: Callable(hands) -> Node3D,
 ## name: String}. `build` returns the held model with its mitten arms already placed (use hands._make_arm etc.).
@@ -35,7 +42,8 @@ static var carried := {}
 var held_key := ""
 var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
-var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest
+var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest.
+                     ## felling.gd's sideways swing adds q (the axe's whole turn) left (0..1, the second hand on the handle) and glint (0..1)
 var held: Node3D = null
 var _layer: CanvasLayer
 var _hand: Node3D
@@ -52,6 +60,7 @@ var _last_inv: Array = []
 var _last_keeper := ""
 var _swap := 1.0
 var _grip := {}          ## the axe's arm: {arm, host, at, to_head, off, wrist, prev}
+var _axe_turn := AXE_TURN   ## how far the resting axe is turned in the fist (rad, eased to 0 for a swing)
 var _sway := Vector2.ZERO
 var _last_yaw := 0.0
 var _t := 0.0
@@ -69,6 +78,7 @@ func set_shown(on: bool) -> void:
 func _ready() -> void:
 	clone_item("", false)   # load both model files now, not on the first pick-up
 	clone_item("", true)
+	clone_item("Item_axe").free()
 	var layer := CanvasLayer.new()
 	_layer = layer
 	layer.layer = -2   # over the 3D world, under the film pass (-1) so grain and grade lie over the mittens too, and the HUD
@@ -185,9 +195,9 @@ static func _free_roots() -> void:
 
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
-	var file := "extras" if extras else "items"
+	var file := "tripo_items.glb" if name in OWN else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
-		var ps := load("res://assets/models/%s.gltf" % file) as PackedScene
+		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
 		if _roots[file] and _roots.size() == 1:   # never in the tree, so free them at quit or each one leaks its render instances
 			(Engine.get_main_loop() as SceneTree).root.tree_exiting.connect(_free_roots)
@@ -197,6 +207,9 @@ static func clone_item(name: String, extras := false) -> Node3D:
 		return null
 	var o := src.duplicate() as Node3D
 	o.transform = Transform3D.IDENTITY
+	if name == "Item_lantern":
+		for m in o.find_children("*", "MeshInstance3D", true, false):
+			m.layers = LAMP_LAYER
 	return o
 
 
@@ -441,11 +454,14 @@ func _follow_world(p: Node3D, out: bool) -> void:
 func _animate(key: String) -> void:
 	if key == "axe":   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
 		var pivot := held.get_node("pivot") as Node3D
+		_axe_turn = lerpf(_axe_turn, AXE_TURN if axe_pose.is_empty() else 0.0, 1.0 - exp(-14.0 * get_process_delta_time()))
+		(pivot.get_child(0) as Node3D).rotation.y = PI / 2.0 + _axe_turn
 		if axe_pose.is_empty():
 			_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
 		else:
-			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz))
+			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz), axe_pose.get("q"))
 			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z)
+			_glint(float(axe_pose.get("glint", 0.0)))
 			if not _grip.is_empty():
 				_grip["wrist"] = float(axe_pose.w)
 	elif key == "shovel":
@@ -583,7 +599,7 @@ func _build(key: String) -> Node3D:
 				return null
 			glow_lantern(l, 1.2)
 			l.scale = Vector3.ONE * 0.85
-			l.position = Vector3(-0.02, -0.14, 0.03)
+			l.position = Vector3(-0.02, -0.07, 0.03)   # held up, so its light is in view
 			l.rotation.y = 0.4
 			g.add_child(l)
 		_:
@@ -625,6 +641,9 @@ func _build_shovel(g: Node3D) -> bool:
 	if load_:
 		load_.name = "lump"
 		load_.visible = false
+		var bed := sh.find_child("ShovelLoad", true, false) as Node3D   # where the snow lies on this blade
+		if bed:
+			load_.transform = _rel(bed, sh)
 		sh.add_child(load_)
 	var at := func(v: Vector3) -> Vector3: return (P.call(v) as Vector3) + sh.position
 	var bar := q * Vector3.RIGHT
@@ -665,10 +684,20 @@ func _dress(g: Node3D, key: String) -> void:
 	if spec.get("to_head", false):   # a tool that swings keeps its hand on the grip and its forearm toward the shoulder
 		var at: Vector3 = spec.at
 		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": S.get("wrist", 0.0),
-			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}}
+			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}, "prev2": {}}
+		if key == "axe":   # the second hand, only on the handle for a felling swing
+			var second := _make_arm(spec, true)
+			second.visible = false
+			host.add_child(second)
+			_grip["arm2"] = second
 
 
-func glow_lantern(o: Node3D, k := 1.0) -> void:
+## The light that stands for a lantern's flame: it lights the world round it, not the lantern itself.
+static func lamp_light(l: OmniLight3D) -> void:
+	l.light_cull_mask &= ~LAMP_LAYER
+
+
+static func glow_lantern(o: Node3D, k := 1.0) -> void:
 	for m in o.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		for i in mi.mesh.get_surface_count():
@@ -678,10 +707,10 @@ func glow_lantern(o: Node3D, k := 1.0) -> void:
 			if mat.resource_name == "LanternGlass":
 				var gm := mat.duplicate() as StandardMaterial3D
 				gm.emission_enabled = true
-				gm.emission = Color("ffb45a")
-				gm.emission_energy_multiplier = 1.3 * k
+				gm.emission = Color("ff9a3c")
+				gm.emission_energy_multiplier = 0.55 * k
 				gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				gm.albedo_color.a = 0.82
+				gm.albedo_color = Color("ffc47a", 0.6)   # warm glass, thin enough for the flame to show through
 				mi.set_surface_override_material(i, gm)
 			elif mat.resource_name == "LanternFlame":
 				var fm := StandardMaterial3D.new()
@@ -954,13 +983,31 @@ static func _closest_on_tri(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> V
 # ---------------------------------------------------------------- poses (1.0 applyAxePose, turnAboutGrip, followGrip)
 
 ## Tip the axe about the hand's grip, so the fist stays put while the tool turns in it.
-func _pose_axe(pivot: Node3D, rx: float, rz := 0.0) -> void:
-	pivot.quaternion = Quaternion(Basis.from_euler(Vector3(rx, 0, rz), EULER_ORDER_XYZ))
+func _pose_axe(pivot: Node3D, rx: float, rz := 0.0, q = null) -> void:
+	pivot.quaternion = q if q != null else Quaternion(Basis.from_euler(Vector3(rx, 0, rz), EULER_ORDER_XYZ))
 	if _grip.is_empty():
 		return
 	if not _grip.has("base"):
 		_grip["base"] = Quaternion(Vector3.RIGHT, 0.35) * (_grip.at as Vector3)
 	pivot.position = (_grip.base as Vector3) - pivot.quaternion * (_grip.at as Vector3)
+
+
+## The ground edge of the axe catches the light, 0..1 (a felling swing drawn right back).
+func _glint(k: float) -> void:
+	if not held.has_meta("edge"):
+		var edge: StandardMaterial3D = null
+		for mi in held.find_children("AxeHead*", "MeshInstance3D", true, false):
+			for i in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(i) as StandardMaterial3D
+				if m and m.resource_name == "Edge":
+					edge = m.duplicate()
+					edge.emission_enabled = true
+					edge.emission = Color(1.0, 0.86, 0.6)
+					mi.set_surface_override_material(i, edge)
+		held.set_meta("edge", edge)
+	var e: StandardMaterial3D = held.get_meta("edge")
+	if e:
+		e.emission_energy_multiplier = k * 3.0
 
 
 ## Same spot on the handle, forearm back to the shoulder, whatever the tool is doing.
@@ -974,3 +1021,15 @@ func _follow_grip() -> void:
 	var q := Quaternion(_grip_frame(_grip.to_head, sh, _grip.wrist, _grip.prev))
 	arm.quaternion = q
 	arm.position = q * (_grip.off as Vector3) + (_grip.at as Vector3)
+	var second: Node3D = _grip.get("arm2")
+	if second == null:
+		return
+	var k: float = axe_pose.get("left", 0.0)   # the left mitten comes up onto the handle above the right one
+	second.visible = k > 0.02
+	if not second.visible:
+		return
+	var at2: Vector3 = _grip.at + (_grip.to_head as Vector3).normalized() * LEFT_UP
+	var sh2: Vector3 = host.global_transform.affine_inverse() * (_look * Vector3(-0.16, -0.42, 0.06)) - at2
+	var q2 := Quaternion(_grip_frame(_grip.to_head, sh2, 0.75, _grip.prev2))
+	second.basis = Basis(q2) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
+	second.position = at2 + q2 * (_grip.off as Vector3) * Vector3(-1, 1, 1) + sh2.normalized() * (1.0 - k) * 0.35

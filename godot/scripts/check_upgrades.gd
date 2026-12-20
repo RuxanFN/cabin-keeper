@@ -44,7 +44,7 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	var fire: Fire = inn.get_node("Fire")
 	var cook: Cooking = inn.get_node("Cooking")
 	var chops0 := Chopping.chops_needed()
-	var hp0 := Chopping.tree_hp()
+	var hp0 := Felling.tree_hp()
 	var slots0 := cook.carry_slots()
 	var recipes0 := Recipes.unlocked_recipes().size()
 	var burn0 := _burn(fire, n)
@@ -76,8 +76,8 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 	if int(g.coins) != 5000 - PRICE_SUM:
 		return "buying all left %d coins" % g.coins
 	# the numbers
-	if Chopping.chops_needed() != chops0 - 1 or Chopping.tree_hp() != hp0 - 1:
-		return "the sharp axe left %d swings per log and %d per tree" % [Chopping.chops_needed(), Chopping.tree_hp()]
+	if Chopping.chops_needed() != chops0 - 1 or Felling.tree_hp() != hp0 - 1:
+		return "the sharp axe left %d swings per log and %d per tree" % [Chopping.chops_needed(), Felling.tree_hp()]
 	if cook.carry_slots() != slots0 + 2:
 		return "the rucksacks carry %d, not %d" % [cook.carry_slots(), slots0 + 2]
 	if Recipes.unlocked_recipes().size() != recipes0 + 4 or g.recipe != "fishstew":

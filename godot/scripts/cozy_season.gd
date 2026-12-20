@@ -23,16 +23,22 @@ static func drop_x(v: float) -> float:
 
 
 func draw_season(dt: float, S: Dictionary, col: Color, season_n: int, pos: float, t: float, ings: Array = []) -> void:
-	if not ensure_base("season" + col.to_html()):
+	if not ensure_base("season%s%d" % [col.to_html(), rich]):
 		_paint_base(col, false)
 		rect(int(BX) - 4, BY - 3, int(BW) + 8, 15, P.ink)   # the scale: a wooden bar, bland grey-blue, green, salty red
 		rect(int(BX) - 3, BY - 2, int(BW) + 6, 13, P.wood)
 		rect(int(BX) - 3, BY - 2, int(BW) + 6, 1, P.wood3)
 		for i in int(BW):
 			var v := i / BW
-			var c: Color = Color("8a96a8") if v < 0.3 else (P.red if v > 0.85 else P.moss)
 			for y in range(BY, BY + 8):
-				px(int(BX) + i, y, c.lightened(0.15) if y == BY else (c.darkened(0.2) if y == BY + 7 else c))
+				var x := int(BX) + i
+				var d := dith(x, y)   # bland melts into fine, fine into salty, dithered as pixel art blends
+				var c: Color = Color("8a96a8") if v < 0.24 + d * 0.12 else (P.red if v > 0.8 + d * 0.1 else P.moss)
+				var s := 0.18 if y <= BY + 1 else (-0.22 if y >= BY + 6 else (0.06 - (y - BY) * 0.03))   # a rounded, lit bar
+				px(x, y, c.lightened(s) if s > 0.0 else c.darkened(-s))
+		for k in range(1, 8):   # notches, like a ruler
+			var tx := int(BX + k * BW / 8.0)
+			rect(tx, BY + 5, 1, 3 if k % 2 else 2, Color(P.ink, 0.55))
 		for k in 2:   # the badges' wooden coins
 			ell(206, 60 + k * 30, 12, 12, P.ink)
 			dome(206, 59 + k * 30, 10.5, 10.5, [P.bark, P.wood, P.wood2, P.wood3])
@@ -49,6 +55,7 @@ func draw_season(dt: float, S: Dictionary, col: Color, season_n: int, pos: float
 			var ang := sw * (1.4 - i * 0.3) + i * 2.1 + k * 0.16
 			var rr := 12.0 + i * 15.0 + k * 0.6
 			px(int(CX + cos(ang) * rr * 1.45), int(CY + 2 + sin(ang) * rr), lite)
+	_eyes(sw, t)
 	var solid := []   # the dish's pieces, floating as on the stir pad
 	for k in (ings if not ings.is_empty() else DEFAULT_INGS):
 		if FOOD.has(k):

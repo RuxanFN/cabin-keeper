@@ -159,6 +159,11 @@ const SHOP_VIEWS := {   # name -> [shop node, eye, look-at], in the shop's own s
 	"gas_in2": ["Gas", Vector3(-0.2, 1.65, -0.8), Vector3(1.0, 1.2, -5.1)],
 	"gas_in3": ["Gas", Vector3(2.0, 1.65, -4.1), Vector3(-3.0, 1.2, -1.8)],
 	"gas_in4": ["Gas", Vector3(-3.4, 1.65, -3.9), Vector3(1.5, 1.2, -1.2)],
+	"garage_front": ["Gas", Vector3(-7.7, 1.8, 6.5), Vector3(-7.7, 1.4, -3.0)],   # the mechanic's bay, its door held up for these (garage.gd)
+	"garage_in": ["Gas", Vector3(-9.2, 1.9, -0.7), Vector3(-5.4, 1.1, -5.4)],
+	"garage_bench": ["Gas", Vector3(-6.6, 1.7, -3.2), Vector3(-4.4, 1.2, -5.2)],
+	"garage_back": ["Gas", Vector3(-6.0, 1.8, -1.2), Vector3(-8.6, 1.2, -6.6)],
+	"garage_out": ["Gas", Vector3(-5.2, 1.9, -6.0), Vector3(-8.6, 1.5, 0.0)],
 	"gas_door": ["Gas", Vector3(0.4, 1.65, 3.6), Vector3(0.0, 1.3, -2.0)],
 	"gas_wall": ["Gas", Vector3(-0.5, 1.65, -2.2), Vector3(3.9, 1.9, -4.4)],   # the side walls' cream finish, the wainscot
 	"gas_wall2": ["Gas", Vector3(0.5, 1.65, -2.2), Vector3(-3.9, 1.9, -4.4)],
@@ -311,6 +316,14 @@ func run() -> void:
 			var shop: Node3D = w.town.find_child(SHOP_VIEWS[k][0], true, false)
 			if shop == null:
 				continue
+			if k.begins_with("garage") and not shop.garage.qa_open:   # the wagon parked inside, and Dell there
+				shop.garage.qa_open = true
+				var wagon := get_tree().get_first_node_in_group("player_car") as VehicleBody3D
+				var spot: Node3D = shop.garage._spot
+				wagon.global_transform = Transform3D(spot.global_basis.orthonormalized(), spot.global_position + Vector3.UP * 0.5)
+				wagon.linear_velocity = Vector3.ZERO
+				(get_tree().get_first_node_in_group("player") as Node3D).global_position = shop.to_global(Vector3(-5.0, 0.6, -1.0))
+				await get_tree().create_timer(4.0).timeout
 			cam.look_at_from_position(shop.to_global(SHOP_VIEWS[k][1]), shop.to_global(SHOP_VIEWS[k][2]), Vector3.UP)
 			for i in 30:
 				await get_tree().process_frame
@@ -465,7 +478,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 		if OS.get_environment(ONLY_ENV) != "" and not (kind in OS.get_environment(ONLY_ENV).split(",")):
 			continue
 		var at := life.to_world(kind + "_clerk")
-		var front := life.to_world(kind + ("_door_out" if kind == "gas" else "_counter"))
+		var front := life.to_world(kind + ("_door_out" if kind in ["gas", "garage"] else "_counter"))
 		keeper.global_position = life.to_world(kind + "_door_out") + Vector3(0, 0.3, 0)
 		for _k in 20:
 			await get_tree().physics_frame
@@ -481,7 +494,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 			get_viewport().get_texture().get_image().save_png(p)
 			print("QA TOWN saved ", p)
 	for kind in TownFolk.CLERKS:   # each shop's door sign, Open at 5 PM; the bakery's Closed after midnight too
-		if kind == "gas" or (OS.get_environment(ONLY_ENV) != "" and not (kind in OS.get_environment(ONLY_ENV).split(","))):
+		if kind in ["gas", "garage"] or (OS.get_environment(ONLY_ENV) != "" and not (kind in OS.get_environment(ONLY_ENV).split(","))):
 			continue
 		var door := life.to_world(kind + "_door_out")
 		var inn := life.to_world(kind + "_door_in")
@@ -496,6 +509,9 @@ func _life_views(w: World, cam: Camera3D) -> void:
 			get_viewport().get_texture().get_image().save_png(p)
 			print("QA TOWN saved ", p)
 	await _regular_views(w, cam, life, keeper)
+	await _street_views(cam, life, keeper)
+	await _react_views(cam, life, keeper)
+	await _hold_views(cam, life, keeper)
 	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
 
@@ -546,6 +562,165 @@ func _regular_views(w: World, cam: Camera3D, life: TownLife, keeper: Node3D) -> 
 		var p := "%s/square_%d.png" % [dir, int(h * 10)]
 		get_viewport().get_texture().get_image().save_png(p)
 		print("QA TOWN saved ", p)
+
+
+## Town people noticing the car (town_react.gd), at the first crossing: the horn (look, flinch, wave), waiting at the kerb,
+## stepping aside, and walking in a storm.
+func _react_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("react" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	var c := life.crowd
+	var nav: TownNav = life._nav()
+	var a := nav.to_global(nav.crossings[0][0])
+	var b := nav.to_global(nav.crossings[0][1])
+	var over := (b - a).normalized()
+	var along := Vector3(-over.z, 0, over.x).normalized()
+	NightClock.hold = 16.0
+	c.enable(false)
+	keeper.global_position = a - over * 16.0 + Vector3(0, 0.3, 0)
+	CheckTownReact._car(life, a + along * 300.0, Vector3.ZERO)
+	var three: Array[Guest] = []
+	for i in 3:
+		three.append(CheckTownReact._walker(life, life.to_global(life.on_walk(life.to_local(a + along * (i - 1.0) * 1.3))), "linger"))
+		c._st[three[i]].spot.yaw = atan2(over.x, over.z) - life.global_rotation.y
+	for _k in 60:
+		await get_tree().physics_frame
+	life.honked(a + along * 9.0)
+	for i in 3:
+		var s: Dictionary = c._st[three[i]].idle
+		s.eye_d = 0.02
+		s.word = ["", "Oh!", ""][i]
+		s.flinch = TownIdle.FLINCH if i == 1 else 0.0
+		s.wave = TownIdle.WAVE if i == 2 else 0.0
+	for k in 60:
+		await get_tree().physics_frame
+		if k == 15 or k == 50:
+			await _react_shot(cam, a + over * 3.6 + Vector3(0, 1.5, 0), a + Vector3(0, 0.9, 0), "react_horn_%d" % k)
+	for w in three:
+		c._free(w, "qa")
+	var w := CheckTownReact._walker(life, a, "walk")
+	w.path = [w.position, life.to_local(b)]
+	w.walk = null
+	CheckTownReact._car(life, (a + b) * 0.5 - along * 24.0, along * 8.0)
+	for _k in 90:
+		await get_tree().physics_frame
+	await _react_shot(cam, a + along * 2.6 + over * 1.0 + Vector3(0, 1.4, 0), a + Vector3(0, 0.9, 0), "react_kerb")
+	c._free(w, "qa")
+	w = CheckTownReact._walker(life, (a + b) * 0.5, "linger")
+	CheckTownReact._car(life, (a + b) * 0.5 - along * 18.0, along * 8.0)
+	for _k in 30:
+		await get_tree().physics_frame
+	await _react_shot(cam, w.global_position + along * 2.8 + Vector3(0, 1.4, 0), w.global_position + Vector3(0, 0.8, 0), "react_dodge")
+	c._free(w, "qa")
+	life.react.car.free()
+	life.react.car = null
+	var was = GameState.n.get("event", "")
+	GameState.n.event = "blizzard"
+	w = CheckTownReact._walker(life, life.to_world("grocery_door_out"), "walk")
+	c._walk(w, TownPlaces.PLACES["square"].pos)
+	for _k in 150:
+		await get_tree().physics_frame
+	await _react_shot(cam, w.global_position + w.global_basis.x.normalized() * 2.4 + Vector3(0, 1.2, 0), w.global_position + Vector3(0, 0.9, 0), "react_storm")
+	c._free(w, "qa")
+	GameState.n.event = was
+	c.enable(true)
+
+
+## What people hold (town_hold.gd), each from both sides and from in front: at rest and mid sip, lift or look up
+## (hold_<who>_<left|right|front>_<rest|beat>.png), the cup and the shopping bag on the move too.
+func _hold_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("hold" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	var c := life.crowd
+	c.enable(false)
+	for v in [["elias", 17.0], ["hazel", 17.0], ["mara", 20.4], ["pip", 22.8], ["bram", 25.3], ["mara", 20.56], ["bag", 16.0], ["bagstand", 16.0]]:
+		var b: Guest
+		var s: Dictionary
+		cam.look_at_from_position(keeper.global_position + Vector3(0, 60, 0.1), keeper.global_position + Vector3(0, 120, 0), Vector3.UP)   # away while they spawn
+		if String(v[0]).begins_with("bag"):
+			NightClock.hold = v[1]
+			var at := life.to_world("grocery_door_out")
+			keeper.global_position = at + Vector3(0, 0.3, 9)
+			b = CheckTownReact._walker(life, at, "linger")
+			s = c._st[b].idle
+			TownHold.give(b, s, "bag")
+			if v[0] == "bag":
+				c._st[b].phase = "walk"
+				c._walk(b, TownPlaces.PLACES["post_door_out"].pos)
+			for _k in 150:
+				await get_tree().physics_frame
+		else:
+			b = await CheckTownHold.body(life, keeper, v[0], v[1])
+			if b == null:
+				print("QA TOWN no body for ", v[0])
+				continue
+			s = life._st[v[0]].idle
+		keeper.global_position += Vector3(0, 0, 4)
+		var name: String = v[0] if v[1] != 20.56 else "marawalk"
+		for when in ["rest", "beat"]:
+			for side in [["left", 1.25, 0.35], ["right", -1.25, 0.35], ["front", 0.3, 1.4], ["top", 0.1, 0.75]]:
+				s.eye_t = 0.0
+				s.glance = -1.0
+				s.cd = 9.0
+				s.beat = 99.0
+				s.beat_t = TownHold.BEAT.get(s.hold, 0.0) * 0.45 if when == "beat" else -1.0
+				for _k in 25:
+					if when == "beat":
+						s.beat_t = TownHold.BEAT.get(s.hold, 0.0) * 0.45
+					await get_tree().physics_frame
+				var mid := b.global_position + Vector3(0, 1.0 + b.torso.position.y, 0)
+				await _react_shot(cam, mid + b.global_basis.x.normalized() * side[1] + b.global_basis.z.normalized() * side[2] + Vector3(0, 0.9 if side[0] == "top" else 0.25, 0),
+					mid + b.global_basis.z.normalized() * 0.15, "hold_%s_%s_%s" % [name, side[0], when])
+			if v[0] == "hazel":   # the lap: the scarf and the yarn lying on it
+				var lap := b.global_transform * Vector3(0, 0.78 + b.torso.position.y, 0.28)
+				for i in 2:
+					await _react_shot(cam, lap + b.global_basis.x * (0.62 if i else -0.62) + Vector3(0, 0.1, 0), lap, "hold_hazel_lap%d_%s" % [i, when])
+			if v[0] == "elias":   # the line down to the float, from out over the water
+				await _react_shot(cam, b.global_transform * Vector3(0.9, 0.3, 2.0), b.global_transform * Vector3(-0.17, -0.2, 0.9), "hold_elias_line_%s" % when)
+			if v[0] == "elias" and when == "beat":   # turned to talk
+				life.talking = "elias"
+				keeper.global_position = b.global_transform * Vector3(0.9, 0.1, -1.0)
+				for _k in 90:
+					await get_tree().physics_frame
+				await _react_shot(cam, b.global_transform * Vector3(0.5, 1.5, 1.7), b.global_transform * Vector3(0, 1.1, 0), "hold_elias_talk")
+				await _react_shot(cam, b.global_transform * Vector3(-1.5, 1.4, 0.6), b.global_transform * Vector3(0, 1.1, 0), "hold_elias_talkside")
+				life.talking = ""
+			if s.hold == "bag":
+				break
+		if String(v[0]).begins_with("bag"):
+			c._free(b, "qa")
+	c.enable(true)
+
+
+func _react_shot(cam: Camera3D, from: Vector3, to: Vector3, file: String) -> void:
+	cam.look_at_from_position(from, to, Vector3.UP)
+	for _i in 2:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, file])
+	print("QA TOWN saved ", file)
+
+
+## The crowd on the move (2026-12-13, sidewalks and steering): at 4 PM with the keeper on Main Street, a high look down
+## on the street by the grocery, the post office and the square, every 12 s for a minute (street_<where>_<n>.png):
+## people on the sidewalks, crossing at crossings, apart from each other.
+func _street_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("street" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	NightClock.hold = 16.0
+	for where in ["grocery_door_out", "post_door_out", "square"]:
+		var at := life.to_world(where)
+		keeper.global_position = at + Vector3(0, 0.3, 30)
+		cam.look_at_from_position(at + Vector3(0, 60, 0.1), at + Vector3(0, 120, 0), Vector3.UP)
+		for _k in Engine.physics_ticks_per_second * 30:
+			await get_tree().physics_frame
+		for n in 5:
+			cam.look_at_from_position(at + Vector3(5, 7, 9), at + Vector3(0, 0.5, 1), Vector3.UP)
+			for _k in Engine.physics_ticks_per_second * 12:
+				await get_tree().physics_frame
+			var p := "%s/street_%s_%d.png" % [dir, where.get_slice("_", 0), n]
+			get_viewport().get_texture().get_image().save_png(p)
+			print("QA TOWN saved ", p)
 
 
 ## Town life PR 5: the square's crowd at 4 PM, 9 PM and 1 AM, walkers and the dog walker close up, then a body stood on

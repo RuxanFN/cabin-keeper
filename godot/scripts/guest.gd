@@ -8,6 +8,7 @@ extends Node3D
 ## API for the cooking and cocoa PRs: `receive(kind, dish)` (see below). Everything else is driven by Guests.
 
 const D := preload("res://data/guests_data.gd")
+const TF := preload("res://data/tripo_faces.gd")
 const PEOPLE := preload("res://assets/models/people.gltf")   ## kept loaded: a `load` once nothing held it read it from disk again
 const HAND_OFF := Vector3(0, -0.255, 0.05)
 const APPROACH_S := 14.0                      ## guests set off this early so they knock on time
@@ -116,9 +117,28 @@ var elbows: Array = []
 var legs: Array = []
 var knees: Array = []
 var mouth: MeshInstance3D = null
+var face_mat: StandardMaterial3D = null   ## a Tripo body's own material copy: its detail layer paints the lids and hides the smile
+var face_masks: Array = []   ## its detail masks, open and shut: both the lids mask now (the painted eyes stay covered; the Sparkle decals are the eyes)
+var lid_want := 0.0   ## how shut the mood or sleep wants a Tripo face's lids this frame (Faces._lids; TripoSkin applies)
+var lids: Array = []   ## a Tripo face's eyelids (its eyes are painted on): [{o, y0, h}], shut by Faces
 var smile: Array = []
 var jaw: Node3D = null     ## the nutcracker's wooden jaw (NutJaw): it talks and eats instead of the plain mouth
 var jaw_y := 0.0
+var tripo := false          ## built from a Tripo model (assets/models/tripo/<key>.glb): one skinned mesh, TripoSkin moves it
+var arm_hang := 0.07   ## the arms' outward tilt at a stand (a Tripo body measures its own: TripoSkin.arm_hang)
+var mouth_off := Vector3(0, -0.075, 0.15)   ## the mouth in the head's space (a Tripo head is measured: TripoSkin.body)
+var skin: TripoSkin = null
+var _sw := [0.0, 0.0]
+var _ep := [Vector3.ZERO, Vector3.ZERO]   ## each elbow where it was last (shoulder space), so a swivel follows on from it
+var _ep_ms := [0, 0]
+var _aq := [null, null]   ## each upper arm's turn last frame (smooth_arms)   ## each arm's current turn about its shoulder-to-hand line (_swivel), eased frame to frame
+var hand_offs := [HAND_OFF, HAND_OFF]   ## where each mitten is from its elbow (a Tripo model's own HandL/HandR)
+var hip_y := 0.64             ## the leg joints' height standing, thigh and shin lengths: people.gltf's, or a Tripo model's own
+var thigh := 0.3
+var shin := 0.33
+const PIPE_SMOKERS := ["fisherman", "detective"]   ## a sculpted pipe in the mouth: TripoSkin puts it on a surface of its own, hidden while they eat
+const FRONT_SPOON := ["santa"]   ## a beard as wide as the shoulders: the spoon hand comes up in front of it, not beside the face
+var mouth_guard := 0.0   ## how far a face cage stands in front of the mouth (the bowl's rim stops there)
 var lap_fwd := 0.0          ## how far a costume's long skirt pushes the hands resting in the lap forward (visitors.gd COSTUMES "lap")
 var _mats := {}
 static var _bare := {}         ## str(look) -> a bare body (build(true)), kept off the tree to copy
@@ -139,7 +159,8 @@ func build(bare := false) -> void:
 	if bare and _bare.has(key):
 		person = _bare[key].duplicate()
 	else:
-		var root: Node3D = PEOPLE.instantiate()
+		var tri := tripo_path(data.look)
+		var root: Node3D = (load(tri) as PackedScene).instantiate() if tri != "" else PEOPLE.instantiate()
 		person = root.get_node("Person")
 		root.remove_child(person)
 		root.free()
@@ -150,6 +171,9 @@ func build(bare := false) -> void:
 	var sc: float = data.look.get("scale", 1.0)
 	var w: float = data.look.get("w", 1.0)
 	var h: float = data.look.get("h", 1.0)
+	if tripo_path(data.look) != "":   # a Tripo body has its own build: stretching it (w, h were for the old people) warps the whole model
+		w = 1.0
+		h = 1.0
 	scale = Vector3(sc * w, sc * h, sc * w)
 	torso = _n("Torso")
 	head = _n("Head")
@@ -159,8 +183,22 @@ func build(bare := false) -> void:
 	knees = [_n("KneeL"), _n("KneeR")]
 	for j in [torso, head] + arms + elbows + legs + knees:
 		j.rotation_order = EULER_ORDER_XYZ
-	arms[0].rotation.z = 0.07
-	arms[1].rotation.z = -0.07
+	tripo = not person.find_children("*", "Skeleton3D", true, false).is_empty()
+	if tripo:
+		hand_offs = [_n("HandL").position, _n("HandR").position]
+		hip_y = legs[0].position.y
+		thigh = absf(knees[0].position.y)
+		shin = hip_y - thigh
+		skin = TripoSkin.new(person)
+		skin.guest = self
+		person.add_child(skin)
+		mouth_off = skin.body.get("mouth", mouth_off)
+		arm_hang = skin.arm_hang()
+		var tk: String = data.look.get("tripo", data.look.get("costume", ""))
+		if TF.FACES.has(tk):
+			_tripo_face(TF.FACES[tk])
+	arms[0].rotation.z = arm_hang
+	arms[1].rotation.z = -arm_hang
 	var mid := _n("SmileMid")
 	if mid and shown(mid):
 		smile = [_n("SmileEndL"), _n("SmileEndR"), mid]
@@ -180,6 +218,175 @@ func build(bare := false) -> void:
 	face = Faces.new(self)
 
 
+## A Tripo face, painted on, gets lids to blink with and a mouth to open (the old faces had them as parts): skin-coloured
+## domes over each painted eye, flat to the face, that grow down from the brow; a dark oval over the painted smile.
+func _tripo_face(fc: Dictionary) -> void:
+	var inv := skin._rel(head).affine_inverse()
+	var tk0: String = data.look.get("tripo", data.look.get("costume", ""))
+	mouth_guard = 0.06 if tk0 == "hockey" else 0.0
+	skin.smooth_eyes(fc.eyes, fc.mouth, fc.skin, tk0 in PIPE_SMOKERS)
+	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin:
+			mi.layers |= FACE_LAYER   # only the body takes the painted lids and mouth (not a spoon passing the mouth)
+	# blinks paint over the painted eyes in the body's own texture (its detail layer, masked
+	# per model by tools/tripo_lids.gd): flat and exact, so no outline of an eye shows through a shut lid
+	var tk: String = data.look.get("tripo", data.look.get("costume", ""))
+	var base := "res://assets/models/tripo/%s_" % tk
+	if ResourceLoader.exists(base + "lids.png"):
+		var lm: Texture2D = load(base + "lids.png")
+		face_masks = [lm, lm]   # the painted eyes stay painted over: the Sparkle decals are the eyes now
+		for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+			var m := mi.get_active_material(0) as StandardMaterial3D
+			if mi.skin and m:
+				face_mat = m.duplicate() as StandardMaterial3D
+				if OS.get_environment("ARMDBG") != "":
+					face_mat.vertex_color_use_as_albedo = true
+					face_mat.albedo_texture = null
+					face_mat.detail_enabled = false
+				face_mat.detail_enabled = true
+				face_mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+				face_mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
+				face_mat.detail_albedo = load(base + "facecol.png")
+				face_mat.detail_normal = _flat_tex()
+				face_mat.detail_mask = face_masks[0]
+				for i in mi.mesh.get_surface_count():   # every surface but the mouth's pocket (TripoSkin._mouth_cut)
+					var sm := mi.mesh.surface_get_material(i)
+					if sm == null or sm.resource_name != "MouthPocket":
+						mi.set_surface_override_material(i, face_mat)
+	for ea: Array in fc.eyes:   # the shut lid's lash line, a little below the eye's middle
+		var sf := skin.surf(ea[0], ea[1])
+		var at: Vector3 = inv * Vector3(ea[0], ea[1], sf[0])
+		var n: Vector3 = (inv.basis * (sf[1] as Vector3)).normalized()
+		var lash := _face_decal(n, _soft_tex(), (fc.skin as Color).darkened(0.72))
+		lash.size = Vector3(float(ea[2]) * 0.95, 0.09, maxf(0.004, float(ea[3]) * 0.14))
+		lash.position = at + (inv.basis * Vector3(0, -float(ea[3]) * 0.12, 0))
+		head.add_child(lash)
+		# the eye itself (Christian's "Sparkle", 2026-12-19): a glossy dark oval with two glints, the same size on every
+		# model (the painted eyes ran from dots to big discs), hidden while the lids are shut
+		var ew := clampf((float(ea[2]) + float(ea[3])) * 0.5 * 0.67, 0.03, 0.042)
+		var eye := _face_decal(n, _eye_tex(), Color.WHITE)
+		# 2 cm out (clear of the librarian's lenses) to 9 cm in (smooth_eyes pushes a sculpted eye back up to 7 cm)
+		eye.size = Vector3(ew, 0.11, ew * 1.2)
+		eye.position = at - n * 0.035
+		eye.upper_fade = 0.0   # full strength wherever the face is in the box (the fade washed big eyes out)
+		eye.lower_fade = 0.0
+		eye.visible = true
+		head.add_child(eye)
+		# under it, skin over the old eye's rim, both open and shut: the eye sits on many tiny UV islands, and at a distance the
+		# texture's mipmaps bled their seams through as dark specks round the eye (the hard hat worker's)
+		var halo := _face_decal(n, _soft_tex(), fc.skin)
+		halo.size = Vector3(ew * 1.9, 0.11, ew * 1.2 * 1.75)
+		halo.position = eye.position
+		halo.upper_fade = 0.0
+		halo.lower_fade = 0.0
+		halo.sorting_offset = -1.0
+		halo.visible = true
+		head.add_child(halo)
+		lids.append({"lash": lash, "eye": eye})
+	var ma: Array = fc.mouth
+	var ms := skin.surf(ma[0], ma[1])
+	var at: Vector3 = inv * Vector3(ma[0], ma[1], ms[0])
+	var fn: Vector3 = (inv.basis * (ms[1] as Vector3)).normalized()
+	# the open mouth is the model's own painted one opening (TripoSkin's "open" blend shape); this node's scale.y says how far
+	var mw: float = clampf(ma[2] * 0.8, 0.032, 0.055)
+	var holder := Node3D.new()   # x across, y up, z out of the face: the mouth's scale is width, opening, depth
+	holder.basis = Basis.looking_at(-fn, Vector3.UP)
+	holder.position = at
+	head.add_child(holder)
+	mouth = MeshInstance3D.new()
+	mouth.scale = Vector3(1, 0.2, 0.4)
+	mouth.visible = false
+	holder.add_child(mouth)
+	mouth_off = at + fn * 0.01   # the spoon and the cup come to it
+
+
+const FACE_LAYER := 1 << 19
+static var _soft: ImageTexture
+static var _mtex: ImageTexture
+
+
+## A decal's frame on the face: x across, y out of the face (decals paint along -y), z down.
+static func _face_basis(n: Vector3) -> Basis:
+	var x := Vector3.UP.cross(n).normalized()
+	return Basis(x, n, x.cross(n))
+
+
+func _face_decal(n: Vector3, tex: Texture2D, col: Color) -> Decal:
+	var d := Decal.new()
+	d.basis = _face_basis(n)
+	d.texture_albedo = tex
+	d.modulate = col
+	d.cull_mask = FACE_LAYER
+	d.normal_fade = 0.0   # paint the steep rim of a sculpted eye too
+	d.size = Vector3(0.01, 0.03, 0.01)
+	d.texture_normal = _flat_tex()   # smooths the sculpted eye under a lid, so no ring shows through
+	d.visible = false
+	return d
+
+
+static var _flat: ImageTexture
+static var _black: ImageTexture
+
+
+static func _black_tex() -> ImageTexture:
+	if _black == null:
+		var im := Image.create(4, 4, false, Image.FORMAT_L8)
+		_black = ImageTexture.create_from_image(im)
+	return _black
+
+
+static func _flat_tex() -> ImageTexture:
+	if _flat == null:
+		var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var r := Vector2((x + 0.5) / 32.0 - 1.0, (y + 0.5) / 32.0 - 1.0).length()
+				im.set_pixel(x, y, Color(0.5, 0.5, 1.0, clampf((1.0 - r) / 0.18, 0.0, 1.0)))
+		_flat = ImageTexture.create_from_image(im)
+	return _flat
+
+
+## A soft white disc (the lids, the lash lines and the patch over the smile take their colour from the decal's modulate).
+static func _soft_tex() -> ImageTexture:
+	if _soft == null:
+		var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64:
+			for x in 64:
+				var r := Vector2((x + 0.5) / 32.0 - 1.0, (y + 0.5) / 32.0 - 1.0).length()
+				im.set_pixel(x, y, Color(1, 1, 1, clampf((1.0 - r) / 0.18, 0.0, 1.0)))
+		_soft = ImageTexture.create_from_image(im)
+	return _soft
+
+
+static var _eye: ImageTexture
+
+
+## The Sparkle eye: a dark oval, a warm glow low in it, a big glint up and right and a small one down and left.
+static func _eye_tex() -> ImageTexture:
+	if _eye == null:
+		const N := 128
+		var dark := Color8(40, 24, 20)
+		var glow := Color8(78, 48, 36)
+		var im := Image.create(N, N, false, Image.FORMAT_RGBA8)
+		for y in N:
+			for x in N:
+				var p := Vector2((x + 0.5) / (N * 0.5) - 1.0, (y + 0.5) / (N * 0.5) - 1.0)   # the oval fills the square
+				var c := dark.lerp(glow, _cov(p, Vector2(0.0, 0.39), Vector2(0.67, 0.39), N))
+				c = c.lerp(Color8(255, 250, 238), maxf(_cov(p, Vector2(0.33, -0.36), Vector2(0.33, 0.28), N), _cov(p, Vector2(-0.37, 0.36), Vector2(0.15, 0.125), N)))
+				c.a = _cov(p, Vector2.ZERO, Vector2.ONE, N)
+				im.set_pixel(x, y, c)
+		im.generate_mipmaps()
+		_eye = ImageTexture.create_from_image(im)
+	return _eye
+
+
+## How much of the pixel at p an ellipse (centre o, radii r) covers, antialiased over about a pixel.
+static func _cov(p: Vector2, o: Vector2, r: Vector2, n: int) -> float:
+	var f := ((p - o) / r).length()
+	return clampf((1.0 - f) * minf(r.x, r.y) * n * 0.5, 0.0, 1.0)
+
+
+## The open mouth: dark, rounded, the tongue low in it.
 ## Build a look's bare body ahead (TownLife, while the town loads hidden), so its first spawn is a copy too.
 static func warm(look: Dictionary) -> void:
 	if _bare.has(str(look)):
@@ -195,6 +402,13 @@ static func drop_bare() -> void:
 	for p in _bare.values():
 		p.free()
 	_bare.clear()
+
+
+## The Tripo model for a look (its `tripo` key, else its costume), or "" to dress people.gltf.
+static func tripo_path(look: Dictionary) -> String:
+	var k: String = look.get("tripo", look.get("costume", ""))
+	var p := "res://assets/models/tripo/%s.glb" % k
+	return p if k != "" and ResourceLoader.exists(p) else ""
 
 
 func _n(name: String) -> Node3D:
@@ -316,7 +530,7 @@ static func stride(g: Node3D, W: Dictionary, dt: float, v: float, advance := tru
 	var u := clampf(v / 0.85, 0.0, 1.0)
 	var amp := u * u * (3.0 - 2.0 * u)
 	var rate := 2.2 + v * 3.8
-	var L := 0.64 * g.scale.y
+	var L: float = (g.hip_y if "hip_y" in g else 0.64) * g.scale.y
 	var step_len := v * PI / rate
 	var hip_a := asin(clampf(step_len / (2.0 * L), 0.0, 0.6))
 	if advance:
@@ -350,7 +564,7 @@ static func stride(g: Node3D, W: Dictionary, dt: float, v: float, advance := tru
 		var sw := a * sd * (0.12 if (i == 0 and bag > 0.0) else 0.48) * amp
 		var tx := sw
 		var ty := -sd * maxf(0.0, sw) * 0.22
-		var tz := -sd * (0.07 + 0.03 * amp + (bag * 0.12 if i == 0 else 0.0)) + s0 * 0.015 * amp
+		var tz: float = -sd * (float(g.get("arm_hang")) if "arm_hang" in g else 0.07) - sd * (0.03 * amp + (bag * 0.12 if i == 0 else 0.0)) + s0 * 0.015 * amp
 		var r: Vector3 = arms[i].rotation
 		arms[i].rotation = Vector3(r.x + (tx - r.x) * k, r.y + (ty - r.y) * k, r.z + (tz - r.z) * k)
 	var ke := 1.0 - exp(-dt * 12.0)
@@ -379,8 +593,8 @@ func stand_still() -> void:
 		l.rotation.x = 0.0
 	for k in knees:
 		k.rotation.x = 0.03
-	arms[0].rotation = Vector3(0, 0, 0.07)
-	arms[1].rotation = Vector3(0, 0, -0.07)
+	arms[0].rotation = Vector3(0, 0, arm_hang)
+	arms[1].rotation = Vector3(0, 0, -arm_hang)
 	for e in elbows:
 		e.rotation.x = -0.15
 		e.rotation.y = 0.0
@@ -435,8 +649,8 @@ func _along(W: Dictionary, sv: float) -> Vector3:
 
 func pose_sit_blend(k: float, h: float) -> void:
 	var hips_on := (h + 0.08) / scale.y
-	var hips := lerpf(0.64, hips_on, k)
-	torso.position.y = hips - 0.64
+	var hips := lerpf(hip_y, hips_on, k)
+	torso.position.y = hips - hip_y
 	for l in legs:
 		l.rotation.x = -PI / 2.0 * k
 		l.position.y = hips
@@ -455,6 +669,8 @@ func pose_sit(on: bool, h := 0.5) -> void:
 ## 1.0 reachArm(): the arm's two joints put the hand on a world-space target (binary search for the elbow bend, then the
 ## shoulder turn). `i` is 0 for the left arm.
 func reach_arm(i: int, target: Vector3, h := HAND_OFF) -> void:
+	if h == HAND_OFF:
+		h = hand_offs[i]
 	var arm: Node3D = arms[i]
 	var elbow: Node3D = elbows[i]
 	var T: Vector3 = arm.get_parent().to_local(target) - arm.position
@@ -480,6 +696,87 @@ func reach_arm(i: int, target: Vector3, h := HAND_OFF) -> void:
 	var a := atan2(T.z, T.y) - atan2(H.z, rho * sin(phi + cc))
 	arm.rotation = Vector3(wrapf(a, -PI, PI), 0, cc)
 	elbow.rotation.x = b
+	if skin and not lying:   # always, not only bent: switching it off as the arm straightened dropped the turn in one frame
+		_swivel(i, T)
+	elif skin:   # in bed, under the quilt: a hand by the hip read as sunk into it, and the turn out twisted the mitten up through the quilt
+		_sw[i] = 0.0
+		_ep[i] = arm.basis * elbow.position
+		_ep_ms[i] = Time.get_ticks_msec()
+
+
+## Once a frame, after all the posing (TripoSkin): an upper arm turns at most 5 rad/s. Near the shoulder the arm IK
+## can swing a long way in one frame (a raised talking hand on a round body); spread over a few frames it is a gesture,
+## not a snap. Not while eating: the spoon and the bowl must stay in the mittens.
+func smooth_arms(dt: float) -> void:
+	for i in 2:
+		var arm: Node3D = arms[i]
+		var q := arm.quaternion
+		if eat == null and _aq[i] != null:
+			var p: Quaternion = _aq[i]
+			var ang := p.angle_to(q)
+			var mx := 5.0 * maxf(dt, 1.0 / 240.0)
+			if ang > mx:
+				q = p.slerp(q, mx / ang)
+				arm.quaternion = q
+		_aq[i] = q
+
+
+## A Tripo body is rounder than the poses were written for: a bent arm's elbow and forearm could end up in the belly.
+## The arm turns about its shoulder-to-hand line (the hand stays put) to the smallest turn that clears them.
+func _swivel(i: int, T: Vector3) -> void:
+	var arm: Node3D = arms[i]
+	var elbow: Node3D = elbows[i]
+	var ax := T.normalized()
+	var b0 := arm.basis
+	var r := (skin.body.get("hand_r", 0.05) as float) * 0.7
+	var sunk := func(a: float) -> float:
+		arm.basis = Basis(ax, a) * b0
+		return skin.sink(torso.to_local(elbow.global_position), r) + skin.sink(torso.to_local(elbow.to_global(hand_offs[i] * 0.5)), r)
+	# start where the elbow was last frame, not at a turn kept relative to the IK's pose: the IK can switch between two
+	# solutions from one frame to the next, and a turn on top of the new one threw the elbow 15 cm in a frame
+	var cur := 0.0
+	var e := b0 * elbow.position
+	if Time.get_ticks_msec() - int(_ep_ms[i]) < 200:
+		var p1 := e - ax * e.dot(ax)
+		var p0: Vector3 = _ep[i] - ax * (_ep[i] as Vector3).dot(ax)
+		if p1.length() > 0.005 and p0.length() > 0.005:
+			cur = p1.signed_angle_to(p0, ax)
+	var want := clampf(cur, -1.4, 1.4)   # never round behind the back (the turn kept winding to half a turn)
+	var best_s: float = sunk.call(want)
+	if best_s == 0.0 and absf(want) > 0.01 and sunk.call(want * 0.8) == 0.0:
+		want *= 0.8   # clear: ease back toward the posed arm
+	if best_s > 0.0:   # the nearest turn to the current one that clears (searching out from it, so it never flips side)
+		for k in range(1, 20):
+			for sg in [1.0, -1.0]:
+				var a: float = clampf(cur + sg * k * 0.08, -1.4, 1.4)
+				var sk: float = sunk.call(a)
+				if sk < best_s - 0.001:
+					best_s = sk
+					want = a
+			if best_s == 0.0:
+				break
+	_sw[i] = lerpf(cur, want, 0.2)   # ease to it, a few frames, never a snap
+	arm.basis = Basis(ax, _sw[i]) * b0
+
+
+## A Tripo body is rounder than people.gltf's, which every pose's hand targets were written for: a mitten that ended up
+## inside the torso is reached out to just in front of it (TripoSkin.clear). Runs after each frame's posing.
+## How much bigger than people.gltf's this body's mitten is (0 for people.gltf), for grips that would bury it in the face.
+func _mitten_extra() -> float:
+	return maxf(0.0, (skin.body.get("hand_r", 0.05) as float) - 0.05) if skin else 0.0
+
+
+func clear_hands() -> void:
+	if skin == null or lying:   # in bed a hand by the hip read as inside the body, and reaching it out in front put the mitten up through the quilt
+		return
+	for i in 2:
+		var p := torso.to_local((elbows[i] as Node3D).to_global(hand_offs[i]))
+		var q := skin.clear(p)
+		if q != p:
+			reach_arm(i, torso.to_global(q))
+		elif absf((elbows[i] as Node3D).rotation.x) > 0.25:   # a posed (not reached) bent arm: keep its elbow out of the belly too
+			var arm: Node3D = arms[i]
+			_swivel(i, arm.get_parent().to_local((elbows[i] as Node3D).to_global(hand_offs[i])) - arm.position)
 
 
 func _hand_at(b: float, h: Vector3, E0: Vector3) -> Vector3:
@@ -490,8 +787,8 @@ func _hand_at(b: float, h: Vector3, E0: Vector3) -> Vector3:
 func leg_ik(j: int, target: Vector3) -> void:
 	var L: Node3D = legs[j]
 	var t: Vector3 = L.get_parent().to_local(par(target)) - L.position
-	var T := 0.3
-	var S := 0.33
+	var T := thigh
+	var S := shin
 	var d := clampf(Vector2(t.y, t.z).length(), 0.08, T + S - 0.002)
 	var phi := atan2(t.z, -t.y)
 	var a := acos(clampf((T * T + d * d - S * S) / (2.0 * T * d), -1.0, 1.0))
@@ -503,8 +800,8 @@ func leg_ik(j: int, target: Vector3) -> void:
 ## Lean the upper body about the hips, not the feet, so the waist stays on the legs.
 func hip_lean(x: float, z: float) -> void:
 	torso.rotation = Vector3(x, 0, z)
-	var hl := Basis.from_euler(Vector3(x, 0, z), EULER_ORDER_XYZ) * Vector3(0, 0.64, 0)
-	torso.position = Vector3(-hl.x, 0.64 - hl.y, -hl.z)
+	var hl := Basis.from_euler(Vector3(x, 0, z), EULER_ORDER_XYZ) * Vector3(0, hip_y, 0)
+	torso.position = Vector3(-hl.x, hip_y - hl.y, -hl.z)
 
 
 # ---------------------------------------------------------------- carried bags (1.0 buildCarry, attachCarry, setDownCarry)
@@ -779,7 +1076,8 @@ func tick(dt: float, t: float) -> void:
 		var want := atan2(to.x, to.z) - rotation.y
 		var ang := atan2(sin(want), cos(want))
 		if not (state == "fed" and lap != null):
-			head.rotation.y = lerp_angle(head.rotation.y, clampf(ang, -0.9, 0.9), 1.0 - exp(-dt * 4.0))
+			var lim := (0.45 if skin.bearded else 0.6) if skin else 0.9   # a beard twists against the coat past 0.45; a Tripo head on its thick neck: further, a scarf or long hair smears at the neck
+			head.rotation.y = lerp_angle(head.rotation.y, clampf(ang, -lim, lim), 1.0 - exp(-dt * 4.0))
 			var tilt := clampf(-atan2(to.y - 1.45 * scale.y, Vector2(to.x, to.z).length()), -0.3, 0.35)
 			gaze_tilt = lerpf(gaze_tilt, tilt if absf(ang) < 1.2 else 0.0, 1.0 - exp(-dt * 3.0))   # faces.gd adds it to the mood's nod
 
@@ -804,10 +1102,10 @@ func _knocking(dt: float) -> void:
 		if t >= 0.3 and not _knock_sounded:
 			_knock_sounded = true
 			Sfx.play("knock", global_position)
-		arms[1].rotation = Vector3(-0.95 * raise, 0.0, -0.07 + 0.12 * raise)
+		arms[1].rotation = Vector3(-0.95 * raise, 0.0, -arm_hang + 0.12 * raise)
 		elbows[1].rotation.x = lerpf(-0.15, -1.3, raise) + rap * 0.45 * raise   # the forearm snaps at the door
 		if knock_anim <= 0.0:
-			arms[1].rotation = Vector3(0, 0, -0.07)
+			arms[1].rotation = Vector3(0, 0, -arm_hang)
 			elbows[1].rotation.x = -0.15
 
 
@@ -1023,6 +1321,10 @@ func _bowl_in_lap() -> void:
 
 
 ## 1.0: a steel spoon (handle and bowl, built along +Z, held at the handle's end) and a spoonful of the dish on it.
+func look_key() -> String:
+	return String(data.get("look", {}).get("tripo", data.get("look", {}).get("costume", "")))
+
+
 func _make_spoon() -> void:
 	var steel := StandardMaterial3D.new()
 	steel.albedo_color = Color("C3C7CC")
@@ -1127,30 +1429,52 @@ func _eating(dt: float, t: float) -> void:
 	var drink_k := (_smooth01(E.drink) * (maxf(0.0, 1.0 - (E.hold - 1.5) / 0.8) if E.hold > 1.5 else 1.0)) if last else 0.0
 	if not last:
 		arms[0].rotation = Vector3(-0.6 + up * 0.05, 0, -0.5)
-		elbows[0].rotation.x = -1.1 - up * 0.1
+		elbows[0].rotation.x = (-0.55 if skin else -1.1) - up * 0.1   # a Tripo bowl lower and further out: on a short body the spoon hand crossed the chin to reach it
 		if spoon == null:
 			arms[1].rotation = Vector3(-0.55 + dip * 0.12 - up * 0.7, 0, 0.46 - dip * 0.1 + up * 0.3)
 			elbows[1].rotation.x = -1.1 + dip * 0.3 - up * 0.75
-		var hand := person.to_local((elbows[0] as Node3D).to_global(HAND_OFF))   # the bowl rides in the left mitten
+		clear_hands()
+		var hand := person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))   # the bowl rides in the left mitten
+		if skin:   # held up in front of the chest, under the chin: the spoon goes a short way up, not across the body from the side
+			var ml := person.to_local((head as Node3D).to_global(mouth_off))
+			var sh := person.to_local((arms[0] as Node3D).global_position)   # mid-chest, below the shoulder: with no neck the shoulder is level with the chin
+			var tgt := Vector3(lerpf(hand.x, ml.x, 0.55), minf(sh.y - 0.17, ml.y - 0.3) + up * 0.03, ml.z + 0.17)   # and well below a low mouth (the musician's is level with his shoulders)
+			var hr := (skin.body.get("hand_r", 0.05) as float)
+			for it in 3:   # a steep forearm (an accordion on the chest pushes the hand in) raised the mitten past the bowl to the face
+				reach_arm(0, person.to_global(tgt))
+				var ho: Vector3 = hand_offs[0]
+				var tip := person.to_local((elbows[0] as Node3D).to_global(ho + ho.normalized() * hr * 1.4))
+				var over := tip.y - (ml.y - 0.09)
+				if over <= 0.0:
+					break
+				tgt += Vector3(0, -over, over * 0.6)
+			hand = person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))
 		lap.position = Vector3(hand.x * 0.8, hand.y + 0.015 / scale.y, hand.z)
 		lap.rotation.x = 0.0
 	else:
 		if E.from == null:
 			E.from = lap.position
-		var mouth_l := person.to_local((head as Node3D).to_global(Vector3(0, -0.088, 0.14)))
+		var mouth_l := person.to_local((head as Node3D).to_global(mouth_off + Vector3(0, -0.013, -0.01)))
 		var th := -1.05 * drink_k
 		var rim_y := 0.08 * cos(th) + 0.104 * sin(th)
 		var rim_z := 0.08 * sin(th) - 0.104 * cos(th)   # the rim nearest the face (bowl-local -z), after the tilt
-		var to := Vector3(mouth_l.x, mouth_l.y - rim_y / scale.y, mouth_l.z - rim_z / scale.z)
+		var to := Vector3(mouth_l.x, mouth_l.y - rim_y / scale.y, mouth_l.z - rim_z / scale.z + mouth_guard / scale.z)
 		lap.position = (E.from as Vector3).lerp(to, minf(1.0, drink_k * 1.6))
 		lap.rotation.x = th
-		reach_arm(0, lap.to_global(Vector3(-hand_side * 0.112, 0.035, 0.01)))
-		var r1: Vector3 = arms[1].rotation
-		var oe: float = elbows[1].rotation.x
-		var k := minf(1.0, dt * 7.0)
-		reach_arm(1, lap.to_global(Vector3(hand_side * 0.112, 0.035, 0.01)))
-		arms[1].rotation = Vector3(lerpf(r1.x, arms[1].rotation.x, k), arms[1].rotation.y, lerpf(r1.z, arms[1].rotation.z, k))
-		elbows[1].rotation.x = lerpf(oe, elbows[1].rotation.x, k)
+		var ex := _mitten_extra()   # a big mitten holds the bowl further round its side and under it, clear of the face
+		if skin:   # a Tripo mitten is as big as the face: one at the bowl's side tips it to the lips, the other rests
+			var hr := (skin.body.get("hand_r", 0.05) as float)
+			reach_arm(0, lap.to_global(Vector3(-hand_side * (0.085 + hr * 0.6), -0.005, 0.0)))   # by the bowl's side: one under its foot pointed up the face and hid it
+			reach_arm(1, torso.to_global(Vector3(-0.13 * hand_side, 0.72, 0.24 + lap_fwd)))
+		else:
+			var grip := Vector3(0.112 + ex, 0.035 - ex, 0.01 + ex * 0.6)
+			reach_arm(0, lap.to_global(Vector3(-hand_side * grip.x, grip.y, grip.z)))
+			var r1: Vector3 = arms[1].rotation
+			var oe: float = elbows[1].rotation.x
+			var k := minf(1.0, dt * 7.0)
+			reach_arm(1, lap.to_global(Vector3(hand_side * grip.x, grip.y, grip.z)))
+			arms[1].rotation = Vector3(lerpf(r1.x, arms[1].rotation.x, k), arms[1].rotation.y, lerpf(r1.z, arms[1].rotation.z, k))
+			elbows[1].rotation.x = lerpf(oe, elbows[1].rotation.x, k)
 	if spoon and not last:
 		var b := global_basis
 		var fwd := b.z.normalized()
@@ -1163,13 +1487,25 @@ func _eating(dt: float, t: float) -> void:
 		var in_bowl := soup_w + rgt * (0.012 + cos(ang) * 0.01) + fwd * (sin(ang) * 0.01) + Vector3.DOWN * (0.004 * dip)
 		var rest := soup_w + rgt * 0.028 + upv * 0.028
 		var cool := (1.0 - _smooth01(seg_.call(bt0 - 0.05, bt0))) if hot else 0.0
-		var mouth_w := (head as Node3D).to_global(Vector3(0, -0.075, 0.15)) + fwd * (0.055 * cool)
+		var mouth_w := (head as Node3D).to_global(mouth_off) + fwd * (0.055 * cool)
 		var low := rest.lerp(in_bowl, _smooth01(seg_.call(0.0, 0.1))) if E.ph < 0.5 else rest
 		var S := low.lerp(mouth_w, up) + fwd * (0.045 * sin(up * PI)) + upv * (0.015 * sin(up * PI))
 		var dir := (rgt * lerpf(-0.5, -0.42, up) + fwd * lerpf(0.35, -0.8, up) + upv * lerpf(-0.75, 0.1, up)).normalized()   # grip to bowl: tipped into the soup low, then into the mouth level
-		spoon.global_position = S - dir * 0.14
+		var sl := 1.0
+		if skin:   # a Tripo mitten is as big as the face: a longer spoon, held beside the bowl and from below the chin, keeps it off the face
+			sl = 1.55
+			# the mitten points on along the forearm: from below the chin it rose over the face, so the hand comes in from beside
+			# the cheek (forearm level, mitten by the ear); a big beard is in the way there, so a bearded guest holds it out in front
+			if look_key() in FRONT_SPOON:   # shortcut: by name; measure the beard's width if another big beard joins
+				dir = (rgt * lerpf(-0.55, -0.45, up) + fwd * lerpf(-0.6, -0.85, up) + upv * lerpf(-0.12, 0.3, up)).normalized()
+			else:
+				dir = (rgt * lerpf(-0.85, -0.75, up) + fwd * lerpf(-0.3, -0.35, up) + upv * lerpf(-0.2, 0.45, up)).normalized()
+				var neck := person.to_local((head as Node3D).to_global(mouth_off)).y - person.to_local((arms[1] as Node3D).global_position).y
+				sl = lerpf(1.55, lerpf(1.75, 2.15, clampf((0.15 - neck) / 0.1, 0.0, 1.0)), up)   # the hand stays low and out by the jaw, the spoon tipped up into the mouth; longer for a mouth near shoulder height
+		spoon.global_position = S - dir * 0.14 * sl
 		spoon.look_at(S, Vector3.UP, true)   # +Z (the spoon's bowl end) at the spoonful
-		reach_arm(1, spoon.global_position)
+		spoon.scale = Vector3.ONE * sl
+		reach_arm(1, spoon.global_position - dir * (0.0 if skin else _mitten_extra()))   # the mitten holds the handle's end (a Tripo mitten curls round it; people.gltf's big one sits back, clear of the mouth)
 		spoon.visible = true
 	elif spoon and last:
 		spoon.visible = false   # set aside to drink the last of it
@@ -1332,7 +1668,7 @@ func _lie_common() -> void:
 
 func lie_down() -> void:
 	_lie_common()
-	position = Vector3(-3.55, 0.43 + 0.16 * scale.z, 0.72)
+	position = Vector3(-3.55, 0.43 + 0.16 * scale.z - _sink_in(), 0.72)
 	bed_at = [-3.55, 0.0, 0.03]
 	_quilt(true)
 
@@ -1341,17 +1677,65 @@ func lie_in_loft() -> void:
 	_lie_common()
 	in_loft = true
 	var L: Dictionary = D.LOFT
-	position = Vector3(L.bed[0], L.deckY + L.frame + 0.19 + 0.16 * scale.z, L.bed[1] + 0.87)
+	position = Vector3(L.bed[0], L.deckY + L.frame + 0.19 + 0.16 * scale.z - _sink_in(), L.bed[1] + 0.87)
 	bed_at = [L.bed[0], L.deckY + L.frame + 0.17 - 0.41, L.bed[1] + 0.18]   # the drape is shaped for a mattress top at .41
 	_quilt(false)
+
+
+## A Tripo body is thicker than the quilt was shaped for (people.gltf's): its sweater, an apron's towel and big boots
+## came through the top, so it lies a little into the mattress, as a body does.
+func _sink_in() -> float:
+	return 0.05 if skin else 0.0
+
+
+static var _bulk := {}   ## Tripo body mesh -> Vector3(half width, front, back) of its trunk and legs, at rest
+
+
+## How much bigger a Tripo sleeper's quilt is, across and up: a pack, Santa's belly or the snowman's ball is far
+## thicker than the people.gltf bodies the quilt was shaped for, and came out through it.
+func _quilt_fit() -> Vector2:
+	if skin == null:
+		return Vector2.ONE
+	var b := Vector3(0.2, 0.15, -0.12)
+	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null:
+			continue
+		if not _bulk.has(mi.mesh):
+			var xf := person.global_transform.affine_inverse() * mi.global_transform
+			var neck := (head as Node3D).position.y
+			var r := Vector3(0, -INF, INF)
+			for si in mi.mesh.get_surface_count():
+				var arr := mi.mesh.surface_get_arrays(si)
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+				var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+				var per := bo.size() / maxi(1, vs.size())
+				for v in vs.size():
+					var arm := 0.0
+					for k in per:
+						var nm := String(mi.skin.get_bind_name(bo[v * per + k]))
+						if nm.contains("Arm") or nm.contains("Elbow") or nm.contains("Fing") or nm.contains("Head"):
+							arm += we[v * per + k]
+					if arm > 0.3:
+						continue
+					var q := xf * vs[v]
+					if q.y > neck:
+						continue
+					r = Vector3(maxf(r.x, absf(q.x)), maxf(r.y, q.z), minf(r.z, q.z))
+			_bulk[mi.mesh] = r
+		b = _bulk[mi.mesh]
+	# the quilt was shaped round a body about 0.3 wide each side of its middle and 0.18 thick in front: past those it grows
+	# (capped, so a wide one still lies on its bed and off the wall)
+	return Vector2(clampf((b.x * scale.x + 0.05) / 0.33, 1.0, 1.5), clampf((b.y * scale.z + 0.07) / 0.21, 1.0, 1.8))
 
 
 func _quilt(wall_neg_x: bool) -> void:
 	if blanket == null:
 		blanket = SleeperQuilt.make(mgr.guests.find(self) * 3 + 2, wall_neg_x)
 		mgr.add_child(blanket)
-	blanket.position = Vector3(bed_at[0], bed_at[1], bed_at[2])
-	blanket.scale = Vector3(1, 1, 1.12)
+	var qf := _quilt_fit()
+	blanket.position = Vector3(bed_at[0], bed_at[1] - (qf.y - 1.0) * 0.22, bed_at[2])   # a taller quilt's hems stay down on the bed
+	blanket.scale = Vector3(qf.x, qf.y, 1.12)
 	blanket.visible = true
 
 
@@ -1396,7 +1780,7 @@ func _loft_climb(dt: float, t: float) -> void:
 	var LF: Dictionary = D.LOFT
 	var steps := roundi(LF.climbTo / LF.rungStep)
 	var bump := func(k: float, a: float, b: float) -> float: return sin(clampf((k - a) / (b - a), 0.0, 1.0) * PI)
-	var hand_world := func(j: int) -> Vector3: return elbows[j].to_global(HAND_OFF)
+	var hand_world := func(j: int) -> Vector3: return elbows[j].to_global(hand_offs[j])
 	if L.ph == "walk":
 		if not path_walk(dt, 0.75):
 			return
@@ -1549,10 +1933,16 @@ func _sleeping(dt: float, t: float) -> void:
 		arms[1].rotation = Vector3(0.08, 0, -0.04)
 		for e in elbows:   # straight and slack at their sides, not still bent from the last gesture
 			e.rotation.x = lerpf(e.rotation.x, -0.15, 1.0 - exp(-dt * 2.0))
+		if skin:   # a Tripo body's rest arms angle out, so those stuck out through the quilt: the hands lie by the hips
+			reach_arm(0, person.to_global(Vector3(0.17 * hand_side, hip_y + 0.02, 0.0)))
+			reach_arm(1, person.to_global(Vector3(-0.17 * hand_side, hip_y + 0.02, 0.0)))
+			legs[0].rotation.x += 0.14   # and the legs sink a little, so big boots' toes stay under the quilt's foot end
+			legs[1].rotation.x += 0.14
 		if blanket:   # the blanket rides with the sleeper
 			blanket.rotation.z = -k * 0.12
-			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04, bed_at[2])
-			blanket.scale = Vector3(1 + side * 0.2, 1 + side * 0.45, 1.12)
+			var qf := _quilt_fit()
+			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04 - (qf.y - 1.0) * 0.22, bed_at[2])
+			blanket.scale = Vector3((1 + side * 0.2) * qf.x, (1 + side * 0.45) * qf.y, 1.12)
 	else:
 		head.rotation.x = lerpf(head.rotation.x, (0.35 + sin(t * 0.5 + seat) * 0.04) * dk, 1.0 - pow(0.1, dt))   # nod and slump to one side
 		head.rotation.z = lerpf(head.rotation.z, (0.15 + k) * dk, 1.0 - pow(0.1, dt))

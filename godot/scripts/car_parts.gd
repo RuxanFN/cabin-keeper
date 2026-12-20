@@ -36,6 +36,7 @@ var car: VehicleBody3D
 var model: Node3D
 var hood: Node3D
 var hood_open := false
+var hood_rest := 0.0            ## rad the shut hood sits at: a wrecked nose leaves it ajar (car_dents.gd)
 var glass_snow := 0.0            ## mean depth on the panes outside the wiper fans (measured, read only)
 var fresh := 0.0                 ## mean depth inside the fans (measured): the wipers start above WIPE_AT
 var wiping := false
@@ -71,9 +72,14 @@ func _ready() -> void:
 			_wipers.append({"node": n, "rest": n.basis, "sign": w[1], "span": w[2]})
 	_glass("Windshield", Vector2(1.28, 0.577), [Vector2(0.17, 0.079), Vector2(0.768, 0.079)], Vector2(0.08, 0.48), FRONT_SPAN, 1.0)   # build_car.py: pivots at x -.47 and .128, rubber .08-.48 out
 	_glass("RearGlass", Vector2(1.2, 0.354), [Vector2(0.6, 0.02)], Vector2(0.02, 0.36), REAR_SPAN, 0.45)
-	_use(Vector3(0, 0.85, -2.05), 1.6, 0.3, _hood_label, func(_p): toggle_hood())
-	_use(Vector3(0, 1.75, 1.95), 1.8, 0.0, _rack_label, func(_p): rack())
-	_use(Vector3(0, 0.45, 2.0), 1.4, 0.0, func(): return "" if car.driving or GameState.ui_open else "E: name the car", func(_p): ask_name())
+	var h := _use(0, _hood_label, func(_p): toggle_hood())
+	h.cover(car, AABB(Vector3(-1.0, 0.15, -2.1), Vector3(2.0, 1.0, 1.5)))   # the whole nose, wings and grille
+	if hood:
+		h.cover(car, AABB(Vector3(-0.77, 0.86, -1.76), Vector3(1.54, 0.17, 1.18)), hood)   # and the hood itself, up in the air too
+	_use(1, _rack_label, func(_p): rack()).cover(car, AABB(Vector3(-0.77, 1.5, 0.0), Vector3(1.54, 0.65, 1.75)))
+	var plates := _use(1, func(): return "" if car.driving or GameState.ui_open else "E: name the car", func(_p): ask_name())
+	plates.cover(car, AABB(Vector3(-0.28, 0.14, 1.9), Vector3(0.56, 0.26, 0.22)))
+	plates.cover(car, AABB(Vector3(-0.28, 0.28, -2.16), Vector3(0.56, 0.24, 0.2)))
 	for k in ["PlateTextF", "PlateTextR"]:
 		var m: Node3D = model.find_child(k)
 		if m:
@@ -83,12 +89,10 @@ func _ready() -> void:
 	get_tree().call_group.call_deferred("decor", "apply")   # the paint, now the car is in its group
 
 
-func _use(at: Vector3, r: float, h: float, label: Callable, fn: Callable) -> Usable:
+func _use(priority: int, label: Callable, fn: Callable) -> Usable:
 	var u := Usable.new()
-	u.position = at
-	u.radius = r
-	u.pick_radius = 0.45
-	u.pick_height = h
+	u.radius = 3.4
+	u.priority = priority
 	u.label = label
 	u.used.connect(fn)
 	add_child(u)
@@ -457,10 +461,10 @@ func set_hood(open: bool, instant := false) -> void:
 		return
 	hood_open = open
 	if instant:
-		hood.rotation.x = HOOD_OPEN if open else 0.0
+		hood.rotation.x = HOOD_OPEN if open else hood_rest
 		return
 	var tw := create_tween()
-	tw.tween_property(hood, "rotation:x", HOOD_OPEN if open else 0.0, HOOD_TIME * (1.0 if open else 0.6)) \
+	tw.tween_property(hood, "rotation:x", HOOD_OPEN if open else hood_rest, HOOD_TIME * (1.0 if open else 0.6)) \
 		.set_trans(Tween.TRANS_SINE if open else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN)
 	var snd := AudioStreamPlayer3D.new()   # the recorded latch and lift, or the slam as she lands
 	snd.stream = load("res://assets/sfx/car/" + ("hood_open.wav" if open else "hood_close.wav"))
@@ -473,6 +477,17 @@ func set_hood(open: bool, instant := false) -> void:
 		snd.play()
 	else:
 		tw.tween_callback(snd.play)
+
+
+func rest_hood(a: float) -> void:
+	hood_rest = a
+	if hood and not hood_open:
+		hood.rotation.x = a
+
+
+## The windscreen's crack, on or off (car_glass.gdshader).
+func crack(on: bool) -> void:
+	_panes[0].mat.set_shader_parameter("crack", 1.0 if on else 0.0)
 
 
 # --- the cargo crate on its springs -------------------------------------------------------------------------------

@@ -26,6 +26,14 @@ const COOKIE_FAV := {
 	"snick": ["A snickerdoodle! Nobody makes these anymore. My favourite.", "Cinnamon sugar. Oh, you have made my whole week."],
 	"ginger": ["A gingerbread man! I always bite the head off first. Is that terrible?", "Gingerbread. Now it really feels like winter."],
 }
+## Cookie cutters (Kevin 2026-12-15): every guest has a shape they love (`cookie_shape`); that shape tips +1, and an iced
+## cookie tips +1 more. A gingerbread "round" is the gingerbread man.
+const SHAPES := ["round", "star", "tree", "mitten"]
+const SHAPE_NAME := {"round": "Round", "star": "Star", "tree": "Tree", "mitten": "Mitten"}
+const SHAPE_A := {"round": "a round one", "star": "a star", "tree": "a little tree", "mitten": "a mitten"}
+const SHAPE_LINES := {"star": "A star! How did you know? I wished on one on the drive up.", "tree": "A little tree! Like the ones outside, but sweeter.",
+	"mitten": "A mitten cookie! I lost one of mine on the road. This is better.", "round": "A nice round one. The classic. Thank you."}
+const ICED_LINES := ["Look at that icing! Too pretty to eat. Almost.", "You iced it by hand? I am keeping the crumbs.", "The icing is perfect. Did you study this?"]
 const COOKIE_CRISP := ["A little crispy round the edges. I like them that way. Mostly.", "Well done, as they say. Very well done. Thank you, though."]
 const COOKIE_LINES := ["A cookie? Still warm! You spoil your guests.", "Oh, these are lovely. Did you bake them here?", "My grandmother made cookies like this. Thank you.", "Is that icing? I am going to remember this place."]
 const COCOA_LINES := ["Cocoa? For me? That is the nicest thing anyone has done all week.", "I could get used to this inn."]
@@ -253,6 +261,8 @@ func dough_prompt() -> Array:
 		return []
 	if n.get("dough"):
 		return ["You have a tray of dough", "Bake it in the Dutch oven on the hearth", true]
+	if int(n.get("cookies", 0)) > 0 and _hands() and _hands().held_key_now() == "cookies" and _plain() > 0:
+		return ["Ice the cookies", "%d plain · iced ones tip more" % _plain(), false]
 	if n.get("oven", "empty") != "empty" or int(n.get("cookies", 0)) > 0:
 		return ["One batch at a time", "", true]
 	if _hands_full():
@@ -264,7 +274,34 @@ func _use_dough() -> void:
 	var p := dough_prompt()
 	if p.is_empty() or p[2] or pads.active():
 		return
+	if int(_n().get("cookies", 0)) > 0:
+		pads.start_deco()
+		return
 	pads.start_dough(cookie_kinds())
+
+
+## Cookies in the hands with no icing yet.
+func _plain() -> int:
+	var n := _n()
+	var deco: Array = n.get("cookieDeco", [])
+	return int(n.get("cookies", 0)) - deco.count(true)
+
+
+func on_deco_done(D: Dictionary) -> void:
+	var n := _n()
+	var deco: Array = n.get("cookieDeco", [])
+	deco.resize(int(n.get("cookies", 0)))
+	for k in D.res.size():
+		deco[D.todo[k]] = D.res[k] != "miss"
+	n["cookieDeco"] = deco.map(func(v): return v == true)
+	var iced: int = D.res.count("perfect") + D.res.count("good")
+	if D.res.count("perfect") == D.res.size():
+		Sfx.jackpot()
+		note("BEAUTIFULLY ICED! %d cookies · guests tip more for these" % iced)
+	elif iced > 0:
+		note("ICED. %d of %d came out nicely" % [iced, D.res.size()])
+	else:
+		note("The icing went everywhere. Still tasty.")
 
 
 func on_dough_done(D: Dictionary) -> void:
@@ -279,16 +316,23 @@ func on_dough_done(D: Dictionary) -> void:
 	n["doughType"] = D.kinds[D.sel]
 	n["doughMade"] = maxi(2, perf + good + miss / 2)
 	n["doughPerf"] = perf
+	var shapes := []   # the cut shapes, then the scraps rolled again into rounds
+	for q in D.placed:
+		if q.grade != "miss":
+			shapes.append(q.get("shape", "round"))
+	while shapes.size() < n.doughMade:
+		shapes.append("round")
+	n["doughShapes"] = shapes.slice(0, n.doughMade)
 	Sfx.play("thud")
 	if perf >= 5:
 		Sfx.jackpot()
 	var nm: String = COOKIE[n.doughType].pl
 	if perf >= 5:
-		note("PERFECT SCOOPS! %s even %s · bake them on the hearth" % ["Six" if n.doughMade == 6 else str(n.doughMade), nm])
+		note("PERFECT CUTS! %s neat %s · bake them on the hearth" % ["Six" if n.doughMade == 6 else str(n.doughMade), nm])
 	elif miss == 0:
-		note("NICE AND EVEN. %d %s on the tray" % [n.doughMade, nm])
+		note("NICELY CUT. %d %s on the tray" % [n.doughMade, nm])
 	else:
-		note("%s. Some ran together · %d %s" % ["A BIT BLOBBY" if miss > 2 else "ONE BLOB", n.doughMade, nm])
+		note("%s. The scraps were rolled again · %d %s" % ["A BIT RAGGED" if miss > 2 else "ONE TORN", n.doughMade, nm])
 	note("A tray of %s. Bake them in the Dutch oven on the hearth." % nm)
 
 
@@ -332,6 +376,7 @@ func _use_oven() -> void:
 		n["ovenType"] = n.get("doughType", "choc")
 		n["ovenMade"] = n.get("doughMade", 6)
 		n["ovenPerf"] = n.get("doughPerf", 0)
+		n["ovenShapes"] = n.get("doughShapes", [])
 		Sfx.play("thud")
 		note("Into the Dutch oven they go. Keep the fire hot, and pull them out when they are golden.")
 	elif n.get("oven") == "ready":
@@ -373,7 +418,13 @@ func _take_cookies() -> void:
 		pads.art.burst(206, 80, "miss")
 		note("%s. One crumbled · %d left" % ["A LITTLE PALE" if b < 0.5 else "A LITTLE DARK", n.cookies])
 	n["ovenB"] = 0.0
-	note("Warm %s! Share them with guests, or press F to eat one." % nm)
+	var shapes: Array = n.get("ovenShapes", [])
+	shapes = shapes.slice(0, n.cookies)
+	while shapes.size() < int(n.cookies):
+		shapes.append("round")
+	n["cookieShapes"] = shapes
+	n["cookieDeco"] = []
+	note("Warm %s! Share them with guests, ice them at the table, or press F to eat one." % nm)
 
 
 # ---------------------------------------------------------------- the supply chest (1.0 case 'chest')
@@ -437,6 +488,40 @@ static func cookie_fav(g) -> String:
 	return ["choc", "sugar", "snick", "ginger"][h % 4]
 
 
+## The shape a guest loves, from their name (as `cookie_fav`, salted so it is not the same pick).
+static func cookie_shape(g) -> String:
+	var h := 7
+	for c in String(g.data.get("key", g.data.name)):
+		h = (h * 37 + c.unicode_at(0) + 11) & 0xFFFFFFFF
+	return SHAPES[h % SHAPES.size()]
+
+
+## Which cookie to hand over: the wanted shape (iced first), else an iced one, else the last. `plain_first` (eating one
+## yourself) keeps the iced ones for guests.
+static func pick_cookie(n: Dictionary, want: String, plain_first := false) -> int:
+	var shapes: Array = n.get("cookieShapes", [])
+	var deco: Array = n.get("cookieDeco", [])
+	var cnt := int(n.get("cookies", 0))
+	var best := cnt - 1
+	var score := -1
+	for i in cnt:
+		var iced: bool = i < deco.size() and deco[i]
+		var sc := (4 if i < shapes.size() and shapes[i] == want else 0) + ((0 if iced else 2) if plain_first else (1 if iced else 0))
+		if sc > score:
+			score = sc
+			best = i
+	return maxi(best, 0)
+
+
+static func _take_cookie(n: Dictionary, i: int) -> void:
+	n["cookies"] = int(n.cookies) - 1
+	for k in ["cookieShapes", "cookieDeco"]:
+		var a: Array = n.get(k, [])
+		if i < a.size():
+			a.remove_at(i)
+		n[k] = a
+
+
 func gift_prompt(g) -> Array:
 	var n := _n()
 	var h := _hands()
@@ -452,7 +537,10 @@ func gift_prompt(g) -> Array:
 			var ck: String = n.get("cookieType", "choc")
 			if g.cookie:
 				return ["%s already had a cookie" % nm, "", true]
-			return ["Give %s %s" % [nm, COOKIE[ck].a], ("their favourite! · " if cookie_fav(g) == ck else "") + "%d left" % int(n.cookies), false]
+			var want := cookie_shape(g)
+			var has_want := (n.get("cookieShapes", []) as Array).has(want)
+			return ["Give %s %s" % [nm, COOKIE[ck].a], ("their favourite! · " if cookie_fav(g) == ck else "") \
+				+ ("they love %s! · " % SHAPE_A[want] if has_want else "") + "%d left" % int(n.cookies), false]
 		"blanket":
 			if g.pending().has("cold") and not g.shawl:
 				return ["Tuck the quilt around %s" % nm, "and the scarf", false]
@@ -479,11 +567,16 @@ func give_cookie(g) -> bool:
 	var ck: String = n.get("cookieType", "choc")
 	var q: String = n.get("cookieQ", "good")
 	var fav := cookie_fav(g) == ck
-	var tip := (2 if fav else 0) + (1 if q == "perfect" else 0) - (1 if q == "crisp" else 0)
+	var i := pick_cookie(n, cookie_shape(g))
+	var shape: String = (n.get("cookieShapes", []) as Array)[i] if i < (n.get("cookieShapes", []) as Array).size() else "round"
+	var iced: bool = i < (n.get("cookieDeco", []) as Array).size() and n.cookieDeco[i]
+	var loved := shape == cookie_shape(g)
+	var tip := (2 if fav else 0) + (1 if q == "perfect" else 0) - (1 if q == "crisp" else 0) + (1 if loved else 0) + (1 if iced else 0)
 	if not g.receive("cookie", {"tip": tip}):
 		return false
-	n["cookies"] = int(n.cookies) - 1
-	g.say(COOKIE_FAV[ck].pick_random() if fav else (COOKIE_CRISP.pick_random() if q == "crisp" else COOKIE_LINES.pick_random()))
+	_take_cookie(n, i)
+	g.say(SHAPE_LINES[shape] if loved and not fav else (ICED_LINES.pick_random() if iced and not fav else \
+		(COOKIE_FAV[ck].pick_random() if fav else (COOKIE_CRISP.pick_random() if q == "crisp" else COOKIE_LINES.pick_random()))))
 	return true
 
 
@@ -527,7 +620,7 @@ func eat_cookie() -> bool:
 	var n := _n()
 	if int(n.get("cookies", 0)) <= 0:
 		return false
-	n["cookies"] = int(n.cookies) - 1
+	_take_cookie(n, pick_cookie(n, "", true))
 	Sfx.play("munch")
 	n["body"] = minf(100.0, float(n.get("body", 75.0)) + 15.0)
 	note(("Still warm. %d left." % n.cookies) if n.cookies > 0 else "The last cookie. Worth it.")
@@ -763,8 +856,10 @@ func _shots(dir: String) -> void:
 	await snap.call("cocoa_drop.png", Vector3(-0.9, 0.1, -1.2), 0.0, -0.55)
 	pads.drop = {}
 	pads.start_dough(Cocoa.cookie_kinds())
-	pads.dough.phase = "scoop"
+	pads.dough.phase = "cut"
+	pads.dough.grid.fill(1.0)
 	for i in 3:
-		pads.dough.placed.append({"x": CocoaPads.DOUGH_SPOTS[i][0] + 2.0, "y": CocoaPads.DOUGH_SPOTS[i][1], "grade": "perfect"})
+		pads.dough.shape = i
+		pads.dough_cut(Vector2(60 + i * 52, 70))
 	await snap.call("cocoa_dough.png", Vector3(-2.2, 0.1, 1.2), PI / 2, -0.5)
 	get_tree().quit()

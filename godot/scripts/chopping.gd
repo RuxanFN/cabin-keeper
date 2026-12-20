@@ -6,18 +6,13 @@ extends Node3D
 ## Flow: take a log from the pile (E) -> set it on the block (E) -> hold E over the block and move the mouse to put the blade
 ## over the sweet spot on the log's end -> let go of E to swing. A perfect or good hit splits it in one blow; otherwise it
 ## takes `chops_needed()` blows. Splitting gives firewood (`n.wood`, capped by `wood_cap()`), which the hearth burns (fire.gd).
-## Pines: with the axe in hand, E fells a yard pine in `treeHp()` swings; it drops 3 logs to carry to the block.
-## State: `n.pile`, `n.log` (carried), `n.blockLog`, `n.logKind` (null, "knot", "birch"), `n.chops`, `n.axeStreak`, `n.wood`,
-## `n.birchWood`, `n.treeHp` (one per yard pine, 0 = down) and `n.gLogs` (logs lying in the yard).
-## Shortcuts: the felling swing uses the block swing's pose (1.0 has its own flat sweep); no sound or hit-stop until the
-## audio port; the stump is a plain faceted cylinder like in 1.0; quest and notebook events arrive with their PRs.
+## The yard pines are felling.gd (`Felling`), a child of this; only one of the two swings the axe at a time.
+## State: `n.pile`, `n.log` (carried), `n.blockLog`, `n.logKind` (null, "knot", "birch"), `n.chops`, `n.axeStreak`, `n.wood`
+## and `n.birchWood`.
 
 const BLOCK := Vector3(0.9, 0.0, 6.6)
 const LOG_Y := 0.8                       ## the log on the block: centre height, .45 long, .12 across
 const PILE_AT := Vector3(-3.1, 0.0, 4.55)
-const CHOP_SPOTS := [[-6.2, 9.5, 1.1], [6.5, 9.0, 1.3], [-7.5, 5.5, 0.9], [7.6, 4.0, 1.0], [-3.3, 9.9, 0.9], [-0.9, 10.1, 0.85], [6.9, 6.95, 0.95], [-5.6, 7.3, 0.8]]
-const YARD_CARD := {"Tree_yard1": "Tree_pine1", "Tree_yard2": "Tree_pine3"}   ## the card pine each yard pine is drawn as
-const YARD_KINDS := ["Tree_yard1", "Tree_yard2", "Tree_yard2", "Tree_yard1", "Tree_yard1", "Tree_yard2", "Tree_yard1", "Tree_yard2"]
 const AXE_GRAIN := [-0.26, -0.13, 0.0]
 const AXE_SPOT := [-10.0, -5.0, 5.0, 10.0]
 const AXE_START := Vector2(56, 40)       ## the raised blade always starts over the middle of the log (pad units)
@@ -35,8 +30,7 @@ var _pile_use: Usable
 var _block_use: Usable
 var _log: Node3D                         ## the log on the block
 var _log_mats: Array[MeshInstance3D] = []
-var _trees: Array = []                   ## per pine: {g, body, stump, notch, x, z, s, ry, wobble, state, t, dir}
-var _glogs: Array[Node3D] = []
+var felling: Felling                     ## the yard pines (null without a yard)
 var _raise := {}                         ## {t, x, y, by_key} while the axe is raised over the log
 var _swing := {}                         ## {t, hit, target, from, up, hit_at}
 var _lift := 0.0
@@ -50,7 +44,7 @@ var _log_r := 0.06                       ## the block log's radius, from its mod
 var _pieces: Array = []                  ## the split log's three wedges in flight (1.0 MG.split.pcs)
 var _piece_root: Node3D
 var _crack: MeshInstance3D               ## the crack that opens in the log's top with each blow that does not split it (1.0 logCrack)
-var _kick := 0.0                         ## camera shake left from the last blow (1.0 player.shake)
+var _kick := 0.0                         ## (felling.gd's blows and falls add to it too) camera shake left from the last blow (1.0 player.shake)
 
 
 func _ready() -> void:
@@ -67,13 +61,13 @@ func _ready() -> void:
 	_block_use.used.connect(func(_p): block_use())
 	_build_block_log()
 	if yard:
-		_build_trees()
+		felling = Felling.new(self)
+		add_child(felling)
 	_pad = AxePad.new(self)
 	add_child(_pad)
 	_pad.gpu = PadSplitGpu.new()
 	_pad.add_child(_pad.gpu)
 	_pad.art.gpu = _pad.gpu
-	_sync_trees()
 
 
 func _usable(at: Vector3, radius: float, pick_radius: float) -> Usable:
@@ -96,11 +90,6 @@ static func wood_cap() -> int:
 static func chops_needed() -> int:
 	var n: Dictionary = GameState.n
 	return maxi(1, (2 if GameState.g.get("gifts", {}).get("mittens") else 3) - (1 if GameState.has_up("axe") else 0)) + (1 if n.get("logKind") == "knot" else 0)
-
-
-## 1.0 treeHp(): swings to fell a pine.
-static func tree_hp() -> int:
-	return 4 if GameState.has_up("axe") else 5
 
 
 ## 1.0 axeRadii(): the perfect and the good radius around the sweet spot (pad units), tighter with a streak.
@@ -189,7 +178,7 @@ func block_use() -> void:
 
 ## 1.0 axeRaise: lift the axe over the log; the blade starts mid-log and drifts as your arms tire.
 func raise_axe(by_key: bool) -> void:
-	if not _swing.is_empty() or not _raise.is_empty():
+	if not _swing.is_empty() or not _raise.is_empty() or (felling and felling.busy()):
 		return
 	if _target.is_empty():
 		_log_setup()
@@ -217,7 +206,6 @@ func _log_setup() -> void:
 	_target = {"a": a, "x": 56.0 + ca * off, "y": 40.0 + sa * off * 0.85, "knot": null}
 	if n.get("logKind") == "knot":
 		_target["knot"] = Vector2(56.0 + ca * 11.0 * side - sa * 6.0, 40.0 + (sa * 11.0 * side + ca * 6.0) * 0.85)
-	PadArt.half_model_soon(_target, n.get("logKind") == "birch")   # ready the split halves before the blow lands
 
 
 ## 1.0 axeSway: the blade never sits still, more as the arms tire, a lot more on a knot.
@@ -305,7 +293,7 @@ func do_chop(grade: String) -> void:
 	Sfx.play("split")
 	_start_split()
 	if not last_t.is_empty():
-		_pad.S.split = {"t": 0.0, "T": last_t, "birch": kind == "birch", "model": null, "fall": null, "chips": null}
+		_pad.S.split = {"t": 0.0, "T": last_t, "kind": kind, "fall": null}
 		_pad.S.hold = 1.15
 		_pad.art.kind = "axe"
 	if add > 0:
@@ -561,231 +549,13 @@ func _tint_log(kind) -> void:
 			mi.set_surface_override_material(i, c)
 
 
-# ---------------------------------------------------------------- the yard pines
-
-func _build_trees() -> void:
-	var src := (load("res://assets/models/trees.gltf") as PackedScene).instantiate()
-	var fresh := RandomNumberGenerator.new()
-	fresh.seed = 7
-	for i in CHOP_SPOTS.size():
-		var spot: Array = CHOP_SPOTS[i]
-		var s: float = spot[2]
-		if clear_of.any(func(p: Vector3): return Vector2(p.x - spot[0], p.z - spot[1]).length() < 3.0):
-			_trees.append({"skip": true})   # a pine in the wagon's bay: not planted, and never counted standing
-			continue
-		var tpl := src.find_child(YARD_KINDS[i], true, false) as Node3D
-		var g := Node3D.new()
-		g.name = "Pine%d" % i
-		var ry := fresh.randf() * TAU
-		g.position = Vector3(spot[0], 0, spot[1])
-		g.rotation.y = ry
-		g.scale = Vector3.ONE * s
-		if tpl:
-			var m := tpl.duplicate() as Node3D
-			m.transform = Transform3D.IDENTITY
-			Pines.dress_node(m)
-			for mi in m.find_children("*", "MeshInstance3D", true, false):   # 2.0: the card pine of the same size and shape
-				mi.mesh = Pines.look(YARD_CARD[YARD_KINDS[i]] if Pines.USE_CARDS else YARD_KINDS[i], mi.mesh)   # the smooth set has the trimmed yard pines
-			g.add_child(m)
-		add_child(g)
-		var body := StaticBody3D.new()   # the trunk (1.0 collider ±.38 s)
-		var sh := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = 0.4 * s
-		cyl.height = 2.4
-		sh.shape = cyl
-		body.add_child(sh)
-		body.position = Vector3(spot[0], 1.2, spot[1])
-		add_child(body)
-		var stump := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.13 * s
-		cm.bottom_radius = 0.17 * s
-		cm.height = 0.26
-		cm.radial_segments = 7
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color("4a3020")
-		cm.material = mat
-		stump.mesh = cm
-		stump.position = Vector3(spot[0], 0.13, spot[1])
-		stump.visible = false
-		add_child(stump)
-		var u := _usable(Vector3(spot[0], 0, spot[1]), 2.6, 0.9)
-		u.pick_height = 1.3
-		u.label = _tree_label.bind(i)
-		u.used.connect(func(_p): start_swing(i))
-		_trees.append({"g": g, "body": body, "stump": stump, "use": u, "x": float(spot[0]), "z": float(spot[1]), "s": s, "ry": ry,
-			"wobble": 0.0, "state": "up", "t": 0.0, "dir": Vector2(1, 0), "axis": Vector3.RIGHT})
-	src.free()
-
-
-func _tree_label(i: int) -> String:
-	var hp: Array = GameState.n.get("treeHp", [])
-	if _trees[i].has("skip") or not holding_axe() or i >= hp.size() or int(hp[i]) <= 0 or _trees[i].state != "up":
-		return ""
-	return "E: fell the pine"
-
-
-## A new night finds the pines standing again (1.0 resetForest, from startNight): `n.treeHp` is missing then.
-func _sync_trees() -> void:
-	var n: Dictionary = GameState.n
-	if n.has("treeHp"):
-		return
-	if not yard:
-		n["treeHp"] = []
-		n["gLogs"] = []
-		return
-	n["treeHp"] = []
-	n["gLogs"] = []
-	for i in CHOP_SPOTS.size():
-		(n.treeHp as Array).append(0 if _trees[i].has("skip") else tree_hp())
-	for T in _trees:
-		if T.has("skip"):
-			continue
-		T.state = "up"
-		T.wobble = 0.0
-		T.g.visible = true
-		T.g.basis = Basis(Vector3.UP, T.ry).scaled(Vector3.ONE * T.s)
-		T.body.get_child(0).disabled = false
-		T.stump.visible = false
-	for l in _glogs:
-		l.queue_free()
-	_glogs.clear()
-
-
-## E at a pine with the axe in hand: start the felling swing (1.0 startSwing('pine')).
-func start_swing(i: int) -> void:
-	if not holding_axe() or not _swing.is_empty() or not _raise.is_empty() or _trees[i].has("skip"):
-		return
-	if _trees[i].state != "up" or int(GameState.n.treeHp[i]) <= 0:
-		return
-	_swing = {"t": 0.0, "hit": false, "target": i}
-
-
-## 1.0 hitTree: one blow. The notch grows toward you; the last blow starts the fall.
-func hit_tree(i: int) -> void:
-	var T: Dictionary = _trees[i]
-	var hp: Array = GameState.n.treeHp
-	if T.has("skip") or T.state != "up" or int(hp[i]) <= 0:
-		return
-	hp[i] = int(hp[i]) - 1
-	T.wobble = 1.0
-	var at: Vector3 = (T.g as Node3D).global_position + Vector3(0, 1.0, 0)
-	Sfx.play("axe", at, 1.0, 0.92, "SFX", 8.0)   # the blade biting the trunk, a touch deeper than on a log
-	var done := tree_hp() - int(hp[i])
-	var p := get_tree().get_first_node_in_group("player") as Node3D
-	var from := to_local(p.global_position) if p else Vector3(T.x, 0, T.z + 3)
-	var d := Vector2(T.x - from.x, T.z - from.z)
-	d = d.normalized() if d.length() > 0.001 else Vector2(1, 0)
-	if int(hp[i]) <= 0:
-		T.state = "creak"
-		T.t = 0.0
-		T.dir = d
-		T.axis = Vector3(d.y, 0, -d.x)
-		(T.body.get_child(0) as CollisionShape3D).disabled = true
-		_note("TIMBER! Stand clear")
-		Sfx.play("tree_fall", at, 1.0, 1.0, "SFX", 14.0)   # creaks and cracks, then the crash as it lands 1.65 s from now
-	elif int(hp[i]) == 1:
-		_note("One more! It is leaning")
-
-
-func _tilt(T: Dictionary, ang: float) -> void:
-	T.g.basis = Basis(T.axis, ang) * Basis(Vector3.UP, T.ry).scaled(Vector3.ONE * T.s)
-
-
-func _update_trees(dt: float) -> void:
-	for i in _trees.size():
-		var T: Dictionary = _trees[i]
-		if T.has("skip"):
-			continue
-		match T.state:
-			"up":
-				if T.wobble > 0.0:
-					T.wobble = maxf(0.0, T.wobble - dt * 2.5)
-					var hp_left: int = int(GameState.n.treeHp[i])
-					T.g.basis = Basis.from_euler(Vector3(sin(_t * 31.0) * 0.02 * T.wobble, T.ry, sin(_t * 38.0) * 0.025 * T.wobble)).scaled(Vector3.ONE * T.s)
-					if hp_left <= 1 and hp_left > 0:
-						T.g.basis = Basis(Vector3(-1, 0, 0), 0.035 * (1.0 - T.wobble * 0.5)) * T.g.basis   # leans once it is nearly through
-			"creak":
-				T.t += dt
-				_tilt(T, 0.04 + T.t * 0.18 + sin(_t * 40.0) * 0.01 * (1.0 - T.t / 0.5))
-				if T.t > 0.5:
-					T.state = "falling"
-					T.t = 0.0
-					T.stump.visible = true
-			"falling":
-				T.t += dt
-				var k := minf(1.0, pow(T.t / 1.15, 2.2))
-				_tilt(T, 0.13 + k * (PI / 2.0 - 0.05 - 0.13))
-				if k >= 1.0:
-					T.state = "down"
-					T.t = 0.0
-			"down":
-				T.t += dt
-				if T.g.visible:
-					_tilt(T, PI / 2.0 - 0.05 - absf(sin(T.t * 13.0)) * exp(-T.t * 7.0) * 0.12)
-				if T.t > 0.6 and T.g.visible:
-					T.g.visible = false
-					_drop_logs(T)
-					_note("+3 LOGS. Carry them to the chopping block")
-
-
-## 1.0 dropLogs: three logs where the pine fell, spread out when they would land on the fence.
-func _drop_logs(T: Dictionary) -> void:
-	var list: Array = GameState.n.gLogs
-	for k in 3:
-		var dist := (1.1 + k * 0.85) * float(T.s)
-		var rx: float = T.x + T.dir.x * dist
-		var rz: float = T.z + T.dir.y * dist
-		var x := clampf(rx, -7.3, 7.3)
-		var z := clampf(rz, 3.8, 10.3)
-		if x != rx or z != rz:
-			x = clampf(x - T.dir.y * (k - 1) * 0.45, -7.3, 7.3)
-			z = clampf(z + T.dir.x * (k - 1) * 0.45 - (k * 0.25 if z == 10.3 else 0.0), 3.8, 10.3)
-		list.append([x, z, atan2(-T.dir.y, T.dir.x) + (_rng.randf() - 0.5) * 0.5])
-		_spawn_glog(list.size() - 1)
-
-
-func _spawn_glog(idx: int) -> void:
-	var rec: Array = GameState.n.gLogs[idx]
-	var holder := Node3D.new()
-	holder.position = Vector3(rec[0], 0.11, rec[1])
-	holder.rotation.y = rec[2]
-	var m := Hands.clone_item("Item_log")
-	if m:
-		m.scale = Vector3.ONE * 1.4   # reads as a felled length lying in the snow
-		holder.add_child(m)
-	add_child(holder)
-	_glogs.append(holder)
-	var u := _usable(Vector3(rec[0], 0.1, rec[1]), 1.7, 0.7)
-	u.pick_radius = 0.7
-	u.label = func(): return "E: pick up the log" if not GameState.n.get("log", false) else ""
-	u.used.connect(func(_p):
-		if GameState.n.get("log", false):
-			return
-		GameState.n["log"] = true
-		(GameState.n.gLogs as Array).erase(rec)
-		_glogs.erase(holder)
-		holder.queue_free()
-		u.queue_free())
-
-
 # ---------------------------------------------------------------- the frame
 
 func _process(dt: float) -> void:
 	_t += dt
-	_sync_trees()
 	var n: Dictionary = GameState.n
 	var hands := _hands()
-	if yard and _glogs.size() != (n.gLogs as Array).size():   # a save loaded or a new night: rebuild what lies in the yard
-		for l in _glogs:
-			l.queue_free()
-		_glogs.clear()
-		for i in (n.gLogs as Array).size():
-			_spawn_glog(i)
 	_log.visible = n.get("blockLog", false)
-	if yard:
-		_update_trees(dt)
 	_update_split(dt)
 	_shake(dt)
 	if not n.get("blockLog", false):
@@ -808,13 +578,10 @@ func _process(dt: float) -> void:
 			hands.axe_pose = P
 		if not _swing.hit and _swing.t >= _swing.hit_at:
 			_swing.hit = true
-			if _swing.target is int:
-				hit_tree(_swing.target)
-			else:
-				do_chop(_swing.grade)
+			do_chop(_swing.grade)
 		if _swing.t > _swing.hit_at + 0.5:
 			_swing = {}
-	elif hands:
+	elif hands and not (felling and felling.busy()):
 		if _lift > 0.01:
 			var P := _mix(AXE_POSE.rest, AXE_POSE.up, _smooth(_lift))
 			if up:
@@ -922,7 +689,7 @@ class AxePad extends CanvasLayer:
 	func _init(c: Chopping) -> void:
 		ch = c
 		layer = 3
-		cozy.warm()   # the split's board, painted now so the split never hitches
+		cozy.warm()   # the split's paintings, done now so the split never hitches
 		_c = Control.new()
 		_c.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -958,7 +725,7 @@ class AxePad extends CanvasLayer:
 		var text := "Split!" if S.split != null else ("Steady the blade on the gold · %s to swing down" % ("let go of E" if A.by_key else "let go of the mouse") if not A.is_empty()
 			else ("A knotty log: the blade will buck · " if lk == "knot" else ("Birch: a big sweet spot · " if lk == "birch" else "")) + "Hold E to raise the axe over the log")
 		if S.split != null:
-			_lh = cozy.present_split(_c, _dt, art, text, _lh)
+			_lh = cozy.present_split(_c, _dt, art, S.split, int(n.get("axeStreak", 0)), float(n.get("time", 0.0)), text, _lh)
 		else:
 			cozy.paint(_dt, art, S, A, ch._target, lk, Chopping.axe_radii(), int(n.get("axeStreak", 0)), float(n.get("time", 0.0)))
 			_lh = cozy.present(_c, _dt, text, _lh)

@@ -20,6 +20,7 @@ var gate: Node3D
 var _gate_rest: Basis
 var _k := 0.0                    ## 0 shut, 1 open
 var _slots: Array[Node3D] = []
+var _snd: AudioStreamPlayer3D     ## the latch and the slam (tools/bake_horn.py)
 var _shown: Array[Node3D] = []
 
 
@@ -43,28 +44,32 @@ func _ready() -> void:
 		if s:
 			_slots.append(s)
 	var door := Usable.new()
-	door.position = Vector3(-0.3, 0.85, 2.02)
-	door.radius = 1.6
-	door.pick_radius = 0.4
+	door.radius = 3.4
 	door.label = func(): return "" if car.driving or GameState.ui_open else ("E: shut the trunk" if open else "E: open the trunk")
 	door.used.connect(func(_p): toggle())
-	car.add_child.call_deferred(door)
+	add_child(door)
+	door.cover(car, AABB(Vector3(-0.97, 0.15, 1.55), Vector3(1.94, 1.47, 0.55)))   # the whole back of the car, rear window and bumper too
+	if gate:
+		door.cover(car, AABB(Vector3(-0.54, 0.45, 1.75), Vector3(1.08, 0.62, 0.18)), gate)   # and the door where it has swung to,
+		door.cover(car, AABB(Vector3(-0.36, 0.44, 1.93), Vector3(0.72, 0.66, 0.25)), gate)   # with the spare on its back (apart, so neither hides the brush inside)
 	var bay := Usable.new()
-	bay.position = Vector3(0.05, 0.72, 1.62)
-	bay.radius = 1.9
-	bay.pick_radius = 0.35
-	bay.priority = 1   # in front of the door's own point
+	bay.radius = 3.4
 	bay.label = _bay_label
 	bay.used.connect(func(_p): bay_use())
-	car.add_child.call_deferred(bay)
+	add_child(bay)
+	bay.cover(car, AABB(Vector3(-0.6, 0.4, 1.55), Vector3(1.2, 0.65, 0.57)))   # just proud of the back of the car round it, so it comes first
+	_snd = AudioStreamPlayer3D.new()
+	_snd.bus = "SFX"
+	_snd.unit_size = 6.0
+	_snd.position = Vector3(0, 0.9, 2.0)
+	add_child(_snd)
 	_show.call_deferred()
 
 
 func toggle() -> void:
 	open = not open
-	Sfx.play("creak" if open else "thock", car.global_position + car.global_basis * Vector3(0, 0.9, 2.0), 0.5, 1.1 if open else 0.8)
-	if not open:
-		Sfx.play("thud", car.global_position + car.global_basis * Vector3(0, 0.9, 2.0), 0.45, 1.2)
+	if open:
+		car._sound("trunk_open", -3.0, _snd)   # shutting, the slam comes as it lands (_process)
 
 
 func _held() -> String:
@@ -179,7 +184,10 @@ static func _rel(root: Node3D, n: Node3D) -> Transform3D:
 
 
 func _process(dt: float) -> void:
+	var was := _k
 	_k = move_toward(_k, 1.0 if open else 0.0, dt / SWING)
+	if was > 0.0 and _k == 0.0:
+		car._sound("trunk_close", -1.0, _snd)
 	if gate:
 		var e := _k * _k * (3.0 - 2.0 * _k)
 		if not open:

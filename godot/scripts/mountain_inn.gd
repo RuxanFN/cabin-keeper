@@ -89,9 +89,14 @@ func _ready() -> void:
 		_check_trails.call_deferred(trails)
 		_check_pass2.call_deferred()
 		_check_dress.call_deferred()
+	await LoadingScreen.step(0.96)   # the yard's pieces one a frame: all in the frame after the last step was a 400-500 ms frame
 	$Inn.add_child(YardFence.new())   # 1.0 fence round the yard (port PR 23)
+	for f in 3:   # its posts go down a physics tick or two later: each piece's ground rays get their own frame
+		await LoadingScreen.step(0.97)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
 	$Inn.add_child(SnowDress.new())   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
+	for f in 4:
+		await LoadingScreen.step(0.99)
 	var drive := Driveway.new()   # 2.0: the lane's bend, lanterns, markers, sign, mailbox, woodshed, its snow (driveway.gd)
 	add_child(drive)
 	if own_checks:
@@ -106,6 +111,8 @@ func _ready() -> void:
 		ash.dir = args[args.find("--arrival-shots") + 1]
 		ash.drive = drive
 		add_child(ash)
+	for f in 4:
+		await LoadingScreen.step(1.0)
 	add_child(SnowLook.new())   # the shared snow shader on the yard, porch and path (port PR 15); after every snow mesh exists, or the ones added later keep their plain material
 	var by_car := "--road" in args or "--world" in args   # the checks and --road start at the wagon, not in the inn
 	car.global_transform = Transform3D(Basis(Vector3.UP, PI), BAY + Vector3.UP * 0.45)
@@ -122,7 +129,7 @@ func _ready() -> void:
 		$Inn/Fire.set_fire(70.0)
 		GameState.n["blockLog"] = true                  # a log on the block and a pine coming down, for the shots
 		for i in 5:
-			$Inn/Chopping.hit_tree(0)
+			$Inn/Chopping.felling.hit_tree(0)
 		GameState.g["hasAxe"] = true
 		GameState.n["sel"] = "axe"
 		get_tree().create_timer(7.0).timeout.connect(func():   # the axe raised over the log, for the pad shot
@@ -215,6 +222,14 @@ func _ready() -> void:
 		var cs: Node = load("res://tools/chop_shots.gd").new()
 		cs.dir = args[args.find("--chop-shots") + 1]
 		add_child(cs)
+	if "--item-shots" in args:   # Kevin's Tripo props in the hand and in their places (tools/item_shots.gd)
+		var its: Node = load("res://tools/item_shots.gd").new()
+		its.dir = args[args.find("--item-shots") + 1]
+		add_child(its)
+	if "--fell-shots" in args:   # felling a yard pine, from the keeper's eyes (tools/fell_shots.gd)
+		var fs: Node = load("res://tools/fell_shots.gd").new()
+		fs.dir = args[args.find("--fell-shots") + 1]
+		add_child(fs)
 	if "--outbuilding-shots" in args:   # close-ups of the outbuildings (port PR 17)
 		var os_: Node = load("res://tools/outbuilding_shots.gd").new()
 		os_.dir = args[args.find("--outbuilding-shots") + 1]
@@ -237,8 +252,6 @@ func _ready() -> void:
 		var ck: Node = load("res://tools/cockpit_shots.gd").new()
 		ck.dir = args[args.find("--cockpit-shots") + 1]
 		add_child(ck)
-	if "--qa-car-fix" in args:   # a night stall played through the real keys (tools/qa_car_fix.gd)
-		add_child(load("res://tools/qa_car_fix.gd").new())
 	if "--qa-trunk" in args:   # the trunk and the snow brush through real keys (tools/qa_trunk.gd)
 		add_child(load("res://tools/qa_trunk.gd").new())
 	if "--car-inspect" in args:   # the car's cabin from every seat and corner, for hunting clipping and odd shapes
@@ -249,6 +262,10 @@ func _ready() -> void:
 		var ns: Node = load("res://tools/npc_car_shots.gd").new()
 		ns.dir = args[args.find("--npc-car-shots") + 1]
 		add_child(ns)
+	if "--dent-shots" in args:   # every crash zone at each level (tools/dent_shots.gd)
+		var ds: Node = load("res://tools/dent_shots.gd").new()
+		ds.dir = args[args.find("--dent-shots") + 1]
+		add_child(ds)
 	if "--car-shots" in args:   # the keeper's car parked at the inn: turnaround, wheels, door, headlights
 		var cs: Node = load("res://tools/car_shots.gd").new()
 		cs.dir = args[args.find("--car-shots") + 1]

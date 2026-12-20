@@ -37,6 +37,10 @@ const CLERKS := {
 		"look": {"coat": 0x9A3A2E, "trim": 0xE2C28A, "pants": 0x3A3A44, "boots": 0x3A2A20, "skin": 0xE0AC85, "hair": 0x6A4A30, "hairStyle": "short", "hat": "beanie", "scale": 1.0},
 		"hello": ["Pumps are self-serve. Pay as you go.", "Open all night. Somebody's got to be."],
 		"again": ["Still out driving? Careful on the pass."]},
+	"garage": {"key": "garage_clerk", "name": "Dell Hollis", "role": "Mechanic",
+		"look": {"coat": 0x33507A, "trim": 0xC8442E, "pants": 0x2E4266, "boots": 0x2A2420, "skin": 0xC98E68, "hair": 0x2E2420, "hairStyle": "short", "hat": "beanie", "scale": 1.03},
+		"hello": ["Dell. Ray runs the pumps, I fix what comes in on a rope."],
+		"again": []},
 }
 
 
@@ -48,7 +52,7 @@ const CLERKS := {
 const REGULARS: Array[Dictionary] = [
 	{"key": "mara", "name": "Mara Lind", "role": "Retired teacher", "trait": "chatty", "home": "home_house14",
 		"look": {"coat": 0x7A4A6A, "trim": 0xE8D8C0, "pants": 0x3A3440, "boots": 0x4A3424, "skin": 0xF0CDB0, "hair": 0xD0D0CC, "hairStyle": "bun", "scarf": 0xD8B04A, "glasses": true, "scale": 0.94},
-		"day": [[14.5, "bakery_counter", "buy"], [16.0, "bridge_rail", "watch"], [18.5, "cafe_counter", "coffee"], [20.5, "diner_counter", "supper"], [23.0, "home_house14", "home"]]},
+		"day": [[14.0, "bakery_counter", "buy"], [16.0, "bridge_rail", "watch"], [18.5, "cafe_counter", "coffee"], [20.5, "diner_counter", "supper"], [23.0, "home_house14", "home"]]},
 	{"key": "elias", "name": "Elias Brandt", "role": "Ice fisher", "trait": "quiet", "home": "home_house15",
 		"look": {"coat": 0x3E5A4A, "trim": 0xC8B890, "pants": 0x34343C, "boots": 0x3A2A20, "skin": 0xD8A07A, "hair": 0x6A6660, "hairStyle": "short", "beard": true, "hat": "beanie", "hatColor": 0x8A6A3A, "scale": 1.04},
 		"day": [[14.5, "bench_dock_1", "fish"], [19.5, "home_house15", "home"], [22.0, "bench_square_2", "sit"], [24.5, "home_house15", "home"]]},
@@ -60,7 +64,7 @@ const REGULARS: Array[Dictionary] = [
 		"day": [[15.0, "bench_overlook_1", "look"], [18.0, "home_house08", "home"], [21.0, "bench_overlook_1", "stars"], [23.5, "home_house08", "home"]]},
 	{"key": "pip", "name": "Pip Pruitt", "role": "Student", "trait": "dreamy", "home": "home_house02",
 		"look": {"coat": 0x4A7AA0, "trim": 0xF0E8D8, "pants": 0x2E2E38, "boots": 0x6A3A2A, "skin": 0xF2D2B6, "hair": 0xC07A3A, "hairStyle": "braid", "scarf": 0xC0392B, "hat": "beanie", "hatColor": 0xE2C28A, "scale": 0.9},
-		"day": [[14.5, "post_counter", "post"], [16.0, "grocery_counter", "errand"], [18.5, "bridge_rail", "dream"], [20.5, "cafe_counter", "cocoa"], [23.0, "home_house02", "home"]]},
+		"day": [[14.0, "post_counter", "post"], [16.0, "grocery_counter", "errand"], [18.5, "bridge_rail", "dream"], [20.5, "cafe_counter", "cocoa"], [23.0, "home_house02", "home"]]},
 	{"key": "bram", "name": "Bram Holt", "role": "Snowplough driver", "trait": "tired", "home": "home_house01",
 		"look": {"coat": 0xD08A2A, "trim": 0x3A3A3A, "pants": 0x34343E, "boots": 0x2A2420, "skin": 0x9A6A4A, "hair": 0x1E1612, "hairStyle": "short", "mustache": true, "hat": "beanie", "hatColor": 0x2E3A5A, "scale": 1.08},
 		"day": [[16.5, "hardware_counter", "parts"], [18.0, "gas_door_out", "fuel"], [23.5, "diner_counter", "coffee"], [25.5, "home_house01", "home"]]},
@@ -85,8 +89,8 @@ const OUTFITS: Array[Dictionary] = [
 ]
 
 ## Each clerk's home, where they walk after closing (TownFolk.CLERKS). The gas station never closes.
-const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house09",
-	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": ""}
+const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house14",
+	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": "", "garage": ""}
 
 
 ## Everyone on a timetable: the regulars, and the clerks (at the counter from opening (wake-up) while their shop is
@@ -98,7 +102,7 @@ static func everyone() -> Array:
 		c.kind = kind
 		c.home = CLERK_HOMES[kind]
 		c.day = [[TownPlaces.OPENS, kind + "_clerk", "work"]]
-		if kind != "gas":
+		if CLERK_HOMES[kind] != "":   # the gas station and its garage never close
 			c.day.append([TownPlaces.DINER_CLOSE if kind == "diner" else TownPlaces.SHOPS_CLOSE, c.home, "home"])
 		out.append(c)
 	return out
@@ -187,3 +191,16 @@ static func activity(f: Dictionary, hour: float) -> String:
 		if float(e[0]) <= hour:
 			a = e[2]
 	return a
+
+
+## activity -> what they hold while they're at it (town_hold.gd). A cup goes with them when they leave.
+const PROPS := {"fish": "rod", "knit": "knit", "coffee": "mug", "cocoa": "mug", "supper": "mug"}
+
+
+## The activity of the entry before the one they're on at `hour`: what they're walking away from.
+static func left_off(f: Dictionary, hour: float) -> String:
+	var a := ["home", "home"]
+	for e in f.day:
+		if float(e[0]) <= hour:
+			a.append(e[2])
+	return a[-2]

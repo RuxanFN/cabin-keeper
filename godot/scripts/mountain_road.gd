@@ -34,6 +34,7 @@ var wildlife: RoadWildlife
 var traffic: RoadTraffic       ## oncoming cars (road_traffic.gd)
 var scatter: RoadScatter       ## the day's rules and ground probe, for the wildlife too
 var _prepared := false
+var fed_later := false   ## world.gd adds this zone's children back a few a frame (all at once was a 370 ms frame), then calls finish_zone
 var _hare: Node3D
 var _hare_from: Transform3D
 var _hare_t := -1.0             ## < 0 waiting, 0..1 hopping across, > 1 sat on the far side
@@ -533,9 +534,16 @@ const TREE_LOD := 90.0   ## Pines.plant: detailed pines inside this, Tree_far cl
 
 func _ready() -> void:
 	prepare_zone()
+	if fed_later:
+		return
 	if not $Props.prebuilt:   # --road adds the zone straight into the tree: Props' own _ready built nothing, before anything was planted
 		SOLID.build($Props)
 		$Props.prebuilt = true
+	finish_zone()
+
+
+## What needs the zone's whole tree in: the lights and smoke on its marks, the peaks' life on the far ranges.
+func finish_zone() -> void:
 	_apply_weather()
 	_light_props()
 	if SnowTrails.inst:   # the far hillside and the apron take prints (_apron)

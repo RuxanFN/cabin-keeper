@@ -151,6 +151,10 @@ func _ready() -> void:
 	_shrubs(placed)
 	for t in Driveway.SCREEN:   # 2.0: a stand of pines on the bend's inside, screening the cabin from the road end
 		decor.append({"kind": "Tree_pine%d" % (1 + int(t[0] * 3.0) % 4), "x": t[0], "z": t[1], "s": t[2], "sy": 1.0, "ry": t[1] * 0.37, "cast": true})
+	for d in decor.size():   # you drive right past the far ring along the driveway: full pines there
+		var t: Dictionary = decor[d]
+		if t.kind == "Tree_far" and t.z > 8.0 and absf(t.x - Driveway.cx(t.z)) < 26.0:
+			t.kind = "Tree_pine%d" % (1 + d % 8)
 	var src := TREES.instantiate()
 	var groups := {}   # "kind|cast" -> [Transform3D]
 	var owners := {}   # "kind|cast" -> [decor index]

@@ -326,7 +326,7 @@ func draw_parts(dt: float) -> void:
 # ---------------------------------------------------------------- bursts
 
 const WORDS := {"perfect": "PERFECT!", "good": "NICE!", "miss": "OOPS"}
-## a 3 x 5 pixel font (as car_repair.gd's), only the letters the words need
+## a 3 x 5 pixel font, only the letters the words need
 const F3 := {"P": "110101110100100", "E": "111100110100111", "R": "110101110101101", "F": "111100110100100",
 	"C": "011100100100011", "T": "111010010010010", "!": "010010010000010", "N": "110101101101101", "I": "111010010010111",
 	"O": "010101101101010", "S": "011100010001110"}
@@ -495,6 +495,8 @@ var _star_n := -1      ## stars last frame, to hop a new one
 var _star_t := 9.0
 var jitter := 0.0      ## pixels of shake while something rattles (a boiling pot, tired arms)
 var bump := 0.0        ## a downward knock (an axe landing), decays on its own
+var tug := Vector2.ZERO  ## a pull on the whole pad, in screen pixels (a bolting fish)
+var layers: Array = []   ## textures drawn straight over the pad this frame, moving and flashing with it
 var last_rect := Rect2()   ## where the pad went on screen this frame (for layers drawn over it)
 
 
@@ -521,6 +523,7 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	if jitter > 0.0:
 		o += Vector2(randf_range(-jitter, jitter), randf_range(-jitter, jitter)).round()
 	o.y += roundf(bump)
+	o += tug.round()
 	var a := 1.0
 	var sc := Vector2.ONE
 	if _in < 0.45:   # pops up: stretched tall on the way, squashed wide as it lands, then settles
@@ -546,6 +549,8 @@ func present(ci: CanvasItem, dt: float, label: String, lh: float) -> float:
 	last_rect = r
 	ci.draw_texture_rect(_tex, Rect2(r.position + Vector2(0, 5), r.size), false, Color(0.05, 0.02, 0.05, 0.35 * a))
 	ci.draw_texture_rect(_tex, r, false, Color(1, 1, 1, a))
+	for l in layers:
+		ci.draw_texture_rect(l, r, false, Color(1, 1, 1, a))
 	if _flash < 0.14:   # a perfect's flash
 		ci.draw_rect(r.grow(-2.0), Color(1, 0.97, 0.88, 0.22 * (1.0 - _flash / 0.14)))
 	if label == "":

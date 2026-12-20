@@ -81,20 +81,18 @@ func _dress() -> void:
 				_glass.append(w)
 	var hook := node.find_child("SaunaLamp", true, false)
 	if hook:
-		var items := (load("res://assets/models/items.gltf") as PackedScene).instantiate()
-		var src := items.find_child("Item_lantern", true, false)
-		if src:
-			_lamp = src.duplicate() as Node3D
+		_lamp = Hands.clone_item("Item_lantern")
+		if _lamp:
 			_lamp.transform = Transform3D(Basis.IDENTITY, Vector3(0, -0.3, 0))
 			hook.add_child(_lamp)
 			Pond.glow(_lamp, 1.6)
-		items.free()
 		_light = OmniLight3D.new()
 		_light.light_color = Color("FFB15A")
 		_light.omni_range = 6.0
 		_light.omni_attenuation = 2.0
 		_light.light_energy = 0.0
 		_light.position.y = -0.2
+		Hands.lamp_light(_light)
 		hook.add_child(_light)
 	var sm := node.find_child("SaunaSmoke", true, false) as Node3D
 	if sm:

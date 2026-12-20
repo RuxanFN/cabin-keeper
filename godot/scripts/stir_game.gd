@@ -238,6 +238,8 @@ func _draw() -> void:
 	var n: Dictionary = GameState.n
 	var t := float(n.get("time", 0.0))
 	var col := Recipes.color(n.get("potDish"))
+	pad.rich = mini(CozyStir.RICH, int(n.get("goodStirs", 0)))
+	art.rich = pad.rich
 	if not season.is_empty() or (stir.is_empty() and _season_held()):
 		pad.hide()
 		art.draw_season(_dt, season, col, int(n.get("seasonN", 0)), season_pos(season) if not season.is_empty() else 0.0, t, n.get("potIngs", []))

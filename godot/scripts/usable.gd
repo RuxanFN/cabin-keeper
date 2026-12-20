@@ -5,6 +5,7 @@ extends Node3D
 ## The player picks by look ray first (1.0 "Interaction"): the Usable whose point (this node, `pick_height` above it) the
 ## crosshair passes within `pick_radius` of wins, so a hearth, a mug and a head can sit close together; nothing aimed
 ## at falls back to the nearest one in range.
+## Something big (the car's hood, its tail door) covers boxes instead (`cover`): looking anywhere on them picks it, nearest first.
 
 signal used(player: Node3D)
 
@@ -16,6 +17,9 @@ var radius := 1.4
 var label := Callable()
 var pick_radius := 0.5
 var pick_height := 0.0
+const LOOK := 2.7        ## m, how far off a covered part can be used (1.0's ray)
+const BOX_LEAD := 0.3    ## m a covered part is taken as nearer per step of priority: the plate over the door it is on
+var boxes: Array = []    ## [node it rides on, AABB in that node's space]
 var priority := 0   ## aimed at, a higher one wins over a lower one: what sits in front of another's point (the sign on the door)
 
 
@@ -31,11 +35,50 @@ func prompt_for(p: Node3D, reach := 1.0) -> String:
 
 ## The point the look ray is tested against.
 func pick_point() -> Vector3:
+	if boxes:
+		return boxes[0][0].global_transform * (boxes[0][1] as AABB).get_center()
 	return global_position + Vector3.UP * pick_height
 
 
 func interact(p: Node3D) -> void:
 	used.emit(p)
+
+
+## Adds a part: `box` is in `frame`'s space as things stand now, and from then on it moves with `on` (a hinge).
+func cover(frame: Node3D, box: AABB, on: Node3D = null) -> void:
+	on = on if on else frame
+	boxes.append([on, on.global_transform.affine_inverse() * frame.global_transform * box])
+
+
+## Metres along the look ray to the nearest covered part, INF if it meets none within LOOK. One you stand inside of doesn't count.
+func box_hit(from: Vector3, fwd: Vector3) -> float:
+	var best := INF
+	for b in boxes:
+		var inv: Transform3D = b[0].global_transform.affine_inverse()
+		var o := inv * from
+		if b[1].has_point(o):
+			continue
+		var at = b[1].intersects_ray(o, inv.basis * fwd)
+		if at != null:
+			best = minf(best, o.distance_to(at))
+	return best if best <= LOOK else INF
+
+
+## The covered part under the crosshair that has something to offer: [Usable or null, its prompt, metres along the ray].
+static func under(tree: SceneTree, p: Node3D, from: Vector3, fwd: Vector3) -> Array:
+	var out := [null, "", INF]
+	var best := INF
+	for n in tree.get_nodes_in_group("interactables"):
+		if not n is Usable or n.boxes.is_empty():
+			continue
+		var along: float = n.box_hit(from, fwd)
+		if along - BOX_LEAD * n.priority >= best:
+			continue
+		var t: String = n.prompt_for(p, REACH)
+		if t != "":
+			best = along - BOX_LEAD * n.priority
+			out = [n, t, along]
+	return out
 
 
 ## How far off the look ray the point may be and still count, at `along` metres from the eye.

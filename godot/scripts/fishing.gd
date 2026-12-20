@@ -52,6 +52,8 @@ var _catch: Node3D
 var _catch_t := 0.0
 var _pad: FishPad
 var _tail_pose := Vector3.ZERO
+var _splash: CPUParticles3D
+const NAME_AFTER := 0.75   ## the catch leaps out of the water first; its name comes this many seconds later
 var _t := 0.0
 
 
@@ -85,6 +87,8 @@ func _ready() -> void:
 		_bobber = Node3D.new()
 	_bobber.visible = false
 	pond.add_child(_bobber)
+	_splash = _make_splash()
+	pond.add_child(_splash)
 	_pad = FishPad.new(self)
 	add_child(_pad)
 	var args := OS.get_cmdline_user_args()
@@ -96,6 +100,7 @@ func _ready() -> void:
 func _shots(dir: String) -> void:
 	await get_tree().create_timer(3.0).timeout
 	phase = "reel"
+	at = Vector3(Pond.HOLE.x, -0.01, Pond.HOLE.y - 0.15)
 	vx = 1.0
 	cx = 64.0
 	cy = 36.0
@@ -106,12 +111,27 @@ func _shots(dir: String) -> void:
 		prog = v[3]
 		fx = v[4]
 		fy = v[5]
-		_pad.refresh(true)
-		for i in 10:
+		var t0 := _t
+		while _t - t0 < 0.7:   # past the pad's pop-in; the bolting one swims off for the last of it, tugging the pad
+			_pad.refresh(true)   # every frame, as a real reel does
 			await get_tree().process_frame
+			if run > 0.0 and _t - t0 > 0.5:
+				fx += get_process_delta_time() * 60.0
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(dir.path_join("fish_%s.png" % v[0]))
+		print("fish shot ", v[0], ", pad tug ", _pad.art.tug.round())
 	_pad.refresh(false)
+	phase = ""
+	_show_catch(pond.make_fish("trout"))   # and the catch bursting out of the water
+	var cam := Camera3D.new()
+	pond.add_child(cam)
+	cam.position = at + Vector3(0.0, 1.3, 2.4)
+	cam.look_at(pond.to_global(at + Vector3(0, 0.45, 0)))
+	cam.make_current()
+	for i in 5:
+		await get_tree().create_timer([0.06, 0.1, 0.14, 0.3, 0.6][i]).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join("catch_%d.png" % i))
 
 
 func _label() -> String:
@@ -319,6 +339,8 @@ func _process(dt: float) -> void:
 ## 1.0 reelFish(): the fish darts to a target on the pad and now and then bolts; the tension follows how far your ring is
 ## from it, whether you reel, and bolts. In the green with the reel held the bar fills; over the red too long it snaps.
 func _reel(dt: float) -> void:
+	if reeling():   # the ratchet clicks faster and higher as the line tightens
+		Sfx.hold("reel", 0.55 + 0.4 * minf(tension, 1.0), 0.75 + 0.8 * minf(tension, 1.1))
 	var P: Dictionary = FishData.TYPES[fish]
 	var rl := reeling()
 	var good := GameState.has_up("rod")
@@ -395,19 +417,19 @@ func land() -> void:
 	# TODO(PR 12): Quests.event("fish", {"k": k}) once scripts/quests.gd is on this branch.
 	var first: bool = g.fish.caught[k] == 1
 	_show_catch(pond.make_fish(k))
-	pond.ring(at.x, at.z, 1.4)
-	Sfx.jackpot()
 	var rl: String = FishData.RARITY[F.rarity].label
+	var what := ""
 	if k == "golden":
-		_note("GOLDEN TROUT! " + ("Legendary. A new page in your notebook. Hollis will never believe you." if first else "Another one! The pond likes you."))
+		what = ("GOLDEN TROUT! " + ("Legendary. A new page in your notebook. Hollis will never believe you." if first else "Another one! The pond likes you."))
 	elif k == "sturgeon":
-		_note("OLD WHISKERS! " + ("Legendary. Ada hooked him once, in 1961." if first else "He came back to see you."))
+		what = ("OLD WHISKERS! " + ("Legendary. Ada hooked him once, in 1961." if first else "He came back to see you."))
 	else:
-		_note("%s! %s" % [String(F.name).to_upper(), (rl + ". A new page in your notebook.") if first else ("%s. %d in the pail." % [rl, Pond.bag().size()])])
+		what = ("%s! %s" % [String(F.name).to_upper(), (rl + ". A new page in your notebook.") if first else ("%s. %d in the pail." % [rl, Pond.bag().size()])])
+	_announce(what)
 	if g.fish.total == 1:
-		get_tree().create_timer(1.4).timeout.connect(func(): _note("Your first fish! It goes in the pail by the pantry. Cook it, or sell it to Old Halvard."))
+		get_tree().create_timer(NAME_AFTER + 1.6).timeout.connect(func(): _note("Your first fish! It goes in the pail by the pantry. Cook it, or sell it to Old Halvard."))
 	if g.fish.total == 10:
-		get_tree().create_timer(1.8).timeout.connect(func(): _note("Ten fish from Ada's pond. Somewhere, Hollis just smiled and does not know why."))
+		get_tree().create_timer(NAME_AFTER + 1.8).timeout.connect(func(): _note("Ten fish from Ada's pond. Somewhere, Hollis just smiled and does not know why."))
 	last_catch = k
 	GameState.save_game()
 	stop()
@@ -425,8 +447,8 @@ func land_find() -> void:
 	var F: Dictionary = FishData.FINDS[k]
 	(g.fish.finds as Array).append(k)
 	_show_catch(pond.clone("extras", F.model))
-	_note(String(F.name).to_upper() + "! Not a fish. Better, maybe.")
-	get_tree().create_timer(0.9).timeout.connect(func(): _note(String(F.text) + ((" %s is very interested." % g.get("catName", "Biscuit")) if k == "boot" else "")))
+	_announce(String(F.name).to_upper() + "! Not a fish. Better, maybe.")
+	get_tree().create_timer(NAME_AFTER + 1.2).timeout.connect(func(): _note(String(F.text) + ((" %s is very interested." % g.get("catName", "Biscuit")) if k == "boot" else "")))
 	if k == "watch":   # TODO(keepsakes PR): the watch becomes a keepsake on the mantel (1.0 buildKeepsakes)
 		var ks: Array = g.get("keepsakes", [])
 		if ks.size() < 9:
@@ -438,7 +460,51 @@ func land_find() -> void:
 	landed.emit("find:" + k)
 
 
+## The name and the fanfare, once you have seen what it is.
+func _announce(text: String) -> void:
+	get_tree().create_timer(NAME_AFTER).timeout.connect(func():
+		Sfx.jackpot()
+		_note(text))
+
+
+func _make_splash() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.amount = 46
+	p.lifetime = 0.95
+	p.direction = Vector3.UP
+	p.spread = 32.0
+	p.initial_velocity_min = 1.4
+	p.initial_velocity_max = 3.6
+	p.gravity = Vector3(0, -8.5, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.1
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 1.3
+	var drop := SphereMesh.new()
+	drop.radius = 0.014
+	drop.height = 0.036
+	drop.radial_segments = 6
+	drop.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.78, 0.9, 0.95)
+	mat.roughness = 0.1
+	mat.emission_enabled = true   # catches the dock lantern even at night
+	mat.emission = Color(0.35, 0.45, 0.5)
+	mat.emission_energy_multiplier = 0.35
+	drop.material = mat
+	p.mesh = drop
+	return p
+
+
+## Out of the water with a splash; `_update_catch` carries it up and holds it there.
 func _show_catch(m: Node3D) -> void:
+	_splash.position = at
+	_splash.restart()
+	Sfx.play("splash")
+	pond.ring(at.x, at.z, 1.8)
 	if _catch:
 		_catch.queue_free()
 	_catch = m
@@ -453,14 +519,15 @@ func _update_catch(dt: float) -> void:
 	if _catch == null:
 		return
 	_catch_t += dt
-	var k := minf(1.0, _catch_t / 0.7)
-	_catch.position.y = 0.05 + sin(k * PI) * 0.9
-	_catch.rotation.z = sin(_t * 22.0) * 0.35
-	_catch.rotation.y += dt * 2.0
+	var calm := exp(-_catch_t * 1.6)   # thrashing as it bursts out, then held up to look at
+	var k := minf(1.0, _catch_t / 0.42)
+	_catch.position.y = lerpf(-0.25, 0.95, 1.0 - pow(1.0 - k, 3.0)) - 0.2 * smoothstep(0.42, 0.8, _catch_t)
+	_catch.rotation.z = sin(_t * 22.0) * 0.5 * calm + 0.9 * (1.0 - k)
+	_catch.rotation.y += dt * (1.2 + 7.0 * calm)
 	var tail := _catch.find_child("*Tail", true, false) as Node3D
 	if tail:
 		tail.rotation.y = sin(_t * 30.0) * 0.5
-	if _catch_t > 1.6:
+	if _catch_t > 2.4:
 		_catch.queue_free()
 		_catch = null
 

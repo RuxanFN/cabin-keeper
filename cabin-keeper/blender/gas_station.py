@@ -711,8 +711,20 @@ def _gas():
     # ================================================================ the service bay (the third picture)
     BX0, BX1, BZ = -9.8, -W2, 4.45                     # east wall, the house's wall, the roof (its band clears the porch roof)
     BC = (BX0 + BX1) / 2; BWd = BX1 - BX0
-    B('GasBayCore', (BWd, DD, BZ + .3), (BC, DD / 2, (BZ - .3) / 2), BLOCK)
     GD0, GD1, GDZ = -9.35, -6.05, 3.15                 # the garage door's opening
+    gb = slab_h((GD0 + GD1) / 2, -.1)
+    # walls, a ceiling and a floor round a room the wagon drives into (garage.gd); the house closes the west side
+    WT, BCZ = .2, 4.15; bh = BZ + .3; bz = (BZ - .3) / 2   # wall thickness, the ceiling
+    B('GasBayWallE', (WT, DD, bh), (BX0 + WT / 2, DD / 2, bz), BLOCK)
+    B('GasBayWallW', (.1, DD, bh), (BX1 - .05, DD / 2, bz), BLOCK)
+    B('GasBayWallN', (BWd, WT, bh), (BC, DD - WT / 2, bz), BLOCK)
+    B('GasBayPierE', (GD0 - BX0, WT, bh), ((BX0 + GD0) / 2, WT / 2, bz), BLOCK)
+    B('GasBayPierW', (BX1 - GD1, WT, bh), ((BX1 + GD1) / 2, WT / 2, bz), BLOCK)
+    B('GasBayLintel', (GD1 - GD0, WT, BZ - GDZ), ((GD0 + GD1) / 2, WT / 2, (BZ + GDZ) / 2), BLOCK)
+    B('GasBayCeiling', (BWd, DD, BZ - BCZ), (BC, DD / 2, (BZ + BCZ) / 2), BLOCK)
+    B('GasBayFloor', (BWd - .02, DD - .02, .3), (BC, DD / 2, gb + .01 - .15), CONC)
+    _garage(B, C, say, dict(x0=BX0 + WT, x1=BX1 - .1, y0=WT, y1=DD - WT, z=gb + .01, top=BCZ, cx=(GD0 + GD1) / 2),
+            dict(RED=RED, TRIM=TRIM, DARK=DARK, CHROME=CHROME, RUBBER=RUBBER, YELLOW=YELLOW, BLUE=BLUE, GREEN=GREEN, CREAMP=CREAMP, BOARD=BOARD, WOOD=WOODB, IRON=IRON, LIT=LAMPLIT, TUBE=TUBE), root)
     BB_ = Mesher()   # a red base band (the Shell station's), open at the door
     for (a_, b_) in ((BX0 - .02, GD0 - .14), (GD1 + .14, BX1)): BB_.box(((a_ + b_) / 2, -.02, .12), (b_ - a_, .04, .62))
     BB_.box((BX0 - .02, DD / 2, .12), (.04, DD + .04, .62)); BB_.box((BC, DD + .02, .12), (BWd + .04, .04, .62))
@@ -735,25 +747,23 @@ def _gas():
     B('GasBayRoofSnow', (BWd - .1, DD - .1, .12), (BC, DD / 2, BZ + .1), SNOW)
     S('GasBayRoofSnowEdge', [{'co': (BX0 + .3 + k * .45, .18, BZ + .58), 'r': .08, 'size': (2.2, 1.4, .6)} for k in range(int((BWd - .5) / .45))])
     icicles_x(BX0 + .1, BX1 - .1, -.1, BZB - .54, 10)
-    # the garage door: sectional, white, a row of lit windows; jambs and a head
-    gb = slab_h((GD0 + GD1) / 2, -.1)
-    GDM = Mesher(); GDW = Mesher()
+    # the garage door: sectional, white, a row of lit windows; jambs and a head. Each panel is its own node, origin at its
+    # middle: garage.gd runs them up the tracks and back under the ceiling
+    ph = (GDZ - gb) / 5; gx = (GD0 + GD1) / 2; gw = GD1 - GD0 + .03; gy = WT + .05   # behind the lintel, so it clears it going up
     for k in range(5):
-        z0, z1 = gb + k * (GDZ - gb) / 5, gb + (k + 1) * (GDZ - gb) / 5
-        GDM.box(((GD0 + GD1) / 2, -.03, (z0 + z1) / 2), (GD1 - GD0, .06, z1 - z0 - .02))
+        zc = gb + (k + .5) * ph
+        ps = [B('GarPan', (gw, .05, ph - .012), (gx, gy, zc), TRIM)]
+        for sd in (-1, 1): ps.append(B('GarRib', (gw - .04, .07, .03), (gx, gy, zc + sd * (ph / 2 - .05)), mat('GasGroove', 0xB8B2A4, .8)))   # pressed ribs, both faces
         if k == 3:
-            for w in range(4):
-                wx = GD0 + .25 + w * (GD1 - GD0 - .5) / 3.0
-                GDW.box((wx, -.062, (z0 + z1) / 2), (.6, .02, (z1 - z0) * .55))
-    GDM.out('GasGarageDoor', TRIM, root); GDW.out('GasGarageWindows', BAYLIT, root)
-    GR = Mesher()
-    for k in range(1, 5): GR.box(((GD0 + GD1) / 2, -.062, gb + k * (GDZ - gb) / 5), (GD1 - GD0 - .04, .02, .025))
-    GR.out('GasGarageGroove', mat('GasGroove', 0xB8B2A4, .8), root)
+            for w in range(4): ps.append(B('GarWin', (.6, .064, ph * .5), (GD0 + .45 + w * (gw - .9) / 3.0, gy, zc), BAYLIT))
+        if k == 0: ps.append(B('GarGrip', (.24, .12, .03), (gx, gy, zc + .02), CHROME))
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in ps: o.select_set(True)
+        bpy.context.view_layer.objects.active = ps[0]; bpy.ops.object.join(); ps[0].name = 'NoColGarPanel%d' % k
     JM = Mesher()
     for xx in (GD0 - .07, GD1 + .07): JM.box((xx, -.04, (gb + GDZ) / 2), (.14, .12, GDZ - gb + .1))
     JM.box(((GD0 + GD1) / 2, -.04, GDZ + .07), (GD1 - GD0 + .28, .12, .14))
     JM.out('GasGarageJamb', TRIM, root)
-    B('GasGarageHandle', (.24, .04, .04), ((GD0 + GD1) / 2, -.08, gb + .55), CHROME)
     # the office window, TIRES stacked under it, the air post by the door
     window('GasWinOffice', 'x', -5.15, .0, -1, 1.05, 2.45, w=1.1, curtains=False)
     for (tx, n_) in ((-5.5, 3), (-4.64, 2)):   # two stacks of snow tyres under the office window
@@ -874,7 +884,7 @@ def _gas():
               'GasSignRim', 'GasRoofSnowEdge', 'GasRoofSnowRidge', 'GasPorchSnowEdge', 'GasBayRoofSnowEdge', 'GasChimneyMortar', 'GasChimneyPot',
               'GasChimneySnow', 'GasFirewoodTwine', 'GasFirewoodEnds', 'GasFirewoodSnow', 'GasOilCan', 'GasRackSign', 'GasHangFrame', 'GasHangSnow',
               'GasSignChain', 'GasWin', 'GasTowel', 'GasSqueegee', 'GasBucket', 'GasExt', 'GasTireTread', 'GasTireSnow',
-              'GasAirPlate', 'GasAirHose', 'GasPushBar', 'GasGarageWindows', 'GasGarageGroove', 'GasGarageHandle', 'GasIceSnow',
+              'GasAirPlate', 'GasAirHose', 'GasPushBar', 'GarD', 'GasIceSnow',
               'GasIceHandle', 'GasIceDoorLine', 'GasBinSnow', 'GasBackStoopSnow', 'GasTrashLid', 'GasPolePierSnow', 'GasAirSnow', 'GasGarageJamb',
               'GasCornerTrim', 'GasFascia', 'GasBrace', 'GasPostCap', 'GasWalkNose', 'GasIslandRim', 'GasIslandSignRim', 'GasIslandSignStrip', 'GasBand')
     keep = [o for o in root.children if o.type == 'MESH' and o.name.startswith('NoCol')]
@@ -889,10 +899,128 @@ def _gas():
         if o.parent != root: parent_keep(o, root)
         return sum(len(p_.vertices) - 2 for p_ in o.data.polygons)
     det = [o for o in ms if o.name.startswith(DETAIL)]
-    solid = [o for o in ms if o not in det]
+    solid = [o for o in ms if o not in det and o.name not in ('GasShopCeiling', 'GasBayCeiling')]   # the ceilings keep their names: NpcPrints.under_ceiling finds them, so no snow falls indoors
     print('GAS_TRIS body', joined(solid, 'GasBody'), 'detail', joined(det, 'NoColGasDetail'))
     root.location.x = GAS_X0                            # out of the town's way in the blend (export puts it back at 0)
     return root
+
+
+def _garage(B, C, say, R, M, root):
+    """The mechanic's bay behind the sectional door. R: the room's inner faces, floor top, ceiling and the parking spot's
+    x. The wagon stands nose in at (cx, 3.35); the bench side is the west wall (x1). Names starting GarD are dressing
+    without a collider."""
+    x0, x1, y0, y1, z, top, cx = (R[k] for k in ('x0', 'x1', 'y0', 'y1', 'z', 'top', 'cx'))
+    RED, TRIM, DARK, CHROME, RUBBER, YELLOW = (M[k] for k in ('RED', 'TRIM', 'DARK', 'CHROME', 'RUBBER', 'YELLOW'))
+    WOOD, IRON, CREAMP, BOARD = (M[k] for k in ('WOOD', 'IRON', 'CREAMP', 'BOARD'))
+    STEEL, OIL = mat('GarSteel', 0x8C9298, .35), mat('GarOil', 0x3B3833, .35)
+    PEG, PIPE, TREAD = mat('GarPeg', 0xB98F5E, .8), mat('GarPipe', 0x9AA0A3, .5), mat('GasTread', 0x3A3A3C, .8)
+    def T(name, mj, mn, at, m, rot=(0, 0, 0), seg=20, ring=8): return put(torus(name, mj, mn, at, m, rot=rot, seg=seg, ring=ring), root)
+    # ---- painted dado, the stripe over it, the floor: runners of the in-floor lift, drain, safety lines, oil stains
+    h = 1.25
+    for nm, size, at in (('E', (.015, y1 - y0, h), (x0 + .007, (y0 + y1) / 2, z + h / 2)), ('W', (.015, y1 - y0, h), (x1 - .007, (y0 + y1) / 2, z + h / 2)),
+                         ('N', (x1 - x0, .015, h), ((x0 + x1) / 2, y1 - .007, z + h / 2))):
+        B('GarDDado' + nm, size, at, M['GREEN'])
+        B('GarDStripe' + nm, tuple(v + .004 if v < .1 else v if v > 2 else .05 for v in size), (at[0], at[1], z + h + .025), CREAMP)
+    for sx in (-1, 1):
+        B('GarDRunner', (.34, 3.5, .014), (cx + sx * .72, 3.35, z + .007), STEEL)
+        for k in range(9): B('GarDRunnerRib', (.3, .03, .006), (cx + sx * .72, 1.85 + k * .375, z + .016), DARK)
+        B('GarDLine', (.07, 5.6, .006), (cx + sx * 1.3, 3.3, z + .003), YELLOW)
+    B('GarDLineEnd', (2.67, .07, .006), (cx, 6.07, z + .003), YELLOW)
+    C('GarDRam', .2, .2, .012, (cx, 3.35, z + .006), STEEL, verts=24)
+    B('GarDDrain', (.3, .3, .006), (-5.5, 2.6, z + .003), DARK)
+    for k in range(5): B('GarDDrainBar', (.26, .025, .004), (-5.5, 2.5 + k * .05, z + .008), STEEL)
+    for (ox, oy, rr, sq) in ((cx + .1, 4.5, .3, .7), (cx - .25, 4.1, .12, 1.2), (cx + .4, 3.4, .17, .8)):   # all under the wagon: one by the mechanic read as their shadow, and they seemed to float
+        C('GarDOil', rr, rr, .003, (ox, oy, z + .0025), OIL, verts=18).scale.y = sq
+    # ---- the bench along the west wall: thick top, drawers, a vise, pegboard of tools over it
+    by0, by1 = 3.9, 6.4; bx = x1 - .34; bt = z + .9
+    B('GarBenchTop', (.68, by1 - by0, .07), (bx, (by0 + by1) / 2, bt), WOOD, bevel=.01)
+    for yy in (by0 + .08, by1 - .08):
+        for xx in (bx - .27, bx + .27): B('GarBenchLeg', (.09, .09, .87), (xx, yy, z + .435), WOOD)
+    B('GarBenchShelf', (.6, by1 - by0 - .1, .04), (bx, (by0 + by1) / 2, z + .25), WOOD)
+    for k in range(2):
+        B('GarBenchDrawer', (.5, .55, .16), (bx - .04, by0 + .5 + k * .62, bt - .12), WOOD)
+        B('GarDDrawerPull', (.025, .16, .025), (bx - .305, by0 + .5 + k * .62, bt - .12), IRON)
+    for k, (yy, m_) in enumerate(((4.3, RED), (4.62, M['BLUE']), (4.95, M['YELLOW']), (5.5, DARK), (5.85, RED))):
+        if k < 3: C('GarDCan', .1, .1, .24, (bx, yy, z + .39), m_, verts=14); C('GarDCanLid', .085, .085, .015, (bx, yy, z + .517), CHROME, verts=14)
+        else: B('GarDCrate', (.34, .28, .2), (bx, yy, z + .37), m_, bevel=.01)
+    vy = by0 + .3   # the vise
+    B('GarDViseBase', (.16, .16, .06), (bx - .2, vy, bt + .065), IRON); B('GarDViseJaw', (.07, .17, .12), (bx - .2, vy, bt + .15), IRON, bevel=.01)
+    B('GarDViseJaw2', (.05, .17, .12), (bx - .3, vy, bt + .15), IRON, bevel=.01)
+    C('GarDViseScrew', .014, .014, .26, (bx - .36, vy, bt + .13), CHROME, rot=(0, math.pi / 2, 0)); C('GarDViseBar', .008, .008, .2, (bx - .47, vy, bt + .13), CHROME, rot=(math.pi / 2, 0, 0))
+    B('GarPegboard', (.03, by1 - by0, 1.05), (x1 - .03, (by0 + by1) / 2, bt + .85), PEG)
+    for zz in (bt + .33, bt + 1.37): B('GarDPegRail', (.045, by1 - by0 + .06, .05), (x1 - .035, (by0 + by1) / 2, zz), WOOD)
+    px = x1 - .062
+    for k in range(7):   # spanners, small to big, a ring at one end and a jaw at the other
+        L_ = .2 + k * .035; yy = by0 + .22 + k * .13; zz = bt + 1.22
+        B('GarDSpanner', (.012, .024 + k * .002, L_), (px, yy, zz - L_ / 2), STEEL)
+        T('GarDSpannerRing', .024 + k * .002, .008, (px, yy, zz), STEEL, rot=(0, math.pi / 2, 0), seg=12, ring=5)
+        for sd in (-1, 1): B('GarDSpannerJaw', (.012, .012, .045), (px, yy + sd * (.018 + k * .001), zz - L_ - .015), STEEL, rot=(sd * .25, 0, 0))
+    for k in range(3):   # hammers
+        yy = by0 + 1.3 + k * .2
+        B('GarDHammer', (.025, .028, .34), (px, yy, bt + 1.05), WOOD); B('GarDHammerHead', (.04, .14 - k * .02, .045), (px, yy, bt + 1.24), IRON, bevel=.006)
+    for k in range(6):   # screwdrivers, handle up
+        yy = by0 + .25 + k * .1
+        C('GarDDriver', .016, .014, .1, (px, yy, bt + .72), (RED, YELLOW, M['BLUE'])[k % 3], verts=8); C('GarDDriverRod', .005, .005, .14 + .02 * (k % 3), (px, yy, bt + .6), CHROME, verts=6)
+    B('GarDSaw', (.01, .46, .03), (px, by0 + 1.45, bt + .62), STEEL); B('GarDSawBack', (.016, .48, .02), (px, by0 + 1.45, bt + .74), RED); B('GarDSawGrip', (.025, .04, .16), (px, by0 + 1.2, bt + .68), WOOD)
+    for k in range(3):   # fan belts on a hook
+        T('GarDBelt', .15 + k * .025, .008, (px, by0 + 2.15 + k * .03, bt + 1.0 - k * .025), RUBBER, rot=(0, math.pi / 2, 0), seg=24, ring=5)
+    B('GarDRag', (.22, .3, .012), (bx - .05, 5.2, bt + .042), RED, rot=(0, 0, .3)); B('GarDRagFold', (.14, .2, .014), (bx - .03, 5.22, bt + .054), RED, rot=(0, 0, .1))
+    C('GarDMug', .038, .034, .085, (bx - .1, 5.65, bt + .078), CREAMP, verts=14)
+    B('GarDRadio', (.13, .3, .18), (bx + .12, 6.1, bt + .125), CREAMP, bevel=.02); B('GarDRadioFace', (.01, .24, .1), (bx + .052, 6.1, bt + .14), WOOD)
+    for sd in (-1, 1): C('GarDRadioKnob', .014, .014, .02, (bx + .04, 6.1 + sd * .09, bt + .06), CHROME, rot=(0, math.pi / 2, 0))
+    # ---- the red tool chest by the back wall, on casters
+    tx, ty = x1 - 1.35, y1 - .3
+    B('GarChest', (.82, .46, .78), (tx, ty, z + .52), RED, bevel=.015); B('GarChestTop', (.72, .4, .34), (tx, ty + .01, z + 1.09), RED, bevel=.015)
+    for k, (zz, w) in enumerate(((.26, .74), (.46, .74), (.64, .74), (.8, .74), (1.02, .64), (1.16, .64))):
+        yy = ty - (.232 if k < 4 else .192)
+        B('GarDChestDrawer', (w, .012, .15 if k < 3 else .115), (tx, yy, z + zz), RED, bevel=.004); B('GarDChestPull', (w - .1, .02, .016), (tx, yy - .012, z + zz + .045), CHROME)
+    for sx in (-1, 1):
+        for sy in (-1, 1): C('GarDCaster', .055, .055, .035, (tx + sx * .33, ty + sy * .16, z + .057), RUBBER, rot=(0, math.pi / 2, 0), verts=14); B('GarDCasterFork', (.05, .05, .05), (tx + sx * .33, ty + sy * .16, z + .12), IRON)
+    # ---- a two-tier tyre rack on the back wall, drums in the corner, and by the door
+    rx0, rx1, ry = cx - 1.15, cx + .95, y1 - .36
+    for zz in (.22, 1.14):
+        for yy in (ry - .2, ry + .2): B('GarRackRail', (rx1 - rx0, .04, .04), ((rx0 + rx1) / 2, yy, z + zz), IRON)
+        for k in range(9):
+            xx = rx0 + .14 + k * .228
+            T('GarRackTyre', .27, .095, (xx, ry, z + zz + .31), RUBBER, rot=(0, math.pi / 2, 0)); T('GarDRackTread', .362, .012, (xx, ry, z + zz + .31), TREAD, rot=(0, math.pi / 2, 0), seg=24, ring=4)
+    for xx in (rx0, rx1):
+        for yy in (ry - .2, ry + .2): B('GarRackPost', (.045, .045, 1.75), (xx, yy, z + .875), IRON)
+    for (dx, dy, m_) in ((x0 + .33, y1 - .34, M['BLUE']), (x1 - .36, y0 + .42, RED), (x1 - .4, y0 + 1.06, M['GREEN'])):
+        C('GarBarrel', .28, .28, .86, (dx, dy, z + .43), m_, verts=22)
+        for zz in (.02, .3, .57, .85): T('GarDDrumHoop', .282, .012, (dx, dy, z + zz), m_, seg=24, ring=5)
+        C('GarDDrumBung', .03, .03, .02, (dx + .15, dy, z + .868), CHROME, verts=10)
+    C('GarDFunnel', .02, .11, .16, (x1 - .36, y0 + .42, z + .95), CHROME, verts=16)
+    # ---- the east wall: a hose reel, a fire bucket, wheel trims, the pipes; posters; the board over the bench side
+    wx = x0 + .03
+    T('GarDReel', .2, .03, (wx + .07, 2.2, z + 1.9), RUBBER, rot=(0, math.pi / 2, 0), seg=26); T('GarDReel2', .15, .03, (wx + .07, 2.2, z + 1.9), RUBBER, rot=(0, math.pi / 2, 0), seg=26)
+    C('GarDReelHub', .09, .09, .16, (wx + .05, 2.2, z + 1.9), RED, rot=(0, math.pi / 2, 0), verts=18)
+    for k in range(4):
+        yy = 3.4 + k * .52
+        C('GarDTrim', .19, .17, .04, (wx, yy, z + 1.85), CHROME, rot=(0, math.pi / 2, 0), verts=26); C('GarDTrimCap', .07, .05, .035, (wx + .035, yy, z + 1.85), (RED, CREAMP, M['BLUE'], YELLOW)[k], rot=(0, math.pi / 2, 0), verts=18)
+    for zz in (3.55, 3.68): C('GarDPipe', .025, .025, y1 - y0, (wx + .02, (y0 + y1) / 2, z + zz), PIPE, rot=(math.pi / 2, 0, 0), verts=10)
+    C('GarDPipeDown', .025, .025, 1.5, (wx + .02, 2.2, z + 2.8), PIPE, verts=10)
+    say('GasGarLube', 'REPAIRS  ·  PAINT  ·  TIRES', ((x0 + x1) / 2, y1 - .03, z + 3.1), RED, w=3.6, h=.3, fnt='Ultra-Regular.ttf')
+    B('GarDBoard', (.03, .7, .95), (x1 - .03, 2.9, z + 1.95), BOARD)
+    say('GasGarBoard', 'LABOR', (x1 - .052, 2.9, z + 2.3), RED, w=.5, h=.12, turn=-math.pi / 2, depth=.004)
+    for k, t in enumerate(('DENTS', 'BUMPERS', 'GLASS', 'LAMPS')): say('GasGarRow%d' % k, t, (x1 - .052, 2.9, z + 2.08 - k * .15), DARK, w=.42, h=.07, turn=-math.pi / 2, depth=.003)
+    C('GarDClock', .19, .19, .04, (x1 - .03, 2.0, z + 2.6), CREAMP, rot=(0, math.pi / 2, 0), verts=28); T('GarDClockRim', .19, .018, (x1 - .045, 2.0, z + 2.6), DARK, rot=(0, math.pi / 2, 0), seg=28)
+    B('GarDClockHand', (.006, .012, .13), (x1 - .056, 2.0, z + 2.655), DARK); B('GarDClockHand2', (.006, .09, .014), (x1 - .056, 2.04, z + 2.6), DARK)
+    # ---- a jack and a creeper, out of the car's way; the door's tracks; lamps clear of the raised door
+    B('GarDCreeper', (.45, 1.0, .03), (-5.35, 1.75, z + .09), WOOD, bevel=.01); B('GarDCreeperPad', (.36, .22, .04), (-5.35, 2.12, z + .12), RED, bevel=.015)
+    for sx in (-1, 1):
+        for sy in (-1, 1): C('GarDCreeperWheel', .035, .035, .03, (-5.35 + sx * .18, 1.75 + sy * .42, z + .036), IRON, rot=(0, math.pi / 2, 0), verts=10)
+    for sx in (-1, 1):
+        tx_ = cx + sx * 1.69
+        B('GarDTrack', (.05, .07, 3.1), (tx_, y0 + .04, z + 1.55), STEEL); B('GarDTrackTop', (.05, 3.2, .07), (tx_, y0 + 1.65, z + 3.28), STEEL)
+        for yy in (1.2, 3.2): B('GarDTrackHang', (.03, .03, top - z - 3.3), (tx_, yy, (top + z + 3.3) / 2), STEEL)
+    for k, (lx, ly, drop) in enumerate(((cx, 4.7, 1.0), (-5.2, 5.1, 1.15), (-5.2, 1.9, .9))):
+        lz = top - drop
+        C('GarDCord', .008, .008, drop, (lx, ly, top - drop / 2), DARK, verts=6)
+        C('GarDShade', .26, .07, .17, (lx, ly, lz), M['GREEN'], verts=24); C('GarDShadeIn', .24, .06, .15, (lx, ly, lz - .015), CREAMP, verts=24)
+        C('GarDBulb', .06, .06, .08, (lx, ly, lz - .07), M['LIT'], verts=12)
+        empty('GarageLight_%d' % k, (lx, ly, lz - .3), root)
+    empty('GarageSpot', (cx, 3.35, z), root)
+    empty('GarageMechanic', (-5.75, 4.75, z), root)
 
 
 def tube_along(name, pts, r, m, seg=8):

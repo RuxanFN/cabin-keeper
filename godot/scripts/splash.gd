@@ -1,5 +1,5 @@
 extends Node
-## The game's main scene: the KC Studios splash (port of cabin-keeper/kc-splash.js), then the title.
+## The game's main scene: the KC Interactive splash (port of cabin-keeper/kc-splash.js), then the title.
 ## A pixel cabin roof builds over the letters KC, the chimney smokes, the studio name types in, everything fades (about 5.5 s).
 ## A left click skips to the end. The fire crackle (fireplace.mp3) starts as the roof builds and dies away under the fade.
 ## Building the title and drawing its first frame block the main thread for about 3 s (the inn dresses itself; the renderer
@@ -28,7 +28,7 @@ const T_GLOW := 1.0
 const T_WORD := 2.3
 const T_OUT := 4.8
 const T_FADE := 0.8
-const NAME := "KC STUDIOS"
+const NAME := "KC INTERACTIVE"
 const GRID_W := 13
 const TOP := 4
 
