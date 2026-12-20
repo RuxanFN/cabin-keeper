@@ -8,10 +8,6 @@ extends CanvasLayer
 
 signal bought(id: String)
 
-## Upgrades whose icon is one of the 1.0 sprites; the rest are `up_<id>.png`.
-const ICON := {"stew": "d_stew", "porridge": "porridge", "chowder": "d_chowder", "cookies": "cookie", "fishstew": "d_fishstew",
-	"quilts": "quilt", "axe": "axe", "path": "shovel", "rod": "rod"}
-
 var inn: Node3D                 ## whose `dress` shows the props
 var is_open := false
 var _list: VBoxContainer
@@ -204,4 +200,4 @@ func _build() -> void:
 
 
 static func icon_of(id: String) -> String:
-	return ICON.get(id, "up_" + id)
+	return "up_" + id

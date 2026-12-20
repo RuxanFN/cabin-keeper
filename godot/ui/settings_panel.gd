@@ -114,6 +114,7 @@ func _build_pane(t: Array) -> void:
 			_:
 				pane.add_child(_slider_row(key))
 	if t[0] == "controls":
+		pane.add_child(PixelUi.gap(5))
 		var rep := MenuBtn.quiet("Replay tutorial")
 		rep.pressed.connect(func(): replay_tutorial.emit())
 		pane.add_child(rep)
@@ -130,7 +131,7 @@ func _key_columns() -> Control:
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cols.add_child(col)
 		col.add_child(PixelUi.label(group[0], "PxHead"))
-		col.add_child(PixelUi.stitches())
+		col.add_child(PixelUi.stitches(false, true))
 		var grid := PixelUi.fit(GridContainer.new(), Vector2.ZERO, 3) as GridContainer
 		grid.columns = 2
 		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -161,6 +162,7 @@ func _row(label: String, ctl: Control, out: Label = null) -> Control:
 	if out == null:
 		out = PixelUi.label("", "PxText")
 	r.add_child(PixelUi.fit(out, Vector2(OUT_W, 0), -1, true))
+	r.add_child(PixelUi.gap(0))   # keeps the value off the strip's edge
 	_hook_row(holder, ctl)
 	return holder
 
@@ -175,7 +177,9 @@ func _text_row() -> Control:
 		show.call()
 		PixelUi.refresh()
 		settings_changed.emit("text"))
-	return _row("Text size", b)
+	var row := _row("Text size", b)
+	PixelUi.fit(row.get_child(0), Vector2(0, 22), 6)   # room for the plank on the picked strip
+	return row
 
 
 func _slider_row(key: String) -> Control:

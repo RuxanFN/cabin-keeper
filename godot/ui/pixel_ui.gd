@@ -6,7 +6,7 @@ extends RefCounted
 ## pixels are one size on every screen. The boxes and fonts live in one shared Theme (`theme()`) under type variations;
 ## `refresh()` refills it when the window or the text size changes, and open menus follow.
 ## Variations: Label PxHead, PxText (Silkscreen), PxName, PxBody (Nunito), all ink on paper; Button Plank, PlankSnow,
-## PlankSmall, PxTab, PxTabOn, PxCard; PanelContainer PxPaper, PxPhoto, PxTile, PxKey.
+## PlankSmall, PxTab, PxTabOn, PxCard; PanelContainer PxPaper, PxPhoto, PxTag, PxKey.
 
 # the logo's palette (assets/cabin-logo.svg), and the paper
 const OUTLINE := Color("#2E1E1A")
@@ -70,6 +70,7 @@ const BIG := {
 	"?": [".####.", "##..##", "....##", "..###.", "..##..", "......", "..##.."],
 	"!": ["##", "##", "##", "##", "##", "..", "##"], ".": ["..", "..", "..", "..", "..", "..", "##"],
 	",": ["..", "..", "..", "..", "..", "##", ".#"], "'": ["##", ".#", "..", "..", "..", "..", ".."],
+	"+": ["......", "..##..", "..##..", "######", "..##..", "..##..", "......"], ":": ["..", "##", "##", "..", "##", "##", ".."],
 	"-": ["....", "....", "....", "####", "....", "....", "...."], " ": ["..", "..", "..", "..", "..", "..", ".."],
 }
 
@@ -134,6 +135,10 @@ static func _fill() -> void:
 	var pix := pixel_font()
 	_label_type(t, "PxHead", pix, 8 * tp, INK_SOFT)
 	_label_type(t, "PxText", pix, 8 * tp, INK)
+	_label_type(t, "PxTerm", pix, 8 * tp, INK)   # a word set beside a Nunito line: lifted so both stand on one baseline
+	var lift := StyleBoxEmpty.new()
+	lift.content_margin_bottom = 2 * tp
+	t.set_stylebox("normal", "PxTerm", lift)
 	_label_type(t, "PxName", load(UiStyle.UI_800), roundi(7.5 * p * _text_k()), INK)
 	_label_type(t, "PxBody", load(UiStyle.UI_700), roundi(6.5 * p * _text_k()), INK_SOFT)
 	_button_type(t, "Plank", "plank", 0, 13, 17)
@@ -153,10 +158,9 @@ static func _fill() -> void:
 	_panel_type(t, "PxPaper", _box("panel", 14, 17, 15, 14, Vector4(20, 21, 21, 18)))
 	_panel_type(t, "PxPaperSign", _box("panel", 14, 17, 15, 14, Vector4(20, 25, 21, 18)))
 	_panel_type(t, "PxPhoto", _box("photo", 5, 5, 4, 4, Vector4(6, 6, 5, 5)))
-	_panel_type(t, "PxTile", _box("photo", 5, 5, 4, 4, Vector4(6, 6, 5, 5)))
 	_panel_type(t, "PxKey", _box("key", 3, 2, 3, 5, Vector4(4, 1, 4, 3)))
 	_panel_type(t, "PxTag", _box("tag", 2, 2, 2, 2, Vector4(4, 0, 3, 2)))
-	t.set_stylebox("scroll", "VScrollBar", _box("slot", 3, 3, 3, 3, Vector4(3, 3, 4, 3)))
+	t.set_stylebox("scroll", "VScrollBar", _box("slot", 3, 3, 3, 3, Vector4(3, 0, 4, 0)))
 	for s in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		t.set_stylebox(s, "VScrollBar", _box("grip", 2, 12, 2, 4, Vector4(3, 8, 4, 8)))
 	_theme.merge_with(t)
@@ -198,7 +202,7 @@ static func _button_type(t: Theme, name: String, art: String, top: int, pad: int
 	var boxes := {}
 	for s in [["normal", ""], ["focus", "_lit"], ["pressed", "_down"], ["disabled", "_off"]]:
 		var dip := p if s[0] == "pressed" else 0   # pushed in: one art pixel lower
-		var sb := _box(art + s[1], 8, 9 if top > 0 else 2, 9, 3, Vector4(pad, 0, pad + 1, 0))
+		var sb := _box(art + s[1], 8, top + 5, 9, 5, Vector4(pad, 0, pad + 1, 0))   # the grain stays in the edges: a taller board repeats only bare wood
 		sb.content_margin_top = above + dip
 		sb.content_margin_bottom = below - dip
 		boxes[s[0]] = sb
@@ -284,7 +288,7 @@ static func _draw_sign(p: PanelContainer) -> void:
 	var w := (width(title) + 25) * k
 	var at := Vector2(floorf((p.size.x - w) * 0.5 / k) * k, -SIGN_UP * k)
 	_box("sign", 8, 6, 9, 4, Vector4.ZERO).draw(p.get_canvas_item(), Rect2(at, Vector2(w, 21 * k)))
-	p.draw_texture(_letters(title), at + Vector2(12, 9) * k)
+	p.draw_texture(letters(title), at + Vector2(12, 9) * k)
 	p.draw_texture(icon("holly"), at + Vector2(-4, 0) * k)
 
 
@@ -296,9 +300,17 @@ static func width(text: String) -> int:
 	return w
 
 
-## `text` cut into wood: cream, its top two rows lit, a dark pixel under every stroke.
-static func _letters(text: String) -> Texture2D:
-	var id := "letters:" + text
+## True if the logo's alphabet has every letter of `text`.
+static func spells(text: String) -> bool:
+	for ch in text.to_upper():
+		if not BIG.has(ch):
+			return false
+	return text != ""
+
+
+## `text` cut into wood: cream, or gold when `lit`, its top two rows brighter, a dark pixel under every stroke.
+static func letters(text: String, lit := false) -> Texture2D:
+	var id := "letters:%s:%s" % [lit, text]
 	if not _icons.has(id):
 		var img := Image.create(maxi(1, width(text)), 8, false, Image.FORMAT_RGBA8)
 		var x := 0
@@ -310,7 +322,7 @@ static func _letters(text: String) -> Texture2D:
 			for y in 7:
 				for c in gw:
 					if g[y][c] == "#":
-						img.set_pixel(x + c, y, CREAM_HI if y < 2 else CREAM)
+						img.set_pixel(x + c, y, (GOLD_HI if lit else CREAM_HI) if y < 2 else (GOLD if lit else CREAM))
 						img.set_pixel(x + c, y + 1, WOOD_LO)   # the next row paints over it if the stroke goes on
 			x += gw + 1
 		_icons[id] = _scaled(img)
@@ -337,28 +349,29 @@ static func icon_rect(name: String) -> TextureRect:
 	return fit(r, Vector2(16, 16))
 
 
-## An icon on a little square of wood, for a row's left end.
-static func tile(name: String) -> PanelContainer:
-	var t := PanelContainer.new()
-	t.theme_type_variation = "PxTile"
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	t.add_child(icon_rect(name))
-	return t
+## A shop row's picture, drawn straight on the paper (28x29 art from tools/bake_shop_icons.py).
+static func tile(name: String) -> TextureRect:
+	var r := icon_rect(name)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return fit(r, Vector2(28, 29))
 
 
-## A line of stitching that fills the width left beside a heading, its whole stitches starting (or, `to_right`, ending) at the outer edge.
-static func stitches(to_right := false) -> Control:
+## A line of stitching that fills the width left beside a heading, its whole stitches starting (or, `to_right`, ending) at the outer edge. `to_edge` fills the whole width, cutting the last stitch.
+static func stitches(to_right := false, to_edge := false) -> Control:
 	var c := Control.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	c.draw.connect(func():
 		var t := icon("stitch")
+		if to_edge:
+			c.draw_texture_rect(t, Rect2(0, 0, c.size.x, t.get_height()), true)
+			return
 		var n := int(c.size.x / (8 * px()))
 		var x0 := c.size.x - n * 8 * px() + 2 * px() if to_right else 0.0   # the last stitch's own gap hangs past the edge
 		for i in n:
 			c.draw_texture(t, Vector2(x0 + i * 8 * px(), 0)))
+	c.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	return fit(c, Vector2(0, 2))
 
 

@@ -140,6 +140,37 @@ def states(name, top, snowy, rows=17, nails=True, shift=0):
     n.save(name); n.recolour(LIT).save(name + "_lit"); plank(top, snowy, True, rows, nails, shift).recolour(LIT).save(name + "_down")
     plank(top, False, False, rows, nails, shift).recolour(OFF).save(name + "_off")
 
+# ---- the title's signpost ------------------------------------------------------------------------------
+def arrow(n, down=False):
+    """A board cut to a point, 15 rows under 4 of snow. `n` moves the grain and the snow along, so no two neighbours match."""
+    w, top, rows = 8 + PW + 16, 4, 15
+    a = Art(w, top + rows + 1); y = top; bw = w - 8
+    reach = lambda j: bw + min(j, rows - 1 - j)   # where row j ends
+    if not down:
+        for j in range(2, rows): a.put(reach(j), y + j + 1, "~"); a.put(reach(j) - 1, y + j + 1, "~")
+        a.rect(2, y + rows, bw - 1, 1, "~")
+    for j in range(rows):
+        edge = j in (0, rows - 1); a.rect(1 if edge else 0, y + j, reach(j) - (1 if edge else 0), 1, "#")
+        if not edge: a.rect(1, y + j, reach(j) - 2, 1, "h" if j == 1 else "l" if j == rows - 2 else "w")
+    a.put(1, y + 1, "H"); a.rect(1, y + 2, 1, rows - 5, "h")
+    a.wrapmarks(8, y, PW, n * 23, [(2, 3, "mmmmmmm"), (15, 3, "hhhh"), (28, 3, "mmmmmmmm"), (44, 3, "mmmm"), (55, 3, "hhhhh"), (0, 11, "mmmmmm"), (12, 12, "mmmmm"), (20, 11, "hhhhhh"), (33, 12, "mmmmmm"), (43, 11, "hhhh"), (52, 12, "mmmmmmm")])
+    a.marks(bw - 8, y, [(2, 4, "mmmm"), (4, 10, "mmmm")]); a.map(4, y + 6, ["Nn", "nn"])
+    drift, hang = "1222233332222111112222333332222111122223333222211112233322221111", "1111111111111111111111111111111111111111111111111111111111111111"
+    k = n * 19; D, G = drift[k:] + drift[:k], hang[k:] + hang[:k]
+    snow(a, 1, y + 1, "1222223" + D + "2222211", "0122111" + G + "1111110")
+    return a
+
+def post():
+    a = Art(10, 60); a.rect(0, 3, 10, 57, "#")
+    for i, k in enumerate("hhwwwwml"): a.rect(1 + i, 4, 1, 56, k)
+    a.vmarks(1, 0, [(2, 9, "mmmmm"), (4, 14, "hhhh"), (5, 20, "mmmmmmm"), (2, 26, "lll"), (3, 25, "lxxxl"), (4, 26, "lll"), (1, 34, "HHHH"), (5, 38, "mmmmm"), (3, 43, "mmmmmm"), (2, 52, "mmmm")])
+    snow(a, 0, 3, "1233333321", "1112221111"); return a
+
+def drift():
+    a = Art(28, 8); snow(a, 0, 6, "0011223344555544433222211100", "1" * 28)
+    for x in range(28): a.im.putpixel((x, 7), PAL["b"] if 2 < x < 25 else (0, 0, 0, 0))
+    return a
+
 # ---- small parts -------------------------------------------------------------------------------------
 def sign():
     """The board a heading is lettered on, nailed over the top log."""
@@ -168,7 +199,7 @@ def card(on):
     e, f, b = ("#", "g", "y") if on else ("k", "q", "q")
     a = Art(24, 20)
     a.rect(1, 0, 22, 20, e).rect(0, 1, 24, 18, e).rect(1, 1, 22, 18, f).rect(2, 2, 20, 16, b)
-    a.map(17, 0, [e * 2 + ".....", f + e * 2 + "....", b + e + "y" + e + "...", b + e + "yy" + e + "..", b + e + "yyy" + e + ".", b + e * 6, b * 5 + f + e])   # a folded corner
+    a.map(17, 0, [e * 2 + ".....", f + e * 2 + "....", b + e + "r" + e + "...", b + e + "rr" + e + "..", b + e + "rrr" + e + ".", b + e * 6, b * 5 + f + e])   # a folded corner
     for x in range(19, 24):
         for y in range(0, x - 18): a.im.putpixel((x, y), (0, 0, 0, 0))
     return a
@@ -211,6 +242,9 @@ def stitch(): return Art(8, 2).map(0, 0, ["kkkkk...", ".rrrrr.."])
 if __name__ == "__main__":
     panel().save("panel")
     states("plank", 0, False); states("plank_b", 0, False, shift=23); states("plank_c", 0, False, shift=45); states("plank_snow", 4, True); states("tab", 0, False, 15, False)
+    for n, k in enumerate("abc"):
+        arrow(n).save("arrow_" + k); arrow(n).recolour(LIT).save(f"arrow_{k}_lit"); arrow(n, True).recolour(LIT).save(f"arrow_{k}_down")
+    post().save("post"); drift().save("drift")
     sign().save("sign"); photo().save("photo"); card(False).save("card"); card(True).save("card_lit")
     Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
     groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")

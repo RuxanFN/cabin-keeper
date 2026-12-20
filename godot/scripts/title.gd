@@ -209,14 +209,22 @@ func _build_ui() -> void:
 			_on_start())
 	list.add_child(_start_btn)
 	var sgap := Control.new()
-	sgap.custom_minimum_size.y = u * 0.2
+	sgap.custom_minimum_size.y = 3 * PixelUi.px()   # the post's snowy top
 	list.add_child(sgap)
-	_new_btn = _button(list, "New game", _on_new)
-	_button(list, "Saves", _on_saves)
-	_button(list, "Watch the intro", _on_intro)
-	_settings_btn = _button(list, "Settings", func(): _show("settings", "settings"))
-	_button(list, "Credits", func(): _show("credits", ""))
-	_button(list, "Quit", func(): get_tree().quit())
+	TrailBtn.post(list)
+	var at := 0
+	for e in [["New game", _on_new], ["Saves", _on_saves], ["Watch the intro", _on_intro], ["Settings", func(): _show("settings", "settings")], ["Credits", func(): _show("credits", "")], ["Quit", func(): get_tree().quit()]]:
+		var b := TrailBtn.new(e[0], at)
+		at += 1
+		b.pressed.connect(func():
+			if not _busy:
+				e[1].call())
+		list.add_child(b)
+		if e[0] == "New game":
+			_new_btn = b
+		elif e[0] == "Settings":
+			_settings_btn = b
+	list.add_child(PixelUi.gap(8))   # the post's foot
 	_refresh_main()
 	# confirm
 	var confirm := _paper_box(col, "confirm", "Start a new game?")
@@ -247,7 +255,7 @@ func _build_ui() -> void:
 	PixelUi.fit(grid, Vector2.ZERO, 6)
 	credits.add_child(grid)
 	for c in CREDITS:
-		grid.add_child(PixelUi.fit(PixelUi.label(c[0].to_upper(), "PxText"), Vector2(64, 0), -1, true))
+		grid.add_child(PixelUi.fit(PixelUi.label(c[0].to_upper(), "PxTerm"), Vector2(64, 0), -1, true))
 		grid.add_child(PixelUi.label(c[1], "PxBody"))
 		for l in grid.get_children().slice(-2):
 			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -702,6 +710,11 @@ func _snap_to(dir: String, n: String) -> void:
 func _ui_shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	await get_tree().create_timer(7.0).timeout
+	_settings_btn.grab_focus()   # a picked board
+	await get_tree().create_timer(0.6).timeout
+	await _snap_to(dir, "title_picked")
+	_start_btn.grab_focus()
+	await get_tree().create_timer(0.6).timeout
 	await _snap_to(dir, "title")
 	_show("settings", "settings")
 	for t in ["audio", "graphics", "controls"]:
