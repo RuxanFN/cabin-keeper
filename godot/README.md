@@ -39,7 +39,7 @@ Click to look around, WASD walk, E use (the shop counter, the car), Esc frees th
 **The mountain inn and road** (`godot --path godot -- --inn` starts at the inn, `-- --road` on the road): walk to the mustard 4x4 wagon, E to
 get in. W throttle, S brake (from a stop, reverse), A/D steer, E to get out (when slower than 2 m/s). The chase camera
 sits behind and a little above; headlights come on while you drive. The mouse orbits the camera.
-The inn, the road and the town are one seamless world (`scripts/world.gd`, `WORLD_DESIGN.md`): drive down the driveway and on
+The inn, the road and the town are one seamless world (`scripts/world.gd`, `docs/WORLD_DESIGN.md`): drive down the driveway and on
 along the mountain road into the town street, with no fade or loading screen. The inn scene is the root and stays loaded; the
 road and the street stream in as zones on a worker thread. The town loads once, under the loading screen (it waits for
 `World.settled()`), and then stays in the tree: hidden with its scripts off, shown from about halfway along the road and
@@ -81,7 +81,7 @@ hidden again back by the inn. `-- --road` starts in the world at the road's firs
   boulders, and the town's lamps; `v` kinds (`vcabinA`) are the far village, on the vista shader. `cover*` kinds are 1.0
   `Prop_*` verge grass and shrubs, `pond*` the 1.0 `Pond_*` reeds and stones (creek banks, lake shore); they, and outcrops more
   than 14 m from the road, get no collider. The beats along the drive
-  (`godot/WORLD_DESIGN.md`): pine woods, the valley lookout, snowman / hare / bridge / shrine, the ridge, the first cabins.
+  (`docs/WORLD_DESIGN.md`): pine woods, the valley lookout, snowman / hare / bridge / shrine, the ridge, the first cabins.
 - `assets/models/town_*.glb`: built by `cabin-keeper/blender/build_town.py`
   (`blender.exe -b --factory-startup --python cabin-keeper/blender/build_town.py -- godot/assets/models`).
 - The town is Maplewood Falls (`scenes/town.tscn`, `scripts/town.gd`), built by `cabin-keeper/blender/town_map.py` (run by

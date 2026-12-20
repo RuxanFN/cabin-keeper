@@ -48,8 +48,8 @@ Every port session opens a **draft PR right after its first commit**, pushes aft
 1. `git fetch`, then `gh pr checkout <number>`.
 2. Setup if this machine hasn't got it yet: Godot 4.7.2 exactly, `node godot/tools/sync_assets.mjs`,
    `godot_console --path godot --headless --import` (details in `README.md`).
-3. Start a fresh Claude session with: "Continue port PR <n> (`godot/PORT.md` item <n>). Read the Status section of
-   GitHub PR #<number> and `godot/PORT_STATUS.md`, then finish what is left."
+3. Start a fresh Claude session with: "Continue port PR <n> (`docs/History/PORT.md` item <n>). Read the Status section of
+   GitHub PR #<number> and `docs/History/PORT_STATUS.md`, then finish what is left."
 4. Before stopping, push, and update the PR's Status section.
 
 ## Rules for parallel port sessions

@@ -1,6 +1,6 @@
 # Handoff to Kevin's Claude (written 2026-12-04 by Christian's Claude, when its tokens ran low)
 
-You are taking over the Godot 2.0 port. Read the root `CLAUDE.md`, `godot/PORT.md`, `godot/PORT_STATUS.md` and this file, in that order.
+You are taking over the Godot 2.0 port. Read the root `CLAUDE.md`, `docs/History/PORT.md`, `docs/History/PORT_STATUS.md` and this file, in that order.
 
 ## Where things stand (updated after building stack-4)
 - Finished and in review, all four checks passing: port PRs 1-22 (GitHub #85-#100 except #84 which is the plan, and #101 which is Kevin's CLAUDE.md note).
@@ -32,7 +32,7 @@ You are taking over the Godot 2.0 port. Read the root `CLAUDE.md`, `godot/PORT.m
 
 Stack-7 (claude/port-stack-7) = stack-6 + PRs 108 (parity), 109 (HUD), 110 (gameplay bugs). Open: see godot/BUGS.md unticked items (journal icons, resident/car glitches, pixel art, tutorial overlap). Next stack is stack-8.
 
-Stack-8 (claude/port-stack-8) = stack-7 + latest of PRs 108, 109, 110 (parity-first work, see godot/PARITY.md). Next stack is stack-9.
+Stack-8 (claude/port-stack-8) = stack-7 + latest of PRs 108, 109, 110 (parity-first work, see docs/History/PARITY.md). Next stack is stack-9.
 
 Stack-10 QA pass (Christian's Claude, branch claude/port-qa-*): see BUGS.md section E and "QA pass 2/3" for what was fixed, verified and left. Any `--qa*` or `*shots` run now uses a scratch save, never the real one. Pass 3 tools: `tools/qa_walk.gd` (`--qa-walk`, `--qa-walk-in`: walks into every collider from 4 sides, reports stuck and slow frames), `tools/qa_click.gd` (`--qa-click`, real mouse clicks), `tools/qa_ground.gd` (`--qa-ground [dir]`: prop ground gaps, lights reaching the sauna, and renders `dir/views.json` for side-by-sides with 1.0; env `QA_HOUR`, `QA_DEER`). Older dev tools: `tools/qa_input.gd` (`-- --inn --qa-input <dir>`, real key presses through every screen and an audio list), `tools/qa_pick.gd` (`-- --inn --qa-pick`, aims at every prompt), `tools/qa_soak.gd` (`-- --inn --qa-soak N`, leak and growth counts per menu trip). Next: play a full night by hand (minigames, residents, quests, decorating, shop), the key caps on the Guide page, the 20 orphan MarginContainers per trip, and the yard-looking-at-the-woods frame time.
 
