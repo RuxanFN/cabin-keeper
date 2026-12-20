@@ -156,7 +156,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   `shaders/car_glass.gdshader` (Godot's UV.y runs down the pane); `Cargo` and `CargoSlot`; `PlateTextF/R` (the rear plate hangs
   under the bumper, clear of the spare). `car_parts.gd`: headlights at dusk or in fog/blizzard, glass snow and wipers, the hood
   (no driving with it up), the crate rocking on a spring, supply crates on the roof (`g.carCargo`, max 2, counted in
-  `crates_owed`), the name on the plates (`g.carName`, E at the rear plate), paint and trim as Decorate categories (`Decor.PAINT_CATS`,
+  `crates_owed`), the name on the plates (`g.carName`, E at the rear plate), paint and trim sold at the garage (`Decor.PAINT_CATS`,
   shown only while the car is within 40 m of the inn). `car_trip.gd`: H horn (`RoadWildlife.scare`), rattles, a door that freezes
   once a night, R radio (`Sfx.radio`), a stall (fix under the hood) and a flat (fix at the spare) with a timing bar; never in check
   or screenshot runs, `-- --car-trouble flat|stall|door` forces one. `check_car.gd` tests them all after the drive.
@@ -187,7 +187,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   at 30 m). She sleeps on the passenger seat (`CatSeat`) while the car moves, sits up when it stops, moves to the back-seat
   blanket while a hitchhiker rides, and P pets her. `g.carCat` keeps her aboard between scenes; the inn's Biscuit is hidden
   meanwhile, and getting out at the mountain inn sends her home (`place_cat`). **Dash trinkets** (`car_trinkets.gd`, models
-  `blender/build_car_trinkets.py` to `car_trinkets.glb`): Decorate's "Car dash" category (`decor.gd` `cardash`: bare, moose
+  `blender/build_car_trinkets.py` to `car_trinkets.glb`): the garage's "Dash" category (`decor.gd` `cardash`: bare, moose
   bobblehead 30, snow globe 35, carved owl 25) on `TrinketSpot`. The moose's head (`Bob`) wobbles on a spring with the car's
   pull and bumps, and a jolt stirs the globe's flakes. **Tape deck** (`car_radio.gd`): an under-dash cassette player in
   `car_cabin.py` (`Cassette`, lamp material `TapeLamp`). The record shop sells "Winter mixtape for the car" (20, `g.gifts.tapes`),
@@ -773,5 +773,5 @@ Design: `docs/superpowers/specs/2026-12-19-mechanic-garage-design.md`. Kevin, 20
 - **What shows:** each zone is a blend shape of its name on every mesh it reaches (`build_car.py`, "dent zones"; 1.0 is level 3, `BEND` has the rest), scratch decals, a smashed headlight from level 2 on the front corners. Bumpers hang at level 2 and fall off at 3 (`_drop`, a body of its own, cleared `LOST` m behind). A wrecked nose also leaves the hood ajar (`CarParts.rest_hood`), cracks the windscreen (`crack` in `car_glass.gdshader`) and smokes while the engine runs.
 - **The garage:** the station's service bay (`gas_station.py` `_garage`). Its five door panels (`NoColGarPanel*`) have no collider and run up for a driven wagon or the keeper, and stay up while either is in the doorway. Park inside, get out, E at Dell Hollis (`TownFolk.CLERKS.garage`, a `TownClerk`, there all night): 4 coins a level (`COST`) mends everything. The sale is a shop item with a `does` callable (`hud._buy`).
 - **Rebaking:** after the station changes, `-- --inn --bake-colliders`, then `-- --inn --bake-town-nav` without `--headless` (it reads the road's mesh). The bake keeps the street crossings that still work (`town_nav.gd` `_crossings`), and bakes never write the save. Keep `GasBayCeiling` and `GasShopCeiling` as meshes of their own: that name keeps the snow out (`NpcPrints.under_ceiling`).
-- **Checks:** `check_car.gd` `_dents` and `_hold_fix` (`-- --check`), `garage.gd` `check` (`--road --check`, from the gas station's).
+- **Checks:** `check_car.gd` `_dents` and `_hold_fix` (`-- --check`), `garage.gd` `check` (`--road --check`, from the gas station's). With a parked wagon Dell also offers paint, trim and dash trinkets (`Garage.open_looks`: `DecorScreen` with `garage` set; not in the inn's Decorate).
 - **Shots:** `-- --inn --dent-shots <dir>`; the bay with `QA_TOWN_ONLY=garage_front,garage_in,garage_bench,garage_back,garage_out` and `-- --inn --qa-town <dir>`.

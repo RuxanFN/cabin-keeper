@@ -12,11 +12,10 @@ const SHADER := preload("res://shaders/decor.gdshader")
 const CARRY_AT := Vector3(0.32, -0.62, -0.85)   ## where a carried plant rides on the camera, as 1.0
 const PLANTS := {"Decor_plantTall": "the rubber plant", "Decor_plantSmall": "the pothos"}
 const OPEN_K := 0.24   ## a curtain panel's width when drawn back
-const CAR_NEAR := 40.0  ## m: the car's tabs only show while it is parked this close to the inn
-## The keeper's car joins Decorate (PR 147): its paint and its cream trim (roof and wheels). Plain colours only, as the
+## The keeper's car, sold by the mechanic (garage.gd) and not in the inn's Decorate: its paint and its cream trim (roof and wheels). Plain colours only, as the
 ## pattern shader draws in the inn's space. `car: true` marks them; their `view` is car-local (the car faces -Z).
 const PAINT_CATS := [
-	{"key": "car", "name": "Car", "car": true, "view": [[-3.3, 1.9, -3.9], [0.0, 0.75, 0.0]], "mats": "^CarPaintMustard$", "opts": [
+	{"key": "car", "name": "Paint", "car": true, "view": [[2.1, 1.8, 3.0], [0.8, 0.7, -0.5]], "mats": "^CarPaintMustard$", "opts": [
 		{"id": "ada", "name": "Mustard", "cost": 0, "desc": "The colour she came in."},
 		{"id": "barn", "name": "Barn red", "cost": 40, "desc": "Like the old barns down the valley.", "cols": {"CarPaintMustard": 0xA23B2C}},
 		{"id": "spruce", "name": "Spruce green", "cost": 40, "desc": "Deep green, at home under the pines.", "cols": {"CarPaintMustard": 0x3D5E46}},
@@ -24,7 +23,7 @@ const PAINT_CATS := [
 		{"id": "cream", "name": "Buttermilk", "cost": 35, "desc": "Soft cream all over.", "cols": {"CarPaintMustard": 0xE4D6B4}},
 		{"id": "plum", "name": "Sugarplum", "cost": 50, "desc": "A dusky purple for the brave.", "cols": {"CarPaintMustard": 0x6C3B54}},
 	]},
-	{"key": "cartrim", "name": "Car trim", "car": true, "view": [[-3.6, 1.3, 2.6], [0.0, 0.7, 0.2]], "mats": "^(CarRoofCream|CarWheelCream)$", "opts": [
+	{"key": "cartrim", "name": "Trim", "car": true, "view": [[2.3, 1.5, 2.3], [0.7, 0.7, -0.7]], "mats": "^(CarRoofCream|CarWheelCream)$", "opts": [
 		{"id": "ada", "name": "Cream", "cost": 0, "desc": "Cream roof, cream wheels."},
 		{"id": "snow", "name": "Snow white", "cost": 20, "desc": "Bright as fresh snow.", "cols": {"CarRoofCream": 0xF7F6F0, "CarWheelCream": 0xF2F1EA}},
 		{"id": "coal", "name": "Coal black", "cost": 25, "desc": "Smart and dark.", "cols": {"CarRoofCream": 0x2C2A2A, "CarWheelCream": 0x34312F}},
@@ -32,7 +31,7 @@ const PAINT_CATS := [
 		{"id": "sage", "name": "Sage", "cost": 25, "desc": "A quiet grey-green.", "cols": {"CarRoofCream": 0xA9B79A, "CarWheelCream": 0xA2B094}},
 	]},
 	# a trinket on the dash top (car_trinkets.gd shows it; no materials to repaint), seen from the driver's seat
-	{"key": "cardash", "name": "Car dash", "car": true, "view": [[-0.36, 1.27, 0.36], [0.16, 1.05, -0.36]], "mats": "^TrinketNone$", "opts": [
+	{"key": "cardash", "name": "Dash", "car": true, "view": [[-0.36, 1.27, 0.36], [0.16, 1.05, -0.36]], "mats": "^TrinketNone$", "opts": [
 		{"id": "ada", "name": "Bare dash", "cost": 0, "desc": "Just the leather and the road ahead."},
 		{"id": "moose", "name": "Moose bobblehead", "cost": 30, "desc": "Carved and painted, in a red scarf. Nods at every bump."},
 		{"id": "globe", "name": "Snow globe", "cost": 35, "desc": "A tiny cabin in a tiny storm. A pothole stirs the snow."},
@@ -48,12 +47,6 @@ static func cats() -> Array:
 
 func car() -> VehicleBody3D:
 	return get_tree().get_first_node_in_group("player_car") as VehicleBody3D
-
-
-## The car is parked near enough to paint.
-func car_near() -> bool:
-	var c := car()
-	return c != null and c.global_position.distance_to(inn.global_position) < CAR_NEAR
 
 
 ## A category's camera view [from, at] in the world: the inn's own, or the car's for the car's categories.

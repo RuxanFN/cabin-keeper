@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, unshaded;
 // The notebook's paper (1.0 nbPaperMat, nbBend). Static pages show one texture. The turning sheet is a 24-segment strip
 // that is bent here, every frame, from `k` (0..1) and `dir` (1.0 nbBend): it pivots at the gutter and its far edge lags
 // behind, so it curls over; it hugs the curved page block at both ends. Its front face shows `front_tex`, its back `back_tex`.
@@ -13,8 +13,8 @@ uniform bool swap_faces = true;
 uniform float k = 0.0;
 uniform float dir = 1.0;
 uniform float sheet = 1.0;   // NB_SHEET
-uniform float emit = 0.34;
-uniform float lit = 0.28;   // the hands' lights are brighter than 1.0's, so cream paper blows out to white at full albedo
+// Unshaded: the hands' lights and cool sky ambient turned the cream paper grey-lavender and changed it from room to room.
+uniform vec3 tone : source_color = vec3(0.9, 0.81, 0.64);   // under 1.0 so the paper does not blow out
 
 const int N = 24;
 const float G0 = 0.003;
@@ -82,7 +82,7 @@ void fragment() {
 	} else {
 		c = paper(front_tex, UV);
 	}
-	ALBEDO = c * lit;
-	EMISSION = c * emit;
-	ROUGHNESS = 0.95;
+	// the turning sheet keeps a little shade as it stands up, so it still reads as curling
+	float shade = is_sheet ? mix(0.8, 1.0, abs(dot(normalize(NORMAL), VIEW))) : 1.0;
+	ALBEDO = c * tone * shade;
 }
