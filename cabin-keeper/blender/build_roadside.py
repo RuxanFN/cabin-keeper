@@ -1,5 +1,5 @@
 """
-Props beside the mountain road for the Godot 2.0 drive (godot/WORLD_DESIGN.md, "The road"). build_road.py places them with
+Props beside the mountain road for the Godot 2.0 drive (docs/WORLD_DESIGN.md, "The road"). build_road.py places them with
 PropAt_<kind>_<n> empties; godot/scripts/mountain_road.gd plants them.
 
   blender.exe -b --factory-startup --python build_roadside.py -- <out_dir> [--preview <preview_dir>]

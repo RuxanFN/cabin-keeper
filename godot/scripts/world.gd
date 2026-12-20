@@ -1,6 +1,6 @@
 class_name World
 extends Node
-## The seamless world (godot/WORLD_DESIGN.md): the mountain inn scene is the root and never leaves; the car, the keeper, the
+## The seamless world (docs/WORLD_DESIGN.md): the mountain inn scene is the root and never leaves; the car, the keeper, the
 ## HUD and the sky are its own. The mountain road and the town street are zones streamed in beside it, in the inn's own space:
 ## the road model is built there (build_road.py), and the street goes where the road's `TownAt` empty says. Zones load on a
 ## worker thread (`ResourceLoader.load_threaded_request`, then the scene is instanced off the main thread too), so driving

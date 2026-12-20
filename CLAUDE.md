@@ -9,7 +9,7 @@ A cozy first-person winter-inn game in Godot 4.7.2 (`godot/`), aimed at Steam. T
 - `godot/`: the game. Setup, checks and layout: `godot/README.md`. System notes: its "System notes" section; read the matching entry before changing a system, and add new notes there.
 - `cabin-keeper/assets/*.json`: source of the cabin, item, furniture, people and cat models, copied in (gitignored) by `godot/tools/sync_assets.mjs`. All Blender scripts, 2.0 ones included (town, props, driveway), are in `cabin-keeper/blender/`.
 - `godot/BUGS.md`: open bugs. `godot/TOWN_LIFE_STATUS.md`: town-life work (check it against merged PRs; it can lag).
-- `godot/PORT*.md`, `godot/HANDOFF.md`, `godot/PARITY.md`: history of the port. Not needed for new work.
+- `docs/History/` (PORT, PORT_STATUS, HANDOFF, PARITY): history of the port. Not needed for new work.
 
 ## Godot
 - **Install:** `winget install GodotEngine.GodotEngine --version 4.7.2` (exactly 4.7.2, never newer). Then `node godot/tools/sync_assets.mjs` and `godot_console --path godot --headless --import` once.

@@ -5,6 +5,8 @@ Shared design notes for **Cabin Keeper 2.0**, the new Godot 4.7.2 game in `godot
 ## Where things go
 - `superpowers/specs/`: design docs, one per feature, `YYYY-MM-DD-name-design.md`.
 - `superpowers/plans/`: implementation plans, `YYYY-MM-DD-name.md`.
+- `WORLD_DESIGN.md`, `PERF.md`: the seamless world plan and performance numbers.
+- `History/`: the old 1.0-to-2.0 port docs ([[PORT]], [[PORT_STATUS]], [[HANDOFF]], [[PARITY]]). Not needed for new work.
 - `Notes/`: everything else: ideas, decisions, playtest notes, research. New notes land here.
 
 ## Rules
