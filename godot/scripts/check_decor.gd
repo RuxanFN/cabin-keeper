@@ -207,7 +207,7 @@ func _run(host: Node, player: Node3D, inn: Node3D, g: Dictionary) -> String:
 	return await _car_paint(inn.get_node("Decor"), g)
 
 
-## PR 147: the parked car's paint is a Decorate category; picking a colour repaints the body's own copy of its material.
+## PR 147: the car's paint is one of Decor's categories (sold at the garage); picking a colour repaints the body's own copy of its material.
 func _car_paint(d: Decor, g: Dictionary) -> String:
 	var parked: Node3D = null
 	if d.car() == null:   # the street's inn has no keeper's car: park one by it for this
@@ -222,8 +222,15 @@ func _car_paint(d: Decor, g: Dictionary) -> String:
 
 
 func _car_paint_on(d: Decor, g: Dictionary) -> String:
-	if not d.car_near():
-		return "the keeper's car is parked %.0f m from the inn, too far for its Decorate tabs" % d.car().global_position.distance_to(d.inn.global_position)
+	for garage in [false, true]:   # the car's tabs are the mechanic's, not the inn's
+		var screen := DecorScreen.new(d.inn)
+		screen.garage = garage
+		add_child(screen)
+		screen.open(Callable())
+		var tabs := screen._tabs.keys()
+		screen.close()
+		if tabs.has("car") != garage or tabs.has("walls") == garage:
+			return "the %s panel has tabs %s" % ["garage" if garage else "Decorate", tabs]
 	g.coins = 500
 	var said := d.pick("car", "barn")
 	if said != "Barn red it is.":

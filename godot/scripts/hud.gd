@@ -240,6 +240,8 @@ func _build_shop(title: String, note: String) -> void:
 		var tix: bool = it.has("tickets")   # the arcade's prizes: paid in tickets, kept in g.prizes
 		var owned := int((GameState.g.get("prizes", {}) as Dictionary).get(it.id, 0) if tix else GameState.g.up.get(it.id, 0))
 		b.text = "%s   %d %s%s" % [it.name, it.tickets if tix else it.price, "tickets" if tix else "coins", ("   (have %d)" % owned) if owned else ""]
+		if not tix and it.price == 0 and it.has("does"):   # a door to another panel, not a sale
+			b.text = it.name
 		b.pressed.connect(_buy.bind(title, it))
 		_shop.add_child(b)
 	var bye := MenuBtn.main("Leave")

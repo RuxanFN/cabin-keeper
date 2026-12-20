@@ -1,6 +1,6 @@
 class_name CarTrinkets
 extends Node3D
-## A trinket on the keeper's car's dash (Kevin's pick, 2026-12-13), bought and chosen in the Decorate panel's "Dash"
+## A trinket on the keeper's car's dash (Kevin's pick, 2026-12-13), bought and chosen at the garage (garage.gd), "Dash"
 ## category (decor.gd PAINT_CATS "cardash"): a carved moose bobblehead whose head nods and wobbles on its spring with every
 ## bump, turn and stop, a snow globe whose flakes stir when the car jolts, or a carved owl. They stand on the dash top
 ## (car_cabin.py `TrinketSpot`); models: car_trinkets.glb (build_car_trinkets.py). decor.gd calls `show_id` (also for a preview).
