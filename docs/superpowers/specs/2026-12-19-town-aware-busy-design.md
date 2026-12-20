@@ -1,7 +1,7 @@
 # Town people: aware and busy (2.0)
 
 Date: 2026-12-19. Asked for by Kevin ("we NEED to improve npc ai", town people first, direction "aware and busy").
-Godot 2.0 only (`godot/`). Builds on `2026-12-12-town-life-design.md` and PR #252. Status: waiting for Kevin's approval.
+Godot 2.0 only (`godot/`). Builds on `2026-12-12-town-life-design.md` and PR #252. Status: approved by Kevin, 2026-12-19.
 
 ## Intent
 

@@ -2,7 +2,7 @@
 
 Date: 2026-12-19. Kevin's idea ("the townspeople actually go into the houses in the town and they live there with their own
 routine"), and his pick: see them inside, not walk-in homes. Godot 2.0 only. Builds on `2026-12-12-town-life-design.md` and
-`2026-12-19-town-aware-busy-design.md`. Status: waiting for Kevin's approval.
+`2026-12-19-town-aware-busy-design.md`. Status: approved by Kevin, 2026-12-19.
 
 ## Intent
 
