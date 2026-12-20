@@ -191,3 +191,16 @@ static func activity(f: Dictionary, hour: float) -> String:
 		if float(e[0]) <= hour:
 			a = e[2]
 	return a
+
+
+## activity -> what they hold while they're at it (town_hold.gd). A cup goes with them when they leave.
+const PROPS := {"fish": "rod", "knit": "knit", "coffee": "mug", "cocoa": "mug", "supper": "mug"}
+
+
+## The activity of the entry before the one they're on at `hour`: what they're walking away from.
+static func left_off(f: Dictionary, hour: float) -> String:
+	var a := ["home", "home"]
+	for e in f.day:
+		if float(e[0]) <= hour:
+			a.append(e[2])
+	return a[-2]

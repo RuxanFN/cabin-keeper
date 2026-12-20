@@ -20,11 +20,12 @@ static var wind := 0.0     ## 0-1, a storm: walkers lean into it, heads down (To
 
 
 ## `s.eye` is a place to look at for `eye_t` s, after `eye_d` s (nobody reacts at the same moment), which wins over the
-## glance; `word`, `flinch` and `wave` start with the look.
+## glance; `word`, `flinch` and `wave` start with the look. `hold` to `beat_t` are TownHold's (what's in their hands).
 static func fresh() -> Dictionary:
 	return {"do": "look", "left": randf_range(1.0, 4.0), "t": randf() * 10.0, "hy": 0.0, "hx": 0.0, "look": 0.0,
 		"glance": 0.0, "glen": 1.0, "cd": randf_range(0.0, 3.0), "label": null, "say": 0.0,
-		"eye": Vector3.ZERO, "eye_t": 0.0, "eye_d": 0.0, "word": "", "flinch": 0.0, "wave": 0.0}
+		"eye": Vector3.ZERO, "eye_t": 0.0, "eye_d": 0.0, "word": "", "flinch": 0.0, "wave": 0.0,
+		"hold": "", "prop": null, "hold_t": 0.0, "beat": randf_range(3.0, 10.0), "beat_t": -1.0}
 
 
 ## `mode`: "walk", "stand", "browse", "sit" or "chat" (with `other`, the body they're talking to).
@@ -78,12 +79,19 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 		if s.do == "browse":
 			want_y = 0.35 * sin(s.t * 0.4)
 			want_x = 0.15
+		if TownHold.EYES_ON.has(s.hold):   # eyes on their work, up from it now and then
+			var up := TownHold.beat(s)
+			want_y *= up
+			want_x = TownHold.EYES_ON[s.hold] * (1.0 - up)
 	var acting: bool = s.eye_d <= 0.0 and s.eye_t > 0.0
 	if s.do == "watch" and s.left > 0.6 and mode != "walk" and not acting:
 		want_y = 0.35
 		want_x = 0.5
 	if mode == "walk":
 		want_x += 0.2 * wind
+	if s.hold == "mug":
+		want_y *= 1.0 - TownHold.beat(s)
+		want_x = lerpf(want_x, -0.1, TownHold.beat(s))
 	s.hy = lerpf(s.hy, want_y, 1.0 - exp(-dt * 4.0))
 	s.hx = lerpf(s.hx, want_x, 1.0 - exp(-dt * 4.0))
 	b.head.rotation.y = s.hy   # over the gait's small head bob while walking (it isn't set while getting up off a bench)
@@ -95,8 +103,10 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 			if acting and s.wave > 0.0:   # over the gait, which takes the arm back by itself
 				b.arms[1].rotation = b.arms[1].rotation.lerp(Vector3(-0.2, 0, -(2.55 + 0.25 * sin(s.t * 9.0))), k)
 				b.elbows[1].rotation.x = lerpf(b.elbows[1].rotation.x, -0.35, k)
+		TownHold.pose(b, s, dt, mode)
 		return
 	if mode == "sit":
+		TownHold.pose(b, s, dt, mode)
 		return
 	# arms and legs: the routine's pose, eased in
 	var rest := [Vector3(0, 0, 0.07), Vector3(0, 0, -0.07), Vector3(-0.15, 0, 0), Vector3(-0.15, 0, 0)]
@@ -156,6 +166,7 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 	for i in 2:
 		b.arms[i].rotation = b.arms[i].rotation.lerp(p[i], k)
 		b.elbows[i].rotation = b.elbows[i].rotation.lerp(p[2 + i], k)
+	TownHold.pose(b, s, dt, mode)
 	if b.mouth:
 		var talking: bool = s.do == "talk" or s.say > 0.0
 		b.mouth.visible = talking
@@ -170,6 +181,9 @@ static func _pick(s: Dictionary, mode: String, other: Node3D) -> void:
 		var theirs: String = other.get_meta("idle_do", "") if other else ""
 		s.do = "listen" if theirs == "talk" else ("laugh" if theirs == "laugh" or randf() < 0.12 else ("talk" if randf() < 0.55 else "listen"))
 		s.left = randf_range(2.5, 5.0) if s.do != "laugh" else 1.6
+	elif s.hold != "":   # their hands are full
+		s.do = "look"
+		s.left = randf_range(4.0, 9.0)
 	else:
 		s.do = (BROWSE if mode == "browse" else STAND).pick_random()
 		s.left = randf_range(4.0, 9.0) if s.do != "stamp" else 1.8
