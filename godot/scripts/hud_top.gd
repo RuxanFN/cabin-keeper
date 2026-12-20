@@ -1,24 +1,22 @@
 class_name HudTop
 extends VBoxContainer
-## The top-left block of 1.0's HUD (`.hud .clock`): moon + "Night N · 10:00 PM", the weather line with its five snow dots, the
-## coin count, then the survival warning icons (`#chores`). CSS: `.clock` left/top 16; `.t` Silkscreen 20 (ls .02em, gap 8, em #FFC98A);
-## `.s` Nunito 700 12 #F3E3CC, margin-top 6, padding-left 26; `.snowdots i` 6px, gap 3; `.s.coins` #FFE3A3, 20px coin, gap 6; `.chores` margin-top 12 + 2.
+## The top-left block: moon + "Night N · 10:00 PM", the weather with its five snow dots, the coins, tonight's guests,
+## then the survival warnings, all floating over the scene (ui/pixel_hud.gd).
 
-const SNOW_ON := Color("#DDEBFA")
-const SNOW_OFF := Color(1, 0.965, 0.91, 0.28)
-const EMBER_LIGHT := UiStyle.AMBER
-const COIN_TEXT := UiStyle.GOLD_PALE
+const SNOW_ON := Color("#F7FBFF")
+const SNOW_OFF := Color("#7A6258")
 const WORDS := ["Light snow", "Steady snow", "Heavy snow", "Blowing snow", "Blizzard"]
 
-var _night: Label
-var _time: Label
+var _night: PixelHud.Words
+var _time: PixelHud.Words
 var _weather_icon: TextureRect
-var _weather: Label
+var _weather: PixelHud.Words
 var _dots: Dots
-var _coins: Label
+var _coins: PixelHud.Words
 var _guests_row: Control
-var _guests: Label
+var _guests: PixelHud.Words
 var _kind := ""
+var _k := Vector2i.ZERO
 
 
 ## 1.0 `word(v, words)`.
@@ -41,99 +39,79 @@ static func weather_kind(event: String, st: float) -> String:
 class Dots extends Control:
 	var on := 0
 	func _init() -> void:
-		custom_minimum_size = Vector2(5 * 6 + 4 * 3, 6)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	func _draw() -> void:
-		for i in 5:
-			var c := Vector2(3 + i * 9, 3)
-			draw_circle(c + Vector2(0, 1), 3.0, Color(0, 0, 0, 0.35))   # box-shadow 0 1px 2px rgba(0,0,0,.5)
-			draw_circle(c, 3.0, SNOW_ON if i < on else SNOW_OFF)
+		var p := PixelUi.px()
+		for i in 5:   # a flake of 3x3 with its outline
+			var x := i * 6 * p
+			draw_rect(Rect2(x + p, 0, 3 * p, 5 * p), PixelHud.DARK)
+			draw_rect(Rect2(x, p, 5 * p, 3 * p), PixelHud.DARK)
+			var col := HudTop.SNOW_ON if i < on else HudTop.SNOW_OFF
+			draw_rect(Rect2(x + 2 * p, p, p, 3 * p), col)
+			draw_rect(Rect2(x + p, 2 * p, 3 * p, p), col)
 
 
 func _init() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	position = Vector2(16, 16)
-	add_theme_constant_override("separation", 0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# .t
-	var t := HBoxContainer.new()
-	t.add_theme_constant_override("separation", 8)
-	add_child(t)
-	var moon := TextureRect.new()
-	moon.texture = load("res://assets/ui/moon.svg")
-	moon.custom_minimum_size = Vector2(18, 18)
-	moon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	moon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	moon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	t.add_child(moon)
-	var tt := HBoxContainer.new()
-	tt.add_theme_constant_override("separation", 0)
+
+
+func _ready() -> void:
+	_build()
+	PixelHud.backing(self)
+
+
+func _build() -> void:
+	_k = PixelHud.sizes()
+	_kind = ""
+	var p := PixelUi.px()
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	add_theme_constant_override("separation", p)
+	var t := _row()
+	t.add_child(PixelHud.cell("moon", 17))
+	var tt := PixelHud.row(0)
 	t.add_child(tt)
-	_night = UiStyle.label(UiStyle.PIXEL, 20, UiStyle.CREAM, 0.02, HORIZONTAL_ALIGNMENT_LEFT)
-	_time = UiStyle.label(UiStyle.PIXEL, 20, EMBER_LIGHT, 0.02, HORIZONTAL_ALIGNMENT_LEFT)
+	_night = PixelHud.text("")
+	_time = PixelHud.text("", PixelUi.GOLD)
 	tt.add_child(_night)
 	tt.add_child(_time)
-	# .s weather
-	var s := _row()
-	var w := HBoxContainer.new()
-	w.add_theme_constant_override("separation", 6)
-	s.add_child(w)
-	_weather_icon = _icon(22)
+	var w := _row()
+	_weather_icon = PixelHud.cell("w_snow", 17)
 	w.add_child(_weather_icon)
-	_weather = UiStyle.label(UiStyle.UI_700, 12, UiStyle.CREAM_2, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	_weather = PixelHud.text("")
 	w.add_child(_weather)
 	_dots = Dots.new()
-	_dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.add_child(_dots)
-	# .s.coins
+	_dots.custom_minimum_size = Vector2(29, 5) * p
+	w.add_child(_dots)
 	var c := _row()
-	var coin := _icon(20)
-	coin.texture = load("res://assets/px/coin.png")
-	c.add_child(coin)
-	_coins = UiStyle.label(UiStyle.UI_700, 12, COIN_TEXT, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
+	c.add_child(PixelHud.cell("coin", 17))
+	_coins = PixelHud.text("", PixelUi.GOLD_HI)
 	c.add_child(_coins)
 	# 2.0 (Christian): how many of tonight's guests are still to come, under the coins, same style
-	var gr := _row()
-	var gi := _icon(20)
-	gi.texture = load("res://assets/px/house.png")
-	gr.add_child(gi)
-	_guests = UiStyle.label(UiStyle.UI_700, 12, Color("F3E3CC"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	gr.add_child(_guests)
-	_guests_row = gr.get_parent()
-	# #chores
+	_guests_row = _row()
+	_guests_row.add_child(PixelHud.cell("house", 17))
+	_guests = PixelHud.text("", PixelUi.CREAM, true)
+	_guests_row.add_child(_guests)
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 14)
+	gap.custom_minimum_size = Vector2(0, 3 * p)
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(gap)
 	add_child(ChoreIcons.new())
 
 
-## A `.s` line: 6px under the one above, 26px in.
 func _row() -> HBoxContainer:
-	var m := MarginContainer.new()
-	m.add_theme_constant_override("margin_top", 6)
-	m.add_theme_constant_override("margin_left", 26)
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(m)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.add_child(h)
+	var h := PixelHud.row(3)
+	add_child(h)
 	return h
 
 
-func _icon(px: int) -> TextureRect:
-	var r := TextureRect.new()
-	r.custom_minimum_size = Vector2(px, px)
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
-
-
 func _process(_dt: float) -> void:
+	if _k != PixelHud.sizes():
+		_build()
+	reset_size()
+	position = Vector2(6, 6) * PixelUi.px()
 	var h := NightClock.clock_text()
 	_night.text = "Night %d · " % int(GameState.g.get("night", 1))
 	_time.text = h
@@ -144,7 +122,7 @@ func _process(_dt: float) -> void:
 	if kind + wd != _kind:
 		_kind = kind + wd
 		var p := "res://assets/px/w_%s.png" % kind
-		_weather_icon.texture = load(p if ResourceLoader.exists(p) else "res://assets/px/w_snow.png")
+		_weather_icon.texture = PixelUi.icon("w_%s" % kind if ResourceLoader.exists(p) else "w_snow")
 		_weather.text = wd
 	var on := int(ceil(st * 5.0))
 	if on != _dots.on:
