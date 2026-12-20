@@ -18,7 +18,11 @@ merges or changes hands.
 | 3 | Regulars on timetables, near and far | Opus | `claude/town-life-3-regulars` | #225 | merged |
 | 4 | Talking and getting to know them | Sonnet | `claude/town-life-4-talk` | #226 | merged |
 | 5 | Background crowd | Sonnet | `claude/town-life-5-crowd` | #228 | merged |
-| 6 | Sidewalks, idle routines, pairs and chats, keeper reactions (Kevin 2026-12-13) | Opus | `claude/npc-ai-town-2e373d` | #252 | open |
+| 6 | Sidewalks, idle routines, pairs and chats, keeper reactions (Kevin 2026-12-13) | Opus | `claude/npc-ai-town-2e373d` | #252 | merged |
+| 7 | Aware and busy, PR 1: horn, car, storms (`docs/superpowers/specs/2026-12-19-town-aware-busy-design.md`) | Opus | `claude/npc-ai-improvements-d54cec` | #275 | open |
+| 8 | Aware and busy, PR 2: activities with props (rod, knitting, cups, shopping bags) | | | | not started |
+| 9 | Aware and busy, PR 3: regulars stop and talk to each other | | | | not started |
+| 10 | Town homes: people seen living in their houses (`docs/superpowers/specs/2026-12-19-town-homes-design.md`), four PRs: house 12, a home and 24-hour day for everyone, all ten homes, polish | | | | design approved, not started |
 
 ## Done (2026-12-12)
 All five PRs are merged into `main`. Left for later, from the PRs' deferred minors: crowd walkers can pass through

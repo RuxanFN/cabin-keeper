@@ -498,6 +498,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 			print("QA TOWN saved ", p)
 	await _regular_views(w, cam, life, keeper)
 	await _street_views(cam, life, keeper)
+	await _react_views(cam, life, keeper)
 	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
 
@@ -548,6 +549,77 @@ func _regular_views(w: World, cam: Camera3D, life: TownLife, keeper: Node3D) -> 
 		var p := "%s/square_%d.png" % [dir, int(h * 10)]
 		get_viewport().get_texture().get_image().save_png(p)
 		print("QA TOWN saved ", p)
+
+
+## Town people noticing the car (town_react.gd), at the first crossing: the horn (look, flinch, wave), waiting at the kerb,
+## stepping aside, and walking in a storm.
+func _react_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("react" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	var c := life.crowd
+	var nav: TownNav = life._nav()
+	var a := nav.to_global(nav.crossings[0][0])
+	var b := nav.to_global(nav.crossings[0][1])
+	var over := (b - a).normalized()
+	var along := Vector3(-over.z, 0, over.x).normalized()
+	NightClock.hold = 16.0
+	c.enable(false)
+	keeper.global_position = a - over * 16.0 + Vector3(0, 0.3, 0)
+	CheckTownReact._car(life, a + along * 300.0, Vector3.ZERO)
+	var three: Array[Guest] = []
+	for i in 3:
+		three.append(CheckTownReact._walker(life, life.to_global(life.on_walk(life.to_local(a + along * (i - 1.0) * 1.3))), "linger"))
+		c._st[three[i]].spot.yaw = atan2(over.x, over.z) - life.global_rotation.y
+	for _k in 60:
+		await get_tree().physics_frame
+	life.honked(a + along * 9.0)
+	for i in 3:
+		var s: Dictionary = c._st[three[i]].idle
+		s.eye_d = 0.02
+		s.word = ["", "Oh!", ""][i]
+		s.flinch = TownIdle.FLINCH if i == 1 else 0.0
+		s.wave = TownIdle.WAVE if i == 2 else 0.0
+	for k in 60:
+		await get_tree().physics_frame
+		if k == 15 or k == 50:
+			await _react_shot(cam, a + over * 3.6 + Vector3(0, 1.5, 0), a + Vector3(0, 0.9, 0), "react_horn_%d" % k)
+	for w in three:
+		c._free(w, "qa")
+	var w := CheckTownReact._walker(life, a, "walk")
+	w.path = [w.position, life.to_local(b)]
+	w.walk = null
+	CheckTownReact._car(life, (a + b) * 0.5 - along * 24.0, along * 8.0)
+	for _k in 90:
+		await get_tree().physics_frame
+	await _react_shot(cam, a + along * 2.6 + over * 1.0 + Vector3(0, 1.4, 0), a + Vector3(0, 0.9, 0), "react_kerb")
+	c._free(w, "qa")
+	w = CheckTownReact._walker(life, (a + b) * 0.5, "linger")
+	CheckTownReact._car(life, (a + b) * 0.5 - along * 18.0, along * 8.0)
+	for _k in 30:
+		await get_tree().physics_frame
+	await _react_shot(cam, w.global_position + along * 2.8 + Vector3(0, 1.4, 0), w.global_position + Vector3(0, 0.8, 0), "react_dodge")
+	c._free(w, "qa")
+	life.react.car.free()
+	life.react.car = null
+	var was = GameState.n.get("event", "")
+	GameState.n.event = "blizzard"
+	w = CheckTownReact._walker(life, life.to_world("grocery_door_out"), "walk")
+	c._walk(w, TownPlaces.PLACES["square"].pos)
+	for _k in 150:
+		await get_tree().physics_frame
+	await _react_shot(cam, w.global_position + w.global_basis.x.normalized() * 2.4 + Vector3(0, 1.2, 0), w.global_position + Vector3(0, 0.9, 0), "react_storm")
+	c._free(w, "qa")
+	GameState.n.event = was
+	c.enable(true)
+
+
+func _react_shot(cam: Camera3D, from: Vector3, to: Vector3, file: String) -> void:
+	cam.look_at_from_position(from, to, Vector3.UP)
+	for _i in 2:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, file])
+	print("QA TOWN saved ", file)
 
 
 ## The crowd on the move (2026-12-13, sidewalks and steering): at 4 PM with the keeper on Main Street, a high look down

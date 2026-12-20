@@ -265,6 +265,7 @@ func honk() -> void:
 	horn.play()
 	get_tree().call_group("road_wildlife", "scare", car.global_position)
 	get_tree().call_group("road_traffic", "scare", car.global_position)   # an oncoming car toots back
+	get_tree().call_group("townfolk_life", "honked", car.global_position)   # heads turn in town
 
 
 ## R in the car: the next station (Shift+R the one before), through off, with a crackle of static between them. Any

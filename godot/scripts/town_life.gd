@@ -175,6 +175,7 @@ const TICK := 0.25
 
 var bodies := {}           ## key -> Guest, live only (regulars, and clerks once their shop has shut)
 var crowd := TownCrowd.new()
+var react := TownReact.new(self)   ## the keeper's car: kerbs, stepping aside
 var held := {}             ## key -> true while a shop's TownClerk has that clerk's body
 var talking := ""          ## the regular the keeper is talking to (PR 4): they stop, and the timetable waits
 var events: Array = []     ## the last spawns and frees: {key, what, dist, seen} (check_town_life.gd)
@@ -474,7 +475,50 @@ func _go(key: String, place: String) -> void:
 	st.merge({"to": place, "arrived": false, "sit_k": -1.0, "yaw": TownPlaces.PLACES[place].yaw}, true)
 
 
+## A night to hurry home in: people on foot lean into it, and fewer set out (TownCrowd.wanted).
+const STORM := 0.65
+func stormy() -> bool:
+	return Fire.storm() >= STORM
+
+
+## The keeper's horn at `at` (car_trip.gd honk): everyone near looks round, each in their own time; close by some jump and
+## say a word, and those he has met wave. Held on or pressed again soon, it only gets looks.
+const HEARD := 25.0
+const CLOSE := 10.0
+const AGAIN := 20.0
+const HORN_WORDS := ["Oh!", "Goodness!", "Easy there.", "I heard you!", "All right, all right."]
+func honked(at: Vector3) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	var first := now - react.honk_at > AGAIN
+	react.honk_at = now
+	for key in bodies:
+		if is_instance_valid(bodies[key]) and key != talking:
+			_hear(bodies[key], _st[key].idle, at, first, int(GameState.g.townMet.get(key, 0)) > 0)
+	for w in crowd.live:
+		if is_instance_valid(w) and crowd._st.has(w):
+			_hear(w, crowd._st[w].idle, at, first, false)
+
+
+func _hear(b: Guest, s: Dictionary, at: Vector3, first: bool, met: bool) -> void:
+	var d := b.global_position.distance_to(at)
+	if d > HEARD:
+		return
+	s.eye = at + Vector3.UP
+	if s.eye_t <= 0.0:
+		s.eye_d = randf_range(0.05, 0.6)
+	s.eye_t = randf_range(2.0, 3.0)
+	if not first:
+		return
+	if met:
+		s.wave = TownIdle.WAVE
+	elif d < CLOSE and randf() < 0.4:
+		s.flinch = TownIdle.FLINCH
+		s.word = HORN_WORDS.pick_random()
+
+
 func _physics_process(dt: float) -> void:
+	react.look()
+	TownIdle.wind = move_toward(TownIdle.wind, 1.0 if stormy() else 0.0, dt)
 	var keeper := _keeper()
 	for key in bodies:
 		var b: Guest = bodies[key]
@@ -482,6 +526,18 @@ func _physics_process(dt: float) -> void:
 			continue
 		var st: Dictionary = _st[key]
 		var talk_to: bool = key == talking and keeper != null
+		if not talk_to and st.sit_k < 0.0 and not b.rise:
+			var dodge := react.dodge(b, st, dt)
+			if dodge == 1:
+				st.late = true
+				TownIdle.tick(b, st.idle, dt, "walk", keeper)
+				continue
+			if dodge == 2 and st.to != "":
+				_go(key, st.to)
+			if not st.arrived and react.kerb(b, st, dt):
+				st.late = true   # they make it up on the way (_caught_up)
+				TownIdle.tick(b, st.idle, dt, "stand", keeper)
+				continue
 		if talk_to and not st.arrived and not (b.rise and (b.walk == null or b.walk.rise < 1.0)):   # getting up: they finish first
 			_attend(b, st, keeper, dt)
 		elif not st.arrived:
