@@ -2,7 +2,8 @@ class_name Garage
 extends Node3D
 ## The mechanic's bay at Hollis Oil and Gas (a child of gas_station.gd; the room and the door's panels are
 ## blender/gas_station.py): the sectional door runs up for the wagon or the keeper, you park inside, get out and press E at
-## Dell Hollis, who puts the crash damage right for coins (car_dents.gd). Open all night, like the pumps.
+## Dell Hollis, who puts the crash damage right for coins (car_dents.gd) and sells the car's paint, trim and dash
+## trinkets (ui/decor_screen.gd, garage mode). Open all night, like the pumps.
 
 const PANELS := 5
 const CAR_OPENS := 9.0     ## m from the doorway a driven wagon opens it
@@ -120,7 +121,8 @@ func talk() -> void:
 	if not parked():
 		lines.append("Pull her in, nose first, and hop out. Then we'll have a look.")
 	elif _dents(_car()).cost() == 0:
-		lines.append("Not a mark on her. Nothing for me to do.")
+		lines.append("Not a mark on her. Fancy a new coat, or something for the dash?")
+		then = _offer
 	else:
 		lines.append("Oh, she's had a knock. I can put all of that right.")
 		then = _offer
@@ -134,7 +136,24 @@ func talk() -> void:
 
 
 func _offer() -> void:
-	get_tree().call_group("hud", "open_shop", "Hollis Garage", [{"id": "repair", "name": "Put her right", "price": _dents(_car()).cost(), "does": repair}])
+	var items: Array = []
+	var cost := _dents(_car()).cost()
+	if cost > 0:
+		items.append({"id": "repair", "name": "Put her right", "price": cost, "does": repair})
+	if get_tree().get_first_node_in_group("decor"):   # the finishes live with the inn's (decor.gd)
+		items.append({"id": "looks", "name": "Paint, trim and dash", "price": 0, "does": open_looks})
+	get_tree().call_group("hud", "open_shop", "Hollis Garage", items)
+
+
+func open_looks() -> DecorScreen:
+	var d := get_tree().get_first_node_in_group("decor") as Decor
+	var s := DecorScreen.new(d.inn)
+	s.garage = true
+	add_child(s)
+	s.open(func():
+		GameState.ui_open = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	return s
 
 
 ## Paid for (hud._buy): the screen dims, tools sound, and she's whole.

@@ -36,6 +36,12 @@ func _run(board: UpgradeBoard, inn: Node3D, g: Dictionary, n: Dictionary) -> Str
 		sum += int(u.cost)
 	if sum != PRICE_SUM:
 		return "the upgrade prices add up to %d, 1.0's to %d" % [sum, PRICE_SUM]
+	for u in UpgradesData.UPGRADES:
+		if not ResourceLoader.exists("res://assets/px/%s.png" % UpgradeBoard.icon_of(u.id)):
+			return "the shop has no icon for %s" % u.id
+	for s in [[1280, 720, 2], [1280, 800, 2], [1920, 1080, 3], [2560, 1440, 4], [3840, 2160, 6], [800, 600, 2]]:
+		if PixelUi.step_for(Vector2i(s[0], s[1])) != s[2]:
+			return "the UI's pixel is %d at %dx%d, not %d" % [PixelUi.step_for(Vector2i(s[0], s[1])), s[0], s[1], s[2]]
 	g.up = {}
 	g.sale = null
 	g.coins = 0

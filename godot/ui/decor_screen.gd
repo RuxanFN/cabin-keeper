@@ -3,12 +3,14 @@ extends CanvasLayer
 ## 1.0's decorating screen (`openDecor`, `renderDecor`, `decorCam`): a side panel on the right, the cabin framed on the left.
 ## Eight tabs, one finish per row with a paint chip; pointing at a row (or focusing its button) puts that finish on the
 ## cabin straight away, the cursor leaving the list takes it off again, the button buys or uses it. The camera glides to a
-## view of whatever category is open and sits left of the panel. Opened from the upgrade board's "Decorate" row.
+## view of whatever category is open and sits left of the panel. Opened from the upgrade board's "Decorate" row, and with
+## `garage` set, from the mechanic (garage.gd), showing only the car's categories.
 
 var decor: Decor
 var inn: Node3D
 var is_open := false
 var cat := "walls"
+var garage := false
 var note := ""
 var _back := Callable()
 var _cam: Camera3D
@@ -39,7 +41,7 @@ static func add_button(list: VBoxContainer, board: UpgradeBoard) -> void:
 			board.set_process_unhandled_input(true)
 			board.visible = true
 			board._build()))
-	list.add_child(UpgradeBoard.item("Decorate the cabin", "Walls, floors, furniture, fabrics, cabinets, shelf and table wood, and rugs. Try any finish on the cabin before you buy it.", b))
+	list.add_child(UpgradeBoard.item("Decorate the cabin", "Walls, floors, furniture, fabrics, cabinets, shelf and table wood, and rugs. Try any finish on the cabin before you buy it.", b, false, "up_decorate"))
 
 
 func _init(p_inn: Node3D = null) -> void:
@@ -94,7 +96,10 @@ func open(back: Callable) -> void:
 	_back = back
 	is_open = true
 	GameState.ui_open = true
-	GameState.g.learned["decorated"] = true
+	if garage:
+		cat = "car"
+	else:
+		GameState.g.learned["decorated"] = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_prev_cam = get_viewport().get_camera_3d()
 	_cam = Camera3D.new()
@@ -206,7 +211,7 @@ func _build() -> void:
 	kick.add_theme_constant_override("separation", 12)
 	kick.add_child(_bar(26, 2, 0.8))
 	kick.add_child(UiStyle.label(UiStyle.PIXEL, int(clampf(u * 0.9, 11.0, 15.0)), GOLD_ORANGE, 0.2))
-	(kick.get_child(1) as Label).text = "DECORATE THE CABIN"
+	(kick.get_child(1) as Label).text = "HOLLIS GARAGE" if garage else "DECORATE THE CABIN"
 	kick.add_child(_bar(26, 2, 0.8))
 	_panel.add_child(kick)
 	_gap(u * 1.1)
@@ -225,9 +230,7 @@ func _build() -> void:
 	tabs.alignment = FlowContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("h_separation", roundi(u * 1.3))
 	tabs.add_theme_constant_override("v_separation", roundi(u * 0.5))
-	for c in Decor.cats():
-		if c.get("car", false) and not decor.car_near():
-			continue
+	for c in (Decor.PAINT_CATS if garage else DecorData.DECOR):
 		tabs.add_child(_tab(c, u))
 	_panel.add_child(tabs)
 	_gap(1.0)
@@ -238,7 +241,7 @@ func _build() -> void:
 	_gap(u * 0.9)
 	var purse := HBoxContainer.new()
 	var n := UiStyle.label(UiStyle.UI_700, 13, DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	n.text = note if note != "" else "Point at a finish to try it on the cabin."
+	n.text = note if note != "" else "Point at a finish to try it on %s." % ("the car" if garage else "the cabin")
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	purse.add_child(n)
 	var cl := UiStyle.label(UiStyle.UI_700, 13, DIM, 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -268,7 +271,6 @@ func _build() -> void:
 	# `.gbtns` margin-top u*2.2, then `.tbtn.primary`: Silkscreen clamp(15, u*1.12, 21), .08em, an orange lozenge
 	_gap(u * 2.2)
 	var done := MenuBtn.main("Done")   # `.tbtn.primary`
-	done.gm = true
 	done.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	done.pressed.connect(close)

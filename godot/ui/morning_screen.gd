@@ -140,7 +140,6 @@ func _label(text: String, size := 18, color := Color.WHITE, align := HORIZONTAL_
 
 func _button(text: String, handler: Callable) -> Button:
 	var b: MenuBtn = MenuBtn.main(text) if buttons.is_empty() else MenuBtn.quiet(text)   # `.tbtn.primary` then `.tbtn`
-	b.gm = true
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(handler)
