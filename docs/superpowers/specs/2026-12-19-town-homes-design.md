@@ -18,7 +18,25 @@ lane at night you should see who is home and what they are doing, and come to kn
 - **Bedtime you can read from the street:** the room's lamp goes out, an upstairs window glows for a while, then the house is
   dark. In a one-storey house the bedroom is behind an inner door and a side window does the same.
 
-## Who lives where (as the timetables already have it)
+## Everyone has a home and a whole day (Kevin, 2026-12-19: "make sure all npcs have a house and daily routine")
+
+The game day runs 5 AM to 5 AM. Today the regulars' days start at 2 PM, the clerks only work and go home, Ray and Dell have no
+home, and the crowd is picked at random each time. Kevin's rule is that nobody in town is left out. How, as Claude's proposal:
+
+- **Regulars (6):** timetables cover all 24 hours: up, breakfast, a morning out, the afternoon and evening they have, home, bed.
+  Their afternoon and evening places stay, so what players have learned still holds.
+- **Clerks (7 in shops):** they get up, walk to work, take one short meal break and go home after closing. Shop hours don't
+  change, and a shop stays usable while its clerk is on a break.
+- **Ray and Dell Hollis:** they live in house 09 and go home to sleep in the small hours. The player is never stuck: the pumps
+  always work and can be paid for, and Dell stays at the garage while the keeper's car is damaged.
+- **The crowd (13 looks):** a fixed cast instead of random copies. Each has one home, the same every day, an hour to get up and to
+  go to bed, and errands in between. Nobody is out twice at once. They stay nameless ("E: say hi").
+- **Enough houses:** ten houses for 28 people, so the crowd's cast live as families with the people in the table below. A
+  front room shows at most two or three at once; anyone else at home is upstairs, behind a lit window. No new houses are built.
+- A check goes through everyone: a home that exists, all 24 hours covered, time allowed for every walk, some sleep, and nobody
+  in a shut shop.
+
+## Who lives where (named people, as the timetables already have it)
 
 | House | People |
 |---|---|
@@ -31,16 +49,15 @@ lane at night you should see who is home and what they are doing, and come to kn
 | 12 | Hazel and June |
 | 14 | Mara and Dot |
 | 15 | Elias and Theo |
-| 09 | nobody yet; the crowd uses its door |
+| 09 | Ray and Dell (both Hollises) |
 
-Ray and Dell are at the gas station all night and have no home.
+The crowd's cast are added to these houses in the routines PR.
 
 ## Non-goals
 
 - The keeper going inside, knocking or being invited in. The rooms are real ones, so this can come later.
 - Walking upstairs, bathrooms, whole floor plans. Only the front room is modelled.
-- Homes for the nameless crowd: they still go in at a door and are gone.
-- New people, or saved changes to a home.
+- New named people, new houses, or saved changes to a home.
 
 ## Anti-goals (a failure even if it works)
 
@@ -71,11 +88,12 @@ Ray and Dell are at the gas station all night and have no home.
 - **Lights:** one lamp and a small fire glow per room, lit only when someone is home and the keeper is near. Farther off, the
   panes simply glow as they do now.
 
-## Order of work (after "aware and busy" PRs 2 and 3, whose props and poses it needs)
+## Order of work (after "aware and busy" PR 2, whose props and poses it needs)
 
 1. **One home, finished:** Hazel and June's house 12 by the square. Door, room, routine, bedtime. Kevin looks before the rest.
-2. **All nine homes:** the other layouts and everyone's routine.
-3. **Polish:** silhouettes upstairs, smoke from the chimney while someone is home, sharing a table.
+2. **A home and a full day for everyone:** the timetables above, after the regulars' chat PR, since both work on the timetables.
+3. **All ten homes:** the other layouts, and everyone's routine seen indoors.
+4. **Polish:** silhouettes upstairs, smoke from the chimney while someone is home, sharing a table.
 
 ## Checks
 

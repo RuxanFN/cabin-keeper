@@ -22,7 +22,7 @@ merges or changes hands.
 | 7 | Aware and busy, PR 1: horn, car, storms (`docs/superpowers/specs/2026-12-19-town-aware-busy-design.md`) | Opus | `claude/npc-ai-improvements-d54cec` | #275 | open |
 | 8 | Aware and busy, PR 2: activities with props (rod, knitting, cups, shopping bags; plan `docs/superpowers/plans/2026-12-19-town-busy-pr2.md`) | Opus | `claude/town-busy-props` | #276 | open, stacked on #275 |
 | 9 | Aware and busy, PR 3: regulars stop and talk to each other | | | | not started |
-| 10 | Town homes: people seen living in their houses (`docs/superpowers/specs/2026-12-19-town-homes-design.md`), three PRs after 8 and 9 | | | | design approved, not started |
+| 10 | Town homes: people seen living in their houses (`docs/superpowers/specs/2026-12-19-town-homes-design.md`), four PRs: house 12, a home and 24-hour day for everyone, all ten homes, polish | | | | design approved, not started |
 
 ## Done (2026-12-12)
 All five PRs are merged into `main`. Left for later, from the PRs' deferred minors: crowd walkers can pass through
