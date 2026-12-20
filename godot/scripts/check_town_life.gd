@@ -198,8 +198,8 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 	if rose > 0.2:
 		return "town life: Hazel's body rose %.2f m getting up from the bench (onto the seat)" % rose
 	print("town life: Hazel got up from the bench: rose %.2f m, legs at %.2f, %.1f m along" % [rose, b.legs[0].position.y, b.walk.s if b.walk else -1.0])
-	if absf(b.legs[0].position.y - 0.64) > 0.03 or b.path.size() < 2:
-		return "town life: Hazel walked off the bench still posed sitting (legs at %.2f, standing 0.64)" % b.legs[0].position.y
+	if absf(b.legs[0].position.y - b.hip_y) > 0.03 or b.path.size() < 2:
+		return "town life: Hazel walked off the bench still posed sitting (legs at %.2f, standing %.2f)" % [b.legs[0].position.y, b.hip_y]
 	# walking: Mara between the bakery and the bridge rail at 4:20 PM spawns on the path
 	var mr: Dictionary = TownFolk.REGULARS.filter(func(f): return f.key == "mara")[0]
 	NightClock.hold = 16.6

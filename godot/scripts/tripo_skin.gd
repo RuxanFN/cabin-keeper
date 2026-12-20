@@ -1,0 +1,1249 @@
+class_name TripoSkin
+extends Node
+## A Tripo person (assets/models/tripo/*.glb, built by tools/tripo/stage3.py) is one skinned mesh. Guest still poses the
+## plain joint nodes people.gltf has (Torso, Head, ArmL, ElbowL, LegL, KneeL...); this copies them onto the bones
+## (b_Torso...) after Guest has moved them each frame.
+
+var skel: Skeleton3D
+var person: Node3D
+var pairs := []   ## [bone index, joint, joint-to-bone offset at rest], parents before children
+var _skel_inv: Transform3D
+static var _cloth := {}   ## original mesh -> its re-weighted copy (built once per model, shared by every body)
+static var _bodies := {}  ## original mesh -> its measured body (below)
+var guest: Node = null    ## the Guest wearing this body: its hands are kept out of the body each frame
+## Measured from the model at rest, in the torso's space, so poses written for people.gltf's slim body fit this one:
+## `zf`/`zb`: the torso's front and back (z) per GRID cell of x and y, `hand_r`: the mitten's size, `mouth`: the front of
+## the face at the mouth, in the head's space.
+var body := {}
+const GRID := 0.03
+
+
+func _init(p: Node3D) -> void:
+	person = p
+	skel = p.find_children("*", "Skeleton3D", true, false)[0]
+	process_priority = 100   # after Guests has posed everyone this frame
+	_skel_inv = _rel(skel).affine_inverse()
+	for i in skel.get_bone_count():
+		var j := p.find_child(skel.get_bone_name(i).trim_prefix("b_"), true, false) as Node3D
+		if j:
+			pairs.append([_depth(i), i, j, _rel(j).affine_inverse() * skel.get_bone_global_rest(i)])
+	pairs.sort_custom(func(a, b): return a[0] < b[0])   # set_bone_global_pose reads the parent's pose
+	assert(pairs.size() >= 10, "a Tripo person needs at least its ten body joints")
+	for k in ["L", "R"]:
+		var f := p.find_child("Fing" + k, true, false) as Node3D
+		fingers.append(f)
+	for mi in p.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin:
+			if not _cloth.has(mi.mesh):
+				_cloth[mi.mesh] = _reweight(mi)
+				_bodies[mi.mesh] = _measure(mi, _cloth[mi.mesh])
+			body = _bodies[mi.mesh]
+			mi.mesh = _cloth[mi.mesh]
+
+
+## stage3.py splits everything below the hips between the legs at a 6 cm line down the middle, so a long coat, skirt,
+## cape or apron tore open between the knees as they parted (walking) and sitting pulled the back of a skirt forward
+## through the seat. As Biscuit's hips are weighted across (cat_rig.gd), cloth here is weighted by how far it hangs
+## from the legs: on a leg it stays with that leg as before; further out it blends left to right across the full hip
+## width, leaves the knee to the thigh (cloth does not fold at the knee) and gives part of its share to the hips, most
+## of it behind the legs (so a seat does not pull a skirt's back forward through it; the front still lies on the lap).
+## The snowman's ball has no legs in it at all. Only the leg weights change; arms and head stay as stage3 made them.
+func _reweight(mi: MeshInstance3D) -> Mesh:
+	var src: Mesh = mi.mesh
+	var sk: Skin = mi.skin
+	var idx := {}
+	for i in sk.get_bind_count():
+		idx[String(sk.get_bind_name(i)).trim_prefix("b_")] = i
+	for j in ["Torso", "LegL", "LegR", "KneeL", "KneeR"]:
+		if not idx.has(j):
+			return src
+	var hipL := _rel(person.find_child("LegL", true, false) as Node3D).origin
+	var hipR := _rel(person.find_child("LegR", true, false) as Node3D).origin
+	var knee_y := _rel(person.find_child("KneeL", true, false) as Node3D).origin.y
+	var xl := absf(hipL.x - hipR.x) / 2.0
+	var rl := xl * 0.95                # a leg's own radius: chibi legs touch in the middle
+	var no_legs := String(src.resource_path).contains("snowman")
+	var xf := _rel(mi)
+	var leg_z := _leg_z(src, xf, idx, knee_y, hipL.x, rl)
+	var A := _arm_bones(idx)
+	for a: Dictionary in A:   # the arm's real depth: stage3 puts its joints at the body's median depth, which a pack pulls back
+		var zs := []
+		for si in src.get_surface_count():
+			var ar := src.surface_get_arrays(si)
+			var vv: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			var bb: PackedInt32Array = ar[Mesh.ARRAY_BONES]
+			var ww: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]
+			var pr := bb.size() / maxi(1, vv.size())
+			for v in vv.size():
+				var q := xf * vv[v]
+				if bb[v * pr] == a.el and ww[v * pr] > 0.95 and _seg(q, a.e, a.h).y > 0.2 and _seg(q, a.e, a.h).y < 0.7:
+					zs.append(q.z)
+		if zs.size() > 16:
+			zs.sort()
+			var dz: float = (zs[int(zs.size() * 0.05)] + zs[int(zs.size() * 0.95)]) / 2.0 - a.s.z
+			if dz < 0.04 and dz > -0.09:
+				continue   # a pack or cape behind pulls the line back, a big belly and beard (Santa's) forward; small offsets keep stage3's line
+			for k in ["s", "e", "h"]:
+				a[k] = a[k] + Vector3(0, 0, dz)
+			a.side = signf(dz)   # and the sleeve is measured on the side away from the pack or belly, which stage3 put on the arm too
+	for a: Dictionary in A:   # the sleeve's and mitten's radius: where most vertices fully on that bone sit from it
+		var du := []
+		var dm := []
+		for si in src.get_surface_count():
+			var ar := src.surface_get_arrays(si)
+			var vv: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+			var bb: PackedInt32Array = ar[Mesh.ARRAY_BONES]
+			var ww: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]
+			var pr := bb.size() / maxi(1, vv.size())
+			for v in vv.size():
+				var q := xf * vv[v]
+				if bb[v * pr] == a.a and ww[v * pr] > 0.95 and (q.z - a.s.z) * a.get("side", 0.0) >= 0.0:
+					du.append(_seg(q, a.s, a.e).x)
+				elif bb[v * pr] == a.el and ww[v * pr] > 0.95:
+					var f := _seg(q, a.e, a.h)
+					if f.y > 0.6:
+						dm.append(f.x)
+		du.sort()
+		dm.sort()
+		a.ra = du[int(du.size() * 0.85)] if du.size() > 8 else 0.08
+		a.rm = maxf(a.ra, dm[int(dm.size() * 0.85)] if dm.size() > 8 else 0.08)
+	var neck_y := (person.find_child("Head", true, false) as Node3D).position.y
+	var out := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var arr := src.surface_get_arrays(si)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var per := bo.size() / maxi(1, vs.size())
+		for v in vs.size():
+			var w := {}
+			for k in per:
+				var b := bo[v * per + k]
+				w[b] = w.get(b, 0.0) + we[v * per + k]
+			var p := xf * vs[v]
+			var moved := _arm_only(w, p, A, idx, neck_y)
+			var lL: float = w.get(idx.LegL, 0.0) + w.get(idx.KneeL, 0.0)
+			var lR: float = w.get(idx.LegR, 0.0) + w.get(idx.KneeR, 0.0)
+			var legs := lL + lR
+			if legs < 0.002:
+				if moved:
+					_write(w, bo, we, v, per)
+				continue
+			var kf: float = (w.get(idx.KneeL, 0.0) + w.get(idx.KneeR, 0.0)) / legs
+			var toe := 0.14 * (1.0 - smoothstep(0.3 * knee_y, 0.6 * knee_y, p.y))   # a boot's toe reaches this far in front of its leg
+			var dz := p.z - leg_z
+			dz = maxf(0.0, dz - toe) if dz > 0.0 else dz
+			var d := minf(Vector2(p.x - hipL.x, dz).length(), Vector2(p.x - hipR.x, dz).length())
+			var on := 1.0 - smoothstep(rl, rl + 0.06, d)      # 1 on a leg, 0 on cloth hanging clear of them
+			var hard := lL / legs                             # stage3's own left share
+			var soft := smoothstep(-1.4 * xl, 1.4 * xl, p.x * signf(hipL.x))
+			var side := on * hard + (1.0 - on) * soft
+			var back := 1.0 - smoothstep(-0.04, 0.06, p.z - leg_z)   # cloth behind the legs; in front it rides on the lap
+			var keep := legs * (on + (1.0 - on) * (1.0 - (0.15 + 0.4 * back) * smoothstep(rl, rl + 0.16, d)))
+			if no_legs:
+				keep = 0.0
+			var knee := kf * on
+			w[idx.Torso] = w.get(idx.Torso, 0.0) + legs - keep
+			w[idx.LegL] = keep * side * (1.0 - knee)
+			w[idx.KneeL] = keep * side * knee
+			w[idx.LegR] = keep * (1.0 - side) * (1.0 - knee)
+			w[idx.KneeR] = keep * (1.0 - side) * knee
+			_write(w, bo, we, v, per)
+		arr[Mesh.ARRAY_BONES] = bo
+		arr[Mesh.ARRAY_WEIGHTS] = we
+		if OS.get_environment("ARMDBG") != "":
+			var cols := PackedColorArray()
+			cols.resize(vs.size())
+			for v in vs.size():
+				var c := Color(0.9, 0.9, 0.9)
+				for k in per:
+					var b2 := bo[v * per + k]
+					if b2 == idx.get("ArmR", -1) or b2 == idx.get("ElbowR", -1) or b2 == idx.get("FingR", -1):
+						c = c.lerp(Color(1, 0, 0), we[v * per + k])
+					elif b2 == idx.get("ArmL", -1) or b2 == idx.get("ElbowL", -1) or b2 == idx.get("FingL", -1):
+						c = c.lerp(Color(0, 0.8, 0), we[v * per + k])
+				cols[v] = c
+			arr[Mesh.ARRAY_COLOR] = cols
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, src.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		out.surface_set_material(si, src.surface_get_material(si))
+	return out
+
+
+## Where the legs really are front to back: the middle of the shins, by depth. stage3 puts the hip joints at the body's
+## median depth, which a big pack pulls back behind the legs (the hiker's), and then his boots read as hanging cloth.
+static func _leg_z(src: Mesh, xf: Transform3D, idx: Dictionary, knee_y: float, hx: float, rl: float) -> float:
+	var zs := []
+	for si in src.get_surface_count():
+		var ar := src.surface_get_arrays(si)
+		var vv: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+		var bb: PackedInt32Array = ar[Mesh.ARRAY_BONES]
+		var ww: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]
+		var pr := bb.size() / maxi(1, vv.size())
+		for v in vv.size():
+			var q := xf * vv[v]
+			if q.y > 0.35 * knee_y and q.y < knee_y and absf(absf(q.x) - absf(hx)) < rl and ww[v * pr] > 0.9 \
+					and bb[v * pr] in [idx.KneeL, idx.KneeR]:
+				zs.append(q.z)
+	if zs.size() < 8:
+		return 0.0
+	zs.sort()
+	return (zs[int(zs.size() * 0.1)] + zs[int(zs.size() * 0.9)]) / 2.0   # the middle of the shin's front and back
+
+
+## The top `per` influences of `w` (bone -> weight), renormalised, into vertex `v`.
+static func _write(w: Dictionary, bo: PackedInt32Array, we: PackedFloat32Array, v: int, per: int) -> void:
+	var top := w.keys()
+	top.sort_custom(func(a, b): return w[a] > w[b])
+	var sum := 0.0
+	for k in mini(per, top.size()):
+		sum += w[top[k]]
+	for k in per:
+		var has := k < top.size()
+		bo[v * per + k] = top[k] if has else 0
+		we[v * per + k] = (w[top[k]] / sum) if has and sum > 0.0 else 0.0
+
+
+## Each arm's shoulder, elbow and mitten at rest (stage3 builds them unturned), its bone indices, and the sleeve's and the
+## mitten's radius: the distances most of the vertices fully on that arm sit from its two bones.
+func _arm_bones(idx: Dictionary) -> Array:
+	var out := []
+	for k in ["L", "R"]:
+		var sh := (person.find_child("Arm" + k, true, false) as Node3D).position
+		var el := sh + (person.find_child("Elbow" + k, true, false) as Node3D).position
+		var hd := el + (person.find_child("Hand" + k, true, false) as Node3D).position
+		out.append({"s": sh, "e": el, "h": hd, "a": idx.get("Arm" + k, -1), "el": idx.get("Elbow" + k, -1), "ra": 0.0, "rm": 0.0})
+	return out
+
+
+## stage3 weights the arm by its span across the T-pose, so hair, a collar or a pack strap sitting by the shoulder moved
+## with the arm (the skier's ponytail swung with her elbow). An arm vertex is the arm's only when it lies on the arm: near
+## the bones from shoulder to mitten, no further out than the sleeve (or, along the forearm, the mitten) is thick. The rest
+## of its arm share goes back to the body (or the head above the neck). Returns whether `w` changed.
+func _arm_only(w: Dictionary, p: Vector3, A: Array, idx: Dictionary, neck_y: float) -> bool:
+	var moved := false
+	for a: Dictionary in A:
+		if a.a < 0 or a.el < 0:
+			continue
+		var share: float = w.get(a.a, 0.0) + w.get(a.el, 0.0)
+		if a.ra > 0.0 and share < 0.5:   # the armpit's cloth left on the torso: the arm brought down swung into it and it stood out as a fin
+			var su := _seg(p, a.s, a.e)
+			var outside := absf(p.x) - absf(a.s.x)
+			if su.y < 0.9 and outside > 0.0 and p.y < a.s.y and su.x < a.ra:   # under the arm and inside the sleeve's radius
+				var take := (1.0 - smoothstep(a.ra * 0.75, a.ra, su.x)) * smoothstep(0.0, 0.025, outside)
+				var tor: float = w.get(idx.Torso, 0.0)
+				var add := minf(tor, take - share)
+				if add > 0.002:
+					w[idx.Torso] = tor - add
+					w[a.a] = w.get(a.a, 0.0) + add
+					share += add
+					moved = true
+		if share < 0.002:
+			continue
+		if a.ra == 0.0:
+			return false   # radii not measured yet (the first pass)
+		var up := _seg(p, a.s, a.e)
+		var fo := _seg(p, a.e, a.h)
+		var d: float = minf(up.x, fo.x)
+		var lim: float = a.ra if up.x < fo.x else lerpf(a.ra, a.rm, fo.y)
+		var keep := 1.0 - smoothstep(lim * 1.3, lim * 1.8, d)
+		if up.x < fo.x:   # by the shoulder: what lies inside its line and behind it is the back (hair, a hood, a pack), not arm
+			var inside := smoothstep(0.0, a.ra, absf(a.s.x) - absf(p.x))
+			keep *= 1.0 - inside * smoothstep(a.ra * 0.5, a.ra * 1.1, a.s.z - p.z)
+			keep *= 1.0 - inside * smoothstep(neck_y - 0.02, neck_y + 0.03, p.y)   # and above the neck it is the head's (a hat's tip)
+			keep *= 1.0 - smoothstep(a.ra * 1.05, a.ra * 1.45, a.s.z - p.z)   # further behind than the sleeve is thick: a pack's roll beside the shoulder
+		if keep > 0.999:
+			continue
+		var gone := share * (1.0 - keep)
+		w[a.a] = w.get(a.a, 0.0) * keep
+		w[a.el] = w.get(a.el, 0.0) * keep
+		var to: int = idx.get("Head", idx.Torso) if p.y > neck_y else idx.Torso
+		w[to] = w.get(to, 0.0) + gone
+		moved = true
+	return moved
+
+
+## (distance from `p` to the segment a-b, how far along it the nearest point is 0..1)
+static func _seg(p: Vector3, a: Vector3, b: Vector3) -> Vector2:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(1e-6, ab.length_squared()), 0.0, 1.0)
+	return Vector2(p.distance_to(a + ab * t), t)
+
+
+## The body measured at rest from the re-weighted mesh `m`: see `body`.
+func _measure(mi: MeshInstance3D, m: Mesh) -> Dictionary:
+	var sk: Skin = mi.skin
+	var names := {}
+	for i in sk.get_bind_count():
+		names[i] = String(sk.get_bind_name(i)).trim_prefix("b_")
+	var xf := _rel(mi)
+	var head_y := (person.find_child("Head", true, false) as Node3D).position.y
+	var zf := {}
+	var zb := {}
+	var xw := {}
+	var face := []   # [y, z] of the head's front strip
+	var front := []  # [p, normal] across the head's front (for surf)
+	var hand_d := []
+	var hl := (person.find_child("ArmL", true, false) as Node3D).position + (person.find_child("ElbowL", true, false) as Node3D).position \
+		+ (person.find_child("HandL", true, false) as Node3D).position
+	for si in m.get_surface_count():
+		var arr := m.surface_get_arrays(si)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+		var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var per := bo.size() / maxi(1, vs.size())
+		for v in vs.size():
+			var p := xf * vs[v]
+			var top: String = names.get(bo[v * per], "")
+			var tw := we[v * per]
+			if top == "Torso" and tw > 0.6:
+				var c := Vector2i(floori(p.x / GRID), floori(p.y / GRID))
+				zf[c] = maxf(zf.get(c, -INF), p.z)
+				zb[c] = minf(zb.get(c, INF), p.z)
+			if top in ["Torso", "LegL", "LegR", "KneeL", "KneeR"] and tw > 0.5:   # the standing body, for the arms to hang beside
+				var sc := Vector2i(floori(p.x / GRID), floori(p.y / GRID))
+				var zr: Vector2 = xw.get(sc, Vector2(INF, -INF))
+				xw[sc] = Vector2(minf(zr.x, p.z), maxf(zr.y, p.z))
+			elif top == "Head" and tw > 0.6:
+				if absf(p.x) < 0.04:
+					face.append(Vector2(p.y, p.z))
+				var nn := (xf.basis * ns[v]).normalized()
+				if nn.z > 0.3 and absf(p.x) < 0.2:
+					front.append([p, nn])
+			elif top == "ElbowL" and tw > 0.9 and p.distance_to(hl) < 0.2:
+				hand_d.append(p.distance_to(hl))
+	hand_d.sort()
+	var hand_r: float = hand_d[int(hand_d.size() * 0.8)] if hand_d.size() > 8 else 0.07
+	# the mouth: a tenth of a metre above the neck joint (the heads are chibi big), at the front of the face there
+	var my := head_y + MOUTH_UP
+	var mz := -INF
+	for f: Vector2 in face:
+		if absf(f.x - my) < 0.03:
+			mz = maxf(mz, f.y)
+	if mz == -INF:
+		mz = 0.15
+	var out := {"zf": zf, "zb": zb, "xw": xw, "hand_r": hand_r, "mouth": Vector3(0, MOUTH_UP, mz + 0.015)}
+	out.front = front
+	return out
+
+
+## The lids: a blink every few seconds (now and then a double), or as shut as the mood or sleep wants (Guest.lid_want).
+func _lids(dt: float) -> void:
+	_blink_t -= dt
+	if _blink_t <= 0.0:
+		_blink = 0.15
+		_blink_t = 0.3 if randf() < 0.15 else 2.2 + randf() * 3.8
+	var shut := 0.0
+	if _blink > 0.0:
+		_blink -= dt
+		shut = sin(clampf(1.0 - _blink / 0.15, 0.0, 1.0) * PI)
+	var t := maxf(shut, guest.lid_want)
+	guest.lid_want = 0.0
+	var shut_now := t > 0.5
+	for l: Dictionary in guest.lids:
+		(l.lash as Decal).visible = shut_now
+		if l.has("eye"):
+			(l.eye as Decal).visible = not shut_now
+	if guest.face_mat:
+		var want: Texture2D = guest.face_masks[1 if shut_now else 0]
+		if guest.face_mat.detail_mask != want:
+			guest.face_mat.detail_mask = want
+
+
+var fingers: Array = []   ## each mitten's far half (stage3's FingL / FingR), or null on an older model
+var _grip := [0.0, 0.0]
+
+
+## A mitten holding something (a carried thing on its elbow, the bowl, the spoon) curls its far half round it.
+func _curl(dt: float) -> void:
+	for i in 2:
+		var f: Node3D = fingers[i]
+		if f == null:
+			continue
+		var held := false
+		for ch in (guest.elbows[i] as Node3D).get_children():
+			if ch is Node3D and (ch as Node3D).visible and not String(ch.name).begins_with("Hand") and not String(ch.name).begins_with("Fing"):
+				held = true
+		if guest.eat != null:
+			held = held or i == 0 or (guest.spoon != null and guest.spoon.visible) or guest.eat.bite >= guest.eat.bites
+		_grip[i] = move_toward(_grip[i], 1.0 if held else 0.15, dt * 5.0)   # a little curl at rest: a relaxed hand
+		f.rotation = Vector3(0, 0, (-1.0 if i == 0 else 1.0) * 1.25 * _grip[i])   # toward the palm, which faces the leg
+
+
+var _open := 0.0
+
+
+## Talking, eating and drinking open the model's own painted mouth: the "open" blend shape (smooth_eyes) drops the lower
+## lip and chin, so the painted smile stretches open. Guest.mouth's visibility and scale.y say how far (faces.gd, guest.gd).
+func _open_mouth(dt: float) -> void:
+	var m: MeshInstance3D = guest.mouth
+	var want := clampf((m.scale.y - 0.2) / 1.3, 0.0, 1.0) if m != null and m.visible else 0.0
+	_open = move_toward(_open, want, dt * 12.0)
+	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin and mi.get_blend_shape_count() > 0:
+			mi.set_blend_shape_value(0, _open)
+
+
+static var _hide: StandardMaterial3D = null
+var _pipe_on := true
+
+
+## The pipe (a surface of its own, _pipe_cut) is set aside while they eat.
+func _pipe_shown(on: bool) -> void:
+	if on == _pipe_on:
+		return
+	_pipe_on = on
+	if _hide == null:
+		_hide = StandardMaterial3D.new()
+		_hide.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_hide.albedo_color = Color(0, 0, 0, 0)
+	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null or mi.mesh == null:
+			continue
+		var si := (mi.mesh as ArrayMesh).surface_find_by_name("Pipe") if mi.mesh is ArrayMesh else -1
+		if si >= 0:
+			mi.set_surface_override_material(si, null if on else _hide)
+			if on and guest.face_mat:
+				mi.set_surface_override_material(si, guest.face_mat)
+
+
+static var _smoothed := {}   ## each mesh already smoothed and cut -> whether it has a beard
+var bearded := false   ## a beard over the chest: the head turns less (it twists the beard against the coat)
+
+
+## Tripo sculpts each painted eye a little into the head, so a lid painted over it still showed the dent's rim. Under each
+## eye ([x, y, w, h], person space) the surface is eased onto the curve of the face around it (a quadratic fitted to a
+## ring outside the eye), once per model, in this body's mesh copy. The paint stays; only the dent goes.
+func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe := false) -> void:
+	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null:
+			continue
+		if _smoothed.has(mi.mesh):
+			bearded = bearded or _smoothed[mi.mesh]
+			continue
+		_smoothed[mi.mesh] = false
+		var am := mi.mesh as ArrayMesh
+		var xf := _rel(mi)
+		var xi := xf.affine_inverse()
+		var arrs := []
+		var mats := []
+		var fmts := []
+		for si in am.get_surface_count():
+			arrs.append(am.surface_get_arrays(si))
+			mats.append(am.surface_get_material(si))
+			fmts.append(am.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		var fits := []   # each eye's fit first: one can latch onto a strap or hair behind the face
+		for e: Array in eyes:
+			var c := Vector2(e[0], e[1])
+			var rad := Vector2(maxf(e[2], 0.03) * 0.5, maxf(e[3], 0.03) * 0.5)   # at least the smallest Sparkle eye (Guest._tripo_face)
+			var ring := []
+			for arr in arrs:
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				for v in vs.size():
+					var p := xf * vs[v]
+					var r := ((Vector2(p.x, p.y) - c) / rad).length()
+					if r > 1.45 and r < 2.3 and (xf.basis * ns[v]).z > 0.3:
+						ring.append(p)
+			if ring.size() < 12:
+				fits.append([])
+				continue
+			var fit := _quad_fit(ring, c)
+			for it in 2:   # drop what is not the face itself (a brim, a raised brow, hair) and fit again
+				if fit.is_empty():
+					break
+				var keep := []
+				for q: Vector3 in ring:
+					var ddx := q.x - c.x
+					var ddy := q.y - c.y
+					if absf(q.z - (fit[0] + fit[1] * ddx + fit[2] * ddy + fit[3] * ddx * ddx + fit[4] * ddy * ddy)) < 0.006:
+						keep.append(q)
+				if keep.size() < 12:
+					fit = []
+					break
+				fit = _quad_fit(keep, c)
+			fits.append(fit)
+		if fits.size() == 2:   # a face is symmetric: if the two disagree, the one with the wilder curve takes the other's mirror
+			var bad := func(f: Array) -> float: return INF if f.is_empty() else absf(f[3]) + absf(f[4])
+			if fits[0].is_empty() or fits[1].is_empty() or absf(float(fits[0][0]) - float(fits[1][0])) > 0.015:
+				var good: int = 0 if bad.call(fits[0]) <= bad.call(fits[1]) else 1
+				var f: Array = fits[good]
+				if not f.is_empty():
+					fits[1 - good] = [f[0], -float(f[1]), f[2], f[3], f[4]]
+		for ei in eyes.size():
+			var e: Array = eyes[ei]
+			var c := Vector2(e[0], e[1])
+			var rad := Vector2(maxf(e[2], 0.03) * 0.5, maxf(e[3], 0.03) * 0.5)   # at least the smallest Sparkle eye (Guest._tripo_face)
+			var fit: Array = fits[ei]
+			if fit.is_empty():
+				continue
+			for arr in arrs:
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				for v in vs.size():
+					var p := xf * vs[v]
+					var r := ((Vector2(p.x, p.y) - c) / rad).length()
+					if r >= 1.45:
+						continue
+					var dx := p.x - c.x
+					var dy := p.y - c.y
+					var z: float = fit[0] + fit[1] * dx + fit[2] * dy + fit[3] * dx * dx + fit[4] * dy * dy
+					var nz := (xf.basis * ns[v]).z
+					if p.z - z > (0.07 if r < 1.2 else 0.035 if r < 1.3 else 0.012) or p.z - z < -0.04 or nz < -0.3 or (nz < 0.35 and z > p.z and r >= 1.0):   # inside the painted eye a socket is lifted too
+						continue   # the eye's bulge or socket only (not hair or a brim in front, nor the back of the head)
+					var k := 1.0 - smoothstep(1.1, 1.45, r)
+					var fn := Vector3(-(fit[1] + 2.0 * fit[3] * dx), -(fit[2] + 2.0 * fit[4] * dy), 1.0).normalized()
+					var n := (xf.basis * ns[v]).normalized().lerp(fn, k).normalized()
+					vs[v] = xi * Vector3(p.x, p.y, lerpf(p.z, clampf(z, p.z - 0.04, p.z + (0.03 if r < 1.0 else 0.006)), k))   # never pulled out of the face (the fit overshoots where it curves away)
+					ns[v] = (xi.basis * n).normalized()
+				arr[Mesh.ARRAY_VERTEX] = vs
+				arr[Mesh.ARRAY_NORMAL] = ns
+		var tex: Texture2D = (mats[0] as StandardMaterial3D).albedo_texture if mats[0] is StandardMaterial3D else null
+		var im: Image = tex.get_image() if tex else null
+		if im and im.is_compressed():
+			im.decompress()
+		var bearded_m := false   # a beard over the mouth: no lip is cut (it went through the beard's lumps); the moustache hides it
+		if not mouth.is_empty() and eyes.size() == 2:
+			var ey: float = (float(eyes[0][1]) + float(eyes[1][1])) * 0.5
+			var chin: float = float(mouth[1]) - 0.6 * (ey - float(mouth[1]))
+			var half: float = maxf(absf(float(eyes[0][0])), absf(float(eyes[1][0]))) * 2.6 + 0.04
+			for arr in arrs:
+				_rigid_head(arr, xf, mi.skin, chin, half)
+				if im and _beard(arr, xf, mi.skin, chin, half, im, skin_col):
+					bearded_m = true
+		var pipes := []   # the pipe's triangles, per surface, moved onto a surface of their own
+		for arr in arrs:
+			pipes.append(_pipe_cut(arr, xf, mouth, im, skin_col) if pipe and im and not mouth.is_empty() else [])
+		var shapes := []
+		var pockets := []   # [arrays, blend shape] of each mouth pocket, added as surfaces of their own
+		for arr in arrs:
+			var cut: Array = _mouth_cut(arr, xf, xi, mi.skin, mouth, im) if not mouth.is_empty() and im and not bearded_m else []
+			shapes.append(cut[0] if cut.size() else [])
+			if cut.size():
+				pockets.append([cut[1], cut[2], fmts[arrs.find(arr)]])
+		am.clear_surfaces()
+		if shapes.any(func(x): return not x.is_empty()):
+			am.add_blend_shape("open")
+			am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
+		for si in arrs.size():
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[si], shapes[si], {}, fmts[si])
+			am.surface_set_material(si, mats[si])
+		for pi in pipes.size():
+			if pipes[pi].is_empty():
+				continue
+			var nb := []
+			if shapes.any(func(x): return not x.is_empty()):
+				nb = [_zero_shape(pipes[pi], arrs[pi])]
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pipes[pi], nb, {}, fmts[pi])
+			am.surface_set_material(am.get_surface_count() - 1, mats[pi])
+			am.surface_set_name(am.get_surface_count() - 1, "Pipe")
+		for pk in pockets:
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pk[0], pk[1], {}, pk[2])
+			var dm := StandardMaterial3D.new()
+			dm.albedo_color = Color(0.09, 0.04, 0.04)
+			dm.metallic_specular = 0.0   # a dark mouth seen edge-on caught white glints that read as skin
+			dm.roughness = 1.0
+			dm.resource_name = "MouthPocket"
+			am.surface_set_material(am.get_surface_count() - 1, dm)
+		mi.mesh = null   # the instance only picks up a blend shape added to its mesh when the mesh is set again
+		mi.mesh = am
+		_smoothed[am] = bearded_m
+		bearded = bearded or bearded_m
+
+
+## The mouth as its own piece: the lower lip (the face below the painted smile [x, y, w, h], person space, in a half
+## ellipse) is cut out of the face onto vertices of its own, and a dark pocket (a recessed floor and walls) is built
+## behind the hole. Opening slides that piece down (the "open" blend shape); nothing around it moves, so no skin
+## stretches. Returns the blend shape for this surface (none if no lip was found on it).
+static func _mouth_cut(arr: Array, xf: Transform3D, xi: Transform3D, sk: Skin, m: Array, im: Image) -> Array:
+	var head := -1
+	for i in sk.get_bind_count():
+		if String(sk.get_bind_name(i)) == "b_Head":
+			head = i
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	if head < 0 or ix.is_empty() or uv.is_empty():
+		return []
+	var nv := vs.size()
+	var per := bo.size() / maxi(1, nv)
+	var mx := float(m[0])
+	var my := float(m[1])
+	var hw := float(m[2]) * 0.5 * 1.05 + 0.003   # the painted corners
+	var mh := float(m[3])
+	var D := maxf(mh * 0.5 + 0.012, 0.02)   # how deep the lip is at the middle
+	var top := func(x: float) -> float:   # the smile: low in the middle, up at the corners
+		return my - 0.15 * mh + 0.4 * mh * pow((x - mx) / hw, 2)
+	var bot := func(x: float) -> float:   # the lip's lower edge: a lens that meets the smile at the corners
+		return top.call(x) - D * (1.0 - pow((x - mx) / hw, 2))
+	var lists := {}   # every per-vertex array, to copy or blend vertices onto new ones
+	for ai in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+		if arr[ai] != null and arr[ai].size() > 0:
+			lists[ai] = arr[ai]
+	var P := PackedVector3Array()
+	P.resize(nv)
+	for v in nv:
+		P[v] = xf * vs[v]
+	var mix := func(a: int, b: int, t: float) -> int:   # a new vertex part way along a-b (bones and weights from the nearer end)
+		var src := a if t < 0.5 else b
+		var n0: int = (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()   # before any array grows
+		for ai in lists:
+			var L = lists[ai]
+			var st: int = L.size() / n0
+			var base: int = L.size()
+			for k in st:
+				L.append(L[src * st + k])
+			if ai in [Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+				continue
+			if ai == Mesh.ARRAY_TANGENT:
+				for k in st:
+					L[base + k] = lerpf(L[a * st + k], L[b * st + k], t)
+			else:
+				L[base] = L[a].lerp(L[b], t)
+		var n: int = (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() - 1
+		P.append(xf * (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array)[n])
+		return n
+	var zfront := -INF   # the face's front at the mouth
+	for v in nv:
+		if absf(P[v].x - mx) < hw and absf(P[v].y - my) < D + mh and (xf.basis * ns[v]).z > 0.2:
+			zfront = maxf(zfront, P[v].z)
+	var front := func(a: int, b: int, c: int) -> bool:   # a face-front triangle near the mouth (not a beard or collar below)
+		var q := (P[a] + P[b] + P[c]) / 3.0
+		var nn: Vector3 = (lists[Mesh.ARRAY_NORMAL] as PackedVector3Array)[a]
+		# by depth, not by facing: the sculpted crease's walls face up or down and, left behind, showed as skin in the opening
+		return absf(q.x - mx) < hw + 0.02 and q.y < my + mh + 0.02 and q.y > my - D - mh - 0.03 and q.z > zfront - 0.04 and (xf.basis * nn).z > -0.3
+	# split the triangles near the mouth along both curves, so the lip's outline is smooth, not the mesh's edges
+	for fn in [func(p: Vector3) -> float: return p.y - top.call(p.x), func(p: Vector3) -> float: return p.y - bot.call(p.x)]:
+		var cut := {}
+		var nix := PackedInt32Array()
+		for t in range(0, ix.size(), 3):
+			if not front.call(ix[t], ix[t + 1], ix[t + 2]):
+				nix.append_array(PackedInt32Array([ix[t], ix[t + 1], ix[t + 2]]))
+				continue
+			var tri := [ix[t], ix[t + 1], ix[t + 2]]
+			var f := [fn.call(P[tri[0]]), fn.call(P[tri[1]]), fn.call(P[tri[2]])]
+			var lone := -1   # the vertex alone on its side of the curve
+			for e in 3:
+				if (f[e] < 0.0) != (f[(e + 1) % 3] < 0.0) and (f[e] < 0.0) != (f[(e + 2) % 3] < 0.0):
+					lone = e
+			if lone < 0:
+				nix.append_array(PackedInt32Array(tri))
+				continue
+			var A: int = tri[lone]
+			var B: int = tri[(lone + 1) % 3]
+			var C: int = tri[(lone + 2) % 3]
+			var cuts := []
+			for o in [B, C]:
+				var ek := Vector2i(mini(A, o), maxi(A, o))
+				if not cut.has(ek):
+					var fa: float = fn.call(P[A])
+					var fo: float = fn.call(P[o])
+					var tt := fa / (fa - fo)
+					cut[ek] = mix.call(ek.x, ek.y, tt if ek.x == A else 1.0 - tt)
+				cuts.append(cut[ek])
+			nix.append_array(PackedInt32Array([A, cuts[0], cuts[1]]))
+			nix.append_array(PackedInt32Array([cuts[0], B, C]))
+			nix.append_array(PackedInt32Array([cuts[0], C, cuts[1]]))
+		ix = nix
+	vs = lists[Mesh.ARRAY_VERTEX]
+	nv = vs.size()
+	var hd := func(v: int) -> float:
+		var w := 0.0
+		for k in per:
+			if bo[v * per + k] == head:
+				w += we[v * per + k]
+		return w
+	var sel := []   # first index of each lip triangle: between the two curves
+	for t in range(0, ix.size(), 3):
+		var c := (P[ix[t]] + P[ix[t + 1]] + P[ix[t + 2]]) / 3.0
+		if absf(c.x - mx) >= hw or c.y >= top.call(c.x) or c.y <= bot.call(c.x):
+			continue
+		if not front.call(ix[t], ix[t + 1], ix[t + 2]) or hd.call(ix[t]) < 0.5:
+			continue
+		sel.append(t)
+	if sel.size() < 4:
+		return []
+	# the pocket's colour: the darkest texel the lip's own vertices sample (the painted line)
+	var W := im.get_width()
+	var H := im.get_height()
+	var uv_all: PackedVector2Array = lists[Mesh.ARRAY_TEX_UV]
+	var box := Rect2(uv_all[ix[sel[0]]], Vector2.ZERO)
+	for t: int in sel:
+		for e in 3:
+			box = box.expand(uv_all[ix[t + e]])
+	box = box.grow(0.004)   # the painted line itself, wherever the cut fell on it: the darkest texel round the lip
+	var dark_uv := box.get_center()
+	var dl := INF
+	for py in range(int(box.position.y * H), int(box.end.y * H) + 1):
+		for px in range(int(box.position.x * W), int(box.end.x * W) + 1):
+			var c := im.get_pixel(clampi(px, 0, W - 1), clampi(py, 0, H - 1))
+			if c.get_luminance() < dl:
+				dl = c.get_luminance()
+				dark_uv = Vector2((px + 0.5) / W, (py + 0.5) / H)
+	var add := func(src: int, pos: Vector3, tuv) -> int:
+		var n0: int = (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		for ai in lists:
+			var L = lists[ai]
+			var st: int = L.size() / n0
+			for k in st:
+				L.append(L[src * st + k])
+		var n: int = (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() - 1
+		lists[Mesh.ARRAY_VERTEX][n] = pos
+		if tuv != null:
+			lists[Mesh.ARRAY_TEX_UV][n] = tuv
+		return n
+	var back := xi.basis * Vector3(0, 0, -0.016)
+	var lip := {}   # old vertex -> its copy on the lip piece
+	var deep := {}   # old vertex -> its copy on the pocket's floor
+	var rim := {}   # old vertex -> its copy at the pocket's mouth (dark)
+	var edges := {}   # boundary edges, by welded position: the lip triangles' edges used once
+	var key := func(v: int) -> Vector3i:
+		return Vector3i(roundi(P[v].x * 4000.0), roundi(P[v].y * 4000.0), roundi(P[v].z * 4000.0))
+	for t: int in sel:
+		for e in 3:
+			var a: int = ix[t + e]
+			var b: int = ix[t + (e + 1) % 3]
+			var ka: Vector3i = key.call(a)
+			var kb: Vector3i = key.call(b)
+			var ek := [ka, kb] if str(ka) < str(kb) else [kb, ka]
+			if edges.has(ek):
+				edges.erase(ek)
+			else:
+				edges[ek] = [a, b]
+	var floor_ix := PackedInt32Array()
+	for t: int in sel:
+		for e in 3:
+			var v: int = ix[t + e]
+			if not lip.has(v):
+				lip[v] = add.call(v, vs[v], null)
+				deep[v] = add.call(v, vs[v] + back, dark_uv)
+			ix[t + e] = lip[v]
+			floor_ix.append(deep[v])
+	for ek in edges:
+		var a: int = edges[ek][0]
+		var b: int = edges[ek][1]
+		for v in [a, b]:
+			if not rim.has(v):
+				rim[v] = add.call(v, vs[v], dark_uv)
+			if not deep.has(v):
+				deep[v] = add.call(v, vs[v] + back, dark_uv)
+		for q in [[rim[a], rim[b], deep[b]], [rim[a], deep[b], deep[a]]]:
+			floor_ix.append_array(PackedInt32Array(q))
+			floor_ix.append_array(PackedInt32Array([q[0], q[2], q[1]]))   # both sides: seen through the gap from any angle
+	for ai in lists:
+		arr[ai] = lists[ai]
+	arr[Mesh.ARRAY_INDEX] = ix
+	# the pocket on a surface of its own, plain dark (a texel of the face's texture showed specks of lighter paint)
+	var pocket := []
+	pocket.resize(Mesh.ARRAY_MAX)
+	var remap := {}
+	var pix := PackedInt32Array()
+	for v in floor_ix:
+		if not remap.has(v):
+			remap[v] = remap.size()
+		pix.append(remap[v])
+	for ai in lists:
+		var L = lists[ai]
+		var st: int = L.size() / (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var C = L.duplicate()
+		C.resize(remap.size() * st)
+		for v in remap:
+			for k in st:
+				C[remap[v] * st + k] = L[v * st + k]
+		pocket[ai] = C
+	pocket[Mesh.ARRAY_INDEX] = pix
+	var total := (lists[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var out := PackedVector3Array()
+	out.resize(total)
+	var drop := clampf(float(m[2]) * 0.28, 0.012, 0.022)
+	for v in lip:
+		var k := 1.0 - pow(clampf((P[v].x - mx) / hw, -1.0, 1.0), 2)   # the corners stay shut: the gap opens as a lens
+		out[lip[v]] = xi.basis * Vector3(0, -drop * k, 0.003 * k)   # and a little forward, over the chin, not into it
+	var bs := []
+	bs.resize(Mesh.ARRAY_MAX)
+	bs[Mesh.ARRAY_VERTEX] = out
+	var zn := PackedVector3Array()
+	zn.resize(total)
+	bs[Mesh.ARRAY_NORMAL] = zn
+	if lists.has(Mesh.ARRAY_TANGENT):
+		var zt := PackedFloat32Array()
+		zt.resize(total * 4)
+		bs[Mesh.ARRAY_TANGENT] = zt
+	var pbs := []
+	pbs.resize(Mesh.ARRAY_MAX)
+	var pz := PackedVector3Array()
+	pz.resize(remap.size())
+	pbs[Mesh.ARRAY_VERTEX] = pz
+	pbs[Mesh.ARRAY_NORMAL] = pz.duplicate()
+	if lists.has(Mesh.ARRAY_TANGENT):
+		var pt := PackedFloat32Array()
+		pt.resize(remap.size() * 4)
+		pbs[Mesh.ARRAY_TANGENT] = pt
+	return [[bs], pocket, [pbs]]
+
+
+## The pipe in a smoker's mouth, found by its colour: the frontmost thing by the mouth that is not the face's skin,
+## grown over the mesh by colour. Its triangles come out of `arr`; returned as arrays of their own (empty if none).
+static func _pipe_cut(arr: Array, xf: Transform3D, m: Array, im: Image, skin_c: Color) -> Array:
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	if uv.is_empty() or ix.is_empty():
+		return []
+	var W := im.get_width()
+	var H := im.get_height()
+	var col := func(v: int) -> Color:
+		return im.get_pixel(clampi(int(uv[v].x * W), 0, W - 1), clampi(int(uv[v].y * H), 0, H - 1))
+	var cd := func(a: Color, b: Color) -> float:
+		return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+	var P := PackedVector3Array()
+	P.resize(vs.size())
+	var seed := -1
+	for v in vs.size():
+		P[v] = xf * vs[v]
+		var p := P[v]
+		if absf(p.x - float(m[0])) < 0.12 and p.y > float(m[1]) - 0.08 and p.y < float(m[1]) + 0.03 and cd.call(col.call(v), skin_c) > 0.25:
+			if seed < 0 or p.z > P[seed].z:
+				seed = v
+	if seed < 0:
+		return []
+	var pc: Color = col.call(seed)
+	var wid := {}   # vertices split at a UV seam are one point: weld them by position
+	var key := {}
+	for v in vs.size():
+		var kk := Vector3i(roundi(P[v].x * 2000.0), roundi(P[v].y * 2000.0), roundi(P[v].z * 2000.0))
+		if not key.has(kk):
+			key[kk] = v
+		wid[v] = key[kk]
+	var nb := {}
+	for t in range(0, ix.size(), 3):
+		for e in 3:
+			var a: int = wid[ix[t + e]]
+			if not nb.has(a):
+				nb[a] = []
+			nb[a].append(t)
+	var tri_in := {}
+	var q := [wid[seed]]
+	var seen := {wid[seed]: true}
+	while not q.is_empty():
+		var v: int = q.pop_back()
+		for t: int in nb.get(v, []):
+			if tri_in.has(t):
+				continue
+			var ok := true
+			for e in 3:
+				var w := ix[t + e]
+				var c: Color = col.call(w)
+				# the pipe's colour, its darker stem, or the pale smoke sculpted rising from it (not the skin, nor a grey beard)
+				var pipeish: bool = cd.call(c, pc) < 0.3 or (c.get_luminance() < pc.get_luminance() and cd.call(c, skin_c) > 0.25) or (c.get_luminance() > 0.62 and c.s < 0.15)
+				if P[w].distance_to(P[seed]) > 0.22 or not pipeish:
+					ok = false
+			if not ok:
+				continue
+			tri_in[t] = true
+			for e in 3:
+				var w: int = wid[ix[t + e]]
+				if not seen.has(w):
+					seen[w] = true
+					q.append(w)
+	if tri_in.size() < 20:
+		return []
+	# the smoke curling from it is a piece of its own: pale grey triangles just round the pipe go with it
+	var box := AABB(P[ix[tri_in.keys()[0]]], Vector3.ZERO)
+	for t: int in tri_in:
+		for e in 3:
+			box = box.expand(P[ix[t + e]])
+	box = box.grow(0.06)
+	for t in range(0, ix.size(), 3):
+		if tri_in.has(t):
+			continue
+		var smoke := true
+		for e in 3:
+			var c: Color = col.call(ix[t + e])
+			if not box.has_point(P[ix[t + e]]) or c.get_luminance() < 0.6 or c.s > 0.15:
+				smoke = false
+		if smoke:
+			tri_in[t] = true
+	var keep := PackedInt32Array()
+	var out_ix := PackedInt32Array()
+	for t in range(0, ix.size(), 3):
+		var dst := out_ix if tri_in.has(t) else keep
+		dst.append_array(PackedInt32Array([ix[t], ix[t + 1], ix[t + 2]]))
+	arr[Mesh.ARRAY_INDEX] = keep
+	return _sub_arrays(arr, out_ix)
+
+
+## The vertices `tris` uses, copied out of `arr` into arrays of their own (indices remapped).
+static func _sub_arrays(arr: Array, tris: PackedInt32Array) -> Array:
+	var nv: int = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var remap := {}
+	var pix := PackedInt32Array()
+	for v in tris:
+		if not remap.has(v):
+			remap[v] = remap.size()
+		pix.append(remap[v])
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	for ai in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+		if arr[ai] == null or arr[ai].size() == 0:
+			continue
+		var L = arr[ai]
+		var st: int = L.size() / nv
+		var C = L.duplicate()
+		C.resize(remap.size() * st)
+		for v in remap:
+			for k in st:
+				C[remap[v] * st + k] = L[v * st + k]
+		out[ai] = C
+	out[Mesh.ARRAY_INDEX] = pix
+	return out
+
+
+## A blend shape that moves nothing, for a surface added to a mesh that has one.
+static func _zero_shape(sub: Array, like: Array) -> Array:
+	var n: int = (sub[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var bs := []
+	bs.resize(Mesh.ARRAY_MAX)
+	var z := PackedVector3Array()
+	z.resize(n)
+	bs[Mesh.ARRAY_VERTEX] = z
+	bs[Mesh.ARRAY_NORMAL] = z.duplicate()
+	if like[Mesh.ARRAY_TANGENT] != null:
+		var zt := PackedFloat32Array()
+		zt.resize(n * 4)
+		bs[Mesh.ARRAY_TANGENT] = zt
+	return bs
+
+
+## stage3 weights the head from a fixed neck height, which on a big-headed child is above the chin: the lower face then
+## stayed with the body and smeared when the head turned. Whatever already turns with the head at all, from the chin
+## (from the face's eyes and mouth) up and within the head's width, turns with it fully; below the chin it eases back.
+static func _rigid_head(arr: Array, xf: Transform3D, sk: Skin, chin: float, half: float) -> void:
+	var head := -1
+	var limbs := {}
+	for i in sk.get_bind_count():
+		var nm := String(sk.get_bind_name(i))
+		if nm == "b_Head":
+			head = i
+		elif nm.begins_with("b_Arm") or nm.begins_with("b_Elbow") or nm.begins_with("b_Fing"):
+			limbs[i] = true
+	if head < 0:
+		return
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var per := bo.size() / maxi(1, vs.size())
+	for v in vs.size():
+		var p := xf * vs[v]
+		if absf(p.x) > half or p.y < chin - 0.025:
+			continue
+		var slot := -1
+		var low := 0
+		var wh := 0.0
+		var wl := 0.0
+		for k in per:
+			var bi := bo[v * per + k]
+			var w := we[v * per + k]
+			if bi == head:
+				slot = k
+				wh = w
+			elif limbs.has(bi):
+				wl += w
+			if w < we[v * per + low]:
+				low = k
+		if wh >= 0.999 or wl > 0.1:
+			continue   # already the head's, or a raised mitten
+		var want := lerpf(wh, 1.0, smoothstep(chin - 0.025, chin, p.y))
+		if slot < 0:   # the head takes the least-used slot
+			slot = low
+			wh = we[v * per + slot]
+			bo[v * per + slot] = head
+		var rest := 1.0 - wh
+		for k in per:
+			if k != slot:
+				we[v * per + k] = we[v * per + k] * (1.0 - want) / rest if rest > 0.0001 else 0.0
+		we[v * per + slot] = want
+	arr[Mesh.ARRAY_BONES] = bo
+	arr[Mesh.ARRAY_WEIGHTS] = we
+
+
+## A beard hangs below the chin over the chest: below _rigid_head's line it stayed with the body and tore away from the
+## face as the head turned. The beard is found by its colour (what is just under the mouth, when that is not skin) and
+## grown over the mesh from there, below the chin and within the head's width; all of it turns with the head.
+static func _beard(arr: Array, xf: Transform3D, sk: Skin, chin: float, half: float, im: Image, skin_c: Color) -> bool:
+	var head := -1
+	for i in sk.get_bind_count():
+		if String(sk.get_bind_name(i)) == "b_Head":
+			head = i
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	if head < 0 or uv.is_empty() or ix.is_empty():
+		return false
+	var per := bo.size() / maxi(1, vs.size())
+	var W := im.get_width()
+	var H := im.get_height()
+	var col := func(v: int) -> Color:
+		return im.get_pixel(clampi(int(uv[v].x * W), 0, W - 1), clampi(int(uv[v].y * H), 0, H - 1))
+	var P := PackedVector3Array()
+	P.resize(vs.size())
+	var seed := -1
+	var best := INF
+	for v in vs.size():
+		P[v] = xf * vs[v]
+		var d := Vector2(P[v].x, P[v].y - (chin - 0.02)).length() - P[v].z * 0.5   # under the chin, frontmost
+		if absf(P[v].y - (chin - 0.02)) < 0.02 and absf(P[v].x) < 0.03 and d < best:
+			best = d
+			seed = v
+	if seed < 0:
+		return false
+	var bc: Color = col.call(seed)
+	if skin_c.a == 0.0 or Vector3(bc.r - skin_c.r, bc.g - skin_c.g, bc.b - skin_c.b).length() < 0.2:
+		return false   # no beard: skin (or a scarf the same colour as the face) under the mouth
+	var wid := PackedInt32Array()   # vertices split at a UV seam are one point: weld them by position
+	wid.resize(vs.size())
+	var key := {}
+	var dup := {}
+	for v in vs.size():
+		var kk := Vector3i(roundi(P[v].x * 2000.0), roundi(P[v].y * 2000.0), roundi(P[v].z * 2000.0))
+		if not key.has(kk):
+			key[kk] = v
+			dup[v] = []
+		wid[v] = key[kk]
+		dup[wid[v]].append(v)
+	seed = wid[seed]
+	var nb := {}
+	for t in range(0, ix.size(), 3):
+		for e in 3:
+			var a := wid[ix[t + e]]
+			var b := wid[ix[t + (e + 1) % 3]]
+			if not nb.has(a):
+				nb[a] = []
+			nb[a].append(b)
+			if not nb.has(b):
+				nb[b] = []
+			nb[b].append(a)
+	var seen := {seed: true}
+	var q := [seed]
+	var members := []
+	while not q.is_empty():
+		var w0: int = q.pop_back()
+		members.append(w0)
+		for n: int in nb.get(w0, []):
+			if seen.has(n):
+				continue
+			seen[n] = true
+			var p := P[n]
+			if p.y > chin + 0.01 or p.y < chin - 0.4 or absf(p.x) > half:
+				continue
+			var c: Color = col.call(n)
+			if Vector3(c.r - bc.r, c.g - bc.g, c.b - bc.b).length() < 0.25:   # baked shading darkens the beard in its folds
+				q.append(n)
+	# all of it turns with the head at the chin, less toward the tip: a long beard turned rigidly swung through the chest
+	# and tore where it met the coat; this way it twists a little instead. The ring round it eases from it to the body.
+	var ymin := chin
+	for w0: int in members:
+		ymin = minf(ymin, P[w0].y)
+	var set_head := func(v: int, wh: float) -> void:
+		var slot := -1
+		var low := 0
+		var other := 0.0
+		for k in per:
+			if bo[v * per + k] == head:
+				slot = k
+			elif we[v * per + k] > 0.0:
+				other += we[v * per + k]
+			if we[v * per + k] < we[v * per + low]:
+				low = k
+		if slot < 0:
+			slot = low
+			other -= we[v * per + low]
+			bo[v * per + slot] = head
+		for k in per:
+			if k == slot:
+				we[v * per + k] = wh if other > 0.001 else 1.0
+			elif other > 0.001:
+				we[v * per + k] *= (1.0 - wh) / other
+			else:
+				we[v * per + k] = 0.0
+	var wh_of := {}
+	for w0: int in members:
+		var t := clampf((chin - P[w0].y) / maxf(0.01, chin - ymin), 0.0, 1.0)
+		wh_of[w0] = 1.0 - 0.5 * smoothstep(0.2, 1.0, t)
+		for v: int in dup[w0]:
+			set_head.call(v, wh_of[w0])
+	for w0: int in members:
+		for n: int in nb.get(w0, []):
+			if wh_of.has(n):
+				continue
+			var cur := 0.0
+			for k in per:
+				if bo[n * per + k] == head:
+					cur += we[n * per + k]
+			var ring: float = maxf(cur, float(wh_of[w0]) * 0.5)
+			wh_of[n] = ring
+			for v: int in dup[n]:
+				set_head.call(v, ring)
+	arr[Mesh.ARRAY_BONES] = bo
+	arr[Mesh.ARRAY_WEIGHTS] = we
+	return true
+
+
+## z = a + b dx + c dy + d dx^2 + e dy^2 about `c`, least squares (5x5 normal equations, Gaussian elimination).
+static func _quad_fit(pts: Array, c: Vector2) -> Array:
+	var A := []
+	for i in 5:
+		A.append([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	for p: Vector3 in pts:
+		var dx := p.x - c.x
+		var dy := p.y - c.y
+		var f := [1.0, dx, dy, dx * dx, dy * dy]
+		for i in 5:
+			for j in 5:
+				A[i][j] += f[i] * f[j]
+			A[i][5] += f[i] * p.z
+	for i in 5:
+		var piv := i
+		for r in range(i + 1, 5):
+			if absf(A[r][i]) > absf(A[piv][i]):
+				piv = r
+		var t = A[i]
+		A[i] = A[piv]
+		A[piv] = t
+		if absf(A[i][i]) < 1e-12:
+			return []
+		for r in 5:
+			if r != i:
+				var m: float = A[r][i] / A[i][i]
+				for j in range(i, 6):
+					A[r][j] -= m * A[i][j]
+	var out := []
+	for i in 5:
+		out.append(A[i][5] / A[i][i])
+	return out
+
+
+## Where the face's surface is at (x, y) in person space: [z, normal] of the head's front there (for the lids and mouth).
+func surf(x: float, y: float) -> Array:
+	var z := -INF
+	var n := Vector3.ZERO
+	for r in [0.008, 0.016, 0.03]:
+		for q in body.front:
+			if absf(q[0].x - x) < r and absf(q[0].y - y) < r:
+				z = maxf(z, q[0].z)
+				n += q[1]
+		if z > -INF:
+			break
+	return [z if z > -INF else 0.15, n.normalized() if n != Vector3.ZERO else Vector3.BACK]
+
+
+const MOUTH_UP := 0.1
+
+
+## How far (rotation about z, outward +) the left arm hangs from its rest at a stand: stage3 swings the arms down only until
+## they clear the chest, which left wide arms (the queen's 29 degrees). Brought in until the forearm or mitten would touch the
+## body beside it (`xw`: the standing body's depth range per x, y cell) (or 8 degrees from straight down), less a hair of air. The right arm mirrors it.
+func arm_hang() -> float:
+	if body.is_empty():
+		return 0.07
+	var sh := (person.find_child("ArmL", true, false) as Node3D).position
+	var el := sh + (person.find_child("ElbowL", true, false) as Node3D).position
+	var hd := el + (person.find_child("HandL", true, false) as Node3D).position
+	var r: float = body.hand_r
+	var xw: Dictionary = body.xw
+	var a0 := atan2(hd.x - sh.x, sh.y - hd.y)   # the rest angle from straight down
+	var best := 0.0
+	var rz := 0.0
+	while a0 + rz > 0.14:
+		rz -= 0.02
+		var b := Basis(Vector3.BACK, rz)
+		var hit := false
+		for f in [0.5, 0.75, 1.0]:   # along the forearm to the mitten's centre
+			var q: Vector3 = sh + b * (el.lerp(hd, f) - sh)
+			var rr: float = r * (0.6 + 0.4 * f) * 0.85
+			for cx in range(floori((q.x - rr) / GRID), floori((q.x + rr) / GRID) + 1):
+				for cy in range(floori((q.y - rr) / GRID), floori((q.y + rr) / GRID) + 1):
+					var zr: Vector2 = xw.get(Vector2i(cx, cy), Vector2(INF, -INF))
+					if q.z > zr.x - rr * 0.5 and q.z < zr.y + rr * 0.5:   # body at this spot, level with the arm (a pack behind it is not)
+						hit = true
+		if hit:
+			break
+		best = rz
+	return best + 0.02 if best < 0.0 else 0.07
+
+
+## Where a mitten centred at `p` (torso space) has to be not to sink into the body: pushed straight out in front of the
+## torso when it is inside it (cells of the body within the mitten's reach, at the mitten's own x). Unchanged if clear.
+func clear(p: Vector3) -> Vector3:
+	if body.is_empty():
+		return p
+	var r: float = body.hand_r
+	var zf: Dictionary = body.zf
+	var zb: Dictionary = body.zb
+	var cx := floori(p.x / GRID)
+	var front := -INF
+	var back := INF
+	for dy in range(floori((p.y - r * 0.6) / GRID), floori((p.y + r * 0.6) / GRID) + 1):
+		for dx in [cx - 1, cx, cx + 1]:
+			var c := Vector2i(dx, dy)
+			if zf.has(c):
+				front = maxf(front, zf[c])
+				back = minf(back, zb[c])
+	if front == -INF or not zf.has(Vector2i(cx, floori(p.y / GRID))):
+		return p   # beside the body, not in front of it
+	if p.z >= front + r * 0.75 or p.z < back:
+		return p   # clear in front, or behind the back
+	return Vector3(p.x, p.y, front + r * 0.75)
+
+
+## How far `p` (torso space) with radius `r` is sunk into the body's front (0 when clear, beside it or behind the back).
+func sink(p: Vector3, r: float) -> float:
+	if body.is_empty():
+		return 0.0
+	var c := Vector2i(floori(p.x / GRID), floori(p.y / GRID))
+	if not body.zf.has(c):
+		return 0.0
+	var front: float = body.zf[c]
+	if p.z < float(body.zb[c]) or p.z >= front + r:
+		return 0.0
+	return front + r - p.z
+
+
+func _depth(i: int) -> int:
+	var d := 0
+	while skel.get_bone_parent(i) >= 0:
+		i = skel.get_bone_parent(i)
+		d += 1
+	return d
+
+
+## `n`'s transform in the person's space (works off the tree too, unlike global_transform).
+func _rel(n: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	while n != null and n != person:
+		t = n.transform * t
+		n = n.get_parent() as Node3D
+	return t
+
+
+var _blink_t := 1.0 + randf() * 3.0
+var _blink := 0.0
+
+
+func _process(_dt: float) -> void:
+	if guest:
+		if guest.eat == null:   # eating clears its own hands before it puts the bowl and spoon in them
+			guest.clear_hands()
+		guest.smooth_arms(_dt)
+		if not guest.lids.is_empty():
+			_lids(_dt)
+		_curl(_dt)
+		_open_mouth(_dt)
+		_pipe_shown(guest.eat == null)
+	for p in pairs:
+		skel.set_bone_global_pose(p[1], _skel_inv * _rel(p[2]) * p[3])

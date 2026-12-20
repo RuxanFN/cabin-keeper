@@ -19,6 +19,7 @@ const ODDBALLS = [
 		"vo": "gm2",
 		"voice": 110,
 		"look": {
+			"tripo": "santa",   # assets/models/tripo/santa.glb
 			"coat": 12597547,
 			"trim": 16050388,
 			"hat": "santa",
@@ -90,6 +91,7 @@ const ODDBALLS = [
 		"vo": "gm1",
 		"voice": 150,
 		"look": {
+			"tripo": "knight",   # assets/models/tripo/knight.glb
 			"coat": 4085094,
 			"hat": "helmet",
 			"hatColor": 12071466,
@@ -122,6 +124,7 @@ const ODDBALLS = [
 		"vo": "gm2",
 		"voice": 130,
 		"look": {
+			"tripo": "wizard",   # assets/models/tripo/wizard.glb
 			"coat": 3812954,
 			"hat": "wizard",
 			"hatColor": 3812954,
@@ -157,6 +160,7 @@ const ODDBALLS = [
 		"vo": "gf3",
 		"voice": 300,
 		"look": {
+			"tripo": "queen",   # assets/models/tripo/queen.glb
 			"coat": 15266040,
 			"trim": 13625339,
 			"hat": "crown",
@@ -193,6 +197,7 @@ const ODDBALLS = [
 		"vo": "gf2",
 		"voice": 420,
 		"look": {
+			"tripo": "antlers",   # assets/models/tripo/antlers.glb
 			"coat": 9321269,
 			"antlers": true,
 			"hat": null,

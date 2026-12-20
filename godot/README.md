@@ -249,6 +249,105 @@ local space is the 1.0 cabin's, so every 1.0 number (`SEATS`, `LOFT`, the door, 
 - **Not ported yet:** warming hands at the hearth, the porta-potty and sauna walks, the aurora, coats on the pegs, pairs and arguments, uniques, specials and arcs (PRs 12-14 and 17); the hanging-bag lap carry for Chef Auguste. The tutorial gate on night 1's first knock waits for PR 20 (the first guest knocks on a timer).
 - **Check** (`check_guests.gd`, last in the street scene's chain): a guest on the road refuses a bowl; two guests (cot and loft seats) reach the porch and knock, the prompt reads "let ... in", they take the seats (position, thigh and knee angles, facing), the suitcase is set down, patience runs down, a bowl is taken once (not twice), an onion in the bowl of a guest who cannot eat onions is an allergy, cocoa is taken, they finish and sleep (cot: lying at the 1.0 spot, quilt over; loft: up at the bed), and `settle()` pays tips and ratings. `main.gd` now waits for it before printing CHECK OK.
 - **Dev:** `godot --path godot -- --inn --guest-shots <existing dir>` plays four guests through knocking, sitting, eating, the ladder and sleep, saving close-ups (`screenshots/guests_*.png`).
+## Tripo people (clay-figurine guests)
+The special visitors, regulars, story oddballs and half of the made-up guests are built from Tripo AI models instead of
+`people.gltf`: one skinned mesh each, `assets/models/tripo/<key>.glb`, committed with its extracted `<key>_BodyTex.webp`.
+- **Which:** `Guest.tripo_path(look)`: the look's `tripo` key, else its `costume` (snowman, nutcracker, elf, jackfrost, toymaker,
+  hiker, mailman, fisherman, musician, doctor, chef, detective, hockey, farmer). The oddballs carry a `tripo` key in
+  `story_data.gd` (Nick santa, Sir Rowan knight, Old Pell wizard, the Lady queen, Rudi antlers), Pip gets `girl` in
+  `Guests.traveler` (guests_data.gd is generated); `generic_guest` gives half its
+  guests one from `TRIPO_FEMALE` / `TRIPO_MALE` by voice. No file for a key: the old dressed `people.gltf` body, as before.
+- **Joints:** the glb has the same joint nodes as `people.gltf` (Person > Torso > Head / ArmL > ElbowL ..., Person > LegL > KneeL)
+  plus `HandL`/`HandR` (the mitten, read into `Guest.hand_offs` for `reach_arm`, the bowl and the ladder). Guest poses the joints
+  as always; `TripoSkin` (`tripo_skin.gd`, added by `build`) copies them onto the skeleton's `b_*` bones each frame, after the
+  Guests node (process priority 100). `Visitors.apply_costume` leaves a Tripo body alone (it is the costume).
+- **Face (2026-12-19):** the face is painted on. `data/tripo_faces.gd` holds each model's painted eyes, smile and skin colour,
+  found by `tools/tripo/find_faces.py` in flat front renders from `tools/tripo_faces.tscn` (the eyes: the pair of dark, solid,
+  roundish blobs level and mirrored; brows are long, glasses are rings, hair is big). The snowman has none (coal and a carrot).
+  `TripoSkin.smooth_eyes` (once per model) eases each sculpted eye onto the face's curve and adds an `open` blend shape that
+  drops the lower lip and chin below the painted smile, so the model's own mouth opens for talking, eating and drinking
+  (`Guest.mouth`'s scale.y drives it; the spoon and cup come to `mouth_off`). A blink (TripoSkin, random, in every state;
+  `Faces` adds dozing) paints the eye over in skin colour through the body material's detail layer, masked in UV space by
+  `<key>_lids.png` from `tools/tripo_lids.tscn`, with a lash line decal. **Sparkle eyes (Christian, 2026-12-19):** Tripo's
+  painted eyes read as flat button eyes, so that mask now covers them all the time and each eye is a decal instead
+  (`Guest._eye_tex`: a glossy dark oval, a warm glow low in it, a big glint up and right, a small one down and left; 3-4.2 cm
+  wide whatever the painted eye's size, 2 cm out to 9 cm into the face so the librarian's lenses stay clear, no fade).
+  `TripoSkin._lids` hides it whenever the lash shows, so blinks, moods and dozing work as before. A soft skin-coloured decal
+  under each eye (open and shut) covers the old eye's rim: it sits on many tiny UV islands, and their mipmapped seams showed
+  as dark specks round the eye at a distance (the hard hat worker). `smooth_eyes` smooths at least
+  a 3 cm eye, so a small painted eye's socket rim does not cut the bigger Sparkle eye. `check_guests.gd` `_tripo_eyes` checks
+  every model has one per lid and that it hides while shut. Rerun after a stage2 or stage3 change:
+  `godot_console --path . --audio-driver Dummy res://tools/tripo_faces.tscn -- --people-shots <dir>`, then
+  `python find_faces.py <dir> ../../data/tripo_faces.gd` in `tools/tripo`, then
+  `godot_console --headless --path . res://tools/tripo_lids.tscn [keys]` (about a minute a model). `tools/tripo_motion.gd`
+  clips `face` and `look` show them.
+- **Mouths, pipes, lids (Tripo):** `TripoSkin._mouth_cut` cuts the painted mouth line out as its own lip piece (split
+  along two curves, so the opening has a smooth edge) with a dark `MouthPocket` surface behind it; the "open" blend shape
+  drops only the lip, so the cheeks never stretch. Bearded faces are not cut (the cut went through the beard). The face
+  material is set per surface so the pocket keeps its own. A pipe (`Guest.PIPE_SMOKERS`: fisherman, detective) is cut out
+  by colour into a "Pipe" surface, with the smoke sculpted above it, and hidden while eating. `smooth_eyes` fits both eye
+  sockets first and, when they disagree, mirrors the calmer fit onto the other (the skier's right eye latched onto her
+  goggle strap and kept its socket's outline through a blink). Bearded heads turn at most 0.45 rad, and the beard's head
+  weight grades from 1 at the chin to 0.5 at its tip. Drinking, a Tripo guest holds the bowl with one mitten under its
+  foot (two side grips hid the face); the hockey kid's bowl stops `Guest.mouth_guard` short of the cage. The lip takes every triangle in front at the mouth by depth, not facing
+  (the sculpted crease's walls stayed behind as skin in the opening), and the pocket has no specular. When an arm's forearm
+  sits over 4 cm in front of stage3's shoulder line (the hiker's pack, the knight's cape pull the line back), `_reweight`
+  moves the arm's line forward and measures the sleeve from its front half, so the pack is no longer the arm's. Eating, a Tripo mitten (as big as the face) would hide it from
+  below: the spoon is longer (1.55, 1.85 at the mouth), held out in front of the bowl while scooping, and comes in from
+  beside the cheek with the forearm level; Santa (`Guest.FRONT_SPOON`, a beard as wide as the shoulders) holds it out in
+  front of the beard instead. The bowl arm bends less (-0.55) so a short body's bowl sits below the chin. Big offsets of
+  stage3's arm line either way (Santa's belly, -13 cm) are corrected too. The bowl is held in front of the chest (below the shoulder, and well below a mouth that sits near shoulder
+  height, like the musician's), its mitten lowered until it clears the chin, so the spoon only rises a short way; while
+  drinking, the bowl hand holds its side, not its foot. Blink lids (`tools/tripo_lids.gd`) paint only skin and the eye
+  itself past each eye's rim, so brows and hair beside an eye keep their colour. `ARMDBG=1` paints the arm weights (red right,
+  green left) in place of the texture. A Tripo lap
+  quilt (`GuestQuilt._lap`) is sized from the hip and knee joints, since there are no thigh meshes to measure.
+- **Hands and neck:** stage3 gives each mitten a `Fing` joint (its far half, past the knuckles); `TripoSkin._curl` closes it
+  round a held bowl, spoon (held by the handle's end) or carried thing. `Guest._swivel` turns a bent arm about its
+  shoulder-to-hand line until the elbow and forearm are out of the belly. Its turn is kept from where the elbow was last
+  frame, not from the IK's pose (which flips between solutions and threw the elbow 15 to 29 cm in a frame while talking);
+  `Guest.smooth_arms` also caps an upper arm at 5 rad/s unless eating. `tripo_motion`'s `talk` clip prints the worst
+  elbow jump (all 28 are under 3 cm). While eating, TripoSkin does not
+  clear the hands again (eating does it before the bowl and spoon are placed). The head is weighted as one piece down to the
+  neck, and `TripoSkin._rigid_head` makes everything from the chin up (found from the face) the head's too, since a
+  big-headed child's chin is below stage3's neck line. A beard (`TripoSkin._beard`: the colour under the mouth, when it is not the face's skin, grown over the
+  mesh with UV seams welded) is the head's too, so it turns with the face instead of tearing off the chest. In the quilt a
+  Tripo guest rests both hands in the lap (`Faces.body_language`). stage3 turns each mitten by a quarter turn of +90, never
+  -90 (the chef's and the doctor's right hands came out palm out). A Tripo guest turns its head at most 0.6 rad. Eyes sculpted as bumps
+  are pushed back into the face by `smooth_eyes` (up to 7 cm; forward moves only 6 mm and only where the face faces front).
+- **Size:** a Tripo body takes the look's `scale` only; `w` and `h` (the old people's build stretch) would warp it.
+- **Building one:** `tools/tripo/` (Blender 5.3, run from that folder): export the model from Tripo as GLB with 2k textures, then
+  `bash conv.sh <key> "<downloaded>.glb" ['{"turn": 180}']`, or `bash rebuild_all.sh <downloads folder> [key ...]` for every
+  model in `models.tsv` (two at a time, about five minutes each). `stage1.py` imports, welds the corners Tripo splits at every UV
+  seam and decimates to 1M triangles; `stage2.py` decimates a copy to 60k, gives it new UVs and bakes colour, roughness/metal
+  and a normal map at 2k from the 1M surface (clean edges between colours, metal kept). `bash restage3.sh [key ...]` re-runs
+  only stage3 from the saved stage2 output, for a stage3 change. stage3 also raises roughness off metal (clay, not plastic). Until 2026-12-18 a stage2 voxel-remeshed, smoothed six times and re-baked the colour at 1024 px, which melted
+  every seam, button and edge into play dough. `stage3.py` faces it to -Y (arms span X, toes point forward; `turn` overrides
+  when there are no toes, like the snowman), finds shoulders, elbows, hips, knees and neck from slices, skins it (what sits on
+  top of the shoulder, like epaulettes, stays with the body), turns each mitten on its forearm so the thumb points forward
+  (the hanging palm faces the leg; the flat of the mitten turned by the smallest turn), bends each arm down in a curve from by the neck (a round shoulder, not the square one a
+  single pivot gave) until it clears the body, scales the shoulders to
+  1.2 m (people.gltf's) and exports with WEBP textures (Godot's JPEG loader rejected Blender's). `models.tsv` lists every
+  model's Tripo title, key and stage3 options. The yeti is left out on purpose: Tripo made his arms flat fur slabs that look blocky
+  however they are bent, so he keeps the 1.0 costume body until he is remade in Tripo: same look as the current Tripo yeti (Christian likes it; "yeti monster 3d model"), only with slimmer arms or arms already down.
+- **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
+  mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
+- **Cloth weights (2026-12-18):** stage3 splits everything below the hips between the legs at a line down the middle, so long coats, skirts, capes and aprons tore open between the knees. `TripoSkin` re-weights each model once on load (`_reweight`, cached per mesh): on a leg stays with that leg; cloth hanging clear of the legs blends left to right across the hips, leaves the knee to the thigh and gives part of its share to the hips (more behind the legs, so a seat does not pull a skirt through it). The snowman's ball has no leg weight. Check: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <dir> [keys]`, one sheet per model and clip (front, side, back three-quarter, close-up across the cycle).
+- **Body parts and poses (2026-12-18):** an arm vertex stays on the arm only if it lies on it (near the bones, no further out than the sleeve or mitten; behind the shoulder or above the neck it is the back's or the head's), so hair and hat tips no longer swing with an arm. `TripoSkin.body` measures each model once: the torso's front and back on a grid, the mitten's size and the mouth (the front of the face 0.1 m above the neck joint). Guest uses them: `clear_hands` (each frame, after posing) reaches any mitten that ended up inside the torso out to just in front of it, `mouth_off` replaces people.gltf's mouth point for the spoon and the bowl, and `_mitten_extra` holds the spoon's end and the bowl's sides further out for a big mitten. The leg cloth weights use the shins' real depth (`_leg_z`), as a big pack pulls stage3's hip joints behind the legs. Known: the snowman's ball has a dent on its side from the remesh (a model fix, not a weight one).
+- **Dev:** `GS_TRIPO=librarian,chef godot --path godot -- --inn --guest-shots <dir>` seats those four guests as Tripo people.
+- **Leg lengths:** a Tripo model's hips sit at 0.51-0.60 m, not people.gltf's 0.64, so Guest reads `hip_y`, `thigh` and `shin`
+  from the rig in `build` (people.gltf keeps 0.64 / 0.3 / 0.33). `pose_sit_blend`, `hip_lean`, `stride` and `leg_ik` use them;
+  with the old constants standing up from a seat lifted a Tripo body's legs 4-13 cm.
+- **Tripo sleepers and armpits:** in bed a Tripo guest's hands lie by the hips (`clear_hands` and the elbow swivel are skipped while lying, as they pushed the mitten up through the quilt), the legs sink a little, and the body lies 5 cm into the mattress (`_sink_in`). The quilt grows to each body (`_quilt_fit`: trunk width and front depth at rest, up to 1.5 across and 1.8 up) and is lowered to match, so packs, bellies, a creel or a bag stay under it. `TripoSkin._arm_only` gives the cloth under the arm, inside the sleeve's radius, to the arm: stage3 left it on the torso and a lowered arm left it standing out as fins (Hilde's shirt). `tools/tripo_motion.gd`'s lie clip uses the game's own sleeper and quilt.
+- **Arm weights stay on the arm (2026-12-15):** stage3 gives no arm weight to anything well below the arm's band (`below`, 0.12 H)
+  or in front of or behind it (`depth`), so the elf's curled shoe tips, the knight's cape, the mailman's satchel and the
+  hockey stick no longer swing (and spike) with the arms. Elf, knight, mailman, hockey and hiker (`splay` -0.3, his arms
+  hung out at 45 degrees) were rebuilt with it; the others were fine and keep their glbs.
+- **Pose sheets:** `godot --path godot res://tools/tripo_poses.tscn -- <dir> [key,...]` poses each model with Guest's own code
+  (stand, walk, sit, eat, knock, climb, lie) beside a people.gltf guest, front and side (`pose_<key>.png`), then `lineup.png`
+  and `lineup_ortho.png` (everyone side by side, for sizes). `godot_console --headless --path godot -s tools/tripo_measure.gd`
+  prints each model's height and joint heights.
+
 ## Cooking (port PR 7)
 `scripts/cooking.gd` (`Cooking`, child of the inn, 1.0 coordinates) stocks the pantry shelves with the Blender ingredients and a Usable per
 ingredient; E fills the basket (`n.basket`, `n.veg`, a held "veg" in `Hands.carried`), E at the cauldron tips it in (`n.pot`,
