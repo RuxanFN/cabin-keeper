@@ -563,6 +563,10 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if ho != "":
 				_fail(ho)
 				return
+			var mt: String = await CheckTownMeet.run(town.get_node("Life"), player)   # regulars stopping to talk
+			if mt != "":
+				_fail(mt)
+				return
 			var cw = await CheckTownLife.crowd(self, player)   # the background crowd: size by hour, out of view, the cap
 			if not cw is String or cw != "":
 				_fail(cw if cw is String else "town life: the crowd check stopped on a script error")

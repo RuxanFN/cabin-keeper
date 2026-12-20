@@ -500,6 +500,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 	await _street_views(cam, life, keeper)
 	await _react_views(cam, life, keeper)
 	await _hold_views(cam, life, keeper)
+	await _meet_views(cam, life, keeper)
 	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
 
@@ -678,6 +679,58 @@ func _hold_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
 		if String(v[0]).begins_with("bag"):
 			c._free(b, "qa")
 	c.enable(true)
+
+
+## Regulars stopping to talk (town_meet.gd): Mara and Pip on Main Street with the clock running, Elias and Hazel on their
+## benches, each line from the front and both sides (meet_<where>_<n>_<side>.png).
+func _meet_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("meet" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	life.crowd.enable(false)
+	for v in [["street", 16.3, life.to_global(Vector3(-1.2, 0.2, -10.6)), "mara", "pip"],
+			["bench", 22.0, life.to_world("bench_square_1"), "elias", "hazel"]]:
+		cam.look_at_from_position(v[2] + Vector3(0, 60, 0.1), v[2] + Vector3(0, 120, 0), Vector3.UP)   # away while they spawn
+		keeper.global_position = v[2] + Vector3(14, 0.3, 0)
+		for k in life.bodies.keys():
+			life._free(k, "qa")
+		var hour: float = v[1]
+		NightClock.hold = hour
+		for _k in 60:
+			await get_tree().physics_frame
+		life.meets.reset()
+		while life.meets.with(v[3]) != v[4] and hour < v[1] + 1.0:
+			if v[0] == "street":
+				hour += 1.0 / Engine.physics_ticks_per_second / TownLife.SECS_PER_HOUR
+				NightClock.hold = hour
+			await get_tree().physics_frame
+		if life.meets.with(v[3]) != v[4]:
+			print("QA TOWN no chat ", v[0])
+			continue
+		var a: Guest = life.bodies[v[3]]
+		var b: Guest = life.bodies[v[4]]
+		for n in 2:
+			for _k in Engine.physics_ticks_per_second * (2 if n == 0 else 4):
+				await get_tree().physics_frame
+			var mid := (a.global_position + b.global_position) / 2.0 + Vector3(0, 0.9, 0)
+			var along := (b.global_position - a.global_position) * Vector3(1, 0, 1)
+			var far := along.length()
+			var side := along.normalized().cross(Vector3.UP)
+			if side.dot(a.global_basis.z + b.global_basis.z) < 0.0:
+				side = -side
+			var from := mid + side * (far * 0.75 + 1.6) + Vector3(0, 0.6, 0)
+			if v[0] == "bench":   # the bandstand stands between the benches' fronts: from behind them, over their heads
+				from = mid - side * (far * 0.45 + 1.0) + along.normalized() * 1.6 + Vector3(0, 3.2, 0)
+			cam.look_at_from_position(from, mid, Vector3.UP)   # settle first: a long jump shows half way for a few frames
+			for _k in 12:
+				await get_tree().process_frame
+			await _react_shot(cam, from, mid, "meet_%s_%d_front" % [v[0], n])
+			for g in [["a", a], ["b", b]]:
+				var p: Vector3 = g[1].global_position
+				var f: Vector3 = g[1].global_basis.z.normalized()
+				await _react_shot(cam, p + (f + f.cross(Vector3.UP)) * 1.2 + Vector3(0, 1.3, 0), p + Vector3(0, 0.8, 0), "meet_%s_%d_%s" % [v[0], n, g[0]])
+				await _react_shot(cam, p + f.cross(Vector3.UP) * -1.5 + Vector3(0, 0.9, 0), p + Vector3(0, 0.7, 0), "meet_%s_%d_%sside" % [v[0], n, g[0]])
+	life.meets.reset()
+	life.crowd.enable(true)
 
 
 func _react_shot(cam: Camera3D, from: Vector3, to: Vector3, file: String) -> void:
