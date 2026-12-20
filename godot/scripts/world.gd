@@ -567,6 +567,10 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if mt != "":
 				_fail(mt)
 				return
+			var hm: String = await CheckTownHome.run(town.get_node("Life"), player)   # house 12: the door, the room, bedtime
+			if hm != "":
+				_fail(hm)
+				return
 			var cw = await CheckTownLife.crowd(self, player)   # the background crowd: size by hour, out of view, the cap
 			if not cw is String or cw != "":
 				_fail(cw if cw is String else "town life: the crowd check stopped on a script error")

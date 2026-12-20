@@ -501,6 +501,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 	await _react_views(cam, life, keeper)
 	await _hold_views(cam, life, keeper)
 	await _meet_views(cam, life, keeper)
+	await _home_views(cam, life, keeper)
 	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
 
@@ -733,6 +734,60 @@ func _meet_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
 	life.crowd.enable(true)
 
 
+## Town homes (town_home.gd): house 12 through each window by day and night, the door open and shut, the room from inside
+## for clipping, and bedtime from the street. QA_TOWN_ONLY=home for only these.
+func _home_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("home" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	life.crowd.enable(false)
+	var room: Dictionary = life.homes.rooms.house12
+	var at := func(p: Vector3) -> Vector3: return life.to_global(room.xf * p)
+	keeper.global_position = at.call(Vector3(0, 0.4, 16))
+	for shot in [["day", 8.0], ["night", 25.0]]:
+		cam.look_at_from_position(at.call(Vector3(0, 60, 20)), at.call(Vector3(0, 120, 20)), Vector3.UP)   # away while they come and go
+		NightClock.hold = 29.0
+		for _k in 90:
+			await get_tree().physics_frame
+		NightClock.hold = shot[1]
+		if shot[0] == "night":   # June walks in at the door
+			NightClock.hold = 24.0 + life.walk_hours("cafe_clerk", "home_house12") * 0.97
+			for _k in 90:
+				await get_tree().physics_frame
+			NightClock.hold = 25.0
+			cam.look_at_from_position(at.call(Vector3(2.2, 1.7, 5.0)), at.call(Vector3(0, 1.2, 0)), Vector3.UP)
+			for _k in 3000:
+				await get_tree().physics_frame
+				if room.door.rotation.y > 1.4:
+					break
+			for _k in 40:
+				await get_tree().physics_frame
+			await _react_shot(cam, at.call(Vector3(2.2, 1.7, 5.0)), at.call(Vector3(0, 1.2, 0)), "home_door_open")
+		cam.look_at_from_position(at.call(Vector3(0, 60, 20)), at.call(Vector3(0, 120, 20)), Vector3.UP)
+		for _k in 900:
+			await get_tree().physics_frame
+		for v in [["front", Vector3(0, 2.4, 8.0), Vector3(0, 1.6, 0)],
+				["left", Vector3(-1.9, 1.75, 2.0), Vector3(-2.4, 1.15, -2.0)],
+				["right", Vector3(1.9, 1.75, 2.0), Vector3(2.4, 1.15, -2.0)],
+				["in_left", Vector3(-0.6, 1.8, -0.5), Vector3(-2.5, 0.9, -2.2)],
+				["in_right", Vector3(0.6, 1.8, -0.5), Vector3(2.5, 0.9, -2.2)],
+				["in_side", Vector3(-3.5, 1.5, -1.7), Vector3(0, 0.9, -1.9)],
+				["in_back", Vector3(0, 2.2, -0.3), Vector3(0, 1.0, -3.4)],
+				["close_left", Vector3(-1.1, 1.5, -1.4), Vector3(-2.35, 1.0, -1.8)],
+				["close_right", Vector3(1.1, 1.5, -1.4), Vector3(2.35, 1.0, -1.8)],
+				["close_leftfront", Vector3(-1.75, 1.5, -0.7), Vector3(-2.35, 0.8, -1.8)],
+				["close_rightfront", Vector3(1.75, 1.5, -0.7), Vector3(2.35, 0.8, -1.8)]]:
+			cam.look_at_from_position(at.call(v[1]), at.call(v[2]), Vector3.UP)
+			for _k in 10:
+				await get_tree().process_frame
+			await _react_shot(cam, at.call(v[1]), at.call(v[2]), "home_%s_%s" % [v[0], shot[0]])
+	for h in [["bed", 28.5], ["dark", 29.0]]:
+		NightClock.hold = h[1]
+		for _k in 1800:
+			await get_tree().physics_frame
+		await _react_shot(cam, at.call(Vector3(0, 2.6, 10.0)), at.call(Vector3(0, 2.2, 0)), "home_%s" % h[0])
+	life.crowd.enable(true)
+
+
 func _react_shot(cam: Camera3D, from: Vector3, to: Vector3, file: String) -> void:
 	cam.look_at_from_position(from, to, Vector3.UP)
 	for _i in 2:
@@ -888,6 +943,11 @@ func _perf_town(w: World) -> void:
 	NightClock.hold = 17.0
 	keeper.global_position = w.town.to_global(Vector3(26, 1.0, 3))
 	keeper.rotation.y = atan2(-1.0, 0.0)   # looking east along Main Street, toward the square
+	if OS.get_environment("QA_PERF_HOME") != "":   # by the square, facing house 12's front from 14 m
+		var yaw := 1.18
+		keeper.global_position = w.town.to_global(Vector3(71.3, 1.0, 3.8) + Vector3(sin(yaw), 0, cos(yaw)) * 14.0)
+		keeper.rotation.y = w.town.global_rotation.y + yaw
+		NightClock.hold = 10.0 if OS.get_environment("QA_PERF_HOME") == "day" else 26.9
 	await get_tree().create_timer(12.0).timeout
 	for step in ["life on", "crowd phys off", "crowd proc off", "life phys off", "life proc off", "hidden", "life off"]:
 		match step:
