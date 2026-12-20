@@ -330,14 +330,9 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 	why = _crowding(life)
 	if why != "":
 		return why
-	# at 8 PM Otto is home: his house's dark windows are lit
-	var house := (life.get_parent().find_child("Bld_house08Mesh", true, false) as MeshInstance3D)
-	var lit := false
-	if house:
-		for i in house.mesh.get_surface_count():
-			lit = lit or house.get_surface_override_material(i) != null
-	if not lit:
-		return "town life: Otto is home at 8 PM but house08's windows aren't lit (%s)" % ("no Bld_house08Mesh" if house == null else "no WinDark surface took the lit glass")
+	# at 8 PM Otto is home: his house looks lived in
+	if not life.homes.warm("house08"):
+		return "town life: Otto is home at 8 PM but house08 is dark"
 	# the town hid and showed again mid-routine (Review Focus 2; world.gd keeps it loaded)
 	world._drop_zone(World.TOWN)   # the car stands in town: it shows again on the next frame, so look now
 	for n in tree.get_nodes_in_group("townfolk"):
@@ -634,6 +629,8 @@ static func _crowding(life: TownLife) -> String:
 			var b := folk[j] as Node3D
 			if a.global_position.distance_to(b.global_position) < 0.35:
 				return "town life: %s and %s stand inside each other" % [a.data.key, b.data.key]
+		if life.homes.inside.has(String(a.data.key)):
+			continue   # indoors: the house's collider is one box
 		q.transform = Transform3D(Basis(), a.global_position + Vector3(0, 1.0 * a.scale.y, 0))
 		var hit := space.intersect_shape(q, 1)
 		if not hit.is_empty():

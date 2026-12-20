@@ -32,8 +32,8 @@ static func _until(player: Node3D, secs: float, done: Callable) -> bool:
 
 
 ## The keeper `off` m out in front of the house, facing it or away.
-static func _stand(life: TownLife, player: Node3D, off: float, facing: bool) -> void:
-	var xf: Transform3D = life.homes.rooms[HOUSE].xf
+static func _stand(life: TownLife, player: Node3D, off: float, facing: bool, house := HOUSE) -> void:
+	var xf: Transform3D = life.homes.rooms[house].xf
 	var front := (life.global_basis * xf.basis.z).normalized()
 	player.global_position = life.to_global(xf.origin) + front * off + Vector3(0, 0.3, 0)
 	var dir := front if facing else -front
@@ -66,8 +66,9 @@ static func _run(life: TownLife, player: Node3D):
 	NightClock.hold = 29.0
 	_stand(life, player, 90.0, false)
 	await _until(player, 2.0, func(): return homes.inside.is_empty() and not life.bodies.has("hazel"))
-	NightClock.hold = 8.0
 	_stand(life, player, 14.0, true)
+	await _until(player, 0.5, func(): return false)   # the camera catches up with the teleport, everyone still in bed
+	NightClock.hold = 8.0
 	await _until(player, 1.5, func(): return false)
 	if not homes.inside.is_empty():
 		return "town home: %s appeared in the room while the keeper looked in" % _inside(life)
@@ -147,5 +148,106 @@ static func _run(life: TownLife, player: Node3D):
 	_stand(life, player, 90.0, false)
 	if not await _until(player, 3.0, func(): return homes.inside.is_empty() and not homes.lamp_on(HOUSE)):
 		return "town home: the room keeps its people with the keeper 90 m off"
-	print("town home: house 12 in, out, lamp and bed; June walks %.1f h" % wh)
+	var all: String = await _every(life, player)
+	if all != "":
+		return all
+	print("town home: house 12 in, out, lamp and bed; June walks %.1f h; all %d homes" % [wh, homes.rooms.size()])
+	return ""
+
+
+## The first hour of the day at which `f` is at home and up, and stays a while.
+static func _home_hour(life: TownLife, f: Dictionary) -> float:
+	for i in range(20, 116):
+		var h := i / 4.0
+		var there := func(t: float) -> bool:
+			var w := TownFolk.where(f, t, life.walk_hours)
+			return not w.walking and w.place == f.home and TownFolk.activity(f, t) != "bed"
+		if there.call(h) and there.call(h + 0.2):
+			return h
+	return -1.0
+
+
+static func _forget(life: TownLife, key: String) -> void:
+	if life.homes.inside.has(key):
+		life.homes.inside[key].body.queue_free()
+		life.homes.inside.erase(key)
+	if life.bodies.has(key):
+		life._free(key, "checked")
+
+
+## Every home: nobody appears in a watched room, the right people in their seats, the curtains open and the lamp on, in
+## from the doorstep and out again through the door, and at bedtime the lamp out, the curtains shut, a window upstairs.
+static func _every(life: TownLife, player: Node3D) -> String:
+	var homes: TownHome = life.homes
+	for house in TownHomes.HOUSES:
+		if not homes.rooms.has(house):
+			return "town home: no room in %s" % house
+		var room: Dictionary = homes.rooms[house]
+		var who: Array = TownHomes.PEOPLE.keys().filter(func(k): return life._folk[k].home == "home_" + house)
+		if who.is_empty() or who.size() > 3:
+			return "town home: %s has %d front-room people" % [house, who.size()]
+		var last := 0.0
+		for key in who:
+			var f: Dictionary = life._folk[key]
+			last = maxf(last, TownHomes.bedtime(f))
+			var hour := _home_hour(life, f)
+			if hour < 0.0:
+				return "town home: %s is never at home and up" % key
+			var hold: String = TownHomes.PEOPLE[key][1]
+			NightClock.hold = hour
+			_stand(life, player, 90.0, false, house)
+			await _until(player, 1.0, func(): return false)
+			_stand(life, player, 14.0, true, house)
+			await _until(player, 0.5, func(): return false)   # the camera catches up with the teleport
+			_forget(life, key)
+			await _until(player, 1.2, func(): return false)
+			if homes.inside.has(key):
+				return "town home: %s appeared in %s while the keeper looked in" % [key, house]
+			_stand(life, player, 14.0, false, house)
+			if not await _until(player, 4.0, func(): return _seated(life, key, hold)):
+				return "town home: %s isn't in %s at %.2f (%s)" % [key, house, hour, homes.inside.get(key, {}).get("todo", "not inside")]
+			await _until(player, 0.5, func(): return false)   # the lamp and curtains follow a tick later
+			if not homes.lamp_on(house) or room.closed or room.curtains[0].scale.x > 0.5:
+				return "town home: %s with %s up: lamp %s, curtains shut %s" % [house, key, homes.lamp_on(house), room.closed]
+
+			# from the doorstep, through the door, to the seat
+			_forget(life, key)
+			life._spawn(key, TownFolk.where(f, hour, life.walk_hours))
+			_stand(life, player, 14.0, true, house)
+			var widest := [0.0]
+			if not await _until(player, 90.0, func():
+					widest[0] = maxf(widest[0], room.door.rotation.y)
+					return _seated(life, key, hold)):
+				return "town home: %s never got from the doorstep of %s to a seat (%s)" % [key, house, homes.inside.get(key, {}).get("todo", "not inside")]
+			if widest[0] < 1.2:
+				return "town home: %s came into %s through a door open %.2f rad" % [key, house, widest[0]]
+
+			# and out again, the next time the timetable takes them out
+			for e in f.day:
+				if float(e[0]) > hour and e[1] != f.home:
+					NightClock.hold = float(e[0]) + 0.02
+					widest = [0.0]
+					if not await _until(player, 40.0, func():
+							widest[0] = maxf(widest[0], room.door.rotation.y)
+							return life.bodies.has(key) and not homes.inside.has(key)):
+						return "town home: %s never came out of %s" % [key, house]
+					if widest[0] < 1.2:
+						return "town home: %s came out of %s through a shut door" % [key, house]
+					_forget(life, key)
+					break
+
+		# bedtime
+		NightClock.hold = last - 0.5
+		_stand(life, player, 14.0, false, house)
+		await _until(player, 4.0, func(): return false)
+		NightClock.hold = last + 0.3
+		if not await _until(player, 40.0, func():
+				return who.all(func(k): return not homes.inside.has(k)) and room.curtains[0].scale.x > 0.9):
+			return "town home: %s at bedtime: inside %s, curtain %.2f" % [house, _inside(life), room.curtains[0].scale.x]
+		if homes.lamp_on(house) or not room.closed:
+			return "town home: %s at bedtime: lamp %s, curtains shut %s" % [house, homes.lamp_on(house), room.closed]
+		if not homes.upstairs_lit(house):
+			return "town home: no bedroom window at %s after bedtime" % house
+		for k in who:
+			_forget(life, k)
 	return ""

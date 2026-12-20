@@ -184,8 +184,6 @@ var events: Array = []     ## the last spawns and frees: {key, what, dist, seen}
 var _folk := {}            ## key -> TownFolk.everyone() entry
 var _st := {}              ## key -> {to, arrived, sit_k, seat, sit_from, seat_h, yaw}
 var _paths := {}           ## "from|to" -> walk path in town space
-var _lit := {}             ## house -> true while someone's home
-var _glass := {}           ## house -> MeshInstance3D
 var _seats := {}           ## sit place -> [hips (town space), seat height above the ground, 0 if no seat]
 var _t := 0.0
 var warmed := false       ## every look's bare body is built (_warm; world.gd settled waits for it)
@@ -357,15 +355,6 @@ func _process(dt: float) -> void:
 			var d := keeper.global_position.distance_to(want)
 			if d < SPAWN and (d > HIDE or not _seen(want)) and (get_tree().get_nodes_in_group("townfolk").size() < CAP or crowd.give_way()):
 				_spawn(key, w)
-	var lit := {}   # someone in and awake
-	var inside := at_home(h)
-	for place in inside:
-		if not homes.rooms.has(String(place).trim_prefix("home_")) and inside[place].any(func(p): return not p.asleep):   # a home's panes are town_home.gd's
-			lit[String(place).trim_prefix("home_")] = true
-	for house in _lit.keys() + lit.keys():
-		if _lit.has(house) != lit.has(house):
-			_window(house, lit.has(house))
-	_lit = lit
 
 
 func _log(key: String, what: String, at: Vector3) -> void:
@@ -678,21 +667,3 @@ func _ground(b: Guest) -> float:
 	if hit:
 		return to_local(hit.position).y
 	return b._along(b.walk, b.walk.s).y if b.walk else b.position.y
-
-
-## A house's dark windows lit (someone's home and awake) or dark again: its WinDark surfaces take its own lit glass.
-func _window(house: String, on: bool) -> void:
-	if not _glass.has(house):
-		_glass[house] = get_parent().find_child("Bld_%sMesh" % house, true, false)
-	var mi := _glass[house] as MeshInstance3D
-	if mi == null or mi.mesh == null:
-		return
-	var lit: Material = null
-	for s in mi.mesh.get_surface_count():
-		var m := mi.mesh.surface_get_material(s)
-		if m and m.resource_name == "ShopGlass":
-			lit = m
-	for s in mi.mesh.get_surface_count():
-		var m := mi.mesh.surface_get_material(s)
-		if m and m.resource_name == "WinDark":
-			mi.set_surface_override_material(s, lit if on else null)

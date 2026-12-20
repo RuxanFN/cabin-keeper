@@ -858,7 +858,7 @@ FND, OV = .35, .35
 # A home (docs/superpowers/specs/2026-12-19-town-homes-design.md): the ground floor's front room is hollow, behind clear
 # panes and a door on its own hinge. Its size is godot/data/town_homes.gd's too.
 HOME_RD, HOME_RH, HOME_T = 3.6, 2.65, .15   # the room's depth, height, wall thickness
-HOME_AX = 2.6                               # the inner door's middle, in the back wall
+def home_ax(w): return w / 2 - 1.4         # the inner door's middle, in the back wall (house 12: 2.6)
 def wall_boxes(x0, x1, z0, z1, holes):
     """The rectangles (a, b, za, zb) of the wall x0..x1, z0..z1 left round the holes."""
     xs = sorted({x0, x1} | {v for h in holes for v in h[:2] if x0 < v < x1})
@@ -871,7 +871,7 @@ def wall_boxes(x0, x1, z0, z1, holes):
 
 def home_shell(g, w, d, H, SID, holes):
     """The house's body with the front room cut out of it: `holes` are the front wall's (a, b, za, zb)."""
-    RD, RH, T = HOME_RD, HOME_RH, HOME_T
+    RD, RH, T, AX = HOME_RD, HOME_RH, HOME_T, home_ax(w)
     top = FND + RH
     WALL, FLOOR, CEIL, DARK, PLANK = (mat('HomeWall', 0xD8B98C, .9), mat('HomeFloor', 0x86592F, .7), mat('HomeCeil', 0xE9DCC2, .9),
                                       mat('HomeHall', 0x3A2A1E, .9), mat('HomeSeam', 0x5C3A20, .8))
@@ -886,7 +886,7 @@ def home_shell(g, w, d, H, SID, holes):
     for sx in (-1, 1):
         slab(S, *sorted((sx * w / 2, sx * (w / 2 - T))), T, RD, FND, top)
         slab(I, *sorted((sx * (w / 2 - T), sx * (w / 2 - T - .01))), T, RD, FND, top)
-    hall = (HOME_AX - .48, HOME_AX + .48, FND, FND + 2.05)     # the inner door's way through, and a step of hall behind it
+    hall = (AX - .48, AX + .48, FND, FND + 2.05)     # the inner door's way through, and a step of hall behind it
     for a, b, za, zb in wall_boxes(-w / 2, w / 2, FND, top, [hall]):
         slab(S, a, b, RD, RD + 1.1, za, zb)
     slab(S, -w / 2, w / 2, RD + 1.1, d, FND, top)
@@ -904,13 +904,13 @@ def home_shell(g, w, d, H, SID, holes):
         slab(P, a, b, RD - .025, RD - .01, FND, FND + .12)
     for sx in (-1, 1):
         slab(P, *sorted((sx * (w / 2 - T - .01), sx * (w / 2 - T - .025))), T, RD, FND, FND + .12)
-        xx = HOME_AX + sx * .52
+        xx = AX + sx * .52
         slab(P, xx - .045, xx + .045, RD - .035, RD - .01, FND, FND + 2.1)
-    slab(P, HOME_AX - .565, HOME_AX + .565, RD - .035, RD - .01, FND + 2.05, FND + 2.14)
+    slab(P, AX - .565, AX + .565, RD - .035, RD - .01, FND + 2.05, FND + 2.14)
     for M_, m_, n_ in ((S, SID, 'Core'), (I, WALL, 'HomeWalls'), (F, FLOOR, 'HomeBoards'), (C, CEIL, 'HomeTop'), (K, DARK, 'HomeHallway'), (P, PLANK, 'HomeWood')):
         M_.out(n_, m_, g)
 
-def home_doors(g, dx, DW, DR, GL, TR):
+def home_doors(g, dx, DW, DR, GL, TR, AX):
     """The front door and the inner one, each a leaf on a hinge at its left edge (town_home.gd swings them; after the
     house's mesh is joined, so they stay their own)."""
     BRASS = mat('HomeBrass', 0xC9A04A, .35)
@@ -923,11 +923,11 @@ def home_doors(g, dx, DW, DR, GL, TR):
         put(box('HomeLeafRail', (DW - .25, .02, .06), (dx, .01, zz), TR), hinge)
     put(ico('HomeKnob', .035, (dx + DW / 2 - .12, -.01, FND + 1.0), BRASS), hinge)
     IN = mat('HomeInnerDoor', 0x8A5A36, .75)
-    inner = empty('HomeInner', (HOME_AX - .46, HOME_RD + .02, FND), g)
-    put(box('HomeInnerLeaf', (.92, .05, 2.02), (HOME_AX, HOME_RD + .02, FND + 1.015), IN, bevel=.01), inner)
+    inner = empty('HomeInner', (AX - .46, HOME_RD + .02, FND), g)
+    put(box('HomeInnerLeaf', (.92, .05, 2.02), (AX, HOME_RD + .02, FND + 1.015), IN, bevel=.01), inner)
     for zz in (FND + .55, FND + 1.45):
-        put(box('HomeInnerPanel', (.64, .02, .62), (HOME_AX, HOME_RD - .01, zz), IN, bevel=.015), inner)
-    put(ico('HomeInnerKnob', .03, (HOME_AX + .34, HOME_RD - .025, FND + 1.0), BRASS), inner)
+        put(box('HomeInnerPanel', (.64, .02, .62), (AX, HOME_RD - .01, zz), IN, bevel=.015), inner)
+    put(ico('HomeInnerKnob', .03, (AX + .34, HOME_RD - .025, FND + 1.0), BRASS), inner)
     return hinge
 
 def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, roofc=0x3E2B23, door=0x8E2A26, porch=False,
@@ -973,7 +973,8 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, 
     for k in range(st):
         zb = FND + k * sh + .85
         if k == 0 and home:   # wide clear panes into the front room
-            for wx in (-2.4, 2.4): window('x', wx, 0, -1, zb, 1.5, 1.3, box_=True, glass=CG)
+            wx_ = min(2.4, w / 2 - 1.15)   # town_home.gd hangs the curtains by the same rule
+            for wx in (-wx_, wx_): window('x', wx, 0, -1, zb, 1.5 if w >= 7.5 else 1.3, 1.3, box_=True, glass=CG)
         elif k == 0 and wins is not None:
             for (wx, wz, ww, wh) in wins: window('x', wx, 0, -1, FND + wz, ww, wh, lit=True, shut=False)
         else:
@@ -982,9 +983,10 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, 
                 if k == 0 and abs(wx - dx) < DW_ / 2 + .75: continue
                 window('x', wx, 0, -1, zb, .9, 1.3, box_=(k == 0 and r_.random() < .5), glass=BG if home else None)
         if side_wins:
+            bed_ = home and st == 1   # one storey: the bedroom is behind the inner door, and a back side window is its
             for sx in (-1, 1):
-                for wy in np.linspace(1.4, d - 1.4, max(1, int((d - 1.5) / 2.6))):
-                    window('y', wy, sx * w / 2, sx, zb, .9, 1.3, shut=False)
+                for wy in ((d - 1.3,) if bed_ else np.linspace(1.4, d - 1.4, max(1, int((d - 1.5) / 2.6)))):
+                    window('y', wy, sx * w / 2, sx, zb, .9, 1.3, shut=False, glass=BG if bed_ else None)
     # the door, a step, a wreath and a lantern
     if home:
         holes['f'].append((dx - DW_ / 2 - .01, dx + DW_ / 2 + .01, FND, FND + 2.15))
@@ -1083,11 +1085,11 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, 
     if home: home_shell(g, w, d, H, SID, [(a + .04, b - .04, za + .04, zb - .04) for a, b, za, zb in holes['f']])
     join_children(g, 'Bld_' + key + 'Mesh')
     if home:
-        hinge = home_doors(g, dx, DW_, DR, WLIT, TR)
+        hinge = home_doors(g, dx, DW_, DR, WLIT, TR, home_ax(w))
         if r_.random() < .75: wreath(hinge, dx, -.02, FND + 1.6, r=.17)
     place(g, front[0], front[1], yaw_to(*f), .12)
     c = front - f * d / 2; LAYOUT['buildings'].append({'key': key, 'x': round(float(c[0]), 3), 'z': round(float(c[1]), 3), 'yaw': round(yaw_to(*f), 4),
-                                                       'w': w, 'd': d, 'h': round(solid_h or ridge_z, 2)})
+                                                       'w': w, 'd': d, 'h': round(solid_h or ridge_z, 2), **({'porch': 1.9 if porch else 0.0} if home else {})})
     FOOT.append((key, c, (w / 2, d / 2), (np.array([f[1], -f[0]]), np.array(f))))
     return g
 
@@ -3936,7 +3938,7 @@ for k, (hx, hz) in enumerate(HOUSES):
     sid = SIDINGS[k % len(SIDINGS)]
     SPEC.append(('house%02d' % k, None, at(hx, hz, hr.uniform(1.6, 2.6)), w_, d_, dict(
         st=hr.choice((1, 2, 2)), roof=hr.choice(('side', 'side', 'front')), siding=sid, roofc=hr.choice(ROOFS), door=hr.choice(DOORS),
-        home=k == 12, porch=hr.random() < .45, shutters=hr.choice((None, 0x2E4A3E, 0x3E2B23, 0x8E2A26, 0xEFE3C8)) if sid != 0xE6E0D2 else 0x2E4A3E,
+        home=True, porch=hr.random() < .45, shutters=hr.choice((None, 0x2E4A3E, 0x3E2B23, 0x8E2A26, 0xEFE3C8)) if sid != 0xE6E0D2 else 0x2E4A3E,
         pitch=hr.choice((34, 38, 42)), seed=300 + k)))
 for key, kind, (fr, fa), w_, d_, opt in SPEC:
     bld(key, np.array(fr, float), np.array(fa, float), w_, d_, kind=kind, **opt)
