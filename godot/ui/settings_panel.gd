@@ -13,8 +13,9 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
 	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
 	"bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
+	"q_scale": ["Resolution", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#full", "#vsync", "gfx", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]], ["keys", "Keys", []]]
+const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#full", "#vsync", "#fpsshow", "gfx", "q_scale", "q_shadow", "q_gi", "q_ssao", "q_ssil", "q_ssr", "q_fog", "q_aa", "q_tex", "q_lod", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
@@ -170,6 +171,10 @@ func _build_pane(t: Array) -> void:
 				pane.add_child(_toggle_row("Vsync", func(): return GameState.settings.get("vsync", true), func(on):
 					GameState.settings["vsync"] = on
 					Quality.display()))
+			"#fpsshow":
+				pane.add_child(_toggle_row("Show FPS", func(): return GameState.settings.get("fps_show", false), func(on):
+					GameState.settings["fps_show"] = on
+					Quality.display()))
 			"#invy":
 				pane.add_child(_toggle_row("Invert look", func(): return GameState.settings.get("invY", false), func(on): GameState.settings["invY"] = on))
 			"#keeper":
@@ -230,7 +235,7 @@ func _row_shell(label: String) -> HBoxContainer:
 	var l := UiStyle.label(UiStyle.PIXEL, px, UiStyle.CREAM_DIM, 0.1, HORIZONTAL_ALIGNMENT_LEFT)
 	l.text = label.to_upper()
 	l.modulate.a = 0.78
-	l.custom_minimum_size.x = ceilf(8.6 * px)
+	l.custom_minimum_size.x = ceilf(9.8 * px)
 	r.add_child(l)
 	r.set_meta("label", l)
 	var pad := MarginContainer.new()   # padding .45u 0: the row is 35px tall at 1280x720
@@ -239,7 +244,7 @@ func _row_shell(label: String) -> HBoxContainer:
 
 
 func _slider_row(key: String) -> Control:
-	var def: Array = SLIDERS[key]
+	var def := _def(key)
 	var holder := MarginContainer.new()
 	holder.add_theme_constant_override("margin_top", roundi(_u * 0.45))
 	holder.add_theme_constant_override("margin_bottom", roundi(_u * 0.45))
@@ -253,7 +258,7 @@ func _slider_row(key: String) -> Control:
 	s.step = def[3]
 	s.custom_minimum_size = Vector2(250, 24)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.value = float(GameState.settings.get(key, GameState.SETTINGS_DEF.get(key, 1.0)))
+	s.set_value_no_signal(_value(key))
 	r.add_child(s)
 	var px := roundi(clampf(_u * 0.92, 11, 16))
 	var out := UiStyle.label(UiStyle.PIXEL, px, UiStyle.AMBER, 0.06, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -262,9 +267,15 @@ func _slider_row(key: String) -> Control:
 	_outputs[key] = out
 	_sliders[key] = s
 	s.changed.connect(func(v):
-		GameState.settings[key] = v
-		_paint(key)
-		if key == "gfx" or key == "bright":
+		GameState.settings[key] = roundi(v) if Quality.ITEMS.has(key) else v
+		if key == "gfx":
+			Quality.follow_preset()
+			_refresh()
+		else:
+			_paint(key)
+			if _sliders.has("gfx"):
+				_paint("gfx")
+		if key == "gfx" or key == "bright" or key.begins_with("q_"):
 			Quality.apply(get_tree())
 		elif key == "fps":
 			Quality.display()
@@ -277,11 +288,36 @@ func _slider_row(key: String) -> Control:
 signal settings_changed(key)
 
 
+func _def(key: String) -> Array:
+	if SLIDERS.has(key):
+		return SLIDERS[key]
+	var item: Array = Quality.ITEMS[key]
+	return [item[0], 0.0, item[1].size() - 1.0, 1.0, "item"]
+
+
+## What a slider shows: a per-effect row left on "follow the preset" shows the preset's pick.
+func _value(key: String) -> float:
+	if Quality.ITEMS.has(key):
+		return Quality.pick(key)
+	if key == "q_scale":
+		return Quality.scale()
+	return float(GameState.settings.get(key, GameState.SETTINGS_DEF.get(key, 1.0)))
+
+
+func _refresh() -> void:
+	for k in _sliders:
+		_sliders[k].set_value_no_signal(_value(k))
+		_paint(k)
+
+
 func _paint(key: String) -> void:
-	var def: Array = SLIDERS[key]
+	var def := _def(key)
 	var v: float = _sliders[key].value
+	if def[4] == "item":
+		_outputs[key].text = Quality.ITEMS[key][1][roundi(v)].to_upper()
+		return
 	if def[4] == "q":
-		_outputs[key].text = Quality.NAMES[roundi(v)].to_upper()
+		_outputs[key].text = "CUSTOM" if Quality.custom() else Quality.NAMES[roundi(v)].to_upper()
 		return
 	if def[4] == "fps":
 		var f: int = Quality.FPS[roundi(v)]
@@ -373,9 +409,7 @@ func show_tab(name: String) -> void:
 		if k.has_meta("ctl") or k is MenuBtn:
 			_rows.append(k)
 	_rows.append(_back_btn)
-	for k in _sliders:
-		_sliders[k].set_value_no_signal(float(GameState.settings.get(k, GameState.SETTINGS_DEF.get(k, 1.0))))
-		_paint(k)
+	_refresh()
 	_sel = -1
 
 
@@ -385,6 +419,7 @@ func focus_first() -> void:
 		return
 	var f = _rows[0]
 	(f.get_meta("ctl") if f.has_meta("ctl") else f).grab_focus.call_deferred()
+	_scroll.set_deferred("scroll_vertical", 0)   # following the focus before the first layout would scroll past the top row
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
