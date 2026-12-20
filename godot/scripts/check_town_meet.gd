@@ -1,6 +1,6 @@
 class_name CheckTownMeet
 ## Regulars stopping to talk (town_meet.gd), part of `-- --inn --check`, on the real timetables: Elias and Hazel on their
-## square benches at 10 PM, then Mara and Pip passing on Main Street just after 4 PM with the clock running.
+## square benches at 10 PM, then Bram and Pip passing north of the square just after 2 PM with the clock running.
 
 
 static func run(life: TownLife, player: Node3D) -> String:
@@ -101,37 +101,37 @@ static func _run(life: TownLife, player: Node3D):
 		return "town meet: Elias's line stayed up after the keeper spoke"
 	(tree.get_first_node_in_group("guests_mgr") as Guests).convo.end()
 
-	# two passing on Main Street, the clock running: they stop, then make it up
-	await _set_up(life, player, 16.11, life.to_global(Vector3(-1.2, 0.2, -10.6)), Vector3(0, 0, 1))
-	var mara: Guest = life.bodies.get("mara")
+	# two passing in the street, the clock running: they stop, then make it up
+	await _set_up(life, player, 14.0, life.to_global(Vector3(-3.2, 0.2, -25.4)), Vector3(0, 0, 1))
+	var bram: Guest = life.bodies.get("bram")
 	var pip: Guest = life.bodies.get("pip")
-	if mara == null or pip == null:
-		return "town meet: the check wants Mara and Pip out at 4:07 PM (%s)" % [life.bodies.keys()]
-	var hour := 16.11
+	if bram == null or pip == null:
+		return "town meet: the check wants Bram and Pip out at 2 PM (%s)" % [life.bodies.keys()]
+	var hour := 14.0
 	var stopped := 0
 	var moved := 0.0
 	var from := Vector3.ZERO
-	while hour < 16.83:   # just after Pip is due at the grocery (16.81): 6 m short there without the hurry
+	while hour < 14.8:   # half an hour past the chat (about 2:17 PM): time to make it up
 		hour += 1.0 / hz / NightClock.DAY_HOUR   # the afternoon's pace, as TownLife.walk_hours counts it
 		NightClock.hold = hour
 		await tree.physics_frame
-		if life.meets.with("mara") == "pip":
+		if life.meets.with("bram") == "pip":
 			if stopped == 0:
-				from = mara.global_position
-				for g in [mara, pip]:   # the sidewalk stands at 0.15, the asphalt and its crossings below 0.1
-					if life.to_local(g.global_position).y < 0.1:
+				from = bram.global_position
+				for g in [bram, pip]:   # off the asphalt and its crossings, by the road test the meetings use (walks stand at different heights)
+					if not TownMeet.ok_spot(life, g.global_position):
 						return "town meet: %s stopped in the road to talk (%s)" % [g.data.key, life.to_local(g.global_position)]
-				if mara.global_position.distance_to(pip.global_position) > 3.1:
-					return "town meet: stopped %.1f m apart" % mara.global_position.distance_to(pip.global_position)
+				if bram.global_position.distance_to(pip.global_position) > 3.1:
+					return "town meet: stopped %.1f m apart" % bram.global_position.distance_to(pip.global_position)
 			stopped += 1
-			moved = maxf(moved, mara.global_position.distance_to(from))
+			moved = maxf(moved, bram.global_position.distance_to(from))
 	if stopped == 0:
-		return "town meet: Mara and Pip passed without a word"
+		return "town meet: Bram and Pip passed without a word"
 	if moved > 0.1:
-		return "town meet: Mara walked on %.1f m mid-chat" % moved
-	for k in ["mara", "pip"]:
+		return "town meet: Bram walked on %.1f m mid-chat" % moved
+	for k in ["bram", "pip"]:
 		if not life.bodies.has(k):
-			return "town meet: %s's body went" % k
+			continue   # gone in at the end of the walk (TownLife frees a regular who arrived out of sight)
 		var off: float = life.bodies[k].global_position.distance_to(life.spot(k))
 		if off > 1.5 or life._st[k].get("late", false):
 			return "town meet: %s is %.1f m off the timetable after the chat (late %s)" % [k, off, life._st[k].get("late", false)]

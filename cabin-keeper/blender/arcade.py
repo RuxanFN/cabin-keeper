@@ -234,11 +234,9 @@ def arcade_bld(key, front, f, w, d, seed=1):
     put(cone('ArcBin', .26, .24, .8, (6.7, -1.0, .4), FRAME, verts=16), g)
     put(cone('ArcBinLid', .28, .2, .12, (6.7, -1.0, .86), PINK, verts=16), g)
     put(blob('ArcBinSnow', [{'co': (6.7, -1.0, .94), 'r': .12, 'size': (1.6, 1.6, .4)}], SNOW, res=.02, ratio=.5), g)
-    CRT = -7.5   # the court's front edge (out to the houses' back yards) and the path's lane out to the street sidewalk
+    CRT = -ARC_COURT   # the court's front edge, at the road's (town_map.py)
     put(box('ArcCourt', (w + .4, -CRT, .2), (0, CRT / 2, -.07), PAVE, bevel=.02), g)
-    put(box('ArcPath', (2.4, 4.45, .2), (7.5, CRT - 2.225, -.07), PAVE, bevel=.02), g)   # to the Street's sidewalk (town x 15, z 11)
     CV2 = Mesher()   # a low granite edge round the court, open where the path and the door are
-    CV2.box(((-X2 - .2 + 6.2) / 2, CRT - .05, .06), (6.2 + X2 + .2, .12, .14))
     for sx in (-1, 1): CV2.box((sx * (X2 + .15), CRT / 2, .06), (.12, -CRT, .14))
     CV2.out('ArcCourtEdge', PLINTH, g)
     put(blob('ArcCourtSnow', [{'co': (sx * (X2 - .2), CRT * t, 0), 'r': .2, 'size': (1.4, 2.6, .35)} for sx in (-1, 1) for t in (.35, .8)], SNOW, res=.06, ratio=.4), g)
