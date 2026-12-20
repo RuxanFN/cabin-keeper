@@ -41,9 +41,9 @@ func _find_rig():
 		var s := String(o.name)
 		if (s.begins_with("SnowEye") or s.begins_with("YetiEye")) and g.shown(o):
 			coal.append({"o": o, "p": o.position, "s": o.scale, "r": o.rotation.z})
-	if eyes[0] == null and coal.is_empty():
+	if eyes[0] == null and coal.is_empty() and g.lids.is_empty():
 		return null
-	return {"brows": [_part("BrowL"), _part("BrowR")], "eyes": eyes, "smile": smile, "cheeks": [_part("CheekL"), _part("CheekR")], "coal": coal}
+	return {"lids": g.lids, "brows": [_part("BrowL"), _part("BrowR")], "eyes": eyes, "smile": smile, "cheeks": [_part("CheekL"), _part("CheekR")], "coal": coal}
 
 
 ## Rebuild the rig once a costume has hidden what it replaces (it was found before the costume went on).
@@ -68,6 +68,13 @@ func doze(dt: float, k: float) -> void:
 			e.o.visible = sy > 0.35
 	for e in rig.coal:
 		e.o.scale.y = e.s.y * lerpf(1.0, 0.18, k)
+	_lids(k)
+
+
+## A Tripo face's lids, `t` 0 open .. 1 shut: how shut this frame's mood or sleep wants them. TripoSkin shows them every
+## frame, with its own blink on top, so a Tripo person blinks in every state (walking, knocking, in the town), not only here.
+func _lids(t: float) -> void:
+	g.lid_want = maxf(g.lid_want, clampf(t, 0.0, 1.0))
 
 
 func emote(kind: String, dur := 3.5) -> void:
@@ -136,6 +143,7 @@ func live_face(dt: float, talking: bool, busy_mouth: bool) -> void:
 			e.o.visible = sy > 0.35
 	for e in rig.coal:
 		e.o.scale.y = e.s.y * lerpf(1.0, 0.18, shut)
+	_lids(1.0 - sy)
 	# the eyes follow you a little when you are close
 	var pl := g.mgr.player_local()
 	var dx: float = pl.x - g.position.x
@@ -169,11 +177,14 @@ func live_face(dt: float, talking: bool, busy_mouth: bool) -> void:
 
 ## Seated body language: each hand eases toward where the mood puts it (torso space) and the arm follows by IK.
 func body_language(dt: float, t: float, talking: bool) -> void:
-	if not (g.state == "sitting" or g.state == "fed") or g.lap != null or g.shawl or g.hearth or g.anim != "" or g.knock_anim > 0.0:
+	if not (g.state == "sitting" or g.state == "fed") or g.lap != null or (g.shawl and g.skin == null) or g.hearth or g.anim != "" or g.knock_anim > 0.0:
 		hands = null
 		return
 	var mood := mood_of()
 	var plan: Array = D.SEAT_HANDS.get(mood, D.SEAT_HANDS.neutral)
+	if g.shawl:   # a Tripo guest in the quilt rests both hands in the lap (left alone, the arms froze in their last pose and the hand clearing nudged them every frame)
+		plan = [[0.13, 0.72, 0.24], [-0.13, 0.72, 0.24]]
+		talking = false
 	if g.carry_at == "lap":
 		plan = ["basket", (D.SEAT_HANDS.get(mood, D.SEAT_HANDS.neutral) as Array)[1]]
 	if hands == null:
