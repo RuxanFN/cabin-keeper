@@ -13,6 +13,8 @@ const DRAWN := 0.27     ## a curtain panel's width drawn back
 var rooms := {}    ## house -> {xf, root, door, inner, lamp, mesh, lit, clear}
 var inside := {}   ## key -> {body, house, todo, idle, door, spot, out_y, sit_k}
 var _upstairs := {}
+var _at := {}      ## TownLife.at_home, refreshed a few times a second: working it out for every house every tick was slow
+var _at_t := 0.0
 var _mats := {}    ## [material name, colour] -> the recoloured copy, shared by every room (draw calls)
 var _pictures := {}
 
@@ -314,6 +316,10 @@ func _physics_process(dt: float) -> void:
 			inside.erase(key)
 			continue
 		_step(key, st, b, dt, keeper, h)
+	_at_t -= dt
+	if _at_t <= 0.0:
+		_at_t = 0.25
+		_at = life.at_home(h)
 	for house in rooms:
 		_show(house, dt, keeper, h)
 
@@ -414,7 +420,7 @@ func _show(house: String, dt: float, keeper: Node3D, h: float) -> void:
 	var asleep := false
 	var cast_up := false
 	var upstairs := false
-	for p in life.at_home(h).get("home_" + house, []):
+	for p in _at.get("home_" + house, []):
 		if TownHomes.PEOPLE.has(p.key):   # the front room's own people
 			awake = awake or not p.asleep
 			asleep = asleep or p.asleep
