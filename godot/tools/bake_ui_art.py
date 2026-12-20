@@ -223,6 +223,16 @@ def switch(on):
 
 HOLLY = [".##.....##.", "#EE##.##EE#", "#eEEE#EEEe#", "#eeEe#eEee#", ".#ee###ee#.", "..##FfFf##.", "...#ff#ff#.", "....##.##.."]
 
+def hud_tile(lit):
+    """The hotbar's wooden square, 34 across and 35 high: one board, no inner frame round the icon."""
+    a = Art(35, 36)
+    a.rect(2, 35, 32, 1, "~"); a.rect(34, 2, 1, 32, "~"); a.put(33, 34, "~")
+    a.rect(1, 0, 32, 35, "#").rect(0, 1, 34, 33, "#")
+    a.rect(1, 1, 32, 33, "w").rect(1, 1, 32, 1, "h").rect(1, 33, 32, 1, "l").rect(32, 2, 1, 31, "m").rect(1, 2, 1, 29, "h")
+    a.put(1, 1, "H")
+    a.marks(1, 1, [(3, 2, "mmmmmm"), (19, 1, "hhhhh"), (24, 4, "mmm"), (1, 9, "mm"), (28, 13, "mmm"), (2, 19, "hhh"), (27, 23, "hhhh"), (1, 27, "mmm"), (7, 30, "mmmmmmm"), (20, 31, "lllll")])
+    return a.recolour(LIT) if lit else a
+
 def key(): return Art(11, 12).map(0, 0, [".#########.", "#yyyyyyyyy#"] + ["#yppppppp" + "r#"] * 6 + ["#rrrrrrrrr#", "#kkkkkkkkk#", "#kkkkkkkkk#", ".#########."])
 def slot(): return Art(7, 12).map(0, 0, ["..kkk.."] + ["..rqr.."] * 10 + ["..kkk.."])
 def grip(): return Art(7, 17).map(0, 0, [".#####.", "#HhhhwL"[:6] + "#"] + ["#hwwml#"] * 4 + ["#lllll#", "#hhhhw#", "#lllll#", "#hhhhw#", "#lllll#", "#hhhhw#"] + ["#hwwml#"] * 3 + ["#mlllx#", ".#####."])
@@ -244,4 +254,5 @@ if __name__ == "__main__":
     sign().save("sign"); photo().save("photo"); card(False).save("card"); card(True).save("card_lit")
     Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
     groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")
+    hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
     key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")

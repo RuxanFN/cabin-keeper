@@ -201,13 +201,16 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	await get_tree().process_frame
 	var fire_row: Dictionary = bars._rows.fire
 	var body_row: Dictionary = bars._rows.body
-	if fire_row.word.text != "Out" or fire_row.fb.bg_color != HudBars.FROST or not bars._rows.cabin.word.text.begins_with("Toasty") or body_row.word.text != "Cold" or body_row.fb.bg_color == HudBars.FROST:
+	if fire_row.word.text != "Out" or fire_row.color != HudBars.FROST or not bars._rows.cabin.word.text.begins_with("Toasty") or body_row.word.text != "Cold" or body_row.color == HudBars.FROST:
 		return "HUD bars did not follow n.fire/cabin/body (%s, %s, %s)" % [fire_row.word.text, bars._rows.cabin.word.text, body_row.word.text]
 	hud.toggle_ui(true)
 	hud._process(1.0)   # the fade, without letting the night run on
 	if hud._parts.modulate.a > 0.01:
 		return "H did not hide the HUD (alpha %.2f)" % hud._parts.modulate.a
 	hud.toggle_ui(false)
+	var hud_err := await _check_pixel_hud(hud)
+	if hud_err != "":
+		return hud_err
 	GameState.n["fire"] = keep[0]
 	GameState.n["cabin"] = keep[1]
 	GameState.n["body"] = keep[2]
@@ -232,3 +235,58 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 		if t != "":
 			return [t, n]
 	return ["", null]
+
+
+## The pixel HUD (ui/pixel_hud.gd): every picture it needs exists, each block sits on the art-pixel grid and clear of the
+## others at every text size, and the bright-snow backing is on every block.
+func _check_pixel_hud(hud: Node) -> String:
+	for n in list_hud_pictures():
+		if not ResourceLoader.exists("res://assets/px/%s.png" % n) and not ResourceLoader.exists("res://assets/ui/pixel/%s.png" % n):
+			return "HUD picture '%s' is missing" % n
+	var keep_text = GameState.settings.get("text", 0)
+	var keep_size := get_window().size
+	get_window().size = Vector2i(1280, 720)   # a headless run's window is 64x64
+	for i in 4:
+		await get_tree().process_frame
+	var top := hud._parts.get_child(0) as Control
+	var bars: Control = hud._foot[0]
+	var hot: Control = hud._foot[2]
+	for t in [0, 1, 2]:
+		GameState.settings["text"] = t
+		PixelUi.refresh()
+		for i in 4:
+			await get_tree().process_frame
+		var p := PixelUi.px()
+		var vp := get_viewport().get_visible_rect().size
+		var keys: Control = hud._keys
+		for c in [top, bars, hot, keys]:
+			if int(c.position.x) % p != 0 or int(c.position.y) % p != 0:
+				GameState.settings["text"] = keep_text
+				return "HUD block %s is off the %d px art grid at text %d (%s)" % [c.get_class(), p, t, c.position]
+			if c.material == null:
+				return "HUD block %s has no snow backing" % c.get_class()
+			if not Rect2(Vector2.ZERO, vp).encloses(Rect2(c.position, c.size)):
+				GameState.settings["text"] = keep_text
+				return "HUD block %s runs off the screen at text %d (%s, %s of %s)" % [c.get_class(), t, c.position, c.size, vp]
+		var rects := [Rect2(top.position, top.size), Rect2(bars.position, bars.size), Rect2(hot.position, hot.size), Rect2(keys.position, keys.size)]
+		for i in rects.size():
+			for j in range(i + 1, rects.size()):
+				if rects[i].intersects(rects[j]):
+					GameState.settings["text"] = keep_text
+					return "HUD blocks %d and %d overlap at text %d (%s, %s)" % [i, j, t, rects[i], rects[j]]
+	GameState.settings["text"] = keep_text
+	get_window().size = keep_size
+	PixelUi.refresh()
+	return ""
+
+
+static func list_hud_pictures() -> Array:
+	var a := ["moon", "mouse", "heart", "heart_big", "flame", "house", "coin", "fuel", "gauge", "cat", "note", "hud_tile", "hud_tile_lit", "it_hand"]
+	a.append_array(HudHotbar.ICON.values())
+	a.append_array(HudHotbar.DISH.values())
+	a.append_array(HudGuestCard.ICON.values())
+	for w in ["snow", "light", "blizzard", "clear", "coldsnap", "drift", "fog", "late", "solstice"]:
+		a.append("w_" + w)
+	for w in ["fireout", "hz_firelow", "hz_drift", "hz_knock", "hz_door", "hz_pot", "shovel"]:
+		a.append(w)
+	return a

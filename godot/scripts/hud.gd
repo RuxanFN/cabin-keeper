@@ -1,11 +1,11 @@
 extends CanvasLayer
-## The on-screen text, in the 1.0 look: cream pixel font with a soft dark glow, floating over the scene (no boxes).
+## The HUD: pixel lettering and pictures floating over the scene, no boxes (ui/pixel_hud.gd).
 ## Shows the E prompt, the clock, the coin purse, what is in your hands (hotbar), short notes, the shop panel and the
-## pause menu. The look (cream pixel font, soft dark glow, no boxes) is `ui/theme.tres`.
+## pause menu.
 
 var _prompt: HBoxContainer
 var _prompt_text := ""
-var _note: Label
+var _note: PixelHud.Words
 var _note_t := 0.0
 var _parts: Control   ## everything H hides: 1.0 `body.hud-off .hud > :not(.cross):not(.prompt)`
 var _keys: HudKeys
@@ -53,15 +53,12 @@ func _ready() -> void:
 		var shots: Node = load("res://tools/hud_shots.gd").new()
 		shots.dir = args[args.find("--hud-shots") + 1]
 		add_child(shots)
-	_prompt = HBoxContainer.new()   # `.hud .prompt`: just under the crosshair (24px; 20 with the mouse icon), centred
-	_prompt.anchor_left = 0.5
-	_prompt.anchor_right = 0.5
-	_prompt.anchor_top = 0.5
-	_prompt.anchor_bottom = 0.5
-	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt = HBoxContainer.new()   # just under the crosshair, centred (placed in _process)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_prompt)
-	_note = _label(root, Control.PRESET_CENTER_TOP, Vector2(0, 60), HORIZONTAL_ALIGNMENT_CENTER)
+	PixelHud.backing(_prompt)
+	_note = PixelHud.text("")
+	root.add_child(_note)
 	pause_menu = PauseMenu.new()
 	pause_menu.theme = root.theme
 	root.add_child(pause_menu)
@@ -75,26 +72,16 @@ func _ready() -> void:
 	root.add_child(_shop)
 
 
-func _label(parent: Control, preset: int, offset: Vector2, align: int) -> Label:
-	var l := Label.new()
-	parent.add_child(l)
-	l.set_anchors_and_offsets_preset(preset)
-	l.position += offset
-	l.horizontal_alignment = align
-	l.grow_horizontal = Control.GROW_DIRECTION_BOTH if align == HORIZONTAL_ALIGNMENT_CENTER else \
-		(Control.GROW_DIRECTION_BEGIN if align == HORIZONTAL_ALIGNMENT_RIGHT else Control.GROW_DIRECTION_END)
-	return l
-
-
 ## 1.0 `#prompt`: something you can use shows a little mouse with the left button lit, the action in pixel caps and a small line
 ## under it; something you cannot use yet is one dim line saying why. Usables hand over "E: verb (detail)" or a plain reason.
 func show_prompt(text: String) -> void:
 	var bar := get_tree().get_first_node_in_group("shovel_bar") as ShovelBar
 	if text == "" and bar and bar.want and not GameState.ui_open:
 		text = "E: Hold"   # 1.0: shovelling shows HOLD with the clearing bar when nothing usable is under the crosshair
-	if text == _prompt_text:
+	var key := "%s|%s" % [text, PixelHud.sizes()] if text != "" else ""
+	if key == _prompt_text:
 		return
-	_prompt_text = text
+	_prompt_text = key
 	if bar and _prompt.is_ancestor_of(bar):   # the bar goes home before the prompt is torn down
 		bar.reparent(bar.get_meta("home"), false)
 	for c in _prompt.get_children():
@@ -102,11 +89,10 @@ func show_prompt(text: String) -> void:
 		c.queue_free()
 	if text == "":
 		return
-	if not text.begins_with("E: "):   # `.prompt.dim`: Nunito 800 13.5, #E6D6C2
-		_prompt.offset_top = 24
-		var l := UiStyle.label(UiStyle.UI_800, 14, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-		l.text = text
-		_prompt.add_child(l)
+	var p := PixelUi.px()
+	_prompt.add_theme_constant_override("separation", 4 * p)
+	if not text.begins_with("E: "):
+		_prompt.add_child(PixelHud.text(text, Color("#E9DAC6"), true))
 		return
 	var verb := text.substr(3)
 	var sub := ""
@@ -116,72 +102,37 @@ func show_prompt(text: String) -> void:
 	if i >= 0 and verb.ends_with(")"):
 		sub = verb.substr(i).strip_edges().trim_prefix("(").trim_suffix(")")
 		verb = verb.substr(0, i)
-	_prompt.offset_top = 20
-	_prompt.add_theme_constant_override("separation", 9)
-	var ic := TextureRect.new()
-	ic.texture = load("res://assets/ui/mouse.svg")
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.custom_minimum_size = Vector2(18, 25)
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_prompt.add_child(ic)
-	var act := VBoxContainer.new()
-	act.add_theme_constant_override("separation", 2)
+	_prompt.add_child(PixelHud.picture("mouse"))
+	var act := PixelHud.column(1)
 	act.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var b := UiStyle.label(UiStyle.PIXEL, 12, UiStyle.CREAM, 0.06, HORIZONTAL_ALIGNMENT_LEFT)
-	b.text = verb.to_upper()
-	act.add_child(b)
+	act.add_child(PixelHud.text(verb.to_upper()))
 	if sub != "":
-		var sm := UiStyle.label(UiStyle.UI_700, 12, UiStyle.CREAM_2, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-		sm.text = sub
-		sm.modulate.a = 0.85
-		act.add_child(sm)
-	if text == "E: Hold" and bar:   # `.sprog`, margin-top 3 under the HOLD line
-		var gap := Control.new()
-		gap.custom_minimum_size.y = 1
-		act.add_child(gap)
+		act.add_child(PixelHud.text(sub, Color("#F3E3CC"), true))
+	if text == "E: Hold" and bar:
 		bar.reparent(act, false)
 	_prompt.add_child(act)
 
 
-## 1.0 coinFly's picture: "+n" and a coin at 46% down the screen, popping up and floating away (`.coinfly`: Silkscreen 18
-## in 2.0 gold with the house glow; 1.1s: in at .6 scale, 1.15 and up 14px at 20%, gone 70px up).
+## "+n" and a coin just above the middle of the screen, rising and fading, an art pixel at a time.
 ## Only the picture: the caller pays the coins.
 func coin_fly(n: int) -> void:
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 5)
-	var l := Label.new()
-	l.text = "+%d" % n
-	l.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 18))
-	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_color", UiStyle.GOLD)
-	UiStyle.glow(l)
-	row.add_child(l)
-	var ic := TextureRect.new()
-	ic.texture = load("res://assets/px/coin.png")
-	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.custom_minimum_size = Vector2(20, 20)
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(ic)
+	var p := PixelUi.px()
+	var row := PixelHud.row(2)
+	row.add_child(PixelHud.text("+%d" % n, PixelUi.GOLD_HI))
+	row.add_child(PixelHud.picture("coin"))
 	_parts.get_parent().add_child(row)
 	row.reset_size()
 	var vp := row.get_viewport_rect().size
-	var base := Vector2((vp.x - row.size.x) / 2.0, vp.y * 0.46)
-	row.pivot_offset = row.size / 2.0
-	row.position = base
-	row.scale = Vector2.ONE * 0.6
+	var y := roundf(vp.y * 0.46 / p)
+	row.position = Vector2(roundf((vp.x - row.size.x) / 2.0 / p), y) * p
 	row.modulate.a = 0.0
+	var rise := func(t: float): row.position.y = (y - roundf(t)) * p
 	var tw := row.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(row, "modulate:a", 1.0, 0.22).set_ease(Tween.EASE_OUT)
-	tw.tween_property(row, "scale", Vector2.ONE * 1.15, 0.22).set_ease(Tween.EASE_OUT)
-	tw.tween_property(row, "position:y", base.y - 14.0, 0.22).set_ease(Tween.EASE_OUT)
-	tw.chain().set_parallel(true)
-	tw.tween_property(row, "modulate:a", 0.0, 0.88).set_ease(Tween.EASE_OUT)
-	tw.tween_property(row, "scale", Vector2.ONE, 0.88).set_ease(Tween.EASE_OUT)
-	tw.tween_property(row, "position:y", base.y - 70.0, 0.88).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_callback(row.queue_free)
+	tw.tween_property(row, "modulate:a", 1.0, 0.2)
+	tw.parallel().tween_method(rise, 0.0, 14.0, 0.2).set_ease(Tween.EASE_OUT)
+	tw.tween_property(row, "modulate:a", 0.0, 0.9).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_method(rise, 14.0, 40.0, 0.9).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(row.queue_free)
 
 
 ## A short line at the top (1.0's toast, until the notebook takes them).
@@ -198,6 +149,12 @@ func _process(dt: float) -> void:
 	_prompt.visible = not GameState.ui_open   # the E prompt does not show through a menu's wash
 	if _note_t <= 0.0:
 		_note.text = ""
+	var p := PixelUi.px()
+	var vp := get_viewport().get_visible_rect().size
+	_prompt.reset_size()
+	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y / 2.0 / p) + 12) * p
+	_note.reset_size()
+	_note.position = Vector2(roundf((vp.x - _note.size.x) / 2.0 / p), 34) * p
 	_parts.modulate.a = move_toward(_parts.modulate.a, 0.0 if ui_off or drive_fp else 1.0, dt / 0.35)   # `.hud` fades over .35s
 	var k := dt / 0.35
 	for c in _foot:

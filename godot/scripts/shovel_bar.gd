@@ -1,11 +1,8 @@
 class_name ShovelBar
 extends HBoxContainer
-## 1.0's `.hud .prompt .sprog`: the row under "HOLD" in the shovel prompt (the HUD puts it there, `hud.gd show_prompt`).
-## porch_snow.gd sets `want`, `area` and `frac` every frame and calls `bump` when a bite clears ground or a quarter falls.
-## CSS: gap 6, margin-top 3; `.track` 62x4, radius 3, rgba(30,20,16,.55), ring 1px rgba(255,236,210,.18); `i` gradient
-## #F3D9B8 -> #FFF6E8 with a soft glow, width eased .45s cubic-bezier(.2,.8,.3,1); `.full` (95%+) #FFD27A -> #FFE9A8;
-## `em` Silkscreen 9, #F3D9B8 at .8; `.gain` Silkscreen 9 #FFE3A0, min-width 2.5em. A bump: the track jumps to 1.9x tall
-## with a glow (sbump .42s ease-out) and the gain rises in and fades (sgain .9s).
+## The row under "HOLD" in the shovel prompt (the HUD puts it there, `hud.gd show_prompt`): a pixel bar, how much is
+## clear, and the last bite's gain floating up. porch_snow.gd sets `want`, `area` and `frac` every frame and calls `bump`
+## when a bite clears ground or a quarter falls; the bar swells a pixel then.
 
 const NAME := {"porch": "Porch", "path": "Path"}   ## 1.0 AREA_NAME
 
@@ -20,24 +17,33 @@ var _w0 := -10.0
 var _bump_t := -10.0
 var _t := 0.0
 var _track: Control
-var _em: Label
-var _gain: Label
+var _em: PixelHud.Words
+var _gain: PixelHud.Words
+var _k := Vector2i.ZERO
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("separation", 6)
+	_build()
+
+
+func _build() -> void:
+	_k = PixelHud.sizes()
+	var p := PixelUi.px()
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	add_theme_constant_override("separation", 3 * p)
 	_track = Control.new()
-	_track.custom_minimum_size = Vector2(62, 4)
+	_track.custom_minimum_size = Vector2(44, 8) * p
 	_track.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_track.draw.connect(_draw_track)
 	add_child(_track)
-	_em = UiStyle.label(UiStyle.PIXEL, 9, UiStyle.CREAM_2, 0.06, HORIZONTAL_ALIGNMENT_LEFT)
-	_em.modulate.a = 0.8
+	_em = PixelHud.text("")
 	add_child(_em)
-	_gain = UiStyle.label(UiStyle.PIXEL, 9, UiStyle.GOLD_PALE, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	_gain.custom_minimum_size.x = 23   # min-width 2.5em
+	_gain = PixelHud.text("", PixelUi.GOLD_HI)
+	_gain.custom_minimum_size.x = 20 * p
 	_gain.modulate.a = 0.0
 	add_child(_gain)
 
@@ -85,6 +91,8 @@ static func _bezier(x: float) -> float:   # cubic-bezier(.2,.8,.3,1): solve for 
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _k != PixelHud.sizes():
+		_build()
 	var age := _t - _bump_t
 	var pct := roundi(clampf(frac, 0.0, 1.0) * 100.0)
 	_em.text = word if word != "" and age < 1.4 else "%s %d%% clear" % [NAME.get(area, area.capitalize()), pct]
@@ -101,57 +109,13 @@ func _process(dt: float) -> void:
 		a = 1.0 - (k - 0.7) / 0.3
 		y = -5.0 * (k - 0.7) / 0.3
 	_gain.modulate.a = a
-	_gain.position.y = y + (size.y - _gain.size.y) / 2.0
+	_gain.position.y = roundf(y) * PixelUi.px() + (size.y - _gain.size.y) / 2.0
 	if is_visible_in_tree():
 		_track.queue_redraw()
 
 
 func _draw_track() -> void:
-	var sz := _track.size
-	var age := _t - _bump_t
-	var b := clampf(age / 0.42, 0.0, 1.0)
-	var e := 1.0 - (1.0 - b) * (1.0 - b)          # ease-out
-	var sy := lerpf(1.9, 1.0, e)                    # sbump: scaleY 1.9 -> 1
-	var h := sz.y * sy
-	var r := Rect2(0, (sz.y - h) / 2.0, sz.x, h)
-	var glow := 1.0 - e                             # the bump's ring brightens and glows, then settles
-	for i in range(4, 0, -1):                       # box-shadow 0 1px 4px rgba(20,10,6,.5), and the bump's 0 0 10px warm glow
-		var sh := StyleBoxFlat.new()
-		sh.bg_color = Color(0.08, 0.04, 0.02, 0.5 * 0.18 * (5 - i) / 4.0)
-		sh.set_corner_radius_all(3 + i)
-		sh.draw(_track.get_canvas_item(), r.grow(i).grow_side(SIDE_BOTTOM, 1))
-		if glow > 0.0:
-			var gl := StyleBoxFlat.new()
-			gl.bg_color = Color(1, 0.88, 0.67, 0.75 * glow * 0.22 * (5 - i) / 4.0)
-			gl.set_corner_radius_all(3 + i * 2)
-			gl.draw(_track.get_canvas_item(), r.grow(i * 2.5))
+	var p := PixelUi.px()
+	var swell := p if _t - _bump_t < 0.2 else 0
 	var full := roundi(clampf(frac, 0.0, 1.0) * 100.0) >= 95
-	draw_bar(_track, r, clampf(_width(), 0.0, 1.0), Color("#FFD27A") if full else UiStyle.CREAM_2, Color("#FFE9A8") if full else UiStyle.CREAM, glow)
-
-
-## The track and its glowing gradient fill, shared with the guest card's patience bars (hud_guest_card.gd).
-static func draw_bar(ctl: Control, r: Rect2, f: float, c0: Color, c1: Color, glow := 0.0) -> void:
-	var ring := StyleBoxFlat.new()                  # 0 0 0 1px rgba(255,236,210,.18), .5 at the bump
-	ring.bg_color = Color(1, 0.925, 0.82, lerpf(0.18, 0.5, glow))
-	ring.set_corner_radius_all(4)
-	ring.draw(ctl.get_canvas_item(), r.grow(1))
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.118, 0.078, 0.063, 0.55)
-	bg.set_corner_radius_all(3)
-	bg.draw(ctl.get_canvas_item(), r)
-	var w := f * r.size.x
-	if w < 0.5:
-		return
-	var fr := Rect2(r.position, Vector2(w, r.size.y))
-	for i in range(3, 0, -1):                       # box-shadow 0 0 6px, in the fill's own colour
-		var gs := StyleBoxFlat.new()
-		gs.bg_color = Color(c1, 0.6 * 0.2 * (4 - i) / 3.0)
-		gs.set_corner_radius_all(3 + i)
-		gs.draw(ctl.get_canvas_item(), fr.grow(i * 2))
-	var rad := minf(2.0, fr.size.y / 2.0)           # radius 3 on a 4px bar: round ends
-	var steps := maxi(1, int(w))                    # linear-gradient(90deg, c0, c1) across the bar's own width, a pixel at a time
-	for i in steps:
-		var x0 := fr.position.x + w * i / steps
-		var x1 := fr.position.x + w * (i + 1) / steps
-		var inset := rad * (1.0 - clampf(minf(x0 - fr.position.x, fr.end.x - x1) / rad, 0.0, 1.0))   # taper toward the ends
-		ctl.draw_rect(Rect2(x0, fr.position.y + inset * 0.5, x1 - x0 + 0.3, fr.size.y - inset), c0.lerp(c1, (i + 0.5) / steps))
+	PixelHud.bar(_track, Rect2(0, p - swell, _track.size.x, 5 * p + 2 * swell), clampf(_width(), 0.0, 1.0), Color("#FFD074") if full else Color("#EFE0C4"))
