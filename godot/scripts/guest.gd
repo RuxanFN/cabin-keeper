@@ -1726,15 +1726,15 @@ func _quilt_fit() -> Vector2:
 		b = _bulk[mi.mesh]
 	# the quilt was shaped round a body about 0.3 wide each side of its middle and 0.18 thick in front: past those it grows
 	# (capped, so a wide one still lies on its bed and off the wall)
-	return Vector2(clampf((b.x * scale.x + 0.03) / 0.33, 1.0, 1.35), clampf((b.y * scale.z + 0.03) / 0.21, 1.0, 1.8))
+	return Vector2(clampf((b.x * scale.x + 0.05) / 0.33, 1.0, 1.5), clampf((b.y * scale.z + 0.07) / 0.21, 1.0, 1.8))
 
 
 func _quilt(wall_neg_x: bool) -> void:
 	if blanket == null:
 		blanket = SleeperQuilt.make(mgr.guests.find(self) * 3 + 2, wall_neg_x)
 		mgr.add_child(blanket)
-	blanket.position = Vector3(bed_at[0], bed_at[1], bed_at[2])
 	var qf := _quilt_fit()
+	blanket.position = Vector3(bed_at[0], bed_at[1] - (qf.y - 1.0) * 0.22, bed_at[2])   # a taller quilt's hems stay down on the bed
 	blanket.scale = Vector3(qf.x, qf.y, 1.12)
 	blanket.visible = true
 
@@ -1940,8 +1940,8 @@ func _sleeping(dt: float, t: float) -> void:
 			legs[1].rotation.x += 0.14
 		if blanket:   # the blanket rides with the sleeper
 			blanket.rotation.z = -k * 0.12
-			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04, bed_at[2])
 			var qf := _quilt_fit()
+			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04 - (qf.y - 1.0) * 0.22, bed_at[2])
 			blanket.scale = Vector3((1 + side * 0.2) * qf.x, (1 + side * 0.45) * qf.y, 1.12)
 	else:
 		head.rotation.x = lerpf(head.rotation.x, (0.35 + sin(t * 0.5 + seat) * 0.04) * dk, 1.0 - pow(0.1, dt))   # nod and slump to one side

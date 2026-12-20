@@ -225,11 +225,11 @@ func _arm_only(w: Dictionary, p: Vector3, A: Array, idx: Dictionary, neck_y: flo
 		if a.a < 0 or a.el < 0:
 			continue
 		var share: float = w.get(a.a, 0.0) + w.get(a.el, 0.0)
-		if a.ra > 0.0 and share < 0.5:   # the sleeve's outer shoulder left on the torso: with the arm down it stood out as a fin
+		if a.ra > 0.0 and share < 0.5:   # the armpit's cloth left on the torso: the arm brought down swung into it and it stood out as a fin
 			var su := _seg(p, a.s, a.e)
 			var outside := absf(p.x) - absf(a.s.x)
-			if su.y > 0.02 and su.y < 0.45 and outside > 0.0:
-				var take := (1.0 - smoothstep(a.ra * 0.9, a.ra * 1.2, su.x)) * smoothstep(0.0, a.ra * 0.4, outside)
+			if su.y < 0.9 and outside > 0.0 and p.y < a.s.y and su.x < a.ra:   # under the arm and inside the sleeve's radius
+				var take := (1.0 - smoothstep(a.ra * 0.75, a.ra, su.x)) * smoothstep(0.0, 0.025, outside)
 				var tor: float = w.get(idx.Torso, 0.0)
 				var add := minf(tor, take - share)
 				if add > 0.002:

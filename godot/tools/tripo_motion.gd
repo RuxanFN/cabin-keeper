@@ -321,14 +321,23 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 			g.stand_still()
 			var y: float = [-0.6, -0.3, 0.0, 0.3, 0.6, 0.0][mini(5, int(u * 6.0))]
 			g.head.rotation = Vector3(0.25 if u > 0.83 else 0.0, y, 0)
-		"lie":
-			g.stand_still()
-			g.position = Vector3(0, 0.45, 0.6)
-			var k := 0.24 * (u * 2.0 - 1.0)
-			g.rotation = Vector3(-PI / 2.0, k, 0)
-			var side := absf(k)
-			g.head.rotation = Vector3(0, 0.45 * signf(k if k != 0.0 else 1.0) * (0.4 + side), 0)
-			g.legs[0].rotation.x = -side * 0.18
-			g.legs[1].rotation.x = -side * 0.12
-			g.knees[0].rotation.x = side * 0.3
-			g.knees[1].rotation.x = side * 0.22
+		"lie":   # the game's own sleeper, under its own quilt (TM_NOQUILT: without it, to see the body)
+			if not g.lying:
+				g.stand_still()
+				g._lie_common()
+				g.state = "asleep"   # as in the game: its own _process then runs _sleeping alone, no awake gestures
+				g.position = Vector3(0, 0.43 + 0.16 * g.scale.z - g._sink_in(), 0.6)
+				g.bed_at = [0.0, 0.0, -0.09]
+				if OS.get_environment("TM_NOQUILT") == "":
+					for n in g.get_parent().get_children():   # the last sleeper's quilt
+						if n.has_meta("tm_quilt"):
+							n.queue_free()
+					g.blanket = SleeperQuilt.make(2, true)
+					g.blanket.set_meta("tm_quilt", true)
+					g.add_sibling(g.blanket)
+					g.blanket.position = Vector3(0, 0, -0.09)
+					var qf: Vector2 = g._quilt_fit()
+					g.blanket.scale = Vector3(qf.x, qf.y, 1.12)
+			g.pose = 0.24 * (1.0 if u > 0.5 else -1.0) if u > 0.2 else 0.0
+			g.toss_t = 99.0
+			g._sleeping(dt, t)

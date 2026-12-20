@@ -328,6 +328,7 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
 - **Leg lengths:** a Tripo model's hips sit at 0.51-0.60 m, not people.gltf's 0.64, so Guest reads `hip_y`, `thigh` and `shin`
   from the rig in `build` (people.gltf keeps 0.64 / 0.3 / 0.33). `pose_sit_blend`, `hip_lean`, `stride` and `leg_ik` use them;
   with the old constants standing up from a seat lifted a Tripo body's legs 4-13 cm.
+- **Tripo sleepers and armpits:** in bed a Tripo guest's hands lie by the hips (`clear_hands` and the elbow swivel are skipped while lying, as they pushed the mitten up through the quilt), the legs sink a little, and the body lies 5 cm into the mattress (`_sink_in`). The quilt grows to each body (`_quilt_fit`: trunk width and front depth at rest, up to 1.5 across and 1.8 up) and is lowered to match, so packs, bellies, a creel or a bag stay under it. `TripoSkin._arm_only` gives the cloth under the arm, inside the sleeve's radius, to the arm: stage3 left it on the torso and a lowered arm left it standing out as fins (Hilde's shirt). `tools/tripo_motion.gd`'s lie clip uses the game's own sleeper and quilt.
 - **Arm weights stay on the arm (2026-12-15):** stage3 gives no arm weight to anything well below the arm's band (`below`, 0.12 H)
   or in front of or behind it (`depth`), so the elf's curled shoe tips, the knight's cape, the mailman's satchel and the
   hockey stick no longer swing (and spike) with the arms. Elf, knight, mailman, hockey and hiker (`splay` -0.3, his arms
