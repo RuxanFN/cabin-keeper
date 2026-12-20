@@ -7,7 +7,7 @@ extends Node
 var MIGRATIONS: Array[Callable] = []
 
 const SETTINGS_DEF := {"music": 0.55, "amb": 0.8, "sfx": 0.8, "sens": 1.0, "fov": 68.0, "bob": 1.0, "snow": 1.0, "hudOff": false, "gfx": 2,
-	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1}   ## 2.0 extras: brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot
+	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "text": 0}   ## 2.0 extras: brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index)
 const SLOTS := 3
 const TITLE_SCENE := "res://scenes/title.tscn"
 const NIGHT_LEN := 360.0   ## seconds from 8 PM to 5 AM (NightClock.NIGHT_HOURS)

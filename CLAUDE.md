@@ -14,7 +14,7 @@ A cozy first-person winter-inn game in Godot 4.7.2 (`godot/`), aimed at Steam. T
 - **Install:** `winget install GodotEngine.GodotEngine --version 4.7.2` (exactly 4.7.2, never newer). Then `node godot/tools/sync_assets.mjs` and `godot_console --path godot --headless --import` once.
 - **Checks: two per change, never four (Kevin, 2026-12-06):** the one for the scene the change touches (`--inn --check`, `--road --check` or `--title --check`) and one more that covers what it could break (`-- --check` if nothing else fits). Extend the harness for every feature.
 - **After changes,** launch the game (`godot --path godot`, or `-- --road`, `-- --inn`) so the player can test it.
-- **UI:** use `godot/ui/ui_style.gd` (`UiStyle`). Body text is Nunito 800; Silkscreen only for titles, names, keys and hints.
+- **UI: wood and paper (Kevin, 2026-12-20):** hand-drawn pixel art to match the logo: cream paper panels framed in snowy logs, nailed plank buttons, headings on a signboard, a HUD that floats over the scene. Quality over quantity: it ships on Steam. Use `godot/ui/pixel_ui.gd` (`PixelUi`) and the art in `godot/tools/bake_ui_art.py`; no `StyleBoxFlat`, gradients or smooth icons in new UI. Silkscreen for titles, names, buttons, keys and numbers; Nunito for sentences. The menus are done; the HUD and the other panels still have the old look (`godot/ui/ui_style.gd`, `UiStyle`) until their PRs. Design: `docs/superpowers/specs/2026-12-20-pixel-ui-design.md`.
 - **Models:** Sonnet for routine work; Opus for design docs, cross-scene bugs, Steam and performance. One model per session; fresh session after each PR.
 - **Rebuilding models:** `blender.exe -b --factory-startup --python <script> -- <out dir>` (scriptable Blender 5.3). Kevin's copy: `C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe` (always; not the old portable copy). For the `.json` models, then run `node blender/glb_to_json.js` in `cabin-keeper/`.
 
@@ -37,6 +37,6 @@ Two people build this game, each with their own Claude. The shared copy is the p
 - Tests must not touch the real save (`--qa*` and `*shots` runs use a scratch save). Mute audio in tests.
 - After every feature, hunt for clipping and floating objects with close-up screenshots, and fix them before shipping.
 - Send screenshot previews of visual changes.
-- Keep everything cozy, low-poly and indie, and keep the UI consistent: cream pixel-font text with a soft dark glow, floating over the scene.
+- Keep everything cozy, low-poly and indie, and keep the UI consistent: the wood-and-paper pixel art above.
 - Model new props properly in Blender. No placeholder shapes or flat PNG-looking decals.
 - Order work as bugs first, then clarity, then polish.

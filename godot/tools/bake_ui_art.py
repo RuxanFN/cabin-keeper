@@ -1,0 +1,247 @@
+"""The 2.0 UI's hand-placed pixel art (wood, paper, snow) as PNGs in assets/ui/pixel/, one file per box, one pixel per art pixel.
+ui/pixel_ui.gd cuts them into nine-patches and scales them up. Every mark is placed by hand below: nothing is random.
+The PNGs can also be edited directly in a pixel editor (then don't re-run this). Run from godot/: python tools/bake_ui_art.py (Pillow)"""
+from PIL import Image
+
+PAL = {
+    "#": "#2E1E1A",   # the logo's outline
+    "x": "#46291D", "l": "#5E3A27", "m": "#744A31", "w": "#8A5A3C", "h": "#A87650", "H": "#C4926A",   # bark and plank, dark to light
+    "X": "#5E3622", "L": "#7A4A2E", "M": "#8C5233", "W": "#A4633C", "i": "#DDA468", "I": "#F3C88C",   # the same wood with the light on it
+    "d": "#A8703F", "c": "#D9A871", "C": "#EFCB98",                                                # cut end grain
+    "s": "#F7FBFF", "t": "#DCE7F3", "b": "#B9CBE0",                                                # snow
+    "p": "#FAECD0", "q": "#F3E0BC", "r": "#E8D0A8", "y": "#FFF8E6", "k": "#C9A97E",                  # paper
+    "n": "#4B3A35", "N": "#B5A39A",                                                                # iron
+    "g": "#FFC983", "G": "#FFE7A8", "o": "#D9963F", "O": "#B86E2C", "v": "#C3A68A", "V": "#D2B99F", "u": "#AD8F74", "U": "#8F725B",
+    "f": "#C8423A", "F": "#E8705E", "e": "#3E6B3A", "E": "#5E8F4A"}
+PAL = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for k, v in PAL.items()}
+PAL["~"] = (18, 10, 8, 140)   # the logo's drop shadow
+LIT = dict(zip("xlmwhH", "XLMWiI"))
+OFF = dict(zip("#xlmwhHnN", "UuuvvVVUV"))
+
+class Art:
+    def __init__(s, w, h): s.im = Image.new("RGBA", (w, h)); s.w, s.h = w, h
+    def put(s, x, y, k):
+        if k not in ". " and 0 <= x < s.w and 0 <= y < s.h: s.im.putpixel((x, y), PAL[k])
+    def rect(s, x, y, w, h, k):
+        for j in range(y, y + h):
+            for i in range(x, x + w): s.put(i, j, k)
+        return s
+    def map(s, x, y, rows):
+        for j, row in enumerate(rows):
+            for i, k in enumerate(row): s.put(x + i, y + j, k)
+        return s
+    def marks(s, x, y, items):   # (dx, dy, run of keys)
+        for dx, dy, run in items: s.map(x + dx, y + dy, [run])
+        return s
+    def wrapmarks(s, x, y, n, shift, items):   # the same, moved along and carried round a repeat of `n`
+        for dx, dy, run in items:
+            for i, k in enumerate(run): s.put(x + (dx + i + shift) % n, y + dy, k)
+        return s
+    def vmarks(s, x, y, items):
+        for dx, dy, run in items: s.map(x + dx, y + dy, list(run))
+        return s
+    def recolour(s, m):
+        a = Art(s.w, s.h); back = {PAL[k]: k for k in PAL}
+        for j in range(s.h):
+            for i in range(s.w):
+                q = s.im.getpixel((i, j))
+                if q[3]: a.put(i, j, m.get(back[q], back[q]))
+        return a
+    def save(s, name): s.im.save(f"assets/ui/pixel/{name}.png")
+
+def snow(a, x, y, heights, droop):
+    """Snow lying on row `y`: `heights` is how high it stands per column, `droop` how far it hangs over the edge. Outlined above,
+    blue in the hollows and along the hanging edge."""
+    H = [int(c) for c in heights]; D = [int(c) for c in droop]
+    for i in range(len(H)):
+        l, r = H[i - 1] if i else H[i], H[i + 1] if i + 1 < len(H) else H[i]
+        for k in range(-D[i] + 1, H[i] + 1): a.put(x + i, y - k + 1, "s")
+        if H[i] > 1: a.put(x + i, y + 1 - 1, "t")
+        if D[i] > 1 or H[i] <= 1: a.put(x + i, y + D[i], "b" if D[i] > 1 else "t")
+        if H[i] < l or (H[i] < r and H[i] > 1): a.put(x + i, y - H[i] + 1, "t")   # a step down sits in shade
+        a.put(x + i, y - H[i], "#")
+
+# ---- the log frame ---------------------------------------------------------------------------------
+END = ["....#####....",
+       "..##hhhhw##..",
+       ".#hwCCCCcwl#.",
+       ".#wCCddddcl#.",
+       "#hCCdccccdcl#",
+       "#hCdccddccdl#",
+       "#hCdcdxldcdl#",
+       "#wCdccdxccdl#",
+       "#wCcdcccxdcl#",
+       ".#wccddddxl#.",
+       ".#lwcccccll#.",
+       "..##lllll##..",
+       "....#####...."]
+TW, TH = 96, 64          # how much log is drawn before it repeats
+LT, RB = 14, 15
+
+def hlog(a, x, y, w, marks):
+    for j, k in enumerate("#hwwwwml#"): a.rect(x - 4, y + j, w + 8, 1, k)   # a little longer than its gap: the round ends sit on it
+    a.marks(x, y, marks)
+
+def vlog(a, x, y, h, marks):
+    for i, k in enumerate("#hwwwwml#"): a.rect(x + i, y - 5, 1, h + 9, k)
+    a.vmarks(x, y, marks)
+
+def panel():
+    w, h, top = LT + TW + RB, 17 + TH + 14, 4
+    a = Art(w, h); R, B = w - 1 - 13, h - 1 - 13
+    a.rect(11, 14, w - 22, h - 26, "p")
+    a.rect(6, h - 3, w - 10, 1, "~"); a.rect(w - 3, 10, 1, h - 18, "~")
+    # top and bottom logs: long bark lines, two knots, worn highlights
+    hlog(a, 12, top + 2, w - 26, [(5, 3, "mmmmmmm"), (9, 5, "lmmmml"), (21, 2, "hhhhhhhhh"), (24, 4, "mmmmm"), (33, 6, "llllllll"), (38, 3, "lll"), (37, 4, "lxxxl"), (38, 5, "lll"), (43, 2, "hhhh"),
+        (45, 4, "mmmmmmmmm"), (51, 1, "HHHHHH"), (56, 5, "mmmm"), (63, 3, "mmmmmmmmmm"), (67, 2, "hhhhhh"), (71, 6, "lllll"), (78, 4, "ll"), (77, 5, "lxxl"), (84, 3, "mmmmm"), (88, 1, "HHHH"), (90, 5, "mmmmmm")])
+    hlog(a, 12, B + 2, w - 26, [(3, 2, "hhhhhh"), (7, 4, "mmmmmmmm"), (12, 1, "HHHHH"), (19, 5, "llmmm"), (26, 3, "mmmmmm"), (31, 6, "lllllll"), (40, 4, "mmmmm"), (44, 2, "hhhhhhhh"), (55, 3, "lll"), (54, 4, "lxxxl"), (55, 5, "lll"),
+        (61, 5, "mmmmmmm"), (64, 1, "HHHH"), (70, 3, "mmmmmmmm"), (76, 6, "lllll"), (83, 4, "mmmmmm"), (87, 2, "hhhhh"), (92, 5, "mmm")])
+    vlog(a, 2, 15, h - 29, [(3, 4, "mmmmmmm"), (5, 9, "mmmm"), (2, 14, "hhhhhh"), (4, 18, "lll"), (3, 17, "lxxxl"), (5, 18, "lll"), (1, 26, "HHHHH"), (5, 27, "mmmmmmm"), (3, 33, "mmmmm"), (6, 36, "lllll"), (2, 42, "hhhhh"), (4, 44, "mmmmmmmm"), (3, 55, "mmmm"), (5, 58, "mmmmm")])
+    vlog(a, R + 2, 15, h - 29, [(4, 3, "mmmmm"), (2, 8, "hhhhhhh"), (5, 13, "mmmmmm"), (3, 21, "mmmmmmm"), (1, 30, "HHHH"), (6, 24, "lllll"), (3, 38, "lll"), (4, 37, "lxxxl"), (5, 38, "lll"), (2, 46, "hhhh"), (4, 48, "mmmmmmm"), (6, 52, "llll"), (3, 58, "mmmmm")])
+    # paper: the logs' shade along the top and left, a lighter foot
+    a.rect(11, top + 11, w - 23, 1, "r"); a.rect(11, top + 12, w - 23, 1, "q"); a.rect(11, top + 11, 1, B - top - 9, "r"); a.rect(12, top + 13, 1, B - top - 12, "q")
+    a.rect(12, B + 1, w - 24, 1, "q")
+    for cx, cy in ((0, top), (R, top), (0, B), (R, B)): a.map(cx, cy, END)
+    a.map(LT - 2, top + 11, ["rrr", "rq"]).map(R - 1, top + 11, ["rrr", ".qr"])
+    # snow: drifts on the top log, a cap on each log end
+    drift = "222333344443333222211112222333322221111122233334444444333322221112222222333332222111122223333222"
+    hang  = "111122221111111122111111111233211111111111112211111111111222111111111112332111111111112211111111"
+    snow(a, LT, top + 3, drift, hang)
+    snow(a, 2, top + 2, "012333332", "011222110"[:9]); snow(a, 11, top + 3, "222", "111")
+    snow(a, R + 2, top + 2, "233333210", "112222110"); snow(a, R - 1, top + 3, "222", "111")
+    return a
+
+# ---- planks ------------------------------------------------------------------------------------------
+PW = 64   # plank drawn before it repeats, between two 8-pixel ends with a nail in each
+
+def plank(top, snowy, down=False, rows=17, nails=True, shift=0):
+    w, h = 8 + PW + 9, top + rows + 1
+    a = Art(w, h); y = top + (1 if down else 0); bw = w - 1
+    if not down: a.rect(2, y + rows, bw - 1, 1, "~"); a.rect(bw, y + 2, 1, rows - 1, "~"); a.put(bw - 1, y + rows - 1, "~")   # and behind the rounded corner
+    a.rect(1, y, bw - 2, rows, "#"); a.rect(0, y + 1, bw, rows - 2, "#")
+    a.rect(1, y + 1, bw - 2, rows - 2, "w"); a.rect(1, y + 1, bw - 2, 1, "h"); a.rect(1, y + rows - 2, bw - 2, 1, "l"); a.rect(bw - 2, y + 2, 1, rows - 4, "m")
+    a.put(1, y + 1, "H"); a.rect(1, y + 2, 1, rows - 5, "h")
+    if rows > 10:
+        # the grain runs along the top and the foot of the board: the rows between are the letters', and a dark mark there reads as a stray dot
+        f = rows - 4
+        a.wrapmarks(8, y, PW, shift, [(2, 3, "mmmmmmm"), (6, 2, "mmm"), (15, 3, "hhhhhh"), (24, 2, "mmmm"), (28, 3, "mmmmmmmm"), (41, 3, "mmmm"), (48, 2, "hhh"), (49, 3, "mmmmm"), (57, 3, "hhhhh"),
+            (0, f, "mmmmmmmm"), (5, f + 1, "llll"), (12, f + 1, "mmmmm"), (19, f, "hhhhhh"), (28, f + 1, "mmmmmm"), (36, f, "mll"), (35, f + 1, "mlxlm"), (43, f, "hhhhhhh"), (50, f + 1, "mmmmmmm"), (59, f, "mmmm")])
+        a.marks(1, y, [(1, f - 1, "mmm"), (2, 3, "mm")]).marks(bw - 8, y, [(1, 3, "mmm"), (2, f, "mmmm")])
+        if nails:
+            for nx in (4, bw - 6): a.map(nx, y + rows // 2 - 1, ["Nn", "nn"])
+    else:
+        a.marks(4, y, [(3, 3, "mmmmm"), (14, 5, "mmmmmm"), (27, 3, "hhhhh"), (36, 5, "mmmm"), (47, 3, "mmmmmm"), (58, 5, "mmmm")])
+    if snowy:
+        snow(a, 1, y + 1, "1222222333332222111112222333333222211111222233322221111222333322221111222333222"[:bw - 2], "0111111122111111111111111223211111111111122111111111111111222111111111111211110"[:bw - 2])
+    return a
+
+def states(name, top, snowy, rows=17, nails=True, shift=0):
+    n = plank(top, snowy, False, rows, nails, shift)
+    n.save(name); n.recolour(LIT).save(name + "_lit"); plank(top, snowy, True, rows, nails, shift).recolour(LIT).save(name + "_down")
+    plank(top, False, False, rows, nails, shift).recolour(OFF).save(name + "_off")
+
+# ---- the title's signpost ------------------------------------------------------------------------------
+def arrow(n, down=False):
+    """A board cut to a point, 15 rows under 4 of snow. `n` moves the grain and the snow along, so no two neighbours match."""
+    w, top, rows = 8 + PW + 16, 4, 15
+    a = Art(w, top + rows + 1); y = top; bw = w - 8
+    reach = lambda j: bw + min(j, rows - 1 - j)   # where row j ends
+    if not down:
+        for j in range(2, rows): a.put(reach(j), y + j + 1, "~"); a.put(reach(j) - 1, y + j + 1, "~")
+        a.rect(2, y + rows, bw - 1, 1, "~")
+    for j in range(rows):
+        edge = j in (0, rows - 1); a.rect(1 if edge else 0, y + j, reach(j) - (1 if edge else 0), 1, "#")
+        if not edge: a.rect(1, y + j, reach(j) - 2, 1, "h" if j == 1 else "l" if j == rows - 2 else "w")
+    a.put(1, y + 1, "H"); a.rect(1, y + 2, 1, rows - 5, "h")
+    a.wrapmarks(8, y, PW, n * 23, [(2, 3, "mmmmmmm"), (15, 3, "hhhh"), (28, 3, "mmmmmmmm"), (44, 3, "mmmm"), (55, 3, "hhhhh"), (0, 11, "mmmmmm"), (12, 12, "mmmmm"), (20, 11, "hhhhhh"), (33, 12, "mmmmmm"), (43, 11, "hhhh"), (52, 12, "mmmmmmm")])
+    a.marks(bw - 8, y, [(2, 4, "mmmm"), (4, 10, "mmmm")]); a.map(4, y + 6, ["Nn", "nn"])
+    drift, hang = "1222233332222111112222333332222111122223333222211112233322221111", "1111111111111111111111111111111111111111111111111111111111111111"
+    k = n * 19; D, G = drift[k:] + drift[:k], hang[k:] + hang[:k]
+    snow(a, 1, y + 1, "1222223" + D + "2222211", "0122111" + G + "1111110")
+    return a
+
+def post():
+    a = Art(10, 60); a.rect(0, 3, 10, 57, "#")
+    for i, k in enumerate("hhwwwwml"): a.rect(1 + i, 4, 1, 56, k)
+    a.vmarks(1, 0, [(2, 9, "mmmmm"), (4, 14, "hhhh"), (5, 20, "mmmmmmm"), (2, 26, "lll"), (3, 25, "lxxxl"), (4, 26, "lll"), (1, 34, "HHHH"), (5, 38, "mmmmm"), (3, 43, "mmmmmm"), (2, 52, "mmmm")])
+    snow(a, 0, 3, "1233333321", "1112221111"); return a
+
+def drift():
+    a = Art(28, 8); snow(a, 0, 6, "0011223344555544433222211100", "1" * 28)
+    for x in range(28): a.im.putpixel((x, 7), PAL["b"] if 2 < x < 25 else (0, 0, 0, 0))
+    return a
+
+# ---- small parts -------------------------------------------------------------------------------------
+def sign():
+    """The board a heading is lettered on, nailed over the top log."""
+    a = plank(4, True, False, 16)
+    for y in range(a.h): a.im.putpixel((a.w - 1, y), (0, 0, 0, 0))   # no shadow down its side: it would fall on the snow
+    return a
+
+def empty():
+    """What hangs in an empty save slot's frame: the inn in the snow, only pencilled in."""
+    a = Art(48, 27).rect(0, 0, 48, 27, "q")
+    a.rect(0, 21, 48, 6, "p").rect(6, 20, 13, 1, "p").rect(33, 20, 11, 1, "p")                             # snow
+    for x, y, n in ((6, 8, 5), (40, 6, 6), (12, 12, 3)):                                                   # pines
+        for j in range(n * 2): a.rect(x - j // 2 + (j % 4 == 3), y + j, 1 + 2 * (j // 2) - 2 * (j % 4 == 3), 1, "r")
+        a.rect(x, y + n * 2, 1, 2, "k")
+    for j in range(5): a.rect(20 - j, 9 + j, 11 + 2 * j, 1, "r")                                           # roof, walls, door, window
+    a.rect(15, 14, 21, 1, "k").rect(18, 15, 15, 6, "r").rect(18, 15, 1, 6, "k").rect(32, 15, 1, 6, "k").rect(18, 20, 15, 1, "k")
+    a.rect(27, 16, 3, 4, "k").rect(21, 16, 4, 3, "y").rect(21, 19, 4, 1, "k")
+    a.rect(28, 6, 3, 3, "k").rect(29, 3, 1, 2, "r").rect(30, 1, 2, 1, "r")                                 # chimney and smoke
+    return a
+
+def photo(): return Art(17, 17).map(0, 0, [
+    ".###############", "#hhhhhhhhhhhhhhw#", "#hwwwwwmmwwwwwml#", "#hw###########ml#", "#hw#rrrrrrrrr#ml#"] + ["#hw#ryyyyyyyy#ml#"] * 3 + ["#hm#ryyyyyyyy#ll#"] + ["#hw#ryyyyyyyy#ml#"] * 4 +
+    ["#hw###########ml#", "#wmmmmllmmmmmmll#", "#lllllllllllllll#", ".###############."]).map(16, 0, ["."])
+
+def card(on):
+    e, f, b = ("#", "g", "y") if on else ("k", "q", "q")
+    a = Art(24, 20)
+    a.rect(1, 0, 22, 20, e).rect(0, 1, 24, 18, e).rect(1, 1, 22, 18, f).rect(2, 2, 20, 16, b)
+    a.map(17, 0, [e * 2 + ".....", f + e * 2 + "....", b + e + "r" + e + "...", b + e + "rr" + e + "..", b + e + "rrr" + e + ".", b + e * 6, b * 5 + f + e])   # a folded corner
+    for x in range(19, 24):
+        for y in range(0, x - 18): a.im.putpixel((x, y), (0, 0, 0, 0))
+    return a
+
+KNOB = ["..#####..", ".#hhhhl#.", "#hCCCccl#", "#hCdddcl#", "#hCdxdcl#", "#hcdddcl#", "#wccccll#", ".#lllll#.", "..#####.."]   # a slice of a small log
+
+def groove(fill):
+    a = Art(12, 6)
+    a.rect(1, 0, 10, 6, "#").rect(0, 1, 12, 4, "#")
+    if fill: a.rect(1, 1, 10, 4, "o").rect(1, 1, 10, 1, "G").rect(1, 2, 10, 1, "g").rect(1, 4, 10, 1, "O")
+    else: a.rect(1, 1, 10, 4, "l").rect(1, 1, 10, 1, "x").rect(1, 4, 10, 1, "m")
+    return a
+
+def switch(on):
+    a = Art(25, 11)
+    a.rect(2, 0, 21, 11, "#").rect(1, 1, 23, 9, "#").rect(0, 2, 25, 7, "#")
+    a.rect(2, 1, 21, 9, "E" if on else "l").rect(1, 2, 23, 7, "E" if on else "l").rect(2, 1, 21, 1, "e" if on else "x").rect(1, 2, 1, 6, "e" if on else "x")
+    for x, y in ((2, 1), (1, 2), (2, 9), (1, 8), (22, 1), (23, 2), (22, 9), (23, 8)): a.put(x, y, "#")   # nothing peeps out round the knob
+    if on: a.map(5, 3, ["....y", "...yy", "y.yy.", "yyy..", ".y..."])   # a tick
+    return a
+
+HOLLY = [".##.....##.", "#EE##.##EE#", "#eEEE#EEEe#", "#eeEe#eEee#", ".#ee###ee#.", "..##FfFf##.", "...#ff#ff#.", "....##.##.."]
+
+def key(): return Art(11, 12).map(0, 0, [".#########.", "#yyyyyyyyy#"] + ["#yppppppp" + "r#"] * 6 + ["#rrrrrrrrr#", "#kkkkkkkkk#", "#kkkkkkkkk#", ".#########."])
+def slot(): return Art(7, 12).map(0, 0, ["..kkk.."] + ["..rqr.."] * 10 + ["..kkk.."])
+def grip(): return Art(7, 17).map(0, 0, [".#####.", "#HhhhwL"[:6] + "#"] + ["#hwwml#"] * 4 + ["#lllll#", "#hhhhw#", "#lllll#", "#hhhhw#", "#lllll#", "#hhhhw#"] + ["#hwwml#"] * 3 + ["#mlllx#", ".#####."])
+def fade():
+    """Paper closing over a scrolled list's edge, in steps one art pixel deep."""
+    a = Art(4, 9)
+    for y, k in enumerate((255, 235, 205, 170, 135, 100, 68, 40, 18)):
+        for x in range(4): a.im.putpixel((x, y), PAL["p"][:3] + (k,))
+    return a
+def tag(): return Art(7, 11).map(0, 0, [".#####.", "#EEEEE#"] + ["#EEEEe#"] * 7 + ["#eeeee#", ".#####."])
+def stitch(): return Art(8, 2).map(0, 0, ["kkkkk...", ".rrrrr.."])
+
+if __name__ == "__main__":
+    panel().save("panel")
+    states("plank", 0, False); states("plank_b", 0, False, shift=23); states("plank_c", 0, False, shift=45); states("plank_snow", 4, True); states("tab", 0, False, 15, False)
+    for n, k in enumerate("abc"):
+        arrow(n).save("arrow_" + k); arrow(n).recolour(LIT).save(f"arrow_{k}_lit"); arrow(n, True).recolour(LIT).save(f"arrow_{k}_down")
+    post().save("post"); drift().save("drift")
+    sign().save("sign"); photo().save("photo"); card(False).save("card"); card(True).save("card_lit")
+    Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
+    groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")
+    key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")

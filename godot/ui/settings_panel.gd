@@ -1,9 +1,8 @@
 class_name SettingsPanel
 extends VBoxContainer
-## 1.0's Settings view (`#tSettings`, `.tset`): one panel shared by the title and the pause menu, so both show exactly the same
-## thing. A `.gkick` "Settings", four tabs (Audio, Graphics, Controls, Keys), slider rows (`.trow`), toggles (`.ttoggle`), the key list
-## (`.tkeylist`), "Replay the tutorial" and Back with an Esc keycap. Every size is a multiple of `--u` (`UiStyle.u()`).
-## Values read and write `GameState.settings`, saved when the panel closes.
+## The settings, shared by the title and the pause menu: what goes inside the paper panel under "Settings" (ui/pixel_ui.gd). Four
+## tabs (Audio, Graphics, Controls, Keys), sliders with a log-slice knob, switches, the key list, "Replay tutorial" and Back.
+## Values read and write `GameState.settings`, saved when the panel closes. Text size is 2.0's own (`PixelUi.TEXT_SIZES`).
 
 signal back
 signal replay_tutorial
@@ -14,7 +13,7 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
 	"bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 }
-const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#full", "#vsync", "gfx", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]], ["keys", "Keys", []]]
+const TABS := [["audio", "Audio", ["music", "amb", "sfx"]], ["graphics", "Graphics", ["#text", "#full", "#vsync", "gfx", "fps", "bright", "fov", "bob", "snow", "#keeper"]], ["controls", "Controls", ["sens", "#invy"]], ["keys", "Keys", []]]
 const KEYS := [   ## the Keys tab: one column per group
 	["Moving", [["WASD", "walk"], ["Shift", "run"], ["Mouse", "look"], ["Space", "jump"], ["C", "crouch"]]],
 	["Hands", [["E", "use / click"], ["F", "eat or drink"], ["Q", "switch item"], ["X", "empty hands"], ["G", "drop"]]],
@@ -22,8 +21,6 @@ const KEYS := [   ## the Keys tab: one column per group
 
 var tab := "audio"
 var show_keeper := true   ## the Keeper row only exists on the title in 1.0's Graphics tab (it is there in both; the pause menu keeps it)
-var _u := 12.384
-var _tabs := {}
 var _panes := {}
 var _rows: Array = []   ## every pickable row, in order
 var _sel := -1
@@ -33,25 +30,22 @@ var _tab_btns := {}
 var _back_btn: MenuBtn
 var _scroll: ScrollContainer
 var _body: VBoxContainer
-var gm := false
+
+const LABEL_W := 82    ## art pixels: the rows' name, control and value columns
+const CTL_W := 112
+const OUT_W := 40
 
 
-func _init(in_game := false) -> void:
-	gm = in_game
-	_u = UiStyle.u()
-	add_theme_constant_override("separation", roundi(_u * 0.35))
-	alignment = BoxContainer.ALIGNMENT_BEGIN
+func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if gm:   # `.gkick.tsetk`: 1.0 hides it on the title
-		var k := UiStyle.gkick("Settings")
-		k.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		add_child(k)
-		_spacer(_u * 1.1)   # `.gkick` margin-bottom 1.1u (the flex gap adds .35u)
+	PixelUi.fit(self, Vector2.ZERO, 3)
 	_build_tabs()
 	_build_scroll()
 	for t in TABS:
 		_build_pane(t)
-	_back_btn = _make_back()
+	add_child(PixelUi.gap(3))
+	_back_btn = MenuBtn.quiet("Back")
+	_back_btn.pressed.connect(func(): back.emit())
 	add_child(_back_btn)
 	show_tab("audio")
 
@@ -61,108 +55,51 @@ func _build_scroll() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	UiStyle.amber_scroll(_scroll)
-	# the scroll clips the picked row's flame: the title hangs it left of the column, so rows line up with the tabs
-	var inset := 8 if gm else 26
-	var hang := MarginContainer.new()
-	hang.add_theme_constant_override("margin_left", 0 if gm else -inset)
-	hang.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
-	hang.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hang.add_child(_scroll)
-	add_child(hang)
-	var pad := MarginContainer.new()   # room for the picked row's flame, which the scroll would clip
-	pad.add_theme_constant_override("margin_left", inset)
-	pad.add_theme_constant_override("margin_right", 8)
-	pad.mouse_filter = Control.MOUSE_FILTER_PASS
-	_scroll.add_child(pad)
-	_body = VBoxContainer.new()
+	add_child(_scroll)
+	_body = PixelUi.fit(VBoxContainer.new(), Vector2(LABEL_W + CTL_W + OUT_W + 40, 0)) as VBoxContainer   # one width, whichever tab shows
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.mouse_filter = Control.MOUSE_FILTER_PASS
-	pad.add_child(_body)
+	_scroll.add_child(_body)
 
 
-## Caps the scroll at what the viewport has left under the logo and tabs and above Back.
+## Caps the scroll at what the window has left beside the tabs, Back and the panel's frame.
 func _process(_dt: float) -> void:
 	if not is_visible_in_tree():
 		return
-	var top := 0.0 if gm else global_position.y   # the pause column is centred, so it has no fixed top
-	var other := (_scroll.get_parent() as Control).position.y + _back_btn.size.y + get_theme_constant("separation") + (32.0 if gm else 8.0)
-	var h := minf((_scroll.get_child(0) as Control).get_combined_minimum_size().y, maxf(get_viewport_rect().size.y - top - other, 120.0))
-	_scroll.custom_minimum_size.y = floorf(h)
-
-
-func _spacer(h: float) -> void:
-	var s := Control.new()
-	s.custom_minimum_size = Vector2(0, h)
-	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(s)
+	var rest := get_combined_minimum_size().y - _scroll.custom_minimum_size.y + 70.0 * PixelUi.px()
+	var h := floorf(minf(_body.get_combined_minimum_size().y, maxf(get_viewport_rect().size.y - rest, 60.0 * PixelUi.px())))
+	if _scroll.custom_minimum_size.y != h:
+		_scroll.custom_minimum_size.y = h
 
 
 func _build_tabs() -> void:
-	var holder := VBoxContainer.new()   # `.ttabs`: the 1.5px rule runs under all three
-	holder.add_theme_constant_override("separation", 0)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
-	add_child(holder)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", roundi(_u * 2.4))
+	var row := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 2) as HBoxContainer
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(row)
-	var px := roundi(clampf(_u * 0.98, 11, 17))
+	add_child(row)
 	for t in TABS:
 		var b := Button.new()
-		b.flat = true
-		b.text = t[1].to_upper()
+		b.text = t[1]
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, px, 0.14))
-		b.add_theme_font_size_override("font_size", px)
-		for s in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-			var e := StyleBoxEmpty.new()
-			e.content_margin_top = 2
-			e.content_margin_bottom = _u * 0.85
-			b.add_theme_stylebox_override(s, e)
-		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-			b.add_theme_color_override(c, UiStyle.CREAM_DIM)
-		UiStyle.glow(b)
+		b.theme_type_variation = "PxTab"
 		b.pressed.connect(show_tab.bind(t[0]))
-		b.draw.connect(_draw_tab.bind(b, t[0]))
 		row.add_child(b)
 		_tab_btns[t[0]] = b
-	var line := Control.new()   # border-bottom 1.5px rgba(255,246,232,.16), then a 1px shadow
-	line.custom_minimum_size = Vector2(0, 2.5)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.draw.connect(func():
-		line.draw_rect(Rect2(0, 0, line.size.x, 1.5), Color(1, 0.965, 0.91, 0.16))
-		line.draw_rect(Rect2(0, 1.5, line.size.x, 1), Color(0.18, 0.118, 0.102, 0.4)))
-	holder.add_child(line)
-	holder.set_meta("line", line)
-	set_meta("tabs_holder", holder)
-	var gap := Control.new()   # `.ttabs` margin-bottom 1.5u
-	gap.custom_minimum_size = Vector2(0, _u * 1.5)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(gap)
-
-
-func _draw_tab(b: Button, name: String) -> void:
-	var on := name == tab
-	b.modulate.a = 1.0 if on else 0.58
-	b.add_theme_color_override("font_color", UiStyle.CREAM if on else UiStyle.CREAM_DIM)
-	if on:   # `::after`: 2px #FFC98A at bottom -2.5
-		b.draw_rect(Rect2(0, b.size.y + 0.5, b.size.x, 2), UiStyle.AMBER)
-		b.draw_rect(Rect2(0, b.size.y - 3.5, b.size.x, 10), Color(1, 0.67, 0.35, 0.05))
+	add_child(PixelUi.gap(1))
 
 
 func _build_pane(t: Array) -> void:
 	var pane := VBoxContainer.new()
-	pane.add_theme_constant_override("separation", roundi(_u * 0.35))
 	pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pane.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
-	pane.custom_minimum_size.x = minf(470.0, DisplayServer.window_get_size().x * 0.8)
+	PixelUi.fit(pane, Vector2.ZERO, 1)
 	_body.add_child(pane)
 	_panes[t[0]] = pane
 	if t[0] == "keys":
 		pane.add_child(_key_columns())
 	for key in t[2]:
 		match key:
+			"#text":
+				pane.add_child(_text_row())
 			"#full":
 				pane.add_child(_toggle_row("Fullscreen", func(): return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN, func(on):
 					DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)))
@@ -177,88 +114,83 @@ func _build_pane(t: Array) -> void:
 			_:
 				pane.add_child(_slider_row(key))
 	if t[0] == "controls":
+		pane.add_child(PixelUi.gap(5))
 		var rep := MenuBtn.quiet("Replay tutorial")
-		rep.gm = gm
-		rep.flush = not gm   # on the title the text lines up with the tabs, the flame hangs outside
-		rep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
 		rep.pressed.connect(func(): replay_tutorial.emit())
 		pane.add_child(rep)
 		_rows.append(rep)
 
 
-## The key list: three headed columns, keycaps one width, all in the pixel font.
+## The key list: three headed columns, keycaps one width.
 func _key_columns() -> Control:
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", roundi(_u * 2.4))
-	cols.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
+	var cols := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 12) as HBoxContainer
+	cols.alignment = BoxContainer.ALIGNMENT_CENTER
 	cols.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for group in KEYS:
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 6)
+		var col := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 3) as VBoxContainer
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cols.add_child(col)
-		var head := UiStyle.label(UiStyle.PIXEL, 11, UiStyle.AMBER, 0.2, HORIZONTAL_ALIGNMENT_LEFT)
-		head.text = group[0].to_upper()
-		col.add_child(head)
-		var rule := ColorRect.new()
-		rule.color = Color(UiStyle.AMBER, 0.35)
-		rule.custom_minimum_size.y = 2
-		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(rule)
-		var grid := GridContainer.new()
+		col.add_child(PixelUi.label(group[0], "PxHead"))
+		col.add_child(PixelUi.stitches(false, true))
+		var grid := PixelUi.fit(GridContainer.new(), Vector2.ZERO, 3) as GridContainer
 		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 10)
-		grid.add_theme_constant_override("v_separation", 4)
 		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(grid)
 		for k in group[1]:
-			var cap := UiStyle.kbd(k[0])
-			cap.custom_minimum_size.x = 54
-			grid.add_child(cap)
-			var l := UiStyle.label(UiStyle.PIXEL, 11, UiStyle.CREAM_DIM, 0.06, HORIZONTAL_ALIGNMENT_LEFT)
-			l.text = k[1].to_upper()
+			grid.add_child(PixelUi.fit(PixelUi.key(k[0]), Vector2(36, 0), -1, true))
+			var l := PixelUi.label(k[1], "PxBody")
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			grid.add_child(l)
 	return cols
 
 
-func _row_shell(label: String) -> HBoxContainer:
-	var r := HBoxContainer.new()
-	r.add_theme_constant_override("separation", 18)
+## A row: its name, its control in one column, its value (or nothing) in the last.
+func _row(label: String, ctl: Control, out: Label = null) -> Control:
+	var holder := MarginContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var r := PixelUi.fit(HBoxContainer.new(), Vector2(0, 16), 6) as HBoxContainer
 	r.mouse_filter = Control.MOUSE_FILTER_PASS
-	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var px := roundi(clampf(_u * 0.92, 11, 16))
-	var l := UiStyle.label(UiStyle.PIXEL, px, UiStyle.CREAM_DIM, 0.1, HORIZONTAL_ALIGNMENT_LEFT)
-	l.text = label.to_upper()
-	l.modulate.a = 0.78
-	l.custom_minimum_size.x = ceilf(8.6 * px)
-	r.add_child(l)
-	r.set_meta("label", l)
-	var pad := MarginContainer.new()   # padding .45u 0: the row is 35px tall at 1280x720
-	pad.add_theme_constant_override("margin_top", 0)
-	return r
+	holder.add_child(r)
+	r.add_child(PixelUi.gap(0))   # keeps the name off the strip's edge
+	r.add_child(PixelUi.fit(PixelUi.label(label, "PxText"), Vector2(LABEL_W, 0), -1, true))
+	var cell := PixelUi.fit(HBoxContainer.new(), Vector2(CTL_W, 0)) as HBoxContainer
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ctl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cell.add_child(ctl)
+	r.add_child(cell)
+	if out == null:
+		out = PixelUi.label("", "PxText")
+	r.add_child(PixelUi.fit(out, Vector2(OUT_W, 0), -1, true))
+	r.add_child(PixelUi.gap(0))   # keeps the value off the strip's edge
+	_hook_row(holder, ctl)
+	return holder
+
+
+## Text size: a button that steps through the sizes, every open menu following at once. (Not a slider: it would move under the mouse.)
+func _text_row() -> Control:
+	var b := BuyBtn.new()
+	var show := func(): b.text = PixelUi.TEXT_SIZES[int(GameState.settings.get("text", 0))]
+	show.call()
+	b.pressed.connect(func():
+		GameState.settings["text"] = (int(GameState.settings.get("text", 0)) + 1) % PixelUi.TEXT_SIZES.size()
+		show.call()
+		PixelUi.refresh()
+		settings_changed.emit("text"))
+	var row := _row("Text size", b)
+	PixelUi.fit(row.get_child(0), Vector2(0, 22), 6)   # room for the plank on the picked strip
+	return row
 
 
 func _slider_row(key: String) -> Control:
 	var def: Array = SLIDERS[key]
-	var holder := MarginContainer.new()
-	holder.add_theme_constant_override("margin_top", roundi(_u * 0.45))
-	holder.add_theme_constant_override("margin_bottom", roundi(_u * 0.45))
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var r := _row_shell(def[0])
-	holder.add_child(r)
 	var s := TSlider.new()
 	s.min_v = def[1]
 	s.max_v = def[2]
 	s.step = def[3]
-	s.custom_minimum_size = Vector2(250, 24)
-	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	PixelUi.fit(s, Vector2(CTL_W, 11))
 	s.value = float(GameState.settings.get(key, GameState.SETTINGS_DEF.get(key, 1.0)))
-	r.add_child(s)
-	var px := roundi(clampf(_u * 0.92, 11, 16))
-	var out := UiStyle.label(UiStyle.PIXEL, px, UiStyle.AMBER, 0.06, HORIZONTAL_ALIGNMENT_RIGHT)
-	out.custom_minimum_size.x = roundf(4.2 * px)
-	r.add_child(out)
+	var out := PixelUi.label("", "PxText", HORIZONTAL_ALIGNMENT_RIGHT)
 	_outputs[key] = out
 	_sliders[key] = s
 	s.changed.connect(func(v):
@@ -269,9 +201,9 @@ func _slider_row(key: String) -> Control:
 		elif key == "fps":
 			Quality.display()
 		settings_changed.emit(key))
-	_hook_row(holder, r, s)
+	var row := _row(def[0], s, out)
 	_paint(key)
-	return holder
+	return row
 
 
 signal settings_changed(key)
@@ -291,44 +223,21 @@ func _paint(key: String) -> void:
 
 
 func _toggle_row(label: String, getter: Callable, setter: Callable) -> Control:
-	var holder := MarginContainer.new()
-	holder.add_theme_constant_override("margin_top", roundi(_u * 0.45))
-	holder.add_theme_constant_override("margin_bottom", roundi(_u * 0.45))
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var r := _row_shell(label)
-	holder.add_child(r)
 	var t := TToggle.new()
 	t.on = getter.call()
 	t.toggled_to.connect(func(on): setter.call(on))
-	t.custom_minimum_size = Vector2(46, 24)
-	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var cell := Control.new()   # the toggle is `justify-self: start` in a 250px column
-	cell.custom_minimum_size = Vector2(250, 24)
-	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cell.add_child(t)
-	r.add_child(cell)
-	var px := roundi(clampf(_u * 0.92, 11, 16))
-	var sp := Control.new()
-	sp.custom_minimum_size = Vector2(roundf(4.2 * px), 0)
-	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.add_child(sp)
-	_hook_row(holder, r, t)
-	return holder
+	PixelUi.fit(t, Vector2(25, 11))
+	return _row(label, t)
 
 
-func _hook_row(holder: Control, r: HBoxContainer, ctl: Control) -> void:
+func _hook_row(holder: Control, ctl: Control) -> void:
 	holder.set_meta("ctl", ctl)
-	holder.set_meta("row", r)
 	_rows.append(holder)
 	ctl.focus_mode = Control.FOCUS_ALL
 	ctl.focus_entered.connect(func(): _select(holder))
 	holder.draw.connect(func():
-		if _sel >= 0 and _rows[_sel] == holder:   # `.trow::before` flame at left -26
-			holder.draw_texture_rect(preload("res://assets/ui/flame.svg"), Rect2(r.position.x - 26, holder.size.y * 0.5 - 7.5, 14, 14), false)
-			(r.get_meta("label") as Label).modulate.a = 1.0
-		else:
-			(r.get_meta("label") as Label).modulate.a = 0.78)
+		if _sel >= 0 and _sel < _rows.size() and _rows[_sel] == holder:   # the picked row lies on a darker strip
+			holder.draw_rect(Rect2(Vector2.ZERO, holder.size), PixelUi.PAPER_LINE))
 
 
 func _select(h: Control) -> void:
@@ -338,35 +247,12 @@ func _select(h: Control) -> void:
 			r.queue_redraw()
 
 
-func _make_back() -> MenuBtn:
-	var b := MenuBtn.quiet("Back")
-	b.gm = gm
-	b.flush = not gm
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if gm else Control.SIZE_SHRINK_BEGIN
-	var m := MarginContainer.new()
-	var k := UiStyle.kbd("Esc", 9, Vector4(4, 3, 4, 1))   # `.tback kbd`
-	k.modulate.a = 0.8
-	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	k.position = Vector2((30 if gm else 0) + b.get_theme_font("font").get_string_size("BACK", HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x + 4 * 0.14 * 13 + 12, 0)
-	b.add_child(k)
-	b.set_meta("kbd", k)
-	b.resized.connect(func():
-		k.reset_size()   # outside a container it keeps the first, larger size
-		k.position.y = (b.size.y - k.size.y) * 0.5)
-	b.pressed.connect(func(): back.emit())
-	var sb := b.get_theme_stylebox("normal").duplicate()
-	sb.content_margin_right = 30.0 + 36.0
-	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		b.add_theme_stylebox_override(s, sb)
-	return b
-
-
 func show_tab(name: String) -> void:
 	tab = name
 	for k in _panes:
 		_panes[k].visible = k == name
 	for k in _tab_btns:
-		_tab_btns[k].queue_redraw()
+		_tab_btns[k].theme_type_variation = "PxTabOn" if k == name else "PxTab"
 	_scroll.scroll_vertical = 0
 	_rows.clear()
 	for k in _panes[name].get_children():
@@ -402,7 +288,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## `input[type=range]` in `.title`/`.gm`: a 4px track filled #E59658 up to the value, a 14px #FFF6E8 thumb with a 2px #2E1E1A border.
+## A groove in the wood filled with gold up to the value, and a slice of a small log for a knob.
 class TSlider extends Control:
 	signal changed(v)
 	var min_v := 0.0
@@ -426,7 +312,8 @@ class TSlider extends Control:
 		return (value - min_v) / (max_v - min_v)
 
 	func _set_from_x(x: float) -> void:
-		var f := clampf((x - 7.0) / maxf(size.x - 14.0, 1.0), 0.0, 1.0)
+		var half := 4.5 * PixelUi.px()   # the knob's
+		var f := clampf((x - half) / maxf(size.x - half * 2.0, 1.0), 0.0, 1.0)
 		var v := snappedf(min_v + f * (max_v - min_v), step)
 		value = v
 
@@ -448,21 +335,15 @@ class TSlider extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		var y := size.y * 0.5
-		draw_rect(Rect2(0, y - 2 + 1, size.x, 4), Color(0.18, 0.118, 0.102, 0.95))   # box-shadow 0 1px 0
-		draw_rect(Rect2(-1, y - 3, size.x + 2, 6), Color(0.18, 0.118, 0.102, 0.55), false, 1.0)
-		var px := 7.0 + (size.x - 14.0) * _p()
-		draw_rect(Rect2(0, y - 2, size.x, 4), Color(1, 0.965, 0.91, 0.24))
-		draw_rect(Rect2(0, y - 2, px, 4), Color("#E59658"))
-		var sc := 1.18 if has_focus() else 1.0
-		if has_focus():
-			draw_circle(Vector2(px, y), 14, Color(1, 0.7, 0.39, 0.2))
-		var r := Rect2(px - 7 * sc, y - 7 * sc, 14 * sc, 14 * sc)
-		draw_rect(r, Color("#2E1E1A"))
-		draw_rect(r.grow(-2), UiStyle.CREAM)
+		var w := size.x / PixelUi.px()
+		var x := roundf((w - 9.0) * _p())
+		PixelUi.draw_art(self, "groove", Rect2(0, 3, w, 6), 2, 2, 2, 2)
+		if x >= 1.0:
+			PixelUi.draw_art(self, "groove_fill", Rect2(0, 3, x + 4, 6), 2, 2, 2, 2)
+		draw_texture(PixelUi.icon("knob_lit" if has_focus() else "knob"), Vector2(x, 1) * PixelUi.px())
 
 
-## `.ttoggle`: 46x24, radius 6, 2px rgba(255,246,232,.55) border, a 14px knob that slides 22px; on = #C9693A with a #FFC98A border.
+## A carved switch: the log slice slides right and the groove turns green with a tick.
 class TToggle extends Control:
 	signal toggled_to(on)
 	var on := false
@@ -483,15 +364,5 @@ class TToggle extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("#C9693A") if on else Color(1, 0.965, 0.91, 0.08)
-		sb.border_color = UiStyle.AMBER if on else Color(1, 0.965, 0.91, 0.55)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
-		sb.shadow_color = Color(1, 0.67, 0.35, 0.55) if has_focus() else Color(0.18, 0.118, 0.102, 0.9)
-		sb.shadow_size = 8 if has_focus() else 0
-		sb.shadow_offset = Vector2(0, 0 if has_focus() else 1)
-		sb.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
-		var r := Rect2(3 + 22 * _k, 3, 14, 14)
-		draw_rect(r.grow(2), Color("#2E1E1A"))
-		draw_rect(r, UiStyle.CREAM)
+		draw_texture(PixelUi.icon("switch_on" if on else "switch_off"), Vector2.ZERO)
+		draw_texture(PixelUi.icon("knob_lit" if has_focus() else "knob"), Vector2(1 + roundf(14 * _k), 1) * PixelUi.px())

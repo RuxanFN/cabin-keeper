@@ -75,6 +75,9 @@ The mitten arms (`Item_arm_{f,m}_{grip,flat,book}`) import as is. `HANDS`/`SEATS
   (1.0 drew canvases); the bent-sheet turn (`nbBend`) becomes a vertex shader on the page mesh.
 
 #### UI parity (Kevin, 2026-12-04: the UI must look like 1.0's)
+**Replaced 2026-12-20** by the wood-and-paper pixel UI (`docs/superpowers/specs/2026-12-20-pixel-ui-design.md`, `ui/pixel_ui.gd`).
+The notes below describe the panels that still have the old look.
+
 Every PR that ports a panel matches 1.0's CSS, not a description of it:
 - Read that panel's CSS and markup in `cabin-keeper.html` (search its class or id, e.g. `.convo`, `#cvWho`) and copy the
   numbers: font, px size, weight, colour, letter-spacing, line-height, padding, gaps, position, width (CSS widths are
