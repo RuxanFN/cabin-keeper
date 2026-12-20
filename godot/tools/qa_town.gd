@@ -499,6 +499,7 @@ func _life_views(w: World, cam: Camera3D) -> void:
 	await _regular_views(w, cam, life, keeper)
 	await _street_views(cam, life, keeper)
 	await _react_views(cam, life, keeper)
+	await _hold_views(cam, life, keeper)
 	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
 
@@ -610,6 +611,72 @@ func _react_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
 	await _react_shot(cam, w.global_position + w.global_basis.x.normalized() * 2.4 + Vector3(0, 1.2, 0), w.global_position + Vector3(0, 0.9, 0), "react_storm")
 	c._free(w, "qa")
 	GameState.n.event = was
+	c.enable(true)
+
+
+## What people hold (town_hold.gd), each from both sides and from in front: at rest and mid sip, lift or look up
+## (hold_<who>_<left|right|front>_<rest|beat>.png), the cup and the shopping bag on the move too.
+func _hold_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("hold" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	var c := life.crowd
+	c.enable(false)
+	for v in [["elias", 17.0], ["hazel", 17.0], ["mara", 20.4], ["pip", 22.8], ["bram", 25.3], ["mara", 20.56], ["bag", 16.0], ["bagstand", 16.0]]:
+		var b: Guest
+		var s: Dictionary
+		cam.look_at_from_position(keeper.global_position + Vector3(0, 60, 0.1), keeper.global_position + Vector3(0, 120, 0), Vector3.UP)   # away while they spawn
+		if String(v[0]).begins_with("bag"):
+			NightClock.hold = v[1]
+			var at := life.to_world("grocery_door_out")
+			keeper.global_position = at + Vector3(0, 0.3, 9)
+			b = CheckTownReact._walker(life, at, "linger")
+			s = c._st[b].idle
+			TownHold.give(b, s, "bag")
+			if v[0] == "bag":
+				c._st[b].phase = "walk"
+				c._walk(b, TownPlaces.PLACES["post_door_out"].pos)
+			for _k in 150:
+				await get_tree().physics_frame
+		else:
+			b = await CheckTownHold.body(life, keeper, v[0], v[1])
+			if b == null:
+				print("QA TOWN no body for ", v[0])
+				continue
+			s = life._st[v[0]].idle
+		keeper.global_position += Vector3(0, 0, 4)
+		var name: String = v[0] if v[1] != 20.56 else "marawalk"
+		for when in ["rest", "beat"]:
+			for side in [["left", 1.25, 0.35], ["right", -1.25, 0.35], ["front", 0.3, 1.4], ["top", 0.1, 0.75]]:
+				s.eye_t = 0.0
+				s.glance = -1.0
+				s.cd = 9.0
+				s.beat = 99.0
+				s.beat_t = TownHold.BEAT.get(s.hold, 0.0) * 0.45 if when == "beat" else -1.0
+				for _k in 25:
+					if when == "beat":
+						s.beat_t = TownHold.BEAT.get(s.hold, 0.0) * 0.45
+					await get_tree().physics_frame
+				var mid := b.global_position + Vector3(0, 1.0 + b.torso.position.y, 0)
+				await _react_shot(cam, mid + b.global_basis.x.normalized() * side[1] + b.global_basis.z.normalized() * side[2] + Vector3(0, 0.9 if side[0] == "top" else 0.25, 0),
+					mid + b.global_basis.z.normalized() * 0.15, "hold_%s_%s_%s" % [name, side[0], when])
+			if v[0] == "hazel":   # the lap: the scarf and the yarn lying on it
+				var lap := b.global_transform * Vector3(0, 0.78 + b.torso.position.y, 0.28)
+				for i in 2:
+					await _react_shot(cam, lap + b.global_basis.x * (0.62 if i else -0.62) + Vector3(0, 0.1, 0), lap, "hold_hazel_lap%d_%s" % [i, when])
+			if v[0] == "elias":   # the line down to the float, from out over the water
+				await _react_shot(cam, b.global_transform * Vector3(0.9, 0.3, 2.0), b.global_transform * Vector3(-0.17, -0.2, 0.9), "hold_elias_line_%s" % when)
+			if v[0] == "elias" and when == "beat":   # turned to talk
+				life.talking = "elias"
+				keeper.global_position = b.global_transform * Vector3(0.9, 0.1, -1.0)
+				for _k in 90:
+					await get_tree().physics_frame
+				await _react_shot(cam, b.global_transform * Vector3(0.5, 1.5, 1.7), b.global_transform * Vector3(0, 1.1, 0), "hold_elias_talk")
+				await _react_shot(cam, b.global_transform * Vector3(-1.5, 1.4, 0.6), b.global_transform * Vector3(0, 1.1, 0), "hold_elias_talkside")
+				life.talking = ""
+			if s.hold == "bag":
+				break
+		if String(v[0]).begins_with("bag"):
+			c._free(b, "qa")
 	c.enable(true)
 
 

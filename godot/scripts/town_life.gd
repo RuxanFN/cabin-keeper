@@ -376,7 +376,12 @@ func _spawn(key: String, w: Dictionary) -> void:
 		u.used.connect(func(_p): talk(key))
 		b.add_child(u)
 	var P: Dictionary = TownPlaces.PLACES[w.place]
-	_st[key] = {"to": w.place, "arrived": true, "sit_k": -1.0, "yaw": P.yaw, "idle": TownIdle.fresh()}
+	_st[key] = {"to": w.place, "arrived": true, "sit_k": -1.0, "yaw": P.yaw, "idle": TownIdle.fresh(),
+		"act": TownFolk.activity(f, NightClock.sky_hour())}
+	var last := TownFolk.left_off(f, NightClock.sky_hour())
+	if w.walking and TownFolk.PROPS.get(last) == "mug":   # the coffee they left with
+		_st[key].idle.cocoa = last == "cocoa"
+		TownHold.give(b, _st[key].idle, "mug")
 	if w.walking:
 		var p := walk_path(w.from, w.to)
 		var a: Array = _at(p, _length(p) * w.t)
@@ -437,8 +442,10 @@ func _attend(b: Guest, st: Dictionary, keeper: Node3D, dt: float) -> void:
 	var yaw := atan2(to.x, to.z)
 	if st.sit_k >= 1.0:
 		b.head.rotation.y = lerp_angle(b.head.rotation.y, clampf(angle_difference(b.rotation.y, yaw), -1.2, 1.2), minf(1.0, dt * 4.0))
+		TownHold.pose(b, st.idle, dt, "sit")
 		return
 	b.stand_still()
+	TownHold.pose(b, st.idle, dt, "stand")
 	b.rotation.y += b._ang_diff(yaw, b.rotation.y) * minf(1.0, dt * 4.0)
 
 
@@ -472,7 +479,22 @@ func _go(key: String, place: String) -> void:
 	b.rise_h = st.get("seat_h", 0.5)
 	if b.rise:   # off the seat: the ground ray would find the bench under the hips, so keep this height until clear of it
 		st.leave = b.position
-	st.merge({"to": place, "arrived": false, "sit_k": -1.0, "yaw": TownPlaces.PLACES[place].yaw}, true)
+	st.merge({"to": place, "arrived": false, "sit_k": -1.0, "yaw": TownPlaces.PLACES[place].yaw,
+		"act": TownFolk.activity(_folk[key], NightClock.sky_hour())}, true)
+
+
+## The rod, the knitting or the cup of what they're doing, once they're there and settled. Put away before they get up and
+## go, except a cup, which comes along to wherever is next.
+func _hold(b: Guest, st: Dictionary) -> void:
+	var there: bool = st.arrived and (st.sit_k < 0.0 or st.sit_k >= 1.0)
+	if not there and st.idle.hold == "mug":
+		return
+	var kind: String = TownFolk.PROPS.get(st.get("act", ""), "") if there else ""
+	if kind == "rod" and not st.idle.has("water"):
+		st.idle.water = to_global(Vector3(0, TownPlaces.PLACES[st.to].water, 0)).y
+		st.idle.out = st.yaw
+	st.idle.cocoa = st.get("act", "") == "cocoa"
+	TownHold.give(b, st.idle, kind)
 
 
 ## A night to hurry home in: people on foot lean into it, and fewer set out (TownCrowd.wanted).
@@ -525,6 +547,7 @@ func _physics_process(dt: float) -> void:
 		if not is_instance_valid(b) or b.is_queued_for_deletion():
 			continue
 		var st: Dictionary = _st[key]
+		_hold(b, st)
 		var talk_to: bool = key == talking and keeper != null
 		if not talk_to and st.sit_k < 0.0 and not b.rise:
 			var dodge := react.dodge(b, st, dt)

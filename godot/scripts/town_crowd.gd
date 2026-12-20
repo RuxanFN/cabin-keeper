@@ -229,7 +229,7 @@ func _body() -> Guest:
 ## Someone walking with `lead`, at their side: they go where `lead` goes, and chat when `lead` stops.
 func _spawn_mate(lead: Guest) -> void:
 	var m := _body()
-	var side := 1.0 if randf() < 0.5 else -1.0
+	var side := 1.0 if randf() < 0.5 and not String(_st[lead].spot.name).ends_with("_door_in") else -1.0   # a shopper's bag goes in the left hand
 	m.position = _on_mesh(lead.position + lead.basis.x.normalized() * side * SIDE)
 	m.rotation.y = lead.rotation.y
 	m.position.y = _life()._ground(m)
@@ -276,6 +276,8 @@ func _go_home(w: Guest) -> void:
 	var n: String = homes[randi() % 3]
 	var P: Dictionary = TownPlaces.PLACES[n]
 	_unlink(w)
+	if _st[w].phase == "linger" and String(_st[w].spot.name).ends_with("_door_in"):   # out of a shop with their shopping
+		TownHold.give(w, _st[w].idle, "bag")
 	_st[w].phase = "home"
 	_st[w].spot = {"name": n, "pos": P.pos, "yaw": P.yaw, "pose": "stand", "shop": ""}
 	_walk(w, P.pos)

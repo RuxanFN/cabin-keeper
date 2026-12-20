@@ -11,7 +11,8 @@ class_name TownPlaces
 ## them (their clerks can't walk out until the counters get a flap in Blender: town life PR 2 frees them out of view
 ## behind it; before PR 2 the record and hardware clerks stood behind the back wall, out of sight), and the gas station's
 ## door doesn't open (customers pay at the pumps), so it has only `gas_door_out` and `gas_clerk` behind the register. Benches are the spot in front
-## of the seat (the dock's at its end); homes the end of the walk from the square toward each house, by its door
+## of the seat (the dock's bench fills the dock, so its spot is the planks' west edge by the open water, `water` high: Elias
+## fishes there on his feet); homes the end of the walk from the square toward each house, by its door
 ## (house doors don't open in v1, and porches and drifts stop the mesh short of the step); the diner's outside spot is on
 ## its entry landing.
 
@@ -53,7 +54,7 @@ const PLACES := {
 	"bench_square_2": {"pos": Vector3(70.04, 0.20, -15.32), "yaw": -1.95, "pose": "sit", "shop": "", "hood": "square"},
 	"bench_square_3": {"pos": Vector3(62.20, 0.20, -22.60), "yaw": 0.38, "pose": "sit", "shop": "", "hood": "square"},
 	"bench_overlook_1": {"pos": Vector3(57.09, 0.20, -73.33), "yaw": -2.25, "pose": "sit", "shop": "", "hood": "north"},
-	"bench_dock_1": {"pos": Vector3(56.56, 0.00, 28.55), "yaw": 1.57, "pose": "sit", "shop": "", "hood": "lake"},
+	"bench_dock_1": {"pos": Vector3(57.12, 0.30, 25.75), "yaw": -1.57, "pose": "stand", "water": -0.45, "shop": "", "hood": "lake"},
 	"bridge_rail": {"pos": Vector3(33.90, 0.80, 3.02), "yaw": 0.24, "pose": "lean", "shop": "", "hood": "main"},
 	"home_house01": {"pos": Vector3(-1.90, 0.20, -28.30), "yaw": -2.59, "pose": "stand", "shop": "", "hood": "lanes"},
 	"home_house02": {"pos": Vector3(3.40, 0.20, -46.10), "yaw": -0.15, "pose": "stand", "shop": "", "hood": "lanes"},
