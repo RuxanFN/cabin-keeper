@@ -40,6 +40,11 @@ static func target(hour: float) -> int:
 	return 3 if hour < 24.0 else 1
 
 
+## `target`, thinned by a storm.
+func wanted(hour: float) -> int:
+	return ceili(target(hour) * 0.5) if _life().stormy() else target(hour)
+
+
 func enable(on: bool) -> void:
 	_on = on
 	if not on:
@@ -61,6 +66,7 @@ func _life() -> TownLife:
 ## Where walkers run errands at `hour`: {name, pos (town space), yaw, pose, shop}. Shops only while open.
 func spots(hour: float) -> Array:
 	var out := []
+	var storm := _life().stormy()
 	for n in TownPlaces.PLACES:
 		var P: Dictionary = TownPlaces.PLACES[n]
 		var s := {"name": n, "pos": P.pos, "yaw": P.yaw, "pose": "sit" if P.pose == "sit" else "stand", "shop": P.shop}
@@ -71,6 +77,8 @@ func spots(hour: float) -> Array:
 		else:
 			continue
 		if P.shop != "" and not TownPlaces.is_open(P.shop, hour):
+			continue
+		if storm and (s.pose == "sit" or n == "bridge_rail"):
 			continue
 		out.append(s)
 	return out
@@ -154,9 +162,9 @@ func _process(dt: float) -> void:
 			_spawn(keeper, true)
 		return
 	var walking := live.filter(func(w): return not _st[w].phase in ["home", "gone", "follow"])
-	if live.size() < target(h) and _count() < TownLife.CAP:
+	if live.size() < wanted(h) and _count() < TownLife.CAP:
 		_spawn(keeper, false)
-	elif walking.size() > target(h):
+	elif walking.size() > wanted(h):
 		_go_home(walking[0])
 
 
@@ -195,7 +203,7 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 	if dog:
 		_st[w].dog = _dog_for(w)
 	_log("spawned", w.global_position)
-	if not dog and randf() < PAIRS and live.size() < target(h) and _count() < TownLife.CAP:
+	if not dog and randf() < PAIRS and live.size() < wanted(h) and _count() < TownLife.CAP:
 		_spawn_mate(w)
 
 
@@ -288,10 +296,17 @@ func _physics_process(dt: float) -> void:
 		if not _st.has(w):
 			continue   # freed with the one they came out with
 		var st: Dictionary = _st[w]
-		if st.wave > 0.0:
+		var dodge := life.react.dodge(w, st, dt) if st.sit_k < 0.0 and not w.rise else 0
+		if dodge == 2 and st.phase in ["walk", "home", "chat_go"] and not w.path.is_empty():
+			_walk(w, w.path[-1])
+		if dodge == 1:
+			TownIdle.tick(w, st.idle, dt, "walk", keeper)
+		elif st.wave > 0.0:
 			_wave(w, st, dt, keeper)
 		elif st.phase == "follow":
 			_follow(w, st, dt, keeper)
+		elif st.phase in ["walk", "home", "chat_go"] and life.react.kerb(w, st, dt):
+			TownIdle.tick(w, st.idle, dt, "stand", keeper)
 		elif st.phase == "walk" or st.phase == "home" or st.phase == "chat_go":
 			_step(w, st, dt, keeper)
 			if _st.has(w):
@@ -341,7 +356,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
-	var speed: float = st.get("speed", 0.9)
+	var speed: float = st.get("speed", 0.9) * (1.0 + 0.25 * TownIdle.wind)
 	if keeper:
 		var tk := w.to_local(keeper.global_position)
 		var d := Vector2(tk.x, tk.z).length()

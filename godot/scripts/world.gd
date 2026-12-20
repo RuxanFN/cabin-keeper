@@ -555,6 +555,10 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if not rg is String or rg != "":
 				_fail(rg if rg is String else "town life: the regulars check stopped on a script error")
 				return
+			var re: String = await CheckTownReact.run(town.get_node("Life"), player)   # the horn, kerbs, stepping aside, storms
+			if re != "":
+				_fail(re)
+				return
 			var cw = await CheckTownLife.crowd(self, player)   # the background crowd: size by hour, out of view, the cap
 			if not cw is String or cw != "":
 				_fail(cw if cw is String else "town life: the crowd check stopped on a script error")

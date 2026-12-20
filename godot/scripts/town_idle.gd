@@ -13,9 +13,18 @@ const CHATTER := ["Cold one tonight.", "Did you see the lake?", "Ha!", "No way."
 	"More snow tomorrow.", "How's your mother?", "Oh, stop.", "Right?", "I know!"]
 
 
+const FLINCH := 0.5        ## s
+const WAVE := 1.6
+
+static var wind := 0.0     ## 0-1, a storm: walkers lean into it, heads down (TownLife sets it)
+
+
+## `s.eye` is a place to look at for `eye_t` s, after `eye_d` s (nobody reacts at the same moment), which wins over the
+## glance; `word`, `flinch` and `wave` start with the look.
 static func fresh() -> Dictionary:
 	return {"do": "look", "left": randf_range(1.0, 4.0), "t": randf() * 10.0, "hy": 0.0, "hx": 0.0, "look": 0.0,
-		"glance": 0.0, "glen": 1.0, "cd": randf_range(0.0, 3.0), "label": null, "say": 0.0}
+		"glance": 0.0, "glen": 1.0, "cd": randf_range(0.0, 3.0), "label": null, "say": 0.0,
+		"eye": Vector3.ZERO, "eye_t": 0.0, "eye_d": 0.0, "word": "", "flinch": 0.0, "wave": 0.0}
 
 
 ## `mode`: "walk", "stand", "browse", "sit" or "chat" (with `other`, the body they're talking to).
@@ -40,7 +49,19 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 	if mode != "walk" and mode != "sit":
 		if s.left <= 0.0:
 			_pick(s, mode, other)
-	if s.glance > 0.0 and keeper:
+	if s.eye_d > 0.0:
+		s.eye_d -= dt
+		if s.eye_d <= 0.0 and s.word != "":
+			say(b, s, s.word, 2.0)
+			s.word = ""
+	elif s.eye_t > 0.0:
+		s.eye_t -= dt
+		s.flinch = maxf(0.0, s.flinch - dt)
+		s.wave = maxf(0.0, s.wave - dt)
+	if s.eye_d <= 0.0 and s.eye_t > 0.0:
+		var to_e := b.to_local(s.eye)
+		want_y = clampf(atan2(to_e.x, to_e.z), -1.2, 1.2)
+	elif s.glance > 0.0 and keeper:
 		want_y = clampf(atan2(to_k.x, to_k.z), -1.1, 1.1)
 		want_x = clampf(-atan2(to_k.y + 0.1, Vector2(to_k.x, to_k.z).length()), -0.3, 0.3)
 		want_x += 0.25 * sin(clampf((s.glen - s.glance) / 0.7, 0.0, 1.0) * PI)   # a small nod as they look up
@@ -57,14 +78,23 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 		if s.do == "browse":
 			want_y = 0.35 * sin(s.t * 0.4)
 			want_x = 0.15
-	if s.do == "watch" and s.left > 0.6 and mode != "walk":
+	var acting: bool = s.eye_d <= 0.0 and s.eye_t > 0.0
+	if s.do == "watch" and s.left > 0.6 and mode != "walk" and not acting:
 		want_y = 0.35
 		want_x = 0.5
+	if mode == "walk":
+		want_x += 0.2 * wind
 	s.hy = lerpf(s.hy, want_y, 1.0 - exp(-dt * 4.0))
 	s.hx = lerpf(s.hx, want_x, 1.0 - exp(-dt * 4.0))
 	b.head.rotation.y = s.hy   # over the gait's small head bob while walking (it isn't set while getting up off a bench)
 	b.head.rotation.x = s.hx
+	var jump: float = sin(s.flinch / FLINCH * PI) if acting else 0.0
 	if mode == "walk":
+		if b.walk == null or b.walk.rise >= 1.0:   # not while getting up off a bench
+			b.torso.rotation.x = lerpf(lerpf(b.torso.rotation.x, 0.2, wind), -0.12, jump)
+			if acting and s.wave > 0.0:   # over the gait, which takes the arm back by itself
+				b.arms[1].rotation = b.arms[1].rotation.lerp(Vector3(-0.2, 0, -(2.55 + 0.25 * sin(s.t * 9.0))), k)
+				b.elbows[1].rotation.x = lerpf(b.elbows[1].rotation.x, -0.35, k)
 		return
 	if mode == "sit":
 		return
@@ -114,7 +144,10 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 			b.head.rotation.x -= 0.15
 			p[2] = Vector3(-0.6, 0, 0)
 			p[3] = Vector3(-0.6, 0, 0)
-	b.torso.rotation.x = lerpf(b.torso.rotation.x, lean, k)
+	if acting and s.wave > 0.0:
+		p[1] = Vector3(-0.2, 0.0, -(2.55 + 0.25 * sin(t * 9.0)))
+		p[3] = Vector3(-0.35, 0, 0)
+	b.torso.rotation.x = lerpf(b.torso.rotation.x, lerpf(lean, -0.14, jump), 1.0 - exp(-dt * 16.0) if jump > 0.0 else k)
 	b.set_meta("idle_do", s.do)
 	if s.do != "stamp":
 		for i in 2:
