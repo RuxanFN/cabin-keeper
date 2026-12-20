@@ -49,11 +49,11 @@ func _build() -> void:
 		root.transform = xf.translated_local(Vector3(0, FLOOR, 0))
 		add_child(root)
 		for t in L.things:
-			var n := _thing(libs, root, t[0], TownHomes.fit(t[1], w), t[2])
+			var n := _thing(libs, root, t[0], TownHomes.fit(t[1], w, L.get("rigid", false)), t[2])
 			_colour(n, ["Fabric"], H[2])
 			if String(t[0]).ends_with("Decor_frame"):
 				_picture(n, H[4])
-		var wx := minf(2.4, w / 2.0 - 1.15)   # the front windows (town_map.py)
+		var wx := TownHomes.window_x(w)
 		var curtains := []
 		for x in [-wx, wx]:   # the model is made for a 1.3 m window
 			var c := _thing(libs, root, "decor:Decor_curtains", Vector3(x, 2.17, -0.2), PI, Vector3((1.5 if w >= 7.5 else 1.3) / 1.3, 1.06, 1.0))
@@ -276,7 +276,7 @@ func _layout(house: String) -> Dictionary:
 
 ## A layout's walk, fitted to the house's width.
 func _way(house: String, points: Array) -> Array:
-	return points.map(func(p): return TownHomes.fit(p, rooms[house].w))
+	return points.map(func(p): return TownHomes.fit(p, rooms[house].w, _layout(house).get("rigid", false)))
 
 
 ## From a seat's front to bed: round to the inner door, and through it.
@@ -289,7 +289,7 @@ func _to_bed(house: String, seat: String) -> Array:
 ## Where their hips go: the chair's middle, a little forward.
 func _seat(house: String, spot: String) -> Vector3:
 	var s: Array = _layout(house).seats[spot]
-	return rooms[house].xf * (TownHomes.fit(s[0], rooms[house].w) + Basis(Vector3.UP, s[1]) * Vector3(0, 0, 0.06) + Vector3(0, FLOOR, 0))
+	return rooms[house].xf * (TownHomes.fit(s[0], rooms[house].w, _layout(house).get("rigid", false)) + Basis(Vector3.UP, s[1]) * Vector3(0, 0, 0.06) + Vector3(0, FLOOR, 0))
 
 
 func _yaw(house: String, spot: String) -> float:

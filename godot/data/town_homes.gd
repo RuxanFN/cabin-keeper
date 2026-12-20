@@ -60,6 +60,7 @@ const LAYOUTS := {
 		"in": {"left": [Vector3(-1.7, 0, -0.85), Vector3(-3.3, 0, -1.15)], "right": [Vector3(0, 0, -1.1), Vector3(-1.6, 0, -1.15)]},
 		"to_bed": {"left": [Vector3(-1.7, 0, -0.85), Vector3(0, 0, -1.3), Vector3(1.3, 0, -2.5)], "right": [Vector3(0, 0, -1.3), Vector3(1.3, 0, -2.5)]},
 		"glow": true,
+		"rigid": true,
 		"things": [
 			["cabin:Item_table", Vector3(-2.5, 0, -1.9), 0.0],
 			["cabin:Item_chair", Vector3(-3.4, 0, -1.9), PI / 2],
@@ -99,9 +100,19 @@ const LAYOUTS := {
 }
 
 
-## A layout's position in a house `w` wide: what stands more than 1.2 m off the middle keeps its distance from the side wall.
-static func fit(p: Vector3, w: float) -> Vector3:
-	return p if absf(p.x) <= 1.2 else Vector3(p.x - signf(p.x) * (8.0 - w) / 2.0, p.y, p.z)
+## The front windows' middles, either side of the door, in a house `w` wide (town_map.py).
+static func window_x(w: float) -> float:
+	return minf(2.4, w / 2.0 - 1.15)
+
+
+## A layout's position in a house `w` wide. What hugs a side wall (past 3 m) keeps its distance from it; what is nearer
+## moves with the window, so a chair stays behind its glass. A `rigid` layout (a table and its chairs) moves as one.
+static func fit(p: Vector3, w: float, rigid := false) -> Vector3:
+	var x := absf(p.x)
+	if x <= 1.2:
+		return p
+	var shift := (8.0 - w) / 2.0 if rigid or x > 3.0 else 2.4 - window_x(w)
+	return Vector3(p.x - signf(p.x) * shift, p.y, p.z)
 
 
 ## The hour `f` (a TownFolk.everyone() entry) goes up for the night.
