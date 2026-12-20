@@ -447,12 +447,14 @@ func _gearbox(v: float, thr: float, dt: float) -> float:
 	return thr * ENGINE * GEAR_PULL[gear - 1] * torque(r) * top * dip
 
 
-## Anti-roll bars: the more compressed wheel of an axle lifts its side and the other side is pulled down.
+## Anti-roll bars: the more compressed wheel of an axle lifts its side and the other side is pulled down. Only with both
+## wheels down: a wheel in the air hangs at full droop, and the bar's push then flung the body over onto the other side,
+## over and over (the car bucked and tipped on Main Street, even standing still).
 func _anti_roll() -> void:
 	for a in 2:
 		var l: VehicleWheel3D = _wheels[a * 2]
 		var r: VehicleWheel3D = _wheels[a * 2 + 1]
-		if not (l.is_in_contact() or r.is_in_contact()):
+		if not (l.is_in_contact() and r.is_in_contact()):
 			continue
 		var f: float = (l.position.y - r.position.y) * ANTI_ROLL[a]   # a wheel rides higher on the car when its spring is squeezed
 		var up := global_basis.y
