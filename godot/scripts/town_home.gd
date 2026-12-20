@@ -83,6 +83,7 @@ func _thing(libs: Dictionary, parent: Node3D, spec: String, at: Vector3, yaw: fl
 	var n := (libs[p[0]] as Node).find_child(p[1], true, false).duplicate() as Node3D
 	n.transform = Transform3D(Basis(Vector3.UP, yaw).scaled_local(size), at)
 	parent.add_child(n)
+	_shadows(n, false)
 	if p[1] == "Item_stove":   # the glow in its door
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			for i in mi.mesh.get_surface_count():
@@ -94,6 +95,12 @@ func _thing(libs: Dictionary, parent: Node3D, spec: String, at: Vector3, yaw: fl
 					g.emission_energy_multiplier = 2.4
 					mi.set_surface_override_material(i, g)
 	return n
+
+
+## Nothing indoors needs to throw the sun's or moon's shadow (draw calls), and the room's lamps throw none.
+func _shadows(root: Node, on: bool) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _light(parent: Node3D, at: Vector3, col: Color, energy: float, reach: float) -> void:
@@ -174,6 +181,7 @@ func _take(key: String, house: String, b: Guest) -> Dictionary:
 	if u:
 		u.remove_from_group("interactables")
 	b.stand_still()
+	_shadows(b, false)
 	inside[key] = {"body": b, "house": house, "todo": [], "idle": idle, "door": "", "spot": "", "sit_k": 0.0, "out_y": b.position.y}
 	return inside[key]
 
@@ -289,6 +297,7 @@ func _step(key: String, st: Dictionary, b: Guest, dt: float, keeper: Node3D, h: 
 			var u := b.get_node_or_null("Talk")
 			if u:
 				u.add_to_group("interactables")
+			_shadows(b, true)
 			life.adopt(key, b)
 			life._st[key].idle = st.idle
 			return
