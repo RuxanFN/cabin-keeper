@@ -86,7 +86,8 @@ func _process(dt: float) -> void:
 	if _k != PixelHud.sizes():
 		_build()
 	reset_size()
-	position = Vector2(6 * PixelUi.px(), get_viewport_rect().size.y - size.y - 6 * PixelUi.px())
+	var p := PixelUi.px()
+	position = Vector2(6 * p, floorf((get_viewport_rect().size.y - size.y) / p) * p - 6 * p)
 	if _car:
 		_process_car(dt)
 		return

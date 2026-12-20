@@ -7,6 +7,8 @@ extends RefCounted
 const DARK := PixelUi.OUTLINE
 const FROST := Color("#8FB0CB")
 static var _dot: ImageTexture
+static var _sil := {}
+static var _full := {}
 
 
 static func sizes() -> Vector2i:
@@ -31,6 +33,45 @@ static func picture(name: String) -> TextureRect:
 	r.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	r.texture = PixelUi.icon(name)
 	return r
+
+
+## The whole `assets/px/<name>.png` at art size, its empty border kept, so a row of them stands on one line.
+static func full(name: String) -> TextureRect:
+	var id := "%s:%d" % [name, PixelUi.px()]
+	if not _full.has(id):
+		var img := (load("res://assets/px/%s.png" % name) as Texture2D).get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.resize(img.get_width() * PixelUi.px(), img.get_height() * PixelUi.px(), Image.INTERPOLATE_NEAREST)
+		_full[id] = ImageTexture.create_from_image(img)
+	var r := picture("coin")
+	r.texture = _full[id]
+	return r
+
+
+static func picture_of(t: Texture2D) -> TextureRect:
+	var r := picture("coin")
+	r.texture = t
+	return r
+
+
+## The picture `name` filled in one colour, for an edge round it.
+static func silhouette(name: String, color: Color, whole := false) -> Texture2D:
+	var id := "%s:%s:%d:%s" % [name, color.to_html(), PixelUi.px(), whole]
+	if not _sil.has(id):
+		var img: Image
+		if whole:
+			var r := full(name)
+			img = r.texture.get_image()
+			r.free()
+		else:
+			img = PixelUi.icon(name).get_image()
+		for y in img.get_height():
+			for x in img.get_width():
+				if img.get_pixel(x, y).a > 0.0:
+					img.set_pixel(x, y, color)
+		_sil[id] = ImageTexture.create_from_image(img)
+	return _sil[id]
 
 
 ## A picture that stands in a square of `art` pixels, so a column of them lines up.

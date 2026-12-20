@@ -61,16 +61,16 @@ func _process(dt: float) -> void:
 		_rebuild(items, hands, free)
 	var p := PixelUi.px()
 	for it in _items:
-		it.at = move_toward(it.at, 0.0 if it.sel else 3.0, dt * 30.0)
+		it.at = move_toward(it.at, 0.0 if it.sel else 4.0, dt * 30.0)
 		it.lift.position.y = roundf(it.at) * p
 		if it.icon:
 			it.icon.position.y = it.base_y - (p if fmod(_t + it.phase, 2.6) < 1.3 else 0.0)   # a slow one-pixel bob
 	if hint:
 		hint.visible = GameState.g.get("night", 1) == 1
 	reset_size()
-	position = vp - size - Vector2(6, 6) * p
+	position = (vp - size).snapped(Vector2(p, p)) - Vector2(6, 6) * p
 	for it in _items:   # the picked one's name stays on the screen at the row's end
-		if it.under.has_meta("name"):
+		if it.sel and it.under.has_meta("name"):
 			var m: Array = it.under.get_meta("name")
 			var x: float = m[1]
 			var right: float = it.under.global_position.x + x + m[2]
@@ -93,43 +93,50 @@ func _rebuild(items: Array, hands: Hands, free: bool) -> void:
 	for i in items.size():
 		var d := describe(items[i])
 		_add(str(i + 1), d[0], d[1], d[2], items[i] == hands.held_key and not free)
-	hint = PixelHud.text("Scroll · Q · 1-%d · X hands" % items.size())
+	hint = PixelHud.text("scroll · Q · 1-%d · X hands" % items.size(), Color("#CDBBA6"), true)
 	hint.size_flags_horizontal = Control.SIZE_SHRINK_END
 	add_child(hint)
 
 
 func _add(key: String, icon: String, count: String, label: String, sel: bool) -> void:
 	var p := PixelUi.px()
+	var w := 36
 	var slot := PixelHud.column(0)
 	slot.size_flags_vertical = Control.SIZE_SHRINK_END
 	_slots.add_child(slot)
 	var tile := Control.new()
 	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.custom_minimum_size = Vector2(35, 39) * p
+	tile.custom_minimum_size = Vector2(w, 42) * p
 	tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	slot.add_child(tile)
 	var lift := Control.new()
 	lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(lift)
-	lift.add_child(PixelHud.picture("hud_tile_lit" if sel else "hud_tile"))
-	var pic := PixelHud.picture(icon)
-	pic.position = Vector2(3, 3) * p
+	var pic := PixelHud.full(icon)
+	pic.position = Vector2(1, 5) * p
+	if sel:   # a gold edge round the picked one
+		for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			var g := PixelHud.picture_of(PixelHud.silhouette(icon, PixelUi.GOLD, true))
+			g.position = pic.position + d * p
+			lift.add_child(g)
+	else:
+		pic.modulate = Color(0.84, 0.82, 0.82)
 	lift.add_child(pic)
-	var kl := PixelHud.text(key, PixelUi.GOLD_HI)
-	kl.position = Vector2(-1, -1) * p
-	lift.add_child(kl)
-	if count != "":
-		var n := PixelHud.text(count)
+	if count != "" and count != "1x":
+		var n := PixelHud.text(count.replace("x", ""))
 		lift.add_child(n)
-		n.position = Vector2(35, 35) * p - n.get_combined_minimum_size()
+		n.position = Vector2(w - 1, 38) * p - n.get_combined_minimum_size()
 	var under := Control.new()   # zero wide: a long name hangs over its neighbours' gaps, not pushes them apart
 	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	under.custom_minimum_size.y = 7 * PixelUi.text_px()
+	under.custom_minimum_size.y = (16 if sel and label != "" else 8) * PixelUi.text_px()
 	slot.add_child(under)
-	if sel:
+	var num := PixelHud.text(key, PixelUi.GOLD_HI if sel else Color("#CDBBA6"))
+	under.add_child(num)
+	num.position.x = roundf((w * p - num.get_combined_minimum_size().x) / 2.0 / p) * p
+	if sel and label != "":
 		var name := PixelHud.text(label, PixelUi.GOLD_HI)
 		under.add_child(name)
-		var w := name.get_combined_minimum_size().x
-		var x := roundf((35 * p - w) / 2.0 / p) * p
-		under.set_meta("name", [name, x, w])
-	_items.append({"sel": sel, "lift": lift, "at": 0.0 if sel else 3.0, "icon": pic if key != "X" else null, "base_y": 3.0 * p, "phase": _items.size() * 0.4, "under": under})
+		name.position.y = 8 * PixelUi.text_px()
+		var tw := name.get_combined_minimum_size().x
+		under.set_meta("name", [name, roundf((w * p - tw) / 2.0 / p) * p, tw])
+	_items.append({"sel": sel, "lift": lift, "at": 0.0 if sel else 4.0, "icon": pic if key != "X" else null, "base_y": 5.0 * p, "phase": _items.size() * 0.4, "under": under})

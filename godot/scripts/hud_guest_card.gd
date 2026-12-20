@@ -31,7 +31,7 @@ func _process(dt: float) -> void:
 		reset_size()
 		var vp := get_viewport_rect().size
 		var p := PixelUi.px()
-		position = Vector2(vp.x - size.x - 6 * p, roundf((vp.y - size.y) / 2.0 / p) * p)
+		position = Vector2(floorf((vp.x - size.x) / p) * p - 6 * p, roundf((vp.y - size.y) * 0.4 / p) * p)
 	if _t > 0.0 and _sig != "":
 		return
 	_t = 0.2

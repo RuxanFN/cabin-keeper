@@ -40,7 +40,7 @@ func _process(_dt: float) -> void:
 		_build()
 	reset_size()
 	var p := PixelUi.px()
-	position = Vector2(get_viewport_rect().size.x - size.x - 6 * p, 6 * p)
+	position = Vector2(floorf((get_viewport_rect().size.x - size.x) / p) * p - 6 * p, 6 * p)
 
 
 func set_hidden_ui(off: bool) -> void:
