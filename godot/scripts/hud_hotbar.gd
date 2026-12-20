@@ -113,7 +113,7 @@ func _add(key: String, icon: String, count: String, label: String, sel: bool) ->
 	lift.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(lift)
 	var pic := PixelHud.full(icon)
-	pic.position = Vector2(1, 5) * p
+	pic.position = Vector2(4, 5) * p
 	if sel:   # a gold edge round the picked one
 		for d in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
 			var g := PixelHud.picture_of(PixelHud.silhouette(icon, PixelUi.GOLD, true))
