@@ -302,6 +302,9 @@ func make_person(look: Dictionary, key: String, costume := "") -> Guest:
 
 ## 1.0 makePersonGLB's costume step: its own groups shown, the base parts it replaces hidden.
 static func apply_costume(g: Guest, costume: String) -> void:
+	if g.tripo:   # a Tripo model is the costume already
+		g.lap_fwd = float(COSTUMES.get(costume, {}).get("lap", 0.0))
+		return
 	for n in g.person.find_children("Costume_*", "Node3D", true, false):
 		var s := String(n.name)
 		n.visible = s == "Costume_" + costume or s.begins_with("Costume_" + costume + "_")
@@ -346,6 +349,8 @@ func hand_off(g: Guest, i: int) -> Vector3:
 	var key := "hand_off_%d" % i
 	if g.has_meta(key):
 		return g.get_meta(key)
+	if g.tripo:
+		return g.hand_offs[i]
 	var el: Node3D = g.elbows[i]
 	var found := Guest.HAND_OFF
 	for mi in el.find_children("*", "MeshInstance3D", true, false):
@@ -398,7 +403,7 @@ static func hop_gait(g: Guest, W: Dictionary, dt: float, vel: float) -> void:
 	for i in 2:   # the twig arms fly up and out in the air
 		var sd := -1.0 if i else 1.0
 		var a: Node3D = g.arms[i]
-		a.rotation = Vector3(a.rotation.x + (-0.15 * up - a.rotation.x) * k, a.rotation.y + (0.0 - a.rotation.y) * k, a.rotation.z + (sd * (0.07 + 0.55 * up) - a.rotation.z) * k)
+		a.rotation = Vector3(a.rotation.x + (-0.15 * up - a.rotation.x) * k, a.rotation.y + (0.0 - a.rotation.y) * k, a.rotation.z + (sd * ((float(g.get("arm_hang")) if "arm_hang" in g else 0.07) + 0.55 * up) - a.rotation.z) * k)
 		g.elbows[i].rotation.x = -0.15
 		g.elbows[i].rotation.y = 0.0
 
