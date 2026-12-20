@@ -53,3 +53,8 @@ godot/assets/models/pond.gltf*
 godot/assets/models/notebook.gltf*
 godot/screenshots/parity/ui/ref/
 godot/screenshots/parity/ui/new/
+
+# Obsidian: personal UI state (config in docs/.obsidian/app.json is shared)
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
+docs/.trash/

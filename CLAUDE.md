@@ -5,6 +5,7 @@ A cozy first-person winter-inn game in Godot 4.7.2 (`godot/`), aimed at Steam. T
 **1.0 is frozen.** Don't change, build or test it (`cabin-keeper.html`, `cabin-keeper/desktop/`) unless asked. Don't delete `cabin-keeper/`: 2.0 still copies its models from `cabin-keeper/assets/`, and several `godot/tools/` scripts read from it. Where `godot/` docs say "like 1.0" or ask for a 1.0 side-by-side, that is history, not a rule.
 
 ## Where things are
+- **Obsidian vault (Kevin, 2026-12-20): `docs/` is the vault, permanently.** Start at `docs/Home.md`. It is for 2.0 (Godot) only, never 1.0. Write specs, plans, decisions, ideas and playtest notes there as Markdown with `[[wikilinks]]` (new loose notes go in `docs/Notes/`), not as loose files elsewhere. Code-side docs stay in `godot/`.
 - `godot/`: the game. Setup, checks and layout: `godot/README.md`. System notes: its "System notes" section; read the matching entry before changing a system, and add new notes there.
 - `cabin-keeper/assets/*.json`: source of the cabin, item, furniture, people and cat models, copied in (gitignored) by `godot/tools/sync_assets.mjs`. All Blender scripts, 2.0 ones included (town, props, driveway), are in `cabin-keeper/blender/`.
 - `godot/BUGS.md`: open bugs. `godot/TOWN_LIFE_STATUS.md`: town-life work (check it against merged PRs; it can lag).
