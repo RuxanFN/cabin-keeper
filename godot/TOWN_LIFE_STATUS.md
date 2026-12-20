@@ -21,8 +21,10 @@ merges or changes hands.
 | 6 | Sidewalks, idle routines, pairs and chats, keeper reactions (Kevin 2026-12-13) | Opus | `claude/npc-ai-town-2e373d` | #252 | merged |
 | 7 | Aware and busy, PR 1: horn, car, storms (`docs/superpowers/specs/2026-12-19-town-aware-busy-design.md`) | Opus | `claude/npc-ai-improvements-d54cec` | #275 | open |
 | 8 | Aware and busy, PR 2: activities with props (rod, knitting, cups, shopping bags; plan `docs/superpowers/plans/2026-12-19-town-busy-pr2.md`) | Opus | `claude/town-busy-props` | #276 | open, stacked on #275 |
-| 9 | Aware and busy, PR 3: regulars stop and talk to each other | | | | not started |
-| 10 | Town homes: people seen living in their houses (`docs/superpowers/specs/2026-12-19-town-homes-design.md`), four PRs: house 12, a home and 24-hour day for everyone, all ten homes, polish | | | | design approved, not started |
+| 9 | Aware and busy, PR 3: regulars stop and talk to each other (plan `docs/superpowers/plans/2026-12-19-town-meet-pr3.md`) | Sonnet | `claude/town-regulars-chat-af013b` | #278 | open, stacked on #276 |
+| 10a | Town homes, 1 of 4: house 12, Hazel and June (`docs/superpowers/specs/2026-12-19-town-homes-design.md`, plan `docs/superpowers/plans/2026-12-19-town-homes-pr1.md`; changes the town generator: Christian to review) | Sonnet | `claude/town-home-first-13d074` | #279 | open, stacked on #275 and #276; Kevin looks before the rest |
+| 10b | Town homes PR 2: a home and a 24-hour day for everyone (plan `docs/superpowers/plans/2026-12-19-town-homes-pr2-days.md`) | Sonnet | `claude/town-routines-bf6dc6` | #277 | open, stacked on #275, #276 and #278; checks `-- --inn --check`, `-- --check` |
+| 10c | Town homes PR 3: all ten homes (plan `docs/superpowers/plans/2026-12-19-town-homes-pr3-all.md`), with #275 to #279 combined; Christian to review the house generator | Sonnet | `claude/town-homes-all-327f13` | | open, not played by hand; checks `-- --inn --check`, `-- --check`; left: polish (PR 4) |
 
 ## Done (2026-12-12)
 All five PRs are merged into `main`. Left for later, from the PRs' deferred minors: crowd walkers can pass through

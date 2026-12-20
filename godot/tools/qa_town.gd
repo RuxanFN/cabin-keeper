@@ -500,6 +500,8 @@ func _life_views(w: World, cam: Camera3D) -> void:
 	await _street_views(cam, life, keeper)
 	await _react_views(cam, life, keeper)
 	await _hold_views(cam, life, keeper)
+	await _meet_views(cam, life, keeper)
+	await _home_views(cam, life, keeper)
 	await _crowd_views(w, cam, life, keeper)
 	NightClock.hold = -1.0
 
@@ -680,6 +682,117 @@ func _hold_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
 	c.enable(true)
 
 
+## Regulars stopping to talk (town_meet.gd): Mara and Pip on Main Street with the clock running, Elias and Hazel on their
+## benches, each line from the front and both sides (meet_<where>_<n>_<side>.png).
+func _meet_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("meet" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	life.crowd.enable(false)
+	for v in [["street", 16.3, life.to_global(Vector3(-1.2, 0.2, -10.6)), "mara", "pip"],
+			["bench", 22.0, life.to_world("bench_square_1"), "elias", "hazel"]]:
+		cam.look_at_from_position(v[2] + Vector3(0, 60, 0.1), v[2] + Vector3(0, 120, 0), Vector3.UP)   # away while they spawn
+		keeper.global_position = v[2] + Vector3(14, 0.3, 0)
+		for k in life.bodies.keys():
+			life._free(k, "qa")
+		var hour: float = v[1]
+		NightClock.hold = hour
+		for _k in 60:
+			await get_tree().physics_frame
+		life.meets.reset()
+		while life.meets.with(v[3]) != v[4] and hour < v[1] + 1.0:
+			if v[0] == "street":
+				hour += 1.0 / Engine.physics_ticks_per_second / TownLife.SECS_PER_HOUR
+				NightClock.hold = hour
+			await get_tree().physics_frame
+		if life.meets.with(v[3]) != v[4]:
+			print("QA TOWN no chat ", v[0])
+			continue
+		var a: Guest = life.bodies[v[3]]
+		var b: Guest = life.bodies[v[4]]
+		for n in 2:
+			for _k in Engine.physics_ticks_per_second * (2 if n == 0 else 4):
+				await get_tree().physics_frame
+			var mid := (a.global_position + b.global_position) / 2.0 + Vector3(0, 0.9, 0)
+			var along := (b.global_position - a.global_position) * Vector3(1, 0, 1)
+			var far := along.length()
+			var side := along.normalized().cross(Vector3.UP)
+			if side.dot(a.global_basis.z + b.global_basis.z) < 0.0:
+				side = -side
+			var from := mid + side * (far * 0.75 + 1.6) + Vector3(0, 0.6, 0)
+			if v[0] == "bench":   # the bandstand stands between the benches' fronts: from behind them, over their heads
+				from = mid - side * (far * 0.45 + 1.0) + along.normalized() * 1.6 + Vector3(0, 3.2, 0)
+			cam.look_at_from_position(from, mid, Vector3.UP)   # settle first: a long jump shows half way for a few frames
+			for _k in 12:
+				await get_tree().process_frame
+			await _react_shot(cam, from, mid, "meet_%s_%d_front" % [v[0], n])
+			for g in [["a", a], ["b", b]]:
+				var p: Vector3 = g[1].global_position
+				var f: Vector3 = g[1].global_basis.z.normalized()
+				await _react_shot(cam, p + (f + f.cross(Vector3.UP)) * 1.2 + Vector3(0, 1.3, 0), p + Vector3(0, 0.8, 0), "meet_%s_%d_%s" % [v[0], n, g[0]])
+				await _react_shot(cam, p + f.cross(Vector3.UP) * -1.5 + Vector3(0, 0.9, 0), p + Vector3(0, 0.7, 0), "meet_%s_%d_%sside" % [v[0], n, g[0]])
+	life.meets.reset()
+	life.crowd.enable(true)
+
+
+## Town homes (town_home.gd): every house from the street and through both windows, by day, by evening and after bedtime,
+## its door from the side, and the room from inside for clipping (home_<house>_<view>_<when>.png). QA_TOWN_ONLY=home for
+## only these; QA_HOUSE=house03,house09 for some.
+func _home_views(cam: Camera3D, life: TownLife, keeper: Node3D) -> void:
+	if OS.get_environment(ONLY_ENV) != "" and not ("home" in OS.get_environment(ONLY_ENV).split(",")):
+		return
+	life.crowd.enable(false)
+	var some := OS.get_environment("QA_HOUSE")
+	for house in TownHomes.HOUSES:
+		if some != "" and not house in some.split(","):
+			continue
+		var room: Dictionary = life.homes.rooms[house]
+		var at := func(p: Vector3) -> Vector3: return life.to_global(room.xf * TownHomes.fit(p, room.w, room.layout.get("rigid", false)))
+		var who: Array = TownHomes.PEOPLE.keys().filter(func(k): return life._folk[k].home == "home_" + house)
+		var best := {}   # "day" and "eve": the hour the most of them are in and up
+		var score := {"day": 0, "eve": 0}
+		var bed := 0.0
+		for k in who:
+			bed = maxf(bed, TownHomes.bedtime(life._folk[k]))
+		for n in range(20, 116):
+			var h := n / 4.0
+			var c := 0
+			for k in who:
+				var f: Dictionary = life._folk[k]
+				var w := TownFolk.where(f, h + 0.05, life.walk_hours)
+				if not w.walking and w.place == f.home and TownFolk.activity(f, h) != "bed":
+					c += 1
+			var when := "day" if h < 17.0 else "eve"
+			if c > score[when]:
+				score[when] = c
+				best[when] = h + 0.05
+		keeper.global_position = at.call(Vector3(0, 0.4, 16))
+		for when in ["day", "eve", "bed"]:
+			if when != "bed" and not best.has(when):
+				continue
+			cam.look_at_from_position(at.call(Vector3(0, 60, 20)), at.call(Vector3(0, 120, 20)), Vector3.UP)   # away while they come and go
+			NightClock.hold = bed + 0.3 if when == "bed" else best[when]
+			for k in life.homes.inside.keys():
+				life.homes.inside[k].body.queue_free()
+				life.homes.inside.erase(k)
+			for _k in 240:
+				await get_tree().physics_frame
+			var views := [["front", Vector3(0, 2.6, 9.0), Vector3(0, 1.8, 0)],
+				["left", Vector3(-1.9, 1.75, 2.0), Vector3(-2.4, 1.15, -2.0)],
+				["right", Vector3(1.9, 1.75, 2.0), Vector3(2.4, 1.15, -2.0)]]
+			if when != "bed":
+				views += [["in", Vector3(0, 2.2, -0.3), Vector3(0, 0.9, -3.0)],
+					["inleft", Vector3(-0.3, 1.7, -0.5), Vector3(-2.4, 0.8, -2.0)],
+					["inright", Vector3(0.3, 1.7, -0.5), Vector3(2.4, 0.8, -2.0)],
+					["door", Vector3(3.3, 1.8, 4.5), Vector3(0, 1.2, 0)]]
+			for v in views:
+				cam.look_at_from_position(at.call(v[1]), at.call(v[2]), Vector3.UP)
+				for _k in 12:
+					await get_tree().process_frame
+				await _react_shot(cam, at.call(v[1]), at.call(v[2]), "home_%s_%s_%s" % [house, v[0], when])
+		print("QA TOWN home %s day %s eve %s bed %.2f" % [house, best.get("day"), best.get("eve"), bed])
+	life.crowd.enable(true)
+
+
 func _react_shot(cam: Camera3D, from: Vector3, to: Vector3, file: String) -> void:
 	cam.look_at_from_position(from, to, Vector3.UP)
 	for _i in 2:
@@ -835,6 +948,11 @@ func _perf_town(w: World) -> void:
 	NightClock.hold = 17.0
 	keeper.global_position = w.town.to_global(Vector3(26, 1.0, 3))
 	keeper.rotation.y = atan2(-1.0, 0.0)   # looking east along Main Street, toward the square
+	var at := OS.get_environment("QA_PERF_AT").split_floats(",")   # town x, z, keeper yaw, sky hour: another viewpoint
+	if at.size() == 4:
+		keeper.global_position = w.town.to_global(Vector3(at[0], 1.0, at[1]))
+		keeper.rotation.y = w.town.global_rotation.y + at[2]
+		NightClock.hold = at[3]
 	await get_tree().create_timer(12.0).timeout
 	for step in ["life on", "crowd phys off", "crowd proc off", "life phys off", "life proc off", "hidden", "life off"]:
 		match step:

@@ -1,19 +1,20 @@
 class_name TownClerk
 extends Node
-## A shop's clerk (town life PR 2; TownFolk.CLERKS). shop.gd and gas_station.gd each add one. While the shop is open and
-## the keeper comes within SPAWN m, a Guest body stands at `<kind>_clerk` (data/town_places.gd), swaying a little and
-## turning to the keeper within LOOK m; past FREE m (and out of view) it goes. At closing the clerk walks out to
-## `<kind>_door_out` (an "island" clerk, the post office's, can't: they go once out of view) and hands the body to
-## TownLife (`adopt`), which walks them home on their timetable (TownFolk.everyone). They pause while the keeper stands in
+## A shop's clerk (town life PR 2; TownFolk.CLERKS). shop.gd, gas_station.gd and garage.gd each add one. While their
+## timetable has them at work (TownFolk.where) and the keeper comes within SPAWN m, a Guest body stands at `<kind>_clerk`
+## (data/town_places.gd), swaying a little and turning to the keeper within LOOK m; past FREE m (and out of view) it goes.
+## Back from a meal or in the morning, TownLife walks them to the door and this node walks them in (`hand_in`).
+## Off to a meal or home, the clerk walks out to `<kind>_door_out` (an "island" clerk, the post office's, can't: they go
+## once out of view) and hands the body to TownLife (`adopt`), which walks them on. They pause while the keeper stands in
 ## their way. While this node has the body, TownLife leaves that clerk alone (`held`).
-
 const SPAWN := 30.0
 const FREE := 40.0
 const LOOK := 4.0
 
 var kind := ""
 var body: Guest = null
-var closing := false    ## walking out (or waiting to go) after closing time
+var closing := false    ## walking out (or waiting to go): a meal break, or home
+var _entering := false   ## walking in from the door
 var _t := 0.0
 
 
@@ -41,23 +42,39 @@ func _physics_process(dt: float) -> void:
 	if life == null or keeper == null:
 		return
 	var spot := life.to_world(kind + "_clerk")
-	var open := TownPlaces.is_open(kind, NightClock.sky_hour())
+	var key: String = TownFolk.CLERKS[kind].key
+	var w := TownFolk.where(life._folk[key], NightClock.sky_hour(), life.walk_hours)
+	var due: bool = not w.walking and w.place == kind + "_clerk"
 	if body == null:
-		if open and keeper.global_position.distance_to(spot) < SPAWN:
+		if due and keeper.global_position.distance_to(spot) < SPAWN:
+			if life.bodies.has(key):   # TownLife's, still on the way: it goes if unseen, else walks in from the door
+				if life._hidden(life.bodies[key].global_position, keeper):
+					life._free(key, "took over")
+				elif not TownPlaces.PLACES[kind + "_clerk"].get("island", false):
+					_enter(life, key)
+					return
+				else:
+					return
 			_spawn(life)
 		return
 	var d := keeper.global_position.distance_to(body.global_position)
 	if d > FREE and not _seen():
 		_free()
 		return
-	if not open and not closing:
+	if not due and not closing:
 		closing = true
+		_entering = false
 		if not TownPlaces.PLACES[kind + "_clerk"].get("island", false):
 			body.path = Array(life.path(body.global_position, life.to_world(kind + "_door_out"))).map(func(p): return life.to_local(p))
 			body.walk = null
 			body.add_to_group("walkers")   # the locked door opens for them from inside (DoorSwing), and their breath shows outdoors
 	if closing:
 		_leave(dt, keeper)
+	elif _entering:
+		if _walk(dt, keeper):
+			_entering = false
+			body.remove_from_group("walkers")
+			body.stand_still()
 	else:
 		_idle(dt, keeper)
 
@@ -77,6 +94,27 @@ func _spawn(life: TownLife) -> void:
 	body.stand_still()
 	closing = false
 	_t = randf() * 10.0
+
+
+func _enter(life: TownLife, key: String) -> void:
+	body = life.hand_in(key)
+	if body == null:
+		return
+	body.path = Array(life.path(body.global_position, life.to_world(kind + "_clerk"))).map(func(p): return life.to_local(p))
+	body.walk = null
+	closing = false
+	_entering = true
+
+
+## A step along the path; true once there. Waits while the keeper is in the way, never walking through them.
+func _walk(dt: float, keeper: Node3D) -> bool:
+	if body.path.size() < 2:
+		return true
+	if keeper.global_position.distance_to(body.global_position) < 0.9:
+		return false
+	var done := body.path_walk(dt)
+	body.position.y = body._along(body.walk, body.walk.s).y   # path_walk walks the inn's flat floor; shop floors and the diner's landing aren't at 0
+	return done
 
 
 func _free() -> void:
@@ -105,11 +143,7 @@ func _idle(dt: float, keeper: Node3D) -> void:
 
 func _leave(dt: float, keeper: Node3D) -> void:
 	if body.path.size() >= 2:
-		if keeper.global_position.distance_to(body.global_position) < 0.9:
-			return   # the keeper is in the way (still inside at closing): wait, never walk through them
-		var done := body.path_walk(dt)
-		body.position.y = body._along(body.walk, body.walk.s).y   # path_walk walks the inn's flat floor; shop floors and the diner's landing aren't at 0
-		if not done:
+		if not _walk(dt, keeper):
 			return
 		_life().adopt(TownFolk.CLERKS[kind].key, body)   # out of the door: home on their timetable (town_life.gd)
 		body = null
