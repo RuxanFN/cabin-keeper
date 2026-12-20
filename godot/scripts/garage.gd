@@ -171,6 +171,8 @@ func check(car: VehicleBody3D, player: Node3D) -> String:
 	var had: Dictionary = d.levels().duplicate()
 	var coins := int(GameState.g.get("coins", 0))
 	var was := player.global_position
+	var held := NightClock.hold
+	NightClock.hold = 16.0   # Dell is at work (at night he's home unless the wagon is damaged)
 	var pace := Engine.time_scale
 	Engine.time_scale = 1.0   # world.gd checks at 4x; the waits below count ticks
 	d.mend_all()
@@ -244,6 +246,7 @@ func check(car: VehicleBody3D, player: Node3D) -> String:
 	GameState.g["coins"] = coins
 	player.global_position = was
 	Engine.time_scale = pace
+	NightClock.hold = held
 	if why == "":
 		print("garage ok: drove in, the door opened and shut, the repair charged and mended")
 	return why

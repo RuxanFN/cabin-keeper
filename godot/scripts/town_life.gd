@@ -215,13 +215,13 @@ func _exit_tree() -> void:
 	Guest.drop_bare()
 
 
-## The walk between two places, in town space (a clerk's starts at their shop door: TownFolk.walk_from).
+## The walk between two places, in town space (to or from a clerk's spot it's the shop door: TownFolk.walk_from).
 func walk_path(from: String, to: String) -> PackedVector3Array:
 	var k := from + "|" + to
 	if _paths.has(k):
 		return _paths[k]
 	var a := to_world(TownFolk.walk_from(from))
-	var b := to_world(to)
+	var b := to_world(TownFolk.walk_from(to))
 	var out := PackedVector3Array()
 	for p in path(a, b):
 		out.append(to_local(p))
@@ -238,9 +238,23 @@ static func _length(p: PackedVector3Array) -> float:
 	return s
 
 
-## Game hours to walk from one place to another at SPEED (TownFolk.where's `walk_hours`).
-func walk_hours(from: String, to: String) -> float:
-	return _length(walk_path(from, to)) / SPEED / SECS_PER_HOUR
+## Game hours to walk from one place to another at SPEED (TownFolk.where's `walk_hours`), setting off at sky hour `at`: an
+## hour is NightClock.DAY_HOUR s before the afternoon's open, SECS_PER_HOUR from then on.
+func walk_hours(from: String, to: String, at := NightClock.OPEN_HOUR) -> float:
+	return _length(walk_path(from, to)) / SPEED / (NightClock.DAY_HOUR if at < NightClock.OPEN_HOUR else SECS_PER_HOUR)
+
+
+## Who is in each home at sky hour `hour`, for the windows and the rooms: house place -> [{key, asleep, doing}]. A house
+## with nobody in isn't listed. The crowd's cast are `cast_<n>`.
+func at_home(hour: float) -> Dictionary:
+	var out := {}
+	for f in _folk.values():
+		var w := TownFolk.where(f, hour, walk_hours)
+		if not w.walking and w.place == f.home:
+			var a := TownFolk.activity(f, hour)
+			out.get_or_add(f.home, []).append({"key": f.key, "asleep": a == "bed", "doing": a})
+	crowd.add_home(out, hour)
+	return out
 
 
 ## The point `d` m along a town-space path, and the index of the next corner.
@@ -313,13 +327,10 @@ func _process(dt: float) -> void:
 	if keeper == null or NavigationServer3D.map_get_iteration_id(get_world_3d().navigation_map) == 0:
 		return
 	var h := NightClock.sky_hour()
-	var lit := {}
 	for key in _folk:
 		var f: Dictionary = _folk[key]
 		var w := TownFolk.where(f, h, walk_hours)
 		var home: bool = not w.walking and w.place == f.home
-		if home:
-			lit[String(w.place).trim_prefix("home_")] = true
 		if held.has(key) or key == talking:
 			continue
 		var away: bool = home or (f.has("kind") and not w.walking and w.place == f.kind + "_clerk")   # indoors, or the shop's clerk
@@ -343,6 +354,11 @@ func _process(dt: float) -> void:
 			var d := keeper.global_position.distance_to(want)
 			if d < SPAWN and (d > HIDE or not _seen(want)) and (get_tree().get_nodes_in_group("townfolk").size() < CAP or crowd.give_way()):
 				_spawn(key, w)
+	var lit := {}   # someone in and awake
+	var inside := at_home(h)
+	for place in inside:
+		if inside[place].any(func(p): return not p.asleep):
+			lit[String(place).trim_prefix("home_")] = true
 	for house in _lit.keys() + lit.keys():
 		if _lit.has(house) != lit.has(house):
 			_window(house, lit.has(house))
@@ -466,12 +482,25 @@ func adopt(key: String, b: Guest) -> void:
 	_st[key] = {"to": "", "arrived": true, "sit_k": -1.0, "yaw": b.rotation.y, "idle": TownIdle.fresh()}
 
 
+## A clerk back at their shop door, handed to their TownClerk to walk in (the other way round from `adopt`); null until
+## they're there.
+func hand_in(key: String) -> Guest:
+	var st: Dictionary = _st[key]
+	if not st.arrived or not String(st.to).ends_with("_clerk"):
+		return null
+	var b: Guest = bodies[key]
+	bodies.erase(key)
+	_st.erase(key)
+	held[key] = true
+	return b
+
+
 ## Off to `place` on the navmesh, standing up first if sitting.
 func _go(key: String, place: String) -> void:
 	var b: Guest = bodies[key]
 	var st: Dictionary = _st[key]
 	var p := [b.position]
-	for q in path(b.global_position, to_world(place)):
+	for q in path(b.global_position, to_world(TownFolk.walk_from(place))):
 		p.append(to_local(q))
 	b.path = p
 	b.walk = null
@@ -642,7 +671,7 @@ func _ground(b: Guest) -> float:
 	return b._along(b.walk, b.walk.s).y if b.walk else b.position.y
 
 
-## A house's dark windows lit (someone's home) or dark again: its WinDark surfaces take its own lit glass.
+## A house's dark windows lit (someone's home and awake) or dark again: its WinDark surfaces take its own lit glass.
 func _window(house: String, on: bool) -> void:
 	if not _glass.has(house):
 		_glass[house] = get_parent().find_child("Bld_%sMesh" % house, true, false)

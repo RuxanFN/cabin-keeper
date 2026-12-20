@@ -29,8 +29,59 @@ static func run(life: TownLife) -> String:
 	for c in [["bakery", 6.0, true], ["bakery", 23.5, true], ["bakery", 24.5, false], ["diner", 25.5, true], ["diner", 26.5, false], ["gas", 29.0, true]]:
 		if TownPlaces.is_open(c[0], c[1]) != c[2]:
 			return "town life: is_open(%s, %.1f) should be %s" % c
-	var walks := sidewalks(life)
-	return walks if walks != "" else timetables(life)
+	var why := homes()
+	if why != "":
+		return why
+	why = sidewalks(life)
+	return why if why != "" else timetables(life)
+
+
+## Town homes PR 2: everyone has a home and a whole day, 5 AM (5) to 5 AM (29): up, breakfast and bed (the sleep), one
+## meal break for a shop's clerk, a household and hours for every crowd look, and Dell at the garage while the keeper's car
+## is damaged. Walks, hours and shared spots are `timetables`'.
+static func homes() -> String:
+	var bad: Array[String] = []
+	for f in TownFolk.everyone():
+		if not String(f.home).begins_with("home_house") or not TownPlaces.PLACES.has(f.home):
+			bad.append("%s has no home" % f.key)
+			continue
+		var day: Array = f.day
+		if float(day[0][0]) != TownPlaces.OPENS or float(day[-1][0]) >= 29.0 or day[0][1] != f.home:
+			bad.append("%s's day doesn't start at home at 5 AM and end before the next" % f.key)
+		var acts := day.map(func(e): return e[2])
+		for a in ["up", "breakfast", "bed"]:
+			if not acts.has(a):
+				bad.append("%s has no \"%s\"" % [f.key, a])
+		for e in day:
+			if e[2] in ["up", "breakfast", "bed"] and e[1] != f.home:
+				bad.append("%s's \"%s\" isn't at home" % [f.key, e[2]])
+			if not TownFolk.DOING.has(e[2]):
+				bad.append("no words for what %s does (%s)" % [f.key, e[2]])
+		if f.has("kind") and not f.kind in ["gas", "garage"]:
+			var spells := day.filter(func(e): return e[1] == f.kind + "_clerk").size()
+			if spells != 2 or acts.count("lunch") != 1:
+				bad.append("%s wants one meal break (%d spells at work)" % [f.key, spells])
+	if TownFolk.CAST.size() != TownFolk.OUTFITS.size():
+		bad.append("%d crowd households for %d looks" % [TownFolk.CAST.size(), TownFolk.OUTFITS.size()])
+	var late := false
+	for c in TownFolk.CAST:
+		if not String(c.home).begins_with("home_house") or not TownPlaces.PLACES.has(c.home) or not (c.up >= 5.0 and c.up < c.bed and c.bed <= 29.0):
+			bad.append("a crowd household is wrong: %s" % c)
+		late = late or c.bed > 28.0
+	if not late:
+		bad.append("nobody in the crowd is up late enough to walk the dog")
+	var dell: Array = TownFolk.everyone().filter(func(f): return f.key == "garage_clerk")
+	var saved = GameState.g.get("dents", {})
+	GameState.g["dents"] = {"front": 1}
+	var h := 5.0
+	while h <= 29.0:
+		var w := TownFolk.where(dell[0], h, func(_a, _b, _c := 0.0): return 1.0)
+		if w.walking or w.place != "garage_clerk":
+			bad.append("Dell is away from the garage at %.1f with the car damaged" % h)
+			break
+		h += 0.5
+	GameState.g["dents"] = saved
+	return "" if bad.is_empty() else "town homes: " + "; ".join(bad.slice(0, 8)) + (" (and %d more)" % (bad.size() - 8) if bad.size() > 8 else "")
 
 
 ## Townsfolk keep to the sidewalks (town_nav.gd's costly Road region): over every walk between two outdoor places, at
@@ -94,7 +145,7 @@ static func timetables(life: TownLife) -> String:
 				continue
 			if i > 0 and e[0] <= day[i - 1][0]:
 				bad.append("%s's entries are out of order at %.2f" % [f.key, e[0]])
-			var arrive := float(e[0]) + (0.0 if float(e[0]) <= TownPlaces.OPENS else float(wh.call(from, to)))   # at the start of the afternoon they're already there
+			var arrive := float(e[0]) + (0.0 if float(e[0]) <= TownPlaces.OPENS else float(wh.call(from, to, e[0])))   # at the start of the afternoon they're already there
 			var leave: float = day[i + 1][0] if i + 1 < day.size() else 30.0
 			if arrive > leave + 0.001:
 				bad.append("%s leaves for %s at %.2f and gets there at %.2f, after the next entry (%.2f)" % [f.key, to, e[0], arrive, leave])
@@ -200,12 +251,12 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 	print("town life: Hazel got up from the bench: rose %.2f m, legs at %.2f, %.1f m along" % [rose, b.legs[0].position.y, b.walk.s if b.walk else -1.0])
 	if absf(b.legs[0].position.y - 0.64) > 0.03 or b.path.size() < 2:
 		return "town life: Hazel walked off the bench still posed sitting (legs at %.2f, standing 0.64)" % b.legs[0].position.y
-	# walking: Mara between the bakery and the bridge rail at 4:20 PM spawns on the path
+	# walking: Mara between the bakery and the bridge rail at 4:15 PM spawns on the path
 	var mr: Dictionary = TownFolk.REGULARS.filter(func(f): return f.key == "mara")[0]
-	NightClock.hold = 16.6
-	var mw := TownFolk.where(mr, 16.6, life.walk_hours)
+	NightClock.hold = 16.25
+	var mw := TownFolk.where(mr, 16.25, life.walk_hours)
 	if not mw.walking:
-		return "town life: the check expects Mara walking at 4:36 PM (she is at %s)" % mw.place
+		return "town life: the check expects Mara walking at 4:15 PM (she is at %s)" % mw.place
 	var ms := life.spot("mara")
 	_stand_off(player, life.to_world("bench_overlook_1"), 3.0, Vector3(0, 0, -1))   # far from everyone first: a fresh body, not one left from 5 PM
 	for _k in 30:
@@ -256,7 +307,7 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 			var g := n as Node3D
 			var id := g.get_instance_id()
 			if last.has(id):
-				var v := Vector2(g.global_position.x - last[id].x, g.global_position.z - last[id].z).length() * Engine.physics_ticks_per_second
+				var v := Vector2(g.global_position.x - last[id].x, g.global_position.z - last[id].z).length() / player.get_physics_process_delta_time()   # game seconds: --check runs at time_scale 4
 				if v > top:
 					top = v
 					who = String(g.data.key)
@@ -365,8 +416,16 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 						overlaps += 1
 						break
 		var now := {}
+		var cast := {}
 		for w in c.live:
 			now[w.get_instance_id()] = w.global_position
+			if w.is_queued_for_deletion():
+				continue
+			if cast.has(w.data.cast):
+				return "town homes: cast member %d is out twice at once" % w.data.cast
+			cast[w.data.cast] = true
+			if c._st[w].phase == "home" and c._st[w].spot.name != TownFolk.CAST[w.data.cast].home:
+				return "town homes: a walker is heading home to %s, not their own" % c._st[w].spot.name
 		for id in now:
 			if not last.has(id):
 				born += 1
@@ -384,7 +443,7 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 			if c.live.size() == mini(c.target(16.0), TownLife.CAP - others):
 				at30 = k
 			elif k > rate * 36:
-				return "town life: %d walkers after 30 s at 4 PM, want %d" % [c.live.size(), mini(c.target(16.0), TownLife.CAP - others)]
+				return "town life: %d walkers after 30 s at 4 PM, want %d (%s)" % [c.live.size(), mini(c.target(16.0), TownLife.CAP - others), c.live.map(func(w): return "%d %s %s" % [w.data.cast, c._st[w].phase, c._st[w].spot.name])]
 	print("town life: walkers on the road %d of %d samples, inside someone %d, longest on the road %s" % [on_road, samples, overlaps, worst_run])
 	if on_road > samples * 0.15:   # `sidewalks`' own limit: the stone bridge has no sidewalk, so this runs 9 to 12% with the crowd's luck
 		return "town life: walkers were on the road %d of %d times (want 15%% or less: crossings and the bridge)" % [on_road, samples]
@@ -644,6 +703,29 @@ static func _clerks(life: TownLife, player: Node3D, shops: Dictionary):   # unty
 	GameState.load_game()
 	if int(GameState.g.townMet.get("bakery_clerk", 0)) != 1:
 		return "town life: townMet did not survive a save and load (%s)" % GameState.g.townMet
+	NightClock.hold = 12.5   # the baker's meal break: the shop stays open and still sells
+	var aside := life.to_world("bakery_door_out") + life.global_transform.basis * Vector3(3, 0.3, 0)   # out of the baker's way
+	player.global_position = aside
+	for _k in 600:
+		await tree.physics_frame
+		if bakery.clerk == null:
+			break
+	if bakery.clerk != null:
+		return "town homes: the baker never left for the meal break"
+	player.global_position = life.to_world("bakery_counter") + Vector3(0, 0.3, 0)
+	await tree.physics_frame
+	bakery.interact(player)
+	if not bakery.open_now() or not hud._shop.visible:
+		return "town homes: the bakery didn't sell with its clerk on a break"
+	hud.close_shop()
+	NightClock.hold = 16.0
+	player.global_position = aside
+	for _k in 600:
+		await tree.physics_frame
+		if bakery.clerk != null:
+			break
+	if bakery.clerk == null:
+		return "town homes: the baker didn't come back from the break"
 	NightClock.hold = 24.5
 	player.global_position = life.to_world("bakery_door_out") + Vector3(0, 0.3, 0)
 	var swung := 0.0   # the door must open for the baker walking out, though it's locked to the keeper outside

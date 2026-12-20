@@ -44,30 +44,30 @@ const CLERKS := {
 }
 
 
-## Town life PR 3: the regulars, each on a day over TownPlaces in sky hours (14 to 30; 30 is 6 AM): `[hour, place,
-## activity]`, leaving the place before at `hour` and getting there a walk later (TownLife.walk_hours). Before their first
-## entry they're at `home` (indoors: a house door, TownPlaces' home_*), and an entry at the start of the afternoon (14) means
-## already there. Each day keeps to one neighbourhood (`hood`) except the walks to and from home, leaves time for every walk,
-## and never sends anyone into a shop after hours (check_town_life.gd). `trait` drives their talk in PR 4.
+## Town life PR 3: the regulars, each on a whole day over TownPlaces in sky hours (5 AM is 5, the next 5 AM 29):
+## `[hour, place, activity]`, leaving the place before at `hour` and getting there a walk later (TownLife.walk_hours). "up",
+## "breakfast" and "bed" (asleep) are at `home` (a house door, TownPlaces' home_*). Each place out keeps to one neighbourhood
+## (`hood`) between two trips home, leaves time for every walk, and never sends anyone into a shop after hours
+## (check_town_life.gd). `trait` drives their talk in PR 4.
 const REGULARS: Array[Dictionary] = [
 	{"key": "mara", "name": "Mara Lind", "role": "Retired teacher", "trait": "chatty", "home": "home_house14",
 		"look": {"coat": 0x7A4A6A, "trim": 0xE8D8C0, "pants": 0x3A3440, "boots": 0x4A3424, "skin": 0xF0CDB0, "hair": 0xD0D0CC, "hairStyle": "bun", "scarf": 0xD8B04A, "glasses": true, "scale": 0.94},
-		"day": [[14.0, "bakery_counter", "buy"], [16.0, "bridge_rail", "watch"], [18.5, "cafe_counter", "coffee"], [20.5, "diner_counter", "supper"], [23.0, "home_house14", "home"]]},
+		"day": [[5.0, "home_house14", "bed"], [6.5, "home_house14", "up"], [7.0, "home_house14", "breakfast"], [8.5, "post_counter", "post"], [10.5, "home_house14", "home"], [14.0, "bakery_counter", "buy"], [16.0, "bridge_rail", "watch"], [18.5, "cafe_counter", "coffee"], [20.5, "diner_counter", "supper"], [23.0, "home_house14", "home"], [24.0, "home_house14", "bed"]]},
 	{"key": "elias", "name": "Elias Brandt", "role": "Ice fisher", "trait": "quiet", "home": "home_house15",
 		"look": {"coat": 0x3E5A4A, "trim": 0xC8B890, "pants": 0x34343C, "boots": 0x3A2A20, "skin": 0xD8A07A, "hair": 0x6A6660, "hairStyle": "short", "beard": true, "hat": "beanie", "hatColor": 0x8A6A3A, "scale": 1.04},
-		"day": [[14.5, "bench_dock_1", "fish"], [19.5, "home_house15", "home"], [22.0, "bench_square_2", "sit"], [24.5, "home_house15", "home"]]},
+		"day": [[5.0, "home_house15", "up"], [5.25, "home_house15", "breakfast"], [6.0, "bench_dock_1", "fish"], [10.0, "home_house15", "home"], [14.5, "bench_dock_1", "fish"], [19.5, "home_house15", "home"], [22.0, "bench_square_2", "sit"], [24.5, "home_house15", "home"], [26.0, "home_house15", "bed"]]},
 	{"key": "hazel", "name": "Hazel Moss", "role": "Knitter", "trait": "kind", "home": "home_house12",
 		"look": {"coat": 0xB0603A, "trim": 0xF0E2C8, "pants": 0x40384A, "boots": 0x5A3A26, "skin": 0xC88A64, "hair": 0x2A1A14, "hairStyle": "curly", "scarf": 0x5A7A9A, "earmuffs": true, "scale": 0.97},
-		"day": [[14.5, "square", "stroll"], [16.0, "bench_square_1", "knit"], [19.0, "records_counter", "browse"], [21.0, "bench_square_3", "sit"], [22.5, "home_house12", "home"]]},
+		"day": [[5.0, "home_house12", "bed"], [7.0, "home_house12", "up"], [7.5, "home_house12", "breakfast"], [9.0, "grocery_counter", "errand"], [11.5, "home_house12", "home"], [14.5, "square", "stroll"], [16.0, "bench_square_1", "knit"], [19.0, "records_counter", "browse"], [21.0, "bench_square_3", "sit"], [22.5, "home_house12", "home"], [24.0, "home_house12", "bed"]]},
 	{"key": "otto", "name": "Otto Brun", "role": "Retired miller", "trait": "gruff", "home": "home_house08",
 		"look": {"coat": 0x5A4632, "trim": 0xD8C8A8, "pants": 0x3A3A44, "boots": 0x3A2A20, "skin": 0xE2B08A, "hair": 0x9A9A96, "hairStyle": "short", "bigBeard": true, "hat": "beanie", "hatColor": 0x3A4A5A, "scale": 1.05},
-		"day": [[15.0, "bench_overlook_1", "look"], [18.0, "home_house08", "home"], [21.0, "bench_overlook_1", "stars"], [23.5, "home_house08", "home"]]},
+		"day": [[5.0, "home_house08", "up"], [5.25, "home_house08", "breakfast"], [7.0, "bench_square_3", "sit"], [10.0, "home_house08", "home"], [15.0, "bench_overlook_1", "look"], [18.0, "home_house08", "home"], [21.0, "bench_overlook_1", "stars"], [23.5, "home_house08", "home"], [24.75, "home_house08", "bed"]]},
 	{"key": "pip", "name": "Pip Pruitt", "role": "Student", "trait": "dreamy", "home": "home_house02",
 		"look": {"coat": 0x4A7AA0, "trim": 0xF0E8D8, "pants": 0x2E2E38, "boots": 0x6A3A2A, "skin": 0xF2D2B6, "hair": 0xC07A3A, "hairStyle": "braid", "scarf": 0xC0392B, "hat": "beanie", "hatColor": 0xE2C28A, "scale": 0.9},
-		"day": [[14.0, "post_counter", "post"], [16.0, "grocery_counter", "errand"], [18.5, "bridge_rail", "dream"], [20.5, "cafe_counter", "cocoa"], [23.0, "home_house02", "home"]]},
+		"day": [[5.0, "home_house02", "bed"], [9.0, "home_house02", "up"], [9.5, "home_house02", "breakfast"], [10.5, "cafe_counter", "cocoa"], [12.0, "home_house02", "home"], [14.0, "post_counter", "post"], [16.0, "grocery_counter", "errand"], [18.5, "bridge_rail", "dream"], [20.5, "cafe_counter", "cocoa"], [23.0, "home_house02", "home"], [26.0, "home_house02", "bed"]]},
 	{"key": "bram", "name": "Bram Holt", "role": "Snowplough driver", "trait": "tired", "home": "home_house01",
 		"look": {"coat": 0xD08A2A, "trim": 0x3A3A3A, "pants": 0x34343E, "boots": 0x2A2420, "skin": 0x9A6A4A, "hair": 0x1E1612, "hairStyle": "short", "mustache": true, "hat": "beanie", "hatColor": 0x2E3A5A, "scale": 1.08},
-		"day": [[16.5, "hardware_counter", "parts"], [18.0, "gas_door_out", "fuel"], [23.5, "diner_counter", "coffee"], [25.5, "home_house01", "home"]]},
+		"day": [[5.0, "home_house01", "bed"], [10.0, "home_house01", "up"], [10.5, "home_house01", "breakfast"], [12.0, "bakery_counter", "buy"], [14.0, "home_house01", "home"], [16.5, "hardware_counter", "parts"], [18.0, "gas_door_out", "fuel"], [23.5, "diner_counter", "coffee"], [25.5, "home_house01", "home"], [28.0, "home_house01", "bed"]]},
 ]
 
 
@@ -88,29 +88,65 @@ const OUTFITS: Array[Dictionary] = [
 	{"coat": 0x2E4A3A, "trim": 0xE8D8C0, "pants": 0x4A3A30, "boots": 0x3A2A20, "skin": 0xF0C8A8, "hair": 0x5A3720, "hairStyle": "pony", "hat": "beanie", "hatColor": 0xC24A3A, "scale": 0.89},
 ]
 
-## Each clerk's home, where they walk after closing (TownFolk.CLERKS). The gas station never closes.
+## The crowd's households, one per OUTFITS look.
+## `home`, and the hours they get `up` and go to `bed`; their errands in between are TownCrowd's.
+const CAST: Array[Dictionary] = [
+	{"home": "home_house01", "up": 6.5, "bed": 23.0}, {"home": "home_house01", "up": 7.0, "bed": 23.5},
+	{"home": "home_house03", "up": 8.0, "bed": 22.5}, {"home": "home_house03", "up": 6.0, "bed": 21.5},
+	{"home": "home_house04", "up": 9.0, "bed": 24.5}, {"home": "home_house04", "up": 10.0, "bed": 26.0},
+	{"home": "home_house06", "up": 7.5, "bed": 22.0}, {"home": "home_house06", "up": 11.0, "bed": 29.0},
+	{"home": "home_house08", "up": 6.0, "bed": 22.0}, {"home": "home_house08", "up": 8.0, "bed": 23.0},
+	{"home": "home_house02", "up": 10.0, "bed": 27.0},
+	{"home": "home_house14", "up": 11.0, "bed": 29.0},
+	{"home": "home_house15", "up": 9.0, "bed": 28.5},
+]
+
+## Each clerk's home (TownFolk.CLERKS). Ray and Dell Hollis share house 09.
 const CLERK_HOMES := {"bakery": "home_house06", "grocery": "home_house02", "cafe": "home_house12", "diner": "home_house14",
-	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": "", "garage": ""}
+	"records": "home_house15", "post": "home_house03", "hardware": "home_house04", "gas": "home_house09", "garage": "home_house09"}
+## A shop clerk's day after up (5) and breakfast: [leave for work, leave for the meal break, where, leave for work again,
+## bed]; home at closing. Ray and Dell have no shop to shut: [leave for work, leave for home, bed].
+const CLERK_DAYS := {
+	"bakery": [5.5, 12.0, "cafe_counter", 13.0, 26.0], "grocery": [5.5, 11.0, "diner_counter", 12.0, 27.0],
+	"cafe": [5.5, 13.0, "bridge_rail", 14.0, 28.0], "diner": [5.5, 14.5, "home_house14", 15.25, 27.0],
+	"records": [5.5, 12.5, "bench_square_2", 13.5, 26.0], "post": [5.5, 13.0, "cafe_counter", 14.0, 26.5],
+	"hardware": [5.5, 12.0, "bridge_rail", 12.75, 27.0],
+	"gas": [5.75, 19.0, 27.0], "garage": [6.0, 19.5, 27.25],
+}
 
 
-## Everyone on a timetable: the regulars, and the clerks (at the counter from opening (wake-up) while their shop is
-## open, then home). A clerk's `kind` is their shop.
+## Everyone on a timetable: the regulars, and the clerks. A clerk's `kind` is their shop. A shop keeps its hours while its
+## clerk is out; the player can still buy (shop.gd).
 static func everyone() -> Array:
 	var out: Array = REGULARS.duplicate()
 	for kind in CLERKS:
 		var c: Dictionary = CLERKS[kind].duplicate()
+		var home: String = CLERK_HOMES[kind]
+		var work: String = kind + "_clerk"
+		var d: Array = CLERK_DAYS[kind]
 		c.kind = kind
-		c.home = CLERK_HOMES[kind]
-		c.day = [[TownPlaces.OPENS, kind + "_clerk", "work"]]
-		if CLERK_HOMES[kind] != "":   # the gas station and its garage never close
-			c.day.append([TownPlaces.DINER_CLOSE if kind == "diner" else TownPlaces.SHOPS_CLOSE, c.home, "home"])
+		c.home = home
+		c.day = [[5.0, home, "up"], [5.25, home, "breakfast"], [d[0], work, "work"]]
+		if d.size() == 3:
+			c.day += [[d[1], home, "home"], [d[2], home, "bed"]]
+		else:
+			c.day += [[d[1], d[2], "lunch"], [d[3], work, "work"],
+				[TownPlaces.DINER_CLOSE if kind == "diner" else TownPlaces.SHOPS_CLOSE, home, "home"], [d[4], home, "bed"]]
 		out.append(c)
 	return out
+
+
+## The keeper's car has crash damage: Dell waits at the garage for it, whatever the hour.
+static func car_damaged() -> bool:
+	var d = GameState.g.get("dents", {})
+	return d is Dictionary and d.values().any(func(v): return int(v) > 0)
 
 
 ## Where `f` (an everyone() entry) is at sky hour `hour`, from the timetable alone: {place, walking, from, to, t (0-1 of the
 ## walk)}; `place` is where they are or, walking, where they're headed. `walk_hours(from, to) -> float` (TownLife.walk_hours).
 static func where(f: Dictionary, hour: float, walk_hours: Callable) -> Dictionary:
+	if f.key == "garage_clerk" and car_damaged():
+		return {"place": "garage_clerk", "walking": false, "from": "garage_clerk", "to": "garage_clerk", "t": 1.0}
 	var day: Array = f.day
 	var i := -1
 	while i + 1 < day.size() and float(day[i + 1][0]) <= hour:
@@ -121,7 +157,7 @@ static func where(f: Dictionary, hour: float, walk_hours: Callable) -> Dictionar
 	var from: String = f.home if i == 0 else day[i - 1][1]
 	var h0 := float(day[i][0])
 	if h0 > TownPlaces.OPENS:
-		var wh := float(walk_hours.call(from, to))
+		var wh := float(walk_hours.call(from, to, h0))
 		if wh > 0.0 and hour - h0 < wh:
 			return {"place": to, "walking": true, "from": from, "to": to, "t": (hour - h0) / wh}
 	return {"place": to, "walking": false, "from": from, "to": to, "t": 1.0}
@@ -171,7 +207,9 @@ const DOING := {
 	"post": ["off to the post office", "posting a letter"], "errand": ["off to the grocery", "running an errand"],
 	"dream": ["off to the bridge", "daydreaming"], "cocoa": ["off for a cocoa", "having a cocoa"],
 	"parts": ["off to the hardware shop", "after a part for the plough"], "fuel": ["off to the gas station", "fuelling up"],
-	"work": ["off to work", "working"],
+	"work": ["off to work", "working"], "lunch": ["off for a bite", "having a bite to eat"],
+	"up": ["getting up", "just up"], "breakfast": ["heading home for breakfast", "having breakfast"],
+	"bed": ["off to bed", "asleep"],
 }
 
 
