@@ -1383,6 +1383,20 @@ func _eating(dt: float, t: float) -> void:
 			elbows[1].rotation.x = -1.1 + dip * 0.3 - up * 0.75
 		clear_hands()
 		var hand := person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))   # the bowl rides in the left mitten
+		if skin:   # held up in front of the chest, under the chin: the spoon goes a short way up, not across the body from the side
+			var ml := person.to_local((head as Node3D).to_global(mouth_off))
+			var sh := person.to_local((arms[0] as Node3D).global_position)   # mid-chest, below the shoulder: with no neck the shoulder is level with the chin
+			var tgt := Vector3(lerpf(hand.x, ml.x, 0.55), minf(sh.y - 0.17, ml.y - 0.3) + up * 0.03, ml.z + 0.17)   # and well below a low mouth (the musician's is level with his shoulders)
+			var hr := (skin.body.get("hand_r", 0.05) as float)
+			for it in 3:   # a steep forearm (an accordion on the chest pushes the hand in) raised the mitten past the bowl to the face
+				reach_arm(0, person.to_global(tgt))
+				var ho: Vector3 = hand_offs[0]
+				var tip := person.to_local((elbows[0] as Node3D).to_global(ho + ho.normalized() * hr * 1.4))
+				var over := tip.y - (ml.y - 0.09)
+				if over <= 0.0:
+					break
+				tgt += Vector3(0, -over, over * 0.6)
+			hand = person.to_local((elbows[0] as Node3D).to_global(hand_offs[0]))
 		lap.position = Vector3(hand.x * 0.8, hand.y + 0.015 / scale.y, hand.z)
 		lap.rotation.x = 0.0
 	else:
@@ -1396,9 +1410,9 @@ func _eating(dt: float, t: float) -> void:
 		lap.position = (E.from as Vector3).lerp(to, minf(1.0, drink_k * 1.6))
 		lap.rotation.x = th
 		var ex := _mitten_extra()   # a big mitten holds the bowl further round its side and under it, clear of the face
-		if skin:   # a Tripo mitten is as big as the face: one under the bowl's foot tips it to the lips, the other rests
+		if skin:   # a Tripo mitten is as big as the face: one at the bowl's side tips it to the lips, the other rests
 			var hr := (skin.body.get("hand_r", 0.05) as float)
-			reach_arm(0, lap.to_global(Vector3(-hand_side * 0.02, -hr * 0.55, 0.02)))
+			reach_arm(0, lap.to_global(Vector3(-hand_side * (0.085 + hr * 0.6), -0.005, 0.0)))   # by the bowl's side: one under its foot pointed up the face and hid it
 			reach_arm(1, torso.to_global(Vector3(-0.13 * hand_side, 0.72, 0.24 + lap_fwd)))
 		else:
 			var grip := Vector3(0.112 + ex, 0.035 - ex, 0.01 + ex * 0.6)
@@ -1433,8 +1447,9 @@ func _eating(dt: float, t: float) -> void:
 			if look_key() in FRONT_SPOON:   # shortcut: by name; measure the beard's width if another big beard joins
 				dir = (rgt * lerpf(-0.55, -0.45, up) + fwd * lerpf(-0.6, -0.85, up) + upv * lerpf(-0.12, 0.3, up)).normalized()
 			else:
-				dir = (rgt * lerpf(-0.55, -0.95, up) + fwd * lerpf(-0.6, -0.25, up) + upv * lerpf(-0.12, 0.2, up)).normalized()
-				sl = lerpf(1.55, 1.85, up)   # far enough out at the mouth that the mitten clears a narrow cheek
+				dir = (rgt * lerpf(-0.85, -0.75, up) + fwd * lerpf(-0.3, -0.35, up) + upv * lerpf(-0.2, 0.45, up)).normalized()
+				var neck := person.to_local((head as Node3D).to_global(mouth_off)).y - person.to_local((arms[1] as Node3D).global_position).y
+				sl = lerpf(1.55, lerpf(1.75, 2.15, clampf((0.15 - neck) / 0.1, 0.0, 1.0)), up)   # the hand stays low and out by the jaw, the spoon tipped up into the mouth; longer for a mouth near shoulder height
 		spoon.global_position = S - dir * 0.14 * sl
 		spoon.look_at(S, Vector3.UP, true)   # +Z (the spoon's bowl end) at the spoonful
 		spoon.scale = Vector3.ONE * sl

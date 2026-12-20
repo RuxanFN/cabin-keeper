@@ -278,7 +278,10 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   below: the spoon is longer (1.55, 1.85 at the mouth), held out in front of the bowl while scooping, and comes in from
   beside the cheek with the forearm level; Santa (`Guest.FRONT_SPOON`, a beard as wide as the shoulders) holds it out in
   front of the beard instead. The bowl arm bends less (-0.55) so a short body's bowl sits below the chin. Big offsets of
-  stage3's arm line either way (Santa's belly, -13 cm) are corrected too. `ARMDBG=1` paints the arm weights (red right,
+  stage3's arm line either way (Santa's belly, -13 cm) are corrected too. The bowl is held in front of the chest (below the shoulder, and well below a mouth that sits near shoulder
+  height, like the musician's), its mitten lowered until it clears the chin, so the spoon only rises a short way; while
+  drinking, the bowl hand holds its side, not its foot. Blink lids (`tools/tripo_lids.gd`) paint only skin and the eye
+  itself past each eye's rim, so brows and hair beside an eye keep their colour. `ARMDBG=1` paints the arm weights (red right,
   green left) in place of the texture. A Tripo lap
   quilt (`GuestQuilt._lap`) is sized from the hip and knee joints, since there are no thigh meshes to measure.
 - **Hands and neck:** stage3 gives each mitten a `Fing` joint (its far half, past the knuckles); `TripoSkin._curl` closes it

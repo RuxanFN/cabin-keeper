@@ -23,10 +23,15 @@ func _ready() -> void:
 		var mz := float(g.skin.surf(fc.mouth[0], fc.mouth[1])[0])
 		var lids := Image.create(RES, RES, false, Image.FORMAT_L8)
 		var mo := Image.create(RES, RES, false, Image.FORMAT_L8)
+		var core := Image.create(RES, RES, false, Image.FORMAT_L8)   # each eye and its rim, always painted
+		var tex: Image = null
 		for mi: MeshInstance3D in g.person.find_children("*", "MeshInstance3D", true, false):
 			if mi.skin == null:
 				continue
 			var xf: Transform3D = g.skin._rel(mi)
+			var bm := mi.get_active_material(0) as StandardMaterial3D
+			if tex == null and bm and bm.albedo_texture:
+				tex = bm.albedo_texture.get_image()
 			for si in mi.mesh.get_surface_count():
 				var arr: Array = mi.mesh.surface_get_arrays(si)
 				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
@@ -35,6 +40,8 @@ func _ready() -> void:
 				var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 				var ml := PackedFloat32Array()
 				var mm := PackedFloat32Array()
+				var mc := PackedFloat32Array()
+				mc.resize(vs.size())
 				ml.resize(vs.size())
 				mm.resize(vs.size())
 				for v in vs.size():
@@ -48,6 +55,7 @@ func _ready() -> void:
 							continue
 						var r := Vector2((p.x - e[0]) / (e[2] * 0.5 + 0.003), (p.y - e[1]) / (e[3] * 0.5 + 0.003)).length()
 						ml[v] = maxf(ml[v], 1.0 - smoothstep(1.45, 1.9, r))
+						mc[v] = maxf(mc[v], 1.0 - smoothstep(1.25, 1.35, r))
 					var m: Array = fc.mouth
 					if p.z >= mz - 0.02:
 						var r2 := Vector2((p.x - m[0]) / (m[2] * 0.6 + 0.004), (p.y - m[1]) / (m[3] * 0.9 + 0.004)).length()
@@ -58,9 +66,13 @@ func _ready() -> void:
 					var c := ix[t + 2]
 					if ml[a] + ml[b] + ml[c] > 0.0:
 						_tri(lids, uv[a], uv[b], uv[c], ml[a], ml[b], ml[c])
+					if mc[a] + mc[b] + mc[c] > 0.0:
+						_tri(core, uv[a], uv[b], uv[c], mc[a], mc[b], mc[c])
 					if mm[a] + mm[b] + mm[c] > 0.0:
 						_tri(mo, uv[a], uv[b], uv[c], mm[a], mm[b], mm[c])
 		_grow(lids)
+		if tex:
+			_off_brows(lids, core, tex, fc.skin)
 		_grow(mo)
 		var both := Image.create(RES, RES, false, Image.FORMAT_L8)
 		var col := Image.create(RES, RES, false, Image.FORMAT_RGB8)
@@ -99,6 +111,41 @@ func _tri(img: Image, a: Vector2, b: Vector2, c: Vector2, va: float, vb: float, 
 			var v := clampf(va * w0 + vb * w1 + vc * w2, 0.0, 1.0)
 			if v > img.get_pixel(x, y).r:
 				img.set_pixel(x, y, Color(v, v, v))
+
+
+## The lid patch reaches past the eye (so no rim of it shows through a blink), and on a face whose brows or hair sit close
+## it painted their edge skin-coloured at every blink. Past the eye and its rim, only skin is painted: a brow, hair or a
+## hat brim there keeps its own colour.
+func _off_brows(lids: Image, core: Image, tex: Image, skin: Color) -> void:
+	if tex.is_compressed():
+		tex.decompress()
+	tex.convert(Image.FORMAT_RGB8)
+	if tex.get_width() != RES:
+		tex.resize(RES, RES, Image.INTERPOLATE_BILINEAR)
+	var other := func(x: int, y: int) -> bool:
+		var c := tex.get_pixel(x, y)
+		return Vector3(c.r - skin.r, c.g - skin.g, c.b - skin.b).length() > 0.16 and c.r + c.g + c.b > 0.05   # black: no island
+	var eye := {}   # the eye, and any non-skin texel joined to it (its soft rim, a lash): painted too
+	var todo: Array[Vector2i] = []
+	for y in RES:
+		for x in RES:
+			if core.get_pixel(x, y).r > 0.5 and lids.get_pixel(x, y).r > 0.0:
+				eye[Vector2i(x, y)] = true
+				todo.append(Vector2i(x, y))
+	while not todo.is_empty():
+		var q: Vector2i = todo.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var r := q + d
+			if r.x >= 0 and r.y >= 0 and r.x < RES and r.y < RES and not eye.has(r) and lids.get_pixel(r.x, r.y).r > 0.0 and other.call(r.x, r.y):
+				eye[r] = true
+				todo.append(r)
+	var cut := 0
+	for y in RES:
+		for x in RES:
+			if lids.get_pixel(x, y).r > 0.0 and not eye.has(Vector2i(x, y)) and other.call(x, y):
+				lids.set_pixel(x, y, Color(0, 0, 0))
+				cut += 1
+	print("  kept off brows and hair: ", cut, " texels")
 
 
 ## Two pixels out past each island's edge, so mipmaps and filtering show no seam.
