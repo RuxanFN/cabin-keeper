@@ -759,6 +759,29 @@ func _swivel(i: int, T: Vector3) -> void:
 	arm.basis = Basis(ax, _sw[i]) * b0
 
 
+## A spoon arm's elbow drops down and out to its own side, as a person's does, not in across the chest: the arm turns
+## about its shoulder-to-hand line, so the mitten and the spoon stay where they are.
+func _elbow_out(i: int) -> void:
+	var arm: Node3D = arms[i]
+	var par := arm.get_parent() as Node3D
+	var h := par.to_local((elbows[i] as Node3D).to_global(hand_offs[i])) - arm.position
+	var e := par.to_local((elbows[i] as Node3D).global_position) - arm.position
+	var ax := h.normalized()
+	var want := Vector3(signf(arm.position.x) * 0.75, -0.65, -0.1)
+	var ep := e - ax * e.dot(ax)
+	var wp := want - ax * want.dot(ax)
+	if ep.length() > 0.005 and wp.length() > 0.005:
+		arm.basis = Basis(ax, ep.signed_angle_to(wp, ax)) * arm.basis
+
+
+## On top of the thigh on arm `i`'s side, halfway to the knee: where a free mitten rests in the lap.
+func _on_thigh(i: int, hr: float) -> Vector3:
+	var ax := person.to_local((arms[i] as Node3D).global_position).x
+	var j := 0 if absf(person.to_local((legs[0] as Node3D).global_position).x - ax) < absf(person.to_local((legs[1] as Node3D).global_position).x - ax) else 1
+	var p := (legs[j] as Node3D).global_position.lerp((knees[j] as Node3D).global_position, 0.6)
+	return p + global_basis.y.normalized() * (0.07 + hr) + global_basis.z.normalized() * lap_fwd
+
+
 ## A Tripo body is rounder than people.gltf's, which every pose's hand targets were written for: a mitten that ended up
 ## inside the torso is reached out to just in front of it (TripoSkin.clear). Runs after each frame's posing.
 ## How much bigger than people.gltf's this body's mitten is (0 for people.gltf), for grips that would bury it in the face.
@@ -1465,7 +1488,7 @@ func _eating(dt: float, t: float) -> void:
 		if skin:   # a Tripo mitten is as big as the face: one at the bowl's side tips it to the lips, the other rests
 			var hr := (skin.body.get("hand_r", 0.05) as float)
 			reach_arm(0, lap.to_global(Vector3(-hand_side * (0.085 + hr * 0.6), -0.005, 0.0)))   # by the bowl's side: one under its foot pointed up the face and hid it
-			reach_arm(1, torso.to_global(Vector3(-0.13 * hand_side, 0.72, 0.24 + lap_fwd)))
+			reach_arm(1, _on_thigh(1, hr))   # rests on its own thigh: a point fixed on the torso sat in the crotch on a short body
 		else:
 			var grip := Vector3(0.112 + ex, 0.035 - ex, 0.01 + ex * 0.6)
 			reach_arm(0, lap.to_global(Vector3(-hand_side * grip.x, grip.y, grip.z)))
@@ -1506,6 +1529,8 @@ func _eating(dt: float, t: float) -> void:
 		spoon.look_at(S, Vector3.UP, true)   # +Z (the spoon's bowl end) at the spoonful
 		spoon.scale = Vector3.ONE * sl
 		reach_arm(1, spoon.global_position - dir * (0.0 if skin else _mitten_extra()))   # the mitten holds the handle's end (a Tripo mitten curls round it; people.gltf's big one sits back, clear of the mouth)
+		if skin:
+			_elbow_out(1)
 		spoon.visible = true
 	elif spoon and last:
 		spoon.visible = false   # set aside to drink the last of it
