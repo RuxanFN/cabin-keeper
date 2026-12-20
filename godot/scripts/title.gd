@@ -1,6 +1,6 @@
 extends Node3D
 ## The title screen (1.0's #titleScreen): the inn in the snow with the camera drifting slowly in front of it, the hanging
-## sign logo, menu music, and New game / Continue / Watch the intro / Settings / Quit.
+## sign logo, menu music, and New game / Continue / Saves / Settings / Credits / Quit.
 ## New game asks who keeps the inn (two photos, granddaughter or grandson: it decides the body and hands you see), plays the pixel opening and
 ## only then replaces the save. Continue loads it. Both go on to the mountain inn.
 ## `-- --title --check` plays the splash, then this, then presses New game, skips the intro and passes once the inn is up.
@@ -213,7 +213,7 @@ func _build_ui() -> void:
 	list.add_child(sgap)
 	TrailBtn.post(list)
 	var at := 0
-	for e in [["New game", _on_new], ["Saves", _on_saves], ["Watch the intro", _on_intro], ["Settings", func(): _show("settings", "settings")], ["Credits", func(): _show("credits", "")], ["Quit", func(): get_tree().quit()]]:
+	for e in [["New game", _on_new], ["Saves", _on_saves], ["Settings", func(): _show("settings", "settings")], ["Credits", func(): _show("credits", "")], ["Quit", func(): get_tree().quit()]]:
 		var b := TrailBtn.new(e[0], at)
 		at += 1
 		b.pressed.connect(func():
@@ -412,12 +412,6 @@ func _begin_new(keeper: String) -> void:
 		GameState.n = GameState.fresh_night()
 		GameState.save_game()
 		_go())
-
-
-func _on_intro() -> void:
-	_play_intro(func():
-		_music.play()
-		_show("main", "start"))
 
 
 func _play_intro(then: Callable) -> void:

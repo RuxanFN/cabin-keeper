@@ -144,7 +144,7 @@ static func _fill() -> void:
 	_button_type(t, "Plank", "plank", 0, 13, 17)
 	_button_type(t, "PlankB", "plank_b", 0, 13, 17)   # the same board with its grain elsewhere, so a column isn't one plank copied
 	_button_type(t, "PlankC", "plank_c", 0, 13, 17)
-	_button_type(t, "PlankSnow", "plank_snow", 4, 24, 17)
+	_button_type(t, "PlankSnow", "plank_snow", 4, 13, 17)
 	_button_type(t, "PlankSmall", "tab", 0, 6, 15)
 	_button_type(t, "PxTab", "tab", 0, 7, 15)
 	_button_type(t, "PxTabOn", "tab", 0, 7, 15)

@@ -221,10 +221,6 @@ def switch(on):
     if on: a.map(5, 3, ["....y", "...yy", "y.yy.", "yyy..", ".y..."])   # a tick
     return a
 
-FLAME = [
-    ["....#....", "...#o#...", "...#Oo#..", "..#OooO#.", ".#Ooogo#.", "#OoogooO#", "#OogGgoO#", "#OogGGgO#", "#OogGGgO#", ".#OogoO#.", "..#####.."],
-    [".....#...", "....#o#..", "..##oO#..", ".#Oooo#..", ".#oogoO#.", "#OooggoO#", "#OogGgoO#", "#OgGGgoO#", "#OogGgoO#", ".#OogoO#.", "..#####.."],
-    ["...#.....", "..#o#.#..", "..#oO#O#.", "..#OooO#.", ".#Oogoo#.", "#OoggooO#", "#OogGgoO#", "#OogGGgO#", "#OogGgoO#", ".#OogoO#.", "..#####.."]]
 HOLLY = [".##.....##.", "#EE##.##EE#", "#eEEE#EEEe#", "#eeEe#eEee#", ".#ee###ee#.", "..##FfFf##.", "...#ff#ff#.", "....##.##.."]
 
 def key(): return Art(11, 12).map(0, 0, [".#########.", "#yyyyyyyyy#"] + ["#yppppppp" + "r#"] * 6 + ["#rrrrrrrrr#", "#kkkkkkkkk#", "#kkkkkkkkk#", ".#########."])
@@ -249,4 +245,3 @@ if __name__ == "__main__":
     Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
     groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")
     key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
-    for i, f in enumerate(FLAME): Art(9, 11).map(0, 0, f).save(f"flame_{i}")

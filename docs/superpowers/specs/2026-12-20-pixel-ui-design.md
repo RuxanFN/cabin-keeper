@@ -14,7 +14,7 @@ Steam screenshots.
 - The HUD keeps floating over the scene, with pixel icons and chunky bars.
 - One pixel size on every screen, scaled in whole steps.
 - A hand-drawn pixel icon for every carried item and shop upgrade.
-- Small touches of life: buttons dip and shed snow, the flame flickers, the heart beats when you are cold.
+- Small touches of life: buttons dip and shed snow, the heart beats when you are cold.
 - A text size setting, and HUD text that reads on bright snow.
 
 Not changing: what each screen does, its controls and wording, the logo, the Continue sign, the KC splash, the

@@ -152,7 +152,7 @@ func _row(label: String, ctl: Control, out: Label = null) -> Control:
 	var r := PixelUi.fit(HBoxContainer.new(), Vector2(0, 16), 6) as HBoxContainer
 	r.mouse_filter = Control.MOUSE_FILTER_PASS
 	holder.add_child(r)
-	r.add_child(PixelUi.fit(Control.new(), Vector2(8, 0)))   # where the picked row's flame sits
+	r.add_child(PixelUi.gap(0))   # keeps the name off the strip's edge
 	r.add_child(PixelUi.fit(PixelUi.label(label, "PxText"), Vector2(LABEL_W, 0), -1, true))
 	var cell := PixelUi.fit(HBoxContainer.new(), Vector2(CTL_W, 0)) as HBoxContainer
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -236,10 +236,8 @@ func _hook_row(holder: Control, ctl: Control) -> void:
 	ctl.focus_mode = Control.FOCUS_ALL
 	ctl.focus_entered.connect(func(): _select(holder))
 	holder.draw.connect(func():
-		if _sel >= 0 and _sel < _rows.size() and _rows[_sel] == holder:   # the picked row lies on a darker strip, a flame beside it
-			holder.draw_rect(Rect2(Vector2.ZERO, holder.size), PixelUi.PAPER_LINE)
-			var f := PixelUi.icon("flame_0")
-			holder.draw_texture(f, Vector2(2 * PixelUi.px(), floorf((holder.size.y - f.get_height()) * 0.5))))
+		if _sel >= 0 and _sel < _rows.size() and _rows[_sel] == holder:   # the picked row lies on a darker strip
+			holder.draw_rect(Rect2(Vector2.ZERO, holder.size), PixelUi.PAPER_LINE))
 
 
 func _select(h: Control) -> void:

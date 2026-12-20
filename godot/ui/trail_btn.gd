@@ -1,15 +1,14 @@
 class_name TrailBtn
 extends Button
 ## One board of the title's trail signpost (Kevin's pick, 2026-12-20): an arrow cut to its word, lettered like the logo, snow on
-## top, nailed to a post that `post` draws behind the boards. Picked (focus or hover) it lights up, slides out and a flame burns at its
-## tip; pressed it dips and sheds snow. The art is `arrow_a/b/c` and `post` from tools/bake_ui_art.py.
+## top, nailed to a post that `post` draws behind the boards. Picked (focus or hover) it lights up, its word turns gold and it slides out;
+## pressed it dips and sheds snow. The art is `arrow_a/b/c` and `post` from tools/bake_ui_art.py.
 
 const POST_X := 13          ## art pixels from the list's left edge
 const OFF := [4, 0, 6, 2, 5, 1]   ## how far each board sticks out to the left of the next, so they look nailed up by hand
 
 var _i := 0
 var _out := 0.0             ## how far the picked board has slid out, art pixels
-var _beat := -1
 
 
 func _init(word: String, i: int) -> void:
@@ -30,11 +29,9 @@ func _board() -> int:
 
 
 func _process(dt: float) -> void:
-	var beat := Time.get_ticks_msec() / 220
 	var out := move_toward(_out, 3.0 if has_focus() else 0.0, dt * 30.0)
-	if out != _out or (has_focus() and beat != _beat):
+	if out != _out:
 		_out = out
-		_beat = beat
 		queue_redraw()
 
 
@@ -46,8 +43,6 @@ func _draw() -> void:
 	var art: String = "arrow_" + ["a", "b", "c"][_i % 3] + ("_down" if down else ("_lit" if on else ""))
 	PixelUi.draw_art(self, art, Rect2(at.x, 0, _board(), 20), 8, 19, 16, 1)
 	draw_texture(PixelUi.letters(text, on), (at + Vector2(8, 10 if down else 9)) * p)
-	if on:
-		draw_texture(PixelUi.icon("flame_%d" % [0, 1, 0, 2][posmod(_beat, 4)]), Vector2(at.x + _board(), 5) * p)
 
 
 ## Draws the post behind the boards in `list`, from just above the first to a drift of snow below the last.
