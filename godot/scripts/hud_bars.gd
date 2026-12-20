@@ -62,7 +62,7 @@ func _build() -> void:
 		var icon := PixelHud.cell(r[2], 17)
 		cell.add_child(icon)
 		var col := PixelHud.column(0)
-		col.custom_minimum_size.x = 72 * p
+		col.custom_minimum_size.x = 76 * PixelUi.text_px()
 		col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(col)
 		var top := PixelHud.row(4)

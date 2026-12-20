@@ -44,12 +44,14 @@ class Dots extends Control:
 	func _draw() -> void:
 		var p := PixelUi.px()
 		for i in 5:   # a flake of 3x3 with its outline
-			var x := i * 6 * p
-			draw_rect(Rect2(x + p, 0, 3 * p, 5 * p), PixelHud.DARK)
-			draw_rect(Rect2(x, p, 5 * p, 3 * p), PixelHud.DARK)
+			var x := i * 8 * p
+			draw_rect(Rect2(x + 2 * p, 0, 3 * p, 7 * p), PixelHud.DARK)
+			draw_rect(Rect2(x, 2 * p, 7 * p, 3 * p), PixelHud.DARK)
+			draw_rect(Rect2(x + p, p, 5 * p, 5 * p), PixelHud.DARK)
 			var col := HudTop.SNOW_ON if i < on else HudTop.SNOW_OFF
-			draw_rect(Rect2(x + 2 * p, p, p, 3 * p), col)
-			draw_rect(Rect2(x + p, 2 * p, 3 * p, p), col)
+			draw_rect(Rect2(x + 3 * p, p, p, 5 * p), col)
+			draw_rect(Rect2(x + p, 3 * p, 5 * p, p), col)
+			draw_rect(Rect2(x + 2 * p, 2 * p, 3 * p, 3 * p), col)
 
 
 func _init() -> void:
@@ -83,7 +85,7 @@ func _build() -> void:
 	_weather = PixelHud.text("")
 	w.add_child(_weather)
 	_dots = Dots.new()
-	_dots.custom_minimum_size = Vector2(29, 5) * p
+	_dots.custom_minimum_size = Vector2(39, 7) * p
 	w.add_child(_dots)
 	var c := _row()
 	c.add_child(PixelHud.cell("coin", 17))

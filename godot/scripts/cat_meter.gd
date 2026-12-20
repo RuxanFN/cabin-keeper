@@ -50,7 +50,7 @@ func _process(_dt: float) -> void:
 	reset_size()
 	var p := PixelUi.px()
 	var vp := get_viewport_rect().size
-	position = Vector2(roundf((vp.x - size.x) / 2.0 / p) * p, roundf(vp.y / 2.0 / p + 33) * p)
+	position = Vector2(roundf((vp.x - size.x) / 2.0 / p) * p, roundf(vp.y * 0.72 / p) * p)
 
 
 ## 0..1 of the hold.

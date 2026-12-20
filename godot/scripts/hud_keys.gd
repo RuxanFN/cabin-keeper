@@ -32,7 +32,7 @@ func _build() -> void:
 		add_child(pair)
 		pair.add_child(PixelHud.key(pr[0]))
 		pair.add_child(PixelHud.text(pr[1]))
-	modulate.a = 0.55 if home and _hidden else (0.85 if home else 1.0)
+	modulate.a = 0.8 if home and _hidden else (0.85 if home else 1.0)
 
 
 func _process(_dt: float) -> void:
