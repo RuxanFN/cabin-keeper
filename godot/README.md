@@ -262,7 +262,9 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   painted eyes read as flat button eyes, so that mask now covers them all the time and each eye is a decal instead
   (`Guest._eye_tex`: a glossy dark oval, a warm glow low in it, a big glint up and right, a small one down and left; 3-4.2 cm
   wide whatever the painted eye's size, 2 cm out to 9 cm into the face so the librarian's lenses stay clear, no fade).
-  `TripoSkin._lids` hides it whenever the lash shows, so blinks, moods and dozing work as before. `smooth_eyes` smooths at least
+  `TripoSkin._lids` hides it whenever the lash shows, so blinks, moods and dozing work as before. A soft skin-coloured decal
+  under each eye (open and shut) covers the old eye's rim: it sits on many tiny UV islands, and their mipmapped seams showed
+  as dark specks round the eye at a distance (the hard hat worker). `smooth_eyes` smooths at least
   a 3 cm eye, so a small painted eye's socket rim does not cut the bigger Sparkle eye. `check_guests.gd` `_tripo_eyes` checks
   every model has one per lid and that it hides while shut. Rerun after a stage2 or stage3 change:
   `godot_console --path . --audio-driver Dummy res://tools/tripo_faces.tscn -- --people-shots <dir>`, then

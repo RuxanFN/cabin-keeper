@@ -272,6 +272,16 @@ func _tripo_face(fc: Dictionary) -> void:
 		eye.lower_fade = 0.0
 		eye.visible = true
 		head.add_child(eye)
+		# under it, skin over the old eye's rim, both open and shut: the eye sits on many tiny UV islands, and at a distance the
+		# texture's mipmaps bled their seams through as dark specks round the eye (the hard hat worker's)
+		var halo := _face_decal(n, _soft_tex(), fc.skin)
+		halo.size = Vector3(ew * 1.9, 0.11, ew * 1.2 * 1.75)
+		halo.position = eye.position
+		halo.upper_fade = 0.0
+		halo.lower_fade = 0.0
+		halo.sorting_offset = -1.0
+		halo.visible = true
+		head.add_child(halo)
 		lids.append({"lash": lash, "eye": eye})
 	var ma: Array = fc.mouth
 	var ms := skin.surf(ma[0], ma[1])
@@ -1678,12 +1688,54 @@ func _sink_in() -> float:
 	return 0.05 if skin else 0.0
 
 
+static var _bulk := {}   ## Tripo body mesh -> Vector3(half width, front, back) of its trunk and legs, at rest
+
+
+## How much bigger a Tripo sleeper's quilt is, across and up: a pack, Santa's belly or the snowman's ball is far
+## thicker than the people.gltf bodies the quilt was shaped for, and came out through it.
+func _quilt_fit() -> Vector2:
+	if skin == null:
+		return Vector2.ONE
+	var b := Vector3(0.2, 0.15, -0.12)
+	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin == null:
+			continue
+		if not _bulk.has(mi.mesh):
+			var xf := person.global_transform.affine_inverse() * mi.global_transform
+			var neck := (head as Node3D).position.y
+			var r := Vector3(0, -INF, INF)
+			for si in mi.mesh.get_surface_count():
+				var arr := mi.mesh.surface_get_arrays(si)
+				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+				var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+				var per := bo.size() / maxi(1, vs.size())
+				for v in vs.size():
+					var arm := 0.0
+					for k in per:
+						var nm := String(mi.skin.get_bind_name(bo[v * per + k]))
+						if nm.contains("Arm") or nm.contains("Elbow") or nm.contains("Fing") or nm.contains("Head"):
+							arm += we[v * per + k]
+					if arm > 0.3:
+						continue
+					var q := xf * vs[v]
+					if q.y > neck:
+						continue
+					r = Vector3(maxf(r.x, absf(q.x)), maxf(r.y, q.z), minf(r.z, q.z))
+			_bulk[mi.mesh] = r
+		b = _bulk[mi.mesh]
+	# the quilt was shaped round a body about 0.3 wide each side of its middle and 0.18 thick in front: past those it grows
+	# (capped, so a wide one still lies on its bed and off the wall)
+	return Vector2(clampf((b.x * scale.x + 0.03) / 0.33, 1.0, 1.35), clampf((b.y * scale.z + 0.03) / 0.21, 1.0, 1.8))
+
+
 func _quilt(wall_neg_x: bool) -> void:
 	if blanket == null:
 		blanket = SleeperQuilt.make(mgr.guests.find(self) * 3 + 2, wall_neg_x)
 		mgr.add_child(blanket)
 	blanket.position = Vector3(bed_at[0], bed_at[1], bed_at[2])
-	blanket.scale = Vector3(1, 1, 1.12)
+	var qf := _quilt_fit()
+	blanket.scale = Vector3(qf.x, qf.y, 1.12)
 	blanket.visible = true
 
 
@@ -1889,7 +1941,8 @@ func _sleeping(dt: float, t: float) -> void:
 		if blanket:   # the blanket rides with the sleeper
 			blanket.rotation.z = -k * 0.12
 			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04, bed_at[2])
-			blanket.scale = Vector3(1 + side * 0.2, 1 + side * 0.45, 1.12)
+			var qf := _quilt_fit()
+			blanket.scale = Vector3((1 + side * 0.2) * qf.x, (1 + side * 0.45) * qf.y, 1.12)
 	else:
 		head.rotation.x = lerpf(head.rotation.x, (0.35 + sin(t * 0.5 + seat) * 0.04) * dk, 1.0 - pow(0.1, dt))   # nod and slump to one side
 		head.rotation.z = lerpf(head.rotation.z, (0.15 + k) * dk, 1.0 - pow(0.1, dt))
