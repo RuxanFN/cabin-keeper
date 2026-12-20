@@ -2,14 +2,13 @@ class_name HudHotbar
 extends VBoxContainer
 ## What is in your hands, bottom right: a wooden square each, the picked one lit and raised, its key on one corner and
 ## how many on the other; the picked one's name hangs centred under it, so the squares stay evenly spaced. The first
-## square is empty hands. The first night the keys are written under the row.
+## square is empty hands.
 
 const ICON := {"wood": "it_wood", "axe": "it_axe", "shovel": "it_shovel", "rod": "it_rod", "lantern": "it_lantern", "log": "it_log",
 	"cup": "it_cup", "blanket": "it_blanket", "dough": "it_dough", "cookies": "it_cookies", "veg": "it_veg", "crate": "it_crate",
 	"brush": "it_brush", "thermos": "it_thermos"}
 const DISH := {"soup": "it_soup", "stew": "it_stew", "porridge": "it_porridge", "chowder": "it_chowder", "fishstew": "it_fishstew"}
 
-var hint: PixelHud.Words
 var _slots: HBoxContainer
 var _key := ""
 var _items: Array = []   ## [{sel, lift, at, icon, base_y, phase, under}]
@@ -65,8 +64,6 @@ func _process(dt: float) -> void:
 		it.lift.position.y = roundf(it.at) * p
 		if it.icon:
 			it.icon.position.y = it.base_y - (p if fmod(_t + it.phase, 2.6) < 1.3 else 0.0)   # a slow one-pixel bob
-	if hint:
-		hint.visible = GameState.g.get("night", 1) == 1
 	reset_size()
 	position = (vp - size).snapped(Vector2(p, p)) - Vector2(6, 6) * p
 	for it in _items:   # the picked one's name stays on the screen at the row's end
@@ -82,7 +79,6 @@ func _rebuild(items: Array, hands: Hands, free: bool) -> void:
 		remove_child(c)
 		c.queue_free()
 	_items = []
-	hint = null
 	if items.is_empty():
 		return
 	add_theme_constant_override("separation", PixelUi.px())
@@ -93,9 +89,6 @@ func _rebuild(items: Array, hands: Hands, free: bool) -> void:
 	for i in items.size():
 		var d := describe(items[i])
 		_add(str(i + 1), d[0], d[1], d[2], items[i] == hands.held_key and not free)
-	hint = PixelHud.text("scroll · Q · 1-%d · X hands" % items.size(), Color("#CDBBA6"), true)
-	hint.size_flags_horizontal = Control.SIZE_SHRINK_END
-	add_child(hint)
 
 
 func _add(key: String, icon: String, count: String, label: String, sel: bool) -> void:
