@@ -24,7 +24,7 @@ merges or changes hands.
 | 9 | Aware and busy, PR 3: regulars stop and talk to each other (plan `docs/superpowers/plans/2026-12-19-town-meet-pr3.md`) | Sonnet | `claude/town-regulars-chat-af013b` | #278 | open, stacked on #276 |
 | 10a | Town homes, 1 of 4: house 12, Hazel and June (`docs/superpowers/specs/2026-12-19-town-homes-design.md`, plan `docs/superpowers/plans/2026-12-19-town-homes-pr1.md`; changes the town generator: Christian to review) | Sonnet | `claude/town-home-first-13d074` | #279 | open, stacked on #275 and #276; Kevin looks before the rest |
 | 10b | Town homes PR 2: a home and a 24-hour day for everyone (plan `docs/superpowers/plans/2026-12-19-town-homes-pr2-days.md`) | Sonnet | `claude/town-routines-bf6dc6` | #277 | open, stacked on #275, #276 and #278; checks `-- --inn --check`, `-- --check` |
-| 10c | Town homes PR 3: all ten homes (plan `docs/superpowers/plans/2026-12-19-town-homes-pr3-all.md`), with #275 to #279 combined | Sonnet | `claude/town-homes-all-327f13` | | in progress |
+| 10c | Town homes PR 3: all ten homes (plan `docs/superpowers/plans/2026-12-19-town-homes-pr3-all.md`), with #275 to #279 combined; Christian to review the house generator | Sonnet | `claude/town-homes-all-327f13` | | open, not played by hand; checks `-- --inn --check`, `-- --check`; left: polish (PR 4) |
 
 ## Done (2026-12-12)
 All five PRs are merged into `main`. Left for later, from the PRs' deferred minors: crowd walkers can pass through
