@@ -1,0 +1,479 @@
+class_name PixelUi
+extends RefCounted
+## The 2.0 UI look, wood and paper (docs/superpowers/specs/2026-12-20-pixel-ui-design.md): cream paper framed in snowy logs,
+## nailed plank buttons, and headings lettered on a signboard like the logo. The art is placed by hand in
+## tools/bake_ui_art.py (assets/ui/pixel/*.png), one pixel per art pixel, and scaled up here by `px()`, a whole number, so
+## pixels are one size on every screen. The boxes and fonts live in one shared Theme (`theme()`) under type variations;
+## `refresh()` refills it when the window or the text size changes, and open menus follow.
+## Variations: Label PxHead, PxText (Silkscreen), PxName, PxBody (Nunito), all ink on paper; Button Plank, PlankSnow,
+## PlankSmall, PxTab, PxTabOn, PxCard; PanelContainer PxPaper, PxPhoto, PxTile, PxKey.
+
+# the logo's palette (assets/cabin-logo.svg), and the paper
+const OUTLINE := Color("#2E1E1A")
+const WOOD := Color("#8A5A3C")
+const WOOD_HI := Color("#A87650")
+const WOOD_LO := Color("#5E3A27")
+const SHADOW := Color(0.07, 0.04, 0.03, 0.55)   # the logo's drop shadow, #120A08 at .55
+const SNOW := Color("#F7FBFF")
+const SNOW_LO := Color("#C9D6E6")
+const CREAM := Color("#FFF1DC")      # CABIN's letters, and their top two rows
+const CREAM_HI := Color("#FFFBF2")
+const GOLD := Color("#FFC983")       # KEEPER's
+const GOLD_HI := Color("#FFE7A8")
+const LEAF := Color("#3E6B3A")
+const LEAF_HI := Color("#5E8F4A")
+const BERRY := Color("#C8423A")
+const BERRY_HI := Color("#F08A74")
+const PAPER := Color("#FAECD0")
+const PAPER_LINE := Color("#E8D0A8")
+const INK := Color("#4A2E24")
+const INK_SOFT := Color("#704A34")
+# The logo's lettering: strokes two pixels thick, 7 rows, the top two lit (see CABIN and KEEPER in assets/cabin-logo.svg;
+# C, A, N, I, E, K, P, R, B copied from it, the rest drawn to match). The Continue sign and every heading use it.
+const BIG := {
+	"A": [".####.", "##..##", "##..##", "######", "##..##", "##..##", "##..##"],
+	"B": ["#####.", "##..##", "##..##", "#####.", "##..##", "##..##", "#####."],
+	"C": [".####.", "##..##", "##....", "##....", "##....", "##..##", ".####."],
+	"D": ["#####.", "##..##", "##..##", "##..##", "##..##", "##..##", "#####."],
+	"E": ["######", "##....", "##....", "#####.", "##....", "##....", "######"],
+	"F": ["######", "##....", "##....", "#####.", "##....", "##....", "##...."],
+	"G": [".####.", "##..##", "##....", "##.###", "##..##", "##..##", ".####."],
+	"H": ["##..##", "##..##", "##..##", "######", "##..##", "##..##", "##..##"],
+	"I": ["######", "..##..", "..##..", "..##..", "..##..", "..##..", "######"],
+	"J": ["..####", "....##", "....##", "....##", "....##", "##..##", ".####."],
+	"K": ["##..##", "##..##", "##.##.", "####..", "##.##.", "##..##", "##..##"],
+	"L": ["##....", "##....", "##....", "##....", "##....", "##....", "######"],
+	"M": ["##...##", "###.###", "#######", "##.#.##", "##...##", "##...##", "##...##"],
+	"N": ["##...##", "###..##", "####.##", "##.####", "##..###", "##...##", "##...##"],
+	"O": [".####.", "##..##", "##..##", "##..##", "##..##", "##..##", ".####."],
+	"P": ["#####.", "##..##", "##..##", "#####.", "##....", "##....", "##...."],
+	"Q": [".####.", "##..##", "##..##", "##..##", "##..##", "##.##.", ".##.##"],
+	"R": ["#####.", "##..##", "##..##", "#####.", "##.##.", "##..##", "##..##"],
+	"S": [".####.", "##..##", "##....", ".####.", "....##", "##..##", ".####."],
+	"T": ["######", "..##..", "..##..", "..##..", "..##..", "..##..", "..##.."],
+	"U": ["##..##", "##..##", "##..##", "##..##", "##..##", "##..##", ".####."],
+	"V": ["##..##", "##..##", "##..##", "##..##", "##..##", ".####.", "..##.."],
+	"W": ["##...##", "##...##", "##...##", "##.#.##", "#######", "###.###", "##...##"],
+	"X": ["##..##", "##..##", ".####.", "..##..", ".####.", "##..##", "##..##"],
+	"Y": ["##..##", "##..##", "##..##", ".####.", "..##..", "..##..", "..##.."],
+	"Z": ["######", "....##", "...##.", "..##..", ".##...", "##....", "######"],
+	"0": [".####.", "##..##", "##.###", "##.###", "###.##", "##..##", ".####."],
+	"1": ["..##..", ".###..", "..##..", "..##..", "..##..", "..##..", "######"],
+	"2": [".####.", "##..##", "....##", "..###.", ".##...", "##....", "######"],
+	"3": [".####.", "##..##", "....##", "..###.", "....##", "##..##", ".####."],
+	"4": ["##..##", "##..##", "##..##", "######", "....##", "....##", "....##"],
+	"5": ["######", "##....", "#####.", "....##", "....##", "##..##", ".####."],
+	"6": [".####.", "##....", "##....", "#####.", "##..##", "##..##", ".####."],
+	"7": ["######", "....##", "....##", "...##.", "..##..", "..##..", "..##.."],
+	"8": [".####.", "##..##", "##..##", ".####.", "##..##", "##..##", ".####."],
+	"9": [".####.", "##..##", "##..##", ".#####", "....##", "....##", ".####."],
+	"?": [".####.", "##..##", "....##", "..###.", "..##..", "......", "..##.."],
+	"!": ["##", "##", "##", "##", "##", "..", "##"], ".": ["..", "..", "..", "..", "..", "..", "##"],
+	",": ["..", "..", "..", "..", "..", "##", ".#"], "'": ["##", ".#", "..", "..", "..", "..", ".."],
+	"-": ["....", "....", "....", "####", "....", "....", "...."], " ": ["..", "..", "..", "..", "..", "..", ".."],
+}
+
+const TEXT_SIZES := ["Normal", "Large", "Largest"]
+const TEXT_K := [1.0, 1.2, 1.4]
+const ART := "res://assets/ui/pixel/%s.png"
+const SIGN_UP := 9     ## art pixels a panel's heading board stands above its top log
+
+static var _theme: Theme
+static var _font: FontFile
+static var _icons := {}
+static var _icon_px := 0
+static var _art := {}
+
+
+## Screen pixels per art pixel: 2 at 720p and Steam Deck, 3 at 1080p, 4 at 1440p, 6 at 4K. Every menu fits in 640x360 art pixels.
+static func step_for(size: Vector2i) -> int:
+	return maxi(2, mini(size.x / 640, size.y / 360))
+
+
+static func px() -> int:
+	return step_for(DisplayServer.window_get_size())
+
+
+static func _text_k() -> float:
+	return TEXT_K[clampi(int(GameState.settings.get("text", 0)), 0, TEXT_K.size() - 1)]
+
+
+## Screen pixels per pixel of small Silkscreen text: `px()`, a step or so more with larger text.
+static func text_px() -> int:
+	return roundi(px() * _text_k())
+
+
+static func theme() -> Theme:
+	if _theme == null:
+		_theme = Theme.new()
+		_fill()
+		(Engine.get_main_loop() as SceneTree).root.size_changed.connect(_on_resize)
+	return _theme
+
+
+static func _on_resize() -> void:
+	if px() != _icon_px:
+		refresh()
+
+
+## The window or the text size changed: new boxes and fonts, and every `fit` control sized again.
+static func refresh() -> void:
+	theme()
+	_fill()
+	for c in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("px_fit"):
+		_apply(c)
+
+
+static func _fill() -> void:
+	var t := Theme.new()
+	var p := px()
+	_icon_px = p
+	_icons.clear()
+	_art.clear()
+	var tp := text_px()
+	var pix := pixel_font()
+	_label_type(t, "PxHead", pix, 8 * tp, INK_SOFT)
+	_label_type(t, "PxText", pix, 8 * tp, INK)
+	_label_type(t, "PxName", load(UiStyle.UI_800), roundi(7.5 * p * _text_k()), INK)
+	_label_type(t, "PxBody", load(UiStyle.UI_700), roundi(6.5 * p * _text_k()), INK_SOFT)
+	_button_type(t, "Plank", "plank", 0, 13, 17)
+	_button_type(t, "PlankB", "plank_b", 0, 13, 17)   # the same board with its grain elsewhere, so a column isn't one plank copied
+	_button_type(t, "PlankC", "plank_c", 0, 13, 17)
+	_button_type(t, "PlankSnow", "plank_snow", 4, 24, 17)
+	_button_type(t, "PlankSmall", "tab", 0, 6, 15)
+	_button_type(t, "PxTab", "tab", 0, 7, 15)
+	_button_type(t, "PxTabOn", "tab", 0, 7, 15)
+	for s in ["normal", "hover"]:
+		t.set_stylebox(s, "PxTabOn", t.get_stylebox("focus", "PxTabOn"))
+		t.set_color("font_color", "PxTabOn", GOLD_HI)
+		t.set_color("font_hover_color", "PxTabOn", GOLD_HI)
+	t.set_type_variation("PxCard", "Button")
+	for s in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		t.set_stylebox(s, "PxCard", _box("card" if s == "normal" else "card_lit", 3, 7, 8, 3, Vector4(5, 5, 5, 5)))
+	_panel_type(t, "PxPaper", _box("panel", 14, 17, 15, 14, Vector4(20, 21, 21, 18)))
+	_panel_type(t, "PxPaperSign", _box("panel", 14, 17, 15, 14, Vector4(20, 25, 21, 18)))
+	_panel_type(t, "PxPhoto", _box("photo", 5, 5, 4, 4, Vector4(6, 6, 5, 5)))
+	_panel_type(t, "PxTile", _box("photo", 5, 5, 4, 4, Vector4(6, 6, 5, 5)))
+	_panel_type(t, "PxKey", _box("key", 3, 2, 3, 5, Vector4(4, 1, 4, 3)))
+	_panel_type(t, "PxTag", _box("tag", 2, 2, 2, 2, Vector4(4, 0, 3, 2)))
+	t.set_stylebox("scroll", "VScrollBar", _box("slot", 3, 3, 3, 3, Vector4(3, 3, 4, 3)))
+	for s in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		t.set_stylebox(s, "VScrollBar", _box("grip", 2, 12, 2, 4, Vector4(3, 8, 4, 8)))
+	_theme.merge_with(t)
+
+
+static func _label_type(t: Theme, name: String, font: Font, size: int, col: Color) -> void:
+	t.set_type_variation(name, "Label")
+	t.set_font("font", name, font)
+	t.set_font_size("font_size", name, size)
+	t.set_color("font_color", name, col)
+	t.set_constant("line_spacing", name, 0)
+	_flat(t, name)
+
+
+## No outline or shadow, whatever a theme further up (ui/theme.tres, the HUD's) gives its labels and buttons.
+static func _flat(t: Theme, name: String) -> void:
+	t.set_constant("outline_size", name, 0)
+	t.set_color("font_shadow_color", name, Color.TRANSPARENT)
+
+
+static func _panel_type(t: Theme, name: String, box: StyleBox) -> void:
+	t.set_type_variation(name, "PanelContainer")
+	t.set_stylebox("panel", name, box)
+
+
+## A plank button from the art `art`, `_lit`, `_down`, `_off`: `top` rows of snow over a board `rows` high, `pad` art pixels either
+## side of the word. `focus` is the picked look. The capitals (5 of Silkscreen's 8 rows) sit in the middle of the board, on
+## the art's own pixel grid; larger text makes the board taller.
+static func _button_type(t: Theme, name: String, art: String, top: int, pad: int, rows: int) -> void:
+	t.set_type_variation(name, "Button")
+	var p := px()
+	var tp := text_px()
+	var font := pixel_font()
+	var cap := 5 * tp
+	var board := maxi(rows, ceili(float(cap) / p) + rows - 5)
+	var base := (top + (board - ceili(float(cap) / p)) / 2) * p + cap   # the letters' foot, from the top
+	var above := base - roundi(font.get_ascent(8 * tp))
+	var below := (top + board + 1) * p - above - roundi(font.get_height(8 * tp))
+	var boxes := {}
+	for s in [["normal", ""], ["focus", "_lit"], ["pressed", "_down"], ["disabled", "_off"]]:
+		var dip := p if s[0] == "pressed" else 0   # pushed in: one art pixel lower
+		var sb := _box(art + s[1], 8, 9 if top > 0 else 2, 9, 3, Vector4(pad, 0, pad + 1, 0))
+		sb.content_margin_top = above + dip
+		sb.content_margin_bottom = below - dip
+		boxes[s[0]] = sb
+	boxes["hover"] = boxes["focus"]
+	boxes["hover_pressed"] = boxes["pressed"]
+	for s in boxes:
+		t.set_stylebox(s, name, boxes[s])
+	t.set_font("font", name, pixel_font())
+	t.set_font_size("font_size", name, 8 * text_px())
+	t.set_color("font_color", name, CREAM)
+	for c in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		t.set_color(c, name, GOLD_HI)
+	t.set_color("font_disabled_color", name, INK)
+	t.set_constant("h_separation", name, 3 * px())
+	_flat(t, name)
+
+
+## Silkscreen with hard edges: no smoothing and no hinting, so at 8, 16, 24... px each of its pixels is a whole square.
+static func pixel_font() -> FontFile:
+	if _font == null:
+		_font = FontFile.new()
+		_font.data = (load(UiStyle.PIXEL) as FontFile).data
+		_font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+		_font.hinting = TextServer.HINTING_NONE
+		_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	return _font
+
+
+# --- building blocks for a screen ------------------------------------------------------------------
+
+static func label(text: String, variation: String, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.theme_type_variation = variation
+	l.horizontal_alignment = align
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## Sizes `c` in art pixels, now and after every `refresh`: its minimum size, and `sep` between a box container's children.
+## `with_text` grows the width with the text size too, for columns of words.
+static func fit(c: Control, art: Vector2, sep := -1, with_text := false) -> Control:
+	c.set_meta("px_fit", [art, sep, with_text])
+	c.add_to_group("px_fit")
+	_apply(c)
+	return c
+
+
+static func _apply(c: Control) -> void:
+	var f: Array = c.get_meta("px_fit")
+	var p := px()
+	c.custom_minimum_size = Vector2(f[0].x * (text_px() if f[2] else p), f[0].y * p)
+	if f[1] >= 0:
+		for k in ["separation", "h_separation", "v_separation"]:
+			c.add_theme_constant_override(k, f[1] * p)
+	if c.has_meta("px_icon"):
+		c.set("icon" if c is Button else "texture", icon(c.get_meta("px_icon")))
+
+
+static func gap(h: float) -> Control:
+	var g := Control.new()
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return fit(g, Vector2(0, h))
+
+
+## A sheet of paper framed in snowy logs. `title` hangs on a board over the top log, in the logo's lettering, with a sprig of
+## holly on its corner. Add one child to it.
+static func panel(title := "") -> PanelContainer:
+	var p := PanelContainer.new()
+	p.theme = theme()
+	p.theme_type_variation = "PxPaper" if title == "" else "PxPaperSign"
+	if title != "":
+		p.set_meta("title", title)
+		p.accessibility_name = title
+		fit(p, Vector2(width(title) + 84, 0))   # wide enough that snow lies on the log either side of its board
+		p.draw.connect(_draw_sign.bind(p))
+	return p
+
+
+static func _draw_sign(p: PanelContainer) -> void:
+	var k := px()
+	var title: String = p.get_meta("title")
+	var w := (width(title) + 25) * k
+	var at := Vector2(floorf((p.size.x - w) * 0.5 / k) * k, -SIGN_UP * k)
+	_box("sign", 8, 6, 9, 4, Vector4.ZERO).draw(p.get_canvas_item(), Rect2(at, Vector2(w, 21 * k)))
+	p.draw_texture(_letters(title), at + Vector2(12, 9) * k)
+	p.draw_texture(icon("holly"), at + Vector2(-4, 0) * k)
+
+
+## How many art pixels wide `text` is in the logo's lettering.
+static func width(text: String) -> int:
+	var w := -1
+	for ch in text.to_upper():
+		w += (BIG[ch][0] as String).length() + 1 if BIG.has(ch) else 0
+	return w
+
+
+## `text` cut into wood: cream, its top two rows lit, a dark pixel under every stroke.
+static func _letters(text: String) -> Texture2D:
+	var id := "letters:" + text
+	if not _icons.has(id):
+		var img := Image.create(maxi(1, width(text)), 8, false, Image.FORMAT_RGBA8)
+		var x := 0
+		for ch in text.to_upper():
+			if not BIG.has(ch):
+				continue
+			var g: Array = BIG[ch]
+			var gw := (g[0] as String).length()
+			for y in 7:
+				for c in gw:
+					if g[y][c] == "#":
+						img.set_pixel(x + c, y, CREAM_HI if y < 2 else CREAM)
+						img.set_pixel(x + c, y + 1, WOOD_LO)   # the next row paints over it if the stroke goes on
+			x += gw + 1
+		_icons[id] = _scaled(img)
+	return _icons[id]
+
+
+## `<name>.png` from assets/ui/pixel or assets/px, scaled to art pixels, its empty border trimmed.
+static func icon(name: String) -> Texture2D:
+	if px() != _icon_px:
+		_icons.clear()
+		_icon_px = px()
+	if not _icons.has(name):
+		var own := ART % name
+		var img := _image(own if ResourceLoader.exists(own) else "res://assets/px/%s.png" % name)
+		_icons[name] = _scaled(img.get_region(img.get_used_rect()))
+	return _icons[name]
+
+
+static func icon_rect(name: String) -> TextureRect:
+	var r := TextureRect.new()
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	r.set_meta("px_icon", name)
+	return fit(r, Vector2(16, 16))
+
+
+## An icon on a little square of wood, for a row's left end.
+static func tile(name: String) -> PanelContainer:
+	var t := PanelContainer.new()
+	t.theme_type_variation = "PxTile"
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.add_child(icon_rect(name))
+	return t
+
+
+## A line of stitching that fills the width left beside a heading, its whole stitches starting (or, `to_right`, ending) at the outer edge.
+static func stitches(to_right := false) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.draw.connect(func():
+		var t := icon("stitch")
+		var n := int(c.size.x / (8 * px()))
+		var x0 := c.size.x - n * 8 * px() + 2 * px() if to_right else 0.0   # the last stitch's own gap hangs past the edge
+		for i in n:
+			c.draw_texture(t, Vector2(x0 + i * 8 * px(), 0)))
+	return fit(c, Vector2(0, 2))
+
+
+## `scroll` with its list fading into the paper at an edge that hides more of it, instead of cutting a row in half.
+static func faded(scroll: ScrollContainer) -> Control:
+	var box := MarginContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(scroll)
+	var f := Control.new()
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(f)
+	f.draw.connect(func():
+		var bar := scroll.get_v_scroll_bar()
+		var t := icon("fade")
+		var h := t.get_height()
+		var w := f.size.x - (bar.size.x if bar.visible else 0.0)
+		if bar.value > 0.0:
+			f.draw_texture_rect(t, Rect2(0, 0, w, h), true)
+		if bar.value < bar.max_value - bar.page - 1.0:
+			f.draw_set_transform(Vector2(0, f.size.y), 0.0, Vector2(1, -1))
+			f.draw_texture_rect(t, Rect2(0, 0, w, h), true))
+	scroll.get_v_scroll_bar().value_changed.connect(func(_v): f.queue_redraw())
+	scroll.get_v_scroll_bar().changed.connect(f.queue_redraw)
+	f.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	return box
+
+
+## A key cap.
+static func key(text: String) -> PanelContainer:
+	var k := PanelContainer.new()
+	k.theme_type_variation = "PxKey"
+	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	k.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	k.add_child(label(text, "PxText", HORIZONTAL_ALIGNMENT_CENTER))
+	return k
+
+
+## What every plank button does: the pointer picks it, it ticks when picked, and pressed it dips and sheds a little snow.
+static func wire(b: Button) -> void:
+	b.focus_mode = Control.FOCUS_ALL
+	b.mouse_entered.connect(func():
+		if not b.disabled:
+			b.grab_focus())
+	b.focus_entered.connect(func():
+		if b.is_visible_in_tree():
+			Sfx.play("tick", null, 0.3, 1.25, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
+	b.button_down.connect(func():   # a Button draws its focus box over the pressed one
+		b.add_theme_stylebox_override("focus", b.get_theme_stylebox("pressed"))
+		_shed(b))
+	b.button_up.connect(func(): b.remove_theme_stylebox_override("focus"))
+
+
+static func _shed(b: Button) -> void:
+	var s := b.get_node_or_null("Snow") as CPUParticles2D
+	if s == null:
+		s = CPUParticles2D.new()
+		s.name = "Snow"
+		s.one_shot = true
+		s.emitting = false
+		s.amount = 10
+		s.lifetime = 0.6
+		s.explosiveness = 0.9
+		s.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		s.direction = Vector2(0, -1)
+		s.spread = 70.0
+		s.color = SNOW
+		b.add_child(s)
+	var p := px()
+	s.position = Vector2(b.size.x * 0.5, p)
+	s.emission_rect_extents = Vector2(b.size.x * 0.45, p)
+	s.initial_velocity_min = 12.0 * p
+	s.initial_velocity_max = 30.0 * p
+	s.gravity = Vector2(0, 140.0 * p)
+	s.scale_amount_min = p
+	s.scale_amount_max = p
+	s.restart()
+
+
+## Draws a box from the art in `ci`, `r` in art pixels: for controls that draw themselves.
+static func draw_art(ci: CanvasItem, art: String, r: Rect2, l: int, t: int, rt: int, b: int) -> void:
+	_box(art, l, t, rt, b, Vector4.ZERO).draw(ci.get_canvas_item(), Rect2(r.position.round() * px(), r.size.round() * px()))
+
+
+# --- the art ---------------------------------------------------------------------------------------
+
+static func _image(path: String) -> Image:
+	var img := (load(path) as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	return img
+
+
+static func _scaled(img: Image) -> ImageTexture:
+	var i := img.duplicate() as Image
+	i.resize(img.get_width() * px(), img.get_height() * px(), Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(i)
+
+
+## A nine-patch from the art: l, t, r, b art pixels stay whole, the middle repeats. `m` is the padding, left top right bottom.
+static func _box(art: String, l: int, t: int, r: int, b: int, m: Vector4) -> StyleBoxTexture:
+	var p := px()
+	if p != _icon_px:
+		_art.clear()
+	if not _art.has(art):
+		_art[art] = _scaled(_image(ART % art))
+	var sb := StyleBoxTexture.new()
+	sb.texture = _art[art]
+	sb.texture_margin_left = l * p
+	sb.texture_margin_top = t * p
+	sb.texture_margin_right = r * p
+	sb.texture_margin_bottom = b * p
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.content_margin_left = m.x * p
+	sb.content_margin_top = m.y * p
+	sb.content_margin_right = m.z * p
+	sb.content_margin_bottom = m.w * p
+	return sb

@@ -97,6 +97,14 @@ func run() -> void:
 			b.open()
 			await _snap("shop", 1.0)
 			b.close()
+		if _want("shop_states"):   # owned, locked, too dear and on sale, further down the list
+			GameState.g["up"] = {"stew": 1, "bigpot": 1}
+			GameState.g["coins"] = 42
+			b.open()
+			await get_tree().create_timer(0.3).timeout
+			b._scroll.scroll_vertical = roundi(b._scroll.get_v_scroll_bar().max_value * 0.28)
+			await _snap("shop_states", 0.6)
+			b.close()
 	# admin / cheats
 	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		if c.get_script() and str(c.get_script().resource_path).ends_with("cheats.gd") and _want("admin"):

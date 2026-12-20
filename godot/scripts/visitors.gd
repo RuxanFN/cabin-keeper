@@ -237,12 +237,13 @@ func buy_crate(live := true) -> bool:
 
 
 ## The shop's "Supplies" row for the upgrade board (B), from 1.0's markup: `<h4>Supplies</h4>` then one `.shop-item` (name,
-## wording, a `.buy` button) in the general store panel (`.gm .shop`, --u 12.38px at 1280x720).
+## wording, a `.buy` button) in the general store panel.
 static func supply_row(board: Node) -> Control:
 	var host := board.get_tree().get_first_node_in_group("visitors") as Visitors
 	var b := BuyBtn.new()   # .gm .buy
 	var full := host != null and host.crates_owed() >= CRATE_MAX
-	b.text = "Porch is full" if full else "%d coins" % CRATE_COST
+	b.text = "Porch is full" if full else str(CRATE_COST)
+	b.price = not full
 	b.disabled = host == null or full or int(GameState.g.coins) < CRATE_COST
 	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
 	var coming := int(GameState.g.get("crateOrder", 0))
@@ -255,9 +256,9 @@ static func supply_row(board: Node) -> Control:
 		if host.buy_crate():
 			board.call("_build"))
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
+	PixelUi.fit(box, Vector2.ZERO, 0)
 	box.add_child(UpgradeBoard.h4("Supplies"))
-	box.add_child(UpgradeBoard.item("Supply crate", desc, b))
+	box.add_child(UpgradeBoard.item("Supply crate", desc, b, false, "up_crate"))
 	return box
 
 

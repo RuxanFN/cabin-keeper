@@ -7,51 +7,35 @@ extends Button
 ## Animation: it sways on its chains like the logo. Selected (focus or hover) its word turns from CABIN's cream to KEEPER's gold, it swings out with a
 ## creak and shakes a few pixels of snow off; pressed, it is tugged down on its chains, bounces back and drops more snow.
 
-const OUTLINE := Color("#2E1E1A")
-const WOOD := Color("#8A5A3C")
-const WOOD_HI := Color("#A87650")
-const WOOD_LO := Color("#5E3A27")
-const SHADOW := Color(0.07, 0.04, 0.03, 0.55)   # the logo's drop shadow, #120A08 at .55
-const SNOW := Color("#F7FBFF")
-const SNOW_LO := Color("#C9D6E6")
+const OUTLINE := PixelUi.OUTLINE
+const WOOD := PixelUi.WOOD
+const WOOD_HI := PixelUi.WOOD_HI
+const WOOD_LO := PixelUi.WOOD_LO
+const SHADOW := PixelUi.SHADOW   # the logo's drop shadow, #120A08 at .55
+const SNOW := PixelUi.SNOW
+const SNOW_LO := PixelUi.SNOW_LO
 const IRON := Color("#4B3A35")
 const IRON_HI := Color("#7A6560")
-const CREAM := Color("#FFF1DC")      # CABIN's letters, and their top two rows
-const CREAM_HI := Color("#FFFBF2")
-const GOLD := Color("#FFC983")       # KEEPER's
-const GOLD_HI := Color("#FFE7A8")
+const CREAM := PixelUi.CREAM      # CABIN's letters, and their top two rows
+const CREAM_HI := PixelUi.CREAM_HI
+const GOLD := PixelUi.GOLD       # KEEPER's
+const GOLD_HI := PixelUi.GOLD_HI
 const COIN_LO := Color("#D9963F")
 
 const ROPE := Color("#B88A5A")
 const ROPE_HI := Color("#D9B27E")
 const ROPE_LO := Color("#7E5A38")
-const LEAF := Color("#3E6B3A")
-const LEAF_HI := Color("#5E8F4A")
-const BERRY := Color("#C8423A")
-const BERRY_HI := Color("#F08A74")
+const LEAF := PixelUi.LEAF
+const LEAF_HI := PixelUi.LEAF_HI
+const BERRY := PixelUi.BERRY
+const BERRY_HI := PixelUi.BERRY_HI
 # holly: two leaves and three berries, sitting on the snow
 const HOLLY := [".##...##.", "#LL#.#Ll#", "#lll#llL#", ".#l#B#l#.", "..#bBb#..", "...###..."]
 
 const CH := 12       ## rows of iron rod above the snow
 const ROD_IN := 9    ## the rods' distance in from each end of the board
 
-# The word in the logo's lettering: strokes two pixels thick, 7 rows, the top two lit (see CABIN and KEEPER in
-# assets/cabin-logo.svg; C, A, N, I, E, K, P, R, B copied from it, the rest drawn to match).
-const BIG := {
-	"A": [".####.", "##..##", "##..##", "######", "##..##", "##..##", "##..##"],
-	"B": ["#####.", "##..##", "##..##", "#####.", "##..##", "##..##", "#####."],
-	"C": [".####.", "##..##", "##....", "##....", "##....", "##..##", ".####."],
-	"E": ["######", "##....", "##....", "#####.", "##....", "##....", "######"],
-	"G": [".####.", "##..##", "##....", "##.###", "##..##", "##..##", ".####."],
-	"I": ["######", "..##..", "..##..", "..##..", "..##..", "..##..", "######"],
-	"M": ["##...##", "###.###", "#######", "##.#.##", "##...##", "##...##", "##...##"],
-	"N": ["##...##", "###..##", "####.##", "##.####", "##..###", "##...##", "##...##"],
-	"O": [".####.", "##..##", "##..##", "##..##", "##..##", "##..##", ".####."],
-	"T": ["######", "..##..", "..##..", "..##..", "..##..", "..##..", "..##.."],
-	"U": ["##..##", "##..##", "##..##", "##..##", "##..##", "##..##", ".####."],
-	"W": ["##...##", "##...##", "##...##", "##.#.##", "#######", "###.###", "##...##"],
-	" ": ["..", "..", "..", "..", "..", "..", ".."],
-}
+const BIG := PixelUi.BIG   ## the word, in the logo's lettering
 # The lower line: a clean 4x6 with one-pixel strokes, its top row lit, a shade pixel under each stroke.
 const SMALL := {
 	"N": ["#..#", "##.#", "#.##", "#..#", "#..#", "#..#"], "I": ["###", ".#.", ".#.", ".#.", ".#.", "###"],

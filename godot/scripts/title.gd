@@ -21,6 +21,9 @@ var _t := 0.0
 var _cam: Camera3D
 var _ui: Control
 var _views := {}
+var _slots: VBoxContainer
+var _gap: Control      ## between the logo and the view
+var _confirm_text: Label
 var _view := "main"
 var _music: AudioStreamPlayer
 var _keeper := "f"
@@ -155,7 +158,7 @@ func _build_ui() -> void:
 	add_child(layer)
 	_ui = Control.new()
 	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_ui.theme = _theme()
+	_ui.theme = PixelUi.theme()
 	layer.add_child(_ui)
 	var u := UiStyle.u()
 	var vp := DisplayServer.window_get_size()
@@ -189,12 +192,15 @@ func _build_ui() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = u * 1.0   # 1.0 has 3u; less, so Continue sits higher
 	col.add_child(gap)
+	_gap = gap
+	var main_gap := gap.custom_minimum_size.y
+	gap.set_meta("main", main_gap)
 	# main
 	var main := _view_box(col, "main")
 	var row := HBoxContainer.new()   # keeps the sign and the menu from stretching to the column's width
 	main.add_child(row)
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", roundi(u * 0.35))
+	PixelUi.fit(list, Vector2.ZERO, 1)
 	row.add_child(list)
 	_start_btn = SignBtn.new(_start_text().to_upper(), lw, gap.custom_minimum_size.y)   # Continue hangs under the logo on two iron rods, its left edge in line with the menu (Kevin's picks, 2026-12-12)
 	_start_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -213,47 +219,43 @@ func _build_ui() -> void:
 	_button(list, "Quit", func(): get_tree().quit())
 	_refresh_main()
 	# confirm
-	var confirm := _view_box(col, "confirm")
-	_label(confirm, "Start a new game?", 22)
-	_label(confirm, "", 14).name = "ConfirmText"
+	var confirm := _paper_box(col, "confirm", "Start a new game?")
+	_confirm_text = _words(confirm, "")
+	confirm.add_child(PixelUi.gap(4))
 	var pair := _pair(confirm)
 	_button(pair, "Keep my save", func(): _show("main", "start"))
 	_button(pair, "Start over", _ask_keeper)
 	# keeper
-	var keeper := _view_box(col, "keeper")
-	_label(keeper, "Who keeps the inn?", 22)
-	_label(keeper, "Grandma Ada left her cabin to her grandchild. That's you.", 14)
+	var keeper := _paper_box(col, "keeper", "Who keeps the inn?")
+	_words(keeper, "Grandma Ada left her cabin to her grandchild. That's you.")
+	keeper.add_child(PixelUi.gap(2))
 	var kp := _pair(keeper)
 	for k in ["f", "m"]:   # no names: you pick the face (Kevin 2026-12-12)
 		kp.add_child(_keeper_pick(k))
+	keeper.add_child(PixelUi.gap(3))
+	_button(keeper, "Back", func(): _show("main", "start"))
 	# saves
-	var saves := _view_box(col, "saves")
-	_label(saves, "Saves", 22)
-	saves.add_child(VBoxContainer.new())   # the slot rows, rebuilt by _on_saves
+	var saves := _paper_box(col, "saves", "Saves")
+	_slots = PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 4)   # the slot rows, rebuilt by _on_saves
+	saves.add_child(_slots)
+	saves.add_child(PixelUi.gap(4))
 	_button(saves, "Back", func(): _show("main", "start"))
 	# credits
-	var credits := _view_box(col, "credits")
-	_label(credits, "Credits", 22)
-	var grid := GridContainer.new()   # a name column in gold pixel caps, the line beside it
+	var credits := _paper_box(col, "credits", "Credits")
+	var grid := GridContainer.new()   # a name column in pixel caps, the line beside it
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", roundi(u * 1.6))
-	grid.add_theme_constant_override("v_separation", roundi(u * 0.7))
+	PixelUi.fit(grid, Vector2.ZERO, 6)
 	credits.add_child(grid)
-	var bpx := roundi(clampf(u * 1.06, 14, 18))
 	for c in CREDITS:
-		var h := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.85, 11, 15)), UiStyle.GOLD, 0.14, HORIZONTAL_ALIGNMENT_LEFT)
-		h.text = c[0].to_upper()
-		grid.add_child(h)
-		var b := UiStyle.label(UiStyle.UI_700, bpx, UiStyle.CREAM_2, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-		b.text = c[1]
-		grid.add_child(b)
-	var cg := Control.new()
-	cg.custom_minimum_size.y = u * 1.2
-	credits.add_child(cg)
+		grid.add_child(PixelUi.fit(PixelUi.label(c[0].to_upper(), "PxText"), Vector2(64, 0), -1, true))
+		grid.add_child(PixelUi.label(c[1], "PxBody"))
+		for l in grid.get_children().slice(-2):
+			l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	credits.add_child(PixelUi.gap(4))
 	_button(credits, "Back", func(): _show("main", "start"))
 	# settings
-	var set := _view_box(col, "settings")
-	settings_panel = SettingsPanel.new(false)
+	var set := _paper_box(col, "settings", "Settings")
+	settings_panel = SettingsPanel.new()
 	settings_panel.back.connect(func():
 		GameState.save_settings()
 		_show("main", "settings"))
@@ -261,66 +263,54 @@ func _build_ui() -> void:
 	set.add_child(settings_panel)
 	_build_footer(vp, u)
 	_show("main", "start")
+	col.minimum_size_changed.connect(_fit_column)   # a settings tab or a bigger text size changes the view's height
 	_fade_in(main)
 
 
-## `.tpair`: two buttons side by side, gap 4px 2.4u.
+## Two buttons side by side.
 func _pair(parent: Control) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", roundi(UiStyle.u() * 2.4))
+	var h := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 8) as HBoxContainer
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	parent.add_child(h)
 	return h
 
 
 func _view_box(parent: Control, name: String) -> VBoxContainer:
-	var v := VBoxContainer.new()   # `.tview`: gap .35u
-	v.add_theme_constant_override("separation", roundi(UiStyle.u() * 0.35))
+	var v := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 2) as VBoxContainer
 	v.visible = false
 	parent.add_child(v)
 	_views[name] = v
 	return v
 
 
+## A view on a paper panel, under its heading. `_views[name]` is the panel; returns the column inside it.
+func _paper_box(parent: Control, name: String, head: String) -> VBoxContainer:
+	var p := PixelUi.panel(head)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.visible = false
+	parent.add_child(p)
+	_views[name] = p
+	var v := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 3) as VBoxContainer
+	p.add_child(v)
+	return v
+
+
+## A short paragraph on the paper.
+func _words(parent: Control, text: String) -> Label:
+	var l := PixelUi.label(text, "PxBody", HORIZONTAL_ALIGNMENT_CENTER)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	PixelUi.fit(l, Vector2(220, 0))
+	parent.add_child(l)
+	return l
+
+
 func _button(parent: Control, text: String, on_press: Callable) -> Button:
-	var b := MenuBtn.quiet(text)   # `.tbtn` (margin-left -30px, so its text lines up with the column)
-	b.flush = true
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN   # the underline stops at the word, not the column
+	var b := MenuBtn.quiet(text)
 	b.pressed.connect(func():
 		if not _busy:
 			on_press.call())
 	parent.add_child(b)
 	return b
-
-
-## `.tconfirm h2` (Silkscreen clamp(14, 1.3u, 22), ls .1em, caps, #FFE7C4, margin-bottom .9u) and `.tconfirm p` (Nunito 700
-## clamp(14, 1.06u, 18), lh 1.6, #F3E3CC, max 31em, margin-bottom 1.6u).
-func _label(parent: Control, text: String, size: int) -> Label:
-	var head := size >= 20
-	var u := UiStyle.u()
-	var px := roundi(clampf(u * 1.3, 14, 22)) if head else roundi(clampf(u * 1.06, 14, 18))
-	var l := UiStyle.label(UiStyle.PIXEL if head else UiStyle.UI_700, px, Color("#FFE7C4") if head else UiStyle.CREAM_2, 0.1 if head else 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	l.text = text.to_upper() if head else text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if not head:
-		l.custom_minimum_size.x = 31.0 * px
-		l.add_theme_constant_override("line_spacing", roundi(px * 0.6))
-	parent.add_child(l)
-	var gp := Control.new()
-	gp.custom_minimum_size.y = u * (0.9 if head else 1.6) - u * 0.35
-	parent.add_child(gp)
-	return l
-
-
-func _theme() -> Theme:
-	var t := Theme.new()
-	t.default_font_size = 16
-	for type in ["Label", "Button"]:
-		t.set_color("font_color", type, CREAM)
-	for state in ["hover", "focus", "pressed", "hover_pressed"]:
-		t.set_color("font_%s_color" % state, "Button", CREAM)
-	for box in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		t.set_stylebox(box, "Button", StyleBoxEmpty.new())
-	return t
 
 
 ## Which view shows; `focus` is the button the keyboard starts on.
@@ -396,7 +386,7 @@ func _on_start() -> void:
 
 
 func _on_new() -> void:
-	_views.confirm.get_node("ConfirmText").text = "Your inn is on night %d%s. A new game starts again from night 1, and replaces that save once it begins." % [int(GameState.g.night), " with %d coins" % int(GameState.g.coins) if int(GameState.g.coins) > 0 else ""]
+	_confirm_text.text = "Your inn is on night %d%s. A new game starts again from night 1, and replaces that save once it begins." % [int(GameState.g.night), " with %d coins" % int(GameState.g.coins) if int(GameState.g.coins) > 0 else ""]
 	_show("confirm", "")
 
 
@@ -455,16 +445,6 @@ func _go() -> void:
 
 # --- save pictures, slots, footer -------------------------------------------------------
 
-func _thumb_rect(u: float) -> TextureRect:
-	var t := TextureRect.new()
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	t.custom_minimum_size = Vector2(u * 8.0, u * 4.5)
-	t.modulate = Color(1, 0.96, 0.9, 0.92)
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return t
-
-
 ## A save's picture. A save with none (made before pictures, or within 20 s of the last one) gets the title's own view of
 ## the inn, saved beside it, so every saved slot shows one; the next save in the game replaces it with where you are.
 func _thumb(save: String) -> Texture2D:
@@ -475,6 +455,8 @@ func _thumb(save: String) -> Texture2D:
 		if img == null:
 			return null
 		img.save_png(p)
+	var k := maxf(48.0 / img.get_width(), 27.0 / img.get_height())   # one picture pixel per art pixel, like the rest of the menu
+	img.resize(maxi(48, roundi(img.get_width() * k)), maxi(27, roundi(img.get_height() * k)), Image.INTERPOLATE_LANCZOS)
 	return ImageTexture.create_from_image(img)
 
 
@@ -492,13 +474,12 @@ func _view_shot() -> Image:
 
 
 ## Saves: one card per slot, the picture on the left and two short lines beside it: SLOT N (and PLAYING on the one in use)
-## over night and coins. An empty slot shows a bare frame and starts a new game there.
+## over night and coins. An empty slot shows the inn pencilled in and starts a new game there.
 func _on_saves() -> void:
-	var rows: VBoxContainer = _views.saves.get_child(2)
+	var rows := _slots
 	for c in rows.get_children():
 		rows.remove_child(c)
 		c.queue_free()
-	rows.add_theme_constant_override("separation", roundi(UiStyle.u() * 0.7))
 	var first: Control = null
 	for i in range(1, GameState.SLOTS + 1):
 		var g := GameState.peek(i)
@@ -515,61 +496,45 @@ func _on_saves() -> void:
 
 
 func _slot_card(i: int, g: Dictionary, here: bool) -> Button:
-	var u := UiStyle.u()
 	var b := Button.new()
-	b.flat = true
-	b.focus_mode = Control.FOCUS_ALL
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.custom_minimum_size = Vector2(u * 24.0, u * 1.1 * 4.5 + 6.0 + u * 1.2)   # a Button doesn't size to its children
-	for st in ["normal", "hover", "pressed", "focus", "hover_pressed"]:   # a dark card; selected, its edge goes amber
-		var sb := StyleBoxFlat.new()
-		var on: bool = st != "normal"
-		sb.bg_color = Color(0.094, 0.059, 0.043, 0.72 if on else 0.5)
-		sb.border_color = Color(UiStyle.AMBER, 0.85 if on else 0.18)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(8)
-		sb.set_content_margin_all(u * 0.6)
-		b.add_theme_stylebox_override(st, sb)
-	b.mouse_entered.connect(b.grab_focus)
-	b.focus_entered.connect(func(): Sfx.play("tick", null, 0.3, 1.25, "UI" if AudioServer.get_bus_index("UI") >= 0 else "SFX"))
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", roundi(u * 1.1))
+	b.theme_type_variation = "PxCard"
+	PixelUi.fit(b, Vector2(216, 48))   # a Button doesn't size to its children
+	PixelUi.wire(b)
+	var h := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 8) as HBoxContainer
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, roundi(u * 0.6))
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5 * PixelUi.px())
 	b.add_child(h)
-	var frame := PanelContainer.new()   # the picture in a cream print border; an empty slot gets the border alone, dimmed
+	var frame := PanelContainer.new()   # the picture in a little wooden frame; an empty slot gets a sketch
+	frame.theme_type_variation = "PxPhoto"
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var edge := StyleBoxFlat.new()
-	edge.bg_color = Color("#F4E8D4") if not g.is_empty() else Color("#F4E8D4", 0.12)
-	edge.set_corner_radius_all(3)
-	edge.set_content_margin_all(3)
-	frame.add_theme_stylebox_override("panel", edge)
-	var pic := _thumb_rect(u * 1.1)
-	pic.modulate = Color.WHITE
-	pic.texture = _thumb(GameState.slot_path(i)) if not g.is_empty() else null
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var pic := TextureRect.new()
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PixelUi.fit(pic, Vector2(48, 27))
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.texture = _thumb(GameState.slot_path(i)) if not g.is_empty() else load(PixelUi.ART % "empty")
 	frame.add_child(pic)
 	h.add_child(frame)
-	var v := VBoxContainer.new()
+	var v := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 1) as VBoxContainer
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", roundi(u * 0.35))
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(v)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", roundi(u * 0.8))
-	v.add_child(top)
-	var name_l := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 1.0, 13, 18)), UiStyle.CREAM, 0.12, HORIZONTAL_ALIGNMENT_LEFT)
-	name_l.text = "SLOT %d" % i
-	top.add_child(name_l)
-	if here and not g.is_empty():
-		var tag := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.7, 10, 13)), UiStyle.AMBER, 0.16, HORIZONTAL_ALIGNMENT_LEFT)
-		tag.text = "PLAYING"
-		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var playing := here and not g.is_empty()
+	var top := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 6) as HBoxContainer
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(PixelUi.label("SLOT %d" % i, "PxText"))
+	if playing:
+		var tag := PanelContainer.new()
+		tag.theme_type_variation = "PxTag"
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var word := PixelUi.label("PLAYING", "PxText")
+		word.add_theme_color_override("font_color", PixelUi.CREAM)
+		tag.add_child(word)
 		top.add_child(tag)
-	var line := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 0.95, 13, 17)), UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	line.text = "Empty, start a new game here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)]
-	v.add_child(line)
-	for c in [top, name_l, line]:
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(top)
+	v.add_child(PixelUi.label("Empty, start a new game here" if g.is_empty() else "Night %d  ·  %d coins" % [int(g.night), int(g.coins)], "PxBody"))
 	return b
 
 
@@ -585,23 +550,14 @@ func _pick_slot(i: int, empty: bool) -> void:
 ## The keeper's photo, as if they sat for it: head and shoulders (KeeperBody, so it is the body you play), a warm studio
 ## light against a dark backdrop, in a cream print border.
 func _keeper_portrait(keeper: String) -> Control:
-	var u := UiStyle.u()
 	var frame := PanelContainer.new()
+	frame.theme_type_variation = "PxPhoto"
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#F4E8D4")
-	sb.set_corner_radius_all(2)
-	sb.content_margin_left = u * 0.6
-	sb.content_margin_right = u * 0.6
-	sb.content_margin_top = u * 0.6
-	sb.content_margin_bottom = u * 1.8   # the print's wider bottom edge
-	sb.shadow_color = Color(0, 0, 0, 0.45)
-	sb.shadow_size = roundi(u * 0.8)
-	sb.shadow_offset = Vector2(0, u * 0.3)
-	frame.add_theme_stylebox_override("panel", sb)
 	var box := SubViewportContainer.new()
 	box.stretch = true
-	box.custom_minimum_size = Vector2(u * 10.0, u * 12.5)
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	box.resized.connect(func(): box.stretch_shrink = PixelUi.px())   # drawn at one pixel per art pixel
+	PixelUi.fit(box, Vector2(78, 96))
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(box)
 	var vp := SubViewport.new()
@@ -641,45 +597,39 @@ func _keeper_portrait(keeper: String) -> Control:
 	return frame
 
 
-## A keeper's photo as the button: hover or arrow onto it and it lifts, brightens and gets a warm edge; click or Enter
-## picks that keeper. The other photo dims.
+## A keeper's photo as the button: hover or arrow onto it and it lifts and brightens on a lit card; click or Enter picks that
+## keeper. The other photo dims.
 func _keeper_pick(keeper: String) -> Button:
-	var u := UiStyle.u()
-	var frame := _keeper_portrait(keeper)
-	var sb := frame.get_theme_stylebox("panel") as StyleBoxFlat
 	var b := Button.new()
-	b.flat = true
-	b.focus_mode = Control.FOCUS_ALL
-	b.custom_minimum_size = Vector2(u * 11.2, u * 14.9)   # the photo (10 x 12.5) and its border
+	b.theme_type_variation = "PxCard"
+	PixelUi.wire(b)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
-	b.add_child(frame)
-	frame.resized.connect(func(): frame.pivot_offset = frame.size * 0.5)
+	var frame := _keeper_portrait(keeper)
+	var mid := CenterContainer.new()
+	mid.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(frame)
+	b.add_child(mid)
+	PixelUi.fit(b, Vector2(105, 123))   # the photo, its frame, and card enough to clear the folded corner
 	frame.modulate = Color(0.72, 0.72, 0.72)
-	var sel := func(on: bool):
-		var tw := frame.create_tween().set_parallel().set_trans(Tween.TRANS_BACK if on else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tw.tween_property(frame, "scale", Vector2.ONE * (1.06 if on else 1.0), 0.25)
-		tw.tween_property(frame, "modulate", Color.WHITE if on else Color(0.72, 0.72, 0.72), 0.2)
-		sb.set_border_width_all(roundi(u * 0.25) if on else 0)
-		sb.border_color = Color("#FFC98A")
-		sb.shadow_color = Color(1, 0.6, 0.25, 0.45) if on else Color(0, 0, 0, 0.45)
-		sb.shadow_size = roundi(u * (1.6 if on else 0.8))
-		if on:
-			Sfx.play("tick", null, 0.3, 1.25)
-	b.focus_entered.connect(sel.bind(true))
-	b.focus_exited.connect(sel.bind(false))
-	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(func(): frame.modulate = Color.WHITE)
+	b.focus_exited.connect(func(): frame.modulate = Color(0.72, 0.72, 0.72))
 	b.pressed.connect(func():
 		if not _busy:
 			_begin_new(keeper))
 	return b
 
 
-## Keeps the column clear of the bottom edge: a tall view (the menu with a save, credits) starts higher.
+## Keeps the column clear of the bottom edge: a tall view starts higher, and one that still doesn't fit hides the logo.
 func _fit_column() -> void:
-	var u := UiStyle.u()
-	var floor_y := DisplayServer.window_get_size().y - u * 2.4
-	_col.position.y = maxf(16.0, minf(_col_y, floor_y - _col.get_combined_minimum_size().y))
+	var floor_y := DisplayServer.window_get_size().y - 10.0 * PixelUi.px()
+	_gap.custom_minimum_size.y = _gap.get_meta("main") if _view == "main" else (PixelUi.SIGN_UP + 8.0) * PixelUi.px()   # room for a panel's own sign
+	var h := _col.get_combined_minimum_size().y + (0.0 if _logo.visible else _logo.custom_minimum_size.y)
+	_logo.visible = _view == "main" or h <= floor_y - 16.0
+	if not _logo.visible:
+		h -= _logo.custom_minimum_size.y
+	_col.position.y = maxf(16.0, minf(_col_y, floor_y - h))
+	_col.size = Vector2.ZERO   # shrink to the view that shows
 
 
 ## Bottom of the screen: the build on the right. No key hints (Kevin, 2026-12-12).
@@ -751,7 +701,7 @@ func _snap_to(dir: String, n: String) -> void:
 ## `godot --path godot res://scenes/title.tscn -- --ui-shots <dir>`: the title and its settings and keeper views, then quits.
 func _ui_shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(7.0).timeout
 	await _snap_to(dir, "title")
 	_show("settings", "settings")
 	for t in ["audio", "graphics", "controls"]:
