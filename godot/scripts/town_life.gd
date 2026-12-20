@@ -175,15 +175,15 @@ const TICK := 0.25
 
 var bodies := {}           ## key -> Guest, live only (regulars, and clerks once their shop has shut)
 var crowd := TownCrowd.new()
+var homes := TownHome.new()      ## who is indoors at home, seen through the windows (town_home.gd)
 var react := TownReact.new(self)   ## the keeper's car: kerbs, stepping aside
+var meets := TownMeet.new(self)    ## regulars stopping to talk
 var held := {}             ## key -> true while a shop's TownClerk has that clerk's body
 var talking := ""          ## the regular the keeper is talking to (PR 4): they stop, and the timetable waits
 var events: Array = []     ## the last spawns and frees: {key, what, dist, seen} (check_town_life.gd)
 var _folk := {}            ## key -> TownFolk.everyone() entry
 var _st := {}              ## key -> {to, arrived, sit_k, seat, sit_from, seat_h, yaw}
 var _paths := {}           ## "from|to" -> walk path in town space
-var _lit := {}             ## house -> true while someone's home
-var _glass := {}           ## house -> MeshInstance3D
 var _seats := {}           ## sit place -> [hips (town space), seat height above the ground, 0 if no seat]
 var _t := 0.0
 var warmed := false       ## every look's bare body is built (_warm; world.gd settled waits for it)
@@ -192,6 +192,7 @@ var warmed := false       ## every look's bare body is built (_warm; world.gd se
 func _ready() -> void:
 	add_to_group("townfolk_life")
 	add_child(crowd)
+	add_child(homes)
 	for f in TownFolk.everyone():
 		_folk[f.key] = f
 	_warm.call_deferred()
@@ -215,13 +216,13 @@ func _exit_tree() -> void:
 	Guest.drop_bare()
 
 
-## The walk between two places, in town space (a clerk's starts at their shop door: TownFolk.walk_from).
+## The walk between two places, in town space (to or from a clerk's spot it's the shop door: TownFolk.walk_from).
 func walk_path(from: String, to: String) -> PackedVector3Array:
 	var k := from + "|" + to
 	if _paths.has(k):
 		return _paths[k]
 	var a := to_world(TownFolk.walk_from(from))
-	var b := to_world(to)
+	var b := to_world(TownFolk.walk_from(to))
 	var out := PackedVector3Array()
 	for p in path(a, b):
 		out.append(to_local(p))
@@ -238,9 +239,23 @@ static func _length(p: PackedVector3Array) -> float:
 	return s
 
 
-## Game hours to walk from one place to another at SPEED (TownFolk.where's `walk_hours`).
-func walk_hours(from: String, to: String) -> float:
-	return _length(walk_path(from, to)) / SPEED / SECS_PER_HOUR
+## Game hours to walk from one place to another at SPEED (TownFolk.where's `walk_hours`), setting off at sky hour `at`: an
+## hour is NightClock.DAY_HOUR s before the afternoon's open, SECS_PER_HOUR from then on.
+func walk_hours(from: String, to: String, at := NightClock.OPEN_HOUR) -> float:
+	return _length(walk_path(from, to)) / SPEED / (NightClock.DAY_HOUR if at < NightClock.OPEN_HOUR else SECS_PER_HOUR)
+
+
+## Who is in each home at sky hour `hour`, for the windows and the rooms: house place -> [{key, asleep, doing}]. A house
+## with nobody in isn't listed. The crowd's cast are `cast_<n>`.
+func at_home(hour: float) -> Dictionary:
+	var out := {}
+	for f in _folk.values():
+		var w := TownFolk.where(f, hour, walk_hours)
+		if not w.walking and w.place == f.home:
+			var a := TownFolk.activity(f, hour)
+			out.get_or_add(f.home, []).append({"key": f.key, "asleep": a == "bed", "doing": a})
+	crowd.add_home(out, hour)
+	return out
 
 
 ## The point `d` m along a town-space path, and the index of the next corner.
@@ -313,14 +328,11 @@ func _process(dt: float) -> void:
 	if keeper == null or NavigationServer3D.map_get_iteration_id(get_world_3d().navigation_map) == 0:
 		return
 	var h := NightClock.sky_hour()
-	var lit := {}
 	for key in _folk:
 		var f: Dictionary = _folk[key]
 		var w := TownFolk.where(f, h, walk_hours)
 		var home: bool = not w.walking and w.place == f.home
-		if home:
-			lit[String(w.place).trim_prefix("home_")] = true
-		if held.has(key) or key == talking:
+		if held.has(key) or key == talking or homes.runs(key, f, w):
 			continue
 		var away: bool = home or (f.has("kind") and not w.walking and w.place == f.kind + "_clerk")   # indoors, or the shop's clerk
 		var want := spot(key)
@@ -343,10 +355,6 @@ func _process(dt: float) -> void:
 			var d := keeper.global_position.distance_to(want)
 			if d < SPAWN and (d > HIDE or not _seen(want)) and (get_tree().get_nodes_in_group("townfolk").size() < CAP or crowd.give_way()):
 				_spawn(key, w)
-	for house in _lit.keys() + lit.keys():
-		if _lit.has(house) != lit.has(house):
-			_window(house, lit.has(house))
-	_lit = lit
 
 
 func _log(key: String, what: String, at: Vector3) -> void:
@@ -422,6 +430,7 @@ func talk(key: String) -> void:
 	var doing: String = TownFolk.DOING[TownFolk.activity(f, NightClock.sky_hour())][1 if _st[key].arrived else 0]
 	if mgr.convo.start_voice(f.name, f.role, TownFolk.talk_lines(f, int(GameState.g.townMet.get(key, 0)), doing), _talked):
 		talking = key
+		meets.stop(key)
 		meet(key)
 
 
@@ -466,12 +475,25 @@ func adopt(key: String, b: Guest) -> void:
 	_st[key] = {"to": "", "arrived": true, "sit_k": -1.0, "yaw": b.rotation.y, "idle": TownIdle.fresh()}
 
 
+## A clerk back at their shop door, handed to their TownClerk to walk in (the other way round from `adopt`); null until
+## they're there.
+func hand_in(key: String) -> Guest:
+	var st: Dictionary = _st[key]
+	if not st.arrived or not String(st.to).ends_with("_clerk"):
+		return null
+	var b: Guest = bodies[key]
+	bodies.erase(key)
+	_st.erase(key)
+	held[key] = true
+	return b
+
+
 ## Off to `place` on the navmesh, standing up first if sitting.
 func _go(key: String, place: String) -> void:
 	var b: Guest = bodies[key]
 	var st: Dictionary = _st[key]
 	var p := [b.position]
-	for q in path(b.global_position, to_world(place)):
+	for q in path(b.global_position, to_world(TownFolk.walk_from(place))):
 		p.append(to_local(q))
 	b.path = p
 	b.walk = null
@@ -542,6 +564,7 @@ func _physics_process(dt: float) -> void:
 	react.look()
 	TownIdle.wind = move_toward(TownIdle.wind, 1.0 if stormy() else 0.0, dt)
 	var keeper := _keeper()
+	meets.tick(dt)
 	for key in bodies:
 		var b: Guest = bodies[key]
 		if not is_instance_valid(b) or b.is_queued_for_deletion():
@@ -552,15 +575,19 @@ func _physics_process(dt: float) -> void:
 		if not talk_to and st.sit_k < 0.0 and not b.rise:
 			var dodge := react.dodge(b, st, dt)
 			if dodge == 1:
+				meets.stop(key)
 				st.late = true
 				TownIdle.tick(b, st.idle, dt, "walk", keeper)
 				continue
 			if dodge == 2 and st.to != "":
 				_go(key, st.to)
 			if not st.arrived and react.kerb(b, st, dt):
+				meets.stop(key)
 				st.late = true   # they make it up on the way (_caught_up)
 				TownIdle.tick(b, st.idle, dt, "stand", keeper)
 				continue
+		if not talk_to and meets.hold(key, b, st, dt, keeper):
+			continue
 		if talk_to and not st.arrived and not (b.rise and (b.walk == null or b.walk.rise < 1.0)):   # getting up: they finish first
 			_attend(b, st, keeper, dt)
 		elif not st.arrived:
@@ -640,21 +667,3 @@ func _ground(b: Guest) -> float:
 	if hit:
 		return to_local(hit.position).y
 	return b._along(b.walk, b.walk.s).y if b.walk else b.position.y
-
-
-## A house's dark windows lit (someone's home) or dark again: its WinDark surfaces take its own lit glass.
-func _window(house: String, on: bool) -> void:
-	if not _glass.has(house):
-		_glass[house] = get_parent().find_child("Bld_%sMesh" % house, true, false)
-	var mi := _glass[house] as MeshInstance3D
-	if mi == null or mi.mesh == null:
-		return
-	var lit: Material = null
-	for s in mi.mesh.get_surface_count():
-		var m := mi.mesh.surface_get_material(s)
-		if m and m.resource_name == "ShopGlass":
-			lit = m
-	for s in mi.mesh.get_surface_count():
-		var m := mi.mesh.surface_get_material(s)
-		if m and m.resource_name == "WinDark":
-			mi.set_surface_override_material(s, lit if on else null)

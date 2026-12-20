@@ -36,6 +36,10 @@ uniform vec4 ldir[8];
 uniform mat4 car_xf;
 uniform vec3 car_c = vec3(0.0);
 uniform vec3 car_half = vec3(0.0);
+// rooms seen through windows (the town's homes): no flake inside
+uniform int rcount = 0;
+uniform mat4 room_xf[10];
+uniform vec3 room_half[10];
 
 varying float v_near;
 varying float v_a;
@@ -136,6 +140,8 @@ void vertex() {
 		if (layer > 1.5 && layer < 2.5) v_a *= smoothstep(0.8, 1.0, em) * (1.0 - smoothstep(0.85, 1.0, ef));
 		vec3 cp = (car_xf * vec4(world, 1.0)).xyz - car_c;
 		if (all(lessThan(abs(cp), car_half))) v_a = 0.0;
+		for (int i = 0; i < rcount; i++)
+			if (all(lessThan(abs((room_xf[i] * vec4(world, 1.0)).xyz), room_half[i]))) v_a = 0.0;
 
 		float pk = fract(seed * 13.37);
 		v_cell = layer < 0.5 ? vec2(1.0) : (pk < 0.5 ? vec2(0.0) : (pk < 0.78 ? vec2(1.0, 0.0) : vec2(0.0, 1.0)));

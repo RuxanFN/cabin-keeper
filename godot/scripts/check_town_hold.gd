@@ -5,7 +5,7 @@ class_name CheckTownHold
 
 const WANT := [   # who, sky hour, prop
 	["elias", 17.0, "rod"], ["hazel", 17.0, "knit"], ["mara", 20.4, "mug"], ["pip", 22.8, "mug"], ["bram", 25.3, "mug"],
-	["otto", 16.5, ""], ["hazel", 21.8, ""]]
+	["otto", 16.5, ""], ["hazel", 21.8, "knit"]]
 
 
 static func run(life: TownLife, player: Node3D) -> String:

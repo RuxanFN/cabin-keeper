@@ -7,12 +7,14 @@ extends Node3D
 ## scales it. Add it under the Inn node (the cabin's no-flake box is in the inn's own coordinates).
 
 const SNOW_L := [140, 6500, 3200, 3000, 14]   ## flakes per layer: near, mid, far, wisps, lens
+const ROOMS := 10   ## as the shader's arrays
 const LIGHTS := 8   ## lamps handed to the shader (the nearest to the camera)
 
 ## SNOWWIND: the wind right now (x, z m/s) for anything else that wants it (smoke, birds).
 static var wind := Vector2(1, 0)
 static var amt := 0.4
 static var speed := 1.0
+static var dry := {}   ## rooms no flake is drawn in: any key -> [world -> box, half size] (town_home.gd)
 
 var mat: ShaderMaterial
 var mi: MeshInstance3D
@@ -198,6 +200,11 @@ func _process(dt: float) -> void:
 		var fwd := -cam.global_basis.z
 		var into := clampf(-(fwd.x * wind.x + fwd.z * wind.y) / maxf(0.3, wind.length()), 0.0, 1.0)
 		lens = smoothstep(0.75, 1.15, amt) * (0.15 + 0.4 * into) * clampf(speed / 2.5, 0.3, 1.0)
+	var boxes: Array = dry.values().slice(0, ROOMS)
+	mat.set_shader_parameter("rcount", boxes.size())
+	if not boxes.is_empty():
+		mat.set_shader_parameter("room_xf", boxes.map(func(b): return Projection(b[0])))
+		mat.set_shader_parameter("room_half", PackedVector3Array(boxes.map(func(b): return b[1])))
 	mat.set_shader_parameter("wisp", wisp)
 	mat.set_shader_parameter("lens", lens)
 	mat.set_shader_parameter("yard_k", yard_k)

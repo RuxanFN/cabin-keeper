@@ -1,8 +1,9 @@
 class_name TownCrowd
 extends Node3D
-## The background crowd (town life PR 5): nameless walkers on short errands. town_life.gd adds it as `Crowd`. A walker
-## appears at a doorstep 25-70 m from the keeper, out of view, walks to an errand spot (a shop window, inside an open shop,
-## a free bench, the square, the bridge rail), lingers, walks to a house door and goes in. E gets a wave and a word.
+## The background crowd (town life PR 5): nameless walkers on short errands. town_life.gd adds it as `Crowd`. They are a
+## fixed cast (TownFolk.CAST, one per look), each with a house and hours; nobody is out twice. One leaves home (or, with
+## their door too near, far or in view, is met on the way) 25-70 m from the keeper, out of view, walks to an errand spot (a shop window, inside an open shop,
+## a free bench, the square, the bridge rail), lingers, walks home and goes in. E gets a wave and a word.
 ## After midnight one person is out, walking a dog (road_people.glb's husky). Walkers count toward TownLife.CAP and give
 ## way first when it is full.
 ## Life (2026-12-13): each walks at their own pace; some go out in pairs, side by side, and chat when they stop; a walker
@@ -151,7 +152,7 @@ func _process(dt: float) -> void:
 			_free(w, "went in" if st.phase == "gone" else "freed far")
 		elif st.phase != "home" and st.phase != "gone":
 			var shut: bool = st.spot.shop != "" and not TownPlaces.is_open(st.spot.shop, minf(h + 0.25, 30.0))
-			if shut or (h >= TownPlaces.SHOPS_CLOSE and not st.has("dog")) or _claimed_by_folk(st.spot.name, h):
+			if shut or (h >= TownPlaces.SHOPS_CLOSE and not st.has("dog")) or h >= TownFolk.CAST[w.data.cast].bed or _claimed_by_folk(st.spot.name, h):
 				_go_home(w)
 	if _count() > TownLife.CAP:
 		give_way()
@@ -177,23 +178,74 @@ func _claimed_by_folk(spot: String, h: float) -> bool:
 	return false
 
 
+## Cast members not out and up at `h`, shuffled.
+func _free_cast(h: float) -> Array:
+	var out := live.map(func(w): return w.data.cast)
+	var free := range(TownFolk.CAST.size()).filter(func(i): return not out.has(i) and h >= TownFolk.CAST[i].up and h < TownFolk.CAST[i].bed)
+	free.shuffle()
+	return free
+
+
+## The cast not out are at home, for TownLife.at_home.
+func add_home(homes: Dictionary, h: float) -> void:
+	var out := live.map(func(w): return w.data.cast)
+	for i in TownFolk.CAST.size():
+		if out.has(i):
+			continue
+		var c: Dictionary = TownFolk.CAST[i]
+		var a := "bed" if h < c.up or h >= c.bed else ("up" if h < c.up + 0.25 else ("breakfast" if h < c.up + 0.75 else "home"))
+		homes.get_or_add(c.home, []).append({"key": "cast_%d" % i, "asleep": a == "bed", "doing": a})
+
+
+## Somewhere a walker can turn up: in the keeper's band, out of view, on the walk and clear of others.
+func _can_appear(at: Vector3, keeper: Node3D) -> bool:
+	var d := keeper.global_position.distance_to(at)
+	return d > NEAR and d < FAR and not _life()._seen(at) and not _crowded(at, null)
+
+
+## The first point of the walk from `home` to `to` where a walker can turn up, or Vector3.INF.
+func _on_the_way(home: Vector3, to: Vector3, keeper: Node3D) -> Vector3:
+	var life := _life()
+	var p := life.path(home, to)
+	for i in range(1, p.size()):
+		var n := ceili(p[i - 1].distance_to(p[i]))
+		for k in n:
+			var q := p[i - 1].lerp(p[i], float(k) / n)
+			if _can_appear(q, keeper) and _on_mesh(life.to_local(q)).distance_to(life.to_local(q)) < 0.3:
+				return q
+	return Vector3.INF
+
+
 func _spawn(keeper: Node3D, dog: bool) -> void:
 	var life := _life()
 	var h := NightClock.sky_hour()
-	var from: Array = TownPlaces.PLACES.keys().filter(func(n: String):
-		if not (n.begins_with("home_") or (n.ends_with("_door_out") and TownPlaces.PLACES[n].shop != "gas")):
-			return false
-		var at := life.to_world(n)
-		var d := keeper.global_position.distance_to(at)
-		return d > NEAR and d < FAR and not life._seen(at) and not _crowded(at, null))
-	if from.is_empty():
+	var free := _free_cast(h)
+	if free.is_empty():
 		return
-	var start: String = from.pick_random()
-	var spot := _pick_spot(null, life.to_world(start), h, dog)
-	if spot.is_empty():
+	# those whose own door will do first, then a few others, met on their way from home
+	var at_door := free.filter(func(i): return _can_appear(life.to_world(TownFolk.CAST[i].home), keeper))
+	var cast := -1
+	var start := Vector3.ZERO
+	var spot := {}
+	for i in (at_door + free.filter(func(i): return not at_door.has(i))).slice(0, 4):
+		var home := life.to_world(TownFolk.CAST[i].home)
+		var door: bool = at_door.has(i)
+		var to := _pick_spot(null, home if door else keeper.global_position, h, dog)
+		if to.is_empty():
+			continue
+		var from := home if door else _on_the_way(home, life.to_global(to.pos), keeper)
+		if from == Vector3.INF:   # their way from home is all in view: met between two errands instead
+			from = _on_the_way(life.to_global(spots(h).pick_random().pos), life.to_global(to.pos), keeper)
+		if from == Vector3.INF:
+			continue
+		cast = i
+		start = from
+		spot = to
+		break
+	if cast < 0:
 		return
-	var w := _body()
-	w.position = TownPlaces.PLACES[start].pos
+	var w := _body(cast)
+	w.position = life.to_local(start)
 	live.append(w)
 	_st[w] = {"phase": "walk", "spot": spot, "t": 0.0, "wave": 0.0, "sit_k": -1.0, "speed": randf_range(0.72, 1.12), "idle": TownIdle.fresh()}
 	_walk(w, spot.pos)
@@ -207,11 +259,11 @@ func _spawn(keeper: Node3D, dog: bool) -> void:
 		_spawn_mate(w)
 
 
-## A body new to the crowd: an outfit, the town groups, E to say hi.
-func _body() -> Guest:
+## A cast member's body: their outfit, the town groups, E to say hi.
+func _body(cast := 0) -> Guest:
 	var w := Guest.new()
 	_n += 1
-	w.data = {"look": TownFolk.OUTFITS.pick_random(), "key": "crowd_%d" % _n, "name": "", "role": ""}
+	w.data = {"look": TownFolk.OUTFITS[cast], "key": "crowd_%d" % _n, "name": "", "role": "", "cast": cast}
 	add_child(w)
 	w.build(true)
 	w.remove_from_group("guests")
@@ -226,9 +278,13 @@ func _body() -> Guest:
 	return w
 
 
-## Someone walking with `lead`, at their side: they go where `lead` goes, and chat when `lead` stops.
+## Someone from `lead`'s house walking with them, at their side: they go where `lead` goes, and chat when `lead` stops.
 func _spawn_mate(lead: Guest) -> void:
-	var m := _body()
+	var home: String = TownFolk.CAST[lead.data.cast].home
+	var mates := _free_cast(NightClock.sky_hour()).filter(func(i): return TownFolk.CAST[i].home == home)
+	if mates.is_empty():
+		return
+	var m := _body(mates[0])
 	var side := 1.0 if randf() < 0.5 and not String(_st[lead].spot.name).ends_with("_door_in") else -1.0   # a shopper's bag goes in the left hand
 	m.position = _on_mesh(lead.position + lead.basis.x.normalized() * side * SIDE)
 	m.rotation.y = lead.rotation.y
@@ -268,12 +324,9 @@ func _walk(w: Guest, to: Vector3) -> void:
 	st.sit_k = -1.0
 
 
-## To a house door within reach, and in.
+## Home, and in.
 func _go_home(w: Guest) -> void:
-	var life := _life()
-	var homes: Array = TownPlaces.PLACES.keys().filter(func(n: String): return n.begins_with("home_"))
-	homes.sort_custom(func(a, b): return w.global_position.distance_to(life.to_world(a)) < w.global_position.distance_to(life.to_world(b)))
-	var n: String = homes[randi() % 3]
+	var n: String = TownFolk.CAST[w.data.cast].home
 	var P: Dictionary = TownPlaces.PLACES[n]
 	_unlink(w)
 	if _st[w].phase == "linger" and String(_st[w].spot.name).ends_with("_door_in"):   # out of a shop with their shopping
@@ -349,10 +402,6 @@ func _physics_process(dt: float) -> void:
 						_walk(w, next.pos)
 				else:
 					_go_home(w)
-		elif st.phase == "gone":   # at the door but in view: after a while, on to another door
-			st.t -= dt
-			if st.t <= 0.0:
-				_go_home(w)
 		if st.has("dog"):
 			_tick_dog(w, st.dog, dt)
 
@@ -408,8 +457,7 @@ func _arrive(w: Guest, st: Dictionary) -> void:
 		st.t = randf_range(10.0, 20.0)
 		return
 	if st.phase == "home":
-		st.phase = "gone"
-		st.t = 8.0
+		st.phase = "gone"   # at their own door: freed once out of view (they stand there while watched)
 		return
 	st.phase = "linger"
 	st.t = randf_range(20.0, 60.0)
