@@ -81,11 +81,11 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 		if zs.size() > 16:
 			zs.sort()
 			var dz: float = (zs[int(zs.size() * 0.05)] + zs[int(zs.size() * 0.95)]) / 2.0 - a.s.z
-			if dz < 0.04:
-				continue   # only a pack or cape behind pulls the joint back; others' small offsets keep stage3's line
+			if dz < 0.04 and dz > -0.09:
+				continue   # a pack or cape behind pulls the line back, a big belly and beard (Santa's) forward; small offsets keep stage3's line
 			for k in ["s", "e", "h"]:
 				a[k] = a[k] + Vector3(0, 0, dz)
-			a.front = true   # and its pack, fully on the arm too, is not measured into the sleeve
+			a.side = signf(dz)   # and the sleeve is measured on the side away from the pack or belly, which stage3 put on the arm too
 	for a: Dictionary in A:   # the sleeve's and mitten's radius: where most vertices fully on that bone sit from it
 		var du := []
 		var dm := []
@@ -97,7 +97,7 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			var pr := bb.size() / maxi(1, vv.size())
 			for v in vv.size():
 				var q := xf * vv[v]
-				if bb[v * pr] == a.a and ww[v * pr] > 0.95 and (not a.get("front", false) or q.z > a.s.z):
+				if bb[v * pr] == a.a and ww[v * pr] > 0.95 and (q.z - a.s.z) * a.get("side", 0.0) >= 0.0:
 					du.append(_seg(q, a.s, a.e).x)
 				elif bb[v * pr] == a.el and ww[v * pr] > 0.95:
 					var f := _seg(q, a.e, a.h)
@@ -151,6 +151,19 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			_write(w, bo, we, v, per)
 		arr[Mesh.ARRAY_BONES] = bo
 		arr[Mesh.ARRAY_WEIGHTS] = we
+		if OS.get_environment("ARMDBG") != "":
+			var cols := PackedColorArray()
+			cols.resize(vs.size())
+			for v in vs.size():
+				var c := Color(0.9, 0.9, 0.9)
+				for k in per:
+					var b2 := bo[v * per + k]
+					if b2 == idx.get("ArmR", -1) or b2 == idx.get("ElbowR", -1) or b2 == idx.get("FingR", -1):
+						c = c.lerp(Color(1, 0, 0), we[v * per + k])
+					elif b2 == idx.get("ArmL", -1) or b2 == idx.get("ElbowL", -1) or b2 == idx.get("FingL", -1):
+						c = c.lerp(Color(0, 0.8, 0), we[v * per + k])
+				cols[v] = c
+			arr[Mesh.ARRAY_COLOR] = cols
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, src.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		out.surface_set_material(si, src.surface_get_material(si))
 	return out

@@ -137,6 +137,7 @@ var hip_y := 0.64             ## the leg joints' height standing, thigh and shin
 var thigh := 0.3
 var shin := 0.33
 const PIPE_SMOKERS := ["fisherman", "detective"]   ## a sculpted pipe in the mouth: TripoSkin puts it on a surface of its own, hidden while they eat
+const FRONT_SPOON := ["santa"]   ## a beard as wide as the shoulders: the spoon hand comes up in front of it, not beside the face
 var mouth_guard := 0.0   ## how far a face cage stands in front of the mouth (the bowl's rim stops there)
 var lap_fwd := 0.0          ## how far a costume's long skirt pushes the hands resting in the lap forward (visitors.gd COSTUMES "lap")
 var _mats := {}
@@ -237,6 +238,10 @@ func _tripo_face(fc: Dictionary) -> void:
 			var m := mi.get_active_material(0) as StandardMaterial3D
 			if mi.skin and m:
 				face_mat = m.duplicate() as StandardMaterial3D
+				if OS.get_environment("ARMDBG") != "":
+					face_mat.vertex_color_use_as_albedo = true
+					face_mat.albedo_texture = null
+					face_mat.detail_enabled = false
 				face_mat.detail_enabled = true
 				face_mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 				face_mat.detail_uv_layer = BaseMaterial3D.DETAIL_UV_1
@@ -1264,6 +1269,10 @@ func _bowl_in_lap() -> void:
 
 
 ## 1.0: a steel spoon (handle and bowl, built along +Z, held at the handle's end) and a spoonful of the dish on it.
+func look_key() -> String:
+	return String(data.get("look", {}).get("tripo", data.get("look", {}).get("costume", "")))
+
+
 func _make_spoon() -> void:
 	var steel := StandardMaterial3D.new()
 	steel.albedo_color = Color("C3C7CC")
@@ -1368,7 +1377,7 @@ func _eating(dt: float, t: float) -> void:
 	var drink_k := (_smooth01(E.drink) * (maxf(0.0, 1.0 - (E.hold - 1.5) / 0.8) if E.hold > 1.5 else 1.0)) if last else 0.0
 	if not last:
 		arms[0].rotation = Vector3(-0.6 + up * 0.05, 0, -0.5)
-		elbows[0].rotation.x = -1.1 - up * 0.1
+		elbows[0].rotation.x = (-0.55 if skin else -1.1) - up * 0.1   # a Tripo bowl lower and further out: on a short body the spoon hand crossed the chin to reach it
 		if spoon == null:
 			arms[1].rotation = Vector3(-0.55 + dip * 0.12 - up * 0.7, 0, 0.46 - dip * 0.1 + up * 0.3)
 			elbows[1].rotation.x = -1.1 + dip * 0.3 - up * 0.75
@@ -1416,8 +1425,19 @@ func _eating(dt: float, t: float) -> void:
 		var low := rest.lerp(in_bowl, _smooth01(seg_.call(0.0, 0.1))) if E.ph < 0.5 else rest
 		var S := low.lerp(mouth_w, up) + fwd * (0.045 * sin(up * PI)) + upv * (0.015 * sin(up * PI))
 		var dir := (rgt * lerpf(-0.5, -0.42, up) + fwd * lerpf(0.35, -0.8, up) + upv * lerpf(-0.75, 0.1, up)).normalized()   # grip to bowl: tipped into the soup low, then into the mouth level
-		spoon.global_position = S - dir * 0.14
+		var sl := 1.0
+		if skin:   # a Tripo mitten is as big as the face: a longer spoon, held beside the bowl and from below the chin, keeps it off the face
+			sl = 1.55
+			# the mitten points on along the forearm: from below the chin it rose over the face, so the hand comes in from beside
+			# the cheek (forearm level, mitten by the ear); a big beard is in the way there, so a bearded guest holds it out in front
+			if look_key() in FRONT_SPOON:   # shortcut: by name; measure the beard's width if another big beard joins
+				dir = (rgt * lerpf(-0.55, -0.45, up) + fwd * lerpf(-0.6, -0.85, up) + upv * lerpf(-0.12, 0.3, up)).normalized()
+			else:
+				dir = (rgt * lerpf(-0.55, -0.95, up) + fwd * lerpf(-0.6, -0.25, up) + upv * lerpf(-0.12, 0.2, up)).normalized()
+				sl = lerpf(1.55, 1.85, up)   # far enough out at the mouth that the mitten clears a narrow cheek
+		spoon.global_position = S - dir * 0.14 * sl
 		spoon.look_at(S, Vector3.UP, true)   # +Z (the spoon's bowl end) at the spoonful
+		spoon.scale = Vector3.ONE * sl
 		reach_arm(1, spoon.global_position - dir * (0.0 if skin else _mitten_extra()))   # the mitten holds the handle's end (a Tripo mitten curls round it; people.gltf's big one sits back, clear of the mouth)
 		spoon.visible = true
 	elif spoon and last:

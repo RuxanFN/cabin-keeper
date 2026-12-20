@@ -274,7 +274,12 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   foot (two side grips hid the face); the hockey kid's bowl stops `Guest.mouth_guard` short of the cage. The lip takes every triangle in front at the mouth by depth, not facing
   (the sculpted crease's walls stayed behind as skin in the opening), and the pocket has no specular. When an arm's forearm
   sits over 4 cm in front of stage3's shoulder line (the hiker's pack, the knight's cape pull the line back), `_reweight`
-  moves the arm's line forward and measures the sleeve from its front half, so the pack is no longer the arm's. A Tripo lap
+  moves the arm's line forward and measures the sleeve from its front half, so the pack is no longer the arm's. Eating, a Tripo mitten (as big as the face) would hide it from
+  below: the spoon is longer (1.55, 1.85 at the mouth), held out in front of the bowl while scooping, and comes in from
+  beside the cheek with the forearm level; Santa (`Guest.FRONT_SPOON`, a beard as wide as the shoulders) holds it out in
+  front of the beard instead. The bowl arm bends less (-0.55) so a short body's bowl sits below the chin. Big offsets of
+  stage3's arm line either way (Santa's belly, -13 cm) are corrected too. `ARMDBG=1` paints the arm weights (red right,
+  green left) in place of the texture. A Tripo lap
   quilt (`GuestQuilt._lap`) is sized from the hip and knee joints, since there are no thigh meshes to measure.
 - **Hands and neck:** stage3 gives each mitten a `Fing` joint (its far half, past the knuckles); `TripoSkin._curl` closes it
   round a held bowl, spoon (held by the handle's end) or carried thing. `Guest._swivel` turns a bent arm about its
