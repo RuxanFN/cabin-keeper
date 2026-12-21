@@ -515,7 +515,7 @@ func _thin(p: Vector3) -> bool:
 		return false
 	var q := inn.to_local(p)
 	var lat := absf(q.x - 3.0) - 1.35
-	return absf(q.x - 3.0) < 3.2 and absf(q.y) < 0.2 and q.z >= 52.0 and q.z < 57.0 - 2.9 * exp(-lat * lat / 0.5)
+	return absf(q.x - 3.0) < 3.2 and absf(q.y) < 0.2 and q.z >= 52.0 and q.z < 57.0 - 1.6 * exp(-lat * lat / 0.6)
 
 
 # ---------------------------------------------------------------- stamping

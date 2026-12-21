@@ -33,9 +33,8 @@ const LIST = [
   ['chop', 3, 1.2, S => S.SFX.chop()], ['split', 2, 1.4, S => S.SFX.split()], ['whoosh', 2, 1.4, S => S.SFX.whoosh()],
   ['plop', 3, .6, S => S.SFX.plop()], ['bubble', 5, .5, S => S.SFX.bubble()], ['ladle', 2, .8, S => S.SFX.ladle()],
   ['sip', 1, 1.3, S => S.SFX.sip()], ['gift', 1, 2.6, S => S.SFX.gift()], ['nail', 2, 1.4, S => S.SFX.nail()],
-  // every step_* is a real recording now: tools/bake_walk_steps.py
+  // every step_* and land_* is a real recording now: tools/bake_walk_steps.py
   ['serve', 1, 2, S => S.SFX.serve()], ['coins', 2, 3.5, S => S.SFX.coins()], ['jump', 2, .6, S => S.SFX.jump()],
-  ['land_in', 2, .5, S => S.SFX.land(false)], ['land_out', 2, .6, S => S.SFX.land(true), () => { PX.x = 8; PX.z = 12; }],
   ['gust_in', 2, 6.5, S => S.SFX.gust(1, true)], ['gust_out', 2, 6.5, S => S.SFX.gust(1, false)],
   ['beam', 3, 3.5, S => S.SFX.beam()], ['owl_near', 2, 3.5, S => S.SFX.owl(true)], ['owl_far', 2, 3.5, S => S.SFX.owl(false)],
   ['creak_small', 3, 1.2, S => S.SFX.creakSmall()], ['crackle', 10, .3, S => S.SFX.crackle(1)],

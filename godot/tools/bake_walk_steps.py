@@ -4,6 +4,7 @@
 #   step_out, step_deep          snow; deep is slower, lower and duller
 #   step_in, step_boards, step_dock   wood; the porch and the dock a little lower and hollower than the floorboards
 #   step_road, step_walk         concrete; the road a little duller than the sidewalk
+#   land_in, land_out            coming down from a jump: two of the wood or snow steps together
 # Sync: the game starts the sound as the boot lands, so each clip starts on its impact (snow: just before its first
 # full crunch). Soft: the sharp clicks are squeezed and the top rolled off; every clip of a kind is as loud as the next.
 #   blender -b --factory-startup --python godot/tools/bake_walk_steps.py      (Blender decodes the mp3)
@@ -95,6 +96,15 @@ save('step_boards', [shape(squeeze(filt(slow(x, .9), 60, 2100), 1.5), .002, .15)
 save('step_dock', [shape(squeeze(filt(slow(x, .82), 60, 1800), 1.5), .002, .16) for x in wd[12:]], .011)
 save('step_road', [shape(squeeze(filt(x, 90, 3000), 1.5), .002, .14) for x in rd], .011)
 save('step_walk', [shape(squeeze(filt(x, 90, 4200), 1.5), .002, .14) for x in rd], .010)
+def both(a, b, gap):   # two boots down a moment apart: a landing
+    n = int(gap * SR); y = np.zeros(max(len(a), len(b) + n)); y[:len(a)] += a; y[n:n + len(b)] += b
+    return y
+
+
+hv = [shape(squeeze(filt(slow(x, .88), 60, 2200), 1.5), .002, .15) for x in wd[2:6]]
+sv = [shape(soft(snow, t, .4, .88, 80, 3000, 1.4), .008, .18) for t in SNOW[1:5]]
+save('land_in', [both(hv[0], hv[1], .028), both(hv[2], hv[3], .036)], .014)
+save('land_out', [both(sv[0], sv[1], .03), both(sv[2], sv[3], .04)], .021)
 with open(p, 'w', encoding='utf-8', newline='\n') as f:
     f.write(json.dumps(idx, indent=1) + '\n')
 print('baked walking steps into', os.path.abspath(OUT))

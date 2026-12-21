@@ -56,6 +56,19 @@ func run(host: Node, _player: Node3D) -> String:
 					early = maxi(early, a)
 			if early < top * 0.5:
 				return "audio: %s_%d starts late, so it lags the boot" % [kind, i]
+	var ps := Sfx._inn().get_node_or_null("PorchSnow") as PorchSnow if Sfx._inn() else null
+	if ps:   # the porch: boards where it is swept, snow where it lies
+		var at := ps.to_global(Vector3(0, 0, 4.2))
+		var c = ps.cell_at(0.0, 4.2)
+		if c == null:
+			return "audio: no porch snow cell at the door"
+		var lv: PackedFloat32Array = c.lv.duplicate()
+		for want in [[0.0, "step_boards"], [0.2, "step_out"], [0.8, "step_deep"]]:
+			c.lv.fill(want[0])
+			var got := Sfx._porch_kind(ps, at)
+			if got != want[1]:
+				return "audio: a step on the porch under %.1f of snow sounded %s, not %s" % [want[0], got, want[1]]
+		c.lv = lv
 	for i in 20:
 		var was = Sfx._last_pick.get("step_out", -1)
 		Sfx.play("step_out", null, 0.0)

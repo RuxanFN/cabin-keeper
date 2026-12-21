@@ -64,7 +64,7 @@ void fragment() {
 	SPECULAR = mix(0.45, 0.35, dry);   // less mirror: a pink dusk sky must not wash the dark water
 	METALLIC = 0.0;
 	EMISSION = vec3(0.004, 0.012, 0.024) * 0.3 * (1.0 - dry);   // holds a little light at night, as the pond does
-	float k = ck_fog.a * ck_fog_drive.x * haze_k * length(VERTEX);
+	float k = ck_fog.a * ck_fog_drive.x * haze_k * max(length(VERTEX) - 320.0, 0.0);   // clear up close, like fog.gdshader
 	// the haze takes the sky's colour only partly: a pink dusk must not turn the dark water pink
 	vec3 fc = mix(ck_fog.rgb, vec3(0.02, 0.04, 0.07) + vec3(dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11))) * 0.35, 0.65);
 	FOG = vec4(fc, min(1.0 - exp(-k * k), haze_max));
