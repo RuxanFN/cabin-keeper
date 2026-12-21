@@ -23,7 +23,7 @@ const FALL_SOUND := 2.4                  ## s of fell_fall before the landing in
 const LOG := 0.65                        ## m, a yard log (Item_log at 1.4)
 const BITE := 0.06                       ## s the axe stops dead in the wood
 const STUCK := 0.17                      ## s it stays there before it is pulled free
-const PEAK := Vector2(0.60, 0.87)        ## s of drawing back between which the arms are strongest
+const PEAK := Vector2(0.42, 0.69)        ## s of drawing back between which the arms are strongest
 const TIRED := 3.2                       ## s after which they give out and the axe swings by itself
 const FAR := 2.9                         ## m from the pine at which a drawn axe is lowered again
 const STREAK := [0, 0, 2, 3, 5]          ## coins for the nth clean fell in a row tonight (the last for every one after)
@@ -38,11 +38,11 @@ const FIND_MODEL := preload("res://assets/models/yard_finds.glb")
 ## Each blow turns in one flat plane (every way the edge faces is that plane's normal x the handle), so the axe never rolls.
 const SWING := {
 	"cock": [Vector3(0.86, 0.24, 0.45), Vector3(0.432, 0.125, -0.893), Vector3(0.27, 0.19, 0.08), 0.8],
-	"pull": [Vector3(0.955, 0.268, 0.10), Vector3(0.095, 0.031, -0.992), Vector3(-0.10, 0.15, -0.10), 0.1],
-	"hit": [Vector3(0.86, 0.24, -0.45), Vector3(-0.434, -0.119, -0.893), Vector3(-0.49, 0.10, -0.22), -0.35],   # both arms out straight
-	"over": [Vector3(0.0, 0.50, 0.86), Vector3(0.0, 0.86, -0.50), Vector3(-0.17, 0.36, 0.12), 0.1],
-	"drop": [Vector3(0.0, 0.97, -0.22), Vector3(0.0, -0.22, -0.97), Vector3(-0.18, 0.28, -0.10), 0.0],
-	"down": [Vector3(0.0, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.19, 0.0, 0.0), -0.1],
+	"pull": [Vector3(0.955, 0.268, 0.10), Vector3(0.095, 0.031, -0.992), Vector3(-0.09, 0.11, 0.01), 0.1],
+	"hit": [Vector3(0.93, 0.26, -0.25), Vector3(-0.241, -0.067, -0.966), Vector3(-0.50, 0.04, 0.0), -0.35],   # both arms out straight
+	"over": [Vector3(0.0, 0.883, 0.469), Vector3(0.0, 0.469, -0.883), Vector3(-0.19, 0.30, 0.02), 0.0],
+	"drop": [Vector3(0.0, 0.996, 0.087), Vector3(0.0, 0.087, -0.996), Vector3(-0.19, 0.22, -0.12), 0.0],
+	"down": [Vector3(0.0, 0.719, -0.695), Vector3(0.0, -0.695, -0.719), Vector3(-0.19, -0.15, -0.06), 0.0],
 }
 
 var ch: Chopping
@@ -246,7 +246,7 @@ func wind_up(i: int, by_key: bool) -> void:
 	if not ch.holding_axe() or busy() or not ch._swing.is_empty() or not ch._raise.is_empty() or T.has("skip") or not T.state in ["up", "lie"]:
 		return
 	if T.state == "lie":
-		_swing = {"t": 0.0, "i": i, "hit": false, "over": true, "aim": [], "peak": false, "from": _pose("rest"), "up": 0.26}
+		_swing = {"t": 0.0, "i": i, "hit": false, "over": true, "aim": [], "peak": false, "from": _pose("rest"), "up": 0.16}
 		return
 	_wind = {"t": 0.0, "i": i, "by_key": by_key, "ticked": false}
 
@@ -261,7 +261,7 @@ func let_go() -> void:
 	var aim := _aim(i, _sway(t))
 	var from := _wind_pose(t)
 	_wind = {}
-	_swing = {"t": 0.0, "i": i, "hit": false, "over": false, "aim": aim, "peak": at_peak(t), "from": from, "up": 0.02 + 0.24 * (1.0 - _drawn(t))}
+	_swing = {"t": 0.0, "i": i, "hit": false, "over": false, "aim": aim, "peak": at_peak(t), "from": from, "up": 0.02 + 0.16 * (1.0 - _drawn(t))}
 	var work := blow(i, aim, _swing.peak)
 	var wounds: Array = GameState.n.pines[i].w.duplicate(true)
 	TrunkCut.strike(wounds, aim[0], aim[1], _bite(T, aim[1]) * work)
@@ -867,7 +867,7 @@ func _tick_wind(dt: float) -> void:
 
 
 func _show(hands: Hands, P: Dictionary, glint := 0.0) -> void:
-	hands.axe_pose = {"x": P.at.x, "y": P.at.y, "z": P.at.z, "rx": 0.35, "rz": 0.0, "w": 0.5, "q": P.q, "left": P.left, "turn": P.turn, "level": _swing.is_empty() or not _swing.over, "glint": glint}
+	hands.axe_pose = {"x": P.at.x, "y": P.at.y, "z": P.at.z, "rx": 0.35, "rz": 0.0, "w": 0.5, "q": P.q, "left": P.left, "turn": P.turn, "over": not _swing.is_empty() and _swing.over, "glint": glint}
 
 
 ## The left button works like E held: its press draws the axe back, its release swings (the player itself only uses things on release).
@@ -931,7 +931,11 @@ func _tick_swing(dt: float) -> void:
 	var cock := _pose("over" if _swing.over else "cock")
 	var hit := _pose("down" if _swing.over else "hit")
 	var up: float = _swing.up
-	var land := up + (0.24 if _swing.peak else 0.27)   # long enough to see the arms go round
+	var quick := 0.55 if _swing.over else 0.6   # quick (Christian), still long enough to see the arms go round
+	var land := up + (0.24 if _swing.peak else 0.27) * quick
+	var stuck := maxf(BITE + 0.04, STUCK * quick)
+	var pull := 0.12 * quick
+	var back := 0.3 * quick
 	var P: Dictionary
 	if t < up:
 		P = _blend(_swing.from, cock, Chopping._smooth(t / up))
@@ -940,15 +944,15 @@ func _tick_swing(dt: float) -> void:
 		P = _arc(cock, _pose("drop" if _swing.over else "pull"), hit, k * k * 0.65 + k * 0.35)
 	elif t < land + BITE:
 		P = hit
-	elif t < land + STUCK:
+	elif t < land + stuck:
 		P = hit
-		var k := (t - land - BITE) / (STUCK - BITE)
+		var k := (t - land - BITE) / (stuck - BITE)
 		P.q = Quaternion(Vector3.UP, sin(k * 22.0) * 0.02 * (1.0 - k)) * (P.q as Quaternion)
-	elif t < land + STUCK + 0.12:
+	elif t < land + stuck + pull:
 		# wrenched free, back along the way it came
-		P = _blend(hit, cock, 0.22 * Chopping._smooth((t - land - STUCK) / 0.12))
+		P = _blend(hit, cock, 0.22 * Chopping._smooth((t - land - stuck) / pull))
 	else:
-		P = _blend(_blend(hit, cock, 0.22), _pose("rest"), Chopping._smooth(minf(1.0, (t - land - STUCK - 0.12) / 0.3)))
+		P = _blend(_blend(hit, cock, 0.22), _pose("rest"), Chopping._smooth(minf(1.0, (t - land - stuck - pull) / back)))
 	if hands:
 		_show(hands, P)
 	if not _swing.hit and t >= land:
@@ -957,5 +961,5 @@ func _tick_swing(dt: float) -> void:
 			cut_up(_swing.i)
 		else:
 			hit_tree(_swing.i, _swing.aim, _swing.peak)
-	if t > land + STUCK + 0.42:
+	if t > land + stuck + pull + back:
 		_swing = {}

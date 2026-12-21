@@ -82,6 +82,128 @@ func _lean(at: Vector3, off: float) -> void:
 		player.cam.make_current()
 
 
+## `--film` (with Godot's own `--fixed-fps 60` before the `--`): every frame of a blow at the pine (s_*), then of the two blows that
+## cut it up on the ground (l_*), at the game's own speed.
+## `--seen` too: all of it as another player would see it, from beside the keeper.
+func _film(i: int, T: Dictionary) -> void:
+	var seen := "--seen" in OS.get_cmdline_user_args()
+	_tree = f.to_global(T.at)
+	if seen:
+		_other_player()
+		_watch_from(Vector3(2.4, 1.6, -1.7))
+	await _snap("i_000")
+	f.wind_up(i, false)
+	for k in 70:
+		if k == int(Felling.PEAK.x * 60.0) + 6:
+			f.let_go()
+		await get_tree().process_frame
+		await _snap("s_%03d" % k)
+	while T.state == "up":
+		f.hit_tree(i, f._aim(i), true)
+		await get_tree().process_frame
+	await get_tree().create_timer(6.0).timeout
+	var at: Vector3 = T.at + T.dir * 1.9
+	_tree = Vector3.INF
+	_stand(f.to_global(at + T.dir.cross(Vector3.UP) * 1.35), f.to_global(at + Vector3(0, 0.35, 0)))
+	if seen:
+		_watch_from(Vector3(2.7, 1.7, -0.5))
+	await get_tree().create_timer(0.6).timeout
+	for k in 150:
+		if k in [8, 78]:
+			f.wind_up(i, false)
+		await get_tree().process_frame
+		await _snap("l_%03d" % k)
+	get_tree().quit()
+
+
+var _body: KeeperBody
+var _axe: Node3D
+var _tree := Vector3.INF
+
+## The keeper whole, with the axe in their hands, posed from the first-person swing after every frame of it.
+## shortcut: a preview for these pictures, move it into KeeperBody when multiplayer draws other players.
+func _other_player() -> void:
+	_body = KeeperBody.new(null)
+	get_parent().add_child(_body)
+	for m in _body.person.find_children("*", "MeshInstance3D", true, false):
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var hands: Hands = player.hands
+	_axe = hands.held.get_node("pivot").duplicate()
+	for n in _axe.get_children():
+		if String(n.name).begins_with("arm"):
+			n.free()
+	for m in _axe.find_children("*", "VisualInstance3D", true, false):
+		m.layers = 1
+	get_parent().add_child(_axe)
+	for c in hands.find_children("*", "SubViewportContainer", true, false):
+		c.visible = false   # no first-person arms over the picture
+	RenderingServer.frame_pre_draw.connect(_pose_other)
+
+
+func _watch_from(off: Vector3) -> void:
+	_cam.fov = 45.0
+	_cam.look_at_from_position(player.to_global(off), player.to_global(Vector3(0, 1.0, -0.3)))
+	_cam.make_current()
+
+
+func _pose_other() -> void:
+	var hands: Hands = player.hands
+	var P: Dictionary = hands.axe_pose
+	var left: float = smoothstep(0.0, 1.0, float(P.get("left", 0.0)))
+	var look: float = player.cam.rotation.x
+	var low: float = left * clampf(0.3 - float(P.get("y", 0.0)), 0.0, 0.5) if P.get("over", false) else 0.0
+	_body.global_transform = player.global_transform
+	if not P.get("over", false) and player.global_position.distance_to(_tree) < 2.0:
+		_body.global_position -= player.global_basis.z * 0.35   # an arm is shorter than the first-person one: a step nearer the trunk
+	_body.head.rotation = Vector3(-look * 0.6, 0, 0)
+	var reach: float = 0.0 if P.get("over", false) else left * smoothstep(0.05, 0.5, -float(P.get("x", 0.0)))   # a level blow landing: the arms and the axe go out to the trunk
+	var lean := 0.08 * left + 0.14 * reach + low * 0.9   # the back goes down with the blow
+	_body.torso.basis = Basis(Vector3.UP, -float(P.get("turn", 0.0)) * 0.9) * Basis(Vector3.RIGHT, lean)
+	_body.torso.position = Vector3(0, 0.64, 0) - _body.torso.basis * Vector3(0, 0.64, 0)   # from the hips
+	for i in 2:   # a steady stance, the knees giving a little as it lands
+		_body.legs[i].rotation = Vector3((-0.22 if i == 0 else 0.16) * left - low * 0.4, 0, (0.10 if i == 0 else -0.10) * left)
+		_body.knees[i].rotation.x = 0.1 * left + low * 0.7
+	var pivot := hands.held.get_node("pivot") as Node3D
+	var chest: Vector3 = (_body.arms[0].global_position + _body.arms[1].global_position) * 0.5
+	var at: Vector3 = hands._grip.at
+	var head: Vector3 = (hands._grip.to_head as Vector3).normalized() * Hands.HANDS_APART * 0.6
+	var big := 1.5   # a felling axe in a grown keeper's hands
+	var frame := player.global_basis.orthonormalized() * Basis(Vector3.RIGHT, look * (low / 0.43 if P.get("over", false) else 1.0))   # raised, it goes over the head; it comes down to where the keeper looks
+	var B := frame * Basis(Vector3.UP, 1.0 * reach) * pivot.global_basis.scaled(Vector3.ONE * big)   # the held things live in a view of their own, its camera at the origin
+	var hold := chest + frame * ((pivot.global_transform * at - Hands.SHOULDER_MID) * Vector3(0.75, 0.9 if P.get("over", false) else lerpf(0.9, 0.3, left), 0.7))
+	if P.get("over", false):   # at the top, as high as these short arms go in front of the hat
+		hold = hold.lerp(chest + frame * Vector3(0, 0.16, -0.40), left * (1.0 - low / 0.43))
+	var down: Array = [_body.arms[0].global_position + Vector3(0, -0.5, 0) - player.global_basis.z * 0.06, Vector3.ZERO]
+	var to := [Vector3.ZERO, Vector3.ZERO]
+	for _k in 6:   # arms only so long: the axe comes in until both hands hold it
+		to = [(down[0] as Vector3).lerp(hold, left), hold + B * head * left]
+		for i in 2:
+			var d: Vector3 = to[i] - _body.arms[i].global_position
+			if d.length() > 0.5:
+				hold -= d.normalized() * (d.length() - 0.5) * (left if i == 0 else 1.0)
+	_axe.global_transform = Transform3D(B, hold - B * at)
+	for i in 2:
+		_reach(i, to[i], player.global_basis * Vector3(-0.5 if i == 0 else 0.5, -1.0, 0.15))
+
+
+## Two bones, no wrist: the elbow toward `pole`, the mitten at `to`.
+func _reach(i: int, to: Vector3, pole: Vector3) -> void:
+	var arm: Node3D = _body.arms[i]
+	var elbow: Node3D = _body.elbows[i]
+	var off := Guest.HAND_OFF
+	var a := elbow.position.length()
+	var b := off.length()
+	var S := arm.global_position
+	var ax := (to - S).normalized()
+	var l := clampf((to - S).length(), 0.05, a + b - 0.002)
+	var x := (a * a - b * b + l * l) / (2.0 * l)
+	var E := S + ax * x + (pole - ax * pole.dot(ax)).normalized() * sqrt(maxf(0.0, a * a - x * x))
+	var T := _body.torso.global_basis
+	arm.global_basis = Basis(Quaternion((T * elbow.position).normalized(), (E - S).normalized())) * T
+	var A := arm.global_basis
+	elbow.global_basis = Basis(Quaternion((A * off).normalized(), (to - E).normalized())) * A
+
+
 ## `--swing-only`: one draw and blow frame by frame (at set times, not the clock's), then the stump. About 20 s.
 func _swing_only(i: int, T: Dictionary, out: Vector3, cut: Vector3) -> void:
 	Engine.time_scale = 0.01   # a frame moves nothing on its own: each picture is at its own time
@@ -158,19 +280,22 @@ func _ready() -> void:
 	TrunkCut.split_arrays(T.grid, [[0.0, 0.75, 0.2]], 0.75)
 	print("FELL cut %.1f ms, split %.1f ms" % [(us2 - us) / 1000.0, (Time.get_ticks_usec() - us2) / 1000.0])
 	await _snap("0_mark")
+	if "--film" in args:
+		await _film(i, T)
+		return
 	if "--swing-only" in args:
 		await _swing_only(i, T, out, cut)
 		return
 	hp = ceili(hp / 2.0)   # every blow let go at its peak
 	for b in hp:
 		f.wind_up(i, false)
-		while f._wind.get("t", 9.0) < 0.68:
+		while f._wind.get("t", 9.0) < Felling.PEAK.x + 0.05:
 			await get_tree().process_frame
 		if b < 2:
-			f._wind.t = 0.72
+			f._wind.t = Felling.PEAK.x + 0.12
 			await get_tree().process_frame
 			await _snap("%d_peak" % (b + 1))
-			f._wind.t = 0.75
+			f._wind.t = Felling.PEAK.x + 0.15
 		f.let_go()
 		var t0 := Time.get_ticks_msec()
 		if b in [0, hp - 1]:

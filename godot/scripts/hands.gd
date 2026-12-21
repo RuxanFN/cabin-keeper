@@ -9,13 +9,17 @@ extends Node
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
 const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade, not the back of its head
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
-const HANDS_APART := 0.13   ## m between the mittens on the axe's handle in a two-handed swing: the left holds its end, the right slides up
+const HANDS_APART := 0.18   ## m between the mittens on the axe's handle in a two-handed swing: the left holds its end, the right slides up
 const SHOULDER_MID := Vector3(0, -0.34, 0.08)    ## between the shoulders, for the jointed arms (_grip_arm)
 const WRIST_L := 0.8                             ## how far the left hand and its forearm, one straight piece, slant on the axe toward the elbow (0 square to the handle)
 ## The way each forearm runs from the axe in the level swing, in the axe's own space (x: square to the swing, down; y: up the
 ## handle; z: away from the edge). They keep to it, so no hand rolls on the handle and no wrist bends.
-const FORE_L := Vector3(0.4, -0.5, 0.8)
-const FORE_R := Vector3(0.4, -0.2, 0.9)
+const FORE_L := Vector3(0.45, -0.27, 0.9)         ## nearly square to the handle, or it runs slantwise past the fist instead of through it
+const DEEP := 0.016                              ## m a fist on the axe is pushed on past the handle, so it lies down between thumb and fingers
+const FORE_R := Vector3(0.4, 0.1, 0.9)
+const FORE_OVER := Vector3(0.22, -0.92, 0.75)    ## the same for the blow from above, the right arm's (the left's is its mirror): axe and forearms come down as one piece
+const FORE_REST := Vector3(0.3, 0.0, 0.95)       ## and for the one hand that carries it: square to the handle, so the fist closes round it
+const ELBOW_FIRM := 0.8                          ## how much of an elbow's bend a two-handed swing takes out (1: a straight arm)
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const SHOULDER_OUT := 0.2                        ## and how far out each one is
 const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down and a little out
@@ -1053,21 +1057,28 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 	hand += (sh - hand).normalized() * away
 	var elbow := FpArm.elbow_at(hand, sh, pole, ARM_SCALE)
 	var fd := (elbow - hand).normalized()
-	var fix := 0.0   # 1: the forearm runs the way FORE_L / FORE_R says
+	var fix := 0.0   # 1: the forearm runs the way FORE_* says
 	var fixed := Vector3.ZERO
-	if axe_pose.get("level", false):
-		fix = 1.0 if left else smoothstep(0.0, 1.0, float(axe_pose.left))
-		fixed = ((held.get_node("pivot") as Node3D).global_transform.basis * (FORE_L if left else FORE_R)).normalized()
+	var axe := held_key == "axe"
+	var two: float = smoothstep(0.0, 1.0, float(axe_pose.get("left", 0.0)))   # both hands on it: a felling swing
+	var over: bool = axe_pose.get("over", false)
+	if axe:
+		wrist = WRIST_L
+		var way := FORE_OVER * m if over else (FORE_L if left else FORE_R)
+		fix = 1.0 if left else lerpf(smoothstep(-0.1, 0.35, float(axe_pose.get("rx", 0.35))), 1.0, two)   # brought down on the block (rx < 0) the forearm finds its own way
+		fixed = ((held.get_node("pivot") as Node3D).global_transform.basis * (way if left else FORE_REST.lerp(way, two))).normalized()
 	var under := _look * Vector3(0, -0.5, 0) * (0.5 if left else pow(absf(fd.dot(along)), 8.0))   # a hand hangs under a handle that points the way its forearm does (the grip had no side to choose, and folded the wrist)
 	for _k in 2:   # the wrist sits back from the grip along the hand, and the hand turns with the forearm: twice settles it
 		var q := Quaternion(_grip_frame(_grip.to_head, inv.basis * ((elbow - hand).normalized() + under).lerp(fixed, fix), wrist, prev))
 		if left:   # a mirrored hand's thumb points the other way: half a turn brings it back toward the head, and the back of the hand up
 			q *= Quaternion(Vector3.BACK, PI)
 		arm.basis = Basis(q) * Basis.from_scale(m * ARM_SCALE)
-		arm.position = inv * hand + q * ((_grip.off as Vector3) * m)
+		arm.position = inv * hand + q * ((_grip.off as Vector3) * m - (Vector3(0, 0, DEEP * ARM_SCALE * (1.0 if left else 0.5)) if axe else Vector3.ZERO))
 		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
-	# no wrist bends in a swing (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
-	elbow = elbow.lerp(arm.global_transform * Vector3(0, 0, FpArm.ELBOW), 1.0 if left else fix)
-	if fix > 0.0:   # hands far out: the elbows straighten all the way, whatever that asks of a shoulder nobody sees
-		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)), fix * smoothstep(0.0, 0.2, -float(axe_pose.z)))
+	# no wrist bends on the axe (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
+	elbow = elbow.lerp(arm.global_transform * Vector3(0, 0, FpArm.ELBOW), 1.0 if axe else 0.0)
+	if axe:   # the elbows give only a little, and none once the hands are across to the left or down: bent more, the upper arm bulged into view (Christian: "like you have no bones")
+		var out := smoothstep(-0.2, 0.1, -float(axe_pose.get("y", 0.0))) if over else smoothstep(-0.05, 0.25, -float(axe_pose.get("x", 0.0)))
+		var straight := lerpf(1.0 - fix, lerpf(ELBOW_FIRM, 1.0, out), two)
+		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)).normalized() * sh.distance_to(elbow), straight)
 	joints.reach(elbow, sh)
