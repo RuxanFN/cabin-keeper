@@ -82,6 +82,71 @@ func _routes(host: Node) -> String:
 	return ""
 
 
+## Bond, opinions and habits: a made-up grump she doubts is won round by carrying her over, and greeted when they come back;
+## story guests, children and cat lovers are never doubted; a spot where she is petted grows on her.
+func _minds(host: Node) -> String:
+	var g: Dictionary = GameState.g
+	var doubted := 0
+	var fond := 0
+	var grump := {}
+	for i in 600:
+		var d := {"key": "g%d" % i, "name": "Guest %d" % i, "trait": Cat.TRAIT_PULL.keys()[i % Cat.TRAIT_PULL.size()], "catLover": i % 9 < 4}
+		var o := Cat.opinion(d)
+		if o <= Cat.DOUBT:
+			doubted += 1
+			grump = d
+			for spared in [{"kid": true}, {"catLover": true}, {"key": "gerda"}]:
+				if Cat.opinion(d.merged(spared, true)) <= Cat.DOUBT:
+					return "she doubts a guest she never should: %s" % spared
+		fond += int(o >= Cat.FOND)
+	if doubted < 20 or doubted > 150 or fond < 60 or fond > 300:
+		return "of 600 guests she doubts %d and favours %d" % [doubted, fond]
+	for step in [[.2, 0], [.3, 1], [.6, 2], [.9, 3]]:
+		g.trust = step[0]
+		if _cat.bond() != step[1]:
+			return "at trust %s the bond is %d" % step.map(func(v): return v if v is float else _cat.bond())
+	g.trust = .2
+	var guest := _stub(host, Vector3(-1.3, 0, 1.9))
+	guest.data = grump
+	_cat.pick_up()
+	_player.global_position = _inn.to_global(Vector3(-1.3, 0.05, 1.3))
+	await _frames(3)
+	var ev := InputEventAction.new()
+	ev.action = "interact"
+	ev.pressed = true
+	_cat._input(ev)
+	if Cat.opinion(grump) <= Cat.DOUBT:
+		return "carrying her to a guest she doubts did not win her round (%.2f)" % Cat.opinion(grump)
+	guest.free()
+	g.journal[grump.key] = {"name": grump.name}   # another night: they are back
+	var back := _stub(host, Vector3(-1.3, 0, 1.9))
+	back.data = grump
+	_cat.position = Vector3(1.0, 0, -.75)
+	_cat.helper(true, 60.0)
+	if not back.get_meta("cat_greeted", false) or _cat.path.is_empty():
+		return "she did not go to greet a guest she remembers"
+	back.free()
+	_cat.path = []
+	_cat.dyn = {}
+	_cat.position = _cat.spots().rug.p
+	_cat.spot = "rug"
+	_cat.pose = "sit"
+	_cat.petted()
+	if _cat.habit("rug") <= 0.0:
+		return "petting her on the rug did not make her like it more"
+	g.catMind.spots.rocker = .9
+	_cat.place_cat()
+	if _cat.spot != "rocker":
+		return "with a habit of the rocker she woke on the %s" % _cat.spot
+	g.catMind.spots.clear()
+	_cat.place_cat()
+	_cat.pose = "sit"
+	_cat.position = Vector3(.6, 0, .5)
+	_cat.spot = "floor"
+	print("cat minds ok: of 600 guests she doubts %d, favours %d" % [doubted, fond])
+	return ""
+
+
 ## A stand-in guest at `at` in the cabin, who wants to meet her.
 func _stub(host: Node, at: Vector3) -> Node3D:
 	var gs := GDScript.new()
@@ -162,6 +227,9 @@ func _run(host: Node) -> String:
 		return "she was set down %.2f m from the guest" % _cat.position.distance_to(Vector3(-1.3, 0, 1.9))
 	guest.remove_from_group("guests")
 	guest.queue_free()
+	var minds := await _minds(host)
+	if minds != "":
+		return minds
 	# ---- the timing bar: hold E on her until she lifts
 	_cat.timer = 99.0
 	_stand_by(Vector3(0.8, 0, 0.3))
