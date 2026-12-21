@@ -520,6 +520,12 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
   her makes E an immediate pick-up.
 - Writes `GameState.n.cat_pos` (world) every frame for `Guests`. `Quests.event("pet")` is a TODO in `Cat.petted()` until PR 12;
   sounds wait for the audio PR.
+- **Bond, opinions, habits (2.0):** `bond()` is four steps of `g.trust` (`BOND`): wary she trails 1.5 m behind, rarely takes your lap and only
+  looks up when you come in; a friend waits on the door mat while you are out, naps near you and brings better finds. `Cat.opinion(data)`
+  (-1..1) is a guest's trait, a whim from the hash of their key and name, and what she remembers; at `FOND` she seeks them out, at
+  `DOUBT` she watches from across the room until you carry her over. `Guests.guest_helps` uses it, so it is a true clue. Story guests,
+  children and cat lovers are never doubted. Habits make her prefer spots where she is petted or you sit by her, and fade 7% a night.
+  All of it is saved in `g.catMind` (`Cat.mind()`).
 - **Check:** `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
   pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.
 - **Dev:** `godot --path godot -- --inn --cat-shots <existing dir>` poses her for close-ups (`screenshots/cat_*.png`).

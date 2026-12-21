@@ -28,6 +28,14 @@ const FIND_LINES := [
 ]
 const PET_LINES := [" purrs like a tiny engine.", " leans into your hand.", " does a slow blink at you.", " stretches one paw toward the fire."]
 
+const BOND := [.3, .55, .8]    ## g.trust at which she warms to you, is a friend, is family (bond() counts them)
+const BOND_LINES := [" has stopped keeping her distance. She is getting used to you.",
+	" follows you with her eyes, then slowly blinks. You are friends now.",
+	" bumps her head against your shin and stays there. As far as she is concerned, you are family."]
+const FOND := .5               ## opinion(): at or over this a guest is a favourite ...
+const DOUBT := -.25            ## ... at or under this she keeps her distance
+const TRAIT_PULL := {"shy": .35, "sleepy": .3, "cheerful": .2, "curious": .1, "romantic": .1, "chatty": -.1, "grumpy": -.35}
+
 var rig: CatRig
 var kittens: Kittens
 var usable: Usable
@@ -398,7 +406,7 @@ func spots() -> Dictionary:
 		"tree": {"p": Vector3(2.4, 0, 1.9), "pose": "sit", "face": -.75, "w": 1.3},
 		"rocker": {"p": Vector3(-1.75, .5, -1.15), "approach": Vector3(-1.25, 0, -.45), "pose": "sleep", "face": fire_face(-1.75, -1.15), "w": .8},
 		"pot": {"p": Vector3(.62, 0, -1.72), "pose": "sit", "face": 1.86, "w": 4.0 if str(n.get("pot", "")) in ["cooking", "ready"] else 0.0},
-		"mat": {"p": Vector3(1.75, 0, 2.3), "pose": "sit", "face": -1.2, "w": 12.0 if any_knocking() else 0.0},
+		"mat": {"p": Vector3(1.75, 0, 2.3), "pose": "sit", "face": -1.2, "w": 12.0 if any_knocking() else (5.0 if (bond() >= 2 and not inside()) else 0.0)},
 		"catbed": {"p": Vector3(-2.427, .222, -2.431), "pose": "sleep", "face": 1.2, "w": 5.0 if GameState.has_up("catbed") else 0.0},
 	}
 
@@ -406,6 +414,14 @@ func spots() -> Dictionary:
 ## Where she wakes at the start of a night: the catbed when you own it, else the rug by a warm fire or the bed.
 func place_cat() -> void:
 	var sp := "catbed" if GameState.has_up("catbed") else ("rug" if float(n.get("fire", 70.0)) > 30.0 else "bed")
+	var m := mind()
+	if int(m.get("night", 0)) != int(g.get("night", 1)):   # habits fade a little each night she does not keep them
+		m.night = int(g.get("night", 1))
+		for k in m.spots:
+			m.spots[k] = float(m.spots[k]) * .93
+	for k in ["rug", "bed", "rocker"]:   # unless she has a favourite place to sleep
+		if habit(k) > maxf(.4, habit(sp)):
+			sp = k
 	var s: Dictionary = spots()[sp]
 	position = s.p
 	face = s.face
@@ -491,6 +507,68 @@ func hint(key: String, text: String) -> void:
 	get_tree().create_timer(1.4).timeout.connect(func(): toast(text))
 
 
+# ---------------------------------------------------------------- how she feels about you, the guests and her spots
+
+## What she remembers, in the save: `guests` ("key name" -> how far they have won her round), `spots` (habits, 0..1), the
+## highest `bond` you were told about and the `night` her habits last faded.
+static func mind() -> Dictionary:
+	if not (GameState.g.get("catMind") is Dictionary):
+		GameState.g["catMind"] = {"guests": {}, "spots": {}, "bond": 0, "night": 0}
+	return GameState.g.catMind
+
+
+## 0 wary, 1 warming, 2 a friend, 3 family.
+func bond() -> int:
+	var t := float(g.get("trust", .2))
+	return BOND.filter(func(b): return t >= b).size()
+
+
+static func _who(d: Dictionary) -> String:
+	return "%s %s" % [d.get("key", ""), d.get("name", "")]
+
+
+## What she makes of a guest, -1..1, the same every time she meets them: their nature, a whim of her own, and what she
+## remembers. Only made-up grown-ups who do not love cats can be doubted. Guests.guest_helps makes her right about people.
+static func opinion(d: Dictionary) -> float:
+	if d.get("key", "") == "pip":   # she was Pip's cat once
+		return 1.0
+	var who := _who(d)
+	var o := (absi(who.hash()) % 1000) / 1000.0 - .5 + float(TRAIT_PULL.get(d.get("trait"), 0.0)) + float(mind().guests.get(who, 0.0))
+	if d.get("catLover", false):
+		o += .35
+	if d.get("catLover", false) or d.get("kid", false) or not String(d.get("key", "")).trim_prefix("g").is_valid_int():
+		o = maxf(o, .1)
+	return clampf(o, -1.0, 1.0)
+
+
+## She has spent time with a guest: she will remember it when they come back.
+func warm_to(x, amount: float) -> void:
+	var seen: Dictionary = mind().guests
+	var who := _who(x.data)
+	seen[who] = minf(1.0, float(seen.get(who, 0.0)) + amount)
+	x.set_meta("cat_greeted", true)
+
+
+func habit(k: String) -> float:
+	return float(mind().spots.get(k, 0.0))
+
+
+## Something nice happened where she is settled: she grows fonder of the spot.
+func _like_spot(amount: float) -> void:
+	if path.is_empty() and hop.is_empty() and spots().has(spot):
+		mind().spots[spot] = minf(1.0, habit(spot) + amount)
+
+
+## Tells you, once a save, that she has come to trust you more.
+func _bond_news() -> void:
+	var b := bond()
+	if b > int(mind().get("bond", 0)):
+		mind().bond = b
+		mood = "happy"
+		mood_t = 6.0
+		toast(cat_name() + BOND_LINES[b - 1])
+
+
 # ---------------------------------------------------------------- what she feels like doing
 
 func decide() -> void:
@@ -503,6 +581,8 @@ func decide() -> void:
 		return
 	var tired := energy < .25
 	var here := inside()
+	var close := bond()
+	var me := player_local()
 	var opts: Array = []
 	var time := float(n.get("time", 0.0))
 	var st := float(n.get("storm", 0.0))
@@ -511,7 +591,9 @@ func decide() -> void:
 		if k == spot:
 			continue
 		var s: Dictionary = sps[k]
-		var w: float = s.w
+		var w: float = s.w * (1.0 + 1.5 * habit(k))
+		if close >= 2 and here and s.pose == "sleep" and Vector2(s.p.x - me.x, s.p.z - me.z).length() < 2.6:
+			w *= 1.8   # a friend naps where you are
 		if s.pose == "sleep":
 			w *= 3.0 if tired else (.12 if energy > .7 else .6)
 		elif tired:
@@ -532,14 +614,17 @@ func decide() -> void:
 		if w > 0.0:
 			opts.append([k, w])
 	if here and dist_player() > 1.2:
-		opts.append(["player", (.5 + social * 2.6) * (.3 if tired else 1.0)])
+		opts.append(["player", (.5 + social * 2.6) * (.3 if tired else 1.0) * [.3, 1.0, 1.2, 1.4][close]])
 	var pl := _player()
 	if here and pl and pl.seated and spot != "lap":
-		opts.append(["lap", 1.2 + social * 3.0 + (2.0 if tired else 0.0)])
-	var gs := seated_guests().filter(func(x): return x != guest_last)
+		opts.append(["lap", (1.2 + social * 3.0 + (2.0 if tired else 0.0)) * [.15, 1.0, 1.4, 1.8][close]])
+	var gs := seated_guests().filter(func(x): return x != guest_last and opinion(x.data) > DOUBT)
+	var doubted := seated_guests().filter(func(x): return opinion(x.data) <= DOUBT and not x.get_meta("cat_eyed", false))
+	if not doubted.is_empty() and not tired:
+		opts.append(["eye", 2.0])
 	if not gs.is_empty():
 		var wants := gs.any(func(x): return x.pending().has("cat") or x.pending().has("company"))
-		opts.append(["guest", .7 + social * 1.6 + (2.5 if wants else 0.0)])
+		opts.append(["guest", .7 + social * 1.6 + (2.5 if wants else 0.0) + (1.0 if gs.any(func(x): return opinion(x.data) >= FOND) else 0.0)])
 	if not tired:
 		opts.append(["wander", 1.3])
 		opts.append(["zoom", 1.1 if energy > .6 else .2])
@@ -575,7 +660,8 @@ func decide() -> void:
 				timer = 5.0
 		"guest":
 			var needy := gs.filter(func(x): return x.pending().any(func(k): return k in ["cat", "company", "cold"]))
-			var who = needy[_rng.randi() % needy.size()] if (not needy.is_empty() and _rng.randf() < .75) else gs[_rng.randi() % gs.size()]
+			var pool: Array = needy if (not needy.is_empty() and _rng.randf() < .75) else gs
+			var who = pool[_rng.rand_weighted(PackedFloat32Array(pool.map(func(x): return 1.0 + 3.0 * maxf(0.0, opinion(x.data)))))]   # favourites first
 			var gp: Vector3 = gpos(who)
 			var p = spot_near(gp.x, gp.z)
 			if p != null:
@@ -583,6 +669,15 @@ func decide() -> void:
 				go_to_point(p, {"pose": "sit" if _rng.randf() < .5 else "loaf", "face_at": gp, "timer": 14.0 + _rng.randf() * 12.0, "guest": who})
 			else:
 				timer = 6.0
+		"eye":   # someone she is not sure about: she watches them from across the room
+			var who = doubted[_rng.randi() % doubted.size()]
+			who.set_meta("cat_eyed", true)
+			var gp: Vector3 = gpos(who)
+			var p = spot_near(gp.x, gp.z, [1.9, 2.2, 2.5])
+			if p != null:
+				go_to_point(p, {"pose": "sit", "face_at": gp, "timer": 12.0, "eye": who})
+			else:
+				timer = 5.0
 		"wander":
 			for i in 12:
 				var p := Vector3(BOUNDS.position.x + .3 + _rng.randf() * (BOUNDS.size.x - .6), 0, BOUNDS.position.y + .3 + _rng.randf() * (BOUNDS.size.y - .6))
@@ -641,6 +736,7 @@ func petted() -> String:
 	if now - last_trust > 20.0:
 		last_trust = now
 		g.trust = minf(1.0, float(g.get("trust", .2)) + .04)
+	_like_spot(.05)
 	pet_t = 3.0
 	social = maxf(0.0, social - .3)
 	mood = "happy"
@@ -674,6 +770,7 @@ func pet() -> String:
 		if gu.state in ["sitting", "fed"] and gpos(gu).distance_to(position) < 2.4:
 			gu.pet_near = true
 			gu.need_done("cat")
+			warm_to(gu, .1)
 	if _rng.randf() < .35:
 		get_tree().create_timer(.4).timeout.connect(meow)
 	g.petted = int(g.get("petted", 0)) + 1
@@ -697,6 +794,13 @@ func arrive() -> void:
 		timer = d.timer
 		if d.has("guest") and is_instance_valid(d.guest):
 			d.guest.pet_near = true   # a cat lover notices who she picked
+			warm_to(d.guest, .1)
+			if opinion(d.guest.data) >= FOND:
+				hint("fond", cat_name() + " settles beside " + d.guest.data.name + ". Ada wrote that she is never wrong about people.")
+		if d.has("eye") and is_instance_valid(d.eye):
+			look_to = d.eye
+			look_t = 12.0
+			hint("doubt", cat_name() + " watches " + d.eye.data.name + " from across the room. She is not sure about them. Carry her over and she may change her mind.")
 		if d.get("lap", false):
 			var pl := _player()
 			if pl == null or not pl.seated:
@@ -836,7 +940,11 @@ func brain(dt: float, t: float) -> void:
 	else:
 		knock_seen = false
 	# the player comes in from the cold: she trots over to say hello
-	if was_outside and here and not sleeping and not busy() and t > greet_t:
+	if was_outside and here and bond() == 0:   # she does not know you well enough to come running: she only looks up
+		if not sleeping:
+			look_to = "player"
+			look_t = 4.0
+	elif was_outside and here and not sleeping and not busy() and t > greet_t:
 		greet_t = t + 50.0
 		follow()
 		max_sp = 1.2
@@ -845,6 +953,11 @@ func brain(dt: float, t: float) -> void:
 		get_tree().create_timer(.5).timeout.connect(meow.bind("mrrp"))
 		get_tree().create_timer(1.5).timeout.connect(meow.bind("meow"))
 	was_outside = not here
+	if here and not sleeping and act == "":
+		_bond_news()
+	var keeper := _player()
+	if here and d_p < 2.0 and keeper and keeper.seated:   # you sit with her: this is a good spot
+		_like_spot(dt / 400.0)
 	helper(here, time)
 	if not busy():
 		timer -= dt
@@ -933,7 +1046,7 @@ func brain(dt: float, t: float) -> void:
 			spot = "floor"
 			pose = "sit"
 			timer = 6.0 + _rng.randf() * 6.0
-		elif d > (.72 if pose == "stand" else 1.5):
+		elif d > ((.72 if bond() > 0 else 1.5) if pose == "stand" else (1.5 if bond() > 0 else 2.3)):   # wary, she trails well behind
 			pose = "stand"
 			act = ""
 			if not line_clear(me, Vector3(tx, 0, tz)):
@@ -952,7 +1065,7 @@ func brain(dt: float, t: float) -> void:
 		elif pose == "stand" and act == "":
 			speed = 0.0
 			face = _face_to(tx - position.x, tz - position.z)
-			if social > .35 and _rng.randf() < .5:
+			if bond() > 0 and social > .35 and _rng.randf() < .5:
 				rub_a = atan2(position.z - pl.z, position.x - pl.x)
 				rub_dir = 1.0 if _rng.randf() < .5 else -1.0
 				do_act("rub", 3.0 + _rng.randf() * 2.0)
@@ -994,10 +1107,23 @@ func helper(here: bool, time: float) -> void:
 			if here:
 				hint("door", cat_name() + " trots to the door and stares at it. Someone must be coming.")
 			return
+	# someone she liked is back
+	if not following and not any_knocking() and pose != "sleep":
+		for x in seated_guests():
+			if not x.get_meta("cat_greeted", false) and float(mind().guests.get(_who(x.data), 0.0)) >= .2 and opinion(x.data) > DOUBT and g.get("journal", {}).has(x.data.get("key", "")):
+				var gp := gpos(x)
+				var p = spot_near(gp.x, gp.z)
+				x.set_meta("cat_greeted", true)
+				if p != null:
+					go_to_point(p, {"pose": "sit", "face_at": gp, "timer": 16.0, "guest": x}, 1.1)
+					mood = "happy"
+					mood_t = 8.0
+					toast(cat_name() + " remembers " + x.data.name + " and trots straight over.")
+					return
 	# a guest is freezing: curl up beside them
 	if not following and not any_knocking():
 		for x in seated_guests():
-			if x.state == "sitting" and x.pending().has("cold") and not x.get_meta("cat_helped", false):
+			if x.state == "sitting" and x.pending().has("cold") and opinion(x.data) > DOUBT and not x.get_meta("cat_helped", false):
 				x.set_meta("cat_helped", true)
 				var gp := gpos(x)
 				var p = spot_near(gp.x, gp.z, [.55, .7, .85])
@@ -1036,6 +1162,8 @@ func brings_find(time: float) -> bool:
 		return false
 	var opts: Array = FIND_LINES.filter(func(f): return f[0] != FIND_LINES[6][0] or int(g.get("fish", {}).get("total", 0)) > 0)
 	var f: Array = opts[_rng.randi() % opts.size()]
+	if f[1] == "" and bond() >= 2:   # a friend gets the better things she finds
+		f = opts[_rng.randi() % opts.size()]
 	n.catFind = f
 	n.catFindT = time
 	if pose == "sleep":
@@ -1059,8 +1187,9 @@ func update_find() -> void:
 	meow()
 	match f[1]:
 		"coin":
-			g.coins = int(g.get("coins", 0)) + 3
-			g.earned = int(g.get("earned", 0)) + 3
+			var c := 6 if bond() == 3 else 3
+			g.coins = int(g.get("coins", 0)) + c
+			g.earned = int(g.get("earned", 0)) + c
 		"mitten":
 			n.body = minf(100.0, float(n.get("body", 75.0)) + 25.0)
 		"thyme":
@@ -1167,11 +1296,14 @@ func use_arms() -> void:
 		var gp := gpos(best)
 		put_down(gp)
 		best.pet_near = true
+		var doubt: bool = opinion(best.data) <= DOUBT
+		warm_to(best, maxf(.3, .1 - opinion(best.data)))   # you vouched for them: she comes round
 		if best.pending().has("cat"):
 			best.need_done("cat")
 		for i in 4:
 			hearts(position + Vector3((_rng.randf() - .5) * .3, .4, (_rng.randf() - .5) * .3))
-		toast(cat_name() + " settles beside " + best.data.name + " and lets them stroke her.")
+		toast(cat_name() + (" sniffs " + best.data.name + "'s mitten for a long moment, then sits down beside them. She has changed her mind." if doubt \
+			else " settles beside " + best.data.name + " and lets them stroke her."))
 	else:
 		put_down()
 
