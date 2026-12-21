@@ -59,9 +59,12 @@ func _ready() -> void:
 	_build_world()
 	_build_ui()
 	_music = AudioStreamPlayer.new()
-	var m = load("res://assets/music/lofi-winter.mp3")
+	var m = Sfx.own_song()
+	if m == null:
+		m = load("res://assets/music/lofi-winter.mp3")
+		if m:
+			m.loop = true
 	if m:
-		m.loop = true
 		_music.stream = m
 		add_child(_music)
 		_apply_volume()
