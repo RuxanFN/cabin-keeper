@@ -716,7 +716,8 @@ func _snow_wrong() -> String:
 	var rp: Array = road.path
 	var k := rp.size() / 3
 	var r: Vector3 = (rp[k + 1] - rp[k - 1]).cross(Vector3.UP).normalized()
-	var spots := [["the road's asphalt", rp[k], false]]
+	var spots := [["the road's asphalt", rp[k], false], ["the drive's snow on the road", st.inn.to_global(Vector3(3, 0, 54)), true],
+		["the road past the drive's snow", st.inn.to_global(Vector3(3, 0, 62)), false]]
 	for lat in [5.0, -5.0, 7.0, -7.0, 9.0, -9.0]:   # the first hillside or bank beside the road, either side
 		spots.append(["the hillside %.0f m off the road" % lat, rp[k] + r * lat, true])
 	var t: Transform3D = road.town_at
@@ -788,6 +789,10 @@ func _steps_wrong() -> String:
 		var got: String = Sfx._paved(t * want[1], "step_out")
 		if got != want[0]:
 			return "a step in town at %s sounded %s, not %s" % [want[1], got, want[0]]
+	for want in [["step_out", 54.0], ["step_road", 62.0]]:   # off the drive: snow, then the bare road
+		var got: String = Sfx._paved(SnowTrails.inst.inn.to_global(Vector3(3, 0, want[1])), "step_out")
+		if got != want[0]:
+			return "a step at the drive's end (z %.0f) sounded %s, not %s" % [want[1], got, want[0]]
 	return ""
 
 

@@ -1,3 +1,4 @@
+# NOT USED since 2026-12-21: bake_walk_steps.py makes every footstep now. Running this puts the old ones back.
 # Synthesises the town's hard-ground footsteps (no recording yet), mono 16-bit 32 kHz like the other baked steps:
 #   step_walk_0..3: a boot on the stone sidewalk, a firm heel click, a soft thud and the toe rolling down after it
 #   step_road_0..3: a boot on salted asphalt, a duller heel and the grit of road salt and slush under the sole

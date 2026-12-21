@@ -231,7 +231,7 @@ static func _tuned(sound: String) -> bool:
 
 ## 1.0 SFX.step: boots on the swept porch, the dock, snow or floorboards. `at` is a world position; `vol` carries
 ## 1.0's crouch (.45), run (1.2) and NPC scale. Someone else's foot plays from where it lands.
-## Snow is real recordings (tools/bake_snow_steps.py); deep porch/path snow and the deep drifts wade (`step_deep`).
+## Every step is a real recording (tools/bake_walk_steps.py), cut to start on its impact; deep porch/path snow and the deep drifts wade (`step_deep`).
 ## Every step varies in pitch (±8%) and level (±15%), and the two boots differ a little, so a walk never loops.
 ## shortcut: no stereo pan.
 func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) -> void:
@@ -278,6 +278,8 @@ func _paved(at: Vector3, kind: String) -> String:
 	var n := String((hit.collider as Node).get_parent().name)
 	for k in ROAD_MESH:
 		if n.begins_with(k):
+			if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # the drive's snow lying over the start of the road
+				return kind
 			return "step_road"
 	for k in WALK_MESH:
 		if n.begins_with(k):

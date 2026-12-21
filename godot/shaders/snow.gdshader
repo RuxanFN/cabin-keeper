@@ -207,6 +207,7 @@ void fragment() {
 				+ (vec2(s_noise(v_w.xz * 23.0 + 3.0), s_noise(v_w.xz * 23.0 - 8.0)) - 0.5) * 0.012;
 			float any = 0.0;
 			float td = trail_at(rx, any);
+			if (wear && td * far + (s_noise(v_w.xz * 11.0) - 0.5) * 0.045 < mix(-0.095, -0.05, smoothstep(52.0, 55.5, v_sw.z))) discard;   // thinner and thinner: a tyre or a heel goes through to the road
 			if (any > 0.0) {
 				float e = 0.025;
 				float tx = trail_at(rx + vec2(e, 0.0), any) - td;

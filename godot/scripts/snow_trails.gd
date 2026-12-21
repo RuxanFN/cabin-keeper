@@ -504,7 +504,18 @@ func ground_at(x: float, z: float) -> float:
 ## Is world point `p` (a foot's or a tyre's contact) on the ground snow?
 func is_snow(p: Vector3) -> bool:
 	var h := ground_at(p.x, p.z)
-	return not is_nan(h) and absf(p.y - h) < ON_SNOW
+	return absf(p.y - h) < ON_SNOW if not is_nan(h) else _thin(p)
+
+
+## The drive's snow running out over the first metres of the road (Look_drivejoin): too thin for the ground map, so it is
+## told by where it lies, to the middle of its ragged edge (snow.gdshader `wear` has the same line). Prints and tyres mark
+## it like the rest, and wear it through to the asphalt.
+func _thin(p: Vector3) -> bool:
+	if inn == null:
+		return false
+	var q := inn.to_local(p)
+	var lat := absf(q.x - 3.0) - 1.35
+	return absf(q.x - 3.0) < 3.2 and absf(q.y) < 0.2 and q.z >= 52.0 and q.z < 57.0 - 2.9 * exp(-lat * lat / 0.5)
 
 
 # ---------------------------------------------------------------- stamping

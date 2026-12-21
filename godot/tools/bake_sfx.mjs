@@ -33,10 +33,7 @@ const LIST = [
   ['chop', 3, 1.2, S => S.SFX.chop()], ['split', 2, 1.4, S => S.SFX.split()], ['whoosh', 2, 1.4, S => S.SFX.whoosh()],
   ['plop', 3, .6, S => S.SFX.plop()], ['bubble', 5, .5, S => S.SFX.bubble()], ['ladle', 2, .8, S => S.SFX.ladle()],
   ['sip', 1, 1.3, S => S.SFX.sip()], ['gift', 1, 2.6, S => S.SFX.gift()], ['nail', 2, 1.4, S => S.SFX.nail()],
-  ['step_in', 4, .7, S => S.SFX.step(false, false)],
-  // step_out and step_deep are real recordings now: tools/bake_snow_steps.py
-  ['step_boards', 3, .7, S => S.SFX.step(true, false), () => { PX.x = 0; PX.z = 4; state.snow = 0; }],
-  ['step_dock', 3, .8, S => S.SFX.step(true, false), () => { PX.x = 20; PX.z = 0; state.snow = 0; }],
+  // every step_* is a real recording now: tools/bake_walk_steps.py
   ['serve', 1, 2, S => S.SFX.serve()], ['coins', 2, 3.5, S => S.SFX.coins()], ['jump', 2, .6, S => S.SFX.jump()],
   ['land_in', 2, .5, S => S.SFX.land(false)], ['land_out', 2, .6, S => S.SFX.land(true), () => { PX.x = 8; PX.z = 12; }],
   ['gust_in', 2, 6.5, S => S.SFX.gust(1, true)], ['gust_out', 2, 6.5, S => S.SFX.gust(1, false)],
