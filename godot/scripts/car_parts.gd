@@ -31,6 +31,8 @@ const CLOD := 25.0               ## snow (cells x depth) that flies off as one c
 const RIDGE := 0.45              ## pushed-up snow above this depth slumps and melts away (RIDGE_MELT per s) while driving,
 const RIDGE_MELT := 0.25         ## so a stroke's ridges last some seconds and sink into the layer round them
 const WET_FOR := 9.0             ## s a swept band stays wet (a streaky film, then beads drying off); the shader times it
+const SCRAPE_DB := Vector2(-16.0, -11.0)   ## the wipers' scrape over clean glass and over deep snow: under the engine, never over it (Kevin, 2026-12-21)
+const CLUNK_DB := -15.0
 const CARGO_MAX := 2
 const PLATE_W := 0.36            ## m of plate the name may fill
 const PLATE_H := 0.07
@@ -476,7 +478,7 @@ func _wipe(dt: float) -> void:
 		p.upload_fog()
 	_throw(spd)
 	if _scrape and _scrape.playing:   # louder the more snow the blades are pushing
-		var want := linear_to_db(clampf(0.8 + _panes[0].thrown / 6000.0, 0.8, 1.5))
+		var want := lerpf(SCRAPE_DB.x, SCRAPE_DB.y, clampf(_panes[0].thrown / 5000.0, 0.0, 1.0))
 		_scrape.volume_db = move_toward(_scrape.volume_db, want, dt * 40.0)
 
 
@@ -492,7 +494,7 @@ func _stroke() -> void:
 
 ## The blades at an end of their stroke: the linkage clunks, and from the top they drag back down.
 func _turn(top: bool) -> void:
-	_clunk.volume_db = -3.0 if top else 0.0
+	_clunk.volume_db = CLUNK_DB - (3.0 if top else 0.0)
 	_clunk.pitch_scale = randf_range(0.96, 1.04)
 	_clunk.play()
 	if top:
@@ -501,7 +503,7 @@ func _turn(top: bool) -> void:
 
 func _drag() -> void:
 	_panes[0].thrown = 0.0
-	_scrape.volume_db = linear_to_db(0.8)
+	_scrape.volume_db = SCRAPE_DB.x
 	_scrape.play()
 
 
@@ -520,8 +522,7 @@ func _wiper_fx() -> void:
 		var p: AudioStreamPlayer3D = s[0]
 		p.stream = st
 		p.bus = "SFX"
-		p.unit_size = 6.0
-		p.max_db = 6.0   # over the engine, from the seat
+		p.unit_size = 2.0   # small: a big one hits max_db at the seat, and every stroke plays as loud as the next
 		add_child(p)
 		p.global_position = car.to_global(Vector3(0, 1.1, -0.6))
 	var bead := SphereMesh.new()
