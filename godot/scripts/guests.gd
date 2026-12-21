@@ -309,6 +309,16 @@ func rep_tier() -> int:
 	return t
 
 
+## A remembered regular (g.regulars), back as tonight's guest.
+static func returning(saved: Dictionary) -> Dictionary:
+	var r := saved.duplicate(true)
+	r.regular = true
+	r.isStory = false
+	if r.get("pref") == null:   # saved without one: drop the empty key, so tonight picks one (it stopped the seating)
+		r.erase("pref")
+	return r
+
+
 ## 1.0 resetGuests() for the story traveler, regulars and made-up travelers (uniques, specials, arcs and reunions come with
 ## the conversation and story PRs). Fills the seats you have, each guest on their preferred seat if it is free.
 func reset_guests() -> void:
@@ -351,9 +361,7 @@ func reset_guests() -> void:
 	while list.size() < want:
 		var regs: Array = GameState.g.regulars.filter(func(r): return not list.any(func(x): return x.key == r.key))
 		if not regs.is_empty() and n >= 4 and randf() < 0.28:
-			var r: Dictionary = regs.pick_random().duplicate(true)
-			r.regular = true
-			r.isStory = false
+			var r := returning(regs.pick_random())
 			r.hello = [_pick_line(["Remember me? I told everyone in the valley about this place.", "Back again! I hoped you'd still be here.", "I could have stopped at the lodge. I came here instead. Do not tell the lodge."]), D.LIKE_LINES[r.likes]]
 			list.append(r)
 		else:   # now and then a regular with a look of their own instead of a made-up traveler
