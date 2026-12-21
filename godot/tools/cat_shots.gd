@@ -28,6 +28,7 @@ const SHOTS := [
 	["cat_scared.png", Vector3(.6, 0, .5), "crouch", "startle", Vector3(.9, .45, .7), Vector3(0, .15, 0)],
 	["cat_nook.png", Vector3.INF, "loaf", "", Vector3(.35, 1.9, -.35), Vector3(0, .1, 0)],
 	["cat_lick.png", Vector3(.6, 0, .5), "sit", "lick", Vector3(.75, .35, .65), Vector3(.25, .15, -.15)],
+	["cat_mantel.png", Vector3(-.5, 0, -1.3), "sit", "mantel", Vector3(-.4, 1.9, -.3), Vector3(-.45, 1.65, -1.1)],
 	["cat_carried.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3.ZERO, Vector3.ZERO],
 ]
 

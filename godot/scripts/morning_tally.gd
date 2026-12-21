@@ -56,9 +56,6 @@ static func run(guests: Guests) -> Dictionary:
 	if not G_.kittens and G_.night >= 13 and G_.trust >= 0.55 and G_.night < GameState.FINAL_NIGHT:
 		G_.kittens = 2
 		cat_news = "%s had kittens in the night! Two of them, curled up by the fire." % G_.catName
-	elif G_.trust >= Cat.BOND[1] and G_.keepsakes.size() < 9 and not G_.keepsakes.any(func(k): return k.kind == "mouse"):   # a friend: her toy turns up, if no guest left one
-		guests.story.add_keepsake("mouse", G_.catName)
-		cat_news = "%s left a little knitted mouse by your boots. It's on the mantel now. Toss it for her." % G_.catName
 	elif G_.trust >= 0.35 and randf() < 0.3:
 		cat_news = "%s left %s by your boots. A gift. She trusts you." % [G_.catName, _pick(CAT_GIFTS)]
 	earned += bonus

@@ -387,13 +387,15 @@ func _run(host: Node) -> String:
 	_cat.hop = {}
 	_cat.following = false
 	_cat._lick = k
+	_cat.follow_route = true   # as if she was called away from following you: she must still notice she has arrived
 	var by = _cat.spot_near(k.o.position.x, k.o.position.z, [.44, .5])
 	if by == null:
 		return "no room beside the kitten"
 	_cat.go_to_point(by, {"pose": "sit", "face_at": k.o.position, "timer": 6.0, "lick": true})
 	var was: Vector3 = k.o.position
 	if not await _until(func(): return _cat.act == "lick", 15.0):
-		return "she never washed the kitten (act '%s')" % _cat.act
+		return "she never washed the kitten (act '%s', spot %s, fire %.0f, knocking %s, seated %d, trust %.2f, at %s for %s)" % [_cat.act, _cat.spot,
+			float(GameState.n.fire), _cat.any_knocking(), _cat.seated_guests().size(), float(GameState.g.trust), _cat.position, by]
 	if k.o.position.distance_to(was) > .25:
 		return "the kitten wandered %.2f m off from its wash" % k.o.position.distance_to(was)
 	print("cat ok: petted x3, window and back, lifted, introduced, kitten %s" % k.name)

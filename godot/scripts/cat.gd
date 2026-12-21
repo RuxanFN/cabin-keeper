@@ -469,6 +469,7 @@ func go_to(spot_name: String) -> void:
 	var s: Dictionary = spots().get(spot_name, {})
 	if s.is_empty():
 		return
+	follow_route = false   # a way she was following you by is over: this arrival counts
 	path = plan(s.p, s.get("approach"))
 	spot = spot_name
 	dyn = {}
@@ -479,6 +480,7 @@ func go_to(spot_name: String) -> void:
 
 
 func go_to_point(p: Vector3, d: Dictionary, sp := .75) -> void:
+	follow_route = false
 	path = plan(p)
 	spot = "floor"
 	dyn = d
@@ -498,6 +500,7 @@ func admire_porch() -> void:
 
 func follow() -> void:
 	path = plan(Vector3(position.x, 0, position.z)).slice(0, 1) if position.y > .2 else []
+	follow_route = false
 	spot = "player"
 	dyn = {}
 	following = true
@@ -707,6 +710,7 @@ func washing(k: Dictionary) -> bool:
 
 func decide() -> void:
 	play = 0   # called away in the middle of a game: it is over
+	follow_route = false
 	if pose == "sleep" and act == "":
 		next_ = "decide"
 		do_act("wake", 3.0)

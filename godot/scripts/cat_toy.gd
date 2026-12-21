@@ -1,6 +1,6 @@
 class_name CatToy
 extends Node3D
-## Biscuit's knitted mouse (the "mouse" keepsake). E on it on the mantel (StoryProps) tosses it across the room, and Cat.chase
+## Biscuit's knitted mouse, on the mantel from the first night. E on it on the mantel (StoryProps) tosses it across the room, and Cat.chase
 ## takes it from there: she stalks, pounces, bats it about and may bring it back. E on it on the floor tosses it again. It is
 ## back on the mantel each night (Cat.place_cat); where it lies is not saved. A child of Cat, moved in the inn's space.
 

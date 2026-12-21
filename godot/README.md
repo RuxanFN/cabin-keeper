@@ -528,8 +528,8 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
   All of it is saved in `g.catMind` (`Cat.mind()`).
 - **The room, play and kittens (2.0):** `Audio` calls `gust()` on the "cat" group: over storm .55 she jumps, over .8 `hide_from_storm` sends her to
   your boots (a friend) or to `nook()`, the snuggest corner the floor grid has (not under the bed: its rail is 18 cm up). A new fish makes her beg;
-  coming in from the snow she sometimes bats at it. `cat_toy.gd` (`CatToy`) is the knitted mouse keepsake: E on the mantel tosses it, `chase`,
-  the `stalk` and `bat` acts and `_play_done` are the game. If no guest has left one, `MorningTally` has her bring it at friend. She washes the
+  coming in from the snow she sometimes bats at it. `cat_toy.gd` (`CatToy`) is her knitted mouse, on the mantel from the first night: E there tosses it, `chase`,
+  the `stalk` and `bat` acts and `_play_done` are the game. She washes the
   kittens (`lick`; `washing(k)` holds one still) and calls them when she lies down to nap.
 - **Check:** `check_cat.gd` (prints `cat ok`): `n.cat_pos`, the floor grid, three pets, window sill and back to the rug,
   pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.

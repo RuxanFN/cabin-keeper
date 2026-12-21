@@ -532,7 +532,7 @@ func record_end() -> void:
 		if not g.data.get("isStory", false) and g.stars >= 4.0 and (best == null or g.stars > best.stars):
 			best = g
 	if best and _g().keepsakes.size() < 9 and randf() < 0.55:
-		var kinds: Array = SD.KEEPSAKES.keys().filter(func(k): return not _g().keepsakes.any(func(x): return x.kind == k))
+		var kinds: Array = SD.KEEPSAKES.keys().filter(func(k): return k != "mouse" and not _g().keepsakes.any(func(x): return x.kind == k))
 		if not kinds.is_empty():
 			_n().newKeepsake = add_keepsake(kinds.pick_random(), best.data.name)
 	var nk = _n().get("newKeepsake")
