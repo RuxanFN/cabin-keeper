@@ -345,6 +345,13 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   or in front of or behind it (`depth`), so the elf's curled shoe tips, the knight's cape, the mailman's satchel and the
   hockey stick no longer swing (and spike) with the arms. Elf, knight, mailman, hockey and hiker (`splay` -0.3, his arms
   hung out at 45 degrees) were rebuilt with it; the others were fine and keep their glbs.
+- **Underarms, laps and the snowman's bed (2026-12-21):** `TripoSkin._arm_only` gives the arm only the cloth up in the armpit
+  (lower down it dragged the body's side along as a web), `_soften` averages the arm's share along the cloth round each shoulder,
+  and a forearm keeps a flared cuff. Santa, the elf, the chef and the knight have their elbow joint above the cuff (`elbow` in
+  `models.tsv`). Seated, an elbow resting against the body's side is not counted as sunk in (`TripoSkin.sink`), and a short arm's hand
+  rests higher on the belly instead of locking straight (`Guest.clear_hands`). `godot --path godot res://tools/tripo_underarm.tscn --
+  --people-shots <dir> [key ...]` photographs it and prints the smeared cloth in cm2. The snowman goes out of the front door to sleep
+  beside the yard snowman (`Guest._to_snow`, `outside`); pictures: `GS_SNOW=1` with `--guest-shots`.
 - **Pose sheets:** `godot --path godot res://tools/tripo_poses.tscn -- <dir> [key,...]` poses each model with Guest's own code
   (stand, walk, sit, eat, knock, climb, lie) beside a people.gltf guest, front and side (`pose_<key>.png`), then `lineup.png`
   and `lineup_ortho.png` (everyone side by side, for sizes). `godot_console --headless --path godot -s tools/tripo_measure.gd`

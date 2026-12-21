@@ -149,6 +149,9 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			w[idx.LegR] = keep * (1.0 - side) * (1.0 - knee)
 			w[idx.KneeR] = keep * (1.0 - side) * knee
 			_write(w, bo, we, v, per)
+		for a: Dictionary in A:
+			if a.a >= 0 and a.el >= 0:
+				_soften(vs, arr[Mesh.ARRAY_INDEX], bo, we, per, xf, a.s, a.ra, [a.a, a.el], idx.Torso)
 		arr[Mesh.ARRAY_BONES] = bo
 		arr[Mesh.ARRAY_WEIGHTS] = we
 		if OS.get_environment("ARMDBG") != "":
@@ -229,7 +232,7 @@ func _arm_only(w: Dictionary, p: Vector3, A: Array, idx: Dictionary, neck_y: flo
 			var su := _seg(p, a.s, a.e)
 			var outside := absf(p.x) - absf(a.s.x)
 			if su.y < 0.9 and outside > 0.0 and p.y < a.s.y and su.x < a.ra:   # under the arm and inside the sleeve's radius
-				var take := (1.0 - smoothstep(a.ra * 0.75, a.ra, su.x)) * smoothstep(0.0, 0.025, outside)
+				var take := (1.0 - smoothstep(a.ra * 0.75, a.ra, su.x)) * smoothstep(0.0, 0.025, outside) * (1.0 - smoothstep(a.ra * 0.4, a.ra * 0.8, a.s.y - p.y))   # only up in the armpit: further down, what lies by the hanging sleeve is the body's side, and an arm brought forward dragged it along as a web
 				var tor: float = w.get(idx.Torso, 0.0)
 				var add := minf(tor, take - share)
 				if add > 0.002:
@@ -244,7 +247,7 @@ func _arm_only(w: Dictionary, p: Vector3, A: Array, idx: Dictionary, neck_y: flo
 		var up := _seg(p, a.s, a.e)
 		var fo := _seg(p, a.e, a.h)
 		var d: float = minf(up.x, fo.x)
-		var lim: float = a.ra if up.x < fo.x else lerpf(a.ra, a.rm, fo.y)
+		var lim: float = a.ra if up.x < fo.x else a.rm * 1.5   # a flared cuff stands well out from the arm: cut off, its edge stayed behind as a spike
 		var keep := 1.0 - smoothstep(lim * 1.3, lim * 1.8, d)
 		if up.x < fo.x:   # by the shoulder: what lies inside its line and behind it is the back (hair, a hood, a pack), not arm
 			var inside := smoothstep(0.0, a.ra, absf(a.s.x) - absf(p.x))
@@ -260,6 +263,71 @@ func _arm_only(w: Dictionary, p: Vector3, A: Array, idx: Dictionary, neck_y: flo
 		w[to] = w.get(to, 0.0) + gone
 		moved = true
 	return moved
+
+
+## The rules above cut some cloth off the arm between one vertex and the next, and behind the shoulder it tore into jagged
+## holes as the arm came forward. Within reach of `joint` the share the `limb` bones have (the rest is the `rest` bone's) is
+## averaged with its neighbours' along the cloth.
+static func _soften(vs: PackedVector3Array, ix: PackedInt32Array, bo: PackedInt32Array, we: PackedFloat32Array, per: int, xf: Transform3D, joint: Vector3, ra: float, limb: Array, rest: int) -> void:
+	var at := {}          # position -> node: the vertices either side of a texture seam move as one
+	var node := {}        # vertex -> node
+	var share := PackedFloat32Array()
+	for v in vs.size():
+		if (xf * vs[v]).distance_to(joint) > ra * 2.5:
+			continue
+		var key := vs[v].snapped(Vector3.ONE * 0.0005)
+		if not at.has(key):
+			at[key] = share.size()
+			var s := 0.0
+			for k in per:
+				if bo[v * per + k] in limb:
+					s += we[v * per + k]
+			share.append(s)
+		node[v] = at[key]
+	var ea := PackedInt32Array()
+	var eb := PackedInt32Array()
+	var deg := PackedFloat32Array()
+	deg.resize(share.size())
+	for t in range(0, ix.size(), 3):
+		for e in 3:
+			var i: int = node.get(ix[t + e], -1)
+			var j: int = node.get(ix[t + (e + 1) % 3], -1)
+			if i >= 0 and j >= 0 and i != j:
+				ea.append(i)
+				eb.append(j)
+				deg[i] += 1.0
+				deg[j] += 1.0
+	for _r in 16:
+		var sum := PackedFloat32Array()
+		sum.resize(share.size())
+		for e in ea.size():
+			sum[ea[e]] += share[eb[e]]
+			sum[eb[e]] += share[ea[e]]
+		for i in share.size():
+			if deg[i] > 0.0:
+				share[i] = lerpf(share[i], sum[i] / deg[i], 0.6)
+	for v: int in node:
+		var w := {}
+		var was := 0.0
+		for k in per:
+			var b := bo[v * per + k]
+			w[b] = w.get(b, 0.0) + we[v * per + k]
+			if b in limb:
+				was += we[v * per + k]
+		var fade := 1.0 - smoothstep(ra * 1.8, ra * 2.5, (xf * vs[v]).distance_to(joint))
+		var now := lerpf(was, share[node[v]], fade)
+		if absf(now - was) < 0.002:
+			continue
+		for b: int in w:
+			if b in limb:
+				w[b] = w[b] * now / was if was > 0.0 else 0.0
+			else:
+				w[b] *= (1.0 - now) / maxf(1e-6, 1.0 - was)
+		if was <= 0.0:
+			w[limb[0]] = now
+		elif was >= 0.999:
+			w[rest] = 1.0 - now
+		_write(w, bo, we, v, per)
 
 
 ## (distance from `p` to the segment a-b, how far along it the nearest point is 0..1)
@@ -1211,6 +1279,9 @@ func sink(p: Vector3, r: float) -> float:
 	var front: float = body.zf[c]
 	if p.z < float(body.zb[c]) or p.z >= front + r:
 		return 0.0
+	var out := 1 if p.x > 0.0 else -1
+	if not (body.zf.has(c + Vector2i(out, 0)) and body.zf.has(c + Vector2i(out * 2, 0))):
+		return 0.0   # just inside the body's side: a sleeve resting against it, not sunk in (counted as buried its whole depth, the elbow swung round to the front)
 	return front + r - p.z
 
 

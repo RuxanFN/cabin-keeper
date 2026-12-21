@@ -1,7 +1,7 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --guest-shots <existing dir>` runs a night's four guests (armchair, cot, bench,
 ## loft) through arriving, sitting, eating and sleeping and saves close-ups of each stage (clipping hunt: seats, cot, ladder).
-## Added by Guests when the flag is given.
+## GS_SNOW=1: the snowman's walk out to sleep in the yard instead. Added by Guests when the flag is given.
 
 var dir := ""
 var gs: Guests
@@ -40,6 +40,27 @@ func run() -> void:
 	get_tree().call_group("hud", "hide")
 	var inn: Node3D = gs.inn
 	inn.dress.refresh()
+	if OS.get_environment("GS_SNOW") != "":   # the snowman going out to sleep in the yard
+		var d := gs.generic_guest()
+		d.look = {"costume": "snowman", "coat": 0x3F5E4A, "scarf": 12597547, "hairStyle": "bald", "scale": 1.0}
+		d.name = "Mr. Flurry"
+		var g := gs.add_guest(d, 1)
+		g.position = gs.seat(1).p
+		g.rotation.y = gs.seat(1).ry
+		g.visible = true
+		g.state = "fed"
+		g.go_to_sleep()
+		for z in [1.4, 2.6, 3.9, 5.6]:
+			await _wait(func(): return g.position.z > z)
+			await _snap("snow_z%d" % int(z * 10), Vector3(g.position.x - 1.6, 1.7, g.position.z + (2.6 if z > 3.0 else -2.4)), g.position + Vector3(0, 0.8, 0))
+		await _wait(func(): return g.outside)
+		await get_tree().create_timer(6.0).timeout
+		await _snap("snow_bed", Vector3(3.2, 1.7, 11.5), Vector3(4.4, 0.9, 7.3))
+		await _snap("snow_bed_close", Vector3(5.6, 1.4, 9.6), Vector3(5.0, 0.8, 7.3))
+		await _snap("snow_bed_side", Vector3(8.0, 1.2, 7.8), Vector3(4.6, 0.7, 7.3))
+		await _snap("snow_bed_room", Vector3(1.6, 1.9, 2.4), Vector3(-1.2, 0.9, 0.0))
+		get_tree().quit()
+		return
 	var guests: Array[Guest] = []
 	for s in [0, 1, 2, 3]:
 		var d := gs.generic_guest()

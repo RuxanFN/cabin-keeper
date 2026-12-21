@@ -44,6 +44,24 @@ func _guest(gs: Guests, seat: int, carry) -> Guest:
 	return g
 
 
+## The snowman never takes the cot, even seated on it: he hops out of the front door, shuts it, and sleeps standing in the yard.
+func _snowman(gs: Guests) -> String:
+	gs.clear_guests()
+	var g := _guest(gs, 1, null)
+	g.data.look.costume = "snowman"
+	var seat: Dictionary = gs.seat(1)
+	g.position = seat.p
+	g.rotation.y = seat.ry
+	g.visible = true
+	g.state = "fed"
+	g.go_to_sleep()
+	if not await _until(gs, func(): return g.outside, 60.0):
+		return "the snowman never got outside to sleep: at %s anim '%s'" % [g.position, g.anim]
+	if g.lying or g.position.z < 6.0 or absf(g.position.y) > 0.01 or GameState.n.get("doorOpen", false):
+		return "the snowman's bed: lying %s at %s, front door open %s" % [g.lying, g.position, GameState.n.get("doorOpen", false)]
+	return ""
+
+
 ## Wait (in game seconds) until cond is true.
 func _until(gs: Guests, cond: Callable, secs: float) -> bool:
 	var t0 := gs.now
@@ -188,5 +206,8 @@ func _run(gs: Guests, player: Node3D) -> String:
 		return "settle gave %s, coins %d -> %d, ratings %d" % [r, coins, GameState.g.coins, GameState.g.ratings]
 	if a.stars < 3.0 or b.stars >= a.stars or not GameState.g.journal.has(a.data.key):
 		return "ratings: a %.1f (served well), b %.1f (allergic), journal %s" % [a.stars, b.stars, GameState.g.journal.keys()]
+	var why := await _snowman(gs)
+	if why != "":
+		return why
 	print("guests check ok: tips %d, stars %.1f and %.1f" % [r.earned, a.stars, b.stars])
 	return ""

@@ -781,7 +781,7 @@ func _on_thigh(i: int) -> Vector3:
 		p = hip.lerp(knee, k) + up
 		if p.distance_to(sh) < far:
 			break
-	return p
+	return sh + (p - sh).limit_length(far * 1.04)   # arms too short to reach it: the hand rests a little higher, or the arm locked straight
 
 
 ## A Tripo body is rounder than people.gltf's, which every pose's hand targets were written for: a mitten that ended up
@@ -798,6 +798,11 @@ func clear_hands() -> void:
 		var p := torso.to_local((elbows[i] as Node3D).to_global(hand_offs[i]))
 		var q := skin.clear(p)
 		if q != p:
+			if (legs[0] as Node3D).rotation.x < -0.8:   # seated: pushed out past the belly, a short arm locked straight; the hand rests higher up instead
+				var sh := torso.to_local((arms[i] as Node3D).global_position)
+				var far := _hand_at(0.0, hand_offs[i], (elbows[i] as Node3D).position).length() * 0.93
+				var dy := sqrt(maxf(0.0, far * far - (q.x - sh.x) ** 2 - (q.z - sh.z) ** 2))
+				q = skin.clear(Vector3(q.x, clampf(sh.y - dy, q.y, q.y + 0.1), q.z))
 			reach_arm(i, torso.to_global(q))
 		elif not _reached[i] and absf((elbows[i] as Node3D).rotation.x) > 0.25:   # a posed (not reached) bent arm: keep its elbow out of the belly too
 			var arm: Node3D = arms[i]
@@ -1083,6 +1088,9 @@ func tick(dt: float, t: float) -> void:
 		face.body_language(dt, t, talking)
 	if state == "asleep" and anim == "tobed":
 		_to_bed(dt)
+		return
+	if state == "asleep" and anim == "tosnow":
+		_to_snow(dt)
 		return
 	if state == "asleep":
 		_sleeping(dt, t)
@@ -1612,6 +1620,18 @@ func go_to_sleep() -> void:
 	var s: Dictionary = mgr.seat(seat)
 	if not lying and anim != "tobed":
 		pose_sit(true, s.h)
+	if data.get("look", {}).get("costume", "") == "snowman":   # a snowman would melt in a bed: he sleeps out in the snow
+		path = [Vector3(position.x, 0, position.z), mgr.seat_front(s)]
+		if seat in SNOW_VIA:
+			path.append(SNOW_VIA[seat])
+		path.append_array([Potties.HUB] + Potties.DOOR + SNOW_BED)
+		walk = null
+		rise = true
+		rise_h = s.h
+		anim = "tosnow"
+		add_to_group("walkers")
+		mgr.toast(data.name + " says goodnight and hops outside to sleep in the snow.")
+		return
 	if seat == 3 and GameState.has_up("loft") and not lying:
 		if scale.y > 1.05:
 			mgr.toast(data.name + " eyes the loft ladder, then the low roof, and dozes off in the chair instead.")
@@ -1649,6 +1669,24 @@ func go_to_sleep() -> void:
 	t_arrive = 0.0
 	add_to_group("walkers")
 	mgr.toast(data.name + " yawns and heads for the guest cot.")
+
+
+## The snowman's way to bed: across the room, out of the front door (it opens and shuts for him) and round to the yard snowman's side.
+const SNOW_VIA := {1: Vector3(-0.95, 0, -0.35), 2: Vector3(-0.6, 0, 0.9)}   ## round the furniture, as Potties.start
+const SNOW_BED := [Vector3(2.25, 0, 5.75), Vector3(4.6, 0, 6.2), Vector3(5.05, 0, 7.3)]
+var _snow_door := {"opened": false}
+var outside := false   ## asleep on his feet in the yard
+
+
+func _to_snow(dt: float) -> void:
+	var there := path_walk(dt, 0.85)
+	position.y = Potties.inst._step(_snow_door, position) if Potties.inst else 0.0
+	if there:
+		rotation.y += _ang_diff(0.35, rotation.y) * minf(1.0, dt * 4.0)   # round to face the road
+		if absf(_ang_diff(0.35, rotation.y)) < 0.03:
+			anim = ""
+			outside = true
+			remove_from_group("walkers")
 
 
 func _to_bed(dt: float) -> void:
@@ -1976,6 +2014,9 @@ func _sleeping(dt: float, t: float) -> void:
 			var qf := _quilt_fit()
 			blanket.position = Vector3(bed_at[0] + k * 0.05, bed_at[1] + side * 0.04 - (qf.y - 1.0) * 0.22, bed_at[2])
 			blanket.scale = Vector3((1 + side * 0.2) * qf.x, (1 + side * 0.45) * qf.y, 1.12)
+	elif outside:   # standing, his head sunk on his scarf
+		head.rotation.x = lerpf(head.rotation.x, (0.2 + sin(t * 0.5) * 0.03) * dk, 1.0 - pow(0.1, dt))
+		head.rotation.z = lerpf(head.rotation.z, k * 0.4, 1.0 - pow(0.1, dt))
 	else:
 		head.rotation.x = lerpf(head.rotation.x, (0.35 + sin(t * 0.5 + seat) * 0.04) * dk, 1.0 - pow(0.1, dt))   # nod and slump to one side
 		head.rotation.z = lerpf(head.rotation.z, (0.15 + k) * dk, 1.0 - pow(0.1, dt))
