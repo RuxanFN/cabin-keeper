@@ -32,15 +32,16 @@ const FINDS := {"cone": ["Find_cone", "a perfect pinecone", 3], "nest": ["Find_n
 const FIND_MODEL := preload("res://assets/models/yard_finds.glb")
 ## The sideways swing, in view space: the way the handle points (toward the head), the way the edge faces, the hand's shift, and
 ## how far the shoulders are turned to the right (rad).
-## The arms carry the axe: the hands sweep from beside the shoulder ("cock", "over") round through "pull" / "drop", the head still
-## trailing behind them, and the wrists let it whip past only at the end ("hit", "down").
+## The arms carry the axe (Christian's reference: a two-handed swing across the whole view): the hands go up to the right edge
+## ("cock"), sweep across with the head trailing behind them ("pull") and are past the middle when it comes round ("hit").
+## "over", "drop" and "down" are the same for a pine on the ground, from above the head.
 const SWING := {
-	"cock": [Vector3(0.52, 0.84, 0.02), Vector3(0.2, -0.05, -0.98), Vector3(0.08, 0.10, 0.03), 0.6],
-	"pull": [Vector3(0.50, 0.76, -0.42), Vector3(-0.55, -0.1, -0.83), Vector3(-0.02, 0.15, -0.06), 0.1],
-	"hit": [Vector3(-0.47, 0.06, -0.88), Vector3(-0.88, -0.12, 0.47), Vector3(0.0, 0.12, -0.08), -0.4],
-	"over": [Vector3(0.10, 0.66, 0.74), Vector3(0.0, 0.74, -0.66), Vector3(-0.09, 0.24, 0.10), 0.1],
-	"drop": [Vector3(0.02, 0.97, -0.22), Vector3(0.0, -0.22, -0.97), Vector3(-0.12, 0.23, -0.06), 0.0],
-	"down": [Vector3(-0.08, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.13, 0.0, -0.13), -0.1],
+	"cock": [Vector3(0.80, 0.42, 0.42), Vector3(0.3, 0.2, -0.93), Vector3(0.27, 0.19, 0.08), 0.8],
+	"pull": [Vector3(0.95, 0.20, -0.20), Vector3(-0.15, -0.1, -0.98), Vector3(0.0, 0.15, -0.04), 0.1],
+	"hit": [Vector3(0.20, 0.06, -0.98), Vector3(-0.97, -0.06, -0.20), Vector3(-0.28, 0.10, -0.08), -0.6],
+	"over": [Vector3(0.10, 0.50, 0.86), Vector3(0.0, 0.86, -0.50), Vector3(-0.17, 0.36, 0.12), 0.1],
+	"drop": [Vector3(0.02, 0.97, -0.22), Vector3(0.0, -0.22, -0.97), Vector3(-0.18, 0.28, -0.10), 0.0],
+	"down": [Vector3(-0.04, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.19, -0.06, -0.10), -0.1],
 }
 
 var ch: Chopping
@@ -929,7 +930,7 @@ func _tick_swing(dt: float) -> void:
 	var cock := _pose("over" if _swing.over else "cock")
 	var hit := _pose("down" if _swing.over else "hit")
 	var up: float = _swing.up
-	var land := up + (0.21 if _swing.peak else 0.24)   # long enough to see the arms go round
+	var land := up + (0.24 if _swing.peak else 0.27)   # long enough to see the arms go round
 	var P: Dictionary
 	if t < up:
 		P = _blend(_swing.from, cock, Chopping._smooth(t / up))

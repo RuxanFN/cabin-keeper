@@ -9,8 +9,9 @@ extends Node
 const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your hands show under what you hold
 const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade, not the back of its head
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
-const LEFT_UP := 0.085   ## m up the axe's handle from the right mitten to the left one
+const HANDS_APART := 0.13   ## m between the mittens on the axe's handle in a two-handed swing: the left holds its end, the right slides up
 const SHOULDER_MID := Vector3(0, -0.34, 0.08)    ## between the shoulders, for the jointed arms (_grip_arm)
+const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const SHOULDER_OUT := 0.2                        ## and how far out each one is
 const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down and a little out
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
@@ -1021,21 +1022,22 @@ func _follow_grip() -> void:
 		return
 	var turn := Basis(Vector3.UP, -float(axe_pose.get("turn", 0.0)))
 	var at: Vector3 = _grip.at
-	_grip_arm(_grip.arm, _grip.joints, at, turn, false, _grip.wrist, _grip.prev, 0.0)
+	var k: float = axe_pose.get("left", 0.0)   # the left mitten comes onto the handle and the right one slides up it
+	var lean := Vector3(axe_pose.x, axe_pose.y, axe_pose.z) * LEAN * k if k > 0.0 else Vector3.ZERO
+	_grip_arm(_grip.arm, _grip.joints, at + (_grip.to_head as Vector3).normalized() * HANDS_APART * k, turn, lean, false, _grip.wrist, _grip.prev, 0.0)
 	var second: Node3D = _grip.get("arm2")
 	if second == null:
 		return
-	var k: float = axe_pose.get("left", 0.0)   # the left mitten comes up onto the handle above the right one
 	second.visible = k > 0.02
 	if second.visible:
-		_grip_arm(second, _grip.joints2, at + (_grip.to_head as Vector3).normalized() * LEFT_UP, turn, true, _grip.wrist, _grip.prev2, (1.0 - k) * 0.35)
+		_grip_arm(second, _grip.joints2, at, turn, lean, true, _grip.wrist, _grip.prev2, (1.0 - k) * 0.35)
 
 
 ## One arm on the handle at `at` (`_grip.host`'s space), `away` m short of it toward the shoulder (a hand on its way there).
-func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, left: bool, wrist: float, prev: Dictionary, away: float) -> void:
+func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vector3, left: bool, wrist: float, prev: Dictionary, away: float) -> void:
 	var host: Node3D = _grip.host
 	var m := Vector3(-1.0 if left else 1.0, 1, 1)
-	var sh := _look * (SHOULDER_MID + turn * (Vector3(SHOULDER_OUT, 0, 0) * m))
+	var sh := _look * (SHOULDER_MID + lean + turn * (Vector3(SHOULDER_OUT, 0, 0) * m))
 	var pole := _look * (turn * (ELBOW_POLE * m))
 	var inv := host.global_transform.affine_inverse()
 	var hand := host.global_transform * at

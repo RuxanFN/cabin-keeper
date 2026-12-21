@@ -97,6 +97,13 @@ func _swing_only(i: int, T: Dictionary, out: Vector3, cut: Vector3) -> void:
 		f._swing.t = k / 30.0
 		await get_tree().process_frame
 		await _snap("x_%03d" % k)
+	f._swing = {"t": 0.0, "i": f._swing.get("i", 0), "hit": true, "over": true, "aim": [], "peak": false, "from": f._pose("rest"), "up": 0.26}   # the blow for a pine on the ground, for its arms only
+	for k in 28:
+		if f._swing.is_empty():
+			break
+		f._swing.t = k / 30.0
+		await get_tree().process_frame
+		await _snap("y_%03d" % k)
 	Engine.time_scale = 1.0
 	while f.busy():
 		await get_tree().process_frame
