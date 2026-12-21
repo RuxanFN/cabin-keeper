@@ -47,6 +47,7 @@ func _guest(gs: Guests, seat: int, carry) -> Guest:
 ## The snowman never takes the cot, even seated on it: he hops out of the front door, shuts it, and sleeps standing in the yard.
 func _snowman(gs: Guests) -> String:
 	gs.clear_guests()
+	gs.inn.get_node("Fire").set_door(false)   # earlier guests left it open; he shuts only a door he opened
 	var g := _guest(gs, 1, null)
 	g.data.look.costume = "snowman"
 	var seat: Dictionary = gs.seat(1)
@@ -206,8 +207,5 @@ func _run(gs: Guests, player: Node3D) -> String:
 		return "settle gave %s, coins %d -> %d, ratings %d" % [r, coins, GameState.g.coins, GameState.g.ratings]
 	if a.stars < 3.0 or b.stars >= a.stars or not GameState.g.journal.has(a.data.key):
 		return "ratings: a %.1f (served well), b %.1f (allergic), journal %s" % [a.stars, b.stars, GameState.g.journal.keys()]
-	var why := await _snowman(gs)
-	if why != "":
-		return why
 	print("guests check ok: tips %d, stars %.1f and %.1f" % [r.earned, a.stars, b.stars])
-	return ""
+	return await _snowman(gs)
