@@ -300,7 +300,7 @@ func _process(dt: float) -> void:
 		end()
 		return
 	if cur != null and shown < cur.text.length():
-		shown = minf(cur.text.length(), shown + dt * (CPS_YOU if cur.who == "you" else CPS_THEM))
+		shown = TalkType.step(cur.text, shown, dt, CPS_YOU if cur.who == "you" else CPS_THEM)
 	_line.text = "" if cur == null else (cur.text if opts != null else cur.text.substr(0, int(shown)))
 	_more.modulate.a = 1.0 if opts == null and cur != null and shown >= cur.text.length() else 0.0   # CSS visibility: keeps its room
 	if ease > 0.0 and g != null:   # the view eases round to their face for the first moment

@@ -61,7 +61,7 @@ func _ready() -> void:
 func speak(text: String) -> void:
 	speech_text = text
 	speech_shown = 0.0
-	speech_until = guest.mgr.now + maxf(3.4, text.length() / SAY_CPS + 2.2)
+	speech_until = guest.mgr.now + maxf(3.4, TalkType.secs(text, SAY_CPS) + 2.2)
 
 
 func hide_all() -> void:
@@ -96,7 +96,7 @@ func _process(dt: float) -> void:
 	global_position = guest.head.global_position + Vector3(0, 0.6 * guest.scale.y + (0.0 if speaking else sin(now * 2.2 + guest.seat) * 0.025), 0)
 	var sig := ""
 	if speaking:
-		speech_shown = minf(speech_text.length(), speech_shown + dt * SAY_CPS)
+		speech_shown = TalkType.step(speech_text, speech_shown, dt, SAY_CPS, global_position)
 		guest.speech.shown = speech_shown
 		sig = "s%d%s%s" % [int(speech_shown), speech_text, "a" if guest.arguing else ""]
 	else:

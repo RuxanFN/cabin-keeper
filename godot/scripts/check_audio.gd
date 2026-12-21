@@ -49,9 +49,27 @@ func run(host: Node, _player: Node3D) -> String:
 		Sfx.play("step_out", null, 0.0)
 		if Sfx._last_pick["step_out"] == was:
 			return "audio: the same snow step played twice running"
-	Sfx.voice(300.0)
-	if not Sfx.played.has("blip"):
-		return "audio: voice blip missing"
+	# talk (TalkType): it taps, it rests at a full stop, less at a comma, not at all in "Mr. Flurry", and long frames lose no time
+	Sfx.played.clear()
+	var said := "Mr. Flurry, good evening. Come in!"
+	var shown := 0.0
+	var t := 0.0
+	var at_comma := 0.0
+	var at_stop := 0.0
+	while shown < said.length() and t < 10.0:
+		var i := int(shown)
+		shown = TalkType.step(said, shown, 0.01, 38.0)
+		t += 0.01
+		if i == 11:
+			at_comma += 0.01
+		elif i == 25:
+			at_stop += 0.01
+	if absf(t - TalkType.secs(said, 38.0)) > 0.03 or TalkType.step(said, 0.0, 10.0, 38.0) != said.length():
+		return "audio: a line took %.2f s to type, not %.2f" % [t, TalkType.secs(said, 38.0)]
+	if at_comma < 0.15 or at_stop < at_comma + 0.15 or TalkType.rest(said, 3) != 0.0:
+		return "audio: talk rests %.2f s at a comma, %.2f at a full stop, %.2f after Mr." % [at_comma, at_stop, TalkType.rest(said, 3)]
+	if int(Sfx.played.get("talk", 0)) < 8:
+		return "audio: %d typewriter taps in a line" % int(Sfx.played.get("talk", 0))
 	# the record player: each press puts on the next track (1.0 nextRecord), round all three and back
 	var seen := []
 	for i in 4:
