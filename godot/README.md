@@ -30,6 +30,7 @@ to land back in the keeper). `check_cheats.gd` covers them in `--check`.
   sleeve), leather mitts, navy scarf, charcoal earflap hat, short dark hair. In play too: body, bench, car and the sleeves.
 - The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
   (serves intro.js and saves what a browser page renders; open the URL it prints). Re-run it only if 1.0's opening changes.
+- Your own menu song: put a `menu_song.wav` in the game's user folder (`user://`) and the title loops it instead. It stays on that computer.
 - Music and the fire crackle are copied by `sync_assets.mjs` (gitignored); the menu track is `lofi-winter.mp3` and the opening plays
   `winter-morning.mp3` for now (1.0 synthesises both pieces in code, the audio pass can bake them).
 
