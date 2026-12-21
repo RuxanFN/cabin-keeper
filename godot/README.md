@@ -506,7 +506,7 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
   pick-up and introduce to a stub guest, the hold bar, a kitten petted and named.
 - **Dev:** `godot --path godot -- --inn --cat-shots <existing dir>` poses her for close-ups (`screenshots/cat_*.png`).
   `-- --inn --cat-motion <existing dir>` plays each animation (walk, trot, gallop, hop, wake, groom, knead, stalk, yawn, loaf, sleep, and a
-  kitten's walk, sit, sleep, groom) with her brain paused and saves side and back three-quarter frame strips (`motion_<clip>_<view>_<n>.png`; a gait's frames span one stride). It is a
+  kitten's walk, sit, sleep, groom) with her brain paused and saves side, front and rear three-quarter frame strips (`motion_<clip>_<view>_<n>.png`). Gaits span one stride and longer actions run for their full duration. It is a
   scratch run (never writes the real save). `--cat-shots` includes her on the bed (`cat_bed*.png`) and the cat bed (`cat_catbed*.png`).
 
 ## Visitors outside (port PR 14)

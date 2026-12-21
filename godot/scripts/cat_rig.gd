@@ -9,11 +9,11 @@ extends RefCounted
 ## tb/tz/tc tail pitch (base / middle / tip, - is up) · ty tail curl to the side
 const POSES := {
 	"stand": {"y": .27, "rz": 0.0, "hz": .08, "hy": 0.0, "fl": 0.0, "bl": 0.0, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": -.95, "tz": .12, "tc": -.38, "ty": 0.0, "eyes": 0.0},
-	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": 1.25, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "eyes": 0.0},
-	"loaf": {"y": .14, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": .35, "bl": .26, "legS": .3, "hdx": -.005, "hdy": -.012, "hdz": 0.0, "tb": 1.0, "tz": -.2, "tc": -.12, "ty": .42, "eyes": 0.0},
-	"sleep": {"y": .12, "rz": 0.0, "hz": -.42, "hy": .35, "fl": .35, "bl": .26, "legS": .3, "hdx": -.012, "hdy": -.028, "hdz": .018, "tb": .58, "tz": -.12, "tc": -.05, "ty": .42, "eyes": 1.0},
-	"crouch": {"y": .17, "rz": -.06, "hz": .16, "hy": 0.0, "fl": .55, "bl": -.45, "legS": .62, "hdx": .005, "hdy": -.01, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "eyes": 0.0},
-	"stretch": {"y": .2, "rz": -.42, "hz": .4, "hy": 0.0, "fl": 1.2, "bl": -.15, "legS": .85, "hdx": 0.0, "hdy": -.01, "hdz": 0.0, "tb": -1.15, "tz": .1, "tc": -.2, "ty": 0.0, "eyes": 0.0},
+	"sit": {"y": .21, "rz": .5, "hz": -.4, "hy": 0.0, "fl": -.5, "bl": .80, "legS": 1.0, "hdx": 0.0, "hdy": 0.0, "hdz": 0.0, "tb": .62, "tz": -.21, "tc": -.16, "ty": .42, "eyes": 0.0},
+	"loaf": {"y": .14, "rz": 0.0, "hz": -.02, "hy": 0.0, "fl": -.22, "bl": .98, "legS": .40, "hdx": -.005, "hdy": -.012, "hdz": 0.0, "tb": 1.12, "tz": -.15, "tc": -.12, "ty": .31, "eyes": 0.0},
+	"sleep": {"y": .14, "rz": 0.0, "hz": -.74, "hy": .56, "fl": -.22, "bl": .98, "legS": .40, "hdx": .003, "hdy": -.049, "hdz": .018, "tb": 1.28, "tz": -.11, "tc": -.12, "ty": .31, "eyes": 1.0},
+	"crouch": {"y": .17, "rz": -.06, "hz": .16, "hy": 0.0, "fl": -.12, "bl": -.45, "legS": .62, "hdx": .005, "hdy": -.01, "hdz": 0.0, "tb": .32, "tz": .02, "tc": -.12, "ty": 0.0, "eyes": 0.0},
+	"stretch": {"y": .2, "rz": -.23, "hz": .28, "hy": 0.0, "fl": 1.48, "bl": -.15, "legS": .85, "hdx": 0.0, "hdy": -.01, "hdz": 0.0, "tb": -1.15, "tz": .1, "tc": -.2, "ty": 0.0, "eyes": 0.0},
 }
 
 var root: Node3D
@@ -29,6 +29,8 @@ var lows: Array = []         ## per leg: the elbow (front) / hock (back) node, L
 var seg_a: Array = []        ## per leg: hip to that joint, metres
 var leg_y: Array = []
 var leg_len: Array = []      ## hip to paw, metres
+var upper_points: Array[PackedVector3Array] = []
+var paw_points: Array[PackedVector3Array] = []
 var gait_w := 0.0            ## how much of the gait is in the legs (eases in and out as she starts and stops)
 var body_h := .27            ## Body's rest height; the POSES heights are 1.0's, for its .27
 var leg_k := 1.0             ## how far this model's body drops per 1.0 metre of pose drop (its leg length over 1.0's)
@@ -99,6 +101,8 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 		leg_len.append(-(n.call(nm + "Foot") as Node3D).position.y)
 		lows.append(n.call(nm + "Low"))
 		seg_a.append(-(lows[-1] as Node3D).position.y)
+	if model == "res://assets/models/cat_tripo.glb":
+		cache_paws()
 	for i in 7:
 		tail.append(n.call("Tail%d" % i))
 		tail_r.append(Vector2.ZERO)
@@ -117,6 +121,51 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 		var big: bool = m.name == "CatTorso" or m.name.begins_with("Leg")
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if big else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rng.randomize()
+
+
+## Cache the rigid vertices of each leg segment. A planted ankle
+## alone is not enough: as the leg swings, the toe can still cut into the rug.
+func cache_paws() -> void:
+	var arrays := torso.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var skin := torso.skin
+	var slots := {}
+	for j in skin.get_bind_count():
+		var bone := skel.find_bone(skin.get_bind_name(j))
+		for i in 4:
+			if bone == skin_bones[15 + i][0]:
+				slots[j] = i
+			elif bone == skin_bones[4 + i][0]:
+				slots[j] = i + 4
+	for i in 4:
+		paw_points.append(PackedVector3Array())
+		upper_points.append(PackedVector3Array())
+	for v in points.size():
+		var bind := indices[4 * v]
+		if slots.has(bind) and weights[4 * v] > .99:
+			var pt := skin.get_bind_pose(bind) * points[v]
+			var slot: int = slots[bind]
+			if slot < 4:
+				paw_points[slot].append(pt)
+			else:
+				upper_points[slot - 4].append(pt)
+
+
+func paw_height(i: int) -> float:
+	var t: Transform3D = body.transform * legs[i].transform * lows[i].transform
+	var axis := t.basis.transposed() * Vector3.UP
+	var y := 0.0
+	for pt in paw_points[i]:
+		y = minf(y, axis.dot(pt))
+	var foot := t.origin.y + y
+	t = body.transform * legs[i].transform
+	axis = t.basis.transposed() * Vector3.UP
+	y = 0.0
+	for pt in upper_points[i]:
+		y = minf(y, axis.dot(pt))
+	return minf(foot, t.origin.y + y)
 
 
 ## A 1.0 pose height (for a body at .27) on this model's legs.
@@ -247,6 +296,10 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		pose_name = "crouch"
 	if act == "knead":
 		pose_name = "crouch" if a_t < 2.3 else "stand"
+	# Blend into, between and out of gestures instead of switching in a single frame.
+	var gesture := smoothstep(0.0, .22, a_t) * smoothstep(0.0, .22, c.act_d - a_t)
+	var wash := smoothstep(.49, .61, a_k)
+	var knead := smoothstep(0.0, .2, a_t) * (1.0 - smoothstep(2.05, 2.3, a_t))
 	var target: Dictionary = POSES[pose_name]
 	var k := 1.0 - exp(-dt * (3.0 if act == "wake" else 6.0))
 	for key in target:
@@ -262,13 +315,16 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	var ga: float = g[2]
 	var amp := stride_amp(sp, g[1])
 	# a soft dip at each footfall when walking, one big bound a stride when galloping
+	land_k *= 1.0 - smoothstep(.68, 1.0, land_k)
 	var by: float = pose_y(p.y) + lerpf_(-.005 * cos(TAU * 2.0 * u), .024 * maxf(0.0, sin(TAU * (u - .3))), ga) * gait_w - land_k * .045
 	if act == "stalk":
 		by += sin(t * 15.0) * .006
 	body.position.y = by
 	body.position.z = sin(TAU * u) * .005 * (1.0 - ga) * gait_w   # the body sways over each planted side in turn
 	var gait_rz := lerpf_(.012 * sin(TAU * 2.0 * u), .11 * sin(TAU * (u - .15)), ga) * gait_w
-	var hop_rz := lerpf_(.3, -.2, smoothstep(.05, .9, hop_k)) if hop_k >= 0.0 else 0.0
+	# Keep the takeoff and landing frames continuous with the grounded poses.
+	var airborne := smoothstep(0.0, .24, hop_k) * (1.0 - smoothstep(.75, 1.0, hop_k))
+	var hop_rz := airborne * lerpf_(.3, -.2, smoothstep(.05, .9, hop_k))
 	var rz: float = p.rz + gait_rz + hop_rz
 	var rx := sin(TAU * u) * .03 * (1.0 - ga) * gait_w   # weight rolls onto each side in turn
 	if act == "stalk":
@@ -283,22 +339,36 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		var gl := gait_leg(i, p.fl if front else p.bl, p.legS * (1.0 - land_k * .045 / leg_len[i]), lc)
 		var rot: float = gl.x
 		var ls: float = gl.y
+		# Fold the hind paws forward alongside the belly instead of doubling
+		# the hocks back on themselves when she settles into a loaf.
+		if not front:
+			ls = lerpf(ls, .75, 1.0 - smoothstep(.4, .62, float(p.legS)))
 		if hop_k >= 0.0:   # push off with the back legs, front paws tucked; then reach forward to land, back legs tucked
 			var hk := smoothstep(.1, .85, hop_k)
-			rot += lerpf_(-.7, .55, hk) if front else lerpf_(-.95, .45, hk)
-			ls *= lerpf_(.72, 1.0, hk) if front else lerpf_(1.05, .78, hk)
+			rot += airborne * (lerpf_(-.7, .55, hk) if front else lerpf_(-.95, .45, hk))
+			ls *= lerpf(1.0, lerpf_(.72, 1.0, hk) if front else lerpf_(1.05, .78, hk), airborne)
 		if act == "knead" and front and a_t < 2.3:
-			var kk := maxf(0.0, sin(t * 7.0 + i * PI))
+			var kk := knead * maxf(0.0, sin(t * 7.0 + i * PI))
 			rot += kk * .35
 			ly += kk * .03
 		if act == "groom" and i == 0:
-			rot += 1.85 if a_k < .55 else 1.55 + sin(t * 9.0) * .3
-			ls = .72
-			ly += .03
+			rot += gesture * lerpf(1.85, 1.55 + sin(t * 9.0) * .3, wash)
+			ls = lerpf(ls, .72, gesture)
+			ly += .03 * gesture
 		if sleeping and front and dream > 0.0:
 			rot += sin(t * 22.0 + i) * .12 * dream
 		set_leg(i, rot, ls)
 		legs[i].position.y = ly
+		if not paw_points.is_empty() and airborne < 1.0:
+			var clearance := paw_height(i)
+			var adjust := clampf(-clearance, -.05, .08)
+			if adjust < 0.0:
+				adjust *= 1.0 - gait_w
+				if i == 0 and act == "groom":
+					adjust *= 1.0 - gesture
+				elif front and act == "knead":
+					adjust *= 1.0 - knead
+			legs[i].position.y += adjust * (1.0 - airborne) / body.basis.y.y
 	# where she looks
 	var lyaw := 0.0
 	var lpit := 0.0
@@ -324,16 +394,13 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		hx = sin(t * 2.5) * .18
 	if act == "groom":
 		var side := signf(legs[0].position.z)
-		if a_k < .55:
-			hz += -.32 + sin(t * 11.0) * .07
-			hy += .28 * side
-		else:
-			hx = .35 * side + sin(t * 9.0) * .1
-			hz += -.15
+		hz += gesture * lerpf(-.32 + sin(t * 11.0) * .07, -.15, wash)
+		hy += gesture * .28 * side * (1.0 - wash)
+		hx = gesture * wash * (.35 * side + sin(t * 9.0) * .1)
 	if act == "yawn" or (act == "wake" and a_t > 1.6):
 		hz += sin(minf(1.0, a_k if act == "yawn" else (a_t - 1.6) / 1.4) * PI) * .45
 	if act == "sniff" or (act == "knead" and a_t < 2.3):
-		hz += -.35 + sin(t * 13.0) * .03
+		hz += (-.35 + sin(t * 13.0) * .03) * (knead if act == "knead" else gesture)
 	if act == "stalk":
 		hz += -.08
 	if act == "huff":
@@ -385,7 +452,6 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			dream = 1.0
 	dream = maxf(0.0, dream - dt * .7)
 	var breath := 1.0 + sin(t * (1.6 if sleeping else (4.0 if act == "stalk" else 2.6))) * (.035 if sleeping else .02)
-	sync_skin(breath)
 	# tail: carried high when she walks, wrapped round her paws when she sits, and it wags with her mood
 	var wa: float
 	var wf: float
@@ -428,7 +494,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		var a: float = wag_a * ((f * f * 1.6) if tip_only else (.25 + .75 * f))
 		var ry: float = p.ty * (1.0 if i else .6) + sin(wag_ph - i * .6) * a
 		# one smooth curve from the middle's bend to the tip's curl, and a lazy ripple down it as she walks
-		var rzt: float = (p.tb + (.25 if hop_k >= 0.0 else 0.0)) if i == 0 else lerpf_(p.tz, p.tc, pow((i - 1) / 5.0, 1.5))
+		var rzt: float = (p.tb + (.25 * airborne)) if i == 0 else lerpf_(p.tz, p.tc, pow((i - 1) / 5.0, 1.5))
 		rzt += sin(TAU * 2.0 * u - i * .7) * .04 * f * gait_w
 		if i == 0:
 			rzt += .55 * ga * gait_w   # streams out behind her in a gallop
@@ -436,6 +502,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			ry = (-.25 if i else -1.05) + sin(wag_ph - i * .6) * a * .12
 			rzt = lerpf_(-.15, .06, pow((i - 1) / 5.0, 1.5)) if i else .65
 		set_tail(i, ry, rzt, dt)
+	sync_skin(breath)
 
 
 ## A kitten: the same model at .48 with a short, simple pose (1.0 updateKittens). `walking`, `asleep`, `groom` from its brain;
