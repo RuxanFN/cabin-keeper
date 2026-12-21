@@ -494,13 +494,13 @@ class Say extends Label3D:
 			return
 		_line = lines.pop_front()
 		_shown = 0.0
-		_left = maxf(3.4, _line.length() / CPS + 2.2)
+		_left = maxf(3.4, TalkType.secs(_line, CPS) + 2.2)
 		visible = true
 
 	func tick(dt: float) -> void:
 		if _line == "":
 			return
-		_shown = minf(_line.length(), _shown + dt * CPS)
+		_shown = TalkType.step(_line, _shown, dt, CPS, global_position)
 		text = _line.substr(0, int(_shown))
 		_left -= dt
 		if _left <= 0.0:

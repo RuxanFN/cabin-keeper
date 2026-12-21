@@ -237,6 +237,8 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   - The swing (Christian, 2026-12-20: "the arms don't swing, they bend the axe"): the first-person arms on the axe have joints now. `fp_arm.gd` (`FpArm`) weights the straight arm model to a wrist and an elbow; `Hands._grip_arm` keeps the hand on the handle, finds the elbow (`ELBOW_POLE`) and runs the upper arm to its own shoulder. `Felling.SWING` gives each key pose the hands' shift and the shoulders' turn; `_arc` takes the hands round through `pull`, the head trailing. The motion follows Christian's reference (youtube.com/watch?v=XWY5rHClaPw): the hands go up to the right edge and sweep the whole view, the head trailing; the left hand holds the handle's end and the right slides up it (`HANDS_APART`), and the shoulders go along (`LEAN`). Nothing twists (Christian): each blow turns in one flat plane, and in the level swing both hands sit fixed on the handle with straight wrists (`FORE_L`, `FORE_R`), so only elbows and shoulders bend. `--fell-shots <dir> --swing-only` saves the swing at 30 pictures a second, then the stump.
   - Cut wood has no glow of its own in `trunk_cut.gdshader`: it takes the scene's light like the bark (it shone at night).
   - Check: `check_felling.gd` (from `check_fire.gd`). Pictures: `-- --inn --fell-shots <dir> [--pine i] [--hour h]`; frame times: add `--no-snap`.
+- Talk (`talk_type.gd`, `TalkType`): one faint typewriter for everybody (`talk_*`, `tools/bake_talk_sfx.py`) as the words type out, with a rest of 0.45 s
+  after a sentence and 0.2 s after a comma. The conversation page, the guests' bubbles and `Visitors.Say` all type through `TalkType.step`; use it for any new talk.
 - `porch_snow.gd` (`PorchSnow`, child of the inn): 1.0's `SNOWCELLS`: thirteen lumpy heightfield cells over the porch and path, a level per vertex, falling at the 1.0 rate (blizzard x2.6), `carve()` for one shovelful, hold left click with the shovel and look down to dig (`SCOOP_PACE` 1.75), per-area progress callouts, ALL CLEAR pays once (5 coins, then 2), `G.snow` is saved with every save and a new night starts from it unless it blizzards. Not yet: the snow shader and powder grain, footprints, the yard's drift heaps, the door drift, the notebook progress bar, sounds, quest events.
 - Checks: `check_fire.gd` (fire dies with no wood, the hearth prompt, pile to block to a perfect and a missed swing, chopped wood feeds the fire, an open door cools the cabin, a felled pine drops three logs) and `check_snow.gd` (levels, fall, a bite, the keeper's own scoop, ALL CLEAR once, `G.snow` round trip, a blizzard). Both are called from `main.gd`'s chain after the player check. Screenshots: `screenshots/port5_*.png` (`-- --inn --shots <dir>`).
 ## Guests: arrive, sit, needs, leave (port PR 6)
@@ -346,6 +348,13 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   or in front of or behind it (`depth`), so the elf's curled shoe tips, the knight's cape, the mailman's satchel and the
   hockey stick no longer swing (and spike) with the arms. Elf, knight, mailman, hockey and hiker (`splay` -0.3, his arms
   hung out at 45 degrees) were rebuilt with it; the others were fine and keep their glbs.
+- **Underarms, laps and the snowman's bed (2026-12-21):** `TripoSkin._arm_only` gives the arm only the cloth up in the armpit
+  (lower down it dragged the body's side along as a web), `_soften` averages the arm's share along the cloth round each shoulder,
+  and a forearm keeps a flared cuff. Santa, the elf, the chef and the knight have their elbow joint above the cuff (`elbow` in
+  `models.tsv`). Seated, an elbow resting against the body's side is not counted as sunk in (`TripoSkin.sink`), and a short arm's hand
+  rests higher on the belly instead of locking straight (`Guest.clear_hands`). `godot --path godot res://tools/tripo_underarm.tscn --
+  --people-shots <dir> [key ...]` photographs it and prints the smeared cloth in cm2. The snowman goes out of the front door to sleep
+  beside the yard snowman (`Guest._to_snow`, `outside`); pictures: `GS_SNOW=1` with `--guest-shots`.
 - **Pose sheets:** `godot --path godot res://tools/tripo_poses.tscn -- <dir> [key,...]` poses each model with Guest's own code
   (stand, walk, sit, eat, knock, climb, lie) beside a people.gltf guest, front and side (`pose_<key>.png`), then `lineup.png`
   and `lineup_ortho.png` (everyone side by side, for sizes). `godot_console --headless --path godot -s tools/tripo_measure.gd`

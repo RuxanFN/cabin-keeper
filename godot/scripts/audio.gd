@@ -301,10 +301,6 @@ func land(at: Vector3) -> void:
 	play("land_out" if Fire.outside_at(q.x, q.z) else "land_in")
 
 
-func voice(base := 440.0) -> void:   ## 1.0 SFX.voice(base): a talking blip on the Voice bus at the speaker's pitch
-	play("blip", null, 1.0, clampf(base / 440.0 * randf_range(0.82, 1.18), 0.4, 2.5), "Voice")
-
-
 ## The wall clock: 1.0 clockStrike, a G note and its octave, once a second and a bit, `count` times.
 ## Not heard in 2.0 (Christian, 2026-12-05): the bare sine G, repeated every hour and every ~40 s through the fast
 ## afternoon, read as a lone creepy note. `GameState.hour_struck` still fires for everything else that listens.

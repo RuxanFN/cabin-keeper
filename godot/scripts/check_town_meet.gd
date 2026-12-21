@@ -115,7 +115,11 @@ static func _run(life: TownLife, player: Node3D):
 		hour += 1.0 / hz / NightClock.DAY_HOUR   # the afternoon's pace, as TownLife.walk_hours counts it
 		NightClock.hold = hour
 		await tree.physics_frame
-		if life.meets.with("bram") == "pip":
+		if life.bodies.get("bram") != bram:   # TownLife freed and rebuilt him out of sight: follow the new body
+			bram = life.bodies.get("bram")
+			from = bram.global_position if bram else Vector3.ZERO
+		pip = life.bodies.get("pip")
+		if bram and pip and life.meets.with("bram") == "pip":
 			if stopped == 0:
 				from = bram.global_position
 				for g in [bram, pip]:   # off the asphalt and its crossings, by the road test the meetings use (walks stand at different heights)
