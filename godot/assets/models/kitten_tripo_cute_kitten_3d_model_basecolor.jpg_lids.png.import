@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqdjfqquw4a4n"
-path="res://.godot/imported/kitten_tripo_cute_kitten_3d_model_basecolor_4.png-52cda69050d5304c4e202fa7f2660728.ctex"
+uid="uid://mwmonw8fdsvn"
+path="res://.godot/imported/kitten_tripo_cute_kitten_3d_model_basecolor.jpg_lids.png-04cae5263a280dd159c1ab7842ccb91a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "024dbf9323c0c9737a330b139809774a"
+"md5": "7d964a4513fd904867194a5675ebd7c6"
 }
 
 [deps]
 
-source_file="res://assets/models/kitten_tripo_cute_kitten_3d_model_basecolor_4.png"
-dest_files=["res://.godot/imported/kitten_tripo_cute_kitten_3d_model_basecolor_4.png-52cda69050d5304c4e202fa7f2660728.ctex"]
+source_file="res://assets/models/kitten_tripo_cute_kitten_3d_model_basecolor.jpg_lids.png"
+dest_files=["res://.godot/imported/kitten_tripo_cute_kitten_3d_model_basecolor.jpg_lids.png-04cae5263a280dd159c1ab7842ccb91a.ctex"]
 
 [params]
 

@@ -571,7 +571,7 @@ func _hold_shovel() -> void:
 	var n: Dictionary = GameState.n
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or GameState.ui_open or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
-	if not GameState.g.get("hasShovel", false) or n.get("crate"):
+	if not GameState.g.get("hasShovel", false) or n.get("crate") or Hands.cat_in_arms():
 		return
 	if snow_under_aim() == null:
 		return
