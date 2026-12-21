@@ -217,21 +217,23 @@ func _process(dt: float) -> void:
 		stop = "full"
 	if stop == "":
 		var l := minf(FLOW * dt, room)
-		if ceili((_pumped + l) / PER_COIN - 0.0001) > _paid:   # the next 2 L starts: one more coin
-			if int(GameState.g.get("coins", 0)) < 1:
-				stop = "broke"
-			else:
-				GameState.g["coins"] = int(GameState.g.coins) - 1
-				_paid += 1
-		if stop == "":
-			var before := _pumped
-			_pumped += l
-			GameState.g["carFuel"] = minf(1.0, _fuel() + l / TANK_L)
-			if int(_pumped) > int(before):
-				Sfx.play("tick", _out(_key), 0.5)
-			if int(_pumped / GALLON) > int(before / GALLON):
-				Sfx.play("ding", _out(_key), 0.45)
-			_show(_key, _pumped, _paid)
+		var due := ceili((_pumped + l) / PER_COIN - 0.0001) - _paid   # coins for each 2 L started: a slow frame can start several
+		var have := int(GameState.g.get("coins", 0))
+		if due > have:   # only what the last coins buy
+			stop = "broke"
+			due = have
+			l = (_paid + due) * PER_COIN - _pumped
+		if due > 0:
+			GameState.g["coins"] = have - due
+			_paid += due
+		var before := _pumped
+		_pumped += l
+		GameState.g["carFuel"] = minf(1.0, _fuel() + l / TANK_L)
+		if int(_pumped) > int(before):
+			Sfx.play("tick", _out(_key), 0.5)
+		if int(_pumped / GALLON) > int(before / GALLON):
+			Sfx.play("ding", _out(_key), 0.45)
+		_show(_key, _pumped, _paid)
 	if stop != "":
 		_finish(stop)
 
@@ -361,6 +363,7 @@ func check(car: Node3D, player: Node3D) -> String:
 		return "holding E on pump A did not start filling"
 	var nz := $Model.find_child("NoColNozzleA", true, false) as Node3D
 	var gap := nz.global_position.distance_to(car.to_global(FILLER))
+	_process(0.6)   # one slow frame: 2.4 L at once is two coins
 	await get_tree().create_timer(1.5).timeout   # real seconds: headless frames run fast
 	Input.action_release("interact")
 	await get_tree().process_frame
