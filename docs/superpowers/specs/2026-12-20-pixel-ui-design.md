@@ -36,8 +36,8 @@ need redrawing for every size; smooth `StyleBoxFlat` boxes cannot look like the 
 
 - **Colours:** the logo's, from `SignBtn` (outline `#2E1E1A`, wood, snow, cream, gold, holly), plus paper `#FAECD0`, paper
   line `#E8D0A8`, ink `#4A2E24` and soft ink `#704A34`.
-- **Pixel size:** 2 screen pixels at 720p and Steam Deck, 3 at 1080p, 4 at 1440p, 6 at 4K (window height / 360, rounded down,
-  at least 2). Today the HUD is the same few pixels on every screen, so it is tiny at 1440p and above; this fixes that.
+- **Pixel size:** 2 screen pixels up to 1080p and on Steam Deck, 3 at 1440p, 4 at 4K (window height / 480, rounded down,
+  at least 2; it was height / 360 until Kevin found it too big, 2026-12-21). Today the HUD is the same few pixels on every screen, so it is tiny at 1440p and above; this fixes that.
 - **Text:** Silkscreen, only at whole multiples of its 8-pixel grid, for titles, names, buttons, keys and numbers.
   Nunito for sentences, in ink on paper and cream over the scene. Both grow with the pixel size.
 - **Buttons:** a plank with a lit top edge, dark lower edge and drop shadow. Main buttons carry snow. Selected: lighter wood

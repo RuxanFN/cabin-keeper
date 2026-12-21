@@ -92,9 +92,9 @@ static var _art := {}
 static var _fixed := {}   ## box_at's, kept whatever the window does
 
 
-## Screen pixels per art pixel: 2 at 720p and Steam Deck, 3 at 1080p, 4 at 1440p, 6 at 4K. Every menu fits in 640x360 art pixels.
+## Screen pixels per art pixel: 2 up to 1080p and on Steam Deck, 3 at 1440p, 4 at 4K. Every menu fits in 640x360 art pixels (720p).
 static func step_for(size: Vector2i) -> int:
-	return maxi(2, mini(size.x / 640, size.y / 360))
+	return maxi(2, mini(size.x / 850, size.y / 480))
 
 
 static func px() -> int:

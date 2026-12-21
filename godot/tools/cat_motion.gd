@@ -1,6 +1,7 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --cat-motion <existing dir>` plays each of Biscuit's animations (and a kitten's) with
-## her brain paused and saves a strip of frames per clip (`motion_<clip>_<view>_<n>.png`), side, rear and front three-quarter, then quits. Added by Cat._ready.
+## her brain paused and saves a strip of frames per clip (`motion_<clip>_<view>_<n>.png`), side, rear, front three-quarter and face, then quits. Added by Cat._ready.
+## Clip names after the directory play only those.
 ## For checking a new model in motion: joint gaps, clipping, legs through the floor.
 
 var dir := ""
@@ -18,6 +19,8 @@ const CLIPS := [
 	["groom", "sit", "groom", false, 0.0, false, ""],
 	["knead", "stand", "knead", false, 0.0, false, ""],
 	["stalk", "crouch", "stalk", false, 0.0, false, ""],
+	["sit", "sit", "", false, 0.0, false, ""],
+	["meow", "sit", "", false, 0.0, false, ""],
 	["yawn", "sit", "yawn", false, 0.0, false, ""],
 	["loaf", "loaf", "", false, 0.0, false, ""],
 	["sleep", "sleep", "", false, 0.0, false, ""],
@@ -71,7 +74,10 @@ func _ready() -> void:
 	inn.add_child(fill)
 	fill.position = cat.position + Vector3(.9, .25, -.55)
 	cam.make_current()
+	var only := OS.get_cmdline_user_args().slice(OS.get_cmdline_user_args().find("--cat-motion") + 2)
 	for c in CLIPS:
+		if not only.is_empty() and not only.has(c[0]):
+			continue
 		var kitten: bool = c[6] != ""
 		cat.visible = not kitten
 		kit_o.visible = kitten
@@ -102,6 +108,7 @@ func _ready() -> void:
 		for f in stride + 1:
 			t = f * dt
 			cat.act_t = t
+			cat.mouth_t = .6 - t if c[0] == "meow" else 0.0
 			if kitten:
 				kit.animate_kitten(kp, t * CatRig.stride_hz(.6), t, 0, c[6] == "walk", c[6] == "sleep", c[6] == "groom", 1.0, dt, .6)
 			else:
@@ -111,12 +118,18 @@ func _ready() -> void:
 					cat.position.y = sin(t / duration * PI) * .35
 			# Advance the rig at 60 Hz but only render the sampled frames.
 			if f == roundi(float(shot * stride) / (FRAMES - 1)) and shot < FRAMES:
-				for view in ["side", "back", "front"]:
+				for view in ["side", "back", "front", "face"]:
 					var tgt: Vector3 = inn.to_global(cat.position + Vector3(0, .25 * size, 0))
 					var off := Vector3(0, .25, 2.0) if view == "side" else Vector3(-1.3, .8, 1.3)
 					if view == "front":
 						off = Vector3(1.66, .48, 1.0)
+					if view == "face":   # her mouth, close up
+						var h: Transform3D = (kit if kitten else cat.rig).head.global_transform
+						tgt = h * Vector3(.12, .02, 0)
+						off = h.basis * Vector3(.72, .04, .3)
+						size = 1.0
 					cam.look_at_from_position(tgt + off * size, tgt)
+					size = .48 if kitten else 1.0
 					await RenderingServer.frame_post_draw
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_png(dir.path_join("motion_%s_%s_%d.png" % [c[0], view, shot]))

@@ -54,7 +54,27 @@ func _stand_by(offset: Vector3) -> void:
 	_player.global_position = _inn.to_global(Vector3(_cat.position.x, 0.05, _cat.position.z) + offset)
 
 
+## Shut, nothing of her mouth's inside shows; open, the jaw drops and the tongue comes out.
+func _mouth() -> String:
+	var rig := CatRig.new()
+	var why := ""
+	for step in [[0.0, 1.0, false], [1.0, 0.0, true], [.42, 1.0, true], [0.0, 0.0, false]]:
+		rig.pose_mouth(step[0], step[1])
+		if rig.teeth.any(func(m): return m.visible != step[2]):
+			why = "Biscuit's teeth are wrong with her mouth opened %s" % step[0]
+		var out := rig.tongue.get_blend_shape_value(0)
+		if rig.tongue.visible != step[2] or rig.pocket.visible != step[2] or (rig.jaw.rotation.z < 0.0) != step[2] or (rig.torso.get_blend_shape_value(0) > 0.0) != step[2]:
+			why = "Biscuit's mouth opened %s: tongue shown %s, jaw %s" % [step[0], rig.tongue.visible, rig.jaw.rotation.z]
+		elif not is_equal_approx(out, step[1] if step[2] else 0.0):
+			why = "Biscuit's tongue is %s out, not %s" % [out, step[1]]
+	rig.root.free()
+	return why
+
+
 func _run(host: Node) -> String:
+	var mouth := _mouth()
+	if mouth != "":
+		return mouth
 	await _frames(8)
 	if not (GameState.n.get("cat_pos") is Vector3) or GameState.n.cat_pos.distance_to(_cat.global_position) > 0.01:
 		return "n.cat_pos is %s, she is at %s" % [GameState.n.get("cat_pos"), _cat.global_position]
