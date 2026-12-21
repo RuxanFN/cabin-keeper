@@ -1046,6 +1046,8 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 	var under := _look * Vector3(0, -0.5, 0)   # a hand hangs under a handle that points the way its forearm does (the grip had no side to choose, and folded the wrist)
 	for _k in 2:   # the wrist sits back from the grip along the hand, and the hand turns with the forearm: twice settles it
 		var q := Quaternion(_grip_frame(_grip.to_head, inv.basis * ((elbow - hand).normalized() + under), wrist, prev))
+		if left:   # a mirrored hand's thumb points the other way: half a turn brings it back toward the head, and the back of the hand up
+			q *= Quaternion(Vector3.BACK, PI)
 		arm.basis = Basis(q) * Basis.from_scale(m * ARM_SCALE)
 		arm.position = inv * hand + q * ((_grip.off as Vector3) * m)
 		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
