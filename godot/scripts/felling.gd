@@ -38,8 +38,8 @@ const FIND_MODEL := preload("res://assets/models/yard_finds.glb")
 ## Each blow turns in one flat plane (every way the edge faces is that plane's normal x the handle), so the axe never rolls.
 const SWING := {
 	"cock": [Vector3(0.86, 0.24, 0.45), Vector3(0.432, 0.125, -0.893), Vector3(0.27, 0.19, 0.08), 0.8],
-	"pull": [Vector3(0.95, 0.266, -0.20), Vector3(-0.194, -0.05, -0.987), Vector3(0.0, 0.15, 0.0), 0.1],
-	"hit": [Vector3(0.20, 0.06, -0.98), Vector3(-0.944, -0.264, -0.209), Vector3(-0.28, 0.12, 0.04), -0.35],
+	"pull": [Vector3(0.955, 0.268, 0.10), Vector3(0.095, 0.031, -0.992), Vector3(-0.10, 0.15, -0.10), 0.1],
+	"hit": [Vector3(0.86, 0.24, -0.45), Vector3(-0.434, -0.119, -0.893), Vector3(-0.49, 0.10, -0.22), -0.35],   # both arms out straight
 	"over": [Vector3(0.0, 0.50, 0.86), Vector3(0.0, 0.86, -0.50), Vector3(-0.17, 0.36, 0.12), 0.1],
 	"drop": [Vector3(0.0, 0.97, -0.22), Vector3(0.0, -0.22, -0.97), Vector3(-0.18, 0.28, -0.10), 0.0],
 	"down": [Vector3(0.0, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.19, 0.0, 0.0), -0.1],

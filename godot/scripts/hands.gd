@@ -14,8 +14,8 @@ const SHOULDER_MID := Vector3(0, -0.34, 0.08)    ## between the shoulders, for t
 const WRIST_L := 0.8                             ## how far the left hand and its forearm, one straight piece, slant on the axe toward the elbow (0 square to the handle)
 ## The way each forearm runs from the axe in the level swing, in the axe's own space (x: square to the swing, down; y: up the
 ## handle; z: away from the edge). They keep to it, so no hand rolls on the handle and no wrist bends.
-const FORE_L := Vector3(1, -0.5, 0)
-const FORE_R := Vector3(0.88, -0.5, 0.42)
+const FORE_L := Vector3(0.4, -0.5, 0.8)
+const FORE_R := Vector3(0.4, -0.2, 0.9)
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const SHOULDER_OUT := 0.2                        ## and how far out each one is
 const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down and a little out
@@ -1068,4 +1068,6 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
 	# no wrist bends in a swing (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
 	elbow = elbow.lerp(arm.global_transform * Vector3(0, 0, FpArm.ELBOW), 1.0 if left else fix)
+	if fix > 0.0:   # hands far out: the elbows straighten all the way, whatever that asks of a shoulder nobody sees
+		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)), fix * smoothstep(0.0, 0.2, -float(axe_pose.z)))
 	joints.reach(elbow, sh)
