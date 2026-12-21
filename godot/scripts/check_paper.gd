@@ -7,11 +7,13 @@ extends Node
 const ART := ["star", "star_half", "slip", "letter", "row_lit", "note_card", "point_e", "point_se", "bubble", "bubble_tail", "bubble_cross", "bubble_tail_cross"]
 
 
-func run(host: Node, _player: Node3D, _inn: Node3D) -> String:
+func run(host: Node, _player: Node3D, inn: Node3D) -> String:
 	host.add_child(self)
 	var keep := {"text": GameState.settings.get("text", 0), "size": get_window().size, "mouse": Input.mouse_mode, "open": GameState.ui_open, "convo": GameState.n.get("convoOn", false)}
 	get_window().size = Vector2i(1280, 720)   # a headless run's window is 64x64
 	var fail := await _run(host)
+	if fail == "":
+		fail = await _pages(host, inn)
 	GameState.settings["text"] = keep.text
 	get_window().size = keep.size
 	PixelUi.refresh()
@@ -74,6 +76,71 @@ func _run(host: Node) -> String:
 	convo.free()
 	card.free()
 	return fail
+
+
+## The guide, the cheats and the decorate page (PR 3b): the page and every button on it whole on screen and on the grid,
+## at every text size; key caps stay glued to the punctuation round them.
+func _pages(host: Node, inn: Node3D) -> String:
+	var w := KbdLine.words("{W A S D} walk · ({J}).")
+	if w != PackedStringArray(["{W A S D}", "walk", "·", "({J})."]):
+		return "KbdLine cut a line with caps into %s" % [w]
+	var holder := Control.new()   # the guide hides its parent's other pages: give it one of its own
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	host.add_child(holder)
+	var guide := GuideScreen.new()
+	holder.add_child(guide)
+	var cheats := Cheats.new()
+	host.add_child(cheats)
+	var decor: DecorScreen = null
+	if inn and inn.has_node("Decor"):
+		decor = DecorScreen.new(inn)
+		host.add_child(decor)
+	var fail := ""
+	for t in [0, 1, 2]:
+		GameState.settings["text"] = t
+		PixelUi.refresh()
+		guide.open()
+		await _frames()
+		fail = _all_placed("the guide", guide, t)
+		guide.close()
+		if fail == "":
+			cheats._open()
+			await _frames()
+			fail = _all_placed("the cheats", cheats._panel, t)
+			cheats._close()
+		if fail == "" and decor:
+			if not decor.is_open:
+				decor.open(Callable())
+			else:
+				decor._build()
+			await _frames()
+			fail = _all_placed("the decorate page", decor._root, t)
+		if fail != "":
+			break
+	if decor and decor.is_open:
+		decor.close()
+	cheats.free()
+	holder.free()
+	return fail
+
+
+## "" if the paper page under `root` and every button on it is whole on the screen and on the art grid.
+func _all_placed(what: String, root: Control, t: int) -> String:
+	var sheets := root.find_children("*", "PanelContainer", true, false).filter(func(c): return c.theme_type_variation == "PxPaperSign")
+	if sheets.is_empty():
+		return "%s has no paper page" % what
+	var why := _placed(what, sheets[0], t)
+	if why != "":
+		return why
+	var scroll := root.find_children("*", "ScrollContainer", true, false)
+	var clip: Rect2 = scroll[0].get_global_rect() if not scroll.is_empty() else Rect2()
+	for b in root.find_children("*", "Button", true, false):
+		if not b.is_visible_in_tree() or (clip.size != Vector2.ZERO and scroll[0].is_ancestor_of(b) and not clip.encloses(b.get_global_rect())):
+			continue   # scrolled out of sight
+		why = _placed("%s's button '%s'" % [what, b.text], b, t)
+		if why != "":
+			return why
+	return ""
 
 
 func _ledger(m: MorningScreen, t: int) -> String:
