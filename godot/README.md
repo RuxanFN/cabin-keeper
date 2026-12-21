@@ -695,7 +695,7 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - Town polish (Christian, 2026-12-12):
   - **Old scene-switch spots gone:** the road's cream bay lines and blank two-board signpost at the inn's end (`build_road.py`), and the yard's slush bay pad (`build_inn_yard.py Yard_bay`), are removed. `ParkStart` stays, because `--road` starts there.
   - **Snow by the porch:** `snow.gdshader` mode 1 no longer sinks the ground snow inside the box where the ring is cut away round the cabin and porch. Before, the ground there sank while the ring was hidden, leaving a hole that came and went as the ring stepped.
-  - **Fog:** `fog.gdshader` keeps the first 320 m clear in fair weather (`clear_m`), so the haze lies only out by the mountains. Storms and foggy nights still close in fully.
+  - **Fog:** `fog.gdshader` keeps the first 320 m clear in every weather, storms and foggy nights too, so the haze lies only out by the mountains.
   - **The creek** under the road's bridge (`build_road.py`) is frozen nearly to the brim: a sheet of ice 9 vertices across, a metre a step, 0.45 m under its banks, with snow-dusted shelf ice along each side (`Look_creekshelf`).
   - **Sidewalks** (`town_map.py`):
     - The walk starts just behind the kerb's face (SD .04, not .1). The blended field ran wider than true distance at corners and the walk pulled away, showing snow.
