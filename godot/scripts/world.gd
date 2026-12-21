@@ -405,7 +405,7 @@ func _start_autopilot() -> void:
 			return
 	autopilot = true
 	if "--check" in args and "--hitch-log" not in args:
-		Engine.time_scale = 4.0   # headless runs real time otherwise; 4 physics ticks a frame, same steps
+		Engine.time_scale = 4.0   # headless runs real time otherwise; the physics step grows 4x too (1/15 s)
 	_t = 0.0
 	_drive_from = 2.5 if "--shots" in args else 0.0
 	car.interact(player)   # in the real game this is E near the car
@@ -539,7 +539,10 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 		elif "--world" in args and _worst_ms > HITCH_BUDGET_MS:
 			_fail("a %.0f ms hitch while driving (%s), budget %.0f ms" % [_worst_ms, _worst_at, HITCH_BUDGET_MS])
 		else:
+			var pace := Engine.time_scale
+			Engine.time_scale = 1.0   # the game's own physics step: at 4x the parked wagon's springs can rock it for ever
 			var gas: String = await town.get_node("Gas").check(car, player)   # gas_station.gd: park by pump A, hold E, fill
+			Engine.time_scale = pace
 			if gas != "":
 				_fail(gas)
 				return
