@@ -53,8 +53,7 @@ TIRE = mat('Tire', 0x232226, .92)
 STEEL = mat('CarWheelCream', 0xEADFC4, .45)
 INT = mat('CarInterior', 0x3B2E28, .9)
 LINING = mat('CarLining', 0xCFC3A8, .9)
-SEAT = mat('CarSeat', 0x7A4632, .8)
-SEAT2 = mat('CarSeatPlaid', 0xA8513C, .85)
+SEAT = mat('CarSeat', 0x9C5F3A, .8)
 LOGEND = mat('LogEnd', 0xD9B27C, .8)
 BARK = mat('LogBark', 0x5B4030, .95)
 STRAP = mat('CarStrap', 0xB0332A, .8)
@@ -448,7 +447,8 @@ c = prism('WsCut', ws, -.62, .62, None); boolean(outer, c); kill(c)
 rw = [(g_rear(Z0) + .25, Z0), (g_rear(Z0) - .25, Z0), (g_rear(Z1) - .25, Z1), (g_rear(Z1) + .25, Z1)]
 c = prism('RwCut', rw, -.58, .58, None); boolean(outer, c); kill(c)
 CC = Vector((0, -.6, 1.2))
-paint(outer, [(LINING, lambda c, n: n.dot(c - CC) < 0 and n.z > -.5), (INT, lambda c, n: n.z < -.9)])
+def shell_paint(o): paint(o, [(LINING, lambda c, n: n.dot(c - CC) < 0 and (n.z > -.5 or c.z > TOP - .1)), (INT, lambda c, n: n.z < -.9)])
+shell_paint(outer)
 smooth_by_angle(outer, 35)
 # the front doors' window frames: the slice of the shell over each door (front edge along the A-pillar, top just under
 # the rain gutter) is cut off and hinged with the door, the same way door_slabs cuts the lower door from the body
@@ -462,6 +462,7 @@ for side, nm in ((-1, 'DoorL'), (1, 'DoorR')):
                                 (DOOR[1] + gap, GH_ZT - gap)], x0, x1, None)
     fr = dup(outer, nm + 'Frame'); boolean(fr, small, 'INTERSECT')
     boolean(outer, big)
+    shell_paint(fr); shell_paint(outer)   # again: the cuts mix up the slots, and the headliner came out dark
     kill(big, small)
     smooth_by_angle(fr, 35)
     parent_keep(fr, doors[nm])
@@ -778,6 +779,7 @@ boolean(body, gc); kill(gk, gc)
 OPEN_Z = (GATE_Z0 + .035, GATE_Z1 - .03)
 gc = box('GateHole', (2 * (GATE_X - .03), .2, OPEN_Z[1] - OPEN_Z[0]), (0, IN_Y + .03, sum(OPEN_Z) / 2), None)
 boolean(body, gc); kill(gc)
+tub_paint(); bay_paint()   # the cuts mix up the slots again: the cabin's floor came out in the body's mustard
 paint(gate_panel, [(INT, lambda c, n: n.y > .7)])
 smooth_by_angle(gate_panel, 35)
 gp = [gate_panel]
@@ -794,7 +796,7 @@ moving = ('Spare', 'GateHingeLeaf', 'GateBolt', 'GateHandle', 'GateLock', 'GateK
 gp += [o for o in parts if o.name.split('.')[0].startswith(moving)]
 parts[:] = [o for o in parts if o not in gp]
 gate = empty('Gate', (GATE_X + .012, hy_, (GATE_Z0 + GATE_Z1) / 2), root)
-GM = join('GateMesh', gp); smooth_by_angle(GM, 35); parent_keep(GM, gate)
+GM = join('GateMesh', gp); smooth_by_angle(GM, 35); cabin_uv(GM); parent_keep(GM, gate)
 brush = bpy.data.objects['SnowBrush']
 brush.matrix_world = Matrix.Translation((.27, IN_Y + .07, .69)) @ Matrix.Rotation(math.pi, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'X')   # bristles toward the card
 parent_keep(brush, gate)
@@ -862,9 +864,10 @@ for nm, front in (('BumperF', True), ('BumperR', False)):
     bumps[nm] = join(nm, obs); smooth_by_angle(bumps[nm], 35); parent_keep(bumps[nm], root)
 
 # ---------------------------------------------------------------- join into a few meshes and export
-B = join('Body', parts); smooth_by_angle(B, 35)
+B = join('Body', parts); smooth_by_angle(B, 35); cabin_uv(B)
+for nm in doors: cabin_uv(bpy.data.objects[nm + 'Frame'])
 G = join('Glass', glass)
-C = join('Cabin', cabin + rack)
+C = finish_cabin(join('Cabin', cabin + rack))
 S = join('Snow', snow)   # smooth: snow_sheet set it per face
 for o in (B, G, C, S, WSH, RGL): parent_keep(o, root)
 parent_keep(hood_snow, hood)
