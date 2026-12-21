@@ -439,7 +439,7 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 					_start_chat(w, o)
 					return
 				break
-	var done := w.path_walk(dt, speed)
+	var done := w.path_walk(dt, speed * _room_ahead(w, st.get("mate")))
 	if st.has("leave") and Vector2(w.position.x - st.leave.x, w.position.z - st.leave.z).length() < 0.6:
 		w.position.y = st.leave.y
 	else:
@@ -449,6 +449,29 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 	if done:
 		w.rise = false
 		_arrive(w, st)
+
+
+## How much of their pace `w` can keep behind someone walking the same way, 0 to 1: they drop back instead of walking inside
+## them. TownLife.steer only sidesteps, and never on a crossing, so two at nearly the same pace stayed merged for seconds.
+func _room_ahead(w: Guest, mate: Node3D) -> float:
+	var fwd := Vector3(sin(w.rotation.y), 0, cos(w.rotation.y))
+	var room := 1.0
+	for o in get_tree().get_nodes_in_group("townfolk"):
+		if o == w or o == mate or not o is Guest or o.is_queued_for_deletion():
+			continue
+		var mover = _st[o].lead if _st.has(o) and _st[o].has("lead") else o   # one of a pair goes at the other's pace
+		if not is_instance_valid(mover) or mover.walk == null or mover.walk.v < 0.1:
+			continue   # stood about: walk on round them
+		var theirs := Vector3(sin(o.rotation.y), 0, cos(o.rotation.y))
+		if fwd.dot(theirs) < 0.75:
+			continue
+		var way := (fwd + theirs).normalized()   # the same for both, so only one of them is behind
+		var d: Vector3 = to_local(o.global_position) - w.position
+		d.y = 0.0
+		var ahead: float = d.dot(way)
+		if ahead > 0.0 and ahead < 1.1 and (d - way * ahead).length() < 0.5:
+			room = minf(room, clampf((ahead - 0.5) / 0.6, 0.0, 1.0))
+	return room
 
 
 func _arrive(w: Guest, st: Dictionary) -> void:
