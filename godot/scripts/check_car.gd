@@ -222,9 +222,41 @@ func _drive() -> String:
 	ck.dome_on = false
 	if lit < 0.9:
 		return "the cabin light only came up to %.2f when switched on" % lit
-	if ck.model.find_child("DialSpeed").get_child_count() == 0 or (ck.model.find_child("DialSpeed").get_child(0) as Label3D).text == "":
-		return "the speedometer has no numerals"
+	var dials: Array = ck._mats.get("GaugeFace", [])
+	if dials.is_empty() or dials[0].albedo_texture == null or dials[0].emission_texture == null:
+		return "the dials have no printed face"
+	var trim := _trim_ok(ck)
+	if trim != "":
+		return trim
 	print("car check ok: %.1f m/s, lean %.1f, tail slip %.1f, brake dive %.1f degrees, wheel %.2f rad at lock" % [v, _max_roll, _max_slip, _max_dive, turned])
+	return ""
+
+
+## The cabin's trim: no bare body paint on the floor (a cut into the body in build_car.py mixes up its materials), the
+## leather and wool textured, and the cabin lit by day on its own layer.
+func _trim_ok(ck: CarCockpit) -> String:
+	var body: MeshInstance3D = ck.model.find_child("Body")
+	var to_car := _car.global_transform.affine_inverse() * body.global_transform
+	for s in body.mesh.get_surface_count():
+		if body.mesh.surface_get_material(s).resource_name != "CarPaintMustard":
+			continue
+		var arr := body.mesh.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			var c := to_car * ((vs[ix[i]] + vs[ix[i + 1]] + vs[ix[i + 2]]) / 3.0)
+			if absf(c.x) < 0.6 and absf(c.y - 0.42) < 0.01 and c.z > -0.5 and c.z < 1.6:
+				return "bare body paint on the cabin floor at %s" % c
+	var cabin: MeshInstance3D = ck.model.find_child("Cabin")
+	var want := ["CarSeat", "CarSeatWool", "CarWalnut", "CarFloor"]
+	for s in cabin.mesh.get_surface_count():
+		var m := cabin.mesh.surface_get_material(s) as StandardMaterial3D
+		if m and m.resource_name in want and m.albedo_texture and m.normal_texture:
+			want.erase(m.resource_name)
+	if not want.is_empty():
+		return "cabin materials missing or untextured: %s" % [want]
+	if not cabin.layers & CarCockpit.CABIN_LAYER or ck._day.light_energy < CarCockpit.DAY_FILL.x - 0.001:
+		return "no daylight fill in the cabin"
 	return ""
 
 
