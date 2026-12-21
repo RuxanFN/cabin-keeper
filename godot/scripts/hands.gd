@@ -1059,6 +1059,3 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 		arm.position = inv * hand + q * ((_grip.off as Vector3) * m)
 		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
 	joints.reach(elbow, sh)
-	if OS.has_environment("WB"):
-		var w := arm.global_transform * Vector3(0, 0, FpArm.WRIST)
-		print("WB ", "L" if left else "R", " ", int(rad_to_deg(arm.global_basis.z.angle_to(elbow - w))), " grip ", int(rad_to_deg(arm.global_basis.x.angle_to(host.global_basis * (_grip.to_head as Vector3)))))
