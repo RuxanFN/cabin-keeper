@@ -1,40 +1,29 @@
 class_name HudBars
 extends VBoxContainer
-## Fire / Cabin / You, bottom left: a pixel picture, the name, how it is in a word and a chunky bar (ui/pixel_hud.gd).
-## The word turns pale blue and the bar frosts under 30, the picture shivers, and the heart beats when the keeper is
-## cold. The cabin's word gets an arrow for which way its warmth is heading.
+## Fire / Cabin, bottom left: a pixel picture (it names the row), how it is in a word and a snowy log with the meter in it
+## (ui/pixel_hud.gd `log_bar`), each state with its own little effect (bar_fx.gd). The word is
+## coloured by its state, the bar frosts under 30. Arrows by the cabin's word: which way its warmth heads. The keeper's own warmth (`n.body`) has no bar (Kevin, 2026-12-21):
+## the notes in fire.gd and the view turning blue (film.gd) tell it.
 
 const ROWS := [
-	["fire", "Fire", "flame", Color("#E8823C"), ["Out", "Embers", "Low", "Crackling", "Roaring"]],
-	["cabin", "Cabin", "house", Color("#E0AD4E"), ["Freezing", "Chilly", "Cool", "Cozy", "Toasty"]],
-	["body", "You", "heart", Color("#D4605A"), ["Frozen", "Shivering", "Cold", "Warm", "Toasty"]],
+	["fire", "flame", Color("#E8823C"), ["Out", "Embers", "Low", "Crackling", "Roaring"],
+		[Color("#B9C3D4"), Color("#F0806A"), Color("#F5A050"), Color("#FFC983"), Color("#FFE7A8")]],
+	["cabin", "house", Color("#E0AD4E"), ["Freezing", "Chilly", "Cool", "Cozy", "Toasty"],
+		[Color("#BFE0F7"), Color("#D6E8F6"), Color("#EFE0C4"), Color("#FFD9A0"), Color("#FFC983")]],
 ]
-## In the car's chase view the same bars show the car instead (`HudBars.new(true)`, hud.gd): the tank (`g.carFuel`) and
-## the speed, the speed's word in mph.
-const CAR_ROWS := [
-	["fuel", "Fuel", "fuel", Color("#E0AD4E"), ["Low", "¼", "½", "¾", "Full"]],
-	["speed", "Speed", "gauge", Color("#E6D2AE"), []],
-]
-const SPEED_MAX := 80.0   ## mph at a full bar: car_cockpit.gd's DIAL_MPH
-const FUEL_WARN := 20.0   ## % under which the fuel bar frosts and its can shivers, like a low meter
 const FROST := PixelHud.FROST
-const LOW_WORD := Color("#CFE3F7")
 
 var _rows := {}
 var _shown := {}
-var _defs: Array
-var _car := false
 var _k := Vector2i.ZERO
 var _cabin_last := -1.0
 var rate := 0.0   ## smoothed cabin warmth change per second
 var _t := 0.0
 
 
-func _init(car := false) -> void:
-	_car = car
-	_defs = CAR_ROWS if car else ROWS
+func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for r in _defs:
+	for r in ROWS:
 		_shown[r[0]] = 0.0
 
 
@@ -51,7 +40,7 @@ func _build() -> void:
 		c.queue_free()
 	_rows = {}
 	add_theme_constant_override("separation", 2 * p)
-	for r in _defs:
+	for r in ROWS:
 		var row := PixelHud.row(3)
 		add_child(row)
 		var cell := Control.new()
@@ -59,7 +48,7 @@ func _build() -> void:
 		cell.custom_minimum_size = Vector2(17, 17) * p
 		cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(cell)
-		var icon := PixelHud.cell(r[2], 17)
+		var icon := PixelHud.cell(r[1], 17)
 		cell.add_child(icon)
 		var col := PixelHud.column(0)
 		col.custom_minimum_size.x = 76 * PixelUi.text_px()
@@ -67,17 +56,24 @@ func _build() -> void:
 		row.add_child(col)
 		var top := PixelHud.row(4)
 		col.add_child(top)
-		var lbl := PixelHud.text(r[1])
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(lbl)
-		var word := PixelHud.text("", PixelUi.CREAM, true)
+		var word := PixelHud.text("")
+		word.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(word)
+		var trend := Control.new()
+		trend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		trend.custom_minimum_size = Vector2(15, 7) * p
+		trend.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(trend)
 		var track := Control.new()
 		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		track.custom_minimum_size = Vector2(0, 6 * p)
+		track.custom_minimum_size = Vector2(0, 13 * p)
 		col.add_child(track)
-		var d := {"icon": icon, "word": word, "track": track, "color": r[3], "v": 0.0}
-		track.draw.connect(func(): PixelHud.bar(track, Rect2(Vector2.ZERO, track.size), d.v, d.color))
+		var d := {"icon": icon, "word": word, "track": track, "color": r[2], "v": 0.0, "state": 0}
+		trend.draw.connect(func(): _draw_trend(trend, r[0]))
+		d["trend"] = trend
+		track.draw.connect(func():
+			PixelHud.log_bar(track, track.size.x, d.v, d.color)
+			BarFx.draw(track, r[0], d.state, d.v, int(track.size.x / p), ((cell.global_position - track.global_position) / p).round(), _t))
 		_rows[r[0]] = d
 
 
@@ -88,9 +84,6 @@ func _process(dt: float) -> void:
 	reset_size()
 	var p := PixelUi.px()
 	position = Vector2(6 * p, floorf((get_viewport_rect().size.y - size.y) / p) * p - 6 * p)
-	if _car:
-		_process_car(dt)
-		return
 	var n: Dictionary = GameState.n
 	visible = not n.is_empty()
 	if not visible:
@@ -102,39 +95,37 @@ func _process(dt: float) -> void:
 	for r in ROWS:
 		var k: String = r[0]
 		var v := clampf(float(n.get(k, 0.0)), 0.0, 100.0)
-		var txt := HudTop.word(v, r[4])
-		if k == "cabin":
-			txt += " ↓↓" if rate < -0.25 else (" ↓" if rate < -0.06 else (" ↑" if rate > 0.06 else ""))
-		_paint(r, v, txt, v < 30.0, dt)
+		_paint(r, v, v < 30.0, dt)
 
 
-func _process_car(dt: float) -> void:
-	var car: Node = null
-	for c in get_tree().get_nodes_in_group("player_car"):
-		if c.driving:
-			car = c
-	if car == null:
+## Which way the cabin's warmth is heading: a pixel arrow, two when it falls fast.
+func _draw_trend(ci: Control, meter: String) -> void:
+	if meter != "cabin" or absf(rate) <= 0.06:
 		return
-	var fuel := float(GameState.g.get("carFuel", 1.0)) * 100.0
-	var mph := absf(car.forward_speed()) * 2.23694
-	_paint(_defs[0], fuel, HudTop.word(fuel, _defs[0][4]), fuel < FUEL_WARN, dt)
-	_paint(_defs[1], clampf(mph / SPEED_MAX * 100.0, 0.0, 100.0), "%d mph" % roundi(mph), false, dt)
+	var p := PixelUi.px()
+	var up := rate > 0.0
+	for i in (2 if rate < -0.25 else 1):
+		var x := 8 - i * 7
+		for row in 3:   # a dark arrow, then the lit one a pixel inside it
+			var y := (row if up else 5 - row) + 1
+			ci.draw_rect(Rect2((x + 2 - row) * p, (y - 1) * p, (3 + row * 2) * p, 3 * p), PixelHud.DARK)
+		for row in 3:
+			var y := (row if up else 5 - row) + 1
+			ci.draw_rect(Rect2((x + 3 - row) * p, y * p, (1 + row * 2) * p, p), PixelUi.GOLD if up else BarFx.ICE_LO)
 
 
-## One row: the eased bar, its word, frost and a shivering picture when low (the heart beats instead).
-func _paint(r: Array, v: float, txt: String, low: bool, dt: float) -> void:
+## One row: the eased bar, its word, frost when low.
+func _paint(r: Array, v: float, low: bool, dt: float) -> void:
 	var k: String = r[0]
 	var row: Dictionary = _rows[k]
-	var p := PixelUi.px()
 	_shown[k] = lerpf(_shown[k], v, minf(1.0, dt * 6.0))
-	row.word.text = txt
-	row.word.color = LOW_WORD if low else PixelUi.CREAM
-	row.color = FROST if low else r[3]
+	row.word.text = HudTop.word(v, r[3])
+	row.word.color = r[4][BarFx.state(v)]
+	row.color = FROST if low else r[2]
 	row.v = _shown[k] / 100.0
+	row.state = BarFx.state(v)
 	row.track.queue_redraw()
+	row.trend.queue_redraw()
 	var icon: TextureRect = row.icon
-	if k == "body":   # two quick thumps a second
-		var s := fmod(_t, 1.0)
-		icon.texture = PixelUi.icon("heart_big" if low and (s < 0.12 or (s > 0.24 and s < 0.36)) else "heart")
-	else:
-		icon.position.x = (p if fmod(_t, 0.3) < 0.15 else -p) if low else 0
+	if k == "fire":   # the pictures hold still (Kevin, 2026-12-21): a dead fire's is grey, embers' dim
+		icon.modulate = [Color(0.5, 0.52, 0.6), Color(0.85, 0.72, 0.68), Color.WHITE, Color.WHITE, Color.WHITE][row.state]

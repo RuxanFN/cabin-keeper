@@ -13,7 +13,7 @@ var _car_keys: HudKeys   ## the car's keys, shown instead of everything else whi
 var ui_off := false
 var drive_fp := false   ## driving in first person: no HUD but the car's key buttons, and a prompt the keeper must act on
 var drive_chase := false   ## driving in the chase view: the car's HUD (fuel, speed, its keys) instead of the keeper's
-var _car_bars: HudBars
+var _car_dials: HudDials
 var _chase_keys: HudKeys
 var _foot: Array[Control] = []   ## the keeper's own parts the car HUD replaces: meters, hands, guest card
 var pause_menu: PauseMenu
@@ -33,13 +33,13 @@ func _ready() -> void:
 	_parts.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_parts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_parts)
-	_parts.add_child(HudTop.new())   # night, weather, coins, survival warnings (`.hud .clock`)
-	_foot = [HudBars.new(), HudGuestCard.new(), HudHotbar.new()]   # Fire / Cabin / You (`.hud .meters`), the looked-at guest's wishes (`#gcard`), what is in your hands (`.hands`)
+	_parts.add_child(HudTop.new())   # night, weather, coins, guests (`.hud .clock`)
+	_foot = [HudBars.new(), HudGuestCard.new(), HudHotbar.new()]   # Fire / Cabin (`.hud .meters`), the looked-at guest's wishes (`#gcard`), what is in your hands (`.hands`)
 	for c in _foot:
 		_parts.add_child(c)
-	_car_bars = HudBars.new(true)   # in the car's chase view: fuel and speed where the meters were
-	_car_bars.modulate.a = 0.0
-	_parts.add_child(_car_bars)
+	_car_dials = HudDials.new()   # in the car's chase view: speedometer and fuel gauge where the meters were
+	_car_dials.modulate.a = 0.0
+	_parts.add_child(_car_dials)
 	_keys = HudKeys.new()
 	root.add_child(_keys)
 	_car_keys = HudKeys.new(HudKeys.CAR)
@@ -159,7 +159,7 @@ func _process(dt: float) -> void:
 	var k := dt / 0.35
 	for c in _foot:
 		c.modulate.a = move_toward(c.modulate.a, 0.0 if drive_chase else 1.0, k)
-	_car_bars.modulate.a = move_toward(_car_bars.modulate.a, 1.0 if drive_chase else 0.0, k)
+	_car_dials.modulate.a = move_toward(_car_dials.modulate.a, 1.0 if drive_chase else 0.0, k)
 	_keys.visible = not (drive_fp or drive_chase)
 	_car_keys.visible = drive_fp and not GameState.ui_open
 	_chase_keys.visible = drive_chase and not drive_fp and not GameState.ui_open

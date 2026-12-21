@@ -1,7 +1,7 @@
 class_name HudTop
 extends VBoxContainer
 ## The top-left block: moon + "Night N · 10:00 PM", the weather with its five snow dots, the coins, tonight's guests,
-## then the survival warnings, all floating over the scene (ui/pixel_hud.gd).
+## all floating over the scene (ui/pixel_hud.gd).
 
 const SNOW_ON := Color("#F7FBFF")
 const SNOW_OFF := Color("#7A6258")
@@ -72,7 +72,7 @@ func _build() -> void:
 		c.queue_free()
 	add_theme_constant_override("separation", p)
 	var t := _row()
-	t.add_child(PixelHud.cell("moon", 17))
+	t.add_child(_cell("moon"))
 	var tt := PixelHud.row(0)
 	t.add_child(tt)
 	_night = PixelHud.text("")
@@ -80,7 +80,7 @@ func _build() -> void:
 	tt.add_child(_night)
 	tt.add_child(_time)
 	var w := _row()
-	_weather_icon = PixelHud.cell("w_snow", 17)
+	_weather_icon = _cell("w_snow")
 	w.add_child(_weather_icon)
 	_weather = PixelHud.text("")
 	w.add_child(_weather)
@@ -88,19 +88,21 @@ func _build() -> void:
 	_dots.custom_minimum_size = Vector2(39, 7) * p
 	w.add_child(_dots)
 	var c := _row()
-	c.add_child(PixelHud.cell("coin", 17))
+	c.add_child(_cell("coin"))
 	_coins = PixelHud.text("", PixelUi.GOLD_HI)
 	c.add_child(_coins)
 	# 2.0 (Christian): how many of tonight's guests are still to come, under the coins, same style
 	_guests_row = _row()
-	_guests_row.add_child(PixelHud.cell("house", 17))
-	_guests = PixelHud.text("", PixelUi.CREAM, true)
+	_guests_row.add_child(_cell("house"))
+	_guests = PixelHud.text("")
 	_guests_row.add_child(_guests)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 3 * p)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(gap)
-	add_child(ChoreIcons.new())
+
+
+## A row's picture, all as wide as the weather's (21x19, tools/bake_weather_icons.py), so the words start on one line.
+func _cell(name: String) -> TextureRect:
+	var c := PixelHud.cell(name, 17)
+	c.custom_minimum_size.x = 21 * PixelUi.px()
+	return c
 
 
 func _row() -> HBoxContainer:
@@ -136,4 +138,4 @@ func _process(_dt: float) -> void:
 	if _guests_row.visible:
 		var all: int = gm.guests.size()
 		var left: int = gm.guests.filter(func(g): return is_instance_valid(g) and (g.state == "none" or g.state == "knocking")).size()
-		_guests.text = ("%d of %d guests still to come" % [left, all]) if left > 0 else ("Your guest is in" if all == 1 else "All %d guests are in" % all)
+		_guests.text = ("%d of %d guests to come" % [left, all]) if left > 0 else ("Your guest is in" if all == 1 else "All %d guests in" % all)
