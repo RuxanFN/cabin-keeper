@@ -198,8 +198,10 @@ func body_language(dt: float, t: float, talking: bool) -> void:
 		hands.R = hands.R.lerp(_want(plan[1], t), k)
 	var br := sin(t * 1.6 + g.seat) * 0.006
 	var dr := sin(t * 0.37 + g.seat * 2) * 0.008
+	g.elbow_side = 0.45   # at ease, not akimbo
 	g.reach_arm(0, g.torso.to_global(hands.L + Vector3(dr, br, 0)))
 	g.reach_arm(1, g.torso.to_global(hands.R + Vector3(-dr, br, 0)))
+	g.elbow_side = 0.75
 	# the head and shoulders: hung low when sad, cocked when curious, bouncing when excited, nodding off when sleepy
 	var hx := 0.0
 	match mood:
@@ -226,6 +228,9 @@ func body_language(dt: float, t: float, talking: bool) -> void:
 
 func _want(spec, t: float) -> Vector3:
 	if spec is Array:
+		if g.skin and spec[1] < 0.8 and not g.shawl:   # a hand in the lap rests on its own thigh: these points, made for people.gltf, sat between a Tripo body's legs with the arms pressed in
+			var i := 0 if spec[0] > 0.0 else 1
+			return g.torso.to_local(g._on_thigh(i)) + Vector3(spec[0] - (0.13 if i == 0 else -0.13), spec[1] - 0.72, spec[2] - 0.24) * 0.5
 		return Vector3(spec[0], spec[1], spec[2] + (g.lap_fwd if spec[1] < 0.8 else 0.0))
 	match String(spec):
 		"chin":   # the right hand raised thoughtfully in front of the chest. 1.0's point under the chin sat inside the neck, and the

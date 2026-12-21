@@ -30,12 +30,18 @@ const STREAK := [0, 0, 2, 3, 5]          ## coins for the nth clean fell in a ro
 const FIND_ODDS := 1.0 / 12.0
 const FINDS := {"cone": ["Find_cone", "a perfect pinecone", 3], "nest": ["Find_nest", "an old bird's nest", 5]}   ## model, name, coins
 const FIND_MODEL := preload("res://assets/models/yard_finds.glb")
-## The sideways swing, in view space: the way the handle points (toward the head), the way the edge faces, the hand's shift.
+## The sideways swing, in view space: the way the handle points (toward the head), the way the edge faces, the hand's shift, and
+## how far the shoulders are turned to the right (rad).
+## The arms carry the axe (Christian's reference: a two-handed swing across the whole view): the hands go up to the right edge
+## ("cock"), sweep across with the head trailing behind them ("pull") and are past the middle when it comes round ("hit").
+## "over", "drop" and "down" are the same for a pine on the ground, from above the head.
 const SWING := {
-	"cock": [Vector3(0.74, 0.62, -0.10), Vector3(0.1, -0.1, -1.0), Vector3(0.02, 0.03, -0.06)],
-	"hit": [Vector3(-0.42, 0.16, -0.89), Vector3(-0.9, -0.12, 0.42), Vector3(0.015, 0.17, -0.06)],
-	"over": [Vector3(0.10, 0.80, 0.55), Vector3(0.0, 0.5, -0.85), Vector3(-0.06, 0.16, 0.06)],
-	"down": [Vector3(-0.08, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.12, 0.02, -0.10)],
+	"cock": [Vector3(0.80, 0.42, 0.42), Vector3(0.3, 0.2, -0.93), Vector3(0.27, 0.19, 0.08), 0.8],
+	"pull": [Vector3(0.95, 0.20, -0.20), Vector3(-0.15, -0.1, -0.98), Vector3(0.0, 0.15, -0.04), 0.1],
+	"hit": [Vector3(0.20, 0.06, -0.98), Vector3(-0.97, -0.06, -0.20), Vector3(-0.28, 0.10, -0.08), -0.6],
+	"over": [Vector3(0.10, 0.50, 0.86), Vector3(0.0, 0.86, -0.50), Vector3(-0.17, 0.36, 0.12), 0.1],
+	"drop": [Vector3(0.02, 0.97, -0.22), Vector3(0.0, -0.22, -0.97), Vector3(-0.18, 0.28, -0.10), 0.0],
+	"down": [Vector3(-0.04, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.19, -0.06, -0.10), -0.1],
 }
 
 var ch: Chopping
@@ -811,13 +817,22 @@ static func _turn(p: Array) -> Quaternion:
 
 
 static func _blend(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
-	return {"q": (a.q as Quaternion).slerp(b.q, k), "at": (a.at as Vector3).lerp(b.at, k), "left": lerpf(a.left, b.left, k)}
+	return {"q": (a.q as Quaternion).slerp(b.q, k), "at": (a.at as Vector3).lerp(b.at, k), "left": lerpf(a.left, b.left, k), "turn": lerpf(a.turn, b.turn, k)}
 
 
 static func _pose(name_: String) -> Dictionary:
 	if name_ == "rest":
-		return {"q": Quaternion(Vector3.RIGHT, 0.35), "at": Vector3.ZERO, "left": 0.0}
-	return {"q": _turn(SWING[name_]), "at": SWING[name_][2], "left": 1.0}
+		return {"q": Quaternion(Vector3.RIGHT, 0.35), "at": Vector3.ZERO, "left": 0.0, "turn": 0.0}
+	return {"q": _turn(SWING[name_]), "at": SWING[name_][2], "left": 1.0, "turn": SWING[name_][3]}
+
+
+## The blow, `k` 0..1 of the way from `a` to `b`: the hands on a curve out past `mid`, the head lagging, then whipping round.
+static func _arc(a: Dictionary, mid: Dictionary, b: Dictionary, k: float) -> Dictionary:
+	var h := k * (2.0 - k) * 0.6 + k * 0.4   # the hands go first
+	var ctrl: Vector3 = (mid.at as Vector3) * 2.0 - ((a.at as Vector3) + (b.at as Vector3)) * 0.5
+	var at := (a.at as Vector3).lerp(ctrl, h).lerp(ctrl.lerp(b.at, h), h)
+	var q: Quaternion = (a.q as Quaternion).slerp(mid.q, k / 0.55) if k < 0.55 else (mid.q as Quaternion).slerp(b.q, pow((k - 0.55) / 0.45, 1.3))
+	return {"q": q, "at": at, "left": 1.0, "turn": lerpf(a.turn, b.turn, k * (2.0 - k))}   # the shoulders lead
 
 
 ## The axe drawn back for `t` s: up and round to the side, a breath of stillness at the peak, then a tremble that grows.
@@ -851,7 +866,7 @@ func _tick_wind(dt: float) -> void:
 
 
 func _show(hands: Hands, P: Dictionary, glint := 0.0) -> void:
-	hands.axe_pose = {"x": P.at.x, "y": P.at.y, "z": P.at.z, "rx": 0.35, "rz": 0.0, "w": 0.5, "q": P.q, "left": P.left, "glint": glint}
+	hands.axe_pose = {"x": P.at.x, "y": P.at.y, "z": P.at.z, "rx": 0.35, "rz": 0.0, "w": 0.5, "q": P.q, "left": P.left, "turn": P.turn, "glint": glint}
 
 
 ## The left button works like E held: its press draws the axe back, its release swings (the player itself only uses things on release).
@@ -915,13 +930,13 @@ func _tick_swing(dt: float) -> void:
 	var cock := _pose("over" if _swing.over else "cock")
 	var hit := _pose("down" if _swing.over else "hit")
 	var up: float = _swing.up
-	var land := up + (0.085 if _swing.peak else 0.11)
+	var land := up + (0.24 if _swing.peak else 0.27)   # long enough to see the arms go round
 	var P: Dictionary
 	if t < up:
 		P = _blend(_swing.from, cock, Chopping._smooth(t / up))
 	elif t < land:
 		var k := (t - up) / (land - up)
-		P = _blend(cock, hit, k * k)
+		P = _arc(cock, _pose("drop" if _swing.over else "pull"), hit, k * k * 0.65 + k * 0.35)
 	elif t < land + BITE:
 		P = hit
 	elif t < land + STUCK:
@@ -930,9 +945,9 @@ func _tick_swing(dt: float) -> void:
 		P.q = Quaternion(Vector3.UP, sin(k * 22.0) * 0.02 * (1.0 - k)) * (P.q as Quaternion)
 	elif t < land + STUCK + 0.12:
 		# wrenched free, back along the way it came
-		P = _blend(hit, cock, 0.3 * Chopping._smooth((t - land - STUCK) / 0.12))
+		P = _blend(hit, cock, 0.22 * Chopping._smooth((t - land - STUCK) / 0.12))
 	else:
-		P = _blend(_blend(hit, cock, 0.3), _pose("rest"), Chopping._smooth(minf(1.0, (t - land - STUCK - 0.12) / 0.3)))
+		P = _blend(_blend(hit, cock, 0.22), _pose("rest"), Chopping._smooth(minf(1.0, (t - land - STUCK - 0.12) / 0.3)))
 	if hands:
 		_show(hands, P)
 	if not _swing.hit and t >= land:

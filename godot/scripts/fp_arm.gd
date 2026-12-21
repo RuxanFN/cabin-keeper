@@ -1,0 +1,94 @@
+class_name FpArm
+extends Skeleton3D
+## Joints for one of the keeper's first-person arms (Hands): the modelled mitten, cuff and sleeve (keeper_arms.py, a straight
+## tube along +Z from the hand) bend at the wrist and the elbow, so the hand can hold a handle, the forearm run to the elbow and
+## the upper arm on to the shoulder. Without it an arm was one stiff piece and could only slide and tip.
+## `make(arm)` puts it on an arm from Hands._make_arm; `reach` bends it, once the arm (the hand) has been placed.
+
+const WRIST := 0.062      ## along the arm, in its own (unscaled) metres
+const ELBOW := 0.245
+const END := 0.47
+const SOFT_WRIST := 0.022 ## how far either side of a joint the cloth shares the bend
+const SOFT_ELBOW := 0.075
+## hand, half the wrist's bend, forearm, half the elbow's, upper arm: a half-way bone at each joint keeps the sleeve round there
+const AT := [0.0, WRIST, WRIST, ELBOW, ELBOW]
+
+static var _meshes := {}  ## the arm's meshes with weights, by the mesh they were made from
+
+
+static func make(arm: Node3D) -> FpArm:
+	var s := FpArm.new()
+	s.name = "Joints"
+	var skin := Skin.new()
+	for i in AT.size():
+		s.add_bone("b%d" % i)
+		s.set_bone_rest(i, Transform3D(Basis(), Vector3(0, 0, AT[i])))
+		skin.add_bind(i, Transform3D(Basis(), Vector3(0, 0, -AT[i])))
+	s.reset_bone_poses()
+	arm.add_child(s)
+	for mi: MeshInstance3D in arm.find_children("*", "MeshInstance3D", true, false):
+		var own: Array = range(mi.mesh.get_surface_count()).map(func(i): return mi.get_active_material(i))
+		mi.mesh = _weighted(mi.mesh)
+		for i in own.size():
+			mi.set_surface_override_material(i, own[i])
+		mi.skin = skin
+		mi.skeleton = mi.get_path_to(s)
+		mi.custom_aabb = AABB(Vector3.ONE * -0.6, Vector3.ONE * 1.2)
+	return s
+
+
+static func _weighted(from: Mesh) -> ArrayMesh:
+	if _meshes.has(from):
+		return _meshes[from]
+	var m := ArrayMesh.new()
+	for s in from.get_surface_count():
+		var arr := from.surface_get_arrays(s)
+		var pts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bones := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		for p in pts:
+			var at := 0.0   # 0..4 along the chain of bones
+			if p.z > (WRIST + ELBOW) * 0.5:
+				at = 2.0 + clampf((p.z - ELBOW) / SOFT_ELBOW + 1.0, 0.0, 2.0)
+			else:
+				at = clampf((p.z - WRIST) / SOFT_WRIST + 1.0, 0.0, 2.0)
+			var b := mini(int(at), 3)
+			var k := smoothstep(0.0, 1.0, at - b)
+			bones.append_array([b, b + 1, 0, 0])
+			weights.append_array([1.0 - k, k, 0.0, 0.0])
+		arr[Mesh.ARRAY_BONES] = bones
+		arr[Mesh.ARRAY_WEIGHTS] = weights
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_meshes[from] = m
+	return m
+
+
+## Where the elbow goes for a wrist at `w` and a shoulder at `sh`, bending toward `pole`; `k` is the arm's scale.
+static func elbow_at(w: Vector3, sh: Vector3, pole: Vector3, k: float) -> Vector3:
+	var fore := (ELBOW - WRIST) * k
+	var upper := (END - ELBOW) * k
+	var d := sh - w
+	var l := clampf(d.length(), absf(fore - upper) + 0.02, fore + upper - 0.002)
+	var ax := d.normalized()
+	var along := (fore * fore - upper * upper + l * l) / (2.0 * l)
+	var out := (pole - ax * pole.dot(ax)).normalized()
+	return w + ax * along + out * sqrt(maxf(0.0, fore * fore - along * along))
+
+
+## Bend to the elbow at `elbow` and on toward the shoulder at `sh` (global). The arm node itself is the hand.
+func reach(elbow: Vector3, sh: Vector3) -> void:
+	var inv := (get_parent() as Node3D).global_transform.affine_inverse()
+	var w := Vector3(0, 0, WRIST)
+	var e := inv * elbow
+	var fore := Quaternion(Vector3.BACK, (e - w).normalized())
+	var up := Quaternion(fore * Vector3.BACK, (inv * sh - e).normalized()) * fore
+	var at := w + fore * Vector3(0, 0, ELBOW - WRIST)
+	_pose(1, Quaternion.IDENTITY.slerp(fore, 0.5), w)
+	_pose(2, fore, w)
+	_pose(3, fore.slerp(up, 0.5), at)
+	_pose(4, up, at)
+
+
+func _pose(i: int, q: Quaternion, at: Vector3) -> void:
+	set_bone_pose_rotation(i, q)
+	set_bone_pose_position(i, at)
