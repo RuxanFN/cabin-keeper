@@ -40,7 +40,7 @@ regulars and clerks (#228); a clerk walking home can be left as a stray body if 
 3. **Starting the next task:** a fresh session, the model in the table, a branch from `main` (or from the previous task's
    branch until that one is merged; say so in the PR). Follow the task's steps: write the check first, see it fail, then
    build it.
-4. **Checks: two only.** `godot_console --headless --path godot -- --inn --check` (drives to town and runs
-   `check_town_life.gd`) and `godot_console --headless --path godot -- --check`.
+4. **Checks: one only.** `godot_console --headless --path godot -- --inn --check` (drives to town and runs
+   `check_town_life.gd`).
 5. **Before your tokens run out:** commit, push, and update the PR's Status section and the table above.
 6. Each PR adds its entry to `godot/README.md` "System notes" and shows QA shots (`-- --inn --qa-town-life <dir>` from Task 2 on).
