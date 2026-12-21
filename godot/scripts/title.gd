@@ -13,6 +13,8 @@ const LOGO := preload("res://assets/cabin-logo.svg")
 const INTRO := preload("res://scenes/intro.tscn")
 const CREAM := Color("#FFF6E8")
 const AMBER := Color("#F2C14E")
+## Menu music of your own: a .wav here, in this computer's saves folder, plays instead. Never in the repo or a build.
+const OWN_SONG := "user://menu_song.wav"
 const INK := Color(0.18, 0.12, 0.1, 0.95)
 
 var _args := OS.get_cmdline_user_args()
@@ -59,9 +61,15 @@ func _ready() -> void:
 	_build_world()
 	_build_ui()
 	_music = AudioStreamPlayer.new()
-	var m = load("res://assets/music/lofi-winter.mp3")
+	var m = AudioStreamWAV.load_from_file(OWN_SONG) if FileAccess.file_exists(OWN_SONG) and not _check else null
 	if m:
-		m.loop = true
+		m.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		m.loop_end = int(m.get_length() * m.mix_rate)
+	else:
+		m = load("res://assets/music/lofi-winter.mp3")
+		if m:
+			m.loop = true
+	if m:
 		_music.stream = m
 		add_child(_music)
 		_apply_volume()
