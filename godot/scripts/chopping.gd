@@ -11,7 +11,7 @@ extends Node3D
 ## and `n.birchWood`.
 
 const BLOCK := Vector3(0.9, 0.0, 6.6)
-const LOG_Y := 0.7                       ## the log on the block: centre height, .45 long, so it stands on the stump's top (.475)
+const LOG_Y := 0.78                      ## the log on the block: centre height, .45 long, on the stump's top at .555 (_settle)
 const PILE_AT := Vector3(-3.1, 0.0, 4.55)
 const AXE_GRAIN := [-0.26, -0.13, 0.0]
 const AXE_SPOT := [-10.0, -5.0, 5.0, 10.0]
@@ -519,6 +519,14 @@ func _build_block_log() -> void:
 	add_child(_piece_root)
 
 
+## The stump sinks with the snow under it on the mountain: the log and its split pieces go down with it.
+func _settle() -> void:
+	var top := get_parent().find_child("StumpTop", true, false) as MeshInstance3D
+	var dy := to_local((top.global_transform * top.get_aabb()).end).y - (LOG_Y - 0.225) if top else 0.0
+	_log.position.y = LOG_Y + dy
+	_piece_root.position.y = dy
+
+
 func _aabb(n: Node3D) -> AABB:
 	var out := AABB()
 	var first := true
@@ -555,6 +563,8 @@ func _process(dt: float) -> void:
 	_t += dt
 	var n: Dictionary = GameState.n
 	var hands := _hands()
+	if n.get("blockLog", false) and not _log.visible:
+		_settle()
 	_log.visible = n.get("blockLog", false)
 	_update_split(dt)
 	_shake(dt)
