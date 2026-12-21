@@ -302,8 +302,8 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 			g.pose_sit_blend(1.0, 0.5)
 			g.head.rotation = Vector3(0.39, 0, 0.15 + 0.22 * (u * 2.0 - 1.0))
 			g.torso.rotation.z = 0.22 * (u * 2.0 - 1.0) * 0.25
-			g.reach_arm(0, g.torso.to_global(Vector3(0.11, 0.69, 0.23 + g.lap_fwd)))
-			g.reach_arm(1, g.torso.to_global(Vector3(-0.11, 0.69, 0.23 + g.lap_fwd)))
+			g.reach_arm(0, g.torso.to_global(g.face._want([0.11, 0.69, 0.23], t)))
+			g.reach_arm(1, g.torso.to_global(g.face._want([-0.11, 0.69, 0.23], t)))
 		"knock":
 			g.stand_still()
 			var kt := u * 1.6

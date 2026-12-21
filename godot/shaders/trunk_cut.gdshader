@@ -44,7 +44,6 @@ void fragment() {
 	float is_in = smoothstep(0.003, 0.005, UV.x + edge);
 	vec3 col = bark;
 	float rough = 0.92;
-	float own = 0.04;
 	if (is_in > 0.0) {
 		vec3 face = normalize(cross(dFdx(v_pos), dFdy(v_pos)));   // in the tree: is this cut across the grain or along it?
 		float across = smoothstep(0.25, 0.8, abs(face.y));
@@ -123,12 +122,11 @@ void fragment() {
 		NORMAL = normalize(mix(NORMAL, normalize(n + tilt), is_in));
 		col = mix(bark, inside, is_in);
 		rough = mix(0.92, mix(0.95, mix(0.38, 0.66 - ridge * 0.2, in_wood), in_cam), is_in);   // the cambium is wet
-		own = mix(0.04, 0.14, is_in);
 	}
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.2, 0.4, is_in);
-	EMISSION = ALBEDO * mix(vec3(0.04, 0.06, 0.1), vec3(own), is_in);   // fresh wood stands out even in the crown's shade
+	EMISSION = ALBEDO * vec3(0.04, 0.06, 0.1);   // bark and wood alike, as pine_tripo.gdshader (a warm glow of the wood's own lit up stumps at night)
 	if (aim.z > 0.0) {   // the blade's edge laid on the wood: a fine line tapering to both ends, with a dark score under it
 		vec2 a = vec2(cos(aim.x), -sin(aim.x));
 		float along = (v_pos.x * a.y - v_pos.z * a.x) / 0.088;

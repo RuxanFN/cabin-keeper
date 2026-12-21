@@ -82,6 +82,35 @@ func _lean(at: Vector3, off: float) -> void:
 		player.cam.make_current()
 
 
+## `--swing-only`: one draw and blow frame by frame (at set times, not the clock's), then the stump. About 20 s.
+func _swing_only(i: int, T: Dictionary, out: Vector3, cut: Vector3) -> void:
+	Engine.time_scale = 0.01   # a frame moves nothing on its own: each picture is at its own time
+	f.wind_up(i, false)
+	for k in 22:   # 30 pictures a second
+		f._wind.t = k / 30.0
+		await get_tree().process_frame
+		await _snap("w_%03d" % k)
+	f.let_go()
+	for k in 28:
+		if f._swing.is_empty():
+			break
+		f._swing.t = k / 30.0
+		await get_tree().process_frame
+		await _snap("x_%03d" % k)
+	Engine.time_scale = 1.0
+	while f.busy():
+		await get_tree().process_frame
+	while T.state == "up":
+		f.hit_tree(i, f._aim(i), true)
+		await get_tree().process_frame
+	await get_tree().create_timer(5.0).timeout
+	_stand(f.to_global(T.at + out * 1.7), f.to_global(T.at + Vector3(0, 0.5, 0)))
+	GameState.n["handsFree"] = true
+	await get_tree().create_timer(0.8).timeout
+	await _snap("stump")
+	get_tree().quit()
+
+
 func _ready() -> void:
 	var inn: Node3D = get_parent().get_node("Inn")
 	var args := OS.get_cmdline_user_args()
@@ -122,6 +151,9 @@ func _ready() -> void:
 	TrunkCut.split_arrays(T.grid, [[0.0, 0.75, 0.2]], 0.75)
 	print("FELL cut %.1f ms, split %.1f ms" % [(us2 - us) / 1000.0, (Time.get_ticks_usec() - us2) / 1000.0])
 	await _snap("0_mark")
+	if "--swing-only" in args:
+		await _swing_only(i, T, out, cut)
+		return
 	hp = ceili(hp / 2.0)   # every blow let go at its peak
 	for b in hp:
 		f.wind_up(i, false)

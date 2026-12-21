@@ -10,6 +10,9 @@ const HAND_REST := Vector3(0.19, -0.21, -0.55)   ## up and in enough that your h
 const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade, not the back of its head
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
 const LEFT_UP := 0.085   ## m up the axe's handle from the right mitten to the left one
+const SHOULDER_MID := Vector3(0, -0.34, 0.08)    ## between the shoulders, for the jointed arms (_grip_arm)
+const SHOULDER_OUT := 0.2                        ## and how far out each one is
+const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down and a little out
 const ARM_SHOULDER := Vector3(0.2, -0.34, 0.08)  ## just below and behind the eye, in view space
 const HOLD_LOOK := 0.3   ## rad: looking further down than this, what you hold stays out in front of you (Christian: like real
                          ## life, the arm doesn't follow your eyes down), so it rises up the screen, by at most HOLD_MAX
@@ -684,12 +687,13 @@ func _dress(g: Node3D, key: String) -> void:
 	if spec.get("to_head", false):   # a tool that swings keeps its hand on the grip and its forearm toward the shoulder
 		var at: Vector3 = spec.at
 		_grip = {"arm": arm, "host": host, "at": at, "to_head": spec.along, "wrist": S.get("wrist", 0.0),
-			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}, "prev2": {}}
+			"off": (arm.quaternion.inverse() * (arm.position - at)), "prev": {}, "prev2": {}, "joints": FpArm.make(arm)}
 		if key == "axe":   # the second hand, only on the handle for a felling swing
 			var second := _make_arm(spec, true)
 			second.visible = false
 			host.add_child(second)
 			_grip["arm2"] = second
+			_grip["joints2"] = FpArm.make(second)
 
 
 ## The light that stands for a lantern's flame: it lights the world round it, not the lantern itself.
@@ -1010,26 +1014,37 @@ func _glint(k: float) -> void:
 		e.emission_energy_multiplier = k * 3.0
 
 
-## Same spot on the handle, forearm back to the shoulder, whatever the tool is doing.
+## Same spot on the handle whatever the tool is doing; the forearm runs back to the elbow, the upper arm to its shoulder.
+## `axe_pose.turn` (rad) is how far the shoulders have turned to the right with the swing.
 func _follow_grip() -> void:
 	if _grip.is_empty():
 		return
-	var host: Node3D = _grip.host
-	var sh: Vector3 = host.global_transform.affine_inverse() * (_look * ARM_SHOULDER)   # the view camera is the world origin
-	sh -= _grip.at
-	var arm: Node3D = _grip.arm
-	var q := Quaternion(_grip_frame(_grip.to_head, sh, _grip.wrist, _grip.prev))
-	arm.quaternion = q
-	arm.position = q * (_grip.off as Vector3) + (_grip.at as Vector3)
+	var turn := Basis(Vector3.UP, -float(axe_pose.get("turn", 0.0)))
+	var at: Vector3 = _grip.at
+	_grip_arm(_grip.arm, _grip.joints, at, turn, false, _grip.wrist, _grip.prev, 0.0)
 	var second: Node3D = _grip.get("arm2")
 	if second == null:
 		return
 	var k: float = axe_pose.get("left", 0.0)   # the left mitten comes up onto the handle above the right one
 	second.visible = k > 0.02
-	if not second.visible:
-		return
-	var at2: Vector3 = _grip.at + (_grip.to_head as Vector3).normalized() * LEFT_UP
-	var sh2: Vector3 = host.global_transform.affine_inverse() * (_look * Vector3(-0.16, -0.42, 0.06)) - at2
-	var q2 := Quaternion(_grip_frame(_grip.to_head, sh2, 0.75, _grip.prev2))
-	second.basis = Basis(q2) * Basis.from_scale(Vector3(-ARM_SCALE, ARM_SCALE, ARM_SCALE))
-	second.position = at2 + q2 * (_grip.off as Vector3) * Vector3(-1, 1, 1) + sh2.normalized() * (1.0 - k) * 0.35
+	if second.visible:
+		_grip_arm(second, _grip.joints2, at + (_grip.to_head as Vector3).normalized() * LEFT_UP, turn, true, _grip.wrist, _grip.prev2, (1.0 - k) * 0.35)
+
+
+## One arm on the handle at `at` (`_grip.host`'s space), `away` m short of it toward the shoulder (a hand on its way there).
+func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, left: bool, wrist: float, prev: Dictionary, away: float) -> void:
+	var host: Node3D = _grip.host
+	var m := Vector3(-1.0 if left else 1.0, 1, 1)
+	var sh := _look * (SHOULDER_MID + turn * (Vector3(SHOULDER_OUT, 0, 0) * m))
+	var pole := _look * (turn * (ELBOW_POLE * m))
+	var inv := host.global_transform.affine_inverse()
+	var hand := host.global_transform * at
+	hand += (sh - hand).normalized() * away
+	var elbow := FpArm.elbow_at(hand, sh, pole, ARM_SCALE)
+	var under := _look * Vector3(0, -0.5, 0)   # a hand hangs under a handle that points the way its forearm does (the grip had no side to choose, and folded the wrist)
+	for _k in 2:   # the wrist sits back from the grip along the hand, and the hand turns with the forearm: twice settles it
+		var q := Quaternion(_grip_frame(_grip.to_head, inv.basis * ((elbow - hand).normalized() + under), wrist, prev))
+		arm.basis = Basis(q) * Basis.from_scale(m * ARM_SCALE)
+		arm.position = inv * hand + q * ((_grip.off as Vector3) * m)
+		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
+	joints.reach(elbow, sh)
