@@ -642,7 +642,7 @@ func sip_cocoa() -> bool:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if GameState.ui_open or not (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F):
+	if GameState.ui_open or Hands.cat_in_arms() or not (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F):
 		return
 	var n := _n()
 	var h := _hands()

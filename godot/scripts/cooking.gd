@@ -582,7 +582,7 @@ func _guest_usables() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if GameState.ui_open:
+	if GameState.ui_open or Hands.cat_in_arms():
 		return
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F and drink():
 		get_viewport().set_input_as_handled()   # F is also the car's: drinking comes first when you hold a bowl

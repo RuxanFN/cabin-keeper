@@ -2,11 +2,11 @@ class_name HudHotbar
 extends VBoxContainer
 ## What is in your hands, bottom right: a wooden square each, the picked one lit and raised, its key on one corner and
 ## how many on the other; the picked one's name hangs centred under it, so the squares stay evenly spaced. The first
-## square is empty hands. The first night the keys are written under the row.
+## square is empty hands. The first night the keys are written under the row. With Biscuit in your arms there is only her.
 
 const ICON := {"wood": "it_wood", "axe": "it_axe", "shovel": "it_shovel", "rod": "it_rod", "lantern": "it_lantern", "log": "it_log",
 	"cup": "it_cup", "blanket": "it_blanket", "dough": "it_dough", "cookies": "it_cookies", "veg": "it_veg", "crate": "it_crate",
-	"brush": "it_brush", "thermos": "it_thermos"}
+	"brush": "it_brush", "thermos": "it_thermos", "cat": "it_cat"}
 const DISH := {"soup": "it_soup", "stew": "it_stew", "porridge": "it_porridge", "chowder": "it_chowder", "fishstew": "it_fishstew"}
 
 var hint: PixelHud.Words
@@ -29,6 +29,8 @@ static func describe(k: String) -> Array:
 	var n: Dictionary = GameState.n
 	var icon: String = ICON.get(k, "it_veg")
 	var count := ""
+	if k == "cat":
+		return [icon, count, str(GameState.g.get("catName", "Biscuit"))]
 	match k:
 		"log", "cup", "blanket", "dough", "lantern", "crate":
 			count = "1x"
@@ -50,7 +52,7 @@ func _process(dt: float) -> void:
 	var hands: Hands = player.hands if player and "hands" in player else null
 	if hands == null:
 		return
-	var items: Array = hands.inv_items()
+	var items: Array = ["cat"] if Hands.cat_in_arms() else hands.inv_items()
 	var free := bool(GameState.n.get("handsFree", false))
 	var vp := get_viewport_rect().size
 	var sig := "%s|%s|%s|%s|%s" % [",".join(items), hands.held_key, free, PixelHud.sizes(), vp]
@@ -89,6 +91,10 @@ func _rebuild(items: Array, hands: Hands, free: bool) -> void:
 	_slots = PixelHud.row(2)
 	_slots.size_flags_horizontal = Control.SIZE_SHRINK_END
 	add_child(_slots)
+	if items == ["cat"]:
+		var c := describe("cat")
+		_add("E", c[0], c[1], c[2], true)
+		return
 	_add("X", "it_hand", "", "Empty hands" if free else "", free)
 	for i in items.size():
 		var d := describe(items[i])

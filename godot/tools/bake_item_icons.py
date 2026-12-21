@@ -91,6 +91,14 @@ def thermos(p):   # a tall flask with its steel cup screwed on top
     p.r(7, 8, 12, 15, G2).r(7, 9, 1, 14, G1).r(9, 8, 2, 15, G0).r(8, 8, 1, 15, G1).r(16, 8, 3, 15, G3).t((0, 0, 0, 0), (7, 8), (18, 8))
     p.r(7, 13, 12, 5, C1).r(9, 13, 2, 5, C0).r(16, 13, 3, 5, C2).r(7, 15, 12, 1, R1).r(9, 15, 2, 1, R0).r(16, 15, 3, 1, R2)
     p.r(7, 23, 12, 2, S2).r(9, 23, 2, 2, S0).r(16, 23, 3, 2, S3)
+def cat(p):   # Biscuit's face
+    O0, O1, O2, O3, PK = "#F7B86C", "#E58A3C", "#C86A24", "#8E4517", "#F2A0A0"
+    p.p([(2, 13), (3, 1), (11, 7)], O1).p([(23, 13), (22, 1), (14, 7)], O1).p([(4, 9), (4, 4), (8, 7)], PK).p([(21, 9), (21, 4), (17, 7)], PK)
+    p.e(1, 5, 24, 20, O1).l([(5, 7), (10, 6)], O0).l([(23, 13), (23, 18), (20, 22)], O2)
+    p.r(12, 5, 2, 5, O2).r(8, 6, 1, 3, O2).r(17, 6, 1, 3, O2).l([(1, 15), (3, 15)], O2).l([(22, 15), (24, 15)], O2)
+    p.e(7, 15, 12, 9, C0).p([(12, 10), (14, 10), (15, 16), (11, 16)], C0)
+    for x in (5, 16): p.e(x, 11, 5, 6, O3).r(x + 1, 12, 3, 4, DK).t(Y2, (x + 1, 15), (x + 3, 15)).t(C0, (x + 1, 12))
+    p.r(12, 16, 2, 1, R1).t(R2, (12, 17), (13, 17)).l([(9, 19), (11, 20)], O3).l([(14, 20), (16, 19)], O3).t(O3, (12, 19), (13, 19), (12, 18), (13, 18))
 def hand(p):   # an empty mitten: knitted red wool with a snowflake, thumb out, a striped cream cuff like the keeper's
     p.p([(8, 6), (10, 2), (13, 0), (17, 0), (20, 2), (22, 6), (22, 14), (20, 18), (9, 18), (8, 14)], R1)
     p.p([(1, 9), (3, 7), (5, 7), (9, 12), (9, 18), (6, 16), (2, 12)], R1)
@@ -102,7 +110,7 @@ def hand(p):   # an empty mitten: knitted red wool with a snowflake, thumb out, 
 
 ITEMS = {"axe": axe, "shovel": shovel, "rod": rod, "lantern": lantern, "wood": wood, "log": log, "cup": cup, "blanket": blanket,
          "dough": dough, "cookies": cookies, "veg": veg, "crate": crate, "bowl": empty_bowl, "soup": d_soup, "stew": hot(stew),
-         "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "brush": brush, "thermos": thermos, "hand": hand}
+         "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "brush": brush, "thermos": thermos, "hand": hand, "cat": cat}
 
 # ---- the small ones, placed pixel by pixel
 KEY = {"#": "#2E1E1A", "y": "#FFF0BE", "Y": "#FFD074", "o": "#F0A040", "r": "#DB5547", "R": "#F29A84", "q": "#8A2A2C",

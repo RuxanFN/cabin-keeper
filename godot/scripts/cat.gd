@@ -1071,8 +1071,11 @@ func _input(e: InputEvent) -> void:
 	if not carried or GameState.ui_open or not e.is_action_pressed("interact"):
 		return
 	get_viewport().set_input_as_handled()
-	if load("res://scripts/car_cat.gd").try_board(self):   # beside the keeper's car: she rides along (car_cat.gd; loaded here, not named: it extends this script)
-		return
+	use_arms()
+
+
+## The seated guest near enough to be introduced to her, or null.
+func _guest_near() -> Variant:
 	var pl := player_local()
 	var best = null
 	var bd := 2.2
@@ -1081,6 +1084,23 @@ func _input(e: InputEvent) -> void:
 		if d < bd:
 			bd = d
 			best = x
+	return best
+
+
+## What E (or a left click) does while she is in your arms, for the prompt under the crosshair.
+func arms_prompt() -> String:
+	if GameState.ui_open:
+		return ""
+	if load("res://scripts/car_cat.gd").can_board(self):
+		return "E: take %s for a ride" % cat_name()
+	var g = _guest_near()
+	return "E: introduce %s to %s" % [cat_name(), g.data.name] if g != null else "E: set %s down" % cat_name()
+
+
+func use_arms() -> void:
+	if load("res://scripts/car_cat.gd").try_board(self):   # beside the keeper's car: she rides along (car_cat.gd; loaded here, not named: it extends this script)
+		return
+	var best = _guest_near()
 	if best != null:
 		var gp := gpos(best)
 		put_down(gp)

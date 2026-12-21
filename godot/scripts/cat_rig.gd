@@ -1,7 +1,7 @@
 class_name CatRig
 extends RefCounted
 ## Biscuit's body (1.0 makeCatGLB and the pose blend in updateCat): `cat_tripo.glb` (Tripo models cut into parts by `blender/build_cat_tripo.py`; Body, Head, four legs, Tail0..6, ears, eyes,
-## pupils, mouth) driven every frame from the brain's state: a pose blended from POSES, a diagonal walk or gallop, hops,
+## jaw) driven every frame from the brain's state: a pose blended from POSES, a diagonal walk or gallop, hops,
 ## head look, blinks, ears, breathing and tail wag. The same rig dresses a kitten (a smaller copy with a simpler pose).
 ## Rotations are applied in Three.js's XYZ order, so the 1.0 numbers carry over unchanged.
 
@@ -23,11 +23,13 @@ var torso: MeshInstance3D
 var skel: Skeleton3D          ## torso, head and legs are one skinned mesh: bones `head`, `LegFL`... copy their nodes, `torso` breathes
 var skel_t: Transform3D       ## the skeleton in Body space
 var skin_bones: Array = []    ## per bone: [index, its node (null: torso), the node's rest in Body space, the bone's rest]
-var shut_mat: Material        ## her colour map with the eyes painted shut, swapped in while EyesShut shows
+var coat: ShaderMaterial      ## her fur, with lids that slide (biscuit_fur.gdshader)
+var lid := 0.0                ## how far her lids are closed, 0..1
 var legs: Array = []
 var lows: Array = []         ## per leg: the elbow (front) / hock (back) node, LegFLLow...
 var seg_a: Array = []        ## per leg: hip to that joint, metres
 var leg_y: Array = []
+var leg_z: Array = []
 var leg_len: Array = []      ## hip to paw, metres
 var upper_points: Array[PackedVector3Array] = []
 var paw_points: Array[PackedVector3Array] = []
@@ -38,10 +40,11 @@ var head_base := Vector3(.27, .11, 0)
 var tail: Array = []
 var ears: Array = []
 var ear_base: Array = []
-var pupils: Array = []
-var eyes_open: Node3D
-var eyes_shut: Node3D
-var mouth_open: Node3D
+var jaw: Node3D               ## grown-up Biscuit only: her lower jaw, with the tongue on it
+var tongue: MeshInstance3D
+var pocket: MeshInstance3D    ## the lining of her mouth
+var teeth: Array = []         ## little fangs: the upper two on her head, the lower two on the jaw
+var lick := 0.0               ## how far her tongue is out, 0..1
 var p: Dictionary = POSES.sleep.duplicate()
 var look := Vector2.ZERO     ## yaw, pitch of the head
 var ear_s := [Vector2.ZERO, Vector2.ZERO]   ## per ear: x out, y back
@@ -56,7 +59,6 @@ var tail_r: Array = []       ## per tail bead: sprung Vector2(yaw, pitch), so th
 var tail_v: Array = []
 var lift_v := 0.0            ## the body's smoothed up/down speed; the tail lags it
 var last_wy := NAN
-var pupil := 1.0
 var mouth := 0.0
 var dream := 0.0
 var dream_t := 6.0
@@ -78,6 +80,8 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	for i in 7:
 		names.append("Tail%d" % i)
 	names.append_array(["LegFLLow", "LegFRLow", "LegBLLow", "LegBRLow"])   # after the tail: the tail code indexes skin_bones from 8
+	if n.call("Jaw"):
+		names.append("Jaw")
 	for b in names:
 		var nd: Node3D = null if b == "torso" else n.call(b)
 		var i := skel.find_bone(b[0].to_lower() + b.substr(1))   # bones are lower-case: Godot renames ones that clash with a node
@@ -90,14 +94,22 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 		var nxt: Vector3 = skel_t * (skin_bones[9 + k][3] as Transform3D).origin if k < 6 else at + (at - (skel_t * (skin_bones[7 + k][3] as Transform3D).origin))
 		sb[2] = Transform3D(Basis(Quaternion(Vector3.LEFT, (nxt - at).normalized())), at)
 	var ss: MeshInstance3D = n.call("ShutSkin")
-	shut_mat = ss.get_active_material(0)
 	ss.visible = false
+	var fur: BaseMaterial3D = torso.mesh.surface_get_material(0)
+	coat = ShaderMaterial.new()
+	coat.shader = preload("res://shaders/biscuit_fur.gdshader")
+	coat.set_shader_parameter("coat", fur.albedo_texture)
+	coat.set_shader_parameter("bumps", fur.normal_texture)
+	coat.set_shader_parameter("rough_metal", fur.roughness_texture)
+	coat.set_shader_parameter("lids", (ss.get_active_material(0) as BaseMaterial3D).albedo_texture)
+	torso.material_override = coat
 	var belly: Node3D = n.call("Belly")
 	if belly:   # Tripo models: their belly height over 1.0's (.14) scales the pose drops
 		leg_k = (body_h + belly.position.y) / .14
 	for nm in ["LegFL", "LegFR", "LegBL", "LegBR"]:
 		legs.append(n.call(nm))
 		leg_y.append(legs[-1].position.y)
+		leg_z.append(legs[-1].position.z)
 		leg_len.append(-(n.call(nm + "Foot") as Node3D).position.y)
 		lows.append(n.call(nm + "Low"))
 		seg_a.append(-(lows[-1] as Node3D).position.y)
@@ -110,11 +122,15 @@ func _init(model := "res://assets/models/cat_tripo.glb") -> void:
 	for nm in ["EarL", "EarR"]:
 		ears.append(n.call(nm))
 		ear_base.append(ears[-1].rotation)
-	pupils = [n.call("PupilL"), n.call("PupilR")]
-	eyes_open = n.call("EyesOpen")
-	eyes_shut = n.call("EyesShut")
-	mouth_open = n.call("MouthOpen")
-	mouth_open.visible = false
+	jaw = n.call("Jaw")
+	if jaw:
+		tongue = n.call("Tongue")
+		pocket = n.call("MouthPocket")
+		teeth = [n.call("TeethUp"), n.call("TeethLow")]
+		for m in [tongue, pocket] + teeth:
+			m.visible = false
+	elif n.call("MouthOpen"):   # the kitten's old bead of a mouth: she never opens it
+		n.call("MouthOpen").visible = false
 	# Only the big parts cast shadows: the fire's omni light renders six shadow passes, so each small part (eyes, lids,
 	# ears, tail beads) costing a draw call in all of them adds up across Biscuit and the kittens for a shadow nobody sees.
 	for m in root.find_children("*", "MeshInstance3D", true, false):
@@ -277,11 +293,44 @@ func sync_skin(breath: float) -> void:
 	for sb in skin_bones:
 		var d: Transform3D = body_of(sb[1]) * sb[2].affine_inverse() if sb[1] else Transform3D(Basis.from_scale(Vector3(1, breath, breath)))
 		skel.set_bone_pose(sb[0], inv * d * skel_t * sb[3])
-	torso.material_override = shut_mat if eyes_shut.visible else null
+	coat.set_shader_parameter("head_turn", (inv * body_of(head) * (skin_bones[1][2] as Transform3D).affine_inverse() * skel_t).basis.orthonormalized())
 
 
 static func xyz(x: float, y: float, z: float) -> Basis:
 	return Basis(Vector3.RIGHT, x) * Basis(Vector3.UP, y) * Basis(Vector3.BACK, z)
+
+
+## Ease her lids to `close` (slowly when `gentle`), blinking at her own pace: now and then twice in a row, long and heavy when `drowsy`.
+func eyes(dt: float, close: float, gentle: bool, drowsy := false) -> void:
+	blink_t -= dt
+	if blink_t <= 0.0:
+		blink_t = .3 if _rng.randf() < .2 else 2.2 + _rng.randf() * 4.5
+		blink_d = .7 if drowsy else .11
+	blink_d -= dt
+	if blink_d > 0.0:
+		close = 1.0
+	pose_lids(move_toward(lid, close, dt * (3.2 if gentle else (15.0 if close > lid else 8.0))))
+
+
+## Close her lids by `k`: 0 wide open, 1 shut.
+func pose_lids(k: float) -> void:
+	lid = k
+	coat.set_shader_parameter("lid", smoothstep(0.0, 1.0, k))
+
+
+## Swing her jaw `open` (0 shut, 1 a full yawn) with her tongue `out` over the lower lip. Shut, nothing of it shows.
+func pose_mouth(open: float, out: float) -> void:
+	if jaw == null:
+		return
+	var shows := open > .02
+	pocket.visible = shows
+	tongue.visible = open > .12
+	for m in teeth:
+		m.visible = open > .12
+	jaw.rotation.z = -.42 * open if shows else 0.0
+	for m in [torso, pocket]:   # the lower lip levels out as it leaves the notch under her nose
+		m.set_blend_shape_value(0, smoothstep(.02, .3, open))
+	tongue.set_blend_shape_value(0, clampf(out, 0.0, 1.0) * smoothstep(.12, .3, open))
 
 
 ## One frame of Biscuit. c: the Cat (reads its pose, act, mood, speed...). walking, hop_k (-1 off the ground path), land_k.
@@ -336,6 +385,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		var front := i < 2
 		var lc := leg_cycle(u + g[0][i], amp, g[1])
 		var ly: float = leg_y[i] + .015 * lc.y * gait_w
+		var lz := 0.0
 		var gl := gait_leg(i, p.fl if front else p.bl, p.legS * (1.0 - land_k * .045 / leg_len[i]), lc)
 		var rot: float = gl.x
 		var ls: float = gl.y
@@ -352,13 +402,16 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			rot += kk * .35
 			ly += kk * .03
 		if act == "groom" and i == 0:
-			rot += gesture * lerpf(1.85, 1.55 + sin(t * 9.0) * .3, wash)
-			ls = lerpf(ls, .72, gesture)
-			ly += .03 * gesture
+			# licking, the paw is held up to her mouth; then it rubs her cheek
+			rot += gesture * lerpf(2.3, 1.55 + sin(t * 9.0) * .3, wash)
+			ls = lerpf(ls, lerpf(.88, .72, wash), gesture)
+			ly += lerpf(-.016, .03, wash) * gesture
+			lz = -signf(leg_z[0]) * .024 * gesture * (1.0 - wash)
 		if sleeping and front and dream > 0.0:
 			rot += sin(t * 22.0 + i) * .12 * dream
 		set_leg(i, rot, ls)
 		legs[i].position.y = ly
+		legs[i].position.z = leg_z[i] + lz
 		if not paw_points.is_empty() and airborne < 1.0:
 			var clearance := paw_height(i)
 			var adjust := clampf(-clearance, -.05, .08)
@@ -394,8 +447,8 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		hx = sin(t * 2.5) * .18
 	if act == "groom":
 		var side := signf(legs[0].position.z)
-		hz += gesture * lerpf(-.32 + sin(t * 11.0) * .07, -.15, wash)
-		hy += gesture * .28 * side * (1.0 - wash)
+		hz += gesture * lerpf(-.14 + sin(t * 9.0) * .05, -.15, wash)
+		hy -= gesture * .42 * side * (1.0 - wash)   # towards the paw
 		hx = gesture * wash * (.35 * side + sin(t * 9.0) * .1)
 	if act == "yawn" or (act == "wake" and a_t > 1.6):
 		hz += sin(minf(1.0, a_k if act == "yawn" else (a_t - 1.6) / 1.4) * PI) * .45
@@ -407,27 +460,26 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		hy += sin(t * 6.0) * .1
 	head.basis = xyz(hx - rx * .8, hy, hz)
 	head.position = head_base + Vector3(p.hdx, p.hdy, p.hdz)
-	# eyes: blinks at their own pace, slow blinks, closed when content
-	blink_t -= dt
-	if blink_t <= 0.0:
-		blink_t = 2.2 + _rng.randf() * 4.5
-		blink_d = .13
-	blink_d -= dt
-	var slow := act == "slowblink" and a_k > .2 and a_k < .8
-	var shut := sleeping or blink_d > 0.0 or c.pet_t > 0.0 or slow or (act == "groom" and a_k < .55) or act == "yawn" \
+	# eyes: blinks at their own pace (now and then two in a row, long heavy ones when she loafs), closed when content
+	var drowsy: bool = c.pose == "loaf" and act == ""
+	var slow := act == "slowblink" and a_k > .15 and a_k < .65
+	var content: bool = sleeping or c.pet_t > 0.0 or slow or (act == "groom" and a_k < .55) or act == "yawn" \
 		or (act == "wake" and a_t > 1.6) or act == "knead"
-	eyes_open.visible = not shut
-	eyes_shut.visible = shut
-	var dim := clampf(1.0 - float(GameState.n.get("fire", 50.0)) / 100.0, 0.0, 1.0)
-	var pt := 1.22 if (c.mood == "play" or act == "stalk" or sp > 1.5) else (.9 if c.mood == "happy" else (.8 if c.mood == "annoyed" else .95 + dim * .2))
-	pupil = lerpf_(pupil, pt, 1.0 - exp(-dt * 3.0))
-	for pp in pupils:
-		pp.scale = Vector3(1, pupil, pupil)
-	# mouth: meows and yawns
+	var rest := 0.0
+	if drowsy:   # nodding off: the lids sink, then she catches herself
+		rest = .3 + .25 * smoothstep(.2, 1.0, sin(t * .5))
+	elif act == "slowblink" or c.mood == "happy":   # a contented squint
+		rest = .26
+	elif c.mood == "annoyed":
+		rest = .34
+	eyes(dt, 1.0 if content else rest, content or drowsy or act in ["slowblink", "wake", "yawn"], drowsy)
+	# mouth: meows, yawns, and licking her paw
 	var mt := .9 if c.mouth_t > 0.0 else (sin(a_k * PI) if act == "yawn" else (sin(minf(1.0, (a_t - 1.6) / 1.4) * PI) if act == "wake" and a_t > 1.6 else 0.0))
 	mouth = lerpf_(mouth, mt, 1.0 - exp(-dt * 14.0))
-	mouth_open.visible = mouth > .05
-	mouth_open.scale = Vector3(1, .25 + mouth * .75, .8 + mouth * .2)
+	var licking := gesture * (1.0 - wash) if act == "groom" else 0.0
+	var stroke := .5 - .5 * sin(t * 9.0)   # out as her head dips, in as it lifts
+	lick = maxf(licking * lerpf(.25, 1.0, stroke), .3 * mouth if act == "yawn" else 0.0)
+	pose_mouth(maxf(mouth, .42 * licking), lick)
 	# ears: perked, relaxed, flattened, flicking
 	ear_t -= dt
 	if ear_t <= 0.0:
@@ -532,6 +584,5 @@ func animate_kitten(kp: Dictionary, phase: float, t: float, i: int, walking: boo
 	var hy: float = .35 if asleep else (.3 * side if groom else sin(t * .6 + i * 2.0) * .35)
 	var hz: float = -.3 if asleep else (-.3 + sin(t * 10.0) * .06 if groom else .08)
 	head.basis = xyz(.3 * side if groom else 0.0, hy, hz)
-	eyes_open.visible = not (asleep or groom)
-	eyes_shut.visible = asleep or groom
+	eyes(dt, 1.0 if asleep or groom else 0.0, asleep or groom)
 	sync_skin(1.0)
