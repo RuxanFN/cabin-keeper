@@ -42,29 +42,25 @@ func _ready() -> void:
 	layer = 90
 	_panel = Control.new()
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel.theme = PixelUi.theme()
 	_panel.visible = false
 	add_child(_panel)
 	_panel.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))   # `.gm`
-	var u := UiStyle.u()
 	var cc := CenterContainer.new()
 	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PixelUi.on_grid(cc)
 	_panel.add_child(cc)
-	var col := VBoxContainer.new()   # `.gcol`
-	col.custom_minimum_size.x = 600
-	col.add_theme_constant_override("separation", 0)
-	cc.add_child(col)
-	col.add_child(UiStyle.gkick("Admin panel · F9 to close"))
-	col.add_child(_gap(u * 1.1))
-	col.add_child(UiStyle.gtitle("Cheats"))
-	col.add_child(_gap(u * 2.2))
-	_coins = UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 1.02, 14, 18)), Color("#F3E3CC"), 0.0)   # `.gcol p`
+	var sheet := PixelUi.panel("Cheats")
+	cc.add_child(sheet)
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 3) as VBoxContainer
+	sheet.add_child(col)
+	col.add_child(PixelUi.label("ADMIN PANEL · F9 TO CLOSE", "PxHead", HORIZONTAL_ALIGNMENT_CENTER))
+	_coins = PixelUi.label("", "PxBody", HORIZONTAL_ALIGNMENT_CENTER)
 	col.add_child(_coins)
-	col.add_child(_gap(u * 1.1))
-	var grid := GridContainer.new()   # `.gm .admin`: two max-content columns, gap 0 3u
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", roundi(u * 3))
-	grid.add_theme_constant_override("v_separation", 0)
+	var grid := GridContainer.new()   # `.gm .admin`: three columns, so the page fits a 720p window
+	grid.columns = 3
+	PixelUi.fit(grid, Vector2.ZERO, 3)
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(grid)
 	var rest := {}
@@ -72,85 +68,71 @@ func _ready() -> void:
 		if item[0] in ["spawn", "morning", "night", "fly"]:
 			rest[item[0]] = item
 		else:
-			grid.add_child(_button(item))
-	col.add_child(_gap(u))   # `.admin-row` margin-top 1u
+			grid.add_child(_cell(_button(item)))
+	grid.add_child(_cell(_button(rest["morning"])))   # the last ones sit in the grid, so the columns line up
+	_fly_btn = _cell(_button(rest["fly"]))
+	grid.add_child(_fly_btn)
+	col.add_child(UpgradeBoard.h4("Visitors and nights"))
 	var vrow := _row("Visitor")
-	_who = OptionButton.new()   # the browser's own select
+	_who = OptionButton.new()   # the browser's own select, on a small plank with a paper list
+	_who.theme_type_variation = "PlankSmall"
 	_who.add_item("A regular traveler (random)")
 	for k in PorchVisitors.KINDS:
 		_who.add_item(String(PorchVisitors.KINDS[k].name) + " (porch)")
 		_who.set_item_metadata(_who.item_count - 1, k)
-	_who.add_theme_font_size_override("font_size", 12)
-	_who.custom_minimum_size = Vector2(348, 0)
+	PixelUi.fit(_who, Vector2(150, 0))
+	PixelUi.wire(_who)
+	var pop := _who.get_popup()
+	pop.theme = PixelUi.theme()
+	pop.add_theme_stylebox_override("panel", PixelUi.theme().get_stylebox("panel", "PxNote"))
+	pop.add_theme_stylebox_override("hover", PixelUi.theme().get_stylebox("panel", "PxRowOn"))
+	pop.add_theme_font_override("font", load(PixelUi.UI_800))
+	pop.add_theme_font_size_override("font_size", PixelUi.theme().get_font_size("font_size", "PxReply"))
+	pop.add_theme_color_override("font_color", PixelUi.INK)
+	pop.add_theme_color_override("font_hover_color", PixelUi.GOLD_HI)
 	vrow.add_child(_who)
 	vrow.add_child(_button(["spawn", "Spawn", true]))
 	col.add_child(vrow)
-	var mrow := HBoxContainer.new()   # "Skip to morning" sits in the left column
-	mrow.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var mb := _button(rest["morning"])
-	_morning_btn = mb
-	mrow.add_child(mb)
-	mrow.add_theme_constant_override("separation", 0)
-	var spacer := Control.new()
-	mrow.add_child(spacer)
-	_fly_btn = _button(rest["fly"])   # the right column, beside "Skip to morning"
-	mrow.add_child(_fly_btn)
-	col.add_child(mrow)
-	col.add_child(_gap(u))
 	var nrow := _row("Night")
-	_night = LineEdit.new()   # `.admin-row input`: 72 wide, Silkscreen 12, rgba(255,246,232,.08) with a .35 hairline
-	_night.custom_minimum_size = Vector2(72, 0)
+	_night = LineEdit.new()   # `.admin-row input`: the number on a key cap
+	PixelUi.fit(_night, Vector2(30, 0))
 	_night.text = "1"
-	_night.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, 12))
-	_night.add_theme_font_size_override("font_size", 12)
-	_night.add_theme_color_override("font_color", UiStyle.CREAM)
-	var ib := StyleBoxFlat.new()
-	ib.bg_color = Color(1, 0.965, 0.91, 0.08)
-	ib.set_border_width_all(2)
-	ib.border_color = Color(1, 0.965, 0.91, 0.35)
-	ib.set_corner_radius_all(6)
-	ib.content_margin_left = 8
-	ib.content_margin_right = 8
-	ib.content_margin_top = 8
-	ib.content_margin_bottom = 8
+	_night.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_night.add_theme_font_override("font", PixelUi.pixel_font())
+	_night.add_theme_font_size_override("font_size", PixelUi.theme().get_font_size("font_size", "PxText"))
+	_night.add_theme_color_override("font_color", PixelUi.INK)
+	_night.add_theme_color_override("caret_color", PixelUi.INK)
 	for st in ["normal", "focus", "read_only"]:
-		_night.add_theme_stylebox_override(st, ib)
+		_night.add_theme_stylebox_override(st, PixelUi.theme().get_stylebox("panel", "PxKey"))
 	nrow.add_child(_night)
 	nrow.add_child(_button(rest["night"]))
 	col.add_child(nrow)
-	col.add_child(_gap(u * 2.2))
+	col.add_child(PixelUi.gap(3))
 	var back := MenuBtn.main("Back to the cabin")
-	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(_close)
 	col.add_child(back)
 	_grid = grid
-	_morning_spacer = spacer
 
 
 var _grid: GridContainer
 var _who: OptionButton
-var _morning_spacer: Control
-var _morning_btn: Control
 var _fly_btn: Control
 var _fly: Camera3D        ## the free camera while it flies, else null
 var _fly_prev: Camera3D   ## the camera it took over from
 
 
-func _gap(h: float) -> Control:
-	var g := Control.new()
-	g.custom_minimum_size = Vector2(0, h)
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return g
-
-
 ## `.admin-row`: Silkscreen 11 label in #E6D6C2, centred, gap 8.
+## A plank as wide as its column, so the grid's columns line up.
+func _cell(b: Button) -> Button:
+	b.size_flags_horizontal = Control.SIZE_FILL
+	return b
+
+
 func _row(label: String) -> HBoxContainer:
-	var r := HBoxContainer.new()
+	var r := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 4) as HBoxContainer
 	r.alignment = BoxContainer.ALIGNMENT_CENTER
-	r.add_theme_constant_override("separation", 8)
-	var l := UiStyle.label(UiStyle.PIXEL, 11, UiStyle.CREAM_DIM, 0.0)
-	l.text = label.to_upper()
+	var l := PixelUi.label(label.to_upper(), "PxHead")
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	r.add_child(l)
 	return r
 
@@ -242,12 +224,6 @@ func _open() -> void:
 	_refresh()
 	_panel.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	await get_tree().process_frame   # "Skip to morning" takes the left column's width, so it lines up with the grid
-	var cells := _grid.get_children()
-	if cells.size() >= 2 and _morning_spacer:
-		_morning_spacer.custom_minimum_size.x = UiStyle.u() * 3
-		_morning_btn.custom_minimum_size.x = cells[0].size.x
-		_fly_btn.custom_minimum_size.x = cells[1].size.x
 
 
 func _close() -> void:

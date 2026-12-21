@@ -18,6 +18,7 @@ var _prev_cam: Camera3D
 var _look := Vector3.ZERO
 var _tried := ""
 var _root: Control
+var _sheet: PanelContainer   ## the paper page on the right, its board naming the category
 var _panel: VBoxContainer
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -56,7 +57,7 @@ func _ready() -> void:
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.theme = load("res://ui/theme.tres")
+	_root.theme = PixelUi.theme()
 	add_child(_root)
 	# `.gm.side`: a dark wash from the right, transparent to 38%, .6 at 56%, .86 at the edge
 	var g := Gradient.new()
@@ -72,24 +73,24 @@ func _ready() -> void:
 	wash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(wash)
-	# `.gcol` in `.gm.side`: 460 wide, `padding-right: max(28px, u*4)`, centred down the screen
-	var u := _u()
-	_panel = VBoxContainer.new()
-	_panel.anchor_left = 1.0
-	_panel.anchor_right = 1.0
-	_panel.anchor_top = 0.5
-	_panel.anchor_bottom = 0.5
-	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_panel.offset_right = -maxf(28.0, u * 4.0)
-	_panel.offset_left = _panel.offset_right - 460.0
-	_panel.add_theme_constant_override("separation", 0)
-	_root.add_child(_panel)
+	_sheet = PixelUi.panel(" ")
+	_root.add_child(_sheet)
+	_panel = PixelUi.fit(VBoxContainer.new(), Vector2(WIDTH, 0), 3) as VBoxContainer
+	_sheet.add_child(_panel)
+	_sheet.minimum_size_changed.connect(_place)
+	_root.resized.connect(_place)
 
 
-## `--u: min(1vw, 1.72vh)`, the unit 1.0's menus scale by.
-func _u() -> float:
-	var v := get_viewport().get_visible_rect().size
-	return minf(v.x * 0.01, v.y * 0.0172)
+const WIDTH := 214   ## art pixels: the page's column
+const RIGHT := 12    ## art pixels from the window's right edge
+
+
+## Down the right side, centred top to bottom, on the art grid.
+func _place() -> void:
+	var k := PixelUi.px()
+	var view := _root.size
+	_sheet.size = (_sheet.get_combined_minimum_size() / k).ceil() * k
+	_sheet.position = Vector2(view.x - _sheet.size.x - RIGHT * k, floorf((view.y - _sheet.size.y + PixelUi.SIGN_UP * k) * 0.5 / k) * k)
 
 
 func open(back: Callable) -> void:
@@ -189,11 +190,6 @@ func set_tab(key: String) -> void:
 	_build()
 
 
-const GOLD_ORANGE := UiStyle.AMBER   ## `.gkick`, `.ttab` underline, `.gm .shop-item .dtry` text
-const DIM := UiStyle.CREAM_DIM
-const GREEN := Color("#BFE3A8")
-
-
 func _build() -> void:
 	var had_focus := get_viewport().gui_get_focus_owner()
 	var focus_id: String = had_focus.get_meta("id", "") if had_focus else ""
@@ -202,77 +198,50 @@ func _build() -> void:
 		c.queue_free()
 	_rows.clear()
 	_tabs.clear()
-	var u := _u()
 	var C := decor.category(cat)
 	var sel := decor.selected(cat)
-	# `.gkick`: Silkscreen clamp(11, u*.9, 15), .2em, #FFC98A, a 26x2 bar either side, 12 gap, margin-bottom u*1.1
-	var kick := HBoxContainer.new()
-	kick.alignment = BoxContainer.ALIGNMENT_CENTER
-	kick.add_theme_constant_override("separation", 12)
-	kick.add_child(_bar(26, 2, 0.8))
-	kick.add_child(UiStyle.label(UiStyle.PIXEL, int(clampf(u * 0.9, 11.0, 15.0)), GOLD_ORANGE, 0.2))
-	(kick.get_child(1) as Label).text = "HOLLIS GARAGE" if garage else "DECORATE THE CABIN"
-	kick.add_child(_bar(26, 2, 0.8))
-	_panel.add_child(kick)
-	_gap(u * 1.1)
-	# `.gtitle`: Silkscreen clamp(26, u*3.1, 54), .06em, cream, lh 1.1, shadow 0 3px 0 bar; side: margin-bottom u*1.2
-	var title := UiStyle.label(UiStyle.PIXEL, int(clampf(u * 3.1, 26.0, 54.0)), UiStyle.CREAM, 0.06)
-	title.text = String(C.name).to_upper()
-	title.add_theme_color_override("font_outline_color", UiStyle.BAR)
-	title.add_theme_constant_override("outline_size", 4)
-	title.add_theme_color_override("font_shadow_color", UiStyle.BAR)
-	title.add_theme_constant_override("shadow_offset_y", 3)
-	title.add_theme_constant_override("shadow_outline_size", 0)
-	_panel.add_child(title)
-	_gap(u * 1.2)
-	# `.ttabs.dtabs`: wrap, gap u*.5 / u*1.3, centred; `.ttab`: Silkscreen clamp(9.5, u*.78, 13), .1em, #E9DAC6 at .58
-	var tabs := HFlowContainer.new()
+	_sheet.set_meta("title", String(C.name))
+	_sheet.accessibility_name = String(C.name)
+	_sheet.queue_redraw()
+	_panel.add_child(PixelUi.label("HOLLIS GARAGE" if garage else "DECORATE THE CABIN", "PxHead", HORIZONTAL_ALIGNMENT_CENTER))
+	var tabs := PixelUi.fit(HFlowContainer.new(), Vector2.ZERO, 2) as HFlowContainer
 	tabs.alignment = FlowContainer.ALIGNMENT_CENTER
-	tabs.add_theme_constant_override("h_separation", roundi(u * 1.3))
-	tabs.add_theme_constant_override("v_separation", roundi(u * 0.5))
+	tabs.add_theme_constant_override("v_separation", 2 * PixelUi.px())
 	for c in (Decor.PAINT_CATS if garage else DecorData.DECOR):
-		tabs.add_child(_tab(c, u))
+		tabs.add_child(_tab(c))
 	_panel.add_child(tabs)
-	_gap(1.0)
-	_panel.add_child(_bar(0, 1.5, 0.16, true))   # the tab row's `border-bottom: 1.5px solid rgba(255,246,232,.16)`
-	_gap(u * 1.5)
-	# `.gm .purse`: border-top 1px at .14, padding-top u*.9, margin-top u*1.2 (collapses into the gap above), Nunito 700 13.5
-	_panel.add_child(_bar(0, 1, 0.14, true))
-	_gap(u * 0.9)
-	var purse := HBoxContainer.new()
-	var n := UiStyle.label(UiStyle.UI_700, 13, DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	n.text = note if note != "" else "Point at a finish to try it on %s." % ("the car" if garage else "the cabin")
+	var purse := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 3) as HBoxContainer
+	var n := PixelUi.label(note if note != "" else "Point at a finish to try it on %s." % ("the car" if garage else "the cabin"), "PxBody")
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	purse.add_child(n)
-	var cl := UiStyle.label(UiStyle.UI_700, 13, DIM, 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	cl.text = "Coins"
-	purse.add_child(cl)
-	purse.add_child(_gapc(8))
-	var cb := UiStyle.label(UiStyle.PIXEL, 13, UiStyle.GOLD_PALE, 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	cb.text = str(int(GameState.g.coins))
+	var coin := PixelUi.icon_rect("coin")
+	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	purse.add_child(coin)
+	var cb := PixelUi.label(str(int(GameState.g.coins)), "PxText")
+	cb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	purse.add_child(cb)
 	_panel.add_child(purse)
-	# `.shop.dshop`: max-height min(48vh, 500), padding-right 12
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	UiStyle.amber_scroll(_scroll)
-	_panel.add_child(_scroll)
-	_list = VBoxContainer.new()
+	_scroll.follow_focus = true
+	_panel.add_child(PixelUi.faded(_scroll))
+	var pad := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 0)   # clear of the scrollbar
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(pad)
+	_list = PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 1) as VBoxContainer
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 0)
-	_scroll.add_child(_list)
+	pad.add_child(_list)
+	pad.add_child(PixelUi.fit(Control.new(), Vector2(6, 0)))
 	var focus_btn: Button
 	for o in C.opts:
-		var b := _row(o, sel, u)
+		var b := _row(o, sel)
 		if o.id == focus_id:
 			focus_btn = b
 	_scroll.custom_minimum_size.y = 0
-	_fit_scroll.call_deferred(minf(get_viewport().get_visible_rect().size.y * 0.48, 500.0))
-	# `.gbtns` margin-top u*2.2, then `.tbtn.primary`: Silkscreen clamp(15, u*1.12, 21), .08em, an orange lozenge
-	_gap(u * 2.2)
-	var done := MenuBtn.main("Done")   # `.tbtn.primary`
-	done.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_fit_scroll.call_deferred()
+	_panel.add_child(PixelUi.gap(2))
+	var done := MenuBtn.main("Done")
 	done.pressed.connect(close)
 	_panel.add_child(done)
 	var target: Control = focus_btn if focus_btn and not focus_btn.disabled else _tabs[cat]   # the tab, so nothing is previewed until you point at it
@@ -280,195 +249,91 @@ func _build() -> void:
 		target.call_deferred("grab_focus")
 
 
-func _fit_scroll(max_h: float) -> void:
-	if is_instance_valid(_scroll) and is_instance_valid(_list):
-		_scroll.custom_minimum_size.y = minf(_list.get_combined_minimum_size().y, max_h)
+## The list as tall as its rows, up to what the window leaves round the rest of the page.
+func _fit_scroll() -> void:
+	if not is_instance_valid(_scroll) or not is_instance_valid(_list):
+		return
+	var k := PixelUi.px()
+	var rest := _sheet.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	var room := _root.size.y - rest - (12 + PixelUi.SIGN_UP) * k
+	_scroll.custom_minimum_size.y = floorf(maxf(0.0, minf(_list.get_combined_minimum_size().y, room)) / k) * k
 
 
-func _gap(h: float) -> void:
-	var c := Control.new()
-	c.custom_minimum_size.y = h
-	_panel.add_child(c)
-
-
-func _gapc(w: float) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size.x = w
-	return c
-
-
-## A thin cream-gold or cream rule: `w` 0 stretches.
-func _bar(w: float, h: float, alpha: float, cream := false) -> ColorRect:
-	var r := ColorRect.new()
-	r.color = Color(1.0, 0.965, 0.91, alpha) if cream else Color(GOLD_ORANGE, alpha)
-	r.custom_minimum_size = Vector2(w, h)
-	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return r
-
-
-## `.ttab`: opacity .58 (1 when selected) and a 2px #FFC98A underline 10px under the text.
-func _tab(c: Dictionary, u: float) -> Button:
-	var on: bool = c.key == cat
-	var sz := int(clampf(u * 0.78, 9.5, 13.0))
+## A category's tab: lit wood with gold letters when it is the one open.
+func _tab(c: Dictionary) -> Button:
 	var t := Button.new()
-	t.flat = true
 	t.text = String(c.name).split(" ")[0].to_upper()
 	t.set_meta("id", "tab:" + c.key)
-	t.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, sz, 0.1))
-	t.add_theme_font_size_override("font_size", sz)
-	var col := UiStyle.CREAM if on else UiStyle.CREAM_DIM
-	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		t.add_theme_color_override(k, col)
-	UiStyle.glow(t)
-	t.modulate.a = 1.0 if on else 0.58
-	var e := StyleBoxEmpty.new()
-	e.content_margin_top = 2
-	e.content_margin_bottom = u * 0.85
-	e.content_margin_left = 0
-	e.content_margin_right = 0
-	for k in ["normal", "hover", "pressed", "focus", "disabled"]:
-		t.add_theme_stylebox_override(k, e)
-	if on:
-		var line := _bar(0, 2, 1.0)
-		line.color = GOLD_ORANGE
-		line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		line.offset_top = -4.5
-		line.offset_bottom = -2.5
-		t.add_child(line)
+	t.theme_type_variation = "PxTabOn" if c.key == cat else "PxTab"
+	PixelUi.fit(t, Vector2.ZERO)   # on the art grid where the flow sets it down
+	PixelUi.wire(t)
 	t.pressed.connect(set_tab.bind(c.key))
 	_tabs[c.key] = t
 	return t
 
 
-## `.shop-item`: chip, name over description, the buy button; padding u*.65, a 1px rule at .1 below.
-func _row(o: Dictionary, sel: String, u: float) -> Button:
+## A finish: its paint chip, the name over a line about it ("trying it" while it is on the cabin), and the plank to buy or use it.
+func _row(o: Dictionary, sel: String) -> Button:
 	var own := decor.owned(cat, o.id)
 	var used: bool = sel == o.id
-	var wrap := VBoxContainer.new()
-	wrap.add_theme_constant_override("separation", 0)
-	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_top", roundi(u * 0.65))
-	pad.add_theme_constant_override("margin_bottom", roundi(u * 0.65))
-	pad.add_theme_constant_override("margin_right", 4)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	var row := PixelUi.fit(HBoxContainer.new(), Vector2(0, 26), 5) as HBoxContainer
 	row.add_child(_chip(decor.chip(cat, o)))
-	var text := VBoxContainer.new()
+	var text := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 0) as VBoxContainer
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	text.add_theme_constant_override("separation", 0)
-	var nm := HBoxContainer.new()
-	nm.add_theme_constant_override("separation", 0)
-	var n := UiStyle.label(UiStyle.UI_800, 14, GREEN if used else UiStyle.CREAM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	n.text = o.name
+	var nm := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 0) as HBoxContainer
+	var n := PixelUi.label(o.name, "PxName")
+	if used:
+		n.add_theme_color_override("font_color", PixelUi.LEAF)
 	nm.add_child(n)
-	var tr := UiStyle.label(UiStyle.UI_700, 14, GOLD_ORANGE, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	tr.text = " · trying it"
+	var tr := PixelUi.label(" · trying it", "PxName")
+	tr.add_theme_color_override("font_color", PixelUi.BERRY)
 	tr.visible = false
 	tr.name = "Trying"
 	nm.add_child(tr)
 	text.add_child(nm)
-	var ds := UiStyle.label(UiStyle.UI_700, 12, DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	ds.text = o.desc
+	var ds := PixelUi.label(o.desc, "PxBody")
 	ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(ds)
 	row.add_child(text)
-	var b: Button = Button.new() if used else BuyBtn.new()
+	var b := BuyBtn.new()
 	b.set_meta("id", o.id)
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.disabled = used
-	if used:   # `.shop-item.owned .buy`: no lozenge, green text
-		b.text = "IN USE"
-		_orange(b, 9, 8, 11, 0.06)
-		b.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
-		b.add_theme_color_override("font_disabled_color", GREEN)
+	if used:
+		b.text = "In use"
+	elif own:
+		b.text = "Use"
 	else:
-		b.text = "USE" if own else "%d COINS" % int(o.cost)
-		if not own and int(GameState.g.coins) < int(o.cost):   # `.dshop .buy[aria-disabled]`
-			b.modulate = Color(0.8, 0.8, 0.8, 0.9)
-	b.custom_minimum_size.x = 104
+		b.text = str(int(o.cost))
+		b.price = true
+		if int(GameState.g.coins) < int(o.cost):   # `.dshop .buy[aria-disabled]`: still pressable, it says why
+			b.modulate = Color(1, 1, 1, 0.6)
 	b.pressed.connect(choose.bind(o.id))
 	b.focus_entered.connect(try_finish.bind(o.id))
 	row.add_child(b)
-	pad.add_child(row)
-	wrap.add_child(pad)
-	wrap.add_child(_bar(0, 1, 0.1, true))
-	_list.add_child(wrap)
-	_rows[o.id] = wrap
+	_list.add_child(row)
+	_rows[o.id] = row
 	return b
 
 
-## 1.0's `.buy` / `.tbtn.primary` lozenge: the orange gradient (its middle colour here), a 3px #8E4424 lip, cream text with a brown 1px drop.
-func _orange(b: Button, top: float, bottom: float, size: int, spacing: float) -> void:
-	b.flat = false
-	b.add_theme_font_override("font", UiStyle.font(UiStyle.PIXEL, size, spacing))
-	b.add_theme_font_size_override("font_size", size)
-	for k in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(k, UiStyle.CREAM)
-	b.add_theme_color_override("font_disabled_color", Color(1, 0.965, 0.91, 0.45))
-	b.add_theme_color_override("font_outline_color", Color(0.27, 0.12, 0.05, 0.0))
-	b.add_theme_color_override("font_shadow_color", Color(0.27, 0.12, 0.05, 0.8))
-	b.add_theme_constant_override("shadow_offset_y", 1)
-	b.add_theme_constant_override("shadow_offset_x", 0)
-	b.add_theme_constant_override("outline_size", 0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#D88049")
-	sb.set_corner_radius_all(7 if top == 9 else 10)
-	sb.border_width_bottom = 3
-	sb.border_color = Color("#8E4424")
-	sb.content_margin_top = top
-	sb.content_margin_bottom = bottom
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	for k in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(k, sb)
-	var dis := sb.duplicate() as StyleBoxFlat
-	dis.bg_color = Color(1, 0.965, 0.91, 0.07)
-	dis.border_width_bottom = 0
-	b.add_theme_stylebox_override("disabled", dis)
-
-
-## `.dchip`: 34x34, radius 7, the finish's colours in hard diagonal bands, a 1.5px cream ring at .28.
-func _chip(cols: Array) -> Control:
-	var img := Image.create(34, 34, false, Image.FORMAT_RGBA8)
-	for y in 34:
-		for x in 34:
-			img.set_pixel(x, y, cols[mini(int((x + y) / 68.0 * cols.size()), cols.size() - 1)])
-	var box := Panel.new()
-	box.custom_minimum_size = Vector2(34, 34)
-	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var round := StyleBoxFlat.new()
-	round.bg_color = Color.WHITE
-	round.set_corner_radius_all(7)
-	box.add_theme_stylebox_override("panel", round)
-	box.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
-	var tex := TextureRect.new()
-	tex.texture = ImageTexture.create_from_image(img)
-	tex.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.add_child(tex)
-	var ring := Panel.new()
-	var rs := StyleBoxFlat.new()
-	rs.bg_color = Color(0, 0, 0, 0)
-	rs.set_border_width_all(2)
-	rs.border_color = Color(1, 0.965, 0.91, 0.28)
-	rs.set_corner_radius_all(7)
-	ring.add_theme_stylebox_override("panel", rs)
-	ring.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(34, 34)
-	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	holder.add_child(box)
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	holder.add_child(ring)
-	return holder
-
-
-func _label(text: String, size: int, color: Color, align: int) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.horizontal_alignment = align
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	return l
+## The finish's colours in hard diagonal bands, on a pixel tile with a dark edge and cut corners (art pixels, drawn big).
+func _chip(cols: Array) -> TextureRect:
+	const N := 16
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in N:
+		for x in N:
+			var edge := x == 0 or y == 0 or x == N - 1 or y == N - 1
+			var corner := (x == 0 or x == N - 1) and (y == 0 or y == N - 1)
+			if corner:
+				continue
+			var c: Color = cols[mini(int(float(x + y) / (2 * N - 1) * cols.size()), cols.size() - 1)]
+			if edge:
+				c = PixelUi.OUTLINE
+			elif x == 1 or y == 1:
+				c = c.lightened(0.18)   # lit from the top left, like the other tiles
+			img.set_pixel(x, y, c)
+	var r := TextureRect.new()
+	r.texture = PixelUi._scaled(img)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return PixelUi.fit(r, Vector2(N, N)) as TextureRect
