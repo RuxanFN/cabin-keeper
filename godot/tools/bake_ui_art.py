@@ -12,6 +12,7 @@ PAL = {
     "p": "#FAECD0", "q": "#F3E0BC", "r": "#E8D0A8", "y": "#FFF8E6", "k": "#C9A97E",                  # paper
     "n": "#4B3A35", "N": "#B5A39A",                                                                # iron
     "g": "#FFC983", "G": "#FFE7A8", "o": "#D9963F", "O": "#B86E2C", "v": "#C3A68A", "V": "#D2B99F", "u": "#AD8F74", "U": "#8F725B",
+    "P": "#FBE3DC",                                                                                # a cross word's blush
     "f": "#C8423A", "F": "#E8705E", "e": "#3E6B3A", "E": "#5E8F4A"}
 PAL = {k: tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (255,) for k, v in PAL.items()}
 PAL["~"] = (18, 10, 8, 140)   # the logo's drop shadow
@@ -255,6 +256,39 @@ def star(half=False):
     return a
 SLIP = ["...##...", "..#Ff#..", "###ff###", "#yy##yy#", "#yyyyyy#", "#ykkkky#", "#yyyyyy#", "#ykkkky#", "#yyyyyy#", "#ykky###", "#yyyy#r#", "######.."]   # a note pinned to the page
 LETTER = ["###########", "##yyyyyyy##", "#y#yyyyy#y#", "#yy#yyy#yy#", "#yyy#F#yyy#", "#yyyyfyyyy#", "#yyyyyyyyy#", "#rrrrrrrrr#", "###########"]   # sealed with red wax
+# ---- over the scene: a guest's speech bubble, the tutorial's note, its arrow ----------------------------
+BUBBLE = ["..#######..", ".#ppppppp#.", "#ppppppppp#"] + ["#ppppppppp#"] * 5 + ["#ppppppppp#", ".#rrrrrrr#.", "..#######.."]
+TAIL = ["#ppppp#", "#rrrrr#", ".#rrr#.", "..#r#..", "...#..."]
+def note_card():
+    """A paper note to float over the scene: dark edged so it reads on snow, its corner folded, a drop shadow under it."""
+    a = Art(25, 21)
+    a.rect(2, 20, 23, 1, "~").rect(24, 2, 1, 18, "~")
+    a.rect(1, 0, 22, 20, "#").rect(0, 1, 24, 18, "#").rect(1, 1, 22, 18, "p").rect(1, 18, 22, 1, "r").rect(22, 2, 1, 16, "r")
+    a.map(17, 0, ["##.....", "p##....", "pr###..", "prkr##.", "prkkr##", "p######", "ppppp##"])   # a folded corner
+    for x in range(19, 24):
+        for y in range(0, x - 18): a.im.putpixel((x, y), (0, 0, 0, 0))
+    return a
+def pointer(turn):
+    """The tutorial's arrow at the screen's edge (1.0's tutarrow path, M14 9 36 24 14 39 20 24 in 48), turned `turn` eighths."""
+    import math
+    poly = [(7, 4.5), (18, 12), (7, 19.5), (10, 12)]
+    c, sn = math.cos(turn * math.pi / 4), math.sin(turn * math.pi / 4)
+    poly = [(12 + (x - 12) * c - (y - 12) * sn, 12 + (x - 12) * sn + (y - 12) * c) for x, y in poly]
+    if turn % 2: poly[1] = (21, 21)   # a diagonal tip rasterises blunt: reach it into the corner
+    def inside(px, py):
+        n, j, hit = len(poly), len(poly) - 1, False
+        for i in range(n):
+            (xi, yi), (xj, yj) = poly[i], poly[j]
+            if (yi > py) != (yj > py) and px < (xj - xi) * (py - yi) / (yj - yi) + xi: hit = not hit
+            j = i
+        return hit
+    a = Art(24, 24)
+    fill = {(x, y) for y in range(24) for x in range(24) if inside(x + 0.5, y + 0.5)}
+    for x, y in fill: a.put(x, y, "G" if (x, y - 1) not in fill or (x, y - 2) not in fill else ("o" if (x, y + 1) not in fill else "g"))
+    for y in range(24):
+        for x in range(24):
+            if (x, y) not in fill and any((x + dx, y + dy) in fill for dx in (-1, 0, 1) for dy in (-1, 0, 1)): a.put(x, y, "#")
+    return a
 def stitch(): return Art(8, 2).map(0, 0, ["kkkkk...", ".rrrrr.."])
 
 if __name__ == "__main__":
@@ -268,4 +302,4 @@ if __name__ == "__main__":
     Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
     groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")
     hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
-    key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
+    key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); note_card().save("note_card"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")

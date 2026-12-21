@@ -9,7 +9,7 @@ extends CanvasLayer
 
 const CPS_THEM := 38.0
 const CPS_YOU := 60.0
-const WIDTH := 380     ## art pixels: the page's column, wide enough for any name's board
+const WIDTH := 300     ## art pixels: the page's column, clear of the HUD's bars and hotbar at Largest text
 const BOTTOM := 12     ## art pixels from the bottom edge to the frame
 
 var on := false
@@ -73,7 +73,7 @@ func _ready() -> void:
 func _place() -> void:
 	var k := PixelUi.px()
 	var view := _panel.get_parent_control().size
-	_panel.size = _panel.get_combined_minimum_size()
+	_panel.size = (_panel.get_combined_minimum_size() / k).ceil() * k   # whole art pixels, so its top edge is on the grid
 	_panel.position = Vector2(floorf((view.x - _panel.size.x) * 0.5 / k) * k, view.y - _panel.size.y - roundi(BOTTOM - _dy) * k)
 
 
@@ -162,6 +162,8 @@ func _next() -> void:
 	_line.theme_type_variation = "PxSayYou" if you else "PxSay"
 	_clear_opts()
 	_hint.text = ""
+	_more.visible = true
+	_hint.visible = false   # an empty label still takes the row's gap and pushes "CLICK OR E" off centre
 
 
 func _ask(o: Array) -> void:
@@ -183,6 +185,8 @@ func _ask(o: Array) -> void:
 		_opts.add_child(box)
 	_paint_opts()
 	_hint.text = ("1-%d or W/S, then E" % o.size()).to_upper()
+	_hint.visible = true
+	_more.visible = false   # its faded room would push the reply hint off centre
 
 
 func _clear_opts() -> void:

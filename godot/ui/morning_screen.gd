@@ -42,6 +42,11 @@ func _ready() -> void:
 	_center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_center)
+	_center.sort_children.connect(func():   # centring an odd size lands between art pixels: back onto the grid
+		var k := PixelUi.px()
+		for c in _center.get_children():
+			c.size = (c.size / k).ceil() * k   # and whole art pixels across, so what sits at its far edge is on the grid too
+			c.position = ((_center.size - c.size) / (2 * k)).floor() * k)
 	_root.resized.connect(_fit_columns)
 
 
@@ -160,7 +165,8 @@ func _ledger_row(r: Dictionary) -> void:
 	tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if not none:
 		tip.add_child(_icon("coin_small", 7))
-	var t := PixelUi.label("0" if none else "+%d" % r.tip, "PxTerm")
+	var t := PixelUi.label("0" if none else "+%d" % r.tip, "PxTerm", HORIZONTAL_ALIGNMENT_RIGHT)
+	PixelUi.fit(t, Vector2(15, 0))   # room for "+99": every coin stands in one column
 	t.add_theme_color_override("font_color", PixelUi.INK_SOFT if none else PixelUi.LEAF)
 	tip.add_child(t)
 	_left.add_child(PixelUi.gap(2))
@@ -221,6 +227,10 @@ func _button(text: String, handler: Callable) -> Button:
 		_col.add_child(PixelUi.gap(1))
 		var row := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 6) as HBoxContainer
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.sort_children.connect(func():   # centred boards land between art pixels when the row's spare room is odd
+			var k := PixelUi.px()
+			for c in row.get_children():
+				c.position.x = floorf(c.position.x / k) * k)
 		_col.add_child(row)
 	_col.get_child(-1).add_child(b)
 	buttons.append(b)
@@ -294,7 +304,7 @@ func show_ending() -> void:
 	_section("Gifts")
 	_entry(_icon("slip", 12), ", ".join(gifts) if gifts else "No story guests this winter. Next time.")
 	_section("From the inn")
-	_entry(_icon("holly", 11), "Thank you for keeping the fire. Ada would have liked you.", "PxName")
+	_entry(_icon("holly", 11), "Thank you for keeping the fire. Ada would have liked you.", "PxBody")
 	_button("Keep the inn open", func(): next_night.emit())
 	_button("Start a new winter", func(): restart.emit())
 	buttons[0].call_deferred("grab_focus")

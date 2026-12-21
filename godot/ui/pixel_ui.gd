@@ -8,6 +8,11 @@ extends RefCounted
 ## Variations: Label PxHead, PxText (Silkscreen), PxName, PxBody (Nunito), all ink on paper; Button Plank, PlankSnow,
 ## PlankSmall, PxTab, PxTabOn, PxCard; PanelContainer PxPaper, PxPhoto, PxTag, PxKey.
 
+const PIXEL := "res://assets/fonts/silkscreen-latin-400-normal.woff2"   ## titles, names, buttons, keys and numbers
+const UI_800 := "res://assets/fonts/nunito-latin-800-normal.woff2"      ## sentences
+const UI_800_I := "res://assets/fonts/nunito-latin-800-italic.woff2"
+const UI_700 := "res://assets/fonts/nunito-latin-700-normal.woff2"
+
 # the logo's palette (assets/cabin-logo.svg), and the paper
 const OUTLINE := Color("#2E1E1A")
 const WOOD := Color("#8A5A3C")
@@ -84,6 +89,7 @@ static var _font: FontFile
 static var _icons := {}
 static var _icon_px := 0
 static var _art := {}
+static var _fixed := {}   ## box_at's, kept whatever the window does
 
 
 ## Screen pixels per art pixel: 2 at 720p and Steam Deck, 3 at 1080p, 4 at 1440p, 6 at 4K. Every menu fits in 640x360 art pixels.
@@ -139,13 +145,15 @@ static func _fill() -> void:
 	var lift := StyleBoxEmpty.new()
 	lift.content_margin_bottom = 2 * tp
 	t.set_stylebox("normal", "PxTerm", lift)
-	_label_type(t, "PxName", load(UiStyle.UI_800), roundi(7.5 * p * _text_k()), INK)
-	_label_type(t, "PxBody", load(UiStyle.UI_700), roundi(6.5 * p * _text_k()), INK_SOFT)
-	_label_type(t, "PxSay", load(UiStyle.UI_800), roundi(8 * p * _text_k()), INK)   # a spoken line, the biggest sentence on paper
-	_label_type(t, "PxSayYou", load(UiStyle.UI_800_I), roundi(8 * p * _text_k()), INK_SOFT)
-	_label_type(t, "PxReply", load(UiStyle.UI_800), roundi(7 * p * _text_k()), INK)
-	_label_type(t, "PxReplyOn", load(UiStyle.UI_800), roundi(7 * p * _text_k()), GOLD_HI)
+	_label_type(t, "PxName", load(UI_800), roundi(7.5 * p * _text_k()), INK)
+	_label_type(t, "PxBody", load(UI_700), roundi(6.5 * p * _text_k()), INK_SOFT)
+	_label_type(t, "PxSay", load(UI_800), roundi(8 * p * _text_k()), INK)   # a spoken line, the biggest sentence on paper
+	_label_type(t, "PxGoal", load(UI_800), roundi(11 * p * _text_k()), INK)   # the tutorial's goal, big
+	_label_type(t, "PxSayYou", load(UI_800_I), roundi(8 * p * _text_k()), INK_SOFT)
+	_label_type(t, "PxReply", load(UI_800), roundi(7 * p * _text_k()), INK)
+	_label_type(t, "PxReplyOn", load(UI_800), roundi(7 * p * _text_k()), GOLD_HI)
 	_panel_type(t, "PxNote", _box("card", 3, 7, 8, 3, Vector4(7, 5, 9, 5)))   # a slip with a folded corner, pinned to the page
+	_panel_type(t, "PxNoteCard", _box("note_card", 3, 7, 8, 4, Vector4(11, 8, 12, 9)))   # a note floating over the scene
 	_panel_type(t, "PxRowOn", _box("row_lit", 8, 5, 9, 5, Vector4(6, 3, 7, 4)))   # picked: lit wood under gold words
 	var row := StyleBoxEmpty.new()   # the same room round it, so picking a row moves nothing
 	for s in [[SIDE_LEFT, 6], [SIDE_TOP, 3], [SIDE_RIGHT, 7], [SIDE_BOTTOM, 4]]:
@@ -234,7 +242,7 @@ static func _button_type(t: Theme, name: String, art: String, top: int, pad: int
 static func pixel_font() -> FontFile:
 	if _font == null:
 		_font = FontFile.new()
-		_font.data = (load(UiStyle.PIXEL) as FontFile).data
+		_font.data = (load(PIXEL) as FontFile).data
 		_font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 		_font.hinting = TextServer.HINTING_NONE
 		_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
@@ -487,6 +495,24 @@ static func _scaled(img: Image) -> ImageTexture:
 	var i := img.duplicate() as Image
 	i.resize(img.get_width() * px(), img.get_height() * px(), Image.INTERPOLATE_NEAREST)
 	return ImageTexture.create_from_image(i)
+
+
+## A nine-patch from the art at `k` screen pixels an art pixel, for art drawn somewhere other than the window (a SubViewport).
+static func box_at(art: String, l: int, t: int, r: int, b: int, k: int) -> StyleBoxTexture:
+	var id := "%s@%d" % [art, k]
+	if not _fixed.has(id):
+		var img := _image(ART % art)
+		img.resize(img.get_width() * k, img.get_height() * k, Image.INTERPOLATE_NEAREST)
+		var sb := StyleBoxTexture.new()
+		sb.texture = ImageTexture.create_from_image(img)
+		sb.texture_margin_left = l * k
+		sb.texture_margin_top = t * k
+		sb.texture_margin_right = r * k
+		sb.texture_margin_bottom = b * k
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		_fixed[id] = sb
+	return _fixed[id]
 
 
 ## A nine-patch from the art: l, t, r, b art pixels stay whole, the middle repeats. `m` is the padding, left top right bottom.

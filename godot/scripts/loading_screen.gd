@@ -78,7 +78,7 @@ var _args := OS.get_cmdline_user_args()
 var _cam: Camera3D
 var _ui: Control
 var _lights: Control
-var _tip: Label
+var _tip: PixelHud.Words
 var _tip_i := 0
 var _fade: ColorRect
 var _glow: GradientTexture2D
@@ -99,6 +99,8 @@ var _shot_done := false
 func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if "--loading-shot" in _args and "--text" in _args:   # the shot at a text size: 0 Normal, 1 Large, 2 Largest
+		GameState.settings["text"] = int(_args[_args.find("--text") + 1])
 	_fade = ColorRect.new()
 	_fade.color = Color(NIGHT, 0.0)
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -422,24 +424,20 @@ func _build_ui() -> void:
 	_lights.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lights.draw.connect(_draw_lights)
 	_ui.add_child(_lights)
-	var u := UiStyle.u()
-	var tip_box := VBoxContainer.new()
-	tip_box.add_theme_constant_override("separation", roundi(u * 0.55))
+	var tip_box := PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 3) as VBoxContainer   # floating like the HUD: outlined pixel words
+	tip_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tip_box.anchor_top = 1.0
 	tip_box.anchor_bottom = 1.0
 	tip_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	tip_box.offset_left = _margin().x
-	tip_box.offset_bottom = -_margin().y
-	tip_box.offset_right = _margin().x + _ui.get_viewport_rect().size.x * 0.5
+	var k := PixelUi.px()
+	tip_box.offset_left = floorf(_margin().x / k) * k
+	tip_box.offset_bottom = -floorf(_margin().y / k) * k
 	_ui.add_child(tip_box)
-	var head := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.95, 10.0, 22.0)), UiStyle.GOLD, 0.12, HORIZONTAL_ALIGNMENT_LEFT)
-	head.text = "KEEPER'S TIP"
-	tip_box.add_child(head)
-	_tip = UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 1.3, 13.0, 30.0)), UiStyle.CREAM, 0.02, HORIZONTAL_ALIGNMENT_LEFT)
-	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip_box.add_child(_tip)
+	tip_box.add_child(PixelHud.text("KEEPER'S TIP", PixelUi.GOLD))
 	_tip_i = randi() % TIPS.size()
-	_tip.text = TIPS[_tip_i]
+	_tip = PixelHud.text(TIPS[_tip_i], PixelUi.CREAM, true)
+	_tip.wrap = 280   # art pixels: about half the screen
+	tip_box.add_child(_tip)
 
 
 func _next_tip() -> void:
@@ -500,4 +498,4 @@ func _draw_lights() -> void:
 		_lights.draw_rect(Rect2(bx, by + px, px * 3.0, px * 2.0), glass)
 		_lights.draw_rect(Rect2(bx + px, by + px * 3.0, px, px), glass)
 		if k > 0.0:   # the hot spot
-			_lights.draw_rect(Rect2(bx, by + px, px, px), Color(UiStyle.CREAM, k * 0.85))
+			_lights.draw_rect(Rect2(bx, by + px, px, px), Color(PixelUi.CREAM, k * 0.85))
