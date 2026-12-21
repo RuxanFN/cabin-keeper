@@ -54,7 +54,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			_lmb_down = false
 			var used: bool = GameState.n.get("clickUsed", false)   # the shovel dug or the axe rose on this press (1.0 shovelPress/chopPress)
 			GameState.n["clickUsed"] = false
-			if _target and not used:
+			var cat := Hands.cat_in_arms()
+			if cat and not used:
+				get_viewport().set_input_as_handled()
+				cat.use_arms()
+			elif _target and not used:
 				get_viewport().set_input_as_handled()
 				qa_clicks += 1
 				_target.interact(self)
@@ -295,6 +299,10 @@ func _step_up(motion: Vector3) -> void:
 func _pick_target() -> void:
 	var prev := _target
 	_target = null
+	var cat := Hands.cat_in_arms()
+	if cat:   # no hand left to use anything
+		get_tree().call_group("hud", "show_prompt", cat.arms_prompt())
+		return
 	var text := ""
 	var from := cam.global_position
 	var fwd := -cam.global_basis.z

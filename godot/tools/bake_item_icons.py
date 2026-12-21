@@ -90,6 +90,14 @@ def thermos(p):
     p.l([(18, 12), (22, 13), (22, 19), (18, 20)], S2, 2)
     p.r(5, 10, 14, 12, G2).r(5, 10, 3, 12, G1).r(16, 10, 3, 12, G3).r(6, 22, 12, 2, G3).r(5, 14, 14, 3, C1).r(16, 14, 3, 3, C2)
     p.e(5, 7, 14, 6, S0).e(6, 8, 12, 4, N3).e(8, 9, 6, 2, N2)
+def cat(p):   # Biscuit's face
+    O0, O1, O2, O3, PK = "#F7B86C", "#E58A3C", "#C86A24", "#8E4517", "#F2A0A0"
+    p.p([(2, 13), (3, 1), (11, 7)], O1).p([(23, 13), (22, 1), (14, 7)], O1).p([(4, 9), (4, 4), (8, 7)], PK).p([(21, 9), (21, 4), (17, 7)], PK)
+    p.e(1, 5, 24, 20, O1).l([(5, 7), (10, 6)], O0).l([(23, 13), (23, 18), (20, 22)], O2)
+    p.r(12, 5, 2, 5, O2).r(8, 6, 1, 3, O2).r(17, 6, 1, 3, O2).l([(1, 15), (3, 15)], O2).l([(22, 15), (24, 15)], O2)
+    p.e(7, 15, 12, 9, C0).p([(12, 10), (14, 10), (15, 16), (11, 16)], C0)
+    for x in (5, 16): p.e(x, 11, 5, 6, O3).r(x + 1, 12, 3, 4, DK).t(Y2, (x + 1, 15), (x + 3, 15)).t(C0, (x + 1, 12))
+    p.r(12, 16, 2, 1, R1).t(R2, (12, 17), (13, 17)).l([(9, 19), (11, 20)], O3).l([(14, 20), (16, 19)], O3).t(O3, (12, 19), (13, 19), (12, 18), (13, 18))
 def hand(p):   # an empty mitten
     p.p([(8, 4), (11, 1), (16, 1), (19, 4), (19, 18), (8, 18)], R1).e(2, 9, 8, 7, R1).r(6, 12, 4, 6, R1)
     p.l([(9, 4), (11, 2), (15, 2)], R0).r(9, 4, 2, 10, R0).r(17, 5, 2, 12, R2).e(3, 10, 4, 3, R0).l([(8, 12), (8, 15)], R3)
@@ -99,7 +107,7 @@ def hand(p):   # an empty mitten
 
 ITEMS = {"axe": axe, "shovel": shovel, "rod": rod, "lantern": lantern, "wood": wood, "log": log, "cup": cup, "blanket": blanket,
          "dough": dough, "cookies": cookies, "veg": veg, "crate": crate, "bowl": empty_bowl, "soup": d_soup, "stew": hot(stew),
-         "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "brush": brush, "thermos": thermos, "hand": hand}
+         "porridge": hot(porridge), "chowder": hot(chowder), "fishstew": hot(fishstew), "brush": brush, "thermos": thermos, "hand": hand, "cat": cat}
 
 # ---- the small ones, placed pixel by pixel
 KEY = {"#": "#2E1E1A", "y": "#FFF0BE", "Y": "#FFD074", "o": "#F0A040", "r": "#DB5547", "R": "#F29A84", "q": "#8A2A2C",
