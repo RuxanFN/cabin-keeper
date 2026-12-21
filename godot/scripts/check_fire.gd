@@ -48,6 +48,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	o[1].interact(player)
 	if n.log or not n.blockLog:
 		return "setting the log down left log %s, blockLog %s" % [n.log, n.blockLog]
+	var top := inn.find_child("StumpTop", true, false) as MeshInstance3D
+	var foot := inn.to_global(Chopping.BLOCK + Vector3(0, Chopping.LOG_Y - 0.225, 0)).y
+	if top and absf(foot - (top.global_transform * top.get_aabb()).end.y) > 0.015:
+		return "the log stands %.3f m off the stump" % (foot - (top.global_transform * top.get_aabb()).end.y)
 	# raise the axe and split it cleanly
 	n["logKind"] = null
 	n["wood"] = 0

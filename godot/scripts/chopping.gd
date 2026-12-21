@@ -11,7 +11,7 @@ extends Node3D
 ## and `n.birchWood`.
 
 const BLOCK := Vector3(0.9, 0.0, 6.6)
-const LOG_Y := 0.8                       ## the log on the block: centre height, .45 long, .12 across
+const LOG_Y := 0.7                       ## the log on the block: centre height, .45 long, so it stands on the stump's top (.475)
 const PILE_AT := Vector3(-3.1, 0.0, 4.55)
 const AXE_GRAIN := [-0.26, -0.13, 0.0]
 const AXE_SPOT := [-10.0, -5.0, 5.0, 10.0]
@@ -579,7 +579,7 @@ func _process(dt: float) -> void:
 		if not _swing.hit and _swing.t >= _swing.hit_at:
 			_swing.hit = true
 			do_chop(_swing.grade)
-		if _swing.t > _swing.hit_at + 0.5:
+		if _swing.t > _swing.hit_at + 0.36:
 			_swing = {}
 	elif hands and not (felling and felling.busy()):
 		if _lift > 0.01:
@@ -605,8 +605,8 @@ func _hands() -> Hands:
 func _swing_pose() -> Dictionary:
 	if not _swing.has("from"):
 		_swing["from"] = _axe_now.duplicate()
-		_swing["up"] = 0.08 + 0.08 * (1.0 - clampf(_lift, 0.0, 1.0))
-		_swing["hit_at"] = _swing.up + 0.11
+		_swing["up"] = 0.06 + 0.06 * (1.0 - clampf(_lift, 0.0, 1.0))
+		_swing["hit_at"] = _swing.up + 0.08
 		_lift = 0.0
 	var s: float = _swing.t
 	var u: float = _swing.up
@@ -623,7 +623,7 @@ func _swing_pose() -> Dictionary:
 		P.rx += sin((s - h) * 95.0) * 0.035 * f
 		P.y += 0.01 * f
 	else:
-		P = _mix(AXE_POSE.hit, AXE_POSE.rest, _smooth(minf(1.0, (s - h - 0.08) / 0.42)))
+		P = _mix(AXE_POSE.hit, AXE_POSE.rest, _smooth(minf(1.0, (s - h - 0.08) / 0.28)))
 	return P
 
 

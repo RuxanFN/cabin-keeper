@@ -246,7 +246,7 @@ func wind_up(i: int, by_key: bool) -> void:
 	if not ch.holding_axe() or busy() or not ch._swing.is_empty() or not ch._raise.is_empty() or T.has("skip") or not T.state in ["up", "lie"]:
 		return
 	if T.state == "lie":
-		_swing = {"t": 0.0, "i": i, "hit": false, "over": true, "aim": [], "peak": false, "from": _pose("rest"), "up": 0.26}
+		_swing = {"t": 0.0, "i": i, "hit": false, "over": true, "aim": [], "peak": false, "from": _pose("rest"), "up": 0.16}
 		return
 	_wind = {"t": 0.0, "i": i, "by_key": by_key, "ticked": false}
 
@@ -931,7 +931,7 @@ func _tick_swing(dt: float) -> void:
 	var cock := _pose("over" if _swing.over else "cock")
 	var hit := _pose("down" if _swing.over else "hit")
 	var up: float = _swing.up
-	var quick := 1.0 if _swing.over else 0.6   # felling goes faster than cutting up (Christian), still long enough to see the arms go round
+	var quick := 0.55 if _swing.over else 0.6   # quick (Christian), still long enough to see the arms go round
 	var land := up + (0.24 if _swing.peak else 0.27) * quick
 	var stuck := maxf(BITE + 0.04, STUCK * quick)
 	var pull := 0.12 * quick
