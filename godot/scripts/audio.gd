@@ -475,6 +475,7 @@ func _process(dt: float) -> void:
 	if _gust_t <= 0.0:
 		_gust_t = 25.0 + randf() * 35.0
 		play("gust_out" if open else "gust_in", null, 0.7 + s * 0.6, 1.0, "Ambience")
+		get_tree().call_group("cat", "gust")   # Biscuit hears it
 	_beam_t -= dt * (0.0 if out else 1.0 + (0.8 if float(n.get("cabin", 100)) < 40.0 else 0.0) + s * 0.5)
 	if _beam_t <= 0.0:
 		_beam_t = 35.0 + randf() * 50.0

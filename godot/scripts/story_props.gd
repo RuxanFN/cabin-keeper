@@ -139,9 +139,32 @@ func build_keepsakes() -> void:
 		g.position = Vector3(-0.42 + i * 0.16, 1.62, -2.43)
 		_keep.add_child(g)
 		_keepsake(g, String(k.kind))
+		if k.kind == "mouse":   # Biscuit's toy: E tosses it (CatToy)
+			g.add_to_group("mantel_mouse")
+			var toy := get_tree().get_first_node_in_group("cat_toy") as CatToy
+			g.visible = toy == null or toy.st == "home"
+			_keep.add_child(_usable(g.position + Vector3(0, 0.05, 0.1), 1.8, _mouse_label.bind(k), _toss_mouse))
+			continue
 		g.add_child(_usable(Vector3(0, 0.05, 0.1), 1.8, func():
 			var nm := String(SD.KEEPSAKES[k.kind])
 			return "%s · from %s, night %d" % [nm[0].to_upper() + nm.substr(1), k.from, int(k.night)]))
+
+
+func _toy() -> CatToy:
+	return get_tree().get_first_node_in_group("cat_toy") as CatToy
+
+
+func _mouse_label(k: Dictionary) -> String:
+	var toy := _toy()
+	if toy == null or not toy.cat.is_visible_in_tree() or toy.cat.carried:
+		return "A knitted mouse · from %s, night %d" % [k.from, int(k.night)]
+	return "E: toss the knitted mouse for " + toy.cat.cat_name() if toy.st == "home" else ""
+
+
+func _toss_mouse() -> void:
+	var toy := _toy()
+	if toy and toy.st == "home" and toy.cat.is_visible_in_tree() and not toy.cat.carried:
+		toy.toss()
 
 
 func _keepsake(g: Node3D, kind: String) -> void:

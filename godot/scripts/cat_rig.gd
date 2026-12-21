@@ -351,6 +351,9 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			var kk := knead * maxf(0.0, sin(t * 7.0 + i * PI))
 			rot += kk * .35
 			ly += kk * .03
+		if act == "bat" and i == 0:   # a paw at the mouse, or at the snow
+			rot += gesture * (1.0 + sin(t * 11.0) * .5)
+			ls = lerpf(ls, .9, gesture)
 		if act == "groom" and i == 0:
 			rot += gesture * lerpf(1.85, 1.55 + sin(t * 9.0) * .3, wash)
 			ls = lerpf(ls, .72, gesture)
@@ -364,7 +367,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			var adjust := clampf(-clearance, -.05, .08)
 			if adjust < 0.0:
 				adjust *= 1.0 - gait_w
-				if i == 0 and act == "groom":
+				if i == 0 and act in ["groom", "bat"]:
 					adjust *= 1.0 - gesture
 				elif front and act == "knead":
 					adjust *= 1.0 - knead
@@ -403,6 +406,8 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		hz += (-.35 + sin(t * 13.0) * .03) * (knead if act == "knead" else gesture)
 	if act == "stalk":
 		hz += -.08
+	if act == "lick":   # washing a kitten
+		hz += gesture * (-.3 + sin(t * 8.0) * .09)
 	if act == "huff":
 		hy += sin(t * 6.0) * .1
 	head.basis = xyz(hx - rx * .8, hy, hz)
@@ -419,7 +424,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	eyes_open.visible = not shut
 	eyes_shut.visible = shut
 	var dim := clampf(1.0 - float(GameState.n.get("fire", 50.0)) / 100.0, 0.0, 1.0)
-	var pt := 1.22 if (c.mood == "play" or act == "stalk" or sp > 1.5) else (.9 if c.mood == "happy" else (.8 if c.mood == "annoyed" else .95 + dim * .2))
+	var pt := 1.22 if (c.mood == "play" or act == "stalk" or sp > 1.5) else (1.3 if c.mood == "scared" else .9 if c.mood == "happy" else (.8 if c.mood == "annoyed" else .95 + dim * .2))
 	pupil = lerpf_(pupil, pt, 1.0 - exp(-dt * 3.0))
 	for pp in pupils:
 		pp.scale = Vector3(1, pupil, pupil)
@@ -434,8 +439,8 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		ear_t = (4.0 if sleeping else 2.5) + _rng.randf() * 6.0
 		ear_tw[_rng.randi() % 2] = .2
 	# (kept small: the Tripo ears are thin cut pieces, and tipped far their jagged edges show)
-	var ear_out := .45 if c.mood == "annoyed" else (.08 if sleeping else (.2 if act == "yawn" else (.14 if (c.mood == "happy" or c.pet_t > 0.0) else (-.05 if (act == "stalk" or c.mood == "play") else .06))))
-	var ear_back := .3 if c.mood == "annoyed" else (.15 if act == "yawn" else 0.0)
+	var ear_out := .45 if c.mood in ["annoyed", "scared"] else (.08 if sleeping else (.2 if act == "yawn" else (.14 if (c.mood == "happy" or c.pet_t > 0.0) else (-.05 if (act == "stalk" or c.mood == "play") else .06))))
+	var ear_back := .3 if c.mood in ["annoyed", "scared"] else (.15 if act == "yawn" else 0.0)
 	for i in 2:
 		ear_tw[i] -= dt
 		var flick: float = sin((.2 - ear_tw[i]) / .2 * PI) * .55 if ear_tw[i] > 0.0 else 0.0
