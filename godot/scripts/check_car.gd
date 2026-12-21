@@ -280,16 +280,31 @@ func _parts_run(rider: Node3D) -> String:
 	# wipers: snow on the glass, the blades sweep and the fans come clear
 	parts.dust(0.8)
 	var s0 := parts.strokes
+	var clods0 := parts.clods_thrown
+	var pane: CarParts.Pane = parts._panes[0]
+	var scraped := false
+	var banked := 0.0
 	var wl: Node3D = _car.get_node("Model").find_child("WiperL")
 	var rest := wl.basis
 	var moved := false
 	for i in 20:
 		await _secs(0.1)
 		moved = moved or not wl.basis.is_equal_approx(rest)
+		scraped = scraped or parts._scrape.playing
+		if pane.at > 0.1:   # snow ahead of the blade stands deeper than what fell
+			for d in pane.depth:
+				banked = maxf(banked, d)
 	if parts.strokes <= s0 or not moved:
 		return "the wipers did not run with snow on the glass (%d strokes)" % (parts.strokes - s0)
 	if parts.fresh > 0.05 or parts.glass_snow < 0.5:   # the rubber scrapes the fans clean
 		return "after a stroke the wiped fan holds %.2f snow and the rest of the glass %.2f" % [parts.fresh, parts.glass_snow]
+	if not scraped:
+		return "the wipers made no sound"
+	if banked < 1.4 or parts.clods_thrown <= clods0:
+		return "the blades pushed no bank of snow (deepest %.2f) or threw none (%d clods)" % [banked, parts.clods_thrown - clods0]
+	for m in [Vector2(0.35, 0.3), Vector2(0.62, 0.35), Vector2(0.7, 0.3), Vector2(1.0, 0.3)]:   # the driver's view, the middle between the hubs, the passenger's
+		if pane.depth[pane.idx(m)] > 0.3:
+			return "snow left on the windshield at %s (%.2f)" % [m, pane.depth[pane.idx(m)]]
 	var mat := (_car.get_node("Model").find_child("Windshield") as MeshInstance3D).material_override as ShaderMaterial
 	if mat == null or mat.get_shader_parameter("snow_map") == null:
 		return "the windshield's glass shader has no snow map"
@@ -300,6 +315,24 @@ func _parts_run(rider: Node3D) -> String:
 		await _secs(0.1)
 	if parts.wiping:
 		return "the wipers kept running on clear glass (fan snow %.2f)" % parts.fresh
+	# falling snow alone builds up until they come on by themselves: 40 s of an ordinary night, run through at once
+	parts.dust(0.0)
+	var amt := Snowfall.amt
+	Snowfall.amt = 0.4
+	var s2 := parts.strokes
+	var deepest := 0.0
+	var t0 := Time.get_ticks_usec()
+	for i in 1200:
+		parts._wipe(1.0 / 30.0)
+		deepest = maxf(deepest, parts.fresh)
+	print("wipers: 40 s of snow, %d strokes, %.2f deep at most, %.2f ms a frame" % [parts.strokes - s2, deepest, (Time.get_ticks_usec() - t0) / 1200000.0])
+	Snowfall.amt = amt
+	if parts.strokes == s2 or deepest < CarParts.WIPE_AT:
+		return "snow never built up enough for the wipers (%.2f deep, %d strokes)" % [deepest, parts.strokes - s2]
+	for i in 30:
+		if not parts.wiping:
+			break
+		await _secs(0.1)
 	# Q: the wipers on by hand, on clear glass, and off again
 	var s1 := parts.strokes
 	parts.toggle_wipers()

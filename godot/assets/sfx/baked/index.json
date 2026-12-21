@@ -99,7 +99,7 @@
  "honk": 1,
  "rattle": 3,
  "static": 1,
- "wiper": 1,
+ "wiper": 4,
  "crank": 1,
  "wrench": 2,
  "catch": 1,
@@ -118,5 +118,6 @@
  "fell_fall": 2,
  "fell_crash": 2,
  "fell_limbs": 4,
- "talk": 8
+ "talk": 8,
+ "wiper_clunk": 2
 }
