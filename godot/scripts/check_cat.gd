@@ -54,6 +54,47 @@ func _stand_by(offset: Vector3) -> void:
 	_player.global_position = _inn.to_global(Vector3(_cat.position.x, 0.05, _cat.position.z) + offset)
 
 
+## From every open patch of floor to every other and to each of her spots: no leg of the way crosses furniture, nor a guest
+## standing in the middle of the room.
+func _routes(host: Node) -> String:
+	var stops: Array = Cat.WP.filter(func(w): return _cat.is_free(w.x, w.z))
+	var ends: Array = stops.duplicate()
+	for s in _cat.spots().values():
+		ends.append(s.get("approach", s.p))
+	var guest := _stub(host, Vector3(.2, 0, .9))
+	var legs := 0
+	for a in stops:
+		for b in ends:
+			var at: Vector3 = a
+			for p in _cat.route(a, b):
+				if not _cat.line_clear(at, p):
+					guest.free()
+					return "her way from %s to %s cuts through furniture between %s and %s" % [a, b, at, p]
+				var g2 := Vector2(.2, .9)
+				var near := Geometry2D.get_closest_point_to_segment(g2, Vector2(at.x, at.z), Vector2(p.x, p.z)).distance_to(g2)
+				if near < .2 and minf(g2.distance_to(Vector2(a.x, a.z)), g2.distance_to(Vector2(b.x, b.z))) > .4:
+					guest.free()
+					return "her way from %s to %s walks through a guest (%.2f m)" % [a, b, near]
+				at = p
+				legs += 1
+	guest.free()
+	print("cat routes ok: %d legs" % legs)
+	return ""
+
+
+## A stand-in guest at `at` in the cabin, who wants to meet her.
+func _stub(host: Node, at: Vector3) -> Node3D:
+	var gs := GDScript.new()
+	gs.source_code = GUEST_SRC
+	gs.reload()
+	var guest := Node3D.new()
+	guest.set_script(gs)
+	guest.add_to_group("guests")
+	host.add_child(guest)
+	guest.global_position = _inn.to_global(at)
+	return guest
+
+
 func _run(host: Node) -> String:
 	await _frames(8)
 	if not (GameState.n.get("cat_pos") is Vector3) or GameState.n.cat_pos.distance_to(_cat.global_position) > 0.01:
@@ -67,6 +108,9 @@ func _run(host: Node) -> String:
 		return "the floor grid has %d of %d cells blocked" % [blocked, _cat._blk.size()]
 	if not _cat.is_free(Cat.HUB.x, Cat.HUB.z, .2):
 		return "the hub is not free floor"
+	var lost := _routes(host)
+	if lost != "":
+		return lost
 	# ---- petting: three E presses, each a tap
 	_cat.pose = "sit"
 	_cat.timer = 99.0
@@ -95,14 +139,7 @@ func _run(host: Node) -> String:
 	if not await _until(func(): return _cat.path.is_empty() and _cat.hop.is_empty() and _cat.position.y < .05 and _cat.position.distance_to(Vector3(-.2, 0, -1.25)) < .2, 30.0):
 		return "she never got back to the rug (at %s)" % _cat.position
 	# ---- picking her up: hold E, then introduce her to a guest who wants to meet her
-	var gs := GDScript.new()
-	gs.source_code = GUEST_SRC
-	gs.reload()
-	var guest := Node3D.new()
-	guest.set_script(gs)
-	guest.add_to_group("guests")
-	host.add_child(guest)
-	guest.global_position = _inn.to_global(Vector3(-1.3, 0, 1.9))
+	var guest := _stub(host, Vector3(-1.3, 0, 1.9))
 	_cat.pet_t = 0.0
 	_cat.timer = 99.0
 	_cat.act = ""

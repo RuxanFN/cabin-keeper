@@ -480,7 +480,7 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
   She naps, wakes and stretches, picks a spot by need and the night (rug, bed, window sill, rocker, cat bed, pot, door mat),
   hops up and down, follows you, rubs your legs, climbs in your lap, does the zoomies, notices a knock, a freezing guest, a
   dying fire and a ready pot, and brings finds (`FIND_LINES`). The floor she can walk is a 0.1 m grid built once from the
-  physics world (`is_free`, rebuilt when the upgrades change), so any furniture the inn places is avoided; routes use the 1.0 waypoints.
+  physics world (`is_free`, rebuilt when the upgrades change), so any furniture the inn places is avoided. `route` is an A* over that grid, pulled straight, and goes round guests on their feet; `step_to` nudges her aside from people she meets.
 - `scripts/cat_rig.gd` (`CatRig`): `assets/models/cat_tripo.glb` driven from the pose blend (`POSES`, gait, hops, head look, blinks, ears, tail wag).
   `CatRig.new(path)` takes any model with 1.0's node names; its `Body` rest height and `Belly` empty scale the 1.0 pose heights to its legs (`pose_y`).
 - **Gait (2026-12-15):** the legs are rigid pieces, so walking is built to read as natural anyway. `gait(speed)` blends a lateral

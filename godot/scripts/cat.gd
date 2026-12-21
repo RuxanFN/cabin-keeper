@@ -2,8 +2,8 @@ class_name Cat
 extends Node3D
 ## Biscuit (1.0 "Biscuit: a small low-poly cat with a mind of her own", CAT, catBrain, catDecide, catHelper, petCat, kittens).
 ## A child of the inn, so every position is in the 1.0 cabin's coordinates. She sleeps, wakes, stretches, picks a spot by her
-## needs (energy, hunger, company) and the night (fire, soup, a knock), walks round furniture by free-floor checks and a few
-## waypoints, hops up to the bed, window and rocker, sits by guests, follows you, rubs your legs, climbs in your lap, does the
+## needs (energy, hunger, company) and the night (fire, soup, a knock), finds her way round furniture and people on a floor grid
+## (route), hops up to the bed, window and rocker, sits by guests, follows you, rubs your legs, climbs in your lap, does the
 ## zoomies, and brings you finds. E pets her; hold E to pick her up (the timing bar), E on a guest introduces her. Her body
 ## is cat_rig.gd, the kittens are kittens.gd. She writes `GameState.n.cat_pos` (world) every frame for Guests.
 ## shortcut: no meow/purr sounds (audio PR), no arms under her when carried (she rides in front of the camera), no
@@ -78,6 +78,7 @@ var pot_warned := false
 var _hold := -1.0               ## seconds E has been held on her, or -1
 var _blk := PackedByteArray()   ## 0.1 m grid of floor she cannot stand on, built from the physics world
 var _grid_key := ""
+var _nav: AStarGrid2D           ## the same grid, for finding her way (route)
 var _rng := RandomNumberGenerator.new()
 var _shadow: MeshInstance3D
 var _bar: CatMeter
@@ -234,6 +235,18 @@ func _grid_build() -> void:
 			q.transform = Transform3D(Basis.IDENTITY, get_parent().to_global(Vector3(BOUNDS.position.x + ix * .1, .3, BOUNDS.position.y + iz * .1)))
 			_blk[iz * w + ix] = 1 if not space.intersect_shape(q, 1).is_empty() else 0
 	_grid_key = str(g.get("up", {}).keys())
+	_nav = AStarGrid2D.new()
+	_nav.region = Rect2i(0, 0, w, h)
+	_nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_nav.update()
+	for iz in h:
+		for ix in w:
+			var c := Vector2i(ix, iz)
+			if _blk[iz * w + ix] == 1:
+				_nav.set_point_solid(c)
+			elif _cell_blocked(BOUNDS.position.x + (ix - 1) * .1, BOUNDS.position.y + iz * .1) or _cell_blocked(BOUNDS.position.x + (ix + 1) * .1, BOUNDS.position.y + iz * .1) \
+					or _cell_blocked(BOUNDS.position.x + ix * .1, BOUNDS.position.y + (iz - 1) * .1) or _cell_blocked(BOUNDS.position.x + ix * .1, BOUNDS.position.y + (iz + 1) * .1):
+				_nav.set_point_weight_scale(c, 2.5)   # she keeps a paw's width off the furniture when there is room
 
 
 func _cell_blocked(x: float, z: float) -> bool:
@@ -272,28 +285,68 @@ func line_clear(a: Vector3, b: Vector3) -> bool:
 	return true
 
 
+## People she walks round: guests on their feet on the cabin floor, in cabin space.
+func _standing() -> Array:
+	var out: Array = []
+	for x in guests():
+		if x.is_inside_tree() and x.state != "none" and not x.get("lying") and absf(gpos(x).y) < .3 and BOUNDS.has_point(Vector2(gpos(x).x, gpos(x).z)):
+			out.append(gpos(x))
+	return out
+
+
+func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(clampi(roundi((p.x - BOUNDS.position.x) / .1), 0, _nav.region.size.x - 1), clampi(roundi((p.z - BOUNDS.position.y) / .1), 0, _nav.region.size.y - 1))
+
+
+## The walkable cell nearest to `c` (her spots may sit right against furniture).
+func _open_cell(c: Vector2i) -> Vector2i:
+	if not _nav.is_point_solid(c):
+		return c
+	var best := c
+	var bd := 1e9
+	for dy in range(-6, 7):
+		for dx in range(-6, 7):
+			var q := c + Vector2i(dx, dy)
+			if _nav.is_in_boundsv(q) and not _nav.is_point_solid(q) and Vector2(dx, dy).length() < bd:
+				bd = Vector2(dx, dy).length()
+				best = q
+	return best
+
+
+## The way from one floor point to another round the furniture and anyone standing about: an A* over the floor grid, then
+## pulled straight wherever the line between two of its points is clear. Always ends at `to`.
 func route(from: Vector3, to: Vector3) -> Array:
-	if line_clear(from, to):
+	is_free(0.0, 0.0)   # the grid is built, and up to date
+	var people := _standing().filter(func(p): return minf(Vector2(p.x - from.x, p.z - from.z).length(), Vector2(p.x - to.x, p.z - to.z).length()) > .4)
+	var clear := func(a: Vector3, b: Vector3) -> bool:
+		return line_clear(a, b) and people.all(func(p): return Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(a.x, a.z), Vector2(b.x, b.z)).distance_to(Vector2(p.x, p.z)) > .3)
+	if clear.call(from, to):
 		return [to]
-	var wps: Array = WP.filter(func(w): return is_free(w.x, w.z))
-	var best: Array = []
-	var bl := 1e9
-	for w in wps:
-		if line_clear(from, w) and line_clear(w, to):
-			var l: float = from.distance_to(w) + w.distance_to(to)
-			if l < bl:
-				bl = l
-				best = [w, to]
-	if not best.is_empty():
-		return best
-	for a in wps:
-		for b in wps:
-			if a != b and line_clear(from, a) and line_clear(a, b) and line_clear(b, to):
-				var l: float = from.distance_to(a) + a.distance_to(b) + b.distance_to(to)
-				if l < bl:
-					bl = l
-					best = [a, b, to]
-	return best if not best.is_empty() else [HUB, to]
+	var shut: Array[Vector2i] = []
+	for p in people:
+		var c := _cell(p)
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				var q := c + Vector2i(dx, dy)
+				if Vector2(dx, dy).length() <= 3.2 and _nav.is_in_boundsv(q) and not _nav.is_point_solid(q):
+					_nav.set_point_solid(q)
+					shut.append(q)
+	var ids := _nav.get_id_path(_open_cell(_cell(from)), _open_cell(_cell(to)), true)
+	for q in shut:
+		_nav.set_point_solid(q, false)
+	var pts: Array = [from]
+	for q in ids:
+		pts.append(Vector3(BOUNDS.position.x + q.x * .1, 0, BOUNDS.position.y + q.y * .1))
+	pts.append(to)
+	var out: Array = []
+	var i := 0
+	while i < pts.size() - 1:
+		var j := pts.size() - 1
+		while j > i + 1 and not clear.call(pts[i], pts[j]):
+			j -= 1
+		out.append(pts[j])
+		i = j
+	return out
 
 
 ## A free patch of floor beside someone, reachable, closest to her. Null when there is none.
@@ -739,17 +792,21 @@ func step_to(tx: float, tz: float, dt: float, last: bool) -> float:
 	var st := minf(d, speed * dt)
 	position.x += dx / d * st
 	position.z += dz / d * st
-	# step around the player instead of through them
-	var pl := player_local()
-	var px := position.x - pl.x
-	var pz := position.z - pl.z
-	var pd := Vector2(px, pz).length()
-	if pd < .5 and pd > 1e-3 and inside():
-		var nx := position.x + px / pd * (.5 - pd)
-		var nz := position.z + pz / pd * (.5 - pd)
-		if is_free(nx, nz, .08):
-			position.x = nx
-			position.z = nz
+	# step around the player and the guests instead of through them
+	var folk: Array = [[player_local(), .5]] if inside() else []
+	for p in _standing():
+		folk.append([p, .36])
+	for f in folk:
+		var px: float = position.x - f[0].x
+		var pz: float = position.z - f[0].z
+		var pd := Vector2(px, pz).length()
+		if pd < f[1] and pd > 1e-3:
+			var push: float = f[1] - pd
+			var nx := position.x + px / pd * push - pz / pd * push * .5   # and a little to one side, so nobody stops her dead
+			var nz := position.z + pz / pd * push + px / pd * push * .5
+			if is_free(nx, nz, .08):
+				position.x = nx
+				position.z = nz
 	return d - st
 
 
@@ -881,7 +938,12 @@ func brain(dt: float, t: float) -> void:
 			act = ""
 			if not line_clear(me, Vector3(tx, 0, tz)):
 				var r := route(me, Vector3(tx, 0, tz))
-				if r.size() > 1:
+				if r.size() == 2 and me.distance_to(r[0]) < .12:   # as near as the furniture lets her get
+					speed = 0.0
+					pose = "sit"
+					look_to = "player"
+					look_t = 3.0
+				elif r.size() > 1:
 					path = r.slice(0, r.size() - 1).map(func(p): return {"p": p})
 					follow_route = true
 			else:
