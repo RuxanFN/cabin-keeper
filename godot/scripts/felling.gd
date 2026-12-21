@@ -40,9 +40,9 @@ const SWING := {
 	"cock": [Vector3(0.86, 0.24, 0.45), Vector3(0.432, 0.125, -0.893), Vector3(0.27, 0.19, 0.08), 0.8],
 	"pull": [Vector3(0.955, 0.268, 0.10), Vector3(0.095, 0.031, -0.992), Vector3(-0.09, 0.11, 0.01), 0.1],
 	"hit": [Vector3(0.93, 0.26, -0.25), Vector3(-0.241, -0.067, -0.966), Vector3(-0.50, 0.04, 0.0), -0.35],   # both arms out straight
-	"over": [Vector3(0.0, 0.50, 0.86), Vector3(0.0, 0.86, -0.50), Vector3(-0.17, 0.36, 0.12), 0.1],
-	"drop": [Vector3(0.0, 0.97, -0.22), Vector3(0.0, -0.22, -0.97), Vector3(-0.18, 0.28, -0.10), 0.0],
-	"down": [Vector3(0.0, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.19, 0.0, 0.0), -0.1],
+	"over": [Vector3(0.0, 0.883, 0.469), Vector3(0.0, 0.469, -0.883), Vector3(-0.19, 0.30, 0.02), 0.0],
+	"drop": [Vector3(0.0, 0.996, 0.087), Vector3(0.0, 0.087, -0.996), Vector3(-0.19, 0.22, -0.12), 0.0],
+	"down": [Vector3(0.0, 0.719, -0.695), Vector3(0.0, -0.695, -0.719), Vector3(-0.19, -0.15, -0.06), 0.0],
 }
 
 var ch: Chopping
@@ -867,7 +867,7 @@ func _tick_wind(dt: float) -> void:
 
 
 func _show(hands: Hands, P: Dictionary, glint := 0.0) -> void:
-	hands.axe_pose = {"x": P.at.x, "y": P.at.y, "z": P.at.z, "rx": 0.35, "rz": 0.0, "w": 0.5, "q": P.q, "left": P.left, "turn": P.turn, "level": _swing.is_empty() or not _swing.over, "glint": glint}
+	hands.axe_pose = {"x": P.at.x, "y": P.at.y, "z": P.at.z, "rx": 0.35, "rz": 0.0, "w": 0.5, "q": P.q, "left": P.left, "turn": P.turn, "over": not _swing.is_empty() and _swing.over, "glint": glint}
 
 
 ## The left button works like E held: its press draws the axe back, its release swings (the player itself only uses things on release).

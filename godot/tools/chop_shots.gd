@@ -29,12 +29,15 @@ func _ready() -> void:
 	player.rotation.y = atan2(-to.x, -to.z)
 	player.cam.rotation = Vector3(-0.55, 0, 0)
 	await get_tree().create_timer(0.5).timeout
+	for c in get_tree().root.find_children("*", "CanvasLayer", true, false):   # the panels would cover the arms
+		if not player.is_ancestor_of(c):
+			c.visible = false
 	ch.raise_axe(false)
 	await get_tree().create_timer(0.4).timeout
 	await _snap("chop_raised.png")
 	ch.chop_now("perfect")
 	var t0 := Time.get_ticks_msec()
-	for ms in [230, 300, 420, 600, 900, 1300, 1700]:
+	for ms in [60, 90, 110, 130, 150, 170, 190, 230, 300, 420, 600, 900, 1300, 1700]:
 		while Time.get_ticks_msec() - t0 < ms:
 			await get_tree().process_frame
 		await _snap("chop_%04d.png" % ms)
