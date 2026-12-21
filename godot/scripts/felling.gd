@@ -35,13 +35,14 @@ const FIND_MODEL := preload("res://assets/models/yard_finds.glb")
 ## The arms carry the axe (Christian's reference: a two-handed swing across the whole view): the hands go up to the right edge
 ## ("cock"), sweep across with the head trailing behind them ("pull") and are past the middle when it comes round ("hit").
 ## "over", "drop" and "down" are the same for a pine on the ground, from above the head.
+## Each blow turns in one flat plane (every way the edge faces is that plane's normal x the handle), so the axe never rolls.
 const SWING := {
-	"cock": [Vector3(0.80, 0.42, 0.42), Vector3(0.3, 0.2, -0.93), Vector3(0.27, 0.19, 0.08), 0.8],
-	"pull": [Vector3(0.95, 0.20, -0.20), Vector3(-0.15, -0.1, -0.98), Vector3(0.0, 0.15, 0.0), 0.1],
-	"hit": [Vector3(0.20, 0.06, -0.98), Vector3(-0.97, -0.06, -0.20), Vector3(-0.28, 0.12, 0.04), -0.35],
-	"over": [Vector3(0.10, 0.50, 0.86), Vector3(0.0, 0.86, -0.50), Vector3(-0.17, 0.36, 0.12), 0.1],
-	"drop": [Vector3(0.02, 0.97, -0.22), Vector3(0.0, -0.22, -0.97), Vector3(-0.18, 0.28, -0.10), 0.0],
-	"down": [Vector3(-0.04, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.19, 0.0, 0.0), -0.1],
+	"cock": [Vector3(0.86, 0.24, 0.45), Vector3(0.432, 0.125, -0.893), Vector3(0.27, 0.19, 0.08), 0.8],
+	"pull": [Vector3(0.95, 0.266, -0.20), Vector3(-0.194, -0.05, -0.987), Vector3(0.0, 0.15, 0.0), 0.1],
+	"hit": [Vector3(0.20, 0.06, -0.98), Vector3(-0.944, -0.264, -0.209), Vector3(-0.28, 0.12, 0.04), -0.35],
+	"over": [Vector3(0.0, 0.50, 0.86), Vector3(0.0, 0.86, -0.50), Vector3(-0.17, 0.36, 0.12), 0.1],
+	"drop": [Vector3(0.0, 0.97, -0.22), Vector3(0.0, -0.22, -0.97), Vector3(-0.18, 0.28, -0.10), 0.0],
+	"down": [Vector3(0.0, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.19, 0.0, 0.0), -0.1],
 }
 
 var ch: Chopping
@@ -866,7 +867,7 @@ func _tick_wind(dt: float) -> void:
 
 
 func _show(hands: Hands, P: Dictionary, glint := 0.0) -> void:
-	hands.axe_pose = {"x": P.at.x, "y": P.at.y, "z": P.at.z, "rx": 0.35, "rz": 0.0, "w": 0.5, "q": P.q, "left": P.left, "turn": P.turn, "glint": glint}
+	hands.axe_pose = {"x": P.at.x, "y": P.at.y, "z": P.at.z, "rx": 0.35, "rz": 0.0, "w": 0.5, "q": P.q, "left": P.left, "turn": P.turn, "level": _swing.is_empty() or not _swing.over, "glint": glint}
 
 
 ## The left button works like E held: its press draws the axe back, its release swings (the player itself only uses things on release).
