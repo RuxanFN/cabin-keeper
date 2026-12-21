@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dqbctjwps2ssu"
-path="res://.godot/imported/kitten_tripo_cute_kitten_3d_model_basecolor_3.png-f593ebce503de7128062e7551fa43203.ctex"
+uid="uid://c3fd7lrk6nslw"
+path="res://.godot/imported/it_cat.png-76cd35e1451c4deee9ff2a72d84865d8.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "4c60936fab2b38cf248c8585fec25363"
 }
 
 [deps]
 
-source_file="res://assets/models/kitten_tripo_cute_kitten_3d_model_basecolor_3.png"
-dest_files=["res://.godot/imported/kitten_tripo_cute_kitten_3d_model_basecolor_3.png-f593ebce503de7128062e7551fa43203.ctex"]
+source_file="res://assets/px/it_cat.png"
+dest_files=["res://.godot/imported/it_cat.png-76cd35e1451c4deee9ff2a72d84865d8.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -179,7 +179,7 @@ func start_wipe(hit: Dictionary) -> void:
 
 func _input(e: InputEvent) -> void:
 	if _wipe.is_empty():
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not GameState.ui_open \
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not GameState.ui_open and not Hands.cat_in_arms() \
 				and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _busy():
 			var hit := pane_under_aim()
 			if not hit.is_empty():

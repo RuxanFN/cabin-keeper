@@ -160,7 +160,36 @@ func _stub(host: Node, at: Vector3) -> Node3D:
 	return guest
 
 
+## Shut, nothing of her mouth's inside shows; open, the jaw drops and the tongue comes out.
+func _mouth() -> String:
+	var rig := CatRig.new()
+	var why := ""
+	for step in [[0.0, 1.0, false], [1.0, 0.0, true], [.42, 1.0, true], [0.0, 0.0, false]]:
+		rig.pose_mouth(step[0], step[1])
+		if rig.teeth.any(func(m): return m.visible != step[2]):
+			why = "Biscuit's teeth are wrong with her mouth opened %s" % step[0]
+		var out := rig.tongue.get_blend_shape_value(0)
+		if rig.tongue.visible != step[2] or rig.pocket.visible != step[2] or (rig.jaw.rotation.z < 0.0) != step[2] or (rig.torso.get_blend_shape_value(0) > 0.0) != step[2]:
+			why = "Biscuit's mouth opened %s: tongue shown %s, jaw %s" % [step[0], rig.tongue.visible, rig.jaw.rotation.z]
+		elif not is_equal_approx(out, step[1] if step[2] else 0.0):
+			why = "Biscuit's tongue is %s out, not %s" % [out, step[1]]
+	var steps := [rig.lid]   # petted: her lids slide shut over a few frames, not in one
+	_cat.pet_t = 1.0
+	for i in 40:
+		rig.animate(_cat, 1.0 / 60.0, i / 60.0, false, -1.0, 0.0, true)
+		steps.append(rig.lid)
+	_cat.pet_t = 0.0
+	if rig.lid != 1.0 or not steps.any(func(k): return k > .2 and k < .8) or rig.coat.get_shader_parameter("lid") != 1.0 \
+			or rig.coat.get_shader_parameter("lids") == null:
+		why = "Biscuit's lids do not close smoothly when petted: %s" % [steps]
+	rig.root.free()
+	return why
+
+
 func _run(host: Node) -> String:
+	var mouth := _mouth()
+	if mouth != "":
+		return mouth
 	await _frames(8)
 	if not (GameState.n.get("cat_pos") is Vector3) or GameState.n.cat_pos.distance_to(_cat.global_position) > 0.01:
 		return "n.cat_pos is %s, she is at %s" % [GameState.n.get("cat_pos"), _cat.global_position]
@@ -249,9 +278,31 @@ func _run(host: Node) -> String:
 		return "carried, she is %.2f m from your eyes" % _cat.global_position.distance_to(_player.cam.global_position)
 	if _cat._bar.visible or not _cat.carried:
 		return "the bar stayed up or she dropped when E was let go"
-	_cat.put_down()
+	# both hands are full of her: no tool comes out, whatever is pressed or handed over, and it is back once she is down
+	var hands: Hands = _player.hands
+	var had = [GameState.g.get("hasAxe", false), GameState.n.get("sel"), _cat._hands_were_free]
+	GameState.g["hasAxe"] = true   # "handed over": _sync_sel would put it in your hands
+	await _frames(3)
+	hands.select_slot("axe")
+	hands.cycle_item(1)
+	hands.toggle_hands()
+	await _frames(3)
+	if hands.held_key != "" or Chopping.holding_axe():
+		return "the axe came out with Biscuit in your arms (holding '%s')" % hands.held_key
+	if _player._target != null or not _cat.arms_prompt().begins_with("E: set "):
+		return "carrying her, the prompt is '%s' and the crosshair is on %s" % [_cat.arms_prompt(), _player._target]
+	_cat._hands_were_free = false
+	_cat.use_arms()
 	if _cat.carried:
-		return "put_down left her carried"
+		return "setting her down left her carried"
+	GameState.n["sel"] = "axe"
+	await _frames(3)
+	if hands.held_key != "axe":
+		return "with Biscuit down the axe did not come back (holding '%s')" % hands.held_key
+	GameState.g["hasAxe"] = had[0]
+	GameState.n["sel"] = had[1]
+	GameState.n["handsFree"] = had[2]
+	await _frames(3)
 	# ---- a kitten
 	GameState.g.kittens = 1
 	_cat.sync_kittens()
