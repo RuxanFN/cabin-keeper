@@ -443,7 +443,6 @@ func _flat(d: Vector3) -> float:
 
 func _say(who: String, role: String, line: String) -> void:
 	said_line = line
-	Sfx.voice(260.0)
 	var mgr = get_tree().get_first_node_in_group("guests_mgr")
 	if mgr == null or mgr.convo == null or not mgr.convo.start_voice(who, role, [line]):
 		if mgr:

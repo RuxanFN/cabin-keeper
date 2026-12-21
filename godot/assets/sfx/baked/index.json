@@ -117,5 +117,6 @@
  "fell_crack": 2,
  "fell_fall": 2,
  "fell_crash": 2,
- "fell_limbs": 4
+ "fell_limbs": 4,
+ "talk": 8
 }
