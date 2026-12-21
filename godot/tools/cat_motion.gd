@@ -1,6 +1,6 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --cat-motion <existing dir>` plays each of Biscuit's animations (and a kitten's) with
-## her brain paused and saves a strip of frames per clip (`motion_<clip>_<n>.png`), side and front, then quits. Added by Cat._ready.
+## her brain paused and saves a strip of frames per clip (`motion_<clip>_<view>_<n>.png`), side, rear and front three-quarter, then quits. Added by Cat._ready.
 ## For checking a new model in motion: joint gaps, clipping, legs through the floor.
 
 var dir := ""
@@ -14,7 +14,7 @@ const CLIPS := [
 	["trot", "stand", "", true, 1.2, false, ""],
 	["gallop", "stand", "", true, 2.2, false, ""],
 	["hop", "stand", "", false, 0.0, true, ""],
-	["wake", "sit", "wake", false, 0.0, false, ""],
+	["wake", "sleep", "wake", false, 0.0, false, ""],
 	["groom", "sit", "groom", false, 0.0, false, ""],
 	["knead", "stand", "knead", false, 0.0, false, ""],
 	["stalk", "crouch", "stalk", false, 0.0, false, ""],
@@ -27,25 +27,33 @@ const CLIPS := [
 	["kitgroom", "", "", false, 0.0, false, "groom"],
 ]
 const FRAMES := 8
-const LEN := 1.6   ## seconds per clip
+const DURATIONS := {"wake": 3.0, "knead": 3.6, "groom": 4.0, "hop": .45}
 
 
 func _ready() -> void:
 	cat = get_parent()
+	# The scratch settings may override the command line frame cap.
+	var args := OS.get_cmdline_args()
+	var cap := args.find("--max-fps")
+	if cap >= 0 and cap + 1 < args.size():
+		Engine.max_fps = maxi(1, args[cap + 1].to_int())
 	var cam := Camera3D.new()
-	cam.fov = 40
+	cam.fov = 31
 	cam.near = .03
 	get_tree().root.add_child.call_deferred(cam)
 	var lamp := OmniLight3D.new()
 	lamp.omni_range = 4.0
-	lamp.light_energy = 1.0
+	lamp.light_energy = 1.1
 	cat.get_parent().add_child.call_deferred(lamp)
 	await get_tree().create_timer(4.0).timeout
 	var inn: Node3D = cat.get_parent()
+	# Keep the tutorial and HUD out of both views, including at low resolution.
+	for layer in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		layer.visible = false
 	cat.set_process(false)
 	cat.set_physics_process(false)
 	cat.kittens.visible = false
-	cat.position = Vector3(-.2, 0, -1.0)
+	cat.position = Vector3(.6, 0, .5)
 	cat.rotation.y = 0.0
 	cat.face = 0.0
 	kit = CatRig.new("res://assets/models/kitten_tripo.glb")
@@ -54,9 +62,14 @@ func _ready() -> void:
 	kit_o.add_child(kit.root)
 	inn.add_child(kit_o)
 	kit_o.position = cat.position
-	lamp.position = cat.position + Vector3(.8, 1.2, 1.0)
+	lamp.position = cat.position + Vector3(.4, 1.0, .9)
 	var player: Node3D = get_tree().get_first_node_in_group("player")
 	player.global_position = inn.to_global(Vector3(-1.2, 0.05, 2.5))
+	var fill := OmniLight3D.new()
+	fill.omni_range = 2.5
+	fill.light_energy = .42
+	inn.add_child(fill)
+	fill.position = cat.position + Vector3(.9, .25, -.55)
 	cam.make_current()
 	for c in CLIPS:
 		var kitten: bool = c[6] != ""
@@ -68,7 +81,8 @@ func _ready() -> void:
 			cat.rig.gait_w = 1.0 if c[3] else 0.0
 		cat.act = c[2]
 		cat.act_t = 0.0
-		cat.act_d = LEN
+		var duration: float = DURATIONS.get(c[0], 1.6)
+		cat.act_d = duration
 		cat.speed = c[4]
 		cat.mood = "calm"
 		var kp := {}
@@ -76,28 +90,37 @@ func _ready() -> void:
 		var dt := 1.0 / 60.0
 		var shot := 0
 		var size: float = .48 if kitten else 1.0
-		for f in int(LEN * 60) + 1:
-			t += dt
+		var steps := roundi(duration * 60)
+		var speed: float = .6 if kitten else c[4]
+		var stride := roundi(60.0 / CatRig.stride_hz(speed)) if c[3] else steps
+		# Settle the spring-driven tail before recording the first frame of a new pose.
+		if not kitten:
+			cat.act = ""
+			for warmup in 45:
+				cat.rig.animate(cat, dt, (warmup - 45) * dt, c[3], -1.0, 0.0, true)
+			cat.act = c[2]
+		for f in stride + 1:
+			t = f * dt
 			cat.act_t = t
 			if kitten:
 				kit.animate_kitten(kp, t * CatRig.stride_hz(.6), t, 0, c[6] == "walk", c[6] == "sleep", c[6] == "groom", 1.0, dt, .6)
 			else:
-				var hop_k: float = t / LEN if c[5] else -1.0
+				var hop_k: float = t / duration if c[5] else -1.0
 				cat.rig.animate(cat, dt, t, c[3], hop_k, 0.0, true)
 				if c[5]:
-					cat.position.y = sin(t / LEN * PI) * .35
-			var every: int = maxi(2, roundi(60.0 / CatRig.stride_hz(c[4]) / (FRAMES - 1))) if c[3] else int(LEN * 60 / (FRAMES - 1))   # gaits: one stride
-			if f % every == 0 and shot < FRAMES:
-				for view in ["side", "back"]:
+					cat.position.y = sin(t / duration * PI) * .35
+			# Advance the rig at 60 Hz but only render the sampled frames.
+			if f == roundi(float(shot * stride) / (FRAMES - 1)) and shot < FRAMES:
+				for view in ["side", "back", "front"]:
 					var tgt: Vector3 = inn.to_global(cat.position + Vector3(0, .25 * size, 0))
 					var off := Vector3(0, .25, 2.0) if view == "side" else Vector3(-1.3, .8, 1.3)
+					if view == "front":
+						off = Vector3(1.66, .48, 1.0)
 					cam.look_at_from_position(tgt + off * size, tgt)
 					await RenderingServer.frame_post_draw
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_png(dir.path_join("motion_%s_%s_%d.png" % [c[0], view, shot]))
 				shot += 1
-			else:
-				await get_tree().process_frame
 		cat.position.y = 0.0
 	print("cat motion saved")
 	get_tree().quit()

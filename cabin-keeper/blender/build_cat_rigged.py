@@ -208,6 +208,57 @@ def paint_shut(mat, img, me, faces, eyes, nrms, sc, samples, rk=1.4):
             node.image = copy(im, mr)
 
 
+def biscuit_details(bvh, eyes, head, eyes_open):
+    """Adult Biscuit. Fit whiskers and catchlights to the forward-facing mesh in metres."""
+    def surface(y, z):
+        hit = bvh.ray_cast(Vector((1, y, z)), Vector((-1, 0, 0)))[0]
+        if hit is None:
+            raise ValueError('Biscuit face landmark missed the mesh')
+        return hit
+
+    def attach(name, vertices, faces, parent, rgb):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(vertices, [], faces)
+        mesh.materials.append(color_mat(name, srgb_to_lin(rgb), .45))
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        obj.parent = parent
+        obj.matrix_world = Matrix.Identity(4)
+
+    # One mesh for both fans. Start just under the fur and taper to fine tips.
+    verts, faces = [], []
+    center = (eyes[0][0] + eyes[1][0]) / 2
+    for side in (-1, 1):
+        for k, length in [(-1, .132), (0, .158), (1, .145)]:
+            root = surface(center.y + side * .029, center.z - .053 + k * .006 - side * .002)
+            for i in range(11):
+                t = i / 10
+                p = root + Vector((-.004 + .045*t - .095*t*t, side*length*t, (.018 + k*.029)*t - .024*t*t))
+                r = .00135 * (1 - .86*t)
+                start = len(verts)
+                for j in range(6):
+                    a = math.tau*j/6
+                    verts.append(p + Vector((r*math.cos(a), 0, side*r*math.sin(a))))
+                if i:
+                    for j in range(6):
+                        a, b = start+j, start+(j+1)%6
+                        faces.append((a-6, a, b, b-6))
+    attach('Whiskers', verts, faces, head, (1, .935, .80))
+
+    # The blink group hides both glints when the rig swaps to FurShut.
+    verts, faces = [], []
+    for m, radius in eyes:
+        p = surface(m.y + .22*radius, m.z + .32*radius)
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=.16*radius)
+        bm.verts.index_update()
+        off = len(verts)
+        verts.extend(p + v.co for v in bm.verts)
+        faces.extend(tuple(off + v.index for v in f.verts) for f in bm.faces)
+        bm.free()
+    attach('Catchlights', verts, faces, eyes_open, (1, .99, .95))
+
+
 def build(name, preview=None):
     P = MODELS[name]
     clear()
@@ -236,7 +287,8 @@ def build(name, preview=None):
     front = [f for f in me.polygons if hs(f.center) > 0 and f.center.x > hp.x]
     (ca, _), (cb, _) = find_eyes(sample_faces(me, front, px, W, H, 3), sc)
     yaw = math.atan2(ca.x - cb.x, ca.y - cb.y)
-    rots = [Matrix.Rotation(yaw * hw(v.co), 3, 'Z') for v in V]
+    # The raised tip crosses the neck plane. Keep it in its own rest pose.
+    rots = [Matrix.Rotation(0.0 if name == 'cat' and v.index in tail else yaw * hw(v.co), 3, 'Z') for v in V]
     nrm = [rots[l.vertex_index] @ me.corner_normals[l.index].vector for l in me.loops]
     for v in V:
         v.co = hp + rots[v.index] @ (v.co - hp)
@@ -340,6 +392,8 @@ def build(name, preview=None):
     pink = [p for p, c, u in samples if c[0] > .6 and c[0] - c[1] > .25 and c[2] > .25 and abs(p.y) < .03 * sc / .64]
     nose = max(pink, key=lambda p: p.x) if pink else max((p for p, c, u in samples if abs(p.y) < .02), key=lambda p: p.x)
     bvh = BVHTree.FromPolygons([v.co for v in V], [tuple(f.vertices) for f in hf])
+    if name == 'cat':
+        biscuit_details(bvh, eyes, head, eo)
     mq = nose + Vector((0, 0, -.045 * sc / .64))
     hit = bvh.ray_cast(mq + Vector((.2, 0, 0)), Vector((-1, 0, 0)))
     bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=1)
