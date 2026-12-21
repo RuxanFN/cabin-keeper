@@ -159,6 +159,11 @@ func update(dt: float, t: float) -> void:
 				if _ok(x, z, .08) and not _in_body(x, z, 1.15) and list.all(func(k2): return k2 == K or Vector2(k2.o.position.x - x, k2.o.position.z - z).length() > .4):
 					want = Vector2(x, z)
 			K.wait = 5.0 + _rng.randf() * 5.0 if K.mode == "sit" else 2.0 + _rng.randf() * 3.0
+		if cat.washing(K):   # hold still for your mother
+			want = null
+			K.goal = null
+			K.mode = "potter"
+			K.wait = 1.5
 		if want != null and (K.goal == null or K.goal.distance_to(want) > .25):
 			K.goal = want
 		if K.hop > 0.0:

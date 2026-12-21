@@ -401,6 +401,9 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			var kk := knead * maxf(0.0, sin(t * 7.0 + i * PI))
 			rot += kk * .35
 			ly += kk * .03
+		if act == "bat" and i == 0:   # a paw at the mouse, or at the snow
+			rot += gesture * (1.0 + sin(t * 11.0) * .5)
+			ls = lerpf(ls, .9, gesture)
 		if act == "groom" and i == 0:
 			# licking, the paw is held up to her mouth; then it rubs her cheek
 			rot += gesture * lerpf(2.3, 1.55 + sin(t * 9.0) * .3, wash)
@@ -417,7 +420,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 			var adjust := clampf(-clearance, -.05, .08)
 			if adjust < 0.0:
 				adjust *= 1.0 - gait_w
-				if i == 0 and act == "groom":
+				if i == 0 and act in ["groom", "bat"]:
 					adjust *= 1.0 - gesture
 				elif front and act == "knead":
 					adjust *= 1.0 - knead
@@ -456,6 +459,8 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		hz += (-.35 + sin(t * 13.0) * .03) * (knead if act == "knead" else gesture)
 	if act == "stalk":
 		hz += -.08
+	if act == "lick":   # washing a kitten
+		hz += gesture * (-.3 + sin(t * 9.0) * .09)
 	if act == "huff":
 		hy += sin(t * 6.0) * .1
 	head.basis = xyz(hx - rx * .8, hy, hz)
@@ -476,7 +481,7 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 	# mouth: meows, yawns, and licking her paw
 	var mt := .9 if c.mouth_t > 0.0 else (sin(a_k * PI) if act == "yawn" else (sin(minf(1.0, (a_t - 1.6) / 1.4) * PI) if act == "wake" and a_t > 1.6 else 0.0))
 	mouth = lerpf_(mouth, mt, 1.0 - exp(-dt * 14.0))
-	var licking := gesture * (1.0 - wash) if act == "groom" else 0.0
+	var licking := gesture * (1.0 - wash) if act == "groom" else (gesture if act == "lick" else 0.0)   # her paw, or a kitten
 	var stroke := .5 - .5 * sin(t * 9.0)   # out as her head dips, in as it lifts
 	lick = maxf(licking * lerpf(.25, 1.0, stroke), .3 * mouth if act == "yawn" else 0.0)
 	pose_mouth(maxf(mouth, .42 * licking), lick)
@@ -486,8 +491,8 @@ func animate(c: Cat, dt: float, t: float, walking: bool, hop_k: float, land_k: f
 		ear_t = (4.0 if sleeping else 2.5) + _rng.randf() * 6.0
 		ear_tw[_rng.randi() % 2] = .2
 	# (kept small: the Tripo ears are thin cut pieces, and tipped far their jagged edges show)
-	var ear_out := .45 if c.mood == "annoyed" else (.08 if sleeping else (.2 if act == "yawn" else (.14 if (c.mood == "happy" or c.pet_t > 0.0) else (-.05 if (act == "stalk" or c.mood == "play") else .06))))
-	var ear_back := .3 if c.mood == "annoyed" else (.15 if act == "yawn" else 0.0)
+	var ear_out := .45 if c.mood in ["annoyed", "scared"] else (.08 if sleeping else (.2 if act == "yawn" else (.14 if (c.mood == "happy" or c.pet_t > 0.0) else (-.05 if (act == "stalk" or c.mood == "play") else .06))))
+	var ear_back := .3 if c.mood in ["annoyed", "scared"] else (.15 if act == "yawn" else 0.0)
 	for i in 2:
 		ear_tw[i] -= dt
 		var flick: float = sin((.2 - ear_tw[i]) / .2 * PI) * .55 if ear_tw[i] > 0.0 else 0.0

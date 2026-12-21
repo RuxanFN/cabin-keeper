@@ -38,6 +38,8 @@ const TRAIT_PULL := {"shy": .35, "sleepy": .3, "cheerful": .2, "curious": .1, "r
 
 var rig: CatRig
 var kittens: Kittens
+var toy: CatToy
+var play := 0                   ## how many more times she will bat the mouse this round
 var usable: Usable
 var pose := "sleep"
 var path: Array = []            ## [{p: Vector3, hop: bool, small: bool}]
@@ -86,9 +88,14 @@ var pot_warned := false
 var _hold := -1.0               ## seconds E has been held on her, or -1
 var _blk := PackedByteArray()   ## 0.1 m grid of floor she cannot stand on, built from the physics world
 var _grid_key := ""
+var _left := INF                ## the nearest she has come to the next point of her path, and for how long she has got no nearer
+var _held := 0.0
 var _nav: AStarGrid2D           ## the same grid, for finding her way (route)
 var _rng := RandomNumberGenerator.new()
 var _shadow: MeshInstance3D
+var _lick = null                ## the kitten she is washing
+var _nook = null                ## where she hides from a bad storm
+var _fish := -1                 ## g.fish.total as she last smelled it
 var _bar: CatMeter
 var _fx: Array = []             ## hearts and z's drifting up: [{n: Node3D, v: Vector3, life: float}]
 var _zt := 2.0
@@ -132,6 +139,8 @@ func _ready() -> void:
 	cl.add_child(_bar)
 	kittens = Kittens.new(self)
 	add_child(kittens)
+	toy = CatToy.new(self)
+	add_child(toy)
 	place_cat()
 	add_to_group("cat")
 	var args := OS.get_cmdline_user_args()
@@ -243,6 +252,7 @@ func _grid_build() -> void:
 			q.transform = Transform3D(Basis.IDENTITY, get_parent().to_global(Vector3(BOUNDS.position.x + ix * .1, .3, BOUNDS.position.y + iz * .1)))
 			_blk[iz * w + ix] = 1 if not space.intersect_shape(q, 1).is_empty() else 0
 	_grid_key = str(g.get("up", {}).keys())
+	_nook = null
 	_nav = AStarGrid2D.new()
 	_nav.region = Rect2i(0, 0, w, h)
 	_nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -302,6 +312,14 @@ func _standing() -> Array:
 	return out
 
 
+## Everyone she must not walk into: [where, how near she may come].
+func _folk() -> Array:
+	var out: Array = [[player_local(), .5]] if inside() else []
+	for p in _standing():
+		out.append([p, .36])
+	return out
+
+
 func _cell(p: Vector3) -> Vector2i:
 	return Vector2i(clampi(roundi((p.x - BOUNDS.position.x) / .1), 0, _nav.region.size.x - 1), clampi(roundi((p.z - BOUNDS.position.y) / .1), 0, _nav.region.size.y - 1))
 
@@ -357,16 +375,17 @@ func route(from: Vector3, to: Vector3) -> Array:
 	return out
 
 
-## A free patch of floor beside someone, reachable, closest to her. Null when there is none.
+## A free patch of floor beside someone, reachable, closest to her, and not under anyone's feet. Null when there is none.
 func spot_near(x: float, z: float, rs := [.6, .75, .9]) -> Variant:
 	var best = null
 	var bd := 1e9
 	var me := Vector3(position.x, 0, position.z)
+	var folk := _folk()
 	for r in rs:
 		for i in 16:
 			var a := i / 16.0 * TAU
 			var p := Vector3(x + cos(a) * r, 0, z + sin(a) * r)
-			if not is_free(p.x, p.z, .18):
+			if not is_free(p.x, p.z, .18) or folk.any(func(f): return Vector2(p.x - f[0].x, p.z - f[0].z).length() < f[1]):
 				continue
 			var d := me.distance_to(p) + (0.0 if line_clear(me, p) else 1.5)
 			if d < bd:
@@ -440,6 +459,9 @@ func place_cat() -> void:
 	energy = .45
 	mood = "calm"
 	knock_seen = false
+	play = 0
+	if toy:
+		toy.home()
 	_publish()
 
 
@@ -447,6 +469,7 @@ func go_to(spot_name: String) -> void:
 	var s: Dictionary = spots().get(spot_name, {})
 	if s.is_empty():
 		return
+	follow_route = false   # a way she was following you by is over: this arrival counts
 	path = plan(s.p, s.get("approach"))
 	spot = spot_name
 	dyn = {}
@@ -457,6 +480,7 @@ func go_to(spot_name: String) -> void:
 
 
 func go_to_point(p: Vector3, d: Dictionary, sp := .75) -> void:
+	follow_route = false
 	path = plan(p)
 	spot = "floor"
 	dyn = d
@@ -476,6 +500,7 @@ func admire_porch() -> void:
 
 func follow() -> void:
 	path = plan(Vector3(position.x, 0, position.z)).slice(0, 1) if position.y > .2 else []
+	follow_route = false
 	spot = "player"
 	dyn = {}
 	following = true
@@ -569,9 +594,123 @@ func _bond_news() -> void:
 		toast(cat_name() + BOND_LINES[b - 1])
 
 
+# ---------------------------------------------------------------- the room, the mouse and the kittens
+
+## Audio plays a gust: in a calm she only turns an ear; in a storm it makes her jump, and in a bad one she hides.
+func gust() -> void:
+	if carried or not can_process():
+		return
+	rig.ear_tw = [.25, .25]
+	if busy() or spot == "lap" or Fire.storm() < .55 or (pose == "sleep" and _rng.randf() < .6):
+		return
+	mood = "scared"
+	mood_t = 5.0
+	pose = "crouch"
+	look_to = Vector3(-3.9, 1.4, .35)   # the window
+	look_t = 3.0
+	do_act("startle", 1.1)
+
+
+## Up against your boots if she trusts you and you are near, else the snuggest corner of the cabin.
+func hide_from_storm() -> void:
+	mood = "scared"
+	mood_t = 20.0
+	var pl := player_local()
+	if bond() >= 2 and inside() and dist_player() < 4.0:
+		var p = spot_near(pl.x, pl.z, [.55, .7, .85])
+		if p != null:
+			go_to_point(p, {"pose": "loaf", "face_at": pl, "timer": 25.0}, 1.8)
+			hint("storm", cat_name() + " presses up against your boots until the wind drops.")
+			return
+	var c = nook()
+	if c != null:
+		go_to_point(c, {"pose": "loaf", "face_at": HUB, "timer": 25.0}, 1.9)
+		hint("storm", cat_name() + " bolts for a corner. She does not like this wind.")
+
+
+## The open patch of floor, well away from the door, with the most furniture and wall close round it.
+func nook() -> Variant:
+	is_free(0.0, 0.0)
+	if _nook == null:
+		var top := 0
+		var hub := _open_cell(_cell(HUB))
+		for iz in range(1, int(BOUNDS.size.y / .2)):
+			for ix in range(1, int(BOUNDS.size.x / .2)):
+				var p := Vector3(BOUNDS.position.x + ix * .2, 0, BOUNDS.position.y + iz * .2)
+				if p.distance_to(Vector3(DOOR_LOOK.x, 0, DOOR_LOOK.z)) < 3.0 or not is_free(p.x, p.z, .3):
+					continue
+				var walls := 0
+				for a in 16:
+					for r in [.4, .55, .7]:
+						walls += int(_cell_blocked(p.x + cos(a * TAU / 16.0) * r, p.z + sin(a * TAU / 16.0) * r))
+				if walls > top and not _nav.get_id_path(hub, _cell(p)).is_empty():
+					top = walls
+					_nook = p
+	return _nook
+
+
+## You tracked snow in: she has to find out what it does.
+func bat_snow() -> bool:
+	var p = spot_near(1.8, 2.2, [.4, .55, .7])
+	if p == null:
+		return false
+	go_to_point(p, {"pose": "crouch", "face_at": Vector3(1.8, 0, 2.2), "timer": 5.0, "after": "bat"}, 1.2)
+	mood = "play"
+	mood_t = 8.0
+	return true
+
+
+## The mouse has landed: tossed by you, or knocked on by her own paw.
+func chase(by_you := false) -> void:
+	if by_you:
+		play = 0
+		if carried or any_knocking() or not hop.is_empty() or not can_process():
+			return
+		if energy < .15 or (pose == "sleep" and energy < .35):
+			toast(cat_name() + " opens one eye at the mouse, and closes it again. Too sleepy.")
+			return
+		play = 2 + _rng.randi() % 2
+	if play == 0:
+		return
+	if pose == "sleep":
+		pose = "sit"
+	var p = spot_near(toy.at.x, toy.at.z, [.6, .75])
+	if p == null:
+		play = 0
+		return
+	go_to_point(p, {"pose": "crouch", "face_at": toy.at, "timer": 2.0, "pounce": true}, 2.0)
+	mood = "play"
+	mood_t = 8.0
+
+
+## She has had her fun: with a friend she brings it back, else she leaves it lying and has a wash.
+func _play_done() -> void:
+	play = 0
+	energy = maxf(0.0, energy - .06)
+	social = maxf(0.0, social - .2)
+	if _clock - last_trust > 20.0:
+		last_trust = _clock
+		g.trust = minf(1.0, float(g.get("trust", .2)) + .04)
+	var pl := player_local()
+	var p = spot_near(pl.x, pl.z, [.7, .85, 1.0]) if inside() else null
+	if p != null and (bond() >= 2 or (bond() == 1 and _rng.randf() < .4)):
+		toy.st = "mouth"
+		go_to_point(p, {"pose": "sit", "face_at": pl, "timer": 12.0, "fetch": true}, 1.0)
+	else:
+		pose = "sit"
+		do_act("groom", 3.5)
+
+
+## Is this the kitten she is on her way to, or washing? It holds still for her.
+func washing(k: Dictionary) -> bool:
+	return _lick != null and is_same(_lick, k) and (act == "lick" or dyn.get("lick", false))
+
+
 # ---------------------------------------------------------------- what she feels like doing
 
 func decide() -> void:
+	play = 0   # called away in the middle of a game: it is over
+	follow_route = false
 	if pose == "sleep" and act == "":
 		next_ = "decide"
 		do_act("wake", 3.0)
@@ -627,6 +766,8 @@ func decide() -> void:
 		opts.append(["guest", .7 + social * 1.6 + (2.5 if wants else 0.0) + (1.0 if gs.any(func(x): return opinion(x.data) >= FOND) else 0.0)])
 	if not tired:
 		opts.append(["wander", 1.3])
+		if not kittens.list.is_empty():
+			opts.append(["kittens", 2.0])
 		opts.append(["zoom", 1.1 if energy > .6 else .2])
 	opts.append(["stay", 1.1])
 	var total := 0.0
@@ -669,6 +810,14 @@ func decide() -> void:
 				go_to_point(p, {"pose": "sit" if _rng.randf() < .5 else "loaf", "face_at": gp, "timer": 14.0 + _rng.randf() * 12.0, "guest": who})
 			else:
 				timer = 6.0
+		"kittens":   # one of them needs a wash
+			_lick = kittens.list[_rng.randi() % kittens.list.size()]
+			var kp: Vector3 = _lick.o.position
+			var p = spot_near(kp.x, kp.z, [.44, .5])
+			if p != null:
+				go_to_point(p, {"pose": "sit", "face_at": kp, "timer": 6.0, "lick": true})
+			else:
+				timer = 4.0
 		"eye":   # someone she is not sure about: she watches them from across the room
 			var who = doubted[_rng.randi() % doubted.size()]
 			who.set_meta("cat_eyed", true)
@@ -811,12 +960,24 @@ func arrive() -> void:
 				mood = "happy"
 				mood_t = 6.0
 				toast(cat_name() + " climbs into your lap and settles in.")
-		if d.get("pounce", false):
+		if d.get("fetch", false):
+			var ahead := position + Vector3(cos(face), 0, -sin(face)) * .3
+			toy.drop(ahead if is_free(ahead.x, ahead.z, .05) else position)
+			meow("mrrp")
+			hint("fetch", cat_name() + " drops the mouse at your feet and looks up at you. Again?")
+		if d.get("lick", false):
+			do_act("lick", 4.0)
+			look_to = d.face_at + Vector3(0, .12, 0)
+			look_t = 4.0
+		elif d.get("pounce", false):
 			do_act("stalk", 1.6)
 		elif d.has("after"):
 			mood = "happy"
 			mood_t = 3.0
-			do_act(d.after, 3.5)
+			do_act(d.after, 1.3 if d.after == "bat" else 3.5)
+			if d.after == "bat":
+				look_to = d.get("face_at", toy.at)
+				look_t = 2.0
 		elif d.get("sniff", false):
 			do_act("sniff", 1.4)
 		dyn = {}
@@ -828,9 +989,16 @@ func arrive() -> void:
 		pose = "stand"
 		do_act("knead", 3.6)
 		timer = 40.0 + _rng.randf() * 40.0
+		if not kittens.list.is_empty() and position.y < .2:   # nap time: she calls them in
+			meow("mrrp")
+			for k in kittens.list:
+				k.wait = 8.0
 	else:
 		pose = sp.pose
 		timer = 10.0 + _rng.randf() * 12.0
+	if spot == "pot":   # she watches it simmer
+		look_to = Vector3(0, .6, -2.3)
+		look_t = 6.0
 	if spot in ["pot", "mat"]:
 		get_tree().create_timer(.6).timeout.connect(meow)
 
@@ -897,10 +1065,7 @@ func step_to(tx: float, tz: float, dt: float, last: bool) -> float:
 	position.x += dx / d * st
 	position.z += dz / d * st
 	# step around the player and the guests instead of through them
-	var folk: Array = [[player_local(), .5]] if inside() else []
-	for p in _standing():
-		folk.append([p, .36])
-	for f in folk:
+	for f in _folk():
 		var px: float = position.x - f[0].x
 		var pz: float = position.z - f[0].z
 		var pd := Vector2(px, pz).length()
@@ -946,10 +1111,11 @@ func brain(dt: float, t: float) -> void:
 			look_t = 4.0
 	elif was_outside and here and not sleeping and not busy() and t > greet_t:
 		greet_t = t + 50.0
-		follow()
-		max_sp = 1.2
-		mood = "happy"
-		mood_t = 6.0
+		if _rng.randf() > .3 or not bat_snow():
+			follow()
+			max_sp = 1.2
+			mood = "happy"
+			mood_t = 6.0
 		get_tree().create_timer(.5).timeout.connect(meow.bind("mrrp"))
 		get_tree().create_timer(1.5).timeout.connect(meow.bind("meow"))
 	was_outside = not here
@@ -959,6 +1125,19 @@ func brain(dt: float, t: float) -> void:
 	if here and d_p < 2.0 and keeper and keeper.seated:   # you sit with her: this is a good spot
 		_like_spot(dt / 400.0)
 	helper(here, time)
+	var fish := int(g.get("fish", {}).get("total", 0))
+	if _fish < 0 or fish < _fish:
+		_fish = fish
+	elif fish > _fish and here and not busy() and not any_knocking():   # you came in smelling of fish
+		_fish = fish
+		if sleeping:
+			pose = "sit"
+		follow()
+		max_sp = 1.3
+		look_to = "player"
+		look_t = 5.0
+		meow("long")
+		toast(cat_name() + " has smelled the fish. She would like it known that she is starving.")
 	if not busy():
 		timer -= dt
 		if timer <= 0.0:
@@ -1015,6 +1194,23 @@ func brain(dt: float, t: float) -> void:
 						next_ = ""
 						go_to(k)
 						max_sp = 1.25
+				"startle":
+					if Fire.storm() > .8:
+						hide_from_storm()
+					else:
+						pose = "sit"
+				"lick":
+					_lick = null
+				"bat":
+					pose = "sit"
+					if play > 0 and toy.st == "floor":
+						play -= 1
+						if play == 0 or not toy.knock(rotation.y):
+							_play_done()
+				"stalk" when play > 0 and toy.st == "floor" and toy.at.distance_to(position) < 1.3:   # the knitted one
+					var off := (Vector3(position.x, 0, position.z) - toy.at).normalized()
+					path = [{"p": toy.at + off * .34, "hop": true, "small": true}]
+					dyn = {"pose": "crouch", "face_at": toy.at, "timer": 5.0, "after": "bat"}
 				"stalk":   # pounce at an imaginary mouse just ahead
 					var to := Vector3(position.x + cos(rotation.y) * .6, 0, position.z - sin(rotation.y) * .6)
 					if is_free(to.x, to.z, .12) and line_clear(Vector3(position.x, 0, position.z), to):
@@ -1366,7 +1562,20 @@ func _process(dt: float) -> void:
 			pose = "stand"
 			var left := step_to(to.x, to.z, dt, path.size() == 1)
 			walking = speed > .04
-			if left < .04:
+			_held = 0.0 if left < _left - .01 or left > _left + .3 else _held + dt
+			if _held == 0.0:
+				_left = left
+			if _held > 2.0 and path.size() > 1:   # someone is standing in the way: she thinks again
+				path = []
+				following = false
+				follow_route = false
+				dyn = {}
+				spot = "floor"
+				pose = "sit"
+				timer = 1.5
+			elif left < .04 or _held > 2.0:   # there, or as near as she can get
+				_held = 0.0
+				_left = INF
 				path.pop_front()
 				if path.is_empty():
 					if follow_route:
@@ -1411,6 +1620,7 @@ func _process(dt: float) -> void:
 			spawn_z(rig.head.global_position + Vector3(0, .12, 0))
 	_fx_step(dt)
 	kittens.update(dt, _clock)
+	toy.update(dt)
 	_publish()
 
 

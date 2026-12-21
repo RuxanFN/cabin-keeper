@@ -17,7 +17,7 @@ Kevin picked all seven on 2026-12-21. Back to [[Home]]. Code: `godot/scripts/cat
    - **Habits:** she slowly prefers spots where you pet her or sit by her. It fades a little each night.
 3. **The room, play and kittens.**
    - **The room:** gusts startle her in a storm, and a bad storm sends her to a snug corner, or to you if you are close. She begs after you land a fish and bats at the snow you track in.
-   - **Play:** the knitted mouse on the mantel can be tossed. She stalks, pounces, bats it about and, if she trusts you, brings it back. If no guest has left one, she finds one herself once she is a friend.
+   - **Play:** the knitted mouse on the mantel can be tossed. She stalks, pounces, bats it about and, if she trusts you, brings it back. It is there from the first night (Kevin, 2026-12-21); guests no longer leave one.
    - **Mother cat:** she visits, washes and calls the kittens to nap.
 
 ## Decided by Claude, open to change

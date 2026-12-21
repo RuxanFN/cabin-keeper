@@ -10,6 +10,7 @@ const SHELF_AT := Vector3(-3.98, 1.2, 2.05)
 const SHELF_RY := PI / 2.0
 const PAINTING_AT := Vector3(3.96, 1.72, 0.6)
 const SWORD_AT := Vector3(0, 2.2, -2.43)
+const MOUSE_AT := Vector3(-1.0, 1.62, -2.4)
 const NOTE_AT := Vector3(-0.75, 1.622, -2.38)
 
 var mgr: Guests
@@ -133,15 +134,50 @@ func build_keepsakes() -> void:
 	_keep.name = "Keepsakes"
 	add_child(_keep)
 	var ks: Array = _g().keepsakes
+	if not ks.any(func(k): return k.kind == "mouse"):   # Biscuit's own mouse, there from the first night (older saves may have one from a guest)
+		_mouse(MOUSE_AT, "Biscuit's knitted mouse")
 	for i in ks.size():
 		var k: Dictionary = ks[i]
 		var g := Node3D.new()
 		g.position = Vector3(-0.42 + i * 0.16, 1.62, -2.43)
+		if k.kind == "mouse":
+			_mouse(g.position, "A knitted mouse · from %s, night %d" % [k.from, int(k.night)])
+			g.free()
+			continue
 		_keep.add_child(g)
 		_keepsake(g, String(k.kind))
 		g.add_child(_usable(Vector3(0, 0.05, 0.1), 1.8, func():
 			var nm := String(SD.KEEPSAKES[k.kind])
 			return "%s · from %s, night %d" % [nm[0].to_upper() + nm.substr(1), k.from, int(k.night)]))
+
+
+func _toy() -> CatToy:
+	return get_tree().get_first_node_in_group("cat_toy") as CatToy
+
+
+## The knitted mouse on the mantel: E tosses it for Biscuit (CatToy). `what` is its name while she is not about.
+func _mouse(at: Vector3, what: String) -> void:
+	var g := Node3D.new()
+	g.position = at
+	_keep.add_child(g)
+	_keepsake(g, "mouse")
+	g.add_to_group("mantel_mouse")
+	var toy := _toy()
+	g.visible = toy == null or toy.st == "home"
+	_keep.add_child(_usable(at + Vector3(0, 0.05, 0.1), 1.8, _mouse_label.bind(what), _toss_mouse))
+
+
+func _mouse_label(what: String) -> String:
+	var toy := _toy()
+	if toy == null or not toy.cat.is_visible_in_tree() or toy.cat.carried:
+		return what
+	return "E: toss the knitted mouse for " + toy.cat.cat_name() if toy.st == "home" else ""
+
+
+func _toss_mouse() -> void:
+	var toy := _toy()
+	if toy and toy.st == "home" and toy.cat.is_visible_in_tree() and not toy.cat.carried:
+		toy.toss()
 
 
 func _keepsake(g: Node3D, kind: String) -> void:

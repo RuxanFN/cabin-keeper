@@ -104,7 +104,7 @@ func _minds(host: Node) -> String:
 	for step in [[.2, 0], [.3, 1], [.6, 2], [.9, 3]]:
 		g.trust = step[0]
 		if _cat.bond() != step[1]:
-			return "at trust %s the bond is %d" % step.map(func(v): return v if v is float else _cat.bond())
+			return "at trust %s the bond is %d, not %d" % [step[0], _cat.bond(), step[1]]
 	g.trust = .2
 	var guest := _stub(host, Vector3(-1.3, 0, 1.9))
 	guest.data = grump
@@ -144,6 +144,66 @@ func _minds(host: Node) -> String:
 	_cat.position = Vector3(.6, 0, .5)
 	_cat.spot = "floor"
 	print("cat minds ok: of 600 guests she doubts %d, favours %d" % [doubted, fond])
+	return ""
+
+
+## The mouse is tossed, chased, batted and brought back to a friend; a gust in a blizzard sends her to her corner; a fish
+## brings her running.
+func _games() -> String:
+	var g: Dictionary = GameState.g
+	g.trust = .7
+	g.catMind.bond = 2
+	_cat.energy = .9
+	_cat.act = ""
+	_cat.timer = 99.0
+	_player.global_position = _inn.to_global(Vector3(.2, 0.05, .9))
+	await _frames(3)
+	_cat.toy.toss()
+	if _cat.toy.st != "fly":
+		return "the mouse was not tossed"
+	if not await _until(func(): return _cat.play > 0, 5.0):
+		return "she did not chase the mouse"
+	if not await _until(func(): return _cat.act == "bat", 20.0):
+		return "she never batted the mouse (act '%s', %.2f m from it)" % [_cat.act, _cat.position.distance_to(_cat.toy.at)]
+	if not await _until(func(): return _cat.toy.st == "mouth", 40.0):
+		return "she never picked the mouse up (play %d, act '%s')" % [_cat.play, _cat.act]
+	if not await _until(func(): return _cat.toy.st == "floor", 20.0):
+		return "she never dropped the mouse"
+	var d: float = _cat.toy.at.distance_to(_cat.player_local())
+	if d > 1.5:
+		return "she dropped the mouse %.2f m from you" % d
+	_cat.toy.home()
+	# you stand on the very spot she is walking to: she stops beside you instead of pushing for ever
+	_cat.position = Vector3(1.25, 0, 1.55)
+	_player.global_position = _inn.to_global(Vector3(-.9, 0.05, 1.2))
+	_cat.go_to_point(Vector3(-.9, 0, 1.2), {"pose": "sit", "face": 0.0, "timer": 9.0})
+	if not await _until(func(): return _cat.path.is_empty(), 12.0):
+		return "she pushed against you for ever (%.2f m off)" % _cat.dist_player()
+	g.trust = .2
+	_cat.path = []
+	_cat.act = ""
+	_cat.energy = .9
+	_cat.pose = "sit"
+	GameState.n.event = "blizzard"
+	var c = _cat.nook()
+	if c == null:
+		return "she has no corner to hide in"
+	_cat.gust()
+	if _cat.act != "startle":
+		return "a gust in a blizzard did not startle her"
+	if not await _until(func(): return _cat.path.is_empty() and _cat.act == "" and _cat.position.distance_to(c) < .1, 20.0):
+		return "she never reached her corner %s (at %s)" % [c, _cat.position]
+	GameState.n.event = ""
+	g.fish.total = int(g.fish.total) + 1
+	if not await _until(func(): return _cat.following or _cat.path.size() > 0, 3.0):
+		return "she did not come for the fish"
+	_cat.following = false
+	_cat.path = []
+	_cat.act = ""
+	_cat.pose = "sit"
+	_cat.position = Vector3(.6, 0, .5)
+	_cat.spot = "floor"
+	print("cat games ok: mouse back %.2f m from you, corner at %s" % [d, c])
 	return ""
 
 
@@ -259,6 +319,9 @@ func _run(host: Node) -> String:
 	var minds := await _minds(host)
 	if minds != "":
 		return minds
+	var games := await _games()
+	if games != "":
+		return games
 	# ---- the timing bar: hold E on her until she lifts
 	_cat.timer = 99.0
 	_stand_by(Vector3(0.8, 0, 0.3))
@@ -318,5 +381,22 @@ func _run(host: Node) -> String:
 	_cat.kittens.usable.interact(_player)
 	if k.name == "" or GameState.g.kittenNames[0] != k.name:
 		return "petting the kitten did not name it"
+	# ---- a wash
+	_player.global_position = _inn.to_global(Vector3(1.5, 0.05, 1.8))
+	_cat.path = []
+	_cat.hop = {}
+	_cat.following = false
+	_cat._lick = k
+	_cat.follow_route = true   # as if she was called away from following you: she must still notice she has arrived
+	var by = _cat.spot_near(k.o.position.x, k.o.position.z, [.44, .5])
+	if by == null:
+		return "no room beside the kitten"
+	_cat.go_to_point(by, {"pose": "sit", "face_at": k.o.position, "timer": 6.0, "lick": true})
+	var was: Vector3 = k.o.position
+	if not await _until(func(): return _cat.act == "lick", 15.0):
+		return "she never washed the kitten (act '%s', spot %s, fire %.0f, knocking %s, seated %d, trust %.2f, at %s for %s)" % [_cat.act, _cat.spot,
+			float(GameState.n.fire), _cat.any_knocking(), _cat.seated_guests().size(), float(GameState.g.trust), _cat.position, by]
+	if k.o.position.distance_to(was) > .25:
+		return "the kitten wandered %.2f m off from its wash" % k.o.position.distance_to(was)
 	print("cat ok: petted x3, window and back, lifted, introduced, kitten %s" % k.name)
 	return ""
