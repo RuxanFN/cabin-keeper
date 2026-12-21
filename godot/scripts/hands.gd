@@ -1068,6 +1068,6 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
 	# no wrist bends in a swing (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
 	elbow = elbow.lerp(arm.global_transform * Vector3(0, 0, FpArm.ELBOW), 1.0 if left else fix)
-	if fix > 0.0:   # hands far out: the elbows straighten all the way, whatever that asks of a shoulder nobody sees
-		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)), fix * smoothstep(0.0, 0.2, -float(axe_pose.z)))
+	if fix > 0.0:   # hands swung across to the left: the elbows straighten all the way, whatever that asks of a shoulder nobody sees
+		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)), fix * smoothstep(-0.05, 0.25, -float(axe_pose.x)))
 	joints.reach(elbow, sh)
