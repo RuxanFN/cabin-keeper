@@ -116,13 +116,40 @@ static func bar(ci: CanvasItem, r: Rect2, f: float, color: Color) -> void:
 	var inner := Rect2(x + p, y + p, w - 2 * p, h - 2 * p)
 	ci.draw_rect(inner, Color("#5A4238"))
 	ci.draw_rect(Rect2(inner.position, Vector2(inner.size.x, p)), Color("#3A2821"))
+	_fill(ci, inner, f, color)
+
+
+## A big meter, 13 art pixels high: a hollowed log with snow lying on it (`hud_bar`, tools/bake_ui_art.py) and the fill inside.
+static func log_bar(ci: CanvasItem, width: float, f: float, color: Color) -> void:
+	var p := float(PixelUi.px())
+	var w := floorf(width / p) * p
+	PixelUi.draw_art(ci, "hud_bar", Rect2(0, 0, w / p, 13), 16, 12, 16, 1)
+	var inner := Rect2(5 * p, 5 * p, w - 10 * p, 5 * p)
+	for q in [0.25, 0.5, 0.75]:   # quarter marks cut in the hollow
+		ci.draw_rect(Rect2(inner.position + Vector2(roundf(inner.size.x * q / p) * p, 3 * p), Vector2(p, 2 * p)), Color("#744A31"))
+	_fill(ci, inner, f, color)
+
+
+## What is in a bar: warm light along the top, cooler shade at the foot, a gloss by its start and a bright end.
+static func _fill(ci: CanvasItem, inner: Rect2, f: float, color: Color) -> void:
+	var p := float(PixelUi.px())
 	var fw := roundf(inner.size.x * clampf(f, 0.0, 1.0) / p) * p
 	if fw <= 0.0:
 		return
-	ci.draw_rect(Rect2(inner.position, Vector2(fw, inner.size.y)), color)
-	ci.draw_rect(Rect2(inner.position, Vector2(fw, p)), color.lerp(Color.WHITE, 0.45))
-	if inner.size.y >= 3 * p:
-		ci.draw_rect(Rect2(inner.position + Vector2(0, inner.size.y - p), Vector2(fw, p)), color.darkened(0.28))
+	var at := inner.position
+	var rows := roundi(inner.size.y / p)
+	var hi := color.lerp(Color("#FFF8E0"), 0.6)
+	var lit := color.lerp(Color("#FFE7A8"), 0.3)
+	ci.draw_rect(Rect2(at, Vector2(fw, inner.size.y)), color)
+	ci.draw_rect(Rect2(at, Vector2(fw, p)), lit)
+	if rows >= 3:
+		ci.draw_rect(Rect2(at + Vector2(0, (rows - 1) * p), Vector2(fw, p)), color.lerp(Color("#5A1E2A"), 0.42))
+	if rows >= 5:
+		ci.draw_rect(Rect2(at + Vector2(0, (rows - 2) * p), Vector2(fw, p)), color.lerp(Color("#5A1E2A"), 0.18))
+		if fw >= 12 * p:
+			ci.draw_rect(Rect2(at + Vector2(2 * p, p), Vector2(5 * p, p)), hi)
+			ci.draw_rect(Rect2(at + Vector2(8 * p, p), Vector2(p, p)), hi)
+	ci.draw_rect(Rect2(at + Vector2(fw - p, 0), Vector2(p, (rows - 1) * p)), hi)
 
 
 ## The dark pool behind `c`, drawn by `c` itself (a child would be laid out by a container): its shader reads how bright

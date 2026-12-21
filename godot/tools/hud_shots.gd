@@ -72,9 +72,19 @@ func run() -> void:
 		GameState.n["fire"] = 15.0
 		GameState.n["body"] = 20.0
 		GameState.n["cabin"] = 25.0
+		GameState.n["brush"] = true   # one more square: the car's snow brush
 		_hud.show_prompt("Your hands are full")
 		await _snap(at + "low", 50)
 		await _states(at)
+		for i in 5:   # both meters in every state
+			GameState.n["fire"] = i * 20.0 + 10.0
+			GameState.n["cabin"] = i * 20.0 + 10.0
+			await _snap(at + "state_%d" % i, 40)
+		var was: String = GameState.n.get("event", "")
+		for ev in ["clear", "blizzard", "coldsnap", "drift", "fog", "late", "solstice"]:   # every weather picture
+			GameState.n["event"] = ev
+			await _snap(at + "weather_" + ev, 3)
+		GameState.n["event"] = was
 		_hud.show_prompt("")
 		_hud.toggle_ui(true)
 		await _snap(at + "hidden")
@@ -82,22 +92,18 @@ func run() -> void:
 	get_tree().quit()
 
 
-## Warnings, the HOLD prompt with the shovel bar, the cat's bar, a guest's card.
+## The HOLD prompt with the shovel bar, the cat's bar, a guest's card.
 func _states(at: String) -> void:
 	GameState.n["fire"] = 15.0
-	GameState.n["drift"] = 1.0
-	GameState.n["doorOpen"] = true
 	_hud.show_prompt("E: Hold")
 	var bar := get_tree().get_first_node_in_group("shovel_bar") as ShovelBar
 	if bar:
 		bar.want = true
 		bar.set_state("porch", 0.62, true)
 		bar.bump(0.08, "")
-	await _snap(at + "warn_hold", 20)
+	await _snap(at + "hold", 20)
 	if bar:
 		bar.want = false
-	GameState.n["drift"] = 0.0
-	GameState.n["doorOpen"] = false
 	_hud.show_prompt("")
 	var cat := get_tree().get_nodes_in_group("player")[0].get_tree().root.find_children("*", "CatMeter", true, false)
 	if cat.size() > 0:
@@ -130,13 +136,10 @@ func _states(at: String) -> void:
 func _car() -> void:
 	GameState.g["tutDone"] = true
 	_hud = get_parent()
-	for low in [false, true]:
+	for s in [["car_stopped", 0.0, 100.0], ["car", 34.0, 70.0], ["car_low", 58.0, 12.0]]:   # [file, mph, % fuel]
 		_hud.drive_chase = true
-		var bars: HudBars = _hud._car_bars
-		bars.set_process(false)
-		for i in 40:
+		for i in 90:
 			await get_tree().process_frame
-			bars._paint(HudBars.CAR_ROWS[0], 12.0 if low else 70.0, "Low" if low else "¾", low, 0.5)
-			bars._paint(HudBars.CAR_ROWS[1], 62.0, "50 mph", false, 0.5)
-		await _snap("car_low" if low else "car", 1)
+			_hud._car_dials.show_at(s[1], s[2], 0.05)
+		await _snap(s[0], 1)
 	get_tree().quit()

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://32np6xgvd0wv"
-path="res://.godot/imported/heart_big.png-16447baccbc27eaedb354a094da2fdf6.ctex"
+uid="uid://bk1e1dktdanaf"
+path="res://.godot/imported/dial_fuel_low.png-b3169cfa2a753159486c652598980539.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/px/heart_big.png"
-dest_files=["res://.godot/imported/heart_big.png-16447baccbc27eaedb354a094da2fdf6.ctex"]
+source_file="res://assets/ui/pixel/dial_fuel_low.png"
+dest_files=["res://.godot/imported/dial_fuel_low.png-b3169cfa2a753159486c652598980539.ctex"]
 
 [params]
 
