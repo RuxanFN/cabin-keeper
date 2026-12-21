@@ -22,6 +22,7 @@ const CLIPS := [
 	["sit", "sit", "", false, 0.0, false, ""],
 	["meow", "sit", "", false, 0.0, false, ""],
 	["yawn", "sit", "yawn", false, 0.0, false, ""],
+	["slowblink", "sit", "slowblink", false, 0.0, false, ""],
 	["loaf", "loaf", "", false, 0.0, false, ""],
 	["sleep", "sleep", "", false, 0.0, false, ""],
 	["kitwalk", "", "", true, 0.0, false, "walk"],

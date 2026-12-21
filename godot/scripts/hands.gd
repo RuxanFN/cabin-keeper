@@ -260,10 +260,22 @@ func _sync_sel() -> void:
 		var next := a.filter(func(k): return k in CARRIED)
 		n["sel"] = next[0] if next.size() > 0 else null
 		n["handsFree"] = n.sel == null
+	if cat_in_arms():   # whatever was just handed over waits until she is down
+		n["handsFree"] = true
 	_last_inv = a
 
 
+## Biscuit, while she is in the keeper's arms (null otherwise): both hands are full, so nothing else can be held.
+static func cat_in_arms() -> Node3D:
+	for c in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("cat"):
+		if c.carried:
+			return c
+	return null
+
+
 func select_slot(k) -> void:
+	if cat_in_arms():
+		return
 	var n: Dictionary = GameState.n
 	if k == n.get("sel") and not n.get("handsFree", false):
 		return
@@ -273,6 +285,8 @@ func select_slot(k) -> void:
 
 ## X (or the number of what you hold) puts it away; X again takes back what you last held.
 func toggle_hands() -> void:
+	if cat_in_arms():
+		return
 	var n: Dictionary = GameState.n
 	if not n.get("handsFree", false):
 		n["lastSel"] = n.get("sel")

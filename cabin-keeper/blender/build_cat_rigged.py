@@ -11,12 +11,12 @@ Apart from that the mesh, its custom normals and all three maps go through untou
 smoothing, decimating or cutting the mesh is what made the old builds look shredded. The only change to the shape is
 turning her head to face forward. One armature, CatSkel, under Body: bones torso, head, earL/R, legFL/FR/BL/BR, their
 elbows and hocks legFLLow..., and tail0..6 (lower case: Godot renames bones that clash with node names), all roots. Beside it, the empties cat_rig.gd
-animates as before (Cat > Body > Head > EarL..., LegFL > LegFLLow, LegFLFoot, Tail0 > Tail1 > ..., Belly, EyesOpen/EyesShut >
-PupilL/R, Jaw > Tongue), and the rig moves each bone as its empty moves. The tail stays the shape Tripo made it: its bones
+animates as before (Cat > Body > Head > EarL..., LegFL > LegFLLow, LegFLFoot, Tail0 > Tail1 > ..., Belly,
+Jaw > Tongue), and the rig moves each bone as its empty moves. The tail stays the shape Tripo made it: its bones
 lie along it, and the rig measures each link's motion from that resting curve rather than from a level chain.
 
-Closed eyes are a second copy of the colour map with each eye painted over in the fur round it and a lash line drawn
-across: material FurShut, carried by a hidden triangle ShutSkin under EyesShut; the rig swaps it in for blinks and sleep.
+Her lids are part of her fur: a second colour map (material FurShut, carried by the hidden triangle ShutSkin) has the eyes
+covered in the fur round them, and in its alpha how far the lids must close to cover each texel (paint_lids).
 """
 import bpy, bmesh, math, os, sys, heapq
 import numpy as np
@@ -96,123 +96,8 @@ def along(cs, s):
     return cs[-1] + (cs[-1] - cs[-2]).normalized() * (s - acc)
 
 
-def seg_d(p, a, b):
-    ab = b - a; t = max(0.0, min(1.0, (p - a).dot(ab) / max(1e-12, ab.length_squared)))
-    return (p - (a + ab * t)).length
-
-
-def paint_shut(mat, img, me, faces, eyes, nrms, sc, samples, rk=1.4):
-    """Copies of the colour, roughness and normal maps with each eye shut: the colour painted over in the fur round it
-    with a soft lash line across, the roughness matte and the normals flat (else a glossy ringed bulge shows through).
-    The eye is its own island in Tripo's atlas (no fur beside it in the texture), so the fill comes from the surface
-    round it: the colour just outside the rim at each angle (a median over neighbouring angles), easing to the rim's
-    middle colour inward. Distances are taken flat across the face (the eyeball bulges out of it)."""
-    W, H = img.size
-    px = np.empty(W * H * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(H, W, 4)
-    out = px.copy()
-    uvd = me.uv_layers.active.data; V = me.vertices
-    ink = np.array((.12, .08, .07), np.float32)
-    lum = lambda c: .3 * c[0] + .6 * c[1] + .1 * c[2]
-    allmask = np.zeros((H, W), bool)
-    # UV islands of the faces round the eyes: Tripo gives each eyeball an island of its own
-    key = {}
-    for f in faces:
-        li = list(f.loop_indices)
-        for a, b in zip(li, li[1:] + li[:1]):
-            va, vb = me.loops[a].vertex_index, me.loops[b].vertex_index
-            k = frozenset(((va, tuple(round(x, 5) for x in uvd[a].uv)), (vb, tuple(round(x, 5) for x in uvd[b].uv))))
-            key.setdefault(k, []).append(f)
-    nbr = {}
-    for fs in key.values():
-        for f in fs: nbr.setdefault(f.index, set()).update(g.index for g in fs if g != f)
-    fidx = {f.index: f for f in faces}
-    eyes2, nrms2 = [], []
-    for (m, r), nrm in zip(eyes, nrms):
-        f0 = min(faces, key=lambda f: (f.center - m).length)
-        isl, todo = {f0.index}, [f0.index]
-        while todo:
-            for j in nbr.get(todo.pop(), ()):
-                if j not in isl: isl.add(j); todo.append(j)
-        fs = [fidx[i] for i in isl]; ar = sum(f.area for f in fs)
-        mi = sum((f.center * f.area for f in fs), Vector()) / ar
-        ri = max((V[v].co - mi).length for f in fs for v in f.vertices) * .8
-        if ri < r * 1.5:   # its own island, about eye-sized: the eye is exactly it
-            m, r = mi, ri
-            print('  eye island', len(isl), 'faces, centre', [round(a, 3) for a in m], 'r', round(r, 3))
-        eyes2.append((m, r)); nrms2.append(nrm)
-    for (m, r), nrm in zip(eyes2, nrms2):
-        R = r * rk   # rk: the painted circle over the eye's radius
-        side = nrm.cross(Vector((0, 0, 1))).normalized(); up = side.cross(nrm).normalized()
-        flat = lambda q: q - nrm * (q - m).dot(nrm)
-        NA = 36; bins = [[] for _ in range(NA)]
-        ang = lambda q: int((math.atan2((q - m).dot(up), (q - m).dot(side)) / (2 * math.pi) % 1) * NA) % NA
-        for q, col, _ in samples:
-            if R * 1.1 < (flat(q) - m).length < R * 1.6 and lum(col) > .25: bins[ang(q)].append(col)
-        allc = sorted((c for b in bins for c in b), key=lum)
-        mid_c = np.array(allc[len(allc) // 2], np.float32)
-        rim = [np.array(sorted(b, key=lum)[len(b) // 2], np.float32) if b else mid_c for b in bins]
-        rim = [np.median(np.stack([rim[(a + d) % NA] for d in range(-3, 4)]), axis=0) for a in range(NA)]
-        lash = [m + side * t * r * .85 - up * (1 - t * t) * r * .3 + up * r * .05 for t in [k / 14 * 2 - 1 for k in range(15)]]
-        near = [f for f in faces if (f.center - m).length < R * 2]
-        fill = np.zeros((H, W, 3), np.float32)
-        mask = np.zeros((H, W), bool); valid = np.zeros((H, W), bool); dark = np.zeros((H, W), np.float32)
-        for f in near:
-            for tri in [(f.loop_indices[0], f.loop_indices[k], f.loop_indices[k + 1]) for k in range(1, len(f.loop_indices) - 1)]:
-                uv = [uvd[l].uv * Vector((W, H)) for l in tri]
-                ps = [V[me.loops[l].vertex_index].co for l in tri]
-                x0, x1 = int(max(0, min(u.x for u in uv))), int(min(W - 1, max(u.x for u in uv) + 1))
-                y0, y1 = int(max(0, min(u.y for u in uv))), int(min(H - 1, max(u.y for u in uv) + 1))
-                (ax, ay), (bx, by), (cx, cy) = uv
-                den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
-                if abs(den) < 1e-9: continue
-                for y in range(y0, y1 + 1):
-                    for x in range(x0, x1 + 1):
-                        X, Y = x + .5, y + .5
-                        w0 = ((by - cy) * (X - cx) + (cx - bx) * (Y - cy)) / den
-                        w1 = ((cy - ay) * (X - cx) + (ax - cx) * (Y - cy)) / den
-                        w2 = 1 - w0 - w1
-                        if min(w0, w1, w2) < -.02: continue
-                        q = flat(ps[0] * w0 + ps[1] * w1 + ps[2] * w2)
-                        dq = (q - m).length
-                        valid[y, x] = True
-                        # the eye, and any of its dark outline a little further out
-                        if dq < R or (dq < R * 1.3 and lum(px[y, x]) < .3):
-                            mask[y, x] = True
-                            fill[y, x] = mid_c + (rim[ang(q)] - mid_c) * smooth(0, R, min(dq, R))
-                        dl = min(seg_d(q, a, b) for a, b in zip(lash, lash[1:]))
-                        dark[y, x] = max(dark[y, x], smooth(r * .08, r * .04, dl))
-        ys, xs = np.nonzero(valid | mask)
-        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        mk = mask[y0:y1, x0:x1]
-        reg = out[y0:y1, x0:x1, :3]
-        reg[mk] = fill[y0:y1, x0:x1][mk]
-        d = dark[y0:y1, x0:x1][..., None]
-        reg[:] = reg * (1 - d) + ink * d
-        allmask |= mask
-        print('  shut eye painted: %d texels' % mk.sum())
-
-    def copy(im, edit):
-        w, h = im.size
-        a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(h, w, 4)
-        mk = allmask[(np.arange(h) * H // h)[:, None], (np.arange(w) * W // w)[None, :]]
-        edit(a, mk)
-        c = bpy.data.images.new(im.name + '_shut', w, h, alpha=True)
-        c.colorspace_settings.name = im.colorspace_settings.name
-        c.pixels.foreach_set(a.ravel()); c.pack()
-        return c
-    def set_base(a, mk): a[...] = out if a.shape == out.shape else a
-    imgs = {n: n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image}
-    for node, im in imgs.items():
-        if im == img: node.image = copy(im, set_base)
-        elif any(l.to_node.type == 'NORMAL_MAP' for l in node.outputs['Color'].links):
-            node.image = copy(im, lambda a, mk: a.__setitem__(mk, (.5, .5, 1, 1)))
-        else:   # glTF metallic-roughness: G roughness, B metal
-            def mr(a, mk): a[mk, 1] = .85; a[mk, 2] = 0
-            node.image = copy(im, mr)
-
-
-def biscuit_details(bvh, eyes, head, eyes_open):
-    """Adult Biscuit. Fit whiskers and catchlights to the forward-facing mesh in metres."""
+def biscuit_details(bvh, eyes, head):
+    """Adult Biscuit. Fit whiskers to the forward-facing mesh in metres."""
     def surface(y, z):
         hit = bvh.ray_cast(Vector((1, y, z)), Vector((-1, 0, 0)))[0]
         if hit is None:
@@ -248,21 +133,125 @@ def biscuit_details(bvh, eyes, head, eyes_open):
                         faces.append((a-6, a, b, b-6))
     attach('Whiskers', verts, faces, head, (1, .935, .80))
 
-    # The blink group hides both glints when the rig swaps to FurShut.
-    verts, faces = [], []
-    for m, radius in eyes:
-        p = surface(m.y + .22*radius, m.z + .32*radius)
-        bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=.16*radius)
-        bm.verts.index_update()
-        off = len(verts)
-        verts.extend(p + v.co for v in bm.verts)
-        faces.extend(tuple(off + v.index for v in f.verts) for f in bm.faces)
-        bm.free()
-    attach('Catchlights', verts, faces, eyes_open, (1, .99, .95))
+
+# The eyes, L then R, on the turned head: middle, the way the socket faces. Metres.
+EYES = {'cat': [(Vector((.3103, .0265, .4263)), Vector((.90, .43, .03)).normalized()),
+                (Vector((.3112, -.0666, .4327)), Vector((.93, -.37, .08)).normalized())],
+        'kitten': [(Vector((.2880, .0270, .3130)), Vector((.93, .36, .05)).normalized()),
+                   (Vector((.2925, -.1178, .3258)), Vector((.95, -.31, .05)).normalized())]}
+EYE_SIZE = {'cat': .0222, 'kitten': .030}
+LID_PAD = .07   # the lids start this far past the dark outline Tripo painted, in eye radii
 
 
-# ---- Biscuit's mouth. Her painted lip line as (y, z) in output metres, seen from straight ahead, corner to corner.
+def paint_lids(name, shut, mat, img, me, faces, bvh, samples):
+    """Lids that are part of her fur: `shut` gets the colour map with each eye covered by the fur round it, mirrored in over
+    the socket's edge, and in its alpha how far her lids must close to cover that texel (.2 at the socket's edge to 1 where
+    they meet; 0: not an eye). The vertex colour holds the normal a shut lid is lit with (glTF axes). `biscuit_fur.gdshader` slides the lids with it. `mat`'s own eyes get a round glint each."""
+    EYE_R = EYE_SIZE[name]; W, H = img.size
+    px = np.empty(W * H * 4, np.float32); img.pixels.foreach_get(px); px = px.reshape(H, W, 4)
+    lid, glint = px.copy(), px.copy(); lid[..., 3] = 0
+    mask = np.zeros((H, W), bool)
+    uvd = me.uv_layers.active.data; V = me.vertices
+    normals = [c.vector.copy() for c in me.corner_normals]
+    fur_n = me.color_attributes.new('FurNormal', 'FLOAT_COLOR', 'CORNER')
+    me.color_attributes.active_color = fur_n
+    for l, q in enumerate(normals): fur_n.data[l].color = (q.x * .5 + .5, q.z * .5 + .5, -q.y * .5 + .5, 1)
+    from mathutils.geometry import barycentric_transform
+    for m, n in EYES[name]:
+        side = n.cross(Vector((0, 0, 1))).normalized(); up = side.cross(n).normalized()
+        # the painted outline: the furthest dark paint at each angle, and the ellipse round it
+        ring = {}
+        for q, col, _ in samples:
+            d = q - m; x, y = d.dot(side) / EYE_R, d.dot(up) / EYE_R; rho = math.hypot(x, y)
+            if .7 < rho < 1.35 and abs(d.dot(n)) < EYE_R and .3 * col[0] + .6 * col[1] + .1 * col[2] < .27:
+                a = int(math.atan2(y, x) / math.tau % 1 * 48); ring[a] = max(ring.get(a, (0,)), (rho, x, y))
+        pts = np.array([(x, y) for _, x, y in ring.values()])
+        for _ in range(3):   # A x2 + B y2 + C x + D y = 1, dropping stray dark fur
+            k, *_ = np.linalg.lstsq(np.column_stack((pts ** 2, pts)), np.ones(len(pts)), rcond=None)
+            cx, cy = -k[2] / (2 * k[0]), -k[3] / (2 * k[1]); g = 1 + k[0] * cx * cx + k[1] * cy * cy
+            rx, ry = math.sqrt(g / k[0]), math.sqrt(g / k[1])
+            off = np.abs(np.hypot((pts[:, 0] - cx) / rx, (pts[:, 1] - cy) / ry) - 1)
+            pts = pts[off < max(.06, np.quantile(off, .85))]
+        print('  eye outline', [round(float(v), 3) for v in (cx, cy, rx, ry)], len(pts), 'points')
+        m = m + (side * cx + up * cy) * EYE_R; rx += LID_PAD; ry += LID_PAD
+        # shut lids are shaded as the fur round them, not as the ball under them
+        near = []
+        for f in faces:
+            for l in f.loop_indices:
+                d = V[me.loops[l].vertex_index].co - m; x, y = d.dot(side) / EYE_R, d.dot(up) / EYE_R
+                rho = math.hypot(x / rx, y / ry)
+                if rho < 1.7 and abs(d.dot(n)) < EYE_R: near.append((l, x, y, rho, f.area))
+        rim = [(x, y, normals[l], a) for l, x, y, rho, a in near if rho > 1.08 and normals[l].dot(n) > .3]
+        for l, x, y, rho, _ in near:
+            q = sum((k * (a / ((x - u) ** 2 + (y - v) ** 2 + .12) ** 1.5) for u, v, k, a in rim), Vector()).normalized()
+            q = normals[l].lerp(q, smooth(1.35, 1.0, rho)).normalized()
+            fur_n.data[l].color = (q.x * .5 + .5, q.z * .5 + .5, -q.y * .5 + .5, 1)
+        strands = np.random.default_rng(5).uniform(-1, 1, (3, 64))
+        def fur_at(x, y):
+            hit, _, fi, _ = bvh.ray_cast(m + (side * x + up * y) * EYE_R + n * .06, -n, .12)
+            if hit is None: return None
+            li = list(faces[fi].loop_indices)[:3]
+            uv = barycentric_transform(hit, *[V[me.loops[l].vertex_index].co for l in li], *[uvd[l].uv.to_3d() for l in li])
+            i, j = int(uv.x * W), int(uv.y * H)
+            return px[max(0, j - 1):j + 2, max(0, i - 1):i + 2, :3].mean((0, 1))
+        def lid_fur(x, y, top, meet):
+            soft = .12 + .45 * smooth(.5, 1.0, abs(x) / rx)   # upper and lower lid melt together under the crease
+            k = smooth(-soft, soft, y - meet); c, got = 0, 0
+            for sg, w in ((1, k), (-1, 1 - k)):
+                q = fur_at(x, sg * (top + .03 + (top - sg * y) * .55)) if w > 0 else None
+                if q is not None: c = c + q * w; got += w
+            if not got: return None
+            # short soft hairs fanning down the lid, as Tripo painted between her eyes; none at the edge, where her own fur goes on
+            s = 0
+            for o, (nx, ny) in enumerate(((11, 3.4), (19, 5.2), (31, 8.0))):
+                u, v = (x * (1 - .18 * y) + 3) * nx, (y + 3) * ny + o * 7.3
+                h = lambda a, b: strands[o, (a * 17 + b * 31) % 64]
+                a, b = int(u), int(v); fu, fv = smooth(0, 1, u - a), smooth(0, 1, v - b)
+                s += ((h(a, b) * (1 - fu) + h(a + 1, b) * fu) * (1 - fv) + (h(a, b + 1) * (1 - fu) + h(a + 1, b + 1) * fu) * fv) / 2
+            s *= smooth(1.0, .82, math.hypot(x / rx, y / ry))
+            crease = 1 - np.array((.16, .26, .34)) * smooth(.5, 1.0, y / top) * smooth(1.0, .5, abs(x) / rx)   # tucked under the brow
+            return np.clip(c / got * (1 + s * np.array((.03, .055, .075))) * crease, 0, 1)
+        count = 0
+        for f in faces:
+            if (f.center - m).length > EYE_R * 2.2 or abs((f.center - m).dot(n)) > EYE_R: continue
+            li = list(f.loop_indices)[:3]
+            a, b, c = [np.array(uvd[l].uv) * (W, H) for l in li]
+            P = np.array([V[me.loops[l].vertex_index].co for l in li])
+            den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+            if abs(den) < 1e-9: continue
+            lo = np.floor(np.minimum(np.minimum(a, b), c)).astype(int) - 3; hi = np.ceil(np.maximum(np.maximum(a, b), c)).astype(int) + 3
+            for j in range(max(0, lo[1]), min(H, hi[1])):
+                for i in range(max(0, lo[0]), min(W, hi[0])):
+                    X, Y = i + .5, j + .5
+                    w0 = ((b[1] - c[1]) * (X - c[0]) + (c[0] - b[0]) * (Y - c[1])) / den
+                    w1 = ((c[1] - a[1]) * (X - c[0]) + (a[0] - c[0]) * (Y - c[1])) / den
+                    ws = np.array((w0, w1, 1 - w0 - w1)); inside = ws.min() >= -1e-6
+                    if not inside:   # a gutter of a couple of texels, for the filter and the mips
+                        ws = np.clip(ws, 0, None); ws /= ws.sum()
+                        if mask[j, i] or np.hypot(*(ws @ np.stack((a, b, c)) - (X, Y))) > 2.5: continue
+                    d = Vector(ws @ P) - m; x, y = d.dot(side) / EYE_R, d.dot(up) / EYE_R
+                    if math.hypot(x / rx, y / ry) >= 1: continue
+                    top = ry * math.sqrt(1 - (x / rx) ** 2); meet = -.36 * (1 - (x / rx) ** 2)
+                    col = lid_fur(x, y, top, meet)
+                    if col is None: continue
+                    lid[j, i, :3] = col
+                    lid[j, i, 3] = .2 + .8 * ((top - y) / (top - meet) if y > meet else (top + y) / (top + meet))
+                    mask[j, i] |= inside; count += 1
+                    gx, gy = x + cx + .22, y + cy - .32
+                    g = smooth(.185, .145, math.hypot(gx, gy))
+                    glint[j, i, :3] = glint[j, i, :3] * (1 - g) + np.array((1, .985, .95)) * g
+        print('  lids painted: %d texels' % count)
+
+    def copy(im, a):
+        c = bpy.data.images.new(im.name + '_lids', *im.size, alpha=True); c.alpha_mode = 'CHANNEL_PACKED'
+        c.colorspace_settings.name = im.colorspace_settings.name
+        c.pixels.foreach_set(a.ravel()); c.pack()
+        return c
+    for mt, a in ((shut, lid), (mat, glint)):
+        for node in mt.node_tree.nodes:
+            if node.type == 'TEX_IMAGE' and node.image == img: node.image = copy(img, a)
+
+
 LIPS = [(-.0449, .3672), (-.0356, .3703), (-.0290, .3744), (-.0227, .3820), (-.0196, .3842), (-.0162, .3780),
         (-.0088, .3719), (-.0014, .3674), (.0059, .3647)]
 LIP_TILT = .5        # the lip line is followed along (1, 0, -LIP_TILT): from a little below, where the muzzle hides nothing
@@ -657,22 +646,18 @@ def build(name, preview=None):
             if w > 1e-4: vg[n].add([v.index], w, 'REPLACE')
     o.modifiers.new('skin', 'ARMATURE').object = ao
 
-    # ---- face: pupil and eye empties for the rig, closed eyes painted into a second colour map, the mouth
-    eo = empty('EyesOpen', hp, head); es = empty('EyesShut', hp, head)
+    # ---- face: the lids painted into a second colour map, the mouth
     hf = [f for f in me.polygons if hs(f.center) > 0]
-    mid_y = sum(e[0].y for e in eyes) / 2
-    nrms = [Vector((1, (m.y - mid_y) / max(1e-6, r) * .25, .15)).normalized() for m, r in eyes]
-    for (m, r), sfx in zip(eyes, ('L', 'R')):
-        empty('Pupil' + sfx, m, eo); print('  eye', sfx, [round(a, 3) for a in m], 'r', round(r, 3))
+    for m, r in eyes: print('  eye', [round(a, 3) for a in m], 'r', round(r, 3))
     shut = o.data.materials[0].copy(); shut.name = 'FurShut'
-    paint_shut(shut, img, me, hf, eyes, nrms, sc, samples, P.get('shut_r', 1.4))
     tme = bpy.data.meshes.new('ShutSkin'); tme.from_pydata([(0, 0, 0), (.001, 0, 0), (0, .001, 0)], [], [(0, 1, 2)])
     tme.materials.append(shut)
     to = bpy.data.objects.new('ShutSkin', tme); bpy.context.scene.collection.objects.link(to)
-    to.parent = es; to.matrix_world = Matrix.Translation(hp)
+    to.parent = head; to.matrix_world = Matrix.Translation(hp)
     bvh = BVHTree.FromPolygons([v.co for v in V], [tuple(f.vertices) for f in hf])
     if name == 'cat':
-        biscuit_details(bvh, eyes, head, eo)
+        biscuit_details(bvh, eyes, head)
+    paint_lids(name, shut, o.data.materials[0], img, me, hf, bvh, samples)
     if lips:
         mouth_parts(lips, ends, [(V[i].co.copy(), level.get(i, V[i].co).copy()) for i in lip_edge], head, ao)
         level_key(o, level)
@@ -680,7 +665,8 @@ def build(name, preview=None):
     out = os.path.join(OUT, name + '_tripo.glb')
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_yup=True,
-                              export_image_format='AUTO', export_apply=False, export_skins=True, export_morph=True)
+                              export_image_format='AUTO', export_apply=False, export_skins=True, export_morph=True,
+                              export_vertex_color='ACTIVE')
     print('wrote', out)
     if preview:
         from build_cat_tripo import render_previews

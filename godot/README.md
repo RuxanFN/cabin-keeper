@@ -482,6 +482,11 @@ selling, the pail to the basket, the brazier. Screenshots: `godot --path godot -
   dying fire and a ready pot, and brings finds (`FIND_LINES`). The floor she can walk is a 0.1 m grid built once from the
   physics world (`is_free`, rebuilt when the upgrades change), so any furniture the inn places is avoided; routes use the 1.0 waypoints.
 - `scripts/cat_rig.gd` (`CatRig`): `assets/models/cat_tripo.glb` driven from the pose blend (`POSES`, gait, hops, head look, blinks, ears, tail wag).
+  Her eyes, and the kittens', are the ones Tripo painted (Kevin, 2026-12-21: keep them, no modelled eyeballs). The lids are part
+  of her fur: `paint_lids` in `build_cat_rigged.py` bakes them into a second colour map, `shaders/biscuit_fur.gdshader` slides
+  them, and `CatRig.eyes` drives them (blinks, double blinks, drowsy in a loaf, a squint when happy).
+  In your arms she fills both hands: `Hands.cat_in_arms()` keeps every tool away, and the hotbar and the prompt are hers alone
+  (`Cat.arms_prompt`, `use_arms`).
   Her mouth (grown-up Biscuit only) is `pose_mouth(open, out)`: `build_cat_rigged.py` cuts her lips along the painted line, and a
   `Jaw` node and bone drop the chin, shape key `Level` flattens the lower lip as it leaves the notch, `MouthPocket` lines the opening
   and `Tongue`'s key `Out` laps it over the lip (paw-licking, a little in a yawn). `TeethUp` and `TeethLow` are her fangs. Shut, all of it is hidden.
