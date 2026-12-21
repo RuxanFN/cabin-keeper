@@ -20,10 +20,9 @@ var _nap := 0.0
 
 ## cat.gd `_input`, while she is in your arms: E beside the keeper's car (parked) puts her in it. True if she went in.
 static func try_board(c: Cat) -> bool:
-	var car := c.get_tree().get_first_node_in_group("player_car") as VehicleBody3D
-	var pl := c.get_tree().get_first_node_in_group("player") as Node3D
-	if car == null or pl == null or car.driving or c.inside() or pl.global_position.distance_to(car.global_position) > BOARD_R:   # not through the cabin wall
+	if not can_board(c):
 		return false
+	var car := c.get_tree().get_first_node_in_group("player_car") as VehicleBody3D
 	c.carried = false
 	c.n.handsFree = c._hands_were_free
 	GameState.g["carCat"] = true
@@ -32,6 +31,12 @@ static func try_board(c: Cat) -> bool:
 	c.toast(c.cat_name() + " hops into the car and curls up on the passenger seat. She's coming along.")
 	GameState.save_game()
 	return true
+
+
+static func can_board(c: Cat) -> bool:
+	var car := c.get_tree().get_first_node_in_group("player_car") as VehicleBody3D
+	var pl := c.get_tree().get_first_node_in_group("player") as Node3D
+	return car != null and pl != null and not car.driving and not c.inside() and pl.global_position.distance_to(car.global_position) <= BOARD_R   # not through the cabin wall
 
 
 static func _hide_inn_cat(c: Node3D) -> void:
