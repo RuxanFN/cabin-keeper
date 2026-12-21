@@ -513,12 +513,13 @@ parts.append(seal('RwSeal', rounded(RW_OPEN, .03), lambda p, dep: (p.x, g_rear(p
 # (Godot local Y): the front ones go negative (up the glass), the rear one positive.
 WIPER_BLACK = mat('WiperMetal', 0x1C1C1E, .38)
 WIPER_BLACK.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .45
-def wiper(name, at, tilt, length, d, r0=.012):
+def wiper(name, at, tilt, length, d, r0=.012, off=0.):
     """A wiper on its pivot, built in the pivot's own frame (local Z out of the glass, the blade along +X), so turning the
     pivot about local Z sweeps it flat over the pane and nothing ever dips into the glass. `d` is how far the pivot stands
     off the glass: the rubber rests on it. Hub with a nut cap, a hinged spring head, a thin arm sloping down to a hook,
     and a claw-yoke blade (main bridge, two secondary yokes, a steel backing strip, the rubber squeegee). The rubber runs
-    from `r0` out from the pivot to `r0 + length` (car_parts.gd's reach for that glass)."""
+    from `r0` out from the pivot to `r0 + length` (car_parts.gd's reach for that glass), `off` to the side of the pivot (along
+    local Y): the arm is cranked over to it, so a hub on the cowl parks its blade level along the foot of the glass."""
     piv = empty(name, at, root)
     piv.rotation_euler = (tilt, 0, 0)
     L = length
@@ -528,8 +529,10 @@ def wiper(name, at, tilt, length, d, r0=.012):
           turned('WiperNut', (0, 0, .013), (0, 0, .021), [(0, .008), (1, .006)], CHROME, seg=6, smooth=False),
           box('WiperHead', (L * .2, .017, .011), (L * .1, 0, .011), WIPER_BLACK, bevel=.003),
           turned('WiperHinge', (L * .2 - .006, -.011, .011), (L * .2 - .006, .011, .011), [(0, .0055), (1, .0055)], WIPER_BLACK, seg=8)]
-    a0, a1 = Vector((L * .2 - .004, 0, .01)), Vector((xc, 0, g + .027))
+    a0, a1 = Vector((L * .2 - .004, 0, .01)), Vector((math.hypot(xc, off), 0, g + .027))
     ps.append(turned('WiperArm', tuple(a0), tuple(a1), [(0, .0055), (.5, .0048), (1, .0042)], WIPER_BLACK, seg=6))
+    for o in ps: o.matrix_basis = Matrix.Rotation(math.atan2(off, xc), 4, 'Z') @ o.matrix_basis   # the crank
+    n_arm = len(ps)
     ps.append(box('WiperHook', (.022, .008, .01), (xc, 0, g + .023), WIPER_BLACK, bevel=.002))
     z_back, z_main, z_sec = g + .0065, g + .019, g + .013
     ps.append(box('WiperRubber', (L, .0035, .006), (xc, 0, g + .003), DARK))             # its lip touches the glass
@@ -541,6 +544,7 @@ def wiper(name, at, tilt, length, d, r0=.012):
         ps.append(box('WiperYoke', (L * .25, .008, .0035), (yc, 0, z_sec), WIPER_BLACK, bevel=.001))
         for k in (-1, 1):   # each yoke's claws grip the spine at its ends
             ps.append(box('WiperClaw', (.007, .010, z_sec - z_back), (yc + k * L * .12, 0, (z_sec + z_back) / 2), WIPER_BLACK))
+    for o in ps[n_arm:]: o.matrix_basis = Matrix.Translation((0, off, 0)) @ o.matrix_basis
     for o in ps:
         o.parent = piv
     j = join(name + 'Mesh', ps)
@@ -550,14 +554,15 @@ RT = math.atan2(TOP - BELT, GT[2] - GB[2])        # ...and on the rear glass's
 def off_glass(dy, slope):   # how far a point dy (along Y) off a pane that leans `slope` (dy/dz) stands from it
     return abs(dy) / math.sqrt(1 + slope * slope)
 FS = (GT[1] - GB[1]) / (TOP - BELT)
-# tandem pair, both parked pointing to the passenger side and sweeping 105 degrees (car_parts.gd FRONT_SPAN): the
-# driver's blade (pivot .17 m in from the pane's left edge, left of the wheel) clears straight ahead of the wheel and ends leaning over to
-# the pillar, the other (.598 m on) clears the middle and the passenger side; the first blade parks just short of the
-# second hub. Reach .08-.48: upright, the tip stays 1.8 cm under the top of the glass; parked, the other tip stops 1.2 cm
-# short of the right pillar's inner wall (x .62), and at the top of the stroke the driver's tip 2.6 cm short of the left one
-for nm, x in (('WiperL', -.47), ('WiperR', .128)):
-    zf = Z0 + .035
-    wiper(nm, (x, g_front(zf) + .012, zf), FT, .40, off_glass(.012 + .03, FS), r0=.08)   # the pane is .03 in from the frame
+# tandem pair on the cowl, 3 cm below the pane's foot (Kevin, 2026-12-21: hubs standing on the glass looked wrong), both
+# parked pointing to the passenger side, level along the foot of the glass, the driver's blade above the other. Metres on
+# the pane (x from its left edge, up from its foot; car_parts.gd has the same numbers):
+#   WiperL  pivot (.235, -.03), rubber .07-.575 out and .085 over, sweeps 100 degrees: straight ahead of the wheel to the pillar
+#   WiperR  pivot (.66, -.03),  rubber .12-.575 out and .055 over, sweeps 133: the middle and the passenger's side
+# Nothing touches on the way (at least 3 cm apart), no rubber leaves the glass, and the tips stay 2 cm under its top
+for nm, x, r0, off in (('WiperL', -.64 + .235, .07, .085), ('WiperR', -.64 + .66, .12, .055)):
+    zf = Z0 - .02 - .03 / math.sqrt(1 + FS * FS)
+    wiper(nm, (x, g_front(zf) + .022, zf), FT, .575 - r0, off_glass(.022 + .03, FS), r0=r0, off=-off)   # up the glass is local -Y; the pane is .03 in from the frame
 zr = Z0 + .02
 wiper('WiperRear', (0, g_rear(zr) - .012, zr), RT, .36, off_glass(.012 + .025, (GT[2] - GB[2]) / (TOP - BELT)))
 for sx in (-1, 1):
