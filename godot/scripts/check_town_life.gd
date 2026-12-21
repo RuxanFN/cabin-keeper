@@ -446,6 +446,9 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 		return "town life: walkers were inside each other %d of %d times" % [overlaps, samples]
 	if born == 0:
 		return "town life: no walker ever appeared"
+	var room := _room(c)
+	if room != "":
+		return room
 	# the wave
 	var w0: Guest = c.live[0]
 	var parts := w0.person.find_children("*", "Node3D", true, false).size()
@@ -611,6 +614,29 @@ static func _talk(life: TownLife, player: Node3D):   # untyped: see clerks()
 static func _face(player: Node3D, b: Node3D, dir: Vector3, off: float) -> void:
 	player.global_position = b.global_position + dir.normalized() * off + Vector3(0, 0.1, 0)
 	player.rotation.y = atan2(dir.x, dir.z)   # the camera looks along -Z
+
+
+## One walker right behind another going the same way: only the one behind drops back (TownCrowd._room_ahead). Both are put
+## well away from everyone for this, and back again in the same frame.
+static func _room(c: TownCrowd) -> String:
+	var two := c.live.filter(func(w): return is_instance_valid(w) and not w.is_queued_for_deletion() and not c._st[w].has("lead"))
+	if two.size() < 2:
+		return "town life: fewer than two walkers to try one behind the other"
+	var front: Guest = two[0]
+	var back: Guest = two[1]
+	var was := [front.transform, front.walk, back.transform, back.walk]
+	front.transform = Transform3D(Basis(), Vector3(500, 0, 0.3))
+	back.transform = Transform3D(Basis(), Vector3(500, 0, 0))
+	front.walk = {"v": 0.9}
+	back.walk = {"v": 0.9}
+	var got := [c._room_ahead(back, null), c._room_ahead(front, null)]
+	front.position.z = 2.0
+	got.append(c._room_ahead(back, null))
+	front.transform = was[0]
+	front.walk = was[1]
+	back.transform = was[2]
+	back.walk = was[3]
+	return "" if got == [0.0, 1.0, 1.0] else "town life: a walker 0.3 m behind another, that other, and one 2 m behind keep %s of their pace, want 0, 1, 1" % [got]
 
 
 ## The live-body cap and nobody inside anyone or anything (a sphere at chest height).
