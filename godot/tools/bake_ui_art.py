@@ -114,7 +114,7 @@ def panel():
 # ---- planks ------------------------------------------------------------------------------------------
 PW = 64   # plank drawn before it repeats, between two 8-pixel ends with a nail in each
 
-def plank(top, snowy, down=False, rows=17, nails=True, shift=0):
+def plank(top, snowy, down=False, rows=17, nails=True, shift=0, grain=True):
     w, h = 8 + PW + 9, top + rows + 1
     a = Art(w, h); y = top + (1 if down else 0); bw = w - 1
     if not down: a.rect(2, y + rows, bw - 1, 1, "~"); a.rect(bw, y + 2, 1, rows - 1, "~"); a.put(bw - 1, y + rows - 1, "~")   # and behind the rounded corner
@@ -124,7 +124,7 @@ def plank(top, snowy, down=False, rows=17, nails=True, shift=0):
     if rows > 10:
         # the grain runs along the top and the foot of the board: the rows between are the letters', and a dark mark there reads as a stray dot
         f = rows - 4
-        a.wrapmarks(8, y, PW, shift, [(2, 3, "mmmmmmm"), (6, 2, "mmm"), (15, 3, "hhhhhh"), (24, 2, "mmmm"), (28, 3, "mmmmmmmm"), (41, 3, "mmmm"), (48, 2, "hhh"), (49, 3, "mmmmm"), (57, 3, "hhhhh"),
+        if grain: a.wrapmarks(8, y, PW, shift, [(2, 3, "mmmmmmm"), (6, 2, "mmm"), (15, 3, "hhhhhh"), (24, 2, "mmmm"), (28, 3, "mmmmmmmm"), (41, 3, "mmmm"), (48, 2, "hhh"), (49, 3, "mmmmm"), (57, 3, "hhhhh"),
             (0, f, "mmmmmmmm"), (5, f + 1, "llll"), (12, f + 1, "mmmmm"), (19, f, "hhhhhh"), (28, f + 1, "mmmmmm"), (36, f, "mll"), (35, f + 1, "mlxlm"), (43, f, "hhhhhhh"), (50, f + 1, "mmmmmmm"), (59, f, "mmmm")])
         a.marks(1, y, [(1, f - 1, "mmm"), (2, 3, "mm")]).marks(bw - 8, y, [(1, 3, "mmm"), (2, f, "mmmm")])
         if nails:
@@ -243,11 +243,24 @@ def fade():
         for x in range(4): a.im.putpixel((x, y), PAL["p"][:3] + (k,))
     return a
 def tag(): return Art(7, 11).map(0, 0, [".#####.", "#EEEEE#"] + ["#EEEEe#"] * 7 + ["#eeeee#", ".#####."])
+STAR = ["....#....", "...#G#...", "...#G#...", "####g####", "#GGgggoo#", ".#ggggo#.", "..#gog#..", ".#go#oo#.", ".##...##."]
+def star(half=False):
+    """A guest's star in the morning ledger; `half` keeps its left half lit and the rest pencilled on the paper."""
+    a = Art(9, 9).map(0, 0, STAR)
+    if half:
+        for y, row in enumerate(STAR):
+            for x in range(5, 9):
+                if row[x] not in ".#": a.put(x, y, "r")
+                elif row[x] == "#": a.put(x, y, "k")
+    return a
+SLIP = ["...##...", "..#Ff#..", "###ff###", "#yy##yy#", "#yyyyyy#", "#ykkkky#", "#yyyyyy#", "#ykkkky#", "#yyyyyy#", "#ykky###", "#yyyy#r#", "######.."]   # a note pinned to the page
+LETTER = ["###########", "##yyyyyyy##", "#y#yyyyy#y#", "#yy#yyy#yy#", "#yyy#F#yyy#", "#yyyyfyyyy#", "#yyyyyyyyy#", "#rrrrrrrrr#", "###########"]   # sealed with red wax
 def stitch(): return Art(8, 2).map(0, 0, ["kkkkk...", ".rrrrr.."])
 
 if __name__ == "__main__":
     panel().save("panel")
     states("plank", 0, False); states("plank_b", 0, False, shift=23); states("plank_c", 0, False, shift=45); states("plank_snow", 4, True); states("tab", 0, False, 15, False)
+    plank(0, False, False, 15, False, grain=False).recolour(LIT).save("row_lit")   # a picked line of words: its grain only at the ends, never behind them
     for n, k in enumerate("abc"):
         arrow(n).save("arrow_" + k); arrow(n).recolour(LIT).save(f"arrow_{k}_lit"); arrow(n, True).recolour(LIT).save(f"arrow_{k}_down")
     post().save("post"); drift().save("drift")
@@ -255,4 +268,4 @@ if __name__ == "__main__":
     Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
     groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")
     hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
-    key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")
+    key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")

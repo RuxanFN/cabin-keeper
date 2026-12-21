@@ -1,19 +1,31 @@
 class_name MorningScreen
 extends CanvasLayer
-## 1.0's #morningScreen: the inn ledger after a night, over the dawn from the porch. Cream pixel type on a dark wash, no
-## boxes. `show_tally(MorningTally.run(...))` fills it; the buttons emit `next_night` and `shop` (the shop PR sets
-## `has_shop`). `show_ending` is 1.0's showEnding for the morning after the solstice.
+## 1.0's #morningScreen: the inn ledger after a night, over the dawn from the porch. A paper page in a log frame
+## (ui/pixel_ui.gd), its heading on the board, in two columns. Left: the night's date, a ruled row per guest (the bowl they
+## had, their name, pixel stars and the tip, what happened in a tooltip) and the purse at its foot. Right: notes, news and
+## tomorrow's weather. The columns scroll when the night is long. `show_tally(MorningTally.run(...))` fills it; the buttons
+## emit `next_night` and `shop` (the shop PR sets `has_shop`). `show_ending` is 1.0's showEnding for the morning after the
+## solstice.
 
 signal next_night
 signal shop
 signal restart
 
-const AMBER := Color("#F2C14E")
-const DIM := Color("#B9AE9A")
-const WIDTH := 600.0   # `.gcol`
+const LEFT := 212      ## art pixels: the guests' column
+const RIGHT := 196     ## art pixels: the notes' column
+const MARGIN := 6      ## art pixels kept clear round the page, above its heading board too
+const STAR_W := 49     ## art pixels: five stars, so the column lines up
+const TIP_W := 28
+const LEAD := {"Guest book": "slip", "Cat": "paw", "Bonus": "coin_small", "Passed by": "house"}   ## a picture before a news line
 
 var has_shop := false
-var _col: VBoxContainer
+var _root: Control
+var _center: CenterContainer
+var _col: VBoxContainer     ## the page's column: the two columns, then the buttons
+var _both: HBoxContainer   ## the two columns, what scrolls
+var _left: VBoxContainer
+var _right: VBoxContainer
+var _scroll: ScrollContainer
 var buttons: Array[Button] = []
 
 
@@ -21,173 +33,201 @@ func _ready() -> void:
 	layer = 6
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.theme = load("res://ui/theme.tres")
-	add_child(root)
-	root.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))   # `.gm`
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(scroll)
-	var center := CenterContainer.new()
-	center.custom_minimum_size = Vector2(1280, 0)
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-	_col = VBoxContainer.new()
-	_col.custom_minimum_size = Vector2(WIDTH, 0)
-	_col.add_theme_constant_override("separation", 0)
-	center.add_child(_col)
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.theme = PixelUi.theme()
+	add_child(_root)
+	_root.add_child(UiStyle.wash(Vector2(0.5, 0.48), Vector2(0.6, 0.85), Color(0.055, 0.035, 0.027, 0.86), Color(0.055, 0.035, 0.027, 0.66), Color(0.055, 0.035, 0.027, 0.42), 0.55))   # `.gm`
+	_center = CenterContainer.new()
+	_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_center)
+	_root.resized.connect(_fit_columns)
 
 
-## Fixed-height spacer (CSS margins).
-func _gap(h: float) -> void:
-	var g := Control.new()
-	g.custom_minimum_size = Vector2(0, h)
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_col.add_child(g)
+## A new page titled `title`; `date` heads its left column.
+func _page(title: String, date: String) -> void:
+	for c in _center.get_children():
+		_center.remove_child(c)
+		c.queue_free()
+	buttons.clear()
+	var sheet := PixelUi.panel(title)
+	_center.add_child(sheet)
+	_col = PixelUi.fit(VBoxContainer.new(), Vector2.ZERO, 4) as VBoxContainer
+	sheet.add_child(_col)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_col.add_child(PixelUi.faded(_scroll))
+	_both = PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 0) as HBoxContainer
+	_both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_both)
+	_left = PixelUi.fit(VBoxContainer.new(), Vector2(LEFT, 0), 0) as VBoxContainer
+	_right = PixelUi.fit(VBoxContainer.new(), Vector2(RIGHT, 0), 0) as VBoxContainer
+	_both.add_child(_left)
+	_both.add_child(_gutter())
+	_both.add_child(_right)
+	_both.add_child(PixelUi.fit(Control.new(), Vector2(6, 0)))   # clear of the scrollbar
+	_left.add_child(PixelUi.label(date.to_upper(), "PxHead", HORIZONTAL_ALIGNMENT_RIGHT))
+	_both.minimum_size_changed.connect(_fit_columns)
+	_col.minimum_size_changed.connect(_fit_columns.call_deferred)
 
 
-## `.gm .ledger li`: name over a small line, stars, tip; a 1px rule under each row.
-func _ledger_row(r: Dictionary) -> void:
-	var u := UiStyle.u()
-	var row := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 0)
-	sb.border_width_bottom = 1
-	sb.border_color = Color(1, 0.965, 0.91, 0.12)
-	sb.content_margin_top = u * 0.7
-	sb.content_margin_bottom = u * 0.7
-	row.add_theme_stylebox_override("panel", sb)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 18)
-	var who := VBoxContainer.new()
-	who.add_theme_constant_override("separation", 0)
-	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var a := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 1.05, 14, 18)), UiStyle.CREAM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	a.text = r.who
-	var b := UiStyle.label(UiStyle.UI_700, roundi(clampf(u * 0.88, 12, 15)), UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	b.text = r.sub
-	b.modulate.a = 0.9
-	who.add_child(a)
-	who.add_child(b)
-	var st := UiStyle.label(UiStyle.UI_800, 15, Color("#F2C46B"), 0.05, HORIZONTAL_ALIGNMENT_RIGHT)
-	st.text = r.stars
-	var tip := UiStyle.label(UiStyle.PIXEL, roundi(clampf(u * 0.9, 12, 15)), Color("#BFE3A8"), 0.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	tip.text = "0" if r.stars == "" and r.tip == 0 and r.sub == "never made it to the door" else "+%d" % r.tip
-	tip.custom_minimum_size = Vector2(34, 0)
-	tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(who)
-	h.add_child(st)
-	h.add_child(tip)
-	row.add_child(h)
-	_col.add_child(row)
+## A fold in the paper between the two columns.
+func _gutter() -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var k := PixelUi.px()
+		var x := floorf(c.size.x * 0.5 / k) * k
+		c.draw_rect(Rect2(x - k, 0, k, c.size.y), PixelUi.PAPER_LINE)
+		c.draw_rect(Rect2(x, 0, k, c.size.y), Color(PixelUi.INK_SOFT, 0.35)))
+	c.resized.connect(c.queue_redraw)
+	return PixelUi.fit(c, Vector2(15, 0))
 
 
-## `.gm .forecast`: a blue-edged note with the weather icon.
-func _forecast(text: String) -> void:
-	var u := UiStyle.u()
-	var box := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(143 / 255.0, 176 / 255.0, 203 / 255.0, 0.08)
-	sb.border_width_left = 3
-	sb.border_color = Color("#8FB0CB")
-	sb.corner_radius_top_right = 8
-	sb.corner_radius_bottom_right = 8
-	sb.content_margin_left = 14 + 3
-	sb.content_margin_right = 14
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	box.add_theme_stylebox_override("panel", sb)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
-	var ic := TextureRect.new()
-	ic.texture = load("res://assets/px/w_snow.png")
-	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.custom_minimum_size = Vector2(44, 44)
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(ic)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var b := UiStyle.label(UiStyle.UI_800, 12, Color("#BFD6EA"), 0.06, HORIZONTAL_ALIGNMENT_LEFT)
-	b.text = "TOMORROW NIGHT"
-	var t := UiStyle.label(UiStyle.UI_800, 14, Color("#F3E3CC"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	t.text = text
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(b)
-	v.add_child(t)
-	h.add_child(v)
-	box.add_child(h)
-	_col.add_child(box)
+## As tall as the columns, as far as the window lets the page grow: a short night has no empty paper, a long one scrolls.
+func _fit_columns() -> void:
+	if not is_instance_valid(_both):
+		return
+	var rest := (_col.get_parent() as Control).get_combined_minimum_size().y - _scroll.custom_minimum_size.y   # all but the columns
+	var room := _root.size.y - rest - (2 * MARGIN + PixelUi.SIGN_UP) * PixelUi.px()
+	_scroll.custom_minimum_size.y = maxf(0.0, minf(_both.get_combined_minimum_size().y, room))
 
 
-func _label(text: String, size := 18, color := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
-	var title := size >= 30   # `.gtitle`; the small amber line is `.gkick`; the rest is Nunito, glowing
-	var kick := color == AMBER and size <= 14
-	var l := UiStyle.label(UiStyle.PIXEL if (title or kick) else UiStyle.UI_800, 36 if title else (12 if kick else size),
-			UiStyle.CREAM if color == Color.WHITE else (UiStyle.AMBER if kick else color), 0.06 if title else (0.2 if kick else 0.0), align)
-	l.text = text.to_upper() if (title or kick) else text
+func _text(text: String, variation := "PxBody", align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := PixelUi.label(text, variation, align)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(WIDTH, 0)
-	_col.add_child(l)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return l
 
 
+func _icon(name: String, art: int) -> TextureRect:
+	var r := PixelUi.icon_rect(name)
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return PixelUi.fit(r, Vector2(art, art)) as TextureRect
+
+
+## A ruled line across a column in the paper's line colour; `double` for the rule under the column heads and over the purse.
+func _rule(double := false) -> Control:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var k := PixelUi.px()
+		c.draw_rect(Rect2(0, 0, c.size.x, k), PixelUi.PAPER_LINE.darkened(0.08))
+		if double:
+			c.draw_rect(Rect2(0, 2 * k, c.size.x, k), PixelUi.PAPER_LINE.darkened(0.08)))
+	return PixelUi.fit(c, Vector2(0, 3 if double else 1))
+
+
+func _cols(a: Control, b: Control, c: Control) -> HBoxContainer:
+	var h := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 4) as HBoxContainer
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(a)
+	h.add_child(PixelUi.fit(b, Vector2(STAR_W, 0)))
+	h.add_child(PixelUi.fit(c, Vector2(TIP_W, 0), -1, true))
+	return h
+
+
+## GUEST / STARS / TIP over the ruled columns.
+func _heads() -> void:
+	_left.add_child(PixelUi.gap(2))
+	_left.add_child(_cols(PixelUi.label("GUEST", "PxHead"), PixelUi.label("STARS", "PxHead", HORIZONTAL_ALIGNMENT_CENTER), PixelUi.label("TIP", "PxHead", HORIZONTAL_ALIGNMENT_RIGHT)))
+	_left.add_child(_rule(true))
+
+
+## A guest: the bowl they had (an empty one if they went hungry, the door if they never came in), their name, stars and tip.
+func _ledger_row(r: Dictionary) -> void:
+	var none: bool = r.stars == "" and r.tip == 0 and r.sub == "never made it to the door"
+	var who := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 4) as HBoxContainer
+	who.mouse_filter = Control.MOUSE_FILTER_PASS
+	who.tooltip_text = r.sub
+	var dish := String(r.get("dish", ""))
+	who.add_child(_icon("hz_door" if none else (Recipes.DISH_PX.get(dish, "bowl") if dish != "" else "bowl"), 16))
+	var n := PixelUi.label(r.who, "PxName")
+	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	n.clip_text = true
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	who.add_child(n)
+	var stars := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 1) as HBoxContainer
+	stars.alignment = BoxContainer.ALIGNMENT_CENTER
+	stars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for ch in String(r.stars):
+		stars.add_child(_icon("star" if ch == "*" else "star_half", 9))
+	var tip := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 2) as HBoxContainer
+	tip.alignment = BoxContainer.ALIGNMENT_END
+	tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not none:
+		tip.add_child(_icon("coin_small", 7))
+	var t := PixelUi.label("0" if none else "+%d" % r.tip, "PxTerm")
+	t.add_theme_color_override("font_color", PixelUi.INK_SOFT if none else PixelUi.LEAF)
+	tip.add_child(t)
+	_left.add_child(PixelUi.gap(2))
+	_left.add_child(_cols(who, stars, tip))
+	_left.add_child(PixelUi.gap(1))
+	_left.add_child(_rule())
+
+
+## A heading in the right column, with stitches either side (the shop's).
+func _section(text: String) -> void:
+	_right.add_child(UpgradeBoard.h4(text, _right.get_child_count() == 0))
+	_right.add_child(PixelUi.gap(2))
+
+
+## A line in the right column: a small picture or word, then the sentence.
+func _entry(lead: Control, text: String, variation := "PxBody") -> void:
+	var h := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 4) as HBoxContainer
+	lead.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(lead)
+	h.add_child(_text(text, variation))
+	_right.add_child(h)
+	_right.add_child(PixelUi.gap(3))
+
+
+## The rest of a column, so what follows sits at its foot.
+func _fill(page: VBoxContainer) -> void:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_child(c)
+
+
+## What the night came to, ruled off at the foot of the left column: a label and its number on each line.
+func _purse(items: Array) -> void:
+	_fill(_left)
+	_left.add_child(PixelUi.gap(4))
+	_left.add_child(_rule(true))
+	for it in items:
+		var h := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 3) as HBoxContainer
+		var a := PixelUi.label(it[0], "PxBody")
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(a)
+		if it.size() > 2:
+			h.add_child(_icon(it[2], 9 if it[2] == "star" else 16))
+		var b := PixelUi.label(it[1], "PxTerm")
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(b)
+		_left.add_child(PixelUi.gap(2))
+		_left.add_child(h)
+
+
 func _button(text: String, handler: Callable) -> Button:
-	var b: MenuBtn = MenuBtn.main(text) if buttons.is_empty() else MenuBtn.quiet(text)   # `.tbtn.primary` then `.tbtn`
-	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var b: MenuBtn = MenuBtn.main(text) if buttons.is_empty() else MenuBtn.quiet(text)
 	b.pressed.connect(handler)
-	if not buttons.is_empty():
-		_col.add_child(Control.new())
-		_col.get_child(-1).custom_minimum_size = Vector2(0, UiStyle.u() * 0.35)
-	_col.add_child(b)
+	b.size_flags_vertical = Control.SIZE_SHRINK_END   # the snowy plank is taller: both boards stand on one line
 	if buttons.is_empty():
-		_gap(UiStyle.u() * 0.9)
+		_col.add_child(PixelUi.gap(1))
+		var row := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 6) as HBoxContainer
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		_col.add_child(row)
+	_col.get_child(-1).add_child(b)
 	buttons.append(b)
 	return b
 
 
-## `.gm .purse`: a hairline over two lines, label left and a pixel number right (`b` #FFE3A3, margin-left 8).
-func _purse(items: Array) -> void:
-	var u := UiStyle.u()
-	_gap(u * 1.2)
-	var box := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 0)
-	sb.border_width_top = 1
-	sb.border_color = Color(1, 0.965, 0.91, 0.14)
-	sb.content_margin_top = u * 0.9
-	box.add_theme_stylebox_override("panel", sb)
-	var h := HBoxContainer.new()
-	for i in items.size():
-		var it: Array = items[i]
-		var cell := HBoxContainer.new()
-		cell.add_theme_constant_override("separation", 8)
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var a := UiStyle.label(UiStyle.UI_700, 14, UiStyle.CREAM_DIM, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-		a.text = it[0]
-		var b := UiStyle.label(UiStyle.PIXEL, 13, UiStyle.GOLD_PALE, 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-		b.text = it[1]
-		cell.add_child(a)
-		cell.add_child(b)
-		if i == items.size() - 1 and i > 0:
-			cell.alignment = BoxContainer.ALIGNMENT_END
-		h.add_child(cell)
-	box.add_child(h)
-	_col.add_child(box)
-
-
 func _open() -> void:
-	for c in _col.get_children():
-		_col.remove_child(c)
-		c.queue_free()
-	buttons.clear()
 	visible = true
 	GameState.ui_open = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -202,65 +242,36 @@ func close() -> void:
 func show_tally(t: Dictionary) -> void:
 	_open()
 	var g: Dictionary = GameState.g
-	var u := UiStyle.u()
-	_col.add_child(UiStyle.gkick("Morning after night %d%s · %s" % [t.night, "" if t.night > GameState.FINAL_NIGHT else " of %d" % GameState.FINAL_NIGHT, t.tier]))
-	_gap(u * 1.1)
-	_col.add_child(UiStyle.gtitle("A quiet night" if t.empty else "The inn ledger"))
-	_gap(u * 2.2)
+	_page("A quiet night" if t.empty else "The inn ledger",
+		"Night %d%s · %s" % [t.night, "" if t.night > GameState.FINAL_NIGHT else " of %d" % GameState.FINAL_NIGHT, t.tier])
+	_heads()
 	if t.empty:
-		var p := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 1.02, 14, 18)), Color("#F3E3CC"), 0.0)
-		p.text = "Just you, %s, and the fire." % g.catName
-		_col.add_child(p)
-		_gap(u * 1.1)
+		_left.add_child(PixelUi.gap(4))
+		_left.add_child(_text("Just you, %s, and the fire." % g.catName, "PxName", HORIZONTAL_ALIGNMENT_CENTER))
 	for r in t.rows:
 		_ledger_row(r)
-	if t.rows.size() > 0:
-		_gap(u * 1.4)
-	if not t.story.is_empty():
-		_note(t.story.note)
-		if t.story.gift != "":
-			_note("%s: %s" % [t.story.gift, t.story.effect])
-	if t.letter != "":
-		_note("A letter from %s is waiting by the road." % t.letter)
-	for n in t.news:
-		var l := UiStyle.label(UiStyle.UI_800, roundi(clampf(u * 0.92, 12.5, 15)), Color("#F3E3CC"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-		l.text = "%s  %s" % [n[0], n[1]]
-		_col.add_child(l)
-		_gap(6)
+	if not t.story.is_empty() or t.letter != "":
+		_section("Notes")
+		if not t.story.is_empty():
+			_entry(_icon("slip", 12), t.story.note)
+			if t.story.gift != "":
+				_entry(_icon("slip", 12), "%s: %s" % [t.story.gift, t.story.effect])
+		if t.letter != "":
+			_entry(_icon("letter", 11), "A letter from %s is waiting by the road." % t.letter)
+	if not t.news.is_empty():
+		_section("News")
+		for n in t.news:
+			var lead: Control = _icon(LEAD[n[0]], 12) if LEAD.has(n[0]) else PixelUi.label(String(n[0]).to_upper(), "PxTerm")
+			lead.tooltip_text = n[0]
+			_entry(lead, n[1])
 	if t.forecast != "":
-		_gap(10)
-		_forecast(t.forecast)
-		_gap(6)
-	_purse([["Earned last night", "+%d" % t.earned], ["Coins", str(t.coins)]])
-	_gap(u * 2.2)
+		_section("Tomorrow night")
+		_entry(_icon("w_snow", 16), t.forecast)
+	_purse([["Earned last night", "+%d" % t.earned], ["Coins", str(t.coins), "coin"]])
 	_button("Light the fire for night %d" % (t.night + 1), func(): next_night.emit())
 	if has_shop:
 		_button("Visit the shop", func(): shop.emit())
 	buttons[0].call_deferred("grab_focus")
-
-
-## `.gm .note`: an italic quote with an amber edge.
-func _note(text: String) -> void:
-	var u := UiStyle.u()
-	_gap(u * 0.6)
-	var box := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 0.965, 0.91, 0.06)
-	sb.border_width_left = 3
-	sb.border_color = UiStyle.AMBER
-	sb.corner_radius_top_right = 8
-	sb.corner_radius_bottom_right = 8
-	sb.content_margin_left = 16 + 3
-	sb.content_margin_right = 16
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 12
-	box.add_theme_stylebox_override("panel", sb)
-	var l := UiStyle.label(UiStyle.UI_700, 15, Color("#FFF1DC"), 0.0, HORIZONTAL_ALIGNMENT_LEFT)
-	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(l)
-	_col.add_child(box)
-	_gap(u * 1.2)
 
 
 func show_ending() -> void:
@@ -272,15 +283,18 @@ func show_ending() -> void:
 	for t in D.TRAVELERS:
 		if g.gifts.get(t.gift.id, false):
 			gifts.append(t.gift.name)
-	_label("The morning after the solstice", 14, AMBER, HORIZONTAL_ALIGNMENT_CENTER)
-	_label("The storm broke.", 36, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	_label("Sunlight came through every window at once. " + ("Pip's papa got the cart out by noon, and Pip waved from the road until the trees hid her." if g.gifts.get("drawing", false) else "The pass opened by noon, and the first cart in weeks rolled down to the valley."))
-	_label("Word got around about the inn at the top of the pass. Hollis came back for the thaw. Wren delivered a letter addressed to you. Opal sent more mittens. Teodor dedicated a song to \"the cabin on the mountain\" at a wedding in the valley."
-		+ (" Linnea wrote that you beat Ada's shooting-star record. You did not, but it was kind of her." if g.gifts.get("chart", false) else "")
-		+ (" Mags and Tobin booked the same chairs for next winter." if g.gifts.get("starter", false) else ""))
-	_purse([["Guests fed", str(g.guestsServed)], ["Average rating", avg + " *"], ["Coins earned", str(g.earned)]])
-	_label(", ".join(gifts) if gifts else "No story guests this winter. Next time.", 14, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	_label("Thank you for keeping the fire. Ada would have liked you.", 16, AMBER, HORIZONTAL_ALIGNMENT_CENTER)
+	_page("The storm broke.", "The morning after the solstice")
+	for s in ["Sunlight came through every window at once. " + ("Pip's papa got the cart out by noon, and Pip waved from the road until the trees hid her." if g.gifts.get("drawing", false) else "The pass opened by noon, and the first cart in weeks rolled down to the valley."),
+			"Word got around about the inn at the top of the pass. Hollis came back for the thaw. Wren delivered a letter addressed to you. Opal sent more mittens. Teodor dedicated a song to \"the cabin on the mountain\" at a wedding in the valley."
+			+ (" Linnea wrote that you beat Ada's shooting-star record. You did not, but it was kind of her." if g.gifts.get("chart", false) else "")
+			+ (" Mags and Tobin booked the same chairs for next winter." if g.gifts.get("starter", false) else "")]:
+		_left.add_child(PixelUi.gap(4))
+		_left.add_child(_text(s, "PxBody"))
+	_purse([["Guests fed", str(g.guestsServed)], ["Average rating", avg, "star"], ["Coins earned", str(g.earned), "coin"]])
+	_section("Gifts")
+	_entry(_icon("slip", 12), ", ".join(gifts) if gifts else "No story guests this winter. Next time.")
+	_section("From the inn")
+	_entry(_icon("holly", 11), "Thank you for keeping the fire. Ada would have liked you.", "PxName")
 	_button("Keep the inn open", func(): next_night.emit())
 	_button("Start a new winter", func(): restart.emit())
 	buttons[0].call_deferred("grab_focus")

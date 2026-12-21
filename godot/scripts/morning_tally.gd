@@ -156,7 +156,7 @@ static func _row(g: Guest, guests: Guests) -> Dictionary:
 		notes.append("perfect cocoa")
 	if g.lukewarm:
 		notes.append("lukewarm soup")
-	return {"who": g.data.name, "sub": what + ((" · " + " · ".join(notes.slice(0, 2))) if notes else ""), "stars": star_str(g.stars), "tip": g.tip}
+	return {"who": g.data.name, "sub": what + ((" · " + " · ".join(notes.slice(0, 2))) if notes else ""), "stars": star_str(g.stars), "tip": g.tip, "dish": g.dish_key if fed else ""}
 
 
 ## 1.0's guest-book memory: from what happened to them tonight, only for a 3.5-star stay.

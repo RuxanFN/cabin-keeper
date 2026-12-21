@@ -141,6 +141,16 @@ static func _fill() -> void:
 	t.set_stylebox("normal", "PxTerm", lift)
 	_label_type(t, "PxName", load(UiStyle.UI_800), roundi(7.5 * p * _text_k()), INK)
 	_label_type(t, "PxBody", load(UiStyle.UI_700), roundi(6.5 * p * _text_k()), INK_SOFT)
+	_label_type(t, "PxSay", load(UiStyle.UI_800), roundi(8 * p * _text_k()), INK)   # a spoken line, the biggest sentence on paper
+	_label_type(t, "PxSayYou", load(UiStyle.UI_800_I), roundi(8 * p * _text_k()), INK_SOFT)
+	_label_type(t, "PxReply", load(UiStyle.UI_800), roundi(7 * p * _text_k()), INK)
+	_label_type(t, "PxReplyOn", load(UiStyle.UI_800), roundi(7 * p * _text_k()), GOLD_HI)
+	_panel_type(t, "PxNote", _box("card", 3, 7, 8, 3, Vector4(7, 5, 9, 5)))   # a slip with a folded corner, pinned to the page
+	_panel_type(t, "PxRowOn", _box("row_lit", 8, 5, 9, 5, Vector4(6, 3, 7, 4)))   # picked: lit wood under gold words
+	var row := StyleBoxEmpty.new()   # the same room round it, so picking a row moves nothing
+	for s in [[SIDE_LEFT, 6], [SIDE_TOP, 3], [SIDE_RIGHT, 7], [SIDE_BOTTOM, 4]]:
+		row.set_content_margin(s[0], s[1] * p)
+	_panel_type(t, "PxRow", row)
 	_button_type(t, "Plank", "plank", 0, 13, 17)
 	_button_type(t, "PlankB", "plank_b", 0, 13, 17)   # the same board with its grain elsewhere, so a column isn't one plank copied
 	_button_type(t, "PlankC", "plank_c", 0, 13, 17)
@@ -275,11 +285,17 @@ static func panel(title := "") -> PanelContainer:
 	p.theme = theme()
 	p.theme_type_variation = "PxPaper" if title == "" else "PxPaperSign"
 	if title != "":
-		p.set_meta("title", title)
-		p.accessibility_name = title
+		signboard(p, title)
 		fit(p, Vector2(width(title) + 84, 0))   # wide enough that snow lies on the log either side of its board
-		p.draw.connect(_draw_sign.bind(p))
 	return p
+
+
+## Hangs `title` on a board over the top edge of `p`, in the logo's lettering, a sprig of holly on its corner. Change it later
+## by setting the "title" meta and redrawing.
+static func signboard(p: Control, title: String) -> void:
+	p.set_meta("title", title)
+	p.accessibility_name = title
+	p.draw.connect(_draw_sign.bind(p))
 
 
 static func _draw_sign(p: PanelContainer) -> void:
