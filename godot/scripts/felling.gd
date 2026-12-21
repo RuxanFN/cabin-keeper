@@ -39,7 +39,7 @@ const FIND_MODEL := preload("res://assets/models/yard_finds.glb")
 const SWING := {
 	"cock": [Vector3(0.86, 0.24, 0.45), Vector3(0.432, 0.125, -0.893), Vector3(0.27, 0.19, 0.08), 0.8],
 	"pull": [Vector3(0.955, 0.268, 0.10), Vector3(0.095, 0.031, -0.992), Vector3(-0.09, 0.11, 0.01), 0.1],
-	"hit": [Vector3(0.86, 0.24, -0.45), Vector3(-0.434, -0.119, -0.893), Vector3(-0.47, 0.03, 0.02), -0.35],   # both arms out straight
+	"hit": [Vector3(0.93, 0.26, -0.25), Vector3(-0.241, -0.067, -0.966), Vector3(-0.50, 0.04, 0.0), -0.35],   # both arms out straight
 	"over": [Vector3(0.0, 0.50, 0.86), Vector3(0.0, 0.86, -0.50), Vector3(-0.17, 0.36, 0.12), 0.1],
 	"drop": [Vector3(0.0, 0.97, -0.22), Vector3(0.0, -0.22, -0.97), Vector3(-0.18, 0.28, -0.10), 0.0],
 	"down": [Vector3(0.0, -0.30, -0.95), Vector3(0.0, -0.95, 0.30), Vector3(-0.19, 0.0, 0.0), -0.1],
