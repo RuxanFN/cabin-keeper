@@ -82,6 +82,30 @@ func _lean(at: Vector3, off: float) -> void:
 		player.cam.make_current()
 
 
+## `--film` (with Godot's own `--fixed-fps 60` before the `--`): every frame of a blow at the pine (s_*), then of the two blows that
+## cut it up on the ground (l_*), at the game's own speed.
+func _film(i: int, T: Dictionary) -> void:
+	f.wind_up(i, false)
+	for k in 70:
+		if k == int(Felling.PEAK.x * 60.0) + 6:
+			f.let_go()
+		await get_tree().process_frame
+		await _snap("s_%03d" % k)
+	while T.state == "up":
+		f.hit_tree(i, f._aim(i), true)
+		await get_tree().process_frame
+	await get_tree().create_timer(6.0).timeout
+	var at: Vector3 = T.at + T.dir * 1.9
+	_stand(f.to_global(at + T.dir.cross(Vector3.UP) * 1.35), f.to_global(at + Vector3(0, 0.35, 0)))
+	await get_tree().create_timer(0.6).timeout
+	for k in 150:
+		if k in [8, 78]:
+			f.wind_up(i, false)
+		await get_tree().process_frame
+		await _snap("l_%03d" % k)
+	get_tree().quit()
+
+
 ## `--swing-only`: one draw and blow frame by frame (at set times, not the clock's), then the stump. About 20 s.
 func _swing_only(i: int, T: Dictionary, out: Vector3, cut: Vector3) -> void:
 	Engine.time_scale = 0.01   # a frame moves nothing on its own: each picture is at its own time
@@ -158,19 +182,22 @@ func _ready() -> void:
 	TrunkCut.split_arrays(T.grid, [[0.0, 0.75, 0.2]], 0.75)
 	print("FELL cut %.1f ms, split %.1f ms" % [(us2 - us) / 1000.0, (Time.get_ticks_usec() - us2) / 1000.0])
 	await _snap("0_mark")
+	if "--film" in args:
+		await _film(i, T)
+		return
 	if "--swing-only" in args:
 		await _swing_only(i, T, out, cut)
 		return
 	hp = ceili(hp / 2.0)   # every blow let go at its peak
 	for b in hp:
 		f.wind_up(i, false)
-		while f._wind.get("t", 9.0) < 0.68:
+		while f._wind.get("t", 9.0) < Felling.PEAK.x + 0.05:
 			await get_tree().process_frame
 		if b < 2:
-			f._wind.t = 0.72
+			f._wind.t = Felling.PEAK.x + 0.12
 			await get_tree().process_frame
 			await _snap("%d_peak" % (b + 1))
-			f._wind.t = 0.75
+			f._wind.t = Felling.PEAK.x + 0.15
 		f.let_go()
 		var t0 := Time.get_ticks_msec()
 		if b in [0, hp - 1]:

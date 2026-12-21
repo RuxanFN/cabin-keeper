@@ -23,7 +23,7 @@ const FALL_SOUND := 2.4                  ## s of fell_fall before the landing in
 const LOG := 0.65                        ## m, a yard log (Item_log at 1.4)
 const BITE := 0.06                       ## s the axe stops dead in the wood
 const STUCK := 0.17                      ## s it stays there before it is pulled free
-const PEAK := Vector2(0.60, 0.87)        ## s of drawing back between which the arms are strongest
+const PEAK := Vector2(0.42, 0.69)        ## s of drawing back between which the arms are strongest
 const TIRED := 3.2                       ## s after which they give out and the axe swings by itself
 const FAR := 2.9                         ## m from the pine at which a drawn axe is lowered again
 const STREAK := [0, 0, 2, 3, 5]          ## coins for the nth clean fell in a row tonight (the last for every one after)
@@ -261,7 +261,7 @@ func let_go() -> void:
 	var aim := _aim(i, _sway(t))
 	var from := _wind_pose(t)
 	_wind = {}
-	_swing = {"t": 0.0, "i": i, "hit": false, "over": false, "aim": aim, "peak": at_peak(t), "from": from, "up": 0.02 + 0.24 * (1.0 - _drawn(t))}
+	_swing = {"t": 0.0, "i": i, "hit": false, "over": false, "aim": aim, "peak": at_peak(t), "from": from, "up": 0.02 + 0.16 * (1.0 - _drawn(t))}
 	var work := blow(i, aim, _swing.peak)
 	var wounds: Array = GameState.n.pines[i].w.duplicate(true)
 	TrunkCut.strike(wounds, aim[0], aim[1], _bite(T, aim[1]) * work)
@@ -931,7 +931,11 @@ func _tick_swing(dt: float) -> void:
 	var cock := _pose("over" if _swing.over else "cock")
 	var hit := _pose("down" if _swing.over else "hit")
 	var up: float = _swing.up
-	var land := up + (0.24 if _swing.peak else 0.27)   # long enough to see the arms go round
+	var quick := 1.0 if _swing.over else 0.6   # felling goes faster than cutting up (Christian), still long enough to see the arms go round
+	var land := up + (0.24 if _swing.peak else 0.27) * quick
+	var stuck := maxf(BITE + 0.04, STUCK * quick)
+	var pull := 0.12 * quick
+	var back := 0.3 * quick
 	var P: Dictionary
 	if t < up:
 		P = _blend(_swing.from, cock, Chopping._smooth(t / up))
@@ -940,15 +944,15 @@ func _tick_swing(dt: float) -> void:
 		P = _arc(cock, _pose("drop" if _swing.over else "pull"), hit, k * k * 0.65 + k * 0.35)
 	elif t < land + BITE:
 		P = hit
-	elif t < land + STUCK:
+	elif t < land + stuck:
 		P = hit
-		var k := (t - land - BITE) / (STUCK - BITE)
+		var k := (t - land - BITE) / (stuck - BITE)
 		P.q = Quaternion(Vector3.UP, sin(k * 22.0) * 0.02 * (1.0 - k)) * (P.q as Quaternion)
-	elif t < land + STUCK + 0.12:
+	elif t < land + stuck + pull:
 		# wrenched free, back along the way it came
-		P = _blend(hit, cock, 0.22 * Chopping._smooth((t - land - STUCK) / 0.12))
+		P = _blend(hit, cock, 0.22 * Chopping._smooth((t - land - stuck) / pull))
 	else:
-		P = _blend(_blend(hit, cock, 0.22), _pose("rest"), Chopping._smooth(minf(1.0, (t - land - STUCK - 0.12) / 0.3)))
+		P = _blend(_blend(hit, cock, 0.22), _pose("rest"), Chopping._smooth(minf(1.0, (t - land - stuck - pull) / back)))
 	if hands:
 		_show(hands, P)
 	if not _swing.hit and t >= land:
@@ -957,5 +961,5 @@ func _tick_swing(dt: float) -> void:
 			cut_up(_swing.i)
 		else:
 			hit_tree(_swing.i, _swing.aim, _swing.peak)
-	if t > land + STUCK + 0.42:
+	if t > land + stuck + pull + back:
 		_swing = {}
