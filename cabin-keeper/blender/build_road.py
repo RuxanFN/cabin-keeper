@@ -45,7 +45,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # ------------------------------------------------------------ the centreline (Godot x, z, height), start at the origin heading -Z
 # In the mountain inn's own space (the cabin at the origin facing +Z): the road carries straight on from the end of the inn's
-# driveway (build_inn_yard.py: x 3, z 52), so the inn, the road and the town are one world with no seams (godot/WORLD_DESIGN.md).
+# driveway (build_inn_yard.py: x 3, z 52), so the inn, the road and the town are one world with no seams (docs/WORLD_DESIGN.md).
 # About 580 m: with the driveway and the street about a minute at the car's speed. One thing to look at every 10-15 s
 # (WORLD_DESIGN.md, "The road"): the pine woods, the valley lookout, the snowman / hare / bridge / shrine stretch, the ridge
 # with the layered peaks, then the first cabins at the town's edge.

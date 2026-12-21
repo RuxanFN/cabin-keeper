@@ -41,7 +41,7 @@ static func add_button(list: VBoxContainer, board: UpgradeBoard) -> void:
 			board.set_process_unhandled_input(true)
 			board.visible = true
 			board._build()))
-	list.add_child(UpgradeBoard.item("Decorate the cabin", "Walls, floors, furniture, fabrics, cabinets, shelf and table wood, and rugs. Try any finish on the cabin before you buy it.", b))
+	list.add_child(UpgradeBoard.item("Decorate the cabin", "Walls, floors, furniture, fabrics, cabinets, shelf and table wood, and rugs. Try any finish on the cabin before you buy it.", b, false, "up_decorate"))
 
 
 func _init(p_inn: Node3D = null) -> void:
@@ -271,7 +271,6 @@ func _build() -> void:
 	# `.gbtns` margin-top u*2.2, then `.tbtn.primary`: Silkscreen clamp(15, u*1.12, 21), .08em, an orange lozenge
 	_gap(u * 2.2)
 	var done := MenuBtn.main("Done")   # `.tbtn.primary`
-	done.gm = true
 	done.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	done.pressed.connect(close)

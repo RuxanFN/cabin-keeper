@@ -120,7 +120,6 @@ func _ready() -> void:
 	col.add_child(nrow)
 	col.add_child(_gap(u * 2.2))
 	var back := MenuBtn.main("Back to the cabin")
-	back.gm = true
 	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(_close)
@@ -412,7 +411,6 @@ func _dress(n: Node) -> InnDress:
 func _button(item: Array) -> Button:
 	var b := MenuBtn.quiet(item[1])
 	b.disabled = not item[2]
-	b.gm = true
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.pressed.connect(_press.bind(item[0]))
 	return b

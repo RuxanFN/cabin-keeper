@@ -199,32 +199,3 @@ static func gtitle(text: String) -> Control:
 	l.add_theme_constant_override("shadow_offset_y", 6)
 	l.add_theme_constant_override("shadow_outline_size", 10)
 	return fit_line(l, roundi(clampf(u() * 3.1, 26, 54)) * 1.1)   # line-height 1.1
-
-
-## `kbd` in a menu (`.tkeylist kbd`): Silkscreen 11, cream on rgba(255,246,232,.1), 1.5px rgba(255,246,232,.55) border (3px at the
-## bottom), radius 5, padding 3 5 2.
-static func kbd(text: String, size := 11, pad := Vector4(5, 3, 5, 2)) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 0.965, 0.91, 0.1)
-	sb.border_color = Color(1, 0.965, 0.91, 0.55)
-	sb.border_width_left = 2
-	sb.border_width_right = 2
-	sb.border_width_top = 2
-	sb.border_width_bottom = 3
-	sb.set_corner_radius_all(5)
-	sb.content_margin_left = pad.x - 0.5
-	sb.content_margin_top = pad.y - 0.5
-	sb.content_margin_right = pad.z - 0.5
-	sb.content_margin_bottom = pad.w - 1.5
-	p.add_theme_stylebox_override("panel", sb)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_override("font", lifted(font(PIXEL, size), size))
-	l.add_theme_font_size_override("font_size", size)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_color_override("font_color", CREAM)
-	l.add_theme_constant_override("line_spacing", roundi(size - font(PIXEL, size).get_height(size)))   # `font: 11px/1`
-	p.add_child(l)
-	return p

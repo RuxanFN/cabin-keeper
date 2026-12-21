@@ -449,7 +449,7 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 	# the wave
 	var w0: Guest = c.live[0]
 	var parts := w0.person.find_children("*", "Node3D", true, false).size()
-	if parts > 400:   # Guest.prune: unpruned, a person is ~1,280 nodes and the crowd costs ~4 ms a frame (godot/PERF.md)
+	if parts > 400:   # Guest.prune: unpruned, a person is ~1,280 nodes and the crowd costs ~4 ms a frame (docs/PERF.md)
 		return "town life: a walker has %d nodes, its hidden outfit parts kept (Guest.prune)" % parts
 	if not w0.is_in_group("interactables") and w0.find_children("*", "Node3D", false, false).filter(func(n): return n is Usable).is_empty():
 		return "town life: E can't reach a walker"
