@@ -11,6 +11,11 @@ const AXE_TURN := 0.55   ## rad: carried, the axe is turned so you see its blade
 const ARM_SCALE := 1.7                           ## held things are drawn a bit larger than life, so the hands are too
 const HANDS_APART := 0.13   ## m between the mittens on the axe's handle in a two-handed swing: the left holds its end, the right slides up
 const SHOULDER_MID := Vector3(0, -0.34, 0.08)    ## between the shoulders, for the jointed arms (_grip_arm)
+const WRIST_L := 0.8                             ## how far the left hand and its forearm, one straight piece, slant on the axe toward the elbow (0 square to the handle)
+## The way each forearm runs from the axe in the level swing, in the axe's own space (x: square to the swing, down; y: up the
+## handle; z: away from the edge). They keep to it, so no hand rolls on the handle and no wrist bends.
+const FORE_L := Vector3(0.4, -0.5, 0.8)
+const FORE_R := Vector3(0.4, -0.2, 0.9)
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const SHOULDER_OUT := 0.2                        ## and how far out each one is
 const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down and a little out
@@ -458,7 +463,10 @@ func _follow_world(p: Node3D, out: bool) -> void:
 func _animate(key: String) -> void:
 	if key == "axe":   # at rest the axe breathes a little; chopping.gd poses it while raised or swinging
 		var pivot := held.get_node("pivot") as Node3D
-		_axe_turn = lerpf(_axe_turn, AXE_TURN if axe_pose.is_empty() else 0.0, 1.0 - exp(-14.0 * get_process_delta_time()))
+		if axe_pose.has("left"):   # felling: it comes round with the arms, never on its own
+			_axe_turn = AXE_TURN * (1.0 - float(axe_pose.left))
+		else:
+			_axe_turn = lerpf(_axe_turn, AXE_TURN if axe_pose.is_empty() else 0.0, 1.0 - exp(-14.0 * get_process_delta_time()))
 		(pivot.get_child(0) as Node3D).rotation.y = PI / 2.0 + _axe_turn
 		if axe_pose.is_empty():
 			_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
@@ -1030,7 +1038,7 @@ func _follow_grip() -> void:
 		return
 	second.visible = k > 0.02
 	if second.visible:
-		_grip_arm(second, _grip.joints2, at, turn, lean, true, _grip.wrist, _grip.prev2, (1.0 - k) * 0.35)
+		_grip_arm(second, _grip.joints2, at, turn, lean, true, WRIST_L, {}, (1.0 - k) * 0.35)
 
 
 ## One arm on the handle at `at` (`_grip.host`'s space), `away` m short of it toward the shoulder (a hand on its way there).
@@ -1038,15 +1046,28 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 	var host: Node3D = _grip.host
 	var m := Vector3(-1.0 if left else 1.0, 1, 1)
 	var sh := _look * (SHOULDER_MID + lean + turn * (Vector3(SHOULDER_OUT, 0, 0) * m))
+	var along := (host.global_transform.basis * (_grip.to_head as Vector3)).normalized()   # the handle
 	var pole := _look * (turn * (ELBOW_POLE * m))
 	var inv := host.global_transform.affine_inverse()
 	var hand := host.global_transform * at
 	hand += (sh - hand).normalized() * away
 	var elbow := FpArm.elbow_at(hand, sh, pole, ARM_SCALE)
-	var under := _look * Vector3(0, -0.5, 0)   # a hand hangs under a handle that points the way its forearm does (the grip had no side to choose, and folded the wrist)
+	var fd := (elbow - hand).normalized()
+	var fix := 0.0   # 1: the forearm runs the way FORE_L / FORE_R says
+	var fixed := Vector3.ZERO
+	if axe_pose.get("level", false):
+		fix = 1.0 if left else smoothstep(0.0, 1.0, float(axe_pose.left))
+		fixed = ((held.get_node("pivot") as Node3D).global_transform.basis * (FORE_L if left else FORE_R)).normalized()
+	var under := _look * Vector3(0, -0.5, 0) * (0.5 if left else pow(absf(fd.dot(along)), 8.0))   # a hand hangs under a handle that points the way its forearm does (the grip had no side to choose, and folded the wrist)
 	for _k in 2:   # the wrist sits back from the grip along the hand, and the hand turns with the forearm: twice settles it
-		var q := Quaternion(_grip_frame(_grip.to_head, inv.basis * ((elbow - hand).normalized() + under), wrist, prev))
+		var q := Quaternion(_grip_frame(_grip.to_head, inv.basis * ((elbow - hand).normalized() + under).lerp(fixed, fix), wrist, prev))
+		if left:   # a mirrored hand's thumb points the other way: half a turn brings it back toward the head, and the back of the hand up
+			q *= Quaternion(Vector3.BACK, PI)
 		arm.basis = Basis(q) * Basis.from_scale(m * ARM_SCALE)
 		arm.position = inv * hand + q * ((_grip.off as Vector3) * m)
 		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
+	# no wrist bends in a swing (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
+	elbow = elbow.lerp(arm.global_transform * Vector3(0, 0, FpArm.ELBOW), 1.0 if left else fix)
+	if fix > 0.0:   # hands far out: the elbows straighten all the way, whatever that asks of a shoulder nobody sees
+		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)), fix * smoothstep(0.0, 0.2, -float(axe_pose.z)))
 	joints.reach(elbow, sh)
