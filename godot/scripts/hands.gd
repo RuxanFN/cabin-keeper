@@ -19,6 +19,7 @@ const DEEP := 0.016                              ## m a fist on the axe is pushe
 const FORE_R := Vector3(0.4, 0.1, 0.9)
 const FORE_OVER := Vector3(0.22, -0.92, 0.75)    ## the same for the blow from above, the right arm's (the left's is its mirror): axe and forearms come down as one piece
 const FORE_REST := Vector3(0.3, 0.0, 0.95)       ## and for the one hand that carries it: square to the handle, so the fist closes round it
+const ELBOW_FIRM := 0.8                          ## how much of an elbow's bend a two-handed swing takes out (1: a straight arm)
 const LEAN := 0.35                               ## how much of the way the hands go in a swing the shoulders go with them
 const SHOULDER_OUT := 0.2                        ## and how far out each one is
 const ELBOW_POLE := Vector3(0.35, -0.95, 0.1)    ## the right elbow hangs down and a little out
@@ -1076,8 +1077,8 @@ func _grip_arm(arm: Node3D, joints: FpArm, at: Vector3, turn: Basis, lean: Vecto
 		elbow = FpArm.elbow_at(arm.global_transform * Vector3(0, 0, FpArm.WRIST), sh, pole, ARM_SCALE)
 	# no wrist bends on the axe (Christian): the forearm runs straight on from the hand, only the elbow and shoulder move
 	elbow = elbow.lerp(arm.global_transform * Vector3(0, 0, FpArm.ELBOW), 1.0 if axe else 0.0)
-	if two > 0.0:   # hands swung across to the left, or down: the elbows straighten all the way, whatever that asks of a shoulder nobody sees
-		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)), two * (smoothstep(-0.2, 0.1, -float(axe_pose.y)) if over else smoothstep(-0.05, 0.25, -float(axe_pose.x))))
-	elif axe:   # and down on the block, or the elbow curled into view
-		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)), 1.0 - fix)
+	if axe:   # the elbows give only a little, and none once the hands are across to the left or down: bent more, the upper arm bulged into view (Christian: "like you have no bones")
+		var out := smoothstep(-0.2, 0.1, -float(axe_pose.get("y", 0.0))) if over else smoothstep(-0.05, 0.25, -float(axe_pose.get("x", 0.0)))
+		var straight := lerpf(1.0 - fix, lerpf(ELBOW_FIRM, 1.0, out), two)
+		sh = sh.lerp(elbow + (elbow - arm.global_transform * Vector3(0, 0, FpArm.WRIST)).normalized() * sh.distance_to(elbow), straight)
 	joints.reach(elbow, sh)
