@@ -42,11 +42,7 @@ func _ready() -> void:
 	_center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_center)
-	_center.sort_children.connect(func():   # centring an odd size lands between art pixels: back onto the grid
-		var k := PixelUi.px()
-		for c in _center.get_children():
-			c.size = (c.size / k).ceil() * k   # and whole art pixels across, so what sits at its far edge is on the grid too
-			c.position = ((_center.size - c.size) / (2 * k)).floor() * k)
+	PixelUi.on_grid(_center)
 	_root.resized.connect(_fit_columns)
 
 

@@ -266,7 +266,22 @@ static func fit(c: Control, art: Vector2, sep := -1, with_text := false) -> Cont
 	c.set_meta("px_fit", [art, sep, with_text])
 	c.add_to_group("px_fit")
 	_apply(c)
+	if c is BaseButton and not c.item_rect_changed.is_connected(_snap.bind(c)):
+		c.item_rect_changed.connect(_snap.bind(c))
 	return c
+
+
+## A plank a container set down between art pixels (centred in an odd width, or as wide as its words) back onto the grid:
+## its corner floored, its size rounded up, so the board's edges are whole art pixels.
+static func _snap(c: Control) -> void:
+	var k := float(px())
+	var g := c.global_position   # the grid is the window's: a parent between art pixels moves its children off it too
+	var at := c.position + ((g / k).floor() * k - g)
+	var sz := (c.size / k).ceil() * k
+	if not at.is_equal_approx(c.position):
+		c.position = at
+	if sz != c.size:
+		c.size = sz
 
 
 static func _apply(c: Control) -> void:
@@ -296,6 +311,18 @@ static func panel(title := "") -> PanelContainer:
 		signboard(p, title)
 		fit(p, Vector2(width(title) + 84, 0))   # wide enough that snow lies on the log either side of its board
 	return p
+
+
+## A CenterContainer whose children land on the art grid: centring an odd size puts them between art pixels, so each is
+## sized up to whole art pixels (what sits at its far edge is on the grid too) and set down on the grid.
+static func on_grid(cc: CenterContainer) -> CenterContainer:
+	cc.sort_children.connect(func():
+		var k := px()
+		for c in cc.get_children():
+			if c is Control:
+				c.size = (c.size / k).ceil() * k
+				c.position = ((cc.size - c.size) / (2 * k)).floor() * k)
+	return cc
 
 
 ## Hangs `title` on a board over the top edge of `p`, in the logo's lettering, a sprig of holly on its corner. Change it later
