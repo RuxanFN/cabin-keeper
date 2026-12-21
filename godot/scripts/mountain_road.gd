@@ -51,6 +51,7 @@ func prepare_zone() -> void:
 		return
 	_prepared = true
 	_read_path()
+	_bridge_deck()
 	var road_model: Node = $Ground/Road
 	for mi in road_model.find_children("Road_surface*", "MeshInstance3D", true, false):
 		mi.material_override = _asphalt()
@@ -571,6 +572,41 @@ static func _asphalt() -> StandardMaterial3D:
 
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("ck_fog_drive", Vector2.ONE)
+
+
+## The bridge's planks (build_road.py: 0.29 m wide every 0.32 m, their tops on the centreline +-8 mm) leave 3 cm gaps with
+## the creek half a metre below: a wheel's ray fell through one about every tenth tick, the wheel dropped, the car jolted
+## and now and then swerved into the parapet. A slab just under the lowest plank top fills them, one piece per path step.
+const BRIDGE_S := Vector2(253.3, 266.7)   ## m along the path: the deck (build_road.py BRIDGE_S 260 +- BRIDGE_HALF 6.5)
+const BRIDGE_HALF_W := 3.2               ## m either side of the centreline, inside the parapet posts (W 3.5)
+
+func _bridge_deck() -> void:
+	var body := StaticBody3D.new()
+	body.name = "BridgeDeck"
+	var at := [BRIDGE_S.x]
+	for s in range(ceili(BRIDGE_S.x / 2.0) * 2, int(BRIDGE_S.y) + 1, 2):   # the path's own points (every 2 m) in between
+		if s < BRIDGE_S.y:
+			at.append(float(s))
+	at.append(BRIDGE_S.y)
+	for k in range(1, at.size()):
+		var a := _path_at(at[k - 1])
+		var b := _path_at(at[k])
+		var side := (b - a).cross(Vector3.UP).normalized() * BRIDGE_HALF_W
+		var pts := PackedVector3Array()
+		for p in [a, b]:
+			for d in [-0.012, -0.16]:
+				pts.append_array([p + side + Vector3.UP * d, p - side + Vector3.UP * d])
+		var cs := CollisionShape3D.new()
+		cs.shape = ConvexPolygonShape3D.new()
+		cs.shape.points = pts
+		body.add_child(cs)
+	add_child(body)
+
+
+## The centreline point `s` m along the path.
+func _path_at(s: float) -> Vector3:
+	var i := clampi(path_s.bsearch(s), 1, path.size() - 1)
+	return path[i - 1].lerp(path[i], (s - path_s[i - 1]) / maxf(path_s[i] - path_s[i - 1], 0.001))
 
 
 ## The centreline, the bays and where the town goes, from the model's empties (zone space: the zone sits at the origin).
