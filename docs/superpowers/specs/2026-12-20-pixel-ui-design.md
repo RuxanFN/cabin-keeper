@@ -72,7 +72,7 @@ Between PRs the game mixes old and new screens.
 ## Checks
 
 Each PR: fresh screenshots of every changed screen at 720p and 1440p, a look for clipped or overlapping text at Largest, and
-two checks. PR 1 runs `--title --check` and `--inn --check`. A new assert covers the pixel size at 720p, 800p, 1080p, 1440p and 4K.
+one check, for the scene the PR touches (PR 1 ran two, under the old rule). A new assert covers the pixel size at 720p, 800p, 1080p, 1440p and 4K.
 
 ## Left to the builder
 
