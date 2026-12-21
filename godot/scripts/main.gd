@@ -235,6 +235,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("upgrades check ok")
+	bad = await load("res://scripts/check_paper.gd").new().run(self, player, inn)   # the pixel UI's paper panels (PR 3)
+	if bad != "":
+		return _use_fail(bad)
+	print("paper panels check ok")
 	bad = await load("res://scripts/check_cheats.gd").new().run(self, player, inn)   # the F9 cheats and the free camera
 	if bad != "":
 		return _use_fail(bad)

@@ -23,6 +23,10 @@ func _snap(n: String, wait := 0.5) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var args := OS.get_cmdline_user_args()
+	if "--text" in args:   # 0 Normal, 1 Large, 2 Largest
+		GameState.settings["text"] = int(args[args.find("--text") + 1])
+		PixelUi.refresh()
 	DirAccess.make_dir_recursive_absolute(dir)
 	run.call_deferred()
 
@@ -91,6 +95,22 @@ func run() -> void:
 		nf.morning.show_tally(MorningTally.run(nf.guests))
 		await _snap("morning", 1.0)
 		nf.morning.close()
+	if _want("morning_full") and nf:   # a full night: every kind of row, long enough to scroll
+		nf.morning.has_shop = true
+		nf.morning.show_tally({"night": 4, "tier": "A cozy little inn", "empty": false, "earned": 38, "coins": 162,
+			"rows": [{"who": "Bram Holloway", "sub": "hearty stew · warm by the fire · sat in the nook", "stars": "****+", "tip": 9},
+				{"who": "Hazel Moss", "sub": "corn chowder · waited a while", "stars": "***", "tip": 4},
+				{"who": "Dot Haverly", "sub": "porridge · loved the cat", "stars": "*****", "tip": 12},
+				{"who": "Gus Brennan", "sub": "never made it to the door", "stars": "", "tip": 0}],
+			"story": {"note": "Bram left a folded page of music on the mantel: a waltz called \"The Cabin on the Mountain\".", "gift": "Bram's accordion", "effect": "guests linger warmer by the fire"},
+			"letter": "Wren", "news": [["Guest book", "\"Best stew on the pass.\" - Bram Holloway"], ["Cat", "Mittens slept on Hazel's coat all night."]],
+			"forecast": "Heavy snow after dark. Bring in extra wood."})
+		await _snap("morning_full", 1.0)
+		nf.morning.close()
+	if _want("ending") and nf:
+		nf.morning.show_ending()
+		await _snap("ending", 1.0)
+		nf.morning.close()
 	# shop
 	for b in get_tree().root.find_children("*", "UpgradeBoard", true, false):
 		if _want("shop"):
@@ -130,6 +150,8 @@ func run() -> void:
 		get_tree().call_group("notebook", "close")
 	if _want("convo") or _want("convo_ask"):
 		await _convo()
+	elif _want("bubble"):
+		await _convo()
 	get_tree().quit()
 
 
@@ -157,6 +179,18 @@ func _convo() -> void:
 	await _wait_for(func(): return g.state == "sitting")
 	Engine.time_scale = 1.0
 	await get_tree().create_timer(1.0).timeout
+	if _want("bubble"):   # the wish bubble over a seated guest, then one of their lines
+		var face: Vector3 = g.head.global_position + Vector3(0, 0.35, 0)
+		var front := -g.global_transform.basis.z
+		_cam.look_at_from_position(face + Vector3(front.x, 0, front.z).normalized() * 2.4 + Vector3(0, 0.25, 0), face)
+		_cam.make_current()
+		var was: String = g.state
+		if was != "sitting":   # the shot's guest may still be at the door: the wish bubble only shows on a seated one
+			g.state = "sitting"
+		await _snap("bubble", 0.6)
+		g.state = was
+		g.say("A waltz needs a room full of fed, happy people.", 6.0)
+		await _snap("bubble_say", 2.5)
 	gs.talk(g)
 	await get_tree().create_timer(4.0).timeout
 	await _snap("convo", 0.2)

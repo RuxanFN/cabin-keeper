@@ -1,14 +1,13 @@
 class_name TutorialCard
 extends CanvasLayer
-## The tutorial card and the edge arrow (1.0 `.tutcard`, `.tc-*`, `.tutarrow`, renderTutCard, tutEdgeArrow). The card floats
-## low in the middle of the screen: a heading with progress dots, the goal in big letters, one line on how with the real
-## keys, and the skip hint. 1.0 CSS, at 1280x720: .tutcard bottom 30px, width 640, padding 18px 26px 16px, centred, over a
-## radial dark pool; .tc-head Silkscreen 11px .14em #FFC98A; .tc-goal Nunito 900 27px/1.2 (800 here); .tc-hint 700 17.5px
-## /1.55 #F6E9D6, max-width 560; .tc-skip Silkscreen 10px .1em, opacity .62.
+## The tutorial card and the edge arrow (1.0 `.tutcard`, `.tc-*`, `.tutarrow`, renderTutCard, tutEdgeArrow). The card is a
+## paper note with a folded corner floating low in the middle of the screen (ui/pixel_ui.gd): a heading with progress pips,
+## the goal in big letters, one line on how with the real keys on key caps, and the skip hint. When the thing to use is
+## off screen a pixel arrow at the screen's edge points the way, turned in whole eighths so its pixels stay square.
 
-const AMBER := UiStyle.AMBER
-const W := 1280.0
-const H := 720.0
+const BOTTOM := 12   ## art pixels from the bottom edge
+const WIDTH := 300   ## art pixels: the note's column
+const ARROW := 24    ## art pixels: the arrow's square
 
 var _root: Control
 var _card: PanelContainer
@@ -22,7 +21,7 @@ var _arrow: Control
 var _key := ""
 var _dot_state := [0, 0, false]
 var _fresh_t := 1.0
-var _arrow_a := 0.0
+var _turn := 0     ## the arrow's way, in eighths of a turn from pointing right
 
 
 func _ready() -> void:
@@ -30,107 +29,80 @@ func _ready() -> void:
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = PixelUi.theme()
 	add_child(_root)
-	_card = PanelContainer.new()   # sized by its text; the backdrop and the padded column both fill it
-	_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	_card.custom_minimum_size = Vector2(640, 0)
+	_card = PanelContainer.new()
+	_card.theme_type_variation = "PxNoteCard"
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_card.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_card.offset_left = -320
-	_card.offset_right = 320
-	_card.offset_bottom = -30
 	_card.visible = false
+	_card.minimum_size_changed.connect(_place)
 	_root.add_child(_card)
-	var back := UiStyle.backdrop()
-	_card.add_child(back)
-	var m := MarginContainer.new()
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.add_theme_constant_override("margin_left", 26)
-	m.add_theme_constant_override("margin_right", 26)
-	m.add_theme_constant_override("margin_top", 18)
-	m.add_theme_constant_override("margin_bottom", 16)
-	_card.add_child(m)
-	var v := VBoxContainer.new()
+	_root.resized.connect(_place)
+	var v := PixelUi.fit(VBoxContainer.new(), Vector2(WIDTH, 0), 3) as VBoxContainer
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 0)
-	m.add_child(v)
-	var hb := HBoxContainer.new()
+	_card.add_child(v)
+	var hb := PixelUi.fit(HBoxContainer.new(), Vector2.ZERO, 6) as HBoxContainer
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 12)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(hb)
-	_head = UiStyle.label(UiStyle.PIXEL, 11, AMBER, 0.14)
+	_head = PixelUi.label("", "PxHead")
 	hb.add_child(_head)
 	_dots = Control.new()
 	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dots.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_dots.draw.connect(_draw_dots)
 	hb.add_child(_dots)
-	v.add_child(_gap(9))
-	_goal = UiStyle.label(UiStyle.UI_800, 27, UiStyle.CREAM)
+	_goal = PixelUi.label("", "PxGoal", HORIZONTAL_ALIGNMENT_CENTER)
 	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_goal)
-	v.add_child(_gap(7))
-	_hint = KbdLine.new(UiStyle.UI_700, 17, Color("#F6E9D6"), 0.0, 12, Vector4(7, 5, 7, 3))   # `.tc-hint`
+	_hint = KbdLine.new("PxBody")
 	v.add_child(_hint)
-	_lost = UiStyle.label(UiStyle.UI_800, 14, AMBER)
+	_lost = PixelUi.label("Lost? Follow the glowing marker, or the arrow at the edge of the screen", "PxBody", HORIZONTAL_ALIGNMENT_CENTER)
 	_lost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lost.text = "Lost? Follow the glowing marker, or the arrow at the edge of the screen"
+	_lost.add_theme_color_override("font_color", PixelUi.BERRY)
 	v.add_child(_lost)
-	v.add_child(_gap(9))
-	_skip = KbdLine.new(UiStyle.PIXEL, 10, UiStyle.CREAM, 0.1, 9, Vector4(5, 3, 5, 2))   # `.tc-skip`
-	_skip.modulate.a = .62
+	_skip = KbdLine.new("PxHead")
 	v.add_child(_skip)
 	_arrow = Control.new()
 	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_arrow.custom_minimum_size = Vector2(52, 52)
-	_arrow.size = Vector2(52, 52)
-	_arrow.pivot_offset = Vector2(26, 26)
 	_arrow.draw.connect(_draw_arrow)
 	_arrow.visible = false
 	_root.add_child(_arrow)
 
 
-func _gap(h: float) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size = Vector2(0, h)
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return c
+## Centred along the bottom on the art grid, a few pixels lower while it fades in.
+func _place() -> void:
+	var k := PixelUi.px()
+	var view := _root.size
+	_card.size = (_card.get_combined_minimum_size() / k).ceil() * k   # whole art pixels, so its top edge is on the grid
+	var dy := roundi((1.0 - _fresh_t) * 5.0)   # 1.0's tutCardIn rose 10 screen pixels at 720p
+	_card.position = Vector2(floorf((view.x - _card.size.x) * 0.5 / k) * k, view.y - _card.size.y - (BOTTOM - dy) * k)
 
 
-func _rich(path: String, size: int, col: Color, spacing_em := 0.0) -> RichTextLabel:
-	var r := RichTextLabel.new()
-	r.bbcode_enabled = true
-	r.fit_content = true
-	r.scroll_active = false
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.add_theme_font_override("normal_font", UiStyle.font(path, size, spacing_em))
-	r.add_theme_font_size_override("normal_font_size", size)
-	r.add_theme_color_override("default_color", col)
-	r.add_theme_color_override("font_outline_color", Color(0.18, 0.12, 0.1, 0.7))
-	r.add_theme_constant_override("outline_size", 3)
-	return r
-
-
+## One pip a step: gold once done, cream ringed in gold for this one, pencilled for those to come.
 func _draw_dots() -> void:
+	var k := PixelUi.px()
 	for i in int(_dot_state[1]):
-		var c := Vector2(4 + i * 13, 4)
+		var at := Vector2(i * 7 * k, 0)
 		var on: bool = i < int(_dot_state[0]) or (_dot_state[2] and i == int(_dot_state[0]))
-		if i == int(_dot_state[0]) and not on:   # .cur: cream, with a gold ring
-			_dots.draw_circle(c, 6, Color(1, .79, .54, .3))
-			_dots.draw_circle(c, 4, UiStyle.CREAM)
-		else:
-			_dots.draw_circle(c, 4, AMBER if on else Color(1, .96, .91, .22))
+		var cur: bool = i == int(_dot_state[0]) and not on
+		var edge := PixelUi.OUTLINE if on or cur else PixelUi.PAPER_LINE.darkened(0.15)
+		var fill := PixelUi.GOLD if on else (PixelUi.CREAM_HI if cur else PixelUi.PAPER_LINE)
+		_dots.draw_rect(Rect2(at + Vector2(k, 0), Vector2(3 * k, 5 * k)), edge)   # a round pip, five pixels across
+		_dots.draw_rect(Rect2(at + Vector2(0, k), Vector2(5 * k, 3 * k)), edge)
+		_dots.draw_rect(Rect2(at + Vector2(k, k), Vector2(3 * k, 3 * k)), fill)
+		if on:
+			_dots.draw_rect(Rect2(at + Vector2(k, k), Vector2(k, k)), PixelUi.GOLD_HI)
+		if cur:
+			_dots.draw_rect(Rect2(at + Vector2(2 * k, 2 * k), Vector2(k, k)), PixelUi.GOLD)
 
 
-## .tutarrow svg (viewBox 48, shown at 52px): the path M14 9 36 24 14 39 20 24Z, fill #FFC98A, stroke #2E1E1A 3.
+## The arrow's art turned a whole number of quarter turns: diagonal art for the odd eighths.
 func _draw_arrow() -> void:
-	var k := 52.0 / 48.0
-	var pts := PackedVector2Array([Vector2(14, 9) * k, Vector2(36, 24) * k, Vector2(14, 39) * k, Vector2(20, 24) * k])
-	_arrow.draw_colored_polygon(pts, AMBER)
-	var line := pts.duplicate()
-	line.append(pts[0])
-	_arrow.draw_polyline(line, UiStyle.BAR, 3.0 * k, true)
+	var t := PixelUi.icon("point_se" if _turn % 2 else "point_e")
+	var c := _arrow.size * 0.5
+	_arrow.draw_set_transform(c, (_turn / 2) * PI / 2.0, Vector2.ONE)
+	_arrow.draw_texture(t, -t.get_size() * 0.5)
 
 
 ## `view` null hides the card. `marker` is the 3D marker (the arrow points at it when it is off screen).
@@ -152,10 +124,10 @@ func show_view(view, marker: Node3D, cam: Camera3D, t: float) -> void:
 		_apply(view)
 		if new_step:
 			_fresh_t = 0.0
-	if _fresh_t < 1.0:   # .tutcard.fresh: tutCardIn .45s, fade in while rising 10px
+	if _fresh_t < 1.0:   # .tutcard.fresh: tutCardIn .45s, fade in while rising
 		_fresh_t = minf(1.0, _fresh_t + get_process_delta_time() / .45)
 		_card.modulate.a = _fresh_t
-		_card.offset_bottom = -30 + (1.0 - _fresh_t) * 10
+		_place()
 	_card.visible = true
 	_edge_arrow(marker, cam, t)
 
@@ -164,14 +136,14 @@ func _apply(v: Dictionary) -> void:
 	_head.text = String(v.head).to_upper()
 	_dot_state = [int(v.dots[0]), int(v.dots[1]), v.get("ok", false)] if v.has("dots") else [0, 0, false]
 	_dots.visible = v.has("dots")
-	_dots.custom_minimum_size = Vector2(maxi(0, int(_dot_state[1]) * 13 - 5), 8)
+	PixelUi.fit(_dots, Vector2(maxi(0, int(_dot_state[1]) * 7 - 2), 5))
 	_dots.queue_redraw()
 	var ok: bool = v.get("ok", false)
 	_goal.text = ("✓  " if ok else "") + String(v.goal)
-	_goal.add_theme_color_override("font_color", Color("#D8EBC6") if ok else UiStyle.CREAM)
+	_goal.add_theme_color_override("font_color", PixelUi.LEAF if ok else PixelUi.INK)
 	var hint: String = v.get("hint", "")
 	_hint.visible = hint != ""
-	_hint.set_color(Color("#E2F0D6") if ok else Color("#F6E9D6"))
+	_hint.set_color(PixelUi.LEAF if ok else null)
 	_hint.set_text(hint)
 	_lost.visible = v.get("lost", false)
 	_skip.visible = v.get("skip", false)
@@ -183,19 +155,26 @@ func _edge_arrow(marker: Node3D, cam: Camera3D, t: float) -> void:
 	if marker == null or not marker.visible or cam == null:
 		_arrow.visible = false
 		return
+	var view := _root.size
 	var l := cam.global_transform.affine_inverse() * marker.global_position
 	var th := tan(deg_to_rad(cam.fov) * .5)
 	var behind := l.z > 0.0
 	var dz := maxf(absf(l.z), 0.001)
-	var x := l.x / (dz * th * W / H)
+	var x := l.x / (dz * th * view.x / view.y)
 	var y := l.y / (dz * th)
 	if not behind and absf(x) < .88 and absf(y) < .82:
 		_arrow.visible = false
 		return
-	var a := atan2(-y * H, x * W)
-	var m := 64.0
-	var k := minf((W / 2 - m) / maxf(absf(cos(a)), 1e-6), (H / 2 - m) / maxf(absf(sin(a)), 1e-6))
-	_arrow.position = Vector2(clampf(W / 2 + cos(a) * k, m, W - m), clampf(H / 2 + sin(a) * k, H * .24, H * .7)) - Vector2(26, 26)   # kept off the corners, where the clock and meters sit
-	_arrow.rotation = a
+	var a := atan2(-y * view.y, x * view.x)
+	var turn := posmod(roundi(a / (PI / 4.0)), 8)
+	if turn != _turn:
+		_turn = turn
+		_arrow.queue_redraw()
+	var k := PixelUi.px()
+	var m := 32.0 * k
+	var r := minf((view.x / 2 - m) / maxf(absf(cos(a)), 1e-6), (view.y / 2 - m) / maxf(absf(sin(a)), 1e-6))
+	var at := Vector2(clampf(view.x / 2 + cos(a) * r, m, view.x - m), clampf(view.y / 2 + sin(a) * r, view.y * .24, view.y * .7))   # kept off the corners, where the clock and meters sit
+	_arrow.size = Vector2(ARROW, ARROW) * k
+	_arrow.position = ((at - _arrow.size * 0.5) / k).floor() * k
 	_arrow.modulate.a = .75 + .25 * (.5 + .5 * cos(t * TAU))   # arrowNudge 1s: 100% to 75%
 	_arrow.visible = true
