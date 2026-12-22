@@ -133,3 +133,14 @@ Left: the inn's 2,000-4,500 draw calls (mesh merge, as above), and the townsfolk
    `-- --no-batch` turns it off. Checked in `-- --inn --check`. `--perf-tris --left` lists what is still drawn one by one, and why.
 Left: 4x MSAA (1.8 ms; 2x gave stripes in the fog), `snow.gdshader` (0.9 ms), the sun's cascade blend (about 0.8 ms), physics-tick frames
 (the 95th percentile), and the town: its buildings are not merged, and its people wait for the new models.
+
+## The town's buildings merged, 2026-12-21 (same PC and settings, little else running)
+`--perf-town` on Main Street, runs by turns: 10.0 ms (100 fps) without the merge, 9.3 ms (107 fps) with it; draw calls about 4,570 to 3,450.
+The 81 fps noted above was the same code as the 100 here, measured with more running on the PC: compare only runs made one after the other.
+- `StaticBatch.start_town`: the shops, houses, inn, street furniture and lamps, merged while the town is still hidden (`World._feed`), 23 pieces,
+  1,090 surfaces fewer, about 1.2 s. The arcade, church and gas station are left out (moving parts). A part a script moves needs its name
+  in `DRIVEN` or the meta `moves`. The drive in `-- --inn --check` fails if a town piece went back.
+- The porch snow is not redrawn with the camera over 150 m away, and the merge looks at 12 parts a frame for changes, not 40.
+- `--perf-town --perf-ab` turns things on and off by turns in one run (medians). Of a 10 ms frame: the townsfolk 3.3 ms (2.5 of it drawing them),
+  physics ticks 2.7 (part of it the townsfolk's), interpolation 1.3, the inn's scripts 1.25. With the townsfolk off: 6.65 ms (150 fps).
+  So what is left in the town is mostly the people: the new models decide it. `--perf-town --perf-owners` lists draw calls per part of the scene.

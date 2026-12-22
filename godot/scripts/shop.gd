@@ -108,6 +108,8 @@ func _ready() -> void:
 		for l in find_children("*", "OmniLight3D", false, false):
 			_lights[l] = (l as OmniLight3D).light_energy
 	add_child(door)
+	if sign:
+		sign.set_meta("moves", true)   # it turns over at closing time (StaticBatch)
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # real windows: you see the street from inside and in from out
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(i) as BaseMaterial3D

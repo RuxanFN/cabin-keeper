@@ -174,7 +174,11 @@ func _feed() -> void:
 	if _pieces.is_empty():
 		for b in _town_in.find_children("*", "StaticBody3D", true, false):   # the ones scripts made in _ready too: joining when the town shows was a 30 ms physics frame
 			b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
-		_resident = _town_in
+		if not "--no-batch" in OS.get_cmdline_user_args():
+			var b := StaticBatch.new()
+			add_child(b)
+			await b.start_town(_town_in, 12000 if LoadingScreen.covering else 4000)
+		_resident = _town_in   # only now: nothing shows the town half merged
 		_town_in = null
 		_parts(_resident, _town_parts)
 		print("world: the town is all in (hidden) at %.1f s" % (Time.get_ticks_msec() / 1000.0))
@@ -186,7 +190,7 @@ func _parts(n: Node, out: Array) -> void:
 		if not c is Node3D or not c.visible:
 			continue
 		var g: int = c.find_children("*", "GeometryInstance3D", true, false).size() + (1 if c is GeometryInstance3D else 0)
-		if g > REVEAL and c.get_script() == null and c.get_child_count() > 1:
+		if g > REVEAL and not c.has_meta("batched") and c.get_script() == null and c.get_child_count() > 1:
 			_parts(c, out)
 		elif g > 0:
 			out.append([c, g])
@@ -586,6 +590,12 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if ar != "":
 				_fail(ar)
 				return
+			for b in get_children().filter(func(n): return n is StaticBatch):   # after the doors, shops and arcade were used: nothing but its own test piece may go back
+				var went: Array = b.dropped.duplicate()
+				var sb: String = b.check(15) if went.is_empty() else "the town's merged pieces went back: %s" % [went]
+				if sb != "":
+					_fail(sb)
+					return
 			var far_bad := _far_ground_wrong()
 			if far_bad != "":
 				_fail(far_bad)
