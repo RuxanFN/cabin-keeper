@@ -60,6 +60,9 @@ func _ready() -> void:
 	if not "--road" in OS.get_cmdline_user_args():
 		await _at_inn(car)
 		return
+	if "--wipers" in OS.get_cmdline_user_args():
+		await _wipers(car)
+		return
 	var t0 := 0.0
 	for s in [[0.55, "fp_climb_in.png"], [2.4, "fp_seated.png"], [9.0, "fp_drive_a.png"], [15.0, "fp_drive_b.png"], [21.0, "fp_drive_c.png"]]:
 		await get_tree().create_timer(s[0] - t0).timeout
@@ -140,6 +143,41 @@ func _ready() -> void:
 	car._set_view(false)
 	await get_tree().create_timer(1.0).timeout
 	await _snap("chase.png")
+	_sheet.save_png(dir.path_join("cockpit_sheet.png"))
+	get_tree().quit()
+
+
+## `--road --cockpit-shots <dir> --wipers`: the glass buried on the move, then the wipers through their first strokes from the
+## driver's seat, the glass after them and after 20 s more snow, and the same from outside. Prints what the glass holds.
+func _wipers(car: VehicleBody3D) -> void:
+	await get_tree().create_timer(9.0).timeout
+	var parts := car.parts as CarParts
+	parts.dust(1.0)
+	await _snap("wipe_0_buried.png")
+	var from := parts.strokes
+	for s in [[1, 0.15], [1, 0.3], [1, 0.5], [1, 0.75], [2, 0.3], [3, 0.3], [3, 0.98]]:
+		var t := 0.0
+		while (parts.strokes - from < s[0] or parts._phase < s[1]) and t < 6.0 and (parts.wiping or parts.strokes == from):
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		await _snap("wipe_%d_%02d.png" % [s[0], roundi(s[1] * 100)])
+	await get_tree().create_timer(20.0).timeout
+	await _snap("wipe_later.png")
+	var cam := Camera3D.new()
+	cam.fov = 40
+	car.add_child(cam)
+	cam.position = Vector3(0.6, 1.8, -2.3)
+	cam.look_at(car.to_global(Vector3(0, 1.2, -0.6)))
+	cam.make_current()
+	parts.dust(1.0)
+	from = parts.strokes
+	for s in [[1, 0.3], [1, 0.5], [1, 0.8], [2, 0.5]]:
+		var t := 0.0
+		while (parts.strokes - from < s[0] or parts._phase < s[1]) and t < 6.0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		cam.make_current()
+		await _snap("wipe_out_%d_%02d.png" % [s[0], roundi(s[1] * 100)])
 	_sheet.save_png(dir.path_join("cockpit_sheet.png"))
 	get_tree().quit()
 

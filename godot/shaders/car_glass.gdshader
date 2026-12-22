@@ -14,10 +14,6 @@ uniform sampler2D snow_map : filter_linear, repeat_disable;
 uniform sampler2D wipe_map : filter_linear, repeat_disable;
 uniform sampler2D mist_map : filter_linear, repeat_disable;   // 1 misted, 0 where a mitten wiped the inside (car_parts Pane.rub)
 uniform vec2 size = vec2(1.28, 0.58);   // the pane in metres (u, v)
-uniform vec2 pivot_a = vec2(0.17, 0.079); // the wiper pivots on the pane, metres
-uniform vec2 pivot_b = vec2(0.768, 0.079);
-uniform vec2 reach = vec2(0.08, 0.48);   // the rubber, from and to, metres from the pivot
-uniform float span = 1.833;               // rad the blades sweep from +u toward +v
 uniform float now = 0.0;                 // car_parts.gd's clock, the one `wipe_map` is written in
 uniform float wet_for = 9.0;             // s a swept band stays wet
 uniform float frost = 0.0;          // feathery frost from the edges, 0..1
@@ -54,14 +50,6 @@ float depth_smooth(vec2 uv) {
 float mottle_at(vec2 m) { return noise(m * 55.0) * 0.6 + noise(m * 150.0) * 0.4; }
 
 vec2 to_uv(vec2 m) { return vec2(m.x / size.x, 1.0 - m.y / size.y); }
-
-// 1 inside a blade's fan (with its rubber reach), for the wet streaks' arcs: the radius from the pivot that swept here
-float fan_r(vec2 m, vec2 pv) {
-	vec2 d = m - pv;
-	float a = atan(d.y, d.x);
-	float r = length(d);
-	return (r >= reach.x && r <= reach.y + 0.004 && a >= -0.05 && a <= span + 0.05) ? r : -1.0;
-}
 
 // A star of cracks from CRACK_AT: wandering rays of uneven length, joined near the middle by broken rings. 0..1
 const vec2 CRACK_AT = vec2(0.98, 0.2);
@@ -128,10 +116,7 @@ void fragment() {
 	float age = now - texture(wipe_map, UV).r;
 	float wet = 0.0 * age;   // snow only: no wet film or beads behind the blades (Kevin's brief)
 	float film = wet * exp(-max(age, 0.0) / 2.2);
-	float ra = fan_r(m, pivot_a), rb = fan_r(m, pivot_b);
-	float rr = (ra >= 0.0 && (rb < 0.0 || ra < rb)) ? ra : rb;
-	float streaks = rr >= 0.0 ? noise(vec2(rr * 900.0, 0.5)) * 0.6 + noise(vec2(rr * 260.0, 3.5)) * 0.4 : 0.5;
-	streaks = smoothstep(0.35, 0.85, streaks);
+	float streaks = 0.5;
 	// beads: tiny drops left as the film breaks up, a bright rim on the top edge where they catch the light
 	vec2 bc = m / DROP_CELL;
 	vec2 bi = floor(bc);
@@ -173,11 +158,11 @@ void fragment() {
 		float bead = step(0.985, hash(floor(m * 400.0))) * (1.0 - mm) * mist;
 		fog = fog * clamp(mm + smear, 0.0, 1.0) + bead * 0.5;
 		vec3 flake_col = mix(vec3(0.72, 0.78, 0.86), vec3(0.93, 0.95, 0.99), fcore);
-		vec3 slush_col = mix(vec3(0.52, 0.59, 0.68), vec3(0.68, 0.73, 0.81), mottle);
+		vec3 slush_col = mix(vec3(0.64, 0.7, 0.79), vec3(0.76, 0.81, 0.88), mottle);
 		// thick snow from inside: lighter where thin at its edges, greyer in the core where less light gets through, and
 		// shaded a little by its own lumps so a ridge reads as a heap, not a painted band
-		float relief = clamp(0.85 + dot(bump.xy, vec2(-0.45, 0.8)) * 1.6, 0.6, 1.15);
-		vec3 pack_col = mix(vec3(0.62, 0.67, 0.76), vec3(0.86, 0.89, 0.94), clump) * (1.0 - 0.22 * heap) * relief;
+		float relief = clamp(0.85 + dot(bump.xy, vec2(-0.45, 0.8)) * 0.9, 0.78, 1.12);
+		vec3 pack_col = mix(vec3(0.74, 0.79, 0.87), vec3(0.88, 0.91, 0.96), clump) * (1.0 - 0.22 * heap) * relief;
 		vec3 col = mix(flake_col, slush_col, slush * (1.0 - flakes * 0.5));
 		col = mix(col, pack_col, packed);
 		col = mix(col, vec3(0.86, 0.89, 0.94), lip * 0.35);   // packed hard against the glass where the blade cut it
