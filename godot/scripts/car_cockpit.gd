@@ -38,10 +38,12 @@ const HEAD_MAX := 0.045          ## m
 const FOV := 72.0
 const VIA := Vector3(-1.2, 1.3, 0.2)   ## car-local: in through the side window, behind the open door, on the way to the seat
 const AMBER := Color(1.0, 0.62, 0.28)
+const DAY_FILL := Vector2(0.07, 0.42)   ## energy of the daylight in the cabin: deep night, full day
 const FROST_RUN := 0.3           ## the heater keeps the edge frost down to this
 const MIRROR_SIZE := Vector2(0.198, 0.044)   ## m, just inside car_cabin.py's RearMirrorGlass (.205 x .048)
 const MIRROR_PX := Vector2i(360, 80)
 const MIRROR_FOV := 11.0         ## degrees tall: a little wider than a real mirror's, so the road reads
+const CABIN_LAYER := 1 << 15     ## what the daylight in the cabin falls on (`_day`), so it never spills onto the snow outside
 const MIRROR_LAYER := 1 << 19    ## the mirror's own picture, kept out of its own camera
 
 var car: VehicleBody3D
@@ -74,6 +76,7 @@ var _glow := 0.0
 var _mats := {}                  ## GaugeFace / RadioDial / DomeLens -> [duplicated materials]
 var _lamp: OmniLight3D
 var _dome_lamp: OmniLight3D
+var _day: OmniLight3D            ## the sky's light bounced round the cabin: with the roof's shadow and no GI in a moving car, it was black at noon
 var _last_v := Vector3.ZERO
 var _acc := Vector3.ZERO         ## the car's acceleration, car-local, smoothed
 var _head := Vector3.ZERO
@@ -112,6 +115,10 @@ func _ready() -> void:
 				m.emission_enabled = true
 				m.emission = AMBER if m.resource_name != "DomeLens" else Color(1, 0.88, 0.66)
 				m.emission_energy_multiplier = 0.0
+				if m.resource_name == "GaugeFace":   # the printed face lights, its ink stays dark
+					m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+					m.emission_texture = m.albedo_texture
+					m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 				m.disable_receive_shadows = m.resource_name == "GaugeFace"   # the bezel's shadow made the dials scowl
 				mi.set_surface_override_material(s, m)
 				_mats.get_or_add(m.resource_name, []).append(m)
@@ -121,8 +128,6 @@ func _ready() -> void:
 	cam.fov = FOV
 	cam.near = 0.03                # the mittens on the wheel are close
 	add_child(cam)
-	_numerals("DialSpeed", 0.056, 225.0, -45.0, ["0", "20", "40", "60", "80"], "MPH")
-	_numerals("DialFuel", 0.042, 150.0, 30.0, ["E", "", "F"], "FUEL")
 	_lamp = OmniLight3D.new()      # the dials' own glow on the dash, the wheel and the mittens
 	_lamp.light_color = AMBER
 	_lamp.omni_range = 0.55
@@ -135,10 +140,24 @@ func _ready() -> void:
 	_dome_lamp.light_energy = 0.0
 	_dome_lamp.position = Vector3(0, 1.38, 0.62)
 	add_child(_dome_lamp)
+	_day = OmniLight3D.new()
+	_day.position = Vector3(0, 1.2, 0.3)
+	_day.omni_range = 2.6
+	_day.omni_attenuation = 0.5    # soft and even, not a bulb
+	_day.light_specular = 0.05
+	_day.light_cull_mask = CABIN_LAYER
+	add_child(_day)
+	_in_cabin(model)
 	_fresh = model.find_child("Freshener")
 	_mirror_view = model.find_child("MirrorView")
 	if _mirror_view and DisplayServer.get_name() != "headless":   # nothing to see headless, and its renders there crashed the dummy renderer
 		_mirror()
+
+
+## Puts everything under `n` in the cabin's daylight.
+func _in_cabin(n: Node) -> void:
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		mi.layers |= CABIN_LAYER
 
 
 func _mirror() -> void:
@@ -193,38 +212,6 @@ func _aim_mirror() -> void:
 	_mirror_cam.global_transform = Transform3D(Basis.looking_at(r, xf.basis.y), at)
 
 
-## Painted numerals round a dial and a small word above the hub (the wheel's hub hides the lower half from the seat). `r` is the dial's radius,
-## a0..a1 its sweep in degrees (anticlockwise from three o'clock, as car_cabin.py draws the ticks).
-func _numerals(dial: String, r: float, a0: float, a1: float, marks: Array, word: String) -> void:
-	var d: Node3D = model.find_child(dial)
-	if d == null:
-		return
-	var font: FontFile = (load(UiStyle.UI_800) as FontFile).duplicate()   # Nunito 800: the pixel font was a blur at a few px
-	font.multichannel_signed_distance_field = true   # crisp at any distance; mipmapped bitmap glyphs smeared
-	font.msdf_pixel_range = 8
-	for i in marks.size() + 1:
-		var t: String = word if i == marks.size() else marks[i]
-		if t == "":
-			continue
-		var l := Label3D.new()
-		l.text = t   # never set before: the dials showed no numerals
-		l.font = font
-		l.font_size = 32
-		l.outline_size = 0
-		l.modulate = Color(0.16, 0.12, 0.1)
-		l.shaded = true
-		l.double_sided = false
-		l.pixel_size = r * (0.0055 if i == marks.size() else 0.0095)   # numerals about a third of the radius tall (32 px of font)
-		l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-		var at := Vector3(0, 0, -r * 0.24)   # the word: just above the hub
-		if i < marks.size():
-			var a := deg_to_rad(lerpf(a0, a1, float(i) / (marks.size() - 1)))
-			at = Vector3(cos(a), 0, -sin(a)) * r * 0.5
-		l.basis = Basis(Vector3.RIGHT, -PI / 2)   # lying on the face (the dial's Godot +Y), upright along its -Z
-		l.position = at + Vector3.UP * 0.0006
-		d.add_child(l)
-
-
 ## The keeper's mittens, the same arms as on foot, made once the keeper first gets in (they need the player's Hands).
 func build_arms(p: Node3D) -> void:
 	if not arms.is_empty() or wheel == null or not ("hands" in p) or p.hands == null:
@@ -236,6 +223,7 @@ func build_arms(p: Node3D) -> void:
 		for mi in a.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		wheel.add_child(a)
+		_in_cabin(a)
 		arms.append(a)
 	_seat_driver(p)
 	_grip()
@@ -246,6 +234,7 @@ func build_arms(p: Node3D) -> void:
 func _seat_driver(p: Node3D) -> void:
 	driver = KeeperBody.new(p)
 	add_child(driver)
+	_in_cabin(driver)
 	for m in driver.person.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		(m as MeshInstance3D).gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -490,6 +479,9 @@ func _process(dt: float) -> void:
 	for m in _mats.get("DomeLens", []):
 		m.emission_energy_multiplier = 2.0 * dome
 	_dome_lamp.light_energy = 0.5 * dome
+	var day := smoothstep(-0.12, 0.3, NightSky.sun_direction(NightClock.sky_hour()).y)
+	_day.light_color = NightSky.snow_light.lerp(Color(1, 0.86, 0.68), 0.55 * day)   # warmed by the leather and the wood it bounces off
+	_day.light_energy = lerpf(DAY_FILL.x, DAY_FILL.y, day)
 	# the heater clears the frost and the mist; parked, the frost creeps back over a few minutes
 	frost = move_toward(frost, FROST_RUN if running else 1.0, dt / (40.0 if running else 300.0))
 	mist = move_toward(mist, 0.0, dt * heat * heat / 14.0)   # the heater clears it only once it has warmed up

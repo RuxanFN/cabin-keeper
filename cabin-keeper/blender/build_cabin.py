@@ -22,6 +22,8 @@ src = open(os.path.join(here, 'build_models.py'), encoding='utf8').read().split(
 ns = {'__file__': os.path.join(here, 'build_models.py')}
 exec(compile(src.replace("ARGS = sys.argv", "ARGS = []\n_ignored = sys.argv"), 'helpers', 'exec'), ns)
 globals().update({k: v for k, v in ns.items() if not k.startswith('__')})
+sys.path.insert(0, here)
+import upgrades   # the remodelled furniture, tree and props
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = ARGS[0] if ARGS else here
 PREVIEW = '--preview' in ARGS
@@ -333,23 +335,6 @@ adopt(dr, parts)
 # ================================================================ furniture
 def furniture(name, build):
     r = item(name); parts = []; build(parts); adopt(r, parts); return r
-def bed(p):
-    for sx in (-1, 1):
-        for sz, top in ((-1, 1.05), (1, .72)):
-            p.append(rod('Post', g(sx * .6, 0, sz * 1.05), g(sx * .6, top, sz * 1.05), .05, M['Wood'], verts=8))
-            p.append(ico('Finial', .06, g(sx * .6, top + .03, sz * 1.05), M['WoodLight'], sub=1))
-        p.append(gsoft('SideRail', sx * .6 - .04, sx * .6 + .04, .18, .34, -1.02, 1.02, M['Wood'], bevel=.012))
-    for sz in (-1, 1): p.append(gsoft('EndRail', -.58, .58, .18, .34, sz * 1.05 - .04, sz * 1.05 + .04, M['Wood'], bevel=.012))
-    p.append(gsoft('HeadRail', -.58, .58, .88, .98, -1.09, -1.01, M['Wood'], bevel=.015))
-    for i in range(6): p.append(rod('Slat', g(-.42 + i * .168, .34, -1.05), g(-.42 + i * .168, .88, -1.05), .02, M['WoodLight'], verts=6))
-    p.append(gsoft('FootRail', -.58, .58, .58, .66, 1.01, 1.09, M['Wood'], bevel=.015))
-    p.append(gsoft('Mattress', -.56, .56, .32, .5, -1.0, 1.0, M['Linen'], bevel=.06, segs=3))
-    qc = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7']
-    for i in range(4):
-        for j in range(5):
-            x0 = -.6 + i * .3; z0 = -.33 + j * .29
-            p.append(gsoft('Patch', x0 + .004, x0 + .296, .49, .57, z0 + .004, z0 + .286, M[qc[(i * 3 + j * 5) % 7]], bevel=.03, segs=2))
-    for s in (-1, 1): p.append(blob('PillowBlob', [{'co': g(s * .22, .58, -.78), 'r': .1, 'size': (2.1, 1.3, .6)}], M['Pillow'], res=.03, ratio=.4))
 TLEG = [(0, .62), (.04, .78), (.08, .7), (.12, .82), (.16, .82), (.2, .66), (.55, .8), (.75, .9), (.8, 1.0), (.84, .8), (.92, .95), (.96, 1.0), (1, 1.0)]
 def turned_g(name, a, b, r, m, prof, seg=10): return turned(name, g(*a), g(*b), [(t, k * r) for t, k in prof], m, seg=seg)
 def table(p):
@@ -462,16 +447,6 @@ def bench(p):
         p.append(gsoft('BenchLeg', sx * .48 - .05, sx * .48 + .05, 0, .42, -.16, .16, M['Wood'], bevel=.012))
     p.append(gsoft('BenchStretch', -.45, .45, .12, .17, -.03, .03, M['Wood'], bevel=.01))
     p.append(gsoft('BenchPad', -.55, .55, .48, .54, -.17, .17, M['Cushion'], bevel=.02, segs=2))
-def stove(p):
-    p.append(rod('Belly', g(0, .14, 0), g(0, .66, 0), .25, M['StoveIron'], verts=14, r2=.22))
-    p.append(cone('Top', .27, .27, .04, g(0, .68, 0), M['StoveIron'], verts=14))
-    p.append(cone('Base', .26, .26, .04, g(0, .13, 0), M['StoveIron'], verts=14))
-    for a in range(3): p.append(rod('SLeg', g(math.cos(a * 2.1) * .18, 0, math.sin(a * 2.1) * .18), g(math.cos(a * 2.1) * .16, .13, math.sin(a * 2.1) * .16), .025, M['StoveIron'], verts=6))
-    p.append(gsoft('Window', -.09, .09, .3, .44, .2, .24, M['StoveGlow'], bevel=.01, segs=1))
-    p.append(gsoft('Grate', -.12, .12, .28, .46, .225, .245, M['StoveIron'], bevel=.004, segs=1))
-    p.append(rod('Pipe', g(0, .7, -.05), g(0, 2.6, -.05), .07, M['StoveIron'], verts=10))
-    p.append(cone('Collar', .11, .11, .04, g(0, 2.58, -.05), M['StoveIron'], verts=10))
-    p.append(ico('Knob', .03, g(.12, .37, .25), M['Brass'], sub=1))
 def rug(p):
     cols = ['RugA', 'RugB', 'RugC', 'RugD', 'RugE', 'RugB']
     # a stitched backing under the braids, so the floor never shows between two rings
@@ -541,22 +516,6 @@ def cauldron(p):
     p.append(bar('CraneBrace', [(.295, .18, 0), (.17, .34, 0), (.07, .5, 0)], .01, I))
     p.append(ico('CraneKnob', .02, g(.295, .565, 0), H, sub=1))
     p.append(bar('Scroll', [(.295, .3, 0)] + [(.23 + .04 * math.cos(a), .38 + .04 * math.sin(a), 0) for a in [k / 10 * 1.6 * math.pi for k in range(11)]], .006, I))
-def kettle(p):
-    """Red enamel kettle with a cream knob, lid rim and spout lip; spout toward +x. Origin = its foot."""
-    E, C, I = M['Enamel'], M['EnamelCream'], M['CastIron']
-    prof = [(0, .092), (.004, .112), (.013, .123), (.045, .13), (.09, .128), (.13, .115), (.158, .093), (.176, .07), (.184, .062), (.188, .058), (.188, .053), (.176, .05)]
-    p.append(lathe('KettleBody', prof, E, seg=20))
-    p.append(torus('Foot', .113, .006, g(0, .006, 0), I, seg=20, ring=4))
-    p.append(lathe('KettleLid', [(.178, .066), (.186, .068), (.194, .063), (.208, .047), (.219, .028), (.223, .015), (.224, .001)], E, seg=20))
-    p.append(lathe('Knob', [(.222, .012), (.226, .02), (.236, .022), (.245, .016), (.248, .002)], C, seg=10))
-    p.append(torus('LidRim', .066, .004, g(0, .184, 0), C, seg=20, ring=4))
-    p.append(turned_g('Spout', (.1, .06, 0), (.215, .2, 0), .03, E, [(0, 1.15), (.25, .85), (.6, .62), (.9, .55), (1, .6)], seg=10))
-    p.append(turned_g('SpoutLip', (.213, .198, 0), (.224, .211, 0), .019, C, [(0, 1), (1, 1)], seg=10))
-    ears(p, .085, .172, I, .014, .005)
-    arc = [(.075, .172, 0), (.1, .172, 0)] + [(.1 * math.cos(a), .172 + .14 * math.sin(a), 0) for a in [k / 12 * math.pi for k in range(1, 12)]] + [(-.1, .172, 0), (-.075, .172, 0)]
-    p.append(bar('KettleBail', arc, .0045, I))
-    p.append(turned_g('Grip', (-.04, .31, 0), (.04, .31, 0), .016, M['WoodDark'],   # dark, so the copper-kettle upgrade (reddish = enamel) leaves it alone
-                       [(0, .7), (.15, 1), (.85, 1), (1, .7)], seg=8))
 def dutchoven(p):
     """Cast-iron camp oven: three legs, lug ears, a flanged lid with a loop handle, the bail folded back. Origin = its feet."""
     I, H = M['CastIron'], M['IronHi']
@@ -595,10 +554,10 @@ def cookies(p):
             for k in range(3): p.append(ico('Chip', .007, g(x + (random.random() - .5) * .05, y + .009, z + (random.random() - .5) * .05), M['Choc'], sub=1))
         else:
             p.append(cone('Icing', .032, .03, .004, g(x, y + .009, z), M['IcingPink' if i == 3 else 'Icing'], verts=10))
-for name, fn in [('Item_bed', bed), ('Item_table', table), ('Item_chair', chair), ('Item_shelf', shelf), ('Item_cot', cot), ('Item_bench', bench),
-                 ('Item_stove', stove), ('Item_rug', rug), ('Item_woodrack', woodrack), ('Item_dutchoven', dutchoven), ('Item_cauldron', cauldron), ('Item_kettle', kettle), ('Item_bakeset', bakeset),
+for name, fn in [('Item_bed', upgrades.bed), ('Item_table', table), ('Item_chair', chair), ('Item_shelf', shelf), ('Item_cot', cot), ('Item_bench', bench),
+                 ('Item_stove', upgrades.stove), ('Item_rug', rug), ('Item_woodrack', woodrack), ('Item_dutchoven', dutchoven), ('Item_cauldron', cauldron), ('Item_kettle', upgrades.kettle), ('Item_bakeset', bakeset),
                  ('Item_tray_raw', tray_raw), ('Item_cookies', cookies)]:
-    furniture(name, fn)
+    fn(item(name)) if name in upgrades.ITEMS else furniture(name, fn)
 
 if PREVIEW:
     sc = bpy.context.scene

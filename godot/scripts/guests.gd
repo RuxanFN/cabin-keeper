@@ -552,7 +552,9 @@ func guest_helps(g: Guest) -> void:
 	for k in g.needs:
 		if k != "food" and g.needs[k].done:
 			met += 1
-	if not (g.liked or met >= 1) or _helped >= 2 or randf() > 0.5 or g.allergic:
+	var o := Cat.opinion(g.data)   # Biscuit is never wrong about people: her favourites lend a hand more often
+	var kind := 0.8 if o >= Cat.FOND else (0.25 if o <= Cat.DOUBT else 0.5)
+	if not (g.liked or met >= 1) or _helped >= 2 or randf() > kind or g.allergic:
 		return
 	_helped += 1
 	var N_: Dictionary = GameState.n

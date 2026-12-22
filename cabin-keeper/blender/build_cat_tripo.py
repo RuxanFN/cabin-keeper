@@ -39,7 +39,6 @@ MODELS = {
         ear_z=.64, eye_r=.04, eye_dz=-.008,
         despike=0,                                   # her coat is clean already; relaxing it dents her face
         faces=9000, tail_mesh=True,
-        shut_r=1.9,                                  # build_cat_rigged: her eyes reach past the dark paint
     ),
     'cat': dict(
         rot=180, height=.58, tail_len=.40,

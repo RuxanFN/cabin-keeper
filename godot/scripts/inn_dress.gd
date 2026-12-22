@@ -40,6 +40,8 @@ const PLACES := [
 	["items:Item_stump", Vector3(0.9, 0, 6.6), 0.0, U, "", true],
 	["props:Prop_loft", Vector3.ZERO, 0.0, U, "loft", true],
 	["decor:Decor_clock", Vector3(-2.3, 2.1, -2.94), 0.0, U, "", false],
+	["decor:Decor_washstand", Vector3(3.74, 0, -1.02), -PI / 2, U * 0.9, "", true],   # between the bed post and the gramophone, under the curtain's hem
+	["decor:Decor_checkIn", Vector3(-2.4, 0.806, 1.98), 0.2, U, "", false],   # the free end of the dining table
 	["decor:Decor_catbed", Vector3(-2.55, 0, -2.5), 1.2, U, "catbed", false],
 	["decor:Decor_spices", Vector3(-3.0, 1.4, -2.94), 0.0, U, "spices", false],
 	["decor:Decor_books", Vector3(-3.955, 0.885, -0.95), PI / 2, U, "nookquiet", false],
@@ -121,11 +123,8 @@ func build(solid: bool) -> void:
 	_windows()
 	_occluders()
 	_curtains()
-	var bed := model.find_child("Item_bed", true, false)
-	if bed:
-		BedQuilt.dress(bed)   # 1.0's draped quilt and puffed pillows (port PR 23)
 	var cot := model.find_child("Item_cot", true, false)
-	if cot:   # 1.0 dressCabin: the cot's blob pillow swapped for the same puffed pillow as the bed's
+	if cot:   # 1.0 dressCabin: the cot's blob pillow swapped for a puffed one
 		BedQuilt.swap_pillows(cot, "Pillow", [[Vector3(0, 0.47, -0.75), 0.0, Vector3(0.5, 0.14, 0.3)]])
 	var loft := model.find_child("Prop_loft", true, false)
 	if loft:   # 2.0: the loft's pillow too, so every pillow in the cabin is the one shape

@@ -98,8 +98,17 @@ func _run(gs: Guests) -> String:
 	S.advance_arcs()
 	if int(G_.arcs.dot.stage) != 3 or not G_.arcs.dot.paid or not G_.keepsakes.any(func(k): return k.kind == "globe"):
 		return "Dot's last visit: stage %s, paid %s, keepsakes %s" % [G_.arcs.dot.stage, G_.arcs.dot.get("paid"), G_.keepsakes]
-	if S.props._keep.get_child_count() != 1:
+	if S.props._keep.get_child_count() != 3:   # the globe, and Biscuit's mouse with its Usable
 		return "the globe is not on the mantel"
+	var mice := get_tree().get_nodes_in_group("mantel_mouse")
+	if mice.size() != 1 or not mice[0].visible:
+		return "Biscuit's mouse is not on the mantel (%d)" % mice.size()
+	S.props._toss_mouse()
+	if mice[0].visible or S.props._toy().st != "fly":
+		return "E on the mantel did not toss the mouse"
+	S.props._toy().home()
+	if not mice[0].visible:
+		return "the mouse did not come back to the mantel"
 	gs.clear_guests()
 	# an oddball: Old Pell's staff keeps the fire burning slowly
 	var pell: Dictionary = {}

@@ -22,6 +22,13 @@ const SHOTS := [
 	["cat_kittens.png", Vector3(-.2, 0, -1.25), "sleep", "kittens", Vector3(.9, 1.0, 1.4), Vector3(0, .05, 0)],
 	["cat_petted.png", Vector3(.6, 0, .5), "sit", "pet", Vector3(.9, .5, .7), Vector3(0, .25, 0)],
 	["cat_meter.png", Vector3(.6, 0, .5), "sit", "meter", Vector3(.9, .5, .7), Vector3(0, .25, 0)],
+	["cat_bat.png", Vector3(.6, 0, .5), "crouch", "bat", Vector3(.7, .35, .65), Vector3(.12, .12, -.05)],
+	["cat_bat_far.png", Vector3(.6, 0, .5), "crouch", "bat", Vector3(-.1, .4, -.95), Vector3(.12, .12, -.05)],
+	["cat_fetch.png", Vector3(.6, 0, .5), "stand", "fetch", Vector3(.8, .35, .3), Vector3(.2, .28, -.1)],
+	["cat_scared.png", Vector3(.6, 0, .5), "crouch", "startle", Vector3(.9, .45, .7), Vector3(0, .15, 0)],
+	["cat_nook.png", Vector3.INF, "loaf", "", Vector3(.35, 1.9, -.35), Vector3(0, .1, 0)],
+	["cat_lick.png", Vector3(.6, 0, .5), "sit", "lick", Vector3(.75, .35, .65), Vector3(.25, .15, -.15)],
+	["cat_mantel.png", Vector3(-.5, 0, -1.3), "sit", "mantel", Vector3(-.4, 1.9, -.3), Vector3(-.45, 1.65, -1.1)],
 	["cat_carried.png", Vector3(.6, 0, .5), "loaf", "carry", Vector3.ZERO, Vector3.ZERO],
 ]
 
@@ -33,6 +40,9 @@ func _ready() -> void:
 	cam.near = .03
 	get_tree().root.add_child.call_deferred(cam)
 	await get_tree().create_timer(4.0).timeout
+	var lamp := OmniLight3D.new()   # for the poses whose detail the firelight hides
+	lamp.omni_range = 4.0
+	cat.get_parent().add_child(lamp)
 	var inn: Node3D = cat.get_parent()
 	for s in SHOTS:
 		cat.carried = false
@@ -43,7 +53,7 @@ func _ready() -> void:
 		cat.following = false
 		cat.timer = 999.0
 		cat.dyn = {}
-		cat.position = s[1]
+		cat.position = s[1] if s[1] != Vector3.INF else cat.nook()
 		cat.face = 1.2 if s[3] == "catbed" else .6   # in her basket she faces its opening, as in play (Cat.spots)
 		cat.rotation.y = cat.face
 		cat.spot = "catbed" if s[3] == "catbed" else "floor"
@@ -54,6 +64,32 @@ func _ready() -> void:
 		if s[3] == "groom" or s[3] == "stalk":
 			cat.do_act(s[3], 30.0)
 			cat.act_t = 1.0 if s[3] == "groom" else 0.2
+		var ahead: Vector3 = cat.position + Vector3(cos(cat.face), 0, -sin(cat.face))
+		lamp.visible = s[3] in ["bat", "fetch", "startle", "lick"] or s[1] == Vector3.INF
+		lamp.position = cat.position + s[4] + Vector3(0, .6, 0)
+		for layer in get_tree().root.find_children("*", "CanvasLayer", true, false):
+			if lamp.visible:
+				layer.visible = false
+		cat.toy.home()
+		if s[3] in ["bat", "startle", "lick"]:
+			cat.do_act(s[3], 30.0)
+		if s[3] == "startle":
+			cat.mood = "scared"
+			cat.mood_t = 30.0
+		if s[3] == "bat":
+			cat.toy.drop(cat.position.lerp(ahead, .34))
+			cat.look_to = cat.toy.at
+			cat.look_t = 30.0
+		if s[3] == "fetch":
+			cat.toy.st = "mouth"
+			cat.dyn = {"fetch": true}
+		cat.toy._show()
+		if s[3] == "lick":
+			cat._lick = cat.kittens.list[0]
+			cat._lick.o.position = cat.position.lerp(ahead, .44)
+			cat.look_to = cat._lick.o.position + Vector3(0, .12, 0)
+			cat.look_t = 30.0
+			cat._lick.goal = null
 		if s[3] == "pet":
 			cat.pet_t = 3.0
 			cat.mood = "happy"

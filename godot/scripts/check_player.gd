@@ -191,18 +191,24 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	GameState.settings["bob"] = 1.0
 	GameState.settings["music"] = 0.55
 	GameState.save_settings()
-	# the HUD (port: HUD parity): the bars follow n.fire / cabin / body, and H hides everything but the prompt
-	var bars: HudBars = hud._foot[0]   # the keeper's meters (hud.gd also has the car's, HudBars.new(true))
-	var keep := [GameState.n.get("fire"), GameState.n.get("cabin"), GameState.n.get("body")]
+	# the HUD (port: HUD parity): the bars follow n.fire / cabin (the keeper's own warmth has none), and H hides everything but the prompt
+	var bars: HudBars = hud._foot[0]   # the keeper's meters
+	var keep := [GameState.n.get("fire"), GameState.n.get("cabin")]
 	GameState.n["fire"] = 15.0
 	GameState.n["cabin"] = 99.0
-	GameState.n["body"] = 50.0
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var fire_row: Dictionary = bars._rows.fire
-	var body_row: Dictionary = bars._rows.body
-	if fire_row.word.text != "Out" or fire_row.color != HudBars.FROST or not bars._rows.cabin.word.text.begins_with("Toasty") or body_row.word.text != "Cold" or body_row.color == HudBars.FROST:
-		return "HUD bars did not follow n.fire/cabin/body (%s, %s, %s)" % [fire_row.word.text, bars._rows.cabin.word.text, body_row.word.text]
+	if fire_row.word.text != "Out" or fire_row.color != HudBars.FROST or not bars._rows.cabin.word.text.begins_with("Toasty") or bars._rows.has("body"):
+		return "HUD bars did not follow n.fire/cabin (%s, %s)" % [fire_row.word.text, bars._rows.cabin.word.text]
+	for i in 5:   # every state of both meters, effects and all
+		GameState.n["fire"] = i * 20.0 + 10.0
+		GameState.n["cabin"] = i * 20.0 + 10.0
+		await get_tree().process_frame
+		await get_tree().process_frame
+		for r in HudBars.ROWS:
+			if not String(bars._rows[r[0]].word.text).begins_with(r[3][i]) or bars._rows[r[0]].state != i:
+				return "HUD meter %s at %d%% reads '%s', state %d" % [r[0], i * 20 + 10, bars._rows[r[0]].word.text, bars._rows[r[0]].state]
 	hud.toggle_ui(true)
 	hud._process(1.0)   # the fade, without letting the night run on
 	if hud._parts.modulate.a > 0.01:
@@ -213,7 +219,6 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		return hud_err
 	GameState.n["fire"] = keep[0]
 	GameState.n["cabin"] = keep[1]
-	GameState.n["body"] = keep[2]
 	queue_free()
 	return ""
 
@@ -281,12 +286,10 @@ func _check_pixel_hud(hud: Node) -> String:
 
 
 static func list_hud_pictures() -> Array:
-	var a := ["moon", "mouse", "heart", "heart_big", "flame", "house", "coin", "fuel", "gauge", "cat", "note", "hud_tile", "hud_tile_lit", "it_hand"]
+	var a := ["moon", "mouse", "heart", "flame", "house", "coin", "fuel", "gauge", "cat", "note", "hud_tile", "hud_tile_lit", "it_hand"]
 	a.append_array(HudHotbar.ICON.values())
 	a.append_array(HudHotbar.DISH.values())
 	a.append_array(HudGuestCard.ICON.values())
 	for w in ["snow", "light", "blizzard", "clear", "coldsnap", "drift", "fog", "late", "solstice"]:
 		a.append("w_" + w)
-	for w in ["fireout", "hz_firelow", "hz_drift", "hz_knock", "hz_door", "hz_pot", "shovel"]:
-		a.append(w)
 	return a
