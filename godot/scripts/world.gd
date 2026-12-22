@@ -546,6 +546,10 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if gas != "":
 				_fail(gas)
 				return
+			var sp := CheckShopProps.run(town)   # the stores' clay props: there, one draw each, off the walkable ground
+			if sp != "":
+				_fail(sp)
+				return
 			var tl: String = town.get_node("Life").check()   # town_life.gd: places on the navmesh, opening hours
 			if tl != "":
 				_fail(tl)
