@@ -111,7 +111,7 @@ void fragment() {
 	float rd = rockD(w);
 	col *= mix(0.55, 1.0, smoothstep(0.0, 0.14, rd));
 	col = mix(col, vec3(0.09, 0.11, 0.13), (1.0 - smoothstep(0.0, 0.025, abs(rd - 0.01))) * 0.5);
-	float fk = ck_fog.a * -VERTEX.z;
+	float fk = ck_fog.a * max(-VERTEX.z - 320.0, 0.0);   // clear up close, like fog.gdshader: a foggy night greyed the water out
 	ALBEDO = mix(col, ck_fog.rgb, 1.0 - exp(-fk * fk));
 	ALPHA = mix(0.86, 1.0, max(F, lip));
 }

@@ -144,7 +144,7 @@ func _build_ice() -> void:
 		var o1 := edge(a1, 1.02)
 		var i0 := edge(a0, ka)
 		var i1 := edge(a1, kb)
-		for p in [o0, i0, i1, o0, i1, o1]:
+		for p in [o0, i1, i0, o0, o1, i1]:   # facing up: the other way round Godot lit it from below, a dark band round the shore
 			sh.add_vertex(Vector3(p.x, 0.032, p.y))
 	var sm := StandardMaterial3D.new()
 	sm.albedo_color = Color("C8DAE6")
@@ -167,12 +167,12 @@ func _build_water() -> void:
 	water_mat.set_shader_parameter("uPosts", Vector4(DOCK_X - 0.5, DOCK0 - 1.75, DOCK_X + 0.5, DOCK0 - 1.75))
 	water_mat.set_shader_parameter("uRings", _ring_data)
 	# the vertices carry the cabin coordinates the shader reads, so the disc is shifted into place in its mesh
-	water = _mesh(_shifted(disc(HOLE_R * 1.04, 48), Vector3(HOLE.x, -0.015, HOLE.y)), water_mat, Vector3.ZERO)
+	water = _mesh(_shifted(disc(HOLE_R * 1.09, 48), Vector3(HOLE.x, -0.015, HOLE.y)), water_mat, Vector3.ZERO)
 	water.name = "Water"
 	var bed := StandardMaterial3D.new()   # the deep water under the hole: black, so lit snow never shows through
 	bed.albedo_color = Color("01050B")
 	bed.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mesh(disc(HOLE_R * 1.1, 32), bed, Vector3(HOLE.x, -0.024, HOLE.y))
+	_mesh(disc(HOLE_R * 1.12, 48), bed, Vector3(HOLE.x, -0.024, HOLE.y))
 	for i in 3:   # fish shadows turning slowly beneath
 		var sm := StandardMaterial3D.new()
 		sm.albedo_color = Color(0.02, 0.07, 0.1, 0.55)
