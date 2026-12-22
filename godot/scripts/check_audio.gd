@@ -42,8 +42,33 @@ func run(host: Node, _player: Node3D) -> String:
 	Sfx.step(Vector3(0, 0, 1.0))
 	if not Sfx.played.has("step_in") and not Sfx.played.has("step_out") and not Sfx.played.has("step_boards"):
 		return "audio: a step made no sound call"
-	if int(Sfx.index.get("step_out", 0)) < 5 or int(Sfx.index.get("step_deep", 0)) < 5:   # the recorded snow (bake_snow_steps.py)
+	if int(Sfx.index.get("step_out", 0)) < 5 or int(Sfx.index.get("step_deep", 0)) < 5:   # the recorded snow (bake_walk_steps.py)
 		return "audio: snow steps not baked: %s / %s" % [Sfx.index.get("step_out"), Sfx.index.get("step_deep")]
+	for kind in ["step_out", "step_deep", "step_in", "step_boards", "step_dock", "step_road", "step_walk"]:   # in sync: each clip hits as the boot lands
+		for i in int(Sfx.index.get(kind, 0)):
+			var pcm: PackedByteArray = FileAccess.get_file_as_bytes(Sfx.BAKED + "%s_%d.wav" % [kind, i]).slice(44)   # the bake itself: the import is compressed
+			var top := 0
+			var early := 0
+			for k in range(0, pcm.size() - 1, 2):
+				var a := absi(pcm.decode_s16(k))
+				top = maxi(top, a)
+				if k < 32 * 2 * 60:   # the first 60 ms at 32 kHz
+					early = maxi(early, a)
+			if early < top * 0.5:
+				return "audio: %s_%d starts late, so it lags the boot" % [kind, i]
+	var ps := Sfx._inn().get_node_or_null("PorchSnow") as PorchSnow if Sfx._inn() else null
+	if ps:   # the porch: boards where it is swept, snow where it lies
+		var at := ps.to_global(Vector3(0, 0, 4.2))
+		var c = ps.cell_at(0.0, 4.2)
+		if c == null:
+			return "audio: no porch snow cell at the door"
+		var lv: PackedFloat32Array = c.lv.duplicate()
+		for want in [[0.0, "step_boards"], [0.2, "step_out"], [0.8, "step_deep"]]:
+			c.lv.fill(want[0])
+			var got := Sfx._porch_kind(ps, at)
+			if got != want[1]:
+				return "audio: a step on the porch under %.1f of snow sounded %s, not %s" % [want[0], got, want[1]]
+		c.lv = lv
 	for i in 20:
 		var was = Sfx._last_pick.get("step_out", -1)
 		Sfx.play("step_out", null, 0.0)

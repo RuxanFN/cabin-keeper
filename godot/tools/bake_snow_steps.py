@@ -1,3 +1,4 @@
+# NOT USED since 2026-12-21: bake_walk_steps.py makes every footstep now. Running this puts the old ones back.
 # Bakes the keeper's snow footsteps from real recordings: Kenney "Impact Sounds" (CC0, kenney.nl), footstep_snow_000..004,
 # kept in godot/assets/sfx/source/ as kenney_footstep_snow_00N.ogg. Writes mono 16-bit 32 kHz like the other baked steps:
 #   step_out_0..4: each recording as it is, trimmed and levelled to the other outdoor steps (peak ~.07)
