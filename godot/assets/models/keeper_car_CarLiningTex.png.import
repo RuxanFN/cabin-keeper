@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmnyrvdcfh5pi"
-path="res://.godot/imported/keeper_car_CarLiningTex.png-c277ebe4a4f8f1da0074f8ff2f79ea0b.ctex"
+path.bptc="res://.godot/imported/keeper_car_CarLiningTex.png-c277ebe4a4f8f1da0074f8ff2f79ea0b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "87b9432e878d9119fceac3b120250556"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/keeper_car_CarLiningTex.png"
-dest_files=["res://.godot/imported/keeper_car_CarLiningTex.png-c277ebe4a4f8f1da0074f8ff2f79ea0b.ctex"]
+dest_files=["res://.godot/imported/keeper_car_CarLiningTex.png-c277ebe4a4f8f1da0074f8ff2f79ea0b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

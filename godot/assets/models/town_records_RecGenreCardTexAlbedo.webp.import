@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://coi6xu6r4221k"
-path="res://.godot/imported/town_records_RecGenreCardTexAlbedo.webp-17fd63ac825792d24b05df59bf7fbc72.ctex"
+path.bptc="res://.godot/imported/town_records_RecGenreCardTexAlbedo.webp-17fd63ac825792d24b05df59bf7fbc72.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ba0cd4765029d49d68ff4136801b3af0"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_records_RecGenreCardTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_records_RecGenreCardTexAlbedo.webp-17fd63ac825792d24b05df59bf7fbc72.ctex"]
+dest_files=["res://.godot/imported/town_records_RecGenreCardTexAlbedo.webp-17fd63ac825792d24b05df59bf7fbc72.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

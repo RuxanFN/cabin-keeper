@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bof8jrcmn3qx6"
-path="res://.godot/imported/town_records_RecCoverC0392BTexAlbedo.webp-2e7e42d8e5b1fb479ba867489281fce5.ctex"
+path.bptc="res://.godot/imported/town_records_RecCoverC0392BTexAlbedo.webp-2e7e42d8e5b1fb479ba867489281fce5.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fcf24d9eb507a7f2ef7c9c923bd3522e"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_records_RecCoverC0392BTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_records_RecCoverC0392BTexAlbedo.webp-2e7e42d8e5b1fb479ba867489281fce5.ctex"]
+dest_files=["res://.godot/imported/town_records_RecCoverC0392BTexAlbedo.webp-2e7e42d8e5b1fb479ba867489281fce5.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dy05lbc0f0gx2"
-path="res://.godot/imported/town_library_LibColumnTexRough.webp-56e4c88c91271d88dbab8fa11244167b.ctex"
+path.bptc="res://.godot/imported/town_library_LibColumnTexRough.webp-56e4c88c91271d88dbab8fa11244167b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9a86cb954e7d1b13b1f71255c7a03e77"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_library_LibColumnTexRough.webp"
-dest_files=["res://.godot/imported/town_library_LibColumnTexRough.webp-56e4c88c91271d88dbab8fa11244167b.ctex"]
+dest_files=["res://.godot/imported/town_library_LibColumnTexRough.webp-56e4c88c91271d88dbab8fa11244167b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

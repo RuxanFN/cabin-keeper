@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwhq6vq14qay1"
-path="res://.godot/imported/town_icecream_IceWhiteTopTexAlbedo.webp-0f383730f3759ca9f2e65cbd67161362.ctex"
+path.bptc="res://.godot/imported/town_icecream_IceWhiteTopTexAlbedo.webp-0f383730f3759ca9f2e65cbd67161362.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "96fbe6f9113d7cd07204b673ed65627f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_icecream_IceWhiteTopTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_icecream_IceWhiteTopTexAlbedo.webp-0f383730f3759ca9f2e65cbd67161362.ctex"]
+dest_files=["res://.godot/imported/town_icecream_IceWhiteTopTexAlbedo.webp-0f383730f3759ca9f2e65cbd67161362.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

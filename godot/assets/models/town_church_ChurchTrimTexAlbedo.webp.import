@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dibn0ms6ouajt"
-path="res://.godot/imported/town_church_ChurchTrimTexAlbedo.webp-5b44fa7b2b3f3873b2c1725165c1627f.ctex"
+path.bptc="res://.godot/imported/town_church_ChurchTrimTexAlbedo.webp-5b44fa7b2b3f3873b2c1725165c1627f.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2ffba0ffc377d745aad326c4c5c967c1"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_church_ChurchTrimTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_church_ChurchTrimTexAlbedo.webp-5b44fa7b2b3f3873b2c1725165c1627f.ctex"]
+dest_files=["res://.godot/imported/town_church_ChurchTrimTexAlbedo.webp-5b44fa7b2b3f3873b2c1725165c1627f.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

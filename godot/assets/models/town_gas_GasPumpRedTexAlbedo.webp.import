@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgby83usudge8"
-path="res://.godot/imported/town_gas_GasPumpRedTexAlbedo.webp-05c608dcf0e3817bd35ef93dbc2fe6a5.ctex"
+path.bptc="res://.godot/imported/town_gas_GasPumpRedTexAlbedo.webp-05c608dcf0e3817bd35ef93dbc2fe6a5.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fae4c13b8cc7933197639017c8ffc042"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_gas_GasPumpRedTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_gas_GasPumpRedTexAlbedo.webp-05c608dcf0e3817bd35ef93dbc2fe6a5.ctex"]
+dest_files=["res://.godot/imported/town_gas_GasPumpRedTexAlbedo.webp-05c608dcf0e3817bd35ef93dbc2fe6a5.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

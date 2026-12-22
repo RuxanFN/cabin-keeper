@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqjsahb7ti7js"
-path="res://.godot/imported/town_arcade_ArcPurpleTexRough.webp-797ab78b8b87bbb27df930861daf89cd.ctex"
+path.bptc="res://.godot/imported/town_arcade_ArcPurpleTexRough.webp-797ab78b8b87bbb27df930861daf89cd.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d2dc47464323fc672fba5496a20a893c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_arcade_ArcPurpleTexRough.webp"
-dest_files=["res://.godot/imported/town_arcade_ArcPurpleTexRough.webp-797ab78b8b87bbb27df930861daf89cd.ctex"]
+dest_files=["res://.godot/imported/town_arcade_ArcPurpleTexRough.webp-797ab78b8b87bbb27df930861daf89cd.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

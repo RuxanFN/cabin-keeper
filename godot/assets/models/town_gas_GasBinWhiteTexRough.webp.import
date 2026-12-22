@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bunkopdcyytrh"
-path="res://.godot/imported/town_gas_GasBinWhiteTexRough.webp-50c3976eca972ef666b22bf42edc2994.ctex"
+path.bptc="res://.godot/imported/town_gas_GasBinWhiteTexRough.webp-50c3976eca972ef666b22bf42edc2994.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1a8b9a69ff367c46f0cced8aeac85d8f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_gas_GasBinWhiteTexRough.webp"
-dest_files=["res://.godot/imported/town_gas_GasBinWhiteTexRough.webp-50c3976eca972ef666b22bf42edc2994.ctex"]
+dest_files=["res://.godot/imported/town_gas_GasBinWhiteTexRough.webp-50c3976eca972ef666b22bf42edc2994.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

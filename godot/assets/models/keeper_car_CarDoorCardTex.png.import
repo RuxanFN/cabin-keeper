@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d17ku8c15m1cl"
-path="res://.godot/imported/keeper_car_CarDoorCardTex.png-93fd1bddbbc5338f37546a2b2ca03c14.ctex"
+path.bptc="res://.godot/imported/keeper_car_CarDoorCardTex.png-93fd1bddbbc5338f37546a2b2ca03c14.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "57a5c6f1cef5069e6ef1b6011aea7a23"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/keeper_car_CarDoorCardTex.png"
-dest_files=["res://.godot/imported/keeper_car_CarDoorCardTex.png-93fd1bddbbc5338f37546a2b2ca03c14.ctex"]
+dest_files=["res://.godot/imported/keeper_car_CarDoorCardTex.png-93fd1bddbbc5338f37546a2b2ca03c14.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
