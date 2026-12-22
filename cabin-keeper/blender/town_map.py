@@ -199,8 +199,8 @@ def bridge_sd(px, pz, X, half_len, half_w):   # the box round a bridge (crossing
     _, P_, T_ = X; dx, dz = np.asarray(px) - P_[0], np.asarray(pz) - P_[1]
     u, w = dx * T_[0] + dz * T_[1], -dx * T_[1] + dz * T_[0]
     return rect_sd(u, w, -half_len, half_len, -half_w, half_w)
-def no_kerb(px, pz):   # > 0 where a kerb may stand: not on a paved round or square
-    return paved_sd(px, pz) + .05
+def no_kerb(px, pz):   # > 0 where a kerb may stand: not on a paved round or square, nor through the straight covered bridge (the lane bends in it)
+    return np.minimum(paved_sd(px, pz) + .05, bridge_sd(px, pz, MAPLE_X, CB_L - .1, 6.0))
 def walk_ok(px, pz):   # > 0 where a town walk may run (the lamps stand on them): off the street, bridges, square, the cul-de-sac's island, the lake shore
     return np.minimum.reduce([np.maximum(np.asarray(px, float) - 20.2, np.abs(np.asarray(pz, float)) - (st_ke(px) + 2.7)), bridge_sd(px, pz, MAIN_X, SB_L, 6.0),
                               bridge_sd(px, pz, MAPLE_X, CB_L, 6.0), paved_sd(px, pz) - .25, off_shore(px, pz)])
@@ -362,19 +362,32 @@ def paved(name, outline, rim):
     return n
 n = paved('Square', rrect(*PLAZA, n=12), False) + sum(paved('Round' + k, circle(cx, cz, r, 60), True) for k, (cx, cz, r) in DISCS.items())
 print('TOWN_FLAGS', n, 'too small to lay')
+def lathe_(name, prof, m, seg=24, at=(0, 0, 0), flutes=0, fdepth=0.0, rot0=0.0):
+    """A turned piece: `prof` (r, z[, fluted]) from the bottom up, revolved round z at `at`; points marked fluted get
+    `flutes` shallow channels `fdepth` deep. Capped top and bottom where r > 0."""
+    v, f = [], []; n = len(prof)
+    for (r, z, *fl) in prof:
+        for k in range(seg):
+            a = rot0 + k * TAU_ / seg
+            rr = r * (1 - fdepth * (.5 - .5 * math.cos(flutes * a))) if (flutes and fl and fl[0]) else r
+            v.append((at[0] + rr * math.cos(a), at[1] + rr * math.sin(a), at[2] + z))
+    for i in range(n - 1):
+        for k in range(seg):
+            a, b = i * seg + k, i * seg + (k + 1) % seg
+            f.append((a, b, b + seg, a + seg))
+    if prof[0][0] > 1e-4:
+        v.append((at[0], at[1], at[2] + prof[0][1])); c = len(v) - 1
+        for k in range(seg): f.append((c, (k + 1) % seg, k))
+    if prof[-1][0] > 1e-4:
+        v.append((at[0], at[1], at[2] + prof[-1][1])); c = len(v) - 1; o = (n - 1) * seg
+        for k in range(seg): f.append((c, o + k, o + (k + 1) % seg))
+    ob = poly(name, v, f, m)
+    for p_ in ob.data.polygons: p_.use_smooth = True
+    return ob
 # the cul-de-sac's island: a round dry-stone planter inside its kerb, heaped with snow, the old giant maple growing out of it
 # (layout maples: Maple_grand). The old flat snow cone ran out over the kerb (Christian 2026-12-12)
 IR_ = LOOP_R - LOOP.half - .22   # just inside the kerb's back
-isl = Mesher(); ir_ = _r.Random(77)
-for row, (z0, h_) in enumerate(((.0, .2), (.2, .18), (.38, .16))):
-    nb = 14; off = (row % 2) * .5
-    for k in range(nb):
-        a0, a1 = (k + off) / nb * TAU_, (k + off + .94) / nb * TAU_; am = (a0 + a1) / 2; rr_ = IR_ - .13 - row * .03
-        isl.box((LOOP_C[0] + rr_ * math.cos(am), -(LOOP_C[1] + rr_ * math.sin(am)), z0 + h_ / 2 + ir_.uniform(-.01, .01)),
-                (2 * rr_ * math.sin((a1 - a0) / 2), .26, h_ - .015), rot=(0, 0, -am + math.pi / 2))
-isl.out('LoopPlanter', STONE, gr)
-put(torus('LoopPlanterCap', IR_ - .14, .09, BL(*LOOP_C, .58), STONE2, seg=28, ring=6), gr)   # a rim of capstones, the snow heaped inside it
-put(ico('LoopIslandSnow', IR_ - .2, BL(*LOOP_C, .48), SNOW, scale=(1, 1, .3), sub=3), gr)   # a dome heaped inside the rim
+put(lathe_('LoopPlanter-colonly', [(IR_ - .13, -.05), (IR_ - .13, .62)], STONE, seg=28, at=BL(*LOOP_C, 0)), gr)   # the planter you see is clay (build_square.py waterside)
 
 # ---------------------------------------------------------------- water: the river, the falls, the pool, the lake
 WATER = mat('Water', 0x2E4A5A, .08); FALLW = mat('FallsWater', 0xDDEBF2, .2); ICE = mat('Ice', 0xCFE3EE, .25)
@@ -497,6 +510,14 @@ def prism(name, us, y0, y1, zb, zt, m, parent):
     n = len(us) - 1; f += [(0, 3, 2, 1), (n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3)]
     return put(poly(name, v, f, m), parent)
 def road_yaw(T): return math.atan2(-T[1], T[0])   # Blender rotation that turns local +X along the Godot direction T
+LAYOUT = {'buildings': [], 'place': {}, 'lamps': [], 'trees': [], 'walls': [], 'props': {}}
+def prop(name, gx, gz, yaw=0.0, h=0.0):   # where build_square.py stands a clay thing: Blender's x, y, z and degrees
+    LAYOUT['props'].setdefault(name, []).append([round(float(v), 4) for v in (gx, -gz, h, math.degrees(yaw))])
+prop('LoopPlanter', *LOOP_C); prop('loop_r', IR_ - .13, 0)
+def solids(g, name, boxes_):   # what you bump into where all you see is clay: [centre, size, rotation]
+    M = Mesher()
+    for b in boxes_: M.box(*b)
+    M.out(name + '-colonly', STONE, g)
 BRIDGE_STONE = mat('BridgeStone', 0x9A948C, .9)
 
 # the stone bridge on Main Street: a low arch, the road humped over it, walkways and parapets with snow on the caps
@@ -506,28 +527,10 @@ arch = lambda u: -1.15 + 1.35 * math.sqrt(max(0.0, 1 - (u / 5.0) ** 2))
 US = np.linspace(-SB_L, SB_L, 57)
 deck_b = lambda u: arch(u) if abs(u) < 5.0 else -1.3
 prism('BridgeDeck', US, -5.15, 5.15, deck_b, lambda u: hump(u) - .04, BRIDGE_STONE, g)   # under the asphalt
-for sy in (-1, 1):
-    y0, y1 = sorted((sy * 4.7, sy * 5.15))
-    prism('BridgeParapet', US, y0, y1, lambda u: hump(u) - .05, lambda u: hump(u) + 1.05, BRIDGE_STONE, g)
-    y0, y1 = sorted((sy * 4.62, sy * 5.25))
-    prism('BridgeCap', US, y0, y1, lambda u: hump(u) + 1.05, lambda u: hump(u) + 1.15, STONE2, g)
-    y0, y1 = sorted((sy * 4.7, sy * 5.17))
-    prism('BridgeCapSnow', US[2:-2], y0, y1, lambda u: hump(u) + 1.15, lambda u: hump(u) + 1.24, SNOW, g)
-    M = Mesher()   # the arch ring's voussoirs, proud of the face
-    for k in range(17):
-        a = math.pi * (k + .5) / 17; u = -5.0 * math.cos(a); zz = -1.15 + 1.35 * math.sin(a)
-        M.box((u, sy * 5.2, zz + .14 * math.sin(a)), (.34, .12, .3), rot=(0, -(math.pi / 2 - a) * (1 if u < 0 else 1), 0))
-    stones(M, -SB_L, SB_L, sy * 5.18, hump(SB_L) + .15, hump(SB_L) + .95, d=.05, rows=3, seed=60 + sy)
-    M.out('BridgeStones', STONE, g)
-    for u in (-SB_L - .25, SB_L + .25):   # end piers where the bridge meets the town's walks: they cover the step from its narrow walk to theirs
-        put(box('BridgePier', (.8, 1.4, 1.75), (u, sy * 5.3, .45), STONE2, bevel=.03), g)
-        put(box('BridgePierCap', (.95, 1.55, .12), (u, sy * 5.3, 1.38), STONE, bevel=.02), g)
-        put(blob('BridgePierSnow', [{'co': (u, sy * 5.3, 1.44), 'r': .12, 'size': (2.6, 4.2, .5)}], SNOW, res=.03, ratio=.5), g)
-    for u in (-SB_L + .3, SB_L - .3):   # lantern posts at the four corners
-        L_ = Mesher(); L_.box((u, sy * 4.92, hump(u) + 1.55), (.3, .3, .7)); L_.box((u, sy * 4.92, hump(u) + 1.93), (.38, .38, .06))
-        L_.out('BridgePost', STONE2, g)
-        put(box('BridgeLamp', (.2, .2, .3), (u, sy * 4.92, hump(u) + 2.12), LANTERN), g)
-        put(box('BridgeLampCap', (.3, .3, .06), (u, sy * 4.92, hump(u) + 2.3), IRONK), g)
+for sy in (-1, 1):   # the parapets, piers and lanterns you see are clay (build_square.py waterside)
+    y0, y1 = sorted((sy * 4.62, sy * 5.25)); prism('BridgeParapet-colonly', US, y0, y1, lambda u: hump(u) - .05, lambda u: hump(u) + 1.18, BRIDGE_STONE, g)
+solids(g, 'BridgePiers', [((a * (SB_L + .25), sy * 5.3, .45), (.8, 1.4, 1.95)) for a in (-1, 1) for sy in (-1, 1)] + [((a * (SB_L - .3), sy * 4.92, hump(SB_L - .3) + 1.75), (.36, .36, 1.1)) for a in (-1, 1) for sy in (-1, 1)])
+prop('StoneBridge', P_[0], P_[1], road_yaw(T_))
 place(g, P_[0], P_[1], road_yaw(T_))
 
 # the covered bridge on Maple Lane: barn-red plank walls with window slots, a snowy gable roof, lanterns at each portal
@@ -547,171 +550,46 @@ def metal(name, hexcol, rough=.25, metallic=.85):
     m = mat(name, hexcol, rough); b = m.node_tree.nodes.get('Principled BSDF')
     if b: b.inputs['Metallic'].default_value = metallic
     return m
-def lathe_(name, prof, m, seg=24, at=(0, 0, 0), flutes=0, fdepth=0.0, rot0=0.0):
-    """A turned piece: `prof` (r, z[, fluted]) from the bottom up, revolved round z at `at`; points marked fluted get
-    `flutes` shallow channels `fdepth` deep. Capped top and bottom where r > 0."""
-    v, f = [], []; n = len(prof)
-    for (r, z, *fl) in prof:
-        for k in range(seg):
-            a = rot0 + k * TAU_ / seg
-            rr = r * (1 - fdepth * (.5 - .5 * math.cos(flutes * a))) if (flutes and fl and fl[0]) else r
-            v.append((at[0] + rr * math.cos(a), at[1] + rr * math.sin(a), at[2] + z))
-    for i in range(n - 1):
-        for k in range(seg):
-            a, b = i * seg + k, i * seg + (k + 1) % seg
-            f.append((a, b, b + seg, a + seg))
-    if prof[0][0] > 1e-4:
-        v.append((at[0], at[1], at[2] + prof[0][1])); c = len(v) - 1
-        for k in range(seg): f.append((c, (k + 1) % seg, k))
-    if prof[-1][0] > 1e-4:
-        v.append((at[0], at[1], at[2] + prof[-1][1])); c = len(v) - 1; o = (n - 1) * seg
-        for k in range(seg): f.append((c, o + k, o + (k + 1) % seg))
-    ob = poly(name, v, f, m)
-    for p_ in ob.data.polygons: p_.use_smooth = True
-    return ob
 
 SQ = ((PLAZA[0] + PLAZA[1]) / 2, (PLAZA[2] + PLAZA[3]) / 2)   # (64, -17.5)
-# the bandstand (Christian 2026-12-13: the square in the town hall's quality): an octagon on a stone plinth, turned white
-# posts with fretwork brackets, a balustrade open to its steps, a frieze with bulbs, a bell-curved shingle roof under a
-# little lantern and gilt finial, snow on every ledge. Names keep "Gazebo" (audio.gd's boards, snow_trails' GazeboBase).
-g = frame('Gazebo', gr)
-GW, GT, GB = mat('GazeboWhite', 0xEFE8DA, .7), mat('GazeboRoof', 0x3E5A4C, .85), mat('GazeboBase', 0x8E8A84, .9)
-GOLD_ = metal('HallGold', 0xC9A04A, .3); R8 = 3.0; NB = 8; DZ = .58
-def oct_pt(r, k, z=0.0): a = (k + .5) * TAU_ / NB; return (r * math.cos(a), r * math.sin(a), z)
-put(lathe_('GazeboPlinth', [(3.22, -.2), (3.22, .36), (3.3, .4), (3.3, .5), (3.18, .52)], GB, seg=NB, rot0=TAU_ / 16), g)   # the old gazebo's 3.3 m: town life's 'square' spot stands 4 m north
-put(cone('GazeboDeck', 3.17, 3.17, .06, (0, 0, DZ - .03), mat('CBBoards', 0x7A5234, .85), verts=NB, rot=(0, 0, TAU_ / 16)), g)
-SP = Mesher()   # stone stair on the south side
-for k in range(3): SP.box((0, -3.55 - k * .32, (DZ - k * .18) / 2 - .05), (1.9 + k * .2, .34, DZ - k * .18 + .1))
-SP.out('GazeboStep', STONE, g)
-M, BR_, BL_ = Mesher(), Mesher(), Mesher()
-for k in range(NB):
-    px, py, _ = oct_pt(R8, k)
-    put(lathe_('GazeboPost', [(.11, 0), (.11, .5), (.08, .56), (.075, 2.15), (.1, 2.25), (.1, 2.35), (.075, 2.42), (.075, 2.62)], GW, seg=10, at=(px, py, DZ)), g)
-    M.box((px, py, DZ + .25), (.2, .2, .5))
-    q = oct_pt(R8, k + 1); mx, my = (px + q[0]) / 2, (py + q[1]) / 2; L_ = math.hypot(q[0] - px, q[1] - py); ang = math.atan2(q[1] - py, q[0] - px)
-    M.box((mx, my, DZ + 2.68), (L_ + .2, .14, .3), rot=(0, 0, ang))   # the frieze beam
-    for t in np.linspace(.08, .92, 9):   # a row of spindles under it
-        M.box((px + (q[0] - px) * t, py + (q[1] - py) * t, DZ + 2.42), (.035, .035, .22))
-    M.box((mx, my, DZ + 2.3), (L_ - .2, .06, .05), rot=(0, 0, ang))
-    for s_ in (-1, 1):   # fretwork brackets either side of each post, under the frieze
-        bx, by = px + s_ * .32 * math.cos(ang), py + s_ * .32 * math.sin(ang)
-        BR_.box((bx, by, DZ + 2.32), (.36, .04, .05), rot=(0, s_ * .7, ang))
-    if not (my < -2 and abs(mx) < 1):   # the balustrade, left open to the steps
-        M.box((mx, my, DZ + .95), (L_ - .2, .12, .07), rot=(0, 0, ang)); M.box((mx, my, DZ + .12), (L_ - .2, .1, .06), rot=(0, 0, ang))
-        for t in np.linspace(.12, .88, 8):
-            BL_.box((px + (q[0] - px) * t, py + (q[1] - py) * t, DZ + .53), (.06, .06, .78))
-        put(box('GazeboRailSnow', (L_ - .3, .1, .04), (mx, my, DZ + 1.0), SNOW, rot=(0, 0, ang)), g)
-M.out('GazeboFrame', GW, g); BR_.out('GazeboBrackets', GW, g); BL_.out('GazeboBalusters', GW, g)
-put(cone('GazeboCeiling', 3.2, 3.2, .05, (0, 0, DZ + 2.85), GW, verts=NB, rot=(0, 0, TAU_ / 16)), g)
-roof = [(3.7, 0), (3.55, .12), (3.0, .45), (2.2, .95), (1.3, 1.45), (.6, 1.8), (.38, 1.9)]
-put(lathe_('GazeboRoof', roof, GT, seg=NB, at=(0, 0, DZ + 2.83), rot0=TAU_ / 16), g)
-put(lathe_('GazeboRoofSnow', [(r_ - .05, z_ + .08) for r_, z_ in roof[1:-1]] + [(.45, 1.92)], SNOW, seg=NB, at=(0, 0, DZ + 2.83), rot0=TAU_ / 16), g)
-put(lathe_('GazeboLantern', [(.4, 0), (.4, .08), (.3, .1), (.3, .55), (.42, .6), (.42, .68), (.05, 1.0)], GW, seg=NB, at=(0, 0, DZ + 4.7), rot0=TAU_ / 16), g)
-put(cone('GazeboLanternGlow', .27, .27, .42, (0, 0, DZ + 5.03), LANTERN, verts=NB), g)
-put(ico('GazeboFinialBall', .09, (0, 0, DZ + 5.78), GOLD_, sub=2), g)
-put(cone('GazeboFinial', .025, .004, .55, (0, 0, DZ + 6.1), GOLD_, verts=6), g)
-Bk = {}
-for k in range(NB):
-    a, b = oct_pt(3.12, k), oct_pt(3.12, k + 1)
-    for t in np.linspace(.08, .92, 6):
-        Bk.setdefault(int(t * 50 + k) % 4, Mesher()).box((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, DZ + 2.5 - .1 * math.sin(math.pi * t)), (.05, .05, .07))
-for k, m_ in Bk.items(): m_.out('GazeboBulbs', BULBS[k], g)
-place(g, SQ[0], SQ[1], 0, .15)
+# the bandstand, the pine's planter, the benches, the lamp posts, the stalls: all you see is clay (build_square.py square), on the old
+# ones' measurements; here are their colliders. Names keep "Gazebo" and "Dock" (audio.gd's boards)
+g = frame('Gazebo', gr); DZ, AP8 = .58, 3.0 * math.cos(math.pi / 8)
+put(lathe_('GazeboDeck-colonly', [(3.22, -.2), (3.22, DZ)], STONE, seg=8, rot0=TAU_ / 16), g)
+solids(g, 'GazeboSteps', [((0, -3.55 - k * .32, (DZ - k * .18) / 2 - .05), (1.9 + k * .2, .34, DZ - k * .18 + .1)) for k in range(3)])
+solids(g, 'GazeboPosts', [((3 * math.cos(a), 3 * math.sin(a), DZ + 1.4), (.22, .22, 2.8), (0, 0, a)) for a in ((k + .5) * TAU_ / 8 for k in range(8))]
+       + [((AP8 * math.cos(a), AP8 * math.sin(a), DZ + .5), (.14, 2.1, 1.0), (0, 0, a)) for k in range(8) if k != 6 for a in (k * TAU_ / 8,)]   # the rail, open to its steps
+       + [((-.75, 1.1, DZ + .5), (.35, .35, 1.0)), ((-.03, 1.15, DZ + .16), (.5, .5, .32))])                                                      # the music stand, the drum
+put(cone('GazeboCeiling', 3.2, 3.2, .05, (0, 0, DZ + 2.85), mat('GazeboWhite', 0xEFE8DA, .7), verts=8, rot=(0, 0, TAU_ / 16)), g)   # `Ceiling`: out of the snow
+place(g, SQ[0], SQ[1], 0, .15); prop('Gazebo', *SQ, h=.15)
 TREE_AT = (70.6, -21.6)   # the square's big pine (town.tscn SquareTree), in a dressed stone planter
-g = frame('Planter', gr)
-put(lathe_('PlanterWall', [(1.75, -.1), (1.75, .42), (1.6, .42), (1.6, .2), (0, .2)], STONE, seg=12, rot0=TAU_ / 24), g)
-put(lathe_('PlanterCap', [(1.82, .4), (1.84, .5), (1.52, .5), (1.52, .42)], STONE2, seg=12, rot0=TAU_ / 24), g)
-put(ico('PlanterSnow', 1.5, (0, 0, .4), SNOW, scale=(1, 1, .14), sub=3), g)
-place(g, TREE_AT[0], TREE_AT[1], 0, .15)
-def park_bench(parent, w=1.7):
-    """A park bench: cast-iron scroll ends, five oak slats (seat at .45, as bench()), a two-slat back, snow on the seat."""
-    W = Mesher()
-    for sx in (-1, 1):   # each iron end its own mesh: small meshes collide as hulls, and one hull of both ends would roof the seat
-        I = Mesher(); x_ = sx * (w / 2 - .12)
-        I.box((x_, -.2, .22), (.05, .06, .45), rot=(.12, 0, 0)); I.box((x_, .18, .4), (.05, .06, .82), rot=(-.12, 0, 0))
-        I.box((x_, 0, .42), (.05, .5, .05)); I.box((x_, -.05, .64), (.05, .42, .04)); I.box((x_, -.26, .62), (.05, .05, .1))
-        put(torus('BenchScroll', .07, .018, (x_, -.24, .55), IRONK, rot=(0, math.pi / 2, 0), seg=12, ring=4), parent)
-        I.out('BenchIron', IRONK, parent)
-    for k in range(4): W.box((0, -.16 + k * .11, .45), (w, .09, .035))
-    for k in range(2): W.box((0, .21 + k * .02, .6 + k * .16), (w, .03, .1), rot=(-.18, 0, 0))
-    W.out('Bench', mat('BenchWood', 0x6E4A2E, .8), parent)
-    put(blob('BenchSnow', [{'co': (a * w * .3, -.02, .47), 'r': .09, 'size': (2.6, 1.6, .4)} for a in (-1, 0, 1)], SNOW, res=.02, ratio=.5), parent)
-for k, (bx, bz) in enumerate(((SQ[0] - 6.4, SQ[1]), (SQ[0] + 6.6, SQ[1] + 2.4), (SQ[0] - 2.0, SQ[1] - 5.6))):
-    g = frame('SquareBench', gr); park_bench(g); place(g, bx, bz, yaw_to(SQ[0] - bx, SQ[1] - bz), .15)
-def square_lamp(gx, gz):
-    """A Victorian lamp post: a fluted iron column on a stepped base, a crossarm with scrolls and two lantern globes."""
-    g = frame('SquareLamp', gr)
-    put(lathe_('SquareLampPost', [(.2, 0), (.2, .25), (.15, .32), (.13, .6), (.09, .75, True), (.07, 3.0, True), (.1, 3.08), (.06, 3.15), (.06, 3.4)], IRONK, seg=16, flutes=8, fdepth=.15), g)
-    for sx in (-1, 1):
-        put(box('SquareLampArm', (.5, .04, .04), (sx * .27, 0, 3.32), IRONK), g)
-        put(torus('SquareLampScroll', .1, .015, (sx * .2, 0, 3.2), IRONK, rot=(math.pi / 2, 0, 0), seg=12, ring=4), g)
-        put(lathe_('SquareLampCap', [(.03, 0), (.2, .05), (.16, .12), (.02, .22)], IRONK, seg=12, at=(sx * .52, 0, 3.62)), g)
-        put(ico('SquareLampGlobe', .17, (sx * .52, 0, 3.5), glow('SquareLampGlow', 0xFFD9A0, 2.6, .2), sub=2), g)
-        put(cone('SquareLampHolder', .06, .09, .12, (sx * .52, 0, 3.3), IRONK, verts=10), g)
-        put(ico('SquareLampSnow', .16, (sx * .52, 0, 3.8), SNOW, scale=(1, 1, .3), sub=1), g)
-    put(ico('SquareLampTop', .06, (0, 0, 3.48), GOLD_, sub=1), g)
-    place(g, gx, gz, 0, .15)
+g = frame('Planter', gr); put(lathe_('PlanterWall-colonly', [(1.78, -.1), (1.82, .52)], STONE, seg=12, rot0=TAU_ / 24), g); place(g, *TREE_AT, 0, .15); prop('Planter', *TREE_AT, h=.15)
+def bench_solid(name, gx, gz, yaw, h, w): g = frame(name, gr); solids(g, 'Seat_' + name, [((0, -.02, .23), (w, .46, .46)), ((0, .22, .65), (w, .1, .5))]); place(g, gx, gz, yaw, h); prop(name, gx, gz, yaw, h)
+for bx, bz in ((SQ[0] - 6.4, SQ[1]), (SQ[0] + 6.6, SQ[1] + 2.4), (SQ[0] - 2.0, SQ[1] - 5.6)): bench_solid('SquareBench', bx, bz, yaw_to(SQ[0] - bx, SQ[1] - bz), .15, 1.7)
 for lx, lz in ((PLAZA[0] + 1.6, PLAZA[2] + 1.6), (PLAZA[1] - 1.6, PLAZA[2] + 1.6), (PLAZA[0] + 1.6, PLAZA[3] - 1.6), (PLAZA[1] - 1.6, PLAZA[3] - 1.6)):   # inside the rounded corners
-    square_lamp(lx, lz)
-def stall(label, gx, gz, canvas):
-    """A market stall: a counter, four posts, a striped canvas roof with snow, a sign board and a string of bulbs."""
-    g = frame('Stall_' + label, gr); W_ = mat('StallWood', 0x8A5A36, .8)
-    put(box('StallCounter', (2.6, .7, 1.0), (0, -.1, .5), W_, bevel=.02), g)
-    put(box('StallTop', (2.8, .85, .06), (0, -.1, 1.03), mat('ShopTrim', 0xEFE3C8, .7)), g)
-    M = Mesher()
-    for sx in (-1, 1):
-        for sy in (-.5, 1.0): M.box((sx * 1.3, sy, 1.25), (.1, .1, 2.5))
-    M.out('StallPosts', W_, g)
-    for k in range(8):
-        put(box('StallCanvas', (2.9 / 8 + .01, 2.0, .04), (-1.45 + (k + .5) * 2.9 / 8, .25, 2.6), canvas if k % 2 == 0 else mat('ShopTrim', 0xEFE3C8, .7), rot=(-.25, 0, 0)), g)
-    put(box('StallSnow', (2.85, 1.9, .07), (0, .27, 2.68), SNOW, rot=(-.25, 0, 0)), g)
-    put(box('StallSign', (1.8, .06, .4), (0, -.6, 2.15), W_, bevel=.01), g)
-    empty('SignText_' + label, (0, -.64, 2.15), g)
-    B = Mesher()
-    for t in np.linspace(.05, .95, 9): B.box((-1.4 + 2.8 * t, -.78, 2.35 - .15 * math.sin(math.pi * t)), (.05, .05, .07))
-    B.out('StallBulbs', BULBS[0], g)
-    for k in range(3): put(cone('StallMug', .06, .055, .12, (-.6 + k * .3, -.25, 1.12), mat('MugRed', 0xB8322E, .5), verts=8), g)
-    return g
-for label, gx, canvas in (('cocoa', 58.0, mat('CanvasRed', 0xB0413A, .85)), ('nuts', 70.0, mat('CanvasGreen', 0x4E7A4F, .85))):
-    place(stall(label, gx, PLAZA[3] - 1.6, canvas), gx, PLAZA[3] - 1.6, yaw_to(0, -1), .15)   # backs to the square's south edge, facing in
-# the overlook: a log railing on the drop to the river and a bench facing the falls
-g = frame('Overlook', gr); M = Mesher(); cx, cz, r = DISCS['Overlook']
-for k in range(16):
-    a = math.radians(140 + k * 9); a2 = math.radians(140 + (k + 1) * 9)
-    p = (cx + (r - .3) * math.cos(a), cz + (r - .3) * math.sin(a)); q = (cx + (r - .3) * math.cos(a2), cz + (r - .3) * math.sin(a2))
-    M.box(BL(*p, .65), (.14, .14, 1.0))
-    m_ = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); L_ = math.hypot(q[0] - p[0], q[1] - p[1]); ang = math.atan2(-(q[1] - p[1]), q[0] - p[0])
-    M.box(BL(*m_, 1.05), (L_ + .1, .12, .12), rot=(0, 0, ang)); M.box(BL(*m_, .65), (L_ + .1, .1, .1), rot=(0, 0, ang))
-M.out('OverlookRail', mat('CBTimber', 0x5A3A26, .8), g)
-g2 = frame('OverlookBench', gr); bench(g2, 0, 0, 1.6); place(g2, cx - 1.5, cz - 1.0, yaw_to(FALL_X - cx, -80 - cz), .15)
-# the docks: a plank pier into the lake with a lantern post, a second short one by the boathouse
-def dock(name, gx, gz, length, yaw, w=2.2):
-    g = frame(name, gr); M, P = Mesher(), Mesher()
-    for k in range(int(length / .32)): M.box((0, -.2 - k * .32, .08), (w, .28, .08))
-    for k in range(int(length / 2) + 1):
-        for sx in (-1, 1): P.box((sx * (w / 2 - .1), -.3 - k * 2.0, -.45), (.18, .18, 1.2))
-    M.out('DockPlanks', mat('DockWood', 0x8A6A4E, .85), g); P.out('DockPosts', mat('CBTimber', 0x5A3A26, .8), g)
-    put(blob('DockSnow', [{'co': (rt.uniform(-.5, .5), -.6 - k * 1.9, .13), 'r': .3, 'size': (2.2, 1.6, .18)} for k in range(int(length / 2.2))], SNOW, res=.05, ratio=.4), g)
-    place(g, gx, gz, yaw, .12)
-    return g
-g = dock('Dock', 58.0, 19.9, 9.4, 0.0)   # out from the north shore, south over the ice
-L_ = empty('DockLamp', (0, 0, 0), g); lantern(g, .95, -8.6, 1.7, out=2)
-P = Mesher(); P.box((.95, -8.6, .9), (.12, .12, 1.8)); P.out('DockLampPost', mat('CBTimber', 0x5A3A26, .8), g)
-g2 = frame('DockBench', gr); bench(g2, 0, 0, 1.4); place(g2, 58.0, 28.0, 0.0, .2)
-# a little ice-fishing hut out on the lake by its hole
-g = frame('IceHut', gr)
-put(box('HutBody', (1.6, 1.4, 1.7), (0, .7, .85), mat('HutGreen', 0x4E6B5A, .85)), g)
-put(box('HutRoof', (1.9, 1.8, .1), (0, .7, 1.85), mat('ShopRoof', 0x3E2B23, .85), rot=(.18, 0, 0)), g)
-put(box('HutRoofSnow', (1.85, 1.7, .1), (0, .7, 1.95), SNOW, rot=(.18, 0, 0)), g)
-put(box('HutDoor', (.6, .05, 1.3), (-.3, -.01, .7), mat('ShopWood', 0x8A5A36, .75)), g)
-put(cone('HutPipe', .06, .06, .7, (.5, 1.0, 2.2), IRONK, verts=8), g)
-place(g, 63.5, 34.5, yaw_to(-1, -1), ICE_Y)
+    g = frame('SquareLamp', gr); solids(g, 'PostSquareLamp', [((0, 0, .35), (.38, .38, .7)), ((0, 0, 1.75), (.18, .18, 3.5))]); place(g, lx, lz, 0, .15); prop('SquareLamp', lx, lz, 0, .15)
+for label, gx in (('cocoa', 58.0), ('nuts', 70.0)):   # backs to the square's south edge, facing in
+    g = frame('Stall_' + label, gr); solids(g, 'Stall', [((0, -.1, .53), (2.8, .85, 1.06))] + [((sx * 1.3, y, 1.25), (.12, .12, 2.5)) for sx in (-1, 1) for y in (-.5, 1.0)]); place(g, gx, PLAZA[3] - 1.6, yaw_to(0, -1), .15); prop('Stall_' + label, gx, PLAZA[3] - 1.6, yaw_to(0, -1), .15)
+# the overlook, the dock and the ice hut: clay too (build_square.py waterside)
+g = frame('Overlook', gr); cx, cz, r = DISCS['Overlook']; RP = [(cx + (r - .3) * math.cos(a), cz + (r - .3) * math.sin(a)) for a in (math.radians(140 + k * 9) for k in range(17))]
+B_ = []
+for p, q in zip(RP, RP[1:] + [None]):
+    if q: W_ = math.hypot(q[0] - p[0], q[1] - p[1]); ang = math.atan2(-(q[1] - p[1]), q[0] - p[0]); B_.append((BL((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, .72), (W_ + .1, .16, 1.14), (0, 0, ang)))
+    prop('OverlookRail', *p, ang, .15)
+solids(g, 'OverlookRail', B_); prop('overlook_w', W_, 0)
+bench_solid('OverlookBench', cx - 1.5, cz - 1.0, yaw_to(FALL_X - cx, -80 - cz), .15, 1.5)
+SC_ = (cx - 3.0, cz - 3.0); g = frame('Scope', gr); solids(g, 'ScopePost', [((0, 0, .65), (.3, .3, 1.3))]); place(g, *SC_, yaw_to(FALL_X - SC_[0], -80 - SC_[1]), .15); prop('Scope', *SC_, yaw_to(FALL_X - SC_[0], -80 - SC_[1]), .15)
+g = frame('Dock', gr); DK = (58.0, 19.9)   # out from the north shore, south over the ice: 2.2 x 9.6 m
+solids(g, 'DockBoards', [((0, -4.86, 0), (2.2, 9.6, .24)), ((.95, -8.6, .9), (.16, .16, 2.0)), ((-.72, -6.5, .28), (.5, .5, .35))] + [((sx * 1.06, -.3 - k * 2.2, .3), (.2, .2, .7)) for sx in (-1, 1) for k in range(5) if not (sx > 0 and k == 4)])
+place(g, *DK, 0, .12); prop('Dock', *DK, h=.12)
+for _ in range(4): rt.uniform(-.5, .5)   # the old dock's snow drew these: everything placed after keeps its looks
+bench_solid('DockBench', 58.0, 28.0, 0.0, .24, 1.5)
+g = frame('IceHut', gr); solids(g, 'HutBody', [((0, .7, .95), (1.66, 1.46, 1.9)), ((.77, -1.0, .17), (.34, .34, .34))]); place(g, 63.5, 34.5, yaw_to(-1, -1), ICE_Y); prop('IceHut', 63.5, 34.5, yaw_to(-1, -1), ICE_Y)
 
 # ---------------------------------------------------------------- the buildings (outsides only)
 bd = item('Town_buildings', 0)
 WLIT, WDARK = SHOP_COMMON['WGLASS'], mat('WinDark', 0x26303A, .15)
 AMBER = glow('ChapelGlass', 0xE8B060, 1.8, .2)
-LAYOUT = {'buildings': [], 'place': {}, 'lamps': [], 'trees': [], 'walls': []}
 FOOT = []   # (key, centre, half sizes, axes) for the overlap check
 def snap(rx, rz, setback):
     """The front-wall middle for a building near (rx, rz): on the nearest road's side that point is on, `setback`
@@ -740,10 +618,12 @@ def join_children(g, name):
     o = bpy.context.active_object; o.name = name
     if o.parent != g: parent_keep(o, g)
     return o
+from town_houses import HOUSES
 FND, OV = .35, .35
 # A home (docs/superpowers/specs/2026-12-19-town-homes-design.md): the ground floor's front room is hollow, behind clear
 # panes and a door on its own hinge. Its size is godot/data/town_homes.gd's too.
 HOME_RD, HOME_RH, HOME_T = 3.6, 2.65, .15   # the room's depth, height, wall thickness
+HOME_DW = 1.05   # the front door
 def home_ax(w): return w / 2 - 1.4         # the inner door's middle, in the back wall (house 12: 2.6)
 def wall_boxes(x0, x1, z0, z1, holes):
     """The rectangles (a, b, za, zb) of the wall x0..x1, z0..z1 left round the holes."""
@@ -759,9 +639,9 @@ def home_shell(g, w, d, H, SID, holes):
     """The house's body with the front room cut out of it: `holes` are the front wall's (a, b, za, zb)."""
     RD, RH, T, AX = HOME_RD, HOME_RH, HOME_T, home_ax(w)
     top = FND + RH
-    WALL, FLOOR, CEIL, DARK, PLANK = (mat('HomeWall', 0xD8B98C, .9), mat('HomeFloor', 0x86592F, .7), mat('HomeCeil', 0xE9DCC2, .9),
-                                      mat('HomeHall', 0x3A2A1E, .9), mat('HomeSeam', 0x5C3A20, .8))
-    S, I, F, C, K, P = (Mesher() for _ in range(6))
+    WALL, FLOOR, CEIL, DARK = (mat('HomeWall', 0xD8B98C, .9), mat('HomeFloor', 0x86592F, .7), mat('HomeCeil', 0xE9DCC2, .9),
+                                      mat('HomeHall', 0x3A2A1E, .9))   # seen from far off only: up close build_homes_inside.py's clay is over them
+    S, I, F, C, K = (Mesher() for _ in range(5))
     def slab(M, x0, x1, y0, y1, z0, z1): M.box(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0))
     slab(S, -w / 2, w / 2, 0, d, -.8, FND)                      # down past the ground
     slab(S, -w / 2, w / 2, 0, d, top, H)                        # upstairs
@@ -782,43 +662,20 @@ def home_shell(g, w, d, H, SID, holes):
     for xx in hall[:2]: slab(K, xx - .005, xx + .005, RD, RD + 1.1, FND, FND + 2.05)
     slab(K, hall[0], hall[1], RD, RD + 1.1, FND + 2.04, FND + 2.05)
     slab(F, -w / 2 + T, w / 2 - T, T, RD + 1.1, FND, FND + .012)
-    for k in range(1, int((w - 2 * T) / .26) + 1):
-        x_ = -w / 2 + T + k * .26
-        slab(P, x_ - .006, x_ + .006, T + .01, RD - .01, FND + .012, FND + .014)
     slab(C, -w / 2 + T, w / 2 - T, T, RD, top - .012, top)
-    for a, b in ((-w / 2 + T, hall[0] - .06), (hall[1] + .06, w / 2 - T)):   # skirting along the back and the sides
-        slab(P, a, b, RD - .025, RD - .01, FND, FND + .12)
-    for sx in (-1, 1):
-        slab(P, *sorted((sx * (w / 2 - T - .01), sx * (w / 2 - T - .025))), T, RD, FND, FND + .12)
-        xx = AX + sx * .52
-        slab(P, xx - .045, xx + .045, RD - .035, RD - .01, FND, FND + 2.1)
-    slab(P, AX - .565, AX + .565, RD - .035, RD - .01, FND + 2.05, FND + 2.14)
-    for M_, m_, n_ in ((S, SID, 'Core'), (I, WALL, 'HomeWalls'), (F, FLOOR, 'HomeBoards'), (C, CEIL, 'HomeTop'), (K, DARK, 'HomeHallway'), (P, PLANK, 'HomeWood')):
+    for M_, m_, n_ in ((S, SID, 'Core'), (I, WALL, 'HomeWalls'), (F, FLOOR, 'HomeBoards'), (C, CEIL, 'HomeTop'), (K, DARK, 'HomeHallway')):
         M_.out(n_, m_, g)
 
-def home_doors(g, dx, DW, DR, GL, TR, AX):
-    """The front door and the inner one, each a leaf on a hinge at its left edge (town_home.gd swings them; after the
-    house's mesh is joined, so they stay their own)."""
-    BRASS = mat('HomeBrass', 0xC9A04A, .35)
-    hinge = empty('HomeDoor', (dx - DW / 2, .05, FND), g)
-    put(box('HomeLeaf', (DW - .03, .07, 2.12), (dx, .05, FND + 1.065), DR, bevel=.01), hinge)
-    M = Mesher()
-    wb(M, 'x', dx, .0, FND + 1.65, DW / 3, .02, .45)
-    M.out('HomeLeafPane', GL, hinge)
-    for zz in (FND + .55, FND + 1.1):
-        put(box('HomeLeafRail', (DW - .25, .02, .06), (dx, .01, zz), TR), hinge)
-    put(ico('HomeKnob', .035, (dx + DW / 2 - .12, -.01, FND + 1.0), BRASS), hinge)
-    IN = mat('HomeInnerDoor', 0x8A5A36, .75)
-    inner = empty('HomeInner', (AX - .46, HOME_RD + .02, FND), g)
-    put(box('HomeInnerLeaf', (.92, .05, 2.02), (AX, HOME_RD + .02, FND + 1.015), IN, bevel=.01), inner)
-    for zz in (FND + .55, FND + 1.45):
-        put(box('HomeInnerPanel', (.64, .02, .62), (AX, HOME_RD - .01, zz), IN, bevel=.015), inner)
-    put(ico('HomeInnerKnob', .03, (AX + .34, HOME_RD - .025, FND + 1.0), BRASS), inner)
-    return hinge
+def home_doors(g, DW, GL, AX):
+    """The front door's hinge with its pane and the inner door's, at their left edges: town.gd and
+    town_home.gd hang the clay leaves on them (after the house's mesh is joined, so they stay their own)."""
+    hinge = empty('HomeDoor', (-DW / 2, .05, FND), g)
+    M = Mesher(); wb(M, 'x', 0, .002, FND + 1.65, .42, .02, .50); M.out('HomeLeafPane', GL, hinge)
+    empty('HomeInner', (AX - .46, HOME_RD + .02, FND), g)
 
-def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, roofc=0x3E2B23, door=0x8E2A26, porch=False,
-        shutters=None, kind=None, sh=2.8, pitch=36, lap_on=True, dx=0.0, wins=None, side_wins=True, sign=None, seed=1, solid_h=None,
-        home=False):
+def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, door=0x8E2A26, porch=False, kind=None, sh=2.8, pitch=36, seed=1, home=False, **_look):
+    """A house, the mill or the boathouse: what is behind its clay (build_houses.py, clay_<key>.glb, on these measurements; its
+    colours, trim, roof, porch and yard are there): the walls' solid body, the panes, a home's front room and its doors."""
     if kind == 'diner': return diner_bld(key, front, f, w, d, seed)
     if kind == 'cafe': return cafe_bld(key, front, f, w, d, seed)
     if kind == 'bakery': return bakery_bld(key, front, f, w, d, seed)
@@ -828,246 +685,41 @@ def bld(key, front, f, w, d, st=1, roof='side', siding=0x6E8B74, trim=0xEFE3C8, 
     if kind == 'townhall': return townhall_bld(key, front, f, w, d, seed)
     if kind == 'arcade': return arcade_bld(key, front, f, w, d, seed)
     if kind == 'church': return church_bld(key, front, f, w, d, seed)
+    look = HOUSES[key]; assert (look.w, look.d, look.st, look.roof, look.pitch, look.side, look.door, look.porch) == (w, d, st, roof, pitch, siding, door, porch), key + ': town_houses.py is out of step'
     r_ = _r.Random(seed)
     g = frame('Bld_' + key, bd)
-    SID = mat('Sid%06X' % siding, siding, .8); TR = mat('Trim%06X' % trim, trim, .7); RF = mat('Roof%06X' % roofc, roofc, .85)
-    LAPM = mat('Lap%06X' % siding, darker(siding, .8), .85); DR = mat('Door%06X' % door, door, .7)
-    H = FND + st * sh; a = math.radians(pitch)
-    if not home:
-        put(box('Core', (w, d, H + .8), (0, d / 2, (H - .8) / 2), SID), g)   # down past the ground: no gap on a slope
-    T, GL, GD, SH, L, ST, WB, CG, BG = (Mesher() for _ in range(9))
-    for yy in (-.03, d + .03): stones(ST, -w / 2, w / 2, yy, -.4, FND, d=.06, rows=3, seed=seed)
-    for sx in (-1, 1): stones(ST, 0, d, sx * (w / 2 + .03), -.4, FND, axis='y', rows=3, seed=seed + 3 + sx)
-    for sx in (-1, 1):
-        for yy in (0, d): T.box((sx * (w / 2 - .01), yy, (FND + H) / 2), (.16, .16, H - FND))
-    # windows: front (axis x, wall y 0, out -1), sides (axis y, wall x +-w/2), back plain
-    holes = {'f': [], 's': []}
-    def window(axis, a_, wall, out, zb, ww, wh, lit=None, shut=shutters, box_=False, glass=None):
-        lit = False if home else r_.random() < .72 if lit is None else lit
-        wb(glass or (GL if lit else GD), axis, a_, wall + out * .015, zb + wh / 2, ww, .04, wh)
-        for zz in (zb, zb + wh): wb(T, axis, a_, wall + out * .04, zz, ww + .14, .07, .08)
-        for aa in (a_ - ww / 2, a_ + ww / 2): wb(T, axis, aa, wall + out * .04, zb + wh / 2, .08, .07, wh)
-        wb(T, axis, a_, wall + out * .045, zb + wh / 2, .05, .05, wh); wb(T, axis, a_, wall + out * .045, zb + wh * .6, ww, .05, .05)
-        wb(T, axis, a_, wall + out * .09, zb - .04, ww + .26, .16, .06)
-        if shut:
-            for sx in (-1, 1): wb(SH, axis, a_ + sx * (ww / 2 + .27), wall + out * .05, zb + wh / 2, .4, .05, wh + .04)
-        if box_:
-            wb(WB, axis, a_, wall + out * .2, zb - .2, ww + .1, .25, .22)
-            snow_boxes.append((axis, a_, wall + out * .2, zb - .07, ww + .06))
-        holes['f' if axis == 'x' else 's'].append((a_ - ww / 2 - .05, a_ + ww / 2 + .05, zb - .05, zb + wh + .05))
-    snow_boxes = []
-    DW_ = 1.6 if kind in ('post', 'townhall', 'library') else 1.05
+    SID = mat('Sid%06X' % siding, siding, .8); H = FND + st * sh
+    GL, GD, CG, BG = (Mesher() for _ in range(4))
+    front_holes = []
+    def window(axis, a_, wall, out, zb, ww, wh, glass=None):   # panes: clear into the front room, dark, a bedroom's (town_home.gd lights those), or lit
+        wb(glass or (GD if home or r_.random() < .28 else GL), axis, a_, wall + out * .015, zb + wh / 2, ww, .04, wh)
+        if axis == 'x': front_holes.append((a_ - ww / 2 - .01, a_ + ww / 2 + .01, zb - .01, zb + wh + .01))
     for k in range(st):
         zb = FND + k * sh + .85
         if k == 0 and home:   # wide clear panes into the front room
             wx_ = min(2.4, w / 2 - 1.15)   # town_home.gd hangs the curtains by the same rule
-            for wx in (-wx_, wx_): window('x', wx, 0, -1, zb, 1.5 if w >= 7.5 else 1.3, 1.3, box_=True, glass=CG)
-        elif k == 0 and wins is not None:
-            for (wx, wz, ww, wh) in wins: window('x', wx, 0, -1, FND + wz, ww, wh, lit=True, shut=False)
-        else:
-            n = max(2, int(round((w - 1.2) / 2.3)))
-            for wx in np.linspace(-w / 2 + 1.2, w / 2 - 1.2, n):
-                if k == 0 and abs(wx - dx) < DW_ / 2 + .75: continue
-                window('x', wx, 0, -1, zb, .9, 1.3, box_=(k == 0 and r_.random() < .5), glass=BG if home else None)
-        if side_wins:
-            bed_ = home and st == 1   # one storey: the bedroom is behind the inner door, and a back side window is its
-            for sx in (-1, 1):
-                for wy in ((d - 1.3,) if bed_ else np.linspace(1.4, d - 1.4, max(1, int((d - 1.5) / 2.6)))):
-                    window('y', wy, sx * w / 2, sx, zb, .9, 1.3, shut=False, glass=BG if bed_ else None)
-    # the door, a step, a wreath and a lantern
+            for wx in (-wx_, wx_): window('x', wx, 0, -1, zb, 1.5 if w >= 7.5 else 1.3, 1.3, CG)
+        elif k > 0:
+            for wx in np.linspace(-w / 2 + 1.2, w / 2 - 1.2, max(2, int(round((w - 1.2) / 2.3)))): window('x', wx, 0, -1, zb, .9, 1.3, BG if home else None)
+        bed_ = home and st == 1   # one storey: the bedroom is behind the inner door, and a back side window is its
+        for sx in (-1, 1):
+            for wy in ((d - 1.3,) if bed_ else np.linspace(1.4, d - 1.4, max(1, int((d - 1.5) / 2.6)))): window('y', wy, sx * w / 2, sx, zb, .9, 1.3, BG if bed_ else None)
+    RISE = (d if roof == 'side' else w) / 2 * math.tan(math.radians(pitch))   # the attic's panes; build_houses.py cuts the gables that have one
+    if roof == 'front': window('x', 0, 0, -1, H + .25, .8, .9)
+    else:
+        for sx in look.gables: window('y', d / 2, sx * w / 2, sx, H + .15, .7, .8)
     if home:
-        holes['f'].append((dx - DW_ / 2 - .01, dx + DW_ / 2 + .01, FND, FND + 2.15))
-        for sx in (-1, 1): wb(T, 'x', dx + sx * (DW_ / 2 + .06), -.03, FND + 1.1, .1, .08, 2.2)
-        wb(T, 'x', dx, -.03, FND + 2.21, DW_ + .22, .08, .12)
-        for k_ in range(2): ST.box((dx, -.3 - k_ * .32, FND / 2 - k_ * .1), (DW_ + .6, .32 + k_ * .32, FND - k_ * .2))
-        lantern(g, dx + DW_ / 2 + .35, -.02, FND + 1.95)
-    elif kind not in ('boathouse',):
-        wb(T, 'x', dx, -.03, FND + 1.12, DW_ + .2, .08, 2.25)
-        for k_ in ((-.25, .25) if DW_ > 1.2 else (0,)):
-            put(box('Door', (DW_ / (2 if DW_ > 1.2 else 1) - .06, .08, 2.1), (dx + k_ * DW_ * 1.0, -.07, FND + 1.05), DR, bevel=.01), g)
-        wb(GL, 'x', dx, -.075, FND + 1.65, min(.5, DW_ / 3), .02, .45)
-        holes['f'].append((dx - DW_ / 2 - .1, dx + DW_ / 2 + .1, 0, FND + 2.25))
-        if not porch:
-            for k_ in range(2 if FND > .3 else 1): ST.box((dx, -.3 - k_ * .32, FND / 2 - k_ * .1), (DW_ + .6, .32 + k_ * .32, FND - k_ * .2))
-        if r_.random() < .75 and DW_ < 1.2: wreath(g, dx, -.12, FND + 1.6, r=.17)
-        lantern(g, dx + DW_ / 2 + .35, -.02, FND + 1.95)
-    if porch:
-        pw = min(w - .6, 4.4); PD = 1.9
-        put(box('PorchDeck', (pw, PD, FND), (dx, -PD / 2, FND / 2), mat('DeckWood', 0x7A5234, .8)), g)
-        ST.box((dx, -PD - .25, FND / 4), (1.4, .5, FND / 2))
-        for px in (dx - pw / 2 + .12, dx + pw / 2 - .12): T.box((px, -PD + .12, FND + 1.2), (.14, .14, 2.4))
-        for sx in (-1, 1):
-            T.box((dx + sx * (pw / 4 + .35), -PD + .12, FND + .85), (pw / 2 - .7, .06, .06)); T.box((dx + sx * (pw / 4 + .35), -PD + .12, FND + .2), (pw / 2 - .7, .06, .06))
-            for k_ in range(int((pw / 2 - .7) / .3)): T.box((dx + sx * (.7 + k_ * .3), -PD + .12, FND + .52), (.04, .04, .64))
-        put(box('PorchRoof', (pw + .4, PD + .5, .12), (dx, -PD / 2 - .05, FND + 2.55), RF, rot=(.24, 0, 0)), g)
-        put(box('PorchRoofSnow', (pw + .3, PD + .4, .1), (dx, -PD / 2 - .05, FND + 2.67), SNOW, rot=(.24, 0, 0)), g)
-    # siding boards round the holes
-    if lap_on:
-        lap(L, -w / 2, w / 2, -.012, FND, H, holes=holes['f'])
-        lap(L, -w / 2, w / 2, d + .012, FND, H)
-        for sx in (-1, 1): lap(L, 0, d, sx * (w / 2 + .012), FND, H, holes=holes['s'], axis='y')
-    # the roof
-    iv_, if_ = [], []
-    if roof == 'side':
-        RISE = d / 2 * math.tan(a); span = (d / 2 + OV) / math.cos(a)
-        for s in (-1, 1):
-            yc = (d / 2 + (-OV if s < 0 else d + OV)) / 2; zc = (H - OV * math.tan(a) + H + RISE) / 2
-            ny, nz = s * math.sin(a), math.cos(a)
-            put(box('Roof', (w + 2 * OV, span, .16), (0, yc + ny * .08, zc + nz * .08), RF, rot=(-s * a, 0, 0)), g)
-            put(box('RoofSnow', (w + 2 * OV - .08, span - .06, .1), (0, yc + ny * .2, zc + nz * .2), SNOW, rot=(-s * a, 0, 0)), g)
-            T.box((0, -OV + .02 if s < 0 else d + OV - .02, H - OV * math.tan(a) - .02), (w + 2 * OV, .06, .16))
-        for sx in (-1, 1):
-            xx = sx * w / 2
-            put(poly('Gable', [(xx - .1, 0, H), (xx - .1, d, H), (xx - .1, d / 2, H + RISE), (xx + .1, 0, H), (xx + .1, d, H), (xx + .1, d / 2, H + RISE)],
-                     [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], SID), g)
-            for s in (-1, 1):
-                T.box((xx + sx * (OV - .04), d / 2 + s * (d / 4 + OV / 2), H + RISE / 2 - OV * math.tan(a) / 2 + .05), (.06, span + .02, .16), rot=(-s * a, 0, 0))
-            if r_.random() < .6: window('y', d / 2, xx, sx, H + .15, .7, .8, shut=False)
-        icicles(iv_, if_, [(xx_, -OV + .05, H - OV * math.tan(a) - .05) for xx_ in np.arange(-w / 2 - OV + .2, w / 2 + OV, .3)], r_)
-        ridge_z = H + RISE
-        def roof_z(px, py): return H + RISE - abs(py - d / 2) * math.tan(a)
-    elif roof == 'front':
-        RISE = w / 2 * math.tan(a); span = (w / 2 + OV) / math.cos(a)
-        for s in (-1, 1):
-            xc = s * (w / 2 + OV) / 2; zc = (H - OV * math.tan(a) + H + RISE) / 2; nx, nz = s * math.sin(a), math.cos(a)
-            put(box('Roof', (span, d + 2 * OV, .16), (xc + nx * .08, d / 2, zc + nz * .08), RF, rot=(0, s * a, 0)), g)
-            put(box('RoofSnow', (span - .06, d + 2 * OV - .08, .1), (xc + nx * .2, d / 2, zc + nz * .2), SNOW, rot=(0, s * a, 0)), g)
-            icicles(iv_, if_, [(s * (w / 2 + OV - .05), yy, H - OV * math.tan(a) - .05) for yy in np.arange(-OV + .2, d + OV, .3)], r_)
-        for yy in (0, d):
-            put(poly('Gable', [(-w / 2, yy - .1, H), (w / 2, yy - .1, H), (0, yy - .1, H + RISE), (-w / 2, yy + .1, H), (w / 2, yy + .1, H), (0, yy + .1, H + RISE)],
-                     [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], SID), g)
-            for s in (-1, 1):
-                T.box((s * (w / 4 + OV / 2), yy - .14 if yy == 0 else yy + .14, H + RISE / 2 - OV * math.tan(a) / 2 + .05), (span + .02, .06, .16), rot=(0, s * a, 0))
-        if kind not in ('chapel',): window('x', 0, -.1, -1, H + .25, .8, .9, shut=False)
-        ridge_z = H + RISE
-        def roof_z(px, py): return H + RISE - abs(px) * math.tan(a)
-    else:   # flat, with a parapet
-        for (cx_, cy_, sx_, sy_) in ((0, -.05, w + .2, .25), (0, d + .05, w + .2, .25), (-w / 2 - .05, d / 2, .25, d), (w / 2 + .05, d / 2, .25, d)):
-            T.box((cx_, cy_, H + .3), (sx_, sy_, .6))
-        put(box('RoofSnow', (w - .1, d - .1, .12), (0, d / 2, H + .06), SNOW), g)
-        ridge_z = H + .6
-        def roof_z(px, py): return H
-    if iv_: put(poly('Icicles', iv_, if_, ICE), g)
-    if kind not in ('diner', 'boathouse', 'library', 'townhall') and roof != 'flat':
-        cx_ = r_.choice((-1, 1)) * (w / 2 - .8) if roof == 'side' else r_.choice((-1, 1)) * w * .22
-        cy_ = d * .62
-        chimney(g, cx_, cy_, roof_z(cx_, cy_) - .3, ridge_z + .6, w=.6, seed=seed)
-    for M_, m_, n_ in ((T, TR, 'Trim'), (GL, WLIT, 'Glass'), (GD, WDARK, 'GlassDark'), (SH, mat('Shut%06X' % (shutters or 0), shutters or 0, .75), 'Shutters'),
-                       (L, LAPM, 'Lap'), (ST, STONE, 'Stones'), (WB, mat('WinBox', 0x6E4A2E, .8), 'WinBox'),
-                       (CG, mat('ClearGlass', 0xCFE3EA, .05), 'HomeGlass'), (BG, mat('BedDark', 0x26303A, .15), 'BedGlass')):
-        M_.out(n_, m_, g)
-    for (axis, a_, wall, z_, ww) in snow_boxes:
-        put(box('BoxSnow', (ww, .22, .08) if axis == 'x' else (.22, ww, .08), (a_, wall, z_) if axis == 'x' else (wall, a_, z_), SNOW), g)
-    put(blob('Drift', [{'co': (sx * (w / 2 + .3), d * t, 0), 'r': .3, 'size': (1.2, 2.6, .55)} for sx in (-1, 1) for t in (.3, .75)]
-             + [{'co': (w * t, d + .3, 0), 'r': .3, 'size': (2.6, 1.2, .5)} for t in (-.25, .25)], SNOW, res=.07, ratio=.4), g)
-    if r_.random() < .6 and kind is None:
-        for sx in (-1, 1): shrub(g, sx * (w / 2 - .55), -.75 - (1.9 if porch else 0), .25, r=.3)
-    if sign:   # a carved board over the door with the name (town.gd writes it on SignText_<key>)
-        sw_, sz_ = sign
-        put(box('SignBoard', (sw_, .08, .6), (dx, -.14, sz_), mat('ShopWood', 0x8A5A36, .75), bevel=.02), g)
-        put(box('SignEdge', (sw_ + .1, .05, .68), (dx, -.11, sz_), TR, bevel=.01), g)
-        empty('SignText_' + key, (dx, -.19, sz_), g)
-    extra = KINDS.get(kind)
-    if extra: extra(g, w, d, H, ridge_z, TR, SID, RF, r_)
-    if home: home_shell(g, w, d, H, SID, [(a + .04, b - .04, za + .04, zb - .04) for a, b, za, zb in holes['f']])
+        front_holes.append((-HOME_DW / 2 - .01, HOME_DW / 2 + .01, FND, FND + 2.15))
+        home_shell(g, w, d, H, SID, front_holes)
+    else: put(box('Core', (w, d, H + .8), (0, d / 2, (H - .8) / 2), SID), g)   # down past the ground: no gap on a slope
+    for M_, m_, n_ in ((GL, WLIT, 'Glass'), (GD, WDARK, 'GlassDark'), (CG, mat('ClearGlass', 0xCFE3EA, .05), 'HomeGlass'), (BG, mat('BedDark', 0x26303A, .15), 'BedGlass')): M_.out(n_, m_, g)
     join_children(g, 'Bld_' + key + 'Mesh')
-    if home:
-        hinge = home_doors(g, dx, DW_, DR, WLIT, TR, home_ax(w))
-        if r_.random() < .75: wreath(hinge, dx, -.02, FND + 1.6, r=.17)
+    if home: home_doors(g, HOME_DW, WLIT, home_ax(w))
     place(g, front[0], front[1], yaw_to(*f), .12)
     c = front - f * d / 2; LAYOUT['buildings'].append({'key': key, 'x': round(float(c[0]), 3), 'z': round(float(c[1]), 3), 'yaw': round(yaw_to(*f), 4),
-                                                       'w': w, 'd': d, 'h': round(solid_h or ridge_z, 2), **({'porch': 1.9 if porch else 0.0} if home else {})})
+                                                       'w': w, 'd': d, 'h': round(H + RISE, 2), **({'porch': 1.9 if porch else 0.0} if home else {})})
     FOOT.append((key, c, (w / 2, d / 2), (np.array([f[1], -f[0]]), np.array(f))))
     return g
-
-# ---------------------------------------------------------------- what makes each special building itself
-def awning(g, x0, x1, z, col, n=10, depth=.95):
-    A = mat('Awn%06X' % col, col, .8); C = mat('ShopTrim', 0xEFE3C8, .7)
-    for k in range(n):
-        put(box('Awning', ((x1 - x0) / n + .01, depth, .03), (x0 + (k + .5) * (x1 - x0) / n, -depth / 2 + .05, z), A if k % 2 == 0 else C, rot=(math.radians(30), 0, 0)), g)
-    put(box('AwningValance', (x1 - x0 + .02, .03, .2), (x0 / 2 + x1 / 2, -depth * .87, z - depth * .25 - .1), A), g)
-    put(box('AwningSnow', (x1 - x0 - .05, depth - .1, .05), ((x0 + x1) / 2, -depth / 2 + .08, z + .06), SNOW, rot=(math.radians(30), 0, 0)), g)
-def bulbs_along(g, x0, x1, y, z, sag=.15, n=12, cols=(0, 1, 2, 3)):
-    Bk = {}
-    for k in range(n):
-        t = (k + .5) / n; Bk.setdefault(cols[k % len(cols)], Mesher()).box((x0 + (x1 - x0) * t, y, z - sag * math.sin(math.pi * t)), (.05, .05, .07))
-    for k, m_ in Bk.items(): m_.out('Bulbs', BULBS[k], g)
-def k_post(g, w, d, H, rz, TR, SID, RF, r_):
-    M = Mesher()   # white quoins and a cornice on the brick
-    for sx in (-1, 1):
-        for k in range(int((H - FND) / .45)): M.box((sx * (w / 2 + .02), .2 if k % 2 else .1, FND + .22 + k * .45), (.12, .5 if k % 2 else .3, .38))
-    M.box((0, -.08, H - .15), (w + .25, .2, .25)); M.out('Quoins', TR, g)
-    put(cone('FlagPole', .05, .03, 6.5, (w / 2 + .8, -2.2, 3.25), mat('Pole', 0xC9CDD2, .3), verts=8), g)
-    put(box('Flag', (1.3, .02, .8), (w / 2 + .8 + .67, -2.2, 6.0), mat('FlagGreen', 0x2F5E3E, .7)), g)
-    put(box('FlagLeaf', (.36, .025, .36), (w / 2 + 1.47, -2.2, 6.0), mat('FlagMaple', 0xC0392B, .6), rot=(0, math.pi / 4, 0)), g)
-    MB = mat('MailBlue', 0x2E4A7A, .6); bx = -w / 2 + 1.0
-    put(box('Mailbox', (.5, .5, .65), (bx, -1.7, .78), MB), g)
-    put(cone('MailboxTop', .25, .25, .5, (bx, -1.7, 1.1), MB, verts=12, rot=(math.pi / 2, 0, 0)), g)
-    for sx in (-1, 1):
-        for sy in (-1, 1): put(box('MailboxLeg', (.05, .05, .45), (bx + sx * .2, -1.7 + sy * .2, .22), IRONK), g)
-    put(box('MailboxSnow', (.48, .45, .06), (bx, -1.7, 1.37), SNOW), g)
-def k_chapel(g, w, d, H, rz, TR, SID, RF, r_):
-    WT = mat('Sid%06X' % 0xEDEAE2, 0xEDEAE2, .8); TW = 2.8; ty = -1.2
-    put(box('Steeple', (TW, TW, 8.2), (0, ty, 4.1 - .4), WT), g)
-    M = Mesher(); lap(M, -TW / 2, TW / 2, ty - TW / 2 - .012, FND, 7.6, holes=[(-.6, .6, 0, FND + 2.6)])
-    for sx in (-1, 1): lap(M, ty - TW / 2, ty + TW / 2, sx * (TW / 2 + .012), FND, 7.6, axis='y')
-    M.out('SteepleLap', mat('Lap%06X' % 0xEDEAE2, darker(0xEDEAE2, .85), .85), g)
-    put(box('ChapelDoor', (1.1, .08, 2.4), (0, ty - TW / 2 - .04, FND + 1.2), mat('Door8E2A26', 0x8E2A26, .7), bevel=.01), g)
-    put(cone('DoorArch', .55, .55, .06, (0, ty - TW / 2 - .03, FND + 2.4), AMBER, verts=12, rot=(math.pi / 2, 0, 0)), g)
-    for k in range(2): put(box('ChapelStep', (2.2 - k * .4, .45, (k + 1) * .17), (0, ty - TW / 2 - .55 + k * .3, (k + 1) * .085), STONE), g)
-    B = Mesher()   # the belfry: four posts, floor and roof
-    for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1)): B.box((a_ * 1.2, ty + b_ * 1.2, 8.75), (.3, .3, 1.5))
-    B.box((0, ty, 7.9), (TW + .2, TW + .2, .2)); B.box((0, ty, 9.55), (TW + .3, TW + .3, .2))
-    B.out('Belfry', mat('ShopTrim', 0xEFE3C8, .7), g)
-    put(cone('Bell', .45, .2, .7, (0, ty, 8.65), mat('Bronze', 0xA97A3A, .35), verts=12), g)
-    put(cone('Spire', 2.1, .04, 5.2, (0, ty, 9.65 + 2.6), RF, verts=4, rot=(0, 0, math.pi / 4)), g)
-    put(cone('SpireSnow', 1.9, .5, 1.6, (0, ty, 9.85 + .8), SNOW, verts=4, rot=(0, 0, math.pi / 4)), g)
-    put(ico('SpireBall', .14, (0, ty, 15.0), mat('Bronze', 0xA97A3A, .35), sub=1), g)
-    G2 = Mesher()   # tall lit windows down both sides, with a round head
-    for sx in (-1, 1):
-        for wy in np.linspace(2.2, d - 2.0, 4):
-            G2.box((sx * (w / 2 + .02), wy, FND + 2.0), (.04, .9, 2.4))
-    G2.out('ChapelWindows', AMBER, g)
-    for sx in (-1, 1):
-        for wy in np.linspace(2.2, d - 2.0, 4):
-            put(cone('ChapelArch', .45, .45, .04, (sx * (w / 2 + .02), wy, FND + 3.2), AMBER, verts=12, rot=(0, math.pi / 2, 0)), g)
-    put(cone('RoseWindow', .7, .7, .05, (0, -.05, FND + 5.4), AMBER, verts=16, rot=(math.pi / 2, 0, 0)), g)
-def k_mill(g, w, d, H, rz, TR, SID, RF, r_):
-    M = Mesher(); rows = 8
-    stones(M, -w / 2, w / 2, -.035, 0, FND + 2.8, d=.06, rows=rows, seed=71)
-    for sx in (-1, 1): stones(M, 0, d, sx * (w / 2 + .035), 0, FND + 2.8, d=.06, axis='y', rows=rows, seed=72 + sx)
-    M.out('MillStone', STONE, g)
-    WD = mat('WheelWood', 0x5A3A26, .85); cx, cy, cz, R = 1.6, -1.1, .85, 2.0
-    for yy in (-.7, -1.5): put(torus('WheelRim', R, .07, (cx, yy, cz), WD, rot=(math.pi / 2, 0, 0), seg=24, ring=4), g)
-    put(cone('Axle', .12, .12, 1.6, (cx, -.75, cz), IRONK, verts=8, rot=(math.pi / 2, 0, 0)), g)
-    W_ = Mesher()
-    for k in range(16):
-        a_ = k * TAU_ / 16
-        W_.box((cx + (R - .2) * math.cos(a_), cy, cz + (R - .2) * math.sin(a_)), (.45, .95, .06), rot=(0, -a_, 0))
-        if k % 2 == 0: W_.box((cx + R / 2 * math.cos(a_), cy, cz + R / 2 * math.sin(a_)), (R, .1, .08), rot=(0, -a_, 0))
-    W_.out('WheelPaddles', WD, g)
-    iv_, if_ = [], []
-    for k in range(10):
-        a_ = math.pi + .2 + k * .27; px, pz = cx + R * math.cos(a_), cz + R * math.sin(a_)
-        if pz < .1: continue
-        icicle(iv_, if_, px, cy + r_.uniform(-.4, .4), pz, .04, r_.uniform(.2, .5))
-    if iv_: put(poly('WheelIce', iv_, if_, ICE), g)
-    put(box('WheelSnow', (1.4, 1.0, .08), (cx, cy, cz + R + .05), SNOW), g)
-def k_boathouse(g, w, d, H, rz, TR, SID, RF, r_):
-    BD = mat('BoatDoor', 0x7A2E26, .8); M = Mesher()
-    for sx in (-1, 1):
-        put(box('BarnDoor', (1.45, .08, 2.6), (sx * .75, -.05, FND + 1.3), BD), g)
-        M.box((sx * .75, -.1, FND + 1.3), (1.45, .04, .12)); M.box((sx * .75, -.1, FND + .1), (1.45, .04, .12)); M.box((sx * .75, -.1, FND + 2.5), (1.45, .04, .12))
-        M.box((sx * .75, -.1, FND + 1.3), (.1, .04, 2.75), rot=(0, sx * .5, 0))
-    M.out('DoorBrace', TR, g)
-    put(torus('LifeRing', .32, .08, (w / 2 + .05, 2.0, FND + 1.6), mat('LifeRed', 0xD04A3A, .6), rot=(0, math.pi / 2, 0), seg=16, ring=6), g)
-    put(blob('Canoe', [{'co': (w / 2 + .35, 3.4 + k * .5, FND + .9 + .04 * math.sin(k)), 'r': .2, 'size': (1.0, 2.2, .55)} for k in range(7)], mat('CanoeGreen', 0x3E6B4A, .6), res=.04, ratio=.5), g)
-    P = Mesher()
-    for k in range(9): P.box((0, -.3 - k * .32, FND - .05), (3.0, .28, .08))
-    for sx in (-1, 1): P.box((sx * 1.35, -1.7, -.3), (.16, .16, 1.2))
-    P.out('BoatDock', mat('DockWood', 0x8A6A4E, .85), g)
-KINDS = {'post': k_post,
-         'chapel': k_chapel, 'mill': k_mill, 'boathouse': k_boathouse}
 
 
 # ---------------------------------------------------------------- the diner: a stainless streamliner (Christian's reference)
@@ -1289,297 +941,15 @@ def rects(u0, u1, z0, z1, holes):
     return out
 LIB_X = 400   # its model's spot in the blend (Town_library, shop_library.tscn)
 def library_bld(key, front, f, w, d, seed=1):
-    """The town library, walk-in like the shops: a stone hall under a slate gable, a portico of four cream columns with
-    PUBLIC LIBRARY on its entablature and a snowy pediment, oak double doors under a fanlight, tall windows of real glass
-    in stone surrounds (two in front, two down each side), lanterns and a wreath. Inside, one tall reading room: an oak
-    plank floor with a red runner, dark oak wainscot under cream plaster, a coffered ceiling with hanging globes, books up
-    both side walls between the windows and across the back wall (a rolling ladder on it), two long reading tables with
-    green banker's lamps and chairs, a wing chair by the front window, a card catalogue and a globe either side of the
-    circulation desk, and 1.5 m of floor behind the desk for the librarian."""
-    g = empty('LibBody', (0, 0, 0)); r_ = _r.Random(seed)
-    ASH, ASHL, TRIM = mat('LibAshlar', 0xA8A39A, .9), mat('LibAshlarFace', 0xB4AFA6, .9), mat('LibStoneTrim', 0xD2CCBE, .8)
-    COL, SLATE, DOORW = mat('LibColumn', 0xE8E2D4, .7), mat('LibSlate', 0x4A505A, .85), mat('LibDoor', 0x5A3420, .6)
-    OAK, OAKD, FLOOR = mat('LibOak', 0x7A5232, .6), mat('LibOakDark', 0x4A3020, .6), mat('LibFloor', 0x8A6038, .55)
-    PLASTER, BEAM, SASH = mat('LibPlaster', 0xE8DFC8, .85), mat('LibBeam', 0x5A3C26, .7), mat('LibSash', 0x3A2E26, .6)
-    RUG, RUGB, GREEN = mat('LibRug', 0x8E2A26, .9), mat('LibRugBorder', 0xC9A86A, .9), mat('LibLeather', 0x3E5A3A, .6)
-    BRONZE, BRASS, IRON = metal('LibBronze', 0x6A4A2A, .45), metal('LibBrass', 0xC9A04A, .3), mat('LibIron', 0x1E1D1C, .5)
-    PAPER, GLOBE_M = mat('LibPaper', 0xF2ECDC, .8), mat('LibGlobeSea', 0x4E7A8E, .5)
-    GLASS = mat('ClearGlass', 0xCFE3EA, .05)   # shop.gd makes it see-through
-    SHADEM, LAMPG = glow('LibGlobeLight', 0xFFF2D8, 1.8, .3), glow('LibLampShade', 0x5EA87A, 1.2, .3)
-    BOOK_C = (0x7A2A26, 0x2E4A6E, 0x3E5E3A, 0x8A6A3A, 0x5A3A5A, 0xC9A86A, 0x2E2A28, 0x9A4A2E, 0xD8CFB8, 0x4A6A7A)
-    def cyl(name, r, h, at, m, verts=12, rot=(0, 0, 0), r2=None, parent=None):
-        return put(cone(name, r, r if r2 is None else r2, h, at, m, verts=verts, rot=rot), parent or g)
-    X2, T, FL = w / 2, .22, FND
-    RZ, CH = FL + 5.0, FL + 4.5           # the walls' top (eaves) and the reading room's ceiling
-    PITCH = math.radians(24); RISE = d / 2 * math.tan(PITCH)
-    IX, IY0, IY1 = X2 - T, T, d - T
-    WZ = (FL + .9, FL + 3.6)              # every window's sill and head
-    DR = (-.85, .85, FL, FL + 2.6); FAN = (DR[0], DR[1], FL + 2.7, FL + 3.3)
-    FRONT = [(-5.1, -3.7) + WZ, (DR[0], DR[1], FL, FAN[3]), (3.7, 5.1) + WZ]
-    SIDE = [(1.6, 2.9) + WZ, (5.4, 6.7) + WZ]
-    def fbox(M, face, u0, u1, z0, z1, n0, n1, rot=None):
-        """A box on a wall: u along the wall, n across it (front/back: u = x, n = y; left/right: u = y, n = x)."""
-        c = ((u0 + u1) / 2, (n0 + n1) / 2, (z0 + z1) / 2); s = (abs(u1 - u0), abs(n1 - n0), z1 - z0)
-        if face in ('front', 'back'): M.box(c, s, rot)
-        else: M.box((c[1], c[0], c[2]), (s[1], s[0], s[2]), rot)
-    def wall(M, face, u0, u1, z0, z1, n0, n1, holes):
-        for a_, b_, c_, e_ in rects(u0, u1, z0, z1, holes): fbox(M, face, a_, b_, c_, e_, n0, n1)
-    # ---- the shell: stone walls with their window and door openings, gables, a floor on a foundation
-    W, AF = Mesher(), Mesher()
-    wall(W, 'front', -X2, X2, -.4, RZ, 0, T, FRONT)
-    wall(W, 'back', -X2 + T, X2 - T, -.4, RZ, d - T, d, [])
-    for sx in (-1, 1): wall(W, sx, 0, d, -.4, RZ, sx * (X2 - T), sx * X2, SIDE)
-    for a_, b_, c_, e_ in rects(-X2, X2, FL, RZ, [(h[0] - .14, h[1] + .14, h[2] - .1, h[3] + .26) for h in FRONT]):   # ashlar faces, round the surrounds
-        stones(AF, a_, b_, -.02, c_, e_, d=.04, rows=max(1, round((e_ - c_) / .34)), seed=seed + int(a_ * 10))
-    stones(AF, -X2, X2, d + .02, FL, RZ, d=.04, rows=round((RZ - FL) / .34), seed=seed + 2)
-    for sx in (-1, 1):
-        for a_, b_, c_, e_ in rects(0, d, FL, RZ, [(h[0] - .14, h[1] + .14, h[2] - .1, h[3] + .26) for h in SIDE]):
-            stones(AF, a_, b_, sx * (X2 + .02), c_, e_, d=.04, axis='y', rows=max(1, round((e_ - c_) / .34)), seed=seed + 7 + sx + int(a_ * 10))
-    W.out('LibWalls', ASH, g); AF.out('LibAshlarStones', ASHL, g)
-    for sx in (-1, 1):   # the gables: stone triangles on the side walls up to the ridge
-        x0_, x1_ = max(sx * (X2 - T), sx * X2), min(sx * (X2 - T), sx * X2)   # the larger x first: (0, 1, 2) faces +x
-        put(poly('LibGable', [(x0_, 0, RZ), (x0_, d, RZ), (x0_, d / 2, RZ + RISE), (x1_, 0, RZ), (x1_, d, RZ), (x1_, d / 2, RZ + RISE)],
-                 [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], ASH), g)
-    put(box('LibFoundation', (w - 2 * T, d - 2 * T, FL + .37), (0, d / 2, (FL - .43) / 2), STONE), g)
-    SB = Mesher()
-    stones(SB, -X2, X2, -.03, -.4, FL, d=.06, rows=2, seed=seed + 11)
-    stones(SB, -X2, X2, d + .03, -.4, FL, d=.06, rows=2, seed=seed + 12)
-    for sx in (-1, 1): stones(SB, 0, d, sx * (X2 + .03), -.4, FL, axis='y', rows=2, seed=seed + 13 + sx)
-    SB.out('LibFooting', STONE2, g)
-    # ---- the slate gable roof, its snow, icicles off the front eaves, a chimney at the back
-    RL = (d / 2 + .15) / math.cos(PITCH)
-    for sy in (-1, 1):   # sy -1: the front slope (rises from y 0 to the ridge), 1: the back
-        yc = d / 2 + sy * (d / 2 + .15) / 2; zc = RZ + (d / 2 - abs(yc - d / 2)) * math.tan(PITCH)
-        nrm = Vector((0, sy * math.sin(PITCH), math.cos(PITCH)))
-        put(box('LibRoof', (w + .5, RL, .16), Vector((0, yc, zc)) + nrm * .08, SLATE, rot=(-sy * PITCH, 0, 0)), g)
-        put(box('LibRoofSnow', (w + .3, RL - .3, .1), Vector((0, yc - sy * .1, zc)) + nrm * .21, SNOW, rot=(-sy * PITCH, 0, 0)), g)
-    put(box('LibRidge', (w + .5, .22, .12), (0, d / 2, RZ + RISE + .16), SLATE), g)
-    iv_, if_ = [], []
-    icicles(iv_, if_, [(x_, -.12, RZ - .1) for x_ in np.arange(-X2 - .2, X2 + .2, .26) if abs(x_) > 3.5], r_)
-    put(poly('Icicles', iv_, if_, ICE), g)
-    chimney(g, X2 - 1.4, d * .78, RZ + .5, RZ + RISE + .9, w=.62, seed=seed + 5)
-    # ---- the portico: a stone deck and steps, four columns, the entablature with its name, a snowy pediment
-    PX, PY = 3.4, -2.1
-    put(box('PorticoDeck', (2 * PX, -PY, FL + .4), (0, PY / 2, (FL - .4) / 2), TRIM), g)
-    ST = Mesher()
-    for k in range(3):
-        zt = FL * (2 - k) / 3
-        ST.box((0, PY - .15 - k * .3, (zt - .4) / 2), (2 * PX - .6 - k * .3, .32, zt + .4))
-    ST.out('LibSteps', TRIM, g)
-    PC = Mesher()
-    for cx_ in (-2.7, -.9, .9, 2.7):
-        cyl('LibColumn', .22, 3.36, (cx_, -1.7, FL + .12 + 1.68), COL, verts=16, r2=.19)
-        PC.box((cx_, -1.7, FL + .06), (.58, .58, .12)); PC.box((cx_, -1.7, FL + 3.53), (.52, .52, .14))
-        PC.box((cx_, -1.7, FL + 3.45), (.42, .42, .06))
-    PC.box((0, -1.05, FL + 3.85), (6.8, 2.1, .5)); PC.box((0, -1.05, FL + 4.13), (7.0, 2.2, .08))
-    PC.out('LibEntablature', COL, g)
-    PB, PA = FL + 4.17, FL + 4.82
-    put(poly('Pediment', [(-3.45, PY, PB), (3.45, PY, PB), (0, PY, PA), (-3.45, 0, PB), (3.45, 0, PB), (0, 0, PA)],
-             [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], COL), g)
-    a_ped = math.atan2(PA - PB, 3.45); ls = math.hypot(3.45, PA - PB)
-    for sx in (-1, 1):
-        put(box('PedimentSnow', (ls + .1, -PY + .1, .07), (sx * 3.45 / 2, PY / 2, (PA + PB) / 2 + .05), SNOW, rot=(0, sx * a_ped, 0)), g)
-    put(box('PedimentFace', (5.2, .02, .03), (0, PY - .01, PB + .12), TRIM), g)
-    letters('LibNameText', 'PUBLIC LIBRARY', 'Ultra-Regular.ttf', 1.0, .03, (0, PY - .02, FL + 3.85), BRONZE, g, width=5.2, height=.3)
-    put(box('DeckSnow', (2 * PX - .2, .3, .05), (0, PY + .2, FL + .02), SNOW), g)
-    # ---- windows: dark sashes, glass, a 2 x 4 grid of muntins, stone surrounds with keystones, sills with snow
-    SA, GL, TR = Mesher(), Mesher(), Mesher()
-    def window(face, u0, u1, z0, z1, sgn):
-        """sgn: the outside's direction across the wall (front -1, back 1, left -1, right 1); n0 the wall's outer face."""
-        n_out = face * X2 if isinstance(face, int) else (0.0 if face == 'front' else d)
-        nm = n_out - sgn * T / 2; ww = u1 - u0
-        fbox(GL, face, u0, u1, z0, z1, nm - .01, nm + .01)
-        for u_ in (u0 + .04, u1 - .04): fbox(SA, face, u_ - .04, u_ + .04, z0, z1, nm - .05, nm + .05)
-        for z_ in (z0 + .04, z1 - .04, (z0 + z1) / 2): fbox(SA, face, u0, u1, z_ - .04, z_ + .04, nm - .05, nm + .05)
-        fbox(SA, face, (u0 + u1) / 2 - .02, (u0 + u1) / 2 + .02, z0, z1, nm - .03, nm + .03)
-        for k in (1, 3): z_ = z0 + (z1 - z0) * k / 4; fbox(SA, face, u0, u1, z_ - .02, z_ + .02, nm - .03, nm + .03)
-        o0, o1 = n_out, n_out + sgn * .07   # the surround stands proud of the wall
-        fbox(TR, face, u0 - .14, u0, z0 - .02, z1 + .1, o0, o1); fbox(TR, face, u1, u1 + .14, z0 - .02, z1 + .1, o0, o1)
-        fbox(TR, face, u0 - .2, u1 + .2, z1, z1 + .22, o0, o1 + sgn * .02)
-        fbox(TR, face, (u0 + u1) / 2 - .11, (u0 + u1) / 2 + .11, z1 + .02, z1 + .32, o0, o1 + sgn * .05)   # keystone
-        fbox(TR, face, u0 - .2, u1 + .2, z0 - .1, z0, n_out - sgn * .02, n_out + sgn * .16)                # sill
-        sn = Mesher(); fbox(sn, face, u0 - .15, u1 + .15, z0, z0 + .04, n_out, n_out + sgn * .14); sn.out('SillSnow', SNOW, g)
-    for h in FRONT[::2]: window('front', h[0], h[1], h[2], h[3], -1)
-    for sx in (-1, 1):
-        for h in SIDE: window(sx, h[0], h[1], h[2], h[3], sx)
-    window('front', FAN[0], FAN[1], FAN[2], FAN[3], -1)   # the fanlight over the doors
-    fbox(TR, 'front', DR[0] - .2, DR[0], FL, FAN[3] + .1, 0, -.08); fbox(TR, 'front', DR[1], DR[1] + .2, FL, FAN[3] + .1, 0, -.08)
-    fbox(SA, 'front', DR[0], DR[1], DR[3], FAN[2], T / 2 - .06, T / 2 + .06)   # the transom bar between door and fanlight
-    SA.out('LibSashes', SASH, g); GL.out('LibGlass', GLASS, g); TR.out('LibSurrounds', TRIM, g)
-    put(box('LibDoorRight', (DR[1] - .02, .06, DR[3] - FL - .02), (DR[1] / 2, T / 2, (FL + DR[3]) / 2), DOORW, bevel=.01), g)   # the fixed leaf
-    DP = Mesher()
-    for (zp, hp) in ((FL + .55, .7), (FL + 1.75, 1.1)): DP.box((DR[1] / 2, T / 2 - .04, zp), (DR[1] - .3, .03, hp))
-    DP.out('LibDoorPanels', DOORW, g)
-    lantern(g, DR[0] - .6, -.02, FL + 2.3); lantern(g, DR[1] + .6, -.02, FL + 2.3)
-    wreath(g, DR[1] / 2, -.06, FL + 1.85, r=.16)
-    aboard(g, PX + .7, PY - .4)
-    put(blob('Drift', [{'co': (sx * (X2 + .3), d * t, 0), 'r': .3, 'size': (1.2, 2.6, .55)} for sx in (-1, 1) for t in (.3, .75)]
-             + [{'co': (sx * (PX + .5), PY + .3, 0), 'r': .3, 'size': (1.4, 1.4, .5)} for sx in (-1, 1)]
-             + [{'co': (w * t, d + .3, 0), 'r': .3, 'size': (2.6, 1.2, .5)} for t in (-.25, .25)], SNOW, res=.07, ratio=.4), g)
-    # ---- inside: oak planks, a red runner, dark oak wainscot under cream plaster, a coffered ceiling, hanging globes
-    put(box('LibFloorBase', (2 * IX, IY1 - IY0, .03), (0, d / 2, FL - .015), OAKD), g)
-    FP = Mesher()
-    for i, x_ in enumerate(np.arange(-IX + .08, IX - .02, .16)):
-        y0_ = IY0 + (r_.uniform(0, 1.2) if i % 2 else 0); ys_ = [IY0] + list(np.arange(y0_ + 1.8, IY1, 2.4)) + [IY1]
-        for a_, b_ in zip(ys_[:-1], ys_[1:]):
-            if b_ - a_ > .05: FP.box((x_, (a_ + b_) / 2, FL + .006), (.152, b_ - a_ - .006, .012))
-    FP.out('LibPlanks', FLOOR, g)
-    put(box('LibThreshold', (DR[1] - DR[0] + .1, T + .04, .04), (0, T / 2, FL - .01), TRIM), g)
-    put(box('LibRunner', (1.4, 5.6, .012), (0, .5 + 2.8, FL + .018), RUG), g)
-    RB = Mesher()
-    for sx in (-1, 1): RB.box((sx * .62, 3.3, FL + .02), (.08, 5.5, .012))
-    for y_ in (.58, 6.02): RB.box((0, y_, FL + .02), (1.32, .08, .012))
-    RB.out('LibRunnerBorder', RUGB, g)
-    IN, WS, WR = Mesher(), Mesher(), Mesher()
-    WTOP = FL + .95
-    wall(IN, 'front', -IX, IX, WTOP, CH, T, T + .015, FRONT); wall(WS, 'front', -IX, IX, FL, WTOP, T, T + .03, FRONT)
-    wall(IN, 'back', -IX, IX, WTOP, CH, IY1 - .015, IY1, []); wall(WS, 'back', -IX, IX, FL, WTOP, IY1 - .03, IY1, [])
-    for sx in (-1, 1):
-        wall(IN, sx, IY0, IY1, WTOP, CH, sx * (IX - .015), sx * IX, SIDE); wall(WS, sx, IY0, IY1, FL, WTOP, sx * (IX - .03), sx * IX, SIDE)
-        fbox(WR, sx, IY0, IY1, WTOP - .03, WTOP + .03, sx * (IX - .06), sx * IX); fbox(WR, sx, IY0, IY1, FL, FL + .14, sx * (IX - .05), sx * IX)
-    for n_, face in ((T, 'front'), (IY1, 'back')):
-        s_ = 1 if face == 'front' else -1
-        for a_, b_, c_, e_ in rects(-IX, IX, WTOP - .03, WTOP + .03, FRONT if face == 'front' else []): fbox(WR, face, a_, b_, c_, e_, n_, n_ + s_ * .06)
-        for a_, b_, c_, e_ in rects(-IX, IX, FL, FL + .14, FRONT if face == 'front' else []): fbox(WR, face, a_, b_, c_, e_, n_, n_ + s_ * .05)
-    IN.out('LibPlasterWalls', PLASTER, g); WS.out('LibWainscot', OAKD, g); WR.out('LibRails', OAK, g)
-    LN = Mesher()   # oak linings in the window reveals (the stone would read as raw wall from inside)
-    for h in FRONT[::2] + [FAN]:
-        fbox(LN, 'front', h[0], h[1], h[2] - .03, h[2], T / 2 + .05, T + .03); fbox(LN, 'front', h[0], h[1], h[3], h[3] + .03, T / 2 + .05, T + .03)
-    for sx in (-1, 1):
-        for h in SIDE:
-            fbox(LN, sx, h[0], h[1], h[2] - .03, h[2], sx * (X2 - T / 2 - .05), sx * (IX - .03))
-            fbox(LN, sx, h[0], h[1], h[3], h[3] + .03, sx * (X2 - T / 2 - .05), sx * (IX - .03))
-    LN.out('LibReveals', OAK, g)
-    put(box('LibCeiling', (2 * IX, IY1 - IY0, .04), (0, d / 2, CH + .02), PLASTER), g)
-    CF = Mesher()
-    for y_ in np.arange(IY0 + 1.45, IY1 - .3, 1.45): CF.box((0, y_, CH - .09), (2 * IX, .16, .18))
-    for x_ in (-3.85, -1.9, 0, 1.9, 3.85): CF.box((x_, d / 2, CH - .09), (.16, IY1 - IY0, .18))
-    for sx in (-1, 1): CF.box((sx * (IX - .08), d / 2, CH - .1), (.16, IY1 - IY0, .2))
-    CF.box((0, IY0 + .08, CH - .1), (2 * IX, .16, .2)); CF.box((0, IY1 - .08, CH - .1), (2 * IX, .16, .2))
-    CF.out('LibCoffers', BEAM, g)
-    for (lx, ly) in ((-2.9, 2.6), (2.9, 2.6), (-2.9, 4.6), (2.9, 4.6), (0, 6.3), (0, 1.8)):
-        put(box('PendantCord', (.012, .012, 1.0), (lx, ly, CH - .5), IRON), g)
-        cyl('PendantCap', .06, .07, (lx, ly, CH - 1.03), BRASS, verts=12)
-        put(ico('PendantGlobe', .17, (lx, ly, CH - 1.2), SHADEM, scale=(1, 1, .9), sub=2), g)
-    # ---- books: one mesh per spine colour; shelves of oak up the side walls between the windows and across the back
-    SH, BOOKS = Mesher(), {}
-    def books(face, u0, u1, z_, n_wall, depth, sgn):
-        """A shelf of books on `face` from u0 to u1 standing on z_, spines toward the room (sgn: the room's direction)."""
-        t = u0 + .02
-        while t < u1 - .04:
-            if r_.random() < .06: t += r_.uniform(.06, .14); continue   # a gap where a book is out
-            bw, bh, bd = r_.uniform(.025, .055), r_.uniform(.19, .3), r_.uniform(.17, min(.24, depth - .04))
-            if t + bw > u1 - .02: break
-            n0 = n_wall + sgn * (depth - bd - .01)
-            lean = r_.random() < .04
-            fbox(BOOKS.setdefault(r_.choice(BOOK_C), Mesher()), face, t, t + bw, z_, z_ + bh, n0, n0 + sgn * bd, rot=None)
-            t += bw + (.03 if lean else .002)
-    SHZ = [FL + .1 + k * .42 for k in range(6)]; STOP = FL + 2.62
-    def shelf_unit(face, u0, u1, n_wall, depth, sgn, zs, top):
-        n1 = n_wall + sgn * depth
-        fbox(SH, face, u0, u1, FL, top, n_wall, n_wall + sgn * .02)                       # the back board
-        for u_ in (u0, u1): fbox(SH, face, u_ - .02, u_ + .02, FL, top, n_wall, n1)        # ends
-        for z_ in zs: fbox(SH, face, u0, u1, z_ - .03, z_, n_wall, n1)
-        fbox(SH, face, u0 - .04, u1 + .04, top, top + .06, n_wall, n1 + sgn * .03)         # the crown
-        fbox(SH, face, u0, u1, FL, FL + .07, n1 - sgn * .02, n1)                           # the kick
-        for z_ in zs: books(face, u0 + .02, u1 - .02, z_, n_wall, depth, sgn)
-    for sx in (-1, 1):
-        for (a_, b_) in ((.45, 1.45), (3.05, 5.25), (6.85, IY1 - .42)):
-            shelf_unit(sx, a_, b_, sx * IX, .36, -sx, SHZ, STOP)
-    BZS = [FL + .1 + k * .42 for k in range(7)]
-    shelf_unit('back', -IX + .02, IX - .02, IY1, .38, -1, BZS, FL + 3.02)
-    SH.out('LibShelves', OAK, g)
-    for c, m in BOOKS.items(): m.out('LibBooks', mat('Book%06X' % c, c, .7), g)
-    LD = Mesher()   # a rolling ladder on the back shelves: rails, rungs, a brass rail it hangs on
-    lx0, ly0 = 3.6, IY1 - .38
-    LD.box((0, IY1 - .42, FL + 2.85), (2 * IX - .4, .03, .03))
-    for sx in (-1, 1): LD.box((lx0 + sx * .22, ly0 - .45, FL + 1.42), (.05, .05, 2.95), rot=(-.16, 0, 0))
-    for k in range(9): zz = FL + .2 + k * .32; LD.box((lx0, ly0 - .45 + (zz - FL - 1.42) * math.tan(.16), zz), (.44, .05, .03))   # rungs follow the rails' lean to the shelves
-    LD.out('LibLadder', OAKD, g)
-    put(box('LadderRail', (2 * IX - .4, .03, .03), (0, IY1 - .44, FL + 2.88), BRASS), g)
-    # ---- two reading tables, chairs, green banker's lamps, a few open books
-    TB, CHR = Mesher(), Mesher()
-    for tx in (-2.9, 2.9):
-        ty0, ty1, tz = 2.0, 4.9, FL + .76
-        TB.box((tx, (ty0 + ty1) / 2, tz - .02), (1.05, ty1 - ty0, .05))
-        TB.box((tx, (ty0 + ty1) / 2, tz - .1), (.9, ty1 - ty0 - .15, .1))
-        for a_ in (-1, 1):
-            for b_ in (-1, 1): TB.box((tx + a_ * .42, (ty0 + ty1) / 2 + b_ * ((ty1 - ty0) / 2 - .1), (FL + tz - .05) / 2), (.08, .08, tz - .05 - FL))
-        for sy_ in (-1, 1):
-            for cy_ in (2.55, 3.45, 4.35):
-                cx_ = tx + sy_ * .78
-                CHR.box((cx_, cy_, FL + .45), (.42, .42, .05))
-                for a_ in (-1, 1):
-                    for b_ in (-1, 1): CHR.box((cx_ + a_ * .17, cy_ + b_ * .17, FL + .21), (.04, .04, .43))
-                CHR.box((cx_ + sy_ * .19, cy_, FL + .8), (.04, .4, .62), rot=(0, sy_ * .08, 0))
-        for ly in (2.85, 4.05):   # the lamps
-            cyl('LampBase', .07, .03, (tx, ly, tz + .015), BRASS, verts=12)
-            put(box('LampStem', (.02, .02, .3), (tx, ly, tz + .17), BRASS), g)
-            put(box('LampArm', (.02, .2, .02), (tx, ly, tz + .32), BRASS), g)
-            cyl('LampShade', .07, .34, (tx, ly, tz + .3), LAMPG, verts=10, rot=(math.pi / 2, 0, 0), r2=.07)
-        for (bx_, by_, a_) in ((tx - .25, 3.1, .2), (tx + .2, 4.4, -.3)):   # open books on the table
-            for s_ in (-1, 1): put(box('OpenBook', (.15, .21, .012), (bx_ + s_ * .075 * math.cos(a_), by_ + s_ * .075 * math.sin(a_), tz + .012 + .01), PAPER, rot=(0, -s_ * .08, a_)), g)
-    TB.out('LibTables', OAK, g); CHR.out('LibChairs', OAKD, g)
-    # ---- a wing chair and a side table by the front right window
-    put(box('WingSeat', (.7, .65, .4), (4.55, 1.25, FL + .22), GREEN, bevel=.03), g)
-    put(box('WingBack', (.7, .18, .8), (4.55, 1.62, FL + .75), GREEN, bevel=.03), g)
-    for sx in (-1, 1): put(box('WingArm', (.14, .6, .3), (4.55 + sx * .3, 1.28, FL + .55), GREEN, bevel=.03), g)
-    cyl('SideTable', .22, .03, (3.85, 1.0, FL + .58), OAK, verts=14); cyl('SideTableLeg', .03, .56, (3.85, 1.0, FL + .28), OAK, verts=8)
-    for k in range(3): put(box('BookStack', (.2, .15, .035), (3.85, 1.0, FL + .615 + k * .036), mat('Book%06X' % BOOK_C[k], BOOK_C[k], .7), rot=(0, 0, .2 * k)), g)
-    # ---- the circulation desk, a card catalogue and a globe
-    DX0, DX1, DY0, DY1, DTOP = -1.7, 1.7, 6.35, 6.95, FL + 1.0
-    put(box('LibDesk', (DX1 - DX0, DY1 - DY0, DTOP - FL), ((DX0 + DX1) / 2, (DY0 + DY1) / 2, (FL + DTOP) / 2), OAK), g)
-    put(box('LibDeskTop', (DX1 - DX0 + .1, DY1 - DY0 + .1, .05), ((DX0 + DX1) / 2, (DY0 + DY1) / 2, DTOP + .025), OAKD, bevel=.01), g)
-    DPN = Mesher()
-    for x_ in np.arange(DX0 + .35, DX1 - .2, .68): DPN.box((x_ + .17, DY0 - .012, FL + .52), (.55, .025, .62))
-    DPN.box(((DX0 + DX1) / 2, DY0 - .015, FL + .06), (DX1 - DX0, .03, .12))
-    DPN.out('LibDeskPanels', OAKD, g)
-    ez = DTOP + .05
-    put(ico('DeskBell', .06, (1.2, DY0 + .15, ez + .03), BRASS, scale=(1, 1, .6)), g); cyl('DeskBellBase', .06, .015, (1.2, DY0 + .15, ez + .008), OAKD, verts=12)
-    for k in range(4): put(box('ReturnBook', (.22, .16, .04), (-1.1, DY0 + .25, ez + .02 + k * .042), mat('Book%06X' % BOOK_C[k + 3], BOOK_C[k + 3], .7), rot=(0, 0, .15 * (k % 2))), g)
-    put(box('StampPad', (.12, .08, .02), (.3, DY0 + .2, ez + .01), mat('LibInk', 0x2E2A4A, .6)), g)
-    cyl('Stamp', .02, .1, (.45, DY0 + .2, ez + .05), OAKD, verts=8)
-    put(box('CardTray', (.3, .2, .08), (-.4, DY0 + .2, ez + .04), OAK), g)
-    for k in range(8): put(box('Card', (.004, .14, .07), (-.5 + k * .03, DY0 + .2, ez + .07), PAPER), g)
-    CC, PL = Mesher(), Mesher()   # the card catalogue: drawers in a grid, brass pulls
-    ccx, ccy, cw, cd, chh = -3.7, 6.65, 1.1, .5, FL + 1.35
-    CC.box((ccx, ccy, (FL + chh) / 2 + .1), (cw, cd, chh - FL - .2))
-    for a_ in (-1, 1):
-        for b_ in (-1, 1): CC.box((ccx + a_ * (cw / 2 - .05), ccy + b_ * (cd / 2 - .05), FL + .1), (.06, .06, .2))
-    for i in range(4):
-        for j in range(6):
-            dx_ = ccx - cw / 2 + .06 + (i + .5) * (cw - .12) / 4; dz_ = FL + .3 + (j + .5) * (chh - FL - .35) / 6
-            CC.box((dx_, ccy - cd / 2 - .01, dz_), ((cw - .12) / 4 - .03, .02, (chh - FL - .35) / 6 - .03))
-            PL.box((dx_, ccy - cd / 2 - .03, dz_ - .02), (.06, .02, .02))
-    CC.out('CardCatalogue', OAK, g); PL.out('CatalogPulls', BRASS, g)
-    gx_, gy_ = 3.7, 6.65
-    GS = Mesher()
-    for k in range(3):
-        a_ = k * TAU_ / 3; GS.box((gx_ + .16 * math.cos(a_), gy_ + .16 * math.sin(a_), FL + .35), (.04, .04, .7), rot=(.18 * math.sin(a_), -.18 * math.cos(a_), 0))
-    GS.out('GlobeStand', OAKD, g)
-    put(torus('GlobeRing', .26, .015, (gx_, gy_, FL + 1.0), BRASS, seg=24, ring=4), g)
-    put(ico('Globe', .24, (gx_, gy_, FL + 1.0), GLOBE_M, sub=3), g)
-    put(torus('GlobeMeridian', .27, .012, (gx_, gy_, FL + 1.0), BRASS, rot=(math.pi / 2, 0, .4), seg=24, ring=4), g)
-    # ---- a QUIET PLEASE board over the back shelves
-    QB = (0.0, IY1 - .03, FL + 3.55)
-    put(box('QuietBoard', (2.0, .04, .42), QB, OAKD, bevel=.01), g)
-    letters('QuietText', 'QUIET PLEASE', 'Ultra-Regular.ttf', 1.0, .006, (QB[0], QB[1] - .025, QB[2]), BRASS, g, width=1.6, height=.2)   # faces -Y, toward the room
-    # ---- textures, then one mesh; the swinging door leaf on its hinge (shop.gd swings ShopDoor)
-    print('LIBRARY_TEXTURED', weather(g, 0.0, 'Lib'), 'materials')
-    join_children(g, 'LibMesh')
-    root = item('Town_library', LIB_X); g.location = (LIB_X, 0, 0); parent_keep(g, root)
-    L0, LW_, DH = LIB_X + DR[0] + .01, -DR[0] - .02, DR[3] - FL - .02
-    dp = empty('ShopDoor', (L0, T / 2, FL), root)   # the left leaf, hinged at its left edge (DoorSwing swings it inward)
-    DL = Mesher()
-    DL.box((L0 + LW_ / 2, T / 2, FL + DH / 2), (LW_, .06, DH))
-    for (zp, hp) in ((.55, .7), (1.75, 1.1)): DL.box((L0 + LW_ / 2, T / 2 - .04, FL + zp), (LW_ - .3, .03, hp))
-    DL.out('DoorLeaf', DOORW, dp)
-    put(ico('DoorKnob', .035, (L0 + LW_ - .1, T / 2 - .06, FL + 1.05), BRASS), dp)
-    put(box('DoorPlate', (.06, .012, .22), (L0 + LW_ - .1, T / 2 - .035, FL + 1.07), BRASS), dp)
-    letters('DoorOpen', 'OPEN', 'Bungee-Regular.ttf', 1.0, .004, (L0 + LW_ / 2, T / 2 - .06, FL + 1.55), BRASS, dp, width=.36, height=.09)
-    print('LIBRARY_DOOR_TEXTURED', weather(dp, LIB_X, 'Lib'), 'materials')
-    empty('ShopLight', (LIB_X, 3.5, CH - .5), root); empty('Shopkeeper', (LIB_X, 7.6, FL), root)
-    return g
+    """The library's glass, ceiling, colliders and markers, walk-in, 12 x 9 m, a portico of four columns over three steps. All you see
+    is clay: build_library.py (clay_library.glb) outside, build_library_inside.py (clay_library_in.glb) inside, on these measurements."""
+    X2, T, FL = w / 2, .22, FND; Z0, Z1 = FL + .9, FL + 3.6
+    return clay_shell('Library', LIB_X, w, d, T, FL, FL + 4.5, FL + 5.0, FL + 5.0, [(-5.1, -3.7, Z0, Z1), (3.7, 5.1, Z0, Z1)], (-.85, .85, FL, FL + 3.3), (0, 3.5, FL + 4.0), (0, 7.6, FL), steps=False,
+        glass=[((sx * (X2 - T / 2), y, (Z0 + Z1) / 2), (.02, 1.3, Z1 - Z0)) for sx in (-1, 1) for y in (2.25, 6.05)] + [((0, T / 2, FL + 3.0), (1.7, .02, .6))],   # the side windows, the fanlight
+        solid=[((.59, T / 2, FL + 1.3), (.52, .08, 2.6)),                                                    # the door's fixed right leaf, short of the middle (the keeper's radius is .3)
+               ((0, -1.05, (FL - .4) / 2), (6.8, 2.1, FL + .4)), ((0, -1.05, FL + 4.2), (6.8, 2.1, 1.2))]     # the portico's deck and what the columns carry
+            + [((0, -2.25 - k * .3, (FL * (2 - k) / 3 - .4) / 2), (6.2 - k * .3, .32, FL * (2 - k) / 3 + .4)) for k in range(3)]
+            + [((x, -1.7, FL + 1.8), (.42, .42, 3.6)) for x in (-2.7, -.9, .9, 2.7)])
 
 def townhall_bld(key, front, f, w, d, seed=1):
     """The town hall's colliders, window glass, ceiling and markers, walk-in, 14 x 11 m, a portico of six columns over wide steps.
@@ -1633,16 +1003,16 @@ SPEC = [   # key, kind, (front, facing), w, d, options
     ('townhall', 'townhall', (np.array([67.0, -38.2]), np.array([0.0, 1.0])), 14.0, 11.0, dict()),   # townhall_bld: set back so its portico steps stop at the sidewalk
     ('arcade', 'arcade', ARC_AT, 16.0, 12.0, dict()),   # arcade_bld: on the road in, opposite the gas station
     ('church', 'church', CHURCH_AT, 11.0, 24.0, dict()),   # church_bld (church.py): the walk-in church, its tower's door on the chapel's round (Christian 2026-12-13)
-    ('mill', 'mill', (np.array([40.4, -64.0]), unit(1, .15)), 7.0, 8.0, dict(st=2, roof='front', pitch=40, siding=0x6B4A32, door=0x5A3A26, dx=-1.8, wins=[(-1.8 + 1.6, .9, .1, .1)][:0])),
-    ('boathouse', 'boathouse', (np.array([67.8, 28.0]), np.array([-1.0, 0.0])), 6.5, 8.0, dict(st=1, sh=3.2, roof='front', pitch=40, siding=0x9A3A2E, wins=[], side_wins=True)),
+    ('mill', 'mill', (np.array([40.4, -64.0]), unit(1, .15)), 7.0, 8.0, dict(st=2, roof='front', pitch=40, siding=0x6B4A32, door=0x5A3A26)),
+    ('boathouse', 'boathouse', (np.array([67.8, 28.0]), np.array([-1.0, 0.0])), 6.5, 8.0, dict(st=1, sh=3.2, roof='front', pitch=40, siding=0x9A3A2E, door=0x7A2E26)),
 ]
-HOUSES = [(-8, -23.6), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -23.2), (17, -34), (65, -48), (66, -58), (67, -67),
+LOTS = [(-8, -23.6), (-2, -33), (4, -40), (15, -48), (27, -49), (13, -23.2), (17, -34), (65, -48), (66, -58), (67, -67),
           (97, -15), (60, 1), (80, 10.5), (-8, 9), (24, 9), (46, 5)]
 SIDINGS = [0x6E8B74, 0x4F6E8C, 0xB8573E, 0xD8C49A, 0x7A5C8C, 0x8C4A44, 0xE6E0D2, 0x5E7F8F, 0xC98E4E, 0x6F8F5E]
 ROOFS = [0x3E2B23, 0x4A505A, 0x5A3A30, 0x3F4A3C]
 DOORS = [0x8E2A26, 0x2E5A3E, 0x2E4A6E, 0xC9A23A, 0x5A3A26]
 HOUSE_DROP = {0, 5, 7, 10, 11, 13}   # their lots went to Square Street, the town hall's new spot and the inn (indices kept: the rest keep their looks); 5 to the post office, pushed back by the street's parking lane; 13 to the grocery; 0 to the coffee house, pushed back by the wider street
-for k, (hx, hz) in enumerate(HOUSES):
+for k, (hx, hz) in enumerate(LOTS):
     if k in HOUSE_DROP: continue
     hr = _r.Random(200 + k); w_, d_ = hr.choice((6.5, 7.0, 7.5, 8.0)), hr.choice((6.0, 6.5, 7.0))
     sid = SIDINGS[k % len(SIDINGS)]
@@ -1792,69 +1162,10 @@ SIGNS.append(('speed', np.array([-13.5, float(st_ke(-13.5)) + .75]), np.array([-
 SIGNS.append(('speed', *right_post(MAIN, MAIN.S[-1] - 16, -1)))   # and for those leaving the square
 YP.out('DashCentre', DASH, gr, road_mesh); WP.out('DashStopLines', PARK, gr, road_mesh)
 # the signs: modelled plates on galvanised posts, snow on their tops; each built facing -Y, then turned to face its drivers
-SRED, SWHITE, SBLACK = mat('SignRed', 0xB3202A, .45), mat('SignWhite', 0xF2F0EA, .45), mat('SignBlack', 0x1C1C1E, .5)
-SBACK, SPOST = metal('SignBack', 0x9EA2A8, .5, .7), metal('SignPost', 0xA9ADB2, .4, .8)
-def road_sign(kind, px, pz, F):
-    s_ = empty('Sign_' + kind, (0, 0, 0), gr); top = 2.55 if kind != 'speed' else 2.6; zc = 2.15
-    put(box('SignPostBar', (.06, .06, top + .35), (0, .045, (top - .35) / 2), SPOST), s_)
-    if kind == 'stop':
-        rot = (math.pi / 2, math.radians(22.5), 0)
-        put(cone('StopBack', .395, .395, .012, (0, .012, zc), SBACK, verts=8, rot=rot), s_)
-        put(cone('StopRim', .38, .38, .01, (0, 0, zc), SWHITE, verts=8, rot=rot), s_)
-        put(cone('StopFace', .345, .345, .01, (0, -.006, zc), SRED, verts=8, rot=rot), s_)
-        letters('StopText', 'STOP', 'Bungee-Regular.ttf', 1.0, .004, (0, -.013, zc), SWHITE, s_, width=.5, height=.17)
-        put(blob('SignSnow', [{'co': (0, .0, zc + .36), 'r': .05, 'size': (5.0, 1.0, .5)}], SNOW, res=.012, ratio=.5), s_)
-    elif kind == 'yield':
-        def tri(name, a, y0, y1, m):   # a point-down triangle of side a, its top edge at zc + .3
-            zt = zc + .27; h = a * math.sqrt(3) / 2; pts = [(-a / 2, zt), (a / 2, zt), (0, zt - h)]
-            v_ = [(x_, y_, z_) for y_ in (y0, y1) for (x_, z_) in pts]
-            put(poly(name, v_, [(2, 1, 0), (3, 4, 5), (1, 4, 3, 0), (2, 5, 4, 1), (0, 3, 5, 2)], m), s_)
-        tri('YieldBack', .92, .006, .018, SBACK); tri('YieldRim', .9, -.004, .006, SRED); tri('YieldFace', .56, -.01, -.004, SWHITE)
-        letters('YieldText', 'YIELD', 'Bungee-Regular.ttf', 1.0, .004, (0, -.012, zc + .12), SRED, s_, width=.26, height=.07)
-        put(blob('SignSnow', [{'co': (0, .0, zc + .28), 'r': .05, 'size': (8.0, 1.0, .5)}], SNOW, res=.012, ratio=.5), s_)
-    else:
-        put(box('SpeedBack', (.62, .012, .78), (0, .012, zc + .1), SBACK), s_)
-        put(box('SpeedFace', (.6, .01, .76), (0, 0, zc + .1), SWHITE), s_)
-        BD = Mesher()
-        for z_ in (zc + .1 - .35, zc + .1 + .35): BD.box((0, -.006, z_), (.54, .004, .02))
-        for x_ in (-.26, .26): BD.box((x_, -.006, zc + .1), (.02, .004, .72))
-        BD.out('SpeedBorder', SBLACK, s_)
-        letters('SpeedText', 'SPEED', 'Bungee-Regular.ttf', 1.0, .004, (0, -.008, zc + .36), SBLACK, s_, width=.4, height=.08)
-        letters('SpeedText2', 'LIMIT', 'Bungee-Regular.ttf', 1.0, .004, (0, -.008, zc + .24), SBLACK, s_, width=.36, height=.08)
-        letters('SpeedNum', '25', 'Bungee-Regular.ttf', 1.0, .004, (0, -.008, zc - .02), SBLACK, s_, height=.26)
-        put(box('SignSnow', (.6, .05, .025), (0, .004, zc + .49), SNOW), s_)
-    s_.rotation_euler.z = math.atan2(F[0], F[1]); s_.location = BL(px, pz, .14)
-for kind, p, F in SIGNS: road_sign(kind, p[0], p[1], F)
+for kind, p, F in SIGNS:   # clay (build_square.py square); here is the post you bump into
+    g = frame('Sign_' + kind, gr); solids(g, 'SignPost', [((0, .045, 1.25), (.08, .08, 2.6))]); place(g, p[0], p[1], math.atan2(F[0], F[1]), .14); prop('Sign_' + kind, p[0], p[1], math.atan2(F[0], F[1]), .14)
 LAYOUT['signals'] = [{'x': round(float(p[0]), 3), 'z': round(float(p[1]), 3), 'yaw': round(math.atan2(F[0], F[1]), 4), 'group': g_} for p, F, g_ in SIGNALS]
 print('TOWN_MARKS', len(YP.F), 'yellow and', len(WP.F), 'white faces,', len(SIGNS), 'signs,', len(SIGNALS), 'traffic lights')
-
-# Town_signal (traffic_signal.gd, signal.tscn): a galvanised pole with a mast arm over the lane toward local -X (the road's
-# middle, seen from the drivers), a head at the arm's end and one on the pole, lenses toward -Y (the drivers). The lenses
-# are their own meshes (LensRed/LensAmber/LensGreen, each its own material) so the game lights them in turn.
-SIG_X = 350
-sg = item('Town_signal', SIG_X)
-HOUS, VISOR = mat('SignalHousing', 0x2E3A30, .55), mat('SignalVisor', 0x1E2620, .6)
-LENS = {'Red': mat('LensRed', 0x5A1410, .2), 'Amber': mat('LensAmber', 0x5A3E10, .2), 'Green': mat('LensGreen', 0x123E22, .2)}
-put(cone('SignalPole', .1, .075, 5.5, (SIG_X, 0, 2.6), SPOST, verts=12), sg)
-put(cone('SignalBase', .2, .16, .3, (SIG_X, 0, .1), SPOST, verts=12), sg)
-put(cone('SignalArm', .065, .045, 3.1, (SIG_X - 1.55, 0, 5.1), SPOST, verts=10, rot=(0, math.pi / 2, 0)), sg)
-put(box('SignalBrace', (1.5, .04, .04), (SIG_X - .7, 0, 4.78), SPOST, rot=(0, math.radians(-22), 0)), sg)
-put(cone('SignalCap', .11, .02, .12, (SIG_X, 0, 5.4), SPOST, verts=12), sg)
-put(blob('SignalArmSnow', [{'co': (SIG_X - 1.5, 0, 5.16), 'r': .04, 'size': (36.0, 1.4, .6)}], SNOW, res=.015, ratio=.5), sg)
-def signal_head(hx, hz):
-    put(box('SignalHousing', (.34, .26, 1.0), (hx, 0, hz), HOUS, bevel=.03), sg)
-    put(box('SignalBackplate', (.56, .02, 1.2), (hx, .14, hz), mat('SignalPlate', 0x111311, .6)), sg)
-    VS = Mesher()
-    for k, (nm, dzz) in enumerate((('Red', .31), ('Amber', 0.0), ('Green', -.31))):
-        put(cone('Lens' + nm, .11, .11, .02, (hx, -.135, hz + dzz), LENS[nm], verts=16, rot=(math.pi / 2, 0, 0)), sg)
-        VS.box((hx, -.27, hz + dzz + .125), (.27, .26, .015), rot=(-.25, 0, 0))
-        for sx in (-1, 1): VS.box((hx + sx * .13, -.23, hz + dzz + .04), (.015, .18, .17))
-    VS.out('SignalVisors', VISOR, sg)
-    put(blob('SignalSnow', [{'co': (hx, 0, hz + .52), 'r': .07, 'size': (2.2, 1.6, .5)}], SNOW, res=.015, ratio=.5), sg)
-signal_head(SIG_X - 2.7, 4.5)
-signal_head(SIG_X - .32, 3.0)
-put(box('SignalBracket', (.2, .06, .06), (SIG_X - .16, 0, 3.3), SPOST), sg); put(box('SignalBracket', (.2, .06, .06), (SIG_X - .16, 0, 2.7), SPOST), sg)
-put(box('SignalHanger', (.04, .04, .14), (SIG_X - 2.7, 0, 5.04), SPOST), sg)
 
 LAYOUT['place']['SquareTree'] = {'x': TREE_AT[0], 'z': TREE_AT[1], 'yaw': 0.0, 'y': .6}
 
@@ -1966,6 +1277,46 @@ for (cx_, cz_, sx_, sz_) in ((TB[0] - .5, (TB[2] - 7) / 2, 1, (-7 - TB[2])), (TB
                              (TB[1] + .5, (TB[2] + TB[3]) / 2, 1, TB[3] - TB[2]), ((TB[0] + TB[1]) / 2, TB[2] - .5, TB[1] - TB[0], 1),
                              ((TB[0] + TB[1]) / 2, TB[3] + .5, TB[1] - TB[0], 1)):
     LAYOUT['walls'].append({'x': cx_, 'z': cz_, 'sx': sx_, 'sz': sz_, 'h': 24.0})
+# what fills the yards and the empty corners (build_yards.py sculpts them): name -> [(x, z, yaw in degrees)], a fence or a wall in lengths
+YARDS = {
+    'fort': [(1.5, -58.5, 20)],
+    'snowkids': [(4.9, -61, 10), (92.4, 1.8, -150)],
+    'picnic': [(9, -57.5, 12), (2.6, -65, 80), (79.4, -53.2, 60), (16.6, 15.6, 90), (96.6, 28.6, 20)],
+    'swings': [(13.5, -61.5, 8)],
+    'slide': [(18.5, -64, 0)],
+    'seesaw': [(22.5, -62, -20)],
+    'firering': [(17, -70, 0)],
+    'garden': [(18.5, -56.3, 15), (24.7, -21, 90)],
+    'scarecrow': [(21.6, -57.8, 10)],
+    'clothesline': [(26, -57, 8), (76, -69.2, 15)],
+    'woodpile': [(31.8, -57.4, -60), (17, 19.6, 180), (-14.5, -22.4, 180)],
+    'cart': [(29, -64, -70)],
+    'boulders': [(28.5, -72.5, 0), (19, -79.5, 60), (-3.6, -61, 30), (84.5, -70, 0), (39.9, -14, 0), (97.4, -13.2, 0), (-7, -52.5, 0), (44, 38.6, 0)],
+    'doghouse': [(30.7, -54.6, 150)],
+    'rail': [(4.8, -74.2, -6), (7.25, -73.95, -6), (9.7, -73.7, -6), (18.2, -74.9, -5)],
+    'firsign': [(93.2, -46.8, 30)],
+    'fir': [(85.8, -60.0, 0), (86.5, -57.7, 40), (85.8, -55.4, 80), (86.5, -53.1, 120), (88.0, -60.0, 70), (88.7, -57.7, 110), (88.0, -55.4, 150), (88.7, -53.1, 190), (90.2, -60.0, 140), (90.9, -57.7, 180), (90.2, -55.4, 220), (90.9, -53.1, 260)],
+    'sleigh': [(79.6, -46.4, 20), (88, 2.6, -160)],
+    'well': [(91.6, -42.6, 20)],
+    'drystone': [(93.2, -63.5, 90), (93.2, -61.0, 90), (93.2, -58.5, 90), (93.2, -56.0, 90)],
+    'moose': [(57.2, -40.2, -90)],
+    'notice': [(57.4, -45.2, -90)],
+    'bushes': [(57.6, -35.6, -80), (24.6, -12.7, 0), (100.5, -13.4, 40), (-6.2, -22.6, 180), (-15.6, 22, 0)],
+    'bikes': [(43.2, -24.2, 90)],
+    'snowman': [(52.6, 3.4, 170), (23.5, 19, 150), (-4, 14, 0)],
+    'birdtable': [(26.8, 18, 200), (84.6, 1.9, 20), (-3.8, -44.6, 60), (81.8, -41, 0)],
+    'rowboat': [(40.4, 29.6, 80), (69.6, 33.6, 10)],
+    'chopping': [(19.6, 20.2, 0), (-9.8, -34.6, 0)],
+    'mailbox0': [(-0.51, -28.49, 65), (25.51, -45.87, 12), (64.02, -68.17, -98), (46.05, 2.57, -166)],
+    'mailbox1': [(4.9, -35.74, 44), (19.72, -31.27, -154), (79.82, 13.99, 156)],
+    'mailbox2': [(14.67, -42.32, 26), (61.97, -60.1, -106), (24.28, 6.33, -180)],
+    'picket': [(-2.14, -23.73, 79), (-1.63, -25.79, 74), (1.14, -31.62, 55), (2.4, -33.27, 50), (7.52, -38.13, 38), (9.19, -39.33, 34), (10.93, -40.45, 31), (17.89, -43.82, 21), (19.82, -44.51, 18), (21.8, -45.12, 16), (28.98, -46.63, 9), (31.02, -46.89, 7), (22.45, -32.3, -159), (16.66, -29.45, -148), (63.37, -64.85, -103), (62.88, -62.85, -105), (61.06, -56.66, -108), (60.42, -54.72, -108), (59.78, -52.77, -109), (84.28, 16.16, 156), (82.41, 15.32, 156), (76.48, 12.78, 158), (74.53, 12.12, 173), (27.18, 6.33, -177), (50.76, 0.72, -148), (48.86, 1.73, -157), (42.58, 3.27, -172), (40.55, 3.59, -167)],
+}
+for n_, at_ in YARDS.items():
+    r_ = .15 if n_ in ('picket', 'rail', 'drystone') or n_.startswith('mailbox') else .5   # on a slope it stands on its lowest corner
+    for x_, z_, a_ in at_:
+        assert float(net_sd(x_, z_)) > NET_WALK and float(paved_sd(x_, z_)) > 0 and foot_d(x_, z_) > .3 and pdist([(x_, z_)], RIVER)[0][0] > RW + 1, 'YARDS: %s at %s, %s is on a road, a walk, water or a building' % (n_, x_, z_)
+        prop('Yard_' + n_, x_, z_, math.radians(a_), min(float(ground_h(x_ + i_ * r_, z_ + j_ * r_)) for i_ in (-1, 0, 1) for j_ in (-1, 0, 1)) - .02)
 LAYOUT['box'] = list(TB)
 DATA = os.path.join(OUT, '..', '..', 'data')
 if os.path.isdir(DATA):

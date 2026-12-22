@@ -114,7 +114,7 @@ static func _run(life: TownLife, player: Node3D):
 	var stopped := 0
 	var moved := 0.0
 	var from := Vector3.ZERO
-	while hour < 17.2:   # nearly half an hour past the chat (about 4:44 PM): time to make it up
+	while hour < 17.3:   # half an hour past the chat (about 4:46 PM): time to make up the longest one (12 s)
 		hour += 1.0 / hz / NightClock.DAY_HOUR   # the afternoon's pace, as TownLife.walk_hours counts it
 		NightClock.hold = hour
 		await tree.physics_frame

@@ -590,14 +590,16 @@ static func _talk(life: TownLife, player: Node3D):   # untyped: see clerks()
 	player.rotation.y += PI   # looking away: she must not be put back where the timetable says
 	var last := b.global_position
 	var top := 0.0
+	var pace := 0.0   # along the walk; `top` has the sidestep in it too, partly forward round a corner
 	for _k in 150:   # about 10 s of game time (--check runs at time_scale 4)
 		await tree.physics_frame
 		if not is_instance_valid(b) or life.bodies.get("hazel") != b:
 			return "town life: a late Hazel was taken away and put back instead of walking"
 		var v: float = Vector2(b.global_position.x - last.x, b.global_position.z - last.z).length() / player.get_physics_process_delta_time()
 		top = maxf(top, v)
+		pace = maxf(pace, b.walk.v if b.walk else 0.0)
 		last = b.global_position
-	if top > 3.0 or top < TownLife.SPEED * 1.15 or top > TownLife.SPEED * 1.4:
+	if top < TownLife.SPEED * 1.15 or top > TownLife.SPEED * 1.3 + TownLife.SIDESTEP or pace < TownLife.SPEED * 1.15 or pace > TownLife.SPEED * 1.4:
 		return "town life: a late Hazel walked at %.2f m/s at most, want %.2f" % [top, TownLife.SPEED * 1.3]
 	# mid-walk: she stops and faces the keeper
 	var ahead := b.global_transform.basis.z * Vector3(1, 0, 1)
