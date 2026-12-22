@@ -3,6 +3,9 @@
 [ext_resource type="Script" path="res://scripts/shop.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/town_diner.glb" id="2"]
 [ext_resource type="Script" path="res://scripts/jukebox.gd" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/props_diner.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_diner.glb" id="5"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_diner_in.glb" id="6"]
 
 [node name="Shop" type="Node3D"]
 script = ExtResource("1")
@@ -11,6 +14,12 @@ kind = "diner"
 counter = Vector3(0.4, 0.6, -3.9)
 
 [node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("5")]
+
+[node name="Inside" parent="Model" instance=ExtResource("6")]
+
+[node name="Props" parent="." instance=ExtResource("4")]
 
 [node name="Light" type="OmniLight3D" parent="."]
 position = Vector3(-2.4, 2.6, -3)

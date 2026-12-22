@@ -215,10 +215,10 @@ def sculpt(c):
             for h, w in ((.004, .30), (.016, .26)): shade = shade * (1 - w * (1 - ss(scene(parts, *(pts[ii] + vn[ii] * h).T) / h, .15, .95)))   # and in every crease
             cols[ii, :3] = col * (shade * (1 + .035 * noise(x, y, z, 26)))[:, None]
         list(ex.map(tint, np.array_split(o, max(1, min(200, len(o) // 500)))))
-    foot = max(0, -pts[:, 2].min()); pts[:, 2] -= pts[:, 2].min()
+    low = float(pts[:, 2].min()); foot = max(0, -low); pts[:, 2] -= pts[:, 2].min()
     me = bpy.data.meshes.new(c.name); me.from_pydata(pts, [], quads); me.update()
     me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', cols.ravel())
-    ob = bpy.data.objects.new(c.name, me); ob['foot'] = float(foot); bpy.context.collection.objects.link(ob); only(ob); bpy.ops.object.shade_smooth()
+    ob = bpy.data.objects.new(c.name, me); ob['foot'] = float(foot); ob['low'] = low; bpy.context.collection.objects.link(ob); only(ob); bpy.ops.object.shade_smooth()
     return ob
 def only(*obs):
     bpy.ops.object.select_all(action='DESELECT')
@@ -246,6 +246,7 @@ def bake(his, tris, res, name):
     hm = bpy.data.materials.new('hi'); hm.use_nodes = True; hn = hm.node_tree; hb = next(n for n in hn.nodes if n.type == 'BSDF_PRINCIPLED')
     v = hn.nodes.new('ShaderNodeVertexColor'); v.layer_name = 'Col'; hn.links.new(v.outputs['Color'], hb.inputs['Emission Color']); hb.inputs['Emission Strength'].default_value = 1
     for hi in his: hi.data.materials.clear(); hi.data.materials.append(hm)
+    only(*his); bpy.ops.object.join(); his = [bpy.context.view_layer.objects.active]   # one mesh: a bake looks through every object for every pixel
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 1; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'FIXED'; sc.render.threads = CPU
     bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = .008; bk.max_ray_distance = .025; bk.margin = 6
     one = []   # a copy of them all as one mesh: one bake for the shop (a bake costs about 10 s to start, however small)

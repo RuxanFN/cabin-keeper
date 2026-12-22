@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from clay_kit import *
 from mathutils import Euler
 from mathutils.bvhtree import BVHTree
-A = sys.argv[sys.argv.index('--') + 1:]
+A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODELS = os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 OUT = A[A.index('--out') + 1] if '--out' in A else MODELS
 
@@ -820,22 +820,30 @@ SHOPS = {
                 put('walt_lunch', -.12, -5.12, 0, 1.9), put('shop_baskets', -2.10, -.52, 8, 1.2, True), put('unpacking', 3.45, -7.05, -12, 1.2, True), put('broom', -3.45, -5.60, 90, 1.0, True), hang('garlic_braids', 'x+', -5.45, 1.55)],
     'hardware': [put('gus_coffee', 1.42, -3.30, 6, 1.6), put('birdhouses', 1.62, -.53, 180, 1.0, True), put('winter_barrel', 2.40, -.62, -20, 1.0, True), put('salt_sack', 2.46, -1.08, -84, 1.0, True), put('paint_cans', .52, -4.60, 0, 1.0, True),
                  put('dog_corner', 2.40, -1.72, -84, 1.0, True), hang('trout', 'x+', -3.75, 1.75)],
-    'records': [put('headphones', .50, -3.28, 12, 1.6), put('tapes', 2.36, -3.30, 0, 1.6), put('guitar', 2.44, -2.62, -62, 1.0, True), put('amp', -2.46, -4.55, 14, 1.0, True), put('bongos', 2.38, -2.14, -70, 1.0, True), hang('uke_wall', 'x+', -3.95, 1.45)],
-    'post': [put('mail_sled', 1.15, -.62, 180, .9, True), put('pillar_box', -2.62, -.48, 170, 1.3, True), put('lost_mittens', 3.10, -.86, -90, .9), put('stamp_things', -.12, -3.66, 0, 1.45), put('tea_set', -.35, -4.06, 180, 1.45),
-             put('geranium', 1.75, -.285, 180, 1.4), hang('satchel', 'x+', -2.10, 1.42)],
+    'records': [put('headphones', .50, -3.28, 12, 1.6), put('tapes', 2.32, -3.30, 0, 1.6), put('guitar', 2.44, -2.62, -62, 1.0, True), put('amp', -2.46, -4.55, 14, 1.0, True), put('bongos', 2.38, -2.14, -70, 1.0, True), hang('uke_wall', 'x+', -3.95, 1.45)],
+    'post': [put('mail_sled', 1.15, -.62, 180, .9, True), put('pillar_box', -2.62, -.48, 170, 1.3, True), put('lost_mittens', 3.075, -.92, -90, .9), put('stamp_things', -.12, -3.66, 0, 1.45), put('tea_set', -.35, -4.06, 180, 1.45),
+             put('geranium', .30, -.27, 180, 1.4), hang('satchel', 'x+', -2.10, 1.42)],
     'diner': [put('tip_jar', -2.38, -4.32, 0, 2.2), put('pancakes', -1.95, -4.42, -6, 2.2), put('order_pad', -.32, -4.72, 8, 2.2), put('shake_fries', 1.36, -4.30, 6, 2.2), put('cherry_pie', 3.52, -4.66, -12, 2.2), put('batter_bowl', -1.14, -6.52, 0, 2.2),
               put('mop_bucket', -5.42, -4.35, 70, 1.6, True), put('left_behind', .755, -.78, 96, 1.6)],
     'cafe': [put('latte', 2.62, -2.52, -30, 1.7), put('latte', -2.42, -3.62, 60, 1.7), put('fig_tree', 2.98, -1.42, 0, 1.0, True), put('chess', 1.62, -3.92, 6, 1.7), put('read_pile', 2.70, -.35, 170, 1.7), put('carrot_cake', 1.98, -5.22, 0, 2.0), put('flower_jug', .80, -5.36, 30, 2.0),
              put('bean_sack', -3.02, -4.98, 20, 1.0, True), hang('mug_board', 'x+', -4.45, 1.62)],
     'bakery': [put('knead_table', -3.18, -5.00, 90, .9, True), put('baguettes', 3.22, -3.10, 0, .9, True), put('ginger_house', .12, -3.28, 8, 1.8), put('starter', 1.43, -3.22, 0, 1.8), put('flower_jug', 2.62, -1.62, 0, 1.7), hang('apron_hooks', 'x+', -2.35, 1.42), hang('crock_shelf', 'x-', -5.00, 1.72)],
-    'icecream': [put('big_cone', 4.10, -.72, 205, 1.0, True), put('sundae', -1.12, -5.26, 10, 2.0), put('split_boat', 1.18, -5.26, -14, 2.0), put('topping_tray', 2.72, -5.50, 0, 2.0), put('penguin', -2.95, -5.42, 14, 2.0), put('clown_cone', 2.72, -3.36, 20, 1.7), put('teddy', -3.52, -1.70, 90, 1.7)],
-    'gas': [put('night_shift', -2.74, -3.02, 90, 1.8), put('jerky_jar', -2.58, -2.12, 90, 1.8), put('bait_box', 3.26, -4.82, -8, 1.7), put('donut_box', -2.42, -4.92, -4, 1.7), put('firewood', 3.28, -.50, 185, .9, True),
-            put('carburetor', -4.66, -4.78, -84, 1.5), put('dell_lunch', -4.62, -5.72, -96, 1.5), put('race_trophy', -5.64, -6.46, 0, 1.8), put('floor_jack', -9.40, -3.30, 92, .8, True), hang('coveralls', 'z-', -6.4, .72)],
+    'icecream': [put('big_cone', 4.10, -.72, 205, 1.0, True), put('sundae', -1.12, -5.26, 10, 2.0), put('split_boat', 1.42, -5.26, -14, 2.0), put('topping_tray', 2.72, -5.50, 0, 2.0), put('penguin', -2.95, -5.42, 14, 2.0), put('clown_cone', 2.72, -3.36, 20, 1.7), put('teddy', -3.52, -1.70, 90, 1.7)],
+    'gas': [put('night_shift', -2.74, -3.02, 90, 1.8), put('jerky_jar', -2.58, -2.12, 90, 1.8), put('bait_box', 3.26, -4.82, -8, 1.7), put('donut_box', -2.36, -4.95, -4, 1.7), put('firewood', 3.28, -.50, 185, .9, True),
+            put('carburetor', -4.66, -4.78, -84, 1.5), put('dell_lunch', -4.62, -5.72, -96, 1.5), put('race_trophy', -5.64, -6.46, 0, 1.8), put('floor_jack', -9.40, -3.30, 92, .8, True), hang('coveralls', 'z-', -6.0, 1.4)],
 }
 
 
 def shop_tree(key):   # the shop itself in Blender's axes, and its door at ten steps of its swing (door_swing.gd: 1.5 rad)
-    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS, 'town_%s.glb' % key)); new = [o for o in bpy.data.objects if o not in old]
+    old = set(bpy.data.objects)
+    for f in ('town_%s.glb', 'clay_%s.glb', 'clay_%s_in.glb'):   # the diner's clay: build_diner.py, build_diner_inside.py
+        if os.path.exists(p := os.path.join(MODELS, f % key)): bpy.ops.import_scene.gltf(filepath=p)
+    if key == 'gas':   # its garage is a room of its own, set at the bay (gas_station.tscn)
+        had = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS, 'clay_garage_in.glb'))
+        for o in set(bpy.data.objects) - had:
+            if not o.parent: o.location.x -= 6.95
+        bpy.context.view_layer.update()
+    new = [o for o in bpy.data.objects if o not in old]
     V, F, DV, DF = [], [], [], []; at = None
     for o in new:
         hinge = o if o.name.startswith('ShopDoor') else o.parent if o.parent and o.parent.name.startswith('ShopDoor') else None

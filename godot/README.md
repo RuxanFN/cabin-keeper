@@ -810,3 +810,44 @@ Design: `docs/superpowers/specs/2026-12-19-mechanic-garage-design.md`. Kevin, 20
 - **Checks:** `check_car.gd` `_dents` and `_hold_fix` (`-- --check`), `garage.gd` `check` (`--road --check`, from the gas station's). With a parked wagon Dell also offers paint, trim and dash trinkets (`Garage.open_looks`: `DecorScreen` with `garage` set; not in the inn's Decorate).
 - **Shots:** `-- --inn --dent-shots <dir>`; the bay with `QA_TOWN_ONLY=garage_front,garage_in,garage_bench,garage_back,garage_out` and `-- --inn --qa-town <dir>`.
 - Tripo elbows (Christian, 2026-12-20): `reach_arm` alone doesn't say where an elbow goes, and on a Tripo body it folded in across the chest. `Guest._elbow_out` turns every reaching arm so its elbow hangs down and out (`elbow_side`: 0 straight down, 0.75 out). Lap hands rest on their own thighs (`_on_thigh`, through `Faces._want`), and both mittens hold the bowl for the last of the soup.
+
+## Store props (`blender/build_shop_props.py`, Christian, 2026-12-21)
+
+- Every store in Maplewood Falls has its own clay props, about the people who work there: Walt's lunch and a hen egg crock at the grocery, Gus's birdhouses and his dog Moss's bed at the hardware store, Theo's guitar and amp, Agnes's tea and the box of lost mittens, Dot's batter and tip jar, June's board of the regulars' mugs, Rosie's kneading table and floury apron, a penguin at The Scoop (no clerk there), Ray's crossword and, in the garage, Dell's lunch tin, coveralls and second-place cup. Houses, the library, the town hall, the arcade and the church have none.
+- **The look** is the Tripo townsfolk's. `blender/clay_kit.py`: a prop is a list of parts, each a signed distance and a colour, melted together and meshed once (openvdb), the colours darkened in the creases, then thinned and baked. One colour and one normal map (2048) and one material per shop.
+- **Build:** `blender.exe -b --factory-startup --python blender/build_shop_props.py -- grocery` (names separated by commas; 1 to 2 minutes a shop; three Blenders side by side are fine), then import. It writes `assets/models/props_<shop>.glb`, which the shop's scene holds as `Props`: one mesh `NoColClay` (one draw, no collider), plus a coarse hull `Block_<prop>` for each thing on the floor, at least 0.45 m tall so nobody walks over a dog bed.
+- **Placing:** `SHOPS` at the end of the script. `put()` drops a prop on whatever is under it in `town_<shop>.glb`, `hang()` pushes one against a wall. The build exits 1 and prints `CLASH` when a prop touches the shop, another prop or the door at any point of its swing, and `LOOSE` when its foot is over air. After a shop's model changes, build its props again.
+- **Rebake** the navmesh when something on a floor moves: `-- --inn --bake-town-nav` without `--headless`. The colliders file needs nothing: the hulls come in with the glb.
+- **Check:** `check_shop_props.gd`, in `-- --inn --check` before the town's life.
+- **Shots:** `QA_SHOP_AT="name|Grocery|eye x,y,z|look x,y,z;..."` with `-- --inn --qa-town <dir>` saves any view in a shop's own space at 5 PM.
+
+## The diner in clay (`blender/build_diner.py`, `blender/build_diner_inside.py`, Christian, 2026-12-21)
+
+- The Maple Diner is clay inside and out, on the measurements it always had. `town_diner.glb` (`town_map.py`, `diner_bld`) is now only the bare room, the window glass and `DinerOutside-colonly`; `shop_diner.tscn` holds the rest under `Model`: `Clay` (`clay_diner.glb`) and `Inside` (`clay_diner_in.glb`). Change a measurement in `diner_bld` and in `build_diner.py` together.
+- **Outside** (`build_diner.py`): `NoColDinerOut`, one baked map; `NoColDinerGlow`, the neon, sign and lamps; the door on its hinge `ShopDoor`; a hull `Block_<thing>` for each thing on the ground.
+- **Inside** (`build_diner_inside.py`): `@piece(name, scale, triangles, *places)` sculpts a thing once and copies it to each place (ten stools, six benches, every floor tile), then all of it is one mesh and one map. Colliders are the plain boxes of `solids()`: move a piece, move its box. The counter, table, seat and back bar heights are what `props_diner.glb` stands on.
+- **Big things** (`Big`): parts are given in real metres and sculpted small, then scaled up, so soft edges and hand-pressed lumps grow with the piece. The scale also sets how fine the detail and the map are: a smaller scale is crisper.
+- **Build:** `blender.exe -b --factory-startup --python blender/build_diner.py --` and the same for `build_diner_inside.py` (about 3 minutes each; `--only stool,table --preview <path prefix>` renders pictures in about a minute without baking). Import, build `props_diner` again, then bake `--inn --bake-colliders` (headless) and `--inn --bake-town-nav` (not headless).
+
+## The coffee house in clay (`blender/build_cafe.py`, `blender/build_cafe_inside.py`, Christian, 2026-12-21)
+
+- Made the way the diner is (above), on the measurements it always had. `town_cafe.glb` (`town_map.py`, `cafe_bld`) is only the window glass, `CafeOutside-colonly` and `CafeCeiling`, whose name tells the game you are indoors; `shop_cafe.tscn` holds the rest under `Model`: `Clay` (`clay_cafe.glb`) and `Inside` (`clay_cafe_in.glb`). Change a measurement in `cafe_bld` and in `build_cafe.py` together.
+- **`blender/clay_shop.py`** is the part all the clay shops share: `Big` (parts in metres), and `Shop`, whose `@piece(name, scale, triangles, *places)` and `@glows(...)` list the things and whose `build()` sculpts, bakes and writes the glb. `block=True` on a piece gives it a hull on the ground; `door=` hangs the piece `door` on `ShopDoor`. The next shop needs only its pieces.
+- New since the plain one: outside, a cup on the blade sign, coffee pictures on the two panels, June's cat on the bench, bean sacks and a mat; inside, a braided rug, a coat stand, a notice board, a tin sign, sugar bowls, and the brewer, syrups, canisters, plates, radio and towels on the back bar.
+- The six snow drifts along the sides and the back are solid (`CafeDrifts-colonly`). They steer the townsfolk's paths: without them Bram and Pip no longer met, and `-- --inn --check` failed.
+- **Build:** as the diner, with `build_cafe.py` and `build_cafe_inside.py`, then `props_cafe`.
+
+## The grocery in clay (`blender/build_grocery.py`, `blender/build_grocery_inside.py`, Christian, 2026-12-21)
+
+- Pruitt's grocery is built the way the diner is (above): `town_grocery.glb` (`town_map.py`, `grocery_bld`) is the bare shell, the window glass and `GroceryOutside-colonly`; `shop_grocery.tscn` holds `Clay` (`clay_grocery.glb`) and `Inside` (`clay_grocery_in.glb`) under `Model`. The windows, door and floor height are in `grocery_bld` and at the top of `build_grocery.py`: change them together.
+- **Outside**, new with the clay: the crate of produce on the parapet, the PRUITT'S sign on the left wall, potted firs, trees for sale, a loaded sled, firewood and milk churns. The game hangs its own Open/Closed sign on the door, so the door has no OPEN lettering.
+- **Inside**: `stock()` fills the shelves from one sculpt each of the tins, boxes, jars, bags and bottles (`@good(name, width, height, triangles)`), the same way every build. Shelf heights are `LZ`, `GZ` and `BZ`; aisle tops and the counter are what `props_grocery.glb` stands on. Colliders are `solids()`.
+- **Build:** as the diner's, with `props_grocery` rebuilt after it.
+
+## Six more stores in clay (Christian, 2026-12-22)
+
+- The bakery, The Scoop, the hardware store, the record store, the post office and the gas station are built the way the diner is (above). `build_<shop>.py` makes the front (`clay_<shop>.glb`) and `build_<shop>_inside.py` the room (`clay_<shop>_in.glb`); the gas station's garage is a room of its own (`build_garage_inside.py`, set at x -6.95 in `gas_station.tscn`).
+- **The bare shells** (`town_<shop>.glb`: colliders, window glass, ceiling, markers) come from `clay_shell()` in `build_town.py`, called there for the hardware and record stores, in `town_map.py` (`bakery_bld`, `icecream_bld`) and in `post_office.py`. `gas_station.py` keeps the forecourt, the nozzles and the hoses. Change a measurement there and in the shop's own script together.
+- **Shared parts:** `clay_front.py` (walls, awnings, windows, steps, the two cottages) and `clay_room.py` (`Room`: floor, wainscot, plaster, ceiling, casings, lamps, filled shelves).
+- **Textures** of these seven models are imported VRAM compressed (`compress/mode=2`, normals with `compress/normal_map=1`): a 4096 map is about 11 to 22 MB on the graphics card instead of 85. Do the same for a new clay model; Godot imports them uncompressed at first.
+- After changing one: build it, import, then `build_shop_props.py -- <shop>` (it stops on a clash), `--bake-colliders` and `--bake-town-nav`. `CheckShopProps` (`--inn --check`) looks for every part of all nine stores.
