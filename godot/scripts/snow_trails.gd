@@ -19,7 +19,7 @@ extends Node3D
 ##   into another tile), so the fine snow knows where the ground is without raycasts.
 ## - The ring: a 16 m square of snow at 8 cm a vertex round the camera, a little ahead of where it looks, moved in 40 cm
 ##   steps so its vertices stay on fixed world points. It sits on the ground map, takes each cell's snow colour, and dents
-##   for real; under it the ground snow sinks out of the way, and its edge dips under the terrain so the seam does not show.
+##   for real; under it the ground snow is cut out of the way, and its edge dips under the terrain so the seam does not show.
 ##   Past the ring the ground snow only shades the trails (snow.gdshader mode 1, out to 40 m).
 
 const TILE := 25.6
@@ -44,7 +44,7 @@ const TYRE_HALF := 0.13         ## half a tyre's width (drive_car.tscn wheels)
 const TYRE_WALL := 0.05
 const TYRE_RIM_W := 0.08
 const TREAD := 0.11             ## tread bars this far apart along the track
-const WADE := 0.3               ## super deep snow: how deep a post-hole goes (snow.gdshader sinks the ground 0.42 under the ring)
+const WADE := 0.3               ## super deep snow: how deep a post-hole goes (the ground is cut out under the ring)
 const WADE_DRAG := 0.17         ## the channel the shins drag between post-holes...
 const WADE_HALF := 0.2          ## ...half its width at the bottom...
 const WADE_WALL := 0.1          ## ...its crumbly wall...
