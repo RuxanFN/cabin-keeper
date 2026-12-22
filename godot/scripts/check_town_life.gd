@@ -471,6 +471,11 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 			continue
 		q.transform = Transform3D(Basis(), life.to_global(s.pos) + Vector3(0, 1.0, 0))
 		var hit := life.get_world_3d().direct_space_state.intersect_shape(q, 1)
+		for _k in 60:   # a shop door swinging open crosses the spot behind it for a moment
+			if hit.is_empty():
+				break
+			await tree.physics_frame
+			hit = life.get_world_3d().direct_space_state.intersect_shape(q, 1)
 		if not hit.is_empty():
 			return "town life: errand spot %s overlaps %s" % [s.name, (hit[0].collider as Node).name]
 	# the cap: the crowd gives way first
