@@ -20,3 +20,4 @@ while IFS=$'\t' read -r t k o; do
   n=$((n+1)); (( n % 2 == 0 )) && wait
 done < models.tsv
 wait
+bash vram.sh

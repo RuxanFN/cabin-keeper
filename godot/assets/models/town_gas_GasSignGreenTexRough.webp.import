@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c081o6jxrdo7g"
-path="res://.godot/imported/town_gas_GasSignGreenTexRough.webp-9658c3138ce9cec726b50e6b0308ddc1.ctex"
+path.bptc="res://.godot/imported/town_gas_GasSignGreenTexRough.webp-9658c3138ce9cec726b50e6b0308ddc1.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "82b19d684ddc8fd8037cebb67d76c7b3"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_gas_GasSignGreenTexRough.webp"
-dest_files=["res://.godot/imported/town_gas_GasSignGreenTexRough.webp-9658c3138ce9cec726b50e6b0308ddc1.ctex"]
+dest_files=["res://.godot/imported/town_gas_GasSignGreenTexRough.webp-9658c3138ce9cec726b50e6b0308ddc1.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

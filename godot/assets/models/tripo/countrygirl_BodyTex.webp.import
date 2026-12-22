@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://234h6cfiv8ko"
-path="res://.godot/imported/countrygirl_BodyTex.webp-d10c6b3c553a884cef9aa83ded5df880.ctex"
+path.bptc="res://.godot/imported/countrygirl_BodyTex.webp-d10c6b3c553a884cef9aa83ded5df880.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6e6d11752a6ec9c0b05bcc62eb61b58f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/countrygirl_BodyTex.webp"
-dest_files=["res://.godot/imported/countrygirl_BodyTex.webp-d10c6b3c553a884cef9aa83ded5df880.ctex"]
+dest_files=["res://.godot/imported/countrygirl_BodyTex.webp-d10c6b3c553a884cef9aa83ded5df880.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

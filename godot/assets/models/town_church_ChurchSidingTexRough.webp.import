@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5s5sdo2fdsua"
-path="res://.godot/imported/town_church_ChurchSidingTexRough.webp-7917e5d13ded4aa5fa629fc00007e674.ctex"
+path.bptc="res://.godot/imported/town_church_ChurchSidingTexRough.webp-7917e5d13ded4aa5fa629fc00007e674.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ea47a6bb0cc2b58da0081d676a332e5a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_church_ChurchSidingTexRough.webp"
-dest_files=["res://.godot/imported/town_church_ChurchSidingTexRough.webp-7917e5d13ded4aa5fa629fc00007e674.ctex"]
+dest_files=["res://.godot/imported/town_church_ChurchSidingTexRough.webp-7917e5d13ded4aa5fa629fc00007e674.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

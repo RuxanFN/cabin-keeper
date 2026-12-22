@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4skvg24aash4"
-path="res://.godot/imported/town_arcade_ArcClawYellowTexAlbedo.webp-f5558da8d5109fbdae294a2bf5c87354.ctex"
+path.bptc="res://.godot/imported/town_arcade_ArcClawYellowTexAlbedo.webp-f5558da8d5109fbdae294a2bf5c87354.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "127f29ec7b6c7363a5359be41058519d"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_arcade_ArcClawYellowTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_arcade_ArcClawYellowTexAlbedo.webp-f5558da8d5109fbdae294a2bf5c87354.ctex"]
+dest_files=["res://.godot/imported/town_arcade_ArcClawYellowTexAlbedo.webp-f5558da8d5109fbdae294a2bf5c87354.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -208,7 +208,8 @@ static func _free_roots() -> void:
 
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
-	var file := "tripo_items.glb" if name in OWN else "extras.gltf" if extras else "items.gltf"
+	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch"]   # sculpted, one file each (tools/tripo/animals.py)
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -808,8 +809,8 @@ func _make_arm(spec: Dictionary, left: bool) -> Node3D:
 			if mat is BaseMaterial3D:
 				var c := mat.duplicate() as BaseMaterial3D
 				c.cull_mode = BaseMaterial3D.CULL_DISABLED
-				if c.resource_name.begins_with("Sleeve"):   # the sleeves are the keeper's coat (KeeperBody.look_for): the grandson's red wool, the granddaughter's green parka
-					c.albedo_color = Guest.c(KeeperBody.look_for(keeper).coat)
+				if c.resource_name.begins_with("Sleeve"):   # the sleeves are the keeper's coat (KeeperBody.COAT): the grandson's red wool, the granddaughter's green parka
+					c.albedo_color = Guest.c(KeeperBody.COAT[keeper])
 				cloth(c)
 				inst.set_surface_override_material(i, c)
 	var d := (spec.dir as Vector3).normalized()

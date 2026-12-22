@@ -59,12 +59,9 @@ func _ready() -> void:
 	_build_world()
 	_build_ui()
 	_music = AudioStreamPlayer.new()
-	var m = Sfx.own_song()
-	if m == null:
-		m = load("res://assets/music/lofi-winter.mp3")
-		if m:
-			m.loop = true
+	var m = load("res://assets/music/lofi-winter.mp3")
 	if m:
+		m.loop = true
 		_music.stream = m
 		add_child(_music)
 		_apply_volume()
@@ -574,7 +571,7 @@ func _keeper_portrait(keeper: String) -> Control:
 	var cam := Camera3D.new()
 	cam.fov = 24.0
 	vp.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.45, 1.75), Vector3(0, 1.38, 0), Vector3.UP)
+	cam.look_at_from_position(Vector3(0, 1.53, 2.0), Vector3(0, 1.46, 0), Vector3.UP)
 	var key := DirectionalLight3D.new()   # warm key from the front left
 	key.light_color = Color(1, 0.84, 0.66)
 	key.light_energy = 1.25
@@ -597,10 +594,7 @@ func _keeper_portrait(keeper: String) -> Control:
 	body.keeper = keeper
 	vp.add_child(body)
 	body.rotation.y = PI + (0.28 if keeper == "f" else -0.28)   # three-quarter view, each turned toward the other
-	box.ready.connect(func():
-		for m in body.person.find_children("*", "MeshInstance3D", true, false):   # the player's own body only throws a shadow above the legs
-			(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		body.head.rotation.x = -0.06)   # chin up a touch for the camera
+	box.ready.connect(func(): body.head.rotation.x = -0.06)   # chin up a touch for the camera
 	return frame
 
 

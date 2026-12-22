@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cw55wg1ticfmr"
-path="res://.godot/imported/tripo_items_journal_basecolor.jpg-bef8088597264eeb78479015b8ffd0c9.ctex"
+path.bptc="res://.godot/imported/tripo_items_journal_basecolor.jpg-bef8088597264eeb78479015b8ffd0c9.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ee94152cc75ee023f82c7d2d17dc2207"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo_items_journal_basecolor.jpg"
-dest_files=["res://.godot/imported/tripo_items_journal_basecolor.jpg-bef8088597264eeb78479015b8ffd0c9.ctex"]
+dest_files=["res://.godot/imported/tripo_items_journal_basecolor.jpg-bef8088597264eeb78479015b8ffd0c9.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -39,5 +40,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=2048
 detect_3d/compress_to=1

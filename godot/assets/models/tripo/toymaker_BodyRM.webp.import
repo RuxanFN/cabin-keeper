@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8xg0ysiibfr5"
-path="res://.godot/imported/toymaker_BodyRM.webp-f8b8e4af49139b63264e714b1f9a25bd.ctex"
+path.bptc="res://.godot/imported/toymaker_BodyRM.webp-f8b8e4af49139b63264e714b1f9a25bd.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "352b7fb1e0dbcd14c73b3c6d3475a507"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/toymaker_BodyRM.webp"
-dest_files=["res://.godot/imported/toymaker_BodyRM.webp-f8b8e4af49139b63264e714b1f9a25bd.ctex"]
+dest_files=["res://.godot/imported/toymaker_BodyRM.webp-f8b8e4af49139b63264e714b1f9a25bd.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

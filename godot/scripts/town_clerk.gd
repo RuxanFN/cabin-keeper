@@ -111,6 +111,7 @@ func _walk(dt: float, keeper: Node3D) -> bool:
 	if body.path.size() < 2:
 		return true
 	if keeper.global_position.distance_to(body.global_position) < 0.9:
+		body.pause(dt)
 		return false
 	var done := body.path_walk(dt)
 	body.position.y = body._along(body.walk, body.walk.s).y   # path_walk walks the inn's flat floor; shop floors and the diner's landing aren't at 0
@@ -139,6 +140,7 @@ func _idle(dt: float, keeper: Node3D) -> void:
 	if to.length() < LOOK:
 		yaw = atan2(to.x, to.z)
 	body.rotation.y += body._ang_diff(yaw, body.rotation.y) * minf(1.0, dt * 3.0)
+	body.stand(dt)
 
 
 func _leave(dt: float, keeper: Node3D) -> void:

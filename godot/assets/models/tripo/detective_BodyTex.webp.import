@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ds7idnmq8ep8m"
-path="res://.godot/imported/detective_BodyTex.webp-1718e842dca7c00f69f51e5812cab749.ctex"
+path.bptc="res://.godot/imported/detective_BodyTex.webp-1718e842dca7c00f69f51e5812cab749.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "df019fadcc192ae35d3b2abab154b438"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/detective_BodyTex.webp"
-dest_files=["res://.godot/imported/detective_BodyTex.webp-1718e842dca7c00f69f51e5812cab749.ctex"]
+dest_files=["res://.godot/imported/detective_BodyTex.webp-1718e842dca7c00f69f51e5812cab749.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

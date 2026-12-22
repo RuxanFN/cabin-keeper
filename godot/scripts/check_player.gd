@@ -22,12 +22,24 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	var hidden_scene := Node3D.new()
 	hidden_scene.visible = false
 	host.add_child(hidden_scene)
-	var kb := KeeperBody.new(player)
-	hidden_scene.add_child(kb)
-	var shown: Array = kb.person.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.visible 		and m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and not kb.legs[0].is_ancestor_of(m) 		and not kb.legs[1].is_ancestor_of(m)).map(func(m): return m.name)
+	for who in KeeperBody.MODEL:
+		var kb := KeeperBody.new(player)
+		kb.keeper = who
+		hidden_scene.add_child(kb)
+		var shown: Array = kb.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.visible \
+			and m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and m != kb._legs).map(func(m): return m.name)
+		if shown.size():
+			return "keeper body (%s): %d pieces above the legs are drawn for your own eyes (%s), built in a hidden scene" % [who, shown.size(), shown[0]]
+		var hip: Vector3 = kb.legs[0].position
+		if absf(hip.y - 0.64) > 0.01 or absf(kb.knees[0].position.y + 0.3) > 0.01 or absf(hip.x - KeeperBody.HIP_X) > 0.01:
+			return "keeper body (%s): hips at %.2f m, %.2f m out, knees %.2f m under them; the car, the benches and the prints want .64, %.2f and .30" % [
+				who, hip.y, hip.x, -kb.knees[0].position.y, KeeperBody.HIP_X]
+		for i in 60:   # a second's walk
+			kb._v = 1.9   # wherever the keeper is standing now
+			kb.update(1.0 / 60.0, Vector2(0, -1), false, 1.9)
+			if absf(kb.position.y + kb._low() + player.sink) > 0.005:
+				return "keeper body (%s): the lower boot is %.3f m off the ground in a walk" % [who, kb.position.y + kb._low() + player.sink]
 	hidden_scene.free()
-	if shown.size():
-		return "keeper body: %d pieces above the legs are drawn for your own eyes (%s), built in a hidden scene" % [shown.size(), shown[0]]
 	# the look ray beats the nearest: two prompts, the aimed one is farther from the keeper
 	player.global_position = Vector3(-11, 0.4, 9.8)
 	player.rotation.y = 0.0

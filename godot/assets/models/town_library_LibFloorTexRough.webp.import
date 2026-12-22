@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5n0k0x3t62ef"
-path="res://.godot/imported/town_library_LibFloorTexRough.webp-c4cd6de2c88aa37cbadd95298d5ff3d0.ctex"
+path.bptc="res://.godot/imported/town_library_LibFloorTexRough.webp-c4cd6de2c88aa37cbadd95298d5ff3d0.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6eaea85208a44774045e7f3239b050b5"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_library_LibFloorTexRough.webp"
-dest_files=["res://.godot/imported/town_library_LibFloorTexRough.webp-c4cd6de2c88aa37cbadd95298d5ff3d0.ctex"]
+dest_files=["res://.godot/imported/town_library_LibFloorTexRough.webp-c4cd6de2c88aa37cbadd95298d5ff3d0.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

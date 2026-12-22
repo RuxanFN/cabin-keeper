@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://01y6d262tcnd"
-path="res://.godot/imported/town_gas_GasClapboardTexAlbedo.webp-aee0d588d3e06b6e20a355bf9bf7e755.ctex"
+path.bptc="res://.godot/imported/town_gas_GasClapboardTexAlbedo.webp-aee0d588d3e06b6e20a355bf9bf7e755.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "20df74ddf028c8a963f911149635fcb2"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_gas_GasClapboardTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_gas_GasClapboardTexAlbedo.webp-aee0d588d3e06b6e20a355bf9bf7e755.ctex"]
+dest_files=["res://.godot/imported/town_gas_GasClapboardTexAlbedo.webp-aee0d588d3e06b6e20a355bf9bf7e755.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

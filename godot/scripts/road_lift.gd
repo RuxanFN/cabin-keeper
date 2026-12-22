@@ -102,7 +102,7 @@ var car: VehicleBody3D
 var convo: Conversations      ## their own, so the inn's guests and the road never share one
 var paid := 0
 var _t := 0.0                 ## s in the current state
-var _w := {"ph": 0.0}         ## Guest.stride's walk phase
+var _w := {"ph": 0.0}         ## Guest.gait's walk phase (the snowman's hops)
 var _hold := 0.0              ## s the line on screen has been fully typed
 var _talked := false
 var _door_tw: Tween
@@ -316,7 +316,7 @@ func _board(dt: float) -> void:
 		var v := 1.1
 		p.global_position = _ground(p.global_position + d.normalized() * minf(v * dt, d.length()))
 		p.rotation.y = lerp_angle(p.rotation.y, atan2(d.x, d.z), 1.0 - pow(0.001, dt))
-		Guest.stride(p, _w, dt, v)
+		p.gait(_w, dt, v)
 		var grip := p.to_global(Vector3(0.06, 0.96, 0.34))
 		p.reach_arm(0, grip)
 		sign.global_transform = Transform3D(Basis(Vector3.UP, p.rotation.y), grip)

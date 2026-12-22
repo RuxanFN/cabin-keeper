@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbvhavrpjkxyl"
-path="res://.godot/imported/road_maples_MapleLeafAtlas.png-0ec3798eddef36cb89bfdfc22b31a78a.ctex"
+path.bptc="res://.godot/imported/road_maples_MapleLeafAtlas.png-0ec3798eddef36cb89bfdfc22b31a78a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7258339e90f7c43538e8ead308718586"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/road_maples_MapleLeafAtlas.png"
-dest_files=["res://.godot/imported/road_maples_MapleLeafAtlas.png-0ec3798eddef36cb89bfdfc22b31a78a.ctex"]
+dest_files=["res://.godot/imported/road_maples_MapleLeafAtlas.png-0ec3798eddef36cb89bfdfc22b31a78a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

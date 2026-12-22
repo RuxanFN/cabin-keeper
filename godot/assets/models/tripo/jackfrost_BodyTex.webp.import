@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4xgrg0327tvu"
-path="res://.godot/imported/jackfrost_BodyTex.webp-7fb313280aa6dae2e24bcafa4ac3f2b8.ctex"
+path.bptc="res://.godot/imported/jackfrost_BodyTex.webp-7fb313280aa6dae2e24bcafa4ac3f2b8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f424af46d1fa1c434ad7b4b27266ee9b"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/jackfrost_BodyTex.webp"
-dest_files=["res://.godot/imported/jackfrost_BodyTex.webp-7fb313280aa6dae2e24bcafa4ac3f2b8.ctex"]
+dest_files=["res://.godot/imported/jackfrost_BodyTex.webp-7fb313280aa6dae2e24bcafa4ac3f2b8.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

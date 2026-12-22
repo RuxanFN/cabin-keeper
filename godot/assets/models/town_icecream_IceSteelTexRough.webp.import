@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwo76ji8skni3"
-path="res://.godot/imported/town_icecream_IceSteelTexRough.webp-ddb85a8ce359fd570a5805fdc35237d1.ctex"
+path.bptc="res://.godot/imported/town_icecream_IceSteelTexRough.webp-ddb85a8ce359fd570a5805fdc35237d1.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7558b2668ce299012927ad7e0a3a5f69"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_icecream_IceSteelTexRough.webp"
-dest_files=["res://.godot/imported/town_icecream_IceSteelTexRough.webp-ddb85a8ce359fd570a5805fdc35237d1.ctex"]
+dest_files=["res://.godot/imported/town_icecream_IceSteelTexRough.webp-ddb85a8ce359fd570a5805fdc35237d1.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

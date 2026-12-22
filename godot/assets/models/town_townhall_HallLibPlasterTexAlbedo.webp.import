@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7i8q1tv2fxkf"
-path="res://.godot/imported/town_townhall_HallLibPlasterTexAlbedo.webp-566cc886296523120b92e8418f78a23d.ctex"
+path.bptc="res://.godot/imported/town_townhall_HallLibPlasterTexAlbedo.webp-566cc886296523120b92e8418f78a23d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "873b222f965c183b20a27b2b6a5ce78d"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_townhall_HallLibPlasterTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_townhall_HallLibPlasterTexAlbedo.webp-566cc886296523120b92e8418f78a23d.ctex"]
+dest_files=["res://.godot/imported/town_townhall_HallLibPlasterTexAlbedo.webp-566cc886296523120b92e8418f78a23d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

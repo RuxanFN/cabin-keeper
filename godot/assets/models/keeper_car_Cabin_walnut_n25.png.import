@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://de1hnbrmf5few"
-path="res://.godot/imported/keeper_car_Cabin_walnut_n25.png-bccdd5b19639f551ee1bb7b870c2e43b.ctex"
+path.bptc="res://.godot/imported/keeper_car_Cabin_walnut_n25.png-bccdd5b19639f551ee1bb7b870c2e43b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7189f0a31a4cd162021420c2465d58f3"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/keeper_car_Cabin_walnut_n25.png"
-dest_files=["res://.godot/imported/keeper_car_Cabin_walnut_n25.png-bccdd5b19639f551ee1bb7b870c2e43b.ctex"]
+dest_files=["res://.godot/imported/keeper_car_Cabin_walnut_n25.png-bccdd5b19639f551ee1bb7b870c2e43b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
