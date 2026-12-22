@@ -460,6 +460,11 @@ func _check_pass2() -> void:
 		bad = "the forest set %d of %d trees and shrubs on the ground" % [fo.settled, fo.decor.size() + fo.shrubs.size()]
 	if bad == "" and fo and not fo.decor.any(func(t): return t.y > 0.2):
 		bad = "no tree in the woods was lifted onto rising ground (all still at y 0)"
+	if bad == "":
+		for tune: PerfTune in get_children().filter(func(n): return n is PerfTune):
+			while tune.batched == null or not tune.batched._done:
+				await get_tree().process_frame
+			bad = tune.batched.check()
 	if bad != "":
 		push_error("CHECK FAILED: graphics pass 2: " + bad)
 		get_tree().quit(1)

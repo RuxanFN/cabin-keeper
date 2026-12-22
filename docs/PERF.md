@@ -120,3 +120,16 @@ Screenshots of ten inn views before and after differ no more than two runs of th
 New tools: `--perf-ablate` (engine features off one at a time; with `--perf-town` in town), `--perf-tris` (triangles per owner and per
 shadow light, `--under <node>` to go deeper), `--perf-town --perf-scripts` (each script's cost called by hand).
 Left: the inn's 2,000-4,500 draw calls (mesh merge, as above), and the townsfolk's bodies, about 96 nodes each moved every tick.
+
+## Toward 144 fps: shadow blur and merged furniture, 2026-12-21 (same PC and settings)
+`-- --inn --perf-spots --settled`, seven spots: 10.0 ms (100 fps) before, 7.3 ms (136 fps) after; each spot 6.7-7.9 ms (126-150 fps),
+95th percentile 8.5-9.6, worst frames 15-18. Town (`--perf-town`): 14.5 to 12.4 ms (about 81 fps). 144 fps is 6.9 ms.
+1. Shadow softness: with a light size (`light_size`, `light_angular_distance`) every lit pixel searches for how soft its shadow is.
+   About 3 ms of GPU at 1440p. The sun, porch lantern and hearth now have size 0 and a fixed `shadow_blur` (3 and 4) picked to look the same.
+2. `StaticBatch` (`scripts/static_batch.gd`): each still piece of the inn is drawn as one mesh per material, about 3,000 surfaces fewer.
+   The pieces' own meshes stay in the tree, switched off in the renderer, so colliders, lookups by name and scripts work as before.
+   A piece in which a part moves, hides or changes material goes back to its own meshes, and prints `static batch: put back ...`;
+   if that shows a piece that always moves, add it to `MOVING`. Runs behind the loading screen (about 1.6 s more).
+   `-- --no-batch` turns it off. Checked in `-- --inn --check`. `--perf-tris --left` lists what is still drawn one by one, and why.
+Left: 4x MSAA (1.8 ms; 2x gave stripes in the fog), `snow.gdshader` (0.9 ms), the sun's cascade blend (about 0.8 ms), physics-tick frames
+(the 95th percentile), and the town: its buildings are not merged, and its people wait for the new models.

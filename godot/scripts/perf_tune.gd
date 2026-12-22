@@ -9,11 +9,29 @@ const FAR := 45.0
 const ROOM := AABB(Vector3(-3.95, -0.2, -2.95), Vector3(7.9, 4.5, 5.9))   ## inside the cabin's log walls (x +-4.1, z +-3.1), the inn's space
 const FAR_LAYER := 1 << 14   ## the apron: one box round the whole map, so every lamp's shadow map drew all of it
 var cut := 0
+var batching := true   ## false on the title, and once it has run
+var batched: StaticBatch
 
 
 func _ready() -> void:
 	await get_tree().create_timer(1.5).timeout
 	apply(get_parent())
+	if not LoadingScreen.covering:
+		await batch(4000)
+
+
+## Merge the inn's still pieces (StaticBatch), `budget` us a frame. The loading screen runs it once the inn is shown, behind
+## its picture; a direct launch runs it from _ready.
+func batch(budget: int) -> void:
+	var inn := get_parent().get_node_or_null("Inn") as Node3D
+	if inn == null or not batching or "--no-batch" in OS.get_cmdline_user_args():
+		return
+	batching = false
+	batched = StaticBatch.new()
+	add_child(batched)
+	var t0 := Time.get_ticks_msec()
+	await batched.start(inn, budget)
+	print("static batch: %d pieces, %d surfaces fewer, %d ms, slowest piece %.0f ms" % [batched.pieces.size(), batched.saved, Time.get_ticks_msec() - t0, batched.slowest])
 
 
 func apply(root: Node) -> int:

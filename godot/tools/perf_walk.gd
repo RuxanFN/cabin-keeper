@@ -103,6 +103,26 @@ static func ablate(tr: SceneTree) -> void:
 		"3d": func(on): root.disable_3d = not on,
 		"physics": func(on): Engine.physics_ticks_per_second = 60 if on else 1,
 	}
+	var flat := StandardMaterial3D.new()
+	var by_shader := {}   # shader file -> the materials' owners
+	for g in tr.root.find_children("*", "GeometryInstance3D", true, false):
+		var ms := []
+		if g is MeshInstance3D and g.mesh:
+			ms = range(g.mesh.get_surface_count()).map(func(i): return g.get_active_material(i))
+		elif g is MultiMeshInstance3D and g.multimesh and g.multimesh.mesh:
+			ms = [g.material_override] if g.material_override else range(g.multimesh.mesh.get_surface_count()).map(func(i): return g.multimesh.mesh.surface_get_material(i))
+		for m in ms:
+			if m is ShaderMaterial and m.shader and m.shader.resource_path:
+				by_shader.get_or_add(m.shader.resource_path.get_file(), {})[m] = m.shader
+	var soft := func(q): RenderingServer.directional_soft_shadow_filter_set_quality(q)
+	steps["sun softness"] = func(on): suns.map(func(l): l.light_angular_distance = 0.6 if on else 0.0)
+	steps["sun filter very low"] = func(on): soft.call(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if on else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	steps["lamp softness"] = func(on): omnis.map(func(l): l.light_size = 0.08 if on else 0.0)
+	steps["cascade blend"] = func(on): suns.map(func(l): l.directional_shadow_blend_splits = on)
+	var plain := Shader.new()
+	plain.code = "shader_type spatial;\nvoid fragment() { ALBEDO = vec3(0.5); }"
+	for sh in by_shader:
+		steps["shader " + sh] = func(on): by_shader[sh].keys().map(func(m): m.shader = by_shader[sh][m] if on else plain)
 	for k in [""] + steps.keys() + [""]:
 		if k:
 			steps[k].call(false)
@@ -115,7 +135,7 @@ static func ablate(tr: SceneTree) -> void:
 			await tr.process_frame
 			c += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
 			g += RenderingServer.viewport_get_measured_render_time_gpu(vp)
-		print("PERF without %-14s frame %6.2f ms, render cpu %5.2f, gpu %5.2f, draws %d" % [k if k else "(nothing)", (Time.get_ticks_usec() - t0) / 240000.0, c / 240.0, g / 240.0,
+		print("PERF without %-28s frame %6.2f ms, render cpu %5.2f, gpu %5.2f, draws %d" % [k if k else "(nothing)", (Time.get_ticks_usec() - t0) / 240000.0, c / 240.0, g / 240.0,
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
 		if k:
 			steps[k].call(true)

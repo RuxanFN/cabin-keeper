@@ -209,6 +209,8 @@ func apply(preview := {}) -> void:
 				u[0].set_surface_override_material(u[1], t.sh if o.has("pat") else t.std)
 		if c.key == "cardash":
 			get_tree().call_group("car_trinkets", "show_id", o.id)
+	if is_inside_tree():
+		get_tree().call_group("static_batch", "look_all")   # a pattern is another material: those pieces go back to their own meshes now
 
 
 ## A paint chip for the panel: the finish's main colours.
