@@ -186,6 +186,8 @@ var _st := {}              ## key -> {to, arrived, sit_k, seat, sit_from, seat_h
 var _paths := {}           ## "from|to" -> walk path in town space
 var _seats := {}           ## sit place -> [hips (town space), seat height above the ground, 0 if no seat]
 var _t := 0.0
+var _job := -1            ## the worker threads' group task building them
+var _leaving := false
 var warmed := false       ## every look's bare body is built (_warm; world.gd settled waits for it)
 
 
@@ -211,15 +213,26 @@ func _warm() -> void:
 			Guest.warm(look)
 			await get_tree().process_frame
 	else:
-		var job := WorkerThreadPool.add_group_task(func(i: int) -> void: Guest.warm(looks[i]), looks.size())
-		while not WorkerThreadPool.is_group_task_completed(job):
-			await Engine.get_main_loop().process_frame   # the tree's own, so leaving the town early still ends the job
-		WorkerThreadPool.wait_for_group_task_completion(job)
+		_job = WorkerThreadPool.add_group_task(func(i: int) -> void:
+			if not _leaving:
+				Guest.warm(looks[i]), looks.size())
+		while not WorkerThreadPool.is_group_task_completed(_job):
+			await get_tree().process_frame
+			if _leaving:
+				return   # _exit_tree has ended the job
+		WorkerThreadPool.wait_for_group_task_completion(_job)
+		_job = -1
 	warmed = true
 	Guest.warmed = true
 
 
 func _exit_tree() -> void:
+	_leaving = true
+	if _job != -1:   # quitting while the bodies were still being built hung the game: they wait on the main thread's rendering queue (as in world.gd)
+		while not WorkerThreadPool.is_group_task_completed(_job):
+			RenderingServer.force_sync()
+			OS.delay_msec(2)
+		WorkerThreadPool.wait_for_group_task_completion(_job)
 	Guest.drop_bare()
 
 

@@ -930,8 +930,8 @@ func _check() -> String:
 	hill.frozen = false
 	var far = Vector3(0, -1000, 0)
 	var rode = {}
-	for step in 900:   # 90 s
-		var dt = 0.1
+	for step in 1800:   # 90 s, at 20 frames a second: any slower and a step is too short to follow
+		var dt = 0.05
 		for e in events:
 			if e.state == "gone" or e.rig == null:
 				continue

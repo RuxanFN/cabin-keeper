@@ -25,7 +25,7 @@ to land back in the keeper). `check_cheats.gd` covers them in `--check`.
   sways, the menu fades in piece by piece, Continue eases the camera toward the door, menu buttons tick on focus, and the night
   is random each time: steady snow, a blizzard or clear with the northern lights (`--weather steady|blizzard|clear` for shots).
   Who keeps the inn? is two photos and no names: head and shoulders of `KeeperBody` in a SubViewport, studio light, a cream
-  print border; hover or arrow onto one (it lifts and glows), click or Enter picks it. `KeeperBody.look_for(who)`: the
+  print border; hover or arrow onto one (it lifts and glows), click or Enter picks it. The two are clay models ("Tripo people"): the
   granddaughter wears the green parka, red scarf and beanie, long auburn hair; the grandson a red wool coat (1.0's grandson
   sleeve), leather mitts, navy scarf, charcoal earflap hat, short dark hair. In play too: body, bench, car and the sleeves.
 - The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
@@ -354,6 +354,17 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
     loads (8 s, not 26; one a frame when headless, whose renderer can't make meshes on two threads). Road people wait for `Guest.warmed`.
   - Feet wider than a boot (`big_feet` in `TripoSkin._reweight`) and a beard the colour of the coat (`beard_drop`) need naming there.
   - `TownHold` puts held things in front of each body's own belly (`TripoSkin.clear`), in its own hands (`hand_offs`) and at its own `mouth_off`.
+- **The keepers you play (2026-12-21):** `grandson.glb` and `granddaughter.glb`, from `sculpt_grandson.py` and `sculpt_granddaughter.py`
+  (what they share is `keeper_kit.py`). `KeeperBody` wears one as a `Guest` body, so they have everyone's eyes, ankles and walk.
+  - Your own eyes see only the legs: `KeeperBody._cut` takes the triangles below the coat's hem (`HEM`, `keeper_kit.py` HEM) once per model.
+    Any other camera sees the whole keeper. Nothing of theirs may hang below the hem.
+  - `conv.sh` gives them hips at .64 m and knees at .34 m, the heights the car, the benches and `KeeperPrints` pose them by (`check_player.gd` tests it).
+  - The body rides at whatever height puts the lower boot on the ground (`_low`), and `sole` is that boot's middle, so prints land under it.
+  - At the wheel the head (in your own eyes) and the forearms are shrunk away (`CarCockpit.GONE`): the body is one skinned surface.
+  - The first-person arms are still `keeper_arms.py`; the sleeve colour is `KeeperBody.COAT`, so keep it and the sculpt's coat the same.
+  - After any rebuild with `conv.sh`, remake that one's masks (`tripo_lids.tscn -- <key>`; without the `--` it redoes everyone's): the old
+    ones paint skin on the new texture map's coat and scarf.
+  - Any check or shots run plays the granddaughter; add `--grandson` for the grandson.
 - **Animals (2026-12-21):** deer, fox, moose, reindeer, polar bear, husky, hare, chickadee and bullfinch come from the same kit:
   `BLENDER=... bash tools/tripo/animals.sh [kinds]` runs `tools/tripo/animals.py` and writes `assets/models/animals/<kind>.glb`, one piece per joint
   with the old joint names. `Hands.clone_item("Animal_<kind>")` (and `Prop_hare`, `Prop_bird`, `Prop_bullfinch`) loads them. `road_animals.glb` is no longer used.

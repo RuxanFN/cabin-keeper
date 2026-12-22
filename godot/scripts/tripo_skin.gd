@@ -13,6 +13,7 @@ var _skel_inv: Transform3D
 static var lock := Mutex.new()   ## held for the shared tables below and Guest._bare: the loading screen builds bodies on several threads (TownLife._warm)
 static var _cloth := {}   ## original mesh -> its re-weighted copy (built once per model, shared by every body)
 static var _bodies := {}  ## original mesh -> its measured body (below)
+var drawn := false        ## the joints are posed on physics frames (KeeperBody; a guest's `gaiter.in_physics` says so itself)
 var guest: Node = null    ## the Guest wearing this body: its hands are kept out of the body each frame
 ## Measured from the model at rest, in the torso's space, so poses written for people.gltf's slim body fit this one:
 ## `zf`/`zb`: the torso's front and back (z) per GRID cell of x and y, `hand_r`: the mitten's size, `mouth`: the front of
@@ -1523,7 +1524,7 @@ func _process(_dt: float) -> void:
 		_curl(_dt)
 		_open_mouth(_dt)
 		_pipe_shown(guest.eat == null)
-	if guest and guest.gaiter and guest.gaiter.in_physics:   # walked on physics frames: the joints as they are drawn, between two of them, or a planted boot shivers
+	if drawn or (guest and guest.gaiter and guest.gaiter.in_physics):   # walked on physics frames: the joints as they are drawn, between two of them, or a planted boot shivers
 		var inv := person.get_global_transform_interpolated().affine_inverse()
 		for p in pairs:
 			skel.set_bone_global_pose(p[1], _skel_inv * inv * p[2].get_global_transform_interpolated() * p[3])
