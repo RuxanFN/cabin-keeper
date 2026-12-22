@@ -39,7 +39,7 @@ func look() -> void:
 
 ## Off the sidewalks by more than the kerb's own edge, which the two halves of the navmesh share.
 func _on_road(p: Vector3) -> bool:
-	var q := life._nav().walk_point(p)
+	var q := life._nav().walk_point(p, true)
 	return Vector2(q.x - p.x, q.z - p.z).length() > 0.2
 
 

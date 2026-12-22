@@ -103,3 +103,20 @@ Left: some shows (often the second of a trip, after a hide) still have one 60-80
 after it; not pinned down (the town's lamps and shadows pairing again is a guess). Inn guests' and visitors' 17 ms builds.
 During the drive the scripts' steady cost has 15-20 ms frames now and then (`CarParts._wipe`, the windscreen panes, and
 `PorchSnow._draw_cell` lead the profile: `godot_console -d --profiling` prints per-function times per frame).
+
+## Town frame rate and lantern shadows, 2026-12-21 (RTX 4080 SUPER, 2560x1440 windowed, High, vsync off)
+Old and new code measured back to back. Main Street at 5 PM (`-- --inn --qa-town x --perf-town`, two runs each): 36.2 and 43.0 ms
+(about 25 fps) before, 15.0 and 14.1 ms (about 69 fps) after. The inn (`-- --inn --perf-spots --settled`, road and town loaded in)
+gained little: the seven spots average 10.6 ms before, 10.0 after (about 94 and 100 fps); the two night-snow spots gained most,
+12.8/11.2 to 10.4/9.7. Triangles a frame at the inn: about 13 million before, 4-8 million after.
+1. `TownNav.walk_point` asked the navigation server, which looks through all 13,905 walk polygons (0.3 ms a call), up to three times
+   per walker per physics tick: 7 ms a tick, and slow frames then ran several ticks each. A 0.5 m grid of triangles answers now
+   (about 0.01 ms), with the same points to 0.1 mm (checked in `check_town_life.gd`).
+2. The porch lantern (11 m range) drew 7.6 of the frame's 13 million triangles into its six shadow faces, because a mesh is culled by
+   its whole box: the mountain ranges (shadows off now), the apron (`PerfTune.FAR_LAYER`, which lamps skip), the yard's forest
+   (now a MultiMesh per 10 m square) and the snow ring (now 16 tiles).
+3. Townsfolk's parts under 12 cm cast no shadow.
+Screenshots of ten inn views before and after differ no more than two runs of the same code.
+New tools: `--perf-ablate` (engine features off one at a time; with `--perf-town` in town), `--perf-tris` (triangles per owner and per
+shadow light, `--under <node>` to go deeper), `--perf-town --perf-scripts` (each script's cost called by hand).
+Left: the inn's 2,000-4,500 draw calls (mesh merge, as above), and the townsfolk's bodies, about 96 nodes each moved every tick.

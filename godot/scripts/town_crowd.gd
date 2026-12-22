@@ -444,6 +444,7 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 		w.position.y = st.leave.y
 	else:
 		st.erase("leave")
+		w.position.y = _life()._ground(w)   # path_walk leaves them at 0: steer looks for walkable ground near their feet
 		_life().steer(w, st, dt, keeper, true, st.get("mate"))
 		w.position.y = _life()._ground(w)
 	if done:

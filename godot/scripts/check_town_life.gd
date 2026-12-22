@@ -26,6 +26,13 @@ static func run(life: TownLife) -> String:
 			bad.append("no path from the square to %s (%s)" % [name, "none" if p.is_empty() else "ends %.1f m short" % p[p.size() - 1].distance_to(at)])
 	if not bad.is_empty():
 		return "town life (rebake: --inn --bake-town-nav, or move the place): " + "; ".join(bad)
+	var nav := life._nav()   # walk_point's grid answers as the navigation server does
+	var vs := nav.navigation_mesh.get_vertices()
+	for i in range(0, vs.size(), maxi(1, vs.size() / 300)):
+		var p := nav.to_global(vs[i] + Vector3(sin(i), 0.1 * cos(i * 2.0), cos(i)) * 0.5)
+		var off := absf(nav.walk_point(p).distance_to(p) - NavigationServer3D.region_get_closest_point(nav.get_rid(), p).distance_to(p))
+		if off > 0.01:
+			return "town nav: walk_point is %.2f m further off than the server's closest point at %s" % [off, p]
 	for c in [["bakery", 6.0, true], ["bakery", 23.5, true], ["bakery", 24.5, false], ["diner", 25.5, true], ["diner", 26.5, false], ["gas", 29.0, true]]:
 		if TownPlaces.is_open(c[0], c[1]) != c[2]:
 			return "town life: is_open(%s, %.1f) should be %s" % c

@@ -24,13 +24,18 @@ const CROSS_ENTER := 3.0   ## m: a crossing costs a little more than its width, 
 const SPACING := 10.0
 const GRID := 0.25
 
+const CELL := 0.5    ## m: walk_point's lookup grid
+const REACH := 0.3   ## m: how far off the walkable ground the grid still answers (its callers care about 0.2 and 0.25)
+
 var crossings: Array = []   ## [[a, b], ...] kerb to kerb, region space
+var _cells := {}            ## Vector2i -> PackedVector3Array: the triangles (three points each) within REACH of the cell, region space
 
 
 func _init() -> void:
 	name = "Nav"
 	if ResourceLoader.exists(BAKED):   # loaded on world.gd's worker thread (town.gd _dress)
 		navigation_mesh = load(BAKED)
+		_index()
 	var road := NavigationRegion3D.new()
 	road.name = "Road"
 	road.travel_cost = ROAD_COST
@@ -51,9 +56,50 @@ func _init() -> void:
 			add_child(l)
 
 
-## The closest point on the walkable ground, never the road (world space in and out).
-func walk_point(p: Vector3) -> Vector3:
-	return NavigationServer3D.region_get_closest_point(get_rid(), p)
+## The closest point on the walkable ground, never the road (world space in and out). The navigation server looks through all
+## 14,000 polygons (0.3 ms), and every walker asks up to three times a tick, so the grid answers near the ground.
+## `near`: the caller only wants a point within REACH; with none, it gets one a metre off instead of the slow search.
+func walk_point(p: Vector3, near := false) -> Vector3:
+	var l := global_transform.affine_inverse() * p
+	var tris: PackedVector3Array = _cells.get(Vector2i(floori(l.x / CELL), floori(l.z / CELL)), PackedVector3Array())
+	var best := l
+	var best_d := REACH * REACH
+	var found := false
+	for i in range(0, tris.size(), 3):
+		var q := _on_triangle(l, tris[i], tris[i + 1], tris[i + 2])
+		var d := l.distance_squared_to(q)
+		if d < best_d:
+			best_d = d
+			best = q
+			found = true
+	if found:
+		return global_transform * best
+	return p + Vector3.RIGHT if near else NavigationServer3D.region_get_closest_point(get_rid(), p)
+
+
+static func _on_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+	var n := (b - a).cross(c - a).normalized()
+	var q := p - n * n.dot(p - a)
+	if (b - a).cross(q - a).dot(n) >= 0.0 and (c - b).cross(q - b).dot(n) >= 0.0 and (a - c).cross(q - c).dot(n) >= 0.0:
+		return q
+	var e := Geometry3D.get_closest_point_to_segment(p, a, b)
+	for f: Vector3 in [Geometry3D.get_closest_point_to_segment(p, b, c), Geometry3D.get_closest_point_to_segment(p, c, a)]:
+		if p.distance_squared_to(f) < p.distance_squared_to(e):
+			e = f
+	return e
+
+
+func _index() -> void:
+	var vs := navigation_mesh.get_vertices()
+	for i in navigation_mesh.get_polygon_count():
+		var poly := navigation_mesh.get_polygon(i)
+		for k in range(1, poly.size() - 1):
+			var tri := PackedVector3Array([vs[poly[0]], vs[poly[k]], vs[poly[k + 1]]])
+			var lo := tri[0].min(tri[1]).min(tri[2]) - Vector3.ONE * REACH
+			var hi := tri[0].max(tri[1]).max(tri[2]) + Vector3.ONE * REACH
+			for x in range(floori(lo.x / CELL), floori(hi.x / CELL) + 1):
+				for z in range(floori(lo.z / CELL), floori(hi.z / CELL) + 1):
+					_cells.get_or_add(Vector2i(x, z), PackedVector3Array()).append_array(tri)
 
 
 ## Bake the streamed-in town (in the tree) and save it to BAKED. `extra`: other zones whose ground joins the town's

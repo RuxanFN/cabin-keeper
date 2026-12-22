@@ -7,6 +7,7 @@ extends Node
 const SMALL := 0.3
 const FAR := 45.0
 const ROOM := AABB(Vector3(-3.95, -0.2, -2.95), Vector3(7.9, 4.5, 5.9))   ## inside the cabin's log walls (x +-4.1, z +-3.1), the inn's space
+const FAR_LAYER := 1 << 14   ## the apron: one box round the whole map, so every lamp's shadow map drew all of it
 var cut := 0
 
 
@@ -36,7 +37,10 @@ func apply(root: Node) -> int:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				cut += 1
 	for l in root.find_children("*", "Light3D", true, false):   # lamps past FAR m fade out: the clustered pass stops shading them
-		if l is DirectionalLight3D or (l as Light3D).distance_fade_enabled:
+		if l is DirectionalLight3D:
+			continue
+		l.shadow_caster_mask &= ~FAR_LAYER
+		if (l as Light3D).distance_fade_enabled:
 			continue
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = FAR
