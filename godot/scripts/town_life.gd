@@ -198,18 +198,25 @@ func _ready() -> void:
 	_warm.call_deferred()
 
 
-## Every townsperson's and crowd outfit's body built once, about 12 ms of them a frame, while the town loads hidden (world.gd): spawning one
-## on the street then only copies it (Guest.build).
+## Every townsperson's and crowd outfit's body built once, while the town loads hidden (world.gd): spawning one on the street
+## then only copies it (Guest.build). A clay body takes about a second, so they are built side by side on the worker threads;
+## headless one a frame on this one (its renderer can't make meshes on two threads at once).
 func _warm() -> void:
-	var t0 := Time.get_ticks_usec()
-	for look in _folk.values().map(func(f): return f.look) + TownFolk.OUTFITS:
-		if not is_inside_tree():
-			return
-		Guest.warm(look)
-		if Time.get_ticks_usec() - t0 > 12000:
+	var looks: Array = _folk.values().map(func(f): return f.look) + TownFolk.OUTFITS
+	Guest.warm(looks.pop_back())   # the first makes the textures they all share
+	if DisplayServer.get_name() == "headless":
+		for look in looks:
+			if not is_inside_tree():
+				return
+			Guest.warm(look)
 			await get_tree().process_frame
-			t0 = Time.get_ticks_usec()
+	else:
+		var job := WorkerThreadPool.add_group_task(func(i: int) -> void: Guest.warm(looks[i]), looks.size())
+		while not WorkerThreadPool.is_group_task_completed(job):
+			await Engine.get_main_loop().process_frame   # the tree's own, so leaving the town early still ends the job
+		WorkerThreadPool.wait_for_group_task_completion(job)
 	warmed = true
+	Guest.warmed = true
 
 
 func _exit_tree() -> void:

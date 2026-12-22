@@ -255,12 +255,12 @@ local space is the 1.0 cabin's, so every 1.0 number (`SEATS`, `LOFT`, the door, 
 - **Check** (`check_guests.gd`, last in the street scene's chain): a guest on the road refuses a bowl; two guests (cot and loft seats) reach the porch and knock, the prompt reads "let ... in", they take the seats (position, thigh and knee angles, facing), the suitcase is set down, patience runs down, a bowl is taken once (not twice), an onion in the bowl of a guest who cannot eat onions is an allergy, cocoa is taken, they finish and sleep (cot: lying at the 1.0 spot, quilt over; loft: up at the bed), and `settle()` pays tips and ratings. `main.gd` now waits for it before printing CHECK OK.
 - **Dev:** `godot --path godot -- --inn --guest-shots <existing dir>` plays four guests through knocking, sitting, eating, the ladder and sleep, saving close-ups (`screenshots/guests_*.png`).
 ## Tripo people (clay-figurine guests)
-The special visitors, regulars, story oddballs and half of the made-up guests are built from Tripo AI models instead of
+The special visitors, regulars, story oddballs, townsfolk and made-up guests are built from Tripo AI models (some sculpted here, below) instead of
 `people.gltf`: one skinned mesh each, `assets/models/tripo/<key>.glb`, committed with its extracted `<key>_BodyTex.webp`.
 - **Which:** `Guest.tripo_path(look)`: the look's `tripo` key, else its `costume` (snowman, nutcracker, elf, jackfrost, toymaker,
   hiker, mailman, fisherman, musician, doctor, chef, detective, hockey, farmer). The oddballs carry a `tripo` key in
   `story_data.gd` (Nick santa, Sir Rowan knight, Old Pell wizard, the Lady queen, Rudi antlers), Pip gets `girl` in
-  `Guests.traveler` (guests_data.gd is generated); `generic_guest` gives half its
+  `Guests.traveler` (guests_data.gd is generated); `generic_guest` gives its
   guests one from `TRIPO_FEMALE` / `TRIPO_MALE` by voice. No file for a key: the old dressed `people.gltf` body, as before.
 - **Joints:** the glb has the same joint nodes as `people.gltf` (Person > Torso > Head / ArmL > ElbowL ..., Person > LegL > KneeL)
   plus `HandL`/`HandR` (the mitten, read into `Guest.hand_offs` for `reach_arm`, the bowl and the ladder). Guest poses the joints
@@ -333,8 +333,30 @@ The special visitors, regulars, story oddballs and half of the made-up guests ar
   (the hanging palm faces the leg; the flat of the mitten turned by the smallest turn), bends each arm down in a curve from by the neck (a round shoulder, not the square one a
   single pivot gave) until it clears the body, scales the shoulders to
   1.2 m (people.gltf's) and exports with WEBP textures (Godot's JPEG loader rejected Blender's). `models.tsv` lists every
-  model's Tripo title, key and stage3 options. The yeti is left out on purpose: Tripo made his arms flat fur slabs that look blocky
-  however they are bent, so he keeps the 1.0 costume body until he is remade in Tripo: same look as the current Tripo yeti (Christian likes it; "yeti monster 3d model"), only with slimmer arms or arms already down.
+  model's Tripo title, key and stage3 options. The yeti is not a Tripo model: Tripo made his
+  arms flat fur slabs that look blocky however they are bent, so `sculpt_yeti.py` has the same look (Christian likes it) with slimmer arms.
+- **Sculpted here, not in Tripo (2026-12-21):** the nine shop clerks and six regulars of `data/town_folk.gd`, eleven people of
+  `data/story_data.gd` and `guests_data.gd` and the yeti (their `tripo` keys) are made by `tools/tripo/sculpt_<key>.py`, and the thirteen
+  crowd outfits (`crowd1`..`crowd13`, in `TownFolk.OUTFITS` order) by `sculpt_crowd.py`, with the shared kit `tools/tripo/clay.py` (heads, hair, beards, hats, coats, aprons, scarves, boots), to
+  proportions measured off the Tripo exports: parts that are each a signed distance with a colour, melted into one clay surface in Tripo's
+  T-pose and saved like stage1's output. `bash conv.sh <key> --sculpt` builds one through the same stage2 and stage3; then import, add the
+  face row and make the lids as for a Tripo model. The eyes and mouth sit where the sculpt puts them (`Head(ex, ez, mouth)`), so their row
+  can be worked out exactly: sculpt units times 1.2 / `za` (stage3 prints it). Theo's headphones are a `Worn` object: a solid piece with a
+  texture of its own that rides the Torso joint instead of being skinned.
+  - Keep collars, bows and scarf knots below z .715: from there up `TripoSkin` turns everything with the head.
+  - `TripoSkin._beard` treats what is under the chin as a beard only if it also covers the jaw just under the mouth. Without that test it
+    turned a jumper or scarf with the head and tore apron straps.
+  - Glasses need a radius of .0345 and a tube of .0038 or more: thinner frames bake blotchy.
+  - `stage2.py` `under()` gives cloth that lies under other cloth (a shirt under a bib) its own place on the map; sharing one baked dark specks.
+  - The crowd outfits are also made-up guests at the inn (`Guests.TRIPO_MALE` / `TRIPO_FEMALE`, no two alike in one night) and the people along
+    the road (`road_people.gd`, `road_life.gd`: a `Guest` body; `KID_LOOKS` are the outfits that pass for children).
+  - **Loading:** a clay body takes about a second to prepare, so `TownLife._warm` builds the 28 town looks on the worker threads while the town
+    loads (8 s, not 26; one a frame when headless, whose renderer can't make meshes on two threads). Road people wait for `Guest.warmed`.
+  - Feet wider than a boot (`big_feet` in `TripoSkin._reweight`) and a beard the colour of the coat (`beard_drop`) need naming there.
+  - `TownHold` puts held things in front of each body's own belly (`TripoSkin.clear`), in its own hands (`hand_offs`) and at its own `mouth_off`.
+- **Animals (2026-12-21):** deer, fox, moose, reindeer, polar bear, husky, hare, chickadee and bullfinch come from the same kit:
+  `BLENDER=... bash tools/tripo/animals.sh [kinds]` runs `tools/tripo/animals.py` and writes `assets/models/animals/<kind>.glb`, one piece per joint
+  with the old joint names. `Hands.clone_item("Animal_<kind>")` (and `Prop_hare`, `Prop_bird`, `Prop_bullfinch`) loads them. `road_animals.glb` is no longer used.
 - **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
   mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
 - **Cloth weights (2026-12-18):** stage3 splits everything below the hips between the legs at a line down the middle, so long coats, skirts, capes and aprons tore open between the knees. `TripoSkin` re-weights each model once on load (`_reweight`, cached per mesh): on a leg stays with that leg; cloth hanging clear of the legs blends left to right across the hips, leaves the knee to the thigh and gives part of its share to the hips (more behind the legs, so a seat does not pull a skirt through it). The snowman's ball has no leg weight. Check: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <dir> [keys]`, one sheet per model and clip (front, side, back three-quarter, close-up across the cycle).
