@@ -79,7 +79,7 @@ func _ready() -> void:
 		_pool3.append(p3)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
-	_music.finished.connect(_music_over)
+	_music.finished.connect(func(): _play_track(_track + 1))
 	add_child(_music)
 	_fire = AudioStreamPlayer3D.new()   # 1.0's distance gain stays in _process; the 3D player only pans it
 	_fire.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
@@ -366,38 +366,8 @@ func radio(i: int) -> void:
 
 
 func start_music() -> void:
-	if not _music.playing and not radio_off and not _play_own():
+	if not _music.playing and not radio_off:
 		_play_track(randi() % TRACKS.size())
-
-
-func _music_over() -> void:
-	if not _play_own():
-		_play_track(_track + 1)
-
-
-## Music of your own: a menu_song.wav in this computer's saves folder plays on the title and through the night instead of
-## the three tracks (the record player, the jukebox and the car radio still play theirs). Never in the repo or a build.
-const OWN_SONG := "user://menu_song.wav"
-
-
-static func own_song() -> AudioStreamWAV:
-	if "--check" in OS.get_cmdline_user_args() or not FileAccess.file_exists(OWN_SONG):
-		return null
-	var m := AudioStreamWAV.load_from_file(OWN_SONG)
-	if m:
-		m.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		m.loop_end = int(m.get_length() * m.mix_rate)
-	return m
-
-
-func _play_own() -> bool:
-	var m := own_song()
-	if m == null:
-		return false
-	_music.stream = m
-	_music.volume_db = linear_to_db(1.0 / 0.55)   # as loud as on the title, which has no .55 on its slider
-	_music.play()
-	return true
 
 
 func _play_track(i: int) -> void:
