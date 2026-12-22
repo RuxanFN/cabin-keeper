@@ -5,6 +5,8 @@ render_mode cull_disabled;
 // `is_floor` paints every face as a floor (boards run along x). Brick, carpet and tile lie flat over the geometry.
 
 uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D tone : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;   // the clay's grain, creases and lumps (clay_cabin.glb)
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rough = 0.9;
 uniform float metal = 0.0;
 uniform int pat = 0;
@@ -44,6 +46,7 @@ void fragment() {
 	vec2 sp = fl ? vDW.xz : vec2(u, v);
 	vec3 col = albedo.rgb;
 	vec3 uc = sec.rgb;
+	vec2 bulge = vec2(0.0);   // which way a brick or tile rounds off here, along its row and up
 	if (pat == 1) {
 		float g = dNoise(vec2(u * 1.3, v * 34.0)) * 0.6 + dNoise(vec2(u * 3.1, v * 90.0)) * 0.4;
 		float ring = smoothstep(0.82, 1.0, sin(v * 140.0 + dNoise(vec2(u * 1.7, v * 6.0)) * 9.0));
@@ -101,6 +104,7 @@ void fragment() {
 		col *= 0.92 + 0.12 * dNoise(sp * 30.0);
 		col = mix(col, col * 0.85, smoothstep(0.6, 0.9, dFbm(sp * 3.0)) * 0.6);
 		col = mix(col, uc * (0.9 + 0.15 * dNoise(sp * 50.0)), mortar * amt);
+		bulge = sign(f - 0.5) * smoothstep(vec2(0.36, 0.22), vec2(0.5), abs(f - 0.5));
 	} else if (pat == 12) {
 		col *= 0.9 + 0.12 * dNoise(sp * 70.0) + 0.06 * dNoise(sp * 6.0);
 		col *= 1.0 - 0.07 * dHash(floor(sp * 420.0));
@@ -111,13 +115,17 @@ void fragment() {
 		col *= 0.86 + 0.22 * dHash(cell);
 		col *= 0.95 + 0.08 * dNoise(sp * 14.0) + 0.04 * dNoise(sp * 80.0);
 		col = mix(col, uc, grout * amt);
+		bulge = sign(f - 0.5) * smoothstep(vec2(0.38), vec2(0.5), abs(f - 0.5));
 	}
-	ALBEDO = col;
+	ALBEDO = col * mix(vec3(1.0), texture(tone, UV).rgb, pat >= 11 ? 0.4 : 1.0);
+	NORMAL_MAP = pat >= 11 ? vec3(0.5, 0.5, 1.0) : texture(relief, UV).rgb;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	if (pat >= 11) {
 		// lie flat over whatever is under it: a floor faces straight up, a wall straight out
 		vec3 nf = is_floor > 0.5 ? vec3(0.0, 1.0, 0.0) : (abs(n.y) > 0.6 ? vec3(0.0, sign(n.y), 0.0) : normalize(vec3(n.x, 0.0, n.z) + vec3(1e-4, 0.0, 0.0)));
-		NORMAL = normalize((VIEW_MATRIX * vec4(nf, 0.0)).xyz);
+		vec3 along = fl ? vec3(1.0, 0.0, 0.0) : tg;   // each brick and tile is its own pressed piece, soft at the edges
+		vec3 up = fl ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+		NORMAL = normalize((VIEW_MATRIX * vec4(nf + (along * bulge.x + up * bulge.y) * 0.7, 0.0)).xyz);
 	}
 }

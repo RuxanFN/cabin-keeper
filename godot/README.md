@@ -93,6 +93,7 @@ hidden again back by the inn. `-- --road` starts in the world at the road's firs
   reads. Water meshes named `NoCol*` get no collider (`static_collision.gd`) and `shaders/town_water.gdshader`.
   `world.gd` streams it in (`TOWN`); `main.tscn` stays the check harness. `godot --path godot -- --inn --qa-town <dir>` saves views of it; add `--qa-snow` for close-ups of boot prints, paws and tyre grooves pressed into the town's and the road's snow, with and without the dented ring.
 - The inn for sale (`Town_inn`, `build_town.py`, Kevin 2026-12-12 "richer exterior"): besides the porch, garland, lanterns and sign, three dormers on the front slope, a cupola with a weathervane on the ridge, a fieldstone chimney up the west gable, fish-scale shingles in both gables and a round attic window on the east one, windows with shutters and curtains on all four walls, window boxes of boughs, two rockers on the porch, icicles along both eaves, and round the back a door under a gabled hood with a stoop and a woodpile. `town_inn.glb` changed, so its colliders are rebuilt at load until `--inn --bake-colliders` is run again.
+- `assets/models/clay_cabin.glb`, `clay_furniture.glb`: the mountain cabin and its furniture in clay (see "The mountain cabin in clay"). `cabin.gltf` is 1.0's, still used by the town homes.
 - `assets/models/cabin.gltf`, `people.gltf`: copies of `cabin-keeper/assets/*.json` (glTF JSON imports as is).
 - `assets/fonts/`: Silkscreen (OFL, licence beside it).
 
@@ -920,3 +921,13 @@ Design: `docs/superpowers/specs/2026-12-19-mechanic-garage-design.md`. Kevin, 20
 - **Big rooms:** a wall made in one piece comes out too coarse for its panelling, so the church and town hall set lengths of wall side by side (`beading`, `plastering` in `clay_room.py`). Keep a skin at least two voxels thick or it gets holes.
 - **New things:** church: a pipe organ, a font, an advent wreath, poinsettias, evergreen on the pews, coats and leaflets in the vestibule, a welcome table. Town hall: curtains, a model of the hall, a garland on the counter, umbrellas, lost and found. Arcade: a popcorn cart, stools, a trophy, bins, a door mat.
 - **Checks:** `check_shop_props.gd` (`-- --inn --check`) looks for every part of all four.
+
+## The mountain cabin in clay (Christian, 2026-12-22)
+
+- `blender/build_cabin_clay.py` makes `clay_cabin.glb` (shell, porch, door, window frames, peg rail, woodpile shelter, porch skirt; `--set shell`) and, with `clay_furniture.py`, `clay_furniture.glb` (the furniture, resculpted from 1.0's own meshes, so sizes, pivots and node names are the same; `--set furn`). Run both sets side by side. To look without baking: `--only porch,Item_bed --preview <path> --views porch,f0`.
+- **Not one baked colour, unlike the stores.** Decorate repaints by material name (`LogA`, `Floor1`, `WoodDark`...), so each name stays its own material: a plain colour (`baseColorFactor`) times a grey "tone" map, plus a normal map, both shared by the whole set. A new piece must use the slot names its category lists in `decor_data.gd`.
+- `decor.gdshader` takes the clay's `tone` and `relief` maps, and presses soft edges round bricks and tiles (`bulge`).
+- **Curtains:** the drapes wear `curtain.gdshader` (`curtain_stir.gd`), which Decorate used to skip, so only the valance changed colour. `Decor.apply` now sets the finish on that shader too.
+- **Checks:** `check_decor.gd` `_every_finish` tries every finish of every category and stops if a colour lands on nothing, a surface shows the wrong colour or pattern, or a surface loses its clay. Pictures of all of them: `godot --path godot -- --inn --shots <dir> --all-up --decorated --finishes`.
+- After a rebuild: import (textures VRAM compressed, as for the stores), then `-- --inn --bake-colliders`.
+- Still 1.0's models: the loft, chest, tree, books, plants, gramophone and other small props, and the town homes.
