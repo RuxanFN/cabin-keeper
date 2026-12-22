@@ -184,7 +184,7 @@ func update(dt: float, moving: Vector2, seated: bool, speed := 0.0) -> void:
 	# Guest.stride lands foot i at ph + PI*i = -PI/2, so foot 0 lands as player.bob passes an even multiple of PI and
 	# foot 1 an odd one, with the step sound; backing up the walk runs in reverse
 	_w.ph = float(player.bob) - PI / 2.0 if _dir > 0.0 else PI / 2.0 - float(player.bob)
-	Guest.stride(self, _w, dt, _v, false)
+	Guest.stride(self, _w, dt, _v)
 	_lean = 0.3 * clampf((-float(player.cam.rotation.x) - 0.5) / 0.6, 0.0, 1.0) if not qa_whole else 0.0
 	for i in 2:   # crouching: thighs forward, knees bent, the body lowered above; looking down the legs lean forward
 		legs[i].rotation.x -= crouch * 0.9 + _lean

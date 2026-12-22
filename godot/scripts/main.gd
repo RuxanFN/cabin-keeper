@@ -4,7 +4,7 @@ extends Node3D
 
 const CAR := preload("res://scenes/car.tscn")
 const PERSON := preload("res://scenes/person.tscn")
-const CHECK_TIMEOUT := 260.0   # the whole inn chain, one more check each port PR
+const CHECK_TIMEOUT := 420.0   # the whole inn chain, one more check each port PR
 const BAYS := [-11.0, -5.5, 0.0, 5.5, 11.0]   ## bay centres along the street (x)
 const MAX_GUEST_CARS := 3
 const OUTFITS := [

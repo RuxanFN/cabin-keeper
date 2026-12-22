@@ -86,7 +86,7 @@ func _tripo(gs: Guests) -> String:
 		g.build()
 		var why := ""
 		var skin := g.person.find_children("*", "TripoSkin", true, false)
-		if not g.tripo or skin.is_empty() or (skin[0] as TripoSkin).pairs.size() != 12 or (skin[0] as TripoSkin).fingers.has(null):
+		if not g.tripo or skin.is_empty() or (skin[0] as TripoSkin).pairs.size() != 14 or (skin[0] as TripoSkin).fingers.has(null):
 			why = "%s: not a skinned Tripo person" % f
 		elif g.hand_offs[0].y > -0.1 or g.hand_offs[0].x <= 0.0:
 			why = "%s: left mitten at %s, wanted below and outside the elbow" % [f, g.hand_offs[0]]
@@ -113,11 +113,54 @@ func _tripo(gs: Guests) -> String:
 	return ""
 
 
+## The walk (Gait): round a corner and to a stop, a flat foot never slides, the legs reach the ground, the last step ends in a stand,
+## and everyone has a style that exists. One body built from parts, one Tripo skin.
+func _walks(gs: Guests) -> String:
+	for w in Gait.WHO:
+		if not Gait.STYLES.has(Gait.WHO[w]):
+			return "%s walks like '%s', which is no style" % [w, Gait.WHO[w]]
+	for look in [{"coat": 0x3F5E4A}, {"coat": 0x3F5E4A, "tripo": "farmer"}]:
+		var who: String = look.get("tripo", "parts")
+		var g := Guest.new()
+		g.data = {"look": look, "key": who}
+		gs.add_child(g)
+		g.build()
+		g.position = Vector3(20, 0, 20)
+		g.path = [g.position, g.position + Vector3(0, 0, 2), g.position + Vector3(2, 0, 3)]
+		var was := [null, null]
+		var why := ""
+		var steps := 0
+		var done := false
+		for f in 60 * 12:
+			done = g.path_walk(1.0 / 60.0, 0.9)
+			g.gaiter.plant()
+			for i in 2:
+				var a: Vector3 = (g.gaiter.feet[i] as Node3D).global_position
+				var flat: bool = g.gaiter._sw[i] < 0.0 and absf(g.gaiter._tilt[i]) < 0.01
+				if flat and was[i] != null and Vector2(a.x - was[i].x, a.z - was[i].z).length() > 0.004:
+					why = "%s: a foot on the ground slid %.1f cm in a frame, %.1f s in" % [who, a.distance_to(was[i]) * 100.0, f / 60.0]
+				if flat and absf(a.y - g.gaiter.ankle * g.scale.y - g.global_position.y) > 0.02:
+					why = "%s: a flat foot is %.1f cm off the ground, %.1f s in" % [who, (a.y - g.gaiter.ankle * g.scale.y - g.global_position.y) * 100.0, f / 60.0]
+				steps += 1 if flat and was[i] == null else 0
+				was[i] = a if flat else null
+			if done or why != "":
+				break
+		if why == "" and (not done or steps < 6 or absf(g.legs[0].rotation.x) > 0.1):
+			why = "%s: the walk ended %s after %d steps, the leg at %.2f" % [who, "standing" if done else "still going", steps, g.legs[0].rotation.x]
+		g.queue_free()
+		if why != "":
+			return "walk: " + why
+		print("walk ok: ", who, ", ", steps, " steps, no foot slid")
+	return ""
+
+
 ## The Sparkle eyes: one per lid, open while the lids are open, hidden with the lash showing while they are shut.
 func _tripo_eyes(f: String, g: Guest, ts: TripoSkin) -> String:
 	for l: Dictionary in g.lids:
 		if not l.has("eye"):
 			return "%s: a lid with no Sparkle eye" % f
+		if (l.eye as Node).get_parent() != ts.eyes or ts.eyes.physics_interpolation_mode != Node.PHYSICS_INTERPOLATION_MODE_OFF:
+			return "%s: an eye is not on the skeleton: it slides over the face as they walk" % f
 	if g.lids.is_empty():
 		return ""
 	ts._blink_t = 99.0
@@ -133,6 +176,9 @@ func _tripo_eyes(f: String, g: Guest, ts: TripoSkin) -> String:
 
 func _run(gs: Guests, player: Node3D) -> String:
 	var tw := _tripo(gs)
+	if tw != "":
+		return tw
+	tw = _walks(gs)
 	if tw != "":
 		return tw
 	if gs.available_seats() != [0, 1, 3]:

@@ -776,6 +776,15 @@ The axe, lantern, shovel, Biscuit's basket and the notebook's covers are Kevin's
 - **Biscuit's basket:** lying in it, her tail takes its own curl (`nest` in `cat_rig.gd`), worked out to stay inside the wicker. If the basket or her spot moves, check the tail again with `--cat-shots`.
 - **Dev:** `-- --inn --all-up --item-shots <existing dir>` saves close-ups of them held and in place.
 
+### How everyone walks (Christian, 2026-12-21)
+`scripts/gait.gd` (`Gait`) walks every person: inn guests, hitchhikers, the mail carriers, townsfolk, the crowd, clerks, the Yeti, the dog walker and the sledding kids. Not on it: the keeper's own legs (`Guest.stride`), the snowman (`Visitors.hop_gait`), skiers and skaters (they glide) and four-legged animals.
+- **Feet:** a foot that is down stays put in the world and the body moves over it; the hips, knees and ankles follow by IK. So the body has to really move: `walk(dt, speed)` as it moves, `plant()` once it is in its final place that frame (a `Guest` does that by itself in `_process`/`_physics_process`).
+- **Styles:** `STYLES` are the walks, `WHO` says whose is whose (key, else Tripo model or costume), anyone else gets one off `CROWD`, and each person a small touch of their own. A new character needs one line in `WHO`.
+- **Standing:** end a walk with `Guest.rest(dt)` (arms and all) or `stand(dt)` (legs only, the caller poses the rest) each frame until settled. `stand_still()` snaps, so only use it unseen. In someone's way: `pause(dt)`. Don't set leg or knee angles on a walker.
+- **Ankles:** `Gait.rigid_feet` makes them for `people.gltf` bodies, `TripoSkin` for Tripo ones. TripoSkin also evens out the cloth where one bone hands over to the next (`_ease`); all of it adds about 0.55 s to the 1 s a model took to build before, once each. The eyes hang on the skeleton (`TripoSkin.eyes`), not on the head joint, or they slide over the face.
+- **Uneven ground:** set `gaiter.ground` to a `(x, z) -> height` call (`road_people.gd`); without it the ground is a plane through the body.
+- **Checks:** `check_guests.gd` `_walks` (`-- --check`): no sliding, feet on the ground, ends standing. `tools/walk_lab.tscn` measures slip, sinking, snaps and cloth stretch for the whole cast and draws a sheet each; run it after changing a walk or adding a model.
+
 ### Smooth pines (Christian, 2026-12-13)
 The wild, town and yard pines are `pines_smooth.glb`, built by `blender/build_trees.py -- <out> --smooth` (copy it to `godot/assets/models`). Same shapes as 1.0's `trees.gltf`, but with finer rings and scallops, smooth shading with sharp rims, and tones blended per vertex instead of per face. 1.0's `trees.json` is unchanged (build without `--smooth`). `Pines.USE_CARDS` picks between this set and the spray-card pines (`pine_cards.glb`). Cards are on: their sprays are now drawn like the maples (chunky needle tufts, dark heart, light tips, crisp snow patches), so the pines sit beside the maples.
 

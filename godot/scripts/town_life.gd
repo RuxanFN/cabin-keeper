@@ -453,9 +453,9 @@ func _attend(b: Guest, st: Dictionary, keeper: Node3D, dt: float) -> void:
 		b.head.rotation.y = lerp_angle(b.head.rotation.y, clampf(angle_difference(b.rotation.y, yaw), -1.2, 1.2), minf(1.0, dt * 4.0))
 		TownHold.pose(b, st.idle, dt, "sit")
 		return
-	b.stand_still()
-	TownHold.pose(b, st.idle, dt, "stand")
 	b.rotation.y += b._ang_diff(yaw, b.rotation.y) * minf(1.0, dt * 4.0)
+	b.rest(dt)
+	TownHold.pose(b, st.idle, dt, "stand")
 
 
 ## Level with the timetable again: no more left to walk than it has.
@@ -592,7 +592,9 @@ func _physics_process(dt: float) -> void:
 			_attend(b, st, keeper, dt)
 		elif not st.arrived:
 			if keeper and keeper.global_position.distance_to(b.global_position) < 0.7:
-				continue   # the keeper is in the way: wait, never walk through them
+				b.pause(dt)   # the keeper is in the way: wait, never walk through them
+				TownIdle.tick(b, st.idle, dt, "walk", keeper)
+				continue
 			if b.path.size() < 2 or b.path_walk(dt, SPEED * (1.3 if st.get("late", false) else 1.0)):
 				b.rise = false
 				_arrive(key)
