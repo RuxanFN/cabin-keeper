@@ -14,7 +14,7 @@ o.matrix_world = Matrix.Identity(4)
 # face -Y with the arms along X: Tripo's GLB exports already do; an older one faced +X with its arms along Y
 if np.ptp(P[:, 1]) > np.ptp(P[:, 0]): P = P[:, [1, 0, 2]] * np.array([1, -1, 1])
 if 'turn' in opt: P = P @ np.array(Matrix.Rotation(math.radians(opt['turn']), 3, 'Z')).T
-P[:, 0] -= (P[:, 0].max() + P[:, 0].min()) / 2; P[:, 1] -= np.median(P[:, 1]); P[:, 2] -= P[:, 2].min()
+at = np.array([(P[:, 0].max() + P[:, 0].min()) / 2, np.median(P[:, 1]), P[:, 2].min()]); P -= at
 H = P[:, 2].max(); X, Y, Z = P[:, 0], P[:, 1], P[:, 2]; ax = np.abs(X); mx = ax.max()
 def sm(v, a, b): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 # arms: the outer part of the span; their axis height, band and the torso's width below the armpits
@@ -126,7 +126,7 @@ for s, k in ((1, 'L'), (-1, 'R')):
         bx, bz = bend(np.array([x * s]), np.array([za]), s)
         J[name + k] = Vector((float(bx[0]), 0, float(bz[0])))
 # shoulders at 1.2 m like people.gltf
-k = opt.get('shoulder_h', 1.2) / za
+k = k_all = opt.get('shoulder_h', 1.2) / za
 P *= k
 for j in J: J[j] = J[j] * k
 me.vertices.foreach_set('co', P.ravel()); me.update()
@@ -151,6 +151,8 @@ for j, p in PAR.items():
 for k in 'LR':   # where the mitten is, for Guest.hand_offs (people.gltf's is Guest.HAND_OFF)
     e = bpy.data.objects.new('Hand' + k, None); bpy.context.collection.objects.link(e); e.parent = E['Elbow' + k]; e.location = J['Hand' + k] - J['Elbow' + k]
 o.parent = arm
+worn = bpy.data.objects.get('Worn')   # something solid sculpt_<key>.py hangs on the chest (headphones): not skinned, it rides the Torso joint
+if worn: worn.data.transform(Matrix.Scale(k_all, 4) @ Matrix.Translation(-Vector(at))); worn.parent = E['Torso']
 for j in PAR:
     g = o.vertex_groups.new(name='b_' + j); wj = W[j]
     for i in np.nonzero(wj > .002)[0]: g.add([int(i)], float(wj[i]), 'REPLACE')

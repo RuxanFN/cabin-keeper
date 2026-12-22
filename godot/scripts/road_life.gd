@@ -84,7 +84,7 @@ func _mark(s: Dictionary, prop: String, empty: String) -> Transform3D:
 
 
 func _prop(name_: String) -> Node3D:
-	var n: Node3D = _side_src.get_node(name_).duplicate()
+	var n: Node3D = Hands.clone_item("Prop_bullfinch") if name_ == "Road_bird" else _side_src.get_node(name_).duplicate()
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if name_ in ["Road_bird", "Road_letters", "Road_mug"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(n)
@@ -101,7 +101,7 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	var cam = get_tree().get_first_node_in_group("chase_cam") as Node3D
-	if cam == null or road == null:
+	if cam == null or road == null or not Guest.warmed:
 		return
 	var car = get_tree().get_first_node_in_group("player_car") as Node3D
 	var keeper = get_tree().get_first_node_in_group("player") as Node3D
@@ -227,14 +227,10 @@ func _chips(at: Vector3) -> CPUParticles3D:
 func _plant(r: Dictionary, y: float) -> void:
 	var low = INF
 	for k: Node3D in r.knees:
-		for sp: Vector3 in SOLE:
+		for sp: Vector3 in _sole(r):
 			low = minf(low, (k.global_transform * sp).y)
 	if low < INF:
 		(r.root as Node3D).global_position.y += y - low
-
-
-func _hand(r: Dictionary, i: int) -> Vector3:
-	return (r.elbows[i] as Node3D).global_transform * HAND
 
 
 ## Put a held thing in hand `i`, its long way (+Y) along `up`, its front (+Z) turned toward `front`.
@@ -354,7 +350,11 @@ func _tick_chop(s: Dictionary, dt: float, _d: float, _fast: bool) -> void:
 	if rest:
 		_hold(r.axe, r, 1, Vector3.UP * -1.0 + fwd * 0.2, fwd)   # head down on the snow, leaning on the handle
 	else:
-		_hold(r.axe, r, 1, _fore(r, 1), fwd)
+		var along := _fore(r, 1).slerp((Vector3.UP - fwd * 0.35).normalized(), up)
+		var grip := ((_hand(r, 0) + _hand(r, 1)) / 2.0).lerp(root.to_global(Vector3(0, 1.5, 0.4)), up)   # both hands on the handle, raised before the brow: the head is too big to reach over
+		(root as Guest).reach_arm(1, grip + along * 0.07)
+		(root as Guest).reach_arm(0, grip - along * 0.07)
+		_hold(r.axe, r, 1, along, fwd)
 	var round_: Node3D = s.round
 	var hit: bool = not rest and c > 0.68 and not s.get("hit", false)
 	if hit:
@@ -528,6 +528,10 @@ func check() -> String:
 	return _checked
 
 
+func _held(r: Dictionary, item: String, i: int) -> float:
+	return (r[item] as Node3D).global_position.distance_to(_hand(r, i))
+
+
 func _check_life() -> String:
 	for want in ["vicefish", "vrink", "vfirepit", "chop", "mailboxes", "cocoa", "feeder", "brokencar"]:
 		if not spots.any(func(s): return s.kind == want):
@@ -546,13 +550,13 @@ func _check_life() -> String:
 			for r: Dictionary in s.rigs:
 				var low = INF
 				for k: Node3D in r.knees:
-					for sp: Vector3 in SOLE:
+					for sp: Vector3 in _sole(r):
 						low = minf(low, (k.global_transform * sp).y)
 				var base: float = (global_transform * s.xf.origin).y
 				if s.kind != "vicefish" and absf(low - base) > 0.12:
 					return "life: the %s's boots are %.2f m off its ground" % [s.kind, low - base]
 				for item in ["rod", "axe", "letters"]:
-					if r.has(item) and (r[item] as Node3D).global_position.distance_to(_hand(r, 1 if item != "letters" else 0)) > 0.75:
+					if r.has(item) and minf(_held(r, item, 1), _held(r, item, 0) if item == "letters" else INF) > 0.75:   # the letters pass from one hand to the other
 						return "life: the %s's %s left their hand" % [s.kind, item]
 				if r.has("bag") and (r.bag as Node3D).global_position.distance_to((r.root as Node3D).global_position) > 1.2:
 					return "life: the mail bag left the carrier"
@@ -604,12 +608,14 @@ func life_shots() -> Array:
 
 func _shots(dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
-	while get_tree().get_first_node_in_group("player") == null:
+	while get_tree().get_first_node_in_group("player") == null or not Guest.warmed:
 		await get_tree().process_frame
 	await get_tree().create_timer(2.0).timeout
 	var cam = Camera3D.new()
 	cam.fov = 50.0
 	add_child(cam)
+	for ui in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		ui.visible = false
 	for sh in life_shots():
 		var s: Dictionary = sh[3]
 		pin = s.xf.origin + Vector3(0, 0, 40)   # far enough to stay quiet (no line), near enough to stay spawned
