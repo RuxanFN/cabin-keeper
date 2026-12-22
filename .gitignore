@@ -44,6 +44,10 @@ godot/assets/music/*
 godot/assets/sfx/*.mp3
 godot/assets/models/items.gltf*
 godot/assets/models/items_*
+godot/assets/models/cabin_Up*
+godot/assets/models/decor_Up*
+godot/assets/models/extras_Up*
+godot/assets/models/furniture_Up*
 godot/assets/models/extras.gltf*
 godot/assets/models/props.gltf*
 godot/assets/models/cat.gltf*

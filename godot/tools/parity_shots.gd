@@ -14,7 +14,7 @@ func _ready() -> void:
 	get_parent().add_child.call_deferred(cam)
 	NightSky.cloud_hold = 0.3
 	GameState.g["tutDone"] = true
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(25.0 if "--settled" in OS.get_cmdline_user_args() else 1.0).timeout   # `--settled`: with the road and town loaded in
 	cam.make_current()
 	var pl := get_tree().get_first_node_in_group("player")
 	if pl and pl.get("hands"):

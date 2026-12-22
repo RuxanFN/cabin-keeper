@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3m0hs6oxe1i6"
-path="res://.godot/imported/tripo_items_catbed_rm.png-8fa087000d33e508a3ebf4ad18b8f262.ctex"
+path.bptc="res://.godot/imported/tripo_items_catbed_rm.png-8fa087000d33e508a3ebf4ad18b8f262.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2b069d7930f7c759c191ed5f43bf85a0"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo_items_catbed_rm.png"
-dest_files=["res://.godot/imported/tripo_items_catbed_rm.png-8fa087000d33e508a3ebf4ad18b8f262.ctex"]
+dest_files=["res://.godot/imported/tripo_items_catbed_rm.png-8fa087000d33e508a3ebf4ad18b8f262.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

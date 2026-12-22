@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgex7r7t8hi3h"
-path="res://.godot/imported/town_gas_GasBlueTexAlbedo.webp-f98b22a0e9e162662002756a5649d78a.ctex"
+path.bptc="res://.godot/imported/town_gas_GasBlueTexAlbedo.webp-f98b22a0e9e162662002756a5649d78a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "22b5da72504381d380ab440655dc4083"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_gas_GasBlueTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_gas_GasBlueTexAlbedo.webp-f98b22a0e9e162662002756a5649d78a.ctex"]
+dest_files=["res://.godot/imported/town_gas_GasBlueTexAlbedo.webp-f98b22a0e9e162662002756a5649d78a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

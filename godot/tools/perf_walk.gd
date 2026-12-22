@@ -32,6 +32,8 @@ func _spots() -> void:
 	Engine.max_fps = 0
 	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
 	_census()
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
 	for sp in SPOTS:
 		NightClock.hold = sp[4]
 		NightSky.cloud_hold = sp[5]
@@ -41,6 +43,8 @@ func _spots() -> void:
 		await get_tree().create_timer(2.0).timeout
 		var ts: Array = []
 		var calls := 0
+		var gpu := 0.0
+		var cpu := 0.0
 		var last := Time.get_ticks_usec()
 		for i in 240:
 			await get_tree().process_frame
@@ -48,18 +52,93 @@ func _spots() -> void:
 			ts.append((now - last) / 1000.0)
 			last = now
 			calls += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
 		ts.sort()
 		var sum := 0.0
 		for t in ts:
 			sum += t
-		print("PERF spot %-24s mean %.2f ms p95 %.2f worst %.2f | draw calls %d objects %d primitives %d | physics %.2f ms process %.2f ms" % [
+		print("PERF spot %-24s mean %.2f ms p95 %.2f worst %.2f | draw calls %d objects %d primitives %d | physics %.2f ms process %.2f ms | render cpu %.2f gpu %.2f" % [
 			sp[0], sum / ts.size(), ts[int(ts.size() * 0.95)], ts[-1], calls / ts.size(),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
-			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			cpu / ts.size(), gpu / ts.size()])
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
 	get_tree().quit(0)
+
+
+## Engine features switched off one at a time, then back: mean frame, render CPU and GPU ms for each. `--perf-ablate` at the inn's
+## yard; qa_town.gd's `--perf-town --perf-ablate` calls it on Main Street.
+static func ablate(tr: SceneTree) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var root := tr.root
+	var vp := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var env := root.get_world_3d().environment
+	if env == null:
+		env = (tr.root.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+	var suns := tr.root.find_children("*", "DirectionalLight3D", true, false).filter(func(l): return l.shadow_enabled)
+	var omnis := tr.root.find_children("*", "Light3D", true, false).filter(func(l): return l.shadow_enabled and not l is DirectionalLight3D)
+	var parts := tr.root.find_children("*", "GPUParticles3D", true, false).filter(func(l): return l.visible)
+	var subs := tr.root.find_children("*", "SubViewport", true, false)
+	for v in subs:
+		print("PERF subviewport %s %s mode %d" % [v.get_path(), v.size, v.render_target_update_mode])
+	var modes := subs.map(func(v): return v.render_target_update_mode)
+	var steps := {
+		"interpolation": func(on): tr.physics_interpolation = on,
+		"occlusion": func(on): root.use_occlusion_culling = on,
+		"sun shadow": func(on): suns.map(func(l): l.shadow_enabled = on),
+		"lamp shadows": func(on): omnis.map(func(l): l.shadow_enabled = on),
+		"particles": func(on): parts.map(func(l): l.visible = on),
+		"subviewports": func(on): range(subs.size()).map(func(i): subs[i].render_target_update_mode = modes[i] if on else SubViewport.UPDATE_DISABLED),
+		"sdfgi": func(on): env.sdfgi_enabled = on,
+		"ssao": func(on): env.ssao_enabled = on,
+		"ssil": func(on): env.ssil_enabled = on,
+		"ssr": func(on): env.ssr_enabled = on,
+		"fog": func(on): env.volumetric_fog_enabled = on,
+		"msaa": func(on): root.msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_DISABLED,
+		"3d": func(on): root.disable_3d = not on,
+		"physics": func(on): Engine.physics_ticks_per_second = 60 if on else 1,
+	}
+	var flat := StandardMaterial3D.new()
+	var by_shader := {}   # shader file -> the materials' owners
+	for g in tr.root.find_children("*", "GeometryInstance3D", true, false):
+		var ms := []
+		if g is MeshInstance3D and g.mesh:
+			ms = range(g.mesh.get_surface_count()).map(func(i): return g.get_active_material(i))
+		elif g is MultiMeshInstance3D and g.multimesh and g.multimesh.mesh:
+			ms = [g.material_override] if g.material_override else range(g.multimesh.mesh.get_surface_count()).map(func(i): return g.multimesh.mesh.surface_get_material(i))
+		for m in ms:
+			if m is ShaderMaterial and m.shader and m.shader.resource_path:
+				by_shader.get_or_add(m.shader.resource_path.get_file(), {})[m] = m.shader
+	var soft := func(q): RenderingServer.directional_soft_shadow_filter_set_quality(q)
+	steps["sun softness"] = func(on): suns.map(func(l): l.light_angular_distance = 0.6 if on else 0.0)
+	steps["sun filter very low"] = func(on): soft.call(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if on else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+	steps["lamp softness"] = func(on): omnis.map(func(l): l.light_size = 0.08 if on else 0.0)
+	steps["cascade blend"] = func(on): suns.map(func(l): l.directional_shadow_blend_splits = on)
+	var plain := Shader.new()
+	plain.code = "shader_type spatial;\nvoid fragment() { ALBEDO = vec3(0.5); }"
+	for sh in by_shader:
+		steps["shader " + sh] = func(on): by_shader[sh].keys().map(func(m): m.shader = by_shader[sh][m] if on else plain)
+	for k in [""] + steps.keys() + [""]:
+		if k:
+			steps[k].call(false)
+		for _i in 20:
+			await tr.process_frame
+		var t0 := Time.get_ticks_usec()
+		var c := 0.0
+		var g := 0.0
+		for _i in 240:
+			await tr.process_frame
+			c += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+			g += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		print("PERF without %-28s frame %6.2f ms, render cpu %5.2f, gpu %5.2f, draws %d" % [k if k else "(nothing)", (Time.get_ticks_usec() - t0) / 240000.0, c / 240.0, g / 240.0,
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
+		if k:
+			steps[k].call(true)
 
 
 ## Who owns the meshes: MeshInstance3D / MultiMesh / light counts per top-level child of the inn, so the biggest owner shows.
@@ -170,8 +249,13 @@ func _ready() -> void:
 		await get_tree().create_timer(3.0).timeout
 		_bisect()
 		return
+	if "--perf-ablate" in OS.get_cmdline_user_args() and not "--perf-town" in OS.get_cmdline_user_args():
+		await get_tree().create_timer(25.0).timeout   # the road and town are still loading in before that
+		await ablate(get_tree())
+		get_tree().quit(0)
+		return
 	if "--perf-spots" in OS.get_cmdline_user_args():
-		await get_tree().create_timer(3.0).timeout
+		await get_tree().create_timer(25.0 if "--settled" in OS.get_cmdline_user_args() else 3.0).timeout   # `--settled`: with the road and town loaded in
 		_spots()
 		return
 	if "--perf-draw" in OS.get_cmdline_user_args():

@@ -243,7 +243,6 @@ func _take(key: String, house: String, b: Guest) -> Dictionary:
 	var u := b.get_node_or_null("Talk")
 	if u:
 		u.remove_from_group("interactables")
-	b.stand_still()
 	_shadows(b, false)
 	inside[key] = {"body": b, "house": house, "todo": [], "idle": idle, "door": "", "spot": "", "sit_k": 0.0, "out_y": b.position.y}
 	return inside[key]
@@ -333,7 +332,6 @@ func _step(key: String, st: Dictionary, b: Guest, dt: float, keeper: Node3D, h: 
 	match todo[0][0]:
 		"open":
 			st.door = todo[0][1]
-			b.stand_still()
 			if (room[st.door] as Node3D).rotation.y > OPEN - 0.15:
 				todo.pop_front()
 		"walk":
@@ -376,7 +374,6 @@ func _step(key: String, st: Dictionary, b: Guest, dt: float, keeper: Node3D, h: 
 				TownHold.give(b, st.idle, "")
 				_rise(st, b, _to_bed(house, st.spot))
 		"street":
-			b.stand_still()
 			inside.erase(key)
 			var u := b.get_node_or_null("Talk")
 			if u:

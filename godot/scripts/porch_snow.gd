@@ -12,6 +12,7 @@ extends Node3D
 ## PR), no footprints pressed into it or NPC prints yet, the yard's drift heaps and the door drift are not here, and the
 ## notebook's progress bar and quest event are left to their PRs (progress shows as notes).
 
+const FAR := 150.0   ## m from the camera: the snow is not redrawn (0.3 ms a frame all through town)
 const AREA := {"porch": [-2.4, 4.45, 3.6, 5.1], "path": [1.8, 2.9, 5.375, 11.075]}   ## x0, x1, z0, z1 of each area
 const SNOW_CLEAR := 0.15
 const ALL_CLEAR := 0.95
@@ -317,6 +318,9 @@ func _exit_tree() -> void:
 
 func _process(dt: float) -> void:
 	_fall(dt)
+	var cam := get_viewport().get_camera_3d()
+	if cam and cam.global_position.distance_squared_to(global_position) > FAR * FAR:
+		return   # it still piles up; what changed is drawn on the way back
 	_update_scoop(dt)
 	_update_bar()
 	var moved_any := false

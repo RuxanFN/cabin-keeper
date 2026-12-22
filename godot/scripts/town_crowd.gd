@@ -416,6 +416,7 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 			if st.blocked > 2.5 and not st.get("excused", false):
 				st.excused = true
 				TownIdle.say(w, st.idle, "Excuse me.", 1.8)
+			w.pause(dt)
 			return
 		st.blocked = 0.0
 		if tk.z > 0.0 and tk.z < 2.2 and absf(tk.x) < 0.8:   # the keeper ahead: slow (TownLife.steer steps round him)
@@ -444,6 +445,7 @@ func _step(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 		w.position.y = st.leave.y
 	else:
 		st.erase("leave")
+		w.position.y = _life()._ground(w)   # path_walk leaves them at 0: steer looks for walkable ground near their feet
 		_life().steer(w, st, dt, keeper, true, st.get("mate"))
 		w.position.y = _life()._ground(w)
 	if done:
@@ -501,10 +503,7 @@ func _wave(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 	if st.sit_k < 0.0 and keeper:
 		var to := to_local(keeper.global_position) - w.position
 		w.rotation.y += w._ang_diff(atan2(to.x, to.z), w.rotation.y) * minf(1.0, dt * 4.0)
-		for l in w.legs:
-			l.rotation.x = move_toward(l.rotation.x, 0.0, dt * 2.0)
-		for k in w.knees:
-			k.rotation.x = move_toward(k.rotation.x, 0.03, dt * 2.0)
+		w.stand(dt)
 	w.arms[1].rotation = Vector3(-0.2, 0.0, -(2.55 + 0.25 * sin(t * 9.0)))
 	w.elbows[1].rotation = Vector3(-0.35, 0.0, -0.25 * sin(t * 9.0 + 0.6))
 	if st.wave <= 0.0:
@@ -515,11 +514,7 @@ func _wave(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 
 
 func _dog_for(w: Guest) -> Dictionary:
-	var g: Node = RoadPeople.GEAR.instantiate()
-	var d: Node3D = g.get_node("Animal_dog")
-	g.remove_child(d)
-	g.free()
-	d.transform = Transform3D.IDENTITY
+	var d := Hands.clone_item("Animal_dog")
 	add_child(d)
 	var u := {"legs": [], "ph": 0.0, "body": d.get_node("Body"), "head": d.get_node("Body/Head")}
 	for k in ["LegFL", "LegFR", "LegBL", "LegBR"]:
@@ -561,7 +556,7 @@ func _tick_dog(w: Guest, dog: Dictionary, dt: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p - Vector3.UP))
 	d.position.y = to_local(hit.position).y if hit else w.position.y
 	RoadWildlife._gait(dog.u, dt, vel)
-	var a: Vector3 = (w.elbows[1] as Node3D).global_transform * RoadPeople.HAND
+	var a: Vector3 = (w.elbows[1] as Node3D).global_transform * w.hand_offs[1]
 	var b: Vector3 = (dog.collar as Node3D).global_position
 	var y := (b - a).normalized()
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()

@@ -993,6 +993,59 @@ func _perf_town(w: World) -> void:
 		keeper.rotation.y = w.town.global_rotation.y + at[2]
 		NightClock.hold = at[3]
 	await get_tree().create_timer(12.0).timeout
+	for b in get_tree().get_nodes_in_group("townfolk"):
+		var at_b: Vector3 = b.global_position
+		var bits := []
+		for f in [func(): life.on_walk(life.to_local(at_b)), func(): NavigationServer3D.map_get_closest_point(life.get_world_3d().navigation_map, at_b), func(): life._ground(b)]:
+			var t0 := Time.get_ticks_usec()
+			for _k in 20:
+				f.call()
+			bits.append((Time.get_ticks_usec() - t0) / 20.0)
+		print("PERF body %s: us a call: walk point %.0f, map point %.0f, ground ray %.0f" % [b.name, bits[0], bits[1], bits[2]])
+	var nav := w.town.get_node("Nav") as TownNav
+	var worst_nav := 0.0
+	for _k in 2000:
+		var pt: Vector3 = nav.to_global(nav.navigation_mesh.get_vertices()[randi() % nav.navigation_mesh.get_vertices().size()]) + Vector3(randf_range(-1, 1), randf_range(-0.2, 0.2), randf_range(-1, 1))
+		worst_nav = maxf(worst_nav, absf(nav.walk_point(pt).distance_to(pt) - NavigationServer3D.region_get_closest_point(nav.get_rid(), pt).distance_to(pt)))
+	print("PERF grid vs server, worst difference %.4f m" % worst_nav)
+	for q in [life.crowd, life]:
+		var t0 := Time.get_ticks_usec()
+		for _k in 20:
+			q._physics_process(1.0 / 60.0)
+		print("PERF %s physics tick: %.2f ms" % [q.name, (Time.get_ticks_usec() - t0) / 20000.0])
+	print("PERF nav polygons ", (w.town.get_node("Nav") as TownNav).navigation_mesh.get_polygon_count())
+	if "--perf-ablate" in OS.get_cmdline_user_args():
+		await load("res://tools/perf_walk.gd").ablate(get_tree())
+		return
+	if "--perf-ab" in OS.get_cmdline_user_args():   # things on and off by turns in one run: runs differ by more than most save
+		await _perf_ab(w)
+		return
+	if "--perf-owners" in OS.get_cmdline_user_args():   # draw calls each part of the scene costs here, and how far merging would take it
+		var parts: Array = w.town.get_children() + w.get_children() + get_tree().current_scene.get_children()
+		var base := await _draws()
+		print("PERF owners base %d draws" % base)
+		var rows := []
+		for n in parts:
+			if not n is Node3D or not n.visible or n == w.town:
+				continue
+			var tot := 0
+			var pm := {}
+			for mi in n.find_children("*", "MeshInstance3D", true, false):
+				if mi.mesh and mi.is_visible_in_tree():
+					for i in mi.mesh.get_surface_count():
+						tot += 1
+						pm[mi.get_active_material(i)] = 1
+			n.visible = false
+			var c := await _draws()
+			n.visible = true
+			rows.append([base - c, tot, pm.size(), n.get_path(), n.get_script().resource_path.get_file() if n.get_script() else ""])
+		rows.sort_custom(func(a, b): return a[0] > b[0])
+		for r in rows.slice(0, 40):
+			print("PERF owner %5d draws, %4d surfaces, %3d materials  %s %s" % r)
+		return
+	if "--perf-scripts" in OS.get_cmdline_user_args():
+		await _perf_scripts()
+		return
 	for step in ["life on", "crowd phys off", "crowd proc off", "life phys off", "life proc off", "hidden", "life off", "props off", "props on", "props off", "props on"]:
 		match step:
 			"crowd phys off": life.crowd.set_physics_process(false)
@@ -1012,8 +1065,97 @@ func _perf_town(w: World) -> void:
 		await get_tree().create_timer(2.0).timeout
 		var bodies := get_tree().get_nodes_in_group("townfolk").size()
 		var ms: float = await _frames(240)
+		var vp := get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		var cg := Vector4.ZERO   # render CPU, GPU, physics ticks and scripts, ms
+		for _k in 120:
+			await get_tree().process_frame
+			cg += Vector4(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(vp),
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0) / 120.0
+		print("PERF town      render cpu %.2f gpu %.2f, worst physics tick %.2f, worst process %.2f, primitives %d, objects %d" % [cg.x, cg.y, cg.z, cg.w,
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))])
 		print("PERF town %-10s %6.2f ms  draw calls %5d  townfolk %d  nodes %d" % [step, ms,
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), bodies, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
+
+
+## `--perf-town --perf-scripts`: every script with a _process or _physics_process called by hand, summed over its nodes: ms a call, biggest first.
+func _perf_scripts() -> void:
+	var cost := {}
+	for n in get_tree().root.find_children("*", "", true, false):
+		if n == self or n.get_script() == null:
+			continue
+		for f in ["_process", "_physics_process"]:
+			if n.has_method(f) and n.can_process() and (n.is_processing() if f == "_process" else n.is_physics_processing()):
+				var t0 := Time.get_ticks_usec()
+				for _k in 10:
+					n.call(f, 0.004)
+				var e: Array = cost.get_or_add("%s %s" % [n.get_script().resource_path.get_file(), f], [0.0, 0])
+				e[0] += (Time.get_ticks_usec() - t0) / 10000.0
+				e[1] += 1
+	var rows := cost.keys()
+	rows.sort_custom(func(a, b): return cost[a][0] > cost[b][0])
+	for r in rows.slice(0, 30):
+		print("PERF script %6.2f ms  x%-4d %s" % [cost[r][0], cost[r][1], r])
+
+
+func _perf_ab(w: World) -> void:
+	var tr := get_tree()
+	var life: Node = w.town.get_node("Life")
+	var steps := {"interpolation": func(on): tr.physics_interpolation = on,
+		"physics 60 to 1 Hz": func(on): Engine.physics_ticks_per_second = 60 if on else 1,
+		"townsfolk": func(on):
+			life.visible = on
+			life.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED}
+	steps["nothing"] = func(_on): pass
+	steps["physics server"] = func(on): PhysicsServer3D.set_active(on)
+	steps["navigation server"] = func(on): NavigationServer3D.set_active(on)
+	steps["townsfolk drawn"] = func(on): life.visible = on
+	steps["particles"] = func(on):
+		for n in get_tree().root.find_children("*", "GPUParticles3D", true, false):
+			n.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+	var anims := {}   # who owns the animations that play -> them
+	for n: AnimationMixer in get_tree().root.find_children("*", "AnimationMixer", true, false):
+		if n.active and n.can_process() and (not n is AnimationPlayer or n.is_playing()):
+			var top: Node = n
+			while top.get_parent() != tr.current_scene and top.get_parent() != w.town and top.get_parent() != w:
+				top = top.get_parent()
+			anims.get_or_add(top.name, []).append(n)
+	for k in anims:
+		steps["%d animations of %s" % [anims[k].size(), k]] = func(on): anims[k].map(func(n): n.active = on)
+	print("PERF ab active bodies %d, pairs %d, islands %d" % [Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS),
+		Performance.get_monitor(Performance.PHYSICS_3D_COLLISION_PAIRS), Performance.get_monitor(Performance.PHYSICS_3D_ISLAND_COUNT)])
+	for b: StaticBatch in w.get_children().filter(func(n): return n is StaticBatch):
+		steps["merge"] = func(on):
+			b.set_process(on)
+			for pc in b.pieces.values():
+				for m in pc.merged:
+					m.visible = on
+				for q in pc.parts:
+					RenderingServer.instance_set_visible(q[0].get_instance(), not on and q[0].is_visible_in_tree())
+	for n in tr.current_scene.get_children() + w.get_children() + tr.current_scene.get_node("Inn").get_children():
+		if n != w and n != self and n != w.town and n != life and n.get_script():
+			steps["scripts of %s %s" % [n.name, n.get_script().resource_path.get_file()]] = func(on): n.process_mode = PROCESS_MODE_INHERIT if on else PROCESS_MODE_DISABLED
+	for k in steps:
+		var ms := {true: [], false: []}
+		for i in (16 if not k.begins_with("scripts") else 8):
+			var on := i % 2 == 0
+			steps[k].call(on)
+			await tr.create_timer(0.3).timeout
+			for _i in 150:
+				var last := Time.get_ticks_usec()
+				await tr.process_frame
+				ms[on].append((Time.get_ticks_usec() - last) / 1000.0)
+		steps[k].call(true)
+		for on in ms:
+			ms[on].sort()
+		var mid: int = ms[true].size() / 2
+		print("PERF ab %-50s saves %5.2f ms: %5.2f with, %5.2f without" % [k, ms[true][mid] - ms[false][mid], ms[true][mid], ms[false][mid]])
+
+
+func _draws() -> int:
+	for _i in 4:
+		await get_tree().process_frame
+	return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 
 
 func _frames(n: int) -> float:

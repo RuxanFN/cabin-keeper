@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmk43p5etivsb"
-path="res://.godot/imported/town_gas_GasClapEdgeTexRough.webp-8c9f1f382d3373b9fa78275335ca3707.ctex"
+path.bptc="res://.godot/imported/town_gas_GasClapEdgeTexRough.webp-8c9f1f382d3373b9fa78275335ca3707.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "431cb67e83d6c3362689189ebeb2b191"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_gas_GasClapEdgeTexRough.webp"
-dest_files=["res://.godot/imported/town_gas_GasClapEdgeTexRough.webp-8c9f1f382d3373b9fa78275335ca3707.ctex"]
+dest_files=["res://.godot/imported/town_gas_GasClapEdgeTexRough.webp-8c9f1f382d3373b9fa78275335ca3707.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

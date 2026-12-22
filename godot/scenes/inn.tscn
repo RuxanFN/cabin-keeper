@@ -18,7 +18,7 @@ shadow_enabled = true
 shadow_bias = 0.06
 shadow_normal_bias = 1.5
 shadow_blur = 1.6
-light_size = 0.25
+light_size = 0.0
 light_volumetric_fog_energy = 0.25
 
 [node name="PorchLight" type="OmniLight3D" parent="."]
@@ -28,6 +28,6 @@ light_energy = 2.228
 omni_range = 11.0
 omni_attenuation = 2.0
 shadow_enabled = true
-shadow_blur = 1.5
-light_size = 0.08
+shadow_blur = 4.0
+light_size = 0.0
 light_volumetric_fog_energy = 2.0

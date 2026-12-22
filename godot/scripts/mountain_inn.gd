@@ -226,6 +226,10 @@ func _ready() -> void:
 		var its: Node = load("res://tools/item_shots.gd").new()
 		its.dir = args[args.find("--item-shots") + 1]
 		add_child(its)
+	if "--upgrade-shots" in args:   # the remodelled furniture, tree and props in their places (tools/upgrade_shots.gd)
+		var ups: Node = load("res://tools/upgrade_shots.gd").new()
+		ups.dir = args[args.find("--upgrade-shots") + 1]
+		add_child(ups)
 	if "--fell-shots" in args:   # felling a yard pine, from the keeper's eyes (tools/fell_shots.gd)
 		var fs: Node = load("res://tools/fell_shots.gd").new()
 		fs.dir = args[args.find("--fell-shots") + 1]
@@ -285,7 +289,9 @@ func _ready() -> void:
 		ps.dir = args[args.find("--pond-shots") + 1]
 		add_child(ps)
 	add_child(PerfTune.new())
-	if "--perf-walk" in args or "--perf-draw" in args or "--perf-spots" in args or "--perf-bisect" in args or "--perf-cycle" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
+	if "--perf-tris" in args:
+		add_child(load("res://tools/perf_tris.gd").new())
+	if "--perf-walk" in args or "--perf-draw" in args or "--perf-spots" in args or "--perf-bisect" in args or "--perf-cycle" in args or "--perf-ablate" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
 		add_child(load("res://tools/perf_walk.gd").new())
 	if "--qa-bump" in args and not by_car:
 		add_child(load("res://tools/qa_bump.gd").new())
@@ -388,6 +394,22 @@ func _check_dress() -> void:
 		print("snow dress: ok (%d dunes, %d wells, %d banks, %d track prints)" % [dress.dunes.size(), dress.wells.size(), dress.banks.size(), dress.tracks])
 
 
+## The Blender models (blender/upgrades.py) still carry the nodes and materials the game takes hold of by name.
+func _models_missing() -> String:
+	for w in [["cabin", "Item_bed", "Patch", "Q1"], ["cabin", "Item_kettle", "KettleBody", "Enamel"], ["cabin", "Item_stove", "Window", "StoveGlow"],
+			["decor", "Decor_clock", "ClockHour", ""], ["decor", "Decor_clock", "ClockMin", ""], ["decor", "Decor_clock", "ClockPendulum", ""], ["decor", "Decor_gramophone", "Record", ""],
+			["furniture", "Item_armchair", "ACBase", "Fabric"], ["furniture", "Item_rocker", "RCushion", "Fabric"], ["furniture", "Item_xmastree", "TreeStar", "Star"], ["furniture", "Item_xmastree", "Bulb0", "Bulb1"],
+			["extras", "Item_rod", "RodTip", ""], ["extras", "Item_rod", "RodCork", ""], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["decor", "Decor_washstand", "WashDrawer", ""], ["decor", "Decor_checkIn", "CheckInPlunger", ""]]:
+		var lib: Node = (load("res://assets/models/%s.gltf" % w[0]) as PackedScene).instantiate()
+		var item := lib.find_child(w[1], true, false)
+		var part := item.find_child(w[2], true, false) if item else null
+		var ok: bool = part != null and (w[3] == "" or part is MeshInstance3D and range((part as MeshInstance3D).mesh.get_surface_count()).any(func(i): return InnDress.mat_name(part, i) == w[3]))
+		lib.free()
+		if not ok:
+			return "%s lost its %s %s" % [w[1], w[2], w[3]]
+	return ""
+
+
 ## Graphics pass 2: sill and lintel snow on all three windows, the curtains' draught, icicle drips, snow puffs off the pines.
 func _check_pass2() -> void:
 	for i in 4:
@@ -398,6 +420,8 @@ func _check_pass2() -> void:
 	var heads := inn.find_children("WinSnowHead", "Node3D", true, false).size()
 	if sills != 3 or heads != 3:
 		bad = "window snow: %d sills, %d lintels (want 3 and 3)" % [sills, heads]
+	if bad == "":
+		bad = _models_missing()
 	var stir: CurtainStir = inn.dress.stir
 	if bad == "" and (stir == null or stir.mats.size() != 2 or stir.door == null):
 		bad = "the curtains have no draught shader or no door to watch"
@@ -436,6 +460,11 @@ func _check_pass2() -> void:
 		bad = "the forest set %d of %d trees and shrubs on the ground" % [fo.settled, fo.decor.size() + fo.shrubs.size()]
 	if bad == "" and fo and not fo.decor.any(func(t): return t.y > 0.2):
 		bad = "no tree in the woods was lifted onto rising ground (all still at y 0)"
+	if bad == "":
+		for tune: PerfTune in get_children().filter(func(n): return n is PerfTune):
+			while tune.batched == null or not tune.batched._done:
+				await get_tree().process_frame
+			bad = tune.batched.check()
 	if bad != "":
 		push_error("CHECK FAILED: graphics pass 2: " + bad)
 		get_tree().quit(1)

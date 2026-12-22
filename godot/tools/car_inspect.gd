@@ -109,7 +109,7 @@ func _pick(view: String, px: Vector2) -> void:
 	var best := INF
 	var who := ""
 	for mi in get_tree().root.find_children("*", "MeshInstance3D", true, false):
-		if not mi.is_visible_in_tree() or mi.mesh == null or mi.name == &"SnowRing":   # the ground ring is lifted in its shader
+		if not mi.is_visible_in_tree() or mi.mesh == null or mi.get_parent().name == &"SnowRing":   # the ground ring is lifted in its shader
 			continue
 		var inv: Transform3D = mi.global_transform.affine_inverse()
 		var lo: Vector3 = inv * o

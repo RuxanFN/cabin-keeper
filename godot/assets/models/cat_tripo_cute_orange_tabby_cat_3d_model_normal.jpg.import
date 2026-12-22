@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cnk1ta6vv18hy"
-path="res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg-2f6cfe6bdcc34cc0a25e21246ee9f52c.ctex"
+path.s3tc="res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg-2f6cfe6bdcc34cc0a25e21246ee9f52c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dcf6fcff3ca59f21327b4f81911cf7e7"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg"
-dest_files=["res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg-2f6cfe6bdcc34cc0a25e21246ee9f52c.ctex"]
+dest_files=["res://.godot/imported/cat_tripo_cute_orange_tabby_cat_3d_model_normal.jpg-2f6cfe6bdcc34cc0a25e21246ee9f52c.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

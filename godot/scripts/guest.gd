@@ -141,6 +141,11 @@ var elbow_side := 0.75     ## which way a reaching arm's elbow points (_elbow_ou
 var _reached := [false, false]   ## reach_arm has already turned this arm's elbow clear since the last clear_hands
 var lap_fwd := 0.0          ## how far a costume's long skirt pushes the hands resting in the lap forward (visitors.gd COSTUMES "lap")
 var _mats := {}
+var gaiter: Gait = null     ## how they walk, made at the first step
+var _hip_at := []           ## the leg joints at rest
+var _sit_from := []         ## the legs as a walk left them, eased out of while sitting down
+const CLOSE_MAX := 1.2      ## s at most for the last step to come in
+static var warmed := false     ## every townsperson's and crowd look is in `_bare` (TownLife._warm)
 static var _bare := {}         ## str(look) -> a bare body (build(true)), kept off the tree to copy
 
 
@@ -156,8 +161,11 @@ func _ready() -> void:
 ## A bare body of a look built before is a copy of that one (`_bare`): about 180 nodes, not 1,280 to build and prune.
 func build(bare := false) -> void:
 	var key := str(data.look)
-	if bare and _bare.has(key):
-		person = _bare[key].duplicate()
+	TripoSkin.lock.lock()
+	var known: Node3D = _bare.get(key) if bare else null
+	TripoSkin.lock.unlock()
+	if known:
+		person = known.duplicate()
 	else:
 		var tri := tripo_path(data.look)
 		var root: Node3D = (load(tri) as PackedScene).instantiate() if tri != "" else PEOPLE.instantiate()
@@ -166,7 +174,13 @@ func build(bare := false) -> void:
 		root.free()
 		_dress(data.look, bare)
 		if bare:
-			_bare[key] = person.duplicate()
+			for mi in person.find_children("*", "MeshInstance3D", true, false):   # buttons, eyes, laces: lost inside the body's own shadow
+				if mi.mesh and mi.mesh.get_aabb().get_longest_axis_size() < 0.12:
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var copy := person.duplicate()
+			TripoSkin.lock.lock()
+			_bare[key] = copy
+			TripoSkin.lock.unlock()
 	add_child(person)
 	var sc: float = data.look.get("scale", 1.0)
 	var w: float = data.look.get("w", 1.0)
@@ -181,6 +195,9 @@ func build(bare := false) -> void:
 	elbows = [_n("ElbowL"), _n("ElbowR")]
 	legs = [_n("LegL"), _n("LegR")]
 	knees = [_n("KneeL"), _n("KneeR")]
+	_hip_at = [legs[0].position, legs[1].position]
+	process_priority = 99   # after whoever walks them, before TripoSkin copies the joints
+	process_physics_priority = 99
 	for j in [torso, head] + arms + elbows + legs + knees:
 		j.rotation_order = EULER_ORDER_XYZ
 	tripo = not person.find_children("*", "Skeleton3D", true, false).is_empty()
@@ -224,7 +241,7 @@ func _tripo_face(fc: Dictionary) -> void:
 	var inv := skin._rel(head).affine_inverse()
 	var tk0: String = data.look.get("tripo", data.look.get("costume", ""))
 	mouth_guard = 0.06 if tk0 == "hockey" else 0.0
-	skin.smooth_eyes(fc.eyes, fc.mouth, fc.skin, tk0 in PIPE_SMOKERS)
+	skin.smooth_eyes(fc.eyes, fc.mouth, fc.skin, tk0 in PIPE_SMOKERS, 0.14 if tk0 == "bergstrom" else 0.4)   # his white coat is the white of his beard
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin:
 			mi.layers |= FACE_LAYER   # only the body takes the painted lids and mouth (not a spoon passing the mouth)
@@ -260,7 +277,7 @@ func _tripo_face(fc: Dictionary) -> void:
 		var lash := _face_decal(n, _soft_tex(), (fc.skin as Color).darkened(0.72))
 		lash.size = Vector3(float(ea[2]) * 0.95, 0.09, maxf(0.004, float(ea[3]) * 0.14))
 		lash.position = at + (inv.basis * Vector3(0, -float(ea[3]) * 0.12, 0))
-		head.add_child(lash)
+		skin.eyes.add_child(lash)
 		# the eye itself (Christian's "Sparkle", 2026-12-19): a glossy dark oval with two glints, the same size on every
 		# model (the painted eyes ran from dots to big discs), hidden while the lids are shut
 		var ew := clampf((float(ea[2]) + float(ea[3])) * 0.5 * 0.67, 0.03, 0.042)
@@ -271,7 +288,7 @@ func _tripo_face(fc: Dictionary) -> void:
 		eye.upper_fade = 0.0   # full strength wherever the face is in the box (the fade washed big eyes out)
 		eye.lower_fade = 0.0
 		eye.visible = true
-		head.add_child(eye)
+		skin.eyes.add_child(eye)
 		# under it, skin over the old eye's rim, both open and shut: the eye sits on many tiny UV islands, and at a distance the
 		# texture's mipmaps bled their seams through as dark specks round the eye (the hard hat worker's)
 		var halo := _face_decal(n, _soft_tex(), fc.skin)
@@ -281,7 +298,7 @@ func _tripo_face(fc: Dictionary) -> void:
 		halo.lower_fade = 0.0
 		halo.sorting_offset = -1.0
 		halo.visible = true
-		head.add_child(halo)
+		skin.eyes.add_child(halo)
 		lids.append({"lash": lash, "eye": eye})
 	var ma: Array = fc.mouth
 	var ms := skin.surf(ma[0], ma[1])
@@ -402,6 +419,7 @@ static func drop_bare() -> void:
 	for p in _bare.values():
 		p.free()
 	_bare.clear()
+	warmed = false
 
 
 ## The Tripo model for a look (its `tripo` key, else its costume), or "" to dress people.gltf.
@@ -516,25 +534,66 @@ func _ang_diff(a: float, b: float) -> float:
 
 # ---------------------------------------------------------------- poses (1.0 gait, standStill, poseSit, reachArm, legIK)
 
-## 1.0 gait(): a stride worked out from the walking speed and leg length so the planted foot stays put; W.ph counts the cycle.
+## One frame of walking at `v` m/s (0: come to a stand, or step round after a turn). The snowman hops; `W.ph` counts his hops.
 func gait(W: Dictionary, dt: float, v: float) -> void:
 	if data.get("look", {}).get("costume", "") == "snowman":
 		Visitors.hop_gait(self, W, dt, v)   # port PR 14: no legs, so he hops
 		return
-	stride(self, W, dt, v)
+	_gaiter().walk(dt, v)
 
 
-## The walk itself, on anything with the person rig's joints (`legs`, `knees`, `arms`, `elbows`, `torso`, `head`, `carrying`):
-## guests, and the keeper's own body (KeeperBody), which sets W.ph itself (`advance` false) and leaves its prints to KeeperPrints.
-static func stride(g: Node3D, W: Dictionary, dt: float, v: float, advance := true) -> void:
+## Standing about: the feet come to rest under them, and step round when they turn. The arms, head and torso are the caller's.
+func stand(dt: float) -> void:
+	if legless():
+		return
+	_gaiter().walk(dt, 0.0, false)
+
+
+## Coming to a stand, arms and all: true once the last step is in.
+func rest(dt: float) -> bool:
+	if legless():
+		return true
+	_gaiter().walk(dt, 0.0)
+	return gaiter.settled()
+
+
+## Someone is in the way: stand and wait, then walk on (not while still getting up off a seat).
+func pause(dt: float) -> void:
+	if walk != null and walk.rise >= 1.0:
+		walk.v = 0.0
+		rest(dt)
+
+
+func legless() -> bool:
+	return data.get("look", {}).get("costume", "") == "snowman"
+
+
+## Made at the first step, when the costume is on: the boots go onto ankles (Gait.rigid_feet).
+func _gaiter() -> Gait:
+	if gaiter == null:
+		gaiter = Gait.new(self, self, skin.foot if skin else Gait.rigid_feet(knees, shin, thigh + shin), data.get("key", ""), data.look)
+	return gaiter
+
+
+## The feet go down last, once whoever walks them this frame has put the body in its place.
+func _process(_dt: float) -> void:
+	if gaiter and gaiter.fresh and not gaiter.in_physics:
+		gaiter.plant()
+
+
+func _physics_process(_dt: float) -> void:
+	if gaiter and gaiter.fresh and gaiter.in_physics:
+		gaiter.plant()
+
+
+## The keeper's own legs (KeeperBody), seen from above: 1.0's gait, its phase `W.ph` set by the camera's bob. Everyone else walks with Gait.
+static func stride(g: Node3D, W: Dictionary, dt: float, v: float) -> void:
 	var u := clampf(v / 0.85, 0.0, 1.0)
 	var amp := u * u * (3.0 - 2.0 * u)
 	var rate := 2.2 + v * 3.8
 	var L: float = (g.hip_y if "hip_y" in g else 0.64) * g.scale.y
 	var step_len := v * PI / rate
 	var hip_a := asin(clampf(step_len / (2.0 * L), 0.0, 0.6))
-	if advance:
-		W.ph += dt * rate
 	var legs: Array = g.legs
 	var knees: Array = g.knees
 	var arms: Array = g.arms
@@ -544,8 +603,6 @@ static func stride(g: Node3D, W: Dictionary, dt: float, v: float, advance := tru
 		var s := sin(ph)
 		var swing := maxf(0.0, -cos(ph - 0.2))
 		var w := atan2(sin(ph), cos(ph))
-		if advance and NpcPrints.planted(W, i, w) and amp > 0.3:
-			NpcPrints.foot_down(g, legs[i], step_len * 0.5, i, amp)   # a print and a footstep as the foot lands (port PR 14)
 		var hip: float
 		if absf(w) <= PI / 2.0:
 			hip = asin(clampf(w / (PI / 2.0) * sin(hip_a), -1.0, 1.0))
@@ -589,15 +646,24 @@ func stand_still() -> void:
 	torso.scale = Vector3.ONE
 	head.rotation.z = 0.0
 	head.rotation.y = 0.0
-	for l in legs:
-		l.rotation.x = 0.0
-	for k in knees:
-		k.rotation.x = 0.03
+	_legs_rest()
 	arms[0].rotation = Vector3(0, 0, arm_hang)
 	arms[1].rotation = Vector3(0, 0, -arm_hang)
 	for e in elbows:
 		e.rotation.x = -0.15
 		e.rotation.y = 0.0
+
+
+## The legs straight under the body and the feet flat, whatever the walk left them at.
+func _legs_rest() -> void:
+	for i in 2:
+		legs[i].rotation = Vector3.ZERO
+		legs[i].position = Vector3(_hip_at[i].x, hip_y, _hip_at[i].z)
+		knees[i].rotation = Vector3.ZERO
+		if gaiter:
+			gaiter.feet[i].rotation = Vector3.ZERO
+	if gaiter:
+		gaiter.reset()
 
 
 ## 1.0 pathWalk(): along `path` at a steady pace, easing in and out, turning smoothly round corners. True when there.
@@ -612,13 +678,14 @@ func path_walk(dt: float, speed := 0.9) -> bool:
 	if W.rise < 1.0:
 		W.rise = minf(1.0, W.rise + dt / 0.9)
 		pose_sit_blend(1.0 - W.rise * W.rise * (3.0 - 2.0 * W.rise), rise_h)
-		if W.rise < 0.6:
+		if W.rise < 1.0:   # up first, then off: setting out half seated slid them off the chair
 			return false
 	var remain: float = W.total - W.s
 	var want: float = 0.0 if remain < 0.01 else speed * minf(1.0, remain / 0.55 + 0.2) * (0.55 + W.s * 1.5 if W.s < 0.3 else 1.0)
 	W.v = lerpf(W.v, want, 1.0 - exp(-dt * 5.0))
 	W.s = minf(W.total, W.s + W.v * dt)
-	var pos := _along(W, W.s)
+	var r: float = minf(0.3, minf(W.s, W.total - W.s))   # round the path's corners off, or they'd slide sideways through them
+	var pos := (_along(W, W.s - r) + _along(W, W.s) * 2.0 + _along(W, W.s + r)) / 4.0
 	var ahead := _along(W, minf(W.total, W.s + 0.5))
 	position.x = pos.x
 	position.z = pos.z
@@ -627,12 +694,16 @@ func path_walk(dt: float, speed := 0.9) -> bool:
 	var dz := ahead.z - pos.z
 	if Vector2(dx, dz).length() > 0.03:
 		rotation.y += _ang_diff(atan2(dx, dz), rotation.y) * minf(1.0, dt * 6.0)
+	var there: bool = W.total - W.s < 0.005 and W.v < 0.08
 	if W.rise >= 1.0:
-		gait(W, dt, W.v)
-	var done: bool = W.total - W.s < 0.005 and W.v < 0.08
-	if done:
-		stand_still()
-	return done
+		gait(W, dt, 0.0 if there else W.v)
+	if not there:
+		return false
+	W.end = W.get("end", 0.0) + dt   # there: the last step comes in under them before they do anything else
+	if W.end < CLOSE_MAX and not legless() and not gaiter.settled():
+		return false
+	stand_still()
+	return true
 
 
 func _along(W: Dictionary, sv: float) -> Vector3:
@@ -648,14 +719,26 @@ func _along(W: Dictionary, sv: float) -> Vector3:
 
 
 func pose_sit_blend(k: float, h: float) -> void:
+	if k <= 0.0 and gaiter and not gaiter.idle():
+		return   # still on their feet, turning round to the seat: the gait has the legs
+	if gaiter and not gaiter.idle():   # mid-step (turning round to the seat): the legs ease out of it as they sit
+		_sit_from = [legs[0].quaternion, legs[1].quaternion, knees[0].quaternion, knees[1].quaternion, gaiter.feet[0].quaternion, gaiter.feet[1].quaternion]
+		gaiter.reset()
 	var hips_on := (h + 0.08) / scale.y
 	var hips := lerpf(hip_y, hips_on, k)
 	torso.position.y = hips - hip_y
-	for l in legs:
-		l.rotation.x = -PI / 2.0 * k
-		l.position.y = hips
-	for q in knees:
-		q.rotation.x = PI / 2.0 * k
+	for i in 2:
+		legs[i].rotation = Vector3(-PI / 2.0 * k, 0, 0)
+		legs[i].position = Vector3(_hip_at[i].x, hips, _hip_at[i].z)
+		knees[i].rotation = Vector3(PI / 2.0 * k, 0, 0)
+	if not _sit_from.is_empty():
+		var ease_in := _smooth01(k / 0.4)
+		for i in 2:
+			legs[i].quaternion = (_sit_from[i] as Quaternion).slerp(legs[i].quaternion, ease_in)
+			knees[i].quaternion = (_sit_from[2 + i] as Quaternion).slerp(knees[i].quaternion, ease_in)
+			gaiter.feet[i].quaternion = (_sit_from[4 + i] as Quaternion).slerp(Quaternion.IDENTITY, ease_in)
+		if k >= 0.4:
+			_sit_from = []
 	for a in arms:
 		a.rotation = Vector3(-0.4 * k, 0, 0)
 	for e in elbows:
@@ -956,10 +1039,7 @@ func approach_door(dt: float) -> void:
 			return   # still on the way, or waiting for the door
 	var slow := 1.0 - mgr.snowed_in() * 0.45
 	var done := path_walk(dt, (1.25 if car else 0.95) * slow)   # brisk from the car: it is a long cold walk up
-	if position.z < 5.25:
-		position.y = 0.07   # up on the porch boards
-	elif car:
-		position.y = _ground_y()
+	position.y = porch_y(position.z, _ground_y() if car else 0.0)
 	if not done and mgr.now < knock_at + (90.0 if car else 40.0):
 		return   # never left waiting on the road for long
 	if not done:
@@ -1011,6 +1091,11 @@ func _climb_out() -> void:
 	rise_h = 0.42
 	visible = true
 	car.climbed_out(self)
+
+
+## Up the 7 cm onto the porch boards over a step's length, not in one frame. `low`: the ground in front of them.
+static func porch_y(z: float, low: float) -> float:
+	return lerpf(0.07, low, smoothstep(5.15, 5.5, z))
 
 
 func _ground_y() -> float:
@@ -1152,7 +1237,7 @@ func _arriving(dt: float) -> void:
 	if not walk_done:
 		walk_done = path_walk(dt, 0.9)
 		if position.z > 3.12:
-			position.y = 0.07   # still on the porch boards (the door wall is at z 3.08)
+			position.y = 0.07 * smoothstep(3.12, 3.4, position.z)   # still on the porch boards (the door wall is at z 3.08)
 		if not walk_done:
 			return
 	var s: Dictionary = mgr.seat(seat)
@@ -1166,7 +1251,7 @@ func _arriving(dt: float) -> void:
 	position = Vector3(lerpf(A.from.x, s.p.x, k2), 0.02 * k2, lerpf(A.from.z, s.p.z, k2))
 	pose_sit_blend(k2, s.h)
 	if k2 <= 0.0 and k1 < 1.0:
-		gait(A, dt, 0.3 * (1.0 - k1) + 0.12)   # little steps while turning round
+		gait(A, dt, 0.0)   # little steps while turning round
 	if k2 > 0.0 and k2 < 1.0:
 		torso.rotation.x = sin(k2 * PI) * 0.18   # lean forward as they lower themselves
 	if A.k < 1.0:
@@ -1710,7 +1795,7 @@ func _to_bed(dt: float) -> void:
 		position = C.from.lerp(sit_pos, k_sit)
 		pose_sit_blend(1.0 if C.get("seated", false) else k_sit, 0.41)
 		if k_sit <= 0.0 and k_turn < 1.0 and not C.get("seated", false):
-			gait(C, dt, 0.25)
+			gait(C, dt, 0.0)
 	else:
 		basis = Basis(q_sit.slerp(q_lie, k_lie)).scaled(scale)
 		position = sit_pos.lerp(lie_pos, k_lie)
@@ -1966,7 +2051,7 @@ func _loft_climb(dt: float, t: float) -> void:
 			position = L.from.lerp(sit_pos, k_sit)
 			pose_sit_blend(k_sit, h)
 			if k_sit <= 0.0:
-				gait(L.gw, dt, 0.22)
+				gait(L.gw, dt, 0.0)
 		else:
 			basis = Basis(q_sit.slerp(q_lie, k_lie)).scaled(scale)
 			position = sit_pos.lerp(lie_pos, k_lie)

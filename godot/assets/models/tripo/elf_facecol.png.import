@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsqlxnbbqgi1w"
-path="res://.godot/imported/elf_facecol.png-56fdd81b94fc4bbafc7c9b756bc86ffb.ctex"
+path.bptc="res://.godot/imported/elf_facecol.png-56fdd81b94fc4bbafc7c9b756bc86ffb.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/tripo/elf_facecol.png"
-dest_files=["res://.godot/imported/elf_facecol.png-56fdd81b94fc4bbafc7c9b756bc86ffb.ctex"]
+dest_files=["res://.godot/imported/elf_facecol.png-56fdd81b94fc4bbafc7c9b756bc86ffb.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

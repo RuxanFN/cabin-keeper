@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://covchr5oh75qn"
-path="res://.godot/imported/gentleman_BodyTex.webp-12d582cfb1eeb1ddb4f1f8b0c2f54f0e.ctex"
+path.bptc="res://.godot/imported/gentleman_BodyTex.webp-12d582cfb1eeb1ddb4f1f8b0c2f54f0e.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "050368e915aec741f5a989d3eced466c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/gentleman_BodyTex.webp"
-dest_files=["res://.godot/imported/gentleman_BodyTex.webp-12d582cfb1eeb1ddb4f1f8b0c2f54f0e.ctex"]
+dest_files=["res://.godot/imported/gentleman_BodyTex.webp-12d582cfb1eeb1ddb4f1f8b0c2f54f0e.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

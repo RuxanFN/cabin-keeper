@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bn7pbcqkj5lag"
-path="res://.godot/imported/town_bakery_BakeSashTexRough.webp-5b57c1ed7a39e77ab4984da8780469c7.ctex"
+path.bptc="res://.godot/imported/town_bakery_BakeSashTexRough.webp-5b57c1ed7a39e77ab4984da8780469c7.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "86ff7922fe8db72e0f24de5c66ca6e6f"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_bakery_BakeSashTexRough.webp"
-dest_files=["res://.godot/imported/town_bakery_BakeSashTexRough.webp-5b57c1ed7a39e77ab4984da8780469c7.ctex"]
+dest_files=["res://.godot/imported/town_bakery_BakeSashTexRough.webp-5b57c1ed7a39e77ab4984da8780469c7.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -26,6 +26,13 @@ static func run(life: TownLife) -> String:
 			bad.append("no path from the square to %s (%s)" % [name, "none" if p.is_empty() else "ends %.1f m short" % p[p.size() - 1].distance_to(at)])
 	if not bad.is_empty():
 		return "town life (rebake: --inn --bake-town-nav, or move the place): " + "; ".join(bad)
+	var nav := life._nav()   # walk_point's grid answers as the navigation server does
+	var vs := nav.navigation_mesh.get_vertices()
+	for i in range(0, vs.size(), maxi(1, vs.size() / 300)):
+		var p := nav.to_global(vs[i] + Vector3(sin(i), 0.1 * cos(i * 2.0), cos(i)) * 0.5)
+		var off := absf(nav.walk_point(p).distance_to(p) - NavigationServer3D.region_get_closest_point(nav.get_rid(), p).distance_to(p))
+		if off > 0.01:
+			return "town nav: walk_point is %.2f m further off than the server's closest point at %s" % [off, p]
 	for c in [["bakery", 6.0, true], ["bakery", 23.5, true], ["bakery", 24.5, false], ["diner", 25.5, true], ["diner", 26.5, false], ["gas", 29.0, true]]:
 		if TownPlaces.is_open(c[0], c[1]) != c[2]:
 			return "town life: is_open(%s, %.1f) should be %s" % c
@@ -249,7 +256,7 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 	if rose > 0.2:
 		return "town life: Hazel's body rose %.2f m getting up from the bench (onto the seat)" % rose
 	print("town life: Hazel got up from the bench: rose %.2f m, legs at %.2f, %.1f m along" % [rose, b.legs[0].position.y, b.walk.s if b.walk else -1.0])
-	if absf(b.legs[0].position.y - b.hip_y) > 0.03 or b.path.size() < 2:
+	if absf(b.legs[0].position.y - b.hip_y) > 0.07 or b.path.size() < 2:   # a walk dips the hips a few cm (Gait); the bench holds them 0.14 lower
 		return "town life: Hazel walked off the bench still posed sitting (legs at %.2f, standing %.2f)" % [b.legs[0].position.y, b.hip_y]
 	# walking: Mara between the bakery and the bridge rail at 4:15 PM spawns on the path
 	var mr: Dictionary = TownFolk.REGULARS.filter(func(f): return f.key == "mara")[0]
@@ -316,7 +323,7 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 		for k in life.bodies:
 			if life.bodies[k].global_position.distance_to(life.spot(k)) > 1.0:
 				settled = false
-		if settled and _k > 8:
+		if settled and _k > 16:   # past the 0.25 s between two looks at who is home (TownHome._at)
 			break
 	if not settled:
 		var off := []
@@ -471,6 +478,11 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 			continue
 		q.transform = Transform3D(Basis(), life.to_global(s.pos) + Vector3(0, 1.0, 0))
 		var hit := life.get_world_3d().direct_space_state.intersect_shape(q, 1)
+		for _k in 60:   # a shop door swinging open crosses the spot behind it for a moment
+			if hit.is_empty():
+				break
+			await tree.physics_frame
+			hit = life.get_world_3d().direct_space_state.intersect_shape(q, 1)
 		if not hit.is_empty():
 			return "town life: errand spot %s overlaps %s" % [s.name, (hit[0].collider as Node).name]
 	# the cap: the crowd gives way first

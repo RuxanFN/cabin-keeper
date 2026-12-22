@@ -103,3 +103,44 @@ Left: some shows (often the second of a trip, after a hide) still have one 60-80
 after it; not pinned down (the town's lamps and shadows pairing again is a guess). Inn guests' and visitors' 17 ms builds.
 During the drive the scripts' steady cost has 15-20 ms frames now and then (`CarParts._wipe`, the windscreen panes, and
 `PorchSnow._draw_cell` lead the profile: `godot_console -d --profiling` prints per-function times per frame).
+
+## Town frame rate and lantern shadows, 2026-12-21 (RTX 4080 SUPER, 2560x1440 windowed, High, vsync off)
+Old and new code measured back to back. Main Street at 5 PM (`-- --inn --qa-town x --perf-town`, two runs each): 36.2 and 43.0 ms
+(about 25 fps) before, 15.0 and 14.1 ms (about 69 fps) after. The inn (`-- --inn --perf-spots --settled`, road and town loaded in)
+gained little: the seven spots average 10.6 ms before, 10.0 after (about 94 and 100 fps); the two night-snow spots gained most,
+12.8/11.2 to 10.4/9.7. Triangles a frame at the inn: about 13 million before, 4-8 million after.
+1. `TownNav.walk_point` asked the navigation server, which looks through all 13,905 walk polygons (0.3 ms a call), up to three times
+   per walker per physics tick: 7 ms a tick, and slow frames then ran several ticks each. A 0.5 m grid of triangles answers now
+   (about 0.01 ms), with the same points to 0.1 mm (checked in `check_town_life.gd`).
+2. The porch lantern (11 m range) drew 7.6 of the frame's 13 million triangles into its six shadow faces, because a mesh is culled by
+   its whole box: the mountain ranges (shadows off now), the apron (`PerfTune.FAR_LAYER`, which lamps skip), the yard's forest
+   (now a MultiMesh per 10 m square) and the snow ring (now 16 tiles).
+3. Townsfolk's parts under 12 cm cast no shadow.
+Screenshots of ten inn views before and after differ no more than two runs of the same code.
+New tools: `--perf-ablate` (engine features off one at a time; with `--perf-town` in town), `--perf-tris` (triangles per owner and per
+shadow light, `--under <node>` to go deeper), `--perf-town --perf-scripts` (each script's cost called by hand).
+Left: the inn's 2,000-4,500 draw calls (mesh merge, as above), and the townsfolk's bodies, about 96 nodes each moved every tick.
+
+## Toward 144 fps: shadow blur and merged furniture, 2026-12-21 (same PC and settings)
+`-- --inn --perf-spots --settled`, seven spots: 10.0 ms (100 fps) before, 7.3 ms (136 fps) after; each spot 6.7-7.9 ms (126-150 fps),
+95th percentile 8.5-9.6, worst frames 15-18. Town (`--perf-town`): 14.5 to 12.4 ms (about 81 fps). 144 fps is 6.9 ms.
+1. Shadow softness: with a light size (`light_size`, `light_angular_distance`) every lit pixel searches for how soft its shadow is.
+   About 3 ms of GPU at 1440p. The sun, porch lantern and hearth now have size 0 and a fixed `shadow_blur` (3 and 4) picked to look the same.
+2. `StaticBatch` (`scripts/static_batch.gd`): each still piece of the inn is drawn as one mesh per material, about 3,000 surfaces fewer.
+   The pieces' own meshes stay in the tree, switched off in the renderer, so colliders, lookups by name and scripts work as before.
+   A piece in which a part moves, hides or changes material goes back to its own meshes, and prints `static batch: put back ...`;
+   if that shows a piece that always moves, add it to `MOVING`. Runs behind the loading screen (about 1.6 s more).
+   `-- --no-batch` turns it off. Checked in `-- --inn --check`. `--perf-tris --left` lists what is still drawn one by one, and why.
+Left: 4x MSAA (1.8 ms; 2x gave stripes in the fog), `snow.gdshader` (0.9 ms), the sun's cascade blend (about 0.8 ms), physics-tick frames
+(the 95th percentile), and the town: its buildings are not merged, and its people wait for the new models.
+
+## The town's buildings merged, 2026-12-21 (same PC and settings, little else running)
+`--perf-town` on Main Street, runs by turns: 10.0 ms (100 fps) without the merge, 9.3 ms (107 fps) with it; draw calls about 4,570 to 3,450.
+The 81 fps noted above was the same code as the 100 here, measured with more running on the PC: compare only runs made one after the other.
+- `StaticBatch.start_town`: the shops, houses, inn, street furniture and lamps, merged while the town is still hidden (`World._feed`), 23 pieces,
+  1,090 surfaces fewer, about 1.2 s. The arcade, church and gas station are left out (moving parts). A part a script moves needs its name
+  in `DRIVEN` or the meta `moves`. The drive in `-- --inn --check` fails if a town piece went back.
+- The porch snow is not redrawn with the camera over 150 m away, and the merge looks at 12 parts a frame for changes, not 40.
+- `--perf-town --perf-ab` turns things on and off by turns in one run (medians). Of a 10 ms frame: the townsfolk 3.3 ms (2.5 of it drawing them),
+  physics ticks 2.7 (part of it the townsfolk's), interpolation 1.3, the inn's scripts 1.25. With the townsfolk off: 6.65 ms (150 fps).
+  So what is left in the town is mostly the people: the new models decide it. `--perf-town --perf-owners` lists draw calls per part of the scene.
