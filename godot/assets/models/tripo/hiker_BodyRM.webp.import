@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://860x1fthfsku"
-path="res://.godot/imported/hiker_BodyRM.webp-7ca70561ad794556895aab8d0987459c.ctex"
+path.bptc="res://.godot/imported/hiker_BodyRM.webp-7ca70561ad794556895aab8d0987459c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3ab2e7d49005881e6731e8885311c196"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/hiker_BodyRM.webp"
-dest_files=["res://.godot/imported/hiker_BodyRM.webp-7ca70561ad794556895aab8d0987459c.ctex"]
+dest_files=["res://.godot/imported/hiker_BodyRM.webp-7ca70561ad794556895aab8d0987459c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cge4fqwpvvu7t"
-path="res://.godot/imported/town_cafe_CafeStoneDarkTexAlbedo.webp-8d4ef2e0f0dde72bc54e14428c457980.ctex"
+path.bptc="res://.godot/imported/town_cafe_CafeStoneDarkTexAlbedo.webp-8d4ef2e0f0dde72bc54e14428c457980.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2af7b9410f683492ade018b96f701f21"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_cafe_CafeStoneDarkTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_cafe_CafeStoneDarkTexAlbedo.webp-8d4ef2e0f0dde72bc54e14428c457980.ctex"]
+dest_files=["res://.godot/imported/town_cafe_CafeStoneDarkTexAlbedo.webp-8d4ef2e0f0dde72bc54e14428c457980.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

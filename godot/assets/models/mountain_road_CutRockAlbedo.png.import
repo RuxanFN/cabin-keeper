@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cdo466tfytyx4"
-path="res://.godot/imported/mountain_road_CutRockAlbedo.png-aea3179705ad9103feb77e3141460edc.ctex"
+path.bptc="res://.godot/imported/mountain_road_CutRockAlbedo.png-aea3179705ad9103feb77e3141460edc.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ff1f36412bd683dade878d677ab1040c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mountain_road_CutRockAlbedo.png"
-dest_files=["res://.godot/imported/mountain_road_CutRockAlbedo.png-aea3179705ad9103feb77e3141460edc.ctex"]
+dest_files=["res://.godot/imported/mountain_road_CutRockAlbedo.png-aea3179705ad9103feb77e3141460edc.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

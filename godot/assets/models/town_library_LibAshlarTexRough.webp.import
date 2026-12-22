@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c16i5vy2rfccm"
-path="res://.godot/imported/town_library_LibAshlarTexRough.webp-860192cfa0d93bfe53b7ad26b3a72103.ctex"
+path.bptc="res://.godot/imported/town_library_LibAshlarTexRough.webp-860192cfa0d93bfe53b7ad26b3a72103.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c6f5c32b5453fefe5a160693cd224f43"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_library_LibAshlarTexRough.webp"
-dest_files=["res://.godot/imported/town_library_LibAshlarTexRough.webp-860192cfa0d93bfe53b7ad26b3a72103.ctex"]
+dest_files=["res://.godot/imported/town_library_LibAshlarTexRough.webp-860192cfa0d93bfe53b7ad26b3a72103.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

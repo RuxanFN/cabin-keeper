@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hjjpt756rf7f"
-path="res://.godot/imported/snowman_BodyTex.webp-3c20877ea5514dd6f902008a7fc2b13b.ctex"
+path.bptc="res://.godot/imported/snowman_BodyTex.webp-3c20877ea5514dd6f902008a7fc2b13b.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4beec43b3139d5d5ab790f6b813be710"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/snowman_BodyTex.webp"
-dest_files=["res://.godot/imported/snowman_BodyTex.webp-3c20877ea5514dd6f902008a7fc2b13b.ctex"]
+dest_files=["res://.godot/imported/snowman_BodyTex.webp-3c20877ea5514dd6f902008a7fc2b13b.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

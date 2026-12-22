@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfrp6eh45syyw"
-path="res://.godot/imported/town_grocery_GroDoorTexNormal.webp-4fe18a30271aa384f91b29a9efbae37b.ctex"
+path.s3tc="res://.godot/imported/town_grocery_GroDoorTexNormal.webp-4fe18a30271aa384f91b29a9efbae37b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6630fd643c097511adb0c11427b8b12c"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_grocery_GroDoorTexNormal.webp"
-dest_files=["res://.godot/imported/town_grocery_GroDoorTexNormal.webp-4fe18a30271aa384f91b29a9efbae37b.ctex"]
+dest_files=["res://.godot/imported/town_grocery_GroDoorTexNormal.webp-4fe18a30271aa384f91b29a9efbae37b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

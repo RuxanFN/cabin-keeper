@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wn3kmuj5ppoc"
-path="res://.godot/imported/town_grocery_GroWallTexRough.webp-8b8b1565df5d9bbae5ad962cc3080616.ctex"
+path.bptc="res://.godot/imported/town_grocery_GroWallTexRough.webp-8b8b1565df5d9bbae5ad962cc3080616.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "de48d2454ec3d9e982ca1a250601618a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_grocery_GroWallTexRough.webp"
-dest_files=["res://.godot/imported/town_grocery_GroWallTexRough.webp-8b8b1565df5d9bbae5ad962cc3080616.ctex"]
+dest_files=["res://.godot/imported/town_grocery_GroWallTexRough.webp-8b8b1565df5d9bbae5ad962cc3080616.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

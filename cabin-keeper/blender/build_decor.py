@@ -39,6 +39,8 @@ ns = {'__file__': os.path.join(HERE, 'build_models.py')}
 exec(compile(helpers.replace("ARGS = sys.argv", "ARGS = []  # overridden below\n_ignored = sys.argv"), ns['__file__'], 'exec'), ns)
 globals().update({k: v for k, v in ns.items() if not k.startswith('__')})
 
+sys.path.insert(0, HERE)
+import upgrades   # the remodelled furniture, tree and props
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = ARGS[0] if ARGS else os.path.join(HERE, '..', 'assets')
 PREVIEW = ARGS[ARGS.index('--preview') + 1] if '--preview' in ARGS else None
@@ -268,85 +270,10 @@ for tier, yy in enumerate((.016, .256)):
         else: put(lathe('SpiceLid', [(r - .005, h - .004), (r + .002, h - .002), (r + .002, h + .012), (.0, h + .013)], LID, seg=12, at=at), sp)
 
 # ======================================================================================================== gramophone
-x0 = 10.0; A = GA(x0); gr = item('Decor_gramophone', x0)
-CASE, CASED, FELT, VINYL, RLABEL = mat('GramCase', 0x6A3A22, .5), mat('GramCaseDark', 0x3E2214, .55), mat('GramFelt', 0x2E5A3C, 1.0), mat2('GramVinyl', 0x141414, .25), mat('GramLabel', 0xB8322A, .7)
-HORN, HORNIN = mat2('GramHorn', 0xC9A04F, .3, .75), mat('GramHornInside', 0x5A2A1A, .6)
-TT = .6   # table height
-put(box('GramTableTop', GS(.52, .04, .44), A(0, TT - .02, 0), WOOD, bevel=.01), gr)
-put(box('GramTableApron', GS(.46, .07, .38), A(0, TT - .075, 0), WOODD, bevel=.006), gr)
-for sx in (-1, 1):
-    for sz in (-1, 1):
-        put(lathe('GramTableLeg', [(.022, 0), (.018, .05), (.024, .12), (.016, .3), (.022, .42), (.026, .5), (.026, .53)], WOOD, seg=8, at=A(sx * .2, 0, sz * .16)), gr)
-put(box('GramShelf', GS(.44, .02, .34), A(0, .14, 0), WOODD, bevel=.004), gr)
-for k, c in enumerate((0, 2, 5)):   # records in their sleeves on the shelf below
-    put(box('GramSleeve', GS(.3, .3, .008), A(-.03 + k * .012, .15 + .15, -.06 + k * .02), COVERS[c], rot=(math.radians(-8), 0, 0)), gr)
-put(box('GramBox', GS(.34, .14, .3), A(0, TT + .07, .0), CASE, bevel=.012), gr)
-put(box('GramBoxBase', GS(.37, .025, .33), A(0, TT + .0125, .0), CASED, bevel=.006), gr)
-put(box('GramBoxLid', GS(.35, .015, .31), A(0, TT + .147, .0), CASED, bevel=.005), gr)
-for sx in (-1, 1):
-    for sz in (-1, 1): put(box('GramCorner', GS(.02, .14, .02), A(sx * .17, TT + .07, sz * .15), BRASS, bevel=.004), gr)
-put(box('GramPlate', GS(.09, .03, .004), A(0, TT + .08, .152), BRASS, bevel=.002), gr)
-put(lathe('GramPlatter', [(.0, 0), (.125, 0), (.13, .006), (.0, .008)], FELT, seg=24, at=A(-.02, TT + .155, .02)), gr)
-rec = empty('Record', A(-.02, TT + .163, .02)); put(rec, gr)
-put(lathe('GramDisc', [(.006, 0), (.12, 0), (.12, .003), (.006, .003)], VINYL, seg=24, at=A(-.02, TT + .163, .02)), rec)
-put(lathe('GramDiscLabel', [(.006, .0032), (.04, .0032)], RLABEL, seg=16, at=A(-.02, TT + .163, .02)), rec)
-put(box('GramDiscMark', GS(.02, .001, .006), A(-.02 + .03, TT + .1665, .02), mat('GramLabelInk', 0xF2E6CC, .7)), rec)   # so the spin shows
-put(lathe('GramSpindle', [(.004, 0), (.004, .02), (.0, .022)], BRASS, seg=6, at=A(-.02, TT + .163, .02)), gr)
-# the horn: a brass neck rising from the back right, bending forward, and a flaring bell of eight petals facing the room
-neck = [A(.11, TT + .15, -.1), A(.12, TT + .26, -.11), A(.1, TT + .36, -.08), A(.05, TT + .42, -.02), A(.0, TT + .44, .04)]
-put(tube('GramNeck', neck, .016, HORN, seg=10, r_of=lambda t: 1 + t * .5), gr)
-put(lathe('GramArmBase', [(.022, 0), (.02, .02), (.012, .03)], HORN, seg=10, at=A(.11, TT + .15, -.1)), gr)
-put(tube('GramTonearm', [A(.11, TT + .17, -.1), A(.06, TT + .175, -.02), A(.02, TT + .172, .06)], .006, HORN, seg=6), gr)
-put(box('GramSoundbox', GS(.04, .02, .04), A(.02, TT + .17, .07), HORN, bevel=.006), gr)
-# bell: a lathe along its own axis, then aimed forward and a touch up
-L, NB = .3, 24
-bell_prof = [(.024 + .16 * (t ** 2.2), t * L) for t in [i / 10 for i in range(11)]]
-bell = lathe('GramBell', bell_prof, HORN, seg=NB, at=(0, 0, 0), wobble=lambda a, i: 1 + .09 * (i / 10) ** 2 * abs(math.cos(a * 4)), smooth=True)
-inner = lathe('GramBellIn', [(r * .96, z + .004) for r, z in bell_prof[2:]], HORNIN, seg=NB, at=(0, 0, 0), wobble=lambda a, i: 1 + .09 * ((i + 2) / 10) ** 2 * abs(math.cos(a * 4)), smooth=True)
-rim = lathe('GramBellRim', [(.184, L - .002), (.192, L + .004), (.184, L + .008)], HORN, seg=NB, at=(0, 0, 0), wobble=lambda a, i: 1 + .09 * abs(math.cos(a * 4)))
-for o in (bell, inner, rim): put(place(o, (math.radians(62), 0, 0), A(.0, TT + .43, .05)), gr)
-put(place(lathe('GramCrankHub', [(.018, 0), (.018, .01)], BRASS, seg=8), (0, math.pi / 2, 0), A(.17, TT + .08, .02)), gr)
-put(tube('GramCrank', [A(.18, TT + .08, .02), A(.21, TT + .08, .02), A(.21, TT + .03, .03)], .005, IRON, seg=6), gr)
-put(lathe('GramCrankKnob', [(.008, 0), (.01, .01), (.008, .03), (.0, .032)], WOODD, seg=8, at=A(.21, TT + .03, .03)), gr)
+upgrades.gramophone(item('Decor_gramophone', 10.0))
 
 # ======================================================================================================== wall clock
-x0 = 12.0; A = GA(x0); ck = item('Decor_clock', x0)
-FACE, INK = mat('ClockFace', 0xF4E8D4, .8), mat('ClockInk', 0x2B1D14, .5)
-CR = .2
-# round case: a turned wooden ring with a bevelled front, a brass bezel round the glass line
-put(place(lathe('ClockCase', [(.0, 0), (CR + .04, 0), (CR + .045, .02), (CR + .04, .05), (CR + .02, .065), (CR + .005, .06), (CR, .055)], WOOD, seg=28), (math.pi / 2, 0, 0), A(0, 0, 0)), ck)
-put(place(lathe('ClockBezel', [(CR - .002, .056), (CR + .01, .058), (CR + .01, .064), (CR - .002, .066)], BRASS, seg=28), (math.pi / 2, 0, 0), A(0, 0, 0)), ck)
-put(place(lathe('ClockFace', [(CR, .056), (.0, .056)], FACE, seg=28), (math.pi / 2, 0, 0), A(0, 0, 0)), ck)
-FZ = .057   # the face's front, in game z
-for k in range(60):   # minute dots, longer hour bars, heavier at 12 / 3 / 6 / 9
-    a = k / 60 * 2 * math.pi; s, c = math.sin(a), math.cos(a)
-    if k % 5:
-        put(box('ClockTick', GS(.004, .01, .002), A(s * (CR - .018), c * (CR - .018), FZ + .001), INK, rot=(0, -a, 0)), ck)
-    else:
-        L_ = .03 if k % 15 == 0 else .02
-        put(box('ClockHourMark', GS(.012 if k % 15 == 0 else .008, L_, .002), A(s * (CR - .02 - L_ / 2), c * (CR - .02 - L_ / 2), FZ + .001), INK, rot=(0, -a, 0)), ck)
-for k, word in ((0, 'XII'), (3, 'III'), (6, 'VI'), (9, 'IX')):
-    a = k / 12 * 2 * math.pi
-    bpy.ops.object.text_add(location=(0, 0, 0)); t = bpy.context.active_object
-    t.data.body = word; t.data.size = .045; t.data.extrude = .0008; t.data.align_x = 'CENTER'; t.data.align_y = 'CENTER'; t.data.resolution_u = 2
-    bpy.ops.object.convert(target='MESH'); t.name = 'ClockNumeral'
-    t.rotation_euler = (math.pi / 2, 0, 0); t.location = A(math.sin(a) * (CR - .085), math.cos(a) * (CR - .085), FZ + .001)
-    t.data.materials.clear(); t.data.materials.append(INK); select_only(t); bpy.ops.object.transform_apply(location=False, rotation=True, scale=True); put(t, ck)
-def hand(name, L, w, tail, z):
-    h = empty(name, A(0, 0, z)); put(h, ck)
-    pts = [(0, -tail), (w, 0), (w * .6, L * .7), (w * 1.4, L * .74), (0, L), (-w * 1.4, L * .74), (-w * .6, L * .7), (-w, 0)]
-    put(obj_from(name + 'Blade', [A(px, py, z) for px, py in pts] + [A(px, py, z + .003) for px, py in pts],
-                 [tuple(range(8))[::-1], tuple(range(8, 16))] + [(i, (i + 1) % 8, 8 + (i + 1) % 8, 8 + i) for i in range(8)], [INK]), h)
-hand('ClockHour', .1, .007, .02, FZ + .004)
-hand('ClockMin', .155, .005, .025, FZ + .009)
-put(place(lathe('ClockPin', [(.01, 0), (.01, .006), (.0, .008)], BRASS, seg=8), (math.pi / 2, 0, 0), A(0, 0, FZ + .012)), ck)
-# a little pendulum case hung under it: a box with a glass front and a brass bob behind
-put(box('ClockDrop', GS(.16, .26, .05), A(0, -CR - .13, .025), WOOD, bevel=.008), ck)
-put(box('ClockDropWindow', GS(.1, .17, .004), A(0, -CR - .14, .052), mat('ClockDropBack', 0x2A1A12, .8)), ck)
-put(box('ClockDropFinial', GS(.05, .03, .04), A(0, -CR - .275, .025), WOODD, bevel=.008), ck)
-pd = empty('ClockPendulum', A(0, -CR - .05, .058)); put(pd, ck)
-put(box('ClockRod', GS(.006, .14, .003), A(0, -CR - .12, .058), BRASS), pd)
-put(place(lathe('ClockBob', [(.0, 0), (.028, 0), (.03, .004), (.0, .006)], BRASS, seg=14), (math.pi / 2, 0, 0), A(0, -CR - .19, .06)), pd)
+upgrades.clock(item('Decor_clock', 12.0))
 
 # ======================================================================================================== cat bed
 x0 = 14.0; A = GA(x0); cb = item('Decor_catbed', x0)
@@ -569,6 +496,9 @@ put(join_as(parts, 'GarlandAll'), ga)
 
 # ======================================================================================================== export
 VIEW = {'Decor_gramophone': (1.0, -.55, .25)}
+# ======================================================================================================== guest washstand, check-in bell and key rack (not placed in the game yet)
+upgrades.washstand(item('Decor_washstand', 29.0)); upgrades.check_in(item('Decor_checkIn', 31.0))
+
 if PREVIEW:
     os.makedirs(PREVIEW, exist_ok=True)
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'

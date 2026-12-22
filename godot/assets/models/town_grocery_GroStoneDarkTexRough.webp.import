@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqc51sheqpe8x"
-path="res://.godot/imported/town_grocery_GroStoneDarkTexRough.webp-bbdfc98999d8080708c3a056a82408be.ctex"
+path.bptc="res://.godot/imported/town_grocery_GroStoneDarkTexRough.webp-bbdfc98999d8080708c3a056a82408be.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "839a5776786d0631e456a5e4a15123e9"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_grocery_GroStoneDarkTexRough.webp"
-dest_files=["res://.godot/imported/town_grocery_GroStoneDarkTexRough.webp-bbdfc98999d8080708c3a056a82408be.ctex"]
+dest_files=["res://.godot/imported/town_grocery_GroStoneDarkTexRough.webp-bbdfc98999d8080708c3a056a82408be.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

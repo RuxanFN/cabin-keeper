@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpxfo4e65wd3h"
-path="res://.godot/imported/town_bakery_BakeChalkTexAlbedo.webp-6eeef7f0ec4106da1f92f7384ccc5a33.ctex"
+path.bptc="res://.godot/imported/town_bakery_BakeChalkTexAlbedo.webp-6eeef7f0ec4106da1f92f7384ccc5a33.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "465c936875c237a8a2bbeb616b407dfb"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_bakery_BakeChalkTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_bakery_BakeChalkTexAlbedo.webp-6eeef7f0ec4106da1f92f7384ccc5a33.ctex"]
+dest_files=["res://.godot/imported/town_bakery_BakeChalkTexAlbedo.webp-6eeef7f0ec4106da1f92f7384ccc5a33.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

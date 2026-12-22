@@ -8,7 +8,6 @@ extends Node3D
 ## to the yard edge now and then, grazes and slips off (and bolts if you come close). Sounds wait for the audio PR.
 ## Add under the Inn node (inn coordinates).
 
-const LIB := preload("res://assets/models/props.gltf")
 const PERCHES := [[.9, .6, 6.6], [1.05, 1.42, 10.85], [1.64, 1.3, 11.2], [3.28, 1.3, 11.2], [-.85, 1.21, 3.82], [-7.7, 2.2, -3.4]]
 const ROCKER := 4              ## index of the porch rocker's top rail: not while you sit in it
 const FEEDER_AT := Vector2(-1.6, 6.8)
@@ -71,10 +70,7 @@ func _ready() -> void:
 		if s[5] > 0:
 			obstacles.append([s[1] - s[5], s[1] + s[5], s[2] - s[5], s[2] + s[5]])
 	for i in 4:
-		var src := LIB.instantiate()
-		var m := src.get_node("Prop_bird")
-		src.remove_child(m)
-		src.free()
+		var m := Hands.clone_item("Prop_bird")
 		var b := Bird.new()
 		b.g = Node3D.new()
 		b.g.add_child(m)
@@ -90,10 +86,7 @@ func _ready() -> void:
 		b.g.position = Vector3(p[0], p[1], p[2])
 		b.g.rotation.y = rng.randf() * TAU
 		birds.append(b)
-	var src2 := LIB.instantiate()
-	var hm := src2.get_node("Prop_hare")
-	src2.remove_child(hm)
-	src2.free()
+	var hm := Hands.clone_item("Prop_hare")
 	hare = Node3D.new()
 	hare.add_child(hm)
 	hare.scale = Vector3.ONE * 1.7

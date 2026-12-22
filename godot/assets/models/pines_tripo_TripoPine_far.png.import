@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://berjcfjo84gqj"
-path="res://.godot/imported/pines_tripo_TripoPine_far.png-7e57d268865cae206704c0842bf694ed.ctex"
+path.bptc="res://.godot/imported/pines_tripo_TripoPine_far.png-7e57d268865cae206704c0842bf694ed.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fe38a4bc07780bd4cad526c7ea3cc5d3"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/pines_tripo_TripoPine_far.png"
-dest_files=["res://.godot/imported/pines_tripo_TripoPine_far.png-7e57d268865cae206704c0842bf694ed.ctex"]
+dest_files=["res://.godot/imported/pines_tripo_TripoPine_far.png-7e57d268865cae206704c0842bf694ed.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

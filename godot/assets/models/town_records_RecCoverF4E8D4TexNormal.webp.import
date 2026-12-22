@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5e73ktv43eso"
-path="res://.godot/imported/town_records_RecCoverF4E8D4TexNormal.webp-5ce003aca5efce84ef35fa3d42edb464.ctex"
+path.s3tc="res://.godot/imported/town_records_RecCoverF4E8D4TexNormal.webp-5ce003aca5efce84ef35fa3d42edb464.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0c40c8c9ebfe0cec9650394ebc46fd0b"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_records_RecCoverF4E8D4TexNormal.webp"
-dest_files=["res://.godot/imported/town_records_RecCoverF4E8D4TexNormal.webp-5ce003aca5efce84ef35fa3d42edb464.ctex"]
+dest_files=["res://.godot/imported/town_records_RecCoverF4E8D4TexNormal.webp-5ce003aca5efce84ef35fa3d42edb464.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

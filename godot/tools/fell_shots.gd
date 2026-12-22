@@ -125,8 +125,6 @@ var _tree := Vector3.INF
 func _other_player() -> void:
 	_body = KeeperBody.new(null)
 	get_parent().add_child(_body)
-	for m in _body.person.find_children("*", "MeshInstance3D", true, false):
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var hands: Hands = player.hands
 	_axe = hands.held.get_node("pivot").duplicate()
 	for n in _axe.get_children():

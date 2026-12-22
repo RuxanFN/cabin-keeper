@@ -3,10 +3,8 @@ extends Node3D
 ## Animals that cross the road, a different few each day (DriveSeed): deer, hare, fox, reindeer and, rarely, a moose. Each waits at the
 ## verge, walks out calmly when the car is about 40 m off, stops mid-road to look at it, and steps aside as it nears. They have no
 ## colliders (cozy: nothing is ever hit). Never the same animal twice running, not even from one drive to the next.
-## Models: road_animals.glb (build_road_animals.py: deer, fox, moose), 1.0's reindeer (extras) and Prop_hare (props).
+## Models: assets/models/animals, sculpted by tools/tripo/animals.py.
 
-const ANIMALS := preload("res://assets/models/road_animals.glb")
-const PROPS := preload("res://assets/models/props.gltf")
 const KINDS := {   # weight, walk m/s, trot m/s
 	"deer": [4, 1.3, 4.2], "hare": [3, 1.2, 4.0], "fox": [3, 1.8, 4.5], "reindeer": [2, 1.3, 3.8], "moose": [1, 1.1, 3.0],
 }
@@ -79,13 +77,9 @@ func _spawn(e: Dictionary) -> void:
 	var n: Node3D
 	var kind: String = e.kind
 	if kind == "hare":
-		n = PROPS.instantiate().get_node("Prop_hare").duplicate()
-	elif kind == "reindeer":
-		n = Hands.clone_item("Animal_reindeer", true)
+		n = Hands.clone_item("Prop_hare")
 	else:
-		n = ANIMALS.instantiate().get_node("Animal_" + kind)
-		n.get_parent().remove_child(n)
-	n.transform = Transform3D.IDENTITY
+		n = Hands.clone_item("Animal_" + kind)
 	var u := {"legs": [], "ph": 0.0}
 	if kind != "hare":
 		var all := n.find_children("*", "Node3D", true, false)

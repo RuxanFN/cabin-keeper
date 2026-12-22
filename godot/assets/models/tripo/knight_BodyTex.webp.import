@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwwt364v7qcyp"
-path="res://.godot/imported/knight_BodyTex.webp-9ae423087c466132da083b09b6e6ea18.ctex"
+path.bptc="res://.godot/imported/knight_BodyTex.webp-9ae423087c466132da083b09b6e6ea18.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d9e88c533f48edbe7f8d721f9c234f10"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/knight_BodyTex.webp"
-dest_files=["res://.godot/imported/knight_BodyTex.webp-9ae423087c466132da083b09b6e6ea18.ctex"]
+dest_files=["res://.godot/imported/knight_BodyTex.webp-9ae423087c466132da083b09b6e6ea18.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

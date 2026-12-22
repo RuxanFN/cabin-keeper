@@ -13,3 +13,4 @@ while IFS=$'\t' read -r t k o; do
     echo "S3 FAIL $k (work/s3_$k.txt)"
   fi
 done < <(tr -d '\r' < models.tsv)
+bash vram.sh

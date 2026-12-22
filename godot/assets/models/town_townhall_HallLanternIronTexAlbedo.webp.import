@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnpk3nj5b5am0"
-path="res://.godot/imported/town_townhall_HallLanternIronTexAlbedo.webp-ccc6040910be1ab9f205f52238d9bbaa.ctex"
+path.bptc="res://.godot/imported/town_townhall_HallLanternIronTexAlbedo.webp-ccc6040910be1ab9f205f52238d9bbaa.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7f3494aa2a5f330fe3873b195ce142dc"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_townhall_HallLanternIronTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_townhall_HallLanternIronTexAlbedo.webp-ccc6040910be1ab9f205f52238d9bbaa.ctex"]
+dest_files=["res://.godot/imported/town_townhall_HallLanternIronTexAlbedo.webp-ccc6040910be1ab9f205f52238d9bbaa.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
