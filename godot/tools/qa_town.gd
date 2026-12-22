@@ -253,6 +253,8 @@ func run() -> void:
 			get_tree().quit(1)
 			return
 		await get_tree().process_frame
+	if "--event" in OS.get_cmdline_user_args():   # tonight's weather, e.g. `--event fog`
+		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
 	if "--perf-town" in OS.get_cmdline_user_args():
 		await _perf_town(w)
 		get_tree().quit(0)

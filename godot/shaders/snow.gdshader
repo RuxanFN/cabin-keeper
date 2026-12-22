@@ -25,6 +25,7 @@ global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill
 global uniform sampler2D snow_ground;       // the window round the camera: r = height * mask, g = mask (snow here, rasterised)
 global uniform sampler2D snow_ground_col;   // the same window: rgb = the snow's own colour (linear) * mask, a = mask
 global uniform vec4 snow_ground_info;       // the window's origin x, z, 1 / width, 1 / depth in metres
+global uniform sampler2D snow_noise : filter_nearest, repeat_enable;
 global uniform vec4 snow_ring;              // centre x, z, half size, 1 while the ring is out
 
 varying vec3 v_sw;
@@ -35,30 +36,45 @@ varying vec3 v_col;   // the ring: the colour of the snow it lies on
 // streaks along it, and SnowDress banks the drifts on its lee side.
 const vec2 WIND = vec2(0.8, 0.6);
 
-// No sin(): the usual sin hash gave a cell's corner a different value from its neighbour's side, so the noise broke into
-// hard rectangles that shimmered as the keeper walked.
-float s_hash(vec2 p) {
-	vec3 q = fract(p.xyx * 0.1031);
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.x + q.y) * q.z);
+// The noise's random numbers come from a small picture (snow_noise.png, tools/bake_snow_noise.py), one read for a cell's four
+// corners: worked out per pixel they were a sixth of the whole frame in fullscreen. It repeats every 256 cells.
+// x: the noise, yz: its slope along p, so a bump needs no second and third look beside it
+vec3 s_noise_d(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	vec4 c = textureGather(snow_noise, (i + 1.0) / 256.0);   // w z the cell's near corners, x y its far ones
+	float near = mix(c.w, c.z, u.x);
+	float far = mix(c.x, c.y, u.x);
+	return vec3(mix(near, far, u.y), du.x * mix(c.z - c.w, c.y - c.x, u.y), du.y * (far - near));
 }
 float s_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(s_hash(i), s_hash(i + vec2(1.0, 0.0)), u.x), mix(s_hash(i + vec2(0.0, 1.0)), s_hash(i + vec2(1.0, 1.0)), u.x), u.y);
+	return s_noise_d(p).x;
 }
 
 // The snow's own relief, in metres-ish: a long low swell, wind ripples across the wind (sharp crests, soft troughs, wavy
 // with a domain warp) and, where the wind scoured it (`scour`), sastrugi streaks along it. `fine` fades the small ripples
 // out where a pixel is too big to show them, so they never shimmer in the distance.
-float s_relief(vec2 xz, float scour, float fine) {
-	vec2 wr = vec2(dot(xz, WIND), dot(xz, vec2(-WIND.y, WIND.x)));
-	float warp = s_noise(xz * 0.21 + 5.0) * 2.2;
-	float rip = 1.0 - abs(2.0 * s_noise(vec2(wr.x * 1.7 + warp, wr.y * 0.32)) - 1.0);
-	float streak = s_noise(vec2(wr.x * 0.22, wr.y * 1.9 + warp * 0.5));
-	return s_noise(xz * 0.35) * 1.5 + s_noise(xz * 0.11 + 3.0) * 2.0
-		+ rip * rip * (0.35 + 0.9 * scour) * fine + streak * 0.8 * scour * fine;
+// Gives its slope along x and z; `rip` is how near a ripple's crest this is.
+vec2 s_relief(vec2 xz, float scour, float fine, out float rip) {
+	vec2 across = vec2(-WIND.y, WIND.x);
+	vec2 wr = vec2(dot(xz, WIND), dot(xz, across));
+	vec2 slope = s_noise_d(xz * 0.35).yz * 0.525 + s_noise_d(xz * 0.11 + 3.0).yz * 0.22;
+	rip = 0.0;
+	if (fine > 0.0) {
+		vec3 w = s_noise_d(xz * 0.21 + 5.0) * 2.2;
+		vec2 dw = w.yz * 0.21;
+		vec3 r = s_noise_d(vec2(wr.x * 1.7 + w.x, wr.y * 0.32));
+		vec2 dr = 2.0 * (r.y * (1.7 * WIND + dw) + r.z * 0.32 * across);
+		float t = 2.0 * r.x - 1.0;
+		rip = 1.0 - abs(t);
+		dr *= -clamp(t / max(length(dr) * 0.025, 0.0001), -1.0, 1.0);   // the crest is a crease: rounded over 5 cm
+		vec3 st = s_noise_d(vec2(wr.x * 0.22, wr.y * 1.9 + w.x * 0.5));
+		vec2 ds = st.y * 0.22 * WIND + st.z * (1.9 * across + 0.5 * dw);
+		slope += (2.0 * rip * dr * (0.35 + 0.9 * scour) + ds * 0.8 * scour) * fine;
+	}
+	return slope;
 }
 
 float win_lit(vec3 p, vec3 L, float wall, float c, float hw, float y0, float y1, float along_x, float bars) {
@@ -190,7 +206,8 @@ void fragment() {
 	float n1 = s_noise(xz * 0.06 + 11.0);
 	float n2 = s_noise(xz * 0.15 - 4.0);
 	float n3 = s_noise(xz * 0.42 + 2.0);
-	float grain = s_noise(xz * 3.1 + 7.0) * 0.5 + s_noise(xz * 7.3 - 2.0) * 0.5;
+	vec3 gn = s_noise_d(xz * 3.1 + 7.0) * vec3(0.5, 1.55, 1.55) + s_noise_d(xz * 7.3 - 2.0) * vec3(0.5, 3.65, 3.65);   // and its slope
+	float grain = gn.x;
 	// 1.0's snow textures (snowTextures): sRGB .9-1 crust tinted (.97, .985, 1), or .93-1 powder; in linear light about .85
 	vec3 tex = powder ? vec3(0.93 + grain * 0.07) : (0.9 + grain * 0.1) * vec3(0.97, 0.985, 1.0);
 	tex = pow((tex + 0.055) / 1.055, vec3(2.4));
@@ -258,27 +275,18 @@ void fragment() {
 	float fw = length(fwidth(v_w.xz));
 	float fine = 1.0 - smoothstep(0.04, 0.16, fw);
 	float scour = smoothstep(0.42, 0.72, s_noise(xz * 0.045 + vec2(31.0, -7.0)));
-	float h0 = s_relief(xz, scour, fine);
-	float e = 0.05;
-	float hx = s_relief(xz + vec2(e, 0.0), scour, fine);
-	float hz = s_relief(xz + vec2(0.0, e), scour, fine);
-	vec2 wr0 = vec2(dot(xz, WIND), dot(xz, vec2(-WIND.y, WIND.x)));
-	float crest = 1.0 - abs(2.0 * s_noise(vec2(wr0.x * 1.7 + s_noise(xz * 0.21 + 5.0) * 2.2, wr0.y * 0.32)) - 1.0);
+	float crest;
+	vec2 relief = s_relief(xz, scour, fine, crest);
 	alb *= mix(vec3(1.0), vec3(0.93, 0.95, 0.99), scour * 0.8);
 	alb *= 1.0 + (crest * crest - 0.35) * (0.04 + 0.08 * scour) * fine * (1.0 - pressed);
 	// grain as a bump too: crusty powder, not paint (fades sooner than the ripples, it is finer)
 	float gfine = 1.0 - smoothstep(0.012, 0.05, fw);
-	float eg = 0.02;
-	float g0 = s_noise(xz * 3.1 + 7.0) * 0.5 + s_noise(xz * 7.3 - 2.0) * 0.5;
-	float gx = s_noise((xz + vec2(eg, 0.0)) * 3.1 + 7.0) * 0.5 + s_noise((xz + vec2(eg, 0.0)) * 7.3 - 2.0) * 0.5;
-	float gz = s_noise((xz + vec2(0.0, eg)) * 3.1 + 7.0) * 0.5 + s_noise((xz + vec2(0.0, eg)) * 7.3 - 2.0) * 0.5;
 	ALBEDO = alb;
 	ROUGHNESS = mix(1.0, 0.5, pressed);
-	SSS_STRENGTH = 0.16 * (1.0 - pressed);   // real subsurface on top of the wrap: light bleeds softly into fresh snow, not into packed trails
 	// the relief into the normal: the trails' own slope, the wind's ripples and the grain (packed trails are smooth)
 	float smooth_t = 1.0 - pressed * 0.8;
-	vec3 g = vec3(-(hx - h0) / e, 0.0, -(hz - h0) / e) * 0.12 * smooth_t
-		+ vec3(-(gx - g0) / eg, 0.0, -(gz - g0) / eg) * 0.022 * gfine * smooth_t;
+	vec2 sl = -(relief * 0.12 + gn.yz * 0.022 * gfine) * smooth_t;
+	vec3 g = vec3(sl.x, 0.0, sl.y);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(g + tg, 0.0)).xyz);
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	EMISSION = vec3(0.00334, 0.00605, 0.016) + alb * (snow_spill(v_sw) + vec3(0.012, 0.017, 0.034) * (0.55 + 0.45 * up));   // emissive 0x0B1222, then the spill and sky bounce 1.0 adds to indirectDiffuse

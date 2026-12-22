@@ -1,8 +1,9 @@
 class_name Quality
 ## The Graphics tab's Quality setting (`GameState.settings.gfx`: 0 Low, 1 Medium, 2 High; `-- --gfx N` overrides it for one run).
-## High is the full 2.0 look. Medium drops what costs most and shows least: screen-space bounce (SDFGI already carries the
-## hearth's light), reflections, the finest GI cascade, the mittens' own contact shade, and halves the shadow maps. Low also drops
-## GI, haze and contact shade and renders the world at 75% with FSR (the UI stays sharp). Measured in PERF.md.
+## High is the full 2.0 look, less what cost much and nobody could tell in pictures side by side: screen-space bounce (SDFGI
+## already carries the hearth's light), reflections and 4x MSAA are off unless their own row is turned up. Medium drops the finest
+## GI cascade and coarsens shadows and haze. Low also drops GI, haze and contact shade and renders the world at 75% with FSR
+## (the UI stays sharp). Measured in PERF.md.
 ## NightSky.grade and Hands call env()/hands() when they build; changing the setting calls apply() to update what is on screen.
 
 const NAMES := ["Low", "Med", "High"]
@@ -11,8 +12,8 @@ const OLMH := ["Off", "Low", "Med", "High"]
 ## Each effect's own row: [label, choices, what the Low / Med / High preset picks]. `settings[key]` is an index into the choices, -1 follows the preset.
 const ITEMS := {
 	"q_shadow": ["Shadows", LMH, [0, 1, 2]], "q_gi": ["Bounce light", OLMH, [0, 2, 3]], "q_ssao": ["Shading", OLMH, [0, 3, 3]],
-	"q_ssil": ["Soft light", OLMH, [0, 0, 3]], "q_ssr": ["Reflections", OLMH, [0, 0, 3]], "q_fog": ["Haze", OLMH, [0, 2, 3]],
-	"q_aa": ["Smoothing", ["Off", "Med", "High"], [0, 2, 2]], "q_tex": ["Textures", LMH, [2, 2, 2]], "q_lod": ["Detail", LMH, [2, 2, 2]],
+	"q_ssil": ["Soft light", OLMH, [0, 0, 0]], "q_ssr": ["Reflections", OLMH, [0, 0, 0]], "q_fog": ["Haze", OLMH, [0, 2, 3]],
+	"q_aa": ["Smoothing", ["Off", "Med", "High"], [0, 1, 1]], "q_tex": ["Textures", LMH, [2, 2, 2]], "q_lod": ["Detail", LMH, [2, 2, 2]],
 }
 const SCALE := [0.75, 1.0, 1.0]   ## what each preset renders the world at (`settings.q_scale`, -1 follows the preset)
 
@@ -74,7 +75,7 @@ static func env(e: Environment) -> void:
 static func hands(vp: SubViewport, e: Environment) -> void:
 	var q := level()
 	vp.msaa_3d = Viewport.MSAA_DISABLED if pick("q_aa") == 0 else (Viewport.MSAA_4X if q >= 2 else Viewport.MSAA_2X)
-	e.ssao_enabled = q >= 2 and pick("q_ssao") > 0
+	e.ssao_enabled = false   # a full-screen pass for shade nobody could see on the mittens
 	var b := float(GameState.settings.get("bright", 1.0))   # the mittens brighten with the world
 	e.adjustment_enabled = not is_equal_approx(b, 1.0)
 	e.adjustment_brightness = b
@@ -85,7 +86,8 @@ static func renderer(root: Viewport) -> void:
 	var sh := pick("q_shadow")
 	var size: int = [2048, 4096, 8192][sh]
 	var soft: int = [RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][sh]
-	RenderingServer.directional_shadow_atlas_set_size(size, true)
+	RenderingServer.directional_shadow_atlas_set_size(mini(size, 4096), true)   # 8192 cost 10% of a fullscreen frame (the hands' own light fills one too) for the same blurred look
+	RenderingServer.gi_set_use_half_resolution(true)   # bounce light is smooth: half the pixels look the same
 	RenderingServer.directional_soft_shadow_filter_set_quality(soft)
 	RenderingServer.positional_soft_shadow_filter_set_quality(soft)
 	root.positional_shadow_atlas_size = size
@@ -95,8 +97,8 @@ static func renderer(root: Viewport) -> void:
 	RenderingServer.environment_set_ssao_quality(maxi(pick("q_ssao"), 1), true, 0.5, 2, 50.0, 300.0)
 	RenderingServer.environment_set_ssil_quality(maxi(pick("q_ssil") - 1, 0), true, 0.5, 4, 50.0, 300.0)
 	var aa := pick("q_aa")
-	root.msaa_3d = Viewport.MSAA_DISABLED if aa == 0 else Viewport.MSAA_4X   # 4x as before this setting: at 2x the depth texture the fog quad reads came out as stripes
-	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa == 2 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
+	root.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][aa]   # with SMAA on top, 2x looks like 4x and costs half
+	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa > 0 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
 	root.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][pick("q_tex")]
 	root.mesh_lod_threshold = [4.0, 2.0, 1.0][pick("q_lod")]
 	var s := scale()
