@@ -439,7 +439,7 @@ def glass():
     for o in out: only(o); o.data.materials.append(m); bpy.ops.object.shade_smooth() if o.name.startswith('bell') else None
     return out
 
-def main():
+def main(key='Diner', solids=solids, glass=glass, views=None):   # build_grocery_inside.py fills PIECES and GLOWS with its own and runs this too
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); only_ = opt('--only'); want = only_.split(',') if only_ else None; prev = opt('--preview'); his, tris, info = [], [], {}
     for n, (f, S, tr, places, vox, hide) in PIECES.items():
         if want and not any(n.startswith(w) for w in want): continue
@@ -456,24 +456,24 @@ def main():
         for p in places:
             k = p[4] if len(p) > 4 else 1; q = o.copy(); bpy.context.collection.objects.link(q); q.location = (p[0], p[1], p[2] + low * k); q.rotation_euler = (0, 0, math.radians(p[3])); q.scale = (S * k,) * 3; out.append(q)
         bpy.data.objects.remove(o); return out
-    if prev: return preview([q for o in his for q in spread(o, o.name)], [q for o in glow for q in spread(o, o.name)], prev)
+    if prev: return preview([q for o in his for q in spread(o, o.name)], [q for o in glow for q in spread(o, o.name)], prev, views)
     area = sum(sum(p.area for p in o.data.polygons) for o in his); print('to bake: %.1f m2 of clay' % area, flush=True)
-    los = bake(his, tris, 4096, 'DinerIn'); print('baked %.0fs' % (time.time() - t0), flush=True)
+    los = bake(his, tris, 4096, key + 'In'); print('baked %.0fs' % (time.time() - t0), flush=True)
     def join(obs, name):
         for o in obs: o.data = o.data.copy()
         only(*obs); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = o.data.name = name; return o
-    out = [join([q for n, o in list(los.items()) for q in spread(o, n)], 'NoColDinerIn'), join([q for o in list(glow) for q in spread(o, o.name)], 'NoColDinerInGlow'), join(glass(), 'NoColDinerInGlass')]
+    out = [join([q for n, o in list(los.items()) for q in spread(o, n)], 'NoCol%sIn' % key), join([q for o in list(glow) for q in spread(o, o.name)], 'NoCol%sInGlow' % key), join(glass(), 'NoCol%sInGlass' % key)]
     only(*out, solids())
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'clay_diner_in.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
-    print('DINER INSIDE OK: %s triangles, %.0f s' % (' + '.join(str(sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in out), time.time() - t0), flush=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'clay_%s_in.glb' % key.lower()), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
+    print('%s INSIDE OK: %s triangles, %.0f s' % (key.upper(), ' + '.join(str(sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in out), time.time() - t0), flush=True)
 
-def preview(his, glow, path):
+def preview(his, glow, path, views=None):
     from mathutils import Vector
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'; sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'VERTEX'; sh.show_shadows = False; sc.render.resolution_x, sc.render.resolution_y = 1280, 720
     for o in glow:
         if 'Col' not in o.data.color_attributes: a = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); b = next(n for n in o.data.materials[0].node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); a.data.foreach_set('color', list(b.inputs['Base Color'].default_value) * len(o.data.vertices))
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); bpy.context.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 22; cam.data.clip_start = .02
-    V = {'in': ((.8, 1.2, 2.3), (.4, 5.6, 1.4)), 'left': ((.6, 2.4, 2.3), (-5.6, 2.4, 1.2)), 'right': ((.2, 2.4, 2.3), (5.6, 2.4, 1.2)), 'back': ((.5, 4.0, 2.3), (0, 0, 1.3)), 'behind': ((-4.0, 5.4, 2.4), (3, 5.4, 1.4)),
+    V = views or {'in': ((.8, 1.2, 2.3), (.4, 5.6, 1.4)), 'left': ((.6, 2.4, 2.3), (-5.6, 2.4, 1.2)), 'right': ((.2, 2.4, 2.3), (5.6, 2.4, 1.2)), 'back': ((.5, 4.0, 2.3), (0, 0, 1.3)), 'behind': ((-4.0, 5.4, 2.4), (3, 5.4, 1.4)),
          'grill': ((-2.0, 5.2, 2.3), (-2.4, 6.6, 1.7)), 'bar': ((.4, 5.1, 2.2), (.6, 6.7, 1.8)), 'case': ((3.0, 5.1, 2.2), (3.4, 6.7, 1.8)), 'top1': ((-2.6, 3.6, 2.2), (-2.8, 4.7, 1.6)), 'top2': ((2.2, 3.5, 2.2), (2.4, 4.7, 1.6)),
          'booth': ((.4, 2.2, 1.9), (-.8, .5, 1.2)), 'booth3': ((2.4, 1.9, 1.9), (3.5, .6, 1.2)), 'juke': ((-3.9, 2.5, 1.7), (-5.6, 2.9, 1.35)), 'door': ((-2.6, 3.0, 2.0), (-3.0, .2, 1.6)), 'corner': ((3.6, 3.0, 2.0), (5.3, 2.2, 1.2)), 'chair': ((4.3, 2.3, 1.8), (4.95, .8, 1.1))}
     for k in opt('--views', ','.join(V)).split(','):
