@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from clay_kit import *
 from mathutils import Euler
 from mathutils.bvhtree import BVHTree
-A = sys.argv[sys.argv.index('--') + 1:]
+A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 MODELS = os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 OUT = A[A.index('--out') + 1] if '--out' in A else MODELS
 
@@ -835,7 +835,10 @@ SHOPS = {
 
 
 def shop_tree(key):   # the shop itself in Blender's axes, and its door at ten steps of its swing (door_swing.gd: 1.5 rad)
-    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(MODELS, 'town_%s.glb' % key)); new = [o for o in bpy.data.objects if o not in old]
+    old = set(bpy.data.objects)
+    for f in ('town_%s.glb', 'clay_%s.glb', 'clay_%s_in.glb'):   # the diner's clay: build_diner.py, build_diner_inside.py
+        if os.path.exists(p := os.path.join(MODELS, f % key)): bpy.ops.import_scene.gltf(filepath=p)
+    new = [o for o in bpy.data.objects if o not in old]
     V, F, DV, DF = [], [], [], []; at = None
     for o in new:
         hinge = o if o.name.startswith('ShopDoor') else o.parent if o.parent and o.parent.name.startswith('ShopDoor') else None

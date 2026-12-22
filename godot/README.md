@@ -820,3 +820,11 @@ Design: `docs/superpowers/specs/2026-12-19-mechanic-garage-design.md`. Kevin, 20
 - **Rebake** the navmesh when something on a floor moves: `-- --inn --bake-town-nav` without `--headless`. The colliders file needs nothing: the hulls come in with the glb.
 - **Check:** `check_shop_props.gd`, in `-- --inn --check` before the town's life.
 - **Shots:** `QA_SHOP_AT="name|Grocery|eye x,y,z|look x,y,z;..."` with `-- --inn --qa-town <dir>` saves any view in a shop's own space at 5 PM.
+
+## The diner in clay (`blender/build_diner.py`, `blender/build_diner_inside.py`, Christian, 2026-12-21)
+
+- The Maple Diner is clay inside and out, on the measurements it always had. `town_diner.glb` (`town_map.py`, `diner_bld`) is now only the bare room, the window glass and `DinerOutside-colonly`; `shop_diner.tscn` holds the rest under `Model`: `Clay` (`clay_diner.glb`) and `Inside` (`clay_diner_in.glb`). Change a measurement in `diner_bld` and in `build_diner.py` together.
+- **Outside** (`build_diner.py`): `NoColDinerOut`, one baked map; `NoColDinerGlow`, the neon, sign and lamps; the door on its hinge `ShopDoor`; a hull `Block_<thing>` for each thing on the ground.
+- **Inside** (`build_diner_inside.py`): `@piece(name, scale, triangles, *places)` sculpts a thing once and copies it to each place (ten stools, six benches, every floor tile), then all of it is one mesh and one map. Colliders are the plain boxes of `solids()`: move a piece, move its box. The counter, table, seat and back bar heights are what `props_diner.glb` stands on.
+- **Big things** (`Big`): parts are given in real metres and sculpted small, then scaled up, so soft edges and hand-pressed lumps grow with the piece. The scale also sets how fine the detail and the map are: a smaller scale is crisper.
+- **Build:** `blender.exe -b --factory-startup --python blender/build_diner.py --` and the same for `build_diner_inside.py` (about 3 minutes each; `--only stool,table --preview <path prefix>` renders pictures in about a minute without baking). Import, build `props_diner` again, then bake `--inn --bake-colliders` (headless) and `--inn --bake-town-nav` (not headless).
