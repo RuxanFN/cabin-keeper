@@ -112,7 +112,9 @@ func _build_world() -> void:
 	ns.on_title = true
 	add_child(ns)
 	add_child(SnowLook.new())
-	add_child(PerfTune.new())
+	var tune := PerfTune.new()
+	tune.batching = false   # the menu is quick enough, and merging would make it stutter
+	add_child(tune)
 	_cam = Camera3D.new()
 	_cam.fov = 68.0
 	add_child(_cam)

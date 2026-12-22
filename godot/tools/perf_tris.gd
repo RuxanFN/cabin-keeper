@@ -4,6 +4,25 @@ extends Node
 
 
 func _ready() -> void:
+	if "--left" in OS.get_cmdline_user_args():   # `--perf-tris --left`: surfaces under the inn still drawn one by one, and why
+		await get_tree().create_timer(12.0).timeout
+		var b := get_tree().current_scene.get_children().filter(func(n): return n is PerfTune)[0].batched as StaticBatch
+		var inn := get_tree().current_scene.get_node("Inn")
+		var why := {}
+		for mi in inn.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null or not mi.is_visible_in_tree() or mi.name.begins_with("StaticBatch") or b._parts.any(func(p): return p[0] == mi):
+				continue
+			var m: Material = mi.get_active_material(0) if mi.mesh.get_surface_count() else null
+			var sc: Vector3 = mi.global_basis.get_scale()
+			var k: String = "%s, %s%s%s" % [inn.get_path_to(mi).get_name(0), "not ArrayMesh, " if not mi.mesh is ArrayMesh else "", "stretched, " if sc[sc.max_axis_index()] > sc[sc.min_axis_index()] * 1.01 else "",
+				(m.shader.resource_path.get_file() if m is ShaderMaterial else ("plain" if StaticBatch._plain(m) else "see-through"))]
+			why[k] = why.get(k, 0) + mi.mesh.get_surface_count()
+		var ks := why.keys()
+		ks.sort_custom(func(x, y): return why[x] > why[y])
+		for k in ks.slice(0, 24):
+			print("LEFT %4d %s" % [why[k], k])
+		get_tree().quit(0)
+		return
 	await get_tree().create_timer(25.0).timeout   # the road and town load in before that
 	var p: CharacterBody3D = get_tree().get_first_node_in_group("player")
 	p.global_position = Vector3(-4.0, 0.2, 11.0)

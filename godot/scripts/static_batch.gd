@@ -1,0 +1,194 @@
+class_name StaticBatch
+extends Node
+## Draws each still piece of the inn (a chair, the shelf of jars) as one mesh per material instead of up to dozens. The
+## pieces' own meshes stay in the tree, only switched off in the renderer, so colliders, lookups by name and scripts work as before. A piece
+## that turns out not to be still (a part moves, hides, or gets another mesh or material) goes back to its own meshes at
+## once and stays so. Added by PerfTune.batch, after it has chosen who casts shadows.
+
+const OWNERS := ["Model", "Cooking", "Pond", "OutsideProps", "Bonfire", "YardFence"]   ## under the Inn; each child is a piece
+const MOVING := ["Decor_clock", "DoorHinge", "GateLeaf"]   ## pieces with parts that swing: never merged
+const MIN_SAVED := 3     ## surfaces a piece must save to be worth a merge
+const PRIMITIVE := Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_TEX_UV   ## what a PrimitiveMesh has
+const PER_FRAME := 40    ## parts looked at per frame for a change
+
+var pieces := {}         ## piece -> {"parts": [part], "merged": [MeshInstance3D]}
+var dropped: Array[String] = []   ## why each piece went back (the check)
+var saved := 0
+var slowest := 0.0       ## ms, the longest single piece
+var _parts: Array = []   ## [mesh, piece, its transform in the piece, mesh resource, materials, layers]
+var _at := 0
+var _done := false
+
+
+func start(inn: Node3D, budget: int) -> void:
+	add_to_group("static_batch")
+	var t0 := Time.get_ticks_usec()
+	for o in OWNERS:
+		var owner_node := inn.get_node_or_null(o)
+		if owner_node == null:
+			continue
+		for piece in owner_node.get_children():
+			var t1 := Time.get_ticks_usec()
+			if is_instance_valid(piece) and piece is Node3D and String(piece.name) not in MOVING and piece.is_visible_in_tree():
+				_merge(piece)
+			slowest = maxf(slowest, (Time.get_ticks_usec() - t1) / 1000.0)
+			if Time.get_ticks_usec() - t0 > budget:
+				await get_tree().process_frame
+				t0 = Time.get_ticks_usec()
+	_done = true
+
+
+func _merge(piece: Node3D) -> void:
+	var groups := {}   # [material, format, casts, layers] -> [[mesh, surface, transform]]
+	var parts := {}    # mesh node -> its part record
+	for mi: MeshInstance3D in ([piece] if piece is MeshInstance3D else []) + _still(piece):
+		var mesh := mi.mesh   # a model's, or a bulb or peg built in code (PrimitiveMesh)
+		if mesh == null or not (mesh is ArrayMesh or mesh is PrimitiveMesh) or mi.skin != null or mi.visibility_range_end > 0.0 or mi.visibility_range_begin > 0.0 \
+				or mi.transparency > 0.0 or mi.material_overlay != null or (mesh is ArrayMesh and mesh.get_blend_shape_count() > 0):
+			continue
+		var xf := _rel(mi, piece)
+		var sc := xf.basis.get_scale()
+		if xf.basis.determinant() <= 0.0 or sc[sc.max_axis_index()] > sc[sc.min_axis_index()] * 1.01:
+			continue   # mirrored or stretched: its normals would need more than a turn
+		var mats := []
+		for i in mesh.get_surface_count():
+			mats.append(mi.get_active_material(i))
+		if not mats.all(_plain):
+			continue
+		for i in mesh.get_surface_count():
+			if mesh is ArrayMesh and mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES:
+				mats.clear()
+		if mats.is_empty():
+			continue
+		for i in mats.size():
+			var fmt: int = (mesh.surface_get_format(i) if mesh is ArrayMesh else PRIMITIVE) & (Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_COLOR | Mesh.ARRAY_FORMAT_TEX_UV | Mesh.ARRAY_FORMAT_TEX_UV2)
+			groups.get_or_add([mats[i], fmt, mi.cast_shadow, mi.layers, mi.gi_mode], []).append([mesh, i, xf])
+		parts[mi] = [mi, piece, xf, mesh, mats, mi.layers]
+	var surfaces := 0
+	for k in groups:
+		surfaces += groups[k].size()
+	if surfaces - groups.size() < MIN_SAVED:
+		return
+	var by_node := {}   # [casts, layers, gi] -> ArrayMesh: one node with a surface per material
+	for k in groups:
+		var st := SurfaceTool.new()
+		for g in groups[k]:
+			st.append_from(g[0], g[1], g[2])
+		st.set_material(k[0])
+		by_node[k.slice(2)] = st.commit(by_node.get(k.slice(2)))
+	var merged := []
+	for k in by_node:
+		var m := MeshInstance3D.new()
+		m.name = "StaticBatch"
+		m.mesh = by_node[k]
+		m.cast_shadow = k[0]
+		m.layers = k[1]
+		m.gi_mode = k[2]
+		piece.add_child(m)
+		merged.append(m)
+	for mi in parts:
+		RenderingServer.instance_set_visible(mi.get_instance(), false)
+		_parts.append(parts[mi])
+		mi.visibility_changed.connect(_look.bind(parts[mi]), CONNECT_DEFERRED)
+	pieces[piece] = {"parts": parts.values(), "merged": merged}
+	saved += surfaces - groups.size()
+
+
+## The meshes under `n` that nothing drives: not under a script, a moving body or an animation, nor hidden.
+static func _still(n: Node) -> Array:
+	var out := []
+	for c in n.get_children():
+		if not c is Node3D or not (c as Node3D).visible or c.get_script() != null or c is CollisionObject3D or c is Skeleton3D:
+			continue
+		if c is MeshInstance3D:
+			out.append(c)
+		out.append_array(_still(c))
+	return out
+
+
+static func _plain(m: Material) -> bool:
+	var b := m as BaseMaterial3D
+	return b != null and b.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and b.billboard_mode == BaseMaterial3D.BILLBOARD_DISABLED \
+			and not b.grow and not (b.uv1_triplanar and not b.uv1_world_triplanar) and b.next_pass == null
+
+
+static func _rel(n: Node3D, piece: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	while n != piece:
+		xf = n.transform * xf
+		n = n.get_parent() as Node3D
+	return xf
+
+
+func _process(_dt: float) -> void:
+	for _i in mini(PER_FRAME, _parts.size()):
+		_at = (_at + 1) % _parts.size()
+		_look(_parts[_at])
+		if _parts.is_empty():
+			return
+
+
+func look_all() -> void:
+	for p in _parts.duplicate():
+		_look(p)
+
+
+## The check: most of the inn is merged, and a piece with a part moved goes back to its own meshes, with its merged ones gone.
+func check() -> String:
+	if not _done or pieces.size() < 50:
+		return "only %d pieces merged (done %s)" % [pieces.size(), _done]
+	var piece: Node3D = pieces.keys()[-1]
+	var part: Array = pieces[piece].parts.filter(func(p): return p[0] != piece)[0]
+	var was: Vector3 = part[0].position
+	part[0].position.y += 0.1
+	look_all()
+	part[0].position = was
+	if pieces.has(piece) or _parts.any(func(p): return is_same(p[1], piece)):
+		return "%s kept its merged mesh though a part of it moved" % piece.name
+	return ""
+
+
+## Has this part changed since it was merged? Then its whole piece goes back.
+func _look(p: Array) -> void:
+	if not is_instance_valid(p[1]):
+		_parts = _parts.filter(func(q): return is_instance_valid(q[1]))
+		return
+	if not pieces.has(p[1]):
+		return
+	var why := _changed(p)
+	if why == "":   # Godot shows it again whenever the piece is shown or comes back into the tree
+		RenderingServer.instance_set_visible(p[0].get_instance(), false)
+	else:
+		drop(p[1], "%s: %s %s" % [p[1].name, p[0].name if is_instance_valid(p[0]) else "?", why])
+
+
+static func _changed(p: Array) -> String:
+	if not is_instance_valid(p[0]) or not p[0].is_inside_tree() or not p[1].is_ancestor_of(p[0]) and p[0] != p[1]:
+		return "" if is_instance_valid(p[0]) and not p[1].is_inside_tree() else "gone"
+	var mi: MeshInstance3D = p[0]
+	var n: Node3D = mi
+	while n != p[1]:
+		if not n.visible:
+			return "hidden"
+		n = n.get_parent() as Node3D
+	if not _rel(mi, p[1]).is_equal_approx(p[2]):
+		return "moved"
+	if mi.mesh != p[3]:
+		return "mesh"
+	for i in p[4].size():
+		if mi.get_active_material(i) != p[4][i]:
+			return "material"
+	return "layers" if mi.layers != p[5] else ""
+
+
+func drop(piece: Node3D, why: String) -> void:
+	for p in pieces[piece].parts:
+		if is_instance_valid(p[0]) and p[0].is_inside_tree():
+			RenderingServer.instance_set_visible(p[0].get_instance(), p[0].is_visible_in_tree())
+	for m in pieces[piece].merged:
+		if is_instance_valid(m):
+			m.queue_free()
+	pieces.erase(piece)
+	_parts = _parts.filter(func(q): return not is_same(q[1], piece))
+	dropped.append(why)
+	print("static batch: put back ", why)

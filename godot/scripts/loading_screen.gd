@@ -54,6 +54,7 @@ const TIPS := [
 
 static var active := false     ## a loading screen is covering the new scene's build: builds may spread over frames
 static var build_progress := 0.0
+static var covering := false   ## from the build until the picture fades: PerfTune leaves the merge to this screen
 
 static var _warm: Array[ShaderMaterial] = []
 
@@ -202,6 +203,7 @@ func _leave(packed: PackedScene) -> void:
 	var catch_up := Engine.max_physics_steps_per_frame
 	Engine.max_physics_steps_per_frame = 1   # a slow frame must not buy eight physics steps for the next one (nothing plays under here)
 	_building = true
+	covering = true
 	active = true
 	build_progress = 0.0
 	if packed == null:
@@ -291,11 +293,14 @@ func _leave(packed: PackedScene) -> void:
 		var dt := (Time.get_ticks_usec() - t0) / 1000000.0
 		waited += dt
 		smooth = smooth + 1 if dt < 0.05 else 0
+	for tune: PerfTune in _next.get_children().filter(func(n): return n is PerfTune):
+		await tune.batch(12000)
 	_goal = 1.0
 	while _shown < 1.0:   # the last bulb lights only once the game is really ready
 		await get_tree().process_frame
 	Engine.max_physics_steps_per_frame = catch_up
 	_building = false
+	covering = false
 	var t := create_tween().set_ignore_time_scale(true).set_parallel()
 	for c in get_children():
 		t.tween_property(c, "modulate:a", 0.0, ARRIVE)
