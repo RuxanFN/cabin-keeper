@@ -836,3 +836,10 @@ Design: `docs/superpowers/specs/2026-12-19-mechanic-garage-design.md`. Kevin, 20
 - New since the plain one: outside, a cup on the blade sign, coffee pictures on the two panels, June's cat on the bench, bean sacks and a mat; inside, a braided rug, a coat stand, a notice board, a tin sign, sugar bowls, and the brewer, syrups, canisters, plates, radio and towels on the back bar.
 - The six snow drifts along the sides and the back are solid (`CafeDrifts-colonly`). They steer the townsfolk's paths: without them Bram and Pip no longer met, and `-- --inn --check` failed.
 - **Build:** as the diner, with `build_cafe.py` and `build_cafe_inside.py`, then `props_cafe`.
+
+## The grocery in clay (`blender/build_grocery.py`, `blender/build_grocery_inside.py`, Christian, 2026-12-21)
+
+- Pruitt's grocery is built the way the diner is (above): `town_grocery.glb` (`town_map.py`, `grocery_bld`) is the bare shell, the window glass and `GroceryOutside-colonly`; `shop_grocery.tscn` holds `Clay` (`clay_grocery.glb`) and `Inside` (`clay_grocery_in.glb`) under `Model`. The windows, door and floor height are in `grocery_bld` and at the top of `build_grocery.py`: change them together.
+- **Outside**, new with the clay: the crate of produce on the parapet, the PRUITT'S sign on the left wall, potted firs, trees for sale, a loaded sled, firewood and milk churns. The game hangs its own Open/Closed sign on the door, so the door has no OPEN lettering.
+- **Inside**: `stock()` fills the shelves from one sculpt each of the tins, boxes, jars, bags and bottles (`@good(name, width, height, triangles)`), the same way every build. Shelf heights are `LZ`, `GZ` and `BZ`; aisle tops and the counter are what `props_grocery.glb` stands on. Colliders are `solids()`.
+- **Build:** as the diner's, with `props_grocery` rebuilt after it. 
