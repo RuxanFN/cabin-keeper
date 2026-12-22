@@ -83,11 +83,13 @@ func _swap(mi: MeshInstance3D) -> void:
 		var albedo: Color = (mat as BaseMaterial3D).albedo_color if mat is BaseMaterial3D else Color("EEF2F8")
 		if SnowTrails.is_ground(nm, mn):   # the yard's terrain, drive, tracks and bay, the road's and the town's ground snow
 			var dense := nm == "Look_lanesnow"
-			var key := [mat, dense]
+			var wear := nm == "Look_drivejoin"
+			var key := [mat, dense, wear]
 			if not mat_by_name.has(key):
 				mat_by_name[key] = _make(albedo, false)
 				mat_by_name[key].set_shader_parameter("mode", 1)   # sinks under the dented ring, shades trails past it (SnowTrails)
 				mat_by_name[key].set_shader_parameter("dense", dense)
+				mat_by_name[key].set_shader_parameter("wear", wear)
 			mi.set_surface_override_material(i, mat_by_name[key])
 			mi.layers = Fire.SNOW_LAYER
 			swapped += 1

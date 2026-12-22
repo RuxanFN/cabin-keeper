@@ -109,6 +109,7 @@ func _stream(p: String) -> void:
 	if _pending.has(p) or (p == ROAD and (road or _road_in)) or (p == TOWN and (_town_in or _resident)):
 		return
 	_pending[p] = "loading"
+	var _whole: Resource = load(p) if DisplayServer.get_name() == "headless" else null   # the headless renderer crashes when two threads make meshes at once, so a check loads the zone here first
 	ResourceLoader.load_threaded_request(p, "PackedScene", true)
 
 

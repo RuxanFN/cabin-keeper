@@ -265,7 +265,7 @@ func _trim_ok(ck: CarCockpit) -> String:
 func _driver_ok(ck: CarCockpit) -> String:
 	if ck.driver == null or not ck.driver.visible or ck.arms.size() != 2:
 		return "no keeper sat at the wheel"
-	if ck.cam.current and ck.driver.head.visible:
+	if ck.cam.current and ck.driver.head.scale.x > 0.1:
 		return "the driver's own head shows in the first-person view"
 	for i in 2:
 		var a := ck.arms[i]

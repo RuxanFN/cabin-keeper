@@ -1,7 +1,7 @@
 extends Node3D
 ## Dev helper: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <existing dir> [key ...]` puts each Tripo
 ## person (assets/models/tripo/*.glb, or just the keys given) through every person animation with the game's
-## own pose code (Guest.stride, pose_sit_blend, reach_arm, the knock, the wave, the chair doze) and saves one sheet per
+## own pose code (Guest.gait, pose_sit_blend, reach_arm, the knock, the wave, the chair doze) and saves one sheet per
 ## look and clip: frames across the cycle left to right, front / side / back three-quarter / close-up of the hips top to
 ## bottom (`<look>_<clip>.png`). For hunting clipping, gaps and snaps, like cat_motion.gd does for Biscuit.
 ## TripoSkin is ticked once per simulated step, so the skin matches the pose in every frame. TM_ONLY=eat,sit renders only
@@ -155,8 +155,8 @@ func _sheet(key: String, clip: String, secs: float) -> void:
 	var W := {"ph": 0.0}
 	var v: float = {"walk": 0.5, "brisk": 0.9, "run": 1.3, "turn": 0.6, "stop": 0.9}.get(clip, 0.0)
 	if v > 0.0 and secs == 0.0:
-		var rate: float = 2.2 + v * 3.8
-		secs = TAU / rate   # one whole stride cycle across the sheet
+		var gt: Gait = g._gaiter()
+		secs = 2.0 * gt.step_len(v / g.scale.z) * g.scale.z / v   # one whole stride cycle across the sheet
 	var img := Image.create(CELL.x * FRAMES, CELL.y * ANGLES.size(), false, Image.FORMAT_RGBA8)
 	# run the clip in from rest for a second first, so the sheet shows the settled motion (and any snap at its start)
 	var dt := 1.0 / 60.0
@@ -201,7 +201,7 @@ func _sheet(key: String, clip: String, secs: float) -> void:
 func _shot(g: Guest, clip: String) -> void:
 	for a in ANGLES.size():
 		var ang: Array = ANGLES[a]
-		var at := Vector3(0, ang[1] * g.scale.y, 0)
+		var at := Vector3(g.position.x, ang[1] * g.scale.y, g.position.z)
 		if a == 3 and OS.get_environment("TM_BIG") != "" and clip in ["idle", "brisk"]:
 			at = g.head.global_position + Vector3(0, -0.12, 0)   # the head, shoulders and chest
 		elif a == 3 and clip in ["wave", "knock", "eat", "drink", "seated", "doze", "quilt"]:
@@ -224,6 +224,14 @@ func _shot(g: Guest, clip: String) -> void:
 		await RenderingServer.frame_post_draw
 
 
+## A frame of walking: the body has to go somewhere for the feet to stay put (Gait).
+func _step(g: Guest, W: Dictionary, dt: float, v: float) -> void:
+	g.gait(W, dt, v)
+	g.position += g.basis.z.normalized() * v * dt
+	if g.gaiter:
+		g.gaiter.plant()
+
+
 func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float, lead: float, secs: float) -> void:
 	var u := clampf((t - lead) / secs, 0.0, 1.0)   # 0..1 across the sheet
 	match clip:
@@ -237,18 +245,13 @@ func _pose(g: Guest, clip: String, W: Dictionary, t: float, dt: float, v: float,
 				g.mouth.visible = u >= 0.65
 				g.mouth.scale = Vector3(0.85, 0.9, 0.4)
 		"walk", "brisk", "run":
-			g.gait(W, dt, minf(v, v * t / 0.6))
+			_step(g, W, dt, minf(v, v * t / 0.6))
 		"turn":
-			g.gait(W, dt, v)
+			_step(g, W, dt, v)
 			g.rotation.y = maxf(0.0, t - lead * 0.5) * 2.4   # a tight corner, as path_walk turns
 		"stop":
 			var vv := v * clampf(1.0 - (t - lead) / (secs * 0.6), 0.0, 1.0)
-			if vv < 0.08:
-				if not W.has("done"):
-					W.done = true
-					g.stand_still()   # path_walk's own end
-			else:
-				g.gait(W, dt, vv)
+			_step(g, W, dt, vv if vv > 0.08 else 0.0)
 		"sit":
 			g.pose_sit_blend(g._smooth01(clampf((t - lead + 0.3) / (secs * 0.8), 0.0, 1.0)), 0.5)
 		"eat", "drink":   # the game's own meal: the bowl in the left mitten, the loose spoon, the last of it drunk from the rim

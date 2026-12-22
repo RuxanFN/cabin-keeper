@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccneohv3jpc4u"
-path="res://.godot/imported/town_townhall_HallLibOakTexRough.webp-8e5ed63ca43b54c66eb6837b051f3d70.ctex"
+path.bptc="res://.godot/imported/town_townhall_HallLibOakTexRough.webp-8e5ed63ca43b54c66eb6837b051f3d70.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0145d0f35dc23fd20ceab11f7e60116b"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_townhall_HallLibOakTexRough.webp"
-dest_files=["res://.godot/imported/town_townhall_HallLibOakTexRough.webp-8e5ed63ca43b54c66eb6837b051f3d70.ctex"]
+dest_files=["res://.godot/imported/town_townhall_HallLibOakTexRough.webp-8e5ed63ca43b54c66eb6837b051f3d70.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

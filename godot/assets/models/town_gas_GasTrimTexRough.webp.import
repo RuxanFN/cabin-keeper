@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7oojlf6efxbp"
-path="res://.godot/imported/town_gas_GasTrimTexRough.webp-153c724716db0fe5f13882c8263cf69d.ctex"
+path.bptc="res://.godot/imported/town_gas_GasTrimTexRough.webp-153c724716db0fe5f13882c8263cf69d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "cb301aecf2e6e004da446a94d2f1f808"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_gas_GasTrimTexRough.webp"
-dest_files=["res://.godot/imported/town_gas_GasTrimTexRough.webp-153c724716db0fe5f13882c8263cf69d.ctex"]
+dest_files=["res://.godot/imported/town_gas_GasTrimTexRough.webp-153c724716db0fe5f13882c8263cf69d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

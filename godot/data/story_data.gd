@@ -55,6 +55,7 @@ const ODDBALLS = [
 		"vo": "gm3",
 		"voice": 80,
 		"look": {
+			"tripo": "bergstrom",
 			"coat": 15921906,
 			"coatStyle": "parka",
 			"trim": 15921906,
@@ -578,6 +579,7 @@ const ARCS = {
 			"vo": "gf2",
 			"voice": 330,
 			"look": {
+				"tripo": "haverly",   # assets/models/tripo/haverly.glb
 				"coat": 2241886,
 				"hat": "cap",
 				"hatColor": 2241886,
@@ -624,6 +626,7 @@ const ARCS = {
 			"vo": "gf3",
 			"voice": 290,
 			"look": {
+				"tripo": "inge",   # assets/models/tripo/inge.glb
 				"coat": 13208110,
 				"hat": "beanie",
 				"hatColor": 7158620,
@@ -770,6 +773,7 @@ const COMPANIONS = {
 		"companion": true,
 		"trait": "cheerful",
 		"look": {
+			"tripo": "tobin",   # assets/models/tripo/tobin.glb
 			"coat": 3099243,
 			"hat": "brim",
 			"hatColor": 2760988,

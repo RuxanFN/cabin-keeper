@@ -10,6 +10,7 @@ const TRAVELERS = [
 		"voice": 95,
 		"carry": "bucket",
 		"look": {
+			"tripo": "hollis",   # assets/models/tripo/hollis.glb
 			"coat": 4152906,
 			"hat": "beanie",
 			"hatColor": 9321269,
@@ -47,6 +48,7 @@ const TRAVELERS = [
 		"voice": 330,
 		"carry": "satchel",
 		"look": {
+			"tripo": "wren",   # assets/models/tripo/wren.glb
 			"coat": 12071466,
 			"hat": "cap",
 			"hatColor": 3099243,
@@ -83,6 +85,7 @@ const TRAVELERS = [
 		"voice": 240,
 		"carry": "knit",
 		"look": {
+			"tripo": "opal",   # assets/models/tripo/opal.glb
 			"coat": 7163005,
 			"hat": null,
 			"hatColor": 13662782,
@@ -120,6 +123,7 @@ const TRAVELERS = [
 		"voice": 170,
 		"carry": "case",
 		"look": {
+			"tripo": "teodor",   # assets/models/tripo/teodor.glb
 			"coat": 3099243,
 			"hat": "brim",
 			"hatColor": 2760988,
@@ -192,6 +196,7 @@ const TRAVELERS = [
 		"voice": 140,
 		"carry": "toolbox",
 		"look": {
+			"tripo": "barty",   # assets/models/tripo/barty.glb
 			"coat": 8017472,
 			"hat": "cap",
 			"hatColor": 3812906,
@@ -231,6 +236,7 @@ const TRAVELERS = [
 		"voice": 300,
 		"carry": "tube",
 		"look": {
+			"tripo": "linnea",   # assets/models/tripo/linnea.glb
 			"coat": 5601932,
 			"hat": "beanie",
 			"hatColor": 14271392,
@@ -269,6 +275,7 @@ const TRAVELERS = [
 		"carry": "basket",
 		"partner": "tobin",
 		"look": {
+			"tripo": "mags",   # assets/models/tripo/mags.glb
 			"coat": 11096127,
 			"hat": null,
 			"hatColor": 7244635,

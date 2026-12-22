@@ -1,0 +1,262 @@
+"""
+The clay kit for props: things modelled the way the Tripo townsfolk look (matte, soft-edged, hand-pressed). A prop is a list
+of parts, each a signed distance with a colour. They are melted together with a small fillet and meshed once; every vertex
+takes the colour of the part it lies on, darkened in the creases. bake() then thins the props and bakes colour and surface
+onto one map per shop, so a whole shop's props are one material.
+
+Metres, Blender's axes: Z up, a prop's front faces -Y, its base sits on z 0. Used by build_shop_props.py.
+"""
+import bpy, math, os
+import numpy as np
+import openvdb
+from concurrent.futures import ThreadPoolExecutor
+from mathutils import Matrix, Vector
+HERE = os.path.dirname(os.path.abspath(__file__))
+pi, tau = math.pi, math.tau
+BIG = .05
+CPU = max(2, (os.cpu_count() or 4) // 3)   # three shops build side by side
+
+
+# ---------------------------------------------------------------- distances (x, y, z are arrays)
+def ss(v, lo, hi): t = np.clip((v - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t)
+def smin(p, q, k): h = np.maximum(k - np.abs(p - q), 0) / k; return np.minimum(p, q) - h * h * k * .25
+def smax(p, q, k): return -smin(-p, -q, k)
+def bump(v, c, w): return np.exp(-((v - c) / w) ** 2)
+def ell(x, y, z, c, r):
+    u, v, w = (x - c[0]) / r[0], (y - c[1]) / r[1], (z - c[2]) / r[2]
+    k0 = np.sqrt(u * u + v * v + w * w); k1 = np.sqrt((u / r[0]) ** 2 + (v / r[1]) ** 2 + (w / r[2]) ** 2)
+    return k0 * (k0 - 1) / np.maximum(k1, 1e-6)
+def cap(x, y, z, p, q, r0, r1):
+    d = [q[i] - p[i] for i in range(3)]; L = max(sum(v * v for v in d), 1e-12)
+    t = np.clip(((x - p[0]) * d[0] + (y - p[1]) * d[1] + (z - p[2]) * d[2]) / L, 0, 1)
+    return np.sqrt((x - p[0] - d[0] * t) ** 2 + (y - p[1] - d[1] * t) ** 2 + (z - p[2] - d[2] * t) ** 2) - (r0 + (r1 - r0) * t)
+def rbox(x, y, z, c, h, r):   # half sizes h, corners rounded r
+    q = [np.abs(v - c[i]) - (h[i] - r) for i, v in enumerate((x, y, z))]
+    return np.sqrt(sum(np.maximum(v, 0) ** 2 for v in q)) + np.minimum(np.maximum(np.maximum(q[0], q[1]), q[2]), 0) - r
+def poly2(u, v, P):   # signed distance to a closed polygon in 2D (negative inside)
+    P = np.asarray(P, float); d = np.full(u.shape, 1e9); ins = np.zeros(u.shape, bool)
+    for (ax, ay), (bx, by) in zip(P, np.roll(P, -1, 0)):
+        ex, ey = bx - ax, by - ay; wx, wy = u - ax, v - ay
+        t = np.clip((wx * ex + wy * ey) / max(ex * ex + ey * ey, 1e-14), 0, 1)
+        d = np.minimum(d, (wx - ex * t) ** 2 + (wy - ey * t) ** 2)
+        if ay != by: ins ^= ((ay > v) != (by > v)) & (u < (bx - ax) * (v - ay) / (by - ay) + ax)
+    return np.where(ins, -1, 1) * np.sqrt(d)
+def noise(x, y, z, f):   # soft lumps, about -1 to 1
+    return (np.sin(f * (x + .7 * y) + 1.3) * np.sin(f * 1.13 * (z - .4 * x) + .4) + np.sin(f * .87 * (y + .6 * z) + 2.1) * np.sin(f * 1.31 * (x - .5 * z))) * .5
+def curve(pts, n=5):   # a smooth line through a few points (Catmull-Rom), n steps between each two
+    p = np.array([pts[0]] + list(pts) + [pts[-1]], float); out = []
+    for i in range(1, len(p) - 2):
+        for t in np.linspace(0, 1, n + 1)[:-1]:
+            out.append(.5 * (2 * p[i] + (p[i + 1] - p[i - 1]) * t + (2 * p[i - 1] - 5 * p[i] + 4 * p[i + 1] - p[i + 2]) * t * t + (3 * p[i] - p[i - 1] - 3 * p[i + 1] + p[i + 2]) * t ** 3))
+    return np.array(out + [p[-1]])
+
+
+# ---------------------------------------------------------------- colours
+def rgb(h):
+    c = np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255]) / 255
+    return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+def paint(n, h): return np.tile(rgb(h), (n, 1))
+def mix(c, h, t): t = np.clip(t, 0, 1).reshape(-1, 1); return c * (1 - t) + rgb(h) * t
+def lumpy(h, dark, amt=.35, f=50): return lambda x, y, z: mix(paint(len(x), h), dark, amt * ss(noise(x, y, z, f), -.1, 1))
+def grain(h, dark, axis=0, f=130, amt=.45):   # wood: long streaks along an axis
+    def c(x, y, z):
+        a = [x, y, z]; l = a.pop(axis); w = .012 * np.sin(l * 9) + .006 * np.sin(l * 23 + 1)
+        return mix(paint(len(x), h), dark, amt * ss(np.sin((a[0] + w) * f + 1.7 * np.sin((a[1] + w) * f * .8)), -.2, 1))
+    return c
+def stripes(a, b, width, axis=0, duty=.5):
+    return lambda x, y, z: mix(paint(len(x), a), b, ss(np.abs((((x, y, z)[axis] / width) % 1) - .5) * 2, duty - .06, duty + .06))
+def check(a, b, s, ax=(0, 1)):   # gingham: the two stripes crossing make the dark squares
+    def c(x, y, z):
+        p = (x, y, z); u, v = (ss(np.abs(((p[i] / s) % 1) - .5) * 2, .44, .56) for i in ax)
+        return mix(paint(len(x), a), b, .5 * u + .5 * v)
+    return c
+def dots(a, b, s, r=.3, ax=(0, 2)):
+    def c(x, y, z):
+        p = (x, y, z); u, v = p[ax[0]] / s, p[ax[1]] / s; u = u + .5 * (np.floor(v) % 2)
+        return mix(paint(len(x), a), b, 1 - ss(np.hypot(u % 1 - .5, v % 1 - .5), r * .85, r * 1.15))
+    return c
+
+
+# ---------------------------------------------------------------- lettering: a word's outline as a 2D distance
+FONTS = {'round': 'Bungee-Regular.ttf', 'slab': 'Ultra-Regular.ttf'}   # the town's own sign fonts
+_words = {}
+def word(txt, size, font):
+    """d(u, v) of a word centred on 0, `size` its capital height."""
+    key = (txt, round(size, 4), font)
+    if key in _words: return _words[key]
+    cu = bpy.data.curves.new('w', 'FONT'); cu.body = txt; cu.font = bpy.data.fonts.load(font, check_existing=True)
+    cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = 3; cu.size = 1; cu.space_line = .85
+    ob = bpy.data.objects.new('w', cu); bpy.context.collection.objects.link(ob); bpy.context.view_layer.update()
+    me = ob.to_mesh(); co = np.array([v.co[:2] for v in me.vertices])
+    cnt = {}
+    for p in me.polygons:
+        for e in p.edge_keys: cnt[e] = cnt.get(e, 0) + 1
+    seg = np.array([co[list(e)] for e, n in cnt.items() if n == 1])   # the outline: the edges one face uses
+    ob.to_mesh_clear(); bpy.data.objects.remove(ob)
+    seg = seg * size / np.ptp(seg.reshape(-1, 2)[:, 1]); mid = (seg.reshape(-1, 2).min(0) + seg.reshape(-1, 2).max(0)) / 2; seg = seg - mid
+    lo, hi = seg.reshape(-1, 2).min(0) - .02, seg.reshape(-1, 2).max(0) + .02; st = size / 40
+    U, V = np.arange(lo[0], hi[0], st), np.arange(lo[1], hi[1], st); u, v = np.meshgrid(U, V, indexing='ij')
+    d = np.full(u.shape, 1e9); ins = np.zeros(u.shape, bool)
+    for (ax, ay), (bx, by) in seg:
+        ex, ey = bx - ax, by - ay; wx, wy = u - ax, v - ay; t = np.clip((wx * ex + wy * ey) / max(ex * ex + ey * ey, 1e-14), 0, 1)
+        d = np.minimum(d, np.hypot(wx - ex * t, wy - ey * t))
+        if ay != by: ins ^= ((ay > v) != (by > v)) & (u < (bx - ax) * (v - ay) / (by - ay) + ax)
+    G = np.where(ins, -d, d)
+    def f(a, b):
+        i, j = np.clip((a - lo[0]) / st, 0, len(U) - 1.001), np.clip((b - lo[1]) / st, 0, len(V) - 1.001); I, J = i.astype(int), j.astype(int); i, j = i - I, j - J
+        out = np.maximum(np.maximum(lo[0] - a, a - hi[0]), np.maximum(np.maximum(lo[1] - b, b - hi[1]), 0))
+        return G[I, J] * (1 - i) * (1 - j) + G[I + 1, J] * i * (1 - j) + G[I, J + 1] * (1 - i) * j + G[I + 1, J + 1] * i * j + out
+    f.w, f.h = hi[0] - lo[0] - .04, hi[1] - lo[1] - .04
+    _words[key] = f
+    return f
+
+
+# ---------------------------------------------------------------- a prop
+def rot(ax=0, ay=0, az=0):   # degrees, turned round X, then Y, then Z
+    return np.array((Matrix.Rotation(math.radians(az), 3, 'Z') @ Matrix.Rotation(math.radians(ay), 3, 'Y') @ Matrix.Rotation(math.radians(ax), 3, 'X')))
+class Clay:
+    """Parts in their own space, set down by at(): `with c.at((x, y, z), az=30):` moves and turns what is added inside."""
+    def __init__(s, name, vox=.0028, tris=1200):
+        s.name, s.vox, s.tris, s.parts, s.R, s.t = name, vox, tris, [], np.eye(3), np.zeros(3)
+    def at(s, t=(0, 0, 0), ax=0, ay=0, az=0): return _At(s, np.array(t, float), rot(ax, ay, az))
+    def P(s, d, col, box, k=.003):
+        R, t = s.R.copy(), s.t.copy(); col = col if callable(col) else (lambda x, y, z, h=col: paint(len(x), h))
+        loc = lambda x, y, z: tuple(R[0, i] * (x - t[0]) + R[1, i] * (y - t[1]) + R[2, i] * (z - t[2]) for i in range(3))
+        q = np.array([[box[0 + i], box[2 + j], box[4 + l]] for i in (0, 1) for j in (0, 1) for l in (0, 1)]) @ R.T + t
+        s.parts.append((lambda x, y, z: d(*loc(x, y, z)), lambda x, y, z: col(*loc(x, y, z)), tuple(np.stack([q.min(0) - .006, q.max(0) + .006], 1).ravel()), k))
+    # shapes
+    def ball(s, c, r, col, k=.003, lump=0.0, f=60):
+        r = (r,) * 3 if np.isscalar(r) else r
+        s.P(lambda x, y, z: ell(x, y, z, c, r) - lump * noise(x, y, z, f), col, sum(((c[i] - r[i], c[i] + r[i]) for i in range(3)), ()), k)
+    def rod(s, p, q, r, col, r1=None, k=.002):
+        r1 = r if r1 is None else r1; m = max(r, r1)
+        s.P(lambda x, y, z: cap(x, y, z, p, q, r, r1), col, sum(((min(p[i], q[i]) - m, max(p[i], q[i]) + m) for i in range(3)), ()), k)
+    def line(s, pts, r, col, r1=None, k=.0015, n=5):   # a rolled string of clay through points
+        L = curve(pts, n); r1 = r if r1 is None else r1; rs = np.linspace(r, r1, len(L)); m = max(r, r1)
+        def d(x, y, z):
+            e = np.full(x.shape, 1e9)
+            for i in range(len(L) - 1): e = np.minimum(e, cap(x, y, z, L[i], L[i + 1], rs[i], rs[i + 1]))
+            return e
+        s.P(d, col, tuple(np.stack([L.min(0) - m, L.max(0) + m], 1).ravel()), k)
+    def box(s, c, size, col, r=.006, k=.002, sag=0.0):   # c: the middle of its bottom
+        h = [v / 2 for v in size]; c = (c[0], c[1], c[2] + h[2]); r = min(r, *[v * .98 for v in h])
+        s.P(lambda x, y, z: rbox(x, y, z, c, h, r) - sag * noise(x, y, z, 24), col, sum(((c[i] - h[i] - sag, c[i] + h[i] + sag) for i in range(3)), ()), k)
+    def lathe(s, prof, col, c=(0, 0, 0), r=.002, k=.002, ribs=0, rib=0.0, sq=1.0):
+        """Turned: prof is the closed outline (radius, height) of half its section. ribs: pressed flutes round it."""
+        P = np.asarray(prof, float); m = P[:, 0].max() + r + rib
+        def d(x, y, z):
+            q = np.hypot(x - c[0], (y - c[1]) / sq); e = poly2(q, z - c[2], P) - r
+            return e - rib * np.abs(np.sin(np.arctan2(y - c[1], x - c[0]) * ribs / 2)) * ss(q, .3 * m, .6 * m) if ribs else e
+        s.P(d, col, (c[0] - m, c[0] + m, c[1] - m * max(sq, 1), c[1] + m * max(sq, 1), c[2] + P[:, 1].min() - r, c[2] + P[:, 1].max() + r), k)
+    def cyl(s, c, r, h, col, edge=.004, k=.002, r1=None):   # c: the middle of its bottom
+        r1 = r if r1 is None else r1; e = min(edge, h * .45, min(r, r1) * .9)
+        s.lathe([(0, e), (r - e, e), (r1 - e, h - e), (0, h - e)], col, c, e, k)
+    def cup(s, c, r, h, col, wall=.005, r0=None, inside=None, fill=None, level=.8, k=.002):
+        """An open vessel; `inside` colours what it holds up to `level` of its height."""
+        r0 = r if r0 is None else r0; w = wall / 2
+        s.lathe([(0, w), (r0 - w, w), (r - w, h - w), (r - wall - w * .2, h - w), (r0 - wall, wall * 1.4), (0, wall * 1.4)], col, c, w * .9, k)
+        if fill is not None:
+            z = h * level; q = r0 + (r - r0) * level - wall; s.lathe([(0, wall), (max(r0 - wall - .001, .001), wall), (max(q - .001, .001), z), (0, z)], fill, c, .001, k=.0008)
+    def torus(s, c, R, r, col, axis=2, flat=1.0, k=.002, arc=None):
+        def d(x, y, z):
+            p = [x - c[0], y - c[1], z - c[2]]; h = p.pop(axis); e = np.hypot(np.hypot(p[0], p[1]) - R, h / flat) - r
+            return e if arc is None else np.maximum(e, arc(p[0], p[1]))
+        m = [R + r] * 3; m[axis] = r * max(flat, 1); s.P(d, col, sum(((c[i] - m[i], c[i] + m[i]) for i in range(3)), ()), k)
+    def slab(s, outline, th, col, c=(0, 0, 0), r=.003, k=.002):   # a flat cut-out standing up: outline in (x, z), th thick along y
+        P = np.asarray(outline, float)
+        s.P(lambda x, y, z: smax(poly2(x - c[0], z - c[2], P) - r, np.abs(y - c[1]) - th / 2, r), col, (c[0] + P[:, 0].min() - r, c[0] + P[:, 0].max() + r, c[1] - th / 2, c[1] + th / 2, c[2] + P[:, 1].min() - r, c[2] + P[:, 1].max() + r), k)
+    def flat(s, outline, th, col, c=(0, 0, 0), r=.002, k=.0015):   # the same lying down: outline in (x, y), its underside on c
+        P = np.asarray(outline, float)
+        s.P(lambda x, y, z: smax(poly2(x - c[0], y - c[1], P) - r, np.abs(z - c[2] - th / 2) - th / 2, r), col, (c[0] + P[:, 0].min() - r, c[0] + P[:, 0].max() + r, c[1] + P[:, 1].min() - r, c[1] + P[:, 1].max() + r, c[2], c[2] + th), k)
+    def text(s, txt, c, size, col, th=.004, font='round', k=.0012, up=False):   # raised letters facing -Y (or lying, facing up); c: their middle on the surface
+        f = word(txt, size, os.path.join(HERE, 'fonts', FONTS.get(font, font))); w, h = f.w / 2 + .003, f.h / 2 + .003
+        if up: s.P(lambda x, y, z: smax(f(x - c[0], y - c[1]), np.abs(z - c[2]) - th, .0015), col, (c[0] - w, c[0] + w, c[1] - h, c[1] + h, c[2] - th, c[2] + th), k)
+        else: s.P(lambda x, y, z: smax(f(x - c[0], z - c[2]), np.abs(y - c[1]) - th, .0015), col, (c[0] - w, c[0] + w, c[1] - th, c[1] + th, c[2] - h, c[2] + h), k)
+class _At:
+    def __init__(s, c, t, R): s.c, s.t, s.R = c, t, R
+    def __enter__(s): c = s.c; s.old = c.R, c.t; c.t = c.R @ s.t + c.t; c.R = c.R @ s.R; return c
+    def __exit__(s, *_): s.c.R, s.c.t = s.old
+
+
+# ---------------------------------------------------------------- mesh it (the recipe of the townsfolk)
+def scene(parts, x, y, z, own=False):
+    d = np.full(x.shape, BIG, np.float32); near = d.copy(); nxt = d.copy(); idx = np.zeros(x.shape, np.int16)
+    lo = (x.min(), y.min(), z.min()); hi = (x.max(), y.max(), z.max())
+    for i, (f, _, b, k) in enumerate(parts):
+        if any(hi[j] < b[2 * j] - .01 or lo[j] > b[2 * j + 1] + .01 for j in range(3)): continue
+        out = np.maximum(np.maximum(np.maximum(b[0] - x, x - b[1]), np.maximum(b[2] - y, y - b[3])), np.maximum(b[4] - z, z - b[5]))
+        e = np.maximum(f(x, y, z), out).astype(np.float32); d = smin(d, e, k)
+        if own:
+            m = e < near; nxt = np.where(m, near, np.minimum(nxt, e)); idx = np.where(m, i, idx); near = np.where(m, e, near)
+    return (d, idx, nxt - near) if own else d + .0005 * noise(x, y, z, 42)   # hand-pressed, never quite true
+def sculpt(c):
+    """The prop as one dense mesh with a colour per vertex, its lowest point on z 0. `foot`: how high its own z 0 is (ivy hangs below its pot)."""
+    B, V, parts = 24, c.vox, c.parts
+    b = np.array([p[2] for p in parts]); LO = b[:, 0::2].min(0) - 3 * V; N = np.ceil((b[:, 1::2].max(0) + 3 * V - LO) / V / B).astype(int) * B
+    G = np.empty(tuple(N), np.float32)
+    def block(ijk):
+        m = LO + (np.array(ijk) + B / 2) * V; r = B * V * .87; g = np.linspace(-.5, .5, 5) * B * V
+        e = scene(parts, *np.meshgrid(*(m[i] + g for i in range(3)), indexing='ij')); s = tuple(slice(v, v + B) for v in ijk)
+        if e.min() > r * .45 or e.max() < -r * .45: G[s] = e.flat[62]; return
+        G[s] = scene(parts, *np.meshgrid(*((LO[i] + (ijk[i] + np.arange(B)) * V).astype(np.float32) for i in range(3)), indexing='ij'))
+    with ThreadPoolExecutor(CPU) as ex:
+        list(ex.map(block, [(i, j, k) for i in range(0, N[0], B) for j in range(0, N[1], B) for k in range(0, N[2], B)]))
+        grid = openvdb.FloatGrid(BIG); grid.copyFromArray(G)
+        pts, quads = grid.convertToQuads(isovalue=0.0); pts = pts * V + LO; quads = quads[:, ::-1]
+        fn = np.cross(pts[quads[:, 2]] - pts[quads[:, 0]], pts[quads[:, 3]] - pts[quads[:, 1]]); vn = np.zeros_like(pts)
+        for j in range(4): np.add.at(vn, quads[:, j], fn)
+        vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-12)[:, None]; q = max(1, len(pts) // 400)
+        if np.mean(scene(parts, *(pts[::q] + vn[::q] * .003).T)) < 0: vn = -vn; quads = quads[:, ::-1]
+        o = np.argsort((pts[:, 2] // .04) * 1e4 + (pts[:, 0] // .04) * 100 + pts[:, 1] // .04); cols = np.empty((len(pts), 4), np.float32); cols[:, 3] = 1
+        def tint(ii):
+            x, y, z = pts[ii].T; _, idx, near = scene(parts, x, y, z, True); col = np.empty((len(ii), 3))
+            for i in np.unique(idx): m = idx == i; col[m] = parts[i][1](x[m], y[m], z[m])
+            shade = 1 - .22 * (1 - ss(near, 0, .0045))              # a soft dark line where two parts meet
+            for h, w in ((.004, .30), (.016, .26)): shade = shade * (1 - w * (1 - ss(scene(parts, *(pts[ii] + vn[ii] * h).T) / h, .15, .95)))   # and in every crease
+            cols[ii, :3] = col * (shade * (1 + .035 * noise(x, y, z, 26)))[:, None]
+        list(ex.map(tint, np.array_split(o, max(1, min(200, len(o) // 500)))))
+    foot = max(0, -pts[:, 2].min()); pts[:, 2] -= pts[:, 2].min()
+    me = bpy.data.meshes.new(c.name); me.from_pydata(pts, [], quads); me.update()
+    me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', cols.ravel())
+    ob = bpy.data.objects.new(c.name, me); ob['foot'] = float(foot); bpy.context.collection.objects.link(ob); only(ob); bpy.ops.object.shade_smooth()
+    return ob
+def only(*obs):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in obs: o.select_set(True)
+    bpy.context.view_layer.objects.active = obs[0]
+
+
+def bake(his, tris, res, name):
+    """Thin each dense prop to its share of triangles, lay them all on one map and bake colour and surface onto it. Returns
+    {name: object}, each at its own origin, all with one material."""
+    los = []; x = 0.0
+    for hi, n in zip(his, tris):   # spread out, so no prop bakes onto its neighbour
+        lo = hi.copy(); lo.data = hi.data.copy(); lo.name = hi.name + '_lo'; bpy.context.collection.objects.link(lo); only(lo)
+        m = lo.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, n / 2 / len(lo.data.polygons)); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
+        lo.data.color_attributes.remove(lo.data.color_attributes['Col']); lo.data.materials.clear()
+        w = hi.dimensions.x + .3; hi.location.x = lo.location.x = x + w / 2; x += w; los.append(lo)
+    only(*los); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0015); bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=.0015)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    tex = bpy.data.images.new(name + 'Clay', res, res); nrm = bpy.data.images.new(name + 'ClayNormal', res, res); nrm.colorspace_settings.name = 'Non-Color'
+    mt = bpy.data.materials.new(name + 'Clay'); mt.use_nodes = True; nt = mt.node_tree; bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    T, Nn = nt.nodes.new('ShaderNodeTexImage'), nt.nodes.new('ShaderNodeTexImage'); T.image, Nn.image = tex, nrm; bs.inputs['Roughness'].default_value = .78
+    for lo in los: lo.data.materials.append(mt)
+    hm = bpy.data.materials.new('hi'); hm.use_nodes = True; hn = hm.node_tree; hb = next(n for n in hn.nodes if n.type == 'BSDF_PRINCIPLED')
+    v = hn.nodes.new('ShaderNodeVertexColor'); v.layer_name = 'Col'; hn.links.new(v.outputs['Color'], hb.inputs['Emission Color']); hb.inputs['Emission Strength'].default_value = 1
+    for hi in his: hi.data.materials.clear(); hi.data.materials.append(hm)
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 1; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'FIXED'; sc.render.threads = CPU
+    bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = .008; bk.max_ray_distance = .025; bk.margin = 6
+    one = []   # a copy of them all as one mesh: one bake for the shop (a bake costs about 10 s to start, however small)
+    for lo in los: o = lo.copy(); o.data = lo.data.copy(); bpy.context.collection.objects.link(o); one.append(o)
+    only(*one); bpy.ops.object.join(); one = bpy.context.view_layer.objects.active
+    for img, node, kind in ((tex, T, 'EMIT'), (nrm, Nn, 'NORMAL')):
+        nt.nodes.active = node; only(one, *his); bpy.ops.object.bake(type=kind)
+        img.file_format = 'PNG'; img.pack()
+    bpy.data.objects.remove(one)
+    nt.links.new(T.outputs['Color'], bs.inputs['Base Color'])
+    nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(Nn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bs.inputs['Normal'])
+    for lo in los: lo.location.x = 0
+    for hi in his: bpy.data.objects.remove(hi)
+    return {lo.name[:-3]: lo for lo in los}

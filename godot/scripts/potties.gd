@@ -241,8 +241,8 @@ func _pick(a: Array) -> String:
 ## opened themselves; one the keeper left open stays open).
 func _step(L: Dictionary, p: Vector3) -> float:
 	var y := 0.0
-	if p.z > 3.0 and p.z < 5.25 and absf(p.x) < 4.4:
-		y = 0.07
+	if p.z > 3.0 and p.z < 5.5 and absf(p.x) < 4.4:
+		y = Guest.porch_y(p.z, 0.0) * smoothstep(3.0, 3.3, p.z)
 	var d := Vector2(p.x - DOOR_X, p.z - 3.1).length()
 	var fire := inn.get_node_or_null("Fire")
 	if fire:

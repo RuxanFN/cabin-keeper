@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddditks0vkgq0"
-path="res://.godot/imported/traveler_BodyRM.webp-025e4adb0e6372b6645aedf857d76f4a.ctex"
+path.bptc="res://.godot/imported/traveler_BodyRM.webp-025e4adb0e6372b6645aedf857d76f4a.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "67647963740fe32062256a54c3ebe1a7"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/traveler_BodyRM.webp"
-dest_files=["res://.godot/imported/traveler_BodyRM.webp-025e4adb0e6372b6645aedf857d76f4a.ctex"]
+dest_files=["res://.godot/imported/traveler_BodyRM.webp-025e4adb0e6372b6645aedf857d76f4a.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbru7ucxvpvwy"
-path="res://.godot/imported/town_icecream_IceTileWhiteTexNormal.webp-34b6758d14dacb25d78de0672fc753ea.ctex"
+path.s3tc="res://.godot/imported/town_icecream_IceTileWhiteTexNormal.webp-34b6758d14dacb25d78de0672fc753ea.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "071525455c4bdc5273b9d7f424cd4a39"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_icecream_IceTileWhiteTexNormal.webp"
-dest_files=["res://.godot/imported/town_icecream_IceTileWhiteTexNormal.webp-34b6758d14dacb25d78de0672fc753ea.ctex"]
+dest_files=["res://.godot/imported/town_icecream_IceTileWhiteTexNormal.webp-34b6758d14dacb25d78de0672fc753ea.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

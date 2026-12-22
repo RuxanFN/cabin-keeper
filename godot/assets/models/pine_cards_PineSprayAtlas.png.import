@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckcgl0a5k8nrk"
-path="res://.godot/imported/pine_cards_PineSprayAtlas.png-748c0a0826cdd313c0f49f0004486add.ctex"
+path.bptc="res://.godot/imported/pine_cards_PineSprayAtlas.png-748c0a0826cdd313c0f49f0004486add.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fc6b164e01e0829c318913d81ea45815"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/pine_cards_PineSprayAtlas.png"
-dest_files=["res://.godot/imported/pine_cards_PineSprayAtlas.png-748c0a0826cdd313c0f49f0004486add.ctex"]
+dest_files=["res://.godot/imported/pine_cards_PineSprayAtlas.png-748c0a0826cdd313c0f49f0004486add.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

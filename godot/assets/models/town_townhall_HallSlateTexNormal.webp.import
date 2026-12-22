@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4b5gbsr61mxk"
-path="res://.godot/imported/town_townhall_HallSlateTexNormal.webp-f4f155a41ec2ee51e67e3748ddf12a7a.ctex"
+path.s3tc="res://.godot/imported/town_townhall_HallSlateTexNormal.webp-f4f155a41ec2ee51e67e3748ddf12a7a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "323978ae70e85d04a0e1cef8f73e4d73"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_townhall_HallSlateTexNormal.webp"
-dest_files=["res://.godot/imported/town_townhall_HallSlateTexNormal.webp-f4f155a41ec2ee51e67e3748ddf12a7a.ctex"]
+dest_files=["res://.godot/imported/town_townhall_HallSlateTexNormal.webp-f4f155a41ec2ee51e67e3748ddf12a7a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4c0tc0jhn2el"
-path="res://.godot/imported/girl_BodyTex.webp-26c528b41c92f1236374c7da97ade806.ctex"
+path.bptc="res://.godot/imported/girl_BodyTex.webp-26c528b41c92f1236374c7da97ade806.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7ed286ad1ce5008d3184733e366fd92e"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/girl_BodyTex.webp"
-dest_files=["res://.godot/imported/girl_BodyTex.webp-26c528b41c92f1236374c7da97ade806.ctex"]
+dest_files=["res://.godot/imported/girl_BodyTex.webp-26c528b41c92f1236374c7da97ade806.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

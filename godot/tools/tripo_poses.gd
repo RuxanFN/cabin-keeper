@@ -71,8 +71,12 @@ func _pose(g: Guest, p: String) -> void:
 	g.stand_still()
 	match p:
 		"walk":
-			for i in 30:
-				Guest.stride(g, {"ph": 0.9}, 0.2, 0.9, false)
+			g.position.z -= 0.9
+			for i in 60:   # a second's walk up to the spot
+				g.gait({"ph": 0.0}, 1.0 / 60.0, 0.9)
+				g.position.z += 0.9 / 60.0
+				if g.gaiter:
+					g.gaiter.plant()
 		"sit":
 			g.pose_sit(true, 0.47)
 		"eat":

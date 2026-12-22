@@ -166,7 +166,8 @@ func walk(dt: float, path: Array, then: Callable) -> void:
 		if not last:
 			i += 1
 			return
-		then.call()
+		if p.rest(dt):
+			then.call()
 		return
 	var st := minf(d, v * dt)
 	p.position.x += d2.x / d * st

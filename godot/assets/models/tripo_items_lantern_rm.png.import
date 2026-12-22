@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccu67rpqc173"
-path="res://.godot/imported/tripo_items_lantern_rm.png-c56b66205d2b59c5929bbe82e1195305.ctex"
+path.bptc="res://.godot/imported/tripo_items_lantern_rm.png-c56b66205d2b59c5929bbe82e1195305.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e42c5f1049f09c8892620caa70fe7c1c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo_items_lantern_rm.png"
-dest_files=["res://.godot/imported/tripo_items_lantern_rm.png-c56b66205d2b59c5929bbe82e1195305.ctex"]
+dest_files=["res://.godot/imported/tripo_items_lantern_rm.png-c56b66205d2b59c5929bbe82e1195305.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

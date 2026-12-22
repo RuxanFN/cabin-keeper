@@ -94,15 +94,18 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 		want_x = lerpf(want_x, -0.1, TownHold.beat(s))
 	s.hy = lerpf(s.hy, want_y, 1.0 - exp(-dt * 4.0))
 	s.hx = lerpf(s.hx, want_x, 1.0 - exp(-dt * 4.0))
-	b.head.rotation.y = s.hy   # over the gait's small head bob while walking (it isn't set while getting up off a bench)
+	var turned: float = b.gaiter.twist if mode == "walk" and b.gaiter else 0.0
+	b.head.rotation.y = s.hy - turned * 0.85   # looking where they look, not swung about by the shoulders
 	b.head.rotation.x = s.hx
 	var jump: float = sin(s.flinch / FLINCH * PI) if acting else 0.0
 	if mode == "walk":
 		if b.walk == null or b.walk.rise >= 1.0:   # not while getting up off a bench
-			b.torso.rotation.x = lerpf(lerpf(b.torso.rotation.x, 0.2, wind), -0.12, jump)
+			if b.gaiter:
+				b.gaiter.lean = lerpf(0.16 * wind, -0.15, jump)
+			s.up = move_toward(s.get("up", 0.0), 1.0 if acting and s.wave > 0.0 else 0.0, dt * 4.0)
 			if acting and s.wave > 0.0:   # over the gait, which takes the arm back by itself
-				b.arms[1].rotation = b.arms[1].rotation.lerp(Vector3(-0.2, 0, -(2.55 + 0.25 * sin(s.t * 9.0))), k)
-				b.elbows[1].rotation.x = lerpf(b.elbows[1].rotation.x, -0.35, k)
+				b.arms[1].rotation = b.arms[1].rotation.lerp(Vector3(-0.2, 0, -(2.55 + 0.25 * sin(s.t * 9.0))), s.up)
+				b.elbows[1].rotation.x = lerpf(b.elbows[1].rotation.x, -0.35, s.up)
 		TownHold.pose(b, s, dt, mode)
 		return
 	if mode == "sit":
@@ -133,12 +136,8 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 		"browse":
 			lean = 0.07
 		"stamp":
-			var st := maxf(0.0, sin(t * 7.0))
-			var i := 0 if sin(t * 3.5) > 0.0 else 1
-			b.legs[i].rotation.x = -0.4 * st
-			b.knees[i].rotation.x = 0.03 + 0.8 * st
-			b.legs[1 - i].rotation.x = lerpf(b.legs[1 - i].rotation.x, 0.0, k)
-			b.knees[1 - i].rotation.x = lerpf(b.knees[1 - i].rotation.x, 0.03, k)
+			if b.gaiter:
+				b.gaiter.stamp(0 if sin(t * 3.5) > 0.0 else 1)
 			p[0] = Vector3(0, 0, 0.2)
 			p[1] = Vector3(0, 0, -0.2)
 		"talk":
@@ -159,10 +158,7 @@ static func tick(b: Guest, s: Dictionary, dt: float, mode: String, keeper: Node3
 		p[3] = Vector3(-0.35, 0, 0)
 	b.torso.rotation.x = lerpf(b.torso.rotation.x, lerpf(lean, -0.14, jump), 1.0 - exp(-dt * 16.0) if jump > 0.0 else k)
 	b.set_meta("idle_do", s.do)
-	if s.do != "stamp":
-		for i in 2:
-			b.legs[i].rotation.x = lerpf(b.legs[i].rotation.x, 0.0, k)
-			b.knees[i].rotation.x = lerpf(b.knees[i].rotation.x, 0.03, k)
+	b.stand(dt)
 	for i in 2:
 		b.arms[i].rotation = b.arms[i].rotation.lerp(p[i], k)
 		b.elbows[i].rotation = b.elbows[i].rotation.lerp(p[2 + i], k)

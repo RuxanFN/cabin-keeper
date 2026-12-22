@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nchbpjtpsjuw"
-path="res://.godot/imported/town_bakery_BakeBenchWoodTexAlbedo.webp-ceff2c69c1b96de42c4d6391d0511385.ctex"
+path.bptc="res://.godot/imported/town_bakery_BakeBenchWoodTexAlbedo.webp-ceff2c69c1b96de42c4d6391d0511385.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c46ab97e421f1bbcaae7f55f06518b4c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_bakery_BakeBenchWoodTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_bakery_BakeBenchWoodTexAlbedo.webp-ceff2c69c1b96de42c4d6391d0511385.ctex"]
+dest_files=["res://.godot/imported/town_bakery_BakeBenchWoodTexAlbedo.webp-ceff2c69c1b96de42c4d6391d0511385.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

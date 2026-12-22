@@ -14,11 +14,12 @@ global uniform mat4 snow_inn_inv;                  // world -> the inn's own coo
 uniform bool use_vertex_color = true;
 uniform bool powder = false;                       // the porch and path: 1.0 POWDER_MAP, finer and brighter than the yard's CRUST_MAP
 // Trails (SnowTrails, after the 80.lv Frost Kin snow): 0 plain snow, 1 the ground snow anywhere in the world (the yard, the
-// road's hillside, banks and lane, the town's ground and drifts: sinks under the ring, trails shaded out to 40 m), 2 the fine
+// road's hillside, banks and lane, the town's ground and drifts: cut out under the ring, trails shaded out to 40 m), 2 the fine
 // ring round the keeper (sits on the ground map and really dents), 3 the porch and path snow (the shovelable cells: dents as
 // deep as the snow, never through to the boards).
 uniform int mode = 0;
 uniform bool dense = false;   // mode 1 on a fine mesh (the village lane's): its vertices follow the trails past the ring too
+uniform bool wear = false;    // the drive's snow running out onto the road (Look_drivejoin): worn away in patches, see fragment
 global uniform sampler2DArray snow_trail;   // 16 chunks of 256x256: r = tile id + .5 + depth, g = the snow clock when pressed
 global uniform vec4 snow_trail_info;        // tile metres, snow clock now, fill seconds, texels per tile side
 global uniform sampler2D snow_ground;       // the window round the camera: r = height * mask, g = mask (snow here, rasterised)
@@ -136,19 +137,11 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (mode == 1) {
 		float dy = 0.0;
+		if (wear) dy = -0.014 * (1.0 - smoothstep(52.0, 53.5, (snow_inn_inv * vec4(wp, 1.0)).z));   // no step (a dark line) where it starts on the drive
 		if (dense) {   // fine enough to dent by itself, so the trails keep their shape past the ring
 			float any = 0.0;
 			dy = trail_at(wp.xz, any);
 		}
-		// under the ring the ground snow steps down out of the way of the dents; only where every cell round it is snow, so by
-		// a bare road, sidewalk or deck it stays put and the ring lies a hair over it instead of leaving a trench
-		// but not where the ring is cut away round the cabin and porch (fragment, mode 2): there the ground snow is all there is,
-		// and sinking it left a hole beside the porch that came and went as the ring stepped along (Christian, 2026-12-12)
-		vec3 sw = (snow_inn_inv * vec4(wp, 1.0)).xyz;
-		float cut_out = max(abs(sw.x) - 4.3, max(-3.3 - sw.z, sw.z - 5.1));
-		if (snow_ring.w > 0.5)
-			dy -= 0.42 * smoothstep(0.75, 1.0, ground_raw(wp.xz).y) * (1.0 - smoothstep(snow_ring.z - 2.5, snow_ring.z - 0.7, ring_d(wp.xz)))
-				* smoothstep(0.0, 0.6, cut_out);
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, dy, 0.0);
 		wp.y += dy;
 	} else if (mode == 2) {   // the ring: ground height, the trail's dents, and an edge that dips under the terrain
@@ -188,10 +181,21 @@ void fragment() {
 	// the porch/path cells' vertex colours are sRGB like base_color; raw, they came out far whiter than the yard beside them
 	vec3 vc = use_vertex_color ? pow((max(COLOR.rgb, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)) : vec3(1.0);
 	vec3 alb = bc * vc * tint * (0.985 + n3 * 0.03) * tex;
+	if (wear) {   // the mesh ends in a row of spikes: stop short of them, sooner in the two wheel tracks, along a soft ragged edge
+		float lat = abs(v_sw.x - 3.0) - 1.35;   // inn space: the road starts at x 3, z 52
+		float past = v_sw.z - 52.0 - (6.2 - 2.9 * exp(-lat * lat / 0.5));
+		float edge = s_noise(v_sw.xz * 0.9 + 4.0) * 0.5 + s_noise(v_sw.xz * 2.6) * 0.32 + s_noise(v_sw.xz * 8.0) * 0.18;
+		if (edge < (past + 2.4) / 2.4) discard;
+	}
+	bool cabin = abs(v_sw.x) < 4.3 && v_sw.z > -3.3 && v_sw.z < 5.1;
+	// the ground snow is cut out under the ring, out of the way of the dents, but only at the pixels the ring covers (its two
+	// cuts below), so by a bare road, a deck or the porch it stays. It used to sink there, and one corner of a big triangle
+	// going down took the rest below the asphalt: dark holes at the lane's end that came and went (Christian, 2026-12-21)
+	if (mode == 1 && snow_ring.w > 0.5 && !cabin && ring_d(v_w.xz) < snow_ring.z - 0.9 && ground_raw(v_w.xz).y > 0.75) discard;
 	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no ground snow here (bare, or not rasterised yet)
 	// not under the cabin (it showed through the floorboards) or the porch deck (z to 5.2): cut here, under them, so the
 	// yard round them has no seam; a hole in the ground map left a raised strip and a dark trench along the deck
-	if (mode == 2 && abs(v_sw.x) < 4.3 && v_sw.z > -3.3 && v_sw.z < 5.1) discard;
+	if (mode == 2 && cabin) discard;
 	// trails: pressed snow a little darker and bluer and smoother, the rim a touch brighter, the normal bent along the
 	// dent; two layers of noise shift the read so the edges look ragged, not like a stamp
 	float pressed = 0.0;
