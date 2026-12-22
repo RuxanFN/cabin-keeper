@@ -19,4 +19,5 @@ from PIL import Image
 ims=[Image.open('work/r_${k}_%d.png'%i) for i in range(4)]
 s=Image.new('RGB',(1600,500));[s.paste(im,(i*400,0)) for i,im in enumerate(ims)];s.save('work/strip_${k}.png')" || true
 cp "work/$k.glb" ../../assets/models/tripo/
+bash vram.sh
 echo "built assets/models/tripo/$k.glb; look at tools/tripo/work/strip_$k.png"

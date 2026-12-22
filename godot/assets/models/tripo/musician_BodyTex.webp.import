@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfros4xw4r008"
-path="res://.godot/imported/musician_BodyTex.webp-11278fcda8d697307ad12a42b324b6b6.ctex"
+path.bptc="res://.godot/imported/musician_BodyTex.webp-11278fcda8d697307ad12a42b324b6b6.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e0bc06dd787c36677c0cea844a6d502d"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/musician_BodyTex.webp"
-dest_files=["res://.godot/imported/musician_BodyTex.webp-11278fcda8d697307ad12a42b324b6b6.ctex"]
+dest_files=["res://.godot/imported/musician_BodyTex.webp-11278fcda8d697307ad12a42b324b6b6.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

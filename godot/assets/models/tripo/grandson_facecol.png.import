@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dy4j1lo4b2am8"
-path="res://.godot/imported/grandson_facecol.png-0960c4746dbca83d71cefa15b65e9f24.ctex"
+path.bptc="res://.godot/imported/grandson_facecol.png-0960c4746dbca83d71cefa15b65e9f24.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/tripo/grandson_facecol.png"
-dest_files=["res://.godot/imported/grandson_facecol.png-0960c4746dbca83d71cefa15b65e9f24.ctex"]
+dest_files=["res://.godot/imported/grandson_facecol.png-0960c4746dbca83d71cefa15b65e9f24.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

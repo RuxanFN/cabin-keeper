@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bt7hwe7mdop4u"
-path="res://.godot/imported/dell_BodyTex.webp-d07be3affbbd6c19882a7821cae3c407.ctex"
+path.bptc="res://.godot/imported/dell_BodyTex.webp-d07be3affbbd6c19882a7821cae3c407.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "faaf2c7759bdef701478c2a1ddb0a66a"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/dell_BodyTex.webp"
-dest_files=["res://.godot/imported/dell_BodyTex.webp-d07be3affbbd6c19882a7821cae3c407.ctex"]
+dest_files=["res://.godot/imported/dell_BodyTex.webp-d07be3affbbd6c19882a7821cae3c407.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

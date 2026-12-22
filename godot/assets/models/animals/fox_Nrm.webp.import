@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5f8bhwytqgy0"
-path="res://.godot/imported/fox_Nrm.webp-5f2dd1733529ecc5340ad8684a160344.ctex"
+path.s3tc="res://.godot/imported/fox_Nrm.webp-5f2dd1733529ecc5340ad8684a160344.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d959f31a24dc68d8cff9b7b05a55d617"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/animals/fox_Nrm.webp"
-dest_files=["res://.godot/imported/fox_Nrm.webp-5f2dd1733529ecc5340ad8684a160344.ctex"]
+dest_files=["res://.godot/imported/fox_Nrm.webp-5f2dd1733529ecc5340ad8684a160344.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

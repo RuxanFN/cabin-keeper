@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://beorc6m2tr0hj"
-path="res://.godot/imported/chef_BodyTex.webp-577d4547ca63e8a74b5fab138b2d1c83.ctex"
+path.bptc="res://.godot/imported/chef_BodyTex.webp-577d4547ca63e8a74b5fab138b2d1c83.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2fa01754a9e344be1ffe7e2fbee22a23"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/chef_BodyTex.webp"
-dest_files=["res://.godot/imported/chef_BodyTex.webp-577d4547ca63e8a74b5fab138b2d1c83.ctex"]
+dest_files=["res://.godot/imported/chef_BodyTex.webp-577d4547ca63e8a74b5fab138b2d1c83.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

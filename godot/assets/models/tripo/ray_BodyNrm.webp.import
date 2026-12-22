@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhasint6or8ci"
-path="res://.godot/imported/ray_BodyNrm.webp-0d1857485d5676f9024e138d24f85ed3.ctex"
+path.s3tc="res://.godot/imported/ray_BodyNrm.webp-0d1857485d5676f9024e138d24f85ed3.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "903fd0291876c052ec13427fcb4fe0c6"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/ray_BodyNrm.webp"
-dest_files=["res://.godot/imported/ray_BodyNrm.webp-0d1857485d5676f9024e138d24f85ed3.ctex"]
+dest_files=["res://.godot/imported/ray_BodyNrm.webp-0d1857485d5676f9024e138d24f85ed3.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

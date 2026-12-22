@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deydlmjbqxins"
-path="res://.godot/imported/hare_Tex.webp-919b4ed06e7da9a483f175973839a555.ctex"
+path.bptc="res://.godot/imported/hare_Tex.webp-919b4ed06e7da9a483f175973839a555.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b49afa8dfa9dc403fbe75fb7c5e6c321"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/animals/hare_Tex.webp"
-dest_files=["res://.godot/imported/hare_Tex.webp-919b4ed06e7da9a483f175973839a555.ctex"]
+dest_files=["res://.godot/imported/hare_Tex.webp-919b4ed06e7da9a483f175973839a555.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

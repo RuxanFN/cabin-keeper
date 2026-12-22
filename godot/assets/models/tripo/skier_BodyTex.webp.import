@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dloypik8ewlpu"
-path="res://.godot/imported/skier_BodyTex.webp-1ed3c4c8b83f6c08fb8b054c3706b6a7.ctex"
+path.bptc="res://.godot/imported/skier_BodyTex.webp-1ed3c4c8b83f6c08fb8b054c3706b6a7.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6105218fef09931d0c984fe2a5754534"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/skier_BodyTex.webp"
-dest_files=["res://.godot/imported/skier_BodyTex.webp-1ed3c4c8b83f6c08fb8b054c3706b6a7.ctex"]
+dest_files=["res://.godot/imported/skier_BodyTex.webp-1ed3c4c8b83f6c08fb8b054c3706b6a7.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mgyhjwixr4bd"
-path="res://.godot/imported/deer_Tex.webp-d54e664d3cde4edc1263b7052fa23b17.ctex"
+path.bptc="res://.godot/imported/deer_Tex.webp-d54e664d3cde4edc1263b7052fa23b17.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c20dfc342c848483442d39a1a31d2d74"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/animals/deer_Tex.webp"
-dest_files=["res://.godot/imported/deer_Tex.webp-d54e664d3cde4edc1263b7052fa23b17.ctex"]
+dest_files=["res://.godot/imported/deer_Tex.webp-d54e664d3cde4edc1263b7052fa23b17.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

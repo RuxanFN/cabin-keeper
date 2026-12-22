@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wtqeuqijhux7"
-path="res://.godot/imported/dog_Tex.webp-fd8b560b58bb48f16563073a6b7611f8.ctex"
+path.bptc="res://.godot/imported/dog_Tex.webp-fd8b560b58bb48f16563073a6b7611f8.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ddbe26f7cd1a51ef2d3106a25cbdf20c"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/animals/dog_Tex.webp"
-dest_files=["res://.godot/imported/dog_Tex.webp-fd8b560b58bb48f16563073a6b7611f8.ctex"]
+dest_files=["res://.godot/imported/dog_Tex.webp-fd8b560b58bb48f16563073a6b7611f8.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
