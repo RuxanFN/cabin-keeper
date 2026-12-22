@@ -188,7 +188,7 @@ def _(c):   # painted block
     def relief(u, z): r = np.floor(z / H_); a, b = np.abs((u / W_ + .5 * r) % 1 - .5) * W_, np.abs(z / H_ % 1 - .5) * H_; return .034 - .020 * (1 - ss(np.minimum(W_ / 2 - a, H_ / 2 - b), .004, .030))
     BAY.skin(c, relief, lambda u, z: mix(paint(len(u), BLOCK_), BLOCK2, .15 + .55 * hash2(np.floor(u / W_ + .5 * np.floor(z / H_)), np.floor(z / H_))), .38, lambda x, y: x * 0 + BZ - .5, BZ)
     BAY.skin(c, lambda u, z: .05 + 0 * u, lambda u, z: red(u, u * 0, z), -.22, lambda x, y: x * 0 + .43, .46)
-@piece('bay_top', 7, 5200, (BC, 0, 0, 0), vox=.0026, hide=lambda x, y, z, n: x > BW / 2 - .02)
+@piece('bay_top', 7, 5200, (BC, 0, 0, 0), vox=.0026, hide=lambda x, y, z, n: (x > BW / 2 - .02) | (x > BW / 2 - .25) & (y > .1) & (y < D - .1) & (z < BZ - .2))   # the garage's west wall is thin: the band came through it
 def _(c):
     c.P(lambda x, y, z: soft([np.abs(BAY.off(x, y) + .02) - .07, np.abs(z - BZB) - .49], .04), red, BAY.box(BZB - .55, BZB + .55, .14), .01)
     c.P(lambda x, y, z: soft([np.abs(BAY.off(x, y) + .07) - .11, np.abs(z - BZ - .33) - .04], .05), white, BAY.box(BZ + .2, BZ + .45, .16), .02)

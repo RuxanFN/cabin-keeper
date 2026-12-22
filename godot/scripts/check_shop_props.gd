@@ -4,7 +4,7 @@ class_name CheckShopProps
 ## ground, so nobody's path runs through it. The all-clay stores (CLAY) have every part too. The places people use (doors, counters, clerks) are CheckTownLife.run's.
 ## Returns "" or why it failed. A hull on the walkable ground means a stale bake: `-- --inn --bake-town-nav`.
 
-const CLAY := ["Diner", "Cafe", "Grocery"]
+const CLAY := ["Diner", "Cafe", "Grocery", "Bakery", "IceCream", "Hardware", "Records", "Post", "Gas"]
 const STORES := ["Grocery", "Hardware", "Records", "Post", "Diner", "Cafe", "Bakery", "IceCream", "Gas"]
 
 
@@ -37,10 +37,12 @@ static func run(town: Node3D) -> String:
 		var model := town.get_node(s + "/Model")
 		for part in ["Clay/NoCol%sOut", "Clay/ShopDoor/NoColDoor", "Inside/NoCol%sIn", "Inside/NoCol%sInGlow", "Inside/NoCol%sInGlass", "Inside/%sInside"]:
 			var path: String = part.replace("%s", s)
-			if model.get_node_or_null(path) == null:
+			if model.get_node_or_null(path) == null and path != "Inside/NoColPostInGlass":   # nothing of glass in there
 				return "shop props: the %s has lost its %s" % [s, path]
 		if model.find_child(s + "Outside", true, false) == null or model.get_node("Clay").find_children("NoCol*Glow", "MeshInstance3D").is_empty():
 			return "shop props: the %s has lost its lights or its walls' colliders" % s
+	if town.get_node_or_null("Gas/Model/Garage/NoColGarageIn") == null:
+		return "shop props: the gas station has lost its garage's inside"
 	if not bad.is_empty():
 		return "shop props: on the walkable ground (rebake: --inn --bake-town-nav): " + ", ".join(bad.keys())
 	if hulls < STORES.size():

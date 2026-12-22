@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/town_post.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/models/props_post.glb" id="3"]
 [ext_resource type="PackedScene" path="res://assets/models/clay_post.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_post_in.glb" id="5"]
 
 [node name="Shop" type="Node3D"]
 script = ExtResource("1")
@@ -14,6 +15,8 @@ counter = Vector3(0.4, 0, -3)
 [node name="Model" parent="." instance=ExtResource("2")]
 
 [node name="Clay" parent="Model" instance=ExtResource("4")]
+
+[node name="Inside" parent="Model" instance=ExtResource("5")]
 
 [node name="Props" parent="." instance=ExtResource("3")]
 
