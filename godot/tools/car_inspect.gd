@@ -27,6 +27,13 @@ const VIEWS := {
 	"hip": [Vector3(0.3, 1.0, 0.0), Vector3(-0.25, 0.7, 0.2), 60.0],
 	"hip2": [Vector3(0.05, 1.3, 0.75), Vector3(-0.2, 0.65, 0.1), 60.0],
 	"floor_back": [Vector3(0.0, 1.2, 0.6), Vector3(0.0, 0.42, 1.3), 75.0],
+	# underneath: `--lift` holds the car up off the ground, `--lift flex` with a wheel up, a wheel down and the steering over
+	"u_front": [Vector3(-0.9, -0.25, -2.6), Vector3(0.0, 0.35, -1.1), 55.0],
+	"u_mid": [Vector3(-0.3, -0.75, 0.6), Vector3(0.0, 0.35, 0.0), 75.0],
+	"u_rear": [Vector3(0.9, -0.3, 2.7), Vector3(0.0, 0.35, 1.2), 55.0],
+	"u_wheel": [Vector3(-2.0, 0.75, -1.9), Vector3(-0.75, 0.5, -1.15), 40.0],
+	"u_wheel_rear": [Vector3(-2.0, 0.75, 1.9), Vector3(-0.75, 0.5, 1.15), 40.0],
+	"u_side": [Vector3(-3.4, 0.5, 0.0), Vector3(0.0, 0.7, 0.0), 65.0],
 	# the cockpit extras (`--extras` puts them all in): the thermos, Biscuit, the dash trinket, the tape deck
 	"x_thermos": [Vector3(-0.2, 0.95, 0.45), Vector3(0.0, 0.66, 0.27), 50.0],
 	"x_cat": [Vector3(0.05, 1.3, 1.25), Vector3(0.36, 0.7, 0.3), 55.0],
@@ -67,6 +74,25 @@ func _ready() -> void:
 		return
 	if "--no-driver" in OS.get_cmdline_user_args():
 		car.cockpit.set_shown(false)
+	if "--lift" in xa:
+		car.set_physics_process(false)
+		car.freeze = true
+		car.global_position.y += 1.2
+		var lamp := OmniLight3D.new()   # a work lamp on the ground, or it is all black under there
+		lamp.position = Vector3(-0.6, -1.0, -0.4)
+		lamp.omni_range = 6.0
+		lamp.light_energy = 3.0
+		car.add_child(lamp)
+		var fill := lamp.duplicate() as OmniLight3D
+		fill.position = Vector3(-2.4, 0.2, -2.6)
+		car.add_child(fill)
+		if xa[(xa.find("--lift") + 1) % xa.size()] == "flex":
+			var hubs: Array[Transform3D] = []
+			for v in [Vector3(-0.83, 0.42, -1.2), Vector3(0.83, 0.27, -1.2), Vector3(-0.83, 0.25, 1.2), Vector3(0.83, 0.43, 1.2)]:
+				hubs.append(Transform3D(Basis(Vector3.UP, 0.6 if v.z < 0.0 else 0.0), v))
+			car.chassis.fit(hubs, 0.6, 0.0, 0.0)
+			for i in 4:
+				car._pivots[i].transform = hubs[i]
 	_cam = Camera3D.new()
 	_cam.near = 0.02
 	car.add_child(_cam)
