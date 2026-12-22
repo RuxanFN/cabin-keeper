@@ -158,5 +158,6 @@ windowed runs had about 4 ms more render CPU. It starts when `LoadingScreen._cle
 ### To do later: a stable 144 fps (6.9 ms a frame), put off by Kevin 2026-12-22
 Windowed 2560x1440 at the inn, High: 8.3-10 ms, worst frames 16-21 ms, GPU alone 7-8.6 ms. In order: the `uniform_set` errors above; GPU cost
 (4x MSAA, `snow.gdshader`, the sun's cascade blend); frame spikes; the town's people (new models). Fullscreen on the main monitor is not measured.
-Before merging the `px()` fix: `--inn --check` failed twice on "town meet: pip is ... off the timetable after the chat"; not yet known
-whether the code before the fix fails there too (that run hit its time limit first).
+The `px()` fix does not cause the check's "town meet: pip is ... off the timetable after the chat": a chat lasts a random 8 to 12 s
+(`town_meet.gd`), and after a long one Pip has not caught up when the test looks. Pinned to 11.9 s the code before the fix failed 2 of 2;
+pinned to 8.1 s the fixed code passed 2 of 2. The test still needs mending.
