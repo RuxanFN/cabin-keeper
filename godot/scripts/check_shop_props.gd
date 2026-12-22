@@ -4,8 +4,9 @@ class_name CheckShopProps
 ## ground, so nobody's path runs through it. The all-clay stores (CLAY) have every part too. The places people use (doors, counters, clerks) are CheckTownLife.run's.
 ## Returns "" or why it failed. A hull on the walkable ground means a stale bake: `-- --inn --bake-town-nav`.
 
-const CLAY := ["Diner", "Cafe", "Grocery", "Bakery", "IceCream", "Hardware", "Records", "Post", "Gas"]
 const STORES := ["Grocery", "Hardware", "Records", "Post", "Diner", "Cafe", "Bakery", "IceCream", "Gas"]
+const CLAY := STORES + ["Church", "TownHall", "Arcade"]
+const NO_GLASS := ["Post", "Church"]   ## nothing of glass in there
 
 
 static func run(town: Node3D) -> String:
@@ -22,6 +23,7 @@ static func run(town: Node3D) -> String:
 		var mat := ms[0].mesh.surface_get_material(0) as BaseMaterial3D
 		if mat == null or mat.albedo_texture == null or mat.normal_texture == null:
 			return "shop props: %s's have lost their colour or surface map" % s
+	for s in CLAY:
 		for body in town.get_node(s).find_children("Block_*", "StaticBody3D", true, false):   # the props' and what stands outside the clay shops
 			if String(body.name).begins_with("Block_door"):
 				continue
@@ -35,14 +37,18 @@ static func run(town: Node3D) -> String:
 						bad["%s's %s" % [s, body.name]] = true
 	for s in CLAY:   # all clay: build_<shop>.py's outside (Clay) and build_<shop>_inside.py's room (Inside), over the bare shell's colliders
 		var model := town.get_node(s + "/Model")
+		var n: String = s.trim_prefix("Town")
 		for part in ["Clay/NoCol%sOut", "Clay/ShopDoor/NoColDoor", "Inside/NoCol%sIn", "Inside/NoCol%sInGlow", "Inside/NoCol%sInGlass", "Inside/%sInside"]:
-			var path: String = part.replace("%s", s)
-			if model.get_node_or_null(path) == null and path != "Inside/NoColPostInGlass":   # nothing of glass in there
+			var path: String = part.replace("%s", n)
+			if model.get_node_or_null(path) == null and not (part.ends_with("Glass") and s in NO_GLASS):
 				return "shop props: the %s has lost its %s" % [s, path]
-		if model.find_child(s + "Outside", true, false) == null or model.get_node("Clay").find_children("NoCol*Glow", "MeshInstance3D").is_empty():
+		if model.find_child("*" + n + "Outside", true, false) == null or model.get_node("Clay").find_children("NoCol*Glow", "MeshInstance3D").is_empty():
 			return "shop props: the %s has lost its lights or its walls' colliders" % s
 	if town.get_node_or_null("Gas/Model/Garage/NoColGarageIn") == null:
 		return "shop props: the gas station has lost its garage's inside"
+	for bit in ["ClayBridge/NoColBridge", "ClayBridge/NoColBridgeGlow"]:
+		if town.get_node_or_null(bit) == null:
+			return "shop props: the covered bridge has lost its %s" % bit
 	if not bad.is_empty():
 		return "shop props: on the walkable ground (rebake: --inn --bake-town-nav): " + ", ".join(bad.keys())
 	if hulls < STORES.size():

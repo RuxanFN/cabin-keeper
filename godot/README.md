@@ -851,3 +851,12 @@ Design: `docs/superpowers/specs/2026-12-19-mechanic-garage-design.md`. Kevin, 20
 - **Shared parts:** `clay_front.py` (walls, awnings, windows, steps, the two cottages) and `clay_room.py` (`Room`: floor, wainscot, plaster, ceiling, casings, lamps, filled shelves).
 - **Textures** of these seven models are imported VRAM compressed (`compress/mode=2`, normals with `compress/normal_map=1`): a 4096 map is about 11 to 22 MB on the graphics card instead of 85. Do the same for a new clay model; Godot imports them uncompressed at first.
 - After changing one: build it, import, then `build_shop_props.py -- <shop>` (it stops on a clash), `--bake-colliders` and `--bake-town-nav`. `CheckShopProps` (`--inn --check`) looks for every part of all nine stores.
+
+## The church, town hall, arcade and covered bridge in clay (Christian, 2026-12-22)
+
+- Built the way the stores are (above), on the measurements they always had: `build_church.py`, `build_townhall.py`, `build_arcade.py` and `build_bridge.py` make the outsides, `build_<name>_inside.py` the rooms (`clay_<name>_in.glb`, `Inside` in the shop's scene).
+- **The bare shells:** `church.py`, `arcade.py` and `townhall_bld` in `town_map.py` now hold only colliders, window glass, ceilings (named `...Ceiling`, which tells the game you are indoors) and markers. `BellPivot`, the bell `church.gd` swings, comes from `clay_church.glb`. The arcade's screens and the claw that moves (`ArcScreen_*`, `ClawRig`) are still `arcade.py`'s; the cabinets' and plushies' places are lists there that `build_arcade_inside.py` imports, so the two can't drift apart.
+- **The bridge** (`clay_bridge.glb`) is `ClayBridge` at the root of `town.tscn`, not under `Ground`: `town.gd` paints every `NoCol*` mesh under `Ground` with the river's water. The deck, the walks, the walls' colliders and the `BridgeLight_*` markers stay in `town_ground.glb`.
+- **Big rooms:** a wall made in one piece comes out too coarse for its panelling, so the church and town hall set lengths of wall side by side (`beading`, `plastering` in `clay_room.py`). Keep a skin at least two voxels thick or it gets holes.
+- **New things:** church: a pipe organ, a font, an advent wreath, poinsettias, evergreen on the pews, coats and leaflets in the vestibule, a welcome table. Town hall: curtains, a model of the hall, a garland on the counter, umbrellas, lost and found. Arcade: a popcorn cart, stools, a trophy, bins, a door mat.
+- **Checks:** `check_shop_props.gd` (`-- --inn --check`) looks for every part of all four.

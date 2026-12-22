@@ -62,19 +62,30 @@ class Room:
             def _(c, col=col, dark=dark, f=f): c.P(lambda x, y, z: rbox(x, y, z, (0, 0, 0), (w / 2 - .004, h / 2 - .004, .014), .009) + .0014 * noise(x + f, y, z, 12), lambda x, y, z: mix(paint(len(x), col), dark, .5 * ss(noise(x + f, y - f, z, 9), -.2, 1)), (-w / 2, w / 2, -h / 2, h / 2, -.017, .017))
             s.shop.piece('tile_' + k, 2.4, 40, *pl, hide=lambda x, y, z, n: n[:, 2] < .1)(_)
         s.under()
-    def planks(s, hues, dark, rows=None):
-        rows = rows or round(2 * s.IX / .20); w, L = 2 * s.IX / rows, (s.Y1 - s.Y0) / 4; rng = np.random.default_rng(6); P = {(k, i): [] for k in 'fh' for i in range(3)}
+    def planks(s, hues, dark, rows=None, n=4, pre=''):   # n whole boards end to end
+        rows = rows or round(2 * s.IX / .20); w, L = 2 * s.IX / rows, (s.Y1 - s.Y0) / n; rng = np.random.default_rng(6); P = {(k, i): [] for k in 'fh' for i in range(3)}
         for r in range(rows):
             y = s.Y0
-            for k in ('ffff', 'hfffh', 'fhffh')[r % 3]: l = L if k == 'f' else L / 2; P[k, int(rng.integers(3))].append((-s.IX + (r + .5) * w, y + l / 2, s.FL - .012, 180 * int(rng.integers(2)))); y += l
+            for k in ('f' * n, 'h' + 'f' * (n - 1) + 'h', 'fh' + 'f' * (n - 2) + 'h')[r % 3]: l = L if k == 'f' else L / 2; P[k, int(rng.integers(3))].append((-s.IX + (r + .5) * w, y + l / 2, s.FL - .012, 180 * int(rng.integers(2)))); y += l
         for (k, i), pl in P.items():
             def _(c, l=L if k == 'f' else L / 2, h=hues[i], e=i * 3.7): g = grain(h, dark, 1, 60, .35); c.P(lambda x, y, z: rbox(x, y, z, (0, 0, 0), (w / 2 - .003, l / 2 - .003, .014), .010) + .0014 * noise(x + e, y, z, 13), lambda x, y, z: g(x + e, y + e, z), (-w / 2, w / 2, -l / 2, l / 2, -.017, .017))
-            if pl: s.shop.piece('plank_%s%d' % (k, i), 2.6, 60, *pl, hide=lambda x, y, z, n: n[:, 2] < .1)(_)
-        s.under()
-    def under(s):   # what shows between the tiles or planks
-        @s.shop.piece('under', s.S * 1.1, 40, (0, 0, 0, 0), vox=.0026, hide=lambda x, y, z, n: n[:, 2] < .5)
+            if pl: s.shop.piece('%splank_%s%d' % (pre, k, i), 2.6, 60, *pl, hide=lambda x, y, z, n: n[:, 2] < .1)(_)
+        s.under(pre)
+    def under(s, pre=''):   # what shows between the tiles or planks
+        @s.shop.piece(pre + 'under', s.S * 1.1, 40, (0, 0, 0, 0), vox=.0026, hide=lambda x, y, z, n: n[:, 2] < .5)
         def _(c): c.box((0, (s.Y0 + s.Y1) / 2, s.FL - .072), (2 * s.IX + .06, s.Y1 - s.Y0 + .06, .053), 0x4A3A30, .01)
     def floor(s): return (0, (s.Y0 + s.Y1) / 2, s.FL - .03, 2 * s.IX, s.Y1 - s.Y0, .03)                      # for solids()
+
+# ---------------------------------------------------------------- big rooms (the church, the town hall): walls in lengths, set side by side
+def ptd(u, z, a, h):   # < 0 inside a pointed opening: half width a, z up from its spring, h its point's rise
+    c = (h * h - a * a) / (2 * a); return np.where(z > 0, np.hypot(np.abs(u) + c, np.maximum(z, 0)) - a - c, np.abs(u) - a)
+def beading(c, L, z0, h, a, b, w=.16, cut=None):   # L metres of fat beadboard on a wall at y 0, its cap rail and skirting
+    n = max(1, round(L / w)); w = L / n; j = lambda x: w / 2 - np.abs(((x + L / 2) / w) % 1 - .5) * w; no = lambda x, z: cut(x, z) if cut else -9
+    c.P(lambda x, y, z: np.maximum(np.maximum(np.maximum(np.maximum(-y - .032 + .016 * (1 - ss(j(x), .002, .014)), y - .07), np.abs(x) - L / 2), np.maximum(z0 - z, z - z0 - h)), no(x, z)), lambda x, y, z: mix(mix(mix(paint(len(x), a), b, .35 * hash2(np.floor((x + L / 2) / w), 3)), b, .30 * ss(noise(x * 8, y, z * .7, 5), 0, 1)), b, .8 * (1 - ss(j(x), .002, .012))), (-L / 2, L / 2, -.04, .08, z0, z0 + h), .004)
+    for z, t, o in ((z0 + h - .03, .035, .075), (z0 + .08, .08, .055)): c.P(lambda x, y, zz, z=z, t=t, o=o: np.maximum(np.maximum(soft([np.abs(y) - o + .015, np.abs(zz - z) - t + .015], .015), np.abs(x) - L / 2), no(x, zz)), wood(a, b, 5, .5), (-L / 2, L / 2, -o - .01, .02, z - t - .01, z + t + .01), .006)
+def plastering(c, L, z0, z1, a, b, cut=None, seam=True):   # L metres of lumpy plaster; the lumps die away at its ends so lengths meet
+    e = lambda x: ss(L / 2 - np.abs(x), 0, .35) if seam else 1
+    c.P(lambda x, y, z: np.maximum(np.maximum(np.maximum(np.maximum(-y - .017 - .005 * noise(x, y * 0, z, 3) * e(x), y - .07), np.abs(x) - L / 2), np.maximum(z0 - z, z - z1)), cut(x, z) if cut else -9), lambda x, y, z: mix(paint(len(x), a), b, .45 * ss(noise(x, y * 0, z, 2.4), -.1, 1) * e(x)), (-L / 2, L / 2, -.035, .08, z0, z1), .004)
 
 # ---------------------------------------------------------------- furniture and fittings
 def panels(c, x0, x1, n, y, z0, h, a, b, face=-1, t=.05):   # raised panels in a row on a counter's face
