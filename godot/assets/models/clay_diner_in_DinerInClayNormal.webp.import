@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ct8anqljd4mm"
-path="res://.godot/imported/clay_diner_in_DinerInClayNormal.webp-ce98f36c47ace19ad0b0363b4f739ebe.ctex"
+path.s3tc="res://.godot/imported/clay_diner_in_DinerInClayNormal.webp-ce98f36c47ace19ad0b0363b4f739ebe.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4c31a19ed8f9ad2f976860d8746803bc"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_diner_in_DinerInClayNormal.webp"
-dest_files=["res://.godot/imported/clay_diner_in_DinerInClayNormal.webp-ce98f36c47ace19ad0b0363b4f739ebe.ctex"]
+dest_files=["res://.godot/imported/clay_diner_in_DinerInClayNormal.webp-ce98f36c47ace19ad0b0363b4f739ebe.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -551,6 +551,10 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if gas != "":
 				_fail(gas)
 				return
+			var cs := CheckStreets.run(town)   # the roads, kerbs and sidewalks: no holes, no steps
+			if cs != "":
+				_fail(cs)
+				return
 			var sp := CheckShopProps.run(town)   # the stores' clay props: there, one draw each, off the walkable ground
 			if sp != "":
 				_fail(sp)

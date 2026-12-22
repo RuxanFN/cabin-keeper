@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://duhpuon1ih0w3"
-path.s3tc="res://.godot/imported/clay_icecream_IceCreamOutClay.webp-57c7307468a0dd36f5706a59a628b7bc.s3tc.ctex"
+path.bptc="res://.godot/imported/clay_icecream_IceCreamOutClay.webp-57c7307468a0dd36f5706a59a628b7bc.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -15,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_icecream_IceCreamOutClay.webp"
-dest_files=["res://.godot/imported/clay_icecream_IceCreamOutClay.webp-57c7307468a0dd36f5706a59a628b7bc.s3tc.ctex"]
+dest_files=["res://.godot/imported/clay_icecream_IceCreamOutClay.webp-57c7307468a0dd36f5706a59a628b7bc.bptc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

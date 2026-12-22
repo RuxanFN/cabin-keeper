@@ -7,9 +7,8 @@ Town pieces for the Godot 2.0 spike (godot/): a street, a car that parks, a stre
 town_shop.glb), so each Godot scene instances only its own model. Godot imports the .glb directly (no glb_to_json step). Metres, Blender Z up; the glTF export turns
 +Z into Godot's up and -Y into Godot's +Z.
 
-  Town_street  40 m of plowed winter street along X: crowned asphalt with its own texture set (albedo, roughness, normal),
-               gutters, bevelled kerbs, manholes and drains, wet ruts, faded lane paint, parking bays on the -Y side (Godot +Z,
-               the building side), sidewalks (top at .15), snow in the gutters, plowed banks and the snowy ground beyond.
+  Town_street  40 m of plowed winter street along X, in clay (streets.py): the lumpy crowned road, soft kerb stones and
+               pavers (top at .15; town_map.py lays all three), manholes, drains, lane paint and the snowy ground beyond.
   Town_car     a little station wagon, front toward Blender +Y (Godot -Z, Godot's forward). "WheelFL/FR/BL/BR" are
                pivots at each axle so the game can spin them; "DriverOut" marks where the driver steps out (right side, by the curb).
   Town_lamp    a street lamp; "LampLight" marks the bulb.
@@ -92,145 +91,23 @@ def wheel(name, at, r, w, m, verts=12):
 SNOW, SNOWD = mat('Snow', 0xEEF2F8, .9), mat('SnowDirty', 0xC9CCD2, .95)
 
 # ---------------------------------------------------------------- the street
-# A plowed winter street. The asphalt has a texture set made here (asphalt_tex: albedo, roughness and normal, a square
-# tile, ASPH_TILE m each way, mapped in world space like town_map.py's road network, so every road matches): aggregate grain, darker fresh patches, tar-sealed cracks. The mesh is crowned (5 cm at the
-# centre), with a gutter channel at each kerb. The tile has no lanes or edges of its own (they
-# showed as a repeating watermark), and reads mid-grey, not black. On top: wet ruts that catch the lamps, faded and chipped lane paint, snow in the
-# gutters and against the kerbs, bevelled stone kerbs, two manhole covers and four storm drains, all modelled (no decals).
+# A plowed winter street in clay. The road, kerbs and sidewalk of the street and of every other road in town are one shape,
+# laid by town_map.py with the pieces in streets.py; it hands this model (Town_street) the part along the street. Here:
+# the street's measurements, its centre dashes, the snowy ground behind the walks, manhole covers and storm drains.
 # Its west end meets the mountain road (build_road.py), whose last 40 m wear from packed snow to slush over this asphalt.
 import numpy as np
 x = 0
 st = item('Town_street', x)
-DASH, CURB = mat('LaneDash', 0xC9B470, .75), mat('Curb', 0x8B8A88, .85)
+DASH = mat('LaneDash', 0xC9B470, .75)
 IRON = mat('Iron', 0x4E5056, .45)
-L = 40.0
-TEX = 2048
-ASPH_TILE = 8.0   # metres a repeat of the asphalt texture, both ways: the street and every town road map it in world space
-def asphalt_tex(n=TEX, seed=3):
-    # Christian: the roads should read as one network. So the tile has no direction (no lanes or frosty edges, which
-    # crossed at odd angles where roads met) and repeats every ASPH_TILE m both ways; the street and the town's roads
-    # all take their UVs from world x and y, so the texture runs on across every join. Aggregate grain, a few pale and
-    # dark stones, soft blotches, tar-sealed cracks, and wet patches (dark and glossy, for the lamps to shine in).
-    nv = n
-    rng = np.random.default_rng(seed)
-    fy = np.fft.fftfreq(nv)[:, None] * nv; fx = np.fft.fftfreq(n)[None, :] * n; k = np.sqrt(fx * fx + fy * fy)
-    def fnoise(scale):   # periodic (tileable) noise, features about n / scale px, -1..1
-        f = np.fft.ifft2(np.fft.fft2(rng.standard_normal((nv, n))) * np.exp(-(k / scale) ** 2)).real
-        return f / (np.abs(f).max() + 1e-9)
-    grain = fnoise(900) * .6 + fnoise(1400) * .4           # aggregate: a few px
-    stones = fnoise(500)
-    macro = fnoise(3) * .05 + fnoise(7) * .03               # big soft variation, so the repeat does not show
-    wetn = fnoise(4) * .8 + fnoise(12) * .35 + fnoise(40) * .1
-    wet = np.clip((wetn - .3) * 2.5, 0, 1) ** 1.5           # a few puddled patches with soft, broken edges
-    alb = .5 + grain * .06                                  # sRGB: frosted winter asphalt reads mid-grey
-    alb = np.where(stones > .45, .63 + stones * .08, alb)   # pale stones
-    alb = np.where(stones < -.5, .36, alb)                  # dark stones
-    alb = alb * (1 + macro) * (1 - .06 * wet)   # wet shows mostly as gloss: darkened, the patches read as camouflage
-    rough = .86 + grain * .04 - .44 * wet
-    height = (grain * .35 + np.clip(stones, .3, 1) * .6) * (1 - .6 * wet)   # water fills the texture
-    tar = np.zeros((nv, n))
-    yy, xx = np.mgrid[-4:5, -4:5]; dist = np.sqrt(yy * yy + xx * xx)
-    for c in range(7):   # tar-sealed cracks: a few wandering lines, thickest in the middle and tapering to nothing
-        p = rng.uniform(0, (nv, n), 2); a = rng.uniform(0, math.tau); steps = int(rng.uniform(150, 520)); wid = rng.uniform(1.6, 3.2)
-        for step in range(steps):
-            a += rng.normal(0, .05); p += (math.cos(a) * 2.0, math.sin(a) * 2.0)
-            r = wid * math.sin(math.pi * step / steps) ** .6 * (.75 + .25 * math.sin(step * .07))
-            ix = (np.arange(-4, 5) + int(p[0])) % nv; iy = (np.arange(-4, 5) + int(p[1])) % n
-            tar[np.ix_(ix, iy)] = np.maximum(tar[np.ix_(ix, iy)], np.clip(r + .5 - dist, 0, 1))   # anti-aliased disc
-    alb = alb + (.38 - alb) * tar; rough = rough + (.45 - rough) * tar; height = height + tar * .12   # dark grey tar, not black
-    gx = np.roll(height, -1, 0) - np.roll(height, 1, 0); gy = np.roll(height, -1, 1) - np.roll(height, 1, 1)
-    nrm = np.stack([-gx * 1.6, -gy * 1.6, np.ones_like(gx)], -1); nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
-    def image(name, rgb, data):
-        im = bpy.data.images.new(name, n, nv, alpha=False, is_data=data)   # Blender rows run bottom up: row 0 is v 0 (-Y)
-        if data: im.colorspace_settings.name = 'Non-Color'   # before the pixels, or the exporter reads the data maps back as black
-        px = np.ones((nv, n, 4), np.float32); px[..., :3] = rgb
-        im.pixels.foreach_set(px.ravel()); im.update()
-        im.file_format = 'WEBP'; im.pack(); return im
-    srgb = np.clip(alb, 0, 1)[..., None].repeat(3, -1) * np.array([.98, 1.0, 1.04])
-    return (image('AsphaltAlbedo', srgb, False), image('AsphaltRough', np.clip(rough, 0, 1)[..., None].repeat(3, -1), True),
-            image('AsphaltNormal', nrm * .5 + .5, True))
-def asphalt_mat():
-    alb, rough, nrm = asphalt_tex()
-    m = bpy.data.materials.new('Asphalt'); m.use_nodes = True
-    nt = m.node_tree; bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-    ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = alb
-    tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = rough
-    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = nrm
-    sep = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap')
-    nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color'])
-    nt.links.new(tr.outputs['Color'], sep.inputs['Color']); nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
-    nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
-    return m
-ASPH = asphalt_mat()
-def sidewalk_tex(n=1024, seed=9):
-    """Concrete sidewalk slabs, 2.4 m square (u along the walk, v across it from the kerb out): 1.2 m slabs with saw-cut
-    joints, broom lines, a little aggregate and staining, and the wet: damp patches (darker, glossier, more of them by the
-    kerb where the road splashes), shallow puddles that are almost mirrors, water in the joints, and frost on the far edge."""
-    rng = np.random.default_rng(seed)
-    f_ = np.fft.fftfreq(n) * n; k = np.sqrt(f_[:, None] ** 2 + f_[None, :] ** 2)
-    def fnoise(scale):   # tileable noise, features about n / scale px, -1..1
-        q = np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * np.exp(-(k / scale) ** 2)).real
-        return q / (np.abs(q).max() + 1e-9)
-    c = (np.arange(n) + .5) / n * 2.4
-    U, V = c[None, :], c[:, None]                       # rows are v (across), columns u (along)
-    ja = np.minimum(U % 1.2, 1.2 - U % 1.2); jc = np.abs(V - 1.2)
-    joint = np.exp(-(np.minimum(ja, jc) / .007) ** 2)   # saw cuts, about 1.5 cm
-    edge = np.exp(-(np.minimum(V, 2.4 - V) / .012) ** 2) * .6   # the arrises along both long edges
-    sid = (np.floor(U / 1.2) * 3 + np.floor(V / 1.2)).astype(int); tint = np.array([1.0, .96, 1.03, .98, 1.02, .97])[sid % 6]
-    grain = fnoise(420) * .6 + fnoise(260) * .4
-    broom = np.repeat((np.sin(c * 2600.0 + fnoise(60)[0] * 3) * .5 + fnoise(500)[0] * .5)[None, :], n, 0)   # lines across the walk
-    stain = fnoise(3) * .5 + fnoise(9) * .3
-    damp = np.clip((fnoise(2) + fnoise(6) * .45) * 1.4 + .3 - .45 * V / 2.4, 0, 1)
-    puddle = np.clip((fnoise(4) + fnoise(14) * .35 - .42) * 7, 0, 1) * np.clip(damp * 2 - .4, 0, 1)
-    frost = np.clip((V - 2.0) / .35, 0, 1) * np.clip(.55 + fnoise(10) * .7, 0, 1) * (1 - damp)
-    alb = (.6 + grain * .035 + broom * .012 + stain * .03) * tint
-    alb = alb * (1 - .3 * damp) * (1 - .18 * puddle) * (1 - .45 * joint) * (1 - .15 * edge)
-    alb = alb + frost * (.86 - alb) * .7
-    rough = np.clip(.9 + grain * .03 - .5 * damp - .34 * puddle - .2 * joint * damp + .05 * frost, .05, 1)
-    height = (grain * .25 + broom * .2) * (1 - puddle) - joint * 1.2 - edge * .5
-    gx = np.roll(height, -1, 0) - np.roll(height, 1, 0); gy = np.roll(height, -1, 1) - np.roll(height, 1, 1)
-    nrm = np.stack([-gy * 1.4, -gx * 1.4, np.ones_like(gx)], -1); nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
-    def image(name, rgb, data):
-        im = bpy.data.images.new(name, n, n, alpha=False, is_data=data)
-        if data: im.colorspace_settings.name = 'Non-Color'
-        px = np.ones((n, n, 4), np.float32); px[..., :3] = rgb
-        im.pixels.foreach_set(px.ravel()); im.update(); im.file_format = 'WEBP'; im.pack(); return im
-    srgb = np.clip(alb, 0, 1)[..., None] * np.array([1.0, .99, .97])
-    return (image('SidewalkAlbedo', srgb, False), image('SidewalkRough', np.clip(rough, 0, 1)[..., None].repeat(3, -1), True),
-            image('SidewalkNormal', nrm * .5 + .5, True))
-def sidewalk_mat():
-    alb, rough, nrm = sidewalk_tex()
-    m = bpy.data.materials.new('Sidewalk'); m.use_nodes = True
-    nt = m.node_tree; bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
-    ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = alb
-    tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = rough
-    tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = nrm
-    sep = nt.nodes.new('ShaderNodeSeparateColor'); nm = nt.nodes.new('ShaderNodeNormalMap')
-    nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color'])
-    nt.links.new(tr.outputs['Color'], sep.inputs['Color']); nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
-    nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
-    return m
-WALK = sidewalk_mat()
-def walk_slab(name, x0, x1, y0, y1, z1, m, parent):
-    """A sidewalk block with UVs for the slab texture: u along x, v across from the kerb (|y| = 3.4) out."""
-    v = [(x, y, z) for z in (-.02, z1) for (x, y) in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
-    f = [(4, 5, 6, 7), (0, 3, 2, 1), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-    o = poly(name, v, f, m); me_ = o.data
-    for p_ in me_.polygons:   # outward: the middle of the block is inside
-        cen = sum((me_.vertices[i].co for i in p_.vertices), Vector()) / len(p_.vertices); mid = Vector(((x0 + x1) / 2, (y0 + y1) / 2, z1 / 2))
-        if p_.normal.dot(cen - mid) < 0: p_.flip()
-    uvl = me_.uv_layers.new(name='UVMap')
-    for li, lp in enumerate(me_.loops):
-        co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 2.4, (abs(co.y) - 3.4) / 2.4)
-    return put(o, parent)
+L = 40.0; HALF_L = L / 2   # HALF_L for the functions below: L is reused further down
+exec(compile(open(os.path.join(HERE, 'streets.py'), encoding='utf8').read(), os.path.join(HERE, 'streets.py'), 'exec'))
 DRAINS = ((-12.0, -1), (4.0, -1), (-2.0, 1), (14.0, 1))
-def walk_strip(name, x, a_, b_, s, z1, m, parent, in_=.2, far=None):
-    """The sidewalk along street x a_..b_ on side s: 2.4 m wide from the kerb's back (ke + .2), following the kerb in where
-    the parking lane ends. UVs for the slab texture: u along x, v across from the kerb out. in_/far: a strip from ke + in_ out
-    to |y| = far instead (the snow ground beyond the walk)."""
-    xs = list(np.arange(a_, b_, .5)) + [b_]; v, f, uvs = [], [], []
+def ground_strip(name, x, a_, b_, s, z1, m, parent, in_, far):
+    """The snowy ground along street x a_..b_ on side s, from ke + in_ (under the sidewalk's back edge) out to |y| = far."""
+    xs = list(np.arange(a_, b_, .5)) + [b_]; v, f = [], []
     for px in xs:
-        y0, y1 = ke(px) + in_, (far if far else ke(px) + 2.6)
+        y0, y1 = ke(px, s) + (in_ if s < 0 else .15 + (in_ - .15) * walk_end(px)), far
         v += [(x + px, s * y0, z1), (x + px, s * y1, z1), (x + px, s * y1, -.02), (x + px, s * y0, -.02)]
     for i in range(len(xs) - 1):
         a = 4 * i
@@ -241,11 +118,8 @@ def walk_strip(name, x, a_, b_, s, z1, m, parent, in_=.2, far=None):
     for p_ in me_.polygons:   # outward, whatever the winding came out as (end caps: away from the strip's middle)
         cen = sum((me_.vertices[i].co for i in p_.vertices), Vector()) / len(p_.vertices)
         mx = x + (a_ + b_) / 2 if abs(p_.normal.x) > .9 else cen.x
-        k_ = ke(cen.x - x); out = cen - Vector((mx, s * (k_ + in_ + (far if far else k_ + 2.6)) / 2, z1 / 2))   # from the strip's middle
+        out = cen - Vector((mx, s * (ke(cen.x - x, s) + in_ + far) / 2, z1 / 2))   # from the strip's middle
         if p_.normal.dot(out) < 0: p_.flip()
-    uvl = me_.uv_layers.new(name='UVMap')
-    for li, lp in enumerate(me_.loops):
-        co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 2.4, (abs(co.y) - ke(co.x - x) - .2) / 2.4)
     return put(o, parent)
 # Maplewood Falls (town_map.py): Maple Lane leaves the street's +Y side (Godot -Z) here, so that side's kerb, sidewalk,
 # ground, banks and gutter snow stop at this gap (street x, the lane's asphalt and kerbs).
@@ -257,117 +131,53 @@ GROUND_GAP = (-2.4, 10.0)   # the snow boxes beyond the sidewalk leave room for 
 GAS_AT = (-33.5, 17.2)
 GAS_GAP = (-39.0, -24.4)
 def in_gap(px, m=0.0): return any(a - m < px < b + m for a, b in GAPS)
-def near_drain(px, s, r=.55): return any(sd == s and abs(px - dx) < r for dx, sd in DRAINS)
 PK, PK_TAPER = 5.2, 4.0   # a parking lane each side (Christian: widen the street for the angled bays, don't paint them into the lanes; 3.4 left cars poking into the lane)
-def ke(px):   # |y| of the kerb face at street x: the lanes' 3.2 plus the parking lane, narrowing to 3.2 over the last PK_TAPER m of each end
-    e = float(np.clip(min(px + L / 2, L / 2 - px) / PK_TAPER, 0, 1)); return 3.2 + PK * e * e * (3 - 2 * e)
-def crown(px, py):   # the road's top at street (x, Blender y): 5 cm crown over the lanes, the parking lane flat, a gutter channel at each kerb
-    e = float(np.clip((px + L / 2) / 5.0, 0, 1)); e = e * e * (3 - 2 * e)
-    ay = abs(py); g = ke(px) - .3
-    z = .05 * max(0.0, 1 - (ay / 2.9) ** 2)
-    if ay > g: z = -.035 * min(1.0, (ay - g) / .15)
-    elif ay > 2.9: z = 0.0
-    return z * e
-def vnz(a, b): return math.sin(a * 1.7 + b * .9) * .5 + math.sin(a * .37 - b * 1.3) * .5
-YIN = [-2.7, -2.35, -2.0, -1.6, -1.2, -.85, -.5, 0, .5, .85, 1.2, 1.6, 2.0, 2.35, 2.7]
-def ys_at(px):   # the cross-section at street x: the lanes, then the parking lane and gutter out to the kerb each side
-    k = ke(px); g = k - .3; tail = [2.9 + (g - 2.9) / 3, 2.9 + (g - 2.9) * 2 / 3, g, k - .15, k]
-    return [-t for t in reversed(tail)] + [-2.9] + YIN + [2.9] + tail
-YS = ys_at(0.0)
-DW = .31   # a drain's hole in the road: x +-DW round its centre, from the gutter (|y| ke - .3) to the kerb
-def dy0(px): return ke(px) - .3
-XS = np.array(sorted(set(np.arange(-L / 2, L / 2 + .01, 1.0)) | {d + e for d, _ in DRAINS for e in (-DW, DW)}))
-rv, rf = [], []
-for px in XS:
-    for py in ys_at(px): rv.append((x + px, py, crown(px, py)))
-NY = len(YS)
-for i in range(len(XS) - 1):
-    ya, yb = ys_at(XS[i]), ys_at(XS[i + 1])
-    for j in range(NY - 1):
-        if ya[j + 1] - ya[j] < 1e-4 and yb[j + 1] - yb[j] < 1e-4: continue   # the parking lane gone at the ends: no sliver faces
-        xm, ym = (XS[i] + XS[i + 1]) / 2, (ya[j] + ya[j + 1] + yb[j] + yb[j + 1]) / 4
-        if any(abs(xm - d) < DW and sd * ym > dy0(d) for d, sd in DRAINS): continue   # the drain's grate sits in this hole
-        a = i * NY + j; rf.append((a, a + NY, a + NY + 1, a + 1))
-road = poly('Road', rv, rf, ASPH)
-me = road.data
-uv = me.uv_layers.new(name='UVMap')
-for li, lp in enumerate(me.loops):   # world space, as the town's roads (asphalt_tex)
-    v = me.vertices[lp.vertex_index].co
-    uv.data[li].uv = (v.x / ASPH_TILE, v.y / ASPH_TILE)
-for p_ in me.polygons: p_.use_smooth = False
-put(road, st)
-# lane paint: faded, chipped dashes on the crown, two of them under snow
-pv, pf = [], []
-def flat_quad(v, f, x0, x1, y0, y1, dz):
-    n = len(v); v += [(x0, y0, crown(x0 - x, y0) + dz), (x1, y0, crown(x1 - x, y0) + dz), (x1, y1, crown(x1 - x, y1) + dz), (x0, y1, crown(x0 - x, y1) + dz)]
-    f.append((n, n + 1, n + 2, n + 3))
+WEST_S = 6.0   # the mountain road's right edge where it reaches the street (build_road.py wR): the south kerb meets it there
+def walk_end(px): e = np.clip((np.asarray(px, float) + HALF_L) / 3.0, 0, 1); return e * e * (3 - 2 * e)   # the +Y walk narrows away to its kerb where the street meets the mountain road
+def ke(px, s=1):   # |y| of the kerb face at street x on side s (Blender y): the lanes' 3.2 plus the parking lane, narrowing away over the last PK_TAPER m of each end
+    e = float(np.clip(min(px + HALF_L, HALF_L - px) / PK_TAPER, 0, 1)); k = WEST_S if s < 0 and px < 0 else 3.2
+    return k + (3.2 + PK - k) * e * e * (3 - 2 * e)
+def lane_crown(px, py):   # the street's 5 cm crown over its lanes, flat over the parking lanes, levelling off to the mountain road's end
+    e = np.clip((np.asarray(px, float) + HALF_L) / 5.0, 0, 1); return .05 * np.maximum(0.0, 1 - (np.asarray(py, float) / 2.9) ** 2) * e * e * (3 - 2 * e)
+def crown(px, py): return float(lane_crown(px, py) + gutter(ke(px, 1 if py > 0 else -1) - abs(py)))   # the road's top at street (x, Blender y)
+DM = Clay()
+for k in range(14):   # clean, even centre dashes (Christian: no chipped or missing ones)
+    x0 = -L / 2 + 1.5 + k * 2.9 - .7; paint_strip(DM, [(q, 0.0) for q in np.linspace(x0, x0 + 1.4, 5)], [(0.0, 1.0)] * 5, .06)
+DM.out('Dash', DASH, st, lambda px, pz: lane_crown(px, pz))
 import random as _r
 rr = _r.Random(9)
-for k in range(14):   # clean, even centre dashes (Christian: no chipped or missing ones)
-    x0 = x - L / 2 + 1.5 + k * 2.9 - .7; flat_quad(pv, pf, x0, x0 + 1.4, -.06, .06, .003)
-put(poly('Dash', pv, pf, DASH), st)
-# bevelled stone kerbs, a block a metre long, joined into one mesh a side
 def joined(parts, name):
     bpy.ops.object.select_all(action='DESELECT')
     for o in parts: o.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join()
     o = bpy.context.active_object; o.name = name; return o
 for s in (-1, 1):
-    kv, kf = [], []
-    for k in range(int(L)):   # bevelled stone kerb blocks (a chamfer on the street-side top edge), small joints between them
-        x0, x1 = x - L / 2 + k + .008, x - L / 2 + k + .992; dz = rr.uniform(-.004, .004)
-        if s > 0:   # cut back at the side roads: the block's end face is the kerb's end
-            for a_, b_ in GAPS:
-                if x1 - x > a_ and x0 - x < b_:
-                    if x0 - x >= a_ and x1 - x <= b_: x1 = x0
-                    elif x0 - x < a_: x1 = x + a_
-                    else: x0 = x + b_
-            if x1 - x0 < .05: continue
-        prof = [(0, -.04), (0, .135), (.035, .17), (.2, .17), (.2, -.04)]   # out from the kerb face (ke)
-        n = len(kv)
-        for xx in (x0, x1):
-            kv += [(xx, s * (ke(xx - x) + py), pz + dz) for py, pz in prof]
-        m_ = len(prof)
-        for q in range(m_ - 1):
-            f_ = (n + q, n + q + 1, n + m_ + q + 1, n + m_ + q); kf.append(f_ if s > 0 else f_[::-1])
-        e0, e1 = tuple(range(n, n + m_)), tuple(range(n + m_, n + 2 * m_))
-        kf += [e0[::-1] if s > 0 else e0, e1 if s > 0 else e1[::-1]]
-    put(poly('Curb', kv, kf, CURB), st)
-    spans = [(-L / 2, L / 2)] if s < 0 else [(-L / 2, GAPS[0][0]), (GAPS[0][1], L / 2)]
-    for a_, b_ in spans:
-        walk_strip('Sidewalk', x, a_, b_, s, .15, WALK, st)
+    for k in range(int(L)): rr.uniform(-.004, .004)   # the draws the old kerb blocks made, so the shelves' stock below stays the same
     for a_, b_ in ([(-L / 2, L / 2)] if s < 0 else [(-L / 2, GROUND_GAP[0]), (GROUND_GAP[1], L / 2)]):
-        walk_strip('Ground', x, a_, b_, s, .12, SNOW, st, in_=2.5, far=15.8 + PK)   # behind the kerb all along: a flat box from 5.8 lay in the parking lane
+        ground_strip('Ground', x, a_, b_, s, .12, SNOW, st, 2.5, 15.8 + PK)   # behind the kerb all along: a flat box from 5.8 lay in the parking lane
     # no snow in the gutters or along the kerbs (Christian): the parking stalls run along both kerbs and the heaps blocked the car
     for c in np.arange(-L / 2, L / 2 + .01, .5): rr.random()   # the draws the gutter snow made, so the shelves' stock below stays the same
     if s > 0: put(blob('WalkDrift', [{'co': (x - L / 2 + 1 + k * 2.6, s * (ke(-L / 2 + 1 + k * 2.6) + 2.65), .15), 'r': .22 + .06 * ((k * 5) % 3), 'size': (2.6, 1.0, .45)} for k in range(15) if not in_gap(-L / 2 + 1 + k * 2.6, 1.6)], SNOW, res=.05, ratio=.5), st)
-# manhole covers, flush with the crown (tilted to its slope): a cast ring, cross bars and a lifting slot
+# manhole covers: a thick clay disc with a rolled rim, bars pressed across it and a lifting slot, tilted to the crown
 BARS = mat('IronWorn', 0x6E7076, .35)   # the raised pattern is polished by tyres
-for (mx, my) in ((-6.0, 1.6), (9.0, -1.6)):
-    z0 = crown(mx, my); tilt = math.atan2(crown(mx, my + .1) - crown(mx, my - .1), .2)
-    parts = [cone('Manhole', .33, .33, .03, (x + mx, my, z0 - .013), IRON, verts=20), cone('ManholeRing', .29, .29, .004, (x + mx, my, z0 + .003), IRON, verts=20)]
-    parts += [box('ManholeBar', (.5, .05, .004), (x + mx, my + d, z0 + .003), BARS) for d in (-.09, .09)]
-    parts += [box('ManholeBar', (.05, .5, .004), (x + mx + d, my, z0 + .003), BARS) for d in (-.09, .09)]
-    for o in parts: o.rotation_euler.x += tilt
-    put(joined(parts, 'Manhole'), st)
-# storm drains in the gutters: a hole in the road (above), a cast frame round it, a dark well under it and a grate of
-# bars with real gaps, the bars' tops flush with the gutter
 DARK = mat('DrainDark', 0x111214, .9)
+def disc(r, n=28): return [(r * math.cos(k * math.tau / n), r * math.sin(k * math.tau / n)) for k in range(n)]
+SOFT = lambda r: ((0, -r * 1.6, .95), (r * .3, -r * .35, .7), (r, 0, .1))   # a soft shoulder r m wide
+for (mx, my) in ((-6.0, 1.6), (9.0, -1.6)):
+    slope = lambda px, pz: np.array([crown(a, -b) for a, b in zip(px, pz)])
+    I_, W_ = Clay(), Clay(); at = lambda P: [(mx + a, -my + b) for a, b in P]
+    I_.paver(at(disc(.35)), .004, None, SOFT(.02)); I_.paver(at(disc(.29)), .009, None, SOFT(.012))
+    for j in (-.16, -.055, .055, .16):
+        for a, b in ((-.2, -.02), (.02, .2)): W_.paver(at([(a, j - .028), (b, j - .028), (b, j + .028), (a, j + .028)]), .016, None, SOFT(.009), small=True)
+    I_.out('Manhole', IRON, st, slope); W_.out('ManholeBar', BARS, st, slope)
+# storm drains: a soft-cast grate on the gutter, a dark tray between its bars, tucked against the kerb's foot
 for (dx_, s) in DRAINS:
-    y0, y1 = s * dy0(dx_), s * ke(dx_); yc = (y0 + y1) / 2; ztop = crown(dx_, (ke(dx_) - .15) * s)
-    wv, wf = [], []   # the well: four walls and a floor, open at the top
-    c = [(x + dx_ - DW, min(y0, y1)), (x + dx_ + DW, min(y0, y1)), (x + dx_ + DW, max(y0, y1)), (x + dx_ - DW, max(y0, y1))]
-    for (cx, cy) in c: wv += [(cx, cy, crown(cx - x, abs(cy) * .999) - .002), (cx, cy, ztop - .22)]   # walls meet the road's own edge: no slit
-    for k in range(4):
-        a_, b_ = 2 * k, 2 * ((k + 1) % 4); wf.append((a_, b_, b_ + 1, a_ + 1))
-    wf.append((7, 5, 3, 1))
-    parts = [poly('DrainWell', wv, wf, DARK)]
-    for ex in (-1, 1):   # the frame: a cast rim round the hole, its top just proud of the asphalt
-        parts.append(box('DrainFrame', (.05, abs(y1 - y0), .05), (x + dx_ + ex * (DW - .025), yc, ztop - .02), IRON, bevel=.006))
-    for ey in (y0, y1):
-        parts.append(box('DrainFrame', (DW * 2, .05, .05), (x + dx_, ey - s * .025 * (1 if ey == y1 else -1), ztop - .02), IRON, bevel=.006))
-    parts += [box('DrainBar', (.03, abs(y1 - y0) - .08, .04), (x + dx_ - DW + .07 + k * .068, yc, ztop - .02), IRON) for k in range(8)]
-    put(joined(parts, 'Drain'), st)
+    slope = lambda px, pz: np.array([crown(a, -b) for a, b in zip(px, pz)])
+    y1 = s * (ke(dx_, s) + .01); y0 = y1 - s * .36; q = lambda a, b, c, d: [(dx_ + a, -c), (dx_ + b, -c), (dx_ + b, -d), (dx_ + a, -d)]
+    I_, D_ = Clay(), Clay(); D_.paver(q(-.3, .3, y0, y1), .004, None, ((0, -.02, .9), (.01, 0, .05)))
+    for a, b, c, d in ((-.33, -.27, y0, y1), (.27, .33, y0, y1), (-.33, .33, y0, y0 + s * .055), (-.33, .33, y1 - s * .055, y1)): I_.paver(q(a, b, c, d), .016, None, SOFT(.012), small=True)
+    for k in range(6): I_.paver(q(-.235 + k * .085, -.19 + k * .085, y0 + s * .03, y1 - s * .03), .014, None, SOFT(.009), small=True)
+    I_.out('Drain', IRON, st, slope); D_.out('DrainTray', DARK, st, slope)
 
 # ---------------------------------------------------------------- the car
 x = 50

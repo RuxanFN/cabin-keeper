@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cw4qpjmfywwvc"
-path="res://.godot/imported/clay_cafe_in_CafeInClay.webp-ed9821533a017c0c32a8e44e321e6885.ctex"
+path.bptc="res://.godot/imported/clay_cafe_in_CafeInClay.webp-ed9821533a017c0c32a8e44e321e6885.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c329bedad9e55cf9176f81b9e6ad04d0"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/clay_cafe_in_CafeInClay.webp"
-dest_files=["res://.godot/imported/clay_cafe_in_CafeInClay.webp-ed9821533a017c0c32a8e44e321e6885.ctex"]
+dest_files=["res://.godot/imported/clay_cafe_in_CafeInClay.webp-ed9821533a017c0c32a8e44e321e6885.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
