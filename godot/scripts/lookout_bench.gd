@@ -142,11 +142,6 @@ func _process(dt: float) -> void:
 	if not GameState.ui_open and Input.get_vector("left", "right", "forward", "back") != Vector2.ZERO:
 		stand()   # walking gets you up, as at the telescope
 		return
-	if _sitter:
-		var fp := cam.current
-		_sitter.head.visible = not fp   # your own head, scarf and chest stay out of your eyes
-		for m in _sitter._upper:
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if fp else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	sat_for += dt
 	if sat_for >= SKETCH_AFTER and not GameState.n.get(_note_key(), false):
 		_write_note()
@@ -212,8 +207,6 @@ func _seat_body(xf: Transform3D) -> void:
 		_sitter.knees[i].rotation = Vector3(PI - be, 0, 0)
 		_sitter.arms[i].rotation = Vector3(-0.35, 0, 0.12 * (1 if i == 0 else -1))
 		_sitter.elbows[i].rotation = Vector3(-1.1, 0, 0)
-	for m in _sitter.person.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 # ---------------------------------------------------------------- the cup in your mittens (Hands.carried "thermos")

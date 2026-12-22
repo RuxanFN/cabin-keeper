@@ -6,11 +6,14 @@ extends Node
 
 var skel: Skeleton3D
 var person: Node3D
+var eyes: Node3D      ## the head's space on the skeleton: the eyes' decals go here, not on the head joint. The joint is drawn a little apart from the bones (physics interpolation), so on it they slid over the face, and jumped after each blink
+var _head := []       ## the head's entry in `pairs`
 var pairs := []   ## [bone index, joint, joint-to-bone offset at rest], parents before children
 var _skel_inv: Transform3D
 static var lock := Mutex.new()   ## held for the shared tables below and Guest._bare: the loading screen builds bodies on several threads (TownLife._warm)
 static var _cloth := {}   ## original mesh -> its re-weighted copy (built once per model, shared by every body)
 static var _bodies := {}  ## original mesh -> its measured body (below)
+var drawn := false        ## the joints are posed on physics frames (KeeperBody; a guest's `gaiter.in_physics` says so itself)
 var guest: Node = null    ## the Guest wearing this body: its hands are kept out of the body each frame
 ## Measured from the model at rest, in the torso's space, so poses written for people.gltf's slim body fit this one:
 ## `zf`/`zb`: the torso's front and back (z) per GRID cell of x and y, `hand_r`: the mitten's size, `mouth`: the front of
@@ -24,17 +27,26 @@ func _init(p: Node3D) -> void:
 	skel = p.find_children("*", "Skeleton3D", true, false)[0]
 	process_priority = 100   # after Guests has posed everyone this frame
 	_skel_inv = _rel(skel).affine_inverse()
+	if not p.find_children("Knee*", "Node3D", true, false).is_empty():
+		_add_feet()
 	for i in skel.get_bone_count():
 		var j := p.find_child(skel.get_bone_name(i).trim_prefix("b_"), true, false) as Node3D
 		if j:
 			pairs.append([_depth(i), i, j, _rel(j).affine_inverse() * skel.get_bone_global_rest(i)])
 	pairs.sort_custom(func(a, b): return a[0] < b[0])   # set_bone_global_pose reads the parent's pose
 	assert(pairs.size() >= 10, "a Tripo person needs at least its ten body joints")
+	_head = pairs.filter(func(a): return a[2].name == "Head")[0]
+	eyes = Node3D.new()
+	eyes.name = "Eyes"
+	eyes.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed with the bones each frame, like the face itself
+	eyes.transform = _skel_inv * _rel(_head[2])
+	skel.add_child(eyes)
 	for k in ["L", "R"]:
 		var f := p.find_child("Fing" + k, true, false) as Node3D
 		fingers.append(f)
 	for mi in p.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin:
+			_bind_feet(mi)
 			lock.lock()
 			var known := _cloth.has(mi.mesh)
 			lock.unlock()
@@ -49,6 +61,46 @@ func _init(p: Node3D) -> void:
 			body = _bodies[mi.mesh]
 			mi.mesh = _cloth[mi.mesh]
 			lock.unlock()
+			if mi.mesh.has_meta("soles"):
+				var hz := _rel(person.find_child("LegL", true, false) as Node3D).origin.z
+				foot.heel = mi.mesh.get_meta("soles")[0] - hz
+				foot.toe = mi.mesh.get_meta("soles")[1] - hz
+
+
+## stage3 stops at the knee, so a boot stayed square to its shin: tiptoe behind, toes up in front, never flat but once. An
+## ankle joint and its bone under each knee; `_reweight` gives them the boot below the ankle, blended up its shaft.
+var foot := {}   ## Gait's: {nodes, ankle, heel, toe}
+func _add_feet() -> void:
+	var hip := (person.find_child("LegL", true, false) as Node3D).position.y
+	foot = {"nodes": [], "ankle": Gait.ANKLE * hip}
+	for s in ["L", "R"]:
+		var knee := person.find_child("Knee" + s, true, false) as Node3D
+		var f := Node3D.new()
+		f.name = "Foot" + s
+		knee.add_child(f)
+		f.position = Vector3(0, foot.ankle - _rel(knee).origin.y, 0)
+		foot.nodes.append(f)
+		var kb := skel.find_bone("b_Knee" + s)
+		var b := skel.add_bone("b_Foot" + s)
+		skel.set_bone_parent(b, kb)
+		skel.set_bone_rest(b, skel.get_bone_global_rest(kb).affine_inverse() * (_skel_inv * _rel(f)))
+
+
+static var _skins := {}   ## each model's skin, with the ankle bones bound too
+func _bind_feet(mi: MeshInstance3D) -> void:
+	if foot.is_empty():
+		return
+	lock.lock()
+	if not _skins.has(mi.skin):
+		var sk: Skin = mi.skin.duplicate()
+		for i in mi.skin.get_bind_count():
+			var n := String(sk.get_bind_name(i))
+			if n.begins_with("b_Knee"):
+				var f := "b_Foot" + n.right(1)
+				sk.add_named_bind(f, skel.get_bone_global_rest(skel.find_bone(f)).affine_inverse() * skel.get_bone_global_rest(skel.find_bone(n)) * sk.get_bind_pose(i))
+		_skins[mi.skin] = sk
+	mi.skin = _skins[mi.skin]
+	lock.unlock()
 
 
 ## stage3.py splits everything below the hips between the legs at a 6 cm line down the middle, so a long coat, skirt,
@@ -120,11 +172,14 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 		a.rm = maxf(a.ra, dm[int(dm.size() * 0.85)] if dm.size() > 8 else 0.08)
 	var neck_y := (person.find_child("Head", true, false) as Node3D).position.y
 	var out := ArrayMesh.new()
+	var ankle: float = foot.ankle
+	var soles := []
 	for si in src.get_surface_count():
 		var arr := src.surface_get_arrays(si)
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 		var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		var per := bo.size() / maxi(1, vs.size())
 		for v in vs.size():
 			var w := {}
@@ -132,7 +187,7 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 				var b := bo[v * per + k]
 				w[b] = w.get(b, 0.0) + we[v * per + k]
 			var p := xf * vs[v]
-			var moved := _arm_only(w, p, A, idx, neck_y)
+			var moved := _arm_only(w, p, (xf.basis * ns[v]).normalized().y, A, idx, neck_y)
 			var lL: float = w.get(idx.LegL, 0.0) + w.get(idx.KneeL, 0.0)
 			var lR: float = w.get(idx.LegR, 0.0) + w.get(idx.KneeR, 0.0)
 			var legs := lL + lR
@@ -146,6 +201,7 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			dz = maxf(0.0, dz - toe) if dz > 0.0 else dz
 			var d := minf(Vector2(p.x - hipL.x, dz).length(), Vector2(p.x - hipR.x, dz).length())
 			var on := 1.0 - smoothstep(rl, rl + 0.06, d)      # 1 on a leg, 0 on cloth hanging clear of them
+			on = maxf(on, 1.0 - smoothstep(ankle * 0.7, ankle * 1.1, p.y))   # down at the ground it is all boot: a wide heel read as cloth and tore off the sole
 			if big_feet:
 				on = maxf(on, 1.0 - smoothstep(0.8 * knee_y, knee_y, p.y))
 			var hard := lL / legs                             # stage3's own left share
@@ -156,15 +212,21 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			if no_legs:
 				keep = 0.0
 			var knee := kf * on
+			var ft := 1.0 - smoothstep(ankle - 0.03, ankle + 0.06, p.y)   # the boot, below the ankle
+			if ft > 0.5 and p.y < 0.025 and on > 0.9:
+				soles.append(p.z)
 			w[idx.Torso] = w.get(idx.Torso, 0.0) + legs - keep
 			w[idx.LegL] = keep * side * (1.0 - knee)
-			w[idx.KneeL] = keep * side * knee
+			w[idx.KneeL] = keep * side * knee * (1.0 - ft)
+			w[idx.FootL] = keep * side * knee * ft
 			w[idx.LegR] = keep * (1.0 - side) * (1.0 - knee)
-			w[idx.KneeR] = keep * (1.0 - side) * knee
+			w[idx.KneeR] = keep * (1.0 - side) * knee * (1.0 - ft)
+			w[idx.FootR] = keep * (1.0 - side) * knee * ft
 			_write(w, bo, we, v, per)
 		for a: Dictionary in A:
 			if a.a >= 0 and a.el >= 0:
 				_soften(vs, arr[Mesh.ARRAY_INDEX], bo, we, per, xf, a.s, a.ra, [a.a, a.el], idx.Torso)
+		_ease(vs, arr[Mesh.ARRAY_INDEX], bo, we, per)
 		arr[Mesh.ARRAY_BONES] = bo
 		arr[Mesh.ARRAY_WEIGHTS] = we
 		if OS.get_environment("ARMDBG") != "":
@@ -182,6 +244,8 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			arr[Mesh.ARRAY_COLOR] = cols
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, src.surface_get_format(si) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		out.surface_set_material(si, src.surface_get_material(si))
+	soles.sort()
+	out.set_meta("soles", [soles[int(soles.size() * 0.02)], soles[int(soles.size() * 0.98)]] if soles.size() > 8 else [-0.08, 0.14])
 	return out
 
 
@@ -235,7 +299,7 @@ func _arm_bones(idx: Dictionary) -> Array:
 ## with the arm (the skier's ponytail swung with her elbow). An arm vertex is the arm's only when it lies on the arm: near
 ## the bones from shoulder to mitten, no further out than the sleeve (or, along the forearm, the mitten) is thick. The rest
 ## of its arm share goes back to the body (or the head above the neck). Returns whether `w` changed.
-func _arm_only(w: Dictionary, p: Vector3, A: Array, idx: Dictionary, neck_y: float) -> bool:
+func _arm_only(w: Dictionary, p: Vector3, up_n: float, A: Array, idx: Dictionary, neck_y: float) -> bool:
 	var moved := false
 	for a: Dictionary in A:
 		if a.a < 0 or a.el < 0:
@@ -246,6 +310,8 @@ func _arm_only(w: Dictionary, p: Vector3, A: Array, idx: Dictionary, neck_y: flo
 			var outside := absf(p.x) - absf(a.s.x)
 			if su.y < 0.9 and outside > 0.0 and p.y < a.s.y and su.x < a.ra:   # under the arm and inside the sleeve's radius
 				var take := (1.0 - smoothstep(a.ra * 0.75, a.ra, su.x)) * smoothstep(0.0, 0.025, outside) * (1.0 - smoothstep(a.ra * 0.4, a.ra * 0.8, a.s.y - p.y))   # only up in the armpit: further down, what lies by the hanging sleeve is the body's side, and an arm brought forward dragged it along as a web
+				if up_n < -0.3 and p.y > a.e.y + 0.02:   # the sleeve's underside, folded up inside the arm as stage3 brought it down: left on the chest it stood out as a fin whenever the arm swung
+					take = maxf(take, smoothstep(0.0, 0.09, outside) * (1.0 - smoothstep(a.ra * 0.75, a.ra, su.x)))
 				var tor: float = w.get(idx.Torso, 0.0)
 				var add := minf(tor, take - share)
 				if add > 0.002:
@@ -340,6 +406,106 @@ static func _soften(vs: PackedVector3Array, ix: PackedInt32Array, bo: PackedInt3
 			w[limb[0]] = now
 		elif was >= 0.999:
 			w[rest] = 1.0 - now
+		_write(w, bo, we, v, per)
+
+
+## Whatever still jumps from one bone to another between two neighbouring vertices (behind a sleeve, a wide cuff, a boot's
+## heel) opened into spikes and shreds as the limb swung. Round each such edge the weights are averaged along the cloth.
+const JUMP := 0.4      ## the share that may change hands along one edge
+const NEAR := 0.025    ## m: this far round a jump the cloth is eased (one or two of these; only there, it costs time on loading)
+static func _ease(vs: PackedVector3Array, ix: PackedInt32Array, bo: PackedInt32Array, we: PackedFloat32Array, per: int) -> void:
+	var cells := {}       # the space round every jump
+	for t in range(0, ix.size(), 3):
+		for e in 3:
+			var a := ix[t + e]
+			var b := ix[t + (e + 1) % 3]
+			if a > b or bo[a * per] == bo[b * per]:   # each edge once; the heaviest bone comes first (_write)
+				continue
+			var d := 0.0
+			for k in per:
+				var other := 0.0
+				for q in per:
+					if bo[b * per + q] == bo[a * per + k]:
+						other += we[b * per + q]
+				d += maxf(0.0, we[a * per + k] - other)
+			if d > JUMP:
+				var c := Vector3i((vs[a] / NEAR).floor())
+				if not cells.has(c) or cells[c] < 1.0:
+					for x in range(-3, 4):
+						for y in range(-3, 4):
+							for z in range(-3, 4):
+								var o := Vector3i(x, y, z)
+								var much: float = [1.0, 0.95, 0.7, 0.35][maxi(absi(x), maxi(absi(y), absi(z)))]
+								cells[c + o] = maxf(cells.get(c + o, 0.0), much)
+	if cells.is_empty():
+		return
+	var at := {}          # position -> node: the vertices either side of a texture seam move as one
+	var node := PackedInt32Array()    # vertex -> node, or -1
+	node.resize(vs.size())
+	node.fill(-1)
+	var hot := PackedFloat32Array()   # how much of a node is averaged: most at the jump, less further off
+	var top := 0
+	for b in bo:
+		top = maxi(top, b)
+	var W: Array[PackedVector4Array] = []   # W[g][node]: its weights on bones 4g .. 4g+3
+	for _g in top / 4 + 1:
+		W.append(PackedVector4Array())
+	for v in vs.size():
+		var much: float = cells.get(Vector3i((vs[v] / NEAR).floor()), 0.0)
+		if much == 0.0:
+			continue
+		var key := vs[v].snapped(Vector3.ONE * 0.0005)
+		if not at.has(key):
+			at[key] = hot.size()
+			for g in W.size():
+				var w := Vector4.ZERO
+				for k in per:
+					if bo[v * per + k] >> 2 == g:
+						w[bo[v * per + k] & 3] += we[v * per + k]
+				W[g].append(w)
+			hot.append(much)
+		node[v] = at[key]
+	var nb: Array[Dictionary] = []
+	for _i in hot.size():
+		nb.append({})
+	for t in range(0, ix.size(), 3):
+		var i := node[ix[t]]
+		var j := node[ix[t + 1]]
+		var l := node[ix[t + 2]]
+		if i < 0 or j < 0 or l < 0:   # the region's rim stays as it is, so it joins the cloth outside
+			for q: int in [i, j, l]:
+				if q >= 0:
+					hot[q] = 0.0
+			continue
+		for e: Vector2i in [Vector2i(i, j), Vector2i(j, l), Vector2i(l, i)]:
+			if e.x != e.y:
+				nb[e.x][e.y] = true
+				nb[e.y][e.x] = true
+	var near: Array[PackedInt32Array] = []
+	for d in nb:
+		near.append(PackedInt32Array(d.keys()))
+	for g in W.size():
+		var G := W[g]
+		if G.count(Vector4.ZERO) == G.size():
+			continue
+		for _r in 10:   # in place, so each round already uses the round's own new values
+			for i in G.size():
+				if hot[i] == 0.0 or near[i].is_empty():
+					continue
+				var sum := Vector4.ZERO
+				for j in near[i]:
+					sum += G[j]
+				G[i] = G[i].lerp(sum / near[i].size(), 0.7 * hot[i])
+		W[g] = G
+	for v in vs.size():
+		var i := node[v]
+		if i < 0 or hot[i] == 0.0:
+			continue
+		var w := {}
+		for g in W.size():
+			for k in 4:
+				if W[g][i][k] > 0.0:
+					w[g * 4 + k] = W[g][i][k]
 		_write(w, bo, we, v, per)
 
 
@@ -1358,5 +1524,12 @@ func _process(_dt: float) -> void:
 		_curl(_dt)
 		_open_mouth(_dt)
 		_pipe_shown(guest.eat == null)
-	for p in pairs:
-		skel.set_bone_global_pose(p[1], _skel_inv * _rel(p[2]) * p[3])
+	if drawn or (guest and guest.gaiter and guest.gaiter.in_physics):   # walked on physics frames: the joints as they are drawn, between two of them, or a planted boot shivers
+		var inv := person.get_global_transform_interpolated().affine_inverse()
+		for p in pairs:
+			skel.set_bone_global_pose(p[1], _skel_inv * inv * p[2].get_global_transform_interpolated() * p[3])
+	else:
+		for p in pairs:
+			skel.set_bone_global_pose(p[1], _skel_inv * _rel(p[2]) * p[3])
+	if eyes:
+		eyes.transform = skel.get_bone_global_pose(_head[1]) * (_head[3] as Transform3D).affine_inverse()

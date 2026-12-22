@@ -249,7 +249,7 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 	if rose > 0.2:
 		return "town life: Hazel's body rose %.2f m getting up from the bench (onto the seat)" % rose
 	print("town life: Hazel got up from the bench: rose %.2f m, legs at %.2f, %.1f m along" % [rose, b.legs[0].position.y, b.walk.s if b.walk else -1.0])
-	if absf(b.legs[0].position.y - b.hip_y) > 0.03 or b.path.size() < 2:
+	if absf(b.legs[0].position.y - b.hip_y) > 0.07 or b.path.size() < 2:   # a walk dips the hips a few cm (Gait); the bench holds them 0.14 lower
 		return "town life: Hazel walked off the bench still posed sitting (legs at %.2f, standing %.2f)" % [b.legs[0].position.y, b.hip_y]
 	# walking: Mara between the bakery and the bridge rail at 4:15 PM spawns on the path
 	var mr: Dictionary = TownFolk.REGULARS.filter(func(f): return f.key == "mara")[0]
@@ -316,7 +316,7 @@ static func _regulars(world: Node, player: Node3D):   # untyped: see clerks()
 		for k in life.bodies:
 			if life.bodies[k].global_position.distance_to(life.spot(k)) > 1.0:
 				settled = false
-		if settled and _k > 8:
+		if settled and _k > 16:   # past the 0.25 s between two looks at who is home (TownHome._at)
 			break
 	if not settled:
 		var off := []
@@ -471,6 +471,11 @@ static func _crowd(world: Node, player: Node3D):   # untyped: see clerks()
 			continue
 		q.transform = Transform3D(Basis(), life.to_global(s.pos) + Vector3(0, 1.0, 0))
 		var hit := life.get_world_3d().direct_space_state.intersect_shape(q, 1)
+		for _k in 60:   # a shop door swinging open crosses the spot behind it for a moment
+			if hit.is_empty():
+				break
+			await tree.physics_frame
+			hit = life.get_world_3d().direct_space_state.intersect_shape(q, 1)
 		if not hit.is_empty():
 			return "town life: errand spot %s overlaps %s" % [s.name, (hit[0].collider as Node).name]
 	# the cap: the crowd gives way first

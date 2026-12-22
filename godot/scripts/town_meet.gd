@@ -136,8 +136,6 @@ func _start(a: String, b: String) -> void:
 		var st: Dictionary = life._st[k]
 		if not st.arrived:
 			st.late = true   # they make it up on the way (TownLife._caught_up)
-		if st.sit_k < 0.0:
-			life.bodies[k].stand_still()
 
 
 ## The next line, over its speaker's head alone, with their hands talking and the other's listening.

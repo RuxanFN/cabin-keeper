@@ -61,8 +61,6 @@ func kerb(b: Guest, st: Dictionary, dt: float) -> bool:
 		var m := _meet(home.to_global(b._along(b.walk, minf(b.walk.total, b.walk.s + 2.5))))
 		if m[0] > -0.3 and m[0] < KERB_S and absf(m[1]) < 4.0 \
 				and _on_road(home.to_global(b._along(b.walk, minf(b.walk.total, b.walk.s + 0.8)))) and not _on_road(b.global_position):
-			if st.kerb <= 0.0:
-				b.stand_still()
 			st.kerb = 0.6   # a moment after it has gone by
 	if st.kerb <= 0.0:
 		return false
@@ -97,5 +95,4 @@ func dodge(b: Guest, st: Dictionary, dt: float) -> int:
 	st.erase("dodge")
 	st.off = Vector3.ZERO   # TownLife.steer's sidestep belongs to the old path
 	st.ap = Vector3.ZERO
-	b.stand_still()
 	return 2

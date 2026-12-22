@@ -427,8 +427,10 @@ func tick(dt: float) -> void:
 				elif v.ph == "out":
 					clear()
 					return
-				else:
+				elif v.K.has("animal") or (p as Guest).rest(dt):
 					arrive()
+					return
+				else:
 					return
 			else:
 				var st := minf(dist, v.v * dt)
@@ -455,6 +457,7 @@ func tick(dt: float) -> void:
 				var g := p as Guest
 				g.head.rotation.y = sin(v.wait * 0.5) * 0.3
 				g.torso.rotation.z = sin(v.wait * 0.8) * 0.02
+				g.stand(dt)
 			if v.wait > 150.0:
 				leave(false)
 		"eat":

@@ -186,6 +186,8 @@ var _st := {}              ## key -> {to, arrived, sit_k, seat, sit_from, seat_h
 var _paths := {}           ## "from|to" -> walk path in town space
 var _seats := {}           ## sit place -> [hips (town space), seat height above the ground, 0 if no seat]
 var _t := 0.0
+var _job := -1            ## the worker threads' group task building them
+var _leaving := false
 var warmed := false       ## every look's bare body is built (_warm; world.gd settled waits for it)
 
 
@@ -211,15 +213,26 @@ func _warm() -> void:
 			Guest.warm(look)
 			await get_tree().process_frame
 	else:
-		var job := WorkerThreadPool.add_group_task(func(i: int) -> void: Guest.warm(looks[i]), looks.size())
-		while not WorkerThreadPool.is_group_task_completed(job):
-			await Engine.get_main_loop().process_frame   # the tree's own, so leaving the town early still ends the job
-		WorkerThreadPool.wait_for_group_task_completion(job)
+		_job = WorkerThreadPool.add_group_task(func(i: int) -> void:
+			if not _leaving:
+				Guest.warm(looks[i]), looks.size())
+		while not WorkerThreadPool.is_group_task_completed(_job):
+			await get_tree().process_frame
+			if _leaving:
+				return   # _exit_tree has ended the job
+		WorkerThreadPool.wait_for_group_task_completion(_job)
+		_job = -1
 	warmed = true
 	Guest.warmed = true
 
 
 func _exit_tree() -> void:
+	_leaving = true
+	if _job != -1:   # quitting while the bodies were still being built hung the game: they wait on the main thread's rendering queue (as in world.gd)
+		while not WorkerThreadPool.is_group_task_completed(_job):
+			RenderingServer.force_sync()
+			OS.delay_msec(2)
+		WorkerThreadPool.wait_for_group_task_completion(_job)
 	Guest.drop_bare()
 
 
@@ -460,9 +473,9 @@ func _attend(b: Guest, st: Dictionary, keeper: Node3D, dt: float) -> void:
 		b.head.rotation.y = lerp_angle(b.head.rotation.y, clampf(angle_difference(b.rotation.y, yaw), -1.2, 1.2), minf(1.0, dt * 4.0))
 		TownHold.pose(b, st.idle, dt, "sit")
 		return
-	b.stand_still()
-	TownHold.pose(b, st.idle, dt, "stand")
 	b.rotation.y += b._ang_diff(yaw, b.rotation.y) * minf(1.0, dt * 4.0)
+	b.rest(dt)
+	TownHold.pose(b, st.idle, dt, "stand")
 
 
 ## Level with the timetable again: no more left to walk than it has.
@@ -599,7 +612,9 @@ func _physics_process(dt: float) -> void:
 			_attend(b, st, keeper, dt)
 		elif not st.arrived:
 			if keeper and keeper.global_position.distance_to(b.global_position) < 0.7:
-				continue   # the keeper is in the way: wait, never walk through them
+				b.pause(dt)   # the keeper is in the way: wait, never walk through them
+				TownIdle.tick(b, st.idle, dt, "walk", keeper)
+				continue
 			if b.path.size() < 2 or b.path_walk(dt, SPEED * (1.3 if st.get("late", false) else 1.0)):
 				b.rise = false
 				_arrive(key)

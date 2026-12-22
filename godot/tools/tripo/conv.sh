@@ -5,6 +5,7 @@
 set -e
 k=$1; src=$2; opt=${3:-{\}}
 if [ "$src" = --sculpt ] && [ -z "$3" ]; then opt='{"neck": 0.075, "face": 3000}'; fi   # their collars and bow ties sit high: the head's blend starts above them
+if [ "$src" = --sculpt ] && [ -z "$3" ] && [[ $k == grand* ]]; then opt='{"neck": 0.075, "face": 3000, "tris": 40000, "hip": 0.53333, "knee": 0.53125}'; fi   # the keepers: hips and knees at the heights the car, the benches and the prints use (KeeperBody)
 f=sculpt_$k.py; if [ "$src" = --sculpt ] && [ ! -f $f ]; then f=sculpt_crowd.py; [ -z "$3" ] && opt='{"neck": 0.075, "face": 2500, "tris": 26000, "res": 1024}'; fi   # crowd<n>
 B=${BLENDER:-"$LOCALAPPDATA/Programs/blender-5.3.0-windows-x64/blender.exe"}
 mkdir -p work; touch work/.gdignore; W=$(cygpath -w "$PWD/work" 2>/dev/null || echo "$PWD/work")

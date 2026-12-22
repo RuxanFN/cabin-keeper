@@ -25,7 +25,7 @@ to land back in the keeper). `check_cheats.gd` covers them in `--check`.
   sways, the menu fades in piece by piece, Continue eases the camera toward the door, menu buttons tick on focus, and the night
   is random each time: steady snow, a blizzard or clear with the northern lights (`--weather steady|blizzard|clear` for shots).
   Who keeps the inn? is two photos and no names: head and shoulders of `KeeperBody` in a SubViewport, studio light, a cream
-  print border; hover or arrow onto one (it lifts and glows), click or Enter picks it. `KeeperBody.look_for(who)`: the
+  print border; hover or arrow onto one (it lifts and glows), click or Enter picks it. The two are clay models ("Tripo people"): the
   granddaughter wears the green parka, red scarf and beanie, long auburn hair; the grandson a red wool coat (1.0's grandson
   sleeve), leather mitts, navy scarf, charcoal earflap hat, short dark hair. In play too: body, bench, car and the sleeves.
 - The opening's art is baked from 1.0 into `assets/intro/*.png` (640x360 stills, 4 scenes) by `node godot/tools/bake_intro.mjs`
@@ -354,6 +354,17 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
     loads (8 s, not 26; one a frame when headless, whose renderer can't make meshes on two threads). Road people wait for `Guest.warmed`.
   - Feet wider than a boot (`big_feet` in `TripoSkin._reweight`) and a beard the colour of the coat (`beard_drop`) need naming there.
   - `TownHold` puts held things in front of each body's own belly (`TripoSkin.clear`), in its own hands (`hand_offs`) and at its own `mouth_off`.
+- **The keepers you play (2026-12-21):** `grandson.glb` and `granddaughter.glb`, from `sculpt_grandson.py` and `sculpt_granddaughter.py`
+  (what they share is `keeper_kit.py`). `KeeperBody` wears one as a `Guest` body, so they have everyone's eyes, ankles and walk.
+  - Your own eyes see only the legs: `KeeperBody._cut` takes the triangles below the coat's hem (`HEM`, `keeper_kit.py` HEM) once per model.
+    Any other camera sees the whole keeper. Nothing of theirs may hang below the hem.
+  - `conv.sh` gives them hips at .64 m and knees at .34 m, the heights the car, the benches and `KeeperPrints` pose them by (`check_player.gd` tests it).
+  - The body rides at whatever height puts the lower boot on the ground (`_low`), and `sole` is that boot's middle, so prints land under it.
+  - At the wheel the head (in your own eyes) and the forearms are shrunk away (`CarCockpit.GONE`): the body is one skinned surface.
+  - The first-person arms are still `keeper_arms.py`; the sleeve colour is `KeeperBody.COAT`, so keep it and the sculpt's coat the same.
+  - After any rebuild with `conv.sh`, remake that one's masks (`tripo_lids.tscn -- <key>`; without the `--` it redoes everyone's): the old
+    ones paint skin on the new texture map's coat and scarf.
+  - Any check or shots run plays the granddaughter; add `--grandson` for the grandson.
 - **Animals (2026-12-21):** deer, fox, moose, reindeer, polar bear, husky, hare, chickadee and bullfinch come from the same kit:
   `BLENDER=... bash tools/tripo/animals.sh [kinds]` runs `tools/tripo/animals.py` and writes `assets/models/animals/<kind>.glb`, one piece per joint
   with the old joint names. `Hands.clone_item("Animal_<kind>")` (and `Prop_hare`, `Prop_bird`, `Prop_bullfinch`) loads them. `road_animals.glb` is no longer used.
@@ -818,6 +829,15 @@ The axe, lantern, shovel, Biscuit's basket and the notebook's covers are Kevin's
 - **Notebook:** the live pages (`NbPageL/R`) are still drawn by the game; the Tripo paper is bent to lie just under them. If the page size or its curve changes in `notebook.gd`, change the constants in `build_tripo_items.py` too.
 - **Biscuit's basket:** lying in it, her tail takes its own curl (`nest` in `cat_rig.gd`), worked out to stay inside the wicker. If the basket or her spot moves, check the tail again with `--cat-shots`.
 - **Dev:** `-- --inn --all-up --item-shots <existing dir>` saves close-ups of them held and in place.
+
+### How everyone walks (Christian, 2026-12-21)
+`scripts/gait.gd` (`Gait`) walks every person: inn guests, hitchhikers, the mail carriers, townsfolk, the crowd, clerks, the Yeti, the dog walker and the sledding kids. Not on it: the keeper's own legs (`Guest.stride`), the snowman (`Visitors.hop_gait`), skiers and skaters (they glide) and four-legged animals.
+- **Feet:** a foot that is down stays put in the world and the body moves over it; the hips, knees and ankles follow by IK. So the body has to really move: `walk(dt, speed)` as it moves, `plant()` once it is in its final place that frame (a `Guest` does that by itself in `_process`/`_physics_process`).
+- **Styles:** `STYLES` are the walks, `WHO` says whose is whose (key, else Tripo model or costume), anyone else gets one off `CROWD`, and each person a small touch of their own. A new character needs one line in `WHO`.
+- **Standing:** end a walk with `Guest.rest(dt)` (arms and all) or `stand(dt)` (legs only, the caller poses the rest) each frame until settled. `stand_still()` snaps, so only use it unseen. In someone's way: `pause(dt)`. Don't set leg or knee angles on a walker.
+- **Ankles:** `Gait.rigid_feet` makes them for `people.gltf` bodies, `TripoSkin` for Tripo ones. TripoSkin also evens out the cloth where one bone hands over to the next (`_ease`); all of it adds about 0.55 s to the 1 s a model took to build before, once each. The eyes hang on the skeleton (`TripoSkin.eyes`), not on the head joint, or they slide over the face.
+- **Uneven ground:** set `gaiter.ground` to a `(x, z) -> height` call (`road_people.gd`); without it the ground is a plane through the body.
+- **Checks:** `check_guests.gd` `_walks` (`-- --check`): no sliding, feet on the ground, ends standing. `tools/walk_lab.tscn` measures slip, sinking, snaps and cloth stretch for the whole cast and draws a sheet each; run it after changing a walk or adding a model.
 
 ### Smooth pines (Christian, 2026-12-13)
 The wild, town and yard pines are `pines_smooth.glb`, built by `blender/build_trees.py -- <out> --smooth` (copy it to `godot/assets/models`). Same shapes as 1.0's `trees.gltf`, but with finer rings and scallops, smooth shading with sharp rims, and tones blended per vertex instead of per face. 1.0's `trees.json` is unchanged (build without `--smooth`). `Pines.USE_CARDS` picks between this set and the spray-card pines (`pine_cards.glb`). Cards are on: their sprays are now drawn like the maples (chunky needle tufts, dark heart, light tips, crisp snow patches), so the pines sit beside the maples.
