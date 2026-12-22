@@ -235,6 +235,8 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	# the town's ground (at the road's end, town_at) is terrain too: its triangles on the grid, so the apron meets its edge
 	var town_scene: Node = load("res://assets/models/town_ground.glb").instantiate()
 	for tm in town_scene.find_children("*", "MeshInstance3D", true, false):
+		if String(tm.name).begins_with("Curb") or String(tm.name).begins_with("Sidewalk"):   # thousands of small stones, none of them the ground
+			continue
 		var xf := town_at
 		var tn: Node = tm
 		var chain := Transform3D.IDENTITY

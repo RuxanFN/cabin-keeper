@@ -80,7 +80,7 @@ script = ExtResource("2")
 [node name="Model" parent="ForSale" instance=ExtResource("9")]
 
 [node name="Welcome" type="Node3D" parent="."]
-transform = Transform3D(-0.504846, 0, -0.863209, 0, 1, 0, 0.863209, 0, -0.504846, -18.4, 0.12, 9.2)
+transform = Transform3D(-0.504846, 0, -0.863209, 0, 1, 0, 0.863209, 0, -0.504846, -20.4, 0.12, 12.6)
 script = ExtResource("2")
 
 [node name="Model" parent="Welcome" instance=ExtResource("10")]

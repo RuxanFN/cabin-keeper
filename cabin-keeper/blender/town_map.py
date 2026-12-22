@@ -54,19 +54,6 @@ class Road:
         self.inner = 0      # a loop's inside (-1 or 1 along N): no sidewalk there
         if closed:
             c = self.P[:-1].mean(0); self.inner = 1 if ((c - self.P[0]) @ self.N[0]) > 0 else -1
-        self.joins = {}     # 'start'/'end' -> the road this one runs into: its crown sinks under that road's asphalt
-    def height(self, i, lat):
-        h = self.half; a = abs(lat)
-        z = .05 * max(0.0, 1 - (a / (h - .3)) ** 2) if a <= h - .3 else -.035 * min(1.0, (a - (h - .3)) / .15)
-        if self.name == 'Maple':   # it leaves the street's gutter: blend in over the first 80 cm
-            e = float(ssf(0, .8, self.S[i])); z = z * e - .035 * (1 - e)
-        if self.hump:
-            sc, hl, hh = self.hump; d = abs(self.S[i] - sc)
-            if d < hl: z += hh * math.cos(math.pi * d / (2 * hl)) ** 2
-        for end, J in self.joins.items():   # a junction: flat under the other road, which is drawn on top
-            e = self.S[i] if end == 'start' else self.S[-1] - self.S[i]
-            k = float(ssf(J.half + 2.0, J.half, e)); z = z * (1 - k) - .02 * k
-        return z + ROADS.index(self) * .002
 def pdist(Q, P):
     """Distance from each point of Q (M,2) to the polyline P (N,2), and the parameter index of the nearest segment."""
     Q = np.atleast_2d(np.asarray(Q, float)); best = np.full(len(Q), 1e9); bi = np.zeros(len(Q), int)
@@ -79,8 +66,6 @@ def pdist(Q, P):
 SPK = 5.2   # build_town.py PK: the street's parking lane each side, so its kerb is at 8.4 (back to 3.2 over its last 4 m)
 def st_ke(px):   # build_town.py ke: |z| of the street's kerb face, the parking lane narrowing away over its last 4 m
     x_ = np.clip(np.asarray(px, float), -20.0, 20.0); e = np.clip(np.minimum(x_ + 20.0, 20.0 - x_) / 4.0, 0, 1); return 3.2 + SPK * e * e * (3 - 2 * e)
-def street_sd(px, pz, out):   # signed distance to the street's band out to `out` past its kerb face (negative inside), x up to 20.2
-    return np.maximum(np.asarray(px, float) - 20.2, np.abs(np.asarray(pz, float)) - (st_ke(px) + out))
 STREET = Road('Street', 3.2 + SPK, [(-20, 0), (-10, 0), (10, 0), (20, 0)], draw=False)   # build_town.py's Town_street
 def rrect(x0, x1, z0, z1, r, n=6):
     pts = []
@@ -110,7 +95,6 @@ LOOP = Road('LakeLoop', 3.0, circle(*LOOP_C, LOOP_R, n=40), closed=True)
 SHORE = Road('Shore', 3.0, [(64.7, 3.0), (72, 4.5), (80, 7.5), (88, 11), (95, 14)])   # Shore Lane, east off Lake Lane to the ice cream parlour (Christian 2026-12-12: room for the town to grow)
 ROADS = [MAIN, MAPLE, FALLS, CHURCH, LAKE, SHORE, RING, LOOP]   # later ones are drawn a hair higher: the loops lie on top at junctions
 ALLR = ROADS + [STREET]
-MAIN.joins = {'end': RING}; MAPLE.joins = {'end': RING}; CHURCH.joins = {'start': RING}; LAKE.joins = {'start': RING, 'end': LOOP}
 DISCS = {'Overlook': (59.0, -72.0, 5.5), 'Chapel': (101.0, -40.5, 4.5)}   # flagstone rounds at .15
 RIVER, _ = catmull([(50, -80.5), (49, -74), (46, -66), (42, -57), (38.5, -48), (36.5, -41), (35, -32), (33.5, -20), (32.8, -9), (33, 0),
                     (34.5, 8), (39, 15), (45, 20), (51, 24.5), (54, 27)], 1.0)
@@ -143,7 +127,8 @@ def base_h(px, pz): return .12 + ridge(px, pz) + .03 * np.sin(np.asarray(px) * .
 def ground_h(px, pz):
     px, pz = np.asarray(px, float), np.asarray(pz, float); Q = np.stack([px.ravel(), pz.ravel()], 1)
     b = base_h(px, pz).ravel(); y = b.copy()
-    sd = net_sd(Q[:, 0], Q[:, 1]); y = np.minimum(y, -.08 + (b + .08) * ssf(NET_WALK - .3, NET_WALK + .6, sd))   # under the roads and walks
+    sd = road_sd(Q[:, 0], Q[:, 1]); y = np.minimum(y, .115 + (b - .115) * ssf(2.9, 4.5, sd))   # level just under the walks' tops beside them
+    y = np.minimum(y, -.08 + (y + .08) * ssf(1.1, 2.1, sd))   # and sunk beneath them and the roads; up again by the walk's back edge, so no ditch shows there
     y = np.minimum(y, -.1 + (b + .1) * ssf(.3, 1.8, paved_sd(Q[:, 0], Q[:, 1])))
     inst = (Q[:, 0] < 19.6) & (np.abs(Q[:, 1]) < 15.4 + SPK) & ~((Q[:, 0] > -2.4) & (Q[:, 0] < 10.0) & (Q[:, 1] < -5.8 - SPK))   # under the street's own ground boxes and walk (build_town.py Town_street, GROUND_GAP)
     y = np.where(inst, np.minimum(y, -.06), y)
@@ -158,6 +143,18 @@ def net_sd(px, pz):
     Q = np.stack([np.ravel(px), np.ravel(pz)], 1); d = None
     for r in ROADS:
         e = pdist(Q, r.P)[0] - r.half; d = e if d is None else smin(d, e, NET_K)
+    return d.reshape(np.shape(px))
+def street_band(px, pz):   # signed distance to the street itself, between its kerbs' faces (build_town.py ke: the south side meets the wider mountain road)
+    px, pz = np.asarray(px, float), np.asarray(pz, float)
+    k = lambda x_: st_ke(x_) + np.where((pz > 0) & (x_ < 0), (WEST_S - 3.2) * (1 - (st_ke(x_) - 3.2) / SPK), 0)
+    return np.maximum((np.abs(pz) - k(px)) / np.hypot(1, (k(px + .05) - k(px - .05)) / .1), px - 20.0)
+T_ENDS = {'Main': (0, 3), 'Maple': (0, 3), 'Falls': (3, 0), 'Church': (3, 0), 'Lake': (3, 3), 'Shore': (3, 0)}   # metres
+def trimmed(r):   # a road that ends on another's centreline, stopped short of it: its rounded end pushed that road's far kerb out (into the square, the cul-de-sac's island)
+    a, b = T_ENDS.get(r.name, (0, 0)); return r.P[(r.S >= a) & (r.S <= r.S[-1] - b)]
+def road_sd(px, pz):
+    """net_sd with the street in it: the whole town's asphalt as one shape. (net_sd alone still places the lamps and trees.)"""
+    Q = np.stack([np.ravel(px), np.ravel(pz)], 1); d = np.minimum(street_band(Q[:, 0], Q[:, 1]), pdist(Q, trimmed(MAIN))[0] - MAIN.half)   # end to end: a plain join
+    for r in ROADS[1:]: d = smin(d, pdist(Q, trimmed(r))[0] - r.half, NET_K)
     return d.reshape(np.shape(px))
 def river_d(px, pz): return pdist(np.stack([np.ravel(px), np.ravel(pz)], 1), RIVER)[0]
 
@@ -188,15 +185,13 @@ o = poly('Ground', gv, gf, SNOW); o.data.materials.append(BED); o.data.materials
 for p_, mi_ in zip(o.data.polygons, gm): p_.material_index = mi_
 put(o, gr)
 
-WALKS = WALK   # build_town.py's concrete slabs, wet in patches (sidewalk_mat)
-import bmesh
-# ---------------------------------------------------------------- the streets: one asphalt network, kerbs, sidewalks
-# Christian: the roads read as separate pieces laid over each other, with gaps in the kerbs and sidewalks at every
-# join. So the whole network is one shape: each road is a band round its centreline, and the bands are joined with a
-# smooth minimum (net_sd), which rounds every junction's corners into a curve of about NET_K m. The asphalt is that
-# shape filled in (marching squares on a NET_STEP grid), crowned by how far in from the edge it is, and textured in
-# world space (build_town.py asphalt_tex), so nothing changes at a join. The kerb follows the shape's edge all the way
-# round each block, corners included, and the sidewalk is the band from the kerb out to NET_WALK m beyond it.
+# ---------------------------------------------------------------- the streets: one asphalt shape, kerb stones, pavers
+# The whole town's asphalt, the street's included, is one shape: each road is a band round its centreline, and the bands
+# are joined with a smooth minimum (road_sd), which rounds every junction's corners into a curve of about NET_K m. The
+# asphalt is that shape filled in, running on under the kerb. The kerb stones stand along its edge (KRUNS), and the pavers
+# are laid out from them, square to the kerb. How far out each point of the kerb may pave is worked out first (reach): up
+# to WALK_W, stopping halfway to any other kerb's walk and where the walk's own bend would fold it over. So corners fan
+# round, walks that meet share a joint, and nothing overlaps or leaves a hole; a mortar bed lies under all of it.
 def rect_sd(px, pz, x0, x1, z0, z1):   # signed distance to an axis box (negative inside)
     qx = np.maximum(x0 - px, px - x1); qz = np.maximum(z0 - pz, pz - z1)
     return np.hypot(np.maximum(qx, 0), np.maximum(qz, 0)) + np.minimum(np.maximum(qx, qz), 0)
@@ -204,21 +199,29 @@ def bridge_sd(px, pz, X, half_len, half_w):   # the box round a bridge (crossing
     _, P_, T_ = X; dx, dz = np.asarray(px) - P_[0], np.asarray(pz) - P_[1]
     u, w = dx * T_[0] + dz * T_[1], -dx * T_[1] + dz * T_[0]
     return rect_sd(u, w, -half_len, half_len, -half_w, half_w)
-def no_kerb(px, pz):   # > 0 where a kerb may stand: not in the street (build_town.py has its own), on a bridge or a paved square
-    return np.minimum.reduce([street_sd(px, pz, .25), bridge_sd(px, pz, MAIN_X, SB_L, 6.0),
-                              bridge_sd(px, pz, MAPLE_X, CB_L, 6.0), paved_sd(px, pz) + .05])
-def walk_ok(px, pz):   # > 0 where a sidewalk may run: also not round the street, on the square, the cul-de-sac's island or the lake shore
-    return np.minimum.reduce([no_kerb(px, pz), street_sd(px, pz, 2.7), paved_sd(px, pz) - .25,
-                              np.hypot(np.asarray(px) - LOOP_C[0], np.asarray(pz) - LOOP_C[1]) - LOOP_R, (lake_q(px, pz) - 1.32) * 10.0])
-def net_z(px, pz, sd):
-    """The asphalt's top: a 5 cm crown that levels off in the middle of junctions, a gutter channel along the kerb, and
-    the stone bridge's hump on Main Street."""
-    d = -np.asarray(sd); H = 3.0
-    z = np.where(d >= .3, .05 * np.maximum(0, 1 - ((H - np.minimum(d, H)) / (H - .3)) ** 2), -.035 * np.clip((.3 - d) / .15, 0, 1))
+def no_kerb(px, pz):   # > 0 where a kerb may stand: not on a paved round or square
+    return paved_sd(px, pz) + .05
+def walk_ok(px, pz):   # > 0 where a town walk may run (the lamps stand on them): off the street, bridges, square, the cul-de-sac's island, the lake shore
+    return np.minimum.reduce([np.maximum(np.asarray(px, float) - 20.2, np.abs(np.asarray(pz, float)) - (st_ke(px) + 2.7)), bridge_sd(px, pz, MAIN_X, SB_L, 6.0),
+                              bridge_sd(px, pz, MAPLE_X, CB_L, 6.0), paved_sd(px, pz) - .25, off_shore(px, pz)])
+def off_shore(px, pz):
+    return np.minimum(np.hypot(np.asarray(px) - LOOP_C[0], np.asarray(pz) - LOOP_C[1]) - LOOP_R, (lake_q(px, pz) - 1.32) * 10.0)
+def pave_ok(px, pz):   # > 0 where pavers may lie: into the covered bridge's portal but no further, and inside the stone bridge's parapets
+    _, P_, T_ = MAIN_X; dx, dz = np.asarray(px) - P_[0], np.asarray(pz) - P_[1]
+    u, w = np.abs(dx * T_[0] + dz * T_[1]), np.abs(-dx * T_[1] + dz * T_[0])
+    side = 4.72 + 1.3 * ssf(SB_L + .8, SB_L + 3.4, u) - w
+    return np.minimum.reduce([bridge_sd(px, pz, MAPLE_X, CB_L - .15, 6.0), paved_sd(px, pz) - .01, off_shore(px, pz), np.where((u < SB_L + 3.4) & (w < 9), side, 9.0)])
+def hump_z(px, pz):   # the stone bridge's rise, over its road and walks
     _, P_, T_ = MAIN_X; dx, dz = np.asarray(px) - P_[0], np.asarray(pz) - P_[1]
     u, w = dx * T_[0] + dz * T_[1], -dx * T_[1] + dz * T_[0]
-    hump = MAIN.hump[2] * np.cos(np.pi * np.minimum(np.abs(u), SB_L) / (2 * SB_L)) ** 2 * (np.abs(u) < SB_L)
-    return z + hump * ssf(5.5, 4.0, np.abs(w))
+    return MAIN.hump[2] * np.cos(np.pi * np.minimum(np.abs(u), SB_L) / (2 * SB_L)) ** 2 * (np.abs(u) < SB_L) * ssf(7.5, 5.5, np.abs(w))
+def road_top(px, pz):
+    """The asphalt's top: a 5 cm crown that levels off in the middle of junctions, a soft gutter along the kerb, and the
+    stone bridge's hump. The street keeps its own crown (build_town.py), blending into the roads that leave it."""
+    px, pz = np.asarray(px, float), np.asarray(pz, float); d = -road_sd(px, pz); H = 3.0
+    z = .05 * np.maximum(0, 1 - ((H - np.clip(d, .3, H)) / (H - .3)) ** 2)
+    k = ssf(2.0, 0, np.maximum(np.maximum(px - 18.0, np.abs(pz) - 3.2 - SPK), 0))
+    return z * (1 - k) + lane_crown(px, pz) * k + gutter(d) * ssf(-20.0, -19.0, px) + hump_z(px, pz)
 def marching(F, X0, Z0, step):
     """The cells' pieces of the region F < 0 (F on grid points (X0 + i step, Z0 + j step)): polygons as lists of vertex
     keys, a key -> (x, z) map (corners and edge crossings are shared, so the mesh has no cracks), and the boundary's
@@ -266,120 +269,79 @@ def chains(segs):
             run.append(n); seen.add(n); prev, cur = cur, n
         if len(run) > 2: out.append(run)
     return out
-XG = np.arange(TB[0], TB[1] + NET_STEP, NET_STEP); ZG = np.arange(TB[2], TB[3] + NET_STEP, NET_STEP)
-NX_, NZ_ = np.meshgrid(XG, ZG, indexing='ij'); SD = net_sd(NX_, NZ_)
-# the asphalt: the shape, less the street's own asphalt (build_town.py Town_street)
-FA = np.maximum(SD, -np.maximum(NX_ - 20.0, np.abs(NZ_) - (st_ke(NX_) + .05)))
-polys, pos, _ = marching(FA, XG[0], ZG[0], NET_STEP)
-keys = list(pos); idx = {k: n for n, k in enumerate(keys)}
-P2 = np.array([pos[k] for k in keys]); PZ = net_z(P2[:, 0], P2[:, 1], net_sd(P2[:, 0], P2[:, 1]))
-o = poly('RoadNetwork', [BL(px, pz, h) for (px, pz), h in zip(P2, PZ)], [tuple(idx[k] for k in p_) for p_ in polys], ASPH)
-me_ = o.data; uvl = me_.uv_layers.new(name='UVMap')
-for li, lp in enumerate(me_.loops): co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / ASPH_TILE, co.y / ASPH_TILE)
-if me_.polygons[0].normal.z < 0:
-    for p_ in me_.polygons: p_.flip()
-for p_ in me_.polygons: p_.use_smooth = False
-put(o, gr)
-# the kerb: the shape's edge, wherever a kerb may stand, smoothed a little, with a bevelled granite profile
-_, kpos, ksegs = marching(SD, XG[0], ZG[0], NET_STEP)
-KP = [(0, -.04), (0, .135), (.035, .17), (.2, .17), (.2, -.04)]   # (out from the asphalt's edge, height)
+from mathutils.kdtree import KDTree
+in_street = lambda px, pz: px < 20.0 and pz > -10.8   # the part of all this that goes in Town_street
+XG = np.arange(TB[0], TB[1] + NET_STEP, NET_STEP / 2); ZG = np.arange(TB[2], TB[3] + NET_STEP, NET_STEP / 2)
+SD = road_sd(*np.meshgrid(XG, ZG, indexing='ij'))
+# the asphalt, 8 cm on under the kerb
+polys, pos, _ = marching(SD[::2, ::2] - .08, XG[0], ZG[0], NET_STEP)
+AT = np.array(list(pos.values())); AZ = dict(zip(pos, road_top(AT[:, 0], AT[:, 1])))
+for name, rt_, street in (('Road', st, True), ('RoadNetwork', gr, False)):
+    ps = [p_ for p_ in polys if in_street(*np.mean([pos[k] for k in p_], 0)) == street]; keys = list(dict.fromkeys(k for p_ in ps for k in p_)); idx = {k: n for n, k in enumerate(keys)}
+    o = poly(name, [BL(*pos[k], AZ[k]) for k in keys], [tuple(idx[k] for k in p_) for p_ in ps], ASPH); me_ = o.data; uvl = me_.uv_layers.new(name='UVMap')
+    for li, lp in enumerate(me_.loops): co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / ASPH_TILE, co.y / ASPH_TILE)
+    if me_.polygons[0].normal.z < 0: me_.flip_normals()
+    for p_ in me_.polygons: p_.use_smooth = True
+    me_.normals_split_custom_set_from_vertices([(0, 0, 1)] * len(me_.vertices) if street else [tuple(Vector((-(hump_z(x_ + .1, z_) - hump_z(x_ - .1, z_)) / .2, (hump_z(x_, z_ + .1) - hump_z(x_, z_ - .1)) / .2, 1)).normalized()) for x_, z_ in (pos[k] for k in keys)])
+    put(o, rt_)
+# the kerb's line: the shape's edge wherever a kerb may stand, evened out to a point every 20 cm and set back on the edge
+_, kpos, ksegs = marching(SD, XG[0], ZG[0], NET_STEP / 2)
 def mid_ok(a, b): m = (np.array(kpos[a]) + np.array(kpos[b])) / 2; return no_kerb(m[0], m[1]) > 0
-KRUNS = []   # (points, outward normals, arc lengths) per run: the sidewalk's UVs follow them too
-kv, kf = [], []
+KRUNS = []   # (points, outward normals, arc lengths) per run
 for run in chains([s_ for s_ in ksegs if mid_ok(*s_)]):
-    closed = run[0] == run[-1]; Q = np.array([kpos[k] for k in (run[:-1] if closed else run)], float)
-    for _ in range(3):   # a light smoothing pass (the ends stay put)
-        R_ = (np.roll(Q, 1, 0) + np.roll(Q, -1, 0)) / 2
-        if not closed: R_[0], R_[-1] = Q[0], Q[-1]
-        Q = Q * .5 + R_ * .5
-    T = (np.roll(Q, -1, 0) - np.roll(Q, 1, 0))
-    if not closed: T[0], T[-1] = Q[1] - Q[0], Q[-1] - Q[-2]
-    T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9; Nn = np.stack([-T[:, 1], T[:, 0]], 1)
-    flip = net_sd(Q[:, 0] + Nn[:, 0] * .3, Q[:, 1] + Nn[:, 1] * .3) < net_sd(Q[:, 0] - Nn[:, 0] * .3, Q[:, 1] - Nn[:, 1] * .3)
-    Nn[flip] *= -1   # out of the road
-    L_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); KRUNS.append((Q, Nn, L_))
-    b0, npf, nq = len(kv), len(KP), len(Q)
-    for q, nn in zip(Q, Nn):
-        for dl, dz in KP: kv.append(BL(q[0] + nn[0] * dl, q[1] + nn[1] * dl, dz))
-    for i in range(nq if closed else nq - 1):
-        i2 = (i + 1) % nq
-        for c in range(npf - 1): kf.append((b0 + i * npf + c, b0 + i * npf + c + 1, b0 + i2 * npf + c + 1, b0 + i2 * npf + c))
-    if not closed:
-        kf.append(tuple(b0 + c for c in range(npf))); kf.append(tuple(b0 + (nq - 1) * npf + c for c in range(npf))[::-1])
-o = poly('CurbNetwork', kv, kf, CURB)
-bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
-put(o, gr)
-# the sidewalk: from under the kerb's back out to NET_WALK past it, flat at .15, its outer edge dropping to the snow
-FW = np.maximum.reduce([SD - (NET_WALK + .2), .04 - SD, -walk_ok(NX_, NZ_)])   # from just behind the kerb's face: at .1 the blended
-# field (smin) ran wider than true distance at the corners and the walk pulled away from the kerb, showing snow (Christian 2026-12-12)
-# where walks from opposite kerbs meet, they now pave through (the snow pockets left there read as holes, Christian
-# 2026-12-12); the slab pattern's seam there is kept clean by the rigid UVs below
-from mathutils.kdtree import KDTree
-polys, pos, _ = marching(FW, XG[0], ZG[0], NET_STEP)
-keys = list(pos); idx = {k: n for n, k in enumerate(keys)}
-o = poly('SidewalkNetwork', [BL(*pos[k], .15) for k in keys], [tuple(idx[k] for k in p_) for p_ in polys], WALKS)
-bm = bmesh.new(); bm.from_mesh(o.data)
-for f_ in bm.faces:
-    if f_.normal.z < 0: f_.normal_flip()
-edge = [e for e in bm.edges if e.is_boundary]
-ext = bmesh.ops.extrude_edge_only(bm, edges=edge)
-for v_ in ext['geom']:
-    if isinstance(v_, bmesh.types.BMVert): v_.co.z = -.06
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
-# UVs from the nearest kerb point, per corner of each face: u along the kerb, v out from it, so the slabs' joints run
-# square to the kerb and fan round the corners. A face whose corners find different kerbs (where two walks meet) takes
-# one kerb point for all its corners, and a closed kerb's start and end are joined up.
-from mathutils.kdtree import KDTree
-pts = [(ri, q, n_, l_, np.array([n_[1], -n_[0]])) for ri, (Q, Nn, L_) in enumerate(KRUNS) for q, n_, l_ in zip(Q, Nn, L_)]
-rlen = [L_[-1] + np.linalg.norm(Q[0] - Q[-1]) for (Q, Nn, L_) in KRUNS]
-kd = KDTree(len(pts))
-for n_, p_ in enumerate(pts): kd.insert((p_[1][0], p_[1][1], 0.0), n_)
+    Q = np.array([kpos[k] for k in run], float); L_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
+    if L_[-1] < 1.0: continue
+    n = int(round(L_[-1] / .2)) + 1; ss_ = np.linspace(0, L_[-1], n); Q = np.stack([np.interp(ss_, L_, Q[:, 0]), np.interp(ss_, L_, Q[:, 1])], 1)
+    for _ in range(3):
+        gx, gz = [(road_sd(Q[:, 0] + a, Q[:, 1] + b) - road_sd(Q[:, 0] - a, Q[:, 1] - b)) / .1 for a, b in ((.05, 0), (0, .05))]
+        G = np.stack([gx, gz], 1); G /= np.linalg.norm(G, axis=1)[:, None] + 1e-9; Q = Q - G * road_sd(Q[:, 0], Q[:, 1])[:, None]
+    if run[0] == run[-1]: Q[-1], G[-1] = Q[0], G[0]
+    KRUNS.append((Q, G, np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])))
+kd = KDTree(sum(len(Q) for Q, _, _ in KRUNS)); n = 0
+for Q, _, _ in KRUNS:
+    for q in Q: kd.insert((q[0], q[1], 0), n); n += 1
 kd.balance()
-me_ = o.data; uvl = me_.uv_layers.new(name='UVMap')
-def kerb_uv(ni, x_, z_):
-    ri, q, nn, l0, tt = pts[ni]; dx, dz = x_ - q[0], z_ - q[1]
-    return ri, (l0 + dx * tt[0] + dz * tt[1]) / 2.4, (dx * nn[0] + dz * nn[1] - .2) / 2.4
-vuv = [kerb_uv(kd.find((v_.co.x, -v_.co.y, 0.0))[1], v_.co.x, -v_.co.y) for v_ in me_.vertices]
-def stretched(P, U):   # a face's UVs off true scale (2.4 m a tile) by over 25%, or skewed: from its first three corners
-    e1, e2 = P[1] - P[0], P[2] - P[0]; d1 = (U[1][0] - U[0][0], U[1][1] - U[0][1]); d2 = (U[2][0] - U[0][0], U[2][1] - U[0][1])
-    det = d1[0] * d2[1] - d1[1] * d2[0]
-    if abs(det) < 1e-9: return True
-    du = (e1 * d2[1] - e2 * d1[1]) / det; dv = (e2 * d1[0] - e1 * d2[0]) / det
-    s1, s2 = du.length / 2.4, dv.length / 2.4
-    if min(s1, s2) < 1e-6: return True
-    return not (.8 < s1 < 1.25 and .8 < s2 < 1.25) or abs(du.normalized().dot(dv.normalized())) > .25
-FUV, RIG = {}, []   # each face's UVs; faces whose kerb UVs would stretch or straddle two kerbs
-for f_ in me_.polygons:
-    vs = [me_.loops[li].vertex_index for li in f_.loop_indices]; rs = {vuv[k][0] for k in vs}
-    if len(rs) > 1: RIG.append(f_.index); continue
-    uv_ = [vuv[k][1:] for k in vs]; L2 = rlen[rs.pop()] / 2.4; us = [u for u, _ in uv_]
-    if max(us) - min(us) > L2 / 2: uv_ = [(u + L2 if u < L2 / 2 else u, v) for u, v in uv_]   # across a closed kerb's seam
-    if stretched([me_.vertices[k].co for k in vs], uv_): RIG.append(f_.index); continue
-    FUV[f_.index] = uv_
-# the rigid faces in touching patches (a bend's inside, a corner, a junction): one kerb point's frame for each whole patch,
-# so its slabs keep their size and run on unbroken (a frame per face read as a fan of mismatched triangles)
-par = {f: f for f in RIG}
-def root(f):
-    while par[f] != f: par[f] = par[par[f]]; f = par[f]
-    return f
-by_v = {}
-for f in RIG:
-    for k in me_.polygons[f].vertices: by_v.setdefault(k, []).append(f)
-for fs in by_v.values():
-    for f in fs[1:]: par[root(f)] = root(fs[0])
-patches = {}
-for f in RIG: patches.setdefault(root(f), []).append(f)
-for fs in patches.values():
-    tops = [f for f in fs if me_.polygons[f].normal.z > .5] or fs
-    A = sum(me_.polygons[f].area for f in tops) or 1.0
-    c = sum((me_.polygons[f].center * me_.polygons[f].area for f in tops), Vector()) / A
-    ni = kd.find((c.x, -c.y, 0.0))[1]
-    for f in fs: FUV[f] = [kerb_uv(ni, me_.vertices[k].co.x, -me_.vertices[k].co.y)[1:] for k in me_.polygons[f].vertices]
-for f_ in me_.polygons:
-    vs = [me_.loops[li].vertex_index for li in f_.loop_indices]
-    # the outer edge's drop (z < 0, extruded from the top's boundary): v runs on down it at true scale, not squashed into 2 cm
-    for li, k, (u, v) in zip(f_.loop_indices, vs, FUV[f_.index]): uvl.data[li].uv = (u, v + (me_.vertices[k].co.z < 0) * .21 / 2.4)
-put(o, gr)
+def reach(run):
+    """How far out from each point of the kerb its own walk goes."""
+    Q, Nn, S = run; out = np.zeros(len(Q)); ds = np.arange(.25, WALK_W + .001, .05)
+    turn = np.gradient(np.unwrap(np.arctan2(Nn[:, 1], Nn[:, 0])), S); T = np.gradient(Q, axis=0); turn *= np.sign(T[:, 0] * Nn[:, 1] - T[:, 1] * Nn[:, 0])
+    ok = np.stack([pave_ok(Q[:, 0] + Nn[:, 0] * d, Q[:, 1] + Nn[:, 1] * d) for d in ds], 1) > 0
+    for i in range(len(Q)):
+        for j, d in enumerate(ds):
+            p = Q[i] + Nn[i] * d
+            if not ok[i, j] or d * turn[i] > .93 or kd.find((p[0], p[1], 0))[2] < d - .012: break
+            out[i] = d
+    north = (Q[:, 0] < -16.5) & (Q[:, 1] < 0); return np.where(north, out * walk_end(Q[:, 0]), out)
+def spans_where(S, on):   # the arc spans over which `on` holds
+    k = np.flatnonzero(np.diff(np.concatenate([[0], on.astype(int), [0]]))); return [(S[a], S[b - 1]) for a, b in zip(k[::2], k[1::2]) if b - a > 2]
+kr = np.random.default_rng(31); lost = 0; REACH = [reach(r) for r in KRUNS]
+KM, PM, BM = [{True: Clay(), False: Clay()} for _ in range(3)]
+for run, D in zip(KRUNS, REACH):
+    inside_ = np.array([in_street(*q) for q in run[0]])
+    for street in (True, False):
+        for a, b in spans_where(run[2], inside_ == street):
+            i0 = int(np.searchsorted(run[2], b)); b2 = run[2][min(i0 + 1, len(run[2]) - 1)] if not street or b < run[2][-1] else b   # up to the next span's first point
+            kerb_stones(KM[street], run, [(a, b2)], kr); on = (D > .45) & (run[2] >= a - 1e-6) & (run[2] <= b2 + 1e-6)
+            lost += pavers(PM[street], run, D, spans_where(run[2], on), kr); bed(BM[street], run, np.where(bridge_sd(run[0][:, 0], run[0][:, 1], MAPLE_X, CB_L, 6.0) < 0, .6, D), [(a, b2)])   # up to the covered bridge's boards too
+def meet_round(run, D, i, away):
+    """Pavers from a walk's square end (the run's point i) on to the edge of the flagstone round it stops at, if it does."""
+    Q, Nn, _ = run; q, n = Q[i], Nn[i]
+    for cx, cz, r in DISCS.values():
+        if abs(np.hypot(*(q - (cx, cz))) - r) > .4: continue
+        C = np.array((cx, cz)); ang = lambda p: math.atan2(p[1] - cz, p[0] - cx); rim = lambda a, g=0.0: C + (r + g) * np.array((math.cos(a), math.sin(a)))
+        side = np.array([q + n * d for d in np.linspace(KERB_W, D[i], 3)]); a = np.unwrap([ang(p) for p in side])
+        for k in range(2):   # inner and outer paver, each from the walk's end to the round's rim
+            arc = [rim(t, .01) for t in np.linspace(a[k + 1], a[k], 4)]
+            PM[False].paver([side[k], side[k + 1]] + arc, WALK_TOP, (0, k, 4, 4), PAVER)
+        BM[False].paver([side[0] - away * .1, side[2] + n * .05 - away * .1] + [rim(t, -.1) for t in np.linspace(a[2], a[0], 6)], WALK_TOP - .028, None, ((0, -.12, .95), (.004, 0, .05)))
+for run, D in zip(KRUNS, REACH):
+    for i, j in ((0, 1), (-1, -2)):
+        e = run[0][i] - run[0][j]
+        if D[i] > 1: meet_round(run, D, i, e / np.linalg.norm(e))
+for street, rt_ in ((True, st), (False, gr)):
+    KM[street].out('Curb' if street else 'CurbNetwork', CURB, rt_, hump_z); PM[street].out('Sidewalk' if street else 'SidewalkNetwork', WALK, rt_, hump_z)
+    BM[street].out('SidewalkBed', MORTAR, rt_, hump_z)
+print('TOWN_STREETS', len(KRUNS), 'kerbs,', round(sum(r[2][-1] for r in KRUNS)), 'm;', sum(len(M.F) for d_ in (KM, PM, BM) for M in d_.values()), 'faces;', lost, 'pavers too small to lay')
 # Main Street's centre line is drawn with every road's below (lane paint and traffic control); its old dashes' random
 # draws stay, so everything placed after keeps its looks
 for k in np.arange(3.0, MAIN.S[-1] - 4, 2.9):
@@ -388,55 +350,18 @@ for k in np.arange(3.0, MAIN.S[-1] - 4, 2.9):
 
 
 # ---------------------------------------------------------------- the square and the flagstone rounds
-def flag_tex(n=1024, seed=5):
-    """Flagstones for 4 m: rows of rectangular stones, staggered, with dark mortar, a little frost."""
-    rng = np.random.default_rng(seed); alb = np.zeros((n, n)); px = n / 4.0
-    y = 0.0
-    while y < 4.0 - .05:
-        h = min(rng.uniform(.35, .6), 4.0 - y); x0 = rng.uniform(0, .5); xx = -x0
-        while xx < 4.0:
-            w = rng.uniform(.4, .9); c = rng.uniform(.55, .72)
-            a, b = int(max(0, xx) * px), int(min(4.0, xx + w) * px); r0, r1 = int(y * px), int((y + h) * px)
-            alb[r0:r1, a:b] = c; xx += w
-            if xx < 4.0: alb[r0:r1, max(0, int(xx * px) - 2):int(xx * px) + 2] = .3
-        alb[max(0, int((y + h) * px) - 2):int((y + h) * px) + 2, :] = .3
-        y += h
-    fy = np.fft.fftfreq(n)[:, None] * n; fx = np.fft.fftfreq(n)[None, :] * n; k = np.sqrt(fx * fx + fy * fy)
-    def fnoise(sc):
-        f = np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * np.exp(-(k / sc) ** 2)).real; return f / (np.abs(f).max() + 1e-9)
-    alb = alb * (1 + fnoise(300) * .08) + np.clip(fnoise(6) - .2, 0, 1) * .25   # grain, and frost drifted in patches
-    im = bpy.data.images.new('FlagstoneAlbedo', n, n, alpha=False); px_ = np.ones((n, n, 4), np.float32)
-    px_[..., :3] = np.clip(alb, 0, 1)[..., None] * np.array([1.0, .98, .95]); im.pixels.foreach_set(px_.ravel()); im.update()
-    im.file_format = 'WEBP'; im.pack()
-    m = bpy.data.materials.new('Flagstone'); m.use_nodes = True; nt = m.node_tree
-    bsdf = next(nd for nd in nt.nodes if nd.type == 'BSDF_PRINCIPLED'); ta = nt.nodes.new('ShaderNodeTexImage'); ta.image = im
-    nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color']); bsdf.inputs['Roughness'].default_value = .85
-    return m
-FLAG = flag_tex()
-def slab(name, outline, top, m, uv=4.0, edge=True):
-    """A paved slab from a convex outline (Godot x, z points, in order): a top face fanned from the middle and a skirt
-    down to -.12, with an edging of kerb stones round it."""
-    c = np.mean(outline, 0); n = len(outline)
-    v = [BL(c[0], c[1], top)] + [BL(p[0], p[1], top) for p in outline] + [BL(p[0], p[1], -.12) for p in outline]
-    f = []
-    for k in range(n):
-        a, b_ = 1 + k, 1 + (k + 1) % n; f.append((0, a, b_)); f.append((a, a + n, b_ + n, b_))
-    o = poly(name, v, f, m); me_ = o.data
-    if me_.polygons[0].normal.z < 0:
-        for p_ in me_.polygons: p_.flip()
-    uvl = me_.uv_layers.new(name='UVMap')
-    for li, lp in enumerate(me_.loops): co = me_.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / uv, co.y / uv)
-    put(o, gr)
-    if not edge: return   # the square: Square Street's kerb is its edge
-    M = Mesher()   # edging stones on the rim, a little proud
-    for k in range(n):
-        p, q = np.array(outline[k]), np.array(outline[(k + 1) % n]); L_ = np.linalg.norm(q - p)
-        if L_ < .05: continue
-        m_ = (p + q) / 2; ang = math.atan2(-(q - p)[1], (q - p)[0])
-        M.box(BL(m_[0], m_[1], top + .005), (L_ + .02, .22, .05), rot=(0, 0, ang))
-    M.out(name + 'Edge', CURB, gr)
-slab('Square', rrect(*PLAZA, n=12), .15, FLAG, edge=False)
-for k, (cx, cz, r) in DISCS.items(): slab('Round' + k, circle(cx, cz, r), .15, FLAG)
+fr_ = np.random.default_rng(12)
+def paved(name, outline, rim):
+    """Flagstones over a convex outline (x, z points in order), on a bed that runs on under the kerb round it; with rim, its own."""
+    C = np.array(outline); C = C if _area(C) > 0 else C[::-1]; M, B = Clay(), Clay(); inner = _inset(C, KERB_W + .004) if rim else C
+    n = flags(M, inner, fr_); M.out(name + 'Flags', WALK, gr)
+    B.paver([tuple(q) for q in (C if rim else _inset(C, -.1))], WALK_TOP - .028, None, ((0, -.25, .95), (.004, 0, .05))); B.out(name + 'Bed', MORTAR, gr)
+    if rim:
+        Q = np.vstack([C, C[:1]]); S = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); Nn = C.mean(0) - Q; Nn /= np.linalg.norm(Nn, axis=1)[:, None]
+        K = Clay(); kerb_stones(K, (Q, Nn, S), [(0, S[-1])], fr_); K.out('Curb' + name, CURB, gr)
+    return n
+n = paved('Square', rrect(*PLAZA, n=12), False) + sum(paved('Round' + k, circle(cx, cz, r, 60), True) for k, (cx, cz, r) in DISCS.items())
+print('TOWN_FLAGS', n, 'too small to lay')
 # the cul-de-sac's island: a round dry-stone planter inside its kerb, heaped with snow, the old giant maple growing out of it
 # (layout maples: Maple_grand). The old flat snow cone ran out over the kerb (Christian 2026-12-12)
 IR_ = LOOP_R - LOOP.half - .22   # just inside the kerb's back
@@ -582,9 +507,6 @@ US = np.linspace(-SB_L, SB_L, 57)
 deck_b = lambda u: arch(u) if abs(u) < 5.0 else -1.3
 prism('BridgeDeck', US, -5.15, 5.15, deck_b, lambda u: hump(u) - .04, BRIDGE_STONE, g)   # under the asphalt
 for sy in (-1, 1):
-    y0, y1 = sorted((sy * 3.02, sy * 4.7))   # from the asphalt's edge, its side the kerb (at 3.2 a slot of deck showed between)
-    o_ = prism('BridgeWalk', US, y0, y1, lambda u: hump(u) - .05, lambda u: hump(u) + .15, WALKS, g); uvl = o_.data.uv_layers.new(name='UVMap')
-    for li, lp in enumerate(o_.data.loops): co = o_.data.vertices[lp.vertex_index].co; uvl.data[li].uv = (co.x / 2.4, (abs(co.y) - 3.02) / 2.4)
     y0, y1 = sorted((sy * 4.7, sy * 5.15))
     prism('BridgeParapet', US, y0, y1, lambda u: hump(u) - .05, lambda u: hump(u) + 1.05, BRIDGE_STONE, g)
     y0, y1 = sorted((sy * 4.62, sy * 5.25))
@@ -616,7 +538,7 @@ prism('CBDeck', np.linspace(-CB_L, CB_L, 3), -HW - .1, HW + .1, lambda u: -.7, l
 for u0 in (-CB_L - .6, CB_L - .9):
     put(box('CBAbutment', (1.5, 2 * HW + 1.2, 1.6), (u0 + .75, 0, -.85), BRIDGE_STONE), g)
 for sy in (-1, 1):
-    put(box('CBWalk', (2 * CB_L, 1.4, .18), (0, sy * (HW - .7), .06), mat('CBBoards', 0x7A5234, .85)), g)
+    put(box('CBWalk', (2 * CB_L, 1.4, .19), (0, sy * (HW - .7), .065), mat('CBBoards', 0x7A5234, .85)), g)
     M = Mesher()
     for k in range(int(2 * CB_L / .3)):
         u = -CB_L + .15 + k * .3
@@ -3148,11 +3070,6 @@ LAYOUT['place']['Gas'] = {'x': GAS_AT[0], 'z': GAS_AT[1], 'yaw': 3.1416, 'y': .1
 # angled parking in front of the shops (Christian's reference): white 60 degree stall lines from the kerb, one row running
 # past neighbours on the same side of the same road; paint only, so the road stays drivable
 PARK = mat('ParkPaint', 0xE6E4DC, .7)
-def road_z(r, i, la):
-    if r in ROADS: return r.height(i, la)
-    a = abs(la); h = r.half   # the street (build_town.py crown): crowned lanes to 2.9, the parking lane flat, then the gutter
-    if a > h - .3: return -.035 * min(1.0, (a - (h - .3)) / .15)
-    return .05 * max(0.0, 1 - (a / 2.9) ** 2)
 # only the street has room: its own parking lanes (build_town.py PK). The other roads are two lanes and nothing else
 PARK_ROWS = {}
 def seg_near(p, r):   # nearest point on road r's centreline (between its points: the street has only four) and its index
@@ -3171,7 +3088,7 @@ for fr, fa, w in PARK_AT:
     _, r, i = best; side = 1 if (fr - r.P[i]) @ r.N[i] > 0 else -1
     if r is not STREET: continue
     PARK_ROWS.setdefault((r.name, side), []).append([r.S[i] - w / 2 - 1.5, r.S[i] + w / 2 + 1.5])
-pv, pf = [], []
+PL = Clay()
 DEPTH, ANG, GAP = 4.8, math.radians(60), 3.1   # 4.8 m deep, 2.7 m wide: a car fits without its tail in the lane
 for (rn, side), spans in PARK_ROWS.items():
     # one unbroken row per side on one grid (Christian: every stall the same size; separate runs per shop left odd gaps)
@@ -3185,17 +3102,13 @@ for (rn, side), spans in PARK_ROWS.items():
             if r is STREET and not (-15 < p0[0] < 15): continue   # the parking lane narrows away over the street's last 4 m
             # each line runs from the kerb back out toward the lane and against the traffic, so a car coming along +T (into
             # town, off the mountain) turns in nose first (Christian: the bays faced the wrong way)
-            d_ = -r.N[i] * side * math.sin(ANG) - r.T[i] * math.cos(ANG); wv = np.array([-d_[1], d_[0]]) * .05
-            L_ = DEPTH / math.sin(ANG); n_ = len(pv)
-            for t in np.linspace(0, 1, 7):
-                q = p0 + d_ * L_ * t; la = side * (r.half - .3 - DEPTH * t); h = road_z(r, i, la) + .006
-                pv += [BL(*(q - wv), h), BL(*(q + wv), h)]
-            for k in range(6):
-                a0 = n_ + 2 * k; f_ = (a0, a0 + 1, a0 + 3, a0 + 2); pf.append(f_)
-o = poly('ParkLines', pv, pf, PARK)
-for p_ in o.data.polygons:
-    if p_.normal.z < 0: p_.flip()
-put(o, gr)
+            d_ = -r.N[i] * side * math.sin(ANG) - r.T[i] * math.cos(ANG); wv = np.array([-d_[1], d_[0]])
+            paint_strip(PL, [p0 + d_ * DEPTH / math.sin(ANG) * t for t in np.linspace(0, 1, 14)], [wv] * 14, .05)
+from mathutils.bvhtree import BVHTree
+_road = BVHTree.FromPolygons([BL(*q, AZ[k]) for k, q in pos.items()], [tuple(n[k] for k in p_) for n in [{k: i for i, k in enumerate(pos)}] for p_ in polys])
+def road_mesh(px, pz):   # the asphalt's height as it is modelled (road_top between its points): paint lies on it, never through it
+    return np.array([_road.ray_cast(Vector((a, -b, 9)), Vector((0, 0, -1)))[0].z for a, b in zip(px, pz)])
+PL.out('ParkLines', PARK, gr, road_mesh)
 
 # ---------------------------------------------------------------- lane paint and traffic control (Christian: make it work like a real road)
 # Every road gets the street's clean yellow centre dashes (1.4 m every 2.9 m; Main Street carries the street's on without a
@@ -3209,22 +3122,10 @@ def at_s(r, s):   # point, tangent, normal and index at arc length s along road 
     i = int(np.clip(np.searchsorted(r.S, s) - 1, 0, len(r.P) - 2)); t = (s - r.S[i]) / max(r.S[i + 1] - r.S[i], 1e-6)
     T = r.T[i] * (1 - t) + r.T[i + 1] * t; T = T / np.linalg.norm(T)
     return r.P[i] + (r.P[i + 1] - r.P[i]) * t, T, np.array([-T[1], T[0]]), i
-def ribbon(v, f, r, s0, s1, lat, hw, dz=.005):
+def ribbon(M, r, s0, s1, lat, hw):
     """A painted strip along road r from s0 to s1, centred lat m to the right of the centreline, hw m either side of it."""
-    if hw > .2:   # wide paint (stop lines) in strips across, so it follows the crown instead of sinking under it
-        n = int(math.ceil(hw / .2))
-        for k in range(n): ribbon(v, f, r, s0, s1, lat - hw + (2 * k + 1) * hw / n, hw / n, dz)
-        return
-    a, b = min(s0, s1), max(s0, s1)
-    for k in range(max(1, int(math.ceil((b - a) / .35)))):
-        u0, u1 = a + (b - a) * k / max(1, int(math.ceil((b - a) / .35))), a + (b - a) * (k + 1) / max(1, int(math.ceil((b - a) / .35)))
-        q = []
-        for u in (u0, u1):
-            p, T, N, i = at_s(r, u)
-            for l in (lat - hw, lat + hw):
-                x_, z_ = p + N * l   # the asphalt's own height (net_z), not the nearest centreline point's: that stepped over the bridge's hump
-                q.append(BL(x_, z_, (float(net_z(x_, z_, net_sd(x_, z_))) if r in ROADS else road_z(r, i, l)) + dz))
-        n = len(v); v += [q[0], q[1], q[3], q[2]]; f.append((n, n + 1, n + 2, n + 3))
+    a, b = min(s0, s1), max(s0, s1); q = [at_s(r, u) for u in np.linspace(a, b, max(2, int(math.ceil((b - a) / .35)) + 1))]
+    paint_strip(M, [p + N * lat for p, _, N, _ in q], [N for _, _, N, _ in q], hw)
 def major_half(R, p): return float(st_ke(p[0])) if R is STREET else R.half
 def mouth(r, end, R):
     """Arc length on side road r where it leaves road R's asphalt (walking in from its `end`)."""
@@ -3238,7 +3139,7 @@ def mouth(r, end, R):
 APPROACH = [(MAPLE, 'start', STREET, 'stop', True), (MAPLE, 'end', RING, 'yield', False), (FALLS, 'start', MAPLE, 'stop', False),
             (CHURCH, 'start', RING, 'stop', False), (LAKE, 'start', RING, 'stop', False), (LAKE, 'end', LOOP, 'yield', False), (SHORE, 'start', LAKE, 'stop', False),
             (MAIN, 'end', RING, 'signal', True)]
-YV, YF, WV, WF = [], [], [], []   # yellow and white paint
+YP, WP = Clay(), Clay()   # yellow and white paint
 SOLID = {r.name: [] for r in ROADS}; BLANK = {r.name: [] for r in ROADS}   # s ranges: double solid, no centre line
 SIGNS, SIGNALS = [], []   # (kind, point, facing), (point, facing, group)
 NO_PASS = 15.0
@@ -3251,14 +3152,13 @@ for r, end, R, ctl, zebra in APPROACH:
     lane = r.half - .3
     if ctl == 'yield':   # a row of white triangles ("shark's teeth") pointing at the drivers
         for k in range(int(lane / .6)):
-            l0 = e * (.15 + k * .6); n = len(WV)
+            l0 = e * (.15 + k * .6)
             pA, T, N, i = at_s(r, st_); pB = at_s(r, st_ - e * .55)[0]
-            WV += [BL(*(pA + N * l0), road_z(r, i, l0) + .005), BL(*(pA + N * (l0 + e * .45)), road_z(r, i, l0) + .005), BL(*(pB + N * (l0 + e * .225)), road_z(r, i, l0) + .005)]
-            WF.append((n, n + 1, n + 2))
-    else: ribbon(WV, WF, r, st_, st_ - e * .4, e * lane / 2, lane / 2)
+            WP.paver([pA + N * l0, pA + N * (l0 + e * .45), pB + N * (l0 + e * .225)], 0, None, PAINT_EDGE)
+    else: ribbon(WP, r, st_, st_ - e * .4, e * lane / 2, lane / 2)
     if zebra:   # bars along the road, the width of it, between the stop line and the junction
         for k in range(int((2 * r.half - .6) / 1.0)):
-            ribbon(WV, WF, r, sm - e * .6, sm - e * 3.4, -r.half + .55 + k * 1.0 + .25, .25)
+            ribbon(WP, r, sm - e * .6, sm - e * 3.4, -r.half + .55 + k * 1.0 + .25, .25)
     SOLID[r.name].append((st_ - e * NO_PASS, st_)); BLANK[r.name].append((st_, r.S[-1] + 1) if e > 0 else (-1, st_))
     if ctl == 'signal':
         SIGNALS.append((*right_post(r, st_ - e * .5, e, .9), 0))
@@ -3266,7 +3166,7 @@ for r, end, R, ctl, zebra in APPROACH:
         sc = R.S[int(pdist([r.P[-1] if e > 0 else r.P[0]], R.P)[1][0])]
         for e2 in (1, -1):
             s2 = sc - e2 * (r.half + NET_K + 2.0)
-            ribbon(WV, WF, R, s2, s2 - e2 * .4, e2 * (R.half - .3) / 2, (R.half - .3) / 2)
+            ribbon(WP, R, s2, s2 - e2 * .4, e2 * (R.half - .3) / 2, (R.half - .3) / 2)
             SOLID[R.name].append((s2 - e2 * NO_PASS, s2)); BLANK[R.name].append(tuple(sorted((s2, sc))))
             SIGNALS.append((*right_post(R, s2 - e2 * .5, e2, .9), 1))
     else: SIGNS.append((ctl, *right_post(r, st_ - e * .3, e)))   # (kind, point, facing)
@@ -3277,7 +3177,7 @@ for r in ROADS:
     L_ = r.S[-1]; bl, so = BLANK[r.name], SOLID[r.name]
     t = 1.4 if r is MAIN else .8   # Main carries on the street's dashes (build_town.py: x -19.2 + 2.9 k)
     while t + 1.4 < L_ - (0 if r.closed else .5):
-        if not inside(t, bl) and not inside(t + 1.4, bl) and not inside(t, so, .6) and not inside(t + 1.4, so, .6): ribbon(YV, YF, r, t, t + 1.4, 0, .055)
+        if not inside(t, bl) and not inside(t + 1.4, bl) and not inside(t, so, .6) and not inside(t + 1.4, so, .6): ribbon(YP, r, t, t + 1.4, 0, .055)
         t += 2.9
     mg = []   # overlapping no-passing spans merged: each drawn alone crossed the other's lines (the bridge's and the junction's)
     for a_, b_ in sorted((min(a_, b_), max(a_, b_)) for a_, b_ in so):
@@ -3285,20 +3185,12 @@ for r in ROADS:
         else: mg.append([a_, b_])
     for a_, b_ in mg:
         a_, b_ = max(a_, 0 if not r.closed else a_), min(b_, L_ if not r.closed else b_)
-        for k in range(int(math.ceil((b_ - a_) / 2.0))):   # cut where a blank (a junction box) falls inside
-            u0, u1 = a_ + k * 2.0, min(b_, a_ + (k + 1) * 2.0)
-            if inside((u0 + u1) / 2, bl): continue
-            for l in (-.1, .1): ribbon(YV, YF, r, u0, u1, l, .05)
+        cuts = [a_] + sorted(min(max(c, a_), b_) for q in bl for c in (min(q), max(q))) + [b_]   # cut where a blank (a junction box) falls inside
+        for u0, u1 in zip(cuts, cuts[1:]):
+            if u1 - u0 > .3 and not inside((u0 + u1) / 2, bl): [ribbon(YP, r, u0, u1, l, .05) for l in (-.1, .1)]
 SIGNS.append(('speed', np.array([-13.5, float(st_ke(-13.5)) + .75]), np.array([-1.0, 0.0])))   # facing the cars coming down off the mountain, clear of the welcome sign (x -19.6..-17.2)
 SIGNS.append(('speed', *right_post(MAIN, MAIN.S[-1] - 16, -1)))   # and for those leaving the square
-o = poly('DashCentre', YV, YF, DASH)
-for p_ in o.data.polygons:
-    if p_.normal.z < 0: p_.flip()
-put(o, gr)
-o = poly('DashStopLines', WV, WF, PARK)
-for p_ in o.data.polygons:
-    if p_.normal.z < 0: p_.flip()
-put(o, gr)
+YP.out('DashCentre', DASH, gr, road_mesh); WP.out('DashStopLines', PARK, gr, road_mesh)
 # the signs: modelled plates on galvanised posts, snow on their tops; each built facing -Y, then turned to face its drivers
 SRED, SWHITE, SBLACK = mat('SignRed', 0xB3202A, .45), mat('SignWhite', 0xF2F0EA, .45), mat('SignBlack', 0x1C1C1E, .5)
 SBACK, SPOST = metal('SignBack', 0x9EA2A8, .5, .7), metal('SignPost', 0xA9ADB2, .4, .8)
@@ -3334,7 +3226,7 @@ def road_sign(kind, px, pz, F):
     s_.rotation_euler.z = math.atan2(F[0], F[1]); s_.location = BL(px, pz, .14)
 for kind, p, F in SIGNS: road_sign(kind, p[0], p[1], F)
 LAYOUT['signals'] = [{'x': round(float(p[0]), 3), 'z': round(float(p[1]), 3), 'yaw': round(math.atan2(F[0], F[1]), 4), 'group': g_} for p, F, g_ in SIGNALS]
-print('TOWN_MARKS', len(YF), 'yellow and', len(WF), 'white pieces,', len(SIGNS), 'signs,', len(SIGNALS), 'traffic lights')
+print('TOWN_MARKS', len(YP.F), 'yellow and', len(WP.F), 'white faces,', len(SIGNS), 'signs,', len(SIGNALS), 'traffic lights')
 
 # Town_signal (traffic_signal.gd, signal.tscn): a galvanised pole with a mast arm over the lane toward local -X (the road's
 # middle, seen from the drivers), a head at the arm's end and one on the pole, lenses toward -Y (the drivers). The lenses

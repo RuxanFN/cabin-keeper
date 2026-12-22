@@ -342,21 +342,17 @@ def _gas():
         if out_ >= FLARE: return flat
         t = out_ / FLARE; t = t * t * (3 - 2 * t)
         return min(slab_h(lx, ly), flat + .008) * (1 - t) + flat * t
-    def y_walk(lx):   # the walk's road edge: the road's, curving in over the last 3.4 m to the street's kerb at x -20 (3.2: ke's end)
-        wx = wx_(lx); t = min(max((wx + 23.4) / 3.4, 0.0), 1.0); t = t * t * (3 - 2 * t)
-        return y_kb(lx) * (1 - t) + (3.05 + .15 - GZ_) * t
-    slab_patch('GasWalk', LXS, LXW, y_walk, back=lambda q: y_walk(q) + WALK_OUT, m=WALK, hf=walk_h)
-    KV, KF = [], []                                                             # the kerb, the street's profile, sinking into the ramp's flares
-    kxs = [q for q in np.arange(LXS, LXW + .01, .25)]
-    for run in ([q for q in kxs if q <= LX0 + .01], [q for q in kxs if q >= LX1 - .01]):
-        n0 = len(KV)
-        for k, lx in enumerate(run):
-            top_ = walk_h(lx, y_walk(lx) + .2) + .02; low = top_ - .035
-            prof = [(0, -.04 - LIFT), (0, low), (.035, top_), (.2, top_), (.2, -.04 - LIFT)]
-            KV += [(lx, y_walk(lx) + py, pz) for py, pz in prof]
-            if k: n = len(KV) - 10; KF += [(n + q, n + 5 + q, n + 6 + q, n + q + 1) for q in range(4)]
-        if len(run) > 1: KF += [tuple(range(n0, n0 + 5)), tuple(range(len(KV) - 5, len(KV)))[::-1]]
-    ko = poly('GasKerb', KV, KF, CURB); bm = bmesh.new(); bm.from_mesh(ko.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(ko.data); bm.free(); put(ko, root)
+    # laid from the kerb's line with the town's own stones and pavers (streets.py): the road's edge, which the street's kerb meets at x -20
+    def tz(wx): return np.array([kerb_face(q) for q in np.atleast_1d(wx)])                                   # the kerb's face, town z
+    base = lambda px, pz: np.array([walk_h(GX_ - a, b - GZ_) + LIFT - WALK_TOP for a, b in zip(px, pz)])         # sinks into the driveway's flares
+    local = lambda V, N: (np.stack([GX_ - V[:, 0], -V[:, 1] - GZ_, V[:, 2] - LIFT], 1), N * (-1, -1, 1))        # town -> this model, turned round
+    wx = np.linspace(GX_ - LXW, -20.0, 101); Q = np.stack([wx, tz(wx)], 1); T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
+    run = (Q, np.stack([-T[:, 1], T[:, 0]], 1), np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]))
+    kg = np.random.default_rng(8); D = np.full(len(Q), WALK_W); at_x = lambda q: float(np.interp(q, wx, run[2])); end = run[2][-1]
+    g0, g1 = at_x(GAS_GAP[0]), at_x(GAS_GAP[1]); K_, P_, B_ = Clay(), Clay(), Clay()
+    kerb_stones(K_, run, [(0, g0), (g1, end)], kg); bed(B_, run, D, [(0, end)])
+    pavers(P_, run, D, [(0, g0), (g1, end)], kg); pavers(P_, run, D, [(g0, g1)], kg, first=.0)                  # the ramp's pavers start at the road itself
+    K_.out('CurbGas', CURB, root, base, local); P_.out('SidewalkGas', WALK, root, base, local); B_.out('SidewalkGasBed', MORTAR, root, base, local)
     slab_patch('GasForecourt', LX0, LX1, lambda q: y_kb(q) + WALK_OUT)         # GAS_GAP's width, behind the walk
     slab_patch('GasForecourtE', LX0 - 1.2, LX0, lambda q: y_kb(q) + WALK_OUT)   # behind the sidewalk, wider: the bay's apron
     slab_patch('GasForecourtW', LX1, LX1 + .8, lambda q: y_kb(q) + WALK_OUT)    # and the pole sign's corner

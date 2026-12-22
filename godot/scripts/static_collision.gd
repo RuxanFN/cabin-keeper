@@ -18,6 +18,7 @@ const BAKED := "res://data/colliders.res"
 
 static var _baked := {}   ## key (see _shape) -> Shape3D, from BAKED
 static var _used := {}    ## every shape this run asked for: what a bake saves
+static var _baking := "--bake-colliders" in OS.get_cmdline_user_args()   ## a bake never reuses the old file: a mesh reshaped within the same bounds and counts has the same key
 static var misses := 0
 static var _lock := Mutex.new()   # the loading screen and world.gd build on worker threads
 
@@ -92,7 +93,7 @@ static func _body(mi: MeshInstance3D, shape: Shape3D, at := Vector3.ZERO) -> voi
 static func heightmap(mi: MeshInstance3D, gr: float, low := 30.0) -> HeightMapShape3D:
 	var key := "height %s %d %.2f" % [mi.mesh.get_aabb(), _indices(mi.mesh), gr]
 	_lock.lock()
-	if _baked.is_empty() and ResourceLoader.exists(BAKED):
+	if not _baking and _baked.is_empty() and ResourceLoader.exists(BAKED):
 		_baked = load(BAKED).get_meta("shapes")
 	var hs: HeightMapShape3D = _baked.get(key)
 	_lock.unlock()
@@ -147,7 +148,7 @@ static func _shape(m: Mesh, kind: String) -> Shape3D:
 		for i in m.get_surface_count():
 			key += " %d" % (m as ArrayMesh).surface_get_array_len(i)
 	_lock.lock()
-	if _baked.is_empty() and ResourceLoader.exists(BAKED):
+	if not _baking and _baked.is_empty() and ResourceLoader.exists(BAKED):
 		_baked = load(BAKED).get_meta("shapes")
 	var s: Shape3D = _baked.get(key)
 	_lock.unlock()
