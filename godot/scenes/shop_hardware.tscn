@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scripts/shop.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/town_hardware.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/models/props_hardware.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_hardware.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_hardware_in.glb" id="5"]
 
 [node name="Shop" type="Node3D"]
 script = ExtResource("1")
@@ -10,6 +12,10 @@ title = "Hardware"
 kind = "hardware"
 
 [node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("4")]
+
+[node name="Inside" parent="Model" instance=ExtResource("5")]
 
 [node name="Props" parent="." instance=ExtResource("3")]
 
