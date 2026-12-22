@@ -1,7 +1,7 @@
 class_name CheckShopProps
 ## `--inn --check` (world.gd, before the town's life): each store's clay props (blender/build_shop_props.py, `Props` in the
 ## shop's scene) are there in one draw with their map, and what stands on the floor has its hull and is off the walkable
-## ground, so nobody's path runs through it. The diner's own clay is all there too. The places people use (doors, counters, clerks) are CheckTownLife.run's.
+## ground, so nobody's path runs through it. The diner's and the coffee house's own clay is all there too. The places people use (doors, counters, clerks) are CheckTownLife.run's.
 ## Returns "" or why it failed. A hull on the walkable ground means a stale bake: `-- --inn --bake-town-nav`.
 
 const STORES := ["Grocery", "Hardware", "Records", "Post", "Diner", "Cafe", "Bakery", "IceCream", "Gas"]
@@ -21,7 +21,7 @@ static func run(town: Node3D) -> String:
 		var mat := ms[0].mesh.surface_get_material(0) as BaseMaterial3D
 		if mat == null or mat.albedo_texture == null or mat.normal_texture == null:
 			return "shop props: %s's have lost their colour or surface map" % s
-		for body in town.get_node(s).find_children("Block_*", "StaticBody3D", true, false):   # the props' and, at the diner, what stands outside it
+		for body in town.get_node(s).find_children("Block_*", "StaticBody3D", true, false):   # the props' and what stands outside the clay shops
 			if String(body.name).begins_with("Block_door"):
 				continue
 			hulls += 1
@@ -32,10 +32,12 @@ static func run(town: Node3D) -> String:
 					var near := nav.walk_point(Vector3(p.x, foot, p.z))
 					if absf(near.y - foot) < 0.3 and Vector2(near.x - p.x, near.z - p.z).length() < 0.05:
 						bad["%s's %s" % [s, body.name]] = true
-	var diner := town.get_node("Diner/Model")   # all clay: build_diner.py's outside and build_diner_inside.py's room
-	for part in ["Clay/NoColDinerOut", "Clay/NoColDinerGlow", "Clay/ShopDoor/NoColDoor", "Inside/NoColDinerIn", "Inside/NoColDinerInGlow", "Inside/NoColDinerInGlass", "Inside/DinerInside", "Town_diner/DinerOutside"]:
-		if diner.get_node_or_null(part) == null:
-			return "shop props: the diner has lost its %s" % part
+	for shop in ["Diner", "Cafe"]:   # all clay: the outside (Clay) and the room (Inside), over the bare shell's colliders
+		for part in ["Clay/NoCol%sOut", "Clay/NoCol%sGlow" if shop == "Diner" else "Clay/NoCol%sOutGlow", "Inside/NoCol%sIn", "Inside/NoCol%sInGlow", "Inside/NoCol%sInGlass", "Inside/%sInside"]:
+			if town.get_node_or_null("%s/Model/%s" % [shop, part % shop]) == null:
+				return "shop props: %s has lost its %s" % [shop, part % shop]
+		if town.get_node_or_null(shop + "/Model/Clay/ShopDoor/NoColDoor") == null or town.get_node(shop + "/Model").find_child(shop + "Outside", true, false) == null:
+			return "shop props: %s has lost its door or its walls' colliders" % shop
 	if not bad.is_empty():
 		return "shop props: on the walkable ground (rebake: --inn --bake-town-nav): " + ", ".join(bad.keys())
 	if hulls < STORES.size():

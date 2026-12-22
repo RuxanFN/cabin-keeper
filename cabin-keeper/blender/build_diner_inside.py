@@ -12,8 +12,8 @@ Metres, Blender's axes, the diner's own space; a piece is built round its own or
 import bpy, math, os, sys, time
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from clay_kit import *
-from build_diner import Big, rr, along, ring, doorway, spot, cull, glowmat, opt, OUT, STEEL, STEEL2, CHROME, CREAM, RED, RED2, TEAL, IRON, SNOW, GREEN, WOOD, W, D, RC, BASE, WIN0, WIN1, DTOP, H, VX, DOOR, F, Q, L
+from clay_shop import *
+from build_diner import rr, along, ring, doorway, spot, STEEL, STEEL2, CHROME, CREAM, RED, RED2, TEAL, IRON, SNOW, GREEN, WOOD, W, D, RC, BASE, WIN0, WIN1, DTOP, H, VX, DOOR, F, Q, L
 
 VINYL, FORM, INK, PLATE, BRASS = 0xB8302A, 0xF1E8D8, 0x2A2622, 0xF6F2E8, 0xC99A48
 CRUST, CHERRY, COFFEE, CAKE = 0xD9A35E, 0x9A1A24, 0x3A2114, 0xC98A3E
@@ -21,14 +21,7 @@ WALL, FRONT, TABLE = D - .10, .10, BASE + .7825     # the clay wall's face at th
 CX0, CX1, CY0, CY1, CT = -3.7, 4.1, 4.3, 4.95, BASE + 1.0525
 BY, BT = D - .45, BASE + .96     # the back bar's middle and its top
 BOOTHS = (-.75, 1.3, 3.35)
-PIECES, GLOWS = {}, []
-def piece(name, S, tris, *places, vox=.003, hide=None):   # places: (x, y, z, yaw[, scale])
-    def reg(f): PIECES[name] = (f, S, tris, places, vox, hide); return f
-    return reg
-def glows(name, col, power, S, tris, *places):
-    def reg(f): GLOWS.append((name, col, power, S, tris, places, f)); return f
-    return reg
-def shade(a, b, f=5, t=.4): return lambda x, y, z: mix(paint(len(x), a), b, t * ss(noise(x, y, z, f), -.1, 1))
+ROOM = Shop('DinerIn'); piece, glows = ROOM.piece, ROOM.glows
 
 # ---------------------------------------------------------------- the room
 ALL = (-6.05, 6.05, -.05, 7.05)
@@ -417,12 +410,6 @@ def _(c): c.P(lambda x, y, z: smax(smax(arch(x, z, .23), np.abs(y + .235) - .022
 def _(c): P_ = [((.10 if i % 2 == 0 else .045) * math.sin(i * pi / 5), (.10 if i % 2 == 0 else .045) * math.cos(i * pi / 5)) for i in range(10)]; c.slab(P_, .03, 0, (0, 0, 1.47), .010)
 
 # ---------------------------------------------------------------- build
-def mesh_of(name, V, Fc):
-    me = bpy.data.meshes.new(name); me.from_pydata(V, [], Fc); me.update(); o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); return o
-def boxes(name, B):   # (centre x, y, bottom z, size x, y, z)
-    V, Fc = [], []
-    for x, y, z, a, b, h in B: n = len(V); V += [(x + i * a / 2, y + j * b / 2, z + k * h) for i in (-1, 1) for j in (-1, 1) for k in (0, 1)]; Fc += [tuple(n + i for i in f) for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))]
-    return mesh_of(name, V, Fc)
 def solids():
     B = [((CX0 + CX1) / 2, 4.6, BASE, CX1 - CX0, .85, CT - BASE), (CX1 + .16, 4.6, BASE, .33, .62, CT - BASE), (.4, BY, BASE, 8.7, .71, .96), (GX, BY - .02, BASE, 1.84, .82, .98), (GX, BY + .02, H - .60, 2.05, .85, .45),
          (JX, JY, BASE, .54, .84, 1.45), (GMX, GMY, BASE, .30, .30, 1.13), (TX, TY, BASE, .70, .70, 1.4), (TX - .3, TY - .3, BASE, .45, .45, .45), (5.2, 1.9, BASE, .42, .55, .87), (RX, RY_, BASE, .26, .30, 1.75), (4.95, .84, BASE, .44, .44, .90), (*PC, 1.32, .60, .79), (CX0 + .45, CY0 + .3, CT, .46, .44, .5)]
@@ -432,50 +419,14 @@ def solids():
     B += [(x, 3.9, BASE, .34, .34, .78) for x in np.linspace(CX0 + .55, CX1 - .35, 10)]
     return boxes('DinerInside-colonly', B)
 def glass():
-    m = bpy.data.materials.new('ClearGlass'); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value = (*rgb(0xCFE3EA), 1); b.inputs['Roughness'].default_value = .05; out = [boxes('case_glass', [(PC[0], PC[1], PC[2] + .06, 1.24, .53, .69)])]
+    out = [boxes('case_glass', [(PC[0], PC[1], PC[2] + .06, 1.24, .53, .69)])]
     def bell(at, prof, n=28): V = [(at[0] + r * math.cos(i * tau / n), at[1] + r * math.sin(i * tau / n), at[2] + z) for r, z in prof for i in range(n)]; out.append(mesh_of('bell', V, [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(len(prof) - 1) for i in range(n)]))
     for x in (2.0, 2.9): bell((x, CY0 + .3, CT + .115), [(.185, 0), (.185, .08)] + [(.185 * math.cos(a), .08 + .135 * math.sin(a)) for a in np.linspace(.2, pi / 2 - .02, 8)])
     bell((GMX, GMY, BASE + .92), [(.158 * math.cos(a), .158 * math.sin(a)) for a in np.linspace(-1.05, 1.05, 14)])
-    for o in out: only(o); o.data.materials.append(m); bpy.ops.object.shade_smooth() if o.name.startswith('bell') else None
+    for o in out[1:]: only(o); bpy.ops.object.shade_smooth()
     return out
 
-def main():
-    t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); only_ = opt('--only'); want = only_.split(',') if only_ else None; prev = opt('--preview'); his, tris, info = [], [], {}
-    for n, (f, S, tr, places, vox, hide) in PIECES.items():
-        if want and not any(n.startswith(w) for w in want): continue
-        c = Big(n, S, vox, tr); f(c); o = sculpt(c); low = o['low'] * S
-        if hide: cull(o, lambda q, nn: hide(q[:, 0] * S, q[:, 1] * S, q[:, 2] * S + low, nn))
-        his.append(o); tris.append(tr); info[n] = (S, low, places); print('sculpted %-12s %7d faces x%d  %.0fs' % (n, len(o.data.polygons), len(places), time.time() - t0), flush=True)
-    glow, mats = [], {}
-    for i, (n, h, s, S, tr, places, f) in enumerate(GLOWS):
-        if want and 'glow' not in want: continue
-        c = Big('glow%d' % i, S, .0032, tr); f(c); o = sculpt(c); only(o); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tr / 2 / len(o.data.polygons)); m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
-        o.data.color_attributes.remove(o.data.color_attributes['Col']); mats.setdefault(n, None) or mats.update({n: glowmat(n, h, s)}); o.data.materials.append(mats[n]); info[o.name] = (S, o['low'] * S, places); glow.append(o)
-    def spread(o, key):   # a copy of the piece in each of its places
-        S, low, places = info[key]; out = []
-        for p in places:
-            k = p[4] if len(p) > 4 else 1; q = o.copy(); bpy.context.collection.objects.link(q); q.location = (p[0], p[1], p[2] + low * k); q.rotation_euler = (0, 0, math.radians(p[3])); q.scale = (S * k,) * 3; out.append(q)
-        bpy.data.objects.remove(o); return out
-    if prev: return preview([q for o in his for q in spread(o, o.name)], [q for o in glow for q in spread(o, o.name)], prev)
-    area = sum(sum(p.area for p in o.data.polygons) for o in his); print('to bake: %.1f m2 of clay' % area, flush=True)
-    los = bake(his, tris, 4096, 'DinerIn'); print('baked %.0fs' % (time.time() - t0), flush=True)
-    def join(obs, name):
-        for o in obs: o.data = o.data.copy()
-        only(*obs); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = o.data.name = name; return o
-    out = [join([q for n, o in list(los.items()) for q in spread(o, n)], 'NoColDinerIn'), join([q for o in list(glow) for q in spread(o, o.name)], 'NoColDinerInGlow'), join(glass(), 'NoColDinerInGlass')]
-    only(*out, solids())
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'clay_diner_in.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
-    print('DINER INSIDE OK: %s triangles, %.0f s' % (' + '.join(str(sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in out), time.time() - t0), flush=True)
-
-def preview(his, glow, path):
-    from mathutils import Vector
-    sc = bpy.context.scene; sc.render.engine = 'BLENDER_WORKBENCH'; sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'VERTEX'; sh.show_shadows = False; sc.render.resolution_x, sc.render.resolution_y = 1280, 720
-    for o in glow:
-        if 'Col' not in o.data.color_attributes: a = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); b = next(n for n in o.data.materials[0].node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); a.data.foreach_set('color', list(b.inputs['Base Color'].default_value) * len(o.data.vertices))
-    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); bpy.context.collection.objects.link(cam); sc.camera = cam; cam.data.lens = 22; cam.data.clip_start = .02
-    V = {'in': ((.8, 1.2, 2.3), (.4, 5.6, 1.4)), 'left': ((.6, 2.4, 2.3), (-5.6, 2.4, 1.2)), 'right': ((.2, 2.4, 2.3), (5.6, 2.4, 1.2)), 'back': ((.5, 4.0, 2.3), (0, 0, 1.3)), 'behind': ((-4.0, 5.4, 2.4), (3, 5.4, 1.4)),
-         'grill': ((-2.0, 5.2, 2.3), (-2.4, 6.6, 1.7)), 'bar': ((.4, 5.1, 2.2), (.6, 6.7, 1.8)), 'case': ((3.0, 5.1, 2.2), (3.4, 6.7, 1.8)), 'top1': ((-2.6, 3.6, 2.2), (-2.8, 4.7, 1.6)), 'top2': ((2.2, 3.5, 2.2), (2.4, 4.7, 1.6)),
-         'booth': ((.4, 2.2, 1.9), (-.8, .5, 1.2)), 'booth3': ((2.4, 1.9, 1.9), (3.5, .6, 1.2)), 'juke': ((-3.9, 2.5, 1.7), (-5.6, 2.9, 1.35)), 'door': ((-2.6, 3.0, 2.0), (-3.0, .2, 1.6)), 'corner': ((3.6, 3.0, 2.0), (5.3, 2.2, 1.2)), 'chair': ((4.3, 2.3, 1.8), (4.95, .8, 1.1))}
-    for k in opt('--views', ','.join(V)).split(','):
-        e, l = V[k]; cam.location = e; cam.rotation_euler = (Vector(l) - Vector(e)).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = path + '_' + k + '.png'; bpy.ops.render.render(write_still=True)
-if __name__ == '__main__': main()
+VIEWS = {'in': ((.8, 1.2, 2.3), (.4, 5.6, 1.4)), 'left': ((.6, 2.4, 2.3), (-5.6, 2.4, 1.2)), 'right': ((.2, 2.4, 2.3), (5.6, 2.4, 1.2)), 'back': ((.5, 4.0, 2.3), (0, 0, 1.3)), 'behind': ((-4.0, 5.4, 2.4), (3, 5.4, 1.4)),
+    'grill': ((-2.0, 5.2, 2.3), (-2.4, 6.6, 1.7)), 'bar': ((.4, 5.1, 2.2), (.6, 6.7, 1.8)), 'case': ((3.0, 5.1, 2.2), (3.4, 6.7, 1.8)), 'top1': ((-2.6, 3.6, 2.2), (-2.8, 4.7, 1.6)), 'top2': ((2.2, 3.5, 2.2), (2.4, 4.7, 1.6)),
+    'booth': ((.4, 2.2, 1.9), (-.8, .5, 1.2)), 'booth3': ((2.4, 1.9, 1.9), (3.5, .6, 1.2)), 'juke': ((-3.9, 2.5, 1.7), (-5.6, 2.9, 1.35)), 'door': ((-2.6, 3.0, 2.0), (-3.0, .2, 1.6)), 'corner': ((3.6, 3.0, 2.0), (5.3, 2.2, 1.2)), 'chair': ((4.3, 2.3, 1.8), (4.95, .8, 1.1))}
+if __name__ == '__main__': ROOM.build('clay_diner_in', glass, solids, views=VIEWS)

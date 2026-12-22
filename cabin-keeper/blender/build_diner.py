@@ -14,12 +14,9 @@ Big things are sculpted small and scaled up (Big), so the hand-pressed lumps, so
 import bpy, math, os, sys, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from clay_kit import *
+from clay_shop import *
 import clay_kit
 from build_shop_props import hull
-A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-def opt(k, d=None): return A[A.index(k) + 1] if k in A else d
-OUT = opt('--out', os.path.join(HERE, '..', '..', 'godot', 'assets', 'models'))
 
 STEEL, STEEL2, CHROME = 0x8FA3B5, 0x71879B, 0xB3C6D6   # cooler than bare steel: the lamps here are warm
 CREAM, RED, RED2, TEAL, IRON = 0xEFE4CC, 0xB5352B, 0x8E2620, 0x2F8A86, 0x34302E
@@ -30,14 +27,6 @@ BASE, WIN0, WIN1, DTOP, FAS1, H = .6, 1.3, 2.35, 2.7, 2.9, 3.15
 VX, VW, VD, DOOR = -2.4, 2.1, 1.25, .5
 VT = FAS1 - .1
 
-
-class Big(Clay):
-    """A Clay whose parts are given in real metres and sculpted at 1/S."""
-    def __init__(s, name, S, vox, tris): super().__init__(name, vox, tris); s.S = S
-    def at(s, t=(0, 0, 0), ax=0, ay=0, az=0): return super().at(tuple(v / s.S for v in t), ax, ay, az)
-    def P(s, d, col, box, k=.003):
-        S = s.S; c = col if callable(col) else (lambda x, y, z, h=col: paint(len(x), h))
-        super().P(lambda x, y, z: d(x * S, y * S, z * S) / S, lambda x, y, z: c(x * S, y * S, z * S), tuple(v / S for v in box), max(k / S, .0022))
 
 # ---------------------------------------------------------------- the rounded footprint
 def rr(x, y):   # how far outside the walls' line
@@ -353,11 +342,6 @@ def _(c):   # the dark board behind the neon OPEN, hung in the window
 
 
 # ---------------------------------------------------------------- build
-def cull(o, bad):   # drop the faces nobody can see: bad(centres, normals) -> mask, in real metres
-    import bmesh
-    me = o.data; n = len(me.polygons); c, nn = np.empty(n * 3), np.empty(n * 3); me.polygons.foreach_get('center', c); me.polygons.foreach_get('normal', nn)
-    m = bad(c.reshape(-1, 3), nn.reshape(-1, 3)); bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
-    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(m)[0]], context='FACES'); bm.to_mesh(me); bm.free()
 def hidden(name, S, low):
     def f(c, n):
         x, y, z = (c * S).T; z = z + low; r = rr(x, y)
@@ -367,10 +351,6 @@ def hidden(name, S, low):
         if name == 'sign': return z < H + .02
         return np.zeros(len(x), bool)
     return f
-def glowmat(name, h, s):
-    m = bpy.data.materials.new(name); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); c = (*rgb(h), 1)
-    b.inputs['Base Color'].default_value = c; b.inputs['Emission Color'].default_value = c; b.inputs['Emission Strength'].default_value = s; b.inputs['Roughness'].default_value = .4; return m
-
 def main():
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); clay_kit._words.clear(); only_ = opt('--only'); want = only_.split(',') if only_ else None; prev = opt('--preview')
     todo = [(n, f, S, v, t, (0, 0, 0)) for n, (f, S, v, t) in GROUPS.items()] + [(n, f, 2.5, .0030, t, (x, y, yaw)) for n, (x, y, yaw, t, f) in PROPS.items()]
