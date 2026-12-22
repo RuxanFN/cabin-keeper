@@ -769,7 +769,7 @@ const CLOTH := ["MittKnitRed", "SleeveKnitGreen", "MittRibRed", "MittRibDark", "
 
 
 ## The room's wool (quilts, rugs, cushions, linen): the same grazing-edge sheen as the mittens, a little softer.
-const WOOL := ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "RugA", "RugB", "RugC", "RugD", "RugE", "Runner", "Pillow", "Cushion", "Linen",
+const WOOL := ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "QuiltTrim", "RugA", "RugB", "RugC", "RugD", "RugE", "Runner", "Pillow", "Cushion", "Linen",
 	"CotBlanket", "Stripe", "Canvas"]
 
 
