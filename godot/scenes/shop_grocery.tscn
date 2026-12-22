@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scripts/shop.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/town_grocery.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/models/props_grocery.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_grocery.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_grocery_in.glb" id="5"]
 
 [node name="Shop" type="Node3D"]
 script = ExtResource("1")
@@ -11,6 +13,10 @@ kind = "grocery"
 counter = Vector3(0.4, 0.35, -4.4)
 
 [node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("4")]
+
+[node name="Inside" parent="Model" instance=ExtResource("5")]
 
 [node name="Props" parent="." instance=ExtResource("3")]
 
