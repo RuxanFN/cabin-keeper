@@ -249,7 +249,7 @@ c = box('BayCut', (1.24, -1.69 - BAY_Y, BELT - .05 - FLOOR), (0, (BAY_Y - 1.69) 
 boolean(body, c); kill(c)
 def in_tub(c, n): return abs(c.x) < .785 and BAY_Y - .005 < c.y < .565 and FLOOR - .01 < c.z < BELT + .01
 def tub_paint():   # build_car.py calls it again after its last cut into the body: a cut mixes up the material slots
-    paint(body, [(CARPET, lambda c, n: n.z > .9 and abs(c.z - FLOOR) < .01 and in_tub(c, n)), (INT, in_tub)])
+    paint(body, [(CARPET, lambda c, n: n.z > .9 and abs(c.z - FLOOR) < .01 and in_tub(c, n)), (INT, lambda c, n: in_tub(c, n) and not (n.z > .9 and c.z > BELT - .004 and (abs(c.x) > .74 or c.y < GB[2] + .02)))])
 tub_paint()
 # carpet laid over the floor, up the toe board and the firewall, and over the gearbox tunnel
 cabin.append(box('Carpet', (1.55, 1.25, .006), (0, -.07, FLOOR + .003), CARPET))
