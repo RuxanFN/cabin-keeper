@@ -87,10 +87,10 @@ func _nav() -> TownNav:
 	return get_parent().get_node_or_null("Nav") as TownNav
 
 
-## A town-space point onto the walkable ground (never the road), in town space.
-func on_walk(p: Vector3) -> Vector3:
+## A town-space point onto the walkable ground (never the road), in town space (`near`: TownNav.walk_point).
+func on_walk(p: Vector3, near := false) -> Vector3:
 	var nav := _nav()
-	return to_local(nav.walk_point(to_global(p))) if nav else p
+	return to_local(nav.walk_point(to_global(p), near)) if nav else p
 
 
 ## Room between people (the crowd's and the regulars' bodies, the keeper): pushed apart within SPACE m, oncoming walkers
@@ -132,7 +132,7 @@ func steer(b: Guest, st: Dictionary, dt: float, keeper: Node3D, walking: bool, m
 	st.off = off
 	if walking:   # the sidestep actually taken eases too, so snapping to the walkable or letting go of it never jumps
 		var to := b.position + off
-		var q := on_walk(to)
+		var q := on_walk(to, true)
 		var aim := right * right.dot(q - b.position) if Vector2(q.x - to.x, q.z - to.z).length() < 0.25 else Vector3.ZERO
 		var ap: Vector3 = st.get("ap", Vector3.ZERO)
 		ap = ap.move_toward(aim, dt * SIDESTEP)
@@ -140,7 +140,7 @@ func steer(b: Guest, st: Dictionary, dt: float, keeper: Node3D, walking: bool, m
 		b.position += ap
 	elif off.length() > 0.01:
 		var to := b.position + off * dt * 1.5
-		var q := on_walk(to)
+		var q := on_walk(to, true)
 		if Vector2(q.x - to.x, q.z - to.z).length() < 0.25:   # off the walkable (a crossing, the bridge): stay put
 			b.position = q
 

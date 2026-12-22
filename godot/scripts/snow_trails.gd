@@ -44,6 +44,7 @@ const TYRE_HALF := 0.13         ## half a tyre's width (drive_car.tscn wheels)
 const TYRE_WALL := 0.05
 const TYRE_RIM_W := 0.08
 const TREAD := 0.11             ## tread bars this far apart along the track
+const TILES := 4                ## the ring is TILES x TILES meshes, so the view and each lamp's shadow map draw only the ones they reach
 const WADE := 0.3               ## super deep snow: how deep a post-hole goes (the ground is cut out under the ring)
 const WADE_DRAG := 0.17         ## the channel the shins drag between post-holes...
 const WADE_HALF := 0.2          ## ...half its width at the bottom...
@@ -79,7 +80,7 @@ static var inst: SnowTrails = null
 var clock := 0.0
 var chunks: Array[Image] = []
 var tex := Texture2DArray.new()
-var ring: MeshInstance3D
+var ring: Node3D
 var inn: Node3D
 var deepest_tyre := 0.0         ## the deepest groove a tyre pressed so far (the --village check reads it)
 var _fields: Array = []        ## big ground snow given as height grids (add_field), turned into tiles only as they are needed
@@ -140,15 +141,20 @@ func _make_ring() -> void:
 	mat.set_shader_parameter("mode", 2)
 	mat.set_shader_parameter("use_vertex_color", false)
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(HALF * 2.0, HALF * 2.0)
-	plane.subdivide_width = int(HALF * 2.0 / 0.05) - 1   # 5 cm: post-hole walls and clods keep their shape (STEP is a whole number of these)
+	var side := HALF * 2.0 / TILES
+	plane.size = Vector2(side, side)
+	plane.subdivide_width = int(side / 0.05) - 1   # 5 cm: post-hole walls and clods keep their shape (STEP is a whole number of these)
 	plane.subdivide_depth = plane.subdivide_width
-	ring = MeshInstance3D.new()
+	ring = Node3D.new()
 	ring.name = "SnowRing"
-	ring.mesh = plane
-	ring.material_override = mat
-	ring.layers = Fire.SNOW_LAYER
-	ring.custom_aabb = AABB(Vector3(-HALF - 1.0, -40.0, -HALF - 1.0), Vector3(HALF * 2.0 + 2.0, 80.0, HALF * 2.0 + 2.0))   # the vertex shader lifts it onto the ground
+	for i in TILES * TILES:
+		var tile := MeshInstance3D.new()
+		tile.mesh = plane
+		tile.material_override = mat
+		tile.layers = Fire.SNOW_LAYER
+		tile.position = Vector3((i % TILES + 0.5) * side - HALF, 0.0, (i / TILES + 0.5) * side - HALF)
+		tile.custom_aabb = AABB(Vector3(-side / 2.0, -40.0, -side / 2.0), Vector3(side, 80.0, side))   # the vertex shader lifts it onto the ground
+		ring.add_child(tile)
 	ring.visible = false
 	add_child(ring)
 
@@ -782,5 +788,5 @@ func check(at: Vector3) -> String:
 		var fa := (tiles[key][0] as Image).get_data().to_float32_array()
 		for k in range(1, fa.size(), 2):
 			cells += 1 if fa[k] > 0.5 else 0
-	print("snow trails ok: ground map %d tiles (%d cells of snow), ring %d verts, a print %.3f deep, rim %.3f, a tyre %.3f" % [tiles.size(), cells, (ring.mesh as PlaneMesh).subdivide_width + 2, heel, rim, floor_d])
+	print("snow trails ok: ground map %d tiles (%d cells of snow), ring %d verts, a print %.3f deep, rim %.3f, a tyre %.3f" % [tiles.size(), cells, (ring.get_child(0).mesh.subdivide_width + 1) * TILES + 1, heel, rim, floor_d])
 	return ""

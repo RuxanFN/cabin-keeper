@@ -966,6 +966,33 @@ func _perf_town(w: World) -> void:
 		keeper.rotation.y = w.town.global_rotation.y + at[2]
 		NightClock.hold = at[3]
 	await get_tree().create_timer(12.0).timeout
+	for b in get_tree().get_nodes_in_group("townfolk"):
+		var at_b: Vector3 = b.global_position
+		var bits := []
+		for f in [func(): life.on_walk(life.to_local(at_b)), func(): NavigationServer3D.map_get_closest_point(life.get_world_3d().navigation_map, at_b), func(): life._ground(b)]:
+			var t0 := Time.get_ticks_usec()
+			for _k in 20:
+				f.call()
+			bits.append((Time.get_ticks_usec() - t0) / 20.0)
+		print("PERF body %s: us a call: walk point %.0f, map point %.0f, ground ray %.0f" % [b.name, bits[0], bits[1], bits[2]])
+	var nav := w.town.get_node("Nav") as TownNav
+	var worst_nav := 0.0
+	for _k in 2000:
+		var pt: Vector3 = nav.to_global(nav.navigation_mesh.get_vertices()[randi() % nav.navigation_mesh.get_vertices().size()]) + Vector3(randf_range(-1, 1), randf_range(-0.2, 0.2), randf_range(-1, 1))
+		worst_nav = maxf(worst_nav, absf(nav.walk_point(pt).distance_to(pt) - NavigationServer3D.region_get_closest_point(nav.get_rid(), pt).distance_to(pt)))
+	print("PERF grid vs server, worst difference %.4f m" % worst_nav)
+	for q in [life.crowd, life]:
+		var t0 := Time.get_ticks_usec()
+		for _k in 20:
+			q._physics_process(1.0 / 60.0)
+		print("PERF %s physics tick: %.2f ms" % [q.name, (Time.get_ticks_usec() - t0) / 20000.0])
+	print("PERF nav polygons ", (w.town.get_node("Nav") as TownNav).navigation_mesh.get_polygon_count())
+	if "--perf-ablate" in OS.get_cmdline_user_args():
+		await load("res://tools/perf_walk.gd").ablate(get_tree())
+		return
+	if "--perf-scripts" in OS.get_cmdline_user_args():
+		await _perf_scripts()
+		return
 	for step in ["life on", "crowd phys off", "crowd proc off", "life phys off", "life proc off", "hidden", "life off"]:
 		match step:
 			"crowd phys off": life.crowd.set_physics_process(false)
@@ -982,8 +1009,37 @@ func _perf_town(w: World) -> void:
 		await get_tree().create_timer(2.0).timeout
 		var bodies := get_tree().get_nodes_in_group("townfolk").size()
 		var ms: float = await _frames(240)
+		var vp := get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		var cg := Vector4.ZERO   # render CPU, GPU, physics ticks and scripts, ms
+		for _k in 120:
+			await get_tree().process_frame
+			cg += Vector4(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(vp),
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0) / 120.0
+		print("PERF town      render cpu %.2f gpu %.2f, worst physics tick %.2f, worst process %.2f, primitives %d, objects %d" % [cg.x, cg.y, cg.z, cg.w,
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))])
 		print("PERF town %-10s %6.2f ms  draw calls %5d  townfolk %d  nodes %d" % [step, ms,
 			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), bodies, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
+
+
+## `--perf-town --perf-scripts`: every script with a _process or _physics_process called by hand, summed over its nodes: ms a call, biggest first.
+func _perf_scripts() -> void:
+	var cost := {}
+	for n in get_tree().root.find_children("*", "", true, false):
+		if n == self or n.get_script() == null:
+			continue
+		for f in ["_process", "_physics_process"]:
+			if n.has_method(f) and n.can_process() and (n.is_processing() if f == "_process" else n.is_physics_processing()):
+				var t0 := Time.get_ticks_usec()
+				for _k in 10:
+					n.call(f, 0.004)
+				var e: Array = cost.get_or_add("%s %s" % [n.get_script().resource_path.get_file(), f], [0.0, 0])
+				e[0] += (Time.get_ticks_usec() - t0) / 10000.0
+				e[1] += 1
+	var rows := cost.keys()
+	rows.sort_custom(func(a, b): return cost[a][0] > cost[b][0])
+	for r in rows.slice(0, 30):
+		print("PERF script %6.2f ms  x%-4d %s" % [cost[r][0], cost[r][1], r])
 
 
 func _frames(n: int) -> float:

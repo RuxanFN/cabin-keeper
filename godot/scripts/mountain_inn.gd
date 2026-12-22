@@ -289,7 +289,9 @@ func _ready() -> void:
 		ps.dir = args[args.find("--pond-shots") + 1]
 		add_child(ps)
 	add_child(PerfTune.new())
-	if "--perf-walk" in args or "--perf-draw" in args or "--perf-spots" in args or "--perf-bisect" in args or "--perf-cycle" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
+	if "--perf-tris" in args:
+		add_child(load("res://tools/perf_tris.gd").new())
+	if "--perf-walk" in args or "--perf-draw" in args or "--perf-spots" in args or "--perf-bisect" in args or "--perf-cycle" in args or "--perf-ablate" in args:   # drift and hitch numbers for walking (tools/perf_walk.gd)
 		add_child(load("res://tools/perf_walk.gd").new())
 	if "--qa-bump" in args and not by_car:
 		add_child(load("res://tools/qa_bump.gd").new())

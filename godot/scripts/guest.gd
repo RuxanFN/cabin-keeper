@@ -174,6 +174,9 @@ func build(bare := false) -> void:
 		root.free()
 		_dress(data.look, bare)
 		if bare:
+			for mi in person.find_children("*", "MeshInstance3D", true, false):   # buttons, eyes, laces: lost inside the body's own shadow
+				if mi.mesh and mi.mesh.get_aabb().get_longest_axis_size() < 0.12:
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var copy := person.duplicate()
 			TripoSkin.lock.lock()
 			_bare[key] = copy

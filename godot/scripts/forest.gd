@@ -2,12 +2,13 @@ class_name Forest
 extends Node3D
 ## 1.0's woods (FOREST_DECOR, buildForest): scattered pines and young trees just past the fence, a thicker wood behind them and
 ## a ring of cheap silhouettes fading into the fog. Same seed and same placement rules as 1.0 (`rng(2412)`, mulberry32), so the
-## trees stand where they did. One MultiMesh per tree kind and shadow setting; the nearest ring gets trunk colliders.
+## trees stand where they did. One MultiMesh per tree kind, shadow setting and CELL square; the nearest ring gets trunk colliders.
 ## Add under the Inn node (inn coordinates). Replaces the spike's random `_pines()`.
 
 const TREES := preload("res://assets/models/trees.gltf")
 const BOULDERS := [[-11.5, 3.5], [11.8, -2.5], [10.2, 9.5], [-10.5, -6.5], [9.8, -9], [-9.5, 6], [9.4, 4.5]]
 const M := 0xFFFFFFFF
+const CELL := 10.0   ## m: a MultiMesh is culled whole, and one round the whole yard was drawn six times into the porch lantern's shadow map
 
 ## One entry per tree: {kind, x, z, s, sy, ry, cast}
 var decor: Array = []
@@ -156,11 +157,11 @@ func _ready() -> void:
 		if t.kind == "Tree_far" and t.z > 8.0 and absf(t.x - Driveway.cx(t.z)) < 26.0:
 			t.kind = "Tree_pine%d" % (1 + d % 8)
 	var src := TREES.instantiate()
-	var groups := {}   # "kind|cast" -> [Transform3D]
-	var owners := {}   # "kind|cast" -> [decor index]
+	var groups := {}   # "kind|cast|cell" -> [Transform3D]
+	var owners := {}   # "kind|cast|cell" -> [decor index]
 	for d in decor.size():
 		var t: Dictionary = decor[d]
-		var key: String = "%s|%s" % [t.kind, t.cast]
+		var key: String = "%s|%s|%d|%d" % [t.kind, t.cast, floori(t.x / CELL), floori(t.z / CELL)]
 		if not groups.has(key):
 			groups[key] = []
 			owners[key] = []

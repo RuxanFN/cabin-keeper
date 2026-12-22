@@ -152,6 +152,7 @@ func prepare_zone() -> void:
 		else:
 			_vista(mi, 0.05)
 			if mi.name.begins_with("Vista_ridge"):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # hundreds of metres off, past the 45 m the shadows reach; their boxes put them in every shadow map
 				var li := String(mi.name).trim_prefix("Vista_ridge").left(1)
 				ridges.append([mi, _local_xf(mi), MASSIF_H[li], MASSIF_TINT.get(li, 0.0)])
 				if li == "Q":   # the high pass's peaks stand on ground you can walk to from its summit: solid (the other ranges: the apron's collider climbs their slopes)
@@ -404,6 +405,7 @@ func _apron(road_model: Node, far: Node3D, far_hm: HeightMapShape3D) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Road_apron"
 	mi.mesh = st.commit()
+	mi.layers = PerfTune.FAR_LAYER
 	far.add_child(mi)
 	# the collider: the apron's heights; on the terrain (where its own colliders are) sunk well out of the way
 	var low := 1e9

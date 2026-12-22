@@ -429,7 +429,7 @@ func _build_room_air() -> void:
 	rp.origin_offset = Vector3(0, 0.2, 0)
 	rp.intensity = 0.6
 	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED   # SDFGI does the room's ambient
-	rp.cull_mask = 1
+	rp.cull_mask = 1 | PerfTune.FAR_LAYER
 	inn.add_child(rp)
 
 
