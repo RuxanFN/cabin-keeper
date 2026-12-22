@@ -15,6 +15,7 @@ const ITEMS := {
 	"q_aa": ["Smoothing", ["Off", "Med", "High"], [0, 2, 2]], "q_tex": ["Textures", LMH, [2, 2, 2]], "q_lod": ["Detail", LMH, [2, 2, 2]],
 }
 const SCALE := [0.75, 1.0, 1.0]   ## what each preset renders the world at (`settings.q_scale`, -1 follows the preset)
+const MAC_ROWS := [720.0, 1080.0, 1440.0]   ## on a Mac a preset draws the world at most this many pixels high: a Retina window has about 1,900
 
 
 static func level() -> int:
@@ -33,7 +34,18 @@ static func pick(key: String) -> int:
 
 static func scale() -> float:
 	var v := float(GameState.settings.get("q_scale", -1.0))
-	return SCALE[level()] if v < 0.0 or "--gfx" in OS.get_cmdline_user_args() else clampf(v, 0.5, 1.0)
+	return preset_scale() if v < 0.0 or "--gfx" in OS.get_cmdline_user_args() else clampf(v, 0.5, 1.0)
+
+
+static func preset_scale() -> float:
+	if OS.get_name() != "macOS" or DisplayServer.get_name() == "headless":
+		return SCALE[level()]
+	return fit(level(), DisplayServer.window_get_size().y)
+
+
+## The scale that keeps a window `rows` pixels high within the Mac's MAC_ROWS, in the Resolution slider's 5% steps.
+static func fit(q: int, rows: int) -> float:
+	return clampf(snappedf(MAC_ROWS[q] / maxf(rows, 1.0), 0.05), 0.5, SCALE[q])
 
 
 ## True once a row differs from what the preset would pick.
@@ -41,7 +53,7 @@ static func custom() -> bool:
 	for key in ITEMS:
 		if pick(key) != ITEMS[key][2][level()]:
 			return true
-	return not is_equal_approx(scale(), SCALE[level()])
+	return not is_equal_approx(scale(), preset_scale())
 
 
 ## Picking a preset drops every per-effect choice.
@@ -99,6 +111,11 @@ static func renderer(root: Viewport) -> void:
 	root.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if aa == 2 else Viewport.SCREEN_SPACE_AA_DISABLED   # thin fence rails and branches MSAA misses; SMAA, not TAA: TAA smeared the falling snow
 	root.anisotropic_filtering_level = [Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][pick("q_tex")]
 	root.mesh_lod_threshold = [4.0, 2.0, 1.0][pick("q_lod")]
+	resolution(root)
+
+
+## Also run when the window changes size: a Mac's preset scale depends on it.
+static func resolution(root: Viewport) -> void:
 	var s := scale()
 	root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if s < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	root.scaling_3d_scale = s

@@ -34,6 +34,8 @@ func _ready() -> void:
 	if _scratch:   # every --check starts from no save, whatever an earlier check left in the scratch file
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	Quality.renderer(get_tree().root)
+	if OS.get_name() == "macOS":
+		get_tree().root.size_changed.connect(func(): Quality.resolution(get_tree().root))
 	if not load_game():
 		g = fresh_game()
 	n = fresh_night()
@@ -214,13 +216,21 @@ func load_game() -> bool:
 
 
 func load_settings() -> void:
-	settings = SETTINGS_DEF.duplicate()
+	settings = default_settings()
 	var cf := ConfigFile.new()
-	if cf.load(settings_path) != OK:
-		return
-	for k in SETTINGS_DEF:
-		settings[k] = cf.get_value("settings", k, SETTINGS_DEF[k])
+	if cf.load(settings_path) == OK:
+		for k in settings:
+			settings[k] = cf.get_value("settings", k, settings[k])
 	Quality.display()
+
+
+## A new player's settings. A MacBook starts on Medium at 60 fps: High at 120 heats it and drains the battery (docs/PERF.md).
+func default_settings(mac := OS.get_name() == "macOS") -> Dictionary:
+	var d := SETTINGS_DEF.duplicate()
+	if mac:
+		d.gfx = 1
+		d.fps = Quality.FPS.find(60)
+	return d
 
 
 func save_settings() -> void:
@@ -284,6 +294,11 @@ func self_check() -> String:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
 		if settings.fov != 80.0 or settings.music != 0.55 or settings.keys() != SETTINGS_DEF.keys():
 			fail = "settings came back as %s" % settings
+		var mac := default_settings(true)
+		if default_settings(false) != SETTINGS_DEF or mac.gfx != 1 or Quality.FPS[mac.fps] != 60:
+			fail = "the Mac's or the PC's starting settings are wrong"
+		if Quality.fit(1, 720) != 1.0 or Quality.fit(1, 1964) > 0.6 or Quality.fit(0, 1964) != 0.5 or Quality.fit(2, 1080) != 1.0:
+			fail = "a Mac window's 3D resolution does not fit MAC_ROWS"
 	g = keep_g
 	settings = keep_s
 	return fail

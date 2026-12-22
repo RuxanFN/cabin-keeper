@@ -59,6 +59,13 @@ hidden again back by the inn. `-- --road` starts in the world at the road's firs
   `screenshots/mountain_road_sheet_night.png`.
 - `godot_console --path godot -- --shots <dir>` saves four preview screenshots and `sheet.png` (all four), then quits.
 
+## The Mac build
+`bash godot/tools/build_mac.sh` on an Apple Silicon Mac (after `--import`, with the 4.7.2 export templates installed) writes
+`dist/Cabin Keeper 2 (Mac)/Cabin Keeper 2.app`. Do not export the macOS preset from the editor: Godot refuses arm64 unless
+every texture is imported again as ASTC, so the script packs the BC7 ones, which Apple's GPUs read, into the official
+template. It is signed ad hoc: to hand it to other people it needs an Apple Developer ID and notarizing.
+New Mac players start on Medium at 60 fps, and presets fit the 3D resolution to the window (`Quality.MAC_ROWS`).
+
 ## Where things are
 - `scenes/`: one small scene per thing (`main`, `street`, `lamp`, `inn`, `shop`, `car`, `person`, `player`, `hud`, and
   `mountain_inn`, `mountain_road` with the drivable `drive_car`). The inn scene is the street's `inn.tscn` (1.0 cabin shell, porch, door)
