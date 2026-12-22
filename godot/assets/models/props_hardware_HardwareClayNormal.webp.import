@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dt4ixcsvuria8"
-path="res://.godot/imported/props_hardware_HardwareClayNormal.webp-9f2c492921271bf1dd0a35f9e154a660.ctex"
+path.s3tc="res://.godot/imported/props_hardware_HardwareClayNormal.webp-9f2c492921271bf1dd0a35f9e154a660.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ec107d2cfc14fb795a4a43d1dae714a5"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/props_hardware_HardwareClayNormal.webp"
-dest_files=["res://.godot/imported/props_hardware_HardwareClayNormal.webp-9f2c492921271bf1dd0a35f9e154a660.ctex"]
+dest_files=["res://.godot/imported/props_hardware_HardwareClayNormal.webp-9f2c492921271bf1dd0a35f9e154a660.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
