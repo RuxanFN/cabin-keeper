@@ -8,7 +8,7 @@ extends Node
 func run(host: Node, player: Node3D) -> String:
 	host.add_child(self)
 	var far := Node3D.new()
-	far.position = Vector3(500, 0, 500)
+	far.position = Vector3(80, 0, 80)   # clear of the street, within PorchSnow.FAR of the camera
 	host.add_child(far)
 	var ps := PorchSnow.new()
 	GameState.g["snow"] = null
