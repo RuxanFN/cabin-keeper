@@ -339,10 +339,10 @@ func run() -> void:
 	get_tree().quit(0)
 
 
-## `QA_SHOP_AT="name|Grocery|x,y,z|x,y,z;..."`: any eye and look-at in a shop's own space, at 5 PM, as name.png. The keeper
+## `QA_SHOP_AT="name|Grocery|x,y,z|x,y,z;..."`: any eye and look-at in a shop's own space, at 5 PM (or `QA_SHOP_HOUR`), as name.png. The keeper
 ## stands at the first eye of each shop, so its clerk is at work.
 func _shop_at(w: World, cam: Camera3D) -> void:
-	NightClock.hold = 17.0
+	NightClock.hold = float(OS.get_environment("QA_SHOP_HOUR")) if OS.get_environment("QA_SHOP_HOUR") != "" else 17.0
 	var last := ""
 	for spec in OS.get_environment("QA_SHOP_AT").split(";", false):
 		var f := spec.strip_edges().split("|")
