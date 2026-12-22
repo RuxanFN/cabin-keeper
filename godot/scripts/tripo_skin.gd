@@ -10,6 +10,7 @@ var eyes: Node3D      ## the head's space on the skeleton: the eyes' decals go h
 var _head := []       ## the head's entry in `pairs`
 var pairs := []   ## [bone index, joint, joint-to-bone offset at rest], parents before children
 var _skel_inv: Transform3D
+static var lock := Mutex.new()   ## held for the shared tables below and Guest._bare: the loading screen builds bodies on several threads (TownLife._warm)
 static var _cloth := {}   ## original mesh -> its re-weighted copy (built once per model, shared by every body)
 static var _bodies := {}  ## original mesh -> its measured body (below)
 var guest: Node = null    ## the Guest wearing this body: its hands are kept out of the body each frame
@@ -45,11 +46,20 @@ func _init(p: Node3D) -> void:
 	for mi in p.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin:
 			_bind_feet(mi)
-			if not _cloth.has(mi.mesh):
-				_cloth[mi.mesh] = _reweight(mi)
-				_bodies[mi.mesh] = _measure(mi, _cloth[mi.mesh])
+			lock.lock()
+			var known := _cloth.has(mi.mesh)
+			lock.unlock()
+			if not known:
+				var cloth := _reweight(mi)
+				var measured := _measure(mi, cloth)
+				lock.lock()
+				_cloth[mi.mesh] = cloth
+				_bodies[mi.mesh] = measured
+				lock.unlock()
+			lock.lock()
 			body = _bodies[mi.mesh]
 			mi.mesh = _cloth[mi.mesh]
+			lock.unlock()
 			if mi.mesh.has_meta("soles"):
 				var hz := _rel(person.find_child("LegL", true, false) as Node3D).origin.z
 				foot.heel = mi.mesh.get_meta("soles")[0] - hz
@@ -79,6 +89,7 @@ static var _skins := {}   ## each model's skin, with the ankle bones bound too
 func _bind_feet(mi: MeshInstance3D) -> void:
 	if foot.is_empty():
 		return
+	lock.lock()
 	if not _skins.has(mi.skin):
 		var sk: Skin = mi.skin.duplicate()
 		for i in mi.skin.get_bind_count():
@@ -88,6 +99,7 @@ func _bind_feet(mi: MeshInstance3D) -> void:
 				sk.add_named_bind(f, skel.get_bone_global_rest(skel.find_bone(f)).affine_inverse() * skel.get_bone_global_rest(skel.find_bone(n)) * sk.get_bind_pose(i))
 		_skins[mi.skin] = sk
 	mi.skin = _skins[mi.skin]
+	lock.unlock()
 
 
 ## stage3.py splits everything below the hips between the legs at a 6 cm line down the middle, so a long coat, skirt,
@@ -112,6 +124,7 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 	var xl := absf(hipL.x - hipR.x) / 2.0
 	var rl := xl * 0.95                # a leg's own radius: chibi legs touch in the middle
 	var no_legs := String(src.resource_path).contains("snowman")
+	var big_feet := ["yeti", "bergstrom"].any(func(k): return String(src.resource_path).contains(k))   # broader than a boot, and no cloth below the knee
 	var xf := _rel(mi)
 	var leg_z := _leg_z(src, xf, idx, knee_y, hipL.x, rl)
 	var A := _arm_bones(idx)
@@ -188,6 +201,8 @@ func _reweight(mi: MeshInstance3D) -> Mesh:
 			var d := minf(Vector2(p.x - hipL.x, dz).length(), Vector2(p.x - hipR.x, dz).length())
 			var on := 1.0 - smoothstep(rl, rl + 0.06, d)      # 1 on a leg, 0 on cloth hanging clear of them
 			on = maxf(on, 1.0 - smoothstep(ankle * 0.7, ankle * 1.1, p.y))   # down at the ground it is all boot: a wide heel read as cloth and tore off the sole
+			if big_feet:
+				on = maxf(on, 1.0 - smoothstep(0.8 * knee_y, knee_y, p.y))
 			var hard := lL / legs                             # stage3's own left share
 			var soft := smoothstep(-1.4 * xl, 1.4 * xl, p.x * signf(hipL.x))
 			var side := on * hard + (1.0 - on) * soft
@@ -645,14 +660,18 @@ var bearded := false   ## a beard over the chest: the head turns less (it twists
 ## Tripo sculpts each painted eye a little into the head, so a lid painted over it still showed the dent's rim. Under each
 ## eye ([x, y, w, h], person space) the surface is eased onto the curve of the face around it (a quadratic fitted to a
 ## ring outside the eye), once per model, in this body's mesh copy. The paint stays; only the dent goes.
-func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe := false) -> void:
+func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe := false, beard_drop := 0.4) -> void:   # beard_drop: how far under the chin a beard may reach
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin == null:
 			continue
-		if _smoothed.has(mi.mesh):
-			bearded = bearded or _smoothed[mi.mesh]
+		lock.lock()
+		var done = _smoothed.get(mi.mesh)
+		if done == null:
+			_smoothed[mi.mesh] = false
+		lock.unlock()
+		if done != null:
+			bearded = bearded or done
 			continue
-		_smoothed[mi.mesh] = false
 		var am := mi.mesh as ArrayMesh
 		var xf := _rel(mi)
 		var xi := xf.affine_inverse()
@@ -668,13 +687,14 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 			var c := Vector2(e[0], e[1])
 			var rad := Vector2(maxf(e[2], 0.03) * 0.5, maxf(e[3], 0.03) * 0.5)   # at least the smallest Sparkle eye (Guest._tripo_face)
 			var ring := []
+			var face: float = surf(c.x, c.y)[0]
 			for arr in arrs:
 				var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 				for v in vs.size():
 					var p := xf * vs[v]
 					var r := ((Vector2(p.x, p.y) - c) / rad).length()
-					if r > 1.45 and r < 2.3 and (xf.basis * ns[v]).z > 0.3:
+					if r > 1.45 and r < 2.3 and (xf.basis * ns[v]).z > 0.3 and p.z > face - 0.1:
 						ring.append(p)
 			if ring.size() < 12:
 				fits.append([])
@@ -740,7 +760,7 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 			var half: float = maxf(absf(float(eyes[0][0])), absf(float(eyes[1][0]))) * 2.6 + 0.04
 			for arr in arrs:
 				_rigid_head(arr, xf, mi.skin, chin, half)
-				if im and _beard(arr, xf, mi.skin, chin, half, im, skin_col):
+				if im and _beard(arr, xf, mi.skin, chin, half, im, skin_col, float(mouth[1]), beard_drop):
 					bearded_m = true
 		var pipes := []   # the pipe's triangles, per surface, moved onto a surface of their own
 		for arr in arrs:
@@ -778,7 +798,9 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 			am.surface_set_material(am.get_surface_count() - 1, dm)
 		mi.mesh = null   # the instance only picks up a blend shape added to its mesh when the mesh is set again
 		mi.mesh = am
+		lock.lock()
 		_smoothed[am] = bearded_m
+		lock.unlock()
 		bearded = bearded or bearded_m
 
 
@@ -1201,10 +1223,14 @@ static func _rigid_head(arr: Array, xf: Transform3D, sk: Skin, chin: float, half
 	arr[Mesh.ARRAY_WEIGHTS] = we
 
 
+static func _hue(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b) / maxf(0.01, maxf(c.r, maxf(c.g, c.b)))
+
+
 ## A beard hangs below the chin over the chest: below _rigid_head's line it stayed with the body and tore away from the
 ## face as the head turned. The beard is found by its colour (what is just under the mouth, when that is not skin) and
 ## grown over the mesh from there, below the chin and within the head's width; all of it turns with the head.
-static func _beard(arr: Array, xf: Transform3D, sk: Skin, chin: float, half: float, im: Image, skin_c: Color) -> bool:
+static func _beard(arr: Array, xf: Transform3D, sk: Skin, chin: float, half: float, im: Image, skin_c: Color, mouth_y: float, drop: float) -> bool:
 	var head := -1
 	for i in sk.get_bind_count():
 		if String(sk.get_bind_name(i)) == "b_Head":
@@ -1236,6 +1262,18 @@ static func _beard(arr: Array, xf: Transform3D, sk: Skin, chin: float, half: flo
 	var bc: Color = col.call(seed)
 	if skin_c.a == 0.0 or Vector3(bc.r - skin_c.r, bc.g - skin_c.g, bc.b - skin_c.b).length() < 0.2:
 		return false   # no beard: skin (or a scarf the same colour as the face) under the mouth
+	var under := []   # the front of the chin just under the mouth: a beard covers it, a jumper or scarf below it does not
+	var front := -INF
+	for v in vs.size():
+		if absf(P[v].x) < 0.03 and P[v].y > lerpf(chin, mouth_y, 0.45) and P[v].y < mouth_y - 0.02:
+			under.append(v)
+			front = maxf(front, P[v].z)
+	under = under.filter(func(v: int) -> bool: return P[v].z > front - 0.03)
+	var hairy := under.filter(func(v: int) -> bool:
+		var c: Color = col.call(v)
+		return Vector3(c.r - bc.r, c.g - bc.g, c.b - bc.b).length() < Vector3(c.r - skin_c.r, c.g - skin_c.g, c.b - skin_c.b).length())
+	if hairy.size() < 7 or hairy.size() <= 0.4 * under.size():   # a scarf wound high touches a point or two of it
+		return false
 	var wid := PackedInt32Array()   # vertices split at a UV seam are one point: weld them by position
 	wid.resize(vs.size())
 	var key := {}
@@ -1270,10 +1308,10 @@ static func _beard(arr: Array, xf: Transform3D, sk: Skin, chin: float, half: flo
 				continue
 			seen[n] = true
 			var p := P[n]
-			if p.y > chin + 0.01 or p.y < chin - 0.4 or absf(p.x) > half:
+			if p.y > chin + 0.01 or p.y < chin - drop or absf(p.x) > half:
 				continue
 			var c: Color = col.call(n)
-			if Vector3(c.r - bc.r, c.g - bc.g, c.b - bc.b).length() < 0.25:   # baked shading darkens the beard in its folds
+			if Vector3(c.r - bc.r, c.g - bc.g, c.b - bc.b).length() < 0.25 and _hue(c).distance_to(_hue(bc)) < 0.15:   # baked shading darkens the beard in its folds but keeps its hue; a fleece collar in shade is as dark, not as grey
 				q.append(n)
 	# all of it turns with the head at the chin, less toward the tip: a long beard turned rigidly swung through the chest
 	# and tore where it met the coat; this way it twists a little instead. The ring round it eases from it to the body.
@@ -1363,12 +1401,18 @@ static func _quad_fit(pts: Array, c: Vector2) -> Array:
 func surf(x: float, y: float) -> Array:
 	var z := -INF
 	var n := Vector3.ZERO
+	var face := -INF   # a sparse face can have no point right here while the back of the head does
+	for q in body.front:
+		if absf(q[0].x - x) < 0.03 and absf(q[0].y - y) < 0.03:
+			face = maxf(face, q[0].z)
 	for r in [0.008, 0.016, 0.03]:
 		for q in body.front:
-			if absf(q[0].x - x) < r and absf(q[0].y - y) < r:
+			if absf(q[0].x - x) < r and absf(q[0].y - y) < r and q[0].z > face - 0.1:
 				z = maxf(z, q[0].z)
-				n += q[1]
 		if z > -INF:
+			for q in body.front:   # the face and its glasses, not a ponytail behind the head
+				if absf(q[0].x - x) < r and absf(q[0].y - y) < r and q[0].z > z - 0.15:
+					n += q[1]
 			break
 	return [z if z > -INF else 0.15, n.normalized() if n != Vector3.ZERO else Vector3.BACK]
 

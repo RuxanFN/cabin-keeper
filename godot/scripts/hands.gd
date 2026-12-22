@@ -208,7 +208,8 @@ static func _free_roots() -> void:
 
 ## A named node from the 1.0 models, copied with its own position and rotation cleared (1.0 itemClone / extraClone).
 static func clone_item(name: String, extras := false) -> Node3D:
-	var file := "tripo_items.glb" if name in OWN else "extras.gltf" if extras else "items.gltf"
+	var animal := name.begins_with("Animal_") or name in ["Prop_hare", "Prop_bird", "Prop_bullfinch"]   # sculpted, one file each (tools/tripo/animals.py)
+	var file := "animals/%s.glb" % name.get_slice("_", 1) if animal else "tripo_items.glb" if name in OWN else "extras.gltf" if extras else "items.gltf"
 	if not _roots.has(file):
 		var ps := load("res://assets/models/" + file) as PackedScene
 		_roots[file] = ps.instantiate() if ps else null
@@ -260,10 +261,22 @@ func _sync_sel() -> void:
 		var next := a.filter(func(k): return k in CARRIED)
 		n["sel"] = next[0] if next.size() > 0 else null
 		n["handsFree"] = n.sel == null
+	if cat_in_arms():   # whatever was just handed over waits until she is down
+		n["handsFree"] = true
 	_last_inv = a
 
 
+## Biscuit, while she is in the keeper's arms (null otherwise): both hands are full, so nothing else can be held.
+static func cat_in_arms() -> Node3D:
+	for c in (Engine.get_main_loop() as SceneTree).get_nodes_in_group("cat"):
+		if c.carried:
+			return c
+	return null
+
+
 func select_slot(k) -> void:
+	if cat_in_arms():
+		return
 	var n: Dictionary = GameState.n
 	if k == n.get("sel") and not n.get("handsFree", false):
 		return
@@ -273,6 +286,8 @@ func select_slot(k) -> void:
 
 ## X (or the number of what you hold) puts it away; X again takes back what you last held.
 func toggle_hands() -> void:
+	if cat_in_arms():
+		return
 	var n: Dictionary = GameState.n
 	if not n.get("handsFree", false):
 		n["lastSel"] = n.get("sel")
@@ -755,7 +770,7 @@ const CLOTH := ["MittKnitRed", "SleeveKnitGreen", "MittRibRed", "MittRibDark", "
 
 
 ## The room's wool (quilts, rugs, cushions, linen): the same grazing-edge sheen as the mittens, a little softer.
-const WOOL := ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "RugA", "RugB", "RugC", "RugD", "RugE", "Runner", "Pillow", "Cushion", "Linen",
+const WOOL := ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "QuiltTrim", "RugA", "RugB", "RugC", "RugD", "RugE", "Runner", "Pillow", "Cushion", "Linen",
 	"CotBlanket", "Stripe", "Canvas"]
 
 

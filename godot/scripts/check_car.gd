@@ -222,9 +222,41 @@ func _drive() -> String:
 	ck.dome_on = false
 	if lit < 0.9:
 		return "the cabin light only came up to %.2f when switched on" % lit
-	if ck.model.find_child("DialSpeed").get_child_count() == 0 or (ck.model.find_child("DialSpeed").get_child(0) as Label3D).text == "":
-		return "the speedometer has no numerals"
+	var dials: Array = ck._mats.get("GaugeFace", [])
+	if dials.is_empty() or dials[0].albedo_texture == null or dials[0].emission_texture == null:
+		return "the dials have no printed face"
+	var trim := _trim_ok(ck)
+	if trim != "":
+		return trim
 	print("car check ok: %.1f m/s, lean %.1f, tail slip %.1f, brake dive %.1f degrees, wheel %.2f rad at lock" % [v, _max_roll, _max_slip, _max_dive, turned])
+	return ""
+
+
+## The cabin's trim: no bare body paint on the floor (a cut into the body in build_car.py mixes up its materials), the
+## leather and wool textured, and the cabin lit by day on its own layer.
+func _trim_ok(ck: CarCockpit) -> String:
+	var body: MeshInstance3D = ck.model.find_child("Body")
+	var to_car := _car.global_transform.affine_inverse() * body.global_transform
+	for s in body.mesh.get_surface_count():
+		if body.mesh.surface_get_material(s).resource_name != "CarPaintMustard":
+			continue
+		var arr := body.mesh.surface_get_arrays(s)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			var c := to_car * ((vs[ix[i]] + vs[ix[i + 1]] + vs[ix[i + 2]]) / 3.0)
+			if absf(c.x) < 0.6 and absf(c.y - 0.42) < 0.01 and c.z > -0.5 and c.z < 1.6:
+				return "bare body paint on the cabin floor at %s" % c
+	var cabin: MeshInstance3D = ck.model.find_child("Cabin")
+	var want := ["CarSeat", "CarSeatWool", "CarWalnut", "CarFloor"]
+	for s in cabin.mesh.get_surface_count():
+		var m := cabin.mesh.surface_get_material(s) as StandardMaterial3D
+		if m and m.resource_name in want and m.albedo_texture and m.normal_texture:
+			want.erase(m.resource_name)
+	if not want.is_empty():
+		return "cabin materials missing or untextured: %s" % [want]
+	if not cabin.layers & CarCockpit.CABIN_LAYER or ck._day.light_energy < CarCockpit.DAY_FILL.x - 0.001:
+		return "no daylight fill in the cabin"
 	return ""
 
 
@@ -280,16 +312,31 @@ func _parts_run(rider: Node3D) -> String:
 	# wipers: snow on the glass, the blades sweep and the fans come clear
 	parts.dust(0.8)
 	var s0 := parts.strokes
+	var clods0 := parts.clods_thrown
+	var pane: CarParts.Pane = parts._panes[0]
+	var scraped := false
+	var banked := 0.0
 	var wl: Node3D = _car.get_node("Model").find_child("WiperL")
 	var rest := wl.basis
 	var moved := false
 	for i in 20:
 		await _secs(0.1)
 		moved = moved or not wl.basis.is_equal_approx(rest)
+		scraped = scraped or parts._scrape.playing
+		if pane.at > 0.1:   # snow ahead of the blade stands deeper than what fell
+			for d in pane.depth:
+				banked = maxf(banked, d)
 	if parts.strokes <= s0 or not moved:
 		return "the wipers did not run with snow on the glass (%d strokes)" % (parts.strokes - s0)
 	if parts.fresh > 0.05 or parts.glass_snow < 0.5:   # the rubber scrapes the fans clean
 		return "after a stroke the wiped fan holds %.2f snow and the rest of the glass %.2f" % [parts.fresh, parts.glass_snow]
+	if not scraped:
+		return "the wipers made no sound"
+	if banked < 1.4 or parts.clods_thrown <= clods0:
+		return "the blades pushed no bank of snow (deepest %.2f) or threw none (%d clods)" % [banked, parts.clods_thrown - clods0]
+	for m in [Vector2(0.35, 0.3), Vector2(0.62, 0.35), Vector2(0.7, 0.3), Vector2(1.0, 0.3)]:   # the driver's view, the middle between the hubs, the passenger's
+		if pane.depth[pane.idx(m)] > 0.3:
+			return "snow left on the windshield at %s (%.2f)" % [m, pane.depth[pane.idx(m)]]
 	var mat := (_car.get_node("Model").find_child("Windshield") as MeshInstance3D).material_override as ShaderMaterial
 	if mat == null or mat.get_shader_parameter("snow_map") == null:
 		return "the windshield's glass shader has no snow map"
@@ -300,6 +347,24 @@ func _parts_run(rider: Node3D) -> String:
 		await _secs(0.1)
 	if parts.wiping:
 		return "the wipers kept running on clear glass (fan snow %.2f)" % parts.fresh
+	# falling snow alone builds up until they come on by themselves: 40 s of an ordinary night, run through at once
+	parts.dust(0.0)
+	var amt := Snowfall.amt
+	Snowfall.amt = 0.4
+	var s2 := parts.strokes
+	var deepest := 0.0
+	var t0 := Time.get_ticks_usec()
+	for i in 1200:
+		parts._wipe(1.0 / 30.0)
+		deepest = maxf(deepest, parts.fresh)
+	print("wipers: 40 s of snow, %d strokes, %.2f deep at most, %.2f ms a frame" % [parts.strokes - s2, deepest, (Time.get_ticks_usec() - t0) / 1200000.0])
+	Snowfall.amt = amt
+	if parts.strokes == s2 or deepest < CarParts.WIPE_AT:
+		return "snow never built up enough for the wipers (%.2f deep, %d strokes)" % [deepest, parts.strokes - s2]
+	for i in 30:
+		if not parts.wiping:
+			break
+		await _secs(0.1)
 	# Q: the wipers on by hand, on clear glass, and off again
 	var s1 := parts.strokes
 	parts.toggle_wipers()
@@ -321,10 +386,10 @@ func _parts_run(rider: Node3D) -> String:
 	await _secs(0.8)
 	var hud2 := get_tree().get_first_node_in_group("hud")
 	if hud2:
-		var bars: HudBars = hud2._car_bars
-		var fuel_word: String = bars._rows.fuel.word.text
-		if not hud2.drive_chase or bars.modulate.a < 0.9 or hud2._foot[0].modulate.a > 0.1 or not hud2._chase_keys.visible or fuel_word == "" or not bars._rows.speed.word.text.ends_with("mph"):
-			return "the chase view did not show the car HUD (fuel '%s', alpha %.2f)" % [fuel_word, bars.modulate.a]
+		var dials: HudDials = hud2._car_dials
+		var fuel_word: String = dials.fuel_word.text
+		if not hud2.drive_chase or dials.modulate.a < 0.9 or hud2._foot[0].modulate.a > 0.1 or not hud2._chase_keys.visible or fuel_word == "" or not dials.speed_word.text.ends_with("mph"):
+			return "the chase view did not show the car HUD (fuel '%s', alpha %.2f)" % [fuel_word, dials.modulate.a]
 		var args := OS.get_cmdline_user_args()
 		if "--car-hud-shot" in args:   # dev: `--road --check --car-hud-shot <png>` (not headless) saves the chase view with its HUD
 			await RenderingServer.frame_post_draw

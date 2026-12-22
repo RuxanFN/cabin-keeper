@@ -1,6 +1,7 @@
 """The 2.0 UI's hand-placed pixel art (wood, paper, snow) as PNGs in assets/ui/pixel/, one file per box, one pixel per art pixel.
 ui/pixel_ui.gd cuts them into nine-patches and scales them up. Every mark is placed by hand below: nothing is random.
 The PNGs can also be edited directly in a pixel editor (then don't re-run this). Run from godot/: python tools/bake_ui_art.py (Pillow)"""
+import math
 from PIL import Image
 
 PAL = {
@@ -289,6 +290,54 @@ def pointer(turn):
         for x in range(24):
             if (x, y) not in fill and any((x + dx, y + dy) in fill for dx in (-1, 0, 1) for dy in (-1, 0, 1)): a.put(x, y, "#")
     return a
+def hud_bar():
+    """A HUD meter's frame, 40 across (16 kept at each end, 8 repeat) and 13 high: a hollowed log with a round cut end and a
+    nail at each side, snow lying on it. The hollow is rows 5-9, from 5 in at each side; PixelHud.log_bar fills it."""
+    a = Art(40, 13)
+    a.rect(2, 12, 37, 1, "~")
+    a.rect(1, 3, 38, 9, "#").rect(0, 4, 40, 7, "#")
+    a.rect(1, 4, 38, 7, "w").rect(2, 4, 36, 1, "h").rect(2, 10, 36, 1, "l")
+    a.marks(0, 10, [(7, 0, "mmm"), (19, 0, "mm"), (28, 0, "mmm")])
+    for x in (1, 36):   # the cut ends
+        a.map(x, 4, [".hH", "hcH", "hCc", "hcd", "hCd", "wdd", ".ll"] if x == 1 else ["hh.", "Hcw", "Ccw", "cdm", "Cdm", "ddl", "ll."])
+        a.put(x if x == 1 else 38, 4, "#"); a.put(x if x == 1 else 38, 10, "#")
+    a.rect(4, 5, 32, 5, "#").rect(5, 6, 30, 4, "x")
+    snow(a, 2, 3, "1122221111", "1121112111"); snow(a, 27, 3, "11122211", "11211121")
+    return a
+
+TINY = {"0": "### #.# #.# #.# ###", "2": "### ..# ### #.. ###", "4": "#.# #.# ### ..# ..#", "6": "### #.. ### #.# ###", "8": "### #.# ### #.# ###", "E": "### #.. ##. #.. ###", "F": "### #.. ##. #.. #.."}
+CAN = ["..xx..x", ".xx.xx.", "xxxxxxx", "x.xxx.x", "xx.x.xx", "xxx.xxx", "xx.x.xx", "x.xxx.x", "xxxxxxx"]
+def dial(n, start, sweep, marks, big, red, words, r_words):
+    """A round gauge `n` across in a wooden rim with snow on top (3 rows over it, a shadow row under): `marks` ticks from `start`
+    degrees clockwise over `sweep`, every `big`th long, red where `red(share)`, `words` [(share, text)] on a ring `r_words` out."""
+    a = Art(n, n + 4); c = n // 2; r = n / 2
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x - c, y - c; d = math.hypot(dx, dy); lit = -(0.6 * dx + 0.8 * dy) / max(d, 1)
+            if d > r: continue
+            a.put(x, y + 4, "~")
+            if d > r - 1.1 or r - 6.1 < d <= r - 5.1: k = "#"
+            elif d > r - 5.1: k = "H" if lit > .75 and d > r - 3 else "h" if lit > .2 else "w" if lit > -.45 else "m" if lit > -.8 else "l"
+            else: k = "k" if d > r - 7.1 and lit > .1 else "r" if d > r - 8.1 and lit > .5 else "y" if d < r - 12 and lit < 0 else "p"
+            a.put(x, y + 3, k)
+    at = lambda share, rad: (c + round(math.cos(math.radians(start - sweep * share)) * rad), 3 + c - round(math.sin(math.radians(start - sweep * share)) * rad))
+    for i in range(121):   # the red stretch, a thin arc under its ticks
+        if red(i / 120): a.put(*at(i / 120, r - 8.5), "F")
+    for i in range(marks):
+        s = i / (marks - 1)
+        for k in range(4 if i % big == 0 else 2): a.put(*at(s, r - 8 - k), "f" if red(s) else "x")
+    for s, t in words:
+        x, y = at(s, r_words); x -= (4 * len(t) - 1) // 2
+        for i, ch in enumerate(t): a.map(x + 4 * i, y - 2, [w.replace("#", "x") for w in TINY[ch].split()])
+    q = n // 2
+    snow(a, q - 10, 3, "112222333322222211111"[:21], "111121112111211112111"[:21])
+    return a
+def dial_speed():
+    return dial(61, 225, 270, 17, 4, lambda s: s > .74, [(0, "0"), (.25, "20"), (.5, "40"), (.75, "60"), (1, "80")], 13)
+def dial_fuel(low):
+    a = dial(41, 200, 220, 9, 2, lambda s: s < .21, [(0, "E"), (1, "F")], 6)
+    return a.map(17, 28, [r.replace("x", "f") if low else r.replace("x", "k") for r in CAN])
+
 def stitch(): return Art(8, 2).map(0, 0, ["kkkkk...", ".rrrrr.."])
 
 if __name__ == "__main__":
@@ -302,4 +351,6 @@ if __name__ == "__main__":
     Art(9, 9).map(0, 0, KNOB).save("knob"); Art(9, 9).map(0, 0, KNOB).recolour({"h": "i", "w": "W", "l": "L", "C": "y", "c": "C", "d": "c"}).save("knob_lit")
     groove(False).save("groove"); groove(True).save("groove_fill"); switch(False).save("switch_off"); switch(True).save("switch_on")
     hud_tile(False).save("hud_tile"); hud_tile(True).save("hud_tile_lit")
+    hud_bar().save("hud_bar")
+    dial_speed().save("dial_speed"); dial_fuel(False).save("dial_fuel"); dial_fuel(True).save("dial_fuel_low")
     key().save("key"); slot().save("slot"); grip().save("grip"); stitch().save("stitch"); fade().save("fade"); tag().save("tag"); star().save("star"); Art(11, 11).map(0, 0, BUBBLE).save("bubble"); Art(11, 11).map(0, 0, BUBBLE).recolour({"p": "P"}).save("bubble_cross"); Art(7, 5).map(0, 0, TAIL).save("bubble_tail"); Art(7, 5).map(0, 0, TAIL).recolour({"p": "P"}).save("bubble_tail_cross"); note_card().save("note_card"); pointer(0).save("point_e"); pointer(1).save("point_se"); Art(8, 12).map(0, 0, SLIP).save("slip"); Art(11, 9).map(0, 0, LETTER).save("letter"); star(True).save("star_half"); empty().save("empty"); Art(11, 8).map(0, 0, HOLLY).save("holly")

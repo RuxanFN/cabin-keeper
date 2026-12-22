@@ -145,6 +145,7 @@ var gaiter: Gait = null     ## how they walk, made at the first step
 var _hip_at := []           ## the leg joints at rest
 var _sit_from := []         ## the legs as a walk left them, eased out of while sitting down
 const CLOSE_MAX := 1.2      ## s at most for the last step to come in
+static var warmed := false     ## every townsperson's and crowd look is in `_bare` (TownLife._warm)
 static var _bare := {}         ## str(look) -> a bare body (build(true)), kept off the tree to copy
 
 
@@ -160,8 +161,11 @@ func _ready() -> void:
 ## A bare body of a look built before is a copy of that one (`_bare`): about 180 nodes, not 1,280 to build and prune.
 func build(bare := false) -> void:
 	var key := str(data.look)
-	if bare and _bare.has(key):
-		person = _bare[key].duplicate()
+	TripoSkin.lock.lock()
+	var known: Node3D = _bare.get(key) if bare else null
+	TripoSkin.lock.unlock()
+	if known:
+		person = known.duplicate()
 	else:
 		var tri := tripo_path(data.look)
 		var root: Node3D = (load(tri) as PackedScene).instantiate() if tri != "" else PEOPLE.instantiate()
@@ -170,7 +174,10 @@ func build(bare := false) -> void:
 		root.free()
 		_dress(data.look, bare)
 		if bare:
-			_bare[key] = person.duplicate()
+			var copy := person.duplicate()
+			TripoSkin.lock.lock()
+			_bare[key] = copy
+			TripoSkin.lock.unlock()
 	add_child(person)
 	var sc: float = data.look.get("scale", 1.0)
 	var w: float = data.look.get("w", 1.0)
@@ -231,7 +238,7 @@ func _tripo_face(fc: Dictionary) -> void:
 	var inv := skin._rel(head).affine_inverse()
 	var tk0: String = data.look.get("tripo", data.look.get("costume", ""))
 	mouth_guard = 0.06 if tk0 == "hockey" else 0.0
-	skin.smooth_eyes(fc.eyes, fc.mouth, fc.skin, tk0 in PIPE_SMOKERS)
+	skin.smooth_eyes(fc.eyes, fc.mouth, fc.skin, tk0 in PIPE_SMOKERS, 0.14 if tk0 == "bergstrom" else 0.4)   # his white coat is the white of his beard
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin:
 			mi.layers |= FACE_LAYER   # only the body takes the painted lids and mouth (not a spoon passing the mouth)
@@ -409,6 +416,7 @@ static func drop_bare() -> void:
 	for p in _bare.values():
 		p.free()
 	_bare.clear()
+	warmed = false
 
 
 ## The Tripo model for a look (its `tripo` key, else its costume), or "" to dress people.gltf.

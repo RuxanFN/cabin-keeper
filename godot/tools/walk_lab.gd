@@ -25,13 +25,16 @@ static func cast() -> Dictionary:
 	out.erase("snowman")   # he hops (Visitors.hop_gait)
 	var D := preload("res://data/guests_data.gd")
 	for t in D.TRAVELERS:
-		if Guest.tripo_path(t.look) == "":
-			out[t.key] = t.look
+		out[t.key] = t.look
 	for f in TownFolk.everyone():
 		out[f.key] = f.look
 	for i in TownFolk.OUTFITS.size():
 		out["crowd%d" % i] = TownFolk.OUTFITS[i]
 	out["yeti"] = {"coat": 0x3F5E4A, "costume": "yeti", "scale": 1.18}   # porch_visitors.gd's
+	for k in out.keys():   # someone's own look, not their model over again
+		var model: String = out.get(k, {}).get("tripo", k)
+		if model != k and out.has(model) and out[model].get("tripo", "") == model:
+			out.erase(model)
 	return out
 
 

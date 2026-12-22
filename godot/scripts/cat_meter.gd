@@ -30,9 +30,9 @@ func _build() -> void:
 	top.add_child(PixelHud.cell("cat", 17))
 	_bar = Control.new()
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.custom_minimum_size = Vector2(100, 7) * p
+	_bar.custom_minimum_size = Vector2(100, 13) * p
 	_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_bar.draw.connect(func(): PixelHud.bar(_bar, Rect2(Vector2.ZERO, _bar.size), _f, Color("#E08A3C")))
+	_bar.draw.connect(func(): PixelHud.log_bar(_bar, _bar.size.x, _f, Color("#E08A3C")))
 	top.add_child(_bar)
 	var row := PixelHud.row(2)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

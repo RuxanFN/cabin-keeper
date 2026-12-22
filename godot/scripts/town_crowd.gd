@@ -513,11 +513,7 @@ func _wave(w: Guest, st: Dictionary, dt: float, keeper: Node3D) -> void:
 
 
 func _dog_for(w: Guest) -> Dictionary:
-	var g: Node = RoadPeople.GEAR.instantiate()
-	var d: Node3D = g.get_node("Animal_dog")
-	g.remove_child(d)
-	g.free()
-	d.transform = Transform3D.IDENTITY
+	var d := Hands.clone_item("Animal_dog")
 	add_child(d)
 	var u := {"legs": [], "ph": 0.0, "body": d.get_node("Body"), "head": d.get_node("Body/Head")}
 	for k in ["LegFL", "LegFR", "LegBL", "LegBR"]:
@@ -559,7 +555,7 @@ func _tick_dog(w: Guest, dog: Dictionary, dt: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p - Vector3.UP))
 	d.position.y = to_local(hit.position).y if hit else w.position.y
 	RoadWildlife._gait(dog.u, dt, vel)
-	var a: Vector3 = (w.elbows[1] as Node3D).global_transform * RoadPeople.HAND
+	var a: Vector3 = (w.elbows[1] as Node3D).global_transform * w.hand_offs[1]
 	var b: Vector3 = (dog.collar as Node3D).global_position
 	var y := (b - a).normalized()
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()

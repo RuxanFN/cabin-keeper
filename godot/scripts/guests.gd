@@ -190,8 +190,8 @@ func _pick_line(a: Array) -> String:
 
 
 ## 1.0 genericGuest(): a made-up traveler. Nobody shares a name or a trade with someone else at the inn tonight.
-const TRIPO_FEMALE := ["librarian", "countrygirl", "skier", "ranger"]   ## assets/models/tripo/<key>.glb for made-up guests
-const TRIPO_MALE := ["gentleman", "lumberjack", "traveler", "hardhat"]
+const TRIPO_FEMALE := ["librarian", "countrygirl", "skier", "ranger", "crowd2", "crowd3", "crowd5", "crowd6", "crowd7", "crowd10", "crowd11", "crowd13"]   ## assets/models/tripo/<key>.glb for made-up guests
+const TRIPO_MALE := ["gentleman", "lumberjack", "traveler", "hardhat", "crowd1", "crowd4", "crowd8", "crowd9", "crowd12"]
 
 
 func generic_guest() -> Dictionary:
@@ -222,8 +222,8 @@ func generic_guest() -> Dictionary:
 		"coatStyle": "parka" if randf() < 0.25 else ("sweater" if randf() < 0.25 else null),
 		"boots": [0x5A3A26, 0x2A211C, 0x7A4E31, 0x4A3B2E].pick_random(), "pants": [0x3B3A4A, 0x4A3B2E, 0x2F3A4A, 0x5A4A3A].pick_random(),
 		"scale": 0.92 + randf() * 0.12, "h": 0.94 + randf() * 0.12, "w": 0.92 + randf() * 0.2}
-	if randf() < 0.5:   # half the made-up guests are a Tripo character of their voice's gender (Guest.tripo_path)
-		look.tripo = (TRIPO_MALE if male else TRIPO_FEMALE).pick_random()
+	look.tripo = (TRIPO_MALE if male else TRIPO_FEMALE).filter(func(k): return not _used.has(k)).pick_random()   # nobody at the inn tonight looks the same
+	_used[look.tripo] = true
 	var hello := [_pick_line(D.TRAITS[trait_key].hello), D.LIKE_LINES[likes]]
 	if cat_lover:
 		hello.append("Oh! Is that your cat? Can I say hello to her later?")
@@ -552,7 +552,9 @@ func guest_helps(g: Guest) -> void:
 	for k in g.needs:
 		if k != "food" and g.needs[k].done:
 			met += 1
-	if not (g.liked or met >= 1) or _helped >= 2 or randf() > 0.5 or g.allergic:
+	var o := Cat.opinion(g.data)   # Biscuit is never wrong about people: her favourites lend a hand more often
+	var kind := 0.8 if o >= Cat.FOND else (0.25 if o <= Cat.DOUBT else 0.5)
+	if not (g.liked or met >= 1) or _helped >= 2 or randf() > kind or g.allergic:
 		return
 	_helped += 1
 	var N_: Dictionary = GameState.n

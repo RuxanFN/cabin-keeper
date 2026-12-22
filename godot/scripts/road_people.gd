@@ -5,11 +5,10 @@ extends Node3D
 ## most days (until 10 PM) two or three kids sledding down a packed-snow hill between the roadside cabins (beat 5, 488-556 m). They keep
 ## past the plowed bank (VERGE) and have no colliders, so nothing is ever hit. Stop the car beside one (slower than DriveCar.EXIT_SPEED)
 ## and they stop, turn, wave and say one short line (Conversations.start_voice), once a drive each.
-## People are npc.gd's person, dressed with dress(); skis, poles, the dog and the sleds are road_people.glb (blender/build_road_people.py).
+## People are `Guest` bodies in the town crowd's clay models (their first build is slow, and the town has built those by then); skis, poles, the dog and the sleds are road_people.glb (blender/build_road_people.py).
 ## mountain_road.gd adds it (`RoadPeople.add_to`) and asks it for close-ups (`shots`); world.gd runs `check` at the end of --road --check.
 
 const GEAR := preload("res://assets/models/road_people.glb")
-const PERSON := preload("res://scenes/person.tscn")
 const VERGE := 6.2          ## the skier's and the walker's line, this far from the centreline (past the plowed bank)
 const SPAWN_AHEAD := 110.0
 const GONE_BEHIND := 45.0
@@ -17,7 +16,6 @@ const ROUTE := 35.0         ## each goes up and down the road this far either si
 const CHAT_NEAR := 11.0     ## the car stopped this close: they stop, wave and say their line
 const KID := 0.62           ## a kid is the person model at this scale
 const SKI_UP := 0.02        ## a skier's soles stand this high, on the skis
-const HAND := Vector3(0, -0.26, 0.025)  ## the mitten's middle below each elbow pivot
 const POLE_L := 1.12        ## pole length (the model is 1.25 m, shortened to the person model's arms)
 const STRIDE := 2.8         ## metres of road per kick-and-glide cycle (two kicks)
 const TURN_S := 2.2         ## a kid walks round their sled to its other end in this long
@@ -29,11 +27,7 @@ const HILL_LAT := 13.0      ## its foot this far from the centreline (the run-ou
 const ROPE := 1.3
 const SEAT := {"Gear_toboggan": 0.075, "Gear_sled": 0.165}
 
-const COATS := ["#3D5A80", "#7A4E2D", "#8E3B35", "#4F6B5A", "#C9822E", "#5B4A7A", "#2F6F73", "#B0473A", "#D9A53A", "#6C8EBF"]
-const SCARVES := ["#C0392B", "#E2C28A", "#F2EBDD", "#2E6B4F", "#E07A5F", "#3D5A80", "#D9A53A"]
-const SKINS := ["#F1C7A6", "#E0AC85", "#C68A62", "#A8724F", "#7A4E36"]
-const HAIRS := ["#2B1D1A", "#5A3720", "#A0672E", "#D9B36C", "#8C8C8C"]
-const PANTS := ["#3B3A4A", "#2E2A28", "#4A3F35", "#34495E", "#5A2E2E"]
+const KID_LOOKS := [0, 1, 2, 6, 8, 9, 12]   ## TownFolk.OUTFITS that pass for children: no beards, no grey hair
 const NAMES := ["Ingrid", "Tomas", "Maren", "Elias", "Hedda", "Jonas", "Sigrid", "Anton", "Liv", "Oskar", "Freya", "Nils"]
 const KIDS := ["Pip", "Tilly", "Finn", "Ada", "Bo", "Wren"]
 const DOGS := ["Juniper", "Pepper", "Nanook", "Clover", "Maple"]
@@ -47,6 +41,7 @@ const LINES := {
 }
 
 var road: Node3D
+var _dealt: Array = []   ## the outfits given out (_outfit)
 var events: Array = []   ## skiers and walkers: {kind, s, s0, side, dir, state, rig, said, ph, amp, ...}
 var hill = {}           ## the sledding hill: {s, side, o (its foot), u (uphill), v (across), node, kids, state, said}
 var said_line = ""      ## the last line said, for the check
@@ -87,22 +82,19 @@ func _event(kind: String, s: float, side: float, rng: RandomNumberGenerator) -> 
 	var dog: String = DOGS[rng.randi() % DOGS.size()]
 	var line: String = LINES[kind][rng.randi() % LINES[kind].size()]
 	return {"kind": kind, "s": s, "s0": s, "side": side, "dir": 1.0 if rng.randf() < 0.5 else -1.0, "state": "idle", "rig": null,
-		"said": false, "ph": rng.randf() * TAU, "amp": 1.0, "frozen": false, "look": _outfit(rng, false, kind == "skier"),
+		"said": false, "ph": rng.randf() * TAU, "amp": 1.0, "frozen": false, "look": _outfit(rng, false),
 		"name": NAMES[rng.randi() % NAMES.size()], "dog_name": dog, "line": line % dog if kind == "walker" else line,
 		"dog_off": 1.3, "sniff": rng.randf_range(4.0, 9.0), "dog_s": s, "dog_ph": 0.0}
 
 
-func _outfit(rng: RandomNumberGenerator, kid: bool, skier := false) -> Dictionary:
-	var pick = func(a: Array): return a[rng.randi() % a.size()]
-	var hats = ["Hat_beanie", "Hat_earflap", "Hat_beanie", "Hat_hood"] if kid else ["Hat_beanie", "Hat_earflap", "Hat_cap", "Hat_brim", "Hat_beanie"]
-	var extra = []
-	if skier:
-		extra.append("Backpack")
-		if rng.randf() < 0.5:
-			extra.append("Goggles")
-	return {"coat": Color(pick.call(COATS)), "scarf": Color(pick.call(SCARVES)), "hat": "Hat_beanie" if skier else pick.call(hats),
-		"hat_color": Color(pick.call(SCARVES)), "hair": pick.call(["Hair_short", "Hair_long", "Hair_bun", "Hair_pony", "Hair_curly", "Hair_braid"]),
-		"hair_color": Color(pick.call(HAIRS)), "skin": Color(pick.call(SKINS)), "pants": Color(pick.call(PANTS)), "extra": extra}
+func _outfit(rng: RandomNumberGenerator, kid: bool) -> Dictionary:
+	var all: Array = KID_LOOKS if kid else range(TownFolk.OUTFITS.size())
+	var pool := all.filter(func(i): return not _dealt.has(i))   # every outfit once before any comes round again
+	if pool.is_empty():
+		_dealt.clear()
+		pool = all
+	_dealt.append(pool[rng.randi() % pool.size()])
+	return TownFolk.OUTFITS[_dealt[-1]]
 
 
 # ------------------------------------------------------------------------------------------------------------- the road's frame
@@ -269,28 +261,32 @@ func _hill_mesh() -> void:
 # ------------------------------------------------------------------------------------------------------------- spawning
 
 func _person(look: Dictionary, kid: bool) -> Dictionary:
-	var p: Node3D = PERSON.instantiate()
-	p.person = p.get_node("Model/Person")   # dressed and pruned off the tree (npc.gd): only what shows joins it
-	p.dress(look, look.get("extra", []), true)
-	add_child(p)
-	p.set_physics_process(false)   # npc.gd's walk would pull the legs straight again
-	var per: Node3D = p.person
+	var g := Guest.new()
+	g.data = {"look": look, "key": "road", "name": ""}
+	add_child(g)
+	g.build(true)
+	g.remove_from_group("guests")   # a body, not a guest: no seat, needs or patience
 	if kid:
-		p.scale = Vector3.ONE * KID
-	var r := {"root": p, "kid": kid, "legs": [per.get_node("LegL"), per.get_node("LegR")], "knees": [per.get_node("LegL/KneeL"), per.get_node("LegR/KneeR")],
-		"arms": [per.get_node("Torso/ArmL"), per.get_node("Torso/ArmR")], "elbows": [per.get_node("Torso/ArmL/ElbowL"), per.get_node("Torso/ArmR/ElbowR")],
-		"torso": per.get_node("Torso"), "head": per.get_node("Torso/Head"), "arm_hang": 0.07, "carrying": false}
-	r["hip"] = [r.legs[0].position, r.legs[1].position]
-	r["hip_y"] = r.legs[0].position.y
-	r["thigh"] = absf(r.knees[0].position.y)
-	r["shin"] = r.hip_y - r.thigh
-	r["foot"] = Gait.rigid_feet(r.knees, r.shin, r.hip_y)
-	r["gaiter"] = Gait.new(p, r, r.foot, "pip" if kid else "", look)   # the kids skip along like Pip in town
-	r.gaiter.ground = _ground
-	return r
+		g.scale = Vector3.ONE * KID
+	var walk := g._gaiter()
+	walk.ground = _ground
+	if kid:   # the kids skip along like Pip in town, on their hill, built over the ground
+		walk.st = Gait.style("pip", look)
+		walk.ground = func(x: float, z: float) -> float: return _snow_y(Vector3(x, 0.0, z))
+	return {"root": g, "kid": kid, "legs": g.legs, "knees": g.knees, "arms": g.arms, "elbows": g.elbows, "torso": g.torso, "head": g.head,
+		"hang": g.arm_hang, "hip": g._hip_at, "hip_y": g.hip_y, "hands": g.hand_offs, "foot": g.skin.foot, "gaiter": walk}
+
+
+## The mitten's middle.
+func _hand(r: Dictionary, i: int) -> Vector3:
+	return (r.elbows[i] as Node3D).global_transform * (r.hands[i] as Vector3)
 
 
 func _gear(kind: String) -> Node3D:
+	if kind == "Animal_dog":
+		var dog := Hands.clone_item(kind)
+		add_child(dog)
+		return dog
 	var g = GEAR.instantiate()
 	var n: Node3D = g.get_node(kind)
 	g.remove_child(n)
@@ -390,7 +386,7 @@ func _despawn_kids() -> void:
 
 func _process(dt: float) -> void:
 	var cam = get_tree().get_first_node_in_group("chase_cam") as Node3D   # the car coming, not the keeper on foot
-	if cam == null or road == null:
+	if cam == null or road == null or not Guest.warmed:   # their bodies are the town crowd's, built with the town
 		return
 	var car = get_tree().get_first_node_in_group("player_car") as Node3D
 	var at: Vector3 = car.global_position if car else cam.global_position
@@ -493,7 +489,7 @@ func _tick_person(e: Dictionary, dt: float) -> void:
 	else:
 		var leash = _leash_hand(e)
 		r.gaiter.walk(dt, sp)
-		r.arms[leash].rotation = Vector3(-0.35, 0.0, 0.07 if leash == 0 else -0.07)
+		r.arms[leash].rotation = Vector3(-0.35, 0.0, r.hang if leash == 0 else -r.hang)
 		r.elbows[leash].rotation = Vector3(-0.6, 0.0, 0.0)
 	if not go:
 		_wave(r, 1 - _leash_hand(e) if not skier else 1, t)
@@ -513,7 +509,7 @@ func _pose(r: Dictionary, legs: Array, knees: Array, arms: Array, elbows: Array)
 		(r.knees[i] as Node3D).rotation.x = knees[i]
 		var tip: float = legs[i] + knees[i]   # the boot stays flat in front and comes up on its toes behind, not tipped with the shin
 		(r.foot.nodes[i] as Node3D).rotation.x = -tip if tip < 0.0 and not r.kid else -0.5 * tip
-		(r.arms[i] as Node3D).rotation = Vector3(arms[i], 0.0, 0.07 if i == 0 else -0.07)
+		(r.arms[i] as Node3D).rotation = Vector3(arms[i], 0.0, r.hang if i == 0 else -r.hang)
 		(r.elbows[i] as Node3D).rotation = Vector3(elbows[i], 0.0, 0.0)
 
 
@@ -558,7 +554,7 @@ func _ground_feet(r: Dictionary, lift: float) -> void:
 	var root: Node3D = r.root
 	var best = -INF
 	for w: Vector3 in _soles(r):
-		var h = _ground(w.x, w.z)
+		var h = _snow_y(w) if r.kid else _ground(w.x, w.z)   # the kids are on their hill, built over the ground
 		if not is_nan(h):
 			best = maxf(best, h + lift - w.y)
 	if best > -INF:
@@ -568,7 +564,7 @@ func _ground_feet(r: Dictionary, lift: float) -> void:
 func _sole_gap(r: Dictionary, lift: float) -> float:   ## how far the lowest sole is off the snow (+ floating, - buried)
 	var gap = INF
 	for w: Vector3 in _soles(r):
-		var h = _ground(w.x, w.z)
+		var h = _snow_y(w) if r.kid else _ground(w.x, w.z)   # the kids are on their hill, built over the ground
 		if not is_nan(h):
 			gap = minf(gap, w.y - h - lift)
 	return gap
@@ -594,7 +590,7 @@ func _poles(r: Dictionary, e: Dictionary, go: bool) -> void:
 	var fwd = root.basis.z.normalized()
 	var out = root.basis.x.normalized()
 	for i in 2:
-		var hand = (r.elbows[i] as Node3D).global_transform * HAND
+		var hand = _hand(r, i)
 		var g = _ground(hand.x, hand.z)
 		if is_nan(g):
 			g = root.position.y
@@ -645,7 +641,7 @@ func _dog(e: Dictionary, dt: float, go: bool) -> void:
 	var sniffing: bool = go and e.sniff < 0.0
 	head.rotation.x = lerpf(head.rotation.x, 0.55 if sniffing else head.rotation.x, 1.0 - pow(0.01, dt))
 	(u.tail as Node3D).rotation.z = sin(Time.get_ticks_msec() / 1000.0 * (14.0 if not go else 5.0)) * (0.35 if not go else 0.15)
-	var hand = (r.elbows[_leash_hand(e)] as Node3D).global_transform * HAND
+	var hand = _hand(r, _leash_hand(e))
 	var clip = (r.collar as Node3D).global_position
 	var mid = (hand + clip) / 2.0 + Vector3.DOWN * clampf(0.35 - hand.distance_to(clip) * 0.15, 0.03, 0.3)   # it sags when slack
 	_stretch(r.leash[0], hand, mid)
@@ -720,7 +716,7 @@ func _tick_kid(k: Dictionary, dt: float) -> void:
 	if k.st in ["ride", "ready", "sit", "up"]:
 		# sat on the sled, knees up, mittens on the rope (blended to standing beside it while getting up or sitting down)
 		var s = smoothstep(0.0, 1.0, k.sit)
-		var sat = sled.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * KID), Vector3(0, seat - 0.55 * KID, -0.2))
+		var sat = sled.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * KID), Vector3(0, seat - (r.hip_y - 0.12) * KID, -0.2))
 		var stand = Transform3D(Basis(Vector3.UP, atan2(-hill.u.x, -hill.u.z)).scaled(Vector3.ONE * KID), _hill_pt(k.u + 0.2, k.vv + 0.75 * k.lane))
 		root.global_transform = stand.interpolate_with(sat, s)
 		r.gaiter.reset()   # off their feet: the walk starts afresh from where they stand up
@@ -748,16 +744,16 @@ func _tick_kid(k: Dictionary, dt: float) -> void:
 		root.global_transform = Transform3D(Basis(Vector3.UP, root.rotation.y).scaled(Vector3.ONE * KID), p)
 		r.gaiter.walk(dt, _flat(p - now) / dt if dt > 0.0 else 0.0)
 		if k.st == "climb":   # the rope hand trails behind
-			r.arms[1].rotation = Vector3(0.3, 0.0, -0.07)
+			r.arms[1].rotation = Vector3(0.3, 0.0, -r.hang)
 			r.elbows[1].rotation = Vector3(-0.2, 0.0, 0.0)
 		if wave:
 			_wave(r, 0, t)
 		r.gaiter.plant()
 	_ease_arms(r, was, dt)
-	var hand = (r.elbows[1] as Node3D).global_transform * HAND
+	var hand = _hand(r, 1)
 	var knot = (sled.find_child("RopeAt*", false, false) as Node3D).global_position
 	if k.st in ["ride", "ready"]:
-		hand = ((r.elbows[0] as Node3D).global_transform * HAND + hand) / 2.0
+		hand = (_hand(r, 0) + hand) / 2.0
 	_stretch(k.rope, knot, hand)
 
 
@@ -961,7 +957,7 @@ func _check() -> String:
 				var d: Node3D = r.dog
 				if absf(d.global_position.y - _ground(d.global_position.x, d.global_position.z)) > 0.03:
 					return "the dog floats or sinks"
-				if (r.collar as Node3D).global_position.distance_to((r.elbows[_leash_hand(e)] as Node3D).global_transform * HAND) > 3.0:
+				if (r.collar as Node3D).global_position.distance_to(_hand(r, _leash_hand(e))) > 3.0:
 					return "the dog ran %.1f m off on its leash" % (r.collar as Node3D).global_position.distance_to(r.root.global_position)
 		for k in hill.kids:
 			_tick_kid(k, dt)
@@ -979,6 +975,8 @@ func _check() -> String:
 				return "a sled is %.2f m off the snow (%s)" % [sl.global_position.y - under, k.st]
 			if k.st == "ride" and k.sp > 0.5 and _sole_gap(k.rig, 0.0) < -0.12:
 				return "a kid's boots went through the snow on the way down"
+			if k.st == "climb" and absf(_sole_gap(k.rig, 0.0)) > 0.05:
+				return "a climbing kid's boots are %.2f m off the hill" % _sole_gap(k.rig, 0.0)
 	for key in rode:
 		if not ("climb,turn" in rode[key] and "ride" in rode[key].substr(rode[key].find("climb,turn"))):
 			return "a kid did not go round the sledding loop in 90 s (%s)" % rode[key]

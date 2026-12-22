@@ -61,7 +61,7 @@ static func _run(life: TownLife, player: Node3D):
 			continue
 		var p: Node3D = s.prop
 		for i in {"rod": [1], "knit": [0, 1], "mug": [0]}[w[2]]:
-			var hand: Vector3 = b.elbows[i].to_global(TownHold.GRIP)
+			var hand: Vector3 = b.elbows[i].to_global(b.hand_offs[i])
 			var grip := p.global_position
 			match w[2]:
 				"knit": grip = p.to_global(Vector3(-0.11 if i else 0.11, 0, -0.02))
@@ -86,7 +86,7 @@ static func _run(life: TownLife, player: Node3D):
 			var near := 9.0
 			for _k in int(hz * 3.0):
 				await tree.physics_frame
-				near = minf(near, p.to_global(TownHold.MUG_RIM).distance_to(b.head.to_global(TownHold.MOUTH)))
+				near = minf(near, p.to_global(TownHold.MUG_RIM).distance_to(b.head.to_global(b.mouth_off)))
 			if near > 0.04:
 				return "town hold: %s's sip stops %.2f m from the mouth" % [w[0], near]
 	# Hazel leaves her bench: the knitting is away before she steps off

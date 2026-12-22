@@ -4,7 +4,7 @@ extends Node
 ## updatePorch). Some nights an animal, or the Yeti, comes up the road and waits at the foot of the porch steps for something
 ## to eat; they never come inside. The polar bear wants a fish, the reindeer a carrot (rarely Rudolph, nose and all), the Yeti
 ## a bowl of whatever is in the pot. Hold it, look at them, E: they eat right there in the snow, pay and head home.
-## The animals are Blender models in extras (Animal_*): pivots Body, Head, LegFL/FR/BL/BR. The Yeti is a `Guest` body.
+## The animals are clay models (tools/tripo/animals.py): pivots Body, Head, LegFL/FR/BL/BR. The Yeti is a `Guest` body.
 
 const KINDS := {
 	"polarbear": {"name": "The polar bear", "animal": "polarbear", "wants": "fish", "from": 4, "pay": 7, "speed": 0.75, "stop": Vector2(2.75, 7.05), "head": 1.5,
@@ -52,7 +52,7 @@ static func ang_diff(a: float, b: float) -> float:
 
 func make_animal(kind: String, red := false) -> Node3D:
 	var a := Hands.clone_item("Animal_" + kind, true)
-	assert(a != null, "Animal_%s missing from extras" % kind)
+	assert(a != null, "Animal_%s missing" % kind)
 	var u := {"animal": kind, "red": red}
 	var all := a.find_children("*", "Node3D", true, false)
 	var pivot := func(k: String):   # the bear's pivots are Body, Head...; the reindeer's came out of Blender as Body001, Head001...
@@ -505,7 +505,7 @@ func _eat(dt: float, p: Node3D, u: Dictionary) -> void:
 		g.head.rotation.y = 0.0
 		g.head.rotation.z = 0.0
 		g.torso.rotation = Vector3.ZERO
-		var mouth := g.to_local(g.head.to_global(Vector3(0, -0.2, 0.24)))
+		var mouth := g.to_local(g.head.to_global(g.mouth_off))
 		var rest := Vector3(0, 1.0, 0.34)
 		var up := lift * (1.0 - down)
 		var food: Node3D = v.food

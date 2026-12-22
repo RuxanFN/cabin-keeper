@@ -38,5 +38,5 @@ function png(grid){
 const dir = path.join(here, '../assets/px');
 fs.mkdirSync(dir, { recursive: true });
 let n = 0;
-for (const name of Object.keys(PXS)){ const g = pxSprite(name); if (!g) continue; fs.writeFileSync(path.join(dir, name + '.png'), png(g)); n++; }
+for (const name of Object.keys(PXS)){ if (name.startsWith('w_')) continue; /* bake_weather_icons.py draws these */ const g = pxSprite(name); if (!g) continue; fs.writeFileSync(path.join(dir, name + '.png'), png(g)); n++; }
 console.log(`baked ${n} sprites to ${path.relative(process.cwd(), dir)}`);

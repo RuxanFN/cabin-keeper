@@ -115,7 +115,7 @@ const GUIDE = [
 	],
 	[
 		"Staying warm",
-		"The You bar drops outside, faster in a storm. Warm up by the fire, the bonfire or the brazier.",
+		"You get cold outside, faster in a storm, and the view turns blue. Warm up by the fire, the bonfire or the brazier.",
 		[
 			"warm"
 		]
