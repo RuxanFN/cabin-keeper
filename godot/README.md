@@ -368,6 +368,13 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
 - **Animals (2026-12-21):** deer, fox, moose, reindeer, polar bear, husky, hare, chickadee and bullfinch come from the same kit:
   `BLENDER=... bash tools/tripo/animals.sh [kinds]` runs `tools/tripo/animals.py` and writes `assets/models/animals/<kind>.glb`, one piece per joint
   with the old joint names. `Hands.clone_item("Animal_<kind>")` (and `Prop_hare`, `Prop_bird`, `Prop_bullfinch`) loads them. `road_animals.glb` is no longer used.
+- **Texture memory (2026-12-21):** the people's and animals' maps are imported compressed in video memory: BC7 for colour, roughness and the lids'
+  paint (`_facecol.png`), BC5 for normals. The `_lids.png` masks stay lossless. Roughness in BC1 is smaller but put a dither grain on Santa's gold buckle.
+  - `tools/tripo/vram.sh` imports and sets this. The export scripts end with it; run it again after `tripo_lids.tscn` paints a new face. `_tripo`
+    in the check fails on a map without it.
+  - Reading a map on the CPU needs `Image.decompress()` first, as `TripoSkin.smooth_eyes` and `tripo_lids.gd` do.
+  - Measured windowed with the town in (about 30 people loaded): texture memory 4.6 GB before, 3.8 GB after, theirs 1.04 GB to 0.26 GB. All 70 people and
+    the animals at once would be about 3.4 GB before, 0.9 GB after (worked out from the sizes). Most of the rest: 1.9 GB of item, cat and tree textures, still lossless (six are 4096 px).
 - **Check:** `check_guests.gd` `_tripo` (in `-- --check`): every glb in the folder builds as a Tripo person with ten joints, its
   mitten sits below and outside the elbow, and the elbow bone follows a raised arm.
 - **Cloth weights (2026-12-18):** stage3 splits everything below the hips between the legs at a line down the middle, so long coats, skirts, capes and aprons tore open between the knees. `TripoSkin` re-weights each model once on load (`_reweight`, cached per mesh): on a leg stays with that leg; cloth hanging clear of the legs blends left to right across the hips, leaves the knee to the thigh and gives part of its share to the hips (more behind the legs, so a seat does not pull a skirt through it). The snowman's ball has no leg weight. Check: `godot --path godot res://tools/tripo_motion.tscn -- --people-shots <dir> [keys]`, one sheet per model and clip (front, side, back three-quarter, close-up across the cycle).

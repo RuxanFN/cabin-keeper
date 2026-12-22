@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bt5084jaubc6a"
-path="res://.godot/imported/otto_BodyNrm.webp-671fdc7508532b06b608b4bad45ed3b2.ctex"
+path.s3tc="res://.godot/imported/otto_BodyNrm.webp-671fdc7508532b06b608b4bad45ed3b2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d6cd3c0a2af082524e9764dbbc802f7d"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/otto_BodyNrm.webp"
-dest_files=["res://.godot/imported/otto_BodyNrm.webp-671fdc7508532b06b608b4bad45ed3b2.ctex"]
+dest_files=["res://.godot/imported/otto_BodyNrm.webp-671fdc7508532b06b608b4bad45ed3b2.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

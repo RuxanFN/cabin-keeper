@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://iawylf0l0650"
-path="res://.godot/imported/yeti_facecol.png-949b1b366e5a9b31623988080d65b27d.ctex"
+path.bptc="res://.godot/imported/yeti_facecol.png-949b1b366e5a9b31623988080d65b27d.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/tripo/yeti_facecol.png"
-dest_files=["res://.godot/imported/yeti_facecol.png-949b1b366e5a9b31623988080d65b27d.ctex"]
+dest_files=["res://.godot/imported/yeti_facecol.png-949b1b366e5a9b31623988080d65b27d.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

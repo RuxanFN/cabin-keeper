@@ -76,6 +76,12 @@ func _until(gs: Guests, cond: Callable, secs: float) -> bool:
 ## Every Tripo person (assets/models/tripo/*.glb) builds as one, has all twelve joints (with the curling mittens), and its skin follows a
 ## raised arm (TripoSkin).
 func _tripo(gs: Guests) -> String:
+	for d in ["tripo", "animals"]:   # every map compressed in video memory (tools/tripo/vram.sh), but the lid masks
+		for f in DirAccess.get_files_at("res://assets/models/" + d):
+			if f.ends_with(".webp.import") or f.ends_with("_facecol.png.import"):
+				var cf := ConfigFile.new()
+				if cf.load("res://assets/models/%s/%s" % [d, f]) != OK or cf.get_value("params", "compress/mode", 0) != 2:
+					return "%s: not compressed in video memory, run tools/tripo/vram.sh" % f
 	var n := 0
 	for f in DirAccess.get_files_at("res://assets/models/tripo"):
 		if not f.ends_with(".glb"):

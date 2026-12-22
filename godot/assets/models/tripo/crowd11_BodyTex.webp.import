@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7uk1ng2ho5p8"
-path="res://.godot/imported/crowd11_BodyTex.webp-55b6455392d89a121434255d49917f8c.ctex"
+path.bptc="res://.godot/imported/crowd11_BodyTex.webp-55b6455392d89a121434255d49917f8c.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d3a21d4dc30078b0bad845a5516b5cdc"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/crowd11_BodyTex.webp"
-dest_files=["res://.godot/imported/crowd11_BodyTex.webp-55b6455392d89a121434255d49917f8c.ctex"]
+dest_files=["res://.godot/imported/crowd11_BodyTex.webp-55b6455392d89a121434255d49917f8c.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

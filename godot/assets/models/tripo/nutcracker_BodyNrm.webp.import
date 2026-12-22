@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cl4pb7lkm87y7"
-path="res://.godot/imported/nutcracker_BodyNrm.webp-6b217f33cf775bf28f1aa774e365cf68.ctex"
+path.s3tc="res://.godot/imported/nutcracker_BodyNrm.webp-6b217f33cf775bf28f1aa774e365cf68.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f9c12a607899b6a5dd328420b5c5a93f"
@@ -14,17 +15,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/nutcracker_BodyNrm.webp"
-dest_files=["res://.godot/imported/nutcracker_BodyNrm.webp-6b217f33cf775bf28f1aa774e365cf68.ctex"]
+dest_files=["res://.godot/imported/nutcracker_BodyNrm.webp-6b217f33cf775bf28f1aa774e365cf68.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

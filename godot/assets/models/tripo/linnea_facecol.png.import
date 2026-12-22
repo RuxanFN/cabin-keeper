@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwrjb8ytc7uqd"
-path="res://.godot/imported/linnea_facecol.png-193a9206668cb2dd19f25a89e7451719.ctex"
+path.bptc="res://.godot/imported/linnea_facecol.png-193a9206668cb2dd19f25a89e7451719.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/tripo/linnea_facecol.png"
-dest_files=["res://.godot/imported/linnea_facecol.png-193a9206668cb2dd19f25a89e7451719.ctex"]
+dest_files=["res://.godot/imported/linnea_facecol.png-193a9206668cb2dd19f25a89e7451719.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

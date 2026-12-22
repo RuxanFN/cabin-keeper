@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7nulcufdqkcc"
-path="res://.godot/imported/hazel_facecol.png-52dbdafb91254523b3d2435344e43166.ctex"
+path.bptc="res://.godot/imported/hazel_facecol.png-52dbdafb91254523b3d2435344e43166.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/tripo/hazel_facecol.png"
-dest_files=["res://.godot/imported/hazel_facecol.png-52dbdafb91254523b3d2435344e43166.ctex"]
+dest_files=["res://.godot/imported/hazel_facecol.png-52dbdafb91254523b3d2435344e43166.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

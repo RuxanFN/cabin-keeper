@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0qr2nu7ynxwn"
-path="res://.godot/imported/lumberjack_BodyRM.webp-308db8598bcbe60a07bf8ee8634c84e6.ctex"
+path.bptc="res://.godot/imported/lumberjack_BodyRM.webp-308db8598bcbe60a07bf8ee8634c84e6.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "17e292dcdae8fea76e561dfb887fbf16"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tripo/lumberjack_BodyRM.webp"
-dest_files=["res://.godot/imported/lumberjack_BodyRM.webp-308db8598bcbe60a07bf8ee8634c84e6.ctex"]
+dest_files=["res://.godot/imported/lumberjack_BodyRM.webp-308db8598bcbe60a07bf8ee8634c84e6.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

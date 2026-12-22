@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b84gb1fs8skcb"
-path="res://.godot/imported/crowd2_facecol.png-d8a25c1c3e433b5698391a9d12903661.ctex"
+path.bptc="res://.godot/imported/crowd2_facecol.png-d8a25c1c3e433b5698391a9d12903661.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/tripo/crowd2_facecol.png"
-dest_files=["res://.godot/imported/crowd2_facecol.png-d8a25c1c3e433b5698391a9d12903661.ctex"]
+dest_files=["res://.godot/imported/crowd2_facecol.png-d8a25c1c3e433b5698391a9d12903661.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
