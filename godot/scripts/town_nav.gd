@@ -21,7 +21,9 @@ const ROAD_MATS := {"Asphalt": true, "RoadAsphalt": true, "EdgeLine": true, "Roa
 const ROAD_COST := 4.0
 const ROAD_ENTER := 2.0
 const CROSS_ENTER := 3.0   ## m: a crossing costs a little more than its width, so nobody zigzags over the road
-const SPACING := 10.0
+const CROSS_COST := 3.0    ## times as much to walk as a sidewalk: people cross where they need to, not back and forth
+const SPACING := 7.0   ## m: at 10 a crossing over one road kept its neighbour over the next one out (the square)
+const WIDEST := 17.5   ## m: Main Street is 16.8 kerb to kerb over its parking lanes
 const GRID := 0.25
 
 const CELL := 0.5    ## m: walk_point's lookup grid
@@ -53,6 +55,7 @@ func _init() -> void:
 			l.end_position = b
 			l.bidirectional = true
 			l.enter_cost = CROSS_ENTER
+			l.travel_cost = CROSS_COST
 			add_child(l)
 
 
@@ -149,7 +152,7 @@ static func bake(town: Node3D, extra: Array = []) -> Error:
 
 
 ## Crossings: from every kerb edge (one a walk polygon and a road polygon share), every 1.5 m, straight out over the
-## asphalt (the grid) to the first ground that isn't road, landing on a walk polygon 2.5 to 14 m off. The shortest win
+## asphalt (the grid) to the first ground that isn't road, landing on a walk polygon 2.5 to WIDEST m off. The shortest win
 ## (the most nearly square to the kerb), none within SPACING m of another. The last bake's that still work come first.
 static func _crossings(walk: NavigationMesh, road: NavigationMesh, grid: Dictionary) -> Array:
 	var vs := walk.get_vertices()
@@ -191,13 +194,13 @@ static func _crossings(walk: NavigationMesh, road: NavigationMesh, grid: Diction
 			for t in range(maxi(1, int(e.length() / 1.5))):
 				var P := A.lerp(B, (t + 0.5) / maxi(1, int(e.length() / 1.5)))
 				var s := 0.3
-				while s < 14.0 and grid.has(Vector2i(floori((P.x + n.x * s) / GRID), floori((P.z + n.z * s) / GRID))):
+				while s < WIDEST and grid.has(Vector2i(floori((P.x + n.x * s) / GRID), floori((P.z + n.z * s) / GRID))):
 					s += GRID
-				if s < 2.5 or s >= 14.0:
+				if s < 2.5 or s >= WIDEST:
 					continue
 				var Q := P + n * (s + 0.35)
 				var h := _walk_y(walk, vs, cells, Q)
-				if is_nan(h):
+				if is_nan(h) or absf(h - P.y) > 1.0:   # nothing there, or a roof
 					continue
 				cand.append([P, Vector3(Q.x, h, Q.z), s])
 	print("town nav: %d crossing candidates" % cand.size())
@@ -209,12 +212,14 @@ static func _crossings(walk: NavigationMesh, road: NavigationMesh, grid: Diction
 		var b := Vector3(c[3], c[4], c[5])
 		var back := (a - b).slide(Vector3.UP).normalized()
 		var ya := NAN
-		for off in [0.1, 0.3, 0.5]:   # the kerb's edge moves a little from bake to bake; some walks are only 0.2 m deep there
+		var on := a
+		for off in [0.0, 0.1, 0.3, 0.5]:   # the kerb's edge moves a little from bake to bake; some walks are only 0.2 m deep there
 			if is_nan(ya):
-				ya = _walk_y(walk, vs, cells, a + back * off)
+				on = a + back * off   # on the walk itself: left out on the asphalt, the link joins the road and nobody takes it
+				ya = _walk_y(walk, vs, cells, on)
 		var yb := _walk_y(walk, vs, cells, b)
 		if not is_nan(ya) and not is_nan(yb) and absf(ya - a.y) < 1.0 and absf(yb - b.y) < 1.0:
-			out.append([a, b])
+			out.append([Vector3(on.x, ya, on.z), b])
 	print("town nav: kept %d of the last bake's %d crossings" % [out.size(), was.size() if was is Array else 0])
 	for c in cand:
 		var mid: Vector3 = (c[0] + c[1]) / 2.0

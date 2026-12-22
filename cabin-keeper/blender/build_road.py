@@ -156,7 +156,7 @@ def lump(v, f, c, r, rng, flat=.6):   # a faceted snow chunk / rock: a jittered 
         v.append(tuple(c + Vector(d) * r * rng.uniform(.75, 1.25)))
     for a_, b_ in ((0, 2), (2, 1), (1, 3), (3, 0)):
         f.append((b + a_, b + b_, b + 4)); f.append((b + b_, b + a_, b + 5))
-def sweep(name, prof, m, s0=0, s1=None, skip=None, uv=False, cl=None, uvu=None):
+def sweep(name, prof, m, s0=0, s1=None, skip=None, uv=False, cl=None):
     """prof(i) -> list of (lateral, dz) left to right at sample i. Returns a mesh object of the strip.
     cl = (C, R, S) of another centreline (the village lane); the road's own by default."""
     C, R, S = cl or (globals()['C'], globals()['R'], globals()['S'])
@@ -176,18 +176,18 @@ def sweep(name, prof, m, s0=0, s1=None, skip=None, uv=False, cl=None, uvu=None):
     me = bpy.data.meshes.new(name); me.from_pydata(verts, [], faces); me.update()
     o = bpy.data.objects.new(name, me); coll().objects.link(o); o.data.materials.append(m)
     for p in me.polygons: p.use_smooth = False
-    if uv:   # the town street's asphalt tile (build_town.py): 4 m a repeat along the road, its 6.4 m width across
+    if uv:   # asphalt: the town's tile at its true scale (streets.py ASPH_TILE, 8 m both ways), counted from the town's middle so it runs on into the street; the lane's snow: v is the lateral position (snow_road.gdshader)
         lay = me.uv_layers.new(name='UVMap'); lats = [lat for i in range(s0, s1) for lat, _ in prof(i)]; ss = [S[i] for i in range(s0, s1) for _ in prof(i)]
-        us = [(uvu(i, lat) if uvu else min(1.0, max(0.0, (lat + 3.2) / 6.4))) for i in range(s0, s1) for lat, _ in prof(i)]
+        us = [(-lat / 8.0 if m is ASPH else min(1.0, max(0.0, (lat + 3.2) / 6.4))) for i in range(s0, s1) for lat, _ in prof(i)]
         for li, lp in enumerate(me.loops):
-            k = lp.vertex_index; lay.data[li].uv = (ss[k] / 4.0, us[k])
+            k = lp.vertex_index; lay.data[li].uv = ((ss[k] - S[-1] - 20.0) / 8.0 if m is ASPH else ss[k] / 4.0, us[k])
     return o
 
 SNOW, PACK, SLUSH, DASH = mat('Snow', 0xEEF2F8, .9), mat('RoadSnow', 0xC8CFDA, .92), mat('RoadSlush', 0x878B96, .95), mat('RoadDash', 0xC9B470, .75)
 ground = mat('HillSnow', 0xE6EBF3, .95)
 objs = []
 # surface: plowed asphalt edge to edge (Kevin: "an actual road"). mountain_road.gd puts the town street's asphalt texture
-# set on RoadAsphalt, so the road runs into the street without a seam; past 2.8 m (the pull-outs) the tile's frosty edge stretches.
+# set on RoadAsphalt, so the road runs into the street without a seam.
 def on_bridge(s): return abs(s - BRIDGE_S) < BRIDGE_HALF   # the bridge's deck replaces the road there
 ASPH = mat('RoadAsphalt', 0x7A7E86, .85)
 objs.append(sweep('Road_surface', lambda i: [(-wL(S[i]), 0), (-2.8, 0), (2.8, 0), (wR(S[i]), 0)], ASPH, skip=on_bridge, uv=True))
@@ -521,6 +521,8 @@ for i in range(nx):
     for j in range(nz):
         x, z = xs0 + i * GR, zs0 + j * GR
         h, _lat, k = height_at(x, z); hv[i, j] = h; dv[i, j] = math.hypot(x - C[k, 0], z - C[k, 1])
+        lx, lz = town_local(x, z)
+        if lx > TOWN_X[0] + 1 and abs(lz) < 9: h -= .2   # sunk where it runs on under the street: it came up through the asphalt
         verts.append(B(x, z, h))
 faces, far, valley = [], [], []
 NEAR = 26.0   # terrain this close to the road gets a collider (Road_terrain); the rest is Road_terrainfar, looks only
@@ -585,7 +587,7 @@ def strip_sp(v, f, sp, s0, s1, l0, l1, step=.35):
     t = s0
     while t < s1 - 1e-6:
         t1 = min(t + step, s1); n = len(v); v += [at_sp(sp, t, l0), at_sp(sp, t, l1), at_sp(sp, t1, l1), at_sp(sp, t1, l0)]; f.append((n, n + 1, n + 2, n + 3)); t = t1
-def disc(name, c, h, r, m, n=32):   # a flat round turnaround, UVs laid flat (the street's tile, 4 m along, 6.4 m across)
+def disc(name, c, h, r, m, n=32):   # a flat round turnaround, UVs laid flat (the town's asphalt tile, 8 m)
     v = [B(c[0], c[1], h)] + [B(c[0] + r * math.cos(k * math.tau / n), c[1] + r * math.sin(k * math.tau / n), h) for k in range(n)]
     f = [(0, 1 + (k + 1) % n, 1 + k) for k in range(n)]
     o = mesh_of(name, v, f, m)
@@ -593,13 +595,13 @@ def disc(name, c, h, r, m, n=32):   # a flat round turnaround, UVs laid flat (th
         if p_.normal.z < 0: p_.flip()
     lay = o.data.uv_layers.new(name='UVMap')
     for li, lp in enumerate(o.data.loops):
-        co = o.data.vertices[lp.vertex_index].co; lay.data[li].uv = (co.x / 4.0, .5 + co.y / 6.4 * .4)
+        co = o.data.vertices[lp.vertex_index].co; lay.data[li].uv = (co.x / 8.0, co.y / 8.0)
     return o
 dv_, df_, wv_, wf_ = [], [], [], []
 for name, sp in SPURS.items():
     cl = (sp['C'], sp['R'], sp['S'])
     objs.append(sweep('Road_surface_' + name, lambda i, sp=sp: [(float(x), _under_sp(sp, i, float(x))) for x in np.linspace(-sp['W'](sp['S'][i]), sp['W'](sp['S'][i]), 13)],
-                      ASPH, cl=cl, uv=True, uvu=lambda i, lat, sp=sp: .5 + .406 * lat / sp['W'](sp['S'][i])))
+                      ASPH, cl=cl, uv=True))
     for k_, (c, hp) in enumerate(spur_pads(sp)): objs.append(disc('Road_surface_pad%s%d' % (name, k_), c, hp - .01, PAD_R, ASPH))
     L = sp['L']; a_ = PAD_R + 1 if sp['pad0'] else 8.0; b_ = L - (PAD_R + 1 if sp['pad1'] and not sp['end'] else 8.0)
     t = a_

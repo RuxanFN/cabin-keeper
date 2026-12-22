@@ -231,7 +231,7 @@ static func _tuned(sound: String) -> bool:
 
 ## 1.0 SFX.step: boots on the swept porch, the dock, snow or floorboards. `at` is a world position; `vol` carries
 ## 1.0's crouch (.45), run (1.2) and NPC scale. Someone else's foot plays from where it lands.
-## Snow is real recordings (tools/bake_snow_steps.py); deep porch/path snow and the deep drifts wade (`step_deep`).
+## Every step is a real recording (tools/bake_walk_steps.py), cut to start on its impact; deep porch/path snow and the deep drifts wade (`step_deep`).
 ## Every step varies in pitch (±8%) and level (±15%), and the two boots differ a little, so a walk never loops.
 ## shortcut: no stereo pan.
 func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) -> void:
@@ -244,13 +244,13 @@ func step(at: Vector3, soft := false, run := false, vol := 1.0, npc := false) ->
 	var kind := "step_in"
 	if out:
 		kind = "step_out"
+		var porch: Node3D = inn.get_node_or_null("PorchSnow") if inn else null
 		if absf(q.x - Pond.DOCK_X) < 0.7 and q.z < Pond.DOCK0 + 0.3 and q.z > Pond.DOCK1 - 0.3:
 			kind = "step_dock"
 		elif q.x > -4.6 and q.x < 4.6 and q.z > 3.1 and q.z < 5.35:
-			kind = "step_boards"
+			kind = _porch_kind(porch, at)
 		else:
 			kind = _paved(at, kind)
-			var porch: Node3D = inn.get_node_or_null("PorchSnow") if inn else null
 			if kind == "step_out" and porch and _porch_deep(porch, at):   # the same depth that slows the walk (Player._wade)
 				kind = "step_deep"
 	_foot = -_foot
@@ -275,7 +275,13 @@ func _paved(at: Vector3, kind: String) -> String:
 	var hit := w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN * 0.4))
 	if hit.is_empty() or not hit.collider is Node:
 		return kind
+	if kind == "step_out" and SnowTrails.is_deep(String((hit.collider as Node).name)):   # the drifts the keeper wades through (Player._deep)
+		return "step_deep"
+	if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # whatever it lies on (a bank by the road, the drive's snow on the asphalt)
+		return kind
 	var n := String((hit.collider as Node).get_parent().name)
+	if n.contains("terrain") or n.contains("berm") or n.contains("apron") or n == "Road_lane":   # snow too, just not in the ground map yet
+		return kind
 	for k in ROAD_MESH:
 		if n.begins_with(k):
 			return "step_road"
@@ -285,9 +291,18 @@ func _paved(at: Vector3, kind: String) -> String:
 	for k in BOARD_MESH:
 		if n.begins_with(k):
 			return "step_boards"
-	if kind == "step_out" and SnowTrails.is_deep(String((hit.collider as Node).name)):   # the drifts the keeper wades through (Player._deep)
-		return "step_deep"
+	if NpcPrints.under_ceiling(w, at + Vector3.UP * 0.3, [], false):   # a shop, the diner, the sauna
+		return "step_in"
 	return kind
+
+
+## The porch: boards where they are swept, snow (or deep snow) where it still lies.
+static func _porch_kind(porch: Node3D, at: Vector3) -> String:
+	if porch == null:
+		return "step_boards"
+	var p := porch.to_local(at)
+	var lv: float = porch.lvl_at(p.x, p.z)
+	return "step_deep" if lv > 0.25 else "step_out" if lv >= NpcPrints.MIN_SNOW else "step_boards"
 
 
 static func _porch_deep(porch: Node3D, at: Vector3) -> bool:
@@ -298,7 +313,7 @@ static func _porch_deep(porch: Node3D, at: Vector3) -> bool:
 func land(at: Vector3) -> void:
 	var inn := _inn()
 	var q := inn.to_local(at) if inn else at
-	play("land_out" if Fire.outside_at(q.x, q.z) else "land_in")
+	play("land_out" if Fire.outside_at(q.x, q.z) else "land_in")   # both boots: the recorded steps too (bake_walk_steps.py)
 
 
 ## The wall clock: 1.0 clockStrike, a G note and its octave, once a second and a bit, `count` times.

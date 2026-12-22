@@ -128,6 +128,19 @@ float ground_h(vec2 xz) {
 	return g.x / max(g.y, 0.001);
 }
 
+// the same for the ring's vertices, which reach a little past the snow: there, the height of the nearest snow. They read
+// 0 and hung down to it, so along a road that climbs the edge tore open and showed the valley under the world
+float ground_near(vec2 xz) {
+	vec4 g = ground_raw(xz);
+	if (g.y > 0.1) return g.x / g.y;
+	vec2 sum = vec2(0.0);
+	for (int i = 0; i < 8; i++) {
+		float a = float(i) * 0.7853982;
+		sum += ground_raw(xz + vec2(cos(a), sin(a)) * 0.3).xy;
+	}
+	return sum.y > 0.05 ? sum.x / sum.y : 0.0;
+}
+
 float ring_d(vec2 xz) {
 	vec2 d = abs(xz - snow_ring.xy);
 	return max(d.x, d.y);
@@ -137,7 +150,14 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (mode == 1) {
 		float dy = 0.0;
-		if (wear) dy = -0.014 * (1.0 - smoothstep(52.0, 53.5, (snow_inn_inv * vec4(wp, 1.0)).z));   // no step (a dark line) where it starts on the drive
+		if (wear) {   // it starts half a metre back, tucked just under the drive's snow: no step and no gap between the two
+			float z = (snow_inn_inv * vec4(wp, 1.0)).z;
+			vec3 back = vec3(snow_inn_inv[0].z, 0.0, snow_inn_inv[2].z) * (z < 52.2 ? -0.5 : 0.0);
+			dy = z < 52.2 ? -0.02 : -0.014 * (1.0 - smoothstep(52.0, 53.0, z));
+			VERTEX += inverse(mat3(MODEL_MATRIX)) * back;
+			wp += back;
+			NORMAL = normalize(inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0));
+		}
 		if (dense) {   // fine enough to dent by itself, so the trails keep their shape past the ring
 			float any = 0.0;
 			dy = trail_at(wp.xz, any);
@@ -149,12 +169,12 @@ void vertex() {
 		vec4 gc = ground_col(wp.xz);
 		v_col = gc.rgb / max(gc.a, 0.001);
 		float lift = 0.012 * (1.0 - smoothstep(0.75, 1.0, ground_raw(wp.xz).y));   // where the snow beside it did not sink
-		float y = ground_h(wp.xz) + trail_at(wp.xz, any) + lift - 0.55 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
+		float y = ground_near(wp.xz) + trail_at(wp.xz, any) + lift - 0.55 * smoothstep(snow_ring.z - 0.8, snow_ring.z - 0.1, ring_d(wp.xz));
 		VERTEX.y = y - MODEL_MATRIX[3].y;
 		wp.y = y;
 		float e = 0.25;
-		NORMAL = normalize(vec3(ground_h(wp.xz - vec2(e, 0.0)) - ground_h(wp.xz + vec2(e, 0.0)), 2.0 * e,
-			ground_h(wp.xz - vec2(0.0, e)) - ground_h(wp.xz + vec2(0.0, e))));
+		NORMAL = normalize(vec3(ground_near(wp.xz - vec2(e, 0.0)) - ground_near(wp.xz + vec2(e, 0.0)), 2.0 * e,
+			ground_near(wp.xz - vec2(0.0, e)) - ground_near(wp.xz + vec2(0.0, e))));
 	} else if (mode == 3 && VERTEX.y > 0.0) {   // VERTEX.y is how deep the snow is on this cell (thin bits are tucked under)
 		float any = 0.0;
 		float d = max(trail_at(wp.xz, any), -VERTEX.y * 0.85);
@@ -177,21 +197,32 @@ void fragment() {
 	vec3 tint = mix(vec3(0.95, 0.97, 1.0), vec3(0.99, 0.955, 1.0), smoothstep(0.4, 0.8, n1));   // cool blue into a little lavender
 	tint = mix(tint, vec3(0.955, 0.96, 0.965), smoothstep(0.55, 0.85, n2) * 0.55);              // and grey in places
 	vec3 bc = mode == 2 ? v_col : base_color.rgb;
+	if (wear) {   // the drive's own colour carries on out, easing into this snow's over a few metres
+		vec4 dc = ground_col(v_w.xz + vec2(snow_inn_inv[0].z, snow_inn_inv[2].z) * (51.2 - v_sw.z));
+		if (dc.a > 0.5) bc = mix(dc.rgb / dc.a, bc, smoothstep(52.0, 56.0, v_sw.z));
+	}
 	// max: MSAA extrapolates COLOR below 0 on sliver edges, pow() then gives NaN and the glow smears it into a white blob
 	// the porch/path cells' vertex colours are sRGB like base_color; raw, they came out far whiter than the yard beside them
 	vec3 vc = use_vertex_color ? pow((max(COLOR.rgb, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)) : vec3(1.0);
 	vec3 alb = bc * vc * tint * (0.985 + n3 * 0.03) * tex;
 	if (wear) {   // the mesh ends in a row of spikes: stop short of them, sooner in the two wheel tracks, along a soft ragged edge
 		float lat = abs(v_sw.x - 3.0) - 1.35;   // inn space: the road starts at x 3, z 52
-		float past = v_sw.z - 52.0 - (6.2 - 2.9 * exp(-lat * lat / 0.5));
-		float edge = s_noise(v_sw.xz * 0.9 + 4.0) * 0.5 + s_noise(v_sw.xz * 2.6) * 0.32 + s_noise(v_sw.xz * 8.0) * 0.18;
-		if (edge < (past + 2.4) / 2.4) discard;
+		float past = v_sw.z - 52.0 - (6.2 - 1.6 * exp(-lat * lat / 0.6));
+		float edge = s_noise(v_sw.xz * 0.9 + 4.0) * 0.6 + s_noise(v_sw.xz * 2.6) * 0.3 + s_noise(v_sw.xz * 8.0) * 0.1;
+		edge -= (past + 2.4) / 2.4;
+		if (edge < 0.0) discard;
+		alb *= mix(vec3(0.3, 0.33, 0.38), vec3(1.0), smoothstep(0.0, 0.2, edge));   // wet and grey where it thins out to the road
 	}
 	bool cabin = abs(v_sw.x) < 4.3 && v_sw.z > -3.3 && v_sw.z < 5.1;
 	// the ground snow is cut out under the ring, out of the way of the dents, but only at the pixels the ring covers (its two
 	// cuts below), so by a bare road, a deck or the porch it stays. It used to sink there, and one corner of a big triangle
 	// going down took the rest below the asphalt: dark holes at the lane's end that came and went (Christian, 2026-12-21)
-	if (mode == 1 && snow_ring.w > 0.5 && !cabin && ring_d(v_w.xz) < snow_ring.z - 0.9 && ground_raw(v_w.xz).y > 0.75) discard;
+	// and never where it lies under the ring: that is hidden anyway, but along a road the ring stops in the air over the bank's
+	// lip, and looking in under it you saw the valley through the cut
+	if (mode == 1 && snow_ring.w > 0.5 && !cabin && ring_d(v_w.xz) < snow_ring.z - 0.9 && ground_raw(v_w.xz).y > 0.75) {
+		float a0 = 0.0;
+		if (v_w.y > ground_h(v_w.xz) + trail_at(v_w.xz, a0) - 0.01) discard;
+	}
 	if (mode == 2 && ground_raw(v_w.xz).y < 0.5) discard;   // no ground snow here (bare, or not rasterised yet)
 	// not under the cabin (it showed through the floorboards) or the porch deck (z to 5.2): cut here, under them, so the
 	// yard round them has no seam; a hole in the ground map left a raised strip and a dark trench along the deck
@@ -207,6 +238,7 @@ void fragment() {
 				+ (vec2(s_noise(v_w.xz * 23.0 + 3.0), s_noise(v_w.xz * 23.0 - 8.0)) - 0.5) * 0.012;
 			float any = 0.0;
 			float td = trail_at(rx, any);
+			if (wear && td * far + (s_noise(v_w.xz * 11.0) - 0.5) * 0.045 < mix(-0.095, -0.05, smoothstep(52.0, 55.5, v_sw.z))) discard;   // thinner and thinner: a tyre or a heel goes through to the road
 			if (any > 0.0) {
 				float e = 0.025;
 				float tx = trail_at(rx + vec2(e, 0.0), any) - td;

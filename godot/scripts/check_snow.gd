@@ -10,6 +10,7 @@ func run(host: Node, player: Node3D) -> String:
 	var far := Node3D.new()
 	far.position = Vector3(500, 0, 500)
 	host.add_child(far)
+	player.global_position = far.to_global(Vector3(2.35, 0.1, 9.6))   # past PorchSnow.FAR of the camera nothing is drawn
 	var ps := PorchSnow.new()
 	GameState.g["snow"] = null
 	GameState.n["event"] = ""

@@ -551,6 +551,14 @@ func _judge(i: int, s: float, total: float, to_end: float, lat_aim: float) -> vo
 			if gas != "":
 				_fail(gas)
 				return
+			var cs := CheckStreets.run(town)   # the roads, kerbs and sidewalks: no holes, no steps
+			if cs != "":
+				_fail(cs)
+				return
+			var sp := CheckShopProps.run(town)   # the stores' clay props: there, one draw each, off the walkable ground
+			if sp != "":
+				_fail(sp)
+				return
 			var tl: String = town.get_node("Life").check()   # town_life.gd: places on the navmesh, opening hours
 			if tl != "":
 				_fail(tl)
@@ -727,7 +735,8 @@ func _snow_wrong() -> String:
 	var rp: Array = road.path
 	var k := rp.size() / 3
 	var r: Vector3 = (rp[k + 1] - rp[k - 1]).cross(Vector3.UP).normalized()
-	var spots := [["the road's asphalt", rp[k], false]]
+	var spots := [["the road's asphalt", rp[k], false], ["the drive's snow on the road", st.inn.to_global(Vector3(3, 0, 54)), true],
+		["the road past the drive's snow", st.inn.to_global(Vector3(3, 0, 62)), false]]
 	for lat in [5.0, -5.0, 7.0, -7.0, 9.0, -9.0]:   # the first hillside or bank beside the road, either side
 		spots.append(["the hillside %.0f m off the road" % lat, rp[k] + r * lat, true])
 	var t: Transform3D = road.town_at
@@ -799,6 +808,18 @@ func _steps_wrong() -> String:
 		var got: String = Sfx._paved(t * want[1], "step_out")
 		if got != want[0]:
 			return "a step in town at %s sounded %s, not %s" % [want[1], got, want[0]]
+	var rp: Array = road.path
+	var k := rp.size() / 3
+	var r: Vector3 = (rp[k + 1] - rp[k - 1]).cross(Vector3.UP).normalized()
+	for lat in [6.0, -6.0]:   # the snow beside the road is snow, not road
+		var p: Vector3 = rp[k] + r * lat
+		var hit := car.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 6.0, p + Vector3.DOWN * 6.0, 1))
+		if not hit.is_empty() and SnowTrails.inst.is_snow(hit.position) and not Sfx._paved(hit.position, "step_out") in ["step_out", "step_deep"]:
+			return "a step on the snow %.0f m off the road sounded %s" % [lat, Sfx._paved(hit.position, "step_out")]
+	for want in [["step_out", 54.0], ["step_road", 62.0]]:   # off the drive: snow, then the bare road
+		var got: String = Sfx._paved(SnowTrails.inst.inn.to_global(Vector3(3, 0, want[1])), "step_out")
+		if got != want[0]:
+			return "a step at the drive's end (z %.0f) sounded %s, not %s" % [want[1], got, want[0]]
 	return ""
 
 

@@ -1,6 +1,6 @@
 class_name CheckTownMeet
 ## Regulars stopping to talk (town_meet.gd), part of `-- --inn --check`, on the real timetables: Elias and Hazel on their
-## square benches at 10 PM, then Bram and Pip passing north of the square just after 2 PM with the clock running.
+## square benches at 10 PM, then Bram and Pip passing at the corner by the post office about 4:45 PM with the clock running.
 
 
 static func run(life: TownLife, player: Node3D) -> String:
@@ -105,16 +105,16 @@ static func _run(life: TownLife, player: Node3D):
 	(tree.get_first_node_in_group("guests_mgr") as Guests).convo.end()
 
 	# two passing in the street, the clock running: they stop, then make it up
-	await _set_up(life, player, 14.0, life.to_global(Vector3(-3.2, 0.2, -25.4)), Vector3(0, 0, 1))
+	await _set_up(life, player, 16.7, life.to_global(Vector3(9.4, 0.2, -14.0)), Vector3(0.7, 0, 0.7))   # off Pip's crossing: people wait for a keeper in their way
 	var bram: Guest = life.bodies.get("bram")
 	var pip: Guest = life.bodies.get("pip")
 	if bram == null or pip == null:
-		return "town meet: the check wants Bram and Pip out at 2 PM (%s)" % [life.bodies.keys()]
-	var hour := 14.0
+		return "town meet: the check wants Bram and Pip out at 4:42 PM (%s)" % [life.bodies.keys()]
+	var hour := 16.7
 	var stopped := 0
 	var moved := 0.0
 	var from := Vector3.ZERO
-	while hour < 14.8:   # half an hour past the chat (about 2:17 PM): time to make it up
+	while hour < 17.2:   # nearly half an hour past the chat (about 4:44 PM): time to make it up
 		hour += 1.0 / hz / NightClock.DAY_HOUR   # the afternoon's pace, as TownLife.walk_hours counts it
 		NightClock.hold = hour
 		await tree.physics_frame

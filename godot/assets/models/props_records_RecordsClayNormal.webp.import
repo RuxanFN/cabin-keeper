@@ -3,28 +3,29 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4lul1712f3x8"
-path="res://.godot/imported/props_records_RecordsClayNormal.webp-f947fac78965658ce87bc90e944c0417.ctex"
+path.s3tc="res://.godot/imported/props_records_RecordsClayNormal.webp-f947fac78965658ce87bc90e944c0417.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "edd5318b4543e0b789f0e87af7e47be3"
+"md5": "3fcb53934feba5cdab13039a85fd6de9"
 }
 
 [deps]
 
 source_file="res://assets/models/props_records_RecordsClayNormal.webp"
-dest_files=["res://.godot/imported/props_records_RecordsClayNormal.webp-f947fac78965658ce87bc90e944c0417.ctex"]
+dest_files=["res://.godot/imported/props_records_RecordsClayNormal.webp-f947fac78965658ce87bc90e944c0417.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

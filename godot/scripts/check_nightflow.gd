@@ -239,6 +239,8 @@ func _nights(host: Node) -> String:
 	if g.night != 5 or g.reviews.is_empty() or g.coins <= 0:
 		return "three nights should have left their mark (night %s, %d reviews, %s coins)" % [g.night, g.reviews.size(), g.coins]
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
+	if Guests.returning({"key": "x", "pref": null}).has("pref") or Guests.returning({"key": "x", "pref": "warm"}).pref != "warm":
+		return "a regular saved without a seat preference should come back to pick one, and one with it should keep it"
 	# ---- the next night from the button
 	_nf.morning.buttons[0].pressed.emit()
 	await _frames()
