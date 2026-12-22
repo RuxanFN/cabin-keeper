@@ -44,9 +44,10 @@ class Shop:
     def glows(s, name, col, power, S, tris, *places):
         def reg(f): s.glow.append((name, col, power, S, tris, places, f)); return f
         return reg
-    def build(s, file, glass=None, solids=None, door=None, views=None):
+    def build(s, file, glass=None, solids=None, door=None, views=None, movers={}):
         """Writes <file>.glb: NoCol<name> (one baked material), NoCol<name>Glow, NoCol<name>Glass, `solids()` for what you walk
-        into, Block_ hulls. door: (hinge, pane from, pane to, leaf from, leaf to): the piece 'door' hangs on ShopDoor."""
+        into, Block_ hulls. door: (hinge, pane from, pane to, leaf from, leaf to): the piece 'door' hangs on ShopDoor.
+        movers: piece -> node name: a piece the game moves, its own mesh with its origin at its place."""
         t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); clay_words.clear(); only_ = opt('--only'); want = only_.split(',') if only_ else None; prev = opt('--preview'); his, tris, info = [], [], {}
         for n, (f, S, tr, places, vox, hide, block) in s.pieces.items():
             if want and not any(n.startswith(w) for w in want): continue
@@ -76,6 +77,9 @@ class Shop:
             for o in (leaf, pane, wall): o.parent = hinge; o.matrix_parent_inverse = hinge.matrix_world.inverted()
             near = [hinge, leaf, pane, wall]
         all_ = []
+        for n, node in movers.items():
+            S, low, places = info[n]; o = spread(los.pop(n), n)[0]; o.data = o.data.copy(); only(o); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            at = places[0][:3]; o.data.transform(Matrix.Translation([-v for v in at])); o.location = at; o.name = o.data.name = node; near.append(o)
         for n, o in list(los.items()):
             q = spread(o, n)
             if s.pieces[n][6]:

@@ -15,13 +15,11 @@ const SIGNAL := preload("res://scenes/signal.tscn")
 const WATER := preload("res://shaders/town_water.gdshader")
 
 ## The town sign's uplights: the street lamps' tint (lamp.tscn), aimed at the board's middle (its SignAim empty).
-## The town sign, the diner, the coffee shop, the bakery, the grocery and the library carry modelled letters (build_town.py `letters`), so they get no labels here.
+## The town sign, the diner, the shops on the square and the library carry modelled letters (build_town.py `letters`), so they get no labels here.
 const UPLIGHT := Color(1, 0.8, 0.55)
 
 ## node -> [text, colour, font size]: written on the model's SignText empty in the cream pixel font
 const SIGNS := {
-	"Hardware": ["HARDWARE", Color("#F4E8D4"), 24],
-	"Records": ["RECORDS", Color("#F4E8D4"), 24],
 	"ForSale": ["FOR\nSALE", Color("#B8322E"), 20],
 }
 ## town_map.py SignText_<key> -> [text, colour, font size, lit]: the other buildings' and the stalls' boards

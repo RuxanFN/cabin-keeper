@@ -3,10 +3,13 @@
 [ext_resource type="Script" path="res://scripts/gas_station.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/town_gas.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/models/props_gas.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/clay_gas.glb" id="4"]
 
 [node name="Gas" type="Node3D"]
 script = ExtResource("1")
 
 [node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Clay" parent="Model" instance=ExtResource("4")]
 
 [node name="Props" parent="." instance=ExtResource("3")]
