@@ -2,31 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cbt7fjjd3cis4"
-path="res://.godot/imported/town_townhall_HallCorkTexAlbedo.webp-cb920ff8633a517e66c830415e696d69.ctex"
+uid="uid://d30hw4dxt4ecf"
+path.bptc="res://.godot/imported/town_townhall_HallCorkTexAlbedo.webp-cb920ff8633a517e66c830415e696d69.bptc.ctex"
 metadata={
-"vram_texture": false
-}
-generator_parameters={
-"md5": "ff396a6424c20dfcc99a6c3ceeaf5b7a"
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/town_townhall_HallCorkTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_townhall_HallCorkTexAlbedo.webp-cb920ff8633a517e66c830415e696d69.ctex"]
+dest_files=["res://.godot/imported/town_townhall_HallCorkTexAlbedo.webp-cb920ff8633a517e66c830415e696d69.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

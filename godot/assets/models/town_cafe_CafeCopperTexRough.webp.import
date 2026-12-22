@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://biyehr2tooaok"
-path="res://.godot/imported/town_cafe_CafeCopperTexRough.webp-d978de782d26a343de4e2fe9f9009ee5.ctex"
+path.bptc="res://.godot/imported/town_cafe_CafeCopperTexRough.webp-d978de782d26a343de4e2fe9f9009ee5.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "40c1ff0073a5a76deb77d501af9f4a20"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_cafe_CafeCopperTexRough.webp"
-dest_files=["res://.godot/imported/town_cafe_CafeCopperTexRough.webp-d978de782d26a343de4e2fe9f9009ee5.ctex"]
+dest_files=["res://.godot/imported/town_cafe_CafeCopperTexRough.webp-d978de782d26a343de4e2fe9f9009ee5.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

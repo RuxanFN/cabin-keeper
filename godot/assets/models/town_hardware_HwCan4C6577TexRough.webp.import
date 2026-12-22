@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0afkhlcllv3k"
-path="res://.godot/imported/town_hardware_HwCan4C6577TexRough.webp-b134f2a401b5ff404724528c38b3ff52.ctex"
+path.bptc="res://.godot/imported/town_hardware_HwCan4C6577TexRough.webp-b134f2a401b5ff404724528c38b3ff52.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3e83840dfe49d35012f8e5514f91a538"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_hardware_HwCan4C6577TexRough.webp"
-dest_files=["res://.godot/imported/town_hardware_HwCan4C6577TexRough.webp-b134f2a401b5ff404724528c38b3ff52.ctex"]
+dest_files=["res://.godot/imported/town_hardware_HwCan4C6577TexRough.webp-b134f2a401b5ff404724528c38b3ff52.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

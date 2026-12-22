@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ble4s076uemg5"
-path="res://.godot/imported/town_records_RecShopFloorTexAlbedo.webp-1b64bfe416545b13e8b15529c66dd075.ctex"
+path.bptc="res://.godot/imported/town_records_RecShopFloorTexAlbedo.webp-1b64bfe416545b13e8b15529c66dd075.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0266da5bbb99dfa1816462a0e4258d42"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_records_RecShopFloorTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_records_RecShopFloorTexAlbedo.webp-1b64bfe416545b13e8b15529c66dd075.ctex"]
+dest_files=["res://.godot/imported/town_records_RecShopFloorTexAlbedo.webp-1b64bfe416545b13e8b15529c66dd075.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

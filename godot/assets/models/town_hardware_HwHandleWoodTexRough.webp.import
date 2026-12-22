@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://10pp8ab8i35q"
-path="res://.godot/imported/town_hardware_HwHandleWoodTexRough.webp-877a4ef6f91c8a93db7aa31be0b700cf.ctex"
+path.bptc="res://.godot/imported/town_hardware_HwHandleWoodTexRough.webp-877a4ef6f91c8a93db7aa31be0b700cf.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b492df31c4c3adc9ddc78cde835a64ec"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_hardware_HwHandleWoodTexRough.webp"
-dest_files=["res://.godot/imported/town_hardware_HwHandleWoodTexRough.webp-877a4ef6f91c8a93db7aa31be0b700cf.ctex"]
+dest_files=["res://.godot/imported/town_hardware_HwHandleWoodTexRough.webp-877a4ef6f91c8a93db7aa31be0b700cf.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

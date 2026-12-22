@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bogbo25012d1d"
-path="res://.godot/imported/town_arcade_ArcNavyTexRough.webp-8f6367721696917d0850d101f41384ca.ctex"
+path.bptc="res://.godot/imported/town_arcade_ArcNavyTexRough.webp-8f6367721696917d0850d101f41384ca.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "89e90c79d75317af7a673ba21e859552"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_arcade_ArcNavyTexRough.webp"
-dest_files=["res://.godot/imported/town_arcade_ArcNavyTexRough.webp-8f6367721696917d0850d101f41384ca.ctex"]
+dest_files=["res://.godot/imported/town_arcade_ArcNavyTexRough.webp-8f6367721696917d0850d101f41384ca.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

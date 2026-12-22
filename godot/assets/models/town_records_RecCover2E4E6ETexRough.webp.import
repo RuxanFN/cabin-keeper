@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yxoc0ek50l4o"
-path="res://.godot/imported/town_records_RecCover2E4E6ETexRough.webp-33fcd54e5f3c9412f4aacf2f380c24f6.ctex"
+path.bptc="res://.godot/imported/town_records_RecCover2E4E6ETexRough.webp-33fcd54e5f3c9412f4aacf2f380c24f6.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0b3da5c3c74baf298f8f45319b1a2d86"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_records_RecCover2E4E6ETexRough.webp"
-dest_files=["res://.godot/imported/town_records_RecCover2E4E6ETexRough.webp-33fcd54e5f3c9412f4aacf2f380c24f6.ctex"]
+dest_files=["res://.godot/imported/town_records_RecCover2E4E6ETexRough.webp-33fcd54e5f3c9412f4aacf2f380c24f6.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

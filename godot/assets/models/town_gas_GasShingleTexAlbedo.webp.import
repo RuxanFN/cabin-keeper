@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://x6p40gacvlub"
-path="res://.godot/imported/town_gas_GasShingleTexAlbedo.webp-4cab8f0a030dbb0ff412890526db4ba9.ctex"
+path.bptc="res://.godot/imported/town_gas_GasShingleTexAlbedo.webp-4cab8f0a030dbb0ff412890526db4ba9.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7ae9acef04340f01d53b58fbe0963d3e"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_gas_GasShingleTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_gas_GasShingleTexAlbedo.webp-4cab8f0a030dbb0ff412890526db4ba9.ctex"]
+dest_files=["res://.godot/imported/town_gas_GasShingleTexAlbedo.webp-4cab8f0a030dbb0ff412890526db4ba9.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

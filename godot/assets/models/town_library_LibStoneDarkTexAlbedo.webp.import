@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bluvsb23of2ye"
-path="res://.godot/imported/town_library_LibStoneDarkTexAlbedo.webp-a72ac458e41484ab8e6f0c80c33e3d9e.ctex"
+path.bptc="res://.godot/imported/town_library_LibStoneDarkTexAlbedo.webp-a72ac458e41484ab8e6f0c80c33e3d9e.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2af7b9410f683492ade018b96f701f21"
@@ -14,12 +15,12 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/town_library_LibStoneDarkTexAlbedo.webp"
-dest_files=["res://.godot/imported/town_library_LibStoneDarkTexAlbedo.webp-a72ac458e41484ab8e6f0c80c33e3d9e.ctex"]
+dest_files=["res://.godot/imported/town_library_LibStoneDarkTexAlbedo.webp-a72ac458e41484ab8e6f0c80c33e3d9e.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
