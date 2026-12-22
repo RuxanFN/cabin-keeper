@@ -1,15 +1,17 @@
 class_name StaticBatch
 extends Node
-## Draws each still piece of the inn (a chair, the shelf of jars) as one mesh per material instead of up to dozens. The
+## Draws each still piece of the inn (a chair, the shelf of jars) and the town (a shop, a house) as one mesh per material instead of up to dozens. The
 ## pieces' own meshes stay in the tree, only switched off in the renderer, so colliders, lookups by name and scripts work as before. A piece
 ## that turns out not to be still (a part moves, hides, or gets another mesh or material) goes back to its own meshes at
-## once and stays so. Added by PerfTune.batch, after it has chosen who casts shadows.
+## once and stays so. Added by PerfTune.batch, after it has chosen who casts shadows,
+## and by World once the hidden town is all in.
 
 const OWNERS := ["Model", "Cooking", "Pond", "OutsideProps", "Bonfire", "YardFence"]   ## under the Inn; each child is a piece
 const MOVING := ["Decor_clock", "DoorHinge", "GateLeaf"]   ## pieces with parts that swing: never merged
+const DRIVEN := ["ShopDoor", "HomeDoor", "HomeInner"]      ## parts a script moves, by how their name starts; or give the node the meta "moves"
 const MIN_SAVED := 3     ## surfaces a piece must save to be worth a merge
 const PRIMITIVE := Mesh.ARRAY_FORMAT_NORMAL | Mesh.ARRAY_FORMAT_TANGENT | Mesh.ARRAY_FORMAT_TEX_UV   ## what a PrimitiveMesh has
-const PER_FRAME := 40    ## parts looked at per frame for a change
+const PER_FRAME := 12    ## parts looked at per frame for a change: all of them in a few seconds (40 cost 0.3 ms a frame)
 
 var pieces := {}         ## piece -> {"parts": [part], "merged": [MeshInstance3D]}
 var dropped: Array[String] = []   ## why each piece went back (the check)
@@ -21,21 +23,38 @@ var _done := false
 
 
 func start(inn: Node3D, budget: int) -> void:
-	add_to_group("static_batch")
-	var t0 := Time.get_ticks_usec()
+	var list := []
 	for o in OWNERS:
-		var owner_node := inn.get_node_or_null(o)
-		if owner_node == null:
-			continue
-		for piece in owner_node.get_children():
-			var t1 := Time.get_ticks_usec()
-			if is_instance_valid(piece) and piece is Node3D and String(piece.name) not in MOVING and piece.is_visible_in_tree():
-				_merge(piece)
-			slowest = maxf(slowest, (Time.get_ticks_usec() - t1) / 1000.0)
-			if Time.get_ticks_usec() - t0 > budget:
-				await get_tree().process_frame
-				t0 = Time.get_ticks_usec()
+		if inn.has_node(o):
+			list.append_array(inn.get_node(o).get_children())
+	await merge(list, budget)
+
+
+## The town's: the shops, each house, the inn, the street's furniture and the lamps. Not the arcade, church and gas station,
+## full of moving parts.
+func start_town(town: Node3D, budget: int) -> void:
+	var list := town.get_node("Buildings").get_children()
+	for c in town.get_children():
+		var sc := c.get_script() as Script
+		if c.name in ["Inn", "Street"] or sc and sc.resource_path.get_file() in ["shop.gd", "lamp.gd"]:
+			list.append(c)
+	await merge(list, budget)
+
+
+func merge(list: Array, budget: int) -> void:
+	add_to_group("static_batch")
+	var began := Time.get_ticks_msec()
+	var t0 := Time.get_ticks_usec()
+	for piece in list:
+		var t1 := Time.get_ticks_usec()
+		if is_instance_valid(piece) and piece is Node3D and String(piece.name) not in MOVING and piece.visible:
+			_merge(piece)
+		slowest = maxf(slowest, (Time.get_ticks_usec() - t1) / 1000.0)
+		if Time.get_ticks_usec() - t0 > budget:
+			await get_tree().process_frame
+			t0 = Time.get_ticks_usec()
 	_done = true
+	print("static batch: %d pieces, %d surfaces fewer, %d ms, slowest piece %.0f ms" % [pieces.size(), saved, Time.get_ticks_msec() - began, slowest])
 
 
 func _merge(piece: Node3D) -> void:
@@ -90,6 +109,7 @@ func _merge(piece: Node3D) -> void:
 		RenderingServer.instance_set_visible(mi.get_instance(), false)
 		_parts.append(parts[mi])
 		mi.visibility_changed.connect(_look.bind(parts[mi]), CONNECT_DEFERRED)
+	piece.set_meta("batched", true)   # World shows and hides it whole
 	pieces[piece] = {"parts": parts.values(), "merged": merged}
 	saved += surfaces - groups.size()
 
@@ -98,7 +118,8 @@ func _merge(piece: Node3D) -> void:
 static func _still(n: Node) -> Array:
 	var out := []
 	for c in n.get_children():
-		if not c is Node3D or not (c as Node3D).visible or c.get_script() != null or c is CollisionObject3D or c is Skeleton3D:
+		if not c is Node3D or not (c as Node3D).visible or c.get_script() != null or c is CollisionObject3D or c is Skeleton3D \
+				or c.has_meta("moves") or DRIVEN.any(func(d): return String(c.name).begins_with(d)):
 			continue
 		if c is MeshInstance3D:
 			out.append(c)
@@ -134,8 +155,8 @@ func look_all() -> void:
 
 
 ## The check: most of the inn is merged, and a piece with a part moved goes back to its own meshes, with its merged ones gone.
-func check() -> String:
-	if not _done or pieces.size() < 50:
+func check(least := 50) -> String:
+	if not _done or pieces.size() < least:
 		return "only %d pieces merged (done %s)" % [pieces.size(), _done]
 	var piece: Node3D = pieces.keys()[-1]
 	var part: Array = pieces[piece].parts.filter(func(p): return p[0] != piece)[0]

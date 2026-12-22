@@ -29,9 +29,7 @@ func batch(budget: int) -> void:
 	batching = false
 	batched = StaticBatch.new()
 	add_child(batched)
-	var t0 := Time.get_ticks_msec()
 	await batched.start(inn, budget)
-	print("static batch: %d pieces, %d surfaces fewer, %d ms, slowest piece %.0f ms" % [batched.pieces.size(), batched.saved, Time.get_ticks_msec() - t0, batched.slowest])
 
 
 func apply(root: Node) -> int:
