@@ -105,7 +105,7 @@ static func _run(life: TownLife, player: Node3D):
 	(tree.get_first_node_in_group("guests_mgr") as Guests).convo.end()
 
 	# two passing in the street, the clock running: they stop, then make it up
-	await _set_up(life, player, 16.7, life.to_global(Vector3(9.4, 0.2, -14.0)), Vector3(0, 0, 1))
+	await _set_up(life, player, 16.7, life.to_global(Vector3(9.4, 0.2, -14.0)), Vector3(0.7, 0, 0.7))   # off Pip's crossing: people wait for a keeper in their way
 	var bram: Guest = life.bodies.get("bram")
 	var pip: Guest = life.bodies.get("pip")
 	if bram == null or pip == null:
