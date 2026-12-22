@@ -14,8 +14,8 @@ const NEAR := 30.0             ## the screens draw while the keeper is this clos
 const CLAW_TIME := 15.0
 const CLAW_SPEED := 0.3        ## m/s, the gantry
 const PLUSH_CHANCE := 0.85     ## right over a plush; less the further off
-const KEYS := {"cocoa": "A D  move", "sled": "SPACE  hop", "pancake": "SPACE  drop", "star": "W A S D  fly",
-	"claw": "W A S D  move the claw     SPACE  drop it"}
+const KEYS := {"cocoa": "{A D} move", "sled": "{SPACE} hop", "pancake": "{SPACE} drop", "star": "{W A S D} fly",
+	"claw": "{W A S D} move the claw · {SPACE} drop it"}
 
 var cabs := {}        ## game key -> {"game": ArcadeGames.Game, "vp": SubViewport, "use": Usable}
 var playing := ""     ## the game being played, "claw", or ""
@@ -27,12 +27,13 @@ var _a_was := false
 var _live := false
 var _near_t := 0.0
 var _ui: CanvasLayer
-var _vbox: VBoxContainer
+var _page: CenterContainer
+var _sheet: PanelContainer
 var _frame: PanelContainer
 var _view: TextureRect
-var _title: Label
 var _info: Label
-var _keys: Label
+var _keys: KbdLine
+var _keys_text := ""
 var _beeper: AudioStreamPlayer
 var _beeps := {}
 
@@ -151,8 +152,11 @@ func play(id: String) -> void:
 		cabs[id].vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_view.texture = cabs[id].vp.get_texture()
 	_frame.visible = id != "claw"
-	_title.text = "PLUSH GRAB" if id == "claw" else String(ArcadeGames.NAMES[id])
-	_vbox.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM if id == "claw" else Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE, 24)
+	var k := maxi(1, floori(_page.get_viewport_rect().size.y * 0.5 / RES.y))   # whole screen pixels to each of the game's
+	_view.custom_minimum_size = Vector2(RES * k)
+	_sheet.set_meta("title", "Plush grab" if id == "claw" else String(ArcadeGames.NAMES[id]))
+	_sheet.queue_redraw()
+	_page.anchor_top = 0.72 if id == "claw" else 0.0   # the claw is played on the machine itself: its card keeps to the foot
 	_ui.visible = true
 	_show_info()
 
@@ -212,15 +216,21 @@ func _show_info() -> void:
 	if playing == "claw":
 		var left := maxf(CLAW_TIME - float(claw.t), 0.0) if claw.state == "aim" else 0.0
 		_info.text = ("%d s left" % ceili(left)) if claw.state == "aim" else ("Caught one!" if claw.won and claw.state != "down" and claw.state != "grab" else "...")
-		_keys.text = KEYS.claw + "     ESC  leave"
+		_set_keys(KEYS.claw + " · {ESC} leave")
 		return
 	var g_: ArcadeGames.Game = cabs[playing].game
 	if g_.over:
 		_info.text = "+%d tickets   (%d in all, %d coins)" % [_won, tix, coins]
-		_keys.text = ("SPACE  play again     " if coins >= COST else "") + "E / ESC  leave"
+		_set_keys(("{SPACE} play again · " if coins >= COST else "") + "{E} or {ESC} leave")
 	else:
 		_info.text = "%d tickets   %d coins" % [tix, coins]
-		_keys.text = String(KEYS[playing]) + "     ESC  leave"
+		_set_keys(String(KEYS[playing]) + " · {ESC} leave")
+
+
+func _set_keys(t: String) -> void:
+	if t != _keys_text:   # asked for every frame
+		_keys_text = t
+		_keys.set_text(t)
 
 
 func _say(line: String) -> void:
@@ -236,39 +246,27 @@ func _build_ui() -> void:
 	_ui.layer = 3
 	_ui.visible = false
 	add_child(_ui)
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ui.add_child(root)
-	_vbox = VBoxContainer.new()
-	_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	_vbox.add_theme_constant_override("separation", 8)
-	_vbox.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_vbox.grow_vertical = Control.GROW_DIRECTION_BOTH
-	root.add_child(_vbox)
-	_title = UiStyle.label(UiStyle.PIXEL, 26, UiStyle.CREAM, 0.06)   # `.gtitle`
-	_vbox.add_child(_title)
+	_page = PixelUi.on_grid(CenterContainer.new())
+	_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.theme = PixelUi.theme()
+	_ui.add_child(_page)
+	_sheet = PixelUi.panel("Pancake tower")   # the longest name: every game's sheet is as wide
+	_page.add_child(_sheet)
+	var col := PixelUi.fit(VBoxContainer.new(), Vector2(265, 0), 4)   # the claw's keys on one line
+	_sheet.add_child(col)
 	_frame = PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#0b0a14")
-	sb.border_color = Color("#b04cff")
-	sb.set_border_width_all(5)
-	sb.set_corner_radius_all(12)
-	sb.set_content_margin_all(10)
-	sb.shadow_color = Color(0.69, 0.3, 1.0, 0.35)
-	sb.shadow_size = 14
-	_frame.add_theme_stylebox_override("panel", sb)
+	_frame.theme_type_variation = "PxPhoto"
+	_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_view = TextureRect.new()
-	_view.custom_minimum_size = Vector2(560, 420)
 	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_frame.add_child(_view)
-	_vbox.add_child(_frame)
-	_info = UiStyle.label(UiStyle.UI_800, 18, UiStyle.CREAM)
-	_vbox.add_child(_info)
-	_keys = UiStyle.label(UiStyle.PIXEL, 13, UiStyle.CREAM_2)
-	_vbox.add_child(_keys)
+	col.add_child(_frame)
+	_info = PixelUi.label("", "PxText", HORIZONTAL_ALIGNMENT_CENTER)
+	col.add_child(_info)
+	_keys = KbdLine.new()
+	col.add_child(_keys)
 
 
 # ---------------------------------------------------------------- chip beeps (square waves, made once)
