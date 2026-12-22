@@ -44,9 +44,9 @@ class Shop:
     def glows(s, name, col, power, S, tris, *places):
         def reg(f): s.glow.append((name, col, power, S, tris, places, f)); return f
         return reg
-    def build(s, file, glass=None, solids=None, door=None, views=None, movers={}):
+    def build(s, file, glass=None, solids=None, door=None, views=None, movers={}, size=4096):
         """Writes <file>.glb: NoCol<name> (one baked material), NoCol<name>Glow, NoCol<name>Glass, `solids()` for what you walk
-        into, Block_ hulls. door: (hinge, pane from, pane to, leaf from, leaf to): the piece 'door' hangs on ShopDoor.
+        into, Block_ hulls. door: (hinge, pane from, pane to, leaf from, leaf to): the piece 'door' hangs on ShopDoor (pane None, None: a solid one).
         movers: piece -> node name: a piece the game moves, its own mesh with its origin at its place."""
         t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); clay_words.clear(); only_ = opt('--only'); want = only_.split(',') if only_ else None; prev = opt('--preview'); his, tris, info = [], [], {}
         for n, (f, S, tr, places, vox, hide, block) in s.pieces.items():
@@ -66,16 +66,16 @@ class Shop:
                 k = p[4] if len(p) > 4 else 1; q = o.copy(); bpy.context.collection.objects.link(q); q.location = (p[0], p[1], p[2] + low * k); q.rotation_euler = (0, 0, math.radians(p[3])); q.scale = (S * k,) * 3; out.append(q)
             bpy.data.objects.remove(o); return out
         if prev: return preview([q for o in his for q in spread(o, o.name)], [q for o in glow for q in spread(o, o.name)], prev, views)
-        los = bake(his, tris, 4096, s.name); print('baked %.0fs' % (time.time() - t0), flush=True); out, blocks, near = [], [], []
+        los = bake(his, tris, size, s.name); print('baked %.0fs' % (time.time() - t0), flush=True); out, blocks, near = [], [], []
         def join(obs, name):
             for o in obs: o.data = o.data.copy()
             only(*obs); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = o.data.name = name; return o
         if door:
             at, a, b, la, lb = door; hinge = bpy.data.objects.new('ShopDoor', None); bpy.context.collection.objects.link(hinge); hinge.location = at
             leaf = join(spread(los.pop('door'), 'door'), 'NoColDoor'); cube = lambda n, a, b: boxes(n, [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2], b[0] - a[0], b[1] - a[1], b[2] - a[2])])
-            pane, wall = cube('NoColDoorGlass', a, b), cube('Block_door-convcolonly', la, lb); pane.data.materials.append(clearglass()); bpy.context.view_layer.update()
-            for o in (leaf, pane, wall): o.parent = hinge; o.matrix_parent_inverse = hinge.matrix_world.inverted()
-            near = [hinge, leaf, pane, wall]
+            wall = cube('Block_door-convcolonly', la, lb); pane = [cube('NoColDoorGlass', a, b)] if a else []; [q.data.materials.append(clearglass()) for q in pane]; bpy.context.view_layer.update()
+            for o in (leaf, *pane, wall): o.parent = hinge; o.matrix_parent_inverse = hinge.matrix_world.inverted()
+            near = [hinge, leaf, *pane, wall]
         all_ = []
         for n, node in movers.items():
             S, low, places = info[n]; o = spread(los.pop(n), n)[0]; o.data = o.data.copy(); only(o); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -86,7 +86,7 @@ class Shop:
                 from build_shop_props import hull
                 for p in q: only(p); p.data = p.data.copy(); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); p.name = n; b = hull(p); b.name = 'Block_%s-convcolonly' % n; blocks.append(b)
             all_ += q
-        out = [join(all_, 'NoCol' + s.name), join([q for o in list(glow) for q in spread(o, o.name)], 'NoCol%sGlow' % s.name)]
+        out = [join(all_, 'NoCol' + s.name)] + ([join([q for o in list(glow) for q in spread(o, o.name)], 'NoCol%sGlow' % s.name)] if glow else [])
         if glass: g = glass(); [o.data.materials.append(clearglass()) for o in g]; out.append(join(g, 'NoCol%sGlass' % s.name))
         only(*out, *near, *blocks, *([solids()] if solids else []))
         bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, file + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_cameras=False, export_lights=False, export_image_format='WEBP')
