@@ -296,6 +296,10 @@ func _ready() -> void:
 		var phs: Node = load("res://tools/photo_shots.gd").new()
 		phs.dir = args[args.find("--photo-shots") + 1]
 		add_child(phs)
+	if "--snowball-shots" in args:   # a snowball in the hand, in the air and on things (tools/snowball_shots.gd)
+		var sbs: Node = load("res://tools/snowball_shots.gd").new()
+		sbs.dir = args[args.find("--snowball-shots") + 1]
+		add_child(sbs)
 	if "--pond-shots" in args:   # close-ups of the pond (port PR 16)
 		var ps: Node = load("res://tools/pond_shots.gd").new()
 		ps.dir = args[args.find("--pond-shots") + 1]

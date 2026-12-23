@@ -675,6 +675,12 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - Collection (2.0, `scripts/nb_collection.gd`): counts of everything the save tracks (`rows()`), the keeper's numbers, a star map per constellation (`Scope.CONSTS`), the gifts and keepsakes. It only reads `g`.
 - Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
 
+## Snowballs (2.0)
+- `scripts/snowballs.gd` (`Snowballs`), a child of the keeper, so it works at the inn, on the road and in town. Hold the right mouse button with empty hands on snow, let go to throw. The ball in the mitten is `Hands.extra`, never a hotbar item.
+- The flight is a ray per physics frame. People and boughs have no colliders: a person is a capsule (groups `guests`, `townfolk`), a pine a cone from `crowns()` (group `woods`: `Forest` and `Felling`; give new woods the same function).
+- The town's people react through `TownLife.snowballed`, the cat through `cat.snowball`. Ratings never change.
+- Model: `cabin-keeper/blender/build_snowball.py`. Pictures: `-- --inn --snowball-shots <dir>`. Check: `check_snowballs.gd`.
+
 ## Photo mode and the Album (2.0)
 P on foot, or "Photo mode" in the pause menu (also in the car, where P pets Biscuit), pauses the tree and flies a camera (`scripts/photo_mode.gd`, added beside the HUD). It moves as a small ball the colliders stop, at most `LEASH` m from where it started, and hides every UI layer but Film's.
 - Film owns the camera attributes, so the blur, focus and light go through `Film.photo` (empty when photo mode is closed).

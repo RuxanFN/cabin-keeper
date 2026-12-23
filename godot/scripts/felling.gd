@@ -68,6 +68,7 @@ func _init(c: Chopping) -> void:
 
 func _ready() -> void:
 	_rng.randomize()
+	add_to_group("woods")
 	add_child(_chips)
 	_build()
 	_sync()
@@ -75,6 +76,11 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_drop_task()
+
+
+## The standing pines' crowns, for a snowball (Snowballs._pines).
+func crowns() -> Array:
+	return _trees.filter(func(T): return not T.has("skip")).map(func(T): return {"foot": to_global(T.at), "tall": T.tall, "wide": T.tall * 0.27, "up": func(): return T.state == "up"})
 
 
 func busy() -> bool:
