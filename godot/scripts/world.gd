@@ -413,6 +413,11 @@ func _start_autopilot() -> void:
 			CheckRun.fail("snowballs: %s" % bad)
 		else:
 			print("snowballs: ok")
+		bad = await get_tree().get_first_node_in_group("sled_run").check(player)
+		if bad != "":
+			CheckRun.fail("sled run: %s" % bad)
+		else:
+			print("sled run: ok")
 	if "--check" in args and branch.is_empty() and not CheckRun.wants("drive"):   # `--only`: no drive
 		if CheckRun.TOWN.any(CheckRun.wants):
 			_to_town()

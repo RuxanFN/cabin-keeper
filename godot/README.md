@@ -675,6 +675,13 @@ J raises the journal in both mittens (`scripts/notebook.gd`; Esc or J lowers it)
 - Collection (2.0, `scripts/nb_collection.gd`): counts of everything the save tracks (`rows()`), the keeper's numbers, a star map per constellation (`Scope.CONSTS`), the gifts and keepsakes. It only reads `g`.
 - Known gaps: new lines fade in instead of being clipped as they are written; no "new note" ping (the key-hint strip is not ported); the logbook lacks the specials, arcs and the Yeti until PR 13; the handwriting font is the system's "Segoe Print"/"Ink Free" where it exists.
 
+## Sled run (2.0)
+- A snow hill and a packed run west of the gate (`scripts/sled_run.gd`, under the Inn, `sled_run` group). `PTS` is its line, `TOP` its height, `ROLLS` its rollers. The hill is built at load over the ground as it lies and joins SnowTrails' ground map; it is not deep snow, so you can walk back up.
+- `Forest`, `SnowDress` and `RoadScatter` keep off it with `SledRun.on_run`. Forest drops its trees after all are placed, so every other tree keeps its spot. Move the run and the woods follow.
+- The ride is worked out along the run (`s` metres down it, `x` off its middle), not by physics bodies: leaning, the push outward in bends, the banks. The blue ice within .45 m of the middle is the fast line. `g.sledBest`, `g.sledRuns`, `g.sledSplits` are kept; `PAR` holds the times for two and three stars (a ride with nobody leaning takes about 13 s, a clean one 11.9).
+- Its HUD is `scripts/hud_sled.gd`; the keeper's hides meanwhile (`hud.gd` `sledding`). Art: `board`, `dial_sled`, `star_big`, `map_*` in `tools/bake_ui_art.py`. The map draws the run from `PTS`; its pines are placed by hand (`PINES`).
+- Models: `sledrun.glb` (`cabin-keeper/blender/build_sledrun.py`). Pictures: `-- --inn --sled-shots <dir>`. Check: `SledRun.check`, in `--inn --check` (`--only inn`).
+
 ## Wardrobe (2.0)
 - E at the peg rail opens `ui/wardrobe_screen.gd`. `scripts/wardrobe.gd` holds the dyes, hats and prices, what is worn (`g.wear`) and what is paid for (`g.wardrobe`).
 - A hat is another build of the keeper: `HAT` in `tools/tripo/keeper_kit.py`, built with `bash conv.sh granddaughter_muffs --sculpt` (own hat: the key without a suffix). New one: add it to `Wardrobe.HATS` and `data/tripo_faces.gd` (the same line as the keeper's), then run `tools/tripo_lids.tscn`, `python tools/tripo/dye_masks.py` and `vram.sh`.

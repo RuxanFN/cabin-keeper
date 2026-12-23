@@ -282,6 +282,8 @@ func _clear_ways(x: float, z: float, r: float) -> bool:
 		return false   # the driveway and the lay-by
 	if Vector2(x - 9.8, z - 17.0).length() < 7.0 + r:
 		return false   # the wagon's bay
+	if SledRun.on_run(x, z, r):
+		return false
 	if z > 11.0 - r and absf(x - 1.0) < 2.2 + r and z < 30.0 + r:
 		return false   # the lane
 	if z > 3.0 and absf(x) < 7.0 + r and Vector2(x, z).length() < 16.0 + r:

@@ -101,6 +101,7 @@ func _ready() -> void:
 		await LoadingScreen.step(0.97)
 	$Inn.add_child(Forest.new())   # 1.0's woods, same seed (port PR 15; replaces the spike's random _pines())
 	$Inn.add_child(Winter.new($Inn))   # 2.0: deeper snow, longer icicles and the solstice's things as the nights go by
+	$Inn.add_child(SledRun.new())   # 2.0: the hill and the run west of the gate
 	var snow_dress := SnowDress.new()   # 2.0: dunes, tree wells, banks against the fence and walls, dawn animal tracks
 	$Inn.add_child(snow_dress)
 	while LoadingScreen.active and not snow_dress.built:   # a few pieces a frame
@@ -297,6 +298,10 @@ func _ready() -> void:
 		var phs: Node = load("res://tools/photo_shots.gd").new()
 		phs.dir = args[args.find("--photo-shots") + 1]
 		add_child(phs)
+	if "--sled-shots" in args:   # the sled run from outside and from the sled (tools/sled_shots.gd)
+		var srs: Node = load("res://tools/sled_shots.gd").new()
+		srs.dir = args[args.find("--sled-shots") + 1]
+		add_child(srs)
 	if "--wardrobe-shots" in args:   # the wardrobe and what it does to the keeper (tools/wardrobe_shots.gd)
 		var was: Node = load("res://tools/wardrobe_shots.gd").new()
 		was.dir = args[args.find("--wardrobe-shots") + 1]
